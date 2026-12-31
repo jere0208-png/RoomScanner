@@ -116,6 +116,12 @@ export interface ObjectData {
   baseWidth?: number;
   baseDepth?: number;
   /**
+   * L'APP A CHOISI SON CAP, et peut encore le tourner dos au mur qu'on lui
+   * fait toucher. Posé avec un meuble du catalogue, retiré dès qu'on le tourne
+   * à la main : absent (relevé au scan, vieux dossier), son cap ne se touche pas.
+   */
+  capAuto?: boolean;
+  /**
    * CE QUE ROOMPLAN PRÉCISE DU MEUBLE (iOS 17) : « SofaType:lShaped »,
    * « ChairType:stool », « TableShapeType:circularElliptic »,
    * « StorageType:shelf »… Le modèle 3D s'en sert pour choisir sa forme.

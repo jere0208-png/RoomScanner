@@ -481,7 +481,8 @@ export function segmentDansCadre(
 
 type EffMapping = CadrageEcran;
 import { RoomScan } from 'react-native-room-scan';
-import { meubleAuDoigt, meubleEtire, meubleTourne, useScanStore } from '../store/scanStore';
+import type { AccrocheAuMur } from '../geometry/niche';
+import { meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, useScanStore } from '../store/scanStore';
 import { finirLeGeste, mettreEnVol, signalerRefus, useEnVol } from '../store/geste';
 import { atterrir, usePlanEnVol, volerLAction, type PlanEnVol } from '../store/planEnVol';
 import type { PlanNote } from '../store/scanStore';
@@ -8122,7 +8123,13 @@ export function ObjectDragHandle({
   /* Le verrou du slop : un tap sur la poignée ne déplace plus rien. */
   const seuil = useRef(creerSeuil()).current;
   /** Les murs du geste et leurs faces, lus une fois à l'appui. */
-  const prepare = useRef<{ murs: WallSeg[]; faces?: ReturnType<typeof facesDesMurs> }>({ murs: [] });
+  const prepare = useRef<{
+    murs: WallSeg[];
+    faces?: ReturnType<typeof facesDesMurs>;
+    accrocher?: ReturnType<typeof mursDAccroche>;
+  }>({ murs: [] });
+  /** Le mur qui a tourné le meuble pendant CE geste (voir `accrocherAuMur`). */
+  const accroche = useRef<AccrocheAuMur | null>(null);
   const pan = useMemo(
     () => {
       /*
@@ -8137,7 +8144,7 @@ export function ObjectDragHandle({
       */
       const poserAuLacher = (vise: { x: number; z: number }) => {
         const st = useScanStore.getState();
-        st.setObjectCenter(objectId, vise.x, vise.z, true);
+        st.setObjectCenter(objectId, vise.x, vise.z, true, accroche.current?.yaw);
         st.rangerMeuble(objectId, vise.x, vise.z);
         dernierVise.current = null;
         mettreEnVol(null);
@@ -8185,8 +8192,10 @@ export function ObjectDragHandle({
             pourtant deux fois par image — une pour le refus, une pour la
             pose.
           */
-          const murs = useScanStore.getState().walls;
-          prepare.current = { murs, faces: facesDesMurs(murs) };
+          const etat = useScanStore.getState();
+          const murs = etat.walls;
+          prepare.current = { murs, faces: facesDesMurs(murs), accrocher: mursDAccroche(etat, objectId) };
+          accroche.current = null;
         },
         /*
           LE DOIGT COMMANDE — relevé du patron : « on doit pouvoir les placer
@@ -8205,7 +8214,14 @@ export function ObjectDragHandle({
             x: startRef.current.x + d.x,
             z: startRef.current.z + d.z,
           };
-          const m = live.current.raw;
+          const tenu = useScanStore.getState().objects.find((x) => x.id === objectId);
+          // Le magasin garde le cap du départ du geste ; `raw`, lui, a déjà pu tourner.
+          const m = tenu ?? live.current.raw;
+          const depart = Math.atan2(m.transform[2], m.transform[0]);
+          const avant = accroche.current;
+          accroche.current = prepare.current.accrocher?.(vise.x, vise.z, avant) ?? null;
+          const cap = accroche.current?.yaw ?? depart;
+          if (cap !== depart && cap !== avant?.yaw) haptic('accroche');
           // Le rapport de refus se lit dans la référence : il ne peut pas
           // entrer dans les dépendances du geste sans le refabriquer à
           // chaque image, et un geste refabriqué perd son point de départ.
@@ -8218,7 +8234,7 @@ export function ObjectDragHandle({
               // emprise sans profondeur n'existe pas, et le carré du dessin
               // est la plus sûre des valeurs par défaut.
               depth: m.baseDepth ?? m.depth ?? m.width,
-              yaw: Math.atan2(m.transform[2], m.transform[0]),
+              yaw: cap,
             },
             prepare.current.murs,
             prepare.current.faces,
@@ -8228,8 +8244,7 @@ export function ObjectDragHandle({
             C'est la même pose que l'action écrira au lâcher (`meubleAuDoigt`)
             ; seules les vues qui le dessinent se rendent.
           */
-          const tenu = useScanStore.getState().objects.find((x) => x.id === objectId);
-          const pose = tenu && meubleAuDoigt(tenu, vise.x, vise.z, prepare.current.murs, prepare.current.faces);
+          const pose = tenu && meubleAuDoigt(tenu, vise.x, vise.z, prepare.current.murs, prepare.current.faces, accroche.current?.yaw);
           if (pose) mettreEnVol(pose);
           dire?.(!essai.valide);
           // On range CE point-là au lâcher, valable ou non : c'est le mur qui
@@ -8306,7 +8321,7 @@ export function ObjectDragHandle({
       // Seulement si c'est ELLE qui tenait le meuble (et non sa voisine
       // qui le fait pivoter).
       if (!vise || useEnVol.getState().objet?.id !== objectId) return;
-      useScanStore.getState().setObjectCenter(objectId, vise.x, vise.z, true);
+      useScanStore.getState().setObjectCenter(objectId, vise.x, vise.z, true, accroche.current?.yaw);
       mettreEnVol(null);
     },
     [objectId],

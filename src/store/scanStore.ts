@@ -1,6 +1,6 @@
 import { NOM_EXEMPLE, appartementExemple } from '../data/exemple';
-import { champsDuModele, estRond, ficheDe, modeleDe, type CleModele } from '../geometry/modelesOuvertures';
-import { battantsDesPortes, meublesQuiBloquent } from '../geometry/passage';
+import { bat, champsDuModele, estRond, ficheDe, modeleDe, type CleModele } from '../geometry/modelesOuvertures';
+import { battantsDesPortes, meublesQuiBloquent, seuilDeLaBaie, zonesDesBattants } from '../geometry/passage';
 import type { Mesure } from '../geometry/regle';
 import { photosDesMurs } from '../geometry/photosAuto';
 import {
@@ -150,6 +150,7 @@ import { avecLesBordsDuLidar, releveLogique, sansMeublesEnDouble } from '../geom
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
 import {
+  accrocherAuMur,
   adosserAuMurProche,
   alignerLesMeubles,
   axeDeLaPiece,
@@ -157,8 +158,12 @@ import {
   calerLesMeubles,
   capSurLesMurs,
   contreLeMurLePlusProche,
+  estDeLaCuisine,
+  placeDosAuMur,
   placeLibreAuMur,
+  sAdosse,
   seGenent,
+  type AccrocheAuMur,
 } from '../geometry/niche';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
@@ -2658,13 +2663,16 @@ function sontFinis(...v: (number | undefined)[]): boolean {
 */
 /** `setObjectCenter(…, auDoigt)` sans l'écriture. `null` : rien à poser. */
 export function meubleAuDoigt(
-  obj: ObjectData,
+  meuble: ObjectData,
   x: number,
   z: number,
   walls: WallSeg[],
   faces?: ReturnType<typeof facesDesMurs>,
+  /** Le cap que lui donne le mur touché (voir `accrocherAuMur`). */
+  cap?: number,
 ): ObjectData | null {
-  if (!sontFinis(x, z)) return null;
+  if (!sontFinis(x, z, cap)) return null;
+  const obj = cap === undefined ? meuble : meubleTourne(meuble, cap) ?? meuble;
   const pose = poserLibre(
     { x, z },
     {
@@ -2685,6 +2693,28 @@ export function meubleAuDoigt(
     width: obj.baseWidth ?? obj.width,
     depth: obj.baseDepth ?? obj.depth,
   };
+}
+
+/**
+ * LES MURS QUI PEUVENT TOURNER CE MEUBLE, lus une fois au début du glissé.
+ * Null pour ce qui garde son cap : une table, un meuble relevé, et tout ce
+ * qu'on a tourné à la main (voir `capAuto`).
+ */
+export function mursDAccroche(
+  st: Pick<ScanState, 'walls' | 'openings' | 'rooms' | 'fixtures' | 'photos' | 'objects' | 'ceiling' | 'niveauCourant'>,
+  id: string,
+): ((x: number, z: number, tenu: AccrocheAuMur | null) => AccrocheAuMur | null) | null {
+  const o = st.objects.find((m) => m.id === id);
+  if (!o?.capAuto || !(sAdosse(o.modele) || seFixeAuMur(o.modele))) return null;
+  const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === o.roomId)) ?? st.niveauCourant);
+  const faces = facesDesMurs(jeu.walls);
+  const contours = roomParts(jeu.walls, jeu.rooms).map((p) => p.surface?.pts ?? []).filter((c) => c.length >= 3);
+  const box = {
+    width: o.baseWidth ?? o.width,
+    depth: o.baseDepth ?? o.depth,
+    yaw: Math.atan2(o.transform[2], o.transform[0]),
+  };
+  return (x, z, tenu) => accrocherAuMur({ x, z }, box, jeu.walls, faces, contours, tenu);
 }
 
 /** `setObjectYaw` sans l'écriture. */
@@ -4298,6 +4328,8 @@ export interface ScanState {
      * `false` (ou omis) = la flèche, qui range aussitôt.
      */
     libre?: boolean,
+    /** Le cap que lui donne le mur touché, sous le même « Annuler » (voir `accrocherAuMur`). */
+    cap?: number,
   ) => void;
   /**
    * RANGE LE MEUBLE LÀ OÙ LE DOIGT L'A LÂCHÉ — par collision, sans aimant.
@@ -13003,6 +13035,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             matiere: item.matiere,
             // Un meuble sur mesure garde le nom qu'on lui a donné.
             ...(item.key === SUR_MESURE ? { nom: item.label } : {}),
+            ...(sAdosse(item.key) || seFixeAuMur(item.key) ? { capAuto: true } : {}),
             // Sur LE sol du scan, pas sur l'altitude zéro : ARKit place le
             // plancher où il l'a trouvé, souvent un demi-mètre plus bas, et
             // le meuble se retrouvait sinon suspendu en l'air.
@@ -13056,17 +13089,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               ici.openings,
             );
       const meublee = !!accueil && st.objects.some((o) => o.roomId === accueil.roomId);
-      /*
-        UN MURAL SE RANGE LE LONG DES MURS, PAS VERS LA PIÈCE (voir
-        `placeLibreAuMur`). Sa place prise, il va à la plus proche ; ailleurs
-        qu'à l'endroit visé, il évite aussi portes et fenêtres, que personne
-        ne lui a demandé de couvrir. Sans place, il garde la sienne, au mur.
-      */
-      if (mural && auMur && meublee && accueil?.surface) {
+      const boite = () => {
         const moi = get().objects.find((o) => o.id === id)!;
-        const boite = { width: item.w, depth: item.d, y0: moi.transform[13] - item.h / 2, y1: moi.transform[13] + item.h / 2 };
-        const voisins = st.objects
-          .filter((o) => roomOf(o) === accueil.roomId)
+        return { width: item.w, depth: item.d, y0: moi.transform[13] - item.h / 2, y1: moi.transform[13] + item.h / 2 };
+      };
+      const voisins = () => {
+        const salle = st.rooms.find((r) => r.id === accueil?.roomId);
+        const enCuisine = estCuisine(salle?.name ?? '', salle?.kind);
+        return st.objects
+          .filter((o) => roomOf(o) === accueil?.roomId)
           .map((o) => ({
             cx: o.transform[12],
             cz: o.transform[14],
@@ -13075,10 +13106,41 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             yaw: Math.atan2(o.transform[2], o.transform[0]),
             y0: o.transform[13] - o.height / 2,
             y1: o.transform[13] + o.height / 2,
+            cuisine: estDeLaCuisine(o, enCuisine),
           }));
+      };
+      /*
+        CHOISI D'UN APPUI, IL VA DOS AU MUR, À UNE PLACE LIBRE — tour 7 (voir
+        `placeDosAuMur`). Lâché au doigt, il reste où on l'a mis.
+      */
+      const adosse =
+        degage && !mural && accueil?.surface
+          ? placeDosAuMur(
+              item.key,
+              { x, z },
+              boite(),
+              { walls: accueil.walls, contour: accueil.surface.pts },
+              ici.walls,
+              voisins(),
+              ici.openings,
+              [
+                ...zonesDesBattants(battantsDesPortes(ici.openings, ici.walls, ici.rooms)),
+                ...ici.openings.filter((o) => o.type !== 'window' && !bat(o)).map((o) => seuilDeLaBaie(o)),
+              ],
+            )
+          : null;
+      if (adosse) auMur = adosse;
+      /*
+        UN MURAL SE RANGE LE LONG DES MURS, PAS VERS LA PIÈCE (voir
+        `placeLibreAuMur`). Sa place prise, il va à la plus proche ; ailleurs
+        qu'à l'endroit visé, il évite aussi portes et fenêtres, que personne
+        ne lui a demandé de couvrir. Sans place, il garde la sienne, au mur.
+      */
+      if (mural && auMur && meublee && accueil?.surface) {
+        const [emprise, autour] = [boite(), voisins()];
         const vise = auMur.centre;
         const libre = (baies: WallSeg[]) =>
-          placeLibreAuMur(vise, boite, accueil.walls, ici.walls, accueil.surface!.pts, voisins, baies);
+          placeLibreAuMur(vise, emprise, accueil.walls, ici.walls, accueil.surface!.pts, autour, baies);
         const surPlace = libre([]);
         const tient = surPlace && Math.hypot(surPlace.centre.x - vise.x, surPlace.centre.z - vise.z) < 0.15;
         auMur = (tient ? surPlace : libre(item.key === 'rideaux' ? [] : ici.openings)) ?? auMur;
@@ -13104,7 +13166,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         });
       }
       const pose = auMur ? auMur.centre : { x, z };
-      if (meublee && !(mural && auMur)) {
+      if (meublee && !adosse && !(mural && auMur)) {
         get().rangerMeuble(id, pose.x, pose.z, undefined, true);
       }
       /*
@@ -13184,7 +13246,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           t[2] = sin;
           t[8] = -sin;
           t[10] = cos;
-          return { ...o, transform: t };
+          // Tourné à la main : plus aucun mur ne le retournera.
+          return { ...o, transform: t, capAuto: undefined };
         }),
         dirty: true,
       });
@@ -13202,7 +13265,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!sontFinis(yaw) || estVerrouille(get().objects.find((o) => o.id === id))) return;
       pushHistory(`yaw:${id}`);
       set({
-        objects: get().objects.map((o) => (o.id === id ? meubleTourne(o, yaw) ?? o : o)),
+        // Tourné à la main : plus aucun mur ne le retournera.
+        objects: get().objects.map((o) => (o.id === id ? { ...(meubleTourne(o, yaw) ?? o), capAuto: undefined } : o)),
         dirty: true,
       });
     }),
@@ -13425,7 +13489,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
      * simple collision fait mieux et sans surprise : on pousse jusqu'au mur,
      * ça s'arrête pile contre le nu.
      */
-    setObjectCenter: sansTraceSiRien<Parameters<ScanState['setObjectCenter']>>((id, x, z, auDoigt = false) => {
+    setObjectCenter: sansTraceSiRien<Parameters<ScanState['setObjectCenter']>>((id, x, z, auDoigt = false, cap) => {
       /*
         IL N'Y AVAIT AUCUNE GARDE ICI, et c'est le chemin du GLISSEMENT —
         celui qu'on emprunte en traînant un meuble du doigt.
@@ -13474,7 +13538,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (auDoigt) {
         // Le calcul est celui que la poignée montre pendant le geste : voir
         // `meubleAuDoigt`.
-        const pose = meubleAuDoigt(obj, x, z, st.walls);
+        const pose = meubleAuDoigt(obj, x, z, st.walls, undefined, cap);
         set({
           objects: st.objects.map((o) => (o.id === id && pose ? pose : o)),
           dirty: true,

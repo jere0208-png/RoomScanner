@@ -505,6 +505,8 @@ export function placeLibreAuMur(
   contour: Pt[],
   voisins: VoisinDuMur[],
   baies: WallSeg[] = [],
+  /** Ce qui doit rester libre au sol : la course des portes (`zonesDesBattants`). */
+  zones: Pt[][] = [],
 ): { centre: Pt; yaw: number } | null {
   const JEU = 0.002;
   const aSaHauteur = (y0: number, y1: number) => Math.min(box.y1, y1) - Math.max(box.y0, y0) > 0.05;
@@ -539,6 +541,7 @@ export function placeLibreAuMur(
   for (const o of baies) {
     if (aSaHauteur(o.yCenter - o.height / 2, o.yCenter + o.height / 2)) obstacles.push({ coins: corps(o, 0.25, 0.25) });
   }
+  for (const coins of zones) obstacles.push({ coins });
 
   let mieux: { centre: Pt; yaw: number; d: number } | null = null;
   for (const w of walls) {
@@ -627,6 +630,7 @@ const ADOSSABLES = new Set([
   'lit120', 'litCoffre', 'litEscamotable', 'commodeLarge', 'armoireCoulissante', 'miroirSurPied', 'litEnfant', 'litGigogne',
   'litMezzanine', 'bureauEnfant', 'tableLanger', 'coffreJouets', 'meubleBas40', 'meubleBas80', 'meubleAngle', 'colonneCuisine',
   'evierDouble', 'frigoBas', 'frigoEncastre', 'congelateur', 'lv45', 'banquetteAngle', 'poubelle', 'canape4', 'canapeConvertible',
+  'canapeAngle', 'meridienne',
   'convertibleOuvert', 'vitrine', 'poeleBois', 'poeleGranules', 'cheminee', 'baignoireDouche', 'baignoireAngle', 'doucheAngle', 'laveMains',
   'etagereSdb', 'meubleWc', 'colonneLinge', 'panierLinge', 'bureauAngle', 'armoireBureau', 'vestiaire', 'porteParapluies',
   'climMobile', 'bacLaver', 'etagereMetal', 'etabli', 'ballonThermo', 'pompeAChaleur', 'velo', 'abri', 'arbreChat', 'litMedical',
@@ -726,6 +730,166 @@ function dansLAngle(
   const versX = -gauche - box.width / 2 + box.depth / 2;
   const versZ = box.depth / 2 - box.width / 2;
   return { centre: { x: c.x + ex.x * versX + ez.x * versZ, z: c.z + ex.z * versX + ez.z * versZ }, yaw: yaw + Math.PI / 2 };
+}
+
+/*
+  CE QUI FAIT LA LIGNE D'UNE CUISINE — bas, électroménager, colonnes. Ceux-là
+  se suivent sur le même mur : le deuxième meuble bas se range contre le
+  premier, au lieu d'aller chercher le mur d'en face.
+*/
+const LIGNE_DE_CUISINE = new Set([
+  'meubleBas40', 'meubleBas', 'meubleBas80', 'meubleBas120', 'meubleAngle', 'colonneCuisine', 'evier', 'evierDouble',
+  'plaque', 'plaque80', 'fourBas', 'four', 'fourEtPlaque', 'colonneFour', 'frigo', 'frigoBas', 'frigoEncastre', 'frigoUs',
+  'caveVin', 'lv45', 'lv',
+]);
+
+/**
+ * Ce meuble, posé ou relevé, fait-il la ligne de la cuisine ? Le scan ne dit
+ * que « rangement » et « évier » : ils n'en sont que dans une cuisine.
+ */
+export function estDeLaCuisine(o: { modele?: string; category?: string }, enCuisine: boolean): boolean {
+  if (o.modele) return LIGNE_DE_CUISINE.has(o.modele);
+  return /stove|oven|dishwasher|refrigerator/i.test(o.category ?? '') || (enCuisine && /storage|sink/i.test(o.category ?? ''));
+}
+
+/**
+ * DOS AU MUR DÈS LA POSE — tour 7, essai au doigt : choisi d'un appui, le
+ * meuble bas arrivait au milieu du séjour, contre la table, et il fallait le
+ * traîner puis le tourner. Ce qui s'adosse dans la vraie vie (`sAdosse`) prend
+ * la place LIBRE la plus proche du milieu de la pièce, comme les meubles
+ * muraux (`placeLibreAuMur`) : ni dans la course d'une porte, ni en travers
+ * d'une fenêtre s'il monte jusqu'à elle, ni sur un autre meuble.
+ *
+ * Un élément de cuisine se range d'abord au flanc du dernier posé. Un meuble
+ * d'angle cherche un angle. Un lit, une armoire laissent la fenêtre libre tant
+ * qu'il reste un autre mur. Null quand rien n'est libre : l'appelant fait
+ * alors comme avant.
+ */
+export function placeDosAuMur(
+  key: string,
+  milieu: Pt,
+  box: { width: number; depth: number; y0: number; y1: number },
+  piece: { walls: WallSeg[]; contour: Pt[] },
+  tous: WallSeg[],
+  /** Dans l'ordre de la pose ; `cuisine` : voir `estDeLaCuisine`. */
+  voisins: (VoisinDuMur & { cuisine?: boolean })[],
+  baies: WallSeg[],
+  zones: Pt[][],
+): { centre: Pt; yaw: number } | null {
+  if (!sAdosse(key)) return null;
+  const libre = (vers: Pt, murs = piece.walls, b = baies) =>
+    placeLibreAuMur(vers, box, murs, tous, piece.contour, voisins, b, zones);
+  const ligne = LIGNE_DE_CUISINE.has(key) ? voisins.filter((v) => v.cuisine && v.y0 < box.y0 + 0.3).reverse() : [];
+  const repere = ligne[0] ? { x: ligne[0].cx, z: ligne[0].cz } : milieu;
+
+  if (DANS_UN_ANGLE.has(key)) {
+    let mieux: { centre: Pt; yaw: number; d: number } | null = null;
+    for (const coin of piece.contour) {
+      const bord = libre(coin);
+      const p = bord && dansLAngle(bord, box, piece.walls);
+      // Bien dans CET angle, et la place tient encore une fois le meuble tourné.
+      if (!p || Math.hypot(p.centre.x - coin.x, p.centre.z - coin.z) > Math.hypot(box.width, box.depth) / 2 + 0.25) continue;
+      const tenu = libre(p.centre);
+      if (!tenu || Math.hypot(tenu.centre.x - p.centre.x, tenu.centre.z - p.centre.z) > 0.02) continue;
+      const d = Math.hypot(p.centre.x - repere.x, p.centre.z - repere.z);
+      if (!mieux || d < mieux.d) mieux = { ...p, d };
+    }
+    if (mieux) return { centre: mieux.centre, yaw: mieux.yaw };
+  }
+
+  for (const v of ligne) {
+    const ex = { x: Math.cos(v.yaw), z: Math.sin(v.yaw) };
+    const dos = { x: -ex.z, z: ex.x };
+    // Le mur auquel il est adossé, et lui seul : l'alignement se fait sur ce mur.
+    const sien = piece.walls.filter((w) => {
+      const L = segLength(w);
+      if (w.type !== 'wall' || L < 1e-6) return false;
+      const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+      const loin = (w.a.x - v.cx) * dos.x + (w.a.z - v.cz) * dos.z - v.depth / 2;
+      return Math.abs(u.x * ex.x + u.z * ex.z) > 0.996 && loin > -0.1 && loin < 0.3;
+    });
+    const p = sien.length > 0 ? libre({ x: v.cx, z: v.cz }, sien) : null;
+    // Au flanc, à trois centimètres près : plus loin, un autre de la ligne fait mieux.
+    const ecart = p && Math.abs((p.centre.x - v.cx) * ex.x + (p.centre.z - v.cz) * ex.z) - (v.width + box.width) / 2;
+    if (ecart !== null && ecart < 0.03) return p;
+  }
+
+  // Toute la hauteur d'une fenêtre compte pour qui ne se met pas dessous.
+  const degagees = PAS_SOUS_LA_FENETRE.has(key)
+    ? baies.map((o) => (o.type === 'window' ? { ...o, yCenter: (box.y0 + box.y1) / 2, height: box.y1 - box.y0 } : o))
+    : null;
+  return (degagees && libre(repere, piece.walls, degagees)) ?? libre(repere);
+}
+
+/** Le mur qui tient le meuble glissé, et le cap qu'il lui donne. */
+export interface AccrocheAuMur {
+  wallId: string;
+  sens: 1 | -1;
+  yaw: number;
+}
+
+/**
+ * GLISSÉ CONTRE UN MUR, IL LUI TOURNE LE DOS — tour 7 : amené au mur d'à côté,
+ * le meuble bas y présentait son flanc ou sa façade.
+ *
+ * Seul le CAP est rendu : la place reste celle du doigt, et rien n'attire (voir
+ * `poser.ts`, l'aimant retiré par le patron). Et UNE FOIS : tant que le meuble
+ * touche encore le mur qui l'a tourné (`tenu`), ou longe celui auquel il était
+ * déjà adossé, les autres murs ne lui disent rien — sinon il virevolterait dans
+ * chaque angle. Éloigné, il retrouve le cap qu'il avait au départ du geste.
+ *
+ * `box.yaw` est ce cap de départ. `contours` : les pièces ; un doigt passé
+ * dehors, de l'autre côté d'une façade, parle encore de la pièce.
+ */
+export function accrocherAuMur(
+  vise: Pt,
+  box: { width: number; depth: number; yaw: number },
+  murs: WallSeg[],
+  faces: Map<string, DemiFaces>,
+  contours: Pt[][],
+  tenu: AccrocheAuMur | null,
+): AccrocheAuMur | null {
+  const ex = { x: Math.cos(box.yaw), z: Math.sin(box.yaw) };
+  const habite = (p: Pt) => contours.some((c) => pointInPolygon(p, c));
+  let longe: AccrocheAuMur | null = null;
+  let mieux: { a: AccrocheAuMur; d: number } | null = null;
+  for (const w of murs) {
+    const L = segLength(w);
+    if (w.type !== 'wall' || L < Math.min(box.width, 0.3)) continue;
+    const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+    const s = (vise.x - w.a.x) * u.x + (vise.z - w.a.z) * u.z;
+    if (s < 0 || s > L) continue;
+    const plus = { x: -u.z, z: u.x };
+    const cote = (vise.x - w.a.x) * plus.x + (vise.z - w.a.z) * plus.z;
+    // Trop loin pour tout meuble de cette taille : on ne regarde pas plus avant.
+    if (Math.abs(cote) > Math.max(box.width, box.depth) + 1) continue;
+    const f = faces.get(w.id) ?? demiFacesDe(murs, w);
+    const face = (k: 1 | -1) => (k > 0 ? f.plus : f.moins);
+    const devant = (k: 1 | -1): Pt => ({
+      x: w.a.x + u.x * s + plus.x * k * (face(k) + 0.1),
+      z: w.a.z + u.z * s + plus.z * k * (face(k) + 0.1),
+    });
+    let sens: 1 | -1 = cote >= 0 ? 1 : -1;
+    if (contours.length > 0 && !habite(devant(sens))) {
+      sens = sens > 0 ? -1 : 1;
+      if (!habite(devant(sens))) continue;
+    }
+    const n = { x: plus.x * sens, z: plus.z * sens };
+    /** Du nu du mur au centre visé ; négatif quand le doigt l'a dépassé. */
+    const d = cote * sens - face(sens);
+    if (d < -1) continue;
+    // Le dos (+z local) regarde le mur : ez = −n (voir `contreLeMurLePlusProche`).
+    const yaw = Math.atan2(n.x, -n.z);
+    const enTravers = Math.abs(ex.x * n.x + ex.z * n.z);
+    const demi = (enTravers * box.width + Math.sqrt(Math.max(0, 1 - enTravers * enTravers)) * box.depth) / 2;
+    const contact = Math.max(demi, box.depth / 2) + 0.01;
+    const sien = tenu?.wallId === w.id && tenu.sens === sens;
+    // Cinq centimètres de plus pour le lâcher que pour le prendre : il ne bat pas au bord.
+    if (sien && d <= contact + 0.05) return tenu;
+    if (Math.cos(box.yaw - yaw) > 0.99 && d <= box.depth / 2 + 0.3) longe = { wallId: w.id, sens, yaw: box.yaw };
+    else if (d <= contact && (!mieux || d < mieux.d)) mieux = { a: { wallId: w.id, sens, yaw }, d };
+  }
+  return longe ?? mieux?.a ?? null;
 }
 
 /**

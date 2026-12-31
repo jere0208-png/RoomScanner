@@ -155,6 +155,22 @@ const AU_RAS_DU_SOL = 0.05;
 /** Au-dessus, il est plus haut qu'un vantail : la porte passe dessous. */
 const AU_DESSUS_DE_LA_PORTE = 2.05;
 
+/** Ce que chaque porte demande de libre au sol : sa course, et le pas de l'autre côté. */
+export const zonesDesBattants = (battants: Battant[]): Pt[][] =>
+  battants.flatMap((b) => [quartDeCercle(b), derriereLaPorte(b)]).filter((z): z is Pt[] => !!z);
+
+/** Devant une baie sans battant (passage, coulissante, placard) : soixante centimètres de chaque côté. */
+export function seuilDeLaBaie(o: WallSeg): Pt[] {
+  const L = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) || 1;
+  const n = { x: (-(o.b.z - o.a.z) / L) * 0.6, z: ((o.b.x - o.a.x) / L) * 0.6 };
+  return [
+    { x: o.a.x + n.x, z: o.a.z + n.z },
+    { x: o.b.x + n.x, z: o.b.z + n.z },
+    { x: o.b.x - n.x, z: o.b.z - n.z },
+    { x: o.a.x - n.x, z: o.a.z - n.z },
+  ];
+}
+
 /**
  * Les meubles qui heurtent le battant de chaque porte, OU QUI SE DRESSENT
  * DERRIÈRE : identifiant de la porte → identifiants des meubles, dans l'ordre
