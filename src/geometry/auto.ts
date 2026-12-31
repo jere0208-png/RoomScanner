@@ -46,6 +46,7 @@ import { CEILINGS, estLuminaire } from './ceiling';
 import { centreDe, derriereUnePorte, dessusDe, devantLeMur, empriseAuMur, lireLeMur, surLeMur, type MeublePose } from './faitsDePiece';
 import { equiperLaPiece, interrupteurDuLit, type PieceAEquiper } from './placementElec';
 import { placeDuFrigo, placeDuLaveLinge, placeDuTableau } from './pansDegages';
+import { PREFIXE } from './origineDesLampes';
 import { ACCES_ELOIGNES, RECUL_VOLET } from './reperesPlacement';
 import {
   constatsDePose,
@@ -76,9 +77,6 @@ const BORD = 0.2;
 const ECART = 0.3;
 /** Au-delà de cet écart de hauteur, deux appareils ne se gênent pas : la plinthe et la crédence. */
 const HAUTEUR_VOISINE = 0.5;
-
-/** Le début du nom des appareils posés par les idées d'éclairage (voir `pieceAEclairer`). */
-export const PREFIXE = 'ecl-';
 
 /** Un point lumineux ou une applique DÉJÀ posé, à relier à une commande posée (ou déjà là). */
 export interface LienAuto {

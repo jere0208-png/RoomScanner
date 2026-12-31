@@ -280,6 +280,7 @@ import { ficheElec } from './result/ficheElec';
 import { astuce, useAstuce } from '../ui/astuce';
 import { teinteDePorteSuivante } from '../ui/teintesPortes';
 import { celebrerSiAuxNormes, resetCelebration } from '../ui/auxNormes';
+import { estEquipe } from '../geometry/origineDesLampes';
 import { useModeElec, useUsage } from '../store/usage';
 import { usePremieresFois } from '../store/premieresFois';
 import { useFigePendantLeGeste } from '../store/geste';
@@ -3944,8 +3945,9 @@ export function ResultScreen() {
   /*
     LA NORME ATTEND LE PREMIER APPAREIL. Sans lui, un seul défaut de relevé
     allumait la pastille ET y comptait toutes les prises « manquantes ».
+    Une lampe choisie dans les idées d'éclairage n'en est pas un.
   */
-  const elecCommencee = fixtures.length + ceiling.length > 0;
+  const elecCommencee = estEquipe({ fixtures, ceiling });
   const aPrevoir = alimentationsAPrevoir(fixtures, ceiling).length > 0;
   /*
     LE PLAN PASSE AUX NORMES — et l'application le dit, une fois.
