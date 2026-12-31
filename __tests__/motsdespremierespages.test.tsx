@@ -50,3 +50,11 @@ it('aucun écran ne garde un ancien mot', () => {
   // « Aligner » reste le mot des meubles qu'on aligne entre eux.
   expect(ou(/label="Aligner"|Murs alignés/)).toEqual([]);
 });
+
+it('les parcours du simulateur touchent des boutons qui existent encore', () => {
+  const dossier = path.join(__dirname, '../.maestro');
+  const lus = fs.readdirSync(dossier, { recursive: true }).map(String).filter((f) => f.endsWith('.yaml'));
+  expect(lus.length).toBeGreaterThan(5);
+  const anciens = lus.filter((f) => /Découvrir sans compte|Passer la question|Mesurer et aménager|Terminer la visite/.test(fs.readFileSync(path.join(dossier, f), 'utf8')));
+  expect(anciens).toEqual([]);
+});
