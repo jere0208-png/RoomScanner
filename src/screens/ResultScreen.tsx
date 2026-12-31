@@ -2700,10 +2700,10 @@ export function ResultScreen() {
                 walls: st.walls,
                 openings: st.openings,
                 rooms: st.rooms,
-                fixtures: st.fixtures,
+                fixtures: modeElec ? st.fixtures : [],
                 photos: [],
                 objects: st.objects,
-                ceiling: st.ceiling,
+                ceiling: modeElec ? st.ceiling : [],
               },
               n,
             );
@@ -2716,7 +2716,8 @@ export function ResultScreen() {
         return;
       }
       const obj = buildObj(
-        { walls, openings, objects, rooms, fixtures, ceiling },
+        // Comme à l'écran : la maquette ne porte l'électricité que dans son mode.
+        { walls, openings, objects, rooms, fixtures: modeElec ? fixtures : [], ceiling: modeElec ? ceiling : [] },
         scanName,
       );
       await RoomScan.shareText(obj, objFilename(scanName));
@@ -2902,8 +2903,9 @@ export function ResultScreen() {
     if (!exportOuvert('le DXF')) return;
     try {
       await RoomScan.shareText(
-        // Le plafond (rubans LED compris) en mode Électricité, là où il existe.
-        buildDxf({ walls, openings, rooms, fixtures, objects, ceiling: modeElec ? ceiling : [] }),
+        // L'appareillage et le plafond (rubans LED compris) en mode Électricité,
+        // là où ils existent : l'écran et le PDF les taisent ailleurs.
+        buildDxf({ walls, openings, rooms, fixtures: modeElec ? fixtures : [], objects, ceiling: modeElec ? ceiling : [] }),
         // Le niveau s'écrit comme au PDF et au tableur (voir `nomDeFichier`).
         dxfFilename(scanName, niveaux.length > 1 ? nomDuNiveau(niveauCourant) : undefined),
       );
