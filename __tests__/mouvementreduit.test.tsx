@@ -168,7 +168,7 @@ it('tout fichier qui anime connaît le réglage', () => {
       const src = fs.readFileSync(f, 'utf8');
       return (
         /Animated\.(timing|spring|loop|decay)\(|LayoutAnimation\./.test(src) &&
-        !/reduireLesAnimations|useReduceMotion|dureeDuMouvement|isReduceMotionEnabled/.test(src)
+        !/reduireLesAnimations|useReduceMotion|useMoinsDeMouvement|dureeDuMouvement|isReduceMotionEnabled/.test(src)
       );
     })
     .map((f) => path.basename(f))
