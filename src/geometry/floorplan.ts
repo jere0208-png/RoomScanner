@@ -2556,15 +2556,17 @@ export function wallRunsAuNu(
   w: WallSeg,
   openings: WallSeg[],
   parts?: ({ surface: RoomSurface | null; walls?: WallSeg[] })[],
+  /** Ses bouts aussi au nu : son chiffre s'écrit au milieu de ce qu'il mesure. */
+  boutsAuNu = false,
 ): WallRun[] {
   const runs = wallRuns(w, openings);
   if (runs.length === 0) return runs;
   const L = segLength(w);
   const { s0, s1 } = bornesAuNu(walls, w, parts);
-  return runs.map((r) => ({
-    ...r,
-    length: Math.max(0, Math.min(r.t1 * L, s1) - Math.max(r.t0 * L, s0)),
-  }));
+  return runs.map((r) => {
+    const [d, f] = [Math.max(r.t0 * L, s0), Math.min(r.t1 * L, s1)];
+    return { ...r, ...(boutsAuNu && f > d ? { t0: d / L, t1: f / L } : {}), length: Math.max(0, f - d) };
+  });
 }
 
 /**
