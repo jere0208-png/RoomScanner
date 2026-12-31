@@ -647,6 +647,8 @@ interface Props {
    * cadrage de départ se centre sur ce qui reste visible.
    */
   marges?: { haut: number; bas: number };
+  /** La page de fin de scan : les côtés pas vus, en tirets (voir `geometry/manquants`). */
+  manquants?: { a: Pt; b: Pt }[];
   /** Une consigne de pose est affichée sous l'en-tête : ce qu'elle y prend (pt). */
   consigne?: number;
   /** Cadrage courant, remonté à chaque geste : la 3D le reprend tel quel. */
@@ -1255,6 +1257,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   circuitMarks: circuitMarksDemandes,
   filigrane,
   pleinCadre,
+  manquants,
   poses,
   onPose,
   recalage,
@@ -3005,6 +3008,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       return mieux;
     };
     for (const part of parts) {
+      // Fin de scan : une pièce ouverte n'a pas de surface à annoncer, ses tirets le disent.
+      if (manquants && !part.surface?.exact) continue;
       const roomName = roomById.get(part.roomId)?.name ?? '';
       const tenu = avant?.noms.get(part.roomId);
       const auLarge = !!tenu && tenu.pose === 'libre' && tenu.echelle >= 0.85 && !(plusDePlace && tenu.textes.some((l) => l.t.startsWith(nomAbrege(roomName)) && !l.t.startsWith(roomName)));
@@ -3448,6 +3453,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     mTraits,
     cotesTotales,
     pastillesPosees,
+    manquants,
   ]);
 
   /**
@@ -4534,7 +4540,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               </Pattern>
             </Defs>
             {parts.map((part) => {
-              if (!part.surface) return null;
+              if (!part.surface || (manquants && !part.surface.exact)) return null;
               const poly = part.surface.pts
                 .map((p) => {
                   const q = mTraits.toPx(p);
@@ -4612,7 +4618,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     showSurfaces, dots, mTraits, parts, editable, onSelectRoom, onSelectObject, onSelectWall,
-    fillOf, planElec, decorDesMurs, c, lames, matieres, tourDesLames,
+    fillOf, planElec, decorDesMurs, c, lames, matieres, tourDesLames, manquants,
   ]);
 
   /** Pas de point du semis sous un nom : ils s'y lisaient comme de la ponctuation, « 3,40 ×· ». */
@@ -6249,6 +6255,16 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                   />
                 );
               })}
+
+            {/* Les côtés que le scan n'a pas vus : voir `geometry/manquants`. */}
+            {manquants?.map((t, i) => {
+              const p0 = mTraits!.toPx(t.a);
+              const p1 = mTraits!.toPx(t.b);
+              return (
+                <Line key={`manque-${i}`} testID="cote-manquant" x1={p0.x} y1={p0.y} x2={p1.x} y2={p1.y}
+                  stroke={c.amber} strokeWidth={3.5} strokeDasharray="9 8" strokeLinecap="round" />
+              );
+            })}
 
             {coucheDesRetours}
 

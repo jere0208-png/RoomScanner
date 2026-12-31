@@ -4087,7 +4087,12 @@ export interface ScanState {
   setProcessing: (v: boolean) => void;
   setError: (m: string | null) => void;
   applyLiveUpdate: (u: ScanUpdate) => void;
-  finalize: (r: ScanResult) => void;
+  /**
+   * `remplace` : le relevé qu'on REFAIT (voir `refaireLeReleve`), ou `null`
+   * s'il n'était pas rangé. Il ne part qu'une fois le nouveau écrit sur le
+   * disque ; sans un seul mur neuf, rien ne change.
+   */
+  finalize: (r: ScanResult, refait?: { remplace: string | null }) => void;
   /**
    * UN PASSAGE DE PLUS, réuni au relevé courant.
    *
@@ -11205,7 +11210,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       get().ecrireBrouillon();
     },
 
-    finalize: (r) => {
+    finalize: (r, refait) => {
       // Le scan est d'un seul tenant : une liste de surfaces, une liste de
       // meubles. Les pièces, on les trouve nous-mêmes.
       const surfaces = r.rooms?.length
@@ -11341,6 +11346,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         };
       });
 
+      if (refait && walls.length === 0) {
+        // On refaisait un plan : il est toujours là, et il reste (voir `stop`, qui le dit).
+        set({ processing: false, scanning: false, screen: 'result' });
+        return;
+      }
+      // Le plan qu'on refait s'oublie ici, comme au départ d'un scan neuf.
+      if (refait) get().repartirANeuf();
+
       if (walls.length === 0) {
         // Rien d'exploitable : on montre l'état vide, sans polluer la bibliothèque.
         set({
@@ -11371,7 +11384,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // C'est ICI que le palier gratuit se consomme — « générer un plan »,
       // c'est en garder un. Un essai jeté avant la fin ne compte pas, et
       // supprimer un relevé ne rend pas le quota.
-      useAccountStore.getState().noterPlanCree();
+      // Et refaire un plan n'en crée pas un second.
+      if (!refait) useAccountStore.getState().noterPlanCree();
       dejaCompte = true;
       const cle = nouvelleCle();
       const now = new Date();
@@ -11454,6 +11468,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       draftEcrit = '';
       apresEcriture().then((ok) => {
         if (ok && draftEcrit === '') AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+        // Le nouveau est en sûreté : celui qu'il remplace peut partir.
+        if (ok && refait?.remplace) get().deleteSave(refait.remplace);
       });
       // Un scan terminé est un dossier : il monte comme les autres, sans
       // attendre que le patron pense à toucher « Enregistrer ».

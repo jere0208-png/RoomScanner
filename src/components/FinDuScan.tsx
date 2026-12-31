@@ -1,0 +1,201 @@
+/**
+ * LA PAGE DE FIN DE SCAN — « Votre plan est prêt », le plan, deux boutons.
+ *
+ * Demande du patron (30/12/2026) : « je ne vois pas trop l'intérêt d'une
+ * notation, on devrait avoir une page très professionnelle présentant le plan
+ * avec la possibilité de refaire un scan ou alors de continuer avec
+ * celui-ci ». Maquettes acceptées : `fin-1-plan`, `fin-2-3d`, `fin-3-incomplet`.
+ *
+ * LE PLAN N'EST PAS ICI : c'est celui de `ResultScreen`, dans une carte. Il
+ * ne se dessine qu'une fois, et « Continuer » n'attend rien. Ce fichier ne
+ * tient que ce qu'il y a autour : le titre, les deux boutons, et la page
+ * d'un scan qui n'a vu aucun mur.
+ */
+import React, { useEffect } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Rect } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { hauteurLue, nomDuNiveau } from '../geometry/floorplan';
+import { themedStyles, useTheme, type Palette } from '../theme';
+import type { FinDuScan } from '../store/finDuScan';
+import { annoncer } from '../ui/annoncer';
+import { motPourRefaire } from '../native/useRoomScan';
+import { Presse } from './Presse';
+import { PLAFOND_TITRE } from './EnTetePage';
+
+const INSECABLE = '\u00a0';
+const enM = (x: number) => x.toFixed(2).replace('.', ',');
+
+/** Ce que la page lit d'une pièce pour en dire le plafond. */
+interface PieceLue {
+  aire: number;
+  plafond: Parameters<typeof hauteurLue>[0];
+}
+
+/**
+ * LE PLAFOND, S'IL A ÉTÉ MESURÉ — et sur la moitié du plan au moins : une
+ * hauteur lue dans la seule entrée ne vaut pas pour le logement. Des pièces
+ * de hauteurs différentes se disent de la plus basse à la plus haute.
+ */
+export function direLePlafond(pieces: readonly PieceLue[]): string | null {
+  const lues = pieces.flatMap((p) => {
+    const h = hauteurLue(p.plafond);
+    return h === undefined ? [] : [{ h, aire: p.aire }];
+  });
+  const somme = (l: readonly { aire: number }[]) => l.reduce((s, x) => s + x.aire, 0);
+  if (lues.length === 0 || somme(lues) < somme(pieces) / 2) return null;
+  const bas = Math.min(...lues.map((x) => x.h));
+  const haut = Math.max(...lues.map((x) => x.h));
+  // À cinq centimètres près, c'est le même plafond : la mesure, pas la maison.
+  if (haut - bas <= 0.05) {
+    const h = lues.reduce((s, x) => s + x.h * x.aire, 0) / (somme(lues) || 1);
+    return `plafond à ${enM(h || bas)} m`;
+  }
+  return `plafonds de ${enM(bas)} à ${enM(haut)} m`;
+}
+
+/** Le titre, la phrase et le rang des boutons : tout ce que la page dit. */
+export function motsDeLaFin(
+  fin: FinDuScan,
+  plan: { pieces: number; surface: string | null; plafond: string | null; traits: number },
+): { titre: string; phrase: string; precision?: string } {
+  if (fin.incomplet) {
+    const un = plan.traits === 1;
+    const traits = un ? 'Le trait orange n’a pas été vu.' : 'Les traits orange n’ont pas été vus.';
+    // Sans trait calculable, on n'en parle pas : on dit ce qu'on sait.
+    return {
+      titre: fin.titre ?? (plan.traits > 0 ? (un ? 'Il manque un mur' : 'Il manque des murs') : 'Une pièce n’est pas fermée'),
+      phrase: plan.traits > 0 && !fin.phraseDAbord ? traits : fin.phrase ?? 'Il lui manque un mur.',
+    };
+  }
+  return {
+    titre: 'Votre plan est prêt',
+    phrase: [
+      ...(fin.genre === 'etage' ? [nomDuNiveau(fin.niveau)] : []),
+      ...(plan.pieces > 0 ? [`${plan.pieces} pièce${plan.pieces > 1 ? 's' : ''}`] : []),
+      ...(plan.surface ? [`${plan.surface} m²`] : []),
+      ...(plan.plafond ? [plan.plafond] : []),
+    ]
+      .map((m) => m.replace(/ /g, INSECABLE))
+      .join(' · '),
+    ...(fin.precision ? { precision: fin.precision } : {}),
+  };
+}
+
+export function FinEnTete({ titre, phrase, precision }: { titre: string; phrase: string; precision?: string }) {
+  const s = getStyles(useTheme());
+  const marges = useSafeAreaInsets();
+  // La page arrive toute seule, au bout de l'assemblage : VoiceOver la lit.
+  useEffect(() => {
+    annoncer([titre, phrase, precision].filter(Boolean).join('. '));
+  }, [titre, phrase, precision]);
+  return (
+    <View style={[s.tete, { paddingTop: Math.max(marges.top, 20) + 12 }]}>
+      <Text style={s.titre} accessibilityRole="header" maxFontSizeMultiplier={PLAFOND_TITRE}>
+        {titre}
+      </Text>
+      <Text style={s.phrase}>{phrase}</Text>
+      {precision ? <Text style={s.phrase}>{precision}</Text> : null}
+    </View>
+  );
+}
+
+/** Ce que « Refaire » épargne, dit à VoiceOver : la pastille du scan le redit à tous. */
+const INDICE: Record<FinDuScan['genre'], string> = {
+  neuf: 'Ce plan reste jusqu’à la fin du nouveau scan',
+  etage: 'Le reste du plan ne change pas',
+  complement: 'Le reste du plan ne change pas',
+};
+
+export function FinBoutons({
+  fin,
+  suite = 'Continuer avec ce plan',
+  onRefaire,
+  onContinuer,
+}: {
+  fin: FinDuScan;
+  suite?: string;
+  onRefaire: () => void;
+  onContinuer: () => void;
+}) {
+  const s = getStyles(useTheme());
+  const marges = useSafeAreaInsets();
+  const boutons = [
+    { mot: suite, faire: onContinuer, indice: undefined as string | undefined },
+    { mot: motPourRefaire(fin), faire: onRefaire, indice: INDICE[fin.genre] },
+  ];
+  // Il manque des murs : refaire devient le geste attendu.
+  if (fin.incomplet) boutons.reverse();
+  return (
+    <View style={[s.pied, { paddingBottom: Math.max(marges.bottom, 16) + 8 }]}>
+      {boutons.map((b, i) => (
+        <Presse
+          key={b.mot}
+          echelle={0.98}
+          style={[s.bouton, i === 0 ? s.plein : s.blanc]}
+          accessibilityRole="button"
+          accessibilityLabel={b.mot}
+          accessibilityHint={b.indice}
+          onPress={b.faire}>
+          <Text style={[s.mot, i === 0 && s.motPlein]}>{b.mot}</Text>
+        </Presse>
+      ))}
+    </View>
+  );
+}
+
+/** Un scan qui n'a pas vu un seul mur : rien à montrer, et quoi faire. */
+export function FinSansMur({ fin, onRefaire, onDessiner }: { fin: FinDuScan; onRefaire: () => void; onDessiner: () => void }) {
+  const c = useTheme();
+  const s = getStyles(c);
+  return (
+    <View style={s.page}>
+      <FinEnTete titre="Aucun mur n’a été vu" phrase="Balayez lentement, du sol au plafond." />
+      <View style={[s.carte, s.vide]} accessible={false}>
+        <Svg width="62%" height="50%" viewBox="0 0 200 160">
+          <Rect x={4} y={4} width={192} height={152} rx={3} fill="none" stroke={c.amber} strokeWidth={4} strokeDasharray="10 9" strokeLinecap="round" />
+        </Svg>
+      </View>
+      <FinBoutons fin={{ ...fin, incomplet: true }} suite="Dessiner le plan" onRefaire={onRefaire} onContinuer={onDessiner} />
+    </View>
+  );
+}
+
+/** La carte du plan, partagée avec `ResultScreen` : l'ombre dehors, l'arrondi dedans. */
+export const carteDeFin = (c: Palette) => getStyles(c).carte;
+export const dansLaCarteDeFin = (c: Palette) => getStyles(c).dansLaCarte;
+
+const getStyles = themedStyles((c: Palette) =>
+  StyleSheet.create({
+    page: { flex: 1, backgroundColor: c.bg },
+    tete: { paddingHorizontal: 18, paddingBottom: 18 },
+    titre: { fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: -0.4, color: c.ink },
+    phrase: { marginTop: 3, fontSize: 15, lineHeight: 20, fontWeight: '500', color: c.inkSoft },
+    carte: {
+      flex: 1,
+      marginHorizontal: 16,
+      borderRadius: 24,
+      backgroundColor: c.surface,
+      shadowColor: '#0B0D12',
+      shadowOpacity: 0.07,
+      shadowRadius: 24,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 3,
+    },
+    dansLaCarte: { borderRadius: 24, overflow: 'hidden' },
+    vide: { alignItems: 'center', justifyContent: 'center' },
+    pied: { paddingHorizontal: 16, paddingTop: 24, gap: 12 },
+    bouton: { minHeight: 54, borderRadius: 18, paddingHorizontal: 20, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
+    plein: { backgroundColor: c.blue },
+    blanc: {
+      backgroundColor: c.surface,
+      shadowColor: '#0B0D12',
+      shadowOpacity: 0.05,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 2 },
+      elevation: 1,
+    },
+    mot: { fontSize: 17, fontWeight: '700', textAlign: 'center', color: c.ink },
+    motPlein: { color: '#FFFFFF' },
+  }),
+);

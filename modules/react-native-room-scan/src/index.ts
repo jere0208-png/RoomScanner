@@ -652,6 +652,16 @@ export const RoomScan = {
   resume: (): void => RoomScanModule.resumeRoomScan(),
 
   /**
+   * ON REFAIT LE DERNIER SCAN — à appeler juste avant `start` ou
+   * `startAdditional`. L'iPhone garde les passages du plan : sans ça, la pièce
+   * refaite se réunissait à celle qu'on refait, ratée comprise. `abandon` les
+   * remet tels qu'ils étaient. Sans effet sur un binaire d'avant.
+   */
+  mettreDeCote: (): void => {
+    if (RoomScanModule?.mettreDeCoteLeScan) RoomScanModule.mettreDeCoteLeScan();
+  },
+
+  /**
    * Photo de repérage : l'appareil photo du système, puis DEUX choses — le
    * chemin du fichier de cache écrit dans Documents, et l'identifiant
    * durable de l'image dans la photothèque de l'utilisateur.

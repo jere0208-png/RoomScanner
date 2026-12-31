@@ -186,9 +186,9 @@ describe('ce que l’app dit du relevé', () => {
 
   it('le bilan de fin de scan compte la pièce fermée et sa surface', () => {
     scanner(studio, [[0, 1, 0, 1.9]]);
-    const b = bilanDuReleve({ rooms: st().rooms, walls: st().walls, openings: st().openings, objects: st().objects })!;
+    const b = bilanDuReleve({ rooms: st().rooms, walls: st().walls })!;
     expect(b.surface).toBe(24);
-    expect(b.criteres.find((c) => c.cle === 'structure')!.points).toBe(b.criteres.find((c) => c.cle === 'structure')!.sur);
+    expect(b).toMatchObject({ pieces: 1, fermees: 1, manque: false });
   });
 
   it('des murs que plus aucune pièce ne réclame sont signalés', () => {
