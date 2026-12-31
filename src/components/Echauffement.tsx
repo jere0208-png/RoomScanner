@@ -7,9 +7,10 @@
  * murs voilés, jour cuit). Elle ne le fait qu'une fois par lancement, et pour
  * n'importe quel logement : l'appartement d'exemple, minuscule et invisible, suffit.
  *
- * QUAND : à l'accueil ou dans « Mes plans », au repos ; sinon pendant l'assemblage
- * du scan, où l'on attend déjà. Jamais pendant qu'on scanne, ni sur un plan. Trop
- * chaud, le natif patiente ; mémoire courte, on renonce.
+ * QUAND : à l'accueil ou dans « Mes plans », au repos. Jamais pendant qu'on scanne,
+ * ni sur un plan, ni pendant l'assemblage du scan : essayé, elle n'y finissait pas
+ * et retardait de quatre secondes la vraie maquette, qui apprend les mêmes matières.
+ * Trop chaud, le natif patiente ; mémoire courte, on renonce.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
@@ -85,25 +86,25 @@ function* logementTemoin(): ParEtapes<{ dessus: object; dedans: object }> {
 }
 
 export function Echauffement() {
-  const quand = useScanStore((s) =>
-    s.processing ? 'tout de suite' : (s.screen === 'home' || s.screen === 'library') && !s.scanning ? 'au repos' : 'jamais',
+  const auRepos = useScanStore((s) =>
+    (s.screen === 'home' || s.screen === 'library') && !s.scanning && !s.processing,
   );
   const possible = !!RoomScanVisite && !!RoomScanVisitePorte;
   const [renonce, setRenonce] = useState(false);
   const [vue, setVue] = useState<'attend' | 'dessus' | 'dedans' | 'finie'>('attend');
   useEffect(() => {
-    if (!possible || faite || renonce || quand === 'jamais') {
+    if (!possible || faite || renonce || !auRepos) {
       setVue('attend');
       return;
     }
-    const h = setTimeout(() => setVue((v) => (v === 'attend' ? 'dessus' : v)), quand === 'au repos' ? REPOS_AVANT_ECHAUFFEMENT : 0);
+    const h = setTimeout(() => setVue((v) => (v === 'attend' ? 'dessus' : v)), REPOS_AVANT_ECHAUFFEMENT);
     return () => clearTimeout(h);
-  }, [possible, renonce, quand]);
+  }, [possible, renonce, auRepos]);
   useEffect(() => {
     const ecoute = AppState.addEventListener('memoryWarning', () => setRenonce(true));
     return () => ecoute.remove();
   }, []);
-  const actif = possible && !renonce && quand !== 'jamais' && (vue === 'dessus' || vue === 'dedans');
+  const actif = possible && !renonce && auRepos && (vue === 'dessus' || vue === 'dedans');
   const logement = useCalculDavance('exemple', logementTemoin, actif ? 'repos' : 'non');
   const cle = useMemo(() => `temoin-${Date.now().toString(36)}`, []);
   if (!actif || !logement || !RoomScanVisite) return null;

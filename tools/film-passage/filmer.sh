@@ -7,7 +7,7 @@
 # Une scène : `repos`, `froid`, `zoom`, `tournee`, `contrordre`, suivie au besoin
 # de `:sombre` ou de `:calme` (« Réduire les animations »).
 # Une fin de scan : `scan3d`, `scanvisite`, `scanzoom`, `scanfiche`, `scanpose`,
-# `scanglisse`, `scanrouvre`, suivie de `:studio`, `:exemple` ou `:grand` (voir
+# `scanglisse`, `scanrouvre`, `scanaccueil`, `scanquitte`, suivie de `:studio`, `:exemple` ou `:grand` (voir
 # `atelier.js` ; l'app doit avoir été construite après `atelier.py`).
 set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"

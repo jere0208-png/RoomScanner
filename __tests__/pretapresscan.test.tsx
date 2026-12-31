@@ -204,16 +204,14 @@ describe('la carte graphique apprend nos matières', () => {
     expect(temoins(t2)).toHaveLength(0);
   });
 
-  it('pendant l’assemblage, tout de suite ; pendant le scan et sur un plan, jamais', async () => {
+  it('ni pendant le scan, ni pendant son assemblage, ni sur un plan : la vraie maquette passe avant', async () => {
     aLAccueil({ screen: 'scan', scanning: true });
     const t = monter(<Echauffement />);
-    await passer(5000);
-    expect(temoins(t)).toHaveLength(0);
-    act(() => useScanStore.setState({ processing: true }));
-    await passer(1000);
-    expect(temoins(t)).toHaveLength(1);
-    act(() => useScanStore.setState({ processing: false, scanning: false, screen: 'result' }));
-    expect(temoins(t)).toHaveLength(0);
+    for (const etat of [{}, { processing: true }, { processing: false, scanning: false, screen: 'result' }]) {
+      act(() => useScanStore.setState(etat as never));
+      await passer(5000);
+      expect(temoins(t)).toHaveLength(0);
+    }
   });
 });
 

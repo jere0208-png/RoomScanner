@@ -788,9 +788,54 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   override func didMoveToWindow() {
     super.didMoveToWindow()
     journal.noter(window == nil ? "hors fenetre" : "en fenetre")
-    // L'écran du plan s'en va avant la fin de la préparation : elle finit dans la visite.
     if window == nil, let porte = porte { emmenager(porte) }
-    if window != nil { reveiller() }
+    if window != nil {
+      rentrer()
+      reveiller()
+    }
+  }
+
+  /*
+    ON S'EN VA PENDANT LA PRÉPARATION. Retirer de l'écran une vue que la carte
+    graphique prépare fige tout jusqu'à ce qu'elle ait fini : 4,7 s mesurées sur
+    l'iPhone simulé (31/12/2026). La vue 3D finit donc à l'abri, invisible, dans la
+    même fenêtre, puis s'efface : le plan se ferme tout de suite.
+  */
+  private final class Abri: UIView {}
+  private var abri: Abri?
+  /// Celles qui finissent à l'abri : plus personne d'autre ne les tient.
+  private static var alAbri: [RoomScanVisite] = []
+
+  override func willMove(toWindow neuve: UIWindow?) {
+    super.willMove(toWindow: neuve)
+    guard neuve == nil, let ici = window, phase == .prepare, vue.superview === self else { return }
+    // La visite l'attend : elle finit là-bas.
+    if let porte = porte, porte.window != nil {
+      emmenager(porte)
+      return
+    }
+    let a = Abri(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+    a.alpha = 0.01
+    a.clipsToBounds = true
+    a.isUserInteractionEnabled = false
+    a.accessibilityElementsHidden = true
+    ici.insertSubview(a, at: 0)
+    a.addSubview(vue)
+    abri = a
+    Self.alAbri.append(self)
+    journal.noter("a l'abri \(cle)")
+  }
+
+  /// Revenue à l'écran, ou préparation finie : l'abri se défait.
+  private func rentrer() {
+    guard let a = abri else { return }
+    abri = nil
+    if vue.superview === a {
+      addSubview(vue)
+      vue.frame = bounds
+    }
+    a.removeFromSuperview()
+    Self.alAbri.removeAll { $0 === self }
   }
 
   /*
@@ -926,6 +971,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let suite = enAttente
     enAttente = []
     for e in suite { e.faire() }
+    rentrer()
     guard enReserve else { return }
     // Fini de regarder la maison de loin : l'œil prend sa place.
     placerOeilIci()

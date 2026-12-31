@@ -73,6 +73,8 @@ for t, quoi in A:
             bilan['visite : voile leve'] = ms(leve, voile)
     elif quoi == 'Meuble':
         bilan['meuble : fiche'] = ms(leve, premier('vu choix=meuble', pose))
+    elif quoi == 'Retour':
+        bilan['quitter : arrets ecran'] = blocs('principal', pose, leve + 6)
     elif quoi == 'zoom':
         bilan['zoom : arrets js'] = blocs('js', pose, leve + 0.6)
         bilan['zoom : arrets ecran'] = blocs('principal', pose, leve + 0.6)
