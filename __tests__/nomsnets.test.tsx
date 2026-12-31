@@ -13,6 +13,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
+import { StyleSheet } from 'react-native';
 import { Svg } from 'react-native-svg';
 import { act, type ReactTestInstance } from 'react-test-renderer';
 import { EtiquetteDuPlan, MiseAuNet } from '../src/components/EtiquetteDuPlan';
@@ -64,6 +65,19 @@ it('au lâcher, le mot a déjà sa taille ; au net, il ne change ni de place ni 
   poser();
   expect(vu()).toEqual(avant);
   expect(deTravers(r)).toEqual([]);
+});
+
+it('un mot ne s’agrandit qu’en largeur et en hauteur : `scale`, qui agrandit aussi en profondeur, le fait aplatir', () => {
+  const { r, doigts, demonter: d } = monterLePlan({ editable: false });
+  demonter = d;
+  doigts.pincer(3)();
+  const vues = papiers(r).flatMap(({ svg }) => {
+    const l: string[] = [];
+    for (let a = svg.parent; a && a.props.testID !== 'mots-du-plan'; a = a.parent) l.push(...((StyleSheet.flatten(a.props.style)?.transform ?? []) as unknown as object[]).flatMap(Object.keys));
+    return l;
+  });
+  expect(vues).toContain('scaleX');
+  expect(vues).not.toContain('scale');
 });
 
 it('les choses du mot déjà choisi, distances et mur, sont au net aussi', () => {

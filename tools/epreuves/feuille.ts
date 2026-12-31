@@ -27,6 +27,8 @@ function matriceDeLaVue(style: unknown): M {
     if (nom === 'translateX') t = fois(t, [1, 0, 0, 1, Number(v), 0]);
     else if (nom === 'translateY') t = fois(t, [1, 0, 0, 1, 0, Number(v)]);
     else if (nom === 'scale') t = fois(t, [Number(v), 0, 0, Number(v), 0, 0]);
+    else if (nom === 'scaleX') t = fois(t, [Number(v), 0, 0, 1, 0, 0]);
+    else if (nom === 'scaleY') t = fois(t, [1, 0, 0, Number(v), 0, 0]);
     else if (nom === 'rotate') {
       const r = String(v).endsWith('deg') ? (parseFloat(String(v)) * Math.PI) / 180 : parseFloat(String(v));
       t = fois(t, [Math.cos(r), Math.sin(r), -Math.sin(r), Math.cos(r), 0, 0]);

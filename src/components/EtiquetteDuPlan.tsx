@@ -173,6 +173,14 @@ export function departDuMot(avant: EtatDuMot | null, apres: EtatDuMot, cadre: Pi
   return enPlace && !d.neuf ? null : d;
 }
 
+/**
+ * AGRANDIR SANS ÉPAISSIR. `scale` agrandit aussi en profondeur : iOS prend alors
+ * la vue pour une vue en trois dimensions, et aplatit ce qu'elle porte dans une
+ * image à SA taille avant de l'agrandir. En largeur et en hauteur seulement, le
+ * mot reste net, sous les doigts comme au repos.
+ */
+export const aPlat = <T,>(k: T): [{ scaleX: T }, { scaleY: T }] => [{ scaleX: k }, { scaleY: k }];
+
 /** Ce que la couche dit à ses mots : celui qui naît doit-il paraître en fondu, celui-ci s'en va-t-il ? */
 const Passage = React.createContext<{ sort: boolean; fondu: { current: boolean } }>({ sort: false, fondu: { current: false } });
 
@@ -272,7 +280,7 @@ const Etiquette = React.memo(function Etiquette({
         { translateX: de(o.x, 0) },
         { translateY: de(o.y, 0) },
         { rotate: t.interpolate({ inputRange: [0, 1], outputRange: [`${d.tour}deg`, '0deg'] }) },
-        { scale: de(d.ech, 1) },
+        ...aPlat(de(d.ech, 1)),
       ],
     };
     // L'inclinaison est celle du lâcher qui l'a fait partir.
@@ -310,12 +318,12 @@ const Etiquette = React.memo(function Etiquette({
           { translateY: q.y - ry },
           { rotate: `${incline}rad` },
           // 1 dès que le mot est au net.
-          { scale: reste },
+          ...aPlat(reste),
         ],
       }}>
       <Animated.View
         key={`${gen}.${cle}.${net}`}
-        style={[styles.plein, { width: 2 * rx, height: 2 * ry }, contre && { transform: [{ scale: contre }, { scale: nee.current.pose }] }]}>
+        style={[styles.plein, { width: 2 * rx, height: 2 * ry }, contre && { transform: [...aPlat(contre), ...aPlat(nee.current.pose)] }]}>
         <Animated.View
           style={[{ position: 'absolute', left: rx + ecart.x * encre - w / 2, top: ry + ecart.y * encre - h / 2, width: w, height: h }, dedans]}>
           {dessin}
