@@ -35,7 +35,9 @@ import {
   Stop,
   Text as SvgText,
 } from 'react-native-svg';
-import type { PoseDAppareil } from '../geometry/appareils3d';
+import { luminaireDeLaPose, type PoseDAppareil } from '../geometry/appareils3d';
+import { modeleDe, type LuminaireComplet } from '../geometry/luminaires';
+import { luminaireDeFace } from '../geometry/luminairesDeFace';
 import type { FixtureKind } from '../geometry/electrical';
 import type { GenreDeModule, RailDuTableau } from '../geometry/existant';
 
@@ -91,12 +93,17 @@ export function DefsAppareils() {
       </LinearGradient>
       {/* La lumière d'une applique, qui part de ses lèvres, lave le mur et
           s'y éteint : vers le haut au-dessus d'elle, vers le bas dessous. */}
-      <RadialGradient id="app-lueur-haut" cx="0.5" cy="1" r="0.75">
+      <RadialGradient id="app-lueur-haut" cx="0.5" cy="1" r="0.5">
         <Stop offset="0" stopColor={C.lumiere} stopOpacity={0.9} />
         <Stop offset="1" stopColor={C.lumiere} stopOpacity={0} />
       </RadialGradient>
-      <RadialGradient id="app-lueur-bas" cx="0.5" cy="0" r="0.75">
+      <RadialGradient id="app-lueur-bas" cx="0.5" cy="0" r="0.5">
         <Stop offset="0" stopColor={C.lumiere} stopOpacity={0.9} />
+        <Stop offset="1" stopColor={C.lumiere} stopOpacity={0} />
+      </RadialGradient>
+      {/* Un globe, un disque, une barre : la lumière part de tout leur tour. */}
+      <RadialGradient id="app-lueur-tour" cx="0.5" cy="0.5" r="0.5">
+        <Stop offset="0.3" stopColor={C.lumiere} stopOpacity={0.9} />
         <Stop offset="1" stopColor={C.lumiere} stopOpacity={0} />
       </RadialGradient>
       {/* L'ombre portée d'une plaque sur le mur. */}
@@ -152,7 +159,7 @@ export function AppareilDeFace({
       break;
     }
     case 'applique':
-      corps = <Applique u={u} />;
+      corps = <Applique u={u} l={luminaireDeLaPose(pose, 'mural')} />;
       break;
     case 'tableau':
       corps = <Tableau W={cm(pose.largeur ?? 0.55)} H={cm(pose.hauteur ?? 0.65)} u={u} rail={pose.rail} />;
@@ -361,20 +368,50 @@ function Mecanisme({ kind, x, y, u }: { kind: FixtureKind; x: number; y: number;
   }
 }
 
-/** L'applique : un coin blanc, et sa lumière qui lave le mur dessus et dessous. */
-function Applique({ u }: { u: U }) {
+/**
+ * L'applique CHOISIE, tirée de son modèle 3D (voir `luminairesDeFace`), et sa
+ * lumière : celle qui lave le mur dessus et dessous, le halo d'un globe, ou le
+ * faisceau d'une liseuse, vers le bas.
+ */
+function Applique({ u, l }: { u: U; l: LuminaireComplet }) {
+  const d = luminaireDeFace(l);
+  const forme = modeleDe(l.modele)?.forme;
+  const [L, B] = [d.x1 - d.x0, d.y1 - d.y0];
+  // Deux lames, dessus et dessous ; un faisceau, dessous ; ou tout autour.
+  const lames = l.modele === 'applique-haut-bas' || l.modele === 'applique-abat-jour';
+  const W = Math.max(28, L * 2);
+  const H = W;
+  const force = 0.35 + 0.65 * l.intensite;
   return (
     <G>
-      <Rect x={-u(12)} y={-u(15.6)} width={u(24)} height={u(12)} fill="url(#app-lueur-haut)" />
-      <Rect x={-u(12)} y={u(3.6)} width={u(24)} height={u(12)} fill="url(#app-lueur-bas)" />
-      <Ombre W={12} H={7.2} u={u} decalage={0.6} />
-      <Rect x={-u(6)} y={-u(3.6)} width={u(12)} height={u(7.2)} rx={u(0.4)} fill="url(#app-plaque)" stroke={C.filet} strokeWidth={Math.max(0.5, u(0.05))} />
-      {/* Les deux lèvres allumées. */}
-      <Rect x={-u(5.8)} y={-u(3.6)} width={u(11.6)} height={u(0.35)} fill={C.lumiere} />
-      <Rect x={-u(5.8)} y={u(3.25)} width={u(11.6)} height={u(0.35)} fill={C.lumiere} />
+      {lames && <Rect x={-u(W / 2)} y={-u(d.y1 + H)} width={u(W)} height={u(H)} fill="url(#app-lueur-haut)" opacity={force} />}
+      {lames || forme === 'cone' ? (
+        <Rect x={-u(W / 2)} y={-u(d.y0)} width={u(W)} height={u(H)} fill="url(#app-lueur-bas)" opacity={force} />
+      ) : (
+        <Rect x={-u(L / 2 + 12)} y={-u(d.y1 + 12)} width={u(L + 24)} height={u(B + 24)} fill="url(#app-lueur-tour)" opacity={force} />
+      )}
+      {d.aplats.map((a, k) => (
+        <Path
+          key={k}
+          d={trianglesEnTrace(a.triangles, u)}
+          fill={a.couleur}
+          fillOpacity={a.opacite}
+          // Le même ton en liseré : deux triangles voisins ne laissent pas de fil entre eux.
+          stroke={a.couleur}
+          strokeWidth={0.4}
+        />
+      ))}
     </G>
   );
 }
+
+const trianglesEnTrace = (t: readonly number[], u: U): string => {
+  let d = '';
+  for (let k = 0; k < t.length; k += 6) {
+    d += `M${u(t[k]).toFixed(2)} ${(-u(t[k + 1])).toFixed(2)}L${u(t[k + 2]).toFixed(2)} ${(-u(t[k + 3])).toFixed(2)}L${u(t[k + 4]).toFixed(2)} ${(-u(t[k + 5])).toFixed(2)}Z`;
+  }
+  return d;
+};
 
 /**
  * Le tableau : son coffret, ses rangées derrière une porte fumée — un
@@ -503,8 +540,10 @@ function Boite({ W, H, u }: { W: number; H: number; u: U }) {
  */
 export function empriseDeFace(pose: PoseDAppareil): { w: number; h: number } {
   switch (pose.genre) {
-    case 'applique':
-      return { w: 12, h: 7.2 };
+    case 'applique': {
+      const d = luminaireDeFace(luminaireDeLaPose(pose, 'mural'));
+      return { w: 2 * Math.max(-d.x0, d.x1), h: 2 * Math.max(-d.y0, d.y1) };
+    }
     default:
       return { w: (pose.largeur ?? 0.082) * 100, h: (pose.hauteur ?? 0.082) * 100 };
   }
