@@ -139,7 +139,13 @@ RCT_EXPORT_VIEW_PROPERTY(styles, NSArray)
 RCT_EXTERN_METHOD(camera:(NSString *)cle valeurs:(NSArray *)valeurs)
 RCT_EXTERN_METHOD(orbite:(NSString *)cle valeurs:(NSArray *)valeurs)
 RCT_EXTERN_METHOD(levee:(NSString *)cle k:(nonnull NSNumber *)k solY:(nonnull NSNumber *)solY)
-RCT_EXTERN_METHOD(construire:(NSString *)cle monte:(BOOL)monte pivot:(nonnull NSNumber *)pivot duree:(nonnull NSNumber *)duree)
+RCT_EXTERN_METHOD(passer:(NSString *)cle
+                  poses:(NSArray *)poses
+                  kVers:(nonnull NSNumber *)kVers
+                  pivot:(nonnull NSNumber *)pivot
+                  duree:(nonnull NSNumber *)duree
+                  repart:(BOOL)repart
+                  fini:(RCTResponseSenderBlock)fini)
 RCT_EXTERN_METHOD(realiteAugmentee:(NSString *)cle
                   secours:(NSString *)secours
                   resolve:(RCTPromiseResolveBlock)resolve

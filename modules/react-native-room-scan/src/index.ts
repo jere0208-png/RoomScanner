@@ -747,13 +747,24 @@ export function poserOrbiteDeMaquette(cle: string, orbite: number[]): boolean {
 }
 
 /**
- * La maquette se déplie sous le haut de ses murs (`pivotY`), ou s'y replie, en
- * `dureeMs` : animé par la carte graphique (voir `RoomScanVisite.construire`).
+ * LE PASSAGE DU PLAN À LA MAQUETTE, ou l'inverse : la carte graphique suit `poses`
+ * (voir `ui/passageMaquette`) en `dureeMs`, le haut des murs (`pivotY`) restant en
+ * place. `kVers` : 1 debout, 0 à plat. `repart` : depuis ce qui est à l'écran.
+ * `fini(true)` une fois la dernière image dessinée ; `fini(false)`, course reprise
+ * par une autre pose. Rend `false` sans régie : `fini` ne sera jamais appelé.
  */
-export function construireLaMaquette(cle: string, monte: boolean, pivotY: number, dureeMs: number): boolean {
+export function passerLaMaquette(
+  cle: string,
+  poses: number[],
+  kVers: number,
+  pivotY: number,
+  dureeMs: number,
+  repart: boolean,
+  fini: (arrivee: boolean) => void,
+): boolean {
   const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
-  if (!regie?.construire) return false;
-  regie.construire(cle, monte, pivotY, dureeMs);
+  if (!regie?.passer) return false;
+  regie.passer(cle, poses, kVers, pivotY, dureeMs, repart, fini);
   return true;
 }
 
