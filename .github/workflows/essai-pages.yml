@@ -7,7 +7,7 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { lot: ["chemin"] } }
+    strategy: { fail-fast: false, matrix: { lot: ["chemin", "piece,mur,meuble"] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,6 +23,23 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "pages-${{ env.NOM }}", path: sortie, retention-days: 3 }
+  epreuves:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 50 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit
+      - run: npx eslint --quiet src/screens/ResultScreen.tsx src/store/libelleDuGeste.ts __tests__/motsdumur.test.tsx __tests__/decalerversquoi.test.tsx
+        if: always()
+      - run: npx jest motsdumur decalerversquoi bandeau choixsansobjet messagesendeuxlignes gardecorps gain-plan2d naturedevinee unelignedexplication motsouspastille motsclairs memesmots croixdubandeau
+        if: always()
+      - name: L'épreuve neuve doit être rouge sur l'ancien code
+        if: always()
+        run: git checkout -q 79ab114 -- src && ! npx jest motsdumur
   # L'appartement d'exemple et le relevé simulé seulement, comme « captures » : aucune donnée réelle.
   publier:
     if: always()
