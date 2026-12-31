@@ -20,10 +20,11 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dimensionsDuCoffret, implanter, type TableauExistant } from '../geometry/existant';
 import { etiquettesDuTableau } from '../geometry/tableauFini';
+import { placeDeLaFenetre, useFenetreAuRepos } from '../ui/fenetreAuRepos';
 import { SOLAIRES } from '../ui/solaires';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { EnTetePage } from './EnTetePage';
-import { TableauRealiste, teinteDeLEtiquette } from './TableauRealiste';
+import { TableauRealiste, tailleDuDessin, teinteDeLEtiquette } from './TableauRealiste';
 import { nommerOrgane } from './TableauVivant';
 import { Presse } from './Presse';
 
@@ -78,16 +79,7 @@ export function TableauFiniSheet({
         <ScrollView contentContainerStyle={{ paddingBottom: marges.bottom + 24 }}>
           {lecture && tableau ? (
             <>
-              {/* Le dessin se pince : les étiquettes se lisent de près. */}
-              <ScrollView
-                horizontal
-                maximumZoomScale={4}
-                minimumZoomScale={1}
-                bouncesZoom
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={s.dessin}>
-                <TableauRealiste tableau={tableau} echelle={echelle} />
-              </ScrollView>
+              <DessinQuOnPince key={echelle} tableau={tableau} echelle={echelle} />
               <Text style={s.section}>Légende</Text>
               {lecture.ordre.map(({ depart: d }) => {
                 const e = lecture.etiquettes.get(d.id);
@@ -117,6 +109,36 @@ export function TableauFiniSheet({
   );
 }
 
+/** Les marges du dessin dans son défilement ; elles grossissent avec lui. */
+const MARGE = { x: 20, y: 16 };
+
+/** Le dessin se pince : les étiquettes se lisent de près, redessinées dès que le doigt s'arrête. */
+function DessinQuOnPince({ tableau, echelle }: { tableau: TableauExistant; echelle: number }) {
+  const c = useTheme();
+  const s = getStyles(c);
+  const { l, h } = tailleDuDessin(tableau);
+  const { fenetre, suivi } = useFenetreAuRepos(l * echelle, h * echelle, MARGE);
+  const entier = useMemo(() => <TableauRealiste tableau={tableau} echelle={echelle} />, [tableau, echelle]);
+  return (
+    <ScrollView
+      testID="dessin-du-tableau"
+      horizontal
+      maximumZoomScale={4}
+      minimumZoomScale={1}
+      bouncesZoom
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={s.dessin}
+      {...suivi}>
+      {entier}
+      {fenetre ? (
+        <View testID="fenetre-nette" pointerEvents="none" style={[placeDeLaFenetre(fenetre, MARGE), { backgroundColor: c.bg }]}>
+          <TableauRealiste tableau={tableau} echelle={echelle} fenetre={fenetre} />
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     fond: { flex: 1, backgroundColor: c.bg },
@@ -131,7 +153,7 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
     },
     modifierTexte: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-    dessin: { paddingHorizontal: 20, paddingTop: 16 },
+    dessin: { paddingHorizontal: MARGE.x, paddingTop: MARGE.y },
     section: {
       color: c.inkSoft,
       fontSize: 13,
