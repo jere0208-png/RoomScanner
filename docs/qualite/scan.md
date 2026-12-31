@@ -122,6 +122,7 @@ Gaine dans un angle, poteau, doublage qui s'arrête, niche toute hauteur, bout d
 
 - Avancée juste à 1,4 cm près au pire. Presque tous les doutes : plus de 32 cm d'avancée ET de large, un placard jusqu'au plafond a la même forme.
 - Les trois faux : des rideaux poussés sur le côté, dont le flou efface les plis. Dans l'app, une fenêtre à moins de 30 cm en fait un doute ; le banc n'a pas de fenêtre, cette garde n'est tenue que par une épreuve à la main.
+- LES SIX FAMILLES ABSENTES sont au banc (`PIEGES_DU_JUGE`, définitions à nous), et un logement entier se filme mur par mur (`logementFilme` : vingt murs meublés au hasard, le vrai lecteur) pour compter les faux PAR LOGEMENT. ÉCRIT, PAS ENCORE DÉROULÉ : `MESURER_LOGEMENTS=tableau.txt N=40 npx jest --runTestsByPath __tests__/logementfilme.test.ts`. Il ne dit pas tout : chaque mur est filmé seul, et la fréquence des meubles est estimée.
 - Avant ce dernier réglage (graines 71 et 72, 238 pièges, les 17 familles) : 0, 0, 1, 0, 1, 1 faux, dans le même ordre ; scan court, 54 sur 70 et 0 faux ; haut des murs jamais visé, 17 sur 70 et 0 faux.
 - Quarante murs denses, d'un trait : 0,8 s sur Node, 2,3 s sans compilateur (1,2 à 2 s et 4,5 à 6 s au contre-essai). Le plan ne les attend plus. Par étapes, la main n'est jamais tenue plus de 33 ms sans compilateur, et le doigt garde la moitié du temps. Un autre scan part : la lecture s'arrête.
 - LES COFFRES RESTENT À L'ARRIVÉE : dix baies, 0,05 s sur Node, 0,2 s sans compilateur. Un coffre peut remonter sa fenêtre : arrivé après coup, il bougerait une cote.
@@ -148,6 +149,25 @@ Mur nu, rideau fermé, faux plafond, retombée, fenêtre au plafond : aucun faux
 **Ce que seul un iPhone dira** : le vrai flou des arêtes (`marche` par baie), la part de points sûrs, le tremblement d'un mur nu, et si un vrai doublage donne bien ces formes. Premier relevé : une pièce avec une gaine ou un poteau, sa largeur et son avancée au mètre.
 
 **Au diagnostic** : `reliefs.retours` (lus, raisons, largeur et avancée, tremblement du mur, jamais leur place ; `poses` et `ecartes`, ce que le plan en aurait pris et pourquoi pas le reste ; `calcul` et `pire`, le temps que ça a coûté), `lecture.memoire` (cases, octets, part sûre, moyenne et douteuse).
+
+## PROPOSITIONS : UN SCAN PLUS SÛR ET PLUS FLUIDE (lecture du Swift, 31/12/2026)
+Rien n'est codé ni mesuré : ce sont des lectures. Aucune ne pose de question. Dans l'ordre où je les ferais.
+
+| | Ce que dit le code | Proposition | Risque |
+|---|---|---|---|
+| 1 | Une image tournée à plus d'un quart de tour par seconde se jette (`TROP_VITE`), et personne ne le compte. Elle prend quand même la place de « dernière pose lue » (`RoomColorSampler.tick`) : si l'on s'arrête net à moins de 2 cm et 1° de là, le regard POSÉ ne se lit pas | ne pas retenir la pose d'une image jetée ; compter les jetées dans `bilan()` | Presque nul : une ligne. Quelques lectures de plus |
+| 2 | La vitesse se mesure entre deux coups d'œil à 0,2 s, avec l'heure du téléphone, pas celle de l'image. Un geste vif au milieu condamne les deux bouts | l'heure de l'image (`timestamp`) ; et, si le compte de 1 montre beaucoup de rejets, regarder la pose (sans l'image) quinze fois par seconde pour prendre l'instant calme | L'heure de l'image : nul. Le regard plus fréquent : un peu du fil principal ; à mesurer avec `nousParImage` |
+| 3 | Un point lu à 3,4 m vaut un point lu à 1 m, alors que l'erreur grandit avec le carré de la distance | le proche chasse le lointain, comme le « sûr » chasse déjà le « moyen ». Il reste deux bits libres dans `etats` | Moyen : une case vue de près sur un bord seulement perdrait ses points lointains. Au banc d'abord |
+| 4 | Cinq points par case de 5 cm. L'avancée en sort juste ; les bords des retours, c'est eux qui flottent | mesurer 8 points au banc avant de toucher au Swift | Mémoire : 18 Mo deviennent 24 environ. Refuser si les bords ne gagnent pas 3 mm |
+| 5 | « Terminer » relit toute la table pour chaque mur (10 ms) et chaque baie (6 ms) : 0,2 à 0,3 s pour vingt murs | une seule passe, qui range chaque case chez ses murs | Moyen : c'est le cœur de la lecture. `essais-swift` doit rendre les mêmes cases, une à une, avant et après |
+| 6 | L'aperçu se recalcule deux fois par seconde même si RoomPlan n'a pas bougé un mur : il croise chaque mur avec tous les autres | ne recalculer que si un mur, ou le chemin, a changé | Faible : la flèche du mur douteux suit la caméra, elle doit continuer |
+| 7 | À chaque lecture, la couleur de TOUS les murs et meubles se cherche, même à l'autre bout du logement, l'image d'ARKit retenue pendant ce temps | ne chercher que les murs devant la caméra, à portée. En mesurer d'abord la durée : elle ne se compte pas aujourd'hui | Faible : un mur jamais « devant » n'aurait pas de couleur ; il n'en a déjà pas |
+| 8 | Cinq lecteurs prennent chacun l'image courante à leur rythme (couleur, photos, boussole, relief, RoomPlan) | un seul lecteur, qui distribue | Fort : cinq fichiers à la fois. Seulement si l'iPhone montre des images perdues qui viennent de nous |
+| 9 | Quand ARKit corrige sa position, nos points restent où ils étaient : tout le mur se dédouble | mesurer au relevé l'écart entre les deux passages devant chaque mur, et l'envoyer au diagnostic ; corriger ensuite, chiffres en main | Nul pour la mesure |
+
+DÉCISION DU PATRON, rien n'est commencé : dire PENDANT le scan ce qui n'a pas été vu. On sait déjà, par la mémoire de profondeur, quelle part de chaque mur l'a été ; la fin du scan l'écrit « pas regardé » quand il est trop tard. Trois formes, de la plus discrète à la plus visible : le mur bien vu se remplit sur le petit plan ; une vibration légère quand la pièce est complète ; une phrase « Levez l'iPhone : le haut de ce mur n'est pas vu ». Risque : la même chose que les « 6 murs mal vus » d'avant, un voyant toujours allumé. Je proposerais la première seule, essayée sur un vrai relevé.
+
+Déjà là, à ne pas refaire : la torche qui s'allume seule, le mur douteux le plus proche, le trou du contour à « Terminer », la chaleur dite à temps, le relief qui s'éteint quand il gêne.
 
 ## LE SCAN TRANCHE SEUL (31/12/2026)
 Le patron : « si rien de détecté autour d'une fenêtre, ça doit être sûrement qu'il n'y a rien à détecter si le scan a bien fait son travail ». Rien n'a encore tourné sur un iPhone : tout ce qui suit est simulé, sauf mention.
