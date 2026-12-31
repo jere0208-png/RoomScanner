@@ -32,7 +32,7 @@ final class Gestes: XCTestCase {
     for (nom, x, y) in [("chambre", 239.0, 417.0), ("salle-d-eau", 239.0, 490.0)] {
       taper(x, y); photo("porte-\(nom)"); let la = voir(fermer).exists; dire(la, "toucher la porte \(nom) ouvre sa fiche")
       if la {
-        if nom == "chambre" { toucher("Sens d’ouverture"); photo("porte-\(nom)-retouche") }
+        if nom == "chambre" { toucher("Charnière"); photo("porte-\(nom)-retouche") }
         voir(fermer).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); usleep(700_000); photo("porte-\(nom)-fermee")
         dire(!voir("Terminer").exists && voir("Édition").exists, "fiche fermée : la lecture")
         if nom == "chambre" { let a = voir("Annuler"); dire(a.exists, "« Annuler » dans le message"); if a.exists { a.tap(); sleep(1); photo("porte-\(nom)-annulee") } }

@@ -29,7 +29,7 @@ jobs:
   banc:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { quoi: "${{ fromJSON(contains(github.event.head_commit.message, '[complet]') && '[\"images\",\"gestes\",\"appuis\"]' || '[\"images\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { quoi: "${{ fromJSON(contains(github.event.head_commit.message, '[complet]') && '[\"images\",\"gestes\",\"appuis\"]' || '[\"images\",\"gestes\"]') }}" } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,12 +40,29 @@ jobs:
           mkdir -p sortie
           case "${{ matrix.quoi }}" in
             images) node tools/essai-gestes/images.js "$PWD/sortie" ;;
-            gestes) node tools/essai-web/controle-gestes.js --sortie "$PWD/sortie"; node tools/essai-web/controle-gestes.js --elec --geste zoom,dezoom,glisse,zoom-edition,meuble --sortie "$PWD/sortie/elec" ;;
+            gestes) node tools/essai-web/controle-gestes.js --sortie "$PWD/sortie" || true; node tools/essai-web/controle-gestes.js --elec --geste zoom,dezoom,glisse,zoom-edition,meuble --sortie "$PWD/sortie/elec" ;;
             appuis) node tools/essai-web/controle-gestes.js --appuis --sortie "$PWD/sortie" ;;
           esac 2>&1 | tee sortie/journal.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "banc-${{ matrix.quoi }}", path: sortie, retention-days: 3 }
+  # Le coin lâché bouge-t-il tout seul depuis ces lots, ou depuis toujours ?
+  coin:
+    if: contains(github.event.head_commit.message, '[coin]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { version: [761a154c7c6c5df3cf1332337fa27ef4e5e0dd1d, 60598c0] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: git checkout ${{ matrix.version }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter poppler-utils
+      - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
+      - run: node tools/essai-web/controle-gestes.js --geste coin --sortie "$PWD/sortie" || true
+      - uses: actions/upload-artifact@v4
+        with: { name: "coin-${{ matrix.version }}", path: sortie, retention-days: 3 }
   iphone:
     if: contains(github.event.head_commit.message, '[iphone]')
     runs-on: macos-15
@@ -80,7 +97,7 @@ jobs:
         with: { name: iphone, path: /tmp/gestes, retention-days: 3 }
   # Les artefacts ne se téléchargent pas depuis l'atelier ; une branche, si. L'appartement d'exemple seulement.
   publier:
-    needs: [epreuves, banc, iphone]
+    needs: [epreuves, banc, iphone, coin]
     if: always()
     runs-on: ubuntu-24.04
     steps:

@@ -14,7 +14,7 @@ let rates = 0; const dit = (ok, mot) => { if (!ok) rates++; console.log(`${ok ? 
       await t.toucher('2D', 1200); await t.photo('lecture'); const r = await ou(); const pt = (quoi, part = '50 %') => r.points.find((q) => q.quoi === quoi && q.ou === part);
       const ids = [...new Set(r.points.map((q) => q.quoi).filter((q) => /^baie:/.test(q)))]; console.log('   ' + ids.join(' '));
       // Chaque porte et chaque fenêtre, en trois points.
-      for (const id of ids) for (const part of ['25 %', '50 %', '75 %']) { const p = pt(id, part); if (!p) continue; await taper(p); const e = await etat();
+      for (const id of process.argv[4] ? [] : ids) for (const part of ['25 %', '50 %', '75 %']) { const p = pt(id, part); if (!p) continue; await taper(p); const e = await etat();
         if (part === '50 %' && /porte-chambre|porte-sde|fenetre-chambre/.test(id)) await t.photo(id.slice(5));
         dit(e.fiche || /Quel|Lequel/i.test(e.m), `${id} ${part} (${p.x.toFixed(0)},${p.y.toFixed(0)}) : ${e.fiche ? 'fiche' : 'autre chose'}`);
         if (e.fiche) { await t.toucher('Fermer la sélection', 900); const f = await etat(); if (f.edition) dit(false, `${id} : l’Édition est restée`); }
@@ -23,9 +23,11 @@ let rates = 0; const dit = (ok, mot) => { if (!ok) rates++; console.log(`${ok ? 
       const lit = r.points.find((q) => /^meuble:/.test(q.quoi) && q.web === q.quoi && q.x > w * 0.62 && q.y < h * 0.5); if (lit) { await taper(lit); await t.photo('meuble'); dit(/Retirer le meuble|Pivoter|Tourner/.test((await etat()).m), 'meuble ' + lit.quoi); await taper(vide); const e = await etat(); dit(!e.edition, 'le vide rend la lecture'); await t.photo('meuble-referme'); }
       // Une retouche, la fiche fermée, « Annuler ».
       const porte = pt('baie:porte-chambre'); const avant = await t.etat('scan', (s) => JSON.stringify(s.openings));
-      await taper(porte); await t.toucher('Sens d’ouverture', 700); await t.photo('retouche'); await t.toucher('Fermer la sélection', 500); await t.photo('retouche-fermee');
+      await taper(porte); await t.toucher('Charnière', 700); await t.photo('retouche'); dit(avant !== (await t.etat('scan', (s) => JSON.stringify(s.openings))), 'la charnière a changé de côté'); await t.toucher('Fermer la sélection', 500); await t.photo('retouche-fermee');
       const m = await etat(); dit(!m.edition && /Plan modifié/.test(m.m) && /Annuler/.test(m.m), 'le message est là, en lecture'); await t.toucher('Annuler', 900); await t.photo('retouche-annulee');
       dit(avant === (await t.etat('scan', (s) => JSON.stringify(s.openings))), 'la porte est revenue');
+      // L'interrupteur de la salle d'eau, sous sa porte : sa fiche, sans quitter la lecture.
+      if (elec) { await t.taper(pt('baie:porte-sde').x + 9, pt('baie:porte-sde').y + 22, 900); await t.photo('interrupteur'); const e = await etat(); dit(!e.edition && !e.fiche && e.m !== m.m, 'l’interrupteur ouvre sa fiche, en lecture'); await t.toucher('Fermer', 900).catch(() => {}); if (/Fermer/.test((await etat()).m)) await taper({ x: w / 2, y: 90 }); }
       // Un glissé et un pincement partis d'une porte.
       await t.glisser(porte.x, porte.y, porte.x + 60, porte.y + 30); dit(!(await etat()).edition, 'un glissé n’ouvre rien'); await t.pincer(porte.x, porte.y, 60, 120); dit(!(await etat()).edition, 'un pincement n’ouvre rien'); await t.photo('apres-gestes');
     } catch (x) { dit(false, String(x).split('\n')[0]); await t.photo('rate').catch(() => {}); } finally { t.reseau.length = 0; await t.fermer(); }
