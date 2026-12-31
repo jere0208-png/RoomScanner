@@ -101,6 +101,8 @@ const F = {
 const BAS_MINIMAL = 1.2;
 /** Sous une suspension où l'on passe, on garde de quoi passer (m) : une porte fait 2,04. */
 const BAS_DE_PASSAGE = 2.0;
+/** Au-dessus d'un lit, on se redresse sans la toucher, et l'on voit le mur par-dessous (m). */
+const BAS_SUR_LIT = 1.9;
 /** Le câble le plus court qu'on laisse voir (m). */
 const CABLE_MINIMAL = 0.08;
 
@@ -182,7 +184,7 @@ export const LUMINAIRES: ModeleDeLuminaire[] = [
   suspension({
     id: 'papier', nom: 'Boule en papier', styles: ['naturel', 'epure'],
     finitions: [F.blanc, F.sable],
-    taille: { min: 0.35, max: 0.8, defaut: 0.5 }, lumens: 1055, faisceau: 360, forme: 'halo',
+    taille: { min: 0.35, max: 0.8, defaut: 0.45 }, lumens: 1055, faisceau: 360, forme: 'halo',
     corps: { fixe: 0, parMetre: 0.94 },
   }),
   suspension({
@@ -435,12 +437,17 @@ const nombre = (x: number | undefined, defaut: number) => (typeof x === 'number'
 function complet(l: Luminaire, c: Contexte): LuminaireComplet {
   const m = modeleDe(l.modele) ?? LUMINAIRES[0];
   const hauteur = c.hauteur ?? 2.5;
-  const taille = entre(nombre(l.taille, m.taille.defaut), m.taille.min, m.taille.max);
+  // Où l'on passe, le bas reste à deux mètres ; un choix de l'utilisateur, lui, est respecté.
+  const libre = !m.descente ? 0
+    : !c.surMeuble ? Math.min(m.descente.defaut, hauteur - BAS_DE_PASSAGE)
+    : c.usage === 'chambre' ? Math.min(m.descente.defaut, hauteur - BAS_SUR_LIT)
+    : m.descente.defaut;
+  // Trop haut pour la place qu'il a, un modèle dont personne n'a choisi la taille se fait plus petit.
+  const place = m.descente && m.corps.parMetre > 0 ? Math.floor(((libre - CABLE_MINIMAL - m.corps.fixe) / m.corps.parMetre) * 100 + 1e-6) / 100 : Infinity;
+  const taille = entre(nombre(l.taille, Math.min(m.taille.defaut, place)), m.taille.min, m.taille.max);
   const b = bornes(m, hauteur, taille).descente;
   let descente: number | undefined;
   if (b && m.descente) {
-    // Où l'on passe, le bas reste à deux mètres ; un choix de l'utilisateur, lui, est respecté.
-    const libre = c.surMeuble ? m.descente.defaut : Math.min(m.descente.defaut, hauteur - BAS_DE_PASSAGE);
     descente = entre(nombre(l.descente, libre), b.min, b.max);
   }
   const doux = c.usage === 'sejour' || c.usage === 'chambre';

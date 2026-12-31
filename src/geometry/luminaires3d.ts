@@ -54,6 +54,21 @@ function finiDe(l: LuminaireComplet): Fini {
   return { mat, c: teinteDe(l) };
 }
 
+/**
+ * COMBIEN DE CÔTÉS POUR UN ROND — relevé du patron : dans la chambre, la boule en
+ * papier se voyait en polygone. Un contour se regarde de près, à hauteur d'œil :
+ * ses côtés suivent son rayon (cm), et ne s'écartent pas du vrai cercle de plus
+ * de quatre dixièmes de millimètre. Une petite lampe n'en paie pas le prix.
+ */
+const cotes = (r: number, auMoins = 14) => Math.max(auMoins, Math.min(64, 2 * Math.ceil(Math.PI / Math.acos(1 - 0.04 / Math.max(1, r)) / 2)));
+
+/** La même silhouette, deux fois plus de points : la courbe passe par les anciens. Le bord, droit, reste droit. */
+const adoucir = (s: [number, number][]): [number, number][] => s.flatMap((p, i): [number, number][] => {
+  if (i === 0 || i + 1 >= s.length) return [p];
+  const [a, d, q] = [s[i - 1], s[Math.min(s.length - 1, i + 2)], s[i + 1]];
+  return [p, [0, 1].map((k) => (9 * (p[k] + q[k]) - a[k] - d[k]) / 16) as [number, number]];
+});
+
 const disque = (a: Atelier, r: number, y: number, mat: Matiere, c: string, seg: number, dessus = false) =>
   a.tour(dessus ? [[r, y], [0, y]] : [[0, y], [r, y]], 0, 0, mat, c, { seg });
 
@@ -93,7 +108,7 @@ function tambour(a: Atelier, rb: number, rh: number, yb: number, yh: number, l: 
   a.tour([[rb - 0.5, yb, true], [rb, yb]], 0, 0, 'tissu', c, { seg });
   a.tour([[rb - 0.5, yb + 1.6], [rb - 0.5, yb]], 0, 0, 'lumiere', opaque ? eclaire('#D9B878', lampe) : traverse(c, lampe), { seg });
   a.tour([[0, yb + 1.6], [rb * 0.55, yb + 1.6], [rb - 0.5, yb + 1.6]], 0, 0, 'lumiere', lampe, { seg });
-  a.tour([[rh, yh, true], [rh - 0.5, yh, true], [rh - 0.5, yh - 1.2, true], [0, yh - 1.2]], 0, 0, 'lumiere', eclaire(opaque ? '#D9B878' : '#EDE4D3', lampe, 0.8), { seg: Math.min(seg, 20) });
+  a.tour([[rh, yh, true], [rh - 0.5, yh, true], [rh - 0.5, yh - 1.2, true], [0, yh - 1.2]], 0, 0, 'lumiere', eclaire(opaque ? '#D9B878' : '#EDE4D3', lampe, 0.8), { seg });
 }
 
 /** Une tête de spot, qui regarde vers le bas : son corps, son bord, sa lentille en retrait. */
@@ -200,7 +215,7 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
       case 'abat-jour':
         pavillon(a, monture);
         fil(a, [0, -2.4, 0], [0, yh - 1.2, 0]);
-        tambour(a, R, R * 0.84, yb, yh, l, lampe, 32);
+        tambour(a, R, R * 0.84, yb, yh, l, lampe, cotes(R));
         clarte = (_x, y, _z, ny) => (Math.abs(ny) > 0.7 ? 1 : 0.86 + 0.2 * Math.exp(-(((y - yb) / corps - 0.42) ** 2) / 0.07));
         break;
       case 'globe-opalin': {
@@ -208,7 +223,7 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
         pavillon(a, f);
         fil(a, [0, -2.4, 0], [0, yh, 0]);
         a.tour([[R * 0.34, yh - 5.6], [R * 0.34, yh - 3, true], [1.2, yh - 1.6], [0.8, yh]], 0, 0, f.mat, f.c, { seg: 18 });
-        a.tour(arc(R, yc, 0, Math.PI * 0.94, 13), 0, 0, 'lumiere', lampe, { seg: 28 });
+        a.tour(arc(R, yc, 0, Math.PI * 0.94, 20), 0, 0, 'lumiere', lampe, { seg: cotes(R) });
         clarte = boule(R, yc);
         break;
       }
@@ -226,12 +241,13 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
         pavillon(a, monture);
         fil(a, [0, -2.4, 0], [0, yh, 0]);
         a.tour([[R * 0.13, yb + h, true], [Math.max(1.3, R * 0.13), yb + h + 0.3], [Math.max(1.1, R * 0.11), yh - 0.5], [0.3, yh]], 0, 0, l.modele === 'cone-ceramique' ? 'bois' : 'laque', l.modele === 'cone-ceramique' ? '#D2B48C' : f.mat === 'inox' ? NOIR : f.c, { seg: 14 });
-        const dehors = s.map(([r, y]): [number, number] => [r * R, yb + y * h]);
+        const n = cotes(R);
+        const dehors = (l.modele === 'cone-ceramique' ? s : adoucir(s)).map(([r, y]): [number, number] => [r * R, yb + y * h]);
         const dedans = s.filter((_, k) => k % 2 === 0 || k === s.length - 1).map(([r, y]): [number, number] => [Math.max(0.2, r * R - e), yb + (k0(y) * h)]);
-        coque(a, dehors, dedans, l.modele === 'cone-ceramique' ? { mat: 'ceramique', c: f.c } : f, lampe, 30, 24);
+        coque(a, dehors, dedans, l.modele === 'cone-ceramique' ? { mat: 'ceramique', c: f.c } : f, lampe, n);
         ampoule(a, Math.min(4.5, R * 0.3), yb + h * 0.5, lampe);
         // Sur une coque sombre, le bord prend la lumière du dedans : un filet doré.
-        if (sombre(f.c)) a.tour([[R + 0.04, yb], [R + 0.04, yb + 0.5]], 0, 0, 'lumiere', '#A08A66', { seg: 30 });
+        if (sombre(f.c)) a.tour([[R + 0.04, yb], [R + 0.04, yb + 0.5]], 0, 0, 'lumiere', '#A08A66', { seg: n });
         clarte = (x, y, z, ny) => (Math.hypot(x, z) < R * 0.31 && ny !== 0 && Math.abs(y - yb - h * 0.5) < R * 0.31 ? 1 : 0.78 + 0.24 * ((y - yb) / h));
         break;
       }
@@ -290,17 +306,18 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
       }
       case 'papier': {
         const yc = yb + corps / 2;
-        const n = 18;
+        const n = 24;
         pavillon(a, { mat: 'laque', c: BLANC });
         fil(a, [0, -2.4, 0], [0, yh, 0]);
         const teinte = traverse(f.c, lampe);
         // Entre deux cerceaux, le papier rentre d'un rien : c'est ce pli qu'on reconnaît.
-        const p = arc(R, yc, 0.16, Math.PI - 0.16, n, corps / T).map(([r, y], k): [number, number, boolean] => [r * (k % 2 ? 0.982 : 1), y, k % 2 === 0]);
-        a.tour(p, 0, 0, 'lumiere', teinte, { seg: 26 });
+        const p = arc(R, yc, 0.16, Math.PI - 0.16, n, corps / T).map(([r, y], k): [number, number, boolean] => [r * (k % 2 ? 0.985 : 1), y, k % 2 === 0]);
+        a.tour(p, 0, 0, 'lumiere', teinte, { seg: cotes(R) });
         for (const s of [0, n]) a.tour([[p[s][0] - 0.4, p[s][1] - 0.2], [p[s][0] + 0.2, p[s][1] + 0.2]], 0, 0, 'noir', '#6B655C', { seg: 16 });
         ampoule(a, Math.min(3.4, R * 0.2), yb + corps * 0.3, lampe, 8, 4);
-        const pas = corps / n;
-        clarte = (_x, y) => (0.9 + 0.12 * Math.max(0, 1 - Math.abs(y - yc) / R)) * (Math.round((y - yb) / pas) % 2 ? 1 : 0.95);
+        // Le cerceau se devine en ombre, du haut en bas : chaque pli à son angle.
+        const pli = (y: number) => Math.round(((Math.acos(Math.max(-1, Math.min(1, (yc - y) / (corps / 2)))) - 0.16) / (Math.PI - 0.32)) * n);
+        clarte = (_x, y) => (0.9 + 0.12 * Math.max(0, 1 - Math.abs(y - yc) / R)) * (pli(y) % 2 ? 1 : 0.95);
         break;
       }
       case 'lamelles': {
@@ -325,8 +342,8 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
         fil(a, [0, -2.4, 0], [0, yh, 0]);
         a.tour([[2.6, yh - 5.4, true], [2.6, yh - 1, true], [0.6, yh]], 0, 0, laiton.mat, laiton.c, { seg: 16 });
         const s: [number, number][] = [[0.6, 0], [0.8, 0.05], [0.95, 0.16], [1, 0.32], [0.96, 0.5], [0.8, 0.7], [0.52, 0.87], [0.22, 1]];
-        a.tour(s.map(([r, y]): [number, number] => [r * R, yb + y * h]), 0, 0, 'verre', f.c, { seg: 28 });
-        a.tour([[s[0][0] * R - 0.5, yb + 0.1], [s[0][0] * R, yb]], 0, 0, 'verre', f.c, { seg: 28 });
+        a.tour(adoucir(s).map(([r, y]): [number, number] => [r * R, yb + y * h]), 0, 0, 'verre', f.c, { seg: cotes(R) });
+        a.tour([[s[0][0] * R - 0.5, yb + 0.1], [s[0][0] * R, yb]], 0, 0, 'verre', f.c, { seg: cotes(R) });
         const rl = Math.min(4.6, R * 0.38);
         ampoule(a, rl, yh - 6.5 - rl, lampe, 18, 9);
         a.tube([0, yh - 7.5, 0], [0, yh - 5.4, 0], 1.6, 1.6, laiton.mat, laiton.c, { seg: 12, bouts: 'aucun' });
@@ -341,7 +358,7 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
           const [x, z] = [Math.cos(t) * T * 0.3, Math.sin(t) * T * 0.3];
           const y = yb + k * T * 0.45;
           a.avec(deplacer(x, 0, z), () => {
-            a.tour(arc(r, y + r, 0, Math.PI * 0.92, 8), 0, 0, 'lumiere', lampe, { seg: 18 });
+            a.tour(arc(r, y + r, 0, Math.PI * 0.92, 13), 0, 0, 'lumiere', lampe, { seg: cotes(r) });
             a.tour([[r * 0.4, y + 2 * r - r * 0.12], [r * 0.3, y + 2 * r + 2.4, true], [0.3, y + 2 * r + 3.6]], 0, 0, f.mat, f.c, { seg: 12 });
           });
           fil(a, [Math.cos(t) * 5, -2.3, Math.sin(t) * 5], [x, y + 2 * r + 3.5, z], 0.16);
@@ -380,11 +397,11 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
         break;
       case 'plafonnier-dome': {
         const h = corps - 2;
-        a.tour([[R - 0.8, -2.2, true], [R, -2], [R, 0]], 0, 0, f.mat, f.c, { seg: 40 });
-        a.tour(Array.from({ length: 9 }, (_, k): [number, number] => {
-          const t = (k / 8) * (Math.PI / 2);
+        a.tour([[R - 0.8, -2.2, true], [R, -2], [R, 0]], 0, 0, f.mat, f.c, { seg: cotes(R) });
+        a.tour(Array.from({ length: 13 }, (_, k): [number, number] => {
+          const t = (k / 12) * (Math.PI / 2);
           return [Math.sin(t) * (R - 0.8), -2.1 - Math.cos(t) * h];
-        }), 0, 0, 'lumiere', lampe, { seg: 36 });
+        }), 0, 0, 'lumiere', lampe, { seg: cotes(R) });
         clarte = (x, _y, z) => 1 - 0.18 * (Math.hypot(x, z) / R) ** 2;
         break;
       }
@@ -394,13 +411,13 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
         break;
       case 'plafonnier-tissu':
         a.tour([[0, -0.6], [R * 0.5, -0.6, true], [R * 0.5, 0]], 0, 0, 'laque', BLANC, { seg: 20 });
-        tambour(a, R, R, -15, -1, l, lampe, 36);
+        tambour(a, R, R, -15, -1, l, lampe, cotes(R));
         clarte = (_x, y, _z, ny) => (Math.abs(ny) > 0.7 ? 1 : 0.86 + 0.2 * Math.exp(-(((y + 15) / 14 - 0.45) ** 2) / 0.08));
         break;
       case 'plafonnier-globe':
         a.tour([[0, -2], [R * 0.62, -2, true], [R * 0.66, 0]], 0, 0, f.mat, f.c, { seg: 24 });
         a.tour([[R * 0.4, -8], [R * 0.36, -2]], 0, 0, f.mat, f.c, { seg: 20 });
-        a.tour(arc(R, -6 - R, 0, Math.PI * 0.9, 12), 0, 0, 'lumiere', lampe, { seg: 26 });
+        a.tour(arc(R, -6 - R, 0, Math.PI * 0.9, 18), 0, 0, 'lumiere', lampe, { seg: cotes(R) });
         clarte = boule(R, -6 - R);
         break;
 
@@ -459,7 +476,7 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
         a.tube([0, 0, 1.4], [0, 0, 4.4], 1, 1, f.mat, f.c, { seg: 10, bouts: 'aucun' });
         a.avec(versLeMur, () => {
           a.tour([[R * 0.42, 5.8], [R * 0.34, 4.2, true], [0.6, 4]].reverse() as Profil, 0, 0, f.mat, f.c, { seg: 16 });
-          a.tour(arc(R, 4.6 + R, 0.36, Math.PI, 8), 0, 0, 'lumiere', lampe, { seg: 18 });
+          a.tour(arc(R, 4.6 + R, 0.36, Math.PI, 11), 0, 0, 'lumiere', lampe, { seg: cotes(R) });
         });
         clarte = (_x, _y, z) => 0.88 + 0.12 * Math.max(0, 1 - Math.abs(z - 4.6 - R) / R);
         break;
@@ -472,7 +489,7 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
         a.tube([0, -h * 0.5 - 1, 1.2], [0, -h * 0.5 - 1, z], 0.45, 0.45, metal.mat, metal.c, { seg: 6 });
         a.tube([0, -h * 0.5 - 1.4, z], [0, -h * 0.2, z], 0.7, 0.7, metal.mat, metal.c, { seg: 6 });
         a.tube([0, 0, 1.2], [0, -h * 0.5 - 1, 1.2], 0.45, 0.45, metal.mat, metal.c, { seg: 6 });
-        a.avec(deplacer(0, 0, z), () => tambour(a, R, R * 0.7, -h * 0.5 + 1, h * 0.5 + 1, l, lampe, 15));
+        a.avec(deplacer(0, 0, z), () => tambour(a, R, R * 0.7, -h * 0.5 + 1, h * 0.5 + 1, l, lampe, cotes(R)));
         clarte = (_x, y, _z, ny) => (Math.abs(ny) > 0.7 ? 1 : 0.86 + 0.2 * Math.exp(-((y / h - 0.05) ** 2) / 0.06));
         break;
       }
