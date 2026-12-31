@@ -1,0 +1,168 @@
+== scan3d-exemple
+   page                                 267
+   maquette commandee                   1010
+   maquette accrochee                   4181
+   maquette prete                       9225
+   visite prete                         15951
+   3D : ordre                           7053
+   3D : fini                            8900
+   calculs                              {'buildScene': ['66', '40', '30', '36'], 'maquetteParEtapes': ['121 pire 7', '98 pire 9'], 'meublesParEtapes': ['167 pire 12', '60 pire 8', '146 pire 16', '28 pire 5'], 'visiteParEtapes': ['159 pire 10', '108 pire 15']}
+   plus longs arrets js                 [1091, 333, 254, 251, 192, 183]
+   plus longs arrets ecran              [1033, 335, 294, 251, 181, 153]
+== scan3d-grand
+   page                                 973
+   maquette commandee                   2141
+   maquette accrochee                   11689
+   maquette prete                       15534
+   visite prete                         24893
+   3D : ordre                           9330
+   3D : fini                            11189
+   calculs                              {'buildScene': ['82', '26', '243', '280'], 'maquetteParEtapes': ['103 pire 10', '530 pire 31'], 'meublesParEtapes': ['140 pire 9', '37 pire 6', '1419 pire 549', '192 pire 9'], 'visiteParEtapes': ['100 pire 8', '569 pire 49']}
+   plus longs arrets js                 [1427, 1124, 955, 818, 282, 279]
+   plus longs arrets ecran              [1527, 1206, 1082, 560, 295, 118]
+== scanvisite-exemple
+   page                                 175
+   maquette commandee                   910
+   maquette accrochee                   4171
+   maquette prete                       None
+   visite prete                         10251
+   visite : ouverte                     372
+   visite : image                       8147
+   visite : voile leve                  8403
+   calculs                              {'buildScene': ['58', '29', '28', '38'], 'maquetteParEtapes': ['100 pire 11', '106 pire 8'], 'meublesParEtapes': ['160 pire 14', '58 pire 9', '154 pire 20', '41 pire 5'], 'visiteParEtapes': ['113 pire 11', '156 pire 11']}
+   plus longs arrets js                 [349, 161, 160, 155]
+   plus longs arrets ecran              [332, 260, 153, 121, 65]
+== scanvisite-grand
+   page                                 648
+   maquette commandee                   1733
+   maquette accrochee                   14457
+   maquette prete                       None
+   visite prete                         14452
+   visite : ouverte                     1456
+   visite : image                       9560
+   visite : voile leve                  9688
+   calculs                              {'buildScene': ['44', '29', '206', '299'], 'maquetteParEtapes': ['89 pire 7', '427 pire 26'], 'meublesParEtapes': ['112 pire 7', '35 pire 6', '485 pire 9', '349 pire 14'], 'visiteParEtapes': ['87 pire 7', '418 pire 35']}
+   plus longs arrets js                 [1418, 886, 805, 633, 249, 163]
+   plus longs arrets ecran              [1164, 1007, 333, 257, 247, 124]
+== scanfiche-grand
+   page                                 811
+   maquette commandee                   1754
+   maquette accrochee                   10561
+   maquette prete                       12575
+   visite prete                         19677
+   calculs                              {'buildScene': ['40', '38', '225', '390'], 'maquetteParEtapes': ['91 pire 11', '459 pire 26'], 'meublesParEtapes': ['110 pire 9', '47 pire 13', '806 pire 17', '158 pire 5'], 'visiteParEtapes': ['83 pire 8', '592 pire 28']}
+   plus longs arrets js                 [940, 787, 408, 257, 109, 106]
+   plus longs arrets ecran              [4669, 1605, 279, 273, 58]
+== scanzoom-grand
+   page                                 840
+   maquette commandee                   2017
+   maquette accrochee                   11173
+   maquette prete                       14796
+   visite prete                         None
+   zoom : arrets js                     [111, 65]
+   zoom : arrets ecran                  [1259, 83, 1124]
+   calculs                              {'buildScene': ['62', '37', '232', '326'], 'maquetteParEtapes': ['96 pire 7', '477 pire 32'], 'meublesParEtapes': ['137 pire 15', '50 pire 7', '819 pire 21'], 'visiteParEtapes': ['93 pire 6']}
+   plus longs arrets js                 [1101, 868, 819, 330, 271, 145]
+   plus longs arrets ecran              [1259, 1135, 1124, 235, 126, 83]
+== scanpose-exemple
+   page                                 171
+   maquette commandee                   921
+   maquette accrochee                   3353
+   maquette prete                       8780
+   visite prete                         15564
+   zoom : arrets js                     []
+   zoom : arrets ecran                  [5363]
+   3D : ordre                           37
+   3D : fini                            406
+   visite : ouverte                     122
+   visite : image                       358
+   visite : voile leve                  654
+   calculs                              {'buildScene': ['67', '50', '39', '60'], 'maquetteParEtapes': ['111 pire 8', '123 pire 13'], 'meublesParEtapes': ['151 pire 11', '50 pire 9', '130 pire 11', '43 pire 6'], 'visiteParEtapes': ['112 pire 12', '166 pire 12']}
+   plus longs arrets js                 [163, 143, 132, 131, 125, 80]
+   plus longs arrets ecran              [5363, 1754, 1132, 364, 220, 152]
+== scanpose-grand
+   page                                 1003
+   maquette commandee                   2579
+   maquette accrochee                   16057
+   maquette prete                       21123
+   visite prete                         24837
+   zoom : arrets js                     [173]
+   zoom : arrets ecran                  [51, 57, 1578]
+   3D : ordre                           8530
+   3D : fini                            10378
+   visite : ouverte                     1816
+   visite : image                       7799
+   visite : voile leve                  8087
+   calculs                              {'buildScene': ['48', '39', '291', '462'], 'maquetteParEtapes': ['113 pire 7', '642 pire 29'], 'meublesParEtapes': ['152 pire 11', '49 pire 8', '1008 pire 28', '201 pire 7'], 'visiteParEtapes': ['111 pire 9', '666 pire 51']}
+   plus longs arrets js                 [1776, 1474, 1175, 975, 334, 301]
+   plus longs arrets ecran              [2185, 1767, 1659, 1583, 1578, 386]
+== scanglisse-exemple
+   page                                 192
+   maquette commandee                   905
+   maquette accrochee                   5331
+   maquette prete                       9844
+   visite prete                         15625
+   glisse : arrets js sous le doigt     [54]
+   glisse : arrets ecran sous le doigt  [251]
+   calculs                              {'buildScene': ['70', '32', '24', '24'], 'maquetteParEtapes': ['119 pire 8', '96 pire 8'], 'meublesParEtapes': ['166 pire 12', '42 pire 6', '105 pire 9', '27 pire 4'], 'visiteParEtapes': ['92 pire 8', '92 pire 11']}
+   plus longs arrets js                 [170, 165, 144, 54]
+   plus longs arrets ecran              [333, 251, 66, 58, 53, 51]
+== scanglisse-grand
+   page                                 811
+   maquette commandee                   1760
+   maquette accrochee                   8571
+   maquette prete                       10182
+   visite prete                         16428
+   calculs                              {'buildScene': ['69', '29', '232', '292'], 'maquetteParEtapes': ['101 pire 7', '373 pire 26'], 'meublesParEtapes': ['139 pire 9', '35 pire 6', '612 pire 16', '154 pire 5'], 'visiteParEtapes': ['101 pire 6', '559 pire 43']}
+   plus longs arrets js                 [802, 691, 365, 267, 138, 85]
+   plus longs arrets ecran              [3813, 1589, 206, 160, 51]
+== scan3d-studio
+   page                                 156
+   maquette commandee                   864
+   maquette accrochee                   5627
+   maquette prete                       10163
+   visite prete                         14786
+   3D : ordre                           8032
+   3D : fini                            9879
+   calculs                              {'buildScene': ['53', '44', '10', '6'], 'maquetteParEtapes': ['113 pire 7', '60 pire 6'], 'meublesParEtapes': ['160 pire 14', '59 pire 9', '37 pire 17', '4 pire 4'], 'visiteParEtapes': ['102 pire 7', '34 pire 3']}
+   plus longs arrets js                 [397, 138, 136, 121, 93, 80]
+   plus longs arrets ecran              [393, 335, 298, 236, 150, 131]
+== scanvisite-studio
+   page                                 165
+   maquette commandee                   865
+   maquette accrochee                   5022
+   maquette prete                       None
+   visite prete                         11178
+   visite : ouverte                     156
+   visite : image                       9086
+   visite : voile leve                  8355
+   calculs                              {'buildScene': ['53', '47', '8', '9'], 'maquetteParEtapes': ['106 pire 8', '57 pire 5'], 'meublesParEtapes': ['149 pire 10', '59 pire 10', '19 pire 6', '6 pire 6'], 'visiteParEtapes': ['134 pire 11', '58 pire 7']}
+   plus longs arrets js                 [145, 124, 55]
+   plus longs arrets ecran              [281, 253, 150, 92, 81, 50]
+== scanfiche-exemple
+   page                                 223
+   maquette commandee                   961
+   maquette accrochee                   8260
+   maquette prete                       None
+   visite prete                         None
+   piece : bandeau                      None
+   calculs                              {'buildScene': ['54', '40', '25'], 'maquetteParEtapes': ['117 pire 8', '135 pire 11'], 'meublesParEtapes': ['172 pire 13', '60 pire 10', '163 pire 19'], 'visiteParEtapes': ['143 pire 9']}
+   plus longs arrets js                 [280, 215, 181, 139, 78, 66]
+   plus longs arrets ecran              [589, 441, 344]
+== scanzoom-exemple
+   page                                 212
+   maquette commandee                   953
+   maquette accrochee                   6461
+   maquette prete                       None
+   visite prete                         None
+   zoom : arrets js                     [94]
+   zoom : arrets ecran                  [68, 69, 780]
+   calculs                              {'buildScene': ['62', '53', '29'], 'maquetteParEtapes': ['93 pire 7', '140 pire 12'], 'meublesParEtapes': ['199 pire 13', '55 pire 10', '159 pire 10'], 'visiteParEtapes': ['123 pire 7']}
+   plus longs arrets js                 [212, 196, 155, 94, 62, 54]
+   plus longs arrets ecran              [780, 381, 298, 69, 68, 65]
+== scanrouvre-grand
+   3D : ordre                           9281
+   3D : fini                            11148
+   calculs                              {'buildScene': ['63', '45', '247', '299'], 'maquetteParEtapes': ['118 pire 8', '647 pire 35'], 'meublesParEtapes': ['156 pire 9', '38 pire 6', '738 pire 15', '177 pire 11'], 'visiteParEtapes': ['110 pire 16', '587 pire 49']}
+   plus longs arrets js                 [1223, 1075, 307, 303, 254, 222]
+   plus longs arrets ecran              [1359, 360, 302, 125, 95, 65]
