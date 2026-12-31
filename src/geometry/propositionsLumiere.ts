@@ -306,7 +306,7 @@ function court(c: CoucheDeLumiere, n: number): string {
   if (c.famille === 'salon') return 'suspension au salon';
   if (c.famille === 'rail') return 'rail de spots';
   if (c.famille === 'trait') return 'ligne lumineuse';
-  if (c.famille === 'corniche') return 'bande LED';
+  if (c.famille === 'corniche') return 'ruban lumineux';
   if (c.famille === 'appliques') return c.nom.replace(/ au mur$/, '');
   if (c.cle.startsWith('T:douche')) return 'spot de douche';
   if (c.famille === 'table' || c.famille === 'ilot' || (c.famille === 'bureau' && c.points.some((p) => p.kind !== 'spot'))) return c.nom.replace(/ sur l.*/, '');
@@ -378,7 +378,7 @@ function enClair({ c, n }: { c: CoucheDeLumiere; n: number }, toutes: CoucheDeLu
     case 'miroir': return c.cle === 'T:douche' ? 'un spot dans la douche' : c.cle.endsWith('cotes') ? 'une applique de chaque côté du miroir' : c.cle.endsWith('dessus') ? 'une réglette au-dessus du miroir' : `${spots} devant le miroir`;
     case 'lecture': return 'une applique près du fauteuil';
     case 'lavage': return `${spots} vers le mur`;
-    case 'corniche': return 'une bande LED tout autour du plafond';
+    case 'corniche': return 'un ruban lumineux tout autour du plafond';
     case 'rail': return 'un rail de spots au plafond';
     case 'trait': return 'une ligne lumineuse au plafond';
     case 'appliques': return n === 1 ? 'une applique au mur' : `${enMots(n)} appliques aux murs`;
@@ -389,6 +389,10 @@ function enClair({ c, n }: { c: CoucheDeLumiere; n: number }, toutes: CoucheDeLu
     default: return n === 1 ? 'un spot au plafond' : `${spots} au plafond`;
   }
 }
+
+/** « Bande LED » est un mot de métier : on ne le dit qu'à qui a allumé le mode Électricité. */
+export const enElectricien = (mots: string): string =>
+  mots.replace(/\bun ruban lumineux/g, 'une bande LED').replace(/\bUn ruban lumineux/g, 'Une bande LED').replace(/\bruban lumineux/g, 'bande LED').replace(/\bRuban lumineux/g, 'Bande LED');
 
 /** Seule, une couche dit pourquoi elle est là ; à plusieurs, chacune dit ce qu'elle pose et où. Rien n'est caché. */
 function expliquer(i: Idee, j: Jugement): string {

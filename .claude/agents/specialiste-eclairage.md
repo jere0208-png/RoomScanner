@@ -60,8 +60,10 @@ Tu penses comme un éclairagiste qui entre dans la pièce avec un électricien.
 
 ## Les mots de la page des idées
 
-Le bouton dit « Mettre dans mon plan », toujours : « Remplacer les lampes » faisait croire à un achat. Ce qui s'en va se
-compte au-dessus. Un nom dit une lampe, puis où elle est ; un lieu seul (« plan de travail », « centre ») n'est pas une
+Le bouton dit « Mettre ces lampes », toujours. « Remplacer les lampes » faisait croire à un achat, « seront remplacées » à
+une perte, « mon plan » à un devis : la phrase dit quelles lampes cèdent leur place, et qu'on pourra annuler. Le mot
+« Annuler » s'écrit donc juste après la pose. « Ruban lumineux » pour tous, « bande LED » en mode Électricité.
+Un nom dit une lampe, puis où elle est ; un lieu seul (« plan de travail », « centre ») n'est pas une
 lampe. `node tools/eclairage/lancer.mjs noms.ts` écrit tous les noms possibles : les relire après chaque ajout.
 
 Une carte montre la lampe elle-même (`LampesDeLaCarte`), pas seulement sa lumière : un halo ne dit pas ce qu'on pose.
