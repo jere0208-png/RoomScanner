@@ -57,8 +57,6 @@ final class RoomColorSampler {
    et l'on n'a même pas verrouillé le tampon de la caméra (`PoseLue`).
    */
   private var dernierePose = PoseLue()
-  /// L'instant et la visée de la lecture d'avant : à quelle vitesse on tourne.
-  private var lectureDAvant: (quand: CFTimeInterval, visee: SIMD3<Float>)?
 
   // MARK: - Accumulateurs
 
@@ -264,7 +262,6 @@ final class RoomColorSampler {
     floorTiles = r.sol
     room = nil
     dernierePose = PoseLue()
-    lectureDAvant = nil
   }
 
   /// Dernier état connu de la pièce (émis par RoomPlan en temps réel).
@@ -284,6 +281,13 @@ final class RoomColorSampler {
     default:
       break
     }
+    guard let session = session, let ici = Self.pose(session) else { return }
+    guard dernierePose.neuve(ici.position, ici.allure.visee) else { return }
+    queue.asyncAfter(deadline: .now() + Allure.ECART) { [weak self] in self?.regarder(ici.allure) }
+  }
+
+  /// Le second coup d'œil : l'image, et la vitesse où elle a été prise.
+  private func regarder(_ avant: Allure) {
     guard let session = session, let prise = Self.lire(session) else { return }
     guard case .normal = prise.camera.trackingState else { return }
     /*
@@ -295,12 +299,7 @@ final class RoomColorSampler {
     let m = prise.camera.transform
     let position = SIMD3<Float>(m.columns.3.x, m.columns.3.y, m.columns.3.z)
     let visee = SIMD3<Float>(m.columns.2.x, m.columns.2.y, m.columns.2.z)
-    let ici = CACurrentMediaTime()
-    var vitesse: Float = 0
-    if let a = lectureDAvant, ici > a.quand, ici - a.quand < 1 {
-      vitesse = acos(max(-1, min(1, simd_dot(a.visee, visee)))) / Float(ici - a.quand)
-    }
-    lectureDAvant = (ici, visee)
+    guard let vitesse = avant.vitesse(Allure(quand: prise.quand, visee: visee)) else { return }
     guard dernierePose.neuve(position, visee) else { return }
     guard let img = FrameImage(camera: prise.camera, image: prise.image, donnees: profondeur) else { return }
     dernierePose.lue(position, visee, vitesse: vitesse)
@@ -329,10 +328,22 @@ final class RoomColorSampler {
   */
   private static func lire(
     _ session: ARSession
-  ) -> (camera: ARCamera, image: CVPixelBuffer, profondeur: ARDepthData?)? {
-    autoreleasepool { () -> (camera: ARCamera, image: CVPixelBuffer, profondeur: ARDepthData?)? in
+  ) -> (camera: ARCamera, image: CVPixelBuffer, profondeur: ARDepthData?, quand: TimeInterval)? {
+    autoreleasepool { () -> (camera: ARCamera, image: CVPixelBuffer, profondeur: ARDepthData?, quand: TimeInterval)? in
       guard let frame = session.currentFrame else { return nil }
-      return (frame.camera, frame.capturedImage, frame.sceneDepth ?? frame.smoothedSceneDepth)
+      return (frame.camera, frame.capturedImage, frame.sceneDepth ?? frame.smoothedSceneDepth, frame.timestamp)
+    }
+  }
+
+  /// Où est l'œil, où il vise, et quand — sans retenir aucun tampon de l'image.
+  private static func pose(_ session: ARSession) -> (position: SIMD3<Float>, allure: Allure)? {
+    autoreleasepool { () -> (position: SIMD3<Float>, allure: Allure)? in
+      guard let frame = session.currentFrame else { return nil }
+      let m = frame.camera.transform
+      return (
+        SIMD3<Float>(m.columns.3.x, m.columns.3.y, m.columns.3.z),
+        Allure(quand: frame.timestamp, visee: SIMD3<Float>(m.columns.2.x, m.columns.2.y, m.columns.2.z))
+      )
     }
   }
 
