@@ -14,6 +14,7 @@ import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from './alignement';
 import { castToWall, facesDesMurs, glisseDessous, roomOf, type DemiFaces, type Pt, type WallSeg } from './floorplan';
 import { seGenent } from './niche';
+import { pointInPolygon } from './appearance';
 import { poserLibre } from './poser';
 
 /** Du bord de la chaise au bord de la table (m) : un peu tirée, on vient de se lever. Plus loin, on l'a rangée ailleurs. */
@@ -83,6 +84,14 @@ export function tableeDe(table: ObjectData | undefined, objets: readonly ObjectD
   return chaises.length > 0 ? { table, chaises } : null;
 }
 
+/** Un mur passe-t-il entre les deux ? Un meuble y tiendrait : dans l'autre pièce, donc pas avec les siens. */
+function separes(de: Pt, a: Pt, murs: WallSeg[], faces: Map<string, DemiFaces>): boolean {
+  const loin = Math.hypot(a.x - de.x, a.z - de.z);
+  if (loin < 1e-6) return false;
+  const butee = castToWall(de, { x: (a.x - de.x) / loin, z: (a.z - de.z) / loin }, murs, faces);
+  return butee !== null && butee < loin;
+}
+
 /**
  * LES CHAISES LÀ OÙ LA TABLE LES EMMÈNE — les mêmes écarts, le même tour.
  *
@@ -127,11 +136,7 @@ export function emmenerLesChaises(
       return { ...chaise, transform: t, roomId: arrivee.roomId };
     };
     const horsDesMurs = (p: Pt) => {
-      if (!poserLibre(p, { width: chaise.width, depth: chaise.depth, yaw }, murs, faces).valide) return false;
-      // Elle tiendrait derrière la cloison : c'est l'autre pièce, pas sa place.
-      const loin = Math.hypot(p.x - vers.x, p.z - vers.z);
-      const butee = loin < 1e-6 ? null : castToWall(vers, { x: (p.x - vers.x) / loin, z: (p.z - vers.z) / loin }, murs, faces);
-      return butee === null || butee >= loin;
+      return poserLibre(p, { width: chaise.width, depth: chaise.depth, yaw }, murs, faces).valide && !separes(vers, p, murs, faces);
     };
     const voisins = objets.filter((o) => !deLaTablee.has(o.id) && !seGenent(chaise, o));
     const horsDesMeubles = (p: Pt) => !voisins.some((o) => seGenent(a(p), o));
@@ -165,4 +170,91 @@ export function emmenerLesChaises(
     // Nulle part où tenir (la table est encore dans un mur) : elle garde sa place à table.
     return a((voisins.length > 0 && pousser((p) => horsDesMurs(p) && horsDesMeubles(p))) || pousser(horsDesMurs) || visee);
   });
+}
+
+/**
+ * PLUSIEURS MEUBLES CHOISIS BOUGENT D'UN BLOC — le déplacement qui tient, le
+ * plus près de celui que demande le doigt.
+ *
+ * Rangés un par un, ils se dispersaient : chacun ressortait du mur pour soi,
+ * et une table arrivait à soixante centimètres de ses chaises. Ici c'est le
+ * BLOC que le mur arrête, et il glisse le long. (Les chaises que leur table
+ * emmène, elles, se poussent sous elle : personne ne les a choisies.)
+ *
+ * `bloc` : les meubles à leur place de DÉPART. `pieces` : les contours.
+ */
+export function deplacementDuBloc(
+  bloc: readonly ObjectData[],
+  vise: Pt,
+  murs: WallSeg[],
+  faces: Map<string, DemiFaces>,
+  pieces: readonly Pt[][],
+  objets: readonly ObjectData[],
+): Pt {
+  const course = Math.hypot(vise.x, vise.z);
+  if (bloc.length === 0 || course < 1e-9) return vise;
+  const duBloc = new Set(bloc.map((o) => o.id));
+  const dedans = (p: Pt) => pieces.some((c) => pointInPolygon(p, c));
+  const chef = centreDe(bloc[0]);
+  const membres = bloc.map((o) => {
+    const c = centreDe(o);
+    const boite = { width: o.width, depth: o.depth, yaw: capDe(o) };
+    return {
+      o,
+      c,
+      boite,
+      // Ce qui n'allait déjà pas avant le geste ne l'interdit pas.
+      tenait: poserLibre(c, boite, murs, faces).valide,
+      avecLeChef: !separes(chef, c, murs, faces),
+      chezNous: dedans(c),
+      voisins: objets.filter((v) => !duBloc.has(v.id) && !(v.category === 'chair' && glisseDessous(v, o)) && !seGenent(o, v)),
+    };
+  });
+  const tient = (d: Pt, exigeant: boolean) =>
+    membres.every(({ o, c, boite, tenait, avecLeChef, chezNous, voisins }) => {
+      const p = { x: c.x + d.x, z: c.z + d.z };
+      if ((exigeant || tenait) && !poserLibre(p, boite, murs, faces).valide) return false;
+      if (avecLeChef && separes({ x: chef.x + d.x, z: chef.z + d.z }, p, murs, faces)) return false;
+      if (chezNous && !dedans(p)) return false;
+      if (voisins.length === 0) return true;
+      const t = [...o.transform];
+      t[12] = p.x;
+      t[14] = p.z;
+      const la = { ...o, transform: t };
+      return !voisins.some((v) => seGenent(la, v));
+    });
+
+  // Les directions des murs d'abord : en ressortir tout droit, c'est arriver au contact.
+  const normales = new Map<number, Pt>();
+  for (const w of murs) {
+    const a = Math.atan2(w.b.z - w.a.z, w.b.x - w.a.x);
+    const cle = Math.round((a * 180) / Math.PI + 360) % 90;
+    if (normales.size < 6) normales.set(cle, normales.get(cle) ?? { x: Math.cos(a), z: Math.sin(a) });
+  }
+  const axes = [...normales.values()].flatMap((n) => [n, { x: -n.z, z: n.x }]);
+  const tours = Array.from({ length: 16 }, (_, k) => ({ x: Math.cos((k * Math.PI) / 8), z: Math.sin((k * Math.PI) / 8) }));
+  const sens = [...axes, ...axes.map((n) => ({ x: -n.x, z: -n.z })), ...tours, { x: -vise.x / course, z: -vise.z / course }];
+
+  for (const exigeant of [true, false]) {
+    if (tient(vise, exigeant)) return vise;
+    // De plus en plus loin du doigt, jusqu'à la place d'où il vient.
+    for (let k = 1; (k - 1) * 0.05 < course; k++) {
+      const loin = Math.min(k * 0.05, course);
+      const trouve = sens.map((n) => ({ x: vise.x + n.x * loin, z: vise.z + n.z * loin })).find((d) => tient(d, exigeant));
+      if (!trouve) continue;
+      let d = trouve;
+      // Puis au contact, un axe après l'autre : dans un angle, il touche les deux murs.
+      for (const n of [...axes, ...axes]) {
+        const reste = (vise.x - d.x) * n.x + (vise.z - d.z) * n.z;
+        const en = (m: number) => ({ x: d.x + n.x * Math.sign(reste) * m, z: d.z + n.z * Math.sign(reste) * m });
+        let bon = 0;
+        for (let pas = 0.02; pas > 0.0005; pas /= 2) {
+          while (bon + pas <= Math.abs(reste) && tient(en(bon + pas), exigeant)) bon += pas;
+        }
+        d = Math.abs(reste) - bon < 0.001 && tient(en(Math.abs(reste)), exigeant) ? en(Math.abs(reste)) : en(bon);
+      }
+      return d;
+    }
+  }
+  return { x: 0, z: 0 };
 }
