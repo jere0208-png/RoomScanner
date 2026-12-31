@@ -35,12 +35,20 @@ export interface Identite {
 }
 
 const DELAI = 5000;
+/**
+ * UN PLAN QUI MONTE PREND SON TEMPS : sur le réseau d'un chantier, un grand
+ * relevé ne passait pas en cinq secondes, et chaque essai échouait pareil.
+ * Personne n'attend devant : trente secondes ne coûtent rien.
+ */
+const DELAI_DEPOT = 30_000;
 
 async function api(
   action: string,
   corps: Record<string, unknown>,
+  delai = DELAI,
 ): Promise<{ ok: boolean; [k: string]: unknown } | null> {
   if (!SERVEUR.url) return null;
+  let minuteur: ReturnType<typeof setTimeout> | undefined;
   try {
     const reponse = await Promise.race([
       fetch(`${SERVEUR.url}/api.php`, {
@@ -48,13 +56,15 @@ async function api(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, ...corps }),
       }),
-      new Promise<never>((_, rej) =>
-        setTimeout(() => rej(new Error('délai')), DELAI),
-      ),
+      new Promise<never>((_, rej) => {
+        minuteur = setTimeout(() => rej(new Error('délai')), delai);
+      }),
     ]);
     return await reponse.json();
   } catch {
     return null;
+  } finally {
+    clearTimeout(minuteur);
   }
 }
 
@@ -66,7 +76,7 @@ export async function deposerPlan(
   qui: Identite,
   plan: { scan: string; nom: string; maj: number; contenu: string },
 ): Promise<boolean> {
-  const r = await api('deposer', { ...qui, ...plan });
+  const r = await api('deposer', { ...qui, ...plan }, DELAI_DEPOT);
   return r?.ok === true;
 }
 

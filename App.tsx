@@ -33,7 +33,7 @@ import { rangerLeTravail } from './src/ui/miseDeCote';
 import { prendreLaDemande, suiteDuRaccourci } from './src/ui/raccourci';
 import { indexerLesPlans } from './src/ui/spotlight';
 import { astuce } from './src/ui/astuce';
-import { identiteDuCompte, useAccountStore } from './src/store/accountStore';
+import { useAccountStore } from './src/store/accountStore';
 import { useModeDiagnostic } from './src/diagnostic/mode';
 import { activerDiagnostic, desactiverDiagnostic } from './src/diagnostic/controleur';
 import { veillerAuxPannes } from './src/diagnostic/pannesAuto';
@@ -244,12 +244,9 @@ function Application() {
     const abonne = AppState.addEventListener('change', (etat) => {
       if (etat === 'active') {
         traiter();
-        // Les plans dont l'envoi en ligne a échoué repartent au retour dans
-        // l'app : le réseau est souvent revenu entre-temps (peaufinage APPLI).
-        const st = useScanStore.getState();
-        if (useAccountStore.getState().pro && st.envoiEnLigne.enAttente.length > 0) {
-          st.renvoyerLesPlansEnAttente(identiteDuCompte()).catch(() => {});
-        }
+        // Les plans qui ne sont pas montés repartent au retour dans l'app : le
+        // réseau est souvent revenu entre-temps (peaufinage APPLI).
+        useScanStore.getState().mettreEnLigneCeQuiManque().catch(() => {});
         // Un plan touché dans Spotlight arrive parfois juste APRÈS le retour
         // au premier plan : on regarde une seconde fois, un instant plus tard.
         setTimeout(traiter, 700);
@@ -322,6 +319,16 @@ function Application() {
       // sont là, et la reprise se retentera au prochain démarrage.
     });
   }, [compte, savesCharges, repriseAuBesoin]);
+
+  /*
+    ET CE QUI N'EST PAS EN LIGNE Y MONTE — au lancement, à la connexion, et le
+    jour où l'on prend le Pro : les plans faits avant y ont droit aussi.
+  */
+  const pro = useAccountStore((s) => s.pro);
+  useEffect(() => {
+    if (!compte || !savesCharges || !pro) return;
+    useScanStore.getState().mettreEnLigneCeQuiManque().catch(() => {});
+  }, [compte, savesCharges, pro]);
 
   /**
    * PAS D'APP SANS COMPTE. La porte d'entrée se montre tant que personne

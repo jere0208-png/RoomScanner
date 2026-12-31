@@ -154,6 +154,8 @@ export function offreDeBienvenue(
 const CLE = 'roomscanner.compte.v1';
 /** La surprise ne se joue qu'une fois par appareil : le drapeau du déjà-vu. */
 const CLE_SURPRISE = 'roomscanner.surprise.v1';
+/** Les plans que CE compte a déjà reçus (voir `noterMontes` dans `scanStore`). */
+export const CLE_MONTES = 'roomscanner.montes.v1';
 /** La surprise s'est-elle déjà montrée (ici ou lors d'un lancement passé) ? */
 let surpriseDejaMontree = false;
 
@@ -696,6 +698,9 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       const r = await api('supprimer', { identifiant: s.compte.id, jeton: s.jeton });
       if (!r?.ok) return 'echec';
       issue = 'efface';
+      // Le serveur a tout effacé : gardée, cette liste ferait croire, au compte
+      // recréé, que ses plans ont été jetés ailleurs, et rien ne remonterait.
+      AsyncStorage.removeItem(CLE_MONTES).catch(() => {});
     }
     // L'identité sort du trousseau ; le compteur de plans y reste, et le
     // Pro tombe avec le compte.

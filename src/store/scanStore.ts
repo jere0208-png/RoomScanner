@@ -50,7 +50,7 @@ import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
 import type { RaisonInterruption } from '../ui/interruption';
 import { astuce, useAstuce } from '../ui/astuce';
 import { alerte } from '../ui/alerte';
-import { identiteDuCompte, useAccountStore } from './accountStore';
+import { CLE_MONTES, identiteDuCompte, useAccountStore } from './accountStore';
 import {
   CEILINGS,
   insetOnRing,
@@ -2223,6 +2223,7 @@ export function resetPersistCache() {
   // La file des suppressions se relira du disque (voir `chargerLaFile`).
   fileDesSuppressions = null;
   rejouEnCours = null;
+  monteeEnCours = null;
 }
 
 /**
@@ -2656,6 +2657,38 @@ function rejouerPour(qui: Identite | null): Promise<number> {
   });
   return rejouEnCours;
 }
+
+/**
+ * CE QUE LE COMPTE A DÉJÀ REÇU, plan par plan, avec la date de la version.
+ *
+ * Un plan ici et pas en ligne, c'est deux histoires contraires : jamais monté,
+ * il doit partir ; monté, puis jeté depuis un autre téléphone, il ne doit
+ * surtout pas revenir. Le catalogue ne dit pas laquelle ; cette liste, si.
+ */
+let notesEnVol: Promise<unknown> = Promise.resolve();
+/** Ajoute à la liste de ce compte, et la rend entière. Ne lève jamais. */
+function noterMontes(qui: Identite, plans: Record<string, number>): Promise<Record<string, number>> {
+  const suite = notesEnVol.then(async () => {
+    let avant: Record<string, number> = {};
+    try {
+      const lu = JSON.parse((await AsyncStorage.getItem(CLE_MONTES)) ?? 'null');
+      // La liste d'un autre compte ne dit rien de celui-ci.
+      if (lu?.identifiant === qui.identifiant && lu.plans) avant = lu.plans;
+    } catch {
+      // Illisible : au pire, un plan jeté ailleurs remonte une fois.
+    }
+    const tous = { ...avant, ...plans };
+    await AsyncStorage.setItem(CLE_MONTES, JSON.stringify({ identifiant: qui.identifiant, plans: tous })).catch(() => {});
+    return tous;
+  });
+  notesEnVol = suite;
+  return suite;
+}
+
+/** Une seule montée à la fois : deux enverraient tout en double. */
+let monteeEnCours: Promise<number> | null = null;
+/** Trois échecs de suite : le réseau n'est pas là, inutile d'insister. */
+const RATES_DE_SUITE = 3;
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 /**
@@ -3939,6 +3972,8 @@ export interface ScanState {
   envoiEnLigne: { enAttente: string[]; dernierEnvoi: number | null };
   /** Renvoie les plans dont l'envoi a échoué ; rend combien sont passés. */
   renvoyerLesPlansEnAttente: (qui: Identite | null) => Promise<number>;
+  /** Compare le téléphone au compte, et envoie ce qui manque ou a vieilli en ligne ; rend combien sont passés. */
+  mettreEnLigneCeQuiManque: () => Promise<number>;
   /**
    * Redescend les relevés que le compte garde et que ce téléphone n'a pas,
    * et rend leur nombre. C'est le geste d'après une réinstallation. Un plan
@@ -5320,9 +5355,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         get()
           .deposerAuCompte(id, identiteDuCompte())
           .catch(() => {
-            // Un dépôt manqué ne se dit pas : le prochain enregistrement
-            // remontera le plan, et l'original n'a jamais quitté le
-            // téléphone.
+            // Un dépôt manqué ne se dit pas : le prochain retour dans l'app
+            // le remontera (voir `mettreEnLigneCeQuiManque`), et l'original
+            // n'a jamais quitté le téléphone.
           });
       }, DEPOT_DELAI),
     );
@@ -9354,7 +9389,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         noter(false);
         throw e;
       }
-      noter(depose === true);
+      /*
+        JETÉ PENDANT QU'IL MONTAIT : la demande de retrait a pu arriver au
+        serveur avant lui. On la refait, sinon il reviendrait après une
+        réinstallation.
+      */
+      if (!get().saves.some((s) => s.id === id)) {
+        await changerLaFile((f) => [
+          ...f.filter((e) => !(e.scan === id && e.identifiant === qui.identifiant)),
+          { scan: id, identifiant: qui.identifiant, le: Date.now() },
+        ]);
+      } else {
+        noter(depose === true);
+        if (depose === true) await noterMontes(qui, { [id]: save.updatedAt });
+      }
       // Le serveur répond : c'est le moment de lui renvoyer les suppressions
       // faites sans réseau (voir `SuppressionEnAttente`).
       if (depose === true) rejouerPour(qui).catch(() => {});
@@ -9376,6 +9424,59 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (!get().envoiEnLigne.enAttente.includes(id)) passes += 1;
       }
       return passes;
+    },
+
+    /*
+      CE QUI N'EST JAMAIS MONTÉ MONTE — lecture « robustesse » : la montée ne
+      tenait qu'à un minuteur de deux secondes et à une file en mémoire.
+      Enregistré sans réseau puis l'app fermée, ou fait avant de prendre le
+      Pro, un plan ne partait jamais, et rien ne le disait.
+
+      Le catalogue dit ce que le compte garde, et de quand. N'y monte que ce
+      qui manque ou y est plus vieux : une version plus récente, venue d'un
+      autre téléphone, reste. Les plans partent un par un, sans rien afficher.
+    */
+    mettreEnLigneCeQuiManque: () => {
+      if (monteeEnCours) return monteeEnCours;
+      const tour = (async () => {
+        const qui = identiteDuCompte();
+        const permis = () =>
+          useAccountStore.getState().pro && identiteDuCompte()?.identifiant === qui?.identifiant;
+        if (!qui || !permis() || !get().savesCharges) return 0;
+        const liste = await catalogueDesPlans(qui);
+        if (!liste) return 0;
+        const vivant = (id: string) => get().saves.find((x) => x.id === id && !x.corbeille && !x.supprimeLe);
+        const file = get().envoiEnLigne;
+        // Jeté entre-temps, il n'attend plus rien.
+        if (!file.enAttente.every(vivant)) set({ envoiEnLigne: { ...file, enAttente: file.enAttente.filter(vivant) } });
+        const enLigne = new Map(liste.map((p) => [p.scan, p.maj]));
+        const ici = get().saves.map((x) => x.id);
+        const montes = await noterMontes(
+          qui,
+          Object.fromEntries(ici.filter((id) => enLigne.has(id)).map((id) => [id, enLigne.get(id)!])),
+        );
+        let passes = 0;
+        let rates = 0;
+        for (const id of ici) {
+          if (!permis()) break;
+          const plan = vivant(id);
+          // Son minuteur court : il part dans deux secondes, avec le dernier geste.
+          if (!plan || depots.has(id)) continue;
+          const connu = enLigne.get(id) ?? montes[id];
+          const aJour = connu !== undefined && !(plan.updatedAt > connu);
+          if (aJour && !get().envoiEnLigne.enAttente.includes(id)) continue;
+          await get().deposerAuCompte(id, qui).catch(() => {});
+          if (!get().envoiEnLigne.enAttente.includes(id)) {
+            passes += 1;
+            rates = 0;
+          } else if (++rates >= RATES_DE_SUITE) break;
+        }
+        return passes;
+      })();
+      monteeEnCours = tour.catch(() => 0).finally(() => {
+        monteeEnCours = null;
+      });
+      return monteeEnCours;
     },
 
     /*
