@@ -5779,6 +5779,39 @@ export function weldCorners(walls: WallSeg[], tol = 0.15, decroches = true): Wal
       return dist < COIN_SERRE && (L < 1 || Math.min(t, 1 - t) * L > BOUT_DE_T);
     });
   };
+  /*
+    DEUX CLOISONS DÉCALÉES DE PART ET D'AUTRE D'UN MUR sont deux jonctions, pas
+    un coin : à 10-15 cm l'une de l'autre, elles se soudaient en un point, et
+    les deux pièces d'angle gagnaient ou perdaient 4 à 6 % (contre-expertise du
+    31/12/2026). Chacune finit déjà sur le flanc du même mur, d'un côté et de
+    l'autre : il les tient, il n'y a rien à fermer. En deçà de `DECALEES`,
+    c'est la même cloison relevée deux fois.
+  */
+  const decalees = (i: number, j: number) => {
+    if (serre || !decroches) return false;
+    const [p, q] = [i, j].map((k) => points[k].wall[points[k].end]);
+    const [v, w] = [points[i].wall, points[j].wall];
+    if (Math.hypot(p.x - q.x, p.z - q.z) < DECALEES || v.type !== 'wall' || w.type !== 'wall' || segLength(v) < 0.6 || segLength(w) < 0.6) return false;
+    const [loinV, loinW] = [v, w].map((x, k) => x[points[[i, j][k]].end === 'a' ? 'b' : 'a']);
+    return out.some((h) => {
+      if (h === v || h === w || h.type !== 'wall' || segLength(h) < 0.6) return false;
+      const u = unit(h);
+      const long = (o: Pt) => (o.x - h.a.x) * u.x + (o.z - h.a.z) * u.z;
+      const cote = (o: Pt) => (o.z - h.a.z) * u.x - (o.x - h.a.x) * u.z;
+      const [bas, haut] = [Math.min(long(p), long(q)), Math.max(long(p), long(q))];
+      if (haut - bas < DECALEES || cote(loinV) * cote(loinW) >= 0) return false;
+      if ([p, q].some((o) => Math.abs(cote(o)) > (h.epaisseur ?? 0) / 2 + COIN_SERRE)) return false;
+      if ([v, w].some((x) => Math.abs(unit(x).x * u.x + unit(x).z * u.z) > 0.2)) return false;
+      // Le mur est souvent rendu en deux morceaux qui se recouvrent entre les deux cloisons.
+      const morceaux = out
+        .filter((x) => x.type === 'wall' && Math.abs(cote(x.a)) < COIN_SERRE && Math.abs(cote(x.b)) < COIN_SERRE)
+        .map((x) => [Math.min(long(x.a), long(x.b)), Math.max(long(x.a), long(x.b))])
+        .sort((x, y) => x[0] - y[0]);
+      let atteint = bas - 0.5;
+      for (const [de, jusqua] of morceaux) if (de <= atteint) atteint = Math.max(atteint, jusqua);
+      return atteint > haut + 0.5;
+    });
+  };
   const assigned = new Set<number>();
   const welded = new Set<number>();
   for (let i = 0; i < points.length; i++) {
@@ -5805,7 +5838,7 @@ export function weldCorners(walls: WallSeg[], tol = 0.15, decroches = true): Wal
           const pk = points[k].wall[points[k].end];
           return Math.hypot(pk.x - pj.x, pk.z - pj.z) < tol;
         });
-        if (proche && !relies(cluster, j) && !cluster.some((k) => enRetrait(j, k) || enRetrait(k, j))) {
+        if (proche && !relies(cluster, j) && !cluster.some((k) => enRetrait(j, k) || enRetrait(k, j) || decalees(j, k))) {
           cluster.push(j);
           ajout = true;
         }
@@ -6578,6 +6611,8 @@ function clesDesNoeuds(tol = 1e-4): (p: Pt) => string {
 
 /** Plus près d'un bout que cela, une jonction est un coin, pas un T (m). */
 const BOUT_DE_T = 0.05;
+/** En deçà, deux cloisons de part et d'autre d'un mur n'en font qu'une, relevée deux fois (m). */
+const DECALEES = 0.09;
 
 /**
  * LES BOUTS QUI SE TOUCHENT PORTENT LES MÊMES COORDONNÉES — revue

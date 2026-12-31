@@ -437,6 +437,13 @@ L'étiquette d'abord ; le tracé sur l'image de la caméra, une fois la fluidit�
 
 Les 4, 5 et 7 ne se négocient pas. Tant que 1, 11 et 12 ne sont pas mesurés sur iPhone, personne ne dit au patron « le LiDAR voit les coffres ».
 
+## DEUX CLOISONS DÉCALÉES DE PART ET D'AUTRE D'UN MUR (31/12/2026)
+À moins de 15-18 cm l'une de l'autre, leurs bouts se soudaient en un seul point : les cloisons penchaient, et les deux pièces d'angle gagnaient ou perdaient 4 à 6 %.
+
+Deux cloisons qui finissent déjà sur les deux flancs du même mur sont deux jonctions : ce mur les tient, il n'y a rien à fermer (`decalees`, dans `weldCorners`). En deçà de 9 cm, c'est la même cloison relevée deux fois : elle reste en un point.
+
+Banc du contre-expert (`jugelogis`), 18 480 logements de graines neuves : 16 523 sains, dont **2 abîmés** (une surface fausse de 4 à 5 %, sur un relevé dur et sur un relevé où un mur manque) ; **66 guéris**. Cloisons décalées de 10 à 20 cm, relevé net : 9 surfaces fausses sur 40 → 0. Croix aux cloisons en face : aucune changée.
+
 ## Les trois suivantes
 1. Lire la réponse du relevé du patron, et choisir la matière.
 2. Le coffre de volet, de bout en bout, avec un lecteur neuf qui voit les plis d'une cantonnière et les joues d'un coffre.
