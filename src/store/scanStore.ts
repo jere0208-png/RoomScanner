@@ -15035,12 +15035,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           qu'une fois sa relève écrite — lecture « robustesse » : effacé avant,
           un stockage plein ne laissait ni l'un ni l'autre.
         */
-        draftEcrit = '';
-        brouillonEnVol = Promise.resolve(true);
+        const filet = draftEcrit;
         AsyncStorage.setItem(CHOIX_KEY, JSON.stringify(brouillon)).then(
           () => {
             filetEnPanne = false;
-            if (draftEcrit === '') AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+            // Choisi entre-temps, c'est ce filet-là qui tient le plan.
+            if (choixEcrit !== vu || draftEcrit !== filet) return;
+            draftEcrit = '';
+            brouillonEnVol = Promise.resolve(true);
+            AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
           },
           () => {
             choixEcrit = '';
