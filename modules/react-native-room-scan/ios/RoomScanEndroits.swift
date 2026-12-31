@@ -26,7 +26,7 @@ struct EndroitDuScan {
     let u: SIMD3<Float>
     let v: SIMD3<Float>
     /// Vers la pièce, de longueur un.
-    let n: SIMD3<Float>
+    var n: SIMD3<Float>
     let nu: Int
     let nv: Int
     /// Carreaux qu'aucun regard ne lira : une vitre, un meuble devant.
@@ -360,10 +360,10 @@ struct GuideDesEndroits {
 
    `occupe` : Apple parle, ou une étiquette est là ; tout attend, et rien ne
    s'use. `ailleurs` : le bandeau envoie déjà d'un côté ; on ne montre que ce qui
-   est sous les yeux. `ferme` : le contour l'est ; sans cela, pas de plafond.
+   est sous les yeux. `aVoir` : ce qui manque au lecteur de coffres. `ferme` : le contour l'est ; sans cela, pas de plafond.
    */
-  mutating func lire(_ formes: [FormeDuScan], oeil: OeilDuScan?, occupe: Bool, ailleurs: Bool, ferme: Bool, t: Double)
-    -> [EndroitDuScan] {
+  mutating func lire(_ formes: [FormeDuScan], aVoir: [EndroitDuScan] = [], oeil: OeilDuScan?, occupe: Bool, ailleurs: Bool,
+                     ferme: Bool, t: Double) -> [EndroitDuScan] {
     let pas = avant.map { min(2, t - $0) } ?? 0
     avant = t
     let depart = debut ?? t
@@ -371,7 +371,24 @@ struct GuideDesEndroits {
     guard let oeil = oeil else { return [] }
     if let m = montre, let f = m.fin, t >= f + Self.SORTIE { montre = nil }
 
-    let trouves = EndroitsDeLaPiece.trouver(formes, oeil: oeil.position)
+    /*
+      LE LECTEUR SAIT MIEUX QUE NOUS CE QUI LUI MANQUE : son endroit prend la
+      place du nôtre. Et au-dessus d'une fenêtre où il tient déjà un coffre, il
+      n'y a plus rien à demander.
+    */
+    let coffres = formes.filter { $0.genre == .coffre }
+    let siens = aVoir.filter { e in simd_distance(e.centre, oeil.position) <= EndroitsDeLaPiece.LOIN }.map { e -> EndroitDuScan in
+      // Il donne l'axe du mur, pas de quel côté est la pièce : c'est celui d'où l'on regarde.
+      var e = e
+      for k in e.pans.indices where e.pans[k].n.y == 0 && simd_dot(oeil.position - e.pans[k].centre, e.pans[k].n) < 0 {
+        e.pans[k].n = e.pans[k].n * -1
+      }
+      return e
+    }
+    let trouves = siens + EndroitsDeLaPiece.trouver(formes.filter { $0.genre != .coffre }, oeil: oeil.position).filter { e in
+      !siens.contains { $0.meme(e) }
+        && (e.rang != .dessus || !coffres.contains { simd_distance($0.centre, e.centre) < 0.6 })
+    }
     var suite: [String: (c: SIMD3<Float>, t: Double)] = [:]
     for e in trouves {
       let c = e.centre

@@ -267,6 +267,14 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     return h
   }()
 
+  /// Ce que le lecteur de coffres, en JavaScript, a compris en direct (voir `LectureEnDirect`).
+  func montrerEnDirect(_ lectures: [[String: Any]]) {
+    DispatchQueue.main.async {
+      guard !self.enPause, !self.abandonne, self.stopResolver == nil else { return }
+      self.habillage.recevoir(lectures)
+    }
+  }
+
   /// La caméra de l'instant, en nombres ; l'image d'ARKit repart en sortant du bloc.
   private func oeilDuScan(_ taille: CGSize) -> OeilDuScan? {
     guard taille.width > 0, taille.height > 0 else { return nil }

@@ -202,6 +202,17 @@ final class EssaiDuScan: NSObject {
       "wallCount": combien(.mur), "objectCount": combien(.meuble), "doorCount": combien(.porte),
       "windowCount": combien(.fenetre), "mursDouteux": 0, "trouContour": 0,
     ])
+    /*
+      LE COFFRE : la réponse que le vrai lecteur donnera, sous sa vraie forme.
+      Inventée ici ; elle s'affine de deux centimètres, comme elle le fera.
+    */
+    let dessus = carreaux.filter { $0.hasPrefix("dessus") }.count
+    if dessus > 40 {
+      let avance: Float = temps > 14 ? 0.24 : 0.22
+      habillage.recevoir([["cle": "coffre-nord", "quoi": "coffre", "etat": "sur", "volume": [
+        "centre": [-0.2, 2.31, -2.6 + avance / 2], "axe": [1, 0], "largeur": 1.8, "hauteur": 0.38, "avance": avance,
+      ] as [String: Any]]])
+    }
     let deja = habillage.mesures()["elements"] as? Int ?? 0
     habillage.lire(connus, monde: 1, phrase: false, ferme: combien(.mur) == 4, ailleurs: false)
     let ici = habillage.mesures()["elements"] as? Int ?? 0

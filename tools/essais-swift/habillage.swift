@@ -54,6 +54,7 @@ func lHabillage() {
   lAllumage()
   leRetrait()
   lesEndroits()
+  leLecteur()
 }
 
 private func laProjection() {
@@ -406,4 +407,51 @@ private func lesEndroits() {
   for _ in 0..<20 { _ = g.lus(Array(trouves.prefix(3))) }
   let ms = Date().timeIntervalSince(t0) * 50
   verifier("endroits : une relecture coûte moins de dix millièmes de seconde (Linux)", ms < 10, "\(ms) ms, \(g.compte) cases")
+}
+
+// MARK: - Le coffre, dit par son lecteur
+
+private func leLecteur() {
+  func sur(_ cle: String = "mur-1", quoi: String = "coffre", avance: Any = 0.22) -> [String: Any] {
+    ["cle": cle, "quoi": quoi, "etat": "sur", "volume": [
+      "centre": [0, 2.3, -2.39], "axe": [1, 0], "largeur": 1.7, "hauteur": 0.4, "avance": avance] as [String: Any]]
+  }
+  let lu = LectureEnDirect.lire([sur(), sur("r", quoi: "retour"), ["cle": "x", "quoi": "coffre", "etat": "rien"], sur("faux", avance: Double.nan),
+                                 ["cle": "y", "quoi": "coffre", "etat": "sur"], [:]])
+  verifier("lecteur : le coffre, et lui seul ; ni retour, ni rien, ni valeur abîmée",
+           lu.coffres.map { $0.id } == ["mur-1"] && lu.coffres[0].nom == "Coffre de volet" && lu.aVoir.isEmpty, "\(lu)")
+
+  // Il tient trois secondes avant d'être dit ; sa mesure s'affine, il glisse, il ne se rallume pas.
+  var a = AllumageDuScan()
+  let o = oeil(0, 0.5, tangage: 0.25)
+  var quand: Double?
+  for k in 0..<20 {
+    let t = Double(k) * 0.5
+    if let v = a.lire(LectureEnDirect.lire([sur(avance: k < 8 ? 0.22 : 0.25)]).coffres, oeil: o, phrase: false, t: t) {
+      verifier("lecteur : le coffre dit son nom, une fois", quand == nil && v.nom == "Coffre de volet" && v.mots == "Coffre de volet")
+      quand = t
+    }
+  }
+  verifier("lecteur : pas avant trois secondes", quand == 3, "\(String(describing: quand))")
+  var b = AllumageDuScan()
+  for k in 0..<7 { _ = b.lire(LectureEnDirect.lire([sur()]).coffres, oeil: o, phrase: false, t: Double(k) * 0.5) }
+  _ = b.lire(LectureEnDirect.lire([sur(avance: 0.32)]).coffres, oeil: o, phrase: false, t: 3.6)
+  let tailles = (0...30).compactMap { b.eclats(3.6 + Double($0) / 60, calme: false).first?.forme.taille.z }
+  let pas = zip(tailles, tailles.dropFirst()).map { $1 - $0 }
+  verifier("lecteur : la mesure qui s'affine glisse, sans saut",
+           tailles.first == 0.22 && abs((tailles.last ?? 0) - 0.32) < 0.001 && pas.allSatisfy { $0 >= 0 && $0 < 0.01 }, "\(tailles.count)")
+
+  // Ce qui lui manque remplace ce qu'on cherchait seuls ; où il tient un coffre, on ne demande rien.
+  let murs = piece().filter { !$0.enVolume }
+  let manque = LectureEnDirect.lire([["cle": "mur-1", "quoi": "coffre", "etat": "aVoir", "manque": [
+    "centre": [0, 2.3, -2.4], "axe": [1, 0], "largeur": 1.6, "quoi": "dessous"] as [String: Any]]]).aVoir
+  func demandes(_ formes: [FormeDuScan], _ siens: [EndroitDuScan]) -> [String] {
+    var g = GuideDesEndroits()
+    var tous: [String] = []
+    for k in 0..<30 { tous = g.lire(formes, aVoir: siens, oeil: o, occupe: false, ailleurs: false, ferme: true, t: Double(k) * 0.5).map { $0.cle } }
+    return tous
+  }
+  let (seuls, avec, tenu) = (demandes(murs, []), demandes(murs, manque), demandes(murs + lu.coffres, []))
+  verifier("lecteur : son endroit remplace le nôtre, et un coffre trouvé clôt la question",
+           seuls == ["dessus-fenetre"] && avec == ["lecteur-mur-1"] && !tenu.contains { $0.hasPrefix("dessus") }, "\(seuls) \(avec) \(tenu)")
 }

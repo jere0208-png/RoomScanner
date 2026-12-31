@@ -898,6 +898,19 @@ export const diagnosticEvents = new NativeEventEmitter(
   Platform.OS === 'ios' ? NativeModules.RoomScanDiagnostic : undefined,
 );
 
+/** Une réponse par mur lu en direct. Mètres, repère de la session ARKit (Y en haut). */
+export interface LectureEnDirect {
+  /** Stable d'une lecture à l'autre, même si RoomPlan renomme le mur. */
+  cle: string;
+  /** Un « retour » ne s'affiche pas : son lecteur est éteint tant que le contre-expert ne l'a pas admis. */
+  quoi: 'coffre' | 'retour';
+  etat: 'sur' | 'aVoir' | 'rien';
+  /** Si « sur » : la boîte entière, son centre, l'axe de sa largeur à plat, ses trois mesures. */
+  volume?: { centre: [number, number, number]; axe: [number, number]; largeur: number; hauteur: number; avance: number };
+  /** Si « aVoir » : l'endroit qui manque, et ce qu'on y cherche. */
+  manque?: { centre: [number, number, number]; axe: [number, number]; largeur: number; quoi: 'plafond' | 'dessous' };
+}
+
 export const RoomScan = {
   /** false = pas de LiDAR (iOS) ou pas d'ARCore (Android). */
   isSupported: (): Promise<boolean> =>
@@ -944,6 +957,12 @@ export const RoomScan = {
   abandon: (): void =>
     RoomScanModule?.abandonRoomScan ? RoomScanModule.abandonRoomScan() : RoomScanModule.pauseRoomScan(),
   resume: (): void => RoomScanModule.resumeRoomScan(),
+  /**
+   * CE QUE LE LECTEUR DE COFFRES A COMPRIS PENDANT LE SCAN : l'écran allume le
+   * coffre et dit son nom, ou entoure ce qui manque. La liste entière à chaque
+   * fois ; elle remplace la précédente. Un binaire d'avant l'ignore.
+   */
+  montrerEnDirect: (lectures: LectureEnDirect[]): void => RoomScanModule?.montrerEnDirect?.(lectures),
 
   /**
    * LE RELEVÉ D'UN SCAN COUPÉ NET (l'app s'est fermée en plein balayage), tel

@@ -167,6 +167,13 @@ class RoomScanModule: NSObject {
     }
   }
 
+  /// Coffres sûrs, ou ce qui manque pour en juger : l'habillage du scan les montre (voir `LectureEnDirect`).
+  @objc func montrerEnDirect(_ lectures: NSArray) {
+    if #available(iOS 16.0, *) {
+      RoomScanManager.shared.montrerEnDirect(lectures.compactMap { $0 as? [String: Any] })
+    }
+  }
+
   @objc func resumeRoomScan() {
     #if targetEnvironment(simulator)
     if EssaiDuScan.actif { return EssaiDuScan.shared.demarrer(neuf: false) }

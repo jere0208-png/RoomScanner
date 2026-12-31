@@ -235,6 +235,8 @@ struct FormeDuScan {
 struct AllumageDuScan {
   static let TENIR = 0.45
   static let TENIR_NOMME = 1.6
+  /// Ce que notre lecteur trouve, et non RoomPlan : trois secondes, jamais annoncé puis retiré (carnet du scan).
+  static let TENIR_COFFRE = 3.0
   /// Un aperçu manqué n'efface pas un candidat.
   static let OUBLI = 1.3
   static let ATTENTE = 8.0
@@ -250,6 +252,7 @@ struct AllumageDuScan {
   static let TENUE = 0.75
   static let TENUE_NOMMEE = 2.3
   static let RETOUR = 0.8
+  static let GLISSE = 0.4
   /// Un téléphone qui vibre à tout propos, on lui coupe le vibreur.
   static let ENTRE_VIBRATIONS = 1.0
 
@@ -287,6 +290,23 @@ struct AllumageDuScan {
   }
   private struct Allume {
     var forme: FormeDuScan
+    /// D'où elle vient, quand sa mesure s'affine : elle glisse vers la neuve, sans saut ni clignotement.
+    var de: FormeDuScan
+    var change: Double
+    mutating func affiner(_ f: FormeDuScan, _ t: Double) {
+      guard f.centre != forme.centre || f.taille != forme.taille else { return }
+      de = ici(t)
+      forme = f
+      change = t
+    }
+    func ici(_ t: Double) -> FormeDuScan {
+      let k = AllumageDuScan.doux((t - change) / GLISSE)
+      guard k < 1 else { return forme }
+      var f = forme
+      f.taille = de.taille + (forme.taille - de.taille) * k
+      f.pose.columns.3 = de.pose.columns.3 + (forme.pose.columns.3 - de.pose.columns.3) * k
+      return f
+    }
     let a: Double
     let nom: String?
     var fin: Double { a + MONTEE + (nom == nil ? TENUE : TENUE_NOMMEE) + RETOUR }
@@ -318,7 +338,7 @@ struct AllumageDuScan {
   mutating func lire(_ formes: [FormeDuScan], oeil: OeilDuScan?, phrase: Bool, t: Double) -> Vague? {
     allumes.removeAll { t >= $0.fin }
     for f in formes {
-      if let k = allumes.firstIndex(where: { $0.forme.id == f.id }) { allumes[k].forme = f }
+      if let k = allumes.firstIndex(where: { $0.forme.id == f.id }) { allumes[k].affiner(f, t) }
       if let c = connus[f.id], c.genre == f.genre {
         connus[f.id] = f
         candidats[f.id] = nil
@@ -348,7 +368,7 @@ struct AllumageDuScan {
     for c in file where c.lectures >= 2 && c.vu == t {
       let age = t - c.depuis
       let aDire = c.forme.nom.flatMap { nommes.contains($0) ? nil : $0 }
-      guard age >= (aDire == nil ? Self.TENIR : Self.TENIR_NOMME) else { continue }
+      guard age >= (c.forme.genre == .coffre ? Self.TENIR_COFFRE : aDire == nil ? Self.TENIR : Self.TENIR_NOMME) else { continue }
       let part = c.forme.part(oeil)
       if part < Self.assezVu(c.forme) {
         // On ne la regarde plus : elle est connue, sans fête.
@@ -375,7 +395,7 @@ struct AllumageDuScan {
       .prefix(Self.PAR_VAGUE).map { $0.element }
     for (k, p) in vague.enumerated() {
       retenir(p.forme)
-      allumes.append(Allume(forme: p.forme, a: t + Double(k) * Self.CASCADE, nom: p.nom))
+      allumes.append(Allume(forme: p.forme, de: p.forme, change: t, a: t + Double(k) * Self.CASCADE, nom: p.nom))
       if let n = p.nom {
         nommes.insert(n)
         etiquettes += 1
@@ -421,7 +441,7 @@ struct AllumageDuScan {
       guard age >= 0, t < e.fin else { return nil }
       let entree = Self.doux(age / Self.MONTEE)
       let sortie = Self.doux((age - (e.fin - e.a - Self.RETOUR)) / Self.RETOUR)
-      return Eclat(forme: e.forme, force: entree * (1 - sortie), blanc: min(1, sortie * 2),
+      return Eclat(forme: e.ici(t), force: entree * (1 - sortie), blanc: min(1, sortie * 2),
                    trace: calme ? 1 : Self.doux(age / (Self.MONTEE * 1.6)))
     }
   }
@@ -430,7 +450,7 @@ struct AllumageDuScan {
     guard let e = allumes.first(where: { $0.nom != nil && t >= $0.a && t < $0.fin }), let nom = e.nom else { return nil }
     let age = t - e.a
     let reste = e.fin - t
-    let f = e.forme
+    let f = e.ici(t)
     // Le milieu du haut : le fil descend dessus sans couvrir ce qu'il montre.
     let ancre = f.centre + SIMD3<Float>(0, f.enVolume ? f.taille.y / 2 : f.taille.y * 0.4, 0)
     return Etiquette(id: f.id, nom: nom, ancre: ancre,

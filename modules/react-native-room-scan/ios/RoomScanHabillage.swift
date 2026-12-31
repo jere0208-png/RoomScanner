@@ -41,6 +41,8 @@ final class HabillageDuScan: NSObject {
 
   private var regle = AllumageDuScan()
   private var guide = GuideDesEndroits()
+  /// La dernière réponse du lecteur de coffres, tant qu'il n'en donne pas d'autre.
+  private var direct: (coffres: [FormeDuScan], aVoir: [EndroitDuScan]) = ([], [])
   /// Un relevé recommencé entre-temps : la réponse d'avant ne le concerne plus.
   private var tour = 0
   private var retrait = RetraitDeLHabillage()
@@ -80,6 +82,7 @@ final class HabillageDuScan: NSObject {
     eteindre()
     regle = AllumageDuScan()
     guide = GuideDesEndroits()
+    direct = ([], [])
     tour &+= 1
     retrait = RetraitDeLHabillage()
     monde = nil
@@ -115,6 +118,7 @@ final class HabillageDuScan: NSObject {
     if let avant = self.monde, avant != monde {
       regle = AllumageDuScan()
       guide = GuideDesEndroits()
+      direct = ([], [])
       tour &+= 1
     }
     self.monde = monde
@@ -126,7 +130,7 @@ final class HabillageDuScan: NSObject {
     let t = CACurrentMediaTime()
     let o = oeil?(vue.bounds.size)
     calme = UIAccessibility.isReduceMotionEnabled
-    if let vague = regle.lire(formes, oeil: o, phrase: phrase, t: t) {
+    if let vague = regle.lire(formes + direct.coffres, oeil: o, phrase: phrase, t: t) {
       if vague.vibre { doigt.impactOccurred() }
       if let mots = vague.mots, UIAccessibility.isVoiceOverRunning, !phrase {
         UIAccessibility.post(notification: .announcement, argument: mots)
@@ -136,11 +140,16 @@ final class HabillageDuScan: NSObject {
     if regle.actif(t) || guide.actif(t) { demarrer() }
   }
 
+  /// Le lecteur de coffres a répondu (voir `LectureEnDirect`) ; cela se montre à la lecture suivante.
+  func recevoir(_ lectures: [[String: Any]]) {
+    direct = LectureEnDirect.lire(lectures)
+  }
+
   /// Un seul endroit à voir, et ce que la mémoire de profondeur en a déjà.
   private func chercher(_ formes: [FormeDuScan], _ o: OeilDuScan?, phrase: Bool, ferme: Bool, ailleurs: Bool, t: Double) {
     // Qui écoute l'écran ne voit pas les coins : ils ne lui serviraient à rien.
     guard memoire != nil, !UIAccessibility.isVoiceOverRunning else { return }
-    let demandes = guide.lire(formes, oeil: o, occupe: phrase || regle.etiquette(t) != nil, ailleurs: ailleurs, ferme: ferme, t: t)
+    let demandes = guide.lire(formes + direct.coffres, aVoir: direct.aVoir, oeil: o, occupe: phrase || regle.etiquette(t) != nil, ailleurs: ailleurs, ferme: ferme, t: t)
     guard !demandes.isEmpty else { return }
     let tour = self.tour
     memoire?(demandes) { [weak self] lus in
