@@ -476,7 +476,7 @@ export function HomeScreen() {
   const suite: { icone: CleIcone; titre: string; sous: string; label: string; aide?: string; faire: () => void; rond: CleIcone; rondLabel: string; rondFaire: () => void } =
     enAttente
       ? {
-          icone: 'dessiner', titre: enAttente.name || 'Plan en cours', sous: `Reprendre · ${quand(enAttente.at)}`,
+          icone: 'dessiner', titre: enAttente.name || 'Plan en cours', sous: brouillon ? `Reprendre · ${quand(enAttente.at)}` : 'Nouveau scan · à valider',
           label: 'Reprendre le plan en cours', aide: metaDuBrouillon(enAttente), faire: reprendre,
           rond: 'jeter', rondLabel: 'Jeter le plan en cours', rondFaire: jeterLeBrouillon,
         }

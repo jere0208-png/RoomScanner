@@ -319,20 +319,26 @@ export function continuerAvecCePlan(): void {
   fermer();
   if (!fin?.avant) return;
   const st = useScanStore.getState();
+  let range = false;
   if (fin.genre === 'neuf') {
     if (fin.avant.fin.plan) st.mettreALaCorbeille(fin.avant.fin.plan);
-  } else accepterCeReleve();
-  proposerDAnnuler(fin, fin.avant);
+  } else range = accepterCeReleve();
+  // On dit où il est parti, comme pour un logement : « remplacé » le laissait croire perdu.
+  proposerDAnnuler(fin, fin.avant, range ? ceQuOnRefait({ genre: 'neuf', niveau: 0 }).remplace : ceQuOnRefait(fin).remplace);
 }
 
 /** Choisi : ce relevé devient le plan, et celui que portait la bibliothèque attend à la corbeille. */
-function accepterCeReleve(): void {
+function accepterCeReleve(): boolean {
   const st = useScanStore.getState();
+  const corbeille = () => useScanStore.getState().saves.filter((x) => x.corbeille).length;
+  const avant = corbeille();
   st.ancienALaCorbeille();
+  const range = corbeille() > avant;
   // L'électricien enregistre lui-même : le filet le tient jusque-là.
   if (useUsage.getState().modeElec) st.ecrireBrouillon();
   else st.enregistrerAuto();
   st.oublierLeChoix();
+  return range;
 }
 
 /**
@@ -340,10 +346,10 @@ function accepterCeReleve(): void {
  * chaque relevé bien après le message. Un logement est un autre plan : il
  * revient de la corbeille, et l'iPhone tient ses passages le temps du message.
  */
-function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant): void {
+function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant, mots: string): void {
   const famille = 'refait';
   const plan = useScanStore.getState().currentSaveId;
-  astuce(ceQuOnRefait(fin).remplace, {
+  astuce(mots, {
     icone: 'undo',
     famille,
     action: {

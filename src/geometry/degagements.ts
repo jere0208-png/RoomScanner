@@ -68,7 +68,7 @@ export function placesDesDegagements(list: Degagement[], meuble: Boite, commande
     }
     const n = { x: -u.y, y: u.x };
     const aCote = [4, 8, 2, 6, 0, 3, 5, 1, 7].flatMap((h) =>
-      [6, 13, 20, 27, 35, 43].flatMap((e) => [{ q: (l * h) / 8, k: travers + e }, { q: (l * h) / 8, k: -travers - e }]),
+      [6, 13, 20].flatMap((e) => [{ q: (l * h) / 8, k: travers + e }, { q: (l * h) / 8, k: -travers - e }]),
     );
     // Dans le prolongement du trait, passé le mur ou l'obstacle : on lit encore dans l'axe.
     const bout = Math.max(l, poignees ? RECUL_DES_POIGNEES + POIGNEE.large : 0) + long + 3;
@@ -109,7 +109,13 @@ export function placesDesDegagements(list: Degagement[], meuble: Boite, commande
       Math.abs(p.k) + Math.abs(p.q - l / 2) / 2 + (dedans(p) ? 0 : 60) + 15 * dehors(p) + (surUnAutre(p) ? 80 : 0);
     return [
       ...surLeTrait.map((q) => ({ ...placer({ q, k: 0 }), prix: 0 })),
-      ...[...aCote, ...auBout].map(placer).filter(deSonCote).map((p) => ({ ...p, prix: ecart(p) })).sort((p, q) => p.prix - q.prix),
+      ...[
+        ...aCote.map(placer).map((p) => ({ ...p, prix: ecart(p) })),
+        // Dans l'axe, passer le mur ne trompe pas : ce n'est que plus loin.
+        ...auBout.map(placer).map((p) => ({ ...p, prix: 40 + p.q - bout + Math.abs(p.k) + (surUnAutre(p) ? 80 : 0) })),
+      ]
+        .filter(deSonCote)
+        .sort((p, q) => p.prix - q.prix),
     ];
   });
   /*
