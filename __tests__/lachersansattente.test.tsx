@@ -28,6 +28,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
+import { EtiquetteDuPlan } from '../src/components/EtiquetteDuPlan';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { useScanStore } from '../src/store/scanStore';
@@ -111,6 +112,18 @@ describe.each([[4, 3.2], [2.2, 1.9], [1.4, 1.5]])('trente pièces de %s × %s m'
     console.log(`${L} × ${P} m : ${ouverture} questions à l'ouverture, ${g.__questions} au lâcher d'un meuble`);
     expect(ouverture).toBeGreaterThan(1000);
     expect(g.__questions).toBeLessThan(ouverture / 4);
+  });
+
+  it('un meuble posé ne redessine que les mots qui ont bougé', () => {
+    ouvrir(L, P);
+    const tree = editeur();
+    const dessins = () => tree.root.findAllByType(EtiquetteDuPlan).map((n) => n.props.children);
+    const avant = new Set(dessins());
+    pousser('m-2-3-1', 0.12, -0.1);
+    const neufs = dessins().filter((d) => !avant.has(d)).length;
+    expect(avant.size).toBeGreaterThan(20);
+    // Son nom, et une ou deux voisines s'ils sont sortis.
+    expect(neufs).toBeLessThan(avant.size / 4);
   });
 
   it('une place gardée est la bonne : le plan est celui d’un éditeur tout neuf', () => {
