@@ -3352,8 +3352,8 @@ export function ResultScreen() {
   const parts = useMemo(() => roomParts(walls, rooms), [walls, rooms]);
   /** Ce que les idées d'éclairage lisent : l'étage affiché. */
   const planAEclairer = useMemo(
-    () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame }),
-    [walls, openings, rooms, parts, objects, fixtures, ceiling, trame],
+    () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame, electricite: modeElec }),
+    [walls, openings, rooms, parts, objects, fixtures, ceiling, trame, modeElec],
   );
   const surface = totalArea(parts);
   /*
@@ -5361,7 +5361,7 @@ export function ResultScreen() {
         walls,
         openings,
         objects: frais.objects,
-        fixtures: [...frais.fixtures.map((f) => (pose.enVaEtVient.includes(f.id) ? { ...f, kind: 'va' as const } : f)), ...pose.fixtures],
+        fixtures: [...frais.fixtures.map((f) => pose.changes.find((c) => c.id === f.id) ?? f), ...pose.fixtures],
         ceiling: [...frais.ceiling, ...pose.ceiling],
         id: (prefixe) =>
           `${prefixe}-${Date.now().toString(36)}-${Math.random()
@@ -5405,7 +5405,7 @@ export function ResultScreen() {
     const lesFixtures = [...pose.fixtures, ...suite.fixtures];
     const leCeiling = [...pose.ceiling, ...suite.ceiling];
     const poser = () => {
-      useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens], pose.enVaEtVient);
+      useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens], pose.changes);
       const mots = new Map(pose.pour);
       for (const f of lesFixtures) {
         const mot = motDeLUsage(f) ?? (f.kind === 'tableau' ? 'Tableau' : undefined);
@@ -8959,12 +8959,21 @@ export function ResultScreen() {
           vérifier le prorata. Le temps de la capture, la carte porte la
           liste : chaque pièce, sa surface, et le total.
         */}
-        {capturing && vue === '2d' && (legendeSurfaces.lignes.length > 1 || niveaux.length > 1) && (
+        {/*
+          EN 3D AUSSI : vue de dessus, l'image n'avait ni titre ni unité, et
+          « 13,20 » sous un nom de pièce ne disait pas des mètres carrés.
+        */}
+        {capturing && (vue === '3d' || (legendeSurfaces.lignes.length > 1 || niveaux.length > 1)) && (
           <View style={styles.legendeImage} pointerEvents="none">
             {/* De quel étage il s'agit — revue « Nadia ». */}
             {niveaux.length > 1 && (
               <Text style={[styles.legendeImageLigne, styles.legendeImageTitre]} numberOfLines={1}>
                 {nomDuNiveau(niveauCourant)}
+              </Text>
+            )}
+            {vue === '3d' && niveaux.length <= 1 && (
+              <Text style={[styles.legendeImageLigne, styles.legendeImageTitre]} numberOfLines={1}>
+                {scanName}
               </Text>
             )}
             {legendeSurfaces.lignes.map((l) => (
