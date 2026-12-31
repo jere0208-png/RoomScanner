@@ -1,0 +1,24 @@
+# ESSAI SEULEMENT, jamais fusionné : des pièces synthétiques filmées, pour le lecteur des radiateurs.
+name: Essai radiateurs
+on: { push: { branches: [essai/radiateurs] } }
+concurrency: { group: essai-radiateurs, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  filmer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: |
+          mkdir -p sortie
+          . ./essai.env
+          pids=""
+          for k in 0 1 2 3; do PART="$((${{ matrix.part }} * 4 + k))/48" N=$N GRAINE=$GRAINE npx jest --forceExit --maxWorkers=1 --runTestsByPath __tests__/zzfilmer.test.ts > "j$k.txt" 2>&1 & pids="$pids $!"; done
+          for p in $pids; do wait $p || { tail -40 j*.txt; exit 1; }; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "films-${{ matrix.part }}", path: sortie, retention-days: 2 }
