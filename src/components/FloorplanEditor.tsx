@@ -687,6 +687,13 @@ interface Props {
   onRecadreur?: (recadrer: (() => void) | null) => void;
   /** Mode édition : sélection des murs + poignées de coin. */
   editable: boolean;
+  /**
+   * HORS ÉDITION, UNE PORTE, UNE FENÊTRE OU UN MEUBLE RÉPOND QUAND MÊME à un
+   * appui franc : l'écran passe alors en édition avec l'élément choisi (voir
+   * `ouvrirAuToucher`, `ResultScreen`). Rien d'autre ne change : un mur, une
+   * pièce, un glissé gardent l'effet qu'ils ont hors édition.
+   */
+  toucherOuvre?: boolean;
   selectedWallId: string | null;
   onSelectWall: (id: string | null) => void;
   /**
@@ -1300,6 +1307,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   onViseur,
   onRecadreur,
   editable,
+  toucherOuvre = false,
   selectedWallId,
   onSelectWall,
   cableRoutes: cableRoutesDemandees,
@@ -1376,6 +1384,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     Une décision prise à la source ne s'oublie pas en route.
   */
   const modeElec = useModeElec();
+  /** Les menuiseries et les meubles répondent-ils au doigt ? Voir `toucherOuvre`. */
+  const prenable = editable || toucherOuvre;
   const showFixtures = modeElec && showFixturesDemande;
   const showCeiling = modeElec ? showCeilingDemande : false;
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
@@ -4107,7 +4117,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const appuiSurLaBaie = (id: string) => {
     const nom = openings.find((o) => o.id === id)?.type === 'opening' ? nomSousLeDoigt() : null;
     if (nom) choisirParSonNom(nom);
-    else onSelectOpening?.(id === selectedOpeningId ? null : id);
+    // Hors édition, on ouvre toujours : la baie choisie avant « Terminer » s'y retient encore.
+    else onSelectOpening?.(editable && id === selectedOpeningId ? null : id);
   };
   const appuiSurLeMur = (id: string) => {
     const baie = baieSousLeDoigt();
@@ -4149,7 +4160,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         if (Math.hypot(q.x - p.x, q.y - p.y) <= portee) out.push(cibleDeLAppareil(u.f.id));
       }
     }
-    if (onSelectObject && editable) {
+    if (onSelectObject && prenable) {
       const m = mapping.toMeters(p);
       for (const o of objects) {
         const f = footprintOf(o, partOf, facesPlan);
@@ -4160,7 +4171,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         if (Math.abs(u) <= f.width / 2 && Math.abs(v) <= f.depth / 2) out.push(cibleDuMeuble(o.id));
       }
     }
-    if (editable && onSelectOpening) {
+    if (prenable && onSelectOpening) {
       for (const o of openings) {
         if (auSegment(mapping.toPx(o.a), mapping.toPx(o.b)) <= 13) out.push(cibleDeLaBaie(o.id));
       }
@@ -4218,8 +4229,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       choisir: () => onSelectOpening?.(id),
     };
   };
+  /**
+   * DEUX DOIGTS POSÉS PUIS LEVÉS SANS BOUGER ne choisissent rien hors édition.
+   * Le plan ne prend la main qu'au mouvement : un pincement raté laissait son
+   * appui à ce qu'il y avait dessous, et le plan serait passé en édition.
+   */
+  const pincementRate = () => toucherOuvre && plusieursDoigts.current;
   /** Le geste d'un élément touché : seul sous le doigt, il agit ; sinon, on demande. */
   const toucher = (defaut: CibleDuPlan, agir: () => void) => {
+    if (pincementRate()) return;
     const p = dernierToucher.current;
     const ici = p ? ciblesAuPoint(p) : [];
     /*
@@ -4412,11 +4430,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           height={d}
           marge={PRISE_MARGE}
           onPress={
-            onSelectObject && editable
-              ? () =>
+            onSelectObject && prenable
+              ? () => {
+                  if (actes.current.pincementRate()) return;
                   onSelectObject(
                     o.id === selectedObjectId ? null : o.id,
-                  )
+                  );
+                }
               : undefined
           }
         />
@@ -4424,7 +4444,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     mTraits, partOf, facesPlan, rotTraits, selectedObjectId, planElec, c, meublesEnConflit,
-    onSelectObject, editable, meublesChoisis,
+    onSelectObject, prenable, meublesChoisis,
   ]);
 
   /*
@@ -4436,6 +4456,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
+    pincementRate,
     toucher,
     cibleDuMeuble,
     cibleDeLaBaie,
@@ -4449,6 +4470,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     appuiSurLaBaie,
     choisirParSonNom,
     appuiSurLeMur,
+    pincementRate,
     toucher,
     cibleDuMeuble,
     cibleDeLaBaie,
@@ -4798,7 +4820,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     return (
       <>
         {onSelectObject &&
-          editable &&
+          prenable &&
           objects
             .map((o) => ({ o, f: footprintOf(o, partOf, facesPlan) }))
             .sort((a, b) => b.f.width * b.f.depth - a.f.width * a.f.depth)
@@ -4828,7 +4850,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             })}
       </>
     );
-  }, [onSelectObject, editable, objects, partOf, facesPlan, mTraits, rotTraits]);
+  }, [onSelectObject, prenable, objects, partOf, facesPlan, mTraits, rotTraits]);
 
   const coucheDesMassifs = useMemo(() => {
     if (!mTraits) return null;
@@ -5255,18 +5277,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     déplace sous le doigt comme ailleurs.
   */
   const doigtsDesArcs = useMemo(() => {
-    if (!editable || !onSelectOpening) return null;
+    if (!prenable || !onSelectOpening) return null;
     return [...battants].map(([id, vantaux]) => (
       <CacheEnVol key={`doigt-arc-${id}`} baie={id}>
         <Path
           testID={`doigt-arc-${id}`}
           d={vantaux.map(arcDuVantail).map((x) => `${x} Z`).join(' ')}
           fill="transparent"
-          onPress={() => onSelectOpening(id === selectedOpeningId ? null : id)}
+          onPress={() => {
+            if (actes.current.pincementRate()) return;
+            onSelectOpening(editable && id === selectedOpeningId ? null : id);
+          }}
         />
       </CacheEnVol>
     ));
-  }, [battants, editable, onSelectOpening, selectedOpeningId]);
+  }, [battants, prenable, editable, onSelectOpening, selectedOpeningId]);
 
   const coucheDesBaies = useMemo(() => {
     if (!mTraits) return null;
@@ -5311,7 +5336,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               <G
                 testID={`baie-${o.id}`}
                 onPress={
-                  editable && onSelectOpening
+                  prenable && onSelectOpening
                     ? () => actes.current.toucher(actes.current.cibleDeLaBaie(o.id), () => actes.current.appuiSurLaBaie(o.id))
                     : undefined
                 }>
@@ -5458,7 +5483,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     openings, baieDuPoche, volets, mTraits, colorOpenings, c, selectedOpeningId, partOf, battants,
-    portesBloquees, bloqueesEnVol, editable, onSelectOpening,
+    portesBloquees, bloqueesEnVol, editable, prenable, onSelectOpening,
   ]);
 
   /** Les écarts gardés : le calque du plafond en trace la ligne, leur chiffre s'écrit avec les cotes. */
@@ -6404,12 +6429,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               tour de priorité est déjà réglé.
             */}
             {/*
-              UN MEUBLE NE SE PREND QU'EN ÉDITION — relevé du patron : « le
-              clic sur les meubles ne doit pas être possible sans mode
-              édition ». Hors édition, on LIT le plan : un appui sur un lit
-              ouvrait sa barre et ses poignées, et le moindre effleurement
-              en passant d'une pièce à l'autre sortait un menu. Les cibles
-              ne se posent donc plus du tout : l'appui passe au plan.
+              UN MEUBLE NE SE PREND QU'EN ÉDITION, OU D'UN APPUI QUI Y MÈNE.
+              Le patron avait demandé que rien ne se prenne en lisant le plan :
+              un effleurement sortait un menu. Il a depuis accepté qu'un appui
+              franc ouvre le meuble (voir `toucherOuvre`), et le glissé reste
+              au plan : hors édition, aucun meuble ne porte de poignée.
             */}
             {coucheDesPrises}
             </SurLaFeuille>
@@ -6636,7 +6660,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             <BaiesEnVol mapping={mTraits!} />
             </SurLaFeuille>
 
-            {/* Hors édition, rien ne se touche que le nom, et l'appareillage au-dessus de lui. Un meuble dessiné, même sans geste, arrêterait l'appui sur l'iPhone. */}
+            {/* Hors édition, le nom passe avant tout, sauf l'appareillage au-dessus de lui. Un meuble dessiné, même sans geste, arrêterait l'appui sur l'iPhone. */}
             {editable ? null : <SurLaFeuille f={fMots}>{doigtsDesNoms}</SurLaFeuille>}
             <SurLaFeuille f={fTraits}>
             {coucheElectrique}

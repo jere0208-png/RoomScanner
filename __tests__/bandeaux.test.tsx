@@ -927,8 +927,9 @@ describe('l’écran des résultats', () => {
 
   /*
     UN MEUBLE NE SE PREND QU'EN ÉDITION — relevé du patron : « le clic sur
-    les meubles ne doit pas être possible sans mode édition ». Hors édition,
-    on lit le plan : aucun meuble ne répond au doigt.
+    les meubles ne doit pas être possible sans mode édition ». Il a depuis
+    accepté qu'un appui franc ouvre le meuble (voir `toucherouvre.test.tsx`) ;
+    en mode Électricité, celui de ces épreuves, la première règle tient.
   */
   const enEdition = (tree: TestRenderer.ReactTestRenderer) => {
     act(() => bouton(tree, 'Édition')!.props.onPress());
@@ -942,7 +943,7 @@ describe('l’écran des résultats', () => {
       (n) => /^Meuble /.test(String(n.props?.accessibilityLabel ?? '')) && typeof n.props?.onPress === 'function',
     );
 
-  it('hors édition, aucun meuble ne se prend ; en édition, si', () => {
+  it('mode Électricité : hors édition, aucun meuble ne se prend ; en édition, si', () => {
     const tree = monter();
     expect(ciblesDeMeuble(tree)).toHaveLength(0);
     enEdition(tree);
