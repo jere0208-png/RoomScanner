@@ -1,0 +1,571 @@
+++ jq -r '[.devices|to_entries[]|select(.key|test("iOS-26"))|.key as $k|.value[]|select(.name|test("^iPhone 1[67] Pro$"))|{u:.udid,k:$k,n:.name}]|sort_by(.k)|last|.u'
+++ xcrun simctl list devices available -j
++ UDID=8D480244-9FA9-4171-AC1D-AF5BB496C7F2
++ xcrun simctl list devices
++ grep 8D480244-9FA9-4171-AC1D-AF5BB496C7F2
+    iPhone 16 Pro (8D480244-9FA9-4171-AC1D-AF5BB496C7F2) (Shutdown) 
++ xcrun simctl list runtimes
++ grep iOS
+iOS 18.5 (18.5 - 22F77) - com.apple.CoreSimulator.SimRuntime.iOS-18-5
+iOS 18.6 (18.6 - 22G86) - com.apple.CoreSimulator.SimRuntime.iOS-18-6
+iOS 26.0 (26.0.1 - 23A8464) - com.apple.CoreSimulator.SimRuntime.iOS-26-0
+iOS 26.1 (26.1 - 23B86) - com.apple.CoreSimulator.SimRuntime.iOS-26-1
+iOS 26.2 (26.2 - 23C54) - com.apple.CoreSimulator.SimRuntime.iOS-26-2
++ xcrun simctl boot 8D480244-9FA9-4171-AC1D-AF5BB496C7F2
++ xcrun simctl bootstatus 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -b
+Monitoring boot status for iPhone 16 Pro (8D480244-9FA9-4171-AC1D-AF5BB496C7F2).
+[2026-12-31 15:07:27 +0000] Status=2, isTerminal=NO, Elapsed=00:58.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:43 seconds
+
+[2026-12-31 15:07:28 +0000] Status=2, isTerminal=NO, Elapsed=00:59.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:44 seconds
+
+[2026-12-31 15:07:29 +0000] Status=2, isTerminal=NO, Elapsed=01:00.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:45 seconds
+
+[2026-12-31 15:07:30 +0000] Status=2, isTerminal=NO, Elapsed=01:01.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:46 seconds
+
+[2026-12-31 15:07:31 +0000] Status=2, isTerminal=NO, Elapsed=01:02.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:47 seconds
+
+[2026-12-31 15:07:32 +0000] Status=2, isTerminal=NO, Elapsed=01:03.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:48 seconds
+
+[2026-12-31 15:07:33 +0000] Status=2, isTerminal=NO, Elapsed=01:04.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:49 seconds
+
+[2026-12-31 15:07:34 +0000] Status=2, isTerminal=NO, Elapsed=01:06.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:50 seconds
+
+[2026-12-31 15:07:35 +0000] Status=2, isTerminal=NO, Elapsed=01:06.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:51 seconds
+
+[2026-12-31 15:07:42 +0000] Status=2, isTerminal=NO, Elapsed=01:14.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.securityd.KeychainMigrator (KeychainMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:53 seconds
+
+[2026-12-31 15:07:45 +0000] Status=2, isTerminal=NO, Elapsed=01:17.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.accounts.migrator (Accounts.migrator)
+		Migration Elapsed:00:59 seconds
+
+[2026-12-31 15:07:48 +0000] Status=4, isTerminal=NO, Elapsed=01:19.
+	Waiting on System App
+
+[2026-12-31 15:07:50 +0000] Status=4, isTerminal=NO, Elapsed=01:22.
+	Waiting on System App
+
+[2026-12-31 15:07:52 +0000] Status=4, isTerminal=NO, Elapsed=01:23.
+	Waiting on System App
+
+[2026-12-31 15:07:52 +0000] Status=4, isTerminal=NO, Elapsed=01:24.
+	Waiting on System App
+
+[2026-12-31 15:07:53 +0000] Status=4, isTerminal=NO, Elapsed=01:25.
+	Waiting on System App
+
+[2026-12-31 15:07:55 +0000] Status=4, isTerminal=NO, Elapsed=01:26.
+	Waiting on System App
+
+[2026-12-31 15:07:57 +0000] Status=4, isTerminal=NO, Elapsed=01:28.
+	Waiting on System App
+
+[2026-12-31 15:08:05 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:36.
+	Finished
+
++ which xcodegen
++ brew install xcodegen
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest xcodegen (2.49.1)
+[32m==>[0m [1mFetching downloads for: [32mxcodegen[39m[0m
+✔︎ Bottle xcodegen (2.49.1)
+[34m==>[0m [1mPouring xcodegen--2.49.1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/xcodegen/2.49.1: 38 files, 9.8MB
++ xcodegen generate
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/RoomScanner/RoomScanner/tools/essai-zoom/Zoom.xcodeproj
++ xcrun -sdk iphonesimulator clang -arch arm64 -mios-simulator-version-min=16.0 -dynamiclib -fobjc-arc -framework UIKit -framework QuartzCore -framework Foundation sonde.m -o /tmp/sonde.dylib
++ codesign -f -s - /tmp/sonde.dylib
+/tmp/sonde.dylib: replacing existing signature
++ xcodebuild build-for-testing -project Zoom.xcodeproj -scheme Pincer -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO
++ tail -15
+
+Copy /tmp/dd/Build/Products/Debug-iphonesimulator/Pincer-Runner.app/Frameworks/Testing.framework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'Pincer' from project 'Zoom')
+    cd /Users/runner/work/RoomScanner/RoomScanner/tools/essai-zoom
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /tmp/dd/Build/Products/Debug-iphonesimulator/Pincer-Runner.app/Frameworks
+
+RegisterExecutionPolicyException /tmp/dd/Build/Products/Debug-iphonesimulator/Pincer-Runner.app/PlugIns/Pincer.xctest (in target 'Pincer' from project 'Zoom')
+    cd /Users/runner/work/RoomScanner/RoomScanner/tools/essai-zoom
+    builtin-RegisterExecutionPolicyException /tmp/dd/Build/Products/Debug-iphonesimulator/Pincer-Runner.app/PlugIns/Pincer.xctest
+
+Touch /tmp/dd/Build/Products/Debug-iphonesimulator/Pincer-Runner.app/PlugIns/Pincer.xctest (in target 'Pincer' from project 'Zoom')
+    cd /Users/runner/work/RoomScanner/RoomScanner/tools/essai-zoom
+    /usr/bin/touch -c /tmp/dd/Build/Products/Debug-iphonesimulator/Pincer-Runner.app/PlugIns/Pincer.xctest
+
+** TEST BUILD SUCCEEDED **
+
++ A=/tmp/RoomScanner.app
+++ /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /tmp/RoomScanner.app/Info.plist
++ APP_ID=fr.echoplan.app
++ cd /Users/runner/work/RoomScanner/RoomScanner
++ git fetch -q origin '+refs/heads/*:refs/remotes/origin/*'
++ bundle avant origin/tour8/ensemble
++ cd /Users/runner/work/RoomScanner/RoomScanner
++ git checkout -q -f origin/tour8/ensemble -- src App.tsx index.js __tests__/maj-plan2d.test.tsx
++ git log --oneline -1 origin/tour8/ensemble
+640f7cf1 Carnet : où reprendre
++ python3 tools/essai-zoom/trente.py
++ python3 tools/essai-zoom/ouvrir.py
++ rm -f /tmp/main.js
++ tail -1
++ npx react-native bundle --platform ios --dev false --minify false --reset-cache --entry-file index.js --bundle-output /tmp/main.js --assets-dest /tmp/RoomScanner.app
+Done copying assets
++ node_modules/hermes-compiler/hermesc/osx-bin/hermesc -emit-binary -O -out /tmp/avant.jsbundle /tmp/main.js
+/tmp/main.js:1814:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/tmp/main.js:10859:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/tmp/main.js:13637:31: warning: the variable "nativeFabricUIManager" was not declared in anonymous function
+  var _nativeFabricUIManage = nativeFabricUIManager,
+                              ^~~~~~~~~~~~~~~~~~~~~
+/tmp/main.js:13701:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/tmp/main.js:18526:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/tmp/main.js:21479:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/tmp/main.js:21618:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/tmp/main.js:21671:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/tmp/main.js:21673:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/tmp/main.js:21926:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
++ bundle apres origin/tour8/plan-net
++ cd /Users/runner/work/RoomScanner/RoomScanner
++ git checkout -q -f origin/tour8/plan-net -- src App.tsx index.js __tests__/maj-plan2d.test.tsx
++ git log --oneline -1 origin/tour8/plan-net
+7cab2664 Captures : « Décorer » s'ouvre depuis la 3D, l'édition ne l'a pas
++ python3 tools/essai-zoom/trente.py
++ python3 tools/essai-zoom/ouvrir.py
++ rm -f /tmp/main.js
++ npx react-native bundle --platform ios --dev false --minify false --reset-cache --entry-file index.js --bundle-output /tmp/main.js --assets-dest /tmp/RoomScanner.app
++ tail -1
+Done copying assets
++ node_modules/hermes-compiler/hermesc/osx-bin/hermesc -emit-binary -O -out /tmp/apres.jsbundle /tmp/main.js
+/tmp/main.js:1814:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/tmp/main.js:10859:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/tmp/main.js:13637:31: warning: the variable "nativeFabricUIManager" was not declared in anonymous function
+  var _nativeFabricUIManage = nativeFabricUIManager,
+                              ^~~~~~~~~~~~~~~~~~~~~
+/tmp/main.js:13701:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/tmp/main.js:18526:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/tmp/main.js:21479:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/tmp/main.js:21618:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/tmp/main.js:21671:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/tmp/main.js:21673:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/tmp/main.js:21926:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
++ cd /Users/runner/work/RoomScanner/RoomScanner/tools/essai-zoom
++ for v in avant apres
++ poser avant
++ cp /tmp/avant.jsbundle /tmp/RoomScanner.app/main.jsbundle
++ xcrun simctl uninstall 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 fr.echoplan.app
++ xcrun simctl install 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 /tmp/RoomScanner.app
++ for t in testTableau testDossier
++ essai avant /tmp/sonde.dylib -only-testing:Pincer/Pincer/testTableau
++ TEST_RUNNER_VARIANTE=avant
++ TEST_RUNNER_APP_ID=fr.echoplan.app
++ TEST_RUNNER_SONDE=/tmp/sonde.dylib
++ xcodebuild test-without-building -project Zoom.xcodeproj -scheme Pincer -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd -only-testing:Pincer/Pincer/testTableau
++ grep -v '^    t = .*\(Get\|Check\|Find\|Synth\|Wait\)'
++ tail -60
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Zoom.xcodeproj -scheme Pincer -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd "-only-testing:Pincer/Pincer/testTableau"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2026-12-31 15:15:33.966129+0000 Pincer-Runner[32597:87814] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-31 15:15:39.323.
+Test Suite 'Pincer.xctest' started at 2026-12-31 15:15:39.324.
+Test Suite 'Pincer' started at 2026-12-31 15:15:39.324.
+Test Case '-[Pincer.Pincer testTableau]' started.
+    t =     0.00s Start Test at 2026-12-31 15:15:39.325
+    t =     0.58s Set Up
+    t =     0.58s Open fr.echoplan.app
+    t =     0.58s     Launch fr.echoplan.app
+    t =     0.98s         Setting up automation session
+    t =    12.91s Tap Any (First Match)[0.50, 0.50]
+    t =    17.50s Tap Any (First Match)[0.50, 0.50]
+    t =    21.55s         Capturing element debug description
+    t =    22.48s         Capturing element debug description
+    t =    22.51s Collecting debug information to assist test failure triage
+    t =    22.51s     Requesting snapshot of accessibility hierarchy for app with pid 33067
+    t =    23.64s Tap Any (First Match)[0.50, 0.50]
+    t =    28.44s         Capturing element debug description
+    t =    29.83s Collecting debug information to assist test failure triage
+    t =    29.83s     Requesting snapshot of accessibility hierarchy for app with pid 33067
+    t =    34.39s         Capturing element debug description
+    t =    36.10s         Capturing element debug description
+    t =    37.64s         Capturing element debug description
+    t =    39.76s         Capturing element debug description
+    t =    41.98s         Capturing element debug description
+    t =    44.01s         Capturing element debug description
+    t =    45.75s         Capturing element debug description
+    t =    47.66s         Capturing element debug description
+    t =    49.66s         Capturing element debug description
+    t =    51.77s         Capturing element debug description
+    t =    52.89s Collecting debug information to assist test failure triage
+    t =    52.89s     Requesting snapshot of accessibility hierarchy for app with pid 33067
+    t =    55.77s         Capturing element debug description
+    t =    57.03s Collecting debug information to assist test failure triage
+    t =    57.03s     Requesting snapshot of accessibility hierarchy for app with pid 33067
+    t =    72.90s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (300.0, 300.0) for 0.1 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (100.0, 300.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    90.56s Tear Down
+Test Case '-[Pincer.Pincer testTableau]' passed (90.969 seconds).
+Test Suite 'Pincer' passed at 2026-12-31 15:17:10.295.
+	 Executed 1 test, with 0 failures (0 unexpected) in 90.969 (90.971) seconds
+Test Suite 'Pincer.xctest' passed at 2026-12-31 15:17:10.296.
+	 Executed 1 test, with 0 failures (0 unexpected) in 90.969 (90.972) seconds
+Test Suite 'Selected tests' passed at 2026-12-31 15:17:10.296.
+	 Executed 1 test, with 0 failures (0 unexpected) in 90.969 (90.973) seconds
+2026-12-31 15:17:11.588 xcodebuild[31762:85454] [MT] IDETestOperationsObserverDebug: 107.134 elapsed -- Testing started completed.
+2026-12-31 15:17:11.588 xcodebuild[31762:85454] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 15:17:11.588 xcodebuild[31762:85454] [MT] IDETestOperationsObserverDebug: 107.134 sec, +107.134 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/dd/Logs/Test/Test-Pincer-2026.12.31_15-15-18-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
++ for t in testTableau testDossier
++ essai avant /tmp/sonde.dylib -only-testing:Pincer/Pincer/testDossier
++ TEST_RUNNER_VARIANTE=avant
++ TEST_RUNNER_APP_ID=fr.echoplan.app
++ TEST_RUNNER_SONDE=/tmp/sonde.dylib
++ xcodebuild test-without-building -project Zoom.xcodeproj -scheme Pincer -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd -only-testing:Pincer/Pincer/testDossier
++ grep -v '^    t = .*\(Get\|Check\|Find\|Synth\|Wait\)'
++ tail -60
+    t =    18.02s         Capturing element debug description
+    t =    19.06s         Capturing element debug description
+    t =    20.17s         Capturing element debug description
+    t =    21.07s         Capturing element debug description
+    t =    22.07s         Capturing element debug description
+    t =    23.09s         Capturing element debug description
+    t =    24.12s         Capturing element debug description
+    t =    25.13s         Capturing element debug description
+    t =    26.06s         Capturing element debug description
+    t =    27.06s         Capturing element debug description
+    t =    28.04s         Capturing element debug description
+    t =    29.06s         Capturing element debug description
+    t =    30.04s         Capturing element debug description
+    t =    31.02s         Capturing element debug description
+    t =    32.05s         Capturing element debug description
+    t =    33.03s         Capturing element debug description
+    t =    33.08s Collecting debug information to assist test failure triage
+    t =    33.08s     Requesting snapshot of accessibility hierarchy for app with pid 38241
+    t =    34.29s         Capturing element debug description
+    t =    35.30s         Capturing element debug description
+    t =    36.31s         Capturing element debug description
+    t =    37.34s         Capturing element debug description
+    t =    38.24s         Capturing element debug description
+    t =    39.24s         Capturing element debug description
+    t =    39.28s Collecting debug information to assist test failure triage
+    t =    39.28s     Requesting snapshot of accessibility hierarchy for app with pid 38241
+    t =    40.37s         Capturing element debug description
+    t =    41.36s         Capturing element debug description
+    t =    41.42s Collecting debug information to assist test failure triage
+    t =    41.42s     Requesting snapshot of accessibility hierarchy for app with pid 38241
+    t =    42.52s Tap Any (First Match)[0.50, 0.50]
+    t =    47.43s         Capturing element debug description
+    t =    50.28s Collecting debug information to assist test failure triage
+    t =    50.28s     Requesting snapshot of accessibility hierarchy for app with pid 38241
+    t =    53.43s         Capturing element debug description
+    t =    54.17s         Capturing element debug description
+    t =    55.15s Collecting debug information to assist test failure triage
+    t =    55.15s     Requesting snapshot of accessibility hierarchy for app with pid 38241
+    t =    59.51s Tap Any (First Match)[0.50, 0.50]
+    t =    63.55s Tap Any (First Match)[0.50, 0.50]
+    t =    83.78s Tap Any (First Match)[0.50, 0.50]
+    t =   101.86s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (300.0, 400.0) for 0.1 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (100.0, 400.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   107.86s Tear Down
+Test Case '-[Pincer.Pincer testDossier]' passed (108.259 seconds).
+Test Suite 'Pincer' passed at 2026-12-31 15:19:28.725.
+	 Executed 1 test, with 0 failures (0 unexpected) in 108.259 (108.262) seconds
+Test Suite 'Pincer.xctest' passed at 2026-12-31 15:19:28.726.
+	 Executed 1 test, with 0 failures (0 unexpected) in 108.259 (108.263) seconds
+Test Suite 'Selected tests' passed at 2026-12-31 15:19:28.726.
+	 Executed 1 test, with 0 failures (0 unexpected) in 108.259 (108.264) seconds
+2026-12-31 15:19:30.182 xcodebuild[36551:98244] [MT] IDETestOperationsObserverDebug: 121.401 elapsed -- Testing started completed.
+2026-12-31 15:19:30.182 xcodebuild[36551:98244] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 15:19:30.182 xcodebuild[36551:98244] [MT] IDETestOperationsObserverDebug: 121.401 sec, +121.401 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/dd/Logs/Test/Test-Pincer-2026.12.31_15-17-22-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
++ for v in avant apres
++ poser apres
++ cp /tmp/apres.jsbundle /tmp/RoomScanner.app/main.jsbundle
++ xcrun simctl uninstall 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 fr.echoplan.app
++ xcrun simctl install 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 /tmp/RoomScanner.app
++ for t in testTableau testDossier
++ essai apres /tmp/sonde.dylib -only-testing:Pincer/Pincer/testTableau
++ TEST_RUNNER_VARIANTE=apres
++ TEST_RUNNER_APP_ID=fr.echoplan.app
++ TEST_RUNNER_SONDE=/tmp/sonde.dylib
++ xcodebuild test-without-building -project Zoom.xcodeproj -scheme Pincer -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd -only-testing:Pincer/Pincer/testTableau
++ grep -v '^    t = .*\(Get\|Check\|Find\|Synth\|Wait\)'
++ tail -60
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2026-12-31 15:20:19.868399+0000 Pincer-Runner[44331:118185] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-31 15:20:22.422.
+Test Suite 'Pincer.xctest' started at 2026-12-31 15:20:22.423.
+Test Suite 'Pincer' started at 2026-12-31 15:20:22.423.
+Test Case '-[Pincer.Pincer testTableau]' started.
+    t =     0.00s Start Test at 2026-12-31 15:20:22.427
+    t =     0.27s Set Up
+    t =     0.27s Open fr.echoplan.app
+    t =     0.27s     Launch fr.echoplan.app
+    t =     1.87s         Setting up automation session
+    t =    12.66s Tap Any (First Match)[0.50, 0.50]
+    t =    16.87s Tap Any (First Match)[0.50, 0.50]
+    t =    20.73s         Capturing element debug description
+    t =    21.70s         Capturing element debug description
+    t =    21.73s Collecting debug information to assist test failure triage
+    t =    21.73s     Requesting snapshot of accessibility hierarchy for app with pid 44610
+    t =    22.85s Tap Any (First Match)[0.50, 0.50]
+    t =    28.51s         Capturing element debug description
+    t =    30.17s Collecting debug information to assist test failure triage
+    t =    30.17s     Requesting snapshot of accessibility hierarchy for app with pid 44610
+    t =    33.52s         Capturing element debug description
+    t =    34.93s         Capturing element debug description
+    t =    36.96s         Capturing element debug description
+    t =    38.97s         Capturing element debug description
+    t =    40.86s         Capturing element debug description
+    t =    42.17s         Capturing element debug description
+    t =    43.94s         Capturing element debug description
+    t =    46.09s         Capturing element debug description
+    t =    47.93s         Capturing element debug description
+    t =    50.08s         Capturing element debug description
+    t =    51.20s         Capturing element debug description
+    t =    53.23s Collecting debug information to assist test failure triage
+    t =    53.23s     Requesting snapshot of accessibility hierarchy for app with pid 44610
+    t =    56.17s         Capturing element debug description
+    t =    57.45s Collecting debug information to assist test failure triage
+    t =    57.45s     Requesting snapshot of accessibility hierarchy for app with pid 44610
+    t =    73.40s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (300.0, 300.0) for 0.1 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (100.0, 300.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    88.70s Tear Down
+Test Case '-[Pincer.Pincer testTableau]' passed (89.057 seconds).
+Test Suite 'Pincer' passed at 2026-12-31 15:21:51.484.
+	 Executed 1 test, with 0 failures (0 unexpected) in 89.057 (89.060) seconds
+Test Suite 'Pincer.xctest' passed at 2026-12-31 15:21:51.484.
+	 Executed 1 test, with 0 failures (0 unexpected) in 89.057 (89.061) seconds
+Test Suite 'Selected tests' passed at 2026-12-31 15:21:51.486.
+	 Executed 1 test, with 0 failures (0 unexpected) in 89.057 (89.064) seconds
+2026-12-31 15:21:52.293 xcodebuild[42836:114146] [MT] IDETestOperationsObserverDebug: 107.894 elapsed -- Testing started completed.
+2026-12-31 15:21:52.293 xcodebuild[42836:114146] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 15:21:52.293 xcodebuild[42836:114146] [MT] IDETestOperationsObserverDebug: 107.894 sec, +107.894 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/dd/Logs/Test/Test-Pincer-2026.12.31_15-19-56-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
++ for t in testTableau testDossier
++ essai apres /tmp/sonde.dylib -only-testing:Pincer/Pincer/testDossier
++ TEST_RUNNER_VARIANTE=apres
++ TEST_RUNNER_APP_ID=fr.echoplan.app
++ TEST_RUNNER_SONDE=/tmp/sonde.dylib
++ xcodebuild test-without-building -project Zoom.xcodeproj -scheme Pincer -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd -only-testing:Pincer/Pincer/testDossier
++ grep -v '^    t = .*\(Get\|Check\|Find\|Synth\|Wait\)'
++ tail -60
+    t =    17.44s         Capturing element debug description
+    t =    18.45s         Capturing element debug description
+    t =    19.41s         Capturing element debug description
+    t =    20.38s         Capturing element debug description
+    t =    21.50s         Capturing element debug description
+    t =    22.48s         Capturing element debug description
+    t =    23.47s         Capturing element debug description
+    t =    24.47s         Capturing element debug description
+    t =    25.46s         Capturing element debug description
+    t =    26.45s         Capturing element debug description
+    t =    27.44s         Capturing element debug description
+    t =    28.46s         Capturing element debug description
+    t =    29.45s         Capturing element debug description
+    t =    30.44s         Capturing element debug description
+    t =    31.45s         Capturing element debug description
+    t =    32.42s         Capturing element debug description
+    t =    32.47s Collecting debug information to assist test failure triage
+    t =    32.47s     Requesting snapshot of accessibility hierarchy for app with pid 49802
+    t =    33.67s         Capturing element debug description
+    t =    34.67s         Capturing element debug description
+    t =    35.67s         Capturing element debug description
+    t =    36.65s         Capturing element debug description
+    t =    37.63s         Capturing element debug description
+    t =    38.59s         Capturing element debug description
+    t =    38.63s Collecting debug information to assist test failure triage
+    t =    38.63s     Requesting snapshot of accessibility hierarchy for app with pid 49802
+    t =    39.78s         Capturing element debug description
+    t =    40.74s         Capturing element debug description
+    t =    40.78s Collecting debug information to assist test failure triage
+    t =    40.78s     Requesting snapshot of accessibility hierarchy for app with pid 49802
+    t =    41.92s Tap Any (First Match)[0.50, 0.50]
+    t =    47.13s         Capturing element debug description
+    t =    50.62s Collecting debug information to assist test failure triage
+    t =    50.63s     Requesting snapshot of accessibility hierarchy for app with pid 49802
+    t =    53.84s         Capturing element debug description
+    t =    54.48s         Capturing element debug description
+    t =    55.55s Collecting debug information to assist test failure triage
+    t =    55.55s     Requesting snapshot of accessibility hierarchy for app with pid 49802
+    t =    60.02s Tap Any (First Match)[0.50, 0.50]
+    t =    63.73s Tap Any (First Match)[0.50, 0.50]
+    t =    83.91s Tap Any (First Match)[0.50, 0.50]
+    t =   101.12s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (300.0, 400.0) for 0.1 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (100.0, 400.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =   106.88s Tear Down
+Test Case '-[Pincer.Pincer testDossier]' passed (107.204 seconds).
+Test Suite 'Pincer' passed at 2026-12-31 15:24:06.237.
+	 Executed 1 test, with 0 failures (0 unexpected) in 107.204 (107.206) seconds
+Test Suite 'Pincer.xctest' passed at 2026-12-31 15:24:06.238.
+	 Executed 1 test, with 0 failures (0 unexpected) in 107.204 (107.207) seconds
+Test Suite 'Selected tests' passed at 2026-12-31 15:24:06.239.
+	 Executed 1 test, with 0 failures (0 unexpected) in 107.204 (107.209) seconds
+2026-12-31 15:24:07.291 xcodebuild[48669:129329] [MT] IDETestOperationsObserverDebug: 120.238 elapsed -- Testing started completed.
+2026-12-31 15:24:07.291 xcodebuild[48669:129329] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 15:24:07.291 xcodebuild[48669:129329] [MT] IDETestOperationsObserverDebug: 120.238 sec, +120.238 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/dd/Logs/Test/Test-Pincer-2026.12.31_15-21-59-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
++ ls -la /tmp/flou
+total 37984
+drwxr-xr-x  67 runner  wheel    2144 Dec 31 15:24 .
+drwxrwxrwt  15 root    wheel     480 Dec 31 15:14 ..
+-rw-r--r--   1 runner  wheel  542063 Dec 31 15:23 apres-da-ecran.png
+-rw-r--r--   1 runner  wheel  511681 Dec 31 15:23 apres-db-feuille.png
+-rw-r--r--   1 runner  wheel  571849 Dec 31 15:23 apres-dc-x2-1-tenu.png
+-rw-r--r--   1 runner  wheel  577294 Dec 31 15:23 apres-dc-x2-2-lache.png
+-rw-r--r--   1 runner  wheel  577028 Dec 31 15:23 apres-dc-x2-3-repos.png
+-rw-r--r--   1 runner  wheel  415642 Dec 31 15:23 apres-dd-x3-1-tenu.png
+-rw-r--r--   1 runner  wheel  674503 Dec 31 15:23 apres-dd-x3-2-lache.png
+-rw-r--r--   1 runner  wheel  508696 Dec 31 15:24 apres-dd-x3-3-repos.png
+-rw-r--r--   1 runner  wheel  353835 Dec 31 15:24 apres-de-glisse.png
+-rw-r--r--   1 runner  wheel  393847 Dec 31 15:21 apres-ta-ouvert.png
+-rw-r--r--   1 runner  wheel  471993 Dec 31 15:21 apres-tb-x2-1-tenu.png
+-rw-r--r--   1 runner  wheel  469737 Dec 31 15:21 apres-tb-x2-2-lache.png
+-rw-r--r--   1 runner  wheel  472093 Dec 31 15:21 apres-tb-x2-3-repos.png
+-rw-r--r--   1 runner  wheel  842562 Dec 31 15:21 apres-tc-x4-1-tenu.png
+-rw-r--r--   1 runner  wheel  886013 Dec 31 15:21 apres-tc-x4-2-lache.png
+-rw-r--r--   1 runner  wheel  656556 Dec 31 15:21 apres-tc-x4-3-repos.png
+-rw-r--r--   1 runner  wheel  200827 Dec 31 15:21 apres-td-glisse.png
+-rw-r--r--   1 runner  wheel  186641 Dec 31 15:21 apres-te-revenu-1-tenu.png
+-rw-r--r--   1 runner  wheel  186641 Dec 31 15:21 apres-te-revenu-2-lache.png
+-rw-r--r--   1 runner  wheel  197281 Dec 31 15:21 apres-te-revenu-3-repos.png
+-rw-r--r--   1 runner  wheel  542442 Dec 31 15:19 avant-da-ecran.png
+-rw-r--r--   1 runner  wheel  511952 Dec 31 15:19 avant-db-feuille.png
+-rw-r--r--   1 runner  wheel  546417 Dec 31 15:19 avant-dc-x2-1-tenu.png
+-rw-r--r--   1 runner  wheel  556925 Dec 31 15:19 avant-dc-x2-2-lache.png
+-rw-r--r--   1 runner  wheel  577280 Dec 31 15:19 avant-dc-x2-3-repos.png
+-rw-r--r--   1 runner  wheel  415854 Dec 31 15:19 avant-dd-x3-1-tenu.png
+-rw-r--r--   1 runner  wheel  603494 Dec 31 15:19 avant-dd-x3-2-lache.png
+-rw-r--r--   1 runner  wheel  508864 Dec 31 15:19 avant-dd-x3-3-repos.png
+-rw-r--r--   1 runner  wheel  354009 Dec 31 15:19 avant-de-glisse.png
+-rw-r--r--   1 runner  wheel  394253 Dec 31 15:16 avant-ta-ouvert.png
+-rw-r--r--   1 runner  wheel  472564 Dec 31 15:16 avant-tb-x2-1-tenu.png
+-rw-r--r--   1 runner  wheel  470202 Dec 31 15:16 avant-tb-x2-2-lache.png
+-rw-r--r--   1 runner  wheel  472651 Dec 31 15:16 avant-tb-x2-3-repos.png
+-rw-r--r--   1 runner  wheel  664347 Dec 31 15:16 avant-tc-x4-1-tenu.png
+-rw-r--r--   1 runner  wheel  885518 Dec 31 15:16 avant-tc-x4-2-lache.png
+-rw-r--r--   1 runner  wheel  656934 Dec 31 15:16 avant-tc-x4-3-repos.png
+-rw-r--r--   1 runner  wheel  246975 Dec 31 15:17 avant-td-glisse.png
+-rw-r--r--   1 runner  wheel  241251 Dec 31 15:17 avant-te-revenu-1-tenu.png
+-rw-r--r--   1 runner  wheel  241251 Dec 31 15:17 avant-te-revenu-2-lache.png
+-rw-r--r--   1 runner  wheel  240861 Dec 31 15:17 avant-te-revenu-3-repos.png
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:21 couches-apres-44610-0.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:21 couches-apres-44610-1.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:21 couches-apres-44610-2.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:21 couches-apres-44610-3.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:21 couches-apres-44610-4.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:21 couches-apres-44610-5.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:23 couches-apres-49802-0.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:23 couches-apres-49802-1.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:23 couches-apres-49802-2.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:24 couches-apres-49802-3.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:16 couches-avant-33067-0.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:16 couches-avant-33067-1.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:16 couches-avant-33067-2.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:16 couches-avant-33067-3.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:17 couches-avant-33067-4.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:17 couches-avant-33067-5.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:19 couches-avant-38241-0.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:19 couches-avant-38241-1.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:19 couches-avant-38241-2.txt
+-rw-r--r--@  1 runner  wheel       0 Dec 31 15:19 couches-avant-38241-3.txt
+-rw-r--r--   1 runner  wheel   10745 Dec 31 15:24 images-apres-dossier.txt
+-rw-r--r--   1 runner  wheel     112 Dec 31 15:21 images-apres-tableau.txt
+-rw-r--r--   1 runner  wheel   10868 Dec 31 15:19 images-avant-dossier.txt
+-rw-r--r--   1 runner  wheel     425 Dec 31 15:17 images-avant-tableau.txt
+-rw-r--r--   1 runner  wheel   30620 Dec 31 15:24 journal.txt
++ find /Users/runner/Library/Logs/DiagnosticReports -name 'RoomScanner*' -mmin -60 -exec cp '{}' /tmp/flou/ ';'
++ true

@@ -1,0 +1,12 @@
+1203.3015 LEVER
+1207.8346 LEVER
+1213.9198 LEVER
+1214.8412 632.9 leve n=16 saut=0.00 taille=1.000 opacite=1.00 REACT
+1215.1005 259.3 leve n=16 saut=0.00 taille=1.000 opacite=1.00
+1215.1338 33.3 leve n=16 saut=0.99 taille=1.005 opacite=1.00
+1215.1554 21.6 leve n=16 saut=0.44 taille=1.002 opacite=1.00
+1215.1692 13.8 leve n=16 saut=0.38 taille=1.002 opacite=1.00
+1253.7699 LEVER
+1259.7755 LEVER
+1269.3543 LEVER
+1277.3379 LEVER
