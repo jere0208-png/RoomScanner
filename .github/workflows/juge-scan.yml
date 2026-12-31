@@ -49,7 +49,7 @@ jobs:
         with: { name: 's-${{ matrix.v }}', path: '${{ runner.temp }}/s' }
   bilan:
     needs: plans
-    if: always() && !contains(github.event.head_commit.message, '[suites]') && !contains(github.event.head_commit.message, '[logis]') && !contains(github.event.head_commit.message, '[duel]') && !contains(github.event.head_commit.message, '[banc]')
+    if: always() && !contains(github.event.head_commit.message, '[suites]') && !contains(github.event.head_commit.message, '[logis]') && !contains(github.event.head_commit.message, '[duel]') && !contains(github.event.head_commit.message, '[banc]') && !contains(github.event.head_commit.message, '[chaine]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -269,3 +269,37 @@ jobs:
           mkdir -p resultats; python3 tools/juge/rendreduel.py
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add resultats && git commit -m "Essai : duel $(cut -d' ' -f1 tools/juge/duel | tr '\n' ' ')" && git pull -q --rebase origin essai/juge-scan && git push origin HEAD:essai/juge-scan
+  chaine:
+    if: contains(github.event.head_commit.message, '[chaine]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          git config user.name essai; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          p=${{ matrix.part }}; D="$RUNNER_TEMP/s"
+          while read v sha avec; do git worktree add ../v_$v $sha; [ -z "$avec" ] || (cd ../v_$v && git merge -q $avec -m essai); ln -s "$PWD/node_modules" ../v_$v/node_modules; cp tools/juge/*.test.ts ../v_$v/__tests__/; mkdir -p "$D/$v"; done < tools/juge/duel
+          une() { v=$1; n=$2; f=$3; shift 3; (cd ../v_$v; env "$@" SORTIE="$D/$v/$n.json" timeout 3000 npx jest --runInBand --forceExit --runTestsByPath __tests__/$f.test.ts > "$D/$v/$n.log" 2>&1 || { echo "RATÉ $v $n"; tail -20 "$D/$v/$n.log"; }); }
+          export -f une; export D
+          for v in $(cut -d' ' -f1 tools/juge/duel); do
+            if [ $p -le 5 ]; then echo "une $v l$p jugelogis G=${p}130001 N=12 M=net,terrain,court,dur"; else echo "une $v s$p jugescan G=${p}300001 N=20"; fi; done | xargs -P 4 -I{} bash -c '{}'
+          python3 tools/juge/parjob.py "$D" "$RUNNER_TEMP/r.json" $(cat tools/juge/chaine)
+      - uses: actions/upload-artifact@v4
+        with: { name: 'q-${{ matrix.part }}', path: '${{ runner.temp }}/r.json' }
+  rendreChaine:
+    needs: chaine
+    if: always() && contains(github.event.head_commit.message, '[chaine]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: a }
+      - run: |
+          python3 tools/juge/sommer.py a/*/r.json > resultats/chaine.txt 2>&1 || true; ls -la a/* >> resultats/chaine.txt
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add resultats && git commit -m 'Essai : chaine' && git pull -q --rebase origin essai/juge-scan && git push origin HEAD:essai/juge-scan
