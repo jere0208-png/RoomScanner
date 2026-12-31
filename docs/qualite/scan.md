@@ -437,6 +437,20 @@ L'étiquette d'abord ; le tracé sur l'image de la caméra, une fois la fluidit�
 
 Les 4, 5 et 7 ne se négocient pas. Tant que 1, 11 et 12 ne sont pas mesurés sur iPhone, personne ne dit au patron « le LiDAR voit les coffres ».
 
+## La pièce perdue derrière un refend épais (31/12/2026)
+Trouvée par le contre-expert. Une pièce au-dessus d'un refend de 25 à 45 cm, deux au-dessous, dont la seconde dépasse le bout du refend. Trois murs se réunissaient sur l'axe du refend ; la façade de la seconde, qui continue seule, restait à sa place, et la cloison à deux faces restait avec elle, à une demi-épaisseur de l'axe. La première pièce n'avait plus de coin : elle disparaissait. Un trait relie maintenant la cloison à l'axe, dans l'épaisseur du mur (`lienA`, `fusionnerMursDoubles`).
+
+Pièces tournées, en miroir, chacune décalée de 2 cm au plus, bruit de 12 mm ; 400 logements par case, combien perdent une pièce, avant puis après :
+
+| Refend | une pièce dessus, deux dessous | deux dessus | dépassé aux deux bouts | trois dessous |
+|---|---|---|---|---|
+| 7 à 15 cm | 1 → 0 | 0 → 0 | 0 → 0 | 0 → 0 |
+| 15 à 25 cm | 6 → 0 | 0 → 0 | 0 → 0 | 19 → 0 |
+| 25 à 35 cm | 20 → 0 | 0 → 0 | 0 → 0 | 24 → 0 |
+| 35 à 45 cm | 27 → 0 | 19 → 7 | 34 → 0 | 40 → 0 |
+
+Les 7 qui restent : deux cloisons presque en face l'une de l'autre, de part et d'autre de plus de 40 cm de mur. Au-delà de 45 cm, deux faces ne sont toujours pas un seul mur : c'est la profondeur d'un placard. Croix, T, L, couloirs, passages, baïonnettes de 7 à 50 cm (4 800 plans, à 7 puis 15 mm de bruit) et les quatre plans réels : aucun changement.
+
 ## Les trois suivantes
 1. Lire la réponse du relevé du patron, et choisir la matière.
 2. Le coffre de volet, de bout en bout, avec un lecteur neuf qui voit les plis d'une cantonnière et les joues d'un coffre.

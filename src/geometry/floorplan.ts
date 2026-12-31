@@ -4497,6 +4497,54 @@ export function fusionnerMursDoubles(
   };
   const fusionnes = new Set(recales.map((r) => r.id));
   /*
+    LA FACE RESTÉE À PART — une cloison à deux faces bute sur un refend de 30 cm,
+    et la pièce d'à côté dépasse le bout du refend : sa façade continue seule, et
+    la cloison restait avec elle. De la cloison au refend, plus rien ne fermait
+    l'autre pièce, qui disparaissait. Un trait les relie, dans l'épaisseur : posé
+    là, la soudure ne ramène pas le pied de la cloison sur la façade.
+  */
+  const lienA = (w: WallSeg, end: 'a' | 'b'): { face: Pt; axe: Pt; reste: WallSeg } | null => {
+    if (!fusionnes.has(w.id) || auNoeud.has(`${w.id}:${end}`)) return null;
+    const p = w[end];
+    for (const r of recales) {
+      const t = (q: Pt) => (q.x - r.origine.x) * r.u.x + (q.z - r.origine.z) * r.u.z;
+      const cote = (q: Pt) => (q.x - r.origine.x) * r.n.x + (q.z - r.origine.z) * r.n.z;
+      if (r.id === w.id) continue;
+      // Après le bout du refend, une autre cloison en face : ce sont les deux joues d'un passage.
+      const apres = t(p) < r.de - 0.03 || t(p) > r.a + 0.03;
+      if (apres && out.some((o) => o.type === 'wall' && o.id !== w.id && [o.a, o.b].some((q, i) => {
+        const autre = i ? o.a : o.b;
+        const [ici, la] = [cote(q) - r.axe, cote(autre) - r.axe];
+        return Math.abs(t(q) - t(p)) < 0.3 && ici * (cote(p) - r.axe) < 0 && Math.abs(ici) < 0.35 && Math.abs(la) > Math.abs(ici) + 0.3;
+      }))) continue;
+      const face = r.faces[Math.abs(cote(p) - r.faces[0]) < Math.abs(cote(p) - r.faces[1]) ? 0 : 1];
+      const axe = recaler(p, w, [r]);
+      const reste = axe !== p && out.find(
+        (o) =>
+          o.type === 'wall' && o.id !== w.id && !fusionnes.has(o.id) && !decoupes.has(o.id) && segLength(o) > 0.5 &&
+          [o.a, o.b].every((q) => Math.abs(cote(q) - face) < JEU) && [o.a, o.b].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.15),
+      );
+      if (!reste) continue;
+      const k = (cote(reste.a) + cote(reste.b)) / 2 - cote(axe);
+      return { face: { x: axe.x + r.n.x * k, z: axe.z + r.n.z * k }, axe, reste };
+    }
+    return null;
+  };
+  const liens: WallSeg[] = [];
+  for (const w of out) {
+    if (w.type !== 'wall') continue;
+    for (const end of ['a', 'b'] as const) {
+      const l = lienA(w, end);
+      if (!l) continue;
+      const court = Math.hypot(l.face.x - l.axe.x, l.face.z - l.axe.z) < DECROCHE_MIN;
+      auNoeud.set(`${w.id}:${end}`, court ? l.axe : l.face);
+      if (court) continue;
+      const pres = Math.hypot(l.reste.a.x - w[end].x, l.reste.a.z - w[end].z) < Math.hypot(l.reste.b.x - w[end].x, l.reste.b.z - w[end].z) ? 'a' : 'b';
+      auNoeud.set(`${l.reste.id}:${pres}`, l.face);
+      liens.push({ ...w, id: nomLibre(w.id), texture: undefined, a: l.face, b: l.axe });
+    }
+  }
+  /*
     LE REFEND ÉPAIS EN BAÏONNETTE GARDE SON AXE : le nœud est sur une de ses deux
     faces. À 35 cm de mur, l'y mener le penchait de 18, et son pied manquait la
     cloison d'en face : deux pièces n'en faisaient plus qu'une.
@@ -4527,7 +4575,8 @@ export function fusionnerMursDoubles(
     });
   const poses = out
     .filter((w) => w.type !== 'wall' || decoupes.has(w.id) || !leBout(w))
-    .map((w) => (w.type !== 'wall' || decoupes.has(w.id) ? w : { ...w, a: poser(w, 'a'), b: poser(w, 'b') }));
+    .map((w) => (w.type !== 'wall' || decoupes.has(w.id) ? w : { ...w, a: poser(w, 'a'), b: poser(w, 'b') }))
+    .concat(liens);
   return decroches ? aTraversLeRefend(poses) : poses;
 }
 /** Un nœud plus loin de l'axe d'un mur (m) est sur sa face. */

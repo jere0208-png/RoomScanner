@@ -82,4 +82,30 @@ describe('des murs porteurs épais gardent leurs pièces', () => {
       expect(Math.abs(haut[0].a.x - haut[0].b.x)).toBeLessThan(0.05);
     }
   });
+
+  /*
+    LE REFEND DÉPASSÉ PAR UNE PIÈCE — le contre-expert du scan : une pièce au-dessus
+    d'un refend épais, deux au-dessous, et la seconde va plus loin que son bout. Sa
+    façade restait à part, la cloison avec elle, et la première n'avait plus de coin.
+  */
+  const depasse = (e: number, derive: number, b0: number, L = 4): P[][] => [
+    boite(0, 0, 2.86, 4),
+    boite(0, 4 + e, b0, 7 + e),
+    boite(b0 + 0.06, 4 + e + derive, L, 7 + e + derive),
+  ];
+  it.each([0.18, 0.25, 0.3, 0.36, 0.42, 0.44])('derrière un refend de %s m, aucune pièce ne se perd', (e) => {
+    // Juste avant le bout, au milieu, et la voisine décalée d'un sens ou de l'autre par la dérive.
+    for (const b0 of [2, 2.4, 2.65]) for (const derive of [-0.02, 0, 0.02]) for (const tour of [0, 0.4]) {
+      const s = surfaces(murs(depasse(e, derive, b0), 6, tour));
+      expect({ b0, derive, tour, n: s.length }).toEqual({ b0, derive, tour, n: 3 });
+    }
+  });
+
+  it('le cas du contre-expert : la pièce de 6 m² est là, à sa taille, et rien ne penche', () => {
+    const w = murs(depasse(0.44, 0.02, 2));
+    const r = releveSoude(w, []).walls;
+    expect(surfaces(w)[0]).toBeGreaterThan(5.8);
+    expect(surfaces(w)[0]).toBeLessThan(6.8);
+    for (const x of r) expect(Math.min(Math.abs(x.a.x - x.b.x), Math.abs(x.a.z - x.b.z))).toBeLessThan(0.04);
+  });
 });
