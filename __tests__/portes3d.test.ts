@@ -8,7 +8,7 @@
  */
 import type { ObjectData } from 'react-native-room-scan';
 import { buildScene, type ScenePalette } from '../src/geometry/scene3d';
-import { modeleDe, type PoseDeMeuble } from '../src/geometry/modeles3d';
+import { modeleDe, TEINTES, type PoseDeMeuble } from '../src/geometry/modeles3d';
 import { orienterLesSieges } from '../src/geometry/sieges';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { maillageDeLaVisite } from '../src/geometry/visite3d';
@@ -333,6 +333,14 @@ describe('les fenêtres et les baies en volume, au bleu du dehors', () => {
     expect(v).toMatch(/scene\.background\.contents = maquette \? nil : Self\.imageDuCiel/);
     expect(v).toContain('if code == 3 || code == 6 { n.renderingOrder = 6 }');
     expect(v).toContain('code != 5 && code != 6 {');
+  });
+
+  // Le verre laisse voir à travers : posé sur un panneau plein, on ne voyait plus que le panneau.
+  it.each(['entree', 'garage'])('porte %s : son jour dépoli se voit sur le panneau', (modele) => {
+    const pose: PoseDeMeuble = { id: 'p', category: 'porte3d', width: modele === 'garage' ? 2.4 : 0.93, depth: 0.1, height: 2.1, cx: 0, cz: 0, yaw: 0, yb: 0, attributes: [`PorteModele:${modele}`] };
+    const { groupes } = modeleDe(pose);
+    expect(groupes.map((g) => g.mat)).not.toContain('verre');
+    expect(groupes.some((g) => g.couleur === TEINTES.depoli)).toBe(true);
   });
 
   // Vu sur l'iPhone simulé : la paroi de douche était un panneau bleu plein, la suspension en verre fumé une poire brune.
