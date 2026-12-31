@@ -13,7 +13,7 @@ export const SPOTS_MAXI = 12;
 
 export function ligneDeSpots(piece: PieceAEclairer, n: number, style: StyleDeLuminaire = 'epure'): PropositionDEclairage | null {
   const humide = piece.usage === 'sdb' || piece.usage === 'exterieur';
-  const choix = modelesDuRole('spot', style, humide)[0];
+  const choix = modelesDuRole('spot', style, { humide })[0];
   const points = spreadPoints(piece.contour, Math.max(SPOTS_MINI, Math.min(SPOTS_MAXI, Math.round(n))), piece.trame, 'longueur');
   if (!choix || points.length === 0) return null;
   const luminaire = {
@@ -23,7 +23,7 @@ export function ligneDeSpots(piece: PieceAEclairer, n: number, style: StyleDeLum
   };
   return {
     id: 'au-nombre',
-    famille: 'ligne',
+    famille: 'ligne', familles: ['ligne'],
     nom: 'Ligne de spots',
     raison: 'Le nombre que vous voulez, bien répartis.',
     note: 0,

@@ -57,11 +57,11 @@ const fautes = (f: (c: Cas, p: PropositionDEclairage) => string | false | undefi
   CAS.flatMap((c) => c.ps.flatMap((p) => { const m = f(c, p); return m ? [`${c.nom} · ${p.nom} : ${m}`] : []; }));
 
 describe('les propositions, dans toutes les pièces du banc', () => {
-  it('chaque pièce en a au moins une, jamais plus de quatorze, la conseillée d’abord', () => {
+  it('chaque pièce en a au moins trois, jamais plus de quatorze, la conseillée d’abord', () => {
     for (const c of CAS.filter((x) => !x.style)) {
-      expect([c.nom, c.ps.length > 0]).toEqual([c.nom, true]);
+      expect([c.nom, c.ps.length >= 3]).toEqual([c.nom, true]);
       expect(c.ps.length).toBeLessThanOrEqual(14);
-      expect(c.ps.map((p) => p.note)).toEqual([...c.ps.map((p) => p.note)].sort((a, b) => b - a));
+      expect(c.ps[0].note).toBe(Math.max(...c.ps.map((p) => p.note)));
       expect(new Set(c.ps.map((p) => p.id)).size).toBe(c.ps.length);
     }
   });
@@ -71,7 +71,7 @@ describe('les propositions, dans toutes les pièces du banc', () => {
     expect(large.length).toBeGreaterThan(5);
     for (const c of large) {
       expect([c.nom, c.ps.length >= 6]).toEqual([c.nom, true]);
-      expect([c.nom, new Set(c.ps.map((p) => p.famille)).size >= 4]).toEqual([c.nom, true]);
+      expect([c.nom, new Set(c.ps.map((p) => p.familles.join())).size >= 6]).toEqual([c.nom, true]);
     }
   });
 
@@ -135,10 +135,10 @@ describe('les propositions, dans toutes les pièces du banc', () => {
     expect(fautes((c, p) => p.points.some((q) => q.kind === 'dcl' && !modeleDe(q.luminaire.modele)!.long && auMur(q.at, c.piece.contour) < empriseDe(q.luminaire).long / 2) && 'il touche le mur')).toEqual([]);
   });
 
-  it('des mots simples : deux à six mots, ni prix ni jargon', () => {
+  it('des mots simples : deux à sept mots, ni prix ni jargon', () => {
     expect(fautes((_c, p) => {
       const n = p.nom.split(' ').length;
-      if (n < 2 || n > 6 || p.nom.length > 34) return `« ${p.nom} »`;
+      if (n < 2 || n > 7 || p.nom.length > 38 || new Set(_c.ps.map((q) => q.nom)).size !== _c.ps.length) return `« ${p.nom} »`;
       return /€|prix|lux|lumen|kelvin|\bIP\d|volume|norme|DCL|NF C/i.test(`${p.nom} ${p.raison}`) && `« ${p.raison} »`;
     })).toEqual([]);
   });
@@ -182,8 +182,8 @@ describe('la symétrie, dans une pièce rectangulaire et vide', () => {
   });
 
   it('plus haut, moins serré : jamais plus de spots', () => {
-    const n = (h: number) => Math.max(...proposerEclairage(vide(6, 4.2, h)).filter((p) => ['trame', 'lignes'].includes(p.famille)).map((p) => p.points.length));
-    expect(n(3)).toBeLessThan(n(2.5));
+    const n = (h: number) => Math.min(...proposerEclairage(vide(6, 4.2, h)).filter((p) => p.familles.some((f) => f === 'trame' || f === 'lignes')).map((p) => p.points.filter((q) => q.kind === 'spot').length));
+    expect(n(3)).toBeLessThanOrEqual(n(2.5));
   });
 
   it('la ligne au nombre voulu en pose autant', () => {

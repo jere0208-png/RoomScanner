@@ -34,6 +34,9 @@ export const LUX: Record<RoomUse, number> = {
 };
 export const LUX_ENFANT = 300;
 export const LUX_DRESSING = 250;
+/** Sur la table où l'on mange : 200 à 300 lux. Sur le plan de travail : 400 à 500 (Ledkia, « Niveaux d'éclairage recommandés dans les habitations » ; guides croisés le 31/12/2026). */
+export const LUX_TABLE = 250;
+export const LUX_PLAN = 400;
 
 /** La hauteur où l'on travaille et où l'on mange (m). */
 export const PLAN_UTILE = 0.75;
