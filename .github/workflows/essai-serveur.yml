@@ -10,7 +10,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: php -v | head -1; for t in server/tests/*-test.php; do echo "## $t"; php $t | tail -2 || exit 1; done
+      - run: php -v | head -1; php -r "print_r(SQLite3::version());"; for t in server/tests/*-test.php; do echo "## $t"; php -d display_errors=stdout $t | tail -12 || exit 1; done
         shell: bash
       - run: bash tools/essai-serveur/mysql.sh
   # L'hébergement peut être plus ancien : PHP 8.1 (exceptions de mysqli) et 7.4 (sans).

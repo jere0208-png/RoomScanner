@@ -13,7 +13,7 @@ sed -i 's/^function lirePreuveApple(/function lirePreuveAppleVraie(/' preuve-app
 cat >> preuve-apple.php <<'P'
 function lirePreuveApple(string $j, int $m): ?array { $p = explode(':', $j); return in_array($p[0], ['bonne', 'remboursee'], true) ? ['produit' => 'echoplan.pro.mensuel', 'expiration' => (int) $p[2], 'transaction' => $p[1], 'environnement' => $p[3] ?? 'Production', 'remboursee' => $p[0] === 'remboursee'] : null; }
 P
-php -m | grep -i mysqli; php -d log_errors=1 -d error_log=/tmp/journal -S 127.0.0.1:8099 >/tmp/serveur.log 2>&1 & sleep 2
+php -m | grep -i mysqli; PHP_CLI_SERVER_WORKERS=8 php -d log_errors=1 -d error_log=/tmp/journal -S 127.0.0.1:8099 >/tmp/serveur.log 2>&1 & sleep 2
 cat > /tmp/jouer.php <<'P'
 <?php
 $ko = 0; $db = mysqli_connect('127.0.0.1', 'root', 'root', 'e');
@@ -44,7 +44,7 @@ $dep('google:2', ['preuve' => "remboursee:T1:$long"]); dire('remboursé : arrêt
 $dep('google:1', ['preuve' => "bonne:T1:$long"]); dire('la preuve d’avant ne rouvre pas', compte('google:1')['pro'] === '', compte('google:1'));
 $dep('google:1', ['preuve' => 'bonne:T1:' . ($long + 5)]); dire('un nouveau paiement, si', compte('google:1')['pro'] === 'abonnement', compte('google:1'));
 mysqli_query($db, "UPDATE comptes SET pro_echeance = 1 WHERE identifiant='google:1'"); $r = demander(['action' => 'etat', 'identifiant' => 'google:1', 'jeton' => $J['google:1']]); dire('échu : retombe', $r['pro'] === '' && $r['echeance'] === null && compte('google:1')['pro'] === '', $r);
-mysqli_query($db, 'ALTER TABLE plans MODIFY nom VARCHAR(3) NOT NULL'); $r = demander(['action' => 'deposer', 'identifiant' => 'google:1', 'jeton' => $J['google:1'], 'scan' => 's9', 'nom' => 'client@exemple.fr', 'maj' => 1, 'contenu' => 'x', 'depart' => 0]); dire('vraie erreur : dite comme telle', $r === ['ok' => false, 'raison' => 'Erreur serveur : réessayez dans un instant.'], $r);
+mysqli_query($db, 'ALTER TABLE plans MODIFY nom VARCHAR(4) NOT NULL'); $r = demander(['action' => 'deposer', 'identifiant' => 'google:1', 'jeton' => $J['google:1'], 'scan' => 's9', 'nom' => 'client@exemple.fr', 'maj' => 1, 'contenu' => 'x', 'depart' => 0]); dire('vraie erreur : dite comme telle', $r === ['ok' => false, 'raison' => 'Erreur serveur : réessayez dans un instant.'], $r);
 $j = (string) @file_get_contents('/tmp/journal'); echo "journal : $j\n"; dire('le journal : un numéro, pas de donnée', strpos($j, '1406') !== false && strpos($j, 'client@') === false);
 $r = demander(['action' => 'supprimer', 'identifiant' => 'google:1', 'jeton' => $J['google:1']]); dire('supprimer', $r === ['ok' => true], $r);
 echo $ko ? "$ko échec(s)\n" : "Tout passe sur MySQL.\n"; exit($ko ? 1 : 0);
