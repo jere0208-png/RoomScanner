@@ -117,12 +117,12 @@ export function AddRoomSheet({
   // Une phrase, une ligne : les champs disent déjà d'où part chaque cote.
   const sousTitre = surMesure
     ? accolee
-      ? 'Contre le mur choisi. Cotes intérieures.'
-      : 'Cotes intérieures, de mur à mur.'
+      ? 'Contre le mur choisi. Mesures intérieures.'
+      : 'Mesures intérieures, de mur à mur.'
     : accolee
-      ? 'Contre le mur choisi, à vos cotes.'
+      ? 'Contre le mur choisi, à vos dimensions.'
       : planVide
-        ? 'Ses cotes se règlent ensuite.'
+        ? 'Ses mesures se règlent ensuite.'
         : 'Pour l’accoler, touchez un mur extérieur.';
 
   const champ = (

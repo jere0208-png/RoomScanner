@@ -903,11 +903,11 @@ export function PromptSheet({
                   <Presse
                     key={ch.value}
                     accessibilityRole="button"
-                    /* « Cote 83 » se lit ; « 83 » tout seul, non. Mais une
+                    /* « Mesure 83 » se lit ; « 83 » tout seul, non. Mais une
                        pastille qui nomme un GESTE — « Centrée » — se dit
-                       telle quelle : « Cote centrée » ne veut rien dire. */
+                       telle quelle : « Mesure centrée » ne veut rien dire. */
                     accessibilityLabel={
-                      /^[0-9]/.test(ch.label) ? `Cote ${ch.label}` : ch.label
+                      /^[0-9]/.test(ch.label) ? `Mesure ${ch.label}` : ch.label
                     }
                     style={[styles.pastille, courante && styles.pastilleCourante]}
                     onPress={() => {

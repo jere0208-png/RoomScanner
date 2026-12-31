@@ -97,6 +97,10 @@ Restes connus du tour 1 :
 
 Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu = rien dessiné, sans demander, même si le relief n'a pas été lu ; un doute = quelque chose de VU et deux preuves qui se contredisent, montré sur le plan déjà ouvert, sans bloquer. REFUSÉ : les pages de questions en série, et « quelles fenêtres ont un coffre ? » posé d'office. LEÇON : avant de dessiner une étape de plus, chercher comment elle peut ne pas exister.
 
+Fait, 31/12 (`tour8/pages-3`, épreuve `faitpuisannule`) : trois fenêtres de plus en moins, chacune remplacée par le geste, une ligne et « Annuler ». Un recoin noir touché devient un placard ; « Normes auto » dit combien d'appareils il a posés. La fenêtre « Points lumineux reliés » ne pouvait pas paraître : une lampe ne se relie qu'à un interrupteur posé au même instant, donc déjà compté.
+« Commencer un nouveau scan ? » ne protégeait rien : le bouton ne paraît que sur un plan sans aucun mur, et ce qu'on quitte se range comme avec la flèche de retour. Seul le fil des « Annuler » s'arrête là, comme à chaque sortie d'un plan.
+« Tout est aux normes » reste : il n'y a rien à annuler, et il porte la liste de ce qui reste à prévoir.
+
 ## Fin de scan (demande du patron, 31/12, capture à l'appui)
 
 « Cette page de fin de scan ne me convient pas, elle n'apporte pas des informations très utiles, je ne vois pas trop l'intérêt d'une notation, on devrait avoir une page très professionnelle présentant le plan avec la possibilité de refaire un scan ou alors de continuer avec celui-ci. » REFUSÉ pour toujours : note, étoiles, tuiles d'icônes, ronds de réussite. Maquettes montrées (plan en grand, 2D/3D, « Continuer avec ce plan », « Refaire le scan » ; incomplet : « Il manque des murs », traits orange, l'ordre des boutons s'inverse) ; à coder après son accord. « Refaire » ne jette l'ancien relevé qu'une fois le nouveau terminé. Les mesures (durée, batterie, relief) restent dans le diagnostic, plus à l'écran.
@@ -170,8 +174,17 @@ Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu =
 - Scan mis en pause, puis assemblage refusé par l'iPhone : seule la dernière partie est livrée, sans un mot (Swift, `RoomScanManager.swift` vers 1127, 807, 1034, 964 ; sous iOS 16, toute pause). Tout livrer bout à bout avec un avertissement, ou prévenir seulement ?
 - Quelques cotes du PDF se lisent à l'axe au lieu du nu sur un relevé bruité (1,46 pour 1,43) : la cause touche au découpage des faces, réglage protégé. Y toucher ?
 
+- **Où la norme parle encore sans qu'on l'appelle** (mode Électricité, relevé du 31/12). Proposition, planche faite, rien de livré : ce qui est FAUX s'affiche toujours (prise au ras du sol, appareil dans une baie, volume d'une douche) ; ce qui MANQUE se lit seulement en ouvrant le contrôle.
+  - Le bouclier passe au rouge et compte tout le logement dès le premier appareil. Proposé : gris et sans compte s'il ne fait que manquer.
+  - « Mes plans » peint en rouge les murs des pièces à qui il manque des prises.
+  - Le mur de face écrit « 0/5 socles » avant la première prise.
+  - Liste du matériel et tableur : muets sans appareil (corrigé) ; dès le premier, ils listent ensemble le faux et le manque.
+  - La fête « Plan aux normes » dépend du même compte : à revoir avec le bouclier.
+- **Planches à montrer (31/12)** : dessins de « Dupliquer » et de la sélection multiple ; date en clair dans le nom (« T3 du 31 déc. ») avec « Donner un nom » sur place ; icône de « Scanner » ; « Style » et « Cette pièce / Toutes » dans « Décorer » ; familles de meubles, Séjour en premier.
+
 ## À nettoyer un jour
 
+- Siri et Spotlight : `src/ui/raccourci.ts` répond « Enregistrez le plan en cours avant d'en ouvrir un autre » alors que l'app range déjà le plan toute seule partout ailleurs. À aligner un jour ; pas touché.
 
 ## À vérifier sur iPhone
 

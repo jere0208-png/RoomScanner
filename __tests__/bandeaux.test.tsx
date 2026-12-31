@@ -360,7 +360,7 @@ describe('l’écran des résultats', () => {
     )[0];
     expect(meuble).toBeDefined();
     act(() => meuble.props.onPress());
-    expect(bouton(tree, 'Cotes du meuble')).toBeDefined();
+    expect(bouton(tree, 'Mesures du meuble')).toBeDefined();
     const sol = tree.root
       .findAll((n) => typeof n.props?.onPress === 'function')
       .find(
@@ -369,7 +369,7 @@ describe('l’écran des résultats', () => {
       );
     act(() => sol!.props.onPress());
     // Le meuble est lâché…
-    expect(bouton(tree, 'Cotes du meuble')).toBeUndefined();
+    expect(bouton(tree, 'Mesures du meuble')).toBeUndefined();
     // …et la pièce n'est PAS prise à sa place.
     expect(textes(tree)).not.toContain('Renommer');
   });
@@ -952,12 +952,12 @@ describe('l’écran des résultats', () => {
       jest.advanceTimersByTime(500);
     });
     // Et en sortant de l'édition, le meuble tenu est lâché.
-    expect(bouton(tree, 'Cotes du meuble')).toBeDefined();
+    expect(bouton(tree, 'Mesures du meuble')).toBeDefined();
     act(() => bouton(tree, 'Terminer')!.props.onPress());
     act(() => {
       jest.advanceTimersByTime(500);
     });
-    expect(bouton(tree, 'Cotes du meuble')).toBeUndefined();
+    expect(bouton(tree, 'Mesures du meuble')).toBeUndefined();
   });
 
   it('déplace le meuble d’un centimètre à la flèche', () => {
@@ -972,7 +972,7 @@ describe('l’écran des résultats', () => {
     )[0];
     expect(meuble).toBeDefined();
     act(() => meuble!.props.onPress());
-    const cotes = bouton(tree, 'Cotes du meuble');
+    const cotes = bouton(tree, 'Mesures du meuble');
     expect(cotes).toBeDefined();
     act(() => cotes!.props.onPress());
 
@@ -1010,7 +1010,7 @@ describe('l’écran des résultats', () => {
     )[0];
     expect(meuble).toBeDefined();
     act(() => meuble!.props.onPress());
-    const cotes = bouton(tree, 'Cotes du meuble');
+    const cotes = bouton(tree, 'Mesures du meuble');
     expect(cotes).toBeDefined();
     act(() => cotes!.props.onPress());
 
@@ -1038,7 +1038,7 @@ describe('l’écran des résultats', () => {
       String(n.props?.accessibilityLabel ?? '').startsWith('Meuble'),
     )[0];
     act(() => meuble!.props.onPress());
-    act(() => bouton(tree, 'Cotes du meuble')!.props.onPress());
+    act(() => bouton(tree, 'Mesures du meuble')!.props.onPress());
     expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
   });
 
