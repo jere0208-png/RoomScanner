@@ -7428,7 +7428,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                             showObjectDims && styles.objMeasureOn,
                             { left: bx + ECART - 17, top: by - 17 },
                           ]}
-                          accessibilityLabel="Cotes du meuble"
+                          accessibilityLabel="Mesures du meuble"
                           hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                           onPress={onToggleObjectDims}>
                           <Svg width={17} height={17} viewBox="0 0 24 24">

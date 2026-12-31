@@ -2384,7 +2384,7 @@ export function WallElevation({
           <View accessibilityLabel="Le mur, vu de face">
             <Text style={styles.dockTitre}>Le mur, vu de face</Text>
             <Text style={styles.dockSous}>
-              Ses cotes, ses portes et fenêtres, et les meubles posés devant :
+              Ses mesures, ses portes et fenêtres, et les meubles posés devant :
               de quoi prévoir une faïence, une arrivée d’eau, une étagère.
             </Text>
           </View>
@@ -2871,7 +2871,7 @@ export function WallElevation({
             <Text style={styles.dockTitre}>Poser un appareil</Text>
             <Text style={styles.dockSous}>
               Un appui le pose à sa hauteur type ; glissez-le ensuite, ou tapez
-              ses cotes.
+              ses mesures.
             </Text>
             <ScrollView
               horizontal
