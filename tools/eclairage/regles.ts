@@ -4,6 +4,7 @@
  * trompe pas avec lui. Et deux comptes : les pièces à moins de trois idées, les
  * idées jumelles.
  */
+import { axeDeLaPiece } from '../../src/geometry/eclairagePiece';
 import { empriseDe, modeleDe } from '../../src/geometry/luminaires';
 import type { Pt } from '../../src/geometry/floorplan';
 import type { MeubleDePiece, PieceAEclairer, PointPropose, PropositionDEclairage } from '../../src/geometry/propositionsLumiere';
@@ -179,7 +180,9 @@ export function fautesDuChoix(piece: PieceAEclairer, ps: PropositionDEclairage[]
 export function pairesPresqueAlignees(piece: PieceAEclairer, p: PropositionDEclairage): [PointPropose, PointPropose][] {
   // Une pièce ronde ou hachée : ses spots suivent la forme, pas une ligne.
   if (piece.contour.length > 8) return [];
-  const [c, s] = [Math.cos(piece.trame), Math.sin(piece.trame)];
+  // L'axe de la pièce, pas celui du logement : dans une pièce de biais, c'est lui que l'œil suit.
+  const axe = axeDeLaPiece(piece.contour, piece.trame);
+  const [c, s] = [Math.cos(axe), Math.sin(axe)];
   const pts = p.points.filter((q) => !q.mur && !q.trace).map((q) => ({ x: q.at.x * c + q.at.z * s, z: -q.at.x * s + q.at.z * c, q }));
   return pts.flatMap((a, i) => pts.slice(i + 1).filter((b) => (a.q.rang === undefined || a.q.rang !== b.q.rang) && ([['x', 'z'], ['z', 'x']] as const).some(([u, w]) => {
     const [e, o] = [Math.abs(a[u] - b[u]), Math.abs(a[w] - b[w])];
