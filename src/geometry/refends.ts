@@ -149,6 +149,14 @@ export function refendsEpais(murs: WallSeg[], plan: Plan): BandeDeRefend[] {
 export function gardeLesPieces(avant: Plan, apres: Plan): boolean {
   const [a, b] = [avant, apres].map((p) => piecesDe(p, detectRooms(p.walls, undefined, p.openings)));
   if (b.length < a.length || b.some((q) => !q.exact)) return false;
+  // Une porte passe d'une face à l'axe, jamais plus loin le long du mur.
+  const glisse = avant.openings.some((o) => {
+    const x = apres.openings.find((q) => q.id === o.id);
+    if (!x) return true;
+    const [m, k, l] = [milieu(o), milieu(x), segLength(o) || 1];
+    return Math.abs((k.x - m.x) * (o.b.x - o.a.x) + (k.z - m.z) * (o.b.z - o.a.z)) / l > 0.15;
+  });
+  if (glisse) return false;
   const pris = new Set<number>();
   for (const p of a) {
     // Celle qui la recouvre le plus, comptée sur une grille : le même sol, à 3 % près.
@@ -172,5 +180,5 @@ export function gardeLesPieces(avant: Plan, apres: Plan): boolean {
     if (Math.abs(b[k].aire - p.aire) > Math.max(0.25, 0.03 * p.aire)) return false;
     pris.add(k);
   }
-  return b.every((q, k) => pris.has(k) || q.aire >= Math.max(PIECE_RETROUVEE, AIRE_SANS_PORTE)) && apres.openings.length >= avant.openings.length;
+  return b.every((q, k) => pris.has(k) || q.aire >= Math.max(PIECE_RETROUVEE, AIRE_SANS_PORTE));
 }
