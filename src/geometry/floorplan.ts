@@ -6531,14 +6531,16 @@ function sliceTexture(
   if (!tex || tex.cols < 1 || tex.rows < 1) return undefined;
   const cols = Math.max(1, Math.round(tex.cols * (u1 - u0)));
   const texels: string[] = [];
+  const cases: number[] = [];
   for (let r = 0; r < tex.rows; r++) {
     for (let i = 0; i < cols; i++) {
       const u = u0 + (u1 - u0) * ((i + 0.5) / cols);
       const c = Math.min(tex.cols - 1, Math.max(0, Math.floor(u * tex.cols)));
       texels.push(tex.texels[r * tex.cols + c]);
+      if (tex.cases) cases.push(tex.cases[r * tex.cols + c]);
     }
   }
-  return { cols, rows: tex.rows, texels };
+  return { cols, rows: tex.rows, texels, ...(tex.cases ? { cases } : {}) };
 }
 
 /**
@@ -7259,6 +7261,9 @@ function mergeTextures(
   const rows = Math.max(...pieces.map((p) => p.wall.texture?.rows ?? 1));
   const cols = Math.min(24, Math.max(4, Math.round(total / 0.5)));
   const texels: string[] = [];
+  // Ce que valent les cases (voir `SurfaceTexture`) : seulement si tous les morceaux le disent.
+  const dites = pieces.every((p) => !p.wall.texture || p.wall.texture.cases);
+  const cases: number[] = [];
   for (let r = 0; r < rows; r++) {
     for (let i = 0; i < cols; i++) {
       const u = ((i + 0.5) / cols) * total;
@@ -7279,17 +7284,15 @@ function mergeTextures(
       // colonne 0 de sa grille reste son extrémité A d'origine.
       const flipped = piece.from !== piece.wall.a;
       const uu = flipped ? 1 - local : local;
-      const cell = tex
-        ? tex.texels[
-            Math.min(tex.rows - 1, Math.floor(((r + 0.5) / rows) * tex.rows)) *
-              tex.cols +
-              Math.min(tex.cols - 1, Math.floor(uu * tex.cols))
-          ]
-        : undefined;
-      texels.push(cell ?? piece.wall.color ?? '#FFFFFF');
+      const k = tex
+        ? Math.min(tex.rows - 1, Math.floor(((r + 0.5) / rows) * tex.rows)) * tex.cols +
+          Math.min(tex.cols - 1, Math.floor(uu * tex.cols))
+        : 0;
+      texels.push(tex?.texels[k] ?? piece.wall.color ?? '#FFFFFF');
+      cases.push(tex?.cases?.[k] ?? 0);
     }
   }
-  return { cols, rows, texels };
+  return { cols, rows, texels, ...(dites ? { cases } : {}) };
 }
 
 /**
