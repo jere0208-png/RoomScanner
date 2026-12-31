@@ -1629,14 +1629,14 @@ function chaise(a: Atelier, g: Gabarit, c: Commande) {
   const hS = Math.min(0.46, H * 0.52);
   const bois = TEINTES.chene;
   const zAr = D / 2 - 0.035;
-  // Pieds avant fuselés, montants arrière qui filent jusqu'au dossier.
+  // Pieds avant fuselés, montants arrière qui filent derrière le dossier.
   pieds(a, [-W / 2 + 0.035, W / 2 - 0.035], [-D / 2 + 0.035, -D / 2 + 0.035], 0, hS - 0.03, 0.017, 0.012, 'bois', bois);
   for (const x of [-W / 2 + 0.035, W / 2 - 0.035]) {
-    a.tube([x, 0, zAr], [x, hS, zAr - 0.005], 0.012, 0.016, 'bois', bois, { seg: 10, bouts: 'bas' });
-    a.tube([x, hS, zAr - 0.005], [x, H - 0.03, D / 2 - 0.03], 0.016, 0.011, 'bois', bois, { seg: 8, bouts: 'aucun' });
+    a.tube([x, 0, zAr], [x, hS, D / 2 - 0.033], 0.012, 0.016, 'bois', bois, { seg: 8, bouts: 'bas' });
+    a.tube([x, hS, D / 2 - 0.033], [x, H - 0.03, D / 2 - 0.022], 0.016, 0.01, 'bois', bois, { seg: 8, bouts: 'haut' });
   }
   // L'assise : la ceinture de bois, la galette de lin.
-  a.boite(-W / 2 + 0.01, W / 2 - 0.01, hS - 0.06, hS - 0.025, -D / 2 + 0.01, zAr, 'bois', bois, { r: 0.006 });
+  a.boite(-W / 2 + 0.01, W / 2 - 0.01, hS - 0.06, hS - 0.025, -D / 2 + 0.01, zAr, 'bois', bois);
   a.boite(-W / 2 + 0.012, W / 2 - 0.012, hS - 0.03, hS, -D / 2 + 0.008, zAr - 0.01, 'tissu', c.teinte ?? TEINTES.ardoiseBleue, {
     r: [0.03, 0.014, 0.03],
     seg: 2,
@@ -1665,10 +1665,12 @@ function chaise(a: Atelier, g: Gabarit, c: Commande) {
       a.polygone([[av[k][0], y0 + 0.006, av[k][1]], [av[k][0], y1 - 0.006, av[k][1]], [av[k][0], y1, av[k][1] + ep / 2], [av[k][0], y1 - 0.006, ar[k][1]], [av[k][0], y0 + 0.006, ar[k][1]], [av[k][0], y0, av[k][1] + ep / 2]], [s, 0, 0], 'bois', bois);
     }
   };
-  bandeau(H - 0.115, H, 0.02);
-  // Les traverses basses.
-  a.tube([-W / 2 + 0.035, 0.16, -D / 2 + 0.035], [-W / 2 + 0.035, 0.16, zAr], 0.008, 0.008, 'bois', bois, { seg: 6, bouts: 'aucun' });
-  a.tube([W / 2 - 0.035, 0.16, -D / 2 + 0.035], [W / 2 - 0.035, 0.16, zAr], 0.008, 0.008, 'bois', bois, { seg: 6, bouts: 'aucun' });
+  /*
+    UN DOSSIER QUI TIENT LE DOS. Une lame de onze centimètres, tout en haut, et
+    deux traverses au ras du sol : une chaise d'école. Le bandeau en fait
+    dix-neuf, les pieds se passent de traverses ; cinquante triangles de moins.
+  */
+  bandeau(H - Math.min(0.19, (H - hS) * 0.5), H, 0.02);
 }
 
 function tabouret(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
@@ -1736,22 +1738,27 @@ function fauteuilDeBureau(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     const ang = (k / 5) * Math.PI * 2;
     const x = Math.sin(ang) * R;
     const z = Math.cos(ang) * R;
-    a.tube([0, 0.08, 0], [x, 0.065, z], 0.018, 0.014, 'noir', TEINTES.noir, { seg: 8, bouts: 'haut' });
-    a.tube([x - 0.02, 0.028, z], [x + 0.02, 0.028, z], 0.028, 0.028, 'noir', TEINTES.noir, { seg: 8 });
+    a.tube([0, 0.08, 0], [x, 0.065, z], 0.018, 0.014, 'noir', TEINTES.noir, { seg: 6, bouts: 'haut' });
+    a.tube([x - 0.02, 0.028, z], [x + 0.02, 0.028, z], 0.028, 0.028, 'noir', TEINTES.noir, { seg: 6 });
   }
-  a.tube([0, 0.06, 0], [0, 0.1, 0], 0.04, 0.035, 'noir', TEINTES.noir, { seg: 12 });
-  a.tube([0, 0.1, 0], [0, hS - 0.06, 0], 0.024, 0.024, 'chrome', TEINTES.chrome, { seg: 12 });
-  // L'assise et le dossier.
-  a.boite(-W / 2 + 0.04, W / 2 - 0.04, hS - 0.08, hS, -D / 2 + 0.03, D / 2 - 0.1, 'tissu', tissu, { r: [0.04, 0.035, 0.04], seg: 1 });
-  a.boite(-0.03, 0.03, hS - 0.07, hS + 0.12, D / 2 - 0.11, D / 2 - 0.06, 'noir', TEINTES.noir, { r: 0.01 });
+  a.tube([0, 0.06, 0], [0, 0.1, 0], 0.04, 0.035, 'noir', TEINTES.noir, { seg: 10, bouts: 'haut' });
+  a.tube([0, 0.1, 0], [0, hS - 0.06, 0], 0.024, 0.024, 'chrome', TEINTES.chrome, { seg: 10, bouts: 'aucun' });
+  /*
+    L'ASSISE ET LE DOSSIER GALBÉS. C'étaient deux dalles aux coins coupés en
+    octogone, et c'est le dos de ce siège-là qu'on voit en entrant dans un
+    bureau. Deux coussins à la place, aux coins qui s'effacent ; les triangles
+    viennent des roulettes, des branches et des accoudoirs, qui en avaient trop.
+  */
+  a.coussin(-W / 2 + 0.04, W / 2 - 0.04, hS - 0.075, hS + 0.012, -D / 2 + 0.03, D / 2 - 0.1, 'y', 'tissu', tissu, { bord: 0.045, coin: 0.08, dos: true, creux: 0.85 });
+  a.boite(-0.03, 0.03, hS - 0.07, hS + 0.16, D / 2 - 0.105, D / 2 - 0.075, 'noir', TEINTES.noir, { r: [0.01, 0, 0.01] });
   a.avec(tourner('x', 0.1, [0, hS, D / 2 - 0.08]), () => {
-    a.boite(-W / 2 + 0.07, W / 2 - 0.07, hS + 0.08, H - 0.02, D / 2 - 0.17, D / 2 - 0.11, 'tissu', tissu, { r: [0.05, 0.05, 0.025], seg: 2 });
+    a.coussin(-W / 2 + 0.07, W / 2 - 0.07, hS + 0.08, H - 0.02, D / 2 - 0.18, D / 2 - 0.105, 'z', 'tissu', tissu, { bord: 0.03, coin: 0.12, creux: 0.88 });
   });
   // Les accoudoirs.
   for (const s of [-1, 1]) {
     const x = s * (W / 2 - 0.05);
-    a.tube([x, hS - 0.05, 0.02], [x, hS + 0.18, 0.02], 0.012, 0.012, 'noir', TEINTES.noir, { seg: 8 });
-    a.boite(x - 0.03, x + 0.03, hS + 0.18, hS + 0.21, -0.12, 0.12, 'noir', TEINTES.noir, { r: 0.012, seg: 1 });
+    a.tube([x, hS - 0.05, 0.02], [x, hS + 0.18, 0.02], 0.012, 0.012, 'noir', TEINTES.noir, { seg: 6, bouts: 'aucun' });
+    a.boite(x - 0.03, x + 0.03, hS + 0.18, hS + 0.205, -0.12, 0.12, 'noir', TEINTES.noir, { r: [0.02, 0, 0.02] });
   }
 }
 

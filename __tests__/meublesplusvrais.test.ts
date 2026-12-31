@@ -156,12 +156,14 @@ describe('ce qui sonnait faux', () => {
 
 describe('le budget de la fluidité', () => {
   it('ce qui a gagné en réalisme n’a pas grossi, ni en triangles ni en matières', () => {
-    // Comptés avant : la baignoire 370, le lavabo 534, le meuble bas 468, l'armoire 312.
+    // Comptés avant : la baignoire 370, le lavabo 534, le meuble bas 468, l'armoire 312, la chaise 346, le fauteuil de bureau 708.
     for (const [m, tri, lots] of [
       [faire('bathtub', 'baignoire', 1.7, 0.75, 0.56), 344, 2],
       [faire('sink', 'lavabo', 0.6, 0.45, 0.85), 502, 2],
       [faire('storage', 'meubleBas120', 1.2, 0.6, 0.9), 334, 5],
       [faire('storage', 'armoire', 1.5, 0.6, 2.1), 222, 5],
+      [faire('chair', 'chaise', 0.45, 0.5, 0.85), 294, 2],
+      [faire('chair', 'fauteuilBureau', 0.62, 0.62, 1.1), 680, 3],
     ] as [ModeleLocal, number, number][]) {
       expect(m.triangles).toBeLessThanOrEqual(tri);
       expect(m.groupes.length).toBeLessThanOrEqual(lots);
