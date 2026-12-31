@@ -81,3 +81,6 @@ server/messages.json.verrou
 # Caches de la CI (compilation, gems)
 .ccache/
 vendor/bundle/
+
+# Le projet du pincement, écrit par XcodeGen à chaque essai.
+tools/pincer-simulateur/*.xcodeproj

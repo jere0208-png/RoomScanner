@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       parcours:
-        description: "Un ou plusieurs parcours, en clair (ex. 02_plan_exemple,06_visite_rendus). Vide : tous."
+        description: "Un ou plusieurs parcours, en clair (ex. 02_plan_exemple,06_visite_rendus,zoom). Vide : tous."
         required: false
         default: ""
   pull_request:
@@ -135,6 +135,12 @@ jobs:
           xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
           echo "App installée : $APP_ID"
 
+      - name: Préparer le pincement (XcodeGen)
+        continue-on-error: true
+        run: |
+          which xcodegen || brew install xcodegen
+          cd tools/pincer-simulateur && xcodegen generate
+
       - name: Installer Maestro
         run: |
           curl -fsSL "https://get.maestro.mobile.dev" | bash
@@ -180,17 +186,35 @@ jobs:
               echo "::endgroup::"
             done
           }
+          # Un vrai pincement sur le nom d'une pièce : Maestro ne sait pas pincer.
+          zoomer() {
+            parcourir "$1" .maestro/zoom/plan.yaml
+            echo "::group::$1 — zoom"
+            if TEST_RUNNER_APP_ID="$APP_ID" TEST_RUNNER_THEME="$1" TEST_RUNNER_DOSSIER="$PWD/captures/brut" \
+              xcodebuild test -project tools/pincer-simulateur/Pincer.xcodeproj -scheme Pincer \
+                -destination "id=$SIM_UDID" -derivedDataPath /tmp/pincer CODE_SIGNING_ALLOWED=NO; then
+              echo "| $1 | zoom : le nom reste net | ok |" >> captures/bilan.md
+            else
+              echo "| $1 | zoom : le nom reste net | **échec** |" >> captures/bilan.md
+              ECHECS=$((ECHECS + 1))
+            fi
+            echo "::endgroup::"
+          }
           # À la main, sur une branche : un seul parcours, pour juger un rendu sans tout attendre.
           SEUL="${{ inputs.parcours }}"
           # Plusieurs, séparés par une virgule : un seul Mac, une seule compilation.
           if [[ "$SEUL" =~ ^[a-z0-9_]+(,[a-z0-9_]+)*$ ]]; then
-            for P in ${SEUL//,/ }; do parcourir clair ".maestro/$P.yaml"; done
+            for P in ${SEUL//,/ }; do
+              if [ "$P" = zoom ]; then zoomer clair; else parcourir clair ".maestro/$P.yaml"; fi
+            done
             test "$ECHECS" -eq 0
             exit 0
           fi
           parcourir clair .maestro/0*.yaml
+          zoomer clair
           xcrun simctl ui "$SIM_UDID" appearance dark
           parcourir sombre $(ls .maestro/0*.yaml | grep -v 01_premier_lancement | grep -v 06_visite_rendus)
+          zoomer sombre
           xcrun simctl ui "$SIM_UDID" appearance light || true
           echo "Parcours en échec : $ECHECS"
           test "$ECHECS" -eq 0
