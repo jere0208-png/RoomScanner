@@ -60,7 +60,7 @@ const LOTS = {
     ['393', 'p52', { scan: 't2' }, [...SCAN, 'Retour', 2500, ['p52'], 'Mes plans', 1500, ['p53'], async (t) => { const b = await t.page.getByLabel(/^Options de /).first().boundingBox(); await t.taper(b.x + b.width / 2, b.y + b.height / 2, 1200); }, ['p54']]],
     ['393', 'p55', {}, ['Mes plans', 1500, ['p55']]],
     ['393', 'p56', { sansPro: true }, ['Mon compte', 1500, ['p56'], async (t) => { await t.glisser(196, 700, 196, 250); await t.attendre(1200); }, ['p57'], async (t) => { await t.glisser(196, 700, 196, 250); await t.attendre(1200); }, ['p58']]],
-    ['393', 'p59', { sansPro: true }, ['Mon compte', 1500, 'Aide et avis', 1500, ['p59']]],
+    ['393', 'p59', { sansPro: true }, ['Mon compte', 1500, 'Poser une question', 1500, ['p59']]],
   ],
 };
 (async () => { for (const [reglages, nom, { sansPro, ...o }, pas] of LOTS[quoi]) for (const r of reglages.split(' ')) {
