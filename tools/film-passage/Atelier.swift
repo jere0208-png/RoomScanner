@@ -87,6 +87,12 @@ private final class Doigt: UIGestureRecognizer {
     JournalDuPassage.partage.noter(String(format: "doigt %@ %.0f %.0f", quoi, p.x, p.y), a: t)
   }
   override func touchesBegan(_ d: Set<UITouch>, with e: UIEvent) { noter("pose", d) }
-  override func touchesEnded(_ d: Set<UITouch>, with e: UIEvent) { noter("leve", d) }
-  override func touchesCancelled(_ d: Set<UITouch>, with e: UIEvent) { noter("leve", d) }
+  override func touchesEnded(_ d: Set<UITouch>, with e: UIEvent) { finir(d, e) }
+  override func touchesCancelled(_ d: Set<UITouch>, with e: UIEvent) { finir(d, e) }
+  /// Un geste qui ne conclut jamais retient tous les autres : l'app ne recevait plus aucun doigt.
+  private func finir(_ d: Set<UITouch>, _ e: UIEvent) {
+    noter("leve", d)
+    let reste = e.allTouches?.contains { $0.phase != .ended && $0.phase != .cancelled } ?? false
+    if !reste { state = .failed }
+  }
 }
