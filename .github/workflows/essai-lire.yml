@@ -1,0 +1,27 @@
+# ESSAI SEULEMENT, jamais fusionné : le lecteur des radiateurs sur des pièces synthétiques déjà filmées ; le tableau, en texte.
+name: Essai radiateurs, lecture
+on: { push: { branches: [essai/radiateurs-lire] } }
+concurrency: { group: essai-radiateurs-lire, cancel-in-progress: true }
+permissions: { contents: write, actions: read }
+jobs:
+  lire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: |
+          mkdir -p films vues
+          for run in $(cat tools/essai-radiateurs/films.txt); do
+            mkdir -p films/$run; gh run download $run -R $GITHUB_REPOSITORY -p 'films-*' -D films/$run || true
+            mkdir -p plat/$run; find films/$run -name '*.gz' -exec mv {} plat/$run/ \;
+            { echo "== $run"; node tools/essai-radiateurs/lire.js plat/$run faux; } >> vues/tableau.txt 2>&1 || true
+          done
+          tail -50 vues/tableau.txt
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: |
+          cd vues && git init -q -b vues && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -q -m "Lecture ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" vues:essai/radiateurs-vues
