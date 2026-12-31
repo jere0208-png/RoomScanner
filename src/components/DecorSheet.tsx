@@ -683,11 +683,23 @@ export function DecorSheet({
   */
   /*
     CINQ TUILES : chacune a la place de son mot. À parts égales, « Ambiance » se
-    coupait quand « Sol » avait de l'air. En grands caractères, la valeur s'en
-    va — le rond la montre déjà — et le nom reste entier.
+    coupait quand « Sol » avait de l'air. En grands caractères, la valeur
+    descend sous le titre du nuancier, et le nom reste entier.
   */
   const grandTexte = fontScale > 1.15;
   const place = (nom: string) => ({ flexGrow: (grandTexte ? PLACE_EN_GRAND : PLACE_DU_MOT)[nom] ?? 1 });
+  const titre = (mot: string, pris: string | undefined) => (
+    <View style={s.titreEtPris}>
+      <Text style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+        {nbsp(mot)}
+      </Text>
+      {grandTexte && pris ? (
+        <Text style={s.prisEnGrand} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          {pris}
+        </Text>
+      ) : null}
+    </View>
+  );
   const tuile = (cle: Onglet, nom: string, valeur: string, visuel: React.ReactNode) => {
     const pris = onglet === cle;
     return (
@@ -1002,9 +1014,7 @@ export function DecorSheet({
               <>
                 <View style={s.ligneTitre}>
                   {/* La couleur prise se lit sur la tuile et sur sa coche ; une teinte libre n'a que son numéro. */}
-                  <Text style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                    {nbsp(`Couleur des murs${estCouleurLibre(piece.peinture) ? ` : ${piece.peinture}` : ''}`)}
-                  </Text>
+                  {titre(`Couleur des murs${estCouleurLibre(piece.peinture) ? ` : ${piece.peinture}` : ''}`, peinture?.nom)}
                   {libre === 'murs' ? null : portee()}
                 </View>
                 {nuancier(
@@ -1032,9 +1042,7 @@ export function DecorSheet({
             {piece && onglet === 'sol' && (
               <>
                 <View style={s.ligneTitre}>
-                  <Text style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                    {nbsp(`Matière du sol${solLibre ? ` : ${solLibre}` : ''}`)}
-                  </Text>
+                  {titre(`Matière du sol${solLibre ? ` : ${solLibre}` : ''}`, sol?.nom)}
                   {libre === 'sol' ? null : portee()}
                 </View>
                 {nuancier(
@@ -1311,6 +1319,8 @@ const getStyles = themedStyles((c: Palette) =>
       marginBottom: 10,
     },
     sectionEnLigne: { marginTop: 0, marginBottom: 0 },
+    titreEtPris: { flexShrink: 1 },
+    prisEnGrand: { color: c.ink, fontSize: 13, fontWeight: '600' },
     portee: {
       flexShrink: 0,
       height: 30,
