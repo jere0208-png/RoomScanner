@@ -459,3 +459,8 @@ Le blanc des menuiseries, 31/12 (`tour7/menuiseries`). Façade blanche chez le p
 Et l'ombre de l'angle du sol montait jusqu'au plafond : un panneau n'avait de sommets qu'à ses deux bouts. Un rang à 30 cm de chacun ; la leçon vaut pour toute grande surface plane posée en « meuble ».
 Le Swift fait les mêmes sommes, à la lecture ; aucune capture de l'iPhone ne le prouve encore : `clair-60-visite` est prise avant que la 3D ne s'affiche. À corriger dans les captures.
 La pièce derrière la double porte s'appelle « Dressing ». Placard à portes battantes : « Coulisse » dans la barre. Une ouverture choisie restait bleue après « Terminer ».
+
+Réalisme de la 3D, 31/12 (`tour8/realisme`). Écrit sans rien exécuter (une mesure de fluidité tournait) : ni épreuve, ni contrôle des types, ni image. À faire avant toute réunion.
+Vignettes : la lumière tournait le dos aux façades (58 % de leur teinte, 86 maintenant) ; en thème sombre seulement, les noirs remontent. Points gris près des fenêtres : une arête longue du trumeau contre trois courtes à côté ; le trumeau se coud aux coins des baies, 8 triangles par fenêtre, 4 par porte. Baignoire et lavabo d'une seule peau ; baignoire îlot sans carreaux au mur.
+Triangles comptés à la main : baignoire 370 → 344, lavabo 534 → 502, meuble bas de 1,20 m 468 → 334, évier 896 → 618, armoire 312 → 222, chaise 346 → 294, fauteuil de bureau 708 → 680. Aucune matière de plus.
+Goût à confirmer sur image : poignées étrier plates au lieu des barres rondes ; dossier de chaise de 19 cm, sans traverses basses.
