@@ -1,3 +1,5 @@
+import { Settings } from 'react-native';
+import { grandLogement } from '../data/grandEssai';
 import { NOM_EXEMPLE, appartementExemple } from '../data/exemple';
 import { aDeuxVantaux, bat, champsDuModele, estRond, ficheDe, glisse as coulisse, modeleDe, placeDuPanneau, type CleModele } from '../geometry/modelesOuvertures';
 import { battantsDesPortes, meublesQuiBloquent, seuilDeLaBaie, zonesDesBattants } from '../geometry/passage';
@@ -15909,6 +15911,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     ouvrirExemple: () => {
       get().reset();
+      if (Settings.get('grand')) {
+        get().finalize(grandLogement() as never);
+        set({ screen: 'result', scanName: NOM_EXEMPLE, resultOrigin: 'scan', currentSaveId: null });
+        return;
+      }
       const ex = appartementExemple();
       set({
         planVierge: false,

@@ -10,7 +10,7 @@ set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
 SORTIE="$1"; shift
 SCENES=("$@")
-[ ${#SCENES[@]} -gt 0 ] || SCENES=(repos froid zoom tournee contrordre repos:sombre)
+[ ${#SCENES[@]} -gt 0 ] || SCENES=(repos froid zoom tournee contrordre repos:sombre repos:calme repos:grand tournee:sombre)
 mkdir -p "$SORTIE"; SORTIE="$(cd "$SORTIE" && pwd)"
 T="$(mktemp -d)"
 
@@ -35,7 +35,7 @@ for SCENE in "${SCENES[@]}"; do
   xcrun simctl uninstall "$SIM_UDID" "$APP_ID"
   xcrun simctl install "$SIM_UDID" "$APP_PATH"
   xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
-  xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES
+  xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES $([ "$OPTION" = grand ] && echo "-grand YES")
 
   # Deux chances : le pilote d'un simulateur à froid rate parfois son départ.
   for ESSAI in 1 2; do
