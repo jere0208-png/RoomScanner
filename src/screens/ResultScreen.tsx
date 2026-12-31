@@ -8318,7 +8318,7 @@ export function ResultScreen() {
                           haptic(n > 0 ? 'succes' : 'leger');
                           astuce(
                             n > 0
-                              ? `${n} mur${n > 1 ? 's' : ''} ${n > 1 ? 'ont' : 'a'} reçu une nature devinée — touchez-en un pour corriger.`
+                              ? `Nature devinée sur ${pluriel(n, 'mur', 'murs')}. Pour corriger : touchez-en un.`
                               : 'Rien à deviner : épaisseurs inconnues, ou natures déjà choisies.',
                             n > 0 ? { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } } : undefined,
                           );
