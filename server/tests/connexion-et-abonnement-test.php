@@ -66,6 +66,17 @@ deposer($db, 'a', ['preuve' => "bonne:T1:$long"]);
 deposer($db, 'a', ['preuve' => "remboursee:T1:$long"]);
 attendre('un remboursement ne retire pas un code', ligne($db, 'a')['pro'] === 'code');
 
+// ---- 4. Une vraie erreur de la base ne passe pas pour un croisement.
+$db = base();
+$db->b->exec('DROP TABLE plans');
+$db->b->exec('CREATE TABLE plans (identifiant TEXT, scan TEXT, nom TEXT CHECK (length(nom) < 10), contenu TEXT, maj INT, PRIMARY KEY (identifiant, scan))');
+$dit = null;
+try {
+  $dit = deposer($db, 'a', ['nom' => 'un nom bien trop long', 'depart' => 0]);
+} catch (\Throwable $e) {
+}
+attendre('une ligne que la base refuse se dit en erreur, pas « changé entre-temps »', $dit === null);
+
 // ---- 6. Le journal ne cite pas MySQL.
 if (!class_exists('\mysqli_sql_exception')) {
   eval('class mysqli_sql_exception extends RuntimeException {}');
