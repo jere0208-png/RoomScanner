@@ -2224,6 +2224,7 @@ export function resetPersistCache() {
   fileDesSuppressions = null;
   rejouEnCours = null;
   monteeEnCours = null;
+  filetEnPanne = false;
 }
 
 /**
@@ -2718,6 +2719,17 @@ let persistTimer: ReturnType<typeof setTimeout> | null = null;
  */
 export type PanneEcriture = { quand: number; message: string } | null;
 let signalerPanne: (p: PanneEcriture) => void = () => {};
+/**
+ * LE FILET QUI NE S'ÉCRIT PAS SE DIT, UNE FOIS — lecture « robustesse » : en
+ * mode Électricité rien ne s'enregistre tout seul, le filet est donc seul à
+ * garder le travail, et son échec se taisait. Vrai tant que la panne déjà
+ * dite dure : il réessaie toutes les trente secondes, le message non.
+ */
+let filetEnPanne = false;
+function direQueLeFiletRate() {
+  if (!filetEnPanne) signalerPanne({ quand: Date.now(), message: 'Vos derniers changements n’ont pas pu être gardés' });
+  filetEnPanne = true;
+}
 
 /**
  * TOUTES LES TRENTE SECONDES, PAS PLUS SOUVENT.
@@ -4777,6 +4789,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   // Le pont entre l'écriture différée — qui vit hors du store — et l'état que
   // l'écran observe. Une seule alerte par incident : voir `persistSoon`.
   signalerPanne = (p) => {
+    // Un plan refusé par le disque vient de le dire : le filet n'a pas à le redire.
+    filetEnPanne = true;
     if (p && get().panne) return;
     set({ panne: p });
   };
@@ -14793,9 +14807,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (vu === choixEcrit) return;
         choixEcrit = vu;
         set({ choixGarde: brouillon });
-        AsyncStorage.setItem(CHOIX_KEY, JSON.stringify(brouillon)).catch(() => {
-          choixEcrit = '';
-        });
+        AsyncStorage.setItem(CHOIX_KEY, JSON.stringify(brouillon)).then(
+          () => {
+            filetEnPanne = false;
+          },
+          () => {
+            choixEcrit = '';
+            direQueLeFiletRate();
+          },
+        );
         // Le filet ordinaire, écrit pendant l'assemblage, porte le même relevé :
         // repris, il s'enregistrerait par-dessus l'ancien.
         draftEcrit = '';
@@ -14807,11 +14827,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const empreinte = JSON.stringify({ ...brouillon, at: 0 });
       if (empreinte === draftEcrit) return;
       draftEcrit = empreinte;
-      AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(brouillon)).catch(() => {
-        // Un brouillon perdu ne se signale pas : c'est un filet, et
-        // l'alerte du disque plein est déjà portée par l'enregistrement.
-        draftEcrit = '';
-      });
+      AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(brouillon)).then(
+        () => {
+          filetEnPanne = false;
+        },
+        () => {
+          draftEcrit = '';
+          direQueLeFiletRate();
+        },
+      );
     },
 
     reprendreBrouillon: () => {
