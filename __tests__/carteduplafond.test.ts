@@ -80,6 +80,17 @@ describe('ce que le plan en fait, sans maillage', () => {
     expect(finir({ ...r.brut, volume: undefined }).plafond).toBeFalsy();
   });
 
+  it('un plafond à deux hauteurs n’est pas un rampant', () => {
+    const h = hasard(5004);
+    const s = SCENES_DU_LOGEMENT.fauxPlafond(h, 0);
+    const b = s.piece.pleins[0];
+    b.y[0] = s.piece.H - 0.35;
+    const { plafond } = finir(relever(s, h, 'survol').brut);
+    expect(plafond?.rampant).toBe(false);
+    expect(Math.abs(plafond!.hMin - b.y[0])).toBeLessThan(0.05);
+    expect(Math.abs(plafond!.hMax - s.piece.H)).toBeLessThan(0.05);
+  });
+
   const pieges: Record<string, (p: Piece) => void> = {
     'une cantonnière rigide': (p) => { const [a, b] = p.creux[0].u; p.pleins.push({ x: [a - 0.25, b + 0.25], y: [p.H - 0.24, p.H - 0.02], z: [0.13, 0.15] }); },
     'des meubles hauts de cuisine jusqu’au plafond': (p) => { p.pleins.push({ x: [0, p.L], y: [1.6, p.H - 0.02], z: [p.P - 0.35, p.P] }, { x: [0, p.L], y: [0, 0.9], z: [p.P - 0.6, p.P] }); },

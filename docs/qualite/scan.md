@@ -278,7 +278,8 @@ La carte (carreaux de 25 cm) ne venait que du maillage d'ARKit, et aucun relevé
 - Le plus haut de chaque colonne de 5 cm : une table ne cache pas le plafond.
 - Sous 1,90 m, un carreau ne compte que si l'on y descend de proche en proche : un rampant, pas une étagère.
 - Ce qui est sous un meuble déclaré ne compte pas. Une île de moins d'un mètre carré, loin des murs, non plus : un lustre.
-- Un mur dont le haut a été lu de près et refusé (cantonnière, meuble, trop flou) ne reçoit aucun caisson de la carte.
+- Elle ne pose AUCUN caisson. Essayé : 31 retombées sur 40 avec comme sans elle, et 5 cantonnières sur 30 prises pour des caissons derrière des rideaux.
+- Deux hauteurs ne font pas un rampant : si presque la moitié des carreaux bas ont la même, c'est une retombée ou un faux plafond.
 
 CE QU'ELLE NE DONNE PAS ENCORE : le faux plafond partiel et la poutre en travers y sont visibles, aucun lecteur ne les dessine. Rien n'est mesuré sur iPhone.
 

@@ -193,11 +193,21 @@ export function plafondDeLaPiece(
     hMax: arrondi(hMax),
     hMoy: arrondi(hMoy),
     couverture: arrondi(couverture),
-    rampant: assezVu && hMax - hMin >= ECART_RAMPANT,
+    rampant: assezVu && hMax - hMin >= ECART_RAMPANT && !(hMin >= HAUTEUR_HABITABLE && aDeuxHauteurs(tries, hMax)),
     surfaceHabitable: assezVu ? arrondi(surface * debout) : null,
     solAuReleve: arrondi(surface),
     ...(estimes.length > 0 ? { estime: arrondi(Math.min(1, (estimes.length * pas * pas) / surface)) } : {}),
   };
+}
+
+/**
+ * DEUX HAUTEURS, PAS UNE PENTE : sous le plafond, presque la moitié des carreaux
+ * ont la même. Une retombée, un faux plafond partiel. Un rampant, lui, les étale :
+ * de 25 cm en 25 cm, il descend de quinze au moins.
+ */
+function aDeuxHauteurs(tries: readonly number[], hMax: number): boolean {
+  const bas = tries.filter((h) => h < hMax - 0.1);
+  return bas.some((h) => bas.filter((x) => Math.abs(x - h) <= 0.04).length >= bas.length * 0.45);
 }
 
 /** L'aire d'un polygone (m²). */

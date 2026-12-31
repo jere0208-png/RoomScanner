@@ -41,7 +41,7 @@ import {
   estUnCaisson,
   objetCaisson,
 } from '../geometry/caisson';
-import { baiesSousUnVolume, mursAuPlafond, mursRefuses, volumesPoses } from '../geometry/hautDesMurs';
+import { baiesSousUnVolume, mursAuPlafond, volumesPoses } from '../geometry/hautDesMurs';
 
 export type { TableauExistant };
 import {
@@ -444,16 +444,12 @@ function caissonsDuScan(
     const piece = pieces.find((p) => p.outline.length >= 3 && pointInPolygon(ici, p.outline)) ?? pieces.find((p) => p.murs.some((w) => w.id === v.mur.id));
     poser(piece ? { ...o, roomId: piece.roomId } : o, piece?.roomId);
   });
-  const volume = carteDuPlafondDe(r);
+  // La carte du MAILLAGE seulement : celle de la profondeur n'ajoute rien aux volumes lus ci-dessus, et à 25 cm près une cantonnière passe pour un caisson.
+  const volume = r.maillage?.volume;
   if (!volume) return { objets, emprises };
-  const refuses = mursRefuses(r.hautsDesMurs, murs, versLeBrut);
   for (const piece of pieces) {
-    // Un mur dont le haut a été lu de près, et refusé (cantonnière, meuble, trop flou), ne se rattrape pas à 25 cm près.
-    const ouverts = piece.murs.filter((w) => !refuses.has(w.id));
-    const trouves = caissonsDuVolume(volume, piece.outline, ouverts, versLeBrut);
+    const trouves = caissonsDuVolume(volume, piece.outline, piece.murs, versLeBrut);
     trouves.forEach((c, k) => {
-      // Lue dans la seule profondeur, la carte ne sait pas nommer : 65 cm sous le plafond, c'est un meuble haut.
-      if (volume.profondeur && c.retombee > 0.65) return;
       const w = piece.murs.find((m) => m.id === c.wallId);
       if (w) poser(objetCaisson(w, c, sol, `caisson-${marque}-${piece.roomId}-${k}`, piece.roomId), piece.roomId);
     });

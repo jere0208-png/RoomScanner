@@ -325,16 +325,6 @@ function placeSur(w: WallSeg, h: HautDeMur, brut: (p: Pt) => Pt, loin: number): 
   return { t0: tm - h.longueur / 2, t1: tm + h.longueur / 2, d, meme: cos > 0, sens: cote > 0 ? 1 : -1 };
 }
 
-/** Les murs au haut desquels quelque chose pend, lu de près, et qui n'est pas un coffre sûr : la carte n'y pose rien non plus. */
-export function mursRefuses(hauts: readonly HautDeMur[] | undefined, murs: readonly WallSeg[], brut: (p: Pt) => Pt): Set<string> {
-  const out = new Set<string>();
-  for (const h of hauts ?? []) {
-    if (h.coffre || !h.raison) continue;
-    for (const w of murs) if (w.id === h.mur || placeSur(w, h, brut, 0.25)) out.add(w.id);
-  }
-  return out;
-}
-
 /** Le plafond vu devant ce mur, dans la carte du maillage : sa hauteur s'il est plat, `pente` sinon, `null` si l'on n'en sait rien. */
 function dansLaCarte(w: WallSeg, v: VolumeReleve): number | 'pente' | null {
   const L = long(w);
