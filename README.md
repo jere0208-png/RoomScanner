@@ -1234,7 +1234,7 @@ serait le pire moment pour l'apprendre. Le premier plan gratuit est COMPLET
 convaincu.
 
 La page Pro porte un champ **code promo** :
-les codes du patron (CARIDI12) déverrouillent localement, à 100 %. **Le Pro
+les codes du patron (par exemple `VOTRE-CODE`) déverrouillent localement, à 100 %. **Le Pro
 s'écrit AUSSI dans le trousseau, mais il appartient à SON COMPTE** — sans
 le trousseau, le code promo s'évaporait à la réinstallation ; sans le
 rattachement au compte, un compte neuf entrait « Pro directement » en
@@ -1432,7 +1432,7 @@ le prix barré de la carte dit déjà tout.
 **Une remise n'est pas un déverrouillage.** FIRST20 baisse le prix (3,92 €
 au lieu de 4,90 €, l'ancien prix reste barré à côté — une remise sans
 référence n'est qu'un prix comme un autre) et la page Pro reste ouverte ;
-CARIDI12, lui, continue d'ouvrir à 100 %. La table `codes_promo` porte déjà
+un code interne (`VOTRE-CODE`), lui, continue d'ouvrir à 100 %. La table `codes_promo` porte déjà
 les pourcentages (`pour_cent`) : FIRST20 y est semé à 20. Et la remise
 survit au redémarrage — un −20 % accepté puis perdu au relancement serait
 vécu comme une promesse reprise.
@@ -14154,7 +14154,7 @@ acheter. Quatre défauts sur l'abonnement, dont deux graves :
 | Défaut | Pourquoi c'est grave | Ce qui le remplace |
 |---|---|---|
 | Le « −20 % » de bienvenue s'affichait, mais l'achat se faisait au **plein tarif** (aucune offre Apple attachée) | l'utilisateur voyait un prix et en payait un autre : refus quasi certain, et un vrai tort au client | une **offre de lancement Apple**, lue à l'App Store avec l'éligibilité de l'utilisateur ; le popup « Surprise ! » et le prix barré n'apparaissent que si elle existe et s'applique — et c'est l'App Store qui l'applique au paiement |
-| « CARIDI12 » **donnait le Pro sans passer par l'App Store** | interdit par la règle 3.1.1 | « J'ai un code » ouvre **la feuille d'Apple** des codes d'offre (`AppStore.presentOfferCodeRedeemSheet`) ; l'abonnement accordé arrive par l'App Store |
+| Un code interne **donnait le Pro sans passer par l'App Store** | interdit par la règle 3.1.1 | « J'ai un code » ouvre **la feuille d'Apple** des codes d'offre (`AppStore.presentOfferCodeRedeemSheet`) ; l'abonnement accordé arrive par l'App Store |
 | Les prix étaient **écrits en dur** (« 4,90 € ») | faux sur un App Store étranger, faux dès qu'on change le tarif | les prix sont **lus à l'App Store** (`Product.displayPrice`), dans la bonne monnaie ; les prix de référence ne tiennent lieu que s'il ne répond pas — et la feuille d'achat d'Apple dit toujours le vrai |
 | La page Pro ne disait **ni le renouvellement automatique, ni comment résilier**, et n'avait **ni conditions ni confidentialité** | règle 3.1.2, cause de refus classique | les mentions en toutes lettres (nom, durée, prix, renouvellement, résiliation 24 h avant) et les deux liens : conditions d'utilisation (contrat standard d'Apple) et confidentialité |
 
@@ -14173,7 +14173,7 @@ Et deux défauts de fonctionnement :
 Ce qui reste à régler dans App Store Connect est listé dans
 [`docs/fiche-app-store.md`](docs/fiche-app-store.md) (« À régler AVANT la
 soumission ») : l'offre de lancement, un code d'offre pour remplacer
-CARIDI12, l'URL publique de la politique de confidentialité, et les
+le code interne, l'URL publique de la politique de confidentialité, et les
 étiquettes de confidentialité — qui doivent déclarer les plans déposés sur
 le serveur quand on est connecté.
 
