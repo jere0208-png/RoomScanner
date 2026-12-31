@@ -6723,6 +6723,15 @@ function mursOuverts(walls: WallSeg[], openings: WallSeg[]): Set<string> {
   return out;
 }
 
+/** Trop petit pour un placard : une gaine, un poteau (80 cm, un quart de m²), le vide d'un doublage (20 cm de fond). */
+function tailleDeGaine(contour: Pt[]): boolean {
+  const theta = planFrameAngle(contour.map((a, i) => ({ type: 'wall', a, b: contour[(i + 1) % contour.length] }) as WallSeg));
+  const [c, s] = [Math.cos(theta), Math.sin(theta)];
+  const etendue = (d: (p: Pt) => number) => Math.max(...contour.map(d)) - Math.min(...contour.map(d));
+  const [l, m] = [etendue((p) => p.x * c + p.z * s), etendue((p) => p.z * c - p.x * s)];
+  return Math.min(l, m) <= 0.2 || (Math.max(l, m) <= 0.8 && l * m <= 0.25);
+}
+
 /**
  * LES RECOINS TECHNIQUES — à pocher en noir, pas à nommer.
  *
@@ -6779,13 +6788,15 @@ export function massifsTechniques(
   /*
     LA PIÈCE EST LA PLUS GRANDE FACE DE SES MURS — le vide derrière un poteau
     adossé à une cloison n'est bordé, lui aussi, que des murs de la pièce : il
-    restait blanc, comme un placard fantôme.
+    restait blanc, comme un placard fantôme. Un vrai placard dont le scan a
+    raté la porte a la même forme, en plus grand : celui-là reste clair.
   */
   const faces = facesFermees(propres);
   const pieces = new Set(
     listes.flatMap((liste) => {
       const siennes = faces.filter((f) => f.wallIds.every((id) => liste.has(id) || liste.has(id.split('#')[0])));
-      return siennes.length ? [siennes.reduce((m, f) => (f.area > m.area ? f : m))] : [];
+      const piece = siennes.reduce((m, f) => (f.area > m.area ? f : m), siennes[0]);
+      return siennes.filter((f) => f === piece || !tailleDeGaine(f.outline));
     }),
   );
   return faces
