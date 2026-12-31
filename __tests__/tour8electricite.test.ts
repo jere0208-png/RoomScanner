@@ -321,3 +321,21 @@ describe('8. la VMC a son circuit, un seul pour le logement', () => {
     expect(vmc([haut('dcl', 'r1', 1, 1)]).some((x) => x.label === 'VMC')).toBe(false);
   });
 });
+
+describe('9. la climatisation à part, la borne et son différentiel', () => {
+  it('une climatisation et une sortie sans nom ne partagent pas leur circuit', () => {
+    const clim = app('sortieCable', 'n1', 1, 2.2, { usage: 'CL' });
+    const autre = app('sortieCable', 'n1', 2, 0.3);
+    const c = circuits([clim, autre]);
+    expect(c.map((x) => [x.label, x.fixtureIds])).toEqual([
+      ['Climatisation — Séjour', [clim.id]],
+      ['Sorties de câble 1', [autre.id]],
+    ]);
+    expect(c[0].note).toMatch(/notice/);
+  });
+
+  it('la note de la borne dit type B, ou la détection 6 mA ; les autres circuits n’en parlent pas', () => {
+    const c = circuits([app('sortieCable', 'n1', 1, 1.2, { usage: 'VE' }), app('sortieCable', 'n1', 2, 0.3, { usage: 'CU' })]);
+    expect(c.map((x) => /type B.*6 mA/.test(x.note ?? ''))).toEqual([true, false]);
+  });
+});

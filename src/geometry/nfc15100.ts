@@ -2542,8 +2542,8 @@ export function planCircuits(
     LE SIGLE DÉCIDE DU CIRCUIT — revue « Mehdi » : la plaque (PL), le
     chauffe-eau (CU) et la borne de recharge (VE) partaient tous sur un seul
     « Sorties de câble » en 20 A / 2,5 mm², plaque comprise. Chacun a son
-    circuit dédié, à sa section ; le reste (climatisation, sortie sans
-    sigle) garde le circuit commun, et le chauffage a les siens.
+    circuit dédié, à sa section ; la sortie sans sigle garde le circuit
+    commun, et le chauffage a les siens.
   */
   const DEDIEES: Record<string, Omit<Circuit, 'id' | 'rooms' | 'fixtureIds' | 'points' | 'label'> & { nom: string }> = {
     PL: { nom: 'Cuisson', nature: 'cuisson', section: 6, breaker: 32, note: 'Circuit dédié à la plaque de cuisson.' },
@@ -2560,9 +2560,18 @@ export function planCircuits(
       nature: 'specialise',
       section: 10,
       breaker: 40,
-      note: 'Circuit dédié (7,4 kW), différentiel 30 mA type A ou F ; section à vérifier selon la longueur.',
+      // Le type A ou F seul ne voit pas une fuite en courant continu : la note le taisait.
+      note: 'Circuit dédié (7,4 kW). Différentiel 30 mA à elle seule : type B, ou type A ou F si la borne détecte 6 mA continu. Section selon la longueur.',
       differentielPropre: true,
       pleineCharge: true,
+    },
+    // Elle partageait le circuit commun des sorties sans nom.
+    CL: {
+      nom: 'Climatisation',
+      nature: 'specialise',
+      section: 2.5,
+      breaker: 20,
+      note: 'Circuit dédié. Calibre et section selon la notice de l’appareil.',
     },
   };
   for (const u of USAGES.filter((x) => GROS_APPAREILS.includes(x.sigle))) {
