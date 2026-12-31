@@ -5577,18 +5577,23 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // retard, il répondait « reçu » et gardait l'ancien.
     const maj = Math.max(save.updatedAt, ...[...essais, enLigne ?? -1].map((x) => x + 1));
     await noterMonte(qui, id, { maj: note?.maj ?? 0, ici: note?.ici ?? 0, essais: [...essais.slice(-19), maj] });
-    let depose = false;
+    let depose: Awaited<ReturnType<typeof deposerPlan>> = false;
     try {
       depose = await deposerPlan(qui, {
         scan: save.id,
         nom: save.name,
         maj,
         contenu: JSON.stringify({ ...save, retouche: undefined }),
+        depart: enLigne ?? 0,
       });
     } catch (e) {
       noterLEnvoi(id, false);
       throw e;
     }
+    // Un autre téléphone a écrit entre notre lecture et cet envoi. On oublie cet
+    // essai : l'autre a pu tirer la même date, et sa version passerait pour la
+    // nôtre. Le prochain retour dans l'app gardera les deux.
+    if (depose === 'croise') await noterMonte(qui, id, { maj: note?.maj ?? 0, ici: note?.ici ?? 0, essais });
     /*
       JETÉ PENDANT QU'IL MONTAIT : la demande de retrait a pu arriver au
       serveur avant lui. On la refait, sinon il reviendrait après une

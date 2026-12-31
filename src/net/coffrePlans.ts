@@ -71,12 +71,17 @@ async function api(
 /**
  * Dépose un plan sous le compte. Rend `false` sans rien dire quand le
  * serveur n'est pas joignable : c'est un filet, pas une condition.
+ *
+ * `depart` : la version en ligne qu'on vient de lire (0 : aucune). `'croise'` :
+ * un autre téléphone a écrit depuis, et le serveur a gardé la sienne. Un
+ * serveur d'avant ne connaît pas `ecrit` : son « ok » vaut écriture, comme avant.
  */
 export async function deposerPlan(
   qui: Identite,
-  plan: { scan: string; nom: string; maj: number; contenu: string },
-): Promise<boolean> {
+  plan: { scan: string; nom: string; maj: number; contenu: string; depart?: number },
+): Promise<boolean | 'croise'> {
   const r = await api('deposer', { ...qui, ...plan }, DELAI_DEPOT);
+  if (r?.ecrit === false) return 'croise';
   return r?.ok === true;
 }
 
