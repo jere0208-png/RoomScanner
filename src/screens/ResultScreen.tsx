@@ -3563,8 +3563,8 @@ export function ResultScreen() {
   const zonesHumides = useMemo(() => wetZones(objects, solDesMurs(walls)).length, [objects, walls]);
 
   const volumes = useMemo(
-    () => volumesDesAppareils(fige.walls, fige.rooms, fige.fixtures, fige.placement, fige.objects),
-    [fige.objects, fige.walls, fige.fixtures, fige.rooms, fige.placement],
+    () => volumesDesAppareils(fige.walls, fige.rooms, fige.fixtures, fige.placement, fige.objects, fige.ceiling),
+    [fige.objects, fige.walls, fige.fixtures, fige.ceiling, fige.rooms, fige.placement],
   );
 
   /**

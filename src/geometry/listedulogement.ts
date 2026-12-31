@@ -154,7 +154,7 @@ export function constatsDuLogement(tout: {
         x.fixtures,
         wallToRooms(entrees),
         placement,
-        volumesDesAppareils(x.walls, nommees, x.fixtures, placement, x.objects),
+        volumesDesAppareils(x.walls, nommees, x.fixtures, placement, x.objects, x.ceiling),
         plansDeTravailParMur(x.walls, nommees, x.objects),
         x.ceiling,
         { walls: x.walls, openings: x.openings },

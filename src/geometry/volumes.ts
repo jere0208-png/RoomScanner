@@ -15,9 +15,10 @@
  *   l'emprise de son volume 1 ;
  * - **volume 1** — au-dessus du volume 0, jusqu'à 2,25 m ; sans receveur, à
  *   1,20 m tout autour de la pomme et du raccord. Ni socle, ni
- *   commande ; éclairage TBTS ou IPX4 classe II, chauffe-eau admis sous
+ *   commande ; éclairage en TBTS 12 V seulement, chauffe-eau admis sous
  *   conditions ;
- * - **volume 2** — 60 cm autour du volume 1, jusqu'à 2,25 m. IPX4 exigé ;
+ * - **volume 2** — 60 cm autour du volume 1, jusqu'à 2,25 m. IPX4 exigé,
+ *   luminaire de classe II ;
  *   socle interdit sauf rasoir sur transformateur de séparation ;
  * - **hors volume** — l'appareillage ordinaire, à condition que la pièce
  *   soit protégée en 30 mA et raccordée à la liaison équipotentielle
@@ -245,6 +246,8 @@ export interface VolumeVerdict {
   allowed: boolean;
   /** Ce qu'il faut respecter quand c'est permis. */
   regle: string;
+  /** Le seul matériel admis, quand il tient en un mot : le constat le dit tout de suite. */
+  materiel?: string;
 }
 
 /*
@@ -254,14 +257,18 @@ export interface VolumeVerdict {
 */
 const SOCLE = /prise/i;
 /** Tout ce qui s'encastre dans une boîte, courant faible compris. */
-const APPAREILLAGE = /^(inter|va|poussoir|volet|thermostat|rj|tv|videophone|tableau)/;
-const LUMIERE = /^applique/;
+const APPAREILLAGE = /^(inter|va|poussoir|volet|thermostat|rj|tv|videophone|tableau|detecteur)/;
+const LUMIERE = /^(applique|spot|led|dcl)/;
 
 export function volumeVerdict(
   kind: string,
   volume: Volume,
 ): VolumeVerdict {
   if (volume === 0) {
+    // Le spot de sol d'une douche existe, en très basse tension.
+    if (kind === 'spotSol') {
+      return { volume, allowed: true, materiel: 'TBTS 12 V, IPX7', regle: 'Volume 0 : TBTS 12 V et IPX7, transformateur hors des volumes.' };
+    }
     return {
       volume,
       allowed: false,
@@ -290,14 +297,14 @@ export function volumeVerdict(
     };
   }
   if (LUMIERE.test(kind)) {
-    return {
-      volume,
-      allowed: true,
-      regle:
-        volume === 1
-          ? 'Volume 1 : luminaire TBTS 12 V, ou IPX4 classe II.'
-          : 'Volume 2 : luminaire IPX4, classe II.',
-    };
+    if (volume === 2) return { volume, allowed: true, regle: 'Volume 2 : luminaire IPX4, classe II.' };
+    /*
+      EN VOLUME 1, LA CLASSE II NE SUFFIT PAS : seule la très basse tension y
+      éclaire. Un DCL est une boîte en 230 V : il n'a pas de version admise.
+    */
+    return kind === 'dcl'
+      ? { volume, allowed: false, regle: 'Volume 1 : pas de boîte DCL en 230 V. Déplacez-la, ou posez un spot TBTS 12 V.' }
+      : { volume, allowed: true, materiel: 'TBTS 12 V seulement', regle: 'Volume 1 : luminaire TBTS 12 V seulement, transformateur hors des volumes. La classe II ne suffit pas.' };
   }
   return {
     volume,

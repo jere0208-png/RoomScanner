@@ -40,7 +40,7 @@ import {
   facePoint,
   wallFace,
 } from './electrical';
-import { roomOf, roomParts, solDesMurs, wallQuadsOf, type Pt, type WallSeg } from './floorplan';
+import { hauteurDeLaPiece, roomOf, roomParts, solDesMurs, wallQuadsOf, type Pt, type WallSeg } from './floorplan';
 import {
   FIXTURES,
   postsOf,
@@ -856,6 +856,8 @@ export interface RoomInput {
   wallIds: string[];
   /** Contour au sol : c'est lui qui dit dans quelle pièce tombe un appareil. */
   outline?: Pt[];
+  /** Son plafond, quand il est plus bas que ses murs (faux plafond). */
+  hauteur?: number;
   /** Une plaque, un évier ou un plan de travail y est posé (`equipeeEnCuisine`). */
   equipeeCuisine?: boolean;
   /** Une baignoire ou une douche y est relevée : ses volumes se vérifient (`avecEauRelevee`). */
@@ -1049,6 +1051,8 @@ export function volumesDesAppareils(
   fixtures: Fixture[],
   placement: Map<string, string>,
   objects: readonly (Parameters<typeof wetZones>[0][number] & { roomId?: string })[],
+  /** Le plafond : sous 2,25 m, un spot au-dessus de la douche est en volume 1. */
+  ceiling: readonly CeilingFixture[] = [],
 ): Map<string, VolumeVerdict> {
   const sol = solDesMurs(walls);
   const out = new Map<string, VolumeVerdict>();
@@ -1069,6 +1073,18 @@ export function volumesDesAppareils(
     const p = facePoint(face, faceX(face, f.along), 0.05);
     const v = volumeAt({ x: p.x, z: p.z }, f.height, zones);
     if (v !== null) out.set(f.id, jugement(f.kind, v, zones));
+  }
+  for (const c of ceiling) {
+    const zones = zonesDe.get(c.roomId) ?? [];
+    const part = parts.find((p) => p.roomId === c.roomId);
+    // La bouche de VMC n'est pas électrique : le moteur est ailleurs.
+    if (zones.length === 0 || !part || c.kind === 'vmc') continue;
+    const h = c.kind === 'spotSol' ? 0 : hauteurDeLaPiece(part);
+    // Un ruban se juge à son point le plus exposé.
+    const v = (c.trace?.length ? c.trace : [c.at])
+      .map((p) => volumeAt(p, h, zones))
+      .reduce((a, b) => (a === null || (b !== null && b < a) ? b : a), null);
+    if (v !== null) out.set(c.id, jugement(c.kind, v, zones));
   }
   return out;
 }
@@ -1600,18 +1616,23 @@ export function checkElectrical(
 
   // ----------------------------------------------- volumes de salle d'eau
   if (volumes && volumes.size > 0) {
-    for (const f of fixtures) {
+    const auPlafond = new Set<string>();
+    for (const f of [
+      ...fixtures.map((x) => ({ id: x.id, roomId: roomOfFixture(x), label: FIXTURES[x.kind].label, mural: true })),
+      ...ceiling.map((x) => ({ id: x.id, roomId: x.roomId as string | undefined, label: CEILINGS[x.kind].label, mural: false })),
+    ]) {
       const v = volumes.get(f.id);
       if (!v) continue;
-      const spec = FIXTURES[f.kind];
+      const message = `${f.label} en volume ${v.volume} : ${v.allowed ? v.materiel ?? 'matériel imposé' : 'interdit'}`;
+      // Six spots au-dessus de la douche, c'est une seule remarque.
+      if (!f.mural && auPlafond.has(`${f.roomId}|${message}`)) continue;
+      if (!f.mural) auPlafond.add(`${f.roomId}|${message}`);
       out.push({
         code: 'volumes',
-        roomId: roomOfFixture(f),
-        fixtureId: f.id,
+        roomId: f.roomId,
+        ...(f.mural ? { fixtureId: f.id } : {}),
         severity: v.allowed ? 'info' : 'alerte',
-        message: v.allowed
-          ? `${spec.label} en volume ${v.volume} : matériel imposé`
-          : `${spec.label} en volume ${v.volume} : interdit`,
+        message,
         regle: v.regle,
       });
     }
@@ -1785,6 +1806,7 @@ export function roomInputsOf(
     roomId: string;
     surface: { area: number; pts: Pt[] } | null;
     walls: { id: string }[];
+    hauteur?: number;
   }[],
   /** Les meubles, quand on les a : ils disent quelle pièce est équipée en cuisine. */
   objects?: readonly { category?: string; transform: number[] }[],
@@ -1799,6 +1821,7 @@ export function roomInputsOf(
       area: part?.surface?.area ?? 0,
       wallIds: r.wallIds ?? part?.walls.map((w) => w.id) ?? [],
       outline,
+      ...(part?.hauteur ? { hauteur: part.hauteur } : {}),
       ...(objects && equipeeEnCuisine(outline, objects) ? { equipeeCuisine: true } : {}),
     };
   });

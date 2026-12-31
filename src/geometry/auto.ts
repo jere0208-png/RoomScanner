@@ -37,7 +37,7 @@ import {
 } from './electrical';
 import type { CeilingFixture } from './ceiling';
 import type { Pt, WallSeg } from './floorplan';
-import { estGardeCorps, pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
+import { estGardeCorps, hauteurDeLaPiece, pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
 import { aDeuxVantaux, glisse } from './modelesOuvertures';
 import { meublesDeLaPiece, volumeAt, volumeVerdict, wetZones, type WetZone } from './volumes';
 import { battantsDesPortes } from './passage';
@@ -662,7 +662,9 @@ export function poserAuxNormes(input: {
     }
     // Un point lumineux au centre, s'il n'y en a aucun.
     const dejaLumiere = input.ceiling.some((c) => c.roomId === room.id && estLuminaire(c.kind));
-    if (!dejaLumiere) {
+    const centre = dejaLumiere ? null : placeAuPlafond(room, input.ceiling, 'dcl', murs, zones);
+    if (!dejaLumiere && !centre) pose.push('point lumineux à placer sur place, hors des volumes');
+    if (centre) {
       /*
         RELIÉ À SA COMMANDE — revue « Nadia » : les points posés ici ne
         l'étaient à aucun interrupteur ; le schéma passait alors le circuit
@@ -679,7 +681,7 @@ export function poserAuxNormes(input: {
         kind: 'dcl',
         roomId: room.id,
         // La bouche de VMC ou la caméra tient parfois déjà le centre.
-        at: placeAuPlafond(room, input.ceiling),
+        at: centre,
         ...(commandesIci.length === 1 ? { commands: [commandesIci[0].id] } : {}),
       });
       pose.push('1 point lumineux');
@@ -723,17 +725,34 @@ const ECART_AU_PLAFOND = 0.5;
 /**
  * LE CENTRE, OU À CÔTÉ S'IL EST PRIS : le détecteur de fumée arrivait
  * exactement sur le point lumineux, et l'appui n'en prenait
- * qu'un des deux.
+ * qu'un des deux. Et jamais dans un volume qui l'interdit : sous un plafond
+ * bas, le centre d'une petite salle d'eau est au-dessus de la douche. `null`
+ * quand toute la pièce y est : on n'y pose rien.
  */
-function placeAuPlafond(room: RoomInput & { interieur: Pt }, ceiling: readonly CeilingFixture[]): Pt {
-  const libre = (p: Pt) => ceiling.every((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) > ECART_AU_PLAFOND - 0.05);
+function placeAuPlafond(
+  room: RoomInput & { interieur: Pt },
+  ceiling: readonly CeilingFixture[],
+  kind: CeilingFixture['kind'],
+  walls: WallSeg[],
+  zones: WetZone[],
+): Pt | null {
+  const h = zones.length > 0 ? hauteurDeLaPiece({ walls, hauteur: room.hauteur }) : 0;
+  const admis = (p: Pt) => {
+    const v = zones.length > 0 ? volumeAt(p, h, zones) : null;
+    return v === null || volumeVerdict(kind, v).allowed;
+  };
+  const libre = (p: Pt) =>
+    ceiling.every((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) > ECART_AU_PLAFOND - 0.05) && admis(p);
   const c = room.interieur;
-  const autour = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({
-    x: c.x + ECART_AU_PLAFOND * Math.cos((k * Math.PI) / 4),
-    z: c.z + ECART_AU_PLAFOND * Math.sin((k * Math.PI) / 4),
-  }));
+  const autour = (zones.length > 0 ? [1, 2, 3] : [1]).flatMap((tour) =>
+    [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({
+      x: c.x + tour * ECART_AU_PLAFOND * Math.cos((k * Math.PI) / 4),
+      z: c.z + tour * ECART_AU_PLAFOND * Math.sin((k * Math.PI) / 4),
+    })),
+  );
   const dedans = (p: Pt) => (room.outline?.length ?? 0) < 3 || pointInPolygon(p, room.outline!);
-  return { ...([c, ...autour].find((p) => libre(p) && dedans(p)) ?? c) };
+  const place = [c, ...autour].find((p) => libre(p) && dedans(p)) ?? (admis(c) ? c : null);
+  return place && { ...place };
 }
 
 /** Les commandes murales qui donnent dans la pièce : le contrôle les compte ainsi. */
@@ -791,6 +810,15 @@ export function corrigerConstat(
       le fait « Normes auto ».
     */
     const commandes = CEILINGS[fix.kind].commandable ? commandesDeLaPiece(room.id, ctx) : [];
+    const { wallIds } = room;
+    const at = placeAuPlafond(
+      room,
+      ctx.ceiling ?? [],
+      fix.kind,
+      ctx.walls.filter((w) => wallIds.includes(w.id)),
+      wetZones(meublesDeLaPiece(ctx.objects, room, ctx.rooms), solDesMurs(ctx.walls)),
+    );
+    if (!at) return null;
     return {
       fixtures: [],
       ceiling: [
@@ -798,7 +826,7 @@ export function corrigerConstat(
           id: ctx.id(fix.kind),
           kind: fix.kind,
           roomId: room.id,
-          at: placeAuPlafond(room, ctx.ceiling ?? []),
+          at,
           ...(commandes.length === 1 ? { commands: [commandes[0].id] } : {}),
         },
       ],

@@ -9,11 +9,13 @@ import { roomParts, type WallSeg } from '../src/geometry/floorplan';
 import { constatsDuLogement } from '../src/geometry/listedulogement';
 import { corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
 import { fixturePlacement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
-import { contourDuVolume, volumeAt, wetZones } from '../src/geometry/volumes';
+import { contourDuVolume, volumeAt, volumeVerdict, wetZones } from '../src/geometry/volumes';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
   id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25, roomId: '',
 });
+/** Les mêmes murs sous un autre plafond. */
+const aHauteur = (h: number) => MURS.map((w) => ({ ...w, height: h, yCenter: h / 2 }));
 /** Deux pièces de 4 × 3 m côte à côte ; « m » est leur cloison. */
 const MURS = [
   mur('n1', 0, 0, 4, 0), mur('m', 4, 0, 4, 3), mur('s1', 4, 3, 0, 3), mur('o', 0, 3, 0, 0),
@@ -35,9 +37,9 @@ const meuble = (category: string, modele: string | undefined, x: number, z: numb
   transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, h / 2, z, 1],
 });
 type Plan = { rooms: ReturnType<typeof deuxPieces>; fixtures?: Fixture[]; ceiling?: CeilingFixture[]; objects?: ReturnType<typeof meuble>[] };
-const constats = (p: Plan) =>
+const constats = (p: Plan, hauteur = 2.5) =>
   constatsDuLogement({
-    walls: MURS, openings: [], rooms: p.rooms as never, fixtures: p.fixtures ?? [], ceiling: p.ceiling ?? [], objects: (p.objects ?? []) as never,
+    walls: aHauteur(hauteur), openings: [], rooms: p.rooms as never, fixtures: p.fixtures ?? [], ceiling: p.ceiling ?? [], objects: (p.objects ?? []) as never,
   });
 /** Les pièces telles que « Normes auto » les reçoit. */
 const pieces = (rooms: Plan['rooms']) => {
@@ -134,5 +136,43 @@ describe('2. sans receveur, le volume se compte depuis la pomme', () => {
     expect(Math.max(...bord.map((p) => p.x))).toBeCloseTo(4, 6);
     expect(Math.min(...bord.map((p) => p.z))).toBeCloseTo(0, 6);
     expect(Math.min(...bord.map((p) => p.x))).toBeCloseTo(3.3 - 0.25 - 1.8, 1);
+  });
+});
+
+describe('3. en volume 1, la très basse tension seule éclaire', () => {
+  const douche = meuble('shower', undefined, 2, 1.5, 0.9, 0.9, 2);
+  const rooms = deuxPieces('Salle d’eau', 'Bureau');
+  const eau = (p: Omit<Plan, 'rooms'>, h?: number) =>
+    constats({ rooms, objects: [douche], ...p }, h)
+      .filter((i) => i.code === 'volumes' && / en volume /.test(i.message))
+      .map((i) => [i.severity, i.message]);
+
+  it('la classe II ne suffit plus en volume 1, elle reste admise en volume 2', () => {
+    expect(volumeVerdict('applique', 1)).toMatchObject({ allowed: true, materiel: 'TBTS 12 V seulement' });
+    expect(volumeVerdict('applique', 1).regle).not.toMatch(/ou IPX4/);
+    expect(volumeVerdict('applique', 2).regle).toMatch(/classe II/);
+  });
+
+  it('un spot et un DCL sous un plafond à 2,20 m se contrôlent', () => {
+    expect(eau({ ceiling: [haut('spot', 'r1', 2, 1.5), haut('spot', 'r1', 2.1, 1.5)] }, 2.2)).toEqual([
+      ['info', 'Spot encastré en volume 1 : TBTS 12 V seulement'],
+    ]);
+    expect(eau({ ceiling: [haut('dcl', 'r1', 2, 1.5)] }, 2.2)).toEqual([['alerte', 'Point lumineux DCL en volume 1 : interdit']]);
+    expect(eau({ ceiling: [haut('dcl', 'r1', 2.9, 1.5)] }, 2.2)).toEqual([['info', 'Point lumineux DCL en volume 2 : matériel imposé']]);
+  });
+
+  it('au-dessus de 2,25 m, loin de la douche ou à côté : rien — ni pour une bouche de VMC', () => {
+    expect(eau({ ceiling: [haut('spot', 'r1', 2, 1.5), haut('dcl', 'r1', 2, 1.6)] }, 2.5)).toEqual([]);
+    expect(eau({ ceiling: [haut('dcl', 'r1', 0.5, 0.5), haut('dcl', 'r2', 6, 1.5), haut('vmc', 'r1', 2, 1.5)] }, 2.2)).toEqual([]);
+  });
+
+  it('« Normes auto » décale le DCL de la douche placée au centre', () => {
+    const walls = aHauteur(2.2);
+    const pose = poserAuxNormes({
+      rooms: pieces(rooms), walls, openings: [], objects: [douche], fixtures: [], ceiling: [], placement: new Map(), id,
+    });
+    const ici = pose.ceiling.filter((c) => c.roomId === 'r1');
+    expect(ici).toHaveLength(1);
+    expect(eau({ ceiling: ici }, 2.2).filter(([s]) => s === 'alerte')).toEqual([]);
   });
 });

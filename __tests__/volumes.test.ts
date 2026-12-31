@@ -117,7 +117,8 @@ describe('ce que la norme permet, appareil par appareil', () => {
 
   it('un luminaire est admis, à condition d’être le bon', () => {
     expect(volumeVerdict('applique', 1).allowed).toBe(true);
-    expect(volumeVerdict('applique', 1).regle).toMatch(/TBTS|IPX4/);
+    // En volume 1, la très basse tension seule : la classe II ne suffit pas.
+    expect(volumeVerdict('applique', 1).regle).toMatch(/TBTS 12 V seulement/);
     expect(volumeVerdict('applique', 2).regle).toMatch(/IPX4/);
   });
 
