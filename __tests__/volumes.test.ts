@@ -62,8 +62,9 @@ describe('situer un appareil dans les volumes', () => {
 
   it('à l’aplomb, au-dessus du bord : volume 1', () => {
     expect(volumeAt({ x: 1, z: 0.3 }, 1.2, zones)).toBe(1);
-    // Et même très haut : l'aplomb d'une baignoire reste le volume 1.
-    expect(volumeAt({ x: 1, z: 0.3 }, 2.6, zones)).toBe(1);
+    // Le plan à 2,25 m ferme le volume 1 : au-dessus, un plafonnier est hors volume.
+    expect(volumeAt({ x: 1, z: 0.3 }, 2.25, zones)).toBe(1);
+    expect(volumeAt({ x: 1, z: 0.3 }, 2.6, zones)).toBeNull();
   });
 
   it('à moins de 60 cm et sous 2,25 m : volume 2', () => {

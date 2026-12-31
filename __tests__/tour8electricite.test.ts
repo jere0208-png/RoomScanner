@@ -9,6 +9,7 @@ import { roomParts, type WallSeg } from '../src/geometry/floorplan';
 import { constatsDuLogement } from '../src/geometry/listedulogement';
 import { corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
 import { fixturePlacement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
+import { contourDuVolume, volumeAt, wetZones } from '../src/geometry/volumes';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
   id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25, roomId: '',
@@ -78,5 +79,60 @@ describe('1. la douche fait le volume, pas le nom de la pièce', () => {
     expect(pose.fixtures.length).toBeGreaterThan(0);
     const v = volumesDesAppareils(MURS, deuxPieces('Chambre', 'Bureau'), pose.fixtures, place, [douche]);
     expect([...v.values()].filter((x) => !x.allowed)).toEqual([]);
+  });
+});
+
+describe('2. sans receveur, le volume se compte depuis la pomme', () => {
+  // La colonne est au fond (+z local) : sans rotation, à z = 1,41 pour une douche centrée en z = 1.
+  const italienne = meuble('bathtub', 'doucheItalienne', 2, 1, 1.2, 0.9, 2);
+  const zone = wetZones([italienne]);
+  const vol = (x: number, z: number, h = 1.1) => volumeAt({ x, z }, h, zone);
+
+  it('1,20 m autour d’elle en volume 1, puis 60 cm en volume 2', () => {
+    // La pomme et la colonne tiennent entre x = 1,75 et 2,25, z = 1,09 et 1,41.
+    expect(vol(2, 1.41 + 1.15)).toBe(1);
+    expect(vol(2, 1.41 + 1.25)).toBe(2);
+    expect(vol(2, 1.41 + 1.75)).toBe(2);
+    expect(vol(2, 1.41 + 1.85)).toBeNull();
+    // Le modèle se retourne selon le mur : les deux côtés sont couverts pareil.
+    expect(vol(0.6, 1.3)).toBe(1);
+    expect(vol(3.4, 1.3)).toBe(1);
+  });
+
+  it('dix centimètres de volume 0, et rien au-dessus de 2,25 m', () => {
+    expect(vol(2, 1.2, 0.05)).toBe(0);
+    expect(vol(2, 1.2, 0.25)).toBe(1);
+    expect(vol(2, 1.2, 2.4)).toBeNull();
+  });
+
+  it('avec receveur, le volume 1 s’arrête à son bord', () => {
+    const z = wetZones([meuble('bathtub', 'douche', 2, 1, 0.9, 0.9, 2)]);
+    expect(volumeAt({ x: 2, z: 1.6 }, 1.1, z)).toBe(2);
+    expect(volumeAt({ x: 2, z: 2.1 }, 1.1, z)).toBeNull();
+    // Le receveur fait dix centimètres, pas les deux mètres de sa vitre.
+    expect(volumeAt({ x: 2, z: 1 }, 1.1, z)).toBe(1);
+  });
+
+  it('le bord d’une baignoire-douche est celui de la baignoire, pas du pare-douche', () => {
+    const z = wetZones([meuble('bathtub', 'baignoireDouche', 2, 1, 1.7, 0.75, 2)]);
+    expect([0.4, 1.1].map((h) => volumeAt({ x: 2, z: 1 }, h, z))).toEqual([0, 1]);
+  });
+
+  it('le contrôle le dit, et dit d’où il mesure', () => {
+    // À 1,50 m de la pomme : hors volume avec un receveur, interdit sans.
+    const prise = app('prise', 's1', 2, 0.25);
+    const dit = (o: ReturnType<typeof meuble>) =>
+      constats({ rooms: deuxPieces('Salle d’eau', 'Bureau'), fixtures: [prise], objects: [o] }).filter((i) => i.fixtureId === prise.id && i.code === 'volumes');
+    expect(dit(italienne)).toMatchObject([{ severity: 'alerte', message: 'Prise 16 A en volume 2 : interdit' }]);
+    expect(dit(italienne)[0].regle).toMatch(/pomme dessinée/);
+    expect(dit(meuble('bathtub', 'douche', 2, 1, 0.9, 0.9, 2))).toEqual([]);
+  });
+
+  it('dessiné, le volume s’arrête à la cloison', () => {
+    const piece = [{ x: 0, z: 0 }, { x: 4, z: 0 }, { x: 4, z: 3 }, { x: 0, z: 3 }];
+    const bord = contourDuVolume(wetZones([meuble('bathtub', 'doucheItalienne', 3.3, 1, 1.2, 0.9, 2)])[0], 2, piece);
+    expect(Math.max(...bord.map((p) => p.x))).toBeCloseTo(4, 6);
+    expect(Math.min(...bord.map((p) => p.z))).toBeCloseTo(0, 6);
+    expect(Math.min(...bord.map((p) => p.x))).toBeCloseTo(3.3 - 0.25 - 1.8, 1);
   });
 });

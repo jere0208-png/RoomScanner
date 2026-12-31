@@ -1027,6 +1027,14 @@ export function alimentationsAPrevoir(
     .map(([, nom]) => `${nom} : alimentation non comptée, à prévoir`);
 }
 
+/** Sans receveur, le volume part d'une pomme que le plan ne relève pas : on le dit. */
+const jugement = (kind: string, volume: 0 | 1 | 2, zones: WetZone[]): VolumeVerdict => {
+  const v = volumeVerdict(kind, volume);
+  return zones.some((z) => z.rayon > 0)
+    ? { ...v, regle: `${v.regle} Sans receveur : 1,20 m depuis la pomme dessinée, à vérifier sur place.` }
+    : v;
+};
+
 /**
  * Le volume de salle d'eau de chaque appareil d'UN niveau ; un appareil hors
  * volume n'y est pas. L'écran et la liste de la maison lisent le même calcul.
@@ -1060,7 +1068,7 @@ export function volumesDesAppareils(
     const face = wallFace(w, quads.get(w.id), f.side);
     const p = facePoint(face, faceX(face, f.along), 0.05);
     const v = volumeAt({ x: p.x, z: p.z }, f.height, zones);
-    if (v !== null) out.set(f.id, volumeVerdict(f.kind, v));
+    if (v !== null) out.set(f.id, jugement(f.kind, v, zones));
   }
   return out;
 }
