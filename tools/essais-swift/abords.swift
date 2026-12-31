@@ -233,6 +233,7 @@ func lesAbords() {
  */
 func leReflet() {
   let porte = B(transform: repere(0, SIMD3(0, 1.05, 0)), dimensions: SIMD3(1.7, 2.1, 0))
+  let chemin: [Float] = (0..<8).flatMap { (k: Int) -> [Float] in [Float(k) * 0.1 - 0.4, 1.2] }
   func distance(_ o: SIMD3<Float>, _ d: SIMD3<Float>, miroir: Bool) -> Float? {
     /// La pièce, vue depuis `o` : ses murs et son meuble, plus loin que `de`.
     func piece(_ o: SIMD3<Float>, _ d: SIMD3<Float>, _ de: Float) -> Float {
@@ -277,13 +278,13 @@ func leReflet() {
       regarder(&a, o, vers: vers, toute: z)
     }
     let t = Date()
-    let r = a.auHaut(porte, sommets: [], trajet: [0, 1, 0, 1.5])?["reflet"] as? [Int] ?? [0, 0]
+    let r = a.auHaut(porte, sommets: [], trajet: chemin)?["reflet"] as? [Int] ?? [0, 0]
     let ms = String(format: "%.1f", Date().timeIntervalSince(t) * 1000)
     let part = r[0] > 0 ? Double(r[1]) / Double(r[0]) : 0
     verifier(miroir ? "un miroir : le laser y retrouve la pièce" : "une baie sur un balcon : non",
              r[0] >= 150 && (miroir ? part > 0.65 : part < 0.2), "\(r[1]) sur \(r[0]), \(ms) ms (Linux)")
   }
-  let petite = MemoireDeProfondeur().auHaut(fenetre(), sommets: [], trajet: [0, 1, 0, 1.5])
+  let petite = MemoireDeProfondeur().auHaut(fenetre(), sommets: [], trajet: chemin)
   verifier("une petite fenêtre ne se le demande pas", petite != nil && petite?["reflet"] == nil)
 }
 
