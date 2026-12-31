@@ -28,7 +28,7 @@ export function ceQuOnRefait({ genre, niveau, incomplet }: Pick<FinDuScan, 'genr
       pastille: 'Votre plan reste jusqu’à la fin',
       // Sous « Il manque un mur », « il » ne serait plus le plan.
       ligne: incomplet ? 'Ce plan remplace celui d’avant.' : 'Il remplace le plan d’avant.',
-      remplace: 'Plan d’avant à la\u00a0corbeille.',
+      remplace: 'Plan d’avant à\u00a0la\u00a0corbeille.',
       cle: 'scanRefait',
     };
   }

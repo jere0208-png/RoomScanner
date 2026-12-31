@@ -77,6 +77,41 @@ it('« Placer le meuble » et le plan disent la même distance, pour chaque meub
   expect(lues).toBeGreaterThan(8);
 });
 
+/* « 60 » pour un canapé qui n'a que 21 cm : il entrait dans le mur, sans un mot ; « 900 » sortait le lit (refus « fonction », 31/12/2026). */
+it('« Placer le meuble » : le canapé et le lit s’arrêtent à ce qu’ils touchent, et l’app le dit', () => {
+  ouvrir();
+  const place = (id: string) => {
+    const { transform } = st().objects.find((o) => o.id === id)!;
+    return { x: transform[12], z: transform[14] };
+  };
+  let dits = 0;
+  for (const o of st().objects.filter((x) => /^(sofa|bed)$/.test(x.category)).slice(0, 2)) {
+    act(() => plan().onSelectObject(o.id));
+    if (!plan().showObjectDims) act(() => plan().onToggleObjectDims());
+    act(() => jest.advanceTimersByTime(400));
+    appuyer('Placer au centimètre');
+    const cotes = feuille().actions.length;
+    act(() => t.root.findAllByType(ActionSheet).find((n) => !!n.props.data)!.props.onClose());
+    for (let i = 0; i < cotes; i++) {
+      for (const tape of ['60', '900']) {
+        const depart = place(o.id);
+        useAstuce.setState({ courante: null, file: [] });
+        appuyer('Placer au centimètre');
+        act(() => feuille().actions[i].onPress());
+        act(() => t.root.findAll((n) => typeof n.props?.data?.onSubmit === 'function')[0].props.data.onSubmit(tape));
+        const ici = `${o.id} côté ${i} à ${tape}`;
+        if (useAstuce.getState().courante) {
+          expect(texte(useAstuce.getState().courante!.texte)).toMatch(/^Pas la place\u00a0: (\d+ cm|\d,\d\d m) au (plus|moins)\.$/);
+          dits += 1;
+        } else if (tape === '900') throw new Error(`${ici} : rien n’est dit`);
+        if (place(o.id).x !== depart.x || place(o.id).z !== depart.z) act(() => st().undo());
+        expect(place(o.id)).toEqual(depart);
+      }
+    }
+  }
+  expect(dits).toBeGreaterThan(7);
+});
+
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
   id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25,
 });

@@ -134,10 +134,9 @@ import {
   coupeDePiece,
   ecartsDuMeuble,
   ecartEnClair,
-  empriseAuPlan,
   facesDesMurs,
   roomOf,
-  centrePourEcart,
+  placerAuPlusPres,
   type SaisieCoupe,
   ouvertureCotee,
   type SaisieOuverture,
@@ -7025,11 +7024,9 @@ export function ResultScreen() {
                     // La mesure du plan, au même obstacle (voir `ecartsDuMeuble`).
                     const part = parts.find((p2) => p2.roomId === roomOf(obj));
                     const faces = facesDesMurs(walls);
-                    const f = empriseAuPlan(obj, part, faces);
-                    const centre = { x: f.cx, z: f.cz };
-                    const ecarts = ecartsDuMeuble(obj, objects, part, walls, faces, (o) => nomDuMeuble(o).toLowerCase()).filter(
-                      (e) => e.ecart !== null,
-                    );
+                    const ecarts = ecartsDuMeuble(obj, objects, part, walls, faces, (o) => nomDuMeuble(o).toLowerCase())
+                      .map((e, rang) => ({ ...e, rang }))
+                      .filter((e) => e.ecart !== null);
                     if (ecarts.length === 0) {
                       alerte('Aucun mur en face', 'Ce meuble ne regarde aucun mur : il se place au doigt ou aux flèches.');
                       return;
@@ -7055,10 +7052,15 @@ export function ResultScreen() {
                             onSubmit: (t) => {
                               const v = lireCote(t);
                               if (v === null) return;
-                              const p2 = centrePourEcart(centre, e, v);
-                              if (!p2) return;
-                              useScanStore.getState().setObjectCenter(obj.id, p2.x, p2.z, true);
-                              haptic('succes');
+                              const pose = placerAuPlusPres(obj, e.rang, v, objects, part, walls, faces);
+                              if (!pose) return;
+                              // Pas la place : il va au plus près, et on le dit.
+                              const court = Math.abs(pose.ecart - v) > 0.012;
+                              if (Math.abs(pose.ecart - (e.ecart ?? 0)) > 0.001)
+                                useScanStore.getState().setObjectCenter(obj.id, pose.centre.x, pose.centre.z, true);
+                              if (court)
+                                astuce(`Pas la place\u00a0: ${ecartEnClair(Math.max(0, pose.ecart))} au ${v > pose.ecart ? 'plus' : 'moins'}.`, { icone: 'longueur' });
+                              haptic(court ? 'butee' : 'succes');
                             },
                           }),
                       })),
@@ -7664,7 +7666,7 @@ export function ResultScreen() {
                       onPress: () => {
                         useScanStore.getState().setFacadeDePlacard(selectedOpening.id, { miroir: selectedOpening.miroir ? undefined : true });
                         haptic('leger');
-                        astuce(selectedOpening.miroir ? 'Panneaux pleins' : 'Un panneau en miroir', { icone: 'ouvertures' });
+                        astuce(selectedOpening.miroir ? 'Panneaux pleins' : 'Un panneau en miroir', { icone: 'ouvertures', famille: 'historique' });
                       },
                     },
                     {
