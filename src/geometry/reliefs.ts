@@ -270,7 +270,7 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
       const p = l.memoire;
       if (p) {
         out.push(
-          `Profondeur : ${p.confiance[0]} % sûre, ${p.confiance[1]} % moyenne, ${p.confiance[2]} % douteuse · ${pluriel(p.prises, 'image')} · ${Math.round(p.octets / 1e6)} Mo${p.refus > 0 ? ' · mémoire pleine' : ''}`,
+          `Profondeur : ${p.confiance[0]} % sûre, ${p.confiance[1]} % moyenne, ${p.confiance[2]} % douteuse · ${pluriel(p.prises, 'image')}${p.rapides ? ` (et ${p.rapides} en tournant trop vite, jetée${p.rapides > 1 ? 's' : ''})` : ''} · ${Math.round(p.octets / 1e6)} Mo${p.refus > 0 ? ' · mémoire pleine' : ''}`,
         );
       }
     }
