@@ -1,0 +1,14 @@
+# Le projet Xcode du pincement, écrit par XcodeGen au moment de l'essai. Il ne touche pas à celui de l'app.
+name: Pincer
+options: { bundleIdPrefix: fr.echoplan.essai, deploymentTarget: { iOS: "17.0" } }
+settings: { base: { CODE_SIGNING_ALLOWED: NO, SWIFT_VERSION: "5.0", GENERATE_INFOPLIST_FILE: YES } }
+targets:
+  Pincer:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Pincer]
+    settings: { base: { SWIFT_OBJC_BRIDGING_HEADER: Pincer/Doigts.h } }
+schemes:
+  Pincer:
+    build: { targets: { Pincer: [test] } }
+    test: { targets: [Pincer] }
