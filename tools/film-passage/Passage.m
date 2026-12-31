@@ -198,7 +198,8 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
 
 - (void)testScanfiche {
   NSUInteger i = [self finirUnScan:1];
-  attendre(0.5);
+  // Que les meubles soient à leur place : on touche là où ils sont.
+  attendre(1.5);
   // En lecture, le sol ne répond pas (voir `onSelectRoom`) : la première fiche est celle d'un meuble.
   [self toucherLe:@"Meuble" apres:i];
   attendre(4);
