@@ -7,7 +7,7 @@
  */
 import { corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
 import type { WallSeg } from '../src/geometry/floorplan';
-import type { Fixture } from '../src/geometry/electrical';
+import { FIXTURES, socketsOf, type Fixture } from '../src/geometry/electrical';
 import { checkElectrical, logementEntier, socleFaceAuPlan, worktopsOnWall } from '../src/geometry/nfc15100';
 import { deviceNames } from '../src/geometry/naming';
 
@@ -98,8 +98,10 @@ describe('normes auto en cuisine équipée', () => {
   });
 
   it('les prises hautes se posent au-dessus du plan, hors évier', () => {
-    const hautes = pose.fixtures.filter((f) => f.kind === 'prise' && !f.usage && f.height >= 0.9);
-    expect(hautes.length).toBeGreaterThanOrEqual(2);
+    const hautes = pose.fixtures.filter((f) => socketsOf(f.kind) > 0 && !f.usage && !/20|32/.test(f.kind) && f.height >= 0.9);
+    // Groupées comme un électricien les pose : quatre socles, trois plaques au plus.
+    expect(hautes.reduce((n, f) => n + socketsOf(f.kind), 0)).toBeGreaterThanOrEqual(4);
+    expect(hautes.length).toBeLessThanOrEqual(3);
     for (const f of hautes) {
       expect(f.height).toBe(1.1);
       // Au mur nord, au droit du plan, hors évier ; ou au retour ouest, au
@@ -117,14 +119,15 @@ describe('normes auto en cuisine équipée', () => {
     expect(hautes.filter((f) => f.wallId === 's' || f.wallId === 'e')).toEqual([]);
   });
 
-  it('le réfrigérateur a sa prise dédiée, à côté de lui', () => {
+  // « Personne ne branche sa prise de frigo en crédence » (le patron, 31/12/2026).
+  it('le réfrigérateur a sa prise dédiée, derrière lui', () => {
     const fri = pose.fixtures.filter((f) => f.usage === 'FRI');
     expect(fri).toHaveLength(1);
     expect(fri[0].wallId).toBe('e');
-    // Le frigo couvre 1,175 → 1,825 sur le mur est : la prise est à côté.
-    expect(Math.abs(fri[0].along - 1.5)).toBeGreaterThan(0.4);
-    expect(Math.abs(fri[0].along - 1.5)).toBeLessThan(0.6);
-    expect(pose.rapport.join(' ')).toContain('prise réfrigérateur');
+    // Le frigo couvre 1,2 → 1,8 sur le mur est : la prise est dans sa largeur, en bas.
+    expect(Math.abs(fri[0].along - 1.5)).toBeLessThan(0.3);
+    expect(fri[0].height).toBe(0.25);
+    expect(pose.rapport.join(' ')).toContain('la prise du réfrigérateur');
   });
 
   it('une seconde passe ne repose pas la prise du réfrigérateur', () => {
@@ -201,11 +204,14 @@ describe('« Normes auto » tient sa promesse sur un plan court', () => {
       fixtures: [], ceiling: [], placement: new Map(), id,
     });
     const auPlan = pose.fixtures
-      .filter((f) => f.kind === 'prise' && f.wallId === 'n' && f.height > 0.9)
-      .map((f) => f.along)
-      .sort((a, b) => a - b);
-    expect(auPlan).toHaveLength(4);
-    for (const a of auPlan) expect(Math.abs(a - 2)).toBeLessThanOrEqual(l / 2);
-    for (let i = 1; i < 4; i++) expect(auPlan[i] - auPlan[i - 1]).toBeGreaterThanOrEqual(0.2 - 1e-6);
+      .filter((f) => socketsOf(f.kind) > 0 && !f.usage && f.wallId === 'n' && f.height > 0.9)
+      .sort((a, b) => a.along - b.along);
+    expect(auPlan.reduce((n, f) => n + socketsOf(f.kind), 0)).toBeGreaterThanOrEqual(4);
+    for (const f of auPlan) expect(Math.abs(f.along - 2) + FIXTURES[f.kind].w / 2).toBeLessThanOrEqual(l / 2 + 1e-6);
+    for (let i = 1; i < auPlan.length; i++) {
+      const [a, b] = [auPlan[i - 1], auPlan[i]];
+      // Une quadruple, ce sont deux doubles d'une même plaque : elles se touchent.
+      if (!a.group || a.group !== b.group) expect(b.along - a.along).toBeGreaterThanOrEqual((FIXTURES[a.kind].w + FIXTURES[b.kind].w) / 2);
+    }
   });
 });

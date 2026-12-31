@@ -169,6 +169,8 @@ export const TEINTES = {
   verre: '#CFE3EA',
   /** Une vitre vue du dehors, sur la maquette : claire, sans le bleu qui faisait dessin animé. */
   vitreClaire: '#EEF2F3',
+  /** Le jour dépoli d'une porte d'entrée, un hublot de garage : posé sur un panneau plein, il ne laisse rien voir derrière. */
+  depoli: '#BFD0D6',
   /** Le bleu du dehors, quand la scène ne donne pas le sien. */
   ciel: '#BFE3F4',
   hublot: '#3A4650',
@@ -1048,7 +1050,7 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
         const xj = xg - gond * (largeur * 0.24);
         for (const cote of [-1, 1]) {
           const zf = cote * (e / 2);
-          a.boite(xj - 0.055, xj + 0.055, 0.28, hV - 0.22, zf - cote * 0.002, zf + cote * 0.004, 'verre', TEINTES.vitreClaire, { r: 0.002 });
+          a.boite(xj - 0.055, xj + 0.055, 0.28, hV - 0.22, zf - cote * 0.002, zf + cote * 0.004, 'ecran', TEINTES.depoli, { r: 0.002 });
           for (const y of [0.25, 0.5, 0.75]) {
             const [j0, j1] = [xj - gond * 0.09, x1 + gond * 0.02];
             a.boite(j0, j1, hV * y - 0.003, hV * y + 0.003, zf - cote * 0.001, zf + cote * 0.001, 'noir', JOINT);
@@ -1114,7 +1116,7 @@ function porteDeGarage3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   for (let i = 0; i < n; i++) {
     const xm = x0 + (i + 0.5) * pas;
     const ym = 3.5 * hP;
-    a.boite(xm - pas * 0.36, xm + pas * 0.36, ym - hP * 0.24, ym + hP * 0.24, -0.026, 0.026, 'verre', TEINTES.vitreClaire, { r: 0.004 });
+    a.boite(xm - pas * 0.36, xm + pas * 0.36, ym - hP * 0.24, ym + hP * 0.24, -0.026, 0.026, 'ecran', TEINTES.depoli, { r: 0.004 });
   }
   for (const cote of [-1, 1]) a.boite(-0.07, 0.07, hP * 0.5 - 0.012, hP * 0.5 + 0.012, cote * 0.02, cote * 0.045, 'noir', TEINTES.noir, { r: 0.004 });
 }
@@ -2265,52 +2267,205 @@ function buffet(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   portes(a, -W / 2 + 0.015, W / 2 - 0.015, hPied + 0.015, H - 0.03, zF, n, TEINTES.laque);
 }
 
-/** Des livres sur une tablette : des dos de toutes les tailles, quelques-uns penchés. */
-export function livres(a: Atelier, x0: number, x1: number, y: number, hMax: number, zFond: number, profMax: number, hasard: () => number) {
-  let x = x0 + 0.01;
-  const fin = x1 - 0.01;
-  const remplissage = 0.45 + hasard() * 0.45;
-  const limite = x0 + (x1 - x0) * remplissage;
-  while (x < limite) {
-    const ep = 0.018 + hasard() * 0.03;
-    const h = Math.min(hMax - 0.02, 0.17 + hasard() * 0.12);
-    const p = Math.min(profMax, 0.14 + hasard() * 0.07);
-    if (x + ep > fin || h < 0.08) break;
-    const couleur = TEINTES.livres[Math.floor(hasard() * TEINTES.livres.length)];
-    a.boite(x, x + ep, y, y + h, zFond - p, zFond, 'papier', couleur, { sans: ['bas', 'arriere'] });
-    x += ep + (hasard() < 0.12 ? 0.004 : 0.0008);
+/** Une tablette à garnir : de x0 à x1, posée en y, haute de h, son bord avant en zBord, son fond en zFond. */
+export interface Tablette { x0: number; x1: number; y: number; h: number; zBord: number; zFond: number }
+
+/** Où s'alignent les dos : à deux centimètres du bord, comme on les range à la main. */
+const RETRAIT_DES_DOS = 0.02;
+
+/**
+ * UNE RANGÉE DE LIVRES, debout, dos au jour.
+ *
+ * Relevé du patron : « les livres sont beaucoup trop enfoncés à l'intérieur des
+ * étagères ». Ils partaient du FOND ; ils partent du bord, et le vide est
+ * derrière eux, où personne ne le voit. Ils vont par séries (même taille, même
+ * couleur), et la tranche du haut montre ses pages. Entre deux livres d'une
+ * série, les côtés se touchent : on ne les fabrique pas. Rend où elle s'arrête.
+ */
+function rangee(a: Atelier, t: Tablette, hasard: () => number, serre = false): number {
+  const [pages, ...couvertures] = TEINTES.livres;
+  const fin = t.x1 - 0.006;
+  const grand = Math.min(t.h - 0.025, 0.2 + hasard() * 0.075);
+  if (grand < 0.08) return t.x0;
+  let x = t.x0 + 0.004;
+  let derniere = -1;
+  let haut = grand;
+  while (x + 0.016 < fin) {
+    const h = grand * (0.74 + hasard() * 0.26);
+    const ep = 0.015 + hasard() * hasard() * 0.034;
+    const voulus = hasard() < 0.42 ? 3 + Math.floor(hasard() * 4) : 1 + Math.floor(hasard() * 2);
+    const n = Math.min(voulus, Math.max(1, Math.floor(0.14 / ep)), Math.floor((fin - x) / ep));
+    if (n < 1) break;
+    // Jamais deux séries voisines de la même couleur.
+    let teinte = Math.floor(hasard() * TEINTES.livres.length);
+    if (teinte === derniere) teinte = (teinte + 1) % TEINTES.livres.length;
+    derniere = teinte;
+    const couleur = TEINTES.livres[teinte];
+    const z = t.zBord + RETRAIT_DES_DOS + hasard() * 0.012;
+    const p = Math.min(t.zFond - z, h * 0.72);
+    const jour = 0.88 + hasard() * 0.16;
+    for (let k = 0; k < n; k++) {
+      const x0 = x + k * ep;
+      // Le dos est rond : une arête au jour, l'autre dans l'ombre. C'est ce trait sombre qui sépare deux livres.
+      const rond: [number, number, number, number, number][] = [[x0, z, -0.35, -1, jour * 1.06], [x0 + ep, z, 0.35, -1, jour * 0.68]];
+      if (ep > 0.034) rond.splice(1, 0, [x0 + ep * 0.72, z, 0, -1, jour]);
+      a.nappe(rond, t.y, t.y + h, 'papier', couleur);
+    }
+    a.dansLOmbre(jour * 0.86, () => a.boite(x, x + n * ep, t.y, t.y + h, z, z + p, 'papier', couleur, { sans: ['bas', 'haut', 'avant', 'arriere'] }));
+    a.dansLOmbre(0.86, () => a.boite(x, x + n * ep, t.y, t.y + h, z, z + p, 'papier', pages, { sans: ['bas', 'gauche', 'droite', 'avant', 'arriere'] }));
+    // Le titre : un trait clair sur les dos foncés, foncé sur les clairs.
+    if (ep > 0.02 && hasard() < 0.6) {
+      const yt = t.y + h * (0.66 + hasard() * 0.12);
+      const encre = teinte === 0 || teinte === 3 ? couvertures[Math.floor(hasard() * 2) * 2 + 1] : pages;
+      a.boite(x + 0.002, x + n * ep - 0.002, yt, yt + h * 0.055, z - 0.0012, z, 'papier', encre, { sans: ['bas', 'haut', 'gauche', 'droite', 'arriere'] });
+    }
+    haut = h;
+    x += n * ep + 0.0008;
   }
-  // Le dernier, penché contre ses voisins.
-  if (x + 0.06 < fin && hasard() < 0.6) {
-    const h = Math.min(hMax - 0.03, 0.2);
-    a.avec(tourner('z', -0.22, [x, y, 0]), () => {
-      a.boite(x, x + 0.025, y, y + h, zFond - 0.16, zFond, 'papier', TEINTES.livres[Math.floor(hasard() * TEINTES.livres.length)], {
-        sans: ['bas', 'arriere'],
-      });
-    });
-    x += 0.07;
-  }
-  // Un vase, parfois, au bout de la rangée.
-  if (fin - x > 0.14 && hasard() < 0.45) {
-    const r = Math.min(0.055, (fin - x) / 3);
-    const hv = Math.min(hMax - 0.03, 0.16);
-    a.tour(
-      [
-        [0, y],
-        [r * 0.8, y, true],
-        [r, y + hv * 0.4],
-        [r * 0.55, y + hv * 0.85],
-        [r * 0.6, y + hv, true],
-        [r * 0.45, y + hv],
-        [0, y + hv * 0.7],
-      ],
-      fin - r - 0.02,
-      zFond - Math.min(profMax, 0.15) / 2,
-      'ceramique',
-      hasard() < 0.5 ? TEINTES.ceramique : TEINTES.sauge,
-      { seg: 14 },
+  // La rangée ne va pas jusqu'au bout : le dernier s'y appuie, son pied un peu plus loin.
+  if (!serre) {
+    const h = Math.min(grand, haut) * 0.96;
+    const pente = 0.17;
+    const pied = x + h * Math.sin(pente);
+    const z = t.zBord + RETRAIT_DES_DOS + 0.004;
+    a.avec(tourner('z', pente, [pied, t.y, 0]), () =>
+      a.boite(pied, pied + 0.022, t.y, t.y + h, z, Math.min(t.zFond, z + h * 0.7), 'papier', TEINTES.livres[(Math.max(0, derniere) + 2) % TEINTES.livres.length], { sans: ['bas', 'arriere'] }),
     );
+    x = pied + 0.024;
   }
+  return x;
+}
+
+/** Des livres couchés, en pile, du plus grand au plus petit. */
+function pile(a: Atelier, t: Tablette, n: number, hasard: () => number): number {
+  let y = t.y;
+  const l = Math.min(0.24, t.x1 - t.x0);
+  const de = Math.floor(hasard() * TEINTES.livres.length);
+  for (let k = 0; k < n; k++) {
+    const ep = 0.02 + hasard() * 0.016;
+    if (y + ep > t.y + t.h - 0.02) break;
+    const w = l * (1 - k * 0.07);
+    const x = t.x0 + (l - w) * hasard();
+    const z = t.zBord + RETRAIT_DES_DOS + 0.004 + hasard() * 0.012;
+    a.boite(x, x + w, y, y + ep, z, Math.min(t.zFond, z + 0.17 - k * 0.01), 'papier', TEINTES.livres[(de + k) % TEINTES.livres.length], { sans: ['bas', 'arriere'] });
+    y += ep;
+  }
+  return y;
+}
+
+/** Un vase à col, ou une coupe évasée. */
+function vasePose(a: Atelier, x: number, y: number, z: number, r: number, h: number, coupe: boolean) {
+  const profil: [number, number, boolean?][] = coupe
+    ? [[r * 0.5, y, true], [r * 0.95, y + h * 0.3], [r * 1.12, y + h * 0.6, true], [r * 1.02, y + h * 0.6, true], [0, y + h * 0.16]]
+    : [[r * 0.72, y, true], [r, y + h * 0.4], [r * 0.5, y + h * 0.86], [r * 0.58, y + h, true], [r * 0.4, y + h * 0.9]];
+  a.tour(profil, x, z, 'ceramique', TEINTES.ceramique, { seg: 11 });
+}
+
+/** Un serre-livres : un quart de rond de bois, son dos droit contre le dernier livre. */
+function serreLivres(a: Atelier, x: number, y: number, z0: number, z1: number, bois: string) {
+  const r = 0.095;
+  const tour = [0, 1, 2, 3, 4].map((k) => (k * Math.PI) / 8);
+  const pts = (z: number) => tour.map((q): V3 => [x + r * Math.cos(q), y + r * 1.25 * Math.sin(q), z]);
+  const n = tour.map((q): V3 => [Math.cos(q), Math.sin(q), 0]);
+  a.polygone([[x, y, z0], ...pts(z0)], [0, 0, -1], 'bois', bois);
+  a.bande(pts(z0), pts(z1), n, n, 'bois', bois, false);
+}
+
+/** Une petite plante en pot : elle retombe un peu devant la tablette. */
+function plantule(a: Atelier, x: number, y: number, z: number, r: number, h: number) {
+  a.tour([[r * 0.76, y, true], [r, y + r * 1.7, true], [r - 0.006, y + r * 1.7, true], [0, y + r * 1.5]], x, z, 'ceramique', TEINTES.ceramique, { seg: 11 });
+  for (let k = 0; k < 9; k++) {
+    const ang = k * 2.4;
+    const ouvert = 0.35 + (k % 3) * 0.3;
+    a.feuille([x, y + r * 1.4, z], [Math.cos(ang) * ouvert, 0.8, Math.sin(ang) * ouvert], [0, 1, 0], Math.min(0.12, h - r * 1.7) * (0.75 + (k % 3) * 0.12), 0.036, TEINTES.vert[k % 2]);
+  }
+}
+
+/** Un cadre photo, appuyé en arrière. */
+function cadrePose(a: Atelier, x: number, y: number, z: number, w: number, h: number, bois: string) {
+  a.avec(tourner('x', 0.13, [0, y, z]), () => {
+    const face: OptionsBoite = { sans: ['bas', 'haut', 'gauche', 'droite', 'arriere'] };
+    a.boite(x, x + w, y, y + h, z, z + 0.014, 'bois', bois, { sans: ['bas', 'arriere'] });
+    a.boite(x + 0.012, x + w - 0.012, y + 0.012, y + h - 0.012, z - 0.001, z, 'papier', TEINTES.livres[0], face);
+    a.boite(x + w * 0.24, x + w * 0.76, y + h * 0.22, y + h * 0.52, z - 0.002, z, 'papier', TEINTES.livres[1], face);
+    a.boite(x + w * 0.24, x + w * 0.76, y + h * 0.52, y + h * 0.78, z - 0.002, z, 'papier', TEINTES.livres[3], face);
+  });
+}
+
+/** Une boîte de rangement, son couvercle et son étiquette. */
+function boiteRangee(a: Atelier, t: Tablette, h: number, teinte: string) {
+  const [z, zf] = [t.zBord + 0.022, Math.min(t.zFond, t.zBord + 0.3)];
+  a.boite(t.x0 + 0.004, t.x1 - 0.004, t.y, t.y + h * 0.76, z + 0.004, zf, 'papier', teinte, { sans: ['bas', 'haut', 'arriere'] });
+  a.dansLOmbre(0.93, () => a.boite(t.x0, t.x1, t.y + h * 0.76, t.y + h, z, zf, 'papier', teinte, { sans: ['arriere'] }));
+  const m = (t.x0 + t.x1) / 2;
+  a.boite(m - 0.03, m + 0.03, t.y + h * 0.3, t.y + h * 0.52, z + 0.0025, z + 0.004, 'papier', TEINTES.livres[0], { sans: ['bas', 'haut', 'gauche', 'droite', 'arriere'] });
+}
+
+/**
+ * CE QU'ON POSE SUR UNE TABLETTE. Des livres surtout, et ce qui vit avec eux.
+ * `rang` tourne sur des compositions différentes, une sur deux retournée :
+ * d'une tablette à la suivante, on ne retrouve jamais la même.
+ */
+export function livres(a: Atelier, t: Tablette, hasard: () => number, rang = Math.floor(hasard() * 12), bois: string = TEINTES.chene) {
+  const L = t.x1 - t.x0;
+  if (L < 0.06 || t.h < 0.1) return;
+  const miroir: Affine = [-1, 0, 0, t.x0 + t.x1, 0, 1, 0, 0, 0, 0, 1, 0];
+  const garnir = () => {
+    const sur = (de: number, a1: number): Tablette => ({ ...t, x0: t.x0 + de, x1: t.x0 + a1 });
+    const zObjet = Math.min(t.zBord + 0.1, (t.zBord + t.zFond) / 2);
+    const r = Math.min(0.052, (t.zFond - t.zBord) / 2 - 0.012);
+    // Trop court pour composer : des livres, et de l'air au bout.
+    if (L < 0.5) {
+      const cas = rang % 4;
+      if (cas === 1 && L > 0.2) {
+        const y = pile(a, sur(0.02, Math.min(L - 0.02, 0.24)), 4, hasard);
+        if (t.y + t.h - y > 0.12) vasePose(a, t.x0 + 0.13, y, zObjet, r * 0.8, 0.09, true);
+      } else rangee(a, sur(0, L * (cas === 0 ? 0.92 : 0.62)), hasard, cas === 0);
+      return;
+    }
+    const droite = L - 0.03;
+    switch (rang % 6) {
+      case 0: // Des livres, puis une pile et ce qu'on a posé dessus.
+        rangee(a, sur(0, L - 0.36), hasard);
+        {
+          const y = pile(a, sur(droite - 0.235, droite), 3, hasard);
+          if (t.y + t.h - y > 0.13) vasePose(a, t.x0 + droite - 0.12, y, zObjet, r * 0.85, Math.min(0.11, t.y + t.h - y - 0.03), hasard() < 0.5);
+        }
+        break;
+      case 1: // Deux boîtes, et des livres serrés contre elles.
+        {
+          const l = Math.min(0.27, L * 0.3);
+          const h = Math.min(t.h - 0.05, 0.17);
+          boiteRangee(a, sur(0.02, 0.02 + l), h, TEINTES.livres[3]);
+          rangee(a, sur(0.035 + l, L), hasard, true);
+        }
+        break;
+      case 2: // Un cadre, une plante, et quelques livres.
+        rangee(a, sur(0, L - 0.42), hasard);
+        cadrePose(a, t.x0 + droite - 0.31, t.y, t.zBord + 0.075, 0.155, Math.min(t.h - 0.04, 0.21), bois);
+        plantule(a, t.x0 + droite - 0.065, t.y, zObjet, r, Math.min(0.24, t.h - 0.03));
+        break;
+      case 3: // La rangée pleine.
+        rangee(a, sur(0, L), hasard, true);
+        break;
+      case 4: // Un serre-livres, un vase.
+        {
+          const x = rangee(a, sur(0, L - 0.28), hasard, true);
+          serreLivres(a, x + 0.002, t.y, t.zBord + 0.03, Math.min(t.zFond, t.zBord + 0.13), bois);
+          vasePose(a, t.x0 + droite - 0.065, t.y, zObjet, r, Math.min(0.2, t.h - 0.04), false);
+        }
+        break;
+      default: // Une pile au milieu, entre deux rangées.
+        {
+          const m = Math.max(0.2, L * 0.36);
+          rangee(a, sur(0, m), hasard, true);
+          pile(a, sur(m + 0.02, m + 0.25), 5, hasard);
+          rangee(a, sur(m + 0.27, L), hasard, true);
+        }
+    }
+  };
+  if (Math.floor(rang / 6 + rang) % 2) a.avec(miroir, garnir);
+  else garnir();
 }
 
 function bibliotheque(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
@@ -2321,15 +2476,26 @@ function bibliotheque(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   a.boite(-W / 2, -W / 2 + e, 0, H, -D / 2, D / 2, mat, bois, { r: 0.002 });
   a.boite(W / 2 - e, W / 2, 0, H, -D / 2, D / 2, mat, bois, { r: 0.002 });
   a.boite(-W / 2 + e, W / 2 - e, H - e, H, -D / 2, D / 2, mat, bois);
-  a.boite(-W / 2 + e, W / 2 - e, 0, hSocle, -D / 2 + 0.01, D / 2, mat, bois);
+  // La plinthe en retrait : le meuble se détache du sol.
+  a.dansLOmbre(0.82, () => a.boite(-W / 2 + e, W / 2 - e, 0, hSocle - e, -D / 2 + 0.03, D / 2, mat, bois, { sans: ['haut', 'bas', 'gauche', 'droite', 'arriere'] }));
   // Le fond, au creux des tablettes : le jour n'y entre qu'à moitié.
-  a.dansLOmbre(0.62, () => a.boite(-W / 2 + e, W / 2 - e, hSocle, H - e, D / 2 - 0.006, D / 2, mat, bois));
+  // Il passe devant la plinthe du mur (12 mm) : elle traversait le bas du meuble d'un trait blanc.
+  const zFond = D / 2 - 0.018;
+  a.dansLOmbre(0.62, () => a.boite(-W / 2 + e, W / 2 - e, hSocle, H - e, zFond, D / 2, mat, bois, { sans: ['haut', 'bas', 'gauche', 'droite'] }));
+  // Une tablette de plus d'un mètre plie sous les livres : un montant la porte.
+  const travees = Math.max(1, Math.round(W / 0.85));
+  const l = (W - e * (travees + 1)) / travees;
   const n = Math.max(2, Math.round((H - hSocle) / 0.34));
   const pas = (H - hSocle - e) / n;
-  for (let k = 0; k < n; k++) {
-    const y = hSocle + k * pas;
-    if (k > 0) a.boite(-W / 2 + e, W / 2 - e, y - e / 2, y + e / 2, -D / 2 + 0.005, D / 2 - 0.006, mat, bois);
-    livres(a, -W / 2 + e, W / 2 - e, y + (k > 0 ? e / 2 : 0), pas - e, D / 2 - 0.008, D - 0.03, c.hasard);
+  const depart = Math.floor(c.hasard() * 6);
+  for (let v = 0; v < travees; v++) {
+    const x0 = -W / 2 + e + v * (l + e);
+    if (v > 0) a.boite(x0 - e, x0, hSocle, H - e, -D / 2 + 0.002, zFond, mat, bois, { sans: ['haut', 'bas', 'arriere'] });
+    for (let k = 0; k < n; k++) {
+      const y = hSocle + k * pas;
+      a.boite(x0, x0 + l, y - (k > 0 ? e / 2 : e), y + (k > 0 ? e / 2 : 0), -D / 2 + 0.005, zFond, mat, bois, { sans: ['gauche', 'droite', 'arriere'] });
+      livres(a, { x0, x1: x0 + l, y: y + (k > 0 ? e / 2 : 0), h: pas - e, zBord: -D / 2 + 0.005, zFond }, c.hasard, depart + k * 5 + v * 2, bois);
+    }
   }
 }
 
@@ -2351,14 +2517,7 @@ function etagereMurale(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     return;
   }
   a.boite(-W / 2, W / 2, 0, 0.025, -D / 2, D / 2, 'bois', c.teinte ?? TEINTES.chene, { r: 0.003 });
-  livres(a, -W / 2, W / 2 - 0.15, 0.025, H - 0.03, D / 2, D - 0.02, c.hasard);
-  // Une plante en pot au bout.
-  const r = Math.min(0.05, D / 3);
-  a.tour([[0, 0.025], [r * 0.8, 0.025, true], [r, 0.025 + 0.09], [r - 0.006, 0.025 + 0.09, true], [0, 0.025 + 0.08]], W / 2 - 0.08, 0, 'ceramique', TEINTES.ceramique, { seg: 16 });
-  for (let k = 0; k < 9; k++) {
-    const ang = (k / 9) * Math.PI * 2;
-    a.feuille([W / 2 - 0.08, 0.11, 0], [Math.cos(ang) * 0.6, 0.8, Math.sin(ang) * 0.6], [0, 1, 0], Math.min(0.1, H - 0.1), 0.035, TEINTES.vert[k % 3]);
-  }
+  livres(a, { x0: -W / 2 + 0.03, x1: W / 2 - 0.02, y: 0.025, h: H - 0.03, zBord: -D / 2, zFond: D / 2 - 0.002 }, c.hasard, 2, c.teinte ?? TEINTES.chene);
 }
 
 function casiers(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
@@ -2388,8 +2547,10 @@ function casiers(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
       if (tirage < 0.3) {
         const tt = [TEINTES.lin, TEINTES.sauge, TEINTES.argile][Math.floor(c.hasard() * 3)];
         a.boite(x0 + 0.012, x0 + lx - 0.012, y0, y0 + ly - 0.012, -D / 2 + 0.01, D / 2 - 0.01, 'tissu', tt, { r: 0.012, seg: 1 });
-      } else if (tirage < 0.7) {
-        livres(a, x0, x0 + lx, y0, ly, D / 2 - 0.005, D - 0.03, c.hasard);
+        // La poignée du panier : une ouverture, sans matière de plus.
+        a.dansLOmbre(0.45, () => a.boite(x0 + lx / 2 - 0.045, x0 + lx / 2 + 0.045, y0 + ly * 0.72, y0 + ly * 0.72 + 0.026, -D / 2 + 0.0085, -D / 2 + 0.01, 'tissu', tt, { sans: ['bas', 'haut', 'gauche', 'droite', 'arriere'] }));
+      } else if (tirage < 0.8) {
+        livres(a, { x0, x1: x0 + lx, y: y0, h: ly, zBord: -D / 2, zFond: D / 2 - 0.005 }, c.hasard, i + j * 3);
       }
     }
   }
