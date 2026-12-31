@@ -703,7 +703,7 @@ export function buildDxf(plan: PlanPourDxf): string {
       const D = e + recul;
       const [p0, p1] = [pt(sur(s0, D)), pt(sur(s1, D))];
       const trait = { x0: Math.min(p0.x, p1.x), y0: Math.min(p0.y, p1.y), x1: Math.max(p0.x, p1.x), y1: Math.max(p0.y, p1.y) };
-      for (const part of [0.5, 0.33, 0.67]) {
+      for (const part of [0.5, 0.33, 0.67, 0.2, 0.8]) {
         const s = s0 + (s1 - s0) * part;
         const pied = pt(sur(s, D + 0.05 + (versLaPiece ? 0 : H)));
         const boite = empriseDuTexte(pied, r, -demiMot, demiMot, H * MM);
