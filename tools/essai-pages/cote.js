@@ -42,7 +42,7 @@ async function voisins(t, vues, titre) { let bons = 0, n = 0; const autres = {};
   const t = await ouvrir({ sortie, taille: { width: 393, height: 852 }, nettete: 2, exemple: true, pro: true });
   for (const p of ['2D', 'Édition']) await t.toucher(p, 1200);
   const vues = await balayer(t, `${nom} exemple 393`);
-  let bons = 0, total = 0; for (const v of vues.slice(0, 6)) for (const d of [0, -8, 8]) { await t.taper(v.x + (v.debout ? d : 0), v.y + (v.debout ? 0 : d), 700); const c = await t.page.evaluate(CHOISI); total++; if (c.mur === v.mur) bons++; else { const mes = c.baie ? await t.page.evaluate(`(${ECART})(${JSON.stringify(c.baie)}, ${v.x + (v.debout ? d : 0)}, ${v.y + (v.debout ? 0 : d)}, ${JSON.stringify(v)})`) : null; console.log(`   ${v.texte} à ${d} : ${dit(c, v.mur)} ${mes ? JSON.stringify(mes) : ''}`); } await lacher(t); }
+  let bons = 0, total = 0; for (const v of vues.slice(0, 6)) for (const d of [0, -8, 8]) { await t.taper(v.x + (v.debout ? d : 0), v.y + (v.debout ? 0 : d), 700); const c = await t.page.evaluate(CHOISI); total++; if (c.mur === v.mur) bons++; else { const mes = c.baie ? await t.page.evaluate(`(${ECART})(${JSON.stringify(c.baie)}, ${v.x + (v.debout ? d : 0)}, ${v.y + (v.debout ? 0 : d)}, ${JSON.stringify(v)})`) : null; console.log(`   ${v.texte} à ${d} : ${dit(c, v.mur)} ${mes ? JSON.stringify(mes) : ''}`); if (!c.baie) { await t.page.screenshot({ path: `${sortie}/${nom}-ni-l-un-ni-l-autre.png` }); console.log((await t.lire()).split('\n').filter((l) => /^B/.test(l)).join(' | ')); } } await lacher(t); }
   console.log(`   LES MÊMES 18 APPUIS : ${bons} sur ${total}`);
   await gestes(t, vues, 'exemple');
   await t.toucher('2D', 600); const c = vues.find((v) => /^4,93/.test(v.texte)) || vues[0];
