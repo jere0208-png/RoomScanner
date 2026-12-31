@@ -527,7 +527,7 @@ function unPoint(l: Lecture, z: Zone, bon: (p: Pt) => boolean): { at: Pt; cout: 
 }
 
 /** Au-dessus d'une table où l'on mange, mais pas à son milieu. */
-const aMoitieSurLeRepas = (l: Lecture, p: Pt, rayon: number, sauf?: Besoin) => l.meubles.some((m) => {
+export const aMoitieSurLeRepas = (l: Lecture, p: Pt, rayon: number, sauf?: Besoin) => l.meubles.some((m) => {
   if (m.category !== 'table' || m.haut < 0.6 || m.haut > 1.15 || m.bas > 0.4 || m === sauf?.meuble) return false;
   const [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)];
   const v = { x: p.x - m.cx, z: p.z - m.cz };
