@@ -1,0 +1,12 @@
+const fs=require('fs');const D='./'+process.env.D+'/';const ts=require('typescript');const F=require(D+'src/geometry/floorplan.js'),Lg=require(D+'src/geometry/logique.js'),{hasard}=require(D+'tools/epreuves/scenesDuScan.js');
+const s=fs.readFileSync(__dirname+'/cas.txt','utf8')+';return {CAS,rendre,b:(x:number)=>{bruit=x}}';
+const c=new Function('hasard',ts.transpileModule(s,{compilerOptions:{target:'ES2022'}}).outputText)(hasard);const N=+(process.env.N||60),G=3300000;
+const T={},C={},V={};const P=require(D+'src/geometry/doublages.js');for(const br of [.007,.015]){c.b(br);Object.entries(c.CAS).forEach(([nom,f],ci)=>{if(!/doublageCloison/.test(nom))return;for(let i=0;i<N;i++){const h=hasard(G+ci*1000+i);const S=f(h);S.baies=[...(S.baies??[])];S.pieces.slice(0,2).forEach((p)=>p.forEach((q,j)=>{const r=p[(j+1)%p.length];const l=Math.hypot(r[0]-q[0],r[1]-q[1]);if(l<1.3)return;const u=[(r[0]-q[0])/l,(r[1]-q[1])/l];const nx=-u[1],nz=u[0];const d=h.entre(.15,l-1.05);if(h.entre(0,1)<.4&&!S.baies.some(([,a,b])=>Math.abs((a[0]-q[0])*nx+(a[1]-q[1])*nz)<.5)){S.baies.push([h.entre(0,1)<.5?'door':'window',[q[0]+u[0]*d,q[1]+u[1]*d],[q[0]+u[0]*(d+.8),q[1]+u[1]*(d+.8)]])}else h.entre(0,1)}));
+ const segs=c.rendre(S,h).map(x=>F.toSegment(x));const mu=segs.filter(x=>x.type==='wall'),ba=segs.filter(x=>x.type!=='wall');const w=F.souderLesMurs(mu);const neuf=Lg.releveLogique(w,ba);const petites=F.detectRooms(neuf.walls,undefined,neuf.openings).filter(p=>p.area<1.2);
+ if(petites.length){T.n=(T.n??0)+1;const portes=ba.filter(o=>o.type!=='window');const lignes=[];globalThis.__p=l=>lignes.push(l);P.percerLesDoublages(w,ba);globalThis.__p=undefined;
+  const vides=F.detectRooms(w,.05,portes).filter(f=>f.area<1.2).map(f=>{const xs=f.outline.map(p=>p.x),zs=f.outline.map(p=>p.z);const l=(Math.max(...xs)-Math.min(...xs)),z=(Math.max(...zs)-Math.min(...zs));
+   const pp=portes.filter(o=>{const m=[(o.a.x+o.b.x)/2,(o.a.z+o.b.z)/2];return m[0]>Math.min(...xs)-.12&&m[0]<Math.max(...xs)+.12&&m[1]>Math.min(...zs)-.05&&m[1]<Math.max(...zs)+.05}).map(o=>F.segLength(o).toFixed(2)+'@'+((o.a.x+o.b.x)/2-Math.min(...xs)).toFixed(2));
+   return f.area.toFixed(2)+' = '+l.toFixed(3)+'x'+z.toFixed(3)+' portes '+pp.join(',')+' ép '+f.wallIds.map(id=>w.find(x=>x.id===id)).map(x=>x.deuxFaces?x.epaisseur.toFixed(2):'-').join('/')+' coins '+f.outline.length});
+  const k=lignes.filter(l=>l!==+process.env.BANDE).join('+')||'aucune';C[k]=(C[k]??0)+1;if((V[k]=(V[k]??0)+1)<=8)console.log(br,nom,i,'lignes',k,'|',vides.join(' ; '))}
+ }})}
+console.log(JSON.stringify(T),C)
