@@ -1,6 +1,7 @@
 import CoreImage
 import Foundation
 import ImageIO
+import Metal
 import React
 import SceneKit
 import UIKit
@@ -784,7 +785,70 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   override func didMoveToWindow() {
     super.didMoveToWindow()
     journal.noter(window == nil ? "hors fenetre" : "en fenetre")
-    if window != nil { reveiller() }
+    if window != nil { reveiller(); programmerLaMesure() }
+  }
+
+  // ESSAI SEULEMENT, jamais fusionné : le coût d'une image, hors écran, même scène et même œil.
+  private var mesurePrevue = false
+  private var mesureur: SCNRenderer?
+  private func programmerLaMesure() {
+    guard !mesurePrevue else { return }
+    mesurePrevue = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in
+      guard let self = self else { return }
+      self.mesurePrevue = false
+      guard self.window != nil else { return }
+      self.mesurer()
+      self.programmerLaMesure()
+    }
+  }
+
+  private func mesurer() {
+    guard let carte = vue.device, let file = vue.commandQueue else { return }
+    let (l, h) = (780, 1688)
+    func texture(_ format: MTLPixelFormat, _ lisse: Bool) -> MTLTexture? {
+      let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: l, height: h, mipmapped: false)
+      d.usage = [.renderTarget]
+      d.storageMode = .private
+      if lisse { d.textureType = .type2DMultisample; d.sampleCount = 4 }
+      return carte.makeTexture(descriptor: d)
+    }
+    guard let couleur4 = texture(.bgra8Unorm_srgb, true), let sortie = texture(.bgra8Unorm_srgb, false),
+      let fond4 = texture(.depth32Float, true) else { return }
+    let r = mesureur ?? SCNRenderer(device: carte, options: nil)
+    mesureur = r
+    r.scene = scene
+    r.pointOfView = oeil
+    var cpu: [Double] = [], gpu: [Double] = [], tout: [Double] = []
+    for k in 0..<150 {
+      let p = MTLRenderPassDescriptor()
+      p.colorAttachments[0].texture = couleur4
+      p.colorAttachments[0].resolveTexture = sortie
+      p.colorAttachments[0].loadAction = .clear
+      p.colorAttachments[0].storeAction = .multisampleResolve
+      p.depthAttachment.texture = fond4
+      p.depthAttachment.loadAction = .clear
+      p.depthAttachment.storeAction = .dontCare
+      guard let ordre = file.makeCommandBuffer() else { return }
+      let t0 = CACurrentMediaTime()
+      r.render(atTime: 0, viewport: CGRect(x: 0, y: 0, width: l, height: h), commandBuffer: ordre, passDescriptor: p)
+      let t1 = CACurrentMediaTime()
+      ordre.commit()
+      ordre.waitUntilCompleted()
+      let t2 = CACurrentMediaTime()
+      guard k >= 30 else { continue }
+      cpu.append((t1 - t0) * 1000)
+      gpu.append((ordre.gpuEndTime - ordre.gpuStartTime) * 1000)
+      tout.append((t2 - t0) * 1000)
+    }
+    func q(_ v: [Double], _ part: Double) -> Double { v.sorted()[Int(Double(v.count - 1) * part)] }
+    let o = oeil.position
+    let ligne = String(
+      format: "x %.2f z %.2f | preparer %.3f | carte %.3f | image mediane %.3f premier quart %.3f p90 %.3f\n",
+      o.x, o.z, q(cpu, 0.5), q(gpu, 0.5), q(tout, 0.5), q(tout, 0.25), q(tout, 0.9))
+    let f = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("temps.txt")
+    let avant = (try? String(contentsOf: f, encoding: .utf8)) ?? ""
+    try? (avant + ligne).write(to: f, atomically: true, encoding: .utf8)
   }
 
   /*
