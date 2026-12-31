@@ -97,6 +97,19 @@ struct RegleDuRelief {
     muet = 0
   }
 
+  /**
+   L'APP S'EST FERMÉE PENDANT UN SCAN : EST-CE NOUS ? Rien ne le dit. Ailleurs,
+   un seul plantage suffit à finir le scan suivant sans relief. Mais sous iOS
+   27.0 à 27.2, des développeurs rapportent que RoomPlan ferme l'app tout seul,
+   en alignant les meubles : renoncer du premier coup coûterait les coffres à
+   chaque panne d'Apple. Il en faut là deux de suite, sans qu'un scan avec
+   relief se soit arrêté normalement entre les deux.
+   */
+  static func renonceApresPlantage(deSuite: Int, ios majeure: Int, _ mineure: Int) -> Bool {
+    let toleres = majeure == 27 && mineure <= 2 ? 1 : 0
+    return deSuite > toleres
+  }
+
   /// La session est tombée, ou l'app a quitté : ce relevé finit sans relief.
   mutating func renoncer(_ raison: String) {
     renonce = raison

@@ -10,10 +10,11 @@
  * qu'on a déjà vue se faire.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { estSombre, themedStyles, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
 import { annoncer, useLecteurDEcran } from '../ui/annoncer';
+import { Presse } from './Presse';
 
 /** Le temps de se raviser. */
 export const DELAI_ANNULER = 4500;
@@ -122,14 +123,14 @@ export function BandeauAnnuler({
         <Text style={s.mot} numberOfLines={1}>
           {texte}
         </Text>
-        <Pressable
+        <Presse
           ref={bouton}
           accessibilityRole="button"
           accessibilityLabel="Annuler la suppression"
           hitSlop={10}
           onPress={onAnnuler}>
           <Text style={s.annuler}>Annuler</Text>
-        </Pressable>
+        </Presse>
       </View>
     </View>
   );

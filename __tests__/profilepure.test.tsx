@@ -118,7 +118,7 @@ describe('la carte d’abonnement dit l’état, puis l’offre', () => {
     const t = monter();
     const plein = (label: string) => {
       const n = parLabel(t, label)!;
-      const st = StyleSheet.flatten(typeof n.props.style === 'function' ? n.props.style({ pressed: false }) : n.props.style) as {
+      const st = StyleSheet.flatten(typeof n.props.style === 'function' ? n.props.style : n.props.style) as {
         backgroundColor?: string;
       };
       return st?.backgroundColor === light.ink;
@@ -130,7 +130,7 @@ describe('la carte d’abonnement dit l’état, puis l’offre', () => {
   it('avec un compte, l’offre redevient l’action pleine de la carte', () => {
     const t = monter();
     const n = parLabel(t, 'Voir l’offre Pro')!;
-    const st = StyleSheet.flatten(n.props.style({ pressed: false })) as { backgroundColor?: string };
+    const st = StyleSheet.flatten(n.props.style) as { backgroundColor?: string };
     expect(st.backgroundColor).toBe(light.ink);
     act(() => n.props.onPress());
     expect(useAccountStore.getState().paywallVisible).toBe(true);

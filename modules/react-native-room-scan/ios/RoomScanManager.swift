@@ -219,6 +219,11 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    */
   private var trajet: [Float] = []
 
+  /// Si l'app tombe en plein scan, la dernière pièce vue reste (voir `CopieDeSecours`).
+  let secours = CopieDeSecours()
+  /// Le passage en cours, tel que RoomPlan le montre ; `nil` dès qu'il s'arrête.
+  private var pieceVue: PieceRelevee?
+
   /*
     LA TORCHE S'ALLUME TOUTE SEULE QUAND IL FAIT SOMBRE — relevé du patron :
     « lorsque lors d'un scan il n'y a pas assez de lumière, active
@@ -364,6 +369,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     }
     arretPourPause = false
     erreurDeFin = nil
+    pieceVue = nil
+    secours.ouvrir(neuf: fresh)
     tenirEveille(true)
     dernierApercu = []
     analyseEnCours = false
@@ -505,6 +512,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       DispatchQueue.main.async { self.pause() }
       return
     }
+    copierLePassageQuiFinit()
     enPause = true
     arretPourPause = true
     gardien.arreter()
@@ -531,6 +539,54 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       guard let self = self, self.generationReleve == generation, self.enPause else { return }
       self.tenirEveille(false)
     }
+  }
+
+  /**
+   LA COPIE DE SECOURS — les passages déjà assemblés de ce relevé, et celui
+   qu'on balaie. Ici, on ne prend que des copies ; tout le reste se fait sur la
+   file de `secours`.
+   */
+  private func copierLeReleve() {
+    guard let vue = pieceVue, vue.piece.walls.count >= CopieDeSecours.MURS_MIN else { return }
+    let pieces: [PieceRelevee] = Array(releves.dropFirst(passagesLivres)) + [vue]
+    let chemin: [Float] = trajet
+    let coupes: [Reperes.Coupe] = coupesDuTrajet
+    secours.ecrire { Self.copieDe(pieces, trajet: chemin, coupes: coupes) }
+  }
+
+  /// Pause, « Terminer » ou panne : la dernière vue, sans attendre les dix secondes.
+  private func copierLePassageQuiFinit() {
+    copierLeReleve()
+    pieceVue = nil
+  }
+
+  /**
+   CE QU'ON RECOPIE A LA FORME DU RELEVÉ RENDU À « TERMINER », sans couleurs,
+   photos ni reliefs. Des passages vus dans des mondes différents ne se
+   superposent pas : on garde le monde où l'on a relevé le plus de murs. Avant
+   iOS 17, une reprise change de monde sans le dire : le passage le plus complet.
+   */
+  static func copieDe(_ pieces: [PieceRelevee], trajet: [Float], coupes: [Reperes.Coupe]) -> [String: Any]? {
+    func metres(_ liste: [PieceRelevee]) -> Float {
+      liste.reduce(Float(0)) { t, p in p.piece.walls.reduce(t) { $0 + $1.dimensions.x } }
+    }
+    var gardees: [PieceRelevee] = laPlusComplete(pieces).map { [$0] } ?? []
+    if #available(iOS 17.0, *) {
+      let mondes = Dictionary(grouping: pieces, by: { $0.repere })
+      gardees = mondes.values.max { metres($0) < metres($1) } ?? []
+    }
+    guard let repere = gardees.first?.repere else { return nil }
+    let salles: [CapturedRoom] = gardees.map { $0.piece }
+    let surfaces: [[String: Any]] = surfacesJSON(
+      walls: salles.flatMap { $0.walls }, doors: salles.flatMap { $0.doors },
+      windows: salles.flatMap { $0.windows }, openings: salles.flatMap { $0.openings })
+    return [
+      "surfaces": surfaces,
+      "objects": objectsJSON(salles.flatMap { $0.objects }),
+      "sections": salles.flatMap { sectionsDe($0) },
+      "sols": salles.flatMap { solsDe($0) },
+      "trajet": Reperes.chemin(trajet, coupes, repere: repere),
+    ]
   }
 
   /**
@@ -682,6 +738,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     }
     abandonne = true
     enPause = true
+    pieceVue = nil
+    secours.fermer()
+    secours.effacer()
     // Ce qui s'assemblait encore pour ce relevé ne sera plus livré.
     generationReleve &+= 1
     stopRejecter?("SCAN_CANCELLED", "Le scan a été abandonné.", nil)
@@ -745,6 +804,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       livrerSiPret()
       return
     }
+    // L'assemblage aussi peut faire tomber l'app : la copie est à jour avant lui.
+    copierLePassageQuiFinit()
     // La session se fige : continuer à lire `currentFrame` ne ferait que
     // rejouer la dernière image et fausser les moyennes.
     RoomColorSampler.shared.detach()
@@ -1024,6 +1085,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         }
         self.livraisonEnCours = false
         self.brutsEnAttente = []
+        // Rien n'a pu s'assembler : la copie reste, elle reviendra au prochain lancement.
+        self.secours.fermer()
         self.tenirEveille(false)
         // Une pause garde ARKit chaud : rien à montrer, la caméra s'éteint.
         self.captureView?.captureSession.arSession.pause()
@@ -1224,6 +1287,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     trajetLivre = trajet.count
     brutsEnAttente = []
     pieceVide = nil
+    // Le JavaScript l'efface une fois le plan sur le disque (voir `effacerLeSecours`).
+    secours.fermer()
     tenirEveille(false)
     // La vue assemble peut-être encore : elle se rendra dans `didPresent`.
     if vueAttendue {
@@ -1434,6 +1499,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     if let camera = lu?.camera { noterLeTrajet(camera) }
     surveillerLaLumiere(lu?.lumiere)
     surveillerLEnergie()
+    if !enPause, !abandonne, stopResolver == nil {
+      pieceVue = PieceRelevee(piece: room, repere: repereEnCours)
+      if secours.due(murs: room.walls.count) { copierLeReleve() }
+    }
     /*
       CINQ NOMBRES, DEUX FOIS PAR SECONDE AU PLUS, ET SEULEMENT S'ILS CHANGENT.
 
@@ -1612,6 +1681,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     if abandonne { return }
     finAttendue = false
     if let error = error {
+      copierLePassageQuiFinit()
       sessionEnPanne = true
       gardien.sessionTombee()
       erreurDeFin = error.localizedDescription

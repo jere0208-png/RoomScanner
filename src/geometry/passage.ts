@@ -224,11 +224,12 @@ const EN_KIT = /bed|storage|table/i;
 const SE_MONTE_OU_RESTE_DEHORS =
   /^(voiture|piscine|spa|abri|pompeAChaleur|parasol|potager|cheminee|billard|babyfoot|convertibleOuvert|fauteuilRelax|etendoir|velo|coffreJouets)$/;
 
-const MASCULINS = /^(s[ée]jour|salon|bureau|dressing|cellier|garage|couloir|d[ée]gagement|wc|grenier|sous-sol|palier|hall|cabinet)/i;
+const MASCULINS = /^(s[ée]jour|salon|bureau|dressing|cellier|garage|couloir|d[ée]gagement|wc|grenier|sous-sol|palier|hall|cabinet|balcon|placard)/i;
 /** « de la chambre », « du séjour », « de l'entrée ». */
 export function deLaPiece(nom: string): string {
   const n = nom.trim();
-  const bas = n.charAt(0).toLowerCase() + n.slice(1);
+  // Un sigle garde ses capitales : « du WC », pas « du wC ».
+  const bas = /^[A-Z]{2}/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1);
   if (/^[aeiouyhàâéèêëîïôöùûü]/i.test(n)) return `de l’${bas}`;
   return MASCULINS.test(n) ? `du ${bas}` : `de la ${bas}`;
 }

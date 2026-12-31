@@ -14,7 +14,7 @@
  * pas est un mensonge écrit noir sur blanc.
  */
 import React from 'react';
-import { AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { useScanStore, type Screen } from '../store/scanStore';
@@ -26,6 +26,7 @@ import {
   type AccesPhotos,
 } from '../ui/photos';
 import { EnTetePage } from '../components/EnTetePage';
+import { Presse } from '../components/Presse';
 
 /** L'adresse à qui l'on écrit — la même que le tchat du service client. */
 export const COURRIEL_SUPPORT = 'echoplansupport@gmail.com';
@@ -58,7 +59,10 @@ const SECTIONS: { titre: string; texte: string }[] = [
       'Les plans, les cotes, l’appareillage et le métré sont écrits dans le ' +
       'stockage de l’application, sur votre appareil. Ils n’ont besoin ' +
       'd’aucune connexion : EchoPlan fonctionne entièrement hors ligne, et ' +
-      'c’est voulu — un chantier n’a pas toujours de réseau.',
+      'c’est voulu — un chantier n’a pas toujours de réseau. Si la ' +
+      'sauvegarde iCloud de votre iPhone est activée, elle les garde aussi, ' +
+      'avec le reste du téléphone. Elle se règle dans les Réglages de ' +
+      'l’iPhone ; EchoPlan, de son côté, n’y envoie rien.',
   },
   {
     titre: TITRE_PHOTOS,
@@ -72,8 +76,9 @@ const SECTIONS: { titre: string; texte: string }[] = [
       'la pellicule, sans album (iOS ne le permet pas). Si vous refusez, ' +
       'elles restent dans l’application et disparaissent avec elle. Les ' +
       'photos prises automatiquement pendant le scan, elles, restent ' +
-      'toujours dans l’application. Aucune de ces images n’est envoyée à ' +
-      'nos serveurs, ni à personne d’autre.',
+      'toujours dans l’application. La sauvegarde de votre iPhone, si elle ' +
+      'est activée, garde les unes et les autres. EchoPlan n’envoie aucune ' +
+      'de ces images à nos serveurs, ni à personne d’autre.',
   },
   {
     titre: 'Ce qui monte sous votre compte',
@@ -82,8 +87,9 @@ const SECTIONS: { titre: string; texte: string }[] = [
       'ouvertures, de l’appareillage, et les identifiants de vos photos — ' +
       'est déposé sous votre compte. Quelques dizaines de kilo-octets. ' +
       'C’est ce qui vous les rend après une réinstallation ou sur un ' +
-      'nouveau téléphone. Sans le Pro, rien ne monte : vos relevés restent ' +
-      'sur le téléphone. Les images, elles, restent toujours chez vous : le ' +
+      'nouveau téléphone. Sans le Pro, rien ne monte chez nous : vos relevés ' +
+      'restent sur le téléphone, et dans sa sauvegarde si vous en avez une. ' +
+      'Les images, elles, restent toujours chez vous : le ' +
       'plan ne porte que leurs renvois.',
   },
   {
@@ -101,7 +107,9 @@ const SECTIONS: { titre: string; texte: string }[] = [
     texte:
       'L’abonnement est encaissé par l’App Store. Nous ne voyons jamais ' +
       'votre moyen de paiement : nous demandons seulement à Apple si votre ' +
-      'abonnement est actif et jusqu’à quand. La résiliation se fait dans ' +
+      'abonnement est actif et jusqu’à quand. Avec un plan mis en ligne part ' +
+      'le reçu signé par Apple : nous le vérifions, et n’en gardons, avec ' +
+      'votre compte, que le numéro et la date de fin. La résiliation se fait dans ' +
       'les Réglages de votre iPhone, Apple ID puis Abonnements.',
   },
   {
@@ -151,19 +159,19 @@ function AccesPhotosLigne({ s }: { s: ReturnType<typeof themed> }) {
     <View style={s.acces}>
       <Text style={s.accesTexte}>{ETAT_ACCES_PHOTOS[acces]}</Text>
       {acces === 'limite' && (
-        <Pressable
+        <Presse
           accessibilityRole="button"
           hitSlop={8}
           onPress={() => {
             choisirPhotosVisibles().then((a) => a && setAcces(a));
           }}>
           <Text style={s.accesGeste}>Choisir les photos visibles</Text>
-        </Pressable>
+        </Presse>
       )}
       {(acces === 'limite' || acces === 'refuse') && (
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={ouvrirReglagesPhotos}>
+        <Presse accessibilityRole="button" hitSlop={8} onPress={ouvrirReglagesPhotos}>
           <Text style={s.accesGeste}>Ouvrir les Réglages</Text>
-        </Pressable>
+        </Presse>
       )}
     </View>
   );

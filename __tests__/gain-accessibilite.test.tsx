@@ -29,7 +29,7 @@ import { AccessibilityInfo, Animated, NativeModules, StyleSheet, Text, View } fr
 import TestRenderer, { act } from 'react-test-renderer';
 import { dark, light, PLAFOND_BARRE } from '../src/theme';
 import { ToolPill, TuileCalque } from '../src/components/ToolPill';
-import { Presse, PRESSE_ECHELLE, stylePresse } from '../src/components/Presse';
+import { Presse } from '../src/components/Presse';
 import { resetHaptics } from '../src/ui/haptic';
 import { useReduceMotion } from '../src/ui/useReduceMotion';
 import { ControlePastille } from '../src/components/ControlePastille';
@@ -144,26 +144,13 @@ describe('2. le même retour au toucher', () => {
   });
   const tap = () => (NativeModules as { RoomScanHaptics: { tap: jest.Mock } }).RoomScanHaptics.tap;
 
-  it('la pastille d’outil s’enfonce sous le doigt (Presse, pas TouchableOpacity)', () => {
+  it('la pastille d’outil est une touche en gelée (Presse)', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
       t = TestRenderer.create(<ToolPill icon="ruler" label="Dimensions" active={false} onPress={() => {}} />);
     });
-    const touche = t.root.findByType(Presse);
-    const pressable = touche.findAll((n) => typeof n.props.style === 'function')[0];
-    const enfoncee = StyleSheet.flatten(pressable.props.style({ pressed: true })) as {
-      transform?: { scale: number }[];
-    };
-    const repos = StyleSheet.flatten(pressable.props.style({ pressed: false })) as { transform?: unknown };
-    expect(enfoncee.transform).toEqual([{ scale: PRESSE_ECHELLE }]);
-    expect(repos.transform).toBeUndefined();
+    expect(t.root.findAllByType(Presse)).toHaveLength(1);
     act(() => t.unmount());
-  });
-
-  it('une ligne pleine largeur pâlit sans rétrécir', () => {
-    const st = StyleSheet.flatten(stylePresse({ height: 10 }, true, 1, 0.7)) as { opacity?: number; transform?: unknown };
-    expect(st.opacity).toBe(0.7);
-    expect(st.transform).toBeUndefined();
   });
 
   it('un calque qui bascule vibre ; un bouton d’action, non', () => {

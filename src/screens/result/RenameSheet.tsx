@@ -7,12 +7,13 @@
  * La feuille, elle, monte avec lui.
  */
 import React from 'react';
-import { Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { useTheme } from '../../theme';
 import { SheetShell } from '../../components/Sheet';
 import { EnTeteFenetre } from '../../components/EnTeteFenetre';
 import { getStyles } from './styles';
 import { NOM_PLAN_MAX } from '../../store/scanStore';
+import { Presse } from '../../components/Presse';
 
 const EN_TETE = { marginBottom: 12 };
 
@@ -55,15 +56,15 @@ export function RenameSheet({
           <Text style={styles.modalSubtitle}>{`${valeur.length}/${NOM_PLAN_MAX} caractères`}</Text>
         )}
         <View style={styles.modalActions}>
-          <TouchableOpacity style={styles.modalPrimary} onPress={onRename}>
+          <Presse style={styles.modalPrimary} onPress={onRename}>
             <Text style={styles.modalPrimaryText}>Renommer</Text>
-          </TouchableOpacity>
+          </Presse>
         </View>
-        <TouchableOpacity style={styles.modalCopy} onPress={onCopy}>
+        <Presse style={styles.modalCopy} onPress={onCopy}>
           <Text style={styles.modalCopyText}>
             Enregistrer comme nouvelle copie
           </Text>
-        </TouchableOpacity>
+        </Presse>
       </View>
     </SheetShell>
   );

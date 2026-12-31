@@ -14,15 +14,22 @@
  *     libre, puis une rangée de plus ;
  *   — LA RÉSERVE DE LA NORME : les modules occupés ne remplissent jamais plus
  *     des quatre cinquièmes du coffret ;
- *   — un coffret du commerce a de une à quatre rangées.
+ *   — L'INTERRUPTEUR GÉNÉRAL ouvre la première rangée, sur deux modules : la
+ *     liste l'oubliait, et commandait une rangée de moins que le dessin ;
+ *   — deux rangées au moins, comme au contrôle (`RANGEES_MIN`). Un coffret du
+ *     commerce en a quatre au plus : au-delà, la liste en commande deux. Elle
+ *     s'arrêtait à quatre quand le tableau dessiné en montrait cinq.
  */
 import { postsOf, type Fixture } from './electrical';
 import type { CeilingFixture } from './ceiling';
+import { RANGEES_MIN } from './existant';
 
 /** Treize modules par rangée, la largeur du coffret courant. */
 export const MODULES_PAR_RANGEE = 13;
-/** Le plus grand coffret qu'on commande. */
+/** Le plus grand coffret du commerce : au-delà, il en faut un second. */
 export const RANGEES_MAX = 4;
+/** L'interrupteur général en tête de tableau, en modules. */
+export const MODULES_IG = 2;
 /** La part occupée au plus : 20 % de réserve. */
 const REMPLISSAGE_MAX = 0.8;
 
@@ -144,7 +151,7 @@ export function tailleDuCoffret(groupes: readonly number[], organes = 0): Taille
   const modules = remplies.reduce((s, m) => s + m, 0);
   if (modules === 0) return { rangees: 0, modules: 0 };
   const reserve = Math.ceil(modules / (MODULES_PAR_RANGEE * REMPLISSAGE_MAX));
-  return { rangees: Math.max(1, Math.min(RANGEES_MAX, Math.max(remplies.length, reserve))), modules };
+  return { rangees: Math.max(RANGEES_MIN, remplies.length, reserve), modules };
 }
 
 /** « 3 rangées », « 1 module » : le nom s'accorde avec son nombre. */

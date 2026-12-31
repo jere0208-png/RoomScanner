@@ -13,6 +13,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
+import { Presse } from '../src/components/Presse';
 import { DecorSheet } from '../src/components/DecorSheet';
 import { catalogItem } from '../src/geometry/catalogue';
 import { useScanStore } from '../src/store/scanStore';
@@ -28,7 +29,7 @@ const mots = (n: TestRenderer.ReactTestInstance) => [n.props.children].flat(9).j
 
 describe('« Décorer » : qui garde sa couleur n’en montre pas', () => {
   const carte = (nom: string) =>
-    arbre!.root.find((n) => n.props.accessibilityLabel === nom && typeof n.props.onPress === 'function' && typeof n.props.style === 'function');
+    arbre!.root.find((n) => n.props.accessibilityLabel === nom && n.type === Presse);
   /** Le petit rond de couleur, posé dans le coin de la vignette. */
   const pastilles = (nom: string) =>
     carte(nom).findAll((n) => {

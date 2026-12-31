@@ -46,6 +46,7 @@ import {
   filtrerAuNiveau,
   pointOnSeg,
   roomOf,
+  roomParts,
   segLength,
   wallQuads,
   type Pt,
@@ -80,11 +81,9 @@ import {
 } from '../geometry/scene3d';
 import { hiddenByBox } from '../geometry/furniture';
 import {
-  VOLUME2_DEBORD,
-  volumeAt,
-  volumeVerdict,
+  contourDuVolume,
+  meublesDeLaPiece,
   wetZones,
-  type WetZone,
 } from '../geometry/volumes';
 import { DUREE_LEVEE, hauteurLevee } from '../ui/levee';
 import { reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
@@ -116,7 +115,7 @@ import {
   type Fixture,
   type FixtureKind,
 } from '../geometry/electrical';
-import type { Circuit } from '../geometry/nfc15100';
+import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } from '../geometry/nfc15100';
 import type { CeilingFixture } from '../geometry/ceiling';
 import { enInclinant, type CadreDeLaMaquette } from '../ui/vueMaquette';
 import {
@@ -285,15 +284,6 @@ const HALO_PART = 0.15;
 const HALO_MURAL = 0.7;
 const BAGUE_DEPART = 0.16;
 const BAGUE_MIN = 4;
-
-/** Le centre d'un contour — il sert à faire déborder une zone humide. */
-function centreDe(pts: { x: number; z: number }[]) {
-  const n = Math.max(1, pts.length);
-  return {
-    x: pts.reduce((t, p) => t + p.x, 0) / n,
-    z: pts.reduce((t, p) => t + p.z, 0) / n,
-  };
-}
 
 /*
   ET C'EST UN RAYON, PLUS UN POLYGONE.
@@ -753,6 +743,24 @@ export function Iso3DView({
       return piece === null || piece === focusRoomId;
     });
   }, [allFixtures, keptWalls, focusRoomId, walls, allRooms]);
+  /*
+    LE MÊME JUGEMENT QUE LE CONTRÔLE (`volumesDesAppareils`) — la maquette
+    rougissait aussi la prise de la chambre, de l'autre côté de la cloison de
+    la douche.
+  */
+  const enVolume = useMemo(
+    () =>
+      showVolumes
+        ? volumesDesAppareils(
+            walls,
+            allRooms,
+            allFixtures,
+            fixturePlacement(allFixtures, walls, roomInputsOf(allRooms, roomParts(walls, allRooms))),
+            objects,
+          )
+        : null,
+    [showVolumes, walls, allRooms, allFixtures, objects],
+  );
   const floors = useMemo(() => floorsOf(allRooms), [allRooms]);
   const roomNames = useMemo(
     () => new Map(rooms.map((r) => [r.id, r.name])),
@@ -2881,20 +2889,16 @@ export function Iso3DView({
     const volumes: { id: string; niveau: 1 | 2; pts: { sx: number; sy: number }[] }[] = [];
     const interdits: { id: string; cx: number; cy: number }[] = [];
     if (showVolumes) {
-      const zones: WetZone[] = wetZones(keptObjects as never, solDesMurs(keptWalls));
-      for (const [i, z] of zones.entries()) {
-        // Le contour de la zone, et son débord : deux anneaux concentriques.
-        for (const [niveau, marge] of [
-          [2, VOLUME2_DEBORD],
-          [1, 0],
-        ] as [1 | 2, number][]) {
-          const c = centreDe(z.pts);
-          const pts = z.pts.map((q: { x: number; z: number }) => {
-            const dx = q.x - c.x;
-            const dz = q.z - c.z;
-            const d = Math.hypot(dx, dz) || 1;
-            const p3 = { x: q.x + (dx / d) * marge, y: 0.01, z: q.z + (dz / d) * marge };
-            const pr = project(p3);
+      const contours = scene.rooms.map((r) => ({ id: r.roomId, outline: r.surface?.pts }));
+      const zones = keptObjects.flatMap((o) => {
+        const piece = contours.find((r) => r.outline && meublesDeLaPiece([o], r, contours).length > 0)?.outline;
+        return wetZones([o], solDesMurs(keptWalls)).map((z) => ({ z, piece }));
+      });
+      for (const [i, { z, piece }] of zones.entries()) {
+        // Le volume 1, et son débord — celui-là même que juge le contrôle.
+        for (const niveau of [2, 1] as const) {
+          const pts = contourDuVolume(z, niveau, piece).map((q) => {
+            const pr = project({ x: q.x, y: 0.01, z: q.z });
             return { sx: pr.sx, sy: pr.sy };
           });
           volumes.push({ id: `${i}`, niveau, pts });
@@ -2914,12 +2918,10 @@ export function Iso3DView({
           const face = wallFace(w, quadsV.get(w.id), f.side);
           if (face.nx * st * sp + face.nz * ct * sp <= 0) continue;
           const pf = facePoint(face, faceX(face, f.along), 0.02);
-          const v = volumeAt({ x: pf.x, z: pf.z }, f.height, zones);
-          if (v === null) continue;
           // La norme ne dit pas la même chose de tout : un socle est interdit
-          // en volume 2, une commande y est admise. C'est `volumeVerdict` qui
+          // en volume 2, un luminaire y est admis. C'est `volumeVerdict` qui
           // tranche — une seule source pour la règle, ici comme au contrôle.
-          if (volumeVerdict(f.kind, v).allowed) continue;
+          if (enVolume?.get(f.id)?.allowed !== false) continue;
           const q = project({ x: pf.x, y: f.height, z: pf.z });
           interdits.push({ id: f.id, cx: q.sx, cy: q.sy });
         }
@@ -2967,6 +2969,7 @@ export function Iso3DView({
     rayonCadre,
     showMeasures,
     showElecTags,
+    enVolume,
     keptObjects,
     showSurfaces,
     solidWalls,

@@ -11,7 +11,7 @@
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import { DEBORD_COTE, DEBORD_DOIGT } from '../ui/bandeau';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu, IconeBandeau, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
@@ -19,11 +19,12 @@ import { frCategory } from '../geometry/furniture';
 import { catalogItem } from '../geometry/catalogue';
 import type { PromptData } from './Sheet';
 import type { VerdictDePassage } from '../geometry/passage';
-import type { Palette } from '../theme';
+import { PLAFOND_BARRE, type Palette } from '../theme';
 
 import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from '../geometry/alignement';
 import { lireMetres } from '../ui/saisieCote';
+import { Presse } from './Presse';
 
 const fr2 = (v: number) => v.toFixed(2).replace('.', ',');
 
@@ -145,7 +146,7 @@ export function Fleche({
 }) {
   const { demarrer, arreter } = useRepetition(onPas);
   return (
-    <TouchableOpacity
+    <Presse
       style={style}
       // Ce que le dessin rend à la carte, le débord le rend au doigt.
       hitSlop={DEBORD_DOIGT}
@@ -163,7 +164,7 @@ export function Fleche({
       <Svg width={17} height={17} viewBox="0 0 24 24">
         <Path d={d} fill={couleur} fillRule="evenodd" />
       </Svg>
-    </TouchableOpacity>
+    </Presse>
   );
 }
 
@@ -306,17 +307,17 @@ export function ObjectBar({
     mot?: string,
   ) => verrou ? (
     // Verrouillé : la cote se lit, elle ne s'ouvre plus.
-    <View style={[styles.clChamp, local.fige]} accessibilityLabel={`${titre}, verrouillé`}>
-      {mot ? <Text style={styles.clMot}>{mot}</Text> : null}
-      <Text style={styles.clValeur} numberOfLines={1}>
+    <View style={[styles.clChamp, local.cote, local.fige]} accessibilityLabel={`${titre}, verrouillé`}>
+      {mot ? <Text style={styles.clMot} maxFontSizeMultiplier={PLAFOND_COTE}>{mot}</Text> : null}
+      <Text style={styles.clValeur} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_COTE}>
         {fr2(valeur)}
       </Text>
-      {unite ? <Text style={styles.unit}>{unite}</Text> : null}
+      {unite ? <Text style={styles.unit} maxFontSizeMultiplier={PLAFOND_COTE}>{unite}</Text> : null}
     </View>
   ) : (
-    <TouchableOpacity
+    <Presse
       hitSlop={DEBORD_COTE}
-      style={styles.clChamp}
+      style={[styles.clChamp, local.cote]}
       accessibilityLabel={titre}
       onPress={() =>
         onPrompt({
@@ -333,12 +334,12 @@ export function ObjectBar({
           },
         })
       }>
-      {mot ? <Text style={styles.clMot}>{mot}</Text> : null}
-      <Text style={styles.clValeur} numberOfLines={1}>
+      {mot ? <Text style={styles.clMot} maxFontSizeMultiplier={PLAFOND_COTE}>{mot}</Text> : null}
+      <Text style={styles.clValeur} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_COTE}>
         {fr2(valeur)}
       </Text>
-      {unite ? <Text style={styles.unit}>{unite}</Text> : null}
-    </TouchableOpacity>
+      {unite ? <Text style={styles.unit} maxFontSizeMultiplier={PLAFOND_COTE}>{unite}</Text> : null}
+    </Presse>
   );
 
   /** Une flèche : un centimètre par pas, dans l'axe de l'écran. */
@@ -362,7 +363,7 @@ export function ObjectBar({
     onPress: () => void,
   ) => (
     <View style={styles.bandeauCellule}>
-      <TouchableOpacity
+      <Presse
         style={styles.iconBtn}
         hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
         accessibilityLabel={label}
@@ -370,7 +371,7 @@ export function ObjectBar({
         <Svg width={17} height={17} viewBox="0 0 24 24">
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
-      </TouchableOpacity>
+      </Presse>
       {/* Le mot sous la pastille : voir `bandeauMot`. Il reste — un bouton
           muet se touche pour savoir, et c'est un relevé du patron. */}
       <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
@@ -419,7 +420,7 @@ export function ObjectBar({
           </Text>
         </View>
         {onTeinte && (
-          <TouchableOpacity
+          <Presse
             accessibilityRole="button"
             accessibilityLabel="Couleur du meuble"
             hitSlop={10}
@@ -430,7 +431,7 @@ export function ObjectBar({
                 <Path d="M2 20 L20 2 M-2 12 L12 -2 M8 24 L24 8" stroke={palette.inkFaint} strokeWidth={1.4} />
               </Svg>
             )}
-          </TouchableOpacity>
+          </Presse>
         )}
         {/* Les gestes ont leur ligne : la carte s'arrête avant le ✓, et à côté
             d'eux le nom disparaissait. Ceux qui sont déjà autour du meuble
@@ -474,7 +475,7 @@ export function ObjectBar({
       {((passage && !passage.ok) || bloque || onCaler) && (
         <View style={[local.verdicts, styles.bandeauFilet]}>
           {passage && !passage.ok && (
-            <TouchableOpacity
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Ça passe ?"
               accessibilityHint={texteDePassage(passage)}
@@ -484,13 +485,13 @@ export function ObjectBar({
               <Svg width={14} height={14} viewBox="0 0 24 24">
                 <Path d={SOLAIRES.ouvertures} fill={passage.ok ? palette.green : palette.amber} fillRule="evenodd" />
               </Svg>
-              <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={2}>
+              <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 {texteDePassage(passage)}
               </Text>
-            </TouchableOpacity>
+            </Presse>
           )}
           {onCaler ? (
-            <TouchableOpacity
+            <Presse
               accessibilityRole="button"
               accessibilityLabel="Caler dans sa niche"
               hitSlop={6}
@@ -499,10 +500,10 @@ export function ObjectBar({
               <Svg width={14} height={14} viewBox="0 0 24 24">
                 <Path d={SOLAIRES.centrer} fill={palette.blue} fillRule="evenodd" />
               </Svg>
-              <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={1}>
+              <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 Caler dans sa niche
               </Text>
-            </TouchableOpacity>
+            </Presse>
           ) : null}
           {bloque ? (
             <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(1)}>
@@ -523,10 +524,10 @@ export function ObjectBar({
               {fleche('Déplacer vers le bas', 0, 1, SOLAIRES.flecheBas)}
               {/* Ce que fait le geste, en trois mots : sans cette note, le
                   maintien ne se découvre que par hasard. */}
-              <Text style={styles.nudgeNote}>1 cm · maintenir</Text>
+              <Text style={styles.nudgeNote} maxFontSizeMultiplier={1}>1 cm · maintenir</Text>
             </>
           )}
-          {verrou && <Text style={[styles.nudgeNote, local.notePleine]}>Verrouillé : il ne bouge plus.</Text>}
+          {verrou && <Text style={[styles.nudgeNote, local.notePleine]} maxFontSizeMultiplier={PLAFOND_BARRE}>Verrouillé : il ne bouge plus.</Text>}
         </View>
       )}
       {/*
@@ -539,7 +540,7 @@ export function ObjectBar({
         (`flexWrap`) : sur un petit modèle, deux rangées de deux valent mieux
         qu'une pastille rognée, et c'est toujours la cote qu'on vient lire.
       */}
-      <View style={styles.editRow}>
+      <View style={[styles.editRow, local.cotes]}>
         {champ(
           'Largeur',
           object.width,
@@ -586,8 +587,18 @@ export function ObjectBar({
 
 }
 
+/**
+ * EN GROS CARACTÈRES, LA BARRE NE GRANDIT PRESQUE PAS — elle se pose sur le
+ * plan : à 200 %, ses cotes et sa note prenaient une rangée de plus et
+ * cachaient le bas du logement. Au-delà de 1,1, « Du sol » repasse à la ligne.
+ */
+const PLAFOND_COTE = 1.1;
+
 const local = StyleSheet.create({
   verdicts: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, paddingTop: 6 },
+  /* Serrées d'un rien : à 375 de large, « Du sol » passait seul à la ligne. */
+  cotes: { gap: 4 },
+  cote: { paddingHorizontal: 5, gap: 2 },
   /** Une cote verrouillée : lue, pas ouverte. */
   fige: { opacity: 0.6 },
   entete: { flexWrap: 'wrap' },

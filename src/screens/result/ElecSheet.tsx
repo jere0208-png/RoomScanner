@@ -14,7 +14,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -33,6 +32,7 @@ import { getStyles } from './styles';
 import { VignetteAppareil } from '../../components/VignetteAppareil';
 import { AlerteHote } from '../../components/AlerteHote';
 import { CroixFermer } from '../../components/CroixFermer';
+import { Presse } from '../../components/Presse';
 import { PLAFOND_TITRE } from '../../components/EnTetePage';
 
 export function ElecSheet({
@@ -142,7 +142,7 @@ export function ElecSheet({
                       {family.kinds.map((kind) => {
                         const spec = FIXTURES[kind];
                         return (
-                          <TouchableOpacity
+                          <Presse
                             key={kind}
                             style={[styles.elecChip, agrandi && { width: '48%' }]}
                             // Le symbole ne dit rien à un lecteur d'écran :
@@ -195,7 +195,7 @@ export function ElecSheet({
                             <Text style={styles.elecChipText} maxFontSizeMultiplier={1.6}>
                               {spec.label}
                             </Text>
-                          </TouchableOpacity>
+                          </Presse>
                         );
                       })}
                     </View>

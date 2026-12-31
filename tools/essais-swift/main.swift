@@ -1,7 +1,7 @@
 /*
   LES RÈGLES DU RELIEF, DÉROULÉES SANS IPHONE — le vrai Swift de l'app
   (`RoomScanReliefRegle.swift`, `RoomScanLecture.swift`, `RoomScanAbords.swift`, `RoomScanMemoire.swift`,
-  `RoomScanReperes.swift`,
+  `RoomScanReperes.swift`, `RoomScanSecours.swift`,
   `RoomScanMaillage.swift`), pas une copie.
   Lancé par le travail « SDK Apple (scan) », sur Linux.
 */
@@ -400,6 +400,7 @@ do {
 lesReperes()
 lesAbords()
 lesPhotosDeMur()
+laCopieDeSecours()
 
 print(rates == 0 ? "TOUT EST JUSTE" : "\(rates) RATÉS")
 exit(rates == 0 ? 0 : 1)

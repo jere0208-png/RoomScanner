@@ -225,6 +225,7 @@ La seule question possible : une boîte de 30 à 50 cm, au ras de la baie et de 
 | Pause, reprise | le relief se rallume si RoomPlan l'a retiré, trois fois au plus | déroulé (règle) |
 | Appel | la même image d'une seconde à l'autre : aucun ordre, aucune conclusion. Avant, un appel vidéo de 15 s faisait renoncer pour « caméra lente » | règle déroulée ; la détection, lue |
 | App fermée par iOS pendant un appel | passait pour un plantage et privait le scan suivant de relief ; corrigé | lu |
+| RoomPlan ferme l'app en plein scan (iOS 27.0 à 27.2, signalé sur le forum d'Apple, fil 855198) | un seul plantage coupait le relief du scan suivant ; sous ces versions il en faut deux de suite (`renonceApresPlantage`). Et le scan coupé revient : copie de secours toutes les dix secondes (`RoomScanSecours.swift`), rendue par « Reprendre » | règle et fichier déroulés par `essais-swift` ; sur l'iPhone, à voir |
 | Écran quitté pendant la relance | plus d'ordre dès que la vue n'est plus à l'écran ; la croix arrête le gardien avant ARKit | lu |
 | Pause longue | ARKit reste chaud, maillage compris ; le gardien veille maintenant toutes les cinq secondes et ne fait que retirer | déroulé (règle) ; l'arrêt réel, lu |
 

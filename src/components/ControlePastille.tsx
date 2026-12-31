@@ -18,11 +18,12 @@
  * patron est « légère ».
  */
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { ombreBouton, PLAFOND_BARRE, themedStyles, useTheme, type Palette } from '../theme';
 import { useReduceMotion } from '../ui/useReduceMotion';
+import { Presse } from './Presse';
 
 /**
  * Diamètre du bouton : celui des autres ronds de l'en-tête, où il vit
@@ -129,7 +130,7 @@ export function ControlePastille({
           ]}
         />
       )}
-      <TouchableOpacity
+      <Presse
         accessibilityLabel={
           releve
             ? `Défauts du relevé — ${alertes} à corriger`
@@ -143,14 +144,13 @@ export function ControlePastille({
                 ? 'Contrôle — rien à corriger, une alimentation à prévoir'
                 : 'Contrôle — conforme'
         }
-        activeOpacity={0.8}
         hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
         style={[styles.bouton, { borderColor: teinte }]}
         onPress={onPress}>
         <Svg width={23} height={23} viewBox="0 0 24 24">
           <Path d={SOLAIRES.bouclier} fill={teinte} fillRule="evenodd" />
         </Svg>
-      </TouchableOpacity>
+      </Presse>
       {/*
         LE COMPTE, SUR LE BOUTON — relevé du patron : « peaufine la partie
         élec ». Le rouge disait « pas aux normes », pas COMBIEN. Une

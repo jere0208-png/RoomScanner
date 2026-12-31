@@ -117,7 +117,9 @@ describe('le plan de l’exemple, épuré', () => {
 
   it('la légende dessine le logo RJ une fois, avec ou sans prises', () => {
     const ecrits = mots(plan).map((m) => m.texte);
-    expect(ecrits.filter((t) => t.startsWith('RJ45') && t !== 'RJ45')).toEqual(['RJ45, seule ou avec prises']);
+    expect(ecrits.filter((t) => t.startsWith('RJ45,'))).toEqual(['RJ45, seule ou avec prises']);
+    // La plaque double du séjour (tour 8) a son « ×2 », donc sa ligne à elle, une seule fois.
+    expect(ecrits.filter((t) => t === 'RJ45 double')).toHaveLength(1);
     // Et sur le plan, chaque prise de communication porte son mot, comme
     // chez l'architecte (DCE « Romeo »).
     expect(ecrits.filter((t) => t === 'RJ45').length).toBeGreaterThan(0);

@@ -109,8 +109,17 @@ export const MOIS_OFFERTS = Math.round(
 export type Offre = 'mensuel' | 'annuel';
 /** Ce qu'a donné un appui sur « S'abonner ». */
 export type IssueAchat = 'achete' | 'annule' | 'attente' | 'en-cours';
-/** Ce qu'a donné « Restaurer l'achat ». */
-export type IssueRestauration = 'restaure' | 'aucun';
+/** Ce qu'a donné « Restaurer l'achat ». Sans réponse de l'App Store, l'appel rejette. */
+export type IssueRestauration = 'restaure' | 'aucun' | 'annule' | 'en-cours';
+/**
+ * LE TEMPS QUE L'APP STORE SE METTE À JOUR après un achat réussi : dans ces
+ * dix minutes, son « aucun abonnement » est un retard, pas une fin. Court
+ * devant le plus petit abonnement (un mois) : une vraie fin s'arrête toujours.
+ */
+const DELAI_APRES_ACHAT = 10 * 60_000;
+/** L'abonnement que dit une réponse du serveur, pour ce compte. */
+const abonnementDuServeur = (qui: string, r: Record<string, unknown>) =>
+  r.pro === 'abonnement' ? { qui, fin: typeof r.echeance === 'number' ? r.echeance : null } : null;
 /** Les abonnements tels que l'App Store les vend, par facturation. */
 export type OffresPro = Partial<Record<Offre, ProduitPro>>;
 
@@ -154,6 +163,10 @@ export function offreDeBienvenue(
 const CLE = 'roomscanner.compte.v1';
 /** La surprise ne se joue qu'une fois par appareil : le drapeau du déjà-vu. */
 const CLE_SURPRISE = 'roomscanner.surprise.v1';
+/** Les plans que CE compte a déjà reçus (voir `lesMontes` dans `scanStore`). */
+export const CLE_MONTES = 'roomscanner.montes.v1';
+/** « J'ai déjà repris mes plans ici » (voir `REPRISE_KEY` dans `scanStore`). */
+export const CLE_REPRISE = 'roomscanner.reprise.v1';
 /** La surprise s'est-elle déjà montrée (ici ou lors d'un lancement passé) ? */
 let surpriseDejaMontree = false;
 
@@ -249,6 +262,17 @@ interface AccountState {
   proEcheance: number | null;
   /** Un prélèvement suivra-t-il ? Faux quand l'abonnement a été résilié. */
   proReconduit: boolean;
+  /**
+   * Le dernier achat réussi : quand, et par quel compte (`''` : l'invité).
+   * Gardé sur le disque, l'app peut être relancée juste après avoir payé.
+   */
+  achatRecent: { a: number; qui: string } | null;
+  /**
+   * Le compte dont le SERVEUR a dit l'abonnement, et sa fin (`null` : il ne la
+   * dit pas). L'App Store ne connaît que l'identifiant Apple de ce téléphone :
+   * son « aucun » ne le dément pas, jusqu'à cette fin.
+   */
+  proDuServeur: { qui: string; fin: number | null } | null;
   /** Redemande l'échéance à l'App Store. Silencieux : c'est un affichage. */
   rafraichirEcheance: () => Promise<void>;
 
@@ -291,6 +315,8 @@ interface AccountState {
   achatEnCours: boolean;
   /** `restaure` : l'App Store a rendu l'abonnement ; `aucun` : rien à rendre. */
   restaurerPro: () => Promise<IssueRestauration>;
+  /** Une restauration attend l'App Store : un second appui ne la relance pas. */
+  restaurationEnCours: boolean;
   peutCreerPlan: () => boolean;
   /**
    * LA BARRIÈRE DE L'INVITÉ EST L'EXPORT — relevé du patron : « on doit
@@ -318,7 +344,10 @@ interface AccountState {
   profiterSurprise: () => void;
 }
 
-const persister = (s: AccountState) =>
+/** Le jeton que le trousseau tient, s'il en tient un. */
+let jetonAuTrousseau: string | null = null;
+
+const ecrireLeCompte = (s: AccountState) =>
   AsyncStorage.setItem(
     CLE,
     JSON.stringify({
@@ -328,9 +357,24 @@ const persister = (s: AccountState) =>
       proVia: s.proVia,
       plansUtilises: s.plansUtilises,
       bonusEssais: s.bonusEssais,
-      jeton: s.jeton,
+      ...(s.jeton && s.jeton === jetonAuTrousseau ? { auTrousseau: true } : { jeton: s.jeton }),
+      achatRecent: s.achatRecent,
     }),
   ).catch(() => {});
+
+/**
+ * LE JETON DE SESSION VA AU TROUSSEAU — le stockage de l'app entre désormais
+ * dans la sauvegarde iCloud, et ce jeton ouvre les plans du compte. Il ne
+ * quitte le stockage qu'une fois le trousseau servi : refusé, ou sans
+ * trousseau (Android), il reste où il était.
+ */
+const persister = async (s: AccountState) => {
+  await ecrireLeCompte(s);
+  if ((s.jeton || null) === jetonAuTrousseau) return;
+  await fusionnerMarqueur({ jeton: s.jeton || undefined });
+  const la = useAccountStore.getState();
+  if (la.jeton && la.jeton === jetonAuTrousseau) await ecrireLeCompte(la);
+};
 
 /** Un identifiant d'appareil : posé une fois dans le trousseau, il sert au
  *  verrou côté serveur. Pas besoin de vrai aléa cryptographique — il doit
@@ -352,8 +396,9 @@ async function fusionnerMarqueur(
     plans: patch.plans ?? courant.plans,
     pro: 'pro' in patch ? patch.pro : courant.pro,
     appareil: courant.appareil ?? nouvelAppareil(),
+    jeton: 'jeton' in patch ? patch.jeton : courant.jeton,
   };
-  await ecrireMarqueur(fusion);
+  if (await ecrireMarqueur(fusion)) jetonAuTrousseau = fusion.jeton ?? null;
   return fusion;
 }
 
@@ -368,6 +413,9 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   plansUtilises: 0,
   paywallVisible: false,
   achatEnCours: false,
+  restaurationEnCours: false,
+  achatRecent: null,
+  proDuServeur: null,
   codesInternes: false,
   surpriseVisible: false,
   offres: null,
@@ -428,8 +476,20 @@ export const useAccountStore = create<AccountState>((set, get) => ({
         (il ne dépend pas de l'App Store). Sans cette branche, un abonné qui
         résiliait gardait le Pro à vie. Un silence (`null`), lui, ne retire
         rien : hors ligne ou sans réponse, on ne punit personne.
+
+        DEUX « AUCUN » NE VEULENT PAS DIRE « FINI », et on relit maintenant à
+        chaque retour dans l'app : celui qui suit de près un achat réussi
+        (l'App Store n'est pas encore à jour), et celui d'un abonnement que
+        le serveur connaît, payé avec un autre identifiant Apple. Sauf s'il a
+        été remboursé ICI : le serveur, lui, ne l'apprend pas.
       */
       set({ proEcheance: null });
+      const { compte, achatRecent, proDuServeur } = get();
+      const depuisLAchat = achatRecent && achatRecent.qui === (compte?.id ?? '') ? Date.now() - achatRecent.a : -1;
+      // Une date dans le futur (horloge reculée) ne protège rien.
+      if (depuisLAchat >= 0 && depuisLAchat < DELAI_APRES_ACHAT) return;
+      const { qui, fin } = proDuServeur ?? { qui: null, fin: null };
+      if (compte && qui === compte.id && !e.rembourse && (fin === null || fin > Date.now())) return;
       if (get().pro && get().proVia === 'abonnement') {
         set({ pro: false, proVia: null });
         persister(get());
@@ -440,15 +500,15 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     set({ proEcheance: e.expiration, proReconduit: e.reconduit });
     // Une échéance trouvée, c'est un abonnement DÉTENU : sur un téléphone
     // neuf où l'utilisateur ne pense pas à « Restaurer l'achat », c'est
-    // elle qui lui rend son Pro.
+    // elle qui lui rend son Pro. La page qui le vend n'a plus rien à vendre.
     if (!get().pro) {
-      set({ pro: true, proVia: 'abonnement' });
+      set({ pro: true, proVia: 'abonnement', paywallVisible: false });
       persister(get());
     }
   },
 
   charger: async () => {
-    let local: Partial<AccountState> = {};
+    let local: Partial<AccountState> & { auTrousseau?: boolean } = {};
     try {
       const brut = await AsyncStorage.getItem(CLE);
       if (brut) local = JSON.parse(brut);
@@ -460,7 +520,18 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     // le Pro, lui, appartient à SON COMPTE — il ne se relit du trousseau
     // que si c'est bien ce compte-là qui se recharge.
     const marqueur = await lireMarqueur();
-    const compteLocal = (local.compte as Compte) ?? null;
+    jetonAuTrousseau = marqueur?.jeton ?? null;
+    const duTrousseau = marqueur?.compte === (local.compte as Compte)?.id ? marqueur?.jeton : undefined;
+    /*
+      UN IPHONE NEUF, RESTAURÉ D'UNE SAUVEGARDE : les plans sont là, le
+      trousseau non. Connecté sans jeton, plus rien ne monterait et rien ne le
+      dirait : on redemande la connexion, et les plans faits depuis la
+      sauvegarde redescendront. Rien ne s'écrit : si le trousseau était
+      seulement verrouillé, le lancement suivant le relit.
+    */
+    const restaure = !!local.auTrousseau && !duTrousseau;
+    if (restaure) AsyncStorage.removeItem(CLE_REPRISE).catch(() => {});
+    const compteLocal = restaure ? null : ((local.compte as Compte) ?? null);
     const proDuTrousseau =
       marqueur?.pro && marqueur.compte === compteLocal?.id
         ? marqueur.pro
@@ -489,8 +560,11 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       ),
       // Le relevé offert survit au redémarrage : c'est un dû.
       bonusEssais: Number(local.bonusEssais) || 0,
-      jeton: typeof local.jeton === 'string' ? local.jeton : null,
+      jeton: typeof local.jeton === 'string' ? local.jeton : (duTrousseau ?? null),
+      achatRecent: typeof local.achatRecent?.a === 'number' ? local.achatRecent : null,
     });
+    // Le jeton d'une version d'avant quitte le stockage.
+    if (compteLocal && local.jeton && marqueur?.compte === compteLocal.id) await persister(get());
     // L'App Store, lui, sait jusqu'à quand c'est payé : on le demande à
     // chaque ouverture, sans attendre la réponse pour afficher l'app.
     get().rafraichirEcheance().catch(() => {});
@@ -502,17 +576,23 @@ export const useAccountStore = create<AccountState>((set, get) => ({
         jeton: s.jeton,
       });
       if (etat?.ok) {
+        // Relu APRÈS l'attente : l'App Store a pu répondre « aucun » entre-temps,
+        // et l'état d'avant rendait le Pro à un abonnement fini.
+        const ici = get();
         set({
           codesInternes: etat.codes === true,
           admin: etat.admin === true,
-          pro: s.pro || etat.pro === 'code' || etat.pro === 'abonnement',
+          proDuServeur: abonnementDuServeur(s.compte.id, etat),
+          pro: ici.pro || etat.pro === 'code' || etat.pro === 'abonnement',
           proVia:
-            s.proVia ??
+            ici.proVia ??
             (etat.pro === 'code' || etat.pro === 'abonnement'
               ? (etat.pro as 'code' | 'abonnement')
               : null),
           plansUtilises: Math.max(s.plansUtilises, Number(etat.plans) || 0),
         });
+        // Le serveur ne sait rien d'un remboursement : l'App Store, si.
+        if (etat.pro === 'abonnement') get().rafraichirEcheance().catch(() => {});
       }
     }
   },
@@ -545,7 +625,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     const fusion = await fusionnerMarqueur(
       memeCompte
         ? { compte: compte.id }
-        : { compte: compte.id, pro: undefined },
+        : { compte: compte.id, pro: undefined, jeton: undefined },
     );
     const reponse = await api('connecter', {
       identifiant: compte.id,
@@ -577,6 +657,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       set({
         pro: s.pro || !!proServeur,
         proVia: s.proVia ?? proServeur,
+        proDuServeur: abonnementDuServeur(compte.id, reponse),
         plansUtilises: Math.max(s.plansUtilises, Number(reponse.plans) || 0),
       });
     }
@@ -673,6 +754,8 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       proVia: null,
       proEcheance: null,
       jeton: null,
+      // Il porte l'identifiant du compte : rien n'en reste sur le disque.
+      achatRecent: null,
       codesInternes: false,
       admin: false,
     });
@@ -696,6 +779,9 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       const r = await api('supprimer', { identifiant: s.compte.id, jeton: s.jeton });
       if (!r?.ok) return 'echec';
       issue = 'efface';
+      // Le serveur a tout effacé : gardée, cette liste ferait croire, au compte
+      // recréé, que ses plans ont été jetés ailleurs, et rien ne remonterait.
+      AsyncStorage.removeItem(CLE_MONTES).catch(() => {});
     }
     // L'identité sort du trousseau ; le compteur de plans y reste, et le
     // Pro tombe avec le compte.
@@ -706,6 +792,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       proVia: null,
       jeton: null,
       proEcheance: null,
+      achatRecent: null,
       codesInternes: false,
       admin: false,
     });
@@ -753,7 +840,12 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     }
     if (r === 'attente') return 'attente';
     if (r !== true) return 'annule';
-    set({ pro: true, proVia: 'abonnement', paywallVisible: false });
+    set({
+      pro: true,
+      proVia: 'abonnement',
+      paywallVisible: false,
+      achatRecent: { a: Date.now(), qui: get().compte?.id ?? '' },
+    });
     persister(get());
     // Le trousseau ne retient que le Pro d'un COMPTE (voir `connecter`).
     if (get().compte) fusionnerMarqueur({ pro: 'abonnement' }).catch(() => {});
@@ -765,6 +857,9 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   },
 
   restaurerPro: async () => {
+    // Le même verrou que l'achat : deux appuis ouvraient deux demandes
+    // d'identifiant Apple, l'une sur l'autre.
+    if (get().restaurationEnCours) return 'en-cours';
     /*
       L'INVITÉ RESTAURE AUSSI — revue App Store (3.1.1) : « Restaurer
       l'achat » en invité répondait « Créez un compte », puis « Aucun achat
@@ -774,12 +869,17 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       LES DEUX PRODUITS, PAS UN. Qui a pris l'annuel et change de téléphone
       ne détient PAS le mensuel : ne demander que celui-là lui répondrait
       « aucun achat trouvé » alors qu'il a payé l'année. On interroge donc
-      les deux, et le premier qui répond oui suffit.
+      les deux, EN UNE FOIS : la question à l'App Store est la même.
     */
-    const ok =
-      (await restaurerAbonnement(PRODUIT_PRO)) ||
-      (await restaurerAbonnement(PRODUIT_PRO_AN));
-    if (!ok) return 'aucun';
+    set({ restaurationEnCours: true });
+    let r: boolean | 'annule';
+    try {
+      r = await restaurerAbonnement([PRODUIT_PRO, PRODUIT_PRO_AN]);
+    } finally {
+      set({ restaurationEnCours: false });
+    }
+    if (r === 'annule') return 'annule';
+    if (r !== true) return 'aucun';
     set({ pro: true, proVia: 'abonnement', paywallVisible: false });
     persister(get());
     get().rafraichirEcheance().catch(() => {});

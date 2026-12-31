@@ -133,6 +133,8 @@ des trous de configuration. À cocher un par un.
       ET **les plans** (« Contenu utilisateur », lié à l'identité) : quand on
       est connecté, ils sont déposés sur le serveur pour suivre le compte d'un
       téléphone à l'autre. Les photos, elles, restent sur le téléphone.
+      ET **l'abonnement** (« Historique d'achats », lié à l'identité) : son
+      numéro et sa date de fin sont gardés avec le compte.
 - [ ] **La phrase d'usage de la caméra** (`NSCameraUsageDescription`) relue :
       Apple refuse les phrases vagues.
 - [ ] **Un compte de démonstration** pour l'équipe de revue, et une note qui

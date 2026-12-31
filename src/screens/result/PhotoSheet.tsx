@@ -7,8 +7,9 @@
  * supprimé entre-temps est dit plutôt que laissé vide.
  */
 import React from 'react';
-import { Image, Modal, Pressable, Text, TouchableOpacity, View } from 'react-native';
-import { useTheme } from '../../theme';
+import { Image, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { AlerteHote } from '../../components/AlerteHote';
+import { PLAFOND_BARRE, useTheme } from '../../theme';
 import { segLength, type WallSeg } from '../../geometry/floorplan';
 import { useScanStore } from '../../store/scanStore';
 import {
@@ -20,12 +21,14 @@ import {
 } from '../../ui/photos';
 import { fr } from './format';
 import { getStyles } from './styles';
+import { Presse } from '../../components/Presse';
 
 export function PhotoSheet({
   photoId,
   photos,
   walls,
   onClose,
+  onAutre,
   onDelete,
 }: {
   /** La photo ouverte, ou `null` quand il n'y en a pas. */
@@ -33,9 +36,14 @@ export function PhotoSheet({
   photos: { id: string; wallId: string; path: string }[];
   walls: WallSeg[];
   onClose: () => void;
+  /** Reprendre ce mur en photo, sans quitter celle-ci. */
+  onAutre?: (wallId: string) => void;
   onDelete: (id: string) => void;
 }) {
   const styles = getStyles(useTheme());
+  /* Texte grossi : à 375 de large, les deux gestes ne laissaient que 24 points
+     à « Mur de 3,20 m ». La légende prend alors sa ligne, au-dessus d'eux. */
+  const agrandi = useWindowDimensions().fontScale > 1.1;
   /** La dernière photo qu'on est allé rechercher : une tentative, pas deux. */
   const repose = React.useRef<string | null>(null);
   /**
@@ -77,7 +85,13 @@ export function PhotoSheet({
       transparent
       animationType="fade"
       onRequestClose={onClose}>
-      <Pressable style={styles.photoFond} onPress={onClose}>
+      {/* Sans `accessible={false}`, VoiceOver ne voit qu'un seul grand bouton,
+          et ceux du bas sont hors d'atteinte ; son geste de retour ferme. */}
+      <Pressable
+        style={styles.photoFond}
+        accessible={false}
+        onAccessibilityEscape={onClose}
+        onPress={onClose}>
         {ph ? (
           <>
             {/*
@@ -107,7 +121,7 @@ export function PhotoSheet({
               <View style={styles.photoManque}>
                 <Text style={styles.photoManqueTexte}>{aDire.texte}</Text>
                 {aDire.geste ? (
-                  <TouchableOpacity
+                  <Presse
                     accessibilityRole="button"
                     onPress={() => reparer(ph.id, aDire.geste!)}>
                     <Text style={styles.photoManqueGeste}>
@@ -115,21 +129,31 @@ export function PhotoSheet({
                         ? 'Choisir les photos'
                         : 'Ouvrir les Réglages'}
                     </Text>
-                  </TouchableOpacity>
+                  </Presse>
                 ) : null}
               </View>
             ) : null}
-            <View style={styles.photoBarre}>
-              <Text style={styles.photoLegende} numberOfLines={1}>
+            <View style={[styles.photoBarre, agrandi && styles.photoBarreHaute]}>
+              <Text style={[styles.photoLegende, agrandi && styles.photoLegendeSeule]} numberOfLines={1}>
                 {mur ? `Mur de ${fr(segLength(mur), 2)} m` : 'Mur supprimé'}
               </Text>
-              <TouchableOpacity onPress={() => onDelete(ph.id)}>
-                <Text style={styles.photoSuppr}>Supprimer</Text>
-              </TouchableOpacity>
+              {mur && onAutre ? (
+                <Presse accessibilityRole="button" hitSlop={12} onPress={() => onAutre(mur.id)}>
+                  <Text style={styles.photoAutre} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                    En prendre une autre
+                  </Text>
+                </Presse>
+              ) : null}
+              <Presse onPress={() => onDelete(ph.id)}>
+                <Text style={styles.photoSuppr} maxFontSizeMultiplier={PLAFOND_BARRE}>Supprimer</Text>
+              </Presse>
             </View>
           </>
         ) : null}
       </Pressable>
+      {/* « Accès aux Photos refusé » se dit juste après la prise, donc ici :
+          iOS n'ouvre pas l'alerte de l'app par-dessus cette fenêtre. */}
+      <AlerteHote imbrique actif={!!photoId} />
     </Modal>
   );
 }

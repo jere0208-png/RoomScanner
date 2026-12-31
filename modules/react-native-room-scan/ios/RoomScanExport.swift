@@ -9,6 +9,35 @@ class RoomScanExport: NSObject {
 
   @objc static func requiresMainQueueSetup() -> Bool { false }
 
+  /**
+   OÙ S'ÉCRIT CE QU'ON PARTAGE — un dossier à part, vidé au lancement
+   suivant (`viderLesPartages`, dans AppDelegate). Ces fichiers portent le
+   nom et l'adresse d'un client, et rien ne les effaçait. Pas d'effacement
+   après l'envoi : Mail ou AirDrop peuvent encore lire le fichier.
+   */
+  private static func adresseDePartage(_ filename: String) throws -> URL {
+    let dossier = FileManager.default.temporaryDirectory
+      .appendingPathComponent("partages", isDirectory: true)
+    try FileManager.default.createDirectory(at: dossier, withIntermediateDirectories: true)
+    return dossier.appendingPathComponent(filename)
+  }
+
+  /**
+   LE CODE D'UNE ÉCRITURE RATÉE. Le message du système est traduit : sur un
+   iPhone français, l'app n'y reconnaissait pas toujours le stockage plein.
+   `ENOSPC`, lui, ne change pas de langue. La cause peut être un cran
+   dessous (`NSUnderlyingErrorKey`).
+   */
+  private static func codeDEcriture(_ error: Error) -> String {
+    var suivante: NSError? = error as NSError
+    while let e = suivante {
+      if e.domain == NSCocoaErrorDomain && e.code == NSFileWriteOutOfSpaceError { return "ENOSPC" }
+      if e.domain == NSPOSIXErrorDomain && e.code == Int(ENOSPC) { return "ENOSPC" }
+      suivante = e.userInfo[NSUnderlyingErrorKey] as? NSError
+    }
+    return "WRITE_FAILED"
+  }
+
   @objc func sharePDF(_ base64: String,
                       filename: String,
                       resolve: @escaping RCTPromiseResolveBlock,
@@ -17,12 +46,12 @@ class RoomScanExport: NSObject {
       reject("BAD_DATA", "PDF base64 invalide", nil)
       return
     }
-    let url = FileManager.default.temporaryDirectory
-      .appendingPathComponent(filename)
+    let url: URL
     do {
+      url = try Self.adresseDePartage(filename)
       try data.write(to: url, options: .atomic)
     } catch {
-      reject("WRITE_FAILED", error.localizedDescription, error)
+      reject(Self.codeDEcriture(error), error.localizedDescription, error)
       return
     }
 
@@ -34,12 +63,12 @@ class RoomScanExport: NSObject {
                        filename: String,
                        resolve: @escaping RCTPromiseResolveBlock,
                        reject: @escaping RCTPromiseRejectBlock) {
-    let url = FileManager.default.temporaryDirectory
-      .appendingPathComponent(filename)
+    let url: URL
     do {
+      url = try Self.adresseDePartage(filename)
       try content.write(to: url, atomically: true, encoding: .utf8)
     } catch {
-      reject("WRITE_FAILED", error.localizedDescription, error)
+      reject(Self.codeDEcriture(error), error.localizedDescription, error)
       return
     }
     presentShareSheet(url: url, resolve: resolve, reject: reject)

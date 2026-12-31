@@ -284,6 +284,10 @@ describe('l’appartement d’exemple', () => {
     ne fait plus le tour des pièces pour rejoindre le plafond (83,0 →
     55,4 m). Le banc tient la fourchette, pas le centimètre : un meuble
     déplacé dans l'exemple ne doit pas le casser.
+
+    TOUR 8 : les prises doubles et triples se pontent aussi — celles des deux
+    chevets et celles du plan de travail ne repartent plus du tableau. Seize
+    mètres de gaine en moins : autour de 205 m.
   */
   const ex = appartementExemple();
   const p = roomParts(ex.walls, ex.rooms);
@@ -292,8 +296,8 @@ describe('l’appartement d’exemple', () => {
   const somme = (k: 'conduit' | 'cable') => [...r.metre.values()].reduce((t, m) => t + m[k], 0);
 
   it('le métré total reste dans la fourchette mesurée', () => {
-    expect(somme('conduit')).toBeGreaterThan(220);
-    expect(somme('conduit')).toBeLessThan(242);
+    expect(somme('conduit')).toBeGreaterThan(192);
+    expect(somme('conduit')).toBeLessThan(218);
     expect(somme('cable') - somme('conduit')).toBeCloseTo(MOU * r.traces.length, 6);
   });
 

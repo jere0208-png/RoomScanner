@@ -75,6 +75,31 @@ struct RaccourcisEchoPlan: AppShortcutsProvider {
   }
 }
 
+/*
+  CE QU'ON A PARTAGÉ NE RESTE PAS SUR LE TÉLÉPHONE.
+
+  Un PDF, un tableur, un DXF partagé porte le nom et l'adresse d'un client ;
+  les fichiers temporaires n'étaient jamais effacés. On les efface au
+  lancement SUIVANT : à cet instant plus aucun envoi ne les lit, alors que
+  juste après la feuille de partage, Mail ou AirDrop pouvaient encore en
+  avoir besoin. Avec eux, les vidéos du diagnostic (`echoplan-seg-…`) qu'une
+  session coupée net a laissées.
+
+  ICI, ET PAS DANS LE MODULE : un module natif ne naît qu'à son premier
+  appel, c'est-à-dire au premier partage, parfois des semaines plus tard. Les
+  deux noms sont ceux de `RoomScanExport` et de `RoomScanDiagnostic` ; rien
+  d'autre du dossier temporaire n'est touché.
+*/
+private func viderLesPartages() {
+  let fm = FileManager.default
+  let tmp = fm.temporaryDirectory
+  try? fm.removeItem(at: tmp.appendingPathComponent("partages", isDirectory: true))
+  let restes = (try? fm.contentsOfDirectory(at: tmp, includingPropertiesForKeys: nil)) ?? []
+  for reste in restes where reste.lastPathComponent.hasPrefix("echoplan-seg-") {
+    try? fm.removeItem(at: reste)
+  }
+}
+
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
   var window: UIWindow?
@@ -86,6 +111,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
+    // Avant que l'app démarre : personne n'écrit encore dans ce dossier.
+    viderLesPartages()
+
     let delegate = ReactNativeDelegate()
     let factory = RCTReactNativeFactory(delegate: delegate)
     delegate.dependencyProvider = RCTAppDependencyProvider()

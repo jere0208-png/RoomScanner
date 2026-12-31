@@ -13,6 +13,8 @@ RCT_EXTERN_METHOD(mettreDeCoteLeScan:(nonnull NSNumber *)jeton)
 RCT_EXTERN_METHOD(reprendreDeCote:(nonnull NSNumber *)jeton)
 RCT_EXTERN_METHOD(garderDeCote:(nonnull NSArray *)jetons)
 RCT_EXTERN_METHOD(resumeRoomScan)
+RCT_EXTERN_METHOD(prendreLeSecours:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(effacerLeSecours)
 RCT_EXTERN_METHOD(cameraStatus:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(requestCamera:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(setTorch:(BOOL)on resolve:(RCTPromiseResolveBlock)resolve reject:(RCTPromiseRejectBlock)reject)
@@ -49,7 +51,7 @@ RCT_EXTERN_METHOD(appleSignIn:(RCTPromiseResolveBlock)resolve reject:(RCTPromise
 RCT_EXTERN_METHOD(purchasePro:(NSString *)productId
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(restorePro:(NSString *)productId
+RCT_EXTERN_METHOD(restorePro:(NSArray *)productIds
                   resolve:(RCTPromiseResolveBlock)resolve
                   reject:(RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(proExpiry:(NSArray *)productIds

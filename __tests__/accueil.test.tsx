@@ -60,6 +60,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { LinearGradient as SvgLinearGradient, Path, Rect } from 'react-native-svg';
+import { Presse } from '../src/components/Presse';
 import { ContourVif, TexteVif } from '../src/components/ContourVif';
 import { light } from '../src/theme';
 import {
@@ -214,7 +215,8 @@ describe('le compte', () => {
     expect(bloc.findAllByType(SvgLinearGradient)).toHaveLength(0);
     // Tout le bloc prend le clic, et le cadre du clic déborde du rond.
     expect(Number(bloc.props.hitSlop)).toBeGreaterThanOrEqual(10);
-    expect(bloc.findAll((n) => typeof n.props?.onPress === 'function' && n !== bloc)).toHaveLength(0);
+    const autres = bloc.findAll((n) => typeof n.props?.onPress === 'function' && n !== bloc);
+    expect(autres.filter((n) => n.props.accessibilityLabel !== bloc.props.accessibilityLabel)).toHaveLength(0);
   });
 
   it('mène à la page profil', () => {
@@ -294,10 +296,9 @@ describe('les quatre gestes', () => {
     const t = monter();
     for (const g of GESTES) {
       const b = bouton(t, g);
-      expect(typeof b.props.onPressIn).toBe('function');
-      expect(typeof b.props.onPressOut).toBe('function');
-      act(() => b.props.onPressIn());
-      act(() => b.props.onPressOut());
+      // La touche commune : son mouvement se vérifie dans `presse.test`.
+      const touches = t.root.findAllByType(Presse).filter((p) => p.props.accessibilityLabel === b.props.accessibilityLabel);
+      expect([g, touches.length]).toEqual([g, 1]);
     }
   });
 

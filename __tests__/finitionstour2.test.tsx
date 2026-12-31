@@ -26,7 +26,7 @@ const monter = (e: React.ReactElement) => {
 };
 
 it('les compteurs du scan ne grandissent pas par-dessus la croix et la torche', () => {
-  const t = monter(<CompteurVivant valeur={6} libelle="Murs" actif teinte="#000" />);
+  const t = monter(<CompteurVivant valeur={6} libelle="Murs" actif />);
   for (const mot of ['6', 'Murs']) {
     const n = t.root.findAll((x) => x.props.maxFontSizeMultiplier === 1 && String(x.props.children) === mot);
     expect({ mot, plafonne: n.length > 0 }).toEqual({ mot, plafonne: true });

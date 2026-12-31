@@ -16,7 +16,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { Text, TouchableOpacity } from 'react-native';
+import { Text } from 'react-native';
+import { Presse } from '../src/components/Presse';
 import TestRenderer, { act } from 'react-test-renderer';
 import { RoomScan, laserEvents } from 'react-native-room-scan';
 import { LaserSheet } from '../src/screens/result/LaserSheet';
@@ -26,7 +27,7 @@ const textes = (t: TestRenderer.ReactTestRenderer) =>
 
 const bouton = (t: TestRenderer.ReactTestRenderer, nom: string) =>
   t.root
-    .findAllByType(TouchableOpacity)
+    .findAllByType(Presse)
     .find((n) => n.props.accessibilityLabel === nom);
 
 /** Rejoue une mesure comme le natif l'enverrait. */
