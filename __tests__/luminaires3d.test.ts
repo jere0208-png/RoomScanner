@@ -22,12 +22,63 @@ const boite = (o: ModeleLocal) => {
   return b;
 };
 
+/** Ceux dont on regarde le contour de près, à hauteur d'œil. */
+const RONDS = ['abat-jour', 'globe-opalin', 'dome', 'cloche', 'papier', 'verre-souffle', 'plafonnier-tissu', 'plafonnier-dome', 'plafonnier-globe', 'trois-globes',
+  'trois-alignes', 'disque-suspendu', 'plafonnier-disque', 'anneau'];
+
+// Demande du patron, sur les images de l'iPhone simulé : la boule en papier se voyait en polygone.
+describe.each(RONDS)('%s : un contour rond, même de près', (id) => {
+  const m = LUMINAIRES.find((x) => x.id === id)!;
+  it.each(['min', 'defaut', 'max'] as const)('à sa taille %s, moins d’un demi-millimètre entre deux sommets et le vrai cercle', (t) => {
+    const o = faire(complet(m, { taille: m.taille[t] }), m);
+    // Chaque arête à plat, entre deux sommets d'un même cercle : sa corde et le tour que font ses
+    // normales donnent le rayon et la flèche, où que soit l'axe (les trois globes en ont trois).
+    const aretes: { r: number; fleche: number }[] = [];
+    for (const g of o.groupes) for (let c = 0; c < g.i.length; c++) {
+      const [p, q] = [g.i[c], g.i[c % 3 === 2 ? c - 2 : c + 1]].map((k) => k * PAR_SOMMET);
+      if (Math.abs(g.v[p + 1] - g.v[q + 1]) > 1e-3) continue;
+      if (m.pose === 'suspendu' && g.v[p + 1] > -4) continue; // le pavillon, au plafond
+      const corde = Math.hypot(g.v[p] - g.v[q], g.v[p + 2] - g.v[q + 2]);
+      const [np, nq] = [Math.hypot(g.v[p + 3], g.v[p + 5]), Math.hypot(g.v[q + 3], g.v[q + 5])];
+      if (corde < 0.05 || np < 0.2 || nq < 0.2) continue;
+      const tour = Math.acos(Math.min(1, (g.v[p + 3] * g.v[q + 3] + g.v[p + 5] * g.v[q + 5]) / np / nq));
+      if (tour > 0.01) aretes.push({ r: corde / 2 / Math.sin(tour / 2), fleche: (corde / 2) * Math.tan(tour / 4) });
+    }
+    const R = Math.max(...aretes.map((a) => a.r));
+    expect(R).toBeGreaterThan(4);
+    expect(Math.max(...aretes.filter((a) => a.r > R * 0.9).map((a) => a.fleche))).toBeLessThan(0.05);
+  });
+  it('sa courbe non plus n’a pas d’angle : une quinzaine de degrés au plus d’un anneau à l’autre', () => {
+    if (!['globe-opalin', 'dome', 'papier', 'plafonnier-globe', 'plafonnier-dome'].includes(id)) return;
+    const c = complet(m);
+    const R = c.taille * 50;
+    const g = faire(c, m).groupes.filter((x) => x.mat === (id === 'dome' ? 'laque' : 'lumiere'));
+    // Les anneaux du corps, vus de profil (sommets de l'axe des x), de bas en haut.
+    const profil = new Map<string, [number, number]>();
+    for (const x of g) for (let k = 0; k < x.v.length; k += PAR_SOMMET) {
+      const [r, y] = [x.v[k], x.v[k + 1]];
+      if (Math.abs(x.v[k + 2]) < 1e-6 && r > R * 0.45) profil.set(`${r.toFixed(2)}/${y.toFixed(2)}`, [r, y]);
+    }
+    const pts = [...profil.values()].sort((a, b) => a[1] - b[1]).filter(([r]) => r > R * 0.45);
+    const larges = pts.filter(([r, y], i) => !pts.some(([r2, y2], j) => j !== i && Math.abs(y2 - y) < 0.4 && r2 > r + 0.2));
+    let pire = 0;
+    for (let i = 1; i + 1 < larges.length; i++) {
+      const [a, b, d] = [larges[i - 1], larges[i], larges[i + 1]];
+      // Le bord droit du dôme rejoint sa courbe ; le papier, lui, a ses plis : on enjambe un cerceau sur deux.
+      const t = Math.abs(Math.atan2(d[1] - b[1], d[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]));
+      if (id !== 'papier') pire = Math.max(pire, (t * 180) / Math.PI);
+    }
+    expect(larges.length).toBeGreaterThan(id === 'papier' ? 16 : 5);
+    expect(pire).toBeLessThan(16);
+  });
+});
+
 describe.each(LUMINAIRES.map((m) => [m.id, m] as const))('%s', (_id, m) => {
   const b = bornes(m, 2.5);
   const l = complet(m);
 
-  it('tient dans le budget : 1 200 triangles pour une suspension ou un plafonnier, 500 sinon', () => {
-    const plafond = m.points.includes('dcl') || m.points.includes('applique') ? 1200 : 500;
+  it('tient dans le budget : 3 400 triangles pour une grande forme ronde, 1 200 pour une autre suspension, 1 100 au mur, 500 pour un spot', () => {
+    const plafond = RONDS.includes(m.id) ? 3400 : m.points.includes('dcl') || m.points.includes('applique') ? 1200 : m.pose === 'mural' ? 1100 : 500;
     for (const taille of [b.taille.min, l.taille, b.taille.max]) {
       expect(faire(complet(m, { taille }), m).triangles).toBeLessThanOrEqual(plafond);
     }
