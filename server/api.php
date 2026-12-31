@@ -20,11 +20,7 @@
  *
  *   supprimer  {identifiant, jeton}          → {ok}  le compte ET ses plans
  *   retirer    {identifiant, jeton, scan}    → {ok}  un plan déposé
- *   lire_plan  {identifiant, jeton, image, media, textes, preuve?}
- *              → {ok, lecture, essai}  un plan papier lu par Claude
- *              (voir lecture-plan.php) — une lecture d'essai, puis le Pro.
- *              `preuve` : la transaction d'abonnement signée par Apple,
- *              vérifiée ici (voir preuve-apple.php).
+ *   lire_plan  → {ok:false, raison}  retiré : une phrase, aucun appel payant
  *
  * Le jeton est un HMAC de l'identifiant : sans état côté serveur, il prouve
  * que l'appelant est bien passé par `connecter`.
@@ -812,115 +808,14 @@ if ($action === 'retirer') {
 }
 
 /*
-  LIRE UN PLAN PAPIER — relevé du patron : « une lecture de plan papier, à la
-  place de "Comment ça marche" ; réservée au Pro, avec un essai offert ».
-
-  QUI A DROIT À UNE LECTURE :
-    — le Pro que la BASE connaît (`comptes.pro` : 'code' ou 'abonnement') ;
-    — tout compte, une fois : la lecture d'essai.
-  Et personne plus de LECTURES_PAR_JOUR fois par jour : chaque lecture coûte
-  un appel à l'IA.
-
-  LE SERVEUR NE CROIT PLUS L'APP SUR PAROLE — revue « sécurité » : le champ
-  `abonne` envoyé par l'app suffisait à passer Pro ; n'importe qui pouvait
-  l'écrire et lire des plans à volonté, aux frais de l'IA. Il est ignoré :
-  seul l'état du compte en base compte.
-
-  L'ABONNEMENT APP STORE SE PROUVE — l'app joint `preuve`, la transaction
-  d'abonnement telle qu'Apple l'a signée (StoreKit 2). `verifierPreuveApple`
-  la vérifie (chaîne jusqu'à Apple Root CA - G3, signature, application,
-  produit Pro, échéance à venir, pas de remboursement) ; valide, elle inscrit
-  `comptes.pro = 'abonnement'` et son échéance, et la lecture passe en Pro.
-  Une preuve absente ou refusée ne bloque rien : le compte garde ses droits.
-
-  AU DÉPLOIEMENT :
-    — renseigner `const APPLE_BUNDLE_ID = 'fr.echoplan.app';` dans
-      config-echoplan.php (vide, AUCUNE preuve n'est acceptée) ;
-    — déposer preuve-apple.php à côté d'api.php ;
-    — importer migration-abonnement.sql (l'échéance, et la transaction qui
-      attache un abonnement à un seul compte). Sans elle, le Pro s'inscrit
-      quand même, mais ne retombe pas tout seul à l'échéance ;
-    — aucune clé privée, aucun secret Apple : la vérification n'utilise que
-      ce qu'Apple publie.
-
-  Une photo qui n'est pas un plan ne consomme pas l'essai, mais compte dans
-  le plafond du jour. Rien n'est gardé : ni l'image, ni la lecture —
-  seulement le compte des lectures.
+  LIRE UN PLAN PAPIER : RETIRÉ. L'app ne le propose plus, mais une ancienne
+  version, ou n'importe qui avec un compte, pouvait encore le demander, et
+  chaque demande lançait des appels payants à l'IA. On répond, sans rien
+  appeler ni rien compter. La phrase est dans `raison` : c'est elle que les
+  anciennes versions affichent.
 */
 if ($action === 'lire_plan') {
-  // Trois lectures en parallèle, et au pire un second essai : voir lecture-plan.php.
-  @set_time_limit(340);
-  $req = mysqli_prepare($db, 'SELECT lectures, lectures_jour, jour_lecture FROM comptes WHERE id = ?');
-  if (!$req) {
-    sortir(['ok' => false, 'raison' => 'La base n’est pas à jour : importez migration-lecture.sql.']);
-  }
-  mysqli_stmt_bind_param($req, 'i', $compte['id']);
-  mysqli_stmt_execute($req);
-  $l = mysqli_fetch_assoc(mysqli_stmt_get_result($req)) ?: ['lectures' => 0, 'lectures_jour' => 0, 'jour_lecture' => null];
-  $estPro = $compte['pro'] === 'code' || $compte['pro'] === 'abonnement';
-  if (!$estPro && is_string($corps['preuve'] ?? null)) {
-    $preuve = verifierPreuveApple($corps['preuve'], (int) floor(microtime(true) * 1000));
-    if ($preuve !== null && inscrireAbonnement($db, $compte, $preuve)) {
-      $estPro = true;
-    }
-  }
-  $messagePro = 'Votre lecture d’essai est utilisée : la lecture de plans papier est réservée au Pro.';
-  if (!$estPro && (int) $l['lectures'] >= 1) {
-    sortir(['ok' => false, 'raison' => 'pro', 'message' => $messagePro]);
-  }
-  $parJour = defined('LECTURES_PAR_JOUR') ? (int) LECTURES_PAR_JOUR : 20;
-  $messageQuota = 'Vous avez lu ' . $parJour . ' plans aujourd’hui : la lecture reprend demain.';
-  /*
-    LA LECTURE SE COMPTE AVANT L'APPEL, d'un seul coup — revue « sécurité » :
-    comptée après, et seulement si la photo était un plan, une photo qui
-    n'en était pas un ne consommait rien, et l'on pouvait lancer des appels
-    payants sans fin ; trente requêtes simultanées passaient aussi toutes
-    l'essai. Une seule ligne touchée, ou pas de lecture.
-  */
-  $pro = $estPro ? 1 : 0;
-  $req = mysqli_prepare(
-    $db,
-    'UPDATE comptes SET lectures = lectures + 1, '
-      . 'lectures_jour = IF(jour_lecture = CURDATE(), lectures_jour + 1, 1), '
-      . 'jour_lecture = CURDATE() '
-      . 'WHERE id = ? AND (? = 1 OR lectures < 1) '
-      . 'AND (jour_lecture IS NULL OR jour_lecture <> CURDATE() OR lectures_jour < ?)',
-  );
-  mysqli_stmt_bind_param($req, 'iii', $compte['id'], $pro, $parJour);
-  mysqli_stmt_execute($req);
-  if (mysqli_stmt_affected_rows($req) < 1) {
-    sortir($estPro
-      ? ['ok' => false, 'raison' => 'quota', 'message' => $messageQuota]
-      : ['ok' => false, 'raison' => (int) $l['lectures'] >= 1 ? 'pro' : 'quota', 'message' => (int) $l['lectures'] >= 1 ? $messagePro : $messageQuota]);
-  }
-  /** Rend ce qu'on vient de compter : `$jour` aussi, ou l'essai seulement. */
-  $rendre = function (bool $jour) use ($db, $compte): void {
-    $req = mysqli_prepare(
-      $db,
-      'UPDATE comptes SET lectures = GREATEST(lectures - 1, 0)'
-        . ($jour ? ', lectures_jour = GREATEST(lectures_jour - 1, 0)' : '')
-        . ' WHERE id = ?',
-    );
-    mysqli_stmt_bind_param($req, 'i', $compte['id']);
-    mysqli_stmt_execute($req);
-  };
-  require __DIR__ . '/lecture-plan.php';
-  $r = lirePlanPapier(
-    (string) ($corps['image'] ?? ''),
-    (string) ($corps['media'] ?? 'image/jpeg'),
-    is_array($corps['textes'] ?? null) ? $corps['textes'] : [],
-  );
-  if (!$r['ok']) {
-    // La panne est la nôtre (photo refusée avant l'appel, IA injoignable) : tout est rendu.
-    $rendre(true);
-    sortir($r);
-  }
-  // Une photo qui n'est pas un plan ne consomme pas l'essai — mais elle
-  // compte dans le plafond du jour : l'appel à l'IA, lui, a bien eu lieu.
-  if (empty($r['lecture']['est_un_plan'])) {
-    $rendre(false);
-  }
-  sortir(['ok' => true, 'lecture' => $r['lecture'], 'essai' => !$estPro]);
+  sortir(['ok' => false, 'raison' => 'La lecture d’un plan papier n’est plus disponible.']);
 }
 
 sortir(['ok' => false, 'raison' => 'Action inconnue.']);
