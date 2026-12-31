@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter poppler-utils && fc-match Inter
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
       - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
       - run: node tools/essai-restes/images.js sortie "${{ matrix.reglage }}" 2>&1 | tee sortie.txt
       - run: echo "NOM=$(echo '${{ matrix.reglage }}' | tr ':' '-')" >> "$GITHUB_ENV" && mkdir -p sortie && cp sortie.txt sortie/$(echo '${{ matrix.reglage }}' | tr ':' '-').txt
@@ -22,6 +22,43 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "images-${{ env.NOM }}", path: sortie, retention-days: 3 }
+  verif:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - if: always()
+        run: npx eslint --quiet src/components/MurNeufSheet.tsx src/components/Exploration.tsx src/screens/result __tests__/groscaracteres8.test.tsx
+      - if: always()
+        run: npx jest groscaracteres photodejaprise piecemeublecote murcote boutonseteints ouverturecote clavierfeuille entetedefenetre visite passestyle 2>&1 | grep -vE "^\s+at " | tail -n 150
+  controle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy: { fail-fast: false, matrix: { version: [avant, apres], reglage: ["390x844 --theme light", "375x667 --theme light --gros 2", "375x667 --theme dark"] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.version == 'avant' && '495648b6747ae61bd94608fc77d88f5f6f9924d0' || github.sha }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
+      # Avant la « gelée », beaucoup de boutons n'avaient pas de rôle : le contrôle ne les voyait pas. On les compte des deux côtés, pour comparer les mêmes écrans.
+      - run: |
+          python3 - <<'P'
+          f='tools/essai-web/controle-design.js'; s=open(f,encoding='utf8').read()
+          def r(a,b):
+              global s
+              assert s.count(a)==1,a; s=s.replace(a,b)
+          r("const bouton = (e) => ['button'","const bouton = (e) => (e.tagName === 'DIV' && e.tabIndex >= 0 && e.getAttribute('tabindex') === '0') || ['button'")
+          r("querySelectorAll('[role=button],[role=tab],button')","querySelectorAll('[role=button],[role=tab],button,div[tabindex=\"0\"]')")
+          r("if (r.fautes.length || r.pannes.length) console.log(","console.log(")
+          open(f,'w',encoding='utf8').write(s)
+          P
+      - run: node tools/essai-web/controle-design.js --sortie sortie --taille ${{ matrix.reglage }} --max 500
   publier:
     needs: images
     if: always()
