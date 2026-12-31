@@ -67,3 +67,46 @@ it('pas de place pour la copie : l’original reste', async () => {
   await relancer();
   expect(mockDisque.get(BROUILLON)).toBe('{"walls":[{"a"');
 });
+
+/* UN SEUL MUR ABÎMÉ, et « Reprendre » tombait : le reste du relevé s'ouvre. */
+describe('un relevé interrompu en partie abîmé', () => {
+  const abime = { ...releve, walls: [mur, { id: 'x', type: 'wall', a: null }, null], rooms: 'non', photos: [null] };
+
+  it('se reprend, sans ce qui n’est pas lisible', async () => {
+    mockDisque.set(BROUILLON, JSON.stringify(abime));
+    await relancer();
+    st().reprendreBrouillon();
+    expect(st().walls.map((w) => w.id)).toEqual(['m']);
+    expect([st().rooms, st().photos]).toEqual([[], []]);
+  });
+
+  const page = { genre: 'etage', niveau: 1, incomplet: false, plan: 'p', nom: 'Chantier' };
+  const enAttente = (points: unknown[]) => ({
+    ...abime,
+    saveId: 'p',
+    choix: { fin: page, finDAvant: page, points, enregistre: 0, avant: 0 },
+  });
+  const plan = { ...releve, id: 'p', createdAt: 1, updatedAt: 1 };
+  const etape = { ...abime, notes: [], mesures: [], existant: null, north: null, jeton: 1 };
+
+  it('l’étage refait en attente aussi, étapes comprises', async () => {
+    mockDisque.set('roomscanner.index.v2', JSON.stringify(['p']));
+    mockDisque.set('roomscanner.scan.v2.p', JSON.stringify(plan));
+    mockDisque.set(CHOIX, JSON.stringify(enAttente([etape])));
+    await relancer();
+    expect(st().choixGarde!.choix!.points[0]).toMatchObject({ walls: [mur], rooms: [], photos: [] });
+    st().reprendreLeChoix();
+    expect(st()).toMatchObject({ screen: 'result', currentSaveId: 'p' });
+    expect(st().walls.map((w) => w.id)).toEqual(['m']);
+  });
+
+  it('une étape perdue : le relevé s’ouvre à lui seul, sans écraser le plan', async () => {
+    mockDisque.set('roomscanner.index.v2', JSON.stringify(['p']));
+    mockDisque.set('roomscanner.scan.v2.p', JSON.stringify(plan));
+    mockDisque.set(CHOIX, JSON.stringify(enAttente([null])));
+    await relancer();
+    st().reprendreLeChoix();
+    expect(st()).toMatchObject({ screen: 'result', currentSaveId: null });
+    expect(st().walls.map((w) => w.id)).toEqual(['m']);
+  });
+});

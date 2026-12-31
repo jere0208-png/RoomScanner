@@ -1823,6 +1823,20 @@ function contenuSain<C extends Partial<Pick<SavedScan, 'walls' | 'openings' | 'o
   return { ...c, walls, openings, objects, rooms };
 }
 
+/**
+ * LE RELEVÉ INTERROMPU PASSE PAR LE MÊME TAMIS QUE LES PLANS — lecture
+ * « robustesse » : un seul mur sans extrémité, et « Reprendre » tombait. Le
+ * relevé était là, sans aucun moyen de l'ouvrir.
+ */
+function filetSain<C extends object>(entree: C): C {
+  const s = { ...contenuSain(entree as Partial<BrouillonScan>) } as Record<string, unknown>;
+  for (const champ of ['walls', 'openings', 'objects', 'rooms', 'fixtures', 'photos', 'ceiling', 'notes', 'mesures']) {
+    const liste = s[champ];
+    if (liste != null) s[champ] = Array.isArray(liste) ? liste.filter((x) => x != null) : [];
+  }
+  return s as C;
+}
+
 /** Le plan porte-t-il déjà la version de ce format (ou d'un plus récent) ? */
 function estampille(s: { schema?: unknown }): boolean {
   return typeof s.schema === 'number' && s.schema >= SCHEMA_PLAN;
@@ -15093,7 +15107,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             const b = JSON.parse(brut) as BrouillonScan;
             // Un brouillon vide n'a rien à proposer.
             if (b && Array.isArray(b.walls) && (b.walls.length > 0 || traceDuBrouillon(b))) {
-              if (contenuCompris(b)) set({ brouillon: b });
+              if (contenuCompris(b)) set({ brouillon: filetSain(b) });
               else {
                 // Le prochain relevé écrirait par-dessus : il devient un plan gardé.
                 const id = `brouillon-${b.at}`;
@@ -15117,7 +15131,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           const b = brut ? (JSON.parse(brut) as BrouillonScan) : null;
           // Écrit par une version plus récente, il attend sur le disque qu'elle revienne.
           if (b && Array.isArray(b.walls) && b.walls.length > 0 && Array.isArray(b.choix?.points) && contenuCompris(b)) {
-            set({ choixGarde: b });
+            const { choix, ...plan } = filetSain(b);
+            // Une étape illisible : plus de choix possible, le relevé s'ouvre à lui seul.
+            const entier = choix!.points.every((p) => p && Array.isArray(p.walls));
+            set({
+              choixGarde: entier ? { ...plan, choix: { ...choix!, points: choix!.points.map(filetSain) } } : { ...plan, saveId: undefined },
+            });
           }
         } catch {
           if (brutDuChoix) await mettreLIllisibleDeCote(CHOIX_KEY, brutDuChoix);
