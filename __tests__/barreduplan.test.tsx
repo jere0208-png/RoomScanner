@@ -41,7 +41,7 @@ const rien = () => {};
 
 describe('la barre du bas', () => {
   it('montre toutes ses cases, à parts égales, sans défiler', () => {
-    const mots = ['Aligner', 'Meuble', 'Appareil', 'Plafond', 'Note'];
+    const mots = ['Murs droits', 'Meuble', 'Appareil', 'Plafond', 'Note'];
     const t = monter(
       <BarreDuPlan
         bas={28}
