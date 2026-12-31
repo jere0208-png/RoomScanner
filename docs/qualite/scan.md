@@ -448,8 +448,6 @@ L'essai précédent (`tour/refend-epais`, refusé) ajoutait un trait face par fa
 
 LA LIMITE : un placard fermé à un battant, entre deux chambres, dans un relevé qui a manqué l'autre porte de la chambre. Il passe pour un mur (291 fois sur 300) : les pièces et leurs surfaces sont justes, le vide est dessiné plein, et sa porte se dit un passage. À façade large, il reste un placard.
 
-## Défauts connus, à prendre ensuite (contre-expertise du 31/12/2026)
-Le conduit au croisement de quatre pièces ; les murs qui ne sont pas parallèles ; le poteau isolé près d'un mur ; les cheminées dos à dos sur un refend.
 ## UNE PIÈCE DANS UNE AUTRE : L'ESCALIER FERMÉ AU MILIEU DU SÉJOUR (31/12/2026)
 Quand on fait le tour de l'escalier, aucun de ses murs ne touche le contour du séjour. Le sol du séjour comptait donc l'escalier (27,1 m² pour 24,3), et la porte n'était qu'à l'escalier.
 
@@ -458,12 +456,16 @@ La pièce qui en entoure une autre lui retire maintenant son sol, murs compris, 
 Banc du contre-expert (`jugelogis`), 18 480 logements de graines neuves : 16 523 sains, **0 abîmé, 226 guéris** sur les 240 escaliers fermés au milieu. Les 14 autres gardent une surface fausse, sur les relevés les plus durs ou auxquels un mur manque.
 
 LA LIMITE : un plan déjà enregistré garde l'ordre de ses pièces. Sa surface et ses portes sont justes à la lecture ; le nom de la porte ne l'est qu'après un nouveau relevé.
+
 ## DEUX CLOISONS DÉCALÉES DE PART ET D'AUTRE D'UN MUR (31/12/2026)
 À moins de 15-18 cm l'une de l'autre, leurs bouts se soudaient en un seul point : les cloisons penchaient, et les deux pièces d'angle gagnaient ou perdaient 4 à 6 %.
 
 Deux cloisons qui finissent déjà sur les deux flancs du même mur sont deux jonctions : ce mur les tient, il n'y a rien à fermer (`decalees`, dans `weldCorners`). En deçà de 9 cm, c'est la même cloison relevée deux fois : elle reste en un point.
 
 Banc du contre-expert (`jugelogis`), 18 480 logements de graines neuves : 16 523 sains, dont **2 abîmés** (une surface fausse de 4 à 5 %, sur un relevé dur et sur un relevé où un mur manque) ; **66 guéris**. Cloisons décalées de 10 à 20 cm, relevé net : 9 surfaces fausses sur 40 → 0. Croix aux cloisons en face : aucune changée.
+
+## Défauts connus, à prendre ensuite (contre-expertise du 31/12/2026)
+Le conduit au croisement de quatre pièces ; les murs qui ne sont pas parallèles ; le poteau isolé près d'un mur ; les cheminées dos à dos sur un refend.
 
 ## Les trois suivantes
 1. Lire la réponse du relevé du patron, et choisir la matière.
