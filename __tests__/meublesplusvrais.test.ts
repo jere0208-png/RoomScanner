@@ -179,6 +179,31 @@ describe('ce qui sonnait faux', () => {
   });
 });
 
+describe('ce qui se voit au premier coup d’œil', () => {
+  const jours = (m: ModeleLocal, mat: string) => m.groupes.filter((g) => g.mat === mat).flatMap((g) => g.v.filter((_, k) => k % PAR_SOMMET === 6));
+
+  it('la porte d’un réfrigérateur porte une bande de jour, debout, et un joint noir la détache', () => {
+    const m = faire('refrigerator', 'frigo', 0.6, 0.65, 1.85);
+    const j = jours(m, 'laque');
+    expect(Math.max(...j)).toBeGreaterThan(1.1);
+    expect(Math.min(...j)).toBeLessThan(0.8);
+    expect(m.triangles).toBeLessThan(260);
+  });
+
+  it('une armoire a ses vantaux : autant de panneaux en retrait que de portes', () => {
+    const m = faire('storage', 'armoire', 1.5, 0.6, 2.1);
+    const z = new Set<number>();
+    const xs = new Set<number>();
+    for (const g of m.groupes.filter((q) => q.mat === 'laque')) {
+      for (let k = 0; k < g.v.length; k += PAR_SOMMET) {
+        if (Math.abs(g.v[k + 6] - 0.94) < 1e-9) { z.add(+g.v[k + 2].toFixed(4)); xs.add(+g.v[k].toFixed(4)); }
+      }
+    }
+    expect(z.size).toBe(1);
+    expect(xs.size).toBe(6);
+  });
+});
+
 describe('une poignée n’est pas une lampe', () => {
   const lin = (q: number) => (q <= 0.04045 ? q / 12.92 : ((q + 0.055) / 1.055) ** 2.4);
   const clarte = (c: string) => [1, 3, 5].reduce((t, i, k) => t + lin(parseInt(c.slice(i, i + 2), 16) / 255) * [0.2126, 0.7152, 0.0722][k], 0);
@@ -205,7 +230,7 @@ describe('le budget de la fluidité', () => {
       [faire('bathtub', 'baignoire', 1.7, 0.75, 0.56), 344, 2],
       [faire('sink', 'lavabo', 0.6, 0.45, 0.85), 502, 2],
       [faire('storage', 'meubleBas120', 1.2, 0.6, 0.9), 334, 5],
-      [faire('storage', 'armoire', 1.5, 0.6, 2.1), 222, 5],
+      [faire('storage', 'armoire', 1.5, 0.6, 2.1), 210, 5],
       [faire('chair', 'chaise', 0.45, 0.5, 0.85), 294, 2],
       [faire('chair', 'fauteuilBureau', 0.62, 0.62, 1.1), 680, 3],
     ] as [ModeleLocal, number, number][]) {
