@@ -5378,6 +5378,7 @@ export function ResultScreen() {
       const [piece, ...faits] = l.split(' : ');
       return faits.join(' : ').split(', ').filter((x) => /sans place|à placer sur place|à poser à l’extérieur/.test(x)).map((x) => `${piece} : ${x}`);
     });
+    restes.push(...suite.manques);
     const mot = `${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}.`;
     if (restes.length > 0) alerte(mot, restes.join(SAUT));
     astuce(`${mot} Tout se déplace.`, {

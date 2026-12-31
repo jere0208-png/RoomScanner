@@ -352,7 +352,13 @@ function besoinLitProbable(a: Atelier): Besoin[] {
 
 // ------------------------------------------------- télévision et salon
 
-/** Ce qui se branche à la télévision : l'écran, la box, la console ; au séjour, les deux RJ45 et l'antenne sous une seule plaque. */
+/**
+ * UNE PRISE PAR APPAREIL QU'ON BRANCHE LÀ, pas le compte de la pièce : l'écran, la
+ * box, et une pour la console ou la barre de son. L'écran accroché a la sienne
+ * derrière lui, seule. USAGE : la norme en veut deux près des RJ45 (guide EDF).
+ *
+ * Au séjour, les deux RJ45 et l'antenne vont sous une seule plaque.
+ */
 function plaquesTele(p: PieceAEquiper, rj: number): FixtureKind[][] {
   if (rj === 0) return [['prise3']];
   if (p.use !== 'sejour') return [['rjPrise2']];
@@ -385,13 +391,13 @@ function teleVue(a: Atelier, plaques: FixtureKind[][]): Option[] {
       const hEcran = Math.min(R.H_ECRAN.max, Math.max(R.H_ECRAN.min, o.transform[13] - p.sol));
       const b = a.autour(bloc(m, e.t, accroche && !pied ? hEcran : R.H_PLINTHE, plaques, sauf), 1.6);
       if (!b) return [];
-      // L'écran accroché au-dessus de son meuble : l'image en haut, la box en bas.
-      const haut = accroche && pied ? a.autour(bloc(m, b.t, hEcran, [['prise2']], sauf), 0.2) : null;
+      // L'écran accroché au-dessus de son meuble : lui seul se branche en haut, le reste en bas.
+      const haut = accroche && pied ? a.autour(bloc(m, b.t, hEcran, [['prise']], sauf), 0.2) : null;
       return [
         {
           blocs: haut ? [b, haut] : [b],
           q: 1 - Math.min(0.5, Math.abs(b.t - e.t) * 0.6),
-          mot: motTele(plaques, 'à la télévision') + (haut ? ', une double derrière l’écran' : ''),
+          mot: motTele(plaques, 'à la télévision') + (haut ? ', une simple derrière l’écran' : ''),
         },
       ];
     }),
