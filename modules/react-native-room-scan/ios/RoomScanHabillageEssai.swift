@@ -38,6 +38,8 @@ final class EssaiDuScan: NSObject {
   private var dernier: OeilDuScan?
   private var maquette = CALayer()
   private var couverte = 0
+  private let lent = UserDefaults.standard.bool(forKey: "essai-lent")
+  private let chaud = UserDefaults.standard.bool(forKey: "essai-chaud")
   private var nomNote = ""
 
   /// La maquette d'Apple, à sa plus grande taille : trois plans gris, à sa place.
@@ -71,8 +73,9 @@ final class EssaiDuScan: NSObject {
     blancs = []
     habillage.oeil = { [weak self] _ in self?.dernier }
     habillage.memoire = { [weak self] e, rendre in self?.relire(e, rendre) }
-    habillage.quandIlChange = {
-      RoomScanEvents.shared?.emit(name: "onHabillage", body: ["actif": $0])
+    habillage.quandIlChange = { [weak self] actif in
+      RoomScanEvents.shared?.emit(name: "onHabillage", body: ["actif": actif])
+      if let self = self, !actif { self.noter(String(format: "retire %.1f %@", self.temps, self.habillage.retire ?? "coupe")) }
     }
     maquette = Self.dessinerLaMaquette()
     v.layer.addSublayer(maquette)
@@ -192,6 +195,8 @@ final class EssaiDuScan: NSObject {
     let t = l.timestamp
     if avant > 0 { temps += min(0.1, t - avant) }
     avant = t
+    // `-essai-lent YES` : comme si dessiner coûtait dix-huit millièmes de plus par image, sur un iPhone qui peine.
+    if lent, temps > 12, habillage.dessine { usleep(18_000) }
     let o = oeil(temps, vue.bounds.size)
     dernier = o
     CATransaction.begin()
@@ -208,7 +213,7 @@ final class EssaiDuScan: NSObject {
     if seconde == 0 { seconde = t }
     if t - seconde >= 1 {
       noter(String(format: "seconde %.1f %d", temps, images))
-      habillage.seconde(images: images, cameraLente: false)
+      habillage.seconde(images: images, cameraLente: false, chaleur: chaud && temps > 22 ? 2 : 0)
       images = 0
       seconde = t
     }

@@ -7,6 +7,9 @@
 #
 # Une scène : `tour` ou `boutons`, suivie au besoin de `:calme` (« Réduire les
 # animations ») ou de `:sans` (habillage coupé, pour comparer la cadence).
+# L'INTERRUPTEUR DE SECOURS : `:lent` (dessiner coûte trop), `:chaud` (l'iPhone
+# chauffe), `:panne` (le relevé d'avant s'est arrêté net). L'habillage s'en va,
+# le scan continue.
 set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
 SORTIE="$1"; shift
@@ -30,7 +33,8 @@ for SCENE in "${SCENES[@]}"; do
   xcrun simctl uninstall "$SIM_UDID" "$APP_ID"
   xcrun simctl install "$SIM_UDID" "$APP_PATH"
   xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
-  xcrun simctl launch "$SIM_UDID" "$APP_ID" -essai-habillage YES -sans-habillage "$([ "$OPTION" = sans ] && echo YES || echo NO)"
+  xcrun simctl launch "$SIM_UDID" "$APP_ID" -essai-habillage YES -sans-habillage "$([ "$OPTION" = sans ] && echo YES || echo NO)" \
+    $(case "$OPTION" in lent|chaud|panne) echo "-essai-$OPTION YES";; esac)
   FILM="$T/$FICHE.mov"
   xcrun simctl io "$SIM_UDID" recordVideo --codec h264 --force "$FILM" 2> "$T/film.log" &
   PELLICULE=$!

@@ -311,12 +311,14 @@ export interface MesuresDuScan {
   };
   /**
    * LA PIÈCE QUI S'ALLUME par-dessus le scan : ce qu'elle a coûté, et si elle
-   * s'est retirée d'elle-même (« ecran » : trois secondes lentes ; « camera »).
+   * s'est retirée d'elle-même (« ecran » : trois secondes lentes ; « couche » : nettement
+   * plus lentes avec elle que sans ; « camera » ; « chaleur » ; « panne » : le
+   * relevé d'avant s'est arrêté net pendant qu'elle dessinait).
    * Les deux cadences se comparent : seconde médiane avec dessin, et sans.
    */
   habillage?: {
     allume: boolean;
-    retire?: 'ecran' | 'camera';
+    retire?: 'ecran' | 'couche' | 'camera' | 'chaleur' | 'panne';
     /** À la combientième seconde. */
     retireA?: number;
     secondesAvec: number;

@@ -278,6 +278,54 @@ private func leRetrait() {
   var camera = RetraitDeLHabillage()
   verifier("habillage : la caméra qui ralentit le retire aussitôt",
            camera.seconde(images: 60, dessine: true, cameraLente: true) && camera.pourquoi == "camera")
+
+  // Il ne dessine que par moments : deux secondes toutes les cinq. `avec` et `sans` : ce que l'écran tient.
+  func retire(avec: Int, sans: Int, _ chaleur: (Int) -> Int = { _ in 0 }) -> (String?, Int?) {
+    var r = RetraitDeLHabillage()
+    for k in 0..<60 { _ = r.seconde(images: k % 5 < 3 ? sans : avec, dessine: k % 5 >= 3, cameraLente: false, chaleur: chaleur(k)) }
+    return (r.pourquoi, r.a)
+  }
+  let (tombe, garde1, garde2) = (retire(avec: 34, sans: 60), retire(avec: 52, sans: 60), retire(avec: 28, sans: 30))
+  verifier("habillage : soixante images qui tombent à trente-quatre avec lui, il se retire ; cinquante-deux, ou un écran lent sans lui aussi, il reste",
+           tombe.0 == "couche" && (tombe.1 ?? 99) <= 15 && garde1.0 == nil && garde2.0 == nil, "\(tombe) \(garde1) \(garde2)")
+  let chaud = retire(avec: 60, sans: 60) { $0 >= 20 ? 2 : 1 }
+  let tiede = retire(avec: 60, sans: 60) { _ in 1 }
+  verifier("habillage : l'iPhone chaud le retire aussitôt ; tiède, non", chaud.0 == "chaleur" && chaud.1 == 21 && tiede.0 == nil, "\(chaud) \(tiede)")
+
+  // L'app s'arrête net.
+  var f = FiletDeLHabillage()
+  let premier = f.partir(version: "12")
+  f.dessine()
+  // … arrêt net, relance :
+  let apres = f.partir(version: "12")
+  f.arret()
+  let redonne = f.partir(version: "12")
+  f.dessine()
+  let deuxieme = f.partir(version: "12")
+  let troisieme = f.partir(version: "12")
+  let neuve = f.partir(version: "13")
+  verifier("habillage : après un arrêt net, le relevé suivant part sans lui ; après deux, tous, jusqu'à la prochaine version",
+           premier && !apres && redonne && !deuxieme && !troisieme && neuve, "\(premier) \(apres) \(redonne) \(deuxieme) \(troisieme) \(neuve)")
+  var g = FiletDeLHabillage()
+  _ = g.partir(version: "12")
+  g.dessine()
+  _ = g.partir(version: "12")
+  _ = g.partir(version: "12")
+  g.dessine()
+  g.reussi()
+  _ = g.partir(version: "12")
+  g.dessine()
+  _ = g.partir(version: "12")
+  verifier("habillage : un relevé mené au bout efface l'arrêt d'avant", g.partir(version: "12"), "\(g)")
+
+  // Des nombres qui n'en sont pas.
+  var folle = piece()[0]
+  folle.pose.columns.3.x = .nan
+  var plate = piece()[0]
+  plate.taille.y = .infinity
+  let casse = oeil(0, 0, lacet: .nan)
+  verifier("habillage : une forme ou une caméra abîmée ne se dessine pas",
+           !folle.juste && !plate.juste && !casse.juste && piece().allSatisfy { $0.juste } && oeil(0, 0).juste)
 }
 
 // MARK: - Les quatre coins

@@ -68,6 +68,13 @@ describe('le premier vrai scan le dira', () => {
   });
   it('retirée : à quelle seconde, et pourquoi', () => {
     expect(ligne({ ...base, allume: false, retire: 'ecran', retireA: 31 })[0]).toContain('retirée à 31 s, écran lent');
+    const dit = (retire: 'couche' | 'camera' | 'chaleur' | 'panne') => ligne({ ...base, allume: false, retire, retireA: 8 })[0].split(' · ')[0];
+    expect((['couche', 'camera', 'chaleur', 'panne'] as const).map(dit)).toEqual([
+      'Pièce qui s’allume : retirée à 8 s, elle ralentissait l’écran',
+      'Pièce qui s’allume : retirée à 8 s, caméra lente',
+      'Pièce qui s’allume : retirée à 8 s, iPhone chaud',
+      'Pièce qui s’allume : éteinte, le scan d’avant s’est arrêté net',
+    ]);
     expect(ligne()).toEqual([]);
   });
 });

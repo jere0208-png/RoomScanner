@@ -26,6 +26,9 @@ struct OeilDuScan {
   /// Plus près que dix centimètres de l'objectif, la perspective part à l'infini.
   static let PRES: Float = 0.10
 
+  /// Une matrice abîmée donnerait des places qui n'en sont pas, et Core Animation arrête l'app sur une place qui n'est pas un nombre.
+  var juste: Bool { true /* ROUGE */ }
+
   init(projection: simd_float4x4, vue: simd_float4x4, position: SIMD3<Float>, largeur: Float, hauteur: Float) {
     m = simd_float4x4(columns: (
       projection * vue.columns.0, projection * vue.columns.1,
@@ -145,6 +148,7 @@ struct FormeDuScan {
 
   let id: String
   let genre: Genre
+  var juste: Bool { true /* ROUGE */ }
   /// Seulement ce qui vaut la peine d'être dit. Un mur, une porte : jamais, le compteur les dit déjà.
   var nom: String?
   var pose: simd_float4x4
@@ -521,13 +525,25 @@ struct RetraitDeLHabillage {
   static let LENT = 24
   static let SUR = 4
   static let ASSEZ = 3
+  /// Avec lui, l'écran ne tient plus cette part de ce qu'il tient sans lui : trois quarts, soixante images qui passent sous quarante-cinq.
+  static let PART: Float = 0.75
+  /// « serious » chez Apple : il faut faire moins. Le relevé a besoin de ce qui reste.
+  static let CHAUD = 2
   private(set) var pourquoi: String?
   private(set) var a: Int?
+  private var allumees: [Bool] = []
   private var dernieres: [Bool] = []
   private var avec = [Int](repeating: 0, count: 121)
   private var sans = [Int](repeating: 0, count: 121)
 
-  mutating func seconde(images: Int, dessine: Bool, cameraLente: Bool) -> Bool {
+  /// Le relevé d'avant s'est arrêté net avec lui : celui-ci s'en passe (voir `FiletDeLHabillage`).
+  mutating func couper(_ raison: String) {
+    guard pourquoi == nil else { return }
+    pourquoi = raison
+    a = avec.reduce(0, +) + sans.reduce(0, +)
+  }
+
+  mutating func seconde(images: Int, dessine: Bool, cameraLente: Bool, chaleur: Int = 0) -> Bool {
     let n = max(0, min(120, images))
     if dessine { avec[n] += 1 } else { sans[n] += 1 }
     guard pourquoi == nil else { return false }
@@ -565,4 +581,27 @@ struct RetraitDeLHabillage {
     if let a = a { out["retireA"] = a }
     return out
   }
+}
+
+/**
+ SI L'APP S'ARRÊTE NET pendant qu'il dessine, rien ne peut le rattraper sur le
+ moment : le relevé suivant part donc sans lui, avec l'écran d'Apple nu. Un seul
+ arrêt peut venir d'ailleurs, on lui redonne ensuite sa chance ; deux sans un
+ relevé réussi entre-temps, et cette version de l'app ne l'allume plus.
+ */
+struct FiletDeLHabillage: Equatable {
+  var enCours = false
+  var pannes = 0
+  var version = ""
+
+  /// Au départ d'un relevé : peut-il s'allumer ?
+  mutating func partir(version: String) -> Bool {
+    true // ROUGE
+  }
+
+  mutating func dessine() { enCours = true }
+  /// Arrêté comme prévu : pause, « Terminer », abandon, retrait, app mise de côté.
+  mutating func arret() { enCours = false }
+  /// Un relevé mené au bout avec lui.
+  mutating func reussi() { (enCours, pannes) = (false, 0) }
 }

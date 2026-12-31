@@ -262,7 +262,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     h.memoire = { RoomColorSampler.shared.lire($0, $1) }
     h.quandIlChange = { RoomScanEvents.shared?.emit(name: "onHabillage", body: ["actif": $0]) }
     gardien.compteur.aChaqueSeconde = { [weak self, weak h] n in
-      h?.seconde(images: n, cameraLente: self?.gardien.compteur.cameraLente ?? false)
+      h?.seconde(images: n, cameraLente: self?.gardien.compteur.cameraLente ?? false,
+                 chaleur: GardienDuRelief.rang(ProcessInfo.processInfo.thermalState))
     }
     return h
   }()
@@ -1325,6 +1326,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     payload["energie"] = energieDuScan()
     let mesures = gardien.mesures()
     let habille = habillage.mesures()
+    habillage.reussi()
     RoomColorSampler.shared.detach()
     RoomScanCompass.shared.detach()
     let resolve = stopResolver

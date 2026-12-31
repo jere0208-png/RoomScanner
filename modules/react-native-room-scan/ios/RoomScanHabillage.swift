@@ -54,6 +54,12 @@ final class HabillageDuScan: NSObject {
   /// Pour comparer, à l'essai : `-sans-habillage YES`.
   private let coupe = UserDefaults.standard.bool(forKey: "sans-habillage")
 
+  /// L'arrêt net d'un relevé précédent, gardé d'un lancement à l'autre.
+  private var filet = FiletDeLHabillage()
+  private static let COFFRET = "habillage-filet"
+  /// Pour l'essai : comme si le relevé d'avant s'était arrêté net.
+  private var arretFeint = UserDefaults.standard.bool(forKey: "essai-panne")
+
   private var images = 0
   private var temps: Double = 0
   private var pireTemps: Double = 0
@@ -74,6 +80,26 @@ final class HabillageDuScan: NSObject {
     for c in [fond, lignes] { vue.layer.addSublayer(c) }
     vue.layer.addSublayer(coins.calque)
     vue.layer.addSublayer(etiquette.calque)
+    let garde = UserDefaults.standard.dictionary(forKey: Self.COFFRET) ?? [:]
+    filet = FiletDeLHabillage(enCours: garde["enCours"] as? Bool ?? false, pannes: garde["pannes"] as? Int ?? 0, version: garde["version"] as? String ?? "")
+    // L'app mise de côté, le système peut la fermer : ce n'est pas une panne.
+    NotificationCenter.default.addObserver(self, selector: #selector(deCote), name: UIApplication.didEnterBackgroundNotification, object: nil)
+  }
+
+  @objc private func deCote() { noterLeFilet { $0.arret() } }
+
+  /// Rien ne s'écrit si rien n'a changé : une fois par allumage, pas par image.
+  private func noterLeFilet(_ f: (inout FiletDeLHabillage) -> Void) {
+    let avant = filet
+    f(&filet)
+    guard filet != avant else { return }
+    UserDefaults.standard.set(["enCours": filet.enCours, "pannes": filet.pannes, "version": filet.version], forKey: Self.COFFRET)
+  }
+
+  /// Le relevé est allé au bout.
+  func reussi() {
+    guard allume, images > 0 else { return }
+    noterLeFilet { $0.reussi() }
   }
 
   var allume: Bool { !coupe && retrait.pourquoi == nil }
@@ -82,12 +108,21 @@ final class HabillageDuScan: NSObject {
 
   /// Un relevé neuf : tout est à découvrir, et l'habillage a de nouveau sa chance.
   func nouveauReleve() {
+    // Avant d'éteindre, qui dirait que tout s'est bien fini.
+    if arretFeint {
+      filet.enCours = true
+      arretFeint = false
+    }
+    var permis = true
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+    noterLeFilet { permis = $0.partir(version: version) }
     eteindre()
     regle = AllumageDuScan()
     guide = GuideDesEndroits()
     direct = LectureEnDirect()
     tour &+= 1
     retrait = RetraitDeLHabillage()
+    if !permis { retrait.couper("panne") }
     monde = nil
     annonce = false
     images = 0
@@ -109,6 +144,7 @@ final class HabillageDuScan: NSObject {
     lien?.invalidate()
     lien = nil
     ranger()
+    noterLeFilet { $0.arret() }
   }
 
   /**
@@ -131,7 +167,8 @@ final class HabillageDuScan: NSObject {
     }
     guard allume, vue.window != nil else { return }
     let t = CACurrentMediaTime()
-    let o = oeil?(vue.bounds.size)
+    let formes = formes.filter { $0.juste }
+    let o = oeil?(vue.bounds.size).flatMap { $0.juste ? $0 : nil }
     calme = UIAccessibility.isReduceMotionEnabled
     if let vague = regle.lire(formes + direct.coffres, oeil: o, phrase: phrase, t: t) {
       if vague.vibre { doigt.impactOccurred() }
@@ -165,9 +202,9 @@ final class HabillageDuScan: NSObject {
   }
 
   /// Une seconde de plus au compteur d'images du relevé : c'est lui qui juge.
-  func seconde(images n: Int, cameraLente: Bool) {
+  func seconde(images n: Int, cameraLente: Bool, chaleur: Int) {
     guard !coupe else { return }
-    guard retrait.seconde(images: n, dessine: lien != nil, cameraLente: cameraLente) else { return }
+    guard retrait.seconde(images: n, dessine: lien != nil, cameraLente: cameraLente, chaleur: chaleur) else { return }
     eteindre()
     quandIlChange?(false)
   }
@@ -198,7 +235,12 @@ final class HabillageDuScan: NSObject {
     l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
     l.add(to: .main, forMode: .common)
     lien = l
+    noterLeFilet { $0.dessine() }
   }
+
+  /// Pour l'essai : dessine-t-il en ce moment, et pourquoi s'est-il retiré.
+  var dessine: Bool { lien != nil }
+  var retire: String? { retrait.pourquoi }
 
   @objc private func battre(_ l: CADisplayLink) {
     let t = CACurrentMediaTime()
@@ -211,7 +253,7 @@ final class HabillageDuScan: NSObject {
     }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    if let o = oeil?(vue.bounds.size) { poser(o, t, ecoule: l.targetTimestamp - l.timestamp) } else { cacher() }
+    if let o = oeil?(vue.bounds.size), o.juste { poser(o, t, ecoule: l.targetTimestamp - l.timestamp) } else { cacher() }
     CATransaction.commit()
     let duree = CACurrentMediaTime() - t
     images += 1
