@@ -77,6 +77,15 @@ try {
 }
 attendre('une ligne que la base refuse se dit en erreur, pas « changé entre-temps »', $dit === null);
 
+// ---- 5. Un renouvellement inscrit pendant qu'on lit n'est pas effacé.
+$db = base();
+$db->b->exec("UPDATE comptes SET pro = 'abonnement', pro_echeance = " . ($ms - 1) . ", apple_transaction = 'T1' WHERE identifiant = 'a'");
+$entreDeux = fn() => $db->b->exec("UPDATE comptes SET pro_echeance = $long WHERE identifiant = 'a'");
+$c = compteDe($db, 'a');
+$entreDeux = null;
+attendre('le renouvellement arrivé pendant la lecture reste', ligne($db, 'a')['pro'] === 'abonnement' && ligne($db, 'a')['pro_echeance'] === $long);
+attendre('… et c’est lui qu’on rend', $c['pro'] === 'abonnement' && echeanceDe($c) === $long);
+
 // ---- 6. Le journal ne cite pas MySQL.
 if (!class_exists('\mysqli_sql_exception')) {
   eval('class mysqli_sql_exception extends RuntimeException {}');

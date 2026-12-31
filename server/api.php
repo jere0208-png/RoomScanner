@@ -373,11 +373,16 @@ function compteDe(mysqli $db, string $identifiant): ?array {
   if (!$ligne) {
     return null;
   }
-  if ($ligne['pro'] === 'abonnement' && $ligne['pro_echeance'] !== null
-    && (int) $ligne['pro_echeance'] <= (int) floor(microtime(true) * 1000)) {
-    $req = mysqli_prepare($db, "UPDATE comptes SET pro = '' WHERE id = ?");
-    mysqli_stmt_bind_param($req, 'i', $ligne['id']);
+  $maintenant = (int) floor(microtime(true) * 1000);
+  if ($ligne['pro'] === 'abonnement' && $ligne['pro_echeance'] !== null && (int) $ligne['pro_echeance'] <= $maintenant) {
+    // L'échéance se recompare DANS l'écriture : un renouvellement a pu
+    // s'inscrire depuis la lecture, et ce serait lui qu'on effacerait.
+    $req = mysqli_prepare($db, "UPDATE comptes SET pro = '' WHERE id = ? AND pro = 'abonnement' AND pro_echeance <= ?");
+    mysqli_stmt_bind_param($req, 'ii', $ligne['id'], $maintenant);
     mysqli_stmt_execute($req);
+    if (mysqli_stmt_affected_rows($req) === 0) {
+      return compteDe($db, $identifiant);
+    }
     $ligne['pro'] = '';
   }
   return $ligne;
