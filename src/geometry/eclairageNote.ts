@@ -111,7 +111,7 @@ export function lumiereDe(l: Lecture): Lumiere {
     let pire = 0;
     for (let i = 0; i < endroits; i++) pire = Math.max(pire, bouts.reduce((m, q) => Math.min(m, dist(q, lieux[i])), Infinity));
     // La grille est large : les angles se mesurent aussi, à un demi-mètre près.
-    for (const c of l.contour) pire = Math.max(pire, bouts.reduce((m, q) => Math.min(m, dist(q, c)), Infinity) - 0.6);
+    for (const c of l.contour) pire = Math.max(pire, bouts.reduce((m, q) => Math.min(m, dist(q, c)), Infinity) - 0.4);
     return pire;
   };
   return { de, somme, parties, endroits, cibles, total, loin };
@@ -181,7 +181,7 @@ export interface Idee {
 }
 
 /** Au-delà, une lampe n'éclaire plus personne (m). */
-const PORTEE = 4;
+const PORTEE = 3.8;
 const DOUCES = ['sejour', 'chambre'];
 
 /** D'ABORD LE GROS : la lumière, les tâches, le nombre de points. Rend `null` si c'est éliminé. */

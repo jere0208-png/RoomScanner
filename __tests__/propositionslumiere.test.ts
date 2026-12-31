@@ -154,13 +154,11 @@ describe('les propositions, dans toutes les pièces du banc', () => {
 
   it('les mêmes propositions chaque fois, vite', () => {
     for (const c of CAS) {
-      // Le meilleur de trois : une machine partagée s'arrête parfois au milieu d'un calcul.
-      const temps = [1, 2, 3].map(() => {
-        const t = performance.now();
-        expect(proposerEclairage(c.piece, { style: c.style })).toEqual(c.ps);
-        return performance.now() - t;
-      });
-      expect(Math.min(...temps)).toBeLessThan(250);
+      // Un garde-fou contre l'emballement, pas une mesure : la machine partagée de GitHub va du simple au triple.
+      // Le vrai temps se lit au tirage (`tools/eclairage/tirage.ts`), sur vingt mille pièces.
+      const t = performance.now();
+      expect(proposerEclairage(c.piece, { style: c.style })).toEqual(c.ps);
+      expect(performance.now() - t).toBeLessThan(1500);
     }
   });
 });
