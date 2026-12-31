@@ -30,8 +30,8 @@ import { FloorplanEditor, vueDroiteDuPlan, type ViseurPlan, type VuePlan } from 
 import type { Pt, WallSeg } from '../src/geometry/floorplan';
 import type { Visee } from '../src/geometry/traceMurs';
 import { useScanStore } from '../src/store/scanStore';
-import { TORSION_MIN } from '../src/ui/geste';
 import { aLEcran } from '../tools/epreuves/feuille';
+import { compterLaTorsion } from '../tools/epreuves/torsion';
 
 beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
@@ -252,14 +252,17 @@ describe('le pincement, plan tourné et marges inégales', () => {
       expect(pris).toBe(true);
       const c0 = coins();
       const d0 = doigts(1);
+      const torsion = compterLaTorsion();
+      torsion.prise(2);
+      const angleDe = ([a, b]: Px[]) => Math.atan2(b.y - a.y, b.x - a.x);
+      let r = 0;
       for (let k = 2; k <= 9; k++) {
         envoi('onResponderMove', m.bouger(doigts(k)));
         // Où les doigts, à eux deux, disent que sont les coins : leur milieu et
         // leur écart tout de suite, leur angle une fois le seuil franchi.
         const d = doigts(k);
         const [ux, uy, vx, vy] = [d0[1].x - d0[0].x, d0[1].y - d0[0].y, d[1].x - d[0].x, d[1].y - d[0].y];
-        const angle = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
-        const r = Math.sign(angle) * Math.max(0, Math.abs(angle) - TORSION_MIN);
+        r += torsion.tourner(angleDe(doigts(k - 1)), angleDe(d), Math.hypot(vx, vy));
         const ech = Math.hypot(vx, vy) / Math.hypot(ux, uy);
         const [re, im] = [ech * Math.cos(r), ech * Math.sin(r)];
         const [m0, m1] = [milieu(d0), milieu(d)];

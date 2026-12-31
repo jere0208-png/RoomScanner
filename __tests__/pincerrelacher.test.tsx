@@ -521,7 +521,7 @@ function monter() {
         } else {
           const [i, j] = [...maintenant.keys()];
           const [a0, b0, a1, b1] = [dernier.get(i)!, dernier.get(j)!, maintenant.get(i)!, maintenant.get(j)!];
-          const r = torsion.tourner(angleDe(a0, b0), angleDe(a1, b1));
+          const r = torsion.tourner(angleDe(a0, b0), angleDe(a1, b1), Math.hypot(b1.x - a1.x, b1.y - a1.y));
           attendu = attendu.map((p) => similitude(a0, b0, a1, b1, r, p));
         }
       }

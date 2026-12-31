@@ -6,7 +6,7 @@
  * (`TORSION_MIN`) : ce compte-ci le tient à part, image après image, là où
  * l'éditeur part de l'angle de la reprise. Deux chemins, un seul résultat.
  */
-import { TORSION_MIN } from '../../src/ui/geste';
+import { ECART_DE_TORSION, TORSION_MIN } from '../../src/ui/geste';
 
 export function compterLaTorsion() {
   let poses = 0;
@@ -25,8 +25,15 @@ export function compterLaTorsion() {
       poses = n;
       cumul = 0;
     },
-    /** La ligne des deux doigts passe de `avant` à `apres` (radians) : de combien tourne le plan. */
-    tourner(avant: number, apres: number): number {
+    /**
+     * La ligne des deux doigts passe de `avant` à `apres` (radians), les voilà à
+     * `ecart` points l'un de l'autre : de combien tourne le plan.
+     */
+    tourner(avant: number, apres: number, ecart: number): number {
+      if (ecart < ECART_DE_TORSION) {
+        cumul = 0;
+        return 0;
+      }
       let d = apres - avant;
       if (d > Math.PI) d -= 2 * Math.PI;
       if (d < -Math.PI) d += 2 * Math.PI;

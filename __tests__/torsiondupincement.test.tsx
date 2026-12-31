@@ -19,7 +19,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor, type VuePlan } from '../src/components/FloorplanEditor';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { useScanStore } from '../src/store/scanStore';
-import { torsionDuPincement, TORSION_MIN } from '../src/ui/geste';
+import { ECART_DE_TORSION, torsionDuPincement, TORSION_MIN } from '../src/ui/geste';
 
 const DEG = Math.PI / 180;
 const SEUIL = TORSION_MIN / DEG;
@@ -27,8 +27,8 @@ const SEUIL = TORSION_MIN / DEG;
 describe('le seuil', () => {
   /** Une suite d'angles des doigts, en degrés : ce que le plan tourne à chaque image. */
   const suivre = (angles: number[], a0 = 0) => {
-    const t = { a0: a0 * DEG, libre: false };
-    return angles.map((a) => torsionDuPincement(t, a * DEG) / DEG);
+    const t = { a0: a0 * DEG, libre: false, tourne: 0 };
+    return angles.map((a) => torsionDuPincement(t, a * DEG, 200) / DEG);
   };
   const proche = (vus: number[], attendus: number[]) => vus.forEach((v, i) => expect(v).toBeCloseTo(attendus[i], 9));
 
@@ -56,6 +56,20 @@ describe('le seuil', () => {
 
   it('à cheval sur le demi-tour, l’angle ne saute pas', () => {
     proche(suivre([-175, -160], 175), [0, 25 - SEUIL]);
+  });
+
+  it('doigts à moins d’un centimètre : le plan garde son angle, et le compte repart quand ils s’écartent', () => {
+    const t = { a0: 0, libre: false, tourne: 0 };
+    const pas: [number, number, number][] = [
+      // angle des doigts, écart, ce que le plan a tourné
+      [40, ECART_DE_TORSION - 1, 0],
+      [40 + SEUIL - 1, 100, 0],
+      [40 + SEUIL + 5, 100, 5],
+      [-90, ECART_DE_TORSION - 1, 5],
+      [-90, 100, 5],
+      [-87, 100, 8],
+    ];
+    for (const [a, ecart, attendu] of pas) expect(torsionDuPincement(t, a * DEG, ecart) / DEG).toBeCloseTo(attendu, 9);
   });
 });
 
@@ -241,6 +255,14 @@ describe('sur le plan', () => {
     }
     expect(b.rendus()).toBe(avant);
     expect(b.lacher().rot).toBeCloseTo(0.6 + (precedent * Math.PI) / 180, 9);
+  });
+
+  it('deux doigts serrés qui tremblent zooment sans tourner', () => {
+    const b = monter(0.6);
+    b.pincer(0, 50);
+    for (let i = 1; i <= 6; i++) b.bouger(i % 2 ? 25 : -25, 50 - i * 2);
+    expect(b.couche()).toBeCloseTo(0, 9);
+    expect(b.lacher().rot).toBe(0.6);
   });
 
   it('un nouveau pincement repasse son seuil', () => {

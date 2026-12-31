@@ -1729,8 +1729,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     mx0: 0,
     my0: 0,
     a0: 0,
-    /** La rotation a franchi son seuil (voir `torsionDuPincement`). */
+    /** La rotation a franchi son seuil, et de combien elle a tourné (voir `torsionDuPincement`). */
     libre: false,
+    tourne: 0,
   });
   /*
     LE RECALAGE, VU DU GESTE.
@@ -1788,6 +1789,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       my0: t.length >= 2 ? (t[0].pageY + t[1].pageY) / 2 : 0,
       a0: t.length >= 2 ? touchAngle(t) : 0,
       libre,
+      tourne: 0,
     };
     /*
       Le recalage aussi repart d'ici : sa course se compte en petits pas
@@ -2061,7 +2063,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const mx = (t[0].pageX + t[1].pageX) / 2;
           const my = (t[0].pageY + t[1].pageY) / 2;
           // Zoomer ne fait pas tourner : la rotation attend un angle franc.
-          const twist = torsionDuPincement(base, touchAngle(t));
+          const twist = torsionDuPincement(base, touchAngle(t), d);
           /*
             LE PINCEMENT EST UNE ÉCHELLE, PAS UN RECALCUL.
 

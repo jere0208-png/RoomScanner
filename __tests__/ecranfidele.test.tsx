@@ -730,7 +730,7 @@ function monter() {
               const a1 = maintenant.get(i)!;
               const b1 = maintenant.get(j)!;
               zoom *= Math.hypot(b1.x - a1.x, b1.y - a1.y) / Math.hypot(b0.x - a0.x, b0.y - a0.y);
-              const r = torsion.tourner(angleDe(a0, b0), angleDe(a1, b1));
+              const r = torsion.tourner(angleDe(a0, b0), angleDe(a1, b1), Math.hypot(b1.x - a1.x, b1.y - a1.y));
               attendu = attendu.map((p) => similitude(a0, b0, a1, b1, r, p));
             }
           }
