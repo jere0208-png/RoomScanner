@@ -194,6 +194,7 @@ export function LuminaireSheet({
             <Presse
               key={String(oui)}
               accessibilityRole="button"
+              accessibilityLabel={oui ? motPareils : 'Celui-ci'}
               accessibilityState={{ selected: enBloc === oui }}
               style={[s.cote, enBloc === oui && s.cotePris]}
               onPress={() => {
@@ -296,7 +297,7 @@ const getStyles = themedStyles((c: Palette) =>
     finition: { alignItems: 'center', minWidth: 48 },
     anneau: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
     anneauPris: { borderColor: c.blue },
-    teinte: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: c.lineStrong },
+    teinte: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: c.lineStrong, alignItems: 'center', justifyContent: 'center' },
     finitionNom: { color: c.inkSoft, fontSize: 12, marginTop: 4 },
     finitionPrise: { color: c.ink, fontWeight: '700' },
     ligne: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginTop: 8 },
@@ -310,6 +311,6 @@ const getStyles = themedStyles((c: Palette) =>
     coteMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
     coteMotPris: { color: c.surface },
     tourner: { flex: 0, paddingHorizontal: 20 },
-    goutte: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: c.lineStrong },
+    goutte: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: c.lineStrong, alignItems: 'center', justifyContent: 'center' },
   }),
 );
