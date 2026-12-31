@@ -2,7 +2,7 @@
 name: Planche du réalisme (assemblage)
 on:
   push:
-    branches: ["essai/realisme-planche"]
+    branches: ["essai/realisme-2-planche"]
     paths: ["tools/planche/assembler/**", ".github/workflows/planche-assembler.yml"]
 permissions: { contents: write }
 jobs:
@@ -12,10 +12,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { path: captures, ref: 'captures-realisme-planche-iphone' }
+        with: { path: captures, ref: 'captures-realisme-2-planche-iphone' }
       - run: |
           npm i --no-save --ignore-scripts --prefix /tmp/pw playwright@1.56.1 && (cd /tmp/pw && npx playwright install --with-deps chromium)
           node tools/planche/assembler/assembler.js captures sortie /tmp/pw/node_modules/playwright
           cd sortie && git init -q -b p && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git add -A && git commit -q -m "Planche assemblée ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" p:captures-realisme-planche
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" p:captures-realisme-2-planche

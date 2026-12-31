@@ -2,7 +2,7 @@
 name: Planche du réalisme (banc)
 on:
   push:
-    branches: ["essai/realisme-planche"]
+    branches: ["essai/realisme-2-planche"]
     paths: ["tools/planche/banc/**", ".github/workflows/planche-banc.yml"]
 concurrency: { group: planche-banc, cancel-in-progress: true }
 permissions: { contents: write }
@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: apres }
       - uses: actions/checkout@v4
-        with: { path: avant, ref: 761a154c7c6c5df3cf1332337fa27ef4e5e0dd1d, fetch-depth: 0 }
+        with: { path: avant, ref: 6b0196785d932605b8dfeaa968ab24f3d31079ae, fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: |
@@ -25,13 +25,13 @@ jobs:
       - run: node apres/tools/planche/banc/compter.js avant apres sortie
       - run: for d in avant apres; do node apres/tools/planche/banc/preparer.js $d; done
       - run: node apres/tools/planche/banc/rendre.js avant sortie/avant 2>&1 | tee sortie/avant.txt
-      - run: node apres/tools/planche/banc/rendre.js apres sortie/apres points 2>&1 | tee sortie/apres.txt
+      - run: node apres/tools/planche/banc/rendre.js apres sortie/apres 2>&1 | tee sortie/apres.txt
       - run: |
           sed -i 's/antialias: true/antialias: false/' apres/tools/essai-web/doublures/visite.js; grep -c 'antialias: false' apres/tools/essai-web/doublures/visite.js
-          node apres/tools/planche/banc/rendre.js apres sortie/sans-lissage points 2>&1 | tee sortie/sans-lissage.txt
+          node apres/tools/planche/banc/rendre.js apres sortie/sans-lissage 2>&1 | tee sortie/sans-lissage.txt
       - run: node apres/tools/planche/banc/planche.js sortie/avant sortie/apres sortie/planche apres/tools/essai-web/node_modules/playwright "Rendu d'essai (WebGL), pas encore l'iPhone. Taille d'écran 390 x 844."
       - if: always()
         run: |
           cd sortie && git init -q -b p && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git add -A && git commit -q -m "Planche du réalisme (banc) ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" p:captures-realisme
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" p:captures-realisme-2-planche-banc

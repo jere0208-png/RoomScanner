@@ -2,7 +2,7 @@
 name: Planche du réalisme (iPhone simulé)
 on:
   push:
-    branches: ["essai/realisme-planche", "essai/realisme-lampes"]
+    branches: ["essai/realisme-2-planche"]
     paths: ["tools/planche/iphone/**", ".github/workflows/planche-iphone.yml"]
 concurrency: { group: 'planche-iphone-${{ github.ref_name }}', cancel-in-progress: true }
 permissions: { contents: write }
