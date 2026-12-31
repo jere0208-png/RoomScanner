@@ -35,3 +35,16 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "ecl-${{ env.NOM }}", path: sortie, retention-days: 3 }
+  # L'appartement d'exemple seulement, comme « captures » : aucune donnée réelle.
+  publier:
+    if: always() && contains(github.event.head_commit.message, '[images]')
+    needs: images
+    runs-on: ubuntu-24.04
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "ecl-*", path: vues }
+      - run: |
+          cd vues && git init -q -b vues && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -q -m "Idées d'éclairage ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" vues:essai/eclairage-idees-vues
