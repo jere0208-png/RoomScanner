@@ -7,7 +7,7 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { lot: ["chemin", "piece,mur,meuble"] } }
+    strategy: { fail-fast: false, matrix: { lot: ["actuel", "A", "B"] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,7 +16,8 @@ jobs:
       - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
       - run: |
           mkdir -p sortie
-          if [ "${{ matrix.lot }}" = chemin ]; then node tools/essai-pages/chemin.js sortie 2>&1 | tee sortie/lu.txt
+          if [ "${{ matrix.lot }}" != actuel ]; then python3 tools/essai-pages/variante.py "${{ matrix.lot }}"; fi
+          if true; then node tools/essai-pages/mur.js sortie "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt
           else node tools/essai-web/controle-design.js --sortie sortie --taille 393x852 --max 45 --depart "${{ matrix.lot }}" 2>&1 | tee sortie/lu.txt || true; fi
       - run: echo "NOM=$(echo '${{ matrix.lot }}' | tr ',' '-')" >> "$GITHUB_ENV"
         if: always()
@@ -28,18 +29,18 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 50 }
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit
       - run: npx eslint --quiet src/screens/ResultScreen.tsx src/store/libelleDuGeste.ts __tests__/motsdumur.test.tsx __tests__/decalerversquoi.test.tsx
         if: always()
-      - run: npx jest motsdumur decalerversquoi bandeau choixsansobjet messagesendeuxlignes gardecorps gain-plan2d naturedevinee unelignedexplication motsouspastille motsclairs memesmots croixdubandeau
+      - run: npx jest motsdumur murtouche decalerversquoi bandeau choixsansobjet messagesendeuxlignes gardecorps gain-plan2d naturedevinee unelignedexplication motsouspastille motsclairs memesmots croixdubandeau
         if: always()
       - name: L'épreuve neuve doit être rouge sur l'ancien code
         if: always()
-        run: git checkout -q 79ab114 -- src && ! npx jest motsdumur
+        run: git checkout -q d2301a5 -- src && ! npx jest motsdumur
   # L'appartement d'exemple et le relevé simulé seulement, comme « captures » : aucune donnée réelle.
   publier:
     if: always()
