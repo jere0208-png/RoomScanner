@@ -252,7 +252,7 @@ describe('se déconnecter, c’est tout rendre', () => {
     expect(native.ouvrirCodeOffre).toHaveBeenCalled();
     expect(JSON.stringify(t.toJSON())).not.toContain('Code interne');
     // Et aucun code en clair dans la page.
-    expect(lire('src', 'screens', 'PaywallScreen.tsx')).not.toMatch(/CARIDI12|FIRST20/);
+    expect(lire('src', 'screens', 'PaywallScreen.tsx')).not.toMatch(/VOTRE-CODE|FIRST20/);
   });
 });
 

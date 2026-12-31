@@ -288,7 +288,7 @@ describe('sans compte, pas de Pro', () => {
 
 describe('le code promo et l’achat', () => {
   /*
-    PLUS DE CODE MAISON. « CARIDI12 » donnait le Pro sans passer par l'App
+    PLUS DE CODE MAISON. Un code interne donnait le Pro sans passer par l'App
     Store : la règle 3.1.1 l'interdit. Les codes d'offre se créent dans App
     Store Connect, et c'est l'App Store qui accorde l'abonnement.
   */

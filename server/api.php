@@ -45,8 +45,18 @@
   part désormais au journal du serveur, et l'app reçoit une phrase.
 */
 @ini_set('display_errors', '0');
+
+/**
+ * CE QUI S'ÉCRIT AU JOURNAL. Une phrase de MySQL cite la valeur refusée
+ * (l'e-mail d'un client) ou l'utilisateur de la base : on n'en garde que le
+ * numéro, qui suffit à chercher.
+ */
+function erreurPourLeJournal(Throwable $e): string {
+  $quoi = $e instanceof \mysqli_sql_exception ? 'MySQL ' . $e->getCode() : $e->getMessage();
+  return $quoi . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')';
+}
 set_exception_handler(function (Throwable $e): void {
-  error_log('EchoPlan api.php : ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+  error_log('EchoPlan api.php : ' . erreurPourLeJournal($e));
   if (!headers_sent()) {
     http_response_code(500);
     header('Content-Type: application/json; charset=utf-8');
@@ -243,11 +253,13 @@ $action = $corps['action'] ?? '';
 function base(): mysqli {
   static $db = null;
   if ($db === null) {
-    // PHP 8.1 et suivants : un échec lève une exception, PHP 7 rend false.
+    // Un échec lève une exception, comme d'office depuis PHP 8.1 : avant, une
+    // écriture refusée passait sans bruit.
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
     try {
       $db = mysqli_connect(DB_HOTE, DB_UTILISATEUR, DB_MOT_DE_PASSE, DB_BASE);
     } catch (Throwable $e) {
-      error_log('EchoPlan api.php : base injoignable (' . $e->getMessage() . ')');
+      error_log('EchoPlan api.php : base injoignable, ' . erreurPourLeJournal($e));
       $db = false;
     }
     if (!$db) {
@@ -363,11 +375,16 @@ function compteDe(mysqli $db, string $identifiant): ?array {
   if (!$ligne) {
     return null;
   }
-  if ($ligne['pro'] === 'abonnement' && $ligne['pro_echeance'] !== null
-    && (int) $ligne['pro_echeance'] <= (int) floor(microtime(true) * 1000)) {
-    $req = mysqli_prepare($db, "UPDATE comptes SET pro = '' WHERE id = ?");
-    mysqli_stmt_bind_param($req, 'i', $ligne['id']);
+  $maintenant = (int) floor(microtime(true) * 1000);
+  if ($ligne['pro'] === 'abonnement' && $ligne['pro_echeance'] !== null && (int) $ligne['pro_echeance'] <= $maintenant) {
+    // L'échéance se recompare DANS l'écriture : un renouvellement a pu
+    // s'inscrire depuis la lecture, et ce serait lui qu'on effacerait.
+    $req = mysqli_prepare($db, "UPDATE comptes SET pro = '' WHERE id = ? AND pro = 'abonnement' AND pro_echeance <= ?");
+    mysqli_stmt_bind_param($req, 'ii', $ligne['id'], $maintenant);
     mysqli_stmt_execute($req);
+    if (mysqli_stmt_affected_rows($req) === 0) {
+      return compteDe($db, $identifiant);
+    }
     $ligne['pro'] = '';
   }
   return $ligne;
@@ -387,6 +404,14 @@ function echeanceDe(array $compte): ?int {
  * le perd dans le même geste. Une preuve recopiée ne fait donc jamais deux
  * abonnés à la fois.
  *
+ * UNE VIEILLE PREUVE NE RACCOURCIT RIEN : un téléphone peut renvoyer celle
+ * d'avant le renouvellement. Pour une même transaction d'origine, la fin la
+ * plus lointaine l'emporte.
+ *
+ * UN REMBOURSEMENT, SI : il arrête la période qu'il vise, pas une plus
+ * récente. L'échéance et la transaction restent alors inscrites, sans le Pro :
+ * c'est à elles qu'on reconnaît la preuve d'avant le remboursement.
+ *
  * Sans les colonnes de migration-abonnement.sql, on n'inscrit RIEN : sans
  * échéance connue, ce Pro ne s'arrêterait jamais.
  */
@@ -394,6 +419,26 @@ function inscrireAbonnement(mysqli $db, array $compte, array $preuve): bool {
   if ($preuve['transaction'] === '') {
     return false;
   }
+  if ($preuve['remboursee']) {
+    $req = prepareTolerant($db, "UPDATE comptes SET pro = '', pro_echeance = ? WHERE apple_transaction = ? AND pro = 'abonnement' AND pro_echeance <= ?");
+    if ($req) {
+      mysqli_stmt_bind_param($req, 'isi', $preuve['expiration'], $preuve['transaction'], $preuve['expiration']);
+      mysqli_stmt_execute($req);
+    }
+    return false;
+  }
+  // Ce que la base sait déjà de cet abonnement, sur quelque compte qu'il soit.
+  $req = prepareTolerant($db, 'SELECT pro, pro_echeance FROM comptes WHERE apple_transaction = ? AND pro_echeance >= ? ORDER BY pro_echeance DESC LIMIT 1');
+  if (!$req) {
+    return false;
+  }
+  mysqli_stmt_bind_param($req, 'si', $preuve['transaction'], $preuve['expiration']);
+  mysqli_stmt_execute($req);
+  $connu = mysqli_fetch_assoc(mysqli_stmt_get_result($req));
+  if ($connu && $connu['pro'] === '') {
+    return false;
+  }
+  $fin = $connu ? (int) $connu['pro_echeance'] : $preuve['expiration'];
   $req = prepareTolerant($db, "UPDATE comptes SET pro = CASE WHEN pro = 'abonnement' THEN '' ELSE pro END, pro_echeance = NULL, apple_transaction = NULL "
     . 'WHERE apple_transaction = ? AND id <> ?');
   if (!$req) {
@@ -402,8 +447,13 @@ function inscrireAbonnement(mysqli $db, array $compte, array $preuve): bool {
   mysqli_stmt_bind_param($req, 'si', $preuve['transaction'], $compte['id']);
   mysqli_stmt_execute($req);
   $pro = $compte['pro'] === 'code' ? 'code' : 'abonnement';
-  $req = mysqli_prepare($db, 'UPDATE comptes SET pro = ?, pro_echeance = ?, apple_transaction = ? WHERE id = ?');
-  mysqli_stmt_bind_param($req, 'sisi', $pro, $preuve['expiration'], $preuve['transaction'], $compte['id']);
+  // Et la comparaison se refait dans l'écriture, pour deux dépôts au même instant.
+  $req = mysqli_prepare(
+    $db,
+    'UPDATE comptes SET pro = ?, pro_echeance = ?, apple_transaction = ? '
+      . 'WHERE id = ? AND (apple_transaction IS NULL OR apple_transaction <> ? OR pro_echeance IS NULL OR pro_echeance < ?)',
+  );
+  mysqli_stmt_bind_param($req, 'sisisi', $pro, $fin, $preuve['transaction'], $compte['id'], $preuve['transaction'], $fin);
   mysqli_stmt_execute($req);
   return true;
 }
@@ -421,8 +471,10 @@ function noterLAbonnement(mysqli $db, array $compte, $jws): void {
     return;
   }
   try {
-    $preuve = verifierPreuveApple($jws, (int) floor(microtime(true) * 1000));
-    if ($preuve !== null) {
+    $preuve = lirePreuveApple($jws, (int) floor(microtime(true) * 1000));
+    // Un achat de test (Sandbox, Xcode) est signé comme un vrai, et gratuit.
+    $deTest = defined('ABONNEMENTS_DE_TEST') && ABONNEMENTS_DE_TEST === true;
+    if ($preuve !== null && ($deTest || $preuve['environnement'] === 'Production')) {
       inscrireAbonnement($db, $compte, $preuve);
     }
   } catch (Throwable $e) {
@@ -576,6 +628,10 @@ function preuveRefusee(mysqli $db, string $identifiant, array $corps, ?array &$c
     return null;
   }
   if (strncmp($identifiant, 'google:', 7) === 0) {
+    // Un identifiant Google n'est fait que de chiffres : le reste ne vient pas de lui.
+    if (!identiteGoogle($identifiant)) {
+      return 'Connexion Google non vérifiée : recommencez.';
+    }
     // La signature que auth-google.php a posée sur l'identité reçue de Google.
     $attendue = hash_hmac(
       'sha256',
@@ -759,9 +815,10 @@ if ($action === 'deposer') {
     envoi. `depart` est la version qu'elle vient de lire (0 : aucune). Si ce
     n'est plus celle d'ici, on n'écrit pas : l'app gardera les deux.
 
-    La comparaison est DANS l'écriture (`maj = ?`, `INSERT IGNORE`) : relire
-    puis écrire laisserait le même trou, en plus petit. Sans `depart`, une
-    ancienne app est servie comme avant.
+    La comparaison est DANS l'écriture (`maj = ?`, `maj = maj`) : relire puis
+    écrire laisserait le même trou, en plus petit. `maj = maj` ne touche à rien
+    et compte zéro ligne ; `INSERT IGNORE` taisait aussi les vraies erreurs.
+    Sans `depart`, une ancienne app est servie comme avant.
   */
   $depart = is_int($corps['depart'] ?? null) ? $corps['depart'] : null;
   if ($depart !== null) {
@@ -772,7 +829,7 @@ if ($action === 'deposer') {
     mysqli_stmt_bind_param($req, 'ssissii', $nom, $contenu, $maj, $identifiant, $scan, $depart, $maj);
     mysqli_stmt_execute($req);
     if ($depart === 0 && mysqli_stmt_affected_rows($req) < 1) {
-      $req = mysqli_prepare($db, 'INSERT IGNORE INTO plans (identifiant, scan, nom, contenu, maj) VALUES (?, ?, ?, ?, ?)');
+      $req = mysqli_prepare($db, 'INSERT INTO plans (identifiant, scan, nom, contenu, maj) VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE maj = maj');
       mysqli_stmt_bind_param($req, 'ssssi', $identifiant, $scan, $nom, $contenu, $maj);
       mysqli_stmt_execute($req);
     }
