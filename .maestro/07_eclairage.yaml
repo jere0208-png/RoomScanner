@@ -19,6 +19,9 @@ name: Eclairage
 - tapOn: "3D"
 - waitForAnimationToEnd:
     timeout: 10000
+- tapOn: "3D"
+- waitForAnimationToEnd:
+    timeout: 10000
 - takeScreenshot: ${THEME}-70-maquette
 - tapOn:
     text: "2D"
@@ -99,32 +102,6 @@ name: Eclairage
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${THEME}-76-chambre-c
-# En marchant : du séjour à l'entrée, par l'ouverture.
-- tapOn:
-    text: "Aller dans : S.jour-cuisine"
-- waitForAnimationToEnd:
-    timeout: 6000
-- takeScreenshot: ${THEME}-77-depart
-- swipe:
-    start: "20%,75%"
-    end: "20%,60%"
-    duration: 1100
-- takeScreenshot: ${THEME}-78-marche-1
-- swipe:
-    start: "20%,75%"
-    end: "20%,60%"
-    duration: 1100
-- takeScreenshot: ${THEME}-78-marche-2
-- swipe:
-    start: "20%,75%"
-    end: "20%,60%"
-    duration: 1100
-- takeScreenshot: ${THEME}-78-marche-3
-- swipe:
-    start: "20%,75%"
-    end: "20%,60%"
-    duration: 1100
-- takeScreenshot: ${THEME}-78-marche-4
 # La table et le plan de travail, le regard un peu baissé.
 - tapOn:
     text: "Aller dans : S.jour-cuisine"
@@ -172,3 +149,29 @@ name: Eclairage
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: ${THEME}-79-bas-f
+# En marchant : du séjour à l'entrée, par l'ouverture.
+- tapOn:
+    text: "Aller dans : S.jour-cuisine"
+- waitForAnimationToEnd:
+    timeout: 6000
+- takeScreenshot: ${THEME}-77-depart
+- swipe:
+    start: "20%,75%"
+    end: "20%,60%"
+    duration: 1100
+- takeScreenshot: ${THEME}-78-marche-1
+- swipe:
+    start: "20%,75%"
+    end: "20%,60%"
+    duration: 1100
+- takeScreenshot: ${THEME}-78-marche-2
+- swipe:
+    start: "20%,75%"
+    end: "20%,60%"
+    duration: 1100
+- takeScreenshot: ${THEME}-78-marche-3
+- swipe:
+    start: "20%,75%"
+    end: "20%,60%"
+    duration: 1100
+- takeScreenshot: ${THEME}-78-marche-4
