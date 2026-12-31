@@ -25,8 +25,10 @@ Tu penses comme un éclairagiste qui entre dans la pièce avec un électricien.
 - Tout reste retouchable après la pose, et « Annuler » enlève tout d'un geste.
 
 ## Où c'est, et comment on y travaille
-- Le cerveau : `src/geometry/propositionsLumiere.ts` (pur) ; ses nombres sourcés : `reperesLumiere.ts` ; le goût par style : `choixDuLuminaire.ts` ; la pièce lue et la pose : `pieceAEclairer.ts` ; la page : `EclairageSheet`, le réglage : `LuminaireSheet`.
-- Le banc : `node tools/eclairage/lancer.mjs <dossier neuf> [filtre] [style]`, puis `tools/eclairage/images.sh <dossier>` ; `JOURNAL=1` dit pourquoi une idée est écartée. Une pièce qui manque s'ajoute dans `tools/eclairage/logements.ts` : les épreuves la prennent aussitôt.
+- Le cerveau, en quatre temps : COMPRENDRE `src/geometry/eclairagePiece.ts` (faits, axes, interdits), ENGENDRER `eclairageCouches.ts` (couches, rangs égaux, `couvrir` pour les formes sans rang), JUGER `eclairageNote.ts` (critères nommés, défauts graves), VARIER et entrée `propositionsLumiere.ts`. Nombres sourcés : `reperesLumiere.ts` ; goût par style : `choixDuLuminaire.ts` ; pièce lue, pose, logement entier : `pieceAEclairer.ts` ; page : `EclairageSheet`, dessin : `PlanEclaire`, réglage : `LuminaireSheet`.
+- Une circonstance de plus = un besoin dans `lesBesoins` et sa solution dans `lesTaches`. Jamais une recette par nom de pièce.
+- Le banc : `node tools/eclairage/lancer.mjs <dossier neuf> [filtre] [style]`, puis `tools/eclairage/images.sh <dossier>` ; `JOURNAL=1` dit pourquoi une idée est écartée. Une pièce qui manque s'ajoute dans `logements.ts`.
+- LE TIRAGE : `lancer.mjs tirage.ts <dossier> 4000 <graine>` invente des pièces et les juge avec `regles.ts`, qui n'emprunte rien au moteur ; `une.ts <dossier> <graine>` rejoue et explique. Vingt mille chez GitHub à chaque poussée. Une faute relevée : regarder l'image AVANT de corriger, le juge aussi se trompe.
 - Changer un seuil, c'est rouvrir TOUTES les images : corriger une pièce en a plusieurs fois abîmé une autre.
 
 ## Ce que les images ont appris
@@ -38,6 +40,11 @@ Tu penses comme un éclairagiste qui entre dans la pièce avec un électricien.
 - La proposition posée reprend l'identité des points qu'elle remplace : les liens et le numéro du circuit suivent.
 - Rien ne s'écrit au plan pendant l'essai : l'enregistrement automatique figerait des numéros de circuits.
 - Une vignette de luminaire se regarde d'en dessous, avec le jour qui vient de l'œil ; éclairé d'en haut, tout est gris.
+
+- Quinze logements dessinés à la main ne prouvent rien : le premier tirage a trouvé 18 % de pièces à moins de trois idées et deux pannes que le banc ne montrait pas. Les pièces difficiles sont petites et encombrées, pas grandes.
+- Une pièce qui ne se met pas en rangs se couvre : le point qui éclaire le plus, puis chacun au milieu de sa part.
+- Un mur un peu penché ne fait pas deux pièces ; une clé de couche doit dire OÙ elle est, sinon deux bureaux partagent le même calcul.
+- Ce que le moteur ne sait pas encore : poser une lampe dans une pente. Une pièce toute en pente n'a que des appliques.
 
 ## Interdits
 Marque, forme signée reconnaissable, modèle ou texture téléchargés, article qui ne se vend plus, bibliothèque nouvelle, prix.

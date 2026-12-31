@@ -27,7 +27,7 @@
  * AJOUTER UNE CIRCONSTANCE : un besoin de plus dans `lesBesoins`, sa solution
  * dans `lesTaches`. Jamais un cas particulier ici.
  */
-import { auDebut, lesAmbiances, lesSpots, lesTaches, lesVedettes, luminaire, type CoucheDeLumiere, type Famille } from './eclairageCouches';
+import { aMoitieSurLeRepas, auDebut, lesAmbiances, lesSpots, lesTaches, lesVedettes, luminaire, type CoucheDeLumiere, type Famille } from './eclairageCouches';
 import { eclaireLaPiece, juger, lumiereDe, premierTri, tropPres, type Critere, type Idee, type Jugement, type Lumiere } from './eclairageNote';
 import { borne, dist, enMots, lire, Maj, pointInZone, tient, type Besoin, type Lecture, type P, type PieceAEclairer, type PointPropose } from './eclairagePiece';
 import type { Pt } from './floorplan';
@@ -147,6 +147,8 @@ function combiner(l: Lecture, lum: Lumiere, garde: CoucheDeLumiere | null, journ
       for (const s of S) {
         // Une ambiance, un point qu'on regarde ET une trame, c'est trop pour un seul plafond.
         if (s && a && (v || t.length > 1)) break;
+        // Des spots semés selon la forme n'ont pas de rang : autour d'un point central, cela fait du désordre.
+        if (s && v && !l.biais && s.cle.startsWith('S:suit')) continue;
         const couches = s ? [...socle, s] : socle;
         if (couches.length === (garde ? 1 : 0) || (!garde && !eclaireLaPiece(l, couches))) continue;
         let points = pts0;
@@ -220,6 +222,13 @@ function distance(a: Silhouette, b: Silhouette, assez = Infinity): number {
   return v + 0.15 * ((marche(a.spots, b.spots) + marche(a.autres, b.autres)) / na + (marche(b.spots, a.spots) + marche(b.autres, a.autres)) / nb);
 }
 
+/** Autant de lampes, de la même sorte, aux mêmes places : pour qui regarde, c'est la même idée. */
+function jumelles(a: P[], b: P[]): boolean {
+  const sorte = (p: P) => (p.kind === 'spot' ? 1 : p.kind === 'mural' ? 2 : p.trace || p.modele.long ? 3 : p.luminaire.descente ? 4 : 5);
+  const dans = (x: P[], y: P[]) => x.every((p) => y.some((q) => sorte(p) === sorte(q) && dist(p.at, q.at) < 0.26));
+  return a.length === b.length && (dans(a, b) || dans(b, a));
+}
+
 /** La meilleure ; puis, à chaque tour, la meilleure de celles qui ne ressemblent à aucune autre. */
 function varier(js: Jugee[], max: number): Jugee[] {
   const out: Jugee[] = [];
@@ -261,7 +270,7 @@ function court(c: CoucheDeLumiere, n: number, avec: CoucheDeLumiere[]): string {
     if (c.famille === 'pourtour') return 'spots tout autour';
     return n === 1 ? 'un spot' : `${enMots(n)} spots`;
   }
-  if (c.famille === 'centre') return c.points.length > 1 ? c.nom : avec.some((x) => /angles|pourtour/.test(x.famille)) ? 'centre' : c.cle.startsWith('V:suspension') ? 'suspension' : 'plafonnier';
+  if (c.famille === 'centre') return c.points.length > 1 ? c.nom.replace(' en rangs', '') : avec.some((x) => /angles|pourtour/.test(x.famille)) ? 'centre' : c.cle.startsWith('V:suspension') ? 'suspension' : 'plafonnier';
   if (c.famille === 'salon') return avec.some((x) => x.genre === 'T') ? 'salon' : 'suspension au salon';
   if (c.famille === 'rail') return 'rail de spots';
   if (c.famille === 'trait') return 'ligne lumineuse';
@@ -329,6 +338,8 @@ function habiller(l: Lecture, i: Idee, style: StyleDeLuminaire, k: number): Idee
     if (i.couches.some((c) => c.genre === 'X' && c.points.includes(p))) { neufs.set(p, p); continue; }
     const f = luminaire(l, p.role, p.voulu, style, p.kind === 'spot' ? 0 : k);
     if (!f || (p.kind === 'dcl' && !tient(l, p.at, p.role === 'centre' ? 'suspension' : 'plafonnier', f.d, i.couches.some((c) => c.famille === 'salon' && c.points.includes(p))))) return null;
+    // Un autre modèle est parfois plus large.
+    if (i.couches.some((c) => c.famille === 'salon' && c.points.includes(p)) && aMoitieSurLeRepas(l, p.at, f.d / 2)) return null;
     neufs.set(p, { ...p, luminaire: { ...f.lum }, modele: f.m });
   }
   return {
@@ -363,7 +374,10 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
 
   const triees = combiner(l, lum, garde, journal).map((idee) => ({ idee, t: premierTri(l, lum, idee) }));
   if (journal) for (const { idee, t } of triees) if (t.grave) journal(`écartée : ${idee.couches.map((c) => c.nom).join(' + ')} — ${t.grave}`);
-  const saines = triees.filter((x) => !x.t.grave).sort((a, b) => b.t.partiel - a.t.partiel);
+  const parGout = (a: (typeof triees)[number], b: (typeof triees)[number]) => b.t.partiel - a.t.partiel;
+  let saines = triees.filter((x) => !x.t.grave).sort(parGout);
+  // Une pièce difficile : plutôt une idée un peu sombre, dite comme telle, que les mains vides.
+  if (saines.length < 5) saines = [...saines, ...triees.filter((x) => x.t.faible).sort(parGout).slice(0, 8).map((x) => ({ ...x, t: { ...x.t, grave: null, douce: true, partiel: x.t.partiel - 10 } }))];
   journal?.(`${triees.length} idées composées, ${saines.length} éclairent la pièce`);
   // Au jugement fin : les meilleures, et la meilleure de chaque sorte, pour ne pas n'avoir que des sœurs.
   const sorte = (i: Idee) => i.couches.map((c) => c.cle.split(':').slice(0, 2).join(':')).sort().join('|');
@@ -374,20 +388,21 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
     sortes.add(s);
     return i < FINALISTES || (neuve && sortes.size < FINALISTES);
   });
-  const jugees = finales.map(({ idee, t }) => ({ idee, j: juger(l, idee, t) })).filter((x) => !x.j.grave).sort((a, b) => b.j.note - a.j.note);
+  const jugees = finales.map(({ idee, t }) => ({ idee, j: juger(l, lum, idee, t) })).filter((x) => !x.j.grave).sort((a, b) => b.j.note - a.j.note);
   // Compléter, c'est faire mieux que ce qui est là.
   let bonnes = jugees;
   if (garde) {
     const seule: Idee = { couches: [garde], points: garde.points, E: lum.somme(garde.points) };
-    const j = juger(l, seule, premierTri(l, lum, seule));
+    const j = juger(l, lum, seule, premierTri(l, lum, seule));
     if (!j.grave) bonnes = jugees.filter((x) => x.j.note > j.note + 1);
   }
 
   const pris = new Set<string>();
   const usages = new Map<string, number>();
+  const posees: P[][] = [];
   const out: PropositionDEclairage[] = [];
   const voulu = options.max ?? MAX_PROPOSITIONS;
-  for (const { idee, j } of varier(bonnes, voulu + 8)) {
+  for (const { idee, j } of varier(bonnes, voulu + 14)) {
     if (out.length >= voulu) break;
     /*
       LE STYLE : celui qu'on a choisi, ou celui du logement ; alors c'est le
@@ -403,16 +418,20 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
       const essai = habiller(l, idee, style, k) ?? habiller(l, idee, style, 0);
       if (!essai) continue;
       const neuve = { ...essai, E: lum.somme(essai.points) };
-      const t = premierTri(l, lum, neuve);
-      const jj = t.grave ? null : juger(l, neuve, t);
+      const essaye = premierTri(l, lum, neuve);
+      const t = essaye.faible && j.douce ? { ...essaye, grave: null, douce: true } : essaye;
+      const jj = t.grave ? null : juger(l, lum, neuve, t);
       if (!jj || jj.grave || neuve.points.some((p, a) => neuve.points.some((q, b) => b > a && coucheDe(neuve, p) !== coucheDe(neuve, q) && tropPres(p, q)))) continue;
       [vetue, jv] = [neuve, jj];
       for (const c of roles) usages.set(c, k + 1);
       break;
     }
+    // Sous deux noms, la même chose au plafond : on n'en montre qu'une.
+    if (posees.some((x) => jumelles(x, vetue.points))) { journal?.(`${vetue.couches.map((c) => c.nom).join(' + ')} : jumelle d’une autre`); continue; }
     const nom = nommer(vetue, pris);
     if (!nom) { journal?.(`${vetue.couches.map((c) => c.nom).join(' + ')} : même nom qu’une autre`); continue; }
     pris.add(nom);
+    posees.push(vetue.points);
     const dites = couchesDites(vetue).map((x) => x.c);
     out.push({
       id: '', famille: dites[0].famille, familles: dites.map((c) => c.famille), nom, raison: expliquer(vetue, jv), note: jv.note, styles: TOUS, lux: jv.lux, creux: jv.creux, criteres: jv.criteres,

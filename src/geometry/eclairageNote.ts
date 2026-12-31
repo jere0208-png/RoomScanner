@@ -49,6 +49,8 @@ export interface Lumiere {
   /** Où commencent les cibles de chaque besoin. */
   cibles: number[];
   total: number;
+  /** De l'endroit le plus oublié à la lampe la plus proche (m). */
+  loin: (ps: P[]) => number;
 }
 
 export function lumiereDe(l: Lecture): Lumiere {
@@ -104,7 +106,15 @@ export function lumiereDe(l: Lecture): Lumiere {
     for (const p of ps) { const e = de(p); for (let i = 0; i <= total; i++) E[i] += e[i]; }
     return E;
   };
-  return { de, somme, parties, endroits, cibles, total };
+  const loin = (ps: P[]) => {
+    const bouts = ps.flatMap((p) => (p.trace ? [...p.trace, ...p.trace.map((a, i) => { const b = p.trace![(i + 1) % p.trace!.length]; return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }; })] : [p.at]));
+    let pire = 0;
+    for (let i = 0; i < endroits; i++) pire = Math.max(pire, bouts.reduce((m, q) => Math.min(m, dist(q, lieux[i])), Infinity));
+    // La grille est large : les angles se mesurent aussi, à un demi-mètre près.
+    for (const c of l.contour) pire = Math.max(pire, bouts.reduce((m, q) => Math.min(m, dist(q, c)), Infinity) - 0.6);
+    return pire;
+  };
+  return { de, somme, parties, endroits, cibles, total, loin };
 }
 
 /** Deux points se gênent-ils ? Un spot à 40 cm d'une suspension éclaire son abat-jour. */
@@ -144,7 +154,7 @@ function convenance(l: Lecture, cs: CoucheDeLumiere[], style?: StyleDeLuminaire)
   if (u === 'autre') v = V?.famille === 'rail' ? 0.65 : V && !pend ? 1 : S ? 0.92 : 0.6;
   if (u === 'wc') v = V && !S && !A ? 1 : S && !V ? 0.88 : 0.55;
   if (u === 'circulation') v = V?.famille === 'rail' ? 0.55 : S?.famille === 'ligne' && !V ? 1 : V ? 0.85 : A && !S ? 0.8 : 0.75;
-  if (u === 'sdb') v = V?.famille === 'trait' ? 0.75 : 0.95;
+  if (u === 'sdb') v = V?.famille === 'trait' ? 0.75 : A ? 0.8 : 0.95;
   if (S?.famille === 'paires') v -= l.enfant ? 0.3 : 0.14;
   if (S?.famille === 'angles' && !V && cs.length === 1) v -= 0.12;
   if (S?.famille === 'pourtour') v -= V || cs.length > 1 ? 0.06 : 0.2;
@@ -170,13 +180,16 @@ export interface Idee {
   E: Float64Array;
 }
 
+/** Au-delà, une lampe n'éclaire plus personne (m). */
+const PORTEE = 4;
 const DOUCES = ['sejour', 'chambre'];
 
 /** D'ABORD LE GROS : la lumière, les tâches, le nombre de points. Rend `null` si c'est éliminé. */
-export function premierTri(l: Lecture, lum: Lumiere, i: Idee): Pick<Jugement, 'criteres' | 'grave' | 'lux' | 'creux' | 'fort' | 'douce'> & { partiel: number } {
+export function premierTri(l: Lecture, lum: Lumiere, i: Idee): Pick<Jugement, 'criteres' | 'grave' | 'lux' | 'creux' | 'fort' | 'douce'> & { partiel: number; /** Écartée de peu : un peu sombre, rien de plus. */ faible: boolean } {
   const c = {} as Record<Critere, number>;
   const E = i.E;
   const u = l.piece.usage;
+  let faible = false;
   const diffus = E[lum.total] / (l.aire * 1.6);
   let s = 0;
   for (let k = 0; k < lum.endroits; k++) s += E[k];
@@ -192,15 +205,16 @@ export function premierTri(l: Lecture, lum: Lumiere, i: Idee): Pick<Jugement, 'c
   const r = lux / l.lux;
   let grave: string | null = null;
   if (u !== 'exterieur') {
-    const mini = seul ? (DOUCES.includes(u) || u === 'circulation' ? 0.09 : 0.2) : DOUCES.includes(u) ? 0.33 : 0.4;
-    if (r < mini) grave = `${Math.round(lux)} lux pour ${l.lux}`;
-    else if (creux < (seul || (l.aire < 8 && i.couches.some((x) => (x.besoin?.poids ?? 0) >= 1 && x.genre === 'T')) ? 0.17 : 0.25)) grave = `trop d’ombre (${creux.toFixed(2)})`;
+    const mini = seul ? ((DOUCES.includes(u) || u === 'circulation') && l.aire < 25 ? 0.09 : 0.2) : DOUCES.includes(u) ? 0.33 : 0.4;
+    if (r < mini) { grave = `${Math.round(lux)} lux pour ${l.lux}`; faible = r > mini * 0.6 && creux > 0.12; }
+    else if (creux < (seul || (l.aire < 8 && i.couches.some((x) => (x.besoin?.poids ?? 0) >= 1 && x.genre === 'T')) ? 0.17 : 0.25)) { grave = `trop d’ombre (${creux.toFixed(2)})`; faible = creux > 0.12; }
     else if (r > 5) grave = 'bien trop de lumière';
+    else if (i.points.length > 5 + l.aire) grave = 'trop de lampes';
     // Une branche dans le noir : la moyenne ne le dit pas, chaque partie le dit.
-    else if (lum.parties.length > 1) {
+    if ((!grave || faible) && lum.parties.length > 1) {
       for (const p of lum.parties) {
         const m = p.reduce((t, k) => t + E[k], 0) / p.length + diffus;
-        if (m < plein * 0.42) grave = 'une partie de la pièce reste noire';
+        if (m < plein * 0.42) { grave = 'une partie de la pièce reste noire'; faible = false; }
       }
     }
   }
@@ -227,11 +241,11 @@ export function premierTri(l: Lecture, lum: Lumiere, i: Idee): Pick<Jugement, 'c
   c.sobriete = borne(1 - Math.max(0, n / ref - 1) * 0.75, 0, 1);
   c.convenance = convenance(l, i.couches, l.style);
   const partiel = (['lumiere', 'uniformite', 'taches', 'sobriete', 'convenance'] as const).reduce((t, k) => t + c[k] * POIDS[k], 0);
-  return { criteres: c, grave, lux, creux, fort, douce: seul && lux < l.lux * 0.45, partiel };
+  return { criteres: c, grave, faible, lux, creux, fort, douce: seul && lux < l.lux * 0.45, partiel };
 }
 
 /** PUIS LE FIN : l'aplomb, les alignements, ce qu'on a dans les yeux. */
-export function juger(l: Lecture, i: Idee, g: ReturnType<typeof premierTri>): Jugement {
+export function juger(l: Lecture, lum: Lumiere, i: Idee, g: ReturnType<typeof premierTri>): Jugement {
   const c = g.criteres;
   let grave = g.grave;
   const reguliers = i.couches.filter((x) => x.genre === 'S' || x.genre === 'V' || x.genre === 'A');
@@ -283,6 +297,9 @@ export function juger(l: Lecture, i: Idee, g: ReturnType<typeof premierTri>): Ju
     vus += 0.5;
   }
   c.alignement = vus ? 1 - rate / vus : 1;
+
+  // ---- aucun bout oublié : de partout, une lampe à moins de quatre mètres et demi.
+  if (l.piece.usage !== 'exterieur' && lum.loin(i.points) > PORTEE) grave = grave ?? 'un bout de la pièce sans lampe';
 
   // ---- dans les yeux.
   let gene = 0;

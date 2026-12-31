@@ -19,6 +19,8 @@ const faute = (quoi: string, ou: string) => fautes.set(quoi, [...(fautes.get(quo
 const usages = new Map<string, number[]>();
 const temps: number[] = [];
 const peu: string[] = [];
+/** Dehors, sans plafond, il n'y a que le mur de la maison : une ou deux idées suffisent. */
+const dehors: string[] = [];
 const doubles: string[] = [];
 let [illisibles, total, complements] = [0, 0, 0];
 const pires: { valeur: number; nom: string; svg: () => string }[] = [];
@@ -35,7 +37,7 @@ for (let g = Number(premiere); g < Number(premiere) + Number(N); g++) {
   const ou = (nom = '') => `${g} ${p.nom || 'sans nom'} ${piece.usage}${nom ? ` · ${nom}` : ''}`;
   total += ps.length;
   usages.set(piece.usage, [...(usages.get(piece.usage) ?? []), ps.length]);
-  if (ps.length < 3) peu.push(`${ou()} ${ps.length}`);
+  if (ps.length < 3) (piece.usage === 'exterieur' ? dehors : peu).push(`${ou()} ${ps.length}`);
   if (ps.length > 14 || (ps.length && ps[0].note !== Math.max(...ps.map((q) => q.note)))) faute('la conseillée n’est pas la meilleure', ou());
   if (new Set(ps.map((q) => q.nom)).size !== ps.length) faute('deux idées du même nom', ou());
   for (const q of ps) for (const f of fautesDe(piece, q)) faute(f, ou(q.nom));
@@ -63,7 +65,8 @@ const dit = [
   `${temps.length} pièces lues, ${illisibles} illisibles, ${total} propositions, ${complements} compléments`,
   `temps par pièce : moitié ${q(0.5)} ms, 95 % sous ${q(0.95)} ms, 99 % sous ${q(0.99)} ms, pire ${q(1)} ms`,
   ...[...usages].map(([u, n]) => { const s = [...n].sort((a, b) => a - b); return `  ${u} : ${n.length} pièces, ${s[0]} à ${s[s.length - 1]} idées, ${s[s.length >> 1]} le plus souvent`; }),
-  `moins de trois idées : ${peu.length} (${((100 * peu.length) / temps.length).toFixed(1)} %)`, ...peu.slice(0, 25).map((x) => `  ${x}`),
+  `moins de trois idées : ${peu.length} (${((100 * peu.length) / temps.length).toFixed(1)} %)`, ...peu.slice(0, 60).map((x) => `  ${x}`),
+  `dehors, une ou deux idées : ${dehors.filter((x) => !x.endsWith(' 0')).length} ; aucune : ${dehors.filter((x) => x.endsWith(' 0')).join(' ; ') || 0}`,
   `idées jumelles : ${doubles.length}`, ...doubles.slice(0, 25).map((x) => `  ${x}`),
   `FAUTES : ${[...fautes.values()].reduce((s, x) => s + x.length, 0)}`,
   ...[...fautes].sort((a, b) => b[1].length - a[1].length).map(([f, x]) => `  ${f} : ${x.length} — ${x.slice(0, 4).join(' ; ')}`),

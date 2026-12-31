@@ -174,7 +174,7 @@ export function EclairageSheet({
       entete={<EnTeteFenetre titre="Idées d’éclairage" sousTitre={room?.name || null} style={s.tete} />}>
       {!piece || !prise ? (
         <Text style={s.vide}>
-          Le plafond de cette pièce n’est pas assez connu pour proposer une idée sûre. Posez ses lampes une par une, depuis « Plafond ».
+          Pas de place sûre trouvée pour une lampe dans cette pièce. Posez-la vous-même, depuis « Plafond ».
         </Text>
       ) : (
         <>

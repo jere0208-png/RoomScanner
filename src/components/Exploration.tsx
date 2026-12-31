@@ -622,8 +622,9 @@ export function Exploration({
   ]);
   const portesDeLaScene = maille?.portes;
   const obstacles = useMemo(
-    () => obstaclesDeLaVisite(walls, openings, objects, rooms, portesDeLaScene),
-    [walls, openings, objects, rooms, portesDeLaScene],
+    // Fermée, la visite n'a rien à contourner : chaque meuble posé sur le plan les refaisait.
+    () => (visible ? obstaclesDeLaVisite(walls, openings, objects, rooms, portesDeLaScene) : []),
+    [visible, walls, openings, objects, rooms, portesDeLaScene],
   );
   // Derrière les baies : un ciel clair, dans la teinte du thème.
   const fond = useMemo(() => mixHex(teinte.sky, '#FFFFFF', 0.55), [teinte.sky]);
