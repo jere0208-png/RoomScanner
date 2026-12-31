@@ -1,6 +1,7 @@
 import Foundation
 import ARKit
 import CoreVideo
+import QuartzCore
 import RoomPlan
 import simd
 
@@ -58,6 +59,8 @@ final class RoomColorSampler {
   private static let SEUIL_DEPLACEMENT: Float = 0.02
   private static let SEUIL_ROTATION_COS: Float = 0.99985  // cos(1°)
   private var dernierePose: (position: SIMD3<Float>, visee: SIMD3<Float>)?
+  /// L'instant et la visée de la lecture d'avant : à quelle vitesse on tourne.
+  private var lectureDAvant: (quand: CFTimeInterval, visee: SIMD3<Float>)?
 
   // MARK: - Accumulateurs
 
@@ -168,6 +171,8 @@ final class RoomColorSampler {
    un lecteur de plus sur la session coûterait une image de plus à ARKit.
    */
   private var nuage = NuageDeProfondeur()
+  /// Et de bien plus près autour des baies, avec ce qu'on y a regardé.
+  private var abords = AbordsDesBaies()
   /// La session qui l'a rempli : une autre a une autre origine, il repart de zéro.
   private weak var sessionDuNuage: ARSession?
   private weak var session: ARSession?
@@ -217,6 +222,7 @@ final class RoomColorSampler {
       }
       if self.sessionDuNuage !== session {
         self.nuage.vider()
+        self.abords.vider()
         self.sessionDuNuage = session
       }
       guard self.timer == nil else { return }
@@ -242,7 +248,10 @@ final class RoomColorSampler {
 
   /// Le relevé est jeté : sa profondeur aussi.
   func oublierLaProfondeur() {
-    queue.async { self.nuage.vider() }
+    queue.async {
+      self.nuage.vider()
+      self.abords.vider()
+    }
   }
 
   /// Un nouveau scan repart de zéro ; une pièce de plus garde les pièces livrées.
@@ -252,6 +261,7 @@ final class RoomColorSampler {
       self.repartir(Releve())
       self.repere = -1
       self.nuage.vider()
+      self.abords.vider()
     }
   }
 
@@ -261,6 +271,7 @@ final class RoomColorSampler {
     floorTiles = r.sol
     room = nil
     dernierePose = nil
+    lectureDAvant = nil
   }
 
   /// Dernier état connu de la pièce (émis par RoomPlan en temps réel).
@@ -292,6 +303,12 @@ final class RoomColorSampler {
     let m = prise.camera.transform
     let position = SIMD3<Float>(m.columns.3.x, m.columns.3.y, m.columns.3.z)
     let visee = SIMD3<Float>(m.columns.2.x, m.columns.2.y, m.columns.2.z)
+    let ici = CACurrentMediaTime()
+    var vitesse: Float = 0
+    if let a = lectureDAvant, ici > a.quand, ici - a.quand < 1 {
+      vitesse = acos(max(-1, min(1, simd_dot(a.visee, visee)))) / Float(ici - a.quand)
+    }
+    lectureDAvant = (ici, visee)
     if let p = dernierePose,
        simd_distance(p.position, position) < Self.SEUIL_DEPLACEMENT,
        simd_dot(p.visee, visee) > Self.SEUIL_ROTATION_COS {
@@ -306,6 +323,11 @@ final class RoomColorSampler {
       nuage.compterUnePrise()
       img.verser(dans: &nuage)
     }
+    abords.suivre((room.windows + room.doors + room.openings).map {
+      (id: $0.identifier.uuidString,
+       boite: LectureDuRelief.Boite(transform: $0.transform, dimensions: $0.dimensions))
+    })
+    img.verser(dans: &abords, vitesse: vitesse)
     for wall in room.walls {
       sampleSurface(wall, img: img)
     }
@@ -479,10 +501,11 @@ final class RoomColorSampler {
   // MARK: - Résultat
 
   /// La profondeur accumulée, rendue une fois : sa mémoire repart avec elle.
-  func rendreLaProfondeur() -> (points: [SIMD3<Float>], prises: Int) {
-    queue.sync { () -> (points: [SIMD3<Float>], prises: Int) in
-      let rendu = (points: nuage.points(), prises: nuage.prises)
+  func rendreLaProfondeur() -> (points: [SIMD3<Float>], prises: Int, abords: AbordsDesBaies) {
+    queue.sync { () -> (points: [SIMD3<Float>], prises: Int, abords: AbordsDesBaies) in
+      let rendu = (points: nuage.points(), prises: nuage.prises, abords: abords)
       nuage.vider()
+      abords.vider()
       return rendu
     }
   }
@@ -806,6 +829,53 @@ private struct FrameImage {
         // Repère ARKit : +X à droite, +Y en haut, −Z devant l'objectif.
         let w = pose * SIMD4<Float>((u - cx) / fx * z, -(v - cy) / fy * z, -z, 1)
         nuage.ajouter(SIMD3<Float>(w.x, w.y, w.z))
+      }
+    }
+  }
+
+  /**
+   AUTOUR DES BAIES, UN PIXEL SUR QUATRE — un sur trente-six ne laissait
+   presque rien d'un scan court. Et une autre règle pour les arêtes : le
+   DESSOUS d'un coffre, vu de deux mètres, fuit de trois centimètres par
+   pixel. La règle générale (3 % entre voisins) le prenait pour une arête et
+   le jetait, alors qu'il est la seule preuve qu'un coffre est une boîte. Une
+   pente régulière est une surface ; une marche, non.
+   */
+  func verser(dans abords: inout AbordsDesBaies, vitesse: Float) {
+    guard abords.compte > 0, let qb = confBase else { return }
+    let oeil = AbordsDesBaies.Oeil(
+      position: camPos, inverse: camInv, fx: fx, fy: fy, cx: cx, cy: cy,
+      largeur: Float(width), hauteur: Float(height), vitesse: vitesse)
+    let ex = Float(width) / Float(dWidth)
+    let ey = Float(height) / Float(dHeight)
+    for b in 0..<abords.compte {
+      guard let c = abords.cadrer(b, oeil) else { continue }
+      let i0 = max(3, Int(c.x0 * Float(dWidth)))
+      let i1 = min(dWidth - 3, Int(c.x1 * Float(dWidth)))
+      let j0 = max(3, Int(c.y0 * Float(dHeight)))
+      let j1 = min(dHeight - 3, Int(c.y1 * Float(dHeight)))
+      guard i0 < i1, j0 < j1 else { continue }
+      for j in stride(from: j0, to: j1, by: 2) {
+        let ligne = dBase.advanced(by: j * dLigne).assumingMemoryBound(to: Float32.self)
+        let avant = dBase.advanced(by: (j - 2) * dLigne).assumingMemoryBound(to: Float32.self)
+        let apres = dBase.advanced(by: (j + 2) * dLigne).assumingMemoryBound(to: Float32.self)
+        let sure = qb.advanced(by: j * confLigne).assumingMemoryBound(to: UInt8.self)
+        for i in stride(from: i0, to: i1, by: 2) {
+          let z = ligne[i]
+          guard z > 0.3, z < AbordsDesBaies.PORTEE,
+                abs(ligne[i + 2] + ligne[i - 2] - 2 * z) < 0.015 * z,
+                abs(apres[i] + avant[i] - 2 * z) < 0.015 * z,
+                abs(ligne[i + 2] - z) < 0.08 * z, abs(apres[i] - z) < 0.08 * z else { continue }
+          let u = (Float(i) + 0.5) * ex
+          let v = (Float(j) + 0.5) * ey
+          let w = pose * SIMD4<Float>((u - cx) / fx * z, -(v - cy) / fy * z, -z, 1)
+          let p = SIMD3<Float>(w.x, w.y, w.z)
+          if Int(sure[i]) >= ARConfidenceLevel.high.rawValue {
+            abords.ajouter(p, a: b)
+          } else {
+            abords.douter(p, a: b)
+          }
+        }
       }
     }
   }

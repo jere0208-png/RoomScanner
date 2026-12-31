@@ -50,6 +50,8 @@ enum Reperes {
   struct Lecture {
     var dessus: [String: [String: Any]] = [:]
     var tableaux: [String: [String: Any]] = [:]
+    /// Les points au haut de chaque baie, et si on l'a regardée (voir `AbordsDesBaies`).
+    var abords: [String: [String: Any]] = [:]
     /// La carte du plafond, dans le repère de la session (voir `RoomScanMaillage.volume`).
     var volume: [String: Any]?
   }
@@ -295,7 +297,8 @@ enum Reperes {
    */
   static func lire(
     repere: Int, passages: [Passage], sommets: [SIMD3<Float>], surface: [SIMD3<Float>],
-    profondeur: [SIMD3<Float>] = [], volume: [String: Any]?, trajet: [Float]
+    profondeur: [SIMD3<Float>] = [], pres: AbordsDesBaies = AbordsDesBaies(),
+    volume: [String: Any]?, trajet: [Float]
   ) -> (lecture: Lecture, bons: [Passage], decales: Int, recouvre: Int) {
     let siens = passages.filter { $0.repere == repere }
     let parts = siens.map { couverture(surface.isEmpty ? profondeur : surface, $0.murs) }
@@ -306,6 +309,11 @@ enum Reperes {
     }
     lecture.dessus = RoomScanMaillage.profilsAuDessus(sommets: sommets, baies: baies, trajet: trajet)
     lecture.tableaux = RoomScanMaillage.profilsDesTableaux(sommets: sommets, baies: baies, trajet: trajet)
+    for b in bons.flatMap({ $0.baies }) {
+      if let a = pres.rendre(b.boite, id: b.id, nuage: profondeur, sommets: sommets, trajet: trajet) {
+        lecture.abords[b.id] = a
+      }
+    }
     lecture.volume = bons.isEmpty ? nil : volume
     return (lecture, bons, siens.count - bons.count, Int(((parts.min() ?? 0) * 100).rounded()))
   }
@@ -315,6 +323,7 @@ enum Reperes {
   struct Livraison {
     var dessus: [String: [String: Any]] = [:]
     var tableaux: [String: [String: Any]] = [:]
+    var abords: [String: [String: Any]] = [:]
     var volume: [String: Any]?
     var poses: [Int: Pose] = [:]
     /// Les passages dont on ne sait pas où ils sont posés : rien n'en est lu au plan.
@@ -333,6 +342,7 @@ enum Reperes {
     for b in baies {
       var meilleur = -1
       var meilleurT = -1
+      var meilleurA = -1
       for (p, q) in zip(passages, poses) {
         guard let lecture = lectures[p.repere] else { continue }
         for sienne in p.baies {
@@ -346,6 +356,13 @@ enum Reperes {
             if poids > meilleur {
               meilleur = poids
               out.dessus[b.id] = profil
+            }
+          }
+          if let a = lecture.abords[sienne.id] {
+            let poids = bonus + ((a["profondeur"] as? [Int])?.count ?? 0)
+            if poids > meilleurA {
+              meilleurA = poids
+              out.abords[b.id] = a
             }
           }
           if let profil = lecture.tableaux[sienne.id], let q = q, let a = sienne.axe, let l = b.axe {

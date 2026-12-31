@@ -1235,7 +1235,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       let profondeur = RoomColorSampler.shared.rendreLaProfondeur()
       let lu = Reperes.lire(
         repere: repere, passages: vus, sommets: sommets, surface: surface.points,
-        profondeur: profondeur.points, volume: maillage?["volume"] as? [String: Any],
+        profondeur: profondeur.points, pres: profondeur.abords, volume: maillage?["volume"] as? [String: Any],
         trajet: Reperes.chemin(chemin, coupes, repere: repere))
       lues[repere] = lu.lecture
       self.verrouMaillage.lock()
@@ -1257,6 +1257,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       if !dessus.isEmpty {
         sortie["dessus"] = dessus
       }
+      // De quoi trancher « regardé, rien » : lu par le JavaScript, puis jeté.
+      if !livraison.abords.isEmpty { sortie["abords"] = livraison.abords }
       /*
         L'ENCADREMENT RÉEL DES BAIES : où le mur plein reprend, de chaque côté
         et sous l'appui (voir `profilsDesTableaux`).
@@ -1269,7 +1271,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       // Arrivé trop tard, ou pas de session : à dire, jamais à taire.
       if maillage == nil { comptes["maillageAbsent"] = aTemps ? "session" : "retard" }
       comptes = Self.mesuresCompletes(
-        comptes, surface: surface, profondeur: profondeur,
+        comptes, surface: surface, profondeur: (points: profondeur.points, prises: profondeur.prises),
         passages: lu.bons, trajet: Reperes.chemin(chemin, coupes, repere: repere),
         places: ["passages": vus.count, "decales": lu.decales, "sansPlace": livraison.sansPlace,
                  "recouvre": lu.recouvre])
