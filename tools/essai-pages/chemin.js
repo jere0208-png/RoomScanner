@@ -3,7 +3,7 @@ const { ouvrir } = require('../essai-web/iphone');
 const sortie = process.argv[2], taille = { width: 393, height: 852 };
 /** Un mot = on le touche ; un nombre = on attend ; [nom] = on photographie. */
 const CHEMINS = [
-  [{ vierge: true }, 1500, ['01-ouverture'], 'Découvrir sans compte', 1200, ['02-question'], 'Continuer', 1200, ['03-accueil-neuf'], 'Commencer le scan', 1200, ['04-scan-debut'], 5500, ['05-scan-en-cours'], 'Terminer', 2500, ['06-fin-de-scan'], 'Continuer avec ce plan', 1200, ['07-plan-message'], 6500, ['08-plan']],
+  [{ vierge: true }, 1500, ['01-ouverture'], 'Découvrir sans compte', 1200, ['02-question'], 'Mesurer et aménager', 1200, ['03-accueil-neuf'], 'Commencer le scan', 1200, ['04-scan-debut'], 5500, ['05-scan-en-cours'], 'Terminer', 2500, ['06-fin-de-scan'], 'Continuer avec ce plan', 1200, ['07-plan-message'], 6500, ['08-plan']],
   [{ exemple: true }, 5000, ['10-plan-lecture'], 'Édition', 1200, ['11-edition']],
   [{ exemple: true }, '3D', 6000, ['12-3d'], '2D', 1500, 'Visiter', 6000, ['13-visite']],
   [{ exemple: true }, '2D', 1500, 'Exporter ou imprimer le plan', 1500, ['14-partage']],

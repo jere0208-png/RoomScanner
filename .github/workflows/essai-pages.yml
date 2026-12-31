@@ -7,7 +7,7 @@ jobs:
   images:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { lot: ["chemin", "accueil,plan", "maquette,edition", "profil,mesplans,dessiner", "piece,mur,meuble", "premier,scan,fin,fin-incomplet,fin-vide"] } }
+    strategy: { fail-fast: false, matrix: { lot: ["chemin"] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
