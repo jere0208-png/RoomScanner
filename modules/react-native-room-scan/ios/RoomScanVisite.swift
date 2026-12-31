@@ -866,7 +866,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     imageCommencee = false
     let reste = imagesAGuetter
     verrouDeCourse.unlock()
-    journal.noter(String(format: "image %.4f", bati.presentation.scale.y))
+    journal.noter(String(format: "image %.4f ", bati.presentation.scale.y) + cle)
     if let n = arrivee { DispatchQueue.main.async { [weak self] in self?.finirLaCourse(n) } }
     guard compte else { return }
     DispatchQueue.main.async { [weak self] in
@@ -876,6 +876,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         return
       }
       self.premiereAnnoncee = true
+      self.journal.noter("prete \(self.cle)")
       self.onPremiereImage?([:])
     }
   }
@@ -1363,6 +1364,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, jardin: jardin,
       textures: textures.map { $0 as String },
       choix: choix)
+    journal.noter("commandee \(cle)")
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
     weak var vue = self
     // Le type nommé en toutes lettres : rien, dans ce qui part, ne renvoie à la vue.
@@ -1463,6 +1465,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // Une reconstruction plus récente est partie : elle contient celle-ci.
     guard let o = ouvrage, numero.estToujours(n) else { return }
     enChantier = []
+    journal.noter("accrochee \(cle)")
     if let d = o.dehors {
       leDehors = d
       poserLeDehors()
@@ -2870,9 +2873,9 @@ final class JournalDuPassage {
     cahier = try? FileHandle(forWritingTo: url)
   }
 
-  func noter(_ quoi: @autoclosure () -> String) {
+  func noter(_ quoi: @autoclosure () -> String, a t: Double = Date().timeIntervalSince1970) {
     guard let cahier = cahier else { return }
-    let ligne = String(format: "%.4f ", Date().timeIntervalSince1970) + quoi() + "\n"
+    let ligne = String(format: "%.4f ", t) + quoi() + "\n"
     plume.async { cahier.write(Data(ligne.utf8)) }
   }
 }

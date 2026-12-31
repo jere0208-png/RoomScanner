@@ -1,0 +1,100 @@
+"""
+CE QU'ON ATTEND APRÈS UN SCAN, lu au journal de l'app (voir `atelier.js`).
+
+  attentes.py scene-natif.txt scene-appuis.txt
+
+Chaque attente va du doigt levé, à l'heure du doigt, à ce que l'écran montre. Les
+délais sont ceux du Mac de GitHub : on compare avant et après, on ne les lit pas
+comme ceux d'un iPhone.
+"""
+import json
+import os
+import sys
+
+natif, appuis = sys.argv[1:3]
+fiche = os.path.basename(natif)[:-len('-natif.txt')]
+if not os.path.exists(natif):
+    sys.exit(f'{fiche} : l’app n’a rien écrit')
+L = [l.rstrip('\n').split(' ', 1) for l in open(natif, encoding='utf-8') if ' ' in l]
+L = sorted(((float(t), q) for t, q in L), key=lambda l: l[0])
+A = [l.rstrip('\n').split(' ', 2) for l in open(appuis, encoding='utf-8') if l.startswith('DOIGT')]
+A = [(float(t), q[6:]) for _, t, q in A if q.startswith('appui ')]
+
+
+def premier(debut, t0=0.0):
+    return next((t for t, q in L if t >= t0 and q.startswith(debut)), None)
+
+
+def ms(a, b):
+    return None if a is None or b is None else round((b - a) * 1000)
+
+
+def blocs(genre, a, b):
+    """Les arrêts d'un fil qui touchent [a, b] : l'heure notée est celle de la reprise."""
+    sortie = []
+    for t, q in L:
+        if q.startswith(genre + ' '):
+            d = int(q.split()[1])
+            if t > a and t - d / 1000 < b:
+                sortie.append(d)
+    return sortie
+
+
+bilan = dict(scene=fiche)
+t0 = premier('releve')
+if t0:
+    bilan['page'] = ms(t0, premier('vu enFin=true', t0))
+    bilan['maquette commandee'] = ms(t0, premier('etat maquette=true', t0))
+    bilan['maquette accrochee'] = ms(t0, premier('accrochee maquette', t0))
+    bilan['maquette prete'] = ms(t0, premier('prete maquette', t0))
+    v = premier('accrochee visite', t0)
+    if v:
+        bilan['visite prete'] = ms(t0, premier('prete visite', t0))
+glisses = dict(js=[], principal=[], doigts=0)
+for t, quoi in A:
+    pose = premier('doigt pose', t - 0.05)
+    if pose is None:
+        bilan[quoi] = 'doigt perdu'
+        continue
+    leve = premier('doigt leve', pose) or pose
+    if quoi == '3D':
+        p = premier('passer 1', pose)
+        bilan['3D : ordre'] = ms(leve, p)
+        bilan['3D : fini'] = ms(leve, premier('fini 1', p)) if p else None
+    elif quoi == 'Visiter':
+        # Déjà prête avant l'appui : la première image visible suffit.
+        ouvert = premier('vu explorant=true', pose)
+        pret = premier('prete visite')
+        bilan['visite : ouverte'] = ms(leve, ouvert)
+        bilan['visite : image'] = ms(leve, max(pret, ouvert)) if pret and ouvert else None
+        voile = premier('vu voile=leve', pose)
+        if voile:
+            bilan['visite : voile leve'] = ms(leve, voile)
+    elif quoi == 'pièce':
+        bilan['piece : bandeau'] = ms(leve, premier('vu choix=', leve))
+    elif quoi == 'Fiche de la pièce':
+        bilan['fiche : ouverte'] = ms(leve, premier('vu fiche=true', pose))
+    elif quoi == 'zoom':
+        bilan['zoom : arrets js'] = blocs('js', pose, leve + 0.6)
+        bilan['zoom : arrets ecran'] = blocs('principal', pose, leve + 0.6)
+    elif quoi == 'glisse':
+        glisses['doigts'] += 1
+        glisses['js'] += blocs('js', pose, leve)
+        glisses['principal'] += blocs('principal', pose, leve)
+if glisses['doigts']:
+    bilan['glisse : arrets js sous le doigt'] = glisses['js']
+    bilan['glisse : arrets ecran sous le doigt'] = glisses['principal']
+calculs = {}
+for t, q in L:
+    if q.startswith('calcul '):
+        _, nom, d = q.split()
+        calculs.setdefault(nom, []).append(int(d))
+bilan['calculs'] = calculs
+fin = L[-1][0]
+bilan['plus longs arrets js'] = sorted(blocs('js', t0 or L[0][0], fin), reverse=True)[:6]
+bilan['plus longs arrets ecran'] = sorted(blocs('principal', t0 or L[0][0], fin), reverse=True)[:6]
+print(f'== {fiche}')
+for cle, val in bilan.items():
+    if cle != 'scene':
+        print(f'   {cle:36} {val}')
+json.dump(bilan, open(natif.replace('-natif.txt', '-attentes.json'), 'w'), ensure_ascii=False)
