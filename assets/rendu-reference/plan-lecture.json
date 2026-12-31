@@ -4601,13 +4601,13 @@
            "left": 0,
            "top": 0,
            "width": 87,
-           "height": 50,
+           "height": 75,
            "transform": [
             {
              "translateX": 481.667
             },
             {
-             "translateY": 285.917
+             "translateY": 260.917
             },
             {
              "rotate": "0rad"
@@ -4627,7 +4627,7 @@
              "left": 0,
              "top": 0,
              "width": 87,
-             "height": 50,
+             "height": 75,
              "transform": [
               {
                "scale": 1
@@ -4643,7 +4643,7 @@
               "style": {
                "position": "absolute",
                "left": 0,
-               "top": 0,
+               "top": 25,
                "width": 87,
                "height": 50
               },

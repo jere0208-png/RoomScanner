@@ -96,7 +96,7 @@ async function essayer({ plan, taille, zooms, sortie }) {
       if (mots.includes('B Fermer la sélection')) await t.toucher('Fermer la sélection', 500); }
     lignes.push(`      ${nom} vrais doigts près d’un mot : ${bons} sur ${vrais.length}`); };
   try {
-    if (plan === 'exemple') await t.toucher('2D', 1200); else { await t.scanner(); await t.toucher('Continuer sur le plan', 1500); }
+    if (plan === 'exemple') await t.toucher('2D', 1200); else { await t.scanner(); await t.toucher('Continuer avec ce plan', 1500); }
     const ici = `${plan} ${W}×${H}`; await juger(`${ici} lecture ×1`, []);
     await t.toucher('Édition', 1000); const l = await juger(`${ici} édition ×1`, []);
     await doigts(ici, l); let z = 1;

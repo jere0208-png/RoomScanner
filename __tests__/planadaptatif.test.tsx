@@ -34,9 +34,7 @@ const st = () => useScanStore.getState();
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
   id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25,
 });
-function grille30() {
-  const L = 4;
-  const P = 3.2;
+function grille30(L = 4, P = 3.2) {
   const walls: WallSeg[] = [];
   for (let r = 0; r <= 5; r++) for (let c = 0; c < 6; c++) walls.push(mur(`h-${r}-${c}`, c * L, r * P, (c + 1) * L, r * P));
   for (let r = 0; r < 5; r++) for (let c = 0; c <= 6; c++) walls.push(mur(`v-${r}-${c}`, c * L, r * P, c * L, (r + 1) * P));
@@ -55,10 +53,11 @@ afterEach(() => {
   act(() => arbre?.unmount());
   arbre = null;
 });
+let viseurDuPlan: ViseurPlan | null = null;
 function monter(W: number, H: number, notes?: PlanNote[]) {
   let t!: TestRenderer.ReactTestRenderer;
   act(() => {
-    t = TestRenderer.create(<FloorplanEditor showMeasures editable selectedWallId={null} onSelectWall={() => {}} notes={notes} />);
+    t = TestRenderer.create(<FloorplanEditor showMeasures editable selectedWallId={null} onSelectWall={() => {}} notes={notes} onViseur={(v) => (viseurDuPlan = v ?? viseurDuPlan)} />);
   });
   act(() => {
     t.root.findAllByType(View)[0].props.onLayout?.({ nativeEvent: { layout: { width: W, height: H } } });
@@ -108,6 +107,42 @@ describe('le nom de la pièce se resserre avant de sortir', () => {
     }
     // Et aucun ne touche son voisin.
     for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) expect(sechevauchent(cs[i].boite, cs[j].boite)).toBe(false);
+  });
+
+  /*
+    « CHAMBRE 13 » PLUS LARGE QUE SA CHAMBRE — refus du design (31/12/2026) :
+    ses lettres se comptaient à 0,52 corps par signe, elles en font 0,58. Le
+    nom passait sur le mur, et la voisine lui mangeait son chiffre.
+  */
+  it.each([375, 390, 402])('à %i de large, trente chambres et leur lit : chaque nom tient entre ses murs', (W) => {
+    const lit = st().objects.find((o) => /lit/.test(o.id))!;
+    const { walls, rooms } = grille30(3.08, 3.08);
+    const objects = rooms.map((r, i) => {
+      const m = [...lit.transform];
+      // Le lit en haut à gauche, dans le sens de la longueur.
+      m[12] = (i % 6) * 3.08 + 1.1;
+      m[14] = Math.floor(i / 6) * 3.08 + 0.9;
+      return { ...lit, id: `lit-${i}`, roomId: r.id, transform: m };
+    });
+    act(() => useScanStore.setState({ walls, rooms: rooms.map((r, i) => ({ ...r, name: `Chambre ${i + 1}` })), objects, fixtures: [], ceiling: [], photos: [], openings: [] } as never));
+    const t = monter(W, 560);
+    const { toPx } = viseurDuPlan!.cadrage()!;
+    const fautes: string[] = [];
+    const ecritures = new Set<string>();
+    for (const n of t.root.findAllByType(SvgText).filter((m) => m.props.testID !== 'halo-nom' && /^Ch/.test(texteDe(m)))) {
+      const mot = texteDe(n);
+      // Inter gras, mesuré : « Chambre 13 » fait 5,78 corps, « Chambre 3 » 5,30, « Ch. 13 » 2,98.
+      const large = (/^Chambre \d\d/.test(mot) ? 5.78 : /^Chambre/.test(mot) ? 5.3 : 2.98) * Number(n.props.fontSize) * encreDe(n);
+      const id = rooms[Number(/\d+/.exec(mot)![0]) - 1].id;
+      const c = Number(id.split('-')[2]);
+      const x = aLEcran(n, { x: Number(n.props.x), y: 0 }).x;
+      const [x0, x1] = [c * 3.08 + 0.07, (c + 1) * 3.08 - 0.07].map((v) => toPx({ x: v, z: 0 }).x);
+      if (x - large / 2 < x0 || x + large / 2 > x1) fautes.push(`${mot} ${(x - large / 2 - x0).toFixed(1)} ${(x1 - x - large / 2).toFixed(1)}`);
+      ecritures.add(/^Chambre/.test(mot) ? 'Chambre' : 'Ch.');
+    }
+    expect(fautes).toEqual([]);
+    // « Ch. 12 » au-dessus de « Chambre 13 » : une même famille s'écrit d'une seule façon.
+    expect([...ecritures]).toHaveLength(1);
   });
 
   it('l’exemple sur un téléphone : « Entrée » reste dans l’entrée, « Salle d’eau » en toutes lettres', () => {

@@ -14,58 +14,28 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
-import React from 'react';
-import { View } from 'react-native';
-import { Rect } from 'react-native-svg';
-import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
-import { CadreDesMotsContext, CoteEcrite, EtiquetteDuPlan } from '../src/components/EtiquetteDuPlan';
-import { FloorplanEditor } from '../src/components/FloorplanEditor';
+import { Rect, Text as SvgText } from 'react-native-svg';
+import { EtiquetteDuPlan } from '../src/components/EtiquetteDuPlan';
+import { act } from 'react-test-renderer';
 import * as abreviations from '../src/geometry/floorplan';
+import { largeurDuMot } from '../src/ui/feuilleDuPlan';
 import { useScanStore } from '../src/store/scanStore';
-import { doigtsSurLePlan } from '../tools/epreuves/doigts';
+import { aLEcran } from '../tools/epreuves/feuille';
+import { cotes, monterLePlan, noms } from '../tools/epreuves/motsDuPlan';
 
 beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
-let arbre: TestRenderer.ReactTestRenderer | null = null;
+let demonter: (() => void) | null = null;
 afterEach(() => {
-  act(() => arbre?.unmount());
-  arbre = null;
+  demonter?.();
+  demonter = null;
   jest.restoreAllMocks();
 });
-
-const H = 700;
 function monter(props: { editable: boolean }, L = 390) {
-  act(() => useScanStore.getState().ouvrirExemple());
-  act(() => {
-    arbre = TestRenderer.create(<FloorplanEditor showMeasures showFixtures={false} selectedWallId={null} onSelectWall={() => {}} {...props} />);
-  });
-  const r = arbre!.root;
-  const hote = () => r.findAllByType(View).find((n) => typeof n.props.onLayout === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')!.props;
-  act(() => hote().onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: L, height: H } } }));
-  return { r, doigts: doigtsSurLePlan(hote, { x: L / 2, y: H / 2 }) };
+  const plan = monterLePlan(props, L);
+  demonter = plan.demonter;
+  return plan;
 }
-interface Fibre {
-  type: unknown;
-  return: Fibre | null;
-  memoizedProps: { value: { toMeters: (p: { x: number; y: number }) => { x: number; z: number } } };
-}
-/** La feuille d'un mot : son contexte, que l'arbre d'épreuve ne montre pas. */
-const cadre = (n: ReactTestInstance) => {
-  let f: Fibre | null = (n as unknown as { _fiber: Fibre })._fiber;
-  while (f && f.type !== CadreDesMotsContext && f.type !== CadreDesMotsContext.Provider) f = f.return;
-  if (!f) throw new Error('un mot hors de sa couche');
-  return f.memoizedProps.value;
-};
-const enMetres = (n: ReactTestInstance, p: { x: number; y: number }) => {
-  const q = cadre(n).toMeters(p);
-  return `${q.x.toFixed(3)} ; ${q.z.toFixed(3)}`;
-};
-/** Chaque nom : ses mots, et le point du plan où il est accroché. */
-const noms = (r: ReactTestInstance) =>
-  r.findAll((n) => n.type === (EtiquetteDuPlan as unknown) && /m²|Nommer/.test(n.props.mots)).map((n) => `${n.props.mots.replace(/\n/g, ' / ')} @ ${enMetres(n, n.props.ancre)}`);
-/** Chaque cote : son chiffre, et le point du mur où elle est accrochée. */
-const cotes = (r: ReactTestInstance) =>
-  r.findAll((n) => n.type === (CoteEcrite as unknown as { type: unknown }).type).map((n) => `${n.props.texte} @ ${enMetres(n, n.props.place.attache ?? n.props.place.pied ?? n.props.place)}`);
 
 describe.each([['en lecture', false], ['en Édition', true]] as const)('%s', (_, editable) => {
   it('de ×1 à ×5 et retour, puis tourné : les noms ne bougent pas, et ne se cherchent plus', () => {
@@ -130,7 +100,7 @@ it('le fond d’un nom ne teinte pas la pièce d’à côté', () => {
   for (const f of fonds) {
     const siens = textes.filter((t) => Math.abs(t.x - (f.x + f.width / 2)) < 1 && t.y > f.y && t.y < f.y + f.height + 2);
     expect(siens.length).toBeGreaterThan(0);
-    expect(f.width).toBeLessThanOrEqual(Math.max(...siens.map((t) => t.t.length * t.fontSize * (t.t.length < 10 ? 0.6 : 0.52))) + 6.1);
+    expect(f.width).toBeLessThanOrEqual(Math.max(...siens.map((t) => largeurDuMot(t.t) * t.fontSize)) + 6.1);
   }
 });
 
@@ -145,4 +115,31 @@ it('de près, la longueur entière d’une façade reste, au-delà du détail', 
   // Le détail de la même façade est là aussi : « 0,90 », « 1,40 ».
   expect(vues.some((x) => x.startsWith('0,90 @'))).toBe(true);
   expect(vues.filter((x) => x.startsWith('1,40 @')).length).toBeGreaterThan(1);
+});
+
+it('un nom à trois lignes ne glisse pas sous lui-même quand ses lettres s’arrêtent de grandir', () => {
+  // Sans meubles, chaque nom porte aussi ses dimensions, comme sur un T2 fraîchement scanné.
+  const { r, doigts } = monter({ editable: false }, 375);
+  act(() => useScanStore.setState({ objects: [] }));
+  /** Du point du plan où le nom est accroché à sa première ligne, en points du plan de l'ouverture. */
+  const lignes = (zoom: number) =>
+    new Map(
+      r.findAll((n) => n.type === (EtiquetteDuPlan as unknown) && /m²/.test(n.props.mots)).map((n) => {
+        const t = n.findAllByType(SvgText)[0];
+        const a = aLEcran(t, n.props.ancre);
+        const b = aLEcran(t, { x: Number(t.props.x), y: Number(t.props.y) - t.props.fontSize * 0.35 });
+        return [String(n.props.mots).split('\n')[0], [(b.x - a.x) / zoom, (b.y - a.y) / zoom]] as const;
+      }),
+    );
+  const depart = lignes(1);
+  expect(r.findAll((n) => n.type === (EtiquetteDuPlan as unknown) && n.props.mots.split('\n').length === 3).length).toBeGreaterThan(1);
+  let zoom = 1;
+  for (const k of [1.6, 1.6, 1.5]) {
+    doigts.pincer(k)();
+    zoom *= k;
+    for (const [nom, [x, y]] of lignes(zoom)) {
+      const la = depart.get(nom);
+      if (la) expect([nom, Math.hypot(x - la[0], y - la[1]) < 0.3]).toEqual([nom, true]);
+    }
+  }
 });
