@@ -174,6 +174,8 @@ export function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>):
   try {
     const inputs = roomInputsOf(scan.rooms, parts);
     const fx = scan.fixtures ?? [];
+    // Rien de posé : la norme n'a encore rien à dire de ce plan.
+    if (fx.length + (scan.ceiling ?? []).length === 0) return out;
     out = roomsInAlert(
       checkElectrical(
         inputs,

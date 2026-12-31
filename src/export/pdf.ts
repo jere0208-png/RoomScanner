@@ -9132,34 +9132,37 @@ export function buildMaterialPdf(
     mention suit donc le dernier constat, et une section courte passe
     entière sur la feuille d'après plutôt que d'y laisser un seul constat.
   */
-  const hauteurMention = 10 + wrapText(mention, 8.5, w).length * 11;
-  const hauteurConstat = (i: MaterialList['issues'][number]) => 19 + wrapText(i.regle, 8.5, w - 14).length * 10;
-  y -= 8;
-  const hauteurTotale = 15 + list.issues.reduce((h, i) => h + hauteurConstat(i), 0) + hauteurMention;
-  titre('Conformité', hauteurTotale <= 240 ? hauteurTotale : 30);
-  reprise = () => suiteDe('Conformité');
-  const alertes = list.issues.filter((i) => i.severity === 'alerte');
-  if (alertes.length === 0) {
-    ligne('Aucun écart relevé sur ce qui est vérifiable.', '');
-  }
-  list.issues.forEach((issue, rang) => {
-    need(hauteurConstat(issue) + (rang === list.issues.length - 1 ? hauteurMention : 0));
-    d.circle(x0 + 3, y + 3, 2.6, issue.severity === 'alerte' ? '#C0392B' : '#98A1AE');
-    d.text(fitText(issue.message, 10, w - 30), x0 + 14, y, 10, INK, {
-      align: 'left',
-      bold: issue.severity === 'alerte',
-    });
-    y -= 13;
-    for (const l of wrapText(issue.regle, 8.5, w - 14)) {
-      need(11);
-      d.text(l, x0 + 14, y, 8.5, GREY, { align: 'left' });
-      y -= 10;
+  // Un plan sans un seul appareil n'a rien à juger : « aucun écart » serait faux, la liste des manques prématurée.
+  if (list.issues.length > 0 || list.rooms.some((r) => r.rows.length > 0)) {
+    const hauteurMention = 10 + wrapText(mention, 8.5, w).length * 11;
+    const hauteurConstat = (i: MaterialList['issues'][number]) => 19 + wrapText(i.regle, 8.5, w - 14).length * 10;
+    y -= 8;
+    const hauteurTotale = 15 + list.issues.reduce((h, i) => h + hauteurConstat(i), 0) + hauteurMention;
+    titre('Conformité', hauteurTotale <= 240 ? hauteurTotale : 30);
+    reprise = () => suiteDe('Conformité');
+    const alertes = list.issues.filter((i) => i.severity === 'alerte');
+    if (alertes.length === 0) {
+      ligne('Aucun écart relevé sur ce qui est vérifiable.', '');
     }
-    y -= 6;
-  });
+    list.issues.forEach((issue, rang) => {
+      need(hauteurConstat(issue) + (rang === list.issues.length - 1 ? hauteurMention : 0));
+      d.circle(x0 + 3, y + 3, 2.6, issue.severity === 'alerte' ? '#C0392B' : '#98A1AE');
+      d.text(fitText(issue.message, 10, w - 30), x0 + 14, y, 10, INK, {
+        align: 'left',
+        bold: issue.severity === 'alerte',
+      });
+      y -= 13;
+      for (const l of wrapText(issue.regle, 8.5, w - 14)) {
+        need(11);
+        d.text(l, x0 + 14, y, 8.5, GREY, { align: 'left' });
+        y -= 10;
+      }
+      y -= 6;
+    });
 
-  y -= 10;
-  note(mention);
+    y -= 10;
+    note(mention);
+  }
 
   const filename = materialFilename(name);
   pages.forEach((p, i) =>

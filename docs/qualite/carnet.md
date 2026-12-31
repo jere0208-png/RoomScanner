@@ -24,6 +24,8 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - **Avant main** : suite verte et les cinq superviseurs d'accord ; aucun ne s'est encore prononcé sur cette réunion.
 - **À finir puis réunir** : `tour8/placement-elec` (interrupteur derrière le lit à corriger), `tour8/eclairage-2` (défauts 1, 2, 4 à 7 et 9 du contre-expert), puis `tour8/lampes-pour-tous`, `tour8/pages-2`, `tour8/eclairage-modeles-2`, `tour8/pret-apres-scan` (d208489 ou après, jamais 9941966 : la préparation ralentissait la 3D).
 - **Accords du patron, 31/12** : « Essayer sans compte » en bouton ; « Passer » retiré du premier lancement ; « Aligner » devient « Murs droits » ; la visite dit « Retour au plan » ; tuile « Lampes » dans « Décorer », lampes visibles hors mode Électricité.
+- **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : même en mode Électricité, un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Elle commence au premier appareil posé ou à « Normes auto ». Ne pas y revenir.
+- **LE SCAN PASSE DEVANT TOUT** (patron, 31/12) : « il doit impressionner l'utilisateur […] il doit tout capter ». Coffre sur tout le mur (`tour8/coffre-du-mur`), inventaire des manques (`tour8/banc-logements`), écran pendant le scan (planches d'abord).
 - **Scan** : `tour/refend-epais` REFUSÉE (pièces inventées). Ensuite : murs de 45 cm et plus, escalier fermé au milieu d'une pièce, cloisons décalées. `RETOURS_LUS` reste éteint.
 - **En attente de relance** : exports (`tour8/exports-3`), accessibilité (`tour8/acces`), réalisme, plan 2D (`essai/plan-net-captures` à lire).
 - Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
@@ -94,6 +96,10 @@ Restes connus du tour 1 :
 « Les questions restent des éléments intempestifs et néfastes pour l'expérience utilisateur, ça prend plus de temps pour arriver sur le plan que l'utilisateur attend. Ces questions doivent cibler des éléments précis dont on n'est pas sûrs. […] si rien de détecté autour d'une fenêtre, ça doit être sûrement qu'il n'y a rien à détecter si le scan a bien fait son travail. Je préfère mettre le maximum d'effort pour que le scan soit presque infaillible que poser un tas de questions après. »
 
 Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu = rien dessiné, sans demander, même si le relief n'a pas été lu ; un doute = quelque chose de VU et deux preuves qui se contredisent, montré sur le plan déjà ouvert, sans bloquer. REFUSÉ : les pages de questions en série, et « quelles fenêtres ont un coffre ? » posé d'office. LEÇON : avant de dessiner une étape de plus, chercher comment elle peut ne pas exister.
+
+Fait, 31/12 (`tour8/pages-3`, épreuve `faitpuisannule`) : trois fenêtres de plus en moins, chacune remplacée par le geste, une ligne et « Annuler ». Un recoin noir touché devient un placard ; « Normes auto » dit combien d'appareils il a posés. La fenêtre « Points lumineux reliés » ne pouvait pas paraître : une lampe ne se relie qu'à un interrupteur posé au même instant, donc déjà compté.
+« Commencer un nouveau scan ? » ne protégeait rien : le bouton ne paraît que sur un plan sans aucun mur, et ce qu'on quitte se range comme avec la flèche de retour. Seul le fil des « Annuler » s'arrête là, comme à chaque sortie d'un plan.
+« Tout est aux normes » reste : il n'y a rien à annuler, et il porte la liste de ce qui reste à prévoir.
 
 ## Fin de scan (demande du patron, 31/12, capture à l'appui)
 
@@ -170,6 +176,7 @@ Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu =
 
 ## À nettoyer un jour
 
+- Siri et Spotlight : `src/ui/raccourci.ts` répond « Enregistrez le plan en cours avant d'en ouvrir un autre » alors que l'app range déjà le plan toute seule partout ailleurs. À aligner un jour ; pas touché.
 
 ## À vérifier sur iPhone
 

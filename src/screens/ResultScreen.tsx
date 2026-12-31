@@ -235,7 +235,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
-import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, poserSousLeRetour, reprendreLePlanDAvant } from '../native/useRoomScan';
+import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, reprendreLePlanDAvant } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
 import { EnAttente, H_CONSIGNE } from '../components/PendingPill';
 import {
@@ -503,20 +503,6 @@ export function libelleDeMesure(valeur: string, libelle: string): string {
     .replace(/\bhab\./g, 'habitables')
     .replace(/élec\./g, 'points électriques');
   return `${v} ${l}`;
-}
-
-/**
- * FAIT UNE CHOSE EN PARAISSANT, et ne montre rien. Un composant et non un effet
- * de l'écran : le geste a besoin du plan calculé, et l'écran d'un plan vide
- * rend la main avant (un effet placé après ces retours casserait l'ordre des hooks).
- */
-function DesLArrivee({ faire }: { faire: () => void }) {
-  useEffect(() => {
-    faire();
-    // Une fois, à l'arrivée.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return null;
 }
 
 /** « 2 panneaux », « 4 portes » : le mot suit la façade. */
@@ -2339,10 +2325,15 @@ export function ResultScreen() {
     après la page de fin. Les meubles sont déjà sur le plan ; on les cache
     d'un appui (« Meubles ») ou on en retire un au doigt.
   */
-  const rienACocher = !!arrivage && !modeElec;
+  /*
+    EN MODE ÉLECTRICITÉ NON PLUS, ET RIEN NE SE POSE — demande du patron,
+    31/12/2026 : « la norme NF C 15-100 s'impose après un scan directement,
+    alors que l'utilisateur […] n'a pas forcément envie de mettre ses points
+    élec ». Un scan rend un plan. « Normes auto » attend dans son menu.
+  */
   useEffect(() => {
-    if (rienACocher) useScanStore.getState().oublierArrivage();
-  }, [rienACocher]);
+    if (arrivage) useScanStore.getState().oublierArrivage();
+  }, [arrivage]);
   /*
     LE PLAN S'ENREGISTRE TOUT SEUL — relevé du patron, point 4 de la
     réflexion « grand public ». Un plan neuf, jamais enregistré, s'effaçait
@@ -2476,12 +2467,6 @@ export function ResultScreen() {
     if (fin && moinsBonQuAvant(fin)) reprendreLePlanDAvant();
     else {
       continuerAvecCePlan();
-      /*
-        DANS LE MÊME GESTE — sinon l'écran se dessinait en entier sans
-        l'installation, l'effet de `DesLArrivee` la posait, et tout se redessinait
-        avant la première image : la pastille « Continuer » restait figée.
-      */
-      if (arrivage && modeElec) integrerLeScan();
     }
     if (vue === '3d') direCommentIncliner();
   };
@@ -3945,6 +3930,11 @@ export function ResultScreen() {
     () => issues.filter((i) => i.severity === 'alerte').length,
     [issues],
   );
+  /*
+    LA NORME ATTEND LE PREMIER APPAREIL. Sans lui, un seul défaut de relevé
+    allumait la pastille ET y comptait toutes les prises « manquantes ».
+  */
+  const elecCommencee = fixtures.length + ceiling.length > 0;
   const aPrevoir = alimentationsAPrevoir(fixtures, ceiling).length > 0;
   /*
     LE PLAN PASSE AUX NORMES — et l'application le dit, une fois.
@@ -5303,21 +5293,7 @@ export function ResultScreen() {
    * et l'on rend compte. Un outil qui modifie un dossier sans dire quoi ne
    * s'utilise pas deux fois.
    */
-  /**
-   * LA FIN DU SCAN EN MODE ÉLECTRICITÉ, SANS RIEN DEMANDER — demande du
-   * patron : « les questions restent des éléments intempestifs et néfastes
-   * pour l'expérience utilisateur ». La fenêtre « Ce que le scan a trouvé »
-   * arrivait toute cochée : l'app fait ce que faisait « C'est bon ». Les
-   * meubles, DÉTECTÉS, sont déjà au plan ; l'implantation NF C 15-100 se
-   * pose, un message en dit le compte et la retire d'un appui. « Normes
-   * auto », dans le menu du plan, la repose.
-   */
-  const integrerLeScan = () => {
-    useScanStore.getState().oublierArrivage();
-    poserNormes({ arrivee: true });
-  };
-
-  const poserNormes = (o?: { arrivee?: boolean }) => {
+  const poserNormes = () => {
     /*
       LE MAGASIN, PAS LA FERMETURE. Appelé juste après « retirer les
       meubles » (popup de fin de scan), ce geste lisait les listes du
@@ -5380,8 +5356,6 @@ export function ResultScreen() {
         ),
     );
     if (pose.conforme && suite.poses.length === 0) {
-      // Personne n'a rien demandé : pas de fenêtre pour dire qu'il n'y a rien à faire.
-      if (o?.arrivee) return;
       alerte(
         'Tout est aux normes',
         [
@@ -5396,34 +5370,14 @@ export function ResultScreen() {
     const leCeiling = [...pose.ceiling, ...suite.ceiling];
     const poser = () => useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens]);
     const total = lesFixtures.length + leCeiling.length;
-    /*
-      À la fin d'un scan, un mot suffit ; ce qui manque encore se lit sur la
-      pastille du contrôle. « Annuler » est DANS le message : le plan s'ouvre
-      en lecture, où les flèches de retour ne sont pas à l'écran.
-    */
-    if (o?.arrivee) {
-      const mot = total > 0 ? `${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}.` : '';
-      // Un relevé refait garde son retour : son message dit aussi la pose.
-      if (poserSousLeRetour(poser, mot) || !mot) return;
-      astuce(`${mot} Tout se déplace.`, {
-        icone: 'elec',
-        famille: 'historique',
-        action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
-      });
-      return;
-    }
     poser();
     /*
       ON LE FAIT, ON LE DIT, ÇA S'ANNULE : la fenêtre qui détaillait la pose
       pièce par pièce arrêtait tout pour montrer ce que le plan montre déjà.
+      Un point ne se relie jamais seul : c'est à l'interrupteur qu'on vient de
+      poser (`poserAuxNormes`, `corrigerConstat`), donc il y a toujours un compte.
     */
-    const relies = new Set([...pose.liens, ...suite.liens].map((l) => l.ceilingId)).size;
-    direRetire(
-      total > 0
-        ? `${pluriel(total, 'appareil posé', 'appareils posés')}. Tout se déplace.`
-        : `${pluriel(relies, 'point lumineux relié', 'points lumineux reliés')} à une commande.`,
-      'elec',
-    );
+    direRetire(`${pluriel(total, 'appareil posé', 'appareils posés')}. Tout se déplace.`, 'elec');
   };
 
   /**
@@ -6137,7 +6091,8 @@ export function ResultScreen() {
         */}
         {modeElec && (
           <ControlePastille
-            alertes={alertes}
+            alertes={elecCommencee ? alertes : alertesDePlan}
+            releve={!elecCommencee && alertesDePlan > 0}
             aPrevoir={aPrevoir}
             /* Un plan sans le moindre appareil n'est pas une installation
                non conforme : c'est une installation qui n'a pas commencé,
@@ -6147,9 +6102,7 @@ export function ResultScreen() {
                relevé du patron : la pastille restait grise devant sept
                baies cadrées sous leur tablier. Il allume la pastille tout
                seul. */
-            commence={
-              fixtures.length > 0 || ceiling.length > 0 || alertesDePlan > 0
-            }
+            commence={elecCommencee || alertesDePlan > 0}
             onPress={() => setChecking(true)}
           />
         )}
@@ -6338,7 +6291,7 @@ export function ResultScreen() {
               // On ne touche un recoin noir que pour ça : c'est fait, et ça s'annule (patron : questions « intempestives »).
               const avant = useScanStore.getState().rooms.length;
               useScanStore.getState().declarerRecoin(at);
-              if (useScanStore.getState().rooms.length > avant) direRetire('Recoin compté comme un placard.', 'rooms');
+              if (useScanStore.getState().rooms.length > avant) direRetire('Placard ajouté.', 'rooms');
             }}
             showObjectDims={objDims}
             onToggleObjectDims={() => setObjDims((v) => !v)}
@@ -9149,8 +9102,6 @@ export function ResultScreen() {
       />
 
       {/* ---------- Ce que le scan a trouvé : attend « Continuer avec ce plan » ---------- */}
-      {!!arrivage && !nu && !rienACocher && <DesLArrivee faire={integrerLeScan} />}
-
       {/*
         LE BANDEAU DU RECALAGE.
 
@@ -9241,7 +9192,8 @@ export function ResultScreen() {
       <DiagnosticSheet
         visible={checking}
         onClose={() => setChecking(false)}
-        issues={issues}
+        // La pastille compte les défauts du relevé : sa feuille ne montre qu'eux.
+        issues={!elecCommencee && alertesDePlan > 0 ? issues.filter((i) => !i.key.startsWith('e')) : issues}
         rooms={rooms}
         // Le contrôle porte sur le niveau AFFICHÉ : il le dit, sans quoi
         // un « rien de bloquant » au rez-de-chaussée ferait livrer un

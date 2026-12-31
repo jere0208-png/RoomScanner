@@ -13,6 +13,7 @@ import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { ActionSheet, type ActionData } from '../src/components/Sheet';
+import { COMMANDES_MURALES } from '../src/geometry/electrical';
 import { massifsTechniques, murNeufCote, posesDeMur, posesEnT } from '../src/geometry/floorplan';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useScanStore } from '../src/store/scanStore';
@@ -77,7 +78,7 @@ it('un recoin noir touché devient un placard, et « Annuler » le rend', () => 
   act(() => t!.root.findByType(FloorplanEditor).props.onRecoin(at));
   expect(useAlerte.getState().courante).toBeNull();
   expect(recoins()).toHaveLength(0);
-  expect(message()!.texte).toBe('Recoin compté comme un placard.');
+  expect(message()!.texte).toBe('Placard ajouté.');
   annuler();
   expect(recoins()).toHaveLength(1);
   expect(st().rooms.map((r) => r.name)).toEqual(['Chambre']);
@@ -108,24 +109,21 @@ it('« Normes auto » pose, le dit en une ligne, et tout s’annule d’un coup'
   expect([st().fixtures.length, st().ceiling.length]).toEqual([0, 0]);
 });
 
-it('des lampes seulement reliées : leur compte, et « Annuler » les délie', () => {
+it('les lampes qui attendaient se relient à l’interrupteur posé, et « Annuler » défait les deux', () => {
   exemple();
+  act(() => useScanStore.setState({
+    fixtures: st().fixtures.filter((f) => !COMMANDES_MURALES.includes(f.kind)),
+    ceiling: st().ceiling.map((c) => ({ ...c, commands: [] })),
+  }));
+  const avant = st().fixtures.map((f) => f.id);
+  expect(st().ceiling.length).toBeGreaterThan(1);
   monter();
-  // Une première passe : plus rien à poser ensuite.
   normesAuto();
-  act(() => {
-    useAlerte.setState({ courante: null });
-    useAstuce.setState({ courante: null, file: [] });
-    useScanStore.setState({ ceiling: st().ceiling.map((c) => ({ ...c, commands: [] })) });
-  });
-  const avant = st().fixtures.length + st().ceiling.length;
-  normesAuto();
-  expect(st().fixtures.length + st().ceiling.length).toBe(avant);
-  const reliees = st().ceiling.filter((c) => (c.commands ?? []).length > 0).length;
-  expect(reliees).toBeGreaterThan(1);
+  expect(st().ceiling.some((c) => (c.commands ?? []).length > 0)).toBe(true);
   expect(useAlerte.getState().courante).toBeNull();
-  expect(message()!.texte).toBe(`${reliees} points lumineux reliés à une commande.`);
+  expect(message()!.texte).toMatch(/^\d+ appareils? posés?\. Tout se déplace\.$/);
   annuler();
+  expect(st().fixtures.map((f) => f.id)).toEqual(avant);
   expect(st().ceiling.every((c) => (c.commands ?? []).length === 0)).toBe(true);
 });
 
