@@ -95,6 +95,7 @@ import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
 import { RoomBar } from '../components/RoomBar';
 import { AnimationDeMesure } from '../components/AnimationDeMesure';
 import { StripBar } from '../components/StripBar';
+import { IconeDuMeuble } from '../components/IconeDuMeuble';
 import {
   BoutonMode,
   ECART_DOCK,
@@ -283,7 +284,9 @@ import { celebrerSiAuxNormes, resetCelebration } from '../ui/auxNormes';
 import { estEquipe } from '../geometry/origineDesLampes';
 import { useModeElec, useUsage } from '../store/usage';
 import { usePremieresFois } from '../store/premieresFois';
-import { useFigePendantLeGeste } from '../store/geste';
+import { useEnVol, useFigePendantLeGeste } from '../store/geste';
+import { leveePourLaFiche } from '../ui/leveePourLaFiche';
+import { ICONE_TOURNER } from '../ui/iconesOuvertures';
 import { direLeRetour } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
@@ -537,7 +540,6 @@ const REGARDER = {
   onSelectCeiling: undefined,
   onSelectNote: undefined,
   onSelectMesure: undefined,
-  onSelectionMultiple: undefined,
   toucherOuvre: false,
 };
 
@@ -3521,6 +3523,93 @@ export function ResultScreen() {
     verdictsEnVol.current = { o, v };
     return v;
   };
+  /**
+   * La dernière fiche du meuble : neuve à chaque rendu de l'écran, gardée
+   * pendant un glissé. La place d'une alerte vue en route y reste jusqu'au
+   * lâcher : au ras d'une porte ou d'un mur, elle va et vient à chaque
+   * centimètre, et la fiche sautait sous le doigt.
+   */
+  const ficheDite: { alarme: boolean; place: number; fiche: React.JSX.Element | null } = { alarme: false, place: 0, fiche: null };
+  /** La porte que ce meuble empêche de s'ouvrir, en une phrase. */
+  const porteGenee = (b: typeof bloquages, id: string) => {
+    const porte = [...b].find(([, ids]) => ids.includes(id))?.[0];
+    const o = porte ? openings.find((x) => x.id === porte) : undefined;
+    return o ? `Gêne ${nomDeLaPorte(o, rooms, parts)}` : null;
+  };
+  /** Ce qui ne va pas à la place où on le tient, au centimètre : « Dépasse de 12 cm » se compte sous le doigt. */
+  const pucesDuMeuble = (enMain: ObjectData) => {
+    const { calage: niche, passage: verdict, dansLaPiece: place } = verdictsDe(enMain);
+    // « Rentre ✓ » ne se dit plus — demande du patron : « enlève le
+    // “rentre” lors de la sélection d'un meuble ». Seul le dépassement
+    // s'affiche, comme le « ne passe pas ».
+    const depasse = place && !place.dedans ? Math.round(place.depasse * 100) : null;
+    const porte = porteGenee(verdictsDe(enMain).bloquages, enMain.id);
+    return (
+      <View
+        style={[styles.pucesDuMeuble, enMain !== selectedObject && { minHeight: ficheDite.place }]}
+        onLayout={(e) => (ficheDite.place = Math.max(ficheDite.place, e.nativeEvent.layout.height))}>
+        {porte ? <Text style={[stylesBarres.bandeauSous, stylesBarres.bandeauGene, styles.geneDuMeuble]}>{porte}</Text> : null}
+        {/* Il dépasse de la pièce : la première alerte. */}
+        {depasse !== null ? (
+          <View accessibilityRole="text" accessibilityLabel={`Dépasse de ${depasse}\u00A0cm`} style={[styles.puceDuMeuble, { borderColor: teinte.danger }]}>
+            <Text style={styles.puceDuMeubleTexte} numberOfLines={1}>
+              {`Dépasse de ${depasse} cm`}
+            </Text>
+          </View>
+        ) : null}
+        {verdict && !verdict.ok ? (
+          <Presse
+            accessibilityRole="button"
+            accessibilityLabel={verdict.court}
+            style={[styles.puceDuMeuble, { borderColor: teinte.amber }]}
+            onPress={() => alerte('Il ne passe pas', verdict.detail)}>
+            <Text style={styles.puceDuMeubleTexte} numberOfLines={1}>
+              {verdict.court}
+            </Text>
+          </Presse>
+        ) : null}
+        {niche ? (
+          <Presse
+            accessibilityRole="button"
+            accessibilityLabel="Caler le meuble dans sa niche"
+            style={[styles.puceDuMeuble, { borderColor: teinte.blue }]}
+            onPress={() => calerMeuble(enMain.id)}>
+            <Text style={styles.puceDuMeubleTexte} numberOfLines={1}>
+              Caler dans sa niche
+            </Text>
+          </Presse>
+        ) : null}
+      </View>
+    );
+  };
+  /*
+    LE PLAN MONTE QUAND LA FICHE CACHERAIT SON MEUBLE, et redescend avec elle.
+
+    En JS, pas sur le fil natif : le plan se touche pendant ce temps, et le
+    doigt se lit dans le cadre MESURÉ. Une translation native ne se mesure pas
+    toujours, et le pincement partait à côté des doigts.
+
+    Jamais sous le doigt : le meuble en vol passe derrière la fiche, et le plan
+    se range au lâcher, quand le magasin apprend sa place.
+  */
+  const monte = useRef(new Animated.Value(0)).current;
+  const monteVers = useRef(0);
+  const hFiche = useRef(0);
+  const surUnMeuble = vue === '2d' && !capturing && showFurniture && !!selectedObject;
+  const rangerLePlan = useRef(() => {});
+  rangerLePlan.current = () => {
+    if (useEnVol.getState().objet) return;
+    const boite = surUnMeuble && hFiche.current > 0 ? viseurPlan.current?.tenu() : null;
+    const vers = boite ? leveePourLaFiche(boite, boite.cadre - ligneOutils - hFiche.current, basTete) : 0;
+    if (Math.abs(vers - monteVers.current) < 1) return;
+    monteVers.current = vers;
+    Animated.timing(monte, { toValue: vers, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  };
+  const laFicheMesure = useCallback((h: number) => {
+    hFiche.current = h;
+    rangerLePlan.current();
+  }, []);
+  useEffect(() => rangerLePlan.current(), [surUnMeuble, selectedObject, ligneOutils, basTete]);
   // Une seule pièce : l'outil de nommage n'a pas besoin de sélection.
   const targetRoomId =
     selectedRoomId ?? (rooms.length === 1 ? rooms[0].id : null);
@@ -4986,7 +5075,7 @@ export function ResultScreen() {
       !!trace ||
       !!selMesure ||
       (editMode && !!meublesChoisis && meublesChoisis.length > 0) ||
-      (!!selectedObject && showFurniture && objDims) ||
+      (!!selectedObject && showFurniture) ||
       !!selCeiling ||
       !!selNote ||
       !!selRow ||
@@ -4994,12 +5083,6 @@ export function ResultScreen() {
       (editMode && !!selectedOpening) ||
       (editMode && !selectedObject && !selectedOpening && !!selectedWall) ||
       (editMode && !selectedObject && !selectedOpening && !selectedWall && !!pier));
-  /**
-   * AU-DESSUS DE QUOI LE RESTE SE POSE. Une carte de réglage ouverte prend la
-   * place de la barre ; les retours en arrière se dressent alors contre son
-   * bord, sur le bouton bleu, et la ligne de vue s'efface.
-   */
-  const etageDuDessus = carteOuverte ? ligneVue + (editMode ? 2 * H_VERRE + ECART_DOCK : 0) : ligneHaute;
   /** La croix d'une carte : plus rien de sélectionné, les outils reviennent. */
   const fermerLaCarte = () => {
     seuleSelection();
@@ -6226,7 +6309,7 @@ export function ResultScreen() {
           ni cadre, ni conteneur : seul leur voile varie. L'un des deux changeait
           de style à chaque passage, et iOS le sortait de l'écran pour l'y remettre.
         */}
-        <View style={styles.canvas} collapsable={false}>
+        <Animated.View testID="plan-qui-monte" style={[styles.canvas, { transform: [{ translateY: monte }] }]} collapsable={false}>
         {planMonte && (
           <Animated.View
             key="plan"
@@ -6285,27 +6368,6 @@ export function ResultScreen() {
             toucherOuvre={toucherOuvre}
             selectedObjectId={selectedObjectId}
             meublesChoisis={meublesChoisis ?? undefined}
-            onSelectionMultiple={(id) => {
-              setMeublesChoisis([id]);
-              setSelectedObjectId(null);
-              haptic('leger');
-            }}
-            onDupliquerObject={(id) => {
-              const copie = useScanStore.getState().dupliquerMeuble(id);
-              if (!copie) return;
-              setSelectedObjectId(copie);
-              haptic('succes');
-            }}
-            onVerrouObject={(id, v) => {
-              useScanStore.getState().verrouillerMeuble(id, v);
-              haptic(v ? 'succes' : 'leger');
-            }}
-            onDeleteObject={(id) =>
-              retirerLeMeuble(id, () => {
-                removeObject(id);
-                setSelectedObjectId(null);
-              })
-            }
             onSelectObject={(id) => {
               if (meublesChoisis) {
                 // À plusieurs : toucher un meuble l'ajoute ou le retire.
@@ -6320,6 +6382,8 @@ export function ResultScreen() {
               if (id) ouvrirAuToucher(id);
               seuleSelection('meuble');
               if (id) effacerRetour();
+              // Un autre meuble : sa fiche d'abord, pas les mesures de celui d'avant.
+              setObjDims(false);
               setSelectedObjectId(id);
             }}
             /*
@@ -6343,7 +6407,6 @@ export function ResultScreen() {
               if (useScanStore.getState().rooms.length > avant) direRetire('Placard ajouté.', 'rooms');
             }}
             showObjectDims={objDims}
-            onToggleObjectDims={() => setObjDims((v) => !v)}
             selectedWallId={selectedWallId}
             onDeleteWall={retirerLeMur}
             onSelectWall={(id) => {
@@ -6903,7 +6966,7 @@ export function ResultScreen() {
                 )}
           </View>
         )}
-        </View>
+        </Animated.View>
         </Animated.View>
 
         {/*
@@ -7196,60 +7259,75 @@ export function ResultScreen() {
           feuille de saisie monte AVEC le clavier.
         */}
         {/*
-          CE QUI COMPTE SE DIT DÈS QUE LE MEUBLE EST CHOISI — correctif de
-          l'audit : « ne passe pas » et « caler » n'apparaissaient qu'après
-          « Cotes du meuble ». La barre entière reste à la demande (elle
-          couvrait le plan) ; ces deux mots-là, non.
+          LA FICHE DU MEUBLE, CELLE DE LA PORTE — accord du patron. Cinq ronds
+          muets flottaient au-dessus de lui : aucun lecteur neuf ne trouvait
+          « Mesures » ni « Plusieurs ». Ici, ils ont leur mot. Les réglages fins
+          restent sous « Mesures ».
+
+          CE QUI COMPTE S'Y DIT D'ABORD — correctif de l'audit : « ne passe
+          pas » et « caler » n'apparaissaient qu'après « Mesures ».
         */}
         {vue === '2d' && selectedObject && showFurniture && !capturing && !objDims && (
-          /* Les puces suivent le meuble tenu, image par image : voir `verdictsDe`. */
+          /* Elle suit le meuble tenu, image par image : voir `verdictsDe`. */
           <SuitLeDoigt
+            key={`fiche-${selectedObject.id}`}
             objet={selectedObject}
             render={(enMain) => {
               const v = verdictsDe(enMain);
-              const verdict = v.passage;
-              // « Rentre ✓ » ne se dit plus — demande du patron : « enlève le
-              // “rentre” lors de la sélection d'un meuble ». Seul le dépassement
-              // s'affiche, comme le « ne passe pas ».
-              const depasse = v.dansLaPiece && !v.dansLaPiece.dedans ? v.dansLaPiece : null;
-              if (!((verdict && !verdict.ok && !objDims) || v.calage || depasse)) return null;
-              return (
-                <View style={[styles.pucesDuMeuble, { bottom: etageDuDessus }]} pointerEvents="box-none">
-                  {/* Il dépasse de la pièce : la première alerte. */}
-                  {depasse ? (
-                    <View
-                      accessibilityRole="text"
-                      accessibilityLabel={`Dépasse de ${Math.round(depasse.depasse * 100)}\u00A0cm`}
-                      style={[styles.puceDuMeuble, { borderColor: teinte.danger }]}>
-                      <Text style={styles.puceDuMeubleTexte} numberOfLines={1}>
-                        {`Dépasse de ${Math.round(depasse.depasse * 100)} cm`}
-                      </Text>
-                    </View>
-                  ) : null}
-                  {verdict && !verdict.ok ? (
-                    <Presse
-                      accessibilityRole="button"
-                      accessibilityLabel={verdict.court}
-                      style={[styles.puceDuMeuble, { borderColor: teinte.amber }]}
-                      onPress={() => alerte('Il ne passe pas', verdict.detail)}>
-                      <Text style={styles.puceDuMeubleTexte} numberOfLines={1}>
-                        {verdict.court}
-                      </Text>
-                    </Presse>
-                  ) : null}
-                  {v.calage ? (
-                    <Presse
-                      accessibilityRole="button"
-                      accessibilityLabel="Caler le meuble dans sa niche"
-                      style={[styles.puceDuMeuble, { borderColor: teinte.blue }]}
-                      onPress={() => calerMeuble(selectedObject.id)}>
-                      <Text style={styles.puceDuMeubleTexte} numberOfLines={1}>
-                        Caler dans sa niche
-                      </Text>
-                    </Presse>
-                  ) : null}
-                </View>
+              const depasse = !!v.dansLaPiece && !v.dansLaPiece.dedans;
+              const gene = !!porteGenee(v.bloquages, selectedObject.id);
+              const alarme =
+                gene || depasse || !!v.calage || (!!v.passage && !v.passage.ok) || (ficheDite.alarme && enMain !== selectedObject);
+              if (ficheDite.fiche && ficheDite.alarme === alarme) return ficheDite.fiche;
+              ficheDite.alarme = alarme;
+              const fige = estVerrouille(selectedObject);
+              const geste = (label: string, mot: string, icone: string, onPress: () => void) => ({ label, mot, icone, sansMot: true, onPress });
+              ficheDite.fiche = (
+                <StripBar
+                  styles={stylesBarres}
+                  strong={nomDuMeuble(selectedObject)}
+                  note={`${fr(selectedObject.width, 2)} × ${fr(selectedObject.depth, 2)} m`}
+                  dessin={<IconeDuMeuble meuble={selectedObject} teinte={teinte.inkSoft} />}
+                  onFermer={fermerLaCarte}
+                  onHauteur={laFicheMesure}
+                  illustration={
+                    alarme ? <SuitLeDoigt objet={selectedObject} render={pucesDuMeuble} /> : undefined
+                  }
+                  actions={[
+                    fige
+                      ? geste('Déverrouiller le meuble', 'Libérer', SOLAIRES.cadenas, () => {
+                          useScanStore.getState().verrouillerMeuble(selectedObject.id, false);
+                          haptic('leger');
+                        })
+                      : geste('Tourner le meuble', 'Tourner', ICONE_TOURNER, () => {
+                          useScanStore.getState().rotateObject(selectedObject.id, 1);
+                          haptic('accroche');
+                        }),
+                    geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, () => {
+                      const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id);
+                      if (!copie) return;
+                      setSelectedObjectId(copie);
+                      haptic('succes');
+                    }),
+                    geste('Choisir plusieurs meubles', 'Choisir\nplusieurs', SOLAIRES.selection, () => {
+                      setMeublesChoisis([selectedObject.id]);
+                      setSelectedObjectId(null);
+                      haptic('leger');
+                    }),
+                    geste('Mesures du meuble', 'Mesures', SOLAIRES.ruler, () => setObjDims(true)),
+                    {
+                      ...geste('Retirer le meuble', 'Retirer', SOLAIRES.supprimer, () =>
+                        retirerLeMeuble(selectedObject.id, () => {
+                          removeObject(selectedObject.id);
+                          setSelectedObjectId(null);
+                        }),
+                      ),
+                      danger: true,
+                    },
+                  ]}
+                />
               );
+              return ficheDite.fiche;
             }}
           />
         )}
@@ -7327,11 +7405,7 @@ export function ResultScreen() {
                   passage={verdict}
                   teinte={selectedObject.teinte ?? null}
                   onTeinte={() => setMeubleATeinter(selectedObject.id)}
-                  bloque={(() => {
-                    const porte = [...bloquages].find(([, ids]) => ids.includes(selectedObject.id))?.[0];
-                    const o = porte ? openings.find((x) => x.id === porte) : undefined;
-                    return o ? `Gêne ${nomDeLaPorte(o, rooms, parts)}` : null;
-                  })()}
+                  bloque={porteGenee(bloquages, selectedObject.id)}
                   onPassage={() =>
                     verdict &&
                     alerte(verdict.ok ? 'Il passe' : 'Il ne passe pas', verdict.detail)
@@ -7341,12 +7415,8 @@ export function ResultScreen() {
                     setQuete('');
                     setCatalogue(true);
                   }}
-                  onDupliquer={() => {
-                    const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id);
-                    if (!copie) return;
-                    setSelectedObjectId(copie);
-                    haptic('succes');
-                  }}
+                  onFermer={() => setObjDims(false)}
+                  onHauteur={laFicheMesure}
                   onPlacer={() => {
                     /*
                       PLACER AU CENTIMÈTRE — « le lit à quarante centimètres du
