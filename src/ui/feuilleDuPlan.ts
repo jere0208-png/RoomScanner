@@ -57,6 +57,12 @@ export const ENCRE_MAX_DES_TRAITS = 5;
 export const ENCRE_MAX_DES_NOMS = 1.4;
 export const ENCRE_MAX_DES_COTES = 1.25;
 
+/** De combien un nom se resserre à l'ouverture pour tenir dans sa pièce. */
+export const RESSERRES_DES_NOMS = [1, 0.85, 0.72];
+/** Jusqu'où grandit chaque mot : un nom resserré grandit avec son plan jusqu'à la même taille que les autres. */
+export const BORNES_DES_MOTS = [ENCRE_MAX_DES_COTES, ...RESSERRES_DES_NOMS.map((f) => ENCRE_MAX_DES_NOMS / f)];
+export const encreDuNom = (zoom: number, serre: number): number => encreDuPlan(zoom, ENCRE_MAX_DES_NOMS / serre);
+
 export function encreDuPlan(zoom: number, max: number): number {
   return Math.min(max, Math.max(ENCRE_MIN, zoom));
 }
@@ -103,12 +109,6 @@ export function cadrerLePlan(
  */
 export const TOUR_MAX = Math.PI / 12;
 
-/** Un nom reste droit pendant que sa pièce tourne sous lui : au-delà de cinq degrés, il se cherche une autre place. */
-export const TOUR_DES_NOMS = Math.PI / 36;
-
-/** Le palier sous ce zoom : de l'un à l'autre, un cinquième de place en plus. */
-export const palierDuZoom = (zoom: number): number => 1.2 ** Math.floor(Math.log(zoom) / Math.log(1.2) + 1e-6);
-
 /** L'angle auquel la feuille est dessinée : celui d'avant tant que la vue n'en est pas trop loin. */
 export function tourDeLaFeuille(vue: number, dessinee: number, max = TOUR_MAX): number {
   const d = Math.atan2(Math.sin(vue - dessinee), Math.cos(vue - dessinee));
@@ -134,6 +134,18 @@ export function angleDeLecture(angle: number, tour = 0): number {
   let d = (((angle - t) % 180) + 180) % 180;
   if (d > 90 - PRESQUE_DEBOUT) d -= 180;
   return d + t;
+}
+
+/** De combien le plan a tourné depuis l'ouverture, pour qui le lit : rien, tant qu'il est resté à peu près droit. */
+export function tourLuDuPlan(tour: number): number {
+  const t = Math.atan2(Math.sin(tour), Math.cos(tour));
+  return Math.abs(t) <= TOUR_MAX ? 0 : t;
+}
+/** Un chiffre écrit à cet angle à l'ouverture (degrés), sur un plan tourné : il se retourne s'il est à l'envers, sans bouger. */
+export function remettreALEndroit(angle: number, tourLu: number): number {
+  if (!tourLu) return angle;
+  const vu = angle + (tourLu * 180) / Math.PI;
+  return Math.cos(((angleDeLecture(vu, tourLu) - vu) * Math.PI) / 180) < 0 ? angle + 180 : angle;
 }
 
 /** Le sens de lecture le long de `a`→`b`, et le côté où la cote se pose d'abord : au-dessus de ses lettres. */

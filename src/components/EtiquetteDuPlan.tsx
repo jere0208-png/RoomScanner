@@ -3,6 +3,7 @@ import { Animated, Easing, StyleSheet, TurboModuleRegistry, View, type TurboModu
 import { G, Line, Rect, Svg, Text as SvgText, type GProps } from 'react-native-svg';
 import { plaqueDeCote, type Boite, type Place } from '../geometry/cotes';
 import type { Pt } from '../geometry/floorplan';
+import { ENCRE_MAX_DES_COTES, ENCRE_MAX_DES_NOMS, remettreALEndroit } from '../ui/feuilleDuPlan';
 import { reduireLesAnimations } from '../ui/useReduceMotion';
 
 /**
@@ -42,8 +43,8 @@ interface P {
 export interface CadreDesMots {
   /** Le zoom et l'angle posés ; change quand l'un des deux change, jamais quand le plan glisse. */
   vue: { zoom: number; rot: number };
-  /** La taille des mots. */
-  encre: number;
+  /** La taille des mots qui s'arrêtent à `max`. */
+  encre: (max: number) => number;
   /** Autour de quoi la feuille s'agrandit, de combien, et de quel angle elle tourne : c'est ce qui place les mots. */
   centre: P;
   pas: number;
@@ -52,11 +53,13 @@ export interface CadreDesMots {
   toPx: (p: Pt) => P;
   toMeters: (p: P) => Pt;
   /** La contre-encre, menée pendant le geste. Absente pour l'image partagée, qui ne bouge pas. */
-  contre: Animated.Value | null;
+  contre: (max: number) => Animated.Value | null;
   /** Change avec `contre` : la vue qu'elle menait renaît sur la neuve. */
   gen: number;
 }
 export const CadreDesMotsContext = React.createContext<CadreDesMots | null>(null);
+/** Voir `tourLuDuPlan` : à part, pour ne réveiller les cotes que si le plan a vraiment tourné. */
+export const TourLuContext = React.createContext(0);
 
 /** Une valeur menée par le pilote natif dès sa naissance, là où il y en a un (ni le navigateur, ni les épreuves). */
 const PILOTE = !!(TurboModuleRegistry.get<TurboModule>('NativeAnimatedModule') ?? TurboModuleRegistry.get<TurboModule>('NativeAnimatedTurboModule'));
@@ -95,7 +98,7 @@ export interface Depart {
  * `null` : il y est déjà, le cas courant. `neuf` : ses mots ont changé, il
  * paraît au lieu de glisser.
  */
-export function departDuMot(avant: EtatDuMot | null, apres: EtatDuMot, cadre: Pick<CadreDesMots, 'toPx' | 'centre' | 'pas' | 'tour' | 'encre'>): Depart | null {
+export function departDuMot(avant: EtatDuMot | null, apres: EtatDuMot, cadre: Pick<CadreDesMots, 'toPx' | 'centre' | 'pas' | 'tour'>, encre: number): Depart | null {
   if (!avant || avant.vue === apres.vue) return null;
   const r = apres.vue.rot - avant.vue.rot;
   const e = tourner(avant.ecart, r);
@@ -105,8 +108,8 @@ export function departDuMot(avant: EtatDuMot | null, apres: EtatDuMot, cadre: Pi
   let tour = avant.angle + (r * 180) / Math.PI - apres.angle;
   tour -= 180 * Math.round(tour / 180);
   const d = {
-    dx: p.x - q.x + (e.x - apres.ecart.x) * cadre.encre,
-    dy: p.y - q.y + (e.y - apres.ecart.y) * cadre.encre,
+    dx: p.x - q.x + (e.x - apres.ecart.x) * encre,
+    dy: p.y - q.y + (e.y - apres.ecart.y) * encre,
     tour,
     ech: avant.taille / apres.taille,
     neuf: avant.mots !== apres.mots,
@@ -135,6 +138,8 @@ interface PropsDuMot {
   mots: string;
   /** Il reste droit à l'écran quand le plan tourne ; une cote, elle, suit son mur. */
   droit?: boolean;
+  /** Où il s'arrête de grandir avec le plan (voir `BORNES_DES_MOTS`) ; un nom, sinon. */
+  max?: number;
   /** Le dessin, en coordonnées de la feuille. */
   children: React.ReactNode;
 }
@@ -146,11 +151,14 @@ const Etiquette = React.memo(function Etiquette({
   taille = 1,
   mots,
   droit = false,
+  max = ENCRE_MAX_DES_NOMS,
   children,
 }: PropsDuMot) {
   const cadre = useContext(CadreDesMotsContext)!;
   const { sort, fondu } = useContext(Passage);
-  const { vue, encre, contre, gen } = cadre;
+  const { vue, gen } = cadre;
+  const encre = cadre.encre(max);
+  const contre = cadre.contre(max);
   const incline = droit ? 0 : cadre.tour;
   // Un mot qui s'en va garde le dessin de la feuille d'avant : on le suit par son point du plan.
   const monde = useRef<Pt | null>(null);
@@ -163,7 +171,7 @@ const Etiquette = React.memo(function Etiquette({
   useMemo(() => {
     if (reduireLesAnimations()) return;
     const nait = !dernier.current && fondu.current;
-    const d = sort ? null : nait ? { dx: 0, dy: 0, tour: 0, ech: 1, neuf: true } : departDuMot(dernier.current, etat, cadre);
+    const d = sort ? null : nait ? { dx: 0, dy: 0, tour: 0, ech: 1, neuf: true } : departDuMot(dernier.current, etat, cadre, encre);
     if (d || (sort && !course.current.sort)) course.current = { cle: course.current.cle + 1, t: new Animated.Value(0), d, sort };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vue, sort]);
@@ -267,7 +275,7 @@ const styles = StyleSheet.create({ plein: { position: 'absolute', left: 0, top: 
  */
 export const CoteEcrite = React.memo(function CoteEcrite({
   place,
-  angle,
+  angle: ecritA,
   texte,
   corps = 10,
   gras = '700',
@@ -296,6 +304,7 @@ export const CoteEcrite = React.memo(function CoteEcrite({
   /** La teinte du trait d'attache. */
   trait?: string;
 }) {
+  const angle = remettreALEndroit(ecritA, useContext(TourLuContext));
   const p = plaque ?? plaqueDeCote(texte, corps);
   const pw = p.w + 2 * marge;
   const r = (angle * Math.PI) / 180;
@@ -312,6 +321,7 @@ export const CoteEcrite = React.memo(function CoteEcrite({
       ancre={a ?? place.pied ?? place}
       boite={{ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }}
       angle={angle}
+      max={ENCRE_MAX_DES_COTES}
       taille={corps}
       mots={texte}>
       <G>
