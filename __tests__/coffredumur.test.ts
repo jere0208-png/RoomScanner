@@ -140,6 +140,23 @@ describe('ce qui a la forme d’un coffre et n’en est pas un', () => {
     expect(avec([evier]).coffres).toHaveLength(1);
     expect(avec([evier], true).coffres).toEqual([]);
     expect(avec([objet('storage', H - 0.2, 0.36, L * 0.8, 0.35)]).coffres).toEqual([]);
+    // Le mur renommé par la réunion des passages : retrouvé par sa place, et le même refus.
+    const renomme = (objects: unknown[], sansBaie = false) => {
+      const { hautsDesMurs, ...brut } = sonCas(o);
+      expect(hautsDesMurs).toBeDefined();
+      const surfaces = brut.surfaces!.filter((x) => !sansBaie || x.type === 'wall');
+      return avecLesHautsDesMurs({ ...brut, surfaces, objects, dessusDesMurs: [{ ...dessus, id: 'ancien' }] } as ScanResult).hautsDesMurs![0];
+    };
+    expect(renomme([evier]).coffre).toBeDefined();
+    expect(renomme([objet('storage', H - 0.2, 0.36, L * 0.8, 0.35)])).toMatchObject({ etat: 'plafond', raison: 'meuble' });
+    expect(renomme([evier], true)).toMatchObject({ etat: 'plafond', raison: 'meuble' });
+    // Une porte étroite dessous n'est pas une fenêtre : des placards d'entrée. Une porte-fenêtre, si.
+    const sousUneBaie = (type: string, length: number) => {
+      const brut = { ...sonCas(o), hautsDesMurs: undefined };
+      const surfaces = brut.surfaces!.map((x) => (x.type === 'wall' ? x : { ...x, type, length }));
+      return avecLesHautsDesMurs({ ...brut, surfaces, objects: [], dessusDesMurs: [dessus] } as unknown as ScanResult).hautsDesMurs![0].etat;
+    };
+    expect([sousUneBaie('door', 0.83), sousUneBaie('door', 1.4)]).toEqual(['plafond', 'coffre']);
     // Et sans coffre, le mur monte quand même.
     for (const h of hauts(avec([evier], true).murs)) expect(Math.abs(h - H)).toBeLessThan(0.03);
   });
