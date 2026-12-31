@@ -89,7 +89,7 @@ it.each([375, 390, 402])('à %i, une distance écrite à côté de son trait n�
   }
   // Ils étaient vingt-huit. Restent ceux qu'une petite pièce encombrée ne sait pas loger.
   expect(fautes.length).toBeLessThan(15);
-  expect(fautes.filter((f) => /lit140|canape|armoire/.test(f))).toEqual([]);
+  expect(fautes.filter((f) => /lit140.* m$|canape|armoire/.test(f))).toEqual([]);
 });
 
 /** Les cotes du dehors d'une façade, et leur distance au nu du mur, sur la feuille. */

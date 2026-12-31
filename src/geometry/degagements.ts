@@ -77,8 +77,8 @@ export function placesDesDegagements(list: Degagement[], meuble: Boite, commande
   });
   /*
     QUI CHOISIT D'ABORD ? Le plus court : il n'a presque pas le choix. Puis on
-    essaie de faire passer chacun devant, et l'on garde l'ordre qui les laisse au
-    plus près de leur trait. Écarté du sien, le plus court prenait la place du
+    essaie de faire passer chacun en dernier, et l'on garde l'ordre qui les laisse
+    au plus près de leur trait. Écarté du sien, le plus court prenait la place du
     voisin, qui n'avait qu'elle : « 1,07 m » du lit finissait sur la façade.
   */
   const ranger = (ordre: number[], fixes: Boite[]) => {
@@ -91,7 +91,7 @@ export function placesDesDegagements(list: Degagement[], meuble: Boite, commande
   let mieux = ranger(parLongueur, [...prises, meuble]);
   for (const i of parLongueur) {
     if (mieux.prix === 0) break;
-    const essai = ranger([i, ...parLongueur.filter((x) => x !== i)], [...prises, meuble]);
+    const essai = ranger([...parLongueur.filter((x) => x !== i), i], [...prises, meuble]);
     if (essai.prix < mieux.prix - 0.5) mieux = essai;
   }
   const libres = mieux.la;
