@@ -33,7 +33,7 @@ describe('la fiche du choix d’usage', () => {
     expect(t.root.findAllByType(IconeAmenager)).toHaveLength(1);
     expect(t.root.findAllByType(IconeElec)).toHaveLength(1);
     const cartes = t.root.findAll(
-      (n) => typeof n.props?.onPress === 'function' && /^(Mesurer et aménager|Prévoir l’électricité)$/.test(String(n.props?.accessibilityLabel ?? '')),
+      (n) => typeof n.props?.onPress === 'function' && /^(Mesurer et meubler|Prévoir l’électricité)$/.test(String(n.props?.accessibilityLabel ?? '')),
     );
     // Chaque carte dit aussi ce qu'on y fera, pour VoiceOver.
     expect(cartes.every((c) => typeof c.props.accessibilityHint === 'string' && c.props.accessibilityHint.length > 10)).toBe(true);

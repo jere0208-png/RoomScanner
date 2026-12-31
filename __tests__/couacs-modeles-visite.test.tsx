@@ -192,9 +192,9 @@ describe('la mini-carte de la visite', () => {
   const cartes = (t: TestRenderer.ReactTestRenderer) =>
     t.root.findAll((n) => n.props?.accessibilityLabel === 'Plan' && typeof n.type === 'string');
   const terminer = (t: TestRenderer.ReactTestRenderer) =>
-    t.root.findAll((n) => n.props?.accessibilityLabel === 'Terminer la visite' && typeof n.props?.onPress === 'function');
+    t.root.findAll((n) => n.props?.accessibilityLabel === 'Retour au plan' && typeof n.props?.onPress === 'function');
 
-  it('sur un niveau sans mur : pas de carte en NaN, et « Terminer » reste là', () => {
+  it('sur un niveau sans mur : pas de carte en NaN, et le retour reste là', () => {
     const t = ouvrir([]);
     expect(cartes(t)).toHaveLength(0);
     expect(terminer(t).length).toBeGreaterThan(0);

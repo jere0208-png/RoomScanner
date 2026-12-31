@@ -214,7 +214,7 @@ describe('un meuble ramené où il était', () => {
     expect({ sale: st().dirty, annuler: st().canUndo }).toEqual({ sale: false, annuler: false });
   });
 
-  it('et « Aligner » sur un plan déjà droit ne laisse pas un « Annuler » vide', () => {
+  it('et « Murs droits » sur un plan déjà droit ne laisse pas un « Annuler » vide', () => {
     st().ouvrirExemple();
     st().straightenPlan();
     expect({ sale: st().dirty, annuler: st().canUndo }).toEqual({ sale: false, annuler: false });

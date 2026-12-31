@@ -884,7 +884,7 @@ describe('l’écran des résultats', () => {
     // La rangée d'outils est là, effacée, et ne prend plus le doigt.
     const rangee = tree.root
       .findAll((n) => typeof n.type === 'string' && n.props?.pointerEvents === 'none')
-      .find((n) => n.findAll((x) => x.props?.accessibilityLabel === 'Aligner').length > 0);
+      .find((n) => n.findAll((x) => x.props?.accessibilityLabel === 'Murs droits').length > 0);
     expect(rangee).toBeDefined();
     expect(platDe(rangee!).opacity).toBe(0);
     // Et la carte s'arrête avant la colonne de droite.
@@ -1493,15 +1493,15 @@ describe('la rangée d’outils', () => {
       jest.advanceTimersByTime(500);
     });
     expect(bouton(tree, 'Appareil')).toBeDefined();
-    // « Redresser » s'appelle « Aligner » (revue des « découvreurs »).
-    expect(bouton(tree, 'Aligner')).toBeDefined();
+    // « Redresser », puis « Aligner » : « Murs droits » (patron, 31/12).
+    expect(bouton(tree, 'Murs droits')).toBeDefined();
     // « Meuble » ouvre le catalogue.
     expect(bouton(tree, 'Meuble')).toBeDefined();
     // Les calques ont cédé la place : ils reviendront en sortant d'édition.
     expect(bouton(tree, 'Afficher')).toBeUndefined();
   });
 
-  it('« Aligner » (ex-« Redresser ») dit ce qu’il a fait', () => {
+  it('« Murs droits » dit ce qu’il a fait', () => {
     const { useAstuce } = require('../src/ui/astuce');
     const tree = monter();
     act(() => bouton(tree, 'Édition')!.props.onPress());
@@ -1509,10 +1509,10 @@ describe('la rangée d’outils', () => {
       jest.advanceTimersByTime(500);
     });
     act(() => useAstuce.setState({ courante: null, file: [] }));
-    act(() => bouton(tree, 'Aligner')!.props.onPress());
+    act(() => bouton(tree, 'Murs droits')!.props.onPress());
     const a = useAstuce.getState();
     const dits = [a.courante, ...a.file].filter(Boolean).map((x: { texte: string }) => x.texte);
-    expect(dits.some((x: string) => /équerre/.test(x))).toBe(true);
+    expect(dits.some((x: string) => /^(Murs remis droits|Les murs étaient déjà droits)\.$/.test(x))).toBe(true);
   });
 
   /*
@@ -1523,18 +1523,18 @@ describe('la rangée d’outils', () => {
     geste qu'on fait en premier en entrant en édition — on redresse le
     relevé, puis on place dessus.
   */
-  it('ouvre la rangée d’édition par « Aligner » (ex-« Redresser »)', () => {
+  it('ouvre la rangée d’édition par « Murs droits »', () => {
     const tree = monter();
     act(() => bouton(tree, 'Édition')!.props.onPress());
     act(() => {
       jest.advanceTimersByTime(500);
     });
-    const OUTILS = ['Aligner', 'Appareil', 'Meuble', 'Plafond', 'Note'];
+    const OUTILS = ['Murs droits', 'Appareil', 'Meuble', 'Plafond', 'Note'];
     const ordre = tree.root
       .findAll(estUneTouche)
       .map((n) => String(n.props.accessibilityLabel ?? ''))
       .filter((l) => OUTILS.includes(l));
-    expect(ordre[0]).toBe('Aligner');
+    expect(ordre[0]).toBe('Murs droits');
   });
 
   /**

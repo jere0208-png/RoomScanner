@@ -11,19 +11,19 @@ name: Premier lancement
 
 - runFlow:
     when:
-      visible: "Découvrir sans compte"
+      visible: "Essayer sans compte"
     commands:
       - takeScreenshot: ${THEME}-01-connexion
-      - tapOn: "Découvrir sans compte"
+      - tapOn: "Essayer sans compte"
       - waitForAnimationToEnd:
           timeout: 5000
 
 - runFlow:
     when:
-      visible: "Passer la question"
+      visible: "Mesurer et meubler"
     commands:
       - takeScreenshot: ${THEME}-04-question-usage
-      - tapOn: "Mesurer et aménager"
+      - tapOn: "Mesurer et meubler"
       - waitForAnimationToEnd:
           timeout: 5000
 
