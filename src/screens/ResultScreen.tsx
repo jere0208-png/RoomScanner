@@ -188,6 +188,7 @@ import {
   nomDeLaPorte,
   passageDuMeuble,
 } from '../geometry/passage';
+import { portesAScanner } from '../geometry/diagnosticPlan';
 import { familleDeLaPiece, familleDuMeuble, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
@@ -4464,13 +4465,31 @@ export function ResultScreen() {
   const photographierLeMur = async (wallId: string) => {
     const w = walls.find((x) => x.id === wallId);
     if (!w) return;
+    /*
+      LE MUR A DÉJÀ SA PHOTO : ON LA MONTRE. Le scan l'a prise et redressée,
+      et le bouton rouvrait l'appareil sans rien en dire. La même que derrière
+      « De face » : la dernière de cette face-là, sinon la dernière du mur.
+    */
+    const siennes = photos.filter((p) => p.wallId === wallId);
+    const cote = interiorSide(w, walls, rooms);
+    const deFace = siennes.filter((p) => p.side === undefined || p.side === cote);
+    const derniere = (deFace.length > 0 ? deFace : siennes).sort((p, q) => q.at - p.at)[0];
+    if (derniere) setPhotoVue(derniere.id);
+    else await prendreUnePhoto(wallId);
+  };
+
+  /** Ouvre l'appareil photo pour ce mur ; rend la photo ajoutée, ou rien si l'on renonce. */
+  const prendreUnePhoto = async (wallId: string) => {
+    const w = walls.find((x) => x.id === wallId);
+    if (!w) return undefined;
     const prise = await RoomScan.takePhoto();
-    if (!prise) return;
-    useScanStore.getState().addPhoto(wallId, segLength(w) / 2, prise.path, prise.asset);
+    if (!prise) return undefined;
+    const id = useScanStore.getState().addPhoto(wallId, segLength(w) / 2, prise.path, prise.asset);
     haptic('succes');
     // Refus ou accès limité aux Photos : on le dit (une fois), au lieu de
     // laisser croire que la photo est dans l'album « EchoPlan ».
     annoncerAccesPhotos(prise);
+    return id;
   };
 
   /**
@@ -5449,10 +5468,23 @@ export function ResultScreen() {
                         dessinerUnePiece();
                         return;
                       }
+                      const derriere = portesAScanner(openings, rooms, parts);
                       setMenu({
                         title: 'Ajouter une pièce',
                         subtitle: 'Elle rejoint ce plan, à côté des autres.',
                         actions: [
+                          // Une porte du plan mène à une pièce aperçue, jamais relevée :
+                          // c'est elle qu'on vient ajouter, le plus souvent.
+                          ...(derriere
+                            ? [
+                                {
+                                  label: `Derrière ${derriere} · à scanner`,
+                                  icon: 'scanner' as const,
+                                  hint: 'Aperçu au scan, pas encore relevé.',
+                                  onPress: scannerUnePiece,
+                                },
+                              ]
+                            : []),
                           {
                             // Revue « Léa » : « Scanner une pièce » à côté de
                             // « Ajouter une pièce », deux gestes, un même mot.
@@ -9064,6 +9096,12 @@ export function ResultScreen() {
         photos={photos}
         walls={walls}
         onClose={() => setPhotoVue(null)}
+        // La photo reste ouverte dessous : iOS n'ouvre pas l'appareil photo
+        // pendant qu'une fenêtre se referme. La nouvelle prend sa place.
+        onAutre={async (wallId) => {
+          const id = await prendreUnePhoto(wallId);
+          if (id) setPhotoVue(id);
+        }}
         onDelete={(id) => {
           removePhoto(id);
           setPhotoVue(null);

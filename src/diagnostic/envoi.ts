@@ -37,6 +37,7 @@ import { infosDeLApp } from '../native/support';
 import { astuce } from '../ui/astuce';
 import { alerte } from '../ui/alerte';
 import { dernierScanAEnvoyer, usePannes } from '../ui/journalPannes';
+import { cotesRetapees } from './cotesRetapees';
 import { evenementsDeLaSession, noter, viderJournal, type EvenementJournal } from './journal';
 
 /** Le plan courant, réduit à ce qui sert à reproduire un défaut. */
@@ -88,6 +89,8 @@ export async function instantané() {
     },
     // Relief allumé ou non, images perdues, chaleur : des nombres seulement.
     dernierScan: dernierScanAEnvoyer(),
+    // Des pour cent et la version d'iOS : ni longueur, ni mur, ni plan.
+    cotesRetapees: await cotesRetapees(),
   };
 }
 

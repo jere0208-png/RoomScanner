@@ -22,6 +22,7 @@
  * les coordonnées du client, qui ne regardent que l'artisan.
  */
 import { checkPlan } from './diagnostics';
+import { deLaPiece } from './passage';
 import { dansLeBati } from './poche';
 import { ECLAT, roomParts, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
 
@@ -218,6 +219,51 @@ function dansLeContour(p: Pt, pts: Pt[]): boolean {
   return dedans;
 }
 
+type Contour = { roomId: string; surface: { pts: Pt[]; area: number } | null };
+
+/** Une porte qui ne donne sur une pièce que d'UN côté : cette pièce, et le point juste derrière la porte. */
+function versRien(o: WallSeg, parts: readonly Contour[]): { piece: Contour; derriere: Pt } | null {
+  if (o.type !== 'door' && o.type !== 'opening') return null;
+  const L = segLength(o);
+  if (L < 0.4) return null;
+  const m = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
+  const n = { x: -(o.b.z - o.a.z) / L, z: (o.b.x - o.a.x) / L };
+  const cote = (s: number) => ({ x: m.x + n.x * s * 0.45, z: m.z + n.z * s * 0.45 });
+  const pieceEn = (q: Pt) => parts.find((p) => !!p.surface && p.surface.pts.length >= 3 && dansLeContour(q, p.surface.pts));
+  const [p1, p2] = [cote(1), cote(-1)];
+  const [ici, la] = [pieceEn(p1), pieceEn(p2)];
+  if (ici && !la) return { piece: ici, derriere: p2 };
+  if (la && !ici) return { piece: la, derriere: p1 };
+  return null;
+}
+
+/**
+ * CE QUI RESTE À SCANNER, DIT PAR SES PORTES — « la porte du couloir », « les
+ * portes du couloir et de la chambre », ou rien. Le diagnostic était seul à le
+ * savoir ; « Ajouter une pièce » le dit au moment où l'on en a besoin.
+ *
+ * Seulement les portes que le SCAN a marquées (`versNonReleve`) : celles que
+ * le diagnostic déduit du bâti peuvent n'ouvrir que sur une gaine. Une pièce
+ * sans nom se reconnaît à sa surface, qu'on lit sur le plan.
+ */
+export function portesAScanner(
+  openings: readonly WallSeg[],
+  rooms: readonly { id: string; name?: string }[],
+  parts: readonly Contour[],
+): string | null {
+  const portes = openings.flatMap((o) => {
+    const vide = o.versNonReleve && !o.placard ? versRien(o, parts) : null;
+    return vide ? [{ o, piece: vide.piece }] : [];
+  });
+  if (portes.length === 0) return null;
+  const pieces = [...new Set(portes.map((p) => p.piece))].map((p) =>
+    deLaPiece(rooms.find((r) => r.id === p.roomId)?.name?.trim() || `pièce de ${Math.round(p.surface!.area)} m²`),
+  );
+  if (portes.length === 1) return `${portes[0].o.type === 'opening' ? 'le passage' : 'la porte'} ${pieces[0]}`;
+  // Au-delà de deux pièces, la liste ne se lit plus.
+  return pieces.length > 2 ? `${portes.length} portes` : `les portes ${pieces.join(' et ')}`;
+}
+
 export function diagnostiquerPlan(plan: PlanADiagnostiquer): DiagnosticDuPlan {
   const murs = plan.walls.filter((w) => w.type === 'wall');
   const existants = new Set(plan.walls.map((w) => w.id));
@@ -330,22 +376,11 @@ export function diagnostiquerPlan(plan: PlanADiagnostiquer): DiagnosticDuPlan {
     diagnostic le garde : une porte dont un côté est une pièce et l'autre ni
     une pièce ni le dehors mène à une pièce qui manque au plan.
   */
-  const contoursPieces = parts.map((p) => p.surface?.pts ?? []).filter((c) => c.length >= 3);
-  const dansUnePiece = (q: Pt) => contoursPieces.some((c) => dansLeContour(q, c));
   for (const o of plan.openings) {
-    if (o.type !== 'door' && o.type !== 'opening') continue;
-    const L = segLength(o);
-    if (L < 0.4) continue;
-    const m = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
-    const n = { x: -(o.b.z - o.a.z) / L, z: (o.b.x - o.a.x) / L };
-    const cote = (s: number) => ({ x: m.x + n.x * s * 0.45, z: m.z + n.z * s * 0.45 });
-    const [p1, p2] = [cote(1), cote(-1)];
-    const ici = dansUnePiece(p1);
-    const la = dansUnePiece(p2);
-    if (ici === la) continue;
-    const derriere = ici ? p2 : p1;
+    const vide = versRien(o, parts);
+    if (!vide) continue;
     // Derrière, l'intérieur du bâti — ou ce que le scan n'a vu que par elle.
-    if (!o.versNonReleve && !dansLeBati(murs, derriere)) continue;
+    if (!o.versNonReleve && !dansLeBati(murs, vide.derriere)) continue;
     problemes.push({
       gravite: 'info',
       code: 'pieceNonRelevee',
