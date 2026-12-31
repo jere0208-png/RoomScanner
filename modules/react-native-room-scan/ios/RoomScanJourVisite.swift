@@ -19,7 +19,8 @@ import UIKit
 @_silgen_name("jour_ouvrir")
 private func jourOuvrir(
   _ maillage: UnsafePointer<Float>, _ nM: Int32, _ sols: UnsafePointer<Float>, _ nS: Int32,
-  _ meubles: UnsafePointer<Float>, _ nF: Int32, _ baies: UnsafePointer<Float>, _ nB: Int32
+  _ meubles: UnsafePointer<Float>, _ nF: Int32, _ baies: UnsafePointer<Float>, _ nB: Int32,
+  _ foyers: UnsafePointer<Float>, _ nL: Int32
 ) -> UnsafeMutableRawPointer?
 
 @_silgen_name("jour_part")
@@ -62,12 +63,13 @@ extension RoomScanVisite {
    * sert toujours — une reconstruction plus récente arrête celle-ci.
    */
   static func cuireLeJour(
-    maillage: [Float], sols: [Float], meubles: [Float], baies: [Float], encore: @escaping () -> Bool
+    maillage: [Float], sols: [Float], meubles: [Float], baies: [Float], foyers: [Float],
+    encore: @escaping () -> Bool
   ) -> JourCuit? {
     let trous: [Float] = Array(baies.dropFirst())
     guard let jour = jourOuvrir(
       maillage, Int32(maillage.count), sols, Int32(sols.count),
-      meubles, Int32(meubles.count), trous, Int32(trous.count))
+      meubles, Int32(meubles.count), trous, Int32(trous.count), foyers, Int32(foyers.count))
     else { return nil }
     defer { jourLiberer(jour) }
     let parts = 24

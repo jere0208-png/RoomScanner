@@ -87,7 +87,8 @@ import {
 } from '../geometry/volumes';
 import { DUREE_LEVEE, hauteurLevee } from '../ui/levee';
 import { reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
-import { DESCENTE_DE_LA_LUMIERE } from '../geometry/appareils3d';
+import { contexteDuPoint, eclatDe, type Eclat } from '../geometry/lumieres';
+import { luminaireDe } from '../geometry/luminaires';
 import { jalonsDuRuban } from '../geometry/ruban';
 import { ECLAT_LAMPE,
   ENCRE_DES_MURS,
@@ -282,6 +283,37 @@ const HALO_PART = 0.15;
  * même halo aux sept dixièmes dit cette différence sans qu'on ait à l'écrire.
  */
 const HALO_MURAL = 0.7;
+
+/** Le contour d'un faisceau à l'écran : la lampe, et le rond qu'il ouvre `portee` mètres plus bas. */
+function traceDuFaisceau(
+  project: (p: { x: number; y: number; z: number }) => { sx: number; sy: number },
+  p: { x: number; y: number; z: number },
+  demi: number,
+  portee: number,
+): string {
+  const r = Math.tan(demi) * portee;
+  const pts = [project(p)];
+  for (let k = 0; k < 14; k++) {
+    const t = (k / 14) * Math.PI * 2;
+    pts.push(project({ x: p.x + Math.cos(t) * r, y: p.y - portee, z: p.z + Math.sin(t) * r }));
+  }
+  // L'enveloppe : vu de dessus, la lampe est DANS le rond ; vu de côté, elle est sa pointe.
+  pts.sort((a, b) => a.sx - b.sx || a.sy - b.sy);
+  const moitie = (l: typeof pts) => {
+    const h: typeof pts = [];
+    for (const q of l) {
+      while (h.length > 1) {
+        const [a, b] = [h[h.length - 2], h[h.length - 1]];
+        if ((b.sx - a.sx) * (q.sy - a.sy) - (b.sy - a.sy) * (q.sx - a.sx) > 0) break;
+        h.pop();
+      }
+      h.push(q);
+    }
+    return h.slice(0, -1);
+  };
+  const tour = [...moitie(pts), ...moitie([...pts].reverse())];
+  return `M${tour.map((q) => `${q.sx.toFixed(1)} ${q.sy.toFixed(1)}`).join('L')}Z`;
+}
 const BAGUE_DEPART = 0.16;
 const BAGUE_MIN = 4;
 
@@ -2280,6 +2312,9 @@ export function Iso3DView({
       cy: number;
       r: number;
       genre: 'lumiere' | 'alimente';
+      /** Sa teinte, sa force ; et son faisceau, quand elle en a un. */
+      eclat?: Eclat;
+      faisceau?: string;
     }[] = [];
     // Semis du sol : même code que le plan 2D, projeté sur le plan y = 0.
     // C'est ce fond pointillé qui distingue la surface au sol des murs.
@@ -2537,6 +2572,9 @@ export function Iso3DView({
               ) * HALO_MURAL,
             // Une applique éclaire ; une prise commandée est alimentée.
             genre: f.kind === 'applique' ? 'lumiere' : 'alimente',
+            ...(f.kind === 'applique'
+              ? { eclat: eclatDe(luminaireDe(f.luminaire, 'mural', contexteDuPoint(pieceDuCote(w, f.side, walls, rooms), w.height, rooms))) }
+              : null),
           });
         }
         /*
@@ -2845,7 +2883,11 @@ export function Iso3DView({
       );
       if (!(haut > 0.5)) continue;
       // À L'AMPOULE, pas au support : une DCL pend sous sa rosace.
-      const q = project({ x: cl.at.x, y: haut - (DESCENTE_DE_LA_LUMIERE[cl.kind] ?? 0.08), z: cl.at.z });
+      const eclairant = cl.kind === 'dcl' || cl.kind === 'spot' || cl.kind === 'applique' || cl.kind === 'led' ? cl.kind : null;
+      // Le même luminaire que dans la scène, donc la même lumière (voir `eclatDe`).
+      const eclat = eclairant ? eclatDe(luminaireDe(cl.luminaire, eclairant, contexteDuPoint(cl.roomId, haut, rooms, cl.at, objects))) : undefined;
+      const source = haut - (eclat?.descente ?? 0.36);
+      const q = project({ x: cl.at.x, y: source, z: cl.at.z });
       /*
         LE RUBAN S'ALLUME SUR TOUTE SA LONGUEUR — relevé du patron : « la LED
         s'allume bien si liée à un interrupteur ? ». Son halo unique se posait
@@ -2855,8 +2897,8 @@ export function Iso3DView({
       if (cl.kind === 'led' && (cl.trace?.length ?? 0) >= 2) {
         const r = Math.max(HALO_MIN, Math.min(HALO_PART * radius3d * scale, HALO_LAMPE * scale)) * 0.55;
         jalonsDuRuban(cl.trace!, cl.ferme).forEach((j, k) => {
-          const qj = project({ x: j.x, y: haut - (DESCENTE_DE_LA_LUMIERE.led ?? 0.05), z: j.z });
-          posLampes.push({ id: cl.id, cle: `${cl.id}-${k}`, cx: qj.sx, cy: qj.sy, r, genre: 'lumiere' });
+          const qj = project({ x: j.x, y: source, z: j.z });
+          posLampes.push({ id: cl.id, cle: `${cl.id}-${k}`, cx: qj.sx, cy: qj.sy, r, genre: 'lumiere', eclat });
         });
         continue;
       }
@@ -2869,8 +2911,10 @@ export function Iso3DView({
         r: Math.max(
           HALO_MIN,
           Math.min(HALO_PART * radius3d * scale, HALO_LAMPE * scale),
-        ),
+        ) * (eclat?.part ?? 1),
         genre: 'lumiere',
+        eclat,
+        faisceau: eclat?.demi ? traceDuFaisceau(project, { x: cl.at.x, y: source, z: cl.at.z }, eclat.demi, Math.min(1.2, source * 0.6)) : undefined,
       });
     }
     /*
@@ -3323,6 +3367,10 @@ export function Iso3DView({
               .filter((l) => l.genre === 'lumiere' && allumees.has(l.id))
               .map((l) => (
                 <React.Fragment key={`lum-${l.cle ?? l.id}`}>
+                  {/* LE FAISCEAU D'UN SPOT, d'un dôme : un cône pâle, de la lampe vers le sol. */}
+                  {l.faisceau && (
+                    <Path testID={`faisceau-${l.id}`} d={l.faisceau} fill={l.eclat?.lueur} opacity={0.16 * (l.eclat?.force ?? 1)} />
+                  )}
                   {/*
                     TROIS CERCLES TIRÉS D'UN SEUL RAYON — la portée, la nappe,
                     la source. Trois nombres indépendants finiraient par se
@@ -3336,14 +3384,16 @@ export function Iso3DView({
                     r={l.r}
                     /* Une lueur chaude, pas un voile pâle : posée PAR-DESSUS
                        la maquette, elle blanchissait les meubles dessous. */
-                    fill="#FFC96B"
+                    fill={l.eclat?.lueur ?? '#FFC96B'}
+                    fillOpacity={l.eclat?.force ?? 1}
                     opacity={scintille}
                   />
                   <AnimatedCircle
                     cx={l.cx}
                     cy={l.cy}
                     r={l.r * 0.48}
-                    fill="#FFF3CE"
+                    fill={l.eclat?.coeur ?? '#FFF3CE'}
+                    fillOpacity={l.eclat?.force ?? 1}
                     opacity={halo2}
                   />
                   {/*

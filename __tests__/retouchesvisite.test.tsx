@@ -271,7 +271,7 @@ describe('le blanc des meubles et des portes', () => {
   // Sauf les menuiseries de la visite, peintes comme la plinthe (voir `CODE_MENUISERIE`).
   it('ce qui part vers la 3D ne dépasse plus 86 % de clarté', () => {
     const src = lire('src', 'geometry', 'modeles3d.ts');
-    expect(src).toContain('rgb: code === CODE_MENUISERIE ? rgb : adoucirLeBlanc(rgb)');
+    expect(src).toContain('rgb: code === CODE_MENUISERIE || code % 100 === RENDU.lumiere.code ? rgb : adoucirLeBlanc(rgb)');
     expect(typeof maillageDesMeubles).toBe('function');
   });
 });

@@ -29,7 +29,10 @@ export interface Luminaire {
   taille?: number;
   /** Bas du luminaire sous le plafond (m) — suspendus seulement. */
   descente?: number;
-  /** Orientation au plafond (rad), pour ce qui a un sens : barre, rail. */
+  /**
+   * Orientation au plafond (rad), pour ce qui a un sens : barre, rail, spot
+   * orientable. Son long suit (cos, sin) dans le repère (x, z) du plan.
+   */
   angle?: number;
   blanc?: Blanc;
   /** 0,1 à 1. */
@@ -280,7 +283,7 @@ export const LUMINAIRES: ModeleDeLuminaire[] = [
     id: 'rail', nom: 'Rail à spots', pose: 'plafond', points: ['dcl', 'spot'],
     styles: ['industriel', 'epure'], finitions: [F.noir, F.blanc],
     taille: { min: 0.8, max: 3, defaut: 1.5 }, lumens: 1800, faisceau: 38, forme: 'cone',
-    corps: { fixe: 0.16, parMetre: 0 }, long: true,
+    corps: { fixe: 0.135, parMetre: 0 }, long: true,
   },
 
   // -------------------------------------------------------------- appliques

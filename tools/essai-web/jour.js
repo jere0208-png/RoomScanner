@@ -15,9 +15,9 @@ function programme() {
   return null;
 }
 /** { largeur, hauteur, points, pixels, uvMaillage, uvSols, meubles, durees } — ou `null` si la scène n'a pas de jour. */
-function cuire({ maillage, sols, meubles = [], baies = [] }) {
+function cuire({ maillage, sols, meubles = [], baies = [], foyers = [] }) {
   const p = programme(); if (!p) return null;
-  const v = [maillage, sols, meubles, baies].map((x) => Float32Array.from(x));
+  const v = [maillage, sols, meubles, baies, foyers].map((x) => Float32Array.from(x));
   const r = spawnSync(p, { input: Buffer.concat([Buffer.from(Int32Array.from(v.map((x) => x.length)).buffer), ...v.map((x) => Buffer.from(x.buffer))]), maxBuffer: 1 << 30 });
   if (r.status !== 0) return null;
   const b = r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + r.stdout.length); const [largeur, hauteur, points] = new Int32Array(b, 0, 3); let o = 12;
