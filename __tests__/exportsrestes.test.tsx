@@ -8,6 +8,7 @@
  *   — deux murs de face sur une feuille n'avaient pas de légende ;
  *   — au DXF, une pièce étroite croisait ses cotes et son nom ;
  *   — trente pièces tenaient sur une seule A4, au 1:125 ;
+ *   — la page de garde répétait la marque et son slogan sur une petite vue.
  */
 import { resumeDuDossier } from '../src/components/ApercuDuDossier';
 import { buildDxf } from '../src/export/dxf';
@@ -224,5 +225,21 @@ describe('un grand plan', () => {
   it('un logement courant garde son plan sur une feuille', () => {
     const t3 = { name: 'Essai', openings: [], objects: [], ...grille(9, 3) };
     expect(sommaireDuDossier(t3 as never, false, { metre: false }).map((f) => f.titre)).toEqual(['Plan coté']);
+  });
+});
+
+describe('la page de garde', () => {
+  const scan = { name: 'Appartement', address: '8 rue Pasteur, Lyon', openings: [], objects: [], ...grille(4, 2) };
+  const flux = (o: object) =>
+    Buffer.from(buildScanPdf(scan as never, true, { garde: true, metre: true, ...o } as never)).toString('latin1').split('stream\n')[1];
+  it('dit le logement sans slogan, la marque une seule fois', () => {
+    const page = flux({});
+    expect(page).not.toContain('Scan 3D');
+    expect(page.split('(EchoPlan) Tj')).toHaveLength(2);
+    for (const mot of ['(Appartement) Tj', '(8 rue Pasteur, Lyon) Tj', 'SURFACE AU SOL', 'Contenu du dossier']) expect(page).toContain(mot);
+  });
+  it('et donne à la vue la place que la liste ne prend pas', () => {
+    const [, , , , haut] = /([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+) re W n/.exec(flux({}))!.map(Number);
+    expect(haut).toBeGreaterThan(330);
   });
 });
