@@ -12,10 +12,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
-import { G, Rect } from 'react-native-svg';
+import { G, Rect, Text as SvgText } from 'react-native-svg';
 import { act, type ReactTestInstance } from 'react-test-renderer';
 import { longueurCotee, roomParts, type Pt } from '../src/geometry/floorplan';
 import { pointInPolygon } from '../src/geometry/appearance';
+import { EtiquetteDuPlan } from '../src/components/EtiquetteDuPlan';
 import { useScanStore } from '../src/store/scanStore';
 import { aLEcran } from '../tools/epreuves/feuille';
 import { cadreDuMot, cotesEcrites, monterLePlan } from '../tools/epreuves/motsDuPlan';
@@ -67,6 +68,28 @@ describe.each([375, 390, 402])('sur un téléphone de %i', (L) => {
     expect(lues).toBeGreaterThan(20);
     expect(fautes).toEqual([]);
   });
+});
+
+it.each([375, 390, 402])('à %i, une distance écrite à côté de son trait n’est pas à cheval sur un mur', (L) => {
+  const { r, changer } = monter({ editable: true, showObjectDims: true, selectedObjectId: null, onSelectObject: () => {} }, L);
+  const parts = roomParts(st().walls, st().rooms);
+  const fautes: string[] = [];
+  for (const o of st().objects) {
+    changer({ selectedObjectId: o.id });
+    for (const mot of r.findAll((n) => n.type === (EtiquetteDuPlan as unknown) && n.findAll((m) => m.type === G && m.props.testID === 'degagement').length > 0)) {
+      const g = mot.findAllByType(G).find((n) => n.props.testID === 'degagement')!;
+      const { ancre, boite: b } = mot.props;
+      // Sur son trait, il se lit même au ras d'un mur ; à côté, plus rien ne dit ce qu'il mesure.
+      if (Math.hypot(b.x + b.w / 2 - ancre.x, b.y + b.h / 2 - ancre.y) < 1) continue;
+      const { x, y, width: w, height: h } = g.findByType(Rect).props;
+      const { toMeters } = cadreDuMot(g);
+      const coins = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([px, py]) => toMeters({ x: px, y: py }) as Pt);
+      if (!parts.some((p) => coins.every((q) => pointInPolygon(q, p.surface!.pts)))) fautes.push(`${o.id} ${g.findByType(SvgText).props.children}`);
+    }
+  }
+  // Ils étaient vingt-huit. Restent ceux qu'une petite pièce encombrée ne sait pas loger.
+  expect(fautes.length).toBeLessThan(15);
+  expect(fautes.filter((f) => /lit140|canape|armoire/.test(f))).toEqual([]);
 });
 
 /** Les cotes du dehors d'une façade, et leur distance au nu du mur, sur la feuille. */

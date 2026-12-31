@@ -5876,8 +5876,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       Au-dessus du contour ; en dessous s'il n'y a pas la place. Et elle laisse
       la place aux poignées quand elles sont là : posée à vingt-six points, la
       rangée mordait sur la poignée du bord haut — deux cibles superposées.
+      À quarante-sept, la distance tient entre les deux, sur son trait.
     */
-    const { bx, by } = placeDesCommandes(p, { hw, hh }, rangeeW, showObjectDims ? 44 : 26, layout, marges);
+    const { bx, by } = placeDesCommandes(p, { hw, hh }, rangeeW, showObjectDims ? 47 : 26, layout, marges);
     return { hw, hh, bx, by, enPlus, commandes: { x: bx - DEMI_PASTILLE, y: by - DEMI_PASTILLE, w: rangeeW + 2 * DEMI_PASTILLE, h: 2 * DEMI_PASTILLE } };
   };
   /** Ce qui sépare le meuble des murs, en chiffres : à l'écart des poignées et des boutons (voir `geometry/degagements`). */
