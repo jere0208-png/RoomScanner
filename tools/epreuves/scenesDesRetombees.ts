@@ -21,11 +21,11 @@ type Hasard = ReturnType<typeof hasard>;
 export type Volume = 'murAMur' | 'murAMurRideaux' | 'debordant' | 'enAngle' | 'aMiMur' | 'poutre' | 'caissonnage';
 /** Rien à poser. `monte` : le mur va au plafond ; `pente` et `bas` : il ne bouge pas. */
 export type Sans =
-  | 'nu' | 'rideauAuPlafond' | 'voilageTendu' | 'cantonniere' | 'cantonniereRigide' | 'corniche' | 'climatiseur' | 'meubleHaut' | 'placardToit'
+  | 'nu' | 'rideauAuPlafond' | 'voilageTendu' | 'cantonniere' | 'cantonniereRigide' | 'bandeauMurAMur' | 'corniche' | 'climatiseur' | 'meubleHaut' | 'placardToit'
   | 'poutreEnTravers' | 'rampant' | 'petitRampant' | 'fauxPlafond';
 export const VOLUMES: Volume[] = ['murAMur', 'murAMurRideaux', 'debordant', 'enAngle', 'aMiMur', 'poutre', 'caissonnage'];
 export const SANS: Sans[] = [
-  'nu', 'rideauAuPlafond', 'voilageTendu', 'cantonniere', 'cantonniereRigide', 'corniche', 'climatiseur', 'meubleHaut', 'placardToit',
+  'nu', 'rideauAuPlafond', 'voilageTendu', 'cantonniere', 'cantonniereRigide', 'bandeauMurAMur', 'corniche', 'climatiseur', 'meubleHaut', 'placardToit',
   'poutreEnTravers', 'rampant', 'petitRampant', 'fauxPlafond',
 ];
 
@@ -102,11 +102,12 @@ export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): Sce
     case 'rideauAuPlafond': vitre(2.1); drap([u0 - 0.4, u0 + large + 0.4], H - h.entre(0, 0.04), h.entre(0.07, 0.16), h.entre(0.015, 0.035)); s.arret = auHasard(); break;
     // Un panneau japonais : du tissu, mais plat, d'un mur à l'autre.
     case 'voilageTendu': vitre(2.1); drap([0.03, L - 0.03], H - h.entre(0, 0.04), h.entre(0.07, 0.16), h.entre(0, 0.006)); s.arret = auHasard(); break;
-    case 'cantonniere': case 'cantonniereRigide': {
+    // Le bandeau va parfois d'un angle à l'autre : tissu une fois sur deux, planche sinon.
+    case 'cantonniere': case 'cantonniereRigide': case 'bandeauMurAMur': {
       const [bas, a, t] = [H - h.entre(0.18, 0.35), h.entre(0.1, 0.2), h.entre(0, 0.05)];
-      const [g, d] = [u0 - h.entre(0.05, 0.35), u0 + large + h.entre(0.05, 0.35)];
+      const [g, d] = famille === 'bandeauMurAMur' ? [0, L] : [u0 - h.entre(0.05, 0.35), u0 + large + h.entre(0.05, 0.35)];
       vitre(2.1);
-      if (famille === 'cantonniere') mur.tissus.push({ u: [g, d], v: [bas, H - t], w: a, pli: h.entre(0, 0.02), onde: h.entre(35, 55) });
+      if (famille === 'cantonniere' || (famille === 'bandeauMurAMur' && h.nu() < 0.5)) mur.tissus.push({ u: [g, d], v: [bas, H - t], w: a, pli: h.entre(0, 0.02), onde: h.entre(35, 55) });
       else {
         boite([g, d], [bas, H - t], [a - 0.018, a]);
         boite([g, d], [H - t - 0.018, H - t], [0, a]);

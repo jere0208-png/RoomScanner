@@ -39,8 +39,8 @@ export function deplierLeHaut(base64: string): PointDuHaut[] {
   return out;
 }
 
-/** Ce qu'on accepte de poser (m). Son dessous est au haut du mur de RoomPlan, qui s'y est arrêté. */
-export const RETOMBEE = { avanceMin: 0.06, avanceMax: 0.65, hautMin: 0.09, hautMax: 0.62, longMin: 0.75, ecartDuBas: 0.1 };
+/** Ce qu'on accepte de poser (m) ; sous `avanceSure`, le bord d'un bandeau rend les mêmes points qu'un vrai dessous. Son dessous est au haut du mur de RoomPlan, qui s'y est arrêté. */
+export const RETOMBEE = { avanceMin: 0.06, avanceSure: 0.11, avanceMax: 0.65, hautMin: 0.09, hautMax: 0.62, longMin: 0.75, ecartDuBas: 0.1 };
 /** RoomPlan a pu, à l'inverse, monter le mur jusqu'au plafond sans voir ce qui en descend. */
 const AU_PLAFOND = 0.08;
 /** Un pont de lit, un meuble au-dessus du réfrigérateur : aussi profond ET aussi haut, il ne va pas d'un angle à l'autre. */
@@ -50,11 +50,11 @@ const SEUL_MIN = 1.1;
 /** Un mur se monte de six centimètres à soixante-cinq : au-delà, c'est un mur bas ou une double hauteur. */
 const MONTE = { min: 0.06, max: 0.65 };
 /**
- * Un dessous qui ne va pas d'un angle à l'autre : ce qu'il rend de points auprès de
- * sa face, et combien il en faut. Au banc, les vrais font 4,1 et 97 au moins ; les
- * bords de cantonnière, 3 et 45 au milieu du tas, et jamais les deux ensemble.
+ * Ce que le dessous rend de points auprès de sa face, à surface égale, et combien il
+ * en faut. Au banc les vrais font 3,9 et 97 au moins ; les bords de cantonnière, 2 et
+ * 45 au milieu du tas. `deBout` : d'un angle à l'autre, des rideaux en cachent plus.
  */
-const PLEIN = { part: 3.8, points: 60 };
+const PLEIN = { part: 3.8, deBout: 3.6, points: 60 };
 const COL = 0.1;
 
 const mediane = (xs: number[]) => {
@@ -151,8 +151,8 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number): 
     PLEIN, OU CREUX COMME UNE CANTONNIÈRE. Un dessous de coffre se voit sur toute sa
     profondeur, et il est de niveau. Sous une cantonnière l'iPhone devine une surface
     entre son bas et le mur derrière elle : elle suit le regard et remonte vers le mur,
-    ou ne tient qu'au bord. D'un angle à l'autre, aucune cantonnière : des rideaux
-    peuvent alors cacher une part du dessous sans rien changer.
+    ou ne tient qu'au bord. Un bandeau va parfois d'un angle à l'autre, lui aussi : les
+    mêmes preuves, avec un peu plus de place aux rideaux qui cachent le fond du dessous.
   */
   const rangs = Math.max(1, Math.floor((avance - 0.02) / 0.03));
   const vus = new Set(plat.map((p) => Math.min(rangs - 1, Math.floor((p.w - 0.02) / 0.03)))).size;
@@ -178,10 +178,11 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number): 
   };
   if (plis > 0.014) return rien('plis');
   const deBout = (de === 0 || vide.slice(0, de).every(Boolean)) && (a === cols - 1 || vide.slice(a + 1).every(Boolean));
-  if (deBout ? vus < rangs * 0.45 || niveau < -0.15 : vus < rangs * 0.85 || plein < PLEIN.part || plat.length < PLEIN.points || niveau < -0.06 || niveau > 0.12 || mediane(plat.map((p) => p.w)) > avance * 0.68) return rien('creux');
+  if (vus < rangs * (deBout ? 0.6 : 0.85) || preuves.milieu > (deBout ? 0.8 : 0.68)) return rien('creux');
+  if (plein < (deBout ? PLEIN.deBout : PLEIN.part) || plat.length < PLEIN.points || niveau < -0.06 || niveau > 0.12) return rien('creux');
   const bas = fond.x;
   if (Math.abs(bas) > RETOMBEE.ecartDuBas && Math.abs(plafond) > AU_PLAFOND) return rien('decale');
-  if (plafond - bas < RETOMBEE.hautMin || avance < RETOMBEE.avanceMin) return rien('mince');
+  if (plafond - bas < RETOMBEE.hautMin || avance < RETOMBEE.avanceSure) return rien('mince');
   // Un placard, un meuble plus haut : la même face continue sous ce dessous.
   const plusBas = points.filter((p) => p.quoi === 0 && dedans(p) && Math.abs(p.w - pente * (p.u - mu) - avance) < 0.05 && p.v < bas - 0.08 && p.v > bas - 0.35);
   // Des rideaux pendus à l'aplomb de la face, eux, plissent.
