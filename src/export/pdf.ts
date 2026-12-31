@@ -7352,10 +7352,51 @@ function dessinerUneFace(
     .map((f) => ({ f, x: faceX(face, f.along) }))
     .sort((a, b) => a.x - b.x);
   const grappes = grappesDAppareils(poses, scale);
+  const trous = assignOpenings(walls, ctx.openings, solY).get(wall.id) ?? [];
+  /*
+    LE SIGLE CHERCHE SA PLACE — revue des exports : toujours à droite de son
+    symbole, « RJ » s'écrivait contre la prise voisine et « 20 A » en travers
+    du montant de la porte-fenêtre. À droite d'abord, puis à gauche, dessus,
+    dessous : la première qui ne touche ni un symbole, ni un sigle, ni le
+    bord d'une baie.
+  */
+  const placeDuSigle = new Map<(typeof grappes)[number], { x: number; y: number; align: 'left' | 'right' | 'center' }>();
+  {
+    const symboles = grappes.map((g) => ({ g, x0: px(g.cx) - g.demiLarg, x1: px(g.cx) + g.demiLarg, y0: py(g.cy) - 8, y1: py(g.cy) + 8 }));
+    const sigles: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    const baies = trous.map((t) => {
+      const [xa, xb] = [px(faceXofT(face, t.t0)), px(faceXofT(face, t.t1))];
+      return { x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: py(t.y0), y1: py(t.y1) };
+    });
+    for (const g of grappes) {
+      if (!g.etiquette) continue;
+      const cx = px(g.cx);
+      const cy = py(g.cy);
+      const l = largeurDuTexte(g.etiquette, 6.5, true);
+      const choix = [
+        { x: cx + g.demiLarg + 3, y: cy - 2.2, align: 'left' as const, x0: cx + g.demiLarg + 3 },
+        { x: cx - g.demiLarg - 3, y: cy - 2.2, align: 'right' as const, x0: cx - g.demiLarg - 3 - l },
+        { x: cx, y: cy + 10.5, align: 'center' as const, x0: cx - l / 2 },
+        { x: cx, y: cy - 15, align: 'center' as const, x0: cx - l / 2 },
+      ].map((c) => ({ ...c, b: { x0: c.x0 - 1, x1: c.x0 + l + 1, y0: c.y - 1, y1: c.y + 5.5 } }));
+      const libre = ({ b }: (typeof choix)[number]) =>
+        [...symboles.filter((o) => o.g !== g), ...sigles].every((o) => b.x0 >= o.x1 || b.x1 <= o.x0 || b.y0 >= o.y1 || b.y1 <= o.y0) &&
+        // Dans la baie ou dehors, jamais à cheval sur son bord.
+        baies.every(
+          (o) =>
+            b.x0 >= o.x1 || b.x1 <= o.x0 || b.y0 >= o.y1 || b.y1 <= o.y0 ||
+            (b.x0 >= o.x0 && b.x1 <= o.x1 && b.y0 >= o.y0 && b.y1 <= o.y1),
+        );
+      const c = choix.find(libre) ?? choix[0];
+      sigles.push(c.b);
+      occupees.push(c.b);
+      placeDuSigle.set(g, c);
+    }
+  }
   for (const g of grappes) {
     const cx = px(g.cx);
     const cy = py(g.cy);
-    occupees.push({ x0: cx - g.demiLarg - 3, x1: cx + g.demiLarg + 3 + (g.etiquette ? 22 : 0), y0: cy - 11, y1: cy + 11 });
+    occupees.push({ x0: cx - g.demiLarg - 3, x1: cx + g.demiLarg + 3, y0: cy - 11, y1: cy + 11 });
     occupees.push({ x0: px(0) - 40, x1: cx - g.demiLarg, y0: cy - 3, y1: cy + 3 });
   }
   const occuper = (cx: number, y: number, texte: string, taille: number) => {
@@ -7395,7 +7436,6 @@ function dessinerUneFace(
   */
 
   // ---------------------------------------------------- baies et retours
-  const trous = assignOpenings(walls, ctx.openings, solY).get(wall.id) ?? [];
   for (const t of trous) {
     const xa = faceXofT(face, t.t0);
     const xb = faceXofT(face, t.t1);
@@ -7689,9 +7729,8 @@ function dessinerUneFace(
     // Une grappe montre UN poste : le nombre est dans l'étiquette.
     const kindDessine = g.membres.length > 1 ? (postsOf(f.kind)[0] ?? f.kind) : f.kind;
     drawSymbol(d, assemblySymbol(kindDessine), cx, cy, 0.62, encreApp, 1);
-    if (g.etiquette) {
-      d.text(g.etiquette, cx + g.demiLarg + 3, cy - 2.2, 6.5, encreApp, { align: 'left', bold: true });
-    }
+    const sigle = placeDuSigle.get(g);
+    if (g.etiquette && sigle) d.text(g.etiquette, sigle.x, sigle.y, 6.5, encreApp, { align: sigle.align, bold: true });
   }
 
   /*
