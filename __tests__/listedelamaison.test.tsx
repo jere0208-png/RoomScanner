@@ -109,7 +109,8 @@ describe('la liste du matériel d’une maison à deux niveaux', () => {
       disjoncteurs: qte('Disjoncteur'),
       differentiels: qte('Interrupteur différentiel'),
       peignes: qte('Peigne'),
-    }).toEqual({ coffret: 1, disjoncteurs: 16, differentiels: 3, peignes: 3 });
+      // Seize, et celui de la VMC (tour 8).
+    }).toEqual({ coffret: 1, disjoncteurs: 17, differentiels: 3, peignes: 3 });
     // Conduits et conducteurs : article par article.
     const duTirage = buy.filter((r) => /^(icta|fil)-/.test(r.code ?? ''));
     expect(duTirage.map((r) => [r.code, r.quantity])).toEqual([
