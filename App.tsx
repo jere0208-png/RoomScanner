@@ -28,7 +28,7 @@ import { Scene } from './src/components/Scene';
 import { usePremieresFois } from './src/store/premieresFois';
 import { useUsage } from './src/store/usage';
 import { brouillonAuDepart, ecrirePlansMaintenant, useScanStore } from './src/store/scanStore';
-import { sansPerdreLeReleve } from './src/ui/releveInterrompu';
+import { quandLu, sansPerdreLeReleve } from './src/ui/releveInterrompu';
 import { rangerLeTravail } from './src/ui/miseDeCote';
 import { prendreLaDemande, suiteDuRaccourci } from './src/ui/raccourci';
 import { indexerLesPlans } from './src/ui/spotlight';
@@ -202,40 +202,49 @@ function Application() {
     const traiter = async () => {
       const demande = await prendreLaDemande();
       if (!vivant || !demande) return;
-      const st = useScanStore.getState();
+      const ici = useScanStore.getState();
       const suite = suiteDuRaccourci({
         demande,
-        screen: st.screen,
+        screen: ici.screen,
         // Des murs qu'on trace encore sont du travail, eux aussi.
-        dirty: st.dirty || (st.traceEnCours?.coins.length ?? 0) > 1,
+        dirty: ici.dirty || (ici.traceEnCours?.coins.length ?? 0) > 1,
       });
       if (suite.faire === 'scanner') {
-        if (st.screen !== 'home') st.setScreen('home');
-        st.setRaccourciEnAttente(true);
+        if (ici.screen !== 'home') ici.setScreen('home');
+        ici.setRaccourciEnAttente(true);
       } else if (suite.faire === 'ouvrir') {
-        const plan = st.saves.find((p) => p.id === suite.id);
-        // À la corbeille, il ne s'ouvre pas d'un toucher Spotlight (relevé
-        // « bug-fluidité ») : la bibliothèque le cache, on dit où il est.
+        const { id } = suite;
         /*
-          LA MÊME GARDE QUE LA BIBLIOTHÈQUE — agent « novice » : ouvert depuis
-          Spotlight, le plan laissait le filet réécrire le relevé interrompu
-          par-dessus, et ce qu'on tenait n'était pas rangé.
+          L'APP S'OUVRE POUR CE PLAN, et la bibliothèque n'est pas encore lue —
+          lecture « robustesse » : il était annoncé disparu, alors qu'il
+          arrivait un instant plus tard.
         */
-        if (plan && !plan.corbeille) {
-          const id = suite.id;
-          if (st.brouillon?.saveId === id) st.reprendreBrouillon();
-          else sansPerdreLeReleve(
-            () => {
-              useScanStore.getState().oublierBrouillon();
-              rangerLeTravail();
-              useScanStore.getState().openSave(id);
-            },
-            `Le plan « ${plan.name} »`,
-            'Ouvrir',
-          );
-        }
-        else if (plan) astuce('Ce plan est à la corbeille.', { icone: 'save' });
-        else astuce('Ce plan n’est plus sur ce téléphone.', { icone: 'save' });
+        quandLu(() => {
+          if (!vivant) return;
+          const st = useScanStore.getState();
+          const plan = st.saves.find((p) => p.id === id);
+          // À la corbeille, il ne s'ouvre pas d'un toucher Spotlight (relevé
+          // « bug-fluidité ») : la bibliothèque le cache, on dit où il est.
+          /*
+            LA MÊME GARDE QUE LA BIBLIOTHÈQUE — agent « novice » : ouvert depuis
+            Spotlight, le plan laissait le filet réécrire le relevé interrompu
+            par-dessus, et ce qu'on tenait n'était pas rangé.
+          */
+          if (plan && !plan.corbeille) {
+            if (st.brouillon?.saveId === id) st.reprendreBrouillon();
+            else sansPerdreLeReleve(
+              () => {
+                useScanStore.getState().oublierBrouillon();
+                rangerLeTravail();
+                useScanStore.getState().openSave(id);
+              },
+              `Le plan « ${plan.name} »`,
+              'Ouvrir',
+            );
+          }
+          else if (plan) astuce('Ce plan est à la corbeille.', { icone: 'save' });
+          else astuce('Ce plan n’est plus sur ce téléphone.', { icone: 'save' });
+        });
       } else if (suite.faire === 'dire') {
         astuce(suite.message, { icone: 'save' });
       }
