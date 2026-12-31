@@ -118,7 +118,7 @@ import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './Ceili
 import { CeilingIcon } from './CeilingIcon';
 import { CadreAViser, LigneAViser, SurLaFeuille } from './SurLaFeuille';
 import { degagementsDuPlafond } from './CeilingLayer';
-import { CadreDesMotsContext, CoteEcrite, CoucheDesCotes, EtiquetteDuPlan, SousLeMot, TourLuContext, valeurDuPilote, type CadreDesMots, type MotDeLaCouche } from './EtiquetteDuPlan';
+import { CadreDesMotsContext, CoteEcrite, CoucheDesCotes, EtiquetteDuPlan, MiseAuNet, SousLeMot, TourLuContext, valeurDuPilote, type CadreDesMots, type MotDeLaCouche } from './EtiquetteDuPlan';
 import { FixtureLayer, poseDeLUnite, rayonDAppareil, unitesDesAppareils } from './FixtureLayer';
 import { VignetteAppareil } from './VignetteAppareil';
 import { OndeePose, useNaissances } from './Vivant';
@@ -1608,6 +1608,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   };
   const [contres, setContres] = useState(() => nouveauxMots(view.zoom));
   const contresRef = useRef(contres);
+  const [motsAuNet] = useState(() => new MiseAuNet());
   const reduireLesMots = (zoom: number) => {
     for (const m of contresRef.current.valeurs) {
       const v = contreEncre(zoom, m.max);
@@ -1644,6 +1645,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
    * La toile se referme dans ce même rendu (son état est groupé avec eux).
    */
   const poserLeGeste = () => {
+    motsAuNet.lacher();
     const vueAvant = viewRef.current;
     const couche = nouvelleCouche(marqueMontee.current ? 0 : 0.001);
     glisseRef.current = couche;
@@ -2007,6 +2009,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         // Le recalage repart de zero a chaque prise (dans `snapshot`) : le
         // decalage se compte en petits pas, et un geste qui commence
         // n'herite pas du precedent.
+        motsAuNet.tenir();
         snapshot(e, g);
       },
       /*
@@ -5906,13 +5909,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         encre: (max) => (pleinCadre ? 1 : encreDuPlan(view.zoom, max)),
         contre: (max) => (pleinCadre ? null : contres.valeurs.find((x) => x.max === max)?.t ?? null),
         gen: contres.gen,
+        net: motsAuNet,
         centre,
         pas: view.zoom / zoomMots,
         tour: view.rot - rotMots,
         toPx: mMots.toPx,
         toMeters: mMots.toMeters,
       },
-    [vueDesMots, centre, mMots, zoomMots, rotMots, view.zoom, view.rot, pleinCadre, contres],
+    [vueDesMots, centre, mMots, zoomMots, rotMots, view.zoom, view.rot, pleinCadre, contres, motsAuNet],
   );
   /** Une cote loin de l'écran ne se monte pas : elle vient avec la toile qui l'entoure. */
   const pretDeLEcran = (p: { x: number; y: number }) => {

@@ -27,8 +27,9 @@ import { reduireLesAnimations } from '../ui/useReduceMotion';
  *   — la vue du dehors n'est JAMAIS animée : sa place suit React, dans le même
  *     rendu que le nouveau cadrage ;
  *   — celle du milieu ne porte que la contre-encre, qui ne dépend que du zoom
- *     et ne se remet jamais à zéro : elle n'a rien à rattraper au lâcher ;
- *   — celle du dedans glisse ou se fond. Elle renaît à chaque départ (`cle`) :
+ *     et ne se remet jamais à zéro : elle n'a rien à rattraper au lâcher. Son
+ *     repos (`pose`) est compté dans la MÊME matrice : voir `MiseAuNet` ;
+ *   — celle du dedans glisse ou se fond. Elles renaissent à chaque départ (`cle`) :
  *     sa première image est la bonne, avant même que le pilote s'en mêle.
  */
 
@@ -56,6 +57,60 @@ export interface CadreDesMots {
   contre: (max: number) => Animated.Value | null;
   /** Change avec `contre` : la vue qu'elle menait renaît sur la neuve. */
   gen: number;
+  net: MiseAuNet;
+}
+/** Combien de mots renaissent par image, et combien de temps on laisse au plan pour se poser (ms). */
+const MOTS_PAR_IMAGE = 6;
+const REPOS_DU_PLAN = DUREE_DU_MOT + 60;
+
+/**
+ * UN MOT AU REPOS N'EST NI AGRANDI NI RÉDUIT. Relevé du patron sur son iPhone
+ * (31/12/2026) : après un zoom, « Chambre » se lisait en pavés flous. Une vue
+ * l'agrandissait trois fois, la suivante le réduisait d'autant : le compte est
+ * juste, mais si l'écran aplatit la couche entre les deux, il range le mot dans
+ * une image trois fois trop petite, puis l'agrandit. Le navigateur, lui,
+ * redessine : aucun de nos bancs ne pouvait le voir.
+ *
+ * La vue menée au pilote porte donc sa contre-encre ET son repos dans une seule
+ * matrice, qui vaut 1. Le repos ne peut changer qu'en faisant renaître la vue :
+ * au lâcher, le mot garde l'ancien, à la bonne taille, et renaît quand le plan
+ * est posé, quelques-uns par image. Le lâcher ne coûte rien de plus, et un
+ * nouveau geste fait tout attendre.
+ */
+export class MiseAuNet {
+  private file = new Set<() => void>();
+  private minuteur: ReturnType<typeof setTimeout> | undefined;
+  private tenu = false;
+  /** Rend de quoi y renoncer. */
+  demander(renaitre: () => void): () => void {
+    this.file.add(renaitre);
+    this.dans(REPOS_DU_PLAN);
+    return () => {
+      this.file.delete(renaitre);
+      if (this.file.size === 0) clearTimeout(this.minuteur);
+    };
+  }
+  /** Les doigts sont sur le plan. */
+  tenir() {
+    this.tenu = true;
+    clearTimeout(this.minuteur);
+  }
+  lacher() {
+    this.tenu = false;
+    if (this.file.size) this.dans(REPOS_DU_PLAN);
+  }
+  private dans(ms: number) {
+    clearTimeout(this.minuteur);
+    if (!this.tenu) this.minuteur = setTimeout(this.pas, ms);
+  }
+  private pas = () => {
+    const lot = [...this.file].slice(0, MOTS_PAR_IMAGE);
+    for (const renaitre of lot) {
+      this.file.delete(renaitre);
+      renaitre();
+    }
+    if (this.file.size) this.dans(16);
+  };
 }
 export const CadreDesMotsContext = React.createContext<CadreDesMots | null>(null);
 /** Voir `tourLuDuPlan` : à part, pour ne réveiller les cotes que si le plan a vraiment tourné. */
@@ -178,6 +233,18 @@ const Etiquette = React.memo(function Etiquette({
   useLayoutEffect(() => {
     dernier.current = etat;
   });
+  /** Ce qui ramène la contre-encre à 1 au zoom posé. */
+  const pose = contre ? vue.zoom / encre : 1;
+  const [net, setNet] = useState(0);
+  const nee = useRef({ net, gen, cle: course.current.cle, pose });
+  if (nee.current.net !== net || nee.current.gen !== gen || nee.current.cle !== course.current.cle) {
+    // Il renaît à sa place : sa course est finie.
+    if (nee.current.net !== net) course.current = { ...POSEE, cle: course.current.cle };
+    nee.current = { net, gen, cle: course.current.cle, pose };
+  }
+  const reste = pose / nee.current.pose;
+  const aRefaire = !sort && Math.abs(reste - 1) > 0.002;
+  useEffect(() => (aRefaire ? cadre.net.demander(() => setNet((n) => n + 1)) : undefined), [aRefaire, vue, cadre.net]);
   const { cle, t, d } = course.current;
   useLayoutEffect(() => {
     if (!t) return;
@@ -242,12 +309,14 @@ const Etiquette = React.memo(function Etiquette({
           { translateX: q.x - rx },
           { translateY: q.y - ry },
           { rotate: `${incline}rad` },
-          { scale: contre ? vue.zoom / encre : 1 },
+          // 1 dès que le mot est au net.
+          { scale: reste },
         ],
       }}>
-      <Animated.View key={gen} style={[styles.plein, { width: 2 * rx, height: 2 * ry }, contre && { transform: [{ scale: contre }] }]}>
+      <Animated.View
+        key={`${gen}.${cle}.${net}`}
+        style={[styles.plein, { width: 2 * rx, height: 2 * ry }, contre && { transform: [{ scale: contre }, { scale: nee.current.pose }] }]}>
         <Animated.View
-          key={cle}
           style={[{ position: 'absolute', left: rx + ecart.x * encre - w / 2, top: ry + ecart.y * encre - h / 2, width: w, height: h }, dedans]}>
           {dessin}
         </Animated.View>

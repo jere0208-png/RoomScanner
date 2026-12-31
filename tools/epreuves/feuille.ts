@@ -84,3 +84,22 @@ export function encreDe(n: ReactTestInstance): number {
   const u = aLEcran(n, { x: 1, y: 0 });
   return Math.hypot(u.x - o.x, u.y - o.y);
 }
+
+/**
+ * CE QUE CHAQUE VUE AU-DESSUS D'UN MOT LUI FAIT, du papier à la couche du
+ * geste : son échelle, et l'échelle cumulée depuis la couche. Deux vues qui se
+ * compensent donnent un compte juste à la fin et une image perdue au milieu :
+ * le navigateur redessine et ne le montre pas, l'iPhone oui.
+ */
+export function etagesDuMot(svg: ReactTestInstance): { seule: number; cumulee: number }[] {
+  const seules: number[] = [];
+  for (let a = svg.parent; a; a = a.parent) {
+    if (a.type === (Animated.View as unknown) || (a.type === View && !rendueParUneAnimee(a))) {
+      const m = matriceDeLaVue(a.props.style);
+      seules.unshift(Math.hypot(m[0], m[1]));
+      if (a.props.testID === 'mots-du-plan') break;
+    }
+  }
+  let cumulee = 1;
+  return seules.map((seule) => ({ seule, cumulee: (cumulee *= seule) }));
+}
