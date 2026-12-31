@@ -247,6 +247,8 @@ export function autourDuMur(
   };
   for (const s of r.surfaces ?? []) {
     if (s.type === 'wall' || !s.transform) continue;
+    // Une porte étroite mène ailleurs : un volet ne va qu'à une fenêtre ou une porte-fenêtre.
+    if (s.type !== 'window' && s.length < 1.1) continue;
     const p = situer(s.transform, s.length, 0);
     if (Math.abs(p.w) < 0.35 && p.dw < 0.15) out.baies.push(p.u);
   }
@@ -277,14 +279,26 @@ export function estUnMeubleHaut({ coffre: c, plafond }: Pick<HautDeMur, 'coffre'
 
 const sansFace = ({ face: _, ...l }: Lu) => l;
 
+/** La hauteur du haut de ce mur : par son nom ; par sa place, quand la réunion des passages l'a renommé. `NaN` : introuvable. */
+function hautAuReleve(d: DessusDeMur, r: Pick<ScanResult, 'surfaces'>): number {
+  const murs = (r.surfaces ?? []).filter((s) => s.type === 'wall' && s.transform);
+  const [cx, cz, ux, uz] = d.place ?? [NaN, NaN, NaN, NaN];
+  const mur = murs.find((s) => s.id === d.id) ?? murs.find((s) => {
+    const t = s.transform!;
+    const [dx, dz] = [t[12] - cx, t[14] - cz];
+    return Math.abs(t[0] * ux + t[2] * uz) > 0.985 && Math.abs(dz * ux - dx * uz) < 0.25
+      && Math.abs(dx * ux + dz * uz) < d.longueur / 2;
+  });
+  return mur ? mur.transform![13] - mur.height / 2 + d.hauteur : NaN;
+}
+
 /** Les hauts de murs d'un relevé, lus ; leurs points ne vont pas plus loin. */
 export function avecLesHautsDesMurs(r: ScanResult): ScanResult {
   if (!r.dessusDesMurs) return r;
   const { dessusDesMurs, ...reste } = r;
   const hautsDesMurs = dessusDesMurs.map((d: DessusDeMur): HautDeMur => {
     const lu = sansFace(lireLeDessus(deplierLeHaut(d.points), d.longueur));
-    const mur = lu.coffre && r.surfaces?.find((s) => s.id === d.id);
-    if (mur?.transform && estUnMeubleHaut(lu, autourDuMur(d, mur.transform[13] + mur.height / 2, r))) {
+    if (lu.coffre && estUnMeubleHaut(lu, autourDuMur(d, hautAuReleve(d, r), r))) {
       lu.etat = 'plafond';
       lu.raison = 'meuble';
       delete lu.coffre;
