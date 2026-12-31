@@ -53,6 +53,8 @@ export type RaisonDuRetour =
   | 'rideau'
   /** Un panneau devant le mur : trop mince pour une gaine de cette largeur, ou son rail continue au-delà de lui. */
   | 'coulissant'
+  /** On voit le mur derrière son bord : une porte ouverte contre le mur, un tissu. */
+  | 'detache'
   /** Vu d'un seul endroit. */
   | 'unSeulEndroit'
   /** Le haut ou le bas n'a pas été vu. */
@@ -266,7 +268,7 @@ function lireLesFacades(devant: readonly CelluleDeMur[], L: number, H: number): 
       if (vues.length < 0.5 * la.length || vues.filter((cs) => cs.some((c) => c.w > milieu)).length < 0.5 * vues.length) return 0;
       return part(la.flat()) - part(par.slice(p.i + 2, p.f - 1).flat());
     }));
-    if (rail < 0.16) continue;
+    if (rail < 0.22) continue;
     const [p, q] = [suite[0], suite[suite.length - 1]];
     out.push({ de: p.i * COL < 0.09 ? 0 : p.i * COL, a: (q.f + 1) * COL > L - 0.09 ? L : (q.f + 1) * COL, avance: devantW, decalage: devantW - derriereW, panneaux: suite.length });
   }
@@ -475,6 +477,19 @@ function* lireParEtapes(brutes: readonly CelluleDeMur[], L: number, H: number): 
       if (avance > 0 && avance < 0.22 && large > 0.5) {
         const pend = large > 1 && !auCoin0 && !auCoin1;
         if (pend || plisQuiTombent(sien.filter((c) => c.u > de + 0.04 && c.u < a - 0.04), de, a)) { douter(r, 'rideau'); continue; }
+      }
+      /*
+        PARTI D'UN ANGLE, SON BORD LIBRE LE JUGE. Une plaque s'arrête sur une arête
+        droite, et cache le mur ; un rideau s'arrête sur un pli, une porte ouverte
+        laisse voir le mur derrière elle.
+      */
+      if (avance > 0 && avance < 0.22 && auCoin0 !== auCoin1) {
+        const [u, sens, cs] = auCoin0 ? [a, -1, jd.cs] as const : [de, 1, jg.cs] as const;
+        const mu = pese(cs) >= 8 ? moyenne(cs.map((c) => ({ x: c.u, n: c.n }))) : NaN;
+        if (Math.sqrt(moyenne(cs.map((c) => ({ x: (c.u - mu) ** 2, n: c.n })))) > 0.016) { douter(r, 'rideau'); continue; }
+        const ombre = devant.filter((c) => (c.u - u) * sens > 0.025 && (c.u - u) * sens < 0.025 + avance);
+        const derriere = ombre.filter((c) => c.w > -0.05 && c.w < avance - 0.035);
+        if (pese(derriere) > 0.02 * pese(ombre.filter((c) => Math.abs(c.w - avance) < 0.03))) { douter(r, 'detache'); continue; }
       }
       /*
         UN PANNEAU N'EST PAS UNE GAINE. Rien de ce qui se coffre au milieu d'un mur
