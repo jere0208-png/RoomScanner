@@ -4562,7 +4562,7 @@ export function buildScene(
         `PorteSens:${sens}`,
         ...(cle !== 'porte' && cle !== 'double' ? [`PorteModele:${cle}`] : []),
         ...(glisse(p.seg) ? [`PorteGlisse:${ouvertureGlissee(versT)}`, ...(deuxVantaux ? [`PorteGlisse2:${ouvertureGlissee(versT === 1 ? -1 : 1)}`] : [])] : []),
-        ...(p.seg.placard ? [`PortePanneaux:${panneauxDe(p.seg)}`, ...(p.seg.miroir ? ['PorteMiroir:1'] : [])] : []),
+        ...(p.seg.placard ? [`PortePanneaux:${panneauxDe(p.seg)}`, ...(p.seg.miroir ? ['PorteMiroir:1'] : []), ...(p.seg.battant ? ['PorteBattant:1'] : [])] : []),
         ...(deuxVantaux ? ['PorteVantaux:2', ...(bat(p.seg) ? [`PorteAngle2:${angleLibre(gond === 1 ? -1 : 1)}`] : [])] : []),
       ],
       // La teinte choisie pour cette porte (voir `teintesPortes`).

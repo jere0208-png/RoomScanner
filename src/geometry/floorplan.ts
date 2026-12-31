@@ -2,7 +2,7 @@ import type { OrthoDeFace } from './habillage';
 import type { ModeleOuverture } from './modelesOuvertures';
 import type { NatureMur } from './natureMurs';
 import type { ObjectData, SurfaceData, SurfaceTexture } from 'react-native-room-scan';
-import { estRond, glisse } from './modelesOuvertures';
+import { estRond, glisse, placardBattant } from './modelesOuvertures';
 
 /** Épaisseur d'un mur dont personne n'a dit l'épaisseur (m). */
 export const WALL_T = 0.14;
@@ -110,6 +110,8 @@ export interface WallSeg {
   panneaux?: number;
   /** Un de ses panneaux est un miroir. Jamais deviné : on le demande. */
   miroir?: boolean;
+  /** Ses portes BATTENT au lieu de coulisser. Jamais deviné non plus. */
+  battant?: boolean;
   /** CHOISIE À LA MAIN : aucune déduction n'y retouche. */
   choisie?: boolean;
   /**
@@ -6661,7 +6663,7 @@ export function normaleVersLaPiece(
 
 /** Le côté du mur où court une porte coulissante : sa pièce, ou l'autre si elle est retournée. */
 export function coteDuPanneau(o: WallSeg, parts: readonly RoomPart[]): Pt | null {
-  if (!glisse(o)) return null;
+  if (!glisse(o) && !placardBattant(o)) return null;
   const n = normaleVersLaPiece(o, parts);
   return n && o.versExterieur ? { x: -n.x, z: -n.z } : n;
 }

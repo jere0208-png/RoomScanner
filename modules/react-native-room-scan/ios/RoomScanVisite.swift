@@ -546,6 +546,18 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     _output.color.rgb = min(_output.color.rgb, _surface.diffuse.rgb * 1.15 + _surface.emission.rgb);
     """
 
+  /*
+    UNE PORTE BLANCHE EST BLANCHE COMME LA PLINTHE. Son jour est déjà dans sa
+    teinte (`jourDesSommets`), comme celui des murs ; les lampes fixes, faibles
+    sur une face debout, la grisaient une seconde fois. Elles n'y gardent qu'un
+    tiers de leur poids : assez pour le relief d'un cadre, sans jamais
+    dépasser la teinte.
+  */
+  private static let nuanceurMenuiserie = """
+    #pragma body
+    _output.color.rgb = min(mix(_surface.diffuse.rgb, _output.color.rgb, 0.35), _surface.diffuse.rgb);
+    """
+
   /// Le parquet et le carrelage, dessinés une fois par matière et par teinte.
   /// UN CACHE QUI REND LA MÉMOIRE — relevé « bug-3d » : le dictionnaire
   /// gardait chaque teinte essayée au nuancier, sans fin. Comme `imagesLues` :
@@ -1815,7 +1827,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     // Le plafond de couleur : les matières pleines, ni verre, ni lumière,
     // ni ombre, ni métal (un chrome vit de ses reflets).
-    if [0, 1, 2, 4, 7].contains(code) && metal < 0.5 {
+    if code == 8 {
+      m.shaderModifiers = [.fragment: Self.nuanceurMenuiserie]
+    } else if [0, 1, 2, 4, 7].contains(code) && metal < 0.5 {
       m.shaderModifiers = [.fragment: code == 2 ? Self.nuanceurTissu : Self.nuanceurPlafondDesMeubles]
     }
     return m

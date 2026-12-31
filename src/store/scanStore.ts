@@ -837,6 +837,50 @@ function nommerLesPlacards(
   });
 }
 
+/** Sans rangement vu dedans, un dressing ne dépasse pas cela ; en dessous de deux mètres carrés, on n'y entre pas (m²). */
+const DRESSING_VIDE_AU_PLUS = 8;
+const DRESSING_RANGE_AU_PLUS = 12;
+const DRESSING_AU_MOINS = 2;
+
+/**
+ * LE DRESSING, AU LIEU DE « PIÈCE 2 » — une pièce qui ne s'ouvre que par une
+ * façade de placard ou une porte à deux vantaux, vers une autre pièce relevée,
+ * sans fenêtre, avec rien d'autre que du rangement. Vide, elle doit être petite.
+ * Même prudence que `nommerLEntree` : au moindre indice contraire, le numéro reste.
+ */
+function nommerLeDressing(
+  names: string[],
+  kinds: (RoomKind | null)[],
+  shapes: { outline: Pt[]; wallIds: string[]; area: number }[],
+  categoriesDe: (i: number) => string[],
+  walls: WallSeg[],
+  openings: WallSeg[],
+): string[] {
+  if (shapes.length < 2) return names;
+  const auBord = (o: WallSeg, c: Pt[]) => {
+    const m = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
+    return c.some((q, k) => pointOnSeg(m, q, c[(k + 1) % c.length]).dist < WALL_T / 2 + 0.15);
+  };
+  const pris = [...names];
+  names.forEach((nom, i) => {
+    const sh = shapes[i];
+    if (kinds[i] || !sh || nom !== `Pièce ${i + 1}` || sh.outline.length < 3) return;
+    if (sh.area < DRESSING_AU_MOINS || shapes.every((s) => s.area <= sh.area)) return;
+    const dedans = categoriesDe(i);
+    if (!dedans.every((c) => /storage|cabinet|wardrobe|shelf/i.test(c))) return;
+    if (sh.area > (dedans.length > 0 ? DRESSING_RANGE_AU_PLUS : DRESSING_VIDE_AU_PLUS)) return;
+    const siennes = openings.filter((o) => auBord(o, sh.outline));
+    if (siennes.length !== 1) return;
+    const [porte] = siennes;
+    if (porte.type !== 'door' || porte.garage || !(porte.placard || aDeuxVantaux(porte))) return;
+    if (!shapes.some((s, k) => k !== i && s.outline.length >= 3 && auBord(porte, s.outline))) return;
+    let n = 1;
+    while (pris.includes(n === 1 ? 'Dressing' : `Dressing ${n}`)) n++;
+    pris[i] = n === 1 ? 'Dressing' : `Dressing ${n}`;
+  });
+  return pris;
+}
+
 /** Une entrée plus grande que cela est une pièce de vie dont on n'a pas vu les meubles (m²). */
 const ENTREE_AU_PLUS = 12;
 
@@ -4251,8 +4295,8 @@ export interface ScanState {
   toggleDetecteurOuverture: (id: string) => void;
   /** La teinte d'une porte (« #RRGGBB »), ou `null` pour le blanc d'office. */
   setTeintePorte: (id: string, hex: string | null) => void;
-  /** Les panneaux d'une façade de placard : leur nombre (`undefined`, celui de sa largeur), un miroir ou non. */
-  setFacadeDePlacard: (id: string, facade: { panneaux?: number; miroir?: boolean }) => void;
+  /** Les panneaux d'une façade de placard : leur nombre (`undefined`, celui de sa largeur), un miroir ou non, et s'ils battent. */
+  setFacadeDePlacard: (id: string, facade: { panneaux?: number; miroir?: boolean; battant?: boolean }) => void;
   removeOpening: (id: string) => void;
   /**
    * La même menuiserie, une place plus loin sur son mur : à côté d'elle,
@@ -5646,7 +5690,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     */
     const prisAilleurs = get().rooms.map((r) => r.name ?? '').filter(Boolean);
     // La niche fermée par une façade de placard, comme au premier scan.
-    const devines = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+    const niches = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+    const devines = nommerLeDressing(niches, kinds, shapes, categoriesDe, walls, openings);
     const noms = devines.reduce<string[]>((acc, nom) => {
       acc.push(nom ? nomDePieceLibre(nom, [...prisAilleurs, ...acc]) || nom : nom);
       return acc;
@@ -10724,7 +10769,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       );
       openings = lesPortesDeGarage(openings, nommerLesGarages(kinds, contours, categoriesDe, openings, walls));
       // La niche fermée par une façade de placard, comme au premier scan.
-      const devines = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+      const niches = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
+      const devines = nommerLeDressing(niches, kinds, shapes, categoriesDe, walls, openings);
       const auto = n === NIVEAU_RDC ? nommerLEntree(devines, kinds, shapes, categoriesDe, walls, openings) : devines;
       // Les noms donnés à la main survivent au second passage : on rattache
       // chaque pièce neuve à l'ancienne dont le cartouche tombe dedans.
@@ -11311,8 +11357,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       );
       /* Chaque mur, photographié et redressé pendant le scan. */
       const photosAuto = photosDesMurs(r.photosMurs ?? [], surfaces, walls);
+      const niches = nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings);
       const names = nommerLEntree(
-        nommerLesPlacards(nameRooms(kinds, shapes.map((s) => s.outline)), kinds, shapes, walls, openings),
+        nommerLeDressing(niches, kinds, shapes, categoriesDe, walls, openings),
         kinds,
         shapes,
         categoriesDe,
@@ -12953,6 +13000,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 placard: undefined,
                 panneaux: undefined,
                 miroir: undefined,
+                battant: undefined,
                 // Un vantail ne dépasse pas un mètre (voir `portesDoubles`).
                 vantaux: type === 'door' && segLength(x) > 1.05 ? (2 as const) : undefined,
                 choisie: true,

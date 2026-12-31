@@ -5099,7 +5099,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               ? c.amber
               : c.sky
             : c.inkFaint;
-          const choisie = o.id === selectedOpeningId;
+          // Hors de l'édition, plus rien n'est choisi : le bleu restait après « Terminer ».
+          const choisie = editable && o.id === selectedOpeningId;
           const coulissants = baie ? traitsCoulissants(o, baie, coteDuPanneau(o, [...partOf.values()])) : null;
           /*
             OÙ S'OUVRE LE VANTAIL : vers la pièce, jamais vers le mur.

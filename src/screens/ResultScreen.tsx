@@ -496,6 +496,8 @@ export function libelleDeMesure(valeur: string, libelle: string): string {
   return `${v} ${l}`;
 }
 
+/** « 2 panneaux », « 4 portes » : le mot suit la façade. */
+const motDesPanneaux = (o: WallSeg) => `${panneauxDe(o)} ${o.battant ? 'porte' : 'panneau'}${panneauxDe(o) > 1 ? (o.battant ? 's' : 'x') : ''}`;
 const enMinuscule = (mot: string) => mot.charAt(0).toLowerCase() + mot.slice(1);
 /** Dans la carte de fin de scan : l'air autour du plan, et la place de la bascule 2D/3D dessous. */
 const MARGES_DE_FIN = { haut: 14, bas: 66 };
@@ -7615,8 +7617,8 @@ export function ResultScreen() {
               ...(selectedOpening.placard
                 ? [
                     {
-                      label: `Changer le nombre de panneaux : ${panneauxDe(selectedOpening)}`,
-                      mot: `${panneauxDe(selectedOpening)} panneaux`,
+                      label: `Changer le nombre de ${selectedOpening.battant ? 'portes' : 'panneaux'} : ${panneauxDe(selectedOpening)}`,
+                      mot: motDesPanneaux(selectedOpening),
                       icone: ICONE_PANNEAUX,
                       sansMot: true,
                       ghost: true,
@@ -7635,6 +7637,18 @@ export function ResultScreen() {
                         useScanStore.getState().setFacadeDePlacard(selectedOpening.id, { miroir: selectedOpening.miroir ? undefined : true });
                         haptic('leger');
                         astuce(selectedOpening.miroir ? 'Panneaux pleins' : 'Un panneau en miroir', { icone: 'ouvertures' });
+                      },
+                    },
+                    {
+                      // Le même mot, le même geste que pour une double porte.
+                      label: selectedOpening.battant ? 'Des panneaux qui coulissent' : 'Des portes qui battent',
+                      mot: 'Coulisse',
+                      icone: ICONE_COULISSE,
+                      sansMot: true,
+                      ghost: !!selectedOpening.battant,
+                      onPress: () => {
+                        useScanStore.getState().setFacadeDePlacard(selectedOpening.id, { battant: selectedOpening.battant ? undefined : true, panneaux: undefined });
+                        haptic('leger');
                       },
                     },
                   ]

@@ -50,8 +50,8 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
     const t = lampe ? [0.92, 0.91, 0.88] : [0, 1, 2, 4].includes(c) && me < 0.5 ? teinteReelle([R, V, B], 0.84) : [R, V, B];
     const mat = new THREE.MeshStandardMaterial({ ...(c === 1 ? { map: bois(t) } : { color: new THREE.Color().setRGB(...t, S) }), vertexColors: true, roughness: lampe ? 0.55 : Math.max(0.2, ru), metalness: me * 0.6, side: c === 4 || c === 3 ? THREE.DoubleSide : THREE.FrontSide, ...(c === 3 ? { transparent: true, opacity: 0.3, depthWrite: false } : {}) });
     // L'environnement à 0,2, puis le plafond de couleur (voir `nuanceurPlafondDesMeubles`).
-    mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = ${me < 0.5 ? 'min(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * 1.15)' : 'outgoingLight + diffuseColor.rgb * 0.5'}${c === 7 ? ' + diffuseColor.rgb * 0.22' : ''};\n#include <opaque_fragment>`); };
-    mat.customProgramCacheKey = () => `${me < 0.5}${c === 7}`; pose(geom, mat, c === 3 ? 6 : 0); }
+    mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = ${c === 8 ? 'min(mix(diffuseColor.rgb, outgoingLight + diffuseColor.rgb * 0.16, 0.35), diffuseColor.rgb)' : me < 0.5 ? 'min(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * 1.15)' : 'outgoingLight + diffuseColor.rgb * 0.5'}${c === 7 ? ' + diffuseColor.rgb * 0.22' : ''};\n#include <opaque_fragment>`); };
+    mat.customProgramCacheKey = () => `${me < 0.5}${c === 7}${c === 8}`; pose(geom, mat, c === 3 ? 6 : 0); }
   if (p.aretes && p.aretes.length) { const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(p.aretes, 3)); const l = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: new THREE.Color().setRGB(0.33, 0.31, 0.29, S), transparent: true, opacity: jour ? 0.2 : 0.42, depthWrite: false })); l.renderOrder = 3; g.add(l); }
 }
 /** Les trois plus grandes baies dont le jour tombe sur ce sol (voir `baiesDuSol`, Swift). */
