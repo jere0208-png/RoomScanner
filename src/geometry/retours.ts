@@ -242,7 +242,8 @@ function* lireParEtapes(brutes: readonly CelluleDeMur[], L: number, H: number): 
     const r: RetourLu = { type: 'refend', de, a, avance };
     if (avance > 0.68) douter(r, 'incomplet');
     else if (seReferme(gauche, droite) || Math.max(...bouts) - Math.min(...bouts) > 0.12 || pese(nez) < 8 || !etendue(nez, 1).auPlafond) douter(r, 'irregulier');
-    else if (!deuxEndroits([...gauche, ...droite])) douter(r, 'unSeulEndroit');
+    // Ses deux joues se tournent le dos : qui les a vues toutes les deux est passé d'un côté, puis de l'autre.
+    else if ((!gauche.length || !droite.length) && !deuxEndroits([...gauche, ...droite])) douter(r, 'unSeulEndroit');
     else trouves.push(r);
   };
   const gauches = flanc(3);
