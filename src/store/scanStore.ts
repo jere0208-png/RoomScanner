@@ -5882,10 +5882,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       niveauCourant: n,
       etageEnCours: null,
       /*
-        L'ÉTAGE A SA FENÊTRE DE FIN DE SCAN — revue « Nadia » : le
-        rez-de-chaussée proposait ses meubles et l'électricité aux normes,
-        l'étage rien. Pour une pièce posée à côté, on ne demande rien : elle
-        n'est pas encore à sa place.
+        L'ÉTAGE FINIT COMME LE REZ-DE-CHAUSSÉE — revue « Nadia » : celui-ci
+        recevait l'électricité aux normes, l'étage rien. Pour une pièce posée
+        à côté, on ne pose rien : elle n'est pas encore à sa place.
       */
       ...(aCote ? {} : { arrivage: { meubles: objects.length } }),
       processing: false,
@@ -11640,8 +11639,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(walls.some((w) => !!w.color) ? { showTextures: true } : {}),
         screen: 'result',
         /*
-          Le popup de fin de scan demandera quoi intégrer — même sans
-          meuble : l'électricité aux normes se propose sur tout relevé.
+          À « Continuer », le mode Électricité pose l'implantation aux normes
+          — même sans meuble (voir `integrerLeScan`, dans `ResultScreen`).
         */
         arrivage: { meubles: objects.length },
         /*

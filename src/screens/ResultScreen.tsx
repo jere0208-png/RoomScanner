@@ -87,7 +87,6 @@ import { calerDansLaNiche, sAdosse } from '../geometry/niche';
 import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
-import { ChoixScan } from '../components/ChoixScan';
 import { RoomBar } from '../components/RoomBar';
 import { AnimationDeMesure } from '../components/AnimationDeMesure';
 import { StripBar } from '../components/StripBar';
@@ -497,6 +496,20 @@ export function libelleDeMesure(valeur: string, libelle: string): string {
     .replace(/\bhab\./g, 'habitables')
     .replace(/élec\./g, 'points électriques');
   return `${v} ${l}`;
+}
+
+/**
+ * FAIT UNE CHOSE EN PARAISSANT, et ne montre rien. Un composant et non un effet
+ * de l'écran : le geste a besoin du plan calculé, et l'écran d'un plan vide
+ * rend la main avant (un effet placé après ces retours casserait l'ordre des hooks).
+ */
+function DesLArrivee({ faire }: { faire: () => void }) {
+  useEffect(() => {
+    faire();
+    // Une fois, à l'arrivée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
 }
 
 /** « 2 panneaux », « 4 portes » : le mot suit la façade. */
@@ -4996,18 +5009,17 @@ export function ResultScreen() {
    * s'utilise pas deux fois.
    */
   /**
-   * LE CHOIX DE FIN DE SCAN — « on coche nos choix et on valide ».
-   *
-   * Les meubles sont déjà dans le plan (RoomPlan les a DÉTECTÉS) : les
-   * décocher les retire. L'électricité, elle, est PROPOSÉE : cocher pose
-   * l'implantation NF C 15-100, et un bandeau en dit le compte. Pas de
-   * troisième fenêtre entre « Terminer » et le plan ; ce qui manque se lit
-   * sur la pastille du contrôle, et le détail reste à « Normes auto ».
+   * LA FIN DU SCAN EN MODE ÉLECTRICITÉ, SANS RIEN DEMANDER — demande du
+   * patron : « les questions restent des éléments intempestifs et néfastes
+   * pour l'expérience utilisateur ». La fenêtre « Ce que le scan a trouvé »
+   * arrivait toute cochée : l'app fait ce que faisait « C'est bon ». Les
+   * meubles, DÉTECTÉS, sont déjà au plan ; l'implantation NF C 15-100 se
+   * pose, un message en dit le compte et la retire d'un appui. « Normes
+   * auto », dans le menu du plan, la repose.
    */
-  const validerArrivage = (choix: { meubles: boolean; elec: boolean }) => {
+  const integrerLeScan = () => {
     useScanStore.getState().oublierArrivage();
-    if (!choix.meubles) useScanStore.getState().retirerMeubles();
-    if (choix.elec) poserNormes({ arrivee: true });
+    poserNormes({ arrivee: true });
   };
 
   const poserNormes = (o?: { arrivee?: boolean }) => {
@@ -5070,6 +5082,8 @@ export function ResultScreen() {
         ),
     );
     if (pose.conforme && suite.poses.length === 0) {
+      // Personne n'a rien demandé : pas de fenêtre pour dire qu'il n'y a rien à faire.
+      if (o?.arrivee) return;
       alerte(
         'Tout est aux normes',
         [
@@ -5085,14 +5099,23 @@ export function ResultScreen() {
     useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens]);
     const total = lesFixtures.length + leCeiling.length;
     if (total === 0) {
+      // Un étage qui vient d'être relevé n'a pas encore de point à relier.
+      if (o?.arrivee) return;
       // Rien de posé, des points reliés à leur interrupteur : on le dit tel quel.
       alerte('Points lumineux reliés', pose.rapport.join(SAUT) || 'Chaque point lumineux a maintenant sa commande.');
       return;
     }
-    // À la fin d'un scan, on vient de cocher la ligne : un mot suffit. Ce qui
-    // manque encore se lit sur la pastille du contrôle.
+    /*
+      À la fin d'un scan, un mot suffit ; ce qui manque encore se lit sur la
+      pastille du contrôle. « Annuler » est DANS le message : le plan s'ouvre
+      en lecture, où les flèches de retour ne sont pas à l'écran.
+    */
     if (o?.arrivee) {
-      astuce(`${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}. Tout se déplace.`, { icone: 'elec' });
+      astuce(`${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}. Tout se déplace.`, {
+        icone: 'elec',
+        famille: 'historique',
+        action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+      });
       return;
     }
     // « Poser PC 110 » × 4 se dit une fois, avec son compte.
@@ -8774,17 +8797,8 @@ export function ResultScreen() {
         }}
       />
 
-      {/* ---------- Le choix de fin de scan ---------- */}
-      <ChoixScan
-        // Le choix attend « Continuer avec ce plan ».
-        visible={!!arrivage && !nu && !rienACocher}
-        meubles={arrivage?.meubles ?? 0}
-        elec={modeElec}
-        onValider={validerArrivage}
-        // Fermer sans valider : les meubles restent (ils sont déjà là),
-        // rien ne se pose — et la question ne reviendra pas.
-        onClose={() => useScanStore.getState().oublierArrivage()}
-      />
+      {/* ---------- Ce que le scan a trouvé : attend « Continuer avec ce plan » ---------- */}
+      {!!arrivage && !nu && !rienACocher && <DesLArrivee faire={integrerLeScan} />}
 
       {/*
         LE BANDEAU DU RECALAGE.
