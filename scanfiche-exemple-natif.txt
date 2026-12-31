@@ -1,0 +1,399 @@
+1798740387.2710 assemblage
+1798740390.2730 releve
+1798740390.3630 etat voile=pose
+1798740390.3640 etat vue=2d
+1798740390.3640 etat enFin=true
+1798740390.3640 etat explorant=false
+1798740390.3640 etat passage=null
+1798740390.3640 etat maquette=false
+1798740390.3640 etat choix=rien
+1798740390.3640 etat fiche=false
+1798740390.3680 js 97
+1798740390.4580 js 90
+1798740390.4580 vu voile=pose
+1798740390.4580 vu vue=2d
+1798740390.4580 vu enFin=true
+1798740390.4580 vu explorant=false
+1798740390.4580 vu passage=null
+1798740390.4580 vu maquette=false
+1798740390.4580 vu choix=rien
+1798740390.4580 vu fiche=false
+1798740390.6415 cibles
+1798740390.6417 cible 201 94 Votre plan est prêt
+1798740390.6418 cible 201 123 5 pièces · 48,00 m² · plafond à 2,50 m
+1798740390.6420 cible 193 342 Autour du meuble Tapis
+1798740390.6420 cible 80 303 Autour du meuble Réfrigérateur
+1798740390.6421 cible 110 302 Autour du meuble Rangement
+1798740390.6421 cible 140 302 Autour du meuble Plaque de cuisson
+1798740390.6421 cible 160 302 Autour du meuble Four
+1798740390.6422 cible 111 362 Autour du meuble Table
+1798740390.6422 cible 96 339 Autour du meuble Chaise
+1798740390.6422 cible 126 339 Autour du meuble Chaise
+1798740390.6423 cible 96 385 Autour du meuble Chaise
+1798740390.6423 cible 126 385 Autour du meuble Chaise
+1798740390.6423 cible 217 342 Autour du meuble Canapé
+1798740390.6424 cible 183 342 Autour du meuble Table
+1798740390.6424 cible 193 390 Autour du meuble Chaise
+1798740390.6424 cible 78 420 Autour du meuble Plante
+1798740390.6424 cible 301 352 Autour du meuble Lit
+1798740390.6425 cible 328 319 Autour du meuble Rangement
+1798740390.6425 cible 328 385 Autour du meuble Rangement
+1798740390.6425 cible 246 317 Autour du meuble Rangement
+1798740390.6426 cible 319 430 Autour du meuble Baignoire
+1798740390.6426 cible 273 423 Autour du meuble Évier
+1798740390.6426 cible 316 480 Autour du meuble WC
+1798740390.6427 cible 278 482 Autour du meuble Lave-linge
+1798740390.6427 cible 78 462 Autour du meuble Table
+1798740390.6427 cible 99 462 Autour du meuble Chaise
+1798740390.6428 cible 126 439 Autour du meuble Rangement
+1798740390.6428 cible 222 477 Autour du meuble Plante
+1798740390.6435 cible 58 649 2D
+1798740390.6435 cible 58 649 2D
+1798740390.6435 cible 101 649 3D
+1798740390.6436 cible 101 649 3D
+1798740390.6436 cible 201 735 Continuer avec ce plan
+1798740390.6436 cible 201 735 Continuer avec ce plan
+1798740390.6436 cible 201 800 Refaire le scan
+1798740390.6437 cible 201 800 Refaire le scan
+1798740390.6437 cibles finies
+1798740390.6487 principal 174
+1798740390.9323 cibles
+1798740390.9325 cible 201 90 Votre plan est prêt
+1798740390.9325 cible 201 119 5 pièces · 48,00 m² · plafond à 2,50 m
+1798740390.9327 cible 193 341 Autour du meuble Tapis
+1798740390.9327 cible 79 301 Autour du meuble Réfrigérateur
+1798740390.9328 cible 109 300 Autour du meuble Rangement
+1798740390.9328 cible 139 300 Autour du meuble Plaque de cuisson
+1798740390.9328 cible 160 300 Autour du meuble Four
+1798740390.9329 cible 110 361 Autour du meuble Table
+1798740390.9329 cible 95 337 Autour du meuble Chaise
+1798740390.9329 cible 125 337 Autour du meuble Chaise
+1798740390.9330 cible 95 385 Autour du meuble Chaise
+1798740390.9330 cible 125 385 Autour du meuble Chaise
+1798740390.9330 cible 218 341 Autour du meuble Canapé
+1798740390.9331 cible 182 341 Autour du meuble Table
+1798740390.9331 cible 193 390 Autour du meuble Chaise
+1798740390.9331 cible 76 420 Autour du meuble Plante
+1798740390.9332 cible 302 351 Autour du meuble Lit
+1798740390.9332 cible 330 318 Autour du meuble Rangement
+1798740390.9332 cible 330 384 Autour du meuble Rangement
+1798740390.9333 cible 247 316 Autour du meuble Rangement
+1798740390.9333 cible 321 430 Autour du meuble Baignoire
+1798740390.9333 cible 274 423 Autour du meuble Évier
+1798740390.9333 cible 317 481 Autour du meuble WC
+1798740390.9334 cible 279 483 Autour du meuble Lave-linge
+1798740390.9334 cible 76 462 Autour du meuble Table
+1798740390.9334 cible 98 462 Autour du meuble Chaise
+1798740390.9335 cible 125 439 Autour du meuble Rangement
+1798740390.9335 cible 222 478 Autour du meuble Plante
+1798740390.9340 cible 56 652 2D
+1798740390.9340 cible 56 652 2D
+1798740390.9340 cible 100 652 3D
+1798740390.9340 cible 100 652 3D
+1798740390.9341 cible 201 739 Continuer avec ce plan
+1798740390.9341 cible 201 739 Continuer avec ce plan
+1798740390.9341 cible 201 805 Refaire le scan
+1798740390.9341 cible 201 805 Refaire le scan
+1798740390.9341 cibles finies
+1798740391.0820 calcul buildScene 16
+1798740391.1040 etat maquette=true
+1798740391.1320 vu maquette=true
+1798740391.1489 cibles
+1798740391.1491 cible 201 90 Votre plan est prêt
+1798740391.1492 cible 201 119 5 pièces · 48,00 m² · plafond à 2,50 m
+1798740391.1493 cible 193 341 Autour du meuble Tapis
+1798740391.1494 cible 79 301 Autour du meuble Réfrigérateur
+1798740391.1494 cible 109 300 Autour du meuble Rangement
+1798740391.1495 cible 139 300 Autour du meuble Plaque de cuisson
+1798740391.1495 cible 160 300 Autour du meuble Four
+1798740391.1495 cible 110 361 Autour du meuble Table
+1798740391.1496 cible 95 338 Autour du meuble Chaise
+1798740391.1496 cible 125 338 Autour du meuble Chaise
+1798740391.1496 cible 95 385 Autour du meuble Chaise
+1798740391.1496 cible 125 385 Autour du meuble Chaise
+1798740391.1497 cible 218 341 Autour du meuble Canapé
+1798740391.1497 cible 182 341 Autour du meuble Table
+1798740391.1497 cible 193 390 Autour du meuble Chaise
+1798740391.1498 cible 76 420 Autour du meuble Plante
+1798740391.1498 cible 302 351 Autour du meuble Lit
+1798740391.1498 cible 330 318 Autour du meuble Rangement
+1798740391.1499 cible 330 384 Autour du meuble Rangement
+1798740391.1499 cible 247 316 Autour du meuble Rangement
+1798740391.1499 cible 320 430 Autour du meuble Baignoire
+1798740391.1500 cible 274 423 Autour du meuble Évier
+1798740391.1500 cible 317 481 Autour du meuble WC
+1798740391.1500 cible 279 483 Autour du meuble Lave-linge
+1798740391.1501 cible 76 462 Autour du meuble Table
+1798740391.1501 cible 98 462 Autour du meuble Chaise
+1798740391.1501 cible 125 439 Autour du meuble Rangement
+1798740391.1502 cible 222 478 Autour du meuble Plante
+1798740391.1506 cible 56 652 2D
+1798740391.1506 cible 56 652 2D
+1798740391.1507 cible 100 652 3D
+1798740391.1507 cible 100 652 3D
+1798740391.1507 cible 201 739 Continuer avec ce plan
+1798740391.1507 cible 201 739 Continuer avec ce plan
+1798740391.1507 cible 201 805 Refaire le scan
+1798740391.1508 cible 201 805 Refaire le scan
+1798740391.1508 cibles finies
+1798740391.3680 calcul maquetteParEtapes 72 pire 7
+1798740391.4177 en fenetre
+1798740391.4179 principal 52
+1798740391.4181 commandee maquette-mybvl4fi-iglf6r
+1798740391.5107 doigt pose 201 739
+1798740391.5773 doigt leve 201 739
+1798740391.6150 etat enFin=false
+1798740391.7050 js 90
+1798740391.7330 vu enFin=false
+1798740391.7600 js 55
+1798740391.8380 calcul meublesParEtapes 106 pire 9
+1798740391.9702 cibles
+1798740391.9706 cible 192 365 Autour du meuble Tapis
+1798740391.9707 cible 65 321 Autour du meuble Réfrigérateur
+1798740391.9708 cible 99 320 Autour du meuble Rangement
+1798740391.9708 cible 132 320 Autour du meuble Plaque de cuisson
+1798740391.9708 cible 155 320 Autour du meuble Four
+1798740391.9709 cible 100 387 Autour du meuble Table
+1798740391.9709 cible 83 361 Autour du meuble Chaise
+1798740391.9709 cible 117 361 Autour du meuble Chaise
+1798740391.9709 cible 83 414 Autour du meuble Chaise
+1798740391.9710 cible 117 414 Autour du meuble Chaise
+1798740391.9710 cible 219 365 Autour du meuble Canapé
+1798740391.9710 cible 180 365 Autour du meuble Table
+1798740391.9710 cible 192 419 Autour du meuble Chaise
+1798740391.9711 cible 62 453 Autour du meuble Plante
+1798740391.9711 cible 314 376 Autour du meuble Lit
+1798740391.9711 cible 345 339 Autour du meuble Rangement
+1798740391.9712 cible 345 413 Autour du meuble Rangement
+1798740391.9712 cible 252 337 Autour du meuble Rangement
+1798740391.9712 cible 334 464 Autour du meuble Baignoire
+1798740391.9713 cible 282 456 Autour du meuble Évier
+1798740391.9713 cible 331 521 Autour du meuble WC
+1798740391.9713 cible 287 522 Autour du meuble Lave-linge
+1798740391.9714 cible 62 500 Autour du meuble Table
+1798740391.9714 cible 86 500 Autour du meuble Chaise
+1798740391.9714 cible 117 474 Autour du meuble Rangement
+1798740391.9715 cible 224 517 Autour du meuble Plante
+1798740391.9715 cible 314 376 Meuble Lit
+1798740391.9715 cible 192 365 Meuble Tapis
+1798740391.9715 cible 219 365 Meuble Canapé
+1798740391.9715 cible 100 387 Meuble Table
+1798740391.9716 cible 180 365 Meuble Table
+1798740391.9716 cible 334 464 Meuble Baignoire
+1798740391.9716 cible 99 320 Meuble Rangement
+1798740391.9716 cible 62 500 Meuble Table
+1798740391.9716 cible 192 419 Meuble Chaise
+1798740391.9717 cible 252 337 Meuble Rangement
+1798740391.9717 cible 282 456 Meuble Évier
+1798740391.9717 cible 65 321 Meuble Réfrigérateur
+1798740391.9717 cible 132 320 Meuble Plaque de cuisson
+1798740391.9717 cible 155 320 Meuble Four
+1798740391.9717 cible 287 522 Meuble Lave-linge
+1798740391.9718 cible 86 500 Meuble Chaise
+1798740391.9718 cible 331 521 Meuble WC
+1798740391.9718 cible 117 474 Meuble Rangement
+1798740391.9718 cible 83 361 Meuble Chaise
+1798740391.9718 cible 117 361 Meuble Chaise
+1798740391.9718 cible 83 414 Meuble Chaise
+1798740391.9718 cible 117 414 Meuble Chaise
+1798740391.9719 cible 62 453 Meuble Plante
+1798740391.9719 cible 224 517 Meuble Plante
+1798740391.9719 cible 345 339 Meuble Rangement
+1798740391.9719 cible 345 413 Meuble Rangement
+1798740391.9724 cible 55 812 Afficher
+1798740391.9726 cible 54 824 Afficher
+1798740391.9727 cible 126 812 Mesurer
+1798740391.9727 cible 126 824 Mesurer
+1798740391.9727 cible 197 812 Meubler
+1798740391.9727 cible 197 824 Meubler
+1798740391.9727 cible 268 812 Décorer
+1798740391.9728 cible 268 824 Décorer
+1798740391.9728 cible 39 750 2D
+1798740391.9728 cible 39 750 2D
+1798740391.9728 cible 83 750 3D
+1798740391.9729 cible 83 750 3D
+1798740391.9729 cible 339 750 Visiter
+1798740391.9729 cible 351 750 Visiter
+1798740391.9729 cible 353 812 Édition
+1798740391.9729 cible 353 824 Édition
+1798740391.9730 cible 182 88 T3 · 31/12, 5 pièces, 48,00 mètres carrés habitables, Modifié aujourd'hui à 18h06
+1798740391.9730 cible 125 80 T3 · 31/12
+1798740391.9730 cible 125 99 5 pièces · 48,00 m²
+1798740391.9731 cible 328 88 Exporter ou imprimer le plan
+1798740391.9731 cible 370 88 Options du plan
+1798740391.9731 cible 34 88 Retour
+1798740391.9731 cibles finies
+1798740391.9732 cibles
+1798740391.9735 cible 192 365 Autour du meuble Tapis
+1798740391.9735 cible 65 321 Autour du meuble Réfrigérateur
+1798740391.9735 cible 99 320 Autour du meuble Rangement
+1798740391.9736 cible 132 320 Autour du meuble Plaque de cuisson
+1798740391.9736 cible 155 320 Autour du meuble Four
+1798740391.9736 cible 100 387 Autour du meuble Table
+1798740391.9737 cible 83 361 Autour du meuble Chaise
+1798740391.9737 cible 117 361 Autour du meuble Chaise
+1798740391.9737 cible 83 414 Autour du meuble Chaise
+1798740391.9738 cible 117 414 Autour du meuble Chaise
+1798740391.9738 cible 219 365 Autour du meuble Canapé
+1798740391.9738 cible 180 365 Autour du meuble Table
+1798740391.9738 cible 192 419 Autour du meuble Chaise
+1798740391.9739 cible 62 453 Autour du meuble Plante
+1798740391.9739 cible 314 376 Autour du meuble Lit
+1798740391.9739 cible 345 339 Autour du meuble Rangement
+1798740391.9739 cible 345 413 Autour du meuble Rangement
+1798740391.9740 cible 252 337 Autour du meuble Rangement
+1798740391.9740 cible 334 464 Autour du meuble Baignoire
+1798740391.9740 cible 282 456 Autour du meuble Évier
+1798740391.9740 cible 331 521 Autour du meuble WC
+1798740391.9741 cible 287 522 Autour du meuble Lave-linge
+1798740391.9741 cible 62 500 Autour du meuble Table
+1798740391.9741 cible 86 500 Autour du meuble Chaise
+1798740391.9741 cible 117 474 Autour du meuble Rangement
+1798740391.9742 cible 224 517 Autour du meuble Plante
+1798740391.9742 cible 314 376 Meuble Lit
+1798740391.9742 cible 192 365 Meuble Tapis
+1798740391.9742 cible 219 365 Meuble Canapé
+1798740391.9742 cible 100 387 Meuble Table
+1798740391.9743 cible 180 365 Meuble Table
+1798740391.9743 cible 334 464 Meuble Baignoire
+1798740391.9743 cible 99 320 Meuble Rangement
+1798740391.9743 cible 62 500 Meuble Table
+1798740391.9743 cible 192 419 Meuble Chaise
+1798740391.9743 cible 252 337 Meuble Rangement
+1798740391.9743 cible 282 456 Meuble Évier
+1798740391.9744 cible 65 321 Meuble Réfrigérateur
+1798740391.9744 cible 132 320 Meuble Plaque de cuisson
+1798740391.9744 cible 155 320 Meuble Four
+1798740391.9744 cible 287 522 Meuble Lave-linge
+1798740391.9744 cible 86 500 Meuble Chaise
+1798740391.9744 cible 331 521 Meuble WC
+1798740391.9745 cible 117 474 Meuble Rangement
+1798740391.9745 cible 83 361 Meuble Chaise
+1798740391.9745 cible 117 361 Meuble Chaise
+1798740391.9745 cible 83 414 Meuble Chaise
+1798740391.9745 cible 117 414 Meuble Chaise
+1798740391.9745 cible 62 453 Meuble Plante
+1798740391.9745 cible 224 517 Meuble Plante
+1798740391.9746 cible 345 339 Meuble Rangement
+1798740391.9746 cible 345 413 Meuble Rangement
+1798740391.9750 cible 55 812 Afficher
+1798740391.9751 cible 54 824 Afficher
+1798740391.9751 cible 126 812 Mesurer
+1798740391.9751 cible 126 824 Mesurer
+1798740391.9751 cible 197 812 Meubler
+1798740391.9752 cible 197 824 Meubler
+1798740391.9752 cible 268 812 Décorer
+1798740391.9752 cible 268 824 Décorer
+1798740391.9753 cible 39 750 2D
+1798740391.9753 cible 39 750 2D
+1798740391.9753 cible 83 750 3D
+1798740391.9753 cible 83 750 3D
+1798740391.9753 cible 339 750 Visiter
+1798740391.9754 cible 351 750 Visiter
+1798740391.9754 cible 353 812 Édition
+1798740391.9754 cible 353 824 Édition
+1798740391.9754 cible 182 88 T3 · 31/12, 5 pièces, 48,00 mètres carrés habitables, Modifié aujourd'hui à 18h06
+1798740391.9755 cible 125 80 T3 · 31/12
+1798740391.9755 cible 125 99 5 pièces · 48,00 m²
+1798740391.9755 cible 328 88 Exporter ou imprimer le plan
+1798740391.9755 cible 370 88 Options du plan
+1798740391.9756 cible 34 88 Retour
+1798740391.9756 cibles finies
+1798740392.0304 principal 306
+1798740392.1338 commandee maquette-mybvl4fi-iglf6r
+1798740392.1543 principal 123
+1798740392.2179 cibles
+1798740392.2189 cible 192 364 Autour du meuble Tapis
+1798740392.2190 cible 64 320 Autour du meuble Réfrigérateur
+1798740392.2191 cible 98 319 Autour du meuble Rangement
+1798740392.2191 cible 132 319 Autour du meuble Plaque de cuisson
+1798740392.2192 cible 155 319 Autour du meuble Four
+1798740392.2192 cible 99 387 Autour du meuble Table
+1798740392.2192 cible 82 361 Autour du meuble Chaise
+1798740392.2192 cible 116 361 Autour du meuble Chaise
+1798740392.2193 cible 82 413 Autour du meuble Chaise
+1798740392.2193 cible 116 413 Autour du meuble Chaise
+1798740392.2193 cible 219 364 Autour du meuble Canapé
+1798740392.2194 cible 180 364 Autour du meuble Table
+1798740392.2194 cible 192 419 Autour du meuble Chaise
+1798740392.2194 cible 61 453 Autour du meuble Plante
+1798740392.2195 cible 314 376 Autour du meuble Lit
+1798740392.2195 cible 345 339 Autour du meuble Rangement
+1798740392.2195 cible 345 413 Autour du meuble Rangement
+1798740392.2195 cible 252 336 Autour du meuble Rangement
+1798740392.2196 cible 335 464 Autour du meuble Baignoire
+1798740392.2196 cible 282 456 Autour du meuble Évier
+1798740392.2196 cible 331 521 Autour du meuble WC
+1798740392.2197 cible 288 523 Autour du meuble Lave-linge
+1798740392.2197 cible 62 500 Autour du meuble Table
+1798740392.2198 cible 86 500 Autour du meuble Chaise
+1798740392.2200 cible 116 474 Autour du meuble Rangement
+1798740392.2201 cible 224 517 Autour du meuble Plante
+1798740392.2201 cible 314 376 Meuble Lit
+1798740392.2202 cible 192 364 Meuble Tapis
+1798740392.2202 cible 219 364 Meuble Canapé
+1798740392.2202 cible 99 387 Meuble Table
+1798740392.2202 cible 180 364 Meuble Table
+1798740392.2203 cible 335 464 Meuble Baignoire
+1798740392.2203 cible 98 319 Meuble Rangement
+1798740392.2204 cible 62 500 Meuble Table
+1798740392.2204 cible 192 419 Meuble Chaise
+1798740392.2204 cible 252 336 Meuble Rangement
+1798740392.2204 cible 282 456 Meuble Évier
+1798740392.2205 cible 64 320 Meuble Réfrigérateur
+1798740392.2205 cible 132 319 Meuble Plaque de cuisson
+1798740392.2205 cible 155 319 Meuble Four
+1798740392.2205 cible 288 523 Meuble Lave-linge
+1798740392.2206 cible 86 500 Meuble Chaise
+1798740392.2206 cible 331 521 Meuble WC
+1798740392.2207 cible 116 474 Meuble Rangement
+1798740392.2207 cible 82 361 Meuble Chaise
+1798740392.2208 cible 116 361 Meuble Chaise
+1798740392.2208 cible 82 413 Meuble Chaise
+1798740392.2208 cible 116 413 Meuble Chaise
+1798740392.2208 cible 61 453 Meuble Plante
+1798740392.2209 cible 224 517 Meuble Plante
+1798740392.2209 cible 345 339 Meuble Rangement
+1798740392.2209 cible 345 413 Meuble Rangement
+1798740392.2218 cible 54 814 Afficher
+1798740392.2224 cible 54 826 Afficher
+1798740392.2225 cible 125 814 Mesurer
+1798740392.2225 cible 125 826 Mesurer
+1798740392.2225 cible 197 814 Meubler
+1798740392.2226 cible 197 826 Meubler
+1798740392.2226 cible 268 814 Décorer
+1798740392.2227 cible 268 826 Décorer
+1798740392.2227 cible 38 752 2D
+1798740392.2227 cible 38 752 2D
+1798740392.2227 cible 82 752 3D
+1798740392.2228 cible 82 752 3D
+1798740392.2228 cible 339 752 Visiter
+1798740392.2228 cible 352 752 Visiter
+1798740392.2228 cible 354 814 Édition
+1798740392.2229 cible 354 826 Édition
+1798740392.2229 cible 182 88 T3 · 31/12, 5 pièces, 48,00 mètres carrés habitables, Modifié aujourd'hui à 18h06
+1798740392.2230 cible 125 80 T3 · 31/12
+1798740392.2230 cible 125 99 5 pièces · 48,00 m²
+1798740392.2231 cible 328 88 Exporter ou imprimer le plan
+1798740392.2231 cible 370 88 Options du plan
+1798740392.2232 cible 34 88 Retour
+1798740392.2232 cibles finies
+1798740392.5175 doigt pose 145 393
+1798740392.5841 doigt leve 145 393
+1798740392.9389 accrochee maquette-mybvl4fi-iglf6r
+1798740395.7297 image 0.0010 maquette-mybvl4fi-iglf6r
+1798740395.7318 image 0.0010 maquette-mybvl4fi-iglf6r
+1798740395.7318 prete maquette-mybvl4fi-iglf6r
+1798740395.7358 image 0.0010 maquette-mybvl4fi-iglf6r
+1798740395.8400 calcul buildScene 18
+1798740396.1670 calcul visiteParEtapes 78 pire 6
+1798740396.2650 calcul meublesParEtapes 23 pire 4
+1798740396.3178 en fenetre
+1798740396.3179 principal 52
+1798740396.3180 commandee visite-mybvl3v6-l6in38-reserve
+1798740396.5482 image 0.0010 maquette-mybvl4fi-iglf6r
+1798740396.6079 accrochee visite-mybvl3v6-l6in38-reserve
+1798740397.8483 image 1.0000 visite-mybvl3v6-l6in38-reserve
+1798740397.8490 image 1.0000 visite-mybvl3v6-l6in38-reserve
+1798740397.8505 image 1.0000 visite-mybvl3v6-l6in38-reserve
+1798740397.8508 prete visite-mybvl3v6-l6in38-reserve
