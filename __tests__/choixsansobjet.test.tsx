@@ -57,8 +57,8 @@ it.each([
 });
 
 it('un garde-corps ne se cloisonne, ne se peint ni ne porte de caisson ; un mur, si', () => {
-  const gestes = (b: string[]) => ['Cloison en T', 'Peindre', 'Caisson', 'Nature'].filter((g) => b.includes(g));
-  expect(gestes(bandeau('mur', {}))).toEqual(['Cloison en T', 'Peindre', 'Caisson', 'Nature']);
+  const gestes = (b: string[]) => ['Cloison en T', 'Peindre', 'Caisson', 'Type de mur'].filter((g) => b.includes(g));
+  expect(gestes(bandeau('mur', {}))).toEqual(['Cloison en T', 'Peindre', 'Caisson', 'Type de mur']);
   act(() => t.unmount());
-  expect(gestes(bandeau('mur', { nature: 'gardecorps' }))).toEqual(['Nature']);
+  expect(gestes(bandeau('mur', { nature: 'gardecorps' }))).toEqual(['Type de mur']);
 });

@@ -471,6 +471,374 @@
             "fill": {
              "type": 0,
              "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             389.2,
+             199.239
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               -1.789,
+               -0.581
+              ],
+              "x": -26.154,
+              "y": -25.863,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             632.367,
+             250.925
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               -1.789,
+               -0.581
+              ],
+              "x": -26.154,
+              "y": -25.863,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             639.541,
+             407.642
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.208,
+               -0.978,
+               0.978,
+               0.208,
+               5.143,
+               10.093
+              ],
+              "x": -19.222,
+              "y": -15.189,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             537.699,
+             426.479
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               1.789,
+               0.581
+              ],
+              "x": -29.896,
+              "y": -8.257,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             349.406,
+             386.456
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.978,
+               0.208,
+               -0.208,
+               0.978,
+               1.789,
+               0.581
+              ],
+              "x": -29.896,
+              "y": -8.257,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             242.62,
+             296.284
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.208,
+               -0.978,
+               0.978,
+               0.208,
+               -5.143,
+               -10.093
+              ],
+              "x": -36.828,
+              "y": -18.931,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             461.469,
+             369.791
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0.208,
+               -0.978,
+               0.978,
+               0.208,
+               -5.143,
+               -10.093
+              ],
+              "x": -36.828,
+              "y": -18.931,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": [
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
             }
            },
            "children": [

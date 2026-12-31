@@ -21,6 +21,7 @@ import {
 } from '../geometry/retouches';
 import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
+import { emporterLesPrises } from '../geometry/auto';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
@@ -62,6 +63,9 @@ import {
   type CeilingKind,
   type SpotAxis,
 } from '../geometry/ceiling';
+import type { Luminaire } from '../geometry/luminaires';
+import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
+import { sansCesLampes } from '../geometry/lampes';
 import type {
   FloorData,
   JugementDePhoto,
@@ -4810,7 +4814,21 @@ export interface ScanState {
     ceiling: CeilingFixture[],
     /** Points déjà posés à relier à une commande : voir `LienAuto`. */
     liens?: { ceilingId: string; commandeId: string }[],
+    /** Interrupteurs déjà posés qui deviennent des va-et-vient. */
+    enVaEtVient?: string[],
   ) => void;
+  /**
+   * POSE UNE PROPOSITION D'ÉCLAIRAGE : l'ancien éclairage de la pièce part, le
+   * neuf arrive, en un seul « Annuler » (voir `geometry/pieceAEclairer`).
+   */
+  poserEclairage: (pose: PoseDEclairage) => void;
+  /** Retire des lampes, et l'interrupteur caché qui n'allumait qu'elles : un seul « Annuler » (voir `sansCesLampes`). */
+  retirerLampes: (ids: string[]) => void;
+  /**
+   * RÈGLE LE LUMINAIRE de ces points — plafond ou applique —, d'un seul geste.
+   * `cle` : le réglage tenu au doigt, pour qu'un curseur ne fasse qu'un pas.
+   */
+  reglerLuminaires: (reglages: Record<string, Luminaire>, cle?: string) => void;
   /**
    * Pose le meuble à cet endroit.
    *
@@ -5059,8 +5077,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     sait pas qu'on l'essaie — c'est tout l'intérêt.
   */
   const get = (): ScanState => essaiABlanc?.etat ?? getVrai();
+  /** Les prises des appareils que le doigt tient loin de tout mur (`emporterLesPrises`). */
+  const prisesEnRoute = new Map<string, Fixture>();
   const set = ((partiel: Parameters<typeof setVrai>[0], ecraser?: boolean) => {
     const essai = essaiABlanc;
+    /*
+      UN APPAREIL DÉPLACÉ EMMÈNE SA PRISE — ici, à la porte de tous les gestes
+      qui bougent un meuble (doigt, flèche, rotation, rangement), et dans la même
+      écriture : un seul « Annuler » ramène les deux.
+    */
+    if (typeof partiel !== 'function' && partiel.objects && !partiel.fixtures && !partiel.walls) {
+      const st = get();
+      if (partiel.objects !== st.objects && st.fixtures.length > 0) {
+        const fixtures = emporterLesPrises(st, st.objects, partiel.objects, prisesEnRoute);
+        if (fixtures) partiel = { ...partiel, fixtures };
+      }
+    }
     if (essai) {
       const p = typeof partiel === 'function' ? partiel(essai.etat) : partiel;
       essai.etat = { ...essai.etat, ...p };
@@ -6027,7 +6059,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     });
     const idPiece = (i: number) => ids[i];
     // La porte sait dans quelle pièce elle s'ouvre par ce numéro : perdu, son
-    // battant se retournait (« Aligner » sur un plan déjà d'équerre).
+    // battant se retournait (« Murs droits » sur un plan déjà d'équerre).
     const renommees = new Map(liens.flatMap((l, i) => (l && l.roomId !== ids[i] && !ids.includes(l.roomId) ? [[l.roomId, ids[i]] as const] : [])));
     /*
       UNE PIÈCE RESTÉE OUVERTE (un mur retiré) N'A PAS DE CONTOUR À RETROUVER :
@@ -12273,8 +12305,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(walls.some((w) => !!w.color) ? { showTextures: true } : {}),
         screen: 'result',
         /*
-          À « Continuer », le mode Électricité pose l'implantation aux normes
-          — même sans meuble (voir `integrerLeScan`, dans `ResultScreen`).
+          Un scan vient d'arriver : `ResultScreen` l'oublie en paraissant, et
+          ne pose rien, même en mode Électricité.
         */
         arrivage: { meubles: objects.length },
         /*
@@ -14242,20 +14274,43 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
      * Un seul pas d'historique : c'est UN geste pour l'électricien, même s'il
      * ajoute quinze appareils. Devoir annuler quinze fois serait une punition.
      */
-    poserDAuto: (fixtures, ceiling, liens = []) => {
+    poserDAuto: (fixtures, ceiling, liens = [], enVaEtVient = []) => {
       if (fixtures.length === 0 && ceiling.length === 0 && liens.length === 0) return;
       pushHistory('normesAuto');
       const st = get();
       // Les points déjà posés qu'on relie, dans le même « Annuler » (peaufinage ÉLECTRICITÉ).
-      const relier = (c: CeilingFixture) => {
+      const relier = <T extends CeilingFixture | Fixture>(c: T): T => {
         const l = liens.filter((x) => x.ceilingId === c.id).map((x) => x.commandeId);
         return l.length > 0 ? { ...c, commands: [...new Set([...(c.commands ?? []), ...l])] } : c;
       };
       set({
-        fixtures: [...st.fixtures, ...fixtures],
+        fixtures: [...st.fixtures.map((f) => (enVaEtVient.includes(f.id) ? { ...f, kind: 'va' as const } : f)), ...fixtures].map(relier),
         ceiling: [...st.ceiling, ...ceiling].map(relier),
         dirty: true,
       });
+    },
+
+    poserEclairage: (pose) => {
+      if (pose.retirer.length + pose.ceiling.length + pose.fixtures.length === 0) return;
+      pushHistory('eclairage');
+      const st = get();
+      set({ ...avecLaPose(st, pose), dirty: true });
+    },
+
+    retirerLampes: (ids) => {
+      const st = get();
+      if (![...st.ceiling, ...st.fixtures].some((x) => ids.includes(x.id))) return;
+      pushHistory('retirerLampes');
+      set({ ...avecLaPose(st, sansCesLampes(st, ids)), dirty: true });
+    },
+
+    reglerLuminaires: (reglages, cle) => {
+      const st = get();
+      const change = <T extends { id: string; luminaire?: Luminaire }>(x: T): T =>
+        reglages[x.id] ? { ...x, luminaire: reglages[x.id] } : x;
+      if (![...st.ceiling, ...st.fixtures].some((x) => reglages[x.id])) return;
+      pushHistory(cle ? `luminaire:${cle}:${Object.keys(reglages)[0]}` : 'luminaire');
+      set({ ceiling: st.ceiling.map(change), fixtures: st.fixtures.map(change), dirty: true });
     },
 
     panne: null,

@@ -97,7 +97,7 @@ const porte = (t: TestRenderer.ReactTestRenderer, mot: string) =>
 describe('la porte « sans compte »', () => {
   it('existe sur l’écran de connexion, et elle ouvre l’app', () => {
     const t = monter(SignInScreen);
-    const lien = porte(t, 'Découvrir sans compte');
+    const lien = porte(t, 'Essayer sans compte');
     expect(lien).toBeTruthy();
     act(() => lien!.props.onPress());
     // C'est ce drapeau que l'app lit à sa porte d'entrée : sans compte
@@ -106,16 +106,16 @@ describe('la porte « sans compte »', () => {
     expect(useAccountStore.getState().compte).toBeNull();
   });
 
-  it('ouverte depuis le profil, elle a un retour — et plus de « Découvrir »', () => {
+  it('ouverte depuis le profil, elle a un retour — et plus de « sans compte »', () => {
     /*
       L'invité qui touchait « Créer un compte » n'avait aucun retour : la seule
-      sortie s'appelait « Découvrir sans compte », pour une app où il était
+      sortie était la porte « sans compte », pour une app où il était
       déjà.
     */
     act(() => useAccountStore.getState().entrerEnInvite());
     act(() => useAccountStore.getState().quitterInvite());
     const t = monter(SignInScreen);
-    expect(porte(t, 'Découvrir sans compte')).toBeUndefined();
+    expect(porte(t, 'Essayer sans compte')).toBeUndefined();
     const retour = t.root.findAll((n) => n.props?.accessibilityLabel === 'Retour' && !!n.props.onPress)[0];
     act(() => retour.props.onPress());
     expect(useAccountStore.getState().invite).toBe(true);

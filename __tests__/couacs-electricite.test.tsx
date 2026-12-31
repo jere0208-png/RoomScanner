@@ -2,7 +2,7 @@
  * LES PETITS COUACS DU MODE ÉLECTRICITÉ — relevés des testeurs
  * « renovation » et « electricien ».
  *
- * - « Passer » au premier lancement allumait ensuite le mode Électricité ;
+ * - sortir de la question du premier lancement allumait ensuite le mode Électricité ;
  * - les socles des plaques RJ45 + prise se rangeaient sous le coffret de
  *   communication sur l'unifilaire ;
  * - « rien d'obligatoire », trop affirmatif ;
@@ -20,7 +20,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Text } from 'react-native';
+import { Modal, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { PremierLancement } from '../src/components/PremierLancement';
 import { DiagnosticSheet, type Constat } from '../src/components/DiagnosticSheet';
@@ -51,17 +51,14 @@ afterEach(() => {
   arbre = null;
 });
 
-describe('« Passer » au premier lancement est une réponse', () => {
+describe('sortir de la question sans choisir est une réponse', () => {
   it('le grand public reste, même devant une bibliothèque équipée', () => {
     useUsage.setState({ charge: true, modeElec: false, choisi: false });
     const fini = jest.fn();
     act(() => {
       arbre = TestRenderer.create(<PremierLancement onFini={fini} />);
     });
-    const passer = arbre!.root.findAll(
-      (n) => n.props.accessibilityLabel === 'Passer la question' && typeof n.props.onPress === 'function',
-    )[0];
-    act(() => passer.props.onPress());
+    act(() => arbre!.root.findByType(Modal).props.onRequestClose());
     expect(fini).toHaveBeenCalledTimes(1);
     expect(useUsage.getState()).toMatchObject({ modeElec: false, choisi: true });
     // Au lancement suivant, le plan d'exemple enregistré porte des prises :

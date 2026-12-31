@@ -22,9 +22,9 @@ appId: ${APP_ID}
           timeout: 3000
 - runFlow:
     when:
-      visible: "Découvrir sans compte"
+      visible: "Essayer sans compte"
     commands:
-      - tapOn: "Découvrir sans compte"
+      - tapOn: "Essayer sans compte"
       - waitForAnimationToEnd:
           timeout: 5000
 - runFlow:
@@ -36,9 +36,9 @@ appId: ${APP_ID}
           timeout: 5000
 - runFlow:
     when:
-      visible: "Passer la question"
+      visible: "Mesurer et meubler"
     commands:
-      - tapOn: "Mesurer et aménager"
+      - tapOn: "Mesurer et meubler"
       - waitForAnimationToEnd:
           timeout: 5000
 - runFlow: fenetres-systeme.yaml

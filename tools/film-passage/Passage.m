@@ -77,7 +77,7 @@ static NSArray<NSValue *> *ligne(CGPoint a, CGPoint b, int n) {
 - (void)ouvrirLExemple {
   self.continueAfterFailure = NO;
   _app = [[XCUIApplication alloc] initWithBundleIdentifier:NSProcessInfo.processInfo.environment[@"APP_ID"]];
-  NSArray *etapes = @[ @"Découvrir sans compte", @"Passer le film", @"Mesurer et aménager", @"Allow", @"Compris",
+  NSArray *etapes = @[ @"Essayer sans compte", @"Passer le film", @"Mesurer et meubler", @"Allow", @"Compris",
                        @"Voir un exemple.*", @"Voir l’exemple" ];
   NSDate *butee = [NSDate dateWithTimeIntervalSinceNow:240];
   while (butee.timeIntervalSinceNow > 0) {

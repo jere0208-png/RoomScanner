@@ -27,6 +27,7 @@ import { Presse } from './Presse';
 
 export function CeilingBar({
   fixture,
+  nom,
   walls,
   trame,
   centre,
@@ -34,6 +35,7 @@ export function CeilingBar({
   palette,
   onMove,
   onPrompt,
+  onModele,
   onLink,
   onPonter,
   onRetrait,
@@ -41,6 +43,8 @@ export function CeilingBar({
   onDone,
 }: {
   fixture: CeilingFixture;
+  /** Le modèle choisi, « Carré plat » : il passe devant, le point électrique suit en petit. */
+  nom?: string;
   /** Les murs de SA pièce : on se cote sur eux, pas sur ceux d'à côté. */
   walls: WallSeg[];
   /**
@@ -59,6 +63,8 @@ export function CeilingBar({
   palette: Palette;
   onMove: (at: Pt) => void;
   onPrompt: (p: PromptData) => void;
+  /** Choisir et régler son luminaire ; absent pour ce qui n'éclaire pas. */
+  onModele?: () => void;
   /** Absent quand l'appareil ne se commande pas — un détecteur de fumée. */
   onLink?: () => void;
   /**
@@ -195,12 +201,15 @@ export function CeilingBar({
                 <IconeBandeau icone={SOLAIRES.plafond} styles={styles} />
                 <View style={styles.bandeauTexte}>
                   <Text style={styles.bandeauTitre} {...lu(1)}>
-                    {CEILINGS[fixture.kind].label}
+                    {nom ?? CEILINGS[fixture.kind].label}
                     {/* Un ruban se dit à sa longueur : c'est ce qu'on achète. */}
                     {fixture.trace
                       ? ` · ${longueurDuRuban(fixture.trace, fixture.ferme).toFixed(2).replace('.', ',')} m`
                       : ''}
                   </Text>
+                  {nom && nom !== CEILINGS[fixture.kind].label ? (
+                    <Text style={styles.bandeauNote} {...lu(1)}>{CEILINGS[fixture.kind].label}</Text>
+                  ) : null}
                   <View style={styles.editRow}>
                     {/*
                       LE MUR LE PLUS PROCHE, DE CHAQUE CÔTÉ — relevé du
@@ -261,6 +270,16 @@ export function CeilingBar({
               </View>
               </View>
               <View style={styles.bandeauActions}>
+                  {onModele && (
+                    <View style={styles.bandeauCellule}>
+                      <Presse hitSlop={DEBORD_DOIGT} style={styles.iconBtn} accessibilityLabel="Choisir le modèle" onPress={onModele}>
+                        <Svg width={17} height={17} viewBox="0 0 24 24">
+                          <Path d={SOLAIRES.lumiere} fill={palette.blue} fillRule="evenodd" />
+                        </Svg>
+                      </Presse>
+                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Modèle</Text>
+                    </View>
+                  )}
                   {/*
                     CENTRER — relevé du patron : « pour les points de plafond
                     ajoute un bouton Centrer qui se centrera dans la pièce où

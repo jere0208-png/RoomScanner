@@ -819,8 +819,8 @@ describe('l’écran des résultats', () => {
     const gestes = carte
       .findAll((n) => typeof n.props?.onPress === 'function' && typeof n.props?.accessibilityLabel === 'string')
       .map((n) => n.props.accessibilityLabel as string);
-    // « Nature » : porteur, placo, doublage… (dossier d'architecte du patron).
-    for (const g of ['Mesures', 'Laser', 'Épaisseur', 'Nature', 'Cloison en T', 'Porte ou fenêtre', 'Retirer']) {
+    // « Type » : porteur, placo, doublage… (dossier d'architecte du patron).
+    for (const g of ['Mesures', 'Laser', 'Épaisseur', 'Type de mur', 'Cloison en T', 'Porte ou fenêtre', 'Retirer']) {
       expect(gestes).toContain(g);
     }
     // Une ligne qui glisse, pas deux rangées empilées sur le plan.
@@ -884,7 +884,7 @@ describe('l’écran des résultats', () => {
     // La rangée d'outils est là, effacée, et ne prend plus le doigt.
     const rangee = tree.root
       .findAll((n) => typeof n.type === 'string' && n.props?.pointerEvents === 'none')
-      .find((n) => n.findAll((x) => x.props?.accessibilityLabel === 'Aligner').length > 0);
+      .find((n) => n.findAll((x) => x.props?.accessibilityLabel === 'Murs droits').length > 0);
     expect(rangee).toBeDefined();
     expect(platDe(rangee!).opacity).toBe(0);
     // Et la carte s'arrête avant la colonne de droite.
@@ -1493,15 +1493,15 @@ describe('la rangée d’outils', () => {
       jest.advanceTimersByTime(500);
     });
     expect(bouton(tree, 'Appareil')).toBeDefined();
-    // « Redresser » s'appelle « Aligner » (revue des « découvreurs »).
-    expect(bouton(tree, 'Aligner')).toBeDefined();
+    // « Redresser », puis « Aligner » : « Murs droits » (patron, 31/12).
+    expect(bouton(tree, 'Murs droits')).toBeDefined();
     // « Meuble » ouvre le catalogue.
     expect(bouton(tree, 'Meuble')).toBeDefined();
     // Les calques ont cédé la place : ils reviendront en sortant d'édition.
     expect(bouton(tree, 'Afficher')).toBeUndefined();
   });
 
-  it('« Aligner » (ex-« Redresser ») dit ce qu’il a fait', () => {
+  it('« Murs droits » dit ce qu’il a fait', () => {
     const { useAstuce } = require('../src/ui/astuce');
     const tree = monter();
     act(() => bouton(tree, 'Édition')!.props.onPress());
@@ -1509,10 +1509,10 @@ describe('la rangée d’outils', () => {
       jest.advanceTimersByTime(500);
     });
     act(() => useAstuce.setState({ courante: null, file: [] }));
-    act(() => bouton(tree, 'Aligner')!.props.onPress());
+    act(() => bouton(tree, 'Murs droits')!.props.onPress());
     const a = useAstuce.getState();
     const dits = [a.courante, ...a.file].filter(Boolean).map((x: { texte: string }) => x.texte);
-    expect(dits.some((x: string) => /équerre/.test(x))).toBe(true);
+    expect(dits.some((x: string) => /^(Murs remis droits|Les murs étaient déjà droits)\.$/.test(x))).toBe(true);
   });
 
   /*
@@ -1523,28 +1523,27 @@ describe('la rangée d’outils', () => {
     geste qu'on fait en premier en entrant en édition — on redresse le
     relevé, puis on place dessus.
   */
-  it('ouvre la rangée d’édition par « Aligner » (ex-« Redresser »)', () => {
+  it('ouvre la rangée d’édition par « Murs droits »', () => {
     const tree = monter();
     act(() => bouton(tree, 'Édition')!.props.onPress());
     act(() => {
       jest.advanceTimersByTime(500);
     });
-    const OUTILS = ['Aligner', 'Appareil', 'Meuble', 'Plafond', 'Note'];
+    const OUTILS = ['Murs droits', 'Appareil', 'Meuble', 'Plafond', 'Note'];
     const ordre = tree.root
       .findAll(estUneTouche)
       .map((n) => String(n.props.accessibilityLabel ?? ''))
       .filter((l) => OUTILS.includes(l));
-    expect(ordre[0]).toBe('Aligner');
+    expect(ordre[0]).toBe('Murs droits');
   });
 
   /**
-   * LE MENU DU PLAFOND, et la ligne de spots en tête.
+   * LE MENU DU PLAFOND, et les idées d'éclairage en tête.
    *
-   * Quatre spots dans un séjour, c'était quatre poses suivies de quatre
-   * réglages. La ligne se demande donc d'un geste, et le nombre se choisit
-   * dans la foulée.
+   * L'app regarde la pièce et propose ; la ligne de spots au nombre voulu, qui
+   * tenait cette place, est la dernière carte des idées (voir `EclairageSheet`).
    */
-  it('ouvre le menu du plafond, ligne de spots en tête', () => {
+  it('ouvre le menu du plafond, idées d’éclairage en tête', () => {
     const tree = monter();
     act(() => bouton(tree, 'Édition')!.props.onPress());
     act(() => {
@@ -1553,7 +1552,7 @@ describe('la rangée d’outils', () => {
     act(() => bouton(tree, 'Plafond')!.props.onPress());
     const vu = textes(tree);
     expect(vu).toContain('Équiper le plafond');
-    expect(vu).toContain('Ligne de spots');
+    expect(vu).toContain('Idées d’éclairage');
     // Et le catalogue entier derrière elle, pas seulement le premier.
     for (const k of CEILING_KINDS) {
       expect(vu).toContain(CEILINGS[k].label);
