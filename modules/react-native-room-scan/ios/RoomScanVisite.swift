@@ -72,6 +72,18 @@ import simd
  */
 @objc(RoomScanVisite)
 final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
+  // ESSAI SEULEMENT : le journal du film (voir tools/film-passage).
+  private static let plume = DispatchQueue(label: "essai.trace")
+  private static let cahier: FileHandle? = {
+    let u = FileManager.default.temporaryDirectory.appendingPathComponent("passage.log")
+    FileManager.default.createFile(atPath: u.path, contents: nil)
+    return try? FileHandle(forWritingTo: u)
+  }()
+  static func trace(_ t: @autoclosure () -> String) {
+    let l = String(format: "%.4f ", Date().timeIntervalSince1970) + t() + "\n"
+    plume.async { cahier?.write(l.data(using: .utf8)!) }
+  }
+  @objc func didSetProps(_ noms: [String]) { Self.trace("props " + noms.joined(separator: ",")) }
   private let vue = SCNView(frame: .zero)
   private let scene = SCNScene()
   private let oeil = SCNNode()
@@ -409,12 +421,14 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   /** La caméra de la maquette en orbite, posée directement : voir `cle`. */
   func poserOrbite(_ valeurs: [NSNumber]) {
+    Self.trace("poserOrbite " + valeurs.map { String(format: "%.3f", $0.floatValue) }.joined(separator: " "))
     Self.orbitesEnAttente.removeValue(forKey: cle)
     orbite = valeurs
   }
 
   /** La levée de la maquette au retour d'un scan, posée directement. */
   func poserLevee(_ k: NSNumber, solY y: NSNumber) {
+    Self.trace("poserLevee \(k) \(y)")
     Self.leveesEnAttente.removeValue(forKey: cle)
     solY = y
     levee = k
@@ -767,12 +781,14 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   override func layoutSubviews() {
     super.layoutSubviews()
     let change = vue.frame.size != bounds.size
+    if change { Self.trace("taille \(bounds.size)") }
     vue.frame = bounds
     if change { reveiller() }
   }
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
+    Self.trace("fenetre \(window != nil)")
     if window != nil { reveiller() }
   }
 
@@ -829,6 +845,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private var premiereAnnoncee = false
 
   func renderer(_ renderer: SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
+    let q = bati.presentation
+    Self.trace(String(format: "image k=%.4f y=%.4f modele=%.4f", q.scale.y, q.position.y, bati.scale.y))
     guard guetteLaPremiere else { return }
     guetteLaPremiere = false
     DispatchQueue.main.async { [weak self] in
@@ -967,6 +985,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
    * C'est exactement ce que fait la projection des cotes par-dessus.
    */
   private func lever() {
+    Self.trace("lever levee=\(levee) solY=\(solY)")
     let k = max(0.001, min(1, levee.floatValue))
     let y0 = solY.floatValue
     SCNTransaction.begin()
@@ -986,6 +1005,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
    */
   func construire(monte: Bool, pivot: Float, duree: Double) {
     guard pivot.isFinite, duree.isFinite else { return }
+    Self.trace("construire monte=\(monte) pivot=\(pivot) duree=\(duree)")
     func poser(_ k: Float) {
       bati.scale = SCNVector3(x: 1, y: k, z: 1)
       bati.position = SCNVector3(x: 0, y: pivot * (1 - k), z: 0)
@@ -1246,6 +1266,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // Une reconstruction plus récente est partie : elle contient celle-ci.
     guard let o = ouvrage, numero.estToujours(n) else { return }
     enChantier = []
+    Self.trace("accrocher bati=\(o.bati != nil) sols=\(o.sols != nil) meubles=\(o.meubles != nil)")
     if let d = o.dehors {
       leDehors = d
       poserLeDehors()
