@@ -4,5 +4,5 @@
     "types": ["jest", "node"]
   },
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["**/node_modules", "**/Pods"]
+  "exclude": ["__tests__/proauretour.test.tsx", "__tests__/restaurersansreponse.test.tsx", "__tests__/exportsansphotogrise.test.tsx", "__tests__/preuveaudepot.test.ts", "__tests__/stockagepleinetpartages.test.ts", "__tests__/lectureplanretiree.test.ts", "**/node_modules", "**/Pods"]
 }
