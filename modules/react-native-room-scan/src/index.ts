@@ -277,6 +277,8 @@ export interface MesuresDuScan {
     /** Secondes avant la première ancre ; absent si aucune n'est venue. */
     premiereAncre?: number;
     ancresMax: number;
+    /** L'app s'était fermée en plein scan juste avant : tant de fois de suite. */
+    plantages?: number;
     /** Part des images portant une carte de profondeur (%). */
     profondeur: number;
     profondeurDemandee: boolean;
@@ -901,6 +903,18 @@ export const RoomScan = {
   abandon: (): void =>
     RoomScanModule?.abandonRoomScan ? RoomScanModule.abandonRoomScan() : RoomScanModule.pauseRoomScan(),
   resume: (): void => RoomScanModule.resumeRoomScan(),
+
+  /**
+   * LE RELEVÉ D'UN SCAN COUPÉ NET (l'app s'est fermée en plein balayage), tel
+   * que le natif l'a recopié toutes les dix secondes : un `ScanResult` en
+   * JSON, sans couleurs ni reliefs, et l'heure de la copie (`at`). Il s'efface
+   * en se lisant. `null` : rien à reprendre, un scan est en cours, ou un
+   * binaire d'avant.
+   */
+  prendreLeSecours: (): Promise<string | null> =>
+    RoomScanModule?.prendreLeSecours ? RoomScanModule.prendreLeSecours() : Promise.resolve(null),
+  /** Le plan est sur le disque : la copie de secours s'efface. */
+  effacerLeSecours: (): void => RoomScanModule?.effacerLeSecours?.(),
 
   /**
    * ON REFAIT LE DERNIER SCAN — à appeler juste avant `start` ou

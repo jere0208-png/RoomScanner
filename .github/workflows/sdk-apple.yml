@@ -10,7 +10,7 @@ name: SDK Apple (scan)
 on:
   workflow_dispatch:
   push:
-    branches: [tour/lidar, tour/lidar-2]
+    branches: [tour/lidar, tour/lidar-2, tour/scan-secours]
     paths:
       - '.github/workflows/sdk-apple.yml'
       - 'tools/essais-swift/**'
@@ -22,6 +22,7 @@ on:
       - 'modules/react-native-room-scan/ios/RoomScanReliefRegle.swift'
       - 'modules/react-native-room-scan/ios/RoomScanCopie.swift'
       - 'modules/react-native-room-scan/ios/RoomScanVue.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanSecours.swift'
 
 permissions:
   contents: read
@@ -41,7 +42,7 @@ jobs:
           swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
           swiftc -O -emit-module -emit-library -static -module-name ARKit -I . $S/ARKit/ARKit.swift
           IOS=../modules/react-native-room-scan/ios
-          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift \
+          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift $S/secours.swift $IOS/RoomScanSecours.swift \
             $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanAbords.swift $IOS/RoomScanMemoire.swift $IOS/RoomScanVue.swift \
             $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift -o essais
           ./essais

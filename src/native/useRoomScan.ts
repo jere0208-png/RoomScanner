@@ -12,7 +12,7 @@ import { rangerSansMot } from '../ui/miseDeCote';
 import { useUsage } from '../store/usage';
 import { useFinDuScan, type FinDuScan, type ReleveDAvant } from '../store/finDuScan';
 import { ceQuOnRefait } from '../ui/refaire';
-import { cleDuDernierRetour } from '../store/scanStore';
+import { cleDuDernierRetour, lacherLaCopie } from '../store/scanStore';
 import { direLeRetour } from '../store/libelleDuGeste';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
@@ -807,6 +807,7 @@ export function useRoomScan() {
           if (!refait.fin.avant) useScanStore.getState().choixALaCorbeille();
           useScanStore.getState().ecrireBrouillon();
         }
+        lacherLaCopie();
         enRefait = null;
         if (refait) trierDeCote();
         if (devants && brut) {
