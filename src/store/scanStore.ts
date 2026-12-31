@@ -52,7 +52,7 @@ import type { RaisonInterruption } from '../ui/interruption';
 import { astuce, useAstuce } from '../ui/astuce';
 import { effacerLaCopie, prendreLaCopie } from '../native/copieDeSecours';
 import { alerte } from '../ui/alerte';
-import { identiteDuCompte, useAccountStore } from './accountStore';
+import { CLE_MONTES, CLE_REPRISE, identiteDuCompte, useAccountStore } from './accountStore';
 import {
   CEILINGS,
   insetOnRing,
@@ -1313,15 +1313,15 @@ export function nomDuJour(jour: string, pris: string[]): string {
  * retire le préfixe, et les fins de nom des versions d'avant (« (copie) »,
  * « — version 2 »). Le nom d'origine se coupe pour laisser sa place au préfixe.
  */
-export function nomDeCopie(nom: string, pris: string[], max = NOM_PLAN_MAX): string {
+export function nomDeCopie(nom: string, pris: string[], max = NOM_PLAN_MAX, mot = 'Copie'): string {
   const deja = new Set(pris.map((x) => x.trim().toLowerCase()));
   const base = nom
     .trim()
-    .replace(/^Copie (?:\d+ )?de (\S.*)$/, '$1')
+    .replace(/^(?:Copie|Retouches) (?:\d+ )?de (\S.*)$/, '$1')
     .replace(/^(.*\S) — version \d+$/, '$1')
     .replace(/^(.*\S) \(copie\)$/, '$1');
   const essai = (k: number) => {
-    const prefixe = k === 1 ? 'Copie de ' : `Copie ${k} de `;
+    const prefixe = k === 1 ? `${mot} de ` : `${mot} ${k} de `;
     return `${prefixe}${couperLeNom(base, max - prefixe.length)}`;
   };
   let k = 1;
@@ -1825,6 +1825,20 @@ function contenuSain<C extends Partial<Pick<SavedScan, 'walls' | 'openings' | 'o
   return { ...c, walls, openings, objects, rooms };
 }
 
+/**
+ * LE RELEVÉ INTERROMPU PASSE PAR LE MÊME TAMIS QUE LES PLANS — lecture
+ * « robustesse » : un seul mur sans extrémité, et « Reprendre » tombait. Le
+ * relevé était là, sans aucun moyen de l'ouvrir.
+ */
+function filetSain<C extends object>(entree: C): C {
+  const s = { ...contenuSain(entree as Partial<BrouillonScan>) } as Record<string, unknown>;
+  for (const champ of ['walls', 'openings', 'objects', 'rooms', 'fixtures', 'photos', 'ceiling', 'notes', 'mesures']) {
+    const liste = s[champ];
+    if (liste != null) s[champ] = Array.isArray(liste) ? liste.filter((x) => x != null) : [];
+  }
+  return s as C;
+}
+
 /** Le plan porte-t-il déjà la version de ce format (ou d'un plus récent) ? */
 function estampille(s: { schema?: unknown }): boolean {
   return typeof s.schema === 'number' && s.schema >= SCHEMA_PLAN;
@@ -2164,8 +2178,11 @@ const HAUT_DES_MURS_KEY = 'roomscanner.hautDesMursNoir.v1';
  *
  * Sans lui, chaque lancement reposerait les plans que l'électricien a
  * supprimés la veille : le contraire d'un service.
+ *
+ * La sauvegarde iCloud le ramène avec les plans : sur un iPhone neuf, c'est le
+ * compte qui l'efface (voir `charger` dans `accountStore`).
  */
-const REPRISE_KEY = 'roomscanner.reprise.v1';
+const REPRISE_KEY = CLE_REPRISE;
 
 /**
  * TROIS CHOIX, ET « SYSTÈME » EN FAIT PARTIE.
@@ -2215,6 +2232,55 @@ const ecrits = new Map<string, Ecrit>();
 let bibliothequeChargee = false;
 const gardes = new Set<string>();
 /**
+ * LA DERNIÈRE HEURE VUE — lecture « robustesse » : la corbeille croyait
+ * l'horloge sur parole. Une date avancée d'un an dans les Réglages, et les
+ * trente jours étaient passés : tout partait à l'ouverture. `null` : pas
+ * encore relue (voir `loadSaves`), l'horloge ne se juge pas.
+ */
+const HEURE_KEY = 'roomscanner.heure.v1';
+let heureVue: number | null = null;
+/** Celle que porte le disque : une écriture par heure suffit. */
+let heureEcrite = 0;
+const JOUR_MS = 24 * 3600 * 1000;
+/** Au-delà, ce n'est plus une nuit ni un week-end : app fermée longtemps, ou horloge changée. */
+const SAUT_MS = 3 * JOUR_MS;
+
+/**
+ * LES ÉCHÉANCES APRÈS UN SAUT DE L'HORLOGE, ou `null` si elle n'a pas sauté.
+ *
+ * On ne sait pas distinguer deux mois d'absence d'une date changée : l'absence
+ * compte pour UN jour de corbeille. Rien ne part d'un coup à la réouverture, et
+ * la corbeille finit quand même par se vider. En arrière, une échéance ne peut pas
+ * être plus loin que si l'on jetait maintenant.
+ */
+function echeancesRecalees(saves: SavedScan[], maintenant: number): SavedScan[] | null {
+  if (heureVue === null) return null;
+  const ecart = maintenant - heureVue;
+  if (ecart >= 0 && ecart <= SAUT_MS) return null;
+  const pousse = Math.max(0, ecart);
+  return saves.map((x) => {
+    if (!x.corbeille && !x.supprimeLe) return x;
+    const corbeille = x.corbeille && Math.min(maintenant, x.corbeille + Math.max(0, pousse - JOUR_MS));
+    const supprimeLe = x.supprimeLe && Math.min(maintenant + GARDE_NON_ENREGISTRE_MS, x.supprimeLe + pousse);
+    return corbeille === x.corbeille && supprimeLe === x.supprimeLe ? x : { ...x, corbeille, supprimeLe };
+  });
+}
+
+/** Retient l'heure, une fois les échéances recalées sur le disque : l'inverse les perdrait. */
+function retenirLHeure(maintenant: number) {
+  if (heureVue === null) return;
+  heureVue = maintenant;
+  if (Math.abs(maintenant - heureEcrite) < 3600 * 1000) return;
+  const avant = heureEcrite;
+  heureEcrite = maintenant;
+  apresEcriture()
+    .then((ok) => (ok ? AsyncStorage.setItem(HEURE_KEY, String(maintenant)) : Promise.reject(new Error('plans non écrits'))))
+    .catch(() => {
+      heureEcrite = avant;
+    });
+}
+
+/**
  * Remis à zéro par les tests qui repartent à neuf : une bibliothèque neuve
  * est vide ET entièrement connue.
  */
@@ -2225,6 +2291,11 @@ export function resetPersistCache() {
   // La file des suppressions se relira du disque (voir `chargerLaFile`).
   fileDesSuppressions = null;
   rejouEnCours = null;
+  monteeEnCours = null;
+  depotsEnVol.clear();
+  filetEnPanne = false;
+  brouillonEnVol = Promise.resolve(true);
+  heureVue = null;
 }
 
 /**
@@ -2275,6 +2346,20 @@ async function garderTelQuel(id: string, contenu: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/**
+ * ILLISIBLE N'EST PAS VIDE — lecture « robustesse » : un relevé interrompu
+ * qu'on ne savait pas relire s'effaçait. Laissé en place, le prochain relevé
+ * l'écraserait : son texte passe à côté. Refusé par le disque, il reste.
+ */
+async function mettreLIllisibleDeCote(cle: string, texte: string): Promise<void> {
+  try {
+    await AsyncStorage.setItem(`${cle}.illisible`, texte);
+    await AsyncStorage.removeItem(cle);
+  } catch {
+    // Pas de place : il attend là où il est.
   }
 }
 
@@ -2659,6 +2744,60 @@ function rejouerPour(qui: Identite | null): Promise<number> {
   return rejouEnCours;
 }
 
+/**
+ * CE QUE LE COMPTE A DÉJÀ REÇU, plan par plan.
+ *
+ * `maj` est la version en ligne dont ce téléphone est parti, `ici` la date
+ * qu'avait alors le plan. On compare ces deux-là à l'identique, jamais « plus
+ * récent que » : deux téléphones n'ont pas la même heure, et un iPhone restauré
+ * d'une sauvegarde repart d'une vieille version.
+ *
+ * Un plan ici et pas en ligne, c'est aussi deux histoires contraires : jamais
+ * monté, il doit partir ; monté, puis jeté depuis un autre téléphone, il ne doit
+ * surtout pas revenir. Le catalogue ne dit pas laquelle ; cette liste, si.
+ */
+interface Monte {
+  maj: number;
+  ici: number;
+  /** Envoyés sans réponse : ils ont pu arriver. Les prendre pour ceux d'un autre ferait une copie de trop. */
+  essais?: number[];
+}
+type Montes = Record<string, Monte>;
+let notesEnVol: Promise<unknown> = Promise.resolve();
+/** Relit la liste de ce compte, change ce que `f` change, et la rend. Ne lève jamais. */
+function lesMontes(qui: Identite, f: (m: Montes) => Montes = (m) => m): Promise<Montes> {
+  const suite = notesEnVol.then(async () => {
+    let avant: Montes = {};
+    try {
+      const lu = JSON.parse((await AsyncStorage.getItem(CLE_MONTES)) ?? 'null');
+      // La liste d'un autre compte ne dit rien de celui-ci.
+      if (lu?.identifiant === qui.identifiant && lu.plans) avant = lu.plans;
+    } catch {
+      // Illisible : au pire, un plan jeté ailleurs remonte une fois.
+    }
+    const apres = f(avant);
+    if (apres !== avant) {
+      await AsyncStorage.setItem(CLE_MONTES, JSON.stringify({ identifiant: qui.identifiant, plans: apres })).catch(() => {});
+    }
+    return apres;
+  });
+  notesEnVol = suite;
+  return suite;
+}
+const noterMonte = (qui: Identite, id: string, m: Monte) => lesMontes(qui, (avant) => ({ ...avant, [id]: m }));
+/**
+ * UN PLAN D'AVANT CETTE LISTE : en ligne et pas plus récent, c'est le nôtre ;
+ * plus récent, il vient d'ailleurs, et ce téléphone est parti du sien.
+ */
+const departSuppose = (ici: number, enLigne: number): Monte => ({ maj: Math.min(ici, enLigne), ici: Math.min(ici, enLigne) });
+/** Un plan ne se dépose qu'une fois à la fois : deux dépôts feraient deux copies. */
+const depotsEnVol = new Map<string, Promise<void>>();
+
+/** Une seule montée à la fois : deux enverraient tout en double. */
+let monteeEnCours: Promise<number> | null = null;
+/** Trois échecs de suite : le réseau n'est pas là, inutile d'insister. */
+const RATES_DE_SUITE = 3;
+
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 /**
  * Enregistrer un scan ne réécrit plus la bibliothèque entière.
@@ -2687,6 +2826,17 @@ let persistTimer: ReturnType<typeof setTimeout> | null = null;
  */
 export type PanneEcriture = { quand: number; message: string } | null;
 let signalerPanne: (p: PanneEcriture) => void = () => {};
+/**
+ * LE FILET QUI NE S'ÉCRIT PAS SE DIT, UNE FOIS — lecture « robustesse » : en
+ * mode Électricité rien ne s'enregistre tout seul, le filet est donc seul à
+ * garder le travail, et son échec se taisait. Vrai tant que la panne déjà
+ * dite dure : il réessaie toutes les trente secondes, le message non.
+ */
+let filetEnPanne = false;
+function direQueLeFiletRate() {
+  if (!filetEnPanne) signalerPanne({ quand: Date.now(), message: 'Vos derniers changements n’ont pas pu être gardés' });
+  filetEnPanne = true;
+}
 
 /**
  * TOUTES LES TRENTE SECONDES, PAS PLUS SOUVENT.
@@ -2702,6 +2852,11 @@ let draftTimer: ReturnType<typeof setInterval> | null = null;
 let draftEcrit = '';
 /** La même chose pour `CHOIX_KEY`. */
 let choixEcrit = '';
+/**
+ * Le brouillon qui tient le travail est-il sur le disque ? Vrai quand il n'y
+ * en a pas besoin. Ce qu'il remplace ne s'efface qu'après lui.
+ */
+let brouillonEnVol: Promise<boolean> = Promise.resolve(true);
 
 function arreterBrouillon() {
   if (draftTimer) clearInterval(draftTimer);
@@ -3954,6 +4109,8 @@ export interface ScanState {
   envoiEnLigne: { enAttente: string[]; dernierEnvoi: number | null };
   /** Renvoie les plans dont l'envoi a échoué ; rend combien sont passés. */
   renvoyerLesPlansEnAttente: (qui: Identite | null) => Promise<number>;
+  /** Compare le téléphone au compte, et envoie ce qui manque ou a vieilli en ligne ; rend combien sont passés. */
+  mettreEnLigneCeQuiManque: () => Promise<number>;
   /**
    * Redescend les relevés que le compte garde et que ce téléphone n'a pas,
    * et rend leur nombre. C'est le geste d'après une réinstallation. Un plan
@@ -4767,6 +4924,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   // Le pont entre l'écriture différée — qui vit hors du store — et l'état que
   // l'écran observe. Une seule alerte par incident : voir `persistSoon`.
   signalerPanne = (p) => {
+    // Un plan refusé par le disque vient de le dire : le filet n'a pas à le redire.
+    filetEnPanne = true;
     if (p && get().panne) return;
     set({ panne: p });
   };
@@ -5345,12 +5504,145 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         get()
           .deposerAuCompte(id, identiteDuCompte())
           .catch(() => {
-            // Un dépôt manqué ne se dit pas : le prochain enregistrement
-            // remontera le plan, et l'original n'a jamais quitté le
-            // téléphone.
+            // Un dépôt manqué ne se dit pas : le prochain retour dans l'app
+            // le remontera (voir `mettreEnLigneCeQuiManque`), et l'original
+            // n'a jamais quitté le téléphone.
           });
       }, DEPOT_DELAI),
     );
+  };
+
+  /** Dit au profil si ce plan est en ligne. `null` : il n'avait rien à y envoyer. */
+  const noterLEnvoi = (id: string, ok: boolean | null) => {
+    const e = get().envoiEnLigne;
+    const autres = e.enAttente.filter((x) => x !== id);
+    set({
+      envoiEnLigne: {
+        enAttente: ok === false ? [...autres, id] : autres,
+        dernierEnvoi: ok ? Date.now() : e.dernierEnvoi,
+      },
+    });
+  };
+
+  const deposerLePlan = async (id: string, qui: Identite) => {
+    const save = get().saves.find((s) => s.id === id);
+    // Ce que le compte garde, c'est ce qu'on a ENREGISTRÉ : ni le plan
+    // rangé pour douze heures, ni les modifications qui attendent.
+    if (!save || save.supprimeLe) return;
+    /*
+      LA VERSION EN LIGNE A-T-ELLE CHANGÉ SANS NOUS ? — un iPhone restauré d'une
+      sauvegarde retrouve un vieux plan ; retouché, il se datait d'aujourd'hui
+      et écrasait celui d'hier, fait depuis.
+    */
+    const liste = await catalogueDesPlans(qui).catch(() => null);
+    if (!liste) {
+      noterLEnvoi(id, false);
+      return;
+    }
+    const enLigne = liste.find((p) => p.scan === id)?.maj;
+    const note = (await lesMontes(qui))[id] ?? (enLigne === undefined ? undefined : departSuppose(save.updatedAt, enLigne));
+    if (note && enLigne !== undefined && enLigne !== note.maj && !note.essais?.includes(enLigne)) {
+      // Pas retouché ici : il n'y a rien à garder, et rien à envoyer.
+      if (save.updatedAt === note.ici) noterLEnvoi(id, null);
+      else await garderLesDeux(save, qui);
+      return;
+    }
+    const essais = note?.essais ?? [];
+    // Toujours au-dessus de ce que le serveur a pu recevoir : sur une horloge en
+    // retard, il répondait « reçu » et gardait l'ancien.
+    const maj = Math.max(save.updatedAt, ...[...essais, enLigne ?? -1].map((x) => x + 1));
+    await noterMonte(qui, id, { maj: note?.maj ?? 0, ici: note?.ici ?? 0, essais: [...essais.slice(-19), maj] });
+    let depose = false;
+    try {
+      depose = await deposerPlan(qui, {
+        scan: save.id,
+        nom: save.name,
+        maj,
+        contenu: JSON.stringify({ ...save, retouche: undefined }),
+      });
+    } catch (e) {
+      noterLEnvoi(id, false);
+      throw e;
+    }
+    /*
+      JETÉ PENDANT QU'IL MONTAIT : la demande de retrait a pu arriver au
+      serveur avant lui. On la refait, sinon il reviendrait après une
+      réinstallation.
+    */
+    if (!get().saves.some((s) => s.id === id)) {
+      await changerLaFile((f) => [
+        ...f.filter((e) => !(e.scan === id && e.identifiant === qui.identifiant)),
+        { scan: id, identifiant: qui.identifiant, le: Date.now() },
+      ]);
+    } else {
+      noterLEnvoi(id, depose === true);
+      if (depose === true) await noterMonte(qui, id, { maj, ici: save.updatedAt });
+    }
+    // Le serveur répond : c'est le moment de lui renvoyer les suppressions
+    // faites sans réseau (voir `SuppressionEnAttente`).
+    if (depose === true) rejouerPour(qui).catch(() => {});
+  };
+
+  /**
+   * DEUX VERSIONS DU MÊME PLAN : on garde les deux, sans rien demander. Celle du
+   * compte reprend sa place ; ce qu'on a retouché ici devient « Retouches de … »,
+   * un plan à lui. L'inverse ferait la même chose à l'autre téléphone, et les
+   * copies se renverraient la balle.
+   *
+   * Un plan ouvert, ou à reprendre à l'accueil, ne change pas sous les doigts :
+   * rien ne monte, et l'on y revient au prochain retour dans l'app.
+   */
+  const garderLesDeux = async (save: SavedScan, qui: Identite) => {
+    const { id } = save;
+    const intact = () => {
+      const st = get();
+      const aLEcran = st.currentSaveId === id && !['home', 'library', 'profil'].includes(st.screen);
+      const aReprendre = st.brouillon?.saveId === id || st.choixGarde?.saveId === id;
+      return !aLEcran && !aReprendre && st.saves.find((x) => x.id === id) === save;
+    };
+    // Tant que rien n'est tranché, rien ne monte : la version du compte reste.
+    noterLEnvoi(id, false);
+    if (!intact()) return;
+    const plan = await reprendrePlan(qui, id).catch(() => null);
+    let lu: SavedScan | null = null;
+    try {
+      lu = plan && (JSON.parse(plan.contenu) as SavedScan);
+    } catch {
+      // Illisible : la version du compte reste où elle est.
+    }
+    if (!plan || !lu || !planValide(lu as unknown, id) || !intact()) return;
+    const contenu = (x: SavedScan) => JSON.stringify({ ...x, updatedAt: 0, schema: 0, retouche: undefined });
+    if (contenu(lu) === contenu(save)) {
+      // Le même plan, monté sans que la réponse nous revienne.
+      await noterMonte(qui, id, { maj: plan.maj, ici: save.updatedAt });
+      noterLEnvoi(id, true);
+      return;
+    }
+    const copie: SavedScan = {
+      ...save,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name: nomDeCopie(save.name, get().saves.map((x) => x.name), NOM_PLAN_MAX, 'Retouches'),
+      // Un numéro de devis envoyé n'appartient qu'à un seul plan.
+      devis: lu.devis?.numero === save.devis?.numero ? sansNumero(save.devis) : save.devis,
+    };
+    const ecrire = (saves: SavedScan[]) => {
+      set({ saves });
+      persistSoon(saves);
+    };
+    ecrire([copie, ...get().saves]);
+    // La copie sur le disque d'abord : l'app peut se fermer entre les deux.
+    if (!(await apresEcriture()) || !intact()) {
+      ecrire(get().saves.filter((x) => x.id !== copie.id));
+      return;
+    }
+    const original = migrateSave(lu);
+    ecrire(get().saves.map((x) => (x.id === id ? original : x)));
+    // Ce que l'éditeur a encore en main, c'est la retouche.
+    if (get().currentSaveId === id) set({ currentSaveId: copie.id, scanName: copie.name });
+    await noterMonte(qui, id, { maj: plan.maj, ici: original.updatedAt });
+    noterLEnvoi(id, null);
+    deposerPlusTard(copie.id);
+    astuce('Une version plus récente était en ligne. Vos retouches sont à côté.', { icone: 'save' });
   };
 
   /** Ce que le plan à l'écran contient — tel qu'une entrée le garderait. */
@@ -9352,37 +9644,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       photos. C'est du texte, il monte sans rien coûter — et les images,
       elles, ne quittent jamais la photothèque de l'électricien.
     */
-    deposerAuCompte: async (id, qui) => {
-      if (!qui) return;
-      const save = get().saves.find((s) => s.id === id);
-      // Ce que le compte garde, c'est ce qu'on a ENREGISTRÉ : ni le plan
-      // rangé pour douze heures, ni les modifications qui attendent.
-      if (!save || save.supprimeLe) return;
-      const noter = (ok: boolean) => {
-        const e = get().envoiEnLigne;
-        const autres = e.enAttente.filter((x) => x !== id);
-        set({
-          envoiEnLigne: ok
-            ? { enAttente: autres, dernierEnvoi: Date.now() }
-            : { enAttente: [...autres, id], dernierEnvoi: e.dernierEnvoi },
-        });
-      };
-      let depose = false;
-      try {
-        depose = await deposerPlan(qui, {
-          scan: save.id,
-          nom: save.name,
-          maj: save.updatedAt,
-          contenu: JSON.stringify({ ...save, retouche: undefined }),
-        });
-      } catch (e) {
-        noter(false);
-        throw e;
-      }
-      noter(depose === true);
-      // Le serveur répond : c'est le moment de lui renvoyer les suppressions
-      // faites sans réseau (voir `SuppressionEnAttente`).
-      if (depose === true) rejouerPour(qui).catch(() => {});
+    deposerAuCompte: (id, qui) => {
+      if (!qui) return Promise.resolve();
+      const tour = (depotsEnVol.get(id) ?? Promise.resolve()).then(() => deposerLePlan(id, qui));
+      depotsEnVol.set(id, tour.catch(() => {}));
+      return tour;
     },
 
     envoiEnLigne: { enAttente: [], dernierEnvoi: null },
@@ -9401,6 +9667,60 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (!get().envoiEnLigne.enAttente.includes(id)) passes += 1;
       }
       return passes;
+    },
+
+    /*
+      CE QUI N'EST JAMAIS MONTÉ MONTE — lecture « robustesse » : la montée ne
+      tenait qu'à un minuteur de deux secondes et à une file en mémoire.
+      Enregistré sans réseau puis l'app fermée, ou fait avant de prendre le
+      Pro, un plan ne partait jamais, et rien ne le disait.
+
+      N'y monte que ce qui manque au catalogue, ou qu'on a retouché ici depuis
+      (voir `Monte`) : une version plus récente, venue d'un autre téléphone,
+      reste. Les plans partent un par un, sans rien afficher.
+    */
+    mettreEnLigneCeQuiManque: () => {
+      if (monteeEnCours) return monteeEnCours;
+      const tour = (async () => {
+        const qui = identiteDuCompte();
+        const permis = () =>
+          useAccountStore.getState().pro && identiteDuCompte()?.identifiant === qui?.identifiant;
+        if (!qui || !permis() || !get().savesCharges) return 0;
+        const liste = await catalogueDesPlans(qui);
+        if (!liste) return 0;
+        const vivant = (id: string) => get().saves.find((x) => x.id === id && !x.corbeille && !x.supprimeLe);
+        const file = get().envoiEnLigne;
+        // Jeté entre-temps, il n'attend plus rien.
+        if (!file.enAttente.every(vivant)) set({ envoiEnLigne: { ...file, enAttente: file.enAttente.filter(vivant) } });
+        const enLigne = new Map(liste.map((p) => [p.scan, p.maj]));
+        const ici = get().saves.map((x) => x.id);
+        // Noté AVANT toute retouche : un plan en retard le resterait sans qu'on le sache.
+        const montes = await lesMontes(qui, (m) => {
+          const neufs = get().saves.filter((x) => enLigne.has(x.id) && !m[x.id]);
+          if (neufs.length === 0) return m;
+          return { ...m, ...Object.fromEntries(neufs.map((x) => [x.id, departSuppose(x.updatedAt, enLigne.get(x.id)!)])) };
+        });
+        let passes = 0;
+        let rates = 0;
+        for (const id of ici) {
+          if (!permis()) break;
+          const plan = vivant(id);
+          // Son minuteur court : il part dans deux secondes, avec le dernier geste.
+          if (!plan || depots.has(id)) continue;
+          const aJour = plan.updatedAt === montes[id]?.ici;
+          if (aJour && !get().envoiEnLigne.enAttente.includes(id)) continue;
+          await get().deposerAuCompte(id, qui).catch(() => {});
+          if (!get().envoiEnLigne.enAttente.includes(id)) {
+            passes += 1;
+            rates = 0;
+          } else if (++rates >= RATES_DE_SUITE) break;
+        }
+        return passes;
+      })();
+      monteeEnCours = tour.catch(() => 0).finally(() => {
+        monteeEnCours = null;
+      });
+      return monteeEnCours;
     },
 
     /*
@@ -9455,7 +9775,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             persistSoon(get().saves);
             continue;
           }
-          const saves = [migrateSave(lu), ...get().saves];
+          const revenu = migrateSave(lu);
+          if (Number.isFinite(plan.maj)) await noterMonte(qui, lu.id, { maj: plan.maj, ici: revenu.updatedAt });
+          const saves = [revenu, ...get().saves];
           // Un plan illisible ici, lisible au compte : il revient, et la
           // ligne « n'a pas pu être lu » le lâche.
           set({ saves, plansIllisibles: get().plansIllisibles.filter((x) => x !== lu.id) });
@@ -12730,8 +13052,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       deposerPlusTard(id);
     },
 
-    purgerLesEchus: (maintenant = Date.now()) => {
-      const st = get();
+    purgerLesEchus: (heure) => {
+      let st = get();
+      const maintenant = heure ?? Date.now();
+      // Une heure dictée n'est pas l'horloge du téléphone : elle ne se juge pas.
+      if (heure === undefined) {
+        const saves = echeancesRecalees(st.saves, maintenant);
+        if (saves?.some((x, i) => x !== st.saves[i])) {
+          set({ saves });
+          persistSoon(saves);
+          // Et l'on fait le ménage quand même : ouverte une fois par semaine,
+          // l'app verrait un saut à chaque fois et ne jetterait jamais rien.
+          st = get();
+        }
+        retenirLHeure(maintenant);
+      }
       // Le plan qu'on a sous les yeux ne s'efface pas sous le doigt.
       const ouvert = st.screen === 'result' ? st.currentSaveId : null;
       const partis = st.saves.filter(
@@ -14555,9 +14890,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     oublierLeChoix: () => {
       choixEcrit = '';
       if (get().choixGarde) set({ choixGarde: null });
-      // Une fois le plan choisi sur le disque, et pas avant (voir `ecrireBrouillon`).
-      apresEcriture().then((ok) => {
-        if (ok && choixEcrit === '') AsyncStorage.removeItem(CHOIX_KEY).catch(() => {});
+      // Une fois le plan choisi sur le disque, et pas avant (voir `ecrireBrouillon`) :
+      // dans la bibliothèque, ou dans le brouillon que l'électricien enregistrera.
+      Promise.all([apresEcriture(), brouillonEnVol]).then(([ok, tenu]) => {
+        if (ok && tenu && choixEcrit === '') AsyncStorage.removeItem(CHOIX_KEY).catch(() => {});
       });
     },
 
@@ -14676,6 +15012,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const planIntact = !!st.currentSaveId && !st.dirty;
       // Rien à sauver : pas de murs, ou un relevé déjà enregistré tel quel.
       if (!enChoix && !trace && (st.walls.length === 0 || planIntact)) {
+        brouillonEnVol = Promise.resolve(true);
         if (draftEcrit !== '') {
           draftEcrit = '';
           /*
@@ -14727,13 +15064,27 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (vu === choixEcrit) return;
         choixEcrit = vu;
         set({ choixGarde: brouillon });
-        AsyncStorage.setItem(CHOIX_KEY, JSON.stringify(brouillon)).catch(() => {
-          choixEcrit = '';
-        });
-        // Le filet ordinaire, écrit pendant l'assemblage, porte le même relevé :
-        // repris, il s'enregistrerait par-dessus l'ancien.
-        draftEcrit = '';
-        AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+        /*
+          Le filet ordinaire, écrit pendant l'assemblage, porte le même relevé :
+          repris, il s'enregistrerait par-dessus l'ancien. Il ne part pourtant
+          qu'une fois sa relève écrite — lecture « robustesse » : effacé avant,
+          un stockage plein ne laissait ni l'un ni l'autre.
+        */
+        const filet = draftEcrit;
+        AsyncStorage.setItem(CHOIX_KEY, JSON.stringify(brouillon)).then(
+          () => {
+            filetEnPanne = false;
+            // Choisi entre-temps, c'est ce filet-là qui tient le plan.
+            if (choixEcrit !== vu || draftEcrit !== filet) return;
+            draftEcrit = '';
+            brouillonEnVol = Promise.resolve(true);
+            AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+          },
+          () => {
+            choixEcrit = '';
+            direQueLeFiletRate();
+          },
+        );
         return;
       }
       // L'horodatage change à chaque tick : on compare SANS lui, sinon on
@@ -14742,11 +15093,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (empreinte === draftEcrit) return;
       draftEcrit = empreinte;
       brouillonEnVol = AsyncStorage.setItem(DRAFT_KEY, JSON.stringify(brouillon)).then(
-        () => true,
         () => {
-          // Un brouillon perdu ne se signale pas : c'est un filet, et
-          // l'alerte du disque plein est déjà portée par l'enregistrement.
+          filetEnPanne = false;
+          return true;
+        },
+        () => {
           draftEcrit = '';
+          direQueLeFiletRate();
           return false;
         },
       );
@@ -14880,7 +15233,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           abonnés, avant même la lecture des plans. Chaque valeur se valide
           comme avant ; seules les valables entrent dans l'unique `set`.
         */
-        const [pref, accent, icone, colors, furn, surf, tex, hautNoir] = await lireLesCles([
+        const [pref, accent, icone, colors, furn, surf, tex, hautNoir, heure] = await lireLesCles([
           THEME_KEY,
           ACCENT_KEY,
           ICONE_KEY,
@@ -14889,7 +15242,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           SURFACES_KEY,
           TEXTURES_KEY,
           HAUT_DES_MURS_KEY,
+          HEURE_KEY,
         ]);
+        // Avant les plans : le ménage passe dès qu'ils arrivent (voir `useMaintenant`).
+        heureEcrite = Number(heure) || 0;
+        heureVue = heureEcrite || Date.now();
         const reglages: Partial<ScanState> = {};
         if (pref === 'light' || pref === 'dark' || pref === 'system') {
           reglages.themePref = pref;
@@ -14960,14 +15317,25 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           On ne le reprend PAS d'office : l'utilisateur a pu quitter
           volontairement un essai raté, et se voir imposer son retour serait
           pire que de l'avoir perdu. L'écran d'accueil pose la question.
+
+          UNE LECTURE RATÉE N'EFFACE RIEN — lecture « robustesse » : le
+          stockage qui ne répondait pas une fois au lancement coûtait le
+          relevé, pourtant intact. Il se relira au lancement suivant.
         */
+        let filetLu = true;
+        const lireLeFilet = (cle: string) =>
+          AsyncStorage.getItem(cle).catch(() => {
+            filetLu = false;
+            return null;
+          });
+        const brutDuFilet = await lireLeFilet(DRAFT_KEY);
         try {
-          const brut = await AsyncStorage.getItem(DRAFT_KEY);
+          const brut = brutDuFilet;
           if (brut) {
             const b = JSON.parse(brut) as BrouillonScan;
             // Un brouillon vide n'a rien à proposer.
             if (b && Array.isArray(b.walls) && (b.walls.length > 0 || traceDuBrouillon(b))) {
-              if (contenuCompris(b)) set({ brouillon: b });
+              if (contenuCompris(b)) set({ brouillon: filetSain(b) });
               else {
                 // Le prochain relevé écrirait par-dessus : il devient un plan gardé.
                 const id = `brouillon-${b.at}`;
@@ -14982,18 +15350,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             }
           }
         } catch {
-          // Un brouillon illisible ne protège rien — et sans l'effacement,
-          // il referait trébucher CHAQUE démarrage.
-          AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
+          // Laissé là, il referait trébucher CHAQUE démarrage.
+          if (brutDuFilet) await mettreLIllisibleDeCote(DRAFT_KEY, brutDuFilet);
         }
         /*
           L'APP S'EST FERMÉE EN PLEIN SCAN : la dernière pièce vue revient comme
           un relevé interrompu, par le même chemin qu'à « Terminer ». Un
           brouillon déjà là passe devant, et la copie attend le lancement
-          d'après : on ne pose pas deux questions, et l'on ne jette rien.
+          d'après : on ne pose pas deux questions, et l'on ne jette rien. Un
+          brouillon qu'on n'a pas pu lire compte aussi : on écrirait dessus.
         */
         try {
-          const copie = get().brouillon || get().scanning ? null : await prendreLaCopie();
+          const copie = !filetLu || get().brouillon || get().scanning ? null : await prendreLaCopie();
           const plan = copie && get().planDuReleve(copie.releve);
           if (copie && plan && plan.walls.length > 0) {
             const b: BrouillonScan = {
@@ -15014,15 +15382,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         } catch {
           // Une copie qui ne donne pas de plan ne coûte que le scan coupé.
         }
+        const brutDuChoix = await lireLeFilet(CHOIX_KEY);
         try {
-          const brut = await AsyncStorage.getItem(CHOIX_KEY);
+          const brut = brutDuChoix;
           const b = brut ? (JSON.parse(brut) as BrouillonScan) : null;
           // Écrit par une version plus récente, il attend sur le disque qu'elle revienne.
           if (b && Array.isArray(b.walls) && b.walls.length > 0 && Array.isArray(b.choix?.points) && contenuCompris(b)) {
-            set({ choixGarde: b });
+            const { choix, ...plan } = filetSain(b);
+            // Une étape illisible : plus de choix possible, le relevé s'ouvre à lui seul.
+            const entier = choix!.points.every((p) => p && Array.isArray(p.walls));
+            set({
+              choixGarde: entier ? { ...plan, choix: { ...choix!, points: choix!.points.map(filetSain) } } : { ...plan, saveId: undefined },
+            });
           }
         } catch {
-          AsyncStorage.removeItem(CHOIX_KEY).catch(() => {});
+          if (brutDuChoix) await mettreLIllisibleDeCote(CHOIX_KEY, brutDuChoix);
         }
         /*
           LE GRAND BALAYAGE DES MODÈLES, une fois par ouverture.
@@ -15040,8 +15414,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         */
         const apres = get();
         // Un plan gardé (voir `gardes`) ne dit pas son modèle : tant qu'il y
-        // en a un, rien ne s'efface.
-        if (gardes.size === 0) {
+        // en a un, rien ne s'efface. Ni un relevé interrompu qu'on n'a pas pu lire.
+        if (gardes.size === 0 && filetLu) {
           cleanModelFiles(
             [
               ...apres.saves.map((s) => s.modelPath),

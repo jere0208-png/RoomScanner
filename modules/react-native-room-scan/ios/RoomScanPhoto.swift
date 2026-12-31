@@ -547,10 +547,23 @@ class RoomScanPhoto: NSObject {
     return f
   }
 
+  /**
+   LE STOCKAGE PLEIN SE DIT — lecture « robustesse » : une photo qui n'avait
+   pas pu s'écrire rendait `nil`, comme une annulation, et l'écran se taisait.
+   Le message dit si elle est au moins dans les Photos.
+   */
+  private func rater(dansLesPhotos: Bool) {
+    reject?("PHOTO_ECRITURE",
+            dansLesPhotos ? "dans-les-photos" : "perdue", nil)
+    resolve = nil
+    reject = nil
+  }
+
   /// Écrit l'image en JPEG, côté long ramené à 1600 px. Rend le chemin ET
-  /// les octets écrits : la photothèque les reçoit sans relire le disque.
+  /// les octets : la photothèque les reçoit sans relire le disque. Le chemin
+  /// manque quand le stockage refuse l'écriture ; les octets, eux, sont là.
   /// Lourd — à appeler depuis `atelier`, jamais du fil principal.
-  private func save(_ image: UIImage) -> (chemin: String, donnees: Data)? {
+  private func save(_ image: UIImage) -> (chemin: String?, donnees: Data)? {
     let cote: CGFloat = 1600
     let echelle = min(1, cote / max(image.size.width, image.size.height))
     let taille = CGSize(width: image.size.width * echelle,
@@ -566,10 +579,11 @@ class RoomScanPhoto: NSObject {
                                              withIntermediateDirectories: true)
     let url = dossier.appendingPathComponent("p-\(Int(Date().timeIntervalSince1970 * 1000)).jpg")
     do {
-      try data.write(to: url)
+      // D'un bloc : coupée par un disque plein, l'écriture laissait un fichier tronqué.
+      try data.write(to: url, options: .atomic)
       return (chemin: url.path, donnees: data)
     } catch {
-      return nil
+      return (chemin: nil, donnees: data)
     }
   }
 }
@@ -591,7 +605,7 @@ extension RoomScanPhoto: UIImagePickerControllerDelegate, UINavigationController
         let ecrit = self.save(image)
         DispatchQueue.main.async {
           guard let fait = ecrit else {
-            self.finish(nil)
+            self.rater(dansLesPhotos: false)
             return
           }
           /*
@@ -605,7 +619,12 @@ extension RoomScanPhoto: UIImagePickerControllerDelegate, UINavigationController
           self.archiver(fait.donnees) { id, statut in
             let acces = Self.mot(statut)
             DispatchQueue.main.async {
-              self.finish(fait.chemin, asset: id, acces: acces)
+              // Pas de place pour elle ici : on a quand même tenté les Photos.
+              guard let chemin = fait.chemin else {
+                self.rater(dansLesPhotos: id != nil)
+                return
+              }
+              self.finish(chemin, asset: id, acces: acces)
             }
           }
         }

@@ -154,6 +154,10 @@ export function offreDeBienvenue(
 const CLE = 'roomscanner.compte.v1';
 /** La surprise ne se joue qu'une fois par appareil : le drapeau du déjà-vu. */
 const CLE_SURPRISE = 'roomscanner.surprise.v1';
+/** Les plans que CE compte a déjà reçus (voir `lesMontes` dans `scanStore`). */
+export const CLE_MONTES = 'roomscanner.montes.v1';
+/** « J'ai déjà repris mes plans ici » (voir `REPRISE_KEY` dans `scanStore`). */
+export const CLE_REPRISE = 'roomscanner.reprise.v1';
 /** La surprise s'est-elle déjà montrée (ici ou lors d'un lancement passé) ? */
 let surpriseDejaMontree = false;
 
@@ -318,7 +322,10 @@ interface AccountState {
   profiterSurprise: () => void;
 }
 
-const persister = (s: AccountState) =>
+/** Le jeton que le trousseau tient, s'il en tient un. */
+let jetonAuTrousseau: string | null = null;
+
+const ecrireLeCompte = (s: AccountState) =>
   AsyncStorage.setItem(
     CLE,
     JSON.stringify({
@@ -328,9 +335,23 @@ const persister = (s: AccountState) =>
       proVia: s.proVia,
       plansUtilises: s.plansUtilises,
       bonusEssais: s.bonusEssais,
-      jeton: s.jeton,
+      ...(s.jeton && s.jeton === jetonAuTrousseau ? { auTrousseau: true } : { jeton: s.jeton }),
     }),
   ).catch(() => {});
+
+/**
+ * LE JETON DE SESSION VA AU TROUSSEAU — le stockage de l'app entre désormais
+ * dans la sauvegarde iCloud, et ce jeton ouvre les plans du compte. Il ne
+ * quitte le stockage qu'une fois le trousseau servi : refusé, ou sans
+ * trousseau (Android), il reste où il était.
+ */
+const persister = async (s: AccountState) => {
+  await ecrireLeCompte(s);
+  if ((s.jeton || null) === jetonAuTrousseau) return;
+  await fusionnerMarqueur({ jeton: s.jeton || undefined });
+  const la = useAccountStore.getState();
+  if (la.jeton && la.jeton === jetonAuTrousseau) await ecrireLeCompte(la);
+};
 
 /** Un identifiant d'appareil : posé une fois dans le trousseau, il sert au
  *  verrou côté serveur. Pas besoin de vrai aléa cryptographique — il doit
@@ -352,8 +373,9 @@ async function fusionnerMarqueur(
     plans: patch.plans ?? courant.plans,
     pro: 'pro' in patch ? patch.pro : courant.pro,
     appareil: courant.appareil ?? nouvelAppareil(),
+    jeton: 'jeton' in patch ? patch.jeton : courant.jeton,
   };
-  await ecrireMarqueur(fusion);
+  if (await ecrireMarqueur(fusion)) jetonAuTrousseau = fusion.jeton ?? null;
   return fusion;
 }
 
@@ -448,7 +470,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   },
 
   charger: async () => {
-    let local: Partial<AccountState> = {};
+    let local: Partial<AccountState> & { auTrousseau?: boolean } = {};
     try {
       const brut = await AsyncStorage.getItem(CLE);
       if (brut) local = JSON.parse(brut);
@@ -460,7 +482,18 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     // le Pro, lui, appartient à SON COMPTE — il ne se relit du trousseau
     // que si c'est bien ce compte-là qui se recharge.
     const marqueur = await lireMarqueur();
-    const compteLocal = (local.compte as Compte) ?? null;
+    jetonAuTrousseau = marqueur?.jeton ?? null;
+    const duTrousseau = marqueur?.compte === (local.compte as Compte)?.id ? marqueur?.jeton : undefined;
+    /*
+      UN IPHONE NEUF, RESTAURÉ D'UNE SAUVEGARDE : les plans sont là, le
+      trousseau non. Connecté sans jeton, plus rien ne monterait et rien ne le
+      dirait : on redemande la connexion, et les plans faits depuis la
+      sauvegarde redescendront. Rien ne s'écrit : si le trousseau était
+      seulement verrouillé, le lancement suivant le relit.
+    */
+    const restaure = !!local.auTrousseau && !duTrousseau;
+    if (restaure) AsyncStorage.removeItem(CLE_REPRISE).catch(() => {});
+    const compteLocal = restaure ? null : ((local.compte as Compte) ?? null);
     const proDuTrousseau =
       marqueur?.pro && marqueur.compte === compteLocal?.id
         ? marqueur.pro
@@ -489,8 +522,10 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       ),
       // Le relevé offert survit au redémarrage : c'est un dû.
       bonusEssais: Number(local.bonusEssais) || 0,
-      jeton: typeof local.jeton === 'string' ? local.jeton : null,
+      jeton: typeof local.jeton === 'string' ? local.jeton : (duTrousseau ?? null),
     });
+    // Le jeton d'une version d'avant quitte le stockage.
+    if (compteLocal && local.jeton && marqueur?.compte === compteLocal.id) await persister(get());
     // L'App Store, lui, sait jusqu'à quand c'est payé : on le demande à
     // chaque ouverture, sans attendre la réponse pour afficher l'app.
     get().rafraichirEcheance().catch(() => {});
@@ -545,7 +580,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     const fusion = await fusionnerMarqueur(
       memeCompte
         ? { compte: compte.id }
-        : { compte: compte.id, pro: undefined },
+        : { compte: compte.id, pro: undefined, jeton: undefined },
     );
     const reponse = await api('connecter', {
       identifiant: compte.id,
@@ -696,6 +731,9 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       const r = await api('supprimer', { identifiant: s.compte.id, jeton: s.jeton });
       if (!r?.ok) return 'echec';
       issue = 'efface';
+      // Le serveur a tout effacé : gardée, cette liste ferait croire, au compte
+      // recréé, que ses plans ont été jetés ailleurs, et rien ne remonterait.
+      AsyncStorage.removeItem(CLE_MONTES).catch(() => {});
     }
     // L'identité sort du trousseau ; le compteur de plans y reste, et le
     // Pro tombe avec le compte.

@@ -239,7 +239,7 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import { haptic } from '../ui/haptic';
-import { annoncerAccesPhotos } from '../ui/photos';
+import { annoncerAccesPhotos, prendreUnePhoto } from '../ui/photos';
 import { CeilingIcon } from '../components/CeilingIcon';
 import { rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
 import {
@@ -4476,14 +4476,14 @@ export function ResultScreen() {
     const deFace = siennes.filter((p) => p.side === undefined || p.side === cote);
     const derniere = (deFace.length > 0 ? deFace : siennes).sort((p, q) => q.at - p.at)[0];
     if (derniere) setPhotoVue(derniere.id);
-    else await prendreUnePhoto(wallId);
+    else await ajouterUnePhoto(wallId);
   };
 
   /** Ouvre l'appareil photo pour ce mur ; rend la photo ajoutée, ou rien si l'on renonce. */
-  const prendreUnePhoto = async (wallId: string) => {
+  const ajouterUnePhoto = async (wallId: string) => {
     const w = walls.find((x) => x.id === wallId);
     if (!w) return undefined;
-    const prise = await RoomScan.takePhoto();
+    const prise = await prendreUnePhoto(() => RoomScan.takePhoto());
     if (!prise) return undefined;
     const id = useScanStore.getState().addPhoto(wallId, segLength(w) / 2, prise.path, prise.asset);
     haptic('succes');
@@ -9103,7 +9103,7 @@ export function ResultScreen() {
         // La photo reste ouverte dessous : iOS n'ouvre pas l'appareil photo
         // pendant qu'une fenêtre se referme. La nouvelle prend sa place.
         onAutre={async (wallId) => {
-          const id = await prendreUnePhoto(wallId);
+          const id = await ajouterUnePhoto(wallId);
           if (id) setPhotoVue(id);
         }}
         onDelete={(id) => {

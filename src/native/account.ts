@@ -23,6 +23,8 @@ export interface DeviceMarker {
   pro?: 'code' | 'abonnement';
   /** L'identité STABLE de l'appareil, pour le verrou côté serveur. */
   appareil?: string;
+  /** Le jeton de session : ici, et plus dans le stockage, que la sauvegarde iCloud emporte. */
+  jeton?: string;
 }
 
 export interface AppleIdentity {
@@ -66,18 +68,21 @@ export async function lireMarqueur(): Promise<DeviceMarker | null> {
       plans: Number(lu.plans) || 0,
       pro: lu.pro === 'code' || lu.pro === 'abonnement' ? lu.pro : undefined,
       appareil: typeof lu.appareil === 'string' ? lu.appareil : undefined,
+      jeton: typeof lu.jeton === 'string' ? lu.jeton : undefined,
     };
   } catch {
     return null;
   }
 }
 
-export async function ecrireMarqueur(m: DeviceMarker): Promise<void> {
+/** Rend vrai quand le trousseau l'a vraiment pris. */
+export async function ecrireMarqueur(m: DeviceMarker): Promise<boolean> {
   try {
-    await natif()?.setAccountMarker?.(JSON.stringify(m));
+    return (await natif()?.setAccountMarker?.(JSON.stringify(m))) === true;
   } catch {
     // Sans trousseau (Android, simulateur), le verrou repose sur le
     // stockage local : moins fort, jamais bloquant.
+    return false;
   }
 }
 
