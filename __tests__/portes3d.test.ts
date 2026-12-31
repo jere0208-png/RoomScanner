@@ -334,6 +334,20 @@ describe('les fenêtres et les baies en volume, au bleu du dehors', () => {
     expect(v).toContain('if code == 3 || code == 6 { n.renderingOrder = 6 }');
     expect(v).toContain('code != 5 && code != 6 {');
   });
+
+  // Vu sur l'iPhone simulé : la paroi de douche était un panneau bleu plein, la suspension en verre fumé une poire brune.
+  it('le verre d’un meuble laisse voir à travers, dans sa teinte', () => {
+    const v = readFileSync(join(__dirname, '..', 'modules/react-native-room-scan/ios/RoomScanVisite.swift'), 'utf8');
+    const bloc = v.slice(v.indexOf('    case 3:\n'), v.indexOf('    case 4:\n'));
+    expect(bloc).toContain('m.shaderModifiers = [.fragment: Self.nuanceurVerreTeinte]');
+    expect(bloc).toContain('m.writesToDepthBuffer = false');
+    expect(bloc).not.toMatch(/m\.transparency/);
+    const verre = v.slice(v.indexOf('static let nuanceurVerreTeinte'), v.indexOf('LE DEHORS DE LA VISITE'));
+    expect(verre).toContain('#pragma transparent');
+    expect(verre).toContain('_surface.diffuse.rgb');
+    // Couleur prémultipliée, comme le vitrage.
+    expect(verre).toContain('_output.color = float4(c * a, a);');
+  });
 });
 
 describe('les sièges regardent la pièce, pas le mur', () => {

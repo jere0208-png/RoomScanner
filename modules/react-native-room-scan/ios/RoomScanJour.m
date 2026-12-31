@@ -919,6 +919,12 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
     ambres += s;
     /* Un plan de travail blanc est déjà au plus clair ; un chêne, un tissu ont de la marge. */
     float crete = fminf(CRETE_MEUBLE, fmaxf(CRETE, 0.95f / fmaxf(0.05f, powf(0.3f * meubles[k - 7] + 0.6f * meubles[k - 6] + 0.1f * meubles[k - 5], 2.2f))));
+    /*
+      JAMAIS PLUS CLAIR QUE LE BLANC. Sous quatre lampes, un drap écru passait au jaune citron :
+      son rouge et son vert butaient au plus clair avant son bleu. Il s'en approche, sans l'atteindre.
+    */
+    float franc = powf(fminf(0.84f, fmaxf(0.1f, fmaxf(meubles[k - 7], fmaxf(meubles[k - 6], meubles[k - 5])))), 2.2f);
+    float butoir = fminf(CRETE_MEUBLE * 1.12f, 0.90f / franc), epaule = 0.8f * butoir;
     if (codeEclaire(brut)) for (int i = 0; i < s; i++) {
       float *v = meubles + k + i * 8;
       int dessus = j->nDessus > 0 && estUnDessus(v) ? d1++ : -1;
@@ -963,7 +969,9 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
         or[i] = l > 1e-3f ? fminf(1, ambre / l) : 0;
       }
       if (dansLeTableau(j, p)) l = fmaxf(l, 0.88f);
-      v[6] *= fmaxf(0.35f, fminf(j->nFoyers > 0 ? CRETE_MEUBLE * 1.12f : 1.05f, l * 1.12f));
+      l *= 1.12f;
+      if (j->nFoyers > 0 && l > epaule) l = epaule + (butoir - epaule) * (1 - expf((epaule - l) / (butoir - epaule)));
+      v[6] *= fmaxf(0.35f, j->nFoyers > 0 ? l : fminf(1.05f, l));
     }
     k += s * 8 + n;
   }
