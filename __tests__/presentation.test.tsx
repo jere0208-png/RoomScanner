@@ -192,7 +192,8 @@ describe('le nord dans le dossier', () => {
     // plan PDF ». Chaque carte porte une phrase : ce que la feuille montre,
     // et pour quoi faire.
     const lu = textes(monter('export'));
-    expect(lu).toMatch(/Surfaces, périmètres, portes et fenêtres : pour vos artisans/);
+    // « Métré » est un mot du métier : un peintre ne savait pas ce que c'était.
+    expect(lu).toMatch(/Toutes les mesures en tableau, pièce par pièce : de quoi demander un devis/);
     expect(lu).toMatch(/en perspective, pour s’y projeter/);
     expect(lu).toMatch(/là où l’on perce/);
   });
