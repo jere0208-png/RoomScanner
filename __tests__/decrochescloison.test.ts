@@ -141,6 +141,17 @@ it('le filet : si les décrochés coûtent une pièce, les murs se soudent sans 
     }
   }
 });
+it('une porte dans un doublage : le plan se passe du décroché, la porte garde sa place le long du mur', () => {
+  for (let i = 0; i < 12; i++) {
+    const l = logement(hasard(905 + i), 'doublageCloison');
+    const [, , , [x], [, z1]] = l.pieces[0];
+    const milieu = (1 + z1) / 2;
+    const porte = { ...l.surfaces.find((s) => s.type === 'door')!, id: '00000009-0000-4000-8000-000000000099', transform: [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, x, -0.23, milieu, 1] };
+    expect(finir({ ...l, surfaces: [...l.surfaces, porte] } as Logement).pieces).toBe(5);
+    const posee = st().openings.find((o) => o.id === porte.id)!;
+    expect(Math.abs((posee.a.z + posee.b.z) / 2 - milieu)).toBeLessThan(0.05);
+  }
+});
 it('un placard dont le scan a raté la porte reste clair ; un poteau se remplit', () => {
   const vide = (large: number, fond: number) => {
     const murs = [
