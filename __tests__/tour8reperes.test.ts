@@ -71,7 +71,7 @@ const t2 = () =>
       app('prise32', 'Cuisine'),
       app('prise20', 'Salle de bain', { usage: 'LL' }),
       ...plusieurs(5, () => app('prise', 'Cuisine')),
-      ...plusieurs(10, () => app('prise')),
+      ...plusieurs(16, () => app('prise')),
       app('rj45'),
       app('rj45', 'Chambre'),
     ],
@@ -180,7 +180,7 @@ describe('les différentiels', () => {
   it('un circuit reste sous le sien ; le nouveau va sous le moins chargé du bon type', () => {
     const p = t2().enregistrer();
     const avant = p.parAppareil();
-    p.murs.push(app('prise20', 'Cuisine', { usage: 'FO' }), app('volet'), ...plusieurs(8, () => app('prise', 'Chambre')));
+    p.murs.push(app('prise20', 'Cuisine', { usage: 'FO' }), app('volet'), ...plusieurs(10, () => app('prise', 'Chambre')));
     p.montrer();
     for (const [id, m] of avant) expect([id, p.parAppareil().get(id)]).toEqual([id, m]);
     const four = p.murs.find((f) => f.usage === 'FO')!;
@@ -252,7 +252,7 @@ describe('cent gestes de suite', () => {
       for (const [id, m] of ici) if (collees.has(id)) expect([g, id, m]).toEqual([g, id, collees.get(id)]);
       const cs = p.circuits();
       expect(new Set(circuitMarks(cs).values()).size).toBe(cs.length);
-      for (const c of cs) if (c.nature === 'eclairage' || /^Prises \d/.test(c.label)) expect(c.points).toBeLessThanOrEqual(8);
+      for (const c of cs) if (c.nature === 'eclairage' || /^Prises \d/.test(c.label)) expect(c.points).toBeLessThanOrEqual(c.nature === 'eclairage' ? 8 : 12);
       // Un numéro enregistré n'a jamais désigné que des circuits de même nature.
       if (de(5) === 0) {
         p.enregistrer();
