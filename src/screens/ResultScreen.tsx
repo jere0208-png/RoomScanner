@@ -546,16 +546,7 @@ const REGARDER = {
   toucherOuvre: false,
 };
 
-const uS = <T,>(init: T | (() => T)): [T, React.Dispatch<React.SetStateAction<T>>] => {
-  const [v, pose] = useState<T>(init);
-  const dire = useCallback((x: React.SetStateAction<T>) => {
-    (globalThis as any).__journal?.push([performance.now(), 'ÉTAT ' + (new Error().stack ?? '').split('\n').slice(2, 5).map((l) => l.trim().split(' ').slice(1, 2).join('') + ':' + (l.match(/:(\d+):\d+\)?$/)?.[1] ?? '')).join(' < ') + ' = ' + String(typeof x === 'object' ? Object.keys(x ?? {}).slice(0, 4) : x).slice(0, 60)]);
-    pose(x);
-  }, []);
-  return [v, dire];
-};
 export function ResultScreen() {
-  (globalThis as any).__journal?.push([performance.now(), 'DESSIN']);
   /**
    * CE QUE LE SYSTÈME OCCUPE EN HAUT ET EN BAS, et qu'on lui laisse.
    *
@@ -578,7 +569,7 @@ export function ResultScreen() {
   */
   const panne = useScanStore((st) => st.panne);
   /** Une écriture a raté : la consigne dit « touchez Enregistrer », il reste donc là. */
-  const [ecritureRatee, setEcritureRatee] = uS(false);
+  const [ecritureRatee, setEcritureRatee] = useState(false);
   useEffect(() => {
     if (!panne) return;
     setEcritureRatee(true);
@@ -731,7 +722,7 @@ export function ResultScreen() {
   const aPlusieursNiveaux = niveaux.length > 1;
   // La carte du tracé monte plus haut que la ligne de vue, et davantage en
   // gros texte : mesurée, pour qu'aucun coin ne se pose dessous.
-  const [carteDuTrace, setCarteDuTrace] = uS(0);
+  const [carteDuTrace, setCarteDuTrace] = useState(0);
   const basDuTrace = carteDuTrace > 0 ? ligneOutils + carteDuTrace + 8 : 0;
   const margesDuPlan = useMemo(
     () => ({ haut: basTete + 10, bas: ligneHaute + (aPlusieursNiveaux ? H_VERRE + ECART_DOCK : 0) }),
@@ -776,7 +767,7 @@ export function ResultScreen() {
   const setModeleOuverture = useScanStore((s) => s.setModeleOuverture);
   const addObject = useScanStore((s) => s.addObject);
 
-  const [selectedObjectId, setSelectedObjectId] = uS<string | null>(null);
+  const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const selectedObject = objects.find((o) => o.id === selectedObjectId) ?? null;
   /*
     PLUSIEURS MEUBLES CHOISIS — manque proposé par l'agent testeur MEUBLES :
@@ -784,7 +775,7 @@ export function ResultScreen() {
     un meuble à la fois, comme avant. Les meubles qui disparaissent (annuler,
     retirer) sortent de la sélection d'eux-mêmes.
   */
-  const [meublesChoisisBruts, setMeublesChoisis] = uS<string[] | null>(null);
+  const [meublesChoisisBruts, setMeublesChoisis] = useState<string[] | null>(null);
   const meublesChoisis = useMemo(
     () => (meublesChoisisBruts ? meublesChoisisBruts.filter((id) => objects.some((o) => o.id === id)) : null),
     [meublesChoisisBruts, objects],
@@ -849,14 +840,14 @@ export function ResultScreen() {
 
 
   /** Le panneau « Afficher », posé sur la barre : voir `PanneauAfficher`. */
-  const [afficher, setAfficher] = uS(false);
+  const [afficher, setAfficher] = useState(false);
   /*
     LE PLAN SE POUSSE POUR LE PANNEAU — on y règle ce que le plan montre :
     encore faut-il le voir. Il monte de la moitié de ce que le panneau prend
     en plus de la ligne de vue, et redescend en le fermant. Une simple
     translation native : le cadrage qu'on avait choisi ne bouge pas.
   */
-  const [hPanneau, setHPanneau] = uS(0);
+  const [hPanneau, setHPanneau] = useState(0);
   const pousse = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(pousse, {
@@ -867,9 +858,9 @@ export function ResultScreen() {
       useNativeDriver: true,
     }).start();
   }, [afficher, hPanneau, pousse, winHauteur]);
-  const [tab, setTab] = uS<Tab>('2d');
+  const [tab, setTab] = useState<Tab>('2d');
   /** Calque des cheminements de gaines (métré à l'appui). */
-  const [showRoutes, setShowRoutes] = uS(false);
+  const [showRoutes, setShowRoutes] = useState(false);
   /*
     L'APPAREILLAGE SE COUPE, mais il revient allumé.
 
@@ -878,9 +869,9 @@ export function ResultScreen() {
     ouverture — l'éteindre est un geste ponctuel, « pour voir dessous », pas
     un réglage qu'on garde et qu'on oublie.
   */
-  const [showFixtures, setShowFixtures] = uS(true);
+  const [showFixtures, setShowFixtures] = useState(true);
   /** Photo de repérage ouverte en grand. */
-  const [photoVue, setPhotoVue] = uS<string | null>(null);
+  const [photoVue, setPhotoVue] = useState<string | null>(null);
   /**
    * Le passage du plan à la 3D : un basculement, pas une coupure.
    *
@@ -890,7 +881,7 @@ export function ResultScreen() {
    * pour attendre.
    */
   const bascule = useRef(new Animated.Value(1)).current;
-  const [vue, setVue] = uS<Tab>('2d');
+  const [vue, setVue] = useState<Tab>('2d');
   useEffect(() => {
     if (vue === tab) return;
     let vivant = true;
@@ -915,7 +906,7 @@ export function ResultScreen() {
     };
   }, [tab, vue, bascule]);
   // Pièce visée par l'outil « nom de pièce » et par la suppression.
-  const [selectedRoomId, setSelectedRoomId] = uS<string | null>(null);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   /*
     LE DÉPLACEMENT DE LA PIÈCE CHOISIE, STABLE — il était écrit en ligne,
     neuf à chaque rendu. Le plan relaie de toute façon le rappel À JOUR
@@ -928,14 +919,14 @@ export function ResultScreen() {
     },
     [selectedRoomId, moveRoom],
   );
-  const [naming, setNaming] = uS(false);
+  const [naming, setNaming] = useState(false);
   // Diagnostic du plan : ce dont il faut se méfier après un scan.
   /*
     LA CIBLE DU TÉLÉMÈTRE : ce qu'on cote, sa valeur relevée, et ce qu'on
     en fait. Le tout dans un seul état — la feuille ne connaît ni les murs
     ni le magasin, elle rend un nombre à qui l'a ouverte.
   */
-  const [laser, setLaser] = uS<{
+  const [laser, setLaser] = useState<{
     nom: string;
     actuelle: number | null;
     appliquer: (metres: number) => void;
@@ -949,11 +940,11 @@ export function ResultScreen() {
     spontanement pour poser un calque sur un autre.
   */
   const planVierge = useScanStore((s) => s.planVierge);
-  const [recalage, setRecalage] = uS(false);
+  const [recalage, setRecalage] = useState(false);
   /** La feuille du tableau existant — rénovation. */
-  const [existantOuvert, setExistantOuvert] = uS(false);
+  const [existantOuvert, setExistantOuvert] = useState(false);
   /** Le rendu réaliste du tableau fini (voir `TableauFiniSheet`). */
-  const [tableauFini, setTableauFini] = uS(false);
+  const [tableauFini, setTableauFini] = useState(false);
   /*
     UN SEUL TABLEAU, PARTOUT — relevé du patron : la 3D montrait un tableau
     bien établi, et « Constituer le tableau » ouvrait une feuille vide. La
@@ -977,13 +968,13 @@ export function ResultScreen() {
     setExistantOuvert(true);
   }, []);
   const existant = useScanStore((s) => s.existant);
-  const [checking, setChecking] = uS(false);
+  const [checking, setChecking] = useState(false);
   // Choix du format d'export : plan PDF, modèle 3D, ou image de la vue.
-  const [exporting, setExporting] = uS(false);
+  const [exporting, setExporting] = useState(false);
   /** La feuille « Ajouter une pièce » : nom, largeur, profondeur. */
-  const [ajoutPiece, setAjoutPiece] = uS(false);
+  const [ajoutPiece, setAjoutPiece] = useState(false);
   // La page du plan vierge ouvre directement « Sur mesure » (voir `PlanViergePage`).
-  const [surMesureDabord, setSurMesureDabord] = uS(false);
+  const [surMesureDabord, setSurMesureDabord] = useState(false);
   /*
     LE RECTANGLE QU'ON TIRAIT DANS LE VIDE — geste retire de l'ecran.
 
@@ -1002,7 +993,7 @@ export function ResultScreen() {
     qui sert a la piece posee, et le jour ou un geste de trace revient, il
     n'y aura pas a la reecrire.
   */
-  const [view3d, setView3d] = uS<View3DParams>(DEFAULT_VIEW3D);
+  const [view3d, setView3d] = useState<View3DParams>(DEFAULT_VIEW3D);
   /*
     LE PLAN DEVIENT MAQUETTE SANS BOUGER — demande du patron (30/12/2026) : « le
     plan 3D doit se construire sans changer l'inclinaison […] pour que le noir du
@@ -1011,7 +1002,7 @@ export function ResultScreen() {
     déplie sous le noir de ses murs, qui n'a pas bougé d'un pixel. Au retour, le
     chemin inverse : elle revient à plomb, se replie, et le plan reparaît.
   */
-  const [passage, setPassage] = uS<PassageDeLaMaquette | 'retour' | null>(null);
+  const [passage, setPassage] = useState<PassageDeLaMaquette | 'retour' | null>(null);
   const passageRef = useRef(passage);
   passageRef.current = passage;
   const voilePlan = useRef(new Animated.Value(1)).current;
@@ -1032,14 +1023,14 @@ export function ResultScreen() {
   );
   const plan3dRef = useRef(plan3d);
   plan3dRef.current = plan3d;
-  const [preparee, setPreparee] = uS<object | null>(null);
+  const [preparee, setPreparee] = useState<object | null>(null);
   /** Sa première image est faite : le passage peut partir sans attendre. */
   const imagePrete = useRef(false);
   /** Le doigt sur le plan : on ne prépare rien sous un geste. */
   const doigtSurLePlan = useRef({ pose: false, vers: 0 });
   /** Le dernier dessin de la maquette endormie : rien ne la redessine sous le plan. */
   const endormie = useRef<React.ReactElement | null>(null);
-  const [voyage, setVoyage] = uS<{ vers: View3DParams; duree: number; fini: () => void } | null>(null);
+  const [voyage, setVoyage] = useState<{ vers: View3DParams; duree: number; fini: () => void } | null>(null);
   const minuteurs = useRef<ReturnType<typeof setTimeout>[]>([]);
   const plusTard = (f: () => void, ms: number) => {
     minuteurs.current.push(setTimeout(f, ms));
@@ -1076,7 +1067,7 @@ export function ResultScreen() {
     de la trame (au plus un huitième de tour, dans un sens ou dans l'autre) :
     les murs sont droits à l'écran, sans qu'on touche à leur géométrie.
   */
-  const [vueDeDepart] = uS((): VuePlan => {
+  const [vueDeDepart] = useState((): VuePlan => {
     const st = useScanStore.getState();
     // La même règle que « Recadrer » : voir `vueDroiteDuPlan`.
     return vueDroiteDuPlan(st.walls.filter((w) => niveauDe(w) === st.niveauCourant));
@@ -1462,20 +1453,20 @@ export function ResultScreen() {
     une, et à l'étage, où le menu comptait aussi les pièces d'en bas. Retirée,
     ou d'un autre niveau : tout le logement revient.
   */
-  const [isolee, setIsolee] = uS<string | null>(null);
+  const [isolee, setIsolee] = useState<string | null>(null);
   const pieceIsolee = rooms.some((r) => r.id === isolee) ? isolee : null;
   /** La dernière pièce changée dans « Décorer » : la visite s'y ouvre, une fois. */
-  const [decoree, setDecoree] = uS<string | null>(null);
+  const [decoree, setDecoree] = useState<string | null>(null);
   /*
     Cotes du plan 2D masquées par défaut pour l'électricien : la pastille
     « Cotes » les active. Revue « Bernard » : le particulier, lui, cherchait
     les longueurs des murs, ne les voyait pas, et concluait que l'application
     ne les mesurait pas — elles s'allument d'office pour lui.
   */
-  const [showMeasures, setShowMeasures] = uS(() => !useUsage.getState().modeElec);
+  const [showMeasures, setShowMeasures] = useState(() => !useUsage.getState().modeElec);
   // Éteintes d'office, comme les autres calques du modèle : voir
   // `showSurfaces` dans le magasin — on ouvre sur le bâti et ses meubles.
-  const [show3DMeasures, setShow3DMeasures] = uS(false);
+  const [show3DMeasures, setShow3DMeasures] = useState(false);
   /**
    * Le retour de mur choisi sur le plan.
    *
@@ -1484,7 +1475,7 @@ export function ResultScreen() {
    * l'interrupteur d'entrée. En choisir un puis demander un appareil doit
    * le mettre là, pas au milieu du mur.
    */
-  const [pier, setPier] = uS<{
+  const [pier, setPier] = useState<{
     wallId: string;
     t0: number;
     t1: number;
@@ -1508,7 +1499,7 @@ export function ResultScreen() {
     Et il ne coûte rien à l'ouverture d'un scan : sans appareil de plafond,
     son bouton ne paraît même pas.
   */
-  const [showCeiling, setShowCeiling] = uS(true);
+  const [showCeiling, setShowCeiling] = useState(true);
   /*
     LE GABARIT DES VOLUMES DE SALLE D'EAU — éteint d'office.
 
@@ -1516,9 +1507,9 @@ export function ResultScreen() {
     la maquette, là où l'on pose. Éteint par défaut : un gabarit permanent
     masquerait ce qu'il sert à vérifier.
   */
-  const [showVolumes, setShowVolumes] = uS(false);
+  const [showVolumes, setShowVolumes] = useState(false);
   /* La tombée du jour sur la maquette : un état de VISITE, jamais du plan. */
-  const [nuit, setNuit] = uS(false);
+  const [nuit, setNuit] = useState(false);
   /*
     LA LEVÉE EST DUE UNE SEULE FOIS, sur le plan qui sort d'un scan.
 
@@ -1531,9 +1522,9 @@ export function ResultScreen() {
     leveeDue.current = resultOrigin === 'scan' && !currentSaveId;
   }, [resultOrigin, currentSaveId]);
   /** Appareil de plafond en attente de pose : on touche la pièce qui le reçoit. */
-  const [pendingCeiling, setPendingCeiling] = uS<CeilingKind | null>(null);
+  const [pendingCeiling, setPendingCeiling] = useState<CeilingKind | null>(null);
   /** On attend le point où poser un mot sur le plan. */
-  const [pendingNote, setPendingNote] = uS(false);
+  const [pendingNote, setPendingNote] = useState(false);
   /**
    * La note qu'on REPOSE : on attend son nouveau point.
    *
@@ -1541,7 +1532,7 @@ export function ResultScreen() {
    * savoir ce qu'on va dire. On pose, on lit, et on rectifie — c'est déjà
    * ce que font le meuble et l'appareil de plafond.
    */
-  const [noteADeplacer, setNoteADeplacer] = uS<string | null>(null);
+  const [noteADeplacer, setNoteADeplacer] = useState<string | null>(null);
   /**
    * LES POSES OFFERTES À UN MUR NEUF — relevé du patron : « "Ajouter un mur"
    * doit afficher les multiples possibilités d'attachement à un autre mur
@@ -1551,7 +1542,7 @@ export function ResultScreen() {
    * l'application choisissait à la place de l'électricien. Elle montre, et
    * il choisit.
    */
-  const [posesMur, setPosesMur] = uS<PoseDeMur[] | null>(null);
+  const [posesMur, setPosesMur] = useState<PoseDeMur[] | null>(null);
   /*
     LE TRACÉ DES MURS EN COURS — relevé du patron : « ajouter un mur
     exactement là où on le souhaite ». Les coins posés attendent ici (le plan
@@ -1575,8 +1566,8 @@ export function ResultScreen() {
     LA POSE TOUCHÉE, en attente de ses cotes — voir `MurNeufSheet`. Et le
     mur que donneraient les cotes tapées, dessiné derrière la feuille.
   */
-  const [murNeuf, setMurNeuf] = uS<PoseDeMur | null>(null);
-  const [apercuMur, setApercuMur] = uS<PoseDeMur | null>(null);
+  const [murNeuf, setMurNeuf] = useState<PoseDeMur | null>(null);
+  const [apercuMur, setApercuMur] = useState<PoseDeMur | null>(null);
   /*
     LES FANTÔMES DONNÉS AU PLAN, STABLES — relevé des testeurs (fluidité du
     plan 2D) : le plan se redessinait à chaque rendu de l'écran. La liste
@@ -1588,13 +1579,13 @@ export function ResultScreen() {
     [posesMur, apercuMur],
   );
   /* La pièce qu'on coupe, en attente de ses cotes — voir `CoupeSheet`. */
-  const [coupePiece, setCoupePiece] = uS<RoomPart | null>(null);
+  const [coupePiece, setCoupePiece] = useState<RoomPart | null>(null);
   /* L'ouverture dont on donne les cotes — voir `OuvertureSheet`. */
-  const [coteOuverture, setCoteOuverture] = uS<string | null>(null);
+  const [coteOuverture, setCoteOuverture] = useState<string | null>(null);
   /** Celle qu'on vient de poser : sa feuille la garde, elle ne l'annule pas. */
   const ouvertureNeuve = useRef<string | null>(null);
   /** La note tenue en main : son bandeau propose de la reprendre. */
-  const [selNote, setSelNote] = uS<string | null>(null);
+  const [selNote, setSelNote] = useState<string | null>(null);
   /**
    * LA LIGNE de spots tenue en main, s'il y en a une.
    *
@@ -1603,9 +1594,9 @@ export function ResultScreen() {
    * appui sur le même spot le détache de sa ligne et le rend seul, pour
    * le réglage au centimètre. Deux niveaux, un seul geste à apprendre.
    */
-  const [selRow, setSelRow] = uS<string | null>(null);
+  const [selRow, setSelRow] = useState<string | null>(null);
   /** Nombre de spots à répartir dans la prochaine pièce touchée. */
-  const [pendingSpots, setPendingSpots] = uS<number | null>(null);
+  const [pendingSpots, setPendingSpots] = useState<number | null>(null);
   /**
    * Point de plafond en attente de COMMANDE : on touche l'interrupteur.
    *
@@ -1617,13 +1608,13 @@ export function ResultScreen() {
    */
   /** La liaison en cours : les points de plafond qui attendent leur
    *  commande — un seul, ou toute une ligne de spots. */
-  const [pendingLink, setPendingLink] = uS<string[] | null>(null);
+  const [pendingLink, setPendingLink] = useState<string[] | null>(null);
   /**
    * L'appareil MURAL dont on noue le lien — prise commandée, applique.
    * On le tient depuis l'établi (« Lier »), puis on touche l'interrupteur
    * sur le plan : le même geste que pour une ligne de spots.
    */
-  const [pendingLienMur, setPendingLienMur] = uS<string | null>(null);
+  const [pendingLienMur, setPendingLienMur] = useState<string | null>(null);
   const lierElements = useScanStore((st) => st.lierElements);
   /*
    * ─────────────────────────────────────────────────────────────────────
@@ -1794,7 +1785,7 @@ export function ResultScreen() {
     mur voyage donc dans une référence, qui, elle, ne se vide pas en route.
   */
   const murAPercer = useRef<{ id: string; ici?: [number, number] } | null>(null);
-  const [choixOuverture, setChoixOuverture] = uS(false);
+  const [choixOuverture, setChoixOuverture] = useState(false);
   /*
     LA MENUISERIE DONT ON CHANGE LA NATURE.
 
@@ -1803,9 +1794,9 @@ export function ResultScreen() {
     montre est déjà retombé quand le choix arrive.
   */
   const natureAChanger = useRef<string | null>(null);
-  const [choixNature, setChoixNature] = uS(false);
+  const [choixNature, setChoixNature] = useState(false);
   /** Le modèle de l'ouverture qu'on change, lu à l'ouverture du catalogue. */
-  const [modeleEnPlace, setModeleEnPlace] = uS<CleModele | null>(null);
+  const [modeleEnPlace, setModeleEnPlace] = useState<CleModele | null>(null);
   /**
    * L'origine des cotes d'une pièce, DANS LA TRAME DU LOGEMENT.
    *
@@ -1820,7 +1811,7 @@ export function ResultScreen() {
    */
   const trame = useMemo(() => planFrameAngle(walls), [walls]);
   /** Appareil de plafond en cours de réglage : le plan se dégage pour lui. */
-  const [selCeiling, setSelCeiling] = uS<string | null>(null);
+  const [selCeiling, setSelCeiling] = useState<string | null>(null);
 
   /**
    * UN SEUL GESTE EN ATTENTE À LA FOIS.
@@ -1862,12 +1853,12 @@ export function ResultScreen() {
   /** Repères électriques en 3D : un calque comme les autres. */
   // Les repères d'appareil : indispensables pour poser, encombrants pour
   // regarder. Une pièce équipée en porte une dizaine.
-  const [showElecTags, setShowElecTags] = uS(false);
+  const [showElecTags, setShowElecTags] = useState(false);
   const showPhotos = useScanStore((s) => s.showPhotos);
   const showNotes = useScanStore((s) => s.showNotes);
   // Un tracé repris d'un brouillon se continue : hors édition, il se poserait
   // aussitôt.
-  const [editMode, poserEditMode] = uS(() => !!useScanStore.getState().traceEnCours);
+  const [editMode, poserEditMode] = useState(() => !!useScanStore.getState().traceEnCours);
   /*
     TOUCHER UNE PORTE, UNE FENÊTRE OU UN MEUBLE L'OUVRE — accepté par le patron.
     L'appui entre en Édition avec l'élément choisi ; sa fiche fermée, on relit
@@ -1900,10 +1891,10 @@ export function ResultScreen() {
    * lui-même permet au plan de basculer tout de suite — c'est la barre, et
    * elle seule, qui prend le temps de l'animation.
    */
-  const [barMode, setBarMode] = uS(false);
+  const [barMode, setBarMode] = useState(false);
   const swap = useRef(new Animated.Value(1)).current;
-  const [selectedWallId, setSelectedWallId] = uS<string | null>(null);
-  const [selectedOpeningId, setSelectedOpeningId] = uS<string | null>(null);
+  const [selectedWallId, setSelectedWallId] = useState<string | null>(null);
+  const [selectedOpeningId, setSelectedOpeningId] = useState<string | null>(null);
   /**
    * UN SEUL OBJET SÉLECTIONNÉ À LA FOIS.
    *
@@ -1937,7 +1928,7 @@ export function ResultScreen() {
     tenue pendant qu'on choisissait un mur, un retour pendant qu'on touchait
     une pièce. Le retour vit dans le plan : on l'efface par un jeton.
   */
-  const [retourEfface, setRetourEfface] = uS(0);
+  const [retourEfface, setRetourEfface] = useState(0);
   /*
     LE RETOUR S'EFFACE QUAND UNE AUTRE CHOSE EST PRISE — pas quand le plan
     désélectionne : prendre un retour commence justement par lâcher le mur,
@@ -2027,20 +2018,20 @@ export function ResultScreen() {
     murAPercer.current = { id: wallId, ici };
     setChoixOuverture(true);
   };
-  const [renaming, setRenaming] = uS(false);
-  const [nameInput, setNameInput] = uS('');
+  const [renaming, setRenaming] = useState(false);
+  const [nameInput, setNameInput] = useState('');
   // Electricite : un seul panneau, qui montre soit le catalogue d'appareils,
   // soit le mur vu de face. Deux fenetres empilees se marchent dessus sur
   // iOS — celle-ci change de contenu plutot que d'en ouvrir une seconde.
-  const [elecOpen, setElecOpen] = uS(false);
-  const [elecView, setElecView] = uS<'catalogue' | 'mur'>('catalogue');
-  const [elecWallId, setElecWallId] = uS<string | null>(null);
-  const [elecSel, setElecSel] = uS<string | null>(null);
+  const [elecOpen, setElecOpen] = useState(false);
+  const [elecView, setElecView] = useState<'catalogue' | 'mur'>('catalogue');
+  const [elecWallId, setElecWallId] = useState<string | null>(null);
+  const [elecSel, setElecSel] = useState<string | null>(null);
   // Appareil choisi alors qu'aucun mur n'etait designe : on attend l'appui.
-  const [pendingKind, setPendingKind] = uS<FixtureKind | null>(null);
+  const [pendingKind, setPendingKind] = useState<FixtureKind | null>(null);
   // Nos fenêtres : une pour les choix, une pour les valeurs à saisir.
-  const [menu, setMenu] = uS<ActionData | null>(null);
-  const [prompt, setPrompt] = uS<PromptData | null>(null);
+  const [menu, setMenu] = useState<ActionData | null>(null);
+  const [prompt, setPrompt] = useState<PromptData | null>(null);
 
   /** Pose ce qui est tracé : une pièce (`ferme`), ou les murs tels quels. */
   const poserLeTraceCourant = useCallback((ferme: boolean): boolean => {
@@ -2195,23 +2186,23 @@ export function ResultScreen() {
     });
   }, [ajouterUnCoin, filDuTrace, setTrace]);
   // Catalogue de mobilier : ouvert par le « + » posé à côté du calque meubles.
-  const [catalogue, setCatalogue] = uS(false);
+  const [catalogue, setCatalogue] = useState(false);
   /*
     LE MEUBLE QU'ON REMPLACE — agent testeur MEUBLES : le catalogue s'ouvre
     sur « Remplacer … par », et le meuble choisi prend sa place (voir
     `remplacerMeuble`). Null : le catalogue ajoute, comme avant.
   */
-  const [remplacant, setRemplacant] = uS<string | null>(null);
+  const [remplacant, setRemplacant] = useState<string | null>(null);
   // Cotes du meuble : à la demande. Le bandeau couvrait le plan en
   // permanence pour un réglage qu'on ne fait qu'une fois.
-  const [objDims, setObjDims] = uS(false);
-  const [quete, setQuete] = uS('');
+  const [objDims, setObjDims] = useState(false);
+  const [quete, setQuete] = useState('');
   /*
     LA PIÈCE QU'ON MEUBLE, quand « Décorer » l'a déjà dite : le catalogue s'ouvre
     sur sa famille, et le meuble s'y pose sans redemander « Où poser ? ». Le
     temps d'un catalogue : refermé, on n'en sait plus rien.
   */
-  const [pieceAMeubler, setPieceAMeubler] = uS<string | null>(null);
+  const [pieceAMeubler, setPieceAMeubler] = useState<string | null>(null);
   useEffect(() => {
     if (!catalogue) setPieceAMeubler(null);
   }, [catalogue]);
@@ -2322,24 +2313,24 @@ export function ResultScreen() {
     };
   }, [modeElec]);
   /** L'exploration à la première personne est ouverte. */
-  const [explorant, setExplorant] = uS(false);
+  const [explorant, setExplorant] = useState(false);
   /*
     LA RÈGLE LIBRE — relevé du patron, point 7 de la réflexion « grand
     public ». Sortie, chaque appui pose un bout ; le troisième recommence.
     Ce qu'on garde devient une cote du plan (`addMesure`).
   */
-  const [mesurant, setMesurant] = uS(false);
-  const [regle, setRegle] = uS<{ a: Pt | null; b: Pt | null }>({ a: null, b: null });
-  const [selMesure, setSelMesure] = uS<string | null>(null);
+  const [mesurant, setMesurant] = useState(false);
+  const [regle, setRegle] = useState<{ a: Pt | null; b: Pt | null }>({ a: null, b: null });
+  const [selMesure, setSelMesure] = useState<string | null>(null);
   /*
     L'HABILLAGE — relevé du patron, point 9 de la réflexion « grand public ».
     Le mur dont on choisit la teinte (et le côté, la pièce qu'il regarde),
     le meuble dont on choisit la couleur.
   */
-  const [murAPeindre, setMurAPeindre] = uS<{ roomId: string; wallId: string } | null>(null);
-  const [meubleATeinter, setMeubleATeinter] = uS<string | null>(null);
+  const [murAPeindre, setMurAPeindre] = useState<{ roomId: string; wallId: string } | null>(null);
+  const [meubleATeinter, setMeubleATeinter] = useState<string | null>(null);
   /** La feuille « Décorer » : murs, sol et meubles d'une pièce, en 3D. */
-  const [decorant, setDecorant] = uS(false);
+  const [decorant, setDecorant] = useState(false);
   /*
     OUVERT DEPUIS L'ACCUEIL SUR UN GESTE — « Décorer », « Voir en 3D » : le
     plan s'ouvre droit au bon endroit, au lieu de laisser chercher le bouton.
@@ -2390,7 +2381,7 @@ export function ResultScreen() {
         : undefined,
     [fin, walls, objects],
   );
-  const [attendLeCadre, setAttendLeCadre] = uS(false);
+  const [attendLeCadre, setAttendLeCadre] = useState(false);
   const continuer = () => {
     haptic('leger');
     // La carte devient l'écran : le plan change de cadre pendant qu'on ne le voit pas.
@@ -2446,14 +2437,14 @@ export function ResultScreen() {
     viseurPlan.current = v;
   }, []);
   /** Le lâcher tomberait-il dans une pièce ? Le fantôme du doigt le dit. */
-  const [poseValide, setPoseValide] = uS(true);
+  const [poseValide, setPoseValide] = useState(true);
   /** Le nuancier de la pièce choisie est ouvert. */
-  const [peignant, setPeignant] = uS(false);
+  const [peignant, setPeignant] = useState(false);
 
   // Départ vers l'export : ondes qui traversent toute la page puis fondu.
   const { width: winW, height: winH } = useWindowDimensions();
   const ringScale = (Math.max(winW, winH) * 2.4) / 120;
-  const [transiting, setTransiting] = uS(false);
+  const [transiting, setTransiting] = useState(false);
   const waveAnim = useRef(new Animated.Value(0)).current;
   const goExport = () => {
     if (transiting) return;
@@ -2495,7 +2486,7 @@ export function ResultScreen() {
 
   /** Capture la vue affichée (2D ou 3D) en PNG — avec watermark EchoPlan —
    *  et ouvre le partage. Le watermark n'apparaît que sur l'image. */
-  const [capturing, setCapturing] = uS(false);
+  const [capturing, setCapturing] = useState(false);
   /** Ni outils ni panneaux : une image qu'on partage, ou la page de fin de scan. */
   const nu = capturing || enFin;
   /* ----- La maquette préparée d'avance (voir `preparee`) ----- */
@@ -3425,7 +3416,7 @@ export function ResultScreen() {
     LA FICHE DE LA PIÈCE CHOISIE — ce que le scan en a appris (voir
     `fichePiece`). Calculée seulement quand on l'ouvre.
   */
-  const [ficheOuverte, setFicheOuverte] = uS(false);
+  const [ficheOuverte, setFicheOuverte] = useState(false);
   /* Le nord relevé au scan : il nomme l'exposition des fenêtres. */
   const nordReleve = useScanStore((st) => st.north);
   const ficheDeLaCible = useMemo(() => {
@@ -5128,10 +5119,8 @@ export function ResultScreen() {
    * auto », dans le menu du plan, la repose.
    */
   const integrerLeScan = () => {
-    const mesure = globalThis as any; const m0 = performance.now();
     useScanStore.getState().oublierArrivage();
     poserNormes({ arrivee: true });
-    (mesure.__pose = mesure.__pose ?? []).push([Math.round(m0 - (mesure.__t0 ?? 0)), Math.round(performance.now() - m0)]);
   };
 
   const poserNormes = (o?: { arrivee?: boolean }) => {
