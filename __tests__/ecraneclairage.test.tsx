@@ -23,6 +23,7 @@ import { fixturePlacement } from '../src/geometry/nfc15100';
 import { proposerEclairage } from '../src/geometry/propositionsLumiere';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
+import { installer } from '../tools/placement-elec/installer';
 import { bandeFranche } from '../src/ui/bandeFranche';
 import { MAQUETTE, soiree } from '../src/ui/maquette';
 
@@ -253,6 +254,30 @@ describe('la page des idées', () => {
     expect(textes(t).join(' ')).not.toMatch(/la place de/);
     expect(boutons(t).filter((b) => /haut|3D/.test(b.props.accessibilityLabel))).toEqual([]);
     expect(poses[0].ceiling.length + poses[0].fixtures.length).toBeGreaterThan(0);
+  });
+
+  it('en mode Électricité, une commande refaite ne se compte pas comme une lampe', () => {
+    act(() => useUsage.setState({ charge: true, choisi: true, modeElec: true }));
+    const poses: PoseDEclairage[] = [];
+    // Équipé par « Normes auto » : ses commandes se refont ; celles posées à la main, jamais.
+    act(() => {
+      const { fixtures, ceiling } = installer({ ...st(), fixtures: [], ceiling: [] } as never);
+      useScanStore.setState({ fixtures, ceiling });
+    });
+    monter(<EclairageSheet roomId={sejour().id} plan={{ ...plan(), electricite: true }} onPoser={(p) => poses.push(p)} onClose={jest.fn()} />);
+    const noms = [...new Set(boutons(t).filter((b) => b.props.accessibilityHint).map((b) => String(b.props.accessibilityLabel)))];
+    const lampes = new Set([...st().ceiling, ...st().fixtures.filter((f) => f.kind === 'applique')].map((x) => x.id));
+    let refaites = 0;
+    for (const nom of noms) {
+      appuyer(t, nom);
+      appuyer(t, 'Mettre ces lampes');
+      const p = poses[poses.length - 1];
+      const parties = p.retirer.filter((x) => lampes.has(x)).length;
+      refaites += p.retirer.length - parties;
+      expect(textes(t).join(' ')).toContain(parties > 1 ? `la place de vos ${parties} lampes.` : 'la place de votre lampe.');
+    }
+    expect(refaites).toBeGreaterThan(0);
+    act(() => useUsage.setState({ modeElec: false }));
   });
 
   it('des lampes déjà choisies : on propose d’abord de les garder', () => {
