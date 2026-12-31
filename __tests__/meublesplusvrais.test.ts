@@ -155,6 +155,8 @@ describe('ce qui sonnait faux', () => {
     expect(seul).toHaveLength(2);
     // Trois à la file : deux bouts arrondis, et le cœur de l'image d'un joint à l'autre.
     expect(bouts([bas('a', -0.6), bas('b', 0), bas('c', 0.6)])).toEqual(['-0.30 0.5', '-0.60 0.5', '-1.00 0', '0.30 0.5', '0.60 0.5', '1.00 1']);
+    // Un jeu entre deux caissons : les ombres se rejoignent au milieu, sans fil clair.
+    expect(bouts([bas('a', -0.31), bas('b', 0.31)])).toEqual(['-0.31 0.5', '-0.71 0', '0.00 0.5', '0.31 0.5', '0.71 1']);
     // Le long d'un autre mur, le même dessin.
     expect(bouts([bas('a', 0, Math.PI / 2, -0.3), bas('b', 0, Math.PI / 2, 0.3)], 2)).toEqual(['-0.30 0.5', '-0.70 0', '0.00 0.5', '0.30 0.5', '0.70 1']);
     // Trop loin, ou en retrait : chacun la sienne.

@@ -221,8 +221,8 @@ export interface GroupeLocal {
 export interface ModeleLocal {
   groupes: GroupeLocal[];
   triangles: number;
-  /** Son ombre au sol (voir `ombreDe`) : calculée une fois, gardée avec le modèle. Une par jonction : seul (0), un voisin à gauche (1), à droite (2), des deux côtés (3). */
-  ombres?: (GroupeLocal | undefined)[];
+  /** Son ombre au sol (voir `ombreDe`) : calculée une fois, gardée avec le modèle. */
+  ombre?: GroupeLocal;
   assise?: { force: number; appuis: number[][] };
 }
 
@@ -4013,6 +4013,8 @@ function assiseDe(m: ModeleLocal, W: number, D: number): { force: number; appuis
   });
 }
 
+type Joints = [number | null, number | null];
+const SEUL: Joints = [null, null];
 /** Une ombre franche, d'un seul tenant : un buffet, un meuble bas. */
 const OMBRE_FRANCHE = 0.95;
 const poseUneOmbre = (p: PoseDeMeuble) => p.yb < 0.05 && !SANS_OMBRE.test(`${p.category} ${p.modele ?? ''}`);
@@ -4021,22 +4023,24 @@ const poseUneOmbre = (p: PoseDeMeuble) => p.yb < 0.05 && !SANS_OMBRE.test(`${p.c
  * DES MEUBLES CÔTE À CÔTE, UNE SEULE OMBRE. Chaque module d'une cuisine posait
  * la sienne, arrondie aux deux bouts : sous le plan de travail courait un
  * feston de taches, plus noires là où deux ombres se couvraient. Un bout qui
- * touche un voisin de même alignement se coupe droit, au ras du joint.
+ * touche un voisin de même alignement se coupe droit, au milieu du joint.
+ * Rend, à gauche puis à droite, où couper ; `null` : le bout est libre.
  */
-function jonctions(p: PoseDeMeuble, poses: PoseDeMeuble[]): number {
-  if (assiseDe(modeleDe(p), p.width, p.depth).force <= OMBRE_FRANCHE) return 0;
+function jonctions(p: PoseDeMeuble, poses: PoseDeMeuble[]): Joints {
+  if (assiseDe(modeleDe(p), p.width, p.depth).force <= OMBRE_FRANCHE) return SEUL;
   const [c, s] = [Math.cos(p.yaw), Math.sin(p.yaw)];
-  let n = 0;
+  const joints: Joints = [null, null];
   for (const q of poses) {
     if (q === p || !(q.width > 0) || !(q.depth > 0) || !(q.height > 0) || Math.abs(q.yb - p.yb) > 0.02 || !poseUneOmbre(q)) continue;
     const [dx, dz] = [q.cx - p.cx, q.cz - p.cz];
     const x = dx * c + dz * s;
-    if (Math.abs(Math.abs(x) - (p.width + q.width) / 2) > 0.03) continue;
+    const jeu = Math.abs(x) - (p.width + q.width) / 2;
+    if (Math.abs(jeu) > 0.03) continue;
     // Les façades et les dos, alignés à huit centimètres près.
     if (Math.abs(dz * c - dx * s) + Math.abs(q.depth - p.depth) / 2 > 0.08 || Math.abs(Math.sin(q.yaw - p.yaw)) > 0.03) continue;
-    if (assiseDe(modeleDe(q), q.width, q.depth).force > OMBRE_FRANCHE) n |= x < 0 ? 1 : 2;
+    if (assiseDe(modeleDe(q), q.width, q.depth).force > OMBRE_FRANCHE) joints[x < 0 ? 0 : 1] = (p.width + jeu) / 2;
   }
-  return n;
+  return joints;
 }
 
 /**
@@ -4046,9 +4050,9 @@ function jonctions(p: PoseDeMeuble, poses: PoseDeMeuble[]): number {
  * sienne, petite et nette. L'image d'ombre du natif ne change pas : on choisit
  * seulement où on la lit (`u` : 0,5 au cœur, 1 au bord, éteint).
  */
-function ombreDe(m: ModeleLocal, W: number, D: number, joints = 0): GroupeLocal {
-  const deja = m.ombres?.[joints];
-  if (deja) return deja;
+function ombreDe(m: ModeleLocal, W: number, D: number, [gauche, droite]: Joints = SEUL): GroupeLocal {
+  const seul = gauche === null && droite === null;
+  if (seul && m.ombre) return m.ombre;
   const { force, appuis } = assiseDe(m, W, D);
   const v: number[] = [];
   const i: number[] = [];
@@ -4061,13 +4065,14 @@ function ombreDe(m: ModeleLocal, W: number, D: number, joints = 0): GroupeLocal 
   const [ex, ez] = [W / 2 + marge, D / 2 + marge];
   if (force > OMBRE_FRANCHE) {
     // Du bout gauche au bout droit ; contre un voisin, le bout reste au cœur de l'image (u = 0,5) et s'arrête au joint.
-    const bouts: [number, number][] = [joints & 1 ? [-W / 2, 0.5] : [-ex, 0], ...(joints === 1 || joints === 2 ? [[0, 0.5] as [number, number]] : []), joints & 2 ? [W / 2, 0.5] : [ex, 1]];
+    const bouts: [number, number][] = [gauche === null ? [-ex, 0] : [-gauche, 0.5]];
+    if ((gauche === null) !== (droite === null)) bouts.push([0, 0.5]);
+    bouts.push(droite === null ? [ex, 1] : [droite, 0.5]);
     for (let k = 1; k < bouts.length; k++) {
       const [[xa, ua], [xb, ub]] = [bouts[k - 1], bouts[k]];
       quad(pose(xa, -ez, ua, 0), pose(xb, -ez, ub, 0), pose(xb, ez, ub, 1), pose(xa, ez, ua, 1));
     }
-  }
-  else {
+  } else {
     // Le dégradé du natif vaut ((1 − d) / 0,25)^1,6 : on le remonte pour lire la force voulue.
     const u = 1 - (0.25 * Math.pow(force, 1 / 1.6)) / 2;
     const [ix, iz] = [W * 0.3, D * 0.3];
@@ -4084,7 +4089,9 @@ function ombreDe(m: ModeleLocal, W: number, D: number, joints = 0): GroupeLocal 
       for (let q = 0; q < 4; q++) i.push(c, e[(q + 1) % 4], e[q]);
     }
   }
-  return ((m.ombres ??= [])[joints] = { mat: 'noir', couleur: '#000000', v, i });
+  const ombre: GroupeLocal = { mat: 'noir', couleur: '#000000', v, i };
+  if (seul) m.ombre = ombre;
+  return ombre;
 }
 
 /**
