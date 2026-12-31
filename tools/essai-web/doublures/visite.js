@@ -11,7 +11,7 @@ const vues = new Map(); const attente = new Map();
 export const regie = {
   camera: (cle, v) => poser(cle, 'camera', v), orbite: (cle, v) => poser(cle, 'orbite', v),
   levee: (cle, k, solY) => poser(cle, 'levee', { k, solY }),
-  construire: (cle, monte, pivot, duree) => { const v = vues.get(cle); if (v) v.construire(monte, pivot, duree); },
+  passer: (cle, poses, kVers, pivot, duree, repart, fini) => { const v = vues.get(cle); if (v) v.passer(poses, kVers, pivot, duree, repart, fini); else fini(false); },
 };
 function poser(cle, quoi, v) { const vue = vues.get(cle); if (vue) vue[quoi](v); else attente.set(cle, { ...attente.get(cle), [quoi]: v }); }
 
@@ -57,9 +57,14 @@ function creer(hote) {
     camera(v) { orb = null; cam = persp; const [x, y, z, l, t, f] = v; const b = hote.getBoundingClientRect(); persp.aspect = b.width / Math.max(1, b.height); persp.fov = f; persp.near = 0.05; persp.far = 120; persp.updateProjectionMatrix();
       persp.up.set(0, 1, 0); persp.position.set(x, y, z); persp.lookAt(x + Math.sin(l) * Math.cos(t), y + Math.sin(t), z + Math.cos(l) * Math.cos(t)); dessiner(); },
     levee({ k, solY }) { k = Math.max(0.001, Math.min(1, k)); groupe.scale.y = k; groupe.position.y = solY * (1 - k); dessiner(); },
-    // La même course que `RoomScanVisite.construire` : le haut des murs ne bouge pas.
-    construire(monte, pivot, duree) { const t0 = performance.now(); const image = () => { const t = Math.min(1, (performance.now() - t0) / duree); const e = monte ? 1 - Math.pow(1 - t, 3) : t * t; const k = Math.max(0.001, monte ? e : 1 - e);
-      groupe.scale.y = k; groupe.position.y = pivot * (1 - k); dessiner(); if (t < 1) requestAnimationFrame(image); }; image(); },
+    // La même course que `RoomScanVisite.passer` : une pose par image, depuis ce qui est à l'écran si l'on repart.
+    passer(poses, kVers, pivot, duree, repart, fini) { const N = 12, rangs = poses.length / N; const numero = (this.course = (this.course || 0) + 1);
+      const kDe = repart ? groupe.scale.y : 1 - kVers; const ecart = poses.slice(1, N).map((x, j) => (repart && orb ? orb[j] - x : 0)); let t0 = null;
+      const image = (h) => { if (this.course !== numero) return fini(false); if (t0 === null) t0 = h; const t = duree > 0 ? Math.min(1, (h - t0) / duree) : 1;
+        const f = t * (rangs - 1), i = Math.min(Math.max(0, rangs - 2), Math.floor(f)), r = f - i; const v = (j) => { const a = poses[i * N + j]; return a + ((poses[Math.min(rangs - 1, i + 1) * N + j] ?? a) - a) * r; };
+        const k = Math.max(0.001, Math.min(1, kDe + (kVers - kDe) * v(0))); groupe.scale.y = k; groupe.position.y = pivot * (1 - k);
+        orb = ecart.map((e, j) => v(j + 1) + e * (1 - t) * (1 - t)); dessiner(); if (t < 1) requestAnimationFrame(image); else requestAnimationFrame(() => fini(true)); };
+      requestAnimationFrame(image); },
     donnees: () => props && { maillage: props.maillage, orientes: props.orientes, ecorche: props.ecorche, legers: props.legers, sols: props.sols, meubles: props.meubles, aretes: props.aretes, baies: props.baies, fond: props.fond, orbite: orb },
     fin() { r.dispose(); hote.innerHTML = ''; } };
 }

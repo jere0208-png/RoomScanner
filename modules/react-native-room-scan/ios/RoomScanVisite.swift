@@ -310,15 +310,29 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private var derniereHauteur: Float = 1
 
   @objc var orbite: [NSNumber] = [] {
-    didSet { if orbite != oldValue { placerOeil() } }
+    didSet { if orbite != oldValue && !ecritureGroupee { placerOeil() } }
   }
 
   @objc var levee: NSNumber = 1 {
-    didSet { if levee != oldValue { lever() } }
+    didSet { if levee != oldValue && !ecritureGroupee { lever() } }
   }
 
   @objc var solY: NSNumber = 0 {
-    didSet { if solY != oldValue { lever() } }
+    didSet { if solY != oldValue && !ecritureGroupee { lever() } }
+  }
+
+  /*
+    LA HAUTEUR ET SON PIVOT SE POSENT ENSEMBLE — relevé du patron (31/12/2026) :
+    « à la fin d'une transition 2D vers 3D, on voit une coupure rapide ». Posés
+    l'un après l'autre, le nouveau pivot partait avec l'ANCIENNE hauteur : le
+    logement déplié retombait à plat au sol, puis se relevait.
+  */
+  private var ecritureGroupee = false
+  private func noterLaLevee(_ k: NSNumber, _ y: NSNumber) {
+    ecritureGroupee = true
+    solY = y
+    levee = k
+    ecritureGroupee = false
   }
 
   @objc var meubles: [NSNumber] {
@@ -410,14 +424,19 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   /** La caméra de la maquette en orbite, posée directement : voir `cle`. */
   func poserOrbite(_ valeurs: [NSNumber]) {
     Self.orbitesEnAttente.removeValue(forKey: cle)
+    // Pendant une course, `orbite` date d'avant elle : égale ou non, on la pose.
+    let enCourse = laisserLOeil()
     orbite = valeurs
+    if enCourse { placerOeil() }
   }
 
   /** La levée de la maquette au retour d'un scan, posée directement. */
   func poserLevee(_ k: NSNumber, solY y: NSNumber) {
     Self.leveesEnAttente.removeValue(forKey: cle)
-    solY = y
-    levee = k
+    arreterLaCourse()
+    let change = levee != k || solY != y
+    noterLaLevee(k, y)
+    if change { lever() }
   }
 
   // ------------------------------------------------------------- lumière
@@ -829,6 +848,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private var premiereAnnoncee = false
 
   func renderer(_ renderer: SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
+    verrouDeCourse.lock()
+    let arrivee = course.flatMap { $0.arrivee ? $0.numero : nil }
+    verrouDeCourse.unlock()
+    if let n = arrivee { DispatchQueue.main.async { [weak self] in self?.finirLaCourse(n) } }
     guard guetteLaPremiere else { return }
     guetteLaPremiere = false
     DispatchQueue.main.async { [weak self] in
@@ -912,18 +935,46 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private func placerOrbite() {
     let o = orbite.map { $0.floatValue }
     guard o.count >= 10, o.allSatisfy({ $0.isFinite }), o[9] > 0.01 else { return }
+    SCNTransaction.begin()
+    SCNTransaction.animationDuration = 0
+    SCNTransaction.disableActions = true
+    viser(o)
+    /*
+      LA LUMIÈRE DE LA MAQUETTE. Vue de dessus, l'arase des murs et les sols
+      reçoivent le jour de face : avec les réglages de la visite, ils
+      saturaient en blanc, et le sable du sol ne se distinguait plus du blanc
+      cassé des murs. On rend au dessus SA couleur, et les flancs gardent
+      assez d'écart pour qu'un angle se lise.
+    */
+    regleLeMode(maquette: true)
+    reglerLeVoile(o[4])
+    SCNTransaction.commit()
+    /*
+      UNE IMAGE PAR ANGLE REÇU. « Décorer » fait tourner la pièce vingt fois
+      par seconde ; le réveil tenait la carte graphique à soixante, et
+      redessinait trois fois la même image. Tant que la première n'est pas
+      annoncée, le réveil reste : sans lui, la maquette s'ouvrait blanche.
+    */
+    if premiereAnnoncee { vue.setNeedsDisplay() } else { reveiller(0.2) }
+    regleLeContourPour(o)
+  }
+
+  /// Quatre cinquièmes de point d'écran, en mètres, au zoom de cette image.
+  private func regleLeContourPour(_ o: [Float]) {
+    regleLeContour(o[9] * 2 / Float(max(1, bounds.height)) * 0.8)
+  }
+
+  /// L'œil de l'orbite, et lui seul : appelé aussi par le fil du rendu, pendant le passage.
+  private func viser(_ o: [Float]) {
     let cible = SCNVector3(x: o[0], y: o[1], z: o[2])
     let vers = SCNVector3(x: o[3], y: o[4], z: o[5])
     let haut = SCNVector3(x: o[6], y: o[7], z: o[8])
     // Assez loin pour que tout le logement soit devant l'œil, quel que soit
     // l'angle ; la profondeur visible suit.
     // Le onzième nombre est le recul de l'œil d'une vraie perspective ; absent
-    // ou nul (à plat, face au plan), la vue reste orthographique.
+    // ou nul, la vue reste orthographique.
     let perspective = o.count >= 11 && o[10] > 1
     let recul: Float = perspective ? o[10] : 80
-    SCNTransaction.begin()
-    SCNTransaction.animationDuration = 0
-    SCNTransaction.disableActions = true
     if let cam = oeil.camera {
       cam.usesOrthographicProjection = !perspective
       cam.orthographicScale = Double(o[9])
@@ -936,29 +987,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       // Les creux viennent des ombres du ciel, pas de l'occlusion d'écran (voir `init`).
       cam.screenSpaceAmbientOcclusionIntensity = 0
     }
-    /*
-      LA LUMIÈRE DE LA MAQUETTE. Vue de dessus, l'arase des murs et les sols
-      reçoivent le jour de face : avec les réglages de la visite, ils
-      saturaient en blanc, et le sable du sol ne se distinguait plus du blanc
-      cassé des murs. On rend au dessus SA couleur, et les flancs gardent
-      assez d'écart pour qu'un angle se lise.
-    */
-    regleLeMode(maquette: true)
-    reglerLeVoile(vers.y)
     oeil.position = SCNVector3(
       x: cible.x + vers.x * recul, y: cible.y + vers.y * recul, z: cible.z + vers.z * recul)
     oeil.look(at: cible, up: haut, localFront: SCNVector3(x: 0, y: 0, z: -1))
-    SCNTransaction.commit()
-    /*
-      UNE IMAGE PAR ANGLE REÇU. « Décorer » fait tourner la pièce vingt fois
-      par seconde ; le réveil tenait la carte graphique à soixante, et
-      redessinait trois fois la même image. Tant que la première n'est pas
-      annoncée, le réveil reste : sans lui, la maquette s'ouvrait blanche.
-    */
-    if premiereAnnoncee { vue.setNeedsDisplay() } else { reveiller(0.2) }
-    // Quatre cinquièmes de point d'écran, en mètres, au zoom de cette image.
-    let hauteur = Float(max(1, bounds.height))
-    regleLeContour(o[9] * 2 / hauteur * 0.8)
   }
 
   /**
@@ -967,45 +998,207 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
    * C'est exactement ce que fait la projection des cotes par-dessus.
    */
   private func lever() {
-    let k = max(0.001, min(1, levee.floatValue))
-    let y0 = solY.floatValue
     SCNTransaction.begin()
     SCNTransaction.animationDuration = 0
     SCNTransaction.disableActions = true
-    bati.scale = SCNVector3(x: 1, y: k, z: 1)
-    bati.position = SCNVector3(x: 0, y: y0 * (1 - k), z: 0)
+    hausser(levee.floatValue, pivot: solY.floatValue)
     SCNTransaction.commit()
     reveiller(0.2)
   }
 
-  /**
-   * LE PLAN DEVIENT MAQUETTE — demande du patron (30/12/2026) : vu du dessus, sans
-   * que l'œil bouge, le logement se déplie sous le noir du plan. Le haut des murs
-   * (`pivot`) reste en place, tout le reste s'en écarte vers le bas. La carte
-   * graphique anime seule : l'écran peut finir de se préparer, rien ne saccade.
-   */
-  func construire(monte: Bool, pivot: Float, duree: Double) {
-    guard pivot.isFinite, duree.isFinite else { return }
-    func poser(_ k: Float) {
-      bati.scale = SCNVector3(x: 1, y: k, z: 1)
-      bati.position = SCNVector3(x: 0, y: pivot * (1 - k), z: 0)
+  /// Le logement écrasé vers `pivot` d'une part `k` : lui seul, sur le fil qui appelle.
+  private func hausser(_ valeur: Float, pivot: Float) {
+    let k = max(0.001, min(1, valeur))
+    bati.scale = SCNVector3(x: 1, y: k, z: 1)
+    bati.position = SCNVector3(x: 0, y: pivot * (1 - k), z: 0)
+  }
+
+  /*
+    LE PLAN DEVIENT MAQUETTE, ET LA MAQUETTE REDEVIENT PLAN — demandes du patron
+    (30 et 31/12/2026) : le logement se déplie sous le noir du plan, « de manière
+    fluide », sans rien qui disparaisse à l'arrivée.
+
+    Une COURSE : le chemin arrive d'un bloc (une levée et une orbite par pose,
+    voir `ui/passageMaquette`), et le fil du rendu le parcourt, une pose par image
+    dessinée. L'écran a beau se redessiner au même moment, rien ne l'attend. La
+    dernière image dessinée, il le dit : personne ne chronomètre à côté.
+
+    `repart` : le doigt a changé d'avis en route. On part de ce qui est à l'écran,
+    et l'écart avec le chemin reçu se résorbe en avançant : aucun saut.
+  */
+  private struct Course {
+    let numero: Int
+    let duree: Double
+    let poses: [Float]
+    let kDe: Float
+    let kVers: Float
+    let pivot: Float
+    /// Ce qui sépare l'œil du début du chemin, au départ.
+    let ecart: [Float]
+    /// Faux dès qu'un doigt tourne la maquette : l'œil est à lui.
+    var meneLOeil = true
+    var avance: Double = 0
+    var derniere: TimeInterval?
+    var arrivee = false
+    let fini: (Bool) -> Void
+
+    static let TAILLE = 12
+    private var rangs: Int { poses.count / Self.TAILLE }
+
+    /// La levée et l'orbite à `t`, de 0 à 1.
+    func etat(_ t: Double) -> (k: Float, orbite: [Float]) {
+      let f = Float(max(0, min(1, t))) * Float(rangs - 1)
+      let i = min(max(0, rangs - 2), Int(f))
+      let r = f - Float(i)
+      let a = i * Self.TAILLE
+      let b = min(rangs - 1, i + 1) * Self.TAILLE
+      func entre(_ j: Int) -> Float { poses[a + j] + (poses[b + j] - poses[a + j]) * r }
+      let reste = Float(1 - max(0, min(1, t)))
+      var o: [Float] = []
+      o.reserveCapacity(Self.TAILLE - 1)
+      for j in 1..<Self.TAILLE { o.append(entre(j) + ecart[j - 1] * reste * reste) }
+      return (kDe + (kVers - kDe) * entre(0), o)
     }
-    let plat: Float = 0.001
-    SCNTransaction.begin()
-    SCNTransaction.animationDuration = 0
-    SCNTransaction.disableActions = true
-    poser(monte ? plat : 1)
-    SCNTransaction.commit()
-    SCNTransaction.flush()
-    SCNTransaction.begin()
-    SCNTransaction.animationDuration = max(0.05, duree)
-    // Départ franc, arrivée douce au lever ; l'inverse au retour.
-    SCNTransaction.animationTimingFunction = monte
-      ? CAMediaTimingFunction(controlPoints: 0.3, 0.7, 0.2, 1)
-      : CAMediaTimingFunction(controlPoints: 0.5, 0, 0.7, 0.6)
-    poser(monte ? 1 : plat)
-    SCNTransaction.commit()
-    reveiller(max(0.05, duree) + 0.3)
+  }
+
+  /// La course est lue et avancée par le fil du rendu, posée par le principal.
+  /// JAMAIS SceneKit sous ce verrou : le rendu tient déjà le sien.
+  private let verrouDeCourse = NSLock()
+  private var course: Course?
+  private var numeroDeCourse = 0
+  /// Ce qui a été dessiné en dernier par la course : d'où l'on repart.
+  private var kDessine: Float?
+  private var orbiteDessinee: [Float]?
+
+  func passer(
+    poses: [Float], kVers: Float, pivot: Float, duree: Double, repart: Bool, fini: @escaping (Bool) -> Void
+  ) {
+    let n = Course.TAILLE
+    guard poses.count >= n, poses.count % n == 0, poses.allSatisfy({ $0.isFinite }), kVers.isFinite,
+      pivot.isFinite, duree.isFinite
+    else {
+      fini(false)
+      return
+    }
+    // Avant de lire où l'on est : la course d'avant ne bouge plus.
+    arreterLaCourse()
+    verrouDeCourse.lock()
+    let ici = (k: kDessine ?? levee.floatValue, orbite: orbiteDessinee ?? orbite.map { $0.floatValue })
+    let debut = Array(poses[1..<n])
+    let ecart = repart && ici.orbite.count >= n - 1
+      ? zip(ici.orbite, debut).map { $0 - $1 } : [Float](repeating: 0, count: n - 1)
+    numeroDeCourse += 1
+    let numero = numeroDeCourse
+    course = Course(
+      numero: numero, duree: max(0, duree), poses: poses,
+      kDe: repart ? ici.k : 1 - kVers, kVers: kVers, pivot: pivot, ecart: ecart, fini: fini)
+    verrouDeCourse.unlock()
+    // Le mode (lumières, matières) se règle ici : le rendu ne touche que l'œil et la hauteur.
+    regleLeMode(maquette: true)
+    reveiller(max(0, duree) + 0.5)
+    // Vue sans fenêtre, app en arrière-plan : aucune image ne viendra dire la fin.
+    DispatchQueue.main.asyncAfter(deadline: .now() + max(0, duree) + 0.7) { [weak self] in
+      self?.finirLaCourse(numero)
+    }
+  }
+
+  func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+    verrouDeCourse.lock()
+    guard var c = course, !c.arrivee else {
+      verrouDeCourse.unlock()
+      return
+    }
+    // La première image est le départ. Une image en retard ne saute pas la suite du mouvement.
+    if let d = c.derniere, c.duree > 0 { c.avance += min(0.1, max(0, time - d)) / c.duree }
+    if c.duree <= 0 { c.avance = 1 }
+    c.derniere = time
+    c.arrivee = c.avance >= 1
+    let etat = c.etat(c.avance)
+    course = c
+    kDessine = etat.k
+    if c.meneLOeil { orbiteDessinee = etat.orbite }
+    verrouDeCourse.unlock()
+
+    hausser(etat.k, pivot: c.pivot)
+    guard c.meneLOeil else { return }
+    viser(etat.orbite)
+    // Le voile des façades et le liseré appartiennent au fil principal.
+    DispatchQueue.main.async { [weak self] in
+      self?.reglerLeVoile(etat.orbite[4])
+      self?.regleLeContourPour(etat.orbite)
+    }
+  }
+
+  /// La dernière image est dessinée (ou ne viendra pas) : l'état final s'écrit, puis on le dit.
+  private func finirLaCourse(_ numero: Int) {
+    verrouDeCourse.lock()
+    guard let c = course, c.numero == numero else {
+      verrouDeCourse.unlock()
+      return
+    }
+    course = nil
+    kDessine = nil
+    orbiteDessinee = nil
+    verrouDeCourse.unlock()
+    noterLaLevee(NSNumber(value: c.kVers), NSNumber(value: c.pivot))
+    if c.meneLOeil {
+      ecritureGroupee = true
+      orbite = c.etat(1).orbite.map { NSNumber(value: $0) }
+      ecritureGroupee = false
+    }
+    if !c.arrivee {
+      lever()
+      placerOeil()
+      reposerBientot()
+    }
+    c.fini(true)
+  }
+
+  /// Une pose directe reprend la main : la course s'arrête où elle est.
+  private func arreterLaCourse() {
+    verrouDeCourse.lock()
+    let c = course
+    course = nil
+    let k = kDessine
+    let o = orbiteDessinee
+    verrouDeCourse.unlock()
+    guard let c = c else { return }
+    if let k = k { noterLaLevee(NSNumber(value: k), NSNumber(value: c.pivot)) }
+    if c.meneLOeil, let o = o {
+      ecritureGroupee = true
+      orbite = o.map { NSNumber(value: $0) }
+      ecritureGroupee = false
+    }
+    verrouDeCourse.lock()
+    kDessine = nil
+    orbiteDessinee = nil
+    verrouDeCourse.unlock()
+    reposerBientot()
+    c.fini(false)
+  }
+
+  /// Un doigt tourne la maquette pendant qu'elle se lève : l'œil est à lui, les murs finissent.
+  private func laisserLOeil() -> Bool {
+    verrouDeCourse.lock()
+    let menait = course?.meneLOeil == true
+    course?.meneLOeil = false
+    orbiteDessinee = nil
+    verrouDeCourse.unlock()
+    if menait { reposerBientot() }
+    return menait
+  }
+
+  /// Le rendu a pu poser une dernière image juste après nous : l'état voulu repasse derrière lui.
+  private func reposerBientot() {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+      guard let self = self else { return }
+      self.verrouDeCourse.lock()
+      let hauteurLibre = self.course == nil
+      let oeilLibre = self.course?.meneLOeil != true
+      self.verrouDeCourse.unlock()
+      if hauteurLibre { self.lever() }
+      if oeilLibre { self.placerOeil() }
+    }
   }
 
   // --------------------------------------------------------------- bâti
@@ -1294,12 +1487,24 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   /** L'ombre peinte autour de la maison, un instant après elle (fil principal). */
   private func accrocherLaPose(_ pose: SCNNode?, numero n: Int) {
     guard solsPoses == n else { return }
+    let premiere = !gSols.childNodes.contains { $0.name == Self.NOEUD_POSE }
     for ancienne in gSols.childNodes where ancienne.name == Self.NOEUD_POSE { ancienne.removeFromParentNode() }
     if let pose = pose {
       pose.isHidden = modePose != true
       gSols.addChildNode(pose)
+      // Elle suit la maquette de peu : arrivée sous les yeux, elle paraît en fondu, pas d'un coup.
+      if premiere {
+        SCNTransaction.begin()
+        SCNTransaction.animationDuration = 0
+        pose.opacity = 0
+        SCNTransaction.commit()
+        SCNTransaction.begin()
+        SCNTransaction.animationDuration = 0.25
+        pose.opacity = 1
+        SCNTransaction.commit()
+      }
     }
-    reveiller(0.2)
+    reveiller(0.4)
   }
 
   /*
@@ -2582,10 +2787,19 @@ final class RoomScanVisiteRegie: NSObject {
     }
   }
 
-  @objc func construire(_ cle: String, monte: Bool, pivot: NSNumber, duree: NSNumber) {
+  /** Le passage du plan à la maquette, ou l'inverse : voir `RoomScanVisite.passer`. */
+  @objc func passer(
+    _ cle: String, poses: [NSNumber], kVers: NSNumber, pivot: NSNumber, duree: NSNumber, repart: Bool,
+    fini: @escaping RCTResponseSenderBlock
+  ) {
     DispatchQueue.main.async {
-      RoomScanVisite.parCle(cle)?.construire(
-        monte: monte, pivot: pivot.floatValue, duree: duree.doubleValue / 1000)
+      guard let vue = RoomScanVisite.parCle(cle) else {
+        fini([false])
+        return
+      }
+      vue.passer(
+        poses: poses.map { $0.floatValue }, kVers: kVers.floatValue, pivot: pivot.floatValue,
+        duree: duree.doubleValue / 1000, repart: repart, fini: { fini([$0]) })
     }
   }
 
