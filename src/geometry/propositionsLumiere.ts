@@ -66,6 +66,8 @@ export interface PieceAEclairer {
   /** Ce qui est déjà au mur. */
   auMur?: { at: Pt; hauteur: number }[];
   zonesHumides?: WetZone[];
+  /** Garde-corps, murets, jambettes : rien ne s'y accroche à hauteur d'œil. */
+  mursBas?: { a: Pt; b: Pt }[];
   /** Sous une pente : la hauteur en un point. */
   plafondEn?: (p: Pt) => number;
 }
@@ -184,6 +186,37 @@ export function axeDeLaPiece(contour: Pt[], trame: number): number {
   return suit >= total / 2 ? trame : angle;
 }
 
+/** Les rectangles d'un contour d'équerre, le plus grand d'abord. */
+function rectangles(contour: Pt[], murs: { u: Pt; L: number }[]): Zone[] {
+  if (murs.some((m) => m.L > 0.3 && Math.min(Math.abs(m.u.x), Math.abs(m.u.z)) > 0.12)) return [];
+  const reperes = (cle: 'x' | 'z') =>
+    contour.map((p) => p[cle]).sort((a, b) => a - b).filter((v, i, t) => i === 0 || v - t[i - 1] > 0.08);
+  const xs = reperes('x');
+  const zs = reperes('z');
+  const pris = new Set<string>();
+  const out: Zone[] = [];
+  for (let k = 0; k < 4; k++) {
+    let mieux: { z: Zone; cases: string[] } | null = null;
+    for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
+      for (let I = i + 1; I < xs.length; I++) for (let J = j + 1; J < zs.length; J++) {
+        const z = { x0: xs[i], x1: xs[I], z0: zs[j], z1: zs[J] };
+        if (mieux && aireDe(z) <= aireDe(mieux.z)) continue;
+        const cases: string[] = [];
+        let plein = true;
+        for (let a = i; a < I && plein; a++) for (let b = j; b < J && plein; b++) {
+          plein = !pris.has(`${a},${b}`) && pointInPolygon({ x: (xs[a] + xs[a + 1]) / 2, z: (zs[b] + zs[b + 1]) / 2 }, contour);
+          cases.push(`${a},${b}`);
+        }
+        if (plein) mieux = { z, cases };
+      }
+    }
+    if (!mieux || aireDe(mieux.z) < 0.5) break;
+    mieux.cases.forEach((c) => pris.add(c));
+    out.push(mieux.z);
+  }
+  return out;
+}
+
 // ---------------------------------------------------------- la pièce, lue
 
 interface MeubleLu extends MeubleDePiece {
@@ -200,6 +233,8 @@ interface MurLu {
   u: Pt;
   /** Vers la pièce. */
   n: Pt;
+  /** Trop bas pour une applique. */
+  bas?: boolean;
 }
 
 /** Un point en cours de pose, dans le repère de la pièce. */
@@ -225,6 +260,7 @@ interface Lecture {
   battants: { pivot: Pt; ferme: Pt; ouvert: Pt; r: number }[];
   humides: WetZone[];
   enPente: boolean;
+  biais: boolean;
   hauteurEn: (p: Pt) => number;
   style: StyleDeLuminaire | undefined;
 }
@@ -252,8 +288,16 @@ function lire(piece: PieceAEclairer, style?: StyleDeLuminaire): (Lecture & { mon
     const L = dist(a, b);
     if (L < 0.05) return [];
     const u = { x: (b.x - a.x) / L, z: (b.z - a.z) / L };
-    return [{ a, b, L, u, n: { x: -u.z, z: u.x } }];
+    const mi = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+    const bas = piece.mursBas?.some((w) => {
+      const [p, q] = [loc(w.a), loc(w.b)];
+      return auBord(mi, [p, q]) < 0.35 && Math.abs((q.x - p.x) * u.z - (q.z - p.z) * u.x) < 0.1 * dist(p, q);
+    });
+    return [{ a, b, L, u, n: { x: -u.z, z: u.x }, ...(bas ? { bas } : {}) }];
   });
+  // Un triangle, un éventail : ses murs ne font pas équerre, les alignements n'y disent rien.
+  const perimetre = murs.reduce((t, m) => t + m.L, 0);
+  const biais = murs.filter((m) => Math.min(Math.abs(m.u.x), Math.abs(m.u.z)) > 0.17).reduce((t, m) => t + m.L, 0) > perimetre * 0.22;
   const H = piece.hauteur;
   const hauteurEn = piece.plafondEn ? (p: Pt) => piece.plafondEn!(monde(p)) : () => H;
   const meubles: MeubleLu[] = (piece.meubles ?? []).map((m) => {
@@ -308,11 +352,8 @@ function lire(piece: PieceAEclairer, style?: StyleDeLuminaire): (Lecture & { mon
   }
   const cale = (v: number, rep: number[]) => rep.reduce((b, r) => (Math.abs(r - v) < Math.min(0.2, Math.abs(b - v)) || (b === v && Math.abs(r - v) < 0.2) ? r : b), v);
   zones = zones.map((z) => ({ x0: cale(z.x0, droits.x), x1: cale(z.x1, droits.x), z0: cale(z.z0, droits.z), z1: cale(z.z1, droits.z) }));
-  // Un petit local que l'érosion a vidé (un WC de 80 cm) : son rectangle, s'il en est un.
-  if (zones.length === 0 && !versMonde) {
-    const b = { x0: Math.min(...contour.map((p) => p.x)), x1: Math.max(...contour.map((p) => p.x)), z0: Math.min(...contour.map((p) => p.z)), z1: Math.max(...contour.map((p) => p.z)) };
-    if (aire / aireDe(b) > 0.85) zones = [b];
-  }
+  // Ce que l'érosion a vidé (un WC de 80 cm, un couloir en L) : ses rectangles, au mur près.
+  if (zones.length === 0 && !versMonde) zones = rectangles(contour, murs);
   /*
     LE PLACARD QUI MONTE AU PLAFOND EST UN MUR : la symétrie se juge sur le
     plafond qu'on VOIT. S'il tient plus de la moitié du côté, le pavé s'arrête
@@ -378,6 +419,7 @@ function lire(piece: PieceAEclairer, style?: StyleDeLuminaire): (Lecture & { mon
     battants: (piece.battants ?? []).map((b) => ({ pivot: loc(b.pivot), ferme: loc(b.ferme), ouvert: loc(b.ouvert), r: b.r })),
     humides: (piece.zonesHumides ?? []).map((z) => ({ ...z, pts: z.pts.map(loc) })),
     enPente: !!versMonde,
+    biais,
     hauteurEn,
     style,
     monde,
@@ -559,7 +601,9 @@ const styleSpot: StyleDeLuminaire[] = ['epure'];
  * COMBIEN DE LIGNES, COMBIEN PAR LIGNE. D'abord l'écart ; puis la lumière : tant
  * qu'il en manque, on ajoute un rang là où les spots sont le plus espacés.
  */
-function grille(l: Lecture, z: Zone, assez = 0.8): { nx: number; nz: number } {
+function grille(l: Lecture, z: Zone): { nx: number; nz: number } {
+  // Où l'on se détend, des lampes finissent le travail ; où l'on fait, le plafond le fait seul.
+  const assez = l.piece.usage === 'sejour' || l.piece.usage === 'chambre' ? 0.62 : 0.8;
   const max = R.ecartMax(l.H);
   let nx = combien(larg(z), max);
   let nz = combien(prof(z), max);
@@ -616,10 +660,11 @@ function trameSauf(l: Lecture, pris: Pose[], boites: Zone[]): Pose | null {
   if (!t) return null;
   const points = t.points.filter(
     (p) =>
-      !boites.some((b) => p.at.x > b.x0 - 0.45 && p.at.x < b.x1 + 0.45 && p.at.z > b.z0 - 0.45 && p.at.z < b.z1 + 0.45) &&
+      !boites.some((b) => p.at.x > b.x0 - 0.2 && p.at.x < b.x1 + 0.2 && p.at.z > b.z0 - 0.2 && p.at.z < b.z1 + 0.2) &&
       !pris.some((q) => q.points.some((k) => tropPres(k, p) || (!k.mur && !k.trace && dist(k.at, p.at) < 0.75))),
   );
-  return points.length >= 1 ? { points, nb: points.length } : null;
+  // Un spot resté tout seul dans son coin a l'air oublié.
+  return points.length >= (t.nb > 3 ? 2 : 1) ? { points, nb: points.length } : null;
 }
 
 /**
@@ -640,11 +685,11 @@ function sansOreiller(l: Lecture): Zone | null {
   return larg(z) >= 1.5 && prof(z) >= 1.5 ? z : null;
 }
 /** Une couche de spots sur le pavé ; dans une chambre, sinon, au pied du lit. */
-function horsDesYeux<T extends Pose>(l: Lecture, faire: (z: Zone) => T | null): (T & { pied?: boolean }) | null {
-  const p = faire(l.Z);
+function horsDesYeux<T extends Pose>(l: Lecture, faire: (l: Lecture) => T | null): (T & { pied?: boolean }) | null {
+  const p = faire(l);
   if (l.piece.usage !== 'chambre' || (p && genants(l, p.points.map((q) => q.at)) === 0)) return p;
   const z = sansOreiller(l);
-  const q = z && l.zones.length === 1 ? faire(z) : null;
+  const q = z ? faire({ ...l, Z: z, zones: [z, ...l.zones.slice(1)] }) : null;
   return q && genants(l, q.points.map((k) => k.at)) === 0 ? { ...q, pied: true } : p;
 }
 
@@ -717,8 +762,9 @@ function pourtour(l: Lecture, z = l.Z): Pose | null {
 const peutPendre = (l: Lecture) => l.H - R.PASSAGE >= 0.35;
 
 /** UN POINT AU CENTRE du pavé : une suspension si le plafond le permet, un plafonnier sinon. */
-function centre(l: Lecture, styles: StyleDeLuminaire[], z = l.Z, genre?: 'plafonnier', couche: Couche = 'general'): (Pose & { pend: boolean }) | null {
-  const c = milieu(z);
+function centre(l: Lecture, styles: StyleDeLuminaire[], z = l.Z, genre?: 'plafonnier', au?: Pt): (Pose & { pend: boolean }) | null {
+  const couche: Couche = 'general';
+  const c = au ?? (l.biais ? poleDe(l) : milieu(z));
   const pend = !genre && peutPendre(l) && !humide(l) && !['wc', 'circulation', 'autre', 'cuisine'].includes(l.piece.usage);
   const taille = (larg(z) + prof(z)) * R.DIAMETRE_CENTRE;
   /*
@@ -736,12 +782,44 @@ function centre(l: Lecture, styles: StyleDeLuminaire[], z = l.Z, genre?: 'plafon
   return { points: [{ kind: 'dcl', at: c, luminaire: f.lum, modele: f.m, couche }], nb: 1, pend: !!haut };
 }
 
+/** Le point le plus loin des murs : le « milieu » d'une pièce sans équerre. */
+function poleDe(l: Lecture): Pt {
+  let mieux = milieu(l.Z);
+  let loin = auBord(mieux, l.contour);
+  for (let pas = 0.4; pas > 0.03; pas /= 2) {
+    for (let encore = true; encore; ) {
+      encore = false;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const p = { x: mieux.x + dx * pas, z: mieux.z + dz * pas };
+        const d = pointInPolygon(p, l.contour) ? auBord(p, l.contour) : 0;
+        if (d > loin + 0.001) {
+          mieux = p;
+          loin = d;
+          encore = true;
+        }
+      }
+    }
+  }
+  return mieux;
+}
+
+/** LE SALON : au-dessus de sa table basse, sinon devant le canapé. */
+function leSalon(l: Lecture): Pt | null {
+  const canape = l.meubles.filter((m) => m.category === 'sofa').sort((a, b) => b.width * b.depth - a.width * a.depth)[0];
+  if (!canape) return null;
+  const c = { x: canape.cx, z: canape.cz };
+  const basse = l.meubles.filter((m) => /basse/i.test(m.modele ?? '') || (m.category === 'table' && m.haut < 0.55)).map((m) => ({ x: m.cx, z: m.cz })).sort((a, b) => dist(a, c) - dist(b, c))[0];
+  if (basse && dist(basse, c) < 2.5) return basse;
+  const n = canape.dos?.n;
+  return n ? { x: c.x + n.x * 1.2, z: c.z + n.z * 1.2 } : null;
+}
+
 /** Un point central par pavé : le retour d'un L n'est pas laissé dans l'ombre. */
 function centres(l: Lecture, styles: StyleDeLuminaire[]): (Pose & { pend: boolean }) | null {
   const p = centre(l, styles);
   if (!p) return null;
   const points = [...p.points];
-  for (const z of l.zones.slice(1)) {
+  for (const z of l.biais ? [] : l.zones.slice(1)) {
     if (aireDe(z) < 2.5 || Math.min(larg(z), prof(z)) < 1) continue;
     const q = centre(l, styles, z, p.pend && aireDe(z) >= 6 ? undefined : 'plafonnier');
     if (!q) return null;
@@ -965,6 +1043,11 @@ function devant(l: Lecture): (Pose & { livres: boolean }) | null {
   const meubles = l.meubles.filter((m) => m.category === 'storage' && m.haut >= 1.7 && m.bas < 0.3 && !!m.dos && !/colonne|meubleWc|etagereSdb/i.test(m.modele ?? ''));
   const r = rangees(meubles, 0.15).filter((x) => x.a - x.de >= 0.95).sort((x, y) => y.a - y.de - (x.a - x.de))[0];
   if (!r) return null;
+  // Dans l'angle de deux armoires, la seconde cache le bout de la première.
+  const cache = (t: number) => l.hauts.some((m) => { const p = surLeMur(r, t, r.face + 0.2); return pointInPolygon(p, m.coins) || auBord(p, m.coins) < 0.1; });
+  while (r.a > r.de && cache(r.de)) r.de += 0.05;
+  while (r.a > r.de && cache(r.a)) r.a -= 0.05;
+  if (r.a - r.de < 0.8) return null;
   const n = Math.max(2, Math.round((r.a - r.de) / 0.9));
   const ligne = repartis(r.de, r.a, n).map((t) => surLeMur(r, t, r.face + R.RECUL_FACE));
   if (!ligne.every((p) => tient(l, p, 'spot')) || genants(l, ligne) > 0) return null;
@@ -1009,7 +1092,7 @@ let versPiece: (l: Lecture, p: Pt) => Pt = (_l, p) => p;
 
 /** Une applique peut-elle tenir là, à cette hauteur ? */
 function auMur(l: Lecture, mur: MurLu, t: number, hauteur: number, large: number): boolean {
-  if (t < large / 2 + 0.05 || t > mur.L - large / 2 - 0.05) return false;
+  if (mur.bas || t < large / 2 + 0.05 || t > mur.L - large / 2 - 0.05) return false;
   const p = surLeMur({ mur }, t, 0.06);
   if (l.hauteurEn(p) < hauteur + 0.3) return false;
   for (const o of l.piece.ouvertures) {
@@ -1028,8 +1111,9 @@ function auMur(l: Lecture, mur: MurLu, t: number, hauteur: number, large: number
     const q = versPiece(l, f.at);
     if (dist(q, p) < 0.25 && Math.abs(f.hauteur - hauteur) < 0.3) return false;
   }
+  // Volume 2 : une applique faite pour l'eau (`humide`, la seule qu'on choisisse ici).
   const v = l.humides.length ? volumeAt(p, hauteur, l.humides) : null;
-  return v === null;
+  return v === null || v === 2;
 }
 
 function applique(l: Lecture, role: RoleDeLuminaire, mur: MurLu, t: number, hauteur: number, styles: StyleDeLuminaire[], couche: Couche, taille?: number): P | null {
@@ -1103,7 +1187,16 @@ function douche(l: Lecture): Pose | null {
 
 /** DES APPLIQUES EN RYTHME, sur le mur le plus libre. */
 function appliques(l: Lecture, styles: StyleDeLuminaire[], couche: Couche = 'general'): Pose | null {
-  const longs = l.murs.filter((m) => m.L >= 1.2).sort((a, b) => b.L - a.L).slice(0, 5);
+  /*
+    DEHORS, sur le mur de la maison : celui de la porte-fenêtre. Dedans, le plus
+    long mur libre.
+  */
+  const dehors = l.piece.usage === 'exterieur';
+  const facade = (m: MurLu) => l.piece.ouvertures.some((o) => {
+    const q = versPiece(l, { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 });
+    return auBord(q, [m.a, m.b]) < 0.35;
+  });
+  const longs = l.murs.filter((m) => m.L >= 1.2 && !m.bas && (!dehors || facade(m))).sort((a, b) => b.L - a.L).slice(0, 5);
   const poses: Pose[] = [];
   for (const mur of longs) {
     // Sous une pente, le mur ne sert que là où il est assez haut.
@@ -1114,7 +1207,7 @@ function appliques(l: Lecture, styles: StyleDeLuminaire[], couche: Couche = 'gen
     if (b - a < 0.3) continue;
     const max = Math.max(1, Math.round((b - a) / R.COULOIR.ecart));
     for (let n = max, fait = false; n >= 1 && !fait; n--) {
-      for (const decale of [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5]) {
+      for (const decale of [0, 0.15, -0.15, 0.3, -0.3, 0.5, -0.5, ...(n === 1 ? [0.8, -0.8, 1.1, -1.1, 1.4, -1.4] : [])]) {
         const ps = repartis(a, b, n).map((t) => applique(l, 'applique', mur, t + decale, R.COULOIR.hauteur, styles, couche));
         if (ps.some((p) => !p)) continue;
         poses.push({ points: ps as P[], nb: n, cote: cote(R.COULOIR.hauteur) });
@@ -1227,7 +1320,7 @@ function brouillons(l: Lecture, journal?: (mot: string) => void): Brouillon[] {
   // ---- dehors : une applique, faite pour la pluie, et rien au plafond.
   if (u === 'exterieur') {
     const a = appliques(l, DOUX);
-    if (a) ajoute('appliques', 70, TOUS, a.nb > 1 ? `${Maj(enMots(a.nb))} appliques dehors` : 'Une applique dehors', `À ${a.cote} du sol, à l’abri des portes.`, a);
+    if (a) ajoute('appliques', 70, TOUS, a.nb > 1 ? `${Maj(enMots(a.nb))} appliques dehors` : 'Une applique dehors', `Sur le mur de la maison, à ${a.cote} du sol.`, a);
     return out;
   }
 
@@ -1242,10 +1335,10 @@ function brouillons(l: Lecture, journal?: (mot: string) => void): Brouillon[] {
 
   const etroit = Math.min(larg(Z), prof(Z));
   const long = Math.max(larg(Z), prof(Z));
-  const couloir = etroit <= 1.7 && long / etroit >= 1.9 && u !== 'wc' && u !== 'sdb' && u !== 'cuisine';
+  const couloir = !l.enPente && etroit <= 1.7 && long / etroit >= 1.9 && u !== 'wc' && u !== 'sdb' && u !== 'cuisine';
 
   const c = centres(l, DOUX);
-  const t = horsDesYeux(l, (z) => trame(l, z));
+  const t = horsDesYeux(l, (q) => trame(q));
   const petite = l.aire < 3;
 
   if (couloir) {
@@ -1310,10 +1403,11 @@ function brouillons(l: Lecture, journal?: (mot: string) => void): Brouillon[] {
       ajoute(f, base, styles, nom, phrase, ...pris, ...(spotsDuReste ? [spotsDuReste] : []));
     }
     // Le repas et le salon, chacun sa suspension.
-    if (!estIlot && u !== 'cuisine' && reste && Math.min(larg(reste), prof(reste)) >= 2.4) {
+    const la = leSalon(l);
+    if (!estIlot && u !== 'cuisine' && (la || (reste && !l.meubles.some((m) => m.category === 'sofa') && Math.min(larg(reste), prof(reste)) >= 2.4))) {
       const s = surLePlateau(l, p, p.L < 2 || p.rond ? 1 : 2, false, DOUX);
-      const salon = centre(l, DOUX, reste);
-      ajoute('table', 83, DOUX, 'Une suspension par coin', 'Une au repas, une au salon : deux ambiances.', s, salon);
+      const salon = centre(l, DOUX, reste ?? Z, undefined, la ?? undefined);
+      ajoute('table', 90, DOUX, 'Suspensions repas et salon', la ? 'Une sur la table, une au-dessus du salon.' : 'Une sur la table, une au milieu du reste.', s, salon);
     }
   }
 
@@ -1371,7 +1465,7 @@ function brouillons(l: Lecture, journal?: (mot: string) => void): Brouillon[] {
     const quoi = dv.livres ? 'bibliothèque' : 'rangements';
     const phrase = `${Maj(enMots(dv.nb))} spots à ${dv.cote} des façades : on voit ce qu’on cherche.`;
     if (u === 'autre') ajoute('rangement', 95, TOUS, 'Devant les rangements', phrase, { ...dv, points: dv.points.map((q) => ({ ...q, couche: 'general' as const })) });
-    else if (c) ajoute('rangement', 82, DOUX, `Centre et ${quoi}`, phrase, c, dv);
+    if (c) ajoute('rangement', 82, DOUX, `Centre et ${quoi}`, phrase, c, dv);
     if (u !== 'autre' && t) ajoute('rangement', 74, TOUS, `Spots et ${quoi}`, phrase, t, dv);
   }
   const lv = ['sejour', 'chambre', 'bureau'].includes(u) ? lavage(l) : null;
@@ -1384,7 +1478,7 @@ function brouillons(l: Lecture, journal?: (mot: string) => void): Brouillon[] {
   const base = petite ? 90 : u === 'chambre' ? 80 : u === 'sejour' ? 62 : u === 'cuisine' ? 66 : 84;
   if (c) {
     const nom = c.nb > 1 ? `${Maj(enMots(c.nb))} points centraux` : c.pend ? 'Une suspension au centre' : 'Un plafonnier au centre';
-    ajoute('centre', base, DOUX, nom, c.nb > 1 ? 'Un par partie de la pièce.' : c.pend ? 'À égale distance des murs, on passe dessous.' : 'À égale distance des murs, collé au plafond.', c);
+    ajoute('centre', base, DOUX, nom, c.nb > 1 ? 'Un par partie de la pièce.' : l.biais ? 'Au point le plus loin des murs.' : c.pend ? 'À égale distance des murs, on passe dessous.' : 'À égale distance des murs, collé au plafond.', c);
   }
   /*
     LA TRAME, EN DEUX DENSITÉS quand elles diffèrent : celle qui donne toute la
@@ -1400,20 +1494,20 @@ function brouillons(l: Lecture, journal?: (mot: string) => void): Brouillon[] {
       : x.nz === 1 || x.nx === 1 ? `Ligne de ${enMots(nb)} spots`
       : x.nz === 2 ? `Deux lignes de ${enMots(x.nx)} spots`
       : `${Maj(enMots(nb))} spots réguliers`;
-    ajoute(nb === 1 || x.nz === 1 ? 'ligne' : x.nz === 2 ? 'lignes' : 'trame', note, TOUS, nom, nb === 1 ? 'Au milieu, à égale distance des murs.' : x.pied ? 'Rien au-dessus de l’oreiller, le reste bien réparti.' : `Un spot tous les ${x.cote}, la moitié jusqu’au mur.`, x);
+    ajoute(nb === 1 || x.nz === 1 ? 'ligne' : x.nz === 2 ? 'lignes' : 'trame', note, TOUS, nom, nb === 1 ? 'Au milieu, à égale distance des murs.' : x.pied ? 'Rien au-dessus de l’oreiller, le reste bien réparti.' : l.biais ? 'Répartis au plus loin des murs.' : `Un spot tous les ${x.cote}, la moitié jusqu’au mur.`, x);
   }
   // Une seule ligne dans l'axe : elle suffit à une pièce étroite.
-  if (t && t.nz === 2 && etroit <= 3) {
+  if (t && !l.biais && t.nz === 2 && etroit <= 3) {
     const lx = larg(Z) >= prof(Z);
     const n = combien(long, R.ecartMax(l.H) * 0.85);
     const li = trame(l, Z, lx ? { nx: n, nz: 1 } : { nx: 1, nz: n });
     if (li) ajoute('ligne', 76, TOUS, `Ligne de ${enMots(n)} spots`, `Dans l’axe de la pièce, un tous les ${li.cote}.`, li);
   }
-  if (!petite) {
+  if (!petite && !l.biais) {
     const a = angles(l);
     if (a) ajoute('angles', u === 'chambre' || u === 'bureau' ? 80 : 74, TOUS, 'Un spot par angle', `À ${a.cote} des deux murs, le centre reste libre.`, a);
     if (a && c && c.nb === 1) ajoute('centreAngles', u === 'sejour' ? 88 : 80, DOUX, 'Centre et quatre angles', `${c.pend ? 'Une suspension' : 'Un plafonnier'} au milieu, un spot dans chaque angle.`, c, a);
-    const p = horsDesYeux(l, (z) => paires(l, z));
+    const p = horsDesYeux(l, (q) => paires(q));
     if (p) ajoute('paires', 78, ['epure', 'chic', 'industriel'], p.paires > 1 ? `${Maj(enMots(p.paires))} paires de spots` : 'Une paire de spots', p.pied ? 'Deux spots à 20 cm, aucun au-dessus de l’oreiller.' : 'Deux spots à 20 cm l’un de l’autre, bien alignés.', p);
     const po = pourtour(l);
     if (po && c && c.nb === 1) ajoute('pourtour', 82, ['chic', 'epure', 'chaleureux'], 'Centre et pourtour', `Des spots à ${po.cote} des murs, un point au milieu.`, c, po);
@@ -1424,7 +1518,7 @@ function brouillons(l: Lecture, journal?: (mot: string) => void): Brouillon[] {
     if (co && c) ajoute('corniche', u === 'chambre' ? 77 : 74, ['chic', 'chaleureux', 'epure'], 'Corniche et point central', 'Un ruban caché fait le tour ; le centre éclaire.', co, c);
     if (co && t) ajoute('corniche', 70, ['epure', 'chic'], 'Corniche et spots', 'Un ruban caché fait le tour ; les spots éclairent.', co, t);
   }
-  if (['sejour', 'bureau'].includes(u) || (cuisine && !rs.length)) {
+  if (!l.biais && (['sejour', 'bureau'].includes(u) || (cuisine && !rs.length))) {
     const ra = rail(l);
     if (ra) ajoute('rail', 76, ['industriel', 'epure'], 'Un rail au centre', `${ra.cote} de rail : chaque spot se tourne où vous voulez.`, ra);
   }
@@ -1474,7 +1568,7 @@ export function proposerEclairage(
       logements, on le propose toujours, en disant qu'une lampe le complète.
     */
     const seul = !points.some((p) => p.kind === 'spot' || p.kind === 'led') && u(piece) !== 'cuisine';
-    const mini = seul ? 0.09 : 0.4;
+    const mini = seul ? 0.09 : b.famille === 'angles' ? 0.3 : 0.4;
     if (lux < l.lux * mini || creux < (seul ? 0.2 : 0.25) || lux > l.lux * 5) {
       options.journal?.(`${b.nom} : ${Math.round(lux)} lux pour ${l.lux}, creux ${creux.toFixed(2)}`);
       continue;
@@ -1487,7 +1581,7 @@ export function proposerEclairage(
       id: '',
       famille: b.famille,
       nom: b.nom,
-      raison: douce ? `${b.raison.replace(/[.]$/, '')} ; une lampe complète.` : b.raison,
+      raison: douce ? `${b.raison} Lumière douce.` : b.raison,
       note,
       styles: b.styles,
       lux: Math.round(lux),

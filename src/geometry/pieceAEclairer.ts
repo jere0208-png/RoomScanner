@@ -69,7 +69,8 @@ export function lirePieceAEclairer(plan: PlanAEclairer, roomId: string): PieceAE
   const releve = (room as { releve?: { plafond?: { rampant?: boolean; hMax?: number } | null } | null }).releve?.plafond;
   const murs = part.walls.filter((w) => w.type === 'wall');
   // Sous une pente, la hauteur de la pièce est celle de ses murs hauts.
-  const plafond = pente(murs, Math.max(...murs.map((w) => w.height)));
+  const plat = releve?.rampant === false || roomUse(room.name, room.kind) === 'exterieur';
+  const plafond = plat ? undefined : pente(murs, Math.max(...murs.map((w) => w.height)));
   const hauteur = plafond ? Math.max(...murs.map((w) => w.height)) : hauteurDeLaPiece(part);
   // Le LiDAR dit « en pente » sans que les murs disent où : on ne devine pas.
   if (releve?.rampant && !plafond) return null;
@@ -86,7 +87,8 @@ export function lirePieceAEclairer(plan: PlanAEclairer, roomId: string): PieceAE
     hauteur,
     usage,
     nom: room.name,
-    cuisineOuverte: usage === 'sejour' && estCuisine(room.name, room.kind, equipeeEnCuisine(part.surface!.pts, meubles)),
+    cuisineOuverte: usage === 'sejour' && (estCuisine(room.name, room.kind) || equipeeEnCuisine(part.surface!.pts, meubles)),
+    mursBas: murs.filter((w) => w.height < JAMBETTE).map((w) => ({ a: w.a, b: w.b })),
     ouvertures: plan.openings
       .filter((o) => auBord({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }))
       .map((o) => ({ a: o.a, b: o.b, type: o.type })),
