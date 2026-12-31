@@ -14,18 +14,9 @@
 # WORKFLOW À PART, exprès : il ne touche pas à la compilation de l'IPA
 # (build-ios-unsigned.yml) et ne peut pas la bloquer. Il tourne aussi sur
 # les pull requests, pour que la revue voie les écrans.
-name: Captures simulateur
+name: Essai captures complètes
 
-on:
-  workflow_dispatch:
-    inputs:
-      parcours:
-        description: "Un ou plusieurs parcours, en clair (ex. 02_plan_exemple,06_visite_rendus,zoom). Vide : tous."
-        required: false
-        default: ""
-  pull_request:
-  push:
-    branches: [main]
+on: { push: { branches: [essai/plan-net-captures] } }
 
 concurrency:
   group: captures-simulateur-${{ github.ref }}
@@ -272,7 +263,7 @@ jobs:
           git commit -q -m "Captures du simulateur — ${GITHUB_SHA::7}"
           # Hors de main, une branche à elle : l'essai n'efface pas les captures de référence.
           CIBLE=captures
-          [ "$GITHUB_REF_NAME" = "main" ] || CIBLE="captures-essai"
+          [ "$GITHUB_REF_NAME" = "main" ] || CIBLE="captures-plan-net"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "captures:$CIBLE"
 
       - name: Journal du simulateur si un parcours a échoué
