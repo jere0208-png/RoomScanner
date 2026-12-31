@@ -236,7 +236,7 @@ export function autourDuMur(
     return { u: [u - du, u + du] as [number, number], w, dw };
   };
   for (const s of r.surfaces ?? []) {
-    if (s.type === 'wall') continue;
+    if (s.type === 'wall' || !s.transform) continue;
     const p = situer(s.transform, s.length, 0);
     if (Math.abs(p.w) < 0.35 && p.dw < 0.15) out.baies.push(p.u);
   }
@@ -274,7 +274,7 @@ export function avecLesHautsDesMurs(r: ScanResult): ScanResult {
   const hautsDesMurs = dessusDesMurs.map((d: DessusDeMur): HautDeMur => {
     const lu = sansFace(lireLeDessus(deplierLeHaut(d.points), d.longueur));
     const mur = lu.coffre && r.surfaces?.find((s) => s.id === d.id);
-    if (mur && estUnMeubleHaut(lu, autourDuMur(d, mur.transform[13] + mur.height / 2, r))) {
+    if (mur?.transform && estUnMeubleHaut(lu, autourDuMur(d, mur.transform[13] + mur.height / 2, r))) {
       lu.etat = 'plafond';
       lu.raison = 'meuble';
       delete lu.coffre;

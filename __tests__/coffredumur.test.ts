@@ -131,7 +131,7 @@ describe('ce qui a la forme d’un coffre et n’en est pas un', () => {
       ({ id: category, category, width, height, depth, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, L / 2, y, depth / 2, 1] });
     const avec = (objects: unknown[], sansBaie = false) => {
       const r = sonCas(o);
-      const { hautsDesMurs: _, ...brut } = r;
+      const brut = { ...r, hautsDesMurs: undefined };
       const surfaces = brut.surfaces!.filter((x) => !sansBaie || x.type === 'wall');
       return scanner(avecLesHautsDesMurs({ ...brut, surfaces, objects, dessusDesMurs: [dessus] } as ScanResult));
     };
