@@ -95,6 +95,10 @@ Restes connus du tour 1 :
 
 Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu = rien dessiné, sans demander, même si le relief n'a pas été lu ; un doute = quelque chose de VU et deux preuves qui se contredisent, montré sur le plan déjà ouvert, sans bloquer. REFUSÉ : les pages de questions en série, et « quelles fenêtres ont un coffre ? » posé d'office. LEÇON : avant de dessiner une étape de plus, chercher comment elle peut ne pas exister.
 
+Fait, 31/12 (`tour8/pages-3`, épreuve `faitpuisannule`) : trois fenêtres de plus en moins, chacune remplacée par le geste, une ligne et « Annuler ». Un recoin noir touché devient un placard ; « Normes auto » dit combien d'appareils il a posés, ou combien de lampes il a reliées.
+« Commencer un nouveau scan ? » ne protégeait rien : le bouton ne paraît que sur un plan sans aucun mur, et ce qu'on quitte se range comme avec la flèche de retour. Seul le fil des « Annuler » s'arrête là, comme à chaque sortie d'un plan.
+« Tout est aux normes » reste : il n'y a rien à annuler, et il porte la liste de ce qui reste à prévoir.
+
 ## Fin de scan (demande du patron, 31/12, capture à l'appui)
 
 « Cette page de fin de scan ne me convient pas, elle n'apporte pas des informations très utiles, je ne vois pas trop l'intérêt d'une notation, on devrait avoir une page très professionnelle présentant le plan avec la possibilité de refaire un scan ou alors de continuer avec celui-ci. » REFUSÉ pour toujours : note, étoiles, tuiles d'icônes, ronds de réussite. Maquettes montrées (plan en grand, 2D/3D, « Continuer avec ce plan », « Refaire le scan » ; incomplet : « Il manque des murs », traits orange, l'ordre des boutons s'inverse) ; à coder après son accord. « Refaire » ne jette l'ancien relevé qu'une fois le nouveau terminé. Les mesures (durée, batterie, relief) restent dans le diagnostic, plus à l'écran.
@@ -170,6 +174,7 @@ Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu =
 
 ## À nettoyer un jour
 
+- Siri et Spotlight : `src/ui/raccourci.ts` répond « Enregistrez le plan en cours avant d'en ouvrir un autre » alors que l'app range déjà le plan toute seule partout ailleurs. À aligner un jour ; pas touché.
 
 ## À vérifier sur iPhone
 
