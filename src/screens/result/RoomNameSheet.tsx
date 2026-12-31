@@ -38,8 +38,8 @@ export function RoomNameSheet({
         const suite = autre.current;
         autre.current = false;
         if (suite) onOther();
-      }}>
-      <Text style={[styles.modalTitle, styles.titreSousCroix, { marginBottom: 12 }]}>Nom de la pièce</Text>
+      }}
+      entete={<Text style={[styles.modalTitle, styles.titreSousCroix, { marginBottom: 12 }]}>Nom de la pièce</Text>}>
       <View style={styles.nameGrid}>
         {ROOM_NAME_CHOICES.map((choice) => {
           // Les homonymes sont numérotés (« Chambre 2 ») : la pastille

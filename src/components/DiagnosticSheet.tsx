@@ -16,7 +16,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { SheetShell } from './Sheet';
+import { EnTeteTirable, SheetShell } from './Sheet';
 import { titreDeFenetre } from './EnTeteFenetre';
 import { nomDuNiveau } from '../geometry/floorplan';
 import { SOLAIRES } from '../ui/solaires';
@@ -233,7 +233,7 @@ export function DiagnosticSheet({
 
   return (
     <SheetShell defile={false} visible={visible} onClose={onClose} styleFeuille={styles.feuille}>
-      <View style={styles.head}>
+      <EnTeteTirable style={styles.head}>
         {/* La jauge : ce qui est fait, sur ce qu'il y avait à faire. */}
         <View style={styles.jauge} testID="jauge-controle">
           <Svg width={64} height={64} viewBox="0 0 64 64">
@@ -272,7 +272,7 @@ export function DiagnosticSheet({
             </Text>
           )}
         </View>
-      </View>
+      </EnTeteTirable>
 
       {/* Les filtres : on regarde d'abord ce qui bloque. D'une seule sorte, il n'y a rien à trier. */}
       {alertes > 0 && infos > 0 && (
