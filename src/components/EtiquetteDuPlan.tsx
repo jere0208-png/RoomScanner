@@ -118,6 +118,17 @@ export function departDuMot(avant: EtatDuMot | null, apres: EtatDuMot, cadre: Pi
   return enPlace && !d.neuf ? null : d;
 }
 
+/**
+ * AGRANDIR À PLAT. Relevé du patron sur son iPhone (31/12/2026) : après un zoom,
+ * « Chambre » se lisait en pavés flous. `scale` agrandit aussi en PROFONDEUR ;
+ * quand deux vues l'une dans l'autre le font, iOS les prend pour un décor en
+ * trois dimensions et range le mot, réduit, dans une image sans finesse, qu'il
+ * agrandit ensuite. En largeur et en hauteur seulement, le mot reste net, sous
+ * les doigts comme au repos. Vu sur l'iPhone simulé ; aucun navigateur ne le
+ * montre. AUCUN `scale` AU-DESSUS D'UN MOT, donc, hors la couche du geste.
+ */
+const aPlat = <T,>(k: T): [{ scaleX: T }, { scaleY: T }] => [{ scaleX: k }, { scaleY: k }];
+
 /** Ce que la couche dit à ses mots : celui qui naît doit-il paraître en fondu, celui-ci s'en va-t-il ? */
 const Passage = React.createContext<{ sort: boolean; fondu: { current: boolean } }>({ sort: false, fondu: { current: false } });
 
@@ -205,7 +216,7 @@ const Etiquette = React.memo(function Etiquette({
         { translateX: de(o.x, 0) },
         { translateY: de(o.y, 0) },
         { rotate: t.interpolate({ inputRange: [0, 1], outputRange: [`${d.tour}deg`, '0deg'] }) },
-        { scale: de(d.ech, 1) },
+        ...aPlat(de(d.ech, 1)),
       ],
     };
     // L'inclinaison est celle du lâcher qui l'a fait partir.
@@ -242,10 +253,10 @@ const Etiquette = React.memo(function Etiquette({
           { translateX: q.x - rx },
           { translateY: q.y - ry },
           { rotate: `${incline}rad` },
-          { scale: contre ? vue.zoom / encre : 1 },
+          ...aPlat(contre ? vue.zoom / encre : 1),
         ],
       }}>
-      <Animated.View key={gen} style={[styles.plein, { width: 2 * rx, height: 2 * ry }, contre && { transform: [{ scale: contre }] }]}>
+      <Animated.View key={gen} style={[styles.plein, { width: 2 * rx, height: 2 * ry }, contre && { transform: aPlat(contre) }]}>
         <Animated.View
           key={cle}
           style={[{ position: 'absolute', left: rx + ecart.x * encre - w / 2, top: ry + ecart.y * encre - h / 2, width: w, height: h }, dedans]}>
