@@ -83,13 +83,21 @@ const deLaPorteDuReleve = (o: WallSeg) => !o.choisie && !o.modele && !o.garage &
  */
 export function coulissantesDoubles<O extends WallSeg>(openings: O[], walls: WallSeg[], objets: readonly ObjectData[] = [], contours?: Pt[][]): O[] {
   const candidate = (o: WallSeg) =>
-    o.type === 'door' && deLaPorteDuReleve(o) && segLength(o) > UN_SEUL_VANTAIL;
+    o.type === 'door' && deLaPorteDuReleve(o) && (!!o.glisse || segLength(o) > UN_SEUL_VANTAIL);
   if (!openings.some(candidate)) return openings;
   const cotes = lecteurDesCotes(openings, walls, objets, contours);
   let change = false;
   const out = openings.map((o) => {
     if (!candidate(o)) return o;
     const [x, y] = cotes(o);
+    if (o.glisse) {
+      // Vue coulisser : entre deux pièces, une double porte ; sinon, derrière elle, un placard.
+      change = true;
+      const passe = !!x && !!y && x.contour !== y.contour && o.glisse === 2 && segLength(o) <= 2 * PANNEAU_MAX + 0.02;
+      return passe
+        ? { ...o, modele: 'coulissante' as const, vantaux: 2 as const, pivot: undefined }
+        : { ...o, placard: true, panneaux: o.glisse, open: undefined, pivot: undefined, vantaux: undefined };
+    }
     if (!x || !y) {
       // Une pièce vue par elle, et la sienne a son jour ailleurs : elle ne donne pas dehors.
       const seul = x ?? y;

@@ -38,7 +38,16 @@ for (let g = Number(premiere); g < Number(premiere) + Number(N); g++) {
   total += ps.length;
   usages.set(piece.usage, [...(usages.get(piece.usage) ?? []), ps.length]);
   if (ps.length < 3) (piece.usage === 'exterieur' ? dehors : peu).push(`${ou()} ${ps.length}`);
-  if (ps.length > 14 || (ps.length && ps[0].note !== Math.max(...ps.map((q) => q.note)))) faute('la conseillée n’est pas la meilleure', ou());
+  if (ps.length > 14) faute('plus de quatorze idées', ou());
+  // La conseillée peut céder quelques points pour être plus sobre ou servir la table. Mais aucune autre ne la bat
+  // partout à la fois, et elle ne cède jamais plus de dix points sur cent.
+  const sert = (q: (typeof ps)[number]) => (q.familles.some((f) => f === 'table' || f === 'ilot') ? 2 : q.familles.some((f) => /^(plan|chevets|miroir)$/.test(f)) ? 1 : 0);
+  const sortes = (q: (typeof ps)[number]) => new Set(q.familles).size;
+  const charge = (q: (typeof ps)[number]) => q.familles.includes('corniche') && q.familles.some((f) => /^(trame|lignes?|angles|paires|pourtour)$/.test(f));
+  for (const q of ps.slice(1)) {
+    if (q.note > ps[0].note && q.points.length <= ps[0].points.length && sortes(q) <= sortes(ps[0]) && sert(q) >= sert(ps[0]) && (charge(ps[0]) || !charge(q))) faute('la conseillée est battue partout', ou(q.nom));
+    if (q.note > ps[0].note + 10) faute('la conseillée est bien moins bonne qu’une autre', ou(`${ps[0].nom} ${ps[0].note} < ${q.nom} ${q.note}`));
+  }
   if (new Set(ps.map((q) => q.nom)).size !== ps.length) faute('deux idées du même nom', ou());
   for (const q of ps) for (const f of fautesDe(piece, q)) faute(f, ou(q.nom));
   ps.forEach((a, i) => ps.slice(i + 1).forEach((b) => { if (jumelles(a, b)) doubles.push(ou(`${a.nom} = ${b.nom}`)); }));

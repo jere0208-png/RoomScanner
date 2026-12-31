@@ -229,8 +229,24 @@ function jumelles(a: P[], b: P[]): boolean {
   return a.length === b.length && (dans(a, b) || dans(b, a));
 }
 
-/** La meilleure ; puis, à chaque tour, la meilleure de celles qui ne ressemblent à aucune autre. */
-function varier(js: Jugee[], max: number): Jugee[] {
+/**
+ * CE QU'ON POSERAIT CHEZ SOI — la conseillée n'est pas toujours la mieux notée.
+ * Presque aussi bonne, elle a moins de trous au plafond, trois sortes de lampes
+ * au plus, pas de spots ET de bande LED, et une lampe au-dessus de la table.
+ * Elle ne cède jamais plus de dix points : sobre, pas pauvre.
+ */
+function commeConseil(l: Lecture, note: number, points: number, familles: string[]): number {
+  const f = new Set(familles);
+  const semes = [...f].some((x) => /^(trame|lignes?|angles|paires|pourtour)$/.test(x));
+  return note
+    - 1.2 * Math.max(0, points - Math.max(5, l.aire / 4))
+    - 6 * Math.max(0, f.size - 3)
+    - (f.has('corniche') && semes ? 8 : 0)
+    + (f.has('table') || f.has('ilot') ? 10 : f.has('plan') || f.has('chevets') || f.has('miroir') ? 1.5 : 0);
+}
+
+/** La conseillée ; puis, à chaque tour, la meilleure de celles qui ne ressemblent à aucune autre. */
+function varier(js: Jugee[], max: number, premiere?: Jugee): Jugee[] {
   const out: Jugee[] = [];
   const faites: Silhouette[] = [];
   /*
@@ -238,7 +254,7 @@ function varier(js: Jugee[], max: number): Jugee[] {
     peut que baisser : on ne met à jour que celle qui est en tête, et si elle
     y reste une fois à jour, c'est la bonne. Dix fois moins de calculs.
   */
-  const reste = js.map((x) => ({ x, s: null as Silhouette | null, pres: 1, vu: 0, v: x.j.note }));
+  const reste = js.map((x) => ({ x, s: null as Silhouette | null, pres: 1, vu: 0, v: x === premiere ? 1e3 : x.j.note }));
   while (reste.length && out.length < max) {
     let k = 0;
     for (let i = 1; i < reste.length; i++) if (reste[i].v > reste[k].v) k = i;
@@ -433,7 +449,10 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
   const posees: P[][] = [];
   const out: PropositionDEclairage[] = [];
   const voulu = options.max ?? MAX_PROPOSITIONS;
-  for (const { idee, j } of varier(bonnes, voulu + 14)) {
+  const bas = (bonnes[0]?.j.note ?? 0) - 9;
+  const conseil = ({ idee, j }: Jugee) => (j.note < bas ? -1e3 : 0) + commeConseil(l, j.note, idee.points.length, idee.couches.filter((c) => c.genre !== 'X').map((c) => c.famille));
+  const premiere = bonnes.reduce<Jugee | undefined>((k, x) => (!k || conseil(x) > conseil(k) ? x : k), undefined);
+  for (const { idee, j } of varier(bonnes, voulu + 14, premiere)) {
     if (out.length >= voulu) break;
     /*
       LE STYLE : celui qu'on a choisi, ou celui du logement ; alors c'est le
@@ -471,12 +490,9 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
     });
   }
   // L'ordre du choix : la meilleure, puis la meilleure des autres. Trois sœurs ne se suivent pas en tête.
-  // La conseillée reste sobre et sert ce qu'on fait là : à peu près aussi bonne avec moins de trous au plafond
-  // et une lampe sur la table, c'est elle qu'on poserait chez soi.
-  const assez = Math.max(8, l.aire / 4);
-  // Quatre idées à la fois, c'est un magasin : trois suffisent à une pièce.
-  const valeur = (p: PropositionDEclairage) => p.note - 1.2 * Math.max(0, p.points.length - assez) - 4 * Math.max(0, new Set(p.familles).size - 3) + (p.familles.some((f) => f === 'table' || f === 'ilot') ? 3 : p.familles.some((f) => /^(plan|chevets|miroir)$/.test(f)) ? 1.5 : 0);
-  const tete = out.reduce((k, p, i) => (valeur(p) > valeur(out[k]) ? i : k), 0);
+  const plancher = Math.max(0, ...out.map((p) => p.note)) - 10;
+  const rang = (p: PropositionDEclairage) => (p.note < plancher ? -1e3 : 0) + commeConseil(l, p.note, p.points.length, p.familles);
+  const tete = out.reduce((k, p, i) => (rang(p) > rang(out[k]) ? i : k), 0);
   if (out.length) out.unshift(...out.splice(tete, 1));
   return out.map((p, i) => ({ ...p, id: `${garde ? 'plus-' : ''}${p.famille}-${i}` }));
 }

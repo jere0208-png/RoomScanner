@@ -41,10 +41,17 @@ Tu penses comme un éclairagiste qui entre dans la pièce avec un électricien.
 - Rien ne s'écrit au plan pendant l'essai : l'enregistrement automatique figerait des numéros de circuits.
 - Une vignette de luminaire se regarde d'en dessous, avec le jour qui vient de l'œil ; éclairé d'en haut, tout est gris.
 
-- Quinze logements dessinés à la main ne prouvent rien : le premier tirage a trouvé 18 % de pièces à moins de trois idées et deux pannes que le banc ne montrait pas. Les pièces difficiles sont petites et encombrées, pas grandes.
+- Seize logements dessinés à la main ne prouvent rien : le premier tirage a trouvé 18 % de pièces à moins de trois idées et deux pannes que le banc ne montrait pas. Les pièces difficiles sont petites et encombrées, pas grandes.
 - Une pièce qui ne se met pas en rangs se couvre : le point qui éclaire le plus, puis chacun au milieu de sa part.
 - Un mur un peu penché ne fait pas deux pièces ; une clé de couche doit dire OÙ elle est, sinon deux bureaux partagent le même calcul.
 - Ce que le moteur ne sait pas encore : poser une lampe dans une pente. Une pièce toute en pente n'a que des appliques.
+- La conseillée n'est pas toujours la mieux notée : elle est la plus sobre des bonnes, et sert d'abord la table. Au plus trois sortes d'éclairage, jamais plus de dix points cédés.
+- Une lampe montrée doit ÉCLAIRER : sol et murs dorés, une flaque dessous. Des ampoules dans une pièce noire ne donnent envie à personne.
+- Ce qui brille est exactement ce que la carte dessine : ni la VMC, ni une ancienne applique ; et une lampe reste allumée quand son mur est ouvert.
+- Les mots, éprouvés sur des lecteurs neufs : « bande LED tout autour du plafond » et non « ruban lumineux », « Moderne » et non « Épuré », « D'en haut » et non « Plan ». Une phrase dit combien et où.
+- Le nom de la carte choisie se répète sur la grande image : sans lui, personne n'est sûr que la carte la change.
+- Une épreuve de temps sur une machine partagée est un garde-fou large, pas une mesure.
+- Quand une règle change exprès, changer aussi le juge, par une règle qui peut encore échouer ; et faire tourner l'épreuve AVANT de pousser.
 
 ## Interdits
 Marque, forme signée reconnaissable, modèle ou texture téléchargés, article qui ne se vend plus, bibliothèque nouvelle, prix.
