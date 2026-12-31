@@ -470,7 +470,7 @@ Pièces tournées, en miroir, chacune décalée de 2 cm au plus, bruit de 12 mm 
 | 25 à 35 cm | 20 → 0 | 0 → 0 | 0 → 0 | 24 → 0 |
 | 35 à 45 cm | 27 → 0 | 19 → 7 | 34 → 0 | 40 → 0 |
 
-Les 7 qui restent : deux cloisons presque en face l'une de l'autre, de part et d'autre de plus de 40 cm de mur. Au-delà de 45 cm, deux faces ne sont toujours pas un seul mur : c'est la profondeur d'un placard. LE PLACARD DONT LA PORTE MANQUE a failli y perdre : son devant, à 25 cm de la façade, passait déjà pour l'autre face d'un mur, et le trait y ajoutait un décroché de 9 cm (400 plans sur 4 100 au banc du contre-expert, 1,6 % de surface). La cloison doit partir de sa face vers dehors, pas traverser l'épaisseur. Croix, T, L, couloirs, passages, baïonnettes de 7 à 50 cm (4 800 plans, à 7 puis 15 mm de bruit) et les quatre plans réels : aucun changement.
+Les 7 qui restent : deux cloisons presque en face l'une de l'autre, de part et d'autre de plus de 40 cm de mur. Au-delà de 45 cm, deux faces ne sont toujours pas un seul mur : c'est la profondeur d'un placard. LE PLACARD DONT LA PORTE MANQUE a failli y perdre : son devant, à 25 cm de la façade, passait déjà pour l'autre face d'un mur, et le trait y ajoutait un décroché de 9 cm (400 plans sur 4 100 au banc du contre-expert, 1,6 % de surface). La cloison doit partir de sa face vers dehors, pas traverser l'épaisseur. LE PLACARD À 40 CM DE LA FAÇADE, de même : un trait de 25 cm le reliait à elle (8 plans sur 4 500). La façade restée seule doit dépasser le bout du refend, ou faire plus de 1,20 m. Croix, T, L, couloirs, passages, baïonnettes de 7 à 50 cm (4 800 plans, à 7 puis 15 mm de bruit) et les quatre plans réels : aucun changement.
 
 ## Les trois suivantes
 1. Lire la réponse du relevé du patron, et choisir la matière.

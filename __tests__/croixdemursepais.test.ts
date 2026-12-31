@@ -116,4 +116,18 @@ describe('des murs porteurs épais gardent leurs pièces', () => {
     expect(petits).toEqual([]);
     expect(surfaces(w)).toHaveLength(2);
   });
+
+  it('un placard vu dedans, à 40 cm de la façade, garde sa forme : aucun trait ne le relie à la façade', () => {
+    const w = murs([
+      [[0, 0], [3.86, 0], [3.86, 0.4], [3.2, 0.4], [3.2, 2.46], [3.86, 2.46], [3.86, 3.35], [0, 3.35]],
+      boite(3.26, 0.45, 3.86, 2.4),
+      boite(3.96, 0, 7.9, 3.35),
+    ]);
+    // Entre le placard et la façade, au large du mur mitoyen : rien.
+    const traits = releveSoude(w, []).walls.filter((x) => {
+      const m = { x: (x.a.x + x.b.x) / 2, z: (x.a.z + x.b.z) / 2 };
+      return m.x < 3.6 && m.x > 3 && m.z > 0.08 && m.z < 0.38;
+    });
+    expect(traits.map((x) => [x.a, x.b])).toEqual([]);
+  });
 });
