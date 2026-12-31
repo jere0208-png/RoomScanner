@@ -434,7 +434,9 @@ export function lesSpots(l: Lecture, taches: CoucheDeLumiere[]): CoucheDeLumiere
     }
   }
   // ---- la pièce couverte, quelle que soit sa forme.
-  if (tordue(l) || !out.some((c) => c.famille !== 'angles' && c.famille !== 'paires')) for (const k of [0.72, 0.95]) {
+  // … seulement si elle ne se met pas en rangs : à côté de vrais rangs, des spots semés font désordre.
+  const enRangs = out.filter((c) => c.famille !== 'angles' && c.famille !== 'paires').length;
+  if (enRangs === 0 || (tordue(l) && enRangs < 2)) for (const k of [0.72, 0.95]) {
     const pts = couvrir(l, 'spot', max * k, 0.1, 24);
     const points = pts && spots(l, pts.map((p) => [p]), 'general');
     if (points) out.push({ cle: `S:suit:${points.length}`, genre: 'S', famille: points.length > 1 ? 'trame' : 'ligne', points, soin: l.biais ? 0.85 : 0.7, nom: points.length > 1 ? `${enMots(points.length)} spots répartis` : 'un spot au centre', phrase: points.length > 1 ? 'ils suivent la forme de la pièce' : 'à la meilleure place libre' });
@@ -526,9 +528,9 @@ function unPoint(l: Lecture, z: Zone, bon: (p: Pt) => boolean): { at: Pt; cout: 
   return c.find((p) => bon(p.at)) ?? null;
 }
 
-/** Au-dessus d'une table où l'on mange, mais pas à son milieu. */
-export const aMoitieSurLeRepas = (l: Lecture, p: Pt, rayon: number, sauf?: Besoin) => l.meubles.some((m) => {
-  if (m.category !== 'table' || m.haut < 0.6 || m.haut > 1.15 || m.bas > 0.4 || m === sauf?.meuble) return false;
+/** Au-dessus d'une table où l'on mange (ou de la table basse : `basse`), mais pas à son milieu. */
+export const aMoitieSurLeRepas = (l: Lecture, p: Pt, rayon: number, sauf?: Besoin, basse = false) => l.meubles.some((m) => {
+  if (m.category !== 'table' || (m.haut < 0.6) !== basse || m.haut > 1.15 || m.bas > 0.4 || m === sauf?.meuble) return false;
   const [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)];
   const v = { x: p.x - m.cx, z: p.z - m.cz };
   return Math.hypot(v.x, v.z) > 0.05 && Math.abs(v.x * c + v.z * s) < m.width / 2 + rayon + 0.1 && Math.abs(v.z * c - v.x * s) < m.depth / 2 + rayon + 0.1;
@@ -559,6 +561,8 @@ export function lesVedettes(l: Lecture): CoucheDeLumiere[] {
         if (!p) { points.length = 0; break; }
         // Au milieu de la table où l'on mange : c'est la lampe de la table, à sa hauteur à elle.
         if (suspendu && l.besoins.some((b) => b.quoi === 'manger' && dist(p.at, b.c) < 0.05)) { points.length = 0; break; }
+        // À cheval sur la table basse : ni dessus, ni dégagée. Celle du salon, juste au-dessus, prend sa place.
+        if (suspendu && l.besoins.some((b) => b.quoi === 'salon') && aMoitieSurLeRepas(l, p.at, f.d / 2, undefined, true)) { points.length = 0; break; }
         cout += Math.max(0, p.cout);
         points.push(point('dcl', p.at, f, 'general', role, voulu));
       } else {
@@ -598,6 +602,8 @@ export function lesVedettes(l: Lecture): CoucheDeLumiere[] {
       const role = genre === 'suspension' ? 'centre' : 'plafonnier';
       const f = luminaire(l, role, voulu);
       const pts = f && couvrir(l, genre === 'suspension' ? 'plafonnier' : genre, 2.4, f.d, 8);
+      // Au coin du lit quand une autre tient déjà son axe : l'œil ne voit que l'écart.
+      if (out.length && pts?.some((p) => l.meubles.some((m) => m.category === 'bed' && m.dos && pointInPolygon(p, m.coins) && Math.abs(contreLeMur(m.dos, p).t - contreLeMur(m.dos, { x: m.cx, z: m.cz }).t) > 0.05))) continue;
       if (!pts || !f || (genre === 'suspension' && !pts.every((p) => tient(l, p, 'suspension', f.d)))) continue;
       const n = pts.length;
       const mot = genre === 'suspension' ? 'suspension' : 'plafonnier';

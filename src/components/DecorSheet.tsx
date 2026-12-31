@@ -94,12 +94,12 @@ export const ZOOM_PHOTO = 1.13;
 export const VUE_PHOTO: View3DParams = { ...DEFAULT_VIEW3D, tilt: 50, zoom: ZOOM_PHOTO };
 
 /** « Réduire les animations », lu au système et suivi s'il change. */
-function useMoinsDeMouvement(): boolean {
+export function useMoinsDeMouvement(): boolean {
   const [moins, setMoins] = useState(false);
   useEffect(() => {
     let vivant = true;
     AccessibilityInfo.isReduceMotionEnabled?.()
-      .then((v) => vivant && setMoins(!!v))
+      .then((v) => vivant && v && setMoins(true))
       .catch(() => {});
     const abo = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => setMoins(!!v));
     return () => {

@@ -20,6 +20,7 @@ import { avecLaPose, lirePieceAEclairer, poseDeLaProposition, seRemplace, type P
 import { fixturePlacement } from '../src/geometry/nfc15100';
 import { proposerEclairage } from '../src/geometry/propositionsLumiere';
 import { useScanStore } from '../src/store/scanStore';
+import { MAQUETTE, soiree } from '../src/ui/maquette';
 
 const st = () => useScanStore.getState();
 const plan = (): PlanAEclairer => {
@@ -89,6 +90,54 @@ describe('la page des idées', () => {
       const vu = avecLaPose(p0, poseDeLaProposition(p0, eau.id, p));
       const lampes = [...vu.ceiling.filter((c) => c.roomId === eau.id && seRemplace(c)), ...auMur(vu.fixtures)];
       expect([p.nom, lampes.length]).toEqual([p.nom, p.points.length]);
+    }
+  });
+
+  const dessine = (roomId: string) => {
+    monter(<EclairageSheet roomId={roomId} plan={plan()} onPoser={jest.fn()} onClose={jest.fn()} />);
+    const vue = t.root.findByType(Iso3DView);
+    act(() => { vue.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')[0].props.onLayout({ nativeEvent: { layout: { width: 380, height: 290 } } }); });
+    return vue;
+  };
+  const marques = (vue: TestRenderer.ReactTestInstance, m: string) =>
+    new Set(vue.findAll((n) => typeof n.type === 'string' && String(n.props.testID).startsWith(m)).map((n) => String(n.props.testID).slice(m.length)));
+
+  it('la grande image porte le nom de la carte choisie, et le suit', () => {
+    ouvrir();
+    const [une, autre] = [...new Set(boutons(t).filter((b) => b.props.accessibilityHint).map((b) => String(b.props.accessibilityLabel)))];
+    const combien = (n: string) => textes(t).filter((x) => x === n.replace(', conseillé', '')).length;
+    const avant = combien(autre);
+    expect(combien(une)).toBeGreaterThan(1);
+    appuyer(t, autre);
+    expect(combien(autre)).toBe(avant + 1);
+  });
+
+  it('sous chaque lampe du plafond, sa lumière au sol ; et la pièce n’est pas noire', () => {
+    const vue = dessine(st().rooms.find((r) => /chambre/i.test(r.name))!.id);
+    const lampes = vue.props.essai.ceiling.filter((x: { kind: string }) => ['dcl', 'spot', 'applique'].includes(x.kind)).map((x: { id: string }) => x.id);
+    expect(lampes.length).toBeGreaterThan(0);
+    const flaques = marques(vue, 'flaque-');
+    expect(lampes.filter((id: string) => !flaques.has(id))).toEqual([]);
+    const clair = (h: string) => { const v = parseInt(h.slice(1), 16); return 0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255); };
+    for (const cle of ['floor', 'wall', 'object'] as const) {
+      expect(clair(soiree(MAQUETTE)[cle])).toBeGreaterThan(clair(MAQUETTE[cle]) * 0.65);
+      expect(clair(soiree(MAQUETTE)[cle])).toBeLessThan(clair(MAQUETTE[cle]) * 0.95);
+    }
+  });
+
+  it('les lampes de chevet brillent, même sur le mur ouvert du côté de l’œil', () => {
+    const vue = dessine(st().rooms.find((r) => /chambre/i.test(r.name))!.id);
+    const neuves = vue.props.essai.fixtures.filter((f: { id: string }) => f.id.startsWith('ecl-')).map((f: { id: string }) => f.id);
+    expect(neuves).toHaveLength(2);
+    // La pièce fait le tour : elles ne s'éteignent sous aucun angle.
+    const props = vue.props as React.ComponentProps<typeof Iso3DView>;
+    for (const theta of [0, 90, 180, 270]) {
+      act(() => t.unmount());
+      monter(<Iso3DView {...props} value={{ ...props.value!, theta }} />);
+      const v = t.root.findByType(Iso3DView);
+      act(() => { v.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')[0].props.onLayout({ nativeEvent: { layout: { width: 380, height: 290 } } }); });
+      const brillent = marques(v, 'halo-');
+      expect([theta, neuves.filter((id: string) => !brillent.has(id))]).toEqual([theta, []]);
     }
   });
 

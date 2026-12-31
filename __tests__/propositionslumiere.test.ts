@@ -58,12 +58,17 @@ const CAS: Cas[] = LOGEMENTS.flatMap((l) =>
 const fautes = (f: (c: Cas, p: PropositionDEclairage) => string | false | undefined) =>
   CAS.flatMap((c) => c.ps.flatMap((p) => { const m = f(c, p); return m ? [`${c.nom} · ${p.nom} : ${m}`] : []; }));
 
+const aireDuSol = (c: { x: number; z: number }[]) => Math.abs(c.reduce((t, p, i) => { const q = c[(i + 1) % c.length]; return t + p.x * q.z - q.x * p.z; }, 0)) / 2;
+
 describe('les propositions, dans toutes les pièces du banc', () => {
   it('chaque pièce en a au moins trois, jamais plus de quatorze, la conseillée d’abord', () => {
     for (const c of CAS.filter((x) => !x.style)) {
       expect([c.nom, c.ps.length >= 3]).toEqual([c.nom, true]);
       expect(c.ps.length).toBeLessThanOrEqual(14);
-      expect(c.ps[0].note).toBe(Math.max(...c.ps.map((p) => p.note)));
+      // La mieux notée, ou presque aussi bonne et plus sobre, ou au service de la table.
+      const mieux = c.ps.reduce((a, b) => (b.note > a.note ? b : a));
+      expect([c.nom, mieux.note - c.ps[0].note <= 8 && (c.ps[0].note === mieux.note || c.ps[0].points.length < mieux.points.length || c.ps[0].familles.some((f) => /table|ilot|plan|chevets|miroir/.test(f)))]).toEqual([c.nom, true]);
+      expect([c.nom, c.ps[0].points.length <= Math.max(12, aireDuSol(c.piece.contour) / 3)]).toEqual([c.nom, true]);
       expect(new Set(c.ps.map((p) => p.id)).size).toBe(c.ps.length);
     }
   });
