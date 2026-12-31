@@ -8297,8 +8297,9 @@ export function ResultScreen() {
                 cherche désormais ; ce qu'il n'a pas vu se pose ici, contre
                 le mur, de nu à nu, collé au plafond. On le retaille ensuite
                 dans sa barre : longueur, profondeur, retombée (« H »).
+                Un garde-corps ne monte pas au plafond : rien à y accrocher.
               */
-              {
+              ...(estGardeCorps(selectedWall) ? [] : [{
                 label: 'Caisson',
                 icone: SOLAIRES.coffre,
                 sansMot: true,
@@ -8333,7 +8334,7 @@ export function ResultScreen() {
                     });
                   }
                 },
-              },
+              }]),
               ...(modeElec
                 ? [
                     {

@@ -2,7 +2,7 @@
  * PAS DE CHOIX QUI N'A PAS D'OBJET.
  *
  * Un passage libre proposait un « Coffre » de volet ; un garde-corps, une
- * « Cloison » à y planter et une peinture. Rien de cela n'existe.
+ * « Cloison » à y planter, une peinture et un caisson sous plafond. Rien de cela n'existe.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -56,9 +56,9 @@ it.each([
   expect(bandeau('ouverture', plus).some((b) => /coffre/i.test(b))).toBe(attendu);
 });
 
-it('un garde-corps ne se cloisonne ni ne se peint ; un mur, si', () => {
-  const gestes = (b: string[]) => ['Cloison en T', 'Peindre', 'Nature'].filter((g) => b.includes(g));
-  expect(gestes(bandeau('mur', {}))).toEqual(['Cloison en T', 'Peindre', 'Nature']);
+it('un garde-corps ne se cloisonne, ne se peint ni ne porte de caisson ; un mur, si', () => {
+  const gestes = (b: string[]) => ['Cloison en T', 'Peindre', 'Caisson', 'Nature'].filter((g) => b.includes(g));
+  expect(gestes(bandeau('mur', {}))).toEqual(['Cloison en T', 'Peindre', 'Caisson', 'Nature']);
   act(() => t.unmount());
   expect(gestes(bandeau('mur', { nature: 'gardecorps' }))).toEqual(['Nature']);
 });
