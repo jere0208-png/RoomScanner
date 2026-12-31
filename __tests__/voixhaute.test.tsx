@@ -24,6 +24,7 @@ jest.mock('react-native-room-scan', () => ({
     viewModel: jest.fn(async () => false),
     startHeading: jest.fn(async () => true),
     stopHeading: jest.fn(async () => true),
+    oublierApercu: jest.fn(),
   },
   scanEvents: {
     addListener: jest.fn(() => ({ remove: jest.fn() })),

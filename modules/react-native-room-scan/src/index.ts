@@ -1111,6 +1111,21 @@ export const RoomScan = {
     return NativeModules.RoomScanExport.apercuPdf(base64, o.largeur, o.flou, o.filigrane, o.maxPages);
   },
 
+  /**
+   * iOS : une part d'une feuille du DERNIER dossier aperçu net (fractions,
+   * depuis le coin haut gauche), en JPEG (base64) de `largeur` pixels. `null`
+   * sans le natif, ou si le dernier aperçu était flouté.
+   */
+  apercuPdfZone: (page: number, part: { x: number; y: number; w: number; h: number }, largeur: number): Promise<string | null> => {
+    if (page < 0 || !NativeModules.RoomScanExport?.apercuPdfZone) return Promise.resolve(null);
+    return NativeModules.RoomScanExport.apercuPdfZone(page, [part.x, part.y, part.w, part.h], largeur);
+  },
+
+  /** iOS : rend la mémoire du dossier gardé pour `apercuPdfZone`. */
+  oublierApercu: (): void => {
+    NativeModules.RoomScanExport?.oublierApercu?.();
+  },
+
   /** iOS : écrit un texte dans un fichier temporaire et ouvre le partage. */
   shareText: (content: string, filename: string): Promise<boolean> => {
     if (!NativeModules.RoomScanExport) {

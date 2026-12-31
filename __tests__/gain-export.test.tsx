@@ -305,7 +305,7 @@ describe('3. la visionneuse du dossier : pincer pour zoomer, les voisines seulem
     expect(r.width).toBeLessThan(zoom.props.contentContainerStyle.width);
     expect(r.x).toBeLessThanOrEqual(40);
     // Grossie : le double-tap suivant revient à la feuille entière.
-    act(() => zoom.props.onScroll({ nativeEvent: { zoomScale: 2.4 } }));
+    act(() => zoom.props.onScroll({ nativeEvent: { zoomScale: 2.4, contentOffset: { x: 0, y: 0 }, layoutMeasurement: { width: 390, height: 500 } } }));
     act(() => surface.props.onPress(appui));
     act(() => surface.props.onPress(appui));
     expect(appel.mock.calls[1][0]).toMatchObject({ x: 0, y: 0, width: zoom.props.contentContainerStyle.width });
