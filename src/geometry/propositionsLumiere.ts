@@ -352,7 +352,7 @@ export interface OptionsDePropositions {
 const coucheDe = (i: Idee, p: P) => i.couches.find((c) => c.points.includes(p));
 
 export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropositions = {}): PropositionDEclairage[] {
-  const l = lire(piece, options.style ?? piece.styleDuLogement);
+  const l = lire(piece, options.style);
   if (!l) return [];
   const garde = options.completer ? enPlace(l) : null;
   if (options.completer && !garde) return [];
@@ -493,8 +493,7 @@ export function remettreDAplomb(piece: PieceAEclairer): PropositionDEclairage | 
       const at = l.monde({ x: b.c.x + t.u.x * k, z: b.c.z + t.u.z * k });
       const angle = d.luminaire.angle !== undefined ? sensDuLong + l.angle : undefined;
       deplace.push({ id: d.id, at, ...(angle !== undefined ? { angle } : {}) });
-      const { id: _id, ...reste } = d;
-      points.push({ ...reste, at, ...(angle !== undefined ? { luminaire: { ...d.luminaire, angle } } : {}) });
+      points.push({ kind: d.kind, luminaire: d.luminaire, couche: d.couche, at, ...(angle !== undefined ? { luminaire: { ...d.luminaire, angle } } : {}) });
     });
     ou = ou || (b.quoi === 'ilot' ? 'l’îlot' : 'la table');
   }

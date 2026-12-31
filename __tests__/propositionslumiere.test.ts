@@ -15,7 +15,7 @@ import { ligneDeSpots } from '../src/geometry/ligneDeSpots';
 import { listeDuLogement } from '../src/geometry/listedulogement';
 import { empriseDe, modeleDe, type StyleDeLuminaire } from '../src/geometry/luminaires';
 import { avecLaPose, lirePieceAEclairer, poseDeLaProposition, seRemplace, type PlanAEclairer } from '../src/geometry/pieceAEclairer';
-import { proposerEclairage, type PieceAEclairer, type PropositionDEclairage } from '../src/geometry/propositionsLumiere';
+import { proposerEclairage, remettreDAplomb, type PieceAEclairer, type PropositionDEclairage } from '../src/geometry/propositionsLumiere';
 import { pointMarks } from '../src/geometry/schema';
 import { PAIRE, ecartMax } from '../src/geometry/reperesLumiere';
 import { useScanStore } from '../src/store/scanStore';
@@ -279,6 +279,42 @@ describe('poser une proposition', () => {
     const q = proposerEclairage(lirePieceAEclairer(plan(), r.id)!)[1];
     st().poserEclairage(poseDeLaProposition(plan(), r.id, q));
     expect(st().ceiling.filter((c) => c.roomId === r.id && seRemplace(c))).toHaveLength(q.points.filter((x) => x.kind !== 'mural').length);
+  });
+
+  it('la table a bougé : on propose de recentrer sa lampe, qui garde son identité', () => {
+    const l = LOGEMENTS.find((x) => x.nom.startsWith('2 '))!;
+    const sejour = l.pieces.find((x) => x.nom === 'Séjour')!;
+    const vide = planDuBanc(l, sejour);
+    const p = proposerEclairage(lirePieceAEclairer(vide, 'piece')!).find((x) => x.familles.includes('table'))!;
+    const eclaire = { ...vide, ...avecLaPose(vide, poseDeLaProposition(vide, 'piece', p)) };
+    expect(remettreDAplomb(lirePieceAEclairer(eclaire, 'piece')!)).toBeNull();
+    const table = eclaire.objects.find((o) => (o as { modele?: string }).modele === 'tableRepas')!;
+    const bouge = { ...eclaire, objects: eclaire.objects.map((o) => (o === table ? { ...o, transform: o.transform.map((v, i) => (i === 12 ? v + 0.4 : i === 14 ? v + 0.3 : v)) } : o)) } as PlanAEclairer;
+    const r = remettreDAplomb(lirePieceAEclairer(bouge, 'piece')!)!;
+    expect(r).not.toBeNull();
+    const pose = poseDeLaProposition(bouge, 'piece', r);
+    expect(pose.ceiling.map((c) => c.id).sort()).toEqual([...pose.retirer].sort());
+    const c = { x: pose.ceiling.reduce((t, q) => t + q.at.x, 0) / pose.ceiling.length, z: pose.ceiling.reduce((t, q) => t + q.at.z, 0) / pose.ceiling.length };
+    expect(d(c, { x: table.transform[12] + 0.4, z: table.transform[14] + 0.3 })).toBeLessThan(0.02);
+    expect(remettreDAplomb(lirePieceAEclairer({ ...bouge, ...avecLaPose(bouge, pose) }, 'piece')!)).toBeNull();
+  });
+
+  it('compléter : les lampes en place restent, ce qui s’ajoute ne les touche pas', () => {
+    let vus = 0;
+    for (const l of LOGEMENTS) for (const x of l.pieces) {
+      const vide = planDuBanc(l, x);
+      const p = proposerEclairage(lirePieceAEclairer(vide, 'piece')!).at(-1);
+      if (!p) continue;
+      const plein = { ...vide, ...avecLaPose(vide, poseDeLaProposition(vide, 'piece', p)) };
+      const piece = lirePieceAEclairer(plein, 'piece')!;
+      expect([x.nom, piece.deja!.length]).toEqual([x.nom, p.points.length]);
+      for (const q of proposerEclairage(piece, { completer: true })) {
+        vus += 1;
+        expect([l.nom, x.nom, q.nom, poseDeLaProposition(plein, 'piece', q).retirer]).toEqual([l.nom, x.nom, q.nom, []]);
+        for (const n of q.points) for (const o of piece.deja!) if (!n.trace && !o.trace && !n.mur && !o.mur) expect([x.nom, q.nom, d(n.at, o.at) > 0.6]).toEqual([x.nom, q.nom, true]);
+      }
+    }
+    expect(vus).toBeGreaterThan(30);
   });
 
   it('l’aperçu ne touche pas au plan', () => {

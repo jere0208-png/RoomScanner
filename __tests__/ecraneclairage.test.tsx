@@ -96,9 +96,41 @@ describe('la page des idées', () => {
   it('un seul bouton pose tout', () => {
     const poses: PoseDEclairage[] = [];
     ouvrir((p) => poses.push(p));
-    appuyer(t, /^(Poser cet|Remplacer l’)éclairage$|^Poser cet éclairage$/);
+    appuyer(t, 'Poser ces lampes');
     expect(poses).toHaveLength(1);
     expect(poses[0].ceiling.length + poses[0].fixtures.length).toBeGreaterThan(0);
+  });
+
+  it('des lampes déjà choisies : on propose d’abord de les garder', () => {
+    const r = sejour().id;
+    const table = st().ceiling.find((c) => c.roomId === r && c.kind === 'dcl')!;
+    act(() => st().reglerLuminaires({ [table.id]: { modele: 'dome', descente: 0.5 } }));
+    const poses: PoseDEclairage[] = [];
+    ouvrir((p) => poses.push(p));
+    expect(textes(t)).toEqual(expect.arrayContaining(['Garder mes lampes', 'Tout changer']));
+    const cartes = () => [...new Set(boutons(t).filter((b) => b.props.accessibilityHint).map((b) => b.props.accessibilityLabel))];
+    expect(cartes().length).toBeGreaterThan(6);
+    appuyer(t, 'Ajouter ces lampes');
+    expect(poses[0].retirer).toEqual([]);
+    expect(poses[0].ceiling.length + poses[0].fixtures.filter((f) => f.kind === 'applique').length).toBeGreaterThan(0);
+    act(() => st().poserEclairage(poses[0]));
+    expect(st().ceiling.find((c) => c.id === table.id)).toMatchObject({ at: table.at, luminaire: { modele: 'dome' } });
+  });
+
+  it('toutes les pièces d’un seul geste : un seul « Annuler »', () => {
+    const poses: PoseDEclairage[] = [];
+    ouvrir((p) => poses.push(p));
+    const b = t.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'switch' && typeof n.props.onPress === 'function' && /autres pièces/.test(n.props.accessibilityLabel))[0];
+    act(() => b.props.onPress());
+    appuyer(t, 'Éclairer toutes les pièces');
+    const avant = st().ceiling;
+    act(() => st().poserEclairage(poses[0]));
+    const eclairees = new Set(st().ceiling.filter((c) => c.luminaire).map((c) => c.roomId));
+    expect(eclairees.size).toBeGreaterThan(3);
+    const ids = [...st().ceiling, ...st().fixtures].map((x) => x.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    act(() => st().undo());
+    expect(st().ceiling).toEqual(avant);
   });
 
   it('ni prix ni jargon à l’écran', () => {

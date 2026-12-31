@@ -14,7 +14,8 @@ import { hauteurDeLaPiece, pointOnSeg, segLength, perpOf, solDesMurs, toFootprin
 import type { RoomKind } from './furniture';
 import { equipeeEnCuisine, estCuisine, fixturePlacement, roomUse, type RoomUse } from './nfc15100';
 import { battantsDesPortes } from './passage';
-import type { PieceAEclairer, PropositionDEclairage } from './propositionsLumiere';
+import { modeleDe, type StyleDeLuminaire } from './luminaires';
+import { proposerEclairage, type PieceAEclairer, type PropositionDEclairage } from './propositionsLumiere';
 import { meublesDeLaPiece, wetZones } from './volumes';
 
 export interface PlanAEclairer {
@@ -50,7 +51,9 @@ function pente(murs: WallSeg[], hauteur: number): ((p: Pt) => number) | undefine
  * meubles le disent. Un lit, un canapé, une baignoire ne trompent pas.
  */
 function usageDeLaPiece(use: RoomUse, nom: string, meubles: ObjectData[]): RoomUse {
-  if (use !== 'autre' || /dressing|placard|garage|cellier|buanderie|local/i.test(nom)) return use;
+  if (use !== 'autre' || /dressing|placard|garage|cellier|buanderie|local|cave|atelier|cabanon|technique/i.test(nom)) return use;
+  if (/escalier|\bhall\b/i.test(nom)) return 'circulation';
+  if (/patio|jardin|\bcour\b|pergola|carport/i.test(nom)) return 'exterieur';
   const a = (...c: string[]) => meubles.some((m) => c.includes(m.category));
   if (a('bed')) return 'chambre';
   if (a('sofa', 'television')) return 'sejour';
@@ -106,8 +109,37 @@ export function lirePieceAEclairer(plan: PlanAEclairer, roomId: string): PieceAE
       return [{ at: facePoint(face, faceX(face, f.along), 0.05), hauteur: f.height }];
     }),
     zonesHumides: wetZones(meubles, sol),
+    deja: [
+      ...plan.ceiling.filter((c) => c.roomId === roomId && seRemplace(c) && c.luminaire).map((c) => ({
+        id: c.id, kind: c.kind as 'dcl' | 'spot' | 'led', at: c.at, luminaire: c.luminaire!, couche: 'general' as const,
+        ...(c.trace ? { trace: c.trace, ferme: c.ferme, retrait: c.retrait } : {}),
+      })),
+      ...plan.fixtures.flatMap((f) => {
+        const w = mur.get(f.wallId);
+        if (f.kind !== 'applique' || !f.luminaire || !w || place.get(f.id) !== roomId) return [];
+        const face = wallFace(w, undefined, f.side);
+        return [{ id: f.id, kind: 'mural' as const, at: facePoint(face, faceX(face, f.along), 0), luminaire: f.luminaire, couche: 'general' as const, mur: { hauteur: f.height, nx: face.nx, nz: face.nz } }];
+      }),
+    ],
+    ...styleDuReste(plan, roomId, place),
     ...(plafond ? { plafondEn: plafond } : {}),
   };
+}
+
+/** LE STYLE DU LOGEMENT : celui des luminaires choisis dans les autres pièces, s'il est net. */
+function styleDuReste(plan: PlanAEclairer, roomId: string, place: Map<string, string | null>): { styleDuLogement?: StyleDeLuminaire } {
+  const voix = new Map<StyleDeLuminaire, number>();
+  const lampes = [...plan.ceiling.filter((c) => c.roomId !== roomId), ...plan.fixtures.filter((f) => f.kind === 'applique' && place.get(f.id) !== roomId)];
+  let n = 0;
+  for (const { luminaire } of lampes) {
+    const m = modeleDe(luminaire?.modele);
+    // Un spot rond va partout : il ne dit pas un style.
+    if (!m || m.styles.length > 3) continue;
+    n += 1;
+    for (const s of m.styles) voix.set(s, (voix.get(s) ?? 0) + 1);
+  }
+  const [premier, second] = [...voix].sort((a, b) => b[1] - a[1]);
+  return premier && premier[1] >= Math.max(1, n * 0.6) && premier[1] > (second?.[1] ?? 0) ? { styleDuLogement: premier[0] } : {};
 }
 
 /**
@@ -134,6 +166,45 @@ export function avecLaPose(plan: { ceiling: CeilingFixture[]; fixtures: Fixture[
   };
 }
 
+const desNoms = () => {
+  let n = 0;
+  const lot = Date.now().toString(36);
+  return (prefixe: string) => `${PREFIXE}${prefixe}-${lot}-${n++}`;
+};
+
+/**
+ * LES AUTRES PIÈCES À ÉCLAIRER du même geste : celles qui se lisent, et où
+ * l'on n'a encore choisi aucun luminaire. Ce qui est choisi ne se touche pas.
+ */
+export function autresPieces(plan: PlanAEclairer, roomId: string): string[] {
+  return plan.rooms.filter((r) => {
+    if (r.id === roomId) return false;
+    const p = lirePieceAEclairer(plan, r.id);
+    return !!p && p.usage !== 'exterieur' && !p.deja?.length;
+  }).map((r) => r.id);
+}
+
+/** TOUT LE LOGEMENT D'UN COUP, dans le style de la pièce choisie : une seule pose, un seul « Annuler ». */
+export function poseDuLogement(plan: PlanAEclairer, roomId: string, choisie: PropositionDEclairage, style?: StyleDeLuminaire): PoseDEclairage {
+  const id = desNoms();
+  const tout: PoseDEclairage = poseDeLaProposition(plan, roomId, choisie, id);
+  let vu = { ...plan, ...avecLaPose(plan, tout) };
+  // Sans style choisi, la première pièce donne le ton.
+  const autres = autresPieces(plan, roomId);
+  const ton = style ?? (autres[0] ? lirePieceAEclairer(vu, autres[0])?.styleDuLogement : undefined) ?? 'epure';
+  for (const r of autres) {
+    const piece = lirePieceAEclairer(plan, r)!;
+    const p = proposerEclairage(piece, { style: ton, max: 1 })[0];
+    if (!p) continue;
+    const pose = poseDeLaProposition(vu, r, p, id);
+    vu = { ...vu, ...avecLaPose(vu, pose) };
+    tout.retirer.push(...pose.retirer);
+    tout.ceiling.push(...pose.ceiling);
+    tout.fixtures.push(...pose.fixtures);
+  }
+  return tout;
+}
+
 /**
  * LA PROPOSITION, TRADUITE EN APPAREILS. Un seul geste pour le magasin, donc un
  * seul « Annuler ». Les commandes : celles qui allumaient déjà la pièce ;
@@ -144,11 +215,7 @@ export function poseDeLaProposition(
   plan: PlanAEclairer,
   roomId: string,
   p: PropositionDEclairage,
-  id: (prefixe: string) => string = (() => {
-    let n = 0;
-    const lot = Date.now().toString(36);
-    return (prefixe: string) => `${PREFIXE}${prefixe}-${lot}-${n++}`;
-  })(),
+  id: (prefixe: string) => string = desNoms(),
 ): PoseDEclairage {
   const part = plan.parts.find((x) => x.roomId === roomId);
   const murs = part?.walls ?? [];
@@ -157,7 +224,20 @@ export function poseDeLaProposition(
   const dedans = plan.fixtures.filter((f) => place.get(f.id) === roomId);
   const anciens = plan.ceiling.filter((c) => c.roomId === roomId && seRemplace(c));
   const appliques = dedans.filter((f) => f.kind === 'applique' && f.id.startsWith(PREFIXE));
-  const retirer = [...anciens, ...appliques].map((x) => x.id);
+  if (p.deplace) {
+    // On recentre : les mêmes lampes, à leur nouvelle place, avec leurs liens et leur numéro.
+    const ou = new Map(p.deplace.map((x) => [x.id, x]));
+    const elles = anciens.filter((c) => ou.has(c.id));
+    return {
+      retirer: elles.map((c) => c.id),
+      ceiling: elles.map((c) => {
+        const { at, angle } = ou.get(c.id)!;
+        return { ...c, at, ...(angle !== undefined && c.luminaire ? { luminaire: { ...c.luminaire, angle } } : {}) };
+      }),
+      fixtures: [],
+    };
+  }
+  const retirer = p.complete ? [] : [...anciens, ...appliques].map((x) => x.id);
 
   const commandes = dedans.filter((f) => COMMANDES_MURALES.includes(f.kind));
   const allumaient = [...new Set([...anciens, ...appliques].flatMap((c) => c.commands ?? []))].filter((c) => plan.fixtures.some((f) => f.id === c));
@@ -188,7 +268,7 @@ export function poseDeLaProposition(
     se reconnaît (voir `reperes`). Le nouveau point le plus proche reprend celle
     de l'ancien ; un circuit fait de cette seule pièce garde ainsi son numéro.
   */
-  const libres = [...anciens];
+  const libres = p.complete ? [] : [...anciens];
   const identite = (at: Pt): string => {
     if (libres.length === 0) return id('pl');
     const d = (c: CeilingFixture) => Math.hypot(c.at.x - at.x, c.at.z - at.z);
