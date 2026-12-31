@@ -48,6 +48,20 @@ struct OeilDuScan {
     return SIMD2<Float>(c.x / c.z, c.y / c.z)
   }
 
+  /// Où l'on vise, dans le monde, de longueur un.
+  var avant: SIMD3<Float> {
+    // La profondeur d'un point est la quatrième ligne de la matrice.
+    simd_normalize(SIMD3<Float>(m.columns.0.w, m.columns.1.w, m.columns.2.w))
+  }
+
+  /// De quel côté tourner pour trouver ce point, même dans le dos ; en points d'écran, depuis le milieu.
+  func direction(_ p: SIMD3<Float>) -> SIMD2<Float> {
+    let c = m * SIMD4<Float>(p.x, p.y, p.z, 1)
+    // Derrière, on se tourne ; on ne passe pas la tête à l'envers.
+    let debout: Float = c.w > 0 ? 1 : 0.25
+    return SIMD2<Float>(c.x * largeur / 2, -c.y * hauteur / 2 * debout)
+  }
+
   func dedans(_ q: SIMD2<Float>, marge: Float = 0) -> Bool {
     q.x >= marge && q.y >= marge && q.x <= largeur - marge && q.y <= hauteur - marge
   }
@@ -224,7 +238,12 @@ struct AllumageDuScan {
   /// Un aperçu manqué n'efface pas un candidat.
   static let OUBLI = 1.3
   static let ATTENTE = 8.0
-  static let PART_VUE: Float = 0.2
+  /**
+   Ce qu'il faut en voir pour l'allumer. Un mur de cinq mètres, à deux mètres
+   cinquante, ne montre jamais qu'un sixième de lui-même : à une part fixe, il ne
+   s'allumait pas du tout. Soixante centimètres de lui suffisent.
+   */
+  static func assezVu(_ f: FormeDuScan) -> Float { min(0.2, 0.6 / max(0.1, f.taille.x)) }
   static let PAR_VAGUE = 6
   static let CASCADE = 0.07
   static let MONTEE = 0.22
@@ -331,7 +350,7 @@ struct AllumageDuScan {
       let aDire = c.forme.nom.flatMap { nommes.contains($0) ? nil : $0 }
       guard age >= (aDire == nil ? Self.TENIR : Self.TENIR_NOMME) else { continue }
       let part = c.forme.part(oeil)
-      if part < Self.PART_VUE {
+      if part < Self.assezVu(c.forme) {
         // On ne la regarde plus : elle est connue, sans fête.
         if age > Self.ATTENTE { retenir(c.forme) }
         continue
@@ -364,12 +383,7 @@ struct AllumageDuScan {
     }
     vagues += 1
     total += vague.count
-    let vibre = t - derniereVibration >= Self.ENTRE_VIBRATIONS
-    if vibre {
-      derniereVibration = t
-      vibrations += 1
-    }
-    return Vague(ids: vague.map { $0.forme.id }, vibre: vibre, nom: vague.first?.nom, mots: Self.mots(vague.map { ($0.forme.genre, $0.nom) }))
+    return Vague(ids: vague.map { $0.forme.id }, vibre: vibrer(t), nom: vague.first?.nom, mots: Self.mots(vague.map { ($0.forme.genre, $0.nom) }))
   }
 
   static func mots(_ v: [(FormeDuScan.Genre, String?)]) -> String? {
@@ -385,6 +399,14 @@ struct AllumageDuScan {
       if let m = mot, !out.contains(m) { out.append(m) }
     }
     return out.isEmpty ? nil : out.joined(separator: ", ")
+  }
+
+  /// Une vibration est-elle permise ? Les endroits lus passent par la même porte.
+  mutating func vibrer(_ t: Double) -> Bool {
+    guard t - derniereVibration >= Self.ENTRE_VIBRATIONS else { return false }
+    derniereVibration = t
+    vibrations += 1
+    return true
   }
 
   private mutating func retenir(_ f: FormeDuScan) {

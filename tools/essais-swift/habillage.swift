@@ -53,6 +53,7 @@ func lHabillage() {
   lesFormes()
   lAllumage()
   leRetrait()
+  lesEndroits()
 }
 
 private func laProjection() {
@@ -142,7 +143,7 @@ private func lAllumage() {
       if let v = a.lire(connus, oeil: o, phrase: phrase(t), t: t) {
         vagues.append((t, v))
         allumes += v.ids
-        absents += v.ids.filter { id in !piece(suffixe).contains { $0.id == id && $0.part(o) >= 0.2 } }.count
+        absents += v.ids.filter { id in !piece(suffixe).contains { $0.id == id && $0.part(o) >= 0.11 } }.count
       }
       for i in 0..<30 where a.eclats(t + Double(i) / 60, calme: false).filter({ $0.forme.nom != nil && a.etiquette(t)?.id == $0.forme.id }).count > 1 { deux += 1 }
     }
@@ -154,7 +155,13 @@ private func lAllumage() {
            r.vus.count == 8 && Set(r.vus).count == 8 && r.absents == 0, "\(r.vus), \(r.absents) hors de l'image")
   let ecarts = zip(r.vagues.filter { $0.v.vibre }, r.vagues.filter { $0.v.vibre }.dropFirst()).map { $1.t - $0.t }
   verifier("habillage : ce qui arrive ensemble ne vibre qu'une fois, jamais en rafale",
-           r.vagues.count < 8 && ecarts.allSatisfy { $0 >= 1 }, "\(r.vagues.count) vagues, écarts \(ecarts)")
+           !ecarts.isEmpty && ecarts.allSatisfy { $0 >= 1 }, "\(r.vagues.count) vagues, écarts \(ecarts)")
+  var ensemble = AllumageDuScan()
+  let deuxla = [piece()[0], piece()[4]]
+  _ = ensemble.lire(deuxla, oeil: oeil(0, 1), phrase: false, t: 0)
+  let v2 = ensemble.lire(deuxla, oeil: oeil(0, 1), phrase: false, t: 0.5)
+  verifier("habillage : le mur et sa fenêtre, trouvés ensemble, une vague et une vibration ; la fenêtre d'abord",
+           v2?.ids == ["fenetre", "nord"] && v2?.vibre == true && ensemble.vibrations == 1 && v2?.mots == "Fenêtre", "\(String(describing: v2))")
   verifier("habillage : les deux noms sont dits, un à la fois",
            Set(r.vagues.compactMap { $0.v.nom }) == ["Canapé", "Lit"] && r.etiquettes == 0)
 
@@ -243,4 +250,160 @@ private func leRetrait() {
   var camera = RetraitDeLHabillage()
   verifier("habillage : la caméra qui ralentit le retire aussitôt",
            camera.seconde(images: 60, dessine: true, cameraLente: true) && camera.pourquoi == "camera")
+}
+
+// MARK: - Les quatre coins
+
+/// La profondeur que verrait le LiDAR dans la pièce de quatre mètres sur cinq : murs, sol, plafond, coffre ; la vitre ne rend rien.
+private func distance(_ o: P, _ d: P, coffre: Bool) -> Float? {
+  var t = Float.infinity
+  for (k, bas, haut) in [(0, Float(-2), Float(2)), (1, 0, 2.5), (2, -2.5, 2.5)] {
+    if d[k] > 1e-6 { t = min(t, (haut - o[k]) / d[k]) }
+    if d[k] < -1e-6 { t = min(t, (bas - o[k]) / d[k]) }
+  }
+  if coffre {
+    var (de, a) = (Float(0), Float.infinity)
+    for (k, bas, haut) in [(0, Float(-0.85), Float(0.85)), (1, 2.15, 2.5), (2, -2.5, -2.2)] {
+      let (p, q) = ((bas - o[k]) / d[k], (haut - o[k]) / d[k])
+      (de, a) = (max(de, min(p, q)), min(a, max(p, q)))
+    }
+    if de <= a, de > 0 { t = min(t, de) }
+  }
+  let p = o + d * t
+  if p.z < -2.49, abs(p.x) < 0.7, p.y > 0.9, p.y < 2.1 { return nil }
+  return t
+}
+
+/// Une image du LiDAR, tenue droite, versée dans la vraie mémoire.
+private func verser(_ m: inout MemoireDeProfondeur, _ x: Float, _ z: Float, lacet: Float, tangage: Float, coffre: Bool = false) {
+  let (L, H) = (192, 256)
+  let (cl, sl, ct, st) = (cos(lacet), sin(lacet), cos(tangage), sin(tangage))
+  let pose = simd_float4x4(columns: (SIMD4(cl, 0, -sl, 0), SIMD4(sl * st, ct, cl * st, 0), SIMD4(sl * ct, -st, cl * ct, 0), SIMD4(x, 1.5, z, 1)))
+  var carte = [Float32](repeating: 0, count: L * H)
+  for j in 0..<H { for i in 0..<L {
+    let d = pose * SIMD4<Float>((Float(i) + 0.5 - 96) / 222, -(Float(j) + 0.5 - 128) / 222, -1, 0)
+    if let t = distance(P(x, 1.5, z), P(d.x, d.y, d.z), coffre: coffre) { carte[j * L + i] = t }
+  } }
+  let sure = [UInt8](repeating: 2, count: L * H)
+  let o = MemoireDeProfondeur.Oeil(position: P(x, 1.5, z), inverse: pose.inverse, fx: 222, fy: 222, cx: 96, cy: 128,
+                                   largeur: Float(L), hauteur: Float(H), vitesse: 0.3)
+  carte.withUnsafeBytes { c in sure.withUnsafeBytes { s in
+    m.verser(profondeur: c.baseAddress!, ligne: L * 4, confiance: s.baseAddress!, ligneConfiance: L, oeil: o, pose: pose)
+  } }
+}
+
+/// Un scan : où l'on regarde à chaque instant ; ce que le guide montre, et ce que la mémoire en a.
+private struct Suivi {
+  var montres: [String] = []
+  var lus = 0
+  var pire: Float = 0
+  var deborde = false
+  var g = GuideDesEndroits()
+  var memoire = MemoireDeProfondeur()
+
+  mutating func jouer(_ de: Double, _ a: Double, _ formes: [FormeDuScan], occupe: Bool = false, ailleurs: Bool = false,
+                      ferme: Bool = true, coffre: Bool = false, _ regard: (Double) -> (x: Float, z: Float, lacet: Float, tangage: Float)) {
+    for k in 0..<Int((a - de) * 5) {
+      let t = de + Double(k) / 5
+      let r = regard(t)
+      verser(&memoire, r.x, r.z, lacet: r.lacet, tangage: r.tangage, coffre: coffre)
+      guard k % 3 == 0 else { continue }
+      let o = oeil(r.x, r.z, lacet: r.lacet, tangage: r.tangage)
+      let demandes = g.lire(formes, oeil: o, occupe: occupe, ailleurs: ailleurs, ferme: ferme, t: t)
+      for (e, l) in zip(demandes, memoire.lus(demandes)) where g.recevoir(e.cle, l, t: t) { lus += 1 }
+      if let d = g.dessin(t + 0.4, calme: false), d.force > 0 {
+        if montres.last != d.endroit.cle { montres.append(d.endroit.cle) }
+        // Jamais plus plein que ce que la mémoire a.
+        let vrai = memoire.lus([d.endroit])[0]
+        if !d.fini, zip(d.lu.colonnes, vrai.colonnes).contains(where: { zip($0, $1).contains { $0 > $1 + 0.35 } }) { deborde = true }
+      }
+    }
+  }
+}
+
+private func lesEndroits() {
+  let tout = piece().filter { !$0.enVolume }
+  let trouves = EndroitsDeLaPiece.trouver(tout, oeil: P(0, 1.5, 0))
+  let dessus = trouves.first { $0.rang == .dessus }
+  verifier("endroits : au-dessus de la fenêtre, jusqu'au plafond, plus large qu'elle",
+           dessus.map { abs($0.pans[0].o.y - 2.1) < 0.01 && abs($0.pans[0].v.y - 0.4) < 0.01 && abs(simd_length($0.pans[0].u) - 1.7) < 0.01 } ?? false)
+  verifier("endroits : quatre angles et un plafond", trouves.filter { $0.rang == .angle }.count == 4 && trouves.filter { $0.rang == .plafond }.count == 1,
+           "\(trouves.map { $0.cle })")
+  // Vu de l'œil, les coins de gauche sont à gauche : sinon le cadre se croise.
+  var croises = 0
+  for e in trouves where e.rang != .plafond {
+    let d = e.centre
+    let o = oeil(0, 0, lacet: atan2(-d.x, -d.z), tangage: 0.3)
+    let b = e.bras(ecart: 0)
+    if let g = o.point(b[0].0), let dr = o.point(b[4].0), let h = o.point(b[2].0) { if g.x >= dr.x || h.y >= g.y { croises += 1 } } else { croises += 1 }
+  }
+  verifier("endroits : le cadre ne se croise jamais", croises == 0, "\(croises)")
+  // Une armoire dans l'angle, une vitre jusqu'au plafond : rien à demander.
+  let armoire = forme("armoire", .meuble, P(-1.6, 1.2, -2.1), P(0.8, 2.4, 0.8))
+  let avec = EndroitsDeLaPiece.trouver(tout + [armoire], oeil: P(0, 1.5, 0))
+  var baie = tout
+  baie[4] = forme("baie", .fenetre, P(0, 1.25, -2.5), P(1.4, 2.45, 0))
+  let vitre = EndroitsDeLaPiece.trouver(baie, oeil: P(0, 1.5, 0))
+  verifier("endroits : ni derrière un meuble, ni sur une vitre",
+           avec.filter { $0.rang == .angle }.count == 3 && !vitre.contains { $0.rang == .dessus }, "\(avec.map { $0.cle })")
+  let loin = tout.map { f -> FormeDuScan in var f = f; f.pose.columns.3.x += 6; return f }
+  verifier("endroits : rien de la pièce d'à côté", !EndroitsDeLaPiece.trouver(tout + loin, oeil: P(0, 1.5, 0)).contains { $0.centre.x > 2.5 })
+
+  // La mémoire, seule : le mur vu à mi-hauteur laisse le dessus non lu ; on lève l'iPhone, il l'est, coffre ou non.
+  for coffre in [false, true] {
+    var m = MemoireDeProfondeur()
+    for k in 0..<10 { verser(&m, Float(k) * 0.03, 0.3, lacet: 0, tangage: -0.45, coffre: coffre) }
+    let avant = m.lus([dessus!])[0].tout
+    for k in 0..<6 { verser(&m, Float(k) * 0.05, 0.3, lacet: 0.3, tangage: 0.25, coffre: coffre) }
+    let moitie = m.lus([dessus!])[0]
+    for k in 0..<10 { verser(&m, Float(k) * 0.05, 0.3, lacet: 0.15 - Float(k) * 0.05, tangage: 0.25, coffre: coffre) }
+    let apres = m.lus([dessus!])[0].tout
+    verifier("endroits : le dessus \(coffre ? "avec son coffre " : "")se remplit de ce qu'on a lu, et du bon côté",
+             avant < 0.2 && apres > 0.8 && moitie.colonnes[0].first! >= moitie.colonnes[0].last!, "\(avant), \(moitie), \(apres)")
+  }
+
+  // On vise trop bas dix secondes, on relève : les coins viennent, se remplissent, partent.
+  var a = Suivi()
+  a.jouer(0, 7, tout) { _ in (0, 0.3, 0, -0.45) }
+  let avant = a.montres
+  a.jouer(7, 9, tout) { _ in (0, 0.3, 0, -0.45) }
+  a.jouer(9, 13, tout) { t in (0, 0.3, 0.35 - Float(t - 9) * 0.18, 0.25) }
+  verifier("endroits : le dessus de la fenêtre d'abord, lu en le regardant",
+           a.montres.first == "dessus-fenetre" && a.lus >= 1 && !a.deborde, "\(avant) \(a.montres), \(a.lus) lus")
+  // Puis un tour, tête haute, et le plafond en dernier.
+  a.jouer(13, 40, tout) { t in (0, 0.2, Float(t - 13) * 0.35, 0.3) }
+  a.jouer(40, 70, tout) { t in (0.3, 1, 0.3 + 0.1 * Float(sin(t)), 0.85) }
+  verifier("endroits : le plafond, en dernier", a.montres.last == "plafond" && Set(a.montres).count == a.montres.count, "\(a.montres), \(a.lus) lus")
+
+  // On ne le regarde pas : il s'en va, et ne revient pas.
+  var b = Suivi()
+  let seule = [tout[0], tout[4]]
+  b.jouer(0, 60, seule, ferme: false) { _ in (0, 0.3, 0, -0.45) }
+  verifier("endroits : ignoré, il s'en va seul et ne revient pas", b.montres == ["dessus-fenetre"] && b.lus == 0 && !b.g.actif(60), "\(b.montres)")
+
+  // Apple parle, ou le bandeau envoie ailleurs : rien.
+  var c = Suivi()
+  c.jouer(0, 20, seule, occupe: true, ferme: false) { _ in (0, 0.3, 0, -0.45) }
+  c.jouer(20, 30, seule, ailleurs: true, ferme: false) { _ in (0, 0.3, 0, -0.45) }
+  verifier("endroits : rien pendant une phrase, rien de côté quand le bandeau guide déjà", c.montres.isEmpty, "\(c.montres)")
+  var d = Suivi()
+  d.jouer(0, 20, tout, ferme: false) { t in (0, 0.3, Float(t) * 0.35, 0.25) }
+  verifier("endroits : pas de plafond tant que le contour est ouvert", !d.montres.contains("plafond"), "\(d.montres)")
+
+  // La lueur : en haut quand c'est au-dessus, à droite quand c'est à droite, et dans le dos, sur un côté.
+  let bas = oeil(0, 0.3, tangage: -0.5)
+  let l1 = LueurDuBord(vers: dessus!.centre, oeil: bas, haut: 210, bas: 580)
+  let l2 = LueurDuBord(vers: P(2, 1.5, 0), oeil: oeil(0, 0), haut: 210, bas: 580)
+  let l3 = LueurDuBord(vers: P(-0.5, 2.3, 2.4), oeil: oeil(0, 0), haut: 210, bas: 580)
+  verifier("endroits : la lueur vient du bon côté",
+           l1.bord.y < 1 && abs(l1.bord.x - 196) < 30 && abs(l1.chevron.y - 210) < 1 && l1.angle < -1.3 && l2.bord.x > 392 && abs(l2.angle) < 0.1
+             && l3.bord.x < 1, "\(l1) \(l2) \(l3)")
+
+  // Ce que coûte une relecture, mémoire pleine d'un logement.
+  var g = MemoireDeProfondeur()
+  for k in 0..<600 { verser(&g, Float(k % 30) * 0.1 - 1.5, Float(k / 30) * 0.2 - 2, lacet: Float(k) * 0.7, tangage: Float(k % 5) * 0.2 - 0.4) }
+  let t0 = Date()
+  for _ in 0..<20 { _ = g.lus(Array(trouves.prefix(3))) }
+  let ms = Date().timeIntervalSince(t0) * 50
+  verifier("endroits : une relecture coûte moins de dix millièmes de seconde (Linux)", ms < 10, "\(ms) ms, \(g.compte) cases")
 }

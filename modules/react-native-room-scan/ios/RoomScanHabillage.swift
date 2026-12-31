@@ -36,7 +36,13 @@ final class HabillageDuScan: NSObject {
   /// L'habillage vient de se retirer, ou de revenir pour un scan neuf : le compteur reprend ses vibrations, ou les rend.
   var quandIlChange: ((Bool) -> Void)?
 
+  /// Ce que le LiDAR a lu de ces endroits, demandé à sa file, rendu sur le fil principal.
+  var memoire: (([EndroitDuScan], @escaping ([LuDeLEndroit]) -> Void) -> Void)?
+
   private var regle = AllumageDuScan()
+  private var guide = GuideDesEndroits()
+  /// Un relevé recommencé entre-temps : la réponse d'avant ne le concerne plus.
+  private var tour = 0
   private var retrait = RetraitDeLHabillage()
   private var monde: Int?
   private var annonce = false
@@ -55,11 +61,13 @@ final class HabillageDuScan: NSObject {
   private var aretes: [(bleu: CALayer, blanc: CALayer)] = []
   private let fond = CALayer()
   private let lignes = CALayer()
+  private lazy var coins = CoinsDuScan(traits: traits)
   private let etiquette = EtiquetteDuScan()
 
   override init() {
     super.init()
     for c in [fond, lignes] { vue.layer.addSublayer(c) }
+    vue.layer.addSublayer(coins.calque)
     vue.layer.addSublayer(etiquette.calque)
   }
 
@@ -71,6 +79,8 @@ final class HabillageDuScan: NSObject {
   func nouveauReleve() {
     eteindre()
     regle = AllumageDuScan()
+    guide = GuideDesEndroits()
+    tour &+= 1
     retrait = RetraitDeLHabillage()
     monde = nil
     annonce = false
@@ -89,6 +99,7 @@ final class HabillageDuScan: NSObject {
   /// Pause, « Terminer », abandon : plus rien à l'écran, et plus rien ne tourne.
   func eteindre() {
     regle.eteindre()
+    guide.eteindre()
     lien?.invalidate()
     lien = nil
     ranger()
@@ -98,9 +109,14 @@ final class HabillageDuScan: NSObject {
    CE QUE LE RELEVÉ GARDE À CET INSTANT, une copie, donnée APRÈS que les nombres
    sont partis au JavaScript. `monde` : le repère de la session ; il change, on
    repart de rien, puisque les places d'avant ne veulent plus rien dire.
+   `ferme` : plus de trou au contour. `ailleurs` : le bandeau envoie déjà quelque part.
    */
-  func lire(_ formes: [FormeDuScan], monde: Int, phrase: Bool) {
-    if let avant = self.monde, avant != monde { regle = AllumageDuScan() }
+  func lire(_ formes: [FormeDuScan], monde: Int, phrase: Bool, ferme: Bool, ailleurs: Bool) {
+    if let avant = self.monde, avant != monde {
+      regle = AllumageDuScan()
+      guide = GuideDesEndroits()
+      tour &+= 1
+    }
     self.monde = monde
     if !annonce {
       annonce = true
@@ -108,13 +124,32 @@ final class HabillageDuScan: NSObject {
     }
     guard allume, vue.window != nil else { return }
     let t = CACurrentMediaTime()
-    guard let vague = regle.lire(formes, oeil: oeil?(vue.bounds.size), phrase: phrase, t: t) else { return }
+    let o = oeil?(vue.bounds.size)
     calme = UIAccessibility.isReduceMotionEnabled
-    if vague.vibre { doigt.impactOccurred() }
-    if let mots = vague.mots, UIAccessibility.isVoiceOverRunning, !phrase {
-      UIAccessibility.post(notification: .announcement, argument: mots)
+    if let vague = regle.lire(formes, oeil: o, phrase: phrase, t: t) {
+      if vague.vibre { doigt.impactOccurred() }
+      if let mots = vague.mots, UIAccessibility.isVoiceOverRunning, !phrase {
+        UIAccessibility.post(notification: .announcement, argument: mots)
+      }
     }
-    demarrer()
+    chercher(formes, o, phrase: phrase, ferme: ferme, ailleurs: ailleurs, t: t)
+    if regle.actif(t) || guide.actif(t) { demarrer() }
+  }
+
+  /// Un seul endroit à voir, et ce que la mémoire de profondeur en a déjà.
+  private func chercher(_ formes: [FormeDuScan], _ o: OeilDuScan?, phrase: Bool, ferme: Bool, ailleurs: Bool, t: Double) {
+    // Qui écoute l'écran ne voit pas les coins : ils ne lui serviraient à rien.
+    guard memoire != nil, !UIAccessibility.isVoiceOverRunning else { return }
+    let demandes = guide.lire(formes, oeil: o, occupe: phrase || regle.etiquette(t) != nil, ailleurs: ailleurs, ferme: ferme, t: t)
+    guard !demandes.isEmpty else { return }
+    let tour = self.tour
+    memoire?(demandes) { [weak self] lus in
+      guard let self = self, self.tour == tour else { return }
+      let t = CACurrentMediaTime()
+      for (e, l) in zip(demandes, lus) where self.guide.recevoir(e.cle, l, t: t) {
+        if self.regle.vibrer(t) { self.doigt.impactOccurred() }
+      }
+    }
   }
 
   /// Une seconde de plus au compteur d'images du relevé : c'est lui qui juge.
@@ -133,6 +168,8 @@ final class HabillageDuScan: NSObject {
     out["vagues"] = regle.vagues
     out["vibrations"] = regle.vibrations
     out["etiquettes"] = regle.etiquettes
+    out["endroits"] = guide.montres
+    out["endroitsLus"] = guide.reussis
     out["images"] = images
     if images > 0 {
       out["temps"] = (temps * 100_000 / Double(images)).rounded() / 100
@@ -153,7 +190,7 @@ final class HabillageDuScan: NSObject {
 
   @objc private func battre(_ l: CADisplayLink) {
     let t = CACurrentMediaTime()
-    guard regle.actif(t) else {
+    guard regle.actif(t) || guide.actif(t) else {
       lien?.invalidate()
       lien = nil
       ranger()
@@ -178,7 +215,7 @@ final class HabillageDuScan: NSObject {
       let plein: Float = e.forme.genre == .mur ? 0.16 : e.forme.enVolume ? 0.42 : 0.28
       for f in d.faces {
         guard let p = o.plan(f) else { continue }
-        let c = face(nf)
+        let c = Self.reprendre(&faces, nf, dans: fond)
         nf += 1
         c.transform = Self.deformation(p)
         c.opacity = plein * e.force * (1 - e.blanc)
@@ -188,6 +225,8 @@ final class HabillageDuScan: NSObject {
         guard let s = o.trait(m + (a - m) * e.trace, m + (b - m) * e.trace) else { continue }
         let paire = arete(na)
         na += 1
+        // Un coffre se borde de blanc vif : il se détache du mur, bleu lui aussi.
+        paire.bleu.contents = traits.image(e.forme.genre == .coffre ? .vif : .bleu)
         TraitsLumineux.tendre(paire.bleu, s.a, s.b)
         TraitsLumineux.tendre(paire.blanc, s.a, s.b)
         paire.bleu.opacity = e.force * (1 - e.blanc)
@@ -200,6 +239,8 @@ final class HabillageDuScan: NSObject {
       aretes[k].blanc.opacity = 0
     }
     let marge = vue.window?.safeAreaInsets ?? .zero
+    coins.poser(guide.dessin(t, calme: calme), oeil: o, haut: Float(marge.top) + 150, bas: o.hauteur - Float(marge.bottom) - 240,
+                t: t, ecoule: ecoule, calme: calme)
     // Sous la phrase d'Apple et nos boutons ; au-dessus de sa maquette, de la pause et de « Terminer ».
     let place = PlaceDeLEtiquette(largeur: o.largeur, haut: Float(marge.top) + 130, bas: o.hauteur - Float(marge.bottom) - 215)
     etiquette.poser(regle.etiquette(t), oeil: o, place: place, ecoule: ecoule, calme: calme)
@@ -212,6 +253,7 @@ final class HabillageDuScan: NSObject {
       a.blanc.opacity = 0
     }
     etiquette.calque.opacity = 0
+    coins.calque.opacity = 0
   }
 
   private func ranger() {
@@ -219,6 +261,7 @@ final class HabillageDuScan: NSObject {
     CATransaction.setDisableActions(true)
     cacher()
     etiquette.oublier()
+    coins.cacher()
     CATransaction.commit()
   }
 
@@ -226,14 +269,15 @@ final class HabillageDuScan: NSObject {
 
   private static let CARRE: CGFloat = 100
 
-  private func face(_ k: Int) -> CALayer {
-    if k < faces.count { return faces[k] }
+  /// Un carré bleu uni, repris d'une image à l'autre.
+  static func reprendre(_ faits: inout [CALayer], _ k: Int, dans fond: CALayer) -> CALayer {
+    if k < faits.count { return faits[k] }
     let c = CALayer()
     c.anchorPoint = .zero
-    c.bounds = CGRect(x: 0, y: 0, width: Self.CARRE, height: Self.CARRE)
+    c.bounds = CGRect(x: 0, y: 0, width: CARRE, height: CARRE)
     c.backgroundColor = TraitsLumineux.BLEU.cgColor
     fond.addSublayer(c)
-    faces.append(c)
+    faits.append(c)
     return c
   }
 
@@ -265,7 +309,8 @@ final class HabillageDuScan: NSObject {
 
 /// Les traits de lumière, dessinés une seule fois : la carte graphique les étire par le milieu.
 final class TraitsLumineux {
-  enum Sorte { case bleu, blanc }
+  /// Les deux premiers brillent sur ce qui s'allume ; `vif` borde un coffre ; `coin` et son `bord` font les quatre coins.
+  enum Sorte { case bleu, blanc, vif, coin, bord }
   static let BLEU = UIColor(red: 0x3D / 255, green: 0x77 / 255, blue: 1, alpha: 1)
   /// Le halo tient dans ces vingt-six points ; le trait plein en fait trois et demi.
   static let HAUT: CGFloat = 26
@@ -273,15 +318,21 @@ final class TraitsLumineux {
   private lazy var bleu = Self.dessiner(coeur: UIColor(red: 0.62, green: 0.76, blue: 1, alpha: 1), halo: Self.BLEU)
   private lazy var blanc = Self.dessiner(coeur: .white, halo: UIColor(white: 1, alpha: 0.5))
 
-  private static func dessiner(coeur: UIColor, halo: UIColor) -> CGImage? {
+  private lazy var vif = Self.dessiner(coeur: .white, halo: Self.BLEU)
+  private lazy var coin = Self.dessiner(coeur: .white, epais: 4.5)
+  private lazy var bord = Self.dessiner(coeur: UIColor(red: 0x1F / 255, green: 0x5B / 255, blue: 1, alpha: 1), epais: 10)
+
+  private static func dessiner(coeur: UIColor, halo: UIColor? = nil, epais: CGFloat = 3.5) -> CGImage? {
     let taille = CGSize(width: HAUT * 2 + 2, height: HAUT)
     let f = UIGraphicsImageRendererFormat()
     f.scale = 3
     f.opaque = false
     return UIGraphicsImageRenderer(size: taille, format: f).image { c in
-      let trait = CGRect(x: HAUT / 2 - 1.75, y: HAUT / 2 - 1.75, width: HAUT + 5.5, height: 3.5)
-      let chemin = UIBezierPath(roundedRect: trait, cornerRadius: 1.75)
+      let r = epais / 2
+      let trait = CGRect(x: HAUT / 2 - r, y: HAUT / 2 - r, width: HAUT + 2 + epais, height: epais)
+      let chemin = UIBezierPath(roundedRect: trait, cornerRadius: r)
       coeur.setFill()
+      guard let halo = halo else { return chemin.fill() }
       // Deux ombres l'une sur l'autre : un halo dense près du trait, léger au bord.
       for flou in [CGFloat(10), 4] {
         c.cgContext.setShadow(offset: .zero, blur: flou, color: halo.cgColor)
@@ -292,13 +343,23 @@ final class TraitsLumineux {
 
   func calque(_ s: Sorte) -> CALayer {
     let c = CALayer()
-    c.contents = s == .bleu ? bleu : blanc
+    c.contents = image(s)
     c.contentsScale = 3
     // Les deux bouts gardent leur arrondi ; seul le milieu s'étire.
     let l = Self.HAUT * 2 + 2
     c.contentsCenter = CGRect(x: Self.HAUT / l, y: 0, width: 2 / l, height: 1)
     c.opacity = 0
     return c
+  }
+
+  func image(_ s: Sorte) -> CGImage? {
+    switch s {
+    case .bleu: return bleu
+    case .blanc: return blanc
+    case .vif: return vif
+    case .coin: return coin
+    case .bord: return bord
+    }
   }
 
   static func tendre(_ c: CALayer, _ a: SIMD2<Float>, _ b: SIMD2<Float>) {

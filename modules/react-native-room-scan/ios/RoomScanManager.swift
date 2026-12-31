@@ -259,6 +259,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   private lazy var habillage: HabillageDuScan = {
     let h = HabillageDuScan()
     h.oeil = { [weak self] taille in self?.oeilDuScan(taille) }
+    h.memoire = { RoomColorSampler.shared.lire($0, $1) }
     h.quandIlChange = { RoomScanEvents.shared?.emit(name: "onHabillage", body: ["actif": $0]) }
     gardien.compteur.aChaqueSeconde = { [weak self, weak h] n in
       h?.seconde(images: n, cameraLente: self?.gardien.compteur.cameraLente ?? false)
@@ -1581,7 +1582,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         }
         // Après les nombres, jamais avant : le dessin ne fait attendre personne.
         guard !self.enPause, self.stopResolver == nil else { return }
-        self.habillage.lire(analyse.formes, monde: repere, phrase: self.phraseDApple)
+        self.habillage.lire(
+          analyse.formes, monde: repere, phrase: self.phraseDApple,
+          ferme: (analyse.corps["trouContour"] as? Float ?? 1) == 0, ailleurs: analyse.corps["murDouteux"] != nil)
       }
     }
   }

@@ -28,6 +28,7 @@ final class EssaiDuScan: NSObject {
   private var temps: Double = 0
   private var avant: CFTimeInterval = 0
   private var regards: [String: Double] = [:]
+  private var carreaux = Set<String>()
   private var lecture: Double = 0
   private var seconde: CFTimeInterval = 0
   private var images = 0
@@ -46,6 +47,7 @@ final class EssaiDuScan: NSObject {
     peints = []
     blancs = []
     habillage.oeil = { [weak self] _ in self?.dernier }
+    habillage.memoire = { [weak self] e, rendre in self?.relire(e, rendre) }
     habillage.quandIlChange = {
       RoomScanEvents.shared?.emit(name: "onHabillage", body: ["actif": $0])
     }
@@ -58,6 +60,7 @@ final class EssaiDuScan: NSObject {
       if neuf {
         self.temps = 0
         self.regards = [:]
+        self.carreaux = []
         self.habillage.nouveauReleve()
       }
       self.noter(neuf ? "depart" : "reprise")
@@ -124,9 +127,11 @@ final class EssaiDuScan: NSObject {
 
   /// Où l'on regarde : instant, place au sol, lacet (vers la gauche), tangage.
   private static let chemin: [(t: Double, x: Float, z: Float, lacet: Float, tangage: Float)] = [
-    (0, 0.3, 1.0, 0, -0.35), (3, 0.3, 0.9, 0.05, 0), (6, 0.2, 0.8, 0.05, 0.12), (9, -0.4, 0.6, -0.9, -0.05),
-    (12, -0.7, 0.2, -1.57, -0.1), (15, -0.7, -0.2, -2.3, -0.1), (18, 0, -0.9, -3.2, -0.2), (21, 0.7, -0.6, -4.2, -0.05),
-    (24, 0.8, 0.3, -4.9, 0), (27, 0.4, 0.9, -5.9, -0.05), (30, 0.3, 1.0, -6.28, 0.1), (34, 0.3, 1.0, -6.28, 0.45),
+    // On vise trop bas, on relève, on balaie le dessus de la fenêtre ; puis le tour, et le plafond.
+    (0, 0.3, 0.6, 0, -0.35), (8, 0.2, 0.4, 0.05, -0.33), (9.5, 0.2, 0.4, 0.36, 0.24), (13, 0.1, 0.4, -0.36, 0.26),
+    (16, -0.4, 0.5, -0.9, -0.05), (19, -0.7, 0.2, -1.57, -0.1), (22, -0.7, -0.2, -2.3, 0.1), (25, 0, -0.9, -3.2, -0.1),
+    (28, 0.7, -0.6, -4.2, 0.1), (31, 0.8, 0.3, -4.9, 0), (34, 0.4, 0.9, -5.9, 0.1), (37, 0.3, 1.0, -5.99, 0.72),
+    (40, 0.2, 1.05, -5.85, 0.78), (44, 0.2, 1.05, -6.0, 0.74),
   ]
 
   private func oeil(_ t: Double, _ taille: CGSize) -> OeilDuScan {
@@ -198,9 +203,30 @@ final class EssaiDuScan: NSObject {
       "windowCount": combien(.fenetre), "mursDouteux": 0, "trouContour": 0,
     ])
     let deja = habillage.mesures()["elements"] as? Int ?? 0
-    habillage.lire(connus, monde: 1, phrase: false)
+    habillage.lire(connus, monde: 1, phrase: false, ferme: combien(.mur) == 4, ailleurs: false)
     let ici = habillage.mesures()["elements"] as? Int ?? 0
     if ici > deja { noter(String(format: "allume %.1f %d", temps, ici - deja)) }
+  }
+
+  /// Une mémoire de profondeur inventée : seul le milieu de l'image est lu, pour qu'on voie les coins se remplir.
+  private func relire(_ endroits: [EndroitDuScan], _ rendre: @escaping ([LuDeLEndroit]) -> Void) {
+    rendre(endroits.map { e in
+      var (n, bons) = (0, 0)
+      let colonnes = e.pans.enumerated().map { l, p in
+        (0..<p.nu).map { i -> Float in
+          var lus = 0
+          for j in 0..<p.nv {
+            let cle = "\(e.cle) \(l) \(i) \(j)"
+            if let o = dernier, let q = o.point(p.milieu(i, j)), abs(q.x - o.largeur / 2) < 80, abs(q.y - o.hauteur / 2) < 150 { carreaux.insert(cle) }
+            if carreaux.contains(cle) { lus += 1 }
+          }
+          n += p.nv
+          bons += lus
+          return Float(lus) / Float(p.nv)
+        }
+      }
+      return LuDeLEndroit(tout: Float(bons) / Float(max(1, n)), colonnes: colonnes)
+    })
   }
 
   /// Des aplats, du plus loin au plus près ; et les traits blancs d'Apple sur ce qui est connu.

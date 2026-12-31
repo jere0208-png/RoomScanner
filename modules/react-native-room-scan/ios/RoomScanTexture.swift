@@ -492,6 +492,14 @@ final class RoomColorSampler {
 
   // MARK: - Résultat
 
+  /// Ce qu'on a déjà lu de ces endroits (voir `EndroitDuScan`), sur notre file ; la réponse arrive sur le fil principal.
+  func lire(_ endroits: [EndroitDuScan], _ rendre: @escaping ([LuDeLEndroit]) -> Void) {
+    queue.async {
+      let lus = self.memoire.lus(endroits)
+      DispatchQueue.main.async { rendre(lus) }
+    }
+  }
+
   /// La profondeur accumulée, rendue une fois : sa mémoire repart avec elle.
   func rendreLaProfondeur() -> (points: [SIMD3<Float>], memoire: MemoireDeProfondeur) {
     queue.sync { () -> (points: [SIMD3<Float>], memoire: MemoireDeProfondeur) in

@@ -57,7 +57,7 @@
 /** Tout le tour, sans rien toucher. */
 - (void)testTour {
   [self ouvrirLeScan];
-  attendre(38);
+  attendre(46);
 }
 
 /** Les boutons pendant que tout s'allume : pause, reprise, torche, « Terminer ». */

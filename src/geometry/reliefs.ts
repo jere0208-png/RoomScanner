@@ -276,6 +276,7 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
               ? 'Pièce qui s’allume : gardée jusqu’au bout'
               : 'Pièce qui s’allume : coupée',
           `${pluriel(a.elements, 'élément')} en ${a.vagues} fois`,
+          ...(a.endroits ? [`${a.endroitsLus ?? 0} endroit${(a.endroitsLus ?? 0) > 1 ? 's' : ''} lu${(a.endroitsLus ?? 0) > 1 ? 's' : ''} sur ${a.endroits} montré${a.endroits > 1 ? 's' : ''}`] : []),
           ...cadence,
           ...(a.temps !== undefined ? [`${ms(a.temps)} ms par image, pire ${ms(a.pireTemps ?? a.temps)}`] : []),
         ].join(' · '),

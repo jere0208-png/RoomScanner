@@ -321,6 +321,9 @@ export interface MesuresDuScan {
     vagues: number;
     vibrations: number;
     etiquettes: number;
+    /** Endroits entourés de quatre coins, et combien ont été lus. */
+    endroits?: number;
+    endroitsLus?: number;
     /** Images dessinées, et ce que chacune prend au fil principal (ms) : moyenne, pire. */
     images: number;
     temps?: number;
