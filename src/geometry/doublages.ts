@@ -9,10 +9,15 @@
  * Là où elle est, doublage, vide et cloison ne font qu'UN MUR ÉPAIS, à sa vraie
  * épaisseur ; la porte est dedans et relie les deux pièces.
  */
-import { detectRooms, segLength, splitAtJunctions, type Pt, type WallSeg } from './floorplan';
+import { AIRE_SANS_PORTE, detectRooms, segLength, splitAtJunctions, type Pt, type WallSeg } from './floorplan';
 
-/** Plus de fond que cela, ce peut être un placard peu profond : on n'y touche pas (m). */
-const FOND_MAX = 0.2;
+/**
+ * Plus de fond que cela, ce peut être un placard : on n'y touche pas (m). De 20
+ * à 30 cm, on perce encore si le vide est plus petit qu'une pièce : ne rien
+ * faire ne le garderait pas, le plan se passe alors du décroché, et toute la
+ * cloison glisse.
+ */
+const [FOND_MAX, FOND_PETIT] = [0.2, 0.3];
 /** Ce que le vide doit avoir de plus que sa porte (m). Une gaine technique de 60 × 20 a une porte de sa largeur. */
 const PLUS_LONG = 0.5;
 const PRES = 0.05;
@@ -40,8 +45,15 @@ function percerUn(murs: WallSeg[], baies: WallSeg[]): Releve | null {
     const surLaRive = (w: WallSeg, k: number) => Math.abs(d(w.a) - rives[k]) < PRES && Math.abs(d(w.b) - rives[k]) < PRES;
     const cotes = [0, 1].map((k) => bords.filter((w) => surLaRive(w, k)));
     if (cotes.some((c) => c.length === 0)) continue;
-    const demi = cotes.map((c) => Math.max(...c.map((w) => (w.deuxFaces ? (w.epaisseur ?? 0) / 2 : 0))));
-    if (rives[1] - rives[0] - demi[0] - demi[1] > FOND_MAX) continue;
+    /*
+      LA CLOISON CACHÉE DERRIÈRE LE DOUBLAGE n'a qu'une face vue : son épaisseur
+      se lit sur la même cloison, là où elle continue. Sans elle, un vide de
+      16 cm devant un mur de 20 en paraissait 26.
+    */
+    const suites = [0, 1].map((k) => murs.filter((w) => !bords.includes(w) && surLaRive(w, k)
+      && [t(w.a), t(w.b)].some((x) => Math.min(Math.abs(x - t0), Math.abs(x - t1)) < PRES)));
+    const demi = cotes.map((c, k) => Math.max(...[...c, ...suites[k]].map((w) => (w.deuxFaces ? (w.epaisseur ?? 0) / 2 : 0))));
+    if (rives[1] - rives[0] - demi[0] - demi[1] > (f.area < AIRE_SANS_PORTE ? FOND_PETIT : FOND_MAX)) continue;
 
     const dansLaBande = (o: WallSeg) => {
       const m = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
@@ -55,9 +67,7 @@ function percerUn(murs: WallSeg[], baies: WallSeg[]): Releve | null {
       continue, le doublage est du côté où l'on a vu la porte ; si les deux
       continuent, ce n'est pas un doublage arrêté.
     */
-    const continue_ = (k: number) => murs.some((w) => !bords.includes(w) && surLaRive(w, k)
-      && [t(w.a), t(w.b)].some((x) => Math.min(Math.abs(x - t0), Math.abs(x - t1)) < PRES));
-    const suite = [continue_(0), continue_(1)];
+    const suite = suites.map((x) => x.length > 0);
     if (suite[0] && suite[1]) continue;
     const ou = siennes.reduce((s, o) => s + (d(o.a) + d(o.b)) / 2, 0) / siennes.length;
     const fond = suite[0] ? 0 : suite[1] ? 1 : ou - rives[0] < rives[1] - ou ? 1 : 0;

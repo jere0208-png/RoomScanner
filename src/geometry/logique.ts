@@ -534,9 +534,9 @@ export function releveSoude(murs: WallSeg[], baies: WallSeg[]): { walls: WallSeg
   const [neuf, simple] = [souderLesMurs(murs), souderLesMurs(murs, false)];
   const pareil = (w: WallSeg, v?: WallSeg) =>
     !!v && w.id === v.id && Math.hypot(w.a.x - v.a.x, w.a.z - v.a.z, w.b.x - v.b.x, w.b.z - v.b.z) < 1e-4;
-  // Aucun décroché : rien à départager.
-  if (neuf.length === simple.length && neuf.every((w, i) => pareil(w, simple[i]))) return releveLogique(neuf, baies);
   const perce = percerLesDoublages(neuf, baies);
+  // Aucun décroché, aucun doublage percé : rien à départager. Devant un mur de 30 cm, le doublage tient sans les décrochés.
+  if (perce.walls === neuf && neuf.length === simple.length && neuf.every((w, i) => pareil(w, simple[i]))) return releveLogique(neuf, baies);
   const fini = releveLogique(perce.walls, perce.openings);
   const sans = releveLogique(simple, baies);
   const [a, b] = [fini, sans].map((r) => detectRooms(r.walls, undefined, r.openings));
