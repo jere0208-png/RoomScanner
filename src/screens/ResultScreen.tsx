@@ -46,7 +46,7 @@ import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui
 import { DecorSheet, nomDuMeuble } from '../components/DecorSheet';
 import { EclairageSheet } from '../components/EclairageSheet';
 import { LuminaireDuPlan } from '../components/LuminaireSheet';
-import { seRemplace } from '../geometry/pieceAEclairer';
+import { interrupteurAPoser, seRemplace } from '../geometry/pieceAEclairer';
 import { LaserSheet } from './result/LaserSheet';
 import { ExportSheet } from './result/ExportSheet';
 import { FurnitureSheet } from './result/FurnitureSheet';
@@ -1670,6 +1670,8 @@ export function ResultScreen() {
   /** On est parti de « Décorer » chercher des lampes : on y revient, sur cette pièce. */
   const [eclaireeDepuisDecorer, setEclaireeDepuisDecorer] = useState<string | null>(null);
   const [lampesPosees, setLampesPosees] = useState(0);
+  /** Une pièce éclairée sans place pour son interrupteur : à dire en quittant « Décorer ». */
+  const interDehors = useRef<string | null>(null);
   /** Le luminaire dont on règle le modèle — seul, ou toute sa ligne. */
   const [aRegler, setARegler] = useState<{ id: string; ligne: boolean } | null>(null);
   /**
@@ -9566,6 +9568,9 @@ export function ResultScreen() {
           setDecorant(false);
           setEclaireeDepuisDecorer(null);
           setLampesPosees(0);
+          // Dit en sortant : la fenêtre l'aurait caché.
+          if (interDehors.current) astuce(interDehors.current);
+          interDehors.current = null;
         }}
         // La pièce qu'on vient de décorer : on rouvre pour comparer une autre teinte.
         pieceInitiale={eclaireeDepuisDecorer ?? pieceIsolee ?? selectedRoomId ?? decoree}
@@ -9602,17 +9607,19 @@ export function ResultScreen() {
         }}
         onPoser={(pose) => {
           useScanStore.getState().poserEclairage(pose);
+          const dehors = modeElec && eclairee ? interrupteurAPoser(pose, eclairee, toutesLesPieces) : null;
           setEclairee(null);
           seuleSelection('plafond');
           haptic('succes');
           // Venu de « Décorer », on y revient : la pièce, éclairée, et son « Annuler ».
           if (eclaireeDepuisDecorer) {
             setLampesPosees(1);
+            interDehors.current = dehors;
             ouvrirApres(() => setDecorant(true));
             return;
           }
           // Un seul « Annuler » : en Édition, la flèche est déjà sous le doigt.
-          astuce('Éclairage posé.', editMode ? undefined : { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
+          astuce(dehors ? `Éclairage posé. ${dehors}` : 'Éclairage posé.', editMode ? undefined : { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
         }}
       />
       <LuminaireDuPlan id={aRegler?.id ?? null} ligne={aRegler?.ligne} onClose={() => setARegler(null)} />

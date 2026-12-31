@@ -7,7 +7,7 @@
  * « Normes auto » : l'interrupteur de la pièce, ou celui qu'on pose à l'entrée.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { interrupteurDeLaPiece } from './auto';
+import { interrupteurDeLaPiece, sansPlaceALEntree } from './auto';
 import { estLuminaire, type CeilingFixture } from './ceiling';
 import { COMMANDES_MURALES, facePoint, faceX, wallFace, type Fixture } from './electrical';
 import { hauteurDeLaPiece, pointOnSeg, segLength, perpOf, solDesMurs, toFootprint, type Pt, type RoomPart, type WallSeg } from './floorplan';
@@ -161,6 +161,8 @@ export const seRemplace = (c: { kind: CeilingFixture['kind'] }): boolean =>
 export interface PoseDEclairage {
   /** Ce qu'on retire : l'ancien éclairage de la pièce, au plafond et aux murs. */
   retirer: string[];
+  /** Les pièces où aucun interrupteur n'a sa place à l'entrée : il se pose dehors (voir `sansPlaceALEntree`). */
+  sansInterrupteur?: string[];
   ceiling: CeilingFixture[];
   fixtures: Fixture[];
 }
@@ -210,6 +212,7 @@ export function poseDuLogement(plan: PlanAEclairer, roomId: string, choisie: Pro
     tout.retirer.push(...pose.retirer);
     tout.ceiling.push(...pose.ceiling);
     tout.fixtures.push(...pose.fixtures);
+    if (pose.sansInterrupteur) tout.sansInterrupteur = [...(tout.sansInterrupteur ?? []), ...pose.sansInterrupteur];
   }
   return tout;
 }
@@ -252,13 +255,16 @@ export function poseDeLaProposition(
   const allumaient = [...new Set([...anciens, ...appliques].flatMap((c) => c.commands ?? []))].filter((c) => plan.fixtures.some((f) => f.id === c));
   const deuxCouches = new Set(p.points.map((q) => q.couche)).size > 1;
   const fixtures: Fixture[] = [];
+  let dehors = false;
   let liens = allumaient.length ? allumaient : commandes.length === 1 ? [commandes[0].id] : [];
   if (liens.length === 0 && commandes.length === 0) {
-    const pose = interrupteurDeLaPiece(
+    const ou = [
       { walls: plan.walls, openings: plan.openings, rooms: outlines, objects: plan.objects, fixtures: plan.fixtures },
       roomId,
       part?.labelAt ?? part?.centroid ?? { x: 0, z: 0 },
-    );
+    ] as const;
+    const pose = interrupteurDeLaPiece(...ou);
+    dehors = !pose && sansPlaceALEntree(...ou);
     if (pose) {
       const f: Fixture = { id: id('inter'), kind: deuxCouches ? 'inter2' : 'inter', ...pose };
       fixtures.push(f);
@@ -316,7 +322,7 @@ export function poseDeLaProposition(
       ...commands,
     });
   }
-  return { retirer, ceiling, fixtures };
+  return { retirer, ceiling, fixtures, ...(dehors ? { sansInterrupteur: [roomId] } : {}) };
 }
 
 function murLePlusProche(murs: WallSeg[], p: Pt): { wall: WallSeg; t: number; L: number } | null {
@@ -327,4 +333,13 @@ function murLePlusProche(murs: WallSeg[], p: Pt): { wall: WallSeg; t: number; L:
     if (dist < 0.35 && (!out || dist < out.d)) out = { wall, t, L: segLength(wall), d: dist };
   }
   return out;
+}
+
+/** Ce que la pose laisse à faire, en une phrase ; `null` si chaque pièce a sa commande. À dire en mode Électricité seulement. */
+export function interrupteurAPoser(pose: PoseDEclairage, roomId: string, rooms: readonly { id: string; name?: string | null }[]): string | null {
+  const ou = pose.sansInterrupteur ?? [];
+  if (!ou.length) return null;
+  if (ou.length > 1) return `Interrupteur à poser à l’extérieur de ${ou.length} pièces.`;
+  const nom = ou[0] === roomId ? null : rooms.find((r) => r.id === ou[0])?.name;
+  return `Interrupteur à poser à l’extérieur de la pièce${nom ? ` : ${nom}` : ''}.`;
 }
