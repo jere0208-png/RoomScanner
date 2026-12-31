@@ -5967,6 +5967,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const feuille = (p: Pt) => mMots.toPx(p);
     const unites = unitesDesAppareils(fixtures, walls, quads).map((u) => ({ u, p: feuille(mTraits.toMeters(poseDeLUnite(u, mTraits, walls, dehorsDesMurs, elecLod).p)) }));
     const rayon = (rayonDAppareil(mTraits.scale) * encreTraits) / view.zoom;
+    const lampe = (rayonDuPointLumineux(mTraits.scale) * encreTraits) / view.zoom;
     const o = feuille({ x: 0, z: 0 });
     const mots = unites.flatMap(({ u, p }) => {
       const mot = u.membres.map((f) => pourquoi.get(f.id)).find((m) => m);
@@ -5982,6 +5983,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       k: encreTextes / view.zoom,
       obstacles: [
         ...unites.map(({ p }) => ({ x: p.x - rayon, y: p.y - rayon, w: 2 * rayon, h: 2 * rayon })),
+        // La lampe et le détecteur : un mot écrit dessus les efface.
+        ...(showCeiling ? ceiling ?? [] : []).map((l) => { const q = feuille(l.at); return { x: q.x - lampe, y: q.y - lampe, w: 2 * lampe, h: 2 * lampe }; }),
         ...[...cartouches.values()].map((car) => {
           const k = encreDuNom(view.zoom, car.echelle) / view.zoom;
           const q = milieuDuNom(car, mMots, k);
@@ -5993,7 +5996,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         return !!contour && coins.every((q) => insidePoly({ x: q.x, z: q.y }, contour));
       },
     });
-  }, [pourquoi, showFixtures, mMots, mTraits, fixtures, walls, quads, dehorsDesMurs, elecLod, parts, cartouches, encreTraits, encreTextes, view.zoom]);
+  }, [pourquoi, showFixtures, showCeiling, ceiling, mMots, mTraits, fixtures, walls, quads, dehorsDesMurs, elecLod, parts, cartouches, encreTraits, encreTextes, view.zoom]);
   const coucheDuPourquoi = motsDeLaPose.map(({ id, mot, p, ecart, w, h }) => (
     <EtiquetteDuPlan key={`pourquoi-${id}`} ancre={p} droit mots={mot} boite={{ x: p.x + ecart.x - w / 2 - 2, y: p.y + ecart.y - h / 2 - 2, w: w + 4, h: h + 4 }}>
       {/* Le liseré du papier, comme les noms de pièces : le mot se détache sans cacher le plan. */}

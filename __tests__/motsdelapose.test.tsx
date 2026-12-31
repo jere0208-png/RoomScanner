@@ -12,6 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
+import { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { RoomScan, type SurfaceData } from 'react-native-room-scan';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
@@ -162,4 +163,18 @@ it('un mot se dit une fois par endroit, reste sur son appareil, et cède sa plac
   expect(Math.abs(frigo.ecart.x)).toBeLessThan(frigo.w * 0.3);
   // Une seule place : le tableau passe avant la prise du ménage.
   expect(ranger([m('x', 'Ménage', 30), m('t', 'Tableau', 30)], 20).map((x) => x.mot)).toEqual(['Tableau']);
+});
+
+it('un mot ne couvre pas la lampe ni le détecteur : « Lave-linge » s’écrivait sur le point lumineux', async () => {
+  const espion = jest.spyOn(jest.requireActual('../src/geometry/motsDeLaPose') as { rangerLesMots: typeof rangerLesMots }, 'rangerLesMots');
+  const t = await planNu();
+  await normesAuto(t);
+  // Sans dimensions, le plan n'écrit aucun mot.
+  await act(async () => { t.root.findByType(FloorplanEditor).findAllByType(View).forEach((n) => n.props.onLayout?.({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 520 } } })); });
+  const obstacles = () => espion.mock.calls[espion.mock.calls.length - 1][1].obstacles.length;
+  const avec = obstacles();
+  const auPlafond = st().ceiling.length;
+  expect(auPlafond).toBeGreaterThan(0);
+  await act(async () => { useScanStore.setState({ ceiling: [] }); });
+  expect(avec - obstacles()).toBe(auPlafond);
 });
