@@ -26,7 +26,7 @@ jest.mock('react-native-room-scan', () => {
     construireLaMaquette: noter('construire'),
     passerLaMaquette: (...args: unknown[]) => {
       mockJournal.push({ quoi: 'passer', args });
-      mockFins.push(args[6] as (a: boolean) => void);
+      mockFins.push(args[6] as never);
       return true;
     },
   };
