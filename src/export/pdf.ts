@@ -2811,8 +2811,9 @@ function planPage(
     */
     {
       const lignesPlan: LegendLine[] = [];
-      const cotesDePose =
-        !extra?.hideLegend && !extra?.hideCotesPose && ((ctx.fixtures?.length ?? 0) > 0 || (ctx.ceiling?.length ?? 0) > 0);
+      // Seul le plafond se cote sur le plan : sans lui, la légende expliquait
+      // un chiffre que personne ne trouvait.
+      const cotesDePose = !extra?.hideLegend && !extra?.hideCotesPose && (ctx.ceiling?.length ?? 0) > 0;
       if (cotesDePose) lignesPlan.push({ texte: 'Cote d’appareil, en centimètres', echantillon: { texte: '110', couleur: SKY } });
       if (ctx.reperesMenuiseries && !extra?.overlay && ctx.openings.length > 0) {
         lignesPlan.push({ texte: 'Repère de menuiserie (carnet)', echantillon: { texte: 'F1', couleur: BLEU_REPERE, cerne: true } });
@@ -3534,6 +3535,13 @@ function planPage(
           { x: 13, y: 0 },
           { x: -13, y: 0 },
           { x: 0, y: -16 },
+          // Un voisin de chaque côté (le four entre deux prises triples) : de
+          // biais, puis un cran plus loin, plutôt que mot sur mot.
+          { x: 11, y: -11 },
+          { x: -11, y: -11 },
+          { x: 0, y: -24 },
+          { x: 17, y: -17 },
+          { x: -17, y: -17 },
         ];
         let choisi: ReturnType<typeof boiteDuMot> | null = null;
         for (const ou of essais) {
@@ -5899,7 +5907,15 @@ function menuiseriesPage(
     y -= 22;
     const n = (t: string) => lignes.filter((l) => l.repere.startsWith(t)).length;
     d.text(
-      `${n('P')} porte${n('P') > 1 ? 's' : ''} · ${n('F')} fenêtre${n('F') > 1 ? 's' : ''} · ${n('B')} passage${n('B') > 1 ? 's' : ''} libre${n('B') > 1 ? 's' : ''}. Cotes de tableau à confirmer sur place avant commande.`,
+`${[
+        [n('P'), 'porte', 'portes'] as const,
+        [n('F'), 'fenêtre', 'fenêtres'] as const,
+        [n('B'), 'passage libre', 'passages libres'] as const,
+      ]
+        // Ce qu'il n'y a pas ne se compte pas : « 0 passage libre ».
+        .filter(([k]) => k > 0)
+        .map(([k, un, des]) => auPluriel(k, un, des))
+        .join(' · ')}. Cotes de tableau à confirmer sur place avant commande.`,
       x0,
       y,
       8,
