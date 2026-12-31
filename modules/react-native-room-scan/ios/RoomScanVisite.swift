@@ -790,14 +790,16 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   // ESSAI SEULEMENT, jamais fusionné : le coût d'une image, hors écran, même scène et même œil.
   private var mesurePrevue = false
+  private var mesures = 0
   private var mesureur: SCNRenderer?
   private func programmerLaMesure() {
     guard !mesurePrevue else { return }
     mesurePrevue = true
-    DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [weak self] in
+    DispatchQueue.main.asyncAfter(deadline: .now() + (mesures == 0 ? 45 : 5)) { [weak self] in
       guard let self = self else { return }
       self.mesurePrevue = false
       guard self.window != nil else { return }
+      self.mesures += 1
       self.mesurer()
       self.programmerLaMesure()
     }
@@ -845,6 +847,15 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       tout.append((t2 - t0) * 1000)
     }
     guard tout.count >= 10 else { return }
+    // Ce que la mesure a vraiment dessiné : sans cette image, un temps ne prouve rien.
+    if mesures == 1 {
+      let photo = SCNRenderer(device: carte, options: nil)
+      photo.scene = scene
+      photo.pointOfView = oeil
+      let vue2 = photo.snapshot(atTime: 0, with: CGSize(width: l, height: h), antialiasingMode: .multisampling4X)
+      let ou = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("mesure.png")
+      try? vue2.pngData()?.write(to: ou)
+    }
     func q(_ v: [Double], _ part: Double) -> Double { v.sorted()[Int(Double(v.count - 1) * part)] }
     let o = oeil.position
     let ligne = String(

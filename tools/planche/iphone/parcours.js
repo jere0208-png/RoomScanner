@@ -8,6 +8,8 @@ if (process.env.PLANCHE) {
   fs.writeFileSync(process.argv[2], s); process.exit(0);
 }
 // L'app se mesure toute seule, toutes les neuf secondes.
-for (let k = 0; k < 6; k++) s += '- extendedWaitUntil:\n    visible: "Jamais à l’écran"\n    timeout: 10000\n    optional: true\n';
-s += '- takeScreenshot: trois\n';
+const pause = '- extendedWaitUntil:\n    visible: "Jamais à l’écran"\n    timeout: 9000\n    optional: true\n';
+s += '- takeScreenshot: trois-a\n' + pause + pause + '- takeScreenshot: trois-b\n';
+for (let k = 0; k < 7; k++) s += pause;
+s += '- takeScreenshot: trois-c\n';
 fs.writeFileSync(process.argv[2], s);
