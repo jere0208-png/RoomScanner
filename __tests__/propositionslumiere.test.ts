@@ -75,6 +75,7 @@ describe('les propositions, dans toutes les pièces du banc', () => {
       expect([c.nom, c.ps.filter((q) => q.note > tete.note + 10 || (q.note > tete.note && q.points.length <= tete.points.length && sortes(q) <= sortes(tete) && sert(q) >= sert(tete) && !charge(q))).map((q) => q.nom)]).toEqual([c.nom, []]);
       expect([c.nom, c.ps[0].points.length <= Math.max(12, aireDuSol(c.piece.contour) / 3)]).toEqual([c.nom, true]);
       expect(new Set(c.ps.map((p) => p.id)).size).toBe(c.ps.length);
+      expect([c.nom, c.ps.flatMap((p) => fautesDe(c.piece, p).map((f) => `${p.nom} : ${f}`))]).toEqual([c.nom, []]);
     }
   });
 
