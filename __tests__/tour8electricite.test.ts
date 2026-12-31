@@ -339,3 +339,27 @@ describe('9. la climatisation à part, la borne et son différentiel', () => {
     expect(c.map((x) => /type B.*6 mA/.test(x.note ?? ''))).toEqual([true, false]);
   });
 });
+
+describe('10. un couloir se commande depuis ses deux bouts', () => {
+  const inter = app('inter', 'n1', 0.4, 1.1);
+  const point = haut('dcl', 'r1', 2, 1.5, { commands: [inter.id] });
+  const porte = (idPorte: string, x: number, z0: number) =>
+    ({ id: idPorte, type: 'door', a: { x, z: z0 }, b: { x, z: z0 + 0.8 }, height: 2.04, yCenter: 1.02 }) as WallSeg;
+  /** Une porte à l'ouest, l'autre à l'est (4,2 m) ou dans l'angle voisin. */
+  const loin = [porte('p1', 0, 0.2), porte('p2', 4, 1.5)];
+  const pres = [porte('p1', 0, 0.2), porte('p2', 0, 1.5)];
+  const dits = (openings: WallSeg[], fixtures: Fixture[], ceiling: CeilingFixture[], nom = 'Couloir') =>
+    constatsDuLogement({ walls: MURS, openings, rooms: deuxPieces(nom, 'Bureau') as never, fixtures, ceiling, objects: [] })
+      .filter((i) => /deux accès éloignés/.test(i.message));
+
+  it('deux portes éloignées, un seul interrupteur : une information', () => {
+    expect(dits(loin, [inter], [point])).toMatchObject([{ severity: 'info', roomId: 'r1' }]);
+  });
+
+  it('un va-et-vient, un détecteur, deux portes proches ou une chambre : rien', () => {
+    expect(dits(loin, [inter, app('va', 'n1', 3.6, 1.1)], [point])).toEqual([]);
+    expect(dits(loin, [inter], [point, haut('detecteur', 'r1', 1, 1.5)])).toEqual([]);
+    expect(dits(pres, [inter], [point])).toEqual([]);
+    expect(dits(loin, [inter], [point], 'Chambre')).toEqual([]);
+  });
+});

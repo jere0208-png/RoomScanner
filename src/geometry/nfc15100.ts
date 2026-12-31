@@ -40,7 +40,7 @@ import {
   facePoint,
   wallFace,
 } from './electrical';
-import { hauteurDeLaPiece, roomOf, roomParts, solDesMurs, wallQuadsOf, type Pt, type WallSeg } from './floorplan';
+import { hauteurDeLaPiece, pointOnSeg, roomOf, roomParts, solDesMurs, wallQuadsOf, type Pt, type WallSeg } from './floorplan';
 import {
   FIXTURES,
   postsOf,
@@ -1756,6 +1756,32 @@ export function checkElectrical(
         // D'un appui : posé à l'entrée et relié (peaufinage ÉLECTRICITÉ).
         fix: { type: 'poser', kind: 'inter', label: 'Poser l’interrupteur' },
       });
+    }
+    /*
+      UN COULOIR ENTRE DEUX PORTES ÉLOIGNÉES — une circulation s'allume depuis
+      chacun de ses accès. À plus de 4 m l'une de l'autre, aucun interrupteur
+      seul n'est à moins de 2 m des deux : on traverse dans le noir. Dit, sans
+      alerter : une commande peut aussi être hors du plan.
+    */
+    if (use === 'circulation' && commandes.length === 1 && !detecteur) {
+      const contour = room.outline ?? [];
+      const acces = (geometrie?.openings ?? [])
+        .filter((o) => (o.type === 'door' && !o.garage && !o.placard) || o.type === 'opening')
+        .map((o) => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }))
+        .filter((p) => contour.some((q, i) => pointOnSeg(p, q, contour[(i + 1) % contour.length]).dist < 0.25));
+      // Une commande posée de l'autre côté du mur, reliée à ce point, compte aussi.
+      const reliees = new Set(points.flatMap((p) => p.commands ?? []).concat(commandes[0].id));
+      if (reliees.size === 1 && acces.some((p) => acces.some((q) => Math.hypot(p.x - q.x, p.z - q.z) > 4))) {
+        out.push({
+          code: 'eclairage',
+          roomId: room.id,
+          severity: 'info',
+          message: `${label} : deux accès éloignés, une seule commande`,
+          regle:
+            'Une circulation s’allume depuis chaque accès. Posez un second interrupteur, en ' +
+            'va-et-vient, ou un détecteur de présence au plafond.',
+        });
+      }
     }
   }
 
