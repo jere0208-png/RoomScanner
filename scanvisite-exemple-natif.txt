@@ -1,0 +1,424 @@
+1798730014.8150 assemblage
+1798730017.8160 releve
+1798730018.0390 etat voile=pose
+1798730018.0400 etat vue=2d
+1798730018.0400 etat enFin=true
+1798730018.0400 etat explorant=false
+1798730018.0400 etat passage=null
+1798730018.0400 etat maquette=false
+1798730018.0400 etat choix=rien
+1798730018.0400 etat fiche=false
+1798730018.0450 js 232
+1798730018.2680 js 210
+1798730018.2700 vu voile=pose
+1798730018.2700 vu vue=2d
+1798730018.2700 vu enFin=true
+1798730018.2700 vu explorant=false
+1798730018.2700 vu passage=null
+1798730018.2700 vu maquette=false
+1798730018.2710 vu choix=rien
+1798730018.2710 vu fiche=false
+1798730018.5997 cibles
+1798730018.6004 cible 201 90 Votre plan est prêt
+1798730018.6005 cible 201 119 5 pièces · 48,00 m² · plafond à 2,50 m
+1798730018.6008 cible 193 341 Autour du meuble Tapis
+1798730018.6009 cible 79 301 Autour du meuble Réfrigérateur
+1798730018.6009 cible 109 301 Autour du meuble Rangement
+1798730018.6010 cible 139 301 Autour du meuble Plaque de cuisson
+1798730018.6010 cible 160 301 Autour du meuble Four
+1798730018.6011 cible 110 361 Autour du meuble Table
+1798730018.6011 cible 95 338 Autour du meuble Chaise
+1798730018.6011 cible 125 338 Autour du meuble Chaise
+1798730018.6012 cible 95 385 Autour du meuble Chaise
+1798730018.6012 cible 125 385 Autour du meuble Chaise
+1798730018.6013 cible 218 341 Autour du meuble Canapé
+1798730018.6013 cible 182 341 Autour du meuble Table
+1798730018.6013 cible 193 390 Autour du meuble Chaise
+1798730018.6014 cible 76 420 Autour du meuble Plante
+1798730018.6015 cible 302 351 Autour du meuble Lit
+1798730018.6015 cible 330 318 Autour du meuble Rangement
+1798730018.6015 cible 330 384 Autour du meuble Rangement
+1798730018.6016 cible 247 316 Autour du meuble Rangement
+1798730018.6016 cible 320 430 Autour du meuble Baignoire
+1798730018.6017 cible 273 423 Autour du meuble Évier
+1798730018.6017 cible 317 481 Autour du meuble WC
+1798730018.6018 cible 279 483 Autour du meuble Lave-linge
+1798730018.6018 cible 77 462 Autour du meuble Table
+1798730018.6018 cible 98 462 Autour du meuble Chaise
+1798730018.6019 cible 125 439 Autour du meuble Rangement
+1798730018.6019 cible 222 478 Autour du meuble Plante
+1798730018.6025 cible 56 652 2D
+1798730018.6026 cible 56 652 2D
+1798730018.6027 cible 100 652 3D
+1798730018.6027 cible 100 652 3D
+1798730018.6027 cible 201 739 Continuer avec ce plan
+1798730018.6028 cible 201 738 Continuer avec ce plan
+1798730018.6028 cible 201 805 Refaire le scan
+1798730018.6028 cible 201 804 Refaire le scan
+1798730018.6029 cibles finies
+1798730018.6031 principal 297
+1798730018.7522 cibles
+1798730018.7536 cible 201 90 Votre plan est prêt
+1798730018.7537 cible 201 119 5 pièces · 48,00 m² · plafond à 2,50 m
+1798730018.7541 cible 193 341 Autour du meuble Tapis
+1798730018.7543 cible 79 301 Autour du meuble Réfrigérateur
+1798730018.7544 cible 109 300 Autour du meuble Rangement
+1798730018.7545 cible 139 300 Autour du meuble Plaque de cuisson
+1798730018.7547 cible 160 300 Autour du meuble Four
+1798730018.7547 cible 110 361 Autour du meuble Table
+1798730018.7548 cible 95 337 Autour du meuble Chaise
+1798730018.7548 cible 125 337 Autour du meuble Chaise
+1798730018.7548 cible 95 385 Autour du meuble Chaise
+1798730018.7549 cible 125 385 Autour du meuble Chaise
+1798730018.7549 cible 218 341 Autour du meuble Canapé
+1798730018.7549 cible 182 341 Autour du meuble Table
+1798730018.7550 cible 193 390 Autour du meuble Chaise
+1798730018.7550 cible 76 420 Autour du meuble Plante
+1798730018.7550 cible 302 351 Autour du meuble Lit
+1798730018.7551 cible 330 318 Autour du meuble Rangement
+1798730018.7551 cible 330 384 Autour du meuble Rangement
+1798730018.7551 cible 247 316 Autour du meuble Rangement
+1798730018.7552 cible 321 430 Autour du meuble Baignoire
+1798730018.7552 cible 274 423 Autour du meuble Évier
+1798730018.7552 cible 317 481 Autour du meuble WC
+1798730018.7553 cible 279 483 Autour du meuble Lave-linge
+1798730018.7553 cible 76 462 Autour du meuble Table
+1798730018.7553 cible 98 462 Autour du meuble Chaise
+1798730018.7554 cible 125 439 Autour du meuble Rangement
+1798730018.7554 cible 222 478 Autour du meuble Plante
+1798730018.7568 cible 56 652 2D
+1798730018.7571 cible 56 652 2D
+1798730018.7572 cible 100 652 3D
+1798730018.7573 cible 100 652 3D
+1798730018.7574 cible 201 739 Continuer avec ce plan
+1798730018.7579 cible 201 739 Continuer avec ce plan
+1798730018.7580 cible 201 805 Refaire le scan
+1798730018.7582 cible 201 805 Refaire le scan
+1798730018.7582 cibles finies
+1798730018.7830 calcul buildScene 30
+1798730018.9240 calcul maillageDeLaMaquette 134
+1798730019.0850 calcul maillageDesMeubles 160
+1798730019.0950 js 352
+1798730019.0960 etat maquette=true
+1798730019.1190 vu maquette=true
+1798730019.2686 en fenetre
+1798730019.2688 principal 152
+1798730019.2739 cibles
+1798730019.2743 cible 201 90 Votre plan est prêt
+1798730019.2743 cible 201 119 5 pièces · 48,00 m² · plafond à 2,50 m
+1798730019.2746 cible 193 341 Autour du meuble Tapis
+1798730019.2747 cible 79 301 Autour du meuble Réfrigérateur
+1798730019.2747 cible 109 300 Autour du meuble Rangement
+1798730019.2748 cible 139 300 Autour du meuble Plaque de cuisson
+1798730019.2748 cible 160 300 Autour du meuble Four
+1798730019.2749 cible 110 361 Autour du meuble Table
+1798730019.2749 cible 95 338 Autour du meuble Chaise
+1798730019.2750 cible 125 338 Autour du meuble Chaise
+1798730019.2750 cible 95 385 Autour du meuble Chaise
+1798730019.2751 cible 125 385 Autour du meuble Chaise
+1798730019.2752 cible 218 341 Autour du meuble Canapé
+1798730019.2752 cible 182 341 Autour du meuble Table
+1798730019.2752 cible 193 390 Autour du meuble Chaise
+1798730019.2753 cible 76 420 Autour du meuble Plante
+1798730019.2754 cible 302 351 Autour du meuble Lit
+1798730019.2755 cible 330 318 Autour du meuble Rangement
+1798730019.2755 cible 330 384 Autour du meuble Rangement
+1798730019.2756 cible 247 316 Autour du meuble Rangement
+1798730019.2756 cible 320 430 Autour du meuble Baignoire
+1798730019.2756 cible 274 423 Autour du meuble Évier
+1798730019.2757 cible 317 481 Autour du meuble WC
+1798730019.2757 cible 279 483 Autour du meuble Lave-linge
+1798730019.2758 cible 76 462 Autour du meuble Table
+1798730019.2758 cible 98 462 Autour du meuble Chaise
+1798730019.2759 cible 125 439 Autour du meuble Rangement
+1798730019.2759 cible 222 478 Autour du meuble Plante
+1798730019.2765 cible 56 652 2D
+1798730019.2766 cible 56 652 2D
+1798730019.2766 cible 100 652 3D
+1798730019.2766 cible 100 652 3D
+1798730019.2766 cible 201 739 Continuer avec ce plan
+1798730019.2767 cible 201 739 Continuer avec ce plan
+1798730019.2767 cible 201 805 Refaire le scan
+1798730019.2767 cible 201 805 Refaire le scan
+1798730019.2767 cibles finies
+1798730019.2767 commandee maquette-mybpetcd-xqdsbq
+1798730019.3723 doigt pose 201 739
+1798730019.4270 principal 58
+1798730019.4389 doigt leve 201 739
+1798730019.4770 etat enFin=false
+1798730019.6130 js 135
+1798730019.6350 vu enFin=false
+1798730020.4731 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.5329 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.5550 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.5633 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.6080 js 51
+1798730020.6611 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.6717 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.6916 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.6962 cibles
+1798730020.6967 cible 201 437 Autour du meuble Tapis
+1798730020.6968 cible 201 437 Autour du meuble Réfrigérateur
+1798730020.6968 cible 201 437 Autour du meuble Rangement
+1798730020.6969 cible 201 437 Autour du meuble Plaque de cuisson
+1798730020.6969 cible 201 437 Autour du meuble Four
+1798730020.6969 cible 201 437 Autour du meuble Table
+1798730020.6970 cible 201 437 Autour du meuble Chaise
+1798730020.6970 cible 201 437 Autour du meuble Chaise
+1798730020.6970 cible 201 437 Autour du meuble Chaise
+1798730020.6971 cible 201 437 Autour du meuble Chaise
+1798730020.6971 cible 201 437 Autour du meuble Canapé
+1798730020.6972 cible 201 437 Autour du meuble Table
+1798730020.6972 cible 201 437 Autour du meuble Chaise
+1798730020.6972 cible 201 437 Autour du meuble Plante
+1798730020.6973 cible 201 437 Autour du meuble Lit
+1798730020.6973 cible 201 437 Autour du meuble Rangement
+1798730020.6974 cible 201 437 Autour du meuble Rangement
+1798730020.6974 cible 201 437 Autour du meuble Rangement
+1798730020.6975 cible 201 437 Autour du meuble Baignoire
+1798730020.6975 cible 201 437 Autour du meuble Évier
+1798730020.6976 cible 201 437 Autour du meuble WC
+1798730020.6976 cible 201 437 Autour du meuble Lave-linge
+1798730020.6976 cible 201 437 Autour du meuble Table
+1798730020.6977 cible 201 437 Autour du meuble Chaise
+1798730020.6978 cible 201 437 Autour du meuble Rangement
+1798730020.6979 cible 201 437 Autour du meuble Plante
+1798730020.6979 cible 201 437 Meuble Lit
+1798730020.6981 cible 201 437 Meuble Tapis
+1798730020.6981 cible 201 437 Meuble Canapé
+1798730020.6981 cible 201 437 Meuble Table
+1798730020.6981 cible 201 437 Meuble Table
+1798730020.6982 cible 201 437 Meuble Baignoire
+1798730020.6982 cible 201 437 Meuble Rangement
+1798730020.6987 cible 201 437 Meuble Table
+1798730020.6988 cible 201 437 Meuble Chaise
+1798730020.6989 cible 201 437 Meuble Rangement
+1798730020.6989 cible 201 437 Meuble Évier
+1798730020.6990 cible 201 437 Meuble Réfrigérateur
+1798730020.6991 cible 201 437 Meuble Plaque de cuisson
+1798730020.6992 cible 201 437 Meuble Four
+1798730020.6993 cible 201 437 Meuble Lave-linge
+1798730020.6993 cible 201 437 Meuble Chaise
+1798730020.6995 cible 201 437 Meuble WC
+1798730020.6995 cible 201 437 Meuble Rangement
+1798730020.6996 cible 201 437 Meuble Chaise
+1798730020.6996 cible 201 437 Meuble Chaise
+1798730020.6997 cible 201 437 Meuble Chaise
+1798730020.6997 cible 201 437 Meuble Chaise
+1798730020.6998 cible 201 437 Meuble Plante
+1798730020.6998 cible 201 437 Meuble Plante
+1798730020.6998 cible 201 437 Meuble Rangement
+1798730020.6999 cible 201 437 Meuble Rangement
+1798730020.7007 cible 58 804 Afficher
+1798730020.7008 cible 58 816 Afficher
+1798730020.7008 cible 127 804 Mesurer
+1798730020.7009 cible 127 816 Mesurer
+1798730020.7009 cible 197 804 Meubler
+1798730020.7010 cible 197 816 Meubler
+1798730020.7010 cible 266 804 Décorer
+1798730020.7010 cible 266 816 Décorer
+1798730020.7011 cible 42 743 2D
+1798730020.7011 cible 42 743 2D
+1798730020.7011 cible 85 743 3D
+1798730020.7012 cible 85 743 3D
+1798730020.7014 cible 336 743 Visiter
+1798730020.7015 cible 348 743 Visiter
+1798730020.7015 cible 350 804 Édition
+1798730020.7015 cible 350 816 Édition
+1798730020.7016 cible 182 88 T3 · 31/12, 5 pièces, 48,00 mètres carrés habitables, Modifié aujourd'hui à 15h13
+1798730020.7018 cible 125 80 T3 · 31/12
+1798730020.7019 cible 125 99 5 pièces · 48,00 m²
+1798730020.7020 cible 328 88 Exporter ou imprimer le plan
+1798730020.7020 cible 370 88 Options du plan
+1798730020.7020 cible 34 88 Retour
+1798730020.7021 cibles finies
+1798730020.7022 cibles
+1798730020.7030 cible 201 437 Autour du meuble Tapis
+1798730020.7031 cible 201 437 Autour du meuble Réfrigérateur
+1798730020.7031 cible 201 437 Autour du meuble Rangement
+1798730020.7032 cible 201 437 Autour du meuble Plaque de cuisson
+1798730020.7032 cible 201 437 Autour du meuble Four
+1798730020.7033 cible 201 437 Autour du meuble Table
+1798730020.7033 cible 201 437 Autour du meuble Chaise
+1798730020.7033 cible 201 437 Autour du meuble Chaise
+1798730020.7034 cible 201 437 Autour du meuble Chaise
+1798730020.7034 cible 201 437 Autour du meuble Chaise
+1798730020.7037 cible 201 437 Autour du meuble Canapé
+1798730020.7039 cible 201 437 Autour du meuble Table
+1798730020.7040 cible 201 437 Autour du meuble Chaise
+1798730020.7042 cible 201 437 Autour du meuble Plante
+1798730020.7043 cible 201 437 Autour du meuble Lit
+1798730020.7044 cible 201 437 Autour du meuble Rangement
+1798730020.7046 cible 201 437 Autour du meuble Rangement
+1798730020.7047 cible 201 437 Autour du meuble Rangement
+1798730020.7048 cible 201 437 Autour du meuble Baignoire
+1798730020.7049 cible 201 437 Autour du meuble Évier
+1798730020.7050 cible 201 437 Autour du meuble WC
+1798730020.7051 cible 201 437 Autour du meuble Lave-linge
+1798730020.7052 cible 201 437 Autour du meuble Table
+1798730020.7052 cible 201 437 Autour du meuble Chaise
+1798730020.7052 cible 201 437 Autour du meuble Rangement
+1798730020.7053 cible 201 437 Autour du meuble Plante
+1798730020.7053 cible 201 437 Meuble Lit
+1798730020.7053 cible 201 437 Meuble Tapis
+1798730020.7053 cible 201 437 Meuble Canapé
+1798730020.7053 cible 201 437 Meuble Table
+1798730020.7054 cible 201 437 Meuble Table
+1798730020.7054 cible 201 437 Meuble Baignoire
+1798730020.7054 cible 201 437 Meuble Rangement
+1798730020.7054 cible 201 437 Meuble Table
+1798730020.7054 cible 201 437 Meuble Chaise
+1798730020.7055 cible 201 437 Meuble Rangement
+1798730020.7055 cible 201 437 Meuble Évier
+1798730020.7055 cible 201 437 Meuble Réfrigérateur
+1798730020.7056 cible 201 437 Meuble Plaque de cuisson
+1798730020.7056 cible 201 437 Meuble Four
+1798730020.7056 cible 201 437 Meuble Lave-linge
+1798730020.7056 cible 201 437 Meuble Chaise
+1798730020.7057 cible 201 437 Meuble WC
+1798730020.7057 cible 201 437 Meuble Rangement
+1798730020.7058 cible 201 437 Meuble Chaise
+1798730020.7058 cible 201 437 Meuble Chaise
+1798730020.7058 cible 201 437 Meuble Chaise
+1798730020.7058 cible 201 437 Meuble Chaise
+1798730020.7058 cible 201 437 Meuble Plante
+1798730020.7059 cible 201 437 Meuble Plante
+1798730020.7059 cible 201 437 Meuble Rangement
+1798730020.7060 cible 201 437 Meuble Rangement
+1798730020.7070 cible 58 804 Afficher
+1798730020.7071 cible 58 816 Afficher
+1798730020.7072 cible 127 804 Mesurer
+1798730020.7072 cible 127 816 Mesurer
+1798730020.7073 cible 197 804 Meubler
+1798730020.7073 cible 197 816 Meubler
+1798730020.7073 cible 266 804 Décorer
+1798730020.7074 cible 266 816 Décorer
+1798730020.7075 cible 42 743 2D
+1798730020.7075 cible 42 743 2D
+1798730020.7075 cible 85 743 3D
+1798730020.7076 cible 85 743 3D
+1798730020.7076 cible 336 743 Visiter
+1798730020.7076 cible 348 743 Visiter
+1798730020.7076 cible 350 804 Édition
+1798730020.7077 cible 350 816 Édition
+1798730020.7077 cible 182 88 T3 · 31/12, 5 pièces, 48,00 mètres carrés habitables, Modifié aujourd'hui à 15h13
+1798730020.7078 cible 125 80 T3 · 31/12
+1798730020.7078 cible 125 99 5 pièces · 48,00 m²
+1798730020.7078 cible 328 88 Exporter ou imprimer le plan
+1798730020.7078 cible 370 88 Options du plan
+1798730020.7079 cible 34 88 Retour
+1798730020.7079 cibles finies
+1798730020.7079 accrochee maquette-mybpetcd-xqdsbq
+1798730020.7084 principal 1215
+1798730020.7194 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.7332 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.7397 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.7688 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.7827 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.8736 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.8798 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.9577 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.9586 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730020.9969 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730021.0065 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730021.0328 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730021.0425 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730021.0698 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730021.1063 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730021.1230 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730021.1458 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730021.1590 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730021.1527 doigt pose 348 743
+1798730021.2278 principal 519
+1798730021.2285 prete maquette-mybpetcd-xqdsbq
+1798730021.2194 doigt leve 348 743
+1798730021.2917 principal 63
+1798730021.3420 calcul buildScene 72
+1798730021.6720 calcul maillageDeLaVisite 329
+1798730021.7400 calcul maillageDesMeubles 60
+1798730021.8210 etat explorant=true
+1798730021.8380 js 646
+1798730021.8670 vu explorant=true
+1798730026.2115 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730026.2136 image 0.0010 maquette-mybpetcd-xqdsbq
+1798730026.3088 principal 4475
+1798730026.3224 en fenetre
+1798730026.3422 cibles
+1798730026.3435 cible 201 437 Marcher et regarder
+1798730026.3437 cible 70 126 Plan
+1798730026.3438 cible 336 90 Terminer la visite
+1798730026.3438 cible 336 90 Terminer
+1798730026.3439 cible 333 142 Aller dans : Séjour-cuisine
+1798730026.3440 cible 333 142 Séjour-cuisine
+1798730026.3440 cible 349 186 Aller dans : Chambre
+1798730026.3441 cible 349 186 Chambre
+1798730026.3441 cible 335 230 Aller dans : Salle de bains
+1798730026.3441 cible 335 230 Salle de bains
+1798730026.3441 cible 354 274 Aller dans : Pièce 4
+1798730026.3442 cible 354 274 Pièce 4
+1798730026.3442 cible 357 318 Aller dans : Entrée
+1798730026.3442 cible 357 318 Entrée
+1798730026.3442 cible 201 706 Pouce gauche : marcher · droit : regarder
+1798730026.3443 cible 201 784 Prendre une photo de la visite
+1798730026.3443 cibles finies
+1798730026.3443 cibles
+1798730026.3445 cible 201 437 Marcher et regarder
+1798730026.3445 cible 70 126 Plan
+1798730026.3446 cible 336 90 Terminer la visite
+1798730026.3447 cible 336 90 Terminer
+1798730026.3447 cible 333 142 Aller dans : Séjour-cuisine
+1798730026.3447 cible 333 142 Séjour-cuisine
+1798730026.3447 cible 349 186 Aller dans : Chambre
+1798730026.3448 cible 349 186 Chambre
+1798730026.3448 cible 335 230 Aller dans : Salle de bains
+1798730026.3448 cible 335 230 Salle de bains
+1798730026.3448 cible 354 274 Aller dans : Pièce 4
+1798730026.3449 cible 354 274 Pièce 4
+1798730026.3449 cible 357 318 Aller dans : Entrée
+1798730026.3449 cible 357 318 Entrée
+1798730026.3449 cible 201 706 Pouce gauche : marcher · droit : regarder
+1798730026.3450 cible 201 784 Prendre une photo de la visite
+1798730026.3450 cibles finies
+1798730026.3453 commandee visite-mybpesis-xi3sbz
+1798730026.5456 image 1.0000 visite-mybpesis-xi3sbz
+1798730026.5460 etat voile=leve
+1798730026.5660 vu voile=leve
+1798730026.5839 cibles
+1798730026.5841 cible 201 437 Marcher et regarder
+1798730026.5842 cible 70 126 Plan
+1798730026.5843 cible 336 90 Terminer la visite
+1798730026.5844 cible 336 90 Terminer
+1798730026.5844 cible 333 142 Aller dans : Séjour-cuisine
+1798730026.5844 cible 333 142 Séjour-cuisine
+1798730026.5845 cible 349 186 Aller dans : Chambre
+1798730026.5845 cible 349 186 Chambre
+1798730026.5845 cible 335 230 Aller dans : Salle de bains
+1798730026.5845 cible 335 230 Salle de bains
+1798730026.5846 cible 354 274 Aller dans : Pièce 4
+1798730026.5846 cible 354 274 Pièce 4
+1798730026.5846 cible 357 318 Aller dans : Entrée
+1798730026.5847 cible 357 318 Entrée
+1798730026.5847 cible 201 706 Pouce gauche : marcher · droit : regarder
+1798730026.5847 cible 201 784 Prendre une photo de la visite
+1798730026.5847 cibles finies
+1798730026.9508 hors fenetre
+1798730026.9999 principal 150
+1798730027.0350 cibles
+1798730027.0352 cible 201 437 Marcher et regarder
+1798730027.0353 cible 70 126 Plan
+1798730027.0354 cible 336 90 Terminer la visite
+1798730027.0354 cible 336 90 Terminer
+1798730027.0354 cible 333 142 Aller dans : Séjour-cuisine
+1798730027.0355 cible 333 142 Séjour-cuisine
+1798730027.0355 cible 349 186 Aller dans : Chambre
+1798730027.0356 cible 349 186 Chambre
+1798730027.0356 cible 335 230 Aller dans : Salle de bains
+1798730027.0356 cible 335 230 Salle de bains
+1798730027.0356 cible 354 274 Aller dans : Pièce 4
+1798730027.0357 cible 354 274 Pièce 4
+1798730027.0357 cible 357 318 Aller dans : Entrée
+1798730027.0357 cible 357 318 Entrée
+1798730027.0358 cible 201 706 Pouce gauche : marcher · droit : regarder
+1798730027.0358 cible 201 784 Prendre une photo de la visite
+1798730027.0358 cibles finies
+1798730027.4929 image 1.0000 visite-mybpesis-xi3sbz
