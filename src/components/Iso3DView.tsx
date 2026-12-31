@@ -2326,6 +2326,8 @@ export function Iso3DView({
       /** Sa teinte, sa force ; et son faisceau, quand elle en a un. */
       eclat?: Eclat;
       faisceau?: string;
+      /** Un ruban n'a pas d'ampoules : une lueur continue, et son trait allumé. */
+      ruban?: { trait: string; large: number };
     }[] = [];
     // Semis du sol : même code que le plan 2D, projeté sur le plan y = 0.
     // C'est ce fond pointillé qui distingue la surface au sol des murs.
@@ -2907,9 +2909,10 @@ export function Iso3DView({
       */
       if (cl.kind === 'led' && (cl.trace?.length ?? 0) >= 2) {
         const r = Math.max(HALO_MIN, Math.min(HALO_PART * radius3d * scale, HALO_LAMPE * scale)) * 0.55;
+        const trait = cl.trace!.map((t, k) => { const e = project({ x: t.x, y: source, z: t.z }); return `${k ? 'L' : 'M'}${e.sx.toFixed(1)} ${e.sy.toFixed(1)}`; }).join(' ') + (cl.ferme ? ' Z' : '');
         jalonsDuRuban(cl.trace!, cl.ferme).forEach((j, k) => {
           const qj = project({ x: j.x, y: source, z: j.z });
-          posLampes.push({ id: cl.id, cle: `${cl.id}-${k}`, cx: qj.sx, cy: qj.sy, r, genre: 'lumiere', eclat });
+          posLampes.push({ id: cl.id, cle: `${cl.id}-${k}`, cx: qj.sx, cy: qj.sy, r, genre: 'lumiere', eclat, ruban: { trait: k ? '' : trait, large: r * 0.14 } });
         });
         continue;
       }
@@ -3400,14 +3403,16 @@ export function Iso3DView({
                     fillOpacity={l.eclat?.force ?? 1}
                     opacity={scintille}
                   />
-                  <AnimatedCircle
+                  {l.ruban?.trait ? <Path testID={`ruban-${l.id}`} d={l.ruban.trait} fill="none" stroke={l.eclat?.coeur ?? '#FFF3CE'} strokeWidth={Math.max(2, l.ruban.large)} strokeLinejoin="round" /> : null}
+                  {/* Un cœur à chaque jalon du ruban se lisait comme une rangée de spots. */}
+                  {l.ruban ? null : <AnimatedCircle
                     cx={l.cx}
                     cy={l.cy}
                     r={l.r * 0.48}
                     fill={l.eclat?.coeur ?? '#FFF3CE'}
                     fillOpacity={l.eclat?.force ?? 1}
                     opacity={halo2}
-                  />
+                  />}
                   {/*
                     LE PLANCHER DE LA SOURCE SUIT AUSSI. À un point et demi
                     près, il valait trois : sur un halo divisé par deux, le
@@ -3416,13 +3421,13 @@ export function Iso3DView({
                     cercles qui se croisent ne se lisent plus comme une
                     lumière.
                   */}
-                  <Circle
+                  {l.ruban ? null : <Circle
                     cx={l.cx}
                     cy={l.cy}
                     r={Math.max(1.5, l.r * 0.17)}
                     fill="#FFFDF4"
                     opacity={0.95}
-                  />
+                  />}
                 </React.Fragment>
               ))}
             {/*

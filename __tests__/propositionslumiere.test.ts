@@ -305,6 +305,11 @@ describe('poser une proposition', () => {
     expect(remettreDAplomb(lirePieceAEclairer({ ...bouge, ...avecLaPose(bouge, pose) }, 'piece')!)).toBeNull();
   });
 
+  it('la phrase dit ce qui se pose et où, à qui n’y connaît rien', () => {
+    const mal = CAS.flatMap((c) => c.ps.map((p) => `${c.nom} : ${p.raison}`)).filter((t) => /avec (plan|salon|rangements|bureau|centre)|un suspension|, avec |undefined/.test(t));
+    expect(mal).toEqual([]);
+  });
+
   it('trois cents pièces au hasard, jugées par des règles écrites à part', () => {
     const fautes: string[] = [];
     let peu = 0;

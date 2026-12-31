@@ -306,6 +306,10 @@ function nommer(i: Idee, pris: Set<string>): string | null {
   if (cs.length === 1) essais.push(entier(cs[0]));
   else {
     if (surTable && cs.some((x) => x.c.famille === 'salon')) essais.push('suspensions repas et salon');
+    if (surTable && cs[1].c.famille === 'table') {
+      const reste = cs.slice(2).sort((x, y) => vu(y.c) - vu(x.c))[0];
+      essais.push(...(reste ? [`deux tables et ${reste.mot}`] : []), 'suspensions sur deux tables');
+    }
     if (surTable && cs[1].c.famille === 'ilot') essais.push('suspensions table et îlot');
     // Les deux couches qu'on voit le plus ; puis d'autres paires, si ce nom est pris.
     const paires = cs.flatMap((a, k) => cs.slice(k + 1).map((b) => ({ a, b, v: vu(a.c) + vu(b.c) }))).sort((x, y) => y.v - x.v);
@@ -323,12 +327,39 @@ function nommer(i: Idee, pris: Set<string>): string | null {
   return null;
 }
 
-/** Pourquoi ici : la raison de la première couche, puis tout ce qui l'accompagne. Rien n'est caché. */
+/** Ce qu'une couche ajoute, dit à qui n'a jamais choisi une lampe : combien, et où. */
+function enClair({ c, n }: { c: CoucheDeLumiere; n: number }): string {
+  const spots = n === 1 ? 'un spot' : `${enMots(n)} spots`;
+  const lampes = n === 1 ? 'une suspension' : `${enMots(n)} suspensions`;
+  switch (c.famille) {
+    case 'table': case 'ilot': return `${c.cle.endsWith('barre') ? 'une barre lumineuse' : lampes} au-dessus ${c.famille === 'ilot' ? 'de l’îlot' : /^T:[a-z]+2:/.test(c.cle) ? 'de l’autre table' : 'de la table'}`;
+    case 'bureau': return `${c.points.every((p) => p.kind === 'spot') ? spots : c.cle.endsWith('barre') ? 'une barre lumineuse' : lampes} au-dessus du bureau`;
+    case 'salon': return 'une suspension au salon';
+    case 'plan': return `${spots} sur le plan de travail`;
+    case 'rangement': return `${spots} devant ${c.nom.startsWith('bib') ? 'la bibliothèque' : 'les placards'}`;
+    case 'atelier': return `${spots} au-dessus ${c.cle.includes('linge') ? 'des machines' : 'de l’établi'}`;
+    case 'chevets': return n > 1 ? 'une lampe de chaque côté du lit' : 'une lampe près du lit';
+    case 'miroir': return c.cle === 'T:douche' ? 'un spot dans la douche' : c.cle.endsWith('cotes') ? 'une applique de chaque côté du miroir' : c.cle.endsWith('dessus') ? 'une réglette au-dessus du miroir' : `${spots} devant le miroir`;
+    case 'lecture': return 'une applique près du fauteuil';
+    case 'lavage': return `${spots} vers le mur`;
+    case 'corniche': return 'un ruban lumineux tout autour du plafond';
+    case 'rail': return 'un rail de spots au plafond';
+    case 'trait': return 'une ligne lumineuse au plafond';
+    case 'appliques': return n === 1 ? 'une applique au mur' : `${enMots(n)} appliques aux murs`;
+    case 'angles': return 'un spot dans chaque angle';
+    case 'pourtour': return `${spots} tout autour`;
+    case 'paires': return n === 2 ? 'deux spots côte à côte' : `${enMots(n / 2)} paires de spots`;
+    case 'centre': return `${n === 1 ? 'un' : enMots(n)} ${c.cle.startsWith('V:suspension') ? (n === 1 ? 'suspension' : 'suspensions') : n === 1 ? 'plafonnier' : 'plafonniers'}`.replace('un suspension', 'une suspension');
+    default: return n === 1 ? 'un spot au plafond' : `${spots} au plafond`;
+  }
+}
+
+/** Seule, une couche dit pourquoi elle est là ; à plusieurs, chacune dit ce qu'elle pose et où. Rien n'est caché. */
 function expliquer(i: Idee, j: Jugement): string {
-  const [tete, ...autres] = couchesDites(i);
-  const mots = autres.map(({ mot }) => mot);
-  const avec = mots.length ? `, avec ${mots.slice(0, -1).join(', ')}${mots.length > 1 ? ' et ' : ''}${mots[mots.length - 1]}` : '';
-  return `${Maj(tete.c.phrase)}${avec}.${j.douce && !i.couches.some((c) => c.genre === 'X') ? ' Lumière douce.' : ''}`;
+  const cs = couchesDites(i);
+  const mots = cs.map(enClair);
+  const dit = cs.length === 1 ? cs[0].c.phrase : `${mots.slice(0, -1).join(', ')} et ${mots[mots.length - 1]}`;
+  return `${Maj(dit)}.${j.douce && !i.couches.some((c) => c.genre === 'X') ? ' Lumière douce.' : ''}`;
 }
 
 /** Les mêmes places, d'autres luminaires : `k` est leur rang dans l'ordre du goût. */
@@ -377,7 +408,7 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
   const parGout = (a: (typeof triees)[number], b: (typeof triees)[number]) => b.t.partiel - a.t.partiel;
   let saines = triees.filter((x) => !x.t.grave).sort(parGout);
   // Une pièce difficile : plutôt une idée un peu sombre, dite comme telle, que les mains vides.
-  if (saines.length < 5) saines = [...saines, ...triees.filter((x) => x.t.faible).sort(parGout).slice(0, 8).map((x) => ({ ...x, t: { ...x.t, grave: null, douce: true, partiel: x.t.partiel - 10 } }))];
+  if (saines.length < 5) saines = [...saines, ...triees.filter((x) => x.t.faible && (saines.length < 3 || x.t.creux > 0.22)).sort(parGout).slice(0, 8).map((x) => ({ ...x, t: { ...x.t, grave: null, douce: true, partiel: x.t.partiel - 10 } }))];
   journal?.(`${triees.length} idées composées, ${saines.length} éclairent la pièce`);
   // Au jugement fin : les meilleures, et la meilleure de chaque sorte, pour ne pas n'avoir que des sœurs.
   const sorte = (i: Idee) => i.couches.map((c) => c.cle.split(':').slice(0, 2).join(':')).sort().join('|');
