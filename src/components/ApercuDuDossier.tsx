@@ -77,7 +77,8 @@ export function resumeDuDossier(sommaire: FeuilleDuDossier[]): string {
   // Le tableau de tirage, quand il a sa feuille, n'est pas un second plan.
   const tirages = sommaire.filter((f) => f.titre === 'Tirage des gaines').length;
   dire(n('gaines') - tirages, 'plan des gaines', 'plans des gaines');
-  dire(n('unifilaire'), 'schéma', 'schémas');
+  // Un schéma sur deux feuilles reste UN schéma.
+  dire(Math.min(1, n('unifilaire')), 'schéma', 'schémas');
   dire(n('existant'), 'tableau existant', 'tableaux existants');
   const dit = bouts.join(', ');
   return dit.charAt(0).toUpperCase() + dit.slice(1);
