@@ -2963,6 +2963,9 @@ export function ResultScreen() {
    */
   const poserAu = (item: CatalogItem, at: Pt, degage = false) => {
     const id = addObject(item, at.x, at.z, degage);
+    // Meubler, c'est modifier le plan : l'Édition ne tient plus au meuble touché, et la
+    // séance continue. La rangée d'outils le dit au doigt ; VoiceOver ne la touche pas.
+    ouvertAuToucher.current = null;
     const famille = familleDuMeuble({ modele: item.key, category: item.category });
     dernierMeuble.current = id;
     if (famille) {
