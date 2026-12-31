@@ -24,10 +24,15 @@ import { Iso3DView } from '../src/components/Iso3DView';
 import { LampeBar } from '../src/components/LampeBar';
 import { LAMPE, LampesLayer as CoucheDesLampes } from '../src/components/LampesLayer';
 import { LuminaireDuPlan } from '../src/components/LuminaireSheet';
+import { interrupteurAPoser, lirePieceAEclairer, poseDeLaProposition } from '../src/geometry/pieceAEclairer';
+import { estEquipe } from '../src/geometry/origineDesLampes';
+import { proposerEclairage } from '../src/geometry/propositionsLumiere';
 import { lampesDeLaPiece, lesAppliques, lesLampes } from '../src/geometry/lampes';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
+import { useAstuce } from '../src/ui/astuce';
+import { planDuBanc } from '../tools/eclairage/logements';
 import { aLEcran } from '../tools/epreuves/feuille';
 
 /** Sous `React.memo`, l'arbre porte le composant du dedans. */
@@ -218,5 +223,76 @@ describe('d’un mode à l’autre, rien ne se perd', () => {
     attendre();
     expect(electricite()).toEqual(avant);
     expect(t.root.findAllByType(LampesLayer)).toHaveLength(0);
+  });
+});
+
+describe('les lampes d’un particulier ne font pas de lui un électricien', () => {
+  /** Un logement sans rien d'électrique, sa chambre éclairée par une idée. */
+  const eclairerLaChambre = () => {
+    act(() => useScanStore.setState({ fixtures: [], ceiling: [] }));
+    const id = st().rooms.find((r) => r.name === 'Chambre')!.id;
+    monter('decorer');
+    toucher(decor(), 'Chambre');
+    toucher(decor(), 'Lampes');
+    attendre();
+    toucher(idees(), /^Mettre dans mon plan$/);
+    attendre();
+    expect(st().ceiling.length + st().fixtures.length).toBeGreaterThan(1);
+    expect(estEquipe(st())).toBe(false);
+    return id;
+  };
+
+  it('dupliquer la pièce', () => {
+    const id = eclairerLaChambre();
+    const avant = st().ceiling.length;
+    act(() => { st().duplicateRoom(id); });
+    expect(st().ceiling.length).toBe(avant * 2);
+    expect(estEquipe(st())).toBe(false);
+    expect(new Set([...st().ceiling, ...st().fixtures].map((x) => x.id)).size).toBe(st().ceiling.length + st().fixtures.length);
+  });
+
+  it('copier son équipement dans une autre pièce', () => {
+    const id = eclairerLaChambre();
+    let copies = 0;
+    act(() => { copies = st().copierEquipement(id, bureau()).copies; });
+    expect(copies).toBeGreaterThan(0);
+    expect(estEquipe(st())).toBe(false);
+  });
+
+  it('déplacer, centrer, changer de modèle', () => {
+    eclairerLaChambre();
+    const c = lesLampes(st().ceiling)[0];
+    act(() => { st().moveCeiling(c.id, { x: c.at.x + 0.1, z: c.at.z }); });
+    act(() => { st().reglerLuminaires({ [c.id]: { modele: 'dome', descente: 0.5 } }); });
+    expect(estEquipe(st())).toBe(false);
+  });
+});
+
+describe('aucune place à l’entrée pour l’interrupteur', () => {
+  // Le canapé remplit la pièce jusqu'à la porte.
+  const plan = () => planDuBanc({ nom: 'Banc', pieces: [] } as never, { nom: 'Pièce', forme: [2, 1.2], portes: [[0.6, 0, 1.43, 0]], fenetres: [[0, 0.1, 0, 1.1], [2, 0.1, 2, 1.1]], meubles: [['canape3', 1, 0.7, 180]] });
+
+  it('la pose le sait, et le dit en une phrase', () => {
+    const idee = proposerEclairage(lirePieceAEclairer(plan(), 'piece')!)[0];
+    const pose = poseDeLaProposition(plan(), 'piece', idee);
+    expect(pose.sansInterrupteur).toEqual(['piece']);
+    expect(interrupteurAPoser(pose, 'piece', plan().rooms)).toBe('Interrupteur à poser à l’extérieur de la pièce.');
+    expect(interrupteurAPoser({ ...pose, sansInterrupteur: ['a', 'b'] }, 'a', [])).toBe('Interrupteur à poser à l’extérieur de 2 pièces.');
+    expect(interrupteurAPoser({ ...pose, sansInterrupteur: undefined }, 'piece', [])).toBeNull();
+    monter();
+  });
+
+  it.each([[true, 'Éclairage posé. Interrupteur à poser à l’extérieur de la pièce.'], [false, 'Éclairage posé.']])('mode Électricité %s : « %s »', (elec, mot) => {
+    mode(elec);
+    monter();
+    act(() => useAstuce.setState({ courante: null, file: [] }));
+    act(() => t.root.findAllByType(DecorSheet)[0].props.onEclairer(bureau()));
+    attendre();
+    act(() => t.root.findByType(EclairageSheet).props.onPoser({ retirer: [], ceiling: [{ id: 'ecl-pl-1', kind: 'dcl', roomId: bureau(), at: { x: 0, z: 0 } }], fixtures: [], sansInterrupteur: [bureau()] }, bureau()));
+    attendre();
+    // Depuis « Décorer », cela se dit en sortant.
+    act(() => decor().props.onClose());
+    const dits = [useAstuce.getState().courante, ...useAstuce.getState().file].map((a) => a?.texte ?? '');
+    expect(dits.some((x) => mot.endsWith(x) && /Interrupteur/.test(x))).toBe(elec);
   });
 });

@@ -21,6 +21,7 @@ import {
 } from '../geometry/retouches';
 import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
+import { emporterLesPrises } from '../geometry/auto';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
@@ -63,6 +64,7 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import type { Luminaire } from '../geometry/luminaires';
+import { numeroDeCopie } from '../geometry/origineDesLampes';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
 import { sansCesLampes } from '../geometry/lampes';
 import type {
@@ -4813,6 +4815,8 @@ export interface ScanState {
     ceiling: CeilingFixture[],
     /** Points déjà posés à relier à une commande : voir `LienAuto`. */
     liens?: { ceilingId: string; commandeId: string }[],
+    /** Interrupteurs déjà posés qui deviennent des va-et-vient. */
+    enVaEtVient?: string[],
   ) => void;
   /**
    * POSE UNE PROPOSITION D'ÉCLAIRAGE : l'ancien éclairage de la pièce part, le
@@ -5074,8 +5078,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     sait pas qu'on l'essaie — c'est tout l'intérêt.
   */
   const get = (): ScanState => essaiABlanc?.etat ?? getVrai();
+  /** Les prises des appareils que le doigt tient loin de tout mur (`emporterLesPrises`). */
+  const prisesEnRoute = new Map<string, Fixture>();
   const set = ((partiel: Parameters<typeof setVrai>[0], ecraser?: boolean) => {
     const essai = essaiABlanc;
+    /*
+      UN APPAREIL DÉPLACÉ EMMÈNE SA PRISE — ici, à la porte de tous les gestes
+      qui bougent un meuble (doigt, flèche, rotation, rangement), et dans la même
+      écriture : un seul « Annuler » ramène les deux.
+    */
+    if (typeof partiel !== 'function' && partiel.objects && !partiel.fixtures && !partiel.walls) {
+      const st = get();
+      if (partiel.objects !== st.objects && st.fixtures.length > 0) {
+        const fixtures = emporterLesPrises(st, st.objects, partiel.objects, prisesEnRoute);
+        if (fixtures) partiel = { ...partiel, fixtures };
+      }
+    }
     if (essai) {
       const p = typeof partiel === 'function' ? partiel(essai.etat) : partiel;
       essai.etat = { ...essai.etat, ...p };
@@ -8035,7 +8053,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       const piece = pieceDesAppareils(st);
       const sources = st.fixtures.filter((f) => parMur.has(f.wallId) && (piece.get(f.id) ?? roomId) === roomId);
-      const idAppareil = new Map(sources.map((f, i) => [f.id, `fx-${cle}-${i}`]));
+      const idAppareil = new Map(sources.map((f, i) => [f.id, numeroDeCopie(f.id, `fx-${cle}-${i}`)]));
       const recable = (commands?: string[]) => {
         const neufs = (commands ?? []).map((c) => idAppareil.get(c)).filter((c): c is string => !!c);
         return neufs.length > 0 ? neufs : undefined;
@@ -8064,7 +8082,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         .filter((c) => c.roomId === roomId)
         .map((c, i) => ({
           ...avecSaTrace(c, (p) => ({ x: p.x + dx, z: p.z + dz })),
-          id: `pl-${cle}-${i}`,
+          id: numeroDeCopie(c.id, `pl-${cle}-${i}`),
           roomId: neufId,
           commands: recable(c.commands),
           row: ligneNeuve(c.row),
@@ -10758,7 +10776,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             .map((sd) => ({ w, side: sd, face: wallFace(w, quads.get(w.id), sd) })),
         );
       const cle = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const idAppareil = new Map(sources.map((f, i) => [f.id, `fx-${cle}-${i}`]));
+      const idAppareil = new Map(sources.map((f, i) => [f.id, numeroDeCopie(f.id, `fx-${cle}-${i}`)]));
       const recable = (commands?: string[]) => {
         const neufs = (commands ?? []).map((c) => idAppareil.get(c)).filter((c): c is string => !!c);
         return neufs.length > 0 ? neufs : undefined;
@@ -10880,7 +10898,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         bs && bc
           ? plafondSource.map((c, i) => ({
               ...avecSaTrace(c, (q) => ({ x: bc.x0 + ((q.x - bs.x0) / bs.w) * bc.w, z: bc.z0 + ((q.z - bs.z0) / bs.h) * bc.h })),
-              id: `pl-${cle}-${i}`,
+              id: numeroDeCopie(c.id, `pl-${cle}-${i}`),
               roomId: cibleId,
               commands: recablePose(c.commands),
               row: ligneNeuve(c.row),
@@ -14257,17 +14275,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
      * Un seul pas d'historique : c'est UN geste pour l'électricien, même s'il
      * ajoute quinze appareils. Devoir annuler quinze fois serait une punition.
      */
-    poserDAuto: (fixtures, ceiling, liens = []) => {
+    poserDAuto: (fixtures, ceiling, liens = [], enVaEtVient = []) => {
       if (fixtures.length === 0 && ceiling.length === 0 && liens.length === 0) return;
       pushHistory('normesAuto');
       const st = get();
       // Les points déjà posés qu'on relie, dans le même « Annuler » (peaufinage ÉLECTRICITÉ).
-      const relier = (c: CeilingFixture) => {
+      const relier = <T extends CeilingFixture | Fixture>(c: T): T => {
         const l = liens.filter((x) => x.ceilingId === c.id).map((x) => x.commandeId);
         return l.length > 0 ? { ...c, commands: [...new Set([...(c.commands ?? []), ...l])] } : c;
       };
       set({
-        fixtures: [...st.fixtures, ...fixtures],
+        fixtures: [...st.fixtures.map((f) => (enVaEtVient.includes(f.id) ? { ...f, kind: 'va' as const } : f)), ...fixtures].map(relier),
         ceiling: [...st.ceiling, ...ceiling].map(relier),
         dirty: true,
       });

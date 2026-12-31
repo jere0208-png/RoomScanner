@@ -142,7 +142,7 @@ export function EclairageSheet({
   /** Grand texte : une carte par rang, et sa raison dedans ; le pied laisse sa place au choix. */
   const gros = fontScale > 1.3;
   const carte = gros ? large : (large - ECART) / 2;
-  const hautDeLaVue = Math.round(Math.min(290, height * (gros ? 0.24 : height < 700 ? 0.27 : 0.31)));
+  const hautDeLaVue = Math.round(Math.min(290, height * (gros ? 0.24 : height < 700 ? 0.22 : 0.31)));
   const choisir = (cle: string) => {
     if (cle === prise?.id) return;
     haptic('leger');
@@ -263,8 +263,12 @@ export function EclairageSheet({
 
           <View style={s.filet} />
           <View style={s.pied}>
-            {gros ? null : <Text style={s.raison}>{prise.raison}</Text>}
-            {remplace ? <Text style={s.remplace}>{remplace}</Text> : null}
+            {!gros || remplace ? (
+              <Text style={s.raison}>
+                {gros ? null : prise.raison}
+                {remplace ? <Text style={s.remplace}>{gros ? remplace : ` ${remplace}`}</Text> : null}
+              </Text>
+            ) : null}
             <Bouton label="Mettre dans mon plan" onPress={poser} />
           </View>
         </>
@@ -312,7 +316,7 @@ const getStyles = themedStyles((c: Palette) =>
     filet: { height: StyleSheet.hairlineWidth, marginHorizontal: -BORD, backgroundColor: c.lineStrong, flexShrink: 0 },
     pied: { flexShrink: 0, paddingTop: 10, paddingBottom: 30, gap: 10 },
     raisonDeCarte: { paddingHorizontal: 10, marginTop: 4 },
-    remplace: { color: c.ink, fontSize: 14, lineHeight: 19, fontWeight: '700' },
+    remplace: { color: c.ink, fontWeight: '700' },
     raison: { color: c.inkSoft, fontSize: 14, lineHeight: 19 },
   }),
 );

@@ -30,6 +30,7 @@ import {
   type Fixture,
   type SymbolStroke,
 } from '../geometry/electrical';
+import { pointInPolygon } from '../geometry/appearance';
 import { linkCurve } from '../geometry/ceiling';
 import type { Pt, WallSeg } from '../geometry/floorplan';
 import { markColor } from '../geometry/schema';
@@ -351,6 +352,17 @@ export function FixtureLayer({
          */
         const posesTag: { x: number; y: number; w: number; h: number }[] =
           [];
+        /*
+          NI SUR UN MUR : contre une cloison, le premier coin libre tombait
+          dedans, et « INT » s'écrivait en rouge sur le noir.
+        */
+        const noirs = [...quads.values()].flatMap((q) =>
+          q ? [[q.a1, q.b1, q.b2, q.a2].map((s) => { const e = mapping.toPx(s); return { x: e.x, z: e.y }; })] : [],
+        );
+        const surUnMur = (b: { x: number; y: number; w: number; h: number }) =>
+          [0, 0.25, 0.5, 0.75, 1].some((i) =>
+            [0, 0.5, 1].some((j) => noirs.some((n) => pointInPolygon({ x: b.x + b.w * i, z: b.y + b.h * j }, n))),
+          );
         const placeTag = (
           cx: number,
           cy: number,
@@ -366,7 +378,7 @@ export function FixtureLayer({
           ];
           for (const [dx, dy] of coins) {
             const b = { x: cx + dx, y: cy + dy - h2, w: w2, h: h2 };
-            const libre = posesTag.every(
+            const libre = !surUnMur(b) && posesTag.every(
               (o) =>
                 b.x > o.x + o.w + 1 ||
                 o.x > b.x + b.w + 1 ||
