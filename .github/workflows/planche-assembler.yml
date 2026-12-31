@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { path: captures, ref: captures-realisme-iphone }
+        with: { path: captures, ref: 'captures-realisme-planche-iphone' }
       - run: |
           npm i --no-save --ignore-scripts --prefix /tmp/pw playwright@1.56.1 && (cd /tmp/pw && npx playwright install --with-deps chromium)
           node tools/planche/assembler/assembler.js captures sortie /tmp/pw/node_modules/playwright

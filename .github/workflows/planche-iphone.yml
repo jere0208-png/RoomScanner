@@ -2,11 +2,12 @@
 name: Planche du réalisme (iPhone simulé)
 on:
   push:
-    branches: ["essai/realisme-planche"]
+    branches: ["essai/realisme-planche", "essai/realisme-lampes"]
     paths: ["tools/planche/iphone/**", ".github/workflows/planche-iphone.yml"]
-concurrency: { group: planche-iphone, cancel-in-progress: true }
+concurrency: { group: 'planche-iphone-${{ github.ref_name }}', cancel-in-progress: true }
 permissions: { contents: write }
 env:
+  AVANT: 6b0196785d932605b8dfeaa968ab24f3d31079ae
   MAESTRO_VERSION: 2.10.0
   MAESTRO_CLI_NO_ANALYTICS: 1
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
@@ -44,9 +45,9 @@ jobs:
 
       - name: Préparer les vues
         run: |
-          git fetch -q --depth=1 origin 761a154c7c6c5df3cf1332337fa27ef4e5e0dd1d
-          mkdir avant && git archive 761a154c7c6c5df3cf1332337fa27ef4e5e0dd1d src | tar -x -C avant
-          git diff --stat 761a154c7c6c5df3cf1332337fa27ef4e5e0dd1d HEAD -- modules ios package.json
+          git fetch -q --depth=1 origin $AVANT
+          mkdir avant && git archive $AVANT src | tar -x -C avant
+          git diff --stat $AVANT HEAD -- modules ios package.json
           for d in . avant; do node tools/planche/banc/preparer.js $d; node tools/planche/iphone/preparer.js $d; done
 
       - name: Compiler pour le simulateur (Release, sans signature)
@@ -150,4 +151,4 @@ jobs:
           mkdir -p sortie/journal; find debug -name '*.log' -size -400k -exec cp {} sortie/journal/ \; || true
           cd sortie && git init -q -b p && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git add -A && git commit -q -m "Planche du réalisme (iPhone simulé) ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" p:captures-realisme-iphone
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" p:captures-${GITHUB_REF_NAME#essai/}-iphone

@@ -1,7 +1,7 @@
 // Les vues de l'iPhone simulé, avant et après : node assembler.js <captures> <sortie> <playwright>
 const fs = require('fs'); const path = require('path'); const [cap, so, pw] = process.argv.slice(2); const { chromium } = require(path.resolve(pw)); const VUES = require('../banc/vues.json');
 // Le détail à regarder : son milieu (part de l'écran) et sa largeur.
-const PRES = { baignoire: [0.5, 0.5, 0.75], 'cuisine-pres': [0.62, 0.62, 0.7], chaise: [0.5, 0.52, 0.5], 'chaise-dos': [0.45, 0.52, 0.55], 'fauteuil-bureau': [0.5, 0.53, 0.55], fenetre: [0.62, 0.45, 0.5], lit: [0.55, 0.47, 0.6], 'lit-bord': [0.35, 0.8, 0.6], 'porte-fenetre': [0.5, 0.45, 0.45] };
+const PRES = { armoire: [0.45, 0.5, 0.6], frigo: [0.45, 0.45, 0.6], 'lave-linge': [0.5, 0.55, 0.6], baignoire: [0.5, 0.5, 0.75], 'cuisine-pres': [0.62, 0.62, 0.7], chaise: [0.5, 0.52, 0.5], 'chaise-dos': [0.45, 0.52, 0.55], 'fauteuil-bureau': [0.5, 0.53, 0.55], fenetre: [0.62, 0.45, 0.5], lit: [0.55, 0.47, 0.6], 'lit-bord': [0.35, 0.8, 0.6], 'porte-fenetre': [0.5, 0.45, 0.45] };
 const src = (q, n) => { const f = path.join(cap, q, n + '.png'); return fs.existsSync(f) ? `data:image/png;base64,${fs.readFileSync(f).toString('base64')}` : ''; };
 const css = `<style>body{margin:0;padding:28px;background:#f4f1ec;font:600 24px sans-serif;color:#2b2926;width:max-content}h1{font-size:30px;margin:0 0 16px}.r{display:flex;gap:22px;margin-bottom:22px}figure{margin:0}figcaption{padding:0 0 8px}img{display:block;border-radius:30px}.z{overflow:hidden;border-radius:22px;position:relative}.z img{border-radius:0;position:absolute}</style>`;
 (async () => { const n = await chromium.launch(); const p = await n.newPage({ viewport: { width: 1200, height: 1400 } }); fs.mkdirSync(so, { recursive: true });
@@ -10,6 +10,6 @@ const css = `<style>body{margin:0;padding:28px;background:#f4f1ec;font:600 24px 
   const zoom = (q, k) => { const [x, y, l] = PRES[k]; const f = 1 / l, w = L * f, h = H * f, hz = 460; return `<div class=z style="width:${L}px;height:${hz}px"><img src="${src(q, k)}" style="width:${w}px;left:${Math.min(0, Math.max(L - w, L / 2 - x * w))}px;top:${Math.min(0, Math.max(hz - h, hz / 2 - y * h))}px"></div>`; };
   for (const [k, v] of Object.entries({ ...VUES, maquette: { titre: 'Vue 3D' }, entree: { titre: 'Entrée de la visite' }, vignettes: { titre: 'Meubler' } })) { if (!src('avant', k) || !src('apres', k)) { console.log('manque', k); continue; }
     await rendre('iphone-' + k, `<h1>${v.titre}</h1><div class=r>${[['avant', 'Avant'], ['apres', 'Après']].map(([q, t]) => `<figure><figcaption>${t}</figcaption><img src="${src(q, k)}" width=${L}></figure>`).join('')}</div>${PRES[k] ? `<div class=r>${zoom('avant', k)}${zoom('apres', k)}</div>` : ''}`); }
-  const cinq = ['baignoire', 'cuisine-pres', 'chaise-dos', 'fauteuil-bureau', 'fenetre'];
+  const cinq = ['cuisine-pres', 'porte-fenetre', 'frigo', 'armoire', 'lave-linge', 'sdb', 'salon'];
   await rendre('iphone-ensemble', [['avant', 'Avant'], ['apres', 'Après']].map(([q, t]) => `<h1>${t}</h1><div class=r>${cinq.map((k) => `<img src="${src(q, k)}" width=330>`).join('')}</div>`).join(''));
   await n.close(); })().catch((e) => { console.error(e); process.exit(1); });
