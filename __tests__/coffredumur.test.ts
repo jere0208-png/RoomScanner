@@ -103,13 +103,15 @@ describe('le mur de la fenêtre, arrêté sous le coffre', () => {
   });
 
   it('retrouvé par sa place quand RoomPlan a renommé le mur, et vu dans l’autre sens', () => {
-    const { s, dessus } = filme(3, 'debordant');
-    const L = s.mur.L;
-    const { coffres } = scanner(sonCas({ L, H: s.mur.H, arret: s.arret, dessus: { ...dessus, id: 'autre' } }));
+    // Le mur au plan court d'ouest en est ; la lecture, d'est en ouest, la pièce à sa droite.
+    const lu = { mur: 'autre', longueur: 3.6, cote: -1, place: [1.8, 0, -1, 0], etat: 'coffre' as const, plafond: 0.32, coffre: { de: 0.4, a: 2.6, avance: 0.25, bas: 0 } };
+    const { coffres } = scanner({ ...sonCas(), hautsDesMurs: [lu] });
     expect(coffres).toHaveLength(1);
-    const xs = empriseDuCaisson(coffres[0]).map((p) => p.x);
-    expect(Math.abs(Math.min(...xs) - s.vrai!.de)).toBeLessThan(0.2);
-    expect(Math.abs(Math.max(...xs) - s.vrai!.a)).toBeLessThan(0.12);
+    const [xs, zs] = [empriseDuCaisson(coffres[0]).map((p) => p.x), empriseDuCaisson(coffres[0]).map((p) => p.z)];
+    expect(Math.min(...xs)).toBeCloseTo(1, 1);
+    expect(Math.max(...xs)).toBeCloseTo(3.2, 1);
+    expect(Math.min(...zs)).toBeGreaterThan(-0.05);
+    expect(Math.max(...zs)).toBeGreaterThan(0.2);
   });
 
   it('des rideaux jusqu’au plafond, sans coffre : le mur monte, rien ne se pose', () => {
