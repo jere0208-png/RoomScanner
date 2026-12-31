@@ -437,6 +437,20 @@ L'étiquette d'abord ; le tracé sur l'image de la caméra, une fois la fluidit�
 
 Les 4, 5 et 7 ne se négocient pas. Tant que 1, 11 et 12 ne sont pas mesurés sur iPhone, personne ne dit au patron « le LiDAR voit les coffres ».
 
+## LES MURS DE PIERRE : UN REFEND EST UN SEUL MUR (31/12/2026)
+Deux faces se réunissaient jusqu'à 45 cm ; au-delà, c'est la profondeur d'un placard. À 50 cm, un refend restait donc deux murs, et la porte percée dedans ne donnait que sur une pièce. À 45 cm juste, une face se réunissait et pas l'autre : une pièce disparaissait.
+
+CE QUI TRANCHE (`geometry/refends`) : ON A MARCHÉ D'UNE PIÈCE À L'AUTRE, donc elles communiquent. Une porte prise entre deux faces de 40 à 65 cm, qui réunit deux parties du logement que rien d'autre ne réunit, traverse un mur. On décide pour toute la ligne du refend. LE FILET : chaque pièce du plan d'avant doit s'y retrouver, à 3 % de sa surface, et aucune ne s'ajoute sous 2 m². Sinon, rien ne change.
+
+Banc du contre-expert (`jugelogis`), six qualités de relevé, 18 480 logements de graines neuves : 16 523 sains, dont **2 abîmés** (une surface fausse de 4 à 5 %) ; **127 guéris**. Portes qui ne disaient qu'une de leurs deux pièces : 2 301 → 531. Pièces inventées : 41 → 41. Ses autres bancs : aucune pièce perdue, inventée ou faussée de plus.
+
+L'essai précédent (`tour/refend-epais`, refusé) ajoutait un trait face par face : 69 sains abîmés pour 36 guéris. Il n'en reste rien ici.
+
+LA LIMITE : un placard fermé à un battant, entre deux chambres, dans un relevé qui a manqué l'autre porte de la chambre. Il passe pour un mur (291 fois sur 300) : les pièces et leurs surfaces sont justes, le vide est dessiné plein, et sa porte se dit un passage. À façade large, il reste un placard.
+
+## Défauts connus, à prendre ensuite (contre-expertise du 31/12/2026)
+Le conduit au croisement de quatre pièces ; les murs qui ne sont pas parallèles ; le poteau isolé près d'un mur ; les cheminées dos à dos sur un refend.
+
 ## Les trois suivantes
 1. Lire la réponse du relevé du patron, et choisir la matière.
 2. Le coffre de volet, de bout en bout, avec un lecteur neuf qui voit les plis d'une cantonnière et les joues d'un coffre.
