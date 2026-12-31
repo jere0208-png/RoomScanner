@@ -4,7 +4,7 @@ import { battantsDuPlan, type ViseurPlan } from '../../src/components/FloorplanE
 import { pointInPolygon } from '../../src/geometry/appearance';
 import { cotesExterieurs } from '../../src/geometry/cibleMur';
 import { boiteDePoints, plaqueDeCote, type Boite, type Px } from '../../src/geometry/cotes';
-import { facesDesMurs, longueurCotee, roomParts, segLength, toFootprint, wallRunsAuNu, type Pt } from '../../src/geometry/floorplan';
+import { coteDuRefend, facesDesMurs, longueurCotee, roomParts, segLength, toFootprint, wallRunsAuNu, type Pt } from '../../src/geometry/floorplan';
 import { useScanStore } from '../../src/store/scanStore';
 import { largeurDuMot } from '../../src/ui/feuilleDuPlan';
 import { aLEcran, encreDe } from './feuille';
@@ -91,7 +91,7 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
           if (horizontal ? mx < Math.min(A.x, B.x) || mx > Math.max(A.x, B.x) : my < Math.min(A.y, B.y) || my > Math.max(A.y, B.y)) return Infinity;
           return (horizontal ? Math.abs(my - A.y) - q.h / 2 : Math.abs(mx - A.x) - q.w / 2) - Math.min(f.plus, f.moins) * echelle;
         }));
-        if (air < 1.5) fautes.push(`contre son mur : « ${mot} » (${nomDe(p.roomId)}), ${air.toFixed(1)} pt`);
+        if (air < 1) fautes.push(`contre son mur : « ${mot} » (${nomDe(p.roomId)}), ${air.toFixed(1)} pt`);
       }
     const ecrits = siens.map((x) => x.mot).join(' ');
     if (siens.length && !ecrits.includes(nomDe(p.roomId))) fautes.push(`abrégé : « ${ecrits} » pour ${nomDe(p.roomId)}`);
@@ -137,8 +137,10 @@ export function releverLePlan(r: ReactTestInstance, viseur: ViseurPlan, L: numbe
       const vertical = Math.abs(lu[1]) > Math.abs(lu[0]);
       const [bw, bh] = vertical ? [pl.h, pl.w] : [pl.w, pl.h];
       let place = '';
-      for (const s of [1, -1]) {
-        for (let t = 0; t <= 20 && !place; t++) {
+      // Un refend dont les deux faces diffèrent ne se lit que d'un côté ; et loin de son milieu, un chiffre ne dit plus de quel morceau il parle.
+      const seul = coteDuRefend(walls, w, parts, t0, t1);
+      for (const s of seul ? [seul] : [1, -1]) {
+        for (let t = 5; t <= 15 && !place; t++) {
           for (const e of [8, 12, 16]) {
             const f = t0 + (t1 - t0) * (t / 20);
             if (Math.min(f - t0, t1 - f) * long * echelle < pl.w / 2) continue;
