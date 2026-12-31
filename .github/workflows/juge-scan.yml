@@ -49,7 +49,7 @@ jobs:
         with: { name: 's-${{ matrix.v }}', path: '${{ runner.temp }}/s' }
   bilan:
     needs: plans
-    if: always() && !contains(github.event.head_commit.message, '[suites]') && !contains(github.event.head_commit.message, '[logis]') && !contains(github.event.head_commit.message, '[duel]') && !contains(github.event.head_commit.message, '[banc]') && !contains(github.event.head_commit.message, '[chaine]') && !contains(github.event.head_commit.message, '[logements]') && !contains(github.event.head_commit.message, '[inventaire]')
+    if: always() && !contains(github.event.head_commit.message, '[suites]') && !contains(github.event.head_commit.message, '[logis]') && !contains(github.event.head_commit.message, '[duel]') && !contains(github.event.head_commit.message, '[banc]') && !contains(github.event.head_commit.message, '[chaine]') && !contains(github.event.head_commit.message, '[logements]') && !contains(github.event.head_commit.message, '[inventaire]') && !contains(github.event.head_commit.message, '[coffre]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -328,3 +328,39 @@ jobs:
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add resultats && git commit -m 'Essai : inventaire' && git push origin HEAD:essai/juge-scan
         env: { GH_TOKEN: '${{ github.token }}' }
+  coffre:
+    if: contains(github.event.head_commit.message, '[coffre]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        cond: ['bon scan,passage rapide', 'peu de lumière', 'flou']
+        cas: ['coffreRideaux,retombee,enL', 'enU,miMur', 'meubleDessous,petitePiece,rien', 'hautsDeCuisineMurAMur,hautsDeCuisine,dressingMurAMur', 'etagerePleine,poutreParallele,poutreEnTravers', 'fauxPlafondLarge,rampant,armoireVoisine', 'bandeau,rideauxAuPlafond,climatiseur']
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: |
+          # La tête jugée : `tools/juge/coffre`. Son inventaire à elle, s'il y est ; sinon celui du banc.
+          git worktree add ../v $(cat tools/juge/coffre); cp tools/juge/jugecoffre.test.ts ../v/__tests__/
+          [ -f ../v/tools/epreuves/inventaire.ts ] || git show 519fcd4:tools/epreuves/inventaire.ts > ../v/tools/epreuves/inventaire.ts
+          sed -i "s/^  'haut jamais visé': { viseHaut: 1.5 },/&\n  'flou': { flou: 2 },/" ../v/tools/epreuves/inventaire.ts
+          cd ../v && npm ci --no-audit --no-fund
+      - run: cd ../v && CAS='${{ matrix.cas }}' COND='${{ matrix.cond }}' N=20 G=710000 SORTIE="$RUNNER_TEMP/t.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'c-${{ strategy.job-index }}', path: '${{ runner.temp }}/t.txt' }
+  rendreCoffre:
+    needs: coffre
+    if: always() && contains(github.event.head_commit.message, '[coffre]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: a }
+      - run: |
+          mkdir -p resultats; cat a/c-*/t.txt | sort > resultats/coffre.txt
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add resultats && git commit -m 'Essai : coffre' && git pull -q --rebase origin essai/juge-scan && git push origin HEAD:essai/juge-scan
