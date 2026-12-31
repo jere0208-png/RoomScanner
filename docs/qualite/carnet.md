@@ -8,7 +8,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - L'app doit être simple à utiliser et à comprendre, pas surchargée, aider l'utilisateur dans sa logique et s'adapter à lui intelligemment (28/12/2026).
 - Amélioration continue : reprendre là où le crédit a coupé, et enchaîner les tours complets (28/12/2026).
 - Alléger l'app et la rendre plus ludique (29/12/2026) : supprimer le DEVIS (écran, magasin, gammes, prix, pastille, PDF) et la pose d'appareils électriques PENDANT le scan. La liste du matériel, la liste d'achats et le mode électricité restent.
-- Finir en douceur (29/12/2026) : ne jamais se laisser couper par la limite d'utilisation. Aucun outil ne donne le pourcentage : donc sauvegarder sur `tour/en-cours` après chaque étape, petits lots, deux agents à la fois au plus, et ne rien lancer de long en fin de crédit.
+- Ne jamais se mettre en pause (31/12/2026, remplace « finir en douceur ») : pousser sa branche à chaque étape pour que rien ne se perde si la session est coupée.
 - Priorité : scan, plan 2D, maquette 3D.
 - Réglages à ne pas toucher : voir `docs/reprise-contexte.md`.
 - Équipe intransigeante (30/12/2026) : un superviseur par domaine, un agent qui veille à l'équipe, chaque page et chaque fenêtre épurée, une trame de design commune (`trame-design.md`).
@@ -17,6 +17,13 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - Le veinage discret du bois sur les meubles RESTE (30/12/2026) : il remplace la consigne « enlève les textures sur les meubles » pour le bois seulement ; les tissus restent sans trame. Ne plus reposer la question.
 
 ## Tour en cours
+
+### Où reprendre (31/12/2026, 15 h 15 UTC, limite d'utilisation proche)
+- **Réunion : `tour8/ensemble`**, vérification 52986746640 (f400a1b). Verte : donner le lien au patron. Dernière version envoyée : 52979294350 (d9ffe94). Publiée sur main : 6317dcd.
+- **Avant main** : suite verte et les cinq superviseurs d'accord sur la réunion. La fluidité mesure la pose d'un meuble sur trente chambres (+10 % à confirmer).
+- **À finir puis réunir** : `tour8/eclairage-modeles` (luminaires, visite allumée d'office), `tour8/eclairage` (propositions par pièce : comprendre, engendrer, juger, varier ; contre-expert ensuite), `tour8/placement-elec` (doubles et triples, toutes les pièces ; prise du réfrigérateur : question posée au patron), `tour8/pret-apres-scan` (préchargement), `tour8/pages` (chaque page devant des yeux neufs), `tour8/realisme-2`, `tour8/exports-3`, `tour8/acces`, `tour/scan-suite` (attend le juge ; vérifier que `floorplan.ts.orig` est parti), `tour/refend-epais`, `tour/scan-suite-2`.
+- **`tour8/plan-net` est réunie** ; deux passages sur l'iPhone simulé restent à lire (`essai/plan-net-captures`).
+- Ne jamais réunir : `essai/*`, `captures-*`, `*-temoin*`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
 
 Tour 3 ouvert le 29/12/2026, deux testeurs à la fois. Vague 1 : novice et plan 2D, sur la nouvelle page du plan (images dans `scratchpad/tour3/`). Ensuite, par deux : scan et 3D ; électricien et simplicité ; finitions et documents ; robustesse et concurrence. Rien à corriger avant contradiction ; un changement visible passe devant `designer`.
 
@@ -459,6 +466,13 @@ Le blanc des menuiseries, 31/12 (`tour7/menuiseries`). Façade blanche chez le p
 Et l'ombre de l'angle du sol montait jusqu'au plafond : un panneau n'avait de sommets qu'à ses deux bouts. Un rang à 30 cm de chacun ; la leçon vaut pour toute grande surface plane posée en « meuble ».
 Le Swift fait les mêmes sommes, à la lecture ; aucune capture de l'iPhone ne le prouve encore : `clair-60-visite` est prise avant que la 3D ne s'affiche. À corriger dans les captures.
 La pièce derrière la double porte s'appelle « Dressing ». Placard à portes battantes : « Coulisse » dans la barre. Une ouverture choisie restait bleue après « Terminer ».
+
+Réalisme de la 3D, 31/12 (`tour8/realisme`). Écrit sans rien exécuter, puis compté et rendu chez GitHub (branche d'essai `essai/realisme-planche`, jamais fusionnée).
+Vignettes : la lumière tournait le dos aux façades (58 % de leur teinte, 86 maintenant) ; en thème sombre seulement, les noirs remontent. Points gris près des fenêtres : une arête longue du trumeau contre trois courtes à côté ; le trumeau se coud aux coins des baies, 8 triangles par fenêtre, 4 par porte. Baignoire et lavabo d'une seule peau ; baignoire îlot sans carreaux au mur.
+Triangles, vérifiés par le programme sur l'ancien et le nouveau code : baignoire 370 → 344, lavabo 534 → 502, meuble bas de 1,20 m 468 → 334, évier 896 → 618, armoire 312 → 222, chaise 394 → 294 (chaque pied avant était posé deux fois, au même endroit ; la méridienne du canapé d’angle aussi, 48 de moins), fauteuil de bureau 708 → 680. Catalogue entier : 122 785 → 118 573, aucun article plus lourd, aucune matière de plus.
+Vus en grand et gardés : baignoire, chaise, fauteuil de bureau. Les poignées étrier sortaient en trait blanc : au-delà de 0,5 de métal, le natif ne plafonne pas la couleur. Inox brossé à 0,45, teinte soutenue : il ne dépasse plus sa teinte et 15 %, sous aucune lampe.
+Vu sur image seulement : l'étoile allégée du fauteuil de bureau passait pour un socle plein, un carré noir au sol (`assiseDe`, seuil de 3 à 4 cm). Et chaque caisson d'une cuisine posait son ombre arrondie, un feston de taches sous le plan : contre un voisin, l'ombre se coupe au milieu du joint, deux triangles de plus aux bouts, aucun entre deux voisins.
+Points en ligne sur les coussins et tirets d'un mur : le lissage du navigateur d'essai, pas l'app. Sans lissage, il n'en reste aucun à ces endroits. Ne plus les signaler sur une image du banc. Vérifié sur l'iPhone simulé (plaid, coussins, mur du séjour) : rien, ni avant ni après. Les points gris près des fenêtres n'y sont pas non plus, même avant : la couture ne se juge qu'au banc.
 
 Passage 2D / 3D, 31/12 (`tour8/passage`). Relevé du patron : « on voit une coupure rapide (disparition puis réapparition du plan) ». Filmé sur l'iPhone simulé, ancien code, « 3D » touché dès l'ouverture : la maison s'affiche 15 % trop petite à la fin, puis reprend sa taille ; pareil à 30 pièces ; « Réduire les animations », au retour, montre une page blanche.
 Quatre causes : le cadrage de la maquette posé après l'arrivée ; « prête » dit par une image commencée AVANT que la maison soit accrochée, ou par le secours de 8 s ; la vue 3D retirée de la fenêtre et remise à chaque passage, pour un changement de style ; le pivot et la hauteur écrits l'un après l'autre, d'où une image à pleine hauteur au milieu du repli (7 retours sur 18).

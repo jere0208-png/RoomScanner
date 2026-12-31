@@ -1474,12 +1474,15 @@ export function meublesQuiSeChevauchent(
   const demi = (e: (typeof objets)[number], n: Pt) =>
     Math.abs(Math.cos(e.yaw) * n.x + Math.sin(e.yaw) * n.z) * (e.width / 2) +
     Math.abs(-Math.sin(e.yaw) * n.x + Math.cos(e.yaw) * n.z) * (e.depth / 2);
+  const rayons = objets.map((o) => Math.hypot(o.width, o.depth) / 2);
   const out: [string, string][] = [];
   for (let i = 0; i < objets.length; i++) {
     for (let j = i + 1; j < objets.length; j++) {
       const a = objets[i];
       const b = objets[j];
       if (Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) < 0.05) continue;
+      // Deux cercles qui ne se touchent pas : un axe les sépare forcément, inutile de le chercher.
+      if (Math.hypot(b.cx - a.cx, b.cz - a.cz) > rayons[i] + rayons[j]) continue;
       const axes = [a.yaw, b.yaw].flatMap((t) => [
         { x: Math.cos(t), z: Math.sin(t) },
         { x: -Math.sin(t), z: Math.cos(t) },
@@ -2553,15 +2556,17 @@ export function wallRunsAuNu(
   w: WallSeg,
   openings: WallSeg[],
   parts?: ({ surface: RoomSurface | null; walls?: WallSeg[] })[],
+  /** Ses bouts aussi au nu : son chiffre s'écrit au milieu de ce qu'il mesure. */
+  boutsAuNu = false,
 ): WallRun[] {
   const runs = wallRuns(w, openings);
   if (runs.length === 0) return runs;
   const L = segLength(w);
   const { s0, s1 } = bornesAuNu(walls, w, parts);
-  return runs.map((r) => ({
-    ...r,
-    length: Math.max(0, Math.min(r.t1 * L, s1) - Math.max(r.t0 * L, s0)),
-  }));
+  return runs.map((r) => {
+    const [d, f] = [Math.max(r.t0 * L, s0), Math.min(r.t1 * L, s1)];
+    return { ...r, ...(boutsAuNu && f > d ? { t0: d / L, t1: f / L } : {}), length: Math.max(0, f - d) };
+  });
 }
 
 /**

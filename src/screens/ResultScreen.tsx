@@ -1937,6 +1937,8 @@ export function ResultScreen() {
     celle-là reste jusqu'à « Terminer ».
   */
   const ouvertAuToucher = useRef<string | null>(null);
+  /** Où en était l'historique à cet appui : ce qui vient après est ce qu'on a retouché dans la fiche. */
+  const avantLeToucher = useRef<readonly object[]>([]);
   const setEditMode = useCallback((v: React.SetStateAction<boolean>) => {
     ouvertAuToucher.current = null;
     poserEditMode(v);
@@ -2035,7 +2037,7 @@ export function ResultScreen() {
   /** Rien ne se pose sur un garde-corps : on le dit, au lieu de ne rien faire. */
   const refuseLeGardeCorps = (wallId: string): boolean => {
     if (!useScanStore.getState().walls.some((w) => w.id === wallId && estGardeCorps(w))) return false;
-    alerte('C’est un garde-corps', 'Rien ne s’y pose. Changez sa nature pour retrouver un mur.');
+    alerte('C’est un garde-corps', 'Rien ne s’y pose. Changez son type pour retrouver un mur.');
     return true;
   };
   /** Le mur choisi devient un garde-corps ; le reste du balcon se propose, d'un appui. */
@@ -2969,6 +2971,9 @@ export function ResultScreen() {
    */
   const poserAu = (item: CatalogItem, at: Pt, degage = false) => {
     const id = addObject(item, at.x, at.z, degage);
+    // Meubler, c'est modifier le plan : l'Édition ne tient plus au meuble touché, et la
+    // séance continue. La rangée d'outils le dit au doigt ; VoiceOver ne la touche pas.
+    ouvertAuToucher.current = null;
     const famille = familleDuMeuble({ modele: item.key, category: item.category });
     dernierMeuble.current = id;
     if (famille) {
@@ -4016,8 +4021,32 @@ export function ResultScreen() {
     // Une cote choisie avant garderait la place de la fiche une fois celle-ci fermée.
     setSelMesure(null);
     ouvertAuToucher.current = id;
+    avantLeToucher.current = useScanStore.getState().pointsDeReprise();
     poserEditMode(true);
   };
+  /**
+   * La fiche ouverte au toucher se ferme : on relit. Le bouton « Annuler » part
+   * avec l'Édition ; après une retouche, le message le porte, sans quoi il
+   * faudrait la rouvrir. Il rend le plan d'avant l'appui, d'un seul geste.
+   */
+  const rendreLaLecture = useCallback(() => {
+    rangerLEdition();
+    setEditMode(false);
+    const avant = avantLeToucher.current;
+    if (useScanStore.getState().retouchesDepuis(avant) === 0) return;
+    astuce('Plan modifié.', {
+      icone: 'undo',
+      // Avec les retours en arrière : le dernier remplace le précédent.
+      famille: 'historique',
+      action: {
+        label: 'Annuler',
+        faire: () => {
+          while (useScanStore.getState().retouchesDepuis(avant) > 0) useScanStore.getState().undo();
+        },
+      },
+    });
+    annoncer('Plan modifié. Annuler disponible.');
+  }, [rangerLEdition, setEditMode]);
   /*
     LA FICHE FERMÉE, ON RETROUVE LA VUE D'AVANT, quel que soit le chemin : la
     croix, un appui à côté, un second appui sur l'élément. Deux façons de rester
@@ -4043,11 +4072,10 @@ export function ResultScreen() {
       ouvertAuToucher.current = null;
       return;
     }
-    rangerLEdition();
-    setEditMode(false);
+    rendreLaLecture();
   }, [
     editMode, selectedOpening, selectedObject, meublesChoisis, selectedWallId, selectedRoomId, pier,
-    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rangerLEdition, setEditMode,
+    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rendreLaLecture,
   ]);
   // L'astuce se pose sous la consigne, pas dessus : elle cachait sa croix.
   const sousLaConsigne = poseArmee ? H_CONSIGNE : 0;
@@ -6678,8 +6706,7 @@ export function ResultScreen() {
               // édition, la pièce n'y répond pas, et ce n'est pas elle qu'on visait.
               if (id && ouvertAuToucher.current) {
                 fermerLaCarte();
-                rangerLEdition();
-                setEditMode(false);
+                rendreLaLecture();
                 return;
               }
               seuleSelection('piece');
@@ -8391,7 +8418,9 @@ export function ResultScreen() {
                 plan ». Chaque choix montre le rendu qu'il prendra.
               */
               {
-                label: 'Nature',
+                // « Nature » ne disait rien à trois lecteurs neufs ; l'un d'eux a dit « type de mur ».
+                label: 'Type de mur',
+                mot: 'Type',
                 icone: SOLAIRES.murs,
                 sansMot: true,
                 onPress: () => {
@@ -8399,14 +8428,14 @@ export function ResultScreen() {
                   const actuelle = natureDe(selectedWall);
                   const devinee = estDevinee(selectedWall);
                   setMenu({
-                    title: 'Nature du mur',
+                    title: 'Type de mur',
                     subtitle: devinee
-                      ? 'Devinée : touchez la bonne pour confirmer.'
+                      ? 'Deviné : touchez le bon pour confirmer.'
                       : 'Change le plan, la 3D et le PDF.',
                     actions: [
                       ...NATURES_MUR.map((n) => ({
                         label: n.libelle,
-                        hint: n.cle === actuelle ? (devinee ? 'Devinée — touchez pour confirmer' : 'Nature actuelle') : n.aide,
+                        hint: n.cle === actuelle ? (devinee ? 'Deviné — touchez pour confirmer' : 'Type actuel') : n.aide,
                         node: <PastilleNature nature={n.cle} />,
                         onPress: () => {
                           if (n.cle === 'gardecorps') return poserUnGardeCorps(id);
@@ -8416,7 +8445,7 @@ export function ResultScreen() {
                       })),
                       ...(actuelle
                         ? [{
-                            label: 'Non précisée',
+                            label: 'Non précisé',
                             icon: 'revenir' as const,
                             hint: 'Le mur redevient noir.',
                             onPress: () => {
@@ -8441,8 +8470,8 @@ export function ResultScreen() {
                           haptic(n > 0 ? 'succes' : 'leger');
                           astuce(
                             n > 0
-                              ? `Nature devinée sur ${pluriel(n, 'mur', 'murs')}. Pour corriger : touchez-en un.`
-                              : 'Rien à deviner : épaisseurs inconnues, ou natures déjà choisies.',
+                              ? `Type deviné sur ${pluriel(n, 'mur', 'murs')}. Pour corriger : touchez-en un.`
+                              : 'Rien à deviner : épaisseurs inconnues, ou types déjà choisis.',
                             n > 0 ? { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } } : undefined,
                           );
                         },
@@ -8463,7 +8492,8 @@ export function ResultScreen() {
                 le rattraper.
               */
               {
-                label: 'Décaler',
+                // « Décaler » : « je ne sais pas si ça déplace le mur ou la pièce » (lecteur neuf).
+                label: 'Déplacer',
                 icone: SOLAIRES.flecheDroite,
                 sansMot: true,
                 onPress: () => {
@@ -8501,12 +8531,12 @@ export function ResultScreen() {
                   };
                   const demander = (signe: 1 | -1) =>
                     setPrompt({
-                      title: `Décaler vers ${vers(signe)}`,
+                      title: `Déplacer vers ${vers(signe)}`,
                       subtitle: 'Il reste parallèle, ses voisins s’étirent.',
                       value: '',
                       unit: 'cm',
                       numeric: true,
-                      verifier: verifierCentimetres('Décalage', 0.001, 20),
+                      verifier: verifierCentimetres('Déplacement', 0.001, 20),
                       onSubmit: (t) => {
                         const v = lireCentimetres(t);
                         if (v === null || !(v > 0)) return;
@@ -8516,7 +8546,7 @@ export function ResultScreen() {
                       },
                     });
                   setMenu({
-                    title: 'Décaler le mur',
+                    title: 'Déplacer le mur',
                     subtitle: 'Les murs qui le tiennent suivent.',
                     actions: ([1, -1] as const).map((signe) => ({
                       label: `Vers ${vers(signe)}`,

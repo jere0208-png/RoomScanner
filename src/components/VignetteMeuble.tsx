@@ -15,6 +15,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, PixelRatio, StyleSheet, View } from 'react-native';
 import type { ObjectData } from 'react-native-room-scan';
 import { vignetteDuMeuble, vignetteEnCache, type MeubleAVoir } from '../geometry/vignette3d';
+import { estSombre, useTheme } from '../theme';
 import { apresLaPremiereImage } from '../ui/fileVignettes';
 
 /** Ce que la vignette sait d'un meuble posé : son modèle, ses cotes, sa teinte. */
@@ -50,9 +51,10 @@ export function VignetteMeuble({
   const finesse = Math.min(2, PixelRatio.get() || 1);
   const lw = Math.round(largeur * finesse);
   const lh = Math.round(hauteur * finesse);
-  const m = meubleAVoir(objet);
+  const sombre = estSombre(useTheme());
+  const m: MeubleAVoir = { ...meubleAVoir(objet), ...(sombre ? { sombre } : {}) };
   const [uri, setUri] = useState<string | null>(() => vignetteEnCache(m, lw, lh));
-  const cle = `${m.key}|${m.category}|${m.w}|${m.d}|${m.h}|${m.teinte ?? ''}|${lw}|${lh}`;
+  const cle = `${m.key}|${m.category}|${m.w}|${m.d}|${m.h}|${m.teinte ?? ''}|${sombre}|${lw}|${lh}`;
   useEffect(() => {
     const deja = vignetteEnCache(m, lw, lh);
     if (deja) {

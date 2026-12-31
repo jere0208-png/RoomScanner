@@ -86,6 +86,35 @@ describe('la vignette en vraie 3D', () => {
     }
   });
 
+  /** La clarté (0 à 255) de chaque pixel opaque. */
+  const clartes = (key: string, sombre = false) => {
+    const it = catalogItem(key)!;
+    const { pixels, largeur, hauteur } = rendreLeMeuble({ key, category: it.category, w: it.w, d: it.d, h: it.h, sombre }, 74, 52);
+    const l = (k: number) => 0.2126 * pixels[k] + 0.7152 * pixels[k + 1] + 0.0722 * pixels[k + 2];
+    const tous: number[] = [];
+    for (let k = 0; k < pixels.length; k += 4) if (pixels[k + 3] === 255) tous.push(l(k));
+    return { tous: tous.sort((a, b) => a - b), milieu: l((Math.floor(hauteur / 2) * largeur + Math.floor(largeur / 2)) * 4) };
+  };
+
+  it('une façade blanche est claire : la lumière ne lui tourne plus le dos', () => {
+    // À 58 % de sa teinte, la porte d'une armoire de laque sortait à 140.
+    const { milieu, tous } = clartes('armoire');
+    expect(milieu).toBeGreaterThan(190);
+    // Et le flanc reste plus sombre qu'elle : l'arête se lit.
+    expect(tous[Math.floor(tous.length * 0.05)]).toBeLessThan(milieu * 0.85);
+  });
+
+  it('en thème sombre, un écran noir se détache de sa case ; en clair il reste noir', () => {
+    const mediane = (l: number[]) => l[Math.floor(l.length / 2)];
+    // La case sombre est à 26.
+    expect(mediane(clartes('tv', true).tous)).toBeGreaterThan(60);
+    expect(mediane(clartes('tv').tous)).toBeLessThan(35);
+    // Un meuble clair ne change pas d'un thème à l'autre, et chaque thème garde son image.
+    expect(clartes('armoire', true).milieu).toBe(clartes('armoire').milieu);
+    const m = { key: 'tv', category: 'television', w: 1.2, d: 0.08, h: 0.7 };
+    expect(vignetteDuMeuble({ ...m, sombre: true }, 30, 24)).not.toBe(vignetteDuMeuble(m, 30, 24));
+  });
+
   it('un PNG lisible, une fois calculé il est gardé', () => {
     const img = rendreLeMeuble({ key: 'pouf', category: 'pouf', w: 0.5, d: 0.5, h: 0.42 }, 20, 16);
     const png = encoderPng(img);
