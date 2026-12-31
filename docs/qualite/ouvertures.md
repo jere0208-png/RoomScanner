@@ -24,9 +24,10 @@ L'inventaire du `specialiste-ouvertures`. **Scan** : reconnue toute seule. **Cho
 | Façade coulissante, 2, 3 ou 4 panneaux | oui | oui | oui | 1,30 m au plus par panneau ; pleine ; bandeau et profilés |
 | La même, mesurée sous son bandeau | oui | — | oui | 21 cm du plafond au plus, si la pièce a son jour ailleurs |
 | Un panneau en miroir | non | oui, un appui | oui | jamais deviné |
-| Placard à portes battantes | non | non | non | reconnu en façade coulissante |
+| Placard à portes battantes | non | oui (« Coulisse ») | oui | reconnu en façade coulissante ; portes de 65 cm au plus, par deux |
 | Placard à portes pliantes | non | non | non | idem |
-| Dressing ouvert, sans porte | oui, en passage | oui | oui | |
+| Dressing ouvert, sans porte | oui, en passage | oui | oui | garde son numéro |
+| La pièce derrière | « Dressing » | — | — | une seule porte, à deux vantaux ou façade de placard ; ni fenêtre ni autre meuble ; 8 m² vide, 12 m² rangée |
 
 ## Fenêtres et baies
 | Élément | Scan | Choix | Dessin | À savoir |
@@ -69,6 +70,6 @@ Le scan redresse déjà une photo de chaque mur (1 280 points de large ; un mont
 Il ne se trompe pas, il se tait : la largeur décide alors, comme aujourd'hui. **Le miroir n'est pas fiable** : un lit devant en fait inventer un, une fois sur deux. Une vraie photo fera moins bien. Avant de brancher : cinq vraies façades, et la lecture dans le module natif (JavaScript ne sait pas ouvrir une photo).
 
 ## Les trois suivants
-1. Placard à portes battantes, à la place des panneaux.
-2. Verrière d'atelier, la cloison vitrée entre cuisine et séjour.
-3. Fenêtre à trois vantaux.
+1. Verrière d'atelier, la cloison vitrée entre cuisine et séjour.
+2. Fenêtre à trois vantaux.
+3. Porte tiercée, un grand vantail et un petit.

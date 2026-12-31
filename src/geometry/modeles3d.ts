@@ -107,6 +107,15 @@ export const CODE_OMBRE = 9;
  * émission. Ils ne se mêlent donc plus aux meubles de même matière.
  */
 export const CODE_APPAREIL = 7;
+/**
+ * LE CODE DES MENUISERIES BLANCHES, dans la visite — « sa façade est blanche, la
+ * nôtre paraît grise ». Portes, fenêtres et placards sont du bâti : ils se
+ * peignent comme la plinthe, qui a la même laque. En meubles, leur blanc était
+ * tassé (`adoucirLeBlanc`), puis éclairé deux fois, par le jour de la pièce et
+ * par les lampes fixes, faibles sur une face debout : 196 à côté d'un mur à 241.
+ */
+export const CODE_MENUISERIE = 8;
+const EST_MENUISERIE = /^(porte|fenetre|placard)3d$/;
 /** Nombres d'en-tête d'un groupe, puis huit par sommet, un par indice. */
 export const ENTETE_GROUPE = 8;
 export const PAR_SOMMET = 8;
@@ -1094,13 +1103,46 @@ function porteDeGarage3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
  * bandeau contre le plafond qui cache le rail, et de chaque côté le jour
  * sombre d'un panneau qui ne ferme jamais tout à fait. Aucune poignée.
  * `PortePanneaux` : leur nombre ; `PorteMiroir` : l'un d'eux est un miroir.
+ * `PorteBattant` : des portes qui battent, fermées, une barre fine chacune.
  */
 function placard3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const teinte = c.teinte ?? TEINTES.laque;
-  const n = Math.max(2, Number(attribut(c, 'PortePanneaux')) || 2);
   const miroir = attribut(c, 'PorteMiroir') === '1';
   const devant = attribut(c, 'PorteSens') === '-1' ? -1 : 1;
   const prof = Math.min(D, 0.09);
+  /*
+    TROIS HAUTEURS PAR PANNEAU. La visite pose le jour sommet par sommet : avec
+    deux rangs seulement, l'ombre de l'angle du sol montait jusqu'au plafond.
+  */
+  const plein = (x0: number, x1: number, y0: number, y1: number, z: number, e: number, k: number, n: number, bords: ('gauche' | 'droite')[]) => {
+    const glace = miroir && aLeMiroir(k, n);
+    const rangs = y1 - y0 > 1 ? [y0, y0 + 0.3, y1 - 0.3, y1] : [y0, y1];
+    for (let r = 0; r + 1 < rangs.length; r++) {
+      const sans: ('bas' | 'haut' | 'gauche' | 'droite')[] = ['bas', ...bords, ...(r + 2 < rangs.length ? (['haut'] as const) : [])];
+      a.boite(x0, x1, rangs[r], rangs[r + 1], z - e, z + e, glace ? 'miroir' : 'laque', glace ? TEINTES.chrome : teinte, { sans });
+    }
+  };
+  if (attribut(c, 'PorteBattant') === '1') {
+    const n = Math.max(1, Number(attribut(c, 'PortePanneaux')) || 2);
+    const bord = Math.min(0.03, W * 0.04);
+    const z = devant * (prof / 2 - 0.011);
+    for (const x of [-1, 1]) a.boite(x * (W / 2 - bord), x * (W / 2), 0, H, -prof / 2, prof / 2, 'laque', teinte, { r: 0.003, sans: ['bas'] });
+    a.boite(-W / 2 + bord, W / 2 - bord, H - bord, H, -prof / 2, prof / 2, 'laque', teinte, { sans: ['gauche', 'droite'] });
+    // Le noir des joints, trois millimètres sous la face : de biais, ils se lisent tous pareil.
+    a.boite(-W / 2 + bord, W / 2 - bord, 0.002, H - bord, z + devant * 0.007 - 0.0005, z + devant * 0.007 + 0.0005, 'noir', JOINT, { sans: ['bas', 'haut', 'gauche', 'droite'] });
+    const l = (W - 2 * bord) / n;
+    for (let k = 0; k < n; k++) {
+      const x0 = -W / 2 + bord + k * l;
+      plein(x0 + 0.002, x0 + l - 0.002, 0.012, H - bord - 0.003, z, 0.01, k, n, []);
+      // Elles s'ouvrent dos à dos : les barres se font face.
+      const x = k % 2 === 0 ? x0 + l - 0.045 : x0 + 0.045;
+      const f = z + devant * 0.01;
+      a.boite(x - 0.006, x + 0.006, 0.95, 1.15, f + devant * 0.018 - 0.005, f + devant * 0.018 + 0.005, 'inox', TEINTES.inoxBrosse, { r: 0.003 });
+      for (const y of [0.98, 1.12]) a.boite(x - 0.004, x + 0.004, y - 0.004, y + 0.004, Math.min(f, f + devant * 0.015), Math.max(f, f + devant * 0.015), 'inox', TEINTES.inoxBrosse, { sans: ['avant', 'arriere'] });
+    }
+    return;
+  }
+  const n = Math.max(2, Number(attribut(c, 'PortePanneaux')) || 2);
   const cadre = 0.022;
   const jeu = Math.min(0.014, W * 0.02);
   const bandeau = 0.085;
@@ -1114,8 +1156,7 @@ function placard3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     const z = (k % 2 === 0 ? devant : -devant) * prof * 0.24;
     const [y0, y1] = [0.014, H - bandeau - 0.004];
     for (const x of [x0, x1 - cadre]) a.boite(x, x + cadre, y0, y1, z - 0.013, z + 0.013, 'inox', TEINTES.inoxBrosse, { r: 0.004, sans: ['bas', 'haut'] });
-    const glace = miroir && aLeMiroir(k, n);
-    a.boite(x0 + cadre, x1 - cadre, y0, y1, z - 0.009, z + 0.009, glace ? 'miroir' : 'laque', glace ? TEINTES.chrome : teinte, { sans: ['bas', 'gauche', 'droite'] });
+    plein(x0 + cadre, x1 - cadre, y0, y1, z, 0.009, k, n, ['gauche', 'droite']);
   }
 }
 
@@ -3988,6 +4029,8 @@ export function maillageDesMeubles(
    * prise blanche et une table laquée partent dans le même appel de dessin.
    */
   dejaPoses: GroupeLocal[] = [],
+  /** La visite donne aux menuiseries blanches la lumière des murs (voir `CODE_MENUISERIE`). */
+  visite = false,
 ): number[] {
   /*
     ON COMPTE, PUIS ON ÉCRIT UNE FOIS. Chaque nombre était poussé dans un
@@ -4009,7 +4052,8 @@ export function maillageDesMeubles(
   const groupe = (cle: string, code: number, couleur: string, rug: number, met: number) => {
     let g = groupes.get(cle);
     if (!g) {
-      g = { code, rgb: adoucirLeBlanc(composantesDe(couleur)), rug, met, nV: 0, nI: 0, parts: [] };
+      const rgb = composantesDe(couleur);
+      g = { code, rgb: code === CODE_MENUISERIE ? rgb : adoucirLeBlanc(rgb), rug, met, nV: 0, nI: 0, parts: [] };
       groupes.set(cle, g);
     }
     return g;
@@ -4020,7 +4064,8 @@ export function maillageDesMeubles(
     const modele = modeleDe(p);
     for (const gl of modele.groupes) {
       const r = RENDU[gl.mat];
-      const g = groupe(`${gl.mat}|${gl.couleur}`, r.code, gl.couleur, r.rugosite, r.metal);
+      const blanche = visite && gl.mat === 'laque' && EST_MENUISERIE.test(p.category) && Math.max(...composantesDe(gl.couleur)) > SEUIL_DU_BLANC;
+      const g = groupe(`${blanche ? 'menuiserie|' : ''}${gl.mat}|${gl.couleur}`, blanche ? CODE_MENUISERIE : r.code, gl.couleur, r.rugosite, r.metal);
       g.parts.push({ gl, p, y: p.yb });
       g.nV += gl.v.length;
       g.nI += gl.i.length;

@@ -97,6 +97,7 @@ export function champsDuModele(cle: CleModele): Partial<WallSeg> {
     vantaux: cle === 'double' ? 2 : undefined,
     panneaux: undefined,
     miroir: undefined,
+    battant: undefined,
     teintePorte: f.type === 'door' ? f.teinte : undefined,
   };
 }
@@ -142,6 +143,7 @@ export function nomDuModele(o: WallSeg, sol = 0): string {
   const cle = modeleDe(o, sol);
   if (glisse(o) && aDeuxVantaux(o)) return cle === 'galandage' ? 'Double porte à galandage' : 'Double porte coulissante';
   if (cle === 'vitree' && aDeuxVantaux(o)) return 'Double porte vitrée';
+  if (placardBattant(o)) return 'Placard à portes battantes';
   return ficheDe(cle).nomLong;
 }
 
@@ -161,8 +163,25 @@ export const PANNEAU_MAX = 1.3;
 const panneauxDOffice = (o: Pick<WallSeg, 'a' | 'b'>): number =>
   Math.max(2, Math.ceil(Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) / PANNEAU_MAX - 0.01));
 
+/** Une porte de placard qui bat fait 65 cm au plus, et elles vont par deux ; une seule sur une petite largeur. */
+const PORTE_DE_PLACARD_MAX = 0.65;
+const portesDOffice = (o: Pick<WallSeg, 'a' | 'b'>): number => {
+  const L = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
+  return L <= PORTE_DE_PLACARD_MAX ? 1 : 2 * Math.ceil(L / 2 / PORTE_DE_PLACARD_MAX - 0.01);
+};
+
+/** Un placard dont les portes battent. */
+export const placardBattant = (o: Pick<WallSeg, 'placard' | 'battant'>): boolean => !!o.placard && !!o.battant;
+
 /** Un appui de plus sur « Panneaux » : deux, trois, deux… ; `undefined`, le nombre d'office. */
 export function panneauxSuivants(o: WallSeg): number | undefined {
+  if (placardBattant(o)) {
+    // Des portes de 30 à 75 cm.
+    const L = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
+    const possibles = [1, 2, 4, 6, 8, 10].filter((n) => n === portesDOffice(o) || (L / n >= 0.3 && L / n <= 0.755));
+    const suivant = possibles[(possibles.indexOf(panneauxDe(o)) + 1) % possibles.length];
+    return suivant === portesDOffice(o) ? undefined : suivant;
+  }
   const office = panneauxDOffice(o);
   const [peu, plus] = office <= 3 ? [2, 3] : [office - 1, office];
   const suivant = panneauxDe(o) === peu ? plus : peu;
@@ -170,11 +189,11 @@ export function panneauxSuivants(o: WallSeg): number | undefined {
 }
 
 /** Le panneau de placard qui porte le miroir : un des deux, ou ceux du milieu. */
-export const aLeMiroir = (k: number, n: number): boolean => (n === 2 ? k === 0 : k > 0 && k < n - 1);
+export const aLeMiroir = (k: number, n: number): boolean => (n <= 2 ? k === 0 : k > 0 && k < n - 1);
 
 /** Le nombre de panneaux d'un modèle qui en fait coulisser plusieurs ; 0 sinon. */
 export function panneauxDe(o: WallSeg): number {
-  if (o.placard) return o.panneaux ?? panneauxDOffice(o);
+  if (o.placard) return o.panneaux ?? (o.battant ? portesDOffice(o) : panneauxDOffice(o));
   if (o.type !== 'window') return 0;
   return o.modele === 'baie3' ? 3 : o.modele === 'baie2' ? 2 : 0;
 }
@@ -262,7 +281,8 @@ const EP_VANTAIL = 0.04;
  *   — coulissante : le panneau le long du mur, à demi ouvert, et sa course ;
  *   — galandage : le panneau à demi rentré, et le caisson dans le mur ;
  *   — à deux vantaux : chacun sa moitié, et ils s'écartent l'un de l'autre ;
- *   — baie, placard : les panneaux décalés, chacun sur son rail.
+ *   — baie, placard : les panneaux décalés, chacun sur son rail ;
+ *   — placard à portes battantes : les portes entrouvertes, deux par deux.
  *
  * `versPiece` : la normale du côté où court la porte coulissante.
  */
@@ -325,6 +345,20 @@ export function traitsCoulissants(o: WallSeg, baie: EpaisseurDeBaie, versPiece: 
   }
   const p = panneauxDe(o);
   if (p === 0) return null;
+  if (placardBattant(o)) {
+    const s = versPiece && versPiece.x * n.x + versPiece.z * n.z < 0 ? -1 : 1;
+    const nu = s * (s > 0 ? baie.plus : baie.moins);
+    const l = L / p;
+    // Entrouvertes d'un tiers : la charnière se lit, et l'arc ne mange pas la chambre.
+    const [c, h] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+    return Array.from({ length: p }, (_, k) => {
+      // Par paires, elles s'ouvrent dos à dos : la charnière est au bord de la paire.
+      const [gond, vers] = k % 2 === 0 ? [k * l, 1] : [(k + 1) * l, -1];
+      const q = (t: number, e: number) => en(gond + vers * (t * c - e * h), nu + s * (t * h + e * c));
+      const e = EP_VANTAIL * 0.6;
+      return { pts: [q(0, 0), q(l, 0), q(l, e), q(0, e), q(0, 0)], role: 'vantail' as const };
+    });
+  }
   const role = o.type === 'window' ? 'verre' : 'vantail';
   const ecart = Math.min(0.03, (baie.plus + baie.moins) / 5);
   const recouvre = 0.05;

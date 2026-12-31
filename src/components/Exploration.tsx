@@ -585,6 +585,7 @@ export function Exploration({
       meubles: maillageDesMeubles(
         meubles ?? [],
         [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], rail), rangsDesLampes(lampes)), ...(ouvrages ?? [])],
+        true,
       ),
     };
   }, [
