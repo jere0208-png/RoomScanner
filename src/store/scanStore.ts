@@ -155,7 +155,7 @@ import {
   type WallSeg,
 } from '../geometry/floorplan';
 import { coulissantesDoubles } from '../geometry/grandesPortes';
-import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
+import { poserParEtapes, RETOURS_LUS, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
@@ -376,7 +376,7 @@ export function* retoursABlanc(r: ScanResult, lus: readonly RetourDuMur[]): ParE
 /** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`), et les grandes portes pleines (`geometry/retours`). */
 function marquerLesPortes<O extends WallSeg>(openings: O[], r: ScanResult): O[] {
   const ids = new Set(r.portesVersNonReleve ?? []);
-  const pleine = (o: O) => o.type === 'door' && !!r.grandes?.[o.id]?.pleine;
+  const pleine = (o: O) => RETOURS_LUS.dressing && o.type === 'door' && !!r.grandes?.[o.id]?.pleine;
   return openings.map((o) =>
     ids.has(o.id) || pleine(o) ? { ...o, ...(ids.has(o.id) ? { versNonReleve: true } : {}), ...(pleine(o) ? { pleine: true } : {}) } : o,
   );

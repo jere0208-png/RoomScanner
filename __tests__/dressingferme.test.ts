@@ -14,6 +14,7 @@ import { bilanDesReliefs, phrasesDesMesures } from '../src/geometry/reliefs';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { coulissantesDoubles } from '../src/geometry/grandesPortes';
 import { avecLesGrandesBaies } from '../src/geometry/retours';
+import { RETOURS_LUS } from '../src/geometry/retoursPoses';
 import { useScanStore } from '../src/store/scanStore';
 import { filmerLaBaie, PLEINES, tirerLaBaie, VITREES, type BaieFermee, type SceneDeBaie } from '../tools/epreuves/baiesFermees';
 import { plier } from '../tools/epreuves/scenesDesMurs';
@@ -48,6 +49,20 @@ const porteAuPlan = (r: ScanResult) => {
   useScanStore.getState().finalize({ ...r, devants: undefined } as never);
   return useScanStore.getState().openings.find((x) => x.id === 'p')!;
 };
+
+// Éteint dans l'app, jusqu'au relevé réel d'une baie : ici, on juge la règle allumée.
+beforeAll(() => { RETOURS_LUS.dressing = true; });
+afterAll(() => { RETOURS_LUS.dressing = false; });
+
+it('éteint, le plan ne change pas, et le diagnostic dit quand même ce que le laser a vu', () => {
+  const r = avecLesGrandesBaies(chambre(scene(PLEINES[0], 1), 1, fenetre));
+  expect(r.grandes?.p.pleine).toBe(true);
+  RETOURS_LUS.dressing = false;
+  const sans = porteAuPlan(r);
+  RETOURS_LUS.dressing = true;
+  expect(sans.placard).toBeFalsy();
+  expect(porteAuPlan(r).placard).toBe(true);
+});
 
 describe('une grande porte jamais ouverte', () => {
   it.each(PLEINES.slice(0, 2))('pleine, au nu du mur (%s) : un placard, plus une baie vitrée', (quoi) => {

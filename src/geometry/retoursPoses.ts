@@ -23,8 +23,13 @@ import { dunTrait, type ParEtapes } from './parEtapes';
  * `coulissants`, à part : la porte vue sur deux rails devient un placard (voir
  * `marquerLesCoulissants`). Aucun mur ne bouge, et seuls les murs qui portent une
  * grande baie se lisent avant le plan. Éteint aussi, jusqu'à l'accord du contre-expert.
+ *
+ * `dressing` : la grande porte fermée où le laser s'arrête devient un placard
+ * (voir `facadePleine`). Éteint pour la même raison : si le laser de l'iPhone rend
+ * un vitrage comme un panneau, une vraie baie deviendrait un placard. Elle se lit
+ * quand même, et le diagnostic dit ce qu'il a vu : un relevé tranchera.
  */
-export const RETOURS_LUS = { tracer: false, coulissants: false };
+export const RETOURS_LUS = { tracer: false, coulissants: false, dressing: false };
 
 type Pt = { x: number; z: number };
 const long = (w: { a: Pt; b: Pt }) => Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
