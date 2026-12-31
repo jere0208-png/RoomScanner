@@ -101,7 +101,9 @@ const SECTIONS: { titre: string; texte: string }[] = [
     texte:
       'L’abonnement est encaissé par l’App Store. Nous ne voyons jamais ' +
       'votre moyen de paiement : nous demandons seulement à Apple si votre ' +
-      'abonnement est actif et jusqu’à quand. La résiliation se fait dans ' +
+      'abonnement est actif et jusqu’à quand. Avec un plan mis en ligne part ' +
+      'le reçu signé par Apple : nous le vérifions, et n’en gardons, avec ' +
+      'votre compte, que le numéro et la date de fin. La résiliation se fait dans ' +
       'les Réglages de votre iPhone, Apple ID puis Abonnements.',
   },
   {

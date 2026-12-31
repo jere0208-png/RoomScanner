@@ -467,8 +467,19 @@ class RoomScanAccount: NSObject, ASAuthorizationControllerDelegate,
           `currentEntitlements` se lit hors ligne : c'est une réponse, pas un
           silence. Le JS s'en sert pour retirer le Pro d'un abonnement
           résilié ou échu, ce qu'il ne savait pas faire.
+
+          REMBOURSÉ, ON LE DIT AUSSI : le serveur garde l'abonnement jusqu'à
+          la fin de la période payée, et n'apprend pas qu'Apple l'a repris.
         */
-        resolve(["aucun": true])
+        var derniere: Transaction?
+        for id in productIds {
+          if case .verified(let t)? = await Transaction.latest(for: id),
+            t.purchaseDate > (derniere?.purchaseDate ?? .distantPast)
+          {
+            derniere = t
+          }
+        }
+        resolve(["aucun": true, "rembourse": derniere?.revocationDate != nil])
         return
       }
       // Le renouvellement se lit sur l'ABONNEMENT, pas sur la transaction :

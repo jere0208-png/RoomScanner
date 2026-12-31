@@ -117,6 +117,9 @@ export type IssueRestauration = 'restaure' | 'aucun' | 'annule' | 'en-cours';
  * devant le plus petit abonnement (un mois) : une vraie fin s'arrête toujours.
  */
 const DELAI_APRES_ACHAT = 10 * 60_000;
+/** L'abonnement que dit une réponse du serveur, pour ce compte. */
+const abonnementDuServeur = (qui: string, r: Record<string, unknown>) =>
+  r.pro === 'abonnement' ? { qui, fin: typeof r.echeance === 'number' ? r.echeance : null } : null;
 /** Les abonnements tels que l'App Store les vend, par facturation. */
 export type OffresPro = Partial<Record<Offre, ProduitPro>>;
 
@@ -261,10 +264,11 @@ interface AccountState {
    */
   achatRecent: { a: number; qui: string } | null;
   /**
-   * Le compte dont le SERVEUR a dit l'abonnement. L'App Store ne connaît que
-   * l'identifiant Apple de ce téléphone : son « aucun » ne le dément pas.
+   * Le compte dont le SERVEUR a dit l'abonnement, et sa fin (`null` : il ne la
+   * dit pas). L'App Store ne connaît que l'identifiant Apple de ce téléphone :
+   * son « aucun » ne le dément pas, jusqu'à cette fin.
    */
-  proDuServeur: string | null;
+  proDuServeur: { qui: string; fin: number | null } | null;
   /** Redemande l'échéance à l'App Store. Silencieux : c'est un affichage. */
   rafraichirEcheance: () => Promise<void>;
 
@@ -454,14 +458,16 @@ export const useAccountStore = create<AccountState>((set, get) => ({
         DEUX « AUCUN » NE VEULENT PAS DIRE « FINI », et on relit maintenant à
         chaque retour dans l'app : celui qui suit de près un achat réussi
         (l'App Store n'est pas encore à jour), et celui d'un abonnement que
-        le serveur connaît, payé avec un autre identifiant Apple.
+        le serveur connaît, payé avec un autre identifiant Apple. Sauf s'il a
+        été remboursé ICI : le serveur, lui, ne l'apprend pas.
       */
       set({ proEcheance: null });
       const { compte, achatRecent, proDuServeur } = get();
       const depuisLAchat = achatRecent && achatRecent.qui === (compte?.id ?? '') ? Date.now() - achatRecent.a : -1;
       // Une date dans le futur (horloge reculée) ne protège rien.
       if (depuisLAchat >= 0 && depuisLAchat < DELAI_APRES_ACHAT) return;
-      if (compte && proDuServeur === compte.id) return;
+      const { qui, fin } = proDuServeur ?? { qui: null, fin: null };
+      if (compte && qui === compte.id && !e.rembourse && (fin === null || fin > Date.now())) return;
       if (get().pro && get().proVia === 'abonnement') {
         set({ pro: false, proVia: null });
         persister(get());
@@ -541,7 +547,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
         set({
           codesInternes: etat.codes === true,
           admin: etat.admin === true,
-          proDuServeur: etat.pro === 'abonnement' ? s.compte.id : null,
+          proDuServeur: abonnementDuServeur(s.compte.id, etat),
           pro: ici.pro || etat.pro === 'code' || etat.pro === 'abonnement',
           proVia:
             ici.proVia ??
@@ -550,6 +556,8 @@ export const useAccountStore = create<AccountState>((set, get) => ({
               : null),
           plansUtilises: Math.max(s.plansUtilises, Number(etat.plans) || 0),
         });
+        // Le serveur ne sait rien d'un remboursement : l'App Store, si.
+        if (etat.pro === 'abonnement') get().rafraichirEcheance().catch(() => {});
       }
     }
   },
@@ -614,7 +622,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       set({
         pro: s.pro || !!proServeur,
         proVia: s.proVia ?? proServeur,
-        proDuServeur: proServeur === 'abonnement' ? compte.id : null,
+        proDuServeur: abonnementDuServeur(compte.id, reponse),
         plansUtilises: Math.max(s.plansUtilises, Number(reponse.plans) || 0),
       });
     }

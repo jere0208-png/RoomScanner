@@ -47,6 +47,7 @@ const natif = () => NativeModules.RoomScanAccount as
         expiration?: number;
         reconduit?: boolean;
         aucun?: boolean;
+        rembourse?: boolean;
         preuve?: string;
       } | null>;
       proProducts?: (productIds: string[]) => Promise<unknown[]>;
@@ -142,8 +143,17 @@ export interface EcheancePro {
  * La réponse de l'App Store sur l'abonnement : une échéance, ou « AUCUN »
  * — dit explicitement, hors ligne compris —, ou `null` quand on n'a pas pu
  * demander (pas de natif, erreur). Seul « aucun » autorise à retirer le Pro.
+ * `rembourse` : ce téléphone en a tenu un, qu'Apple a repris.
  */
-export type EtatAbonnement = EcheancePro | { aucun: true } | null;
+export type EtatAbonnement = EcheancePro | { aucun: true; rembourse?: boolean } | null;
+
+/**
+ * LA DERNIÈRE PREUVE LUE SUR CE TÉLÉPHONE, pour la joindre aux plans déposés
+ * (voir `deposerPlan`). En mémoire seulement : c'est un reçu, il ne s'écrit
+ * nulle part et ne se journalise pas.
+ */
+let preuve: string | null = null;
+export const preuveConnue = (): string | null => preuve;
 
 /** Une période d'abonnement, telle que l'App Store la décrit. */
 export interface Periode {
@@ -250,10 +260,14 @@ export async function echeanceAbonnement(
   if (!fn) return null;
   try {
     const r = await fn(productIds);
-    if (r?.aucun === true) return { aucun: true };
+    if (r?.aucun === true) {
+      preuve = null;
+      return { aucun: true, ...(r.rembourse === true ? { rembourse: true } : {}) };
+    }
     if (!r || typeof r.expiration !== 'number' || !isFinite(r.expiration)) {
       return null;
     }
+    preuve = typeof r.preuve === 'string' && r.preuve ? r.preuve : null;
     return {
       produit: String(r.produit ?? ''),
       expiration: r.expiration,
