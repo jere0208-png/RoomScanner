@@ -18,6 +18,7 @@ import { StripBar, type StripAction } from '../src/components/StripBar';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { libelleDuGeste } from '../src/store/libelleDuGeste';
+import { FONDU, pagesDeGestes } from '../src/ui/pagesDeGestes';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
 
@@ -53,9 +54,9 @@ it.each([
   ['un mur', {}, false],
   ['un garde-corps', { nature: 'gardecorps' }, false],
   ['un mur, mode Électricité', {}, true],
-] as [string, Partial<WallSeg>, boolean][])('%s : « Type » et « Déplacer », plus « Nature » ni « Décaler »', (_nom, plus, elec) => {
+] as [string, Partial<WallSeg>, boolean][])('%s : « Type » et « Bouger », plus « Nature » ni « Décaler »', (_nom, plus, elec) => {
   const mots = ecrits(choisirUnMur(plus, elec));
-  expect(mots).toEqual(expect.arrayContaining(['Type', 'Déplacer']));
+  expect(mots).toEqual(expect.arrayContaining(['Type', 'Bouger']));
   expect(mots).not.toContain('Nature');
   expect(mots).not.toContain('Décaler');
 });
@@ -64,12 +65,23 @@ it('ce que VoiceOver dit commence par ce qui est écrit : « Toucher Type » mar
   for (const a of choisirUnMur()) expect(a.label.startsWith(a.mot ?? a.label)).toBe(true);
 });
 
+it('les cinq gestes les plus demandés tiennent sur la première page (iPhone de 393 points)', () => {
+  // Mots en gras, corps 10, mesurés ; un rond fait 34 au moins. « Déplacer » (43) cachait le cinquième.
+  const larges: Record<string, number> = { Mesures: 42, Porte: 34, Épaisseur: 48, Type: 34, Bouger: 35, Déplacer: 43.4 };
+  const mots = ecrits(choisirUnMur());
+  expect(mots.slice(0, 5)).toEqual(['Mesures', 'Porte', 'Épaisseur', 'Type', 'Bouger']);
+  const page = pagesDeGestes(mots.map((m) => larges[m] ?? 45), 265);
+  // Tout ce qui se lit avant que la deuxième page ne commence.
+  const debutDeLaDeuxieme = page.arrets[1] + FONDU;
+  expect(page.gauches.filter((g) => g < debutDeLaDeuxieme - 0.5)).toHaveLength(5);
+});
+
 it('la fenêtre qui s’ouvre reprend le mot touché', () => {
   const actions = choisirUnMur();
   act(() => actions.find((a) => a.mot === 'Type')!.onPress());
   expect(menu().title).toBe('Type de mur');
-  act(() => actions.find((a) => a.label === 'Déplacer')!.onPress());
-  expect(menu().title).toBe('Déplacer le mur');
+  act(() => actions.find((a) => a.label === 'Bouger')!.onPress());
+  expect(menu().title).toBe('Bouger le mur');
 });
 
 it('« Annuler » nomme le geste du même mot', () => {
