@@ -1691,6 +1691,14 @@ export function socketsOf(kind: FixtureKind): number {
   return postsOf(kind).filter((k) => k === 'prise').length;
 }
 
+/**
+ * CE QUI SE PONTE DE PRISE À PRISE : les socles 16 A, simples, doubles ou
+ * triples. Les ensembles étaient oubliés : chaque prise double repartait du
+ * tableau. Pas la plaque RJ45 + prise : son RJ45 a sa gaine à lui. L'écran et
+ * le métré lisent la même règle.
+ */
+export const sePonte = (f: { kind: FixtureKind }) => f.kind === 'prise' || f.kind === 'prise2' || f.kind === 'prise3';
+
 /** Nombre de prises de communication portées par l'appareil. */
 export function rjOf(kind: FixtureKind): number {
   return postsOf(kind).filter((k) => k === 'rj45').length;

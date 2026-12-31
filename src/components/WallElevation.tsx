@@ -74,6 +74,7 @@ import {
   COMMANDES_MURALES,
   FIXTURE_FAMILIES,
   seCommande,
+  sePonte,
   usagesPour,
   type FixtureKind,
 } from '../geometry/electrical';
@@ -419,7 +420,7 @@ export function WallElevation({
    * que l'écran ne propose jamais ce que le calcul refusera.
    */
   const voisinePontable = useMemo(() => {
-    if (!selected || selected.kind !== 'prise' || !wall) return null;
+    if (!selected || !sePonte(selected) || !wall) return null;
     const L = segLength(wall) || 1;
     const pans = wallRuns(wall, openings);
     const panDe = (along: number) =>
@@ -434,7 +435,7 @@ export function WallElevation({
       fixtures.find(
         f =>
           f.id !== selected.id &&
-          f.kind === 'prise' &&
+          sePonte(f) &&
           f.wallId === selected.wallId &&
           f.side === selected.side &&
           panDe(f.along) === mien,

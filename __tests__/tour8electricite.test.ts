@@ -424,3 +424,31 @@ describe('12. dehors, aucun point lumineux exigé ni posé', () => {
     expect(poses('Chambre')).toContain('dcl');
   });
 });
+
+describe('13. les prises doubles et triples se pontent, et la hauteur se compte', () => {
+  const metre = (fixtures: Fixture[]) => {
+    const rooms = deuxPieces('Séjour', 'Chambre');
+    const parts = roomParts(MURS, rooms as never);
+    const entrees = roomInputsOf(rooms, parts);
+    const tous = [app('tableau', 'o', 1.5, 1.35), ...fixtures];
+    const plan = planRoutes(MURS, entrees, parts, tous, fixturePlacement(tous, MURS, entrees))!;
+    return fixtures.map((f) => ({ ...plan.traces.find((t) => t.id === f.id)!.pose!, conduit: [...plan.metre.values()].flatMap((m) => m.troncons).find((t) => t.id === f.id)!.conduit }));
+  };
+
+  it.each(['prise2', 'prise3'] as const)('une %s part de la prise d’à côté, pas du tableau', (kind) => {
+    const [, seconde] = metre([app('prise', 'n1', 1, 0.25), app(kind, 'n1', 2.5, 0.25)]);
+    expect(seconde.kind).toBe('mur');
+    expect(seconde.conduit).toBeCloseTo(1.5, 6);
+  });
+
+  it('de la plinthe à 1,10 m : les 85 cm de montée sont dans la gaine', () => {
+    const [, seconde] = metre([app('prise', 'n1', 1, 0.25), app('prise', 'n1', 2.5, 1.1)]);
+    expect(seconde.conduit).toBeCloseTo(1.5 + 0.85, 6);
+    expect(seconde).toMatchObject({ niveau: 1.1, depuis: 0.25, jusqua: 1.1 });
+  });
+
+  it('celle qui refuse, et la plaque RJ45 + prise, repartent du tableau', () => {
+    expect(metre([app('prise', 'n1', 1, 0.25), app('prise2', 'n1', 2.5, 0.25, { sansPontage: true })])[1].kind).toBe('plafond');
+    expect(metre([app('prise', 'n1', 1, 0.25), app('rjPrise', 'n1', 2.5, 0.25)])[1].kind).toBe('plafond');
+  });
+});
