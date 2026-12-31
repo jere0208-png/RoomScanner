@@ -16,12 +16,14 @@ import type { StyleDeLuminaire } from '../geometry/luminaires';
 import { autresPieces, avecLaPose, lirePieceAEclairer, poseDeLaProposition, poseDuLogement, type PlanAEclairer, type PoseDEclairage } from '../geometry/pieceAEclairer';
 import { proposerEclairage, remettreDAplomb, type FamilleDEclairage, type PropositionDEclairage } from '../geometry/propositionsLumiere';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { bandeFranche, type Bande } from '../ui/bandeFranche';
 import { haptic } from '../ui/haptic';
 import { Bouton } from './Bouton';
 import { BoutonRond } from './BoutonRond';
 import { PieceTournante, useMoinsDeMouvement } from './DecorSheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { fondDeCarte } from './PetiteFeuille';
+import { LampesDeLaCarte } from './LampesDeLaCarte';
 import { PlanEclaire } from './PlanEclaire';
 import { Presse } from './Presse';
 import { SheetShell } from './Sheet';
@@ -34,9 +36,13 @@ export const STYLES_DE_LUMIERE: { cle: StyleDeLuminaire; nom: string }[] = [
   { cle: 'chic', nom: 'Chic' },
 ];
 
+const TOUS_LES_STYLES = [{ cle: undefined, nom: 'Tous les styles' }, ...STYLES_DE_LUMIERE];
+
 const BORD = 18;
 const ECART = 10;
 const DESSIN = 118;
+/** La colonne des vrais modèles, à droite du petit plan. */
+const LAMPES = 66;
 const AU_NOMBRE = 'au-nombre';
 /** Combien d'idées gardent les lampes en place : le reste du choix est dessous. */
 const COMPLEMENTS = 4;
@@ -119,7 +125,7 @@ export function EclairageSheet({
     recentrée revient : elle ne s'en va pas).
   */
   const partent = entiere && pose ? entiere.retirer.length - (prise?.deplace ? pose.retirer.length : 0) : 0;
-  const remplace = partent > 1 ? `Remplace les ${partent} lampes du plan.` : partent ? 'Remplace la lampe du plan.' : null;
+  const remplace = partent > 1 ? `Vos ${partent} lampes actuelles seront remplacées.` : partent ? 'Votre lampe actuelle sera remplacée.' : null;
 
   /*
     LA PIÈCE S'ALLUME — à l'ouverture, et à chaque carte touchée. Trois lecteurs
@@ -155,6 +161,16 @@ export function EclairageSheet({
     setChoisie(AU_NOMBRE);
   };
 
+  /** Les mots se mesurent une fois ; la rangée se règle alors pour être coupée au milieu d'un bouton. */
+  const mots = useRef<number[]>([]);
+  const [bande, setBande] = useState<Bande>({ ecart: 8, marge: 14 });
+  const mesurer = (i: number, l: number) => {
+    mots.current[i] = l;
+    if (TOUS_LES_STYLES.some((_, k) => !(mots.current[k] > 0))) return;
+    const b = bandeFranche(mots.current, Math.min(width, 620), BORD);
+    if (b.ecart !== bande.ecart || b.marge !== bande.marge) setBande(b);
+  };
+
   const nomDe = (p: PropositionDEclairage) => (p.id === AU_NOMBRE ? `${nombre} spots en ligne` : p.nom);
 
   const laCarte = (p: PropositionDEclairage, i: number) => {
@@ -169,7 +185,10 @@ export function EclairageSheet({
           accessibilityHint={p.raison}
           accessibilityState={{ selected: cette }}
           onPress={() => choisir(p.id)}>
-          <PlanEclaire piece={piece!} points={surLaCarte(p)} largeur={carte - 4} hauteur={DESSIN} />
+          <View style={s.dessin}>
+            <PlanEclaire piece={piece!} points={surLaCarte(p)} largeur={carte - 4 - LAMPES} hauteur={DESSIN} />
+            <LampesDeLaCarte points={p.points} largeur={LAMPES - 6} hauteur={DESSIN} />
+          </View>
           {i === 0 && !compte ? <Text style={s.conseil}>Conseillé</Text> : null}
           <Text style={[s.nom, cette && s.nomPris, compte && s.nomCompte]}>{nom}</Text>
           {gros && cette ? <Text style={[s.raison, s.raisonDeCarte]}>{p.raison}</Text> : null}
@@ -213,14 +232,14 @@ export function EclairageSheet({
             </View>
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.bande} contentContainerStyle={s.pastilles}>
-            {[{ cle: undefined, nom: 'Tous les styles' }, ...STYLES_DE_LUMIERE].map((x) => (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.bande} contentContainerStyle={[s.pastilles, { gap: bande.ecart }]}>
+            {TOUS_LES_STYLES.map((x, i) => (
               <Presse
                 key={x.nom}
                 accessibilityRole="button"
                 accessibilityLabel={x.cle ? `Style ${x.nom.toLowerCase()}` : x.nom}
                 accessibilityState={{ selected: style === x.cle }}
-                style={[s.pastille, style === x.cle && s.pastillePrise]}
+                style={[s.pastille, { paddingHorizontal: bande.marge }, style === x.cle && s.pastillePrise]}
                 onPress={() => {
                   haptic('leger');
                   setStyle(x.cle);
@@ -228,7 +247,10 @@ export function EclairageSheet({
                   setIdee(choisie ? prise.famille : idee);
                   setChoisie(null);
                 }}>
-                <Text style={[s.pastilleMot, style === x.cle && s.pastilleMotPris]} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                <Text
+                  style={[s.pastilleMot, style === x.cle && s.pastilleMotPris]}
+                  maxFontSizeMultiplier={PLAFOND_BARRE}
+                  onLayout={(e) => mesurer(i, e.nativeEvent.layout.width)}>
                   {x.nom}
                 </Text>
               </Presse>
@@ -291,6 +313,7 @@ const getStyles = themedStyles((c: Palette) =>
     etiquetteMot: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '800' },
     bande: { flexGrow: 0, flexShrink: 0, marginTop: 12, marginHorizontal: -BORD },
     pastilles: { flexDirection: 'row', gap: 8, paddingHorizontal: BORD },
+    dessin: { flexDirection: 'row' },
     pastille: { minHeight: 38, paddingHorizontal: 14, borderRadius: 19, justifyContent: 'center', backgroundColor: c.surfaceSunken },
     pastillePrise: { backgroundColor: c.ink },
     pastilleMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
