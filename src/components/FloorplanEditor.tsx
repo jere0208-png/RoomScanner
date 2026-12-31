@@ -1252,6 +1252,7 @@ function ChoixSousLeDoigt({
         style={StyleSheet.absoluteFill}
         activeOpacity={1}
         onPress={onFermer}
+        accessibilityRole="button"
         accessibilityLabel="Fermer le choix"
       />
       <View pointerEvents="none" style={[styles.choixDoigt, { left: choix.x - 9, top: choix.y - 9 }]} />
@@ -5069,6 +5070,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               .map((p) => `${p.x},${p.y}`)
               .join(' ')}
             fill={c.ink}
+            accessible={editable && !!onRecoin}
+            accessibilityLabel="Recoin fermé"
             // Un placard fermé sans porte se poche aussi : un appui le déclare.
             onPress={
               editable && onRecoin
@@ -5298,6 +5301,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               return (
                 <Polygon
                   key={`pier-hit-${w.id}-${ri}`}
+                  accessible
+                  accessibilityLabel="Retour de mur"
                   points={pts}
                   fill="transparent"
                   stroke="transparent"
@@ -5540,6 +5545,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             <CacheEnVol key={o.id} baie={o.id}>
               <G
                 testID={`baie-${o.id}`}
+                accessible={editable}
+                accessibilityLabel={actes.current.cibleDeLaBaie(o.id).libelle}
                 onPress={
                   prenable && onSelectOpening
                     ? () => actes.current.toucher(actes.current.cibleDeLaBaie(o.id), () => actes.current.appuiSurLaBaie(o.id))
@@ -6159,8 +6166,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const pose = posesDesCotes.get(`w:${w.id}`);
       if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return [];
       const ancre = pose.attache ?? pose.pied ?? pose;
-      const p = plaqueDeCote(`${(longueurDuCote(w, pose) ?? segLength(w)).toFixed(2)} m`, corpsDesCotes.mur);
-      return [{ id: w.id, ancre, p, x: pose.x - ancre.x, y: pose.y - ancre.y, angle: lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle }];
+      const long = (longueurDuCote(w, pose) ?? segLength(w)).toFixed(2);
+      const p = plaqueDeCote(`${long} m`, corpsDesCotes.mur);
+      return [{ id: w.id, nom: `Mur de ${long.replace('.', ',')} mètres`, ancre, p, x: pose.x - ancre.x, y: pose.y - ancre.y, angle: lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle }];
     });
   }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
   /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. */
@@ -6184,8 +6192,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const doigtsDesCotes = useMemo(() => {
     if (!cotesAToucher) return null;
     const cibles = (cle: string, autour: number, choisir: (id: string) => () => void) =>
-      cotesAToucher.map(({ id, ancre, p, x, y, angle }) => (
-        <SousLeMot key={`${cle}-cote-${id}`} ancre={ancre} reduit={reduitCotes} onPress={choisir(id)}>
+      cotesAToucher.map(({ id, nom, ancre, p, x, y, angle }) => (
+        // VoiceOver choisit le mur par son chiffre ; la marge autour du chiffre ne se lit pas en plus.
+        <SousLeMot key={`${cle}-cote-${id}`} accessible={!autour} accessibilityLabel={nom} ancre={ancre} reduit={reduitCotes} onPress={choisir(id)}>
           <Rect
             x={x - p.w / 2 - autour}
             y={y - p.h / 2 - autour}
@@ -6216,6 +6225,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               <SousLeMot
                 key={`doigt-photo-${ph.id}`}
                 testID={`doigt-photo-${ph.id}`}
+                accessible
+                accessibilityLabel="Photo du mur"
                 ancre={mMots.toPx(facePoint(face, faceX(face, ph.along), 0.14))}
                 reduit={reduitNoms}
                 onPress={() => onSelectPhoto(ph.id)}>
@@ -6818,6 +6829,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     y2={b2.y}
                     marge={26}
                     strokeLinecap="round"
+                    accessible
+                    accessibilityLabel="Poser le mur ici"
                     onPress={() => onPose?.(pose.id)}
                   />
                 </G>
@@ -7163,7 +7176,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               const choisie = cle === selectedMesureId;
               const encre = vive || choisie ? c.blue : c.ink;
               return (
-                <G key={cle} onPress={choisirLaMesure(cle, vive)}>
+                <G key={cle} accessible={!vive && editable} accessibilityLabel={`Mesure de ${texteDeMesure(m)}`} onPress={choisirLaMesure(cle, vive)}>
                   {!vive && editable ? (
                     <>
                       <LigneAViser x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} marge={22} />

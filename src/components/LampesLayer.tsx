@@ -60,7 +60,7 @@ export const LampesLayer = React.memo(function LampesLayer({
               <Polyline points={points} fill="none" stroke={LUEUR} strokeOpacity={0.28} strokeWidth={trait * 5} strokeLinejoin="round" />
               <Polyline points={points} fill="none" stroke={CERNE} strokeWidth={trait * 2.6} strokeLinejoin="round" />
               <Polyline points={points} fill="none" stroke={LAMPE} strokeWidth={trait * 1.4} strokeLinejoin="round" />
-              {toucher && <TraceAViser d={pts.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ')} large={18} onPress={toucher} />}
+              {toucher && <TraceAViser d={pts.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ')} large={18} accessible accessibilityLabel="Lampe" onPress={toucher} />}
             </G>
           );
         }
@@ -77,7 +77,7 @@ export const LampesLayer = React.memo(function LampesLayer({
               <Rect {...barre(trait * 2.4)} fill={LUEUR} fillOpacity={0.28} />
               {prise && <Rect {...barre(trait * 3)} fill="none" stroke={c.blue} strokeWidth={trait * 1.6} />}
               <Rect {...barre(0)} fill={LAMPE} stroke={CERNE} strokeWidth={trait} />
-              {toucher && <RondAViser cx={0} cy={0} corps={r} marge={MARGE_DU_DOIGT} mini={DOIGT_MINI} onPress={toucher} />}
+              {toucher && <RondAViser cx={0} cy={0} corps={r} marge={MARGE_DU_DOIGT} mini={DOIGT_MINI} accessible accessibilityLabel="Lampe" onPress={toucher} />}
             </G>
           );
         }
@@ -86,7 +86,7 @@ export const LampesLayer = React.memo(function LampesLayer({
             <Circle cx={q.x} cy={q.y} r={r + trait * 2.4} fill={LUEUR} fillOpacity={0.28} />
             {prise && <Circle cx={q.x} cy={q.y} r={r + trait * 3} fill="none" stroke={c.blue} strokeWidth={trait * 1.6} />}
             <Circle cx={q.x} cy={q.y} r={r} fill={LAMPE} stroke={CERNE} strokeWidth={trait} />
-            {toucher && <RondAViser cx={q.x} cy={q.y} corps={r} marge={MARGE_DU_DOIGT} mini={DOIGT_MINI} onPress={toucher} />}
+            {toucher && <RondAViser cx={q.x} cy={q.y} corps={r} marge={MARGE_DU_DOIGT} mini={DOIGT_MINI} accessible accessibilityLabel="Lampe" onPress={toucher} />}
           </G>
         );
       })}

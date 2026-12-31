@@ -50,6 +50,7 @@ export function SurprisePro() {
             visant un petit mot gris retient, il ne propose plus. */}
         <Pressable
           style={StyleSheet.absoluteFill}
+          accessibilityRole="button"
           accessibilityLabel="Fermer"
           onPress={fermer}
         />
