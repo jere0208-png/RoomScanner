@@ -961,8 +961,12 @@ export function Exploration({
     choisissait pas la pièce de départ. Le visiteur s'y pose comme à
     l'entrée : au cœur de la pièce, face à sa profondeur.
   */
+  const dejaVue = useRef<Record<string, number>>({});
   const allerDans = (roomId: string, nom: string) => {
-    const d = arriverDans(roomId);
+    // ESSAI : le premier appui montre l'ancienne arrivée, le second la nouvelle.
+    const fois = (dejaVue.current[roomId] = (dejaVue.current[roomId] ?? 0) + 1);
+    const vieux = pointDeDepart(walls, rooms, obstacles, undefined, roomId);
+    const d = fois % 2 ? vieux && { ...vieux, tangage: -0.12 } : arriverDans(roomId);
     if (!d) return;
     haptic('leger');
     arreterTout();

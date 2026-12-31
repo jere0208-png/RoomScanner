@@ -34,226 +34,153 @@ name: Eclairage
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 8000
-- takeScreenshot: ${THEME}-80-sejour-entree
-- swipe:
-    start: "75%,62%"
-    end: "75%,56%"
-    duration: 900
+- takeScreenshot: ${THEME}-80-ouverture
+- tapOn:
+    text: "Aller dans : Vitres"
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-81-sejour-0
-- swipe:
-    start: "85%,60%"
-    end: "63%,60%"
-    duration: 900
+    timeout: 4000
+- takeScreenshot: ${THEME}-81-vitres-0avant
+- tapOn:
+    text: "Aller dans : Vitres"
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-81-sejour-1
+    timeout: 4000
+- takeScreenshot: ${THEME}-81-vitres-1apres
 - swipe:
     start: "85%,60%"
     end: "63%,60%"
     duration: 900
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-81-sejour-2
+    timeout: 4000
+- takeScreenshot: ${THEME}-82-vitres-1
 - swipe:
     start: "85%,60%"
     end: "63%,60%"
     duration: 900
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-81-sejour-3
+    timeout: 4000
+- takeScreenshot: ${THEME}-82-vitres-2
 - swipe:
     start: "85%,60%"
     end: "63%,60%"
     duration: 900
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-81-sejour-4
+    timeout: 4000
+- takeScreenshot: ${THEME}-82-vitres-3
 - swipe:
     start: "85%,60%"
     end: "63%,60%"
     duration: 900
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-81-sejour-5
+    timeout: 4000
+- takeScreenshot: ${THEME}-82-vitres-4
 - swipe:
     start: "85%,60%"
     end: "63%,60%"
     duration: 900
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-81-sejour-6
+    timeout: 4000
+- takeScreenshot: ${THEME}-82-vitres-5
 - swipe:
     start: "85%,60%"
     end: "63%,60%"
     duration: 900
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-81-sejour-7
+    timeout: 4000
+- takeScreenshot: ${THEME}-82-vitres-6
 - swipe:
     start: "85%,60%"
     end: "63%,60%"
     duration: 900
 - waitForAnimationToEnd:
-    timeout: 5000
-- swipe:
-    start: "75%,62%"
-    end: "75%,48%"
-    duration: 900
+    timeout: 4000
+- takeScreenshot: ${THEME}-82-vitres-7
+- tapOn:
+    text: "Aller dans : Studio"
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-82-dessous
+    timeout: 4000
+- takeScreenshot: ${THEME}-83-studio-0avant
+- tapOn:
+    text: "Aller dans : Studio"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: ${THEME}-83-studio-1apres
+- tapOn:
+    text: "Aller dans : S.jour.*"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: ${THEME}-84-sejour-0avant
+- tapOn:
+    text: "Aller dans : S.jour.*"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: ${THEME}-84-sejour-1apres
 - tapOn:
     text: "Aller dans : Chambre"
 - waitForAnimationToEnd:
-    timeout: 6000
-- takeScreenshot: ${THEME}-83-chambre-entree
-- swipe:
-    start: "75%,62%"
-    end: "75%,56%"
-    duration: 900
+    timeout: 4000
+- takeScreenshot: ${THEME}-85-chambre-0avant
+- tapOn:
+    text: "Aller dans : Chambre"
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-84-chambre-0
-- swipe:
-    start: "85%,60%"
-    end: "63%,60%"
-    duration: 900
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-84-chambre-1
-- swipe:
-    start: "85%,60%"
-    end: "63%,60%"
-    duration: 900
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-84-chambre-2
+    timeout: 4000
+- takeScreenshot: ${THEME}-85-chambre-1apres
 - swipe:
     start: "75%,56%"
-    end: "75%,61%"
+    end: "75%,51%"
     duration: 900
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-84-chambre-2bas
+    timeout: 4000
+- takeScreenshot: ${THEME}-85-chambre-draps
 - swipe:
-    start: "75%,62%"
-    end: "75%,56%"
+    start: "88%,34%"
+    end: "88%,14%"
     duration: 900
 - waitForAnimationToEnd:
-    timeout: 5000
-- swipe:
-    start: "85%,60%"
-    end: "63%,60%"
-    duration: 900
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-84-chambre-3
-- swipe:
-    start: "85%,60%"
-    end: "63%,60%"
-    duration: 900
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-84-chambre-4
+    timeout: 4000
 - tapOn:
     text: "Aller dans : Salle d.eau"
 - waitForAnimationToEnd:
-    timeout: 6000
-- takeScreenshot: ${THEME}-85-sde-entree
-- swipe:
-    start: "75%,62%"
-    end: "75%,56%"
-    duration: 900
+    timeout: 4000
+- takeScreenshot: ${THEME}-86-sde-0avant
+- tapOn:
+    text: "Aller dans : Salle d.eau"
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-86-sde-0
+    timeout: 4000
+- takeScreenshot: ${THEME}-86-sde-1apres
 - swipe:
     start: "60%,60%"
-    end: "77%,60%"
+    end: "70%,60%"
     duration: 900
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-86-sde-1
-- swipe:
-    start: "60%,60%"
-    end: "77%,60%"
-    duration: 900
+    timeout: 4000
+- takeScreenshot: ${THEME}-86-sde-douche
+- tapOn:
+    text: "Aller dans : Couloir"
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-86-sde-2
-- swipe:
-    start: "75%,56%"
-    end: "75%,62%"
-    duration: 900
+    timeout: 4000
+- takeScreenshot: ${THEME}-87-couloir-0avant
+- tapOn:
+    text: "Aller dans : Couloir"
 - waitForAnimationToEnd:
-    timeout: 5000
-- swipe:
-    start: "60%,60%"
-    end: "77%,60%"
-    duration: 900
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-86-sde-3
-- swipe:
-    start: "60%,60%"
-    end: "77%,60%"
-    duration: 900
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-86-sde-4
+    timeout: 4000
+- takeScreenshot: ${THEME}-87-couloir-1apres
 - tapOn:
     text: "Aller dans : Bureau"
 - waitForAnimationToEnd:
-    timeout: 6000
-- takeScreenshot: ${THEME}-87-bureau-entree
-- swipe:
-    start: "75%,62%"
-    end: "75%,56%"
-    duration: 900
+    timeout: 4000
+- takeScreenshot: ${THEME}-88-bureau-0avant
+- tapOn:
+    text: "Aller dans : Bureau"
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-88-bureau-0
-- swipe:
-    start: "85%,60%"
-    end: "63%,60%"
-    duration: 900
-- waitForAnimationToEnd:
-    timeout: 5000
-- swipe:
-    start: "85%,60%"
-    end: "63%,60%"
-    duration: 900
-- waitForAnimationToEnd:
-    timeout: 5000
-- swipe:
-    start: "85%,60%"
-    end: "63%,60%"
-    duration: 900
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-88-bureau-3
-- swipe:
-    start: "85%,60%"
-    end: "63%,60%"
-    duration: 900
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-88-bureau-4
-- swipe:
-    start: "88%,31%"
-    end: "88%,17%"
-    duration: 700
+    timeout: 4000
+- takeScreenshot: ${THEME}-88-bureau-1apres
 - tapOn:
     text: "Aller dans : Entr.e"
 - waitForAnimationToEnd:
-    timeout: 6000
-- takeScreenshot: ${THEME}-89-entree-entree
-- swipe:
-    start: "75%,62%"
-    end: "75%,56%"
-    duration: 900
+    timeout: 4000
+- takeScreenshot: ${THEME}-89-entree-0avant
+- tapOn:
+    text: "Aller dans : Entr.e"
 - waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: ${THEME}-90-entree-0
+    timeout: 4000
+- takeScreenshot: ${THEME}-89-entree-1apres
