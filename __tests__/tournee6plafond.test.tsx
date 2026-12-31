@@ -268,7 +268,7 @@ describe('plusieurs choses sous le doigt', () => {
     expect(plafond).not.toHaveBeenCalled();
     const lignes = t.root.findAll((n) => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Choisir ') && typeof n.props.onPress === 'function');
     // (Un bouton se lit deux fois dans l'arbre de test : le composant et sa vue.)
-    expect([...new Set(lignes.map((n) => n.props.accessibilityLabel))]).toEqual(['Choisir Point lumineux DCL', 'Choisir Table']);
+    expect([...new Set(lignes.map((n) => n.props.accessibilityLabel))]).toEqual(['Choisir Abat-jour en tissu', 'Choisir Table']);
     act(() => lignes.find((n) => n.props.accessibilityLabel === 'Choisir Table')!.props.onPress());
     expect(meuble).toHaveBeenCalledWith('table');
     expect(t.root.findAll((n) => n.props.accessibilityLabel === 'Choisir Table')).toHaveLength(0);

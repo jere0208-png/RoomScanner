@@ -151,9 +151,18 @@ describe('les propositions, dans toutes les pièces du banc', () => {
   it('des mots simples : deux à sept mots, ni prix ni jargon', () => {
     expect(fautes((_c, p) => {
       const n = p.nom.split(' ').length;
-      if (n < 2 || n > 7 || p.nom.length > 38 || new Set(_c.ps.map((q) => q.nom)).size !== _c.ps.length) return `« ${p.nom} »`;
+      if (n < 2 || n > 7 || p.nom.length > 42 || new Set(_c.ps.map((q) => q.nom)).size !== _c.ps.length) return `« ${p.nom} »`;
       return /€|prix|lux|lumen|kelvin|\bIP\d|volume|norme|DCL|NF C/i.test(`${p.nom} ${p.raison}`) && `« ${p.raison} »`;
     })).toEqual([]);
+  });
+
+  /*
+    LE NOM DIT DES LAMPES, PUIS OÙ — relevé de deux lecteurs neufs sur deux : « Barre et plan de travail » n'est pas compris.
+    « Plan de travail », « Rangements », « Centre » sont des lieux : aucun ne peut tenir lieu de lampe.
+  */
+  it('chaque morceau du nom est une lampe que tout le monde connaît', () => {
+    const LAMPE = /spots?\b|plafonniers?\b|suspensions?\b|appliques?\b|lampes?\b|barres? lumineuses?|lignes? lumineuses?|ruban lumineux|bande LED|\bautres?$|^une au salon$/i;
+    expect([...new Set(fautes((_c, p) => p.nom.replace(/ (à|sur|au) (table|la table|l’îlot) et (au|à|l’)/g, ' ').split(/, | et /).some((m) => !LAMPE.test(m)) && `« ${p.nom} »`))]).toEqual([]);
   });
 
   it('le point central est toujours là dans un séjour ou une chambre plate', () => {

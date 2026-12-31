@@ -65,7 +65,6 @@ export function EclairageSheet({
   /** Le style change : on garde la même idée, dans ses nouveaux luminaires. */
   const [idee, setIdee] = useState<FamilleDEclairage | null>(null);
   const [nombre, setNombre] = useState(4);
-  const [enPlan, setEnPlan] = useState(false);
   /** Les autres pièces aussi. */
   const [partout, setPartout] = useState(false);
   const repos = useRef(0);
@@ -75,7 +74,6 @@ export function EclairageSheet({
     setStyle(lirePieceAEclairer(plan, roomId)?.styleDuLogement);
     setChoisie(null);
     setIdee(null);
-    setEnPlan(false);
     setPartout(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId]);
@@ -110,11 +108,18 @@ export function EclairageSheet({
     return [...(piece?.deja ?? []).filter((x) => !partent.has(x.id)), ...p.points];
   };
   const autres = useMemo(() => (id ? autresPieces(plan, id).length : 0), [plan, id]);
+  /** Ce qui sera vraiment écrit au plan : cette pièce, ou tout le logement. */
+  const entiere = useMemo(() => (partout && autres && id && prise ? poseDuLogement(plan, id, prise, style) : pose), [partout, autres, plan, id, prise, style, pose]);
   const poser = () => {
-    if (!pose || !id || !prise) return;
-    onPoser(partout && autres ? poseDuLogement(plan, id, prise, style) : pose, id);
+    if (entiere && id) onPoser(entiere, id);
   };
-  const motDuBouton = partout && autres ? 'Éclairer toutes les pièces' : prise?.deplace ? 'Recentrer' : prise?.complete ? 'Ajouter ces lampes' : pose?.retirer.length ? 'Remplacer les lampes' : 'Poser ces lampes';
+  /*
+    « REMPLACER LES LAMPES » FAISAIT CROIRE À UN ACHAT — deux lecteurs neufs sur deux, arrêtés au dernier geste. Le bouton
+    dit donc toujours la même chose, et où cela se passe. Les lampes qui s'en vont se comptent au-dessus (une lampe
+    recentrée revient : elle ne s'en va pas).
+  */
+  const partent = entiere && pose ? entiere.retirer.length - (prise?.deplace ? pose.retirer.length : 0) : 0;
+  const remplace = partent > 1 ? `Remplace les ${partent} lampes du plan.` : partent ? 'Remplace la lampe du plan.' : null;
 
   /*
     LA PIÈCE S'ALLUME — à l'ouverture, et à chaque carte touchée. Trois lecteurs
@@ -196,31 +201,16 @@ export function EclairageSheet({
         </Text>
       ) : (
         <>
-          <View style={[s.vue, enPlan && s.vueDEnHaut, { height: hautDeLaVue }]} onTouchStart={() => (repos.current = Date.now())}>
-            {enPlan ? (
-              <PlanEclaire piece={piece} points={surLaCarte(prise)} largeur={large} hauteur={hautDeLaVue} marge={16} />
-            ) : roomId ? (
+          <View style={[s.vue, { height: hautDeLaVue }]} onTouchStart={() => (repos.current = Date.now())}>
+            {roomId ? (
               <View style={s.piece}>
                 <PieceTournante pieceId={id} repos={repos} essai={essai} />
                 <Animated.View testID="penombre" pointerEvents="none" style={[s.penombre, { opacity: penombre }]} />
               </View>
             ) : null}
-            {enPlan ? null : (
-              <View pointerEvents="none" style={[s.etiquette, { maxWidth: large - (gros ? 118 : 104) }]} accessible={false}>
-                <Text style={s.etiquetteMot} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>{nomDe(prise)}</Text>
-              </View>
-            )}
-            <Presse
-              accessibilityRole="button"
-              accessibilityLabel={enPlan ? 'Voir en 3D' : 'Voir d’en haut'}
-              hitSlop={8}
-              style={[s.bascule, enPlan && s.basculeDedans]}
-              onPress={() => {
-                haptic('leger');
-                setEnPlan((v) => !v);
-              }}>
-              <Text style={s.basculeMot} maxFontSizeMultiplier={PLAFOND_BARRE}>{enPlan ? 'En 3D' : 'D’en haut'}</Text>
-            </Presse>
+            <View pointerEvents="none" style={[s.etiquette, { maxWidth: large }]} accessible={false}>
+              <Text style={s.etiquetteMot} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>{nomDe(prise)}</Text>
+            </View>
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.bande} contentContainerStyle={s.pastilles}>
@@ -274,10 +264,8 @@ export function EclairageSheet({
           <View style={s.filet} />
           <View style={s.pied}>
             {gros ? null : <Text style={s.raison}>{prise.raison}</Text>}
-            <Bouton
-              label={motDuBouton}
-              onPress={poser}
-            />
+            {remplace ? <Text style={s.remplace}>{remplace}</Text> : null}
+            <Bouton label="Mettre dans mon plan" onPress={poser} />
           </View>
         </>
       )}
@@ -291,29 +279,12 @@ const getStyles = themedStyles((c: Palette) =>
     tete: { flexShrink: 0 },
     vide: { color: c.inkSoft, fontSize: 15, lineHeight: 21, marginTop: 14, marginBottom: 34 },
     vue: { flexShrink: 0, marginTop: 10 },
-    vueDEnHaut: { borderRadius: radius.lg, overflow: 'hidden', backgroundColor: c.surfaceSunken },
-    bascule: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      height: 36,
-      minWidth: 52,
-      paddingHorizontal: 14,
-      borderRadius: 18,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: c.surface,
-      borderWidth: 1,
-      borderColor: c.lineStrong,
-    },
-    basculeDedans: { top: 10, right: 10 },
     penombre: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: '#0E0B08' },
     // Sous le nom, pas derrière : une lampe au fond de la pièce se voit toujours.
     piece: { flex: 1, marginTop: 34, borderRadius: radius.lg, overflow: 'hidden' },
     // Le liseré bleu de la carte choisie, repris sur la grande image : c'est elle qu'on regarde.
     etiquette: { position: 'absolute', left: 0, top: 0, minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 18, backgroundColor: c.surface, borderWidth: 2, borderColor: c.blue },
     etiquetteMot: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '800' },
-    basculeMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
     bande: { flexGrow: 0, flexShrink: 0, marginTop: 12, marginHorizontal: -BORD },
     pastilles: { flexDirection: 'row', gap: 8, paddingHorizontal: BORD },
     pastille: { minHeight: 38, paddingHorizontal: 14, borderRadius: 19, justifyContent: 'center', backgroundColor: c.surfaceSunken },
@@ -341,6 +312,7 @@ const getStyles = themedStyles((c: Palette) =>
     filet: { height: StyleSheet.hairlineWidth, marginHorizontal: -BORD, backgroundColor: c.lineStrong, flexShrink: 0 },
     pied: { flexShrink: 0, paddingTop: 10, paddingBottom: 30, gap: 10 },
     raisonDeCarte: { paddingHorizontal: 10, marginTop: 4 },
+    remplace: { color: c.ink, fontSize: 14, lineHeight: 19, fontWeight: '700' },
     raison: { color: c.inkSoft, fontSize: 14, lineHeight: 19 },
   }),
 );

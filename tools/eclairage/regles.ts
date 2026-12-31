@@ -122,7 +122,7 @@ export function fautesDe(piece: PieceAEclairer, p: PropositionDEclairage): strin
   const aire = Math.abs(piece.contour.reduce((s, a, i) => { const b = piece.contour[(i + 1) % piece.contour.length]; return s + a.x * b.z - b.x * a.z; }, 0)) / 2;
   if (p.points.length > 6 + aire * 1.1) out.add('trop de lampes');
   const mots = p.nom.split(' ').length;
-  if (mots < 2 || mots > 7 || p.nom.length > 38) out.add('nom trop long ou trop court');
+  if (mots < 2 || mots > 7 || p.nom.length > 42) out.add('nom trop long ou trop court');
   if (/€|prix|lux|lumen|kelvin|\bIP\d|volume|norme|DCL|NF C|undefined|NaN/i.test(`${p.nom} ${p.raison}`)) out.add('jargon');
   if (![p.note, p.lux, ...p.points.flatMap((q) => [q.at.x, q.at.z])].every(Number.isFinite)) out.add('nombre impossible');
   return [...out];

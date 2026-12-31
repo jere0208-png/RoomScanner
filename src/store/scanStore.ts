@@ -64,6 +64,7 @@ import {
 } from '../geometry/ceiling';
 import type { Luminaire } from '../geometry/luminaires';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
+import { sansCesLampes } from '../geometry/lampes';
 import type {
   FloorData,
   JugementDePhoto,
@@ -4818,6 +4819,8 @@ export interface ScanState {
    * neuf arrive, en un seul « Annuler » (voir `geometry/pieceAEclairer`).
    */
   poserEclairage: (pose: PoseDEclairage) => void;
+  /** Retire des lampes, et l'interrupteur caché qui n'allumait qu'elles : un seul « Annuler » (voir `sansCesLampes`). */
+  retirerLampes: (ids: string[]) => void;
   /**
    * RÈGLE LE LUMINAIRE de ces points — plafond ou applique —, d'un seul geste.
    * `cle` : le réglage tenu au doigt, pour qu'un curseur ne fasse qu'un pas.
@@ -12285,8 +12288,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(walls.some((w) => !!w.color) ? { showTextures: true } : {}),
         screen: 'result',
         /*
-          À « Continuer », le mode Électricité pose l'implantation aux normes
-          — même sans meuble (voir `integrerLeScan`, dans `ResultScreen`).
+          Un scan vient d'arriver : `ResultScreen` l'oublie en paraissant, et
+          ne pose rien, même en mode Électricité.
         */
         arrivage: { meubles: objects.length },
         /*
@@ -14275,6 +14278,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory('eclairage');
       const st = get();
       set({ ...avecLaPose(st, pose), dirty: true });
+    },
+
+    retirerLampes: (ids) => {
+      const st = get();
+      if (![...st.ceiling, ...st.fixtures].some((x) => ids.includes(x.id))) return;
+      pushHistory('retirerLampes');
+      set({ ...avecLaPose(st, sansCesLampes(st, ids)), dirty: true });
     },
 
     reglerLuminaires: (reglages, cle) => {
