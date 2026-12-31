@@ -73,7 +73,7 @@ $db->b->exec('CREATE TABLE plans (identifiant TEXT, scan TEXT, nom TEXT CHECK (l
 $dit = null;
 try {
   $dit = deposer($db, 'a', ['nom' => 'un nom bien trop long', 'depart' => 0]);
-} catch (\Exception $e) {
+} catch (\Throwable $e) {
 }
 attendre('une ligne que la base refuse se dit en erreur, pas « changé entre-temps »', $dit === null);
 

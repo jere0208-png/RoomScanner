@@ -253,7 +253,9 @@ $action = $corps['action'] ?? '';
 function base(): mysqli {
   static $db = null;
   if ($db === null) {
-    // PHP 8.1 et suivants : un échec lève une exception, PHP 7 rend false.
+    // Un échec lève une exception, comme d'office depuis PHP 8.1 : avant, une
+    // écriture refusée passait sans bruit.
+    mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
     try {
       $db = mysqli_connect(DB_HOTE, DB_UTILISATEUR, DB_MOT_DE_PASSE, DB_BASE);
     } catch (Throwable $e) {
