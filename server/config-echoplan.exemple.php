@@ -36,6 +36,11 @@ const EMAIL_EXPEDITEUR = 'no-reply@VOTRE-DOMAINE';
 // n'est inscrit au compte (les plans, eux, se déposent quand même).
 const APPLE_BUNDLE_ID = 'fr.echoplan.app';
 
+// Facultatif — les ACHATS DE TEST (TestFlight, Xcode) : gratuits, ils ne
+// s'inscrivent pas au compte. Retirez les deux barres le temps d'un essai,
+// et remettez-les avant la publication.
+// const ABONNEMENTS_DE_TEST = true;
+
 // ---- LA LECTURE DE PLANS PAPIER (Claude, d'Anthropic) — console.anthropic.com
 // → API Keys. La clé ne quitte jamais le serveur. Vide : la lecture se dit
 // « pas encore activée ».

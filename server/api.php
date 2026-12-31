@@ -465,7 +465,9 @@ function noterLAbonnement(mysqli $db, array $compte, $jws): void {
   }
   try {
     $preuve = lirePreuveApple($jws, (int) floor(microtime(true) * 1000));
-    if ($preuve !== null) {
+    // Un achat de test (Sandbox, Xcode) est signé comme un vrai, et gratuit.
+    $deTest = defined('ABONNEMENTS_DE_TEST') && ABONNEMENTS_DE_TEST === true;
+    if ($preuve !== null && ($deTest || $preuve['environnement'] === 'Production')) {
       inscrireAbonnement($db, $compte, $preuve);
     }
   } catch (Throwable $e) {

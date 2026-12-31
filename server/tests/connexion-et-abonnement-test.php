@@ -30,6 +30,13 @@ attendre('seule une identité bien formée peut administrer',
   !\estAdminParmi(['email' => 'patron@exemple.fr'], 'google:abc', ['patron@exemple.fr'])
   && \estAdminParmi(['email' => 'patron@exemple.fr'], 'google:42', ['patron@exemple.fr']));
 
+// ---- 2. Un achat de test n'inscrit rien.
+foreach (['Sandbox', 'Xcode', ''] as $env) {
+  $db = base();
+  attendre('achat de test (' . ($env ?: 'sans environnement') . ') : le plan est gardé, rien ne s’inscrit',
+    deposer($db, 'a', ['preuve' => "$bonne:$env"]) === $oui && gardes($db, 'a') === 1 && ligne($db, 'a')['pro'] === '');
+}
+
 // ---- 3. Une vieille preuve ne raccourcit pas ; un remboursement, si.
 $long = $ms + 365 * 86_400_000;
 $court = $ms + 5 * 86_400_000;
@@ -68,6 +75,12 @@ $ligneDuJournal = erreurPourLeJournal(new \mysqli_sql_exception("Duplicate entry
 attendre('une erreur MySQL : son code, pas sa phrase', strpos($ligneDuJournal, '1062') !== false && strpos($ligneDuJournal, 'client@') === false);
 attendre('une autre erreur garde sa phrase', strpos(erreurPourLeJournal(new \RuntimeException('disque plein')), 'disque plein') !== false);
 attendre('aucune phrase de MySQL ailleurs dans api.php', substr_count($api, '->getMessage()') === 1);
+
+// ---- 2, suite : la configuration peut ouvrir les achats de test (posée en dernier : une constante ne se retire pas).
+\define('ABONNEMENTS_DE_TEST', true);
+$db = base();
+deposer($db, 'a', ['preuve' => "$bonne:Sandbox"]);
+attendre('ABONNEMENTS_DE_TEST à true : l’achat de test s’inscrit', ligne($db, 'a')['pro'] === 'abonnement');
 
 echo $echecs === 0 ? "\nTout passe.\n" : "\n$echecs échec(s).\n";
 exit($echecs === 0 ? 0 : 1);
