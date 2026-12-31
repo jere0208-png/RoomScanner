@@ -4192,20 +4192,13 @@ export function ResultScreen() {
     alerte(p.titre, p.message);
   };
   /*
-    « NOUVEAU SCAN » SCANNE — correctif de l'audit : il ramenait à l'accueil.
-    Il demande d'abord : le plan ouvert est rangé, pas perdu, mais on quitte.
+    « NOUVEAU SCAN » SCANNE, SANS DEMANDER : le bouton ne paraît que sur un
+    plan sans mur, et ce qu'on quitte se range comme avec la flèche de retour.
   */
-  const nouveauScan = () =>
-    alerte('Commencer un nouveau scan ?', 'Ce plan est rangé dans Mes plans : vous le retrouverez tel quel.', [
-      { label: 'Annuler' },
-      {
-        label: 'Scanner',
-        onPress: () => {
-          repartirDeZero();
-          lancerUnScan().catch(refusDuScan);
-        },
-      },
-    ]);
+  const nouveauScan = () => {
+    repartirDeZero();
+    lancerUnScan().catch(refusDuScan);
+  };
 
   /** Amène sous les yeux l'élément visé par un constat. */
   const goToIssue = (issue: Constat) => {
@@ -4909,9 +4902,9 @@ export function ResultScreen() {
   };
 
   /** « … retiré · Annuler » : à l'écran et à VoiceOver ; le dernier remplace le précédent. */
-  const direRetire = (texte: string) => {
+  const direRetire = (texte: string, icone: 'undo' | 'rooms' | 'elec' = 'undo') => {
     astuce(texte, {
-      icone: 'undo',
+      icone,
       // Avec les retours en arrière : « Annulé : … » le remplace.
       famille: 'historique',
       action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
@@ -5102,17 +5095,8 @@ export function ResultScreen() {
           <Presse
             style={styles.emptyGhost}
             accessibilityLabel="Refaire un scan"
-            onPress={() => {
-              // Il RELANCE un scan : il ramenait à l'accueil. Et il range ce
-              // qui existe, après avoir demandé (revue « Hugo » : il
-              // remettait le plan à zéro sans un mot).
-              if (tousLesMurs.length > 0) {
-                nouveauScan();
-                return;
-              }
-              reset();
-              lancerUnScan().catch(refusDuScan);
-            }}>
+            // Il RELANCE un scan : il ramenait à l'accueil. Et il range ce qui existe.
+            onPress={nouveauScan}>
             <Text style={styles.emptyGhostText}>Refaire un scan</Text>
           </Presse>
         )}
@@ -5429,22 +5413,16 @@ export function ResultScreen() {
       return;
     }
     poser();
-    if (total === 0) {
-      // Rien de posé, des points reliés à leur interrupteur : on le dit tel quel.
-      alerte('Points lumineux reliés', pose.rapport.join(SAUT) || 'Chaque point lumineux a maintenant sa commande.');
-      return;
-    }
-    // « Poser PC 110 » × 4 se dit une fois, avec son compte.
-    const comptes = new Map<string, number>();
-    for (const l of suite.poses) comptes.set(l, (comptes.get(l) ?? 0) + 1);
-    const controle = [...comptes].map(([l, n]) => (n > 1 ? `${l} × ${n}` : l));
-    alerte(
-      `${total} pose${total > 1 ? 's' : ''} ajoutée${total > 1 ? 's' : ''}`,
-      [...pose.rapport, ...(controle.length > 0 ? [`Contrôle : ${controle.join(', ')}`] : [])].join(SAUT) +
-        SAUT +
-        SAUT +
-        'Tout est placé hors meubles et hors menuiseries. À vous de ' +
-        'déplacer ce qui ne vous convient pas.',
+    /*
+      ON LE FAIT, ON LE DIT, ÇA S'ANNULE : la fenêtre qui détaillait la pose
+      pièce par pièce arrêtait tout pour montrer ce que le plan montre déjà.
+    */
+    const relies = new Set([...pose.liens, ...suite.liens].map((l) => l.ceilingId)).size;
+    direRetire(
+      total > 0
+        ? `${pluriel(total, 'appareil posé', 'appareils posés')}. Tout se déplace.`
+        : `${pluriel(relies, 'point lumineux relié', 'points lumineux reliés')} à une commande.`,
+      'elec',
     );
   };
 
@@ -6356,19 +6334,12 @@ export function ResultScreen() {
               LE RECOIN EN NOIR SE DÉCLARE — revue « Karim » : un placard
               fermé sans porte comptait comme une gaine, hors des surfaces.
             */
-            onRecoin={(at) =>
-              alerte(
-                'Recoin fermé sans porte',
-                'Il compte comme une gaine technique : en noir, hors des surfaces. Si c’est un placard, il entre dans le métré.',
-                [
-                  { label: 'Laisser en gaine' },
-                  {
-                    label: 'C’est un placard',
-                    onPress: () => useScanStore.getState().declarerRecoin(at),
-                  },
-                ],
-              )
-            }
+            onRecoin={(at) => {
+              // On ne touche un recoin noir que pour ça : c'est fait, et ça s'annule (patron : questions « intempestives »).
+              const avant = useScanStore.getState().rooms.length;
+              useScanStore.getState().declarerRecoin(at);
+              if (useScanStore.getState().rooms.length > avant) direRetire('Recoin compté comme un placard.', 'rooms');
+            }}
             showObjectDims={objDims}
             onToggleObjectDims={() => setObjDims((v) => !v)}
             selectedWallId={selectedWallId}
