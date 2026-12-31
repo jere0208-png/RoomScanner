@@ -49,7 +49,7 @@ jobs:
         with: { name: 's-${{ matrix.v }}', path: '${{ runner.temp }}/s' }
   bilan:
     needs: plans
-    if: always() && !contains(github.event.head_commit.message, '[suites]')
+    if: always() && !contains(github.event.head_commit.message, '[suites]') && !contains(github.event.head_commit.message, '[logis]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -112,3 +112,36 @@ jobs:
           cat r/*/*.txt > resultats/suites.txt
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add resultats && git commit -m 'Essai : suites du juge' && git push origin HEAD:essai/juge-scan
+  logis:
+    if: contains(github.event.head_commit.message, '[logis]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ['ensemble e98a12e', 'avant 0d840bebb7c6c7a2b3bd2144c0955603cd80cd34']
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          set -- ${{ matrix.v }}; echo "V=$1" >> "$GITHUB_ENV"; git worktree add ../v $2; ln -s "$PWD/node_modules" ../v/node_modules; cp tools/juge/jugelogis.test.ts ../v/__tests__/
+          mkdir -p "$RUNNER_TEMP/s" "$RUNNER_TEMP/r"; cd ../v
+          for g in 1 1001 2001 3001; do (N=50 G=$g SORTIE="$RUNNER_TEMP/s/G$g.json" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugelogis.test.ts > "$RUNNER_TEMP/s/$g.log" 2>&1 || tail -30 "$RUNNER_TEMP/s/$g.log") & done; wait
+          python3 "$GITHUB_WORKSPACE/tools/juge/jugelogis.py" 3 "$RUNNER_TEMP"/s/*.json > "$RUNNER_TEMP/r/logis-$1.txt" 2>&1
+      - uses: actions/upload-artifact@v4
+        with: { name: 'l-${{ env.V }}', path: '${{ runner.temp }}/r' }
+  rendreLogis:
+    needs: logis
+    if: always() && contains(github.event.head_commit.message, '[logis]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: r }
+      - run: |
+          cp r/*/*.txt resultats/
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add resultats && git commit -m 'Essai : logements ordinaires' && git push origin HEAD:essai/juge-scan
