@@ -7638,7 +7638,7 @@ export function ResultScreen() {
                   label: 'Déplacer',
                   icone: SOLAIRES.points,
                   sansMot: true,
-                  ghost: noteADeplacer === note.id,
+                  ghost: noteADeplacer !== note.id,
                   onPress: () => {
                     seulGeste('note');
                     // Les deux gestes de note s'excluent : écrire un mot

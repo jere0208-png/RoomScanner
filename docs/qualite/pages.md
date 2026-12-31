@@ -8,10 +8,13 @@ Une page est **finie** quand deux lecteurs neufs sur trois touchent au bon endro
 ### La fiche du mur
 - Sert à : changer un mur, puis revenir au plan.
 - Action principale : un des ronds du bas. Vu en premier : le plan, puis le mur bleu.
-- Lecteurs (31/12, trois) : trois sur trois touchent « Porte ». « Nature » et « Décaler » ne disent rien à personne. Aucun n’est sûr de savoir sortir (deux visent la flèche du haut) ; la croix rouge fait peur (« j'ai peur qu'il efface le mur »).
+- Premiers lecteurs (31/12, trois) : trois sur trois touchent « Porte ». « Nature » et « Décaler » ne disent rien à personne. Ils n'étaient pas sûrs de savoir sortir, mais la question posée y était pour beaucoup : voir la suite.
 - Changé : « Nature » → « Type », « Décaler » → « Bouger », aux mêmes places. « Déplacer » essayé et rendu : trop large, il passait derrière la flèche.
-- Reste : les trois façons de sortir. Planche faite (comme aujourd’hui, A la corbeille, B la corbeille et la coche seule), à montrer au patron : la croix rouge et la coche seule sont ses choix, rien n’est codé.
-- **À remontrer** à trois nouveaux lecteurs.
+- Nouveaux lecteurs (neuf : trois sur la fiche d'aujourd'hui, trois sur chaque proposition de la planche) : neuf sur neuf trouvent le bon outil (« Porte » ou « Bouger ») et neuf sur neuf finissent par la coche. Tous devinent que le rond rouge efface le mur.
+- Hésitations : la croix grise, six sur six là où elle est montrée ; sans elle, deux sur trois pensent à la flèche du haut. « Mesures », cinq sur neuf : « déjà allumé ». Le dessin d'« Épaisseur » n'est pas compris.
+- Changé ensuite : un rond plein veut dire « en marche », et rien d'autre ; « Mesures » devient pâle comme ses voisins.
+- Garder : la coche, les mots, l'ordre des cinq premiers outils.
+- Reste : le dessin d'« Épaisseur » (trois dessins à faire lire) ; la croix rouge et la croix grise, au patron (planche faite). Ce sont ses choix, rien n'est codé.
 
 ### L'accueil, sans plan
 - Sert à : commencer un premier plan.
