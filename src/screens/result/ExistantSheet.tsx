@@ -32,9 +32,9 @@ import {
   Animated,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '../../components/Texte';
 import Svg, { Path } from 'react-native-svg';
 import { radius, useTheme, type Palette } from '../../theme';
 import {

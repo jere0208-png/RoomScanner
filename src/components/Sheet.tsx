@@ -30,7 +30,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
   type GestureResponderHandlers,
@@ -38,6 +37,7 @@ import {
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
+import { Text } from './Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { CroixFermer } from './CroixFermer';

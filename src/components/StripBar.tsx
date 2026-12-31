@@ -28,11 +28,11 @@ import {
   Easing,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
   type ViewStyle,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { CroixFermer } from './CroixFermer';
 import { PLAFOND_BARRE, useTheme, estSombre, SURFACE_BOUTON_SOMBRE } from '../theme';

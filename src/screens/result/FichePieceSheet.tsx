@@ -17,7 +17,8 @@
  *     appellent — posables d'un appui, derrière l'appareil.
  */
 import React from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../../components/Texte';
 import Svg, { Path } from 'react-native-svg';
 import type { CircuitConseille, FicheDeLaPiece } from '../../geometry/fichePiece';
 import { HAUTEUR_HABITABLE } from '../../geometry/fichePiece';

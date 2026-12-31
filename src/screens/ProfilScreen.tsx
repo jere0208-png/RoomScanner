@@ -18,11 +18,11 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   View,
   Linking,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { BackChevron } from '../components/BackChevron';

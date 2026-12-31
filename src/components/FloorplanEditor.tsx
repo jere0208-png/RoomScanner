@@ -7,10 +7,10 @@ import {
   type GestureResponderEvent,
   type GestureResponderHandlers,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, {
   Circle,
   ClipPath,

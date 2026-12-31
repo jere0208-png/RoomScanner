@@ -13,10 +13,11 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { reduireLesAnimations } from '../../ui/useReduceMotion';
+import { Text } from '../../components/Texte';
 import Svg, { Path, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../../theme';
 import { WallElevation } from '../../components/WallElevation';

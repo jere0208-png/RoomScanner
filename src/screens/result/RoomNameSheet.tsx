@@ -6,7 +6,8 @@
  * demander. « Autre… » reste là pour le dixième.
  */
 import React, { useRef } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../components/Texte';
 import { SheetShell } from '../../components/Sheet';
 import { useTheme } from '../../theme';
 import { ROOM_NAME_CHOICES } from '../../geometry/furniture';

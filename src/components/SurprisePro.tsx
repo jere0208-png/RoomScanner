@@ -17,7 +17,8 @@
  * comparatif et le bouton d'abonnement.
  */
 import React from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { ContourVif, TexteVif } from './ContourVif';
 import { offreDeBienvenue, useAccountStore } from '../store/accountStore';
 import { useTheme, type Palette } from '../theme';

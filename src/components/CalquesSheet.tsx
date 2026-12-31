@@ -22,7 +22,8 @@
  * le menu dit l'état réel.
  */
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';

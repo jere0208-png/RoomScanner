@@ -22,10 +22,10 @@ import {
   Animated,
   Easing,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import {
@@ -94,9 +94,6 @@ export function boutonDessous(
   const mot = Math.max(...texte.split(/\s+/).map(m => m.length)) * 7 * e;
   return reste < mot || (texte.length * 7 * e) / reste > 2;
 }
-
-/** « : » et « ? » restent avec leur mot : un message coupé là commençait une ligne par eux. */
-const tenirLesSignes = (texte: string) => texte.replace(/ (?=[:;?!»])/g, '\u00a0').replace(/« /g, '«\u00a0');
 
 export function AstuceHote() {
   const courante = useAstuce(s => s.courante);
@@ -313,7 +310,7 @@ export function AstuceHote() {
                 maxFontSizeMultiplier={PLAFOND_ASTUCE}
                 numberOfLines={4}
               >
-                {tenirLesSignes(courante.texte)}
+                {courante.texte}
               </Text>
             </View>
             {dessous ? null : bouton}

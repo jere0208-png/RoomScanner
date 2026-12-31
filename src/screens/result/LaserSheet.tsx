@@ -22,9 +22,9 @@ import React, { useEffect, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '../../components/Texte';
 import { RoomScan, laserEvents } from 'react-native-room-scan';
 import { radius, useTheme, type Palette } from '../../theme';
 import { auCentimetre, ecartAuScan, mesurePlausible } from '../../geometry/telemetre';

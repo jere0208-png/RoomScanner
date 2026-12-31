@@ -7,7 +7,8 @@
  * La feuille, elle, monte avec lui.
  */
 import React from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
+import { Text } from '../../components/Texte';
 import { useTheme } from '../../theme';
 import { SheetShell } from '../../components/Sheet';
 import { EnTeteFenetre } from '../../components/EnTeteFenetre';

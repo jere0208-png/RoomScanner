@@ -32,10 +32,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { FeuilleDuDossier } from '../export/pdf';
 import { light, PLAFOND_BARRE, radius, shadowCard, useTheme, type Palette } from '../theme';

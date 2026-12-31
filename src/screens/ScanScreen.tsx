@@ -3,10 +3,10 @@ import {
   ActivityIndicator,
   AppState,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScan, RoomScanView, scanEvents } from 'react-native-room-scan';

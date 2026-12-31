@@ -7,7 +7,8 @@
  * portée de doigt pendant qu'on la lit.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from './Texte';
 import { DUREE_BULLE, useBulle } from '../ui/bulle';
 import { themedStyles, useTheme, type Palette } from '../theme';
 

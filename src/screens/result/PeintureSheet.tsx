@@ -17,7 +17,8 @@
  * quand il s'agit d'en parler à quelqu'un au téléphone.
  */
 import React, { useRef } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
+import { Text } from '../../components/Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from '../../components/Sheet';
 import { PLAFOND_BARRE, useTheme } from '../../theme';

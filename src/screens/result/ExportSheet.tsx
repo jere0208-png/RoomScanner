@@ -8,10 +8,10 @@
 import React, { useState } from 'react';
 import {
   ScrollView,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from '../../components/Texte';
 import { useTheme } from '../../theme';
 import { PetiteFeuille, type MurDuFond, type Sortie } from '../../components/PetiteFeuille';
 import { getStyles } from './styles';

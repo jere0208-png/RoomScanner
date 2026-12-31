@@ -4,9 +4,9 @@ import { RetourGlisse } from '../components/RetourGlisse';
 import {
   Linking,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScan } from 'react-native-room-scan';

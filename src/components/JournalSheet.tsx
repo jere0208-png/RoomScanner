@@ -18,7 +18,8 @@
  * garder, l'envoyer, le coller dans un message.
  */
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';

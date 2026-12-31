@@ -39,11 +39,11 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text } from '../../components/Texte';
 import Svg, { Path as SvgPath } from 'react-native-svg';
 import { PLAFOND_BARRE, useTheme } from '../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

@@ -17,7 +17,8 @@
  * Le même film se rejoue depuis « Comment ça marche », sur l'accueil.
  */
 import React, { useEffect, useRef } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import { IconeAmenager, IconeElec } from './IconesUsage';

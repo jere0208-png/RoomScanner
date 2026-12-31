@@ -15,7 +15,9 @@
  * appelle (`tableauDepuisLePlan`), et le dit.
  */
 import React, { useMemo } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dimensionsDuCoffret, implanter, type TableauExistant } from '../geometry/existant';

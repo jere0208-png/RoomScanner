@@ -18,7 +18,9 @@
  *   court, comme sous le pouce.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import type { DepartExistant, Implantation, ModuleImplante } from '../geometry/existant';
 import { radius, useTheme, type Palette } from '../theme';

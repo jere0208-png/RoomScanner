@@ -20,10 +20,10 @@ import {
   Image,
   Easing,
   Platform,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import { captureRef } from 'react-native-view-shot';
 import { RoomScan, RoomScanVisite, type ObjectData } from 'react-native-room-scan';
 import { PLAFOND_BARRE, useTheme } from '../theme';

@@ -4,7 +4,8 @@
  * faire ; dès la première lettre, elle ne garde que ce qui répond.
  */
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from './Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { themedStyles, useTheme, type Palette } from '../theme';
 import type { SavedScan } from '../store/scanStore';

@@ -21,10 +21,10 @@ import React, { useState } from 'react';
 import {
   Platform,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { CloseCross } from './CloseCross';
 import { PLAFOND_TITRE } from './EnTetePage';

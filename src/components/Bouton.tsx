@@ -14,7 +14,8 @@
  *   discret    : surface et liseré — ce qu'on ouvre sans y penser.
  */
 import React from 'react';
-import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from './Texte';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { Presse } from './Presse';
 

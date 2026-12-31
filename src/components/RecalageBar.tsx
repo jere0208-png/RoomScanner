@@ -12,7 +12,8 @@
  * rotation au demi-degré, et toutes se répètent tant qu'on les tient.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { useRepetition } from './ObjectBar';
 import { SOLAIRES } from '../ui/solaires';

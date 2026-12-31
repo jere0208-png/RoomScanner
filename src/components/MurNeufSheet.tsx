@@ -16,7 +16,8 @@
  * la cote : une valeur juste mesurée du mauvais côté est une valeur fausse.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { SheetShell, useKeyboardInset } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';

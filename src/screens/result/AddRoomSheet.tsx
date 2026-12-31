@@ -16,7 +16,8 @@
  * sous le champ — la feuille reste ouverte.
  */
 import React, { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
+import { Text } from '../../components/Texte';
 import { useTheme } from '../../theme';
 import { RoomChoice } from '../../components/RoomChoice';
 import { getStyles } from './styles';

@@ -14,7 +14,8 @@
  * pas est un mensonge écrit noir sur blanc.
  */
 import React from 'react';
-import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { useScanStore, type Screen } from '../store/scanStore';

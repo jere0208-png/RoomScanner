@@ -24,9 +24,10 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';

@@ -14,7 +14,8 @@
  *   deux mille lignes. Il a désormais son fichier, et ses styles avec lui.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { EnTeteTirable, SheetShell } from './Sheet';
 import { titreDeFenetre } from './EnTeteFenetre';

@@ -18,7 +18,8 @@
  * flèche restait éteinte quand « Annuler » marchait, et l'inverse.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu } from './StripBar';

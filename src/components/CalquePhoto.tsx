@@ -40,7 +40,8 @@
  * qui marche, jusqu'au jour où quelqu'un ajoute un troisième calque.
  */
 import React from 'react';
-import { Image, PanResponder, Text, View } from 'react-native';
+import { Image, PanResponder, View } from 'react-native';
+import { Text } from './Texte';
 import { useTheme } from '../theme';
 import {
   bornerCalage,
