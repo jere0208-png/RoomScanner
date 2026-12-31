@@ -9,7 +9,7 @@
 # Une fin de scan : `scan3d`, `scanvisite`, `scanzoom`, `scanfiche`, `scanpose`,
 # `scanglisse`, `scanrouvre`, `scanquitte`,
 # `scan3dlu`, `scanvisitelu`, `scanrouvrevisite`, suivie de `:studio`, `:exemple` ou `:grand` (voir
-# `atelier.js` ; l'app doit avoir été construite après `atelier.py`).
+# `atelier.js` ; `LAMPES=1` : le plafond déjà équipé ; l'app doit avoir été construite après `atelier.py`).
 set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
 SORTIE="$1"; shift
@@ -55,7 +55,7 @@ for SCENE in "${SCENES[@]}"; do
         DONNEES="$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)"
       fi
       rm -f "$DONNEES/tmp/passage.log"
-      LANCEE="$(xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES $([[ "$NOM" == scan* ]] && echo "-logement $OPTION"))"
+      LANCEE="$(xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES $([[ "$NOM" == scan* ]] && echo "-logement $OPTION ${LAMPES:+-lampes YES}"))"
       # Que fait le fil de l'interface pendant qu'il s'arrête ? On le regarde, `REGARDER=1`.
       REPERE=""; [ "$NOM" = scan3d ] && REPERE="en fenetre"; [ "$NOM" = scanquitte ] && REPERE="accrochee maquette"
       if [ "${REGARDER:-0}" = 1 ] && [ -n "$REPERE" ]; then

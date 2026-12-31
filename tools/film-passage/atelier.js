@@ -77,6 +77,25 @@ export function useAtelier(etats) {
   });
 }
 
+/** `-lampes YES` : le mode Électricité, et un plafond déjà équipé — l'exemple a le sien, ailleurs une lampe par pièce. */
+function poserDesLampes(nom) {
+  const { useScanStore } = require('./store/scanStore');
+  const { appartementExemple } = require('./data/exemple');
+  require('./store/usage').useUsage.getState().choisir(true);
+  const { rooms, walls } = useScanStore.getState();
+  const milieu = (r) => {
+    const m = walls.filter((w) => r.wallIds.includes(w.id));
+    const n = 2 * m.length;
+    return { x: m.reduce((t, w) => t + w.a.x + w.b.x, 0) / n, z: m.reduce((t, w) => t + w.a.z + w.b.z, 0) / n };
+  };
+  const ceiling =
+    nom === 'exemple'
+      ? appartementExemple().ceiling
+      : rooms.map((r, i) => ({ id: `lampe-${i}`, kind: 'dcl', roomId: r.id, at: milieu(r) }));
+  useScanStore.setState({ ceiling });
+  noter(`lampes ${ceiling.length}`);
+}
+
 /** La fin d'un scan : trois secondes d'assemblage, puis le chemin de `stop`, à l'identique. */
 export function scanSimule() {
   const nom = Settings.get('logement');
@@ -89,6 +108,7 @@ export function scanSimule() {
   setTimeout(() => {
     noter('releve');
     useScanStore.getState().finalize(releve);
+    if (Settings.get('lampes')) poserDesLampes(nom);
     ouvrirLaPageDeFin({ genre: 'neuf', avant: null, perdus: null });
   }, 3000);
   return true;
