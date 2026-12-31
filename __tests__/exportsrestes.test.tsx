@@ -7,6 +7,7 @@
  *   — un petit logement avait deux feuilles presque vides, métré et menuiseries ;
  *   — deux murs de face sur une feuille n'avaient pas de légende ;
  *   — au DXF, une pièce étroite croisait ses cotes et son nom ;
+ *   — trente pièces tenaient sur une seule A4, au 1:125 ;
  */
 import { resumeDuDossier } from '../src/components/ApercuDuDossier';
 import { buildDxf } from '../src/export/dxf';
@@ -201,5 +202,27 @@ describe('le DXF d’une pièce étroite', () => {
       [...textes.slice(i + 1), ...traits].filter((b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0).map((b) => `${a.mot} / ${b.mot}`),
     );
     expect(chocs).toEqual([]);
+  });
+});
+
+describe('un grand plan', () => {
+  const scan = { name: 'Essai', openings: [], objects: [], ...grille(30, 5) };
+  const s = sommaireDuDossier(scan as never, false, { metre: false });
+  const p = feuilles(buildScanPdf(scan as never, false, { metre: false })).map((f) => f.map((m) => m.mot));
+  it('se coupe en zones à une échelle qui se lit, annoncées par l’ensemble', () => {
+    // 15 × 18 m : l'ensemble, et quatre zones ou plus.
+    expect(s[0].titre).toBe('Plan coté');
+    expect(s.slice(1).map((f) => f.titre)).toEqual(['A', 'B', 'C', 'D', 'E', 'F'].slice(0, s.length - 1).map((l) => `Plan coté, zone ${l}`));
+    expect(s.length).toBeGreaterThan(3);
+    for (const zone of p.slice(1)) expect(zone).toContain('1:50');
+    for (const l of ['A', 'B', 'C', 'D']) expect(p[0]).toContain(l);
+  });
+  it('et chaque pièce est nommée sur la feuille de sa zone', () => {
+    const zones = p.slice(1).flat();
+    for (let i = 1; i <= 30; i++) expect(zones.some((m) => m === `Chambre ${i}`)).toBe(true);
+  });
+  it('un logement courant garde son plan sur une feuille', () => {
+    const t3 = { name: 'Essai', openings: [], objects: [], ...grille(9, 3) };
+    expect(sommaireDuDossier(t3 as never, false, { metre: false }).map((f) => f.titre)).toEqual(['Plan coté']);
   });
 });
