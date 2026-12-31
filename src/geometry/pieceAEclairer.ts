@@ -16,6 +16,7 @@ import { equipeeEnCuisine, estCuisine, fixturePlacement, roomUse, type RoomUse }
 import { battantsDesPortes } from './passage';
 import { luminaireDe, modeleDe, type PointDeLumiere, type StyleDeLuminaire } from './luminaires';
 import { contexteDuPoint } from './lumieres';
+import { PREFIXE } from './origineDesLampes';
 import { proposerEclairage, type PieceAEclairer, type PointPropose, type PropositionDEclairage } from './propositionsLumiere';
 import { meublesDeLaPiece, wetZones } from './volumes';
 

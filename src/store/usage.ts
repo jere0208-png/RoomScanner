@@ -34,6 +34,7 @@
  * tomber la suite entière.
  */
 import { create } from 'zustand';
+import { estEquipe } from '../geometry/origineDesLampes';
 
 /** Où la préférence dort entre deux lancements. */
 export const CLE_USAGE = 'echoplan.usage.v1';
@@ -66,6 +67,9 @@ interface Etat {
    * lui retirer ses prises jusqu'à ce qu'il trouve le réglage, une
    * régression. Si sa bibliothèque porte des appareils, le mode s'allume
    * tout seul.
+   *
+   * LES LAMPES D'UN PARTICULIER NE COMPTENT PAS : « Décorer » en pose depuis
+   * qu'elles se voient pour tout le monde (voir `estEquipe`).
    *
    * Elle ne fait RIEN si une réponse existe déjà — quelqu'un qui a choisi le
    * grand public puis reçu le plan d'un collègue électricien ne doit pas voir
@@ -120,10 +124,7 @@ export const useUsage = create<Etat>((set, get) => ({
 
   deduireDuPasse: (plans) => {
     if (get().choisi) return;
-    const equipe = plans.some(
-      (p) => (p.fixtures?.length ?? 0) > 0 || (p.ceiling?.length ?? 0) > 0,
-    );
-    if (equipe) get().choisir(true);
+    if (plans.some(estEquipe)) get().choisir(true);
   },
 }));
 

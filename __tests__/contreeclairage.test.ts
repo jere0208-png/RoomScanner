@@ -23,8 +23,8 @@ it('un îlot ET une table : la conseillée n’oublie pas la table', () => {
   expect(CUISINES.filter((p) => !idees(p)[0].familles.includes('table')).map((p) => p.forme)).toEqual([]);
 });
 
-it('« repas » dans le nom : la table a sa lampe', () => {
-  expect(CUISINES.flatMap((p) => idees(p).filter((q) => /repas/i.test(q.nom) && !q.familles.includes('table')).map((q) => `${p.forme} ${q.nom} : ${q.raison}`))).toEqual([]);
+it('« table » dans le nom : la table a sa lampe', () => {
+  expect(CUISINES.flatMap((p) => idees(p).filter((q) => /\btable\b/i.test(q.nom) && !q.familles.includes('table')).map((q) => `${p.forme} ${q.nom} : ${q.raison}`))).toEqual([]);
 });
 
 it('« l’autre table » : la première est dite avant', () => {
