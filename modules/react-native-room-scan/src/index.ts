@@ -506,6 +506,12 @@ export interface ScanResult {
   devants?: DevantDeMur[];
   /** Le même, lu ; absent d'un relevé d'avant. */
   retours?: RetourDuMur[];
+  /**
+   * Les grandes portes et fenêtres vues au laser, par `id` : pleines à coup sûr, ou
+   * non ; la part de leur largeur où un panneau se tient, celle d'où quelque chose
+   * revient, et le retrait de ce qu'on y voit sur le nu du mur (m).
+   */
+  grandes?: Record<string, { pleine: boolean; part: number; revient: number; retrait?: number }>;
   /** Le même, tranché ; absent d'un relevé d'avant. */
   hauts?: Record<string, HautDeBaie>;
   /**

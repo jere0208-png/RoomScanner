@@ -23,6 +23,8 @@ export interface BilanDesReliefs {
   hauts?: BilanDesHauts;
   /** Les retours de placo lus dans la profondeur (`geometry/retours`) ; absent d'un relevé d'avant. */
   retours?: BilanDesRetours;
+  /** Les baies de 1,60 m et plus : pleines, ou le laser passe au travers. En mm et en pour cent, sans leur place. */
+  grandes?: { largeur: number; porte: boolean; pleine: boolean; part: number; revient: number; retrait?: number }[];
 }
 
 /** Combien de murs lus, de retours, et pourquoi les autres ne se dessinent pas. Des cotes de retours, jamais leur place. */
@@ -127,9 +129,13 @@ export function bilanDesRetours(murs: readonly RetourDuMur[]): BilanDesRetours {
   };
 }
 
-export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts' | 'retours'>): BilanDesReliefs {
+export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts' | 'retours' | 'grandes'>): BilanDesReliefs {
   const baies = (r.surfaces ?? []).filter((s) => s.type !== 'wall');
   const out: BilanDesReliefs = { baies: baies.length, coffres: 0, ecartes: {}, ...(r.retours ? { retours: bilanDesRetours(r.retours) } : {}) };
+  if (r.grandes) out.grandes = baies.flatMap((s) => {
+    const g = r.grandes![s.id];
+    return g ? [{ largeur: mm(s.length), porte: s.type === 'door', pleine: g.pleine, part: Math.round(g.part * 100), revient: Math.round(g.revient * 100), ...(g.retrait === undefined ? {} : { retrait: mm(g.retrait) }) }] : [];
+  });
   if (r.hauts) {
     const hauts = bilanDesHauts(r.hauts);
     return { ...out, coffres: hauts.coffre, hauts };
@@ -311,6 +317,12 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
       ].join(' · '),
     );
   }
+  if (b?.grandes?.length)
+    out.push(
+      `Grandes baies : ${b.grandes
+        .map((g) => `${(g.largeur / 1000).toFixed(2).replace('.', ',')} m, ${g.pleine ? 'pleine' : g.revient < 50 ? 'le laser passe' : 'le laser s’arrête, pas au nu du mur'} (${g.part}/${g.revient} %${g.retrait === undefined ? '' : `, ${g.retrait} mm`})`)
+        .join(' · ')}`,
+    );
   const p = b?.retours;
   if (p && p.murs > 0) {
     const doutes = Object.values(p.raisons).reduce((n, x) => n + x, 0);

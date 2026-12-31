@@ -16,7 +16,7 @@ import { cleDuDernierRetour, lacherLaCopie } from '../store/scanStore';
 import { direLeRetour } from '../store/libelleDuGeste';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
-import { avecLesRetoursLus, lireLesGrandesBaies } from '../geometry/retours';
+import { avecLesGrandesBaies, avecLesRetoursLus, lireLesGrandesBaies } from '../geometry/retours';
 import { RETOURS_LUS } from '../geometry/retoursPoses';
 import { bilanDesReliefs } from '../geometry/reliefs';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
@@ -738,7 +738,9 @@ export function useRoomScan() {
           sans compilateur). Les murs, eux, se lisent après l'affichage. Leurs
           points n'entrent ni au plan, ni au relevé gardé.
         */
-        const lu = rendu && sansCasser(() => avecLesHautsLus(rendu), { ...rendu, abords: undefined });
+        const hauts = rendu && sansCasser(() => avecLesHautsLus(rendu), { ...rendu, abords: undefined });
+        // Et si une grande porte est pleine : placard ou baie, le plan le dit d'emblée.
+        const lu = hauts && sansCasser(() => avecLesGrandesBaies(hauts), hauts);
         const devants = lu && !RETOURS_LUS.tracer ? lu.devants : undefined;
         const sansAbords = lu && { ...lu, devants: undefined };
         const brut =

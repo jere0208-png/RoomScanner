@@ -12,7 +12,10 @@
  * `baiesVitrees`. Ce qu'on a choisi à la main n'est jamais repris.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { detectRooms, insidePoly, murPorteurDe, pointOnSeg, segLength, signedArea, WALL_T, type Pt, type WallSeg } from './floorplan';
+import {
+  detectRooms, ENTREE_MAX, insidePoly, LARGEUR_DE_BAIE, LARGEUR_PORTE_DE_GARAGE, murPorteurDe, ON_Y_VIT, pointOnSeg, segLength, signedArea, WALL_T,
+  type Pt, type WallSeg,
+} from './floorplan';
 import { LARGEUR_QUI_COULISSE, PANNEAU_MAX } from './modelesOuvertures';
 
 /** Au-delà, un vantail serait plus large qu'aucune porte battante (voir `portesDoubles`). */
@@ -30,6 +33,10 @@ interface Cote {
   dressing: boolean;
   /** Une véranda, une loggia : petite et presque toute en vitrage. */
   veranda: boolean;
+  /** Une entrée, un couloir : petit, sans fenêtre, une autre porte y donne. */
+  entree: boolean;
+  /** Un meuble dit qu'on y vit. */
+  vit: boolean;
 }
 
 const milieu = (o: WallSeg): Pt => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 });
@@ -53,6 +60,8 @@ function lecteurDesCotes(openings: readonly WallSeg[], walls: WallSeg[], objets:
       contour,
       jour,
       dressing: jour === 0 && aire <= SURFACE_DE_DRESSING && siennes.every((x) => x.id === o.id || x.placard) && dedans.every((c) => RANGE.test(c)),
+      entree: jour === 0 && aire <= ENTREE_MAX && !dedans.some((c) => ON_Y_VIT.test(c)) && siennes.some((x) => x.id !== o.id && x.type !== 'window' && !x.placard),
+      vit: dedans.some((c) => ON_Y_VIT.test(c)),
       veranda: aire <= 25 && jour >= 0.3 * tour && !dedans.some((c) => SE_FERME.test(c)),
     });
   };
@@ -69,6 +78,25 @@ function lecteurDesCotes(openings: readonly WallSeg[], walls: WallSeg[], objets:
     };
     return [cote(1), cote(-1)];
   };
+}
+
+/**
+ * SUR UNE CLOISON, PAS EN FAÇADE. Rien n'est relevé derrière elle, et les murs
+ * seuls ne disent pas si c'est dehors. Ce qui le dit : la pièce a déjà son jour
+ * ailleurs (une entrée s'en passe), et aucune fenêtre du logement n'est sur sa
+ * ligne. Aussi large qu'une porte de garage, il faut en plus qu'on y vive.
+ */
+function surUneCloison(o: WallSeg, sienne: Cote, openings: readonly WallSeg[]): boolean {
+  if (!(sienne.jour > 0 || (sienne.entree && openings.some((x) => x.type === 'window')))) return false;
+  const l = segLength(o);
+  if (l >= LARGEUR_PORTE_DE_GARAGE && !sienne.vit) return false;
+  const u = { x: (o.b.x - o.a.x) / l, z: (o.b.z - o.a.z) / l };
+  return !openings.some((x) => {
+    if (x === o || !(x.type === 'window' || (x.type === 'door' && !x.pleine && !x.placard && segLength(x) >= LARGEUR_DE_BAIE))) return false;
+    const m = milieu(x);
+    const lx = segLength(x) || 1;
+    return Math.abs(((x.b.x - x.a.x) * u.x + (x.b.z - x.a.z) * u.z) / lx) > 0.95 && Math.abs((m.x - o.a.x) * u.z - (m.z - o.a.z) * u.x) < 0.4;
+  });
 }
 
 const deLaPorteDuReleve = (o: WallSeg) => !o.choisie && !o.modele && !o.garage && !o.placard;
@@ -101,6 +129,16 @@ export function coulissantesDoubles<O extends WallSeg>(openings: O[], walls: Wal
     if (!x || !y) {
       // Une pièce vue par elle, et la sienne a son jour ailleurs : elle ne donne pas dehors.
       const seul = x ?? y;
+      /*
+        LE DRESSING FERMÉ DU PATRON : jamais ouvert, rien de relevé derrière. Le
+        laser s'arrête dessus, au nu du mur, et le mur n'est pas une façade de la
+        maison : un placard. Une porte ouverte sur autre chose se traverse, et
+        `versNonReleve` le dit.
+      */
+      if (seul && o.pleine && !o.versNonReleve && segLength(o) >= LARGEUR_DE_BAIE && surUneCloison(o, seul, openings)) {
+        change = true;
+        return { ...o, placard: true, pleine: undefined, open: undefined, pivot: undefined, vantaux: undefined };
+      }
       if (!seul || !o.versNonReleve || seul.jour === 0 || segLength(o) < LARGEUR_QUI_COULISSE || segLength(o) > 2 * PANNEAU_MAX + 0.02) return o;
       change = true;
       return { ...o, modele: 'coulissante' as const, vantaux: 2 as const, pivot: undefined };

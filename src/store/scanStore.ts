@@ -373,11 +373,13 @@ export function* retoursABlanc(r: ScanResult, lus: readonly RetourDuMur[]): ParE
   return { poses, ecartes };
 }
 
-/** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`). */
+/** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`), et les grandes portes pleines (`geometry/retours`). */
 function marquerLesPortes<O extends WallSeg>(openings: O[], r: ScanResult): O[] {
   const ids = new Set(r.portesVersNonReleve ?? []);
-  if (ids.size === 0) return openings;
-  return openings.map((o) => (ids.has(o.id) ? { ...o, versNonReleve: true } : o));
+  const pleine = (o: O) => o.type === 'door' && !!r.grandes?.[o.id]?.pleine;
+  return openings.map((o) =>
+    ids.has(o.id) || pleine(o) ? { ...o, ...(ids.has(o.id) ? { versNonReleve: true } : {}), ...(pleine(o) ? { pleine: true } : {}) } : o,
+  );
 }
 
 function releveDeLaPiece(

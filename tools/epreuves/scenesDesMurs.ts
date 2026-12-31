@@ -59,6 +59,8 @@ export interface SceneDeMur {
   vitre?: [number, number];
   /** Son bas et son haut depuis le sol ; absent : du sol à 2,30 m. */
   vitreEntre?: [number, number];
+  /** La part de la vitre qui renvoie quand même le laser, par plaques de dix centimètres ; absent : rien. */
+  renvoie?: number;
   /** Le vrai retour : ses bords et son avancée (négative : un creux). */
   vrai?: { de: number; a: number; avance: number; type: 'saillie' | 'refend' };
   /** Le mur tel que RoomPlan le pose : décalé (m), tourné (radians), à ses deux bouts (m). */
@@ -335,12 +337,15 @@ function toucher(s: SceneDeMur, o: V3, d: V3): number | null {
   if (d[2] < 0) {
     const k = -o[2] / d[2];
     const [u, v] = [o[0] + d[0] * k, o[1] + d[1] * k];
-    if (k <= t && s.vitre && u > s.vitre[0] && u < s.vitre[1] && v > (s.vitreEntre?.[0] ?? -1) && v < (s.vitreEntre?.[1] ?? 2.3)) return null;
+    if (k <= t && s.vitre && u > s.vitre[0] && u < s.vitre[1] && v > (s.vitreEntre?.[0] ?? -1) && v < (s.vitreEntre?.[1] ?? 2.3)) {
+      const plaque = Math.sin(Math.floor(u * 10) * 127.1 + Math.floor(v * 10) * 311.7) * 43758.5453;
+      return plaque - Math.floor(plaque) < (s.renvoie ?? 0) ? k : null;
+    }
     const c = s.creux;
     if (k <= t && c && u > c.u[0] && u < c.u[1]) {
       const fond = (c.w[0] - o[2]) / d[2];
       const cote = d[0] > 0 ? (c.u[1] - o[0]) / d[0] : (c.u[0] - o[0]) / d[0];
-      return Math.min(fond, cote, parois[0]);
+      return Math.min(t, fond, cote, parois[0]);
     }
     garder(k);
   }
