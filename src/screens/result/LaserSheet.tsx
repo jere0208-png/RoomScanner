@@ -155,7 +155,7 @@ export function LaserSheet({
       entete={
         <EnTeteFenetre
           titre="Télémètre laser"
-          sousTitre={cible ? `Coter ${cible.nom.toLowerCase()}` : 'Relever une distance'}
+          sousTitre={cible ? `Mesurer ${cible.nom.toLowerCase()}` : 'Relever une distance'}
         />
       }>
 
@@ -167,7 +167,7 @@ export function LaserSheet({
         {cible?.actuelle ? (
           <Text style={styles.reference}>
             {/* Un plan dessiné n'a pas de scan : c'est la cote actuelle (revues « Hugo » et « Karim »). */}
-            {`Cote actuelle : ${fr(cible.actuelle, 2)} m`}
+            {`Mesure actuelle : ${fr(cible.actuelle, 2)} m`}
           </Text>
         ) : null}
       </View>

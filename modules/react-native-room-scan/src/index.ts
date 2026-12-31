@@ -28,6 +28,12 @@ export interface SurfaceTexture {
   cols: number;
   rows: number;
   texels: string[];
+  /**
+   * Ce que vaut chaque case d'un mur, dans l'ordre de `texels` : 0 jamais vue
+   * (sa teinte est celle du mur entier), 1 le mur, 2 dans une baie, 3 devant le
+   * mur (un rideau). Absent des relevés d'avant.
+   */
+  cases?: number[];
 }
 
 /**
@@ -427,7 +433,7 @@ export interface HautDeMur {
   /** Ce qui avançait et n'a pas été pris pour un volume. */
   raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou';
   /** Ce qui a emporté la décision : pente et étendue du dessous, ce qu'il rend de points auprès de la face, plis de la face. */
-  preuves?: { tremble: number; niveau: number; plis: number; avance: number; hauteur: number; vus: number; dessous: number; face: number; plein: number; milieu: number; large: number };
+  preuves?: { tremble: number; deTrop: number; niveau: number; plis: number; avance: number; hauteur: number; vus: number; dessous: number; face: number; plein: number; milieu: number; large: number };
 }
 
 /** Ce qu'on a lu devant un mur (`geometry/retours`) : les retours sûrs, et ceux qui ne se dessinent pas. */

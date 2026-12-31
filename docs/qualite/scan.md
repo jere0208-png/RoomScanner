@@ -252,7 +252,7 @@ Le patron, sur son iPhone : le coffre en placo n'est pas détecté, la 3D « lai
 
 UNE CANTONNIÈRE N'EST PAS UN COFFRE. Vue floue, elle rend une face plane et un faux dessous. Ce qui les sépare : le dessous d'un coffre est de niveau, sur toute sa longueur, et rend autant de points que sa face à surface égale ; le bord d'une cantonnière, deux à trois fois moins. Compter les points DANS le volume ne sépare rien.
 
-TROP FLOU POUR LE DIRE. À flou de deux pixels ce faux dessous devient plein et de niveau : 178 cantonnières sur 600 passaient. Mais il bouge d'un regard à l'autre, de 5 mm au moins ; un vrai, de 1 à 2 mm. Au-delà de 3,5 mm, sous 26 cm d'avancée, rien ne se pose et le mur monte. Prix : à ce flou, presque aucun coffre de moins de 26 cm ne se pose. Le chiffre du vrai iPhone (`tremble`) part au diagnostic.
+TROP FLOU POUR LE DIRE. À flou de deux pixels ce faux dessous devient plein et de niveau : 178 cantonnières sur 600 passaient. Mais il bouge d'un regard à l'autre, de 5 mm au moins ; un vrai, de 1 à 2 mm. Au-delà de 3,5 mm, sous 26 cm d'avancée, rien ne se pose et le mur monte. Sauf si le plafond tremble autant (l'iPhone a glissé d'un passage à l'autre) et que l'avancée dépasse 16 cm. Prix : à ce flou, presque aucun coffre de moins de 26 cm ne se pose. Les chiffres du vrai iPhone (`tremble`, `deTrop`) partent au diagnostic.
 
 UN MEUBLE HAUT DE CUISINE a la forme d'un coffre. RoomPlan le déclare souvent : ce qui est déjà un meuble n'est pas un coffre. À défaut, sans baie dessous, il lui faut des cotes de coffre (moins de 30 cm d'avancée ou 32 de haut) et pas de cuisine sous lui.
 

@@ -211,7 +211,7 @@ describe('ce que l’app en dit', () => {
   });
 
   it('le haut des murs : ce qui est posé, ce qui ne l’est pas et pourquoi, sans aucune place', () => {
-    const p = { tremble: 0.0014, niveau: 0.01, plis: 0.003, avance: 0.28, hauteur: 0.32, vus: 1, dessous: 300, face: 200, plein: 6.4, milieu: 0.5, large: 3.4 };
+    const p = { tremble: 0.0014, deTrop: 0, niveau: 0.01, plis: 0.003, avance: 0.28, hauteur: 0.32, vus: 1, dessous: 300, face: 200, plein: 6.4, milieu: 0.5, large: 3.4 };
     const mur = { longueur: 3.6, cote: 1, place: [1.8, 0, 1, 0] };
     const b = bilanDesReliefs({
       surfaces: [],
@@ -222,7 +222,7 @@ describe('ce que l’app en dit', () => {
       ],
     });
     expect(phrasesDesMesures(undefined, b)).toEqual(['Haut de 3 murs : 1 coffre · 1 au plafond (non posé : dessous creux) · 1 trop peu vu']);
-    expect(b.murs?.mesures[1]).toEqual({ etat: 'plafond', raison: 'creux', plafond: 300, avance: 280, hauteur: 320, plis: 3, tremble: 1.4, niveau: 1, vus: 100, milieu: 50, plein: 21, dessous: 300, face: 200 });
+    expect(b.murs?.mesures[1]).toEqual({ etat: 'plafond', raison: 'creux', plafond: 300, avance: 280, hauteur: 320, plis: 3, tremble: 1.4, deTrop: 0, niveau: 1, vus: 100, milieu: 50, plein: 21, dessous: 300, face: 200 });
     expect(JSON.stringify(b)).not.toMatch(/NORD|SUD|place|longueur/);
   });
 

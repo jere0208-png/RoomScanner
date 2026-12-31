@@ -174,7 +174,7 @@ describe('la carte « Plan PDF » dit ce que le dossier porte', () => {
 
   it('pour le particulier, la carte ne change pas', () => {
     const vu = monter(false);
-    expect(vu).toContain('Cotes, surfaces, vues 3D.');
+    expect(vu).toContain('Mesures, surfaces, vues 3D.');
     expect(vu.join(' ')).not.toMatch(/unifilaire/);
   });
 });
