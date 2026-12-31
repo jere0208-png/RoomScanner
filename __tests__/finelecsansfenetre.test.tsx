@@ -128,3 +128,18 @@ it('« Normes auto », dans le menu du plan, pose quand on le demande ; la norme
   expect(poses()).toBeGreaterThan(0);
   expect(t.root.findByType(ControlePastille).props).toMatchObject({ commence: true, releve: false });
 });
+
+it('une lampe des idées d’éclairage, et son interrupteur, ne réveillent pas la norme', async () => {
+  const t = await finDeScan();
+  await continuer(t);
+  await act(async () => {
+    useScanStore.setState({
+      ceiling: [{ id: 'ecl-pt-1-0', kind: 'dcl', x: 2.5, z: 2, switchIds: ['ecl-int-1-1'] }],
+      fixtures: [{ id: 'ecl-int-1-1', wallId: st().walls[0].id, kind: 'inter', offset: 0.6, height: 1.1 }],
+    } as never);
+  });
+  await act(async () => { await jest.advanceTimersByTimeAsync(1000); });
+  const pastille = t.root.findByType(ControlePastille).props;
+  expect(pastille.alertes).toBe(0);
+  expect(pastille.commence).toBe(false);
+});

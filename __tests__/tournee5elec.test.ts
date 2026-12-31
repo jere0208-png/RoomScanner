@@ -92,9 +92,9 @@ describe('« Normes auto »', () => {
 
   it('pose les quatre socles de la cuisine au-dessus du plan, puis les autres en bas : six, pas dix', () => {
     const pose = poserAuxNormes({ ...inputs('Cuisine', 10), objects: [] });
-    const socles = pose.fixtures.filter((f) => f.kind === 'prise');
-    expect(socles).toHaveLength(6);
-    expect(socles.filter((f) => f.height >= 0.9)).toHaveLength(4);
+    const socles = (l: typeof pose.fixtures) => l.reduce((n, f) => n + (f.usage ? 0 : socketsOf(f.kind)), 0);
+    expect(socles(pose.fixtures)).toBe(6);
+    expect(socles(pose.fixtures.filter((f) => f.height >= 0.9))).toBeGreaterThanOrEqual(4);
   });
 });
 

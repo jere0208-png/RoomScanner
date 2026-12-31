@@ -45,7 +45,7 @@ import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui
 import { DecorSheet, nomDuMeuble } from '../components/DecorSheet';
 import { EclairageSheet } from '../components/EclairageSheet';
 import { LuminaireDuPlan } from '../components/LuminaireSheet';
-import { seRemplace } from '../geometry/pieceAEclairer';
+import { interrupteurAPoser, seRemplace } from '../geometry/pieceAEclairer';
 import { LaserSheet } from './result/LaserSheet';
 import { ExportSheet } from './result/ExportSheet';
 import { FurnitureSheet } from './result/FurnitureSheet';
@@ -89,7 +89,7 @@ import { estVerrouille } from '../geometry/alignement';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
 import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
-import { completerAuxNormes, corrigerConstat, poserAuxNormes } from '../geometry/auto';
+import { completerAuxNormes, corrigerConstat, direLaSuite, motDeLUsage, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
 import { RoomBar } from '../components/RoomBar';
@@ -280,6 +280,7 @@ import { ficheElec } from './result/ficheElec';
 import { astuce, useAstuce } from '../ui/astuce';
 import { teinteDePorteSuivante } from '../ui/teintesPortes';
 import { celebrerSiAuxNormes, resetCelebration } from '../ui/auxNormes';
+import { estEquipe } from '../geometry/origineDesLampes';
 import { useModeElec, useUsage } from '../store/usage';
 import { usePremieresFois } from '../store/premieresFois';
 import { useFigePendantLeGeste } from '../store/geste';
@@ -867,6 +868,12 @@ export function ResultScreen() {
     un réglage qu'on garde et qu'on oublie.
   */
   const [showFixtures, setShowFixtures] = useState(true);
+  /*
+    CE QUI VIENT D'ÊTRE POSÉ, ET POURQUOI, SE LIT SUR LE PLAN : un mot à côté de
+    chaque plaque, jusqu'à ce qu'on touche un appareil. « Annuler » retire les
+    appareils : leurs mots, rangés par appareil, s'en vont avec eux.
+  */
+  const [venuesDePoser, setVenuesDePoser] = useState<{ mots: Map<string, string>; rapport: string[] } | null>(null);
   /** Photo de repérage ouverte en grand. */
   const [photoVue, setPhotoVue] = useState<string | null>(null);
   /**
@@ -1662,6 +1669,8 @@ export function ResultScreen() {
   /** On est parti de « Décorer » chercher des lampes : on y revient, sur cette pièce. */
   const [eclaireeDepuisDecorer, setEclaireeDepuisDecorer] = useState<string | null>(null);
   const [lampesPosees, setLampesPosees] = useState(0);
+  /** Une pièce éclairée sans place pour son interrupteur : à dire en quittant « Décorer ». */
+  const interDehors = useRef<string | null>(null);
   /** Le luminaire dont on règle le modèle — seul, ou toute sa ligne. */
   const [aRegler, setARegler] = useState<{ id: string; ligne: boolean } | null>(null);
   /**
@@ -3938,8 +3947,9 @@ export function ResultScreen() {
   /*
     LA NORME ATTEND LE PREMIER APPAREIL. Sans lui, un seul défaut de relevé
     allumait la pastille ET y comptait toutes les prises « manquantes ».
+    Une lampe choisie dans les idées d'éclairage n'en est pas un.
   */
-  const elecCommencee = fixtures.length + ceiling.length > 0;
+  const elecCommencee = estEquipe({ fixtures, ceiling });
   const aPrevoir = alimentationsAPrevoir(fixtures, ceiling).length > 0;
   /*
     LE PLAN PASSE AUX NORMES — et l'application le dit, une fois.
@@ -5367,7 +5377,7 @@ export function ResultScreen() {
         walls,
         openings,
         objects: frais.objects,
-        fixtures: [...frais.fixtures, ...pose.fixtures],
+        fixtures: [...frais.fixtures.map((f) => (pose.enVaEtVient.includes(f.id) ? { ...f, kind: 'va' as const } : f)), ...pose.fixtures],
         ceiling: [...frais.ceiling, ...pose.ceiling],
         id: (prefixe) =>
           `${prefixe}-${Date.now().toString(36)}-${Math.random()
@@ -5402,13 +5412,23 @@ export function ResultScreen() {
           'Chaque pièce a son compte de socles, ses prises RJ45, sa commande ' +
             'd’éclairage et son point lumineux.' + (aPrevoir ? '' : ' Rien à ajouter.'),
           ...alimentationsAPrevoir(fixtures, ceiling).map((l) => `${l}.`),
+          // Un second appui sur « Normes auto » : le détail de ce qu'il vient de poser.
+          ...(venuesDePoser ? ['', ...venuesDePoser.rapport] : []),
         ].join(SAUT),
       );
       return;
     }
     const lesFixtures = [...pose.fixtures, ...suite.fixtures];
     const leCeiling = [...pose.ceiling, ...suite.ceiling];
-    const poser = () => useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens]);
+    const poser = () => {
+      useScanStore.getState().poserDAuto(lesFixtures, leCeiling, [...pose.liens, ...suite.liens], pose.enVaEtVient);
+      const mots = new Map(pose.pour);
+      for (const f of lesFixtures) {
+        const mot = motDeLUsage(f) ?? (f.kind === 'tableau' ? 'Tableau' : undefined);
+        if (mot) mots.set(f.id, mot);
+      }
+      setVenuesDePoser({ mots, rapport: [...pose.rapport, ...direLaSuite(suite, rooms)] });
+    };
     const total = lesFixtures.length + leCeiling.length;
     poser();
     if (total === 0) {
@@ -5416,18 +5436,22 @@ export function ResultScreen() {
       alerte('Points lumineux reliés', pose.rapport.join(SAUT) || 'Chaque point lumineux a maintenant sa commande.');
       return;
     }
-    // « Poser PC 110 » × 4 se dit une fois, avec son compte.
-    const comptes = new Map<string, number>();
-    for (const l of suite.poses) comptes.set(l, (comptes.get(l) ?? 0) + 1);
-    const controle = [...comptes].map(([l, n]) => (n > 1 ? `${l} × ${n}` : l));
-    alerte(
-      `${total} pose${total > 1 ? 's' : ''} ajoutée${total > 1 ? 's' : ''}`,
-      [...pose.rapport, ...(controle.length > 0 ? [`Contrôle : ${controle.join(', ')}`] : [])].join(SAUT) +
-        SAUT +
-        SAUT +
-        'Tout est placé hors meubles et hors menuiseries. À vous de ' +
-        'déplacer ce qui ne vous convient pas.',
-    );
+    /*
+      PAS DE FENÊTRE SUR UNE POSE RÉUSSIE : elle cachait le plan, où tout se lit
+      maintenant. Elle ne s'ouvre que s'il reste quelque chose à faire à la main.
+    */
+    const restes = pose.rapport.flatMap((l) => {
+      const [piece, ...faits] = l.split(' : ');
+      return faits.join(' : ').split(', ').filter((x) => /sans place|à placer sur place|à poser à l’extérieur/.test(x)).map((x) => `${piece} : ${x}`);
+    });
+    restes.push(...suite.manques);
+    const mot = `${total} appareil${total > 1 ? 's' : ''} posé${total > 1 ? 's' : ''}.`;
+    if (restes.length > 0) alerte(mot, restes.join(SAUT));
+    astuce(`${mot} Tout se déplace.`, {
+      icone: 'elec',
+      famille: 'historique',
+      action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+    });
   };
 
   /**
@@ -6252,6 +6276,7 @@ export function ResultScreen() {
             cableRoutes={showRoutes ? cheminements?.traces : undefined}
             showFixtures={showFixtures}
             circuitMarks={showRoutes ? marks : undefined}
+            pourquoi={venuesDePoser?.mots}
             // L'image ne montre que son étage : l'autre, en gris, barrait les noms de pièces.
             filigrane={capturing ? undefined : filigrane}
             pleinCadre={capturing}
@@ -6767,6 +6792,7 @@ export function ResultScreen() {
               setPier(p);
             }}
             onSelectFixture={(id, wallId) => {
+              setVenuesDePoser(null);
               /*
                 UN LIEN EST EN COURS : C'EST LA PAIRE QUI TRANCHE.
 
@@ -9504,6 +9530,9 @@ export function ResultScreen() {
           setDecorant(false);
           setEclaireeDepuisDecorer(null);
           setLampesPosees(0);
+          // Dit en sortant : la fenêtre l'aurait caché.
+          if (interDehors.current) astuce(interDehors.current);
+          interDehors.current = null;
         }}
         // La pièce qu'on vient de décorer : on rouvre pour comparer une autre teinte.
         pieceInitiale={eclaireeDepuisDecorer ?? pieceIsolee ?? selectedRoomId ?? decoree}
@@ -9540,17 +9569,19 @@ export function ResultScreen() {
         }}
         onPoser={(pose) => {
           useScanStore.getState().poserEclairage(pose);
+          const dehors = modeElec && eclairee ? interrupteurAPoser(pose, eclairee, toutesLesPieces) : null;
           setEclairee(null);
           seuleSelection('plafond');
           haptic('succes');
           // Venu de « Décorer », on y revient : la pièce, éclairée, et son « Annuler ».
           if (eclaireeDepuisDecorer) {
             setLampesPosees(1);
+            interDehors.current = dehors;
             ouvrirApres(() => setDecorant(true));
             return;
           }
           // Un seul « Annuler » : en Édition, la flèche est déjà sous le doigt.
-          astuce('Éclairage posé.', editMode ? undefined : { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
+          astuce(dehors ? `Éclairage posé. ${dehors}` : 'Éclairage posé.', editMode ? undefined : { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
         }}
       />
       <LuminaireDuPlan id={aRegler?.id ?? null} ligne={aRegler?.ligne} onClose={() => setARegler(null)} />

@@ -106,7 +106,7 @@ it('« Tout est aux normes » le dit aussi', () => {
   // La première passe complète le plan ; la seconde n'a plus rien à poser.
   normesAuto();
   normesAuto();
-  const [titre, texte] = dit.mock.calls[1];
+  const [titre, texte] = dit.mock.calls[dit.mock.calls.length - 1];
   expect(titre).toBe('Tout est aux normes');
   expect(texte).toContain(THERMOSTAT);
   expect(texte).not.toContain('Rien à ajouter');
