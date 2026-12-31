@@ -1092,8 +1092,6 @@ const milieuDuNom = (car: NomPose, m: Pick<EffMapping, 'toPx'>, k: number) => {
   const q = m.toPx(car.accroche);
   return { x: q.x, y: q.y + car.montee * k };
 };
-/** Ce que coûte à un nom d'être au ras d'un mur, en part de lui posée sur un meuble. */
-const COLLE_AU_MUR = 0.1;
 /** De la première ligne d'un nom au milieu de sa boîte, à l'encre 1. */
 const monteeDuNom = (lignes: number, echelle: number) => ((lignes - 1) / 2) * 12.5 * echelle;
 /** Celle de ses deux écritures qui se lit à ce zoom. */
@@ -3389,23 +3387,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         }, 0);
       // Mordre sur le trait coûte plus que manquer d'air.
       const couvert = (cand: Pt, lw: number, lh: number) => mordu(cand, lw, lh, air) + 2 * mordu(cand, lw, lh, 0);
-      /*
-        NI CONTRE LE MUR — trente bureaux (31/12/2026) : « Bureau 2 » s'écrivait
-        au ras de la façade, son liseré la mordait. À une place qui se vaut,
-        celle qui respire. Le même texte, au même corps : lui ne change pas.
-      */
-      const colleAuMur = (cand: Pt, lw: number, lh: number) => {
-        const a = 1.5 / mMots.scale;
-        return part.walls.some((w) => {
-          if (w.type !== 'wall') return false;
-          const loin = epaisseurDe(w) / 2 + a;
-          return [[-1, -1], [1, -1], [1, 1], [-1, 1]].some(([i, j]) => {
-            const [dx, dy] = [(i * lw) / 2, (j * lh) / 2];
-            const coin = { x: cand.x + dx * Math.cos(rotMots) + dy * Math.sin(rotMots), z: cand.z - dx * Math.sin(rotMots) + dy * Math.cos(rotMots) };
-            return pointOnSeg(coin, w.a, w.b).dist < loin;
-          });
-        });
-      };
       // Par-dessus un meuble, jamais d'abord sur un point lumineux ou une prise.
       for (const interdits of sue ? [] : [horsMeublesIci, portesIci]) {
         if (place) break;
@@ -3434,20 +3415,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           if (!trouve || trouve.prix > moindre - (abrege(essai) ? 0.15 : 0.02)) continue;
           moindre = trouve.prix;
           pos = trouve.cand;
-          const respire = pleinCadre ? null : chercher(
-            essai,
-            (cand, lw, lh) => !colleAuMur(cand, lw, lh) && !cartoucheHeurte(cand, lw / 2 + air, lh / 2 + air, interdits, rotMots),
-            f,
-            couvert,
-            undefined,
-            0,
-          );
-          // Mais jamais en se serrant contre le meuble : « Bureau » quittait son mur pour le dossier de la chaise.
-          const serre = (cand: Pt) => {
-            const l = lettres(essai, f);
-            return mordu(cand, l.w / mMots.scale, l.h / mMots.scale, 4 / mMots.scale);
-          };
-          if (respire && respire.prix <= trouve.prix + COLLE_AU_MUR && serre(respire.cand) <= serre(trouve.cand)) pos = respire.cand;
           retenues = essai;
           boite = trouve.box;
           echelle = f;
