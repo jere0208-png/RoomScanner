@@ -4,7 +4,7 @@
  * mètres. « Normes auto », « Idées d'éclairage » et « Poser l'interrupteur » du
  * contrôle suivent la même règle, le gond d'un côté ou de l'autre.
  */
-import { completerAuxNormes } from '../src/geometry/auto';
+import { completerAuxNormes, sansPlaceALEntree } from '../src/geometry/auto';
 import { facePoint, faceX, wallFace, type Fixture } from '../src/geometry/electrical';
 import { derriereUnePorte } from '../src/geometry/faitsDePiece';
 import { toFootprint, type Pt } from '../src/geometry/floorplan';
@@ -99,4 +99,29 @@ it('de deux places aussi proches, celle qu’on atteint sans contourner un meubl
     // Le mur de droite, juste après la porte ouverte.
     expect(facePoint(f, faceX(f, i.along), 0).x).toBeGreaterThan(2.2);
   }
+});
+
+it.each<[string, PieceDuBanc]>([
+  // Une voiture s'en va : garée devant le mur de la porte, elle ne prend pas la place de l'interrupteur.
+  ['la voiture garée près de la porte', { nom: 'Garage', forme: [4.6, 3.9], portes: [[0.4, 0, 1.23, 0]], meubles: [['voiture', 2.3, 1.36, 90], ['etabli', 2.77, 3.55, 180]] }],
+  // Quarante centimètres de mur de chaque côté : la boîte y tient, c'est là qu'un électricien la met.
+  ['une bande de mur de quarante centimètres', { nom: 'Cave', forme: [{ x: 1.24, z: 0 }, { x: 4.49, z: 0 }, { x: 4.49, z: 3.26 }, { x: 0, z: 3.26 }, { x: 0, z: 1.24 }], portes: [[0.35, 0.89, 0.93, 0.31]], fenetres: [[1.8, 3.26, 0.64, 3.26]], meubles: [['dressing', 2.49, 0.32], ['ballonThermo', 0.36, 1.68, 270], ['armoire2p', 0.31, 2.59, 270]] }],
+])('une place existe à l’entrée, il la prend : %s', (_, p) => {
+  for (const pivot of ['a', 'b'] as const) {
+    const plan = planDe(p, pivot);
+    for (const poses of [parLesNormes(plan), parLesIdees(plan)!, parLeControle(plan)]) {
+      expect(poses.filter((f) => /^(inter|va)/.test(f.kind))).toHaveLength(1);
+      expect(reproche(plan, poses)).toBe('');
+    }
+  }
+});
+
+it('sans place à l’entrée, on peut le demander : `sansPlaceALEntree`', () => {
+  const voir = (p: PieceDuBanc) => {
+    const plan = planDe(p, 'a');
+    return sansPlaceALEntree({ ...plan, rooms: plan.rooms.map((r) => ({ ...r, wallIds: r.wallIds ?? [], outline: plan.parts[0].surface?.pts })) }, 'piece', plan.parts[0].labelAt!);
+  };
+  expect(voir(DU_CONTRE_EXPERT[0])).toBe(false);
+  // Le canapé remplit la pièce jusqu'à la porte.
+  expect(voir({ nom: 'Pièce', forme: [2, 1.2], portes: [[0.6, 0, 1.43, 0]], fenetres: [[0, 0.1, 0, 1.1], [2, 0.1, 2, 1.1]], meubles: [['canape3', 1, 0.7, 180]] })).toBe(true);
 });
