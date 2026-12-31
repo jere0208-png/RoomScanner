@@ -63,7 +63,7 @@ export function contexteDuScan(st: {
   scanName?: string;
   passagesDuPlanOuvert: () => boolean;
 }, enRefait = false): string | null {
-  if (enRefait) return 'Nouveau scan · votre plan reste jusqu’à la fin';
+  if (enRefait) return 'Nouveau scan · votre plan reste gardé';
   if (st.etageEnCours !== null) {
     const nom = st.scanName?.trim();
     return nom ? `${nomDuNiveau(st.etageEnCours)} · ${nom}` : nomDuNiveau(st.etageEnCours);

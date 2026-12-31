@@ -163,9 +163,14 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   private var passagesLivres = 0
   /// Combien il y en avait avant la dernière livraison : refaire repart de là.
   private var livresAvant = 0
-  /// Les passages du plan pendant qu'on refait son dernier scan (voir `mettreDeCote`).
-  /// Même type que `releves`.
-  private var deCote: [CapturedRoom]?
+  /// Un relevé qu'on refait, avec de quoi raccorder la pièce suivante.
+  private struct ReleveDeCote {
+    let releves: [CapturedRoom]
+    let livresAvant: Int
+    let trajet: [Float]
+  }
+  /// Les relevés qui attendent qu'on choisisse, sous le numéro que leur donne le JavaScript.
+  private var deCote: [Int: ReleveDeCote] = [:]
   /**
    LE CHEMIN DE LA CAMÉRA, au sol, tous les quinze centimètres :
    `[x0, z0, x1, z1…]`. Ce qu'aucun de ses points ne voit sans traverser un
@@ -538,17 +543,39 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   /**
    ON REFAIT LE DERNIER SCAN — appelé juste avant `start`. Les passages du plan
    se mettent de côté, et le dernier livré sort de la pile : la pièce refaite
-   se réunissait sinon à la pièce ratée. `abandonner` les remet, un scan sans un
-   mur aussi ; toute autre livraison les oublie. « Recommencer » après un échec
-   garde les premiers.
+   se réunissait sinon à la pièce ratée. Ils attendent là qu'on choisisse entre
+   l'ancien relevé et le nouveau ; abandonner, ou un scan sans un mur, les
+   reprend. C'est le JavaScript qui le demande : lui seul sait ce qu'on a choisi.
    */
-  func mettreDeCote() {
+  func mettreDeCote(_ jeton: Int) {
     guard Thread.isMainThread else {
-      DispatchQueue.main.async { self.mettreDeCote() }
+      DispatchQueue.main.async { self.mettreDeCote(jeton) }
       return
     }
-    if deCote == nil { deCote = Array(releves.prefix(passagesLivres)) }
+    deCote[jeton] = ReleveDeCote(
+      releves: Array(releves.prefix(passagesLivres)), livresAvant: livresAvant, trajet: trajet)
     passagesLivres = min(livresAvant, passagesLivres)
+  }
+
+  /// Le plan reprend ces passages : la pièce suivante se raccordera à eux.
+  func reprendreDeCote(_ jeton: Int) {
+    guard Thread.isMainThread else {
+      DispatchQueue.main.async { self.reprendreDeCote(jeton) }
+      return
+    }
+    guard let avant = deCote.removeValue(forKey: jeton) else { return }
+    releves = avant.releves
+    passagesLivres = avant.releves.count
+    livresAvant = avant.livresAvant
+    trajet = avant.trajet
+  }
+
+  func oublierDeCote(sauf jeton: Int) {
+    guard Thread.isMainThread else {
+      DispatchQueue.main.async { self.oublierDeCote(sauf: jeton) }
+      return
+    }
+    deCote = deCote.filter { $0.key == jeton }
   }
 
   /*
@@ -572,12 +599,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     clearPromise()
     oublierLesAssemblages()
     releves = Array(releves.prefix(passagesLivres))
-    // On refaisait un scan : le plan retrouve ses passages.
-    if let avant = deCote {
-      releves = avant
-      passagesLivres = avant.count
-      deCote = nil
-    }
     tenirEveille(false)
     RoomColorSampler.shared.detach()
     PhotographeDesMurs.shared.detach()
@@ -1087,15 +1108,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     let resolve = stopResolver
     clearPromise()
     livraisonEnCours = false
-    if walls.isEmpty, let avant = deCote {
-      // Refait sans voir un mur : le plan d'avant reste, ses passages aussi.
-      releves = avant
-      passagesLivres = avant.count
-    } else {
-      livresAvant = min(passagesLivres, releves.count)
-      passagesLivres = releves.count
-    }
-    deCote = nil
+    livresAvant = min(passagesLivres, releves.count)
+    passagesLivres = releves.count
     brutsEnAttente = []
     pieceVide = nil
     tenirEveille(false)

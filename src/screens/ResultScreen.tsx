@@ -51,7 +51,7 @@ import { PhotoSheet } from './result/PhotoSheet';
 import { PeintureSheet } from './result/PeintureSheet';
 import { Exploration } from '../components/Exploration';
 import { FinBoutons, FinEnTete, FinSansMur, carteDeFin, dansLaCarteDeFin, direLePlafond, motsDeLaFin } from '../components/FinDuScan';
-import { useFinDuScan } from '../store/finDuScan';
+import { choixEnAttente, moinsBonQuAvant, useFinDuScan } from '../store/finDuScan';
 import { cotesManquants } from '../geometry/manquants';
 import { voirEnRealiteAugmentee } from '../ui/realiteAugmentee';
 import { RenameSheet } from './result/RenameSheet';
@@ -226,7 +226,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
-import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve } from '../native/useRoomScan';
+import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, reprendreLePlanDAvant } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
 import { EnAttente, H_CONSIGNE } from '../components/PendingPill';
 import {
@@ -2248,7 +2248,7 @@ export function ResultScreen() {
     let empreinte: unknown[] = [];
     let premiereAttente = 0;
     const suivre = (st: ReturnType<typeof useScanStore.getState>) => {
-      if (!st.dirty) return;
+      if (!st.dirty || choixEnAttente()) return;
       // En mode Électricité, seul le plan NEUF s'enregistre seul : la
       // retouche d'un plan client attend la décision de l'électricien.
       if (modeElec && !planJamaisEnregistre()) return;
@@ -2262,7 +2262,7 @@ export function ResultScreen() {
       const reste = Math.min(ENREGISTREMENT_AUTO_MS, Math.max(0, premiereAttente + 10_000 - maintenant));
       minuterie = setTimeout(() => {
         minuterie = null;
-        useScanStore.getState().enregistrerAuto();
+        if (!choixEnAttente()) useScanStore.getState().enregistrerAuto();
       }, reste);
     };
     // Ouvert déjà modifié (relevé repris, retour de l'export, plan papier lu) :
@@ -2356,7 +2356,9 @@ export function ResultScreen() {
       // Un cadre qui n'arriverait pas ne laisse pas le plan figé.
       plusTard(() => setAttendLeCadre(false), 200);
     }
-    useFinDuScan.getState().fermer();
+    // Le nouveau scan est moins bon que l'ancien : ce bouton-là y ramène.
+    if (fin && moinsBonQuAvant(fin)) reprendreLePlanDAvant();
+    else continuerAvecCePlan();
   };
   const refaitEnRoute = useRef(false);
   const refaire = () => {

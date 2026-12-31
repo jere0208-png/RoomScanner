@@ -17,7 +17,7 @@ import Svg, { Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hauteurLue, nomDuNiveau } from '../geometry/floorplan';
 import { themedStyles, useTheme, type Palette } from '../theme';
-import type { FinDuScan } from '../store/finDuScan';
+import { moinsBonQuAvant, type FinDuScan } from '../store/finDuScan';
 import { annoncer } from '../ui/annoncer';
 import { motPourRefaire } from '../native/useRoomScan';
 import { Presse } from './Presse';
@@ -101,15 +101,13 @@ export function FinEnTete({ titre, phrase, precision }: { titre: string; phrase:
 }
 
 /** Ce que « Refaire » épargne, dit à VoiceOver : la pastille du scan le redit à tous. */
-const INDICE: Record<FinDuScan['genre'], string> = {
-  neuf: 'Ce plan reste jusqu’à la fin du nouveau scan',
-  etage: 'Le reste du plan ne change pas',
-  complement: 'Le reste du plan ne change pas',
-};
+const indice = (fin: FinDuScan): string =>
+  moinsBonQuAvant(fin) ? 'Le plan d’avant reste gardé' : fin.genre === 'neuf' ? 'Ce plan reste gardé' : 'Le reste du plan ne change pas';
 
 export function FinBoutons({
   fin,
-  suite = 'Continuer avec ce plan',
+  // Moins bon que l'ancien, il ne le remplace pas : le second bouton y ramène. Jamais trois boutons.
+  suite = moinsBonQuAvant(fin) ? 'Garder le plan d’avant' : 'Continuer avec ce plan',
   onRefaire,
   onContinuer,
 }: {
@@ -122,7 +120,7 @@ export function FinBoutons({
   const marges = useSafeAreaInsets();
   const boutons = [
     { mot: suite, faire: onContinuer, indice: undefined as string | undefined },
-    { mot: motPourRefaire(fin), faire: onRefaire, indice: INDICE[fin.genre] },
+    { mot: motPourRefaire(fin), faire: onRefaire, indice: indice(fin) },
   ];
   // Il manque des murs : refaire devient le geste attendu.
   if (fin.incomplet) boutons.reverse();

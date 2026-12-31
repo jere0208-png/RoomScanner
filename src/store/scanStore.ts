@@ -3121,6 +3121,20 @@ interface Snapshot {
 }
 const HISTORY_MAX = 40;
 const history: Snapshot[] = [];
+
+/** Ce qui fait LE PLAN À L'ÉCRAN, et rien des réglages : voir `photoDuPlan`. */
+const CLES_DU_PLAN = [
+  'walls', 'openings', 'objects', 'rooms', 'fixtures', 'photos', 'ceiling', 'notes', 'mesures', 'existant', 'north',
+  'devis', 'modelPath', 'scanName', 'client', 'address', 'currentSaveId', 'cleDuReleve', 'passagesNatifs',
+  'piecesEcartees', 'niveauCourant', 'arrivage', 'resultOrigin', 'dirty',
+] as const satisfies readonly (keyof ScanState)[];
+export interface PhotoDuPlan {
+  etat: Pick<ScanState, (typeof CLES_DU_PLAN)[number]>;
+  history: Snapshot[];
+  avenir: Snapshot[];
+  savedDepth: number;
+  signatureEnregistree: string;
+}
 /**
  * LA MENUISERIE QU'ON VIENT DE POSER, et le point de reprise de sa pose —
  * revue « Sophie » : poser une fenêtre puis taper ses cotes demandait deux
@@ -4132,9 +4146,10 @@ export interface ScanState {
   setError: (m: string | null) => void;
   applyLiveUpdate: (u: ScanUpdate) => void;
   /**
-   * `remplace` : le relevé qu'on REFAIT (voir `refaireLeReleve`), ou `null`
-   * s'il n'était pas rangé. Il ne part qu'une fois le nouveau écrit sur le
-   * disque ; sans un seul mur neuf, rien ne change.
+   * `refait` : on REFAIT un relevé (voir `refaireLeReleve`). Il reste en
+   * bibliothèque jusqu'à « Continuer avec ce plan ». `remplace` est un essai
+   * plus ancien dont on n'a plus besoin (jamais une pile) : il part une fois
+   * le nouveau sur le disque. Sans un seul mur neuf, rien ne change.
    */
   finalize: (r: ScanResult, refait?: { remplace: string | null }) => void;
   /**
@@ -4226,6 +4241,15 @@ export interface ScanState {
    * fait. Ni un plan vide, ni l'appartement d'exemple qu'on visite.
    */
   enregistrerAuto: () => boolean;
+  /**
+   * LE PLAN À L'ÉCRAN, ENTIER, avec ses « Annuler » — pour y revenir si le
+   * scan qu'on refait ne plaît pas (voir `refaireLeReleve`).
+   */
+  photoDuPlan: () => PhotoDuPlan;
+  /** Le remet tel quel. La bibliothèque, elle, ne bouge pas. */
+  remettreLePlan: (p: PhotoDuPlan) => void;
+  /** Supprime un plan remplacé, une fois celui de l'écran écrit sur le disque. */
+  supprimerApresEcriture: (id: string) => void;
   /** Écrit dans le plan les modifications qui l'attendaient. */
   enregistrerRetouche: (id: string) => void;
   /** Laisse le plan tel qu'il a été enregistré. */
@@ -11515,7 +11539,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       draftEcrit = '';
       apresEcriture().then((ok) => {
         if (ok && draftEcrit === '') AsyncStorage.removeItem(DRAFT_KEY).catch(() => {});
-        // Le nouveau est en sûreté : celui qu'il remplace peut partir.
+        // Le nouveau est en sûreté : l'essai dont on n'a plus besoin peut partir.
         if (ok && refait?.remplace) get().deleteSave(refait.remplace);
       });
       // Un scan terminé est un dossier : il monte comme les autres, sans
@@ -12480,6 +12504,34 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!st.currentSaveId && st.scanName === NOM_EXEMPLE) return false;
       get().commitCurrent();
       return !get().dirty;
+    },
+
+    photoDuPlan: () => {
+      const st = get();
+      const etat = Object.fromEntries(CLES_DU_PLAN.map((k) => [k, st[k]])) as PhotoDuPlan['etat'];
+      return { etat, history: [...history], avenir: [...avenir], savedDepth, signatureEnregistree };
+    },
+
+    remettreLePlan: (p) => {
+      history.splice(0, history.length, ...p.history);
+      avenir.splice(0, avenir.length, ...p.avenir);
+      lastKey = '';
+      // Gardé à côté du plan enregistré, il reste « à enregistrer » (comme `openSave`).
+      const entree = get().saves.find((x) => x.id === p.etat.currentSaveId);
+      const enAttente = !!entree?.retouche || !!entree?.supprimeLe;
+      savedDepth = enAttente ? -1 : p.savedDepth;
+      signatureEnregistree = p.signatureEnregistree;
+      if (entree) dejaCompte = !entree.supprimeLe;
+      set({ ...p.etat, dirty: p.etat.dirty || enAttente, canUndo: history.length > 0, canRedo: avenir.length > 0 });
+      // Le filet portait l'autre relevé.
+      get().ecrireBrouillon();
+    },
+
+    supprimerApresEcriture: (id) => {
+      persistSoon(get().saves);
+      apresEcriture().then((ok) => {
+        if (ok && get().currentSaveId !== id) get().deleteSave(id);
+      });
     },
 
     enregistrerRetouche: (id) => {

@@ -105,8 +105,18 @@ class RoomScanModule: NSObject {
   }
 
   /// On refait le dernier scan : il se met de côté (voir `mettreDeCote`).
-  @objc func mettreDeCoteLeScan() {
-    if #available(iOS 16.0, *) { RoomScanManager.shared.mettreDeCote() }
+  @objc func mettreDeCoteLeScan(_ jeton: NSNumber) {
+    if #available(iOS 16.0, *) { RoomScanManager.shared.mettreDeCote(jeton.intValue) }
+  }
+
+  /// Le relevé d'avant revient, avec ses passages.
+  @objc func reprendreDeCote(_ jeton: NSNumber) {
+    if #available(iOS 16.0, *) { RoomScanManager.shared.reprendreDeCote(jeton.intValue) }
+  }
+
+  /// On a choisi : le reste s'oublie.
+  @objc func oublierDeCote(_ sauf: NSNumber) {
+    if #available(iOS 16.0, *) { RoomScanManager.shared.oublierDeCote(sauf: sauf.intValue) }
   }
 
   @objc func resumeRoomScan() {
