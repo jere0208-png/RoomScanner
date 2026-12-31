@@ -130,7 +130,7 @@ export function listeDuLogement(
     chemins?.approx,
     fixtures,
   );
-  return { liste, pull, chutes: chemins?.chutes };
+  return { liste, pull, chutes: chemins?.chutes, traces: chemins?.traces };
 }
 
 /**
@@ -178,6 +178,8 @@ export function constatsDuLogement(tout: {
   reperes?: Reperes | null;
 }): ElecIssue[] {
   const { walls, openings, rooms, fixtures, objects, ceiling } = tout;
+  // Rien de posé dans la maison : la norme n'a encore rien à en dire.
+  if (fixtures.length + ceiling.length === 0) return [];
   const logement = { ...logementEntier(rooms, fixtures, ceiling), rangees: rangeesDuTableau(tout) };
   const dits = new Set<string>();
   const constats = niveauxPresents(walls, rooms)

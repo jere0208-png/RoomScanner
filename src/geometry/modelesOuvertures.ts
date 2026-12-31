@@ -41,6 +41,8 @@ export interface FicheOuverture {
   nom: string;
   /** Le nom complet, hors de sa section : bandeau, élévation, carnet. */
   nomLong: string;
+  /** Le mot du métier, dit en clair sous le nom : « galandage » n'a rien dit à deux lecteurs neufs sur deux. */
+  enClair?: string;
   famille: FamilleOuverture;
   type: 'door' | 'window' | 'opening';
   largeur: number;
@@ -58,7 +60,7 @@ export const CATALOGUE: readonly FicheOuverture[] = [
   { cle: 'porte', nom: 'Porte', nomLong: 'Porte', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: CHENE },
   { cle: 'double', nom: 'Porte double', nomLong: 'Porte double', famille: 'portes', type: 'door', largeur: 1.46, hauteur: 2.04, allege: 0, teinte: CHENE },
   { cle: 'vitree', nom: 'Porte vitrée', nomLong: 'Porte vitrée', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: NOIR },
-  { cle: 'galandage', nom: 'À galandage', nomLong: 'Porte à galandage', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: CHENE },
+  { cle: 'galandage', nom: 'À galandage', nomLong: 'Porte à galandage', enClair: 'Rentre dans\u00a0le\u00a0mur', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: CHENE },
   { cle: 'coulissante', nom: 'Coulissante', nomLong: 'Porte coulissante', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: CHENE },
   { cle: 'entree', nom: 'Porte d’entrée', nomLong: 'Porte d’entrée', famille: 'portes', type: 'door', largeur: 0.9, hauteur: 2.15, allege: 0, teinte: ANTHRACITE },
   { cle: 'deux', nom: 'Deux battants', nomLong: 'Fenêtre à deux battants', famille: 'fenetres', type: 'window', largeur: 1.2, hauteur: 1.15, allege: 0.95 },

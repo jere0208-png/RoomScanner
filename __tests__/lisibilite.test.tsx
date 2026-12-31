@@ -63,10 +63,10 @@ describe('les boutons font ce qu’ils disent', () => {
     expect(ecran).not.toContain('demarrerEtage(Math.max(...niveaux) + 1).catch(() => {});');
   });
 
-  it('« Refaire un scan » relance un scan ; « Nouveau scan » demande, puis scanne', () => {
+  it('« Refaire un scan » relance un scan ; il ne demande plus rien (`faitpuisannule`)', () => {
     const ecran = lire('src/screens/ResultScreen.tsx');
     expect(ecran).toContain('lancerUnScan');
-    expect(ecran).toContain('Commencer un nouveau scan ?');
+    expect(ecran).not.toContain('Commencer un nouveau scan ?');
     expect(lire('src/native/useRoomScan.ts')).toContain('export async function lancerUnScan(');
   });
 
