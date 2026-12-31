@@ -11,9 +11,9 @@ import {
   Animated,
   Easing,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path, Text as SvgText } from 'react-native-svg';
 import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import { useReduceMotion } from '../ui/useReduceMotion';
@@ -25,6 +25,7 @@ import {
 } from '../geometry/electrical';
 import { CEILINGS, CEILING_SYMBOL, type CeilingKind } from '../geometry/ceiling';
 import { CroixFermer } from './CroixFermer';
+import { useLuDansLeBandeau } from './StripBar';
 
 /**
  * « On attend que vous désigniez un mur. »
@@ -84,7 +85,7 @@ export function EnAttente({
   const styles = getStyles(c);
   // Mur, plafond ou note : trois catalogues, un seul bandeau d'attente.
   const spec = mur
-    ? { color: c.blue, label: 'Mur à poser' }
+    ? { color: c.bleuTexte, label: 'Mur à poser' }
     : note
     ? { color: c.ink, label: 'Note sur le plan' }
     : plafond
@@ -102,6 +103,8 @@ export function EnAttente({
     : plafond
       ? CEILING_SYMBOL[plafond]
       : assemblySymbol(kind!);
+  // Le nom de ce qu'on pose se coupait à 200 % (« Point lumineux … ») : même règle que les autres bandeaux.
+  const lu = useLuDansLeBandeau();
   const souffle = useRef(new Animated.Value(0)).current;
   const reduit = useReduceMotion();
   useEffect(() => {
@@ -185,10 +188,10 @@ export function EnAttente({
         </Svg>
       </View>
       <View style={styles.attenteTextes}>
-        <Text style={styles.attenteNom} numberOfLines={1}>
+        <Text style={styles.attenteNom} {...lu(1)}>
           {spec.label}
         </Text>
-        <Text style={styles.attenteHint} numberOfLines={2}>
+        <Text style={styles.attenteHint} {...lu(2)}>
           {cible
             ? `Touchez ${cible}`
             : note

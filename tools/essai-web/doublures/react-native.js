@@ -34,8 +34,8 @@ export const unstable_createElement = (tag, props, o) => (SVG.has(tag) ? React.c
 const GROS = parseFloat(new URLSearchParams(location.search).get('gros')) || 1;
 const grossir = (style, max, permis) => { if (GROS === 1 || permis === false) return style; const k = max ? Math.min(GROS, max) : GROS; const f = SS.flatten(style) || {}; const o = {};
   if (typeof f.fontSize === 'number') o.fontSize = f.fontSize * k; if (typeof f.lineHeight === 'number') o.lineHeight = f.lineHeight * k; return [style, o]; };
-/** Au dixième de point : arrondi, un texte trop long d'un cheveu passait pour entier, et s'affichait « fenêtr… ». */
-const deborde = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.1 || e.scrollHeight > e.clientHeight + 2; };
+/** Au cinquantième de point : à un dixième, un texte trop long d'un cheveu passait pour entier, et s'affichait « Plafo… ». */
+const deborde = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.02 || e.scrollHeight > e.clientHeight + 2; };
 /** `adjustsFontSizeToFit` : iOS rétrécit le texte jusqu'à ce qu'il tienne ; le navigateur, non. */
 export const Text = React.forwardRef(function Text({ adjustsFontSizeToFit, minimumFontScale = 0.3, maxFontSizeMultiplier, allowFontScaling, ...p }, ref) {
   const n = React.useRef(null); const style = grossir(p.style, maxFontSizeMultiplier, allowFontScaling); const nominal = (SS.flatten(style) || {}).fontSize;

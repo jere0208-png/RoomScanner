@@ -589,7 +589,7 @@ export function ResultScreen() {
       },
     ]);
   }, [panne]);
-  const { width: winLargeur, height: winHauteur } = useWindowDimensions();
+  const { width: winLargeur, height: winHauteur, fontScale } = useWindowDimensions();
   /*
     LES ÉTAGES DE L'HABILLAGE, DU PIED VERS LE HAUT — choix du patron sur
     maquette. La barre et son bouton bleu ; la ligne de vue (2D/3D, Visiter,
@@ -6027,7 +6027,10 @@ export function ResultScreen() {
             style={styles.nomDuPlan}
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.75}
+            /* Il cède jusqu'aux trois quarts de sa taille ORDINAIRE : compté sur
+               le mot agrandi, « Appartement exemple » tenait à 100 % et se
+               coupait à 200, à côté du bouclier. */
+            minimumFontScale={0.75 / Math.min(Math.max(1, fontScale), PLAFOND_BARRE)}
             maxFontSizeMultiplier={PLAFOND_BARRE}>
             {scanName}
           </Text>
