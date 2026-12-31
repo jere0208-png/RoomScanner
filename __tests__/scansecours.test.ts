@@ -30,7 +30,7 @@ jest.mock('react-native-room-scan', () => ({
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { lacherLaCopie, useScanStore, type BrouillonScan } from '../src/store/scanStore';
+import { ecrirePlansMaintenant, lacherLaCopie, useScanStore, type BrouillonScan } from '../src/store/scanStore';
 
 const CLE = 'roomscanner.brouillon.v1';
 const st = () => useScanStore.getState();
@@ -128,6 +128,80 @@ describe('à la relance', () => {
     await st().loadSaves();
     expect(st().brouillon).toEqual(premier);
     expect(surLeDisque()).toEqual(premier);
+    // Son écriture se finit ici, pas pendant l'épreuve d'après.
+    ecrirePlansMaintenant();
+    await new Promise((r) => setTimeout(r, 20));
+  });
+});
+
+describe('l’étage ou la pièce coupés retrouvent leur plan', () => {
+  /** Le rez-de-chaussée, enregistré ou non, puis le scan qui s'y ajoute, et l'app qui se ferme. */
+  const panne = async (x: { range: boolean; genre: 'etage' | 'complement'; refait?: boolean }) => {
+    st().finalize({ modelPath: '', ...chambre(), sections: [], sols: [] } as never);
+    useScanStore.setState(x.range ? { currentSaveId: 'p1', dirty: false, client: 'C' } : { currentSaveId: null, dirty: true });
+    const range = {
+      id: 'p1', name: 'Maison', createdAt: Date.now() - 9000, updatedAt: Date.now() - 9000, modelPath: null, client: 'C',
+      walls: st().walls, openings: st().openings, objects: st().objects, rooms: st().rooms, cleDuReleve: st().cleDuReleve ?? undefined,
+    };
+    if (x.genre === 'etage') st().scannerUnEtage(1);
+    else st().setComplement(true);
+    st().setScanning(true, x.refait);
+    await new Promise((r) => setTimeout(r, 20));
+    // Le processus meurt : il ne reste que le disque.
+    const disque = [...mockMagasin];
+    st().reset();
+    await new Promise((r) => setTimeout(r, 20));
+    disque.forEach(([k, v]) => mockMagasin.set(k, v));
+    useScanStore.setState({ brouillon: null, scanning: false, saves: [] });
+    mockPrendre.mockResolvedValue(copie({ ...chambre('h', 7), at: Date.now() + 10_000 }));
+    if (x.range) {
+      mockMagasin.set('roomscanner.scan.v2.p1', JSON.stringify(range));
+      mockMagasin.set('roomscanner.index.v2', JSON.stringify(['p1']));
+    }
+    await st().loadSaves();
+    if (x.range) expect(st().saves.map((s) => s.id)).toEqual(['p1']);
+    return st().brouillon;
+  };
+  const niveaux = () => [...new Set(st().walls.map((w) => w.niveau ?? 0))].sort();
+
+  it.each([true, false])('l’étage se pose sur son rez-de-chaussée (enregistré : %s)', async (range) => {
+    const b = await panne({ range, genre: 'etage' });
+    expect(b?.ajout?.genre).toBe('etage');
+    expect(b?.saveId).toBe(range ? 'p1' : undefined);
+    expect(surLeDisque()?.ajout?.niveau).toBe(1);
+    st().reprendreBrouillon();
+    expect(niveaux()).toEqual([0, 1]);
+    expect(st().walls).toHaveLength(8);
+    expect(st().rooms).toHaveLength(2);
+    expect(st().currentSaveId).toBe(range ? 'p1' : null);
+    // Sur le disque, le plan porte l'étage : une seconde panne ne le remettrait pas.
+    expect(surLeDisque()?.walls).toHaveLength(8);
+    expect(surLeDisque()?.ajout).toBeUndefined();
+    st().undo();
+    expect(niveaux()).toEqual([0]);
+  });
+
+  it('la pièce se pose à côté de son plan, sans rien y toucher', async () => {
+    const b = await panne({ range: true, genre: 'complement' });
+    const avant = b!.walls.map((w) => [w.id, w.a, w.b]);
+    st().reprendreBrouillon();
+    expect(st().walls).toHaveLength(8);
+    expect(st().rooms).toHaveLength(2);
+    expect(st().walls.slice(0, 4).map((w) => [w.id, w.a, w.b])).toEqual(avant);
+  });
+
+  it('un étage refait ne s’ajoute pas à celui qu’il remplace', async () => {
+    const b = await panne({ range: true, genre: 'etage', refait: true });
+    expect(b?.ajout).toBeUndefined();
+    expect(b?.saveId).toBeUndefined();
+    expect(b?.walls).toHaveLength(4);
+  });
+
+  it('un scan neuf ne garde pas la note du plan d’avant', async () => {
+    mockMagasin.set('roomscanner.ajout.v1', JSON.stringify({ at: AT, genre: 'etage', niveau: 1, saveId: 'p1' }));
+    st().setScanning(true);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(mockMagasin.has('roomscanner.ajout.v1')).toBe(false);
   });
 });
 

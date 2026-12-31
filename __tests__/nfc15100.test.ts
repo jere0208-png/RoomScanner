@@ -164,10 +164,10 @@ describe('constats', () => {
     ).toBe(true);
   });
 
-  it('exige au moins deux prises de communication dans le logement', () => {
+  it('exige trois prises de communication dans un T2', () => {
     const rooms = [room('r1', 'Séjour', 24), room('r2', 'Chambre', 11, ['w2'])];
     const issues = checkElectrical(rooms, [], wallToRooms(rooms));
-    expect(issues.some((i) => i.message.includes('RJ45 sur 2'))).toBe(true);
+    expect(issues.some((i) => i.message.includes('Logement : 0 prise RJ45 sur 3'))).toBe(true);
   });
 });
 

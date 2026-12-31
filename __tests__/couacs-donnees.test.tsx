@@ -148,19 +148,16 @@ describe('ouvrir un plan depuis la bibliothèque', () => {
       .findAllByType(Presse)
       .find((n) => n.findAllByType(Text).some((t) => String(t.props.children).includes(mot)));
 
-  it('demande avant d’écraser le relevé interrompu', () => {
+  it('range le relevé interrompu avant d’ouvrir, sans rien demander', async () => {
     jest.useFakeTimers();
     const tree = monter();
     try {
-      act(() => ligne(tree, 'Chantier Dupont')!.props.onPress());
-      const question = useAlerte.getState().courante;
-      expect(question?.titre).toBe('Un plan en cours vous attend');
-      // Rien n'est ouvert tant qu'on n'a pas choisi.
-      expect(st().currentSaveId).toBeNull();
-      expect(st().brouillon).not.toBeNull();
-      act(() => question!.actions!.find((x) => x.label === 'Ouvrir')!.onPress!());
+      await act(async () => { ligne(tree, 'Chantier Dupont')!.props.onPress(); });
+      for (let i = 0; i < 12; i++) await act(async () => { await Promise.resolve(); });
+      expect(useAlerte.getState().courante).toBeNull();
       expect(st().currentSaveId).toBe('a');
       expect(st().brouillon).toBeNull();
+      expect(st().saves.map((s) => s.name).sort()).toEqual(['Chantier Dupont', 'Relevé de la veille']);
     } finally {
       act(() => tree.unmount());
       jest.useRealTimers();

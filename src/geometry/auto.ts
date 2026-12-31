@@ -37,9 +37,9 @@ import {
 } from './electrical';
 import type { CeilingFixture } from './ceiling';
 import type { Pt, WallSeg } from './floorplan';
-import { estGardeCorps, pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
+import { estGardeCorps, hauteurDeLaPiece, pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
 import { aDeuxVantaux, glisse } from './modelesOuvertures';
-import { volumeAt, volumeVerdict, wetZones, type WetZone } from './volumes';
+import { meublesDeLaPiece, volumeAt, volumeVerdict, wetZones, type WetZone } from './volumes';
 import { battantsDesPortes } from './passage';
 import { CEILINGS, estLuminaire } from './ceiling';
 import {
@@ -411,6 +411,29 @@ function emprise(
 }
 
 /**
+ * LA SECONDE RJ45 DU SÉJOUR VA CONTRE LA PREMIÈRE : la box et le téléviseur se
+ * branchent au même endroit. Null si la première n'a pas la place à côté d'elle.
+ */
+function contreLaRj(
+  murs: WallSeg[],
+  openings: WallSeg[],
+  objets: Parameters<typeof placesLibres>[2],
+  fixtures: Fixture[],
+  interieur: Pt,
+  sol: number,
+): { wall: WallSeg; along: number; side: 1 | -1; height: number } | null {
+  for (const rj of fixtures.filter((f) => rjOf(f.kind) > 0)) {
+    const pas = (FIXTURES[rj.kind].w + FIXTURES.rj45.w) / 2 + 0.005;
+    // Sans elle : c'est justement contre elle qu'on pose.
+    const places = placesLibres(murs, openings, objets, fixtures.filter((f) => f !== rj), interieur, rj.height, sol);
+    const m = places.find((p) => p.wall.id === rj.wallId && p.side === rj.side);
+    const along = [rj.along + pas, rj.along - pas].find((t) => m?.libres.some(([x0, x1]) => t >= x0 && t <= x1));
+    if (m && along !== undefined) return { wall: m.wall, along, side: m.side, height: rj.height };
+  }
+  return null;
+}
+
+/**
  * POSE TOUT CE QUI MANQUE, PIÈCE PAR PIÈCE.
  *
  * Retourne les appareils À AJOUTER — jamais la liste complète : ce qui est
@@ -474,7 +497,7 @@ export function poserAuxNormes(input: {
       contrôle classait « interdit ». Une place qui tombe dans un volume où
       l'appareil est interdit se refuse, et l'on prend la suivante.
     */
-    const zones = wetZones(objets as never, sol);
+    const zones = wetZones(meublesDeLaPiece(input.objects, room, input.rooms), sol);
     const permis = (kind: FixtureKind, wall: WallSeg, along: number, side: 1 | -1, height: number) =>
       !interditParLEau(kind, { wall, along, side }, height, zones);
     const pose: string[] = [];
@@ -625,10 +648,28 @@ export function poserAuxNormes(input: {
     if (manqueRj > 0) {
       // Le rapport annonce ce qui a ÉTÉ posé, pas ce qui manquait : une
       // RJ45 sur deux trouvée, le texte disait quand même « 2 prises ».
-      const faitRj = poser('rj45', manqueRj, H_RJ);
+      // Au séjour les deux vont ensemble : sous une plaque double, ou contre celle qui y est.
+      const contre = use === 'sejour' && manqueRj === 1 ? contreLaRj(murs, input.openings, objets, dedans, room.interieur, sol) : null;
+      if (contre) {
+        const { wall, ...place } = contre;
+        fixtures.push({ id: input.id('rj45'), kind: 'rj45', wallId: wall.id, ...place });
+      }
+      const faitRj = contre
+        ? 1
+        : manqueRj === 2
+          ? 2 * poser('rj2', 1, H_RJ)
+          : poser('rj45', manqueRj, H_RJ);
       if (faitRj > 0) {
         pose.push(`${faitRj} prise${faitRj > 1 ? 's' : ''} RJ45`);
       }
+    }
+    /*
+      RIEN AU PLAFOND D'UN BALCON : « Normes auto » y posait un DCL et un
+      interrupteur, qui ne vont pas à la pluie et que rien n'exige dehors.
+    */
+    if (use === 'exterieur') {
+      if (pose.length > 0) rapport.push(`${room.name || USE_LABEL[use]} : ${pose.join(', ')}`);
+      continue;
     }
     // Une commande d'éclairage par pièce : sans elle, le point lumineux ne
     // s'allume pas, et c'est le premier réflexe d'un contrôle.
@@ -662,7 +703,9 @@ export function poserAuxNormes(input: {
     }
     // Un point lumineux au centre, s'il n'y en a aucun.
     const dejaLumiere = input.ceiling.some((c) => c.roomId === room.id && estLuminaire(c.kind));
-    if (!dejaLumiere) {
+    const centre = dejaLumiere ? null : placeAuPlafond(room, input.ceiling, 'dcl', murs, zones);
+    if (!dejaLumiere && !centre) pose.push('point lumineux à placer sur place, hors des volumes');
+    if (centre) {
       /*
         RELIÉ À SA COMMANDE — revue « Nadia » : les points posés ici ne
         l'étaient à aucun interrupteur ; le schéma passait alors le circuit
@@ -679,7 +722,7 @@ export function poserAuxNormes(input: {
         kind: 'dcl',
         roomId: room.id,
         // La bouche de VMC ou la caméra tient parfois déjà le centre.
-        at: placeAuPlafond(room, input.ceiling),
+        at: centre,
         ...(commandesIci.length === 1 ? { commands: [commandesIci[0].id] } : {}),
       });
       pose.push('1 point lumineux');
@@ -723,17 +766,34 @@ const ECART_AU_PLAFOND = 0.5;
 /**
  * LE CENTRE, OU À CÔTÉ S'IL EST PRIS : le détecteur de fumée arrivait
  * exactement sur le point lumineux, et l'appui n'en prenait
- * qu'un des deux.
+ * qu'un des deux. Et jamais dans un volume qui l'interdit : sous un plafond
+ * bas, le centre d'une petite salle d'eau est au-dessus de la douche. `null`
+ * quand toute la pièce y est : on n'y pose rien.
  */
-function placeAuPlafond(room: RoomInput & { interieur: Pt }, ceiling: readonly CeilingFixture[]): Pt {
-  const libre = (p: Pt) => ceiling.every((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) > ECART_AU_PLAFOND - 0.05);
+function placeAuPlafond(
+  room: RoomInput & { interieur: Pt },
+  ceiling: readonly CeilingFixture[],
+  kind: CeilingFixture['kind'],
+  walls: WallSeg[],
+  zones: WetZone[],
+): Pt | null {
+  const h = zones.length > 0 ? hauteurDeLaPiece({ walls, hauteur: room.hauteur }) : 0;
+  const admis = (p: Pt) => {
+    const v = zones.length > 0 ? volumeAt(p, h, zones) : null;
+    return v === null || volumeVerdict(kind, v).allowed;
+  };
+  const libre = (p: Pt) =>
+    ceiling.every((c) => Math.hypot(c.at.x - p.x, c.at.z - p.z) > ECART_AU_PLAFOND - 0.05) && admis(p);
   const c = room.interieur;
-  const autour = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({
-    x: c.x + ECART_AU_PLAFOND * Math.cos((k * Math.PI) / 4),
-    z: c.z + ECART_AU_PLAFOND * Math.sin((k * Math.PI) / 4),
-  }));
+  const autour = (zones.length > 0 ? [1, 2, 3] : [1]).flatMap((tour) =>
+    [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({
+      x: c.x + tour * ECART_AU_PLAFOND * Math.cos((k * Math.PI) / 4),
+      z: c.z + tour * ECART_AU_PLAFOND * Math.sin((k * Math.PI) / 4),
+    })),
+  );
   const dedans = (p: Pt) => (room.outline?.length ?? 0) < 3 || pointInPolygon(p, room.outline!);
-  return { ...([c, ...autour].find((p) => libre(p) && dedans(p)) ?? c) };
+  const place = [c, ...autour].find((p) => libre(p) && dedans(p)) ?? (admis(c) ? c : null);
+  return place && { ...place };
 }
 
 /** Les commandes murales qui donnent dans la pièce : le contrôle les compte ainsi. */
@@ -791,6 +851,15 @@ export function corrigerConstat(
       le fait « Normes auto ».
     */
     const commandes = CEILINGS[fix.kind].commandable ? commandesDeLaPiece(room.id, ctx) : [];
+    const { wallIds } = room;
+    const at = placeAuPlafond(
+      room,
+      ctx.ceiling ?? [],
+      fix.kind,
+      ctx.walls.filter((w) => wallIds.includes(w.id)),
+      wetZones(meublesDeLaPiece(ctx.objects, room, ctx.rooms), solDesMurs(ctx.walls)),
+    );
+    if (!at) return null;
     return {
       fixtures: [],
       ceiling: [
@@ -798,7 +867,7 @@ export function corrigerConstat(
           id: ctx.id(fix.kind),
           kind: fix.kind,
           roomId: room.id,
-          at: placeAuPlafond(room, ctx.ceiling ?? []),
+          at,
           ...(commandes.length === 1 ? { commands: [commandes[0].id] } : {}),
         },
       ],
@@ -823,8 +892,10 @@ export function corrigerConstat(
       posée ailleurs à sa place, le faisait taire alors que le lave-linge
       n'avait toujours rien pour se brancher.
     */
-    const attend = kindAppareil === 'prise32' ? 3 : ctx.fixtures.filter(estSpecialise).length + auBordDeLEau;
-    if (auBordDeLEau > 0 && attend >= 3) return null;
+    // Le compte du contrôle : deux dans un studio, trois ailleurs.
+    const exiges = (fix.type === 'poser' && fix.exiges) || 3;
+    const attend = kindAppareil === 'prise32' ? exiges : ctx.fixtures.filter(estSpecialise).length + auBordDeLEau;
+    if (auBordDeLEau > 0 && attend >= exiges) return null;
   }
 
   // Poser au mur : les pièces candidates, la visée d'abord, puis toutes —
@@ -853,6 +924,14 @@ export function corrigerConstat(
   for (const room of candidates) {
     const murs = ctx.walls.filter((w) => room.wallIds.includes(w.id) && !estGardeCorps(w));
     if (murs.length === 0) continue;
+    if (fix.kind === 'rj45' && roomUse(room.name, room.kind) === 'sejour') {
+      const siens = ctx.objects.filter((o) => !o.roomId || o.roomId === room.id);
+      const contre = contreLaRj(murs, ctx.openings, siens, ctx.fixtures, room.interieur, solDesMurs(ctx.walls));
+      if (contre) {
+        const { wall, ...place } = contre;
+        return { fixtures: [{ id: ctx.id('rj45'), kind: 'rj45', wallId: wall.id, ...place }], ceiling: [] };
+      }
+    }
     /*
       Une prise d'appareil sans appareil relevé va au-dessus du meuble bas —
       mais jamais derrière un meuble haut (revue « Nadia » : une 20 A
@@ -897,7 +976,7 @@ export function corrigerConstat(
       passe ; et jamais sur un mur plus bas que la pose (une jambette de
       1,00 m sous un interrupteur à 1,10 m).
     */
-    const zones = wetZones(ctx.objects.filter((o) => !o.roomId || o.roomId === room.id) as never, solDesMurs(ctx.walls));
+    const zones = wetZones(meublesDeLaPiece(ctx.objects, room, ctx.rooms), solDesMurs(ctx.walls));
     let place: ReturnType<typeof prendre> = null;
     const commande = COMMANDES_MURALES.includes(fix.kind);
     // Une commande se pose à l'entrée, côté poignée (voir `aCoteDeLaPorte`).
@@ -1003,7 +1082,7 @@ function derriereUnAppareil(
   for (const room of pieces) {
     const murs = ctx.walls.filter((w) => room.wallIds.includes(w.id) && !estGardeCorps(w));
     if (murs.length === 0) continue;
-    const zones = wetZones(ctx.objects.filter((o) => !o.roomId || o.roomId === room.id) as never, sol);
+    const zones = wetZones(meublesDeLaPiece(ctx.objects, room, ctx.rooms), sol);
     for (const o of ctx.objects) {
       if (o.roomId !== room.id || !APPAREILS[kind].test(o.category ?? '') || estMicroOndes(o)) continue;
       const c = { x: o.transform[12], z: o.transform[14] };

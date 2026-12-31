@@ -250,12 +250,12 @@ describe('Le lave-linge à côté de la douche', () => {
 });
 
 describe('La cuisine ouverte garde ses six socles, en plus de ceux du séjour', () => {
-  it('le séjour se compte sans les 8 m² de cuisine, la RJ45 ne change pas', () => {
+  it('le séjour se compte sans les 8 m² de cuisine, les RJ45 ne changent pas', () => {
     const socles = (m2: number) => exigencesDeLaPiece('sejour', m2, true).socles - 6;
     expect([12, 20, 28, 32, 36, 60].map(socles)).toEqual([5, 5, 5, 6, 7, 7]);
-    expect(exigencesDeLaPiece('sejour', 30, true)).toMatchObject({ rj45: 1, surPlan: 4 });
+    expect(exigencesDeLaPiece('sejour', 30, true)).toMatchObject({ rj45: 2, surPlan: 4 });
     // La règle dit les nombres de cette pièce, en deux lignes.
-    expect(exigencesDeLaPiece('sejour', 31, true).regle).toBe('Séjour : 6 socles, 1 RJ45. Cuisine ouverte : 6, dont 4 au plan de travail.');
+    expect(exigencesDeLaPiece('sejour', 31, true).regle).toBe('Séjour : 6 socles, 2 RJ45. Cuisine ouverte : 6, dont 4 au plan de travail.');
     // Un séjour sans cuisine, ou une cuisine fermée, gardent leur compte.
     expect(exigencesDeLaPiece('sejour', 30, false).socles).toBe(7);
     expect(exigencesDeLaPiece('cuisine', 12, false).socles).toBe(6);
@@ -342,7 +342,7 @@ describe('Une caméra n’éclaire pas, un détecteur de présence commande', ()
   });
 });
 
-describe('Les prises RJ45, une par pièce et pas une de plus', () => {
+describe('Les prises RJ45 : deux au séjour, une par autre pièce, et pas une de plus', () => {
   const rj = (nom: string) => enPlace().filter((f) => f.piece === nom).reduce((n, f) => n + rjOf(f.kind), 0);
   /** Un séjour en bas, deux chambres au-dessus, au même endroit. */
   const maison = () => {
@@ -356,7 +356,7 @@ describe('Les prises RJ45, une par pièce et pas une de plus', () => {
   it.each([[[0, 1]], [[1, 0]]])('maison à étage, « Normes auto » dans l’ordre %s', (ordre) => {
     maison();
     for (const n of ordre) normesAuto(n);
-    expect([rj('Séjour'), rj('Chambre 1'), rj('Chambre 2')]).toEqual([1, 1, 1]);
+    expect([rj('Séjour'), rj('Chambre 1'), rj('Chambre 2')]).toEqual([2, 1, 1]);
     expect(alertes()).toEqual([]);
     expect(normesAuto(0) + normesAuto(1)).toBe(0);
   });

@@ -20,9 +20,11 @@ import { PLAFOND_TITRE } from '../components/EnTetePage';
 import { ombreBouton, ombreAction, PLAFOND_BARRE, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import { bounds, niveauDe, roomParts, totalArea, WALL_T } from '../geometry/floorplan';
 import { surfacesHabitables } from '../geometry/habitable';
+import { rangeesDuTableau } from '../geometry/listedulogement';
 import {
   checkElectrical,
   fixturePlacement,
+  logementEntier,
   plansDeTravailParMur,
   roomInputsOf,
   roomsInAlert,
@@ -182,6 +184,10 @@ export function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>):
         // Comme sur le plan : sans eux, un salon à cuisine ouverte sortait en
         // défaut (« 32 A hors cuisine »).
         plansDeTravailParMur(scan.walls, scan.rooms, scan.objects ?? []),
+        undefined,
+        undefined,
+        // Comme sur le plan : un tableau se juge à ses rangées.
+        { ...logementEntier(scan.rooms, fx, scan.ceiling ?? []), rangees: rangeesDuTableau({ ...scan, fixtures: fx, ceiling: scan.ceiling ?? [] }) },
       ),
     );
   } catch {
@@ -965,7 +971,7 @@ export function LibraryScreen() {
   */
   const ouvrirLeScan = (id: string) => {
     /*
-      UN RELEVÉ INTERROMPU NE S'EFFACE PAS SANS QU'ON LE DEMANDE — relevé
+      UN RELEVÉ INTERROMPU SE RANGE AVANT D'OUVRIR — relevé
       « bug-données » : ouvrir un plan d'ici laissait le filet réécrire le
       brouillon par-dessus, sans un mot. La même garde que les portes de
       l'accueil (voir `sansPerdreLeReleve`).
@@ -976,16 +982,11 @@ export function LibraryScreen() {
       useScanStore.setState({ resultOrigin: 'library' });
       return;
     }
-    const nom = saves.find((x) => x.id === id)?.name;
-    sansPerdreLeReleve(
-      () => {
-        oublierBrouillon();
-        rangerLeTravail();
-        openSave(id);
-      },
-      nom ? `Le plan « ${nom} »` : 'Ce plan',
-      'Ouvrir',
-    );
+    sansPerdreLeReleve(() => {
+      oublierBrouillon();
+      rangerLeTravail();
+      openSave(id);
+    });
   };
 
   const enregistrerRetouche = useScanStore((s) => s.enregistrerRetouche);

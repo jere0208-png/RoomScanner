@@ -10,8 +10,7 @@
  *   1. l'écran de scan est le même avec ou sans le mode Électricité : ni
  *      pastille « Poser », ni rail, ni viseur, ni appel natif de visée ;
  *   2. un relevé sans la moindre pose arrive au plan par les trois chemins
- *      (scan neuf, étage, passage de plus), et propose toujours
- *      l'électricité aux normes ;
+ *      (scan neuf, étage, passage de plus) ;
  *   3. ce qui a été posé jadis au viseur ne se perd pas : un plan enregistré
  *      s'ouvre à l'identique, et un relevé interrompu qui gardait des poses
  *      sans mur s'ouvre en disant lesquelles.
@@ -33,7 +32,6 @@ import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { RoomScan, scanEvents, type SurfaceData } from 'react-native-room-scan';
 import { ScanScreen } from '../src/screens/ScanScreen';
-import { ChoixScan } from '../src/components/ChoixScan';
 import { demarrerComplement, demarrerEtage, useRoomScan } from '../src/native/useRoomScan';
 import { useScanStore } from '../src/store/scanStore';
 import { useAccountStore } from '../src/store/accountStore';
@@ -209,15 +207,6 @@ describe('un relevé sans poses arrive au plan', () => {
     expect(a.message).not.toMatch(/pose/i);
     expect(a.actions).toBeUndefined();
     expect(st().walls.length).toBeGreaterThan(0);
-  });
-
-  it('la fin du scan propose toujours l’électricité aux normes, cochée en mode Électricité', () => {
-    const onValider = jest.fn();
-    act(() => {
-      arbre = TestRenderer.create(<ChoixScan visible meubles={2} elec onValider={onValider} onClose={() => {}} />);
-    });
-    const ligne = arbre!.root.findAll((n) => n.props.accessibilityLabel === 'Électricité proposée aux normes')[0];
-    expect(ligne.props.accessibilityState).toEqual({ checked: true });
   });
 });
 

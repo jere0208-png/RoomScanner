@@ -1,7 +1,7 @@
 /**
  * GAINS RAPIDES SUR L'EXPORT — un banc par amélioration.
  *
- *   1. « Le renseigner » ouvre la saisie du client, et l'export repart ;
+ *   1. sans client, l'export part sans rien demander ; « Renseigner » ouvre la saisie ;
  *   2. le menu d'export est la feuille du bas commune, et la carte DXF ne
  *      passe plus sous son texte ;
  *   3. la visionneuse du dossier se pince, et ne monte que les voisines ;
@@ -125,7 +125,7 @@ const laisserPasser = async (ms = 700) => {
   });
 };
 
-describe('1. « Le renseigner » ouvre la saisie, et l’export repart', () => {
+describe('1. le client ne se demande plus à l’envoi, et se renseigne à sa ligne', () => {
   beforeAll(() => jest.useFakeTimers());
   afterAll(() => jest.useRealTimers());
 
@@ -152,30 +152,39 @@ describe('1. « Le renseigner » ouvre la saisie, et l’export repart', () => {
     act(() => useAlerte.setState({ courante: null, file: [] }));
   });
 
-  it('le nom, puis l’adresse, puis le partage — sans réappuyer, et le client est dans le dossier', async () => {
+  /** La ligne « Le client n'est pas renseigné » d'« À regarder avant d'envoyer ». */
+  const renseigner = (t: TestRenderer.ReactTestRenderer) => {
+    const b = t.root.findAll(
+      (n) => /^Compléter avant l’envoi : .*client/i.test(String(n.props.accessibilityLabel ?? '')) && typeof n.props.onPress === 'function',
+    )[0];
+    expect(b).toBeDefined();
+    act(() => b.props.onPress());
+  };
+
+  it('sans client, « Exporter le PDF » l’envoie : ni alerte, ni saisie', async () => {
     const t = monterEcran(true);
     await laisserPasser();
     await exporter(t);
-    const a = useAlerte.getState().courante!;
-    expect(a.titre).toBe('Le client n’est pas renseigné');
-    const renseigner = a.actions!.find((x) => x.label === 'Le renseigner')!;
-    expect(typeof renseigner.onPress).toBe('function');
-    act(() => {
-      useAlerte.setState({ courante: null });
-      renseigner.onPress!();
-    });
+    await laisserPasser(50);
+    expect(useAlerte.getState().courante).toBeNull();
+    expect(saisie(t)).toBeNull();
+    expect(partager).toHaveBeenCalledTimes(1);
+  }, 60_000);
+
+  it('« Renseigner » prend le nom, puis l’adresse, et n’envoie rien ; le dossier suivant les porte', async () => {
+    const t = monterEcran(true);
+    await laisserPasser();
+    renseigner(t);
     expect(saisie(t)?.title).toBe('Nom du client');
-    expect(partager).not.toHaveBeenCalled();
     await valider(t, 'Mme Durand');
     // L'adresse manque : sa saisie suit.
     expect(saisie(t)?.title).toBe('Adresse du chantier');
-    expect(partager).not.toHaveBeenCalled();
     await valider(t, '12 rue des Lilas');
-    await laisserPasser(50);
     expect(useScanStore.getState().client).toBe('Mme Durand');
     expect(useScanStore.getState().address).toBe('12 rue des Lilas');
-    expect(partager).toHaveBeenCalledTimes(1);
-    // Le dossier parti porte le client : la relance n'a pas pris l'état d'avant.
+    expect(partager).not.toHaveBeenCalled();
+    await exporter(t);
+    await laisserPasser(50);
     const pdf = Buffer.from(partager.mock.calls[0][0], 'base64').toString('latin1');
     expect(pdf).toContain('Mme Durand');
   // Le dossier entier s'écrit deux fois : vingt secondes n'ont pas suffi à une machine de GitHub chargée.
@@ -185,30 +194,10 @@ describe('1. « Le renseigner » ouvre la saisie, et l’export repart', () => {
     act(() => useScanStore.getState().setClientInfo('', '3 rue Pasteur'));
     const t = monterEcran(true);
     await laisserPasser();
-    await exporter(t);
-    act(() => {
-      const r = useAlerte.getState().courante!.actions!.find((x) => x.label === 'Le renseigner')!;
-      useAlerte.setState({ courante: null });
-      r.onPress!();
-    });
+    renseigner(t);
     await valider(t, 'M. Martin');
-    await laisserPasser(50);
     expect(saisie(t)).toBeNull();
-    expect(partager).toHaveBeenCalledTimes(1);
-  });
-
-  it('refermer la saisie sans l’enregistrer n’envoie rien', async () => {
-    const t = monterEcran(true);
-    await laisserPasser();
-    await exporter(t);
-    act(() => {
-      const r = useAlerte.getState().courante!.actions!.find((x) => x.label === 'Le renseigner')!;
-      useAlerte.setState({ courante: null });
-      r.onPress!();
-    });
-    act(() => t.root.findByType(PromptSheet).props.onClose());
-    await laisserPasser(400);
-    expect(partager).not.toHaveBeenCalled();
+    expect(useScanStore.getState().client).toBe('M. Martin');
   });
 });
 

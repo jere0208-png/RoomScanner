@@ -73,6 +73,7 @@ import {
   COMMANDES_MURALES,
   FIXTURE_FAMILIES,
   seCommande,
+  sePonte,
   usagesPour,
   type FixtureKind,
 } from '../geometry/electrical';
@@ -82,6 +83,7 @@ import {
   exigencesDeLaPiece,
   fixturePlacement,
   heightRuleAt,
+  regleDuTableau,
   wallFurniture,
   worktopsOnWall,
   piecesEquipees,
@@ -419,7 +421,7 @@ export function WallElevation({
    * que l'écran ne propose jamais ce que le calcul refusera.
    */
   const voisinePontable = useMemo(() => {
-    if (!selected || selected.kind !== 'prise' || !wall) return null;
+    if (!selected || !sePonte(selected) || !wall) return null;
     const L = segLength(wall) || 1;
     const pans = wallRuns(wall, openings);
     const panDe = (along: number) =>
@@ -434,7 +436,7 @@ export function WallElevation({
       fixtures.find(
         f =>
           f.id !== selected.id &&
-          f.kind === 'prise' &&
+          sePonte(f) &&
           f.wallId === selected.wallId &&
           f.side === selected.side &&
           panDe(f.along) === mien,
@@ -978,11 +980,10 @@ export function WallElevation({
   // part ailleurs, qu'elle sert.
   const hauteurKO = (() => {
     if (!selected || !face) return null;
-    const r = heightRuleAt(
-      selected.kind,
-      faceX(face, selected.along),
-      plansDeTravail,
-    );
+    // Le tableau se juge à ses manettes, d'après les rangées qu'on lui voit.
+    const r = selected.kind === 'tableau'
+      ? regleDuTableau(rail.rangees)
+      : heightRuleAt(selected.kind, faceX(face, selected.along), plansDeTravail);
     if (!r) return null;
     /*
       LA COTE PROPOSÉE EST CELLE DE LA RÈGLE D'ICI — revue « Bernard » :
