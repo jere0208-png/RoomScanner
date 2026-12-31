@@ -8229,10 +8229,40 @@ export function ResultScreen() {
                 sansMot: true,
                 onPress: () => {
                   const id = selectedWall.id;
-                  const sens = normaleSortante(selectedWall, walls);
-                  const demander = (signe: 1 | -1, titre: string) =>
+                  /*
+                    LE CÔTÉ PORTE LE NOM DE SA PIÈCE — entre deux pièces,
+                    « l'extérieur » n'existe pas : on dit « Vers Cuisine »,
+                    comme « Peindre » et « Caisson ». En façade, le dehors est
+                    le côté SANS pièce : dans une pièce en L, la normale
+                    sortante, comptée du centre des murs, peut regarder dedans.
+                  */
+                  const inverse = (d: Pt): Pt => ({ x: -d.x, z: -d.z });
+                  const pieceVers = (d: Pt) =>
+                    pieceDuCote(
+                      selectedWall,
+                      d.x * (selectedWall.a.z - selectedWall.b.z) + d.z * (selectedWall.b.x - selectedWall.a.x) >= 0 ? 1 : -1,
+                      walls,
+                      rooms,
+                    );
+                  const normale = normaleSortante(selectedWall, walls);
+                  const sens = pieceVers(normale) && !pieceVers(inverse(normale)) ? inverse(normale) : normale;
+                  const nomDe = (piece: string) => rooms.find((r) => r.id === piece)?.name?.trim() ?? '';
+                  const vers = (signe: 1 | -1) => {
+                    const d = signe === 1 ? sens : inverse(sens);
+                    const piece = pieceVers(d);
+                    const autre = pieceVers(inverse(d));
+                    if (!piece || !autre) return signe === 1 ? 'l’extérieur de la pièce' : 'l’intérieur de la pièce';
+                    // Le côté tel qu'on le voit, plan tourné compris : « de droite », « du haut ».
+                    const cote = coteDuBout({ a: d, b: { x: 0, z: 0 } }, 'a');
+                    // La même pièce des deux côtés (un retour, une cloison libre).
+                    if (piece === autre) return cote.replace(/^de /, 'la ').replace(/^du /, 'le ');
+                    const nom = nomDe(piece);
+                    if (!nom) return `la pièce ${cote}`;
+                    return nom === nomDe(autre) ? `${nom}, pièce ${cote}` : nom;
+                  };
+                  const demander = (signe: 1 | -1) =>
                     setPrompt({
-                      title: titre,
+                      title: `Décaler vers ${vers(signe)}`,
                       subtitle: 'Il reste parallèle, ses voisins s’étirent.',
                       value: '',
                       unit: 'cm',
@@ -8249,16 +8279,10 @@ export function ResultScreen() {
                   setMenu({
                     title: 'Décaler le mur',
                     subtitle: 'Les murs qui le tiennent suivent.',
-                    actions: [
-                      {
-                        label: 'Vers l’extérieur de la pièce',
-                        onPress: () => demander(1, 'Décaler vers l’extérieur'),
-                      },
-                      {
-                        label: 'Vers l’intérieur de la pièce',
-                        onPress: () => demander(-1, 'Décaler vers l’intérieur'),
-                      },
-                    ],
+                    actions: ([1, -1] as const).map((signe) => ({
+                      label: `Vers ${vers(signe)}`,
+                      onPress: () => demander(signe),
+                    })),
                   });
                 },
               },
