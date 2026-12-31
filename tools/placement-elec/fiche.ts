@@ -69,7 +69,8 @@ export function fiche(titre: string, plan: PlanDuBanc, r: Installation, roomId: 
   const surUnMur = (q: WallSeg) => murs.some((w) => { const R = repere(w, 1); return [q.a, q.b].every((p) => Math.abs((p.x - w.a.x) * R.n.x + (p.z - w.a.z) * R.n.z) < 0.2) && estOuvert([q.a, q.b].map((p) => (p.x - w.a.x) * R.u.x + (p.z - w.a.z) * R.u.z), R.L); });
   const baies = plan.openings.filter(surUnMur);
   for (const w of baies) o.push(`<polyline points="${pts([w.a, w.b])}" stroke="${w.type === 'window' ? '#4DABF7' : '#fff'}" stroke-width="13"/>`);
-  for (const b of battantsDesPortes(baies, plan.walls, plan.rooms as never)) {
+  // Toutes les portes du logement, comme l'app : le côté du gond dépend des voisines.
+  for (const b of battantsDesPortes(plan.openings, plan.walls, plan.rooms as never).filter((x) => baies.some((o) => o.id === x.id))) {
     const [k, a, c] = [X(b.pivot), X(b.ferme), X(b.ouvert)];
     if (c.x < 0 || c.x > W) continue;
     o.push(`<path d="M${f(k.x)} ${f(k.z)}L${f(c.x)} ${f(c.z)}A${f(b.r * e)} ${f(b.r * e)} 0 0 ${(c.x - k.x) * (a.z - k.z) - (c.z - k.z) * (a.x - k.x) > 0 ? 1 : 0} ${f(a.x)} ${f(a.z)}" stroke="#ADB5BD" stroke-width="2"/>`);
@@ -83,7 +84,9 @@ export function fiche(titre: string, plan: PlanDuBanc, r: Installation, roomId: 
       const p = X({ x: w.a.x + R.u.x * g.along + (R.n.x * 20) / e, z: w.a.z + R.u.z * g.along + (R.n.z * 20) / e });
       o.push(`<line x1="${f(q.x)}" y1="${f(q.z)}" x2="${f(p.x)}" y2="${f(p.z)}" stroke="#2F9E44" stroke-width="2" stroke-dasharray="7 7"/>`);
     }
-    o.push(`<circle cx="${f(q.x)}" cy="${f(q.z)}" r="15" fill="#FFF3BF" stroke="#E0A100" stroke-width="3"/>`);
+    // Le détecteur n'est pas une lampe : dessiné pareil, on comptait deux points lumineux.
+    if (c.kind === 'daaf') o.push(`<circle cx="${f(q.x)}" cy="${f(q.z)}" r="15" fill="#fff" stroke="#C92A2A" stroke-width="3"/><text x="${f(q.x)}" y="${f(q.z + 40)}" font-size="20" font-weight="700" text-anchor="middle" fill="#C92A2A">Fumée</text>`);
+    else o.push(`<circle cx="${f(q.x)}" cy="${f(q.z)}" r="15" fill="#FFF3BF" stroke="#E0A100" stroke-width="3"/>`);
   }
   const pris: { x: number; z: number; l: number }[] = [];
   for (const g of lire(siens).sort((a, b) => a.height - b.height)) {

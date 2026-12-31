@@ -1584,6 +1584,7 @@ export function checkElectrical(
       les a toutes.
     */
     const ailleurs = principales > principalesIci;
+    const sejourIci = rooms.some((r) => roomUse(r.name ?? '', r.kind) === 'sejour');
     out.push({
       code: 'rj45',
       severity: 'alerte',
@@ -1593,11 +1594,12 @@ export function checkElectrical(
       regle:
         'Deux RJ45 dans un T1, trois dans un T2, quatre à partir du T3 : ' +
         'deux au séjour, une dans chaque autre pièce principale.' +
-        (ailleurs ? ' Posez-la dans la pièce qui n’en a pas : elle peut être à un autre étage.' : ''),
+        (ailleurs ? ' Posez-la dans la pièce qui n’en a pas : elle peut être à un autre étage.' : sejourIci ? '' : ' Le séjour n’est pas au plan : la sienne l’y attend.'),
       // Sans pièce : le constat vaut pour le logement, et c'est ce qui le dit
       // une seule fois dans une maison à étages (`constatsDuLogement`). La
       // pose choisit la pièce elle-même.
-      ...(ailleurs ? {} : { fix: { type: 'poser' as const, kind: 'rj45' as const, label: 'Poser RJ45' } }),
+      // Sans séjour au plan, pas de bouton : la prise du séjour allait dans une chambre.
+      ...(ailleurs || !sejourIci ? {} : { fix: { type: 'poser' as const, kind: 'rj45' as const, label: 'Poser RJ45' } }),
     });
   }
   /**
