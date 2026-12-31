@@ -1,0 +1,218 @@
+1798740911.3390 assemblage
+1798740914.3420 releve
+1798740914.4360 etat voile=pose
+1798740914.4370 etat vue=2d
+1798740914.4370 etat enFin=true
+1798740914.4370 etat explorant=false
+1798740914.4370 etat passage=null
+1798740914.4370 etat maquette=false
+1798740914.4370 etat choix=rien
+1798740914.4370 etat fiche=false
+1798740914.4420 js 107
+1798740914.5340 js 92
+1798740914.5350 vu voile=pose
+1798740914.5350 vu vue=2d
+1798740914.5350 vu enFin=true
+1798740914.5350 vu explorant=false
+1798740914.5350 vu passage=null
+1798740914.5350 vu maquette=false
+1798740914.5350 vu choix=rien
+1798740914.5350 vu fiche=false
+1798740914.7054 cibles
+1798740914.7059 cible 201 94 Votre plan est prêt
+1798740914.7060 cible 201 123 2 pièces · 21,32 m²
+1798740914.7062 cible 119 343 Autour du meuble Lit
+1798740914.7063 cible 319 471 Autour du meuble WC
+1798740914.7066 cible 58 649 2D
+1798740914.7067 cible 58 649 2D
+1798740914.7067 cible 101 649 3D
+1798740914.7068 cible 101 649 3D
+1798740914.7068 cible 201 735 Continuer avec ce plan
+1798740914.7068 cible 201 735 Continuer avec ce plan
+1798740914.7068 cible 201 800 Refaire le scan
+1798740914.7068 cible 201 800 Refaire le scan
+1798740914.7069 cibles finies
+1798740914.7169 principal 166
+1798740915.0172 cibles
+1798740915.0176 cible 201 90 Votre plan est prêt
+1798740915.0177 cible 201 119 2 pièces · 21,32 m²
+1798740915.0179 cible 118 342 Autour du meuble Lit
+1798740915.0179 cible 320 472 Autour du meuble WC
+1798740915.0184 cible 56 652 2D
+1798740915.0184 cible 56 652 2D
+1798740915.0185 cible 100 652 3D
+1798740915.0185 cible 100 652 3D
+1798740915.0185 cible 201 739 Continuer avec ce plan
+1798740915.0185 cible 201 739 Continuer avec ce plan
+1798740915.0186 cible 201 805 Refaire le scan
+1798740915.0186 cible 201 805 Refaire le scan
+1798740915.0186 cibles finies
+1798740915.1640 calcul buildScene 12
+1798740915.2090 calcul maillageDeLaMaquette 44
+1798740915.2420 calcul maillageDesMeubles 33
+1798740915.2540 js 113
+1798740915.2560 etat maquette=true
+1798740915.2850 vu maquette=true
+1798740915.3973 en fenetre
+1798740915.3976 principal 147
+1798740915.4005 cibles
+1798740915.4009 cible 201 90 Votre plan est prêt
+1798740915.4010 cible 201 119 2 pièces · 21,32 m²
+1798740915.4012 cible 118 342 Autour du meuble Lit
+1798740915.4013 cible 320 472 Autour du meuble WC
+1798740915.4017 cible 56 652 2D
+1798740915.4018 cible 56 652 2D
+1798740915.4018 cible 100 652 3D
+1798740915.4018 cible 100 652 3D
+1798740915.4019 cible 201 739 Continuer avec ce plan
+1798740915.4019 cible 201 739 Continuer avec ce plan
+1798740915.4020 cible 201 805 Refaire le scan
+1798740915.4020 cible 201 805 Refaire le scan
+1798740915.4020 cibles finies
+1798740915.4020 commandee maquette-mybvwcve-4vlk7h
+1798740915.5776 doigt pose 201 739
+1798740915.6177 principal 50
+1798740915.6442 doigt leve 201 739
+1798740915.6860 etat enFin=false
+1798740915.7510 vu enFin=false
+1798740915.9767 cibles
+1798740915.9772 cible 114 369 Autour du meuble Lit
+1798740915.9772 cible 326 505 Autour du meuble WC
+1798740915.9773 cible 114 369 Meuble Lit
+1798740915.9773 cible 326 505 Meuble WC
+1798740915.9777 cible 55 810 Afficher
+1798740915.9778 cible 55 822 Afficher
+1798740915.9779 cible 126 810 Mesurer
+1798740915.9783 cible 126 822 Mesurer
+1798740915.9784 cible 197 810 Meubler
+1798740915.9786 cible 197 822 Meubler
+1798740915.9788 cible 268 810 Décorer
+1798740915.9789 cible 268 822 Décorer
+1798740915.9792 cible 40 749 2D
+1798740915.9793 cible 39 749 2D
+1798740915.9794 cible 83 749 3D
+1798740915.9795 cible 83 749 3D
+1798740915.9797 cible 338 749 Visiter
+1798740915.9799 cible 350 749 Visiter
+1798740915.9800 cible 352 810 Édition
+1798740915.9806 cible 352 822 Édition
+1798740915.9809 cible 182 88 T1 · 31/12, 2 pièces, 21,32 mètres carrés habitables, Modifié aujourd'hui à 18h15
+1798740915.9815 cible 123 80 T1 · 31/12
+1798740915.9824 cible 123 99 2 pièces · 21,32 m²
+1798740915.9825 cible 328 88 Exporter ou imprimer le plan
+1798740915.9826 cible 370 88 Options du plan
+1798740915.9826 cible 34 88 Retour
+1798740915.9827 cibles finies
+1798740915.9855 principal 239
+1798740916.2188 cibles
+1798740916.2199 cible 113 369 Autour du meuble Lit
+1798740916.2202 cible 327 506 Autour du meuble WC
+1798740916.2204 cible 113 369 Meuble Lit
+1798740916.2204 cible 327 506 Meuble WC
+1798740916.2210 cible 54 814 Afficher
+1798740916.2212 cible 54 826 Afficher
+1798740916.2212 cible 125 814 Mesurer
+1798740916.2213 cible 125 826 Mesurer
+1798740916.2213 cible 197 814 Meubler
+1798740916.2213 cible 197 826 Meubler
+1798740916.2213 cible 268 814 Décorer
+1798740916.2214 cible 268 826 Décorer
+1798740916.2214 cible 38 752 2D
+1798740916.2215 cible 38 752 2D
+1798740916.2215 cible 82 752 3D
+1798740916.2215 cible 82 752 3D
+1798740916.2215 cible 339 752 Visiter
+1798740916.2216 cible 352 752 Visiter
+1798740916.2216 cible 354 814 Édition
+1798740916.2216 cible 354 826 Édition
+1798740916.2217 cible 182 88 T1 · 31/12, 2 pièces, 21,32 mètres carrés habitables, Modifié aujourd'hui à 18h15
+1798740916.2217 cible 123 80 T1 · 31/12
+1798740916.2218 cible 123 99 2 pièces · 21,32 m²
+1798740916.2218 cible 328 88 Exporter ou imprimer le plan
+1798740916.2218 cible 370 88 Options du plan
+1798740916.2218 cible 34 88 Retour
+1798740916.2219 cibles finies
+1798740916.4484 doigt pose 352 752
+1798740916.5151 doigt leve 352 752
+1798740916.5530 calcul buildScene 5
+1798740916.6000 calcul maillageDeLaVisite 46
+1798740916.6040 calcul maillageDesMeubles 4
+1798740916.6190 etat explorant=true
+1798740916.6260 js 101
+1798740916.6519 en fenetre
+1798740916.6510 vu explorant=true
+1798740916.6659 commandee visite-mybvwc8e-brgs0o
+1798740916.6727 cibles
+1798740916.6730 cible 201 437 Préparation de la visite…
+1798740916.6731 cible 201 437 Marcher et regarder
+1798740916.6733 cible 70 126 Plan
+1798740916.6735 cible 336 90 Terminer la visite
+1798740916.6736 cible 336 90 Terminer
+1798740916.6737 cible 349 142 Aller dans : Chambre
+1798740916.6738 cible 349 142 Chambre
+1798740916.6738 cible 344 186 Aller dans : Salle d’eau
+1798740916.6739 cible 344 186 Salle d’eau
+1798740916.6741 cible 201 706 Pouce gauche : marcher · droit : regarder
+1798740916.6742 cible 201 784 Prendre une photo de la visite
+1798740916.6743 cibles finies
+1798740917.1335 cibles
+1798740917.1338 cible 201 437 Préparation de la visite…
+1798740917.1338 cible 201 437 Marcher et regarder
+1798740917.1339 cible 70 126 Plan
+1798740917.1340 cible 336 90 Terminer la visite
+1798740917.1340 cible 336 90 Terminer
+1798740917.1340 cible 349 142 Aller dans : Chambre
+1798740917.1341 cible 349 142 Chambre
+1798740917.1341 cible 344 186 Aller dans : Salle d’eau
+1798740917.1341 cible 344 186 Salle d’eau
+1798740917.1343 cible 201 706 Pouce gauche : marcher · droit : regarder
+1798740917.1344 cible 201 784 Prendre une photo de la visite
+1798740917.1345 cibles finies
+1798740917.3554 hors fenetre
+1798740917.4211 principal 270
+1798740919.3400 etat voile=leve
+1798740919.3670 vu voile=leve
+1798740919.3842 cibles
+1798740919.3845 cible 201 437 Marcher et regarder
+1798740919.3846 cible 70 126 Plan
+1798740919.3847 cible 336 90 Terminer la visite
+1798740919.3848 cible 336 90 Terminer
+1798740919.3849 cible 349 142 Aller dans : Chambre
+1798740919.3849 cible 349 142 Chambre
+1798740919.3849 cible 344 186 Aller dans : Salle d’eau
+1798740919.3850 cible 344 186 Salle d’eau
+1798740919.3850 cible 201 706 Pouce gauche : marcher · droit : regarder
+1798740919.3850 cible 201 784 Prendre une photo de la visite
+1798740919.3851 cibles finies
+1798740919.6182 accrochee maquette-mybvwcve-4vlk7h
+1798740919.8505 cibles
+1798740919.8509 cible 201 437 Marcher et regarder
+1798740919.8510 cible 70 126 Plan
+1798740919.8511 cible 336 90 Terminer la visite
+1798740919.8512 cible 336 90 Terminer
+1798740919.8512 cible 349 142 Aller dans : Chambre
+1798740919.8512 cible 349 142 Chambre
+1798740919.8512 cible 344 186 Aller dans : Salle d’eau
+1798740919.8513 cible 344 186 Salle d’eau
+1798740919.8513 cible 201 706 Pouce gauche : marcher · droit : regarder
+1798740919.8513 cible 201 784 Prendre une photo de la visite
+1798740919.8514 cibles finies
+1798740924.0713 image 0.0010 maquette-mybvwcve-4vlk7h
+1798740924.0735 accrochee visite-mybvwc8e-brgs0o
+1798740926.0172 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.0181 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.0208 prete visite-mybvwc8e-brgs0o
+1798740926.0434 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.2441 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.2444 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.2924 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.3036 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.3238 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.3269 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.3471 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.3603 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.3679 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.3840 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.4006 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.4179 image 1.0000 visite-mybvwc8e-brgs0o
+1798740926.4347 image 1.0000 visite-mybvwc8e-brgs0o
