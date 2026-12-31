@@ -170,11 +170,18 @@ describe('la page des idées', () => {
     expect(spots()).toBe(2);
   });
 
-  it('un seul bouton pose tout', () => {
+  it('un seul bouton pose tout ; il dit « Remplacer » dès qu’une lampe en place s’en va', () => {
     const poses: PoseDEclairage[] = [];
     ouvrir((p) => poses.push(p));
-    appuyer(t, 'Poser ces lampes');
+    // Celles de l'exemple n'ont pas de modèle choisi : elles partent quand même, et cela se dit.
+    appuyer(t, 'Remplacer les lampes');
     expect(poses).toHaveLength(1);
+    expect(poses[0].retirer.length).toBeGreaterThan(0);
+    act(() => t.unmount());
+    act(() => useScanStore.setState({ ceiling: [], fixtures: st().fixtures.filter((f) => f.kind !== 'applique') }));
+    ouvrir((p) => poses.push(p));
+    appuyer(t, 'Poser ces lampes');
+    expect(poses[1].retirer).toEqual([]);
     expect(poses[0].ceiling.length + poses[0].fixtures.length).toBeGreaterThan(0);
   });
 

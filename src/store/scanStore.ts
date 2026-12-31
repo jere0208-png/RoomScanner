@@ -6054,7 +6054,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     });
     const idPiece = (i: number) => ids[i];
     // La porte sait dans quelle pièce elle s'ouvre par ce numéro : perdu, son
-    // battant se retournait (« Aligner » sur un plan déjà d'équerre).
+    // battant se retournait (« Murs droits » sur un plan déjà d'équerre).
     const renommees = new Map(liens.flatMap((l, i) => (l && l.roomId !== ids[i] && !ids.includes(l.roomId) ? [[l.roomId, ids[i]] as const] : [])));
     /*
       UNE PIÈCE RESTÉE OUVERTE (un mur retiré) N'A PAS DE CONTOUR À RETROUVER :

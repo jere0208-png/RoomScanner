@@ -633,9 +633,7 @@ export function rangees(meubles: MeubleLu[], jeu: number): Rangee[] {
 }
 
 /** Le lit où l'on dort à deux côtés ou à un : sa tête est contre un mur. */
-export function leLit(l: Lecture): MeubleLu | null {
-  return l.meubles.filter((m) => m.category === 'bed' && !!m.dos).sort((a, b) => b.width * b.depth - a.width * a.depth)[0] ?? null;
-}
+export const lesLits = (l: Lecture): MeubleLu[] => l.meubles.filter((m) => m.category === 'bed' && !!m.dos).sort((a, b) => b.width * b.depth - a.width * a.depth);
 
 /** Les besoins, du plus important au moins important. */
 function lesBesoins(l: Lecture, dressing: boolean): Besoin[] {
@@ -679,8 +677,8 @@ function lesBesoins(l: Lecture, dressing: boolean): Besoin[] {
     const devant = basse && dist(cm(basse), c) < 2.5 ? cm(basse) : n ? { x: c.x + n.x * 1.2, z: c.z + n.z * 1.2 } : c;
     out.push({ quoi: 'salon', c: devant, cibles: [c], lux: 100, poids: 0.4, meuble: canape });
   }
-  const lit = leLit(l);
-  if (lit && !/superpose|mezzanine|gigogne|bebe/i.test(lit.modele ?? '')) {
+  // Deux lits : chacun a sa lampe. Au-delà, c'est un dortoir.
+  for (const lit of lesLits(l).filter((m, i) => (i === 0 || u === 'chambre') && !/superpose|mezzanine|gigogne|bebe/i.test(m.modele ?? '')).slice(0, 2)) {
     const q = lit.coins.map((p) => contreLeMur(lit.dos!, p));
     const [t0, t1] = [Math.min(...q.map((x) => x.t)), Math.max(...q.map((x) => x.t))];
     // Sa tête est bien contre CE mur.
@@ -736,8 +734,10 @@ function lesAxes(l: Lecture): Axe[] {
     if (!n || Math.min(Math.abs(n.x), Math.abs(n.z)) > 0.05) return;
     out.push(Math.abs(n.z) > 0.9 ? { cle: 'x', v: m.cx, force, de: tout.z0, a: tout.z1, quoi } : { cle: 'z', v: m.cz, force, de: tout.x0, a: tout.x1, quoi });
   };
+  // Il commande : on le regarde en entrant, et couché. Deux lits jumeaux se lisent ensemble, par leur milieu.
+  const [lit, autre] = l.besoins.filter((b) => b.quoi === 'dormir').map((b) => b.meuble!);
+  if (lit) face(autre && autre.dos === lit.dos ? { ...lit, cx: (lit.cx + autre.cx) / 2, cz: (lit.cz + autre.cz) / 2 } : lit, 1.7, 'lit');
   for (const b of l.besoins) {
-    if (b.quoi === 'dormir') face(b.meuble!, 1.7, 'lit'); // il commande : on le regarde en entrant, et couché
     if (b.plateau && (b.quoi === 'manger' || b.quoi === 'ilot') && Math.min(Math.abs(b.plateau.u.x), Math.abs(b.plateau.u.z)) < 0.05) {
       out.push({ cle: 'x', v: b.c.x, force: 0.5, de: b.c.z - 2.2, a: b.c.z + 2.2, quoi: 'table' }, { cle: 'z', v: b.c.z, force: 0.5, de: b.c.x - 2.2, a: b.c.x + 2.2, quoi: 'table' });
     }

@@ -26,6 +26,8 @@ import React from 'react';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { AppState, StyleSheet, Text, View } from 'react-native';
+import { Path } from 'react-native-svg';
+import { ICONE_TORCHE } from '../src/ui/iconesOuvertures';
 import { Presse } from '../src/components/Presse';
 import { RoomScan } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -443,11 +445,15 @@ describe('8. les boutons du scan suivent les marges de l’iPhone', () => {
     expect(StyleSheet.flatten(bas.props.style).bottom).toBe(34 + 12);
   });
 
-  it('l’éclair est plein, torche éteinte comme allumée', () => {
+  it('la torche est une lampe de poche pleine, éteinte comme allumée, et VoiceOver dit ce que fera l’appui', () => {
     enScan();
     const t = monter(<ScanScreen />);
-    const eclair = () => t.root.findAll((n) => typeof n.props.d === 'string' && n.props.d.startsWith('M13 2'))[0].props.fill;
-    expect(eclair()).toBe('#F4F6FA');
+    const lampe = (nom: string) => parLabel(t, nom)[0].findAllByType(Path).map((n) => [n.props.d, n.props.fill]);
+    expect(lampe('Allumer la torche')).toEqual([[ICONE_TORCHE, '#F4F6FA']]);
+    act(() => parLabel(t, 'Allumer la torche')[0].props.onPress());
+    // Sombre sur le rond jaune.
+    expect(lampe('Éteindre la torche')).toEqual([[ICONE_TORCHE, '#0B0D12']]);
+    expect(parLabel(t, 'Allumer la torche')).toHaveLength(0);
   });
 
   it('la page caméra aussi', () => {
