@@ -884,8 +884,10 @@ export function corrigerConstat(
       posée ailleurs à sa place, le faisait taire alors que le lave-linge
       n'avait toujours rien pour se brancher.
     */
-    const attend = kindAppareil === 'prise32' ? 3 : ctx.fixtures.filter(estSpecialise).length + auBordDeLEau;
-    if (auBordDeLEau > 0 && attend >= 3) return null;
+    // Le compte du contrôle : deux dans un studio, trois ailleurs.
+    const exiges = (fix.type === 'poser' && fix.exiges) || 3;
+    const attend = kindAppareil === 'prise32' ? exiges : ctx.fixtures.filter(estSpecialise).length + auBordDeLEau;
+    if (auBordDeLEau > 0 && attend >= exiges) return null;
   }
 
   // Poser au mur : les pièces candidates, la visée d'abord, puis toutes —

@@ -363,3 +363,40 @@ describe('10. un couloir se commande depuis ses deux bouts', () => {
     expect(dits(loin, [inter], [point], 'Chambre')).toEqual([]);
   });
 });
+
+describe('11. un studio demande deux circuits spécialisés, pas trois', () => {
+  const plaque = app('prise32', 'n1', 1, 0.25);
+  const vingt = (k: number) => Array.from({ length: k }, (_, i) => app('prise20', 'n1', 1.5 + i * 0.5, 0.25));
+  const dit = (rooms: Plan['rooms'], k: number) =>
+    constats({ rooms, fixtures: [plaque, ...vingt(k)] }).filter((i) => i.code === 'specialises').map((i) => i.message);
+
+  it('séjour-cuisine et salle d’eau : deux suffisent, une seule non', () => {
+    const studio = deuxPieces('Séjour-cuisine', 'Salle d’eau');
+    expect(dit(studio, 2)).toEqual([]);
+    expect(dit(studio, 1)).toEqual(['Logement : 1 circuit spécialisé sur 2']);
+  });
+
+  it('avec une chambre, il en faut toujours trois', () => {
+    const t2 = deuxPieces('Séjour-cuisine', 'Chambre');
+    expect(dit(t2, 2)).toEqual(['Logement : 2 circuits spécialisés sur 3']);
+    expect(dit(t2, 3)).toEqual([]);
+  });
+
+  it('le lave-linge collé à la douche d’un studio garde son constat', () => {
+    // La seule machine sans prise est au bord de l'eau : une 20 A sans nom posée ailleurs le ferait taire.
+    const fixtures = vingt(1);
+    // Coincé entre la douche et la baignoire, contre le mur est : aucune place au sec derrière lui.
+    const objets = [
+      meuble('shower', undefined, 7.55, 0.45, 0.9, 0.9, 2),
+      meuble('washer', 'll', 7.7, 1.2, 0.6, 0.6, 0.85),
+      meuble('bathtub', undefined, 7.6, 2.25, 0.8, 1.5, 0.5),
+    ].map((o) => ({ ...o, roomId: 'r2' }));
+    const rooms = pieces(deuxPieces('Séjour-cuisine', 'Salle d’eau'));
+    const pose = (exiges?: number) =>
+      corrigerConstat({ type: 'poser', kind: 'prise20', label: '', exiges }, 'r1', { rooms, walls: MURS, openings: [], objects: objets, fixtures, id });
+    const constat = constats({ rooms: deuxPieces('Séjour-cuisine', 'Salle d’eau'), fixtures: [plaque, ...fixtures] }).find((i) => i.code === 'specialises')!;
+    expect(constat.fix).toMatchObject({ kind: 'prise20', exiges: 2 });
+    expect(pose(2)).toBeNull();
+    expect(pose(3)).not.toBeNull();
+  });
+});

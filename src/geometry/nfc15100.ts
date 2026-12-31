@@ -813,6 +813,12 @@ const GROS_APPAREILS = ['FO', 'LV', 'LL', 'SL'];
 export const estSpecialise = (f: { kind: FixtureKind; usage?: string }) =>
   f.kind === 'prise20' || (f.kind === 'sortieCable' && GROS_APPAREILS.includes(f.usage ?? ''));
 
+/**
+ * Combien de spécialisés, cuisson à part. Sans pièce principale nommée (une
+ * cuisine seule), on ne sait pas que c'est un studio : trois.
+ */
+const specialisesExiges = (principales: number) => (principales === 1 ? 2 : 3);
+
 /** Un appareil porte-t-il au moins un socle 16 A ? */
 const porteSocle = (k: FixtureKind) => socketsOf(k) > 0;
 
@@ -827,7 +833,8 @@ const porteSocle = (k: FixtureKind) => socketsOf(k) > 0;
  * à sa hauteur celui qui est mal posé.
  */
 export type ElecFix =
-  | { type: 'poser'; kind: FixtureKind; height?: number; label: string }
+  /** `exiges` : combien le logement en veut (les spécialisés d'un studio, deux). */
+  | { type: 'poser'; kind: FixtureKind; height?: number; label: string; exiges?: number }
   | { type: 'hauteur'; fixtureId: string; height: number; label: string }
   | { type: 'plafond'; kind: CeilingKind; label: string }
   /**
@@ -1402,10 +1409,11 @@ export function checkElectrical(
   }
 
   /**
-   * LES TROIS CIRCUITS SPÉCIALISÉS — le point qui fait recaler au Consuel.
+   * LES CIRCUITS SPÉCIALISÉS — le point qui fait recaler au Consuel.
    *
    * La norme demande, en plus de la cuisson, TROIS circuits dédiés en
-   * 2,5 mm² sous 20 A : lave-linge, lave-vaisselle, four. Chacun part du
+   * 2,5 mm² sous 20 A : lave-linge, lave-vaisselle, four — DEUX dans un
+   * studio, une seule pièce principale. Chacun part du
    * tableau et ne dessert qu'un appareil. C'est un oubli classé : on
    * compte ses prises, on n'oublie pas la plaque, et on livre un logement
    * où le four et le lave-vaisselle partagent le circuit des prises.
@@ -1426,23 +1434,27 @@ export function checkElectrical(
     const dedies =
       logement?.dedies ??
       fixtures.filter((f) => estSpecialise(f)).length;
-    if (dedies < 3) {
+    const exiges = specialisesExiges(logement?.principales ?? nombreDePrincipales(rooms));
+    if (dedies < exiges) {
       out.push({
         code: 'specialises',
         roomId: cuisines[0].id,
         severity: 'alerte',
         message: `Logement : ${dedies} circuit${
           dedies > 1 ? 's' : ''
-        } spécialisé${dedies > 1 ? 's' : ''} sur 3`,
+        } spécialisé${dedies > 1 ? 's' : ''} sur ${exiges}`,
         regle:
-          'Trois circuits spécialisés au minimum, en 2,5 mm² sous 20 A : ' +
-          'lave-linge, lave-vaisselle, four. Chacun ne dessert que son ' +
+          (exiges === 2
+            ? 'Dans un studio, deux circuits spécialisés au minimum, en 2,5 mm² sous 20 A : lave-linge, four ou lave-vaisselle. '
+            : 'Trois circuits spécialisés au minimum, en 2,5 mm² sous 20 A : lave-linge, lave-vaisselle, four. ') +
+          'Chacun ne dessert que son ' +
           'appareil, et s’ajoute au circuit de cuisson en 6 mm². Posez un ' +
           'socle 20 A, ou une sortie de câble, et dites ce qu’elle alimente.',
         fix: {
           type: 'poser',
           kind: 'prise20',
           label: 'Poser une 20 A',
+          exiges,
         },
       });
     }
