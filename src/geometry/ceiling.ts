@@ -449,7 +449,13 @@ export function insetOnRing(ring: Pt[], p: Pt, marge: number): Pt {
  * échardes des murs en biais, qu'un découpage par bandes verticales
  * transformerait en dizaines de fausses zones.
  */
-export function roomZones(ring: Pt[], frame: number, max = 3): Zone[] {
+export function roomZones(
+  ring: Pt[],
+  frame: number,
+  max = 3,
+  /** Où l'on peut poser, dans le repère de la trame : sous une pente, le plafond plat seulement. */
+  permis?: (p: Pt) => boolean,
+): Zone[] {
   if (ring.length < 3 || max < 1) return [];
   const cos = Math.cos(frame);
   const sin = Math.sin(frame);
@@ -472,7 +478,8 @@ export function roomZones(ring: Pt[], frame: number, max = 3): Zone[] {
   let libre = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
-      libre[j * nx + i] = pointInPolygon({ x: cx(i), z: cz(j) }, pts) ? 1 : 0;
+      const p = { x: cx(i), z: cz(j) };
+      libre[j * nx + i] = pointInPolygon(p, pts) && (!permis || permis(p)) ? 1 : 0;
     }
   }
   // Érosion : on ôte les cases trop près d'un bord, MARGE en cases.
