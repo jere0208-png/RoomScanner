@@ -30,7 +30,7 @@ jest.mock('react-native-room-scan', () => ({
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { lacherLaCopie, useScanStore, type BrouillonScan } from '../src/store/scanStore';
+import { ecrirePlansMaintenant, lacherLaCopie, useScanStore, type BrouillonScan } from '../src/store/scanStore';
 
 const CLE = 'roomscanner.brouillon.v1';
 const st = () => useScanStore.getState();
@@ -120,15 +120,17 @@ describe('à la relance', () => {
     expect(b.objects).toHaveLength(1);
   });
 
-  it('un brouillon déjà là passe devant, sans toucher à la copie', async () => {
+  it('un brouillon déjà là passe devant (la copie : voir `copieetbrouillon`)', async () => {
     mockPrendre.mockResolvedValue(copie());
     await st().loadSaves();
     const premier = surLeDisque();
-    mockPrendre.mockClear();
     useScanStore.setState({ brouillon: null });
     await st().loadSaves();
-    expect(mockPrendre).not.toHaveBeenCalled();
     expect(st().brouillon).toEqual(premier);
+    expect(surLeDisque()).toEqual(premier);
+    // Son écriture se finit ici, pas pendant l'épreuve d'après.
+    ecrirePlansMaintenant();
+    await new Promise((r) => setTimeout(r, 20));
   });
 });
 
