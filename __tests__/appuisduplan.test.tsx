@@ -104,3 +104,29 @@ it('l’arc d’une porte la choisit, mais après les noms, les meubles et les m
   act(() => arbre!.unmount());
   expect(monter(false, 390).findAll((n) => /^doigt-arc-/.test(String(n.props.testID ?? '')))).toHaveLength(0);
 });
+
+it('un passage libre cède au nom posé contre lui ; une vraie porte, jamais', () => {
+  const noms: string[] = [];
+  const baies: (string | null)[] = [];
+  const r = monter(true, 390, { onEditRoomName: (id: string) => noms.push(id), onSelectOpening: (id: string | null) => baies.push(id) });
+  const entree = useScanStore.getState().rooms.find((x) => x.name === 'Entrée')!;
+  const passage = useScanStore.getState().openings.find((o) => o.type === 'opening')!;
+  const nom = r.findAll((n) => n.props.testID === `doigt-nom-${entree.id}` && !!n.props.ancre)[0];
+  const [ligne] = nom.findAllByType(Rect);
+  // Le haut des lettres : là où la tolérance du passage les couvrait.
+  const haut = { x: nom.props.ancre.x, y: nom.props.ancre.y + (ligne.props.y + 0.5) * nom.props.reduit };
+  const poser = (p: { x: number; y: number }) => {
+    const hote = r.findAll((n) => typeof n.props.onTouchStart === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')[0];
+    act(() => hote.props.onTouchStart({ nativeEvent: { pageX: p.x, pageY: p.y, locationX: p.x, locationY: p.y, touches: [1] } }));
+    act(() => r.findAll((n) => n.props.testID === `baie-${passage.id}` && typeof n.props.onPress === 'function')[0].props.onPress());
+  };
+  poser(haut);
+  expect([noms, baies]).toEqual([[entree.id], []]);
+  // À côté des lettres, le passage se choisit toujours.
+  poser({ x: haut.x + ligne.props.width, y: haut.y });
+  expect([noms, baies]).toEqual([[entree.id], [passage.id]]);
+  // La même place, une porte : elle passe avant le mot.
+  act(() => useScanStore.setState({ openings: useScanStore.getState().openings.map((o) => (o.id === passage.id ? { ...o, type: 'door' as const } : o)) }));
+  poser(haut);
+  expect([noms, baies]).toEqual([[entree.id], [passage.id, passage.id]]);
+});

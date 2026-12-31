@@ -111,8 +111,8 @@ describe('la double coulissante est vraie partout', () => {
     expect(vantaux).toHaveLength(2);
     for (const v of vantaux) expect(Math.max(...v.pts.map((p) => p.x)) - Math.min(...v.pts.map((p) => p.x))).toBeCloseTo(1, 2);
     expect(jointsDeFace(o)).toEqual([0.5]);
-    expect(nomDuModele(o, SOL)).toBe('Double porte coulissante');
-    expect(nomSurLeMur({ ...o, open: true }, 0)).toBe('Double porte coulissante');
+    expect(nomDuModele(o, SOL)).toBe('Porte double coulissante');
+    expect(nomSurLeMur({ ...o, open: true }, 0)).toBe('Porte double coulissante');
     const pose = poseDe(o.id);
     expect(attribut(pose, 'PorteVantaux')).toBe('2');
     expect([attribut(pose, 'PorteGlisse'), attribut(pose, 'PorteGlisse2')]).toEqual(['92', '92']);

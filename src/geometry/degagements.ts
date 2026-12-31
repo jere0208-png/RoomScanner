@@ -32,7 +32,7 @@ const POIGNEE = { long: 17, large: 4.5 };
 
 export const plaqueDuDegagement = (texte: string) => ({ w: texte.length * 6.6 + 10, h: 16 });
 
-export function placesDesDegagements(list: Degagement[], meuble: Boite, commandes: Boite | null, poignees: boolean, encre = 1, dedans: (p: P) => boolean = () => true): ChiffrePose[] {
+export function placesDesDegagements(list: Degagement[], meuble: Boite, commandes: Boite | null, poignees: boolean, encre = 1, dedans: (p: P) => boolean = () => true, /** Les noms des pièces voisines. */ noms: Boite[] = []): ChiffrePose[] {
   const traits = list.map(({ a, b, texte }) => {
     const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const p = plaqueDuDegagement(texte);
@@ -50,30 +50,55 @@ export function placesDesDegagements(list: Degagement[], meuble: Boite, commande
     // Ce que le chiffre occupe le long du trait, et en travers.
     const long = (Math.abs(u.x) * taille.w + Math.abs(u.y) * taille.h) / 2;
     const travers = (Math.abs(u.y) * taille.w + Math.abs(u.x) * taille.h) / 2;
-    const debut = poignees ? RECUL_DES_POIGNEES + POIGNEE.large + long + 2.5 : long + 2.5;
-    const fin = l - long - 2;
+    const debut = poignees ? RECUL_DES_POIGNEES + POIGNEE.large + long + 2.1 : long + 2.1;
+    // Un point sur le mur, pas plus.
+    const fin = l - long + 1;
     const surLeTrait: number[] = [];
     if (fin >= debut) {
       const mil = Math.min(fin, Math.max(debut, l / 2));
       surLeTrait.push(mil);
       for (let k = 3; k < l; k += 3) for (const q of [mil + k, mil - k]) if (q >= debut && q <= fin) surLeTrait.push(q);
+      // Au ras de la poignée ou du mur : entre elle et les boutons, un point décide.
+      surLeTrait.push(debut, fin);
     }
     const n = { x: -u.y, y: u.x };
-    const aCote = [l / 2, l, l / 4, (3 * l) / 4, 0].flatMap((q) =>
-      [travers + 6, POIGNEE.long + travers + 3, POIGNEE.long + travers + 14, POIGNEE.long + travers + 26].flatMap((e) => [{ q, k: e }, { q, k: -e }]),
+    const aCote = [4, 8, 2, 6, 0, 3, 5, 1, 7].flatMap((h) =>
+      [6, 13, 20, 27, 35, 43].flatMap((e) => [{ q: (l * h) / 8, k: travers + e }, { q: (l * h) / 8, k: -travers - e }]),
     );
     const placer = ({ q, k }: { q: number; k: number }) => ({ q, k, x: a.x + u.x * q + n.x * k, y: a.y + u.y * q + n.y * k });
-    // À côté : au plus près du trait, et dans la même pièce que lui.
-    const ecart = (p: P & { q: number; k: number }) => Math.abs(p.k) + Math.abs(p.q - l / 2) / 2 + (dedans(p) ? 0 : 60);
-    return [...surLeTrait.map((q) => placer({ q, k: 0 })), ...aCote.map(placer).sort((p, q) => ecart(p) - ecart(q))];
+    // À côté : au plus près du trait, et tout entier dans la même pièce que lui.
+    // À cheval sur la façade, « 1,07 m » ne disait plus de quoi (refus du design, 31/12/2026).
+    const dehors = (p: P) => [-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: p.x + (i * taille.w) / 2, y: p.y + (j * taille.h) / 2 }))).filter((q) => !dedans(q)).length;
+    const ecart = (p: P & { q: number; k: number }) => Math.abs(p.k) + Math.abs(p.q - l / 2) / 2 + (dedans(p) ? 0 : 60) + 15 * dehors(p);
+    return [
+      ...surLeTrait.map((q) => ({ ...placer({ q, k: 0 }), prix: 0 })),
+      ...aCote.map(placer).map((p) => ({ ...p, prix: ecart(p) })).sort((p, q) => p.prix - q.prix),
+    ];
   });
-  // Le plus court choisit d'abord : il n'a presque pas le choix.
-  const items = traits.map((s, i) => ({ id: String(i), places: poses[i], taille: s.taille, poids: -s.l }));
-  const libres = placerEtiquettes(items, [...prises, meuble]);
-  const reste = items.filter((e) => !libres.has(e.id));
+  /*
+    QUI CHOISIT D'ABORD ? Le plus court : il n'a presque pas le choix. Puis on
+    essaie de faire passer chacun en dernier, et l'on garde l'ordre qui les laisse
+    au plus près de leur trait. Écarté du sien, le plus court prenait la place du
+    voisin, qui n'avait qu'elle : « 1,07 m » du lit finissait sur la façade.
+  */
+  const ranger = (ordre: number[], fixes: Boite[]) => {
+    const la = placerEtiquettes(ordre.map((i, rang) => ({ id: String(i), places: poses[i], taille: traits[i].taille, poids: -rang })), fixes);
+    let prix = 0;
+    for (const i of ordre) prix += (la.get(String(i)) as { prix: number } | undefined)?.prix ?? 1000;
+    return { la, prix };
+  };
+  const parLongueur = traits.map((_, i) => i).sort((p, q) => traits[p].l - traits[q].l);
+  let mieux = ranger(parLongueur, [...prises, meuble, ...noms]);
+  for (const i of parLongueur) {
+    if (mieux.prix === 0) break;
+    const essai = ranger([...parLongueur.filter((x) => x !== i), i], [...prises, meuble, ...noms]);
+    if (essai.prix < mieux.prix - 0.5) mieux = essai;
+  }
+  const libres = mieux.la;
+  const reste = parLongueur.filter((i) => !libres.has(String(i)));
   // Coincé partout, il passe sur le meuble plutôt que sous un bouton.
   const forces = reste.length
-    ? placerEtiquettes(reste, [...prises, ...[...libres].map(([id, p]) => ({ x: p.x - items[+id].taille.w / 2, y: p.y - items[+id].taille.h / 2, ...items[+id].taille }))])
+    ? ranger(reste, [...prises, ...[...libres].map(([id, p]) => ({ x: p.x - traits[+id].taille.w / 2, y: p.y - traits[+id].taille.h / 2, ...traits[+id].taille }))]).la
     : libres;
   return traits.map((s, i) => {
     const p = (libres.get(String(i)) ?? forces.get(String(i)) ?? poses[i][0]) as P & { q: number };

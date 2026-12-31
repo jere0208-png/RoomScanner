@@ -156,7 +156,7 @@ export function ChoixOuverture({
       entete={
         <EnTeteFenetre
           titre={changer ? 'Changer de modèle' : 'Ajouter sur ce mur'}
-          sousTitre={changer ? 'Sa largeur ne change pas.' : surUnBout ? 'Posé sur le bout de mur choisi, puis réglé.' : 'Posé au milieu, puis réglé à vos mesures.'}
+          sousTitre={changer ? 'Largeur gardée.' : surUnBout ? 'Posé sur le bout de mur choisi, puis réglé.' : 'Posé au milieu, puis réglé à vos mesures.'}
           style={s.entete}
         />
       }

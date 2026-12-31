@@ -370,6 +370,16 @@ describe('6. pendant le scan, on rappelle ce qu’on scanne', () => {
     expect(textes(t)).not.toContain('1er étage · Chantier Dupont');
   });
 
+  it('texte grossi : elle passe à la ligne au lieu de déborder de l’écran', () => {
+    enScan({ complementEnCours: true });
+    const mot = monter(<ScanScreen />).root.findAllByType(Text).find((x) => x.props.children === 'Pièce ajoutée · à placer ensuite sur le plan')!;
+    expect(mot.props.numberOfLines).toBe(2);
+    expect(mot.props.maxFontSizeMultiplier).toBeLessThanOrEqual(1.5);
+    let n = mot.parent!;
+    while (typeof n.type !== 'string') n = n.parent!;
+    expect(StyleSheet.flatten(n.props.style).maxWidth).toBe('92%');
+  });
+
   it('elle s’efface aussi à la première trouvaille', () => {
     enScan({ complementEnCours: true });
     const t = monter(<ScanScreen />);

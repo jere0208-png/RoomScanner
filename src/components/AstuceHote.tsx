@@ -113,9 +113,15 @@ export function AstuceHote() {
   */
   const finDuScan = useFinDuScan(s => s.fin !== null);
   const surLePlan = useScanStore(s => s.screen === 'result');
+  /*
+    RIEN SUR L'ÉCRAN DU SCAN, D'OÙ QUE ÇA VIENNE : « Glissez vers le haut pour
+    l'incliner » y cachait « Éloignez-vous », la consigne de l'iPhone. Ce qui
+    naît pendant un scan se dit après.
+  */
+  const auScan = useScanStore(s => s.screen === 'scan');
   // Même attente sous un doigt qui trace : la pastille se posait sur sa loupe.
   const retenue = useAstuce(e => e.retenue);
-  const enAttente = (finDuScan && surLePlan) || retenue;
+  const enAttente = (finDuScan && surLePlan) || auScan || retenue;
   const vie = useRef(new Animated.Value(0)).current;
   const echo = useRef(new Animated.Value(1)).current;
 

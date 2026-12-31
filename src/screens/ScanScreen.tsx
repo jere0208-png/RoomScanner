@@ -16,6 +16,7 @@ import { PLAFOND_TITRE } from '../components/EnTetePage';
 import { consigneDuMur } from '../geometry/murDouteux';
 import { useScanStore } from '../store/scanStore';
 import { onRefait, useRoomScan } from '../native/useRoomScan';
+import { ceQuOnRefait } from '../ui/refaire';
 import { BoutonRond } from '../components/BoutonRond';
 import { CroixFermer } from '../components/CroixFermer';
 import { haptic } from '../ui/haptic';
@@ -63,7 +64,10 @@ export function contexteDuScan(st: {
   scanName?: string;
   passagesDuPlanOuvert: () => boolean;
 }, enRefait = false): string | null {
-  if (enRefait) return 'Nouveau scan · votre plan reste gardé';
+  if (enRefait) {
+    const genre = st.etageEnCours !== null ? 'etage' : st.complementEnCours ? 'complement' : 'neuf';
+    return ceQuOnRefait({ genre, niveau: st.etageEnCours ?? 0 }).pastille;
+  }
   if (st.etageEnCours !== null) {
     const nom = st.scanName?.trim();
     return nom ? `${nomDuNiveau(st.etageEnCours)} · ${nom}` : nomDuNiveau(st.etageEnCours);
@@ -451,7 +455,8 @@ export function ScanScreen() {
         {/* La pause a sa carte, au centre : voir plus bas. */}
         {!paused && !enPanne && !!contexte && contexteVisible && (
           <View style={[styles.instructionPill, styles.contextePill]} accessibilityLiveRegion="polite">
-            <Text style={styles.instructionText} numberOfLines={1}>
+            {/* Texte grossi : deux lignes, jamais au-delà des bords. */}
+            <Text style={[styles.instructionText, styles.contexteText]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_TITRE}>
               {contexte}
             </Text>
           </View>
@@ -765,7 +770,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginTop: 10,
   },
   /* Le rappel de ce qu'on scanne : discret, ce n'est ni une alerte ni une fête. */
-  contextePill: { backgroundColor: c.scanPill },
+  contextePill: { backgroundColor: c.scanPill, maxWidth: '92%' },
+  contexteText: { flexShrink: 1, textAlign: 'center' },
   /* Ambre comme la pause : c'est un avertissement, pas une faute. */
   douteuxPill: { backgroundColor: 'rgba(232,161,59,0.9)' },
   torchePill: { backgroundColor: 'rgba(31,91,255,0.9)' },

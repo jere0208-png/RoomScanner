@@ -30,7 +30,12 @@ import { RoomScan, type SurfaceData } from 'react-native-room-scan';
 import { demarrerComplement, demarrerEtage, useRoomScan } from '../src/native/useRoomScan';
 import { niveauDe } from '../src/geometry/floorplan';
 import { ResultScreen } from '../src/screens/ResultScreen';
+import { horsCorbeille } from '../src/store/scanStore';
 import { useFinDuScan } from '../src/store/finDuScan';
+import { useAstuce } from '../src/ui/astuce';
+import { AstuceHote } from '../src/components/AstuceHote';
+import { ScanScreen } from '../src/screens/ScanScreen';
+import { Text } from 'react-native';
 import { rangerLeTravail } from '../src/ui/miseDeCote';
 import { useUsage } from '../src/store/usage';
 import { useAccountStore } from '../src/store/accountStore';
@@ -102,6 +107,21 @@ const deuxBoutons = async () => {
 const complet = (l = 4) => boite(0, 0, l, 3);
 /** Deux murs d'équerre : un scan de dix secondes. */
 const rate = (l = 4) => complet(l).slice(0, 2);
+/** Un séjour et une chambre. */
+const deux = () => [...boite(0, 0, 4, 3), ...boite(4, 0, 3, 3)];
+const plat = (x: unknown): string => (Array.isArray(x) ? x.map(plat).join('') : typeof x === 'string' || typeof x === 'number' ? String(x) : '');
+const lire = async (el: React.ReactElement) => {
+  const t = await monter(el);
+  const l = t.root.findAllByType(Text).map((x) => plat(x.props.children)).filter(Boolean);
+  act(() => t.unmount());
+  return l;
+};
+/** Le message du plan, et son geste. */
+const message = () => {
+  const a = useAstuce.getState().courante;
+  return a ? [a.texte, a.action?.label].filter(Boolean) : [];
+};
+const annuler = () => act(() => { useAstuce.getState().courante!.action!.faire(); useAstuce.getState().fermer(); });
 /** L'app se ferme et se rouvre : ce que dit le disque. */
 const auRetour = async () => {
   await souffler();
@@ -128,6 +148,7 @@ beforeEach(async () => {
     oublierDeCote: (sauf: number) => { for (const k of [...iphone.cote.keys()]) if (k !== sauf) iphone.cote.delete(k); },
   });
   useUsage.setState({ modeElec: false });
+  useAstuce.setState({ courante: null, file: [] });
   useFinDuScan.getState().fermer();
   (RoomScan.isSupported as jest.Mock).mockResolvedValue(true);
   useAlerte.setState({ courante: null, file: [] });
@@ -157,8 +178,70 @@ describe('un logement', () => {
     expect(st().saves.map((x) => x.id)).toEqual([st().currentSaveId, ancien]);
     await toucher('Continuer avec ce plan');
     await souffler();
-    expect(st().saves.map((x) => x.id)).toEqual([st().currentSaveId]);
+    expect(horsCorbeille(st().saves).map((x) => x.id)).toEqual([st().currentSaveId]);
     expect(st().currentSaveId).not.toBe(ancien);
+    // Effacé pour de bon, il ne se retrouvait nulle part.
+    expect(st().saves.find((x) => x.id === ancien)?.corbeille).toBeTruthy();
+    expect(useAccountStore.getState().plansUtilises).toBe(1);
+  });
+
+  it('deux pièces refaites en une seule : le scan, la page et le plan le disent, et « Annuler » rend l’ancien', async () => {
+    await neuf(deux());
+    iphone.plan = ['bon'];
+    const ancien = st().currentSaveId!;
+    const avant = JSON.stringify([st().walls, st().rooms, st().passagesNatifs]);
+    await toucher('Refaire le scan');
+    expect((await lire(<ScanScreen />)).join(' | ')).toContain('Nouveau scan · votre plan reste jusqu’à la fin');
+    iphone.plan = ['moins'];
+    await finir(complet());
+    const page = await lire(<ResultScreen />);
+    expect(page[page.indexOf('Votre plan est prêt') + 2]).toBe('Il remplace le plan d’avant.');
+    expect(await deuxBoutons()).toEqual(['Continuer avec ce plan', 'Refaire le scan']);
+    await toucher('Continuer avec ce plan');
+    const nouveau = st().currentSaveId!;
+    expect(message()).toEqual(['Plan d’avant à la corbeille.', 'Annuler']);
+    annuler();
+    await souffler();
+    expect(st().currentSaveId).toBe(ancien);
+    expect(JSON.stringify([st().walls, st().rooms, st().passagesNatifs])).toBe(avant);
+    expect(horsCorbeille(st().saves).map((x) => x.id)).toEqual([ancien]);
+    // Le nouveau n'est pas perdu non plus, et l'iPhone a repris les siens.
+    expect(st().saves.find((x) => x.id === nouveau)?.corbeille).toBeTruthy();
+    expect(iphone).toEqual({ plan: ['bon'], cote: new Map() });
+  });
+
+  it('le message passé, l’iPhone n’a plus rien à garder', async () => {
+    await neuf(deux());
+    await toucher('Refaire le scan');
+    await finir(complet());
+    await toucher('Continuer avec ce plan');
+    expect(iphone.cote.size).toBe(1);
+    act(() => useAstuce.getState().fermer());
+    expect(iphone.cote.size).toBe(0);
+  });
+
+  it('refait deux fois, chaque fois « complet » : le premier plan attend à la corbeille', async () => {
+    await neuf(deux());
+    const bon = st().currentSaveId!;
+    await toucher('Refaire le scan');
+    await finir(complet(5));
+    await toucher('Refaire le scan');
+    await finir(complet(6));
+    expect(st().saves.find((x) => x.id === bon)?.corbeille).toBeTruthy();
+    expect(horsCorbeille(st().saves)).toHaveLength(2);
+  });
+
+  it('les messages du plan se taisent pendant le scan, et reviennent si l’on y revient', async () => {
+    await neuf(complet());
+    act(() => useAstuce.getState().poser({ texte: 'Glissez vers le haut pour l’incliner.' }));
+    await toucher('Refaire le scan');
+    expect(message()).toEqual([]);
+    // D'où qu'il vienne, rien sur l'écran du scan.
+    act(() => useAstuce.getState().poser({ texte: 'Pièce posée à côté du plan.' }));
+    expect(await lire(<AstuceHote />)).toEqual([]);
+    act(() => useAstuce.getState().fermer());
+    await act(async () => { cmd.cancel(); });
+    expect(message()).toEqual(['Glissez vers le haut pour l’incliner.']);
   });
 
   it('l’app se ferme entre les deux : les deux plans sont sur le disque, un seul est compté', async () => {
@@ -201,13 +284,13 @@ describe('un logement', () => {
     for (const l of [6, 7]) {
       await toucher('Refaire le scan');
       await finir(rate(l));
-      expect(st().saves.map((x) => x.id)).toEqual([st().currentSaveId, bon]);
+      expect(horsCorbeille(st().saves).map((x) => x.id)).toEqual([st().currentSaveId, bon]);
       expect(iphone.cote.size).toBe(1);
     }
     await toucher('Garder le plan d’avant');
     await souffler();
     expect(largeur()).toBe(5);
-    expect(st().saves.map((x) => x.id)).toEqual([bon]);
+    expect(horsCorbeille(st().saves).map((x) => x.id)).toEqual([bon]);
   });
 
   it('il ne consomme pas un second essai gratuit', async () => {
@@ -306,6 +389,28 @@ describe('un étage ajouté', () => {
     expect(st().walls.some((w) => niveauDe(w) === 1)).toBe(false);
   });
 
+  it('la page dit que l’étage est remplacé, et « Annuler » le rend, jusque dans le plan enregistré', async () => {
+    await neuf(complet());
+    await act(async () => { await demarrerEtage(1); });
+    iphone.plan = ['étage'];
+    await finir(complet(5));
+    const avant = JSON.stringify([st().walls, st().rooms]);
+    await toucher('Refaire cet étage');
+    expect((await lire(<ScanScreen />)).join(' | ')).toContain('Étage refait · l’ancien reste jusqu’à la fin');
+    iphone.plan = ['essai'];
+    await finir(complet(7));
+    expect(await lire(<ResultScreen />)).toContain('Cet étage remplace celui d’avant.');
+    await toucher('Continuer avec ce plan');
+    expect(message()).toEqual(['Étage d’avant remplacé.', 'Annuler']);
+    annuler();
+    await souffler();
+    expect(JSON.stringify([st().walls, st().rooms])).toBe(avant);
+    expect(iphone.plan).toEqual(['étage']);
+    expect(st().dirty).toBe(false);
+    const [entree] = st().saves;
+    expect(JSON.stringify(entree.walls.map((w) => w.id).sort())).toBe(JSON.stringify(st().walls.map((w) => w.id).sort()));
+  });
+
   it('un autre plan s’ouvre avant qu’on ait choisi : l’ancien étage est au plan, le nouveau à côté', async () => {
     await neuf(complet());
     await act(async () => { await demarrerEtage(1); });
@@ -361,6 +466,9 @@ describe('une pièce ajoutée à un plan déjà enregistré', () => {
     await finir(boite(0, 0, 3, 2));
     expect(st().rooms).toHaveLength(2);
     expect(st().walls.map((w) => w.id)).toEqual(expect.arrayContaining(salon));
+    expect(await lire(<ResultScreen />)).toContain('Cette pièce remplace celle d’avant.');
+    await toucher('Continuer avec ce plan');
+    expect([message(), ...useAstuce.getState().file.map((x) => x.texte)]).toContainEqual(['Pièce d’avant remplacée.', 'Annuler']);
     expect(st().currentSaveId).toBe(plan);
     expect(st().scanName).toBe('Chantier témoin');
     expect(st().saves).toHaveLength(1);
@@ -371,8 +479,7 @@ describe('une pièce ajoutée à un plan déjà enregistré', () => {
     iphone.plan = ['salon'];
     await act(async () => { await demarrerComplement(); });
     expect(RoomScan.startAdditional).toHaveBeenCalled();
-    const deux = [...boite(0, 0, 4, 3), ...boite(4, 0, 3, 3)];
-    await finir(deux, 2);
+    await finir(deux(), 2);
     iphone.plan = ['salon', 'chambre'];
     expect(st().rooms).toHaveLength(2);
     const avant = JSON.stringify([st().walls, st().rooms]);

@@ -19,7 +19,7 @@ import { hauteurLue, nomDuNiveau } from '../geometry/floorplan';
 import { themedStyles, useTheme, type Palette } from '../theme';
 import { moinsBonQuAvant, type FinDuScan } from '../store/finDuScan';
 import { annoncer } from '../ui/annoncer';
-import { motPourRefaire } from '../native/useRoomScan';
+import { ceQuOnRefait } from '../ui/refaire';
 import { Presse } from './Presse';
 import { PLAFOND_TITRE } from './EnTetePage';
 
@@ -58,7 +58,9 @@ export function direLePlafond(pieces: readonly PieceLue[]): string | null {
 export function motsDeLaFin(
   fin: FinDuScan,
   plan: { pieces: number; surface: string | null; plafond: string | null; traits: number },
-): { titre: string; phrase: string; precision?: string } {
+): { titre: string; phrase: string; remplace?: string; precision?: string } {
+  // Le bouton « Garder le plan d'avant » le dit déjà.
+  const remplace = fin.avant && !moinsBonQuAvant(fin) ? { remplace: ceQuOnRefait(fin).ligne } : {};
   if (fin.incomplet) {
     const un = plan.traits === 1;
     const traits = un ? 'Le trait orange n’a pas été vu.' : 'Les traits orange n’ont pas été vus.';
@@ -66,6 +68,7 @@ export function motsDeLaFin(
     return {
       titre: fin.titre ?? (plan.traits > 0 ? (un ? 'Il manque un mur' : 'Il manque des murs') : 'Une pièce n’est pas fermée'),
       phrase: plan.traits > 0 && !fin.phraseDAbord ? traits : fin.phrase ?? 'Il lui manque un mur.',
+      ...remplace,
     };
   }
   return {
@@ -78,31 +81,42 @@ export function motsDeLaFin(
     ]
       .map((m) => m.replace(/ /g, INSECABLE))
       .join(' · '),
+    ...remplace,
     ...(fin.precision ? { precision: fin.precision } : {}),
   };
 }
 
-export function FinEnTete({ titre, phrase, precision }: { titre: string; phrase: string; precision?: string }) {
+export function FinEnTete({ titre, phrase, remplace, precision }: ReturnType<typeof motsDeLaFin>) {
   const s = getStyles(useTheme());
   const marges = useSafeAreaInsets();
   // La page arrive toute seule, au bout de l'assemblage : VoiceOver la lit.
   useEffect(() => {
-    annoncer([titre, phrase, precision].filter(Boolean).join('. '));
-  }, [titre, phrase, precision]);
+    // Une phrase garde son point ; « 2 pièces · 48 m² » en prend un.
+    annoncer([titre, phrase, remplace, precision].filter(Boolean).map((x) => x!.replace(/\.$/, '')).join('. '));
+  }, [titre, phrase, remplace, precision]);
   return (
     <View style={[s.tete, { paddingTop: Math.max(marges.top, 20) + 12 }]}>
       <Text style={s.titre} accessibilityRole="header" maxFontSizeMultiplier={PLAFOND_TITRE}>
         {titre}
       </Text>
-      <Text style={s.phrase}>{phrase}</Text>
-      {precision ? <Text style={s.phrase}>{precision}</Text> : null}
+      {/* Sans plafond, la phrase et les boutons prenaient la place du plan : 126 points de large sur un petit iPhone. */}
+      <Text style={s.phrase} maxFontSizeMultiplier={PLAFOND_TITRE}>
+        {phrase}
+      </Text>
+      {[remplace, precision].filter(Boolean).map((mot) => (
+        <Text key={mot} style={s.phrase} maxFontSizeMultiplier={PLAFOND_TITRE}>
+          {mot}
+        </Text>
+      ))}
     </View>
   );
 }
 
 /** Ce que « Refaire » épargne, dit à VoiceOver : la pastille du scan le redit à tous. */
 const indice = (fin: FinDuScan): string =>
-  moinsBonQuAvant(fin) ? 'Le plan d’avant reste gardé' : fin.genre === 'neuf' ? 'Ce plan reste gardé' : 'Le reste du plan ne change pas';
+  fin.genre !== 'neuf'
+    ? 'Le reste du plan ne change pas'
+    : `${moinsBonQuAvant(fin) ? 'Le plan d’avant' : 'Ce plan'} reste jusqu’à la fin du nouveau scan`;
 
 export function FinBoutons({
   fin,
@@ -120,7 +134,7 @@ export function FinBoutons({
   const marges = useSafeAreaInsets();
   const boutons = [
     { mot: suite, faire: onContinuer, indice: undefined as string | undefined },
-    { mot: motPourRefaire(fin), faire: onRefaire, indice: indice(fin) },
+    { mot: ceQuOnRefait(fin).bouton, faire: onRefaire, indice: indice(fin) },
   ];
   // Il manque des murs : refaire devient le geste attendu.
   if (fin.incomplet) boutons.reverse();
@@ -135,7 +149,9 @@ export function FinBoutons({
           accessibilityLabel={b.mot}
           accessibilityHint={b.indice}
           onPress={b.faire}>
-          <Text style={[s.mot, i === 0 && s.motPlein]}>{b.mot}</Text>
+          <Text style={[s.mot, i === 0 && s.motPlein]} maxFontSizeMultiplier={PLAFOND_TITRE}>
+            {b.mot}
+          </Text>
         </Presse>
       ))}
     </View>
@@ -148,7 +164,7 @@ export function FinSansMur({ fin, onRefaire, onDessiner }: { fin: FinDuScan; onR
   const s = getStyles(c);
   return (
     <View style={s.page}>
-      <FinEnTete titre="Aucun mur n’a été vu" phrase="Balayez lentement, du sol au plafond." />
+      <FinEnTete titre="Aucun mur vu" phrase="Balayez lentement, du sol au plafond." />
       <View style={[s.carte, s.vide]} accessible={false}>
         <Svg width="62%" height="50%" viewBox="0 0 200 160">
           <Rect x={4} y={4} width={192} height={152} rx={3} fill="none" stroke={c.amber} strokeWidth={4} strokeDasharray="10 9" strokeLinecap="round" />

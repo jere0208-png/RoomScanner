@@ -141,8 +141,8 @@ export const aDeuxVantaux = (o: Pick<WallSeg, 'type' | 'modele' | 'garage' | 'pl
 /** Le nom complet d'une ouverture : bandeau, élévation, carnet. */
 export function nomDuModele(o: WallSeg, sol = 0): string {
   const cle = modeleDe(o, sol);
-  if (glisse(o) && aDeuxVantaux(o)) return cle === 'galandage' ? 'Double porte à galandage' : 'Double porte coulissante';
-  if (cle === 'vitree' && aDeuxVantaux(o)) return 'Double porte vitrée';
+  if (glisse(o) && aDeuxVantaux(o)) return cle === 'galandage' ? 'Porte double à galandage' : 'Porte double coulissante';
+  if (cle === 'vitree' && aDeuxVantaux(o)) return 'Porte double vitrée';
   if (placardBattant(o)) return 'Placard à portes battantes';
   return ficheDe(cle).nomLong;
 }

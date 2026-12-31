@@ -9,6 +9,7 @@
  *
  * Les gestes `zoom-x…` parcourent tout le zoom, aller et retour : le contrôle s'arrêtait à ×2,2, et le plan sautait à partir de ×2,4.
  *   node tools/essai-web/controle-gestes.js --appuis --sortie /dossier   qui répond sous le doigt, partout sur le plan (voir `appuis.js`)
+ *   node tools/essai-web/controle-gestes.js --chiffres --sortie /dossier   cotes, distances et noms jugés les uns contre les autres (voir `chiffres.js`)
  *
  * Rend 1 si quelque chose saute (seuils : `SEUILS`). Images : sous les doigts, au lâcher, une seconde après.
  */
@@ -156,6 +157,8 @@ if (require.main === module) {
   (async () => { let fautes = 0;
     if (a.appuis) { for (const plan of (typeof a.plan === 'string' ? a.plan : 'exemple,t2').split(',')) for (const t of (a.taille || '375x812,390x844').split(',')) { const [w, h] = t.split('x').map(Number);
       const r = await require('./appuis').essayer({ plan, taille: { width: w, height: h }, zooms: String(a.zoom || '1,2,4').split(',').map(Number), sortie }); fautes += r.fautes; console.log(r.lignes.join('\n')); } process.exit(fautes ? 1 : 0); }
+    if (a.chiffres) { for (const plan of (typeof a.plan === 'string' ? a.plan : 'exemple').split(',')) for (const t of (a.taille || '375x667,390x844,402x874').split(',')) { const [w, h] = t.split('x').map(Number);
+      const r = await require('./chiffres').essayer({ plan, taille: { width: w, height: h }, sortie, theme: a.theme, gros: +a.gros || 1 }); fautes += r.fautes; console.log(r.lignes.join('\n')); } process.exit(fautes ? 1 : 0); }
     if (a.attente) { for (const nom of typeof a.appui === 'string' ? a.appui.split(',') : Object.keys(APPUIS)) { let r; for (let k = 0; k < (+a.essais || 3); k++) { const x = await attendre1(nom, sortie, { taille: { width, height } }); if (!r || x.premiere < r.premiere) r = x; } const lent = r.premiere > SEUILS.attente; fautes += lent; console.log(`${lent ? 'LENT ' : '     '}${nom} | première image ${r.premiere} ms, posée ${r.finie} ms`); } process.exit(fautes ? 1 : 0); }
     for (const nom of (a.geste || Object.keys(GESTES).join(',')).split(',')) { if (!GESTES[nom]) throw new Error(`geste inconnu : « ${nom} » (${Object.keys(GESTES).join(', ')})`);
     const r = await filmer(nom, { taille: { width, height }, theme: a.theme, elec: !!a.elec }, sortie); fautes += r.fautes.length; console.log(`\n${nom} (${r.images} images)\n` + (r.fautes.map((f) => '  ' + f).join('\n') || '  rien ne saute') + (r.fautes.doux?.length ? `\n  (en douceur : ${r.fautes.doux.join(', ')})` : '')); }

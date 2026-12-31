@@ -79,6 +79,18 @@ export function encreDuPlan(zoom: number, max: number): number {
   return Math.min(max, Math.max(ENCRE_MIN, zoom));
 }
 
+/**
+ * LA LARGEUR D'UN MOT DU PLAN, pour un corps de 1 — compté signe par signe sur
+ * la police du téléphone, en gras. À tant par signe quel qu'il soit,
+ * « Chambre 13 » se croyait de 10 % plus étroit qu'il n'est : il passait sur le
+ * mur, et la pièce d'à côté lui mangeait son chiffre.
+ */
+export function largeurDuMot(t: string): number {
+  let l = 0;
+  for (const s of t) l += /[ijlîïI ’'.,·:]/.test(s) ? 0.31 : /[frt1()²/-]/.test(s) ? 0.44 : /[mwMW%]/.test(s) ? 0.92 : /[A-ZÀ-Þ4×≈]/.test(s) ? 0.71 : 0.62;
+  return l;
+}
+
 /** De combien un mot se réduit, sur un plan agrandi de `zoom`, pour garder la taille où il s'arrête. */
 export const contreEncre = (zoom: number, max: number): number => encreDuPlan(zoom, max) / zoom;
 

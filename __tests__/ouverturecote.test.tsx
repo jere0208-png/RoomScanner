@@ -17,7 +17,14 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
+let mockGrossissement = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockGrossissement }),
+}));
+
 import React from 'react';
+import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import {
   WALL_T,
@@ -143,6 +150,27 @@ describe('la feuille « Cotes de la fenêtre »', () => {
     t.root.findAll((n) => n.props?.testID === id && typeof n.props?.onChangeText === 'function')[0];
   const parLabel = (t: TestRenderer.ReactTestRenderer, l: string) =>
     t.root.findAll((n) => n.props?.accessibilityLabel === l && typeof n.props?.onPress === 'function')[0];
+
+  it.each([[1, 'row', 1], [2, 'column', undefined]])('tout juste posée, texte × %s : une phrase neuve, « Garder ainsi » sur sa ligne', (fontScale, sens, part) => {
+    mockGrossissement = fontScale;
+    let t!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      t = TestRenderer.create(<OuvertureSheet neuve ouverture={FENETRE} walls={MURS} sol={0} onClose={() => {}} onAppliquer={() => {}} />);
+    });
+    const ecrits = t.root.findAllByType(Text).map((n) => n.props.children);
+    expect(ecrits).toContain('Changez les mesures si besoin.');
+    expect(ecrits).not.toContain('Ses cotes, au mètre, d’une face à l’autre.');
+    let n = t.root.findAllByType(Text).find((x) => x.props.children === 'Garder ainsi')!;
+    const styles: { flex?: number; flexDirection?: string }[] = [];
+    while (n.parent && styles.length < 2) {
+      n = n.parent;
+      const x = typeof n.type === 'string' ? StyleSheet.flatten(n.props.style) : undefined;
+      if (x) styles.push(x);
+    }
+    expect([styles[0].flex, styles[1].flexDirection]).toEqual([part, sens]);
+    act(() => t.unmount());
+    mockGrossissement = 1;
+  });
 
   it('part des cotes actuelles, depuis le coin le plus proche, au nu', () => {
     const { t } = monter(FENETRE);

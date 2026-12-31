@@ -121,7 +121,6 @@ it('refend entre deux pièces dessinées : l’écran écrit la face de la pièc
   // A (gauche, x 0..4) et B (droite, x 4..8) partagent le refend R ; les murs
   // haut et bas de A sont plus épais (30 cm) que ceux de B (7 cm).
   const W = [
-    // Debout, il se lit de bas en haut : sa cote se pose d'abord côté A (gauche).
     mur('R', 4, 3, 4, 0, { auNu: true, epaisseur: 0.1 }),
     mur('a1', 0, 0, 4, 0, { auNu: true, epaisseur: 0.3 }),
     mur('a2', 4, 3, 0, 3, { auNu: true, epaisseur: 0.3 }),
@@ -144,11 +143,13 @@ it('refend entre deux pièces dessinées : l’écran écrit la face de la pièc
   const ecran = textes(t);
   const coteR = ecran.filter((x) => x.txt === '2,93 m' || x.txt === '2,70 m');
   // Le refend est à x ≈ milieu de l'écran ; sa cote est celle qui en est la
-  // plus proche. Posée dans le bureau, elle dit la face du bureau.
+  // plus proche. Deux faces entières : la plus longue, celle du bandeau du mur,
+  // et toujours de son côté — où que la place se trouve sur ce téléphone.
   const xR = (ecran.find((x) => x.txt === 'Chambre')!.x + ecran.find((x) => x.txt === 'Bureau')!.x) / 2;
   const laSienne = coteR.sort((p, q) => Math.abs(p.x - xR) - Math.abs(q.x - xR))[0];
-  expect(laSienne.x).toBeLessThan(xR);
-  expect(laSienne.txt).toBe('2,70 m');
+  expect(laSienne.x).toBeGreaterThan(xR);
+  expect(laSienne.txt).toBe('2,93 m');
+  expect(longueurCotee(W, W[0], parts)).toBeCloseTo(2.93, 6);
 });
 
 it('surface d’une pièce : le bandeau dit 12,35 m² comme le cartouche du plan', () => {
