@@ -16,7 +16,7 @@ jobs:
         run: |
           mkdir -p /tmp/ep; (sudo apt-get update -qq; sudo apt-get install -y -qq librsvg2-bin fonts-inter) > /dev/null 2>&1 || true
           npx tsc --noEmit > /tmp/ep/tsc.txt 2>&1 || true
-          RELEVE_DU_PLAN=/tmp/ep npx jest plansdereference coteduntroncon > /tmp/ep/jest.txt 2>&1 || true
+          RELEVE_DU_PLAN=/tmp/ep npx jest plansdereference cotechoisie > /tmp/ep/jest.txt 2>&1 || true
           npx eslint --quiet src __tests__ tools/epreuves > /tmp/ep/eslint.txt 2>&1 || true
           for f in /tmp/ep/*.svg; do rsvg-convert "$f" -o "${f%.svg}.png" || true; done; rm -f /tmp/ep/*.svg
       - name: Publier
