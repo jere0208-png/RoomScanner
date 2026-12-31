@@ -574,6 +574,13 @@ export function WallElevation({
   const originY = layout.h - PAD_BOTTOM;
   const px = (x: number) => originX + x * scale;
   const py = (y: number) => originY - y * scale;
+  /*
+    LA BANDE LIBRE DU MUR VIDE — sous « 210 » à droite, au-dessus de « 135 »
+    et du « H 2,50 m » écrit debout à gauche (24 points de part et d'autre du
+    milieu). Sur un iPhone SE, le mot du mur vide mordait sur ces textes.
+  */
+  const videHaut = py(Math.min(2.1, H)) + 6;
+  const videBas = Math.min(py(1.35) - 8, py(H / 2) - 24);
 
   /*
     LES APPAREILS DE LA FACE, EN VRAI — une pose par plaque (ou par appareil
@@ -2369,14 +2376,14 @@ export function WallElevation({
           {/*
             Un mur vide dit par où commencer — sans prendre le doigt, et sans
             cacher ce qui se lit : ni la longueur du mur au-dessus, ni les
-            hauteurs à droite. Le mot se pose dans le mur, entre 135 et 210.
+            hauteurs sur les côtés (voir `videHaut`).
             Trop petit pour lui (petit iPhone, gros caractères), le mur reste
             nu : la feuille du bas dit déjà la même chose.
           */}
           {modeElec && mine.length === 0 && !calqueVisible && face &&
-            (0.75 * scale >= H_MOT_VIDE + 6 || face.len * scale >= L_MOT_VIDE) && (
+            (videBas - videHaut >= H_MOT_VIDE || face.len * scale >= L_MOT_VIDE) && (
             <View
-              style={[styles.vide, { top: py(Math.min(1.725, H * 0.7)) - H_MOT_VIDE / 2 }]}
+              style={[styles.vide, { top: (videHaut + videBas - H_MOT_VIDE) / 2 }]}
               pointerEvents="none">
               <Text style={styles.videMot} maxFontSizeMultiplier={1}>
                 Touchez un appareil, en bas, pour le poser ici
