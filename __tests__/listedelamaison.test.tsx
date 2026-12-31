@@ -121,9 +121,10 @@ describe('la liste du matériel d’une maison à deux niveaux', () => {
       ['fil-1.5-neutre', 1],
       ['fil-1.5-terre', 1],
       ['fil-1.5-retour', 2],
-      ['fil-2.5-phase', 4],
-      ['fil-2.5-neutre', 4],
-      ['fil-2.5-terre', 4],
+      // Une couronne de moins : les prises doubles se pontent, elles ne repartent plus du tableau (tour 8).
+      ['fil-2.5-phase', 3],
+      ['fil-2.5-neutre', 3],
+      ['fil-2.5-terre', 3],
       ['fil-6-phase', 4],
       ['fil-6-neutre', 4],
       ['fil-6-terre', 4],
