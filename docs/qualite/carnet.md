@@ -97,6 +97,10 @@ Restes connus du tour 1 :
 
 Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu = rien dessiné, sans demander, même si le relief n'a pas été lu ; un doute = quelque chose de VU et deux preuves qui se contredisent, montré sur le plan déjà ouvert, sans bloquer. REFUSÉ : les pages de questions en série, et « quelles fenêtres ont un coffre ? » posé d'office. LEÇON : avant de dessiner une étape de plus, chercher comment elle peut ne pas exister.
 
+Fait, 31/12 (`tour8/pages-3`, épreuve `faitpuisannule`) : trois fenêtres de plus en moins, chacune remplacée par le geste, une ligne et « Annuler ». Un recoin noir touché devient un placard ; « Normes auto » dit combien d'appareils il a posés. La fenêtre « Points lumineux reliés » ne pouvait pas paraître : une lampe ne se relie qu'à un interrupteur posé au même instant, donc déjà compté.
+« Commencer un nouveau scan ? » ne protégeait rien : le bouton ne paraît que sur un plan sans aucun mur, et ce qu'on quitte se range comme avec la flèche de retour. Seul le fil des « Annuler » s'arrête là, comme à chaque sortie d'un plan.
+« Tout est aux normes » reste : il n'y a rien à annuler, et il porte la liste de ce qui reste à prévoir.
+
 ## Fin de scan (demande du patron, 31/12, capture à l'appui)
 
 « Cette page de fin de scan ne me convient pas, elle n'apporte pas des informations très utiles, je ne vois pas trop l'intérêt d'une notation, on devrait avoir une page très professionnelle présentant le plan avec la possibilité de refaire un scan ou alors de continuer avec celui-ci. » REFUSÉ pour toujours : note, étoiles, tuiles d'icônes, ronds de réussite. Maquettes montrées (plan en grand, 2D/3D, « Continuer avec ce plan », « Refaire le scan » ; incomplet : « Il manque des murs », traits orange, l'ordre des boutons s'inverse) ; à coder après son accord. « Refaire » ne jette l'ancien relevé qu'une fois le nouveau terminé. Les mesures (durée, batterie, relief) restent dans le diagnostic, plus à l'écran.
@@ -170,8 +174,17 @@ Règles : rien entre la page de fin et le plan ; l'app décide seule ; rien vu =
 - Scan mis en pause, puis assemblage refusé par l'iPhone : seule la dernière partie est livrée, sans un mot (Swift, `RoomScanManager.swift` vers 1127, 807, 1034, 964 ; sous iOS 16, toute pause). Tout livrer bout à bout avec un avertissement, ou prévenir seulement ?
 - Quelques cotes du PDF se lisent à l'axe au lieu du nu sur un relevé bruité (1,46 pour 1,43) : la cause touche au découpage des faces, réglage protégé. Y toucher ?
 
+- **Où la norme parle encore sans qu'on l'appelle** (mode Électricité, relevé du 31/12). Proposition, planche faite, rien de livré : ce qui est FAUX s'affiche toujours (prise au ras du sol, appareil dans une baie, volume d'une douche) ; ce qui MANQUE se lit seulement en ouvrant le contrôle.
+  - Le bouclier passe au rouge et compte tout le logement dès le premier appareil. Proposé : gris et sans compte s'il ne fait que manquer.
+  - « Mes plans » peint en rouge les murs des pièces à qui il manque des prises.
+  - Le mur de face écrit « 0/5 socles » avant la première prise.
+  - Liste du matériel et tableur : muets sans appareil (corrigé) ; dès le premier, ils listent ensemble le faux et le manque.
+  - La fête « Plan aux normes » dépend du même compte : à revoir avec le bouclier.
+- **Planches à montrer (31/12)** : dessins de « Dupliquer » et de la sélection multiple ; date en clair dans le nom (« T3 du 31 déc. ») avec « Donner un nom » sur place ; icône de « Scanner » ; « Style » et « Cette pièce / Toutes » dans « Décorer » ; familles de meubles, Séjour en premier.
+
 ## À nettoyer un jour
 
+- Siri et Spotlight : `src/ui/raccourci.ts` répond « Enregistrez le plan en cours avant d'en ouvrir un autre » alors que l'app range déjà le plan toute seule partout ailleurs. À aligner un jour ; pas touché.
 
 ## À vérifier sur iPhone
 
@@ -480,6 +493,16 @@ Vus en grand et gardés : baignoire, chaise, fauteuil de bureau. Les poignées �
 
 Ce qui se voit au premier coup d'œil, 31/12 (`tour8/realisme-2`, vu sur l'iPhone simulé, de jour). Les meubles blancs sortaient gris béton : la laque et la céramique claires prennent la règle des menuiseries (jamais plus clair que leur teinte) et gardent l'ombre du bas ; foncés et maquette inchangés. Réfrigérateur en acier brossé : bande claire peinte dans le jour des sommets, joint noir, arêtes rondes. Armoire : deux vantaux à cadre et leurs poignées. Lave-linge : bandeau, porte et socle séparés.
 Compte : armoire 1,50 m 222 → 210 triangles, réfrigérateur 154 → 180, lave-linge 612 → 522 ; logement d'exemple en visite 15 948 → 15 850 et 36 → 34 appels de dessin.
+
+Bibliothèque, 31/12 (`tour8/bibliotheque`). Relevé du patron : « les livres sont beaucoup trop enfoncés à l'intérieur des étagères ». Ils partaient du FOND du meuble ; ils s'alignent à 2 ou 3 cm du bord, quelle que soit la profondeur relevée. Six compositions tournent d'une tablette à l'autre (pile, boîte, cadre et plante, serre-livres, rangée pleine) ; un montant au plus tous les mètres ; le fond passe devant la plinthe du mur, qui le traversait d'un trait blanc.
+Moyenne de vingt tirages : bibliothèque 1 099 → 1 085 triangles, étagère murale 338 → 204, flottante 405 → 239, casiers 4×4 699 → 903 (une case vide sur cinq au lieu d'une sur trois) ; catalogue plus léger. Entre deux livres d'une série, les côtés ne se fabriquent pas : c'est ce qui paie le reste.
+
+Couleur des murs, 31/12 (`tour8/couleur-des-murs`). Un soir de scan, le mur de la fenêtre sort brun presque noir : c'était le rideau. La baie votait, son rideau aussi, et une case jamais vue reprend la médiane du mur : le rideau votait encore. `couleursMurs.ts` écarte la baie, 45 cm de chaque côté d'une fenêtre, et les cases jamais vues ; un mur qui n'est pas sûr prend la teinte de ses voisins de pièce, sinon celle du bâti.
+La pénombre se compense d'un seul gain, si la surface la plus claire du logement est entre 35 et 62 de clarté et sans couleur franche. Un mur foncé vu de bout en bout reste foncé. Vaut pour les plans déjà enregistrés. Reste : un rideau de mur à mur, vu en entier, ressemble à une peinture foncée ; seule la profondeur le dirait, donc le natif.
+
+Au scan (`tour8/couleur-au-scan`, `RoomScanPeinture.swift`) : `texture.cases` dit ce que vaut chaque case, jamais vue, mur, baie, ou devant le mur. Avec chaque couleur, le relevé garde de combien le point est devant le plan de RoomPlan ; la vraie face est l'écart le plus reculé qui revient sur un cinquième des cases, et ce qui la dépasse de 3 cm est un rideau. Ne pas resserrer le seuil de 8 cm : le plan se trompe de plusieurs centimètres. `color` et `texels` ne changent pas.
+
+Bibliothèque, retouches du 31/12 (`tour8/bibliotheque-2`). Cinq à dix livres pareils se lisaient comme un bloc rayé : trois au plus à la suite, d'épaisseurs différentes, un seul le plus souvent. Un flanc que le voisin cache ne se fabrique plus (bibliothèque : 1 077 triangles). Le meuble flottait : la plinthe touchait bien le sol, mais à 3 cm en retrait la tablette du bas la cachait (1 cm maintenant), et l'ombre de contact, une image étirée sur toute la largeur, s'éteignait aux angles. Ses bouts s'arrondissent désormais sur la profondeur : quatre triangles de plus par meuble long, et cela vaut pour tous (buffets, canapés, armoires).
 Vu sur image seulement : l'étoile allégée du fauteuil de bureau passait pour un socle plein, un carré noir au sol (`assiseDe`, seuil de 3 à 4 cm). Et chaque caisson d'une cuisine posait son ombre arrondie, un feston de taches sous le plan : contre un voisin, l'ombre se coupe au milieu du joint, deux triangles de plus aux bouts, aucun entre deux voisins.
 Points en ligne sur les coussins et tirets d'un mur : le lissage du navigateur d'essai, pas l'app. Sans lissage, il n'en reste aucun à ces endroits. Ne plus les signaler sur une image du banc. Vérifié sur l'iPhone simulé (plaid, coussins, mur du séjour) : rien, ni avant ni après. Les points gris près des fenêtres n'y sont pas non plus, même avant : la couture ne se juge qu'au banc.
 
@@ -487,3 +510,7 @@ Passage 2D / 3D, 31/12 (`tour8/passage`). Relevé du patron : « on voit une cou
 Quatre causes : le cadrage de la maquette posé après l'arrivée ; « prête » dit par une image commencée AVANT que la maison soit accrochée, ou par le secours de 8 s ; la vue 3D retirée de la fenêtre et remise à chaque passage, pour un changement de style ; le pivot et la hauteur écrits l'un après l'autre, d'où une image à pleine hauteur au milieu du repli (7 retours sur 18).
 Désormais : une seule course, menée par la carte graphique, partie à l'appui (`passerLaMaquette`) ; elle dit elle-même sa fin ; un appui en route repart de là où l'on est ; plan et maquette restent montés l'un sur l'autre, seul leur voile change. Aller 340 ms (560 + 80 avant), retour 280 à 440 (jusqu'à 760 avant). Tout est dans `ui/passageMaquette.ts`.
 Contrôles : `passagefluide` (l'écran relu toutes les 20 ms, vu échouer sur l'ancien code) ; le film et le journal de la carte graphique, `tools/film-passage`, dans les captures. Le film seul ne suffit pas : le Mac de GitHub manque des images, et son heure s'écarte d'une seconde de celle du doigt. Une première mesure fondée sur cette heure criait autant avant qu'après : jetée.
+
+L'interrupteur à l'entrée, 31/12 (`tour8/placement-elec`). Porte près d'un angle : il partait derrière la tête de lit. « Normes auto », « Idées d'éclairage » et « Poser l'interrupteur » avaient chacun leur repli ; ils suivent la même règle (`commandesDEntree`). Contrôles : `interrupteuralaporte`, et `ordreeclairagenormes` pour les lampes choisies avant « Normes auto ».
+Sur 1 751 pièces au hasard, meubles jetés n'importe où, gond par défaut puis l'autre : sans interrupteur, 32 et 32 avant, 27 et 29 après. La voiture garée ne cache plus la place, et une bande de mur de quarante centimètres suffit.
+Les 12 pièces qui en avaient un avant et n'en ont plus, vues une à une, tirages 170, 487, 603, 1033, 1098, 1459, 1515, 1536, 1615, 1727, 1923, 1938 : porte percée dans un mur de moins de 1,20 m (4), porte barrée par un lit, un canapé ou une bibliothèque (3), deux portes face à face dans un placard ou des toilettes (2), douche à l'italienne au bord de la porte (1), porte entre une fenêtre et une table (1). Discutable, une seule : la 1615, un dressing de 1,25 m de large avec 31 cm de mur entre l'angle et la fenêtre ; il s'y pose à la main, ou dehors.

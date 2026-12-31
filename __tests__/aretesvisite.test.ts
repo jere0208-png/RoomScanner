@@ -33,7 +33,7 @@ describe('les arêtes du bâti', () => {
 
   it('la visite les reçoit, le natif les trace d’un trait léger', () => {
     const expl = readFileSync(join(__dirname, '../src/components/Exploration.tsx'), 'utf8');
-    expect(expl).toMatch(/aretes: maille\.aretes/);
+    expect(expl).toMatch(/aretes=\{maille\.aretes\}/);
     expect(swift).toMatch(/primitiveType: \.line/);
     expect(swift).toMatch(/m\.transparency = 0\.42/);
     const m = readFileSync(join(__dirname, '../modules/react-native-room-scan/ios/RoomScan.m'), 'utf8');

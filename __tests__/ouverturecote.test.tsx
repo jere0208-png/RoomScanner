@@ -159,7 +159,7 @@ describe('la feuille « Cotes de la fenêtre »', () => {
     });
     const ecrits = t.root.findAllByType(Text).map((n) => n.props.children);
     expect(ecrits).toContain('Changez les mesures si besoin.');
-    expect(ecrits).not.toContain('Ses cotes, au mètre, d’une face à l’autre.');
+    expect(ecrits).not.toContain('Ses mesures, au mètre, d’une face à l’autre.');
     let n = t.root.findAllByType(Text).find((x) => x.props.children === 'Garder ainsi')!;
     const styles: { flex?: number; flexDirection?: string }[] = [];
     while (n.parent && styles.length < 2) {
@@ -188,7 +188,7 @@ describe('la feuille « Cotes de la fenêtre »', () => {
     act(() => parLabel(t, 'Centrer sur le mur').props.onPress());
     // Nu à nu : 4 − 0,10 − 0,07 = 3,83 ; (3,83 − 0,80) / 2 = 1,515.
     expect(champ(t, 'champ-position').props.value).toBe('151,5');
-    act(() => parLabel(t, 'Appliquer les cotes').props.onPress());
+    act(() => parLabel(t, 'Appliquer les mesures').props.onPress());
     act(() => {
       jest.advanceTimersByTime(600);
     });

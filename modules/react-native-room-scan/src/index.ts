@@ -28,6 +28,12 @@ export interface SurfaceTexture {
   cols: number;
   rows: number;
   texels: string[];
+  /**
+   * Ce que vaut chaque case d'un mur, dans l'ordre de `texels` : 0 jamais vue
+   * (sa teinte est celle du mur entier), 1 le mur, 2 dans une baie, 3 devant le
+   * mur (un rideau). Absent des relevés d'avant.
+   */
+  cases?: number[];
 }
 
 /**
@@ -711,8 +717,6 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
         texturees?: number[];
         /* La clé par laquelle `poserCameraDeVisite` retrouve la vue. */
         cle?: string;
-        /** Préparée derrière le plan, pour `RoomScanVisitePorte`. */
-        enReserve?: boolean;
         /*
           LA PREMIÈRE IMAGE RENDUE avec le bâti posé : l'écran retire alors
           sa silhouette d'attente (voir `Iso3DView`). Un binaire antérieur ne
@@ -721,14 +725,6 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
         onPremiereImage?: () => void;
       }
     >('RoomScanVisite')
-  : undefined;
-
-/**
- * L'écran de la visite, qui emprunte la vue `cle` préparée derrière le plan
- * (`enReserve`) et la rend en se démontant. `undefined` sur un binaire d'avant.
- */
-export const RoomScanVisitePorte = UIManager.getViewManagerConfig?.('RoomScanVisitePorte')
-  ? requireNativeComponent<ViewProps & { cle: string; onPremiereImage?: () => void }>('RoomScanVisitePorte')
   : undefined;
 
 /**

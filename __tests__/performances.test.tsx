@@ -262,7 +262,7 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
     const texture = natif('RoomScanTexture.swift');
     expect(texture).toContain('withUnsafeTemporaryAllocation(of: SIMD3<Float>.self, capacity: 9)');
     // Le sol garde son lot en place (un seul accès), renouvelé comme celui des murs.
-    expect(texture).toContain('Self.garder(c, dans: &floorTiles[key, default: []])');
+    expect(texture).toContain('Self.garder(SIMD3<Float>(c.x, c.y, c.z), dans: &floorTiles[key, default: []])');
     const mur = natif('RoomScanPhotoMur.swift');
     expect(mur).toContain('.priorityRequestLow: true');
     expect(natif('RoomScanCopie.swift')).toContain('contexte.jpegRepresentation(');
@@ -317,7 +317,7 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
       expect(visite).toContain(`set { if Self.recevoir(newValue, dans: &${f}) { rebatir(.${g}) } }`);
     }
     // Le voile change une matière, il ne rebâtit rien.
-    expect(visite).toMatch(/didSet \{ if voile != oldValue \{ quandLibre\("[^"]+"\) \{ \[weak self\] in self\?\.appliquerVoile\(\) \} \} \}/);
+    expect(visite).toContain('didSet { if voile != oldValue { appliquerVoile() } }');
     // Une seule matière pour tous les liserés.
     expect(visite).toContain('private lazy var matiereContour: SCNMaterial');
     expect(visite).not.toContain('materiauxContour');

@@ -69,17 +69,17 @@ retoucher('src/screens/ResultScreen.tsx', '  const [ficheOuverte, setFicheOuvert
 retoucher('src/components/Exploration.tsx', "  const voileEntree = useRef(new Animated.Value(1)).current;\n",
           "  const voileEntree = useRef(new Animated.Value(1)).current;\n  require('../atelier').useAtelier({ voile: voileLeve ? 'leve' : 'pose' });\n")
 
-for f, nom, etoile in [
-    ('src/geometry/scene3d.ts', 'buildScene', ''),
-    ('src/geometry/maquette3d.ts', 'maquetteParEtapes', '*'),
-    ('src/geometry/visite3d.ts', 'visiteParEtapes', '*'),
-    ('src/geometry/modeles3d.ts', 'meublesParEtapes', '*'),
-    ('src/geometry/flaques.ts', 'affinerSousLesLampes', ''),
+for f, nom in [
+    ('src/geometry/scene3d.ts', 'buildScene'),
+    ('src/geometry/maquette3d.ts', 'maillageDeLaMaquette'),
+    ('src/geometry/visite3d.ts', 'maillageDeLaVisite'),
+    ('src/geometry/modeles3d.ts', 'maillageDesMeubles'),
+    ('src/geometry/flaques.ts', 'affinerSousLesLampes'),
 ]:
     texte = lire(f)
-    texte, n = re.subn(rf'\nexport function{re.escape(etoile)} {nom}\b', f'\nfunction{etoile} {nom}Nu', texte)
+    texte, n = re.subn(rf'\nexport function {nom}\b', f'\nfunction {nom}Nu', texte)
     assert n == 1, f'{f} : {nom}'
     texte = re.sub(rf'(?<![\w.]){nom}(?=\()', f'{nom}Nu', texte)
-    texte += f"\nexport const {nom}: typeof {nom}Nu = require('../atelier').chrono{'Etapes' if etoile else ''}('{nom}', {nom}Nu);\n"
+    texte += f"\nexport const {nom}: typeof {nom}Nu = require('../atelier').chrono('{nom}', {nom}Nu);\n"
     ecrire(f, texte)
 print('atelier en place')

@@ -28,7 +28,7 @@
 import type { Face3D, P3 } from './scene3d';
 import {
   MATIERE,
-  aretesParEtapes,
+  aretesDuBati,
   composantes,
   contourCousu,
   normaleDuContour,
@@ -37,7 +37,6 @@ import {
   triangulerContour,
 } from './visite3d';
 import { Habilleur } from './habillage';
-import { dunTrait, type ParEtapes } from './parEtapes';
 
 export interface MaillageDeMaquette {
   /** Faces sans orientation connue : dessinées des deux côtés. */
@@ -91,14 +90,6 @@ export function maillageDeLaMaquette(
   faces: Face3D[],
   o: { sansMeubles?: boolean } = {},
 ): MaillageDeMaquette {
-  return dunTrait(maquetteParEtapes(faces, o));
-}
-
-/** Le même maillage, qui peut rendre la main au doigt (voir `parEtapes`). */
-export function* maquetteParEtapes(
-  faces: Face3D[],
-  o: { sansMeubles?: boolean } = {},
-): ParEtapes<MaillageDeMaquette> {
   const out: MaillageDeMaquette = {
     maillage: [],
     orientes: [],
@@ -112,11 +103,11 @@ export function* maquetteParEtapes(
   const habilleur = new Habilleur();
   // Les faces du bâti et leur normale tournée, pour les arêtes (comme `maillageDeLaVisite`).
   const polys: { pts: P3[]; n: P3 }[] = [];
-  const ajouter = (face: Face3D) => {
-    if (face.pts.length < 3 || !face.fill || face.ombre || face.isCeiling) return;
+  for (const face of faces) {
+    if (face.pts.length < 3 || !face.fill || face.ombre || face.isCeiling) continue;
     // Les meubles et l'appareillage en caisses restent au canevas : la carte
     // graphique a les vrais.
-    if (o.sansMeubles && (face.meuble || (face.appareil && !face.sansModele) || face.enVolume)) return;
+    if (o.sansMeubles && (face.meuble || (face.appareil && !face.sansModele) || face.enVolume)) continue;
     /*
       LA VRAIE IMAGE, SAUF SUR L'ÉCORCHÉ : une face qui se voile pour laisser
       voir la pièce ne doit pas boucher la vue d'une photo opaque.
@@ -124,10 +115,10 @@ export function* maquetteParEtapes(
     if (face.habillage?.length && !(face.cutaway && face.normal)) {
       const voulue = face.isFloor ? { x: 0, y: 1, z: 0 } : face.normal ?? null;
       habilleur.ajouter(face.habillage, triangulerContour, orienterVers(voulue));
-      return;
+      continue;
     }
     const { pts, tris, oriente, voulue } = triangles(face);
-    if (tris.length === 0) return;
+    if (tris.length === 0) continue;
     if (!face.meuble && !face.appareil && !face.plinthe) {
       const n = normaleDuContour(face.pts);
       const tournee = voulue && n.x * voulue.x + n.y * voulue.y + n.z * voulue.z < 0 ? { x: -n.x, y: -n.y, z: -n.z } : n;
@@ -144,21 +135,17 @@ export function* maquetteParEtapes(
         tris.length,
       );
       for (const t of tris) for (const i of t) out.sols.push(face.pts[i].x, face.pts[i].y, face.pts[i].z);
-      return;
+      continue;
     }
     const cible = face.sansModele ? out.legers : face.cutaway && face.normal ? out.ecorche : oriente ? out.orientes : out.maillage;
     for (const t of tris) {
       for (const i of t) cible.push(pts[i].x, pts[i].y, pts[i].z);
       cible.push(r, g, b);
     }
-  };
-  for (let i = 0; i < faces.length; i++) {
-    if (i % 32 === 0) yield;
-    ajouter(faces[i]);
   }
   out.textures = habilleur.textures;
   out.texturees = habilleur.texturees;
-  out.aretes = yield* aretesParEtapes(polys);
+  out.aretes = aretesDuBati(polys);
   return out;
 }
 

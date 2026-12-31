@@ -542,7 +542,7 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
     expect(rb).toContain('weak var vue = self');
     expect(rb).toContain('let s = sale.union(enChantier)');
     // La partie qui s'exécute sur la file ne nomme jamais la vue.
-    const fond = rb.slice(rb.indexOf('RoomScanVisite.chantier.async('));
+    const fond = rb.slice(rb.indexOf('RoomScanVisite.chantier.async {'));
     expect(fond).not.toMatch(/\bself\b|\bSelf\b/);
     expect(fond).toContain('guard compteur.estToujours(commande.numero) else { return }');
     expect(fond).toContain('vue?.accrocher(ouvrage, numero: commande.numero)');
@@ -566,7 +566,7 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
   });
 
   it('l’accrochage, sur le fil principal, jette ce qui est dépassé et annonce la première image', () => {
-    const a = corps('private func accrocherIci(');
+    const a = corps('private func accrocher(');
     expect(a).toContain('guard let o = ouvrage, numero.estToujours(n) else { return }');
     expect(a).toContain('enChantier = []');
     // La clarté du mode est posée à l'accrochage, et l'écorché revoilé.
@@ -575,7 +575,7 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
     expect(a).toContain('[matiereContour]');
     const guet = a.indexOf('if !premiereAnnoncee && !gBati.childNodes.isEmpty {');
     expect(guet).toBeGreaterThan(a.indexOf('gBati.addChildNode'));
-    expect(a.indexOf('guetter(2)')).toBeGreaterThan(guet);
+    expect(a.indexOf('imagesAGuetter = 2')).toBeGreaterThan(guet);
     // Le compteur est protégé : la file le lit pendant que le fil principal l'avance.
     const n = corps('private final class Numero');
     expect((n.match(/verrou\.lock\(\)/g) ?? []).length).toBe(2);

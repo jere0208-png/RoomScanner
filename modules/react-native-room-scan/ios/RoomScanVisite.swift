@@ -778,7 +778,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   override func layoutSubviews() {
     super.layoutSubviews()
-    // Prêtée à l'écran de la visite : c'est lui qui lui donne sa taille.
+    // À l'abri, elle garde sa taille.
     guard vue.superview === self else { return }
     let change = vue.frame.size != bounds.size
     vue.frame = bounds
@@ -788,7 +788,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   override func didMoveToWindow() {
     super.didMoveToWindow()
     journal.noter(window == nil ? "hors fenetre" : "en fenetre")
-    if window == nil, let porte = porte { emmenager(porte) }
     if window != nil { reveiller() }
   }
 
@@ -820,13 +819,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private func sortirDeLAbri() {
     guard let a = abri else { return }
     abri = nil
-    if let porte = porte, porte.window != nil {
-      emmenager(porte)
-    } else {
-      if window == nil { vue.isPlaying = false }
-      addSubview(vue)
-      vue.frame = bounds
-    }
+    if window == nil { vue.isPlaying = false }
+    addSubview(vue)
+    vue.frame = bounds
     a.removeFromSuperview()
     Self.alAbri.removeAll { $0 === self }
   }
@@ -909,14 +904,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     if let n = arrivee { DispatchQueue.main.async { [weak self] in self?.finirLaCourse(n) } }
     guard compte else { return }
     DispatchQueue.main.async { [weak self] in
-      guard let self = self else { return }
+      guard let self = self, !self.premiereAnnoncee else { return }
       guard reste == 0 else {
         self.reveiller(0.2)
-        return
-      }
-      guard !self.premiereAnnoncee else {
-        // La visite est à l'écran, à la place où l'on entre.
-        self.porte?.montrer()
         return
       }
       self.premiereAnnoncee = true
@@ -924,14 +914,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       self.journal.noter("prete \(self.cle)")
       self.onPremiereImage?([:])
     }
-  }
-
-  /// Dire quand `n` images neuves, commencées à partir d'ici, auront été dessinées.
-  private func guetter(_ n: Int) {
-    verrouDeCourse.lock()
-    imagesAGuetter = n
-    imageCommencee = false
-    verrouDeCourse.unlock()
   }
 
   /*
@@ -965,85 +947,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     enAttente = []
     for e in suite { e.faire() }
     sortirDeLAbri()
-    guard enReserve else { return }
-    // Fini de regarder la maison de loin : l'œil prend sa place.
-    placerOeilIci()
-    if let porte = porte { emmenager(porte) }
-  }
-
-  /*
-    LA VISITE SE PRÉPARE DERRIÈRE LE PLAN — demande du patron (31/12/2026) : « que
-    tout soit préchargé et fluide ». Une vue en réserve, toute petite et invisible,
-    reçoit le logement, cuit son jour et dessine deux images de la maison ENTIÈRE,
-    vue de loin : chaque matière et chaque meuble passent ainsi par la carte
-    graphique avant qu'on entre. À l'appui, l'écran de la visite emprunte cette vue
-    telle quelle (`RoomScanVisitePorte`) : rien ne repasse par le JavaScript.
-  */
-  @objc var enReserve = false
-  private weak var porte: RoomScanVisitePorte?
-  /// Le centre et le rayon du logement, pour le voir en entier.
-  private var boite: (centre: SCNVector3, rayon: Float)?
-
-  func preter(_ a: RoomScanVisitePorte) {
-    porte = a
-    // On l'attend désormais : ce qui se cuisait doucement passe devant.
-    if phase == .vide { Self.chantier.async(qos: .userInitiated, flags: .enforceQoS) {} }
-    emmenager(a)
-  }
-
-  func reprendre(_ de: RoomScanVisitePorte) {
-    guard porte === de else { return }
-    porte = nil
-    guard vue.superview === de else { return }
-    addSubview(vue)
-    vue.frame = bounds
-  }
-
-  private func emmenager(_ a: RoomScanVisitePorte) {
-    // À l'abri, elle viendra d'elle-même, prête (voir `sortirDeLAbri`).
-    guard porte === a, abri == nil, vue.superview !== a else { return }
-    a.insertSubview(vue, at: 0)
-    vue.frame = a.bounds
-    // Une préparation remise à plus tard, l'iPhone étant trop chaud : cette fois on l'attend.
-    if !sale.isEmpty { rebatir([]) }
-    if premiereAnnoncee { guetter(2) }
-    reveiller()
-  }
-
-  /// L'iPhone est déjà très chaud : ce que personne n'attend encore patiente.
-  private var tropChaudPourPreparer: Bool {
-    guard enReserve, porte == nil else { return false }
-    let etat = ProcessInfo.processInfo.thermalState
-    return etat == .serious || etat == .critical
-  }
-
-  private static func boiteDe(_ v: [Float]) -> (centre: SCNVector3, rayon: Float)? {
-    guard v.count >= 12 else { return nil }
-    var bas = [v[0], v[1], v[2]]
-    var haut = bas
-    for t in stride(from: 0, to: v.count - 11, by: 12) {
-      for k in 0..<9 {
-        let x = v[t + k]
-        if x < bas[k % 3] { bas[k % 3] = x }
-        if x > haut[k % 3] { haut[k % 3] = x }
-      }
-    }
-    let d = [haut[0] - bas[0], haut[1] - bas[1], haut[2] - bas[2]]
-    let rayon = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / 2
-    guard rayon.isFinite else { return nil }
-    return (SCNVector3(x: (bas[0] + haut[0]) / 2, y: (bas[1] + haut[1]) / 2, z: (bas[2] + haut[2]) / 2), max(1, rayon))
-  }
-
-  private func reculerPourToutVoir(_ b: (centre: SCNVector3, rayon: Float)) {
-    let d = b.rayon * 1.5
-    SCNTransaction.begin()
-    SCNTransaction.animationDuration = 0
-    SCNTransaction.disableActions = true
-    oeil.position = SCNVector3(x: b.centre.x + d, y: b.centre.y + d, z: b.centre.z + d)
-    oeil.look(at: b.centre, up: SCNVector3(x: 0, y: 1, z: 0), localFront: SCNVector3(x: 0, y: 0, z: -1))
-    oeil.camera?.fieldOfView = 60
-    oeil.camera?.zFar = Double(b.rayon * 5)
-    SCNTransaction.commit()
   }
 
   // ------------------------------------------------------------ couleurs
@@ -1086,10 +989,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     oeil.camera?.usesOrthographicProjection = false
     regleLeMode(maquette: false)
     regleLeContour(0.003)
-    if enReserve, !premiereAnnoncee, porte == nil, let b = boite {
-      reculerPourToutVoir(b)
-      return
-    }
     guard camera.count >= 6 else { return }
     let x = camera[0].floatValue
     let y = camera[1].floatValue
@@ -1114,7 +1013,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       up: SCNVector3(x: 0, y: 1, z: 0),
       localFront: SCNVector3(x: 0, y: 0, z: -1))
     oeil.camera?.fieldOfView = CGFloat(ouverture)
-    if enReserve { oeil.camera?.zFar = 120 }
     SCNTransaction.commit()
   }
 
@@ -1417,10 +1315,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     DispatchQueue.main.async { [weak self] in
       guard let self = self else { return }
       self.rebatirPrevu = false
-      if self.tropChaudPourPreparer {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.rebatir([]) }
-        return
-      }
       self.rebatirMaintenant()
     }
   }
@@ -1506,7 +1400,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let choix: Rendu
     /// Encore à plat sous le plan : personne ne la regarde, l'ombre peinte vient avec le reste.
     let endormie: Bool
-    let enReserve: Bool
   }
 
   /// Les nœuds qui attendent une matière partagée, posée à l'accrochage.
@@ -1528,7 +1421,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     var images: [SCNNode]?
     var meubles: [SCNNode]?
     var dehors: UIImage?
-    var boite: (centre: SCNVector3, rayon: Float)?
   }
 
   private func rebatirMaintenant() {
@@ -1546,13 +1438,12 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
       sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, foyers: fFoyers, jardin: jardin,
       textures: textures.map { $0 as String },
-      choix: choix, endormie: levee.floatValue < 0.01, enReserve: enReserve)
+      choix: choix, endormie: levee.floatValue < 0.01)
     journal.noter("commandee \(cle)")
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
     weak var vue = self
     // Le type nommé en toutes lettres : rien, dans ce qui part, ne renvoie à la vue.
-    // Préparé d'avance, le jour se cuit à petite priorité : le doigt garde les cœurs rapides.
-    RoomScanVisite.chantier.async(qos: commande.enReserve ? .utility : .userInitiated, flags: .enforceQoS) {
+    RoomScanVisite.chantier.async {
       // Déjà remplacée avant d'avoir commencé : rien à bâtir.
       guard compteur.estToujours(commande.numero) else { return }
       var ouvrage = RoomScanVisite.construire(commande, numero: compteur)
@@ -1577,7 +1468,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     defer { SCNTransaction.commit() }
     var o = Ouvrage()
     var cuit: JourCuit?
-    if c.enReserve, c.sale.contains(.bati) { o.boite = boiteDe(c.maillage) }
     if !c.baies.isEmpty, c.sale.contains(.bati) {
       cuit = cuireLeJour(
         maillage: c.maillage, sols: c.sols, meubles: c.meubles, baies: c.baies, foyers: c.foyers,
@@ -1698,9 +1588,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       }
     }
     placerLesJours()
-    if let b = o.boite { boite = b }
     if phase == .vide {
-      if enReserve { placerOeilIci() }
       let vide = gBati.childNodes.isEmpty
       if !vide { mettreALAbri() }
       /*
@@ -1715,8 +1603,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       phase = vide ? .libre : .prepare
     }
     if !premiereAnnoncee && !gBati.childNodes.isEmpty {
+      verrouDeCourse.lock()
+      imagesAGuetter = 2
       // Celle qui est en route a commencé sans la maison.
-      guetter(2)
+      imageCommencee = false
+      verrouDeCourse.unlock()
     }
     reveiller()
   }
@@ -2253,10 +2144,16 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       // Le tissu reste sans trame : c'est la lumière, et ses plis, qui font la matière.
       break
     case 3:
-      m.transparency = 0.3
-      m.transparencyMode = .dualLayer
+      /*
+        ON VOIT À TRAVERS — vu sur l'iPhone simulé : une paroi de douche était un
+        panneau bleu, une suspension en verre fumé une poire brune. La transparence
+        de SceneKit ne passait pas ; celle du vitrage, écrite à la main, passe.
+      */
+      m.lightingModel = .constant
+      m.blendMode = .alpha
       m.isDoubleSided = true
       m.writesToDepthBuffer = false
+      m.shaderModifiers = [.fragment: Self.nuanceurVerreTeinte]
     case 4:
       m.isDoubleSided = true
     case 7:
@@ -2466,6 +2363,23 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     float3 reflet = float3(0.95, 0.96, 0.97);
     float a = 0.10 + 0.50 * f;
     _output.color = float4(mix(verre, reflet, float3(f)) * a, a);
+    """
+
+  /// Le verre d'un meuble, dans sa teinte : un verre clair se devine, un verre fumé
+  /// assombrit ; son bord, vu de biais, renvoie le jour, et une lueur lui donne sa rondeur.
+  static let nuanceurVerreTeinte = """
+    #pragma transparent
+    #pragma body
+    float3 n = normalize(_surface.normal);
+    float3 v = normalize(-_surface.position);
+    n = dot(n, v) < 0.0 ? -n : n;
+    float f = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
+    float3 teinte = _surface.diffuse.rgb;
+    float clair = smoothstep(0.02, 0.6, dot(teinte, float3(0.30, 0.60, 0.10)));
+    float lueur = pow(clamp(dot(n, normalize(float3(-0.35, 0.62, 0.70))), 0.0, 1.0), 90.0) * 0.45;
+    float a = clamp(mix(0.32, 0.08, clair) + 0.45 * f + lueur, 0.0, 1.0);
+    float3 c = mix(teinte, float3(0.93, 0.94, 0.95), clamp(0.6 * f + 1.6 * lueur, 0.0, 1.0));
+    _output.color = float4(c * a, a);
     """
 
   /**
@@ -3121,54 +3035,6 @@ final class RoomScanVisiteRegie: NSObject {
 final class RoomScanVisiteManager: RCTViewManager {
   override static func requiresMainQueueSetup() -> Bool { true }
   override func view() -> UIView! { RoomScanVisite() }
-}
-
-/**
- * LA PORTE DE LA VISITE — l'écran de la visite, qui emprunte la vue préparée
- * derrière le plan (voir `RoomScanVisite.enReserve`) et la rend en partant.
- */
-final class RoomScanVisitePorte: UIView {
-  @objc var onPremiereImage: RCTDirectEventBlock?
-  @objc var cle: String = "" {
-    didSet { if cle != oldValue { ouvrir() } }
-  }
-  private weak var pretee: RoomScanVisite?
-
-  override func didMoveToWindow() {
-    super.didMoveToWindow()
-    if window == nil {
-      pretee?.reprendre(self)
-      pretee = nil
-    } else {
-      ouvrir()
-    }
-  }
-
-  override func layoutSubviews() {
-    super.layoutSubviews()
-    for v in subviews where v.frame != bounds { v.frame = bounds }
-  }
-
-  private func ouvrir() {
-    guard window != nil, pretee == nil, let vue = RoomScanVisite.parCle(cle) else { return }
-    pretee = vue
-    vue.preter(self)
-  }
-
-  func montrer() {
-    JournalDuPassage.partage.noter("prete porte-\(cle)")
-    onPremiereImage?([:])
-  }
-}
-
-@objc(RoomScanVisitePorteManager)
-final class RoomScanVisitePorteManager: RCTViewManager {
-  override static func requiresMainQueueSetup() -> Bool { true }
-  override func view() -> UIView! {
-    let v = RoomScanVisitePorte()
-    v.isUserInteractionEnabled = false
-    return v
-  }
 }
 
 /**

@@ -39,7 +39,6 @@ import TestRenderer, { act } from 'react-test-renderer';
 import type { ObjectData } from 'react-native-room-scan';
 import { Presse } from '../src/components/Presse';
 import {
-  ATTENTE_QUI_SE_DIT,
   DUREE_NOM_DE_PIECE,
   Exploration,
   FONDU_PIECE_MONTEE,
@@ -168,9 +167,6 @@ describe('1. l’entrée en visite : un écran d’attente, puis un fondu', () =
   it('le voile du ciel et « Préparation de la visite… » tiennent jusqu’à la première image', () => {
     const t = ouvrir();
     expect(natif(t)).toBeDefined();
-    act(() => {
-      jest.advanceTimersByTime(ATTENTE_QUI_SE_DIT);
-    });
     expect(textes(t)).toContain('Préparation de la visite…');
     const voile = parTestID(t, 'voile-entree')[0];
     // De la couleur du ciel de la visite, celle du fond de la vue native.

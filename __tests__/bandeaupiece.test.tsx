@@ -98,7 +98,7 @@ describe('les gestes d’une piece', () => {
     const vus = boutons(monter());
     for (const geste of [
       'Renommer la pièce',
-      'Cotes de la pièce',
+      'Mesures de la pièce',
       'Hauteur sous plafond',
       'Dupliquer la pièce',
       'Fusionner avec une pièce voisine',
@@ -164,7 +164,7 @@ describe('ce qui ne peut pas aboutir ne s’affiche pas', () => {
 
   it('pas de cotes sur un contour qui n’est pas un rectangle', () => {
     expect(boutons(monter({ onCotes: undefined }))).not.toContain(
-      'Cotes de la pièce',
+      'Mesures de la pièce',
     );
   });
 });

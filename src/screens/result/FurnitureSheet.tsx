@@ -852,7 +852,7 @@ export function FurnitureSheet({
                 setMesure((m) => ({ ...m, ouvert: !m.ouvert, nom: nullePart && !m.ouvert ? quete.trim() : m.nom }));
               }}>
               <Text style={[surMesure.ouvrirTexte, { color: teinte.blue }]}>
-                {mesure.ouvert ? 'Fermer le meuble sur mesure' : '+ Meuble sur mesure, à vos cotes'}
+                {mesure.ouvert ? 'Fermer le meuble sur mesure' : '+ Meuble sur mesure, à vos dimensions'}
               </Text>
             </Presse>
             )}

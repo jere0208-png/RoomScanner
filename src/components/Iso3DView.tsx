@@ -30,13 +30,12 @@ import {
 import {
   cameraOrbite,
   grandissement,
-  maquetteParEtapes,
+  maillageDeLaMaquette,
   projeterParLaCamera,
   avanceDeLaCible,
   reculDeLOeil,
 } from '../geometry/maquette3d';
-import { meublesParEtapes } from '../geometry/modeles3d';
-import { useCalculDavance } from '../ui/calculDavance';
+import { maillageDesMeubles } from '../geometry/modeles3d';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
@@ -124,7 +123,8 @@ import {
   type FixtureKind,
 } from '../geometry/electrical';
 import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } from '../geometry/nfc15100';
-import { estLuminaire, type CeilingFixture } from '../geometry/ceiling';
+import { lesAppliques, lesLampes } from '../geometry/lampes';
+import { type CeilingFixture } from '../geometry/ceiling';
 import { enInclinant, type CadreDeLaMaquette } from '../ui/vueMaquette';
 import {
   PASSAGE,
@@ -501,10 +501,6 @@ interface Props {
    * Absent : d'aplomb.
    */
   passage?: PassageDeLaMaquette | null;
-  /** Préparée sous le plan, personne ne l'attend : elle se calcule par tranches, sans gêner le doigt. */
-  auRepos?: boolean;
-  /** Un doigt travaille : la préparation patiente. */
-  occupe?: () => boolean;
   /** Reçoit de quoi lancer le passage À L'APPUI : attendre un rendu coûtait un dixième de seconde. */
   commandes?: React.RefObject<CommandesDeLaMaquette | null>;
   /** L'opacité des cotes et des noms posés sur la maquette. Absente : pleine. */
@@ -633,8 +629,6 @@ export function Iso3DView({
   cutaway,
   onPrete,
   passage = null,
-  auRepos = false,
-  occupe,
   commandes,
   voileDesNoms,
   onCadre,
@@ -663,10 +657,18 @@ export function Iso3DView({
     n'y ont rien à faire (relevé du patron).
   */
   const modeElec = useModeElec() && !sansElectricite && !decor;
+  /*
+    LES LAMPES SE VOIENT POUR TOUT LE MONDE, ALLUMÉES — décision du patron : ce
+    qui éclaire, et rien d'autre (voir `geometry/lampes`). « Décorer » fait de
+    même, dans les deux modes : on y choisit ses lampes comme ses murs.
+  */
+  const lampesSeules = !essai && !modeElec && !sansElectricite;
   const showElecTags = modeElec && showElecTagsDemande;
-  const showCeiling = !!essai || (modeElec && showCeilingDemande);
+  const showCeiling = !!essai || lampesSeules || (modeElec && showCeilingDemande);
   const showVolumes = modeElec && showVolumesDemande;
   const essaiEnCours = !!essai;
+  /** La lumière se pose au sol : à l'essai, et là où les lampes sont allumées d'office. */
+  const lumiereAuSol = essaiEnCours || lampesSeules;
   const nuit = essaiEnCours || (modeElec && nuitDemandee);
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
   const tousLesMurs = useScanStore((s) => s.walls);
@@ -691,8 +693,8 @@ export function Iso3DView({
   const rail = useMemo(() => railDuReleve(reference.tableau) ?? RAIL_VIDE, [reference.tableau]);
   // Masqués, pas effacés : la scène reçoit des listes vides, le relevé
   // garde les siennes.
-  const toutLePlafond = essai ? essai.ceiling : modeElec ? toutLePlafondStocke : AUCUN_PLAFOND;
-  const toutLAppareillage = essai ? essai.fixtures : modeElec ? toutLAppareillageStocke : AUCUN_APPAREIL;
+  const toutLePlafond = essai ? essai.ceiling : modeElec ? toutLePlafondStocke : lampesSeules ? lesLampes(toutLePlafondStocke) : AUCUN_PLAFOND;
+  const toutLAppareillage = essai ? essai.fixtures : modeElec ? toutLAppareillageStocke : lampesSeules ? lesAppliques(toutLAppareillageStocke) : AUCUN_APPAREIL;
   /*
     UN SEUL ÉTAGE À LA FOIS — et en volume, l'enjeu est plus grave qu'en
     plan.
@@ -963,8 +965,11 @@ export function Iso3DView({
   );
   const allumees = useMemo<ReadonlySet<string>>(
     // Une bouche de VMC, un détecteur, un ventilateur ne s'allument pas.
-    () => (essai ? new Set([...essai.ceiling.filter((x) => estLuminaire(x.kind) && x.kind !== 'ventilateur'), ...essai.fixtures].map((x) => x.id)) : allumeesAuDoigt),
-    [essai, allumeesAuDoigt],
+    () => {
+      if (essai) return new Set([...lesLampes(essai.ceiling), ...essai.fixtures].map((x) => x.id));
+      return lampesSeules ? new Set([...toutLePlafond, ...toutLAppareillage].map((x) => x.id)) : allumeesAuDoigt;
+    },
+    [essai, lampesSeules, toutLePlafond, toutLAppareillage, allumeesAuDoigt],
   );
   /**
    * LA LEVÉE DU MODÈLE — de 0 (à plat) à 1 (d'aplomb).
@@ -1622,17 +1627,15 @@ export function Iso3DView({
     La première personne garde son chemin (l'exploration a le sien), et le
     rendu allégé des vignettes aussi : ni l'un ni l'autre ne tourne au doigt.
   */
-  const quand = !natif ? 'non' : auRepos ? 'repos' : 'maintenant';
-  const recetteDuBati = useMemo(
-    () => ({}),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [faces, focusWallId],
-  );
-  const maquette = useCalculDavance(
-    recetteDuBati,
-    () => maquetteParEtapes(faces.filter((f) => visibleAvecLeMur(f, focusWallId)), { sansMeubles: true }),
-    quand,
-    occupe,
+  const maquette = useMemo(
+    () =>
+      natif
+        ? maillageDeLaMaquette(
+            faces.filter((f) => visibleAvecLeMur(f, focusWallId)),
+            { sansMeubles: true },
+          )
+        : null,
+    [natif, faces, focusWallId],
   );
   /*
     LES VRAIS MEUBLES — relevé du patron : « des modèles réalistes aux
@@ -1648,30 +1651,24 @@ export function Iso3DView({
     leurs cotes (`appareils3d`), dans le même flux que les meubles. Un mur
     isolé ne garde que ses appareils, comme il ne garde que ses caisses.
   */
-  const recetteDesMeubles = useMemo(
-    () => ({}),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [scene, focusWallId, rail],
-  );
-  const meublesNatifs = useCalculDavance(
-    recetteDesMeubles,
+  const meublesNatifs = useMemo(
     () =>
-      meublesParEtapes(
-        // Un mur isolé ne garde que ses portes : pas de vantail en l'air.
-        (scene.meubles ?? []).filter((m) => !focusWallId || !m.murId || m.murId === focusWallId),
-        [
-          ...groupesDesAppareils(
-            habillerLesTableaux(
-              (scene.appareils ?? []).filter((a) => !focusWallId || !a.wallId || a.wallId === focusWallId),
-              rail,
-            ),
-          ),
-          ...(focusWallId ? [] : scene.ouvrages ?? []),
-        ],
-      ),
-    // Les murs d'abord, les meubles ensuite : deux calculs entremêlés se rendraient la main l'un à l'autre.
-    quand === 'repos' && !maquette ? 'non' : quand,
-    occupe,
+      natif
+        ? maillageDesMeubles(
+            // Un mur isolé ne garde que ses portes : pas de vantail en l'air.
+            (scene.meubles ?? []).filter((m) => !focusWallId || !m.murId || m.murId === focusWallId),
+            [
+              ...groupesDesAppareils(
+                habillerLesTableaux(
+                  (scene.appareils ?? []).filter((a) => !focusWallId || !a.wallId || a.wallId === focusWallId),
+                  rail,
+                ),
+              ),
+              ...(focusWallId ? [] : scene.ouvrages ?? []),
+            ],
+          )
+        : null,
+    [natif, scene, focusWallId, rail],
   );
 
   /*
@@ -1690,8 +1687,7 @@ export function Iso3DView({
   const cleMaquette = useRef(
     `maquette-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
   ).current;
-  // Murs et meubles partent ensemble : une seule construction, une seule préparation.
-  const vueNativeMontee = natif && !!maquette && !!meublesNatifs && !!RoomScanVisite;
+  const vueNativeMontee = natif && !!maquette && !!RoomScanVisite;
   /*
     LA MAQUETTE S'ANNONCE — pour qu'on puisse la poser chez soi, en réalité
     augmentée, telle qu'elle est à l'écran (voir `ui/realiteAugmentee`).
@@ -2593,7 +2589,7 @@ export function Iso3DView({
         // Face qui tourne le dos à la caméra : l'appareil est derrière le mur.
         // À l'essai, ce mur-là est ouvert : sa lampe se voit, sa lumière aussi.
         const deDos = face.nx * st * sp + face.nz * ct * sp <= 0;
-        if (deDos && !essaiEnCours) continue;
+        if (deDos && !essaiEnCours && !decor) continue;
         const cx =
           lot.reduce((t, f) => t + faceX(face, f.along), 0) / lot.length;
         const hauteur = lot.reduce((t, f) => t + f.height, 0) / lot.length;
@@ -2977,14 +2973,19 @@ export function Iso3DView({
           CE QU'ELLE ÉCLAIRE, à l'essai : une flaque dorée au sol, ou sur la table
           juste dessous. Sans elle, on voyait des ampoules et pas de lumière.
         */
-        flaque: essaiEnCours && eclat
+        flaque: lumiereAuSol && eclat
           ? (() => {
               const bas = contexteDuPoint(cl.roomId, haut, rooms, cl.at, objects).surMeuble ? 0.76 : 0.02;
               const r = Math.max(0.55, Math.min(1.5, (source - bas) * Math.tan(eclat.demi ?? 0.62)));
               return { ...flaqueALEcran(project, { x: cl.at.x, y: bas, z: cl.at.z }, r), roomId: cl.roomId };
             })()
           : undefined,
-        faisceau: eclat?.demi ? traceDuFaisceau(project, { x: cl.at.x, y: source, z: cl.at.z }, eclat.demi, Math.min(1.2, source * 0.6)) : undefined,
+        /*
+          TOUT LE LOGEMENT À L'ÉCRAN, PAS DE FAISCEAU : dessiné par-dessus la
+          maquette, il traversait les murs et débordait dehors. La flaque au
+          sol, elle, s'arrête aux murs, et suffit.
+        */
+        faisceau: eclat?.demi && !(lampesSeules && !focusRoomId) ? traceDuFaisceau(project, { x: cl.at.x, y: source, z: cl.at.z }, eclat.demi, Math.min(1.2, source * 0.6)) : undefined,
       });
     }
     /*
@@ -3061,7 +3062,7 @@ export function Iso3DView({
       posAppareils,
       posLampes,
       // Le sol des pièces à l'écran : une flaque n'en sort pas.
-      sols: essaiEnCours
+      sols: lumiereAuSol
         ? scene.rooms.filter((r) => r.surface).map((r) => ({
             roomId: r.roomId,
             d: `${r.surface!.pts.map((p, k) => { const q = project({ x: p.x, y: 0, z: p.z }); return `${k ? 'L' : 'M'}${q.sx.toFixed(1)} ${q.sy.toFixed(1)}`; }).join(' ')} Z`,
@@ -3109,6 +3110,10 @@ export function Iso3DView({
     departDe,
     natif,
     tableauTouchable,
+    lumiereAuSol,
+    lampesSeules,
+    focusRoomId,
+    decor,
   ]);
 
   /**
@@ -3266,7 +3271,7 @@ export function Iso3DView({
             géométrie, elle — trois cents formes recalculées à chaque image
             —, passe au canevas natif : une seule vue, un seul dessin.
           */}
-          {vueNativeMontee && maquette && RoomScanVisite ? (
+          {natif && maquette && RoomScanVisite ? (
             <RoomScanVisite
               testID="maquette-native"
               style={{ width: layout.w, height: layout.h }}
@@ -3290,7 +3295,7 @@ export function Iso3DView({
               {...({ onPremiereImage: surPremiereImage } as object)}
             />
           ) : (
-            !natif && !!RoomScanCanvas && (
+            !!RoomScanCanvas && (
               <RoomScanCanvas
                 style={{ width: layout.w, height: layout.h }}
                 formes={rendered.canevas.formes}
@@ -3442,7 +3447,7 @@ export function Iso3DView({
                 />
               ))}
             {/* LES FLAQUES, SOUS LES HALOS : un dégradé qui meurt au bord, tenu dans le sol de la pièce. */}
-            {essaiEnCours && rendered.sols.map((p) => (
+            {rendered.sols.map((p) => (
               <G key={`sol-${p.roomId}`}>
                 <Defs>
                   <ClipPath id={`sol-${p.roomId}`}><Path d={p.d} /></ClipPath>
