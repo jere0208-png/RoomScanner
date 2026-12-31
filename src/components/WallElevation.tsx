@@ -1991,6 +1991,14 @@ export function WallElevation({
                 // deux traits : on écrit alors la cote au-dessus, et on
                 // garde les traits pour dire où elle s'applique.
                 const large = larg * scale > 40;
+                /*
+                  « TROP HAUT » PASSE AVANT ELLES — vu au banc, un tableau à
+                  1,75 m : l'alerte s'écrivait sur ces cotes, illisibles toutes
+                  les deux. Elles reviennent dès que la hauteur est bonne.
+                */
+                const teteTenue = selected ? py(selected.height + SPECS[selected.kind].h / 2) : 0;
+                const sousLAlerte = !!hauteurKO && teteTenue > 34 && teteTenue - 30 < yc + 7 && teteTenue - 12 > yc - 20;
+                if (sousLAlerte) return null;
                 return (
                   <G key={`ret${i}`}>
                     {larg >= 0.06 && (
