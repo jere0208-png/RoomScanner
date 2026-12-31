@@ -139,6 +139,7 @@ function usageDuCircuit(c: Circuit): string | undefined {
     case 'specialise':
       return 'Circuit spécialisé';
     case 'sortie':
+      if (c.label === 'VMC') return 'VMC';
       return /volets/i.test(c.label) ? 'Volets roulants' : /^chauffage/i.test(c.label) ? 'Chauffage' : 'Sortie de câble';
     default:
       return undefined;

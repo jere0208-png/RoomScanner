@@ -9,7 +9,7 @@ import { roomParts, type WallSeg } from '../src/geometry/floorplan';
 import { constatsDuLogement, listeDuLogement } from '../src/geometry/listedulogement';
 import { corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
 import { planRoutes } from '../src/geometry/elecplan';
-import { circuitsDuLogement } from '../src/geometry/tableauFini';
+import { circuitsDuLogement, tableauDepuisLePlan } from '../src/geometry/tableauFini';
 import { fixturePlacement, planCircuits, planDifferentials, rj45DuLogement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
 import { contourDuVolume, volumeAt, volumeVerdict, wetZones } from '../src/geometry/volumes';
 
@@ -301,5 +301,23 @@ describe('7. deux circuits d’éclairage dès deux pièces principales', () => 
     const gaines = planRoutes(MURS, entrees, parts, p.fixtures, fixturePlacement(p.fixtures, MURS, entrees), p.ceiling)!;
     expect(reperes(circuitsDuLogement(MURS, p.rooms, p.fixtures, p.ceiling))).toEqual(reperes(liste.circuits));
     expect([...gaines.metre.keys()].sort()).toEqual(liste.circuits.map((c) => c.id).sort());
+  });
+});
+
+describe('8. la VMC a son circuit, un seul pour le logement', () => {
+  const vmc = (ceiling: CeilingFixture[]) => circuits([app('rj45', 'n1', 1, 0.25)], ceiling);
+
+  it('deux bouches : un circuit dédié en 1,5 mm² sous 2 A, sans décaler les autres repères', () => {
+    const c = vmc([haut('vmc', 'r1', 1, 1), haut('vmc', 'r2', 6, 1)]);
+    expect(c.map((x) => [x.id, x.label, x.section, x.breaker])).toEqual([
+      ['c1', 'Courants faibles', null, null],
+      ['c2', 'VMC', 1.5, 2],
+    ]);
+    // Le tableau dessiné le porte sous son nom.
+    expect(tableauDepuisLePlan(c, planDifferentials(c, 60)).departs.map((d) => d.usage)).toContain('VMC');
+  });
+
+  it('sans bouche, aucun circuit de plus', () => {
+    expect(vmc([haut('dcl', 'r1', 1, 1)]).some((x) => x.label === 'VMC')).toBe(false);
   });
 });

@@ -2169,7 +2169,8 @@ export function nombreDePrincipales(rooms: { name?: string | null; kind?: RoomKi
  * - les sorties de câble sans nom par paquets de huit : 2,5 mm², 20 A, à
  *   revoir selon la puissance réellement raccordée ;
  * - les courants faibles ne sont pas protégés par un disjoncteur : ils
- *   rejoignent le coffret de communication.
+ *   rejoignent le coffret de communication ;
+ * - la VMC, dès une bouche : 1,5 mm², 2 A, un circuit pour le logement.
  */
 export function planCircuits(
   fixtures: Fixture[],
@@ -2634,6 +2635,27 @@ export function planCircuits(
       rooms: roomsOf(vdi),
       fixtureIds: vdi.map((f) => f.id),
       note: 'Raccordés au coffret de communication, sans disjoncteur.',
+    });
+  }
+
+  /*
+    LA VMC A SON CIRCUIT, UN SEUL POUR LE LOGEMENT, quel que soit le nombre de
+    bouches : posées, elles ne donnaient aucun départ au tableau. Le caisson
+    n'est pas relevé (combles, faux plafond) : pas de gaine tracée jusqu'à une
+    bouche, qui n'est pas électrique. Ajoutée EN DERNIER, elle ne décale aucun
+    repère d'un plan déjà imprimé.
+  */
+  const bouches = ceiling.filter((c) => c.kind === 'vmc');
+  if (bouches.length > 0) {
+    add({
+      label: 'VMC',
+      nature: 'sortie',
+      points: 1,
+      section: 1.5,
+      breaker: 2,
+      rooms: [...new Set(bouches.map((c) => suffixe.get(c.roomId) ?? nomDeLaPiece?.(c.roomId) ?? '').filter(Boolean))],
+      fixtureIds: [],
+      note: 'Circuit dédié au caisson, à placer : son câble n’est pas compté. Sans objet si la VMC est collective.',
     });
   }
   return out;
