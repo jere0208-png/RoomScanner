@@ -56,11 +56,11 @@ afterEach(() => {
 });
 
 /** Le mur nord, toujours vide : ce qui est posé l'est sur le mur d'en face. */
-function montrer(plan: { nom?: string; fixtures?: Fixture[]; ceiling?: unknown[] } = {}, zone = { width: 390, height: 380 }) {
+function montrer(plan: { nom?: string; fixtures?: Fixture[]; ceiling?: unknown[]; large?: number } = {}, zone = { width: 390, height: 380 }) {
   act(() => {
     useScanStore.getState().reset();
     useScanStore.setState({
-      walls: W,
+      walls: W.map((w) => ({ ...w, a: { ...w.a, x: Math.min(w.a.x, plan.large ?? 5) }, b: { ...w.b, x: Math.min(w.b.x, plan.large ?? 5) } })),
       openings: [],
       objects: [],
       rooms: [{ id: 'r1', name: plan.nom ?? 'Chambre', floor: null }] as never,
@@ -131,12 +131,17 @@ describe('le mot du mur vide', () => {
   it.each([
     ['un iPhone', { width: 390, height: 380 }],
     ['un petit iPhone', { width: 350, height: 325 }],
-  ])('sur %s : sous la longueur du mur, entre les hauteurs 135 et 210', (_, zone) => {
-    const { dessin, haut } = lire(montrer({}, zone));
+    // L'iPhone SE : le mur n'a plus que 71 points par mètre.
+    ['un iPhone SE', { width: 350, height: 254 }],
+  ])('sur %s : sous la longueur du mur, sans toucher les hauteurs des deux côtés', (_, zone) => {
+    // Un mur de 3 m : le mot en dépasse, à gauche comme à droite.
+    const { dessin, haut } = lire(montrer({ large: 3 }, zone));
     // Les textes du dessin se posent sur leur ligne de base.
-    expect(haut!).toBeGreaterThan(dessin(/^5,00 m$/) + 6);
+    expect(haut!).toBeGreaterThan(dessin(/^3,00 m$/) + 6);
     expect(haut!).toBeGreaterThan(dessin(/210$/) + 2);
     expect(haut! + 28).toBeLessThan(dessin(/135$/) - 8);
+    // Écrit debout, « H 2,50 m » monte d'une vingtaine de points.
+    expect(haut! + 28).toBeLessThan(dessin(/^H 2,50 m$/) - 22);
   });
 
   it('un dessin trop petit reste nu : le mot le cacherait en entier', () => {
