@@ -170,6 +170,8 @@ export const TEINTES = {
   verre: '#CFE3EA',
   /** Une vitre vue du dehors, sur la maquette : claire, sans le bleu qui faisait dessin animé. */
   vitreClaire: '#EEF2F3',
+  /** Le jour dépoli d'une porte d'entrée, un hublot de garage : posé sur un panneau plein, il ne laisse rien voir derrière. */
+  depoli: '#BFD0D6',
   /** Le bleu du dehors, quand la scène ne donne pas le sien. */
   ciel: '#BFE3F4',
   hublot: '#3A4650',
@@ -1049,7 +1051,7 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
         const xj = xg - gond * (largeur * 0.24);
         for (const cote of [-1, 1]) {
           const zf = cote * (e / 2);
-          a.boite(xj - 0.055, xj + 0.055, 0.28, hV - 0.22, zf - cote * 0.002, zf + cote * 0.004, 'verre', TEINTES.vitreClaire, { r: 0.002 });
+          a.boite(xj - 0.055, xj + 0.055, 0.28, hV - 0.22, zf - cote * 0.002, zf + cote * 0.004, 'ecran', TEINTES.depoli, { r: 0.002 });
           for (const y of [0.25, 0.5, 0.75]) {
             const [j0, j1] = [xj - gond * 0.09, x1 + gond * 0.02];
             a.boite(j0, j1, hV * y - 0.003, hV * y + 0.003, zf - cote * 0.001, zf + cote * 0.001, 'noir', JOINT);
@@ -1115,7 +1117,7 @@ function porteDeGarage3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   for (let i = 0; i < n; i++) {
     const xm = x0 + (i + 0.5) * pas;
     const ym = 3.5 * hP;
-    a.boite(xm - pas * 0.36, xm + pas * 0.36, ym - hP * 0.24, ym + hP * 0.24, -0.026, 0.026, 'verre', TEINTES.vitreClaire, { r: 0.004 });
+    a.boite(xm - pas * 0.36, xm + pas * 0.36, ym - hP * 0.24, ym + hP * 0.24, -0.026, 0.026, 'ecran', TEINTES.depoli, { r: 0.004 });
   }
   for (const cote of [-1, 1]) a.boite(-0.07, 0.07, hP * 0.5 - 0.012, hP * 0.5 + 0.012, cote * 0.02, cote * 0.045, 'noir', TEINTES.noir, { r: 0.004 });
 }

@@ -41,13 +41,14 @@ describe('par où le jour entre', () => {
 });
 
 /** Une pièce de 4 × 4 m, fermée ; `trouee` : une baie d'un mètre vingt dans le mur du fond (z = 0). */
-function piece(meuble = false) {
+function piece(meuble = false, gauche = 1.4) {
   const maillage: number[] = [];
   const quad = (p: number[][]) => {
     for (const t of [[0, 1, 2], [0, 2, 3]]) maillage.push(...t.flatMap((k) => p[k]), 0.95, 0.95, 0.95);
   };
   const enZ0 = (x0: number, x1: number, y0: number, y1: number) => quad([[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]]);
-  enZ0(0, 1.4, 0, 2.5); enZ0(2.6, 4, 0, 2.5); enZ0(1.4, 2.6, 0, 0.9); enZ0(1.4, 2.6, 2.1, 2.5);
+  const droite = gauche + 1.2;
+  enZ0(0, gauche, 0, 2.5); enZ0(droite, 4, 0, 2.5); enZ0(gauche, droite, 0, 0.9); enZ0(gauche, droite, 2.1, 2.5);
   quad([[4, 0, 4], [0, 0, 4], [0, 2.5, 4], [4, 2.5, 4]]);
   quad([[0, 0, 4], [0, 0, 0], [0, 2.5, 0], [0, 2.5, 4]]);
   quad([[4, 0, 0], [4, 0, 4], [4, 2.5, 4], [4, 2.5, 0]]);
@@ -66,7 +67,7 @@ function piece(meuble = false) {
     for (const [nx, ny, nz, y] of f) { const r = v.length / 8; for (const [x, z] of [[0.5, 2], [1.5, 2], [1.5, 3], [0.5, 3]]) v.push(x, y, z, nx, ny, nz, 1, 0); i.push(r, r + 1, r + 2, r, r + 2, r + 3); }
     meubles.push(0, 0.5, 0.4, 0.3, 0.8, 0, v.length / 8, i.length, ...v, ...i);
   }
-  return { maillage, sols: [1, 0, 0.7, 0.6, 0.5, sols.length / 9, ...sols], meubles, baies: [2, 1.5, 0.05, 0.6, 0, 0.6, 0, 1], points: sols };
+  return { maillage, sols: [1, 0, 0.7, 0.6, 0.5, sols.length / 9, ...sols], meubles, baies: [gauche + 0.6, 1.5, 0.05, 0.6, 0, 0.6, 0, 1], points: sols };
 }
 type Cuit = { largeur: number; hauteur: number; pixels: Uint8Array; uvMaillage: Float32Array; uvSols: Float32Array; meubles: Float32Array };
 const lireA = (c: Cuit, u: number, v: number) => c.pixels[(Math.min(c.hauteur - 1, Math.floor(v * c.hauteur)) * c.largeur + Math.min(c.largeur - 1, Math.floor(u * c.largeur))) * 4 + 1];
@@ -108,6 +109,46 @@ siCompilateur('le jour cuit (le fichier de l’iPhone, compilé ici)', () => {
     const t = 8 * 6; // après les huit triangles du mur percé
     const u = (vide.uvMaillage[t] + vide.uvMaillage[t + 4]) / 2, v = (vide.uvMaillage[t + 1] + vide.uvMaillage[t + 5]) / 2;
     expect(lireA(vide, u, v)).toBeGreaterThan(205);
+  });
+
+  /** L'image d'un pan (quatre coins dessinés dans l'ordre), à `a` de son premier bord, `b` du second, de 0 à 1. */
+  const surLePan = (c: Cuit, pan: number, a: number, b: number) => {
+    const t = pan * 12, uv = (k: number) => [c.uvMaillage[t + k * 2], c.uvMaillage[t + k * 2 + 1]];
+    const [o, i, j] = [uv(0), uv(1), uv(5)];
+    return lireA(c, o[0] + a * (i[0] - o[0]) + b * (j[0] - o[0]), o[1] + a * (i[1] - o[1]) + b * (j[1] - o[1]));
+  };
+  const [MUR_GAUCHE, MUR_DROIT, PLAFOND] = [5, 6, 7];
+
+  it('au-dessus d’une hotte qui touche presque le plafond, pas de suie', () => {
+    const m = piece();
+    const v: number[] = [], i: number[] = [];
+    const face = (n: number[], q: number[][]) => { const k = v.length / 8; for (const p of q) v.push(...p, ...n, 1, 0); i.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+    const [a, b, c, d, h] = [1.4, 2.6, 3.5, 4, 2.4];
+    face([0, 1, 0], [[a, h, c], [b, h, c], [b, h, d], [a, h, d]]);
+    face([0, 0, -1], [[a, 0, c], [b, 0, c], [b, h, c], [a, h, c]]);
+    face([-1, 0, 0], [[a, 0, c], [a, 0, d], [a, h, d], [a, h, c]]);
+    face([1, 0, 0], [[b, 0, c], [b, 0, d], [b, h, d], [b, h, c]]);
+    const hotte = cuire({ ...m, meubles: [0, 0.9, 0.9, 0.9, 0.8, 0, v.length / 8, i.length, ...v, ...i] }) as Cuit;
+    // Au ras de la hotte, devant et sur le côté ; puis au-dessus d'elle, là où naissait le noir.
+    for (const [x, z, perte] of [[2, 3.45, 20], [1.35, 3.7, 20], [2, 3.75, 40]]) {
+      expect(surLePan(hotte, PLAFOND, x / 4, z / 4)).toBeGreaterThan(surLePan(vide, PLAFOND, x / 4, z / 4) - perte);
+    }
+  });
+
+  it('le soleil d’une fenêtre a un bord net sur un mur ; une lucarne n’y fait pas de traînée', () => {
+    const m = piece(false, 0.3);
+    const ligne = (c: Cuit) => Array.from({ length: 200 }, (_, k) => surLePan(c, MUR_GAUCHE, 1 - (k + 0.5) / 200, 0.45));
+    const grande = cuire(m) as Cuit;
+    const net = ligne(grande);
+    expect(Math.max(...net)).toBeGreaterThan(net[100] + 20);
+    // Le mur au soleil se peint au pas du sol (quatre centimètres) ; l'autre garde le sien.
+    const pas = (pan: number) => 4 / (Math.abs(grande.uvMaillage[pan * 12 + 2] - grande.uvMaillage[pan * 12]) * grande.largeur);
+    expect(pas(MUR_GAUCHE)).toBeLessThan(0.05);
+    expect(pas(MUR_DROIT)).toBeGreaterThan(0.1);
+    // La même, réduite à cinquante centimètres : son jour, sans tache.
+    const [cx, cy, cz, , , , nx, nz] = m.baies;
+    const petite = ligne(cuire({ ...m, baies: [cx, cy, cz, 0.25, 0, 0.25, nx, nz] }) as Cuit);
+    expect(Math.max(...petite)).toBeLessThan(petite[100] + 12);
   });
 
   it('une scène sans sol, ou un nombre sans valeur : pas de jour, pas de chute', () => {

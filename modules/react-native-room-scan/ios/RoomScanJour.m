@@ -31,7 +31,7 @@
 #define PAS_IMAGE 0.125f   /* un point de jour tous les douze centimètres et demi */
 #define LARGE_IMAGE 512
 #define COTE_MAX 120       /* points au plus sur un côté de face : au-delà, ils s'écartent */
-#define FINESSE 3          /* un sol se peint trois fois plus fin : la flaque de soleil a un bord */
+#define FINESSE 3          /* un sol, un mur au soleil se peignent trois fois plus fin : la flaque a un bord */
 #define RAYONS 64
 #define PAS_LACHE 0.30f    /* la grille lâche des meubles */
 #define PAS_REBOND 0.25f
@@ -284,6 +284,38 @@ static int cote(const Jour *j, float long_) {
 static inline int large(const Face *f) { return (f->nu - 1) * f->fin + 1; }
 static inline int haute(const Face *f) { return (f->nv - 1) * f->fin + 1; }
 
+/*
+  UNE LUCARNE N'A PAS DE FLAQUE. Sous soixante-dix centimètres, il ne reste entre ses montants qu'une
+  fente : son soleil faisait sur le mur, derrière les toilettes, une traînée que rien n'expliquait.
+  Elle donne son jour, et c'est tout.
+*/
+#define PETITE_BAIE 0.35f
+static inline int sansFlaque(const float *w) { return w[5] < PETITE_BAIE || w[3] * w[3] + w[4] * w[4] < PETITE_BAIE * PETITE_BAIE; }
+
+/* Le soleil d'une baie peut-il toucher ce mur ? Sans regarder ce qui l'arrête en chemin. */
+static int auSoleil(const Jour *j, const Face *f) {
+  float face = scal(f->n, j->soleil);
+  if (face <= 0.02f) return 0;
+  for (int b = 0; b < j->nBaies; b++) {
+    const float *w = j->baies + b * NOMBRES_BAIE;
+    P3 nin = {w[6], 0, w[7]};
+    if (-scal(j->soleil, nin) < 0.15f || sansFlaque(w)) continue;
+    /* La baie, projetée sur le plan du mur : ses quatre coins, et leur cadre. */
+    float a0 = 1e9f, a1 = -1e9f, b0 = 1e9f, b1 = -1e9f, devant = 0;
+    for (int k = 0; k < 4; k++) {
+      float s = k & 1 ? 1 : -1;
+      P3 c = {w[0] + s * w[3], w[1] + (k & 2 ? w[5] : -w[5]), w[2] + s * w[4]};
+      float t = scal(moins(c, f->o), f->n) / face;
+      P3 q = moins(plus(c, j->soleil, -t), f->o);
+      float a = scal(q, f->u), e = scal(q, f->v);
+      devant = fmaxf(devant, t);
+      a0 = fminf(a0, a); a1 = fmaxf(a1, a); b0 = fminf(b0, e); b1 = fmaxf(b1, e);
+    }
+    if (devant > 0.05f && a1 > 0 && b1 > 0 && a0 < f->pu * (f->nu - 1) && b0 < f->pv * (f->nv - 1)) return 1;
+  }
+  return 0;
+}
+
 /* Chaque face prend sa place dans l'image, rangée par rangée, les plus hautes d'abord. */
 static void placerLesFaces(Jour *j) {
   for (int i = 0; i < j->nFaces; i++) {
@@ -293,7 +325,8 @@ static void placerLesFaces(Jour *j) {
     f->nu = cote(j, L); f->nv = cote(j, H);
     f->pu = L / (f->nu - 1); f->pv = H / (f->nv - 1);
     int grande = L > 0.5f && H > 0.5f;
-    f->fin = grande && f->n.y > 0.9f && j->nBaies > 0 ? FINESSE : grande && j->nFoyers > 0 ? FINESSE_LAMPE : 1;
+    /* Sur un mur aussi, le soleil d'une fenêtre a un bord : peint au pas large, il n'est qu'une traînée. */
+    f->fin = grande && j->nBaies > 0 && (f->n.y > 0.9f || auSoleil(j, f)) ? FINESSE : grande && j->nFoyers > 0 ? FINESSE_LAMPE : 1;
     size_t n = (size_t)large(f) * haute(f);
     if (f->fin == FINESSE) f->flaque = calloc(n, sizeof(float));
     if (j->nFoyers > 0) { f->lampe = calloc(n, sizeof(float)); f->dore = calloc(n, sizeof(float)); }
@@ -380,7 +413,7 @@ static float jourDuSoleil(const Jour *j, P3 p, P3 n, float ecart) {
     P3 c = {w[0], w[1], w[2]}, nin = {w[6], 0, w[7]};
     float entre = -scal(j->soleil, nin), demi = sqrtf(w[3] * w[3] + w[4] * w[4]);
     float t = scal(moins(p, c), nin) / fmaxf(1e-4f, entre);
-    if (entre < 0.15f || t <= 0 || demi < 0.05f) continue;
+    if (entre < 0.15f || t <= 0 || sansFlaque(w)) continue;
     P3 q = moins(plus(p, j->soleil, t), c);
     if (fabsf(q.y) > w[5] + 0.3f || fabsf(q.x * w[3] + q.z * w[4]) / demi > demi + 0.3f) continue;
     for (int k = 0; k < 16; k++) {
@@ -709,8 +742,9 @@ void jour_part(void *poignee, int32_t etape, int32_t part, int32_t sur) {
     }
     float creux, renvoi, lampe, dore;
     jourAutour(j, j->pos[r], j->nor[r], &creux, &renvoi, &lampe, &dore);
-    /* Le mur derrière une colonne ou un frigo : caché, il prend le jour d'à côté (voir `jour_finir`). */
-    if (r < j->nPtsFaces && fabsf(j->nor[r].y) < 0.5f && creux < 0.3f) { j->bon[r] = 0; continue; }
+    /* Le mur derrière une colonne ou un frigo, le plafond juste au-dessus d'une hotte : caché, il prend le
+       jour d'à côté (voir `jour_finir`). Sans quoi son noir déborde autour du meuble, comme de la suie. */
+    if (r < j->nPtsFaces && j->nor[r].y < 0.5f && creux < 0.3f) { j->bon[r] = 0; continue; }
     j->total[r] = FOND * creux + DIRECT * j->direct[r] + RENVOI * renvoi;
     j->rendu[r] = RENVOI_LAMPE * lampe;
     /* Sur une face, le direct est déjà peint, plus fin ; un meuble n'a que ce point. */
@@ -878,7 +912,7 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
       const int q[4] = {y0 * f->nu + x0, y0 * f->nu + x1, y1 * f->nu + x0, y1 * f->nu + x1};
       const float w[4] = {(1 - kx) * (1 - ky), kx * (1 - ky), (1 - kx) * ky, kx * ky};
       float l = exposer(j, e), rayon = 0, ambre = 0;
-      /* Le soleil d'un mur garde sa mesure large, même peint plus fin : entre deux points, il se fond. */
+      /* Une petite face garde sa mesure large : entre deux points, le soleil s'y fond. */
       if (f->flaque) rayon = f->flaque[y * L + x];
       else for (int c = 0; c < 4; c++) rayon += w[c] * so[q[c]];
       if (f->lampe) {
