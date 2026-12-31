@@ -111,6 +111,12 @@ export type Offre = 'mensuel' | 'annuel';
 export type IssueAchat = 'achete' | 'annule' | 'attente' | 'en-cours';
 /** Ce qu'a donné « Restaurer l'achat ». */
 export type IssueRestauration = 'restaure' | 'aucun';
+/**
+ * LE TEMPS QUE L'APP STORE SE METTE À JOUR après un achat réussi : dans ces
+ * dix minutes, son « aucun abonnement » est un retard, pas une fin. Court
+ * devant le plus petit abonnement (un mois) : une vraie fin s'arrête toujours.
+ */
+const DELAI_APRES_ACHAT = 10 * 60_000;
 /** Les abonnements tels que l'App Store les vend, par facturation. */
 export type OffresPro = Partial<Record<Offre, ProduitPro>>;
 
@@ -249,6 +255,16 @@ interface AccountState {
   proEcheance: number | null;
   /** Un prélèvement suivra-t-il ? Faux quand l'abonnement a été résilié. */
   proReconduit: boolean;
+  /**
+   * Le dernier achat réussi : quand, et par quel compte (`''` : l'invité).
+   * Gardé sur le disque, l'app peut être relancée juste après avoir payé.
+   */
+  achatRecent: { a: number; qui: string } | null;
+  /**
+   * Le compte dont le SERVEUR a dit l'abonnement. L'App Store ne connaît que
+   * l'identifiant Apple de ce téléphone : son « aucun » ne le dément pas.
+   */
+  proDuServeur: string | null;
   /** Redemande l'échéance à l'App Store. Silencieux : c'est un affichage. */
   rafraichirEcheance: () => Promise<void>;
 
@@ -329,6 +345,7 @@ const persister = (s: AccountState) =>
       plansUtilises: s.plansUtilises,
       bonusEssais: s.bonusEssais,
       jeton: s.jeton,
+      achatRecent: s.achatRecent,
     }),
   ).catch(() => {});
 
@@ -368,6 +385,8 @@ export const useAccountStore = create<AccountState>((set, get) => ({
   plansUtilises: 0,
   paywallVisible: false,
   achatEnCours: false,
+  achatRecent: null,
+  proDuServeur: null,
   codesInternes: false,
   surpriseVisible: false,
   offres: null,
@@ -428,8 +447,18 @@ export const useAccountStore = create<AccountState>((set, get) => ({
         (il ne dépend pas de l'App Store). Sans cette branche, un abonné qui
         résiliait gardait le Pro à vie. Un silence (`null`), lui, ne retire
         rien : hors ligne ou sans réponse, on ne punit personne.
+
+        DEUX « AUCUN » NE VEULENT PAS DIRE « FINI », et on relit maintenant à
+        chaque retour dans l'app : celui qui suit de près un achat réussi
+        (l'App Store n'est pas encore à jour), et celui d'un abonnement que
+        le serveur connaît, payé avec un autre identifiant Apple.
       */
       set({ proEcheance: null });
+      const { compte, achatRecent, proDuServeur } = get();
+      const depuisLAchat = achatRecent && achatRecent.qui === (compte?.id ?? '') ? Date.now() - achatRecent.a : -1;
+      // Une date dans le futur (horloge reculée) ne protège rien.
+      if (depuisLAchat >= 0 && depuisLAchat < DELAI_APRES_ACHAT) return;
+      if (compte && proDuServeur === compte.id) return;
       if (get().pro && get().proVia === 'abonnement') {
         set({ pro: false, proVia: null });
         persister(get());
@@ -440,9 +469,9 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     set({ proEcheance: e.expiration, proReconduit: e.reconduit });
     // Une échéance trouvée, c'est un abonnement DÉTENU : sur un téléphone
     // neuf où l'utilisateur ne pense pas à « Restaurer l'achat », c'est
-    // elle qui lui rend son Pro.
+    // elle qui lui rend son Pro. La page qui le vend n'a plus rien à vendre.
     if (!get().pro) {
-      set({ pro: true, proVia: 'abonnement' });
+      set({ pro: true, proVia: 'abonnement', paywallVisible: false });
       persister(get());
     }
   },
@@ -490,6 +519,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       // Le relevé offert survit au redémarrage : c'est un dû.
       bonusEssais: Number(local.bonusEssais) || 0,
       jeton: typeof local.jeton === 'string' ? local.jeton : null,
+      achatRecent: typeof local.achatRecent?.a === 'number' ? local.achatRecent : null,
     });
     // L'App Store, lui, sait jusqu'à quand c'est payé : on le demande à
     // chaque ouverture, sans attendre la réponse pour afficher l'app.
@@ -502,12 +532,16 @@ export const useAccountStore = create<AccountState>((set, get) => ({
         jeton: s.jeton,
       });
       if (etat?.ok) {
+        // Relu APRÈS l'attente : l'App Store a pu répondre « aucun » entre-temps,
+        // et l'état d'avant rendait le Pro à un abonnement fini.
+        const ici = get();
         set({
           codesInternes: etat.codes === true,
           admin: etat.admin === true,
-          pro: s.pro || etat.pro === 'code' || etat.pro === 'abonnement',
+          proDuServeur: etat.pro === 'abonnement' ? s.compte.id : null,
+          pro: ici.pro || etat.pro === 'code' || etat.pro === 'abonnement',
           proVia:
-            s.proVia ??
+            ici.proVia ??
             (etat.pro === 'code' || etat.pro === 'abonnement'
               ? (etat.pro as 'code' | 'abonnement')
               : null),
@@ -577,6 +611,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       set({
         pro: s.pro || !!proServeur,
         proVia: s.proVia ?? proServeur,
+        proDuServeur: proServeur === 'abonnement' ? compte.id : null,
         plansUtilises: Math.max(s.plansUtilises, Number(reponse.plans) || 0),
       });
     }
@@ -673,6 +708,8 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       proVia: null,
       proEcheance: null,
       jeton: null,
+      // Il porte l'identifiant du compte : rien n'en reste sur le disque.
+      achatRecent: null,
       codesInternes: false,
       admin: false,
     });
@@ -706,6 +743,7 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       proVia: null,
       jeton: null,
       proEcheance: null,
+      achatRecent: null,
       codesInternes: false,
       admin: false,
     });
@@ -753,7 +791,12 @@ export const useAccountStore = create<AccountState>((set, get) => ({
     }
     if (r === 'attente') return 'attente';
     if (r !== true) return 'annule';
-    set({ pro: true, proVia: 'abonnement', paywallVisible: false });
+    set({
+      pro: true,
+      proVia: 'abonnement',
+      paywallVisible: false,
+      achatRecent: { a: Date.now(), qui: get().compte?.id ?? '' },
+    });
     persister(get());
     // Le trousseau ne retient que le Pro d'un COMPTE (voir `connecter`).
     if (get().compte) fusionnerMarqueur({ pro: 'abonnement' }).catch(() => {});

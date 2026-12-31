@@ -250,6 +250,10 @@ function Application() {
         if (useAccountStore.getState().pro && st.envoiEnLigne.enAttente.length > 0) {
           st.renvoyerLesPlansEnAttente(identiteDuCompte()).catch(() => {});
         }
+        // Un achat validé entre-temps (« Demander l'achat », la banque) ne
+        // prévient pas l'app : sans cette relecture, le Pro payé n'arrivait
+        // qu'au prochain lancement.
+        useAccountStore.getState().rafraichirEcheance().catch(() => {});
         // Un plan touché dans Spotlight arrive parfois juste APRÈS le retour
         // au premier plan : on regarde une seconde fois, un instant plus tard.
         setTimeout(traiter, 700);
