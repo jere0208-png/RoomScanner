@@ -11,8 +11,8 @@
  * meuble ne rendent rien, si longtemps qu'on les regarde. Regardé assez, sans
  * rien obtenir, il devient `rien`.
  */
-import type { DessusDeMur } from 'react-native-room-scan';
-import { commeUnMeuble, deplierLeHaut, lireLeDessus, type PointDuHaut } from './hautDesMurs';
+import type { DessusDeMur, ScanResult } from 'react-native-room-scan';
+import { autourDuMur, commeUnMeuble, deplierLeHaut, estUnMeubleHaut, lireLeDessus, type PointDuHaut } from './hautDesMurs';
 
 /** Une réponse par mur lu. Mètres, dans le repère de la session (Y en haut). */
 export interface LectureEnDirect {
@@ -48,8 +48,11 @@ function trouDuPlafond(p: readonly PointDuHaut[], longueur: number): { u: number
   return k === 0 ? { u: longueur / 2, large: longueur } : { u: ((de + k / 2) / n) * longueur, large: (k / n) * longueur };
 }
 
+/** Les baies et les meubles que RoomPlan rend au même instant, dans le même repère. */
+type Autour = Pick<ScanResult, 'surfaces' | 'objects'>;
+
 /** Un mur, tout de suite. `null` : le natif n'a pas dit où il est. */
-export function lireMaintenant(d: DessusDeMur): Lu | null {
+export function lireMaintenant(d: DessusDeMur, autour?: Autour): Lu | null {
   if (!d.place || d.sommet === undefined) return null;
   const [cx, cz, ux, uz] = d.place;
   const n: [number, number] = [-uz * d.cote, ux * d.cote];
@@ -61,6 +64,7 @@ export function lireMaintenant(d: DessusDeMur): Lu | null {
   const l = lireLeDessus(points, d.longueur);
   const ici = { quoi: 'coffre' as const, place: [cx, cz] as [number, number], axe };
   if (l.coffre && l.plafond !== undefined) {
+    if (autour && estUnMeubleHaut(l, autourDuMur(d, d.sommet, autour))) return { ...ici, etat: 'rien' };
     const { de, a, avance, bas } = l.coffre;
     const deBout = de === 0 && a === d.longueur;
     return {
@@ -89,10 +93,10 @@ export class SuiviDesCoffres {
   private connus: { cle: string; place: [number, number]; axe: [number, number]; vu?: LectureEnDirect['volume']; dit?: LectureEnDirect['volume'] }[] = [];
 
   /** Une lecture de plus : la réponse de chaque mur lu. */
-  suivre(murs: readonly DessusDeMur[]): LectureEnDirect[] {
+  suivre(murs: readonly DessusDeMur[], autour?: Autour): LectureEnDirect[] {
     const out: LectureEnDirect[] = [];
     for (const d of murs) {
-      const l = lireMaintenant(d);
+      const l = lireMaintenant(d, autour);
       if (!l) continue;
       // Le même mur : même ligne, à quinze centimètres, et son milieu dans les parages.
       let c = this.connus.find((x) => {

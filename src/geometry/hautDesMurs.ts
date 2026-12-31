@@ -55,6 +55,14 @@ const MONTE = { min: 0.06, max: 0.65 };
  * 45 au milieu du tas. `deBout` : d'un angle à l'autre, des rideaux en cachent plus.
  */
 const PLEIN = { part: 3.8, deBout: 3.6, points: 60 };
+/**
+ * TROP FLOU POUR LE DIRE. L'iPhone relie le bas d'une cantonnière au mur derrière
+ * elle ; à fort flou cette fausse surface est aussi pleine et aussi de niveau qu'un
+ * vrai dessous, mais elle bouge d'un regard à l'autre. Au banc un vrai dessous tremble
+ * de 1 à 2 mm, celui-là de 5 mm au moins. Une cantonnière avance de 25 cm au plus :
+ * au-delà, rien n'est à craindre.
+ */
+const FLOU = { avance: 0.26, tremble: 0.0035 };
 const COL = 0.1;
 
 const mediane = (xs: number[]) => {
@@ -172,14 +180,17 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number): 
   };
   const moitie = Math.ceil((a - de + 1) / 2);
   const plein = parTranche(plat).sort((x, y) => y - x).slice(0, moitie).reduce((x, y) => x + y, 0) / (((plan.length * moitie) / (a - de + 1)) * avance);
+  const milieuDuFond = mediane(large.map((p) => p.v));
+  const tremble = large.reduce((s, p) => s + Math.abs(p.v - milieuDuFond), 0) / large.length;
   preuves = {
-    niveau, plis, avance, hauteur: plafond - fond.x, vus: vus / rangs, dessous: plat.length, face: plan.length, plein,
+    tremble, niveau, plis, avance, hauteur: plafond - fond.x, vus: vus / rangs, dessous: plat.length, face: plan.length, plein,
     milieu: mediane(plat.map((p) => p.w)) / avance, large: (a - de + 1) * COL,
   };
   if (plis > 0.014) return rien('plis');
   const deBout = (de === 0 || vide.slice(0, de).every(Boolean)) && (a === cols - 1 || vide.slice(a + 1).every(Boolean));
   if (vus < rangs * (deBout ? 0.6 : 0.85) || preuves.milieu > (deBout ? 0.8 : 0.68)) return rien('creux');
   if (plein < (deBout ? PLEIN.deBout : PLEIN.part) || plat.length < PLEIN.points || niveau < -0.06 || niveau > 0.12) return rien('creux');
+  if (avance < FLOU.avance && tremble > FLOU.tremble) return rien('flou');
   const bas = fond.x;
   if (Math.abs(bas) > RETOMBEE.ecartDuBas && Math.abs(plafond) > AU_PLAFOND) return rien('decale');
   if (plafond - bas < RETOMBEE.hautMin || avance < RETOMBEE.avanceSure) return rien('mince');
@@ -204,16 +215,72 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number): 
   return { etat: 'coffre', plafond, coffre: { de: t0, a: t1, avance, bas }, preuves };
 }
 
+/** Ce que RoomPlan a rendu contre ce mur : `u` le long de lui, `v` depuis son haut, `w` devant lui (m). */
+export interface AutourDuMur {
+  baies: [number, number][];
+  objets: { u: [number, number]; v: [number, number]; w: number; cuisine: boolean }[];
+}
+
+/** `h` : le mur, là où il est ; `haut` : la hauteur de son haut dans le même repère. */
+export function autourDuMur(
+  h: { longueur: number; cote: number; place?: number[] }, haut: number, r: Pick<ScanResult, 'surfaces' | 'objects'>,
+): AutourDuMur {
+  const out: AutourDuMur = { baies: [], objets: [] };
+  if (!h.place) return out;
+  const [cx, cz, ux, uz] = h.place;
+  const situer = (t: number[], large: number, epais: number) => {
+    const [dx, dz] = [t[12] - cx, t[14] - cz];
+    const demi = (ex: number, ez: number) => (Math.abs(t[0] * ex + t[2] * ez) * large + Math.abs(t[8] * ex + t[10] * ez) * epais) / 2;
+    const [u, w] = [dx * ux + dz * uz + h.longueur / 2, (dz * ux - dx * uz) * h.cote];
+    const [du, dw] = [demi(ux, uz), demi(-uz, ux)];
+    return { u: [u - du, u + du] as [number, number], w, dw };
+  };
+  for (const s of r.surfaces ?? []) {
+    if (s.type === 'wall') continue;
+    const p = situer(s.transform, s.length, 0);
+    if (Math.abs(p.w) < 0.35 && p.dw < 0.15) out.baies.push(p.u);
+  }
+  for (const o of r.objects ?? []) {
+    const p = situer(o.transform, o.width, o.depth);
+    if (p.w + p.dw < 0.02 || p.w - p.dw > 0.45) continue;
+    const v = o.transform[13] - haut;
+    out.objets.push({ u: p.u, v: [v - o.height / 2, v + o.height / 2], w: p.w + p.dw, cuisine: /stove|oven|sink|dishwasher|refrigerator/i.test(o.category) });
+  }
+  return out;
+}
+
+/**
+ * UN MEUBLE HAUT DE CUISINE va parfois d'un angle à l'autre et monte au plafond : sa
+ * forme est celle d'un coffre. RoomPlan le déclare souvent, et ce qui est déjà un
+ * meuble n'est pas un coffre. À défaut : aucune baie dessous, et les cotes d'un
+ * meuble ou une cuisine sous lui.
+ */
+export function estUnMeubleHaut({ coffre: c, plafond }: Pick<HautDeMur, 'coffre' | 'plafond'>, autour: AutourDuMur): boolean {
+  if (!c || plafond === undefined) return false;
+  const commun = ([g, d]: [number, number]) => Math.max(0, Math.min(d, c.a) - Math.max(g, c.de));
+  const dedans = autour.objets.filter((o) => o.v[1] > (c.bas + plafond) / 2);
+  if (dedans.reduce((s, o) => s + commun(o.u), 0) > (c.a - c.de) * 0.35) return true;
+  if (autour.baies.some((b) => commun(b) > Math.min(0.4, (b[1] - b[0]) * 0.6))) return false;
+  const cuisine = autour.objets.some((o) => o.cuisine && commun(o.u) > 0.3);
+  return commeUnMeuble(c.avance, plafond - c.bas) || (cuisine && c.avance > 0.24);
+}
+
 const sansFace = ({ face: _, ...l }: Lu) => l;
 
 /** Les hauts de murs d'un relevé, lus ; leurs points ne vont pas plus loin. */
 export function avecLesHautsDesMurs(r: ScanResult): ScanResult {
   if (!r.dessusDesMurs) return r;
   const { dessusDesMurs, ...reste } = r;
-  const hautsDesMurs = dessusDesMurs.map((d: DessusDeMur): HautDeMur => ({
-    mur: d.id, longueur: d.longueur, cote: d.cote, ...(d.place ? { place: d.place } : {}),
-    ...sansFace(lireLeDessus(deplierLeHaut(d.points), d.longueur)),
-  }));
+  const hautsDesMurs = dessusDesMurs.map((d: DessusDeMur): HautDeMur => {
+    const lu = sansFace(lireLeDessus(deplierLeHaut(d.points), d.longueur));
+    const mur = lu.coffre && r.surfaces?.find((s) => s.id === d.id);
+    if (mur && estUnMeubleHaut(lu, autourDuMur(d, mur.transform[13] + mur.height / 2, r))) {
+      lu.etat = 'plafond';
+      lu.raison = 'meuble';
+      delete lu.coffre;
+    }
+    return { mur: d.id, longueur: d.longueur, cote: d.cote, ...(d.place ? { place: d.place } : {}), ...lu };
+  });
   return { ...reste, hautsDesMurs };
 }
 

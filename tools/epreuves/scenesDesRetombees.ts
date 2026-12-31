@@ -10,6 +10,7 @@
  * (`RoomScanAbords.swift`) : `u` depuis le bout `−x`, `v` depuis le haut du mur
  * de RoomPlan, `w` vers la pièce.
  */
+import type { AutourDuMur } from '../../src/geometry/hautDesMurs';
 import type { DessusDeMur } from 'react-native-room-scan';
 import { filmer, retenir, type Prise, type V3 } from './camera';
 import { toucher, type ReglagesDuMur, type SceneDeMur } from './scenesDesMurs';
@@ -21,11 +22,11 @@ type Hasard = ReturnType<typeof hasard>;
 export type Volume = 'murAMur' | 'murAMurRideaux' | 'debordant' | 'enAngle' | 'aMiMur' | 'poutre' | 'caissonnage';
 /** Rien à poser. `monte` : le mur va au plafond ; `pente` et `bas` : il ne bouge pas. */
 export type Sans =
-  | 'nu' | 'rideauAuPlafond' | 'voilageTendu' | 'cantonniere' | 'cantonniereRigide' | 'bandeauMurAMur' | 'corniche' | 'climatiseur' | 'meubleHaut' | 'placardToit'
+  | 'nu' | 'rideauAuPlafond' | 'voilageTendu' | 'cantonniere' | 'cantonniereRigide' | 'bandeauMurAMur' | 'corniche' | 'climatiseur' | 'meubleHaut' | 'cuisine' | 'placardToit'
   | 'poutreEnTravers' | 'rampant' | 'petitRampant' | 'fauxPlafond';
 export const VOLUMES: Volume[] = ['murAMur', 'murAMurRideaux', 'debordant', 'enAngle', 'aMiMur', 'poutre', 'caissonnage'];
 export const SANS: Sans[] = [
-  'nu', 'rideauAuPlafond', 'voilageTendu', 'cantonniere', 'cantonniereRigide', 'bandeauMurAMur', 'corniche', 'climatiseur', 'meubleHaut', 'placardToit',
+  'nu', 'rideauAuPlafond', 'voilageTendu', 'cantonniere', 'cantonniereRigide', 'bandeauMurAMur', 'corniche', 'climatiseur', 'meubleHaut', 'cuisine', 'placardToit',
   'poutreEnTravers', 'rampant', 'petitRampant', 'fauxPlafond',
 ];
 
@@ -39,7 +40,12 @@ export interface SceneDeHaut {
   /** Le plafond vrai au droit du mur (m) ; absent sous un rampant. */
   plafond?: number;
   vrai?: { de: number; a: number; avance: number; bas: number };
+  /** Les meubles que RoomPlan déclare contre ce mur, comme `autourDuMur` les rend. */
+  objets?: AutourDuMur['objets'];
 }
+
+/** Ce que l'app sait autour du mur : sa fenêtre, ses meubles déclarés. */
+export const autourDeLaScene = (s: SceneDeHaut): AutourDuMur => ({ baies: s.mur.vitre ? [s.mur.vitre] : [], objets: s.objets ?? [] });
 
 /** `monte` : RoomPlan a mené le mur jusqu'au plafond, sans voir ce qui en descend. Aucun relevé ne dit lequel des deux il fait. */
 export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): SceneDeHaut {
@@ -131,6 +137,18 @@ export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): Sce
       const x = h.entre(0, L - l);
       boite([x, x + l], [H - haut, H - h.entre(0, 0.03)], [0, h.entre(0.33, 0.6)]);
       s.arret = auHasard();
+      break;
+    }
+    // Des meubles hauts d'un angle à l'autre, presque au plafond ; une fois sur deux RoomPlan les déclare, sinon l'évier seul.
+    case 'cuisine': {
+      const [haut, a] = [h.entre(0.36, 0.75), h.entre(0.33, 0.38)];
+      boite([0, L], [H - haut, H - h.entre(0, 0.04)], [0, a]);
+      boite([0, L], [-0.1, 0.9], [0, 0.6]);
+      s.arret = h.nu() < 0.5 ? arret(H - haut) : auHasard();
+      const v = (y: number) => y - (monte ? H : s.arret);
+      s.objets = h.nu() < 0.5
+        ? [{ u: [0.05, L * 0.6], v: [v(H - haut), v(H - 0.05)], w: a, cuisine: false }]
+        : [{ u: [L * 0.3, L * 0.3 + 0.6], v: [v(0.7), v(0.95)], w: 0.55, cuisine: true }];
       break;
     }
     case 'placardToit': { const l = h.entre(1.2, L - 0.4); const x = h.nu() < 0.5 ? 0 : L - l; boite([x, x + l], [-0.1, 3], [-0.3, h.entre(0.45, 0.65)]); s.arret = auHasard(); break; }

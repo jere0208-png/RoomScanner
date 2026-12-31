@@ -122,6 +122,39 @@ describe('le mur de la fenêtre, arrêté sous le coffre', () => {
   });
 });
 
+describe('ce qui a la forme d’un coffre et n’en est pas un', () => {
+  it('des meubles hauts de cuisine d’un angle à l’autre : déclarés, ou au-dessus d’un évier sans fenêtre', () => {
+    const { s, dessus } = filme(29, 'murAMur');
+    const { L, H } = s.mur;
+    const o = { L, H, arret: s.arret, dessus };
+    const objet = (category: string, y: number, height: number, width: number, depth: number) =>
+      ({ id: category, category, width, height, depth, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, L / 2, y, depth / 2, 1] });
+    const avec = (objects: unknown[], sansBaie = false) => {
+      const r = sonCas(o);
+      const { hautsDesMurs: _, ...brut } = r;
+      const surfaces = brut.surfaces!.filter((x) => !sansBaie || x.type === 'wall');
+      return scanner(avecLesHautsDesMurs({ ...brut, surfaces, objects, dessusDesMurs: [dessus] } as ScanResult));
+    };
+    const evier = objet('sink', 0.85, 0.2, 0.6, 0.5);
+    // Une fenêtre sous lui : un coffre, même au-dessus d'un évier.
+    expect(avec([evier]).coffres).toHaveLength(1);
+    expect(avec([evier], true).coffres).toEqual([]);
+    expect(avec([objet('storage', H - 0.2, 0.36, L * 0.8, 0.35)]).coffres).toEqual([]);
+    // Et sans coffre, le mur monte quand même.
+    for (const h of hauts(avec([evier], true).murs)) expect(Math.abs(h - H)).toBeLessThan(0.03);
+  });
+
+  it('à fort flou, une cantonnière et un vrai dessous se ressemblent : rien ne se pose', () => {
+    for (const [f, g] of [['cantonniere', 21], ['bandeauMurAMur', 22], ['cantonniereRigide', 23]] as const) {
+      const h = hasard(g);
+      const s = tirerHaut(f, h);
+      const d = filmerHaut(s, h, { flou: 2, derive: 0.02 });
+      const l = lireLeDessus(deplierLeHaut(d.points), d.longueur);
+      expect([l.etat, l.coffre]).toEqual(['plafond', undefined]);
+    }
+  });
+});
+
 describe('partout où un relevé entre au plan', () => {
   const vu = (L: number) => [{
     mur: 'nord', longueur: L, cote: 1, place: [L / 2, 0, 1, 0], etat: 'coffre' as const, plafond: 0.32, coffre: { de: 0, a: L, avance: 0.28, bas: 0 },
