@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with: { path: neuf }
       - uses: actions/checkout@v4
-        with: { path: vieux, ref: 56f9b2c }
+        with: { path: vieux, ref: tour8/ensemble }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: |
