@@ -87,8 +87,13 @@ export interface MurLu {
 
 /** Ce qu'on promet (m) : en dessous, une plaque, une plinthe, du bruit ; pour un bout de cloison, un pli de rideau. */
 export const RETOUR = { avanceMin: 0.055, avanceMax: 0.6, largeurMin: 0.14, refendMin: 0.19 };
-/** Un placard, une colonne de cuisine font au moins ça. Le même chiffre des deux côtés : dans un angle, chaque mur voit la largeur de l'autre. */
-const PLACARD = { avance: 0.32, largeur: 0.32 };
+/**
+ * AUSSI PROFOND QU'UN MEUBLE (m), c'en est peut-être un. Posé jusqu'au plafond,
+ * lisse et peint, rien ne le distingue d'une gaine dans la profondeur ; et un
+ * rangement mince, une colonne à balais n'ont que 28 à 30 cm. Une gaine de moins
+ * au plan manque moins qu'un meuble devenu mur.
+ */
+const PLACARD = 0.27;
 const BANDE = 0.1;
 const COL = 0.04;
 
@@ -464,7 +469,7 @@ function* lireParEtapes(brutes: readonly CelluleDeMur[], L: number, H: number): 
         : rond.fleche > 0.009;
       const plane = tremblement(sien, () => avance) <= nu.tremble + 0.006 && ondule(sien, avance) <= 0.007 && Math.abs(rond.pente) <= 0.06;
       if (!plane || bombe || pese(plis) > 0.08 * pese(sien) || pese(debord) > 0.08 * pese(sien)) { douter(r, 'irregulier'); continue; }
-      if (avance > PLACARD.avance && large > PLACARD.largeur) { douter(r, 'placard'); continue; }
+      if (avance > PLACARD) { douter(r, 'placard'); continue; }
       /*
         SES JOUES. Une marche de moins de huit centimètres ne se montre pas.
         Contre un angle, on ne passe parfois jamais du côté où se verrait la
