@@ -10,7 +10,7 @@ def dans(q,p):
     return r
 def un(x):
     if 'err' in x: return {'erreur':1,'d':x['err']}
-    o={};V=x['v'];R=[r for r in x['r'] if len(r['p'])>2];det=[]
+    o={};V=x['v'];R=[dict(r,i=i) for i,r in enumerate(x['r']) if len(r['p'])>2];det=[]
     ch=[[k for k,r in enumerate(R) if dans(v['d'],r['p'])] for v in V]
     # une pièce posée au milieu d'une autre : la plus petite qui contient le point est la sienne
     mine=[min(c,key=lambda k:A(R[k]['p'])) if c else None for c in ch]
@@ -45,18 +45,27 @@ def un(x):
         lo=abs((c[0]-p['m'][0])*p['u'][0]+(c[1]-p['m'][1])*p['u'][1])
         if lo>.15 or abs(u[0]*p['u'][0]+u[1]*p['u'][1])<.9: o['porteLoin']=1;det.append(f"{p['t']} {p['s']} glisse {lo:.2f}")
         if not sain: continue
-        s=[]
+        vrais={n for n in p['s'] if n};idx={R[m]['i']:l for m,l in nom.items()}
+        dit={idx.get(i,'rien') for i in w[5:7] if i>=0}
+        if dit-vrais: o['nomFaux']=1;det.append(f"{p['t']} {p['s']} nommee {sorted(dit)}")
+        elif vrais-dit: o['nomCourt']=1
+        met={idx.get(i,'rien') for i in w[7]}
+        if vrais-met: o['metreOubli']=1;det.append(f"{p['t']} {p['s']} au metre de {sorted(met)}")
+        if met-vrais: o['metreTrop']=1;det.append(f"{p['t']} {p['s']} au metre de {sorted(met)}")
+        H=[]
         for k in(1,-1):
-            f=None
+            h=[]
             for j in range(1,18):
                 e=(c[0]-k*u[1]*.05*j,c[1]+k*u[0]*.05*j);z=[m for m in range(len(R)) if dans(e,R[m]['p'])]
-                if z: f=nom.get(min(z,key=lambda m:A(R[m]['p'])),'rien');break
-            s.append(f)
-        if sorted(map(str,s))!=sorted(map(str,p['s'])): o['porteMal']=1;det.append(f"{p['t']} {p['s']} -> {s}")
+                h.append(nom.get(min(z,key=lambda m:A(R[m]['p'])),'rien') if z else None)
+            H.append(h)
+        n1,n2=p['s'];va=lambda h,n:any(q==n for q in h[7:])
+        if not((va(H[0],n1) and va(H[1],n2)) or (va(H[0],n2) and va(H[1],n1))): o['porteMal']=1;det.append(f"{p['t']} {p['s']} -> {[sorted(set(map(str,h[7:]))) for h in H]}")
+        elif {q for h in H for q in h if q}-{n1,n2}: o['bande']=1
     if x.get('bouge'): o['basBouge']=1
     if 'haut' in x and (x['haut']['n']!=x['seul']['n'] or x['haut']['o']!=x['seul']['o'] or any(abs(a-b)>.05 for a,b in zip(sorted(x['haut']['a']),sorted(x['seul']['a'])))): o['etageDiffere']=1;det.append(str((x['haut'],x['seul'])))
     o['d']='; '.join(det);return o
-CL=['erreur','perdue','fondue','coupee','enTrop','sansSol','fausse','porteAbsente','porteMal','porteLoin','porteDouble','basBouge','etageDiffere']
+CL=['erreur','perdue','fondue','coupee','enTrop','sansSol','fausse','porteAbsente','porteMal','porteLoin','porteDouble','nomFaux','nomCourt','metreOubli','metreTrop','bande','basBouge','etageDiffere']
 if __name__=='__main__':
     ex=int(sys.argv[1]);J={}
     for f in sys.argv[2:]:

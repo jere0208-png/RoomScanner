@@ -1,6 +1,7 @@
 /** ESSAI, jamais fusionné : logements ordinaires français, rendus comme RoomPlan, passés par le vrai `finalize`. */
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined), removeItem: jest.fn(async () => undefined) }));
 import { useScanStore } from '../src/store/scanStore';
+import { baiesDeLaPiece } from '../src/geometry/mursnets';
 import { roomParts, massifsTechniques } from '../src/geometry/floorplan';
 
 type P = [number, number];
@@ -49,7 +50,7 @@ function rendre(pl: Plan, h: Al, m: Mode) {
   const vus: typeof cotes = [];
   for (const c of m.trait ? [...cotes].sort((p, q) => Math.hypot(q.a[0] - q.b[0], q.a[1] - q.b[1]) - Math.hypot(p.a[0] - p.b[0], p.a[1] - p.b[1])) : cotes) { if (m.trait && vus.some((v) => dseg(c.a, v.a, v.b) < 0.02 && dseg(c.b, v.a, v.b) < 0.02)) continue; vus.push(c); }
   const cache: string[] = [];
-  for (const c of vus) { const L = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]); if (m.manque && c.mit && L > 0.8 && h.nu() < m.manque) { cache.push(`${c.a}`); continue; } const [r0, r1] = m.court && L > 0.8 ? [h.nu() < 0.3 ? h.e(0.02, m.court) : 0, h.nu() < 0.3 ? h.e(0.02, m.court) : 0] : [0, 0]; const u: P = [(c.b[0] - c.a[0]) / L, (c.b[1] - c.a[1]) / L];
+  for (const c of vus) { const L = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]); if (L < 0.02) continue; if (m.manque && c.mit && L > 0.8 && h.nu() < m.manque) { cache.push(`${c.a}`); continue; } const [r0, r1] = m.court && L > 0.8 ? [h.nu() < 0.3 ? h.e(0.02, m.court) : 0, h.nu() < 0.3 ? h.e(0.02, m.court) : 0] : [0, 0]; const u: P = [(c.b[0] - c.a[0]) / L, (c.b[1] - c.a[1]) / L];
     seg('wall', nz(c.T([c.a[0] + u[0] * r0, c.a[1] + u[1] * r0])), nz(c.T([c.b[0] - u[0] * r1, c.b[1] - u[1] * r1])), c.ht, (c.ht - 2.5) / 2); }
   const portes = pl.portes.map((p) => { const l = Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]), u: P = [(p.b[0] - p.a[0]) / l, (p.b[1] - p.a[1]) / l], q: P = [(p.a[0] + p.b[0]) / 2, (p.a[1] + p.b[1]) / 2]; const cotesDe = [1, -1].map((s) => { const o: P = [q[0] + s * u[1] * 0.02, q[1] - s * u[0] * 0.02]; const f = brut.findIndex((x) => dans(o, x.c) && !(x.trou && dans(o, x.trou))); return f < 0 ? null : f; });
     const ep = m.trait || cotesDe.includes(null) ? 0 : pl.e(q, u); // vue sur une face, sur l'autre, dans l'axe, ou des deux côtés
@@ -61,7 +62,10 @@ function rendre(pl: Plan, h: Al, m: Mode) {
 
 const f3 = (x: number) => +x.toFixed(3);
 const rendu = (niv: number) => { const de = (x: any) => (x.niveau ?? 0) === niv; const W = st().walls.filter(de), O = st().openings.filter(de); const mine = new Set(W.map((w) => w.id)); const pieces = (st().rooms as any[]).filter((r) => (r.wallIds ?? []).some((i: string) => mine.has(i)));
-  return { r: roomParts(W, pieces as never).map((p) => ({ x: p.surface?.exact ? 1 : 0, a: f3(p.surface?.area ?? 0), p: (p.surface?.pts ?? []).map((q) => [f3(q.x), f3(q.z)]) })), w: W.map((w) => [f3(w.a.x), f3(w.a.z), f3(w.b.x), f3(w.b.z), f3(w.epaisseur ?? 0)]), o: O.map((w) => [w.id, f3(w.a.x), f3(w.a.z), f3(w.b.x), f3(w.b.z)]) }; };
+  const parts = roomParts(W, pieces as never);
+  // Ce que l'app dit d'une porte : les deux pièces de son nom (passage.ts, à 35 cm), et les pièces dont le métré la retire.
+  const dit = (o: any) => { const L = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) || 1, m = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }, n = { x: -(o.b.z - o.a.z) / L, z: (o.b.x - o.a.x) / L }; const a = (s: number) => parts.findIndex((p) => p.surface && p.surface.pts.length >= 3 && dans([m.x + n.x * s * 0.35, m.z + n.z * s * 0.35], p.surface.pts.map((q) => [q.x, q.z] as P))); return [a(1), a(-1), parts.flatMap((p, i) => (baiesDeLaPiece(p, [o]).length ? [i] : []))]; };
+  return { r: parts.map((p) => ({ x: p.surface?.exact ? 1 : 0, a: f3(p.surface?.area ?? 0), p: (p.surface?.pts ?? []).map((q) => [f3(q.x), f3(q.z)]) })), w: W.map((w) => [f3(w.a.x), f3(w.a.z), f3(w.b.x), f3(w.b.z), f3(w.epaisseur ?? 0)]), o: O.map((w) => [w.id, f3(w.a.x), f3(w.a.z), f3(w.b.x), f3(w.b.z), ...dit(w)]) }; };
 const vider = () => { st().reset(); useScanStore.setState({ walls: [], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], saves: [], niveauCourant: 0 } as never); };
 
 /* ---------------- les plans ---------------- */
