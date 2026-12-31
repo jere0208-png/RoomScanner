@@ -1,4 +1,3 @@
-import { Appearance } from 'react-native';
 /**
  * L'APPARTEMENT D'EXEMPLE — ce qu'on ouvre depuis l'accueil avant d'avoir
  * relevé quoi que ce soit.
@@ -468,8 +467,8 @@ export function appartementExemple() {
     f.kind === 'applique' ? [{ ...f, luminaire: { modele: 'barre-de-miroir' } } as Fixture]
     : /chevet/.test(f.id) ? [f, { ...f, id: `ap-${f.id}`, kind: 'applique', height: 1.35, luminaire: { modele: 'applique-haut-bas' } } as Fixture]
     : [f]);
-  // Thème sombre : le catalogue entier, une lampe par regard (voir `.maestro/07_eclairage.yaml`).
-  if (Appearance.getColorScheme() === 'dark') {
+  // Le catalogue entier, une lampe par regard (voir `.maestro/07_eclairage.yaml`).
+  if (rooms.length > 0) {
     const catalogue = [
       pt(S, 'k1', 'dcl', 2.8, 2.85, { modele: 'dome', finition: 'noir', taille: 0.45, descente: 0.38 }),
       pt(S, 'k2', 'dcl', 3.7, 2.55, { modele: 'globe-opalin' }),
