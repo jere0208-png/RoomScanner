@@ -1,0 +1,241 @@
+[
+ {
+  "appui": "appui 3D",
+  "t": 70.7,
+  "images": 95,
+  "distinctes": 16,
+  "premier_mouvement_ms": 833,
+  "dernier_mouvement_ms": 1671,
+  "plus_long_trou_ms": 387,
+  "coupure": 0.05,
+  "coupure_ms": [
+   1381,
+   1464,
+   1931
+  ],
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    833,
+    21.41
+   ],
+   [
+    879,
+    16.44
+   ],
+   [
+    974,
+    2.64
+   ],
+   [
+    1053,
+    0.97
+   ],
+   [
+    1124,
+    0.77
+   ],
+   [
+    1176,
+    0.28
+   ],
+   [
+    1296,
+    0.58
+   ],
+   [
+    1381,
+    0.45
+   ],
+   [
+    1464,
+    1.18
+   ],
+   [
+    1539,
+    0.8
+   ],
+   [
+    1589,
+    0.51
+   ],
+   [
+    1671,
+    0.43
+   ],
+   [
+    1731,
+    0.22
+   ],
+   [
+    1774,
+    0.15
+   ],
+   [
+    1931,
+    0.17
+   ]
+  ]
+ },
+ {
+  "appui": "appui 2D",
+  "t": 76.59,
+  "images": 101,
+  "distinctes": 8,
+  "premier_mouvement_ms": 1146,
+  "dernier_mouvement_ms": 1680,
+  "plus_long_trou_ms": 1432,
+  "coupure": 0.0,
+  "coupure_ms": null,
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    1146,
+    41.44
+   ],
+   [
+    1205,
+    2.91
+   ],
+   [
+    1271,
+    0.87
+   ],
+   [
+    1330,
+    0.58
+   ],
+   [
+    1385,
+    2.03
+   ],
+   [
+    1566,
+    5.85
+   ],
+   [
+    1680,
+    38.22
+   ]
+  ]
+ },
+ {
+  "appui": "appui 3D",
+  "t": 79.89,
+  "images": 73,
+  "distinctes": 6,
+  "premier_mouvement_ms": 611,
+  "dernier_mouvement_ms": 1047,
+  "plus_long_trou_ms": 242,
+  "coupure": 0.0,
+  "coupure_ms": null,
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    611,
+    35.87
+   ],
+   [
+    852,
+    4.4
+   ],
+   [
+    956,
+    0.38
+   ],
+   [
+    1047,
+    0.36
+   ],
+   [
+    1146,
+    0.15
+   ]
+  ]
+ },
+ {
+  "appui": "appui 2D",
+  "t": 85.78,
+  "images": 74,
+  "distinctes": 5,
+  "premier_mouvement_ms": 1259,
+  "dernier_mouvement_ms": 1970,
+  "plus_long_trou_ms": 692,
+  "coupure": 0.0,
+  "coupure_ms": null,
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    1259,
+    41.45
+   ],
+   [
+    1397,
+    3.37
+   ],
+   [
+    1527,
+    6.07
+   ],
+   [
+    1970,
+    38.59
+   ]
+  ]
+ },
+ {
+  "appui": "appui 3D",
+  "t": 89.08,
+  "images": 99,
+  "distinctes": 10,
+  "premier_mouvement_ms": 619,
+  "dernier_mouvement_ms": 1019,
+  "plus_long_trou_ms": 915,
+  "coupure": 0.0,
+  "coupure_ms": null,
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    619,
+    11.78
+   ],
+   [
+    672,
+    19.51
+   ],
+   [
+    765,
+    7.54
+   ],
+   [
+    820,
+    5.19
+   ],
+   [
+    884,
+    0.73
+   ],
+   [
+    944,
+    0.76
+   ],
+   [
+    1019,
+    0.8
+   ],
+   [
+    1079,
+    0.18
+   ],
+   [
+    1837,
+    0.16
+   ]
+  ]
+ }
+]

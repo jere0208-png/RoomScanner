@@ -1,0 +1,39 @@
+[
+ {
+  "appui": "appui 3D",
+  "t": 34.97,
+  "images": 25,
+  "distinctes": 1,
+  "premier_mouvement_ms": null,
+  "dernier_mouvement_ms": null,
+  "plus_long_trou_ms": null,
+  "coupure": 0.0,
+  "coupure_ms": null,
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": []
+ },
+ {
+  "appui": "appui 2D",
+  "t": 43.28,
+  "images": 18,
+  "distinctes": 3,
+  "premier_mouvement_ms": 1799,
+  "dernier_mouvement_ms": 2329,
+  "plus_long_trou_ms": 530,
+  "coupure": 0.0,
+  "coupure_ms": null,
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    1799,
+    26.97
+   ],
+   [
+    2329,
+    30.27
+   ]
+  ]
+ }
+]

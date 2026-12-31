@@ -1,0 +1,156 @@
+[
+ {
+  "appui": "appui 3D",
+  "t": 37.97,
+  "images": 56,
+  "distinctes": 5,
+  "premier_mouvement_ms": 755,
+  "dernier_mouvement_ms": 755,
+  "plus_long_trou_ms": 988,
+  "coupure": 0.0,
+  "coupure_ms": null,
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    755,
+    29.38
+   ],
+   [
+    810,
+    0.21
+   ],
+   [
+    865,
+    0.22
+   ],
+   [
+    1206,
+    0.16
+   ]
+  ]
+ },
+ {
+  "appui": "appui 2D",
+  "t": 41.3,
+  "images": 79,
+  "distinctes": 5,
+  "premier_mouvement_ms": 641,
+  "dernier_mouvement_ms": 1826,
+  "plus_long_trou_ms": 1027,
+  "coupure": 8.84,
+  "coupure_ms": [
+   641,
+   729,
+   799
+  ],
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    641,
+    47.28
+   ],
+   [
+    729,
+    8.84
+   ],
+   [
+    799,
+    8.84
+   ],
+   [
+    1826,
+    22.09
+   ]
+  ]
+ },
+ {
+  "appui": "appui 3D",
+  "t": 44.61,
+  "images": 22,
+  "distinctes": 2,
+  "premier_mouvement_ms": 588,
+  "dernier_mouvement_ms": 588,
+  "plus_long_trou_ms": 145,
+  "coupure": 0.0,
+  "coupure_ms": null,
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    588,
+    29.17
+   ]
+  ]
+ },
+ {
+  "appui": "appui 2D",
+  "t": 47.9,
+  "images": 9,
+  "distinctes": 4,
+  "premier_mouvement_ms": 502,
+  "dernier_mouvement_ms": 699,
+  "plus_long_trou_ms": 115,
+  "coupure": 0.0,
+  "coupure_ms": null,
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    502,
+    27.04
+   ],
+   [
+    602,
+    9.22
+   ],
+   [
+    699,
+    22.54
+   ]
+  ]
+ },
+ {
+  "appui": "appui 3D",
+  "t": 51.21,
+  "images": 56,
+  "distinctes": 2,
+  "premier_mouvement_ms": 598,
+  "dernier_mouvement_ms": 598,
+  "plus_long_trou_ms": 180,
+  "coupure": 0.0,
+  "coupure_ms": null,
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    598,
+    29.17
+   ]
+  ]
+ },
+ {
+  "appui": "appui 2D",
+  "t": 54.51,
+  "images": 68,
+  "distinctes": 3,
+  "premier_mouvement_ms": 661,
+  "dernier_mouvement_ms": 1595,
+  "plus_long_trou_ms": 933,
+  "coupure": 0.0,
+  "coupure_ms": null,
+  "saut": 0.0,
+  "saut_ms": null,
+  "pas": [
+   [
+    661,
+    22.54
+   ],
+   [
+    1595,
+    22.09
+   ]
+  ]
+ }
+]
