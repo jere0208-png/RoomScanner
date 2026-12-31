@@ -1,0 +1,11 @@
++ grep VERDICT /tmp/gestes/journal.txt
+VERDICT ok   elec « Plan modifié. Annuler », en lecture
+VERDICT ok   elec « Sens » est à portée
+VERDICT ok   elec fiche fermée : la lecture
+VERDICT ok   elec l’interrupteur ouvre sa fiche, pas la porte
+VERDICT ok   elec pincer n’ouvre rien
+VERDICT ok   elec toucher la porte chambre ouvre sa fiche
+VERDICT ok   elec toucher la porte salle-d-eau ouvre sa fiche
+VERDICT ok   plan « Plan modifié. Annuler », en lecture
+VERDICT ok   plan « Sens » est à portée
+VERDICT ok   plan toucher la porte chambre ouvre sa fiche

@@ -1,0 +1,123 @@
+8 m porte-sde : 26 pt, couverte 56 %, à elle 92 %
+8 m porte-bureau : 30 pt, couverte 36 %, à elle 92 %
+8 m porte-chambre : 30 pt, couverte 28 %, à elle 96 %
+18 m porte-sde : 12 pt, couverte 100 %, à elle 60 %
+18 m porte-bureau : 14 pt, couverte 100 %, à elle 64 %
+18 m porte-chambre : 14 pt, couverte 92 %, à elle 76 %
+PASS __tests__/piecedumeuble.test.tsx (22.181 s)
+  la règle
+    ✓ la pièce choisie passe devant tout : la famille, le dernier posé, l’écran (3 ms)
+    ✓ la pièce choisie où il ne tient pas n’est pas proposée : la suite de l’ordre décide (1 ms)
+    ✓ le dernier meuble posé retient sa pièce quand rien ne le contredit (1 ms)
+    ✓ un lavabo ne va pas au salon parce que le canapé d’avant y était
+    ✓ deux chambres : celle où l’on meublait (1 ms)
+    ✓ la seule pièce de sa famille, même hors de l’écran (1 ms)
+    ✓ un séjour-cuisine est une cuisine pour le réfrigérateur
+    ✓ sinon la plus visible à l’écran, pas la plus grande du plan (2 ms)
+    ✓ le plan glissé hors de l’écran, ou pas encore mesuré : la plus grande (1 ms)
+    ✓ aucune pièce où il tienne : rien (1 ms)
+  le message de la pose s’accorde
+    ✓ « Baignoire posée », « Lits superposés posés » (2 ms)
+    ✓ au masculin, il ne reste que des noms masculins (11 ms)
+    ✓ un meuble sur mesure, nommé à la main : « Meuble posé », juste dans tous les cas
+  sur l’écran
+    ✓ le meuble se pose sans question ; le message dit où, et « Annuler » le reprend (2284 ms)
+    ✓ la pièce choisie sur le plan le reçoit, quelle que soit sa famille (281 ms)
+    ✓ le suivant suit le dernier posé, sauf quand sa famille dit le contraire (405 ms)
+    ✓ le dernier posé repris par « Annuler » ne décide plus de rien (172 ms)
+    ✓ trop grand pour la pièce choisie : il va dans une autre, et on le dit (274 ms)
+    ✓ trop grand partout : rien ne se pose, et la fenêtre dit la place qu’il faudrait (173 ms)
+    ✓ une pièce sans nom se compte parmi toutes, comme dans « Décorer » (143 ms)
+    ✓ une seule pièce : il ne pouvait aller nulle part ailleurs, on ne dit rien (81 ms)
+
+30 m porte-sde : 7 pt, couverte 100 %, à elle 80 %
+30 m porte-bureau : 8 pt, couverte 100 %, à elle 87 %
+30 m porte-chambre : 8 pt, couverte 100 %, à elle 93 %
+PASS __tests__/portevuedeloin.test.tsx (24.053 s)
+  ✓ relevé large de 8 m : chaque petite porte garde plus de la moitié des appuis sur sa cible entière (2883 ms)
+  ✓ relevé large de 18 m : chaque petite porte garde plus de la moitié des appuis sur sa cible entière (910 ms)
+  ✓ relevé large de 30 m : chaque petite porte garde plus de la moitié des appuis sur son dessin (803 ms)
+  ✓ relevé large de 8 m : le symbole de l’interrupteur, touché, n’ouvre pas la porte (584 ms)
+  ✓ relevé large de 30 m : le symbole de l’interrupteur, touché, n’ouvre pas la porte (538 ms)
+
+PASS __tests__/meublerdepuisdecorer.test.tsx
+  ✓ la phrase ne dit plus de fermer : elle porte « Meubler » (674 ms)
+  ✓ « Meubler » ouvre le catalogue sur cette pièce, et le meuble s’y pose sans question (953 ms)
+  ✓ le catalogue refermé oublie la pièce : le meuble suivant suit la règle commune (606 ms)
+  ✓ une pièce de l’étage : le plan y va, le catalogue pose au niveau affiché (646 ms)
+
+PASS __tests__/meublerdepuislafiche.test.tsx
+  ✓ un meuble ajouté depuis un meuble touché : sa fiche fermée, la séance continue (1106 ms)
+  ✓ le catalogue refermé sans rien poser : on relit, comme avant (759 ms)
+
+PASS __tests__/annulation.test.ts
+  « Annuler » défait un geste, pas deux
+    ✓ rend une prise à la fois, même posées coup sur coup (37 ms)
+    ✓ et vaut pour les pièces posées à la suite (12 ms)
+    ✓ mais un mur qu’on FAIT GLISSER reste un seul pas (9 ms)
+
+PASS __tests__/annulerlafiche.test.tsx (9.402 s)
+  ✓ ouverte par le bouton « Édition », elle ne dit rien : « Annuler » est à l’écran (715 ms)
+  après une retouche, « Annuler » est dans le message, au grand public
+    ✓ fermée par le vide : on relit, et l’appui rend la porte d’avant (1483 ms)
+    ✓ fermée par le sol : on relit, et l’appui rend la porte d’avant (959 ms)
+    ✓ ouvrir et refermer ne dit rien, une couleur remise non plus (1193 ms)
+    ✓ plusieurs retouches se défont ensemble ; ce qui précédait l’appui reste (1352 ms)
+  après une retouche, « Annuler » est dans le message, en mode Électricité
+    ✓ fermée par le vide : on relit, et l’appui rend la porte d’avant (912 ms)
+    ✓ fermée par le sol : on relit, et l’appui rend la porte d’avant (876 ms)
+    ✓ ouvrir et refermer ne dit rien, une couleur remise non plus (858 ms)
+    ✓ plusieurs retouches se défont ensemble ; ce qui précédait l’appui reste (821 ms)
+
+PASS __tests__/toucherouvre.test.tsx (38.364 s)
+  hors édition, un appui ouvre, au grand public
+    ✓ une porte : en Édition, choisie, en un geste, sans recadrer (2670 ms)
+    ✓ une fenêtre : en Édition, choisie, en un geste, sans recadrer (714 ms)
+    ✓ un meuble, touché en son milieu (549 ms)
+    ✓ la même porte se rouvre après « Terminer » (829 ms)
+  hors édition, un appui ouvre, en mode Électricité
+    ✓ une porte : en Édition, choisie, en un geste, sans recadrer (721 ms)
+    ✓ une fenêtre : en Édition, choisie, en un geste, sans recadrer (738 ms)
+    ✓ un meuble, touché en son milieu (646 ms)
+    ✓ la même porte se rouvre après « Terminer » (779 ms)
+  la fiche fermée rend la vue d’avant, au grand public
+    ✓ la croix (718 ms)
+    ✓ un appui dans le vide (460 ms)
+    ✓ un appui sur le sol (582 ms)
+    ✓ un second appui sur la porte (608 ms)
+    ✓ un meuble : le vide et le sol aussi (780 ms)
+    ✓ d’un élément à l’autre, la fiche change ; elle fermée, on relit (547 ms)
+    ✓ le nom d’une pièce ouvre son menu, comme en lecture (285 ms)
+  la fiche fermée rend la vue d’avant, en mode Électricité
+    ✓ la croix (608 ms)
+    ✓ un appui dans le vide (423 ms)
+    ✓ un appui sur le sol (577 ms)
+    ✓ un second appui sur la porte (402 ms)
+    ✓ un meuble : le vide et le sol aussi (645 ms)
+    ✓ d’un élément à l’autre, la fiche change ; elle fermée, on relit (381 ms)
+    ✓ le nom d’une pièce ouvre son menu, comme en lecture (364 ms)
+  l’Édition reste quand on y travaille
+    ✓ ouverte par son bouton : fermer une fiche ne la quitte pas (473 ms)
+    ✓ un mur choisi après la porte (267 ms)
+    ✓ un outil pris dans la barre (274 ms)
+    ✓ une porte retirée : « Annuler » reste sous la main (610 ms)
+  un geste raté ne choisit rien
+    ✓ glisser sur un meuble promène le plan ; le meuble reste où il est (178 ms)
+    ✓ pincer prend le plan, même posé sur un meuble (222 ms)
+    ✓ deux doigts posés puis levés sans bouger : rien (343 ms)
+    ✓ un appui à côté : l’élément que le doigt ne couvre pas ne s’ouvre pas (203 ms)
+  le reste garde ses gestes
+    ✓ en lecture, le sol ne répond pas et le nom ouvre son menu (200 ms)
+    ✓ la règle sortie garde tous les appuis (223 ms)
+    ✓ une note à poser aussi (270 ms)
+    ✓ la page de fin de scan se regarde (215 ms)
+  en mode Électricité
+    ✓ un appareil sous le doigt passe avant la porte et le meuble : sa fiche, sans quitter la lecture (287 ms)
+    ✓ un lien en cours garde tous les appuis (265 ms)
+    ✓ la retouche d’un plan enregistré ne se perd pas : elle attend la décision, le bouton est là (936 ms)
+
+Test Suites: 7 passed, 7 total
+Tests:       81 passed, 81 total
+Snapshots:   0 total
+Time:        38.917 s
+Ran all test suites matching /portevuedeloin|annulerlafiche|meublerdepuislafiche|toucherouvre|meublerdepuisdecorer|piecedumeuble|annulation/i.

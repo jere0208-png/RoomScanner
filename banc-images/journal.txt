@@ -1,0 +1,173 @@
+
+== plan-light
+   baie:porte-entree baie:passage baie:porte-bureau baie:porte-chambre baie:porte-sde baie:fenetre-sejour baie:porte-fenetre baie:fenetre-chambre baie:fenetre-bureau baie:fenetre-sde
+      baie:porte-entree 25 % (183,533) : fiche
+      baie:porte-entree 50 % (192,533) : fiche
+      baie:porte-entree 75 % (201,533) : fiche
+      baie:passage 25 % (184,465) : fiche
+      baie:passage 50 % (197,465) : fiche
+      baie:passage 75 % (210,465) : fiche
+      baie:porte-bureau 25 % (148,492) : fiche
+      baie:porte-bureau 50 % (148,499) : fiche
+      baie:porte-bureau 75 % (148,507) : fiche
+      baie:porte-chambre 25 % (239,408) : fiche
+      baie:porte-chambre 50 % (239,416) : fiche
+      baie:porte-chambre 75 % (239,424) : fiche
+      baie:porte-sde 25 % (239,487) : fiche
+      baie:porte-sde 50 % (239,494) : fiche
+      baie:porte-sde 75 % (239,501) : fiche
+      baie:fenetre-sejour 25 % (93,306) : fiche
+      baie:fenetre-sejour 50 % (107,306) : fiche
+      baie:fenetre-sejour 75 % (120,306) : fiche
+      baie:porte-fenetre 25 % (180,306) : fiche
+      baie:porte-fenetre 50 % (193,306) : fiche
+      baie:porte-fenetre 75 % (207,306) : fiche
+      baie:fenetre-chambre 25 % (288,306) : fiche
+      baie:fenetre-chambre 50 % (299,306) : fiche
+      baie:fenetre-chambre 75 % (310,306) : fiche
+      baie:fenetre-bureau 25 % (50,489) : fiche
+      baie:fenetre-bureau 50 % (50,499) : fiche
+      baie:fenetre-bureau 75 % (50,508) : fiche
+      baie:fenetre-sde 25 % (352,482) : fiche
+      baie:fenetre-sde 50 % (352,487) : fiche
+      baie:fenetre-sde 75 % (352,493) : fiche
+      meuble meuble:exemple-lit140-701-180
+      le vide rend la lecture
+      la charnière a changé de côté
+      le message est là, en lecture
+      la porte est revenue
+      un glissé n’ouvre rien
+      un pincement n’ouvre rien
+
+== plan-dark
+   baie:porte-entree baie:passage baie:porte-bureau baie:porte-chambre baie:porte-sde baie:fenetre-sejour baie:porte-fenetre baie:fenetre-chambre baie:fenetre-bureau baie:fenetre-sde
+      baie:porte-entree 25 % (183,533) : fiche
+      baie:porte-entree 50 % (192,533) : fiche
+      baie:porte-entree 75 % (201,533) : fiche
+      baie:passage 25 % (184,465) : fiche
+      baie:passage 50 % (197,465) : fiche
+      baie:passage 75 % (210,465) : fiche
+      baie:porte-bureau 25 % (148,492) : fiche
+      baie:porte-bureau 50 % (148,499) : fiche
+      baie:porte-bureau 75 % (148,507) : fiche
+      baie:porte-chambre 25 % (239,408) : fiche
+      baie:porte-chambre 50 % (239,416) : fiche
+      baie:porte-chambre 75 % (239,424) : fiche
+      baie:porte-sde 25 % (239,487) : fiche
+      baie:porte-sde 50 % (239,494) : fiche
+      baie:porte-sde 75 % (239,501) : fiche
+      baie:fenetre-sejour 25 % (93,306) : fiche
+      baie:fenetre-sejour 50 % (107,306) : fiche
+      baie:fenetre-sejour 75 % (120,306) : fiche
+      baie:porte-fenetre 25 % (180,306) : fiche
+      baie:porte-fenetre 50 % (193,306) : fiche
+      baie:porte-fenetre 75 % (207,306) : fiche
+      baie:fenetre-chambre 25 % (288,306) : fiche
+      baie:fenetre-chambre 50 % (299,306) : fiche
+      baie:fenetre-chambre 75 % (310,306) : fiche
+      baie:fenetre-bureau 25 % (50,489) : fiche
+      baie:fenetre-bureau 50 % (50,499) : fiche
+      baie:fenetre-bureau 75 % (50,508) : fiche
+      baie:fenetre-sde 25 % (352,482) : fiche
+      baie:fenetre-sde 50 % (352,487) : fiche
+      baie:fenetre-sde 75 % (352,493) : fiche
+      meuble meuble:exemple-lit140-701-180
+      le vide rend la lecture
+      la charnière a changé de côté
+      le message est là, en lecture
+      la porte est revenue
+      un glissé n’ouvre rien
+      un pincement n’ouvre rien
+
+== elec-light
+   baie:porte-entree baie:passage baie:porte-bureau baie:porte-chambre baie:porte-sde baie:fenetre-sejour baie:porte-fenetre baie:fenetre-chambre baie:fenetre-bureau baie:fenetre-sde
+      baie:porte-entree 25 % (183,533) : fiche
+      baie:porte-entree 50 % (192,533) : fiche
+      baie:porte-entree 75 % (201,533) : fiche
+      baie:passage 25 % (184,465) : fiche
+      baie:passage 50 % (197,465) : fiche
+      baie:passage 75 % (210,465) : fiche
+      baie:porte-bureau 25 % (148,492) : fiche
+      baie:porte-bureau 50 % (148,499) : fiche
+      baie:porte-bureau 75 % (148,507) : fiche
+      baie:porte-chambre 25 % (239,408) : fiche
+      baie:porte-chambre 50 % (239,416) : fiche
+      baie:porte-chambre 75 % (239,424) : fiche
+      baie:porte-sde 25 % (239,487) : fiche
+      baie:porte-sde 50 % (239,494) : fiche
+      baie:porte-sde 75 % (239,501) : fiche
+      baie:fenetre-sejour 25 % (93,306) : fiche
+      baie:fenetre-sejour 50 % (107,306) : fiche
+      baie:fenetre-sejour 75 % (120,306) : fiche
+      baie:porte-fenetre 25 % (180,306) : fiche
+      baie:porte-fenetre 50 % (193,306) : fiche
+      baie:porte-fenetre 75 % (207,306) : fiche
+      baie:fenetre-chambre 25 % (288,306) : fiche
+      baie:fenetre-chambre 50 % (299,306) : fiche
+      baie:fenetre-chambre 75 % (310,306) : fiche
+      baie:fenetre-bureau 25 % (50,489) : fiche
+      baie:fenetre-bureau 50 % (50,499) : fiche
+      baie:fenetre-bureau 75 % (50,508) : fiche
+      baie:fenetre-sde 25 % (352,482) : fiche
+      baie:fenetre-sde 50 % (352,487) : fiche
+      baie:fenetre-sde 75 % (352,493) : fiche
+      meuble meuble:exemple-lit140-701-180
+      le vide rend la lecture
+      la charnière a changé de côté
+      le message est là, en lecture
+      la porte est revenue
+      l’interrupteur ouvre sa fiche, en lecture
+      un glissé n’ouvre rien
+      un pincement n’ouvre rien
+
+== elec-dark
+   baie:porte-entree baie:passage baie:porte-bureau baie:porte-chambre baie:porte-sde baie:fenetre-sejour baie:porte-fenetre baie:fenetre-chambre baie:fenetre-bureau baie:fenetre-sde
+      baie:porte-entree 25 % (183,533) : fiche
+      baie:porte-entree 50 % (192,533) : fiche
+      baie:porte-entree 75 % (201,533) : fiche
+      baie:passage 25 % (184,465) : fiche
+      baie:passage 50 % (197,465) : fiche
+      baie:passage 75 % (210,465) : fiche
+      baie:porte-bureau 25 % (148,492) : fiche
+      baie:porte-bureau 50 % (148,499) : fiche
+      baie:porte-bureau 75 % (148,507) : fiche
+      baie:porte-chambre 25 % (239,408) : fiche
+      baie:porte-chambre 50 % (239,416) : fiche
+      baie:porte-chambre 75 % (239,424) : fiche
+      baie:porte-sde 25 % (239,487) : fiche
+      baie:porte-sde 50 % (239,494) : fiche
+      baie:porte-sde 75 % (239,501) : fiche
+      baie:fenetre-sejour 25 % (93,306) : fiche
+      baie:fenetre-sejour 50 % (107,306) : fiche
+      baie:fenetre-sejour 75 % (120,306) : fiche
+      baie:porte-fenetre 25 % (180,306) : fiche
+      baie:porte-fenetre 50 % (193,306) : fiche
+      baie:porte-fenetre 75 % (207,306) : fiche
+      baie:fenetre-chambre 25 % (288,306) : fiche
+      baie:fenetre-chambre 50 % (299,306) : fiche
+      baie:fenetre-chambre 75 % (310,306) : fiche
+      baie:fenetre-bureau 25 % (50,489) : fiche
+      baie:fenetre-bureau 50 % (50,499) : fiche
+      baie:fenetre-bureau 75 % (50,508) : fiche
+      baie:fenetre-sde 25 % (352,482) : fiche
+      baie:fenetre-sde 50 % (352,487) : fiche
+      baie:fenetre-sde 75 % (352,493) : fiche
+      meuble meuble:exemple-lit140-701-180
+      le vide rend la lecture
+      la charnière a changé de côté
+      le message est là, en lecture
+      la porte est revenue
+      l’interrupteur ouvre sa fiche, en lecture
+      un glissé n’ouvre rien
+      un pincement n’ouvre rien
+      loin baie:porte-chambre 25 % (218,415)
+      loin baie:porte-chambre 50 % (218,418)
+      loin baie:porte-chambre 75 % (218,422)
+      loin baie:porte-sde 25 % (218,449)
+      loin baie:porte-sde 50 % (218,452)
+      loin baie:porte-sde 75 % (218,455)
+      loin baie:porte-bureau 25 % (178,451)
+      loin baie:porte-bureau 50 % (178,455)
+      loin baie:porte-bureau 75 % (178,458)
+
+0 raté(s)
