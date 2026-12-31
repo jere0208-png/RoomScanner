@@ -260,11 +260,11 @@ export function requirementFor(use: RoomUse, area: number): RoomRequirement {
     case 'sejour':
       return {
         socles: Math.min(7, Math.max(5, Math.ceil(area / 4))),
-        rj45: 1,
+        rj45: 2,
         surPlan: 0,
         regle:
           'Séjour : un socle 16 A par tranche de 4 m², cinq au minimum, ' +
-          'sept au-delà de 28 m², et au moins une prise de communication RJ45.',
+          'sept au-delà de 28 m², et deux prises RJ45 côte à côte.',
       };
     case 'chambre':
       return {
@@ -335,6 +335,26 @@ export function requirementFor(use: RoomUse, area: number): RoomRequirement {
         regle: 'Autre pièce d’au moins 4 m² : un socle 16 A au minimum.',
       };
   }
+}
+
+/**
+ * COMBIEN DE RJ45 DANS LE LOGEMENT : 2 dans un T1, 3 dans un T2, 4 au-delà.
+ * Trois règles se contredisaient — une au séjour, « deux par pièce » sur la
+ * fiche de la prise, et une par pièce principale au total : un T3 à trois RJ45
+ * passait pour conforme.
+ */
+export function rj45DuLogement(principales: number): number {
+  return Math.min(4, Math.max(1, principales) + 1);
+}
+
+/** Deux RJ45 sous une même plaque, ou sur deux plaques voisines. */
+function rjCoteACote(fixtures: Fixture[]): boolean {
+  const rj = fixtures.filter((f) => rjOf(f.kind) > 0);
+  return rj.some(
+    (a, i) =>
+      rjOf(a.kind) > 1 ||
+      rj.slice(i + 1).some((b) => a.wallId === b.wallId && a.side === b.side && Math.abs(a.along - b.along) <= 0.3),
+  );
 }
 
 /** Ce que la cuisine ouverte prend au séjour, quand on compte ses socles (m²). */
@@ -1244,12 +1264,21 @@ export function checkElectrical(
         roomId: room.id,
         severity: 'alerte',
         code: 'rj45',
-        message: `${label} : aucune prise RJ45`,
+        message: rj45 === 0 ? `${label} : aucune prise RJ45` : `${label} : ${rj45} prise RJ45 sur ${req.rj45}`,
         regle: req.regle,
         // Le mot tient dans un bouton de téléphone : « Poser une prise
         // RJ45 » sortait tronqué en « Poser une prise R… », ce qui ne dit
         // plus rien du tout. Sur un chantier, on dit « une RJ ».
         fix: { type: 'poser', kind: 'rj45', label: 'Poser RJ45' },
+      });
+    } else if (use === 'sejour' && !rjCoteACote(mine)) {
+      // Le compte y est : l'emplacement se dit, il ne s'accuse pas.
+      out.push({
+        roomId: room.id,
+        severity: 'info',
+        code: 'rj45',
+        message: `${label} : les deux RJ45 ne sont pas côte à côte`,
+        regle: 'Au séjour, deux RJ45 vont ensemble, près de la prise TV : la box et le téléviseur s’y branchent.',
       });
     }
     if (req.surPlan > 0) {
@@ -1506,7 +1535,7 @@ export function checkElectrical(
   const principalesIci = rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name, r.kind))).length;
   const principales = logement?.principales ?? principalesIci;
   const rj45Total = logement?.rj45 ?? fixtures.reduce((somme, f) => somme + rjOf(f.kind), 0);
-  const rj45Min = Math.max(2, principales);
+  const rj45Min = rj45DuLogement(principales);
   if (principales > 0 && rj45Total < rj45Min) {
     /*
       CE QUI MANQUE À L'ÉTAGE SE POSE À L'ÉTAGE — « Normes auto » au rez-de-
@@ -1523,8 +1552,8 @@ export function checkElectrical(
         rj45Total > 1 ? 's' : ''
       } RJ45 sur ${rj45Min}`,
       regle:
-        'Une prise de communication au minimum par pièce principale, et ' +
-        'jamais moins de deux dans le logement.' +
+        'Deux RJ45 dans un T1, trois dans un T2, quatre à partir du T3 : ' +
+        'deux au séjour, une dans chaque autre pièce principale.' +
         (ailleurs ? ' Posez-la dans la pièce qui n’en a pas : elle peut être à un autre étage.' : ''),
       // Sans pièce : le constat vaut pour le logement, et c'est ce qui le dit
       // une seule fois dans une maison à étages (`constatsDuLogement`). La

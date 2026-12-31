@@ -4,11 +4,11 @@
  * et le cas juste se tait. La sécurité d'abord : l'eau, puis le chauffage.
  */
 import type { CeilingFixture, CeilingKind } from '../src/geometry/ceiling';
-import type { Fixture, FixtureKind } from '../src/geometry/electrical';
+import { rjOf, type Fixture, type FixtureKind } from '../src/geometry/electrical';
 import { roomParts, type WallSeg } from '../src/geometry/floorplan';
 import { constatsDuLogement } from '../src/geometry/listedulogement';
 import { corrigerConstat, poserAuxNormes } from '../src/geometry/auto';
-import { fixturePlacement, planCircuits, planDifferentials, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
+import { fixturePlacement, planCircuits, planDifferentials, rj45DuLogement, roomInputsOf, volumesDesAppareils } from '../src/geometry/nfc15100';
 import { contourDuVolume, volumeAt, volumeVerdict, wetZones } from '../src/geometry/volumes';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
@@ -230,5 +230,46 @@ describe('5. le calibre du différentiel suit ce qu’il porte', () => {
 
   it('le nombre de différentiels, lui, ne bouge pas', () => {
     expect([30, 80, 132].map((s) => calibres(prises(60), s).length)).toEqual([2, 3, 4]);
+  });
+});
+
+describe('6. les RJ45 : deux au séjour, et un minimum par taille de logement', () => {
+  const rj = (fixtures: Fixture[], nom = 'Séjour') =>
+    constats({ rooms: deuxPieces(nom, 'Chambre'), fixtures }).filter((i) => i.code === 'rj45').map((i) => [i.severity, i.message]);
+
+  it('T1 : 2, T2 : 3, à partir du T3 : 4', () => {
+    expect([1, 2, 3, 5].map(rj45DuLogement)).toEqual([2, 3, 4, 4]);
+  });
+
+  it('une seule au séjour ne suffit plus ; deux ensemble, si', () => {
+    const chambre = app('rj45', 'n2', 1, 0.25);
+    expect(rj([app('rj45', 'n1', 1, 0.25), chambre])).toEqual([
+      ['alerte', 'Séjour : 1 prise RJ45 sur 2'],
+      ['alerte', 'Logement : 2 prises RJ45 sur 3'],
+    ]);
+    expect(rj([app('rj2', 'n1', 1, 0.25), chambre])).toEqual([]);
+  });
+
+  it('deux séparées : une information, pas une faute', () => {
+    const chambre = app('rj45', 'n2', 1, 0.25);
+    expect(rj([app('rj45', 'n1', 1, 0.25), app('rj45', 'n1', 3, 0.25), chambre])).toEqual([
+      ['info', 'Séjour : les deux RJ45 ne sont pas côte à côte'],
+    ]);
+  });
+
+  it('« Normes auto » pose les deux ensemble, ou la seconde contre la première', () => {
+    const rooms = deuxPieces('Séjour', 'Chambre');
+    const auto = (fixtures: Fixture[]) => {
+      const pose = poserAuxNormes({
+        rooms: pieces(rooms), walls: MURS, openings: [], objects: [], fixtures, ceiling: [],
+        placement: fixturePlacement(fixtures, MURS, pieces(rooms)), id,
+      });
+      return [...fixtures, ...pose.fixtures];
+    };
+    for (const depart of [[], [app('rj45', 'n1', 1, 0.25)]]) {
+      const tout = auto(depart);
+      expect(rj(tout)).toEqual([]);
+      expect(tout.reduce((k, f) => k + rjOf(f.kind), 0)).toBe(3);
+    }
   });
 });

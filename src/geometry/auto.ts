@@ -411,6 +411,29 @@ function emprise(
 }
 
 /**
+ * LA SECONDE RJ45 DU SÉJOUR VA CONTRE LA PREMIÈRE : la box et le téléviseur se
+ * branchent au même endroit. Null si la première n'a pas la place à côté d'elle.
+ */
+function contreLaRj(
+  murs: WallSeg[],
+  openings: WallSeg[],
+  objets: Parameters<typeof placesLibres>[2],
+  fixtures: Fixture[],
+  interieur: Pt,
+  sol: number,
+): { wall: WallSeg; along: number; side: 1 | -1; height: number } | null {
+  for (const rj of fixtures.filter((f) => rjOf(f.kind) > 0)) {
+    const pas = (FIXTURES[rj.kind].w + FIXTURES.rj45.w) / 2 + 0.005;
+    // Sans elle : c'est justement contre elle qu'on pose.
+    const places = placesLibres(murs, openings, objets, fixtures.filter((f) => f !== rj), interieur, rj.height, sol);
+    const m = places.find((p) => p.wall.id === rj.wallId && p.side === rj.side);
+    const along = [rj.along + pas, rj.along - pas].find((t) => m?.libres.some(([x0, x1]) => t >= x0 && t <= x1));
+    if (m && along !== undefined) return { wall: m.wall, along, side: m.side, height: rj.height };
+  }
+  return null;
+}
+
+/**
  * POSE TOUT CE QUI MANQUE, PIÈCE PAR PIÈCE.
  *
  * Retourne les appareils À AJOUTER — jamais la liste complète : ce qui est
@@ -625,7 +648,17 @@ export function poserAuxNormes(input: {
     if (manqueRj > 0) {
       // Le rapport annonce ce qui a ÉTÉ posé, pas ce qui manquait : une
       // RJ45 sur deux trouvée, le texte disait quand même « 2 prises ».
-      const faitRj = poser('rj45', manqueRj, H_RJ);
+      // Au séjour les deux vont ensemble : sous une plaque double, ou contre celle qui y est.
+      const contre = use === 'sejour' && manqueRj === 1 ? contreLaRj(murs, input.openings, objets, dedans, room.interieur, sol) : null;
+      if (contre) {
+        const { wall, ...place } = contre;
+        fixtures.push({ id: input.id('rj45'), kind: 'rj45', wallId: wall.id, ...place });
+      }
+      const faitRj = contre
+        ? 1
+        : manqueRj === 2
+          ? 2 * poser('rj2', 1, H_RJ)
+          : poser('rj45', manqueRj, H_RJ);
       if (faitRj > 0) {
         pose.push(`${faitRj} prise${faitRj > 1 ? 's' : ''} RJ45`);
       }
@@ -881,6 +914,14 @@ export function corrigerConstat(
   for (const room of candidates) {
     const murs = ctx.walls.filter((w) => room.wallIds.includes(w.id) && !estGardeCorps(w));
     if (murs.length === 0) continue;
+    if (fix.kind === 'rj45' && roomUse(room.name, room.kind) === 'sejour') {
+      const siens = ctx.objects.filter((o) => !o.roomId || o.roomId === room.id);
+      const contre = contreLaRj(murs, ctx.openings, siens, ctx.fixtures, room.interieur, solDesMurs(ctx.walls));
+      if (contre) {
+        const { wall, ...place } = contre;
+        return { fixtures: [{ id: ctx.id('rj45'), kind: 'rj45', wallId: wall.id, ...place }], ceiling: [] };
+      }
+    }
     /*
       Une prise d'appareil sans appareil relevé va au-dessus du meuble bas —
       mais jamais derrière un meuble haut (revue « Nadia » : une 20 A

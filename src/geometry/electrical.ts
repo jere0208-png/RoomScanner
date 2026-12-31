@@ -505,7 +505,7 @@ export const FIXTURES: Record<FixtureKind, FixtureSpec> = {
     depth: 0.022,
     color: C_FAIBLE,
     std: 0.25,
-    note: 'Deux au minimum par pièce principale.',
+    note: 'Deux côte à côte au séjour, une dans chaque autre pièce principale.',
   },
   tv: {
     label: 'Prise TV',
