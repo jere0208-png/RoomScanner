@@ -254,7 +254,7 @@ function commeConseil(l: Lecture, note: number, points: number, familles: string
     - 1.2 * Math.max(0, points - Math.max(5, l.aire / 4))
     - 6 * Math.max(0, f.size - 3)
     - (f.has('corniche') && semes ? 8 : 0)
-    + (servis ? 10 * servis : f.has('plan') || f.has('chevets') || f.has('miroir') ? 1.5 : 0);
+    + (servis ? 20 * servis : f.has('plan') || f.has('chevets') || f.has('miroir') ? 1.5 : 0);
 }
 
 /** La conseillée ; puis, à chaque tour, la meilleure de celles qui ne ressemblent à aucune autre. */

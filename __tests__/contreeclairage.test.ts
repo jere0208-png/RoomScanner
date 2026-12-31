@@ -7,6 +7,7 @@ import { lirePieceAEclairer } from '../src/geometry/pieceAEclairer';
 import { proposerEclairage } from '../src/geometry/propositionsLumiere';
 import { fautesDuChoix } from '../tools/eclairage/regles';
 import { CUISINES as TOUTES_LES_CUISINES } from '../tools/eclairage/contre';
+import { pieceAuHasard } from '../tools/eclairage/hasard';
 import { planDuBanc, type PieceDuBanc } from '../tools/eclairage/logements';
 
 const plan = (p: PieceDuBanc) => planDuBanc({ nom: 'contre', pieces: [p] }, p);
@@ -57,6 +58,14 @@ it('toutes les cuisines ouvertes : la conseillée sert chaque plateau, et reste 
     // « Conseillé » n'est pas « le plus chargé » : une lampe pour deux mètres carrés, trois sortes au plus.
     const [X, Z] = p.forme as [number, number];
     expect([p.nom, ps[0].points.length <= Math.max(8, (X * Z) / 2), new Set(ps[0].familles).size <= 4]).toEqual([p.nom, true, true]);
+  }
+});
+
+it('trouvées par le tirage : la table et l’îlot passent avant la bande LED et le plan de travail', () => {
+  for (const g of [6709, 7591]) {
+    const { l, p } = pieceAuHasard(g);
+    const piece = lirePieceAEclairer(planDuBanc(l, p), 'piece')!;
+    expect([g, fautesDuChoix(piece, proposerEclairage(piece))]).toEqual([g, []]);
   }
 });
 

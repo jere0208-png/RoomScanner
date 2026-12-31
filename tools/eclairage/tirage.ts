@@ -54,7 +54,7 @@ function essayer(g: number, l: LogementDuBanc, p: PieceDuBanc) {
   // partout à la fois, et elle ne cède jamais plus de dix points sur cent.
   // Chaque plateau compte : la table ET l'îlot, mesurés au-dessus du meuble et non lus dans le nom.
   const plateaux = lesPlateaux(piece);
-  const sert = (q: (typeof ps)[number]) => 2 * plateaux.filter((x) => pendAuDessus(x.m, q.points)).length + (q.familles.some((f) => /^(plan|chevets|miroir)$/.test(f)) ? 1 : 0);
+  const sert = (q: (typeof ps)[number]) => 2 * plateaux.filter((x) => pendAuDessus(x.m, q.points, piece.hauteur)).length + (q.familles.some((f) => /^(plan|chevets|miroir)$/.test(f)) ? 1 : 0);
   const sortes = (q: (typeof ps)[number]) => new Set(q.familles).size;
   const charge = (q: (typeof ps)[number]) => q.familles.includes('corniche') && q.familles.some((f) => /^(trame|lignes?|angles|paires|pourtour)$/.test(f));
   for (const q of ps.slice(1)) {
@@ -62,7 +62,7 @@ function essayer(g: number, l: LogementDuBanc, p: PieceDuBanc) {
     if (q.note > ps[0].note + 10) faute('la conseillée est bien moins bonne qu’une autre', ou(`${ps[0].nom} ${ps[0].note} < ${q.nom} ${q.note}`));
   }
   for (const f of fautesDuChoix(piece, ps)) faute(f.replace(/ (?:: |\().*/, ''), ou(f));
-  if (plateaux.length) { avecPlateau += 1; if (plateaux.some((x) => !ps.some((q) => pendAuDessus(x.m, q.points)))) sansLampe += 1; }
+  if (plateaux.length) { avecPlateau += 1; if (plateaux.some((x) => !ps.some((q) => pendAuDessus(x.m, q.points, piece.hauteur)))) sansLampe += 1; }
   decales += ps.filter((q) => presqueAlignes(piece, q)).length;
   if (new Set(ps.map((q) => q.nom)).size !== ps.length) faute('deux idées du même nom', ou());
   for (const q of ps) for (const f of fautesDe(piece, q)) faute(f, ou(q.nom));
