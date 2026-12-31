@@ -7,8 +7,9 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined), removeItem: jest.fn(async () => undefined),
 }));
 import { useScanStore } from '../src/store/scanStore';
-import { detectRooms, fusionnerMursDoubles, joindreLesCoins, massifsTechniques, nettoyerLesMurs, prolongerLesBouts, roomParts, souderLesMurs, toSegment, type WallSeg } from '../src/geometry/floorplan';
-import { DECROCHES, logement, type Decroche, type Logement, type PLAGES } from '../tools/epreuves/logements';
+import { detectRooms, fusionnerMursDoubles, joindreLesCoins, massifsTechniques, prolongerLesBouts, roomParts, souderLesMurs, toSegment, type WallSeg } from '../src/geometry/floorplan';
+import { releveSoude } from '../src/geometry/logique';
+import { DECROCHES, baionnette, logement, type Decroche, type Logement, type PLAGES } from '../tools/epreuves/logements';
 import { aire, contourTenu } from '../tools/epreuves/retoursDeRoomPlan';
 import { hasard } from '../tools/epreuves/scenesDuScan';
 
@@ -109,7 +110,7 @@ it('une cloison en baïonnette garde ses deux faces : deux pièces', () => {
     ...contour('b', [[3.84, 0], [7.57, 0], [7.57, 3.73], [3.98, 3.73], [3.98, 1.12], [3.84, 1.12]]),
   ];
   expect(fusionnerMursDoubles(murs).filter((w) => w.deuxFaces)).toHaveLength(2);
-  expect(detectRooms(nettoyerLesMurs(murs))).toHaveLength(2);
+  expect(detectRooms(releveSoude(murs, []).walls)).toHaveLength(2);
 });
 it('un trou de 35 cm se ferme, un trou de 42 cm reste ; une cloison arrêtée à 35 cm du mur d’en face aussi', () => {
   const trou = (l: number) => prolongerLesBouts([trait('a', 0, 0, 2, 0), trait('b', 2 + l, 0, 5, 0)]);
@@ -118,14 +119,20 @@ it('un trou de 35 cm se ferme, un trou de 42 cm reste ; une cloison arrêtée à
   const epi = prolongerLesBouts([trait('a', 0, 3, 6, 3), trait('b', 3, 0, 3, 2.65)]);
   expect(epi[1].b.z).toBe(2.65);
 });
+it('redresser les murs ne recroise pas une baïonnette : le filet juge le plan fini', () => {
+  for (const [g, bruit] of [[2789, 0.007], [4428, 0.007], [1257, 0.015], [1676, 0.015], [2816, 0.015], [2314, 0.02]]) {
+    expect([g, finir(baionnette(hasard(g), { bruit })).pieces]).toEqual([g, 2]);
+  }
+  for (let i = 0; i < 20; i++) expect(finir(baionnette(hasard(905 + i))).pieces).toBe(2);
+});
 it('le filet : si les décrochés coûtent une pièce, les murs se soudent sans eux', () => {
   for (const [quoi, plages] of [['gaineFacade', { avance: [0.03, 0.07] }], ['doublageCloison', { avance: [0.05, 0.13], bruit: 0.02 }]] as [Decroche, Partial<typeof PLAGES>][]) {
     for (let i = 0; i < 40; i++) {
       const l = logement(hasard(905 + i), quoi, plages);
       const segs = l.surfaces.map((x) => toSegment(x));
-      const murs = segs.filter((x) => x.type === 'wall');
-      const n = (w: WallSeg[]) => detectRooms(w, undefined, segs.filter((x) => x.type !== 'wall')).length;
-      expect(n(nettoyerLesMurs(murs, segs.filter((x) => x.type !== 'wall')))).toBeGreaterThanOrEqual(n(souderLesMurs(murs, false)));
+      const [murs, baies] = [segs.filter((x) => x.type === 'wall'), segs.filter((x) => x.type !== 'wall')];
+      const n = (w: WallSeg[]) => detectRooms(w, undefined, baies).length;
+      expect(n(releveSoude(murs, baies).walls)).toBeGreaterThanOrEqual(n(souderLesMurs(murs, false)));
     }
   }
 });

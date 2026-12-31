@@ -37,7 +37,7 @@
  */
 import type { ObjectData } from 'react-native-room-scan';
 import { DOUTES, lireLeProfil, type ProfilDessus } from './coffreLidar';
-import { reprojectOpenings, segLength, straightenWalls, type Pt, type WallSeg } from './floorplan';
+import { AIRE_SANS_PORTE, detectRooms, piecesSansNom, reprojectOpenings, segLength, souderLesMurs, straightenWalls, type Pt, type WallSeg } from './floorplan';
 
 /** Les écarts que le scan fait, et en deçà desquels on aligne (m, °). */
 export const TOLERANCES_DU_RELEVE = {
@@ -519,4 +519,27 @@ export function releveLogique(walls: WallSeg[], openings: WallSeg[]): { walls: W
   const pieds = murs.filter((w) => w.type === 'wall').map((w) => w.yCenter - w.height / 2);
   const sol = pieds.length > 0 ? Math.min(...pieds) : 0;
   return { walls: murs, openings: baiesLogiques(suivies, sol) };
+}
+
+/**
+ * UN DÉCROCHÉ NE COÛTE JAMAIS UNE PIÈCE — les murs bruts d'un scan neuf, d'un
+ * étage, d'un passage de plus, soudés puis ramenés à la logique. Ils se soudent
+ * aussi sans les règles des décrochés : si elles perdent une pièce ou un sol, ou
+ * inventent un recoin, on s'en passe. On juge le plan FINI : redresser peut
+ * encore croiser deux murs. La porte fait d'un recoin une pièce.
+ */
+export function releveSoude(murs: WallSeg[], baies: WallSeg[]): { walls: WallSeg[]; openings: WallSeg[] } {
+  const [neuf, simple] = [souderLesMurs(murs), souderLesMurs(murs, false)];
+  const fini = releveLogique(neuf, baies);
+  const pareil = (w: WallSeg, v?: WallSeg) =>
+    !!v && w.id === v.id && Math.hypot(w.a.x - v.a.x, w.a.z - v.a.z, w.b.x - v.b.x, w.b.z - v.b.z) < 1e-4;
+  // Aucun décroché : rien à départager.
+  if (neuf.length === simple.length && neuf.every((w, i) => pareil(w, simple[i]))) return fini;
+  const sans = releveLogique(simple, baies);
+  const [a, b] = [fini, sans].map((r) => detectRooms(r.walls, undefined, r.openings));
+  const recoins = (pieces: typeof a) => pieces.filter((p) => p.area < AIRE_SANS_PORTE).length;
+  // Sans la place des noms, le gros du calcul : personne ne les lit ici.
+  const sols = (r: typeof fini, pieces: typeof a) =>
+    piecesSansNom(r.walls, pieces.map((p, i) => ({ id: `${i}`, name: '', wallIds: p.wallIds }))).filter((p) => p.surface?.exact).length;
+  return recoins(a) > recoins(b) || sols(fini, a) < sols(sans, b) ? sans : fini;
 }

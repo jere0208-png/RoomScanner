@@ -61,3 +61,15 @@ export function logement(h: Hasard, quoi: Decroche, plages: Partial<typeof PLAGE
   ];
   return { surfaces: [...murs, ...baies], pieces, baies: baies.map((o) => [o.transform![12], o.transform![14]] as Coin) };
 }
+
+/** Deux pièces dont la cloison fait un coude, relevé des deux côtés : un placard rentré dans la voisine. */
+export function baionnette(h: Hasard, { coude = [0.1, 0.4], cloison = [0.07, 0.15], bruit = PLAGES.bruit } = {}): Logement {
+  const [a, b, c] = [h.entre(3, 5), h.entre(3, 4), h.entre(2.6, 4)];
+  const [e, x, p] = [h.entre(cloison[0], cloison[1]), h.entre(1, 2), h.entre(coude[0], coude[1])];
+  const [n, X] = [a + e, a + e + c];
+  const pieces: Coin[][] = [
+    [[0, 0], [a, 0], [a, x], [a + p, x], [a + p, b], [0, b]],
+    [[n, 0], [X, 0], [X, b], [n + p, b], [n + p, x - e], [n, x - e]],
+  ];
+  return { surfaces: pieces.flatMap((q, i) => mursDe(q, h, bruit).map((m) => ({ ...m, id: `0000000${i}${m.id.slice(8)}` }))), pieces, baies: [] };
+}

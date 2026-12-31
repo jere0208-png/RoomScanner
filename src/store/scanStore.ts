@@ -112,7 +112,6 @@ import {
   wallRuns,
   weldCorners,
   facadesDePlacard,
-  nettoyerLesMurs,
   souderLesMurs,
   estDessine,
   longueurCotee,
@@ -152,7 +151,7 @@ import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
-import { avecLesBordsDuLidar, portesDoubles, releveLogique, sansMeublesEnDouble } from '../geometry/logique';
+import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
 import {
@@ -5611,8 +5610,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const segments = tracerLesRetours(placardsEtage.segments, r.retours, piecesDesMurs);
     // Le coin resté ouvert se ferme ici aussi, comme dans `finalize` : sinon la
     // même chambre, juste au rez-de-chaussée, disparaissait à l'étage.
-    const nettoyes = nettoyerLesMurs(segments.filter((s) => s.type === 'wall'), segments.filter((s) => s.type !== 'wall'));
-    if (nettoyes.length === 0) {
+    // Puis la logique de construction : d'équerre, sur des niveaux communs.
+    const logique = releveSoude(segments.filter((s) => s.type === 'wall'), segments.filter((s) => s.type !== 'wall'));
+    if (logique.walls.length === 0) {
       // Rien d'exploitable : on rend le plan tel qu'il était (voir `stop`, qui le dit).
       set({
         processing: false,
@@ -5622,8 +5622,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       return;
     }
-    // La logique de construction : d'équerre, sur des niveaux communs.
-    const logique = releveLogique(nettoyes, segments.filter((s) => s.type !== 'wall'));
     const bruts = logique.walls;
     const ouverturesBrutes = logique.openings;
 
@@ -10703,8 +10701,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         pièce. Sans les réunir, chaque arête doublée fausse le parcours des
         faces, et le logement ressort en une seule pièce, ou en aucune.
       */
-      const nettoyes = nettoyerLesMurs(segments.filter((x) => x.type === 'wall'), segments.filter((x) => x.type !== 'wall'));
-      if (nettoyes.length === 0) {
+      // Puis la logique de construction : d'équerre, sur des niveaux communs.
+      const logique = releveSoude(segments.filter((x) => x.type === 'wall'), segments.filter((x) => x.type !== 'wall'));
+      if (logique.walls.length === 0) {
         // Rien d'exploitable : on rend le plan tel qu'il était.
         set({
           processing: false,
@@ -10713,8 +10712,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         });
         return;
       }
-      // La logique de construction : d'équerre, sur des niveaux communs.
-      const logique = releveLogique(nettoyes, segments.filter((x) => x.type !== 'wall'));
       const venus = logique.walls;
       const jeu = jeuDuNiveau(st, n);
       /*
@@ -11376,14 +11373,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         l'étage les réunissaient ; ici, les deux pièces ressortaient en une
         seule, ouverte, « deux murs se superposent ».
       */
-      const nettoyes = nettoyerLesMurs(segments.filter((s) => s.type === 'wall'), segments.filter((s) => s.type !== 'wall'));
       /*
         LA LOGIQUE DE CONSTRUCTION — relevé du patron : « même si le scan
         repère quelques centimètres de différence, il doit les réaligner ».
         Les murs d'équerre et à la même hauteur, les baies sur leurs niveaux
         communs (voir `geometry/logique`).
       */
-      const logique = releveLogique(nettoyes, segments.filter((s) => s.type !== 'wall'));
+      const logique = releveSoude(segments.filter((s) => s.type === 'wall'), segments.filter((s) => s.type !== 'wall'));
       // Le refend relevé d'un seul côté : le chemin de la caméra dit lequel
       // (voir `marquerLesFacesVues`, D7).
       // Et la nature de chaque mur, devinée — épaisseur mesurée, façade —, à

@@ -4130,7 +4130,7 @@ export function fusionnerMursDoubles(
     jusqu'à 45 cm.
   */
   ecartMax = 0.45,
-  /** Reconnaître ce qui avance devant un mur (voir `nettoyerLesMurs`). */
+  /** Reconnaître ce qui avance devant un mur (voir `releveSoude`). */
   decroches = true,
 ): WallSeg[] {
   const walls = avecLesJouesManquantes(sansEclatsLeLong(murs), decroches);
@@ -6700,7 +6700,7 @@ export function facesFermees(walls: WallSeg[]): DetectedRoom[] {
  */
 // Un WC de 0,90 × 1,50 fait 1,35 m² : en dessous, une gaine ou un placard
 // (revue « Léa » : le WC de 1,58 m² n'apparaissait qu'avec sa porte).
-const AIRE_SANS_PORTE = 1.2;
+export const AIRE_SANS_PORTE = 1.2;
 
 /** Les murs sur lesquels une menuiserie est posée : porte, fenêtre, baie. */
 function mursOuverts(walls: WallSeg[], openings: WallSeg[]): Set<string> {
@@ -6873,27 +6873,6 @@ export function souderLesMurs(murs: WallSeg[], decroches = true): WallSeg[] {
   const reunis = fusionnerMursDoubles(preEquerrage(murs), undefined, decroches);
   const joints = joindreLesCoins(epaisseursAccordees(weldCorners(reunis, undefined, decroches)), undefined, decroches);
   return sansEclats(mergeColinear(splitAtJunctions(prolongerLesBouts(joints, decroches))), []).walls;
-}
-
-/**
- * UN DÉCROCHÉ NE COÛTE JAMAIS UNE PIÈCE — le chemin d'un scan neuf, d'un étage,
- * d'un passage de plus. Les murs se soudent aussi sans les règles des décrochés :
- * si elles perdent une pièce ou un sol, ou inventent un recoin, on s'en passe.
- * `baies` : la porte qui fait d'un recoin une pièce.
- */
-export function nettoyerLesMurs(murs: WallSeg[], baies: WallSeg[] = []): WallSeg[] {
-  const [neuf, simple] = [souderLesMurs(murs), souderLesMurs(murs, false)];
-  const pareil = (w: WallSeg, v?: WallSeg) =>
-    !!v && w.id === v.id && w.a.x === v.a.x && w.a.z === v.a.z && w.b.x === v.b.x && w.b.z === v.b.z;
-  // Aucun décroché : rien à départager.
-  if (neuf.length === simple.length && neuf.every((w, i) => pareil(w, simple[i]))) return neuf;
-  const compte = (walls: WallSeg[]) => {
-    const pieces = detectRooms(walls, undefined, baies);
-    const parts = roomParts(walls, pieces.map((p, i) => ({ id: `${i}`, name: '', wallIds: p.wallIds })));
-    return { sols: parts.filter((p) => p.surface?.exact).length, recoins: pieces.filter((p) => p.area < AIRE_SANS_PORTE).length };
-  };
-  const [n, v] = [compte(neuf), compte(simple)];
-  return n.sols < v.sols || n.recoins > v.recoins ? simple : neuf;
 }
 
 /** La longueur du segment [a, b] qui passe dans le contour. */
