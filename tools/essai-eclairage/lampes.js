@@ -15,7 +15,7 @@ const PARCOURS = {
     await p('plan'); await t.toucher('3D', 2500); await p('maquette');
     await t.toucher('Décorer', 2500); await p('decorer');
     await t.toucher('Lampes', 3500); await p('idees');
-    await t.toucher((await t.lire()).includes('Remplacer les lampes') ? 'Remplacer les lampes' : 'Poser ces lampes', 3500); await p('retour');
+    await t.toucher('Mettre dans mon plan', 3500); await p('retour');
     await t.toucher('Murs', 1200); await p('retour-murs');
   } },
   // La lampe se touche sur le plan : modèle, centrer, retirer.
