@@ -27,8 +27,21 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : même en mode Électricité, un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Elle commence au premier appareil posé ou à « Normes auto ». Ne pas y revenir.
 - **LE SCAN PASSE DEVANT TOUT** (patron, 31/12) : « il doit impressionner l'utilisateur […] il doit tout capter ». Coffre sur tout le mur (`tour8/coffre-du-mur`), inventaire des manques (`tour8/banc-logements`), écran pendant le scan (planches d'abord).
 - **Scan** : `tour/refend-epais` REFUSÉE (pièces inventées). Ensuite : murs de 45 cm et plus, escalier fermé au milieu d'une pièce, cloisons décalées. `RETOURS_LUS` reste éteint.
-- **En attente de relance** : exports (`tour8/exports-3`), accessibilité (`tour8/acces`), réalisme, plan 2D (`essai/plan-net-captures` à lire).
+- **En attente de relance** : exports (voir « Exports, où reprendre »), accessibilité (`tour8/acces`), réalisme, plan 2D (`essai/plan-net-captures` à lire).
 - Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
+
+### Exports, où reprendre (`tour8/exports-3`, 31/12/2026)
+- **Fait et vu en image** : page de garde ; unifilaire sur plusieurs feuilles ; gaines par niveau ; métré et menuiseries réunis si le logement est petit ; légende commune des élévations par deux ; grand plan en ensemble et zones (1:50 ou 1:75), gaines et tirage compris ; DXF en pièce étroite ; titre et m² sur l'image 3D. Épreuve : `exportsrestes`.
+- **Images regardées en grand** : l'exemple et le même « chargé » (la proposition d'éclairage la plus fournie de chaque pièce, volets, nord, note, mesure), en dossier d'électricien : plan, métré, unifilaire, gaines, toutes les élévations, liste du matériel, DXF, images. PDF clair du plan chargé et de la maison à étage aussi. Pas encore : dossier d'électricien de la maison, trente pièces après la dernière réunion.
+- **Reste, du plus au moins grave** :
+  1. Plan coté : une grille de spots répète la même cote à chaque rang (82, 164, 164, 82, quatre fois), et des chiffres quittent leur trait : on ne sait plus ce qu'ils mesurent. Une seule fois par alignement. Ces cotes en long sont noires, celles en travers bleues ; la légende ne connaît que le bleu.
+  2. Plan des gaines : retirer les cotes des lampes et les mesures (déjà au plan coté) ; le plan passerait au 1:50 avec le tirage à part.
+  3. Plan coté : « ×3 », « FO », « ×3 » l'un sur l'autre au-dessus du four ; « ×2 » sur un spot de la chambre.
+  4. DXF chargé : « Point lumineux DCL » et « Spot encastré » écrits à chaque lampe, sur le nom du séjour et sur les points ; « Bureau », « Entrée » encore serrés, « Interrupteur » de l'entrée dans le mur.
+  5. Murs de face : meubles étroits sans nom, ou coupés (« Réfrigér… », « Table… ») : réduire le corps, puis écrire debout. Le symbole tombe sous sa ligne de hauteur ; ronds blancs visibles sur le mur teinté.
+  6. Repères « C10 » à « C12 » plus larges que leur losange. « VMC — » sans pièce à l'unifilaire.
+  7. L'exemple (8,48 × 6,48 m) sort au 1:75 dans une feuille à moitié vide ; la maison, de même taille, est tournée et sort au 1:50. Comprendre pourquoi l'un tourne et pas l'autre.
+  8. Image du plan en 2D : ni titre, ni note entière (coupée au bord) ; la 3D, elle, a son titre.
 
 Tour 3 ouvert le 29/12/2026, deux testeurs à la fois. Vague 1 : novice et plan 2D, sur la nouvelle page du plan (images dans `scratchpad/tour3/`). Ensuite, par deux : scan et 3D ; électricien et simplicité ; finitions et documents ; robustesse et concurrence. Rien à corriger avant contradiction ; un changement visible passe devant `designer`.
 
