@@ -45,8 +45,18 @@
   part désormais au journal du serveur, et l'app reçoit une phrase.
 */
 @ini_set('display_errors', '0');
+
+/**
+ * CE QUI S'ÉCRIT AU JOURNAL. Une phrase de MySQL cite la valeur refusée
+ * (l'e-mail d'un client) ou l'utilisateur de la base : on n'en garde que le
+ * numéro, qui suffit à chercher.
+ */
+function erreurPourLeJournal(Throwable $e): string {
+  $quoi = $e instanceof \mysqli_sql_exception ? 'MySQL ' . $e->getCode() : $e->getMessage();
+  return $quoi . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')';
+}
 set_exception_handler(function (Throwable $e): void {
-  error_log('EchoPlan api.php : ' . $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')');
+  error_log('EchoPlan api.php : ' . erreurPourLeJournal($e));
   if (!headers_sent()) {
     http_response_code(500);
     header('Content-Type: application/json; charset=utf-8');
@@ -247,7 +257,7 @@ function base(): mysqli {
     try {
       $db = mysqli_connect(DB_HOTE, DB_UTILISATEUR, DB_MOT_DE_PASSE, DB_BASE);
     } catch (Throwable $e) {
-      error_log('EchoPlan api.php : base injoignable (' . $e->getMessage() . ')');
+      error_log('EchoPlan api.php : base injoignable, ' . erreurPourLeJournal($e));
       $db = false;
     }
     if (!$db) {

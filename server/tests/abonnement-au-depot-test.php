@@ -28,6 +28,7 @@ class Requete {
   public array $v = [];
   public array $lignes = [];
   public int $touchees = 0;
+  public bool $ecrit = false;
 }
 function mysqli_prepare(mysqli $db, string $sql): Requete {
   // Les tours de MySQL, dits à la façon de SQLite.
@@ -40,6 +41,7 @@ function mysqli_prepare(mysqli $db, string $sql): Requete {
   $r = new Requete();
   $r->st = $db->b->prepare($sql);
   $r->base = $db->b;
+  $r->ecrit = strncmp(ltrim($sql), 'SELECT', 6) !== 0;
   return $r;
 }
 /** Tout ce que la base garde : MySQL ne compte que les lignes vraiment CHANGÉES. */
@@ -63,7 +65,15 @@ function mysqli_stmt_bind_param(Requete $r, string $types, &...$v): void {
     $r->v[$k] = &$x;
   }
 }
+/** Joué juste avant la prochaine écriture : l'autre requête, arrivée entre la lecture et elle. */
+$entreDeux = null;
 function mysqli_stmt_execute(Requete $r): bool {
+  global $entreDeux;
+  if ($entreDeux !== null && $r->ecrit) {
+    $faire = $entreDeux;
+    $entreDeux = null;
+    $faire();
+  }
   foreach ($r->v as $k => $x) {
     $r->st->bindValue($k + 1, $x, $x === null ? SQLITE3_NULL : ($r->types[$k] === 'i' ? SQLITE3_INTEGER : SQLITE3_TEXT));
   }
@@ -245,5 +255,8 @@ attendre('sans `depart`, renvoyé à l’identique : `ecrit`', deposer($db, 'a',
 
 attendre('rien au journal du serveur', (string) file_get_contents($journal) === '');
 unlink($journal);
+if (\defined(__NAMESPACE__ . '\\SANS_CONCLURE')) {
+  return;
+}
 echo $echecs === 0 ? "\nTout passe.\n" : "\n$echecs échec(s).\n";
 exit($echecs === 0 ? 0 : 1);
