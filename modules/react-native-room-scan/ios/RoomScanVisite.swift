@@ -785,6 +785,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   override func didMoveToWindow() {
     super.didMoveToWindow()
     journal.noter(window == nil ? "hors fenetre" : "en fenetre")
+    Self.tracer("\(nomTrace) fenetre=\(window != nil)")
     if window != nil { reveiller(); programmerLaMesure() }
   }
 
@@ -1035,7 +1036,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     oeilDuReflet.simdTransform = pose
     peintre.scene = scene
     peintre.pointOfView = oeilDuReflet
-    peintre.usesReverseZ = false
     let passe = MTLRenderPassDescriptor()
     passe.colorAttachments[0].texture = toile
     passe.colorAttachments[0].loadAction = .clear
@@ -1043,7 +1043,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     passe.colorAttachments[0].storeAction = .store
     passe.depthAttachment.texture = fond
     passe.depthAttachment.loadAction = .clear
-    passe.depthAttachment.clearDepth = 1
+    passe.depthAttachment.clearDepth = 0
     passe.depthAttachment.storeAction = .dontCare
     peintre.render(atTime: 0, viewport: CGRect(x: 0, y: 0, width: coteDuReflet, height: coteDuReflet), commandBuffer: ordre, passDescriptor: passe)
     if matiere.shaderModifiers == nil || matiere.lightingModel != .constant {
@@ -1061,12 +1061,24 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     if peindreLeReflet(ordre) { ordre.commit() }
   }
 
+  /// ESSAI : ce que fait chaque vue, daté (Documents/trace.txt).
+  private static let plumeTrace = DispatchQueue(label: "essai.trace")
+  static func tracer(_ ligne: String) {
+    let t = CACurrentMediaTime()
+    plumeTrace.async {
+      let f = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("trace.txt")
+      let l = String(format: "%.2f ", t) + ligne + "\n"
+      if let h = try? FileHandle(forWritingTo: f) { h.seekToEndOfFile(); h.write(Data(l.utf8)); try? h.close() } else { try? l.write(to: f, atomically: true, encoding: .utf8) }
+    }
+  }
+  private var nomTrace: String { "\(cle.prefix(7))\(ObjectIdentifier(self).hashValue % 1000) visite=\(modePose == false)" }
+
   private var mesurePrevue = false
   private func programmerLaMesure() {
     guard !mesurePrevue else { return }
     mesurePrevue = true
     DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in
-      guard let self = self, self.window != nil, self.gMeubles.childNodes.contains(where: { $0.name == Self.GLACE }) else { return }
+      guard let self = self, self.window != nil, self.modePose == false, self.gMeubles.childNodes.contains(where: { $0.name == Self.GLACE }) else { return }
       self.refleter()
       self.mesurer()
     }
@@ -1093,7 +1105,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let r = SCNRenderer(device: carte, options: nil)
     r.scene = scene
     r.pointOfView = oeil
-    r.usesReverseZ = false
     func q(_ v: [Double], _ part: Double) -> Double { v.sorted()[Int(Double(v.count - 1) * part)] }
     // Sans, 512, 1024 ; trois tours, pour que le chaud et le froid se partagent.
     for tour in 0..<3 {
@@ -1113,6 +1124,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
           p.colorAttachments[0].storeAction = .multisampleResolve
           p.depthAttachment.texture = fond4
           p.depthAttachment.loadAction = .clear
+          p.depthAttachment.clearDepth = 0
           p.depthAttachment.storeAction = .dontCare
           r.render(atTime: 0, viewport: CGRect(x: 0, y: 0, width: l, height: h), commandBuffer: ordre, passDescriptor: p)
           let t1 = CACurrentMediaTime()
@@ -1552,19 +1564,23 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     guard !s.isEmpty else { return }
     enChantier = s
     let compteur = numero
+    let qui = nomTrace
     let commande = Commande(
       numero: compteur.suivant(), sale: s,
       maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
       sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, foyers: fFoyers, jardin: jardin,
       textures: textures.map { $0 as String },
       choix: choix)
+    Self.tracer("\(qui) demande \(commande.numero) familles=\(s.rawValue) meubles=\(commande.meubles.count) mur=\(commande.maillage.count)")
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
     weak var vue = self
     // Le type nommé en toutes lettres : rien, dans ce qui part, ne renvoie à la vue.
     RoomScanVisite.chantier.async {
       // Déjà remplacée avant d'avoir commencé : rien à bâtir.
-      guard compteur.estToujours(commande.numero) else { return }
+      guard compteur.estToujours(commande.numero) else { RoomScanVisite.tracer("\(qui) perimee \(commande.numero)"); return }
+      RoomScanVisite.tracer("\(qui) debut \(commande.numero)")
       let ouvrage = RoomScanVisite.construire(commande, numero: compteur)
+      RoomScanVisite.tracer("\(qui) fin \(commande.numero) rendu=\(ouvrage != nil)")
       DispatchQueue.main.async {
         vue?.accrocher(ouvrage, numero: commande.numero)
       }
@@ -1590,6 +1606,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         maillage: c.maillage, sols: c.sols, meubles: c.meubles, baies: c.baies, foyers: c.foyers,
         encore: { numero.estToujours(c.numero) })
       guard numero.estToujours(c.numero) else { return nil }
+      tracer("jour cuit \(cuit != nil)")
       if cuit != nil { o.dehors = c.jardin ? imageDuJardin : imageDuDehors }
     }
     if c.sale.contains(.bati) {
@@ -1656,6 +1673,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   /** L'accrochage, sur le fil principal : la seule étape qui touche la scène affichée. */
   private func accrocher(_ ouvrage: Ouvrage?, numero n: Int) {
     // Une reconstruction plus récente est partie : elle contient celle-ci.
+    Self.tracer("\(nomTrace) accroche \(n) gardee=\(ouvrage != nil && numero.estToujours(n))")
     guard let o = ouvrage, numero.estToujours(n) else { return }
     enChantier = []
     if let d = o.dehors {

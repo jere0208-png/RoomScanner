@@ -14,7 +14,7 @@ env:
 jobs:
   planche:
     runs-on: macos-15
-    timeout-minutes: 110
+    timeout-minutes: 140
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -134,14 +134,15 @@ jobs:
         run: |
           node tools/planche/iphone/parcours.js .maestro/planche.yaml
           node tools/planche/iphone/parcours.js .maestro/entree.yaml entree
-          for q in apres avant; do
-            mkdir -p sortie/$q
+          for q in apres avant apres2; do
+            mkdir -p sortie/$q; A=${q%2}
             xcrun simctl uninstall "$SIM_UDID" "$APP_ID" || true
-            xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/$q.app"; xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
+            xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/$A.app"; xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
             for essai in 1 2; do
               maestro --device "$SIM_UDID" test .maestro/planche.yaml -e APP_ID="$APP_ID" --test-output-dir "brut/$q-$essai" --debug-output "debug/$q-$essai" && break; sleep 10
             done
             for v in lit chevet armoire commode bureau tele canape etageres buffet; do find . -maxdepth 7 -name "$v.png" -not -path './sortie/*' -exec cp {} sortie/$q/ \; -delete || true; done
+            cp "$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)/Documents/trace.txt" sortie/$q/ || true
             for n in 1; do
               xcrun simctl terminate "$SIM_UDID" "$APP_ID" || true
               maestro --device "$SIM_UDID" test .maestro/entree.yaml -e APP_ID="$APP_ID" --test-output-dir "brut/$q-e$n" --debug-output "debug/$q-e$n" || true
@@ -154,7 +155,7 @@ jobs:
           xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/miroir.app"; xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
           maestro --device "$SIM_UDID" test .maestro/miroir.yaml -e APP_ID="$APP_ID" --test-output-dir brut/miroir --debug-output debug/miroir || true
           for v in miroir miroir-fin; do find . -maxdepth 7 -name "$v.png" -not -path './sortie/*' -exec cp {} sortie/miroir/ \; || true; done
-          cp "$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)"/Documents/reflet* sortie/miroir/ || true
+          cp "$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)"/Documents/reflet* sortie/miroir/ || true; cp "$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)"/Documents/trace.txt sortie/miroir/ || true
           ls -R sortie; test -s sortie/apres/buffet.png
       - name: Publier
         if: always()
