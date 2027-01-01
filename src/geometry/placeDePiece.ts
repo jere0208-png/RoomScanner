@@ -12,7 +12,7 @@
  * Rien de tout cela ne tient : `null`, et l'on pose à côté (`aCote`).
  */
 import { pointInPolygon } from './appearance';
-import { segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
+import { epaisseurDe, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
 
 /** Entre axes de murs. */
 export interface Boite {
@@ -128,6 +128,8 @@ export function placeALaCloison(plan: Plan, largeur: number, profondeur: number,
     const m = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
     const k = pointInPolygon({ x: m.x - u.z * 0.2, z: m.z + u.x * 0.2 }, contour) ? -1 : 1;
     const n = { x: -u.z * k, z: u.x * k };
+    // Le trait d'un mur relevé est sa face ; celui d'un mur dessiné, son axe.
+    const axe = w.auNu ? 0 : epaisseurDe(w) / 2;
     const couche = Math.abs(u.x) > 0.5;
     const [long, creux] = couche ? [largeur, profondeur] : [profondeur, largeur];
     const baies = plan.openings.flatMap((o) => {
@@ -141,8 +143,8 @@ export function placeALaCloison(plan: Plan, largeur: number, profondeur: number,
       const partage = Math.min(L, d + long) - Math.max(0, d);
       if (partage < 0.5) continue;
       const [p, q] = [
-        { x: w.a.x + u.x * d, z: w.a.z + u.z * d },
-        { x: w.a.x + u.x * (d + long) + n.x * creux, z: w.a.z + u.z * (d + long) + n.z * creux },
+        { x: w.a.x + u.x * d + n.x * axe, z: w.a.z + u.z * d + n.z * axe },
+        { x: w.a.x + u.x * (d + long) + n.x * (axe + creux), z: w.a.z + u.z * (d + long) + n.z * (axe + creux) },
       ];
       const b: Boite = { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), z0: Math.min(p.z, q.z), z1: Math.max(p.z, q.z) };
       if (!estLibre(b, cloisons, contours)) continue;

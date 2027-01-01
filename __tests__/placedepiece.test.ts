@@ -13,7 +13,7 @@ const plan = (pieces: Record<string, Coin[]>, openings: WallSeg[] = []) => {
       const b = pts[(i + 1) % pts.length];
       const deja = walls.find((w) => Math.hypot(w.a.x - b.x, w.a.z - b.z) < 0.01 && Math.hypot(w.b.x - a.x, w.b.z - a.z) < 0.01);
       if (deja) return deja.id;
-      walls.push({ id: `${id}${i}`, type: 'wall', a, b, height: 2.5, yCenter: 1.25, roomId: id });
+      walls.push({ id: `${id}${i}`, type: 'wall', a, b, height: 2.5, yCenter: 1.25, roomId: id, auNu: true });
       return `${id}${i}`;
     });
     rooms.push({ id, name: id, wallIds, floor: null } as RoomShape);
