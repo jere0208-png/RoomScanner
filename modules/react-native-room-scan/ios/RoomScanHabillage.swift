@@ -57,8 +57,6 @@ final class HabillageDuScan: NSObject {
   /// L'arrêt net d'un relevé précédent, gardé d'un lancement à l'autre.
   private var filet = FiletDeLHabillage()
   private static let COFFRET = "habillage-filet"
-  /// Pour l'essai : comme si le relevé d'avant s'était arrêté net.
-  private var arretFeint = UserDefaults.standard.bool(forKey: "essai-panne")
 
   private var images = 0
   private var temps: Double = 0
@@ -109,10 +107,6 @@ final class HabillageDuScan: NSObject {
   /// Un relevé neuf : tout est à découvrir, et l'habillage a de nouveau sa chance.
   func nouveauReleve() {
     // Avant d'éteindre, qui dirait que tout s'est bien fini.
-    if arretFeint {
-      filet.enCours = true
-      arretFeint = false
-    }
     var permis = true
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
     noterLeFilet { permis = $0.partir(version: version) }
