@@ -1,0 +1,60 @@
+geste glisse : 72 doigts, 66 places, 77 images
+   du doigt à l’image        milieu 30, 95 % sous 59, pire 102 ms
+   de la place à l’image     milieu 15, 95 % sous 20, pire 45 ms
+   entre deux places         milieu 17, 95 % sous 33, pire 46 ms
+   JavaScript arrêté (> 50)  [88]
+geste glisse : 70 doigts, 64 places, 78 images
+   du doigt à l’image        milieu 30, 95 % sous 68, pire 99 ms
+   de la place à l’image     milieu 16, 95 % sous 29, pire 50 ms
+   entre deux places         milieu 17, 95 % sous 29, pire 67 ms
+   JavaScript arrêté (> 50)  [59, 83]
+geste glisse : 69 doigts, 63 places, 77 images
+   du doigt à l’image        milieu 29, 95 % sous 83, pire 95 ms
+   de la place à l’image     milieu 16, 95 % sous 31, pire 87 ms
+   entre deux places         milieu 17, 95 % sous 33, pire 88 ms
+   JavaScript arrêté (> 50)  [125]
+geste tire : 71 doigts, 10 places, 42 images
+   du doigt à l’image        milieu 198, 95 % sous 663, pire 701 ms
+   de la place à l’image     milieu 19, 95 % sous 33, pire 33 ms
+   entre deux places         milieu 29, 95 % sous 697, pire 697 ms
+   JavaScript arrêté (> 50)  [68]
+geste tire : 57 doigts, 9 places, 30 images
+   du doigt à l’image        milieu 101, 95 % sous 321, pire 329 ms
+   de la place à l’image     milieu 17, 95 % sous 27, pire 27 ms
+   entre deux places         milieu 40, 95 % sous 252, pire 252 ms
+   JavaScript arrêté (> 50)  [133, 89, 98]
+geste tire : 54 doigts, 12 places, 35 images
+   du doigt à l’image        milieu 103, 95 % sous 333, pire 341 ms
+   de la place à l’image     milieu 13, 95 % sous 29, pire 29 ms
+   entre deux places         milieu 28, 95 % sous 136, pire 136 ms
+   JavaScript arrêté (> 50)  [66]
+geste glisse : 66 doigts, 56 places, 73 images
+   du doigt à l’image        milieu 30, 95 % sous 67, pire 104 ms
+   de la place à l’image     milieu 16, 95 % sous 34, pire 55 ms
+   entre deux places         milieu 20, 95 % sous 38, pire 48 ms
+   JavaScript arrêté (> 50)  [136]
+geste glisse : 67 doigts, 58 places, 76 images
+   du doigt à l’image        milieu 30, 95 % sous 68, pire 92 ms
+   de la place à l’image     milieu 16, 95 % sous 32, pire 56 ms
+   entre deux places         milieu 18, 95 % sous 43, pire 56 ms
+   JavaScript arrêté (> 50)  [95]
+geste glisse : 56 doigts, 49 places, 74 images
+   du doigt à l’image        milieu 32, 95 % sous 86, pire 97 ms
+   de la place à l’image     milieu 16, 95 % sous 43, pire 77 ms
+   entre deux places         milieu 23, 95 % sous 38, pire 56 ms
+   JavaScript arrêté (> 50)  [110]
+geste tire : 54 doigts, 9 places, 44 images
+   du doigt à l’image        milieu 177, 95 % sous 660, pire 710 ms
+   de la place à l’image     milieu 18, 95 % sous 31, pire 31 ms
+   entre deux places         milieu 50, 95 % sous 716, pire 716 ms
+   JavaScript arrêté (> 50)  [84]
+geste tire : 70 doigts, 12 places, 38 images
+   du doigt à l’image        milieu 61, 95 % sous 322, pire 334 ms
+   de la place à l’image     milieu 21, 95 % sous 42, pire 42 ms
+   entre deux places         milieu 31, 95 % sous 96, pire 96 ms
+   JavaScript arrêté (> 50)  [72]
+geste tire : 73 doigts, 13 places, 41 images
+   du doigt à l’image        milieu 47, 95 % sous 306, pire 338 ms
+   de la place à l’image     milieu 13, 95 % sous 35, pire 35 ms
+   entre deux places         milieu 34, 95 % sous 65, pire 65 ms
+   JavaScript arrêté (> 50)  [64]
