@@ -9657,6 +9657,8 @@ export function SideHandle({
   } | null>(null);
   /* Le verrou du slop : un tap sur la poignée ne déplace plus rien. */
   const seuil = useRef(creerSeuil()).current;
+  /** Les chaises de la table qu'on étire, lues à l'appui : elles se replacent autour. */
+  const suite = useRef<ReturnType<typeof tableeAuDoigt>>(null);
   /** La course montrée en vol, que le magasin n'a pas encore reçue. */
   const dernierEtirement = useRef<number | null>(null);
   /*
@@ -9684,7 +9686,10 @@ export function SideHandle({
       const base = depart.current;
       // Rien de montré en vol : ce n'est pas elle qui tient le meuble.
       if (!objectId || total === null) return;
-      if (base) useScanStore.getState().resizeObjectSide(objectId, cote, total, base);
+      if (base) {
+        useScanStore.getState().resizeObjectSide(objectId, cote, total, base);
+        useScanStore.getState().suivreLaTable(suite.current?.tablee ?? null, `resizeSide:${objectId}`);
+      }
       if (useEnVol.getState().objet?.id === objectId) mettreEnVol(null);
     },
     [objectId, roomId, cote],
@@ -9719,6 +9724,7 @@ export function SideHandle({
           const o = useScanStore
             .getState()
             .objects.find((x) => x.id === objectId);
+          suite.current = o ? tableeAuDoigt(useScanStore.getState(), o.id) : null;
           depart.current = o
             ? {
                 width: o.width,
@@ -9752,7 +9758,7 @@ export function SideHandle({
           if (!tenu) return;
           const r = meubleEtire(st, tenu, cote, total, base);
           dernierEtirement.current = total;
-          mettreEnVol(r.objet);
+          mettreEnVol(r.objet, suite.current?.suivre(r.objet));
           if (r.accroche) haptic('accroche', true);
           else releaseHaptic('accroche');
         },

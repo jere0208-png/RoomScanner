@@ -86,6 +86,7 @@ import { TraceMursBar, motDEpaisseur } from '../components/TraceMursBar';
 import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '../geometry/traceMurs';
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
+import { avecSesChaises, sansLesChaises } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
 import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
@@ -241,7 +242,7 @@ import {
   pieceDuCote,
 } from '../geometry/electrical';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
+import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, meublesDuDernierRetour, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
 import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, reprendreLePlanDAvant } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
@@ -5448,12 +5449,12 @@ export function ResultScreen() {
       setRetenu(null);
       // « Étage d'avant remplacé · Annuler » défaisait alors un relevé de plus.
       useAstuce.getState().oublierLesAnnulations();
-      direLeRetour('annule', cleDuDernierRetour());
+      direLeRetour('annule', cleDuDernierRetour(), meublesDuDernierRetour());
     },
     onRefaire: () => {
       if (trace && filDuTrace.refaire()) return;
       redo();
-      direLeRetour('retabli', cleDuDernierRetour());
+      direLeRetour('retabli', cleDuDernierRetour(), meublesDuDernierRetour());
     },
   };
   /*
@@ -6498,9 +6499,10 @@ export function ResultScreen() {
               if (meublesChoisis) {
                 // À plusieurs : toucher un meuble l'ajoute ou le retire.
                 if (!id) return;
-                const suite = meublesChoisis.includes(id)
-                  ? meublesChoisis.filter((x) => x !== id)
-                  : [...meublesChoisis, id];
+                // Une table vient et s'en va avec ses chaises ; une chaise se retire à part.
+                const avec = avecSesChaises(id, useScanStore.getState().objects);
+                const autres = meublesChoisis.filter((x) => !avec.includes(x));
+                const suite = meublesChoisis.includes(id) ? autres : [...autres, ...avec];
                 setMeublesChoisis(suite.length > 0 ? suite : null);
                 haptic('leger');
                 return;
@@ -7441,7 +7443,7 @@ export function ResultScreen() {
                       haptic('succes');
                     }),
                     geste('Choisir plusieurs meubles', 'Choisir\nplusieurs', SOLAIRES.selection, () => {
-                      setMeublesChoisis([selectedObject.id]);
+                      setMeublesChoisis(avecSesChaises(selectedObject.id, useScanStore.getState().objects));
                       setSelectedObjectId(null);
                       haptic('leger');
                     }),
@@ -7684,6 +7686,7 @@ export function ResultScreen() {
         {vue === '2d' && editMode && meublesChoisis && meublesChoisis.length > 0 && !capturing && (
           <SelectionMeublesBar
             ids={meublesChoisis}
+            seuls={sansLesChaises(meublesChoisis, objects).length}
             styles={stylesBarres}
             palette={teinte}
             verrouilles={objects.filter((o) => meublesChoisis.includes(o.id) && estVerrouille(o)).length}

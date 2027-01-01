@@ -13,7 +13,12 @@
  * ce qui précède le premier « : » ou « - » (`teinte-r1` → `teinte`). Une
  * clé inconnue ne dit pas de bêtise : « dernière retouche ».
  */
+import type { ObjectData } from 'react-native-room-scan';
+import { avecArticle } from '../geometry/catalogue';
+import { nomDansLaPile, type PiecesNommees } from '../geometry/empiles';
+import { siegesDeLaTable } from '../geometry/tablee';
 import { astuce } from '../ui/astuce';
+import { pluriel } from '../ui/mots';
 
 const LIBELLES: Record<string, string> = {
   // Murs.
@@ -80,6 +85,15 @@ const LIBELLES: Record<string, string> = {
   caler: 'meuble calé',
   meridienne: 'côté de la méridienne',
   assemblage: 'assemblage des meubles',
+  deplacerMeubles: 'déplacement des meubles',
+  alignerMeubles: 'alignement des meubles',
+  repartirMeubles: 'répartition des meubles',
+  remplacer: 'remplacement du meuble',
+  verrou: 'verrou du meuble',
+  memeLargeur: 'taille du meuble',
+  facade: 'portes du placard',
+  ajouterCaisson: 'pose du caisson',
+  recollerCaisson: 'caisson recollé',
   // Électricité.
   addFixture: 'pose de l’appareil',
   removeFixture: 'suppression de l’appareil',
@@ -94,6 +108,14 @@ const LIBELLES: Record<string, string> = {
   constituerLeTableau: 'tableau électrique',
   viderLeTableau: 'tableau vidé',
   detecteurOuverture: 'détecteur',
+  deplacerVersLeMur: 'déplacement de l’appareil',
+  viderAppareillage: 'suppression des appareils',
+  copierEquipement: 'copie des appareils',
+  decrireTableau: 'tableau électrique',
+  depart: 'circuit du tableau',
+  ajouterDepart: 'ajout du circuit',
+  retirerDepart: 'suppression du circuit',
+  deplacerDepart: 'ordre des circuits',
   // Lampes.
   eclairage: 'pose des lampes',
   retirerLampes: 'suppression de la lampe',
@@ -134,15 +156,74 @@ export function libelleDuGeste(cle: string | undefined | null): string {
   return LIBELLES[prefixe] ?? 'dernière retouche';
 }
 
+/** Les meubles d'avant et d'après le geste, et de quoi les nommer. */
+export interface MeublesDuRetour {
+  avant: readonly ObjectData[];
+  apres: readonly ObjectData[];
+  sol: number;
+  rooms: PiecesNommees;
+}
+
+/** Les gestes qui portent sur des meubles, et le mot qui attend leur nom. */
+const DES_MEUBLES: Record<string, string> = {
+  addObject: 'ajout',
+  copieMeuble: 'copie',
+  removeObject: 'suppression',
+  retirerMeubles: 'suppression',
+  moveObject: 'déplacement',
+  deplacerMeubles: 'déplacement',
+  alignerMeubles: 'alignement',
+  repartirMeubles: 'répartition',
+  resize: 'taille',
+  resizeSide: 'taille',
+  memeLargeur: 'taille',
+  objectHeight: 'hauteur',
+  rotate: 'rotation',
+  yaw: 'rotation',
+  remplacer: 'remplacement',
+  verrou: 'verrou',
+};
+
+/** « du lit double », « de la table à manger », « de « Buffet de mamie » ». */
+function duMeuble(o: ObjectData, tous: readonly ObjectData[], { sol, rooms }: MeublesDuRetour): string {
+  if (o.nom) return `de « ${o.nom} »`;
+  const le = avecArticle(nomDansLaPile(o, tous, sol, rooms), 'le');
+  return le.startsWith('le ') ? `du ${le.slice(3)}` : le.startsWith('les ') ? `des ${le.slice(4)}` : `de ${le}`;
+}
+
+/**
+ * LESQUELS REVIENNENT. « Déplacement du meuble » ne disait pas lequel, ni que
+ * quatre chaises suivaient : avec trente meubles au plan, on cherchait.
+ */
+export function libelleDuRetour(cle: string, meubles: MeublesDuRetour | null): string {
+  const quoi = DES_MEUBLES[cle.split(/[:-]/)[0]];
+  if (!quoi || !meubles) return libelleDuGeste(cle);
+  const { avant, apres } = meubles;
+  // L'état où ils sont tous : avant une suppression, après un ajout.
+  const tous = apres.length >= avant.length ? apres : avant;
+  const autres = new Set<ObjectData>(tous === apres ? avant : apres);
+  const memes = new Set(avant.length === apres.length ? [] : (tous === apres ? avant : apres).map((o) => o.id));
+  const touches = tous.filter((o) => !autres.has(o) && !memes.has(o.id));
+  if (touches.length === 0) return libelleDuGeste(cle);
+  // Celui du geste, même quand il a poussé son voisin.
+  const nomme = cle.slice(cle.indexOf(':') + 1);
+  const table = touches.find((o) => touches.length > 1 && siegesDeLaTable(o, tous).length > 0);
+  const chef = touches.find((o) => o.id === nomme) ?? (touches.length === 1 ? touches[0] : table);
+  if (!chef) return `${quoi} de ${touches.length} meubles`;
+  const chaises = siegesDeLaTable(chef, tous).filter((o) => touches.includes(o)).length;
+  if (chef.id !== nomme && touches.length > chaises + 1) return `${quoi} de ${touches.length} meubles`;
+  return `${quoi} ${duMeuble(chef, tous, meubles)}${chaises > 0 ? ` et de ${chaises > 1 ? 'ses' : 'sa'} ${chaises > 1 ? pluriel(chaises, 'chaise') : 'chaise'}` : ''}`;
+}
+
 /**
  * Le mot qui passe après un appui sur « Annuler » ou « Refaire » : « Annulé :
  * longueur du mur ». Une seule famille (`historique`) : trois appuis rapides
  * ne laissent que le dernier à l'écran (voir `DonneesAstuce.famille`). Rien
  * à dire quand il n'y avait rien à défaire.
  */
-export function direLeRetour(sens: 'annule' | 'retabli', cle: string | null): void {
+export function direLeRetour(sens: 'annule' | 'retabli', cle: string | null, meubles: MeublesDuRetour | null = null): void {
   if (cle === null) return;
-  const libelle = libelleDuGeste(cle);
+  const libelle = libelleDuRetour(cle, meubles);
   astuce(`${sens === 'annule' ? 'Annulé' : 'Rétabli'} : ${libelle}`, {
     icone: sens === 'annule' ? 'undo' : 'redo',
     famille: 'historique',
