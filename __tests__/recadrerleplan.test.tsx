@@ -207,7 +207,21 @@ it('le retour glisse, sans saut, sans redessiner le plan, et finit vite', () => 
   expect(p.traits().every((n, i) => n.props === dessines[i])).toBe(true);
 });
 
-it('un doigt posé pendant le retour tient le plan là où il le voit', () => {
+it('un appui pendant le retour ne l’arrête pas : le second d’un double appui tombe sur le plan', () => {
+  const p = plan();
+  const encre = p.encre();
+  p.doigts.glisser(20, 190);
+  p.recadrer(60);
+  const hote = p.r.findAll((n) => typeof n.props.onLayout === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')[0];
+  const touches = [{ identifier: 0, pageX: 258, pageY: 690, locationX: 258, locationY: 690 }];
+  act(() => void hote.props.onTouchStart({ nativeEvent: { touches, ...touches[0] } }));
+  act(() => jest.advanceTimersByTime(1000));
+  p.relever();
+  expect(ecart(p.encre(), encre)).toBeLessThan(0.5);
+  expect(p.offert()).toBeNull();
+});
+
+it('un doigt qui glisse pendant le retour reprend le plan là où il le voit', () => {
   const p = plan();
   const encre = p.encre();
   p.doigts.glisser(20, 190);

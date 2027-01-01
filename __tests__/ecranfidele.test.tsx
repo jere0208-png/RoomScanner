@@ -1220,7 +1220,13 @@ describe('l’écran suit les doigts et se pose d’une traite', () => {
       repos(b);
       b.recadrer(ouvert, arret);
       if (arret === undefined) repos(b);
-      glisser(b, { x: 200, y: 300 }, pasReguliers(8, 12, 0.4));
+      // Repris en plein retour : le doigt part aussitôt, le plan est à lui dès qu'il glisse.
+      b.poser(0, 200, 300);
+      for (const x of [214, 226, 240, 260]) {
+        b.bouger({ 0: { x, y: 300 + (x - 200) / 3 } });
+        b.attendre(16);
+      }
+      b.lever(0);
       repos(b);
       b.recadrer(ouvert);
       b.recadrer(ouvert);
