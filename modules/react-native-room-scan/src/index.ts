@@ -411,8 +411,8 @@ export interface MesuresDuScan {
     areteGrande?: number;
     /** Durée de cette comparaison (ms). */
     calcul: number;
-    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type ; au cinquième du rang, et au milieu), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses. */
-    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMediane?: number; baveMoyens?: number };
+    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses ; `largeurs` : les sûres, par trois dixièmes de pixel. */
+    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMoyens?: number; largeurs?: number[] };
   };
 }
 
@@ -485,7 +485,7 @@ export interface HautDeMur {
   plafond?: number;
   coffre?: { de: number; a: number; avance: number; bas: number };
   /** Ce qui avançait et n'a pas été pris pour un volume. */
-  raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou';
+  raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou' | 'loin';
   /** Ce qui a emporté la décision : pente et étendue du dessous, ce qu'il rend de points auprès de la face, plis de la face. */
   preuves?: { etale: number; tremble: number; deTrop: number; niveau: number; plis: number; avance: number; hauteur: number; vus: number; dessous: number; face: number; plein: number; milieu: number; large: number };
 }

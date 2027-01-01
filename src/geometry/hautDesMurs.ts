@@ -21,7 +21,7 @@ import type { DessusDeMur, HautDeMur, ScanResult, VolumeReleve } from 'react-nat
 import type { Pt, WallSeg } from './floorplan';
 
 /** `quoi` : où regarde la surface — 0 la pièce, 1 l'autre côté, 2 le long du mur, 3 couchée. */
-export interface PointDuHaut { u: number; v: number; w: number; quoi: number; moyen: boolean }
+export interface PointDuHaut { u: number; v: number; w: number; quoi: number; moyen: boolean; loin?: boolean }
 
 export function deplierLeHaut(base64: string): PointDuHaut[] {
   const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -34,7 +34,7 @@ export function deplierLeHaut(base64: string): PointDuHaut[] {
     if (q.includes(64)) break;
     const o = [q[0] * 4 + (q[1] >> 4), (q[1] & 15) * 16 + (q[2] >> 2), (q[2] & 3) * 64 + q[3], q[4] * 4 + (q[5] >> 4), (q[5] & 15) * 16 + (q[6] >> 2), (q[6] & 3) * 64 + q[7]];
     const w = o[4] + o[5] * 256;
-    out.push({ u: (o[0] + o[1] * 256) / 1000, v: (o[2] + o[3] * 256) / 1000 - 1, w: (w & 4095) / 1000 - 0.5, quoi: (w >> 12) & 3, moyen: ((w >> 14) & 1) === 1 });
+    out.push({ u: (o[0] + o[1] * 256) / 1000, v: (o[2] + o[3] * 256) / 1000 - 1, w: (w & 4095) / 1000 - 0.5, quoi: (w >> 12) & 3, moyen: ((w >> 14) & 1) === 1, loin: w >> 15 === 1 });
   }
   return out;
 }
@@ -43,8 +43,8 @@ export function deplierLeHaut(base64: string): PointDuHaut[] {
 export const RETOMBEE = { avanceMin: 0.06, avanceSure: 0.11, avanceMax: 0.65, hautMin: 0.09, hautMax: 0.62, longMin: 0.75, ecartDuBas: 0.1, dansLaFace: 0.17 };
 /** RoomPlan a pu, à l'inverse, monter le mur jusqu'au plafond sans voir ce qui en descend. */
 const AU_PLAFOND = 0.08;
-/** Un pont de lit, un meuble au-dessus du réfrigérateur : aussi profond ET aussi haut, il ne va pas d'un angle à l'autre. */
-export const commeUnMeuble = (avance: number, haut: number) => avance > 0.3 && haut > 0.32;
+/** Un pont de lit, un meuble au-dessus du réfrigérateur : aussi profond ET aussi haut, il ne va pas d'un angle à l'autre. Un meuble de cuisine fait 30 à 35 cm de profondeur, et l'on en lit parfois trois de moins. */
+export const commeUnMeuble = (avance: number, haut: number) => avance > 0.27 && haut > 0.32;
 /** Un climatiseur ne dépasse pas un mètre : un volume qui ne va pas d'un angle à l'autre doit être plus long que lui. */
 const SEUL_MIN = 1.1;
 /** Un mur se monte de six centimètres à soixante-cinq : au-delà, c'est un mur bas ou une double hauteur. */
@@ -113,6 +113,44 @@ function tas(xs: number[], large: number): { x: number; n: number } {
   return { x, n };
 }
 
+/** La hauteur de ce qui est couché, par tranche de dix centimètres depuis le mur, jusqu'à 1,15 m ; rien où l'on a trop peu vu. */
+function profilDuHaut(couches: readonly PointDuHaut[]): (number | undefined)[] {
+  const par: number[][] = Array.from({ length: 11 }, () => []);
+  for (const p of couches) if (p.v > -0.35 && p.w >= 0.05) par[Math.floor((p.w - 0.05) * 10)]?.push(p.v);
+  return par.map((vs) => (vs.length >= 6 ? mediane(vs) : undefined));
+}
+/**
+ * UN SEUL PLAN QUI MONTE, du mur jusqu'à un mètre : un rampant, si doux soit-il.
+ * Tranche par tranche, ses hauteurs suivent une droite. Un coffre fait une marche,
+ * un plafond plat n'a pas de pente, glissé ou non. Au banc, rien d'autre ne fait
+ * à la fois cette pente et un si petit reste.
+ */
+const RAMPANT = { pente: 0.13, reste: 0.03, tranches: 6 };
+function unSeulRampant(profil: readonly (number | undefined)[]): boolean {
+  const vus = profil.flatMap((v, k) => (v === undefined ? [] : [{ v, w: 0.1 + k / 10 }]));
+  if (vus.length < RAMPANT.tranches) return false;
+  const [mw, mv] = [vus.reduce((s, p) => s + p.w, 0) / vus.length, vus.reduce((s, p) => s + p.v, 0) / vus.length];
+  const pente = vus.reduce((s, p) => s + (p.w - mw) * (p.v - mv), 0) / vus.reduce((s, p) => s + (p.w - mw) ** 2, 1e-9);
+  return pente > RAMPANT.pente && vus.every((p) => Math.abs(p.v - mv - pente * (p.w - mw)) < RAMPANT.reste);
+}
+/**
+ * LE PLAFOND DE CE MUR N'EST PAS TOUJOURS CELUI DU MILIEU DE LA PIÈCE. À plat dès le
+ * mur, et plus haut que plus loin : un îlot descend au centre. Plus bas, mais sur
+ * plus de large qu'aucun coffre : un faux plafond. Il n'y a là rien à poser.
+ */
+function plafondAuMur(profil: readonly (number | undefined)[]): number | undefined {
+  const plat = (n: number) => {
+    const vus = profil.slice(0, n).filter((v): v is number => v !== undefined);
+    const m = mediane(vus);
+    return vus.length === n && vus.every((v) => Math.abs(v - m) < 0.025) ? m : undefined;
+  };
+  const [pres, large] = [plat(4), plat(7)];
+  const loin = profil.slice(7).filter((v): v is number => v !== undefined);
+  if (pres === undefined || loin.length === 0) return undefined;
+  if (pres > Math.max(...loin) + 0.05) return pres;
+  return large !== undefined && large < Math.max(...loin) - 0.05 ? large : undefined;
+}
+
 /** `face` : une face plane dont on n'a pas vu le dessous (`sansDessous`). */
 type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'coffre' | 'raison' | 'preuves'> & { face?: { de: number; a: number; avance: number } };
 
@@ -121,7 +159,25 @@ type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'coffre' | 'raison' | 'preuves'> 
  * `bave` : ce que l'iPhone déborde au bord des choses, quand on a pu le mesurer.
  */
 export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, bave?: number): Lu {
+  /*
+    DE LOIN, ON NE JUGE PAS UN DESSOUS. Un pixel y couvre plus d'un centimètre et demi
+    de mur, et l'on ne lève presque plus les yeux : sur la grille, les 35 pièges posés sur 15 316 avaient tous été
+    vus de plus de 2,60 m, et aucun de plus près. Le plafond, lui, se lit de partout.
+  */
+  const pres = points.filter((p) => !p.loin);
+  const l = lireAvec(points, pres, longueur, bave);
+  if (pres.length === points.length || l.etat !== 'plafond') return l;
+  const { coffre, preuves } = lireAvec(points, points, longueur, bave);
+  return coffre ? { ...l, raison: 'loin', preuves, face: { de: coffre.de, a: coffre.a, avance: coffre.avance } } : l;
+}
+
+/** `juges` : ceux des points sur qui l'on juge ce qui dépasse. */
+function lireAvec(points: readonly PointDuHaut[], juges: readonly PointDuHaut[], longueur: number, bave?: number): Lu {
   const couches = points.filter((p) => p.quoi === 3);
+  const profil = profilDuHaut(couches);
+  if (unSeulRampant(profil)) return { etat: 'pente' };
+  const auMur = plafondAuMur(profil);
+  if (auMur !== undefined) return { etat: 'plafond', plafond: auMur };
   // Le plafond se lit loin du mur, au-delà de tout coffre : à plat, il s'entasse.
   const loin = couches.filter((p) => p.w > RETOMBEE.avanceMax + 0.05 && p.v > -0.12);
   if (loin.length < 25) return { etat: 'pasVu' };
@@ -167,7 +223,7 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, b
   */
   const cols = Math.max(1, Math.round(longueur / COL));
   const colDe = (u: number) => Math.min(cols - 1, Math.max(0, Math.floor(u / COL)));
-  const faces = points.filter((p) => p.quoi === 0 && p.v < plafond - 0.03 && p.v > plafond - RETOMBEE.hautMax);
+  const faces = juges.filter((p) => p.quoi === 0 && p.v < plafond - 0.03 && p.v > plafond - RETOMBEE.hautMax);
   const bande = faces.filter((p) => p.v > plafond - (plafond > AU_PLAFOND ? Math.min(0.16, Math.max(0.1, plafond)) : 0.13));
   const parCol: number[][] = Array.from({ length: cols }, () => []);
   for (const p of bande) parCol[colDe(p.u)].push(p.w);
@@ -200,7 +256,7 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, b
   const plis = mediane(droit.map((w) => Math.abs(w - avance)));
 
   // LE DESSOUS : couché, entre le mur et la face, à la même hauteur partout.
-  const sous = couches.filter((p) => dedans(p) && p.w > 0.02 && p.w < avance + 0.02 && p.v < plafond - RETOMBEE.hautMin + 0.02 && p.v > plafond - RETOMBEE.hautMax - 0.03);
+  const sous = juges.filter((p) => p.quoi === 3).filter((p) => dedans(p) && p.w > 0.02 && p.w < avance + 0.02 && p.v < plafond - RETOMBEE.hautMin + 0.02 && p.v > plafond - RETOMBEE.hautMax - 0.03);
   const fond = tas(sous.map((p) => p.v), 0.02 + jeu);
   const plat = sous.filter((p) => Math.abs(p.v - fond.x) < 0.03 + 2 * jeu);
   const colsDuDessous = new Set(plat.map((p) => colDe(p.u))).size;
@@ -262,7 +318,7 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, b
   // Glissée, une corniche de dix centimètres a deux copies, et l'air d'un petit coffre.
   if (plafond - bas < (agite && avance < 0.15 ? 0.13 : RETOMBEE.hautMin) || avance < RETOMBEE.avanceSure) return rien('mince');
   // Un placard, un meuble plus haut : la même face continue sous ce dessous.
-  const plusBas = points.filter((p) => p.quoi === 0 && dedans(p) && Math.abs(p.w - pente * (p.u - mu) - avance) < 0.05 && p.v < bas - 0.08 && p.v > bas - 0.35);
+  const plusBas = juges.filter((p) => p.quoi === 0 && dedans(p) && Math.abs(p.w - pente * (p.u - mu) - avance) < 0.05 && p.v < bas - 0.08 && p.v > bas - 0.35);
   // Des rideaux pendus à l'aplomb de la face, eux, plissent.
   const [mb, colsPlusBas] = [mediane(plusBas.map((p) => p.w - pente * (p.u - mu))), new Set(plusBas.map((p) => colDe(p.u))).size];
   const plisPlusBas = mediane(plusBas.map((p) => Math.abs(p.w - pente * (p.u - mu) - mb)));

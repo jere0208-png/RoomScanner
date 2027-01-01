@@ -29,7 +29,9 @@ export interface Reglages {
 export const NET: Reglages = { flou: 0, bruitLent: 0.005, grain: 0.002, derive: 0.01, moyens: 0 };
 
 /** Un point gardé : sa place, où regarde la surface, d'où on l'a vu, et si l'iPhone en est sûr. */
-export interface PointVu { p: V3; n: V3; oeil: V3; sur: boolean }
+export interface PointVu { p: V3; n: V3; oeil: V3; sur: boolean; loin: boolean }
+/** À plat, de l'œil au point : au-delà, il se dit vu de loin (`LOIN`, `RoomScanMemoire.swift`), en mètres. */
+const LOIN = 2.4;
 
 const [L, H, F] = [192, 256, 193];
 const croix = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -97,11 +99,16 @@ export function bavesDe(val: Float64Array, prise: number, sure: (i: number, j: n
   return out;
 }
 
-/** Le cinquième du rang, au dixième de pixel comme le natif ; `undefined` : trop peu d'arêtes. */
+/** Le bas du premier tas, au dixième de pixel comme le natif (`premierTas`) ; `undefined` : trop peu d'arêtes franches. */
 export function baveDuScan(baves: readonly number[]): number | undefined {
-  if (baves.length < 150) return undefined;
-  const s = [...baves].sort((a, b) => a - b);
-  return (Math.min(59, Math.floor(s[Math.ceil(s.length * 0.2) - 1] * 10)) + 0.5) / 10;
+  const rangs = new Array<number>(30).fill(0);
+  for (const b of baves) { const k = Math.max(0, Math.floor(b * 10)); if (k < 30) rangs[k]++; }
+  const n = rangs.reduce((a, b) => a + b, 0);
+  if (n < 80) return undefined;
+  let vus = 0;
+  const k = rangs.findIndex((c) => (vus += c) >= 0.15 * n);
+  const autour = rangs.slice(Math.max(0, k - 1), k + 5).reduce((a, b) => a + b, 0);
+  return autour >= Math.max(48, 0.3 * n) ? (k + 0.5) / 10 : undefined;
 }
 
 /** `rayon` : la distance le long de `d` (l'axe de l'image compte pour 1), ou `null` (une vitre). */
@@ -157,7 +164,7 @@ export function filmer(rayon: (o: V3, d: V3) => number | null, prises: Prise[], 
       const [q0, q1, q2, q3] = [en(i + 2, j), en(i - 2, j), en(i, j - 2), en(i, j + 2)];
       const n = norme(croix([q0[0] - q1[0], q0[1] - q1[1], q0[2] - q1[2]], [q2[0] - q3[0], q2[1] - q3[1], q2[2] - q3[2]]));
       const p = en(i, j);
-      out.push({ p: [p[0] + gl[0], p[1] + gl[1], p[2] + gl[2]], n, oeil, sur: !moyen(i, j) });
+      out.push({ p: [p[0] + gl[0], p[1] + gl[1], p[2] + gl[2]], n, oeil, sur: !moyen(i, j), loin: Math.hypot(p[0] - oeil[0], p[2] - oeil[2]) > LOIN });
     }
   });
   return out;
@@ -166,25 +173,27 @@ export function filmer(rayon: (o: V3, d: V3) => number | null, prises: Prise[], 
 /**
  * LA MÉMOIRE DE PROFONDEUR (`RoomScanMemoire.swift`), refaite ici : des cases de
  * cinq centimètres, cinq points au plus tirés au sort, rien de ce qui regarde
- * vers le haut, un point sûr qui chasse les moyens, et « vu de deux endroits ».
+ * vers le haut, un point sûr qui chasse les moyens, un point vu de près qui chasse
+ * ceux qu'on a vus de loin, et « vu de deux endroits ».
  */
-export function retenir(points: PointVu[], h: Hasard): { p: V3; n: V3; sur: boolean; deux: boolean }[] {
-  const cases = new Map<number, { vus: number; sur: boolean; deux: boolean; premier: V3; lot: PointVu[] }>();
+export function retenir(points: PointVu[], h: Hasard): { p: V3; n: V3; sur: boolean; loin: boolean; deux: boolean }[] {
+  const cases = new Map<number, { vus: number; sur: boolean; loin: boolean; deux: boolean; premier: V3; lot: PointVu[] }>();
   const phase = [h.nu(), h.nu(), h.nu()];
   for (const x of points) {
     if (x.n[1] > Math.SQRT1_2) continue;
     const r = (k: number) => Math.floor(x.p[k] / 0.05 + phase[k]) + 512;
     const cle = (r(0) * 1024 + r(1)) * 1024 + r(2);
     let c = cases.get(cle);
-    if (!c || (x.sur && !c.sur)) cases.set(cle, (c = { vus: 0, sur: x.sur, deux: false, premier: x.oeil, lot: [] }));
-    else if (c.sur && !x.sur) continue;
+    if (!c || (x.sur && !c.sur)) cases.set(cle, (c = { vus: 0, sur: x.sur, loin: x.loin, deux: false, premier: x.oeil, lot: [] }));
+    else if ((c.sur && !x.sur) || (!c.loin && x.loin)) continue;
+    else if (c.loin && !x.loin) { c.loin = false; c.vus = 0; c.lot = []; }
     if (Math.hypot(x.oeil[0] - c.premier[0], x.oeil[2] - c.premier[2]) >= 0.5) c.deux = true;
     c.vus++;
     const place = c.lot.length < 5 ? c.lot.length : Math.floor(h.nu() * c.vus);
     if (place < 5) c.lot[place] = x;
   }
-  const out: { p: V3; n: V3; sur: boolean; deux: boolean }[] = [];
-  for (const c of cases.values()) for (const x of c.lot) out.push({ p: x.p, n: x.n, sur: c.sur, deux: c.deux });
+  const out: { p: V3; n: V3; sur: boolean; loin: boolean; deux: boolean }[] = [];
+  for (const c of cases.values()) for (const x of c.lot) out.push({ p: x.p, n: x.n, sur: c.sur, loin: c.loin, deux: c.deux });
   return out;
 }
 

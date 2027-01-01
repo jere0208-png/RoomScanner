@@ -221,25 +221,30 @@ describe('quand le suivi a glissé, comme sur son vrai relevé du 01/01/2027', (
   it('la bave se mesure : elle suit le flou de l’image, glissement et bruit compris', () => {
     // Deux meubles devant un mur : des arêtes franches.
     const meubles = [[[0.3, 0.9], [0, 0.9], [0, 0.45]], [[1.6, 2.2], [0.5, 1.6], [0, 0.3]]];
-    const rayon = (o: V3, d: V3) => {
+    const rayon = (les: number[][][]) => (o: V3, d: V3) => {
       let t = d[2] < 0 ? -o[2] / d[2] : Infinity;
-      for (const m of meubles) {
+      if (d[1] > 0) t = Math.min(t, (2.5 - o[1]) / d[1]);
+      if (d[0] < 0) t = Math.min(t, -o[0] / d[0]);
+      for (const m of les) {
         const bornes = m.map(([a, b], k) => [(a - o[k]) / d[k], (b - o[k]) / d[k]]);
         const [de, a] = [Math.max(...bornes.map((x) => Math.min(...x))), Math.min(...bornes.map((x) => Math.max(...x)))];
         if (de <= a && de > 0) t = Math.min(t, de);
       }
       return Number.isFinite(t) ? t : null;
     };
-    const mesurer = (flou: number) => {
+    const mesurer = (flou: number, les = meubles) => {
       const h = hasard(77);
       const baves: number[] = [];
-      const prises: Prise[] = Array.from({ length: 8 }, (_, passage) => ({ oeil: [h.entre(0.3, 2.4), 1.45, h.entre(1.5, 2.6)], vise: [h.entre(0.5, 2), h.entre(0.6, 1.5), 0], passage }));
-      filmer(rayon, prises, h, { ...CONDITIONS_MUR['vrai relevé'], flou }, baves);
-      return baveDuScan(baves)!;
+      const prises: Prise[] = Array.from({ length: 12 }, (_, passage) => ({ oeil: [h.entre(0.3, 2.4), 1.45, h.entre(1.5, 2.6)], vise: [h.entre(0.5, 2), h.entre(0.6, 1.5), 0], passage }));
+      filmer(rayon(les), prises, h, { ...CONDITIONS_MUR['vrai relevé'], flou }, baves);
+      return { lu: baveDuScan(baves), rampes: baves.filter((b) => b > 3).length };
     };
-    const [un, deux] = [mesurer(1), mesurer(2)];
-    expect(Math.abs(un - 1)).toBeLessThan(0.2);
-    expect(Math.abs(deux - 2)).toBeLessThan(0.3);
+    expect(Math.abs(mesurer(1).lu! - 1)).toBeLessThan(0.15);
+    expect(Math.abs(mesurer(2).lu! - 2)).toBeLessThan(0.3);
+    // Une pièce vide n'a que ses coins : des rampes, pas des arêtes. On ne sait pas, et on le dit.
+    const vide = mesurer(1, []);
+    expect(vide.rampes).toBeGreaterThan(20);
+    expect(vide.lu).toBeUndefined();
   });
 });
 
@@ -345,6 +350,27 @@ describe('ce que la profondeur dit du haut d’un mur', () => {
       const { s, l } = lire(f, 11);
       expect(l.etat).toBe('coffre');
       expect(Math.abs(l.coffre!.avance - s.vrai!.avance)).toBeLessThan(0.03);
+    }
+  });
+  it('vu de trop loin : rien ne se pose, le mur monte ; revu de près, le coffre est là', () => {
+    const h = hasard(20);
+    const s = tirerHaut('murAMur', h);
+    const film = (recul: [number, number], graine: number) => filmerHaut(s, hasard(graine), { flou: 1, recul });
+    const [loin, pres] = [film([2.7, 3.2], 5), film([1.4, 2.4], 6)];
+    const l = lireLeDessus(deplierLeHaut(loin.points), loin.longueur, loin.bave);
+    expect(l).toMatchObject({ etat: 'plafond', raison: 'loin' });
+    expect(l.coffre).toBeUndefined();
+    expect(Math.abs(l.plafond! + s.arret - s.plafond!)).toBeLessThan(0.03);
+    expect(lireLeDessus(deplierLeHaut(pres.points), pres.longueur, pres.bave).etat).toBe('coffre');
+  });
+  it('un rampant doux, un îlot, un faux plafond large : le mur s’arrête où il faut', () => {
+    for (const [f, graine] of [['rampantDoux', 21], ['rampantDoux', 22], ['ilot', 23], ['fauxPlafondLarge', 24]] as const) {
+      const h = hasard(graine);
+      const s = tirerHaut(f, h);
+      const d = filmerHaut(s, h, CONDITIONS_MUR['vrai relevé']);
+      const l = lireLeDessus(deplierLeHaut(d.points), d.longueur, d.bave);
+      expect(l.etat).toBe(f === 'rampantDoux' ? 'pente' : 'plafond');
+      if (f !== 'rampantDoux') expect(Math.abs(l.plafond! + s.arret - s.plafond!)).toBeLessThan(0.04);
     }
   });
   it('sans savoir combien l’iPhone bave, même un relevé calme ne pose pas une boîte mince', () => {

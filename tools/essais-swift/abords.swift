@@ -96,8 +96,8 @@ private struct Compte {
  `sigma` pixels dans l'inverse de la distance. La mesure doit retrouver `sigma`.
  `doute` : ce que l'iPhone dit de ses pixels.
  */
-private func baveMesuree(_ sigma: Float, doute: UInt8 = 2) -> (MemoireDeProfondeur, Float?) {
-  let meubles: [[(Float, Float)]] = [[(-1.0, -0.4), (0, 1.2), (0, 0.45)], [(0.3, 0.9), (0.5, 1.6), (0, 0.3)]]
+private func baveMesuree(_ sigma: Float, doute: UInt8 = 2, vide: Bool = false) -> (MemoireDeProfondeur, Float?) {
+  let meubles: [[(Float, Float)]] = vide ? [] : [[(-1.0, -0.4), (0, 1.2), (0, 0.45)], [(0.3, 0.9), (0.5, 1.6), (0, 0.3)]]
   var a = MemoireDeProfondeur()
   for k in 0..<10 {
     let (o, vers) = (SIMD3<Float>(Float(k) * 0.2 - 1, 1.45, 2.2), SIMD3<Float>(Float(k) * 0.1 - 0.5, 1.1, 0))
@@ -108,6 +108,8 @@ private func baveMesuree(_ sigma: Float, doute: UInt8 = 2) -> (MemoireDeProfonde
       let d = SIMD3<Float>(r.x, r.y, r.z)
       var t = d.z < 0 ? -o.z / d.z : Float(8)
       if d.y < 0 { t = min(t, -o.y / d.y) }
+      if d.y > 0 { t = min(t, (2.5 - o.y) / d.y) }
+      if d.x < 0 { t = min(t, (-2 - o.x) / d.x) }
       for b in meubles {
         var (de, a) = (Float(0), Float.infinity)
         for k in 0..<3 {
@@ -191,6 +193,22 @@ func lesAbords() {
   verifier("la bave d'une arête se retrouve, au cinquième de pixel près", zip(baves, [Float(0.7), 1, 1.5, 2]).allSatisfy { abs($0 - $1) < 0.25 }, "\(baves)")
   let (douteux, rien) = baveMesuree(1, doute: 0)
   verifier("là où il doute, rien ne se mesure", rien == nil && (douteux.bilan()["aretes"] as? [Int])?.prefix(2) == [0, 0], "\(douteux.bilan()["aretes"] ?? "")")
+  verifier("une pièce vide n'a que ses coins : la bave ne se dit pas", baveMesuree(1, vide: true).1 == nil)
+  // Vu de loin, un point le dit ; vu de près, il chasse ceux de loin, et eux ne le chassent pas.
+  var deuxDistances = MemoireDeProfondeur()
+  func parDistance(_ m: MemoireDeProfondeur) -> (loin: Int, pres: Int) {
+    var n = (loin: 0, pres: 0)
+    m.parcourir({ abs($0.x) < 0.3 && $0.y > 1.9 && $0.y < 2.4 }) { if $0.loin { n.loin += 1 } else { n.pres += 1 } }
+    return n
+  }
+  for k in 0..<5 { regarder(&deuxDistances, SIMD3(Float(k) * 0.05, 1.45, 3.1), vers: SIMD3(0, 1.9, 0)) }
+  let deLoin = parDistance(deuxDistances)
+  for k in 0..<5 { regarder(&deuxDistances, SIMD3(Float(k) * 0.05, 1.45, 1.8), vers: SIMD3(0, 1.9, 0)) }
+  let dePres = parDistance(deuxDistances)
+  for k in 0..<5 { regarder(&deuxDistances, SIMD3(Float(k) * 0.05, 1.45, 3.1), vers: SIMD3(0, 1.9, 0)) }
+  let encore = parDistance(deuxDistances)
+  verifier("un point vu de près chasse ceux qu'on a vus de loin, jamais l'inverse",
+    deLoin.pres == 0 && deLoin.loin > 100 && dePres.pres > 100 && dePres.loin < dePres.pres / 10 && encore.pres >= dePres.pres, "\(deLoin) puis \(dePres) puis \(encore)")
   // Où regarde chaque point, pour rejouer un relevé : un octet chacun, la face vers la pièce, le dessous couché.
   let sens = [UInt8](Data(base64Encoded: r?["sens"] as? String ?? "") ?? Data())
   let lesPoints = r?["profondeur"] as? [Int] ?? []

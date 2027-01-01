@@ -81,7 +81,7 @@ export function lireMaintenant(d: DessusDeMur, autour?: Autour): Lu | null {
     const t = trouDuPlafond(points, d.longueur);
     if (encore(t.u)) return { ...ici, etat: 'aVoir', manque: { centre: au(t.u, 0, 0.4), axe, largeur: t.large, quoi: 'plafond' } };
   }
-  if (l.raison === 'sansDessous' && l.face && encore((l.face.de + l.face.a) / 2)) {
+  if ((l.raison === 'sansDessous' || l.raison === 'loin') && l.face && encore((l.face.de + l.face.a) / 2)) {
     const { de, a, avance } = l.face;
     return { ...ici, etat: 'aVoir', manque: { centre: au((de + a) / 2, Math.min(0, l.plafond ?? 0), avance / 2), axe, largeur: a - de, quoi: 'dessous' } };
   }
