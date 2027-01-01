@@ -66,6 +66,7 @@ import {
   type WallQuad,
   type WallRun,
   type WallSeg,
+  niveauDe,
   pointOnSeg,
   epaisseurDe,
   facesDesMurs,
@@ -522,6 +523,7 @@ import {
   type EtiquetteMobile,
   type Place,
 } from '../geometry/cotes';
+import { astuce } from '../ui/astuce';
 import { haptic, releaseHaptic } from '../ui/haptic';
 import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, torsionDuPincement, type PlaceDuDoigt } from '../ui/geste';
 import { dansLeCadre, type CadreEcran } from '../geometry/lacher';
@@ -9820,6 +9822,12 @@ export function SideHandle({
   );
 }
 
+/** Soudé à un coin, ou l'un butant sur l'autre (à la portée de l'aimant des murs) : le tourner d'un quart défait la pièce. */
+function toucheUnAutreMur(w: WallSeg, murs: readonly WallSeg[]): boolean {
+  const bute = (x: WallSeg, sur: WallSeg) => [x.a, x.b].some((p) => pointOnSeg(p, sur.a, sur.b).dist < 0.25);
+  return murs.some((m) => m.id !== w.id && niveauDe(m) === niveauDe(w) && (bute(w, m) || bute(m, w)));
+}
+
 /**
  * LA POIGNÉE DE ROTATION D'UN MUR.
  *
@@ -9984,7 +9992,21 @@ function WallRotateHandle({
             setAngle(angleDe(w));
           }
         },
-        onPanResponderRelease: () => {
+        /*
+          UN APPUI SANS GLISSER NE RESTE PAS SANS RÉPONSE — trois lecteurs
+          neufs : celle du meuble tourne d'un quart, celle-ci ne faisait rien.
+          Un mur qui ne tient à rien tourne pareil ; un mur de la pièce
+          emmènerait ses voisins et la mettrait de travers : l'appui dit le
+          geste.
+        */
+        onPanResponderRelease: (_e, g) => {
+          const { wall: w } = vif.current;
+          if (!seuil.franchi(g.dx, g.dy)) {
+            const st = useScanStore.getState();
+            if (toucheUnAutreMur(w, st.walls)) astuce('Faites glisser la flèche pour tourner ce mur.');
+            else st.setWallAngle(w.id, geste.current.mur0 + 90);
+            haptic('accroche');
+          }
           poserLAngle();
           setAngle(null);
         },
@@ -10000,6 +10022,8 @@ function WallRotateHandle({
     <>
       <View
         {...pan.panHandlers}
+        accessible
+        accessibilityRole="button"
         accessibilityLabel="Tourner le mur"
         hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
         style={[styles.wallRotate, { left: at.x - 15, top: at.y - 15 }]}>
