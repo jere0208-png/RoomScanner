@@ -87,6 +87,48 @@ const point = (kind: P['kind'], at: Pt, f: { lum: Luminaire; m: ModeleDeLuminair
 /** Chaque ligne de spots est un rang : elle se déplace d'un bloc. */
 let rang = 0;
 export const auDebut = () => { rang = 0; };
+/**
+ * RIEN NE PEUT PENDRE LÀ : un ventilateur, une bouche d'air, un détecteur tient le plafond au-dessus de la table. Elle
+ * restait sans lampe. Deux spots encastrés de part et d'autre, ou un seul au plus près, hors des pales : sous elles, la
+ * lumière battrait. Une suspension décalée, elle, aurait l'air d'une erreur.
+ */
+function spotsDuPlateau(l: Lecture, b: Besoin): CoucheDeLumiere | null {
+  const p = b.plateau!;
+  const lu = surTable(l);
+  const vide = { ...lu, obstacles: [] };
+  const libre = (q: Pt) => tient(lu, q, 'spot') && !aMoitieSurLeRepas(l, q, 0, b);
+  if (!tient(vide, p.c, 'plafonnier', 0.3) || !l.obstacles.some((o) => dist(o.at, p.c) < R.LIBRE[o.kind] + 0.5)) return null;
+  const v = { x: -p.u.z, z: p.u.x };
+  const a = (s: number, t: number): Pt => ({ x: p.c.x + p.u.x * s + v.x * t, z: p.c.z + p.u.z * s + v.z * t });
+  const [S, T] = [p.L / 2 - 0.12, p.W / 2 - 0.12];
+  const pas = (k: number) => Array.from({ length: Math.floor((k - 0.27) / 0.05) + 1 }, (_, i) => 0.27 + i * 0.05).filter((x) => x <= k);
+  // La paire la plus proche du quart de la table : elle l'éclaire d'un bout à l'autre.
+  const paire = (k: number, L: number, ou: (x: number) => Pt) => {
+    const x = pas(k).filter((q) => libre(ou(q)) && libre(ou(-q))).sort((q, r) => Math.abs(q - L / 4) - Math.abs(r - L / 4))[0];
+    return x === undefined ? null : [ou(-x), ou(x)];
+  };
+  let ligne = paire(S, p.L, (x) => a(x, 0)) ?? paire(T, p.W, (x) => a(0, x));
+  if (!ligne) {
+    let mieux: { q: Pt; d: number } | null = null;
+    // Sur un axe de la table : ailleurs, un spot seul a l'air posé au hasard.
+    for (const [k, ou] of [[S, (x: number) => a(x, 0)], [T, (x: number) => a(0, x)]] as const) {
+      for (let x = -k; x <= k + 1e-6; x += 0.05) if (libre(ou(x)) && (!mieux || Math.abs(x) < mieux.d - 1e-6)) mieux = { q: ou(x), d: Math.abs(x) };
+    }
+    if (!mieux) return null;
+    ligne = [mieux.q];
+  }
+  const points = spots(l, [ligne], 'tache');
+  if (!points) return null;
+  const ilot = b.quoi === 'ilot';
+  const quoi = ilot ? 'l’îlot' : 'la table';
+  const pales = l.obstacles.some((o) => o.kind === 'ventilateur' && dist(o.at, p.c) < R.LIBRE.ventilateur + 0.5);
+  return {
+    cle: `T:${b.quoi}${b.poids < 1 ? '2' : ''}:spots`, genre: 'T', famille: ilot ? 'ilot' : 'table', points, soin: 0.9, besoin: b, boite: p.m.boite,
+    nom: `${points.length > 1 ? 'deux spots' : 'un spot'} sur ${quoi}`,
+    phrase: `${points.length > 1 ? 'deux spots' : 'un spot'} au-dessus de ${quoi}${pales ? ', à l’écart du ventilateur' : ''}`,
+  };
+}
+
 function spots(l: Lecture, lignes: Pt[][], couche: Couche, role: 'spot' | 'spotMur' = 'spot'): P[] | null {
   const c = luminaire(l, role);
   if (!c) return null;
@@ -786,6 +828,7 @@ export function lesTaches(l: Lecture): Map<Besoin, CoucheDeLumiere[]> {
       const L = b.plateau!.L;
       const ordre: (1 | 2 | 3 | 'barre')[] = L < 1.5 ? [1, 2, 'barre'] : L < 2 ? [2, 1, 'barre', 3] : [3, 2, 'barre'];
       pousse(b, ...ordre.map((q) => surLePlateau(l, b, q)));
+      if (!out.has(b)) pousse(b, spotsDuPlateau(l, b));
     }
     if (b.quoi === 'cuisiner' && b === plans[0]) {
       const points = bandeau(l, plans.map((x) => x.rangee!), (r) => borne(r.face, R.RECUL_PLAN, 0.7), R.ECART_PLAN, false);
@@ -882,7 +925,7 @@ function chevets(l: Lecture, lits: Besoin[], quoi: 'applique' | 'suspension'): C
   const points = bords.map((t) => point('dcl', surLeMur({ mur }, t, 0.25), f, 'tache', 'petite', voulu));
   // Au-dessus d'une table de nuit, pas dans une armoire ni sous une porte.
   const libre = points.every((p) =>
-    pointInPolygon(p.at, l.contour) && !dansUnBattant(l, p.at, 0.2) && !l.obstacles.some((o) => dist(o.at, p.at) < R.LIBRE[o.kind]) &&
+    pointInPolygon(p.at, l.contour) && auBord(p.at, l.contour) > f.d / 2 + 0.04 && !dansUnBattant(l, p.at, 0.2) && !l.obstacles.some((o) => dist(o.at, p.at) < R.LIBRE[o.kind]) &&
     !l.meubles.some((m) => m !== b.meuble && m.haut > R.CHEVET.bas - 0.1 && (pointInPolygon(p.at, m.coins) || auBord(p.at, m.coins) < 0.12)) &&
     !l.piece.ouvertures.some((o) => o.type !== 'window' && auBord(p.at, [l.loc(o.a), l.loc(o.b)]) < 0.5));
   return libre ? { ...base, cle: 'T:chevet:suspendu', points, nom: 'suspensions de chevet', phrase: `deux petites suspensions, à ${cote(R.CHEVET.bas)} du sol` } : null;

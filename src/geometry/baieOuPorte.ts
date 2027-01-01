@@ -25,9 +25,8 @@ export interface IndicesDeBaie {
   /** De la pièce : rien de l'autre côté ; un séjour sans une seule fenêtre. */
   facade: 0 | 1;
   sansJour: 0 | 1;
-  /** Une pièce derrière elle, aperçue ou bâtie ; on n'entre que par elle ; le jour vient déjà d'ailleurs. */
+  /** Une pièce derrière elle, aperçue ou bâtie ; le jour vient déjà d'ailleurs. */
   derriere: 0 | -2;
-  seuleEntree: 0 | -1;
   jourAilleurs: 0 | -1;
 }
 export const SEUIL_DE_BAIE = 3;
@@ -245,7 +244,6 @@ export function indicesDeBaie(
     facade: fermee ? 1 : 0,
     sansJour: !jour && dedans.some((x) => SEJOUR.test(x.category)) ? 1 : 0,
     derriere: o.versNonReleve || bati ? -2 : 0,
-    seuleEntree: fermee && !siennes.some((x) => x.type !== 'window' && !x.placard && segLength(x) >= 0.6) ? -1 : 0,
     jourAilleurs: !fermee && jour ? -1 : 0,
   };
 }
