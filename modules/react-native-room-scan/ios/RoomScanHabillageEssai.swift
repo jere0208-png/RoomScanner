@@ -42,6 +42,8 @@ final class EssaiDuScan: NSObject {
   private let chaud = UserDefaults.standard.bool(forKey: "essai-chaud")
   /// Le mur de gauche n'est vu qu'à moitié, et l'on s'en va : la lueur doit y ramener. Revenu devant, il se complète à la quarantième seconde, et le placard avec lui : une façade sans mur n'existe pas.
   private let troue = UserDefaults.standard.bool(forKey: "essai-trou")
+  /// Le même, sans rien contre ce mur : lui seul peut dire qu'il est venu.
+  private let nu = UserDefaults.standard.bool(forKey: "essai-nu")
   private var suites = 0
   private var nomNote = ""
 
@@ -235,7 +237,7 @@ final class EssaiDuScan: NSObject {
     let connus: [FormeDuScan] = choses.compactMap { c in
       guard let vu = regards[c.forme.id], vu >= 0.5 else { return nil }
       var f = c.forme
-      if troue, temps < 40, f.genre == .placard { return nil }
+      if nu || (troue && temps < 40), f.genre == .placard { return nil }
       if f.genre == .mur, vu < 1.5 { f.taille.x *= 0.7 }
       if troue, temps < 40, f.id == "ouest" {
         f.taille.x = 2.6
