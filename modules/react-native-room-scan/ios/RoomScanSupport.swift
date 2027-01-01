@@ -222,7 +222,7 @@ class RoomScanSupport: NSObject, MFMailComposeViewControllerDelegate,
         return
       }
       let url = FileManager.default.temporaryDirectory
-        .appendingPathComponent("echoplan-piece-\(Int(Date().timeIntervalSince1970)).jpg")
+        .appendingPathComponent("echoplan-piece-\(UUID().uuidString).jpg")
       do {
         try donnees.write(to: url)
         rendre(url.path)

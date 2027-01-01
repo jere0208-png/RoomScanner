@@ -403,6 +403,9 @@ function defauts(s: ScanState, glissee = false): { cle: string; dit: string }[] 
   const murs = s.walls.filter((w) => w.type === 'wall');
   const parId = new Map(s.walls.map((w) => [w.id, w]));
   if (parId.size !== s.walls.length) mal('murs de même nom', '');
+  for (const l of ['openings', 'rooms', 'objects', 'fixtures', 'ceiling', 'notes', 'mesures', 'photos'] as const) {
+    if (new Set((s[l] as { id: string }[]).map((x) => x.id)).size !== s[l].length) mal('deux fois le même numéro', l);
+  }
   const vus = new Map<string, string>();
   for (const w of murs) {
     if (segLength(w) < 0.006) mal('mur nul', `${w.id} ${segLength(w)}`);
