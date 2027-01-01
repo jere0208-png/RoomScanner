@@ -145,10 +145,13 @@ describe('un plan scanné ne change pas', () => {
 
 describe('l’écran tape et lit au nu', () => {
   const ecran = readFileSync(join(__dirname, '..', 'src', 'screens', 'ResultScreen.tsx'), 'utf8');
+  const magasin = readFileSync(join(__dirname, '..', 'src', 'store', 'scanStore.ts'), 'utf8');
   const editeur = readFileSync(join(__dirname, '..', 'src', 'components', 'FloorplanEditor.tsx'), 'utf8');
   it('les pièces ajoutées, « Cotes » et « Longueur du mur » passent leurs cotes au nu', () => {
-    expect(ecran).toMatch(/addRoomLibre\(largeur, profondeur, nom, \{ auNu: true \}\)/);
-    expect(ecran).toMatch(/addRoomBox\(largeur, profondeur, nom, murDAppui, \{ auNu: true \}\)/);
+    // Les pièces du tiroir et de « Sur mesure » passent toutes par là (choix 50).
+    expect(magasin).toMatch(/addRoomLibre\(largeur, profondeur, nom, \{ auNu: true \}\)/);
+    expect(magasin).toMatch(/Math\.max\(0\.6, largeur\) \+ WALL_T/);
+    expect(ecran).not.toMatch(/addRoomLibre\(|addRoomBox\(/);
     expect(ecran).toMatch(/resizeRoom\(roomId, L, P, \{ auNu \}\)/);
     expect(ecran).toMatch(/setWallLength\(wallId, v, \{ auNu \}\)/);
   });

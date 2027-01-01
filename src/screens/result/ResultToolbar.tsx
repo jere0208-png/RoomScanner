@@ -10,7 +10,7 @@
  * de se les faire passer, et ne reçoit que ce qui appartient à l'écran —
  * l'animation, sa place, et les gestes en attente.
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Animated, View } from 'react-native';
 import { BarreDuPlan, PanneauAfficher } from '../../components/BarreDuPlan';
 import { ToolPill, TuileCalque } from '../../components/ToolPill';
@@ -26,6 +26,8 @@ import {
 } from '../../geometry/ceiling';
 import { type FixtureKind } from '../../geometry/electrical';
 import { type ActionData } from '../../components/Sheet';
+import { niveauDe } from '../../geometry/floorplan';
+import { aRedresser } from '../../geometry/mursDroits';
 import { useScanStore } from '../../store/scanStore';
 import { useModeElec } from '../../store/usage';
 
@@ -45,6 +47,29 @@ import { useModeElec } from '../../store/usage';
 */
 const OUTILS_ELEC_PLAN = new Set(['plus', 'plafond', 'gaines', 'elec']);
 const OUTILS_ELEC_VOLUME = new Set(['volumes', 'nuit', 'plafond', 'reperes']);
+
+/*
+  « REDRESSER » DIT CE QU'IL A FAIT — revue « Léa » : il remettait tout le
+  plan d'équerre sans un mot ; elle croyait qu'il redressait un meuble, ou
+  qu'il ne faisait rien. Et il s'appelle « Murs droits » : ni « Redresser »
+  ni « Aligner » ne disait QUOI, quatre lecteurs neufs sur quatre s'y sont
+  arrêtés (patron, 31/12).
+*/
+export const redresserLePlan = () => {
+  const avant = new Map(useScanStore.getState().walls.map((w) => [w.id, w]));
+  useScanStore.getState().straightenPlan();
+  const bouge = useScanStore
+    .getState()
+    .walls.some((w) => {
+      const v = avant.get(w.id);
+      return !v || Math.hypot(w.a.x - v.a.x, w.a.z - v.a.z) > 1e-3 || Math.hypot(w.b.x - v.b.x, w.b.z - v.b.z) > 1e-3;
+    });
+  if (bouge) {
+    astuce('Murs remis droits.', { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
+  } else {
+    astuce('Les murs étaient déjà droits.');
+  }
+};
 
 /* Revue « Bernard » : « Cotes » est un mot de métier ; le particulier
    cherche les « Dimensions ». Et l'électricien aussi, désormais — revue des
@@ -236,6 +261,7 @@ export function Toolbar2D({
   showCeiling,
   setShowCeiling,
   onFixture,
+  onPiece,
   onFurniture,
   onFurnitureOff,
   seulGeste,
@@ -279,6 +305,8 @@ export function Toolbar2D({
   showCeiling: boolean;
   setShowCeiling: (v: boolean) => void;
   onFixture: () => void;
+  /** Ouvre le tiroir des pièces. */
+  onPiece: () => void;
   onFurniture: () => void;
   /** Éteindre le calque des meubles éteint ce qui l'accompagne. */
   onFurnitureOff: () => void;
@@ -293,7 +321,9 @@ export function Toolbar2D({
   const setShowFurniture = useScanStore((s) => s.setShowFurniture);
   const showSurfaces = useScanStore((s) => s.showSurfaces);
   const setShowSurfaces = useScanStore((s) => s.setShowSurfaces);
-  const straightenPlan = useScanStore((s) => s.straightenPlan);
+  const murs = useScanStore((s) => s.walls);
+  const niveau = useScanStore((s) => s.niveauCourant);
+  const biais = useMemo(() => edition && aRedresser(murs.filter((w) => niveauDe(w) === niveau)), [edition, murs, niveau]);
   const modeElec = useModeElec();
   const contenu = useContenus();
   const showNotes = useScanStore((s) => s.showNotes);
@@ -309,29 +339,6 @@ export function Toolbar2D({
   const nbBaies = useScanStore((s) => s.openings.length);
   /** Le reste des calques, dans sa feuille : grille, repères, notes, photos. */
   const [autres, setAutres] = useState(false);
-  /*
-    « REDRESSER » DIT CE QU'IL A FAIT — revue « Léa » : il remettait tout le
-    plan d'équerre sans un mot ; elle croyait qu'il redressait un meuble, ou
-    qu'il ne faisait rien. Et il s'appelle « Murs droits » : ni « Redresser »
-    ni « Aligner » ne disait QUOI, quatre lecteurs neufs sur quatre s'y sont
-    arrêtés (patron, 31/12).
-  */
-  const redresser = () => {
-    const avant = new Map(useScanStore.getState().walls.map((w) => [w.id, w]));
-    straightenPlan();
-    const bouge = useScanStore
-      .getState()
-      .walls.some((w) => {
-        const v = avant.get(w.id);
-        return !v || Math.hypot(w.a.x - v.a.x, w.a.z - v.a.z) > 1e-3 || Math.hypot(w.b.x - v.b.x, w.b.z - v.b.z) > 1e-3;
-      });
-    if (bouge) {
-      astuce('Murs remis droits.', { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
-    } else {
-      astuce('Les murs étaient déjà droits.');
-    }
-  };
-
   /**
    * LE MENU DU PLAFOND.
    *
@@ -469,24 +476,13 @@ export function Toolbar2D({
 
   const outils = edition
     ? [
-        /*
-          « REDRESSER » OUVRE LA RANGÉE — relevé du patron : « mets le bouton
-          Redresser tout à gauche des autres boutons ».
-
-          Il était deuxième, entre deux poses. Or il ne pose rien : il agit
-          sur TOUT le plan d'un coup, et c'est le geste qu'on fait EN
-          PREMIER en entrant en édition — on remet le relevé d'équerre, puis
-          on place. Les quatre autres ajoutent un objet ; celui-ci corrige
-          le fond sur lequel on va les poser.
-        */
-        <ToolPill
-          key="square"
-          auMot={modeElec}
-          icon="square"
-          label="Murs droits"
-          active={false}
-          onPress={redresser}
-        />,
+        // UNE PIÈCE D'ABORD (choix 50, voté) : c'est par elle qu'un logement commence.
+        <ToolPill key="piece" auMot={modeElec} icon="room" label="Pièce" active={false} ajout onPress={onPiece} />,
+        // « Murs droits » ne paraît que s'il y a un mur à redresser : il ne pose rien, il corrige un relevé.
+        // En mode Électricité, la barre a déjà ses cinq cases : il est alors dans « … ».
+        ...(biais && !modeElec
+          ? [<ToolPill key="square" icon="square" label="Murs droits" active={false} onPress={redresserLePlan} />]
+          : []),
         /*
           LE MEUBLE PASSE DEVANT L'APPAREIL — relevé du patron : « l'app
           n'est pas destinée de base qu'aux électriciens (...) comment faire

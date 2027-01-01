@@ -27,16 +27,22 @@ import { EnTeteFenetre } from '../../components/EnTeteFenetre';
 import { SheetShell } from '../../components/Sheet';
 import { Presse } from '../../components/Presse';
 
-/** Les gabarits proposés : des pièces qu'on rencontre, aux cotes usuelles. */
+/**
+ * LA LISTE DES PIÈCES, UNE SEULE : « Dessiner », le tiroir de l'Édition et cette
+ * feuille montrent les mêmes noms, aux mêmes mesures, dans le même ordre.
+ */
 export const MODELES_DE_PIECE = [
   { nom: 'Chambre', largeur: 3.4, profondeur: 3 },
   { nom: 'Séjour', largeur: 5, profondeur: 4 },
   { nom: 'Cuisine', largeur: 3.2, profondeur: 2.6 },
   { nom: 'Salle de bains', largeur: 2.4, profondeur: 2 },
   { nom: 'WC', largeur: 1.4, profondeur: 1 },
-  { nom: 'Dégagement', largeur: 3, profondeur: 1.2 },
+  { nom: 'Entrée', largeur: 2, profondeur: 1.5 },
+  { nom: 'Couloir', largeur: 3, profondeur: 1.2 },
   { nom: 'Bureau', largeur: 3, profondeur: 2.6 },
+  { nom: 'Dressing', largeur: 2, profondeur: 1.6 },
   { nom: 'Buanderie', largeur: 2.2, profondeur: 1.8 },
+  { nom: 'Garage', largeur: 5.5, profondeur: 3 },
 ];
 
 /**

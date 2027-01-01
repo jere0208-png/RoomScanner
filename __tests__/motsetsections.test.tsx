@@ -63,10 +63,8 @@ describe('le menu du plan', () => {
     barre du bas ; la proposition du mode, pour le profil.
   */
   it('toutes ses entrées sont rangées dans une section titrée — aucune retirée', () => {
-    // « Jeter », « Activer », « Annuler » sont des boutons d'alerte, pas des
-    // entrées ; les deux lignes de la feuille « Ajouter une pièce » n'ont pas
-    // de section (deux choix, un seul bloc).
-    const HORS = ['Jeter', 'Activer', 'Annuler', 'Scanner une autre pièce', 'Choisir une pièce toute faite'];
+    // « Jeter », « Activer », « Annuler » sont des boutons d'alerte, pas des entrées.
+    const HORS = ['Jeter', 'Activer', 'Annuler'];
     const labels = [...bloc.matchAll(/^\s*label: '([^']+)'/gm)].map((m) => m[1]).filter((l) => !HORS.includes(l));
     expect(labels.length).toBeGreaterThanOrEqual(13);
     expect(entrees.map((e) => e.label).sort()).toEqual([...labels].sort());
@@ -80,7 +78,7 @@ describe('le menu du plan', () => {
       'Modifier',
       'Version',
     ]);
-    for (const l of ['Ajouter une pièce', 'Ajouter un niveau', 'Scanner un étage', 'Dessiner un étage', 'Scanner un sous-sol', 'Dessiner un sous-sol']) {
+    for (const l of ['Scanner une autre pièce', 'Ajouter un niveau', 'Scanner un étage', 'Dessiner un étage', 'Scanner un sous-sol', 'Dessiner un sous-sol']) {
       expect(labels).toContain(l);
     }
     // L'accueil le fait en moins d'appuis (demande du patron : alléger).
