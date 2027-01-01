@@ -5,7 +5,7 @@
  */
 import { lirePieceAEclairer } from '../src/geometry/pieceAEclairer';
 import { proposerEclairage } from '../src/geometry/propositionsLumiere';
-import { fautesDe, fautesDuChoix, lesPlateaux, pendAuDessus } from '../tools/eclairage/regles';
+import { fautesDe, fautesDuChoix, lesPlateaux, estServi } from '../tools/eclairage/regles';
 import { CUISINES as TOUTES_LES_CUISINES } from '../tools/eclairage/contre';
 import { pieceAuHasard } from '../tools/eclairage/hasard';
 import { planDuBanc, type PieceDuBanc } from '../tools/eclairage/logements';
@@ -76,7 +76,7 @@ it.each([
   const { l, p } = pieceAuHasard(g);
   const piece = lirePieceAEclairer(planDuBanc(l, p), 'piece')!;
   const ps = proposerEclairage(piece);
-  const sans = lesPlateaux(piece).filter((x) => !ps.some((q) => pendAuDessus(x.m, q.points, piece.hauteur)));
+  const sans = lesPlateaux(piece).filter((x) => !ps.some((q) => estServi(piece, x.m, q.points)));
   expect(sans.map((x) => x.quoi)).toEqual([]);
   expect(ps.flatMap((q) => fautesDe(piece, q))).toEqual([]);
 });

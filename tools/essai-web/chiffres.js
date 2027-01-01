@@ -21,7 +21,7 @@ function relever() {
 function commander([quoi, id]) {
   const plan = [...document.querySelectorAll('svg')].sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0]; let f = plan[Object.keys(plan).find((k) => k.startsWith('__reactFiber$'))]; while (f.return) f = f.return;
   const chercher = (n) => { for (let p = n; p; p = p.sibling) { const m = p.memoizedProps || {}; if (m.onSelectWall && m.onSelectOpening && 'selectedWallId' in m) return m; const r = p.child && chercher(p.child); if (r) return r; } return null; };
-  const m = chercher(f.stateNode.current); if (quoi === 'cotes') { if (!m.showObjectDims) m.onToggleObjectDims(); return true; } m.onSelectObject(id); return true;
+  const m = chercher(f.stateNode.current); if (quoi === 'cotes') { if (!m.showObjectDims) document.querySelector('[aria-label="Mesures du meuble"]').click(); return true; } m.onSelectObject(id); return true;
 }
 const mord = (a, b) => { const x = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), y = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); return x > 1 && y > 1 ? `${x.toFixed(0)} × ${y.toFixed(0)} pt` : null; };
 

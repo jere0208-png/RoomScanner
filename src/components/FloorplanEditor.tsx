@@ -337,8 +337,6 @@ export function margesSousLaConsigne(
 
 /** Demi-pastille : ce qu'un bouton du meuble prend autour de son centre. */
 const DEMI_PASTILLE = 17;
-/** D'une commande du meuble à la suivante. */
-const ECART = 42;
 
 /**
  * OÙ SE POSE LA RANGÉE DE BOUTONS D'UN MEUBLE CHOISI (son premier centre).
@@ -504,7 +502,7 @@ export function segmentDansCadre(
 type EffMapping = CadrageEcran;
 import { RoomScan } from 'react-native-room-scan';
 import type { AccrocheAuMur } from '../geometry/niche';
-import { meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, useScanStore } from '../store/scanStore';
+import { meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, tableeAuDoigt, useScanStore } from '../store/scanStore';
 import { finirLeGeste, mettreEnVol, signalerRefus, useEnVol } from '../store/geste';
 import { atterrir, usePlanEnVol, volerLAction, type PlanEnVol } from '../store/planEnVol';
 import type { PlanNote } from '../store/scanStore';
@@ -655,6 +653,8 @@ export interface ViseurPlan {
   ) => { x: number; z: number } | null;
   /** Le cadrage à l'écran, pour poser la maquette dessus (voir `vueSurLePlan`). */
   cadrage: () => CadrageDuPlan | null;
+  /** Où est le meuble choisi, dans le cadre du plan : sa fiche ne le cache pas (voir `leveePourLaFiche`). */
+  tenu: () => { haut: number; bas: number; cadre: number } | null;
 }
 
 /**
@@ -777,16 +777,6 @@ interface Props {
    * l'écran qui en décide, par `onSelectObject`).
    */
   meublesChoisis?: string[];
-  /**
-   * LES DEUX PASTILLES DE PLUS du meuble tenu — « Plusieurs » (entrer dans
-   * la sélection multiple) et le cadenas (verrouiller / libérer). Manques
-   * proposés par l'agent testeur MEUBLES ; sans elles, la rangée reste à
-   * trois pastilles.
-   */
-  onSelectionMultiple?: (id: string) => void;
-  onVerrouObject?: (id: string, verrou: boolean) => void;
-  onDupliquerObject?: (id: string) => void;
-  onDeleteObject?: (id: string) => void;
   /** La croix du mur choisi, à côté de sa poignée de rotation. */
   onDeleteWall?: (id: string) => void;
   /** Pièce sélectionnée : son cartouche est mis en avant. */
@@ -810,9 +800,8 @@ interface Props {
    * Pièces en défaut de conformité électrique : leurs murs passent en rouge
    * foncé. C'est le seul signal visible sans ouvrir un menu.
    */
-  /** Cotes du meuble sélectionné : réclamées par sa pastille de mesure. */
+  /** Cotes du meuble sélectionné : réclamées par « Mesures », dans sa fiche. */
   showObjectDims?: boolean;
-  onToggleObjectDims?: () => void;
   /** Appui sur le vide : `null` retire aussi la sélection d'un meuble. */
   onSelectObject?: (id: string | null) => void;
   /**
@@ -1190,7 +1179,8 @@ export function SuitLeDoigt({
   objet: ObjectData;
   render: (o: ObjectData, refuse: boolean) => React.ReactNode;
 }) {
-  const enVol = useEnVol((s) => (s.objet?.id === objet.id ? s.objet : null));
+  // Tenu lui-même, ou chaise de la table qu'on tient.
+  const enVol = useEnVol((s) => (s.objet?.id === objet.id ? s.objet : s.suite?.get(objet.id) ?? null));
   // Le rouge ne regarde que le meuble tenu : les autres ne se rendent pas
   // quand il bascule.
   const refuse = useEnVol((s) => s.objet?.id === objet.id && s.refuse);
@@ -1371,10 +1361,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   onSelectPhoto,
   selectedObjectId,
   meublesChoisis,
-  onSelectionMultiple,
-  onVerrouObject,
-  onDupliquerObject,
-  onDeleteObject,
   onDeleteWall,
   selectedRoomId,
   onSelectRoom,
@@ -1416,7 +1402,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   meublesEnConflit,
   onRecoin,
   showObjectDims,
-  onToggleObjectDims,
 }: Props) {
   /*
     LE MODE ÉLECTRICITÉ, LU ICI ET NULLE PART AILLEURS POUR LE PLAN.
@@ -3319,7 +3304,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const sue = connues.get(signature);
       let { textes: retenues, boite, echelle, pos, gene, posee } = sue ?? { textes: dernier, boite: emprise(dernier), echelle: 1, pos: part.labelAt, gene: true, posee: 'force' as PoseDuNom };
       let rappel: Pt | undefined;
-      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt, auPlusJuste?: number) => {
+      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt, auPlusJuste?: number, places?: readonly [number, number][]) => {
         let mieux: { cand: Pt; box: Emprise; prix: number } | null = null;
         const box = emprise(essai, f);
         // `auPlusJuste` : ses lettres, et ce qu'on leur laisse d'air de chaque côté (points).
@@ -3366,7 +3351,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           return cout ? cout(cand, lw, lh) : 0;
         };
         const centre = autour ?? part.labelAt;
-        for (const [ox, oz] of autour ? placesFines : toutesPlaces) {
+        for (const [ox, oz] of places ?? (autour ? placesFines : toutesPlaces)) {
           const cand = { x: centre.x + ox, z: centre.z + oz };
           const prix = juger(cand);
           if (prix === null) continue;
@@ -3410,13 +3395,51 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       // Le nom d'une grande pièce ne descend sous les cotes que s'il ne tient pas autrement.
       const grande = !pleinCadre && (part.surface?.area ?? 0) >= GRANDE_PIECE;
       const auLarge = grande ? enClair.filter(([, f]) => f >= SERRE_DES_GRANDES) : [];
-      premier: for (const [lot, gardes] of sue ? [] : [
+      /*
+        AVANT D'ABRÉGER, TOUTE LA PIÈCE, AU PLUS JUSTE — « SdE » n'est pas
+        compris. La lampe prenait la place de « Salle d'eau », et sa boîte,
+        comptée large, ne passait plus nulle part. Ses lettres et un point et
+        demi d'air tiennent ailleurs, entre les anneaux.
+      */
+      let partout: [number, number][] | undefined;
+      const dansToute = () => {
+        if (partout || !bornes) return partout;
+        partout = [];
+        for (let x = bornes.x + 0.05; x < bornes.x + bornes.w; x += 0.05) {
+          for (let z = bornes.y + 0.05; z < bornes.y + bornes.h; z += 0.05) partout.push([x - part.labelAt.x, z - part.labelAt.z]);
+        }
+        return partout.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
+      };
+      /*
+        PAS DANS LA BANDE D'UN PAN COUPÉ PAR UNE PORTE — sa cote, de près, n'a
+        que là où s'écrire : « Salle d'eau » chassait « 0,80 » du studio.
+      */
+      const pans = (sue || !brefsDAbord.length ? [] : part.walls)
+        .filter((w) => w.type === 'wall' && !dehorsDesMurs.get(w.id))
+        .flatMap((w) =>
+          wallRunsAuNu(walls, w, openings, parts, !pleinCadre)
+            .filter((run) => run.length >= PETITE_COTE && run.t1 - run.t0 < 0.98)
+            .map((run) => ({ de: epaisseurDe(w) / 2, bouts: [run.t0, run.t1].map((t) => ({ x: w.a.x + (w.b.x - w.a.x) * t, z: w.a.z + (w.b.z - w.a.z) * t })) })),
+        );
+      const bande = (corpsDesCotes.troncon + 6) / mMots.scale;
+      const horsDesPans = (cand: Pt, lw: number, lh: number) => {
+        const [cos, sin] = [Math.cos(rotMots), Math.sin(rotMots)];
+        return [-1, 1].every((i) =>
+          [-1, 0, 1].every((j) => {
+            const [dx, dy] = [(i * lw) / 2, (j * lh) / 2];
+            const k = { x: cand.x + dx * cos + dy * sin, z: cand.z - dx * sin + dy * cos };
+            return pans.every((p) => pointOnSeg(k, p.bouts[0], p.bouts[1]).dist >= p.de + bande);
+          }),
+        );
+      };
+      premier: for (const [lot, gardes, enFin] of sue ? [] : [
         [auLarge, aeresIci], [auLarge, serresIci], [auLarge, obstaclesIci],
-        [enClair, aeresIci], [enClair, serresIci], [enClair, obstaclesIci], [brefsDAbord, aeresIci], [brefsDAbord, obstaclesIci],
+        [enClair, aeresIci], [enClair, serresIci], [enClair, obstaclesIci],
+        [brefsDAbord.length > 0 ? enClair.filter(([e]) => !e.some((l) => l.role === 'hors')) : [], obstaclesIci, true], [brefsDAbord, aeresIci], [brefsDAbord, obstaclesIci],
       ] as const) {
         for (const [essai, f] of lot) {
-          const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotMots);
-          const trouve = chercher(essai, juste, f);
+          const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotMots) && (!enFin || horsDesPans(cand, lw, lh));
+          const trouve = chercher(essai, juste, f, undefined, undefined, enFin ? 1.5 : undefined, enFin ? dansToute() : undefined);
           if (!trouve) continue;
           // Trouvé au ras d'un meuble : l'air manquant est souvent à deux centimètres.
           const aLAise =
@@ -4190,6 +4213,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       cadrage: () => {
         const m = mappingRef.current;
         return m ? { echelle: m.scale, rot: viewRef.current.rot, toPx: m.toPx } : null;
+      },
+      tenu: () => {
+        const b = objBox.current;
+        return b && { haut: b.y - b.hh, bas: b.y + b.hh, cadre: layoutRef.current.h };
       },
     }),
     [],
@@ -6286,7 +6313,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const choisirLaMesure = (cle: string, vive: boolean) =>
     !vive && !regle && editable && onSelectMesure ? () => onSelectMesure(cle === selectedMesureId ? null : cle) : undefined;
 
-  /** Un meuble à l'écran : la boîte qu'on empoigne, et la rangée de ses commandes. */
+  /** Un meuble à l'écran : la boîte qu'on empoigne, et la poignée qui le tourne. */
   const autourDuMeuble = (f: ReturnType<typeof footprintOf>, p: { x: number; y: number }) => {
     const ang = f.yaw + view.rot;
     const cw = Math.abs(Math.cos(ang));
@@ -6297,17 +6324,24 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     // pile dessus, et rater la poignée déplaçait le plan.
     const hw = Math.max(28, (w * cw + d * sw) / 2 + 10);
     const hh = Math.max(28, (w * sw + d * cw) / 2 + 10);
-    // Pivoter, coter, [plusieurs], [verrou], retirer : la corbeille reste la dernière.
-    const enPlus = (onSelectionMultiple ? 1 : 0) + (onVerrouObject ? 1 : 0);
-    const rangeeW = ECART * (2 + enPlus);
     /*
-      Au-dessus du contour ; en dessous s'il n'y a pas la place. Et elle laisse
-      la place aux poignées quand elles sont là : posée à vingt-six points, la
-      rangée mordait sur la poignée du bord haut — deux cibles superposées.
-      À quarante-sept, la distance tient entre les deux, sur son trait.
+      La poignée qui tourne : au-dessus du contour ; en dessous s'il n'y a pas
+      la place. À quarante-sept points, elle ne mord pas sur la poignée du bord
+      haut, et la distance tient entre les deux, sur son trait.
     */
-    const { bx, by } = placeDesCommandes(p, { hw, hh }, rangeeW, showObjectDims ? 47 : 26, layout, marges);
-    return { hw, hh, bx, by, enPlus, commandes: { x: bx - DEMI_PASTILLE, y: by - DEMI_PASTILLE, w: rangeeW + 2 * DEMI_PASTILLE, h: 2 * DEMI_PASTILLE } };
+    const { bx, by } = placeDesCommandes(p, { hw, hh }, 0, 47, layout, marges);
+    return { hw, hh, bx, by, commandes: { x: bx - DEMI_PASTILLE, y: by - DEMI_PASTILLE, w: 2 * DEMI_PASTILLE, h: 2 * DEMI_PASTILLE } };
+  };
+  /** Ce point de l'écran tombe-t-il dans l'emprise de ce meuble ? */
+  const estSousLeDoigt = (o: ObjectData, q: { x: number; y: number }) => {
+    if (!mapping) return false;
+    const m = mapping.toMeters(q);
+    const f = footprintOf(o, partOf, facesPlan);
+    const dx = m.x - f.cx;
+    const dz = m.z - f.cz;
+    const u = dx * Math.cos(f.yaw) + dz * Math.sin(f.yaw);
+    const v = -dx * Math.sin(f.yaw) + dz * Math.cos(f.yaw);
+    return Math.abs(u) <= f.width / 2 && Math.abs(v) <= f.depth / 2;
   };
   /** Ce qui sépare le meuble des murs, en chiffres : à l'écart des poignées et des boutons (voir `geometry/degagements`). */
   const chiffresDuMeuble = (o: ObjectData) => {
@@ -7340,15 +7374,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                   mapping={mapping}
                   onTap={(q) => {
                     // Un appui sans glisser : le meuble dessous s'ajoute ou se retire.
-                    const m = mapping.toMeters(q);
-                    const dessous = meublesDuNiveau.find((o) => {
-                      const f = footprintOf(o, partOf, facesPlan);
-                      const dx = m.x - f.cx;
-                      const dz = m.z - f.cz;
-                      const u = dx * Math.cos(f.yaw) + dz * Math.sin(f.yaw);
-                      const v = -dx * Math.sin(f.yaw) + dz * Math.cos(f.yaw);
-                      return Math.abs(u) <= f.width / 2 && Math.abs(v) <= f.depth / 2;
-                    });
+                    const dessous = meublesDuNiveau.find((o) => estSousLeDoigt(o, q));
                     if (dessous) onSelectObject?.(dessous.id);
                   }}
                 />
@@ -7373,31 +7399,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                   render={(o) => {
                     const f = footprintOf(o, partOf, facesPlan);
                     const p = mapping.toPx({ x: f.cx, z: f.cz });
-                    const { hw, hh, bx, by, enPlus } = autourDuMeuble(f, p);
+                    const { hw, hh, bx, by } = autourDuMeuble(f, p);
                     objBox.current = { x: p.x, y: p.y, hw, hh };
                     /*
-                      LES COMMANDES SUIVENT LE MEUBLE, ET RIEN D'AUTRE.
-
-                      Elles étaient bornées au cadre du plan : dès que le meuble
-                      approchait d'un bord, elles s'en détachaient et restaient
-                      plantées au milieu de l'écran — la croix rouge se retrouvait
-                      sur un AUTRE meuble, et l'on supprimait celui qu'on ne
-                      regardait pas. Elles se posent maintenant à huit points de
-                      son contour, et elles s'en vont avec lui.
-
-                      Trois pastilles en rangée, centrées sur le meuble : pivoter,
-                      coter, retirer. La suppression est la dernière — c'est le
-                      geste qu'on ne rattrape pas, il ne doit pas tomber sous le
-                      pouce par hasard.
-                    */
-                    /*
-                      ET ELLES DISPARAISSENT AVEC LUI.
-
-                      Un meuble poussé hors du cadre laissait ses boutons collés au
-                      bord, sans rien à commander de visible. On juge sur la boîte
-                      du meuble : si elle ne mord plus sur le plan, il n'y a plus
-                      rien à afficher — les poignées restent calées sur le meuble,
-                      simplement personne ne les voit.
+                      LES POIGNÉES S'EN VONT AVEC LE MEUBLE. Ses cinq ronds
+                      vivaient ici, sans un mot ; ils sont dans sa fiche, comme
+                      ceux d'une porte. Il reste ce qui se tire : lui, et sous
+                      « Mesures » ses bords et la flèche qui le tourne. Poussé
+                      hors du cadre, il les emmène.
                     */
                     const dansLeChamp =
                       p.x + hw > 0 &&
@@ -7435,7 +7444,22 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                           mapping={mapping}
                           raw={o}
                           onRefus={signalerRefus}
-                          onTap={onSelectObject ? () => onSelectObject(null) : undefined}
+                          onTap={
+                            onSelectObject
+                              ? (q) => {
+                                  // Dans la marge de la table, le doigt est sur sa chaise :
+                                  // c'est elle qu'il veut, pas relâcher la table.
+                                  // Le plus petit d'abord : la table basse, pas le tapis dessous.
+                                  const voisin =
+                                    q && !estSousLeDoigt(o, q)
+                                      ? meublesDuNiveau
+                                          .filter((x) => x.id !== o.id && estSousLeDoigt(x, q))
+                                          .sort((x, y) => x.width * x.depth - y.width * y.depth)[0]
+                                      : undefined;
+                                  onSelectObject(voisin?.id ?? null);
+                                }
+                              : undefined
+                          }
                         />
                         )}
                         {showObjectDims && !fige &&
@@ -7488,7 +7512,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                               />
                             );
                           })}
-                        {!fige && (
+                        {/* Tourner d'un quart est dans la fiche ; tourner au degré près se
+                            règle, avec le reste, sous « Mesures ». */}
+                        {showObjectDims && !fige && (
                         <RotateHandle
                           objectId={o.id}
                           center={p}
@@ -7498,93 +7524,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                           frame={frame}
                         />
                         )}
-                        <Presse
-                          style={[
-                            styles.objDelete,
-                            { left: bx + ECART * (2 + enPlus) - 17, top: by - 17 },
-                          ]}
-                          accessibilityLabel="Retirer le meuble"
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                          onPress={() => onDeleteObject?.(o.id)}>
-                          {/* La corbeille, pas une croix : rouge, celle-ci se lisait « fermer » (patron, 30/12). */}
-                          <Svg width={17} height={17} viewBox="0 0 24 24">
-                            <Path d={SOLAIRES.supprimer} fill="#FFFFFF" fillRule="evenodd" />
-                          </Svg>
-                        </Presse>
-                        {onSelectionMultiple && (
-                          <Presse
-                            style={[styles.objMeasure, { left: bx + ECART * 2 - 17, top: by - 17 }]}
-                            accessibilityLabel="Sélectionner plusieurs meubles"
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                            onPress={() => onSelectionMultiple(o.id)}>
-                            <Svg width={17} height={17} viewBox="0 0 24 24">
-                              <Path d={SOLAIRES.selection} fill={c.ink} fillRule="evenodd" />
-                            </Svg>
-                          </Presse>
-                        )}
-                        {/* On copie une chaise plus souvent qu'on ne la fige : « Dupliquer »
-                            tient la place du cadenas ouvert (accord du patron). Le verrou
-                            reste dans la carte, et revient ici dès qu'il est mis. */}
-                        {onDupliquerObject && !fige && (
-                          <Presse
-                            style={[
-                              styles.objMeasure,
-                              { left: bx + ECART * (2 + (onSelectionMultiple ? 1 : 0)) - 17, top: by - 17 },
-                            ]}
-                            accessibilityLabel="Dupliquer le meuble"
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                            onPress={() => onDupliquerObject(o.id)}>
-                            <Svg width={17} height={17} viewBox="0 0 24 24">
-                              <Path d={SOLAIRES.dupliquer} fill={c.ink} fillRule="evenodd" />
-                            </Svg>
-                          </Presse>
-                        )}
-                        {onVerrouObject && fige && (
-                          <Presse
-                            style={[
-                              styles.objMeasure,
-                              { left: bx + ECART * (2 + (onSelectionMultiple ? 1 : 0)) - 17, top: by - 17 },
-                            ]}
-                            accessibilityLabel="Déverrouiller le meuble"
-                            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                            onPress={() => onVerrouObject(o.id, false)}>
-                            <Svg width={17} height={17} viewBox="0 0 24 24">
-                              <Path d={SOLAIRES.cadenas} fill={c.amber} fillRule="evenodd" />
-                            </Svg>
-                          </Presse>
-                        )}
-                        {/* Les cotes à la demande : le bandeau du bas et les
-                            dégagements ne s'affichent que si on les réclame. Ils
-                            couvraient le plan en permanence pour un réglage qu'on
-                            ne fait qu'une fois. */}
-                        <Presse
-                          style={[
-                            styles.objMeasure,
-                            showObjectDims && styles.objMeasureOn,
-                            { left: bx + ECART - 17, top: by - 17 },
-                          ]}
-                          accessibilityLabel="Mesures du meuble"
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                          onPress={onToggleObjectDims}>
-                          <Svg width={17} height={17} viewBox="0 0 24 24">
-                            {[
-                              'M3.5 9 h17 a1.5 1.5 0 0 1 1.5 1.5 v3 a1.5 1.5 0 0 1 -1.5 1.5 h-17 a1.5 1.5 0 0 1 -1.5 -1.5 v-3 a1.5 1.5 0 0 1 1.5 -1.5 z',
-                              'M7.5 9 v3',
-                              'M11.5 9 v3',
-                              'M15.5 9 v3',
-                            ].map((dd) => (
-                              <Path
-                                key={dd}
-                                d={dd}
-                                stroke={showObjectDims ? '#FFFFFF' : c.ink}
-                                strokeWidth={2}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                fill="none"
-                              />
-                            ))}
-                          </Svg>
-                        </Presse>
                       </>
                     );
                   }}
@@ -8337,13 +8276,21 @@ function DessinDuPoche({
             </ClipPath>
           </Defs>
           <G clipPath={`url(#clip-${id}-nature)`}>
-            {corpsDeNature.coeurs.map((j, i) => (
-              <Polygon
-                key={`coeur-${i}`}
-                points={j.poly.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
-                fill={renduNature(j.nature, c.ink, c.surface).fond}
-              />
-            ))}
+            {/* Un liseré de sa couleur sous chaque morceau : bord à bord, deux
+                gris laissaient passer le noir du poché, un triangle au T. */}
+            {[...corpsDeNature.coeurs, ...corpsDeNature.corps.map((m) => ({ poly: m.contour, nature: m.nature }))].map((j, i) => {
+              const { fond } = renduNature(j.nature, c.ink, c.surface);
+              return (
+                <Polygon
+                  key={`dessous-${i}`}
+                  testID="dessous-nature"
+                  points={j.poly.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
+                  fill={fond}
+                  stroke={fond}
+                  strokeWidth={1}
+                />
+              );
+            })}
             {corpsDeNature.corps.map((m) => {
               const r = renduNature(m.nature, c.ink, c.surface);
               // Le trait est coupé de moitié par le poché : on le
@@ -8754,9 +8701,10 @@ export function ObjectDragHandle({
   /**
    * Un appui sans glisser. Il tombait dans le vide : la poignée prend le
    * doigt au poser, et rien sous elle ne le recevait — ni la prise posée
-   * derrière le meuble, ni le meuble lui-même pour le relâcher.
+   * derrière le meuble, ni le meuble lui-même pour le relâcher. Le point
+   * touché est rendu : la poignée déborde sur les voisins.
    */
-  onTap?: () => void;
+  onTap?: (q?: { x: number; y: number }) => void;
   objectId: string;
   center: { x: number; y: number };
   /** Demi-largeur et demi-hauteur de l'emprise à l'écran. */
@@ -8804,14 +8752,15 @@ export function ObjectDragHandle({
    * « il revient tout seul ». Le responder est maintenant créé une fois pour
    * la vie de la poignée.
    */
-  const live = useRef({ mapping, raw, onRefus, onTap });
+  const live = useRef({ mapping, raw, onRefus, onTap, center, half });
   /*
     LE RAPPORT DE REFUS PASSE PAR LA RÉFÉRENCE, comme tout ce qui change à
     chaque image : mis dans les dépendances du geste, il refabriquerait le
     `PanResponder` à chaque rendu du parent — et le déplacement en cours
     perdrait son point de départ.
   */
-  live.current = { mapping, raw, onRefus, onTap };
+  live.current = { mapping, raw, onRefus, onTap, center, half };
+  const appui = useRef({ x: 0, y: 0 });
   /* Le verrou du slop : un tap sur la poignée ne déplace plus rien. */
   const seuil = useRef(creerSeuil()).current;
   /** Les murs du geste et leurs faces, lus une fois à l'appui. */
@@ -8819,6 +8768,8 @@ export function ObjectDragHandle({
     murs: WallSeg[];
     faces?: ReturnType<typeof facesDesMurs>;
     accrocher?: ReturnType<typeof mursDAccroche>;
+    /** La table et ses chaises, où elles étaient à l'appui. */
+    suite?: ReturnType<typeof tableeAuDoigt>;
   }>({ murs: [] });
   /** Le mur qui a tourné le meuble pendant CE geste (voir `accrocherAuMur`). */
   const accroche = useRef<AccrocheAuMur | null>(null);
@@ -8836,8 +8787,11 @@ export function ObjectDragHandle({
       */
       const poserAuLacher = (vise: { x: number; z: number }) => {
         const st = useScanStore.getState();
+        const tablee = prepare.current.suite?.tablee ?? null;
         st.setObjectCenter(objectId, vise.x, vise.z, true, accroche.current?.yaw);
-        st.rangerMeuble(objectId, vise.x, vise.z);
+        st.rangerMeuble(objectId, vise.x, vise.z, undefined, false, tablee?.chaises.map((c) => c.id));
+        // Depuis leurs places de l'appui : ce que le mur leur a pris en route leur est rendu.
+        st.suivreLaTable(tablee, `moveObject:${objectId}`);
         dernierVise.current = null;
         mettreEnVol(null);
         /*
@@ -8858,8 +8812,10 @@ export function ObjectDragHandle({
         onMoveShouldSetPanResponder: () => true,
         onPanResponderTerminationRequest: () => false,
         onShouldBlockNativeResponder: () => true,
-        onPanResponderGrant: () => {
+        onPanResponderGrant: (e) => {
           seuil.reprendre();
+          const { center: c, half: h } = live.current;
+          appui.current = { x: c.x - h.x + e.nativeEvent.locationX, y: c.y - h.y + e.nativeEvent.locationY };
           const t = live.current.raw.transform;
           startRef.current = { x: t[12], z: t[14] };
           /*
@@ -8886,7 +8842,12 @@ export function ObjectDragHandle({
           */
           const etat = useScanStore.getState();
           const murs = etat.walls;
-          prepare.current = { murs, faces: facesDesMurs(murs), accrocher: mursDAccroche(etat, objectId) };
+          prepare.current = {
+            murs,
+            faces: facesDesMurs(murs),
+            accrocher: mursDAccroche(etat, objectId),
+            suite: tableeAuDoigt(etat, objectId),
+          };
           accroche.current = null;
         },
         /*
@@ -8937,7 +8898,7 @@ export function ObjectDragHandle({
             ; seules les vues qui le dessinent se rendent.
           */
           const pose = tenu && meubleAuDoigt(tenu, vise.x, vise.z, prepare.current.murs, prepare.current.faces, accroche.current?.yaw);
-          if (pose) mettreEnVol(pose);
+          if (pose) mettreEnVol(pose, prepare.current.suite?.suivre(pose));
           dire?.(!essai.valide);
           // On range CE point-là au lâcher, valable ou non : c'est le mur qui
           // arrêtera, pas un retour en arrière.
@@ -8973,7 +8934,7 @@ export function ObjectDragHandle({
             // Rien de visé : c'était un appui. Il relâche le meuble, comme
             // un appui sur un meuble déjà choisi — et ce qu'il cachait
             // redevient touchable.
-            live.current.onTap?.();
+            live.current.onTap?.(appui.current);
           }
         },
         /*
@@ -9143,6 +9104,8 @@ export function RotateHandle({
   const base = useRef({ yaw: 0, touche: 0 });
   /** Le cap montré en vol, que le magasin n'a pas encore reçu. */
   const dernierCap = useRef<number | null>(null);
+  /** La table et ses chaises, lues une fois, à l'appui (voir `ObjectDragHandle`). */
+  const suite = useRef<ReturnType<typeof tableeAuDoigt>>(null);
   const poserLeCap = useMemo(
     () => () => {
       const yaw = dernierCap.current;
@@ -9173,6 +9136,7 @@ export function RotateHandle({
         onPanResponderGrant: () => {
           seuil.reprendre();
           dernierCap.current = null;
+          suite.current = tableeAuDoigt(useScanStore.getState(), objectId);
           const L = live.current;
           base.current = {
             yaw: Math.atan2(L.raw.transform[2], L.raw.transform[0]),
@@ -9214,7 +9178,7 @@ export function RotateHandle({
           const tourne = tenu && meubleTourne(tenu, yaw);
           if (tourne) {
             dernierCap.current = yaw;
-            mettreEnVol(tourne);
+            mettreEnVol(tourne, suite.current?.suivre(tourne));
           }
           const deg = Math.round(((yaw - vr) * 180) / Math.PI);
           setAngle(((deg % 360) + 360) % 360);
@@ -9235,10 +9199,11 @@ export function RotateHandle({
             poserLeCap();
             // Tourné au doigt, il se range lui aussi (voir `rotateObject`).
             const o = useScanStore.getState().objects.find((x) => x.id === objectId);
+            const tablee = suite.current?.tablee ?? null;
             if (o) {
-              useScanStore
-                .getState()
-                .rangerMeuble(objectId, o.transform[12], o.transform[14], `yaw:${objectId}`);
+              const st = useScanStore.getState();
+              st.rangerMeuble(objectId, o.transform[12], o.transform[14], `yaw:${objectId}`, false, tablee?.chaises.map((c) => c.id));
+              st.suivreLaTable(tablee, `yaw:${objectId}`);
             }
           }
           mettreEnVol(null);
@@ -10190,20 +10155,6 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
-  objMeasure: {
-    position: 'absolute',
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: estSombre(c) ? SURFACE_BOUTON_SOMBRE : c.surface,
-    borderWidth: estSombre(c) ? 1 : 0,
-    borderColor: c.lineStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadowCard,
-    shadowOpacity: 0.16,
-  },
-  objMeasureOn: { backgroundColor: c.blue },
   handleDot: {
     width: 15,
     height: 15,

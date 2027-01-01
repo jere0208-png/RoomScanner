@@ -103,12 +103,15 @@ export function fautesDe(piece: PieceAEclairer, p: PropositionDEclairage): strin
     const [a, b] = [piece.contour[(i + 3) % 4], piece.contour[(i + 1) % 4]];
     return Math.abs((a.x - k.x) * (b.x - k.x) + (a.z - k.z) * (b.z - k.z)) < 0.02 * d(a, k) * d(b, k);
   });
+  // Le pas de chaque rang : là où des places restent libres, un voisin dit quel est le vrai.
+  const pasDesRangs = [...rangs.values()].filter((r) => r.length > 2).map((r) => Math.min(...r.slice(1).map((q, i) => d(q, r[i])).filter((x) => Math.abs(x - 0.2) > 0.02)));
   if (equerre) for (const r of rangs.values()) {
     if (r.length < 3) continue;
     const e = r.slice(1).map((q, i) => d(q, r[i])).filter((x) => Math.abs(x - 0.2) > 0.02);
     const min = Math.min(...e);
     const paires = e.length < r.length - 1;
-    if (!paires && e.some((x) => Math.abs((2 * x) / min - Math.round((2 * x) / min)) > 0.08)) out.add('écarts inégaux dans un rang');
+    const auPas = (pas: number) => e.every((x) => Math.abs(x / pas - Math.round(x / pas)) <= 0.04);
+    if (!paires && !auPas(min / 2) && !pasDesRangs.some((pas) => pas < min - 0.05 && auPas(pas))) out.add('écarts inégaux dans un rang');
   }
   // Aucun coin oublié : de partout, une lampe à moins de quatre mètres et demi.
   if (piece.usage !== 'exterieur') {
@@ -141,6 +144,30 @@ export function lesPlateaux(piece: PieceAEclairer): { m: MeubleDePiece; quoi: 't
 /** Ce meuble a-t-il SA lampe, à portée ? Celle du milieu de la pièce, à deux mètres du sol, n'est pas celle de la table. */
 export const pendAuDessus = (m: MeubleDePiece, ps: PointPropose[], hauteur: number) => ps.some((q) => { const v = vuDe(m, q.at); return q.kind === 'dcl' && !q.mur && (q.luminaire.descente ?? 0) > 0 && hauteur - q.luminaire.descente! < m.haut + 1.05 && v.u < m.width / 2 && v.v < m.depth / 2; });
 
+/** Rien ne peut pendre au-dessus de ce plateau : un ventilateur à moins d'1,50 m, ou un appareil au-dessus. */
+const plafondPris = (piece: PieceAEclairer, m: MeubleDePiece) =>
+  (piece.plafond ?? []).some((o) => d(o.at, { x: m.cx, z: m.cz }) < (o.kind === 'ventilateur' ? 1.75 : 0.75));
+/** LE PLATEAU A SA LAMPE : une qui pend ; et là où rien ne peut pendre, des spots posés pour lui, au-dessus de lui. */
+export const estServi = (piece: PieceAEclairer, m: MeubleDePiece, ps: PointPropose[]) =>
+  pendAuDessus(m, ps, piece.hauteur) ||
+  (plafondPris(piece, m) && ps.some((q) => { const v = vuDe(m, q.at); return q.kind === 'spot' && q.couche === 'tache' && !q.mur && v.u < m.width / 2 && v.v < m.depth / 2; }));
+
+/** Combien de plateaux ont leur lampe. Une table et un îlot l'un dans l'autre comptent pour un : la lampe de l'une pend sur l'autre par hasard. */
+export function combienServis(piece: PieceAEclairer, ps: PointPropose[]): number {
+  const plateaux = lesPlateaux(piece);
+  const mele = (a: MeubleDePiece, b: MeubleDePiece) => Array.from({ length: 49 }, (_, i) => {
+    const [u, v] = [((i % 7) / 6 - 0.5) * a.width, (Math.floor(i / 7) / 6 - 0.5) * a.depth];
+    const k = vuDe(b, { x: a.cx + u * Math.cos(a.yaw) - v * Math.sin(a.yaw), z: a.cz + u * Math.sin(a.yaw) + v * Math.cos(a.yaw) });
+    return k.u < b.width / 2 && k.v < b.depth / 2;
+  }).some(Boolean);
+  const lots = plateaux.reduce<(typeof plateaux)[]>((out, x) => {
+    const ami = out.find((lot) => lot.some((y) => mele(x.m, y.m) || mele(y.m, x.m)));
+    if (ami) ami.push(x); else out.push([x]);
+    return out;
+  }, []);
+  return lots.filter((lot) => lot.some((x) => estServi(piece, x.m, ps))).length;
+}
+
 /**
  * LES FAUTES DU CHOIX ENTIER : ce que la conseillée oublie, ce que les mots
  * promettent sans le poser. Venues d'un contre-expert : l'auteur du moteur
@@ -149,14 +176,14 @@ export const pendAuDessus = (m: MeubleDePiece, ps: PointPropose[], hauteur: numb
 export function fautesDuChoix(piece: PieceAEclairer, ps: PropositionDEclairage[]): string[] {
   const out = new Set<string>();
   const plateaux = lesPlateaux(piece);
-  const servis = (p: PropositionDEclairage) => plateaux.filter((x) => pendAuDessus(x.m, p.points, piece.hauteur)).length;
+  const servis = (p: PropositionDEclairage) => combienServis(piece, p.points);
   const tete = ps[0];
   if (tete && !tete.complete) for (const q of ps) {
     if (servis(q) > servis(tete) && q.note >= Math.max(...ps.map((x) => x.note)) - 9 && q.points.length <= tete.points.length + 4) out.add(`la conseillée oublie un plateau (${tete.nom} ${tete.note} ; ${q.nom} ${q.note})`);
   }
   for (const p of ps) {
     if (p.complete) continue;
-    const allumes = (quoi: string) => plateaux.filter((x) => x.quoi === quoi && pendAuDessus(x.m, p.points, piece.hauteur)).length;
+    const allumes = (quoi: string) => plateaux.filter((x) => x.quoi === quoi && estServi(piece, x.m, p.points)).length;
     if (/repas|\btable\b/i.test(p.nom) && !allumes('table')) out.add(`le nom promet une lampe sur la table : ${p.nom}`);
     if (/deux tables/i.test(p.nom) && allumes('table') < 2) out.add(`le nom promet deux tables : ${p.nom}`);
     if (/îlot/i.test(p.nom) && !allumes('îlot')) out.add(`le nom promet une lampe sur l’îlot : ${p.nom}`);
