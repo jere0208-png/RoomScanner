@@ -551,6 +551,16 @@ Chauffage et antenne, 01/01 (`tour8/tableau-stable`). Le texte en vigueur est la
 - Coaxial : « La distribution des signaux TV à travers un câblage coaxial peut, selon le choix du maître d'ouvrage, venir compléter le réseau sur paires torsadées » (guide Hager QZD218) ; « optionnelle » (guide Schneider, 09/2024) ; « une installation coaxiale complémentaire reste possible » (guide Legrand, révision du 23/08/2024). « Normes auto » n'en pose donc plus : les deux RJ45 du séjour portent la télévision. Le socle TV reste dans la liste, pour qui le veut.
 - Chauffage : la norme n'impose pas de chauffage électrique. Quand il y en a, un circuit à lui (guide Legrand) et une sortie de câble. Un radiateur ou un climatiseur fixe posé au plan reçoit la sienne ; avec une chaudière ou une pompe à chaleur, les radiateurs sont à eau et rien ne se pose. Sans radiateur au plan, rien ne se devine : aucune source ne dit où, et le plan ne sait pas l'énergie.
 
+« Normes auto » sur des pièces relevées, 01/01 (scans simulés `cuisine`, `bains`, `t2`, épreuve `placementreleve`). Ce qu'un électricien déplacerait, du plus au moins gênant :
+1. Chambre : le lit relevé à 40 cm du mur (la boîte s'arrête au matelas) n'avait ni prise ni commande à sa tête. Corrigé : 60 cm admis.
+2. Salle de bains : l'interrupteur passait derrière la fenêtre, à 1,40 m de la porte ; la bande de 23 cm entre les deux le porte. Corrigé.
+3. Cuisine : une boîte relevée à l'envers faisait sortir la 32 A et la prise du réfrigérateur sur le mur d'à côté, et le four attendait derrière le lave-linge. Corrigé.
+4. « washerDryer », le seul mot de l'iPhone pour les deux, devenait un sèche-linge : circuit et mots faux. Corrigé.
+5. Le compte rendu disait « Tableau électrique : Salle d'eau » pour un tableau posé côté entrée de la cloison. Corrigé.
+6. La télévision face au lit tombait devant la fenêtre : juste à côté maintenant.
+Restent : un studio que le scan nomme « Chambre » n'a ni tableau ni seconde RJ45 (le contrôle le dit) ; derrière une table, la télévision du séjour se pose quand même face au canapé.
+Numéros : `tableauvivant` rendait 14 au lieu de 13 quand deux disjoncteurs clipsés dans la même milliseconde tiraient les mêmes trois lettres (1 fois sur 3 600 attendue, 3 sur 30 000 mesurées). Un appareil posé en série se numérote par `numeroNeuf`.
+
 La baie de nuit, 01/01/2027 (`tour8/baie-de-nuit`). Relevé du patron : « la baie vitrée a été considérée comme une porte double, peut-être parce qu'il fait nuit dehors ». La nuit n'y était pour rien : une pièce qui ne se referme pas ne dit pas ce qui est dehors, et l'app n'écoutait alors que la largeur, 1,80 m ou rien. Pourquoi pas vu : nos grilles ne posaient que des pièces refermées. Elles en ont désormais des ouvertes (`baiedenuit`).
 La nuit laisse pourtant une trace, lue dans les points du même relevé : l'iPhone doute de la vitre, jamais du mur nu (`vitresDuScan`). Elle compte pour un point, lue seulement quand une largeur se dispute, 11 à 32 ms au banc.
 Une fausse baie corrigée du même coup : la double porte de 1,60 m vers un couloir aperçu, ou dont on n'a que le mur d'en face.

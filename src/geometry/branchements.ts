@@ -57,8 +57,9 @@ export function alimentationDe(o: Appareil, sol: number): { kind: FixtureKind; u
   if (/congelateur/i.test(modele)) return { kind: 'prise20', usage: 'CG' };
   if (/refrigerator/i.test(cat)) return { kind: 'prise', usage: 'FRI' };
   if (/dishwasher/i.test(cat)) return { kind: 'prise20', usage: 'LV' };
-  if (/dryer/i.test(cat)) return { kind: 'prise20', usage: 'SL' };
+  // « washerDryer », le seul mot de l'iPhone pour les deux, est un lave-linge.
   if (/washer/i.test(cat)) return { kind: 'prise20', usage: 'LL' };
+  if (/dryer/i.test(cat)) return { kind: 'prise20', usage: 'SL' };
   if (/oven/i.test(cat)) return { kind: 'prise20', usage: 'FO' };
   if (/stove|cooktop/i.test(cat)) return { kind: 'prise32', usage: 'PL' };
   if (/^hotte/i.test(modele)) return { kind: 'prise', usage: 'H' };
@@ -76,7 +77,9 @@ const APPAREIL = /oven|dishwasher|washer|dryer|stove|cooktop|refrigerator/i;
 
 /**
  * Les places où brancher `o`, contre les murs de sa pièce. Le mur de son dos
- * d'abord : dans un angle, l'appareil en touche deux et ne se tire que d'un.
+ * d'abord : dans un angle, l'appareil en touche deux et ne se tire que d'un. Une
+ * façade contre un mur n'existe pas : la boîte a été relevée à l'envers, et ce
+ * mur-là est encore celui de son dos.
  */
 export function brancher(o: Appareil, murs: readonly WallSeg[], objets: readonly Appareil[], sol: number): Branchement | null {
   const quoi = alimentationDe(o, sol);
@@ -88,7 +91,7 @@ export function brancher(o: Appareil, murs: readonly WallSeg[], objets: readonly
     .map((w) => lireLeMur(w, c))
     .map((m) => ({ m, e: empriseAuMur(o, m) }))
     .filter(({ m, e }) => m.len >= 0.3 && e.jour <= 0.4 && e.t > -0.05 && e.t < m.len + 0.05)
-    .map((x) => ({ ...x, note: Math.max(0, x.e.jour) + (x.m.n.x * face.x + x.m.n.z * face.z > 0.7 ? 0 : 0.3) }))
+    .map((x) => ({ ...x, note: Math.max(0, x.e.jour) + (Math.abs(x.m.n.x * face.x + x.m.n.z * face.z) > 0.7 ? 0 : 0.3) }))
     .sort((a, b) => a.note - b.note);
   const [dessus, bas] = [dessusDe(o, sol), dessusDe(o, sol) - o.height];
   const au = (m: MurLu, along: number, height: number, ou: PlaceDePrise['ou']): PlaceDePrise[] => {

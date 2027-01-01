@@ -231,11 +231,11 @@ class Atelier {
   }
 
   /** La place la plus proche de celle qu'on voudrait, à `course` près ; null si rien n'y tient. */
-  autour(b: Bloc, course: number, sens: 0 | 1 | -1 = 0): Bloc | null {
+  autour(b: Bloc, course: number, sens: 0 | 1 | -1 = 0, bien: (b: Bloc) => boolean = () => true): Bloc | null {
     for (let e = 0; e <= course + 1e-6; e += 0.05) {
       for (const s of sens ? [sens] : e > 0 ? [1, -1] : [1]) {
         const essai = { ...b, t: b.t + s * e };
-        if (this.tient(essai)) return essai;
+        if (this.tient(essai) && bien(essai)) return essai;
       }
     }
     return null;
@@ -415,7 +415,8 @@ function teleEnFace(a: Atelier, plaques: FixtureKind[][]): Option[] {
       const e = empriseAuMur(o, m);
       const dos = role === 'lit' ? litContreSonMur(o, p.murs)?.mur === m : contreLeMur(o, m, 0.6) && e.prof <= e.t1 - e.t0 + 0.3;
       const face = dos ? murEnFace(devantLeMur(m, e.t, 0.05), m.n, p.murs) : null;
-      const b = face && a.autour(bloc(face.m, face.t, R.H_PLINTHE, plaques), 1);
+      // Devant la fenêtre, l'écran est à contre-jour : juste à côté, s'il y a la place.
+      const b = face && (a.autour(bloc(face.m, face.t, R.H_PLINTHE, plaques), 1, 0, (x) => !a.sousFenetre(x)) ?? a.autour(bloc(face.m, face.t, R.H_PLINTHE, plaques), 1));
       if (!face || !b) return [];
       const q = 0.95 - Math.abs(b.t - face.t) * 0.3 - (a.cache(b) ? 0.3 : 0);
       return [{ blocs: [b], q, mot: motTele(plaques, role === 'lit' ? 'face au lit' : 'face au canapé') }];
