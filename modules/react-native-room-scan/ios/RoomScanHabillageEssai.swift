@@ -40,7 +40,7 @@ final class EssaiDuScan: NSObject {
   private var couverte = 0
   private let lent = UserDefaults.standard.bool(forKey: "essai-lent")
   private let chaud = UserDefaults.standard.bool(forKey: "essai-chaud")
-  /// Le mur de gauche n'est vu qu'à moitié jusqu'à la quarantième seconde : la lueur doit y envoyer.
+  /// Le mur de gauche n'est vu qu'à moitié, et l'on s'en va : la lueur doit y ramener. Revenu devant, il se complète à la quarantième seconde, et le placard avec lui : une façade sans mur n'existe pas.
   private let troue = UserDefaults.standard.bool(forKey: "essai-trou")
   private var suites = 0
   private var nomNote = ""
@@ -141,7 +141,7 @@ final class EssaiDuScan: NSObject {
   private let choses: [Chose] = {
     let d = Float.pi / 2
     let bois = UIColor(red: 0.43, green: 0.30, blue: 0.20, alpha: 1)
-    return [
+    let toutes: [Chose] = [
       EssaiDuScan.chose("nord", .mur, SIMD3(0, 1.25, -2.6), SIMD3(4.4, 2.5, 0), 0, 0.66),
       EssaiDuScan.chose("est", .mur, SIMD3(2.2, 1.25, 0), SIMD3(5.2, 2.5, 0), -d, 0.60),
       EssaiDuScan.chose("sud", .mur, SIMD3(0, 1.25, 2.6), SIMD3(4.4, 2.5, 0), 2 * d, 0.63),
@@ -154,6 +154,8 @@ final class EssaiDuScan: NSObject {
             teinte: UIColor(red: 0.36, green: 0.42, blue: 0.50, alpha: 1)),
       EssaiDuScan.chose("table", .meuble, SIMD3(-1.2, 0.36, -1.0), SIMD3(1.2, 0.72, 0.8), 0.2, 0, teinte: bois),
     ]
+    // `-essai-nu YES` : rien contre le mur de gauche, lui seul peut dire qu'il est venu.
+    return UserDefaults.standard.bool(forKey: "essai-nu") ? toutes.filter { $0.forme.genre != .placard } : toutes
   }()
 
   /// Où l'on regarde : instant, place au sol, lacet (vers la gauche), tangage.
@@ -164,9 +166,12 @@ final class EssaiDuScan: NSObject {
     (28, 0.7, -0.6, -4.2, 0.1), (31, 0.8, 0.3, -4.9, 0), (34, 0.4, 0.9, -5.9, 0.1), (37, 0.3, 1.0, -5.99, 0.72),
     (40, 0.2, 1.05, -5.85, 0.78), (44, 0.2, 1.05, -6.0, 0.74),
   ]
+  /// Le même tour ; mais on a quitté le mur de gauche trop tôt, et l'on y revient.
+  private static let retour: [(t: Double, x: Float, z: Float, lacet: Float, tangage: Float)] =
+    chemin.filter { $0.t <= 34 } + [(36.5, 0.4, 0.9, -5.9, 0.05), (39, 0.3, 0.7, -4.56, 0), (43, 0.3, 0.7, -4.6, 0), (47, 0.2, 1.05, -6.0, 0.74)]
 
   private func oeil(_ t: Double, _ taille: CGSize) -> OeilDuScan {
-    let c = Self.chemin
+    let c = troue ? Self.retour : Self.chemin
     let k = max(0, (c.firstIndex { $0.t > t } ?? c.count) - 1)
     let (a, b) = (c[k], c[min(k + 1, c.count - 1)])
     let u = b.t > a.t ? AllumageDuScan.doux((t - a.t) / (b.t - a.t)) : 0
@@ -232,8 +237,9 @@ final class EssaiDuScan: NSObject {
     let connus: [FormeDuScan] = choses.compactMap { c in
       guard let vu = regards[c.forme.id], vu >= 0.5 else { return nil }
       var f = c.forme
+      if troue, temps < 40, f.genre == .placard { return nil }
       if f.genre == .mur, vu < 1.5 { f.taille.x *= 0.7 }
-      if troue, temps < 44, f.id == "ouest" {
+      if troue, temps < 40, f.id == "ouest" {
         f.taille.x = 2.6
         f.pose.columns.3.z = -1.3
       }
@@ -249,15 +255,15 @@ final class EssaiDuScan: NSObject {
       Inventée ici ; elle s'affine de deux centimètres, comme elle le fera.
     */
     let dessus = carreaux.filter { $0.hasPrefix("dessus") }.count
-    // Une vingtaine de carreaux : la moitié de ce dessus de fenêtre. À quarante, il n'en a pas tant, et le coffre ne venait jamais.
-    if dessus > 20 {
+    // Bien avant que les coins se ferment : ensuite plus rien ne se lit, et à une vingtaine le coffre ne venait qu'un film sur deux.
+    if dessus >= 12 {
       let avance: Float = temps > 14 ? 0.24 : 0.22
       habillage.recevoir([["cle": "coffre-nord", "quoi": "coffre", "etat": "sur", "volume": [
         "centre": [-0.2, 2.31, -2.6 + avance / 2], "axe": [1, 0], "largeur": 1.8, "hauteur": 0.38, "avance": avance,
       ] as [String: Any]]])
     }
     let deja = habillage.mesures()["elements"] as? Int ?? 0
-    habillage.lire(connus, monde: 1, phrase: false, ferme: combien(.mur) == 4 && !troue, ailleurs: false)
+    habillage.lire(connus, monde: 1, phrase: false, ferme: combien(.mur) == 4 && !(troue && temps < 40), ailleurs: false)
     let ici = habillage.mesures()["elements"] as? Int ?? 0
     if ici > deja { noter(String(format: "allume %.1f %d", temps, ici - deja)) }
     if let s = habillage.mesures()["suites"] as? [[String: Any]], s.count != suites {

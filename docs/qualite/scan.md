@@ -243,6 +243,58 @@ DÉCISION DU PATRON, rien n'est commencé : dire PENDANT le scan ce qui n'a pas 
 
 Déjà là, à ne pas refaire : la torche qui s'allume seule, le mur douteux le plus proche, le trou du contour à « Terminer », la chaleur dite à temps, le relief qui s'éteint quand il gêne.
 
+## LE COFFRE QUI COURT SUR TOUT LE MUR (31/12/2026)
+Le patron, sur son iPhone : le coffre en placo n'est pas détecté, la 3D « laisse juste un vide ». Il va d'un angle à l'autre, des rideaux pendent dessous. RoomPlan avait arrêté le mur de la fenêtre au bas du coffre, et son voisin au plafond. Nos coffres se cherchaient baie par baie, à la largeur de la fenêtre.
+
+**Deux décisions séparées, sans question.**
+1. LE MUR MONTE au plafond, coffre ou non (`mursAuPlafond`, `geometry/hautDesMurs.ts`). Preuves dans l'ordre : la profondeur, la carte du plafond, les voisins jusqu'à l'angle. Restent bas : garde-corps, paroi de douche, double hauteur, les deux pieds d'un comble, un haut lu en pente.
+2. LE COFFRE SE POSE s'il est mesuré (ÉTEINT depuis le 01/01/2027, voir plus bas) : face plane, dessous plein sur sa longueur (`lireLeDessus`). Sinon, le mur seul. Jamais d'avancée supposée : au banc les vrais vont de 12 à 45 cm, une valeur courante serait une cote fausse, et des rideaux sans coffre en feraient naître une.
+
+UNE CANTONNIÈRE N'EST PAS UN COFFRE. Vue floue, elle rend une face plane et un faux dessous. Ce qui les sépare : le dessous d'un coffre est de niveau, sur toute sa longueur, et rend autant de points que sa face à surface égale ; le bord d'une cantonnière, deux à trois fois moins. Compter les points DANS le volume ne sépare rien.
+
+TROP FLOU POUR LE DIRE. À flou de deux pixels ce faux dessous devient plein et de niveau : 178 cantonnières sur 600 passaient. Mais il bouge d'un regard à l'autre, de 5 mm au moins ; un vrai, de 1 à 2 mm. Au-delà de 3,5 mm, sous 26 cm d'avancée, rien ne se pose et le mur monte. Sauf si le plafond tremble autant (l'iPhone a glissé d'un passage à l'autre) et que l'avancée dépasse 16 cm. Prix : à ce flou, presque aucun coffre de moins de 26 cm ne se pose. Les chiffres du vrai iPhone (`tremble`, `deTrop`) partent au diagnostic.
+
+LE COFFRE LU EST ÉTEINT, LE MUR SEUL EST LIVRÉ (`COFFRES_LUS.poser`, `geometry/coffreLidar.ts`). Le contre-expert a trouvé des placards au-dessus d'un passage large posés en coffres. Éteint, aucun chemin ne pose de boîte ni ne pose de question : ni le mur, ni la fenêtre seule (`hautDeBaie`, 0 à 5 sur 18 sous le bruit d'un vrai relevé, et quelques faux), ni les deux lectures du maillage. Un coffre réglé à la main n'en dépend pas. Le verdict est calculé quand même et part avec le diagnostic envoyé à la main : flou, chaque arête qui l'a donné, avancée, hauteur, raison. `relire` le rejoue depuis ce seul fichier et dit s'il s'accorde avec l'iPhone. Épreuve `coffreeteint`.
+
+VOIR UN PLAFOND NE SUFFIT PAS À MONTER UN MUR (`monteeDuMur`). Une cloison de dressing, un claustra, une tête de lit s'arrêtent exprès sous lui, et montaient de 72 à 85 cm. Il faut voir quelque chose DEBOUT entre le haut du mur et le plafond, le mur lui-même ou ce qui le cache (face d'un coffre, rideaux), sur la moitié au moins des tranches de 10 cm où le plafond se voit devant. Ouvert : le mur garde la hauteur de RoomPlan, et ne fait monter personne. Pas assez vu : aux voisins de répondre. Sous une pente douce, le mur prend la hauteur du plafond AU MUR. Un coffre au-dessus de rideaux passe parfois pour une pente : sa face, d'aplomb sur toute sa hauteur, le dit.
+
+### Le relais (01/01/2027, midi) : où en est le haut des murs
+Tout vient de pièces simulées. Le flou du vrai iPhone reste inconnu jusqu'au prochain diagnostic du patron : c'est lui qui décide de la suite.
+- LE MUR SEUL (`db07232`) : accepté avec réserve, réuni. Cloisons basses nues : 0 montée sur 288 pièces. Vrais murs coupés : 1 resté bas sur 720. Sur le relevé du patron, reconstitué en partie, le mur monte de 33 cm.
+- SA RÉSERVE : une cloison haute (essayée entre 1,95 et 2,10 m) monte à tort dès qu'elle est HABILLÉE ou voisine d'un mur. Armoires adossées, 10 à 11 sur 12 ; plantes ou boîtes dessus, 9 sur 12 ; à moins de 95 cm d'un mur parallèle, 5 à 6 sur 12. Et sous une baie vitrée presque jusqu'au plafond, 3 murs sur 12 restent bas.
+- `tour8/mur-doute`, À NE PAS RÉUNIR. Trois règles : « debout » touche le plafond (12 cm), « ouvert » veut le plafond vu derrière, et « on ne sait pas » ne monte plus sans fenêtre ni voisin coupé pareil. Elle guérit ces quatre cas (4 cloisons habillées montées sur 288 pièces, 0 baie sur 96), mais rend le vide du patron quand le haut est peu visé : murs restés bas dans 5 pièces à coffre et rideaux sur 48, 9 retombées, 27 coffres en U.
+- À ESSAYER D'ABORD : garder les deux premières règles, et n'appliquer la troisième que si l'on voit un objet debout qui NE touche PAS le plafond ; un mur jamais regardé (`pasVu`) monterait par ses voisins, comme aujourd'hui.
+- LA BOÎTE DU COFFRE (`300a2c3`) : refusée, éteinte. Placards au-dessus d'un passage de 1,20 m et plus, 8 à 9 faux sur 10 ; et un flou lu trop net si les meubles sont nets et le bandeau flou (2 px lu 0,65).
+- `tour8/coffre-suite`, pas jugée : seule une vraie fenêtre excuse un volume profond ; sans elle, 25 cm au-dessus d'une porte, 30 ailleurs. 0 faux sur 480 pièces pièges, dont 192 à placard ou meuble haut ; 57 vrais coffres posés sur 144. Prix, mur par mur : une baie que RoomPlan nomme « porte » perd 42 % de ses coffres, les plus profonds ; celui du patron, 22 cm, se pose.
+- LE FLOU : deux arêtes d'accord ne suffisent pas, elles peuvent se tromper de sujet. Porte ouverte, flou égal partout : 120 lus sur 120, pire écart 0,25 px. Piste prête, pas mesurée : ne juger un dessous que vu d'assez près (`tour8/banc-pres`).
+- LE RECALAGE (`tour8/recalage`) : REFUSÉ POUR L'INSTANT, sans défaut connu. La cause du rouge : redire la hauteur passait pour un nouveau saut et faisait oublier les murs. Swift vert, un décalage de 5,2 cm ramené à 0,2 cm au plus en médiane, huit bruits sur huit, un seul plafond en mémoire. Mais les pièces n'y gagnent rien : 57 coffres sans lui, 56 avec ; 3 mal cotés, puis 0 ; 6 pièces avec un mur bas, puis 8. Les 96 → 111 d'avant ne se retrouvent pas. Suite complète pas jouée. À reprendre si le diagnostic montre des surfaces en double.
+- PIÈCE VIDE (`tour8/piece-vide`) : reprendre le flou de la pièce d'avant est retiré (173 faux sur 6 720 à 2 px). CARTE DU PLAFOND (`tour8/carte-plafond`) : inventaire à rejouer, son tirage a été coupé.
+- POUR REJOUER un diagnostic reçu : `relire` (`tools/epreuves/relire.ts`). Les bancs tournent sur `tour/lidar-bancs`, la suite sur `tour/lidar-essais`, à écraser sans crainte.
+
+UN MEUBLE HAUT DE CUISINE a la forme d'un coffre. RoomPlan le déclare souvent : ce qui est déjà un meuble n'est pas un coffre. À défaut, sans fenêtre ni porte-fenêtre (1,10 m au moins) dessous, il lui faut des cotes de coffre (moins de 30 cm d'avancée ou 32 de haut) et pas de cuisine sous lui.
+
+ARRÊTÉ AILLEURS : RoomPlan s'arrête aussi DANS la face, jusqu'à 17 cm au-dessus du dessous : le coffre se pose. Plus loin (`decale`), le mur monte, rien ne se pose.
+
+LE PREMIER VRAI RELEVÉ (01/01/2027) a montré que nos scènes étaient trop propres, et que le lecteur d'alors y aurait refusé le coffre quarante fois sur quarante. Le suivi glisse d'un passage à l'autre : plafond et face existent en DEUX EXEMPLAIRES, à cinq centimètres l'un de l'autre, et un mur nu tremble de 12 à 22 mm. Condition `vrai relevé` du banc. Le lecteur s'y mesure maintenant au plafond : plat, ce qu'il s'étale dit de combien on a glissé, et chaque tolérance s'ouvre d'autant. Un rampant ne s'étale pas, il monte : c'est la pente qui le dit, là où ses points s'entassent.
+
+FLOU, et plus encore glissé, un bandeau creux fait un dessous de coffre presque parfait : 202 faux sur 1 984 pièges. Le flou se mesure donc dans les images (`mesurerLesAretes`, `RoomScanMemoire.swift`) : ce qu'une arête franche déborde, en pixels. Jusqu'à 1,1 pixel, le coffre se pose. Au-delà, ou si l'on n'a pas pu mesurer, rien ne se pose sous 32 cm d'avancée : le mur monte seul (`NET`). Demander d'autres preuves à la place a été essayé trois fois ; chaque tirage neuf a retrouvé des bandeaux (7 lames creuses sur 192 au dernier).
+TIRAGE NEUF, condition `vrai relevé`, 560 coffres et 1 456 pièges par ligne : flou 1, 460 posés ; flou 1,2, 165 ; aucun faux. Flou 2 (160 et 416) : 36, aucun faux. Avancée à 1,1 cm près en médiane, 2,8 neuf fois sur dix, 5 au pire. Accepté à tort, le flou de 1,2 ferait 6 faux. Jamais mesuré à ce jour : ce que vaut le vrai iPhone. La forme seule (d'un angle à l'autre, 20 cm d'avancée, 35 de haut) ne prouve rien : un bandeau sur quatre de cette forme passait aussi. Que RoomPlan arrête son mur au dessous non plus : dans la même pièce il en a arrêté un autre aussi bas, où aucun dessous ne se lit.
+
+LE DIAGNOSTIC rejoue le haut des six premiers murs arrêtés trop bas (`hautsDesMurs`, points compacts, aucune photo) ; `tools/epreuves/relire.ts` les relit. Le relevé brut dit en plus où regarde chaque point (`sens`).
+
+HAUTEUR DES MURS, 200 pièces tirées par ligne (simulées) : combien sont justes, avant puis après.
+| Pièce | Avant | Après |
+|---|---|---|
+| Un mur arrêté trop bas, ou deux en angle ; plafond pas vu | 0 | 200 |
+| Trois murs trop bas, ou deux face à face ; plafond pas vu | 0 | 0 : rien ne les distingue des deux pieds d'un comble |
+| Comble à deux pieds, garde-corps, paroi de douche, double hauteur, couloir ou pièce au plafond plus bas | 200 | 200 |
+| Rampant à un seul pied, vu | 200 | 200 |
+| Rampant à un seul pied, jamais vu | 200 | 2 : le mur monte à tort, de 60 cm au pire |
+
+Les deux lignes fausses ont le même remède : viser le haut d'un seul de ces murs. La profondeur tranche alors, dans un sens ou dans l'autre (200 sur 200).
+
+PENDANT LE SCAN : la même lecture (`geometry/hautEnDirect.ts`) répond « sûr », « à voir, ici » ou « rien ». Sûr après deux lectures qui s'accordent, et plus jamais repris. Un endroit regardé sans rien rendre ne se réclame plus.
+
 ## LE SCAN TRANCHE SEUL (31/12/2026)
 Le patron : « si rien de détecté autour d'une fenêtre, ça doit être sûrement qu'il n'y a rien à détecter si le scan a bien fait son travail ». Rien n'a encore tourné sur un iPhone : tout ce qui suit est simulé, sauf mention.
 
@@ -420,7 +472,11 @@ Le patron a choisi la proposition B : l'image reste nue, ce qui est reconnu s'al
 - **Le coffre** ne dit pas sa cote : celle du plan vient de la lecture de fin de scan. Un retour ne s'annonce pas.
 - **Il se retire seul**, pour tout le relevé, et l'écran d'Apple reste nu : trois secondes sur quatre sous 24 images (« ecran ») ; trois de ses quatre dernières secondes à moins des trois quarts de ce que l'écran tient sans lui (« couche ») ; caméra lente ; iPhone chaud (« serious » chez Apple). Une panne ne se rattrape pas : si l'app s'arrête net pendant qu'il dessine, le relevé suivant part sans lui ; deux fois sans relevé réussi entre les deux, cette version ne l'allume plus. Une place qui n'est pas un nombre arrêterait l'app : ces formes-là sont écartées. Le diagnostic dit la cadence avec et sans lui (`mesures.habillage`) : c'est la première chose à lire au prochain relevé du patron.
 - **La lueur** garde le bord, un tiers plus douce que sur la planche : elle couvrait l'heure et le compteur. Quand le bord coupe l'endroit, une lueur légère et sans chevron dit le côté qui reste à lire ; rien s'il est lu.
-- **Le mur qui manque** : la lueur seule, sans coins, du côté du trou du contour. Jamais avant vingt secondes, ni sous un passage reconnu. Il passe avant les angles, et le long silence ne vaut pas pour lui : à qui ignore tout, il se disait à 63 s, il se dit à 27. Resté ouvert, c'est un passage : on n'en reparle plus du relevé.
+- **Le mur qui manque** : la lueur seule, sans coins, du côté du trou du contour. Jamais avant vingt secondes, ni sous un passage reconnu. Il passe avant les angles, et le long silence ne vaut pas pour lui : à qui ignore tout, il se disait à 63 s, il se dit à 27 (moins de trente aussi en marchant) ; un mur arrivé tard laisse un trou, et son angle l'attend. Se tourner vers lui relance les cinq secondes : au film (53102611349), la lueur s'éteignait à mi-chemin ; au suivant (53107852809), elle sort à 32 s et tient jusqu'à ce qu'on y soit. Quand il est relevé, CE mur brille en bleu, une fois, dès qu'on l'a sous les yeux (`celuiQuiManquait`, `venir`) ; il avait souvent brillé à moitié au début, et complété il restait muet. Scène `tour:nu` du film : sans placard, lui seul peut répondre. Resté ouvert, c'est un passage : on n'en reparle plus du relevé.
+- **Après un appel, ce qui manque** (`Reperes.absence`, `ui/interruption.ts`) : « une pièce » seulement pour un tour de murs fermé qui n'en rappelle aucune au plan ; « peut-être » si elle en rappelle une, car ce peut être la même ; sinon « une partie ». Ce que l'iPhone ne réunit toujours pas se pose à 1,80 m, et les pièces d'un même passage glissent d'un bloc jusqu'à l'accroche.
+- **La pièce accrochée garde ses cotes** (`geometry/accroche.ts`) : elle se place à une épaisseur de cloison, et le mur gardé ne bouge pas. Entre deux voisines, la seconde cloison prend l'écart s'il fait de 5 à 30 cm ; sinon elle ne s'accroche que d'un côté, à ses cotes.
+- **La cote tapée est tenue, et les voisines gardent les leurs** (`geometry/retailler.ts`) : « Mesures » reste offert à un rectangle dont un côté compte plusieurs murs. Le bord qui bouge pousse la voisine d'un bloc, avec celles de derrière et tout ce qu'elles contiennent ; si tout ne peut rester jointif, il reste un vide, jamais une cote rognée. Seule exception : la pièce découpée dans une autre, où c'est la cloison qui bouge. Accolée, une pièce fait sa largeur à 6 mm près (avant, 3,80 contre un mur de 4,00 donnait 4,00).
+- **Tant qu'une pièce attend** (`piecesAPlacer`, champ facultatif `aPlacer`) : « Une pièce à placer » en titre, aucune cote totale (page de fin, Lecture, PDF, image), et « Plan provisoire » en gris sur la feuille et sur l'image. Accrochée, tout revient. Un garage laissé à part : la croix du message dit « c'est sa place », pour de bon ; « Annuler » le défait. Le DXF n'a ni titre ni cote totale.
 - **Les photos de mur attendent que la main s'arrête** (`GuetDuCalme`) : la caméra seule, regardée toutes les 40 ms, et la photo au premier instant calme. On ne demande jamais de ralentir.
 - **La maquette d'Apple** : 148 points de large et 156 au-dessus de la marge du bas, mesurés sur une vraie capture ; on réserve 190 sur 178. Ni étiquette ni fil dessus. Le voile bleu d'un mur la teinte un instant : nos calques sont au-dessus de la vue d'Apple.
 - **Vu dans le film, pas dans les règles** : un nom qui restait sans ce qu'il nomme, un plafond en bandes, « Terminer » et « Mettre en pause » sans rôle de bouton (VoiceOver ne les disait pas). Le doigt d'essai les cherche par ce rôle : il l'aurait dit plus tôt.
@@ -431,6 +487,14 @@ Le patron a choisi la proposition B : l'image reste nue, ce qui est reconnu s'al
 - **Le relevé ne change pas** : `tools/essais-swift/direct` compare trois cents pièces, à l'octet près, à ce qu'envoyait le code d'avant. Si l'on change exprès ce que le direct envoie, le témoin se réécrit avec.
 
 À vérifier sur un vrai iPhone, et nulle part ailleurs : que nos formes tombent sur les traits d'Apple (on suppose qu'il remplit l'écran comme nous), le tremblement quand on tourne vite, et si les photos sont plus nettes.
+
+## L’essai unique sur l’iPhone du patron : ce que son diagnostic doit dire
+Un seul scan : la baie et son dessus d’abord, trente secondes dans une autre app au milieu, retour au même endroit, puis la pièce voisine. Puis, à l’accueil, les options de ce plan › « Diagnostiquer le plan », **avant tout autre scan** : le suivant efface ces nombres. Tout est sous `journal.dernierScan` ; `__tests__/essaiunique.test.tsx` vérifie que chacun y arrive.
+1. **Flou réel** (`mesures.photos`) : `file` de chaque photo, en pixels (médiane au 01/01 : 11), face à `prises`, `filees`, `calmes`. Une `pose` longue accuse la nuit ; courte, la main.
+2. **Retour après une autre app** (`mesures.reprises.retours`) : `absence`, chaque changement d’`etat` d’ARKit, `retrouve`, et `saut` : quelques centimètres, l’origine a tenu ; des mètres, elle est repartie.
+3. **Ce que l’iPhone a réuni** (`mesures.reprises`) : `interrompu` doit être vrai, sinon l’essai ne répond pas ; `reunion` dit gardée, refusée ou écartée ; `commun` (mètres de mur) et `travers` (%) disent si l’on a eu raison.
+4. **Ouvertures** (`mesures.reprises.passages`) : `memes` et `contraires`. Des contraires sur une réunion juste, et la règle ne doit jamais rien écarter.
+5. **Coffre** (`reliefs.hauts.mesures`) : `etat`, `avance` et `hauteur` (mm), à comparer au mètre ; `champ` et `lent` disent si la baie a été regardée ; `profondeur` (`mesures.lecture.baies`) montre la matière, tranche par tranche.
 
 ## La barre du contre-expert (l'essentiel)
 **Promesse** : une avancée ou un creux d'au moins 6 cm, large d'au moins 15 cm, balayé à moins de 2,50 m, à 3 cm près neuf fois sur dix. De 3 à 6 cm, ne rien dessiner ; sous 3 cm, c'est du bruit. Jamais « cloison de 72 » ou « de 98 ».

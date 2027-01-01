@@ -101,6 +101,13 @@ export interface ObjectData {
    * pas une boîte). Absente des meubles relevés au scan.
    */
   modele?: string;
+  /**
+   * CE QUE L'APP A RECONNU dans un meuble relevé, d'après sa pièce et ses
+   * voisins : une clé de `NOMS_DEVINES`, ou `''` quand elle doute. Décidé UNE
+   * fois, à la fin du scan ou à la première ouverture (`deciderLesMeubles`) :
+   * son nom et son dessin en viennent, et ne changent plus tout seuls.
+   */
+  devine?: string;
   /** La matière dominante (bois, tissu, blanc…) : elle habille la 3D. */
   matiere?: string;
   /** Le nom donné à un meuble sur mesure (aucune entrée du catalogue ne le porte). */
@@ -110,6 +117,14 @@ export interface ObjectData {
    * passe devant la matière et la couleur relevée. Absente : d'origine.
    */
   teinte?: string;
+  /**
+   * LA TEINTE QU'UNE AMBIANCE LUI DONNE, sous celle que la personne choisit
+   * (voir `geometry/ambiances`). `null` : la personne lui a rendu sa couleur
+   * d'origine, aucune ambiance n'y touche plus.
+   */
+  accord?: { teinte: string; accent?: string; second?: string; bois?: string } | null;
+  /** L'empreinte d'un meuble posé par une idée : tant qu'il lui ressemble, une autre idée le remplace (voir `geometry/pieceAVivre`). */
+  idee?: string;
   /**
    * TAILLE DE RÉFÉRENCE, quand le meuble s'est ajusté à un recoin.
    *
@@ -449,8 +464,8 @@ export interface MesuresDuScan {
     areteGrande?: number;
     /** Durée de cette comparaison (ms). */
     calcul: number;
-    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%). */
-    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[] };
+    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses ; `largeurs` : les sûres, par trois dixièmes de pixel ; `aretesVues` : les plus vues, une à une (debout ou non, place en cm, combien, largeur que dépassent 85, 50 et 15 % des mesures, en dixièmes de pixel). */
+    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMoyens?: number; largeurs?: number[]; aretesVues?: number[][] };
   };
 }
 
@@ -464,6 +479,9 @@ export interface AbordsDeBaie {
   profondeur: number[];
   /** Là où l'iPhone n'était qu'à moitié sûr, et n'a rien eu de mieux. Absent d'un relevé d'avant. */
   moyens?: number[];
+  /** Où regarde chaque point, un octet en base 64 : un tour en 250 pas depuis la pièce, 255 couché. Pour rejouer un relevé, rien d'autre. */
+  sens?: string;
+  sensMoyens?: string;
   maillage: number[];
   regard: { champ: number; pres: number; lent: number; lus: number; faibles: number };
 }
@@ -485,6 +503,46 @@ export interface DevantDeMur {
   meubles: number[][];
   /** Son milieu et son axe au plan : `[x, z, ux, uz]` ; absent si l'on ne sait pas où il est. */
   place?: number[];
+}
+
+/**
+ * CE QU'IL Y A AU-DESSUS D'UN MUR QUE ROOMPLAN ARRÊTE PLUS BAS QUE LES AUTRES,
+ * tel que le natif le rend (`RoomScanAbords.swift`, `auDessus`) : lu à
+ * l'arrivée par `geometry/hautDesMurs`, puis jeté.
+ */
+export interface DessusDeMur {
+  id: string;
+  longueur: number;
+  hauteur: number;
+  /** De quel côté de son axe est la pièce : `(−uz, ux)` si 1, l'opposé si −1. */
+  cote: number;
+  /** Six octets par point, en base 64 : le long, depuis le haut du mur, devant lui (mm), et où regarde la surface. */
+  points: string;
+  /** Son milieu et son axe au plan : `[x, z, ux, uz]`. */
+  place?: number[];
+  /** De combien de pixels l'iPhone bave au bord des choses, sur tout le scan (écart type). Absent : trop peu d'arêtes vues. */
+  bave?: number;
+  /** Pendant le scan : la hauteur de son haut dans la session (m), et combien de regards nets, de près, ont visé chacun de cinq points le long de lui. */
+  sommet?: number;
+  regards?: number[];
+}
+
+/** Le même, lu. Mètres ; `plafond`, `bas` : au-dessus du haut que RoomPlan donne au mur. */
+export interface HautDeMur {
+  mur: string;
+  longueur: number;
+  cote: number;
+  place?: number[];
+  /** `coffre` : un volume plein ; `plafond` : le mur y monte, seul ; `pente` : un rampant ; `pasVu` : rien d'assez sûr. */
+  etat: 'coffre' | 'plafond' | 'pente' | 'pasVu';
+  plafond?: number;
+  /** De combien le mur monte, preuve vue ; `0` : c'est ouvert au-dessus de lui ; absent : pas assez vu. */
+  monte?: number;
+  coffre?: { de: number; a: number; avance: number; bas: number };
+  /** Ce qui avançait et n'a pas été pris pour un volume. */
+  raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou' | 'loin';
+  /** Ce qui a emporté la décision : pente et étendue du dessous, ce qu'il rend de points auprès de la face, plis de la face. */
+  preuves?: { etale: number; tremble: number; deTrop: number; niveau: number; plis: number; avance: number; hauteur: number; vus: number; dessous: number; face: number; plein: number; milieu: number; large: number };
 }
 
 /** Ce qu'on a lu devant un mur (`geometry/retours`) : les retours sûrs, et ceux qui ne se dessinent pas. */
@@ -597,6 +655,9 @@ export interface ScanResult {
   abords?: Record<string, AbordsDeBaie>;
   /** Le devant de chaque mur, brut ; ôté dès l'arrivée. */
   devants?: DevantDeMur[];
+  /** Au-dessus des murs arrêtés trop bas, brut ; ôté dès l'arrivée, remplacé par `hautsDesMurs`. */
+  dessusDesMurs?: DessusDeMur[];
+  hautsDesMurs?: HautDeMur[];
   /** Le même, lu ; absent d'un relevé d'avant. */
   retours?: RetourDuMur[];
   /** Le même, tranché ; absent d'un relevé d'avant. */
@@ -657,6 +718,8 @@ export interface ScanResult {
    * appel) : ils manquent au plan, et l'app le dit.
    */
   passagesPerdus?: number;
+  /** Ce qu'on peut dire de ces passages : une pièce, peut-être une pièce, ou une partie. */
+  manque?: 'piece' | 'peutEtre' | 'partie';
   /**
    * LES PORTES QUI DONNENT SUR CE QUI N'A ÉTÉ VU QUE PAR ELLES — posé côté JS
    * (`geometry/traversee`) : la pièce derrière n'est pas relevée.
@@ -787,6 +850,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
           physiques, groupés par matière (voir `geometry/modeles3d`).
         */
         meubles?: number[];
+        /** Ce que `meubles` ne contient pas, tenu à part (voir `tenirUnObjet`). Vide, le lot contient tout : plus rien n'est tenu. */
+        hors?: string[];
         /*
           LE JOUR DE LA VISITE — combien de baies, puis huit nombres par baie
           (voir `geometry/jourvisite`). Présent : le natif cuit la lumière de la
@@ -867,6 +932,47 @@ export function passerLaMaquette(
   return true;
 }
 
+const regieDesTenus = () => (Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined);
+
+/** Ce binaire sait tenir un objet à part du lot des meubles : sans cela, on ne pose pas au mur en 3D. */
+export const saitTenir = (): boolean => !!regieDesTenus()?.tenir;
+
+/**
+ * L'OBJET DANS LA MAIN (voir `RoomScanVisite.tenir`) : bâti seul, ou rebâti quand
+ * on l'étire. `flux` a le format de `meubles`, posé à l'origine ; `place` l'y met,
+ * en trois nombres. Le lot `meubles` se refait ensuite sans lui, et `hors` le dit.
+ */
+export const tenirUnObjet = (cle: string, objet: string, flux: number[], place: [number, number, number]): void =>
+  regieDesTenus()?.tenir?.(cle, objet, flux, place);
+
+/** Sa place, à chaque image du doigt : rien ne se rebâtit. */
+export const bougerUnObjet = (cle: string, objet: string, place: [number, number, number]): void =>
+  regieDesTenus()?.bouger?.(cle, objet, place);
+
+/** Il disparaît tout de suite. Un objet qui reste posé n'en a pas besoin : le lot qui le contient le reprend. */
+export const lacherUnObjet = (cle: string, objet: string): void => regieDesTenus()?.lacher?.(cle, objet);
+
+/** Ce qui cache le mur s'efface (0) ou revient (1), en `dureeMs`. */
+export const estomperDesObjets = (cle: string, objets: string[], opacite: 0 | 1, dureeMs: number): void => {
+  if (objets.length > 0) regieDesTenus()?.estomper?.(cle, objets, opacite, dureeMs);
+};
+
+/**
+ * QUAND PLUS AUCUNE VUE 3D NE SE PRÉPARE. SceneKit n'a qu'un verrou pour toutes ses
+ * scènes : tant que la carte graphique prépare la maquette, créer la visite fige
+ * l'écran (5 à 7 s mesurées sur l'iPhone simulé, 01/01/2027). Rend `false` sans
+ * régie : `libre` ne sera jamais appelé.
+ */
+export function quandLaCarteEstLibre(libre: () => void): boolean {
+  if (!laCarteSeDit()) return false;
+  NativeModules.RoomScanVisiteRegie.carteLibre(libre);
+  return true;
+}
+
+/** Ce binaire sait dire quand la carte graphique est libre (voir `quandLaCarteEstLibre`). */
+export const laCarteSeDit = (): boolean =>
+  Platform.OS === 'ios' && !!NativeModules.RoomScanVisiteRegie?.carteLibre;
+
 /** La levée de la maquette au retour d'un scan, posée directement. */
 export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): boolean {
   const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
@@ -874,6 +980,18 @@ export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): 
   regie.levee(cle, levee, solY);
   return true;
 }
+
+/** Guette le plus long gel de l'écran, jusqu'à `finirLaVeille`. `false` sans régie. */
+export function commencerLaVeille(id: number): boolean {
+  const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
+  if (!regie?.veiller) return false;
+  regie.veiller(id);
+  return true;
+}
+
+/** Rend le plus long gel (ms), ou `null` si l'app est passée au fond entre-temps. */
+export const finirLaVeille = (id: number, gel: (ms: number | null) => void): void =>
+  NativeModules.RoomScanVisiteRegie.finDeVeille(id, gel);
 
 /**
  * Émetteur d'événements du scan : 'onScanUpdate', 'onInstruction',

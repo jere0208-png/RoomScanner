@@ -35,7 +35,7 @@ import { useAccountStore } from '../store/accountStore';
 import { useScanStore } from '../store/scanStore';
 import { radius, useTheme, type Palette } from '../theme';
 import { alerte } from '../ui/alerte';
-import { GESTES } from '../ui/mots';
+import { GESTES, pluriel } from '../ui/mots';
 import { Presse } from './Presse';
 
 export function SupportSheet({
@@ -72,7 +72,7 @@ export function SupportSheet({
     const pied =
       `\n\n— — —\nEnvoyé depuis EchoPlan (${Platform.OS} ${Platform.Version})` +
       `\nCompte : ${compte?.email || compte?.prenom || 'non renseigné'}` +
-      `\nFormule : ${pro ? 'Pro' : 'Gratuit'} · ${saves.length} relevé(s)`;
+      `\nFormule : ${pro ? 'Pro' : 'Gratuit'} · ${pluriel(saves.length, 'relevé')}`;
     try {
       const sortie = await ecrireAuSupport(sujet.trim(), message.trim() + pied, piece);
       if (sortie === 'unavailable' && piece) {
@@ -167,7 +167,7 @@ export function SupportSheet({
           if (chemin) setPiece(chemin);
         }}>
         <Svg width={18} height={18} viewBox="0 0 24 24">
-          <Path d={SOLAIRES.image} fill={c.blue} fillRule="evenodd" />
+          <Path d={SOLAIRES.image} fill={c.bleuTexte} fillRule="evenodd" />
         </Svg>
         <Text style={s.joindreMot} numberOfLines={1}>
           {piece ? 'Photo jointe' : 'Joindre une photo'}

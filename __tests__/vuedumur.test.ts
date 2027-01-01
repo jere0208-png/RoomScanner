@@ -1,0 +1,66 @@
+/** La vue d'un mur, en face : voir `geometry/vueDuMur`. */
+import { cameraOrbite, projeterParLaCamera } from '../src/geometry/maquette3d';
+import { faceDePose, pointDuMur, rayonDuDoigt, toucherLeMur } from '../src/geometry/poserAuMur';
+import { cacheLeMur, vueDuMur } from '../src/geometry/vueDuMur';
+import type { WallSeg } from '../src/geometry/floorplan';
+
+const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg =>
+  ({ id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: 1.25 }) as WallSeg;
+const piece = (L: number, P: number) => [mur('n', 0, 0, L, 0), mur('e', L, 0, L, P), mur('s', L, P, 0, P), mur('o', 0, P, 0, 0)];
+const ecrans = { se: { w: 375, h: 667 }, pro: { w: 402, h: 874 }, max: { w: 440, h: 956 } };
+
+describe.each(Object.entries(ecrans))('sur %s', (_nom, layout) => {
+  test.each([1.2, 2.5, 3.6, 5])('un mur de %s m tient entier, son haut où on l’a demandé', (L) => {
+    for (const id of ['n', 'e', 's', 'o']) {
+      const face = faceDePose(piece(L, L), id, { x: L / 2, z: L / 2 })!;
+      const v = vueDuMur(face, layout, { haut: 130, bas: 260 });
+      const cam = cameraOrbite(v.vue, v.cadre.centre, v.cadre.rayon, layout, 2.5);
+      const p = (x: number, y: number) => projeterParLaCamera(cam, pointDuMur(face, x, y), layout);
+      if (face.len * 72 < layout.w - 32) {
+        expect(v.entier).toBe(true);
+        expect(p(0, 2.5).sx).toBeGreaterThanOrEqual(15);
+        expect(p(face.len, 2.5).sx).toBeLessThanOrEqual(layout.w - 15);
+      }
+      // La gauche du mur est à gauche de l'écran : on le regarde depuis la pièce.
+      expect(p(0, 1).sx).toBeLessThan(p(face.len, 1).sx);
+      expect(p(face.len / 2, 2.5).sy).toBeCloseTo(130, 0);
+      expect(p(face.len / 2, 0).sy).toBeLessThan(layout.h - 200);
+      // L'œil est dans la hauteur de la pièce : au-dessus du sol, sous le plafond.
+      const oeil = cam[1] + cam[4] * cam[10];
+      expect(oeil).toBeGreaterThan(0.9);
+      expect(oeil).toBeLessThan(2.45);
+      // Et le doigt retombe sur le mur, au même endroit.
+      const q = toucherLeMur(rayonDuDoigt(cam, p(0.4, 1.3), layout), face)!;
+      expect(q.x).toBeCloseTo(0.4, 3);
+      expect(q.y).toBeCloseTo(1.3, 3);
+    }
+  });
+});
+
+test('un mur de neuf mètres garde son échelle, et la vue suit l’objet sans dépasser les bouts', () => {
+  const face = faceDePose(piece(9, 4), 'n', { x: 4, z: 2 })!;
+  const layout = ecrans.pro;
+  const a = (suivre: number, x: number) => {
+    const v = vueDuMur(face, layout, { haut: 130, bas: 260, suivre });
+    expect(v.entier).toBe(false);
+    expect(v.echelle).toBeCloseTo(72, 1);
+    return projeterParLaCamera(cameraOrbite(v.vue, v.cadre.centre, v.cadre.rayon, layout, 2.5), pointDuMur(face, x, 2.5), layout).sx;
+  };
+  expect(a(4, 4)).toBeCloseTo(201, 0);
+  expect(a(0, 0)).toBeCloseTo(16, 0);
+  expect(a(9, 9)).toBeCloseTo(386, 0);
+});
+
+test('ce qui pend et ce qui est haut cachent le mur ; le canapé, la table et l’armoire du mur, non', () => {
+  const face = faceDePose(piece(5, 4), 'n', { x: 2.5, z: 2 })!;
+  const layout = ecrans.pro;
+  const v = vueDuMur(face, layout, { haut: 130, bas: 260 });
+  const cam = cameraOrbite(v.vue, v.cadre.centre, v.cadre.rayon, layout, 2.5);
+  const b = (o: object) => cacheLeMur(face, cam, { id: 'x', cx: 2.5, cz: 2, w: 0.5, d: 0.5, yaw: 0, y0: 0, y1: 0.8, ...o });
+  expect(b({ y0: 1.6, y1: 2.5 })).toBe(true); // une suspension au milieu
+  expect(b({ y1: 1.9 })).toBe(true); // une plante haute
+  expect(b({ w: 2, d: 0.9, cz: 0.5, y1: 0.85 })).toBe(false); // le canapé
+  expect(b({ w: 1.6, d: 0.9, y1: 0.75 })).toBe(false); // la table
+  expect(b({ w: 1, d: 0.6, cz: 0.3, y1: 2 })).toBe(false); // l'armoire de ce mur
+  expect(b({ cx: 7, y1: 1.9 })).toBe(false); // à côté
+});

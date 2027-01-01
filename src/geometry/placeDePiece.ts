@@ -1,0 +1,188 @@
+/**
+ * OÙ VA UNE PIÈCE QU'ON AJOUTE — « à une cloison » de ce qui existe déjà.
+ *
+ * Essai au banc du 01/01/2027 : la chambre se posait à côté du séjour sans le
+ * toucher, ou par-dessus ; il fallait la ramener au doigt, à l'aimant.
+ *
+ * Elle va contre un mur qui n'a personne de l'autre côté. Jamais sur une autre
+ * pièce, ni sur un mur seul, ni devant une fenêtre ou la porte d'entrée : on
+ * les murerait. Une porte qui attend derrière un mur est une invitation. À
+ * mérite égal, le coin sur le coin, et le logement le plus ramassé.
+ *
+ * Rien de tout cela ne tient : `null`, et l'on pose à côté (`aCote`).
+ */
+import { pointInPolygon } from './appearance';
+import { epaisseurDe, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
+
+/** Entre axes de murs. */
+export interface Boite {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+export interface PlaceDePiece extends Boite {
+  /** Le mur qu'elle partage. */
+  mur: string;
+  /** Combien elle en partage (m). */
+  partage: number;
+  /** La porte déjà là, qui y donnera. */
+  porte?: string;
+}
+
+/** De quoi mettre une porte et ses montants (m). */
+export const MUR_POUR_UNE_PORTE = 1;
+/** Deux murs d'aplomb à cela près. */
+const BIAIS = 0.02;
+const JEU = 0.03;
+
+const rentree = (b: Boite, k: number): Boite => ({ x0: b.x0 + k, x1: b.x1 - k, z0: b.z0 + k, z1: b.z1 - k });
+
+/** Un segment passe-t-il dans la boîte ? (coupe de Liang et Barsky) */
+function traverse(a: Pt, b: Pt, r: Boite): boolean {
+  let [t0, t1] = [0, 1];
+  const [dx, dz] = [b.x - a.x, b.z - a.z];
+  for (const [p, q] of [
+    [-dx, a.x - r.x0],
+    [dx, r.x1 - a.x],
+    [-dz, a.z - r.z0],
+    [dz, r.z1 - a.z],
+  ]) {
+    if (Math.abs(p) < 1e-9) {
+      if (q < 0) return false;
+    } else if (p < 0) t0 = Math.max(t0, q / p);
+    else t1 = Math.min(t1, q / p);
+  }
+  return t0 < t1;
+}
+
+/** La place est-elle libre ? `contours` : ceux des pièces du niveau. */
+export function estLibre(b: Boite, murs: WallSeg[], contours: Pt[][]): boolean {
+  const dedans = rentree(b, JEU);
+  const centre = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
+  return !murs.some((w) => traverse(w.a, w.b, dedans)) && !contours.some((c) => pointInPolygon(centre, c));
+}
+
+interface Plan {
+  /** Ceux du niveau, et d'eux seuls. */
+  walls: WallSeg[];
+  rooms: RoomShape[];
+  openings: WallSeg[];
+  /** Le contour de chaque pièce, par identifiant. */
+  contours: Map<string, Pt[]>;
+}
+
+/** Percée dans ce mur ? Rend ses bords le long de `u`, depuis `w.a`. */
+function dansLeMur(o: WallSeg, w: WallSeg, u: Pt): [number, number] | null {
+  const le = (p: Pt) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z;
+  const hors = (p: Pt) => Math.abs((p.x - w.a.x) * -u.z + (p.z - w.a.z) * u.x);
+  if (hors(o.a) > 0.25 || hors(o.b) > 0.25) return null;
+  const [s, t] = [Math.min(le(o.a), le(o.b)), Math.max(le(o.a), le(o.b))];
+  return t < 0.02 || s > segLength(w) - 0.02 ? null : [s, t];
+}
+
+/** Une baie que borde cette boîte : en entier, ou à cheval sur un de ses coins. */
+function surUnCote(o: WallSeg, b: Boite): 'entiere' | 'a cheval' | null {
+  for (const [k, l] of [['x', 'z'], ['z', 'x']] as const) {
+    const [c0, c1, d0, d1] = k === 'x' ? [b.x0, b.x1, b.z0, b.z1] : [b.z0, b.z1, b.x0, b.x1];
+    const [s, t] = [Math.min(o.a[l], o.b[l]), Math.max(o.a[l], o.b[l])];
+    if (![c0, c1].some((c) => Math.abs(o.a[k] - c) < 0.25 && Math.abs(o.b[k] - c) < 0.25)) continue;
+    if (Math.min(t, d1) - Math.max(s, d0) < 0.02) continue;
+    return s > d0 - 0.02 && t < d1 + 0.02 ? 'entiere' : 'a cheval';
+  }
+  return null;
+}
+
+/** Ce qui donne dehors, ou doit y donner : on ne met rien derrière. */
+const veutLeDehors = (o: WallSeg) => o.type === 'window' || o.modele === 'entree';
+
+/**
+ * LA MEILLEURE PLACE CONTRE UN MUR LIBRE, `largeur` × `profondeur` entre axes.
+ * `vers` : ce qu'on a sous les yeux, pour départager.
+ */
+export function placeALaCloison(plan: Plan, largeur: number, profondeur: number, vers: Pt): PlaceDePiece | null {
+  const contours = [...plan.contours.values()];
+  const cloisons = plan.walls.filter((w) => w.type === 'wall');
+  const pts = cloisons.flatMap((w) => [w.a, w.b]);
+  if (pts.length === 0) return null;
+  const tout: Boite = {
+    x0: Math.min(...pts.map((p) => p.x)),
+    x1: Math.max(...pts.map((p) => p.x)),
+    z0: Math.min(...pts.map((p) => p.z)),
+    z1: Math.max(...pts.map((p) => p.z)),
+  };
+  const aire = (b: Boite) => (b.x1 - b.x0) * (b.z1 - b.z0);
+  let mieux: PlaceDePiece | null = null;
+  let laNote = Infinity;
+
+  for (const w of cloisons) {
+    const siennes = plan.rooms.filter((r) => r.wallIds?.includes(w.id) || (!r.wallIds && w.roomId === r.id));
+    if (siennes.length !== 1) continue;
+    const L = segLength(w);
+    if (L < 0.5) continue;
+    const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+    // Un mur de biais : une pièce d'aplomb n'y fait pas cloison.
+    if (Math.min(Math.abs(u.x), Math.abs(u.z)) > BIAIS) continue;
+    const contour = plan.contours.get(siennes[0].id);
+    if (!contour) continue;
+    const m = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
+    const k = pointInPolygon({ x: m.x - u.z * 0.2, z: m.z + u.x * 0.2 }, contour) ? -1 : 1;
+    const n = { x: -u.z * k, z: u.x * k };
+    // Le trait d'un mur relevé est sa face ; celui d'un mur dessiné, son axe.
+    const axe = w.auNu ? 0 : epaisseurDe(w) / 2;
+    const couche = Math.abs(u.x) > 0.5;
+    const [long, creux] = couche ? [largeur, profondeur] : [profondeur, largeur];
+    const baies = plan.openings.flatMap((o) => {
+      const ou = dansLeMur(o, w, u);
+      return ou ? [{ o, s: ou[0], t: ou[1] }] : [];
+    });
+    // D'un coin à l'autre du mur, de part et d'autre de ses baies, et entre les deux.
+    const departs = [0, L - long, (L - long) / 2];
+    for (const { o, s, t } of baies) departs.push(...(veutLeDehors(o) ? [t + 0.1, s - 0.1 - long] : [(s + t - long) / 2]));
+    for (const d of departs) {
+      const partage = Math.min(L, d + long) - Math.max(0, d);
+      if (partage < 0.5) continue;
+      const [p, q] = [
+        { x: w.a.x + u.x * d + n.x * axe, z: w.a.z + u.z * d + n.z * axe },
+        { x: w.a.x + u.x * (d + long) + n.x * (axe + creux), z: w.a.z + u.z * (d + long) + n.z * (axe + creux) },
+      ];
+      const b: Boite = { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), z0: Math.min(p.z, q.z), z1: Math.max(p.z, q.z) };
+      if (!estLibre(b, cloisons, contours)) continue;
+      // Aucune baie murée, sur aucun de ses quatre côtés ; aucune à cheval sur un coin.
+      const touchees = plan.openings.flatMap((o) => {
+        const sur = surUnCote(o, b);
+        return sur === null ? [] : [{ o, sur }];
+      });
+      if (touchees.some(({ o, sur }) => veutLeDehors(o) || sur === 'a cheval')) continue;
+      const porte = touchees[0]?.o;
+      const c = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
+      const apres: Boite = { x0: Math.min(tout.x0, b.x0), x1: Math.max(tout.x1, b.x1), z0: Math.min(tout.z0, b.z0), z1: Math.max(tout.z1, b.z1) };
+      const coins = pts.filter((v) => [b.x0, b.x1].some((x) => Math.abs(x - v.x) < JEU) && [b.z0, b.z1].some((z) => Math.abs(z - v.z) < JEU)).length;
+      const note =
+        (porte ? -4 : 0) +
+        (partage < MUR_POUR_UNE_PORTE && partage < long - 0.01 ? 3 : 0) +
+        (coins > 0 ? -0.5 : 0) +
+        (aire(apres) - aire(tout)) * 0.04 +
+        Math.hypot(c.x - vers.x, c.z - vers.z) * 0.15;
+      if (note >= laNote - 1e-9) continue;
+      laNote = note;
+      mieux = { ...b, mur: w.id, partage, ...(porte ? { porte: porte.id } : {}) };
+    }
+  }
+  return mieux;
+}
+
+/** À CÔTÉ : le plus près possible de ce qu'on regarde, sans rien toucher. */
+export function aCote(plan: Plan, largeur: number, profondeur: number, vers: Pt): Boite {
+  const contours = [...plan.contours.values()];
+  const boite = (x: number, z: number): Boite => ({ x0: x - largeur / 2, x1: x + largeur / 2, z0: z - profondeur / 2, z1: z + profondeur / 2 });
+  const pas = Math.max(0.8, Math.max(largeur, profondeur) * 0.6);
+  for (let anneau = 0; anneau <= 6; anneau++)
+    for (const [ux, uz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const b = boite(vers.x + ux * anneau * pas, vers.z + uz * anneau * pas);
+      if (estLibre(rentree(b, -0.1), plan.walls, contours)) return b;
+    }
+  // Un très grand plateau : à droite de tout, jamais dessus.
+  const droite = Math.max(vers.x, ...plan.walls.flatMap((w) => [w.a.x, w.b.x]));
+  return boite(droite + 0.5 + largeur / 2, vers.z);
+}

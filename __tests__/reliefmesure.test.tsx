@@ -210,6 +210,22 @@ describe('ce que l’app en dit', () => {
     expect(phrasesDesMesures(mesures({ par: 'personne', premiereAncre: undefined }))[0]).toContain('aucune ancre reçue');
   });
 
+  it('le haut des murs : ce qui est posé, ce qui ne l’est pas et pourquoi, sans aucune place', () => {
+    const p = { etale: 0.004, tremble: 0.0014, deTrop: 0, niveau: 0.01, plis: 0.003, avance: 0.28, hauteur: 0.32, vus: 1, dessous: 300, face: 200, plein: 6.4, milieu: 0.5, large: 3.4 };
+    const mur = { longueur: 3.6, cote: 1, place: [1.8, 0, 1, 0] };
+    const b = bilanDesReliefs({
+      surfaces: [],
+      hautsDesMurs: [
+        { ...mur, mur: 'NORD', etat: 'coffre', plafond: 0.32, coffre: { de: 0, a: 3.6, avance: 0.28, bas: 0 }, preuves: p },
+        { ...mur, mur: 'SUD', etat: 'plafond', plafond: 0.3, raison: 'creux', preuves: { ...p, plein: 2.1 } },
+        { ...mur, mur: 'EST', etat: 'pasVu' },
+      ],
+    });
+    expect(phrasesDesMesures(undefined, b)).toEqual(['Haut de 3 murs : 1 coffre · 1 au plafond (non posé : dessous creux) · 1 trop peu vu']);
+    expect(b.murs?.mesures[1]).toEqual({ etat: 'plafond', raison: 'creux', plafond: 300, avance: 280, hauteur: 320, plis: 3, etale: 4, tremble: 1.4, deTrop: 0, niveau: 1, vus: 100, milieu: 50, plein: 21, dessous: 300, face: 200 });
+    expect(JSON.stringify(b)).not.toMatch(/NORD|SUD|place|longueur/);
+  });
+
   it('un scan de dix secondes sans relief dit pourquoi, et les temps qui le prouvent', async () => {
     const m = mesures({ premiereAncre: undefined, ancresMax: 0, fil });
     const lignes = phrasesDesMesures(m);
@@ -248,10 +264,13 @@ describe('ce que l’app en dit', () => {
     );
     expect(phrasesDesMesures(mesures()).join()).not.toMatch(/Retour après|Reprise|Passages réunis/);
     // Dans le diagnostic que la personne envoie ; jamais dans la panne qui part seule.
+    // Une heure finissant par 312 : elle rougissait l'épreuve une fois sur mille.
+    const heure = jest.spyOn(Date, 'now').mockReturnValue(1798808049312);
     usePannes.getState().noterScan({ secondes: 10 }, undefined, { ...mesures(), reprises });
+    heure.mockRestore();
     expect(JSON.stringify(await instantané())).toContain('"saut":312');
     const seul = JSON.stringify(await instantané(true));
-    expect(seul).not.toMatch(/reprises|retours|312/);
+    expect(seul).not.toMatch(/reprises|retours|saut|:312\b/);
     expect(seul).toContain('"ancresMax":24');
   });
 

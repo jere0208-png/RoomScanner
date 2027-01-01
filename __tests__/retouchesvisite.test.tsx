@@ -194,6 +194,8 @@ describe('les pièces de la visite', () => {
     act(() => {
       jest.advanceTimersByTime(50);
     });
+    // Les commandes arrivent avec l'image.
+    act(() => t.root.findAll((n) => n.type === ('RoomScanVisite' as never))[0].props.onPremiereImage());
     const bouton = (nom: string) =>
       t.root.findAll((n) => n.props?.accessibilityLabel === `Aller dans : ${nom}` && typeof n.props?.onPress === 'function')[0];
     const style = (nom: string) => {

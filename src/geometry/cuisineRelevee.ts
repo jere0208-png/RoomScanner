@@ -30,7 +30,7 @@ const RESTE_MIN = 0.15;
 export const CREDENCE = 0.5;
 
 const RANGEMENT = /storage|cabinet/i;
-const SOUS_LE_PLAN = /washer|dryer|dishwasher|oven/i;
+const SOUS_LE_PLAN = /washer|dryer|dishwasher|oven|stove/i;
 const SEULEMENT_EN_CUISINE = /refrigerator|fridge|stove|cooktop|oven|dishwasher/i;
 const SALLE_D_EAU = /toilet|bathtub|shower/i;
 
@@ -70,6 +70,9 @@ function sansLectures<O extends ObjectData>(o: O): O {
   return !o.plateau && !o.hotte && o.facade === undefined ? o : sans(o, 'plateau', 'hotte', 'facade');
 }
 
+/** La couleur du meuble, pour ce qu'on y encastre. */
+const teinteDe = (b: ObjectData) => ({ ...(b.color ? { color: b.color } : {}), ...(b.teinte ? { teinte: b.teinte } : {}), ...(b.couleurs ? { couleurs: b.couleurs } : {}) });
+
 /** Un morceau de la rangée : de `u0` à `u1`, dans le repère du meuble bas. */
 interface Module<O> {
   u0: number;
@@ -89,6 +92,8 @@ function enModule<O extends ObjectData>(b: O, m: Module<O>): O {
   t[14] = r.z + r.uz * milieu;
   const boite = { width: m.u1 - m.u0, depth: b.depth, height: b.height, transform: t };
   if (!m.quoi) return { ...b, ...boite };
+  // Une cuisinière lue jusqu'au sol : aujourd'hui, une plaque au nu du plan, sur son meuble.
+  if (m.appareil && /stove/i.test(m.quoi.category)) return { ...sans(m.quoi, 'color', 'couleurs'), ...teinteDe(b), ...boite, modele: m.u1 - m.u0 > 0.72 ? 'plaque80' : 'plaque' };
   if (!m.appareil) return { ...m.quoi, ...boite };
   return { ...m.quoi, ...boite, attributes: [...(m.quoi.attributes ?? []).filter((x) => !x.startsWith(SOUS_PLAN)), `${SOUS_PLAN}:oui`] };
 }
@@ -151,18 +156,67 @@ function murAuBout(b: ObjectData, r: Repere, signe: 1 | -1, walls: readonly Wall
   });
 }
 
-function rangerUnMeubleBas<O extends ObjectData>(b: O, objets: readonly O[], walls: readonly WallSeg[], pris: Set<O>): O[] | null {
+/** Ce que l'angle prend à ce meuble, à chaque bout (m). */
+interface Coupe {
+  g: number;
+  d: number;
+}
+
+/**
+ * L'ANGLE COMPTÉ DEUX FOIS. Dans une cuisine en L ou en U, RoomPlan mène
+ * parfois les deux meubles jusqu'au mur : ils se traversent, et l'un était
+ * poussé de soixante centimètres dans la cloison. Un seul garde l'angle ; le
+ * plus court des deux s'arrête au nu de l'autre, sauf si un appareil y est.
+ */
+function anglesPartages<O extends ObjectData>(objets: readonly O[], sol: number): Map<O, Coupe> {
+  const out = new Map<O, Coupe>();
+  const bas = objets.filter((o) => estUnMeubleBas(o, sol) && enCuisine(o, objets));
+  /** De combien `a` mord sur un bout de `b`, et lequel. */
+  const mord = (b: O, a: O): { bout: 1 | -1; l: number } | null => {
+    const [r, q] = [repereDe(b), repereDe(a)];
+    if (!memeEndroit(a, b) || Math.abs(r.ux * q.ux + r.uz * q.uz) > 0.17) return null;
+    const { u, v } = dans(r, a);
+    if (commun(v - a.width / 2, v + a.width / 2, -b.depth / 2, b.depth / 2) < b.depth / 2) return null;
+    const bout = u > 0 ? 1 : -1;
+    const l = b.width / 2 - (Math.abs(u) - a.depth / 2);
+    return l > 0.05 && Math.abs(u) + a.depth / 2 > b.width / 2 - 0.12 && b.width - l >= 0.3 ? { bout, l } : null;
+  };
+  const occupe = (b: O, { bout, l }: { bout: 1 | -1; l: number }) =>
+    objets.some((o) => {
+      if (o === b || o.modele || !/washer|dryer|dishwasher|oven|stove|cooktop|sink/i.test(o.category) || !memeEndroit(o, b) || !paralleles(repereDe(o), repereDe(b))) return false;
+      const { u, v } = dans(repereDe(b), o);
+      return Math.abs(v) < b.depth / 2 && u * bout > b.width / 2 - l && u * bout < b.width / 2;
+    });
+  for (let i = 0; i < bas.length; i++) {
+    for (let j = i + 1; j < bas.length; j++) {
+      const paires = (bas[i].width <= bas[j].width ? [[bas[i], bas[j]], [bas[j], bas[i]]] : [[bas[j], bas[i]], [bas[i], bas[j]]]).flatMap(([b, a]) => {
+        const m = mord(b, a);
+        return m ? [{ b, m }] : [];
+      });
+      const choix = paires.find(({ b, m }) => !occupe(b, m)) ?? paires[0];
+      if (!choix) continue;
+      const c = out.get(choix.b) ?? { g: 0, d: 0 };
+      out.set(choix.b, choix.m.bout > 0 ? { ...c, d: Math.max(c.d, choix.m.l) } : { ...c, g: Math.max(c.g, choix.m.l) });
+    }
+  }
+  return out;
+}
+
+function rangerUnMeubleBas<O extends ObjectData>(b: O, objets: readonly O[], walls: readonly WallSeg[], pris: Set<O>, coupe?: Coupe): O[] | null {
   const r = repereDe(b);
   const demi = b.width / 2;
   const cuisine = enCuisine(b, objets);
-  const modules: Module<O>[] = [{ u0: -demi, u1: demi }];
-  let change = false;
+  const modules: Module<O>[] = [{ u0: -demi + (coupe?.g ?? 0), u1: demi - (coupe?.d ?? 0) }];
+  let change = !!coupe;
   const poses: O[] = [];
 
   // L'APPAREIL SOUS LE MÊME PLAN : sa boîte est dans celle du meuble bas, au même rang.
   for (const o of objets) {
     if (pris.has(o) || o.modele || !SOUS_LE_PLAN.test(o.category) || !memeEndroit(o, b)) continue;
-    if (!paralleles(repereDe(o), r) || Math.abs(sommet(o) - sommet(b)) > 0.1 || dessous(o) - dessous(b) > 0.15) continue;
+    // Un four encastré ne touche ni le sol ni le plan : sa boîte est celle de sa façade.
+    const four = /oven/i.test(o.category);
+    if (o.height < (four ? 0.4 : 0.6)) continue;
+    if (!paralleles(repereDe(o), r) || Math.abs(sommet(o) - sommet(b)) > (four ? 0.2 : 0.1) || dessous(o) - dessous(b) > (four ? 0.45 : 0.15)) continue;
     const { u, v } = dans(r, o);
     if (commun(v - o.depth / 2, v + o.depth / 2, -b.depth / 2, b.depth / 2) < Math.min(o.depth, b.depth) / 2) continue;
     const cache = commun(u - o.width / 2, u + o.width / 2, -demi, demi);
@@ -203,8 +257,14 @@ function rangerUnMeubleBas<O extends ObjectData>(b: O, objets: readonly O[], wal
       const voulu = evier ? (large > 0.72 ? large + 0.16 : large > 0.48 ? 0.8 : 0.6) : large > 0.66 ? 0.8 : 0.6;
       const modele = evier ? (large > 0.72 ? 'evierDouble' : 'evier') : large > 0.66 ? 'plaque80' : 'plaque';
       // Le meuble garde sa couleur : c'est la sienne qu'on voit, pas celle de la cuve.
-      const quoi = { ...sans(o, 'color', 'couleurs'), ...(b.color ? { color: b.color } : {}), ...(b.teinte ? { teinte: b.teinte } : {}), ...(b.couleurs ? { couleurs: b.couleurs } : {}), category: evier ? 'sink' : 'stove', modele } as O;
-      if (!tailler(modules, dans(r, o).u, voulu, quoi)) continue;
+      const quoi = { ...sans(o, 'color', 'couleurs'), ...teinteDe(b), category: evier ? 'sink' : 'stove', modele } as O;
+      if (!tailler(modules, dans(r, o).u, voulu, quoi)) {
+        // Une plaque au-dessus d'un four : elle reste où elle est, au nu du plan.
+        if (evier || Math.abs(sommet(o) - sommet(b)) < 0.01) continue;
+        const t = [...o.transform];
+        t[13] = sommet(b) + 0.006 - o.height / 2;
+        poses.push({ ...o, transform: t });
+      }
       pris.add(o);
       change = true;
     }
@@ -293,16 +353,65 @@ function remonter<O extends ObjectData>(o: O, objets: readonly O[], sol: number)
   return { ...o, height: h, transform: t };
 }
 
+/**
+ * LE FOUR DANS SA COLONNE. RoomPlan rend une boîte pour la colonne et une autre,
+ * dedans, pour le four : on ne voyait qu'une armoire. Une seule colonne, son
+ * four à la hauteur où il a été vu. Plus large, elle en garde le reste.
+ */
+function colonnesDeFour<O extends ObjectData>(objets: readonly O[], sol: number, pris: Set<O>, remplace: Map<O, O[]>) {
+  for (const b of objets) {
+    if (b.modele || !RANGEMENT.test(b.category) || dessous(b) - sol > 0.15 || b.height < 1.7 || b.depth < 0.45 || b.depth > 0.8) continue;
+    const r = repereDe(b);
+    const four = objets.find((o) => {
+      if (pris.has(o) || o.modele || !/oven/i.test(o.category) || !memeEndroit(o, b) || o.height > 0.75 || o.height < 0.35 || dessous(o) - sol < 0.3 || sommet(o) > sommet(b)) return false;
+      const { u, v } = dans(r, o);
+      return Math.abs(u) < b.width / 2 && Math.abs(v) < b.depth / 2;
+    });
+    if (!four) continue;
+    const modules: Module<O>[] = [{ u0: -b.width / 2, u1: b.width / 2 }];
+    if (b.width <= 0.78) modules[0].quoi = four;
+    else if (!tailler(modules, dans(r, four).u, 0.6, four)) continue;
+    pris.add(four);
+    const attributes = [`Four:${(dessous(four) - sol).toFixed(2)}`];
+    remplace.set(b, modules.map((m) => (m.quoi ? { ...enModule(b, { ...m, quoi: undefined }), id: four.id, category: 'oven', modele: 'colonneFour', attributes } : enModule(b, m))));
+  }
+}
+
+/** LA HOTTE QU'ON A VUE se dessine : une lame et sa cheminée, à soixante-cinq centimètres de la plaque. Sous un meuble haut, elle est dedans. */
+function hotteVue<O extends ObjectData>(b: O, objets: readonly O[]): O[] {
+  const h = b.hotte;
+  if (!h || !enCuisine(b, objets)) return [];
+  const r = repereDe(b);
+  const hauts = objets.filter((o) => memeEndroit(o, b) && !o.modele && RANGEMENT.test(o.category) && dessous(o) > sommet(b) + 0.2);
+  const cache = hauts.some((o) => {
+    const { u, v } = dans(r, o);
+    return paralleles(repereDe(o), r) && Math.abs(v) < b.depth && commun(u - o.width / 2, u + o.width / 2, h.u0, h.u1) > (h.u1 - h.u0) * 0.4;
+  });
+  if (cache) return [];
+  const base = sommet(b) + 0.65;
+  const haut = Math.max(base + 0.4, ...hauts.map(sommet));
+  const [l, p, u] = [h.u1 - h.u0 > 0.74 ? 0.8 : 0.6, 0.5, (h.u0 + h.u1) / 2];
+  const v = (b.depth - p) / 2;
+  const t = [...b.transform];
+  t[12] = r.x + r.ux * u + r.vx * v;
+  t[13] = (base + haut) / 2;
+  t[14] = r.z + r.uz * u + r.vz * v;
+  return [{ ...sans(sansLectures(b), 'color', 'couleurs', 'teinte', 'confidence', 'attributes'), id: `${b.id}-hotte`, category: 'storage', modele: 'hotte', width: l, depth: p, height: haut - base, transform: t } as O];
+}
+
 /** Tout le relevé, pièce par pièce : les meubles bas découpés en modules, les meubles hauts à leur hauteur. */
 export function rangerLaCuisine<O extends ObjectData>(objets: O[], walls: WallSeg[]): O[] {
   const sol = walls.length > 0 ? solDesMurs(walls) : Math.min(...objets.map(dessous));
   const hauts = objets.map((o) => remonter(o, objets, sol));
   const pris = new Set<O>();
   const remplace = new Map<O, O[]>();
+  colonnesDeFour(hauts, sol, pris, remplace);
+  const angles = anglesPartages(hauts, sol);
   for (const b of hauts) {
     if (!estUnMeubleBas(b, sol)) continue;
-    const suite = rangerUnMeubleBas(b, hauts, walls, pris);
-    if (suite) remplace.set(b, suite);
+    const suite = rangerUnMeubleBas(b, hauts, walls, pris, angles.get(b));
+    const hotte = hotteVue(b, hauts);
+    if (suite || hotte.length > 0) remplace.set(b, [...(suite ?? [b]), ...hotte]);
   }
   const out = hauts.filter((o) => !pris.has(o)).flatMap((o) => remplace.get(o) ?? [o]).map(sansLectures);
   return out.length === objets.length && out.every((o, k) => o === objets[k]) ? objets : out;

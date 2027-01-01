@@ -77,6 +77,8 @@ describe('la hotte', () => {
       'une porte ouverte': [[1.4, 1.44, 1.7, 2.3, 0.6], HAUT, PLAN],
       'une colonne': [[1.4, 2, 0, 2.1, 0.6], HAUT, PLAN],
       'une étagère de bout en bout': [[0, 2.4, 1.6, 1.7, 0.5], PLAN],
+      'une étagère profonde et courte, le mur nu au-dessus': [[1.4, 2.1, 1.63, 1.68, 0.47], PLAN],
+      'une grande suspension devant le mur': [[1.4, 1.9, 1.6, 1.78, 0.5], PLAN],
       'un four posé sur le plan': [[1.4, 2, 1.63, 1.75, 0.5], [1.4, 2, 0.92, 1.4, 0.4], HAUT, PLAN],
     };
     for (const [nom, pans] of Object.entries(cas)) expect([nom, lue(pans)[0].hotte]).toEqual([nom, undefined]);

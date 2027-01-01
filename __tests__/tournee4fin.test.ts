@@ -51,9 +51,9 @@ describe('l’historique', () => {
     st().reset();
     st().commencerAuClavier();
     const a = st().addRoomLibre(4, 3, 'A', { auNu: true })!;
-    const b = st().addRoomLibre(3, 3, 'B', { auNu: true })!;
+    const b = st().addRoomRect({ x: 20, z: 0 }, { x: 23, z: 3 }, 'B')!;
     expect(st().rooms).toHaveLength(2);
-    // Pas mitoyennes (B se pose à côté du plan) : la fusion est refusée.
+    // Pas mitoyennes (B est au large) : la fusion est refusée.
     st().mergeRooms(a, b);
     expect(st().rooms).toHaveLength(2);
     // Le premier « Annuler » défait bien le dernier VRAI geste.

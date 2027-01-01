@@ -14,21 +14,23 @@
 import React, { useEffect, useState } from 'react';
 import { Image, PixelRatio, StyleSheet, View } from 'react-native';
 import type { ObjectData } from 'react-native-room-scan';
+import { modeleVu } from '../geometry/furniture';
 import { vignetteDuMeuble, vignetteEnCache, type MeubleAVoir } from '../geometry/vignette3d';
 import { estSombre, useTheme } from '../theme';
 import { apresLaPremiereImage } from '../ui/fileVignettes';
 
 /** Ce que la vignette sait d'un meuble posé : son modèle, ses cotes, sa teinte. */
 export function meubleAVoir(
-  o: Pick<ObjectData, 'category' | 'modele' | 'width' | 'depth' | 'height' | 'teinte'>,
+  o: Pick<ObjectData, 'category' | 'modele' | 'devine' | 'width' | 'depth' | 'height' | 'teinte' | 'accord' | 'attributes'>,
 ): MeubleAVoir {
   return {
-    key: o.modele || o.category,
+    key: modeleVu(o) ?? o.category,
     category: o.category,
     w: o.width,
     d: o.depth,
     h: o.height,
-    ...(o.teinte ? { teinte: o.teinte } : {}),
+    ...(o.teinte ? { teinte: o.teinte } : o.accord ?? {}),
+    ...(o.attributes?.length ? { attributs: o.attributes } : {}),
   };
 }
 
@@ -39,7 +41,7 @@ export function VignetteMeuble({
   devant = false,
   testID,
 }: {
-  objet: Pick<ObjectData, 'id' | 'category' | 'modele' | 'width' | 'depth' | 'height' | 'teinte'>;
+  objet: Pick<ObjectData, 'id' | 'category' | 'modele' | 'devine' | 'width' | 'depth' | 'height' | 'teinte' | 'accord' | 'attributes'>;
   /** Taille à l'écran, en points. */
   largeur: number;
   hauteur: number;
@@ -54,7 +56,7 @@ export function VignetteMeuble({
   const sombre = estSombre(useTheme());
   const m: MeubleAVoir = { ...meubleAVoir(objet), ...(sombre ? { sombre } : {}) };
   const [uri, setUri] = useState<string | null>(() => vignetteEnCache(m, lw, lh));
-  const cle = `${m.key}|${m.category}|${m.w}|${m.d}|${m.h}|${m.teinte ?? ''}|${sombre}|${lw}|${lh}`;
+  const cle = `${m.key}|${m.category}|${m.w}|${m.d}|${m.h}|${m.teinte ?? ''}|${m.accent ?? ''}|${m.second ?? ''}|${m.bois ?? ''}|${m.attributs?.join(',') ?? ''}|${sombre}|${lw}|${lh}`;
   useEffect(() => {
     const deja = vignetteEnCache(m, lw, lh);
     if (deja) {

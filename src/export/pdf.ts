@@ -6,6 +6,8 @@
  * de vues 3D avec les mesures portées sur les murs.
  * PDF 1.4 non compressé, A4, polices Helvetica (WinAnsi).
  */
+import { piecesAPlacer } from '../geometry/accroche';
+import { mentionProvisoire } from '../ui/pieceACote';
 import { estUnCaisson } from '../geometry/caisson';
 import { zlibSync } from 'fflate';
 import { largeurWinAnsi } from './metriques';
@@ -161,7 +163,7 @@ import {
   type P3,
   type ScenePalette,
 } from '../geometry/scene3d';
-import { meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme } from '../geometry/furniture';
+import { meridienneDe, modeleVu, nomDuMeuble, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { ecarterLesGaines, type PoseGaine } from '../geometry/routing';
 import { matieresDesSols } from '../ui/maquette';
 import { accentsDesPieces, peinturesDesPieces, solsDesPieces } from '../ui/habillage';
@@ -2698,6 +2700,8 @@ function planPage(
   const ensemble = !!coupe && !zone;
   /** Le plan coté, entier ou coupé — ni les gaines, ni les travaux. */
   const planCote = !extra || (!!coupe && !extra.overlay);
+  /** Une pièce attend sa place à côté du plan : la feuille le dit, et tait les cotes totales. */
+  const provisoire = planCote ? mentionProvisoire(piecesAPlacer(ctx.rooms ?? []).length) : null;
   const {
     name,
     filename,
@@ -3209,7 +3213,7 @@ function planPage(
     let manque = manqueEnBas();
     // Sous le sous-titre ; dix points de plus quand il passe sur deux lignes.
     const sousTitreLong = !!extra?.sub || (ctx.ceiling?.length ?? 0) > 0 || wallNumbers(ctx).size > 0;
-    const libreEnHaut = box.y + box.h + (sousTitreLong ? 34 : 44) - (milieuBoite + demiHauteur + pendDeCote);
+    const libreEnHaut = box.y + box.h + (sousTitreLong ? 34 : 44) - (provisoire ? 10 : 0) - (milieuBoite + demiHauteur + pendDeCote);
     // Six points d'écart et huit de descente possible : au-delà, ça se touche.
     if (showDims && manque > 0 && manque - libreEnHaut > 8 + 6) {
       const etalee = etalerLaLegende(colonnesLegende, FRAME.w - 32, largeurLegende);
@@ -3307,7 +3311,7 @@ function planPage(
     // réserve sa place comme les autres, aucun chiffre ne s'écrit dessous.
     if (avecLegende) posees.push({ x: FRAME.x + 16, y: legendeY, w: legendeW, h: legendeH });
     if (surLeSousTitre) {
-      const lignes = sousTitreLong ? 2 : 1;
+      const lignes = (sousTitreLong ? 2 : 1) + (provisoire ? 1 : 0);
       posees.push({ x: TITRE_X, y: TITRE_Y - 6 - lignes * 10, w: FRAME.w - 48, h: lignes * 10 });
     }
     /**
@@ -3401,7 +3405,7 @@ function planPage(
         [hw, hd],
         [-hw, hd],
       ].map(([lx, lz]) => loc(lx, lz));
-      const symbole = symboleDuMeuble(o.category, o.width, o.depth, meridienneDe(ob), ob.modele);
+      const symbole = symboleDuMeuble(o.category, o.width, o.depth, meridienneDe(ob), modeleVu(ob));
       const traits = symbole.traits.map((line) => line.map((q) => loc(q.x, q.y)));
       return { o, loc, contour, traits, corps: symbole.corps, pleins: symbole.traits.map(traceFerme) };
     });
@@ -4958,7 +4962,7 @@ function planPage(
         des façades, en bas et à gauche ; en haut ou à droite si la place y
         manque. Sans place, elles se taisent : elles s'additionnent.
       */
-      if (parts.length > 1 && planCote && !zone) {
+      if (parts.length > 1 && planCote && !zone && !provisoire) {
         const RANG_TOTAL = 45;
         const bord = poche.contours.flat().map(R);
         const [u0, u1] = [Math.min(...bord.map((q) => q.x)), Math.max(...bord.map((q) => q.x))];
@@ -6034,7 +6038,7 @@ function planPage(
     // Un « · » ne commence ni ne finit une ligne : il sépare deux mentions.
     return out.map((l) => l.split(LIE).join(' ').replace(/^\u00b7 /, '').replace(/ \u00b7$/, ''));
   };
-  enLignes(sous, dispoTete).forEach((ligne, i) => {
+  [...enLignes(sous, dispoTete), ...(provisoire ? [provisoire] : [])].forEach((ligne, i) => {
     d.text(ligne, TITRE_X, TITRE_Y - 14 - i * 10, 8, GREY, { align: 'left' });
   });
 

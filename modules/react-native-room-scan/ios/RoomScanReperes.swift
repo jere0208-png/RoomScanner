@@ -54,6 +54,8 @@ enum Reperes {
     var abords: [String: [String: Any]] = [:]
     /// Ce qui se tient devant chaque mur : de quoi y lire un retour de placo.
     var devants: [String: [String: Any]] = [:]
+    /// Le dessus des murs arrêtés trop bas, par identifiant de mur.
+    var dessusDesMurs: [String: [String: Any]] = [:]
     /// La carte du plafond, dans le repère de la session (voir `RoomScanMaillage.volume`).
     var volume: [String: Any]?
   }
@@ -320,6 +322,14 @@ enum Reperes {
     for m in bons.flatMap({ $0.murs }) where lecture.devants[m.id] == nil {
       if let d = memoire.devant(m.boite, baies: toutes, meubles: meubles, trajet: trajet) { lecture.devants[m.id] = d }
     }
+    // Les murs arrêtés trop bas d'abord ; puis les autres, si quelque chose pend devant leur haut.
+    let murs = bons.flatMap { $0.murs }
+    let tropBas = MemoireDeProfondeur.arretesTropBas(murs)
+    let connus = Set(tropBas.map { $0.id })
+    for m in tropBas + murs.filter({ !connus.contains($0.id) }) where lecture.dessusDesMurs[m.id] == nil {
+      guard lecture.dessusDesMurs.count < MemoireDeProfondeur.MURS_RELUS else { break }
+      if let d = memoire.auDessus(m.boite, tropBas: connus.contains(m.id), trajet: trajet) { lecture.dessusDesMurs[m.id] = d }
+    }
     lecture.volume = bons.isEmpty ? nil : volume
     return (lecture, bons, siens.count - bons.count, Int(((parts.min() ?? 0) * 100).rounded()))
   }
@@ -332,6 +342,8 @@ enum Reperes {
     var abords: [String: [String: Any]] = [:]
     /// Le devant de chaque mur, et où ce mur est au plan (absent si on ne le sait pas).
     var devants: [[String: Any]] = []
+    /// De même, au-dessus des murs arrêtés trop bas.
+    var dessusDesMurs: [[String: Any]] = []
     var volume: [String: Any]?
     var poses: [Int: Pose] = [:]
     /// Les passages dont on ne sait pas où ils sont posés : rien n'en est lu au plan.
@@ -349,14 +361,18 @@ enum Reperes {
     var lus = Set<String>()
     for (p, q) in zip(passages, poses) {
       for m in p.murs {
-        guard let d = lectures[p.repere]?.devants[m.id], lus.insert("\(p.repere) \(m.id)").inserted else { continue }
-        var ici = d
-        ici["id"] = m.id
-        if let q = q, let a = m.axe {
-          let (c, u) = (q.placer(m.centre), q.tourner(a))
-          ici["place"] = [c.x, c.z, u.x, u.y].map { Double($0) }
+        guard let lecture = lectures[p.repere], lus.insert("\(p.repere) \(m.id)").inserted else { continue }
+        func situer(_ d: [String: Any]) -> [String: Any] {
+          var ici = d
+          ici["id"] = m.id
+          if let q = q, let a = m.axe {
+            let (c, u) = (q.placer(m.centre), q.tourner(a))
+            ici["place"] = [c.x, c.z, u.x, u.y].map { Double($0) }
+          }
+          return ici
         }
-        out.devants.append(ici)
+        if let d = lecture.devants[m.id] { out.devants.append(situer(d)) }
+        if let d = lecture.dessusDesMurs[m.id] { out.dessusDesMurs.append(situer(d)) }
       }
     }
     let connues = Set(passages.flatMap { $0.baies.map { $0.id } })
@@ -587,6 +603,58 @@ enum Reperes {
       if total > choisis.metres { choisis = (gardes.sorted(), total) }
     }
     return choisis.rangs
+  }
+
+  /// Ce qu'on peut dire, sans se tromper, des passages écartés.
+  enum Absence: String { case piece, peutEtre, partie }
+
+  /**
+   QUE MANQUE-T-IL AU PLAN ? Un passage écarté est parfois la pièce suivante,
+   parfois un bout de celle-ci, parfois la même pièce vue une seconde fois : rien
+   ne manque alors. « Une pièce » se dit d'un tour de murs fermé qu'aucune
+   pièce gardée ne rappelle ; s'il en rappelle une, « peut-être ». `rates` :
+   passages que l'iPhone n'a pas su assembler, et dont on ne sait rien.
+   */
+  static func absence(_ ecartes: [Releve], _ gardes: [Releve], rates: Int) -> Absence {
+    let plan = gardes.flatMap { $0.murs }
+    guard rates == 0, !ecartes.isEmpty, ferme(plan) else { return .partie }
+    if ecartes.contains(where: { rappelle($0.murs, plan) }) { return .peutEtre }
+    return ecartes.count == 1 && ferme(ecartes[0].murs) ? .piece : .partie
+  }
+
+  /// Un tour complet : chaque bout de mur en touche un autre.
+  private static func ferme(_ murs: [Surface]) -> Bool {
+    let m = murs.filter { $0.axe != nil }
+    return m.count >= 3 && m.indices.allSatisfy { i in
+      [Float(-0.5), 0.5].allSatisfy { k in
+        let p = SIMD2<Float>(m[i].centre.x, m[i].centre.z) + m[i].axe! * (m[i].largeur * k)
+        return m.indices.contains { j in
+          guard j != i, let v = m[j].axe else { return false }
+          let d = p - SIMD2<Float>(m[j].centre.x, m[j].centre.z)
+          let u = max(-m[j].largeur / 2, min(m[j].largeur / 2, (d * v).sum()))
+          let r = d - v * u
+          return (r * r).sum().squareRoot() < 0.3
+        }
+      }
+    }
+  }
+
+  /**
+   Ces murs ont-ils les longueurs d'une pièce du plan ? On ne sait plus où il
+   étaient : seules les longueurs se comparent, à un mur ou à l'écart entre deux
+   murs parallèles, car une façade longe souvent plusieurs pièces.
+   */
+  private static func rappelle(_ murs: [Surface], _ plan: [Surface]) -> Bool {
+    var longueurs = plan.map { $0.largeur }
+    for i in plan.indices {
+      for j in plan.indices where j > i {
+        guard let u = plan[i].axe, let v = plan[j].axe, abs(u.x * v.x + u.y * v.y) > 0.995 else { continue }
+        longueurs.append(abs((plan[j].centre.x - plan[i].centre.x) * u.y - (plan[j].centre.z - plan[i].centre.z) * u.x))
+      }
+    }
+    let tout = murs.reduce(Float(0)) { $0 + $1.largeur }
+    let connus = murs.filter { m in longueurs.contains { abs($0 - m.largeur) < 0.12 } }.reduce(Float(0)) { $0 + $1.largeur }
+    return connus >= 0.4 * tout
   }
 
   // MARK: - Quand l'iPhone les a réunis, après une interruption

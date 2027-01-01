@@ -1223,15 +1223,17 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       await MainActor.run {
         guard let self = self else { return }
         guard self.generationReleve == generation else { return }
-        self.releves = reunies
         self.reunion = seuls
         // Ce que ce relevé-ci apporte : les passages déjà au plan ne manquent pas.
         let nouveaux: [PieceRelevee] = Array(reunies.dropFirst(livres))
         let vide = self.pieceVide.map { PieceRelevee(piece: $0, repere: self.repereEnCours) }
         let gardes: [PieceRelevee] = Self.seSuperposent(nouveaux)
+        // Un passage annoncé manquant s'oublie : la pièce rescannée se réunissait à lui, et l'iPhone ratait encore.
+        self.releves = Array(reunies.prefix(livres)) + gardes
         if let premier = Self.laPlusComplete(gardes) ?? vide {
           self.livrerLesPassages(
-            gardes.isEmpty ? [premier] : gardes, modele: premier, perdus: manques + nouveaux.count - gardes.count)
+            gardes.isEmpty ? [premier] : gardes, modele: premier, perdus: manques + nouveaux.count - gardes.count,
+            manque: Self.manque(nouveaux, gardes, rates: manques))
           return
         }
         self.livraisonEnCours = false
@@ -1268,6 +1270,14 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     return Reperes.ensemble(pieces.map { releve($0.piece, repere: $0.repere, trait: $0.trait) }).map { pieces[$0] }
   }
 
+  /// Ce que la page de fin peut dire de ce qu'on a écarté (voir `Reperes.absence`).
+  private static func manque(_ tous: [PieceRelevee], _ gardes: [PieceRelevee], rates: Int) -> String {
+    guard #available(iOS 17.0, *) else { return Reperes.Absence.partie.rawValue }
+    let garde = Set(gardes.map { $0.piece.identifier })
+    func lus(_ p: [PieceRelevee]) -> [Reperes.Releve] { p.map { releve($0.piece, repere: $0.repere, trait: $0.trait) } }
+    return Reperes.absence(lus(tous.filter { !garde.contains($0.piece.identifier) }), lus(gardes), rates: rates).rawValue
+  }
+
   @available(iOS 17.0, *)
   private static func releve(_ piece: CapturedRoom, repere: Int, trait: Int) -> Reperes.Releve {
     func surface(_ s: CapturedRoom.Surface) -> Reperes.Surface {
@@ -1291,7 +1301,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    `passages` reste à un : rien n'a été réuni au plan déjà là, le JavaScript
    doit poser ceci à côté.
    */
-  private func livrerLesPassages(_ releves: [PieceRelevee], modele: PieceRelevee, perdus: Int) {
+  private func livrerLesPassages(_ releves: [PieceRelevee], modele: PieceRelevee, perdus: Int, manque: String) {
     let salles: [CapturedRoom] = releves.map { $0.piece }
     livrer(
       walls: salles.flatMap { $0.walls },
@@ -1303,6 +1313,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       sols: salles.flatMap { Self.solsDe($0) },
       passages: 1,
       perdus: perdus,
+      manque: manque,
       reunis: releves,
       exporter: { url in try modele.piece.export(to: url, exportOptions: .parametric) },
     )
@@ -1418,6 +1429,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     sols: [[String: Any]] = [],
     passages: Int,
     perdus: Int,
+    manque: String = Reperes.Absence.partie.rawValue,
     reunis: [PieceRelevee],
     exporter: @escaping (URL) throws -> Void,
   ) {
@@ -1448,6 +1460,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         "passages": passages,
         // Et combien l'iPhone n'a pas su reprendre : à dire, jamais à taire.
         "passagesPerdus": perdus,
+        // Une pièce, peut-être une pièce, ou une partie : ce qu'on peut en dire sans se tromper.
+        "manque": manque,
         /*
           CE QUE ROOMPLAN DIT DE CHAQUE PIÈCE (iOS 17) — cuisine, salle de
           bains, chambre, séjour, salle à manger —, avec un point dedans. Le
@@ -1585,6 +1599,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       // De quoi trancher « regardé, rien » : lu par le JavaScript, puis jeté.
       if !livraison.abords.isEmpty { sortie["abords"] = livraison.abords }
       if !livraison.devants.isEmpty { sortie["devants"] = livraison.devants }
+      if !livraison.dessusDesMurs.isEmpty { sortie["dessusDesMurs"] = livraison.dessusDesMurs }
       /*
         L'ENCADREMENT RÉEL DES BAIES : où le mur plein reprend, de chaque côté
         et sous l'appui (voir `profilsDesTableaux`).

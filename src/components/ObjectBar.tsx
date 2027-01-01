@@ -14,13 +14,14 @@ import { DEBORD_COTE, DEBORD_DOIGT } from '../ui/bandeau';
 import { StyleSheet, View } from 'react-native';
 import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
+import { ICONE_PINCEAU, ICONE_PLACER } from '../ui/iconesOuvertures';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
 import { frCategory } from '../geometry/furniture';
 import { catalogItem } from '../geometry/catalogue';
 import type { PromptData } from './Sheet';
 import type { VerdictDePassage } from '../geometry/passage';
-import { PLAFOND_BARRE, type Palette } from '../theme';
+import { PLAFOND_BARRE, seConfond, type Palette } from '../theme';
 
 import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from '../geometry/alignement';
@@ -456,11 +457,17 @@ export function ObjectBar({
             accessibilityRole="button"
             accessibilityLabel="Couleur du meuble"
             hitSlop={10}
-            style={[local.teinte, { backgroundColor: teinte ?? palette.surface, borderColor: palette.lineStrong }]}
+            /* Un contour se lisait « choisi » ou « éteint » : il ne reste qu'aux
+               couleurs qui se perdraient sur la fiche. */
+            style={[
+              local.teinte,
+              { backgroundColor: teinte ?? palette.blueSoft },
+              !!teinte && seConfond(teinte, palette.surface) && { borderWidth: 1.5, borderColor: palette.lineStrong },
+            ]}
             onPress={onTeinte}>
             {!teinte && (
-              <Svg width={26} height={26} viewBox="0 0 22 22">
-                <Path d="M2 20 L20 2 M-2 12 L12 -2 M8 24 L24 8" stroke={palette.inkFaint} strokeWidth={1.4} />
+              <Svg width={17} height={17} viewBox="0 0 24 24">
+                <Path d={ICONE_PINCEAU} fill={palette.bleuTexte} fillRule="evenodd" />
               </Svg>
             )}
           </Presse>
@@ -474,17 +481,17 @@ export function ObjectBar({
           pas ici : sur un petit iPhone, la carte cachait le meuble qu'on règle. */}
       <View style={[styles.bandeauGestes, local.gestes]}>
         {onPlacer && !verrou &&
-          geste('Placer au centimètre', 'Placer', SOLAIRES.metre, palette.blue, onPlacer)}
+          geste('Placer au centimètre', 'Placer', ICONE_PLACER, palette.bleuTexte, onPlacer)}
         {onRemplacer &&
-          geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.blue, onRemplacer)}
+          geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.bleuTexte, onRemplacer)}
         {onRecoller && !verrou &&
-          geste('Contre un autre mur', 'Recoller', SOLAIRES.murs, palette.blue, onRecoller)}
+          geste('Contre un autre mur', 'Recoller', SOLAIRES.murs, palette.bleuTexte, onRecoller)}
         {onMeridienne &&
           geste(
             onMeridienne.cote === 'droite' ? 'Méridienne à gauche' : 'Méridienne à droite',
             onMeridienne.cote === 'droite' ? 'À gauche' : 'À droite',
             onMeridienne.cote === 'droite' ? SOLAIRES.flecheGauche : SOLAIRES.flecheDroite,
-            palette.blue,
+            palette.bleuTexte,
             onMeridienne.basculer,
           )}
         {onVerrou &&
@@ -492,7 +499,7 @@ export function ObjectBar({
             verrou ? 'Déverrouiller le meuble' : 'Verrouiller le meuble',
             verrou ? 'Libérer' : 'Verrouiller',
             verrou ? SOLAIRES.cadenas : SOLAIRES.cadenasOuvert,
-            verrou ? palette.amber : palette.blue,
+            verrou ? palette.amber : palette.bleuTexte,
             () => onVerrou(!verrou),
           )}
       </View>
@@ -529,7 +536,7 @@ export function ObjectBar({
               style={[local.puce, { backgroundColor: `${palette.blue}1F` }]}
               onPress={onMemeLargeur.faire}>
               <Svg width={14} height={14} viewBox="0 0 24 24">
-                <Path d="M4 2v20M20 2v20M7 5h10v5H7zM7 14h10v5H7z" stroke={palette.blue} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+                <Path d="M4 2v20M20 2v20M7 5h10v5H7zM7 14h10v5H7z" stroke={palette.bleuTexte} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
               </Svg>
               <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 {onMemeLargeur.mot}
@@ -544,7 +551,7 @@ export function ObjectBar({
               style={[local.puce, { backgroundColor: `${palette.blue}1F` }]}
               onPress={onCaler}>
               <Svg width={14} height={14} viewBox="0 0 24 24">
-                <Path d={SOLAIRES.centrer} fill={palette.blue} fillRule="evenodd" />
+                <Path d={SOLAIRES.centrer} fill={palette.bleuTexte} fillRule="evenodd" />
               </Svg>
               <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 Caler dans sa niche
@@ -674,7 +681,6 @@ const local = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    borderWidth: 1.5,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

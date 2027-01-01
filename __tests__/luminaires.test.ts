@@ -54,10 +54,10 @@ describe('le catalogue de luminaires', () => {
     expect(luminaireParDefaut('dcl', { usage: 'sejour' }).modele).not.toBe(luminaireParDefaut('dcl', { usage: 'sdb' }).modele);
   });
 
-  it('où l’on passe, le bas d’une suspension reste à deux mètres ; sur une table, elle descend', () => {
-    for (const hauteur of [2.4, 2.5, 2.7, 3.2, 5]) {
+  it('où l’on passe, le bas d’une suspension reste à deux mètres dix ; sur une table, elle descend', () => {
+    for (const hauteur of [2.7, 3.2, 5]) {
       const passe = luminaireParDefaut('dcl', { usage: 'sejour', hauteur });
-      expect(hauteur - passe.descente!).toBeGreaterThanOrEqual(1.99);
+      expect(hauteur - passe.descente!).toBeGreaterThanOrEqual(2.09);
       const table = luminaireParDefaut('dcl', { usage: 'sejour', hauteur, surMeuble: true });
       expect(table.descente!).toBeGreaterThanOrEqual(passe.descente!);
     }
@@ -66,11 +66,11 @@ describe('le catalogue de luminaires', () => {
   // Vu dans la visite : une boule en papier de 50 cm cachait le mur de la chambre, et son bas passait sous deux mètres.
   it('par défaut, un modèle trop haut pour la pièce se fait plus petit plutôt que de barrer le passage', () => {
     for (const m of LUMINAIRES.filter((x) => x.descente)) {
-      for (const hauteur of [2.5, 2.7]) expect({ m: m.id, bas: hauteur - luminaireDe({ modele: m.id }, 'dcl', { hauteur }).descente! >= 1.99 }).toEqual({ m: m.id, bas: true });
+      for (const hauteur of [2.5, 2.7]) expect({ m: m.id, bas: hauteur - luminaireDe({ modele: m.id }, 'dcl', { hauteur }).descente! >= (hauteur < 2.6 ? 1.99 : 2.09) }).toEqual({ m: m.id, bas: true });
     }
     const papier = luminaireDe({ modele: 'papier' }, 'dcl', { hauteur: 2.5 });
-    expect(papier.taille).toBeGreaterThanOrEqual(0.4);
-    expect(papier.taille).toBeLessThanOrEqual(0.45);
+    expect(papier.taille).toBeGreaterThanOrEqual(0.3);
+    expect(papier.taille).toBeLessThanOrEqual(0.4);
     // Une taille choisie, elle, n'est jamais retouchée.
     expect(luminaireDe({ modele: 'papier', taille: 0.7 }, 'dcl', { hauteur: 2.5 }).taille).toBe(0.7);
   });

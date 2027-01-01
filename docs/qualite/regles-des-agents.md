@@ -27,3 +27,30 @@ Dans cet ordre, sans en sauter un : **pourquoi pas vu** (dans notre façon de re
 
 ## Ce que tu rends
 Du plus gênant au moins gênant : **titre** ; gravité (bloquant / gênant / finition) ; étapes ; preuve ; cause ; correctif le plus petit qui règle la cause. Puis ce que tu as essayé et qui marche, et ce que tu n'as pas essayé. En français simple, sans remplissage. Un superviseur commence par son verdict : **ACCEPTÉ** ou **REFUSÉ**.
+
+## Économie (demande du patron, 01/01/2027 : « réduire ça sans compromettre aucunement le travail »)
+
+Mesuré sur une heure et demie : neuf dixièmes de la dépense viennent de la mémoire des agents, relue à chaque commande et réécrite à chaque réveil. Le texte écrit en est un dixième, les images très peu.
+
+1. **Un agent, un chantier.** Fini et poussé, il écrit sa suite au carnet en dix lignes et s'arrête. La suite va à un agent neuf, qui lit le carnet, pas à l'ancien qu'on réveille.
+2. **Grouper.** Plusieurs lectures ou contrôles en une commande ; jamais un fichier entier quand trente lignes suffisent ; sorties filtrées.
+3. **Ne pas attendre en regardant.** Une suite chez GitHub se surveille par un seul script qui rend la main à la fin.
+4. **Images.** Une planche réunie et réduite plutôt que dix captures ; les grandes seulement pour juger un détail. Aucune vérification visuelle n'est supprimée.
+5. **Messages.** Un seul, quand c'est prêt ou bloqué. Pas d'étape intermédiaire.
+6. **Votes** réunis par lots, votants neufs, une planche par question.
+
+Ce qui ne se réduit pas : la suite complète, l'essai qui rougit d'abord, les contre-expertises, le regard sur les vraies images, le jugement des cinq superviseurs.
+
+## Tous les cas possibles (demande du patron, 01/01/2027)
+
+« La prochaine fois qu'un agent ajoute une fonctionnalité ou travaille sur une existante, ils doivent vérifier dans tous les cas possibles que tout est bien faisable et fonctionnel. »
+
+Ce qui l'a provoqué : un WC ajouté au plan d'exemple, sans porte ; une porte à galandage posée à la main, trop étroite ; sa largeur impossible à changer, sans un mot de l'app. Chaque morceau avait ses épreuves ; personne n'avait fait le parcours entier.
+
+Avant de dire « prêt », pour toute fonction ajoutée ou touchée :
+
+1. **La vie entière de l'objet** : le poser, le voir (2D, 3D, visite), changer chaque réglage offert, dans les deux sens, le déplacer, le dupliquer, le remplacer, l'annuler, le retirer, fermer l'app et rouvrir le plan.
+2. **Croisée avec tout le catalogue et tous les endroits** : chaque modèle, sur un mur long, court, découpé par une voisine, mitoyen, scanné, dessiné, au coin, à l'étage ; sur un plan vierge, l'exemple, un logement tout prêt et un plan scanné. Une épreuve fait le tableau, elle ne prend pas un cas au hasard.
+3. **Un réglage proposé agit, ou dit pourquoi il ne peut pas.** Jamais un bouton sans effet, jamais l'effet contraire, jamais une valeur rabotée en silence.
+4. **Par les vrais boutons**, au banc, du premier appui au résultat vu ; appeler la fonction du magasin ne suffit pas.
+5. **Le rapport donne le tableau** : cas essayés, cas réussis, cas impossibles et ce que la personne y lit. Un rapport sans tableau est renvoyé.

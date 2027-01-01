@@ -20,6 +20,7 @@
  * boutons ont la taille d'un doigt, et la rangée passe à la ligne plutôt que
  * de serrer.
  */
+import { ICONE_PINCEAU } from '../ui/iconesOuvertures';
 import { usePlanEnVol, type PlanEnVol } from '../store/planEnVol';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -37,7 +38,6 @@ import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { CroixFermer } from './CroixFermer';
 import { PLAFOND_BARRE, useTheme, estSombre, SURFACE_BOUTON_SOMBRE } from '../theme';
 import { ECART, FONDU, RESERVE, pagesDeGestes } from '../ui/pagesDeGestes';
-import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
 import { reduireLesAnimations } from '../ui/useReduceMotion';
@@ -48,11 +48,6 @@ export interface StripAction {
   onPress: () => void;
   /** Rond pâle (`true`) ou plein (`false`) : plein veut dire « en marche ». */
   ghost?: boolean;
-  /**
-   * Le crayon devant le mot : il dit « ça s'édite » là où le mot seul ne
-   * suffit pas — « Mesures » sans lui se lirait comme une simple lecture.
-   */
-  crayon?: boolean;
   /**
    * Une silhouette Solar à la place (ou à côté) du mot. Avec `sansMot`,
    * l'icône parle seule et le mot vit dans l'étiquette d'accessibilité.
@@ -83,19 +78,6 @@ export interface StripAction {
    * le bouton qu'on ne touche pas par erreur.
    */
   danger?: boolean;
-}
-
-/**
- * Le crayon, la silhouette « Solar Bold » du jeu commun (solaires.ts).
- * Un caractère « ✏️ » serait un emoji couleur qui ignore la teinte du
- * bouton : la leçon du soleil du thème.
- */
-function Crayon({ teinte }: { teinte: string }) {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24">
-      <Path d={SOLAIRES.crayon} fill={teinte} fillRule="evenodd" />
-    </Svg>
-  );
 }
 
 /**
@@ -347,7 +329,7 @@ export function RangeeDActions({
         <Svg width={14} height={14} viewBox="0 0 24 24">
           <Path
             d={cote === 'droite' ? 'M9 5 l7 7 l-7 7' : 'M15 5 l-7 7 l7 7'}
-            stroke={c.blue}
+            stroke={c.bleuTexte}
             strokeWidth={2.6}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -467,6 +449,7 @@ export function StripBar({
   actions,
   icone,
   dessin,
+  onDecorer,
   onFermer,
   onHauteur,
   styles,
@@ -500,6 +483,8 @@ export function StripBar({
   icone?: string;
   /** À la place de `icone`, quand la silhouette se calcule (voir `IconeDuMeuble`). */
   dessin?: React.ReactNode;
+  /** Le pinceau, à côté de la croix : là où « Mesures » l'a déjà. Dans la rangée, il poussait « Retirer » hors de l'écran. */
+  onDecorer?: () => void;
   /** La croix : désélectionne. */
   onFermer?: () => void;
   onHauteur?: (h: number) => void;
@@ -540,6 +525,13 @@ export function StripBar({
             </Text>
           ) : null}
         </View>
+        {onDecorer && (
+          <Presse accessibilityRole="button" accessibilityLabel="Décorer le meuble" hitSlop={6} style={[styles.bandeauBtnGhost, styles.bandeauBtnIcone]} onPress={onDecorer}>
+            <Svg width={18} height={18} viewBox="0 0 24 24">
+              <Path d={ICONE_PINCEAU} fill={(StyleSheet.flatten(styles.bandeauIcone) as { color?: string })?.color ?? '#FFFFFF'} fillRule="evenodd" />
+            </Svg>
+          </Presse>
+        )}
         {onFermer && <FermerBandeau onPress={onFermer} />}
       </View>
       {illustration}
@@ -598,7 +590,6 @@ export function StripBar({
               /* Quarante points dessinés, quarante-huit sous le doigt. */
               hitSlop={DEBORD_DOIGT}
               onPress={a.onPress}>
-              {a.crayon && <Crayon teinte={teinte} />}
               {a.icone && (
                 <Svg width={17} height={17} viewBox="0 0 24 24">
                   <Path d={a.icone} fill={teinteIcone} fillRule="evenodd" />

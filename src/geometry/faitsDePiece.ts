@@ -120,12 +120,14 @@ export interface LitAuMur {
 /**
  * LE MUR DE LA TÊTE : celui que touche un des petits côtés du lit. Un lit dans
  * un angle touche deux murs ; c'est sa longueur qui dit lequel est à sa tête.
+ * Au scan, la boîte s'arrête au matelas : tête de lit et coussins laissent
+ * quarante centimètres et plus.
  */
 export function litContreSonMur(o: MeublePose, murs: MurLu[]): LitAuMur | null {
   const large = Math.min(o.width, o.depth);
   const long = Math.max(o.width, o.depth);
   const bons = murs
-    .filter((m) => contreLeMur(o, m, 0.4))
+    .filter((m) => contreLeMur(o, m, 0.6))
     .map((m) => ({ m, e: empriseAuMur(o, m) }))
     .filter(({ e }) => long - large < 0.25 || Math.abs(e.prof - long) < 0.25)
     .sort((a, b) => a.e.jour - b.e.jour);

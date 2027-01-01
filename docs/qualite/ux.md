@@ -37,6 +37,57 @@ Accueil → « Reprendre » (ou « Mes plans » → le plan) → « Édition » 
 4. **« Terminer » avant « Visiter »** : la visite n'existe pas en Édition. La montrer là aussi : un appui de moins.
 5. Dans la visite, la cinquième pièce est coupée net sous les autres (finition). « Terminer » ramène bien au plan.
 
+## 4. Créer un appartement de zéro (01/01/2027)
+
+Joué au banc sur c828a45, de l'écran d'accueil à la 3D, sans scan : un T2 de quatre pièces, six portes et fenêtres, quatorze
+meubles, un style. Image : `croquis/creer-aujourdhui.png`. Les appuis sont comptés ; les minutes sont ESTIMÉES (5 s par appui).
+
+| Étape | Appuis | Ce qui se passe |
+|---|---|---|
+| Première pièce | 4, dont 2 du premier lancement | « Dessiner », puis « Séjour » |
+| Trois pièces de plus | 17 | 5 chacune : mur, « … », « Ajouter une pièce », « Choisir une pièce toute faite », la pièce |
+| Quatre portes, deux fenêtres | 30 | 5 chacune : mur, « Porte, fenêtre », modèle, poser, « Garder ainsi » |
+| Quatorze meubles | 52 | 3 ou 4 chacun ; 7 sont à replacer ensuite, non comptés |
+| Un style partout, puis la 3D | 7 | « Décorer » marche très bien |
+| **Total** | **110** | **13 écrans, une dizaine de minutes quand on connaît tout** |
+
+Où l'on est perdu, par ordre de gêne :
+
+1. Après la première pièce, rien à l'écran ne dit comment ajouter la deuxième. « Ajouter une pièce » est derrière « … ».
+2. Sans toucher un mur d'abord, la pièce arrive détachée : trois pièces de suite se chevauchent, et un bouclier rouge s'allume.
+   Mur touché, `addRoomBox` l'accole parfaitement : la bonne mécanique existe, elle est introuvable.
+3. Aucune pièce n'arrive avec sa porte.
+4. Une pièce posée ne s'étire plus : ses poignées n'existent que « neuve ». Glisser sa cloison fait glisser la vue.
+   Il faut « Bouger », choisir un côté, taper une distance.
+5. Sans pièce nommée « Cuisine », réfrigérateur, évier, plaque et meuble bas vont dans la SALLE DE BAINS si l'on vient d'y poser
+   un WC (`pieceDuMeuble.ts` : aucune pièce ne convient, alors « la dernière »). Aucun gabarit « Séjour-cuisine ».
+6. La table à manger se pose sur le canapé, le meuble TV au milieu du séjour, le chevet derrière la porte, loin du lit.
+7. L'exemple, seul logement tout fait, s'efface au bout de 12 heures (« Autosuppression ») même décoré.
+
+Pour comparer deux versions : « Dupliquer le plan » et aller de l'un à l'autre par « Mes plans ». « Annuler » marche partout (40 pas).
+
+### Recompté après `tour8/creer-un-appartement` (01/01/2027, rejoué au banc)
+
+| Parcours | Avant | Maintenant |
+|---|---|---|
+| De l'accueil à un T2 meublé, en 3D | 110 | **2** (4 au tout premier lancement) : « Dessiner », « T2 » |
+| Quatorze meubles à la main | 52, puis 7 à replacer | 52, **aucun à replacer** |
+| Le tout à la main, pièce par pièce | 110 | 110 : c'est l'objet de « Une pièce d'un geste » (carnet) |
+
+Réglés : 2 (sans mur touché, la pièce s'accole), 5, 6 et 7. Restent 1, 3 en partie (une porte déjà dans le mur sert ; rien n'est
+encore percé ni vitré) et 4.
+
+### Trois propositions, par ordre d'effet (votées ; la première est codée, la deuxième vit dans `tour8/idees-meubles`)
+
+1. **Un logement tout prêt** (`croquis/creer-1.png`) : Studio, T2, T3 dans la place vide en haut de « Dessiner » ; « Tracer les murs
+   au doigt » et les neuf pièces restent. Le plan s'ouvre meublé, enregistré comme un vrai plan. Toucher une pièce montre ses
+   poignées. De l'accueil au logement meublé : 2 appuis.
+2. **Idées de meubles** (`croquis/creer-2.png`) : la page « Idées d'éclairage », pour les meubles. La tuile « Meubles » de
+   « Décorer » dit « Des idées ». Trois idées et « Tel quel » ; la maquette change sur place, c'est ainsi que l'on compare.
+   4 appuis par pièce. Sert aussi tous les plans scannés. Ce qui est fixe (cuisine, sanitaires) ne bouge pas.
+3. **Une pièce d'un geste** (`croquis/creer-3.png`) : « Pièce » dans la barre d'Édition, à côté de « Meuble » ; touchée ou glissée,
+   elle s'accroche, avec sa porte et sa fenêtre. 2 appuis, contre 15 aujourd'hui.
+
 ## Ce qui marche
 Reprendre un plan depuis l'accueil : un appui. Le plan retrouvé tel qu'on l'a laissé. Annuler, présent dès le premier changement. Enregistrement sans y penser. La visite change de pièce d'un appui.
 

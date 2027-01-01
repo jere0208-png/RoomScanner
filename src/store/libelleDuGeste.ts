@@ -39,6 +39,7 @@ const LIBELLES: Record<string, string> = {
   height: 'hauteur sous plafond',
   roomName: 'nom de la pièce',
   moveRoom: 'déplacement de la pièce',
+  laisserOuElleEst: 'pièce laissée à sa place',
   resizeRoom: 'dimensions de la pièce',
   resizeRoomSide: 'dimensions de la pièce',
   addRoom: 'ajout de la pièce',
@@ -74,6 +75,7 @@ const LIBELLES: Record<string, string> = {
   teintePorte: 'teinte des portes',
   // Meubles.
   addObject: 'ajout du meuble',
+  mettreAuMur: 'objet au mur',
   copieMeuble: 'copie du meuble',
   removeObject: 'suppression du meuble',
   retirerMeubles: 'meubles retirés',
@@ -168,6 +170,7 @@ export interface MeublesDuRetour {
 /** Les gestes qui portent sur des meubles, et le mot qui attend leur nom. */
 const DES_MEUBLES: Record<string, string> = {
   addObject: 'ajout',
+  mettreAuMur: 'place',
   copieMeuble: 'copie',
   removeObject: 'suppression',
   retirerMeubles: 'suppression',

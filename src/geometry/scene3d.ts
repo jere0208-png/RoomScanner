@@ -40,13 +40,18 @@ import {
 } from './floorplan';
 import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
 import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture, teinteDAppareil } from './appearance';
-import { couleursDesMurs } from './couleursMurs';
+import { eclairerLeReleve } from './couleursMurs';
+import { ombresAuMur } from './ombresAuMur';
+import { dessinerLaCuisine } from './cuisineDessinee';
+import { modeleVu } from './furniture';
+import { poseDeLaTele } from './piecesDeVie';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
 import { furnitureParts, type FurnPart } from './furniture3d';
 import { CEILINGS, type CeilingFixture } from './ceiling';
 import { contexteDuPoint } from './lumieres';
 import { luminaireDe } from './luminaires';
+import { dessousDuRuban, lesMeublesHauts } from './ruban';
 import type { TraceGaine } from './routing';
 import {
   FIXTURES,
@@ -2792,8 +2797,8 @@ export function buildScene(
   // recouvre une autre selon l'angle.
   const holes = assignOpenings(walls, openings, floorY);
   /** La couleur relevée de chaque mur ; un mur absent garde celle du bâti. */
-  const releveDesMurs = opts.showTextures
-    ? couleursDesMurs(
+  const { murs: releveDesMurs, jour } = opts.showTextures
+    ? eclairerLeReleve(
         pleins.map((w) => ({
           id: w.id,
           piece: roomOf(w),
@@ -2805,7 +2810,7 @@ export function buildScene(
         })),
         [...Object.values(opts.floors ?? {}).map((f) => couleurMajoritaire(f?.texture, f?.color)), ...objects.map((o) => o.color)],
       )
-    : new Map<string, string>();
+    : { murs: new Map<string, string>(), jour: (hex: string) => hex };
   /** Les portes de la scène, que la carte graphique dessinera en volume. */
   const portesAPoser: { seg: WallSeg; w: WallSeg; t0: number; t1: number; y0: number; y1: number }[] = [];
   /** Les fenêtres et les baies vitrées, de même. */
@@ -3854,6 +3859,14 @@ export function buildScene(
     });
   }
 
+  const pieceDe = (o: ObjectData): string => pieceDuMeubleDansLePlan(o, parts);
+  const parPiece = new Map<string, ObjectData[]>();
+  for (const o of objects) parPiece.set(pieceDe(o), [...(parPiece.get(pieceDe(o)) ?? []), o]);
+  // La cuisine se dessine d'un seul tenant : un plan de travail, un nu, une teinte (voir `dessinerLaCuisine`).
+  const enCuisine = new Map([...parPiece.values()].flatMap((os) => [...dessinerLaCuisine(os, walls, floorY)]));
+  // Un ruban posé sous les meubles hauts suit leur dessous, tel qu'il se dessine.
+  const meublesHauts = lesMeublesHauts(objects.map((o) => toFootprint(enCuisine.get(o)?.objet ?? o)), floorY);
+
   // ----------------------------------------------------------- plafond
   //
   // Un appareil de plafond est une PASTILLE ÉPAISSE, à son diamètre réel :
@@ -3888,7 +3901,9 @@ export function buildScene(
     if (cl.kind === 'led') {
       const tr = cl.trace ?? [];
       const chemin = cl.ferme && tr.length > 2 ? [...tr, tr[0]] : tr;
-      const yb = haut - 0.03;
+      const sousMeubles = dessousDuRuban(tr, cl.ferme, meublesHauts);
+      const porteur = sousMeubles === null ? haut : Math.min(haut, sousMeubles);
+      const yb = porteur - 0.03;
       /*
         ET SON DIFFUSEUR, EN VRAI MODÈLE — c'est lui qu'on voit dans la
         visite, toujours éteint (voir `ruban`, `lampesDeLaScene`). La bande
@@ -3906,7 +3921,7 @@ export function buildScene(
           genre: 'plafond',
           plafond: 'led',
           x: tr[0].x,
-          y: haut,
+          y: porteur,
           z: tr[0].z,
           nx: 0,
           nz: 0,
@@ -4097,8 +4112,8 @@ export function buildScene(
   // Un meuble n'est recalé que contre les murs de SA pièce : sinon la
   // cloison d'à côté le repousserait au milieu du salon.
   const poses: PoseDeMeuble[] = [];
-  const pieceDe = (o: ObjectData): string => pieceDuMeubleDansLePlan(o, parts);
-  for (const source of objects) {
+  for (const brut of objects) {
+    const source = enCuisine.get(brut)?.objet ?? brut;
     /*
       RESSORTI DE TOUTE MAÇONNERIE, PAS SEULEMENT DE LA SIENNE.
 
@@ -4125,7 +4140,7 @@ export function buildScene(
       chambre de l'exemple), alors que le plan le laissait à sa place. La
       pièce qui le contient le recale, comme elle le ferait de son étiquette.
     */
-    const pieceDuMeuble = pieceDe(source);
+    const pieceDuMeuble = pieceDe(brut);
     const obj = clampFootprint(
       toFootprint(source),
       walls,
@@ -4161,6 +4176,9 @@ export function buildScene(
       rattrape.
     */
     if (yb > 0 && yb < 0.45 && !obj.modele && POSE_AU_SOL.test(obj.category ?? '')) yb = 0;
+    // La télé se pose sur son meuble, ou tient au mur.
+    const pose = poseDeLaTele(source, parPiece.get(pieceDuMeuble) ?? [], floorY, yb);
+    yb = pose.yb ?? yb;
     /*
       L'AMBRE DU MOBILIER MOELLEUX — lits, canapés, fauteuils.
 
@@ -4177,7 +4195,7 @@ export function buildScene(
       : undefined;
     // La teinte CHOISIE passe devant tout (point 9 de la réflexion « grand
     // public ») ; sinon la couleur relevée, quand on la demande.
-    const skin = (source as { teinte?: string }).teinte ?? (opts.showTextures ? teinteDAppareil(obj.category, obj.color, obj.modele) : undefined);
+    const skin = source.teinte ?? source.accord?.teinte ?? (opts.showTextures ? teinteDAppareil(enCuisine.get(brut)?.habille ? 'storage' : obj.category, obj.color && jour(obj.color), obj.modele) : undefined);
     /*
       LA MATIÈRE HABILLE LE MEUBLE — relevé du patron : « un réalisme
       profond ». Quinze volumes du même gris se ressemblent tous ; un frigo
@@ -4429,7 +4447,7 @@ export function buildScene(
     poses.push({
       id: obj.id,
       category: obj.category ?? '',
-      modele: obj.modele,
+      modele: modeleVu(source),
       width: relevees.width,
       depth: relevees.depth,
       height: obj.height,
@@ -4439,7 +4457,10 @@ export function buildScene(
       yb,
       // UNE couleur par meuble : plus de dessus ni de côtés relevés à part.
       color: skin,
-      attributes: avecLesMursDeLaDouche(obj, (source as { attributes?: string[] }).attributes, walls),
+      ...(source.accord && !source.teinte ? { accent: source.accord.accent, second: source.accord.second, bois: source.accord.bois } : null),
+      attributes: pose.auMur
+        ? [...((source as { attributes?: string[] }).attributes ?? []), 'AuMur:oui']
+        : avecLesMursDeLaDouche(obj, (source as { attributes?: string[] }).attributes, walls),
     });
     for (let i = avantMeuble; i < faces.length; i++) {
       const f = faces[i];
@@ -4707,6 +4728,7 @@ export function buildScene(
     LES PLINTHES, en dernier : elles s'arrêtent contre les menuiseries et les
     meubles tels qu'ils viennent d'être posés (voir `plinthes`).
   */
+  const ombres: GroupeLocal[] = [];
   if (opts.plinthes) {
     const bati = { walls: pleins, quads, holes, jonctions, auNu };
     // Et la crédence, la faïence, derrière ce qui les appelle (voir `revetements`).
@@ -4722,6 +4744,8 @@ export function buildScene(
     });
     const panneaux = facesDesRevetements({ ...bati, meubles: revetus });
     if (panneaux.length > 0) appareils.forEach((a, i) => (appareils[i] = surLeRevetement(a, panneaux)));
+    const auMur = ombresAuMur({ ...bati, meubles: poses, revetements: panneaux });
+    if (auMur) ombres.push(auMur);
     faces.push(
       ...panneaux,
       ...facesDesPlinthes({
@@ -4738,7 +4762,7 @@ export function buildScene(
     );
   }
 
-  return { faces: faces.filter(nonDegenere), rooms, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets)] };
+  return { faces: faces.filter(nonDegenere), rooms, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets), ...ombres] };
 }
 
 /**
@@ -4760,8 +4784,9 @@ const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
   const modele = m.modele ?? '';
   if (/bathtub|shower/i.test(m.category)) return 'eau';
   if (/^colonne/i.test(modele) || m.height < 0.75 || m.height > 1.1) return null;
-  if (/stove|cooktop/i.test(m.category) || /^(sur-mesure:)?evier/i.test(modele)) return 'cuisson';
-  return sousPlan(m) || /oven|dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
+  // Un four sous le plan a sa plaque au-dessus de lui : la crédence y est aussi.
+  if (/stove|cooktop|oven/i.test(m.category) || /^(sur-mesure:)?evier/i.test(modele)) return 'cuisson';
+  return sousPlan(m) || /dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
 };
 
 /** Les quatre coins d'un meuble posé, vus de dessus. */

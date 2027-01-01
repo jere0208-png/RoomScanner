@@ -100,6 +100,8 @@ const page = (p: Pt) => {
 const lever = (de: { x: number; y: number }) => {
   // Le bouton s'appelle « Meuble » une fois l'édition ouverte par la première pose.
   act(() => t.root.findAll((n) => /^Meubler?$/.test(n.props.accessibilityLabel ?? '') && typeof n.props.onPress === 'function')[0].props.onPress());
+  // La liste arrive par paquets : la chaise est dans le deuxième.
+  act(() => jest.advanceTimersByTime(200));
   const tuile = t.root
     .findByType(FurnitureSheet)
     .findAll((n) => n.type === View && /^Chaise,/.test(n.props.accessibilityLabel ?? '') && typeof n.props.onResponderGrant === 'function')[0];
