@@ -153,6 +153,31 @@ struct FormeDuScan {
 
   let id: String
   let genre: Genre
+  /**
+   LES MÊMES NOMS QU'AU PLAN (`geometry/furniture`). `eau` : une baignoire ou un
+   WC dans la pièce, et l'évier est un lavabo. Une chaise ne se crie pas : il y en a six.
+   */
+  static func nomDuMeuble(_ categorie: String, hauteur: Float, eau: Bool) -> String? {
+    switch categorie {
+    case "bed": return "Lit"
+    case "sofa": return "Canapé"
+    case "bathtub": return "Baignoire"
+    case "fireplace": return "Cheminée"
+    case "stairs": return "Escalier"
+    case "television": return "Télévision"
+    case "table": return hauteur <= 0.55 ? "Table basse" : "Table"
+    case "refrigerator": return "Réfrigérateur"
+    case "washerDryer": return "Lave-linge"
+    case "dishwasher": return "Lave-vaisselle"
+    case "stove": return "Plaque de cuisson"
+    case "oven": return "Four"
+    case "storage": return "Rangement"
+    case "toilet": return "WC"
+    case "sink": return eau ? "Lavabo" : "Évier"
+    default: return nil
+    }
+  }
+
   /// Voir `OeilDuScan.juste`.
   var juste: Bool { pose.finie && (taille * 0).sum() == 0 }
   /// Seulement ce qui vaut la peine d'être dit. Un mur, une porte : jamais, le compteur les dit déjà.
@@ -250,6 +275,8 @@ struct AllumageDuScan {
   /// Un aperçu manqué n'efface pas un candidat.
   static let OUBLI = 1.3
   static let ATTENTE = 8.0
+  /// Attendre son tour d'étiquette : le temps d'une seule. Au-delà on n'est plus devant, et mieux vaut s'allumer sans nom que pas du tout.
+  static let SON_TOUR = 5.2
   /**
    Ce qu'il faut en voir pour l'allumer. Un mur de cinq mètres, à deux mètres
    cinquante, ne montre jamais qu'un sixième de lui-même : à une part fixe, il ne
@@ -338,6 +365,8 @@ struct AllumageDuScan {
   private(set) var vibrations = 0
   private(set) var total = 0
   private(set) var etiquettes = 0
+  /// Ce qu'on a dit, dans l'ordre : le diagnostic ne savait pas lequel.
+  private(set) var noms: [String] = []
 
   /// L'horloge du dessin s'arrête quand plus rien ne brille.
   func actif(_ t: Double) -> Bool { allumes.contains { t < $0.fin } }
@@ -395,7 +424,7 @@ struct AllumageDuScan {
       if let nom = aDire {
         // L'étiquette d'avant, ou la phrase d'Apple, d'abord ; au bout du compte, sans nom.
         if nomPris || phrase {
-          guard age > Self.ATTENTE else { continue }
+          guard age > (phrase ? Self.ATTENTE : Self.SON_TOUR) else { continue }
           prets.append((c.forme, nil, part))
         } else {
           nomPris = true
@@ -415,6 +444,7 @@ struct AllumageDuScan {
       allumes.append(Allume(forme: p.forme, de: p.forme, change: t, a: t + Double(k) * Self.CASCADE, nom: p.nom))
       if let n = p.nom {
         nommes.insert(n)
+        noms.append(n)
         etiquettes += 1
       }
     }

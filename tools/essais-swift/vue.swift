@@ -57,6 +57,27 @@ func lesPhotosDeMur() {
   let attendu = tour / 60 * 3.4 / 3 * 1280
   verifier("photo : le filé d'une main qui tourne", abs((f ?? 0) - attendu) < attendu * 0.35, "\(f ?? -1) pixels, au centre \(attendu)")
   verifier("photo : immobile, aucun filé", (VueDuMur.file(entier, entier, ecart: 0.03, pose: 0.016, vu: .entier) ?? 9) < 0.001)
+  /*
+    LA MAIN S'ARRÊTE UN INSTANT, souvent : toutes les sept dixièmes, sur un
+    dixième. On la prend là, et non au hasard du battement ; et si elle ne
+    s'arrête jamais, on prend quand même, à temps pour le battement suivant.
+  */
+  func file(_ t: Double) -> Double { t.truncatingRemainder(dividingBy: 0.7) < 0.1 ? 1 : 14 }
+  var (nettes, essais) = (0, 0)
+  for k in 0..<40 {
+    var g = GuetDuCalme()
+    var t = Double(k) * 0.5 + 0.13
+    var tours = 0
+    while !g.prendre(tours == 0 ? nil : file(t)) { tours += 1; t += GuetDuCalme.PAS }
+    essais += 1
+    if file(t) <= VueDuMur.FILE_NET { nettes += 1 }
+  }
+  let hasard = (0..<40).filter { file(Double($0) * 0.5 + 0.13) <= VueDuMur.FILE_NET }.count
+  verifier("photo : prise quand la main s'arrête, trois fois plus souvent nette qu'au hasard", nettes >= hasard * 3 && nettes * 2 > essais, "\(nettes) contre \(hasard) sur \(essais)")
+  var jamais = GuetDuCalme()
+  var fois = 1
+  while !jamais.prendre(14), fois < 100 { fois += 1 }
+  verifier("photo : la main ne s'arrête jamais, on prend avant le battement suivant", fois > 1 && Double(fois) * GuetDuCalme.PAS < 0.5, "\(fois)")
   verifier("photo : la même image ne mesure rien", VueDuMur.file(entier, entier, ecart: 0, pose: 0.016, vu: .entier) == nil)
   verifier("photo : filée, elle vaut moins ; non mesurée, on ne la punit pas",
            VueDuMur.nettete(12) == 0.25 && VueDuMur.nettete(nil) == 1 && VueDuMur.nettete(2) == 1)

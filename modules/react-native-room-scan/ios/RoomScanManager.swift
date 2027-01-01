@@ -1677,7 +1677,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     formes += vus.fenetres.compactMap { forme($0, .fenetre) }
     formes += vus.ouvertures.compactMap { forme($0, .ouverture) }
     formes += vus.placards.compactMap { forme($0, .placard, "Placard") }
-    formes += vus.objets.compactMap { forme(meuble: $0) }
+    let eau = vus.objets.contains { $0.category == .toilet || $0.category == .bathtub }
+    formes += vus.objets.compactMap { forme(meuble: $0, eau: eau) }
     return (apercu, corps, cibleDouteuse, murValide, formes)
   }
 
@@ -1688,21 +1689,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     return FormeDuScan(id: s.identifier.uuidString, genre: genre, nom: nom, pose: s.transform, taille: s.dimensions)
   }
 
-  /**
-   LES MÊMES NOMS QU'AU PLAN (`geometry/furniture`), et seulement ceux qui
-   comptent pour un logement : une chaise reconnue ne se crie pas.
-   */
-  private static func forme(meuble o: CapturedRoom.Object) -> FormeDuScan? {
+  /// `eau` : voir `FormeDuScan.nomDuMeuble`.
+  private static func forme(meuble o: CapturedRoom.Object, eau: Bool) -> FormeDuScan? {
     if case .low = o.confidence { return nil }
-    let nom: String?
-    switch o.category {
-    case .bed: nom = "Lit"
-    case .sofa: nom = "Canapé"
-    case .bathtub: nom = "Baignoire"
-    case .fireplace: nom = "Cheminée"
-    case .stairs: nom = "Escalier"
-    default: nom = nil
-    }
+    let nom = FormeDuScan.nomDuMeuble(String(describing: o.category), hauteur: o.dimensions.y, eau: eau)
     return FormeDuScan(id: o.identifier.uuidString, genre: .meuble, nom: nom, pose: o.transform, taille: o.dimensions)
   }
 
