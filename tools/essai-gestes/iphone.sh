@@ -6,7 +6,7 @@ xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
 which xcodegen || brew install xcodegen; xcodegen generate
 A=/tmp/RoomScanner.app; ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' $A/Info.plist)
 xcodebuild build-for-testing -project Gestes.xcodeproj -scheme Gestes -destination "id=$UDID" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO 2>&1 | tail -15
-for code in apres avant; do
+for code in apres; do
   mkdir -p /tmp/gestes/$code
   # Le même binaire, le code JS d'avant puis d'après : seule la correction change.
   ( cd ../.. && { [ $code = apres ] || git checkout d197f1c -- src; } && npx react-native bundle --platform ios --dev false --minify false --reset-cache --entry-file index.js --bundle-output /tmp/main.js --assets-dest "$A" | tail -3

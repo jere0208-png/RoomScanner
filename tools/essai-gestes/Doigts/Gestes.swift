@@ -55,6 +55,10 @@ final class Gestes: XCTestCase {
     pincer(90, 1.9); recadrer("2-pince", ouvert)
     pincer(120, 1.3, degres: 40); recadrer("3-tourne", ouvert)
     glisser(-60, -120); pincer(200, 0.6, degres: -35); glisser(30, 60); recadrer("4-tout", ouvert)
+    // Le double appui : le second tombe sur le plan, la pastille étant partie.
+    pincer(90, 1.6, degres: 30)
+    let r = voir("Recadrer"); if r.waitForExistence(timeout: 4) { r.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleTap(); sleep(2) }
+    let deux = change(ouvert, photo("4b-double")); dire(deux < 0.3, "double appui : le plan entier est revenu (\(String(format: "%.2f", deux)) %)")
     // Le doigt touche aussitôt : le plan ne doit ni sauter ni rester en deux.
     glisser(10, 190); toucher("Recadrer", 4, 0); glisser(0, 80); photo("5-repris-a"); recadrer("5-repris", ouvert)
     toucher("3D", 4, 3); photo("6-3d"); toucher("2D", 4, 3); let d = change(ouvert, photo("6-retour-3d")); dire(d < 0.3, "retour de la 3D : le plan est là (\(String(format: "%.2f", d)) %)")
