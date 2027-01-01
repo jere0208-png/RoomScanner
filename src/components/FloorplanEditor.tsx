@@ -1284,22 +1284,31 @@ function ChoixSousLeDoigt({
   const deFace = face.length > 1;
   const LARGEUR = deFace ? 286 : 232;
   const LIGNE = deFace ? 54 : 52;
-  const corps = deFace ? Math.max(choix.cibles.length * LIGNE, 132) : choix.cibles.length * LIGNE;
-  const haut = 40 + corps;
+  const aLAise = deFace ? Math.max(choix.cibles.length * LIGNE, 132) : choix.cibles.length * LIGNE;
   const left = Math.max(8, Math.min(largeur - LARGEUR - 8, choix.x - LARGEUR / 2));
   const plafond = Math.max(8, marges?.haut ?? 0);
   const plancher = hauteur - Math.max(8, marges?.bas ?? 0);
   /*
     À L'OPPOSÉ DE CE QU'ON TOUCHE — deux lecteurs sur trois : « la carte
     couvre le plan ». Hors du plan s'il y a la place, d'abord du côté où le
-    meuble n'est pas ; sinon au bord, et jamais sur lui.
+    meuble n'est pas ; sinon au bord, et jamais sur lui. Quelques points lui
+    manquaient à 375, et elle mordait la cote du mur : elle se serre d'abord,
+    jusqu'à la taille d'un doigt par ligne.
   */
+  const enBas = !!plan && plan.touche.haut + plan.touche.bas > plan.haut + plan.bas;
+  const cotes = plan
+    ? [
+        { dessus: true, place: plan.haut - 14 - plafond - 40 },
+        { dessus: false, place: plancher - plan.bas - 14 - 40 },
+      ]
+    : [];
+  if (!enBas) cotes.reverse();
+  const dehors = [aLAise, choix.cibles.length * (44 + 2)].flatMap((min) => cotes.find((x) => x.place >= min) ?? [])[0];
+  const corps = dehors ? Math.min(aLAise, dehors.place) : aLAise;
+  const haut = 40 + corps;
   const loin = (): number | null => {
     if (!plan) return null;
-    const enBas = plan.touche.haut + plan.touche.bas > plan.haut + plan.bas;
-    const tient = (y: number) => y >= plafond && y + haut <= plancher;
-    const [dessus, dessous] = [plan.haut - 14 - haut, plan.bas + 14];
-    for (const y of enBas ? [dessus, dessous] : [dessous, dessus]) if (tient(y)) return y;
+    if (dehors) return dehors.dessus ? plan.haut - 14 - haut : plan.bas + 14;
     const bord = enBas ? plafond : plancher - haut;
     return bord + haut <= plan.touche.haut - 6 || bord >= plan.touche.bas + 6 ? bord : null;
   };
