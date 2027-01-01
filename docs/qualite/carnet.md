@@ -708,7 +708,7 @@ Les plans abîmés, 01/01/2027 (`tour8/plans-abimes`). Un plan abîmé s'ouvre r
 2. `tools/placement-elec/juge.ts` juge sans lire le code de l'app ; `comme-lecran.ts` rejoue le geste de l'écran ; `essais.ts` ajoute dix-neuf logements piégés. Épreuves `tour8elecsuite` et `tour8elecjuge`. Une règle nouvelle se met d'abord au juge.
 3. Ce que l'app dit ne pas pouvoir faire (`dit-`) n'est pas compté comme une faute : douche à l'italienne dans moins de 5 m² (tout est en volume), mur de 1,15 m, cuisine sans plan libre.
 4. Reste : la commande à plus de 90 cm de la poignée alors qu'un pan est libre à côté, 38 fois sur 6 000 tirages (66 avant). Souvent une douche à l'italienne, dont l'app compte les volumes plus largement que le juge.
-5. Reste : un canapé qui n'a aucune place en face de lui garde sa télévision de côté (4 sur 6 000, 94 avant) ; un réfrigérateur devant une porte-fenêtre a sa prise à côté.
+5. Reste : un canapé qui n'a aucune place en face de lui garde sa télévision de côté (4 sur 6 000, 93 avant) ; un réfrigérateur devant une porte-fenêtre a sa prise à côté.
 6. Reste : un lave-linge devant une porte-fenêtre plus large que lui n'a pas de place ; l'app le dit, et pose une 20 A sans nom sur un autre mur.
 7. Reste : un interrupteur derrière une coiffeuse (1 tirage sur 9 000) ; deux pièces de même nom sur deux niveaux se confondent dans les phrases du contrôle ; un tableau déjà constitué ne gagne pas le départ « Prises cuisine ».
 8. Nos 1,20 m autour d'une douche sans receveur, les 60 cm ailleurs et les comptes de prises viennent des guides déjà cités ; le texte de la norme n'a pas été lu. « Face au canapé à 45° » et « pas à moins d'un mètre derrière une table » sont des choix de métier, pas la norme.
