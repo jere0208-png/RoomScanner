@@ -170,14 +170,18 @@ name: Eclairage
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: ${THEME}-84-sejour-1apres
-- tapOn:
-    text: "Aller dans : Chambre"
-    optional: true
+- swipe:
+    start: "88%,32%"
+    end: "88%,26%"
+    duration: 900
 - waitForAnimationToEnd:
     timeout: 4000
 - tapOn:
     text: "Aller dans : Chambre"
-    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn:
+    text: "Aller dans : Chambre"
 - waitForAnimationToEnd:
     timeout: 4000
 - takeScreenshot: ${THEME}-85-chambre
