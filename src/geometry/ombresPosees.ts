@@ -75,8 +75,8 @@ export function ombreSurUnMeuble(
 ): { gl: GroupeLocal; y: number } | null {
   if (p.yb < 0.05 || (DEDANS.test(p.category) && !MICRO_ONDES.test(p.modele ?? ''))) return null;
   for (const q of poses) {
-    const sommet = q.yb + q.height;
-    if (q === p || q.yb > p.yb - 0.02 || sommet < p.yb - SOUS || sommet > p.yb + 0.1) continue;
+    // Sa planche peut être bien plus bas que son sommet : une étagère sous ses livres, une coiffeuse sous son miroir.
+    if (q === p || q.yb > p.yb - 0.02 || q.yb + q.height < p.yb - SOUS) continue;
     const [cq, sq] = [Math.cos(q.yaw), Math.sin(q.yaw)];
     const [cp, sp] = [Math.cos(p.yaw), Math.sin(p.yaw)];
     // D'un point de l'objet à ce même point, vu du meuble qui le porte.

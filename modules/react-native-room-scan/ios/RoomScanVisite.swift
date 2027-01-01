@@ -2676,7 +2676,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         let moyenne = fibre(22)
         let courte = fibre(90)
         let force: Float = 0.5 + 0.5 * hasard()
-        let joint: Float = y < 1 ? 0.16 : 0
+        let joint: Float = y < 1 ? 0.08 : 0
         for x in 0..<L {
           let e: Float = v - coeur + ecart[x]
           let rayon: Float = sqrtf(e * e + creux[x]) * cernes + 0.10 * longue[x]

@@ -300,6 +300,18 @@ const DESSINS: Record<string, Dessin> = {
   armoireBureau: (p) => plein(p.ligne(-1, -0.8, 1, -0.8), ...p.raies(11, -0.95, -0.4, 0.95, 0.8, 'x')),
   imprimante: (p) => libre(p.rect(-0.55, -1, 0.55, -0.3), p.ligne(-0.35, -0.8, 0.35, -0.8), p.rect(-1, -0.55, 1, 1), p.rect(-0.78, -0.2, 0.78, 0.78)),
   tableauBlanc: (p) => libre(p.rect(-1, 0.2, 1, 1), p.rect(-0.3, -1, 0.3, 0.2)),
+  ordinateur: (p) => libre(p.rect(-1, -1, 1, 0.3), p.rect(-0.84, -0.28, 0.84, 0.18), p.rect(-0.3, -0.88, 0.3, -0.42), p.rect(-1, 0.3, 1, 1)),
+  // ------------------------------------------------- posé sur un meuble
+  livresPoses: (p) => libre(p.rect(-1, -1, 1, 1), p.forme(-0.86, -0.74, 0.72, -0.94, 0.86, 0.7, -0.7, 0.9), p.ligne(-0.86, -0.4, 0.74, -0.6)),
+  vaseFleurs: (p) => libre(...feuilles(p, 0, 0, 1), p.rond(0, 0, 0.44), ...[0, 1, 2].map((k) => p.rond(0.62 * Math.cos(k * 2.1 + 0.5), 0.62 * Math.sin(k * 2.1 + 0.5), 0.2, 10))),
+  corbeilleFruits: (p) => libre(p.rond(0, 0, 1, 28), p.rond(0, 0, 0.86), p.rond(-0.3, 0.26, 0.3, 14), p.rond(0.34, 0.22, 0.3, 14), p.rond(0, -0.32, 0.3, 14)),
+  machineCafe: (p) => libre(p.rect(-1, -1, 1, 1), p.rect(-0.7, 0.05, 0.7, 0.84), p.rond(0, -0.62, 0.3, 14)),
+  bouilloire: (p) => libre(p.rect(0.4, -0.16, 1, 0.16), p.rond(-0.2, 0, 1), p.rond(-0.2, 0, 0.62), p.forme(-0.86, -0.24, -1, 0, -0.86, 0.24)),
+  grillePain: (p) => libre(p.rect(-1, -1, 0.92, 1), p.rect(-0.7, 0.2, 0.62, 0.52), p.rect(-0.7, -0.52, 0.62, -0.2), p.rect(0.92, -0.22, 1, 0.22)),
+  bougies: (p) => libre(p.rect(-1, -1, 1, 1), ...[-0.6, 0.04, 0.64].map((x) => p.rond(x, 0, 0.5, 14)), ...[-0.6, 0.04, 0.64].map((x) => p.rond(x, 0, 0.1, 8))),
+  cadrePose: (p) => libre(p.rect(-0.16, -0.2, 0.16, 1), p.rect(-1, -1, 1, -0.2), p.ligne(-1, -0.66, 1, -0.66)),
+  enceinte: (p) => libre(p.rond(0, 0, 1), p.rond(0, 0, 0.8), p.ligne(-0.5, 0, -0.3, 0), p.ligne(0.3, 0, 0.5, 0)),
+  serviettes: (p) => libre(p.rect(-1, -1, 1, 1), p.ligne(-1, -0.72, 1, -0.72), p.ligne(-0.5, -0.72, -0.5, 1)),
   // -------------------------------------------------------------- l'entrée
   portemanteau: (p) => libre(p.ligne(-0.7, -0.7, 0.7, 0.7), p.ligne(-0.7, 0.7, 0.7, -0.7), p.ligne(-1, 0, 1, 0), p.ligne(0, -1, 0, 1), p.rond(0, 0, 0.3)),
   pateres: (p) => libre(p.rect(-1, 0.4, 1, 1), ...[-0.8, -0.4, 0, 0.4, 0.8].map((x) => p.ligne(x, 0.4, x, -0.9))),

@@ -46,6 +46,7 @@ import {
   tiroirs,
   tourner,
   tuyau,
+  couette,
   type Commande,
   type Gabarit,
   type Matiere,
@@ -138,10 +139,17 @@ export const boule = (a: Atelier, x: number, y: number, z: number, r: number, ma
 /** Un matelas de cinq centimètres de galbe, fait au carré, son oreiller au fond. */
 function couchage(a: Atelier, x0: number, x1: number, y: number, z0: number, z1: number, drap: string, o: { ep?: number; oreiller?: 'z' | 'x' } = {}) {
   const ep = o.ep ?? 0.14;
-  a.boite(x0, x1, y, y + ep, z0, z1, 'linge', TEINTES.linge, { r: 0.035, seg: 2, sans: ['bas'] });
   const enX = o.oreiller === 'x';
-  const c = enX ? [x0 + (x1 - x0) * 0.3, x1 + 0.006, z0 - 0.006, z1 + 0.006] : [x0 - 0.006, x1 + 0.006, z0 - 0.006, z1 - (z1 - z0) * 0.3];
-  a.boite(c[0], c[1], y + ep * 0.35, y + ep + 0.03, c[2], c[3], 'tissu', drap, { r: [0.03, 0.03, 0.03], seg: 2, sans: ['bas'] });
+  // Sous une couette qui plisse, le matelas se tient en retrait : au même nu, ses flancs perçaient les creux.
+  const e = enX ? 0 : 0.034;
+  a.boite(x0 + e, x1 - e, y, y + ep, z0 + e, z1, 'linge', TEINTES.linge, { r: 0.035, seg: 2, sans: ['bas'] });
+  if (enX) a.boite(x0 + (x1 - x0) * 0.3, x1 + 0.006, y + ep * 0.35, y + ep + 0.03, z0 - 0.006, z1 + 0.006, 'tissu', drap, { r: 0.03, seg: 2, sans: ['bas'] });
+  else {
+    // La couette des grands lits : elle gonfle et retombe en plis ; son revers de drap, sous l'oreiller.
+    const zc = z1 - (z1 - z0) * 0.3;
+    a.avec(deplacer((x0 + x1) / 2, 0, 0), () => couette(a, x1 - x0 + 0.012, y + ep * 0.12, y + ep + 0.05, z0 - 0.006, zc, 'tissu', drap));
+    a.boite(x0 - 0.008, x1 + 0.008, y + ep * 0.5, y + ep + 0.06, zc - 0.16, zc + 0.012, 'linge', TEINTES.linge, { r: 0.022, seg: 2, sans: ['bas'] });
+  }
   const p = 0.07;
   if (enX) a.coussin(x0 + 0.04, x0 + 0.38, y + ep - 0.02, y + ep + 0.1, z0 + p, z1 - p, 'y', 'linge', TEINTES.linge, { pince: 0.06, n: 6, dos: true });
   else a.coussin(x0 + p, x1 - p, y + ep - 0.02, y + ep + 0.1, z1 - 0.38, z1 - 0.04, 'y', 'linge', TEINTES.linge, { pince: 0.06, n: 6, dos: true });
@@ -447,17 +455,23 @@ const evierDouble: Fabrique = (a, g, c) => evierDeCuisine(a, g, c, 2);
 const hotteInclinee: Fabrique = (a, { W, D, H }, c) => {
   const corps = c.teinte ?? TEINTES.anthracite;
   const h = Math.min(0.42, H * 0.5);
-  // Le corps, un coin : profond en bas, mince en haut.
-  a.bloc([[-W / 2 + 0.01, 0.03, -D / 2 + 0.05], [W / 2 - 0.01, 0.03, -D / 2 + 0.05], [W / 2 - 0.01, 0.03, D / 2], [-W / 2 + 0.01, 0.03, D / 2], [-W / 2 + 0.01, h, D * 0.16], [W / 2 - 0.01, h, D * 0.16], [W / 2 - 0.01, h, D / 2], [-W / 2 + 0.01, h, D / 2]], 'noir', corps);
+  // Le corps, un coin : profond en bas, et en haut assez pour porter son conduit, qui traversait la vitre.
+  const zH = -D * 0.02;
+  a.bloc([[-W / 2 + 0.01, 0.03, -D / 2 + 0.05], [W / 2 - 0.01, 0.03, -D / 2 + 0.05], [W / 2 - 0.01, 0.03, D / 2], [-W / 2 + 0.01, 0.03, D / 2], [-W / 2 + 0.01, h, zH], [W / 2 - 0.01, h, zH], [W / 2 - 0.01, h, D / 2], [-W / 2 + 0.01, h, D / 2]], 'noir', corps);
   a.boite(-W / 2 + 0.05, W / 2 - 0.05, 0, 0.03, -D / 2 + 0.08, D / 2 - 0.03, 'inox', TEINTES.inoxBrosse);
-  // La vitre, décollée d'un doigt : l'air passe par ses bords.
-  const n: V3 = [0, 0.66 * D, -(h - 0.03)];
-  const [bz, bh] = [-D / 2, 0.005];
-  const [tz, th] = [D * 0.1, h + 0.015];
-  const v = (x: number, k: number, e: number): V3 => [x, (k ? th : bh) + (e * n[1]) / Math.hypot(n[1], n[2]), (k ? tz : bz) + 0.012 + (e * n[2]) / Math.hypot(n[1], n[2])];
-  a.bloc([v(-W / 2, 0, 0.012), v(W / 2, 0, 0.012), v(W / 2, 0, 0), v(-W / 2, 0, 0), v(-W / 2, 1, 0.012), v(W / 2, 1, 0.012), v(W / 2, 1, 0), v(-W / 2, 1, 0)], 'ecran', TEINTES.ecran);
-  const l = Math.min(0.26, W * 0.4);
-  a.boite(-l / 2, l / 2, h, H, D / 2 - Math.min(0.24, D * 0.6), D / 2, 'inox', TEINTES.inox, { sans: ['bas'] });
+  // La vitre, décollée d'un doigt : l'air passe par ses bords. Un filet d'acier la borde en bas, ses touches luisent à peine.
+  const [bz, bh] = [-D / 2 + 0.012, 0.005];
+  const [tz, th] = [zH - 0.016, h + 0.012];
+  const long = Math.hypot(tz - bz, th - bh);
+  const n: V3 = [0, (tz - bz) / long, -(th - bh) / long];
+  const v = (x: number, k: number, e: number): V3 => [x, bh + (th - bh) * k + e * n[1], bz + (tz - bz) * k + e * n[2]];
+  const plaque = (x0: number, x1: number, k0: number, k1: number, e0: number, e1: number, mat: Matiere, teinte: string) =>
+    a.bloc([v(x0, k0, e1), v(x1, k0, e1), v(x1, k0, e0), v(x0, k0, e0), v(x0, k1, e1), v(x1, k1, e1), v(x1, k1, e0), v(x0, k1, e0)], mat, teinte);
+  plaque(-W / 2, W / 2, 0.035, 1, 0, 0.01, 'ecran', TEINTES.ecran);
+  plaque(-W / 2, W / 2, 0, 0.03, 0, 0.01, 'inox', TEINTES.inox);
+  for (const x of [-0.07, -0.035, 0, 0.035, 0.07]) a.polygone([v(x - 0.005, 0.1, 0.011), v(x + 0.005, 0.1, 0.011), v(x + 0.005, 0.125, 0.011), v(x - 0.005, 0.125, 0.011)], n, 'ecran', `${TEINTES.ecran}*6`);
+  const l = Math.min(0.28, W * 0.42);
+  a.boite(-l / 2, l / 2, h, H, zH + 0.03, D / 2, 'inox', TEINTES.inox, { r: 0.004, sans: ['bas', 'haut', 'arriere'] });
 };
 
 /** L'ÎLOT AVEC COIN REPAS : les tiroirs d'un côté, le plan qui déborde de l'autre. */

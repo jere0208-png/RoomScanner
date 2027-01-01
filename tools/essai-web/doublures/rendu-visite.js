@@ -35,7 +35,14 @@ const MIROIR = `{ float rugueux = 0.; float eclat = 0.9; ${PIECE} outgoingLight 
 /** L'épaule : au-delà de huit dixièmes de sa teinte, la clarté monte de moins en moins ; deux plis ne finissent plus au même blanc. */
 const EPAULE = `{ vec3 w = vec3(0.30, 0.59, 0.11); float q = dot(outgoingLight, w) / max(dot(diffuseColor.rgb, w), 0.001); if (q > 0.8) outgoingLight *= (0.8 + 0.35 * (1. - exp(-(q - 0.8) / 0.35))) / q; }`;
 const LUSTRE = `{ float rugueux = roughness; float poli = clamp(1.25 - 1.8 * rugueux, 0., 1.); if (poli > 0.) { float eclat = 2.4; ${PIECE} float fr = 0.022 + (1. - rugueux) * 0.34 * pow(1. - clamp(dot(nVue, oeilVu), 0., 1.), 5.); outgoingLight = mix(outgoingLight, piece, fr * poli * (1. - 0.55 * dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)))); } }`;
-const TISSU = `{ vec3 nM = normalize((vec4(normal, 0.) * viewMatrix).xyz); float bord = 1. - clamp(dot(normalize(normal), normalize(vViewPosition)), 0., 1.); outgoingLight *= 0.81 + 0.15 * nM.y + 0.09 * dot(nM.xz, vec2(0.57, 0.82)); ${EPAULE} outgoingLight = min(outgoingLight + diffuseColor.rgb * 0.16 * bord * bord * bord, diffuseColor.rgb * 1.15); }`;
+// Le verre d'un meuble (voir `nuanceurVerreTeinte`) : clair, il se devine ; son bord, de biais, renvoie le jour.
+const VERRE = `{ vec3 vu = normalize(vViewPosition); vec3 nv = dot(normal, vu) < 0.0 ? -normal : normal;
+  float f = pow(1.0 - clamp(dot(nv, vu), 0.0, 1.0), 4.0); vec3 t = diffuseColor.rgb / max(vColor, vec3(0.05));
+  float clair = smoothstep(0.02, 0.6, dot(t, vec3(0.30, 0.60, 0.10)));
+  float lueur = pow(clamp(dot(nv, normalize(vec3(-0.35, 0.62, 0.70))), 0.0, 1.0), 90.0) * 0.45;
+  diffuseColor.a = clamp(mix(0.32, 0.08, clair) + 0.45 * f + lueur, 0.0, 1.0);
+  outgoingLight = mix(t, vec3(0.93, 0.94, 0.95), clamp(0.6 * f + 1.6 * lueur, 0.0, 1.0)); }`;
+const TISSU = `{ vec3 nM = normalize((vec4(normal, 0.) * viewMatrix).xyz); float bord = 1. - clamp(dot(normalize(normal), normalize(vViewPosition)), 0., 1.); outgoingLight *= 0.81 + 0.15 * nM.y + 0.09 * dot(nM.xz, vec2(0.57, 0.82)); ${EPAULE} outgoingLight = min(outgoingLight + diffuseColor.rgb * 0.16 * bord * bord * bord, diffuseColor.rgb * 1.15); outgoingLight = mix(outgoingLight, diffuseColor.rgb * 1.02, 0.72 * step(0.985, roughness)); }`;
 let blanc = null;
 function imageDuJour(j) { if (!j) { blanc = blanc || new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blanc.needsUpdate = true; return blanc; }
   const t = new THREE.DataTexture(j.pixels, j.largeur, j.hauteur, THREE.RGBAFormat); t.colorSpace = S; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
@@ -70,7 +77,7 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
     if (me >= 0.99) { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${MIROIR}\n#include <opaque_fragment>`); }; mat.customProgramCacheKey = () => 'miroir'; pose(geom, mat); continue; }
     if (me > 0.3 && me < 0.99) { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${METAL}\n#include <opaque_fragment>`); }; mat.customProgramCacheKey = () => 'metal'; mat.metalness = me; mat.roughness = ru; pose(geom, mat); continue; }
     const plafond = 'outgoingLight = min(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * 1.15);';
-    const regle = c === 8 ? `outgoingLight = min(mix(diffuseColor.rgb, outgoingLight + diffuseColor.rgb * 0.16, 0.35), diffuseColor.rgb); ${LUSTRE}` : c === 3 || c === 4 ? plafond : c === 7 ? `${plafond} outgoingLight += diffuseColor.rgb * 0.22;` : `outgoingLight += diffuseColor.rgb * 0.16; ${c === 2 ? TISSU : `${EPAULE} ${LUSTRE}`}`;
+    const regle = c === 8 ? `outgoingLight = min(mix(diffuseColor.rgb, outgoingLight + diffuseColor.rgb * 0.16, 0.35), diffuseColor.rgb); ${LUSTRE}` : c === 3 ? VERRE : c === 4 ? plafond : c === 7 ? `${plafond} outgoingLight += diffuseColor.rgb * 0.22;` : `outgoingLight += diffuseColor.rgb * 0.16; ${c === 2 ? TISSU : `${EPAULE} ${LUSTRE}`}`;
     mat.roughness = ru; mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${regle}\n#include <opaque_fragment>`); };
     mat.customProgramCacheKey = () => `regle${c}`; pose(geom, mat, c === 3 ? 6 : 0); }
   if (p.aretes && p.aretes.length) { const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(p.aretes, 3)); const l = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: new THREE.Color().setRGB(0.33, 0.31, 0.29, S), transparent: true, opacity: jour ? 0.2 : 0.42, depthWrite: false })); l.renderOrder = 3; g.add(l); }

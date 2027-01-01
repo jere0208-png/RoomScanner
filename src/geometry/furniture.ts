@@ -480,6 +480,7 @@ const AUTRES: Record<string, string> = {
   cadre: 'Tableau',
   horloge: 'Horloge',
   vase: 'Vase',
+  objet: 'Objet',
   rideau: 'Rideaux',
   piano: 'Piano',
   aquarium: 'Aquarium',

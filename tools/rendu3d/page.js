@@ -1,3 +1,4 @@
+/* global atob */
 import * as THREE from 'three';
 import { construire, lumieres } from 'ICI_DOUBLURES/rendu3d.js';
 const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); document.body.appendChild(r.domElement);

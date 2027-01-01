@@ -729,3 +729,15 @@ Les plans abîmés, 01/01/2027 (`tour8/plans-abimes`). Un plan abîmé s'ouvre r
 10. Essayé sur des logements inventés et des scans simulés seulement : aucun vrai relevé de studio.
 
 À reprendre sur « face au mur » (vu sur les planches du 01/01/2027) : le mur de cadres « En escalier » laisse encore une bande vide entre le mur et le tiroir ; des noms de tuiles sont coupés (« Étagère sur équer… », « Étagère à crémaill… », « Télévision mur… » en grand texte) ; en 375 × 667, le message « Place libre » couvre la hauteur affichée.
+
+Un petit objet sur un meuble, 01/01/2027 (`tour8/objets-poses`). Touché, il va au meuble qui l'attend ; glissé dessus, il s'y pose ; il le suit, et part avec lui. Ce qu'il faut savoir avant d'y toucher :
+1. Rien n'est enregistré : « posé » se lit à la géométrie (`posesSurMeubles`), comme les chaises d'une table. Le plateau se lit sur le modèle du meuble, vu du ciel, à 2 cm près : un meuble neuf au catalogue n'a rien à déclarer.
+2. Le suivi est à la porte du magasin (`set`, `emporterCeQuiEstPose`) : un geste neuf n'a rien à appeler. « Annuler » et « Refaire » passent à côté, par `rendreLEtat`.
+3. Un objet de plus : sa clé dans `POSABLES` (qui l'attend, dans l'ordre), son modèle dans `modelesPoses3d`, son symbole, son mot de recherche, et une place dans `OBJETS` de `objetsposes`.
+4. Une table de chevet de 46 cm tient une lampe, pas une lampe et des livres : le second descend au sol, et le message le dit. Des livres plus petits, ou la lampe qui se pousse, seraient plus généreux.
+5. Aux flèches, un objet au sol ne monte pas sur le meuble voisin : il le contourne. Au doigt, si.
+6. Le catalogue garde des hauteurs à lui (micro-ondes 1 m, télé sur pied 45 cm) : `aHauteurDuPlateau` les ramène au plateau dans les idées de meubles et à l'ouverture d'un plan. Une hauteur réglée à la main n'est jamais reprise.
+7. En « Décorer », l'objet tenu garde l'ombre de son plateau, et ce que porte une étagère la suit sous le doigt (`useObjetsTenus`). Une étagère garnie n'a pas de place libre : il faut choisir « Garniture : Vide ».
+8. Un meuble choisi avant d'ouvrir le catalogue n'est pas préféré aux autres ; la pièce choisie, si.
+9. Bibliothèques, vitrines, réfrigérateurs hauts ne portent rien : au-delà de 1,75 m on ne voit plus l'objet. Poser DANS une bibliothèque reste à faire.
+10. Une télé relevée par le scan suit son meuble, mais reste si on le retire : c'est une mesure.

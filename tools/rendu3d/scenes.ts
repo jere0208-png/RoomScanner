@@ -14,6 +14,7 @@ import { foyersDeLaScene, foyersEnNombres } from '../../src/geometry/lumieres';
 import { maillageDeLaMaquette } from '../../src/geometry/maquette3d';
 import { maillageDesMeubles, modeleDe } from '../../src/geometry/modeles3d';
 import { buildScene } from '../../src/geometry/scene3d';
+import { roomParts } from '../../src/geometry/floorplan';
 import { maillageDeLaVisite } from '../../src/geometry/visite3d';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../../src/ui/maquette';
 
@@ -55,4 +56,29 @@ export function articleSeul(cle: string) {
   const m = modeleDe({ id: o.id, category: i.category, modele: cle, width: i.w, depth: i.d, height: i.h, cx: 0, cz: 0, yaw: 0, yb: 0 } as never);
   const t = o.transform;
   return { scene: visite({ ...p, fixtures: [], ceiling: [] } as PlanPret), triangles: m.triangles, lots: m.groupes.length, centre: [t[12], (i.base ?? 0) + i.h / 2, t[14]], taille: [i.w, i.h, i.d], piece: [L, P] };
+}
+
+/** D'où regarder chaque pièce : à hauteur d'œil, de l'endroit dégagé d'où l'on voit le plus de ses meubles. */
+export function vues(cle: string): [string, number[], number[]][] {
+  const p = logement(cle);
+  const objets = p.objects.map((o) => ({ x: o.transform[12], y: o.transform[13], z: o.transform[14], c: o.transform[0], s: o.transform[2], w: o.width, d: o.depth ?? 0.5, h: o.height }));
+  const dans = (pts: { x: number; z: number }[], x: number, z: number) => pts.reduce((v, a, k) => { const b = pts[(k + 1) % pts.length]; return a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x ? !v : v; }, false);
+  return roomParts(p.walls, p.rooms as never).flatMap((r, rang): [string, number[], number[]][] => {
+const pts = r.surface?.pts ?? [];
+    if (pts.length < 3) return [];
+    const [xs, zs] = [pts.map((q) => q.x), pts.map((q) => q.z)];
+    const ici = objets.filter((o) => dans(pts, o.x, o.z));
+    if (ici.length < 2) return [];
+    let mieux = { note: -1, oeil: [0, 0], vers: [0, 0] };
+    for (let x = Math.min(...xs) + 0.35; x < Math.max(...xs); x += 0.2) for (let z = Math.min(...zs) + 0.35; z < Math.max(...zs); z += 0.2) {
+      if (![[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([a, b]) => dans(pts, x + a, z + b))) continue;
+      if (ici.some((o) => { const [dx, dz] = [x - o.x, z - o.z]; return Math.abs(dx * o.c - dz * o.s) < o.w / 2 + 0.3 && Math.abs(dx * o.s + dz * o.c) < o.d / 2 + 0.3; })) continue;
+      for (let t = 0; t < 24; t++) {
+        const [cx, cz] = [Math.cos((t * Math.PI) / 12), Math.sin((t * Math.PI) / 12)];
+        const note = ici.reduce((n, o) => { const [dx, dz] = [o.x - x, o.z - z]; const l = Math.hypot(dx, dz); return (dx * cx + dz * cz) / l > 0.84 && l > 1.1 ? n + (o.w * Math.max(o.h, o.d)) / Math.sqrt(l) + 0.15 : n; }, 0);
+        if (note > mieux.note) mieux = { note, oeil: [x, z], vers: [x + cx * 2.5, z + cz * 2.5] };
+      }
+    }
+    return mieux.note < 0.6 ? [] : [[`${rang}`, [mieux.oeil[0], 1.55, mieux.oeil[1]], [mieux.vers[0], 0.85, mieux.vers[1]]]];
+  });
 }
