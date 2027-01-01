@@ -6392,6 +6392,8 @@ export function ResultScreen() {
             // L'image ne montre que son étage : l'autre, en gris, barrait les noms de pièces.
             filigrane={capturing ? undefined : filigrane}
             pleinCadre={capturing}
+            // Sous « Décorer » : il se redessine une fois, quand la feuille se ferme.
+            fige={decorant && vue === '2d'}
             /* Les fantômes bleus d'un mur neuf, et le doigt qui tranche. */
             poses={posesDuPlan}
             traceMurs={trace && vue === '2d' && !capturing ? { coins: trace.coins, aimant: trace.aimant, epaisseur: trace.epaisseur, bas: basDuTrace } : null}
