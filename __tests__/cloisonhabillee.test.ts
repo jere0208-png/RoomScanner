@@ -183,4 +183,11 @@ describe('un doute, mur par mur', () => {
       expect(jouer(2.0, 2.1, [{ ...lu, ...quoi, doute: true }], cuisine)).toBeCloseTo(2.0, 2);
     }
   });
+
+  it('un dressing d’angle, deux cloisons du même trait : ni l’une ni l’autre n’a été vue monter, elles restent', () => {
+    const surfaces = [...piece(4, H, H), cote('lu', [0, 2], [2, 2], 2.05), cote('retour', [2, 2], [2, 0.8], 2.05)];
+    const un = { longueur: 2, cote: 1 as const, etat: 'plafond' as const, plafond: 0.45, monte: 0.45, doute: true as const };
+    const r = { modelPath: '', surfaces, objects: [], maillage: carte(surfaces), hautsDesMurs: [{ ...un, mur: 'lu', place: [1, 2, 1, 0] }, { ...un, mur: 'retour', longueur: 1.2, place: [2, 1.4, 0, -1] }] } as unknown as ScanResult;
+    for (const mur of ['lu', 'retour']) expect([mur, sommet(r, mur).toFixed(2)]).toEqual([mur, '2.05']);
+  });
 });
