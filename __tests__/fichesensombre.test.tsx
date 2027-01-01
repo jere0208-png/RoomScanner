@@ -7,7 +7,7 @@
  * (6,9:1) dans la fiche principale : deux bleus pour la même famille.
  */
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Path } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 
@@ -111,4 +111,18 @@ it.each([['en clair', false], ['en sombre', true]] as [string, boolean][])('les 
     // Et ce qui s'y lit reste lisible.
     expect(ratio(c.inkFaint, String(fond(n)))).toBeGreaterThanOrEqual(4.5);
   }
+});
+
+it('le chevron « › » d’une fiche a le bleu de ses voisins', () => {
+  const c = monter((styles) => (
+    <StripBar styles={styles} strong="porte" note="" actions={['Sens', 'Largeur', 'Hauteur', 'Modèle', 'Couleur', 'Volet'].map((label) => ({ label, icone: SOLAIRES.murs, sansMot: true, onPress: rien }))} />
+  ), 'bleu');
+  const defile = t.root.findByType(ScrollView);
+  act(() => {
+    defile.props.onLayout({ nativeEvent: { layout: { width: 200, height: 60 } } });
+    defile.findAllByType(View).filter((n) => typeof n.props.onLayout === 'function')
+      .forEach((n) => n.props.onLayout({ nativeEvent: { layout: { x: 0, width: 52 } } }));
+  });
+  const fleche = t.root.findAllByType(Presse).find((n) => n.props.accessibilityLabel === 'Voir les autres gestes')!;
+  expect(fleche.findByType(Path).props.stroke).toBe(c.bleuTexte);
 });
