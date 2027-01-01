@@ -1,0 +1,19 @@
+1034.24 maquett-973 visite=false fenetre=true
+1034.25 maquett-973 visite=false demande 1 familles=11 meubles=123852 mur=0
+1034.25 maquett-973 visite=false debut 1
+1034.25 bati fait
+1034.36 sols et images faits
+1035.49 fil principal bloque 1.2 s
+1035.49 maquett-973 visite=false fin 1 rendu=true
+1035.49 maquett-973 visite=false accroche 1 gardee=true
+1040.00 fil principal bloque 4.5 s
+1054.27 visite--43 visite=true fenetre=true
+1054.28 visite--43 visite=true demande 1 familles=11 meubles=123852 mur=6744
+1054.28 visite--43 visite=true debut 1
+1054.83 jour cuit true
+1054.85 bati fait
+1054.85 sols et images faits
+1054.86 visite--43 visite=true fin 1 rendu=true
+1054.90 maquett-973 visite=false fenetre=false
+1055.05 visite--43 visite=true accroche 1 gardee=true
+1082.32 fil principal bloque 3.1 s

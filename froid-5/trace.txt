@@ -1,0 +1,19 @@
+2100.98 maquett-287 visite=false fenetre=true
+2100.98 maquett-287 visite=false demande 1 familles=11 meubles=123330 mur=0
+2100.98 maquett-287 visite=false debut 1
+2100.99 bati fait
+2101.07 sols et images faits
+2102.36 maquett-287 visite=false fin 1 rendu=true
+2102.75 maquett-287 visite=false accroche 1 gardee=true
+2102.78 fil principal bloque 1.8 s
+2107.66 fil principal bloque 2.9 s
+2118.35 visite--75 visite=true demande 1 familles=11 meubles=123330 mur=6744
+2118.35 visite--75 visite=true debut 1
+2118.36 visite--75 visite=true fenetre=true
+2118.88 jour cuit true
+2118.92 bati fait
+2118.93 sols et images faits
+2118.97 visite--75 visite=true fin 1 rendu=true
+2119.02 maquett-287 visite=false fenetre=false
+2119.21 visite--75 visite=true accroche 1 gardee=true
+2120.62 fil principal bloque 1.1 s

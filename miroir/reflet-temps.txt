@@ -1,0 +1,9 @@
+tour 0 reflet    0 | preparer 0.28 ms | carte 0.04 ms | image 2.31 ms, 432.8 images/s | 110 images
+tour 0 reflet  512 | preparer 0.52 ms | carte 0.05 ms | image 2.76 ms, 362.7 images/s | 110 images
+tour 0 reflet 1024 | preparer 0.49 ms | carte 0.05 ms | image 2.54 ms, 393.2 images/s | 110 images
+tour 1 reflet    0 | preparer 0.24 ms | carte 0.04 ms | image 2.01 ms, 498.6 images/s | 110 images
+tour 1 reflet  512 | preparer 0.44 ms | carte 0.05 ms | image 2.33 ms, 429.3 images/s | 110 images
+tour 1 reflet 1024 | preparer 0.48 ms | carte 0.05 ms | image 2.50 ms, 399.4 images/s | 110 images
+tour 2 reflet    0 | preparer 0.25 ms | carte 0.04 ms | image 2.08 ms, 480.8 images/s | 110 images
+tour 2 reflet  512 | preparer 0.47 ms | carte 0.05 ms | image 2.36 ms, 423.6 images/s | 110 images
+tour 2 reflet 1024 | preparer 0.46 ms | carte 0.05 ms | image 2.48 ms, 403.3 images/s | 110 images
