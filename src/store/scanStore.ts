@@ -66,11 +66,12 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import type { Luminaire } from '../geometry/luminaires';
-import { avecLAmbiance, poseeParLApp, sans } from '../geometry/ambiances';
+import { accorderALaPiece, avecLAmbiance, poseeParLApp, sans } from '../geometry/ambiances';
 import { numeroDeCopie } from '../geometry/origineDesLampes';
 import { sansDoublon } from '../geometry/doublons';
 import { marqueNeuve, numeroNeuf } from '../geometry/numeroNeuf';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
+import { avecCesMeubles, type PoseDeMeubles } from '../geometry/pieceAVivre';
 import { sansCesLampes } from '../geometry/lampes';
 import type {
   FloorData,
@@ -188,6 +189,8 @@ import {
   seGenent,
   type AccrocheAuMur,
 } from '../geometry/niche';
+import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
+import { pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
 import { meublesQuiSuivent, pointQuiSuit } from '../geometry/redressement';
@@ -328,6 +331,8 @@ export interface RoomEntry {
    * nuancier la retire — il porte sa propre teinte.
    */
   solTeinte?: string;
+  /** L'AMBIANCE CHOISIE — une clé d'`AMBIANCES` : ce qu'on ajoute ensuite en prend les teintes. */
+  ambiance?: string;
   /**
    * LES MURS D'ACCENT — identifiant de mur → clé de peinture. Seule la face
    * qui regarde CETTE pièce prend la teinte : le mur d'accent du séjour ne
@@ -4953,6 +4958,8 @@ export interface ScanState {
    * neuf arrive, en un seul « Annuler » (voir `geometry/pieceAEclairer`).
    */
   poserEclairage: (pose: PoseDEclairage) => void;
+  /** Pose une idée de meubles, et retire ce qu'elle remplace : un seul « Annuler ». Rien n'est retouché ailleurs. */
+  poserMeubles: (pose: PoseDeMeubles) => void;
   /** Retire des lampes, et l'interrupteur caché qui n'allumait qu'elles : un seul « Annuler » (voir `sansCesLampes`). */
   retirerLampes: (ids: string[]) => void;
   /**
@@ -6370,6 +6377,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(kept?.hauteur ? { hauteur: kept.hauteur } : {}),
         ...(kept?.sol ? { sol: kept.sol } : {}),
         ...(kept?.solTeinte ? { solTeinte: kept.solTeinte } : {}),
+        ...(kept?.ambiance ? { ambiance: kept.ambiance } : {}),
         ...(accents ? { accents } : {}),
         ...(seule && kept?.releve ? { releve: kept.releve } : {}),
       };
@@ -11862,6 +11870,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ...(garde?.hauteur ? { hauteur: garde.hauteur } : {}),
           ...(garde?.sol ? { sol: garde.sol } : {}),
           ...(garde?.solTeinte ? { solTeinte: garde.solTeinte } : {}),
+          ...(garde?.ambiance ? { ambiance: garde.ambiance } : {}),
           ...(accents ? { accents } : {}),
         };
       });
@@ -14258,7 +14267,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({
         objects: [
           ...st.objects,
-          {
+          // Aux teintes de sa pièce, si elle a une ambiance.
+          accorderALaPiece({
             id,
             category: item.category,
             width: item.w,
@@ -14276,7 +14286,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             // plancher où il l'a trouvé, souvent un demi-mètre plus bas, et
             // le meuble se retrouvait sinon suspendu en l'air.
             transform: catalogTransform(item, x, z, solDe(ici.walls.length > 0 ? ici.walls : st.walls)),
-          },
+          }, st.rooms),
         ],
         dirty: true,
       });
@@ -14365,14 +14375,29 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               ],
             )
           : null;
-      if (adosse) auMur = adosse;
+      /*
+        LE BON SENS DE LA POSE — T2 créé de zéro au banc, 01/01/2027 : la table
+        arrivait sur le canapé, le meuble TV au milieu du séjour, le chevet
+        derrière la porte. Ce qui va avec un autre meuble, ou loin des murs, se
+        cherche par `poseMeubles` ; l'adossé garde sa place si rien n'y cloche.
+      */
+      const aMeubler =
+        degage && accueil && !surUnIlot && (!mural || seCherche(item.key))
+          ? pieceAMeubler(ici, accueil, st.objects.filter((o) => roomOf(o) === accueil.roomId), solDesMurs(ici.walls))
+          : null;
+      const article = articleDe(item);
+      const juste = (p: { centre: Pt; yaw: number } | null) =>
+        !!p && juger(aMeubler!, poseDe(article, { x: p.centre.x, z: p.centre.z, yaw: p.yaw })).length === 0;
+      const sensee = aMeubler && (seCherche(item.key) || (sAdosse(item.key) && !juste(adosse))) ? placerMeuble(aMeubler, article, { pres: { x, z } }) : null;
+      const choisie = sensee ? { centre: { x: sensee.x, z: sensee.z }, yaw: sensee.yaw } : adosse;
+      if (choisie) auMur = choisie;
       /*
         UN MURAL SE RANGE LE LONG DES MURS, PAS VERS LA PIÈCE (voir
         `placeLibreAuMur`). Sa place prise, il va à la plus proche ; ailleurs
         qu'à l'endroit visé, il évite aussi portes et fenêtres, que personne
         ne lui a demandé de couvrir. Sans place, il garde la sienne, au mur.
       */
-      if (mural && auMur && meublee && accueil?.surface) {
+      if (mural && auMur && !choisie && meublee && accueil?.surface) {
         const [emprise, autour] = [boite(), voisins()];
         const vise = auMur.centre;
         const libre = (baies: WallSeg[]) =>
@@ -14402,7 +14427,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         });
       }
       const pose = auMur ? auMur.centre : { x, z };
-      if (meublee && !adosse && !(mural && auMur)) {
+      if (meublee && !choisie && !(mural && auMur)) {
         get().rangerMeuble(id, pose.x, pose.z, undefined, true);
       }
       /*
@@ -14558,6 +14583,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({ ...avecLaPose(st, { ...pose, ceiling: pose.ceiling.map(poseeParLApp), fixtures: pose.fixtures.map(poseeParLApp) }), dirty: true });
     },
 
+    poserMeubles: (pose) => {
+      const st = get();
+      if (!pose.ajouter.length && !st.objects.some((o) => pose.retirer.includes(o.id))) return;
+      pushHistory('idees-meubles');
+      set({
+        objects: avecCesMeubles(st.objects, {
+          ...pose,
+          ajouter: pose.ajouter.map((o) => accorderALaPiece({ ...o, id: numeroNeuf('mb') }, st.rooms)),
+        }),
+        dirty: true,
+      });
+    },
+
     retirerLampes: (ids) => {
       const st = get();
       if (![...st.ceiling, ...st.fixtures].some((x) => ids.includes(x.id))) return;
@@ -14692,7 +14730,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         height,
         transform: t,
       };
-      set({ objects: st.objects.map((x) => (x.id === id ? neuf : x)), dirty: true });
+      // La teinte d'une ambiance va avec la sorte de meuble : un canapé devenu table prend le bois.
+      const accorde = neuf.accord ? accorderALaPiece(sans(neuf, 'accord') as ObjectData, st.rooms) : accorderALaPiece(neuf, st.rooms);
+      set({ objects: st.objects.map((x) => (x.id === id ? accorde : x)), dirty: true });
       // Aux cotes du catalogue, il se range sous le même « Annuler ». Un meuble
       // relevé garde ses cotes : sa place est la mesure, il ne bouge pas.
       if (releve) return;

@@ -1,0 +1,271 @@
+/**
+ * LES IDÉES DE MEUBLES — vote 49. Le moteur, la règle de la pièce déjà meublée,
+ * un seul « Annuler », et la page : ce qu'on voit, ce qu'on touche, ce que le
+ * plan reçoit.
+ */
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
+
+import React from 'react';
+import { Text } from 'react-native';
+import type { ObjectData } from 'react-native-room-scan';
+import TestRenderer, { act } from 'react-test-renderer';
+import { DecorSheet } from '../src/components/DecorSheet';
+import { IdeesMeublesSheet } from '../src/components/IdeesMeublesSheet';
+import { Iso3DView } from '../src/components/Iso3DView';
+import { pointInPolygon } from '../src/geometry/appearance';
+import { roomParts, type Pt } from '../src/geometry/floorplan';
+import { proposerMeubles, type PieceAVivre } from '../src/geometry/ideesDeMeubles';
+import { lirePieceAVivre, poseDeLIdee, vientDUneIdee, type PlanAMeubler, type PoseDeMeubles } from '../src/geometry/pieceAVivre';
+import { useScanStore } from '../src/store/scanStore';
+
+const st = () => useScanStore.getState();
+const plan = (): PlanAMeubler => {
+  const s = st();
+  return { walls: s.walls, openings: s.openings, rooms: s.rooms, parts: roomParts(s.walls, s.rooms), objects: s.objects };
+};
+const sejour = () => st().rooms.find((r) => /s[ée]jour|salon/i.test(r.name))!.id;
+const chambre = () => st().rooms.find((r) => /chambre/i.test(r.name))!.id;
+const chez = (id: string) => st().objects.filter((o) => o.roomId === id);
+const vider = (id: string) => act(() => useScanStore.setState({ objects: st().objects.filter((o) => o.roomId !== id) }));
+/** La énième idée, posée par le magasin. */
+const poser = (id: string, n = 0, garder = true) => {
+  const lue = lirePieceAVivre(plan(), id, garder)!;
+  const idee = proposerMeubles(lue.piece)[n];
+  act(() => st().poserMeubles(poseDeLIdee(plan(), lue, id, idee)));
+  return idee;
+};
+
+beforeEach(() => {
+  act(() => {
+    st().reset();
+    st().ouvrirExemple();
+    useScanStore.setState({ dirty: true, scanName: 'Chantier' });
+    st().commitCurrent();
+  });
+});
+
+const carre = (l: number, p: number): Pt[] => [{ x: 0, z: 0 }, { x: l, z: 0 }, { x: l, z: p }, { x: 0, z: p }];
+const piece = (l: number, p: number, usage: PieceAVivre['usage'], o: Partial<PieceAVivre> = {}): PieceAVivre => ({
+  contour: carre(l, p),
+  // La porte en bas à gauche, et la place de son battant ; la fenêtre en face.
+  portes: [{ a: { x: 0.3, z: p }, b: { x: 1.13, z: p } }],
+  zones: [[{ x: 0.3, z: p - 0.83 }, { x: 1.13, z: p - 0.83 }, { x: 1.13, z: p }, { x: 0.3, z: p }]],
+  fenetres: [{ a: { x: l / 2 - 0.6, z: 0 }, b: { x: l / 2 + 0.6, z: 0 }, bas: 0.95 }],
+  meubles: [],
+  usage,
+  hauteur: 2.5,
+  ...o,
+});
+
+describe('quoi mettre, et comment vivre la pièce', () => {
+  it.each([
+    ['sejour', 5, 4, /^canape/], ['chambre', 3.6, 3.2, /^lit/], ['bureau', 3.2, 3, /^bureau/], ['entree', 2.6, 1.8, /./], ['sdb', 2.8, 2.4, /^(douche|baignoire)/],
+  ] as const)('%s : au moins trois idées différentes, chacune avec ce que la pièce demande', (usage, l, p, cle) => {
+    const idees = proposerMeubles(piece(l, p, usage));
+    expect(idees.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(idees.map((i) => i.nom)).size).toBe(idees.length);
+    expect(idees.slice(0, 2).every((i) => i.poses.some((m) => cle.test(m.cle)))).toBe(true);
+  });
+
+  it('chaque meuble est dans la pièce, sous le plafond, et jamais dans la porte', () => {
+    for (const p of [piece(5, 4, 'sejour'), piece(3.6, 3.2, 'chambre'), piece(3.4, 2.6, 'cuisine'), piece(3.2, 3, 'enfant', { hauteur: 2.1 })]) {
+      for (const i of proposerMeubles(p)) {
+        for (const m of i.poses) {
+          expect(pointInPolygon({ x: m.cx, z: m.cz }, p.contour)).toBe(true);
+          expect(m.haut).toBeLessThanOrEqual(p.hauteur + 0.01);
+          if (m.haut > 0.05 && m.bas < 1.9) expect(pointInPolygon({ x: m.cx, z: m.cz }, p.zones[0])).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('une table a des chaises en nombre pair, et la carte dit le vrai nombre de places', () => {
+    for (const i of proposerMeubles(piece(6, 4.5, 'sejour'))) {
+      const sieges = i.poses.filter((m) => /^(chaise|tabouret)/.test(m.cle)).length;
+      if (i.poses.some((m) => /^table(Repas|Ronde|Ovale|Extensible)/.test(m.cle))) expect(sieges % 2).toBe(0);
+      const dites = /(\d+) places?/.exec(i.detail);
+      if (dites) expect(Number(dites[1])).toBe(sieges);
+    }
+  });
+
+  it('un placard sans place n’a aucune idée, plutôt qu’une mauvaise', () => {
+    expect(proposerMeubles(piece(0.9, 0.8, 'rangement'))).toEqual([]);
+  });
+});
+
+describe('quand la pièce est déjà meublée', () => {
+  it('tout reste, et l’idée vient autour', () => {
+    const avant = st().objects;
+    poser(sejour());
+    for (const o of avant) expect(st().objects).toContainEqual(o);
+    expect(st().objects.length).toBeGreaterThan(avant.length);
+  });
+
+  it('« Garder mes meubles » éteint : ses meubles partent, la cuisine et le verrouillé restent', () => {
+    const fauteuil = chez(sejour()).find((o) => /sofa|canape/.test(o.category + (o.modele ?? '')))!;
+    act(() => st().verrouillerMeuble(fauteuil.id, true));
+    const cuisine = chez(sejour()).filter((o) => /^(oven|stove|sink|refrigerator|dishwasher)$/.test(o.category)).map((o) => o.id);
+    expect(cuisine.length).toBeGreaterThan(0);
+    const lue = lirePieceAVivre(plan(), sejour(), false)!;
+    expect(lue.siens).toBeGreaterThan(0);
+    expect(lue.partent).toHaveLength(lue.siens);
+    for (const id of [fauteuil.id, ...cuisine]) expect(lue.partent).not.toContain(id);
+    poser(sejour(), 0, false);
+    for (const id of [fauteuil.id, ...cuisine]) expect(st().objects.some((o) => o.id === id)).toBe(true);
+    for (const id of lue.partent) expect(st().objects.some((o) => o.id === id)).toBe(false);
+  });
+
+  it('une seconde idée remplace la première', () => {
+    vider(chambre());
+    poser(chambre(), 0);
+    const premiers = chez(chambre()).map((o) => o.id);
+    expect(lirePieceAVivre(plan(), chambre())!.siens).toBe(0);
+    const idee = poser(chambre(), 1);
+    expect(chez(chambre())).toHaveLength(idee.poses.length);
+    expect(chez(chambre()).some((o) => premiers.includes(o.id))).toBe(false);
+  });
+
+  it('déplacé ou recoloré, le meuble d’une idée devient le sien', () => {
+    vider(chambre());
+    poser(chambre(), 0);
+    const [a, b] = chez(chambre());
+    act(() => st().setObjectCenter(a.id, a.transform[12] + 0.3, a.transform[14] + 0.2, true));
+    act(() => useScanStore.setState({ objects: st().objects.map((o) => (o.id === b.id ? { ...o, teinte: '#A03050' } : o)) }));
+    const lue = lirePieceAVivre(plan(), chambre())!;
+    expect(lue.siens).toBe(2);
+    expect(lue.partent).not.toContain(a.id);
+    expect(lue.partent).not.toContain(b.id);
+  });
+
+  it('un seul « Annuler » rend tout, et l’ambiance de la pièce habille les nouveaux', () => {
+    act(() => st().appliquerAmbiance([sejour()], 'sauge', 'chene'));
+    const avant = st().objects;
+    poser(sejour(), 0, false);
+    const canape = chez(sejour()).find((o) => vientDUneIdee(o) && /^canape/.test(o.modele ?? ''))!;
+    expect(canape.accord?.teinte).toMatch(/^#/);
+    expect(st().objects).not.toEqual(avant);
+    expect(chez(sejour()).filter(vientDUneIdee).length).toBeGreaterThan(0);
+    act(() => st().undo());
+    expect(st().objects).toEqual(avant);
+  });
+});
+
+describe('la page', () => {
+  let t: TestRenderer.ReactTestRenderer;
+  const touches = () => t.root.findAll((n) => typeof n.type !== 'string' && typeof n.props.onPress === 'function' && !!n.props.accessibilityLabel);
+  const noms = () => [...new Set(touches().map((x) => x.props.accessibilityLabel as string))];
+  const touche = (nom: string | RegExp) => {
+    const b = touches().find((x) => (typeof nom === 'string' ? x.props.accessibilityLabel === nom : nom.test(x.props.accessibilityLabel)));
+    if (!b) throw new Error(`Pas de ${nom} parmi ${noms().join(' | ')}`);
+    return b;
+  };
+  const appuyer = (nom: string | RegExp) => act(() => { touche(nom).props.onPress(); });
+  const reflechir = () => { for (let i = 0; i < 400 && jest.getTimerCount() > 0; i++) act(() => { jest.advanceTimersByTime(5); }); };
+  const vue = () => t.root.findByType(Iso3DView).props;
+  const ouvrir = (id: string, o: Partial<React.ComponentProps<typeof IdeesMeublesSheet>> = {}) => {
+    const onPoser = jest.fn<void, [PoseDeMeubles]>();
+    const onClose = jest.fn();
+    act(() => { t = TestRenderer.create(<IdeesMeublesSheet roomId={id} plan={plan()} onPoser={onPoser} onClose={onClose} {...o} />); });
+    reflechir();
+    return { onPoser, onClose };
+  };
+  const cartes = () => touches().filter((x) => x.props.accessibilityState?.selected !== undefined);
+  const prise = () => cartes().find((x) => x.props.accessibilityState.selected)!.props.accessibilityLabel as string;
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => { act(() => t?.unmount()); jest.useRealTimers(); });
+
+  it('s’ouvre sur « Ma pièce », montrée telle qu’elle est, et la garder n’écrit rien', () => {
+    const avant = st().objects;
+    const { onPoser, onClose } = ouvrir(sejour());
+    expect(prise()).toMatch(/^Ma pièce/);
+    expect(vue().meublesEssai ?? null).toBeNull();
+    expect(vue().focusRoomId).toBe(sejour());
+    appuyer('Garder ma pièce');
+    expect(onPoser).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(st().objects).toBe(avant);
+  });
+
+  it('une carte change la maquette sous le même angle ; le bouton pose ce qu’on voit', () => {
+    vider(chambre());
+    const { onPoser } = ouvrir(chambre());
+    const angle = vue().value;
+    const carte = cartes().find((x) => !/^Ma pièce/.test(x.props.accessibilityLabel))!.props.accessibilityLabel;
+    appuyer(carte);
+    expect(prise()).toBe(carte);
+    act(() => { jest.advanceTimersByTime(5000); });
+    expect(vue().value).toEqual(angle);
+    const montres = vue().meublesEssai as ObjectData[];
+    appuyer('Mettre ces meubles');
+    const pose = onPoser.mock.calls[0][0];
+    expect(pose.ajouter.length).toBeGreaterThan(0);
+    for (const o of pose.ajouter) expect(montres).toContainEqual(o);
+    expect(chez(chambre())).toHaveLength(0);
+  });
+
+  it('« Garder mes meubles » n’existe que s’il y en a ; éteint, le bouton dit combien partent', () => {
+    vider(chambre());
+    ouvrir(chambre());
+    expect(noms()).not.toContain('Garder mes meubles');
+    act(() => t.unmount());
+    const siens = lirePieceAVivre(plan(), sejour())!.siens;
+    ouvrir(sejour());
+    expect(touche('Garder mes meubles').props.accessibilityState.checked).toBe(true);
+    appuyer('Garder mes meubles');
+    reflechir();
+    appuyer(cartes().find((x) => !/^Ma pièce/.test(x.props.accessibilityLabel))!.props.accessibilityLabel);
+    expect(noms()).toContain(`Remplacer mes ${siens} meubles`);
+  });
+
+  it('« D’autres idées » en montre trois nouvelles, et sa pièce reste là', () => {
+    vider(chambre());
+    ouvrir(chambre());
+    const avant = cartes().map((x) => x.props.accessibilityLabel);
+    appuyer('D’autres idées');
+    const apres = cartes().map((x) => x.props.accessibilityLabel);
+    const neuves = apres.filter((x) => !/^Ma pièce/.test(x));
+    expect(neuves.length).toBeGreaterThan(0);
+    for (const n of neuves) expect(avant).not.toContain(n);
+    expect(prise()).toMatch(/^Ma pièce/);
+  });
+
+  it('une pièce où rien ne tient le dit', () => {
+    // Un grand meuble verrouillé tient toute la chambre.
+    const [o] = chez(chambre());
+    vider(chambre());
+    const pts = plan().parts.find((p) => p.roomId === chambre())!.surface!.pts;
+    const [xs, zs] = [pts.map((p) => p.x), pts.map((p) => p.z)];
+    const milieu = (v: number[]) => (Math.min(...v) + Math.max(...v)) / 2;
+    const transform = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, milieu(xs), o.transform[13], milieu(zs), 1];
+    const geant = { ...o, width: Math.max(...xs) - Math.min(...xs) - 0.1, depth: Math.max(...zs) - Math.min(...zs) - 0.1, height: 2.2, transform, modele: undefined } as ObjectData;
+    act(() => useScanStore.setState({ objects: [...st().objects, geant] }));
+    act(() => st().verrouillerMeuble(geant.id, true));
+    const onUnParUn = jest.fn();
+    ouvrir(chambre(), { onUnParUn });
+    expect(t.root.findAllByType(Text).some((x) => /Aucune idée ne tient/.test([x.props.children].flat().join('')))).toBe(true);
+    expect(new Set(cartes().map((x) => x.props.accessibilityLabel)).size).toBe(1);
+    expect(noms()).toContain('Garder ma pièce');
+    appuyer('Choisir un par un');
+    expect(onUnParUn).toHaveBeenCalledTimes(1);
+  });
+
+  it('« Décorer » : la tuile Meubles d’une pièce vide mène aux idées ; meublée, une carte y mène', () => {
+    vider(chambre());
+    const onIdees = jest.fn();
+    // jest grossit les textes deux fois : la valeur d'une tuile ne s'affiche qu'à la taille courante.
+    jest.spyOn(jest.requireActual('react-native'), 'useWindowDimensions').mockReturnValue({ width: 393, height: 852, scale: 3, fontScale: 1 });
+    act(() => { t = TestRenderer.create(<DecorSheet visible onClose={jest.fn()} pieceInitiale={chambre()} onIdees={onIdees} />); });
+    expect(t.root.findAllByType(Text).some((x) => x.props.children === 'Des idées')).toBe(true);
+    appuyer('Meubles');
+    expect(onIdees).toHaveBeenLastCalledWith(chambre());
+    act(() => t.unmount());
+    act(() => { t = TestRenderer.create(<DecorSheet visible onClose={jest.fn()} pieceInitiale={sejour()} onIdees={onIdees} />); });
+    appuyer('Meubles');
+    appuyer('Des idées de meubles');
+    expect(onIdees).toHaveBeenLastCalledWith(sejour());
+  });
+});

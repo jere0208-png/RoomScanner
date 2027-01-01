@@ -104,6 +104,50 @@ describe('une ambiance accorde toute la pièce', () => {
   });
 });
 
+describe('ce qu’on ajoute ensuite', () => {
+  beforeEach(ouvrir);
+  const article = (cle: string) => CATALOG_ITEMS.find((i) => i.key === cle)!;
+  const nature = AMBIANCES.find((a) => a.cle === 'nature')!.palette!;
+  const poser = (cle: string) => {
+    const r = st().rooms.find((x) => /s[ée]jour/i.test(x.name))!;
+    const id = st().addObject(article(cle), 2.5, 2);
+    expect(st().objects.find((o) => o.id === id)!.roomId).toBe(r.id);
+    return id;
+  };
+  const meuble = (id: string) => st().objects.find((o) => o.id === id)!;
+
+  it('un meuble ajouté arrive dans les teintes de la pièce, même si l’on a repeint depuis', () => {
+    appliquer('nature');
+    const id = poser('canape2');
+    expect(meuble(id).accord?.teinte).toBe(nature.tissu);
+    expect(vue().get(id)![0]).toBe(nature.tissu);
+    st().setPeintureDesPieces(st().rooms.map((r) => r.id), 'blanc');
+    expect(meuble(poser('buffet')).accord?.teinte).toBe(nature.bois);
+  });
+
+  it('la couleur choisie par la personne l’emporte', () => {
+    appliquer('nature');
+    const id = poser('canape2');
+    st().setObjectTeinte(id, '#123456');
+    expect(meuble(id)).toMatchObject({ teinte: '#123456' });
+    expect(vue().get(id)![0]).toBe('#123456');
+  });
+
+  it('remplacé par un autre, il prend la teinte de sa nouvelle nature', () => {
+    appliquer('nature');
+    const id = poser('canape2');
+    st().remplacerMeuble(id, article('buffet'));
+    expect(meuble(id).accord?.teinte).toBe(nature.bois);
+  });
+
+  it('sans ambiance, ou revenu à « D’origine », un meuble garde ses couleurs', () => {
+    expect(meuble(poser('canape2')).accord).toBeUndefined();
+    appliquer('nature');
+    appliquer('origine');
+    expect(meuble(poser('canape2')).accord).toBeUndefined();
+  });
+});
+
 describe('les palettes se lisent', () => {
   const finitions = new Set(LUMINAIRES.flatMap((m) => m.finitions.map((f) => f.id)));
   it.each(VRAIES)('$nom : rien ne se fond dans le mur ni dans le sol', (a) => {
