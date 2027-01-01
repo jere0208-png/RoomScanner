@@ -1,0 +1,76 @@
+coffreRideaux | bon scan | ailleurs | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":12,"plafond:flou":1,"coffre":13,"plafond:decale":2} | 
+coffreRideaux | bon scan | dessous | posés 14/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:flou":1,"coffre":14,"plafond:creux":1,"plafond":1} | 
+coffreRideaux | bon scan | plafond | posés 15/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:flou":1,"coffre":15,"plafond":1} | 
+coffreRideaux | bon scan | renommé | posés 15/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:flou":1,"coffre":15,"plafond":1} | 
+coffreRideaux | passage rapide | dessous | posés 16/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":16,"plafond":1} | 
+coffreRideaux | passage rapide | plafond | posés 16/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":16,"plafond":1} | 
+enL | bon scan | ailleurs | posés 19/32 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":19,"plafond":18,"plafond:meuble":10,"plafond:decale":3} | 
+enL | bon scan | dessous | posés 22/32 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":22,"plafond":13,"plafond:meuble":10} | 
+enL | bon scan | plafond | posés 22/32 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":13,"coffre":22,"plafond:meuble":10} | 
+enL | bon scan | renommé | posés 22/32 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":13,"coffre":22,"plafond:meuble":10} | 
+enL | passage rapide | dessous | posés 22/32 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":22,"plafond":14,"plafond:meuble":10} | 
+enL | passage rapide | plafond | posés 22/32 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":14,"coffre":22,"plafond:meuble":10} | 
+enU | bon scan | ailleurs | posés 43/48 | mal cotés 0 | faux 0/16 | vide 1 | trop haut 0 | ≠1 pièce 0 | {"coffre":43,"plafond":16,"plafond:decale":4,"pente":1} | 
+enU | bon scan | dessous | posés 46/48 | mal cotés 0 | faux 0/16 | vide 2 | trop haut 0 | ≠1 pièce 0 | {"coffre":46,"pente":2,"plafond":16} | 
+enU | bon scan | plafond | posés 48/48 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":16,"coffre":48} | 
+hautsDeCuisine | bon scan | dessous | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":12,"plafond":1} | 
+hautsDeCuisineMurAMur | bon scan | ailleurs | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":10,"plafond:meuble":6,"plafond:decale":4,"plafond:sansDessous":2} | 
+hautsDeCuisineMurAMur | bon scan | dessous | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":10,"plafond:sansDessous":1} | 
+hautsDeCuisineMurAMur | bon scan | plafond | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":10} | 
+hautsDeCuisineMurAMur | bon scan | renommé | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":10} | 
+hautsDeCuisineMurAMur | flou | dessous | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":10,"plafond:sansDessous":1} | 
+hautsDeCuisineMurAMur | passage rapide | ailleurs | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":10,"plafond:meuble":6,"plafond:decale":4,"plafond:sansDessous":2} | 
+hautsDeCuisineMurAMur | passage rapide | dessous | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":10,"plafond:sansDessous":1} | 
+hautsDeCuisineMurAMur | passage rapide | plafond | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":10} | 
+hautsDeCuisineMurAMur | passage rapide | renommé | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":10} | 
+meubleDessous | bon scan | ailleurs | posés 10/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":13,"coffre":10,"plafond:meuble":3,"plafond:decale":3} | 
+meubleDessous | bon scan | dessous | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond:meuble":3,"plafond":2} | 
+meubleDessous | bon scan | plafond | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond:meuble":3,"plafond":2} | 
+meubleDessous | bon scan | renommé | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond:meuble":3,"plafond":2} | 
+meubleDessous | passage rapide | ailleurs | posés 10/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":12,"coffre":10,"plafond:meuble":3,"plafond:decale":3} | 
+meubleDessous | passage rapide | dessous | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond:meuble":3,"plafond":1} | 
+meubleDessous | passage rapide | plafond | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond:meuble":3,"plafond":1} | 
+meubleDessous | passage rapide | renommé | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond:meuble":3,"plafond":1} | 
+meubleGonfle | bon scan | ailleurs | posés 3/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":13,"plafond:meuble":10,"coffre":3,"plafond:decale":3} | 
+meubleGonfle | bon scan | dessous | posés 3/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":13,"coffre":3,"plafond":2} | 
+meubleGonfle | bon scan | plafond | posés 3/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":13,"coffre":3,"plafond":2} | 
+meubleGonfle | bon scan | renommé | posés 3/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":13,"coffre":3,"plafond":2} | 
+meubleGonfle | flou | dessous | posés 3/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":13,"coffre":3,"plafond":2} | 
+meubleGonfle | passage rapide | ailleurs | posés 3/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":12,"plafond:meuble":10,"coffre":3,"plafond:decale":3} | 
+meubleGonfle | passage rapide | dessous | posés 3/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":13,"coffre":3,"plafond":1} | 
+meubleGonfle | passage rapide | plafond | posés 3/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":13,"coffre":3,"plafond":1} | 
+meubleGonfle | passage rapide | renommé | posés 3/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond:meuble":13,"coffre":3,"plafond":1} | 
+miMur | bon scan | ailleurs | posés 10/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":11,"coffre":10,"plafond:decale":4,"plafond:meuble":2} | 
+miMur | bon scan | dessous | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond":1,"plafond:meuble":3} | 
+miMur | bon scan | plafond | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond":1,"plafond:meuble":3} | 
+miMur | bon scan | renommé | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond":1,"plafond:meuble":3} | 
+petitePiece | bon scan | ailleurs | posés 14/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":13,"coffre":14,"plafond:decale":1,"plafond:meuble":1} | 
+petitePiece | bon scan | dessous | posés 15/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":15,"plafond:meuble":1} | 
+petitePiece | bon scan | plafond | posés 15/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":15,"plafond:meuble":1} | 
+petitePiece | bon scan | renommé | posés 15/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":15,"plafond:meuble":1} | 
+petitePiece | flou et dérive | ailleurs | posés 14/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":13,"coffre":14,"plafond:decale":1,"plafond:meuble":1} | 
+petitePiece | flou et dérive | dessous | posés 15/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":15,"plafond:meuble":1} | 
+petitePiece | flou et dérive | plafond | posés 15/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":15,"plafond:meuble":1} | 
+petitePiece | flou et dérive | renommé | posés 15/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":15,"plafond:meuble":1} | 
+petitePiece | flou | ailleurs | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":13,"coffre":13,"plafond:decale":1,"plafond:flou":1,"plafond:meuble":1} | 
+petitePiece | flou | dessous | posés 14/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":14,"plafond:flou":1,"plafond:meuble":1} | 
+petitePiece | flou | plafond | posés 14/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":14,"plafond:flou":1,"plafond:meuble":1} | 
+petitePiece | flou | renommé | posés 14/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":14,"plafond:flou":1,"plafond:meuble":1} | 
+petitePiece | passage rapide | ailleurs | posés 14/16 | mal cotés 0 | faux 0/16 | vide 1 | trop haut 0 | ≠1 pièce 0 | {"plafond":12,"coffre":14,"plafond:decale":1,"pente":1,"plafond:meuble":1} | 
+petitePiece | passage rapide | dessous | posés 15/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":15,"plafond:meuble":1} | 
+petitePiece | passage rapide | plafond | posés 15/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":15,"plafond:meuble":1} | 
+petitePiece | passage rapide | renommé | posés 15/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":15,"plafond:meuble":1} | 
+retombee | bon scan | ailleurs | posés 12/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":16,"coffre":12,"plafond:meuble":3,"plafond:decale":1} | 
+retombee | bon scan | dessous | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond":10,"plafond:meuble":3} | 
+retombee | bon scan | plafond | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond":10,"plafond:meuble":3} | 
+retombee | bon scan | renommé | posés 13/16 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"coffre":13,"plafond":10,"plafond:meuble":3} | 
+rien | bon scan | ailleurs | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":16} | 
+rien | bon scan | dessous | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {} | 
+rien | bon scan | plafond | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {} | 
+rien | bon scan | renommé | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {} | 
+rien | flou | dessous | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {} | 
+rien | flou | plafond | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {} | 
+rien | passage rapide | ailleurs | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {"plafond":16} | 
+rien | passage rapide | dessous | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {} | 
+rien | passage rapide | plafond | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {} | 
+rien | passage rapide | renommé | posés 0/0 | mal cotés 0 | faux 0/16 | vide 0 | trop haut 0 | ≠1 pièce 0 | {} | 
