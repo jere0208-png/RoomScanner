@@ -287,7 +287,7 @@ func lesPassagesGardes() {
     return Reperes.Releve(repere: r.repere, trait: r.trait, murs: r.murs + [c], sols: r.sols)
   }
   var cloisons = 0
-  var (coupes, voisines, tordues, sauts, prouvees) = (0, 0, 0, 0, 0)
+  var (coupes, voisines, tordues, biais, sauts, prouvees) = (0, 0, 0, 0, 0, 0)
   for _ in 0..<300 {
     let (l, p) = (u(3.5, 6), u(3, 5))
     let (v, q) = (u(2.8, 4), p * u(0.75, 1))
@@ -298,6 +298,8 @@ func lesPassagesGardes() {
     if Reperes.ensemble([avecCloison(releve(1, x: 0, l: l, p: p), l / 2, p / 2), avecCloison(releve(1, x: 0, l: l, p: p, "ne", glisse: g), l / 2 + g / 2, p / 2 + g / 2)]) == [0, 1] { cloisons += 1 }
     // Le même repère, mais ARKit a sauté au milieu de la pièce : deux plans l'un sur l'autre.
     if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(1, x: 0, l: l, p: p, "nse", glisse: u(1, 2), tour: u(0.3, 1.2))]) != [0] { tordues += 1 }
+    // La pièce d'à côté, de biais : leur cloison se verrait deux fois.
+    if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(1, x: l + u(0.07, 0.2), l: v, p: q, glisse: u(0, 0.5), tour: u(0.08, 0.14))]).count != 1 { biais += 1 }
     // Après un appel, posée plus loin : rien ne se croise, et pourtant c'est la même pièce.
     if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(2, x: 0, l: l, p: p, "nse", glisse: u(8, 10), tour: u(0, 6))]) != [0] { sauts += 1 }
     // Après un appel, même bien posée à ce qu'il semble : le plus complet, seul.
@@ -306,6 +308,7 @@ func lesPassagesGardes() {
   verifier("passages : après une pause, la pièce finie et la pièce d'à côté se gardent toutes", coupes == 300 && voisines >= 270, "\(coupes) et \(voisines) sur 300")
   verifier("passages : une cloison au milieu de la pièce, revue, n'est pas en travers", cloisons >= 297, "\(cloisons) sur 300")
   verifier("passages : l'un en travers de l'autre, jamais les deux", tordues == 0, "\(tordues) sur 300")
+  verifier("passages : la pièce d'à côté posée de biais ne se garde pas", biais == 0, "\(biais) sur 300")
   verifier("passages : après un appel, le plus complet, seul", sauts == 0 && prouvees == 300, "\(sauts), \(prouvees) sur 300")
   let a = releve(1, x: 0, l: 4, p: 3)
   let ailleurs = [releve(1, x: 0, l: 5, p: 4, repere: 2), a, releve(1, x: 4.1, l: 3, p: 3)]
