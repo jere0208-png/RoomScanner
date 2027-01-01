@@ -11,16 +11,19 @@ jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn
 jest.mock('../tools/epreuves/camera', () => {
   const vrai = jest.requireActual('../tools/epreuves/camera');
   const c = { cle: '', vus: null as unknown };
+  // Ce que le natif mesurerait de la bave, sur toutes les images de la pièce.
+  const baves: number[] = ((globalThis as any).BAVES = []);
   return {
     ...vrai,
     filmer: (rayon: unknown, prises: unknown[], h: any, reg: any) => {
       const cle = (globalThis as any).FILM as string;
       if (cle === c.cle) return null;
-      if (!cle.includes('comme un vrai')) return vrai.filmer(rayon, prises, h, reg);
+      baves.length = 0;
+      if (!cle.includes('comme un vrai')) return vrai.filmer(rayon, prises, h, reg, baves);
       const out: any[] = [];
       let g = [0, 0, 0];
       for (let k = 0; k < prises.length; k += 8) {
-        for (const x of vrai.filmer(rayon, prises.slice(k, k + 8).map((q: any) => ({ ...q, passage: 0 })), h, { ...reg, derive: 0 })) out.push({ ...x, p: [x.p[0] + g[0], x.p[1] + g[1], x.p[2] + g[2]] });
+        for (const x of vrai.filmer(rayon, prises.slice(k, k + 8).map((q: any) => ({ ...q, passage: 0 })), h, { ...reg, derive: 0 }, baves)) out.push({ ...x, p: [x.p[0] + g[0], x.p[1] + g[1], x.p[2] + g[2]] });
         g = g.map((v, i) => 0.85 * v + h.bruit(i === 1 ? 0.011 : 0.022));
       }
       return out;
@@ -38,6 +41,7 @@ import { avecLesRetoursLus } from '../src/geometry/retours';
 import { avecLesHautsDesMurs } from '../src/geometry/hautDesMurs';
 import { hasard } from '../tools/epreuves/scenesDuScan';
 import { plierHaut } from '../tools/epreuves/scenesDesRetombees';
+import { baveDuScan } from '../tools/epreuves/camera';
 import { hauteurVraie, planRendu, relever, type Piece, type Releve } from '../tools/epreuves/inventaire';
 type H = ReturnType<typeof hasard>;
 type D = [number, number];
@@ -46,7 +50,7 @@ interface Cas { p: Piece; apple: any[]; vrais: B[]; objets: { category: string; 
 const st = () => useScanStore.getState();
 
 /** Ce que rend `auDessus` (Swift), refait sur les points gardés, dans le repère du mur de RoomPlan. */
-function dessus(r: Releve, renomme: boolean) {
+function dessus(r: Releve, renomme: boolean, bave?: number) {
   const murs = (r.brut.surfaces as any[]).filter((s) => s.type === 'wall');
   const haut = (m: any) => m.transform[13] + m.height / 2;
   const trop = murs.filter((m) => m.height >= 1.6 && murs.some((x) => haut(x) > haut(m) + 0.06 && haut(x) < haut(m) + 0.9)).sort((a, b) => b.length - a.length);
@@ -74,7 +78,7 @@ function dessus(r: Releve, renomme: boolean) {
     }
     if (!trop.includes(m) && cols.size < 6) continue;
     const g = Math.min(lus.length, 5000);
-    out.push({ id: renomme ? `renomme-${m.id}` : m.id, longueur: m.length, hauteur: m.height, cote: 1, place: [t[12], t[14], ux, uz], points: plierHaut(Array.from({ length: g }, (_, k) => lus[Math.floor((k * lus.length) / g)])) });
+    out.push({ id: renomme ? `renomme-${m.id}` : m.id, longueur: m.length, hauteur: m.height, cote: 1, place: [t[12], t[14], ux, uz], ...(bave === undefined ? {} : { bave }), points: plierHaut(Array.from({ length: g }, (_, k) => lus[Math.floor((k * lus.length) / g)])) });
   }
   return out;
 }
@@ -165,6 +169,10 @@ const F: Record<string, (h: H) => Cas> = {
     rideaux(c, h, c.p.H - 0.05, a * 0.5);
     return c;
   },
+  /** La forme exacte d'un grand coffre, mais creuse : une planche de 18 mm d'un angle à l'autre, sans rideau. */
+  planche: (h) => { const c = base(h); const [b, a] = [h.entre(0.3, 0.45), h.entre(0.18, 0.25)]; c.p.pleins.push({ x: [0, c.p.L], y: [c.p.H - b, c.p.H], z: [a - 0.018, a] }); return c; },
+  /** La même, de tissu raide, qui pend un peu de travers. */
+  lambrequin: (h) => { const c = base(h); const [b, a] = [h.entre(0.25, 0.42), h.entre(0.14, 0.25)]; c.p.tissus.push({ x: [0.01, c.p.L - 0.01], y: [c.p.H - b, c.p.H - 0.005], z: a, pli: h.entre(0, 0.01), onde: h.entre(4, 30) }); return c; },
   /** Le bandeau profond, planche ou tissu raide, d'un angle à l'autre ou non : là où le lecteur excuse la dérive. */
   bandeauProfond: (h) => {
     const c = base(h);
@@ -187,7 +195,8 @@ const F: Record<string, (h: H) => Cas> = {
 };
 /** Où RoomPlan arrête les murs : sous la chose, au plafond, ou n'importe où pour un seul mur. */
 type Dit = 'dedans' | 'dessous' | 'plafond' | 'ailleurs' | 'renommé';
-function jouer(nom: string, dit: Dit, condition: string, graine: number) {
+type Bave = 'mesurée' | 'faible à tort' | 'inconnue';
+function jouer(nom: string, dit: Dit, condition: string, graine: number, dite: Bave) {
   const h = hasard(graine);
   (globalThis as any).FILM = `${nom} ${condition} ${graine}`;
   const c = (V[nom] ?? F[nom])(h);
@@ -206,13 +215,14 @@ function jouer(nom: string, dit: Dit, condition: string, graine: number) {
     return y + h.bruit(0.012);
   });
   const r = relever({ famille: 'retombee', piece: c.p, apple: c.apple, objets: c.objets, sien: () => false, juge: () => true } as never, h, condition);
+  const mesure = baveDuScan((globalThis as any).BAVES);
   if (process.env.CALIBRER) {
     const nus = r.vus.filter((x) => x.p[2] < 0.25 && x.n[2] > 0.7 && x.p[1] > 0.3 && x.p[1] < 0.8 && x.p[0] > 0.3 && x.p[0] < L - 0.3).map((x) => x.p[2]).sort((a, b) => a - b);
     const m = nus[nus.length >> 1];
     const e = nus.map((z) => Math.abs(z - m)).sort((a, b) => a - b);
     process.stdout.write(`mur nu : ${nus.length} points, écart médian ${(1000 * e[e.length >> 1]).toFixed(1)} mm, 90 % ${(1000 * e[Math.floor(e.length * 0.9)]).toFixed(1)} mm\n`);
   }
-  (r.brut as any).dessusDesMurs = dessus(r, dit === 'renommé');
+  (r.brut as any).dessusDesMurs = dessus(r, dit === 'renommé', dite === 'mesurée' ? mesure : dite === 'inconnue' ? undefined : 0.75);
   const lu: any = avecLesHautsDesMurs(avecLesHautsLus(r.brut));
   st().reset();
   useScanStore.setState({ walls: [], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], saves: [], niveauCourant: 0 } as never);
@@ -241,7 +251,7 @@ function jouer(nom: string, dit: Dit, condition: string, graine: number) {
   const sousLeBas = nom === 'fauxPlafondLarge' ? c.p.pleins[0].y[0] : null;
   const ecarts = plan.murs.map((m) => (sousLeBas !== null && Math.min(m.a[1], m.b[1]) > P - 0.3 && m.pied - bas + m.hauteur < H0 - 0.06 ? m.pied - bas + m.hauteur - sousLeBas : null) ?? m.pied - bas + m.hauteur - (rampant && Math.abs(m.a[1]) < 0.3 && Math.abs(m.b[1]) < 0.3 ? rampant.y0 : H0));
   return {
-    tenus, attendus: c.vrais.length, declares: c.objets.length > 0, faux, malCotes, vides: ecarts.some((e) => e < -0.06), trop: ecarts.some((e) => e > 0.06), pieces: plan.pieces.length,
+    mesure, aretes: (globalThis as any).BAVES.length, tenus, attendus: c.vrais.length, declares: c.objets.length > 0, ecarts: ecarts.map((e) => +e.toFixed(2)), faux, malCotes, vides: ecarts.some((e) => e < -0.06), trop: ecarts.some((e) => e > 0.06), pieces: plan.pieces.length,
     raisons: (lu.hautsDesMurs ?? []).map((x: any) => x.etat + (x.raison ? ':' + x.raison : '')), cais: cais.map((o) => [o.dx, o.dz, o.haut].map((v) => +v.toFixed(2))),
   };
 }
@@ -251,20 +261,23 @@ it('juge', () => {
   const conds = (process.env.COND ?? 'survol').split(';');
   const dits = (process.env.DIT ?? 'dedans,dessous,plafond,ailleurs,renommé').split(',') as Dit[];
   const L: string[] = [];
+  const baves = (process.env.BAVE ?? 'mesurée,faible à tort,inconnue').split(',') as Bave[];
   for (const nom of noms) for (const c of conds) {
-    const t = new Map(dits.map((d) => [d, { t: 0, a: 0, f: 0, v: 0, tr: 0, pz: 0, m: 0, rs: {} as Record<string, number>, ex: [] as string[] }]));
-    for (let i = 0; i < N; i++) for (const d of dits) {
-      const n = t.get(d)!;
+    const vide = () => ({ t: 0, a: 0, f: 0, v: 0, tr: 0, pz: 0, m: 0, rs: {} as Record<string, number>, ex: [] as string[] });
+    const t = new Map(dits.flatMap((d) => baves.map((b) => [`${d} | bave ${b}`, vide()] as const)));
+    const mes: string[] = [];
+    for (let i = 0; i < N; i++) for (const d of dits) for (const b of baves) {
+      const n = t.get(`${d} | bave ${b}`)!;
       const g = Number(process.env.G ?? 1000) + 137 * i;
-      const r = jouer(nom, d, c, g);
+      const r = jouer(nom, d, c, g, b);
+      if (d === dits[0] && b === baves[0]) mes.push(`${r.mesure ?? '?'}/${r.aretes}`);
       n.t += r.tenus; n.m += r.malCotes; n.a += r.attendus; n.f += r.faux ? 1 : 0; n.v += r.vides ? 1 : 0; n.tr += r.trop ? 1 : 0; n.pz += r.pieces !== 1 ? 1 : 0;
       for (const x of r.raisons) n.rs[x] = (n.rs[x] ?? 0) + 1;
-      if (r.faux + r.malCotes > 0 && n.ex.length < 6) n.ex.push(`${g}${r.declares ? ' déclaré' : ''}:${JSON.stringify(r.cais)}`);
+      if (r.faux + r.malCotes > 0 && n.ex.length < 4) n.ex.push(`${g}${r.declares ? ' déclaré' : ''}:${JSON.stringify(r.cais)}`);
+      if (r.vides && n.ex.length < 6) n.ex.push(`${g} vide ${JSON.stringify(r.ecarts)}`);
     }
-    for (const [d, n] of t) {
-      L.push([nom, c, d, `posés ${n.t}/${n.a}`, `mal cotés ${n.m}`, `faux ${n.f}/${N}`, `vide ${n.v}`, `trop haut ${n.tr}`, `≠1 pièce ${n.pz}`, JSON.stringify(n.rs), n.ex.join(' ')].join(' | '));
-      if (!process.env.SORTIE) process.stdout.write(L[L.length - 1] + '\n');
-    }
-    if (process.env.SORTIE) writeFileSync(process.env.SORTIE, L.join('\n') + '\n');
+    L.push(`${nom} | ${c} | bave mesurée / arêtes : ${mes.join(' ')}`);
+    for (const [d, n] of t) L.push([nom, c, d, `posés ${n.t}/${n.a}`, `mal cotés ${n.m}`, `faux ${n.f}/${N}`, `vide ${n.v}`, `trop haut ${n.tr}`, `≠1 pièce ${n.pz}`, JSON.stringify(n.rs), n.ex.join(' ')].join(' | '));
+    if (process.env.SORTIE) writeFileSync(process.env.SORTIE, L.join('\n') + '\n'); else process.stdout.write(L.splice(0).join('\n') + '\n');
   }
 }, 7_200_000);
