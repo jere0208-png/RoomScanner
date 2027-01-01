@@ -4788,8 +4788,8 @@ export function ResultScreen() {
     kind: FixtureKind,
     wallId: string,
     height?: number,
-    /** Touché sur le plan : le trumeau visé, et le point quand il est hors du mur. */
-    vise?: { retour: { t0: number; t1: number } | null; at: Pt | null },
+    /** Touché sur le plan : où sur le mur, et le point quand il est hors du mur. */
+    vise?: { t: number; at: Pt | null },
   ) => {
     // Du côté de la pièce touchée ou choisie, s'il y en a une (revue « Nicolas »).
     const mur = walls.find((w) => w.id === wallId);
@@ -4804,7 +4804,8 @@ export function ResultScreen() {
             ? -1
             : undefined
         : undefined;
-    const retour = vise?.retour ? { wallId, ...vise.retour } : pier;
+    // L'appareil va sous le doigt : un point se vise comme un trumeau sans largeur.
+    const retour = vise ? { wallId, t0: vise.t, t1: vise.t } : pier;
     if (refuseLeGardeCorps(wallId)) return;
     const id = addFixture(kind, wallId, cibleDuRetour(wallId, retour, cote), cote);
     setPendingKind(null);
@@ -6480,12 +6481,12 @@ export function ResultScreen() {
             }}
             onPoseAuMur={
               pendingKind
-                ? (id, retour, at) => {
+                ? (id, auPoint, at) => {
                     // Un appareil attendait son mur : le voici, choisi comme par un appui sur lui.
                     // Il n'est pas « choisi » pour autant : sa barre cacherait « Appareil » et « Plafond ».
                     seuleSelection();
                     effacerRetour();
-                    placeFixture(pendingKind, id, undefined, { retour, at });
+                    placeFixture(pendingKind, id, undefined, { t: auPoint, at });
                   }
                 : undefined
             }

@@ -870,11 +870,11 @@ interface Props {
    * l'appui, et la cuisine — le mur qu'on équipe le plus — n'offrait que
    * « 5 éléments ici », sans le mur parmi eux.
    *
-   * `retour` : le trumeau touché, sur un mur percé. `at` : le point du plan,
-   * quand le doigt est franchement d'un côté du mur — il dit quelle pièce on
-   * équipe.
+   * `t` : où le mur a été touché, en fraction de son axe — l'appareil va là.
+   * `at` : le point du plan, quand le doigt est franchement d'un côté du mur —
+   * il dit quelle pièce on équipe.
    */
-  onPoseAuMur?: (wallId: string, retour: { t0: number; t1: number } | null, at: Pt | null) => void;
+  onPoseAuMur?: (wallId: string, t: number, at: Pt | null) => void;
   /**
    * UN LIEN ATTEND SON AUTRE BOUT : ce qui peut l'être passe devant. Un
    * interrupteur est toujours près d'une porte, et « 2 éléments ici »
@@ -1895,9 +1895,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       haptic('alerte');
       return;
     }
-    const { w, t, auNu } = mieux;
-    const retour = (retours.get(w.id) ?? []).find((r) => t >= r.t0 && t <= r.t1);
-    onPoseAuMur(w.id, retour ? { t0: retour.t0, t1: retour.t1 } : null, auNu > 0 ? mapping.toMeters(p) : null);
+    onPoseAuMur(mieux.w.id, mieux.t, mieux.auNu > 0 ? mapping.toMeters(p) : null);
   };
   const pieceSousLeDoigt = (e: GestureResponderEvent) => {
     const poly = contourChoisi.current;
