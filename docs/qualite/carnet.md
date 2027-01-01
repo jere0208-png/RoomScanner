@@ -2,6 +2,15 @@
 
 Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. Dépôt public : ni nom, ni secret, ni plan de client.
 
+## Priorités du patron, 01/01/2027 à midi (passent devant le reste)
+
+« Concentre-toi un peu moins sur la visite, qui est fonctionnelle. Le plus important pour le moment est la facilité de compréhension de l'utilisateur, l'intelligence générale de l'application pour faciliter toutes les démarches, et le réalisme du 3D. Maximiser toutes les éventualités possibles, comme fournir différents meubles, télé, etc. L'utilisateur doit pouvoir s'amuser en créant lui-même facilement un appartement complet et en le décorant à sa guise, avec beaucoup de variété, comme un jeu de décoration. Un exemple parmi tant d'autres, à trouver : créer des étagères et voir le rendu en temps réel sur un mur en 3D, avec les cotes qui s'affichent en temps réel, pour un placement parfait. »
+
+- Poser au mur en 3D, cotes en direct : agent du passage 3D (le gel restant de la visite attend).
+- Variété du catalogue : agent des meubles. Cuisine relevée : agent du réalisme.
+- Créer un appartement complet de zéro : agent UX. Idées à voter : veille.
+- Le scan continue : mur seul, recalage.
+
 ## Ligne du patron
 
 - Garder l'app telle qu'elle est ; de petites améliorations, pas de refonte (28/12/2026 : trois directions visuelles refusées).

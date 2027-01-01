@@ -14,7 +14,7 @@ on:
         required: false
         default: ""
   push:
-    branches: ["essai/passage*"]
+    branches: ["essai/passage*", "essai/pret*"]
 
 concurrency:
   group: film-passage-${{ github.ref }}
@@ -43,6 +43,10 @@ jobs:
 
       - name: Installer les dépendances JS
         run: npm ci
+
+      # Des scans simulés et un journal des attentes, dans cette copie seulement.
+      - name: Monter l'atelier
+        run: python3 tools/film-passage/atelier.py
 
       - name: Installer CocoaPods et les pods
         run: |
@@ -137,6 +141,7 @@ jobs:
           git commit -q -m "Film du passage — ${GITHUB_REF_NAME} ${GITHUB_SHA::7}"
           CIBLE=captures-passage
           [[ "$GITHUB_REF_NAME" == essai/passage-* ]] && CIBLE="captures-passage-${GITHUB_REF_NAME#essai/passage-}"
+          [[ "$GITHUB_REF_NAME" == essai/pret* ]] && CIBLE="captures-${GITHUB_REF_NAME#essai/}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "film:$CIBLE"
 
       - name: Verdict
