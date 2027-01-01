@@ -571,6 +571,33 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     _output.color.rgb = min(mix(_surface.diffuse.rgb, _output.color.rgb, 0.35), _surface.diffuse.rgb);
     """
 
+  /*
+    UN MÉTAL MONTRE LA PIÈCE OÙ IL EST. L'environnement à 0,2 ne lui renvoyait qu'un
+    gris uni : robinets, hotte et poignées se lisaient comme du plastique. Ce qui dit
+    « métal », c'est le contraste : plafond clair, murs, sol sombre, et la tache d'une
+    fenêtre. Cette pièce-là tient en quatre lignes de calcul, sur les seuls pixels du
+    métal : ni lampe, ni image. Un métal brossé la voit floue, un chrome la voit nette.
+    Le jour du sommet reste dans la teinte : dans un coin sombre, le reflet s'éteint.
+    Un brossé ne monte pas plus haut que sa teinte et un tiers (voir `RENDU`, modeles3d.ts).
+  */
+  private static let nuanceurMetal = """
+    #pragma body
+    float3 versOeil = normalize(_surface.view);
+    float3 renvoi = reflect(-versOeil, normalize(_surface.normal));
+    renvoi = normalize((scn_frame.inverseViewTransform * float4(renvoi, 0.0)).xyz);
+    float flou = mix(0.05, 0.55, _surface.roughness);
+    float mur = smoothstep(-0.10 - flou, -0.10 + flou, renvoi.y);
+    float plafond = smoothstep(0.55 - flou, 0.55 + flou, renvoi.y);
+    float cote = abs(dot(renvoi.xz, float2(0.57, 0.82)));
+    float fenetre = smoothstep(0.80 - flou, 0.80 + flou, cote) * smoothstep(-0.85, -0.30, renvoi.y) * (1.0 - plafond);
+    float3 piece = mix(mix(float3(0.30, 0.27, 0.24), float3(0.62, 0.61, 0.60), mur), float3(1.0, 0.99, 0.97), plafond);
+    piece += fenetre * float3(0.62, 0.64, 0.66);
+    float brosse = step(_surface.metalness, 0.5);
+    float3 reflete = _surface.diffuse.rgb * piece * mix(1.0, 1.25, brosse);
+    _output.color.rgb = mix(_output.color.rgb, reflete, mix(0.90, 0.70, brosse));
+    _output.color.rgb = min(_output.color.rgb, mix(float3(1.0), _surface.diffuse.rgb * 1.33, brosse));
+    """
+
   /// Le parquet et le carrelage, dessinés une fois par matière et par teinte.
   /// UN CACHE QUI REND LA MÉMOIRE — relevé « bug-3d » : le dictionnaire
   /// gardait chaque teinte essayée au nuancier, sans fin. Comme `imagesLues` :
@@ -2444,9 +2471,12 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       break
     }
     // Le plafond de couleur : les matières pleines, ni verre, ni lumière,
-    // ni ombre, ni métal (un chrome vit de ses reflets).
+    // ni ombre ; un métal vit de ses reflets (voir `nuanceurMetal`).
     if code == 8 {
       m.shaderModifiers = [.fragment: Self.nuanceurMenuiserie]
+    } else if metal > 0.3, metal < 0.99, [0, 7].contains(code) {
+      // Un miroir, lui, garde son tain.
+      m.shaderModifiers = [.fragment: Self.nuanceurMetal]
     } else if [0, 1, 2, 4, 7].contains(code) && metal < 0.5 {
       m.shaderModifiers = [.fragment: code == 2 ? Self.nuanceurTissu : Self.nuanceurPlafondDesMeubles]
     }

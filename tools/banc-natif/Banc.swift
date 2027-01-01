@@ -90,3 +90,5 @@ final class Delegue: UIResponder, UIApplicationDelegate {
     dire(String(format: "MESURE %@ dessins %d triangles %d cpu %.2f gpu %.2f image %.2f passes %@", nom, D, T, med(cpu), med(gpu), med(mur), compte))
   }
 }
+
+enum RoomScanExport { static func resolveFile(_ s: String) -> URL? { nil } }
