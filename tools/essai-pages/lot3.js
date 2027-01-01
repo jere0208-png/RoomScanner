@@ -1,7 +1,7 @@
 // ESSAI SEULEMENT, jamais fusionné : 1) les messages qui remplacent les questions ; 2) les planches (ronds, date, « Scanner ») ; 3) les pages à faire lire.
 const { ouvrir } = require('../essai-web/iphone');
 const [sortie, quoi] = process.argv.slice(2);
-const G = { '393': { taille: { width: 393, height: 852 } }, '375': { taille: { width: 375, height: 812 } }, se: { taille: { width: 375, height: 667 } }, 'se-gros': { taille: { width: 375, height: 667 }, gros: 2 }, sombre: { taille: { width: 393, height: 852 }, theme: 'dark' } };
+const G = { '402': { taille: { width: 402, height: 874 } }, '430': { taille: { width: 430, height: 932 } }, '393': { taille: { width: 393, height: 852 } }, '375': { taille: { width: 375, height: 812 } }, se: { taille: { width: 375, height: 667 } }, 'se-gros': { taille: { width: 375, height: 667 }, gros: 2 }, sombre: { taille: { width: 393, height: 852 }, theme: 'dark' } };
 const D = require('./dessins.json'), { poser } = require('./proto');
 const pres = async (t, dx, dy, voir) => {
   const mot = async (n) => { const b = await t.page.getByText(n).last().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
@@ -66,8 +66,10 @@ const VOIR = (nom) => async (t) => { await t.page.getByLabel(nom, { exact: true 
 /** Ce que le doigt rencontre à l'endroit d'un bouton, et si l'appui lui est coupé en route. */
 const SOUS = (nom) => async (t) => { const b = await t.page.getByLabel(nom, { exact: true }).last().boundingBox(); console.log('sous', nom, JSON.stringify(b), await t.page.evaluate(([x, y]) => { for (const e of ['touchstart', 'touchend', 'touchcancel', 'scroll', 'click']) document.addEventListener(e, (v) => console.log('EVT', e, v.target.getAttribute && v.target.getAttribute('aria-label'), v.target.scrollLeft), true); return document.elementsFromPoint(x, y).slice(0, 6).map((e) => e.tagName + ':' + (e.getAttribute('aria-label') || '') + ':' + getComputedStyle(e).pointerEvents).join(' > '); }, [b.x + b.width / 2, b.y + b.height / 2])); t.page.on('console', (m) => /^EVT/.test(m.text()) && console.log(m.text())); };
 const LOTS = {
-  doute: [
-    ['393', 'tourne', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), PRENDRE('bureau'), ['sans-annuler'], 'Tourner le meuble', 1100]],
+  neuf: [
+    ['375 393 402 430 se-gros sombre', 'plan', { exemple: true }, ['2D', 2500, ['plan']]],
+    ['402', 'bloc', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), 'Choisir plusieurs meubles', 900, PRENDRE('chaise', 0), PRENDRE('chaise', 1), PRENDRE('chaise', 2), PRENDRE('chaise', 3), TIRER('tableRepas', 0, [[-50, 0], [-40, 0], [0, 50], [0, 50]], 'coin')]],
+    ['se-gros 393', 'mesures', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('frigo'), async (t) => { await t.toucher('Voir les autres gestes', 1200).catch(() => {}); const b = await t.page.getByLabel('Mesures du meuble', { exact: true }).last().boundingBox(); await t.appuiLong(b.x + 17, b.y + 17, 150); await t.attendre(1100); }, ['frigo'], 'Fermer les mesures', 1200, PRENDRE('tableRepas'), async (t) => { await t.toucher('Voir les autres gestes', 1200).catch(() => {}); const b = await t.page.getByLabel('Mesures du meuble', { exact: true }).last().boundingBox(); await t.appuiLong(b.x + 17, b.y + 17, 150); await t.attendre(1100); }, ['table']]],
   ],
   meuble: [
     ['393 375 se se-gros sombre', 'table', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), ['fiche'], VOIR('Mesures du meuble'), 'Mesures du meuble', 1200, ['mesures'], 'Fermer les mesures', 1200, ['revenu'], 'Choisir plusieurs meubles', 1200, PRENDRE('canape2'), ['plusieurs']]],
