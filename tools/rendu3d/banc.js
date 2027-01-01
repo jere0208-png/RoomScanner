@@ -26,7 +26,7 @@ const VUES = {
   fs.writeFileSync(path.join(tmp, 'page.js'), fs.readFileSync(path.join(__dirname, 'page.js'), 'utf8').replace('ICI_DOUBLURES', path.join(APP, 'tools/essai-web/doublures')));
   await esbuild.build({ entryPoints: [path.join(tmp, 'page.js')], bundle: true, format: 'iife', outfile: path.join(tmp, 'p.js'), nodePaths: [MODULES], logLevel: 'error' });
   const S = require(path.join(tmp, 'scenes.cjs'));
-  if (quoi === 'scenes') { for (const c of liste.split(',')) { const p = S.logement(c); for (const [n, f] of [['visite', S.visite], ['maquette', S.maquette]]) fs.writeFileSync(path.join(SORTIE, `${n}-${c}.json`), JSON.stringify(f(p), (k, v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v))); } return; }
+  if (quoi === 'scenes') { for (const c of liste.split(',')) { const p = S.logement(c); fs.writeFileSync(path.join(SORTIE, `vues-${c}.json`), JSON.stringify(S.vues(c))); for (const [n, f] of [['visite', S.visite], ['maquette', S.maquette]]) fs.writeFileSync(path.join(SORTIE, `${n}-${c}.json`), JSON.stringify(f(p), (k, v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v))); } return; }
   const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await nav.newPage(); p.on('pageerror', (e) => console.log('ERREUR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log(m.text().slice(0, 400)));
   await p.setContent('<body style="margin:0"></body>'); await p.addScriptTag({ path: path.join(tmp, 'p.js') });
   const b64 = (x) => Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString('base64');
