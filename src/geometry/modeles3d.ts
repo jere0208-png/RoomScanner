@@ -4211,7 +4211,7 @@ function planteSuspendue(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   for (let k = 0; k < tiges; k++) {
     const ang = (k / tiges) * Math.PI * 2 + c.hasard() * 0.3;
     const loin = (r - 0.04) * (0.84 + 0.16 * c.hasard());
-    const bas = k === 0 ? 0.045 : 0.045 + (yp1 - 0.1) * [0.05, 0.5, 0.25, 0.62][k % 4] * (0.6 + 0.6 * c.hasard());
+    const bas = k === 0 ? 0.03 : 0.045 + (yp1 - 0.1) * [0.05, 0.5, 0.25, 0.62][k % 4] * (0.6 + 0.6 * c.hasard());
     const point = (t: number): V3 => {
       const q = rp * 0.9 + (loin - rp * 0.9) * Math.sin(Math.min(1, t * 1.7) * Math.PI * 0.5);
       const v = ang + 0.12 * Math.sin(t * 5 + k);
