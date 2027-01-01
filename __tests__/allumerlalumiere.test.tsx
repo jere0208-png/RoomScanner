@@ -582,3 +582,40 @@ describe('et il ne fait que DIRE que la lampe est allumée', () => {
     expect(partDuDessin(0.35)).toBeCloseTo(partDuDessin(2.5), 2);
   });
 });
+
+/*
+  DEUX GROUPES SOUS UNE MÊME PLAQUE — un double allumage, ou deux va-et-vient côte à côte. Tout s'allumait d'un coup :
+  on ne pouvait pas voir la suspension seule. Une plaque ne fait que quelques pixels, le doigt ne choisit pas la touche :
+  il appuie, et les groupes passent l'un après l'autre, puis ensemble, puis rien.
+*/
+describe('deux groupes de lampes sous la même plaque s’allument à part', () => {
+  const SPOTS: CeilingFixture[] = [1, 4].map((x) => ({ id: `s${x}`, kind: 'spot', roomId: 'r1', at: { x, z: 1 } }));
+  const tours = (fixtures: Fixture[], ceiling: CeilingFixture[], cible: string, combien = 5) => {
+    const t = monter();
+    act(() => useScanStore.setState({ fixtures, ceiling }));
+    const c = t.root.findAll((n) => String(n.props?.testID ?? '') === cible)[0];
+    return Array.from({ length: combien }, () => {
+      taper(t, c.props.cx, c.props.cy);
+      return [...new Set(halos(t).map((h) => String(h.props.testID).slice(5)))].sort().join(' ');
+    });
+  };
+
+  it('un double allumage : la première touche, la seconde, les deux, rien', () => {
+    const ceiling = [{ ...LAMPE, commands: ['i1'] }, ...SPOTS.map((x) => ({ ...x, commands: ['i1'], touche: 2 as const }))];
+    expect(tours([{ ...INTER, kind: 'inter2' }], ceiling, 'cible-i1')).toEqual(['c1', 's1 s4', 'c1 s1 s4', '', 'c1']);
+  });
+
+  it('deux va-et-vient côte à côte : pareil, et l’applique suit son groupe', () => {
+    const plaque = (id: string, along: number): Fixture => ({ ...INTER, id, kind: 'va', along, group: 'g1' });
+    const ceiling = [{ ...LAMPE, commands: ['i1'] }, ...SPOTS.map((x) => ({ ...x, commands: ['ecl-bis-1'] }))];
+    const applique: Fixture = { ...PRISE, id: 'a1', kind: 'applique', height: 1.8, commands: ['ecl-bis-1'] };
+    const cible = 'cible-i1';
+    expect(tours([plaque('i1', 2.5), plaque('ecl-bis-1', 2.571), applique], ceiling, cible)).toEqual([
+      'c1', expect.stringMatching(/s1 s4$/), expect.stringMatching(/c1 s1 s4$/), '', 'c1',
+    ]);
+  });
+
+  it('un double allumage dont une seule touche sert reste un interrupteur simple', () => {
+    expect(tours([{ ...INTER, kind: 'inter2' }], [{ ...LAMPE, commands: ['i1'] }], 'cible-i1', 3)).toEqual(['c1', '', 'c1']);
+  });
+});

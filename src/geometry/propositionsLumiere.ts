@@ -289,6 +289,8 @@ function varier(js: Jugee[], max: number, premiere?: Jugee): Jugee[] {
 // ------------------------------------------------------------ dire, habiller
 
 const ORDRE: Record<string, number> = { table: 0, ilot: 1, miroir: 2, chevets: 3, plan: 4, atelier: 5, bureau: 6, rangement: 7, lecture: 8, salon: 9, centre: 10, rail: 10, trait: 10, lavage: 11 };
+/** Une table où rien ne peut pendre : ses lampes sont des spots (voir `spotsDuPlateau`). */
+const enSpots = (c: CoucheDeLumiere) => (c.famille === 'table' || c.famille === 'ilot') && c.cle.endsWith(':spots');
 const rangDe = (c: CoucheDeLumiere) => ORDRE[c.famille] ?? (c.genre === 'S' ? 12 : 13);
 
 /**
@@ -309,6 +311,7 @@ function court(c: CoucheDeLumiere, n: number): string {
   if (c.famille === 'corniche') return 'ruban lumineux';
   if (c.famille === 'appliques') return c.nom.replace(/ au mur$/, '');
   if (c.cle.startsWith('T:douche')) return 'spot de douche';
+  if (enSpots(c)) return `${n > 1 ? 'spots' : 'spot'} ${c.famille === 'ilot' ? 'd’îlot' : 'de table'}`;
   if (c.famille === 'table' || c.famille === 'ilot' || (c.famille === 'bureau' && c.points.some((p) => p.kind !== 'spot'))) return c.nom.replace(/ sur l.*/, '');
   // Une couche allégée en route dit ce qu'il en reste.
   return n === 1 ? c.nom.replace(/^spots/, 'spot') : c.nom;
@@ -337,7 +340,7 @@ function nommer(i: Idee, pris: Set<string>): string | null {
   else {
     // Deux endroits, un seul mot : « suspensions », ou « lampes » s'il s'y trouve une barre.
     const pendues = cs.filter((x) => ['table', 'ilot', 'salon'].includes(x.c.famille));
-    const mot = pendues.some((x) => x.c.cle.endsWith('barre')) ? 'lampes' : 'suspensions';
+    const mot = pendues.some((x) => x.c.cle.endsWith('barre') || enSpots(x.c)) ? 'lampes' : 'suspensions';
     const reste = cs.filter((x) => !pendues.includes(x)).sort((x, y) => vu(y.c) - vu(x.c))[0];
     if (surTable && pendues.length > 1) {
       const [ilot, table, salon] = ['ilot', 'table', 'salon'].map((q) => pendues.filter((x) => x.c.famille === q).length);
@@ -368,7 +371,7 @@ function enClair({ c, n }: { c: CoucheDeLumiere; n: number }, toutes: CoucheDeLu
   const spots = n === 1 ? 'un spot' : `${enMots(n)} spots`;
   const lampes = n === 1 ? 'une suspension' : `${enMots(n)} suspensions`;
   switch (c.famille) {
-    case 'table': case 'ilot': return `${c.cle.endsWith('barre') ? 'une barre lumineuse' : lampes} au-dessus ${c.famille === 'ilot' ? 'de l’îlot' : !/^T:[a-z]+2:/.test(c.cle) ? 'de la table' : toutes.some((x) => x !== c && [x.besoin, ...(x.sert ?? [])].some((b) => b?.quoi === 'manger')) ? 'de l’autre table' : 'd’une des deux tables'}`;
+    case 'table': case 'ilot': return `${c.cle.endsWith('barre') ? 'une barre lumineuse' : enSpots(c) ? spots : lampes} au-dessus ${c.famille === 'ilot' ? 'de l’îlot' : !/^T:[a-z]+2:/.test(c.cle) ? 'de la table' : toutes.some((x) => x !== c && [x.besoin, ...(x.sert ?? [])].some((b) => b?.quoi === 'manger')) ? 'de l’autre table' : 'd’une des deux tables'}`;
     case 'bureau': return `${c.points.every((p) => p.kind === 'spot') ? spots : c.cle.endsWith('barre') ? 'une barre lumineuse' : lampes} au-dessus du bureau`;
     case 'salon': return 'une suspension au salon';
     case 'plan': return `${spots} sur le plan de travail`;

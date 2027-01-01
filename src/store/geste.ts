@@ -79,13 +79,15 @@ export const useEnVol = create<{
   objet: ObjectData | null;
   /** Le doigt le tient là où il ne peut pas se poser : il se dessine en rouge. */
   refuse: boolean;
-}>(() => ({ objet: null, refuse: false }));
+  /** Les chaises que la table tenue emmène (voir `geometry/tablee`), par identifiant. */
+  suite: ReadonlyMap<string, ObjectData> | null;
+}>(() => ({ objet: null, refuse: false, suite: null }));
 
 /** Le meuble tenu (ou plus rien) : ne réveille personne si rien n'a changé. */
-export function mettreEnVol(objet: ObjectData | null): void {
+export function mettreEnVol(objet: ObjectData | null, suite?: ObjectData[]): void {
   const st = useEnVol.getState();
-  if (objet === null && (st.objet !== null || st.refuse)) useEnVol.setState({ objet: null, refuse: false });
-  else if (objet !== null && st.objet !== objet) useEnVol.setState({ objet });
+  if (objet === null && (st.objet !== null || st.refuse)) useEnVol.setState({ objet: null, refuse: false, suite: null });
+  else if (objet !== null && st.objet !== objet) useEnVol.setState({ objet, suite: suite?.length ? new Map(suite.map((o) => [o.id, o])) : null });
 }
 
 /*
