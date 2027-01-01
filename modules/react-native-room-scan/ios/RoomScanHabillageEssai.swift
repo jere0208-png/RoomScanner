@@ -233,7 +233,7 @@ final class EssaiDuScan: NSObject {
       guard let vu = regards[c.forme.id], vu >= 0.5 else { return nil }
       var f = c.forme
       if f.genre == .mur, vu < 1.5 { f.taille.x *= 0.7 }
-      if troue, temps < 40, f.id == "ouest" {
+      if troue, temps < 39, f.id == "ouest" {
         f.taille.x = 2.6
         f.pose.columns.3.z = -1.3
       }
@@ -273,6 +273,8 @@ final class EssaiDuScan: NSObject {
   /// Une mémoire de profondeur inventée : seul le milieu de l'image est lu, pour qu'on voie les coins se remplir.
   private func relire(_ endroits: [EndroitDuScan], _ rendre: @escaping ([LuDeLEndroit]) -> Void) {
     rendre(endroits.map { e in
+      // Un angle passe avant le mur qui manque, et cette main-là n'en vise aucun : tenus pour lus, ou son tour ne venait jamais.
+      if troue, e.rang == .angle { return LuDeLEndroit(tout: 1, colonnes: e.pans.map { Array(repeating: 1, count: $0.nu) }) }
       var (n, bons) = (0, 0)
       let colonnes = e.pans.enumerated().map { l, p in
         (0..<p.nu).map { i -> Float in
