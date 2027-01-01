@@ -19,10 +19,10 @@ import {
   PanResponder,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
   Circle,
@@ -123,6 +123,7 @@ import { useTableauDeReference } from '../store/tableauDeReference';
 import { VignetteAppareil } from './VignetteAppareil';
 import { estEquipe } from '../geometry/origineDesLampes';
 import { wallLabel } from '../geometry/naming';
+import { avecSonNom } from '../geometry/empiles';
 import { frCategory } from '../geometry/furniture';
 // Une icône, un module : l'import groupé de Lucide faisait entrer ses
 // quelque 1 770 icônes dans l'application, évaluées à l'ouverture du plan.
@@ -843,8 +844,8 @@ export function WallElevation({
    * parce qu'à quatre meubles le mur ne se voit plus.
    */
   const meublesDuMur = useMemo(
-    () => (face ? wallFurniture(face, objects, solDesMurs(walls)) : []),
-    [face, objects, walls],
+    () => (face ? wallFurniture(face, avecSonNom(objects, solDesMurs(walls), rooms), solDesMurs(walls)) : []),
+    [face, objects, walls, rooms],
   );
 
   /** Les plans de travail que ce mur longe : ils changent la règle. */
@@ -1042,12 +1043,10 @@ export function WallElevation({
    */
   const poser = (kind: FixtureKind, height?: number) => {
     // Sur la face qu'on regarde, pas sur celle de la pièce d'à côté (revue « Nicolas »).
-    const id = addFixture(kind, wallId, undefined, side);
+    // Là où l'on regarde, comme par le dock ; la hauteur part avec la pose,
+    // pour qu'un seul « Annuler » la retire.
+    const id = addFixture(kind, wallId, placeIci(kind, height), side, height);
     if (!id) return;
-    if (height !== undefined) {
-      const pose = useScanStore.getState().fixtures.find(f => f.id === id);
-      if (pose) moveFixture(id, pose.along, height);
-    }
     onSelect(id);
   };
 
@@ -1229,6 +1228,7 @@ export function WallElevation({
       <Text style={styles.fieldLabel} maxFontSizeMultiplier={PLAFOND_BARRE}>{label}</Text>
       <View style={styles.fieldBox}>
         <TextInput
+          accessibilityLabel={`${label}, en centimètres`}
           style={styles.fieldInput}
           maxFontSizeMultiplier={PLAFOND_BARRE}
           value={editing === key ? draft : selected ? String(cm(value)) : '—'}
@@ -1258,7 +1258,7 @@ export function WallElevation({
    * visé — à sa hauteur type, sur la première place libre de part et
    * d'autre ; il arrive choisi, prêt à être glissé ou coté.
    */
-  const poserIci = (kind: FixtureKind) => {
+  const placeIci = (kind: FixtureKind, hauteur = FIXTURES[kind].std) => {
     const gabarit = FIXTURES[kind];
     const cible = retourVise
       ? (retourVise.x0 + retourVise.x1) / 2
@@ -1270,20 +1270,19 @@ export function WallElevation({
         f =>
           f.side === side &&
           overlaps(
-            { x, y: gabarit.std, kind },
+            { x, y: hauteur, kind },
             { x: faceX(face, f.along), y: f.height, kind: f.kind },
           ),
       );
-    let x = cible;
     for (let k = 0; k <= 16; k++) {
       const essais = k === 0 ? [cible] : [cible + k * 0.25, cible - k * 0.25];
       const trouve = essais.find(libre);
-      if (trouve !== undefined) {
-        x = trouve;
-        break;
-      }
+      if (trouve !== undefined) return trouve;
     }
-    const id = addFixture(kind, wallId, x, side);
+    return cible;
+  };
+  const poserIci = (kind: FixtureKind) => {
+    const id = addFixture(kind, wallId, placeIci(kind), side);
     if (!id) return;
     onSelect(id);
     haptic('succes');
@@ -1390,7 +1389,7 @@ export function WallElevation({
         {/* La sortie qui ABANDONNE, à gauche ; celle qui GARDE, à droite. */}
         <CroixFermer lieu="page" nom="Fermer sans garder" onFermer={fermerSansGarder} />
         <View style={styles.enteteTextes}>
-          <Text style={styles.titre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          <Text accessibilityRole="header" style={styles.titre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {titreDuMur}
           </Text>
           {/* Les cotes sont sur le dessin, et « Autre face » mène au dos : la voix les dit encore. */}
@@ -1857,7 +1856,7 @@ export function WallElevation({
                           fontWeight="700"
                           textAnchor="middle"
                         >
-                          {`${frCategory(m.category)} ${Math.round(
+                          {`${m.nom === 'Meuble bas' ? m.nom : frCategory(m.category)} ${Math.round(
                             m.top * 100,
                           )}`}
                         </SvgText>
@@ -2475,6 +2474,7 @@ export function WallElevation({
                           actif && styles.ensSegItemOn,
                         ]}
                         accessibilityLabel={sd.label}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => appliquer(sd.key, fusion.centre)}
                       >
                         <Svg width={18} height={18} viewBox="0 0 24 24">
@@ -2522,6 +2522,7 @@ export function WallElevation({
                           styles.ensSegLarge,
                           actif && styles.ensSegItemOn,
                         ]}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => appliquer(fusion.cote, opt.on)}
                       >
                         <Text
@@ -2617,6 +2618,7 @@ export function WallElevation({
                         hitSlop={{ top: 6, bottom: 6 }}
                         style={[styles.hauteur, actif && styles.hauteurOn]}
                         accessibilityLabel={`${cm(v)} cm`}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => {
                           moveFixture(selected.id, selected.along, v);
                           haptic('leger');
@@ -2639,6 +2641,8 @@ export function WallElevation({
                 <View style={styles.pave}>
                   <Presse
                     style={styles.pavePas}
+                    // « 5 cm » seul ne dit pas que c'est le pas des flèches.
+                    accessibilityLabel={`Pas des flèches : ${Math.round(pas * 100)} cm`}
                     onPress={() => setPas(pas === 0.01 ? 0.05 : 0.01)}
                   >
                     <Text style={styles.pavePasText} maxFontSizeMultiplier={PLAFOND_BARRE}>{`${Math.round(
@@ -3450,7 +3454,7 @@ const getStyles = themedStyles((c: Palette) =>
       paddingVertical: 10,
     },
     fusionHead: { flexDirection: 'row', alignItems: 'center' },
-    fusionTitle: { color: c.blue, fontSize: 13, fontWeight: '600', flex: 1 },
+    fusionTitle: { color: c.bleuTexte, fontSize: 13, fontWeight: '600', flex: 1 },
     fusionNon: { color: c.inkFaint, fontSize: 12.5, fontWeight: '700' },
     fusionRule: {
       color: c.inkSoft,
@@ -3531,7 +3535,7 @@ const getStyles = themedStyles((c: Palette) =>
       paddingVertical: 8,
     },
     percageTitle: {
-      color: c.blue,
+      color: c.bleuTexte,
       fontSize: 10,
       fontWeight: '600',
       textTransform: 'uppercase',

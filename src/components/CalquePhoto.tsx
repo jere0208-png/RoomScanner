@@ -40,7 +40,8 @@
  * qui marche, jusqu'au jour où quelqu'un ajoute un troisième calque.
  */
 import React from 'react';
-import { Image, PanResponder, Text, View } from 'react-native';
+import { Image, PanResponder, View } from 'react-native';
+import { Text } from './Texte';
 import { useTheme } from '../theme';
 import {
   bornerCalage,
@@ -254,6 +255,12 @@ export function CalquePhotoPoignee({
         accessibilityRole="adjustable"
         accessibilityLabel="Rideau de la photo"
         accessibilityValue={{ min: 0, max: 100, now: Math.round(rideau * 100) }}
+        // VoiceOver ne tire pas : un balayage vertical ouvre ou ferme d'un dixième.
+        accessible
+        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+        onAccessibilityAction={(e) =>
+          onRideau(bornerRideau(rideau + (e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1)))
+        }
         /* Quarante-quatre points de préhension pour un trait de deux : un
            filet ne se vise pas au pouce. */
         style={{
@@ -278,7 +285,7 @@ export function CalquePhotoPoignee({
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Text style={{ color: c.blue, fontSize: 13, fontWeight: '700' }}>
+          <Text style={{ color: c.bleuTexte, fontSize: 13, fontWeight: '700' }}>
             ↔
           </Text>
         </View>

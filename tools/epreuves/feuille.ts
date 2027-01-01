@@ -49,6 +49,8 @@ export function aLEcran(n: ReactTestInstance, p: { x: number; y: number }): { x:
   let mot = false;
   for (let a = n.parent; a; a = a.parent) {
     if (a.type === G) {
+      // L'iPhone garde alors le dernier `transform` du groupe ; ce banc le croyait à sa place, et n'a pas vu le plan rester en bas.
+      if ('transform' in a.props && a.props.transform === undefined) throw new Error('un <G transform={undefined}> ne se remet pas à zéro sur l’iPhone : écrire matrix(1 0 0 1 0 0)');
       const g = /^matrix\(([^)]+)\)$/.exec(String(a.props.transform ?? ''));
       if (g) m = fois(g[1].split(/[ ,]+/).map(Number) as M, m);
     } else if (a.type === Svg && a.props.viewBox && !mot) {

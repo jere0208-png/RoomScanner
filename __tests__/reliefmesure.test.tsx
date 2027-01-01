@@ -211,7 +211,7 @@ describe('ce que l’app en dit', () => {
   });
 
   it('le haut des murs : ce qui est posé, ce qui ne l’est pas et pourquoi, sans aucune place', () => {
-    const p = { tremble: 0.0014, deTrop: 0, niveau: 0.01, plis: 0.003, avance: 0.28, hauteur: 0.32, vus: 1, dessous: 300, face: 200, plein: 6.4, milieu: 0.5, large: 3.4 };
+    const p = { etale: 0.004, tremble: 0.0014, deTrop: 0, niveau: 0.01, plis: 0.003, avance: 0.28, hauteur: 0.32, vus: 1, dessous: 300, face: 200, plein: 6.4, milieu: 0.5, large: 3.4 };
     const mur = { longueur: 3.6, cote: 1, place: [1.8, 0, 1, 0] };
     const b = bilanDesReliefs({
       surfaces: [],
@@ -222,7 +222,7 @@ describe('ce que l’app en dit', () => {
       ],
     });
     expect(phrasesDesMesures(undefined, b)).toEqual(['Haut de 3 murs : 1 coffre · 1 au plafond (non posé : dessous creux) · 1 trop peu vu']);
-    expect(b.murs?.mesures[1]).toEqual({ etat: 'plafond', raison: 'creux', plafond: 300, avance: 280, hauteur: 320, plis: 3, tremble: 1.4, deTrop: 0, niveau: 1, vus: 100, milieu: 50, plein: 21, dessous: 300, face: 200 });
+    expect(b.murs?.mesures[1]).toEqual({ etat: 'plafond', raison: 'creux', plafond: 300, avance: 280, hauteur: 320, plis: 3, etale: 4, tremble: 1.4, deTrop: 0, niveau: 1, vus: 100, milieu: 50, plein: 21, dessous: 300, face: 200 });
     expect(JSON.stringify(b)).not.toMatch(/NORD|SUD|place|longueur/);
   });
 
@@ -244,6 +244,31 @@ describe('ce que l’app en dit', () => {
     expect(parti).toContain('"y0":0.13');
     expect(parti).toContain('"raison":"muet"');
     expect(parti).toContain('"profondeurAvant":4');
+  });
+
+  it('le retour après un appel se lit au diagnostic, en clair', async () => {
+    const reprises = {
+      interrompu: true,
+      reunion: 'travers' as const,
+      passages: [{ coupe: true, commun: 0.4, travers: 31, memes: 0, contraires: 2 }],
+      retours: [
+        { cause: 'fond' as const, absence: 42, retrouve: false, saut: 312, suivi: [{ etat: 'relocalise' as const, a: 0.2 }, { etat: 'demarre' as const, a: 4.1 }, { etat: 'normal' as const, a: 5 }] },
+        { cause: 'pause' as const, absence: 0, retrouve: false, saut: 6, suivi: [{ etat: 'normal' as const, a: 0 }] },
+      ],
+    };
+    const lignes = phrasesDesMesures({ ...mesures(), reprises });
+    expect(lignes).toContain('Retour après 42 s : se cherche 0,2 s, repart de zéro 4,1 s, suivi 5 s · origine déplacée de 312 cm');
+    expect(lignes).toContain('Reprise après une pause : suivi 0 s · origine en place (6 cm)');
+    expect(lignes).toContain(
+      'Passages réunis par l’iPhone : écartés, une pièce en travers · 1 et 2, coupés : 0,4 m de mur commun, 31 % en travers, ouvertures 0 pareille et 2 contraires',
+    );
+    expect(phrasesDesMesures(mesures()).join()).not.toMatch(/Retour après|Reprise|Passages réunis/);
+    // Dans le diagnostic que la personne envoie ; jamais dans la panne qui part seule.
+    usePannes.getState().noterScan({ secondes: 10 }, undefined, { ...mesures(), reprises });
+    expect(JSON.stringify(await instantané())).toContain('"saut":312');
+    const seul = JSON.stringify(await instantané(true));
+    expect(seul).not.toMatch(/reprises|retours|312/);
+    expect(seul).toContain('"ancresMax":24');
   });
 
   it('au diagnostic partent des nombres : ni carte du plafond, ni chemin de fichier', async () => {

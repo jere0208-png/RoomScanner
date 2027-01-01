@@ -8,7 +8,8 @@
  * reconnaît d'une application à l'autre. Sans compte, une silhouette.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { AvatarGlyph } from './AvatarGlyph';
 import { themedStyles, useTheme, type Palette } from '../theme';
 

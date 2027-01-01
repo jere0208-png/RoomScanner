@@ -556,7 +556,8 @@ export function ficheDeLaPiece(p: {
 
   const parNom = new Map<string, number>();
   for (const o of p.objets) {
-    const nom = frCategory(o.category ?? '');
+    // « Meuble bas » dans une cuisine, comme partout (voir `avecSonNom`).
+    const nom = o.nom === 'Meuble bas' ? o.nom : frCategory(o.category ?? '');
     parNom.set(nom, (parNom.get(nom) ?? 0) + 1);
   }
 

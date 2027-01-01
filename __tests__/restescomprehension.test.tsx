@@ -26,6 +26,7 @@ import { ResultScreen } from '../src/screens/ResultScreen';
 import { usePremieresFois } from '../src/store/premieresFois';
 import { useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
+import { tenirLesSignes } from '../src/ui/insecable';
 
 const st = () => useScanStore.getState();
 let t: TestRenderer.ReactTestRenderer;
@@ -62,7 +63,7 @@ it('« Placer le meuble » et le plan disent la même distance, pour chaque meub
   let lues = 0;
   for (const o of st().objects.filter((x) => !x.nom)) {
     act(() => plan().onSelectObject(o.id));
-    if (!plan().showObjectDims) act(() => plan().onToggleObjectDims());
+    if (!plan().showObjectDims) appuyer('Mesures du meuble');
     act(() => jest.advanceTimersByTime(400));
     const auPlan = t.root.findAll((n) => n.type === G && n.props.testID === 'degagement').map((n) => texte(n.findByType(SvgText).props.children));
     if (!auPlan.length || !t.root.findAll((n) => n.props?.accessibilityLabel === 'Placer au centimètre').length) continue;
@@ -85,7 +86,7 @@ it('« Placer le meuble » : le canapé et le lit s’arrêtent à ce qu’ils t
   let dits = 0;
   for (const o of st().objects.filter((x) => /^(sofa|bed)$/.test(x.category)).slice(0, 2)) {
     act(() => plan().onSelectObject(o.id));
-    if (!plan().showObjectDims) act(() => plan().onToggleObjectDims());
+    if (!plan().showObjectDims) appuyer('Mesures du meuble');
     act(() => jest.advanceTimersByTime(400));
     appuyer('Placer au centimètre');
     const cotes = feuille().actions.length;
@@ -136,7 +137,7 @@ it('la mesure s’arrête au premier obstacle : ni la chaise de la table, ni le 
 it('« Cotes du meuble » : la hauteur se dit « Du sol »', () => {
   ouvrir();
   act(() => plan().onSelectObject(st().objects.find((o) => o.category === 'table')!.id));
-  act(() => plan().onToggleObjectDims());
+  appuyer('Mesures du meuble');
   expect(mots()).toContain('Du sol');
   expect(mots()).not.toContain('Pose');
   expect(mots().filter((m) => /maintenir/.test(m))).toHaveLength(1);
@@ -145,7 +146,8 @@ it('« Cotes du meuble » : la hauteur se dit « Du sol »', () => {
 it('un message ne commence jamais une ligne par « : » ou « ? »', () => {
   act(() => { t = TestRenderer.create(<AstuceHote />); });
   act(() => useAstuce.getState().poser({ texte: 'Pièce posée à côté du plan. En Édition : touchez, puis glissez.' }));
-  expect(mots()[0]).toBe('Pièce posée à côté du plan. En Édition\u00a0: touchez, puis glissez.');
+  // C'est tout le texte de l'app qui suit la règle, plus ce seul message (voir `components/Texte`, neutralisé au banc).
+  expect(tenirLesSignes(mots()[0])).toBe('Pièce posée à côté du plan. En Édition\u00a0: touchez, puis glissez.');
 });
 
 describe('un balcon entouré de murs', () => {

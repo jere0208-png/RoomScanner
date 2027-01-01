@@ -363,6 +363,8 @@ export function nomDuMeuble(
     depth?: number;
     height?: number;
     attributes?: string[];
+    /** Son dessous au-dessus du sol, quand on le connaît : accroché, il n'est pas un « Meuble bas ». */
+    base?: number;
   },
   piece?: RoomKind | null,
 ): string {
@@ -383,7 +385,7 @@ export function nomDuMeuble(
   la forme ne tranche pas : le nom de la catégorie reste.
 */
 function nomParLaForme(
-  o: { category?: string; width?: number; depth?: number; height?: number; attributes?: string[] },
+  o: { category?: string; width?: number; depth?: number; height?: number; attributes?: string[]; base?: number },
   piece?: RoomKind | null,
 ): string | null {
   const w = o.width ?? 0;
@@ -412,7 +414,7 @@ function nomParLaForme(
   if (kind !== 'storage') return null;
   if (cuisine) {
     if (h >= 1.8) return 'Colonne';
-    if (h >= 0.7 && h <= 1.05 && d >= 0.45) return 'Meuble bas';
+    if (h >= 0.7 && h <= 1.05 && d >= 0.45 && (o.base ?? 0) < 0.3) return 'Meuble bas';
     if (h <= 1.0 && d < 0.45) return 'Meuble haut';
     return null;
   }
@@ -671,7 +673,8 @@ export function furnitureStrokes(
       LA BAIGNOIRE : la cuve en retrait, et la bonde.
     */
     case 'bathtub':
-      return [rect(-0.86, -0.78, 0.86, 0.78), cercle(0.62, 0, 0.12)];
+      // Relevée en long, sa bonde reste au bout, pas contre le flanc : comme en 3D.
+      return hd > hw * 1.15 ? [rect(-0.78, -0.86, 0.78, 0.86), cercle(0, -0.62, 0.12)] : [rect(-0.86, -0.78, 0.86, 0.78), cercle(0.62, 0, 0.12)];
 
     /*
       LE WC : la cuvette et son réservoir — vu de dessus, c'est ça qu'on

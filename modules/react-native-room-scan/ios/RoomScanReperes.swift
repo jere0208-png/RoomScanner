@@ -559,4 +559,204 @@ enum Reperes {
     }
     return gardes.map { $0.boite }
   }
+
+  // MARK: - Quels passages se gardent, quand l'iPhone refuse de les réunir
+
+  /// Un passage, ses murs, ses sols à plat, et le trait dont il est (voir `RoomScanManager.trait`).
+  struct Releve {
+    let repere: Int
+    let trait: Int
+    let murs: [Surface]
+    let sols: [[SIMD2<Float>]]
+    /// Portes, fenêtres, passages, sans les distinguer : RoomPlan prend la même baie pour l'une ou l'autre selon l'heure.
+    var baies: [Surface] = []
+  }
+
+  /// Un mur est dans le sol de l'autre passé trente-cinq centimètres de son bord : plus près, c'est une pause qui a glissé.
+  private static let BORD: Float = 0.35
+  private static let DEDANS: Float = 0.04
+  /// Un mur et demi : assez pour dire qu'on se tient au même endroit.
+  private static let COMMUN: Float = 1.5
+
+  /**
+   LES PASSAGES QUI SE SUPERPOSENT À COUP SÛR, par leur rang. D'un seul repère et
+   d'un seul trait, jamais bout à bout : ceux où l'on a vu le plus de murs, le
+   même mur vu deux fois ne comptant qu'une.
+
+   ARKit interrompu (un appel, l'app mise de côté) repart d'où il croit être,
+   sous le même numéro : la pièce se reposait en travers d'elle-même, ou juste à
+   côté, murs en double. D'un trait à l'autre, on ne garde donc rien. Et dans le
+   même trait, il faut le prouver : des murs communs, et aucun en travers du sol
+   de l'autre. Un mur en double est pire qu'un passage qu'on dit manquant.
+   */
+  static func ensemble(_ r: [Releve]) -> [Int] {
+    func metres(_ m: [Surface]) -> Float { sansDoublons(m).reduce(0) { $0 + $1.dimensions.x } }
+    let complets = r.map { metres($0.murs) }
+    var choisis: (rangs: [Int], metres: Float) = ([], -1)
+    for k in r.indices where !r[..<k].contains(where: { $0.repere == r[k].repere && $0.trait == r[k].trait }) {
+      var gardes: [Int] = []
+      var restent = r.indices.filter { r[$0].repere == r[k].repere && r[$0].trait == r[k].trait }.sorted { (complets[$0], $1) > (complets[$1], $0) }
+      // Le petit couloir relie deux grandes pièces qui ne se touchent pas : chacune se réessaie tant qu'il en entre une.
+      while let p = restent.firstIndex(where: { i in
+        gardes.allSatisfy { traverse(r[i], r[$0]) <= DEDANS && traverse(r[$0], r[i]) <= DEDANS }
+          && (gardes.isEmpty || gardes.contains { commun(r[i].murs, r[$0].murs) >= COMMUN })
+      }) { gardes.append(restent.remove(at: p)) }
+      let total = metres(gardes.flatMap { r[$0].murs })
+      if total > choisis.metres { choisis = (gardes.sorted(), total) }
+    }
+    return choisis.rangs
+  }
+
+  // MARK: - Quand l'iPhone les a réunis, après une interruption
+
+  /// ARKit a-t-il été interrompu entre deux de ces passages ? Le même monde, et pourtant pas le même trait.
+  static func interrompu(_ m: [(repere: Int, trait: Int)]) -> Bool {
+    m.contains { a in m.contains { $0.repere == a.repere && $0.trait != a.trait } }
+  }
+
+  /**
+   CE QUI CLOCHE DANS UNE RÉUNION, ou rien. Apple dit que des passages coupés
+   par un appel n'ont pas le même monde, et les réunit pourtant : une pièce
+   pouvait se poser en travers d'une autre. On cherche le défaut, pas la preuve :
+   la chambre au bout d'un couloir non scanné ne touche rien, et elle est juste.
+   */
+  static func defaut(_ r: [Releve]) -> String? {
+    func etage(_ a: Releve) -> Float { a.murs.reduce(0) { $0 + $1.centre.y } / Float(max(1, a.murs.count)) }
+    for i in r.indices {
+      for j in r.indices where j > i && abs(etage(r[i]) - etage(r[j])) < 1.2 {
+        let (a, b) = (r[i], r[j])
+        if traverse(a, b) > DEDANS || traverse(b, a) > DEDANS { return "travers" }
+        if deBiais(a.murs, b.murs) { return "biais" }
+        if max(recouvre(a, b), recouvre(b, a)) > 0.15, commun(a.murs, b.murs) < COMMUN { return "recouvre" }
+      }
+    }
+    return nil
+  }
+
+  /// La même cloison vue deux fois, de travers : trois à seize degrés, là où deux vrais murs sont d'équerre ou parallèles.
+  private static func deBiais(_ a: [Surface], _ b: [Surface]) -> Bool {
+    a.contains { m in
+      guard let u = m.axe else { return false }
+      return b.contains { n in
+        guard let v = n.axe, (0.96...0.998).contains(abs(u.x * v.x + u.y * v.y)) else { return false }
+        let d = SIMD2<Float>(m.centre.x - n.centre.x, m.centre.z - n.centre.z)
+        let k = d.x * v.x + d.y * v.y
+        return abs(d.y * v.x - d.x * v.y) < BORD
+          && min(k + m.largeur / 2, n.largeur / 2) - max(k - m.largeur / 2, -n.largeur / 2) > 0.5
+      }
+    }
+  }
+
+  /// La part du sol de `b` posée sur celui de `a`.
+  private static func recouvre(_ a: Releve, _ b: Releve) -> Float {
+    let p = b.sols.flatMap { $0 }
+    guard let x0 = p.map({ $0.x }).min(), let x1 = p.map({ $0.x }).max(),
+          let z0 = p.map({ $0.y }).min(), let z1 = p.map({ $0.y }).max() else { return 0 }
+    var (tout, dessus) = (0, 0)
+    for i in 0..<24 {
+      for j in 0..<24 {
+        let q = SIMD2<Float>(x0 + (x1 - x0) * (Float(i) + 0.5) / 24, z0 + (z1 - z0) * (Float(j) + 0.5) / 24)
+        guard b.sols.contains(where: { dedans(q, $0) }) else { continue }
+        tout += 1
+        if a.sols.contains(where: { dedans(q, $0) }) { dessus += 1 }
+      }
+    }
+    return tout > 0 ? Float(dessus) / Float(tout) : 0
+  }
+
+  /**
+   LÀ OÙ LES DEUX ONT VU LE MÊME MUR, LEURS OUVERTURES DISENT-ELLES LA MÊME
+   CHOSE ? Une pièce vue à l'envers, ou la chambre jumelle, a les mêmes murs à
+   la bonne place : seules ses portes la trahissent. Pour l'instant, cela ne fait
+   que s'écrire au diagnostic.
+   */
+  static func ouvertures(_ a: Releve, _ b: Releve) -> (memes: Int, contraires: Int) {
+    var (memes, contraires) = (0, 0)
+    for (x, y) in [(a, b), (b, a)] {
+      for o in x.baies {
+        guard let v = o.axe else { continue }
+        let c = SIMD2<Float>(o.centre.x, o.centre.z)
+        // Au bord de ce que l'autre a vu, il a pu la manquer.
+        guard y.murs.contains(where: { m in
+          guard longe(c, v, m), let u = m.axe else { return false }
+          return abs((c.x - m.centre.x) * u.x + (c.y - m.centre.z) * u.y) < m.largeur / 2 - 0.3
+        }) else { continue }
+        let vue = y.baies.contains {
+          let d = SIMD2<Float>($0.centre.x, $0.centre.z) - c
+          return (d * d).sum().squareRoot() < BORD && abs($0.largeur - o.largeur) < 0.25
+        }
+        if vue { memes += 1 } else { contraires += 1 }
+      }
+    }
+    return (memes, contraires)
+  }
+
+  /// Un passage face au précédent, pour le diagnostic : des nombres, jamais un mur.
+  static func accord(_ a: Releve, _ b: Releve) -> [String: Any] {
+    let o = ouvertures(a, b)
+    return [
+      "coupe": a.repere != b.repere || a.trait != b.trait,
+      "commun": (Double(commun(b.murs, a.murs)) * 10).rounded() / 10,
+      "travers": Int((max(traverse(a, b), traverse(b, a)) * 100).rounded()),
+      "memes": o.memes, "contraires": o.contraires,
+    ]
+  }
+
+  /// La part des murs de `a` qui passent au milieu du sol de `b`, sans y longer un de ses murs : une cloison revue n'est pas en travers.
+  private static func traverse(_ a: Releve, _ b: Releve) -> Float {
+    var (tout, dedans) = (0, 0)
+    for m in a.murs {
+      guard let axe = m.axe else { continue }
+      let n = max(1, Int((m.largeur / 0.1).rounded()))
+      for i in 0..<n {
+        let p = SIMD2<Float>(m.centre.x, m.centre.z) + axe * (((Float(i) + 0.5) / Float(n) - 0.5) * m.largeur)
+        tout += 1
+        if b.sols.contains(where: { auMilieu(p, $0) }), !b.murs.contains(where: { longe(p, axe, $0) }) { dedans += 1 }
+      }
+    }
+    return tout > 0 ? Float(dedans) / Float(tout) : 0
+  }
+
+  /// Ce point d'un mur d'axe `v` est-il sur ce mur-là, dans le même sens ? Un mur qui le coupe ne compte pas.
+  private static func longe(_ p: SIMD2<Float>, _ v: SIMD2<Float>, _ m: Surface) -> Bool {
+    guard let u = m.axe, abs(u.x * v.x + u.y * v.y) > 0.98 else { return false }
+    let d = p - SIMD2<Float>(m.centre.x, m.centre.z)
+    return abs(d.y * u.x - d.x * u.y) < BORD && abs(d.x * u.x + d.y * u.y) < m.largeur / 2 + BORD
+  }
+
+  private static func dedans(_ p: SIMD2<Float>, _ sol: [SIMD2<Float>]) -> Bool {
+    guard sol.count >= 3 else { return false }
+    var oui = false
+    for i in sol.indices {
+      let (a, b) = (sol[i], sol[(i + 1) % sol.count])
+      if (a.y > p.y) != (b.y > p.y), p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x { oui.toggle() }
+    }
+    return oui
+  }
+
+  private static func auMilieu(_ p: SIMD2<Float>, _ sol: [SIMD2<Float>]) -> Bool {
+    guard dedans(p, sol) else { return false }
+    for i in sol.indices {
+      let (a, b) = (sol[i], sol[(i + 1) % sol.count])
+      let v = b - a
+      let k = max(0, min(1, ((p - a) * v).sum() / max(1e-6, (v * v).sum())))
+      let d = p - a - v * k
+      if (d * d).sum() < BORD * BORD { return false }
+    }
+    return true
+  }
+
+  /// Combien de mètres des murs de `a` longent un mur de `b`, à trente centimètres et trois degrés : de biais, c'est ARKit qui a tourné, et la cloison se verrait deux fois.
+  private static func commun(_ a: [Surface], _ b: [Surface]) -> Float {
+    a.reduce(0) { total, m in
+      guard let u = m.axe else { return total }
+      return total + (b.compactMap { n -> Float? in
+        guard let v = n.axe, abs(u.x * v.x + u.y * v.y) > 0.998 else { return nil }
+        let d = SIMD2<Float>(m.centre.x - n.centre.x, m.centre.z - n.centre.z)
+        guard abs(d.y * v.x - d.x * v.y) <= 0.3 else { return nil }
+        let k = d.x * v.x + d.y * v.y
+        return max(0, min(k + m.largeur / 2, n.largeur / 2) - max(k - m.largeur / 2, -n.largeur / 2))
+      }.max() ?? 0)
+    }
+  }
 }

@@ -112,13 +112,19 @@ extension MemoireDeProfondeur {
     }
     var surs: [SIMD3<Float>] = []
     var moyens: [SIMD3<Float>] = []
+    // Où chacun regarde : sans ça, un relevé réel ne se rejoue qu'à peu près (01/01/2027).
+    var (sens, sensMoyens) = ([UInt8](), [UInt8]())
+    let face = atan2(z.nz.z * cote, z.nz.x * cote)
     parcourir({ pris($0, 0.05) != nil }) { x in
       guard let q = pris(x.p) else { return }
-      if x.moyen { moyens.append(q) } else { surs.append(q) }
+      let s = Self.sens(x.azimut, face: face)
+      if x.moyen { moyens.append(q); sensMoyens.append(s) } else { surs.append(q); sens.append(s) }
     }
     return [
       "profondeur": Self.enMillimetres(surs, au: Self.POINTS_RENDUS),
       "moyens": Self.enMillimetres(moyens, au: Self.POINTS_RENDUS),
+      "sens": Self.enOctets(sens, au: Self.POINTS_RENDUS),
+      "sensMoyens": Self.enOctets(sensMoyens, au: Self.POINTS_RENDUS),
       "maillage": Self.enMillimetres(sommets.compactMap { pris($0) }, au: Self.SOMMETS_RENDUS),
       "regard": ["champ": r.champ, "pres": r.pres, "lent": r.lent, "lus": surs.count, "faibles": moyens.count],
     ]
@@ -235,6 +241,7 @@ extension MemoireDeProfondeur {
       }
       var devant = UInt16(((w + 0.5) * 1000).rounded()) | (quoi << 12)
       if x.moyen { devant |= 1 << 14 }
+      if x.loin { devant |= 1 << 15 }
       lus.append(SIMD3<UInt16>(UInt16((u * 1000).rounded()), UInt16(((v + 1) * 1000).rounded()), devant))
     }
     guard tropBas || colonnes.count >= Self.COLONNES_DU_DESSOUS else { return nil }
@@ -247,7 +254,9 @@ extension MemoireDeProfondeur {
         octets.append(UInt8(d >> 8))
       }
     }
-    return ["cote": cote > 0 ? 1 : -1, "longueur": Double(2 * z.demi), "hauteur": Double(z.haut - z.bas), "points": octets.base64EncodedString()]
+    var sortie: [String: Any] = ["cote": cote > 0 ? 1 : -1, "longueur": Double(2 * z.demi), "hauteur": Double(z.haut - z.bas), "points": octets.base64EncodedString()]
+    if let b = bave { sortie["bave"] = (Double(b) * 100).rounded() / 100 }
+    return sortie
   }
 
   /// Les murs à relire : un autre du même passage monte plus haut, sans doubler la hauteur. Les plus longs d'abord.
@@ -409,6 +418,19 @@ extension MemoireDeProfondeur {
   }
 
   /// Un point sur tant, quand il y en a trop : les proportions restent.
+  /// Un tour en 250 pas, depuis la pièce ; 255 : une surface couchée.
+  private static func sens(_ azimut: Float?, face: Float) -> UInt8 {
+    guard let a = azimut else { return 255 }
+    let t = (a - face) / (2 * .pi)
+    return UInt8(min(249, max(0, (t - t.rounded(.down)) * 250)))
+  }
+
+  /// Un octet par point, choisis comme dans `enMillimetres`.
+  private static func enOctets(_ s: [UInt8], au plus: Int) -> String {
+    let garde = min(s.count, plus)
+    return Data((0..<garde).map { s[$0 * s.count / garde] }).base64EncodedString()
+  }
+
   private static func enMillimetres(_ p: [SIMD3<Float>], au plus: Int) -> [Int] {
     var out: [Int] = []
     let garde = min(p.count, plus)

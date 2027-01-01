@@ -7,7 +7,8 @@
  * un spot encastré n'a pas de hauteur, un seul coloris ne se choisit pas.
  */
 import React, { useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from './Texte';
 import {
   bornes,
   luminaireDe,

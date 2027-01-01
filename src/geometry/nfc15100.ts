@@ -140,7 +140,7 @@ export function estCuisine(name: string, kind?: RoomKind | null, equipee = false
 }
 
 /** Ce qui fait une cuisine, où qu'on le pose : la plaque, le four, l'évier, le plan. */
-const EQUIPEMENT_DE_CUISINE = /stove|cooktop|oven|sink|counter/i;
+export const EQUIPEMENT_DE_CUISINE = /stove|cooktop|oven|sink|counter/i;
 
 /**
  * UNE PIÈCE ÉQUIPÉE EN CUISINE : un de ses meubles (au centre dans son
@@ -155,6 +155,17 @@ export function equipeeEnCuisine(
     (o) =>
       EQUIPEMENT_DE_CUISINE.test(o.category ?? '') &&
       pointInPolygon({ x: o.transform[12], z: o.transform[14] }, outline),
+  );
+}
+
+/** Une cuisine où l'on ne voit rien pour cuire : ni plaque, ni cuisinière. Le scan ne les voit pas toujours. */
+export function cuisineSansPlaque(
+  piece: { id: string; name: string; kind?: RoomKind | null },
+  objets: readonly { category: string; roomId?: string | null }[],
+): boolean {
+  const siens = objets.filter((o) => o.roomId === piece.id);
+  return (
+    estCuisine(piece.name, piece.kind, siens.some((o) => EQUIPEMENT_DE_CUISINE.test(o.category))) && !siens.some((o) => /stove|cooktop/i.test(o.category))
   );
 }
 
@@ -2093,6 +2104,21 @@ export function wallToRooms(rooms: RoomInput[]): Map<string, string[]> {
     }
   }
   return out;
+}
+
+/**
+ * CE QUI MANQUE N'EST PAS FAUX — planche acceptée par le patron (31/12/2026).
+ * Dès la première prise, le bouclier passait au rouge et comptait tout ce qui
+ * restait à poser : on reprochait à quelqu'un de n'avoir pas fini. Un manque
+ * se règle en POSANT quelque chose ; il se lit en ouvrant le contrôle. Une
+ * erreur vise un appareil posé, ou une place interdite : elle reste rouge.
+ * Dans le doute, c'est une erreur : un constat neuf ne se tait pas tout seul.
+ */
+export function estUnManque(i: Pick<ElecIssue, 'severity' | 'code' | 'fixtureId' | 'fix'>): boolean {
+  if (i.severity !== 'alerte' || i.fixtureId) return false;
+  // Ces trois-là comptent ce qu'il reste à poser, même quand aucun bouton ne sait où.
+  if (i.code === 'socles' || i.code === 'rj45' || i.code === 'specialises') return true;
+  return i.fix?.type === 'poser' || i.fix?.type === 'plafond';
 }
 
 /** Pièces qui portent au moins une alerte : ce sont elles qu'on montre. */

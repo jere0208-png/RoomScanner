@@ -7,7 +7,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(async (k: string, v: string) => void mockMemoire.set(k, v)),
   removeItem: jest.fn(async (k: string) => void mockMemoire.delete(k)),
 }));
-import { fichierDuReleveBrut, garderLeReleveBrut, garderLesPoints, lesRelevesBruts, phraseDuReleveBrut } from '../src/ui/relevesBruts';
+import { fichierDuReleveBrut, garderLeReleveBrut, garderLesHauts, garderLesPoints, hautsDuPlan, lesRelevesBruts, phraseDuReleveBrut } from '../src/ui/relevesBruts';
 
 const releve = (murs: number) =>
   ({
@@ -46,6 +46,20 @@ describe('relevés bruts', () => {
     // L'ancien relevé reste entier, sans ses points : un seul scan les garde.
     expect(await lire(vieux)).toMatchObject({ quand: 1000, releve: { trajet: [0, 0, 1, 1] } });
     expect(await lire(vieux)).not.toHaveProperty('points');
+  });
+
+  it('le haut des murs part avec le diagnostic du plan que ce scan a fait, et lui seul', async () => {
+    const hauts = [{ id: 'w0', points: 'AAAA' }] as never;
+    await garderLesHauts(hauts, 50_000_000);
+    expect(await hautsDuPlan({ createdAt: 50_000_900, updatedAt: 50_100_000 })).toEqual({ quand: 50_000_000, hauts });
+    // Un passage de plus, des jours après : c'est encore son plan.
+    expect(await hautsDuPlan({ createdAt: 1_000, updatedAt: 50_000_900 })).not.toBeNull();
+    // Un autre logement, d'avant ou d'après.
+    expect(await hautsDuPlan({ createdAt: 1_000, updatedAt: 2_000 })).toBeNull();
+    expect(await hautsDuPlan({ createdAt: 90_000_000, updatedAt: 90_000_000 })).toBeNull();
+    // Le scan d'après n'a aucun mur arrêté bas : rien ne reste de l'ancien.
+    await garderLesHauts([], 60_000_000);
+    expect(await hautsDuPlan({ createdAt: 50_000_900, updatedAt: 70_000_000 })).toBeNull();
   });
 
   it('dix au plus, le plus récent d’abord', async () => {

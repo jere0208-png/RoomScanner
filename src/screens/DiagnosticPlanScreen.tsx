@@ -17,7 +17,8 @@
  * photos, pas les coordonnées de son client (`dossierDuDiagnostic`).
  */
 import React, { useMemo, useRef, useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { RetourGlisse } from '../components/RetourGlisse';
@@ -33,6 +34,7 @@ import { useScanStore } from '../store/scanStore';
 import { radius, shadowCard, useTheme, type Palette } from '../theme';
 import { astuce } from '../ui/astuce';
 import { dernierScanAEnvoyer, usePannes } from '../ui/journalPannes';
+import { hautsDuPlan } from '../ui/relevesBruts';
 import { EnTetePage } from '../components/EnTetePage';
 import { Presse } from '../components/Presse';
 
@@ -110,6 +112,7 @@ export function DiagnosticPlanScreen() {
       commentaire,
       contexte,
       journal: { incidents: pannes.incidents, dernierScan: dernierScanAEnvoyer() },
+      hautsDesMurs: await hautsDuPlan(plan),
     });
     const corps = rapportDuDiagnostic({ nom: plan.name, diag, remarques, commentaire, contexte, fichier });
     const sortie = await envoyerUnDiagnostic(`Diagnostic EchoPlan — ${plan.name}`, corps, fichier, contenu);
@@ -246,7 +249,7 @@ export function DiagnosticPlanScreen() {
 
         <Text style={s.note}>
           {`Le diagnostic part à ${COURRIEL_SUPPORT} depuis votre messagerie : vous le voyez avant de l’envoyer. ` +
-            'Il contient les données du plan (murs, pièces, meubles, appareillage), sans vos photos ni les coordonnées de votre client.'}
+            'Il contient les données du plan (murs, pièces, meubles, appareillage) et ce que le LiDAR a vu en haut des murs, sans vos photos ni les coordonnées de votre client.'}
         </Text>
 
         {message[etat] ? (

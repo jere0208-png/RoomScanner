@@ -123,6 +123,7 @@ import {
   type FixtureKind,
 } from '../geometry/electrical';
 import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } from '../geometry/nfc15100';
+import { apresUnAppui, groupesDeLaPlaque } from '../geometry/allumage';
 import { lesAppliques, lesLampes } from '../geometry/lampes';
 import { type CeilingFixture } from '../geometry/ceiling';
 import { enInclinant, type CadreDeLaMaquette } from '../ui/vueMaquette';
@@ -1069,7 +1070,8 @@ export function Iso3DView({
    */
   const battement = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (allumees.size === 0) return;
+    // « Réduire les animations » : la lampe reste allumée, sans souffler.
+    if (allumees.size === 0 || reduitAnimations) return;
     const boucle = Animated.loop(
       Animated.sequence([
         Animated.timing(battement, {
@@ -1088,7 +1090,7 @@ export function Iso3DView({
     );
     boucle.start();
     return () => boucle.stop();
-  }, [allumees.size, battement]);
+  }, [allumees.size, battement, reduitAnimations]);
   /*
     LA NUIT ÉCLAIRE PLUS FORT — voir `ECLAT_LAMPE`. Éteindre la maquette
     sans rehausser les halos, c'est perdre des deux côtés : le bâti s'assombrit
@@ -1126,7 +1128,8 @@ export function Iso3DView({
    */
   const onde = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (allumees.size === 0) return;
+    // Sans l'onde, le premier anneau reste : la prise se lit encore alimentée.
+    if (allumees.size === 0 || reduitAnimations) return;
     const boucle = Animated.loop(
       Animated.timing(onde, {
         toValue: 1,
@@ -1137,7 +1140,7 @@ export function Iso3DView({
     );
     boucle.start();
     return () => boucle.stop();
-  }, [allumees.size, onde]);
+  }, [allumees.size, onde, reduitAnimations]);
   /** L'éclat de l'anneau de rang `k` : il passe, puis c'est au suivant. */
   const eclat = (k: number) =>
     onde.interpolate({
@@ -1608,8 +1611,8 @@ export function Iso3DView({
   );
   const facades = useMemo(() => facadesACoter(keptWalls, scene.rooms, mursDessines), [keptWalls, scene.rooms, mursDessines]);
   const hautDesMurs = useMemo(
-    () => scene.floorY + keptWalls.reduce((m, w) => Math.max(m, w.height), 0),
-    [keptWalls, scene.floorY],
+    () => keptWalls.reduce((m, w) => Math.max(m, w.height), 0),
+    [keptWalls],
   );
 
   /*
@@ -1714,7 +1717,7 @@ export function Iso3DView({
   */
   const aPlat = passage === 'attente';
   const kPose = aPlat ? 0 : leve;
-  const pivotPose = aPlat ? hautDesMurs : scene.floorY;
+  const pivotPose = aPlat ? hautDesMurs : 0;
   /*
     L'ORBITE D'ENTRÉE ATTEND LA TAILLE DE LA VUE — revue I5, trois testeurs :
     « la 3D s'affiche de face (ou blanche), lisible seulement après un
@@ -1905,7 +1908,7 @@ export function Iso3DView({
       id: string;
       cx: number;
       cy: number;
-      lampes: string[];
+      groupes: string[][];
       departs: string[];
       tableau?: boolean;
     }[];
@@ -1943,7 +1946,7 @@ export function Iso3DView({
       n'est reconstruit, et les meubles montent avec leurs murs.
     */
     const leverY = (p: P3): P3 =>
-      leve >= 1 ? p : { ...p, y: scene.floorY + (p.y - scene.floorY) * leve };
+      leve >= 1 ? p : { ...p, y: p.y * leve };
     const perspectiveLevee = perspective
       ? (p: P3) => perspective(leverY(p))
       : null;
@@ -2320,7 +2323,7 @@ export function Iso3DView({
       id: string;
       cx: number;
       cy: number;
-      lampes: string[];
+      groupes: string[][];
       departs: string[];
       tableau?: boolean;
     }[] = [];
@@ -2536,13 +2539,7 @@ export function Iso3DView({
           qu'on noue à l'établi, et celui que le plan dessine en tireté.
         */
         const mes = lot.map((f) => f.id);
-        const lampes = (showCeiling ? (ceiling ?? []) : [])
-          .filter(
-            (cl) =>
-              (cl.commands ?? []).some((id) => mes.includes(id)) ||
-              lot.some((f) => (f.commands ?? []).includes(cl.id)),
-          )
-          .map((cl) => cl.id);
+        const groupes = groupesDeLaPlaque(lot, showCeiling ? (ceiling ?? []) : [], fixtures);
         /*
           ET CE QUI S'ALLUME AU MUR — la prise commandée, l'applique.
 
@@ -2565,10 +2562,6 @@ export function Iso3DView({
           c'est cette liste-là qu'on lit maintenant, et pas la seule table du
           plafond.
         */
-        for (const f of fixtures) {
-          if (mes.includes(f.id)) continue;
-          if ((f.commands ?? []).some((id) => mes.includes(id))) lampes.push(f.id);
-        }
         /*
           ET SUR QUEL DÉPART EST-IL ?
 
@@ -2639,15 +2632,15 @@ export function Iso3DView({
         if (deDos) continue;
         // Le tableau, lui, se touche pour s'ouvrir — quand l'écran sait l'ouvrir.
         if (tableauTouchable && lot.some((f) => f.kind === 'tableau')) {
-          ciblesInter.push({ id: lot[0].id, cx: qc.sx, cy: qc.sy, lampes: [], departs: [], tableau: true });
+          ciblesInter.push({ id: lot[0].id, cx: qc.sx, cy: qc.sy, groupes: [], departs: [], tableau: true });
           continue;
         }
-        if (lampes.length === 0 && departs.length === 0) continue;
+        if (groupes.length === 0 && departs.length === 0) continue;
         ciblesInter.push({
           id: lot[0].id,
           cx: qc.sx,
           cy: qc.sy,
-          lampes,
+          groupes,
           departs,
         });
       }
@@ -3167,7 +3160,7 @@ export function Iso3DView({
       onTapTableauRef.current?.();
       return;
     }
-    if (cible.lampes.length === 0) {
+    if (cible.groupes.length === 0) {
       // Ce qui ne commande rien montre son départ.
       const depart = cible.departs[0];
       if (!depart) return;
@@ -3176,21 +3169,12 @@ export function Iso3DView({
       );
       return;
     }
-    setAllumees((avant) => {
-      const apres = new Set(avant);
-      /*
-        UN INTERRUPTEUR BASCULE TOUT SON GROUPE ENSEMBLE. S'il commande deux
-        points lumineux et qu'un seul est allumé, l'appui allume le second —
-        on ne laisse pas un va-et-vient dans un état que la vraie installation
-        ne peut pas prendre.
-      */
-      const toutAllume = cible.lampes.every((id: string) => apres.has(id));
-      for (const id of cible.lampes) {
-        if (toutAllume) apres.delete(id);
-        else apres.add(id);
-      }
-      return apres;
-    });
+    /*
+      UN INTERRUPTEUR BASCULE TOUT SON GROUPE ENSEMBLE — on ne laisse pas un
+      va-et-vient dans un état que la vraie installation ne peut pas prendre.
+      Deux groupes sous la même plaque passent l'un après l'autre (`allumage`).
+    */
+    setAllumees((avant) => apresUnAppui(cible.groupes, avant));
   };
 
   // La référence suit le rendu : le geste lit toujours l'état affiché.

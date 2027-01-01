@@ -11,7 +11,8 @@
  * même famille de bandeau.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu, IconeBandeau, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
@@ -62,7 +63,7 @@ export function SelectionMeublesBar({
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
       </Presse>
-      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
+      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
     </View>
   );
   const fleche = (nom: string, dx: number, dy: number, d: string) => (

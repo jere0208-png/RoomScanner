@@ -84,9 +84,18 @@ function sansGeometrie(m: MaillageReleve): MaillageReleve {
   };
 }
 
-/** Le même, prêt à quitter l'iPhone : sans le chemin du fichier, qui n'a de sens qu'ici. */
-export function dernierScanAEnvoyer(): DernierScan | null {
-  const d = usePannes.getState().dernierScan;
+/**
+ * Le même, prêt à quitter l'iPhone : sans le chemin du fichier, qui n'a de sens
+ * qu'ici. `seul` : personne ne l'a demandé, c'est une panne qui se signale ; le
+ * suivi d'ARKit au retour d'un appel reste alors sur l'iPhone.
+ */
+export function dernierScanAEnvoyer(seul = false): DernierScan | null {
+  let d = usePannes.getState().dernierScan;
+  if (seul && d?.mesures?.reprises) {
+    const mesures = { ...d.mesures };
+    delete mesures.reprises;
+    d = { ...d, mesures };
+  }
   if (!d?.maillage) return d;
   const maillage = sansGeometrie(d.maillage);
   delete maillage.fichier;

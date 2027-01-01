@@ -20,10 +20,10 @@ import {
   Easing,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScan } from 'react-native-room-scan';
@@ -39,6 +39,7 @@ import { nombreDeLaPastille, useNotifications } from '../store/notifications';
 import { CLOCHE } from './NotificationsScreen';
 import { useRoomScan } from '../native/useRoomScan';
 import { haptic } from '../ui/haptic';
+import { nomEnClair } from '../ui/nomDuPlan';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { alerte } from '../ui/alerte';
 import { astuce } from '../ui/astuce';
@@ -356,7 +357,7 @@ export function HomeScreen() {
   const courant: { nom: string; ouvrir: (geste: GesteDOuverture) => void } | null = brouillon
     ? { nom: brouillon.name || 'Plan en cours', ouvrir: ouvrirLePlanEnCours }
     : dernier
-      ? { nom: dernier.name, ouvrir: (geste) => ouvrirUnPlan(dernier.id, geste) }
+      ? { nom: nomEnClair(dernier.name), ouvrir: (geste) => ouvrirUnPlan(dernier.id, geste) }
       : null;
   /*
     QUELQUE CHOSE À VISITER, À MEUBLER : un plan, avec des murs, et pas un
@@ -482,9 +483,9 @@ export function HomeScreen() {
         }
       : dernier
         ? {
-            icone: 'plan', titre: dernier.name, sous: `Reprendre · ${quand(toucheLe(dernier))}`,
-            label: `Reprendre ${dernier.name}`, aide: `Modifié ${quand(toucheLe(dernier))}`, faire: () => ouvrirUnPlan(dernier.id),
-            rond: 'envoyer', rondLabel: `${GESTES.exporter} ${dernier.name}`, rondFaire: () => ouvrirUnPlan(dernier.id, 'envoyer'),
+            icone: 'plan', titre: nomEnClair(dernier.name), sous: `Reprendre · ${quand(toucheLe(dernier))}`,
+            label: `Reprendre ${nomEnClair(dernier.name)}`, aide: `Modifié ${quand(toucheLe(dernier))}`, faire: () => ouvrirUnPlan(dernier.id),
+            rond: 'envoyer', rondLabel: `${GESTES.exporter} ${nomEnClair(dernier.name)}`, rondFaire: () => ouvrirUnPlan(dernier.id, 'envoyer'),
           }
         : {
             icone: 'exemple', titre: 'Voir un exemple', sous: 'Un T2 de 46 m²',

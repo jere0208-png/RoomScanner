@@ -76,7 +76,7 @@ describe.each([['en lecture', false], ['en Édition', true]] as const)('%s', (_,
 });
 
 it('un nom abrégé a ses deux écritures dès l’ouverture, au même point : le zoom choisit', () => {
-  const { r, doigts } = monter({ editable: false }, 320);
+  const { r, doigts } = monter({ editable: false }, 275);
   const lus = [noms(r)];
   expect(lus[0].join()).toMatch(/Séj\.-cuis\./);
   for (const k of [1.3, 1.3, 1.5, 1.4, 0.7, 0.6, 0.6]) {

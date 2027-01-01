@@ -7,8 +7,10 @@
  * portée de doigt pendant qu'on la lit.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from './Texte';
 import { DUREE_BULLE, useBulle } from '../ui/bulle';
+import { dureeDuMouvement } from '../ui/useReduceMotion';
 import { themedStyles, useTheme, type Palette } from '../theme';
 
 const LARGEUR = 232;
@@ -26,9 +28,9 @@ export function BulleHote() {
     if (!bulle) return;
     apparition.setValue(0);
     const anim = Animated.sequence([
-      Animated.timing(apparition, { toValue: 1, duration: 160, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(apparition, { toValue: 1, duration: dureeDuMouvement(160), easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       Animated.delay(DUREE_BULLE),
-      Animated.timing(apparition, { toValue: 0, duration: 220, useNativeDriver: true }),
+      Animated.timing(apparition, { toValue: 0, duration: dureeDuMouvement(220), useNativeDriver: true }),
     ]);
     anim.start(({ finished }) => {
       if (finished) cacher();

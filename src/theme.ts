@@ -49,6 +49,12 @@ export interface Palette {
   ambreTexte: string;
   vertTexte: string;
   dangerTexte: string;
+  /*
+    LE BLEU D'UN MOT. En plein soleil, « Chambre » choisie faisait 4,3:1 sur
+    son sol pastel, et en sombre « 2D » 3,7:1 dans sa pastille. `blue` reste
+    celui des boutons, des traits et des icônes : la signature ne bouge pas.
+  */
+  bleuTexte: string;
   sky: string;
   scanInk: string;
   scanPill: string;
@@ -79,6 +85,7 @@ export const light: Palette = {
   ambreTexte: '#9A5B00',
   vertTexte: '#117A3B',
   dangerTexte: '#C62A30',
+  bleuTexte: '#1C56F5',
   sky: '#3EB8E5',
   scanInk: '#F4F6FA',
   scanPill: 'rgba(12,14,20,0.72)',
@@ -97,7 +104,8 @@ export const dark: Palette = {
   inkFaint: '#949EAB',
   line: '#242C37',
   lineStrong: '#35404E',
-  blue: '#3D77FF',
+  // Blanc dessus à 4,62 : l'ancien #3D77FF tenait 3,98 (patron, 31/12/2026).
+  blue: '#2F6BF5',
   blueDark: '#2A5CE8',
   blueSoft: '#17264A',
   danger: '#F0575C',
@@ -108,6 +116,7 @@ export const dark: Palette = {
   ambreTexte: '#EFAF52',
   vertTexte: '#2BC963',
   dangerTexte: '#F46D71',
+  bleuTexte: '#8AB0FF',
   sky: '#54C4EE',
   scanInk: '#F4F6FA',
   scanPill: 'rgba(12,14,20,0.72)',

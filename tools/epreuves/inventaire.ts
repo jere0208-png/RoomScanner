@@ -19,7 +19,7 @@ import type { DevantDeMur, ObjectData, ScanResult, SurfaceData, VolumeReleve } f
 import { pointInPolygon } from '../../src/geometry/appearance';
 import type { CelluleDeMur } from '../../src/geometry/retours';
 import { carteDuPlafondVu, type EmpriseAuSol } from './carteDuPlafond';
-import { filmer, retenir, type Prise, type Reglages, type V3 } from './camera';
+import { baveDuScan, filmer, retenir, type Prise, type Reglages, type V3 } from './camera';
 import { plier } from './scenesDesMurs';
 import { plierHaut } from './scenesDesRetombees';
 import type { hasard } from './scenesDuScan';
@@ -91,14 +91,18 @@ export interface PlanRendu {
   sol: (x: number, z: number) => number;
 }
 
-/** Les conditions d'un scan ordinaire. `images` : regards sur chaque mur de quatre mètres. */
-export const CONDITIONS_DU_LOGEMENT: Record<string, Partial<Reglages> & { images?: number; viseHaut?: number; rideaux?: boolean; meubles?: boolean }> = {
+/** Les conditions d'un scan ordinaire. `images` : regards sur chaque mur de quatre mètres ; `passages` : en combien d'allers et retours, chacun avec son glissement ; `bave` : le flou que lirait une pièce meublée, ou vide une porte ouverte (sinon on ne lit que ce qu'elle montre). */
+export const CONDITIONS_DU_LOGEMENT: Record<string, Partial<Reglages> & { images?: number; passages?: number; bave?: number; viseHaut?: number; rideaux?: boolean; meubles?: boolean }> = {
   'bon scan': {},
   'rideaux': { rideaux: true },
   'peu de lumière': { moyens: 0.7, flou: 1, bruitLent: 0.008 },
   'meubles devant': { meubles: true },
   'passage rapide': { images: 12, flou: 1 },
   'haut jamais visé': { viseHaut: 1.5 },
+  // Le premier relevé reçu : du bruit, et un suivi qui glisse de quelques centimètres d'un passage à l'autre.
+  'vrai relevé': { images: 56, passages: 4, flou: 1, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
+  'vrai relevé, porte ouverte': { images: 56, passages: 4, flou: 1, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25, bave: 1 },
+  'vrai relevé, flou 2 px': { images: 56, passages: 4, flou: 2, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
 };
 /** Trois fois moins d'images, nettes : de quoi tenir dans la suite de tests. */
 const SURVOL = { images: 8 };
@@ -165,17 +169,17 @@ function toucher(p: Piece, o: V3, d: V3): number | null {
 const versLeMur = (i: number, [x, y, z]: V3): V3 => (i === 0 ? [x, y, z] : i === 1 ? [z, y, -x] : i === 2 ? [-x, y, -z] : [-z, y, x]);
 
 /** On longe chaque mur à l'aller, puis au retour, en balayant de haut en bas. */
-function visiter(p: Piece, h: Hasard, reg: (typeof CONDITIONS_DU_LOGEMENT)[string]): Vu[] {
-  const { images = 28, viseHaut = 2.2, viseBas = 0.4 } = { viseBas: 0.4, ...reg };
+function visiter(p: Piece, h: Hasard, reg: (typeof CONDITIONS_DU_LOGEMENT)[string], baves: number[]): Vu[] {
+  const { images = 28, passages = 2, viseHaut = 2.2, viseBas = 0.4 } = { viseBas: 0.4, ...reg };
   const prises: Prise[] = [];
   for (let i = 0; i < 4; i++) {
     const [long, fond] = [longueurs(p)[i], longueurs(p)[(i + 1) % 4]];
-    const n = 2 * Math.max(3, Math.round((images * long) / 8));
+    const parPassage = Math.max(3, Math.round((images * long) / (4 * passages)));
     const sens = h.nu() < 0.5 ? 1 : -1;
-    for (let k = 0; k < n; k++) {
-      const passage = k < n / 2 ? 0 : 1;
-      const s = ((k % (n / 2)) + h.nu()) / (n / 2);
-      const u = long / 2 + (passage ? -sens : sens) * (s - 0.5) * (long - 0.8);
+    for (let k = 0; k < passages * parPassage; k++) {
+      const passage = Math.floor(k / parPassage);
+      const s = ((k % parPassage) + h.nu()) / parPassage;
+      const u = long / 2 + (passage % 2 ? -sens : sens) * (s - 0.5) * (long - 0.8);
       const [w, y] = [Math.min(fond - 0.4, h.entre(1.4, 2.4)), h.entre(1.35, 1.55)];
       const vise: V3 = [u + h.entre(-0.9, 0.9), viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(k * 1.9 + sens)), 0];
       const enPiece = ([a, b, c]: V3): V3 => { const c0 = contourDe(p)[i]; const q = versLaPiece(i, [a, b, c]); return [c0[0] + q[0], b, c0[1] + q[2]]; };
@@ -184,7 +188,7 @@ function visiter(p: Piece, h: Hasard, reg: (typeof CONDITIONS_DU_LOGEMENT)[strin
       prises.push({ oeil: [oeil[0], Math.min(oeil[1], plafondNu(p, oeil[2]) - 0.2), oeil[2]], vise: enPiece(vise), passage });
     }
   }
-  return retenir(filmer((o, d) => toucher(p, o, d), prises, h, reg), h);
+  return retenir(filmer((o, d) => toucher(p, o, d), prises, h, reg, baves), h);
 }
 
 /** Ce que `devant` (`RoomScanAbords.swift`) garde d'un mur : rien de couché, 3,20 m au plus haut, 88 cm devant, 40 derrière. */
@@ -215,7 +219,7 @@ function dessusDuMur(p: Piece, i: number, haut: number, tropBas: boolean, vus: V
     const n = versLeMur(i, x.n);
     const quoi = Math.abs(n[1]) > Math.SQRT1_2 ? 3 : Math.abs(n[2]) >= Math.abs(n[0]) ? (n[2] > 0 ? 0 : 1) : 2;
     if (quoi === 3 && v < -0.08 && v > -0.65 && w > 0.04 && w < 0.6) colonnes.add(Math.floor(u * 10));
-    return [{ u, v, w, quoi, moyen: !x.sur }];
+    return [{ u, v, w, quoi, moyen: !x.sur, loin: x.loin }];
   });
   if (!tropBas && colonnes.size < 6) return null;
   const garde = Math.min(lus.length, 5000);
@@ -276,7 +280,9 @@ export function relever(s: SceneDuLogement, h: Hasard, condition: string = 'surv
     }
   }
   // Ces deux-là se lisent dans ce que RoomPlan rend, pas dans la profondeur.
-  const vus = s.famille === 'marche' || s.famille === 'arrondi' ? [] : visiter(p, h, reg);
+  const baves: number[] = [];
+  const vus = s.famille === 'marche' || s.famille === 'arrondi' ? [] : visiter(p, h, reg, baves);
+  const bave = reg.bave ?? baveDuScan(baves);
   const surfaces = s.apple.map((x, k) => traduire(x, k, tourner, h));
   const L = longueurs(p);
   const devants: DevantDeMur[] = vus.length === 0 ? [] : [0, 1, 2, 3].map((i) => {
@@ -292,7 +298,7 @@ export function relever(s: SceneDuLogement, h: Hasard, condition: string = 'surv
   const dessusDesMurs = vus.length === 0 ? [] : [0, 1, 2, 3].flatMap((i) => {
     const t = surfaces[i].transform!;
     const d = dessusDuMur(p, i, hauts[i], hauts.some((y) => y > hauts[i] + 0.06 && y < hauts[i] + 0.9), vus);
-    return d ? [{ id: surfaces[i].id, longueur: L[i], hauteur: hauts[i], cote: 1 as const, points: d, place: [t[12], t[14], t[0], t[2]] }] : [];
+    return d ? [{ id: surfaces[i].id, longueur: L[i], hauteur: hauts[i], cote: 1 as const, points: d, bave, place: [t[12], t[14], t[0], t[2]] }] : [];
   });
   const abords: ScanResult['abords'] = {};
   p.creux.filter((c) => c.verre).forEach((c) => {
@@ -365,7 +371,7 @@ interface MagasinLu {
 }
 
 /** Le plan fini, ramené dans la pièce. `parties` : `roomParts(walls, rooms)` ; `scene` : ce que la 3D dessine. */
-export function planRendu(m: MagasinLu, parties: { surface?: { area: number; pts: { x: number; z: number }[] } | null }[], scene: { faces: { pts: { x: number; y: number; z: number }[] }[]; floorY: number }, cap: number): PlanRendu {
+export function planRendu(m: MagasinLu, parties: { surface?: { area: number; pts: { x: number; z: number }[] } | null }[], scene: { faces: { pts: { x: number; y: number; z: number }[] }[] }, cap: number): PlanRendu {
   const c = (q: { x: number; z: number }): Coin => [q.x * Math.cos(cap) + q.z * Math.sin(cap), q.z * Math.cos(cap) - q.x * Math.sin(cap)];
   const murs = m.walls.map((w) => ({ a: c(w.a), b: c(w.b), hauteur: w.height, pied: w.yCenter - w.height / 2, ...(w.epaisseur ? { epaisseur: w.epaisseur } : {}) }));
   const sol = Math.min(...murs.map((w) => w.pied));
@@ -389,8 +395,8 @@ export function planRendu(m: MagasinLu, parties: { surface?: { area: number; pts
     },
     sol: (x, z) => {
       const ici = { x: x * Math.cos(cap) - z * Math.sin(cap), z: x * Math.sin(cap) + z * Math.cos(cap) };
-      const plats = scene.faces.filter((f) => f.pts.length > 2 && f.pts.every((q) => Math.abs(q.y - f.pts[0].y) < 0.005 && q.y < scene.floorY + 0.8) && pointInPolygon(ici, f.pts));
-      return Math.max(...plats.map((f) => f.pts[0].y)) - scene.floorY;
+      const plats = scene.faces.filter((f) => f.pts.length > 2 && f.pts.every((q) => Math.abs(q.y - f.pts[0].y) < 0.005 && q.y < 0.8) && pointInPolygon(ici, f.pts));
+      return Math.max(...plats.map((f) => f.pts[0].y));
     },
   };
 }

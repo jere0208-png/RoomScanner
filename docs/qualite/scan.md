@@ -256,7 +256,14 @@ TROP FLOU POUR LE DIRE. À flou de deux pixels ce faux dessous devient plein et 
 
 UN MEUBLE HAUT DE CUISINE a la forme d'un coffre. RoomPlan le déclare souvent : ce qui est déjà un meuble n'est pas un coffre. À défaut, sans fenêtre ni porte-fenêtre (1,10 m au moins) dessous, il lui faut des cotes de coffre (moins de 30 cm d'avancée ou 32 de haut) et pas de cuisine sous lui.
 
-MANQUÉ, ET ACCEPTÉ : RoomPlan arrête le mur 10 à 50 cm trop bas pour une autre raison, et le coffre a un autre bas (`decale`). Le mur monte, rien ne se pose.
+ARRÊTÉ AILLEURS : RoomPlan s'arrête aussi DANS la face, jusqu'à 17 cm au-dessus du dessous : le coffre se pose. Plus loin (`decale`), le mur monte, rien ne se pose.
+
+LE PREMIER VRAI RELEVÉ (01/01/2027) a montré que nos scènes étaient trop propres, et que le lecteur d'alors y aurait refusé le coffre quarante fois sur quarante. Le suivi glisse d'un passage à l'autre : plafond et face existent en DEUX EXEMPLAIRES, à cinq centimètres l'un de l'autre, et un mur nu tremble de 12 à 22 mm. Condition `vrai relevé` du banc. Le lecteur s'y mesure maintenant au plafond : plat, ce qu'il s'étale dit de combien on a glissé, et chaque tolérance s'ouvre d'autant. Un rampant ne s'étale pas, il monte : c'est la pente qui le dit, là où ses points s'entassent.
+
+FLOU, et plus encore glissé, un bandeau creux fait un dessous de coffre presque parfait : 202 faux sur 1 984 pièges. Le flou se mesure donc dans les images (`mesurerLesAretes`, `RoomScanMemoire.swift`) : ce qu'une arête franche déborde, en pixels. Jusqu'à 1,1 pixel, le coffre se pose. Au-delà, ou si l'on n'a pas pu mesurer, rien ne se pose sous 32 cm d'avancée : le mur monte seul (`NET`). Demander d'autres preuves à la place a été essayé trois fois ; chaque tirage neuf a retrouvé des bandeaux (7 lames creuses sur 192 au dernier).
+TIRAGE NEUF, condition `vrai relevé`, 560 coffres et 1 456 pièges par ligne : flou 1, 460 posés ; flou 1,2, 165 ; aucun faux. Flou 2 (160 et 416) : 36, aucun faux. Avancée à 1,1 cm près en médiane, 2,8 neuf fois sur dix, 5 au pire. Accepté à tort, le flou de 1,2 ferait 6 faux. Jamais mesuré à ce jour : ce que vaut le vrai iPhone. La forme seule (d'un angle à l'autre, 20 cm d'avancée, 35 de haut) ne prouve rien : un bandeau sur quatre de cette forme passait aussi. Que RoomPlan arrête son mur au dessous non plus : dans la même pièce il en a arrêté un autre aussi bas, où aucun dessous ne se lit.
+
+LE DIAGNOSTIC rejoue le haut des six premiers murs arrêtés trop bas (`hautsDesMurs`, points compacts, aucune photo) ; `tools/epreuves/relire.ts` les relit. Le relevé brut dit en plus où regarde chaque point (`sens`).
 
 HAUTEUR DES MURS, 200 pièces tirées par ligne (simulées) : combien sont justes, avant puis après.
 | Pièce | Avant | Après |
@@ -443,6 +450,34 @@ Proposé, dans cet ordre : (a) un SEUL lecteur, cinq fois par seconde, qui distr
 Une seule file de messages, celle qui existe (mur douteux, chaleur, mur manquant) : chaleur, puis mur manquant, puis demande, puis annonce. Rien pendant une phrase d'Apple, rien de 40 à 88 points sous la marge haute. Lecture en direct : hors du fil principal, une fois toutes les deux secondes, seulement les murs dont les points ont changé.
 
 L'étiquette d'abord ; le tracé sur l'image de la caméra, une fois la fluidité mesurée.
+
+## LA PIÈCE S'ALLUME (31/12/2026, « fais le B »)
+Le patron a choisi la proposition B : l'image reste nue, ce qui est reconnu s'allume une fois, un seul endroit à voir à la fois, entre quatre coins. Règles déroulées en Swift sur Linux, dessin vu sur l'iPhone simulé avec une pièce inventée.
+
+| Quoi | Où | Règle |
+|---|---|---|
+| Ce qui se décide | `RoomScanHabillageRegle.swift`, `RoomScanEndroits.swift`, `RoomScanLectureEnDirect.swift` | sans UIKit ni RoomPlan, déroulé par `tools/essais-swift` |
+| Ce qui se dessine | `RoomScanHabillage.swift`, `RoomScanHabillageCoins.swift` | des formes dessinées une fois, que la carte graphique déplace ; l'horloge dort quand rien ne brille |
+| Le scan inventé | `RoomScanHabillageEssai.swift` | simulateur seul, `-essai-habillage YES` ; film par le travail « Film du scan » |
+
+- **S'allume ce que le compteur compte**, et rien d'autre : ni ce qu'on voit par une porte, ni ce dont RoomPlan doute. Deux lectures de suite, et sous les yeux. Renommé, coupé en deux, retrouvé après une pause : c'est le même, il ne se rallume pas.
+- **Un nom** pour chaque meuble dont RoomPlan est sûr, le même qu'au plan, une fois par nom ; et pour placard et coffre de volet. Ni une chaise, ni un mur, une porte, une fenêtre : le compteur les dit.
+- **Une vibration par vague**, une seconde au moins entre deux ; le compteur se tait pendant ce temps-là.
+- **Les coins** se remplissent de la mémoire de profondeur, colonne par colonne. Dessus des fenêtres et des grandes baies (RoomPlan rend une baie en porte la nuit), jusqu'au plafond de la pièce et non au haut de leur mur, qui s'arrête sous une retombée ; puis le mur qui manque ; puis angles ; plafond en dernier, contour fermé ou une minute passée. Cinq secondes sans progrès, ils partent, et ne reviennent pas au même endroit ; deux refus de suite, trente secondes de silence. Un miroir ne se reconnaît pas d'avance : rien n'y progresse, c'est tout ce qu'on sait.
+- **Le coffre** ne dit pas sa cote : celle du plan vient de la lecture de fin de scan. Un retour ne s'annonce pas.
+- **Il se retire seul**, pour tout le relevé, et l'écran d'Apple reste nu : trois secondes sur quatre sous 24 images (« ecran ») ; trois de ses quatre dernières secondes à moins des trois quarts de ce que l'écran tient sans lui (« couche ») ; caméra lente ; iPhone chaud (« serious » chez Apple). Une panne ne se rattrape pas : si l'app s'arrête net pendant qu'il dessine, le relevé suivant part sans lui ; deux fois sans relevé réussi entre les deux, cette version ne l'allume plus. Une place qui n'est pas un nombre arrêterait l'app : ces formes-là sont écartées. Le diagnostic dit la cadence avec et sans lui (`mesures.habillage`) : c'est la première chose à lire au prochain relevé du patron.
+- **La lueur** garde le bord, un tiers plus douce que sur la planche : elle couvrait l'heure et le compteur. Quand le bord coupe l'endroit, une lueur légère et sans chevron dit le côté qui reste à lire ; rien s'il est lu.
+- **Le mur qui manque** : la lueur seule, sans coins, du côté du trou du contour. Jamais avant vingt secondes, ni sous un passage reconnu. Il passe avant les angles, et le long silence ne vaut pas pour lui : à qui ignore tout, il se disait à 63 s, il se dit à 27. Resté ouvert, c'est un passage : on n'en reparle plus du relevé.
+- **Les photos de mur attendent que la main s'arrête** (`GuetDuCalme`) : la caméra seule, regardée toutes les 40 ms, et la photo au premier instant calme. On ne demande jamais de ralentir.
+- **La maquette d'Apple** : 148 points de large et 156 au-dessus de la marge du bas, mesurés sur une vraie capture ; on réserve 190 sur 178. Ni étiquette ni fil dessus. Le voile bleu d'un mur la teinte un instant : nos calques sont au-dessus de la vue d'Apple.
+- **Vu dans le film, pas dans les règles** : un nom qui restait sans ce qu'il nomme, un plafond en bandes, « Terminer » et « Mettre en pause » sans rôle de bouton (VoiceOver ne les disait pas). Le doigt d'essai les cherche par ce rôle : il l'aurait dit plus tôt.
+- **Film du 31/12** (essai 53050523542, iPhone simulé) : 60 images par seconde avec et sans l'habillage ; pause, reprise et « Terminer » entendus à travers la couche.
+- **Premier vrai relevé** (iPhone 15 Pro, 01/01/2027) : 60 images par seconde avec et sans, 0,14 ms par image, 7 perdues sur 8 717, téléphone frais. Mais 37 secondes de dessin sur 148, un seul nom pour onze meubles, trois endroits dont deux lus : de là viennent les règles ci-dessus. Le diagnostic dit maintenant les noms, ce que chaque endroit est devenu (`suites`) et la durée de pose des photos.
+- **App tuée pendant qu'il dessine** (film 53087065179, iPhone simulé) : rouverte, l'écran d'Apple reste nu, le scan tient 60 images par seconde.
+- **Après un appel** : l'iPhone réunit quand même des passages qu'Apple dit incompatibles. `Reperes.defaut` relit ce qu'il rend ; une pièce en travers, une cloison vue deux fois de biais, deux pièces l'une sur l'autre, et l'on garde les passages sûrs. Jamais pour un scan sans interruption. Simulé seulement : ce que l'iPhone fait pour de bon se lira au diagnostic (`mesures.reprises`), que la personne envoie elle-même ; le signalement d'une panne ne l'emporte pas.
+- **Le relevé ne change pas** : `tools/essais-swift/direct` compare trois cents pièces, à l'octet près, à ce qu'envoyait le code d'avant. Si l'on change exprès ce que le direct envoie, le témoin se réécrit avec.
+
+À vérifier sur un vrai iPhone, et nulle part ailleurs : que nos formes tombent sur les traits d'Apple (on suppose qu'il remplit l'écran comme nous), le tremblement quand on tourne vite, et si les photos sont plus nettes.
 
 ## La barre du contre-expert (l'essentiel)
 **Promesse** : une avancée ou un creux d'au moins 6 cm, large d'au moins 15 cm, balayé à moins de 2,50 m, à 3 cm près neuf fois sur dix. De 3 à 6 cm, ne rien dessiner ; sous 3 cm, c'est du bruit. Jamais « cloison de 72 » ou « de 98 ».

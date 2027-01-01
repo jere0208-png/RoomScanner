@@ -41,11 +41,13 @@ Deux agents à la fois au plus (le scan en plus) ; quatre seulement si le patron
 7. **Livrer.** Pousser sur `main` seulement si tout est vert et accepté, une fois par vague. Attendre l'IPA. Serveur modifié : ne pas déployer, donner au patron la liste des fichiers.
 8. **Contrôler l'équipe.** `intendant` à la fin du tour : verdicts, registre, leçons à fusionner ou à retirer.
 9. **Noter.** Carnet : rotation, corrigé, démenti, à décider, état du tour. Registre de l'équipe.
-10. **Rendre compte** au patron en quelques lignes : ce qui s'améliore pour lui, ce qu'il doit décider, le lien de l'IPA. Une image qu'on lui envoie se regarde d'abord en grand. Puis tour suivant.
+10. **Rendre compte** au patron en quelques lignes : ce qui s'améliore pour lui, ce que les superviseurs ont tranché, le lien de l'IPA. Une image qu'on lui envoie se regarde d'abord en grand. Puis tour suivant.
 
-## Ce qui attend le patron
+## Qui tranche (patron, 01/01/2027)
 
-Une fonction nouvelle, un texte de vente, un prix, un réglage protégé, un changement qui se voit dans toute l'app : dans « À décider par le patron », avec une question à laquelle on répond par oui ou non. Le reste continue sans l'attendre.
+« N'attends pas des réponses de ma part, agis avec des superviseurs qui jugeront les choix afin de sortir l'application la meilleure qui soit dans ce contexte. » Un choix d'écran, de geste ou de mot ne l'attend donc plus : planche avant/après, lecture par deux personnes neuves, puis quatre superviseurs (compréhension, design, fonction, modernité) votent sans se voir. Trois voix sur quatre pour changer ; sinon on garde ce qui existe. Le vote et sa raison vont au carnet, « Tranché par les superviseurs », et le compte rendu le dit au patron, qui peut toujours revenir dessus.
+
+Restent à lui seul : argent et abonnement (prix, essai, limites de Pro), données des utilisateurs envoyées hors du téléphone, serveur, publication sur l'App Store, compte ou secret, bibliothèque nouvelle, retrait d'une fonction entière, refonte. Ne rien attendre sans bruit : le reste avance.
 
 Un tour qui ne trouve rien ne s'invente pas du travail : il livre zéro correction et le dit.
 

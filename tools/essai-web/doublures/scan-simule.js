@@ -2,6 +2,8 @@
  * UN SCAN SIMULÉ : les murs arrivent un à un, puis le relevé complet, au format
  * que rend RoomPlan. Géométries inventées, avec le bruit d'un vrai relevé.
  *   ?scan=t2 (défaut) | studio | l | exemple (l'appartement témoin, plafond mesuré) | trente (trente pièces)
+ *        | cuisine (évier, lave-linge et hotte sur un même plan de travail, un meuble haut descendu trop bas)
+ *        | bains (salle de bains, WC, salle d'eau : boîtes de nuit, brunes, dos à la pièce, cuve perchée sur son meuble)
  *        | bout (deux murs) | ouvert (deux pièces fermées, une qui ne l'est pas) | vide (aucun mur)
  *        | plein (nombres à deux chiffres) | absent | refus | echec
  *   En cours d'essai, `window.essai.prochain = 'studio'` change ce que rendra le scan suivant.
@@ -29,6 +31,17 @@ LOGEMENTS.trente = (() => {
 LOGEMENTS.bout = { murs: [[0, 0, 1.12, 0], [0, 1.08, 0, 0]], ouv: [], obj: [['storage', 0.24, 0.32, 0.35, 1.8, 0.5, 0]] };
 LOGEMENTS.ouvert = { murs: [[0, 0, 4, 0], [4, 0, 4, 3.4], [4, 3.4, 0, 3.4], [0, 3.4, 0, 0], [4, 0, 7.2, 0], [7.2, 0, 7.2, 3.4], [7.2, 3.4, 4, 3.4], [0, 3.4, 0, 7], [0, 7, 4.4, 7]],
   ouv: [['door', 1, 2.6, 0.83, 2.05], ['window', 0, 2, 1.3, 1.2], ['door', 2, 1, 0.83, 2.05]], obj: [['sofa', 0.6, 5.4, 2.0, 0.8, 0.9, Math.PI / 2], ['bed', 5.9, 1.2, 1.5, 0.5, 2.0, 0]] };
+// Les boîtes de RoomPlan s'y emboîtent comme dans un vrai relevé. En huitième, la hauteur du dessous ; en neuvième, ce que le natif en dit.
+LOGEMENTS.cuisine = { murs: [[0, -3, 0, 0], [0, 0, 1.2, 0], [1.2, 0, 1.2, -0.62], [1.2, -0.62, 3.6, -0.62], [3.6, -0.62, 3.6, -3], [3.6, -3, 0, -3]].map(([a, b, c, d]) => [a, b + 3, c, d + 3]),
+  ouv: [['door', 5, 2.6, 0.83, 2.05]], obj: [['storage', 0.66, 2.69, 1.05, 0.97, 0.62, 0, 0, { hotte: { u0: -0.66, u1: -0.06 } }], ['sink', 0.9, 2.78, 0.44, 0.25, 0.43, 0, 0.72], ['washerDryer', 0.3, 2.69, 0.6, 0.98, 0.62, Math.PI],
+    ['storage', 0.6, 2.81, 1.19, 0.52, 0.38, 0, 1.7], ['storage', 1.95, 2.08, 1.4, 0.97, 0.6, 0], ['storage', 1.95, 2.17, 1.4, 1.21, 0.4, 0, 1.04], ['refrigerator', 3.25, 2.05, 0.65, 1.9, 0.65, 0]] };
+// De nuit, tout se lit brun ; RoomPlan ne sait ni où est le dos d'une baignoire, ni que la vasque et son meuble ne font qu'un.
+const BRUN = { color: '#7A6B58' }, BOIS_LU = { color: '#6B5744' };
+LOGEMENTS.bains = { murs: [[0, 0, 2.8, 0], [2.8, 0, 2.8, 2.4], [2.8, 2.4, 0, 2.4], [0, 2.4, 0, 0], [2.8, 0, 3.8, 0], [3.8, 0, 3.8, 2.4], [3.8, 2.4, 2.8, 2.4], [3.8, 0, 6.4, 0], [6.4, 0, 6.4, 2.4], [6.4, 2.4, 3.8, 2.4]],
+  ouv: [['door', 3, 0.6, 0.73, 2.04], ['door', 6, 0.5, 0.73, 2.04], ['door', 9, 2.1, 0.73, 2.04], ['window', 3, 1.6, 0.8, 0.9], ['window', 4, 0.5, 0.4, 0.6], ['window', 8, 0.9, 0.8, 0.9]], couleur: '#9A8E7C',
+  obj: [['bathtub', 1.93, 0.37, 1.68, 0.56, 0.72, Math.PI, 0, BRUN], ['storage', 0.62, 2.15, 0.79, 0.84, 0.47, Math.PI, 0, BOIS_LU], ['sink', 0.64, 2.14, 0.5, 0.19, 0.4, Math.PI, 0.7, BRUN], ['toilet', 2.5, 1.5, 0.37, 0.42, 0.55, Math.PI / 2, 0, BRUN],
+    ['toilet', 3.3, 0.36, 0.37, 0.78, 0.67, 0, 0, BRUN], ['sink', 3.66, 1.35, 0.4, 0.16, 0.24, Math.PI / 2, 0.72, BRUN],
+    ['bathtub', 4.17, 1.53, 0.72, 0.57, 1.69, 0, 0, BRUN], ['sink', 5.3, 0.24, 0.62, 0.86, 0.46, Math.PI, 0, BRUN], ['toilet', 6.05, 1.5, 0.38, 0.8, 0.66, -Math.PI / 2, 0, BRUN], ['washerDryer', 6.08, 0.33, 0.6, 0.85, 0.6, Math.PI, 0, BRUN]] };
 LOGEMENTS.vide = { murs: [], ouv: [], obj: [] };
 /**
  * LES IDENTIFIANTS DU NATIF — des UUID en capitales, comme `identifier.uuidString`. C'est à eux que l'app
@@ -55,7 +68,7 @@ function releve(nom) {
   const murs = L.murs.map(([ax, az, bx, bz], i) => {
     const A = { x: ax + b(), z: az + b() }, B = { x: bx + b(), z: bz + b() };
     const l = Math.hypot(B.x - A.x, B.z - A.z), a = Math.atan2(B.z - A.z, B.x - A.x);
-    return { id: uuid('mur', i), type: 'wall', length: l, height: H, confidence: 'high', completedEdges: ['top', 'bottom', 'left', 'right'],
+    return { id: uuid('mur', i), type: 'wall', length: l, height: H, confidence: 'high', completedEdges: ['top', 'bottom', 'left', 'right'], ...(L.couleur ? { color: L.couleur } : {}),
       transform: mat(a, (A.x + B.x) / 2, H / 2, (A.z + B.z) / 2), ax: A.x, az: A.z, bx: B.x, bz: B.z, _a: a, _A: A };
   });
   const ouv = L.ouv.map(([type, m, t, larg, haut], i) => {
@@ -63,7 +76,7 @@ function releve(nom) {
     return { id: uuid('ouv', i), type, length: larg + b(), height: haut, parentId: w.id, confidence: 'high',
       transform: mat(w._a, w._A.x + Math.cos(w._a) * t, y, w._A.z + Math.sin(w._a) * t) };
   });
-  const objects = L.obj.map(([category, x, z, width, height, depth, ang], i) => ({ id: uuid('obj', i), category, width, height, depth, confidence: 'high', transform: mat(ang, x, height / 2, z) }));
+  const objects = L.obj.map(([category, x, z, width, height, depth, ang, bas = 0, lu = {}], i) => ({ id: uuid('obj', i), category, width, height, depth, confidence: 'high', transform: mat(ang, x, bas + height / 2, z), ...lu }));
   return { surfaces: [...murs, ...ouv].map(({ _a, _A, ...s }) => s), objects };
 }
 export function scanner(bus, q) {

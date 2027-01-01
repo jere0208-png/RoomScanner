@@ -135,6 +135,27 @@ export interface ObjectData {
    * « StorageType:shelf »… Le modèle 3D s'en sert pour choisir sa forme.
    */
   attributes?: string[];
+  /** LE DESSUS D'UN MEUBLE BAS, case par case. Lu à la fin du scan, jamais gardé au plan (voir `geometry/cuisineRelevee`). */
+  plateau?: PlateauLu;
+  /** Où finit vraiment la façade d'un meuble haut, en mètres sous son dessus. Lue devant le mur (`geometry/facades`), jamais gardée. */
+  facade?: number;
+  /** Une hotte vue au-dessus de ce meuble bas : de `u0` à `u1` sur sa largeur (x local, m). Même lecture. */
+  hotte?: { u0: number; u1: number };
+}
+
+/**
+ * LE DESSUS D'UN MEUBLE BAS, vu par l'iPhone (`RoomScanDessus.swift`). Ligne par
+ * ligne, de la façade au mur ; de gauche à droite sur sa largeur (x local).
+ */
+export interface PlateauLu {
+  cols: number;
+  rows: number;
+  /** La clarté de chaque case, 0 à 255 ; −1 : pas assez vue. */
+  clarte: number[];
+  /** Part des vues (%) où la surface est plus basse que le plan : la cuve d'un évier. */
+  creux?: number[];
+  /** Part des vues (%) où le LiDAR n'était sûr de rien. Pour le diagnostic : rien ne s'en décide encore. */
+  muets?: number[];
 }
 
 /** Relevé colorimétrique du sol de la pièce. */
@@ -268,6 +289,28 @@ export interface FilDuRelief {
  * supposer ici : le relief est-il allumé, par qui, que coûte-t-il, et quelle
  * matière voit les coffres (voir `RoomScanRelief.swift`).
  */
+/**
+ * CE QU'ARKIT A FAIT APRÈS UN APPEL OU UNE PAUSE, et comment les passages se sont
+ * réunis : ce qu'aucun essai ne dit sans iPhone (natif : `FilDuRetour`, `Reperes.accord`).
+ */
+export interface ReprisesDuScan {
+  interrompu?: boolean;
+  /** Ce qu'a rendu l'iPhone : gardé, refusé, ou écarté pour ce défaut. */
+  reunion?: 'gardee' | 'refusee' | 'travers' | 'biais' | 'recouvre';
+  /** Chaque passage face au précédent : mètres de mur commun, part en travers (%), ouvertures. */
+  passages?: { coupe: boolean; commun: number; travers: number; memes: number; contraires: number }[];
+  retours?: {
+    cause: 'fond' | 'pause';
+    /** Secondes hors de l'app. */
+    absence: number;
+    /** Il s'est cherché, puis retrouvé sans repartir de zéro. */
+    retrouve: boolean;
+    /** Le plus grand pas de la caméra en un dixième de seconde (cm) : des mètres, et l'origine a bougé. */
+    saut: number;
+    suivi: { etat: 'absent' | 'demarre' | 'relocalise' | 'limite' | 'normal'; a: number }[];
+  }[];
+}
+
 export interface MesuresDuScan {
   secondes: number;
   relief: {
@@ -311,6 +354,44 @@ export interface MesuresDuScan {
     nousParImage: number;
     nousPire: number;
   };
+  /**
+   * LA PIÈCE QUI S'ALLUME par-dessus le scan : ce qu'elle a coûté, et si elle
+   * s'est retirée d'elle-même (« ecran » : trois secondes lentes ; « couche » : nettement
+   * plus lentes avec elle que sans ; « camera » ; « chaleur » ; « panne » : le
+   * relevé d'avant s'est arrêté net pendant qu'elle dessinait).
+   * Les deux cadences se comparent : seconde médiane avec dessin, et sans.
+   */
+  habillage?: {
+    allume: boolean;
+    retire?: 'ecran' | 'couche' | 'camera' | 'chaleur' | 'panne';
+    /** À la combientième seconde. */
+    retireA?: number;
+    secondesAvec: number;
+    secondesSans: number;
+    imagesAvec?: number;
+    imagesSans?: number;
+    elements: number;
+    vagues: number;
+    vibrations: number;
+    etiquettes: number;
+    /** Endroits entourés de quatre coins, et combien ont été lus. */
+    endroits?: number;
+    endroitsLus?: number;
+    /** Les noms dits, dans l'ordre. */
+    noms?: string[];
+    /** Chaque endroit : à quelle seconde, combien de temps, sa part lue (%), et comment il a fini. */
+    suites?: {
+      quoi: 'dessus' | 'angle' | 'trou' | 'plafond';
+      a: number;
+      duree: number;
+      lu: number;
+      fin: 'lu' | 'bloque' | 'dehors' | 'long' | 'coupe';
+    }[];
+    /** Images dessinées, et ce que chacune prend au fil principal (ms) : moyenne, pire. */
+    images: number;
+    temps?: number;
+    pireTemps?: number;
+  };
   /** Secondes de suivi limité. */
   suiviLimite: number;
   /** 0 frais, 1 tiède, 2 chaud, 3 brûlant. */
@@ -332,11 +413,17 @@ export interface MesuresDuScan {
     travailPire: number;
     /** Écartées avant tout travail : la main bougeait trop. */
     filees?: number;
+    /** Vues au moment où la main s'arrêtait. */
+    calmes?: number;
+    /** Durée de pose médiane (ms) : longue, c'est la nuit qui file ; courte, c'est la main. */
+    pose?: number;
     /** Ce que vaut chaque photo gardée, pour régler les seuils (quarante au plus). */
     vues?: JugementDePhoto[];
   };
   /** De « Terminer » au relevé rendu (ms). */
   attente?: number;
+  /** Seulement au diagnostic que la personne envoie elle-même (voir `dernierScanAEnvoyer`). */
+  reprises?: ReprisesDuScan;
   lecture?: {
     murs: number;
     mursNonOrientes: number;
@@ -364,8 +451,8 @@ export interface MesuresDuScan {
     areteGrande?: number;
     /** Durée de cette comparaison (ms). */
     calcul: number;
-    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%). */
-    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[] };
+    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses ; `largeurs` : les sûres, par trois dixièmes de pixel. */
+    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMoyens?: number; largeurs?: number[] };
   };
 }
 
@@ -379,6 +466,9 @@ export interface AbordsDeBaie {
   profondeur: number[];
   /** Là où l'iPhone n'était qu'à moitié sûr, et n'a rien eu de mieux. Absent d'un relevé d'avant. */
   moyens?: number[];
+  /** Où regarde chaque point, un octet en base 64 : un tour en 250 pas depuis la pièce, 255 couché. Pour rejouer un relevé, rien d'autre. */
+  sens?: string;
+  sensMoyens?: string;
   maillage: number[];
   regard: { champ: number; pres: number; lent: number; lus: number; faibles: number };
 }
@@ -417,6 +507,8 @@ export interface DessusDeMur {
   points: string;
   /** Son milieu et son axe au plan : `[x, z, ux, uz]`. */
   place?: number[];
+  /** De combien de pixels l'iPhone bave au bord des choses, sur tout le scan (écart type). Absent : trop peu d'arêtes vues. */
+  bave?: number;
   /** Pendant le scan : la hauteur de son haut dans la session (m), et combien de regards nets, de près, ont visé chacun de cinq points le long de lui. */
   sommet?: number;
   regards?: number[];
@@ -433,9 +525,9 @@ export interface HautDeMur {
   plafond?: number;
   coffre?: { de: number; a: number; avance: number; bas: number };
   /** Ce qui avançait et n'a pas été pris pour un volume. */
-  raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou';
+  raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou' | 'loin';
   /** Ce qui a emporté la décision : pente et étendue du dessous, ce qu'il rend de points auprès de la face, plis de la face. */
-  preuves?: { tremble: number; deTrop: number; niveau: number; plis: number; avance: number; hauteur: number; vus: number; dessous: number; face: number; plein: number; milieu: number; large: number };
+  preuves?: { etale: number; tremble: number; deTrop: number; niveau: number; plis: number; avance: number; hauteur: number; vus: number; dessous: number; face: number; plein: number; milieu: number; large: number };
 }
 
 /** Ce qu'on a lu devant un mur (`geometry/retours`) : les retours sûrs, et ceux qui ne se dessinent pas. */
@@ -618,6 +710,8 @@ export interface ScanResult {
    * (`geometry/traversee`) : la pièce derrière n'est pas relevée.
    */
   portesVersNonReleve?: string[];
+  /** LES « PORTES » DONT LA PROFONDEUR EST CELLE D'UNE VITRE — posé côté JS (`geometry/baieOuPorte`). */
+  vitres?: string[];
   /**
    * CE QUE ROOMPLAN DIT DE CHAQUE PIÈCE (iOS 17) : son type
    * (`kitchen`, `bathroom`, `bedroom`, `livingRoom`, `diningRoom`,
@@ -921,6 +1015,19 @@ export const diagnosticEvents = new NativeEventEmitter(
   Platform.OS === 'ios' ? NativeModules.RoomScanDiagnostic : undefined,
 );
 
+/** Une réponse par mur lu en direct. Mètres, repère de la session ARKit (Y en haut). */
+export interface LectureEnDirect {
+  /** Stable d'une lecture à l'autre, même si RoomPlan renomme le mur. */
+  cle: string;
+  /** Un « retour » ne s'affiche pas : son lecteur est éteint tant que le contre-expert ne l'a pas admis. */
+  quoi: 'coffre' | 'retour';
+  etat: 'sur' | 'aVoir' | 'rien';
+  /** Si « sur » : la boîte entière, son centre, l'axe de sa largeur à plat, ses trois mesures. */
+  volume?: { centre: [number, number, number]; axe: [number, number]; largeur: number; hauteur: number; avance: number };
+  /** Si « aVoir » : l'endroit qui manque, et ce qu'on y cherche. */
+  manque?: { centre: [number, number, number]; axe: [number, number]; largeur: number; quoi: 'plafond' | 'dessous' };
+}
+
 export const RoomScan = {
   /** false = pas de LiDAR (iOS) ou pas d'ARCore (Android). */
   isSupported: (): Promise<boolean> =>
@@ -967,6 +1074,12 @@ export const RoomScan = {
   abandon: (): void =>
     RoomScanModule?.abandonRoomScan ? RoomScanModule.abandonRoomScan() : RoomScanModule.pauseRoomScan(),
   resume: (): void => RoomScanModule.resumeRoomScan(),
+  /**
+   * CE QUE LE LECTEUR DE COFFRES A COMPRIS PENDANT LE SCAN : l'écran allume le
+   * coffre et dit son nom, ou entoure ce qui manque. Seulement les murs
+   * relus : un mur absent garde ce qu'on en montrait. Un binaire d'avant l'ignore.
+   */
+  montrerEnDirect: (lectures: LectureEnDirect[]): void => RoomScanModule?.montrerEnDirect?.(lectures),
 
   /**
    * LE RELEVÉ D'UN SCAN COUPÉ NET (l'app s'est fermée en plein balayage), tel

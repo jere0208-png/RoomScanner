@@ -754,7 +754,7 @@ describe('l’écran des résultats', () => {
     const carte = carteFixe(tree);
     expect(carte).toBeDefined();
     // Les gestes de l'ancienne barre ne vivent plus QUE dans la carte.
-    for (const geste of ['Porte ou fenêtre', 'Retirer']) {
+    for (const geste of ['Porte, fenêtre', 'Retirer']) {
       const partout = tree.root.findAll(
         (n) => n.props?.accessibilityLabel === geste && typeof n.props?.onPress === 'function',
       );
@@ -820,7 +820,7 @@ describe('l’écran des résultats', () => {
       .findAll((n) => typeof n.props?.onPress === 'function' && typeof n.props?.accessibilityLabel === 'string')
       .map((n) => n.props.accessibilityLabel as string);
     // « Type » : porteur, placo, doublage… (dossier d'architecte du patron).
-    for (const g of ['Mesures', 'Laser', 'Épaisseur', 'Type de mur', 'Cloison en T', 'Porte ou fenêtre', 'Retirer']) {
+    for (const g of ['Mesures', 'Laser', 'Épaisseur', 'Type de mur', 'Cloison en T', 'Porte, fenêtre', 'Retirer']) {
       expect(gestes).toContain(g);
     }
     // Une ligne qui glisse, pas deux rangées empilées sur le plan.
@@ -1334,7 +1334,8 @@ describe('les feuilles de l’écran des résultats', () => {
       .findAllByType(TextInput)
       .find((n) => n.props.placeholder === 'Rechercher un meuble…');
     expect(champ).toBeDefined();
-    expect(textes(tree)).toContain('Lit double');
+    // Le Séjour d'abord (planche du 31/12/2026) : les lits se montent plus bas.
+    expect(textes(tree)).toContain('Canapé 2 places');
     act(() => champ!.props.onChangeText('evier'));
     const apres = textes(tree);
     expect(apres).toContain('Évier');
@@ -2186,8 +2187,9 @@ describe('le bandeau d’attente', () => {
       )!;
     expect(consigne).toBeDefined();
     // Deux lignes plutôt qu'une tronquée : la consigne dit QUOI toucher,
-    // elle ne sert à rien coupée en son milieu.
-    expect(consigne.props.numberOfLines).toBeGreaterThanOrEqual(2);
+    // elle ne sert à rien coupée en son milieu. (Jest se dit en caractères
+    // doublés : elle y prend alors toutes les lignes qu'il lui faut.)
+    expect(consigne.props.numberOfLines ?? Infinity).toBeGreaterThanOrEqual(2);
     act(() => tree.unmount());
   });
 });
@@ -2246,7 +2248,7 @@ describe('une ouverture qu’on vient de poser', () => {
     })!;
     act(() => plan().onSelectWall(mur.id));
     expect(plan().selectedWallId).toBe(mur.id);
-    act(() => tree.root.findAll((n) => estUneTouche(n) && n.props.accessibilityLabel === 'Porte ou fenêtre')[0].props.onPress());
+    act(() => tree.root.findAll((n) => estUneTouche(n) && n.props.accessibilityLabel === 'Porte, fenêtre')[0].props.onPress());
     const avant = new Set(useScanStore.getState().openings.map((o) => o.id));
     const choix = tree.root.findAllByType(ChoixOuverture).find((n) => n.props.visible)!;
     act(() => choix.props.onChoisir('window'));

@@ -19,15 +19,15 @@ import type { hasard } from './scenesDuScan';
 type Hasard = ReturnType<typeof hasard>;
 
 /** Un volume plein, du plafond jusqu'en bas de lui : à poser. */
-export type Volume = 'murAMur' | 'murAMurRideaux' | 'debordant' | 'enAngle' | 'aMiMur' | 'poutre' | 'caissonnage';
+export type Volume = 'murAMur' | 'murAMurRideaux' | 'debordant' | 'enAngle' | 'aMiMur' | 'poutre' | 'caissonnage' | 'arreteTropHaut';
 /** Rien à poser. `monte` : le mur va au plafond ; `pente` et `bas` : il ne bouge pas. */
 export type Sans =
-  | 'nu' | 'rideauAuPlafond' | 'voilageTendu' | 'cantonniere' | 'cantonniereRigide' | 'bandeauMurAMur' | 'corniche' | 'climatiseur' | 'meubleHaut' | 'cuisine' | 'placardToit'
-  | 'poutreEnTravers' | 'rampant' | 'petitRampant' | 'fauxPlafond';
-export const VOLUMES: Volume[] = ['murAMur', 'murAMurRideaux', 'debordant', 'enAngle', 'aMiMur', 'poutre', 'caissonnage'];
+  | 'nu' | 'rideauAuPlafond' | 'voilageTendu' | 'cantonniere' | 'cantonniereRigide' | 'bandeauMurAMur' | 'lameMince' | 'corniche' | 'climatiseur' | 'meubleHaut' | 'cuisine' | 'placardToit'
+  | 'poutreEnTravers' | 'rampant' | 'rampantDoux' | 'petitRampant' | 'fauxPlafond' | 'fauxPlafondLarge' | 'ilot';
+export const VOLUMES: Volume[] = ['murAMur', 'murAMurRideaux', 'debordant', 'enAngle', 'aMiMur', 'poutre', 'caissonnage', 'arreteTropHaut'];
 export const SANS: Sans[] = [
-  'nu', 'rideauAuPlafond', 'voilageTendu', 'cantonniere', 'cantonniereRigide', 'bandeauMurAMur', 'corniche', 'climatiseur', 'meubleHaut', 'cuisine', 'placardToit',
-  'poutreEnTravers', 'rampant', 'petitRampant', 'fauxPlafond',
+  'nu', 'rideauAuPlafond', 'voilageTendu', 'cantonniere', 'cantonniereRigide', 'bandeauMurAMur', 'lameMince', 'corniche', 'climatiseur', 'meubleHaut', 'cuisine', 'placardToit',
+  'poutreEnTravers', 'rampant', 'rampantDoux', 'petitRampant', 'fauxPlafond', 'fauxPlafondLarge', 'ilot',
 ];
 
 export interface SceneDeHaut {
@@ -45,7 +45,7 @@ export interface SceneDeHaut {
 }
 
 /** Ce que l'app sait autour du mur : sa fenêtre, ses meubles déclarés. */
-export const autourDeLaScene = (s: SceneDeHaut): AutourDuMur => ({ baies: s.mur.vitre ? [s.mur.vitre] : [], objets: s.objets ?? [] });
+export const autourDeLaScene = (s: SceneDeHaut): AutourDuMur => ({ baies: [s.mur.vitre, s.mur.creux?.u].filter((u): u is [number, number] => !!u), objets: s.objets ?? [] });
 
 /** `monte` : RoomPlan a mené le mur jusqu'au plafond, sans voir ce qui en descend. Aucun relevé ne dit lequel des deux il fait. */
 export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): SceneDeHaut {
@@ -85,6 +85,21 @@ export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): Sce
       s.vrai = { de: 0, a: L, avance, bas };
       break;
     }
+    /*
+      LE PREMIER VRAI RELEVÉ D'UN COFFRE MANQUÉ. RoomPlan n'a pas arrêté le mur sous
+      le coffre mais quelques centimètres PLUS HAUT, dans sa face ; et derrière la
+      baie, un volet fermé rend des points, en retrait.
+    */
+    case 'arreteTropHaut': {
+      const [haut, avance] = [h.entre(0.3, 0.5), h.entre(0.16, 0.35)];
+      const bas = H - haut;
+      boite([-1, L + 1], [bas, 3], [-0.3, avance]);
+      mur.creux = { u: fenetre, v: [0, bas], w: [-h.entre(0.04, 0.12), 0] };
+      for (const a of [u0 - 0.35, u0 + large - 0.05]) if (h.nu() < 0.7) drap([a, a + 0.4], bas - h.entre(0.02, 0.1), h.entre(0.06, avance - 0.05), h.entre(0.02, 0.05));
+      s.arret = bas + h.entre(0.03, 0.14);
+      s.vrai = { de: 0, a: L, avance, bas };
+      break;
+    }
     case 'debordant': {
       const [bas, avance] = [H - h.entre(0.18, 0.45), h.entre(0.12, 0.35)];
       const [a, b] = [Math.max(0.15, u0 - h.entre(0.3, 0.9)), Math.min(L - 0.15, u0 + large + h.entre(0.3, 0.9))];
@@ -110,7 +125,7 @@ export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): Sce
     case 'voilageTendu': vitre(2.1); drap([0.03, L - 0.03], H - h.entre(0, 0.04), h.entre(0.07, 0.16), h.entre(0, 0.006)); s.arret = auHasard(); break;
     // Le bandeau va parfois d'un angle à l'autre : tissu une fois sur deux, planche sinon.
     case 'cantonniere': case 'cantonniereRigide': case 'bandeauMurAMur': {
-      const [bas, a, t] = [H - h.entre(0.18, 0.35), h.entre(0.1, 0.2), h.entre(0, 0.05)];
+      const [bas, a, t] = [H - h.entre(0.18, 0.4), h.entre(0.1, 0.24), h.entre(0, 0.05)];
       const [g, d] = famille === 'bandeauMurAMur' ? [0, L] : [u0 - h.entre(0.05, 0.35), u0 + large + h.entre(0.05, 0.35)];
       vitre(2.1);
       if (famille === 'cantonniere' || (famille === 'bandeauMurAMur' && h.nu() < 0.5)) mur.tissus.push({ u: [g, d], v: [bas, H - t], w: a, pli: h.entre(0, 0.02), onde: h.entre(35, 55) });
@@ -151,10 +166,26 @@ export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): Sce
         : [{ u: [L * 0.3, L * 0.3 + 0.6], v: [v(0.7), v(0.95)], w: 0.55, cuisine: true }];
       break;
     }
+    // La forme exacte d'un grand coffre, creuse : une planche d'un angle à l'autre, sans dessus ni rideaux. Le pire des pièges.
+    case 'lameMince': {
+      const [bas, a] = [H - h.entre(0.28, 0.45), h.entre(0.15, 0.26)];
+      vitre(2.1);
+      boite([-1, L + 1], [bas, 3], [a - 0.018, a]);
+      s.arret = bas + h.entre(-0.03, 0.07);
+      break;
+    }
     case 'placardToit': { const l = h.entre(1.2, L - 0.4); const x = h.nu() < 0.5 ? 0 : L - l; boite([x, x + l], [-0.1, 3], [-0.3, h.entre(0.45, 0.65)]); s.arret = auHasard(); break; }
     case 'poutreEnTravers': { const x = h.entre(0.5, L - 0.8); vitre(2.1); boite([x, x + h.entre(0.15, 0.3)], [H - h.entre(0.15, 0.3), 3], [-0.3, 5]); s.arret = auHasard(); break; }
     // Un faux plafond qui descend tout autour de la pièce : un volume, mais large et mince.
     case 'caissonnage': { vitre(2.1); const [t, a] = [h.entre(0.1, 0.2), h.entre(0.45, 0.6)]; boite([-1, L + 1], [H - t, 3], [-0.3, a]); s.arret = arret(H - t); s.vrai = { de: 0, a: L, avance: a, bas: H - t }; break; }
+    // De dix à vingt-six degrés : presque un plafond, et pourtant le mur s'arrête à son pied.
+    case 'rampantDoux': {
+      const depuis = h.entre(1.95, 2.3);
+      s.pente = { depuis, sur: (H - depuis) / h.entre(0.18, 0.5) };
+      s.arret = arret(depuis);
+      delete s.plafond;
+      break;
+    }
     case 'rampant': case 'petitRampant': {
       const depuis = famille === 'rampant' ? h.entre(1.6, 2.1) : H - h.entre(0.25, 0.6);
       s.pente = { depuis, sur: (H - depuis) / Math.tan(h.entre(25, 48) * (Math.PI / 180)) };
@@ -165,24 +196,28 @@ export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): Sce
     }
     // Le plafond de cette pièce est plus bas que celui des voisines : le mur s'arrête au bon endroit.
     case 'fauxPlafond': vitre(2.1); s.arret = arret(H); break;
+    // Un faux plafond qui avance loin du mur : trop large pour un coffre, c'est le plafond de ce mur-là.
+    case 'fauxPlafondLarge': { vitre(2); const bas = H - h.entre(0.12, 0.3); boite([-1, L + 1], [bas, 3], [-0.3, h.entre(0.85, 1.4)]); s.plafond = bas; s.arret = Math.min(bas, 2.3) - h.entre(0, 0.1); break; }
+    // L'inverse : un îlot descend au milieu de la pièce ; au droit du mur, le plafond est plus haut.
+    case 'ilot': { vitre(2.1); boite([0.5, L - 0.5], [H - h.entre(0.1, 0.22), 3], [h.entre(0.45, 0.65), 5]); s.arret = auHasard(); break; }
   }
   if (monte && s.plafond) s.arret = arret(H);
   return s;
 }
 
 /** Trois octets de place, un de nature : comme `auDessus`. */
-export const plierHaut = (ps: { u: number; v: number; w: number; quoi: number; moyen: boolean }[]) => {
+export const plierHaut = (ps: { u: number; v: number; w: number; quoi: number; moyen: boolean; loin?: boolean }[]) => {
   const b = Buffer.alloc(ps.length * 6);
   ps.forEach((p, i) => {
     b.writeUInt16LE(Math.min(65535, Math.round(p.u * 1000)), i * 6);
     b.writeUInt16LE(Math.round((p.v + 1) * 1000), i * 6 + 2);
-    b.writeUInt16LE(Math.round((p.w + 0.5) * 1000) + (p.quoi << 12) + (p.moyen ? 1 << 14 : 0), i * 6 + 4);
+    b.writeUInt16LE(Math.round((p.w + 0.5) * 1000) + (p.quoi << 12) + (p.moyen ? 1 << 14 : 0) + (p.loin ? 1 << 15 : 0), i * 6 + 4);
   });
   return b.toString('base64');
 };
 
 export function filmerHaut(s: SceneDeHaut, h: Hasard, reglages: ReglagesDuMur = {}): DessusDeMur {
-  const { images = 28, viseHaut = 2.3, viseBas = 0.6, recul = [1.4, 2.6] } = reglages;
+  const { images = 28, passages = 2, viseHaut = 2.3, viseBas = 0.6, recul = [1.4, 2.6], biais = 0 } = reglages;
   const { L, cadre: { dw, angle, d0, d1 } } = s.mur;
   const rayon = (o: V3, d: V3) => {
     const t = toucher(s.mur, o, d);
@@ -195,13 +230,14 @@ export function filmerHaut(s: SceneDeHaut, h: Hasard, reglages: ReglagesDuMur = 
   const prises: Prise[] = [];
   const sens = h.nu() < 0.5 ? 1 : -1;
   for (let n = 0; n < images; n++) {
-    const passage = n < images / 2 ? 0 : 1;
-    const k = ((n % (images / 2)) + h.nu()) / (images / 2);
-    const oeil: V3 = [L / 2 + (passage ? -sens : sens) * (k - 0.5) * (L - 0.8), h.entre(1.35, 1.55), h.entre(recul[0], recul[1])];
-    prises.push({ oeil, vise: [oeil[0] + h.entre(-0.9, 0.9), viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(n * 1.9 + sens)), 0], passage });
+    const parPassage = images / passages;
+    const passage = Math.floor(n / parPassage);
+    const k = ((n % parPassage) + h.nu()) / parPassage;
+    const oeil: V3 = [L / 2 + (passage % 2 ? -sens : sens) * (k - 0.5) * (L - 0.8), h.entre(1.35, 1.55), h.entre(recul[0], recul[1])];
+    prises.push({ oeil, vise: [oeil[0] + h.entre(-0.9, 0.9) + (passage % 2 ? -sens : sens) * biais, viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(n * 1.9 + sens)), 0], passage });
   }
   const long = L + d1 - d0;
-  const lus = retenir(filmer(rayon, prises, h, reglages), h).flatMap(({ p, n, sur }) => {
+  const lus = retenir(filmer(rayon, prises, h, reglages), h).flatMap(({ p, n, sur, loin }) => {
     const [px, pz] = [p[0] - L / 2, p[2] - dw];
     const u = px * Math.cos(angle) + pz * Math.sin(angle) + L / 2 - d0;
     const w = pz * Math.cos(angle) - px * Math.sin(angle);
@@ -209,11 +245,13 @@ export function filmerHaut(s: SceneDeHaut, h: Hasard, reglages: ReglagesDuMur = 
     if (u < 0 || u > long || v < -0.75 || v > 0.9 || w < -0.2 || w > 1.2) return [];
     const q = Math.atan2(n[2], n[0]) - angle;
     const quoi = Math.abs(n[1]) > Math.SQRT1_2 ? 3 : Math.abs(Math.sin(q)) >= Math.SQRT1_2 ? (Math.sin(q) > 0 ? 0 : 1) : 2;
-    return [{ u, v, w, quoi, moyen: !sur }];
+    return [{ u, v, w, quoi, moyen: !sur, loin }];
   });
   const garde = Math.min(lus.length, 5000);
   return {
     id: 'mur', longueur: long, hauteur: s.arret, cote: 1,
+    // Ce que le natif mesure quand l'image bave de `flou` pixels (réglé par l'épreuve de la bave).
+    bave: Math.round((reglages.flou ?? 0) * 10) / 10 + 0.05,
     points: plierHaut(Array.from({ length: garde }, (_, k) => lus[Math.floor((k * lus.length) / garde)])),
   };
 }

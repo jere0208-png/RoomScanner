@@ -61,14 +61,14 @@ export function lireMaintenant(d: DessusDeMur, autour?: Autour): Lu | null {
   ];
   const axe: [number, number] = [ux, uz];
   const points = deplierLeHaut(d.points);
-  const l = lireLeDessus(points, d.longueur);
+  const l = lireLeDessus(points, d.longueur, d.bave);
   const ici = { quoi: 'coffre' as const, place: [cx, cz] as [number, number], axe };
   if (l.coffre && l.plafond !== undefined) {
-    if (autour && estUnMeubleHaut(l, autourDuMur(d, d.sommet, autour), d.longueur)) return { ...ici, etat: 'rien' };
+    if (autour && estUnMeubleHaut(l, autourDuMur(d, d.sommet, autour))) return { ...ici, etat: 'rien' };
     const { de, a, avance, bas } = l.coffre;
     const deBout = de === 0 && a === d.longueur;
     return {
-      ...ici, etat: 'sur', franc: avance >= FRANC.avance && (deBout || ((l.preuves?.plein ?? 0) >= FRANC.plein && !commeUnMeuble(avance, l.plafond - bas))),
+      ...ici, etat: 'sur', franc: avance >= FRANC.avance && (deBout || ((l.preuves?.plein ?? 0) >= FRANC.plein && !commeUnMeuble(avance, l.plafond - bas, l.preuves?.etale))),
       volume: { centre: au((de + a) / 2, (l.plafond + bas) / 2, avance / 2), axe, largeur: a - de, hauteur: l.plafond - bas, avance },
     };
   }
@@ -81,7 +81,7 @@ export function lireMaintenant(d: DessusDeMur, autour?: Autour): Lu | null {
     const t = trouDuPlafond(points, d.longueur);
     if (encore(t.u)) return { ...ici, etat: 'aVoir', manque: { centre: au(t.u, 0, 0.4), axe, largeur: t.large, quoi: 'plafond' } };
   }
-  if (l.raison === 'sansDessous' && l.face && encore((l.face.de + l.face.a) / 2)) {
+  if ((l.raison === 'sansDessous' || l.raison === 'loin') && l.face && encore((l.face.de + l.face.a) / 2)) {
     const { de, a, avance } = l.face;
     return { ...ici, etat: 'aVoir', manque: { centre: au((de + a) / 2, Math.min(0, l.plafond ?? 0), avance / 2), axe, largeur: a - de, quoi: 'dessous' } };
   }

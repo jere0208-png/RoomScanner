@@ -109,6 +109,7 @@ import {
   circuitsDuDifferentiel,
   coffretDuPlan,
 } from '../geometry/nfc15100';
+import { avecSonNom } from '../geometry/empiles';
 import { auPluriel, type OrganeDuTableau } from '../geometry/coffret';
 import {
   circuitMarks,
@@ -168,6 +169,7 @@ import { cotesExterieures, ECART_DE_COTE } from '../geometry/cotes3d';
 import { arrondiM2, frM2 } from '../ui/mots';
 import { angleDeLecture } from '../ui/feuilleDuPlan';
 import { nomDeFichier } from './nomDeFichier';
+import { tenirLesSignes } from '../ui/insecable';
 
 const PAGE_W = 595;
 const PAGE_H = 842;
@@ -4472,7 +4474,11 @@ function planPage(
       if (dessin) {
         d.save();
         d.clipContours(poche.contours.map((c) => c.map(px)));
-        for (const j of dessin.coeurs) d.poly(j.poly.map(px), renduNature(j.nature, INK, '#FFFFFF').fond, null);
+        // Un liseré de sa couleur sous chaque morceau : sans lui, le noir du poché se voit aux raccords.
+        for (const j of [...dessin.coeurs, ...dessin.corps.map((m) => ({ poly: m.contour, nature: m.nature }))]) {
+          const { fond } = renduNature(j.nature, INK, '#FFFFFF');
+          d.poly(j.poly.map(px), fond, fond, 0.5);
+        }
         for (const m of dessin.corps) {
           const r = renduNature(m.nature, INK, '#FFFFFF');
           d.poly(m.contour.map(px), r.fond, null);
@@ -7815,7 +7821,9 @@ function dessinerUneFace(
     const w = largeurDuTexte(texte, taille);
     occupees.push({ x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: y - 2, y1: y + taille + 1 });
   };
-  for (const m of wallFurniture(face, ctx.objects ?? [], solY)) {
+  // Son nom tapé passe avant ce que le scan a vu : voir `roomUse`.
+  const piecesNommees = (ctx.rooms ?? []).map((r) => ({ ...r, name: ctx.roomNames[r.id] }));
+  for (const m of wallFurniture(face, avecSonNom(ctx.objects ?? [], solY, piecesNommees), solY)) {
     const haut = Math.min(m.top, H);
     const bas = Math.min(m.base, haut);
     const contre = m.ecart <= 0.12;
@@ -8917,7 +8925,8 @@ function wrapText(str: string, size: number, maxW: number, gras = false): string
   const place = Math.max(size * 4, maxW - 1);
   const out: string[] = [];
   let line = '';
-  for (const word of str.split(' ')) {
+  // « : » et « m » ne commencent pas une ligne ; écrite, l'insécable est une espace (voir `REMPLACE`).
+  for (const word of tenirLesSignes(str).split(' ')) {
     if (line && largeurDuTexte(`${line} ${word}`, size, gras) > place) {
       if (line) out.push(line);
       line = word;
