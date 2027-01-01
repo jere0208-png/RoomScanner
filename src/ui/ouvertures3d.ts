@@ -44,6 +44,7 @@ export function suivreOuverture(quoi: Ouverture3d['quoi'], debut = Date.now()): 
     fini = true;
     finirLaVeille(id, (gel) => {
       // L'app est passée au fond : ces nombres ne diraient rien.
+      require('../atelier').noter(`OUVERTURE ${quoi} gel ${gel} image ${image} leve ${leve}`);
       if (gel !== null) gardees = [...gardees, { quoi, gel, image, leve }].slice(-OUVERTURES_GARDEES);
     });
   };
