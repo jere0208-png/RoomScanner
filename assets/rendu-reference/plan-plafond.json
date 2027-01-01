@@ -224,162 +224,56 @@
        },
        "children": [
         {
-         "type": "RNSVGRect",
-         "props": {
-          "onResponderMove": "[fn]",
-          "onResponderGrant": "[fn]",
-          "onResponderRelease": "[fn]",
-          "onResponderTerminate": "[fn]",
-          "onStartShouldSetResponder": "[fn]",
-          "onResponderTerminationRequest": "[fn]",
-          "responsible": true,
-          "fill": {
-           "type": 0,
-           "payload": 0
-          },
-          "propList": [
-           "fill"
-          ],
-          "x": 0,
-          "y": 0,
-          "width": 900,
-          "height": 620
-         },
-         "children": null
-        },
-        {
          "type": "RNSVGGroup",
          "props": {
           "fill": {
            "type": 0,
            "payload": 4278190080
-          },
-          "matrix": [
-           1,
-           0,
-           0,
-           1,
-           0,
-           0
-          ]
+          }
          },
          "children": [
           {
+           "type": "RNSVGRect",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 0
+            },
+            "propList": [
+             "fill"
+            ],
+            "x": 0,
+            "y": 0,
+            "width": 900,
+            "height": 620
+           },
+           "children": null
+          },
+          {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
-            }
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             0,
+             0
+            ]
            },
            "children": [
-            {
-             "type": "RNSVGDefs",
-             "props": {},
-             "children": [
-              {
-               "type": "RNSVGPattern",
-               "props": {
-                "x": 0,
-                "y": 0,
-                "width": 16,
-                "height": 16,
-                "name": "floorDots",
-                "matrix": [
-                 1,
-                 0,
-                 0,
-                 1,
-                 0,
-                 0
-                ],
-                "patternTransform": [
-                 1,
-                 0,
-                 0,
-                 1,
-                 0,
-                 0
-                ],
-                "patternUnits": 1,
-                "patternContentUnits": 1
-               },
-               "children": [
-                {
-                 "type": "RNSVGCircle",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4284442739
-                  },
-                  "propList": [
-                   "fill"
-                  ],
-                  "opacity": 0.55,
-                  "cx": 1.1,
-                  "cy": 1.1,
-                  "r": 0.9
-                 },
-                 "children": null
-                }
-               ]
-              },
-              {
-               "type": "RNSVGPattern",
-               "props": {
-                "x": 3.859,
-                "y": 0,
-                "width": 11,
-                "height": 11,
-                "name": "lamesDuSol",
-                "matrix": [
-                 1,
-                 0,
-                 0,
-                 1,
-                 3.859,
-                 0
-                ],
-                "patternTransform": [
-                 1,
-                 0,
-                 0,
-                 1,
-                 3.859,
-                 0
-                ],
-                "patternUnits": 1,
-                "patternContentUnits": 1
-               },
-               "children": [
-                {
-                 "type": "RNSVGLine",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "stroke": {
-                   "type": 0,
-                   "payload": 4278914322
-                  },
-                  "strokeWidth": 0.6,
-                  "propList": [
-                   "stroke",
-                   "strokeWidth"
-                  ],
-                  "opacity": 0.09,
-                  "x1": 0.5,
-                  "y1": 0,
-                  "x2": 0.5,
-                  "y2": 11
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
-            },
             {
              "type": "RNSVGGroup",
              "props": {
@@ -390,36 +284,59 @@
              },
              "children": [
               {
-               "type": "RNSVGPath",
+               "type": "RNSVGGroup",
                "props": {
                 "fill": {
                  "type": 0,
-                 "payload": 4294967295
-                },
-                "stroke": null,
-                "propList": [
-                 "fill",
-                 "stroke"
-                ],
-                "d": "M278.85930135120753 189.27982245704237 494.0517735126448 235.02039443694943 655.4461276337227 269.3258234218797 621.1406986487924 430.7201775429577 459.7463445277145 396.4147485580274 244.55387236627723 350.6741765781203z"
+                 "payload": 4278190080
+                }
                },
-               "children": null
-              },
-              {
-               "type": "RNSVGPath",
-               "props": {
-                "fill": {
-                 "type": 1,
-                 "brushRef": "floorDots"
+               "children": [
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "stroke": null,
+                  "propList": [
+                   "fill",
+                   "stroke"
+                  ],
+                  "d": "M278.85930135120753 189.27982245704237 494.0517735126448 235.02039443694943 655.4461276337227 269.3258234218797 621.1406986487924 430.7201775429577 459.7463445277145 396.4147485580274 244.55387236627723 350.6741765781203z"
+                 },
+                 "children": null
                 },
-                "stroke": null,
-                "propList": [
-                 "fill",
-                 "stroke"
-                ],
-                "d": "M278.85930135120753 189.27982245704237 494.0517735126448 235.02039443694943 655.4461276337227 269.3258234218797 621.1406986487924 430.7201775429577 459.7463445277145 396.4147485580274 244.55387236627723 350.6741765781203z"
-               },
-               "children": null
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4284442739
+                  },
+                  "strokeWidth": 1.8,
+                  "strokeOpacity": 0.55,
+                  "strokeDasharray": [
+                   "0",
+                   "16"
+                  ],
+                  "strokeLinecap": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeOpacity",
+                   "strokeDasharray",
+                   "strokeLinecap"
+                  ],
+                  "testID": "semis-room-1",
+                  "d": "M638.86 277.28L638.86 341.33M622.86 277.28L622.86 421.33M606.86 261.28L606.86 421.33M590.86 261.28L590.86 421.33M574.86 261.28L574.86 405.33M558.86 261.28L558.86 405.33M542.86 261.28L542.86 405.33M526.86 245.28L526.86 405.33M510.86 245.28L510.86 405.33M494.86 245.28L494.86 389.33M478.86 245.28L478.86 389.33M462.86 229.28L462.86 389.33M446.86 229.28L446.86 389.33M430.86 229.28L430.86 389.33M414.86 229.28L414.86 373.33M398.86 229.28L398.86 373.33M382.86 213.28L382.86 373.33M366.86 213.28L366.86 373.33M350.86 213.28L350.86 357.33M334.86 213.28L334.86 357.33M318.86 213.28L318.86 357.33M302.86 197.28L302.86 357.33M286.86 197.28L286.86 357.33M270.86 229.28L270.86 341.33M254.86 309.28L254.86 341.33"
+                 },
+                 "children": null
+                }
+               ]
               }
              ]
             }
@@ -430,6 +347,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -468,6 +386,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -851,6 +770,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -882,8 +802,21 @@
            },
            "children": [
             {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M277.43510626910586 195.98013352206894L492.6275784305431 241.720705501976L495.47596859474646 228.32008337192286L280.2834964333092 182.5795113920158Z"
+             },
+             "children": null
+            },
+            {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "auto",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -923,8 +856,21 @@
            },
            "children": [
             {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M492.6275784305431 241.720705501976L654.021932551621 276.0261344869063L656.8703227158243 262.6255123568531L495.47596859474646 228.32008337192286Z"
+             },
+             "children": null
+            },
+            {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "auto",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -964,8 +910,21 @@
            },
            "children": [
             {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M648.7458165686961 267.90162833977803L614.4403875837659 429.295982460856L627.841009713819 432.14437262505936L662.1464386987492 270.7500185039814Z"
+             },
+             "children": null
+            },
+            {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "auto",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -1005,8 +964,21 @@
            },
            "children": [
             {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M622.564893730894 424.0198664779311L461.17053960981616 389.7144374930008L458.3221494456128 403.115059623054L619.7165035666908 437.4204886079843Z"
+             },
+             "children": null
+            },
+            {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "auto",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -1046,8 +1018,21 @@
            },
            "children": [
             {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M461.17053960981616 389.7144374930008L245.97806744837888 343.9738655130937L243.12967728417559 357.3744876431469L458.3221494456128 403.115059623054Z"
+             },
+             "children": null
+            },
+            {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "auto",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -1087,8 +1072,21 @@
            },
            "children": [
             {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M251.2541834313038 352.09837166022197L285.55961241623413 190.70401753914402L272.15899028618094 187.85562737494072L237.85356130125066 349.2499814960186Z"
+             },
+             "children": null
+            },
+            {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "auto",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -1128,8 +1126,21 @@
            },
            "children": [
             {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M487.3514624476182 233.59619935484778L453.0460334626879 394.9905534759257L466.4466555927411 397.83894364012906L500.7520845776714 236.44458951905108Z"
+             },
+             "children": null
+            },
+            {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "auto",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -1157,6 +1168,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -1175,6 +1187,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -1565,6 +1578,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -1583,6 +1597,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -2193,6 +2208,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -2210,6 +2226,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -2219,6 +2236,18 @@
             "accessible": true
            },
            "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M254.70823954669126 240.37508851677083L244.4166108512122 288.7933947530942L269.84844847029115 294.1990987143559L280.1400771657702 245.78079247803257Z"
+             },
+             "children": null
+            },
             {
              "type": "RNSVGLine",
              "props": {
@@ -2239,6 +2268,23 @@
               "y1": 243.078,
               "x2": 257.133,
               "y2": 291.496
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-porte",
+              "d": "M267.42415835623075 243.0779404974017 257.1325296607517 291.49624673372506 244.22098133106545 288.7518124149306 254.51261002654454 240.33350617860725z"
              },
              "children": null
             },
@@ -2269,6 +2315,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -2278,6 +2325,18 @@
             "accessible": true
            },
            "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M469.90071170812854 286.1156604966779L459.6090830126495 334.53396673300125L485.0409206317284 339.93967069426293L495.33254932720746 291.52136445793957Z"
+             },
+             "children": null
+            },
             {
              "type": "RNSVGLine",
              "props": {
@@ -2298,6 +2357,23 @@
               "y1": 288.819,
               "x2": 472.325,
               "y2": 337.237
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-passage",
+              "d": "M478.8507622548429 288.01805246766037 468.5591335593638 336.43635870398373 476.0908700850141 338.0372787232805 486.38249878049317 289.6189724869571z"
              },
              "children": null
             },
@@ -2328,6 +2404,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -2337,6 +2414,18 @@
             "accessible": true
            },
            "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M545.1470395723733 259.17145624146565L609.7047812208045 272.89362783543777L615.1104851820662 247.46179021635885L550.552743533635 233.73961862238673Z"
+             },
+             "children": null
+            },
             {
              "type": "RNSVGLine",
              "props": {
@@ -2357,6 +2446,23 @@
               "y1": 246.456,
               "x2": 612.408,
               "y2": 260.178
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-baie",
+              "d": "M547.8498915530041 246.4555374319262 612.4076332014354 260.1777090258983 615.1520675202297 247.26616069621207 550.5943258717984 233.54398910223995z"
              },
              "children": null
             },
@@ -2421,6 +2527,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -2430,6 +2537,18 @@
             "accessible": true
            },
            "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M631.2950658292064 320.4210894816082L617.5728942352343 384.97883113003934L643.0047318543134 390.384535091301L656.7269034482854 325.82679344286987Z"
+             },
+             "children": null
+            },
             {
              "type": "RNSVGLine",
              "props": {
@@ -2450,6 +2569,23 @@
               "y1": 323.124,
               "x2": 630.289,
               "y2": 387.682
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-fenetre",
+              "d": "M644.0109846387459 323.12394146223903 630.2888130447739 387.68168311067024 643.20036137446 390.4261174294646 656.9225329684323 325.8683757810335z"
              },
              "children": null
             },
@@ -2552,6 +2688,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -4502,6 +4639,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -4520,6 +4658,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -4538,6 +4677,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
