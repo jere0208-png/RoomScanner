@@ -41,6 +41,7 @@ import {
 import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
 import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture, teinteDAppareil } from './appearance';
 import { eclairerLeReleve } from './couleursMurs';
+import { ombresAuMur } from './ombresAuMur';
 import { dessinerLaCuisine } from './cuisineDessinee';
 import { dessinDuMeuble } from './piecesDeVie';
 import { pieceDuMeubleDansLePlan } from './exploration';
@@ -4719,6 +4720,7 @@ export function buildScene(
     LES PLINTHES, en dernier : elles s'arrêtent contre les menuiseries et les
     meubles tels qu'ils viennent d'être posés (voir `plinthes`).
   */
+  const ombres: GroupeLocal[] = [];
   if (opts.plinthes) {
     const bati = { walls: pleins, quads, holes, jonctions, auNu };
     // Et la crédence, la faïence, derrière ce qui les appelle (voir `revetements`).
@@ -4734,6 +4736,8 @@ export function buildScene(
     });
     const panneaux = facesDesRevetements({ ...bati, meubles: revetus });
     if (panneaux.length > 0) appareils.forEach((a, i) => (appareils[i] = surLeRevetement(a, panneaux)));
+    const auMur = ombresAuMur({ ...bati, meubles: poses, revetements: panneaux });
+    if (auMur) ombres.push(auMur);
     faces.push(
       ...panneaux,
       ...facesDesPlinthes({
@@ -4750,7 +4754,7 @@ export function buildScene(
     );
   }
 
-  return { faces: faces.filter(nonDegenere), rooms, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets)] };
+  return { faces: faces.filter(nonDegenere), rooms, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets), ...ombres] };
 }
 
 /**
