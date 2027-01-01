@@ -1285,22 +1285,31 @@ function ChoixSousLeDoigt({
   const deFace = face.length > 1;
   const LARGEUR = deFace ? 286 : 232;
   const LIGNE = deFace ? 54 : 52;
-  const corps = deFace ? Math.max(choix.cibles.length * LIGNE, 132) : choix.cibles.length * LIGNE;
-  const haut = 40 + corps;
+  const aLAise = deFace ? Math.max(choix.cibles.length * LIGNE, 132) : choix.cibles.length * LIGNE;
   const left = Math.max(8, Math.min(largeur - LARGEUR - 8, choix.x - LARGEUR / 2));
   const plafond = Math.max(8, marges?.haut ?? 0);
   const plancher = hauteur - Math.max(8, marges?.bas ?? 0);
   /*
     À L'OPPOSÉ DE CE QU'ON TOUCHE — deux lecteurs sur trois : « la carte
     couvre le plan ». Hors du plan s'il y a la place, d'abord du côté où le
-    meuble n'est pas ; sinon au bord, et jamais sur lui.
+    meuble n'est pas ; sinon au bord, et jamais sur lui. Quelques points lui
+    manquaient à 375, et elle mordait la cote du mur : elle se serre d'abord,
+    jusqu'à la taille d'un doigt par ligne.
   */
+  const enBas = !!plan && plan.touche.haut + plan.touche.bas > plan.haut + plan.bas;
+  const cotes = plan
+    ? [
+        { dessus: true, place: plan.haut - 14 - plafond - 40 },
+        { dessus: false, place: plancher - plan.bas - 14 - 40 },
+      ]
+    : [];
+  if (!enBas) cotes.reverse();
+  const dehors = [aLAise, choix.cibles.length * (44 + 2)].flatMap((min) => cotes.find((x) => x.place >= min) ?? [])[0];
+  const corps = dehors ? Math.min(aLAise, dehors.place) : aLAise;
+  const haut = 40 + corps;
   const loin = (): number | null => {
     if (!plan) return null;
-    const enBas = plan.touche.haut + plan.touche.bas > plan.haut + plan.bas;
-    const tient = (y: number) => y >= plafond && y + haut <= plancher;
-    const [dessus, dessous] = [plan.haut - 14 - haut, plan.bas + 14];
-    for (const y of enBas ? [dessus, dessous] : [dessous, dessus]) if (tient(y)) return y;
+    if (dehors) return dehors.dessus ? plan.haut - 14 - haut : plan.bas + 14;
     const bord = enBas ? plafond : plancher - haut;
     return bord + haut <= plan.touche.haut - 6 || bord >= plan.touche.bas + 6 ? bord : null;
   };
@@ -5215,11 +5224,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     fillOf, planElec, decorDesMurs, c, lames, matieres, tourDesLames, manquants,
   ]);
 
-  /** Pas de point du semis sous un nom : ils s'y lisaient comme de la ponctuation, « 3,40 ×· ». */
+  /** Le meuble dont on cote les dégagements : le choisi, s'il se voit. */
+  const meubleCote = selectedObjectId && showFurniture && showObjectDims ? meublesDuNiveau.find((x) => x.id === selectedObjectId) : undefined;
+  const pieceReglee = meubleCote ? roomOf(meubleCote) : undefined;
+
+  /** Pas de point du semis sous un nom : ils s'y lisaient comme de la ponctuation, « 3,40 ×· ». Le nom caché, ils reviennent. */
   const coucheDesFonds = useMemo(() => {
-    if (!mMots || !editable || !showSurfaces) return null;
+    if (!mMots || !editable || !showSurfaces || plafondEnMain) return null;
     return [...cartouches].map(([id, car]) => {
-      if (car.rappel) return null;
+      if (car.rappel || id === pieceReglee) return null;
       const k = pleinCadre ? 1 : encreDuNom(view.zoom, car.echelle) / view.zoom;
       const q = milieuDuNom(car, mMots, k);
       // Au plus juste : à la largeur du cartouche, il passait sous la cloison et teintait la pièce d'à côté.
@@ -5238,7 +5251,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         </CacheEnVol>
       );
     });
-  }, [mMots, editable, showSurfaces, cartouches, fillOf, pleinCadre, view.zoom, echelleImage]);
+  }, [mMots, editable, showSurfaces, plafondEnMain, pieceReglee, cartouches, fillOf, pleinCadre, view.zoom, echelleImage]);
 
   const coucheDesHalos = useMemo(() => {
     if (!mTraits) return null;
@@ -5461,9 +5474,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     walls, quads, mTraits, dehorsDesMurs, roomById, editable, selectedWallId, appuiDuMur,
   ]);
 
-  /** Le meuble dont on cote les dégagements : le choisi, s'il se voit. */
-  const meubleCote = selectedObjectId && showFurniture && showObjectDims ? meublesDuNiveau.find((x) => x.id === selectedObjectId) : undefined;
-  const pieceReglee = meubleCote ? roomOf(meubleCote) : undefined;
   /*
     ON RÈGLE LE MEUBLE, LES MURS DE SA PIÈCE SE TAISENT, comme son nom : ses
     distances et ses poignées tombaient sur « 3,53 m » (refus du design,
@@ -9577,7 +9587,7 @@ export function RotateHandle({
         hitSlop={DEBORD_DOIGT}
         style={[styles.rotHandle, { left: at.x - 17, top: at.y - 17 }]}>
         <Svg width={19} height={19} viewBox="0 0 24 24">
-          <Path d={ICONE_TOURNER} fill={c.blue} fillRule="evenodd" />
+          <Path d={ICONE_TOURNER} fill={c.bleuTexte} fillRule="evenodd" />
         </Svg>
       </View>
       {angle !== null && (
@@ -10030,7 +10040,7 @@ function WallRotateHandle({
         hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
         style={[styles.wallRotate, { left: at.x - 15, top: at.y - 15 }]}>
         <Svg width={19} height={19} viewBox="0 0 24 24">
-          <Path d={ICONE_TOURNER} fill={c.blue} fillRule="evenodd" />
+          <Path d={ICONE_TOURNER} fill={c.bleuTexte} fillRule="evenodd" />
         </Svg>
       </View>
       {angle !== null && (
@@ -10307,7 +10317,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     borderRadius: 15,
     backgroundColor: c.surface,
     borderWidth: 1.5,
-    borderColor: c.blue,
+    borderColor: c.bleuTexte,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadowCard,
@@ -10330,14 +10340,14 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     justifyContent: 'center',
   },
   objDrag: { position: 'absolute' },
-  /** Le coin tirable du mur choisi : un point blanc cerclé de bleu. */
+  /** Le coin tirable du mur choisi : un point blanc cerclé de bleu, celui des flèches (`bleuTexte`) : l'autre s'éteint en sombre. */
   coinPoint: {
     width: 14,
     height: 14,
     borderRadius: 7,
     backgroundColor: c.surface,
     borderWidth: 2,
-    borderColor: c.blue,
+    borderColor: c.bleuTexte,
   },
   /**
    * LES VOIES DU PLAN — où chaque bloc flottant a le droit de se poser.
@@ -10401,7 +10411,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     borderRadius: 4,
     backgroundColor: c.surface,
     borderWidth: 2,
-    borderColor: c.blue,
+    borderColor: c.bleuTexte,
   },
   rotHandle: {
     position: 'absolute',
