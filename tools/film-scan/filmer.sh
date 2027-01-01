@@ -11,6 +11,7 @@
 # chauffe), `:panne` (le relevé d'avant s'est arrêté net : on tue vraiment l'app
 # pendant qu'il dessine, puis on la rouvre). L'habillage s'en va, le scan continue.
 # `:trou` : la moitié d'un mur manque, on lui tourne le dos ; on y revient, et elle arrive à la quarantième seconde.
+# `:nu` : le même, sans placard contre ce mur ; c'est lui qui doit briller.
 set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
 SORTIE="$1"; shift
@@ -30,6 +31,7 @@ for SCENE in "${SCENES[@]}"; do
   # Le bash des Mac (3.2) refuse un `case` dans `$( )`.
   SECOURS=""
   [[ "$OPTION" =~ ^(lent|chaud|trou)$ ]] && SECOURS="-essai-$OPTION YES"
+  [ "$OPTION" = nu ] && SECOURS="-essai-trou YES -essai-nu YES"
   echo "::group::$FICHE"
   xcrun simctl spawn "$SIM_UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool "$([ "$OPTION" = calme ] && echo YES || echo NO)"
   xcrun simctl spawn "$SIM_UDID" notifyutil -p com.apple.accessibility.reduce.motion.status || true

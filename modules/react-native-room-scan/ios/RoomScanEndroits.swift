@@ -311,6 +311,24 @@ enum EndroitsDeLaPiece {
     return out
   }
 
+  /// Un mur qui n'a pris que dix centimètres s'affine ; celui-là est venu fermer.
+  static let GRANDI: Float = 0.3
+  /// À un coin, le mur venu passe à côté du milieu du trou.
+  static let PRES_DU_TROU: Float = 1.2
+
+  /// Le mur venu fermer ce trou : neuf depuis qu'on l'a montré, ou allongé. Une porte l'a peut-être fermé : alors aucun.
+  static func celuiQuiManquait(_ formes: [FormeDuScan], avant: [FormeDuScan], trou: SIMD3<Float>) -> FormeDuScan? {
+    func distance(_ m: FormeDuScan) -> Float {
+      let d = plat(trou - m.centre)
+      let k = max(-m.taille.x / 2, min(m.taille.x / 2, simd_dot(d, plat(m.axe(0)))))
+      return simd_distance(d, plat(m.axe(0)) * k)
+    }
+    return formes.filter { f in
+      f.genre == .mur && distance(f) < PRES_DU_TROU
+        && !avant.contains { ($0.id == f.id || $0.memePlace(f)) && $0.taille.x > f.taille.x - GRANDI }
+    }.min { distance($0) < distance($1) }
+  }
+
   /// Un carré au milieu de la pièce : assez pour une hauteur sous plafond.
   private static func plafond(_ murs: [FormeDuScan], _ oeil: SIMD3<Float>) -> EndroitDuScan? {
     let ici = murs.filter { simd_distance(plat($0.centre), plat(oeil)) < 5 && !cache($0.centre, oeil, murs) }
@@ -433,6 +451,8 @@ struct GuideDesEndroits {
     var bien = false
     /// Un trou : depuis quand il n'y est plus.
     var bouche: Double?
+    /// Un trou : les murs qu'on avait quand on l'a montré. Celui qui manquait sera neuf, ou plus long.
+    var murs: [FormeDuScan] = []
   }
 
   private var debut: Double?
@@ -449,6 +469,12 @@ struct GuideDesEndroits {
   private var avant: Double?
   private(set) var montres = 0
   private(set) var reussis = 0
+  /// Le mur que la lueur faisait chercher vient d'arriver, et depuis quand on le cherchait. À prendre une fois.
+  private var venu: (mur: FormeDuScan, depuis: Double)?
+  mutating func prendreLeVenu() -> (mur: FormeDuScan, depuis: Double)? {
+    defer { venu = nil }
+    return venu
+  }
 
   /// Ce que chaque endroit est devenu : sans cela, « deux sur trois » ne disait ni lequel, ni pourquoi.
   struct Suite: Equatable {
@@ -551,6 +577,7 @@ struct GuideDesEndroits {
             m.bien = true
             noter(m, t, "lu")
             clore(m, t)
+            venu = EndroitsDeLaPiece.celuiQuiManquait(formes, avant: m.murs, trou: m.endroit.centre).map { ($0, m.a) }
           }
           montre = m
           return []
@@ -603,7 +630,7 @@ struct GuideDesEndroits {
       prets.append((e, part >= 0.4 ? (loin.map { ($0 * $0).sum().squareRoot() } ?? 0) : 10_000 - simd_dot(oeil.avant, simd_normalize(e.centre - oeil.position))))
     }
     if demandes.isEmpty, let choisi = prets.min(by: { ($0.1, $0.0.cle) < ($1.1, $1.0.cle) })?.0 {
-      montre = Montre(endroit: choisi, a: t, progresA: t)
+      montre = Montre(endroit: choisi, a: t, progresA: t, murs: choisi.rang == .trou ? formes.filter { $0.genre == .mur } : [])
       montres += 1
       return choisi.rang == .trou ? [] : [choisi]
     }

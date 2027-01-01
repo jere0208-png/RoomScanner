@@ -359,6 +359,10 @@ struct AllumageDuScan {
   private var candidats: [String: Candidat] = [:]
   private var connus: [String: FormeDuScan] = [:]
   private var allumes: [Allume] = []
+  /// Les murs qui ont brillé, et quand.
+  private var murs: [(forme: FormeDuScan, t: Double)] = []
+  /// Le mur que la lueur faisait chercher, tant qu'on ne l'a pas eu sous les yeux.
+  private var cherche: (mur: FormeDuScan, depuis: Double, venu: Double)?
   private var nommes = Set<String>()
   private var derniereVibration = -Double.infinity
   private(set) var vagues = 0
@@ -375,6 +379,28 @@ struct AllumageDuScan {
   mutating func eteindre() {
     allumes = []
     candidats = [:]
+    cherche = nil
+  }
+
+  /**
+   LE MUR QU'ON CHERCHAIT EST VENU, et on l'a tourné chercher : il répond, en
+   bleu, comme tout ce que l'iPhone reconnaît. Un mur vu à moitié avait déjà
+   brillé ; complété, il ne disait plus rien, et l'on restait devant un mur nu.
+   Une seule fois : s'il a brillé depuis qu'on le cherche (`depuis`), c'est fait.
+   */
+  mutating func venir(_ mur: FormeDuScan, depuis: Double, t: Double) { cherche = (mur, depuis, t) }
+
+  private mutating func leMurVenu(_ formes: [FormeDuScan], oeil: OeilDuScan, deja: [String], t: Double) -> FormeDuScan? {
+    guard let c = cherche else { return nil }
+    let mur = formes.first { $0.genre == .mur && $0.id == c.mur.id } ?? formes.first { c.mur.memePlace($0) }
+    if t - c.venu > Self.ATTENTE || murs.contains(where: { $0.t >= c.depuis && ($0.forme.id == c.mur.id || $0.forme.memePlace(c.mur)) })
+      || mur.map({ deja.contains($0.id) }) ?? false {
+      cherche = nil
+      return nil
+    }
+    guard let m = mur, m.part(oeil) >= Self.assezVu(m) else { return nil }
+    cherche = nil
+    return m
   }
 
   /**
@@ -434,6 +460,7 @@ struct AllumageDuScan {
         prets.append((c.forme, nil, part))
       }
     }
+    if let m = leMurVenu(formes, oeil: oeil, deja: prets.map { $0.forme.id }, t: t) { prets.append((m, nil, 1)) }
     guard !prets.isEmpty else { return nil }
     // Ce qui porte un nom, puis les baies et les meubles, puis les murs.
     func rang(_ p: (forme: FormeDuScan, nom: String?, part: Float)) -> Int { p.nom != nil ? 0 : p.forme.genre == .mur ? 2 : 1 }
@@ -441,6 +468,7 @@ struct AllumageDuScan {
       .prefix(Self.PAR_VAGUE).map { $0.element }
     for (k, p) in vague.enumerated() {
       retenir(p.forme)
+      if p.forme.genre == .mur { murs.append((p.forme, t)) }
       allumes.append(Allume(forme: p.forme, de: p.forme, change: t, a: t + Double(k) * Self.CASCADE, nom: p.nom))
       if let n = p.nom {
         nommes.insert(n)
