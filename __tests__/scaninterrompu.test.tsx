@@ -24,7 +24,7 @@ import { useRoomScan } from '../src/native/useRoomScan';
 import { ScanScreen } from '../src/screens/ScanScreen';
 import { useFinDuScan } from '../src/store/finDuScan';
 import { useScanStore } from '../src/store/scanStore';
-import { lireLaRaison, phraseInterruption, phrasePassagesPerdus } from '../src/ui/interruption';
+import { lireLaRaison, phraseInterruption, motsDuManque } from '../src/ui/interruption';
 
 const st = () => useScanStore.getState();
 const natif = (f: string) =>
@@ -116,8 +116,8 @@ describe('les passages qui manquent se disent', () => {
     return useFinDuScan.getState().fin;
   };
 
-  it('la page de fin le dit en premier, et propose de refaire', async () => {
-    expect(await finir(1)).toMatchObject({ incomplet: true, titre: 'Il manque une partie du scan', phrase: phrasePassagesPerdus(1), phraseDAbord: true });
+  it('la page de fin le dit en premier, et propose de scanner ce qui manque', async () => {
+    expect(await finir(1)).toMatchObject({ incomplet: true, titre: 'Il manque une partie du scan', phrase: motsDuManque(1, undefined)!.phrase, phraseDAbord: true, completer: true });
   });
 
   it('rien à dire quand tout est réuni, ni avec un binaire d’avant', async () => {
@@ -151,6 +151,8 @@ describe('le natif ne perd plus de passage', () => {
     // Réuni par l'iPhone après un appel : on relit, et l'on s'en passe s'il a posé une pièce en travers. Jamais sans interruption.
     expect(livrer).toMatch(/let defaut: String\? = interrompu\s+\?[^\n]*Reperes\.defaut\(/);
     expect(livrer).toContain('if let structure = structure, defaut == nil {');
+    // Annoncé manquant, il ne revient pas : la pièce rescannée se réunissait à lui, et tout était écarté de nouveau.
+    expect(livrer).toContain('self.releves = Array(reunies.prefix(livres)) + gardes');
     // Le plan déjà là n'est pas remplacé.
     expect(corps(m, 'private func livrerLesPassages(')).toContain('passages: 1,');
     expect(corps(m, 'static func seSuperposent(')).toMatch(/guard #available\(iOS 17\.0, \*\) else \{ return laPlusComplete/);
@@ -259,10 +261,10 @@ describe('la relecture : ce qui échappait encore', () => {
     const avant = Object.getOwnPropertyDescriptor(Platform, 'Version');
     const dire = (v: string) => {
       Object.defineProperty(Platform, 'Version', { value: v, configurable: true });
-      return `${phrasePassagesPerdus(1)} ${phraseInterruption('grand')}`;
+      return [motsDuManque(1, 'piece')!.completer, phraseInterruption('grand').includes('Scanner une autre pièce')];
     };
-    expect(dire('16.7')).not.toContain('Scanner une autre pièce');
-    expect(dire('17.2')).toContain('Scanner une autre pièce');
+    expect(dire('16.7')).toEqual([false, false]);
+    expect(dire('17.2')).toEqual([true, true]);
     if (avant) Object.defineProperty(Platform, 'Version', avant);
   });
 });

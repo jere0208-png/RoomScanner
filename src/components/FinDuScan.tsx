@@ -21,6 +21,7 @@ import { themedStyles, useTheme, type Palette } from '../theme';
 import { moinsBonQuAvant, type FinDuScan } from '../store/finDuScan';
 import { annoncer } from '../ui/annoncer';
 import { ceQuOnRefait } from '../ui/refaire';
+import { motPieceACote } from '../ui/pieceACote';
 import { Presse } from './Presse';
 import { PLAFOND_TITRE } from './EnTetePage';
 
@@ -62,14 +63,17 @@ export function motsDeLaFin(
 ): { titre: string; phrase: string; remplace?: string; precision?: string } {
   // Le bouton « Garder le plan d'avant » le dit déjà.
   const remplace = fin.avant && !moinsBonQuAvant(fin) ? { remplace: ceQuOnRefait(fin).ligne } : {};
-  if (fin.incomplet) {
+  // Ce qui est posé à côté se dit toujours, et avant le reste.
+  const precision = fin.aCote ? motPieceACote(fin.aCote.length) : fin.incomplet ? undefined : fin.precision;
+  const bas = { ...remplace, ...(precision ? { precision } : {}) };
+  if (fin.incomplet || fin.phraseDAbord) {
     const un = plan.traits === 1;
     const traits = un ? 'Le trait orange n’a pas été vu.' : 'Les traits orange n’ont pas été vus.';
     // Sans trait calculable, on n'en parle pas : on dit ce qu'on sait.
     return {
       titre: fin.titre ?? (plan.traits > 0 ? (un ? 'Il manque un mur' : 'Il manque des murs') : 'Une pièce n’est pas fermée'),
       phrase: plan.traits > 0 && !fin.phraseDAbord ? traits : fin.phrase ?? 'Il lui manque un mur.',
-      ...remplace,
+      ...bas,
     };
   }
   return {
@@ -83,8 +87,7 @@ export function motsDeLaFin(
       .map((m) => m.replace(/ /g, INSECABLE))
       // Le point part avec ce qu'il annonce : en texte grossi, il restait seul au bout de la ligne.
       .join(` ·${INSECABLE}`),
-    ...remplace,
-    ...(fin.precision ? { precision: fin.precision } : {}),
+    ...bas,
   };
 }
 
@@ -125,18 +128,22 @@ export function FinBoutons({
   // Moins bon que l'ancien, il ne le remplace pas : le second bouton y ramène. Jamais trois boutons.
   suite = moinsBonQuAvant(fin) ? 'Garder le plan d’avant' : 'Continuer avec ce plan',
   onRefaire,
+  onCompleter,
   onContinuer,
 }: {
   fin: FinDuScan;
   suite?: string;
   onRefaire: () => void;
+  onCompleter?: () => void;
   onContinuer: () => void;
 }) {
   const s = getStyles(useTheme());
   const marges = useSafeAreaInsets();
   const boutons = [
     { mot: suite, faire: onContinuer, indice: undefined as string | undefined },
-    { mot: ceQuOnRefait(fin).bouton, faire: onRefaire, indice: indice(fin) },
+    fin.completer && onCompleter
+      ? { mot: 'Scanner ce qui manque', faire: onCompleter, indice: 'Ce plan ne change pas' }
+      : { mot: ceQuOnRefait(fin).bouton, faire: onRefaire, indice: indice(fin) },
   ];
   // Il manque des murs : refaire devient le geste attendu.
   if (fin.incomplet) boutons.reverse();

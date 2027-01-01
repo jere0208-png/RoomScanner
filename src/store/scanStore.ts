@@ -54,6 +54,7 @@ import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
 import type { RaisonInterruption } from '../ui/interruption';
 import { astuce, useAstuce } from '../ui/astuce';
+import { ECART_A_COTE, motPieceACote } from '../ui/pieceACote';
 import { effacerLaCopie, garderLaCopie, prendreLaCopie } from '../native/copieDeSecours';
 import { alerte } from '../ui/alerte';
 import { CLE_MONTES, CLE_REPRISE, identiteDuCompte, useAccountStore } from './accountStore';
@@ -3791,6 +3792,8 @@ export interface ScanState {
    * enregistré : un redémarrage les efface, côté iPhone aussi.
    */
   piecesEcartees: PieceEcartee[];
+  /** Les pièces que le dernier passage a posées à côté du plan, faute de pouvoir les réunir. */
+  piecesACote: string[];
   passagesNatifs: {
     cle: string;
     niveau: number;
@@ -5197,6 +5200,48 @@ function rangerLeTableau(t: TableauExistant): TableauExistant {
 */
 let essaiABlanc: { etat: ScanState; ecrit: boolean } | null = null;
 
+/** Ce que porte l'identifiant d'une pièce posée à côté : son niveau, et la marque de son passage (voir `empilerUnReleve`). */
+const PASSAGE_POSE = /^(room--?\d+-p[0-9a-z]+)-\d+$/;
+
+/**
+ * POSÉES ENSEMBLE, ELLES GLISSENT ENSEMBLE. Une chambre et sa salle d'eau vues
+ * dans le même passage sont justes l'une par rapport à l'autre : en glisser une
+ * l'arrachait à l'autre. Dès que l'une est accrochée au plan (un mur commun avec
+ * le reste), chacune redevient libre, comme n'importe quelle pièce.
+ */
+function poseesEnsemble(rooms: readonly RoomEntry[], roomId: string): string[] {
+  const passage = PASSAGE_POSE.exec(roomId)?.[1];
+  const elles = passage ? rooms.filter((r) => PASSAGE_POSE.exec(r.id)?.[1] === passage) : [];
+  if (elles.length < 2) return [roomId];
+  const leurs = new Set(elles.flatMap((r) => r.wallIds ?? []));
+  const accrochee = rooms.some((r) => !elles.includes(r) && (r.wallIds ?? []).some((id) => leurs.has(id)));
+  return accrochee ? [roomId] : elles.map((r) => r.id);
+}
+
+/**
+ * LE MOT RESTE TANT QUE LA PIÈCE EST LÀ OÙ L'ON L'A POSÉE — cinq secondes ne
+ * suffisaient pas : il passait pendant qu'on regardait le plan. Glissée,
+ * retirée, ou le plan refermé, il n'est plus vrai.
+ */
+let oublierLaPieceACote = () => {};
+function direLaPieceACote(murs: readonly WallSeg[], combien: number): void {
+  oublierLaPieceACote();
+  const ou = new Map(murs.map((w) => [w.id, w.a]));
+  const famille = 'pieceACote';
+  astuce(motPieceACote(combien), { icone: 'rooms', famille, reste: true });
+  oublierLaPieceACote = useScanStore.subscribe((st, avant) => {
+    if (st.walls === avant.walls) return;
+    const enPlace = (w: WallSeg) => {
+      const a = ou.get(w.id);
+      return !!a && a.x === w.a.x && a.z === w.a.z;
+    };
+    if (st.walls.some(enPlace)) return;
+    oublierLaPieceACote();
+    oublierLaPieceACote = () => {};
+    useAstuce.getState().retirer(famille);
+  });
+}
+
 export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   /*
     LES ACTIONS PASSENT PAR CES DEUX PORTES — et l'essai à blanc s'y glisse.
@@ -6455,11 +6500,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     let dx = 0;
     let dz = 0;
     if (aCote) {
-      /* À droite du niveau, un demi-mètre plus loin, alignée sur son haut. */
+      /* À droite du niveau, franchement détachée, alignée sur son haut. */
       const ici = st.walls.filter((w) => niveauDe(w) === n);
       if (ici.length > 0) {
         const e = emprise(ici);
-        dx = e.x1 + 0.5 - venu.x0;
+        dx = e.x1 + ECART_A_COTE - venu.x0;
         dz = e.z0 - venu.z0;
       }
     } else {
@@ -6648,10 +6693,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       passagesNatifs: aCote ? null : { cle: cleDuPlan, niveau: n, dx, dz },
     });
     if (aCote) {
-      // Deux lignes de pastille, pas plus : la phrase d'avant commençait par la
-      // cause et se coupait à « Glissez-la… », la seule chose à faire.
-      // « Annulé : pièce refaite » la remplace : la pièce n'est plus là.
-      astuce('Pièce posée à côté du plan. En Édition : touchez, puis glissez.', { icone: 'rooms', famille: 'historique' });
+      set({ piecesACote: pieces.map((p) => p.id) });
+      direLaPieceACote(walls, pieces.length);
     } else {
       noterLeRendu(r);
     }
@@ -7041,6 +7084,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     cleDuReleve: null,
     passagesNatifs: null,
     piecesEcartees: [],
+    piecesACote: [],
     passagesDuPlanOuvert: () => {
       const st = get();
       const p = st.passagesNatifs;
@@ -7431,9 +7475,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st = get();
       const piece = st.rooms.find((r) => r.id === roomId);
       if (!piece) return;
+      // Celles que l'iPhone a relevées d'un même morceau vont ensemble (voir `poseesEnsemble`).
+      const groupe = new Set(poseesEnsemble(st.rooms, roomId));
       const aMoi = new Set(
-        piece.wallIds ??
-          st.walls.filter((w) => roomOf(w) === roomId).map((w) => w.id),
+        st.rooms
+          .filter((r) => groupe.has(r.id))
+          .flatMap((r) => r.wallIds ?? st.walls.filter((w) => roomOf(w) === r.id).map((w) => w.id)),
       );
       if (aMoi.size === 0) return;
 
@@ -7458,7 +7505,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         (w) =>
           aMoi.has(w.id) &&
           st.rooms.some(
-            (r) => r.id !== roomId && (r.wallIds ?? []).includes(w.id),
+            (r) => !groupe.has(r.id) && (r.wallIds ?? []).includes(w.id),
           ),
       );
       let murs = st.walls;
@@ -7475,7 +7522,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         murs = [...st.walls, ...copies];
         mesMurs = new Set([...aMoi].map((id) => remap.get(id) ?? id));
         pieces = st.rooms.map((r) =>
-          r.id === roomId && r.wallIds
+          groupe.has(r.id) && r.wallIds
             ? { ...r, wallIds: r.wallIds.map((id) => remap.get(id) ?? id) }
             : r,
         );
@@ -7612,7 +7659,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         openings: ouverturesAuMur(st.walls, soude.walls, st.openings, openings),
         // Le mobilier et le plafond de la pièce voyagent avec elle.
         objects: st.objects.map((o) =>
-          roomOf(o) === roomId
+          groupe.has(roomOf(o) ?? '')
             ? {
                 ...o,
                 transform: o.transform.map((v, i) =>
@@ -7622,7 +7669,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             : o,
         ),
         ceiling: st.ceiling.map((cl) =>
-          cl.roomId === roomId
+          groupe.has(cl.roomId ?? '')
             ? avecSaTrace(cl, (p) => ({ x: p.x + ddx, z: p.z + ddz }))
             : cl,
         ),
@@ -7635,15 +7682,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           suit.
         */
         ...(() => {
-          const contour = roomParts(murs.filter((w) => mesMurs.has(w.id)), [{ ...piece, wallIds: [...mesMurs] }])[0]?.surface?.pts;
-          if (!contour || contour.length < 3 || (st.notes.length === 0 && st.mesures.length === 0)) return {};
+          if (st.notes.length === 0 && st.mesures.length === 0) return {};
+          const contours = roomParts(
+            murs.filter((w) => mesMurs.has(w.id)),
+            pieces.filter((r) => groupe.has(r.id)).map((r) => (r.id === roomId && !r.wallIds ? { ...r, wallIds: [...mesMurs] } : r)),
+          )
+            .map((p) => p.surface?.pts ?? [])
+            .filter((c) => c.length >= 3);
+          if (contours.length === 0) return {};
           const n = niveauDe(piece);
+          const auSol = (q: Pt) => contours.some((c) => pointInPolygon(q, c));
           const dedans = (q: Pt) =>
-            pointInPolygon(q, contour) ||
-            contour.some((c, i) => pointOnSeg(q, c, contour[(i + 1) % contour.length]).dist < 0.25);
+            auSol(q) || contours.some((c) => c.some((p, i) => pointOnSeg(q, p, c[(i + 1) % c.length]).dist < 0.25));
           const glisse = (q: Pt): Pt => ({ x: q.x + ddx, z: q.z + ddz });
           return {
-            notes: st.notes.map((x) => (niveauDe(x) === n && pointInPolygon(x.at, contour) ? { ...x, at: glisse(x.at) } : x)),
+            notes: st.notes.map((x) => (niveauDe(x) === n && auSol(x.at) ? { ...x, at: glisse(x.at) } : x)),
             mesures: st.mesures.map((x) =>
               niveauDe(x) === n && dedans(x.a) && dedans(x.b) ? { ...x, a: glisse(x.a), b: glisse(x.b) } : x,
             ),

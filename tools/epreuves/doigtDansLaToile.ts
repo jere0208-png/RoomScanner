@@ -6,6 +6,10 @@ import type { ReactTestInstance } from 'react-test-renderer';
  *  - du dessus vers le dessous, le premier tracé qui contient le point le prend ;
  *  - l'INTÉRIEUR d'un tracé compte, même sans couleur (`fill="none"`) ;
  *  - un `<G pointerEvents="none">` ne rend pas ses enfants sourds ;
+ *  - un groupe n'écoute que dans le cadre de ses TRACÉS, épaisseur des traits non comprise (`RNSVGGroup.pathBounds`) :
+ *    une ligne seule, même large, y est sourde quand elle est d'aplomb ;
+ *  - si aucun enfant ne répond, le groupe se teste LUI-MÊME sur la réunion de leurs tracés, muets compris, sans leur
+ *    pair-impair et sa transformation défaite deux fois : il avale l'appui. `pointerEvents="none"` ne fait taire que ce test-là ;
  *  - puis l'appui remonte au premier ancêtre qui a un geste.
  */
 type P = { x: number; y: number };
@@ -108,11 +112,21 @@ function auTrait(p: P, l: P[]): number {
 }
 
 const FORMES = new Set<unknown>([Rect, Circle, Ellipse, Line, Path, Polygon, Polyline]);
-function touche(n: ReactTestInstance, p: P): boolean {
+const gardees = new WeakMap<object, P[][]>();
+/** Les lignes d'une forme, sans l'épaisseur de son trait. Gardées avec ses props : une grille pose des milliers de doigts. */
+function lignesDe(n: ReactTestInstance): P[][] {
+  let l = gardees.get(n.props);
+  if (!l) gardees.set(n.props, (l = lireLesLignes(n)));
+  return l;
+}
+function lireLesLignes(n: ReactTestInstance): P[][] {
   const s = n.props;
   const nb = (k: string) => Number(s[k] ?? 0);
-  const lignes: P[][] =
-    n.type === Rect
+  if (n.type === Circle || n.type === Ellipse) {
+    const [rx, ry] = n.type === Circle ? [nb('r'), nb('r')] : [nb('rx'), nb('ry')];
+    return [Array.from({ length: 24 }, (_, i) => ({ x: nb('cx') + rx * Math.cos((i * Math.PI) / 12), y: nb('cy') + ry * Math.sin((i * Math.PI) / 12) }))];
+  }
+  return n.type === Rect
       ? [[{ x: nb('x'), y: nb('y') }, { x: nb('x') + nb('width'), y: nb('y') }, { x: nb('x') + nb('width'), y: nb('y') + nb('height') }, { x: nb('x'), y: nb('y') + nb('height') }, { x: nb('x'), y: nb('y') }]]
       : n.type === Line
         ? [[{ x: nb('x1'), y: nb('y1') }, { x: nb('x2'), y: nb('y2') }]]
@@ -121,6 +135,12 @@ function touche(n: ReactTestInstance, p: P): boolean {
           : n.type === Path
             ? briser(String(s.d ?? ''))
             : [];
+}
+
+function touche(n: ReactTestInstance, p: P): boolean {
+  const s = n.props;
+  const nb = (k: string) => Number(s[k] ?? 0);
+  const lignes = lignesDe(n);
   const trait = s.stroke && s.stroke !== 'none' ? Number(s.strokeWidth ?? 1) / 2 : 0;
   if (n.type === Circle || n.type === Ellipse) return Math.hypot(p.x - nb('cx'), p.y - nb('cy')) <= nb('r') + trait;
   // Un tracé en pair-impair a ses trous : le poché ne prend pas le milieu des pièces.
@@ -132,21 +152,62 @@ function touche(n: ReactTestInstance, p: P): boolean {
 /** La toile du plan : le premier `Svg`, les mots ont les leurs et sont sourds. */
 const toile = (r: ReactTestInstance) => r.findAllByType(Svg).find((s) => String(s.props.viewBox ?? '').startsWith('-') || Number(s.props.width) > 300)!;
 
-/** Le tracé du dessus à ce point de l'écran, ou rien. */
-export function traceSousLeDoigt(r: ReactTestInstance, p: P): ReactTestInstance | null {
-  let pris: ReactTestInstance | null = null;
+type Union = { lignes: P[][]; x0: number; y0: number; x1: number; y1: number };
+const IDENTITE: M = [1, 0, 0, 1, 0, 0];
+/** La réunion des tracés d'un groupe, dans son repère : muets compris, et sans leur pair-impair. */
+function unionDe(g: ReactTestInstance): Union {
+  const u: Union = { lignes: [], x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   const visiter = (n: ReactTestInstance, m: M) => {
-    let ici = m;
+    if (n.type === Defs) return;
+    const ici = FORMES.has(n.type) || n.type === G ? fois(m, matrice(n.props.transform)) : m;
     if (FORMES.has(n.type)) {
-      if (n.props.pointerEvents !== 'none' && touche(n, porter(inverse(fois(m, matrice(n.props.transform))), p))) pris = n;
+      for (const l of lignesDe(n).map((x) => x.map((q) => porter(ici, q)))) {
+        u.lignes.push(l);
+        for (const q of l) {
+          u.x0 = Math.min(u.x0, q.x); u.x1 = Math.max(u.x1, q.x);
+          u.y0 = Math.min(u.y0, q.y); u.y1 = Math.max(u.y1, q.y);
+        }
+      }
       return;
     }
-    if (n.type === Defs) return;
-    if (n.type === G) ici = fois(m, matrice(n.props.transform));
     for (const e of n.children) if (typeof e !== 'string') visiter(e, ici);
   };
-  for (const e of toile(r).children) if (typeof e !== 'string') visiter(e, [1, 0, 0, 1, 0, 0]);
-  return pris;
+  for (const e of g.children) if (typeof e !== 'string') visiter(e, IDENTITE);
+  return u;
+}
+/** Combien de fois les tracés tournent autour du point : la règle d'un groupe, qui ignore `evenodd`. */
+function tours(p: P, lignes: P[][]): number {
+  let n = 0;
+  for (const l of lignes)
+    for (let i = 0, j = l.length - 1; i < l.length; j = i++) {
+      const [a, b] = [l[j], l[i]];
+      if (a.y > p.y === b.y > p.y) continue;
+      if (p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) n += b.y > a.y ? 1 : -1;
+    }
+  return n;
+}
+
+/** Ce qui répond à ce point de l'écran — un tracé, ou un groupe pour lui-même — ou rien. */
+export function traceSousLeDoigt(r: ReactTestInstance, p: P): ReactTestInstance | null {
+  const sousLui = (n: ReactTestInstance, q: P): ReactTestInstance | null => {
+    for (const e of [...n.children].reverse()) {
+      const pris = typeof e === 'string' ? null : viser(e, q);
+      if (pris) return pris;
+    }
+    return null;
+  };
+  const viser = (n: ReactTestInstance, q: P): ReactTestInstance | null => {
+    if (n.type === Defs) return null;
+    if (FORMES.has(n.type)) return n.props.pointerEvents !== 'none' && touche(n, porter(inverse(matrice(n.props.transform)), q)) ? n : null;
+    if (n.type !== G) return sousLui(n, q);
+    const retour = inverse(matrice(n.props.transform));
+    const ici = porter(retour, q);
+    const u = unionDe(n);
+    if (!(ici.x >= u.x0 && ici.x < u.x1 && ici.y >= u.y0 && ici.y < u.y1)) return null;
+    // Le natif défait deux fois la transformation du groupe avant de le tester, lui.
+    return sousLui(n, ici) ?? (n.props.pointerEvents !== 'none' && tours(porter(retour, ici), u.lignes) ? n : null);
+  };
+  return sousLui(toile(r), p);
 }
 
 /** Pose un doigt et le lève, comme sur l'iPhone. Rend ce qui a répondu. */

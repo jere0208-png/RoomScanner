@@ -123,7 +123,7 @@ import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './Ceili
 import { CeilingIcon } from './CeilingIcon';
 import { LampesLayer, PoigneeDApplique, rayonALEcran, SigneDeLampe } from './LampesLayer';
 import { boiteDeLaLampe, dessinDeLApplique, dessinDuPlafond, lesAppliques, lesLampes, nomDeLApplique, nomDeLaLampe, type DessinDeLampe } from '../geometry/lampes';
-import { CadreAViser, LigneAViser, SurLaFeuille } from './SurLaFeuille';
+import { CadreAViser, GROUPE_MUET, LigneAViser, SurLaFeuille } from './SurLaFeuille';
 import { degagementsDuPlafond } from './CeilingLayer';
 import { CadreDesMotsContext, CoteEcrite, CoucheDesCotes, EtiquetteDuPlan, SousLeMot, TourLuContext, valeurDuPilote, type CadreDesMots, type MotDeLaCouche } from './EtiquetteDuPlan';
 import { FixtureLayer, poseDeLUnite, rayonDAppareil, unitesDesAppareils } from './FixtureLayer';
@@ -5893,6 +5893,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             <CacheEnVol key={o.id} baie={o.id}>
               <G
                 testID={`baie-${o.id}`}
+                // L'arc de la porte, muet, faisait répondre tout son débattement, meubles compris.
+                pointerEvents={GROUPE_MUET}
                 accessible={editable}
                 accessibilityLabel={actes.current.cibleDeLaBaie(o.id).libelle}
                 onPress={
@@ -7025,9 +7027,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 width={layout.w}
                 height={layout.h}
                 fill="transparent"
-                onPress={!editable && !selectedObjectId && !selectedCeilingId && !selectedNoteId ? undefined : () => {
-                  const tenu = selectedObjectId || selectedCeilingId || selectedNoteId || selectedWallId || selectedOpeningId || selectedRoomId || pier;
-                  if (!tenu && actes.current.auPlusPres()) return;
+                onPress={() => {
+                  // Rien en main : l'appui est pour le dessin d'à côté ; en lecture, il n'a pas d'autre effet.
+                  const tenu = selectedObjectId || selectedCeilingId || selectedNoteId || (editable && (selectedWallId || selectedOpeningId || selectedRoomId || pier));
+                  if (!tenu && (actes.current.auPlusPres() || !editable)) return;
                   setPier(null);
                   onSelectWall(null);
                   onSelectRoom?.(null);

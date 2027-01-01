@@ -19,8 +19,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import { View } from 'react-native';
+import { G, Svg } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
+import { LigneAViser } from '../src/components/SurLaFeuille';
 import type { Pt, WallSeg } from '../src/geometry/floorplan';
 import { pocheDesMurs } from '../src/geometry/poche';
 import { useScanStore } from '../src/store/scanStore';
@@ -247,4 +249,22 @@ it.each(ZOOMS.flatMap((z) => [[z, false], [z, true]] as const))('deux prises cô
   la.forEach((p, i) => { if (p.x < ECRAN.width) expect(poser(p)).toBe(`appareil:p${i + 1}`); });
   // Vers la pièce, rien d'autre : vingt points plus loin, c'est encore elle.
   expect(poser({ x: la[0].x, y: la[0].y + 20 })).toBe('appareil:p1');
+});
+
+it.each([['d’aplomb', 100, 100], ['de biais', 200, 250]])('une ligne à viser, %s : son groupe répond sur toute sa largeur, et pas au-delà', (_, y1, y2) => {
+  const oui = jest.fn();
+  act(() => {
+    arbre = TestRenderer.create(
+      <Svg width={390} height={700}>
+        <G onPress={oui}>
+          <LigneAViser x1={100} y1={y1} x2={200} y2={y2} marge={26} />
+        </G>
+      </Svg>,
+    );
+  });
+  const L = Math.hypot(100, y2 - y1);
+  const n = { x: (y1 - y2) / L, y: 100 / L };
+  const a = (d: number) => geste(arbre!.root, { x: 150 + n.x * d, y: (y1 + y2) / 2 + n.y * d });
+  for (const d of [-12, -6, 0, 6, 12]) expect([d, a(d)]).toEqual([d, oui]);
+  for (const d of [-14, 14]) expect([d, a(d)]).toEqual([d, null]);
 });
