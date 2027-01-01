@@ -2958,6 +2958,8 @@ export function Iso3DView({
         chaque jalon de son tracé.
       */
       if (cl.kind === 'led' && (cl.trace?.length ?? 0) >= 2) {
+        // Là où la scène l'a posé : au plafond, ou sous les meubles hauts.
+        const source = scene.appareils?.find((a) => a.id === `cl-${cl.id}`)?.y ?? haut;
         const r = Math.max(HALO_MIN, Math.min(HALO_PART * radius3d * scale, HALO_LAMPE * scale)) * 0.55;
         const trait = cl.trace!.map((t, k) => { const e = project({ x: t.x, y: source, z: t.z }); return `${k ? 'L' : 'M'}${e.sx.toFixed(1)} ${e.sy.toFixed(1)}`; }).join(' ') + (cl.ferme ? ' Z' : '');
         jalonsDuRuban(cl.trace!, cl.ferme).forEach((j, k) => {

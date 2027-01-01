@@ -49,6 +49,7 @@ import { furnitureParts, type FurnPart } from './furniture3d';
 import { CEILINGS, type CeilingFixture } from './ceiling';
 import { contexteDuPoint } from './lumieres';
 import { luminaireDe } from './luminaires';
+import { dessousDuRuban, lesMeublesHauts } from './ruban';
 import type { TraceGaine } from './routing';
 import {
   FIXTURES,
@@ -3856,6 +3857,14 @@ export function buildScene(
     });
   }
 
+  const pieceDe = (o: ObjectData): string => pieceDuMeubleDansLePlan(o, parts);
+  const parPiece = new Map<string, ObjectData[]>();
+  for (const o of objects) parPiece.set(pieceDe(o), [...(parPiece.get(pieceDe(o)) ?? []), o]);
+  // La cuisine se dessine d'un seul tenant : un plan de travail, un nu, une teinte (voir `dessinerLaCuisine`).
+  const enCuisine = new Map([...parPiece.values()].flatMap((os) => [...dessinerLaCuisine(os, walls, floorY)]));
+  // Un ruban posé sous les meubles hauts suit leur dessous, tel qu'il se dessine.
+  const meublesHauts = lesMeublesHauts(objects.map((o) => toFootprint(enCuisine.get(o)?.objet ?? o)), floorY);
+
   // ----------------------------------------------------------- plafond
   //
   // Un appareil de plafond est une PASTILLE ÉPAISSE, à son diamètre réel :
@@ -3890,7 +3899,9 @@ export function buildScene(
     if (cl.kind === 'led') {
       const tr = cl.trace ?? [];
       const chemin = cl.ferme && tr.length > 2 ? [...tr, tr[0]] : tr;
-      const yb = haut - 0.03;
+      const sousMeubles = dessousDuRuban(tr, cl.ferme, meublesHauts);
+      const porteur = sousMeubles === null ? haut : Math.min(haut, sousMeubles);
+      const yb = porteur - 0.03;
       /*
         ET SON DIFFUSEUR, EN VRAI MODÈLE — c'est lui qu'on voit dans la
         visite, toujours éteint (voir `ruban`, `lampesDeLaScene`). La bande
@@ -3908,7 +3919,7 @@ export function buildScene(
           genre: 'plafond',
           plafond: 'led',
           x: tr[0].x,
-          y: haut,
+          y: porteur,
           z: tr[0].z,
           nx: 0,
           nz: 0,
@@ -4099,11 +4110,6 @@ export function buildScene(
   // Un meuble n'est recalé que contre les murs de SA pièce : sinon la
   // cloison d'à côté le repousserait au milieu du salon.
   const poses: PoseDeMeuble[] = [];
-  const pieceDe = (o: ObjectData): string => pieceDuMeubleDansLePlan(o, parts);
-  const parPiece = new Map<string, ObjectData[]>();
-  for (const o of objects) parPiece.set(pieceDe(o), [...(parPiece.get(pieceDe(o)) ?? []), o]);
-  // La cuisine se dessine d'un seul tenant : un plan de travail, un nu, une teinte (voir `dessinerLaCuisine`).
-  const enCuisine = new Map([...parPiece.values()].flatMap((os) => [...dessinerLaCuisine(os, walls, floorY)]));
   for (const brut of objects) {
     const source = enCuisine.get(brut)?.objet ?? brut;
     /*
