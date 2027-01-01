@@ -1,3 +1,4 @@
+/* global BigInt */
 /**
  * LA VISITE DE L'IPHONE, REFAITE EN WEBGL — les mêmes sommes de lumière que `RoomScanVisite.swift`, au nombre près pour le bâti :
  * sans jour cuit, l'ambiance, le jour, le contre-jour et la clarté des murs ; avec, l'image du jour calculée par `RoomScanJour.m`.
