@@ -88,14 +88,14 @@ describe('la gaine dans le modèle 3D', () => {
    * premier coup d'œil dans le modèle.
    */
   it('court au ras du sol', () => {
-    const { faces, floorY } = buildScene(MURS, [], [], {
+    const { faces } = buildScene(MURS, [], [], {
       palette: PAL,
       routes: ROUTE,
     });
     for (const f of gaines(faces)) {
       for (const p of f.pts) {
-        expect(p.y).toBeGreaterThan(floorY + 0.03);
-        expect(p.y).toBeLessThan(floorY + 0.07);
+        expect(p.y).toBeGreaterThan(0.03);
+        expect(p.y).toBeLessThan(0.07);
       }
     }
   });
@@ -108,7 +108,7 @@ describe('la gaine dans le modèle 3D', () => {
    * dans quelle cloison il monte.
    */
   it('remonte jusqu’à l’appareil desservi', () => {
-    const { faces, floorY } = buildScene(MURS, [], [], {
+    const { faces } = buildScene(MURS, [], [], {
       palette: PAL,
       routes: ROUTE,
       routeHeights: { f1: 1.1 },
@@ -117,10 +117,10 @@ describe('la gaine dans le modèle 3D', () => {
     // Deux tronçons : le parcours au sol, puis la remontée.
     expect(g).toHaveLength(8);
     const haut = Math.max(...g.flatMap((f) => f.pts.map((p) => p.y)));
-    expect(haut).toBeGreaterThan(floorY + 1.05);
-    expect(haut).toBeLessThan(floorY + 1.15);
+    expect(haut).toBeGreaterThan(1.05);
+    expect(haut).toBeLessThan(1.15);
     // La remontée est bien à l'aplomb du dernier point du tracé.
-    const hautes = g.filter((f) => f.pts.some((p) => p.y > floorY + 0.5));
+    const hautes = g.filter((f) => f.pts.some((p) => p.y > 0.5));
     for (const f of hautes) {
       for (const p of f.pts) {
         expect(Math.hypot(p.x - 3.2, p.z - 3.9)).toBeLessThan(0.05);

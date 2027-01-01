@@ -115,7 +115,7 @@ const LIBELLES: Record<string, string> = {
   teinte: 'teinte',
   sol: 'sol',
   accent: 'mur d’accent',
-  ambiance: 'ambiance',
+  ambiance: 'style',
   // Notes, mesures, photos.
   addNote: 'ajout de la note',
   removeNote: 'suppression de la note',

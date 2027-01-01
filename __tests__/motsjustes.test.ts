@@ -22,7 +22,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
  * un caracteres, et l'en-tete du plan en affiche dix-huit : il est tronque
  * A CHAQUE FOIS, des la premiere seconde, sur l'ecran ou l'on passe le plus
  * de temps. Trois mots n'y servaient a rien — « du », « a », et l'espace
- * qu'ils prennent : « Scan 25/08 · 23h45 » dit la meme chose et tient.
+ * qu'ils prennent. Depuis le 31/12/2026, la date s'ecrit en lettres (planche
+ * acceptee par le patron) : « Scan du 25 août ».
  *
  * Le point important : on ne renomme PAS les releves existants. Un nom est
  * ce que l'electricien a sous les yeux depuis des semaines, parfois ce qu'il
@@ -109,15 +110,14 @@ describe('le nom d’un releve neuf', () => {
     // Le 25 aout a 23h45 : la capture du releve, au caractere pres.
     const nom = defaultName(new Date(2026, 7, 25, 23, 45));
     expect(nom.length).toBeLessThanOrEqual(18);
-    // Il dit toujours QUAND, c'est tout ce qu'on lui demande.
-    expect(nom).toContain('25/08');
-    expect(nom).toContain('23h45');
+    // Il dit toujours QUAND ; l'heure se lit sous le nom, dans « Mes plans ».
+    expect(nom).toBe('Scan du 25 août');
   });
 
   it('porte le nom de la pièce relevée, ou leur nombre', () => {
     const d = new Date(2026, 9, 13, 21, 31);
-    expect(defaultName(d, [{ name: 'Chambre' }])).toBe('Chambre · 13/10');
-    expect(defaultName(d, [{ name: 'Séjour' }, { name: 'Chambre' }, { name: 'WC' }])).toBe('T2 · 13/10');
+    expect(defaultName(d, [{ name: 'Chambre' }])).toBe('Chambre du 13 oct.');
+    expect(defaultName(d, [{ name: 'Séjour' }, { name: 'Chambre' }, { name: 'WC' }])).toBe('T2 du 13 oct.');
     // Revue « Yasmine » : un T2 avec salle de bains, WC et couloir n'est pas « 5 pièces ».
     expect(
       defaultName(d, [
@@ -127,12 +127,11 @@ describe('le nom d’un releve neuf', () => {
         { name: 'WC', kind: 'wc' },
         { name: 'Couloir' },
       ]),
-    ).toBe('T2 · 13/10');
-    expect(defaultName(d, [{}])).toBe('Scan 13/10 · 21h31');
+    ).toBe('T2 du 13 oct.');
+    expect(defaultName(d, [{}])).toBe('Scan du 13 oct.');
   });
 
-  it('garde ses deux chiffres, meme en janvier a une heure du matin', () => {
-    expect(defaultName(new Date(2026, 0, 2, 1, 5))).toContain('02/01');
-    expect(defaultName(new Date(2026, 0, 2, 1, 5))).toContain('01h05');
+  it('tient encore sous le mois le plus long', () => {
+    for (let m = 0; m < 12; m++) expect(defaultName(new Date(2026, m, 28, 1, 5)).length).toBeLessThanOrEqual(18);
   });
 });
