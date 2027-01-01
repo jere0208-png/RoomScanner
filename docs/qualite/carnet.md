@@ -691,7 +691,7 @@ Méthode : juger dans la visite du banc (`doublures/scan-simule.js`, `?scan=cuis
 
 Les plans abîmés, 01/01/2027 (`tour8/plans-abimes`). Un plan abîmé s'ouvre réparé, sans question (`geometry/planRepare`, `geometry/solRepare`). Ce qu'il faut savoir avant d'y toucher :
 1. Ces réparations passent à CHAQUE ouverture, pas une fois par format : un plan sain doit en ressortir le même objet, et vite (0,15 ms pour un T3, 0,6 ms pour trente pièces). Les migrations, elles, gardent leur borne (`SCHEMA_PLAN` = 4).
-2. L'original attend sous `roomscanner.avant.v1.<id>` jusqu'à la première modification du dessin. Il part dans le dossier envoyé au support, sans client ni adresse. Aucun écran ne permet encore de le reprendre.
+2. L'original attend sous `roomscanner.avant.v1.<id>` jusqu'à la première modification du dessin. Il reste sur le téléphone : le joindre au diagnostic que la personne envoie attend l'accord du patron (`dossierDuDiagnostic` sait déjà le lire, sans client ni adresse). Aucun écran ne permet encore de le reprendre.
 3. Une cote retrouvée est une cote d'usage (porte de 83 cm, hauteur médiane de l'étage) : rien ne le dit à la personne. Une note sur la pièce serait plus honnête.
 4. Une ouverture à plus d'1,50 m de tout mur, ou sans place libre, reste où elle est ; une pièce sans contour ne reprend une face que si elle est seule à pouvoir la prendre ; un meuble sans place ni pièce reste écarté.
 5. Une liste qui n'en est plus une (`walls` en texte) laisse le plan « illisible », gardé tel quel. Une date illisible n'est pas réparée.

@@ -2738,7 +2738,10 @@ function ecrireLePlan(s: SavedScan, json: string, avant: SavedScan | null | unde
   return suite;
 }
 
-/** Le texte d'un plan réparé, tel qu'il était : pour le support (voir `DiagnosticPlanScreen`). */
+/**
+ * Le texte d'un plan réparé, tel qu'il était. Il reste sur le téléphone : le joindre
+ * au diagnostic envoyé demande l'accord du patron (`dossierDuDiagnostic` sait le lire).
+ */
 export async function originalDuPlan(id: string): Promise<string | null> {
   return originaux.get(id)?.brut ?? (await AsyncStorage.getItem(avantKey(id)).catch(() => null));
 }
