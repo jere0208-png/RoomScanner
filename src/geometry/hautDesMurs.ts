@@ -148,7 +148,7 @@ const unSeulRampant = (profil: readonly (number | undefined)[]) => (droiteDuProf
  * de ça du plafond le touche. `epais` : au-delà, derrière le mur, ce n'est plus lui.
  * `trop` : trop peu de vide pour qu'on l'ait voulu.
  */
-const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9, touche: 0.09, epais: 0.12, derriere: 0.08, auDela: 0.12, peu: 0.3, trop: 0.2, bout: 0.12 };
+const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9, touche: 0.09, epais: 0.12, derriere: 0.08, auDela: 0.12, peu: 0.3, trop: 0.2, bout: 0.12, etage: 0.07, sous: 0.06, seul: 0.1 };
 /** Une pente qui compte pour la hauteur d'un mur. */
 const PENTE_DOUCE = 0.03;
 /**
@@ -180,7 +180,9 @@ export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, pl
   if (H > MONTE.max) return { monte: 0 };
   const cols = Math.max(1, Math.round(longueur / COL));
   const [entier, sansBouts] = [tranches(points, cols, H), tranches(milieu, cols, H)];
-  const { vues, derriere, plein, touche } = sansBouts;
+  const { vues, derriere, plein, touche, leMur } = sansBouts;
+  // Le mur LUI-MÊME, suivi de la coupe au plafond : une armoire ou un pot est devant, ou s'arrête avant.
+  if (leMur >= Math.max(REMPLI.tranches - 1, cols * REMPLI.seul)) return { monte: H };
   const regardees = new Set([...derriere, ...vues]);
   if (derriere.size >= Math.max(REMPLI.tranches - 2, cols * REMPLI.auDela) && part(touche, regardees) < REMPLI.part) return { monte: 0 };
   if (entier.vues.size < Math.max(REMPLI.tranches, cols * REMPLI.vues)) return regardees.size >= 2 && part(touche, regardees) < REMPLI.peu ? { doute: true } : peuVu();
@@ -193,6 +195,8 @@ const part = (oui: (c: number) => boolean, de: ReadonlySet<number>) => (de.size 
 function tranches(points: readonly PointDuHaut[], cols: number, H: number) {
   const [vues, derriere, debout] = [new Set<number>(), new Set<number>(), new Map<number, number>()];
   const [auRas, auMur, enAvant] = [new Map<number, number>(), new Map<number, number>(), new Map<number, number[]>()];
+  const etages = new Map<number, Set<number>>();
+  const combien = 1 + Math.max(0, Math.floor((H - REMPLI.sous - 0.04) / REMPLI.etage));
   for (const p of points) {
     const c = Math.min(cols - 1, Math.max(0, Math.floor(p.u / COL)));
     if (p.quoi === 3) {
@@ -201,7 +205,9 @@ function tranches(points: readonly PointDuHaut[], cols: number, H: number) {
       if (p.w <= 0.02 || p.w >= REMPLI.devant) continue;
       vues.add(c);
       auRas.set(c, Math.min(auRas.get(c) ?? 9, p.w));
-    } else if (p.w > -REMPLI.epais && p.w < (p.quoi === 1 ? REMPLI.epais : REMPLI.devant) && p.v > 0.04 && p.v < H - 0.03) {
+    } else if (p.w > -REMPLI.epais && p.w < (p.quoi === 1 ? REMPLI.epais : REMPLI.devant) && p.v > 0.04 && p.v < H - 0.01) {
+      if (p.w < REMPLI.epais) etages.set(c, (etages.get(c) ?? new Set()).add(p.v > H - REMPLI.sous ? 0 : Math.min(combien - 1, 1 + Math.floor((H - REMPLI.sous - p.v) / REMPLI.etage))));
+      if (p.v >= H - 0.03) continue;
       debout.set(c, (debout.get(c) ?? 0) + 1);
       if (p.v < H - REMPLI.touche) continue;
       if (p.w < REMPLI.epais) auMur.set(c, (auMur.get(c) ?? 0) + 1);
@@ -210,7 +216,8 @@ function tranches(points: readonly PointDuHaut[], cols: number, H: number) {
   }
   // Un plafond vu ENTRE le mur et une face : elle n'y touche pas, on regarde par-dessus.
   const touche = (c: number) => (auMur.get(c) ?? 0) >= 2 || ((enAvant.get(c)?.length ?? 0) >= 2 && !((auRas.get(c) ?? 9) < mediane(enAvant.get(c)!) - 0.08));
-  return { vues, derriere, touche, plein: (c: number) => (debout.get(c) ?? 0) >= 2 };
+  const leMur = [...etages.values()].filter((e) => e.size === combien).length;
+  return { vues, derriere, touche, leMur, plein: (c: number) => (debout.get(c) ?? 0) >= 2 };
 }
 /** Le plafond est à la même hauteur au ras du mur : ce n'est pas le pied d'une pente. */
 function plat(couches: readonly PointDuHaut[], H: number): boolean {
