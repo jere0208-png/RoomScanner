@@ -42,7 +42,7 @@ import { avecLesHautsDesMurs } from '../src/geometry/hautDesMurs';
 import { hasard } from '../tools/epreuves/scenesDuScan';
 import { plierHaut } from '../tools/epreuves/scenesDesRetombees';
 import { baveDuScan } from '../tools/epreuves/camera';
-import { hauteurVraie, planRendu, relever, type Piece, type Releve } from '../tools/epreuves/inventaire';
+import { CONDITIONS_DU_LOGEMENT, hauteurVraie, planRendu, relever, type Piece, type Releve } from '../tools/epreuves/inventaire';
 type H = ReturnType<typeof hasard>;
 type D = [number, number];
 type B = { x: D; y: D; z: D };
@@ -133,6 +133,9 @@ const V: Record<string, (h: H) => Cas> = {
   },
   /** RoomPlan fait monter le meuble jusqu'au plafond, coffre compris. */
   meubleGonfle: (h) => plusHaut(V.meubleDessous(h)),
+  /** Un faux plafond partiel, ou un coffrage d'éclairage : une bande basse le long d'un mur. */
+  bandePlafond: (h) => { const c = base(h); c.vrais = [auFond(c, [0, c.p.L], h.entre(0.1, 0.16), h.entre(0.3, 0.62))]; return c; },
+  poutreContreMur: (h) => { const c = base(h); c.vrais = [auFond(c, [0, c.p.L], h.entre(0.15, 0.28), h.entre(0.12, 0.25))]; return c; },
   petitePiece: (h) => { const c = base(h, true); c.vrais = [auFond(c, [0, c.p.L], h.entre(0.18, 0.4), h.entre(0.18, 0.4))]; return c; },
 };
 /** Un meuble, que RoomPlan déclare sept fois sur dix. */
@@ -161,6 +164,12 @@ const F: Record<string, (h: H) => Cas> = {
   poutreParallele: (h) => { const c = base(h); const [d, b] = [h.entre(0.7, 1.3), h.entre(0.15, 0.3)]; c.p.pleins.push({ x: [0, c.p.L], y: [c.p.H - b, c.p.H], z: [d, d + h.entre(0.15, 0.3)] }); return c; },
   poutreEnTravers: (h) => { const c = base(h); const [x, b] = [h.entre(0.1, c.p.L - 0.5), h.entre(0.15, 0.3)]; c.p.pleins.push({ x: [x, x + h.entre(0.15, 0.3)], y: [c.p.H - b, c.p.H], z: [0, c.p.P] }); return c; },
   fauxPlafondLarge: (h) => { const c = base(h); c.p.pleins.push(auFond(c, [0, c.p.L], h.entre(0.12, 0.3), h.entre(0.95, c.p.P * 0.5))); return c; },
+  /** Le milieu descend, le tour reste haut : une gorge d'éclairage. Et l'inverse, un tour de pièce large. */
+  ilotPlafond: (h) => { const c = base(h); const [m, n, b] = [h.entre(0.25, 0.6), h.entre(0.25, 0.6), h.entre(0.1, 0.18)]; c.p.pleins.push({ x: [m, c.p.L - m], y: [c.p.H - b, c.p.H], z: [n, c.p.P - n] }); return c; },
+  /** La moitié de la pièce plus basse, d'un côté : le bord passe en travers de deux murs. */
+  fauxPlafondMoitie: (h) => { const c = base(h); const b = h.entre(0.12, 0.3); c.p.pleins.push({ x: [0, c.p.L * h.entre(0.35, 0.6)], y: [c.p.H - b, c.p.H], z: [0, c.p.P] }); return c; },
+  /** Le pied du toit est plus haut, la pente plus douce : peu de chose la sépare d'un plafond glissé. */
+  rampantDoux: (h) => { const c = base(h, false, false); c.p.rampant = { y0: h.entre(1.95, 2.3), pente: h.entre(0.2, 0.45) }; return c; },
   rampant: (h) => { const c = base(h, false, false); c.p.rampant = { y0: h.entre(1.7, 2.15), pente: h.entre(0.45, 1.1) }; return c; },
   bandeau: (h) => {
     const c = base(h);
@@ -195,7 +204,8 @@ const F: Record<string, (h: H) => Cas> = {
 };
 /** Où RoomPlan arrête les murs : sous la chose, au plafond, ou n'importe où pour un seul mur. */
 type Dit = 'dedans' | 'dessous' | 'plafond' | 'ailleurs' | 'renommé';
-type Bave = 'mesurée' | 'faible à tort' | 'inconnue';
+/** « à peu près » : le vrai flou, avec l'erreur d'une mesure (8 centièmes). « passe » : juste sous le seuil, quel que soit le flou. */
+type Bave = 'mesurée' | 'à peu près' | 'passe' | 'inconnue';
 function jouer(nom: string, dit: Dit, condition: string, graine: number, dite: Bave) {
   const h = hasard(graine);
   (globalThis as any).FILM = `${nom} ${condition} ${graine}`;
@@ -222,7 +232,7 @@ function jouer(nom: string, dit: Dit, condition: string, graine: number, dite: B
     const e = nus.map((z) => Math.abs(z - m)).sort((a, b) => a - b);
     process.stdout.write(`mur nu : ${nus.length} points, écart médian ${(1000 * e[e.length >> 1]).toFixed(1)} mm, 90 % ${(1000 * e[Math.floor(e.length * 0.9)]).toFixed(1)} mm\n`);
   }
-  (r.brut as any).dessusDesMurs = dessus(r, dit === 'renommé', dite === 'mesurée' ? mesure : dite === 'inconnue' ? undefined : 0.75);
+  (r.brut as any).dessusDesMurs = dessus(r, dit === 'renommé', dite === 'mesurée' ? mesure : dite === 'inconnue' ? undefined : dite === 'passe' ? 1.05 : (Math.floor(10 * Math.max(0, CONDITIONS_DU_LOGEMENT[condition].flou! + hasard(graine + 5).bruit(0.08))) + 0.5) / 10);
   const lu: any = avecLesHautsDesMurs(avecLesHautsLus(r.brut));
   st().reset();
   useScanStore.setState({ walls: [], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], saves: [], niveauCourant: 0 } as never);
@@ -261,7 +271,7 @@ it('juge', () => {
   const conds = (process.env.COND ?? 'survol').split(';');
   const dits = (process.env.DIT ?? 'dedans,dessous,plafond,ailleurs,renommé').split(',') as Dit[];
   const L: string[] = [];
-  const baves = (process.env.BAVE ?? 'mesurée,faible à tort,inconnue').split(',') as Bave[];
+  const baves = (process.env.BAVE ?? 'mesurée,à peu près,passe').split(',') as Bave[];
   for (const nom of noms) for (const c of conds) {
     const vide = () => ({ t: 0, a: 0, f: 0, v: 0, tr: 0, pz: 0, m: 0, rs: {} as Record<string, number>, ex: [] as string[] });
     const t = new Map(dits.flatMap((d) => baves.map((b) => [`${d} | bave ${b}`, vide()] as const)));

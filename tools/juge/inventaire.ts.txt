@@ -100,6 +100,7 @@ export const CONDITIONS_DU_LOGEMENT: Record<string, Partial<Reglages> & { images
   'comme un vrai': { flou: 1, bruitLent: 0.012, grain: 0.004, moyens: 0.3 },
   'comme un vrai, flou fort': { flou: 2, bruitLent: 0.012, grain: 0.004, moyens: 0.3 },
   'flou fort': { flou: 2 },
+  'comme un vrai 1,2': { flou: 1.2, bruitLent: 0.012, grain: 0.004, moyens: 0.3 },
 };
 /** Trois fois moins d'images, nettes : de quoi tenir dans la suite de tests. */
 const SURVOL = { images: 8 };
