@@ -274,7 +274,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, meublesDuDernierRetour, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
 import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, reprendreLePlanDAvant } from '../native/useRoomScan';
-import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
+import { DiagnosticSheet, TOUT_POSER, type Constat } from '../components/DiagnosticSheet';
 import { EnAttente, H_CONSIGNE } from '../components/PendingPill';
 import {
   CEILINGS,
@@ -921,6 +921,12 @@ export function ResultScreen() {
     appareils : leurs mots, rangés par appareil, s'en vont avec eux.
   */
   const [venuesDePoser, setVenuesDePoser] = useState<{ mots: Map<string, string>; rapport: string[] } | null>(null);
+  /** Le plan tel que la pose l'a laissé : tant que rien n'y bouge, la refaire ne poserait rien. */
+  const poseAuBout = useRef<unknown[]>([]);
+  const ceQuiDecideDeLaPose = () => {
+    const s = useScanStore.getState();
+    return [s.fixtures, s.ceiling, s.objects, s.walls, s.openings];
+  };
   /** Photo de repérage ouverte en grand. */
   const [photoVue, setPhotoVue] = useState<string | null>(null);
   /**
@@ -5908,6 +5914,16 @@ export function ResultScreen() {
         ),
     );
     if (pose.conforme && suite.poses.length === 0) {
+      poseAuBout.current = ceQuiDecideDeLaPose();
+      // Ce qui reste n'a pas de place : « Tout est aux normes » démentait le bouclier, qui le compte encore.
+      if (manques > 0) {
+        alerte(
+          'Aucune place libre',
+          `Il reste ${pluriel(manques, 'point', 'points')} à compléter. Les murs sont pris, ou trop près de la douche. ` +
+            'Déplacez un meuble, ou posez l’appareil à la main où vous avez la place.',
+        );
+        return;
+      }
       alerte(
         'Tout est aux normes',
         [
@@ -5933,6 +5949,7 @@ export function ResultScreen() {
     };
     const total = lesFixtures.length + leCeiling.length;
     poser();
+    poseAuBout.current = ceQuiDecideDeLaPose();
     /*
       ON LE FAIT, ON LE DIT, ÇA S'ANNULE : une fenêtre arrêtait tout pour montrer
       ce que le plan montre déjà. Ce qui reste à la main se compte dans la même
@@ -5942,8 +5959,10 @@ export function ResultScreen() {
       suite.manques.length +
       pose.rapport.flatMap((l) => l.split(', ')).filter((x) => /sans place|à placer sur place|à poser à l’extérieur/.test(x)).length;
     // Rien de posé, mais des lampes reliées ou une commande devenue va-et-vient.
-    const fait = total === 0 ? 'Lampes reliées à leur interrupteur' : `${pluriel(total, 'appareil posé', 'appareils posés')}`;
-    direRetire(`${fait}. ${restes > 0 ? `${restes} à poser à la main.` : 'Tout se déplace.'}`, 'elec');
+    const fait = total === 0 ? 'Lampes reliées à leur interrupteur.' : `${pluriel(total, 'appareil posé', 'appareils posés')}.`;
+    // « Tout se déplace » se lisait comme un mouvement en cours (vote 63).
+    const consigne = restes > 0 ? ` ${restes} à poser à la main.` : total === 0 ? '' : total === 1 ? ' Déplacez-le si besoin.' : ' Déplacez-les si besoin.';
+    direRetire(fait + consigne, 'elec');
   };
 
   /**
@@ -6258,7 +6277,7 @@ export function ResultScreen() {
                           qu'il n'a pas compris la demande.
                         */
                         section: 'Électricité',
-                        label: 'Normes auto',
+                        label: TOUT_POSER,
                         // Le bouclier de la pastille de contrôle — relevé du
                         // patron : c'est le même sujet, c'est le même dessin.
                         icon: 'normes' as const,
@@ -9793,6 +9812,15 @@ export function ResultScreen() {
         plusieursNiveaux={niveaux.length > 1}
         onGoToIssue={goToIssue}
         onFix={corriger}
+        onToutPoser={
+          modeElec && ceQuiDecideDeLaPose().some((x, k) => x !== poseAuBout.current[k])
+            ? () => {
+                setChecking(false);
+                // La feuille s'en va d'abord : iOS n'ouvre ni alerte ni message par-dessus.
+                ouvrirApres(poserNormes);
+              }
+            : undefined
+        }
       />
 
       {/* ---------- Nom de la pièce : liste plutôt que clavier ---------- */}

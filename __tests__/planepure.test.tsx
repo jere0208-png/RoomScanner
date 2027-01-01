@@ -300,7 +300,7 @@ describe('3. le menu du plan, regroupé', () => {
     presser(t, 'Options du plan');
     const vu = menu(t);
     const tableau = vu.indexOf('Relever le tableau existant');
-    const normes = vu.indexOf('Normes auto');
+    const normes = vu.indexOf('Tout poser automatiquement');
     const ajouter = vu.indexOf('Ajouter un niveau');
     expect(tableau).toBeGreaterThanOrEqual(0);
     expect(normes).toBeGreaterThan(tableau);

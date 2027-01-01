@@ -11,6 +11,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
+import { ControlePastille } from '../src/components/ControlePastille';
+import { DiagnosticSheet } from '../src/components/DiagnosticSheet';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { ActionSheet, type ActionData } from '../src/components/Sheet';
 import { COMMANDES_MURALES } from '../src/geometry/electrical';
@@ -87,7 +89,7 @@ it('un recoin noir touché devient un placard, et « Annuler » le rend', () => 
 const normesAuto = () => {
   act(() => t!.root.findAll((n) => n.props.accessibilityLabel === 'Options du plan' && n.props.onPress)[0].props.onPress());
   const menu = t!.root.findByType(ActionSheet).props.data as ActionData;
-  act(() => menu.actions.find((a) => a.label === 'Normes auto')!.onPress!());
+  act(() => menu.actions.find((a) => a.label === 'Tout poser automatiquement')!.onPress!());
 };
 const exemple = () =>
   act(() => {
@@ -104,9 +106,49 @@ it('« Normes auto » pose, le dit en une ligne, et tout s’annule d’un coup'
   const poses = st().fixtures.length + st().ceiling.length;
   expect(poses).toBeGreaterThan(10);
   expect(useAlerte.getState().courante).toBeNull();
-  expect(message()!.texte).toBe(`${poses} appareils posés. Tout se déplace.`);
+  expect(message()!.texte).toBe(`${poses} appareils posés. Déplacez-les si besoin.`);
   annuler();
   expect([st().fixtures.length, st().ceiling.length]).toEqual([0, 0]);
+});
+
+/*
+  VOTE 60 — huit réglages un par un, et le geste qui fait tout dans « … ». Il
+  est en tête de la feuille du bouclier, tant qu'il reste quelque chose à poser.
+*/
+describe('« Tout poser automatiquement », en tête du bouclier', () => {
+  const feuille = () => t!.root.findByType(DiagnosticSheet);
+  const bouton = () => feuille().findAll((n) => n.props?.accessibilityLabel === 'Tout poser automatiquement' && typeof n.props.onPress === 'function' && n.props.accessibilityRole === 'button')[0];
+  const ouvrirLeBouclier = () => act(() => t!.root.findByType(ControlePastille).props.onPress());
+
+  it('garde l’existant, ferme la feuille, le dit, et un seul « Annuler » reprend tout', () => {
+    exemple();
+    act(() => useScanStore.setState({ fixtures: st().fixtures.slice(0, 4), ceiling: [] }));
+    const avant = st().fixtures.map((f) => f.id);
+    monter();
+    ouvrirLeBouclier();
+    act(() => bouton().props.onPress());
+    act(() => jest.advanceTimersByTime(600));
+    expect(feuille().props.visible).toBe(false);
+    expect(st().fixtures.length).toBeGreaterThan(avant.length + 5);
+    expect(st().fixtures.map((f) => f.id)).toEqual(expect.arrayContaining(avant));
+    expect(message()!.texte).toMatch(/^\d+ appareils posés\. /);
+    // Tout est posé : plus de bouton, et rien qui promette ce qu'il ne fera pas.
+    ouvrirLeBouclier();
+    expect(bouton()).toBeUndefined();
+    annuler();
+    expect(st().fixtures.map((f) => f.id)).toEqual(avant);
+  });
+
+  it('rien ne manque, ou hors du mode Électricité : pas de bouton', () => {
+    exemple();
+    monter();
+    normesAuto();
+    if (t!.root.findAllByType(ControlePastille).length) ouvrirLeBouclier();
+    expect(bouton()).toBeUndefined();
+    act(() => useUsage.setState({ modeElec: false }));
+    act(() => useScanStore.setState({ fixtures: [] }));
+    expect(bouton()).toBeUndefined();
+  });
 });
 
 it('les lampes qui attendaient se relient à l’interrupteur posé, et « Annuler » défait les deux', () => {
@@ -121,7 +163,7 @@ it('les lampes qui attendaient se relient à l’interrupteur posé, et « Annul
   normesAuto();
   expect(st().ceiling.some((c) => (c.commands ?? []).length > 0)).toBe(true);
   expect(useAlerte.getState().courante).toBeNull();
-  expect(message()!.texte).toMatch(/^\d+ appareils? posés?\. Tout se déplace\.$/);
+  expect(message()!.texte).toMatch(/^\d+ appareils? posés?\. Déplacez-les? si besoin\.$/);
   annuler();
   expect(st().fixtures.map((f) => f.id)).toEqual(avant);
   expect(st().ceiling.every((c) => (c.commands ?? []).length === 0)).toBe(true);

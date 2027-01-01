@@ -101,7 +101,7 @@ it('« Tout est aux normes » le dit aussi', () => {
   const normesAuto = () => {
     act(() => t.root.findAll((n) => n.props.accessibilityLabel === 'Options du plan' && n.props.onPress)[0].props.onPress());
     const menu = t.root.findByType(ActionSheet).props.data as ActionData;
-    act(() => menu.actions.find((a) => a.label === 'Normes auto')!.onPress!());
+    act(() => menu.actions.find((a) => a.label === 'Tout poser automatiquement')!.onPress!());
   };
   // La première passe complète le plan, sans fenêtre ; la seconde n’a plus rien à poser.
   normesAuto();
