@@ -74,10 +74,10 @@ func lesPhotosDeMur() {
   }
   let hasard = (0..<40).filter { file(Double($0) * 0.5 + 0.13) <= VueDuMur.FILE_NET }.count
   verifier("photo : prise quand la main s'arrête, trois fois plus souvent nette qu'au hasard", nettes >= hasard * 3 && nettes * 2 > essais, "\(nettes) contre \(hasard) sur \(essais)")
-  var h = GuetDuCalme()
-  var n = 1
-  while !h.prendre(14), n < 100 { n += 1 }
-  verifier("photo : la main ne s'arrête jamais, on prend avant le battement suivant", n > 1 && Double(n) * GuetDuCalme.PAS < 0.5, "\(n)")
+  var jamais = GuetDuCalme()
+  var fois = 1
+  while !jamais.prendre(14), fois < 100 { fois += 1 }
+  verifier("photo : la main ne s'arrête jamais, on prend avant le battement suivant", fois > 1 && Double(fois) * GuetDuCalme.PAS < 0.5, "\(fois)")
   verifier("photo : la même image ne mesure rien", VueDuMur.file(entier, entier, ecart: 0, pose: 0.016, vu: .entier) == nil)
   verifier("photo : filée, elle vaut moins ; non mesurée, on ne la punit pas",
            VueDuMur.nettete(12) == 0.25 && VueDuMur.nettete(nil) == 1 && VueDuMur.nettete(2) == 1)
