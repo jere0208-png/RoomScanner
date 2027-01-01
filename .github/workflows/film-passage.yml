@@ -73,22 +73,6 @@ jobs:
           echo "APP_PATH=$APP" >> "$GITHUB_ENV"
           echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" >> "$GITHUB_ENV"
 
-      - name: Compiler aussi la version d'avant
-        run: |
-          git fetch -q --depth 1 origin 8647ecd1875d1af6a221b2e51b68a04a9927115a
-          git worktree add -q "$RUNNER_TEMP/avant" FETCH_HEAD
-          cd "$RUNNER_TEMP/avant"
-          npm ci
-          python3 tools/film-passage/atelier.py
-          bundle install
-          cd ios && bundle exec pod install
-          xcodebuild -workspace RoomScanner.xcworkspace -scheme RoomScanner -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > construction.log 2>&1 || { tail -60 construction.log; exit 1; }
-          APP="$PWD/build/Build/Products/Release-iphonesimulator/RoomScanner.app"
-          test -d "$APP"
-          echo "APP_PATH_AVANT=$APP" >> "$GITHUB_ENV"
-
       # Un iPhone de la version d'iOS la plus récente installée : de
       # préférence l'iPhone 17, puis le 16, puis un Pro, puis n'importe lequel.
       - name: Démarrer un simulateur
@@ -141,7 +125,7 @@ jobs:
         env:
           SCENES: ${{ inputs.scenes }}
           LAMPES: 1
-        run: tools/film-passage/filmer.sh film scan3d:exemple scanvisite:exemple scanvisiteretour:exemple scanbloque:exemple scanbloque3d:exemple scan3d:t2+sol scanvisite:t2+sol avant@scan3d:exemple avant@scanvisite:exemple
+        run: tools/film-passage/filmer.sh film scan3d:exemple+sol scanvisite:exemple+sol scan3d:t2+sol scanvisite:t2+sol scanpuisvisite:exemple scanbloquepuis:exemple
 
       - name: Publier sur la branche captures-passage
         if: always()

@@ -17,6 +17,7 @@
   XCUIApplication *_app;
   CGPoint _p2, _p3;
   CGSize _ecran;
+  BOOL _aDroite;
 }
 
 - (XCUIElement *)trouver:(NSString *)motif {
@@ -97,6 +98,7 @@
       NSArray<NSString *> *m = [l[i] componentsSeparatedByString:@" "];
       if (m.count < 5 || ![m[1] isEqual:@"cible"]) continue;
       if (![[[m subarrayWithRange:NSMakeRange(4, m.count - 4)] componentsJoinedByString:@" "] hasPrefix:bouton]) continue;
+      if (_aDroite && m[2].doubleValue < 200) continue;
       dire([@"appui " stringByAppendingString:bouton]);
       toucher(CGPointMake(m[2].doubleValue, m[3].doubleValue));
       return;
@@ -137,7 +139,8 @@
   NSUInteger i = [self finirUnScan:lecture];
   attendre(0.5);
   [self toucherLe:bouton apres:i];
-  attendre(16);
+  [self attendreLigne:[bouton isEqual:@"3D"] ? @"fini 1.0" : @"vu voile=leve" apres:i];
+  attendre(4);
 }
 
 - (void)testScanzoom {
@@ -191,6 +194,24 @@
 }
 
 /** « Visiter », filmé : ce qu'on voit pendant que la visite se prépare. */
+/** « 3D », rien ne bouge, et l'on touche « Visiter » : ce que font les lecteurs. */
+- (void)testScanpuisvisite { [self puisVisiter:@"vu voile=leve"]; }
+- (void)testScanbloquepuis { [self puisVisiter:nil]; }
+- (void)puisVisiter:(NSString *)fin {
+  NSUInteger i = [self finirUnScan:1];
+  attendre(0.5);
+  [self toucherLe:@"3D" apres:i];
+  i = [self attendreLigne:@"vu passage=\"attente\"" apres:i];
+  attendre(1);
+  [self toucherLe:@"Visiter" apres:i];
+  i = [self attendreLigne:@"vu explorant=true" apres:i];
+  if (fin) [self attendreLigne:fin apres:i]; else attendre(23);
+  attendre(2);
+  _aDroite = YES;
+  [self toucherLe:@"Retour" apres:i];
+  attendre(8);
+}
+
 - (void)testScanbloque { [self bloquer:@"Visiter" puis:@"Retour au plan"]; }
 - (void)testScanbloque3d { [self bloquer:@"3D" puis:@"Revenir au plan"]; }
 /** La maquette ne vient jamais : l'attente, sa phrase après vingt secondes, et la sortie. */
