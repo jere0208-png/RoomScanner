@@ -862,6 +862,7 @@ export function PoserAuMur({
               <Presse
                 style={s.separer}
                 accessibilityRole="button"
+                accessibilityLabel={cadres ? 'Séparer les cadres' : 'Choisir chaque cadre'}
                 onPress={() => {
                   if (estVerrouille(objet)) return dire('Cet objet est verrouillé.');
                   haptic('leger');

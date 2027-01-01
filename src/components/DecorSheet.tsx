@@ -518,14 +518,20 @@ export function DecorSheet({
   /** Ce doigt-là a montré l'avant : en se levant, il ne choisit pas de mur. */
   const aMontreAvant = useRef(false);
   const boutonTenu = useRef(false);
-  const lacherLAvant = useCallback(() => {
+  const oublierLeDoigt = useCallback(() => {
     if (doigt.current) clearTimeout(doigt.current.minuterie);
     doigt.current = null;
-    repos.current = Date.now();
     setMontreAvant(false);
   }, []);
-  useEffect(() => lacherLAvant, [lacherLAvant]);
-  useEffect(() => lacherLAvant(), [visible, piece?.id, lacherLAvant]);
+  const lacherLAvant = () => {
+    oublierLeDoigt();
+    repos.current = Date.now();
+  };
+  // La feuille s'ouvre ou change de pièce : plus de doigt, et la pièce tourne aussitôt.
+  useEffect(() => {
+    if (repos.current === Infinity) repos.current = 0;
+    return oublierLeDoigt;
+  }, [visible, piece?.id, oublierLeDoigt]);
   const montrerLAvant = () => {
     aMontreAvant.current = true;
     // La pièce ne repart pas sous le doigt.
