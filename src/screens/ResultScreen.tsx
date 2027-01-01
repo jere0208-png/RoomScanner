@@ -232,6 +232,7 @@ import { circuitsDuLogement } from '../geometry/tableauFini';
 import { buildMaterialPdf, materialFilename, toBase64 } from '../export/pdf';
 import { buildMetreCsv, metreFilename, type RoomMetre } from '../export/csv';
 import { piecesAPlacer } from '../geometry/accroche';
+import { rectangleDe } from '../geometry/retailler';
 import { mentionProvisoire } from '../ui/pieceACote';
 import { buildDxf, dxfFilename } from '../export/dxf';
 import {
@@ -4803,13 +4804,7 @@ export function ResultScreen() {
    * dessins : on n'en choisit pas un à la place de l'électricien, et le
    * geste ne s'offre simplement pas.
    */
-  const estRectangle = (
-    murs: { a: { x: number; z: number }; b: { x: number; z: number } }[],
-  ) =>
-    murs.length === 4 &&
-    murs.every(
-      (w) => Math.abs(w.a.x - w.b.x) < 1e-3 || Math.abs(w.a.z - w.b.z) < 1e-3,
-    );
+  const estRectangle = (murs: WallSeg[]) => rectangleDe(murs) !== null;
 
   /**
    * REPOSER LA PIÈCE À SES COTES, en deux saisies.
@@ -4829,6 +4824,8 @@ export function ResultScreen() {
     // Une pièce dessinée se cote à l'intérieur, de mur à mur — et toute
     // pièce dont le plan connaît le nu : c'est lui que la feuille propose.
     const auNu = !!targetPart && (estDessine(targetPart.walls) || !!targetPart.surface?.nu);
+    const siens = new Set(targetRoom.wallIds ?? []);
+    const accolee = rooms.some((r) => r.id !== roomId && r.wallIds?.some((id) => siens.has(id)));
     /*
       LA COTE SE LIT ET SE VÉRIFIE — revues « Inès » et « Hugo » : « 410 »
       tapé ici faisait un mur de 410 m (une pièce de 311 m²), « 320 × 310 »
@@ -4847,9 +4844,12 @@ export function ResultScreen() {
     const enZ = etendue('z') || targetExtent.depth;
     setPrompt({
       title: auNu ? 'Largeur intérieure (gauche-droite)' : 'Largeur de la pièce (gauche-droite)',
-      subtitle: auNu
-        ? 'De mur à mur. Le coin haut-gauche reste.'
-        : 'Le coin haut-gauche ne bouge pas.',
+      // Accolée, elle s'appuie sur ses voisines, pas toujours sur ce coin-là.
+      subtitle: accolee
+        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines ne changent pas.`
+        : auNu
+          ? 'De mur à mur. Le coin haut-gauche reste.'
+          : 'Le coin haut-gauche ne bouge pas.',
       value: enX.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,

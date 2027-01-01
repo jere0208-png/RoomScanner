@@ -39,6 +39,18 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - **En attente de relance** : exports (voir « Exports, où reprendre »), accessibilité (`tour8/acces`), réalisme, plan 2D (`essai/plan-net-captures` à lire).
 - Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
 
+### Cotes et pièces voisines, où reprendre (`tour8/accroche-juste`, 01/01/2027)
+- **Fait** : une cote tapée est tenue, les pièces voisines gardent les leurs (`src/geometry/retailler.ts`, épreuves `piecealacotevoulue`). Toute règle du magasin se vérifie sur la suite COMPLÈTE : une liste de voisins choisie par nom de fichier a laissé passer `refairelescan`.
+- **Reste, du plus au moins grave** :
+  1. `addRoomBox` ne regarde la place libre qu'à mi-profondeur : une grande pièce accolée peut en recouvrir une autre (environ un appartement tiré au hasard sur dix).
+  2. Pièce tracée au doigt (l'autre `dejaLa` de `scanStore.ts`) : reprend encore un mur à 12 cm près, comme `addRoomRect` avant correction. Lu dans le code, pas essayé.
+  3. À un coin qui mêle murs relevés et murs dessinés, la cote affichée peut rester fausse de 6 à 7 cm (3 cas sur 2 155).
+  4. Appartement entièrement relevé : corriger une pièce pousse ses voisines au lieu de les rogner. Voulu, à regarder sur un vrai plan.
+  5. `contourAuNu` corrigé : la surface affichée de rares plans enregistrés peut bouger un peu ; leurs murs ne bougent pas.
+  6. Après agrandissement d'une pièce, la cote totale de gauche peut toucher le bord de l'écran (cadrage figé, déjà là avant).
+  7. Plan provisoire : ni le DXF ni la page de garde du PDF ne le disent ; sur la feuille, les cotes de deux pièces voisines peuvent se chevaucher. « Refaire cette pièce » reste au singulier pour plusieurs pièces.
+  8. Rien de tout cela n'a tourné sur un vrai iPhone.
+
 ### Exports, où reprendre (`tour8/exports-3`, 31/12/2026)
 - **Fait et vu en image** : page de garde ; unifilaire sur plusieurs feuilles ; gaines par niveau ; métré et menuiseries réunis si le logement est petit ; légende commune des élévations par deux ; grand plan en ensemble et zones (1:50 ou 1:75), gaines et tirage compris ; DXF en pièce étroite ; titre et m² sur l'image 3D. Épreuve : `exportsrestes`.
 - **Images regardées en grand** : l'exemple et le même « chargé » (la proposition d'éclairage la plus fournie de chaque pièce, volets, nord, note, mesure), en dossier d'électricien : plan, métré, unifilaire, gaines, toutes les élévations, liste du matériel, DXF, images. PDF clair du plan chargé et de la maison à étage aussi. Pas encore : dossier d'électricien de la maison, trente pièces après la dernière réunion.

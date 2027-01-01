@@ -241,6 +241,7 @@ import type { MeublesDuRetour } from './libelleDuGeste';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
+import { rectangleDe, retaillerUnBord, type Axe } from '../geometry/retailler';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon } from '../geometry/gardecorps';
@@ -2188,6 +2189,138 @@ function surLeSien<T extends { wallId: string }>(
     const [v, w] = [vieux.get(x.wallId), neufs.get(x.wallId)];
     return v && w && v !== w ? faire([v], [w], [x])[0] : x;
   });
+}
+
+/** Ce qu'un bord poussé déplace. */
+type Pose = Pick<
+  ScanState,
+  'walls' | 'rooms' | 'openings' | 'fixtures' | 'photos' | 'notes' | 'mesures' | 'objects' | 'ceiling'
+>;
+
+/**
+ * UN BORD DE PIÈCE POUSSÉ, ET TOUT CE QUI VA AVEC (voir `geometry/retailler`).
+ * Les voisines poussées emportent leurs portes, leurs prises, leurs meubles,
+ * leur plafond, leurs notes : comme au doigt (`moveRoom`).
+ */
+function pousserUnBord(e: Pose, roomId: string, k: Axe, bord: 1 | -1, delta: number): Pose | null {
+  const pas = retaillerUnBord(e.walls, e.rooms, roomId, k, bord, delta);
+  if (!pas) return null;
+  const { poussees, partis, copies, deplaces, etires, coupes, enDeux, de } = pas;
+  const glisse = (q: Pt): Pt => ({ x: q.x + de.x, z: q.z + de.z });
+
+  // Ce qui était de part et d'autre d'un coin parti ne fait plus qu'un mur.
+  const bougeaient = new Set(e.rooms.filter((r) => r.id === roomId || poussees.has(r.id)).flatMap((r) => r.wallIds ?? []));
+  const anciens = new Map(e.walls.map((w) => [w.id, w]));
+  const coins = [...e.walls.filter((w) => bougeaient.has(w.id)), ...coupes.filter((w) => anciens.get(w.id) !== w)];
+  const net = tenues(e.walls, recollerApresRetrait(pas.walls, pas.rooms, coins));
+  const enDessous = new Map(coupes.map((w) => [w.id, w]));
+
+  // La prise d'une face suit sa pièce, sur la copie qu'elle emporte.
+  const aQui = e.fixtures.length > 0 ? pieceDesAppareils(e) : new Map<string, string>();
+  const surSaCopie = <T extends { id: string; wallId: string }>(x: T): T => {
+    const c = copies.get(x.wallId);
+    return c?.pour.has(aQui.get(x.id) ?? '') ? { ...x, wallId: c.id } : x;
+  };
+  const suivre = <T extends { id: string; wallId: string }>(
+    items: T[],
+    faire: (vieux: WallSeg[], neufs: WallSeg[], items: T[]) => T[],
+    surPlace: (vieux: WallSeg[], neufs: WallSeg[], items: T[]) => T[],
+  ): T[] => {
+    if (items.length === 0) return items;
+    const poses = surPlace(deplaces, etires, items.map(surSaCopie));
+    const tailles = poses.map((x) =>
+      enDeux.has(x.wallId) || !enDessous.has(x.wallId)
+        ? surLesMorceaux(etires, coupes, [x], faire)[0]
+        : surPlace(etires, coupes, [x])[0],
+    );
+    return surLesMorceaux(coupes, net.walls, tailles, faire);
+  };
+  /*
+    ELLE RESTE DANS SA PIÈCE : la prise du bout de mur qu'on a rogné revient sur
+    le mur le plus proche de la même pièce. Laissée sur sa cloison, au-delà du
+    nouveau coin, elle n'était plus chez personne.
+  */
+  const parId = new Map(net.walls.map((w) => [w.id, w]));
+  const desSiens = new Map(net.rooms.map((r) => [r.id, r.wallIds ?? []]));
+  const chezElle = (f: Fixture, apres: string | undefined): Fixture => {
+    if (aQui.get(f.id) !== roomId || apres === roomId) return f;
+    const siens = (desSiens.get(roomId) ?? []).flatMap((id) => parId.get(id) ?? []);
+    const [la] = siens.length > 0 ? reprojectFixtures(net.walls, siens, [f]) : [f];
+    return la;
+  };
+  const surAncres = (vieux: WallSeg[], neufs: WallSeg[], items: Pose['photos']) => surLeSien(vieux, neufs, items, reprojectAnchors);
+
+  const n = niveauDe(e.rooms.find((r) => r.id === roomId));
+  const contours =
+    poussees.size > 0 && (e.notes.length > 0 || e.mesures.length > 0)
+      ? roomParts(
+          e.walls.filter((w) => niveauDe(w) === n),
+          e.rooms.filter((r) => niveauDe(r) === n),
+        )
+          .filter((p) => poussees.has(p.roomId))
+          .map((p) => p.surface?.pts ?? [])
+          .filter((c) => c.length >= 3)
+      : [];
+  const auSol = (q: Pt) => contours.some((c) => pointInPolygon(q, c));
+  const dedans = (q: Pt) => auSol(q) || contours.some((c) => c.some((p, i) => pointOnSeg(q, p, c[(i + 1) % c.length]).dist < 0.25));
+  const murs = e.walls.filter((w) => w.type === 'wall' && niveauDe(w) === n);
+  const fixtures = suivre(e.fixtures, reprojectFixtures, appareilsQuiSuivent);
+  const logees =
+    fixtures.length > 0 ? pieceDesAppareils({ fixtures, walls: net.walls, rooms: net.rooms }) : new Map<string, string>();
+  /*
+    LA PORTE DU BOUT ROGNÉ GLISSE LE LONG DE SON CÔTÉ, à sa largeur : le côté peut
+    compter plusieurs murs, et le sien avoir disparu. Là où il y en a déjà une, elle s'en va avec son mur.
+  */
+  const aMoi = new Set(e.rooms.find((r) => r.id === roomId)?.wallIds ?? []);
+  const aElleSeule = (w: WallSeg) => aMoi.has(w.id) && !e.rooms.some((r) => r.id !== roomId && r.wallIds?.includes(w.id));
+  const loin = Math.min(...e.walls.filter((w) => aMoi.has(w.id)).flatMap((w) => [w.a[k] * bord, w.b[k] * bord])) * bord;
+  const glissee = (o: WallSeg): WallSeg | null => {
+    const [s, t] = [o.a[k], o.b[k]];
+    const sort = Math.max(s * bord, t * bord) - pas.bord * bord;
+    if (sort < 1e-6) return o;
+    const l = Math.min(Math.abs(t - s), Math.abs(pas.bord - loin) * 0.9);
+    const fin = Math.max(pas.bord * bord - Math.min(0.05, Math.abs(pas.bord - loin) * 0.05), loin * bord + l);
+    const [pres, bout] = [(fin - l) * bord, fin * bord];
+    const neuve = s * bord < t * bord ? { ...o, a: { ...o.a, [k]: pres }, b: { ...o.b, [k]: bout } } : { ...o, a: { ...o.a, [k]: bout }, b: { ...o.b, [k]: pres } };
+    const prise = e.openings.some((v) => {
+      if (v.id === o.id || niveauDe(v) !== n || horsDuMur(v, [neuve]) > segLength(v) + segLength(neuve)) return false;
+      const [p, q] = [Math.min(v.a[k] * bord, v.b[k] * bord), Math.max(v.a[k] * bord, v.b[k] * bord)];
+      const autre = k === 'x' ? 'z' : 'x';
+      return Math.abs(v.a[autre] - o.a[autre]) < 0.15 && Math.abs(v.b[autre] - o.b[autre]) < 0.15 && p < fin && q > fin - l;
+    });
+    return prise ? null : neuve;
+  };
+  return {
+    walls: net.walls,
+    rooms: net.rooms.map((r) => {
+      if (!r.accents) return r;
+      const les = Object.entries(r.accents).map(([id, cle]) => [copies.get(id)?.pour.has(r.id) ? copies.get(id)!.id : id, cle]);
+      return { ...r, accents: Object.fromEntries(les) as Record<string, string> };
+    }),
+    openings: e.openings.flatMap((o) => {
+      const hote = niveauDe(o) === n ? murs.find((w) => perceeDans(o, w, murs)) : undefined;
+      if (!hote) return [o];
+      if (partis.has(hote.id)) return [{ ...o, a: glisse(o.a), b: glisse(o.b) }];
+      return aElleSeule(hote) ? glissee(o) ?? [] : [o];
+    }),
+    fixtures: fixtures.map((f) => chezElle(f, logees.get(f.id))),
+    photos: suivre(e.photos, reprojectAnchors, surAncres),
+    notes: contours.length === 0 ? e.notes : e.notes.map((x) => (niveauDe(x) === n && auSol(x.at) ? { ...x, at: glisse(x.at) } : x)),
+    mesures:
+      contours.length === 0
+        ? e.mesures
+        : e.mesures.map((x) => (niveauDe(x) === n && dedans(x.a) && dedans(x.b) ? { ...x, a: glisse(x.a), b: glisse(x.b) } : x)),
+    objects:
+      poussees.size === 0
+        ? e.objects
+        : e.objects.map((o) =>
+            poussees.has(roomOf(o) ?? '')
+              ? { ...o, transform: o.transform.map((v, i) => (i === 12 ? v + de.x : i === 14 ? v + de.z : v)) }
+              : o,
+          ),
+    ceiling:
+      poussees.size === 0 ? e.ceiling : e.ceiling.map((cl) => (poussees.has(cl.roomId ?? '') ? avecSaTrace(cl, glisse) : cl)),
+  };
 }
 
 /**
@@ -6780,6 +6913,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * qui ne bouge pas (`origine`) et par la cle d'historique — continue
    * pour le doigt, qui envoie cinquante images par seconde, discrete
    * pour le clavier, ou chaque saisie merite son « Annuler ».
+   *
+   * LES VOISINES GARDENT LEURS COTES : celles du bord qui bouge se déplacent
+   * d'un bloc, avec ce qu'elles contiennent (voir `geometry/retailler`).
    */
   const reposerPiece = (
     roomId: string,
@@ -6789,330 +6925,142 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     cle: string,
     auNu = false,
   ) => {
-      const st = get();
-      const murs = mursDeLaPiece(roomId);
-      if (murs.length !== 4) return;
-      // Une cote nulle ou négative n'est pas une intention, c'est une
-      // saisie ratée : on ne la borne pas, on l'ignore.
-      if (!(largeur > 0) || !(profondeur > 0)) return;
-      let L = Math.min(MUR_MAX_M, Math.max(0.6, largeur));
-      let P = Math.min(MUR_MAX_M, Math.max(0.6, profondeur));
-      const xs = murs.flatMap((w) => [w.a.x, w.b.x]);
-      const zs = murs.flatMap((w) => [w.a.z, w.b.z]);
-      const x0 = Math.min(...xs);
-      const z0 = Math.min(...zs);
-      const x1 = Math.max(...xs);
-      const z1 = Math.max(...zs);
-      // Un contour qui n'est pas d'aplomb n'est pas un rectangle : on ne
-      // touche pas à ce qu'on ne sait pas reconstruire.
-      const droit = murs.every(
-        (w) => Math.abs(w.a.x - w.b.x) < 1e-3 || Math.abs(w.a.z - w.b.z) < 1e-3,
-      );
-      if (!droit || x1 - x0 < 1e-3 || z1 - z0 < 1e-3) return;
-      /*
-        DES COTES INTÉRIEURES — décision du patron pour les plans dessinés :
-        on tape ce que donne le mètre, de mur à mur. Le plan dessine les
-        axes : chaque côté recule d'une demi-épaisseur de SON mur.
-      */
-      /*
-        ET LE NU QUE LE PLAN CONNAÎT, QUELLE QUE SOIT LA PIÈCE — enquête des
-        chiffres : la feuille « Cotes » propose l'étendue au nu de toute
-        pièce qui en a un (accolée à un mur relevé, bordée d'un refend
-        relevé des deux faces), mais l'écart ne se reprenait que pour une
-        pièce entièrement dessinée : valider sans rien toucher la
-        rapetissait de 14 à 21 cm. L'écart se lit sur le contour lui-même.
-      */
-      const nuDuPlan = auNu
-        ? roomParts(
-            st.walls.filter((w) => niveauDe(w) === niveauDe(murs[0])),
-            st.rooms.filter((r) => niveauDe(r) === niveauDe(murs[0])),
-          ).find((pp) => pp.roomId === roomId)?.surface?.nu
-        : undefined;
-      if (nuDuPlan && nuDuPlan.length >= 3) {
-        const etendue = (k: 'x' | 'z') => Math.max(...nuDuPlan.map((q) => q[k])) - Math.min(...nuDuPlan.map((q) => q[k]));
-        L = Math.min(MUR_MAX_M, L + Math.max(0, x1 - x0 - etendue('x')));
-        P = Math.min(MUR_MAX_M, P + Math.max(0, z1 - z0 - etendue('z')));
-      } else if (auNu && estDessine(murs)) {
-        const demi = (garde: (w: WallSeg) => boolean) => {
-          const w = murs.find(garde);
-          return (w ? epaisseurDe(w) : WALL_T) / 2;
-        };
-        const enX = (x: number) => (w: WallSeg) => Math.abs(w.a.x - x) < 1e-3 && Math.abs(w.b.x - x) < 1e-3;
-        const enZ = (z: number) => (w: WallSeg) => Math.abs(w.a.z - z) < 1e-3 && Math.abs(w.b.z - z) < 1e-3;
-        L = Math.min(MUR_MAX_M, L + demi(enX(x0)) + demi(enX(x1)));
-        P = Math.min(MUR_MAX_M, P + demi(enZ(z0)) + demi(enZ(z1)));
+    const st = get();
+    const murs = mursDeLaPiece(roomId);
+    // Un contour qui n'est pas un rectangle d'aplomb : on ne touche pas à ce
+    // qu'on ne sait pas reconstruire.
+    const rect = rectangleDe(murs);
+    if (!rect) return;
+    // Une cote nulle ou négative n'est pas une intention, c'est une
+    // saisie ratée : on ne la borne pas, on l'ignore.
+    if (!(largeur > 0) || !(profondeur > 0)) return;
+    let L = Math.min(MUR_MAX_M, Math.max(0.6, largeur));
+    let P = Math.min(MUR_MAX_M, Math.max(0.6, profondeur));
+    const { x0, x1, z0, z1 } = rect;
+    const niveau = niveauDe(murs[0]);
+    /*
+      DES COTES INTÉRIEURES — décision du patron pour les plans dessinés :
+      on tape ce que donne le mètre, de mur à mur. Le plan dessine les
+      axes : chaque côté recule d'une demi-épaisseur de SON mur.
+
+      ET LE NU QUE LE PLAN CONNAÎT, QUELLE QUE SOIT LA PIÈCE — enquête des
+      chiffres : la feuille « Cotes » propose l'étendue au nu de toute
+      pièce qui en a un (accolée à un mur relevé, bordée d'un refend
+      relevé des deux faces), mais l'écart ne se reprenait que pour une
+      pièce entièrement dessinée : valider sans rien toucher la
+      rapetissait de 14 à 21 cm. L'écart se lit sur le contour lui-même.
+    */
+    const auNuDans = (e: Pick<Pose, 'walls' | 'rooms'>): { x: number; z: number } | null => {
+      const nu = roomParts(
+        e.walls.filter((w) => niveauDe(w) === niveau),
+        e.rooms.filter((r) => niveauDe(r) === niveau),
+      ).find((pp) => pp.roomId === roomId)?.surface?.nu;
+      if (!nu || nu.length < 3) return null;
+      const etendue = (k: Axe) => Math.max(...nu.map((q) => q[k])) - Math.min(...nu.map((q) => q[k]));
+      return { x: etendue('x'), z: etendue('z') };
+    };
+    const voulue = { x: L, z: P };
+    const nuDuPlan = auNu ? auNuDans(st) : null;
+    const surX = (x: number) => (w: WallSeg) => Math.abs(w.a.x - x) < 1e-3 && Math.abs(w.b.x - x) < 1e-3;
+    const surZ = (z: number) => (w: WallSeg) => Math.abs(w.a.z - z) < 1e-3 && Math.abs(w.b.z - z) < 1e-3;
+    if (nuDuPlan) {
+      L = Math.min(MUR_MAX_M, L + Math.max(0, x1 - x0 - nuDuPlan.x));
+      P = Math.min(MUR_MAX_M, P + Math.max(0, z1 - z0 - nuDuPlan.z));
+    } else if (auNu && estDessine(murs)) {
+      const demi = (garde: (w: WallSeg) => boolean) => {
+        const w = murs.find(garde);
+        return (w ? epaisseurDe(w) : WALL_T) / 2;
+      };
+      L = Math.min(MUR_MAX_M, L + demi(surX(x0)) + demi(surX(x1)));
+      P = Math.min(MUR_MAX_M, P + demi(surZ(z0)) + demi(surZ(z1)));
+    }
+    /*
+      LE COIN D'APPUI EST DONNE, il n'est plus toujours le haut-gauche.
+
+      Poser des cotes au clavier fait grandir la piece vers la droite
+      et vers le bas — rien ne saute a l'ecran. Mais TIRER un cote au
+      doigt, c'est l'inverse : le bord qu'on tient doit rester sous le
+      doigt, et c'est le bord OPPOSE qui ne bouge pas. Un seul calcul,
+      deux gestes.
+
+      AU CLAVIER, LE CÔTÉ MITOYEN NE BOUGE PAS — revue « Théo » : le coin
+      haut-gauche reste l'appui, sauf quand c'est le bord d'en face qui est
+      partagé et que celui-ci ne l'est pas : on s'appuie alors sur le mitoyen.
+    */
+    const voisines = st.rooms.filter((r) => r.id !== roomId);
+    const bordPartage = (garde: (w: WallSeg) => boolean) =>
+      murs.some((w) => garde(w) && voisines.some((r) => r.wallIds?.includes(w.id)));
+    let ax = x0;
+    let az = z0;
+    // Bord par bord : chacun pousse les siennes. Tout ou rien : une cote sur
+    // deux, ce n'est pas ce qu'on a tapé.
+    const poser = (): Pose | null => {
+      ax = origine?.x ?? (bordPartage(surX(x1)) && !bordPartage(surX(x0)) ? x1 - L : x0);
+      az = origine?.z ?? (bordPartage(surZ(z1)) && !bordPartage(surZ(z0)) ? z1 - P : z0);
+      let e: Pose | null = st;
+      for (const [k, bord, delta] of [
+        ['x', -1, ax - x0],
+        ['x', 1, ax + L - x1],
+        ['z', -1, az - z0],
+        ['z', 1, az + P - z1],
+      ] as const) {
+        if (e && Math.abs(delta) >= 1e-6) e = pousserUnBord(e, roomId, k, bord, delta);
       }
+      return e;
+    };
+    let e = poser();
+    /*
+      LA COTE TAPÉE EST CELLE QU'ON RELIT. Raccourci, un côté peut ne plus
+      longer que le mur relevé, plus épais de son côté que la cloison : la
+      pièce tapée 2,86 s'affichait à 2,79. On reprend l'écart, une fois.
+    */
+    const obtenue = auNu && e && e !== st ? auNuDans(e) : null;
+    if (obtenue && Math.max(Math.abs(obtenue.x - voulue.x), Math.abs(obtenue.z - voulue.z)) > 1e-3) {
+      L = Math.min(MUR_MAX_M, L + voulue.x - obtenue.x);
+      P = Math.min(MUR_MAX_M, P + voulue.z - obtenue.z);
+      e = poser();
+    }
+    if (!e || e === st) return;
 
-      pushHistory(cle);
-      /*
-        LE COIN D'APPUI EST DONNE, il n'est plus toujours le haut-gauche.
-
-        Poser des cotes au clavier fait grandir la piece vers la droite
-        et vers le bas — rien ne saute a l'ecran. Mais TIRER un cote au
-        doigt, c'est l'inverse : le bord qu'on tient doit rester sous le
-        doigt, et c'est le bord OPPOSE qui ne bouge pas. Un seul calcul,
-        deux gestes.
-      */
-      /*
-        AU CLAVIER, LE CÔTÉ MITOYEN NE BOUGE PAS — revue « Théo » : retailler
-        une pièce ne doit jamais retailler sa voisine. Le coin haut-gauche
-        reste l'appui, sauf quand c'est le bord d'en face qui est partagé et
-        que celui-ci ne l'est pas : on s'appuie alors sur le mitoyen.
-      */
-      const voisines = st.rooms.filter((r) => r.id !== roomId);
-      const estPartage = (id: string) => voisines.some((r) => (r.wallIds ?? []).includes(id));
-      const surX = (x: number) => (w: WallSeg) => Math.abs(w.a.x - x) < 1e-3 && Math.abs(w.b.x - x) < 1e-3;
-      const surZ = (z: number) => (w: WallSeg) => Math.abs(w.a.z - z) < 1e-3 && Math.abs(w.b.z - z) < 1e-3;
-      const bordPartage = (garde: (w: WallSeg) => boolean) => murs.some((w) => garde(w) && estPartage(w.id));
-      let ax = origine?.x ?? x0;
-      let az = origine?.z ?? z0;
-      if (!origine) {
-        if (bordPartage(surX(x1)) && !bordPartage(surX(x0))) ax = x1 - L;
-        if (bordPartage(surZ(z1)) && !bordPartage(surZ(z0))) az = z1 - P;
-      }
-      const place = (
-        v: number,
-        min: number,
-        max: number,
-        taille: number,
-        neuf: number,
-      ) => (Math.abs(v - min) < Math.abs(v - max) ? neuf : neuf + taille);
-      const murs2 = murs.map((w) => ({
-        ...w,
-        a: {
-          x: place(w.a.x, x0, x1, L, ax),
-          z: place(w.a.z, z0, z1, P, az),
-        },
-        b: {
-          x: place(w.b.x, x0, x1, L, ax),
-          z: place(w.b.z, z0, z1, P, az),
-        },
-      }));
-      const apres = new Map(
-        murs2.map((w) => [w.id, Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z)]),
-      );
-      const neufs = new Map(murs2.map((w) => [w.id, w]));
-
-      /*
-        UN MUR PARTAGÉ NE SE DÉFORME PAS POUR LA VOISINE — revues « Théo » et
-        « Nicolas » : retailler la chambre accolée glissait les bouts du mur
-        mitoyen ; le séjour prenait un mur en biais et passait de 25,00 à
-        19,97 m².
-
-        Quand un mur que borde une autre pièce change de LONGUEUR sans
-        quitter sa ligne, la voisine le garde tel quel : on le coupe aux
-        nouveaux coins, la pièce retaillée prend la part qui la borde (et un
-        prolongement s'il le faut), et les bouts de la voisine ne bougent
-        pas. Un mur partagé qu'on POUSSE (il quitte sa ligne) emmène la
-        voisine, comme avant : c'est déplacer une cloison.
-      */
-      const fixes: Pt[] = [];
-      const ajouts: WallSeg[] = [];
-      const pourLaPiece = new Map<string, string[]>();
-      const pourLesVoisines = new Map<string, string[]>();
-      const pris = new Set(st.walls.map((w) => w.id));
-      const nomLibre = (base: string) => {
-        let k = 1;
-        while (pris.has(`${base}#${k}`)) k++;
-        const id = `${base}#${k}`;
-        pris.add(id);
-        return id;
-      };
-      for (const w of murs) {
-        if (!estPartage(w.id)) continue;
-        const w2 = neufs.get(w.id)!;
-        const L0 = segLength(w);
-        if (L0 < 1e-6) continue;
-        const u = { x: (w.b.x - w.a.x) / L0, z: (w.b.z - w.a.z) / L0 };
-        const ecart = (q: Pt) => Math.abs((q.x - w.a.x) * u.z - (q.z - w.a.z) * u.x);
-        if (ecart(w2.a) > 1e-6 || ecart(w2.b) > 1e-6) continue;
-        const t = (q: Pt) => (q.x - w.a.x) * u.x + (q.z - w.a.z) * u.z;
-        const s0 = Math.min(t(w2.a), t(w2.b));
-        const s1 = Math.max(t(w2.a), t(w2.b));
-        if (Math.abs(s0) < 1e-6 && Math.abs(s1 - L0) < 1e-6) continue;
-        fixes.push(w.a, w.b);
-        const at = (s: number): Pt => ({ x: w.a.x + u.x * s, z: w.a.z + u.z * s });
-        const coupes = [0, ...[s0, s1].filter((s) => s > 1e-6 && s < L0 - 1e-6), L0].sort((m, q) => m - q);
-        const morceaux = coupes.slice(1).map((fin, i) => ({ de: coupes[i], a: fin }));
-        const ids = morceaux.map((_, i) => (i === 0 ? w.id : nomLibre(w.id)));
-        morceaux.forEach((m, i) => {
-          const seg: WallSeg = { ...w, id: ids[i], a: at(m.de), b: at(m.a) };
-          if (i === 0) neufs.set(w.id, seg);
-          else ajouts.push(seg);
-        });
-        const prolongements: WallSeg[] = [];
-        if (s0 < -1e-6) prolongements.push({ ...w, id: nomLibre(w.id), a: at(s0), b: at(0) });
-        if (s1 > L0 + 1e-6) prolongements.push({ ...w, id: nomLibre(w.id), a: at(L0), b: at(s1) });
-        ajouts.push(...prolongements);
-        pourLaPiece.set(w.id, [
-          ...ids.filter((_, i) => morceaux[i].de >= s0 - 1e-6 && morceaux[i].a <= s1 + 1e-6),
-          ...prolongements.map((x) => x.id),
-        ]);
-        pourLesVoisines.set(w.id, ids);
-      }
-      const fixe = (q: Pt) => fixes.some((f) => Math.hypot(f.x - q.x, f.z - q.z) < 0.02);
-
-      /*
-        CE QUI EST POSÉ SUR UN MUR RACCOURCI REVIENT DEDANS.
-
-        Une prise à 4,50 m sur un mur ramené à 2 m flotterait dans le vide —
-        invisible sur le plan, mais bien comptée par le contrôle des normes.
-        On la recale au plus près du bord, comme le fait déjà la pose.
-      */
-      const recaler = (along: number, wallId: string) => {
-        const ap = apres.get(wallId) ?? 0;
-        if (ap <= 0 || along <= ap) return along;
-        return Math.max(0.05, ap - 0.05);
-      };
-
-      /*
-        LE PLAN RESTE COUSU.
-
-        Une pièce accolée PARTAGE sa cloison — une seule maçonnerie entre
-        deux pièces, c'est la règle de `addRoomBox`. En redimensionnant, ce
-        mur mitoyen partait avec la pièce et la voisine restait sur place :
-        ses murs s'arrêtaient dix-huit centimètres avant, et le plan
-        s'ouvrait par une fente. Sur le dessin, deux pièces qui ne se
-        touchent plus ; dans le métré, un périmètre qui ne ferme pas ; en
-        3D, deux pans qui ne se rejoignent pas.
-
-        LA RÈGLE NE REGARDE NI LES PIÈCES NI LES IDENTIFIANTS, juste les
-        POINTS : ce qui était accroché à un coin qui bouge suit le coin.
-        C'est celle qu'applique déjà le déplacement d'un point de mur, et
-        elle vaut ici pour les quatre coins à la fois. Ce qui ne touchait
-        rien ne bouge pas : on recolle, on ne rassemble pas.
-      */
-      const SOUDE = 0.02;
-      /** Le point d'arrivée d'un coin déplacé, s'il en est un. */
-      const suivre = (p: Pt): Pt | null => {
-        // Les bouts que garde la voisine ne suivent personne (voir plus haut).
-        if (fixe(p)) return null;
-        for (const w of murs) {
-          for (const bout of [w.a, w.b] as const) {
-            if (Math.hypot(bout.x - p.x, bout.z - p.z) > SOUDE) continue;
-            const n = neufs.get(w.id)!;
-            const cible = bout === w.a ? n.a : n.b;
-            return { x: cible.x, z: cible.z };
-          }
-        }
-        return null;
-      };
-      const recousu = (w: WallSeg): WallSeg => {
-        if (neufs.has(w.id)) return neufs.get(w.id)!;
-        // À SON ÉTAGE : recalé, celui du dessus a ses coins aux mêmes endroits,
-        // et retailler le séjour tordait la chambre au-dessus de lui.
-        if (niveauDe(w) !== niveauDe(murs[0])) return w;
-        const a = suivre(w.a);
-        const b = suivre(w.b);
-        return a || b ? { ...w, a: a ?? w.a, b: b ?? w.b } : w;
-      };
-      const mursApres = [...st.walls.map(recousu), ...ajouts];
-
-      /*
-        LES MENUISERIES SUIVENT LEUR MUR — relevé du patron : « au
-        déplacement d'un mur, les ouvrants ne suivent pas ». Pousser un mur,
-        tirer un coin, poser un angle : ces trois gestes emportaient déjà
-        les percements. Le redimensionnement recalait l'appareillage… et
-        oubliait les menuiseries, en coordonnées absolues : la fenêtre
-        restait dans le vide.
-
-        C'est la règle du coin tiré (`reporterOuverture`) : la cote se garde
-        depuis le bout qui a le moins bougé, la largeur ne change pas — une
-        porte de 83 ne devient pas une porte de 104 parce que le mur
-        s'allonge — et ce qui déborde d'un mur raccourci revient dedans.
-        Les murs RECOUSUS comptent aussi : la cloison mitoyenne d'une pièce
-        voisine bouge avec ses percements.
-      */
-      const bouges: { avant: WallSeg; apres: WallSeg }[] = [];
-      for (let i = 0; i < st.walls.length; i++) {
-        // Un mur mitoyen coupé n'a pas bougé : ses percements restent où ils sont.
-        if (st.walls[i] !== mursApres[i] && !pourLesVoisines.has(st.walls[i].id)) {
-          bouges.push({ avant: st.walls[i], apres: mursApres[i] });
-        }
-      }
-      const emporter = (o: WallSeg): WallSeg => {
-        const sur = bouges.find((m) => perceeDans(o, m.avant, st.walls));
-        if (!sur) return o;
-        // Le bout FIXE est celui qui a le moins bougé : c'est lui qui
-        // garde la cote — la logique du chantier, mètre posé au coin.
-        const da = Math.hypot(
-          sur.apres.a.x - sur.avant.a.x,
-          sur.apres.a.z - sur.avant.a.z,
-        );
-        const db = Math.hypot(
-          sur.apres.b.x - sur.avant.b.x,
-          sur.apres.b.z - sur.avant.b.z,
-        );
-        return reporterOuverture(o, sur.avant, sur.apres, da <= db ? 'a' : 'b');
-      };
-
-      /*
-        LE PLAFOND GARDE SON CENTRAGE — relevé du patron : « il faut qu'ils
-        gardent une cohérence de centrage si c'était voulu ». Le centre
-        reste le centre, le quart reste le quart : la position RELATIVE dans
-        la boîte de la pièce est ce qu'on a voulu en posant le semis.
-      */
-      const bAvant = [
-        { x: x0, z: z0 },
-        { x: x1, z: z0 },
-        { x: x1, z: z1 },
-        { x: x0, z: z1 },
-      ];
-      const xs2 = murs2.flatMap((w) => [w.a.x, w.b.x]);
-      const zs2 = murs2.flatMap((w) => [w.a.z, w.b.z]);
-      const bApres = [
-        { x: Math.min(...xs2), z: Math.min(...zs2) },
-        { x: Math.max(...xs2), z: Math.min(...zs2) },
-        { x: Math.max(...xs2), z: Math.max(...zs2) },
-        { x: Math.min(...xs2), z: Math.max(...zs2) },
-      ];
-
-      // L'appareillage d'un mur mitoyen coupé passe sur son morceau, par sa position.
-      const coupes = new Set(pourLesVoisines.keys());
-      const reportes = new Map(
-        reprojectFixtures(st.walls, mursApres, st.fixtures.filter((f) => coupes.has(f.wallId))).map((f) => [f.id, f]),
-      );
-      set({
-        walls: mursApres,
-        rooms:
-          pourLesVoisines.size === 0
-            ? st.rooms
-            : st.rooms.map((r) =>
-                !r.wallIds
-                  ? r
-                  : {
-                      ...r,
-                      wallIds: r.wallIds.flatMap((id) =>
-                        (r.id === roomId ? pourLaPiece.get(id) : pourLesVoisines.get(id)) ?? [id],
-                      ),
-                    },
-              ),
-        openings: st.openings.map(emporter),
-        ceiling: st.ceiling.map((cl) =>
-          cl.roomId === roomId
-            ? avecSaTrace(cl, (p) => recadrerAuCadre(p, bAvant, bApres))
-            : cl,
-        ),
-        fixtures: st.fixtures.map((f) =>
-          coupes.has(f.wallId)
-            ? reportes.get(f.id) ?? f
-            : neufs.has(f.wallId)
-              ? { ...f, along: recaler(f.along, f.wallId) }
-              : f,
-        ),
-        // Le meuble posé dehors que la pièce englobe devient le sien. Pas sous
-        // le doigt : un bord tiré puis ramené l'aurait pris au passage.
-        ...(!origine && {
-          objects: st.objects.map((o) =>
-            !st.rooms.some((r) => r.id === o.roomId) &&
-            niveauDe(murs[0]) === NIVEAU_RDC &&
+    pushHistory(cle);
+    /*
+      LE PLAFOND GARDE SON CENTRAGE — relevé du patron : « il faut qu'ils
+      gardent une cohérence de centrage si c'était voulu ». Le centre
+      reste le centre, le quart reste le quart : la position RELATIVE dans
+      la boîte de la pièce est ce qu'on a voulu en posant le semis.
+    */
+    const boite = (ox: number, oz: number, l: number, p: number): Pt[] => [
+      { x: ox, z: oz },
+      { x: ox + l, z: oz },
+      { x: ox + l, z: oz + p },
+      { x: ox, z: oz + p },
+    ];
+    const bAvant = boite(x0, z0, x1 - x0, z1 - z0);
+    const bApres = boite(ax, az, L, P);
+    set({
+      walls: e.walls,
+      rooms: e.rooms,
+      openings: e.openings,
+      fixtures: e.fixtures,
+      photos: e.photos,
+      notes: e.notes,
+      mesures: e.mesures,
+      ceiling: e.ceiling.map((cl) =>
+        cl.roomId === roomId ? avecSaTrace(cl, (p) => recadrerAuCadre(p, bAvant, bApres)) : cl,
+      ),
+      // Le meuble posé dehors que la pièce englobe devient le sien. Pas sous
+      // le doigt : un bord tiré puis ramené l'aurait pris au passage.
+      objects: origine
+        ? e.objects
+        : e.objects.map((o) =>
+            !e.rooms.some((r) => r.id === o.roomId) &&
+            niveau === NIVEAU_RDC &&
             pointInPolygon({ x: o.transform[12], z: o.transform[14] }, bApres)
               ? { ...o, roomId }
               : o,
           ),
-        }),
-        dirty: true,
-      });
+      dirty: true,
+    });
   };
 
   return {
@@ -8171,17 +8119,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       deplacement, pas un etirement.
     */
     resizeRoomSide: suivreLesMurs<Parameters<ScanState['resizeRoomSide']>>((roomId, cote, distance, depuis) => {
-      const murs = mursDeLaPiece(roomId);
-      if (murs.length !== 4) return;
-      const xs = murs.flatMap((w) => [w.a.x, w.b.x]);
-      const zs = murs.flatMap((w) => [w.a.z, w.b.z]);
+      const r = rectangleDe(mursDeLaPiece(roomId));
+      if (!r) return;
       // Tout se mesure depuis l'etat de l'APPUI : voir `resizeObjectSide`,
       // ou le cumul d'une image sur l'autre a ete filme sur le chantier.
       const base = depuis ?? {
-        x0: Math.min(...xs),
-        z0: Math.min(...zs),
-        largeur: Math.max(...xs) - Math.min(...xs),
-        profondeur: Math.max(...zs) - Math.min(...zs),
+        x0: r.x0,
+        z0: r.z0,
+        largeur: r.x1 - r.x0,
+        profondeur: r.z1 - r.z0,
       };
       const surLargeur = cote.startsWith('largeur');
       const avant = surLargeur ? base.largeur : base.profondeur;
@@ -9315,21 +9261,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       /**
        * LE MUR EXISTANT QUI PORTE DEJA CE COTE, s'il y en a un.
        *
-       * On ne cherche pas une egalite parfaite : le doigt ne tombe jamais au
-       * millimetre, et l'aimantage du geste amene « tout pres », pas
-       * « exactement ». Colineaire, de meme longueur a dix centimetres pres,
-       * et confondu de bout en bout : c'est le meme mur.
+       * PILE DESSUS, IL SE PARTAGE. A quelques centimetres, non : pris quand
+       * meme, le mur d'a cote ouvrait la piece et faussait ses cotes. C'est
+       * elle qui vient s'y accrocher, entiere (voir la fin).
        */
-      const dejaLa = (p: Pt, q: Pt) =>
+      const dejaLa = (p: Pt, q: Pt, jeu: number) =>
         st.walls.find((w) => {
           // Un mur d'un autre niveau, même pile au-dessus, n'est pas celui-ci (revue « Léa »).
           if (w.type !== 'wall' || niveauDe(w) !== st.niveauCourant) return false;
           const memeSens =
-            Math.hypot(w.a.x - p.x, w.a.z - p.z) < 0.12 &&
-            Math.hypot(w.b.x - q.x, w.b.z - q.z) < 0.12;
+            Math.hypot(w.a.x - p.x, w.a.z - p.z) < jeu &&
+            Math.hypot(w.b.x - q.x, w.b.z - q.z) < jeu;
           const sensInverse =
-            Math.hypot(w.a.x - q.x, w.a.z - q.z) < 0.12 &&
-            Math.hypot(w.b.x - p.x, w.b.z - p.z) < 0.12;
+            Math.hypot(w.a.x - q.x, w.a.z - q.z) < jeu &&
+            Math.hypot(w.b.x - p.x, w.b.z - p.z) < jeu;
           return memeSens || sensInverse;
         });
 
@@ -9337,7 +9282,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const wallIds: string[] = [];
       coins.forEach((p, i) => {
         const q = coins[(i + 1) % coins.length];
-        const repris = dejaLa(p, q);
+        const repris = dejaLa(p, q, 2e-3);
         if (repris) {
           // Le mur mitoyen : il figure desormais dans les deux pieces.
           wallIds.push(repris.id);
@@ -9374,6 +9319,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ],
         dirty: true,
       });
+      if (neufs.some((w) => dejaLa(w.a, w.b, 0.12))) {
+        // Le même geste : il n'écrit qu'un point de reprise.
+        const dehors = suiteDuGeste;
+        suiteDuGeste = true;
+        try {
+          get().moveRoom(roomId, 0, 0);
+        } finally {
+          suiteDuGeste = dehors;
+        }
+      }
       return roomId;
     },
 
@@ -9498,7 +9453,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             les deux — son contour ne bouge pas.
           */
           const W = Math.max(0.6, largeur) + (opts?.auNu ? WALL_T : 0);
-          const partielle = !!opts?.auNu && W < len - 0.3;
+          // Dès l'écart qu'une cote montre : à trente centimètres près, 3,80 devenait 4,00.
+          const JEU = 0.006;
+          const partielle = !!opts?.auNu && W < len - JEU;
           /*
             PLUS LARGE QUE LE MUR, ELLE LE PROLONGE — revue « Sophie » : une
             chambre tapée 2,90 contre un mur de 1,00 sortait en 1,00 × 3,10,
@@ -9506,7 +9463,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             un prolongement porte le reste ; s'il tombe sur le mur d'une
             autre pièce, il le partage aussi (voir `souderLesRecouvrements`).
           */
-          const prolongee = !!opts?.auNu && W > len + 0.05;
+          const prolongee = !!opts?.auNu && W > len + JEU;
           const fin = partielle || prolongee ? { x: contre.a.x + u.x * W, z: contre.a.z + u.z * W } : contre.b;
           const c1 = { x: fin.x + n.x * p, z: fin.z + n.z * p };
           const c2 = { x: contre.a.x + n.x * p, z: contre.a.z + n.z * p };
