@@ -71,7 +71,12 @@ const ou = (id: string) => {
   act(() => plan().props.onSelectObject(null));
   return { x, y } as { x: number; y: number };
 };
-const prendre = (id: string) => act(() => plan().findAll((n) => n.props.testID === `prise-${id}` && typeof n.props.onPress === 'function')[0].props.onPress());
+/** La cible d'un meuble sur le plan : elles sont posées du plus grand au plus petit. */
+const prise = (id: string) => {
+  const rang = [...st().objects].sort((a, b) => b.width * b.depth - a.width * a.depth).findIndex((o) => o.id === id);
+  return plan().findAll((n) => /^Meuble /.test(n.props.accessibilityLabel ?? '') && typeof n.props.onPress === 'function', { deep: false })[rang].props;
+};
+const prendre = (id: string) => act(() => prise(id).onPress());
 /** Le vrai appui : le doigt se pose, puis le meuble dessiné sous lui le reçoit. */
 const appuyer = (id: string, en = id) => {
   const p = ou(en);
@@ -113,9 +118,9 @@ describe('Deux meubles l’un sur l’autre', () => {
   it('le nom tenu s’allume sur le plan, les autres s’effacent ; relâché ailleurs, tout revient', () => {
     appuyer('haut');
     act(() => ligne('Meuble bas').props.onPressIn());
-    expect([G('bas').props.opacity, G('haut').props.opacity, G('frigo').props.opacity]).toEqual([1, 0.28, 0.28]);
+    expect([G('bas').props.opacity, G('haut').props.opacity, G('frigo').props.opacity]).toEqual([undefined, 0.28, 0.28]);
     act(() => ligne('Meuble bas').props.onPressOut());
-    expect([G('bas').props.opacity, G('haut').props.opacity]).toEqual([1, 1]);
+    expect([G('bas').props.opacity, G('haut').props.opacity]).toEqual([undefined, undefined]);
     expect(carte()).toBeTruthy();
   });
   it('le nom choisit, le dessin aussi, et la fiche dit le même nom', () => {
@@ -186,7 +191,7 @@ describe('VoiceOver', () => {
     expect(carte()).toBeUndefined();
   });
   it('sur le plan aussi, les deux ne portent plus le même nom', () => {
-    const dit = (id: string) => plan().findAll((n) => n.props.testID === `prise-${id}`)[0].props.accessibilityLabel;
+    const dit = (id: string) => prise(id).accessibilityLabel;
     expect([dit('haut'), dit('bas'), dit('frigo')]).toEqual(['Meuble haut', 'Meuble bas', 'Meuble Réfrigérateur']);
   });
   it('lit la question et les noms, pas le dessin qui les double', () => {

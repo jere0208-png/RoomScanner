@@ -4641,7 +4641,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       <G
         key={f.id}
         testID={`meuble-${f.id}`}
-        opacity={montre && o.id !== montre ? 0.28 : 1}
+        opacity={montre && o.id !== montre ? 0.28 : undefined}
         transform={`translate(${ctr.x}, ${ctr.y}) rotate(${((f.yaw + rotTraits) * 180) / Math.PI})`}>
         {/*
           ROUGE QUAND ON NE PEUT PAS POSER LÀ — relevé du patron.
@@ -5168,7 +5168,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       <>
         {[...objects]
           // Les tapis d'abord, les caissons sous plafond en dernier : ils sont au-dessus de tout.
-          .sort((a, b) => Number(a.id === devant) - Number(b.id === devant) || rangDuDessin(a) - rangDuDessin(b))
+          .sort((a, b) => rangDuDessin(a) - rangDuDessin(b))
+          .sort((a, b) => Number(a.id === devant) - Number(b.id === devant))
           /*
             LE MEUBLE TENU SE DESSINE EN VOL — voir `SuitLeDoigt`. À sa
             place dans l'ordre du dessin : il ne passe ni devant ni
@@ -5202,7 +5203,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               return (
                 <Rect
                   key={`prise-${f.id}`}
-                  testID={`prise-${f.id}`}
                   // Sans lui, le meuble a un nom que VoiceOver ne trouve jamais. En lecture, vingt-six meubles sépareraient les pièces des boutons.
                   accessible={editable}
                   accessibilityLabel={/^Meuble (haut|bas)$/.test(nom) ? nom : `Meuble ${frCategory(f.category)}`}

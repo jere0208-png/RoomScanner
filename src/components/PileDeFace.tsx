@@ -7,6 +7,7 @@ import React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import type { BoiteDeFace } from '../geometry/empiles';
+import { frCategory } from '../geometry/furniture';
 import { useTheme } from '../theme';
 import { Presse } from './Presse';
 
@@ -87,6 +88,8 @@ export function PileDeFace({ face, lignes, hauteur, montre, onMontrer, onChoisir
             fixe
             opacite={1}
             testID={`face-${b.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={frCategory(b.category)}
             style={{ position: 'absolute', left: q.x, top: q.y, width: q.w, height: q.h }}
             onPressIn={() => onMontrer(b.id)}
             onPressOut={() => onMontrer(null)}

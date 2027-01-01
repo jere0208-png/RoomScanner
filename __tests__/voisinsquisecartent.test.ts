@@ -230,7 +230,7 @@ describe('La phrase dit la mesure et quoi faire', () => {
     ['storage', { nom: 'Buffet de mamie' }, 'déplacez « Buffet de mamie ».'],
     ['storage', { modele: 'armoire', verrou: true }, 'libérez l’armoire 2 portes.'],
     ['bathtub', {}, 'la baignoire est juste à côté.'],
-    ['toilet', {}, 'les WC sont juste à côté.'],
+    ['toilet', {}, 'le WC est juste à côté.'],
   ] as [string, Record<string, unknown>, string][])('%s %j', (category, plus, fin) => {
     const label = plus.modele === 'armoire' ? { ...plus, modele: 'armoire2p' } : plus;
     expect(dit(LIT, voisin(category, label), { width: 1.9, depth: 2 }, { width: 1.5 })).toBe(`1,50 m au plus : ${fin}`);
