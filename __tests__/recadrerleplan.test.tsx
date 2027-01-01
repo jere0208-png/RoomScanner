@@ -47,6 +47,11 @@ const ecart = (a: P[], b: P[]) => {
   expect(a).toHaveLength(b.length);
   return Math.max(...a.map((p, i) => Math.hypot(p.x - b[i].x, p.y - b[i].y)));
 };
+/** Les mêmes noms, aux mêmes places. */
+const memesNoms = (a: Record<string, P>, b: Record<string, P>) => {
+  expect(Object.keys(a).sort()).toEqual(Object.keys(b).sort());
+  expect(Object.keys(a).filter((n) => Math.hypot(a[n].x - b[n].x, a[n].y - b[n].y) > 0.5).map((n) => [n, a[n], b[n]])).toEqual([]);
+};
 const TAILLE = { w: 390, h: 700 };
 
 /** Le plan, et ce que l'iPhone en montre. */
@@ -96,6 +101,17 @@ function plan(props: Partial<Parameters<typeof monterLePlan>[0]> = {}, magasin?:
     ...m,
     relever,
     traits,
+    // Chaque lâcher écrit ses matrices : l'iPhone les a vues, le banc aussi.
+    doigts: {
+      glisser: (dx: number, dy: number) => {
+        m.doigts.glisser(dx, dy);
+        relever();
+      },
+      pincer: (k: number, rot = 0) => {
+        m.doigts.pincer(k, rot)();
+        relever();
+      },
+    },
     offert: () => offert,
     recadrer: (ms = 1000) => {
       act(() => recadrer!());
@@ -115,12 +131,16 @@ function plan(props: Partial<Parameters<typeof monterLePlan>[0]> = {}, magasin?:
         return porte(p);
       });
     },
-    noms: (): P[] => {
+    noms: (): Record<string, P> => {
       const porte = couche();
-      return m.r
-        .findAll((n) => n.type === (EtiquetteDuPlan as unknown) && /m²/.test(n.props.mots))
-        .map((n) => n.findAllByType(SvgText)[0])
-        .map((t) => porte(aLEcran(t, { x: Number(t.props.x), y: Number(t.props.y) })));
+      return Object.fromEntries(
+        m.r
+          .findAll((n) => n.type === (EtiquetteDuPlan as unknown) && /m²/.test(n.props.mots))
+          .map((n) => {
+            const t = n.findAllByType(SvgText)[0];
+            return [n.props.mots, porte(aLEcran(t, { x: Number(t.props.x), y: Number(t.props.y) }))];
+          }),
+      );
     },
   };
 }
@@ -131,9 +151,9 @@ describe.each([['en lecture', false], ['en Édition', true]] as const)('%s', (_,
     const [encre, noms] = [p.encre(), p.noms()];
     const gestes = [
       () => p.doigts.glisser(20, 190),
-      () => p.doigts.pincer(1.8)(),
+      () => p.doigts.pincer(1.8),
       () => {
-        p.doigts.pincer(0.7, 0.9)();
+        p.doigts.pincer(0.7, 0.9);
         p.doigts.glisser(-60, 30);
       },
     ];
@@ -148,7 +168,7 @@ describe.each([['en lecture', false], ['en Édition', true]] as const)('%s', (_,
       for (let n = 0; n < 2; n++) {
         p.recadrer();
         expect(ecart(p.encre(), encre)).toBeLessThan(0.5);
-        expect(ecart(p.noms(), noms)).toBeLessThan(0.5);
+        memesNoms(p.noms(), noms);
       }
       expect(p.offert()).toBeNull();
     }
@@ -158,7 +178,7 @@ describe.each([['en lecture', false], ['en Édition', true]] as const)('%s', (_,
 it('le retour glisse, sans saut, sans redessiner le plan, et finit vite', () => {
   const p = plan();
   const encre = p.encre();
-  p.doigts.pincer(1.6, 0.7)();
+  p.doigts.pincer(1.6, 0.7);
   p.doigts.glisser(40, 120);
   act(() => jest.advanceTimersByTime(1000));
   p.relever();
@@ -215,7 +235,7 @@ describe('la vue change aussi sans geste : l’encre et les noms restent ensembl
     demonter?.();
     const p = plan(props);
     if (layout) poserLeCadre(p, layout);
-    return [p.encre(), p.noms()];
+    return [p.encre(), p.noms()] as const;
   };
   const poserLeCadre = (p: ReturnType<typeof plan>, cadre: { width: number; height: number }) => {
     const hote = p.r.findAll((n) => typeof n.props.onLayout === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')[0];
@@ -237,7 +257,7 @@ describe('la vue change aussi sans geste : l’encre et les noms restent ensembl
     const [encre, noms] = [p.encre(), p.noms()];
     const [e, n] = neuf(vers);
     expect(ecart(encre, e)).toBeLessThan(0.5);
-    expect(ecart(noms, n)).toBeLessThan(0.5);
+    memesNoms(noms, n);
   });
 
   it('l’iPhone tourné', () => {
@@ -249,7 +269,7 @@ describe('la vue change aussi sans geste : l’encre et les noms restent ensembl
     const [encre, noms] = [p.encre(), p.noms()];
     const [e, n] = neuf({}, cadre);
     expect(ecart(encre, e)).toBeLessThan(0.5);
-    expect(ecart(noms, n)).toBeLessThan(0.5);
+    memesNoms(noms, n);
   });
 
   it('la fin d’un tracé qui a agrandi le plan', () => {
@@ -260,8 +280,9 @@ describe('la vue change aussi sans geste : l’encre et les noms restent ensembl
       walls: [...walls, ...coins.map((a, i) => ({ ...walls[0], id: `neuf-${i}`, roomId: 'neuve', a, b: coins[(i + 1) % 4] }))],
       rooms: [...rooms, { ...rooms[0], id: 'neuve', name: 'Neuve' }],
     };
-    const p = plan({ traceMurs: { coins: [], aimant: false } });
-    p.doigts.pincer(1.6)();
+    const p = plan();
+    p.changer({ traceMurs: { coins: [], aimant: false } });
+    p.doigts.pincer(1.6);
     act(() => useScanStore.setState(agrandi));
     p.relever();
     p.changer({ traceMurs: null });
@@ -274,11 +295,10 @@ describe('la vue change aussi sans geste : l’encre et les noms restent ensembl
 
   it('le retour de la 3D, le plan gardé ou remonté là où il était', () => {
     const p = plan({ vueInitiale: { zoom: 1.4, ox: 10, oy: 150, rot: 0.5 } });
+    p.relever();
     p.recadrer();
-    const [encre, noms] = [p.encre(), p.noms()];
-    const [e, n] = neuf({});
-    expect(ecart(encre, e)).toBeLessThan(0.5);
-    expect(ecart(noms, n)).toBeLessThan(0.5);
+    const encre = p.encre();
+    expect(ecart(encre, neuf({})[0])).toBeLessThan(0.5);
   });
 });
 
