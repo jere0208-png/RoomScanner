@@ -353,7 +353,12 @@ export class Atelier {
     NY /= l;
     NZ /= l;
     const k = g.v.length / PAR_SOMMET;
-    g.v.push(X, Y, Z, NX, NY, NZ, this.creux * this.ton, g.mat === 'bois' ? this.fil(nx, ny, nz) : g.mat === 'ombre' ? 0.5 : 0);
+    /*
+      LE CHROME RENVOIE LA PIÈCE PAR BANDES : le plafond sur ses dessus, une fenêtre sur un flanc,
+      le sol sombre dessous. D'un seul ton, robinets et barres de douche sortaient en acier gris.
+    */
+    const eclat = g.mat === 'chrome' ? 1.3 + 0.6 * NY + 0.9 * Math.cos(Math.atan2(NZ, NX) * 1.5 + 0.9) ** 4 * (1 - Math.abs(NY)) : 1;
+    g.v.push(X, Y, Z, NX, NY, NZ, this.creux * this.ton * eclat, g.mat === 'bois' ? this.fil(nx, ny, nz) : g.mat === 'ombre' ? 0.5 : 0);
     return k;
   }
 

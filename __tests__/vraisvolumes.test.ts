@@ -83,6 +83,15 @@ describe('de vrais volumes', () => {
     for (const cle of ['cheminee', 'poeleBois', 'poeleGranules']) expect(modeleDe(pose(cle)).groupes.some((g) => g.mat === 'lumiere')).toBe(true);
   });
 
+  it('le chrome brille par bandes : clair au plafond, sombre vers le sol, et d’un seul dessin', () => {
+    for (const cle of ['lavabo', 'douche', 'baignoire']) {
+      const chrome = modeleDe(pose(cle)).groupes.filter((g) => g.mat === 'chrome');
+      expect(chrome).toHaveLength(1);
+      const jours = chrome[0].v.filter((_, k) => k % 8 === 6);
+      expect(Math.max(...jours)).toBeGreaterThan(Math.min(...jours) * 2);
+    }
+  });
+
   it('un plafonnier ne coûte pas plus qu’une table', () => {
     for (const usage of ['sejour', 'chambre', 'cuisine', 'sdb'] as const) {
       const l = luminaireParDefaut('dcl', { usage } as never);
