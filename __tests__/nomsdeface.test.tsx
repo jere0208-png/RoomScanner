@@ -17,8 +17,8 @@ import { placerLesNoms, type Silhouette } from '../src/geometry/nomsDeFace';
 
 const s = (x0: number, x1: number, y0: number, y1: number): Silhouette => ({ x0, x1, y0, y1 });
 const BUREAU = s(200, 274, 150, 200);
-/** La place prise par « Bureau 75 » : dix signes de 4,9 points. */
-const boite = ({ x, y }: { x: number; y: number }, n = 10) => s(x - n * 2.45, x + n * 2.45, y - 7, y + 2);
+/** La place prise par « Bureau 75 » : neuf signes de 4,9 points. */
+const boite = ({ x, y }: { x: number; y: number }, n = 9) => s(x - n * 2.45, x + n * 2.45, y - 7, y + 2);
 const barre = (q: Silhouette, b: Silhouette) =>
   q.x0 < b.x1 && q.x1 > b.x0 && q.y0 < b.y1 && q.y1 > b.y0 && !(q.x0 <= b.x0 && q.x1 >= b.x1 && q.y0 <= b.y0 && q.y1 >= b.y1);
 

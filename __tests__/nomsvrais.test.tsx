@@ -32,7 +32,6 @@ const boite = (id: string, category: string, x: number, z: number, [w, d, h]: nu
   ({ id, category, width: w, depth: d, height: h, roomId: 'r', transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, SOL + base + h / 2, z, 1], ...plus }) as ObjectData;
 const LIT = boite('lit', 'bed', 1, 3.5, [1.6, 2, 0.5]);
 const CANAPE = boite('can', 'sofa', 3, 3.5, [2.2, 0.9, 0.8]);
-const TABLE = boite('tab', 'table', 4.5, 3, [1.6, 0.9, 0.75]);
 const COMMODE = boite('m', 'storage', 2, 0.25, [1.3, 0.5, 0.85]);
 const BUFFET = boite('m', 'storage', 2, 0.23, [1.5, 0.45, 0.85]);
 
