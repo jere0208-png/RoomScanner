@@ -64,4 +64,25 @@ final class Gestes: XCTestCase {
     toucher("3D", 4, 3); photo("6-3d"); toucher("2D", 4, 3); let d = change(ouvert, photo("6-retour-3d")); dire(d < 0.3, "retour de la 3D : le plan est là (\(String(format: "%.2f", d)) %)")
   }
   func testFilm() throws { try ouvrir(); pincer(90, 1.7, degres: 30); glisser(30, 110); sleep(2); toucher("Recadrer", 4, 2) }
+  /// La fenêtre de la chambre : sans volet, roulant, battants. Le battant est-il dessiné plein ?
+  func testVolets() throws {
+    try ouvrir(); pincerEn(CGPoint(x: 298, y: 301), 2.2); photo("v0-zoom")
+    let o = app.coordinate(withNormalizedOffset: .zero); o.withOffset(CGVector(dx: 298, dy: 301)).tap(); sleep(2); photo("v1-fiche")
+    for (i, mot) in ["roulant", "battants", "sans", "roulant-encore", "battants-encore"].enumerated() {
+      let b = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'volet' AND NOT label CONTAINS[c] 'coffre'")).allElementsBoundByIndex.filter { $0.isHittable && $0.frame.height < 120 }
+      dire(!b.isEmpty, "le bouton du volet est là (\(mot)) : \(b.map { $0.label })"); if b.isEmpty { print(app.debugDescription.prefix(9000)); photo("v-perdu"); return }
+      b.last!.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(5); photo("v\(i + 2)-\(mot)")
+    }
+  }
+  func pincerEn(_ c: CGPoint, _ fois: CGFloat) { let fini = expectation(description: "pincer"); deuxDoigts(c, 70, .pi / 2, fois, 0, 0.3) { _ in fini.fulfill() }; wait(for: [fini], timeout: 20); sleep(2) }
+  /// « 3D » pendant le retour : les deux places relevées d'avance, pour enchaîner sans chercher.
+  func testFilm3D() throws {
+    try ouvrir(); let ouvert = photo("t0-ouvert"); glisser(10, 190)
+    let o = app.coordinate(withNormalizedOffset: .zero)
+    let r = voir("Recadrer"), t = voir("3D"); guard r.waitForExistence(timeout: 4), t.exists else { dire(false, "pas de pastille"); return }
+    let (a, b) = (r.frame, t.frame), pa = o.withOffset(CGVector(dx: a.midX, dy: a.midY)), pb = o.withOffset(CGVector(dx: b.midX, dy: b.midY))
+    pa.tap(); pb.tap(); sleep(3); photo("t1-3d"); toucher("2D", 4, 3)
+    let d = change(ouvert, photo("t2-retour")); dire(d < 0.3, "« 3D » pendant le retour, puis 2D : le plan est à sa place (\(String(format: "%.2f", d)) %)")
+    dire(!voir("Recadrer").exists, "et la pastille est partie")
+  }
 }

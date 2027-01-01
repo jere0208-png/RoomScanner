@@ -6,21 +6,28 @@ on:
 concurrency: { group: "essai-recadrer-${{ github.sha }}", cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
-  film:
+  suite:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { code: [avant, apres], part: [1, 2, 3] } }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter poppler-utils
-      - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
-      - run: npx tsc --noEmit && npx eslint --quiet src/components/FloorplanEditor.tsx __tests__/recadrerleplan.test.tsx __tests__/ecranfidele.test.tsx tools/epreuves/feuille.ts && npx jest recadrerleplan ecranfidele renderplan plantourne pincerrelacher
-        if: always()
-      - run: mkdir -p sortie && node tools/essai-gestes/retour.js "$PWD/sortie"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: film, path: sortie, retention-days: 3 }
+      - run: npm ci --ignore-scripts
+      - if: matrix.code == 'avant'
+        run: git checkout 4a68248c330380400ab0c11569a8c6c4e6841fb3 -- src
+      - if: matrix.part == 1
+        run: node tools/essai-gestes/chercher.js
+      - if: matrix.part == 1 && matrix.code == 'apres'
+        run: npx tsc --noEmit; npx eslint --quiet $(git diff --name-only --diff-filter=d origin/tour8/ensemble...origin/tour8/attributs-retires | grep -E '\.(tsx?|js)$')
+      - run: npx jest --shard=${{ matrix.part }}/3
+      - if: matrix.code == 'apres' && matrix.part == 2
+        run: UPDATE_SNAPSHOTS=1 npx jest renderplan
+      - if: matrix.code == 'apres' && matrix.part == 2
+        uses: actions/upload-artifact@v4
+        with: { name: planches, path: assets/rendu-reference, retention-days: 3 }
   iphone:
     if: contains(github.event.head_commit.message, '[iphone]')
     runs-on: macos-15
@@ -59,7 +66,7 @@ jobs:
         with: { name: "iphone", path: /tmp/gestes, retention-days: 3 }
   # Les artefacts ne se téléchargent pas depuis l'atelier ; une branche, si. L'appartement d'exemple seulement.
   publier:
-    needs: [iphone, film]
+    needs: [iphone, suite]
     if: always()
     runs-on: ubuntu-24.04
     steps:
