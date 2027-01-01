@@ -1612,8 +1612,8 @@ export function Iso3DView({
   );
   const facades = useMemo(() => facadesACoter(keptWalls, scene.rooms, mursDessines), [keptWalls, scene.rooms, mursDessines]);
   const hautDesMurs = useMemo(
-    () => scene.floorY + keptWalls.reduce((m, w) => Math.max(m, w.height), 0),
-    [keptWalls, scene.floorY],
+    () => keptWalls.reduce((m, w) => Math.max(m, w.height), 0),
+    [keptWalls],
   );
 
   /*
@@ -1718,7 +1718,7 @@ export function Iso3DView({
   */
   const aPlat = passage === 'attente';
   const kPose = aPlat ? 0 : leve;
-  const pivotPose = aPlat ? hautDesMurs : scene.floorY;
+  const pivotPose = aPlat ? hautDesMurs : 0;
   /*
     L'ORBITE D'ENTRÉE ATTEND LA TAILLE DE LA VUE — revue I5, trois testeurs :
     « la 3D s'affiche de face (ou blanche), lisible seulement après un
@@ -1947,7 +1947,7 @@ export function Iso3DView({
       n'est reconstruit, et les meubles montent avec leurs murs.
     */
     const leverY = (p: P3): P3 =>
-      leve >= 1 ? p : { ...p, y: scene.floorY + (p.y - scene.floorY) * leve };
+      leve >= 1 ? p : { ...p, y: p.y * leve };
     const perspectiveLevee = perspective
       ? (p: P3) => perspective(leverY(p))
       : null;
