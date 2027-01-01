@@ -30,7 +30,7 @@ import {
   rapportDuDiagnostic,
 } from '../geometry/diagnosticPlan';
 import { COURRIEL_SUPPORT, envoyerUnDiagnostic, infosDeLApp } from '../native/support';
-import { useScanStore } from '../store/scanStore';
+import { originalDuPlan, useScanStore } from '../store/scanStore';
 import { radius, shadowCard, useTheme, type Palette } from '../theme';
 import { astuce } from '../ui/astuce';
 import { dernierScanAEnvoyer, usePannes } from '../ui/journalPannes';
@@ -114,6 +114,7 @@ export function DiagnosticPlanScreen() {
       contexte,
       journal: { incidents: pannes.incidents, dernierScan: dernierScanAEnvoyer(), ...ouverturesAEnvoyer() },
       hautsDesMurs: await hautsDuPlan(plan),
+      original: await originalDuPlan(plan.id),
     });
     const corps = rapportDuDiagnostic({ nom: plan.name, diag, remarques, commentaire, contexte, fichier });
     const sortie = await envoyerUnDiagnostic(`Diagnostic EchoPlan — ${plan.name}`, corps, fichier, contenu);
