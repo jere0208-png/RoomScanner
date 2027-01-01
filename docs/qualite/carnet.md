@@ -784,3 +784,9 @@ La lumière et la profondeur de la visite, 01/01/2027 (`tour8/lumiere`). Jugé s
 6. Les mêmes sommes sont écrites deux fois, en Swift et dans `rendu-visite.js` : `jourvisite` compare la force du soleil et l'or des lampes, pas le reste.
 7. Essayé et laissé : un relief d'enduit sur les murs, invisible à deux mètres ou sale de près.
 8. Banc : `node tools/rendu3d/banc.js --sortie <dossier> logements cas` montre séjour vitré, murs foncés, murs vifs, salle d'eau sans fenêtre.
+
+Viser juste sur le plan, 01/01/2027 (`tour8/viser-juste-2`). Jugé à la règle de l'iPhone simulée et au banc web, pas sur un iPhone. Ce qu'il faut savoir avant d'y toucher :
+1. `touslesappuis` pose le doigt partout sur deux logements meublés et compare à ce qui est peint. Grille lâche à chaque vérification ; après un changement du plan, la fine : `APPUIS_PAS=13 APPUIS_LOG=fichier npx jest touslesappuis --testTimeout=300000` (neuf minutes).
+2. La règle est dans `auPlusPres` : ce que le doigt couvre, sinon le plus proche à portée, nom, chiffre et mur compris. Plusieurs choses couvertes : la carte « lequel ? ».
+3. Sur l'iPhone, `pointerEvents="none"` sur un groupe ne fait pas taire ses enfants. Un décor neuf se tait tracé par tracé, et son groupe prend `GROUPE_MUET`.
+4. En lecture, plan électrique : un point du plafond ne répond pas, un mur non plus. C'est voulu.
