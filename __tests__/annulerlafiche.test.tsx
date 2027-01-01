@@ -52,7 +52,7 @@ const toucherLaPorte = () => toucher(G, (p) => p.testID === `baie-${PORTE}`);
 const toucherLeLit = () => toucher(Rect, (p) => /^Meuble Lit/.test(String(p.accessibilityLabel)));
 const fermer = () => toucher(Rect, (p) => p.x === 0 && p.y === 0 && p.fill === 'transparent' && p.width === 390);
 const sol = () => {
-  const n = arbre.root.findAll((x) => typeof x.props.onPress === 'function').find((x) => x.findAll((y) => y.props.fill === 'url(#floorDots)').length > 0);
+  const n = arbre.root.findAll((x) => typeof x.props.onPress === 'function').find((x) => x.findAll((y) => /^semis-/.test(String(y.props.testID ?? ''))).length > 0);
   act(() => n!.props.onPress());
 };
 const peindre = (t: string) => act(() => st().setTeintePorte(PORTE, t));

@@ -19,7 +19,6 @@ import Svg, {
   G,
   Line,
   Path,
-  Pattern,
   Polygon,
   Polyline,
   Rect,
@@ -137,6 +136,7 @@ import { POIDS_ECART, TAILLE_ECART, etiquettesDesEcarts, type EtiquetteEcart } f
 import type { Boite } from '../ui/ecarter';
 import { pointInPolygon as insidePoly } from '../geometry/appearance';
 import { poleDe } from '../geometry/eclairagePiece';
+import { tracerLeSemis, tracerLesLames } from '../geometry/traitsDuSol';
 import { ecartALaSurface, ecartAuTrait, porteeAutour, traitDuVantail } from '../geometry/viserJuste';
 import { CORPS_DU_MOT, rangerLesMots } from '../geometry/motsDeLaPose';
 import { FIXTURES, type Fixture } from '../geometry/electrical';
@@ -4333,25 +4333,18 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const posesDesCotes = useMemo(() => (posesDAvant.current = garderLesMemes(cotesArbitrees.poses, posesDAvant.current)), [cotesArbitrees]);
   const ecartsDesCotes = cotesArbitrees.ecarts;
 
-  /**
-   * Semis du sol : motif répété, calé sur l'origine du monde. Un vrai nuage
-   * de points suivrait mieux la rotation, mais coûterait un millier de
-   * cercles à redessiner à chaque image de déplacement — ici le pas et le
-   * calage suffisent à faire lire l'échelle, pour un coût nul.
-   */
-  const dots = useMemo(() => {
-    if (!mTraits) return null;
-    // Design d'ÉCRAN : le semis est fixe, il ne bouge ni au zoom ni au pan.
-    return { size: 16, x: 0, y: 0 };
-  }, [mTraits]);
-
-
   const matieres = useMemo(() => matieresDesSols(rooms), [rooms]);
-  /** Une lame fait vingt centimètres ; jamais plus serrée que huit points à l'écran. */
-  const lames = useMemo(() => {
-    const pas = mTraits ? Math.max(8, 0.2 * mTraits.scale) : 8;
-    return { pas, x: mTraits ? mTraits.toPx({ x: 0, z: 0 }).x % pas : 0 };
-  }, [mTraits]);
+  /**
+   * LES TRAITS DU SOL, attachés au logement : ils tournent et s'agrandissent
+   * avec ses murs (voir `geometry/traitsDuSol`). Une lame fait vingt
+   * centimètres, et huit points au moins au plan ouvert ; le semis, seize.
+   */
+  const tourDuSol = rotTraits - rotDOuverture.current;
+  const trameDuSol = useMemo(() => {
+    if (!mTraits || !baseMapping) return null;
+    const k = mTraits.scale / baseMapping.scale;
+    return { lame: Math.max(8, 0.2 * baseMapping.scale) * k, semis: 16 * k, origine: mTraits.toPx({ x: 0, z: 0 }), sens: Math.PI / 2 + tourDuSol };
+  }, [mTraits, baseMapping, tourDuSol]);
 
   /*
     LES POSES SE VOIENT NAÎTRE — voir `Vivant`. Une pièce ajoutée, un
@@ -5161,46 +5154,18 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     que ce qu'elle colore. Leurs appuis lisent la sélection du moment par
     `actes` (une couche gardée ne doit pas répondre avec celle de la veille).
   */
-  // Les lames tournent avec les murs : le motif, lui, est compté droit à l'écran.
-  const tourDesLames = ((rotTraits - rotDOuverture.current) * 180) / Math.PI;
   const coucheDesSols = useMemo(() => {
     if (!mTraits) return null;
     return (
       <>
         {/* Surface au sol : aplat + semis de points, pour la distinguer
             d'un coup d'œil des murs pochés en noir. */}
-        {showSurfaces && dots && (
+        {showSurfaces && trameDuSol && (
           <G>
-            <Defs>
-              <Pattern
-                id="floorDots"
-                x={dots.x}
-                y={dots.y}
-                width={dots.size}
-                height={dots.size}
-                patternUnits="userSpaceOnUse">
-                <Circle cx={1.1} cy={1.1} r={0.9} fill={c.inkFaint} opacity={0.55} />
-              </Pattern>
-              {/* Les lames du parquet : un filet, à peine posé, à l'échelle du plan. */}
-              <Pattern
-                id="lamesDuSol"
-                x={lames.x}
-                y={0}
-                patternTransform={tourDesLames ? `rotate(${tourDesLames})` : undefined}
-                width={lames.pas}
-                height={lames.pas}
-                patternUnits="userSpaceOnUse">
-                <Line x1={0.5} y1={0} x2={0.5} y2={lames.pas} stroke={c.ink} strokeWidth={0.6} opacity={0.09} />
-              </Pattern>
-            </Defs>
             {parts.map((part) => {
               if (!part.surface || (manquants && !part.surface.exact)) return null;
-              const poly = part.surface.pts
-                .map((p) => {
-                  const q = mTraits.toPx(p);
-                  return `${q.x},${q.y}`;
-                })
-                .join(' ');
+              const contour = part.surface.pts.map(mTraits.toPx);
+              const poly = contour.map((q) => `${q.x},${q.y}`).join(' ');
               return (
                 <CacheEnVol key={part.roomId} piece={part.roomId}>
                   <G
@@ -5258,9 +5223,25 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       édition elle se fait plus discrète.
                     */}
                     {editable ? (
-                      <Polygon points={poly} fill="url(#floorDots)" stroke="none" />
+                      <Path
+                        testID={`semis-${part.roomId}`}
+                        d={tracerLeSemis(contour, { ...trameDuSol, pas: trameDuSol.semis })}
+                        fill="none"
+                        stroke={c.inkFaint}
+                        strokeOpacity={0.55}
+                        strokeWidth={1.8}
+                        strokeLinecap="round"
+                        strokeDasharray={`0,${trameDuSol.semis}`}
+                      />
                     ) : !planElec && matieres[part.roomId] === 'parquet' ? (
-                      <Polygon testID={`lames-${part.roomId}`} points={poly} fill="url(#lamesDuSol)" stroke="none" />
+                      <Path
+                        testID={`lames-${part.roomId}`}
+                        d={tracerLesLames(contour, { ...trameDuSol, pas: trameDuSol.lame })}
+                        fill="none"
+                        stroke={c.ink}
+                        strokeOpacity={0.09}
+                        strokeWidth={0.6}
+                      />
                     ) : null}
                     {!planElec && mTraits && decorDesMurs(part, poly, mTraits.scale)}
                   </G>
@@ -5272,8 +5253,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </>
     );
   }, [
-    showSurfaces, dots, mTraits, parts, editable, onSelectRoom, onSelectObject, onSelectWall,
-    fillOf, planElec, decorDesMurs, c, lames, matieres, tourDesLames, manquants,
+    showSurfaces, trameDuSol, mTraits, parts, editable, onSelectRoom, onSelectObject, onSelectWall,
+    fillOf, planElec, decorDesMurs, c, matieres, manquants,
   ]);
 
   /** Pas de point du semis sous un nom : ils s'y lisaient comme de la ponctuation, « 3,40 ×· ». */
