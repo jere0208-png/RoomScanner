@@ -134,6 +134,7 @@ export function photosDesMurs(
       const x0 = Math.min(xa, xe);
       const x1 = Math.max(xa, xe);
       const part = x1 - x0;
+      const prise = s?.transform && s.height > w.height * 0.7 && s.height < w.height - 0.05 ? s.height / w.height : 1;
       out.push({
         id: `auto-${w.id}-${side}`,
         wallId: w.id,
@@ -142,7 +143,8 @@ export function photosDesMurs(
         at: b.at,
         // La photo couvre la part [x0, x1] de la face, du sol au plafond :
         // voir `cadreDeLaPhoto` — couvrir, puis réduire à sa part.
-        calage: { dx: (x0 + x1) / 2 - 0.5, dy: 0, k: Math.min(1, part) },
+        // Un mur monté au plafond après la prise (`hautDesMurs`) : la photo reste en bas de lui.
+        calage: { dx: (x0 + x1) / 2 - 0.5, dy: (1 - prise) / 2, k: Math.min(prise, part) },
         side,
         auto: true,
         // Toujours dans la photo ENTIÈRE, même quand le mur du plan n'en porte qu'une part.

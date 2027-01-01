@@ -66,9 +66,14 @@ export interface SceneDeMur {
 }
 
 export type ReglagesDuMur = Partial<Reglages> & {
-  images?: number; viseHaut?: number; viseBas?: number;
+  images?: number;
+  /** Combien de fois on repasse devant ce mur : chaque fois, le suivi a pu glisser. */
+  passages?: number;
+  viseHaut?: number; viseBas?: number;
   /** À combien du mur on marche (m). */
   recul?: [number, number];
+  /** De combien on regarde de côté en marchant (m, le long du mur) ; sans lui, à peu près en face. */
+  biais?: number;
 };
 /** Le flou des arêtes et la dérive décident de tout : chacun sa ligne. */
 export const CONDITIONS_MUR: Record<string, ReglagesDuMur> = {
@@ -80,6 +85,15 @@ export const CONDITIONS_MUR: Record<string, ReglagesDuMur> = {
   'flou 2 px, dérive ±2 cm': { flou: 2, derive: 0.02 },
   'scan court': { images: 12, flou: 1 },
   'haut jamais visé': { viseHaut: 0.9 },
+  /*
+    LE PREMIER VRAI RELEVÉ, le 01/01/2027. Ses murs nus y tremblent trois fois plus
+    que nos scènes « nettes », et au-dessus de la baie les points s'étalent comme
+    après des passages qui ont glissé de quelques centimètres. Aucune mesure du flou.
+  */
+  'vrai relevé': { images: 56, passages: 4, flou: 1, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
+  // Le bord du seuil : ce flou se mesure à peine plus que ce que le lecteur accepte.
+  'vrai relevé, flou 1,2 px': { images: 56, passages: 4, flou: 1.2, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
+  'vrai relevé, flou 2 px': { images: 56, passages: 4, flou: 2, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
 };
 
 /** `taille` : un mur donné, celui d'un logement ; sinon il se tire aussi. */
@@ -301,7 +315,7 @@ export function tirerMur(famille: Retour | Piege, h: Hasard, taille?: { L: numbe
 }
 
 /** Le premier point que touche le rayon, en `t` ; `null` : une vitre. */
-function toucher(s: SceneDeMur, o: V3, d: V3): number | null {
+export function toucher(s: SceneDeMur, o: V3, d: V3): number | null {
   let t = Infinity;
   const garder = (k: number) => { if (k > 1e-6 && k < t) t = k; };
   for (const b of s.boites) {
