@@ -151,6 +151,8 @@ describe('le natif ne perd plus de passage', () => {
     // Réuni par l'iPhone après un appel : on relit, et l'on s'en passe s'il a posé une pièce en travers. Jamais sans interruption.
     expect(livrer).toMatch(/let defaut: String\? = interrompu\s+\?[^\n]*Reperes\.defaut\(/);
     expect(livrer).toContain('if let structure = structure, defaut == nil {');
+    // Annoncé manquant, il ne revient pas : la pièce rescannée se réunissait à lui, et tout était écarté de nouveau.
+    expect(livrer).toContain('self.releves = Array(reunies.prefix(livres)) + gardes');
     // Le plan déjà là n'est pas remplacé.
     expect(corps(m, 'private func livrerLesPassages(')).toContain('passages: 1,');
     expect(corps(m, 'static func seSuperposent(')).toMatch(/guard #available\(iOS 17\.0, \*\) else \{ return laPlusComplete/);

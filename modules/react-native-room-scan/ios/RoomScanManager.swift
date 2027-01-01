@@ -1223,12 +1223,13 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       await MainActor.run {
         guard let self = self else { return }
         guard self.generationReleve == generation else { return }
-        self.releves = reunies
         self.reunion = seuls
         // Ce que ce relevé-ci apporte : les passages déjà au plan ne manquent pas.
         let nouveaux: [PieceRelevee] = Array(reunies.dropFirst(livres))
         let vide = self.pieceVide.map { PieceRelevee(piece: $0, repere: self.repereEnCours) }
         let gardes: [PieceRelevee] = Self.seSuperposent(nouveaux)
+        // Un passage annoncé manquant s'oublie : la pièce rescannée se réunissait à lui, et l'iPhone ratait encore.
+        self.releves = Array(reunies.prefix(livres)) + gardes
         if let premier = Self.laPlusComplete(gardes) ?? vide {
           self.livrerLesPassages(
             gardes.isEmpty ? [premier] : gardes, modele: premier, perdus: manques + nouveaux.count - gardes.count)

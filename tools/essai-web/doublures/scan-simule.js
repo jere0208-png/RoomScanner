@@ -4,6 +4,7 @@
  *   ?scan=t2 (défaut) | studio | l | exemple (l'appartement témoin, plafond mesuré) | trente (trente pièces)
  *        | cuisine (évier, lave-linge et hotte sur un même plan de travail, un meuble haut descendu trop bas)
  *        | bout (deux murs) | ouvert (deux pièces fermées, une qui ne l'est pas) | vide (aucun mur)
+ *        | perdus (coupé par un appel : l'iPhone n'a gardé que la première partie)
  *        | plein (nombres à deux chiffres) | absent | refus | echec
  *   En cours d'essai, `window.essai.prochain = 'studio'` change ce que rendra le scan suivant.
  */
@@ -34,6 +35,7 @@ LOGEMENTS.ouvert = { murs: [[0, 0, 4, 0], [4, 0, 4, 3.4], [4, 3.4, 0, 3.4], [0, 
 LOGEMENTS.cuisine = { murs: [[0, -3, 0, 0], [0, 0, 1.2, 0], [1.2, 0, 1.2, -0.62], [1.2, -0.62, 3.6, -0.62], [3.6, -0.62, 3.6, -3], [3.6, -3, 0, -3]].map(([a, b, c, d]) => [a, b + 3, c, d + 3]),
   ouv: [['door', 5, 2.6, 0.83, 2.05]], obj: [['storage', 0.66, 2.69, 1.05, 0.97, 0.62, 0, 0, { hotte: { u0: -0.66, u1: -0.06 } }], ['sink', 0.9, 2.78, 0.44, 0.25, 0.43, 0, 0.72], ['washerDryer', 0.3, 2.69, 0.6, 0.98, 0.62, Math.PI],
     ['storage', 0.6, 2.81, 1.19, 0.52, 0.38, 0, 1.7], ['storage', 1.95, 2.08, 1.4, 0.97, 0.6, 0], ['storage', 1.95, 2.17, 1.4, 1.21, 0.4, 0, 1.04], ['refrigerator', 3.25, 2.05, 0.65, 1.9, 0.65, 0]] };
+LOGEMENTS.perdus = { murs: [[0, 0, 5, 0], [5, 0, 5, 4.2], [5, 4.2, 0, 4.2], [0, 4.2, 0, 0]], ouv: [['window', 0, 1.3, 1.3, 1.2], ['door', 1, 2.7, 0.83, 2.05], ['door', 3, 1.2, 0.9, 2.05]], obj: [['sofa', 2.2, 3.6, 2.0, 0.8, 0.9, Math.PI], ['table', 1.6, 1.6, 1.5, 0.74, 0.85, 0]] };
 LOGEMENTS.vide = { murs: [], ouv: [], obj: [] };
 /**
  * LES IDENTIFIANTS DU NATIF — des UUID en capitales, comme `identifier.uuidString`. C'est à eux que l'app
@@ -89,7 +91,7 @@ export function scanner(bus, q) {
     startRoomScan: async () => { pause = false; jouer(); }, startAdditionalScan: async () => { pause = false; jouer(); },
     pauseRoomScan() { pause = true; }, resumeRoomScan() { pause = false; }, abandonRoomScan() { clearInterval(minuterie); },
     stopRoomScan: async () => { clearInterval(minuterie); await new Promise((f) => setTimeout(f, 900)); const r = releve(cas); window.essai.livre = window.performance.now();
-      return { ...r, modelPath: '', passages: 1, energie: { secondes: 48, batterie: 0.02, thermique: 'frais' } }; },
+      return { ...r, modelPath: '', passages: 1, ...(cas === 'perdus' ? { passagesPerdus: 1 } : {}), energie: { secondes: 48, batterie: 0.02, thermique: 'frais' } }; },
     setTorch: async (on) => on,
   };
 }
