@@ -143,7 +143,8 @@ const formats = (...l: [number, number][]): Taille[] => l.map(([w, h]) => ({ nom
 const TAILLES: [RegExp, string, Taille[]][] = [
   [/^litbois$/, 'Couchage', couchages(0.08, 2.08)],
   [/^litplateforme$/, 'Couchage', couchages(0.24, 2.16)],
-  [/^lit(capitonne|baldaquin)$/, 'Couchage', couchages(0.12, 2.12)],
+  [/^litcapitonne$/, 'Couchage', couchages(0.12, 2.1)],
+  [/^litbaldaquin$/, 'Couchage', couchages(0.12, 2.12)],
   [/^litmetal$/, 'Couchage', couchages(0.04, 2.08)],
   [/^canape(courbe|scandinave|cannele)$/, 'Places', larges(['2', 1.55], ['3', 2.1], ['4', 2.65])],
   [/^canapemodulable$/, 'Places', larges(['2', 1.9], ['3', 2.85], ['4', 3.8])],

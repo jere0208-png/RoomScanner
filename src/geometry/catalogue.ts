@@ -271,7 +271,7 @@ export const CATALOGUE: CatalogFamily[] = [
       { key: 'litEscamotable', label: 'Lit escamotable', category: 'bed', w: 1.5, d: 2.15, h: 2.15 },
       { key: 'litBois', label: 'Lit à barreaux', category: 'bed', w: 1.68, d: 2.08, h: 1.0 },
       { key: 'litPlateforme', label: 'Lit plateforme', category: 'bed', w: 1.84, d: 2.16, h: 0.8 },
-      { key: 'litCapitonne', label: 'Lit capitonné', category: 'bed', w: 1.72, d: 2.12, h: 1.25 },
+      { key: 'litCapitonne', label: 'Lit capitonné', category: 'bed', w: 1.72, d: 2.1, h: 1.25 },
       { key: 'litMetal', label: 'Lit en métal', category: 'bed', w: 1.44, d: 1.98, h: 1.05 },
       { key: 'litBaldaquin', label: 'Lit à baldaquin', category: 'bed', w: 1.72, d: 2.12, h: 2.05 },
       { key: 'chevet', label: 'Table de chevet', category: 'storage', w: 0.46, d: 0.35, h: 0.55 },

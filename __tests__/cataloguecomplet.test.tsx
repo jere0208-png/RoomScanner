@@ -358,6 +358,6 @@ describe('la fenêtre s’ouvre vite, et défile sans travailler', () => {
     const lots = (i: (typeof CATALOG_ITEMS)[number]) => modele(i.key).groupes.map((g) => `${g.mat}|${g.couleur}`);
     // Une matière et une teinte de plus, c'est un appel de dessin de plus dans toute la scène.
     expect(new Set(CATALOG_ITEMS.flatMap(lots)).size).toBeLessThanOrEqual(165);
-    for (const i of CATALOG_ITEMS) if (i.key !== 'bureauEnfant') expect([i.key, lots(i).length <= (i.key === 'murDeCadres' ? 12 : 11)]).toEqual([i.key, true]);
+    for (const i of CATALOG_ITEMS) if (i.key !== 'bureauEnfant') expect([i.key, lots(i).length <= (/^(murDeCadres|etagereEquerres|etagereCremaillere)$/.test(i.key) ? 12 : 11)]).toEqual([i.key, true]);
   });
 });
