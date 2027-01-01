@@ -432,6 +432,14 @@ Le patron a choisi la proposition B : l'image reste nue, ce qui est reconnu s'al
 
 À vérifier sur un vrai iPhone, et nulle part ailleurs : que nos formes tombent sur les traits d'Apple (on suppose qu'il remplit l'écran comme nous), le tremblement quand on tourne vite, et si les photos sont plus nettes.
 
+## L’essai unique sur l’iPhone du patron : ce que son diagnostic doit dire
+Un seul scan : la baie et son dessus d’abord, trente secondes dans une autre app au milieu, retour au même endroit, puis la pièce voisine. Puis, à l’accueil, les options de ce plan › « Diagnostiquer le plan », **avant tout autre scan** : le suivant efface ces nombres. Tout est sous `journal.dernierScan` ; `__tests__/essaiunique.test.tsx` vérifie que chacun y arrive.
+1. **Flou réel** (`mesures.photos`) : `file` de chaque photo, en pixels (médiane au 01/01 : 11), face à `prises`, `filees`, `calmes`. Une `pose` longue accuse la nuit ; courte, la main.
+2. **Retour après une autre app** (`mesures.reprises.retours`) : `absence`, chaque changement d’`etat` d’ARKit, `retrouve`, et `saut` : quelques centimètres, l’origine a tenu ; des mètres, elle est repartie.
+3. **Ce que l’iPhone a réuni** (`mesures.reprises`) : `interrompu` doit être vrai, sinon l’essai ne répond pas ; `reunion` dit gardée, refusée ou écartée ; `commun` (mètres de mur) et `travers` (%) disent si l’on a eu raison.
+4. **Ouvertures** (`mesures.reprises.passages`) : `memes` et `contraires`. Des contraires sur une réunion juste, et la règle ne doit jamais rien écarter.
+5. **Coffre** (`reliefs.hauts.mesures`) : `etat`, `avance` et `hauteur` (mm), à comparer au mètre ; `champ` et `lent` disent si la baie a été regardée ; `profondeur` (`mesures.lecture.baies`) montre la matière, tranche par tranche.
+
 ## La barre du contre-expert (l'essentiel)
 **Promesse** : une avancée ou un creux d'au moins 6 cm, large d'au moins 15 cm, balayé à moins de 2,50 m, à 3 cm près neuf fois sur dix. De 3 à 6 cm, ne rien dessiner ; sous 3 cm, c'est du bruit. Jamais « cloison de 72 » ou « de 98 ».
 **Ne jamais dessiner** : plinthe, corniche, plaque ajoutée de 13 mm.
