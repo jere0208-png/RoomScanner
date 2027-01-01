@@ -625,6 +625,8 @@ export interface ScanResult {
    * (`geometry/traversee`) : la pièce derrière n'est pas relevée.
    */
   portesVersNonReleve?: string[];
+  /** LES « PORTES » DONT LA PROFONDEUR EST CELLE D'UNE VITRE — posé côté JS (`geometry/baieOuPorte`). */
+  vitres?: string[];
   /**
    * CE QUE ROOMPLAN DIT DE CHAQUE PIÈCE (iOS 17) : son type
    * (`kitchen`, `bathroom`, `bedroom`, `livingRoom`, `diningRoom`,
