@@ -147,6 +147,13 @@ RCT_EXPORT_VIEW_PROPERTY(styles, NSArray)
 RCT_EXTERN_METHOD(camera:(NSString *)cle valeurs:(NSArray *)valeurs)
 RCT_EXTERN_METHOD(orbite:(NSString *)cle valeurs:(NSArray *)valeurs)
 RCT_EXTERN_METHOD(levee:(NSString *)cle k:(nonnull NSNumber *)k solY:(nonnull NSNumber *)solY)
+RCT_EXTERN_METHOD(tenir:(NSString *)cle objet:(NSString *)objet flux:(NSArray *)flux place:(NSArray *)place)
+RCT_EXTERN_METHOD(bouger:(NSString *)cle objet:(NSString *)objet place:(NSArray *)place)
+RCT_EXTERN_METHOD(lacher:(NSString *)cle objet:(NSString *)objet)
+RCT_EXTERN_METHOD(estomper:(NSString *)cle
+                  objets:(NSArray *)objets
+                  opacite:(nonnull NSNumber *)opacite
+                  duree:(nonnull NSNumber *)duree)
 RCT_EXTERN_METHOD(carteLibre:(RCTResponseSenderBlock)libre)
 RCT_EXTERN_METHOD(passer:(NSString *)cle
                   poses:(NSArray *)poses
@@ -183,6 +190,7 @@ RCT_EXPORT_VIEW_PROPERTY(orbite, NSArray)
 RCT_EXPORT_VIEW_PROPERTY(levee, NSNumber)
 RCT_EXPORT_VIEW_PROPERTY(solY, NSNumber)
 RCT_EXPORT_VIEW_PROPERTY(meubles, NSArray)
+RCT_EXPORT_VIEW_PROPERTY(hors, NSArray)
 RCT_EXPORT_VIEW_PROPERTY(baies, NSArray)
 RCT_EXPORT_VIEW_PROPERTY(foyers, NSArray)
 RCT_EXPORT_VIEW_PROPERTY(jardin, BOOL)

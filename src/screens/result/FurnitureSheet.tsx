@@ -595,6 +595,7 @@ export function FurnitureSheet({
   onQuete,
   onClose,
   onPick,
+  enMaquette = false,
   onGlisser,
   onLacher,
   poseValide = true,
@@ -620,6 +621,8 @@ export function FurnitureSheet({
   onQuete: (q: string) => void;
   onClose: () => void;
   onPick: (item: CatalogItem) => void;
+  /** Ouvert par-dessus la 3D : un meuble s'y touche, il ne se glisse pas. */
+  enMaquette?: boolean;
   /** Le meuble est en main, à ce point de l'écran. */
   onGlisser?: (item: CatalogItem, page: { x: number; y: number }) => void;
   /** Le doigt s'est levé : ici, ou nulle part si le geste a été interrompu. */
@@ -911,6 +914,8 @@ export function FurnitureSheet({
               <Text style={styles.catAide} maxFontSizeMultiplier={1.3}>
                 {titre !== TITRE_AJOUT && !onGlisser
                   ? 'Le nouveau meuble prend la même place.'
+                  : enMaquette
+                  ? 'Touchez celui que vous voulez poser.'
                   : 'Touchez-le, ou glissez-le sur le plan.'}
               </Text>
             )}
