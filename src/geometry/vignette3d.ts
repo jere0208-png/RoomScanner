@@ -153,8 +153,8 @@ export function rendreLeModele(
       const nzv = -nx * sy + nz * cy;
       const n = [nxv, ny * cp + nzv * sp, nzv * cp - ny * sp];
       const lambert = Math.max(0, n[0] * jour[0] + n[1] * jour[1] + n[2] * jour[2]);
-      // Le creux entre deux coussins reçoit moins de jour (voir `Atelier.creux`).
-      const f = propre ? (vue.nuances ? g.v[k + 6] : 1) : (AMBIANTE + (1 - AMBIANTE) * lambert) * g.v[k + 6];
+      // Le creux entre deux coussins, le ton d'une teinte (voir `Atelier.creux`, `tonDe`) : une part de lumière, que l'écran relit à sa puissance.
+      const f = propre ? (vue.nuances ? g.v[k + 6] : 1) : (AMBIANTE + (1 - AMBIANTE) * lambert) * Math.pow(g.v[k + 6], 1 / 2.2);
       const s: Sommet = { x: xv, u: y * cp + zv * sp, p: zv * cp - y * sp, r: cr * f, g: cg * f, b: cb * f };
       sommets.push(s);
       if (s.x < x0) x0 = s.x;

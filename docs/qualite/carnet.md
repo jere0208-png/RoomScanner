@@ -18,7 +18,12 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - Sans choix de matière encore : méridiennes de jardin, tables ovale et extensible, commodes, buffets, armoires, bureaux droits.
 - Petits objets à poser : livres, bougies, coussins, plaids, corbeilles, jeux, enceintes, vaisselle ; les poser SUR un meuble demande un aimant au plateau.
 - Lampes à poser et lampadaires : un seul modèle chacun ; commodes, buffets, meubles TV et bibliothèques : une seule forme par article.
-- Coût : crémaillère pleine 1 938 triangles, la plus chère des étagères ; mur de cadres 12 lots de dessin.
+- ALLÉGÉ (branche `tour8/catalogue-leger`, 01/01) : le catalogue demande 101 lots de dessin au lieu de 155 ; aucun article ni réglage ôté. Trois moyens, à garder pour tout article neuf :
+  - `tonDe` (`src/geometry/teintes.ts`) : une teinte plus sombre ou plus claire d'une teinte déjà là part dans le même lot, son jour porté par le sommet. Les trois verts ne font plus qu'un lot. Avant une teinte neuve, chercher un ton. À vérifier sur l'iPhone : les tons dans l'export en réalité augmentée (couleur par sommet).
+  - `partsGarnies` (`modelesReglables3d.ts`) : les planches se partagent un budget ; une planche de plus retire des objets, n'en déplace aucun. À sept planches, deux ou trois objets par planche.
+  - Un anneau réduit à un point, un triangle sans surface ne partent plus (4 % du catalogue, rien à voir à l'œil).
+- Bornes tenues par `catalogueleger` : 120 lots pour tout le catalogue, 11 par article, 2 100 triangles (lits et canapés 3 000), 3 000 pour toute étagère réglée, 50 lots pour un séjour plein.
+- GAIN SUIVANT, non codé : en Swift (`RoomScanVisite.swift`), un seul maillage sans couleur portant l'ombre de tous les meubles, sur le modèle de `noeudDesOmbres` pour les murs ; les lots de couleur cesseraient de porter ombre (`castsShadow = false`). Aujourd'hui chaque lot est redessiné dans chaque carte d'ombre : maquette du T3, environ 273 dessins par image, 59 ensuite. Calculé avant l'allègement, pas essayé. À surveiller : la transparence (verre et feuilles), un meuble qu'on déplace (le maillage d'ombre suit), la mémoire (positions en double).
 - Derniers choix : une rangée en tête du catalogue (`derniersMeubles.ts`), clés seulement ; garder aussi la matière serait mieux.
 - Épreuve à tenir : `reglagesdumeuble` (caisse, budget, chaque choix change l'image).
 - Créer un appartement complet de zéro : agent UX. Idées à voter : veille.
@@ -55,7 +60,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 ### Cotes et pièces voisines, où reprendre (`tour8/accroche-juste`, 01/01/2027)
 - **Fait** : une cote tapée est tenue, les pièces voisines gardent les leurs (`src/geometry/retailler.ts`, épreuves `piecealacotevoulue`). Toute règle du magasin se vérifie sur la suite COMPLÈTE : une liste de voisins choisie par nom de fichier a laissé passer `refairelescan`.
 - **Reste, du plus au moins grave** :
-  1. `addRoomBox` ne regarde la place libre qu'à mi-profondeur : une grande pièce accolée peut en recouvrir une autre (environ un appartement tiré au hasard sur dix).
+  1. Réglé (`tour8/une-piece`) : `addRoomBox` regarde toute sa place, et ne recouvre plus personne.
   2. Pièce tracée au doigt (l'autre `dejaLa` de `scanStore.ts`) : reprend encore un mur à 12 cm près, comme `addRoomRect` avant correction. Lu dans le code, pas essayé.
   3. À un coin qui mêle murs relevés et murs dessinés, la cote affichée peut rester fausse de 6 à 7 cm (3 cas sur 2 155).
   4. Appartement entièrement relevé : corriger une pièce pousse ses voisines au lieu de les rogner. Voulu, à regarder sur un vrai plan.
@@ -232,38 +237,19 @@ Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois
 
 - **Un logement tout prêt** (choix 48, `tour8/creer-un-appartement`) : FAIT. Studio, T2 et T3 meublés en tête de « Dessiner », ouverts en 3D. Regardé, il ne laisse rien ; touché, nommé ou envoyé, il est à la personne et ne s'efface plus seul, l'exemple non plus. Vignettes : la maquette l'emporte sur le trait, où l'on ne voyait pas les meubles. `logements.ts` change ? Relancer `tools/essai-web/vignettes-logements.js`.
 
-### UNE PIÈCE D'UN GESTE (choix 50), voté, PAS FAIT, à prendre par un agent neuf
+### UNE PIÈCE D'UN GESTE (choix 50) : FAIT (`tour8/une-piece`, 01/01/2027), où reprendre
 
-Partir de `tour8/creer-un-appartement`. Aujourd'hui, la deuxième pièce demande 5 appuis, 15 avec sa porte et sa fenêtre ; but : 2.
-
-*Ce qui est voté*
-- « Pièce » dans la barre d'Édition, en premier. « Murs droits » seulement s'il y a un mur à redresser. Le doublon quitte « … », sans perdre l'ajout d'une pièce par scan.
-- Une seule liste avec « Dessiner » : mêmes noms, mêmes mesures, « Sur mesure » compris, « Couloir » et non « Dégagement ». Tuiles de la même largeur. Après la pose, le tiroir revient.
-- La rangée défile à l'horizontale ; sortir vers le haut prend la pièce. Lâchée sur le tiroir ou hors de l'écran, rien n'est posé.
-- Bandeau au modèle commun, et qui dit vrai : « Chambre posée », « Chambre posée, sans fenêtre ».
-- Une poignée par côté libre ; jamais sur un mur scanné, ni sur le mur commun avec une pièce scannée. Sur un plan scanné, « Tirez ses côtés » n'y paraît pas. La cote voisine se cache quand la poignée la touche.
-
-*Les cas, une épreuve chacun*
-1. Aucune place : posée à côté, sans chevauchement ni porte ; la porte et la fenêtre viennent à l'accrochage.
-2. Mur à fenêtre évité ; porte existante réemployée.
-3. Mur trop court pour une porte.
-4. Pièce biscornue, mur en biais.
-5. Mezzanine et étages.
-6. Mur étiré : ouvertures et prises à la même distance du même coin, meubles adossés qui suivent, arrêt avec la limite écrite (« 3,20 m au plus »).
-7. Un « Annuler » rend tout.
-8. Un appel pendant le geste garde la dernière place vue.
-
-*Avant de dire prêt* : vraies images en sombre, en grand texte et en 375 × 667, barre à quatre tuiles et « Dessiner » comprises, avec tous les boutons. Recompter les appuis (`ux.md` § 4).
-
-*Déjà là*
-- `geometry/placeDePiece.ts` : `placeALaCloison` (bonne place contre un mur, demi-épaisseur d'un mur relevé comprise, fenêtre évitée, porte réemployée), `aCote` (aucune place), `estLibre`, `MUR_POUR_UNE_PORTE`. Cas 1 et 2 tenus sans la porte ni la fenêtre neuves.
-- `geometry/retailler.ts` et `moveRoom` : un côté poussé garde les cotes des voisines ; décollée d'un mur relevé, la pièce garde les siennes. Base du cas 6.
-- `suiteDuGeste` dans le magasin : un geste emboîté n'ajoute pas d'« Annuler » (cas 7).
-- `TuileDeChoix` et `RoomChoice` ; `MODELES_DE_PIECE` dans `AddRoomSheet.tsx`, la liste unique à tenir.
-
-*Ce qui manque* : la tuile et le tiroir, la prise au doigt, percer la porte et poser la fenêtre à l'accrochage, le bandeau, les poignées après la pose (elles n'existent que « neuve »), la limite écrite, les cas 3 à 6 et 8.
-
-*Vu en passant* : `addRoomBox` (pièce posée contre un mur touché) ne teste sa place qu'en un point et peut recouvrir une voisine, environ un appartement tiré au hasard sur dix ; `estLibre` peut y servir. `refairelescan.test.tsx` : deux épreuves « une pièce posée à côté, refaite puis annulée » étaient déjà rouges sur 7c96e24.
+- **Fait** : « Pièce » en premier dans la barre d'Édition, un tiroir qui reste ouvert ; touchée ou glissée, la pièce s'accroche avec sa porte et sa fenêtre ; une poignée par côté libre, la limite écrite ; les huit cas du carnet, une épreuve chacun (`unepiecedungeste`, `tiroirdespieces`).
+- **Toute pièce a sa porte** (retour du patron, WC sur l'exemple) : sur la cloison commune ; pas la place d'y percer, elle donne dehors et le bandeau le dit ; la première pièce aussi. « Changer la porte » est dans le bandeau. Jamais devant la porte d'entrée, ni sur un meuble s'il y a mieux. Tableau rejouable : `TABLEAU=1 npx jest toutepieceasaporte`.
+- **Où** : `placeDePiece.ts` choisit la place, `baiesDeLaPiece.ts` les ouvertures, `poserUnePiece` écrit, `motDeLaPiece.ts` parle.
+- **Reste, du plus au moins grave** :
+  1. Rien n'a tourné sur un iPhone : la prise vers le haut dans une rangée qui défile, surtout.
+  2. Après cinq secondes, le bandeau part ; la porte se change alors en la touchant, comme les autres.
+  3. Glissée par la personne devant un meuble, la porte peut battre dessus (28 places sur 803 sur l'exemple) ; le bouclier le dit.
+  4. Une porte double demandée sur un mur trop court prend la largeur qui tient ; l'app dit laquelle.
+  5. Sur un plan scanné, une pièce accolée à un passage libre le garde : le bandeau dit « sans porte » et propose « Mettre une porte ».
+  6. Tenue tout près du bord gauche, la pièce en vol sort un peu de l'écran ; le sol ne s'étire pas pendant le tirage, seulement au lâcher.
+- **Choisi sans vote, à regarder** : Dressing et Garage dans la liste ; quatre tuiles par rangée sur petit écran ; en mode Électricité, « Murs droits » est dans « … » (six cases coupaient tous les mots).
 
 ## À décider par le patron
 

@@ -14,7 +14,7 @@
  * UNE EXCEPTION : la pièce découpée dans une autre, qui l'enveloppe (une salle
  * d'eau tracée dans un studio). Là, c'est bien la cloison qu'on déplace.
  */
-import { insidePoly, niveauDe, roomOf, roomParts, souderLesRecouvrements, type Pt, type WallSeg } from './floorplan';
+import { epaisseurDe, insidePoly, niveauDe, roomOf, roomParts, souderLesRecouvrements, type Pt, type WallSeg } from './floorplan';
 
 type Piece = { id: string; wallIds?: string[] };
 export type Axe = 'x' | 'z';
@@ -93,7 +93,7 @@ export interface Pas<W, R> {
 const milieu = (c: Pt[], k: Axe) => (Math.min(...c.map((p) => p[k])) + Math.max(...c.map((p) => p[k]))) / 2;
 
 /** Deux sols l'un sur l'autre, de plus de `jeu` : au moins un point franc des deux. */
-function seChevauchent(a: Pt[], b: Pt[], jeu: number): boolean {
+export function seChevauchent(a: Pt[], b: Pt[], jeu: number): boolean {
   const borne = (k: Axe) => [
     Math.max(Math.min(...a.map((p) => p[k])), Math.min(...b.map((p) => p[k]))) + jeu,
     Math.min(Math.max(...a.map((p) => p[k])), Math.max(...b.map((p) => p[k]))) - jeu,
@@ -113,6 +113,41 @@ function seChevauchent(a: Pt[], b: Pt[], jeu: number): boolean {
 /** Passe-t-elle DAVANTAGE sur l'autre qu'avant ? Ce qui se recouvrait déjà n'est pas de notre fait. */
 const empiete = (avant: Pt[], apres: Pt[], autre: Pt[]): boolean =>
   [JEU, 0.05].some((jeu) => seChevauchent(apres, autre, jeu) && !seChevauchent(avant, autre, jeu));
+
+/** Ses murs sont-ils ceux d'une autre pièce, ou relevés ? Ce côté-là ne se tire pas au doigt (choix 50). */
+export function coteQuiSeTire(murs: readonly WallSeg[], rooms: readonly Piece[], roomId: string, k: Axe, bord: 1 | -1): boolean {
+  const r = rectangleDe(murs);
+  if (!r) return false;
+  const c = k === 'x' ? (bord > 0 ? r.x1 : r.x0) : bord > 0 ? r.z1 : r.z0;
+  const face = murs.filter((w) => Math.abs(w.a[k] - c) < DROIT && Math.abs(w.b[k] - c) < DROIT);
+  return face.length > 0 && face.every((w) => w.auNu && !rooms.some((x) => x.id !== roomId && x.wallIds?.includes(w.id)));
+}
+
+/**
+ * JUSQU'OÙ CE BORD PEUT ALLER sans rien rencontrer : la distance au premier mur
+ * sur son chemin, `Infinity` s'il n'y en a pas. `murs` : ceux de la pièce.
+ * Mur dessiné, axe sur axe ; mur relevé, son trait est sa face : on s'arrête
+ * une demi-épaisseur avant, comme une pièce qui s'y accole.
+ */
+export function courseDuBord(walls: readonly WallSeg[], murs: readonly WallSeg[], k: Axe, bord: 1 | -1): number {
+  const r = rectangleDe(murs);
+  if (!r) return 0;
+  const miens = new Set(murs.map((w) => w.id));
+  const o: Axe = k === 'x' ? 'z' : 'x';
+  const c = k === 'x' ? (bord > 0 ? r.x1 : r.x0) : bord > 0 ? r.z1 : r.z0;
+  const [o0, o1] = o === 'x' ? [r.x0 + 0.03, r.x1 - 0.03] : [r.z0 + 0.03, r.z1 - 0.03];
+  let course = Infinity;
+  for (const w of walls) {
+    if (w.type !== 'wall' || miens.has(w.id) || niveauDe(w) !== niveauDe(murs[0])) continue;
+    const [p, q] = w.a[o] <= w.b[o] ? [w.a, w.b] : [w.b, w.a];
+    if (q[o] < o0 || p[o] > o1) continue;
+    const au = (v: number) => (q[o] - p[o] < 1e-6 ? p[k] : p[k] + ((q[k] - p[k]) * (Math.min(Math.max(v, p[o]), q[o]) - p[o])) / (q[o] - p[o]));
+    const ds = (q[o] - p[o] < 1e-6 ? [p[k], q[k]] : [au(o0), au(o1)]).map((v) => (v - c) * bord);
+    if (Math.max(...ds) < -0.02) continue;
+    course = Math.min(course, Math.max(0, Math.min(...ds) - (w.auNu ? 0 : epaisseurDe(w) / 2)));
+  }
+  return course;
+}
 
 /**
  * UN BORD DE LA PIÈCE SE DÉPLACE DE `delta` LE LONG DE `k`. `bord` : 1 pour
