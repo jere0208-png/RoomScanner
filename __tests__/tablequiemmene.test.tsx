@@ -161,6 +161,17 @@ describe('La table glissée au doigt', () => {
     expect(ecart('c').x).toBeCloseTo(-0.4, 1);
   });
 
+  it('le doigt passé dans l’angle : sous le doigt aussi, toutes restent dans la pièce', () => {
+    const d = prendre('t');
+    for (let i = 1; i <= 10; i++) d.aller(-30.5 * i, 32 * i);
+    // Le plan retient la table contre les murs : ses chaises sont autour de CETTE table-là.
+    for (const id of ['a', 'b', 'c', 'd']) {
+      const t = enVol(id)!;
+      expect([id, t[12] > 0.07 && t[12] < 5.93 && t[14] > 0.07 && t[14] < 5.93]).toEqual([id, true]);
+    }
+    d.lever();
+  });
+
   it('jusqu’au mur et retour, dans le même geste : les écarts reviennent', () => {
     const ecarts = ['a', 'b', 'c', 'd'].map(ecart);
     const d = prendre('t');
