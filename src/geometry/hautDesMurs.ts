@@ -163,6 +163,8 @@ const unSeulRampant = (profil: readonly (number | undefined)[]) => (droiteDuProf
 const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9, touche: 0.09, epais: 0.12, derriere: 0.08, auDela: 0.12, peu: 0.3, trop: 0.2, bout: 0.12, etage: 0.07, sous: 0.06, seul: 0.1 };
 /** Une cloison voulue basse s'arrête entre 1,90 et 2,15 m ; au-delà, c'est un mur que RoomPlan a coupé (m). */
 const CLOISON_MAX = 2.25;
+/** Rien ne finit dans le vide plus haut que ça : ni paroi de douche, ni claustra, ni cloison sous une mezzanine (m). */
+const PAROI_MAX = 2.3;
 /** À moins de ça, le plafond lu est au haut même du mur : un faux plafond, ou le dessous d'un coffre (m). */
 const ARASE = 0.05;
 /** Une pente qui compte pour la hauteur d'un mur. */
@@ -192,6 +194,8 @@ export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, pl
   const milieu = longueur < 0.8 ? points : points.filter((p) => p.u > REMPLI.bout && p.u < longueur - REMPLI.bout);
   const peuVu = () => (sArreteNet(milieu) ? { doute: true as const } : {});
   if (H === undefined) return peuVu();
+  // Le dessous d'un coffre, sans doute : on n'a rien vu du vrai plafond.
+  if (Math.abs(H) < ARASE && !profond(couches.filter((p) => Math.abs(p.v - H) < ARASE), longueur)) return {};
   if (H < REMPLI.depuis) return { monte: Math.max(0, H) };
   // Trop loin pour un mur que RoomPlan aurait mal coupé : c'est un mur bas.
   if (H > MONTE.max) return { monte: 0 };
@@ -259,15 +263,42 @@ function sArreteNet(points: readonly PointDuHaut[]): boolean {
  * s'entasse à une seule hauteur, et quelque chose monte jusqu'à lui : le mur y va. Ou
  * rien ne monte : `doute`. Jamais un mur « ouvert » sur si peu.
  */
-function peuRegarde(points: readonly PointDuHaut[], longueur: number): { monte?: number; doute?: true; plafond?: number } {
+function peuRegarde(points: readonly PointDuHaut[], longueur: number): Pick<HautDeMur, 'monte' | 'doute' | 'suit' | 'plafond'> {
   const couches = points.filter((p) => p.quoi === 3 && p.v > REMPLI.depuis && p.w > 0.02).map((p) => p.v);
   const haut = tas(couches, 0.03);
   const { monte, doute } = monteeDuMur(points, longueur, haut.n < 6 || haut.n < couches.length * 0.7 ? undefined : haut.x);
   if (!doute && monte) return { monte };
-  // Un plafond juste au haut du mur : RoomPlan a raison de l'arrêter là, sauf sous un coffre.
-  const auRas = points.filter((p) => p.quoi === 3 && p.w > 0.02 && Math.abs(p.v) < ARASE - 0.01).map((p) => p.v);
-  const arase = auRas.length >= 40 && auRas.length > points.filter((p) => p.quoi === 3).length * 0.4;
-  return { ...(doute || monte === 0 ? { doute: true } : {}), ...(arase ? { plafond: mediane(auRas) } : {}) };
+  const auRas = points.filter((p) => p.quoi === 3 && p.w > 0.02 && Math.abs(p.v) < ARASE - 0.01);
+  const arase = auRas.length >= 40 && auRas.length > points.filter((p) => p.quoi === 3).length * 0.4 && profond(auRas, longueur);
+  return { ...(doute || monte === 0 ? { doute: true } : seSuit(points, longueur) ? { suit: true } : {}), ...(arase ? { plafond: mediane(auRas.map((p) => p.v)) } : {}) };
+}
+/**
+ * FAUX PLAFOND, OU DESSOUS D'UN COFFRE ? Les deux se lisent au haut même du mur, parce que
+ * RoomPlan s'y est arrêté. Un coffre ne va pas à soixante centimètres du mur ; un plafond,
+ * si, et tout du long. Près des bouts, ce qu'on voit au loin est le coffre du mur d'à côté.
+ */
+function profond(auRas: readonly PointDuHaut[], longueur: number): boolean {
+  return new Set(auRas.filter((p) => p.w > 0.6 && p.u > 0.4 && p.u < longueur - 0.4).map((p) => Math.floor(p.u / COL))).size >= 2;
+}
+/**
+ * LE MUR CONTINUE AU-DESSUS DE LA COUPE, dans son propre plan, sur quinze centimètres au moins
+ * et le tiers de ce qu'on en a vu. On n'a pas vu jusqu'où ; mais ce n'est pas le bord d'une
+ * cloison. Une armoire est devant, des plantes débordent : elles ne sont pas dans ce plan.
+ */
+function seSuit(points: readonly PointDuHaut[], longueur: number): boolean {
+  const debout = points.filter((p) => p.quoi < 2 && p.u > COL && p.u < longueur - COL && Math.abs(p.w) < 0.15);
+  const par = new Map<number, PointDuHaut[]>();
+  for (const p of debout) par.set(Math.floor(p.u / COL), [...(par.get(Math.floor(p.u / COL)) ?? []), p]);
+  let [vues, suivies] = [0, 0];
+  for (const ps of par.values()) {
+    const sous = ps.filter((p) => p.v > -0.3 && p.v < -0.04).map((p) => p.w);
+    if (sous.length < 4) continue;
+    vues++;
+    const plan = mediane(sous);
+    const dedans = (v0: number, v1: number) => ps.some((p) => p.v > v0 && p.v <= v1 && Math.abs(p.w - plan) < 0.03);
+    if (dedans(0.05, 0.1) && dedans(0.1, 0.15)) suivies++;
+  }
+  return suivies >= 3 && suivies >= vues * 0.3;
 }
 /**
  * LE PLAFOND DE CE MUR N'EST PAS TOUJOURS CELUI DU MILIEU DE LA PIÈCE. À plat dès le
@@ -313,7 +344,7 @@ function faceDAplomb(points: readonly PointDuHaut[], longueur: number, H: number
 }
 
 /** `face` : une face plane dont on n'a pas vu le dessous (`sansDessous`). `auLoin` : le plafond loin d'un mur que l'on croit sous une pente. */
-type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'monte' | 'doute' | 'coffre' | 'raison' | 'preuves'> & { face?: { de: number; a: number; avance: number }; auLoin?: number };
+type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'monte' | 'doute' | 'suit' | 'coffre' | 'raison' | 'preuves'> & { face?: { de: number; a: number; avance: number }; auLoin?: number };
 
 /**
  * CE QU'IL Y A AU-DESSUS DE CE MUR. `longueur` : celle du mur de RoomPlan ;
@@ -749,12 +780,13 @@ export function mursAuPlafond(
   const aDefaut = new Map<WallSeg, number>();
   /** Une cloison, pour autant qu'on sache : elle reste où RoomPlan l'a mise, et la carte n'y change rien ; un plafond passe aussi au-dessus d'une cloison. */
   const enDoute = new Set<WallSeg>();
-  /** Le plafond vu devant eux est à leur hauteur : faux plafond, ou dessous d'un coffre. De près, rien ne les distingue. */
-  const arases = new Set<WallSeg>();
+  /** Pas un bout de paroi ni de claustra : plus haut qu'eux, ou suivi au-dessus de la coupe. Sauf si l'on a vu un plafond à sa hauteur. */
+  const coupes = new Set(murs.filter((w) => w.height > PAROI_MAX));
   for (const h of r.hautsDesMurs ?? []) {
     const w = murs.find((x) => x.id === h.mur) ?? murs.find((x) => placeSur(x, h, (p) => p, 0.12) !== null);
     if (!w || vus.has(w) || enDoute.has(w)) continue;
-    if (h.plafond !== undefined && Math.abs(h.plafond) < ARASE) arases.add(w);
+    if (h.suit) coupes.add(w);
+    if (h.plafond !== undefined && Math.abs(h.plafond) < ARASE) coupes.delete(w);
     if (h.doute && basse(w)) {
       enDoute.add(w);
       continue;
@@ -777,8 +809,7 @@ export function mursAuPlafond(
   const volume = r.maillage?.volume;
   if (volume) {
     for (const w of murs) {
-      // La carte, elle, voit la pièce à un mètre du mur, où un coffre ne va plus : plus haut là-bas, le mur y monte.
-      if ((vus.has(w) && !(arases.has(w) && !auMilieu(w))) || enDoute.has(w) || w.height < 1.6 || long(w) < 0.6 || sommet(w) > leHautDesMurs - 0.03) continue;
+      if (vus.has(w) || enDoute.has(w) || w.height < 1.6 || long(w) < 0.6 || sommet(w) > leHautDesMurs - 0.03) continue;
       const lu = dansLaCarte(w, volume);
       if (lu === null) continue;
       vus.add(w);
@@ -817,9 +848,9 @@ export function mursAuPlafond(
         const ici = haut.get(w)!;
         const mesure = autres.some((x) => vus.has(x) && haut.get(x)! > sommet(x) + 0.03);
         // Un bout libre : une paroi de douche, un claustra. Il ne monte que de peu, et vers un plafond qu'on a vu ;
-        // ou jusqu'au voisin coupé du même trait ; ou s'il est déjà plus haut qu'eux, et que son plafond n'est pas là.
+        // ou jusqu'au voisin coupé du même trait ; ou si l'on sait que RoomPlan l'a coupé.
         const coupe = attaches.some((x) => memeTrait(w, x));
-        if (attaches.length === 0 || (attaches.length === 1 && !baieDe(w) && !coupe && (w.height <= CLOISON_MAX || arases.has(w)) && !(mesure && attaches.every((x) => haut.get(x)! - ici < 0.12)))) continue;
+        if (attaches.length === 0 || (attaches.length === 1 && !baieDe(w) && !coupe && !coupes.has(w) && !(mesure && attaches.every((x) => haut.get(x)! - ici < 0.12)))) continue;
         if (enDoute.has(w) && !coupe) continue;
         const H = Math.max(...attaches.map((x) => haut.get(x)!).filter((y) => y - ici > 0.03 && y - sommet(w) <= MONTE.max), -Infinity);
         if (!Number.isFinite(H) || (!mesure && enFace(w, autres))) continue;

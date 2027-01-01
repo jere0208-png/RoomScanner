@@ -160,8 +160,8 @@ describe('un doute, mur par mur', () => {
     }
   });
 
-  it('rien vu, un bout dans le vide : au-dessus de 2,25 m c’est un mur, il suit son voisin ; plus bas, une paroi ou un claustra', () => {
-    for (const [arret, attendu] of [[2.3, H], [2.1, 2.1], [1.95, 1.95]]) for (const surfaces of [enEpi(arret), ouverte(arret)]) {
+  it('rien vu, un bout dans le vide : au-dessus de 2,30 m c’est un mur, il suit son voisin ; plus bas, une paroi ou un claustra', () => {
+    for (const [arret, attendu] of [[2.35, H], [2.28, 2.28], [2.1, 2.1], [1.95, 1.95]]) for (const surfaces of [enEpi(arret), ouverte(arret)]) {
       for (const hautsDesMurs of [[], [{ mur: 'lu', longueur: 2.8, cote: 1, place: surfaces.length === 4 ? nord.place : [1.55, 2.2, 1, 0], etat: 'pasVu' }]]) {
         expect([arret, sommet({ modelPath: '', surfaces, objects: [], hautsDesMurs } as unknown as ScanResult, 'lu').toFixed(2)]).toEqual([arret, attendu.toFixed(2)]);
       }
@@ -184,27 +184,36 @@ describe('un doute, mur par mur', () => {
     }
   });
 
-  it('un plafond lu au haut même du mur : la carte dit si c’est un faux plafond, ou le dessous d’un coffre', () => {
-    const arase = (surfaces: SurfaceData[], plafond: number, place: number[], faux?: boolean) => {
-      const c = carte(surfaces);
-      if (faux) c.volume.plafond = c.volume.plafond.map((h) => Math.min(h, 230));
-      return ({ modelPath: '', surfaces, objects: [], maillage: c, hautsDesMurs: [{ mur: 'lu', longueur: 4, cote: 1, place, etat: 'plafond', plafond, monte: Math.max(0, plafond) }] }) as unknown as ScanResult;
-    };
-    const pourtour = piece(4, H, 2.3).map((s) => (s.id === 'nord' ? { ...s, id: 'lu' } : s));
-    for (const plafond of [-0.02, 0, 0.03]) {
-      expect(sommet(arase(pourtour, plafond, [2, 0, 1, 0]), 'lu')).toBeCloseTo(H, 2);
-      expect(sommet(arase(pourtour, plafond, [2, 0, 1, 0], true), 'lu')).toBeLessThan(2.34);
-      // Au milieu de la pièce, la carte verrait par-dessus une cloison.
-      expect(sommet(arase(avecRefend(2.3), plafond, milieu.place), 'lu')).toBeLessThan(2.34);
+  /** Des points à la main : `plan` couché ou debout, sur toute la longueur `L`, de `de` à `a` en `v` ou en `w`. */
+  const L = 2.8;
+  const couche = (v: number, de: number, a: number, [u0, u1] = [0, L]) => Array.from({ length: 900 }, (_, k) => ({ u: u0 + ((k % 30) + 0.5) * (u1 - u0) / 30, v: v + ((k % 5) - 2) * 0.003, w: de + (Math.floor(k / 30) + 0.5) * (a - de) / 30, quoi: 3, moyen: false }));
+  const debout = (w: number, de: number, a: number) => Array.from({ length: 1200 }, (_, k) => ({ u: ((k % 60) + 0.5) * L / 60, v: de + (Math.floor(k / 60) + 0.5) * (a - de) / 20, w: w + ((k % 5) - 2) * 0.003, quoi: 0, moyen: false }));
+  const pose = (surfaces: SurfaceData[], lu: Partial<HautDeMur>, place = nord.place) => sommet({ modelPath: '', surfaces, objects: [], hautsDesMurs: [{ mur: 'lu', longueur: L, cote: 1, place, ...lu }] } as unknown as ScanResult, 'lu');
+  const nordLu = (arret: number) => piece(4, H, arret).map((s) => (s.id === 'nord' ? { ...s, id: 'lu' } : s));
+
+  it('un plafond lu au haut même du mur : faux plafond s’il va loin, sinon le dessous d’un coffre, et le mur monte', () => {
+    const mur = debout(0.01, -0.7, -0.01);
+    // Le coffre ; puis celui du mur d'à côté, qu'on voit au loin mais à un seul bout.
+    for (const coffre of [couche(0, 0.02, 0.35), [...couche(0, 0.02, 0.35), ...couche(0, 0.05, 1.15, [0, 0.35])]]) {
+      const lu = lireLeDessus([...mur, ...coffre], L);
+      expect(lu.monte).toBeUndefined();
+      expect(pose(nordLu(2.2), lu)).toBeCloseTo(H, 2);
     }
+    const faux = lireLeDessus([...mur, ...couche(0, 0.02, 1.15)], L);
+    expect(faux.monte).toBeLessThan(0.02);
+    expect(pose(nordLu(2.2), faux)).toBeLessThan(2.22);
   });
-  it('un bout libre sous un faux plafond : peu regardé, mais son plafond est là, il reste', () => {
-    const h = (plafond?: number) => [{ mur: 'lu', longueur: 2.8, cote: 1 as const, place: nord.place, etat: 'pasVu' as const, plafond }];
-    expect(sommet({ modelPath: '', surfaces: ouverte(2.3), objects: [], hautsDesMurs: h(0.01) } as unknown as ScanResult, 'lu')).toBeCloseTo(2.3, 2);
-    expect(sommet({ modelPath: '', surfaces: ouverte(2.3), objects: [], hautsDesMurs: h() } as unknown as ScanResult, 'lu')).toBeCloseTo(H, 2);
-    // Le lecteur le dit lui-même : quelques points couchés au ras du mur, trop peu pour un plafond sûr.
-    const points = Array.from({ length: 60 }, (_, k) => ({ u: 0.05 + (k % 6) * 0.1, v: 0.01, w: 0.1 + (k % 9) * 0.1, quoi: 3, moyen: false }));
-    expect(lireLeDessus(points, 2.8)).toMatchObject({ etat: 'pasVu', plafond: 0.01 });
+  it('rien de couché, mais le mur lui-même se suit au-dessus de la coupe : un bout libre ne le retient pas', () => {
+    const bas = debout(0.01, -0.7, -0.01);
+    const suivi = lireLeDessus([...bas, ...debout(0.01, 0, 0.2)], L);
+    expect(suivi).toMatchObject({ etat: 'pasVu', suit: true });
+    for (const surfaces of [ouverte(2.1), enEpi(2.1)]) expect(pose(surfaces, suivi, surfaces.length === 4 ? nord.place : [1.55, 2.2, 1, 0])).toBeCloseTo(H, 2);
+    // Le bord net d'une cloison ; une armoire devant ; un carton posé dessus, qui déborde.
+    for (const dessus of [[], debout(0.5, -0.7, 0.2), debout(0.11, 0.02, 0.25)]) {
+      const lu = lireLeDessus([...bas, ...dessus], L);
+      expect(lu.suit).toBeUndefined();
+      expect(pose(enEpi(2.1), lu, [1.55, 2.2, 1, 0])).toBeCloseTo(2.1, 2);
+    }
   });
   it('un dressing d’angle, deux cloisons du même trait : ni l’une ni l’autre n’a été vue monter, elles restent', () => {
     const surfaces = [...piece(4, H, H), cote('lu', [0, 2], [2, 2], 2.05), cote('retour', [2, 2], [2, 0.8], 2.05)];

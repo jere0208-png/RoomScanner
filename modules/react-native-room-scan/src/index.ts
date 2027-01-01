@@ -540,6 +540,8 @@ export interface HautDeMur {
   monte?: number;
   /** Ce qui dépasse du mur ne touche pas le plafond : une armoire adossée, des plantes posées sur une cloison. Au pourtour de la pièce, le mur monte quand même ; au milieu, non (`mursAuPlafond`). */
   doute?: true;
+  /** Pas vu jusqu'où il va, mais on le suit lui-même au-dessus de la coupe : ce n'est pas le bord d'une cloison. */
+  suit?: true;
   coffre?: { de: number; a: number; avance: number; bas: number };
   /** Ce qui avançait et n'a pas été pris pour un volume. */
   raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou' | 'loin';
