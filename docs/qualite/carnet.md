@@ -702,3 +702,5 @@ Les plans abîmés, 01/01/2027 (`tour8/plans-abimes`). Un plan abîmé s'ouvre r
 5. Une liste qui n'en est plus une (`walls` en texte) laisse le plan « illisible », gardé tel quel. Une date illisible n'est pas réparée.
 6. Cuisine des formats 2 et 3 : redécoupée seulement si le plan vient d'un scan et n'a jamais été modifié (`createdAt` = `updatedAt`). Ailleurs rien ne dit quels meubles ont été rangés à la main. La hotte et la façade effacées par l'ancienne découpe ne reviennent pas.
 7. Épreuves : `plansrepares` (25 abîmes, cinq sortes de plans, d'ouvrir à exporter), `plansabimes` (chaque version). Un nouvel abîme s'ajoute en une ligne à la liste.
+
+À reprendre sur « face au mur » (vu sur les planches du 01/01/2027) : le mur de cadres « En escalier » laisse encore une bande vide entre le mur et le tiroir ; des noms de tuiles sont coupés (« Étagère sur équer… », « Étagère à crémaill… », « Télévision mur… » en grand texte) ; en 375 × 667, le message « Place libre » couvre la hauteur affichée.

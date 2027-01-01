@@ -171,7 +171,7 @@ describe('quand la pièce est déjà meublée', () => {
       expect([i.key, seul({ ...o, modele: undefined, devine: i.key })]).toEqual([i.key, reste]);
       if (reste && !estFixe(o)) restent.push(i.key);
     }
-    expect(restent.sort()).toEqual(['arbreChat', 'fauteuilRoulant', 'litBebe', 'litMedical', 'panierChien']);
+    expect(restent.sort()).toEqual(['arbreChat', 'chaiseHaute', 'fauteuilRoulant', 'litBebe', 'litMedical', 'panierChien', 'tableLanger']);
     // Le scan ne dit que « lit » : aux mesures d'un berceau il reste, un vrai lit part.
     expect(seul({ category: 'bed', width: 0.66, depth: 1.26, height: 0.9 })).toBe(true);
     expect(seul({ category: 'bed', width: 0.9, depth: 2, height: 0.5 })).toBe(false);

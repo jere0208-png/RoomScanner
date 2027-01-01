@@ -45,9 +45,9 @@ export const estFixe = (o: Pick<ObjectData, 'category' | 'modele' | 'devine'>): 
 
 /**
  * CE QUI RÉPOND À UN BESOIN NE PART JAMAIS (vote 52) : se déplacer, être soigné, se tenir ;
- * le bébé et l'animal qui dorment là. Une idée de décor ne les emporte pas, comme la cuisine.
+ * le bébé et l'animal de la maison. Une idée de décor ne les emporte pas, comme la cuisine.
  */
-const BESOIN = /fauteuilRoulant|medical|medicalis|deambulateur|levePersonne|soulevePersonne|verticalisateur|barreAppui|poigneeAppui|siegeDouche|rehausseur|chaisePercee|litBebe|berceau|couffin|(panier|couchage|coussin|niche|litiere|gamelle|cage)(Chien|Chat|Animal)?$|(Chien|Chat|Animal)$/i;
+const BESOIN = /fauteuilRoulant|medical|medicalis|deambulateur|levePersonne|soulevePersonne|verticalisateur|barreAppui|poigneeAppui|siegeDouche|rehausseur|chaisePercee|litBebe|berceau|couffin|chaiseHaute|tableLanger|(panier|couchage|coussin|niche|litiere|gamelle|cage)(Chien|Chat|Animal)?$|(Chien|Chat|Animal)$/i;
 const BESOINS = /^(fauteuilroulant|barreappui|siege|animal)$/i;
 /** Un lit relevé aux mesures d'un berceau : le scan ne dit que « lit ». */
 const litDeBebe = (o: Pick<ObjectData, 'category' | 'width' | 'depth'>): boolean =>
