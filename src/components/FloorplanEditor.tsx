@@ -5292,8 +5292,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     return (
       <>
         {[...objects]
-          // Les tapis d'abord, les caissons sous plafond en dernier : ils sont au-dessus de tout.
-          .sort((a, b) => rangDuDessin(a) - rangDuDessin(b) || Number(portesPar.has(a.id)) - Number(portesPar.has(b.id)))
+          // Ce qui est posé, après les meubles ; puis les tapis d'abord, les caissons sous plafond en dernier : ils sont au-dessus de tout.
+          .sort((a, b) => Number(portesPar.has(a.id)) - Number(portesPar.has(b.id)))
+          .sort((a, b) => rangDuDessin(a) - rangDuDessin(b))
           .sort((a, b) => passeDevant(a.id, devant, portesPar.get(a.id)) - passeDevant(b.id, devant, portesPar.get(b.id)))
           /*
             LE MEUBLE TENU SE DESSINE EN VOL — voir `SuitLeDoigt`. À sa
