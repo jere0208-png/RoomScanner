@@ -39,6 +39,7 @@
 import { MODELES_MAISON } from './modelesMaison3d';
 import { MODELES_ASSISES } from './modelesAssises3d';
 import { precisionsDe } from './precisions';
+import { MODELES_DECO } from './modelesDeco3d';
 import { MODELES_REGLABLES } from './modelesReglables3d';
 import { MODELES_TABLES } from './modelesTables3d';
 import { aLeMiroir } from './modelesOuvertures';
@@ -3460,7 +3461,7 @@ function plante(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   losange berbère tracé en gris, des franges aux deux bouts. Le dessin est
   tissé en rubans plats, deux triangles chacun : ni image, ni relief à payer.
 */
-function tapis(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+export function tapisBerbere(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const h = Math.min(H, EPAISSEUR_TAPIS);
   // Les franges prolongent la longueur ; sous un petit tapis, il n'y en a pas.
   const enLong = W >= D;
@@ -4237,11 +4238,11 @@ export function fabriquer(categorie: string, g: Gabarit, c: Omit<Commande, 'cate
   const cmd: Commande = { ...c, categorie: cat, modele: m };
   const gab: Gabarit = { W: Math.max(0.02, g.W), D: Math.max(0.02, g.D), H: Math.max(0.005, g.H) };
   // L'équipement du logement se reconnaît à sa clé exacte (voir `modelesMaison3d`) : un meuble relevé n'en a pas.
-  const maison = MODELES_MAISON[m] ?? MODELES_REGLABLES[m] ?? MODELES_ASSISES[m] ?? MODELES_TABLES[m];
+  const maison = MODELES_DECO[m] ?? MODELES_MAISON[m] ?? MODELES_REGLABLES[m] ?? MODELES_ASSISES[m] ?? MODELES_TABLES[m];
   if (maison) maison(a, gab, cmd);
   else if (cat === 'porte3d') porte3d(a, gab, cmd);
   else if (cat === 'fenetre3d') fenetre3d(a, gab, cmd);
-  else if (m.startsWith('tapis') || cat.includes('tapis') || cat.includes('rug')) tapis(a, gab, cmd);
+  else if (m.startsWith('tapis') || cat.includes('tapis') || cat.includes('rug')) tapisBerbere(a, gab, cmd);
   else if (m.startsWith('portemanteau') || cat.includes('portemanteau')) portemanteau(a, gab, cmd);
   else if (m.startsWith('miroir') || cat.includes('miroir') || cat.includes('mirror')) miroir(a, gab, cmd);
   else if (m.startsWith('lampe') || m.startsWith('lampadaire') || cat.includes('lampe') || cat.includes('lamp')) lampe(a, gab, cmd);

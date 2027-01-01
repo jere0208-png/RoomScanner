@@ -35,6 +35,7 @@ import {
   type Matiere,
 } from './modeles3d';
 import { BOIS, METAUX, matiereDe } from './matieresAuChoix';
+import { oeuvre } from './modelesDeco3d';
 import { origineDuDecor, precision } from './precisions';
 
 type V3 = [number, number, number];
@@ -92,35 +93,6 @@ function barreDeSonPosee(a: Atelier, L: number, y: number, h: number, z0: number
   a.boite(-L / 2, L / 2, y, y + h, z0 + 0.004, z1, 'noir', corps, { r: [0.012, 0.018, 0.018], seg: 2 });
   // La toile, d'un ton plus clair que le capot : c'est à elle qu'on la reconnaît.
   a.boite(-L / 2 + 0.03, L / 2 - 0.03, y + 0.01, y + h - 0.012, z0, z0 + 0.006, 'tissu', corps === TEINTES.noir ? TEINTES.anthracite : TEINTES.laineGrise, { r: [0.004, 0.006, 0.006], sans: ['arriere'] });
-}
-
-/** Une œuvre calme, à plat sur son papier : trois collines, un soleil. */
-function oeuvre(a: Atelier, x0: number, x1: number, y0: number, y1: number, z: number, sorte: string) {
-  const [l, h] = [x1 - x0, y1 - y0];
-  const plan = (pts: [number, number][], couleur: string, k: number) =>
-    a.polygone(pts.map(([u, v]): V3 => [x0 + u * l, y0 + v * h, z - 0.0006 * (k + 1)]), [0, 0, -1], 'papier', couleur);
-  const colline = (bas: number, haut: number, dec: number): [number, number][] => [
-    [0, 0],
-    ...Array.from({ length: 11 }, (_, k): [number, number] => [k / 10, bas + (haut - bas) * (0.5 + 0.5 * Math.sin(k / 10 * 4.4 + dec))]),
-    [1, 0],
-  ];
-  const disque = (cx: number, cy: number, r: number) => Array.from({ length: 22 }, (_, k): [number, number] => [cx + ((r * h) / l) * Math.cos((k * Math.PI) / 11), cy + r * Math.sin((k * Math.PI) / 11)]);
-  // Une colline n'est pas convexe : elle se pose en tranches.
-  const tranches = (pts: [number, number][], couleur: string, k: number) => {
-    for (let i = 1; i + 2 < pts.length; i++) plan([[pts[i][0], 0], [pts[i + 1][0], 0], pts[i + 1], pts[i]], couleur, k);
-  };
-  if (sorte === 'formes') {
-    plan([[0, 0], [1, 0], [1, 1], [0, 1]], TEINTES.ecru, 0);
-    plan(disque(0.34, 0.6, 0.3), TEINTES.terreCuite, 1);
-    plan([[0.46, 0.08], [0.86, 0.08], [0.86, 0.56], [0.46, 0.56]], TEINTES.ardoiseBleue, 2);
-    plan(disque(0.72, 0.68, 0.15), TEINTES.livres[3], 3);
-    return;
-  }
-  plan([[0, 0], [1, 0], [1, 1], [0, 1]], '#E9DDCB', 0);
-  plan(disque(0.68, 0.68, 0.13), TEINTES.terreCuite, 1);
-  tranches(colline(0.34, 0.56, 0.4), TEINTES.bleu, 2);
-  tranches(colline(0.2, 0.42, 2.6), TEINTES.sauge, 3);
-  tranches(colline(0.06, 0.26, 4.6), '#5F7466', 4);
 }
 
 const avecBarre = (c: Commande) => attribut(c, 'BarreDeSon') === 'oui';

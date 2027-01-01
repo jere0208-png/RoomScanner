@@ -14,6 +14,11 @@ export const PRECISIONS: Record<string, readonly string[] | undefined> = {
   // Retirée du catalogue au profit de la précédente ; les plans déjà faits la gardent.
   etagerebureau: ['Tablettes:1', 'Support:equerres', 'Matiere:naturel', 'Garniture:livres'],
   etageretablettes: ['Tablettes:3', 'Support:cache', 'Matiere:blanc', 'Garniture:livres'],
+  tapisuni: ['Motif:uni'],
+  tapismotif: ['Motif:arches'],
+  tapisorient: ['Motif:orient'],
+  tapisjute: ['Motif:jute'],
+  tapiscouloir: ['Motif:rayures'],
   etagerecremaillere: ['Tablettes:5', 'Support:cremaillere', 'Garniture:melange'],
 };
 
