@@ -41,7 +41,7 @@ import {
 import { Text } from './Texte';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RoomScanVisite, poserCameraDeVisite } from 'react-native-room-scan';
+import { RoomScanVisite, poserCameraDeVisite, quandLaCarteEstLibre } from 'react-native-room-scan';
 import { Iso3DView } from './Iso3DView';
 import { SOLAIRES } from '../ui/solaires';
 import { floorsOf, useScanStore } from '../store/scanStore';
@@ -184,6 +184,8 @@ const PERIODE_CARTE = 100;
  * déjà là.
  */
 export const SECOURS_PREMIERE_IMAGE = 2500;
+/** La maquette qui se prépare passe d'abord ; au-delà, la visite n'attend plus. */
+export const ATTENTE_DE_LA_CARTE = 12000;
 /** Le fondu d'entrée : bref, de quoi ne pas voir la scène surgir d'un coup. */
 const FONDU_ENTREE = 180;
 /**
@@ -854,7 +856,26 @@ export function Exploration({
     Avec « Réduire les animations », il se retire d'un coup.
   */
   const reduit = useReduceMotion();
-  const vueNativeMontee = visible && walls.length > 0 && !!RoomScanVisite && !!maille;
+  const visitePrevue = visible && walls.length > 0 && !!RoomScanVisite && !!maille;
+  // Montée pendant que la maquette se prépare, elle figerait l'écran : le voile, lui, reste vivant.
+  const [carteLibre, setCarteLibre] = useState(false);
+  useEffect(() => {
+    if (!visitePrevue) {
+      setCarteLibre(false);
+      return;
+    }
+    let la = true;
+    const libre = () => {
+      if (la) setCarteLibre(true);
+    };
+    if (typeof quandLaCarteEstLibre !== 'function' || !quandLaCarteEstLibre(libre)) libre();
+    const h = setTimeout(libre, ATTENTE_DE_LA_CARTE);
+    return () => {
+      la = false;
+      clearTimeout(h);
+    };
+  }, [visitePrevue]);
+  const vueNativeMontee = visitePrevue && carteLibre;
   const [premiereImage, setPremiereImage] = useState(false);
   const [voileLeve, setVoileLeve] = useState(false);
   const voileEntree = useRef(new Animated.Value(1)).current;
@@ -1196,7 +1217,7 @@ export function Exploration({
         {/* La 3D, à hauteur d'œil. Elle ne prend aucun doigt : les deux
             pouces sont pour la manette et le regard. */}
         <View ref={vueCapturee} collapsable={false} style={StyleSheet.absoluteFill} pointerEvents="none">
-          {visible && walls.length > 0 && RoomScanVisite && maille && (
+          {vueNativeMontee && RoomScanVisite && maille && (
             <RoomScanVisite
               style={StyleSheet.absoluteFill}
               maillage={maille.maillage}
@@ -1237,7 +1258,7 @@ export function Exploration({
         </View>
 
         {/* L'entrée : le ciel de la visite, et ce qui se prépare dessous. */}
-        {vueNativeMontee && !voileLeve && (
+        {visitePrevue && !voileLeve && (
           <Animated.View
             testID="voile-entree"
             pointerEvents="none"

@@ -801,6 +801,12 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private var abri: UIView?
   /// Celles qui se préparent : l'écran parti, plus personne d'autre ne les tient.
   private static var alAbri: [RoomScanVisite] = []
+  private static var quandRienNeSePrepare: [() -> Void] = []
+
+  /// Tout de suite, ou dès que plus aucune vue ne se prépare (fil principal).
+  static func quandLaCarteEstLibre(_ faire: @escaping () -> Void) {
+    if alAbri.isEmpty { faire() } else { quandRienNeSePrepare.append(faire) }
+  }
 
   private func mettreALAbri(_ ici: UIWindow) {
     let a = UIView(frame: vue.bounds)
@@ -822,6 +828,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     vue.frame = bounds
     a.removeFromSuperview()
     Self.alAbri.removeAll { $0 === self }
+    guard Self.alAbri.isEmpty else { return }
+    let suite = Self.quandRienNeSePrepare
+    Self.quandRienNeSePrepare = []
+    for faire in suite { faire() }
   }
 
   /*
@@ -3025,6 +3035,11 @@ final class RoomScanVisiteRegie: NSObject {
         poses: poses.map { $0.floatValue }, kVers: kVers.floatValue, pivot: pivot.floatValue,
         duree: duree.doubleValue / 1000, repart: repart, fini: { fini([$0]) })
     }
+  }
+
+  /** La visite attend que la maquette soit prête : voir `quandLaCarteEstLibre`, côté JavaScript. */
+  @objc func carteLibre(_ libre: @escaping RCTResponseSenderBlock) {
+    DispatchQueue.main.async { RoomScanVisite.quandLaCarteEstLibre { libre([]) } }
   }
 
   @objc func levee(_ cle: String, k: NSNumber, solY: NSNumber) {
