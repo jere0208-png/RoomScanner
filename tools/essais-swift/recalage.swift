@@ -101,7 +101,8 @@ func leRecalage() {
     deux = Passage()
     deux.tour(24) { _ in rien }
     deux.tour(24) { _ in ecart }
-    let fin = deux.restes[30...].map { simd_length($0) }.sorted()
+    // Le plafond ne se revoit qu'au tiers du tour : avant lui, rien ne dit la hauteur.
+    let fin = deux.restes[38...].map { simd_length($0) }.sorted()
     milieux.append(fin[fin.count / 2])
     queues.append(fin[fin.count * 9 / 10])
     // Le plafond, loin des bords et de la caisse : un seul exemplaire.
@@ -138,6 +139,13 @@ func leRecalage() {
   }
   verifier("après un saut, ce que l'image ne montre pas ne garde pas l'ancienne correction",
            abs(avant.y + 0.04) < 0.015 && abs(saute.memoire.recalage.correction.y) < 0.015, "\(avant.y) puis \(saute.memoire.recalage.correction.y)")
+
+  // Et si rien ne la redit jamais, on n'attend pas sans fin : une pièce neuve doit entrer.
+  let attend = saute.memoire.recalage.doute
+  for k in 0..<Recalage.ATTENDRE {
+    saute.image(SIMD3(1 + Float(k % 4) * 0.05, 1.1, 2.2), vers: SIMD3(0.2, 1.0, 0.3), glisse: SIMD3(-0.03, -0.04, -0.03))
+  }
+  verifier("la hauteur perdue s'attend, puis ne s'attend plus", attend && !saute.memoire.recalage.doute)
 
   var bouge = Passage()
   bouge.tour(24) { _ in rien }

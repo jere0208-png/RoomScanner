@@ -27,6 +27,10 @@ export const RECALAGE = {
   saut: 0.015,
   /** Après un saut, ce qui n'est pas redit n'entre pas s'il tombe à plus de ça de ce que la mémoire tient déjà (m). */
   ecarte: 0.01,
+  /** Une direction perdue se redit avec moins de preuves. */
+  perdue: 0.04,
+  /** Tant qu'elle ne l'est pas, ce que la mémoire n'a jamais vu par là reste dehors ; tant d'images au plus, ou une pièce neuve n'entrerait pas. */
+  attendre: 40,
 };
 export interface SuiteDuRecalage { corrections: V3[]; doutes: number; ecartes: number; refus: Record<string, number> }
 
@@ -60,6 +64,7 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
   let d: V3 = [0, 0, 0];
   /** Les directions que rien n'a redites depuis le dernier saut. */
   let tues: V3[] = [];
+  let depuis = 0;
   const suite: SuiteDuRecalage = { corrections: [], doutes: 0, ecartes: 0, refus: {} };
   const sortie: PointVu[] = [];
   const doute = (r: string) => { suite.doutes++; suite.refus[r] = (suite.refus[r] ?? 0) + 1; };
@@ -106,7 +111,7 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
           const tot = l[0] + l[1] + l[2];
           const t: V3 = [0, 0, 0];
           vues = [];
-          for (let k = 0; k < 3; k++) if (l[k] > R.direction * tot) {
+          for (let k = 0; k < 3; k++) if (l[k] > (Math.hypot(...sans(tues, [v[0][k], v[1][k], v[2][k]])) < 0.5 ? R.perdue : R.direction) * tot) {
             const x = (v[0][k] * b[0] + v[1][k] * b[1] + v[2][k] * b[2]) / l[k];
             for (let i = 0; i < 3; i++) t[i] += v[i][k] * x;
             vues.push([v[0][k], v[1][k], v[2][k]]);
@@ -126,6 +131,7 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
         d = garder(d);
         c = garder(c);
         tues = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+        depuis = 0;
       }
       // Ce que cette image montre est redit ; il reste ce qu'elle ne montre pas.
       if (bon) tues = tues.reduce<V3[]>((reste, t) => {
@@ -135,13 +141,14 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
       }, []);
       if (bon) d = [d[0] + R.pas * (c[0] - d[0]), d[1] + R.pas * (c[1] - d[1]), d[2] + R.pas * (c[2] - d[2])];
     }
+    if (++depuis > R.attendre) tues = [];
     suite.corrections.push([...d]);
     for (const x of im) {
       const p: V3 = [x.p[0] + d[0], x.p[1] + d[1], x.p[2] + d[2]];
       const n0: V3 = x.n[1] < -Math.SQRT1_2 ? [0, -1, 0] : (() => { const h = Math.hypot(x.n[0], x.n[2]) || 1; return [x.n[0] / h, 0, x.n[2] / h] as V3; })();
       if (x.n[1] <= Math.SQRT1_2 && tues.some((t) => Math.abs(t[0] * n0[0] + t[1] * n0[1] + t[2] * n0[2]) > 0.3)) {
         const e = Math.abs(ecart(p, n0));
-        if (Number.isFinite(e) && e > R.ecarte) { suite.ecartes++; continue; }
+        if (!(e <= R.ecarte)) { suite.ecartes++; continue; }
       }
       sortie.push({ ...x, p });
       if (!x.sur || x.n[1] > Math.SQRT1_2) continue;
