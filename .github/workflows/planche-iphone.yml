@@ -1,0 +1,155 @@
+# ESSAI SEULEMENT, jamais fusionné : les vues de la planche sur l'iPhone simulé (SceneKit), avant et après.
+name: Cuisine relevée (iPhone simulé)
+on:
+  push:
+    branches: ["essai/cuisine-vraie"]
+    paths: ["tools/planche/iphone/**", ".github/workflows/planche-iphone.yml"]
+concurrency: { group: 'cuisine-vraie-${{ github.ref_name }}', cancel-in-progress: true }
+permissions: { contents: write }
+env:
+  AVANT: 03eebc5
+  MAESTRO_VERSION: 2.10.0
+  MAESTRO_CLI_NO_ANALYTICS: 1
+  MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
+jobs:
+  planche:
+    runs-on: macos-15
+    timeout-minutes: 140
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      # Même Xcode que la compilation de l'IPA (SDK d'iOS 26, Liquid Glass).
+      - name: Choisir Xcode 26
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          xcodebuild -version
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Maestro tourne sur la JVM.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Installer les dépendances JS
+        run: npm ci
+
+      - name: Installer CocoaPods et les pods
+        run: |
+          bundle install
+          cd ios && bundle exec pod install
+
+      - name: Préparer les vues
+        run: |
+          for q in cuisineavant entreeavant; do mkdir $q; git archive $AVANT src | tar -x -C $q; done
+          cp -R src copie; mkdir entreeapres; mv copie entreeapres/src
+          for d in . cuisineavant entreeavant entreeapres; do node tools/planche/banc/preparer.js $d; node tools/planche/iphone/preparer.js $d; done
+
+      - name: Compiler pour le simulateur (Release, sans signature)
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -workspace RoomScanner.xcworkspace \
+            -scheme RoomScanner \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          APP="$PWD/build/Build/Products/Release-iphonesimulator/RoomScanner.app"
+          test -d "$APP"
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" >> "$GITHUB_ENV"
+
+      - name: Le JavaScript d'avant, dans la même app
+        run: |
+          H=$(find ios/Pods node_modules -type f -name hermesc -path '*osx*' | head -1); [ -n "$H" ] || H=$(find ios/Pods node_modules -type f -name hermesc | head -1)
+          mv src src-apres
+          for q in cuisineavant entreeavant entreeapres; do
+            cp -R "$APP_PATH" "$RUNNER_TEMP/$q.app"; cp -R $q/src src
+            npx react-native bundle --platform ios --dev false --minify true --reset-cache --entry-file index.js --bundle-output "$RUNNER_TEMP/$q.js" --assets-dest "$RUNNER_TEMP/$q.app"
+            "$H" -emit-binary -O -out "$RUNNER_TEMP/$q.app/main.jsbundle" "$RUNNER_TEMP/$q.js"; rm -rf src
+          done
+          mv src-apres src; cp -R "$APP_PATH" "$RUNNER_TEMP/cuisineapres.app"; md5 "$RUNNER_TEMP"/*.app/main.jsbundle
+
+      # Un iPhone de la version d'iOS la plus récente installée : de
+      # préférence l'iPhone 17, puis le 16, puis un Pro, puis n'importe lequel.
+      - name: Démarrer un simulateur
+        run: |
+          xcrun simctl list devices available -j > appareils.json
+          CHOIX=$(jq -r '
+            [ .devices | to_entries[]
+              | select(.key | test("SimRuntime\\.iOS-"))
+              | (.key | capture("iOS-(?<maj>[0-9]+)-(?<min>[0-9]+)")) as $v
+              | .value[]
+              | select(.name | startswith("iPhone"))
+              | . + { maj: ($v.maj | tonumber), min: ($v.min | tonumber),
+                      rang: (if .name == "iPhone 17" then 0
+                             elif .name == "iPhone 16" then 1
+                             elif (.name | test(" Pro$")) then 2
+                             else 3 end) } ]
+            | sort_by(-.maj, -.min, .rang) | first
+            | if . == null then "" else "\(.udid)|\(.name) (iOS \(.maj).\(.min))" end
+          ' appareils.json)
+          if [ -z "$CHOIX" ]; then
+            echo "Aucun iPhone disponible :"; xcrun simctl list devices available; exit 1
+          fi
+          UDID="${CHOIX%%|*}"
+          echo "Simulateur choisi : ${CHOIX#*|} — $UDID"
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          echo "SIM_NOM=${CHOIX#*|}" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          # Une barre d'état propre pour des captures comparables.
+          xcrun simctl status_bar "$UDID" override \
+            --time 9:41 --batteryState charged --batteryLevel 100 \
+            --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl ui "$UDID" appearance light || true
+
+      - name: Installer l'app sur le simulateur
+        run: |
+          xcrun simctl install "$SIM_UDID" "$APP_PATH"
+          # Les autorisations d'avance : aucune fenêtre d'iOS sur le parcours.
+          xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
+          echo "App installée : $APP_ID"
+
+      - name: Installer Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+
+      - name: Prendre les vues
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "360000"
+        run: |
+          for p in cuisine entree; do
+            node tools/planche/iphone/parcours.js .maestro/planche-$p.yaml $p
+            for q in avant apres; do
+              for essai in 1 2; do
+                mkdir -p sortie/$p-$q
+                xcrun simctl uninstall "$SIM_UDID" "$APP_ID" || true
+                xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/$p$q.app"; xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
+                maestro --device "$SIM_UDID" test .maestro/planche-$p.yaml -e APP_ID="$APP_ID" --test-output-dir "brut/$p-$q-$essai" --debug-output "debug/$p-$q-$essai" && OK=1 || OK=0
+                for v in $(node -p "Object.keys(require('./tools/planche/banc/vues-$p.json')).join(' ')"); do find . -maxdepth 7 -name "$v.png" -not -path './sortie/*' -exec cp {} sortie/$p-$q/ \; -delete || true; done
+                [ $OK = 1 ] && break
+              done
+            done
+          done
+          ls -R sortie; test -s sortie/cuisine-apres/ligne.png
+      - name: Publier
+        if: always()
+        run: |
+          mkdir -p sortie/journal; find debug -name '*.log' -size -400k -exec cp {} sortie/journal/ \; || true
+          cd sortie && git init -q -b p && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -A && git commit -q -m "Planche du réalisme (iPhone simulé) ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" p:captures-${GITHUB_REF_NAME#essai/}-iphone
