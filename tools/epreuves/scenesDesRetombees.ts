@@ -45,7 +45,7 @@ export interface SceneDeHaut {
 }
 
 /** Ce que l'app sait autour du mur : sa fenêtre, ses meubles déclarés. */
-export const autourDeLaScene = (s: SceneDeHaut): AutourDuMur => ({ baies: s.mur.vitre ? [s.mur.vitre] : [], objets: s.objets ?? [] });
+export const autourDeLaScene = (s: SceneDeHaut): AutourDuMur => ({ baies: [s.mur.vitre, s.mur.creux?.u].filter((u): u is [number, number] => !!u), objets: s.objets ?? [] });
 
 /** `monte` : RoomPlan a mené le mur jusqu'au plafond, sans voir ce qui en descend. Aucun relevé ne dit lequel des deux il fait. */
 export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): SceneDeHaut {
@@ -125,7 +125,7 @@ export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): Sce
     case 'voilageTendu': vitre(2.1); drap([0.03, L - 0.03], H - h.entre(0, 0.04), h.entre(0.07, 0.16), h.entre(0, 0.006)); s.arret = auHasard(); break;
     // Le bandeau va parfois d'un angle à l'autre : tissu une fois sur deux, planche sinon.
     case 'cantonniere': case 'cantonniereRigide': case 'bandeauMurAMur': {
-      const [bas, a, t] = [H - h.entre(0.18, 0.35), h.entre(0.1, 0.2), h.entre(0, 0.05)];
+      const [bas, a, t] = [H - h.entre(0.18, 0.4), h.entre(0.1, 0.24), h.entre(0, 0.05)];
       const [g, d] = famille === 'bandeauMurAMur' ? [0, L] : [u0 - h.entre(0.05, 0.35), u0 + large + h.entre(0.05, 0.35)];
       vitre(2.1);
       if (famille === 'cantonniere' || (famille === 'bandeauMurAMur' && h.nu() < 0.5)) mur.tissus.push({ u: [g, d], v: [bas, H - t], w: a, pli: h.entre(0, 0.02), onde: h.entre(35, 55) });

@@ -89,6 +89,7 @@ export const CONDITIONS_MUR: Record<string, ReglagesDuMur> = {
     après des passages qui ont glissé de quelques centimètres. Aucune mesure du flou.
   */
   'vrai relevé': { images: 56, passages: 4, flou: 1, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
+  'vrai relevé, flou 2 px': { images: 56, passages: 4, flou: 2, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
 };
 
 /** `taille` : un mur donné, celui d'un logement ; sinon il se tire aussi. */
