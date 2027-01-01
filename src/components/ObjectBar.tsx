@@ -199,6 +199,7 @@ export function ObjectBar({
   nom = object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category),
   onMemeLargeur,
   bloque,
+  retenu,
   onPassage,
   teinte,
   onTeinte,
@@ -268,6 +269,11 @@ export function ObjectBar({
   sol?: number;
   /** Le meuble heurte le battant d'une porte : la phrase qui le dit. */
   bloque?: string | null;
+  /**
+   * La mesure tapée n'est pas passée : la phrase qui dit quoi écarter. Elle
+   * prend la place des flèches, qui pousseraient CE meuble-ci.
+   */
+  retenu?: string | null;
   onPassage?: () => void;
   /**
    * LA COULEUR DU MEUBLE EN 3D — relevé du patron, point 9 de la réflexion
@@ -537,11 +543,15 @@ export function ObjectBar({
           ) : null}
         </View>
       )}
-      {(onNudge || verrou) && (
+      {(onNudge || verrou || retenu) && (
         /* Le filet passe ICI : au-dessus de ce qui règle, sous ce qui nomme.
            Voir `bandeauFilet`. */
-        <View style={[styles.nudgeRow, styles.bandeauFilet, local.fleches]}>
-          {onNudge && !verrou && (
+        <View style={[styles.nudgeRow, styles.bandeauFilet, local.fleches, !!retenu && local.placeDesFleches]}>
+          {retenu ? (
+            <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(2)}>
+              {retenu}
+            </Text>
+          ) : onNudge && !verrou && (
             <>
               {fleche('Déplacer vers le haut', 0, -1, SOLAIRES.flecheHaut)}
               {fleche('Déplacer vers la gauche', -1, 0, SOLAIRES.flecheGauche)}
@@ -552,7 +562,7 @@ export function ObjectBar({
               <Text style={styles.nudgeNote} maxFontSizeMultiplier={1}>1 cm · maintenir</Text>
             </>
           )}
-          {verrou && <Text style={[styles.nudgeNote, local.notePleine]} maxFontSizeMultiplier={PLAFOND_BARRE}>Verrouillé : il ne bouge plus.</Text>}
+          {verrou && !retenu && <Text style={[styles.nudgeNote, local.notePleine]} maxFontSizeMultiplier={PLAFOND_BARRE}>Verrouillé : il ne bouge plus.</Text>}
         </View>
       )}
       {/*
@@ -631,6 +641,8 @@ const local = StyleSheet.create({
   cadenas: { marginRight: 4 },
   notePleine: { flexShrink: 1 },
   fleches: { gap: 5 },
+  /** Une flèche, le retrait et le filet de la rangée : la phrase n'y change pas la hauteur de la fiche. */
+  placeDesFleches: { minHeight: 34 + 6 + StyleSheet.hairlineWidth },
   puce: {
     flexDirection: 'row',
     alignItems: 'center',

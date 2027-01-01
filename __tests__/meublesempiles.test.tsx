@@ -264,7 +264,7 @@ describe('Sous « Mesures »', () => {
     ouvrir([BAS, FOUR, HAUT]);
     ouvrirLesMesures('four');
     act(() => barre().onHeight!(0.9));
-    const dite = t.root.findAll((n) => n.props.children === barre().bloque && 'numberOfLines' in n.props)[0].props.numberOfLines;
+    const dite = t.root.findAll((n) => n.props.children === barre().retenu && 'numberOfLines' in n.props)[0].props.numberOfLines;
     act(() => Dimensions.set({ window: avant }));
     expect(dite).toBe(2);
   });
@@ -273,9 +273,9 @@ describe('Sous « Mesures »', () => {
     ouvrirLesMesures('four');
     act(() => barre().onHeight!(0.9));
     expect(le('four').height).toBeCloseTo(0.55, 2);
-    expect(barre().bloque).toBe('0,55 m au plus : remontez le meuble haut.');
+    expect(barre().retenu).toBe('0,55 m au plus : remontez le meuble haut.');
     act(() => barre().onHeight!(0.4));
     expect(le('four').height).toBeCloseTo(0.4, 2);
-    expect(barre().bloque).toBeNull();
+    expect(barre().retenu).toBeUndefined();
   });
 });

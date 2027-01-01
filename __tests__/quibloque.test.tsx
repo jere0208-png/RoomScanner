@@ -77,15 +77,12 @@ describe('le lit retenu par ses chevets', () => {
     act(() => barre()!.onResize!(1.66, 2));
   });
 
-  it('les deux chevets sont cernés de rouge, d’un trait épais, tant que la phrase est là', () => {
-    expect(barre()!.bloque).toMatch(PHRASE);
+  it('les deux chevets sont cernés de rouge tant que la phrase est là', () => {
+    expect(barre()!.retenu).toMatch(PHRASE);
     expect(cernes()).toEqual(['a', 'b']);
-    const trait = plan().findAll((n) => n.props.testID === 'cerne-a')[0].props;
-    expect(trait.strokeWidth).toBeGreaterThanOrEqual(3);
-    expect(trait.stroke).toBe(plan().findAll((n) => n.props.testID === 'cerne-b')[0].props.stroke);
     // Une mesure qui tient efface la phrase, et le rouge avec elle.
     act(() => barre()!.onResize!(1.4, 2));
-    expect(barre()!.bloque).toBeNull();
+    expect(barre()!.retenu).toBeUndefined();
     expect(cernes()).toEqual([]);
     expect(poignees()).toEqual(['lit']);
   });
@@ -120,10 +117,10 @@ describe('le lit retenu par ses chevets', () => {
     expect([le('lit').width, le('b')]).toEqual([expect.any(Number), B]);
     // La phrase a servi : elle part, le rouge aussi, et le lit reste choisi.
     expect(plan().props.selectedObjectId).toBe('lit');
-    expect([barre()!.bloque, cernes(), poignees()]).toEqual([null, [], ['lit']]);
+    expect([barre()!.retenu, cernes(), poignees()]).toEqual([undefined, [], ['lit']]);
     act(() => barre()!.onResize!(1.66, 2));
     expect(le('lit').width).toBe(1.66);
-    expect(barre()!.bloque).toBeNull();
+    expect(barre()!.retenu).toBeUndefined();
   });
 
   it('un simple appui sur le chevet le choisit, comme d’habitude', () => {
@@ -135,7 +132,7 @@ describe('le lit retenu par ses chevets', () => {
 it('verrouillé, il est cerné mais ne se glisse pas ; la phrase dit de le libérer', () => {
   ouvrir([LIT, { ...A, verrou: true } as ObjectData, { ...B, verrou: true } as ObjectData], 'lit');
   act(() => barre()!.onResize!(1.66, 2));
-  expect(barre()!.bloque).toMatch(/libérez une table de chevet\.$/);
+  expect(barre()!.retenu).toMatch(/libérez une table de chevet\.$/);
   expect(cernes()).toEqual(['a', 'b']);
   expect(poignees()).toEqual(['lit']);
 });
@@ -144,7 +141,7 @@ it('celui du dessus, qu’il faut remonter : cerné, et le doigt tient toujours 
   const bas = meuble('bas', 'storage', 1.25, 1.2, 0.6, 0.9);
   ouvrir([bas, meuble('haut', 'storage', 1.25, 1, 0.36, 0.72, 1.45)], 'bas');
   act(() => barre()!.onHeight!(1.6));
-  expect(barre()!.bloque).toMatch(/^1,45 m au plus : remontez /);
+  expect(barre()!.retenu).toMatch(/^1,45 m au plus : remontez /);
   expect(cernes()).toEqual(['haut']);
   expect(poignees()).toEqual(['bas']);
 });

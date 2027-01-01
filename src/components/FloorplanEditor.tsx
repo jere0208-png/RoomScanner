@@ -5277,7 +5277,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     transform={`translate(${p.x}, ${p.y}) rotate(${((f.yaw + rotTraits) * 180) / Math.PI})`}
                     fill="none"
                     stroke={c.danger}
-                    strokeWidth={4}
+                    // Le trait du meuble choisi, en rouge : plus épais, il pesait plus que lui.
+                    strokeWidth={2.5}
                     pointerEvents="none"
                   />
                 );
@@ -6616,6 +6617,16 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         const taille = cotesArbitrees.tailles.get(id);
         if (taille && !mursTus.has(id.startsWith('r:') ? id.slice(2, id.lastIndexOf(TRONCON)) : id.slice(2))) noms.push(autourDe(porterLaPlace(q, mMots, mapping), { w: taille.w + 2, h: taille.h + 4 }));
       }
+    // Ni sur les meubles cernés de rouge : « 1,02 m » en cachait un coin.
+    for (const x of meublesDuNiveau)
+      if (retenuPar?.ids.includes(x.id)) {
+        const e = footprintOf(x, partOf, facesPlan);
+        const q = mapping.toPx({ x: e.cx, z: e.cz });
+        const [cos, sin] = [Math.abs(Math.cos(e.yaw + view.rot)), Math.abs(Math.sin(e.yaw + view.rot))];
+        const w = (e.width * cos + e.depth * sin) * mapping.scale + 3;
+        const h = (e.width * sin + e.depth * cos) * mapping.scale + 3;
+        noms.push({ x: q.x - w / 2, y: q.y - h / 2, w, h });
+      }
     const poses = placesDesDegagements(lignes, { x: p.x - hw + 10, y: p.y - hh + 10, w: 2 * hw - 20, h: 2 * hh - 20 }, commandes, !estVerrouille(o), encreDuChoisi, (q) => !contour || insidePoly(mapping.toMeters(q), contour), noms, layout);
     return lignes.map(({ from, to, texte }, i) => {
       const pose = poses[i];
@@ -7702,7 +7713,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                                           .filter((x) => x.id !== o.id && estSousLeDoigt(x, q))
                                           .sort((x, y) => x.width * x.depth - y.width * y.depth)[0]
                                       : undefined;
-                                  onSelectObject(voisin?.id ?? null);
+                                  // Une phrase prend la place des flèches : ce premier appui les
+                                  // rappelle (voir `retenuIci`), le suivant relâche.
+                                  onSelectObject(voisin?.id ?? (retenuPar ? o.id : null));
                                 }
                               : undefined
                           }

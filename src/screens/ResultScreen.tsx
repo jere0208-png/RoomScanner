@@ -3577,6 +3577,15 @@ export function ResultScreen() {
     retenu && selectedObject && objDims && retenu.objets === objects && !retenu.ids.includes(selectedObject.id) && !porteGenee(bloquages, selectedObject.id)
       ? retenu
       : null;
+  // Et elle ne revient pas : « Annuler » ramenait les meubles où ils étaient, et la phrase avec eux.
+  useEffect(() => {
+    if (retenu && !retenuIci) setRetenu(null);
+  }, [retenu, retenuIci]);
+  // Le meuble part sous le doigt : ses flèches reviennent tout de suite, pas au lâcher.
+  useEffect(
+    () => (retenu ? useEnVol.subscribe((v) => v.objet?.id === selectedObjectId && setRetenu(null)) : undefined),
+    [retenu, selectedObjectId],
+  );
   /** Ce qui ne va pas à la place où on le tient, au centimètre : « Dépasse de 12 cm » se compte sous le doigt. */
   const pucesDuMeuble = (enMain: ObjectData) => {
     const { calage: niche, passage: verdict, dansLaPiece: place } = verdictsDe(enMain);
@@ -5395,6 +5404,7 @@ export function ResultScreen() {
         return;
       }
       undo();
+      setRetenu(null);
       // « Étage d'avant remplacé · Annuler » défaisait alors un relevé de plus.
       useAstuce.getState().oublierLesAnnulations();
       direLeRetour('annule', cleDuDernierRetour());
@@ -6451,6 +6461,11 @@ export function ResultScreen() {
                 haptic('leger');
                 return;
               }
+              if (id && id === selectedObjectId && retenuIci) {
+                // Le meuble retenu, touché : on rend ses flèches, il reste en main.
+                setRetenu(null);
+                return;
+              }
               if (id) ouvrirAuToucher(id);
               seuleSelection('meuble');
               if (id) effacerRetour();
@@ -7475,7 +7490,8 @@ export function ResultScreen() {
                   passage={verdict}
                   teinte={selectedObject.teinte ?? null}
                   onTeinte={() => setMeubleATeinter(selectedObject.id)}
-                  bloque={porteGenee(bloquages, selectedObject.id) ?? retenuIci?.par ?? null}
+                  bloque={porteGenee(bloquages, selectedObject.id) }
+                  retenu={retenuIci?.par}
                   onPassage={() =>
                     verdict &&
                     alerte(verdict.ok ? 'Il passe' : 'Il ne passe pas', verdict.detail)
