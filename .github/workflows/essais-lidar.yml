@@ -22,3 +22,4 @@ jobs:
           for v in $(cat tools/versions); do git worktree add -q ../v$v $v; ln -s $PWD/node_modules ../v$v/node_modules; for l in regler voir; do echo $v $l; done; done | xargs -P 4 -L 1 sh -c 'RACINE=$PWD/../v$0 CORPUS=$PWD/corpus FICHIERS=$1 SORTIE=$PWD/o/$0.$1.json node tools/nu2.cjs $PWD/../v$0 tools/rejouer.ts'
           for l in regler voir; do echo "== $l"; python3 tools/tab.py $(cat $(pwd)/tools/versions | tr '\n' ' ' | sed "s#\([^ ]*\) #o/\1.$l.json #g"); done
           echo "== voir, par condition"; python3 tools/tab.py -c $(cat tools/versions | tr '\n' ' ' | sed "s#\([^ ]*\) #o/\1.voir.json #g")
+          echo "== restes"; python3 tools/restes.py $(tail -1 tools/versions)
