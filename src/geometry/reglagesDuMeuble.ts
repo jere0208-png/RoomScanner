@@ -208,8 +208,9 @@ export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {
 }
 
 /** Une couleur choisie couvre le bois ou le plateau : choisir une matière rend la sienne au meuble. */
-const laTeinteCouvre = (m: string, cle: string) =>
+const couvre = (m: string, cle: string) =>
   cle === 'Plateau' || cle === 'Cadre' || (cle === 'Matiere' && estUneEtagere(m)) || (cle === 'Pot') || (cle === 'Metal' && /^miroir/.test(m)) || (cle === 'Bois' && !MATIERES.some(([r, c]) => c === 'Housse' && r.test(m)));
+export const laTeinteCouvre = (modele: string | undefined, cle: string): boolean => couvre(cleDe(modele), cle);
 
 /**
  * LE MEUBLE, UN RÉGLAGE CHANGÉ. Une télé garde le centre de son écran, une
@@ -261,7 +262,7 @@ export function appliquerLeReglage(o: MeubleARegler, cle: string, valeur: string
     if (cle === 'Tablettes') return haute(avecPrecision(attributes, 'Tablettes', Number(valeur)));
     if (cle === 'Support' || cle === 'Garniture') return haute(avecPrecision(attributes, cle, valeur));
   }
-  return { ...meme, attributes: avecPrecision(attributes, cle, valeur), ...(o.teinte && laTeinteCouvre(m, cle) ? { sansTeinte: true } : {}) };
+  return { ...meme, attributes: avecPrecision(attributes, cle, valeur), ...(o.teinte && couvre(m, cle) ? { sansTeinte: true } : {}) };
 }
 
 /** Les précisions qu'on a choisies pour un meuble : elles ne passent pas à celui qui le remplace. */

@@ -47,6 +47,7 @@ import { accrochesSurUneBaie } from '../geometry/poserAuMur';
 import { PoserAuMur } from '../components/mur/PoserAuMur';
 import { peutPoserAuMur, useMurEn3D, type MurTouche } from '../components/mur/useMurEn3D';
 import { EclairageSheet } from '../components/EclairageSheet';
+import { IdeesMeublesSheet } from '../components/IdeesMeublesSheet';
 import { LuminaireDuPlan } from '../components/LuminaireSheet';
 import { interrupteurAPoser, seRemplace } from '../geometry/pieceAEclairer';
 import { LaserSheet } from './result/LaserSheet';
@@ -266,7 +267,7 @@ import { haptic } from '../ui/haptic';
 import { nomEnClair } from '../ui/nomDuPlan';
 import { annoncerAccesPhotos, prendreUnePhoto } from '../ui/photos';
 import { CeilingIcon } from '../components/CeilingIcon';
-import { rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
+import { lesMeublesHauts, rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
 import {
   BORNES_ALLEGE,
   BORNES_HAUTEUR,
@@ -1700,6 +1701,8 @@ export function ResultScreen() {
   /** On est parti de « Décorer » chercher des lampes : on y revient, sur cette pièce. */
   const [eclaireeDepuisDecorer, setEclaireeDepuisDecorer] = useState<string | null>(null);
   const [lampesPosees, setLampesPosees] = useState(0);
+  /** Les idées de meubles : la pièce, et d'où l'on vient, pour y revenir. */
+  const [ideesDe, setIdeesDe] = useState<{ piece: string; depuis: 'decorer' | 'meubler'; pieces?: { id: string; name: string }[] } | null>(null);
   /** Une pièce éclairée sans place pour son interrupteur : à dire en quittant « Décorer ». */
   const interDehors = useRef<string | null>(null);
   /** Le luminaire dont on règle le modèle — seul, ou toute sa ligne. */
@@ -6881,14 +6884,7 @@ export function ResultScreen() {
                 const sol = solDesMurs(part.walls);
                 const sousMeubles = rubanSousLesMeubles(
                   contour,
-                  objects
-                    .map((o) => toFootprint(o))
-                    .filter(
-                      (f) =>
-                        (/^meubleHaut/.test(f.modele ?? '') ||
-                          (f.category === 'storage' && f.yCenter - f.height / 2 - sol > 1.2)) &&
-                        pointInPolygon({ x: f.cx, z: f.cz }, contour),
-                    ),
+                  lesMeublesHauts(objects.map((o) => toFootprint(o)), sol).filter((f) => pointInPolygon({ x: f.cx, z: f.cz }, contour)),
                   at,
                 );
                 setMenu({
@@ -9890,6 +9886,15 @@ export function ResultScreen() {
           if (piece) useScanStore.getState().allerAuNiveau(niveauDe(piece));
           ouvrirApres(() => setEclairee(id));
         }}
+        onIdees={(id) => {
+          setDecorant(false);
+          setDecoree(id);
+          setEclaireeDepuisDecorer(id);
+          setLampesPosees(0);
+          const piece = toutesLesPieces.find((r) => r.id === id);
+          if (piece) useScanStore.getState().allerAuNiveau(niveauDe(piece));
+          ouvrirApres(() => setIdeesDe({ piece: id, depuis: 'decorer' }));
+        }}
         onMeubler={(id) => {
           setDecorant(false);
           // « Décorer » liste tout le logement ; le catalogue pose au niveau affiché.
@@ -9924,6 +9929,39 @@ export function ResultScreen() {
           }
           // Un seul « Annuler » : en Édition, la flèche est déjà sous le doigt.
           astuce(dehors ? `Éclairage posé. ${dehors}` : 'Éclairage posé.', editMode ? undefined : { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
+        }}
+      />
+      {/* ---------- Meubler toute une pièce d'un coup ---------- */}
+      <IdeesMeublesSheet
+        roomId={ideesDe?.piece ?? null}
+        plan={planAEclairer}
+        pieces={ideesDe?.pieces}
+        onPiece={(piece) => setIdeesDe((d) => d && { ...d, piece })}
+        onClose={() => {
+          const d = ideesDe;
+          setIdeesDe(null);
+          if (d) ouvrirApres(() => (d.depuis === 'decorer' ? setDecorant(true) : setCatalogue(true)));
+        }}
+        onUnParUn={() => {
+          const d = ideesDe;
+          setIdeesDe(null);
+          if (!d) return;
+          seuleSelection();
+          ouvrirApres(() => ajouterUnMeuble(d.piece));
+        }}
+        onPoser={(pose) => {
+          useScanStore.getState().poserMeubles(pose);
+          const d = ideesDe;
+          setIdeesDe(null);
+          seuleSelection();
+          haptic('succes');
+          // Venu de « Décorer », on y revient : la pièce meublée, et son « Annuler ».
+          if (d?.depuis === 'decorer') {
+            setLampesPosees(1);
+            ouvrirApres(() => setDecorant(true));
+            return;
+          }
+          astuce('Meubles posés.', editMode ? undefined : { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
         }}
       />
       <LuminaireDuPlan id={aRegler?.id ?? null} ligne={aRegler?.ligne} onClose={() => setARegler(null)} />
@@ -9991,6 +10029,15 @@ export function ResultScreen() {
         })()}
         familleConseillee={familleAuCatalogue}
         plaqueEnTete={plaqueEnTete}
+        onIdees={remplacant || !parts.some((p) => p.surface) ? undefined : () => {
+          const closes = parts.filter((p) => p.surface).map((p) => rooms.find((r) => r.id === p.roomId)!).filter(Boolean);
+          const elle = closes.find((r) => r.id === (pieceAMeubler ?? selectedObject?.roomId ?? targetRoomId));
+          setCatalogue(false);
+          // Sans pièce choisie, la feuille les propose toutes, la plus grande d'abord.
+          const aire = (id: string) => parts.find((p) => p.roomId === id)?.surface?.area ?? 0;
+          const grandes = [...closes].sort((a, b) => aire(b.id) - aire(a.id));
+          ouvrirApres(() => setIdeesDe({ piece: (elle ?? grandes[0]).id, depuis: 'meubler', pieces: elle ? undefined : grandes.map((r) => ({ id: r.id, name: r.name })) }));
+        }}
         onClose={() => {
           setCatalogue(false);
           setRemplacant(null);

@@ -42,7 +42,7 @@ describe('ce que la scène envoie', () => {
   const fixtures = [fix('ap', 'applique', murDuNord, 1, 1.9), fix('i', 'inter', murDuNord, 3, 1.1)];
   const ceiling: CeilingFixture[] = [
     { id: 's', kind: 'spot', roomId: 'room-1', at: { x: 1, z: 1.5 } },
-    { id: 'd', kind: 'dcl', roomId: 'room-1', at: { x: 2, z: 1.5 } },
+    { id: 'd', kind: 'dcl', roomId: 'room-1', at: { x: 2, z: 1.5 }, luminaire: { modele: 'abat-jour' } },
     { id: 'f', kind: 'daaf', roomId: 'room-1', at: { x: 3, z: 1.5 } },
   ];
   const scene = buildScene(MURS, [], [], { palette: PAL, rooms: ROOMS as never, showSurfaces: true, fixtures, ceiling });

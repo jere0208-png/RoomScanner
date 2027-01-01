@@ -68,10 +68,12 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import type { Luminaire } from '../geometry/luminaires';
+import { accorderALaPiece, avecLAmbiance, poseeParLApp, sans } from '../geometry/ambiances';
 import { numeroDeCopie } from '../geometry/origineDesLampes';
 import { sansDoublon } from '../geometry/doublons';
 import { marqueNeuve, numeroNeuf } from '../geometry/numeroNeuf';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
+import { avecCesMeubles, type PoseDeMeubles } from '../geometry/pieceAVivre';
 import { sansCesLampes } from '../geometry/lampes';
 import type {
   FloorData,
@@ -218,7 +220,7 @@ import {
   seFixeAuMur,
   type CatalogItem,
 } from '../geometry/catalogue';
-import { appliquerLeReglage, sansLesChoix } from '../geometry/reglagesDuMeuble';
+import { appliquerLeReglage, laTeinteCouvre, sansLesChoix } from '../geometry/reglagesDuMeuble';
 import {
   COMMANDES_MURALES,
   FIXTURES,
@@ -335,6 +337,8 @@ export interface RoomEntry {
    * nuancier la retire — il porte sa propre teinte.
    */
   solTeinte?: string;
+  /** L'AMBIANCE CHOISIE — une clé d'`AMBIANCES` : ce qu'on ajoute ensuite en prend les teintes. */
+  ambiance?: string;
   /**
    * LES MURS D'ACCENT — identifiant de mur → clé de peinture. Seule la face
    * qui regarde CETTE pièce prend la teinte : le mur d'accent du séjour ne
@@ -5179,6 +5183,8 @@ export interface ScanState {
    * neuf arrive, en un seul « Annuler » (voir `geometry/pieceAEclairer`).
    */
   poserEclairage: (pose: PoseDEclairage) => void;
+  /** Pose une idée de meubles, et retire ce qu'elle remplace : un seul « Annuler ». Rien n'est retouché ailleurs. */
+  poserMeubles: (pose: PoseDeMeubles) => void;
   /** Retire des lampes, et l'interrupteur caché qui n'allumait qu'elles : un seul « Annuler » (voir `sansCesLampes`). */
   retirerLampes: (ids: string[]) => void;
   /**
@@ -6598,6 +6604,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(kept?.hauteur ? { hauteur: kept.hauteur } : {}),
         ...(kept?.sol ? { sol: kept.sol } : {}),
         ...(kept?.solTeinte ? { solTeinte: kept.solTeinte } : {}),
+        ...(kept?.ambiance ? { ambiance: kept.ambiance } : {}),
         ...(accents ? { accents } : {}),
         ...(seule && kept?.releve ? { releve: kept.releve } : {}),
       };
@@ -7476,25 +7483,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pièce, sinon : quatre appuis pour défaire une ambiance sur deux pièces).
     */
     appliquerAmbiance: (roomIds, peinture, sol) => {
-      const st = get();
-      const vise = new Set(roomIds);
-      const change = st.rooms.some(
-        (r) => vise.has(r.id) && ((r.peinture ?? null) !== peinture || (r.sol ?? null) !== sol || !!r.solTeinte),
-      );
-      if (!change) return;
+      const suite = avecLAmbiance(get(), roomIds, peinture, sol);
+      if (!suite) return;
       pushHistory('ambiance');
-      set({
-        rooms: st.rooms.map((r) => {
-          if (!vise.has(r.id)) return r;
-          const reste = { ...r };
-          delete reste.peinture;
-          delete reste.sol;
-          // L'ambiance pose son sol, avec sa teinte : la teinte libre s'en va.
-          delete reste.solTeinte;
-          return { ...reste, ...(peinture ? { peinture } : {}), ...(sol ? { sol } : {}) };
-        }),
-        dirty: true,
-      });
+      set({ ...suite, dirty: true });
     },
 
     setMurAccent: (roomId, wallId, cle) => {
@@ -7519,12 +7511,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     setObjectTeinte: (objectId, hex) => {
       const st = get();
       const meuble = st.objects.find((o) => o.id === objectId);
-      if (!meuble || (meuble.teinte ?? null) === hex) return;
+      if (!meuble || ((meuble.teinte ?? null) === hex && (hex || !meuble.accord))) return;
       pushHistory(`teinte-${objectId}`);
       set({
-        objects: st.objects.map((o) =>
-          o.id === objectId ? (hex ? { ...o, teinte: hex } : (({ teinte: _retiree, ...reste }) => reste)(o)) : o,
-        ),
+        objects: st.objects.map((o) => {
+          if (o.id !== objectId) return o;
+          const reste = sans(o, 'teinte', 'accord');
+          // « D'origine », choisi : aucune ambiance n'y touche plus.
+          return hex ? { ...reste, teinte: hex } : { ...reste, accord: null };
+        }),
         dirty: true,
       });
     },
@@ -11502,7 +11497,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         avant.roomId,
         faceDuCote(demiFacesDe(jeu.walls, w), sens),
       );
-      set({ objects: st.objects.map((x) => (x.id === id ? { ...o, ...(avant.teinte ? { teinte: avant.teinte } : {}) } : x)), dirty: true });
+      set({ objects: st.objects.map((x) => (x.id === id ? { ...o, ...(avant.teinte ? { teinte: avant.teinte } : {}), ...(avant.accord !== undefined ? { accord: avant.accord } : {}) } : x)), dirty: true });
       return true;
     },
 
@@ -11926,6 +11921,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ...(garde?.hauteur ? { hauteur: garde.hauteur } : {}),
           ...(garde?.sol ? { sol: garde.sol } : {}),
           ...(garde?.solTeinte ? { solTeinte: garde.solTeinte } : {}),
+          ...(garde?.ambiance ? { ambiance: garde.ambiance } : {}),
           ...(accents ? { accents } : {}),
         };
       });
@@ -14325,7 +14321,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({
         objects: [
           ...st.objects,
-          {
+          // Aux teintes de sa pièce, si elle a une ambiance.
+          accorderALaPiece({
             id,
             category: item.category,
             width: item.w,
@@ -14343,7 +14340,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             // plancher où il l'a trouvé, souvent un demi-mètre plus bas, et
             // le meuble se retrouvait sinon suspendu en l'air.
             transform: catalogTransform(item, x, z, solDe(ici.walls.length > 0 ? ici.walls : st.walls)),
-          },
+          }, st.rooms),
         ],
         dirty: true,
       });
@@ -14572,6 +14569,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             const neuf: ObjectData = { ...x, ...(r.modele ? { modele: r.modele } : {}), attributes: r.attributes, transform: t };
             if (r.attributes.length === 0) delete neuf.attributes;
             if (r.sansTeinte) delete neuf.teinte;
+            // Son choix passe aussi devant la teinte de l'ambiance, qui le recouvrait.
+            if (neuf.accord && laTeinteCouvre(neuf.modele, cle)) neuf.accord = null;
             return neuf;
           }),
           dirty: true,
@@ -14685,7 +14684,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (pose.retirer.length + pose.ceiling.length + pose.fixtures.length === 0) return;
       pushHistory('eclairage');
       const st = get();
-      set({ ...avecLaPose(st, pose), dirty: true });
+      set({ ...avecLaPose(st, { ...pose, ceiling: pose.ceiling.map(poseeParLApp), fixtures: pose.fixtures.map(poseeParLApp) }), dirty: true });
+    },
+
+    poserMeubles: (pose) => {
+      const st = get();
+      if (!pose.ajouter.length && !st.objects.some((o) => pose.retirer.includes(o.id))) return;
+      pushHistory('idees-meubles');
+      set({
+        objects: avecCesMeubles(st.objects, {
+          ...pose,
+          ajouter: pose.ajouter.map((o) => accorderALaPiece({ ...o, id: numeroNeuf('mb') }, st.rooms)),
+        }),
+        dirty: true,
+      });
     },
 
     retirerLampes: (ids) => {
@@ -14823,7 +14835,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         height,
         transform: t,
       };
-      set({ objects: st.objects.map((x) => (x.id === id ? neuf : x)), dirty: true });
+      // La teinte d'une ambiance va avec la sorte de meuble : un canapé devenu table prend le bois.
+      const accorde = neuf.accord ? accorderALaPiece(sans(neuf, 'accord') as ObjectData, st.rooms) : accorderALaPiece(neuf, st.rooms);
+      set({ objects: st.objects.map((x) => (x.id === id ? accorde : x)), dirty: true });
       // Aux cotes du catalogue, il se range sous le même « Annuler ». Un meuble
       // relevé garde ses cotes : sa place est la mesure, il ne bouge pas.
       if (releve) return;

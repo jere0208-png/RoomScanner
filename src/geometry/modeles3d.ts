@@ -973,6 +973,11 @@ export interface Commande {
    */
   dessus?: string;
   cotes?: string;
+  /** Les coussins, les plaids et les oreillers, quand une ambiance les accorde. */
+  accent?: string;
+  second?: string;
+  /** Le bois d'une chaise ou d'un cadre de lit, sous leur tissu. */
+  bois?: string;
   /** Les précisions de RoomPlan (iOS 17) : « SofaType:lShaped »… */
   attributs: string[];
   hasard: () => number;
@@ -1445,9 +1450,9 @@ function lit(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     a.boite(-0.05, 0.05, hCadre - 0.13, hCadre - 0.03, -D / 2 + 0.028, -D / 2 + 0.036, 'noir', TEINTES.noyer, { r: 0.003 });
   } else {
     // Les pieds et le cadre.
-    pieds(a, [-W / 2 + 0.07, W / 2 - 0.07], [-D / 2 + 0.07, zT - 0.07], 0, hPied, 0.024, 0.018, 'bois', TEINTES.chene);
+    pieds(a, [-W / 2 + 0.07, W / 2 - 0.07], [-D / 2 + 0.07, zT - 0.07], 0, hPied, 0.024, 0.018, 'bois', c.bois ?? TEINTES.chene);
     // En retrait de près de cinq centimètres : les plis de la couette tombent devant lui, jamais au travers.
-    a.boite(-W / 2 + 0.048, W / 2 - 0.048, hPied, hCadre, -D / 2 + 0.035, zT, 'bois', TEINTES.chene, { r: 0.012 });
+    a.boite(-W / 2 + 0.048, W / 2 - 0.048, hPied, hCadre, -D / 2 + 0.035, zT, 'bois', c.bois ?? TEINTES.chene, { r: 0.012 });
   }
   literie(a, { W, D, H }, c, { zT, hCadre, dessusMatelas, dessusCouette, tete: tete > 0, bas: coffre ? hCadre - 0.02 : Math.max(hPied + 0.04, hCadre - 0.1) });
   // La tête de lit, capitonnée en lés verticaux.
@@ -1478,7 +1483,10 @@ export const LINGE_DE_LIT: Record<string, { nom: string; couette: string; fond: 
 export function literie(a: Atelier, { W, D, H }: Gabarit, c: Commande, o: { zT: number; hCadre: number; dessusMatelas: number; dessusCouette: number; tete: boolean; bas: number }) {
   const { zT, hCadre, dessusMatelas, dessusCouette, tete, bas } = o;
   const hOreiller = Math.min(0.15, H - dessusMatelas - 0.012);
-  const linge = LINGE_DE_LIT[attribut(c, 'Linge') ?? 'ecru'] ?? LINGE_DE_LIT.ecru;
+  // Le linge choisi passe devant ; sans choix, l'ambiance accorde le plaid et le fond.
+  const choisi = LINGE_DE_LIT[attribut(c, 'Linge') ?? ''];
+  const ecru = LINGE_DE_LIT.ecru;
+  const linge = choisi ?? { ...ecru, fond: c.second ?? ecru.fond, plaid: c.accent ?? ecru.plaid };
   // Le matelas : on n'en voit que la tête, sous les oreillers.
   a.boite(-W / 2 + 0.05, W / 2 - 0.05, hCadre, dessusMatelas, -D / 2 + 0.04, zT - 0.005, 'linge', TEINTES.linge, { r: 0.04, seg: 2, sans: ['bas'] });
   /*
@@ -1682,7 +1690,7 @@ export function canape(a: Atelier, { W, D, H }: Gabarit, c: Commande, fauteuil =
     const grand = Math.min(0.44, (H - hAssise - 0.03 - 0.15 * Math.sin(0.45)) / Math.cos(0.45));
     for (const [sens, teinte, cote, x, avance, lacet] of [
       [-1, TEINTES.ecru, grand, 0.03, 0, 0.1],
-      [-1, TEINTES.terreCuite, grand * 0.84, 0.26, 0.09, -0.22],
+      [-1, c.accent ?? TEINTES.terreCuite, grand * 0.84, 0.26, 0.09, -0.22],
       [1, TEINTES.ecru, grand, 0.03, 0, -0.12],
     ] as [number, string, number, number, number, number][]) {
       const xc = sens * (W / 2 - bras - cote / 2 - x);
@@ -4335,6 +4343,10 @@ export interface PoseDeMeuble {
   color?: string;
   /** Le dessus et les côtés relevés, chacun sa couleur. */
   couleurs?: { dessus?: string; cotes?: string };
+  /** Les tissus accordés par une ambiance : coussins et plaids, oreillers. */
+  accent?: string;
+  second?: string;
+  bois?: string;
   attributes?: string[];
   /** Le mur qui porte une porte en volume : un mur isolé ne garde que les siennes. */
   murId?: string;
@@ -4369,6 +4381,9 @@ export function modeleDe(p: PoseDeMeuble): ModeleLocal {
     p.color ?? '',
     p.couleurs?.dessus ?? '',
     p.couleurs?.cotes ?? '',
+    p.accent ?? '',
+    p.second ?? '',
+    p.bois ?? '',
     (p.attributes ?? []).join(','),
     p.yb >= EN_HAUTEUR ? 'suspendu' : '',
     p.yb >= AU_MUR ? 'au-mur' : '',
@@ -4387,6 +4402,9 @@ export function modeleDe(p: PoseDeMeuble): ModeleLocal {
       teinte: p.color,
       dessus: p.couleurs?.dessus,
       cotes: p.couleurs?.cotes,
+      accent: p.accent,
+      second: p.second,
+      bois: p.bois,
       attributs: precisionsDe(p.modele, p.attributes),
       hasard: graineDe(p.id || cle),
       suspendu: p.yb >= EN_HAUTEUR,

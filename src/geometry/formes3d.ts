@@ -13,9 +13,11 @@ export type P2 = [number, number];
 export type Fabrique = (a: Atelier, g: Gabarit, c: Commande) => void;
 export type Peau = [Matiere, string];
 
-/** Le bois choisi, ou celui du modèle. */
+/** Le bois choisi, sinon celui de l'ambiance, sinon celui du modèle. */
 export const boisDe = (c: Commande, defaut = 'chene', cle = 'Bois'): Peau => {
-  const m = matiereDe(BOIS, attribut(c, cle)) ?? matiereDe(BOIS, defaut) ?? BOIS[0];
+  const choisi = matiereDe(BOIS, attribut(c, cle));
+  if (!choisi && c.bois) return ['bois', c.bois];
+  const m = choisi ?? matiereDe(BOIS, defaut) ?? BOIS[0];
   return [m.mat, m.hex];
 };
 

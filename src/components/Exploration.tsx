@@ -57,7 +57,7 @@ import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { affinerSousLesLampes } from '../geometry/flaques';
 import { contexteDuPoint, foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
-import { luminaireDe } from '../geometry/luminaires';
+import { empriseDe, luminaireDe } from '../geometry/luminaires';
 import { regardDArrivee } from '../geometry/arrivee';
 import { mixHex, pointInPolygon } from '../geometry/appearance';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../ui/maquette';
@@ -893,7 +893,7 @@ export function Exploration({
       if (c.kind !== 'dcl' && c.kind !== 'applique') return [];
       const h = Math.max(...walls.map((w) => w.height), 0) || 2.5;
       const l = luminaireDe(c.luminaire, c.kind, contexteDuPoint(c.roomId, h, rooms, c.at, objects));
-      return [{ x: c.at.x, z: c.at.z, y: h - (l.descente ?? 0.15) }];
+      return [{ x: c.at.x, z: c.at.z, y: h - (l.descente ?? 0.15), rayon: l.descente ? empriseDe(l).large / 2 : 0 }];
     }),
   });
   /*

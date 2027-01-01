@@ -118,6 +118,14 @@ export interface ObjectData {
    */
   teinte?: string;
   /**
+   * LA TEINTE QU'UNE AMBIANCE LUI DONNE, sous celle que la personne choisit
+   * (voir `geometry/ambiances`). `null` : la personne lui a rendu sa couleur
+   * d'origine, aucune ambiance n'y touche plus.
+   */
+  accord?: { teinte: string; accent?: string; second?: string; bois?: string } | null;
+  /** L'empreinte d'un meuble posé par une idée : tant qu'il lui ressemble, une autre idée le remplace (voir `geometry/pieceAVivre`). */
+  idee?: string;
+  /**
    * TAILLE DE RÉFÉRENCE, quand le meuble s'est ajusté à un recoin.
    *
    * Un meuble posé dans une niche plus étroite que lui s'y adapte au lieu

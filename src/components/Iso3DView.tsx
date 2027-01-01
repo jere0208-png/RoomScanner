@@ -459,6 +459,8 @@ interface Props {
    * s'ajoute à la pièce, et le plan n'en sait rien.
    */
   essai?: { ceiling: CeilingFixture[]; fixtures: Fixture[] } | null;
+  /** UNE IDÉE DE MEUBLES À L'ESSAI (voir `IdeesMeublesSheet`) : ceux-là à la place de ceux du plan. */
+  meublesEssai?: ReturnType<typeof useScanStore.getState>['objects'] | null;
   /**
    * N'AFFICHER QU'UN MUR — celui qu'on est en train de présenter.
    *
@@ -678,6 +680,7 @@ export function Iso3DView({
   hors = AUCUN_HORS,
   onAppui,
   surCouche,
+  meublesEssai = null,
 }: Props) {
   const faceAuMur = cadre !== null;
   /*
@@ -712,7 +715,8 @@ export function Iso3DView({
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
   const tousLesMurs = useScanStore((s) => s.walls);
   const toutesLesOuvertures = useScanStore((s) => s.openings);
-  const tousLesMeubles = useScanStore((s) => s.objects);
+  const lesMeublesDuPlan = useScanStore((s) => s.objects);
+  const tousLesMeubles = meublesEssai ?? lesMeublesDuPlan;
   const niveauAffiche = useScanStore((s) => s.niveauCourant);
   const niveauCourant = niveau ?? niveauAffiche;
   // « Décorer » montre toujours les meubles et le sol : c'est ce qu'on y teint.
@@ -3026,6 +3030,8 @@ export function Iso3DView({
         chaque jalon de son tracé.
       */
       if (cl.kind === 'led' && (cl.trace?.length ?? 0) >= 2) {
+        // Là où la scène l'a posé : au plafond, ou sous les meubles hauts.
+        const source = scene.appareils?.find((a) => a.id === `cl-${cl.id}`)?.y ?? haut;
         const r = Math.max(HALO_MIN, Math.min(HALO_PART * radius3d * scale, HALO_LAMPE * scale)) * 0.55;
         const trait = cl.trace!.map((t, k) => { const e = project({ x: t.x, y: source, z: t.z }); return `${k ? 'L' : 'M'}${e.sx.toFixed(1)} ${e.sy.toFixed(1)}`; }).join(' ') + (cl.ferme ? ' Z' : '');
         jalonsDuRuban(cl.trace!, cl.ferme).forEach((j, k) => {
