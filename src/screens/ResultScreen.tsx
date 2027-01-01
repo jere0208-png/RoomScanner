@@ -2592,7 +2592,7 @@ export function ResultScreen() {
   /** Ni outils ni panneaux : une image qu'on partage, ou la page de fin de scan. */
   const nu = capturing || enFin;
   /* ----- La maquette préparée d'avance (voir `preparee`) ----- */
-  const maquetteMontee = vue === '3d' || passage !== null || (preparee === plan3d && !capturing);
+  const maquetteMontee = vue === '3d' || passage !== null || (preparee === plan3d && !capturing && !require('react-native').Settings.get('sansmaquette'));
   // La levée du scan appartient au montage : la changer en route la rejouerait.
   const leveeDuMontage = useRef(false);
   const etaitMontee = useRef(false);

@@ -124,7 +124,9 @@ jobs:
         continue-on-error: true
         env:
           SCENES: ${{ inputs.scenes }}
-        run: tools/film-passage/filmer.sh film $SCENES
+          LAMPES: 1
+          REGARDER: scan3d
+        run: tools/film-passage/filmer.sh film scan3d:exemple scanvisite:exemple scanvisite:exemple+sans scan3d:exemple scanvisite:exemple scanvisite:exemple+sans scan3d:exemple scanvisite:exemple scanvisite:exemple+sans scan3d:exemple scanvisite:exemple scanvisite:exemple+sans scanvisite:exemple scanvisite:exemple+sans scanvisite:grand scanvisite:grand+sans scan3d:grand
 
       - name: Publier sur la branche captures-passage
         if: always()
