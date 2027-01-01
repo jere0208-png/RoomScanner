@@ -74,7 +74,7 @@ describe('les tris de la bibliothèque', () => {
 describe('le plan prend le nom de son chantier', () => {
   it('un nom donné par l’app devient celui du client, ou du début de l’adresse', () => {
     expect(nomDuChantier('T3 · 19/10', 'Dupont', '')).toBe('Dupont · T3');
-    expect(nomDuChantier('Scan 19/10 · 21h31', '', '12 rue des Lilas, 69003 Lyon')).toBe('12 rue des Lilas · 19/10');
+    expect(nomDuChantier('Scan 19/10 · 21h31', '', '12 rue des Lilas, 69003 Lyon')).toBe('12 rue des Lilas · 19 oct.');
     expect(nomDuChantier('Chambre · 19/10', 'Mme Martin', '')).toBe('Mme Martin · Chambre');
   });
   it('un nom choisi à la main n’est jamais touché', () => {

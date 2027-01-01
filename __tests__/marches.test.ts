@@ -1,7 +1,7 @@
 /**
  * LA MARCHE ENTRE DEUX PIÈCES (`src/geometry/marches`), du relevé au plan fini.
  * Banc : `tools/epreuves/marches`. Le tableau complet se demande :
- * `MARCHES=/chemin/tableau.txt N=200 npx jest --runTestsByPath __tests__/marches.test.ts`.
+ * `MARCHES=/chemin/tableau.txt N=200 SCENE=saut npx jest --runTestsByPath __tests__/marches.test.ts`.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined), removeItem: jest.fn(async () => undefined),
@@ -26,9 +26,11 @@ const solVu = (p: { x: number; z: number }, walls: WallSeg[] = st().walls) => {
   const ys = faces.filter((f) => f.isFloor && f.pts.length > 2 && pointInPolygon(p, f.pts)).map((f) => f.pts[0].y);
   return ys.length ? Math.max(...ys) : NaN;
 };
-function juger(nom: string, bruit: BruitDesSols, graine: number) {
+/** `porte` : de quel côté du saut les portes sont relevées ; au hasard sinon. */
+function juger(nom: string, bruit: BruitDesSols, graine: number, porte?: 'avant' | 'ici') {
   const h = hasard(graine);
   const scene = (MARCHES[nom] ?? SANS_MARCHE[nom])(h);
+  if (porte) scene.pieces = scene.pieces.map((p) => ({ ...p, porte }));
   const { brut, milieux } = releverLesSols(scene, h, bruit);
   vider();
   st().finalize(brut);
@@ -43,7 +45,7 @@ if (process.env.MARCHES) {
   it('tableau', () => {
     const n = Number(process.env.N ?? 50);
     const lignes = ['scène | bruit | justes | rien de dit | fausses | pièces mal lues'];
-    for (const nom of [...Object.keys(MARCHES), ...Object.keys(SANS_MARCHE)]) for (const b of Object.keys(BRUITS_DES_SOLS) as BruitDesSols[]) {
+    for (const nom of [...Object.keys(MARCHES), ...Object.keys(SANS_MARCHE)].filter((x) => x.includes(process.env.SCENE ?? ''))) for (const b of Object.keys(BRUITS_DES_SOLS) as BruitDesSols[]) {
       const t = { juste: 0, rien: 0, faux: 0, pieces: 0 };
       for (let i = 0; i < n; i++) {
         const j = juger(nom, b, Number(process.env.GRAINE ?? 100) + 101 * i);
@@ -56,14 +58,28 @@ if (process.env.MARCHES) {
   }, 3_600_000);
 }
 
-/** Une petite marche dont le plafond monte aussi ressemble à une dérive du scan : manquée, jamais inventée. */
-const DOUTE = 'une marche, et le plafond monte avec';
+/** Ce que rien ne sépare d'un saut du suivi : manqué, jamais inventé. */
+const DOUTE = ['une marche, et le plafond monte avec', 'une marche sous un faux plafond', 'une marche derrière la porte'];
 
 describe('la marche', () => {
-  it.each(Object.keys(MARCHES).filter((n) => n !== DOUTE))('%s : chaque sol à sa hauteur en 3D', (nom) => {
+  it.each(Object.keys(MARCHES).filter((n) => !DOUTE.includes(n)))('%s : chaque sol à sa hauteur en 3D', (nom) => {
     for (const g of [1, 2, 3]) expect(juger(nom, 'bruit faible', g)).toEqual({ pieces: true, dit: true, juste: true });
   });
+  it.each(DOUTE)('%s : rien ne la sépare d’un saut du suivi, rien ne se pose', (nom) => {
+    for (const g of [1, 2, 3]) expect(juger(nom, 'bruit faible', g).dit).toBe(false);
+  });
+  /*
+    Quand le suivi saute, la porte commune le trahit si elle est relevée avec la pièce la plus
+    BASSE des deux : son seuil n'est pas au sol du haut. Avant un saut vers le haut, après l'autre.
+  */
   it.each(Object.keys(SANS_MARCHE))('%s : aucune marche', (nom) => {
-    for (const g of [1, 2, 3]) for (const b of Object.keys(BRUITS_DES_SOLS) as BruitDesSols[]) expect(juger(nom, b, g).dit).toBe(false);
+    for (const g of [1, 2, 3]) for (const b of Object.keys(BRUITS_DES_SOLS) as BruitDesSols[]) expect(juger(nom, b, g, nom.includes('vers le bas') ? 'ici' : 'avant').dit).toBe(false);
+  });
+  /*
+    LA LIMITE CONNUE : le suivi saute, la porte est relevée APRÈS le saut, et un faux plafond
+    descend juste d'autant. Le relevé est alors, au centimètre, celui d'une vraie marche.
+  */
+  it('un saut que la porte et le faux plafond cachent tous les deux : la marche est inventée', () => {
+    expect([1, 2, 3].map((g) => juger('un saut que le faux plafond cache', 'bruit faible', g, 'ici').dit)).toEqual([true, true, true]);
   });
 });

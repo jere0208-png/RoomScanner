@@ -8,6 +8,16 @@
  * Une marche fausse coûte plus cher qu'une marche manquée. Une pièce n'a sa hauteur
  * que si son sol ET le pied de ses murs la disent ; et en dessous de dix centimètres,
  * c'est aussi bien la dérive du scan : rien ne se pose.
+ *
+ * UN SAUT DU SUIVI RESSEMBLE À UNE MARCHE : tout ce qui suit est relevé quinze
+ * centimètres trop haut, le sol, le pied des murs et le plafond ensemble. Deux preuves
+ * l'écartent, et il les faut toutes les deux. LE PLAFOND : une marche se prend sur la
+ * hauteur de la pièce, il reste où il est. LA PORTE COMMUNE : son seuil est au sol du
+ * haut ; relevée avant le saut, elle est restée en bas.
+ *
+ * LA HAUTEUR NE S'ÉCRIT PAS : à bruit fort, elle se trompe encore de plusieurs
+ * centimètres, et aucun vrai relevé n'a eu de marche. On dit où elle est, et par où
+ * l'on monte.
  */
 import type { ScanResult, SurfaceData } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
@@ -21,14 +31,18 @@ export const MARCHE = {
   /** Une marche ; plus bas, une barre de seuil, un tapis ou la dérive du scan. */
   min: 0.1,
   /**
-   * En dessous, il faut en plus que le plafond n'ait pas monté avec le sol : le scan
-   * qui dérive emporte les deux, une marche ne prend que sur la hauteur de la pièce.
+   * En dessous, il faut aussi le plafond et la porte commune : un saut du suivi n'en
+   * fait pas autant.
    */
   sure: 0.3,
   /** Au-dessus, c'est un étage. */
   max: 1.5,
   /** Le pied des murs et le sol d'une pièce, à quatre centimètres près. */
   accord: 0.04,
+  /** Le même plafond des deux côtés. Plus large, un faux plafond de la taille du saut passerait plus souvent. */
+  plafond: 0.03,
+  /** Le seuil de la porte, au sol du haut. */
+  seuil: 0.05,
   /** Des sols qu'aucune marche ne sépare, étalés de plus : le relevé a dérivé, on n'en croit aucun. */
   derive: 0.06,
 };
@@ -72,6 +86,17 @@ function hautDesMurs(murs: readonly SurfaceData[], contour: Pt[], y: number): nu
   return vu > 0 && bon > vu * 0.66 ? haut / bon : null;
 }
 
+/** Les portes et les passages entre deux pièces : leurs rangs, et leur seuil. */
+function portesCommunes(surfaces: readonly SurfaceData[], contours: readonly Pt[][]) {
+  const chez = (p: Pt) => contours.findIndex((c) => c.length > 2 && pointInPolygon(p, c));
+  return surfaces.flatMap((s) => {
+    const t = s.transform;
+    if (!t || s.type === 'wall' || s.type === 'window') return [];
+    const [p, q] = [0.3, -0.3].map((k) => chez({ x: t[12] - t[2] * k, z: t[14] + t[0] * k }));
+    return p < 0 || q < 0 || p === q ? [] : [{ p, q, seuil: t[13] - s.height / 2 }];
+  });
+}
+
 /**
  * LA HAUTEUR DU SOL DE CHAQUE PIÈCE, `undefined` quand on ne la sait pas. Rien du
  * tout s'il n'y a pas une marche dans le relevé. `contours` : dans le repère du scan.
@@ -80,7 +105,8 @@ export function niveauxDesSols(r: ScanResult, contours: readonly Pt[][]): (Nivea
   const rien = contours.map(() => undefined);
   const sols = r.sols ?? [];
   if (sols.length < 2 || contours.length < 2) return rien;
-  const murs = (r.rooms?.length ? r.rooms.flatMap((x) => x.surfaces ?? []) : r.surfaces ?? []).filter((s) => s.type === 'wall' && s.transform);
+  const surfaces = r.rooms?.length ? r.rooms.flatMap((x) => x.surfaces ?? []) : r.surfaces ?? [];
+  const murs = surfaces.filter((s) => s.type === 'wall' && s.transform);
   const lus = contours.map((c) => {
     const y = c.length < 3 ? null : solDeLaPiece(sols, c);
     const haut = y === null ? null : hautDesMurs(murs, c, y);
@@ -95,15 +121,24 @@ export function niveauxDesSols(r: ScanResult, contours: readonly Pt[][]): (Nivea
   }
   if (paliers.length < 2 || paliers.some((p) => p[p.length - 1].y - p[0].y > MARCHE.derive)) return rien;
   const moyenne = (p: Lu[], de: (l: Lu) => number) => p.reduce((s, l) => s + de(l), 0) / p.length;
-  const hauteurs = paliers.map((p) => moyenne(p, (l) => l.y));
-  if (hauteurs[hauteurs.length - 1] - hauteurs[0] > MARCHE.max) return rien;
-  const hauts = paliers.map((p) => moyenne(p, (l) => l.haut));
+  const portes = portesCommunes(surfaces, contours);
+  const hauteurs = [0];
   for (let i = 1; i < paliers.length; i++) {
-    const h = hauteurs[i] - hauteurs[i - 1];
-    if (h < MARCHE.sure && hauts[i] - hauts[i - 1] > h / 2) return rien;
+    const [bas, haut] = [paliers[i - 1], paliers[i]];
+    const sol = moyenne(haut, (l) => l.y);
+    const h = sol - moyenne(bas, (l) => l.y);
+    const plafond = moyenne(haut, (l) => l.haut) - moyenne(bas, (l) => l.haut);
+    if (h < MARCHE.sure) {
+      const communes = portes.filter(({ p, q }) => [[p, q], [q, p]].some(([a, b]) => bas.includes(lus[a]!) && haut.includes(lus[b]!)));
+      const auSolDuHaut = communes.every((d) => Math.abs(d.seuil - sol) <= MARCHE.seuil);
+      if (Math.abs(plafond) > MARCHE.plafond || communes.length === 0 || !auSolDuHaut) return rien;
+    }
+    // Quelques centimètres d'écart entre deux plafonds sont ceux du suivi, qui a emporté le sol avec : ils se retranchent.
+    hauteurs.push(hauteurs[i - 1] + (Math.abs(plafond) <= MARCHE.derive ? h - plafond : h));
   }
+  if (hauteurs[hauteurs.length - 1] > MARCHE.max) return rien;
   const scan = sols.map((s) => s.id).sort()[0];
-  return lus.map((l) => (l === null ? undefined : { h: Math.round((hauteurs[paliers.findIndex((p) => p.includes(l))] - hauteurs[0]) * 100) / 100, scan }));
+  return lus.map((l) => (l === null ? undefined : { h: Math.round(hauteurs[paliers.findIndex((p) => p.includes(l))] * 100) / 100, scan }));
 }
 
 /** Ce que porte une pièce, quand le relevé l'a dit. */
@@ -134,23 +169,6 @@ export function marchesDuPlan(baies: readonly WallSeg[], rooms: readonly { id: s
     const h = Math.abs(np.h - nq.h);
     return h < MARCHE.min - 0.005 ? [] : [{ baie, haut: np.h > nq.h ? p : q, bas: np.h > nq.h ? q : p, h }];
   });
-}
-
-/**
- * CE QUI S'ÉCRIT SOUS LE NOM D'UNE PIÈCE QUI N'EST PAS AU NIVEAU DU LOGEMENT, celui où
- * il y a le plus de surface : « sol +17 cm », « sol −32 cm ». Scan par scan.
- */
-export function solsEcrits(rooms: readonly { id: string }[], parts: readonly { roomId: string; surface: { area: number } | null }[]): Map<string, string> {
-  const lus = rooms.flatMap((r) => { const n = niveauDuSol(r); return n ? [{ id: r.id, ...n, aire: parts.find((p) => p.roomId === r.id)?.surface?.area ?? 0 }] : []; });
-  const out = new Map<string, string>();
-  for (const l of lus) {
-    const siens = lus.filter((x) => x.scan === l.scan);
-    const surface = (h: number) => siens.reduce((s, x) => s + (x.h === h ? x.aire : 0), 0);
-    const ref = siens.reduce((m, x) => (surface(x.h) > surface(m) + 1e-6 ? x.h : m), siens[0].h);
-    const cm = Math.round((l.h - ref) * 100);
-    if (cm !== 0) out.set(l.id, `sol ${cm > 0 ? '+' : '−'}${Math.abs(cm)} cm`);
-  }
-  return out;
 }
 
 /** Une baie dans l'épaisseur de son mur (voir `pocheDesMurs`). */

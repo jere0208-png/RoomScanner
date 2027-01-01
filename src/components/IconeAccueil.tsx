@@ -9,6 +9,8 @@
 import React from 'react';
 import Svg, { Path } from 'react-native-svg';
 
+const DOSSIER = 'M3 7a2.5 2.5 0 0 1 2.5-2.5h3.2a2 2 0 0 1 1.6.8l.9 1.2a2 2 0 0 0 1.6.8h5.7A2.5 2.5 0 0 1 21 9.8v7.2a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17Z';
+
 const TRAITS = {
   /** Une pièce, dans le viseur de la caméra. */
   scanner:
@@ -16,7 +18,9 @@ const TRAITS = {
   /** Un plan que le crayon termine. */
   dessiner: 'M20.5 8.5v-3a2 2 0 0 0-2-2h-13a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h3M3.5 10.5h7v-7M12 20.8l.9-3.5 6-6a1.8 1.8 0 0 1 2.6 2.6l-6 6Z',
   /** Un dossier. */
-  plans: 'M3 7a2.5 2.5 0 0 1 2.5-2.5h3.2a2 2 0 0 1 1.6.8l.9 1.2a2 2 0 0 0 1.6.8h5.7A2.5 2.5 0 0 1 21 9.8v7.2a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17Z',
+  plans: DOSSIER,
+  /** Un dossier de plus : le même, un petit « + » dedans (voir « Mes plans »). */
+  nouveauDossier: `${DOSSIER}M12 10.8v5.4M9.3 13.5h5.4`,
   /** Un plan : des murs, deux passages. Le dossier, lui, en contient plusieurs. */
   plan: 'M5.5 3.5h13a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM3.5 11.5h4M11.5 3.5v8h2M17.5 11.5h3M11.5 16v4.5',
   /** Un rouleau de peintre. */

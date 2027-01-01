@@ -29,7 +29,7 @@ Fréquence : ●●● presque chaque logement · ●● un sur trois environ ·
 
 | Ce qu'on y trouve | Fréq. | RoomPlan | Nous | Au plan, il faudrait | État |
 |---|---|---|---|---|---|
-| Marche entre deux pièces | ● (●● dans l'ancien) | un sol par hauteur | `src/geometry/marches.ts` : la hauteur du sol, si le pied des murs la confirme ; 3D, 2D et dossier | « sol +17 cm », nez et flèche dans la porte | capté (au banc) |
+| Marche entre deux pièces | ● (●● dans l'ancien) | un sol par hauteur | `src/geometry/marches.ts` : la hauteur du sol, si le pied des murs, le plafond et la porte commune la confirment ; sols montés en 3D | nez et flèche dans la porte, sans hauteur écrite | capté (au banc), sous conditions |
 | Escalier droit | ●● | objet | un rectangle posé | c'est fait | capté ; sens et tournant inconnus |
 | Escalier tournant | ●● | objet, un rectangle | le même rectangle | sa forme | sous conditions |
 | Trémie | ●● | rien | déduite de l'objet escalier pour l'habitable (`habitable.ts:162`) | un vide | perdu |
@@ -52,7 +52,7 @@ Fréquence : ●●● presque chaque logement · ●● un sur trois environ ·
 
 | Ce qu'on y trouve | Fréq. | RoomPlan | Nous | Au plan, il faudrait | État |
 |---|---|---|---|---|---|
-| Radiateur | ●●● | aucune catégorie | `src/geometry/radiateurs.ts`, posé comme un meuble du relevé | radiateur | capté (au banc) |
+| Radiateur | ●●● | aucune catégorie | aucun lecteur ; il est au catalogue (`catalogue.ts:336`) | radiateur | perdu |
 | Tableau électrique | ●●● | aucune catégorie | aucun lecteur | à montrer du doigt | perdu |
 | Chauffe-eau, chaudière | ●● | aucune, ou « rangement » | meuble quelconque | à nommer | perdu ou faux |
 | Sèche-serviettes, climatiseur | ●● | aucune catégorie | écarté comme doute (`coffreLidar.ts`) | objet | perdu |
@@ -76,7 +76,7 @@ Fréquence : ●●● presque chaque logement · ●● un sur trois environ ·
 | Poutre en travers | 0 sur 144 | 3 277 → 1 705 | 0/24 |
 | Rampant | 0 sur 144 | 21 848 → 7 547 | 24/24 |
 | Niche, allège creusée | 0 sur 144 | 2 610 → 2 599 | 0/24 |
-| Marche entre pièces | 0 sur 24 | reçue (`sols[].y`) | 0/24 |
+| Marche entre pièces | 0 sur 24 (depuis : lue, voir `scan.md`) | reçue (`sols[].y`) | 0/24 |
 | Mur arrondi | 0 sur 24 | connu de RoomPlan, non transmis | 0/24 |
 
 **Ce que ça dit.**
@@ -96,10 +96,10 @@ L'ordre : ce qui saute aux yeux en ouvrant la 3D de son propre logement, pondér
 | 1 | Retombée, coffre sur tout le mur | un vide en haut du mur | en cours, `tour8/coffre-du-mur` |
 | 2 | Gaine, poteau, retour | un angle droit là où il y a une gaine | un vrai relevé, avant d'allumer |
 | 3 | Placard coulissant devenu fenêtre | une vitre à la place du placard | lecteur prêt, éteint : un vrai relevé |
-| 4 | Radiateur | FAIT (tour 8), chiffres dans `scan.md` | reste : fonte et panneaux de plus de 15 cm, sèche-serviettes, ceux qu'un meuble cache |
+| 4 | Radiateur | un mur vide sous la fenêtre | un lecteur : tout est déjà au JavaScript |
 | 5 | Rampant | des combles à murs droits, trop de surface | transmettre `polygonCorners` |
 | 6 | Faux plafond, poutre | un plafond tout plat | faire la carte du plafond avec la profondeur |
-| 7 | Marche entre pièces | FAIT (tour 8), chiffres dans `scan.md` | reste : moins de 30 cm quand le plafond monte aussi |
+| 7 | Marche entre pièces | FAIT (tour 8), chiffres dans `scan.md` | reste : sous 30 cm, quand le plafond change aussi ou que la porte est au pied de la marche |
 | 8 | Niche, allège creusée | un mur plein | un lecteur des creux |
 | 9 | Épaisseur de façade | des fenêtres sans embrasure vraie | un lecteur : la matière est passée |
 | 10 | Mur arrondi | un pan coupé | transmettre `curve`, tracer un arc |

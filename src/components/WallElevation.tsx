@@ -123,6 +123,7 @@ import { useTableauDeReference } from '../store/tableauDeReference';
 import { VignetteAppareil } from './VignetteAppareil';
 import { estEquipe } from '../geometry/origineDesLampes';
 import { wallLabel } from '../geometry/naming';
+import { avecSonNom } from '../geometry/empiles';
 import { frCategory } from '../geometry/furniture';
 // Une icône, un module : l'import groupé de Lucide faisait entrer ses
 // quelque 1 770 icônes dans l'application, évaluées à l'ouverture du plan.
@@ -843,8 +844,8 @@ export function WallElevation({
    * parce qu'à quatre meubles le mur ne se voit plus.
    */
   const meublesDuMur = useMemo(
-    () => (face ? wallFurniture(face, objects, solDesMurs(walls)) : []),
-    [face, objects, walls],
+    () => (face ? wallFurniture(face, avecSonNom(objects, solDesMurs(walls), rooms), solDesMurs(walls)) : []),
+    [face, objects, walls, rooms],
   );
 
   /** Les plans de travail que ce mur longe : ils changent la règle. */
@@ -1042,12 +1043,10 @@ export function WallElevation({
    */
   const poser = (kind: FixtureKind, height?: number) => {
     // Sur la face qu'on regarde, pas sur celle de la pièce d'à côté (revue « Nicolas »).
-    const id = addFixture(kind, wallId, undefined, side);
+    // Là où l'on regarde, comme par le dock ; la hauteur part avec la pose,
+    // pour qu'un seul « Annuler » la retire.
+    const id = addFixture(kind, wallId, placeIci(kind, height), side, height);
     if (!id) return;
-    if (height !== undefined) {
-      const pose = useScanStore.getState().fixtures.find(f => f.id === id);
-      if (pose) moveFixture(id, pose.along, height);
-    }
     onSelect(id);
   };
 
@@ -1259,7 +1258,7 @@ export function WallElevation({
    * visé — à sa hauteur type, sur la première place libre de part et
    * d'autre ; il arrive choisi, prêt à être glissé ou coté.
    */
-  const poserIci = (kind: FixtureKind) => {
+  const placeIci = (kind: FixtureKind, hauteur = FIXTURES[kind].std) => {
     const gabarit = FIXTURES[kind];
     const cible = retourVise
       ? (retourVise.x0 + retourVise.x1) / 2
@@ -1271,20 +1270,19 @@ export function WallElevation({
         f =>
           f.side === side &&
           overlaps(
-            { x, y: gabarit.std, kind },
+            { x, y: hauteur, kind },
             { x: faceX(face, f.along), y: f.height, kind: f.kind },
           ),
       );
-    let x = cible;
     for (let k = 0; k <= 16; k++) {
       const essais = k === 0 ? [cible] : [cible + k * 0.25, cible - k * 0.25];
       const trouve = essais.find(libre);
-      if (trouve !== undefined) {
-        x = trouve;
-        break;
-      }
+      if (trouve !== undefined) return trouve;
     }
-    const id = addFixture(kind, wallId, x, side);
+    return cible;
+  };
+  const poserIci = (kind: FixtureKind) => {
+    const id = addFixture(kind, wallId, placeIci(kind), side);
     if (!id) return;
     onSelect(id);
     haptic('succes');
@@ -1858,7 +1856,7 @@ export function WallElevation({
                           fontWeight="700"
                           textAnchor="middle"
                         >
-                          {`${frCategory(m.category)} ${Math.round(
+                          {`${m.nom === 'Meuble bas' ? m.nom : frCategory(m.category)} ${Math.round(
                             m.top * 100,
                           )}`}
                         </SvgText>

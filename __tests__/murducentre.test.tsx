@@ -603,7 +603,7 @@ describe('deux meubles qui se recouvrent', () => {
     const liste = cibles(t);
     const cibleTapis = t.root
       .findAllByType(Rect)
-      .find((n) => String(n.props.accessibilityLabel ?? '') === 'Meuble Rangement')!;
+      .find((n) => String(n.props.accessibilityLabel ?? '') === 'Meuble Rangement')!
     const coins = aplatDe(t, 'Rangement');
     const centre = {
       x: coins.reduce((s2, p) => s2 + p.x, 0) / 4,

@@ -37,6 +37,7 @@ import {
 import { batirDUneTraite, batirSansFiger, type BatisseSansFiger } from '../export/batirSansFiger';
 import { ApercuDuDossier, imagesAlignees, type ZoneDuDossier } from '../components/ApercuDuDossier';
 import { haptic } from '../ui/haptic';
+import { nomEnClair } from '../ui/nomDuPlan';
 import { dureeDuMouvement } from '../ui/useReduceMotion';
 import {
   filtrerAuNiveau,
@@ -107,7 +108,7 @@ const AUCUN_PLAFOND: CeilingFixture[] = [];
 
 export function ExportScreen() {
   const setScreen = useScanStore((s) => s.setScreen);
-  const scanName = useScanStore((s) => s.scanName);
+  const scanName = useScanStore((s) => nomEnClair(s.scanName));
   const tousLesMurs = useScanStore((s) => s.walls);
   const toutesLesOuvertures = useScanStore((s) => s.openings);
   const tousLesMeubles = useScanStore((s) => s.objects);

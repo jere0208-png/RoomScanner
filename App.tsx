@@ -29,7 +29,7 @@ import { usePremieresFois } from './src/store/premieresFois';
 import { useUsage } from './src/store/usage';
 import { brouillonAuDepart, ecrirePlansMaintenant, useScanStore } from './src/store/scanStore';
 import { quandLu, sansPerdreLeReleve } from './src/ui/releveInterrompu';
-import { rangerLeTravail } from './src/ui/miseDeCote';
+import { rangerSurLeDisque } from './src/ui/miseDeCote';
 import { prendreLaDemande, suiteDuRaccourci } from './src/ui/raccourci';
 import { indexerLesPlans } from './src/ui/spotlight';
 import { astuce } from './src/ui/astuce';
@@ -206,11 +206,16 @@ function Application() {
       const suite = suiteDuRaccourci({
         demande,
         screen: ici.screen,
-        // Des murs qu'on trace encore sont du travail, eux aussi.
-        dirty: ici.dirty || (ici.traceEnCours?.coins.length ?? 0) > 1,
       });
       if (suite.faire === 'scanner') {
-        if (ici.screen !== 'home') ici.setScreen('home');
+        /*
+          LE PLAN EN COURS SE RANGE AVANT DE PARTIR : l'écran du plan démonté,
+          plus rien ne le retient. Pas écrit, on ne part pas.
+        */
+        if (ici.screen !== 'home') {
+          if (!(await rangerSurLeDisque()) || !vivant) return;
+          useScanStore.getState().setScreen('home');
+        }
         ici.setRaccourciEnAttente(true);
       } else if (suite.faire === 'ouvrir') {
         const { id } = suite;
@@ -222,6 +227,8 @@ function Application() {
         quandLu(() => {
           if (!vivant) return;
           const st = useScanStore.getState();
+          // C'est le plan qu'on a sous les yeux : on y est, avec ses « Annuler ».
+          if (st.screen === 'result' && st.currentSaveId === id) return;
           const plan = st.saves.find((p) => p.id === id);
           // À la corbeille, il ne s'ouvre pas d'un toucher Spotlight (relevé
           // « bug-fluidité ») : la bibliothèque le cache, on dit où il est.
@@ -232,17 +239,15 @@ function Application() {
           */
           if (plan && !plan.corbeille) {
             if (st.brouillon?.saveId === id) st.reprendreBrouillon();
-            else sansPerdreLeReleve(() => {
+            else sansPerdreLeReleve(async () => {
+              if (!(await rangerSurLeDisque()) || !vivant) return;
               useScanStore.getState().oublierBrouillon();
-              rangerLeTravail();
               useScanStore.getState().openSave(id);
             });
           }
           else if (plan) astuce('Ce plan est à la corbeille.', { icone: 'save' });
           else astuce('Ce plan n’est plus sur ce téléphone.', { icone: 'save' });
         });
-      } else if (suite.faire === 'dire') {
-        astuce(suite.message, { icone: 'save' });
       }
     };
     traiter();

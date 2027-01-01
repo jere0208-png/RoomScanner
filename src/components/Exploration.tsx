@@ -180,11 +180,15 @@ const PERIODE_CARTE = 100;
  * première image ; on ne voyait qu'un fond uni, qu'on prenait pour une
  * panne. Un voile de la couleur du ciel, la mini-carte et une ligne
  * « Préparation de la visite… » tiennent la place, puis la 3D apparaît en
- * fondu. Un binaire qui n'annonce pas sa première image lève le voile au
- * bout de deux secondes et demie : il ne doit jamais masquer une visite
- * déjà là.
+ * fondu.
+ *
+ * LE SECOURS NE LÈVE LE VOILE QU'AU BOUT DE VINGT SECONDES. À deux secondes et
+ * demie, un appareil lent montrait une visite VIDE, un pré sous le ciel : vu sur
+ * l'iPhone simulé démarré à froid, où le logement arrivait sept secondes après
+ * l'entrée (`accrocher` du natif). Tant qu'il se bâtit, on le dit ; « Retour au
+ * plan » reste sous le doigt.
  */
-export const SECOURS_PREMIERE_IMAGE = 2500;
+export const SECOURS_PREMIERE_IMAGE = 20000;
 /** Le fondu d'entrée : bref, de quoi ne pas voir la scène surgir d'un coup. */
 const FONDU_ENTREE = 180;
 /**

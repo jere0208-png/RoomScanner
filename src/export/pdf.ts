@@ -109,6 +109,7 @@ import {
   circuitsDuDifferentiel,
   coffretDuPlan,
 } from '../geometry/nfc15100';
+import { avecSonNom } from '../geometry/empiles';
 import { auPluriel, type OrganeDuTableau } from '../geometry/coffret';
 import {
   circuitMarks,
@@ -163,7 +164,7 @@ import {
 import { meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme, type RoomKind } from '../geometry/furniture';
 import { ecarterLesGaines, type PoseGaine } from '../geometry/routing';
 import { matieresDesSols } from '../ui/maquette';
-import { marchesDuPlan, solsEcrits, traitsDeMarche } from '../geometry/marches';
+import { marchesDuPlan, traitsDeMarche } from '../geometry/marches';
 import { accentsDesPieces, peinturesDesPieces, solsDesPieces } from '../ui/habillage';
 import { cotesExterieures, ECART_DE_COTE } from '../geometry/cotes3d';
 import { arrondiM2, frM2 } from '../ui/mots';
@@ -2752,7 +2753,6 @@ function planPage(
   // Une entrée par pièce : contour, centre, teinte de sol. Tout ce qui suit
   // (meubles, ouvertures, cotes, cartouches) se règle sur la pièce concernée.
   const parts = roomParts(walls, ctx.rooms);
-  const solsDits = solsEcrits(ctx.rooms ?? [], parts);
   /**
    * QUI S'ÉCARTE DE QUI — l'ordre est celui des libertés.
    *
@@ -4156,7 +4156,7 @@ function planPage(
         if (!part.surface) continue;
         const cp = px(part.labelAt);
         const label = roomNames[part.roomId] ?? '';
-        const area = `${part.surface.exact ? '' : '≈ '}${frM2(part.surface.area)} m²${solsDits.has(part.roomId) ? ` · ${solsDits.get(part.roomId)}` : ''}`;
+        const area = `${part.surface.exact ? '' : '≈ '}${frM2(part.surface.area)} m²`;
         /**
          * L'emprise du cartouche, avec ou sans sa ligne de surface — À LA
          * LARGEUR DE CE QUI S'ÉCRIT. Sans nom, la pièce dit « 21,0 m² » en
@@ -5697,7 +5697,7 @@ function planPage(
       for (const part of parts) {
         if (!part.surface) continue;
         const label = roomNames[part.roomId] ?? '';
-        const area = `${part.surface.exact ? '' : '≈ '}${frM2(part.surface.area)} m²${solsDits.has(part.roomId) ? ` · ${solsDits.get(part.roomId)}` : ''}`;
+        const area = `${part.surface.exact ? '' : '≈ '}${frM2(part.surface.area)} m²`;
         /*
           LE CARTOUCHE POSE SON PROPRE FOND.
 
@@ -7826,7 +7826,9 @@ function dessinerUneFace(
     const w = largeurDuTexte(texte, taille);
     occupees.push({ x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: y - 2, y1: y + taille + 1 });
   };
-  for (const m of wallFurniture(face, ctx.objects ?? [], solY)) {
+  // Son nom tapé passe avant ce que le scan a vu : voir `roomUse`.
+  const piecesNommees = (ctx.rooms ?? []).map((r) => ({ ...r, name: ctx.roomNames[r.id] }));
+  for (const m of wallFurniture(face, avecSonNom(ctx.objects ?? [], solY, piecesNommees), solY)) {
     const haut = Math.min(m.top, H);
     const bas = Math.min(m.base, haut);
     const contre = m.ecart <= 0.12;

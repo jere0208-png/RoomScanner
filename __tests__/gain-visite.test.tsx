@@ -185,8 +185,9 @@ describe('1. l’entrée en visite : un écran d’attente, puis un fondu', () =
   });
 
   it('un binaire qui n’annonce rien : le voile se lève au bout du délai de secours', () => {
-    expect(SECOURS_PREMIERE_IMAGE).toBeGreaterThanOrEqual(2000);
-    expect(SECOURS_PREMIERE_IMAGE).toBeLessThanOrEqual(3000);
+    // Un logement lent à se bâtir ne s'ouvre pas sur le vide : sept secondes mesurées à froid.
+    expect(SECOURS_PREMIERE_IMAGE).toBeGreaterThanOrEqual(15000);
+    expect(SECOURS_PREMIERE_IMAGE).toBeLessThanOrEqual(30000);
     const t = ouvrir();
     act(() => {
       jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE - 300);

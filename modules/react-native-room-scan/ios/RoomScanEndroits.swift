@@ -17,8 +17,8 @@ import simd
  Sans UIKit ni RoomPlan, exprès : déroulé sur Linux par `tools/essais-swift`.
  */
 struct EndroitDuScan {
-  /// L'ordre où l'on demande : le plafond en dernier.
-  enum Rang: Int { case dessus = 0, angle, plafond }
+  /// L'ordre où l'on demande : un mur absent fausse le plan, un angle le précise, le plafond en dernier. Un trou du contour n'a que sa lueur : il n'y a rien à encadrer.
+  enum Rang: Int { case dessus = 0, trou, angle, plafond }
 
   /// Un rectangle dans le monde, découpé en carreaux d'une douzaine de centimètres.
   struct Pan {
@@ -106,7 +106,7 @@ struct EndroitDuScan {
 
   /// Le même endroit, même si RoomPlan a bougé ou renommé son mur.
   func meme(_ autre: EndroitDuScan) -> Bool {
-    rang == autre.rang && simd_distance(centre, autre.centre) < (rang == .plafond ? 2 : 0.6)
+    rang == autre.rang && simd_distance(centre, autre.centre) < (rang == .plafond ? 2 : rang == .trou ? 1.5 : 0.6)
   }
 
   /// Les huit traits des quatre coins : un coin, et vers où partent ses deux bras. `ecart` les pousse au large.
@@ -183,7 +183,7 @@ enum EndroitsDeLaPiece {
     let murs = formes.filter { $0.genre == .mur }
     let baies = formes.filter { !$0.enVolume && $0.genre != .mur }
     let meubles = formes.filter { $0.enVolume }
-    var out = dessus(murs, baies, oeil) + angles(murs, oeil)
+    var out = dessus(murs, baies, oeil) + angles(murs, oeil) + trous(formes, oeil: oeil)
     if let p = plafond(murs, oeil) { out.append(p) }
     return out.compactMap { e in
       var e = e
@@ -214,11 +214,20 @@ enum EndroitsDeLaPiece {
   private static func haut(_ f: FormeDuScan) -> Float { f.centre.y + f.taille.y / 2 }
   private static func plat(_ v: SIMD3<Float>) -> SIMD3<Float> { SIMD3<Float>(v.x, 0, v.z) }
 
-  /// De la fenêtre au plafond, un peu plus large qu'elle : un coffre déborde.
+  /// Une porte-fenêtre ou une baie ; une porte de chambre fait 93 centimètres au plus.
+  static let GRANDE_BAIE: Float = 1.2
+
+  /**
+   De la baie au plafond, un peu plus large qu'elle : un coffre déborde. La nuit,
+   RoomPlan rend une grande baie en porte. Et sous une retombée, le mur s'arrête
+   à elle : le plafond est celui des autres murs.
+   */
   private static func dessus(_ murs: [FormeDuScan], _ baies: [FormeDuScan], _ oeil: SIMD3<Float>) -> [EndroitDuScan] {
-    baies.compactMap { b in
-      guard b.genre == .fenetre, let mur = murs.first(where: { porte($0, b) }) else { return nil }
-      let h = min(0.76, haut(mur) - haut(b))
+    let hauts = murs.filter { simd_distance(plat($0.centre), plat(oeil)) < 5 }.map(haut).sorted()
+    return baies.compactMap { b in
+      guard b.genre == .fenetre || (b.genre == .porte && b.taille.x >= GRANDE_BAIE), let mur = murs.first(where: { porte($0, b) }) else { return nil }
+      let sommet = hauts.count >= 3 ? max(haut(mur), hauts[hauts.count / 2]) : haut(mur)
+      let h = min(0.76, sommet - haut(b))
       guard h >= 0.12 else { return nil }
       let n = versLOeil(b, oeil)
       // De la gauche vers la droite, vu de la pièce.
@@ -251,6 +260,53 @@ enum EndroitsDeLaPiece {
           .init(o: pied + g * l, u: g * -l, v: v, n: ng), .init(o: pied, u: d * l, v: v, n: nd),
         ]))
       }
+    }
+    return out
+  }
+
+  static let TROU: ClosedRange<Float> = 0.5...3.5
+
+  /**
+   LE MUR QUI MANQUE : deux bouts de mur que rien ne rejoint, chacun le plus
+   proche de l'autre. Ni sous une porte, ni sous un passage que RoomPlan a déjà
+   nommés. De `trou`, on ne garde que le milieu, à hauteur d'yeux : où regarder.
+   */
+  static func trous(_ formes: [FormeDuScan], oeil: SIMD3<Float>) -> [EndroitDuScan] {
+    let murs = formes.filter { $0.genre == .mur }
+    let baies = formes.filter { !$0.enVolume && $0.genre != .mur }
+    func bouts(_ m: FormeDuScan) -> [SIMD3<Float>] {
+      [Float(-0.5), 0.5].map { plat(m.centre + m.axe(0) * (m.taille.x * $0)) }
+    }
+    func distance(_ p: SIMD3<Float>, _ m: FormeDuScan) -> Float {
+      let b = bouts(m)
+      let ab = b[1] - b[0]
+      let k = max(0, min(1, simd_dot(p - b[0], ab) / max(1e-6, simd_dot(ab, ab))))
+      return simd_distance(p, b[0] + ab * k)
+    }
+    var libres: [(mur: Int, p: SIMD3<Float>)] = []
+    for i in murs.indices {
+      for p in bouts(murs[i]) where !murs.indices.contains(where: { $0 != i && distance(p, murs[$0]) < 0.3 }) { libres.append((i, p)) }
+    }
+    func voisin(_ i: Int) -> Int? {
+      libres.indices.filter { libres[$0].mur != libres[i].mur }
+        .min { simd_distance(libres[$0].p, libres[i].p) < simd_distance(libres[$1].p, libres[i].p) }
+    }
+    var out: [EndroitDuScan] = []
+    for i in libres.indices {
+      guard let j = voisin(i), j > i, voisin(j) == i else { continue }
+      let (a, b) = (libres[i], libres[j])
+      let d = simd_distance(a.p, b.p)
+      let m = (a.p + b.p) / 2
+      guard TROU.contains(d), !baies.contains(where: { simd_distance(plat($0.centre), m) < 0.6 }) else { continue }
+      let (ma, mb) = (murs[a.mur], murs[b.mur])
+      let sol = min(ma.centre.y - ma.taille.y / 2, mb.centre.y - mb.taille.y / 2)
+      let e = (b.p - a.p) / d
+      var n = SIMD3<Float>(-e.z, 0, e.x)
+      if simd_dot(plat(oeil) - m, n) < 0 { n = n * -1 }
+      let u = SIMD3<Float>(n.z, 0, -n.x) * min(1.2, d)
+      out.append(EndroitDuScan(cle: "trou-" + min(ma.id, mb.id) + max(ma.id, mb.id), rang: .trou, pans: [
+        .init(o: SIMD3(m.x, sol + 0.7, m.z) - u / 2, u: u, v: SIMD3(0, 1.2, 0), n: n),
+      ]))
     }
     return out
   }
@@ -342,9 +398,14 @@ struct GuideDesEndroits {
   static let SANS_PROGRES = 5.0
   static let HORS_IMAGE = 5.0
   static let AU_PLUS = 15.0
+  /// Passé une minute, un contour encore ouvert le restera sans doute : le plafond se demande quand même.
+  static let SANS_CONTOUR = 60.0
+  /// Au début, tout contour est troué : on laisse à RoomPlan le temps de poser ses murs, et au trou celui de ne plus bouger.
+  static let TROU_APRES = 20.0
+  static let TROU_STABLE = 5.0
   static let REPOS = 1.5
   static let REPOS_REFUS = 4.0
-  /// Deux refus de suite : on ne veut pas être guidé.
+  /// Deux refus de suite : on ne veut pas être guidé. Le mur qui manque se dit quand même, une fois.
   static let REPOS_LONG = 30.0
   static let ENTREE = 0.3
   static let SORTIE = 0.45
@@ -366,23 +427,46 @@ struct GuideDesEndroits {
     var dehorsDepuis: Double?
     var fin: Double?
     var bien = false
+    /// Un trou : depuis quand il n'y est plus.
+    var bouche: Double?
   }
 
   private var debut: Double?
   private var montre: Montre?
   private var libreA = 0.0
+  /// Le long silence ne vaut pas pour un trou.
+  private var libreTrou = 0.0
   private var refus = 0
   private var faits: [EndroitDuScan] = []
+  /// Un trou montré et resté ouvert : un passage, sans doute. On ne reparle plus d'aucun.
+  private var passage = false
   private var stables: [String: (c: SIMD3<Float>, t: Double)] = [:]
   private var lus: [String: LuDeLEndroit] = [:]
   private var avant: Double?
   private(set) var montres = 0
   private(set) var reussis = 0
 
+  /// Ce que chaque endroit est devenu : sans cela, « deux sur trois » ne disait ni lequel, ni pourquoi.
+  struct Suite: Equatable {
+    let rang: EndroitDuScan.Rang
+    /// Depuis le début du relevé, puis le temps passé à l'écran.
+    let a: Double
+    let duree: Double
+    let lu: Float
+    let fin: String
+  }
+  private(set) var suites: [Suite] = []
+
+  private mutating func noter(_ m: Montre, _ t: Double, _ fin: String) {
+    guard suites.count < 20 else { return }
+    suites.append(Suite(rang: m.endroit.rang, a: m.a - (debut ?? m.a), duree: t - m.a, lu: lus[m.endroit.cle]?.tout ?? 0, fin: fin))
+  }
+
   func actif(_ t: Double) -> Bool { montre.map { $0.fin.map { t < $0 + Self.SORTIE } ?? true } ?? false }
 
   mutating func eteindre() {
     // Une pause n'est pas un refus : l'endroit pourra revenir.
+    if let m = montre, m.fin == nil { noter(m, avant ?? m.a, "coupe") }
     montre = nil
     avant = nil
   }
@@ -445,21 +529,38 @@ struct GuideDesEndroits {
       } else {
         m.dehorsDepuis = nil
       }
+      if m.endroit.rang == .trou {
+        // Il n'est lu que si le mur est venu, et pour de bon : un mur clignote parfois.
+        let ouvert = EndroitsDeLaPiece.trous(formes, oeil: oeil.position).contains { $0.meme(m.endroit) }
+        m.bouche = ouvert ? nil : m.bouche ?? t
+        if let b = m.bouche {
+          if t - b >= 1 {
+            m.fin = t
+            m.bien = true
+            noter(m, t, "lu")
+            clore(m, t)
+          }
+          montre = m
+          return []
+        }
+      }
       let l = lus[m.endroit.cle]?.tout ?? 0
       let trop = t - m.a > Self.AU_PLUS || t - m.progresA > Self.SANS_PROGRES || (m.dehorsDepuis.map { t - $0 > Self.HORS_IMAGE } ?? false)
       if trop || (l >= Self.PRESQUE && t - m.progresA > 1.5) {
         m.fin = t
         m.bien = l >= Self.PRESQUE
+        noter(m, t, m.bien ? "lu" : t - m.a > Self.AU_PLUS ? "long" : t - m.progresA > Self.SANS_PROGRES ? "bloque" : "dehors")
         clore(m, t)
       }
       montre = m
-      return m.fin == nil ? [m.endroit] : []
+      return m.fin == nil && m.endroit.rang != .trou ? [m.endroit] : []
     }
 
-    guard !occupe, t - depart >= Self.DEPART, t >= libreA else { return [] }
+    guard !occupe, t - depart >= Self.DEPART, t >= libreTrou else { return [] }
     let restent = trouves.filter { e in
-      (stables[e.cle].map { t - $0.t >= Self.STABLE } ?? false)
-        && (e.rang != .plafond || ferme) && !faits.contains { $0.meme(e) }
+      (stables[e.cle].map { t - $0.t >= (e.rang == .trou ? Self.TROU_STABLE : Self.STABLE) } ?? false)
+        && (e.rang == .trou ? !passage && t - depart >= Self.TROU_APRES && !(ailleurs && e.part(oeil) < 0.4) : t >= libreA)
+        && (e.rang != .plafond || ferme || t - depart >= Self.SANS_CONTOUR) && !faits.contains { $0.meme(e) }
     }
     // Un seul rang à la fois : le plafond attend que le reste soit lu, ou refusé.
     guard let rang = restent.map({ $0.rang.rawValue }).min() else { return [] }
@@ -467,7 +568,8 @@ struct GuideDesEndroits {
     var demandes: [EndroitDuScan] = []
     var prets: [(EndroitDuScan, Float)] = []
     for e in ceuxLa {
-      guard let l = lus[e.cle] else {
+      // Un trou ne se lit pas dans la mémoire de profondeur : il n'y a rien.
+      guard let l = e.rang == .trou ? LuDeLEndroit(tout: 0, colonnes: []) : lus[e.cle] else {
         demandes.append(e)
         continue
       }
@@ -486,8 +588,9 @@ struct GuideDesEndroits {
     if demandes.isEmpty, let choisi = prets.min(by: { ($0.1, $0.0.cle) < ($1.1, $1.0.cle) })?.0 {
       montre = Montre(endroit: choisi, a: t, progresA: t)
       montres += 1
-      return [choisi]
+      return choisi.rang == .trou ? [] : [choisi]
     }
+    if rang == EndroitDuScan.Rang.trou.rawValue { return [] }
     // Les plus demandés d'abord, trois à la fois ; et l'on relit de temps en temps ceux qui attendent.
     return demandes.isEmpty ? Array(ceuxLa.prefix(3)) : Array(demandes.prefix(3))
   }
@@ -501,6 +604,7 @@ struct GuideDesEndroits {
     if l.tout >= Self.LU {
       m.fin = t
       m.bien = true
+      noter(m, t, "lu")
       clore(m, t)
     }
     montre = m
@@ -513,9 +617,12 @@ struct GuideDesEndroits {
       reussis += 1
       refus = 0
       libreA = t + Self.SORTIE + Self.REPOS
+      libreTrou = libreA
     } else {
+      if m.endroit.rang == .trou { passage = true }
       refus += 1
       libreA = t + (refus >= 2 ? Self.REPOS_LONG : Self.REPOS_REFUS)
+      libreTrou = t + Self.REPOS_REFUS
       if refus >= 2 { refus = 0 }
     }
   }

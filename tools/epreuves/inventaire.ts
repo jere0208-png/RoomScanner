@@ -172,12 +172,15 @@ function visiter(p: Piece, h: Hasard, reg: (typeof CONDITIONS_DU_LOGEMENT)[strin
     const sens = h.nu() < 0.5 ? 1 : -1;
     for (let k = 0; k < n; k++) {
       const passage = Math.floor((k * passages) / n);
-      const s = ((k % (n / 2)) + h.nu()) / (n / 2);
+      // Chaque passage longe TOUT le mur, de `-0,5` à `0,5`.
+      const s = ((k * passages) / n) % 1 + (h.nu() * passages) / n;
       const u = long / 2 + (passage % 2 ? -sens : sens) * (s - 0.5) * (long - 0.8);
       const [w, y] = [Math.min(fond - 0.4, h.entre(1.4, 2.4)), h.entre(1.35, 1.55)];
       const vise: V3 = [u + h.entre(-0.9, 0.9), viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(k * 1.9 + sens)), 0];
       const enPiece = ([a, b, c]: V3): V3 => { const c0 = contourDe(p)[i]; const q = versLaPiece(i, [a, b, c]); return [c0[0] + q[0], b, c0[1] + q[2]]; };
-      prises.push({ oeil: enPiece([u, y, w]), vise: enPiece(vise), passage });
+      const oeil = enPiece([u, y, w]);
+      // Sous un rampant, on se baisse : au-dessus de la pente, l'œil filmait le dessus du toit.
+      prises.push({ oeil: [oeil[0], Math.min(oeil[1], plafondNu(p, oeil[2]) - 0.2), oeil[2]], vise: enPiece(vise), passage });
     }
   }
   return retenir(filmer((o, d) => toucher(p, o, d), prises, h, reg), h);
@@ -331,7 +334,7 @@ interface MagasinLu {
 }
 
 /** Le plan fini, ramené dans la pièce. `parties` : `roomParts(walls, rooms)` ; `scene` : ce que la 3D dessine. */
-export function planRendu(m: MagasinLu, parties: { surface?: { area: number; pts: { x: number; z: number }[] } | null }[], scene: { faces: { pts: { x: number; y: number; z: number }[] }[]; floorY: number }, cap: number): PlanRendu {
+export function planRendu(m: MagasinLu, parties: { surface?: { area: number; pts: { x: number; z: number }[] } | null }[], scene: { faces: { pts: { x: number; y: number; z: number }[] }[] }, cap: number): PlanRendu {
   const c = (q: { x: number; z: number }): Coin => [q.x * Math.cos(cap) + q.z * Math.sin(cap), q.z * Math.cos(cap) - q.x * Math.sin(cap)];
   const murs = m.walls.map((w) => ({ a: c(w.a), b: c(w.b), hauteur: w.height, pied: w.yCenter - w.height / 2, ...(w.epaisseur ? { epaisseur: w.epaisseur } : {}) }));
   const sol = Math.min(...murs.map((w) => w.pied));
@@ -479,7 +482,8 @@ export const SCENES_DU_LOGEMENT: Record<FamilleDuLogement, (h: Hasard, i: number
     const [marche, L2, e] = [h.entre(0.12, 0.36), h.entre(2.8, 3.8), h.entre(0.1, 0.25)];
     const x0 = p.L + e;
     const c: Coin[] = [[x0, 0], [x0 + L2, 0], [x0 + L2, p.P], [x0, p.P]];
-    const apple = roomplanDe(p);
+    // La porte qui relie les deux pièces bat au sol du haut ; au pied de la marche, rien ne la sépare d'un saut du suivi (voir `marches`).
+    const apple = roomplanDe(p).map((x) => (x.type === 'door' ? { ...x, bas: marche, haut: marche + 2.04 } : x));
     apple.push(...c.map((a, i): SurfaceApple => ({ type: 'wall', a, b: c[(i + 1) % 4], bas: marche, haut: p.H })));
     return {
       famille: 'marche', piece: p, apple, sols: [{ coins: contourDe(p), y: 0 }, { coins: c, y: marche }], sien: () => false,
