@@ -69,7 +69,7 @@ final class Gestes: XCTestCase {
     try ouvrir(); pincerEn(CGPoint(x: 298, y: 301), 2.2); photo("v0-zoom")
     let o = app.coordinate(withNormalizedOffset: .zero); o.withOffset(CGVector(dx: 298, dy: 301)).tap(); sleep(2); photo("v1-fiche")
     for (i, mot) in ["roulant", "battants", "sans", "roulant-encore", "battants-encore"].enumerated() {
-      let b = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'volet' AND NOT label CONTAINS[c] 'coffre'")).allElementsBoundByIndex.filter { $0.isHittable && $0.frame.height < 120 }
+      let b = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Volets de la fen'")).allElementsBoundByIndex.filter { $0.isHittable && $0.frame.height < 120 }
       dire(!b.isEmpty, "le bouton du volet est là (\(mot)) : \(b.map { $0.label })"); if b.isEmpty { print(app.debugDescription.prefix(9000)); photo("v-perdu"); return }
       b.last!.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(5); photo("v\(i + 2)-\(mot)")
     }
