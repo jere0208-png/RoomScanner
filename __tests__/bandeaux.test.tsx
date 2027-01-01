@@ -1334,7 +1334,8 @@ describe('les feuilles de l’écran des résultats', () => {
       .findAllByType(TextInput)
       .find((n) => n.props.placeholder === 'Rechercher un meuble…');
     expect(champ).toBeDefined();
-    expect(textes(tree)).toContain('Lit double');
+    // Le Séjour d'abord (planche du 31/12/2026) : les lits se montent plus bas.
+    expect(textes(tree)).toContain('Canapé 2 places');
     act(() => champ!.props.onChangeText('evier'));
     const apres = textes(tree);
     expect(apres).toContain('Évier');
