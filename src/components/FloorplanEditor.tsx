@@ -9584,7 +9584,7 @@ export function RotateHandle({
         hitSlop={DEBORD_DOIGT}
         style={[styles.rotHandle, { left: at.x - 17, top: at.y - 17 }]}>
         <Svg width={19} height={19} viewBox="0 0 24 24">
-          <Path d={ICONE_TOURNER} fill={c.blue} fillRule="evenodd" />
+          <Path d={ICONE_TOURNER} fill={c.bleuTexte} fillRule="evenodd" />
         </Svg>
       </View>
       {angle !== null && (
@@ -10037,7 +10037,7 @@ function WallRotateHandle({
         hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
         style={[styles.wallRotate, { left: at.x - 15, top: at.y - 15 }]}>
         <Svg width={19} height={19} viewBox="0 0 24 24">
-          <Path d={ICONE_TOURNER} fill={c.blue} fillRule="evenodd" />
+          <Path d={ICONE_TOURNER} fill={c.bleuTexte} fillRule="evenodd" />
         </Svg>
       </View>
       {angle !== null && (
@@ -10314,7 +10314,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     borderRadius: 15,
     backgroundColor: c.surface,
     borderWidth: 1.5,
-    borderColor: c.blue,
+    borderColor: c.bleuTexte,
     alignItems: 'center',
     justifyContent: 'center',
     ...shadowCard,
@@ -10337,14 +10337,14 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     justifyContent: 'center',
   },
   objDrag: { position: 'absolute' },
-  /** Le coin tirable du mur choisi : un point blanc cerclé de bleu. */
+  /** Le coin tirable du mur choisi : un point blanc cerclé de bleu, celui des flèches (`bleuTexte`) : l'autre s'éteint en sombre. */
   coinPoint: {
     width: 14,
     height: 14,
     borderRadius: 7,
     backgroundColor: c.surface,
     borderWidth: 2,
-    borderColor: c.blue,
+    borderColor: c.bleuTexte,
   },
   /**
    * LES VOIES DU PLAN — où chaque bloc flottant a le droit de se poser.
@@ -10408,7 +10408,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     borderRadius: 4,
     backgroundColor: c.surface,
     borderWidth: 2,
-    borderColor: c.blue,
+    borderColor: c.bleuTexte,
   },
   rotHandle: {
     position: 'absolute',
