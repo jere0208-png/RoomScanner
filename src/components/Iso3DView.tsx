@@ -40,6 +40,8 @@ import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { grouperTraces } from '../ui/traces';
+import { suivreOuverture, type Suivi3d } from '../ui/ouvertures3d';
+import { PLUS_LONG_QUE_PREVU, secoursDePremiereImage, usePlusLongQuePrevu } from '../ui/premiereImage';
 import { facadesACoter } from '../geometry/cotes3d';
 import { facadesEpaisses } from '../geometry/poche';
 import { obstaclesDesCotes, pleinsDeLaMaison, rangerLesCotes } from '../ui/cotesEcran';
@@ -111,6 +113,7 @@ import { parImage } from '../ui/parImage';
 import { haptic } from '../ui/haptic';
 import { floorsOf, useScanStore } from '../store/scanStore';
 import { CardinalRing } from './CardinalRing';
+import { Text } from './Texte';
 import {
   FIXTURES,
   assemblyTag,
@@ -493,7 +496,7 @@ interface Props {
    */
   cutaway?: boolean;
   /** La maquette est à l'écran, première image comprise. */
-  /** `dessinee` faux : le secours de huit secondes a parlé, la maison n'est pas encore à l'écran. */
+  /** `dessinee` faux : le secours a parlé, la maison n'est pas encore à l'écran. */
   onPrete?: (dessinee?: boolean) => void;
   /**
    * LE PASSAGE DU PLAN À LA MAQUETTE, vu du dessus — demande du patron. « attente » :
@@ -1787,21 +1790,34 @@ export function Iso3DView({
     rien ne disait que quelque chose venait. Une silhouette douce du plan —
     les sols, projetés par la MÊME caméra que la maquette — tient la place
     jusqu'à ce que la vue native annonce sa première image
-    (`onPremiereImage`). Un secours la retire au bout de huit secondes ; à une
-    seconde et demie, il laissait un écran VIDE sur un appareil lent (capture
-    clair-14 du 30/12). Le plan se relève quand la maquette est là, pas avant.
+    (`onPremiereImage`, et `ui/premiereImage` pour le secours) ; levée à l'horloge,
+    elle laissait un écran VIDE sur un appareil lent (capture clair-14 du 30/12).
+    Le plan se relève quand la maquette est là, pas avant.
   */
   const [premiereImage, setPremiereImage] = useState<false | 'secours' | 'dessinee'>(false);
+  const suivi = useRef<Suivi3d | null>(null);
   useEffect(() => {
     if (!vueNativeAffichee) {
       setPremiereImage(false);
       return;
     }
-    const h = setTimeout(() => setPremiereImage((p) => p || 'secours'), 8000);
-    return () => clearTimeout(h);
+    const ouverture = suivreOuverture('maquette');
+    suivi.current = ouverture;
+    const arreter = secoursDePremiereImage(() => {
+      ouverture.secours();
+      setPremiereImage((p) => p || 'secours');
+    });
+    return () => {
+      arreter();
+      ouverture.quitter();
+    };
   }, [vueNativeAffichee]);
-  const surPremiereImage = useCallback(() => setPremiereImage('dessinee'), []);
+  const surPremiereImage = useCallback(() => {
+    suivi.current?.image();
+    setPremiereImage('dessinee');
+  }, []);
   const attenteNative = vueNativeAffichee && !premiereImage;
+  const tropLong = usePlusLongQuePrevu(attenteNative);
   const prete = useRef(onPrete);
   prete.current = onPrete;
   // Avant la mise en page, rien n'est monté : ce n'est pas encore « prête ».
@@ -3921,7 +3937,7 @@ export function Iso3DView({
             <View
               testID="maquette-attente"
               accessible
-              accessibilityLabel="Préparation de la vue 3D"
+              accessibilityLabel={tropLong ? PLUS_LONG_QUE_PREVU : 'Préparation de la vue 3D'}
               style={[StyleSheet.absoluteFill, styles.attente]}>
               {silhouette && (
                 <Svg width={layout.w} height={layout.h}>
@@ -3934,6 +3950,7 @@ export function Iso3DView({
                   />
                 </Svg>
               )}
+              {tropLong && <Text style={styles.attenteLongue}>{PLUS_LONG_QUE_PREVU}</Text>}
             </View>
           )}
         </View>
@@ -3951,4 +3968,14 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   // Le fond de la carte, pour couvrir l'image par défaut de SceneKit.
   attente: { backgroundColor: c.surface },
+  attenteLongue: {
+    position: 'absolute',
+    top: '70%',
+    alignSelf: 'center',
+    maxWidth: 280,
+    textAlign: 'center',
+    color: c.ink,
+    fontSize: 15,
+    fontWeight: '600',
+  },
 }));

@@ -193,6 +193,10 @@ func lesAbords() {
   verifier("la bave d'une arête se retrouve, au cinquième de pixel près", zip(baves, [Float(0.7), 1, 1.5, 2]).allSatisfy { abs($0 - $1) < 0.25 }, "\(baves)")
   let (douteux, rien) = baveMesuree(1, doute: 0)
   verifier("là où il doute, rien ne se mesure", rien == nil && (douteux.bilan()["aretes"] as? [Int])?.prefix(2) == [0, 0], "\(douteux.bilan()["aretes"] ?? "")")
+  // Et une à une, pour le diagnostic : chacune dit sa place et sa largeur.
+  let uneAUne = baveMesuree(1.5).0.aretesVues
+  verifier("chaque arête dit où elle est, et sa propre largeur",
+           !uneAUne.isEmpty && uneAUne.allSatisfy { $0.count == 8 && $0[4] >= 8 && $0[5] <= $0[6] && $0[6] <= $0[7] && $0[6] >= 10 }, "\(uneAUne.prefix(4))")
   verifier("une pièce vide n'a que ses coins : la bave ne se dit pas", baveMesuree(1, vide: true).1 == nil)
   // Vu de loin, un point le dit ; vu de près, il chasse ceux de loin, et eux ne le chassent pas.
   var deuxDistances = MemoireDeProfondeur()

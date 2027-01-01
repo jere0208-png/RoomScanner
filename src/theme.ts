@@ -23,6 +23,12 @@ export interface Palette {
    */
   surfaceVoile: string;
   surfaceSunken: string;
+  /**
+   * UNE CASE POSÉE SUR UNE FICHE. En sombre, la fiche EST la surface
+   * creusée : les cases L, P, H en avaient la couleur exacte, et rien ne
+   * disait plus qu'elles se touchent.
+   */
+  surfaceCase: string;
   ink: string;
   inkSoft: string;
   inkFaint: string;
@@ -52,7 +58,10 @@ export interface Palette {
   /*
     LE BLEU D'UN MOT. En plein soleil, « Chambre » choisie faisait 4,3:1 sur
     son sol pastel, et en sombre « 2D » 3,7:1 dans sa pastille. `blue` reste
-    celui des boutons, des traits et des icônes : la signature ne bouge pas.
+    celui des boutons pleins et des traits : la signature ne bouge pas.
+    UNE SILHOUETTE SUR SON ROND BLEU PÂLE (`blueSoft`) PREND CELUI-CI AUSSI :
+    en sombre, `blue` n'y fait que 3,2:1, et deux fiches voisines avaient
+    deux bleus. Rouge : `dangerTexte`, pour la même raison.
   */
   bleuTexte: string;
   sky: string;
@@ -66,6 +75,7 @@ export const light: Palette = {
   surface: '#FFFFFF',
   surfaceVoile: 'rgba(255,255,255,0.9)',
   surfaceSunken: '#EFF1F5',
+  surfaceCase: '#EFF1F5',
   ink: '#0B0D12',
   inkSoft: '#5A6472',
   // Revue « Bernard » : #98A1AE faisait 2,6:1 sur blanc, illisible en
@@ -97,6 +107,7 @@ export const dark: Palette = {
   surface: '#151A21',
   surfaceVoile: 'rgba(21,26,33,0.9)',
   surfaceSunken: '#1D2530',
+  surfaceCase: '#2A3441',
   ink: '#F2F5F9',
   inkSoft: '#A6B0BD',
   // Même revue : #808A97 tombait à 4,1:1 sur un bouton rehaussé et 3,5 sur
