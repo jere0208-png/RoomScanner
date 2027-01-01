@@ -219,6 +219,8 @@ import {
   volumesDesAppareils,
   roomInputsOf,
   wallToRooms,
+  cuisineSansPlaque,
+  estCuisine,
 } from '../geometry/nfc15100';
 import { TableauFiniSheet } from '../components/TableauFiniSheet';
 import { useTableauDeReference } from '../store/tableauDeReference';
@@ -3653,6 +3655,27 @@ export function ResultScreen() {
   const targetRoomId =
     selectedRoomId ?? (rooms.length === 1 ? rooms[0].id : null);
   const targetRoom = rooms.find((r) => r.id === targetRoomId) ?? null;
+  /** La famille sur laquelle le catalogue s'ouvre. */
+  const familleAuCatalogue = (() => {
+    const o = remplacant ? objects.find((x) => x.id === remplacant) : selectedObject;
+    const sienne = o && familleDuMeuble(o);
+    if (sienne || o?.id === remplacant) return sienne ?? familleDeLaPiece(targetRoom?.name);
+    const derniere = derniereFamille.current;
+    const chez = rooms.find((r) => r.id === pieceAMeubler) ?? targetRoom;
+    const ailleurs = !!chez && !derniere?.pieces.includes(chez.id);
+    return (ailleurs ? familleDeLaPiece(chez.name) : null) ?? derniere?.nom ?? familleDeLaPiece(chez?.name);
+  })();
+  /*
+    LA CUISINE QU'ON MEUBLE N'A PAS DE PLAQUE : « Plaque de cuisson » ouvre sa
+    liste (voir `FurnitureSheet`). Sans pièce choisie, sous « Cuisine » seulement.
+  */
+  const plaqueEnTete = useMemo(() => {
+    if (remplacant) return [];
+    const chez = rooms.find((r) => r.id === (pieceAMeubler ?? selectedObject?.roomId ?? targetRoomId));
+    if (chez) return cuisineSansPlaque(chez, objects) ? ['Cuisine', ...(familleAuCatalogue ? [familleAuCatalogue] : [])] : [];
+    const cuisines = rooms.filter((r) => estCuisine(r.name, r.kind));
+    return cuisines.length > 0 && cuisines.every((r) => cuisineSansPlaque(r, objects)) ? ['Cuisine'] : [];
+  }, [remplacant, rooms, pieceAMeubler, selectedObject, targetRoomId, objects, familleAuCatalogue]);
   /*
     LA FICHE DE LA PIÈCE CHOISIE — ce que le scan en a appris (voir
     `fichePiece`). Calculée seulement quand on l'ouvre.
@@ -9740,15 +9763,8 @@ export function ResultScreen() {
           const o = remplacant ? objects.find((x) => x.id === remplacant) : undefined;
           return o ? `Remplacer « ${nomEnPile(o)} » par` : undefined;
         })()}
-        familleConseillee={(() => {
-          const o = remplacant ? objects.find((x) => x.id === remplacant) : selectedObject;
-          const sienne = o && familleDuMeuble(o);
-          if (sienne || o?.id === remplacant) return sienne ?? familleDeLaPiece(targetRoom?.name);
-          const derniere = derniereFamille.current;
-          const chez = rooms.find((r) => r.id === pieceAMeubler) ?? targetRoom;
-          const ailleurs = !!chez && !derniere?.pieces.includes(chez.id);
-          return (ailleurs ? familleDeLaPiece(chez.name) : null) ?? derniere?.nom ?? familleDeLaPiece(chez?.name);
-        })()}
+        familleConseillee={familleAuCatalogue}
+        plaqueEnTete={plaqueEnTete}
         onClose={() => {
           setCatalogue(false);
           setRemplacant(null);

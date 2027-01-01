@@ -158,6 +158,17 @@ export function equipeeEnCuisine(
   );
 }
 
+/** Une cuisine où l'on ne voit rien pour cuire : ni plaque, ni cuisinière. Le scan ne les voit pas toujours. */
+export function cuisineSansPlaque(
+  piece: { id: string; name: string; kind?: RoomKind | null },
+  objets: readonly { category: string; roomId?: string | null }[],
+): boolean {
+  const siens = objets.filter((o) => o.roomId === piece.id);
+  return (
+    estCuisine(piece.name, piece.kind, siens.some((o) => EQUIPEMENT_DE_CUISINE.test(o.category))) && !siens.some((o) => /stove|cooktop/i.test(o.category))
+  );
+}
+
 /**
  * LES PIÈCES, CUISINE OUVERTE MARQUÉE — ce que `priseDeCuisine` attend pour
  * donner son circuit au plan de travail d'un « Salon ». Sans cette marque, ses
