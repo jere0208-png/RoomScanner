@@ -2291,6 +2291,16 @@ function hotte(a: Atelier, { W, D, H }: Gabarit) {
   a.boite(-0.09, 0.09, hc * 0.3, hc * 0.7, -D / 2 - 0.0005, -D / 2 + 0.002, 'ecran', TEINTES.ecran, { sans: ['arriere'] });
   a.boite(-cl / 2, cl / 2, hc, H, D / 2 - cd, D / 2, 'inox', TEINTES.inox, { sans: ['bas'] });
   a.boite(-W / 2 + 0.03, W / 2 - 0.03, 0.0, 0.0001, -D / 2 + 0.03, D / 2 - 0.03, 'noir', TEINTES.anthracite, { sans: ['haut'] });
+  // Dessous, ce que voit la personne debout : des filtres à lames, un jeu entre eux.
+  const filtres = Math.max(2, Math.round((W - 0.1) / 0.28));
+  const pas = (W - 0.1) / filtres;
+  for (let k = 0; k < filtres; k++) {
+    const [u0, u1] = [-W / 2 + 0.05 + k * pas + 0.004, -W / 2 + 0.05 + (k + 1) * pas - 0.004];
+    for (let q = 0; q < 6; q++) {
+      const [v0, v1] = [q, q + 0.72].map((t) => -D / 2 + 0.06 + (t * (D - 0.12)) / 5.72);
+      a.polygone([[u0, -0.0008, v0], [u1, -0.0008, v0], [u1, -0.0008, v1], [u0, -0.0008, v1]], [0, -1, 0], 'inox', TEINTES.inox);
+    }
+  }
 }
 
 /*
@@ -2806,6 +2816,13 @@ function facadeDeFour(a: Atelier, x0: number, x1: number, y0: number, y1: number
   const xc = (x0 + x1) / 2;
   a.polygone([[xc - 0.03, y1 - hB * 0.6, zF - 0.0008], [xc + 0.03, y1 - hB * 0.6, zF - 0.0008], [xc + 0.03, y1 - hB * 0.4, zF - 0.0008], [xc - 0.03, y1 - hB * 0.4, zF - 0.0008]], [0, 0, -1], 'noir', JOINT);
   if (barre) poignee(a, xc, y1 - hB - 0.045, zF, (x1 - x0) * 0.8, false);
+  // La fenêtre de la porte, et les deux grilles qu'on devine derrière : sans elles, un aplat noir.
+  const [mx, f0, f1] = [(x1 - x0) * 0.12, y0 + (y1 - y0) * 0.13, y1 - hB - 0.1];
+  if (f1 - f0 < 0.12) return;
+  const pan = (u0: number, u1: number, v0: number, v1: number, z: number, ton: number) =>
+    a.polygone([[u0, v0, z], [u1, v0, z], [u1, v1, z], [u0, v1, z]], [0, 0, -1], 'ecran', `${TEINTES.ecran}*${ton}`);
+  pan(x0 + mx, x1 - mx, f0, f1, zF - 0.0008, 1.8);
+  for (const t of [0.34, 0.68]) pan(x0 + mx + 0.012, x1 - mx - 0.012, f0 + (f1 - f0) * t, f0 + (f1 - f0) * t + 0.005, zF - 0.0016, 3.4);
 }
 
 /** Le micro-ondes : un verre noir d'un bloc, la porte et son bandeau tactile. */
@@ -4182,15 +4199,11 @@ function litSuperpose(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const yH = Math.min(1.12, H * 0.68);
   for (const y of [0.18, yH]) {
     a.boite(-W / 2 + p, W / 2 - p, y, y + 0.1, -D / 2 + p, D / 2 - p, 'bois', bois, { r: 0.006, seg: 1 });
-    a.boite(-W / 2 + p + 0.01, W / 2 - p - 0.01, y + 0.1, y + 0.24, -D / 2 + p + 0.01, D / 2 - p - 0.01, 'linge', TEINTES.linge, { r: 0.04, seg: 2 });
-    a.boite(-W / 2 + p + 0.005, W / 2 - p - 0.005, y + 0.24, y + 0.27, -D / 2 + p + 0.005, D / 2 - p - 0.45, 'tissu', c.teinte ?? TEINTES.sauge, {
-      r: [0.02, 0.012, 0.02],
-      seg: 2,
-    });
-    a.boite(-W / 2 + p + 0.08, W / 2 - p - 0.08, y + 0.24, y + 0.33, D / 2 - p - 0.38, D / 2 - p - 0.06, 'linge', TEINTES.linge, {
-      r: [0.05, 0.04, 0.05],
-      seg: 2,
-    });
+    // Un matelas en retrait, la couette qui retombe, son revers, l'oreiller : un lit fait, pas un sandwich.
+    a.boite(-W / 2 + p + 0.03, W / 2 - p - 0.03, y + 0.1, y + 0.24, -D / 2 + p + 0.03, D / 2 - p - 0.01, 'linge', TEINTES.linge, { r: 0.03, seg: 2, sans: ['bas'] });
+    couette(a, W - 2 * p - 0.004, y + 0.112, y + 0.29, -D / 2 + p + 0.002, D / 2 - p - 0.5, 'tissu', c.teinte ?? TEINTES.sauge);
+    a.boite(-W / 2 + p + 0.012, W / 2 - p - 0.012, y + 0.15, y + 0.283, D / 2 - p - 0.62, D / 2 - p - 0.44, 'linge', TEINTES.linge, { r: [0.03, 0.03, 0.02], seg: 2, sans: ['bas'] });
+    a.coussin(-W / 2 + p + 0.09, W / 2 - p - 0.09, y + 0.22, y + 0.34, D / 2 - p - 0.42, D / 2 - p - 0.04, 'y', 'linge', TEINTES.linge, { pince: 0.06, n: 6, dos: true });
   }
   // La barrière du haut, côté pièce, sur la longueur que l'échelle laisse.
   const zE0 = -D / 2 + p + 0.06;
