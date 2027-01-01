@@ -21,6 +21,7 @@ const natifPresent = { valeur: true };
 const mockRegie = {
   orbites: [] as { cle: string; orbite: number[] }[],
   levees: [] as number[],
+  annonce: false,
 };
 jest.mock('react-native-room-scan', () => ({
   poserOrbiteDeMaquette: (cle: string, orbite: number[]) => {
@@ -31,6 +32,7 @@ jest.mock('react-native-room-scan', () => ({
     mockRegie.levees.push(k);
     return true;
   },
+  laCarteSeDit: () => mockRegie.annonce,
   RoomScan: {
     isSupported: jest.fn(async () => true),
     viewModel: jest.fn(async () => false),
@@ -58,6 +60,7 @@ import { AccessibilityInfo, View } from 'react-native';
 import { Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Iso3DView } from '../src/components/Iso3DView';
+import { SECOURS_PREMIERE_IMAGE } from '../src/ui/premiereImage';
 import { buildScene } from '../src/geometry/scene3d';
 import { useScanStore } from '../src/store/scanStore';
 import { appartementExemple } from '../src/data/exemple';
@@ -176,16 +179,36 @@ describe('l’attente de la première image', () => {
     expect(attente(t)).toHaveLength(0);
   });
 
-  it('un binaire qui n’annonce rien la retire au bout de huit secondes : jamais d’écran vide', () => {
+  it('un binaire qui n’annonce rien la retire au bout du secours, le même que celui de la visite', () => {
     const t = monter();
     act(() => {
-      jest.advanceTimersByTime(7900);
+      jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE - 100);
     });
     expect(attente(t)).toHaveLength(1);
     act(() => {
       jest.advanceTimersByTime(200);
     });
     expect(attente(t)).toHaveLength(0);
+  });
+
+  it('un binaire qui annonce : à froid, la silhouette tient aussi longtemps qu’il faut, jamais d’écran vide', () => {
+    mockRegie.annonce = true;
+    try {
+      const onPrete = jest.fn();
+      const t = monter({ onPrete });
+      act(() => {
+        jest.advanceTimersByTime(3 * SECOURS_PREMIERE_IMAGE);
+      });
+      expect(attente(t)).toHaveLength(1);
+      expect(onPrete).not.toHaveBeenCalled();
+      act(() => {
+        natif(t).props.onPremiereImage();
+      });
+      expect(attente(t)).toHaveLength(0);
+      expect(onPrete).toHaveBeenCalledWith(true);
+    } finally {
+      mockRegie.annonce = false;
+    }
   });
 
   it('se dit prête à la première image, une fois, jamais avant', () => {

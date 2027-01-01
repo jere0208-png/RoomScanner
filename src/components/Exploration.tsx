@@ -79,6 +79,7 @@ import { usePriseDeVue } from '../ui/partageRendu';
 import { AlerteHote } from './AlerteHote';
 import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
+import { SECOURS_PREMIERE_IMAGE, premiereImageSure } from '../ui/premiereImage';
 import { DELAI_EN_LISTE, Presse } from './Presse';
 
 /*
@@ -173,19 +174,15 @@ const ARRET = 0.05;
 const VITESSE_NULLE = 0.05;
 /** La mini-carte suit à dix images par seconde : c'est un repère, pas un film. */
 const PERIODE_CARTE = 100;
-/**
- * L'ENTRÉE ATTEND LA PREMIÈRE IMAGE — revue « 3D / visite » : sur un grand
- * logement, la vue native reçoit tout le maillage et le bâtit avant sa
- * première image ; on ne voyait qu'un fond uni, qu'on prenait pour une
- * panne. Un voile de la couleur du ciel, la mini-carte et une ligne
- * « Préparation de la visite… » tiennent la place, puis la 3D apparaît en
- * fondu. Un binaire qui n'annonce pas sa première image lève le voile au
- * bout de deux secondes et demie : il ne doit jamais masquer une visite
- * déjà là.
- */
-export const SECOURS_PREMIERE_IMAGE = 2500;
-/** La maquette qui se prépare passe d'abord ; au-delà, la visite n'attend plus. */
-export const ATTENTE_DE_LA_CARTE = 12000;
+/*
+  L'ENTRÉE ATTEND LA PREMIÈRE IMAGE — revue « 3D / visite » : sur un grand
+  logement, la vue native reçoit tout le maillage et le bâtit avant sa première
+  image ; on ne voyait qu'un fond uni, ou un pré vide, qu'on prenait pour une
+  panne. Le voile, le plan du logement et « Préparation de la visite… » tiennent la
+  place, « Retour au plan » reste sous le doigt, puis la 3D apparaît en fondu. La
+  règle est celle de la maquette : voir `ui/premiereImage`.
+*/
+export { SECOURS_PREMIERE_IMAGE };
 /** Le fondu d'entrée : bref, de quoi ne pas voir la scène surgir d'un coup. */
 const FONDU_ENTREE = 180;
 /**
@@ -932,9 +929,15 @@ export function Exploration({
   const visitePrevue = visible && walls.length > 0 && !!RoomScanVisite && !!maille;
   // Montée pendant que la maquette se prépare, elle figerait l'écran : le voile, lui, reste vivant.
   const [carteLibre, setCarteLibre] = useState(false);
+  const [premiereImage, setPremiereImage] = useState(false);
+  const [voileLeve, setVoileLeve] = useState(false);
+  const voileEntree = useRef(new Animated.Value(1)).current;
   useEffect(() => {
     if (!visitePrevue) {
       setCarteLibre(false);
+      setPremiereImage(false);
+      setVoileLeve(false);
+      voileEntree.setValue(1);
       return;
     }
     let la = true;
@@ -942,26 +945,18 @@ export function Exploration({
       if (la) setCarteLibre(true);
     };
     if (typeof quandLaCarteEstLibre !== 'function' || !quandLaCarteEstLibre(libre)) libre();
-    const h = setTimeout(libre, ATTENTE_DE_LA_CARTE);
+    // Le secours n'attend plus la maquette ; il ne lève le voile que si rien ne s'annonce.
+    const h = setTimeout(() => {
+      libre();
+      if (!premiereImageSure()) setPremiereImage(true);
+    }, SECOURS_PREMIERE_IMAGE);
     return () => {
       la = false;
       clearTimeout(h);
     };
-  }, [visitePrevue]);
+  }, [visitePrevue, voileEntree]);
   const vueNativeMontee = visitePrevue && carteLibre;
-  const [premiereImage, setPremiereImage] = useState(false);
-  const [voileLeve, setVoileLeve] = useState(false);
-  const voileEntree = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (!vueNativeMontee) {
-      setPremiereImage(false);
-      setVoileLeve(false);
-      voileEntree.setValue(1);
-      return;
-    }
-    const h = setTimeout(() => setPremiereImage(true), SECOURS_PREMIERE_IMAGE);
-    return () => clearTimeout(h);
-  }, [vueNativeMontee, voileEntree]);
+
   useEffect(() => {
     if (!premiereImage) return;
     if (reduit) {

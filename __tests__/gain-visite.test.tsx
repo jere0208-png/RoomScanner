@@ -26,6 +26,7 @@ jest.mock('react-native-room-scan', () => ({
   poserOrbiteDeMaquette: jest.fn(() => true),
   poserLeveeDeMaquette: jest.fn(() => true),
   quandLaCarteEstLibre: jest.fn(() => false),
+  laCarteSeDit: jest.fn(() => false),
 }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -37,10 +38,9 @@ import React from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { Circle, Line, Path } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
-import { quandLaCarteEstLibre, type ObjectData } from 'react-native-room-scan';
+import { laCarteSeDit, quandLaCarteEstLibre, type ObjectData } from 'react-native-room-scan';
 import { Presse } from '../src/components/Presse';
 import {
-  ATTENTE_DE_LA_CARTE,
   DUREE_NOM_DE_PIECE,
   Exploration,
   FONDU_PIECE_MONTEE,
@@ -187,8 +187,9 @@ describe('1. l’entrée en visite : un écran d’attente, puis un fondu', () =
   });
 
   it('un binaire qui n’annonce rien : le voile se lève au bout du délai de secours', () => {
-    expect(SECOURS_PREMIERE_IMAGE).toBeGreaterThanOrEqual(2000);
-    expect(SECOURS_PREMIERE_IMAGE).toBeLessThanOrEqual(3000);
+    // Un logement lent à se bâtir ne s'ouvre pas sur le vide : sept secondes mesurées à froid.
+    expect(SECOURS_PREMIERE_IMAGE).toBeGreaterThanOrEqual(15000);
+    expect(SECOURS_PREMIERE_IMAGE).toBeLessThanOrEqual(30000);
     const t = ouvrir();
     act(() => {
       jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE - 300);
@@ -227,14 +228,27 @@ describe('1. l’entrée en visite : un écran d’attente, puis un fondu', () =
     expect(textes(t)).not.toContain('Préparation de la visite…');
   });
 
-  it('une carte qui ne répond jamais ne retient pas la visite', () => {
-    (quandLaCarteEstLibre as jest.Mock).mockImplementationOnce(() => true);
-    const t = ouvrir();
-    expect(natif(t)).toBeUndefined();
-    act(() => {
-      jest.advanceTimersByTime(ATTENTE_DE_LA_CARTE);
-    });
-    expect(natif(t)).toBeDefined();
+  it('un binaire qui annonce : au bout du secours, la visite se crée, mais le voile ne s’ouvre jamais sur le vide', () => {
+    const carte = quandLaCarteEstLibre as jest.Mock;
+    const annonce = laCarteSeDit as jest.Mock;
+    annonce.mockReturnValue(true);
+    carte.mockImplementationOnce(() => true);
+    try {
+      const t = ouvrir();
+      expect(natif(t)).toBeUndefined();
+      act(() => {
+        jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE);
+      });
+      expect(natif(t)).toBeDefined();
+      act(() => {
+        jest.advanceTimersByTime(3 * SECOURS_PREMIERE_IMAGE);
+      });
+      expect(textes(t)).toContain('Préparation de la visite…');
+      act(() => natif(t).props.onPremiereImage());
+      expect(textes(t)).not.toContain('Préparation de la visite…');
+    } finally {
+      annonce.mockReturnValue(false);
+    }
   });
 });
 

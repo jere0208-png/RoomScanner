@@ -40,6 +40,7 @@ import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { grouperTraces } from '../ui/traces';
+import { secoursDePremiereImage } from '../ui/premiereImage';
 import { facadesACoter } from '../geometry/cotes3d';
 import { facadesEpaisses } from '../geometry/poche';
 import { obstaclesDesCotes, pleinsDeLaMaison, rangerLesCotes } from '../ui/cotesEcran';
@@ -493,7 +494,7 @@ interface Props {
    */
   cutaway?: boolean;
   /** La maquette est à l'écran, première image comprise. */
-  /** `dessinee` faux : le secours de huit secondes a parlé, la maison n'est pas encore à l'écran. */
+  /** `dessinee` faux : le secours a parlé, la maison n'est pas encore à l'écran. */
   onPrete?: (dessinee?: boolean) => void;
   /**
    * LE PASSAGE DU PLAN À LA MAQUETTE, vu du dessus — demande du patron. « attente » :
@@ -1787,9 +1788,9 @@ export function Iso3DView({
     rien ne disait que quelque chose venait. Une silhouette douce du plan —
     les sols, projetés par la MÊME caméra que la maquette — tient la place
     jusqu'à ce que la vue native annonce sa première image
-    (`onPremiereImage`). Un secours la retire au bout de huit secondes ; à une
-    seconde et demie, il laissait un écran VIDE sur un appareil lent (capture
-    clair-14 du 30/12). Le plan se relève quand la maquette est là, pas avant.
+    (`onPremiereImage`, et `ui/premiereImage` pour le secours) ; levée à l'horloge,
+    elle laissait un écran VIDE sur un appareil lent (capture clair-14 du 30/12).
+    Le plan se relève quand la maquette est là, pas avant.
   */
   const [premiereImage, setPremiereImage] = useState<false | 'secours' | 'dessinee'>(false);
   useEffect(() => {
@@ -1797,8 +1798,7 @@ export function Iso3DView({
       setPremiereImage(false);
       return;
     }
-    const h = setTimeout(() => setPremiereImage((p) => p || 'secours'), 8000);
-    return () => clearTimeout(h);
+    return secoursDePremiereImage(() => setPremiereImage((p) => p || 'secours'));
   }, [vueNativeAffichee]);
   const surPremiereImage = useCallback(() => setPremiereImage('dessinee'), []);
   const attenteNative = vueNativeAffichee && !premiereImage;

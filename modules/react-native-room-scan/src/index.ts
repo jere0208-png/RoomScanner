@@ -850,11 +850,14 @@ export function passerLaMaquette(
  * régie : `libre` ne sera jamais appelé.
  */
 export function quandLaCarteEstLibre(libre: () => void): boolean {
-  const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
-  if (!regie?.carteLibre) return false;
-  regie.carteLibre(libre);
+  if (!laCarteSeDit()) return false;
+  NativeModules.RoomScanVisiteRegie.carteLibre(libre);
   return true;
 }
+
+/** Ce binaire sait dire quand la carte graphique est libre (voir `quandLaCarteEstLibre`). */
+export const laCarteSeDit = (): boolean =>
+  Platform.OS === 'ios' && !!NativeModules.RoomScanVisiteRegie?.carteLibre;
 
 /** La levée de la maquette au retour d'un scan, posée directement. */
 export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): boolean {
