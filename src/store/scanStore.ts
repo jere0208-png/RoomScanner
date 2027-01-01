@@ -1,4 +1,5 @@
-import { NOM_EXEMPLE, appartementExemple } from '../data/exemple';
+import { NOM_EXEMPLE, appartementExemple, type PlanPret } from '../data/exemple';
+import { CLES_DES_LOGEMENTS, logementPret, nomDuLogement, type CleDeLogement } from '../data/logements';
 import { aDeuxVantaux, bat, champsDuModele, estRond, ficheDe, glisse as coulisse, modeleDe, placeDuPanneau, type CleModele } from '../geometry/modelesOuvertures';
 import { battantsDesPortes, meublesQuiBloquent, seuilDeLaBaie, zonesDesBattants } from '../geometry/passage';
 import type { Mesure } from '../geometry/regle';
@@ -188,6 +189,9 @@ import {
   seGenent,
   type AccrocheAuMur,
 } from '../geometry/niche';
+import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
+import { aCote, placeALaCloison } from '../geometry/placeDePiece';
+import { pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
 import { meublesQuiSuivent, pointQuiSuit } from '../geometry/redressement';
@@ -683,15 +687,19 @@ function traceDuBrouillon(b: BrouillonScan): BrouillonScan['trace'] | null {
 }
 
 /**
- * L'APPARTEMENT D'EXEMPLE, TEL QU'ON L'A OUVERT : il se visite, on n'en remplit
- * pas « Mes plans ». Le moindre geste dessus en fait le travail de quelqu'un.
+ * L'EXEMPLE OU UN LOGEMENT TOUT PRÊT, TEL QU'ON L'A OUVERT : il se visite, on
+ * n'en remplit pas « Mes plans ». Le moindre geste dessus en fait le travail de
+ * quelqu'un : il s'enregistre comme un autre, et ne s'efface plus seul.
  */
-function estLExempleIntact(b: BrouillonScan): boolean {
-  if (b.saveId || b.name !== NOM_EXEMPLE || traceDuBrouillon(b)) return false;
+function estUnModeleIntact(b: BrouillonScan): boolean {
+  if (b.saveId || traceDuBrouillon(b)) return false;
+  const nom = (b.name ?? '').replace(/ \d+$/, '');
+  const cle = CLES_DES_LOGEMENTS.find((c) => nomDuLogement(c) === nom);
+  if (!cle && nom !== NOM_EXEMPLE) return false;
   if (b.client || b.address || b.existant || b.devis || b.photos?.length || b.notes?.length || b.mesures?.length) return false;
   const contenu = (p: Pick<BrouillonScan, 'walls' | 'openings' | 'rooms' | 'objects' | 'fixtures' | 'ceiling'>) =>
     JSON.stringify([p.walls, p.openings, p.rooms, p.objects, p.fixtures, p.ceiling]);
-  return contenu(b) === contenu(appartementExemple());
+  return contenu(b) === contenu(cle ? logementPret(cle) : appartementExemple());
 }
 
 /** LE TRACÉ DES MURS EN COURS : les coins posés, pas encore des murs. */
@@ -2189,6 +2197,51 @@ function surLeSien<T extends { wallId: string }>(
     const [v, w] = [vieux.get(x.wallId), neufs.get(x.wallId)];
     return v && w && v !== w ? faire([v], [w], [x])[0] : x;
   });
+}
+
+/**
+ * DÉCOLLÉE D'UN MUR RELEVÉ, UNE PIÈCE DESSINÉE GARDE SES COTES. Le trait d'un
+ * mur relevé est la face de la voisine ; celui d'une pièce dessinée, l'axe. La
+ * copie emportée redevient un axe, une demi-épaisseur plus près : sans cela,
+ * une chambre de 3,00 m en faisait 3,07.
+ */
+function decollerDuReleve(murs: WallSeg[], miens: ReadonlySet<string>, copies: ReadonlySet<string>): WallSeg[] {
+  const siens = murs.filter((w) => miens.has(w.id));
+  if (!siens.some((w) => w.auNu && !copies.has(w.id))) return murs;
+  const pts = siens.flatMap((w) => [w.a, w.b]);
+  const c = { x: pts.reduce((t, p) => t + p.x, 0) / pts.length, z: pts.reduce((t, p) => t + p.z, 0) / pts.length };
+  const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 0.02;
+  // Chaque côté emporté, d'un coin à l'autre : ce qui le prolonge recule avec lui.
+  const cotes = siens.flatMap((w) => {
+    const L = segLength(w);
+    if (w.auNu || !copies.has(w.id) || L < 1e-6) return [];
+    const n = { x: -(w.b.z - w.a.z) / L, z: (w.b.x - w.a.x) / L };
+    const hors = (p: Pt) => (p.x - w.a.x) * n.x + (p.z - w.a.z) * n.z;
+    const k = (hors(c) > 0 ? 1 : -1) * (epaisseurDe(w) / 2);
+    const bouts = [w.a, w.b];
+    const murs2 = new Set([w.id]);
+    for (let n0 = 0; n0 !== murs2.size; ) {
+      n0 = murs2.size;
+      for (const v of siens) {
+        if (murs2.has(v.id) || Math.abs(hors(v.a)) > 0.02 || Math.abs(hors(v.b)) > 0.02) continue;
+        if (!bouts.some((p) => pres(p, v.a) || pres(p, v.b))) continue;
+        murs2.add(v.id);
+        bouts.push(v.a, v.b);
+      }
+    }
+    return [{ murs: murs2, bouts, v: { x: n.x * k, z: n.z * k } }];
+  });
+  if (cotes.length === 0) return murs;
+  const suivre = (p: Pt): Pt => {
+    // Deux morceaux d'un même côté ne poussent leur coin qu'une fois.
+    const v = cotes
+      .filter((q) => q.bouts.some((b) => pres(b, p)))
+      .map((q) => q.v)
+      .filter((q, i, tous) => tous.findIndex((r) => pres(r, q)) === i);
+    return { x: p.x + v.reduce((t, q) => t + q.x, 0), z: p.z + v.reduce((t, q) => t + q.z, 0) };
+  };
+  const recules = new Set(cotes.flatMap((q) => [...q.murs]));
+  return murs.map((w) => (miens.has(w.id) ? { ...w, a: suivre(w.a), b: suivre(w.b), ...(recules.has(w.id) ? { auNu: true } : {}) } : w));
 }
 
 /** Ce qu'un bord poussé déplace. */
@@ -5287,6 +5340,8 @@ export interface ScanState {
    * une visite, pas un plan de plus dans la bibliothèque.
    */
   ouvrirExemple: () => void;
+  /** Un logement tout prêt (voir `data/logements`). Un nom déjà pris en reçoit un numéro : « T2 2 ». */
+  ouvrirLogement: (cle: CleDeLogement) => void;
   /**
    * Vrai quand le plan a été ouvert AU CLAVIER, sans scanner.
    *
@@ -6905,6 +6960,36 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     return st.walls.filter((w) => w.roomId === roomId);
   };
 
+  /** Un plan tout fait, comme on ouvre un relevé. Rien n'est gardé tant qu'on n'y touche pas. */
+  const ouvrirUnModele = (nom: string, ex: PlanPret) => {
+    get().reset();
+    const pris = new Set(horsCorbeille(get().saves).map((x) => x.name.trim().toLowerCase()));
+    let libre = nom;
+    for (let k = 2; pris.has(libre.toLowerCase()); k++) libre = `${nom} ${k}`;
+    set({
+      planVierge: false,
+      ...CALQUES_DE_BASE,
+      screen: 'result',
+      scanName: libre,
+      // On en revient à l'accueil, d'où l'on est parti.
+      resultOrigin: 'scan',
+      niveauCourant: NIVEAU_RDC,
+      walls: ex.walls,
+      openings: ex.openings,
+      rooms: ex.rooms,
+      objects: ex.objects,
+      // L'installation électrique de la vitrine : on voit, dès l'accueil,
+      // ce que l'établi sait poser (affichée en mode électricité).
+      fixtures: ex.fixtures,
+      ceiling: ex.ceiling,
+      photos: [],
+      notes: [],
+      mesures: [],
+      currentSaveId: null,
+      dirty: false,
+    });
+  };
+
   /**
    * REPOSE UNE PIECE RECTANGULAIRE a de nouvelles cotes.
    *
@@ -7518,8 +7603,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           roomId: st.rooms.find((r) => groupe.has(r.id) && r.wallIds?.includes(w.id))?.id ?? roomId,
         }));
         const remap = new Map(mitoyens.map((w, i) => [w.id, copies[i].id]));
-        murs = [...st.walls, ...copies];
         mesMurs = new Set([...aMoi].map((id) => remap.get(id) ?? id));
+        murs = decollerDuReleve([...st.walls, ...copies], mesMurs, new Set(copies.map((w) => w.id)));
         pieces = st.rooms.map((r) =>
           groupe.has(r.id) && r.wallIds
             ? { ...r, wallIds: r.wallIds.map((id) => remap.get(id) ?? id) }
@@ -9160,68 +9245,38 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ? Math.min(...sous.flatMap((w) => [w.a.z, w.b.z])) + p / 2
           : p / 2;
       /*
-        ELLE SE POSE SOUS LES YEUX, MAIS PAS SUR LES AUTRES.
-
-        Essai au doigt sur un relevé : « Ajouter une pièce » → WC. Le milieu
-        de l'emprise, c'est le séjour — le rectangle neuf tombait en plein
-        dedans, ses pointillés mêlés aux murs, et le premier geste demandé
-        était de l'en sortir.
-
-        On garde le principe (le milieu, là où l'œil est déjà posé : le
-        cadrage du plan est figé sur ce qui existait, une pièce posée au
-        large ne se verrait pas) et l'on cherche la place libre la plus
-        PROCHE de ce milieu. Si le logement est plein, elle revient au
-        milieu : mieux vaut une pièce à déplacer qu'une pièce invisible.
+        ELLE S'ACCOLE — essai au banc du 01/01/2027 : la chambre flottait à
+        côté du séjour, et il fallait l'y ramener au doigt. Elle prend la
+        meilleure cloison (voir `placeDePiece`) ; aucune ne convient, elle se
+        pose à côté, jamais dessus.
       */
       // Les pièces de CE niveau seulement : celles des autres ne prennent pas la place.
       const jeuIci = jeuDuNiveau(st, st.niveauCourant);
-      const prises = roomParts(jeuIci.walls, jeuIci.rooms)
-        .filter((r) => r.surface && r.surface.pts.length > 2)
-        .map((r) => {
-          const px = r.surface!.pts.map((q) => q.x);
-          const pz = r.surface!.pts.map((q) => q.z);
-          return {
-            x0: Math.min(...px),
-            x1: Math.max(...px),
-            z0: Math.min(...pz),
-            z1: Math.max(...pz),
-          };
-        });
-      const libre = (ax: number, az: number) =>
-        prises.every(
-          (r) =>
-            ax + l / 2 <= r.x0 + 0.01 ||
-            ax - l / 2 >= r.x1 - 0.01 ||
-            az + p / 2 <= r.z0 + 0.01 ||
-            az - p / 2 >= r.z1 - 0.01,
-        );
-      // Une spirale carrée, par pas d'une demi-pièce : la première place
-      // libre trouvée est la plus proche du milieu.
-      let ax = cx;
-      let az = cz;
-      chercher: for (let anneau = 0; anneau <= 6; anneau++) {
-        const d = anneau * Math.max(0.8, Math.max(l, p) * 0.6);
-        for (const [ux, uz] of [
-          [0, 0], [1, 0], [-1, 0], [0, 1], [0, -1],
-          [1, 1], [-1, 1], [1, -1], [-1, -1],
-        ]) {
-          const qx = cx + ux * d;
-          const qz = cz + uz * d;
-          if (!libre(qx, qz)) continue;
-          ax = qx;
-          az = qz;
-          break chercher;
-        }
-      }
-      const id = get().addRoomRect(
-        { x: ax - l / 2, z: az - p / 2 },
-        { x: ax + l / 2, z: az + p / 2 },
-        nom,
-      );
+      const plan = {
+        ...jeuIci,
+        contours: new Map(
+          roomParts(jeuIci.walls, jeuIci.rooms).flatMap((r) =>
+            r.surface && r.surface.pts.length > 2 ? [[r.roomId, r.surface.pts] as const] : [],
+          ),
+        ),
+      };
+      const vers = { x: cx, z: cz };
+      const accolee = placeALaCloison(plan, l, p, vers);
+      const place = accolee ?? aCote(plan, l, p, vers);
+      const id = get().addRoomRect({ x: place.x0, z: place.z0 }, { x: place.x1, z: place.z1 }, nom);
       if (!id) return null;
       set({
         rooms: get().rooms.map((r) => (r.id === id ? { ...r, neuve: true } : r)),
       });
+      if (accolee) {
+        // La cloison commune n'en fait qu'une : la fin du même geste, un seul « Annuler ».
+        suiteDuGeste = true;
+        try {
+          get().moveRoom(id, 0, 0);
+        } finally {
+          suiteDuGeste = false;
+        }
+      }
       return id;
     },
 
@@ -13372,6 +13427,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // renommé ici et resté « Sans titre » au coffre serait introuvable
         // après une réinstallation.
         deposerPlusTard(st.currentSaveId);
+      } else if (st.walls.length > 0) {
+        // Nommé, un plan pas encore gardé (l'exemple, un logement tout prêt) est à quelqu'un.
+        set({ dirty: true });
       }
     },
 
@@ -13532,9 +13590,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     enregistrerAuto: () => {
       const st = get();
       if (!st.dirty || st.walls.length === 0) return false;
-      // L'exemple se visite : on n'en remplit pas la bibliothèque. Renommé,
-      // il est devenu le plan de quelqu'un — il s'enregistre alors.
-      if (!st.currentSaveId && st.scanName === NOM_EXEMPLE) return false;
+      // L'exemple et les logements tout prêts aussi : tels quels, ils ne sont
+      // jamais « modifiés » et ne laissent rien ; touchés, ils sont à quelqu'un.
       get().commitCurrent();
       return !get().dirty;
     },
@@ -14358,14 +14415,29 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               ],
             )
           : null;
-      if (adosse) auMur = adosse;
+      /*
+        LE BON SENS DE LA POSE — T2 créé de zéro au banc, 01/01/2027 : la table
+        arrivait sur le canapé, le meuble TV au milieu du séjour, le chevet
+        derrière la porte. Ce qui va avec un autre meuble, ou loin des murs, se
+        cherche par `poseMeubles` ; l'adossé garde sa place si rien n'y cloche.
+      */
+      const aMeubler =
+        degage && accueil && !surUnIlot && (!mural || seCherche(item.key))
+          ? pieceAMeubler(ici, accueil, st.objects.filter((o) => roomOf(o) === accueil.roomId), solDesMurs(ici.walls))
+          : null;
+      const article = articleDe(item);
+      const juste = (p: { centre: Pt; yaw: number } | null) =>
+        !!p && juger(aMeubler!, poseDe(article, { x: p.centre.x, z: p.centre.z, yaw: p.yaw })).length === 0;
+      const sensee = aMeubler && (seCherche(item.key) || (sAdosse(item.key) && !juste(adosse))) ? placerMeuble(aMeubler, article, { pres: { x, z } }) : null;
+      const choisie = sensee ? { centre: { x: sensee.x, z: sensee.z }, yaw: sensee.yaw } : adosse;
+      if (choisie) auMur = choisie;
       /*
         UN MURAL SE RANGE LE LONG DES MURS, PAS VERS LA PIÈCE (voir
         `placeLibreAuMur`). Sa place prise, il va à la plus proche ; ailleurs
         qu'à l'endroit visé, il évite aussi portes et fenêtres, que personne
         ne lui a demandé de couvrir. Sans place, il garde la sienne, au mur.
       */
-      if (mural && auMur && meublee && accueil?.surface) {
+      if (mural && auMur && !choisie && meublee && accueil?.surface) {
         const [emprise, autour] = [boite(), voisins()];
         const vise = auMur.centre;
         const libre = (baies: WallSeg[]) =>
@@ -14395,7 +14467,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         });
       }
       const pose = auMur ? auMur.centre : { x, z };
-      if (meublee && !adosse && !(mural && auMur)) {
+      if (meublee && !choisie && !(mural && auMur)) {
         get().rangerMeuble(id, pose.x, pose.z, undefined, true);
       }
       /*
@@ -15915,7 +15987,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     rangerLeBrouillon: async (ranger) => {
       const b = get().brouillon;
       if (!b) return 'rien';
-      if (estLExempleIntact(b)) {
+      if (estUnModeleIntact(b)) {
         get().oublierBrouillon();
         return 'rien';
       }
@@ -16516,32 +16588,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       armerBrouillon(() => get().ecrireBrouillon());
     },
 
-    ouvrirExemple: () => {
-      get().reset();
-      const ex = appartementExemple();
-      set({
-        planVierge: false,
-        ...CALQUES_DE_BASE,
-        screen: 'result',
-        scanName: NOM_EXEMPLE,
-        // On en revient à l'accueil, d'où l'on est parti.
-        resultOrigin: 'scan',
-        niveauCourant: NIVEAU_RDC,
-        walls: ex.walls,
-        openings: ex.openings,
-        rooms: ex.rooms,
-        objects: ex.objects,
-        // L'installation électrique de la vitrine : on voit, dès l'accueil,
-        // ce que l'établi sait poser (affichée en mode électricité).
-        fixtures: ex.fixtures,
-        ceiling: ex.ceiling,
-        photos: [],
-        notes: [],
-        mesures: [],
-        currentSaveId: null,
-        dirty: false,
-      });
-    },
+    ouvrirExemple: () => ouvrirUnModele(NOM_EXEMPLE, appartementExemple()),
+
+    ouvrirLogement: (cle) => ouvrirUnModele(nomDuLogement(cle), logementPret(cle)),
 
     reset: () => {
       /*

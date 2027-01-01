@@ -270,8 +270,8 @@ describe('4 — le plan s’enregistre tout seul', () => {
     expect(useScanStore.getState().saves[0].walls).toHaveLength(3);
   });
 
-  it('ni l’exemple, ni un plan vide, ni un plan inchangé', () => {
-    planOuvert({ scanName: NOM_EXEMPLE });
+  it('ni l’exemple qu’on regarde, ni un plan vide, ni un plan inchangé', () => {
+    planOuvert({ scanName: NOM_EXEMPLE, dirty: false });
     expect(useScanStore.getState().enregistrerAuto()).toBe(false);
     planOuvert({ walls: [] });
     expect(useScanStore.getState().enregistrerAuto()).toBe(false);

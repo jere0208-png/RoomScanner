@@ -57,7 +57,12 @@ const relever = (id: string, x: number, z: number, L: number, P: number) => {
   } as never);
   return id;
 };
-const dessiner = (nom: string, L: number, P: number) => st().addRoomLibre(L, P, nom, { auNu: true })!;
+/** Posée au large : une pièce ajoutée s'accole seule, ici c'est le doigt qui l'accroche. */
+const dessiner = (nom: string, L: number, P: number) => {
+  const id = st().addRoomLibre(L, P, nom, { auNu: true })!;
+  if (st().rooms.length > 1) st().moveRoom(id, 40, 40, false);
+  return id;
+};
 type Cote = 'droite' | 'gauche' | 'haut' | 'bas';
 /** Lâchée à dix centimètres près contre `a`, alignée sur son début. */
 const coller = (b: string, a: string, cote: Cote) => {
@@ -253,4 +258,20 @@ it('la salle d’eau découpée dans un studio : c’est la cloison qui bouge, p
   expect(cotes(petite)).toBe('2.10 × 1.70');
   expect(etendueDeLaPiece(surface(grande)).width).toBeCloseTo(avant.width, 3);
   expect(etendueDeLaPiece(surface(grande)).depth).toBeCloseTo(avant.depth, 3);
+});
+
+it('posée contre des murs relevés puis décollée, une pièce dessinée garde ses cotes', () => {
+  for (const [L, P] of [[3, 3], [5, 3], [2, 5], [1.4, 1]]) {
+    st().reset();
+    relever('Salon', 0, 0, 5, 4);
+    dessiner('Chambre', 3, 4);
+    for (const [dx, dz] of [[0, 0], [20, 3]]) {
+      const id = st().addRoomLibre(L, P, `P${dx}`, { auNu: true })!;
+      const voulue = `${L.toFixed(2)} × ${P.toFixed(2)}`;
+      expect(cotes(id)).toBe(voulue);
+      st().moveRoom(id, 90 + dx, 90 + dz, false);
+      expect(cotes(id)).toBe(voulue);
+      expect(cotes('Salon')).toBe('5.00 × 4.00');
+    }
+  }
 });

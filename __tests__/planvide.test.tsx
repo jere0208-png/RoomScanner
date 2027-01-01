@@ -61,7 +61,7 @@ describe('un plan ouvert au clavier', () => {
     vider(true);
     const t = monter();
     const mots = textes(t).join(' | ');
-    expect(mots).toContain('Plan vierge');
+    expect(mots).toContain('Dessiner');
     // Le conseil de balayage n'a aucun sens pour qui n'a rien balayé.
     expect(mots).not.toMatch(/Balayez/);
     act(() => t.unmount());

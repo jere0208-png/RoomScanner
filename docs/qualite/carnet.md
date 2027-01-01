@@ -207,6 +207,41 @@ Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois
 - **Déjà faits** : caméra gardée d'une pièce à l'autre ; phrase du bas de l'accueil ; scan interrompu annoncé ; meubles posés à la suite.
 - **Défaut, à traiter à part** : assemblage refusé par l'iPhone, la copie de secours garde tous les passages du même repère, la fin normale n'en garde qu'un (`RoomScanManager.swift`, `livrerSiPret`). Simulation d'abord, essai iPhone ensuite.
 
+- **Un logement tout prêt** (choix 48, `tour8/creer-un-appartement`) : FAIT. Studio, T2 et T3 meublés en tête de « Dessiner », ouverts en 3D. Regardé, il ne laisse rien ; touché, nommé ou envoyé, il est à la personne et ne s'efface plus seul, l'exemple non plus. Vignettes : la maquette l'emporte sur le trait, où l'on ne voyait pas les meubles. `logements.ts` change ? Relancer `tools/essai-web/vignettes-logements.js`.
+
+### UNE PIÈCE D'UN GESTE (choix 50), voté, PAS FAIT, à prendre par un agent neuf
+
+Partir de `tour8/creer-un-appartement`. Aujourd'hui, la deuxième pièce demande 5 appuis, 15 avec sa porte et sa fenêtre ; but : 2.
+
+*Ce qui est voté*
+- « Pièce » dans la barre d'Édition, en premier. « Murs droits » seulement s'il y a un mur à redresser. Le doublon quitte « … », sans perdre l'ajout d'une pièce par scan.
+- Une seule liste avec « Dessiner » : mêmes noms, mêmes mesures, « Sur mesure » compris, « Couloir » et non « Dégagement ». Tuiles de la même largeur. Après la pose, le tiroir revient.
+- La rangée défile à l'horizontale ; sortir vers le haut prend la pièce. Lâchée sur le tiroir ou hors de l'écran, rien n'est posé.
+- Bandeau au modèle commun, et qui dit vrai : « Chambre posée », « Chambre posée, sans fenêtre ».
+- Une poignée par côté libre ; jamais sur un mur scanné, ni sur le mur commun avec une pièce scannée. Sur un plan scanné, « Tirez ses côtés » n'y paraît pas. La cote voisine se cache quand la poignée la touche.
+
+*Les cas, une épreuve chacun*
+1. Aucune place : posée à côté, sans chevauchement ni porte ; la porte et la fenêtre viennent à l'accrochage.
+2. Mur à fenêtre évité ; porte existante réemployée.
+3. Mur trop court pour une porte.
+4. Pièce biscornue, mur en biais.
+5. Mezzanine et étages.
+6. Mur étiré : ouvertures et prises à la même distance du même coin, meubles adossés qui suivent, arrêt avec la limite écrite (« 3,20 m au plus »).
+7. Un « Annuler » rend tout.
+8. Un appel pendant le geste garde la dernière place vue.
+
+*Avant de dire prêt* : vraies images en sombre, en grand texte et en 375 × 667, barre à quatre tuiles et « Dessiner » comprises, avec tous les boutons. Recompter les appuis (`ux.md` § 4).
+
+*Déjà là*
+- `geometry/placeDePiece.ts` : `placeALaCloison` (bonne place contre un mur, demi-épaisseur d'un mur relevé comprise, fenêtre évitée, porte réemployée), `aCote` (aucune place), `estLibre`, `MUR_POUR_UNE_PORTE`. Cas 1 et 2 tenus sans la porte ni la fenêtre neuves.
+- `geometry/retailler.ts` et `moveRoom` : un côté poussé garde les cotes des voisines ; décollée d'un mur relevé, la pièce garde les siennes. Base du cas 6.
+- `suiteDuGeste` dans le magasin : un geste emboîté n'ajoute pas d'« Annuler » (cas 7).
+- `TuileDeChoix` et `RoomChoice` ; `MODELES_DE_PIECE` dans `AddRoomSheet.tsx`, la liste unique à tenir.
+
+*Ce qui manque* : la tuile et le tiroir, la prise au doigt, percer la porte et poser la fenêtre à l'accrochage, le bandeau, les poignées après la pose (elles n'existent que « neuve »), la limite écrite, les cas 3 à 6 et 8.
+
+*Vu en passant* : `addRoomBox` (pièce posée contre un mur touché) ne teste sa place qu'en un point et peut recouvrir une voisine, environ un appartement tiré au hasard sur dix ; `estLibre` peut y servir. `refairelescan.test.tsx` : deux épreuves « une pièce posée à côté, refaite puis annulée » étaient déjà rouges sur 7c96e24.
+
 ## À décider par le patron
 
 - Signaler aussi les pannes des autres utilisateurs, une fois l'app publiée ? (Ajout serveur, et à déclarer à Apple.)
