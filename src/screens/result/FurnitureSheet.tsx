@@ -854,11 +854,20 @@ export function FurnitureSheet({
     ),
   ];
   const regard = React.useRef(new RegardDuCatalogue()).current;
-  const [combien, setCombien] = React.useState(PREMIERES);
   const enTout = montres.reduce((n, r) => n + r.trouves.length, 0);
+  /*
+    UNE AUTRE LISTE REPART DES PREMIÈRES — banc du 01/01/2027 : la recherche effacée,
+    les deux cent soixante-dix tuiles revenaient d'un bloc, 80 ms sous le doigt. Une
+    recherche qu'on précise garde les siennes : elles sont déjà là.
+  */
+  const cherche = quete.trim();
+  const [montage, setMontage] = React.useState({ famille: familleChoisie, cherche, combien: PREMIERES });
+  const precise = montage.famille === familleChoisie && cherche.startsWith(montage.cherche);
+  const combien = precise ? montage.combien : PREMIERES;
+  if (montage.famille !== familleChoisie || montage.cherche !== cherche) setMontage({ famille: familleChoisie, cherche, combien });
   React.useEffect(() => {
     if (!visible) {
-      setCombien(PREMIERES);
+      setMontage((m) => (m.combien === PREMIERES ? m : { ...m, combien: PREMIERES }));
       regard.enHaut();
       regard.cadres.clear();
       return;
@@ -868,7 +877,7 @@ export function FurnitureSheet({
     // La suite ne se monte pas pendant que la liste bouge, sauf si l'on arrive au bout.
     const monter = () => {
       if (regard.occupe()) t = setTimeout(monter, 80);
-      else setCombien((n) => n + PAQUET);
+      else setMontage((m) => ({ ...m, combien: m.combien + PAQUET }));
     };
     t = setTimeout(monter, 24);
     return () => clearTimeout(t);
