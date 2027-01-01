@@ -3263,7 +3263,7 @@ export function ResultScreen() {
     seconde et demie à chaque geste. Il reste là où lui seul enregistre : la
     retouche d'un plan client (mode Électricité), et après une écriture ratée. Mêmes règles que l'enregistrement automatique plus haut.
   */
-  const sEnregistreSeul = (!modeElec || planJamaisEnregistre());
+  const sEnregistreSeul = !modeElec || planJamaisEnregistre();
 
   /**
    * « Modifié hier à 18h05 » : la date d'enregistrement du scan ouvert.
