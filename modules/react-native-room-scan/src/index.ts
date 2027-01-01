@@ -449,8 +449,8 @@ export interface MesuresDuScan {
     areteGrande?: number;
     /** Durée de cette comparaison (ms). */
     calcul: number;
-    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses ; `largeurs` : les sûres, par trois dixièmes de pixel ; `recalage` : images vues, doutes (trop peu de surfaces communes, trop loin, mal recalé), images par centimètre de correction, et quand elle a changé (rang de l'image, trois axes en mm). */
-    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMoyens?: number; largeurs?: number[]; recalage?: { images: number; doutes: number[]; tailles: number[]; moments: number[][]; ecartes?: number } };
+    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses ; `largeurs` : les sûres, par trois dixièmes de pixel ; `aretesVues` : les plus vues, une à une (debout ou non, place en cm, combien, largeur que dépassent 85, 50 et 15 % des mesures, en dixièmes de pixel) ; `recalage` : images vues, doutes (trop peu de surfaces communes, trop loin, mal recalé), images par centimètre de correction, et quand elle a changé (rang de l'image, trois axes en mm), points laissés dehors. */
+    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMoyens?: number; largeurs?: number[]; aretesVues?: number[][]; recalage?: { images: number; doutes: number[]; tailles: number[]; moments: number[][]; ecartes?: number } };
   };
 }
 
@@ -521,6 +521,8 @@ export interface HautDeMur {
   /** `coffre` : un volume plein ; `plafond` : le mur y monte, seul ; `pente` : un rampant ; `pasVu` : rien d'assez sûr. */
   etat: 'coffre' | 'plafond' | 'pente' | 'pasVu';
   plafond?: number;
+  /** De combien le mur monte, preuve vue ; `0` : c'est ouvert au-dessus de lui ; absent : pas assez vu. */
+  monte?: number;
   coffre?: { de: number; a: number; avance: number; bas: number };
   /** Ce qui avançait et n'a pas été pris pour un volume. */
   raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou' | 'loin';
@@ -701,6 +703,8 @@ export interface ScanResult {
    * appel) : ils manquent au plan, et l'app le dit.
    */
   passagesPerdus?: number;
+  /** Ce qu'on peut dire de ces passages : une pièce, peut-être une pièce, ou une partie. */
+  manque?: 'piece' | 'peutEtre' | 'partie';
   /**
    * LES PORTES QUI DONNENT SUR CE QUI N'A ÉTÉ VU QUE PAR ELLES — posé côté JS
    * (`geometry/traversee`) : la pièce derrière n'est pas relevée.
@@ -911,6 +915,22 @@ export function passerLaMaquette(
   return true;
 }
 
+/**
+ * QUAND PLUS AUCUNE VUE 3D NE SE PRÉPARE. SceneKit n'a qu'un verrou pour toutes ses
+ * scènes : tant que la carte graphique prépare la maquette, créer la visite fige
+ * l'écran (5 à 7 s mesurées sur l'iPhone simulé, 01/01/2027). Rend `false` sans
+ * régie : `libre` ne sera jamais appelé.
+ */
+export function quandLaCarteEstLibre(libre: () => void): boolean {
+  if (!laCarteSeDit()) return false;
+  NativeModules.RoomScanVisiteRegie.carteLibre(libre);
+  return true;
+}
+
+/** Ce binaire sait dire quand la carte graphique est libre (voir `quandLaCarteEstLibre`). */
+export const laCarteSeDit = (): boolean =>
+  Platform.OS === 'ios' && !!NativeModules.RoomScanVisiteRegie?.carteLibre;
+
 /** La levée de la maquette au retour d'un scan, posée directement. */
 export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): boolean {
   const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
@@ -918,6 +938,18 @@ export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): 
   regie.levee(cle, levee, solY);
   return true;
 }
+
+/** Guette le plus long gel de l'écran, jusqu'à `finirLaVeille`. `false` sans régie. */
+export function commencerLaVeille(id: number): boolean {
+  const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
+  if (!regie?.veiller) return false;
+  regie.veiller(id);
+  return true;
+}
+
+/** Rend le plus long gel (ms), ou `null` si l'app est passée au fond entre-temps. */
+export const finirLaVeille = (id: number, gel: (ms: number | null) => void): void =>
+  NativeModules.RoomScanVisiteRegie.finDeVeille(id, gel);
 
 /**
  * Émetteur d'événements du scan : 'onScanUpdate', 'onInstruction',

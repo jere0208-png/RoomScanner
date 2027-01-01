@@ -529,6 +529,17 @@ private func lesEndroits() {
   let quandTrou = f.g.suites.first { $0.rang == .trou }?.a ?? 999
   verifier("endroits : on ignore tout, et le mur qui manque se dit dans la demi-minute",
            quandTrou <= 30, "\(quandTrou) s ; \(f.g.suites.map { "\($0.rang) \($0.a)" })")
+  // Vu dans le film : on marche, et le trou redevenait neuf à chaque pas de trop ; un mur arrive, et son angle passait devant le trou qu'il laisse.
+  var w = Suivi()
+  w.jouer(0, 60, troue, ferme: false) { t in Int(t) % 5 == 4 ? (-1.6, -1.6, 0, -0.45) : (0, 0.3, 0, -0.45) }
+  let enMarchant = w.g.suites.first { $0.rang == .trou }?.a ?? 999
+  verifier("endroits : on marche dans la pièce, et le mur qui manque se dit dans la demi-minute",
+           enMarchant <= 30, "\(enMarchant) s ; \(w.g.suites.map { "\($0.rang) \($0.a)" })")
+  var q = Suivi()
+  q.jouer(0, 30, troue.filter { $0.id == "nord" }, ferme: false) { _ in (0, 0.3, 0, -0.45) }
+  q.jouer(30, 60, troue, ferme: false) { _ in (0, 0.3, 0, -0.45) }
+  verifier("endroits : un mur arrive tard, et le trou passe avant son angle",
+           q.g.suites.first?.rang == .trou, "\(q.g.suites.map { "\($0.rang) \($0.a)" })")
   var h = Suivi()
   var ferme = false
   for k in 0..<100 where !ferme {
@@ -538,6 +549,24 @@ private func lesEndroits() {
   let quandT = h.g.suites.count
   h.jouer(100, 104, tout) { _ in (0, 0.3, -.pi / 2, 0) }
   verifier("endroits : le mur arrive, le trou est lu", ferme && h.g.suites.count > quandT && h.g.suites[quandT].rang == .trou && h.g.suites[quandT].fin == "lu", "\(h.g.suites)")
+
+  // Vu dans le film : on lit la lueur, on hésite, on se tourne ; elle s'éteignait à mi-chemin, et rien ne disait qu'on avait bien fait.
+  func sortDuTrou(_ tourne: Bool) -> [GuideDesEndroits.Suite] {
+    var d = Suivi()
+    var la = 0.0
+    for k in 0..<120 where la == 0 {
+      d.jouer(Double(k) / 2, Double(k + 1) / 2, troue, ferme: false) { _ in (0, 0.3, 0, -0.45) }
+      if d.montres.last?.hasPrefix("trou") ?? false { la = Double(k + 1) / 2 }
+    }
+    let avant = d.g.suites.count
+    let vers: (Double) -> Float = { t in tourne ? -.pi / 2 * Float(max(0, min(1, (t - la - 4) / 2.5))) : 0 }
+    d.jouer(la, la + 8, troue, ferme: false) { t in (0, 0.3, vers(t), 0) }
+    d.jouer(la + 8, la + 11, tourne ? tout : troue, ferme: tourne) { t in (0, 0.3, vers(t), 0) }
+    return Array(d.g.suites.dropFirst(avant))
+  }
+  let (y, n) = (sortDuTrou(true), sortDuTrou(false))
+  verifier("endroits : on se tourne vers le mur qui manque, et la lueur attend qu'on y soit", y.first?.rang == .trou && y.first?.fin == "lu", "\(y)")
+  verifier("endroits : on ne se tourne pas, elle n'insiste pas", n.first?.fin == "dehors" && (n.first?.duree ?? 99) < 6.5, "\(n)")
 
   // La lueur : en haut quand c'est au-dessus, à droite quand c'est à droite, et dans le dos, sur un côté.
   let bas = oeil(0, 0.3, tangage: -0.5)

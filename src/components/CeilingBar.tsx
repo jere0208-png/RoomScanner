@@ -24,6 +24,7 @@ import { DEBORD_COTE, DEBORD_DOIGT } from '../ui/bandeau';
 import type { PromptData } from './Sheet';
 import type { Palette } from '../theme';
 import { lireCentimetres, verifierCentimetres } from '../ui/saisieCote';
+import { TRAIT_PLEIN } from '../ui/traitPlein';
 import { Presse } from './Presse';
 
 export function CeilingBar({
@@ -275,7 +276,7 @@ export function CeilingBar({
                     <View style={styles.bandeauCellule}>
                       <Presse hitSlop={DEBORD_DOIGT} style={styles.iconBtn} accessibilityLabel="Choisir le modèle" onPress={onModele}>
                         <Svg width={17} height={17} viewBox="0 0 24 24">
-                          <Path d={SOLAIRES.lumiere} fill={palette.blue} fillRule="evenodd" />
+                          <Path d={SOLAIRES.lumiere} fill={palette.bleuTexte} fillRule="evenodd" />
                         </Svg>
                       </Presse>
                       <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Modèle</Text>
@@ -311,7 +312,7 @@ export function CeilingBar({
                         <Svg width={17} height={17} viewBox="0 0 24 24">
                           <Path
                             d={SOLAIRES.centrer}
-                            fill={palette.blue}
+                            fill={palette.bleuTexte}
                             fillRule="evenodd"
                           />
                         </Svg>
@@ -338,7 +339,7 @@ export function CeilingBar({
                       <Svg width={17} height={17} viewBox="0 0 24 24">
                         <Path
                           d={SOLAIRES.lienCarre}
-                          fill={palette.blue}
+                          fill={palette.bleuTexte}
                           fillRule="evenodd"
                         />
                       </Svg>
@@ -371,22 +372,22 @@ export function CeilingBar({
                         <Svg width={17} height={17} viewBox="0 0 24 24">
                           <Path
                             d="M6 12 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0"
-                            stroke={onPonter.lie ? palette.blue : palette.inkSoft}
+                            stroke={onPonter.lie ? palette.bleuTexte : palette.inkSoft}
                             strokeWidth={2}
                             fill="none"
                           />
                           <Path
                             d="M18 12 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0"
-                            stroke={onPonter.lie ? palette.blue : palette.inkSoft}
+                            stroke={onPonter.lie ? palette.bleuTexte : palette.inkSoft}
                             strokeWidth={2}
                             fill="none"
                           />
                           <Path
                             d="M9 12 h6"
-                            stroke={onPonter.lie ? palette.blue : palette.inkSoft}
+                            stroke={onPonter.lie ? palette.bleuTexte : palette.inkSoft}
                             strokeWidth={2}
                             strokeLinecap="round"
-                            strokeDasharray={onPonter.lie ? undefined : '2 3'}
+                            strokeDasharray={onPonter.lie ? TRAIT_PLEIN : '2 3'}
                           />
                         </Svg>
                       </Presse>
@@ -412,7 +413,7 @@ export function CeilingBar({
                       <Svg width={17} height={17} viewBox="0 0 24 24">
                         <Path
                           d={SOLAIRES.supprimer}
-                          fill={palette.danger}
+                          fill={palette.dangerTexte}
                           fillRule="evenodd"
                         />
                       </Svg>

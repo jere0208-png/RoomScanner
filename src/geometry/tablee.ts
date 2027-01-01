@@ -84,6 +84,111 @@ export function tableeDe(table: ObjectData | undefined, objets: readonly ObjectD
   return chaises.length > 0 ? { table, chaises } : null;
 }
 
+/** Un meuble choisi avec d'autres : une table vient avec ses chaises. Verrouillée, elle ne bougera pas : elles non plus. */
+export function avecSesChaises(id: string, objets: readonly ObjectData[]): string[] {
+  const o = objets.find((x) => x.id === id);
+  return [id, ...(o && !estVerrouille(o) ? siegesDeLaTable(o, objets).map((c) => c.id) : [])];
+}
+
+/** Ceux qui se rangent pour eux-mêmes : la chaise d'une table choisie suit sa table, elle ne s'aligne pas. */
+export function sansLesChaises(ids: readonly string[], objets: readonly ObjectData[]): string[] {
+  const suivent = new Set(ids.flatMap((id) => avecSesChaises(id, objets).slice(1)));
+  return ids.filter((id) => !suivent.has(id));
+}
+
+const AU_RAS = 0.001;
+
+/**
+ * DES CHAISES D'UN MÊME CÔTÉ, le long du bord : chacune au plus près de la
+ * place visée, à `pas` au moins de la précédente, sans dépasser `de` et `a`.
+ * Si le bord est trop court pour toutes, elles débordent autant aux deux bouts.
+ */
+function leLongDuBord(visees: number[], pas: number[], de: number, a: number): number[] {
+  const cumul: number[] = [];
+  pas.forEach((p, i) => cumul.push((cumul[i - 1] ?? 0) + (i ? p : 0)));
+  const place = a - cumul[cumul.length - 1];
+  if (place < de) return cumul.map((c) => (de + place) / 2 + c);
+  // Celles qui se marchent dessus s'écartent autour de leur milieu.
+  const blocs: { y: number; n: number }[] = [];
+  visees.forEach((v, i) => {
+    let bloc = { y: v - cumul[i], n: 1 };
+    while (blocs.length > 0 && blocs[blocs.length - 1].y > bloc.y) {
+      const p = blocs.pop()!;
+      bloc = { y: (p.y * p.n + bloc.y * bloc.n) / (p.n + bloc.n), n: p.n + bloc.n };
+    }
+    blocs.push(bloc);
+  });
+  const bas = Math.min(de, visees[0]);
+  const haut = Math.max(place, visees[visees.length - 1] - cumul[cumul.length - 1]);
+  return blocs.flatMap((b) => Array<number>(b.n).fill(b.y)).map((y, i) => Math.max(bas, Math.min(haut, y)) + cumul[i]);
+}
+
+/**
+ * LA TABLE CHANGE DE TAILLE : ses chaises se replacent autour d'elle. Chacune
+ * garde son côté et son écart au bord ; sa place le long du bord suit la
+ * longueur. Rien n'est ajouté ni retiré. Dans le repère de la table d'arrivée.
+ */
+function autourDuPlateau({ table, chaises }: Tablee, arrivee: ObjectData): Pt[] {
+  const avant = { x: table.width / 2, z: table.depth / 2 };
+  const apres = { x: arrivee.width / 2, z: arrivee.depth / 2 };
+  const places = chaises.map((c) => {
+    const p = chezElle(centreDe(c), table);
+    const cap = capDe(c) - capDe(table);
+    const [cos, sin] = [Math.abs(Math.cos(cap)), Math.abs(Math.sin(cap))];
+    // La moitié de ce qu'elle tient le long de chaque axe, tournée comme elle est.
+    const demi = { x: (c.width * cos + c.depth * sin) / 2, z: (c.width * sin + c.depth * cos) / 2 };
+    return { avant: p, p: { ...p }, demi, hors: { x: 0, z: 0 } };
+  });
+  if (/ronde|ovale/i.test(arrivee.modele ?? '')) {
+    for (const x of places) {
+      // Le même angle, le même écart au plateau.
+      const loin = Math.hypot(x.avant.x / avant.x, x.avant.z / avant.z) || 1;
+      const u = { x: x.avant.x / avant.x / loin, z: x.avant.z / avant.z / loin };
+      x.p = { x: x.avant.x + u.x * (apres.x - avant.x), z: x.avant.z + u.z * (apres.z - avant.z) };
+      const sortie = Math.hypot(x.p.x, x.p.z) || 1;
+      x.hors = { x: x.p.x / sortie, z: x.p.z / sortie };
+    }
+  } else {
+    for (const [long, travers] of [['x', 'z'], ['z', 'x']] as const) {
+      for (const sens of [-1, 1]) {
+        const duCote = places
+          .filter(({ avant: q }) => {
+            const [surLong, surTravers] = [Math.abs(q[long]) - avant[long], Math.abs(q[travers]) - avant[travers]];
+            return (travers === 'z' ? surTravers >= surLong : surTravers > surLong) && (q[travers] < 0 ? -1 : 1) === sens;
+          })
+          .sort((a, b) => a.avant[long] - b.avant[long]);
+        if (duCote.length === 0) continue;
+        const bords = leLongDuBord(
+          duCote.map((x) => (x.avant[long] * apres[long]) / avant[long]),
+          // Déjà l'une dans l'autre au départ, on ne les sépare pas de force.
+          duCote.map((x, i) => (i ? Math.min(duCote[i - 1].demi[long] + x.demi[long] + AU_RAS, x.avant[long] - duCote[i - 1].avant[long]) : 0)),
+          duCote[0].demi[long] - apres[long],
+          apres[long] - duCote[duCote.length - 1].demi[long],
+        );
+        duCote.forEach((x, i) => {
+          x.p[long] = Math.abs(apres[long] - avant[long]) < 1e-6 ? x.avant[long] : bords[i];
+          x.p[travers] = x.avant[travers] + sens * (apres[travers] - avant[travers]);
+          x.hors[travers] = sens;
+        });
+      }
+    }
+  }
+  // Une table devenue étroite : deux chaises rangées dessous se rejoignent. On les tire toutes les deux.
+  const mordent = (a: Pt, b: Pt, i: number, j: number) =>
+    Math.abs(a.x - b.x) < places[i].demi.x + places[j].demi.x - 1e-6 && Math.abs(a.z - b.z) < places[i].demi.z + places[j].demi.z - 1e-6;
+  for (let tour = 0, encore = true; encore && tour < 100; tour++) {
+    encore = false;
+    places.forEach((x, i) =>
+      places.slice(0, i).forEach((y, j) => {
+        if (!mordent(x.p, y.p, i, j) || mordent(x.avant, y.avant, i, j)) return;
+        encore = true;
+        for (const z of [x, y]) z.p = { x: z.p.x + z.hors.x * 0.01, z: z.p.z + z.hors.z * 0.01 };
+      }),
+    );
+  }
+  return places.map((x) => x.p);
+}
+
 /** Un mur passe-t-il entre les deux ? Un meuble y tiendrait : dans l'autre pièce, donc pas avec les siens. */
 function separes(de: Pt, a: Pt, murs: WallSeg[], faces: Map<string, DemiFaces>): boolean {
   const loin = Math.hypot(a.x - de.x, a.z - de.z);
@@ -93,7 +198,8 @@ function separes(de: Pt, a: Pt, murs: WallSeg[], faces: Map<string, DemiFaces>):
 }
 
 /**
- * LES CHAISES LÀ OÙ LA TABLE LES EMMÈNE — les mêmes écarts, le même tour.
+ * LES CHAISES LÀ OÙ LA TABLE LES EMMÈNE — les mêmes écarts, le même tour ;
+ * et autour de ses nouveaux bords quand elle change de taille.
  *
  * LE MUR ARRÊTE LA CHAISE, PAS LE GESTE. Celle qui buterait se pousse comme on
  * la pousse chez soi : sous la table, ou le long d'elle si c'est plus court,
@@ -113,16 +219,21 @@ export function emmenerLesChaises(
   const vers = centreDe(arrivee);
   const tour = capDe(arrivee) - capDe(table);
   const [cos, sin] = [Math.cos(tour), Math.sin(tour)];
-  if (Math.hypot(vers.x - de.x, vers.z - de.z) < 1e-6 && Math.abs(sin) < 1e-6 && cos > 0) return chaises;
+  const autour =
+    Math.abs(arrivee.width - table.width) > 1e-6 || Math.abs(arrivee.depth - table.depth) > 1e-6 ? autourDuPlateau({ table, chaises }, arrivee) : null;
+  if (!autour && Math.hypot(vers.x - de.x, vers.z - de.z) < 1e-6 && Math.abs(sin) < 1e-6 && cos > 0) return chaises;
   const deLaTablee = new Set([table.id, ...chaises.map((c) => c.id)]);
   const cap = capDe(arrivee);
   const long = { x: Math.cos(cap), z: Math.sin(cap) };
   const travers = { x: -long.z, z: long.x };
 
-  return chaises.map((chaise) => {
+  const posees: ObjectData[] = [];
+  chaises.forEach((chaise, i) => {
     const c = centreDe(chaise);
     const [dx, dz] = [c.x - de.x, c.z - de.z];
-    const visee = { x: vers.x + dx * cos - dz * sin, z: vers.z + dx * sin + dz * cos };
+    const visee = autour
+      ? { x: vers.x + autour[i].x * long.x + autour[i].z * travers.x, z: vers.z + autour[i].x * long.z + autour[i].z * travers.z }
+      : { x: vers.x + dx * cos - dz * sin, z: vers.z + dx * sin + dz * cos };
     const yaw = capDe(chaise) + tour;
     const a = (p: Pt): ObjectData => {
       const t = [...chaise.transform];
@@ -139,6 +250,9 @@ export function emmenerLesChaises(
       return poserLibre(p, { width: chaise.width, depth: chaise.depth, yaw }, murs, faces).valide && !separes(vers, p, murs, faces);
     };
     const voisins = objets.filter((o) => !deLaTablee.has(o.id) && !seGenent(chaise, o));
+    // Replacées, elles se serrent : celle que le mur pousse ne rentre pas dans la voisine.
+    const pairs = autour ? posees.filter((_, j) => !seGenent(chaise, chaises[j])) : [];
+    const horsDesPaires = (p: Pt) => !pairs.some((o) => seGenent(a(p), o));
     const horsDesMeubles = (p: Pt) => !voisins.some((o) => seGenent(a(p), o));
 
     /** La place la plus proche de la visée où elle tient, en la poussant vers la table ou le long d'elle. */
@@ -168,8 +282,75 @@ export function emmenerLesChaises(
       return mieux?.p ?? null;
     };
     // Nulle part où tenir (la table est encore dans un mur) : elle garde sa place à table.
-    return a((voisins.length > 0 && pousser((p) => horsDesMurs(p) && horsDesMeubles(p))) || pousser(horsDesMurs) || visee);
+    posees.push(
+      a(
+        (voisins.length > 0 && pousser((p) => horsDesMurs(p) && horsDesPaires(p) && horsDesMeubles(p))) ||
+          (pairs.length > 0 && pousser((p) => horsDesMurs(p) && horsDesPaires(p))) ||
+          pousser(horsDesMurs) ||
+          visee,
+      ),
+    );
   });
+  return posees;
+}
+
+/**
+ * OÙ COPIER LA TABLE ET SES CHAISES : à droite, à gauche, devant, derrière,
+ * sinon la place libre la plus proche. Dans la pièce, sans toucher personne.
+ * Null s'il n'y en a pas pour toutes.
+ */
+export function placeDeLaCopie(
+  { table, chaises }: Tablee,
+  murs: WallSeg[],
+  faces: Map<string, DemiFaces>,
+  piece: readonly Pt[],
+  objets: readonly ObjectData[],
+): ObjectData[] | null {
+  const tous = [table, ...chaises];
+  const cap = capDe(table);
+  const long = { x: Math.cos(cap), z: Math.sin(cap) };
+  const envergure = (axe: 'x' | 'z') => {
+    const bouts = tous.flatMap((o) => {
+      const p = chezElle(centreDe(o), table)[axe];
+      const t = capDe(o) - cap;
+      const [w, d] = axe === 'x' ? [Math.cos(t), Math.sin(t)] : [Math.sin(t), Math.cos(t)];
+      const demi = (o.width * Math.abs(w) + o.depth * Math.abs(d)) / 2;
+      return [p - demi, p + demi];
+    });
+    return Math.max(...bouts) - Math.min(...bouts) + 0.1;
+  };
+  const [dx, dz] = [envergure('x'), envergure('z')];
+  const decalee = (d: Pt) =>
+    tous.map((o) => {
+      const t = [...o.transform];
+      t[12] += d.x;
+      t[14] += d.z;
+      return { ...o, transform: t };
+    });
+  const tient = (d: Pt): boolean => {
+    const copie = decalee(d);
+    return copie.every((o) => {
+      const p = centreDe(o);
+      return (
+        pointInPolygon(p, piece as Pt[]) &&
+        poserLibre(p, { width: o.width, depth: o.depth, yaw: capDe(o) }, murs, faces).valide &&
+        !separes(centreDe(copie[0]), p, murs, faces) &&
+        !objets.some((x) => seGenent(o, x))
+      );
+    });
+  };
+  const c = centreDe(table);
+  const [xs, zs] = [piece.map((p) => p.x - c.x), piece.map((p) => p.z - c.z)];
+  const ailleurs: Pt[] = [];
+  for (let x = Math.min(...xs); x <= Math.max(...xs); x += 0.1) for (let z = Math.min(...zs); z <= Math.max(...zs); z += 0.1) ailleurs.push({ x, z });
+  const place = [
+    { x: long.x * dx, z: long.z * dx },
+    { x: -long.x * dx, z: -long.z * dx },
+    { x: -long.z * dz, z: long.x * dz },
+    { x: long.z * dz, z: -long.x * dz },
+    ...ailleurs.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)),
+  ].find(tient);
+  return place ? decalee(place) : null;
 }
 
 /**

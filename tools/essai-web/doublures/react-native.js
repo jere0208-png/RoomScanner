@@ -2,7 +2,7 @@
  * React Native dans le navigateur : react-native-web, plus ce qui lui manque
  * pour que l'app croie tourner sur un iPhone.
  */
-import { TextInput as ChampWeb, UIManager as UIWeb, Text as TexteWeb, Animated as AnimeWeb, useWindowDimensions as dimsWeb, Pressable, View, PixelRatio as PRWeb, Platform as PlatformWeb, StyleSheet as SS, NativeEventEmitter as _N } from 'react-native-web';
+import { TextInput as ChampWeb, UIManager as UIWeb, Text as TexteWeb, Animated as AnimeWeb, AccessibilityInfo as AideWeb, useWindowDimensions as dimsWeb, Pressable, View, PixelRatio as PRWeb, Platform as PlatformWeb, StyleSheet as SS, NativeEventEmitter as _N } from 'react-native-web';
 import React from 'react';
 import { unstable_createElement as creer } from 'react-native-web';
 import useResponderEvents from 'react-native-web/dist/modules/useResponderEvents';
@@ -29,6 +29,10 @@ const Trace = ({ tag, props }) => {
 };
 const SVG = new Set('svg g path rect circle ellipse line polygon polyline text tspan textPath image use'.split(' '));
 export const unstable_createElement = (tag, props, o) => (SVG.has(tag) ? React.createElement(Trace, { tag, props }) : creer(tag, props, o));
+
+/** Le navigateur se dit toujours lu par VoiceOver : le banc montrait l'app d'un aveugle à tout le monde. `?lecteur=1` pour la voir. */
+const LU = new URLSearchParams(location.search).get('lecteur') === '1';
+export const AccessibilityInfo = { ...AideWeb, isScreenReaderEnabled: () => Promise.resolve(LU) };
 
 /** Les gros caractères de l'iPhone (`?gros=2`), avec les plafonds de chaque texte. */
 const GROS = parseFloat(new URLSearchParams(location.search).get('gros')) || 1;

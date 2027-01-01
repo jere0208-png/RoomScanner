@@ -80,12 +80,13 @@ import { Presse } from '../components/Presse';
 import { LampeBar } from '../components/LampeBar';
 import { estUneLampe, lesAppliques, lesLampes, nomDeLaLampe } from '../geometry/lampes';
 import { CeilingBar } from '../components/CeilingBar';
-import { ObjectBar } from '../components/ObjectBar';
+import { enParole, ObjectBar } from '../components/ObjectBar';
 import { SelectionMeublesBar } from '../components/SelectionMeublesBar';
 import { TraceMursBar, motDEpaisseur } from '../components/TraceMursBar';
 import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '../geometry/traceMurs';
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
+import { avecSesChaises, sansLesChaises } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
 import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
@@ -107,7 +108,7 @@ import {
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { typeDeMenuiserie } from '../geometry/menuiseries';
-import { ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MIROIR, ICONE_PANNEAUX } from '../ui/iconesOuvertures';
+import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PLACER } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon, hauteurVisible } from '../geometry/gardecorps';
@@ -129,6 +130,8 @@ import {
   type CadreDeLaMaquette,
 } from '../ui/vueMaquette';
 import { PASSAGE } from '../ui/passageMaquette';
+import { suivreOuverture } from '../ui/ouvertures3d';
+import { usePlusLongQuePrevu } from '../ui/premiereImage';
 import { dureeDuMouvement, reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
 import {
   fitsInRoom,
@@ -241,7 +244,7 @@ import {
   pieceDuCote,
 } from '../geometry/electrical';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
+import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, meublesDuDernierRetour, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
 import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, reprendreLePlanDAvant } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
@@ -293,7 +296,7 @@ import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
 import { leveePourLaFiche } from '../ui/leveePourLaFiche';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
-import { direLeRetour } from '../store/libelleDuGeste';
+import { direLeRetour, phraseDuRetrait } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
 type Tab = '2d' | '3d';
@@ -788,14 +791,13 @@ export function ResultScreen() {
     [meublesChoisisBruts, objects],
   );
   /**
-   * RETIRER UN MEUBLE VERROUILLÉ SE DIT, SANS DEMANDER — le verrou garde des
-   * gestes par accident ; toucher la corbeille n'en est pas un, et le message
-   * porte « Annuler », comme pour un mur.
+   * RETIRER UN MEUBLE SE DIT, SANS DEMANDER — verrouillé ou non : le message
+   * le nomme et porte « Annuler », comme pour un mur (voir `phraseDuRetrait`).
    */
-  const retirerLeMeuble = (id: string, retirer: () => void) => {
-    const verrouille = estVerrouille(objects.find((x) => x.id === id));
+  const retirerDesMeubles = (ids: string[], retirer: () => void) => {
+    const texte = phraseDuRetrait(objects.filter((o) => ids.includes(o.id)), { tous: objects, sol: solDesMurs(walls), rooms });
     retirer();
-    if (verrouille) direRetire('Meuble verrouillé retiré.');
+    direRetire(texte);
   };
 
   /**
@@ -1023,6 +1025,27 @@ export function ResultScreen() {
     passageRef.current = p;
     setPassage(p);
   };
+  // Combien de temps « 3D » a fait attendre : rien, si la maquette était prête.
+  const passageDavant = useRef(passage);
+  useEffect(() => {
+    const avant = passageDavant.current;
+    passageDavant.current = passage;
+    if (passage === 'monte' && avant === null) suivreOuverture('3d').image();
+    if (passage !== 'attente') return;
+    const ouverture = suivreOuverture('3d');
+    return () => (passageRef.current === 'monte' ? ouverture.image() : ouverture.quitter());
+  }, [passage]);
+  // Le plan est encore là, mais « 3D » est allumé : si rien ne vient, on le dit.
+  const maquetteTarde = usePlusLongQuePrevu(passage === 'attente');
+  useEffect(() => {
+    if (!maquetteTarde) return;
+    const revenir = () => {
+      if (passageRef.current === 'attente') basculerVue(false);
+    };
+    astuce('La 3D est plus longue que prévu.', { icone: 'model', action: { label: 'Revenir au plan', faire: revenir } });
+    // L'annulation ne lit que des références : celle du rendu où l'astuce naît suffit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maquetteTarde]);
   const voilePlan = useRef(new Animated.Value(1)).current;
   /** Les cotes et les noms posés sur la maquette. */
   const voileNoms = useRef(new Animated.Value(0)).current;
@@ -2494,6 +2517,14 @@ export function ResultScreen() {
     if (fin && moinsBonQuAvant(fin)) reprendreLePlanDAvant();
     else {
       continuerAvecCePlan();
+      // La pièce posée à côté : déjà choisie, il n'y a plus qu'à la glisser.
+      if (fin?.aCote) {
+        if (vue === '3d' || tab === '3d') quitterLaMaquette();
+        seuleSelection('piece');
+        setSelectedRoomId(fin.aCote[0]);
+        setEditMode(true);
+        return;
+      }
     }
     if (vue === '3d') direCommentIncliner();
   };
@@ -2503,6 +2534,15 @@ export function ResultScreen() {
     refaitEnRoute.current = true;
     haptic('leger');
     refaireLeReleve()
+      .catch(refusDuScan)
+      .finally(() => (refaitEnRoute.current = false));
+  };
+  /** Scanner ce que l'iPhone n'a pas su réunir : ce plan reste, la pièce s'y ajoute. */
+  const completer = () => {
+    if (refaitEnRoute.current) return;
+    refaitEnRoute.current = true;
+    haptic('leger');
+    demarrerComplement()
       .catch(refusDuScan)
       .finally(() => (refaitEnRoute.current = false));
   };
@@ -3552,6 +3592,7 @@ export function ResultScreen() {
     const objet = objets.find((x) => x.id === o.id);
     const r = objet ? phraseDuRetenu(o, objet, v, objects, solDesMurs(walls), rooms) : null;
     setRetenu(r ? { ...r, objets } : null);
+    annoncer(r && enParole(r.par));
   };
   /** Le meuble haut au-dessus du bas, d'un appui : même largeur, mêmes bords. */
   const memeLargeur = (o: ObjectData) => {
@@ -5448,12 +5489,12 @@ export function ResultScreen() {
       setRetenu(null);
       // « Étage d'avant remplacé · Annuler » défaisait alors un relevé de plus.
       useAstuce.getState().oublierLesAnnulations();
-      direLeRetour('annule', cleDuDernierRetour());
+      direLeRetour('annule', cleDuDernierRetour(), meublesDuDernierRetour());
     },
     onRefaire: () => {
       if (trace && filDuTrace.refaire()) return;
       redo();
-      direLeRetour('retabli', cleDuDernierRetour());
+      direLeRetour('retabli', cleDuDernierRetour(), meublesDuDernierRetour());
     },
   };
   /*
@@ -6498,9 +6539,10 @@ export function ResultScreen() {
               if (meublesChoisis) {
                 // À plusieurs : toucher un meuble l'ajoute ou le retire.
                 if (!id) return;
-                const suite = meublesChoisis.includes(id)
-                  ? meublesChoisis.filter((x) => x !== id)
-                  : [...meublesChoisis, id];
+                // Une table vient et s'en va avec ses chaises ; une chaise se retire à part.
+                const avec = avecSesChaises(id, useScanStore.getState().objects);
+                const autres = meublesChoisis.filter((x) => !avec.includes(x));
+                const suite = meublesChoisis.includes(id) ? autres : [...autres, ...avec];
                 setMeublesChoisis(suite.length > 0 ? suite : null);
                 haptic('leger');
                 return;
@@ -7275,7 +7317,7 @@ export function ResultScreen() {
                 <RetoursEnArriere {...retours} />
                 {walls.length > 0 && (
                   <RondDeVerre
-                    icone={SOLAIRES.cotes3d}
+                    icone={SOLAIRES.ruler}
                     label="Mesurer"
                     indice="Mesurer entre deux points du plan"
                     onPress={() => {
@@ -7441,14 +7483,14 @@ export function ResultScreen() {
                       haptic('succes');
                     }),
                     geste('Choisir plusieurs meubles', 'Choisir\nplusieurs', SOLAIRES.selection, () => {
-                      setMeublesChoisis([selectedObject.id]);
+                      setMeublesChoisis(avecSesChaises(selectedObject.id, useScanStore.getState().objects));
                       setSelectedObjectId(null);
                       haptic('leger');
                     }),
-                    geste('Mesures du meuble', 'Mesures', SOLAIRES.ruler, () => setObjDims(true)),
+                    geste('Mesures du meuble', 'Mesures', ICONE_MESURES, () => setObjDims(true)),
                     {
                       ...geste('Retirer le meuble', 'Retirer', SOLAIRES.supprimer, () =>
-                        retirerLeMeuble(selectedObject.id, () => {
+                        retirerDesMeubles([selectedObject.id], () => {
                           removeObject(selectedObject.id);
                           setSelectedObjectId(null);
                         }),
@@ -7684,6 +7726,7 @@ export function ResultScreen() {
         {vue === '2d' && editMode && meublesChoisis && meublesChoisis.length > 0 && !capturing && (
           <SelectionMeublesBar
             ids={meublesChoisis}
+            seuls={sansLesChaises(meublesChoisis, objects).length}
             styles={stylesBarres}
             palette={teinte}
             verrouilles={objects.filter((o) => meublesChoisis.includes(o.id) && estVerrouille(o)).length}
@@ -7706,13 +7749,9 @@ export function ResultScreen() {
                 .deplacerMeubles(meublesChoisis, (dx * c - dy * s) * PAS, (dx * s + dy * c) * PAS, { ranger: true });
             }}
             onRetirer={() => {
-              const n = meublesChoisis.length;
-              // Un meuble verrouillé ne part pas sans qu'on le dise : le message porte « Annuler ».
-              const v = objects.filter((o) => meublesChoisis.includes(o.id) && estVerrouille(o)).length;
-              useScanStore.getState().retirerLesMeubles(meublesChoisis);
+              retirerDesMeubles(meublesChoisis, () => useScanStore.getState().retirerLesMeubles(meublesChoisis));
               setMeublesChoisis(null);
               haptic('succes');
-              direRetire(`${pluriel(n, 'meuble retiré', 'meubles retirés')}${v > 0 ? `, dont ${pluriel(v, 'verrouillé')}` : ''}.`);
             }}
             onTerminer={() => setMeublesChoisis(null)}
           />
@@ -7890,7 +7929,7 @@ export function ResultScreen() {
                   // attrape aussi bien le mur qui passe dessous. On
                   // redésigne le point, comme à la pose.
                   label: 'Déplacer',
-                  icone: SOLAIRES.points,
+                  icone: ICONE_BOUGER,
                   sansMot: true,
                   ghost: noteADeplacer !== note.id,
                   onPress: () => {
@@ -8326,7 +8365,8 @@ export function ResultScreen() {
                 */
                 label: 'Position sur le mur',
                 mot: 'Position',
-                icone: SOLAIRES.ruler,
+                // « Placer » d'un meuble, sur un mur : la même épingle.
+                icone: ICONE_PLACER,
                 sansMot: true,
                 ghost: true,
                 // La feuille des cotes : la position s'y compte au NU du
@@ -8527,7 +8567,7 @@ export function ResultScreen() {
             onFermer={fermerLaCarte}
             actions={[
               /*
-                UN SEUL GESTE : « MESURES », AVEC SON CRAYON.
+                UN SEUL GESTE : « MESURES ».
 
                 « Coter » était du jargon de dessinateur — relevé du patron :
                 « tout le monde ne comprend pas facilement » — et « Hauteur »
@@ -8547,19 +8587,12 @@ export function ResultScreen() {
                 Un mot réduit à sa première lettre ne dit rien ; une icône,
                 si. C'est exactement le remède déjà retenu pour le bandeau
                 des spots — relevé du patron, déjà : « des icônes, pas des
-                mots ». Le geste PRINCIPAL garde le sien, parce qu'un crayon
-                seul ne dit pas ce qu'il édite ; les deux autres passent en
-                silhouettes, leur mot vivant dans l'étiquette
-                d'accessibilité.
+                mots ». Le mot, en petit, se lit dessous.
               */
               {
-                /*
-                  LE CRAYON SEUL — le mot ne tenait pas, et un mot tronque
-                  ne dit rien. « Me. » ne se lit pas ; un crayon, si. Le mot
-                  vit dans l'etiquette d'accessibilite, ou il sert vraiment.
-                */
                 label: 'Mesures',
-                crayon: true,
+                // La cote du meuble et de la pièce : un crayon se lisait « écrire ».
+                icone: ICONE_MESURES,
                 sansMot: true,
                 onPress: () => promptLength(selectedWall.id),
               },
@@ -8721,7 +8754,7 @@ export function ResultScreen() {
                 // « Décaler » : « je ne sais pas si ça déplace le mur ou la pièce » (lecteur neuf).
                 // « Déplacer », plus large, passait derrière la flèche : on ne le voyait plus.
                 label: 'Bouger',
-                icone: SOLAIRES.flecheDroite,
+                icone: ICONE_BOUGER,
                 sansMot: true,
                 onPress: () => {
                   const id = selectedWall.id;
@@ -9174,7 +9207,7 @@ export function ResultScreen() {
         )}
 
       </Animated.View>
-      {fin && <FinBoutons fin={fin} onRefaire={refaire} onContinuer={continuer} />}
+      {fin && <FinBoutons fin={fin} onRefaire={refaire} onCompleter={completer} onContinuer={continuer} />}
       {/*
         L'ÉCRAN DIT CE QU'IL FAIT PENDANT LA CAPTURE — revue I5 : les
         boutons disparaissaient d'un coup, sans un mot. Hors du cadre capturé

@@ -620,7 +620,7 @@ describe('glisser une pièce, étirer une pièce neuve : en vol', () => {
     expect(id).not.toBeNull();
     montrer({ piece: id });
     expect(st().rooms.find((r) => r.id === id)!.neuve).toBe(true);
-    const label = 'Étirer le côté largeur+ de la pièce';
+    const label = 'Étirer le côté droit de la pièce';
     const { h, x, y } = poignee(tree, label);
     const gauche0 = gaucheDe(tree, label);
     const murs0 = coords(st().walls);

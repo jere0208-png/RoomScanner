@@ -551,7 +551,7 @@ export function ProfilScreen() {
                         <Svg width={24} height={24} viewBox="0 0 24 24">
                           <Path
                             d={SOLAIRES.telephone}
-                            fill={actif ? c.blue : c.inkSoft}
+                            fill={actif ? c.bleuTexte : c.inkSoft}
                             fillRule="evenodd"
                           />
                         </Svg>
@@ -559,7 +559,7 @@ export function ProfilScreen() {
                         <ThemeGlyph
                           quoi={a.cle === 'dark' ? 'lune' : 'soleil'}
                           size={24}
-                          color={actif ? c.blue : c.inkSoft}
+                          color={actif ? c.bleuTexte : c.inkSoft}
                         />
                       )}
                     </View>

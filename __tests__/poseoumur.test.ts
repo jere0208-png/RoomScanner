@@ -12,7 +12,7 @@ const SOL = -1.2;
 const murs: WallSeg[] = [{ id: 'n', type: 'wall', a: { x: 0, z: 0 }, b: { x: 5, z: 0 }, height: 2.5, yCenter: SOL + 1.25 }];
 const meuble = (id: string, category: string, w: number, d: number, h: number, base = 0, z = 0.07 + d / 2, plus = {}): ObjectData =>
   ({ id, category, width: w, depth: d, height: h, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, SOL + base + h / 2, z, 1], ...plus }) as ObjectData;
-const poses = (pile: ObjectData[], autres: ObjectData[] = []) => pile.map((o) => posesDeLaPile(pile, [...pile, ...autres], murs).get(o.id) ?? null);
+const poses = (pile: ObjectData[], autres: ObjectData[] = []) => pile.map((o) => posesDeLaPile(pile, [...pile, ...autres], murs, []).get(o.id) ?? null);
 
 const BAS = meuble('bas', 'storage', 1.2, 0.6, 0.9);
 const HAUT = meuble('haut', 'storage', 1.1, 0.36, 0.72, 1.45);

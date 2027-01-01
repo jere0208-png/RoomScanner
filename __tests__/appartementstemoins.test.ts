@@ -25,7 +25,7 @@ import { act } from 'react-test-renderer';
 import type { ObjectData, SurfaceData } from 'react-native-room-scan';
 import { diagnostiquerPlan } from '../src/geometry/diagnosticPlan';
 import { roomParts, segLength, solDesMurs } from '../src/geometry/floorplan';
-import type { ProfilDessus } from '../src/geometry/coffreLidar';
+import { COFFRES_LUS, type ProfilDessus } from '../src/geometry/coffreLidar';
 import { buildScene } from '../src/geometry/scene3d';
 import { buildScanPdf } from '../src/export/pdf';
 import { buildDxf } from '../src/export/dxf';
@@ -357,10 +357,15 @@ describe('les appartements témoins, un niveau', () => {
 */
 describe('les défauts du scan, réparés en fin de scan', () => {
   it('la baie coulissante prise pour une porte redevient une baie, coffre compris', () => {
+    // Le coffre lu, éteint (`COFFRES_LUS`) puis allumé : la baie est reconnue dans les deux cas.
     scanner(PAN_COUPE);
+    const lue = st().openings.find((o) => segLength(o) > 2)!;
+    expect([lue.type, lue.coffre]).toEqual(['window', undefined]);
+    COFFRES_LUS.poser = true;
+    try { scanner(PAN_COUPE); } finally { COFFRES_LUS.poser = false; }
     const baie = st().openings.find((o) => segLength(o) > 2)!;
     expect(baie.type).toBe('window');
-    // Le coffre lu dans le maillage (à la tranche de 2 cm près), en volume.
+    // À la tranche de 2 cm près, en volume.
     expect(baie.coffre).toBeCloseTo(0.25, 1);
     expect(baie.coffreSaillie).toBeCloseTo(0.18, 2);
     // Elle descend toujours au sol.

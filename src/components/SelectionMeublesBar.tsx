@@ -25,6 +25,7 @@ import { Presse } from './Presse';
 
 export function SelectionMeublesBar({
   ids,
+  seuls = ids.length,
   styles,
   palette,
   onAligner,
@@ -36,6 +37,8 @@ export function SelectionMeublesBar({
   verrouilles = 0,
 }: {
   ids: string[];
+  /** Combien se rangent pour eux-mêmes : les chaises d'une table choisie la suivent. */
+  seuls?: number;
   styles: Record<string, object>;
   palette: Palette;
   onAligner: (mode: ModeDAlignement) => void;
@@ -107,10 +110,10 @@ export function SelectionMeublesBar({
           </Text>
         </View>
         <View style={[styles.bandeauGestes, local.gestes]}>
-          {n >= 2 && geste('Aligner les meubles', 'Aligner', SOLAIRES.aligner, palette.blue, aligner)}
-          {n >= 3 && geste('Répartir les meubles', 'Répartir', SOLAIRES.repartir, palette.blue, repartir)}
-          {geste('Retirer les meubles choisis', 'Retirer', SOLAIRES.supprimer, palette.danger, onRetirer)}
-          {geste('Terminer la sélection', 'Terminer', SOLAIRES.valider, palette.blue, onTerminer)}
+          {seuls >= 2 && geste('Aligner les meubles', 'Aligner', SOLAIRES.aligner, palette.bleuTexte, aligner)}
+          {seuls >= 3 && geste('Répartir les meubles', 'Répartir', SOLAIRES.repartir, palette.bleuTexte, repartir)}
+          {geste('Retirer les meubles choisis', 'Retirer', SOLAIRES.supprimer, palette.dangerTexte, onRetirer)}
+          {geste('Terminer la sélection', 'Terminer', SOLAIRES.valider, palette.bleuTexte, onTerminer)}
         </View>
       </View>
       <View style={[styles.nudgeRow, styles.bandeauFilet]}>

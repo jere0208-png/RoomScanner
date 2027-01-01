@@ -73,7 +73,7 @@ const FENETRE = 'fenetre-chambre';
 const baie = (id: string): Noeud | undefined =>
   t().findAll((n) => n.type === (G as unknown) && n.props.testID === `baie-${id}` && typeof n.props.onPress === 'function')[0];
 const meuble = (): Noeud | undefined =>
-  t().findAll((n) => n.type === (Rect as unknown) && n.props.accessibilityLabel === 'Meuble Lit' && typeof n.props.onPress === 'function')[0];
+  t().findAll((n) => n.type === (Rect as unknown) && /^Meuble Lit/.test(n.props.accessibilityLabel ?? '') && typeof n.props.onPress === 'function')[0];
 const vide = () =>
   t().findAll(
     (n) => n.type === (Rect as unknown) && n.props.x === 0 && n.props.y === 0 && n.props.fill === 'transparent' && n.props.width === 390 && typeof n.props.onPress === 'function',

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { RoomScan, scanEvents, type ScanUpdate } from 'react-native-room-scan';
+import { RoomScan, scanEvents, type ScanResult, type ScanUpdate } from 'react-native-room-scan';
 import { useScanStore, type PhotoDuPlan } from '../store/scanStore';
 import { mettreDeCote, reprendreDeCote, tenirDesPassages, trierDeCote } from './passagesDeCote';
 import { astuce, useAstuce, type DonneesAstuce } from '../ui/astuce';
@@ -12,7 +12,7 @@ import { rangerSansMot } from '../ui/miseDeCote';
 import { useUsage } from '../store/usage';
 import { useFinDuScan, type FinDuScan, type ReleveDAvant } from '../store/finDuScan';
 import { ceQuOnRefait } from '../ui/refaire';
-import { cleDuDernierRetour, lacherLaCopie } from '../store/scanStore';
+import { cleDuDernierRetour, lacherLaCopie, meublesDuDernierRetour } from '../store/scanStore';
 import { direLeRetour } from '../store/libelleDuGeste';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { vitresDuScan } from '../geometry/baieOuPorte';
@@ -25,7 +25,7 @@ import { bilanDesReliefs } from '../geometry/reliefs';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
 import { garderLeReleveBrut, garderLesHauts, type ModeDuReleve } from '../ui/relevesBruts';
 import { lireApresLePlan } from './lireApresLePlan';
-import { lireLaRaison, phraseInterruption, phrasePassagesPerdus } from '../ui/interruption';
+import { lireLaRaison, phraseInterruption, motsDuManque } from '../ui/interruption';
 import { haptic } from '../ui/haptic';
 import { annoncer } from '../ui/annoncer';
 import { enregistrerPanne, usePannes } from '../ui/journalPannes';
@@ -398,7 +398,7 @@ function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant, mots: string): vo
           st.undo();
           // L'installation posée à l'arrivée est au-dessus du relevé : elle part la première.
           if (cleDuDernierRetour() === 'normesAuto') st.undo();
-          direLeRetour('annule', cleDuDernierRetour());
+          direLeRetour('annule', cleDuDernierRetour(), meublesDuDernierRetour());
           // Le plan enregistré portait déjà le nouveau relevé.
           if (!useUsage.getState().modeElec) st.enregistrerAuto();
           return;
@@ -578,8 +578,10 @@ function ouvrirLaPageDeFin(scan: {
   /** Le niveau d'avant ce passage, pour dire s'il a vraiment ajouté sa pièce. */
   avant: TotauxDuNiveau | null;
   precision?: string;
-  /** Des passages que l'iPhone n'a pas su réunir : passe devant tout le reste. */
-  perdus: string | null;
+  /** Des passages que l'iPhone n'a pas su réunir : combien, et ce qu'il en sait. */
+  perdus: Pick<ScanResult, 'passagesPerdus' | 'manque'>;
+  /** Les pièces de ce passage, que l'iPhone n'a pas su réunir au plan. */
+  aCote: string[];
   /** Le relevé qu'on a refait : il attend qu'on choisisse. */
   deCote?: ReleveDAvant;
 }): void {
@@ -590,8 +592,12 @@ function ouvrirLaPageDeFin(scan: {
   const b = sansCasser(() => bilanDuReleve({ ...jeuDuNiveau(st, niveau), vuParLaPorte }), null);
   const { avant } = scan;
   const rate = avant ? sansCasser(() => passageRate(avant, totauxDuNiveau(st, niveau), vuParLaPorte), null) : null;
-  const incomplet = !b || b.manque || b.fermees < b.pieces || !!rate || !!scan.perdus;
-  const dit = scan.perdus ? { titre: 'Il manque une partie du scan', phrase: scan.perdus, phraseDAbord: true } : rate;
+  const troue = !b || b.manque || b.fermees < b.pieces || !!rate;
+  // Le plan lui-même a un trou : « peut-être » n'a plus lieu d'être.
+  const verdict = troue && scan.perdus.manque === 'peutEtre' ? 'partie' : scan.perdus.manque;
+  const manque = motsDuManque(scan.perdus.passagesPerdus, verdict, !!scan.deCote);
+  const incomplet = troue || !!manque?.sur;
+  const dit = manque ? { titre: manque.titre, phrase: manque.phrase, phraseDAbord: true, completer: manque.completer } : rate;
   useFinDuScan.getState().montrer({
     genre: scan.genre,
     niveau,
@@ -599,6 +605,7 @@ function ouvrirLaPageDeFin(scan: {
     plan: st.currentSaveId,
     nom: st.scanName,
     ...dit,
+    ...(scan.aCote.length ? { aCote: scan.aCote } : {}),
     ...(scan.precision && !incomplet ? { precision: scan.precision } : {}),
     ...(scan.deCote ? { avant: scan.deCote } : {}),
   });
@@ -799,6 +806,7 @@ export function useRoomScan() {
         if (etage !== null) {
           useScanStore.getState().finalizeEtage(result, etage);
         } else if (complement) {
+          useScanStore.setState({ piecesACote: [] });
           useScanStore.getState().finalizeMerge(result);
           useScanStore.getState().setComplement(false);
         } else {
@@ -864,14 +872,15 @@ export function useRoomScan() {
         // La page dit « Votre plan est prêt » : l'écran du plan ne le refête pas.
         usePremieresFois.getState().marquer('planGarde');
         usePannes.getState().noterLePlan(Date.now() - depart);
-        const perdus = phrasePassagesPerdus(result?.passagesPerdus);
+        const perdus = { passagesPerdus: result?.passagesPerdus, manque: result?.manque };
         // Au journal aussi : on saura si ça arrive souvent, et pour combien de passages.
-        if (perdus) enregistrerPanne(`Passages non réunis : ${result?.passagesPerdus}`, { ecran: 'scan · releve', fatale: false });
+        if (perdus.passagesPerdus) enregistrerPanne(`Passages non réunis : ${perdus.passagesPerdus} (${perdus.manque ?? 'partie'})`, { ecran: 'scan · releve', fatale: false });
         ouvrirLaPageDeFin({
           genre: etage !== null ? 'etage' : complement ? 'complement' : 'neuf',
           avant,
           precision: ecartes ? direCeQuiEstEcarte(ecartes) : undefined,
           perdus,
+          aCote: complement ? useScanStore.getState().piecesACote : [],
           deCote,
         });
         // Un étage ou une pièce : l'ancien est dans le plan, le nouveau à part sur le disque.
@@ -884,7 +893,7 @@ export function useRoomScan() {
         enRefait = null;
         duPlanQuitte = null;
         trierDeCote();
-        if (rendu) sansCasser(() => garderLesHauts(hautsARejouer(rendu), quand), null);
+        if (rendu) sansCasser(() => garderLesHauts(hautsARejouer(rendu), quand, rendu.mesures?.lecture?.memoire?.aretesVues), null);
         if (devants && brut) {
           const encore = () => tour === tourDuScan && !useScanStore.getState().scanning;
           lireApresLePlan(devants, brut, result, { mode, quand, garde: garde!, encore, points: { abords: rendu?.abords, dessusDesMurs: rendu?.dessusDesMurs } });

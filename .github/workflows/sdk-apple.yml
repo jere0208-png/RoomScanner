@@ -10,7 +10,7 @@ name: SDK Apple (scan)
 on:
   workflow_dispatch:
   push:
-    branches: [tour/lidar, tour/lidar-2, tour/scan-secours, tour/image-nette, tour/coffre-du-mur, tour/recalage, tour/piece-vide, tour/carte-plafond, tour8/scan-b, tour8/scan-b2, tour8/passages-gardes, tour8/scan-b3, tour8/couleur-au-scan, tour8/cuisine-vraie]
+    branches: [tour/lidar, tour/lidar-2, tour/scan-secours, tour/image-nette, tour/coffre-du-mur, tour/mur-seul, tour/recalage, tour/piece-vide, tour/carte-plafond, tour8/scan-b, tour8/scan-b2, tour8/passages-gardes, tour8/scan-b3, tour8/couleur-au-scan, tour8/cuisine-vraie]
     paths:
       - '.github/workflows/sdk-apple.yml'
       - 'tools/essais-swift/**'

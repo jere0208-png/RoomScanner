@@ -193,10 +193,27 @@ const PAD_BOTTOM = 34;
 const SNAP = 0.03;
 
 const cm = (m: number) => Math.round(m * 100);
+/**
+ * LE NOM D'UN MEUBLE ET SON DESSUS, dans sa silhouette (corps 8,5 gras). Coupé
+ * aux espaces si la hauteur le permet, abrégé sinon : un nom tapé peut être
+ * long, et il s'écrirait sur le voisin.
+ */
+function nomDansSaSilhouette(nom: string, dessus: number, large: number, haut: number): string[] {
+  const place = Math.floor((large - 4) / 4.9);
+  const lignes: string[] = [];
+  for (const mot of [...nom.split(' '), `${dessus}`]) {
+    const suite = lignes.length > 0 ? `${lignes[lignes.length - 1]} ${mot}` : mot;
+    if (lignes.length > 0 && suite.length <= place) lignes[lignes.length - 1] = suite;
+    else lignes.push(mot);
+  }
+  if (lignes.length === 1 || (lignes.every((l) => l.length <= place) && lignes.length * 10 + 4 <= haut)) return lignes;
+  return [`${nom.slice(0, Math.max(1, place - `${dessus}`.length - 2)).trimEnd()}… ${dessus}`];
+}
 
 import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
 import { lireCentimetres } from '../ui/saisieCote';
+import { TRAIT_PLEIN } from '../ui/traitPlein';
 import { Presse } from './Presse';
 import { LuminaireDuPlan } from './LuminaireSheet';
 
@@ -1845,22 +1862,21 @@ export function WallElevation({
                         fillOpacity={contre ? 0.1 : 0.09}
                         stroke={contre ? c.blue : c.inkFaint}
                         strokeWidth={contre ? 1.4 : 1}
-                        strokeDasharray={contre ? undefined : '5 4'}
+                        strokeDasharray={contre ? TRAIT_PLEIN : '5 4'}
                       />
-                      {(m.to - m.from) * scale > 46 && (
+                      {(m.to - m.from) * scale > 46 && nomDansSaSilhouette(m.nom ?? frCategory(m.category), Math.round(m.top * 100), (m.to - m.from) * scale, (haut - bas) * scale).map((ligne, k) => (
                         <SvgText
+                          key={k}
                           x={px((m.from + m.to) / 2)}
-                          y={py(haut) + 12}
+                          y={py(haut) + 12 + 10 * k}
                           fill={c.inkFaint}
                           fontSize={8.5}
                           fontWeight="700"
                           textAnchor="middle"
                         >
-                          {`${m.nom === 'Meuble bas' ? m.nom : frCategory(m.category)} ${Math.round(
-                            m.top * 100,
-                          )}`}
+                          {ligne}
                         </SvgText>
-                      )}
+                      ))}
                     </G>
                   );
                 })}
@@ -2679,7 +2695,7 @@ export function WallElevation({
                       onPressOut={arreterFleche}
                     >
                       <Svg width={22} height={22} viewBox="0 0 24 24">
-                        <Path d={fleche} fill={c.blue} fillRule="evenodd" />
+                        <Path d={fleche} fill={c.bleuTexte} fillRule="evenodd" />
                       </Svg>
                     </Presse>
                   ))}
@@ -2717,7 +2733,7 @@ export function WallElevation({
                       key: 'modele',
                       label: 'Modèle',
                       on: selected.kind === 'applique',
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: SOLAIRES.lumiere,
                       paths: [] as string[],
                       press: () => setModeleDe(selected.id),
@@ -2726,7 +2742,7 @@ export function WallElevation({
                       key: 'rep',
                       label: 'Répéter',
                       on: !!peutRepeter,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: SOLAIRES.dupliquer,
                       paths: [] as string[],
                       press: () => {
@@ -2743,7 +2759,7 @@ export function WallElevation({
                       key: 'pont',
                       label: selected.sansPontage ? 'Seule' : 'Pontée',
                       on: !!voisinePontable,
-                      tint: selected.sansPontage ? c.inkSoft : c.blue,
+                      tint: selected.sansPontage ? c.inkSoft : c.bleuTexte,
                       plein: null,
                       paths: [
                         'M6 12 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0',
@@ -2761,7 +2777,7 @@ export function WallElevation({
                       key: 'usage',
                       label: selected.usage ?? 'Appareil',
                       on: usagesPour(selected.kind).length > 0,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: ['M12 12 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0', 'M8.5 12 h7'],
                       press: () =>
@@ -2783,7 +2799,7 @@ export function WallElevation({
                       key: 'flip',
                       label: 'Autre face',
                       on: true,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: [
                         'M4 9 h16',
@@ -2802,7 +2818,7 @@ export function WallElevation({
                       key: 'mur',
                       label: 'Autre mur',
                       on: autresMurs.length > 0,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: ['M4 20 V8 l8 -4 l8 4 v12', 'M9 13 h6', 'M12.5 10.5 L15 13 l-2.5 2.5'],
                       press: () => {
@@ -2830,7 +2846,7 @@ export function WallElevation({
                         (seCommande(selected.kind) ||
                           COMMANDES_MURALES.includes(selected.kind)) &&
                         !!onLinkRequest,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: [
                         'M9.5 14.5 l5 -5',
@@ -2843,7 +2859,7 @@ export function WallElevation({
                       key: 'del',
                       label: 'Retirer',
                       on: true,
-                      tint: c.danger,
+                      tint: c.dangerTexte,
                       plein: SOLAIRES.supprimer,
                       paths: [] as string[],
                       press: () => {

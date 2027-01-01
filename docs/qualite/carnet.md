@@ -2,6 +2,15 @@
 
 Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. Dépôt public : ni nom, ni secret, ni plan de client.
 
+## Priorités du patron, 01/01/2027 à midi (passent devant le reste)
+
+« Concentre-toi un peu moins sur la visite, qui est fonctionnelle. Le plus important pour le moment est la facilité de compréhension de l'utilisateur, l'intelligence générale de l'application pour faciliter toutes les démarches, et le réalisme du 3D. Maximiser toutes les éventualités possibles, comme fournir différents meubles, télé, etc. L'utilisateur doit pouvoir s'amuser en créant lui-même facilement un appartement complet et en le décorant à sa guise, avec beaucoup de variété, comme un jeu de décoration. Un exemple parmi tant d'autres, à trouver : créer des étagères et voir le rendu en temps réel sur un mur en 3D, avec les cotes qui s'affichent en temps réel, pour un placement parfait. »
+
+- Poser au mur en 3D, cotes en direct : agent du passage 3D (le gel restant de la visite attend).
+- Variété du catalogue : agent des meubles. Cuisine relevée : agent du réalisme.
+- Créer un appartement complet de zéro : agent UX. Idées à voter : veille.
+- Le scan continue : mur seul, recalage.
+
 ## Ligne du patron
 
 - Garder l'app telle qu'elle est ; de petites améliorations, pas de refonte (28/12/2026 : trois directions visuelles refusées).
@@ -177,6 +186,12 @@ Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois
   - Choix 32 : cette phrase prend la place des flèches, qui pousseraient l'autre meuble ; elles reviennent dès qu'on le touche ou le glisse, qu'une mesure est retapée, qu'une table est déplacée, ou à « Annuler ». Aux lectures, 2 sur 2 font alors glisser la table rouge.
   - Essayé et écarté : le titre « 2 meubles à cet endroit » (0 lecteur sur 2 choisissait le bon meuble). « Quel meuble ? » reste.
   - Cuisine sans plaque : « Plaque de cuisson » en tête de la liste des meubles, sans message, et rien de posé tout seul.
+- **Dessins des boutons, C partout** (`tour8/tables-et-noms`, choix 33 à 37), après trois lectures à froid. Un geste, un dessin, sur toutes les fiches (`src/ui/iconesOuvertures.ts`) :
+  - « Mesurer » entre deux points : la règle. « Mesures » d'un mur, d'un meuble, d'une pièce : la cote fléchée entre deux butées.
+  - « Bouger » un mur, « Déplacer » une note : la croix à quatre flèches. Le mur n'a que deux sens : le panneau les nomme dès qu'il s'ouvre.
+  - « Placer » un meuble, « Position » d'une porte ou d'une fenêtre : l'épingle.
+  - Couleur d'un meuble : un pinceau sur rond bleu pâle, puis la couleur choisie. Un filet seulement si elle se perd sur la fiche (presque blanche en clair, presque noire en sombre).
+  - Les autres boutons de la planche, chevron compris : inchangés.
 - **Déjà faits** : caméra gardée d'une pièce à l'autre ; phrase du bas de l'accueil ; scan interrompu annoncé ; meubles posés à la suite.
 - **Défaut, à traiter à part** : assemblage refusé par l'iPhone, la copie de secours garde tous les passages du même repère, la fin normale n'en garde qu'un (`RoomScanManager.swift`, `livrerSiPret`). Simulation d'abord, essai iPhone ensuite.
 
@@ -199,7 +214,6 @@ Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois
   - Liste du matériel et tableur : muets sans appareil (corrigé) ; dès le premier, ils listent ensemble le faux et le manque.
   - La fête « Plan aux normes » dépend du même compte : à revoir avec le bouclier.
 - **Planches à montrer (31/12)** : dessins de « Dupliquer » et de la sélection multiple ; date en clair dans le nom (« T3 du 31 déc. ») avec « Donner un nom » sur place ; icône de « Scanner » ; « Style » et « Cette pièce / Toutes » dans « Décorer » ; familles de meubles, Séjour en premier ; la fiche du meuble comme celle de la porte, et la table qui emmène ses chaises.
-- **Un ensemble de meubles se disperse près d'un mur** (31/12) : `deplacerMeubles` range chaque meuble seul au lâcher. Table et quatre chaises poussées de 80 cm vers le mur : la table avance de 50 cm, deux chaises de 63, deux de 80. À corriger avec la table et ses chaises, si le patron dit oui.
 
 ## À nettoyer un jour
 
@@ -524,7 +538,12 @@ Compte : colonne four 246 → 206 triangles, table 140 → 180, chaise 294 → 2
 Salle de bains relevée, 01/01 (`tour8/salle-de-bains-vraie`). Jugée sur un scan simulé (`?scan=bains` au banc : trois pièces d'eau, boîtes brunes, dos à la pièce), pas sur les modèles du catalogue. RoomPlan rend deux boîtes pour une vasque et son meuble : on dessinait une commode sur pieds et un lavabo plat posé dessus. `salleDeBainsRelevee` n'en fait qu'un, moulé ou posé selon l'écart lu (`Vasque`). Une boîte de 42 cm est une cuvette suspendue, plus un WC de poupée ; sa plaque va au mur s'il y en a un (`MurDerriere`). Une baignoire relevée en long se tourne, et son bec coule dans la cuve, au bout qui touche un mur (`BaignoireMur`). Un lavabo perché a un vrai fond. WC caréné. La céramique ne prend plus le brun de nuit. Une cuve lue jusqu'au sol, large de 50 cm et plus, reçoit un meuble. Catalogue 118 900 → 118 634 triangles. Épreuve : `salledebainsrelevee`.
 Un appareil ménager lu de nuit sortait brun : `teinteDAppareil` ne choisit qu'entre blanc, inox et noir, sauf couleur franche ; une couleur choisie à la main passe devant. Le lave-linge a bien sa façade : RoomPlan l'avait tourné vers le mur. Le grand meuble haut brun a bien ses portes, on le voyait par le dessus et le bout. Essayé et retiré : un jour sombre entre porte et caisson, invisible sur un meuble foncé, et un lot de dessin de plus. Un lave-linge glissé sous le plan (`SousPlan`) compte dans la cuisine : la crédence s'arrêtait net derrière l'évier.
 
-La visite vide, 01/01 (même branche). Vu deux fois sur l'iPhone simulé : « Visiter » ouvrait sur un pré et un ciel, sans murs. Rien ne se perdait : le voile « Préparation de la visite… » se levait au bout de 2,5 s, prêt ou non. À froid, la maquette préparée d'avance met jusqu'à 19 s, et la visite attend derrière elle dans la même file (`chantier`) ; première image 7 s après l'entrée. Le voile tient maintenant jusqu'à l'image annoncée (`SECOURS_PREMIERE_IMAGE`, 20 s). Un fond de pré vert olive est le ciel d'attente (`imageDuCiel`) : le logement n'est pas encore là.
+Chambre et séjour relevés, 01/01 (`tour8/chambre-sejour-vrais`, banc `?scan=sejour`). Du plus au moins gênant : une commode de chambre de 50 cm de fond sortait en meuble bas de cuisine, plan de travail compris ; l'armoire lue en deux boîtes faisait deux placards de hauteurs différentes ; armoire, canapé, étagères restaient presque noirs contre des murs rendus à la lumière ; le meuble TV était un buffet à portes blanches ; le bureau une table à manger ; un fauteuil une chaise élargie ; une télé au mur sous 90 cm gardait un pied dans le vide. `piecesDeVie.ts` : `reunirLesRangements` à l'arrivée du scan, `dessinDuMeuble` au dessin, d'après les voisins. Rien ne s'écrit dans le plan : les plans déjà faits en profitent, sans nouveau format (sauf l'armoire réunie, pour les scans neufs). Un meuble nommé au catalogue, une cuisine, une salle d'eau ne passent pas par là.
+Les meubles reçoivent le gain de pénombre des murs (`eclairerLeReleve`), le même pour tout le logement ; de jour il ne change rien. Un brun terne que la balance des blancs pousse au mauve redevient brun (`sansMauve`). Une façade brune garde son fil, une grise ou une blanche est une laque (`matiereDeFacade`). Scène du banc : 9 526 → 10 006 triangles, 34 → 32 lots ; catalogue 118 634 → 118 228. Un lavabo de moins de 50 cm relevé jusqu'au sol reste sans meuble ; entre 50 et 60 cm, une colonne recevrait encore un meuble, le scan ne dit pas la différence. Un lit relevé sans tête n'en reçoit pas.
+
+Le reflet du miroir, essai du 01/01 (`essai/chambre-sejour-vrais`, jamais fusionné). Un second rendu depuis l'œil passé derrière la glace, lu par la matière du miroir : reflet juste, 512 points suffisent (1 024 n'apporte rien à l'œil). Deux pièges : `usesReverseZ = false` sur ce second rendu vide toute la visite, et `projectionTransform` est pris tel quel, donc à écrire en profondeur inversée, sinon le plus lointain gagne.
+
+La visite vide, 01/01 (même branche). Vu deux fois sur l'iPhone simulé : « Visiter » ouvrait sur un pré et un ciel, sans murs. Rien ne se perdait : le voile « Préparation de la visite… » se levait au bout de 2,5 s, prêt ou non. À froid, la maquette préparée d'avance met jusqu'à 19 s, et la visite attend derrière elle dans la même file (`chantier`) ; première image 7 s après l'entrée. Le voile tient maintenant jusqu'à l'image annoncée (`SECOURS_PREMIERE_IMAGE`, 20 s). Un fond de pré vert olive est le ciel d'attente (`imageDuCiel`) : le logement n'est pas encore là. Revu une fois ensuite, logement absent une minute après « Visiter », au premier lancement d'un simulateur à peine démarré ; pas reproduit en neuf démarrages à froid tracés. Cause inconnue : la construction de la maquette, devant la visite dans la file, a pris une fois 16 s au lieu de 1,5 s.
 
 Couleur des murs, 31/12 (`tour8/couleur-des-murs`). Un soir de scan, le mur de la fenêtre sort brun presque noir : c'était le rideau. La baie votait, son rideau aussi, et une case jamais vue reprend la médiane du mur : le rideau votait encore. `couleursMurs.ts` écarte la baie, 45 cm de chaque côté d'une fenêtre, et les cases jamais vues ; un mur qui n'est pas sûr prend la teinte de ses voisins de pièce, sinon celle du bâti.
 La pénombre se compense d'un seul gain, si la surface la plus claire du logement est entre 35 et 62 de clarté et sans couleur franche. Un mur foncé vu de bout en bout reste foncé. Vaut pour les plans déjà enregistrés. Reste : un rideau de mur à mur, vu en entier, ressemble à une peinture foncée ; seule la profondeur le dirait, donc le natif.
