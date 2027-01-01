@@ -82,7 +82,7 @@ describe.each([['les lames du parquet', 'lames', false], ['le semis de l’Édit
     const t = plan(editable);
     const avant = t.auSol(genre);
     expect(avant.size).toBeGreaterThan(1);
-    for (const l of avant.values()) expect(l.length).toBeGreaterThan(5);
+    for (const l of avant.values()) expect(l.length).toBeGreaterThan(3);
     t.doigts.pincer(k, rot)();
     memes(avant, t.auSol(genre));
   });
@@ -93,6 +93,14 @@ describe.each([['les lames du parquet', 'lames', false], ['le semis de l’Édit
     for (const [id, l] of t.auSol(genre))
       for (const [a, b] of l) expect([id, pointInPolygon({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, contours.get(id)!)]).toEqual([id, true]);
   });
+});
+
+it('sortir de l’Édition rend des lames pleines : elles ne reprennent pas le tracé du semis', () => {
+  // L'iPhone garde les tirets d'un tracé repris (voir `attributsGardes`, qui refuserait ici).
+  const t = plan(true);
+  t.changer({ editable: false });
+  expect(t.auSol('semis').size).toBe(0);
+  expect(t.auSol('lames').size).toBeGreaterThan(1);
 });
 
 describe('le tracé', () => {

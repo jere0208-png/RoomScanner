@@ -27,7 +27,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import { View } from 'react-native';
-import { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { useScanStore } from '../src/store/scanStore';
@@ -280,8 +280,8 @@ describe('le sol de l’exemple', () => {
   it('le garde en édition, plus discret, pour s’aligner', () => {
     const t = plan(390, 600, true);
     expect(semis(t)).toBeGreaterThan(0);
-    const point = t.root.findAllByType(Circle).find((c) => c.props.cx === 1.1 && c.props.cy === 1.1)!;
-    expect(Number(point.props.r)).toBeLessThan(1.1);
-    expect(Number(point.props.opacity)).toBeLessThan(1);
+    const points = t.root.findAllByType(Path).find((n) => /^semis-/.test(String(n.props.testID ?? '')))!;
+    expect(Number(points.props.strokeWidth) / 2).toBeLessThan(1.1);
+    expect(Number(points.props.strokeOpacity)).toBeLessThan(1);
   });
 });

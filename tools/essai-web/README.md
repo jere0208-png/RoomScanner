@@ -43,6 +43,7 @@ Trois mesures y sont jointes : la place refaite par le moteur de l'iPhone (`comm
 | Lumière, ombres, matières de la 3D et de la visite (SceneKit) | captures de l'iPhone simulé (`.maestro/02`, `06`), ouvertes par paires avec `cote-a-cote.js` |
 | Ce qui change PENDANT qu'on tourne ou incline la 3D | captures `15`, `15b`, `15c` : trois positions seulement. Le chemin entre elles : une vidéo du simulateur, sinon le patron |
 | Temps de la 3D, images par seconde, chaleur, mémoire | `--attente` ne voit que l'attente de notre code. Le reste : le diagnostic filmé, sinon le patron |
+| `<Pattern>` (interdit : posé droit à l'écran sur iPhone), attribut retiré d'un dessin (gardé sur iPhone) | épreuves (`solquitourne`, `attributsGardes`) ; le banc les montre justes |
 | Mise en page Yoga | vérifiée ici (`comme-iphone.js`) : même moteur, même version que l'app |
 | Coupe des mots et largeur des lettres (police d'Apple) | captures de l'iPhone simulé ; ici, 2 à 3 % d'écart |
 | Le verre, les flous, les alertes et fenêtres d'iOS | captures de l'iPhone simulé |
