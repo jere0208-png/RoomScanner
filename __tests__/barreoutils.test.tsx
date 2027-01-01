@@ -33,8 +33,8 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { ECART_DOCK, H_DOCK } from '../src/components/ToolPill';
 import { H_VERRE } from '../src/components/Verre';
+import { useUsage } from '../src/store/usage';
 import { useScanStore } from '../src/store/scanStore';
-import { NOM_EXEMPLE } from '../src/data/exemple';
 import { light } from '../src/theme';
 import {
   SNAPSHOT_FIXTURES,
@@ -55,6 +55,7 @@ let arbre: TestRenderer.ReactTestRenderer | null = null;
 afterEach(() => {
   act(() => arbre?.unmount());
   arbre = null;
+  useUsage.setState({ modeElec: false });
 });
 
 function monter(dirty = false) {
@@ -63,8 +64,7 @@ function monter(dirty = false) {
     useScanStore.getState().reset();
     useScanStore.setState({
       screen: 'result',
-      // « Enregistrer » ne reste que là où lui seul enregistre : l'exemple en est.
-      scanName: dirty ? NOM_EXEMPLE : 'Chantier',
+      scanName: 'Chantier',
       walls: SNAPSHOT_WALLS,
       openings: SNAPSHOT_OPENINGS,
       objects: SNAPSHOT_OBJECTS,
@@ -78,6 +78,12 @@ function monter(dirty = false) {
       photos: [],
       dirty,
     });
+    // « Enregistrer » ne reste que là où lui seul enregistre : la retouche d'un plan client, en électricité.
+    useUsage.setState({ modeElec: dirty });
+    if (dirty) {
+      useScanStore.getState().commitCurrent();
+      useScanStore.setState({ dirty: true });
+    }
     t = TestRenderer.create(<ResultScreen />);
   });
   act(() => {
@@ -183,6 +189,7 @@ describe('le bouton Enregistrer', () => {
   it('garde la même place en plan, en 3D et en édition', () => {
     const t = monter(true);
     const enPlan = pastille(t, 'Enregistrer');
+    expect(enPlan).not.toBeNull();
     presser(t, '3D');
     expect(pastille(t, 'Enregistrer')).toBe(enPlan);
     // La maquette se relève, puis se recouche : on attend la fin des mouvements.

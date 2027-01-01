@@ -101,6 +101,13 @@ export interface ObjectData {
    * pas une boîte). Absente des meubles relevés au scan.
    */
   modele?: string;
+  /**
+   * CE QUE L'APP A RECONNU dans un meuble relevé, d'après sa pièce et ses
+   * voisins : une clé de `NOMS_DEVINES`, ou `''` quand elle doute. Décidé UNE
+   * fois, à la fin du scan ou à la première ouverture (`deciderLesMeubles`) :
+   * son nom et son dessin en viennent, et ne changent plus tout seuls.
+   */
+  devine?: string;
   /** La matière dominante (bois, tissu, blanc…) : elle habille la 3D. */
   matiere?: string;
   /** Le nom donné à un meuble sur mesure (aucune entrée du catalogue ne le porte). */
