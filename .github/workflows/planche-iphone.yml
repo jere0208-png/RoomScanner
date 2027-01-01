@@ -47,7 +47,7 @@ jobs:
       - name: Préparer les vues
         run: |
           mkdir avant; git archive $AVANT src | tar -x -C avant
-          for d in . avant; do node tools/planche/banc/preparer.js $d; node tools/planche/iphone/preparer.js $d; done
+          for d in .; do node tools/planche/banc/preparer.js $d; node tools/planche/iphone/preparer.js $d; done
 
       - name: Compiler pour le simulateur (Release, sans signature)
         working-directory: ios
@@ -69,16 +69,8 @@ jobs:
           echo "APP_PATH=$APP" >> "$GITHUB_ENV"
           echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" >> "$GITHUB_ENV"
 
-      - name: Le JavaScript d'avant, dans la même app
-        run: |
-          H=$(find ios/Pods node_modules -type f -name hermesc -path '*osx*' | head -1); [ -n "$H" ] || H=$(find ios/Pods node_modules -type f -name hermesc | head -1)
-          mv src src-apres
-          for q in avant; do
-            cp -R "$APP_PATH" "$RUNNER_TEMP/$q.app"; cp -R $q/src src
-            npx react-native bundle --platform ios --dev false --minify true --reset-cache --entry-file index.js --bundle-output "$RUNNER_TEMP/$q.js" --assets-dest "$RUNNER_TEMP/$q.app"
-            "$H" -emit-binary -O -out "$RUNNER_TEMP/$q.app/main.jsbundle" "$RUNNER_TEMP/$q.js"; rm -rf src
-          done
-          mv src-apres src; cp -R "$APP_PATH" "$RUNNER_TEMP/apres.app"; md5 "$RUNNER_TEMP"/*.app/main.jsbundle
+      - name: Garder l'app
+        run: cp -R "$APP_PATH" "$RUNNER_TEMP/apres.app"
 
       # Un iPhone de la version d'iOS la plus récente installée : de
       # préférence l'iPhone 17, puis le 16, puis un Pro, puis n'importe lequel.
