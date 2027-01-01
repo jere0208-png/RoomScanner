@@ -135,9 +135,9 @@ function juger(r: Lu, { cells, milieu, part, pleine, L, meubles, tremble }: Auto
   if (r.avance < 4 * tremble) return 'mince';
 
   /*
-    ACCROCHÉ : sous lui, le mur ou le vide, VU. Un scan peut mal voir le ras du sol : un
-    carton ou un meuble mince y perd son pied, et passerait pour accroché. Et vu pour de
-    bon : en moyenne plus près du mur que de sa face, qui tremble aussi.
+    ACCROCHÉ : sous lui, le mur, en moyenne plus près du mur que de sa face, qui tremble
+    aussi. Bas et épais, il le cache à qui le regarde de haut : il faut alors que le pied du
+    mur se voie à côté, et que sa face n'aille pas jusqu'au sol, où un meuble posé se voit.
   */
   const col = (u: number) => Math.floor(u / COL);
   const nu = (c: Vue) => Math.abs(c.w) < 0.035;
@@ -149,18 +149,20 @@ function juger(r: Lu, { cells, milieu, part, pleine, L, meubles, tremble }: Auto
   };
   const parBande = (n: number, largeur: number) => n / ((pleine * largeur) / Math.max(0.1, large - 0.08));
   const moyenne = auPied.reduce((t, c) => t + c.w * c.n, 0) / Math.max(1, pese(auPied));
-  if (parBande(dessous, large - 0.08) < 0.05 || moyenne > r.avance / 2) return 'basPasVu';
+  const vuDessous = parBande(dessous, large - 0.08) >= 0.05;
+  const pied = Math.max(...([1, -1] as const).map((s) => parBande(pese(cote(s, (c) => c.j === 0 && c.face === 0 && c.w < 0.045)), 0.17)));
+  if (vuDessous ? moyenne > r.avance / 2 : pied < 0.4 || part[0] > 0.25) return 'basPasVu';
 
   /*
-    À CÔTÉ : le mur nu, l'angle, ou quelque chose devant. Le mur nu d'un côté au moins, et
-    jamais rien : là où l'on n'a rien vu, il continue peut-être, et sa largeur serait inventée.
+    À CÔTÉ : le mur nu, l'angle, ou un rideau qui passe devant. Le mur nu d'un côté au moins,
+    et jamais rien, ni un reste de lui : il continue, et sa largeur serait inventée.
   */
   const dedans = (c: Vue) => c.v > r.bas + 0.05 && c.v < r.haut - 0.05;
   const bandesDedans = Math.max(1, (r.haut - r.bas - 0.1) / BANDE);
   const bords = ([-1, 1] as const).map((s) => {
     if (s < 0 ? r.de < 0.12 : r.a > L - 0.12) return 'angle';
     if (parBande(pese(cote(s, (c) => dedans(c) && c.face === 0 && nu(c))), 0.17) / bandesDedans > 0.35) return 'mur';
-    return parBande(pese(cote(s, (c) => dedans(c) && c.face === 0)), 0.17) / bandesDedans > 0.15 ? 'cache' : 'vide';
+    return parBande(pese(cote(s, (c) => dedans(c) && c.w > r.avance + 0.045)), 0.17) / bandesDedans > 0.15 ? 'rideau' : 'vide';
   });
   if (!bords.includes('mur') || bords.includes('vide')) return 'bordPasVu';
 
