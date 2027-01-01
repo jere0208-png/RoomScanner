@@ -1,0 +1,15 @@
+Filtering the log data using "composedMessage CONTAINS "CHANTIER""
+Timestamp               Ty Process[PID:TID]
+2027-01-01 04:32:01.951 Df RoomScanner[25129:12572] (Foundation) CHANTIER demande 1 vue 12288 meubles 230796 baies 0
+2027-01-01 04:32:01.952 Df RoomScanner[25129:125ad] (Foundation) CHANTIER debut 1 vue 12288
+2027-01-01 04:32:02.990 Df RoomScanner[25129:125ad] (Foundation) CHANTIER construit 1 vue 12288 ok 1
+2027-01-01 04:32:02.991 Df RoomScanner[25129:12572] (Foundation) CHANTIER accroche 1 vue 12288 toujours 1
+2027-01-01 04:32:05.682 Df RoomScanner[25129:125ad] (Foundation) CHANTIER pose 1 vue 12288
+2027-01-01 04:32:09.332 Df RoomScanner[25129:12572] (Foundation) CHANTIER premiere image
+2027-01-01 04:32:26.070 Df RoomScanner[25129:12572] (Foundation) CHANTIER demande 1 vue 35328 meubles 281568 baies 41
+2027-01-01 04:32:26.070 Df RoomScanner[25129:14274] (Foundation) CHANTIER debut 1 vue 35328
+2027-01-01 04:32:27.573 Df RoomScanner[25129:14274] (Foundation) CHANTIER cuit 1
+2027-01-01 04:32:27.637 Df RoomScanner[25129:14274] (Foundation) CHANTIER construit 1 vue 35328 ok 1
+2027-01-01 04:32:27.637 Df RoomScanner[25129:12572] (Foundation) CHANTIER accroche 1 vue 35328 toujours 1
+2027-01-01 04:32:27.637 Df RoomScanner[25129:14274] (Foundation) CHANTIER pose 1 vue 35328
+2027-01-01 04:32:29.093 Df RoomScanner[25129:12572] (Foundation) CHANTIER premiere image
