@@ -34,15 +34,42 @@ export function phraseInterruption(raison: RaisonInterruption): string {
   return FAIRE[raison];
 }
 
+/** Ce que le natif sait dire de ce qu'il a écarté (voir `Reperes.absence`). */
+export type CeQuiManque = 'piece' | 'peutEtre' | 'partie';
+
 /**
  * DES PASSAGES MANQUENT AU PLAN — après une pause ou un appel, l'iPhone peut
- * refuser de réunir ce qu'il a relevé avant et après. Le plan ouvre le
- * passage le plus complet ; on dit que le reste n'y est pas. Rien sinon.
+ * refuser de réunir ce qu'il a relevé avant et après. Le titre ne dit que ce
+ * qu'on sait : une pièce, un bout, ou peut-être rien (la même pièce revue).
+ * `null` : rien ne manque.
+ *
+ * `completer` : la page propose de scanner ce qui manque. Pas avant iOS 17,
+ * où rien ne se réunit, ni quand l'ancien plan attend encore le choix : le
+ * nouveau deviendrait la base d'un troisième scan. On refait alors, d'une traite.
  */
-export function phrasePassagesPerdus(perdus: number | undefined): string | null {
+export function motsDuManque(
+  perdus: number | undefined,
+  manque: CeQuiManque | undefined,
+  ancienEnAttente = false,
+): { titre: string; phrase: string; sur: boolean; completer: boolean } | null {
   if (!perdus || perdus < 1) return null;
-  if (!reunitLesPassages()) {
-    return 'Une partie du scan n’a pas pu être réunie : refaites-le d’une traite pour avoir tout le logement.';
+  const completer = reunitLesPassages() && !ancienEnAttente;
+  if (manque === 'peutEtre') {
+    return { titre: 'Il manque peut-être une pièce', phrase: 'Le scan a été interrompu. Comparez le plan à votre logement.', sur: false, completer };
   }
-  return 'Une partie du scan n’a pas pu être réunie : ajoutez-la avec « Scanner une autre pièce ».';
+  if (!completer) {
+    return {
+      titre: 'Il manque une partie du scan',
+      phrase: 'Une partie du scan n’a pas pu être réunie : refaites-le d’une traite pour avoir tout le logement.',
+      sur: true,
+      completer,
+    };
+  }
+  const quoi = manque === 'piece' ? 'pièce' : 'partie';
+  return {
+    titre: manque === 'piece' ? 'Il manque une pièce' : 'Il manque une partie du scan',
+    phrase: `Le scan a été interrompu. Scannez la ${quoi} qui n’est pas sur ce plan.`,
+    sur: true,
+    completer,
+  };
 }

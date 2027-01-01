@@ -30,6 +30,10 @@ export interface FinDuScan {
   phrase?: string;
   /** Sauf celle-ci : aucun trait ne dit « une pièce de moins ». */
   phraseDAbord?: boolean;
+  /** Un passage a été écarté : on scanne ce qui manque, au lieu de tout refaire. */
+  completer?: boolean;
+  /** Les pièces que l'iPhone n'a pas su réunir, posées à côté : « Continuer » ouvre la première, prête à glisser. */
+  aCote?: string[];
   /** Une précision qui n'enlève rien au plan : la pièce vue par la porte. */
   precision?: string;
   /** Le plan enregistré par ce scan. */
