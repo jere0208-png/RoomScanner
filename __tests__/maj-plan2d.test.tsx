@@ -685,7 +685,7 @@ describe('la sélection ne redessine pas tout', () => {
     expect(r.de('FloorplanEditor')).toBe(0);
     // … et c'est pourtant lui que le plan appelle.
     const sol = tree.root.findAll(
-      (n) => typeof n.props?.onPress === 'function' && n.findAll((x) => x.props?.fill === 'url(#floorDots)').length > 0,
+      (n) => typeof n.props?.onPress === 'function' && n.findAll((x) => /^semis-/.test(String(x.props?.testID ?? ''))).length > 0,
     )[0];
     act(() => sol.props.onPress());
     expect(second).toHaveBeenCalled();

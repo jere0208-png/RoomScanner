@@ -365,7 +365,7 @@ describe('l’écran des résultats', () => {
       .findAll((n) => typeof n.props?.onPress === 'function')
       .find(
         (n) =>
-          n.findAll((x) => x.props?.fill === 'url(#floorDots)').length > 0,
+          n.findAll((x) => /^semis-/.test(String(x.props?.testID ?? ''))).length > 0,
       );
     act(() => sol!.props.onPress());
     // Le meuble est lâché…
@@ -1057,7 +1057,7 @@ describe('l’écran des résultats', () => {
         .findAll((n) => typeof n.props?.onPress === 'function')
         .find(
           (n) =>
-            n.findAll((x) => x.props?.fill === 'url(#floorDots)').length > 0,
+            n.findAll((x) => /^semis-/.test(String(x.props?.testID ?? ''))).length > 0,
         );
 
     expect(sol()).toBeUndefined();
@@ -1301,7 +1301,7 @@ describe('les feuilles de l’écran des résultats', () => {
     const sol = tree.root
       .findAll((n) => typeof n.props?.onPress === 'function')
       .find(
-        (n) => n.findAll((x) => x.props?.fill === 'url(#floorDots)').length > 0,
+        (n) => n.findAll((x) => /^semis-/.test(String(x.props?.testID ?? ''))).length > 0,
       );
     act(() => sol!.props.onPress());
     act(() => bouton(tree, 'Renommer la pièce')!.props.onPress());

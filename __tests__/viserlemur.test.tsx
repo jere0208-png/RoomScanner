@@ -206,7 +206,7 @@ describe('toucher le sol', () => {
   const solDe = (t: TestRenderer.ReactTestRenderer) =>
     t.root
       .findAll((n) => typeof n.props?.onPress === 'function')
-      .find((n) => n.findAll((x) => x.props?.fill === 'url(#floorDots)').length > 0);
+      .find((n) => n.findAll((x) => /^semis-/.test(String(x.props?.testID ?? ''))).length > 0);
 
   const planAvecSol = (murChoisi: string | null, fait: string[]) => {
     let t!: TestRenderer.ReactTestRenderer;

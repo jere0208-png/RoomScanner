@@ -271,7 +271,7 @@ describe('les portes de l’exemple ont leur arc', () => {
 
 describe('le sol de l’exemple', () => {
   const semis = (t: R) =>
-    t.root.findAll((n) => n.props?.fill === 'url(#floorDots)' && typeof n.type === 'function').length;
+    t.root.findAll((n) => /^semis-/.test(String(n.props?.testID ?? '')) && typeof n.type === 'function').length;
 
   it('n’a pas de semis de points en lecture', () => {
     expect(semis(plan(390, 600, false))).toBe(0);
