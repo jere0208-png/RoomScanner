@@ -161,7 +161,7 @@ describe('l’élévation dessine les meubles à leur hauteur', () => {
       .filter(
         (n) =>
           n.props.strokeDasharray === '5 4' ||
-          (Number(n.props.fillOpacity) === 0.1 && !n.props.strokeDasharray),
+          (Number(n.props.fillOpacity) === 0.1 && !n.props.strokeDasharray?.length),
       );
 
   it('ne fait pas descendre un meuble haut jusqu’au sol', () => {

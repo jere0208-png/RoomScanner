@@ -25,6 +25,7 @@ import { PLAFOND_BARRE, type Palette } from '../theme';
 import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from '../geometry/alignement';
 import { lireMetres } from '../ui/saisieCote';
+import { useLecteurDEcran } from '../ui/annoncer';
 import { Presse } from './Presse';
 import { CroixFermer } from './CroixFermer';
 import { IconeDuMeuble } from './IconeDuMeuble';
@@ -132,6 +133,9 @@ export function useRepetition(action: () => void) {
   }, [arreter]);
   return { demarrer, arreter };
 }
+
+/** La même consigne pour qui n'a pas le glissé : VoiceOver garde le doigt pour lire. */
+export const enParole = (phrase: string) => phrase.replace('faites glisser', 'déplacez');
 
 /** Une flèche qui répète tant qu'on la tient. */
 export function Fleche({
@@ -300,6 +304,17 @@ export function ObjectBar({
 }) {
   const verrou = estVerrouille(object);
   const lu = useLuDansLeBandeau();
+  /*
+    AVEC VOICEOVER, LES FLÈCHES RESTENT : personne ne les prend pour celles du
+    voisin, chacune dit son nom, et sans elles il ne reste rien pour bouger le
+    meuble. La phrase passe au-dessus, sans le mot « glisser ».
+  */
+  const auLecteur = useLecteurDEcran();
+  const phrase = retenu ? (
+    <Text style={[local.bloque, { color: palette.dangerTexte }]} accessibilityLabel={enParole(retenu)} {...lu(2)}>
+      {retenu}
+    </Text>
+  ) : null;
   /** Le dessous du meuble, au-dessus du sol. */
   const pose = object.transform[13] - object.height / 2 - (sol ?? 0);
 
@@ -488,7 +503,7 @@ export function ObjectBar({
         patron l'a retiré (« enlève le “rentre” lors de la sélection d'un
         meuble ») : seule l'alerte s'affiche.
       */}
-      {((passage && !passage.ok) || bloque || onCaler || onMemeLargeur) && (
+      {((passage && !passage.ok) || bloque || onCaler || onMemeLargeur || (retenu && auLecteur)) && (
         <View style={[local.verdicts, styles.bandeauFilet]}>
           {passage && !passage.ok && (
             <Presse
@@ -541,18 +556,15 @@ export function ObjectBar({
               {bloque}
             </Text>
           ) : null}
+          {auLecteur && phrase}
         </View>
       )}
       {(onNudge || verrou || retenu) && (
         /* Le filet passe ICI : au-dessus de ce qui règle, sous ce qui nomme.
            Voir `bandeauFilet`. */
         <View style={[styles.nudgeRow, styles.bandeauFilet, local.fleches]}>
-          {retenu ? (
-            <View style={local.placeDesFleches}>
-              <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(2)}>
-                {retenu}
-              </Text>
-            </View>
+          {retenu && !auLecteur ? (
+            <View style={local.placeDesFleches}>{phrase}</View>
           ) : onNudge && !verrou && (
             <>
               {fleche('Déplacer vers le haut', 0, -1, SOLAIRES.flecheHaut)}
@@ -564,7 +576,7 @@ export function ObjectBar({
               <Text style={styles.nudgeNote} maxFontSizeMultiplier={1}>1 cm · maintenir</Text>
             </>
           )}
-          {verrou && !retenu && <Text style={[styles.nudgeNote, local.notePleine]} maxFontSizeMultiplier={PLAFOND_BARRE}>Verrouillé : il ne bouge plus.</Text>}
+          {verrou && !(retenu && !auLecteur) && <Text style={[styles.nudgeNote, local.notePleine]} maxFontSizeMultiplier={PLAFOND_BARRE}>Verrouillé : il ne bouge plus.</Text>}
         </View>
       )}
       {/*

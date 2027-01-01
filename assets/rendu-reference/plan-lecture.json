@@ -691,11 +691,13 @@
                "payload": 4284442739
               },
               "strokeWidth": 1,
+              "strokeDasharray": [],
               "propList": [
                "fill",
                "fillOpacity",
                "stroke",
-               "strokeWidth"
+               "strokeWidth",
+               "strokeDasharray"
               ],
               "x": -49.5,
               "y": -24.75,
@@ -882,11 +884,13 @@
               "fillOpacity": 0,
               "stroke": null,
               "strokeWidth": 1,
+              "strokeDasharray": [],
               "propList": [
                "fill",
                "fillOpacity",
                "stroke",
-               "strokeWidth"
+               "strokeWidth",
+               "strokeDasharray"
               ],
               "x": -33,
               "y": -2.2,
@@ -998,11 +1002,13 @@
                "payload": 4284442739
               },
               "strokeWidth": 1,
+              "strokeDasharray": [],
               "propList": [
                "fill",
                "fillOpacity",
                "stroke",
-               "strokeWidth"
+               "strokeWidth",
+               "strokeDasharray"
               ],
               "x": -19.25,
               "y": -19.25,
