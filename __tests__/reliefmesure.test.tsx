@@ -230,6 +230,31 @@ describe('ce que l’app en dit', () => {
     expect(parti).toContain('"profondeurAvant":4');
   });
 
+  it('le retour après un appel se lit au diagnostic, en clair', async () => {
+    const reprises = {
+      interrompu: true,
+      reunion: 'travers' as const,
+      passages: [{ coupe: true, commun: 0.4, travers: 31, memes: 0, contraires: 2 }],
+      retours: [
+        { cause: 'fond' as const, absence: 42, retrouve: false, saut: 312, suivi: [{ etat: 'relocalise' as const, a: 0.2 }, { etat: 'demarre' as const, a: 4.1 }, { etat: 'normal' as const, a: 5 }] },
+        { cause: 'pause' as const, absence: 0, retrouve: false, saut: 6, suivi: [{ etat: 'normal' as const, a: 0 }] },
+      ],
+    };
+    const lignes = phrasesDesMesures({ ...mesures(), reprises });
+    expect(lignes).toContain('Retour après 42 s : se cherche 0,2 s, repart de zéro 4,1 s, suivi 5 s · origine déplacée de 312 cm');
+    expect(lignes).toContain('Reprise après une pause : suivi 0 s · origine en place (6 cm)');
+    expect(lignes).toContain(
+      'Passages réunis par l’iPhone : écartés, une pièce en travers · 1 et 2, coupés : 0,4 m de mur commun, 31 % en travers, ouvertures 0 pareille et 2 contraires',
+    );
+    expect(phrasesDesMesures(mesures()).join()).not.toMatch(/Retour après|Reprise|Passages réunis/);
+    // Dans le diagnostic que la personne envoie ; jamais dans la panne qui part seule.
+    usePannes.getState().noterScan({ secondes: 10 }, undefined, { ...mesures(), reprises });
+    expect(JSON.stringify(await instantané())).toContain('"saut":312');
+    const seul = JSON.stringify(await instantané(true));
+    expect(seul).not.toMatch(/reprises|retours|312/);
+    expect(seul).toContain('"ancresMax":24');
+  });
+
   it('au diagnostic partent des nombres : ni carte du plafond, ni chemin de fichier', async () => {
     usePannes.getState().noterScan(
       { secondes: 60 },

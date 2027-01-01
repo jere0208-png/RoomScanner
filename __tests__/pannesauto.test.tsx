@@ -77,6 +77,15 @@ it('une panne part sans un geste, avec sa pile, l’écran et les dernières ét
   expect(usePannes.getState().incidents[0].envoyee).toBe(true);
 });
 
+it('la panne qui part seule n’emporte pas le suivi d’ARKit au retour d’un appel', async () => {
+  usePannes.getState().noterScan({ secondes: 10 }, undefined, { secondes: 77, reprises: { retours: [] } } as never);
+  couper = veillerAuxPannes();
+  enregistrerPanne(new Error('boum'), { ecran: 'result' });
+  await laisser(4000);
+  expect(journal().instant.dernierScan.mesures).toEqual({ secondes: 77 });
+  expect(usePannes.getState().dernierScan?.mesures).toHaveProperty('reprises');
+});
+
 it('la même panne en boucle ne part qu’une fois, avec son compte', async () => {
   couper = veillerAuxPannes();
   for (let i = 0; i < 5; i++) enregistrerPanne(new Error('boum'), { ecran: 'result' });

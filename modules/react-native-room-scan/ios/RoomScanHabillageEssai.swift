@@ -233,7 +233,7 @@ final class EssaiDuScan: NSObject {
       guard let vu = regards[c.forme.id], vu >= 0.5 else { return nil }
       var f = c.forme
       if f.genre == .mur, vu < 1.5 { f.taille.x *= 0.7 }
-      if troue, temps < 40, f.id == "ouest" {
+      if troue, temps < 44, f.id == "ouest" {
         f.taille.x = 2.6
         f.pose.columns.3.z = -1.3
       }
