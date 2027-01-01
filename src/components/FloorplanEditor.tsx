@@ -30,7 +30,7 @@ import { matieresDesSols } from '../ui/maquette';
 import { solSurLePlan } from '../ui/habillage';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { piecesAPlacer } from '../geometry/accroche';
-import { rectangleDe } from '../geometry/retailler';
+import { coteQuiSeTire, rectangleDe } from '../geometry/retailler';
 import { horsToutDuPlan } from '../geometry/horsTout';
 import { PLAFOND_BARRE, SURFACE_BOUTON_SOMBRE, estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import {
@@ -314,15 +314,22 @@ export interface CadragePlan {
   rot: number;
 }
 
+interface MargesDuPlan {
+  haut: number;
+  bas: number;
+  tenues?: boolean;
+}
+
 /**
  * LA BANDE OÙ LE PLAN SE CADRE, entre les pastilles du haut et les outils du
  * bas. Un cadre trop bas pour ses marges les ignore : on préfère un plan
- * lisible derrière un bouton à un plan minuscule.
+ * lisible derrière un bouton à un plan minuscule. Derrière un tiroir plein
+ * (`tenues`), il ne se verrait pas : là, elles tiennent jusqu'au tiers.
  */
-function bandeDuPlan(h: number, marges?: { haut: number; bas: number }): { haut: number; utile: number } {
+function bandeDuPlan(h: number, marges?: MargesDuPlan): { haut: number; utile: number } {
   const haut = marges?.haut ?? 0;
   const utile = h - haut - (marges?.bas ?? 0);
-  return utile < h * 0.5 ? { haut: 0, utile: h } : { haut, utile };
+  return utile < h * (marges?.tenues ? 0.33 : 0.5) ? { haut: 0, utile: h } : { haut, utile };
 }
 
 /** Les marges du plan quand une consigne de `consigne` points se pose sous l'en-tête. */
@@ -512,6 +519,7 @@ import { RoomScan } from 'react-native-room-scan';
 import type { AccrocheAuMur } from '../geometry/niche';
 import { meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, tableeAuDoigt, useScanStore, type ScanState } from '../store/scanStore';
 import { finirLeGeste, mettreEnVol, signalerRefus, useEnVol } from '../store/geste';
+import { PieceNeuveEnVol } from './PieceNeuveEnVol';
 import { atterrir, usePlanEnVol, volerLAction, type PlanEnVol } from '../store/planEnVol';
 import type { PlanNote } from '../store/scanStore';
 import {
@@ -690,7 +698,7 @@ interface Props {
    * les bords — un grand vide au-dessus, le bas sous les boutons. Le
    * cadrage de départ se centre sur ce qui reste visible.
    */
-  marges?: { haut: number; bas: number };
+  marges?: MargesDuPlan;
   /** La page de fin de scan : les côtés pas vus, en tirets (voir `geometry/manquants`). */
   manquants?: { a: Pt; b: Pt }[];
   /** Une consigne de pose est affichée sous l'en-tête : ce qu'elle y prend (pt). */
@@ -5485,13 +5493,30 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     [pieceReglee, partOf],
   );
 
+  /** Les côtés de la pièce choisie qui se tirent au doigt. */
+  const poignees = useMemo(() => {
+    const contour = editable && selectedRoomId ? partOf.get(selectedRoomId)?.surface?.pts : undefined;
+    if (!selectedRoomId || !contour || contour.length < 3) return null;
+    const ids = new Set(roomById.get(selectedRoomId)?.wallIds ?? []);
+    // Les murs de la pièce, comme les compte `resizeRoomSide`.
+    const murs = walls.filter((w) => (ids.size > 0 ? ids.has(w.id) : roomOf(w) === selectedRoomId));
+    const cotes = COTES_DE_LA_PIECE.filter(({ k, bord }) => coteQuiSeTire(murs, rooms, selectedRoomId, k, bord));
+    return cotes.length > 0 ? { roomId: selectedRoomId, contour, murs, cotes } : null;
+  }, [editable, selectedRoomId, partOf, roomById, walls, rooms]);
+  /** La poignée prend la place d'une cote : la cote s'efface devant elle. */
+  const sousUnePoignee = useCallback(
+    (p: { x: number; y: number }) =>
+      !!poignees && !!mMots && placesDesPoignees(boiteDe(poignees.contour), poignees.cotes, mMots).some((q) => Math.hypot(q.at.x - p.x, q.at.y - p.y) < 30),
+    [poignees, mMots],
+  );
+
   /** Les cotes, chacune sur son papier : le mur entier de loin, ses tronçons de près, les totales, les écarts du plafond. */
   const motsDesCotes = useMemo(() => {
     const out: MotDeLaCouche[] = [];
     if (!mMots || !showMeasures) return out;
     for (const w of walls) {
       const pose = posesDesCotes.get(`w:${w.id}`);
-      if (!pose || w.id === selectedWallId || mursTus.has(w.id)) continue;
+      if (!pose || w.id === selectedWallId || mursTus.has(w.id) || sousUnePoignee(pose)) continue;
       out.push({
         cle: `w:${w.id}`,
         en: pose,
@@ -5514,7 +5539,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       (runsAuNu.get(w.id) ?? []).forEach((run, ri) => {
         // Où elle s'écrit, et si elle s'écrit : le placement a déjà tranché.
         const pose = posesDesCotes.get(`r:${cleDuTroncon(w.id, ri)}`);
-        if (!pose) return;
+        if (!pose || sousUnePoignee(pose)) return;
         out.push({
           cle: `r:${cleDuTroncon(w.id, ri)}`,
           en: pose,
@@ -5568,7 +5593,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     return out;
   }, [
     walls, mMots, showMeasures, posesDesCotes, ecartsDesCotes, cotesTotales, detail, runsAuNu, longueurDuCote,
-    longueurDuTroncon, longueurEnVol, selectedWallId, mursTus, c, corpsDesCotes, pleinCadre,
+    longueurDuTroncon, longueurEnVol, selectedWallId, mursTus, sousUnePoignee, c, corpsDesCotes, pleinCadre,
   ]);
 
   const coucheDesReperes = useMemo(() => {
@@ -7309,6 +7334,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             {coucheDesBaies}
             {/* Les menuiseries qui suivent un mur en vol (voir `BaiesEnVol`). */}
             <BaiesEnVol mapping={mTraits!} />
+            {/* Celle qu'on sort du tiroir. */}
+            <PieceNeuveEnVol mapping={mTraits!} />
             </SurLaFeuille>
 
             {/* Hors édition, le nom passe avant tout, sauf l'appareillage au-dessus de lui. Un meuble dessiné, même sans geste, arrêterait l'appui sur l'iPhone. */}
@@ -7877,32 +7904,18 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             doit pouvoir le placer en le glissant avec le doigt dans sa
             surface ».
 
-            Les quatre poignées ne paraissent que tant que la pièce est
-            NEUVE : une fois lâchée, elle se règle comme les autres, et
-            quatre cibles de plus autour de chaque pièce choisie gêneraient
-            le geste qu'on fait vraiment — la pousser.
+            UNE PAR CÔTÉ LIBRE (choix 50) : jamais sur un mur relevé, ni sur
+            une cloison qu'une autre pièce partage (voir `coteQuiSeTire`).
           */}
-          {editable &&
-            selectedRoomId &&
-            roomById.get(selectedRoomId)?.neuve &&
-            (() => {
-              const pts = partOf.get(selectedRoomId)?.surface?.pts;
-              if (!pts || pts.length < 3) return null;
-              const piece = roomById.get(selectedRoomId);
-              const ids = new Set(piece?.wallIds ?? []);
-              // Les murs de la pièce, comme les compte `resizeRoomSide`.
-              const sesMurs = walls.filter((w) =>
-                ids.size > 0 ? ids.has(w.id) : roomOf(w) === selectedRoomId,
-              );
-              return (
-                <PoigneesDeLaPiece
-                  roomId={selectedRoomId}
-                  contour={pts}
-                  murs={sesMurs}
-                  mapping={mapping}
-                />
-              );
-            })()}
+          {poignees && (
+            <PoigneesDeLaPiece
+              roomId={poignees.roomId}
+              cotes={poignees.cotes}
+              contour={poignees.contour}
+              murs={poignees.murs}
+              mapping={mapping}
+            />
+          )}
 
           {/*
             LA PASTILLE QUI REFERME LE PLAN.
@@ -8770,8 +8783,50 @@ function SolEnVol({ mapping, parts }: { mapping: EffMapping; parts: RoomPart[] }
   );
 }
 
+interface CoteDePiece {
+  cote: 'largeur+' | 'largeur-' | 'profondeur+' | 'profondeur-';
+  k: 'x' | 'z';
+  bord: 1 | -1;
+}
+const COTES_DE_LA_PIECE: readonly CoteDePiece[] = [
+  { cote: 'largeur+', k: 'x', bord: 1 },
+  { cote: 'largeur-', k: 'x', bord: -1 },
+  { cote: 'profondeur+', k: 'z', bord: 1 },
+  { cote: 'profondeur-', k: 'z', bord: -1 },
+];
+const boiteDe = (pts: Pt[]) => {
+  const xs = pts.map((q) => q.x);
+  const zs = pts.map((q) => q.z);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+};
+
+/** Où se pose la poignée de chaque côté, et son inclinaison à l'écran. */
+function placesDesPoignees(
+  { x0, x1, z0, z1 }: ReturnType<typeof boiteDe>,
+  cotes: readonly CoteDePiece[],
+  mapping: Pick<EffMapping, 'toPx'>,
+) {
+  const centre = mapping.toPx({ x: (x0 + x1) / 2, z: (z0 + z1) / 2 });
+  return cotes.map(({ cote, k, bord }) => {
+    const n = k === 'x' ? { x: bord, z: 0 } : { x: 0, z: bord };
+    const mid = k === 'x' ? { x: bord > 0 ? x1 : x0, z: (z0 + z1) / 2 } : { x: (x0 + x1) / 2, z: bord > 0 ? z1 : z0 };
+    // Le milieu du bord et un point voisin LE LONG du bord : deux projections
+    // donnent son angle à l'écran, quelle que soit la rotation du plan.
+    const m = mapping.toPx(mid);
+    const long = mapping.toPx({ x: mid.x - n.z * 0.2, z: mid.z + n.x * 0.2 });
+    const angle = (Math.atan2(long.y - m.y, long.x - m.x) * 180) / Math.PI;
+    // Juste DEHORS, comme pour un meuble : posées sur le bord, les quatre zones
+    // de quarante points se rejoignaient au milieu d'une petite pièce et
+    // l'empêchaient de se pousser. Trente-deux points : à douze, la poignée
+    // couvrait la cote du côté.
+    const vers = Math.hypot(m.x - centre.x, m.y - centre.y) || 1;
+    const at = { x: m.x + ((m.x - centre.x) / vers) * 32, y: m.y + ((m.y - centre.y) / vers) * 32 };
+    return { cote, n, at, angle };
+  });
+}
+
 /**
- * LES QUATRE POIGNÉES D'UNE PIÈCE NEUVE — elles suivent leurs bords en vol.
+ * LES POIGNÉES DE LA PIÈCE CHOISIE — elles suivent leurs bords en vol.
  *
  * L'étirement se montre en vol (voir `SideHandle`) : le plan ne se rend
  * plus, et des poignées calculées par lui resteraient où le geste a
@@ -8781,75 +8836,34 @@ function SolEnVol({ mapping, parts }: { mapping: EffMapping; parts: RoomPart[] }
  */
 function PoigneesDeLaPiece({
   roomId,
+  cotes,
   contour,
   murs,
   mapping,
 }: {
   roomId: string;
+  cotes: readonly CoteDePiece[];
   contour: Pt[];
   murs: WallSeg[];
   mapping: EffMapping;
 }) {
   const vol = usePlanEnVol((st) => st.plan?.murs ?? null);
-  const boite = (pts: Pt[]) => {
-    const xs = pts.map((q) => q.x);
-    const zs = pts.map((q) => q.z);
-    return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
-  };
-  const ici = boite(contour);
+  const ici = boiteDe(contour);
   let { x0, x1, z0, z1 } = ici;
   if (vol && murs.length > 0) {
     const coins = (ws: WallSeg[]) => ws.flatMap((w) => [w.a, w.b]);
-    const avant = boite(coins(murs));
-    const apres = boite(coins(murs.map((w) => vol.get(w.id) ?? w)));
+    const avant = boiteDe(coins(murs));
+    const apres = boiteDe(coins(murs.map((w) => vol.get(w.id) ?? w)));
     x0 += apres.x0 - avant.x0;
     x1 += apres.x1 - avant.x1;
     z0 += apres.z0 - avant.z0;
     z1 += apres.z1 - avant.z1;
   }
-  const cx = (x0 + x1) / 2;
-  const cz = (z0 + z1) / 2;
-  const centre = mapping.toPx({ x: cx, z: cz });
-  const bords = [
-    { cote: 'largeur+' as const, n: { x: 1, z: 0 }, mid: { x: x1, z: cz } },
-    { cote: 'largeur-' as const, n: { x: -1, z: 0 }, mid: { x: x0, z: cz } },
-    { cote: 'profondeur+' as const, n: { x: 0, z: 1 }, mid: { x: cx, z: z1 } },
-    { cote: 'profondeur-' as const, n: { x: 0, z: -1 }, mid: { x: cx, z: z0 } },
-  ];
   return (
     <>
-      {bords.map((b) => {
-        // Le milieu du bord et un point voisin LE LONG du bord :
-        // deux projections donnent son angle à l'écran, quelle
-        // que soit la rotation du plan.
-        const m = mapping.toPx(b.mid);
-        const long = mapping.toPx({
-          x: b.mid.x - b.n.z * 0.2,
-          z: b.mid.z + b.n.x * 0.2,
-        });
-        const inclinaison = (Math.atan2(long.y - m.y, long.x - m.x) * 180) / Math.PI;
-        // Juste DEHORS, comme pour un meuble : posées sur le
-        // bord, les quatre zones de quarante points se
-        // rejoignaient au milieu d'une petite pièce et
-        // l'empêchaient de se pousser.
-        const vers = Math.hypot(m.x - centre.x, m.y - centre.y) || 1;
-        // Trente-deux points : à douze, la poignée couvrait la cote du côté.
-        const at = {
-          x: m.x + ((m.x - centre.x) / vers) * 32,
-          y: m.y + ((m.y - centre.y) / vers) * 32,
-        };
-        return (
-          <SideHandle
-            key={b.cote}
-            roomId={roomId}
-            cote={b.cote}
-            at={at}
-            angle={inclinaison}
-            normale={b.n}
-            mapping={mapping}
-          />
-        );
-      })}
+      {placesDesPoignees({ x0, x1, z0, z1 }, cotes, mapping).map((b) => (
+        <SideHandle key={b.cote} roomId={roomId} cote={b.cote} at={b.at} angle={b.angle} normale={b.n} mapping={mapping} />
+      ))}
     </>
   );
 }
@@ -9663,6 +9677,19 @@ export function SideHandle({
   const depart = useRef<
     { width: number; depth: number; cx: number; cz: number } | null
   >(null);
+  /** Jusqu'où ce côté de la pièce se tire, et ce qu'on lit quand il bute : « 3,20 m au plus ». */
+  const bornes = useRef<ReturnType<ScanState['bornesDuCote']>>(null);
+  const [limite, setLimite] = useState<string | null>(null);
+  const direLaLimite = (total: number | null) => {
+    const b = bornes.current;
+    const m = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
+    const mot = !b || total === null ? null : total > b.course + 0.005 ? `${m(b.max)} au plus` : total < -b.recul - 0.005 ? `${m(b.min)} au moins` : null;
+    if (mot) haptic('butee', true);
+    else releaseHaptic('butee');
+    setLimite(mot);
+  };
+  const dire = useRef(direLaLimite);
+  dire.current = direLaLimite;
   /** L'emprise de la pièce à l'appui — même rôle, autre géométrie. */
   const departPiece = useRef<{
     x0: number;
@@ -9718,6 +9745,7 @@ export function SideHandle({
         const ids = new Set(rooms.find((q) => q.id === roomId)?.wallIds ?? []);
         const r = rectangleDe(walls.filter((w) => (ids.size > 0 ? ids.has(w.id) : roomOf(w) === roomId)));
         departPiece.current = r ? { x0: r.x0, z0: r.z0, largeur: r.x1 - r.x0, profondeur: r.z1 - r.z0 } : null;
+        bornes.current = useScanStore.getState().bornesDuCote(roomId, cote);
         return;
       }
       const o = useScanStore
@@ -9733,7 +9761,7 @@ export function SideHandle({
           }
         : null;
     },
-    [objectId, roomId],
+    [objectId, roomId, cote],
   );
   const pan = useMemo(
     () =>
@@ -9755,8 +9783,8 @@ export function SideHandle({
           if (roomId) {
             const dep = departPiece.current;
             if (!dep) return;
-            // Pas d'aimant sur une pièce : rien à faire sentir, donc rien
-            // à faire vibrer. Montrée en vol, écrite au lâcher.
+            // Montrée en vol, écrite au lâcher. Elle bute : le doigt le sent, et la limite s'écrit.
+            dire.current(total);
             if (volerLAction((st) => st.resizeRoomSide(roomId, cote, total, dep))) {
               dernierEtirement.current = total;
             }
@@ -9784,9 +9812,11 @@ export function SideHandle({
           depart.current = null;
           departPiece.current = null;
           releaseHaptic('accroche');
+          dire.current(null);
         },
         onPanResponderTerminate: () => {
           poserLEtirement();
+          dire.current(null);
           depart.current = null;
           departPiece.current = null;
           releaseHaptic('accroche');
@@ -9798,6 +9828,8 @@ export function SideHandle({
   // « largeur- » est le mot du magasin. On dit le côté qu'on voit, plan tourné compris ;
   // et pile en biais, le même arrondi pour les quatre : deux « droit », et l'on ne sait plus.
   const [o, v] = [mapping.toPx({ x: 0, z: 0 }), mapping.toPx(normale)];
+  const l = Math.hypot(v.x - o.x, v.y - o.y) || 1;
+  const dehors = { x: (v.x - o.x) / l, y: (v.y - o.y) / l };
   const sens = ['droit', 'bas', 'gauche', 'haut'][((Math.round((Math.atan2(v.y - o.y, v.x - o.x) * 2) / Math.PI + 1e-6) % 4) + 4) % 4];
   return (
     <View
@@ -9822,6 +9854,16 @@ export function SideHandle({
           { transform: [{ rotate: `${angle}deg` }] },
         ]}
       />
+      {limite ? (
+        // Dans la pièce, sous le bord qui bute : dehors, le doigt et le bord de l'écran la cachaient.
+        <View
+          pointerEvents="none"
+          style={[styles.limite, { left: 20 - 66 - dehors.x * (Math.abs(dehors.x) > Math.abs(dehors.y) ? 116 : 0), top: 20 - 14 - (Math.abs(dehors.x) > Math.abs(dehors.y) ? 0 : dehors.y * 66) }]}>
+          <Text style={styles.limiteMot} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+            {limite}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -10405,6 +10447,16 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     borderWidth: 2,
     borderColor: c.bleuTexte,
   },
+  limite: {
+    position: 'absolute',
+    width: 132,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.blue,
+  },
+  limiteMot: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
   rotHandle: {
     position: 'absolute',
     width: 34,

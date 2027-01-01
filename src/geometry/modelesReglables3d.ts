@@ -272,13 +272,39 @@ export const PLANCHES = [
   { valeur: 'verre', nom: 'Verre', mat: 'verre' as Matiere, hex: '#CFE3EA' },
 ];
 
+/** Ce que pèse un mètre de chaque décor, planche pleine, de près puis de loin (triangles) : mesuré sur trente tirages. */
+const POIDS: Record<Garniture, [number, number]> = { vide: [1, 1], livres: [215, 210], plantes: [495, 280], objets: [290, 245], melange: [300, 235] };
+/** Ce que pèse une planche de trois mètres et ce qui la tient (triangles). */
+const TENUE: Record<Support, number> = { cache: 44, equerres: 164, equerresbois: 124, cremaillere: 118 };
+/** Ce qu'une étagère de trois mètres ne dépasse pas, quel que soit le réglage (triangles). */
+const BUDGET = 2520;
+/** La longueur d'une étagère courante : c'est elle qu'on garnit le mieux (m). */
+const COURANTE = 1.3;
+
+/**
+ * LA PART DES OBJETS QU'ON POSE — sur une longueur courante, puis au-delà. Le
+ * budget se partage entre les planches ; celles qu'on voit partout, d'un mètre
+ * vingt, en prennent la moitié de plus, et l'étagère de trois mètres s'aère vers son bout.
+ */
+function partsGarnies(sorte: Garniture, planches: number, support: Support, loin: boolean): [number, number] {
+  const poids = POIDS[sorte][loin ? 1 : 0];
+  const planche = BUDGET / planches - TENUE[support];
+  const pres = Math.min(poids, planche / 2);
+  return [pres / poids, Math.min(1, (planche - pres * COURANTE) / (3 - COURANTE) / poids)];
+}
+
 /**
  * CE QU'ON POSE, ET QUI NE BOUGE PLUS. Chaque chose a sa graine, son rang et sa
  * largeur ; elle se range depuis l'ORIGINE du décor, vers la droite puis vers la
  * gauche. Tirer un bout en ajoute ou en retire de ce côté-là, sans changer ni
  * déplacer un livre des autres. Rien ici ne dépend de la longueur de l'étagère.
+ *
+ * PLUS IL Y A DE PLANCHES, PLUS IL Y A D'AIR : sept planches de plantes sur trois
+ * mètres pesaient comme un appartement. Chaque objet a son tour (`rangDOr`) ; une
+ * planche de plus en retire, toujours les mêmes, et ne déplace aucun de ceux qui
+ * restent. À partir de trois, on les regarde de plus loin : moins de pans au pot.
  */
-function garnir(a: Atelier, t: { x0: number; x1: number; y: number; h: number; zBord: number; zFond: number }, sorte: Garniture, origine: number, graine: string, bois: string) {
+function garnir(a: Atelier, t: { x0: number; x1: number; y: number; h: number; zBord: number; zFond: number }, sorte: Garniture, origine: number, graine: string, bois: string, cadres: [Matiere, string], planches: number, support: Support) {
   if (sorte === 'vide' || t.h < 0.07 || t.zFond - t.zBord < 0.07) return;
   const [MELANGE, LIVRES, PLANTES, OBJETS] = [
     ['livres', 'vase', 'pile', 'plante', 'livres', 'cadre', 'boite', 'bougies', 'livres', 'coupe'],
@@ -287,7 +313,12 @@ function garnir(a: Atelier, t: { x0: number; x1: number; y: number; h: number; z
     ['vase', 'cadre', 'coupe', 'boite', 'bougies', 'vase', 'arche', 'cadre'],
   ];
   const suite = sorte === 'livres' ? LIVRES : sorte === 'plantes' ? PLANTES : sorte === 'objets' ? OBJETS : MELANGE;
-  const de = Math.floor(graineDe(graine)() * suite.length);
+  const sort = graineDe(graine);
+  const de = Math.floor(sort() * suite.length);
+  const phase = sort();
+  const loin = planches > 2;
+  const [pres, ailleurs] = partsGarnies(sorte, planches, support, loin);
+  const [seg, feuilles] = loin ? [8, 6] : [11, 9];
   const r = Math.min(0.05, (t.zFond - t.zBord) / 2 - 0.012);
   const zO = Math.min(t.zBord + 0.1, (t.zBord + t.zFond) / 2);
   const long = t.x1 - t.x0;
@@ -295,7 +326,7 @@ function garnir(a: Atelier, t: { x0: number; x1: number; y: number; h: number; z
   const poser = (k: number, u: number): number | null => {
     const g = graineDe(`${graine}|${k}`);
     const quoi = suite[(((de + k) % suite.length) + suite.length) % suite.length];
-    const l = quoi === 'livres' ? 0.15 + g() * 0.17 : quoi === 'pile' || quoi === 'boite' ? 0.23 : quoi === 'cadre' ? 0.15 : quoi === 'bougies' ? 0.14 : quoi === 'coupe' ? 0.13 : quoi === 'retombe' ? 0.17 : 2 * r + 0.03;
+    const l = quoi === 'livres' ? 0.15 + g() * 0.17 : quoi === 'pile' || quoi === 'boite' ? 0.23 : quoi === 'cadre' ? 0.15 : quoi === 'bougies' ? 0.14 : quoi === 'coupe' ? 0.13 : quoi === 'retombe' ? 0.17 : 0.13;
     const jour = 0.012 + g() * 0.035;
     const u0 = k >= 0 ? u : u - l;
     const suivant = k >= 0 ? u0 + l + jour : u0 - jour;
@@ -307,18 +338,21 @@ function garnir(a: Atelier, t: { x0: number; x1: number; y: number; h: number; z
     const s = { ...t, x0: x, x1: x + l };
     const m = x + l / 2;
     const h = t.h - 0.02;
+    // Son tour : le nombre d'or répartit ceux qui restent, sans paire ni trou.
+    const rangDOr = (((phase + k * 0.618034) % 1) + 1) % 1;
+    if (rangDOr >= (k >= 0 && u0 - origine < COURANTE ? pres : ailleurs)) return suivant;
     if (quoi === 'livres' || quoi === 'serre') rangee(a, s, g, true);
     else if (quoi === 'pile') {
       const y = pile(a, s, 3 + Math.floor(g() * 2), g);
-      if (t.y + t.h - y > 0.1) vasePose(a, m, y, zO, r * 0.75, Math.min(0.08, t.y + t.h - y - 0.02), true);
-    } else if (quoi === 'boite') boiteRangee(a, s, Math.min(h, 0.15), [TEINTES.livres[3], TEINTES.sauge, TEINTES.ecru][Math.floor(g() * 3)]);
-    else if (quoi === 'cadre') cadrePose(a, x, t.y, t.zBord + 0.07, l, Math.min(h, 0.2), g() < 0.5 ? bois : TEINTES.noir);
-    else if (quoi === 'plante') plantule(a, m, t.y, zO, r, Math.min(0.24, h));
-    else if (quoi === 'retombe') plantule(a, m, t.y, zO, r * 1.1, Math.min(0.2, h));
-    else if (quoi === 'vase') vasePose(a, m, t.y, zO, r * 0.9, Math.min(h, 0.13 + g() * 0.08), false);
-    else if (quoi === 'coupe') vasePose(a, m, t.y, zO, r, Math.min(h, 0.07), true);
+      if (t.y + t.h - y > 0.1) vasePose(a, m, y, zO, r * 0.75, Math.min(0.08, t.y + t.h - y - 0.02), true, seg);
+    } else if (quoi === 'boite') boiteRangee(a, s, Math.min(h, 0.15), [TEINTES.livres[3], TEINTES.livres[1], TEINTES.livres[0]][Math.floor(g() * 3)]);
+    else if (quoi === 'cadre') cadrePose(a, x, t.y, t.zBord + 0.07, l, Math.min(h, 0.2), ...(g() < 0.5 ? ([bois, 'bois'] as const) : ([cadres[1], cadres[0]] as const)));
+    else if (quoi === 'plante') plantule(a, m, t.y, zO, r, Math.min(0.24, h), seg, feuilles);
+    else if (quoi === 'retombe') plantule(a, m, t.y, zO, r * 1.1, Math.min(0.2, h), seg, feuilles);
+    else if (quoi === 'vase') vasePose(a, m, t.y, zO, r * 0.9, Math.min(h, 0.13 + g() * 0.08), false, seg);
+    else if (quoi === 'coupe') vasePose(a, m, t.y, zO, r, Math.min(h, 0.07), true, seg);
     else if (quoi === 'bougies') {
-      for (const [dx, hb, rb] of [[-0.035, 0.13, 0.028], [0.03, 0.09, 0.032]]) a.tour([[rb, t.y, true], [rb, t.y + Math.min(h, hb), true], [0, t.y + Math.min(h, hb) - 0.004]], m + dx, zO, 'ceramique', TEINTES.linge, { seg: 10 });
+      for (const [dx, hb, rb] of [[-0.035, 0.13, 0.028], [0.03, 0.09, 0.032]]) a.tour([[rb, t.y, true], [rb, t.y + Math.min(h, hb), true], [0, t.y + Math.min(h, hb) - 0.004]], m + dx, zO, 'ceramique', TEINTES.ceramique, { seg });
     } else if (quoi === 'arche') {
       // Une arche de bois clair : l'objet de ces années-ci, un demi-anneau debout.
       const [R, e, ya] = [Math.min(0.055, h * 0.5), 0.02, t.y];
@@ -384,11 +418,11 @@ export const etagereReglable: Fabrique = (a, { W, D, H }, c) => {
         const [l, e] = [0.014, 0.005];
         a.boite(x - l, x + l, y0 - hE, y0, zMur - e, zMur, metal.mat, metal.hex, { sans: ['arriere', 'haut'] });
         a.boite(x - l, x + l, y0 - e, y0, zMur - long, zMur - e, metal.mat, metal.hex, { sans: ['haut', 'arriere'] });
-        if (hE > 0.07) a.tube([x, y0 - hE + 0.022, zMur - e], [x, y0 - e, zMur - long * 0.72], 0.005, 0.005, metal.mat, metal.hex, { seg: 6, bouts: 'aucun' });
+        if (hE > 0.07) a.tube([x, y0 - hE + 0.022, zMur - e], [x, y0 - e, zMur - long * 0.72], 0.005, 0.005, metal.mat, metal.hex, { seg: 4, bouts: 'aucun' });
       }
     }
     const h = k + 1 < p.tablettes ? p.ecart : p.dessus;
-    garnir(a, { x0: -W / 2, x1: W / 2, y, h, zBord: -D / 2, zFond: zFond - 0.004 }, p.garniture, p.origine, `${s}|${k}`, mat === 'bois' ? couleur : TEINTES.chene);
+    garnir(a, { x0: -W / 2, x1: W / 2, y, h, zBord: -D / 2, zFond: zFond - 0.004 }, p.garniture, p.origine, `${s}|${k}`, mat === 'bois' ? couleur : TEINTES.chene, p.support === 'equerres' || cremaillere ? [metal.mat, metal.hex] : ['noir', TEINTES.noir], p.tablettes, p.support);
   });
 };
 

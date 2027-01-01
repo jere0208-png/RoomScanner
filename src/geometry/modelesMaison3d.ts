@@ -19,6 +19,7 @@
 import { housseDe } from './formes3d';
 import {
   Atelier,
+  ENCRE,
   SAILLIE_BOUTON,
   SAILLIE_POIGNEE,
   TEINTES,
@@ -322,8 +323,8 @@ const bureauEnfant: Fabrique = (a, { W, D, H }, c) => {
   livres(a, { x0: 0.008, x1: W / 2 - 0.02, y: yP, h: H - yP - 0.02, zBord: z, zFond: D / 2 - 0.006 }, c.hasard, 3, corps);
   const [px, pz] = [-W * 0.3, z - 0.09];
   pot(a, px, yP, pz, 0.032, 0.085, 'laque', TEINTES.sauge);
-  for (const [k, t] of [TEINTES.terreCuite, JAUNE, TEINTES.ardoiseBleue].entries()) a.tube([px, yP + 0.05, pz], [px + (k - 1) * 0.026, yP + 0.15, pz + (k % 2 ? 0.014 : -0.01)], 0.005, 0.005, 'laque', t, { seg: 5, bouts: 'haut' });
-  a.boite(0.04, 0.25, yP, yP + 0.003, -D / 2 + 0.06, -D / 2 + 0.2, 'papier', TEINTES.linge, { sans: ['bas'] });
+  for (const [k, t] of [TEINTES.livres[4], TEINTES.livres[3], TEINTES.livres[2]].entries()) a.tube([px, yP + 0.05, pz], [px + (k - 1) * 0.026, yP + 0.15, pz + (k % 2 ? 0.014 : -0.01)], 0.005, 0.005, 'papier', t, { seg: 5, bouts: 'haut' });
+  a.boite(0.04, 0.25, yP, yP + 0.003, -D / 2 + 0.06, -D / 2 + 0.2, 'papier', TEINTES.livres[0], { sans: ['bas'] });
 };
 
 /** LE COFFRE À JOUETS, couvercle levé : on voit ce qu'il garde. */
@@ -434,7 +435,7 @@ const congelateur: Fabrique = (a, { W, D, H }, c) => {
   a.boite(-0.12, 0.12, H - 0.08, H - 0.035, zF - 0.002, zF + 0.002, 'ecran', TEINTES.ecran, { sans: ['arriere'] });
   // Le flocon : trois traits croisés, la seule marque d'un froid qui gèle.
   a.avec(deplacer(0, H - 0.0575, zF - 0.004), () => {
-    for (let k = 0; k < 3; k++) a.avec(tourner('z', (k * Math.PI) / 3), () => a.boite(-0.014, 0.014, -0.0016, 0.0016, 0, 0.001, 'papier', TEINTES.bleu, { sans: ['arriere'] }));
+    for (let k = 0; k < 3; k++) a.avec(tourner('z', (k * Math.PI) / 3), () => a.boite(-0.014, 0.014, -0.0016, 0.0016, 0, 0.001, 'papier', ENCRE.bleu, { sans: ['arriere'] }));
   });
   poignee(a, W / 2 - 0.05, H * 0.6, zF, Math.min(0.5, H * 0.35), true);
 };
@@ -941,7 +942,7 @@ const armoireBureau: Fabrique = (a, { W, D, H }, c) => {
     const hC = Math.min(0.29, pas - 0.04);
     for (let j = 0; j < nb; j++) {
       const x = -W / 2 + e + 0.01 + j * ep;
-      a.boite(x, x + ep - 0.003, y, y + hC, zF + 0.03, D / 2 - 0.03, 'papier', [TEINTES.livres[2], TEINTES.bleu, TEINTES.livres[4], TEINTES.sauge][Math.floor(((k * 7 + j) % 12) / 3)], { sans: ['bas', 'arriere'] });
+      a.boite(x, x + ep - 0.003, y, y + hC, zF + 0.03, D / 2 - 0.03, 'papier', [TEINTES.livres[2], ENCRE.bleu, TEINTES.livres[4], ENCRE.sauge][Math.floor(((k * 7 + j) % 12) / 3)], { sans: ['bas', 'arriere'] });
       a.polygone([[x + 0.012, y + hC * 0.52, zF + 0.029], [x + ep - 0.015, y + hC * 0.52, zF + 0.029], [x + ep - 0.015, y + hC * 0.86, zF + 0.029], [x + 0.012, y + hC * 0.86, zF + 0.029]], [0, 0, -1], 'papier', TEINTES.linge);
     }
   }
@@ -960,7 +961,7 @@ const imprimante: Fabrique = (a, { W, D, H }, c) => {
   // Le bac et la feuille imprimée.
   a.boite(-W * 0.3, W * 0.3, H * 0.3, H * 0.34, -D / 2, zF + 0.02, 'noir', TEINTES.anthracite, { r: 0.005 });
   a.boite(-0.105, 0.105, H * 0.34 + 0.001, H * 0.34 + 0.007, -D / 2 + 0.01, zF + 0.05, 'papier', TEINTES.linge, { sans: ['bas'] });
-  for (let k = 0; k < 4; k++) a.boite(-0.08, k === 3 ? 0.01 : 0.08, H * 0.34 + 0.0075, H * 0.34 + 0.008, -D / 2 + 0.024 + k * 0.014, -D / 2 + 0.029 + k * 0.014, 'papier', TEINTES.bleu, { sans: ['bas'] });
+  for (let k = 0; k < 4; k++) a.boite(-0.08, k === 3 ? 0.01 : 0.08, H * 0.34 + 0.0075, H * 0.34 + 0.008, -D / 2 + 0.024 + k * 0.014, -D / 2 + 0.029 + k * 0.014, 'papier', ENCRE.bleu, { sans: ['bas'] });
   a.boite(-0.05, 0.05, H * 0.64, H * 0.84, zF - 0.002, zF + 0.002, 'ecran', TEINTES.ecran, { sans: ['arriere'] });
 };
 

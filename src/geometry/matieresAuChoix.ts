@@ -32,7 +32,7 @@ export const BOIS: MatiereAuChoix[] = [
 /** Ce dont on fait un plateau : les bois, la pierre, le verre. */
 export const PLATEAUX: MatiereAuChoix[] = [
   ...BOIS,
-  { valeur: 'marbre', nom: 'Marbre clair', mat: 'pierre', hex: '#EEEBE5' },
+  { valeur: 'marbre', nom: 'Marbre clair', mat: 'pierre', hex: '#EDEAE3' },
   { valeur: 'pierrenoire', nom: 'Pierre noire', mat: 'pierre', hex: '#3B3D40' },
   { valeur: 'verre', nom: 'Verre', mat: 'verre', hex: '#CFE3EA' },
 ];

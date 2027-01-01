@@ -51,7 +51,7 @@ const montrer = async (etat: object, modeElec: boolean) => {
     act(() => t.root.findAll((n) => n.props.accessibilityLabel === 'Options du plan' && typeof n.props.onPress === 'function')[0].props.onPress());
   ouvrir();
   const vues = [...feuille().actions];
-  for (const nom of ['Ajouter une pièce', 'Ajouter un niveau']) {
+  for (const nom of ['Ajouter un niveau']) {
     ouvrir();
     act(() => feuille().actions.find((a) => a.label === nom)!.onPress());
     vues.push(...(feuille()?.actions ?? []));
@@ -61,9 +61,9 @@ const montrer = async (etat: object, modeElec: boolean) => {
 };
 const tropLongues = (vues: Action[]) => vues.filter((a) => (a.hint ?? '').length > UNE_LIGNE).map((a) => a.hint);
 
-it('au plan d’un particulier, et dans les deux sous-menus', async () => {
+it('au plan d’un particulier, et dans le sous-menu des niveaux', async () => {
   const vues = await montrer({}, false);
-  // Les sous-menus sont bien là, avec le scan : sans quoi rien n'est prouvé.
+  // Le sous-menu est bien là, avec le scan : sans quoi rien n'est prouvé.
   expect(vues.map((a) => a.label)).toEqual(expect.arrayContaining(['Scanner une autre pièce', 'Scanner un étage', 'Dessiner un sous-sol']));
   expect(tropLongues(vues)).toEqual([]);
 });
