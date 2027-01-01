@@ -521,6 +521,8 @@ export interface HautDeMur {
   /** `coffre` : un volume plein ; `plafond` : le mur y monte, seul ; `pente` : un rampant ; `pasVu` : rien d'assez sûr. */
   etat: 'coffre' | 'plafond' | 'pente' | 'pasVu';
   plafond?: number;
+  /** De combien le mur monte, preuve vue ; `0` : c'est ouvert au-dessus de lui ; absent : pas assez vu. */
+  monte?: number;
   coffre?: { de: number; a: number; avance: number; bas: number };
   /** Ce qui avançait et n'a pas été pris pour un volume. */
   raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou' | 'loin';

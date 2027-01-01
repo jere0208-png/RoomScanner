@@ -133,12 +133,44 @@ function profilDuHaut(couches: readonly PointDuHaut[]): (number | undefined)[] {
  * à la fois cette pente et un si petit reste.
  */
 const RAMPANT = { pente: 0.13, reste: 0.03, tranches: 6 };
-function unSeulRampant(profil: readonly (number | undefined)[]): boolean {
+function droiteDuProfil(profil: readonly (number | undefined)[]): { pente: number; auMur: number } | null {
   const vus = profil.flatMap((v, k) => (v === undefined ? [] : [{ v, w: 0.1 + k / 10 }]));
-  if (vus.length < RAMPANT.tranches) return false;
+  if (vus.length < RAMPANT.tranches) return null;
   const [mw, mv] = [vus.reduce((s, p) => s + p.w, 0) / vus.length, vus.reduce((s, p) => s + p.v, 0) / vus.length];
   const pente = vus.reduce((s, p) => s + (p.w - mw) * (p.v - mv), 0) / vus.reduce((s, p) => s + (p.w - mw) ** 2, 1e-9);
-  return pente > RAMPANT.pente && vus.every((p) => Math.abs(p.v - mv - pente * (p.w - mw)) < RAMPANT.reste);
+  return vus.every((p) => Math.abs(p.v - mv - pente * (p.w - mw)) < RAMPANT.reste) ? { pente, auMur: mv - pente * mw } : null;
+}
+const unSeulRampant = (profil: readonly (number | undefined)[]) => (droiteDuProfil(profil)?.pente ?? 0) > RAMPANT.pente;
+
+/** Le vide au-dessus d'un mur se juge là où l'on a vu le plafond devant lui : sur tant de tranches, et cette part d'entre elles (m, puis parts). */
+const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9 };
+/** Une pente qui compte pour la hauteur d'un mur. */
+const PENTE_DOUCE = 0.03;
+/**
+ * DE COMBIEN CE MUR MONTE. Voir un plafond ne suffit pas : une cloison de dressing,
+ * une tête de lit, un claustra s'arrêtent exprès à deux mètres, sous ce même plafond.
+ * Il faut QUELQUE CHOSE DEBOUT dans l'intervalle, le mur lui-même ou ce qui le cache
+ * (la face d'un coffre, des rideaux), là où le plafond se voit juste devant.
+ *
+ * `0` : on a regardé, c'est ouvert. `undefined` : pas assez vu pour le dire.
+ * La hauteur est celle du plafond AU MUR : sous une pente douce, elle est plus basse
+ * qu'au milieu de la pièce.
+ */
+export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, plafond?: number): number | undefined {
+  const couches = points.filter((p) => p.quoi === 3);
+  const droite = droiteDuProfil(profilDuHaut(couches));
+  const H = droite && droite.pente > PENTE_DOUCE ? droite.auMur : plafond;
+  if (H === undefined) return undefined;
+  if (H < REMPLI.depuis) return Math.max(0, H);
+  const cols = Math.max(1, Math.round(longueur / COL));
+  const [vues, pleines] = [new Set<number>(), new Map<number, number>()];
+  for (const p of points) {
+    const c = Math.min(cols - 1, Math.max(0, Math.floor(p.u / COL)));
+    if (p.quoi === 3) { if (p.w > 0.02 && p.w < REMPLI.devant && p.v > H - 0.06) vues.add(c); }
+    else if (p.w > -0.12 && p.w < REMPLI.devant && p.v > 0.04 && p.v < H - 0.03) pleines.set(c, (pleines.get(c) ?? 0) + 1);
+  }
+  if (vues.size < Math.max(REMPLI.tranches, cols * REMPLI.vues)) return undefined;
+  return [...vues].filter((c) => (pleines.get(c) ?? 0) >= 2).length >= vues.size * REMPLI.part ? H : 0;
 }
 /**
  * LE PLAFOND DE CE MUR N'EST PAS TOUJOURS CELUI DU MILIEU DE LA PIÈCE. À plat dès le
@@ -161,7 +193,7 @@ function plafondAuMur(profil: readonly (number | undefined)[]): number | undefin
 }
 
 /** `face` : une face plane dont on n'a pas vu le dessous (`sansDessous`). */
-type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'coffre' | 'raison' | 'preuves'> & { face?: { de: number; a: number; avance: number } };
+type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'monte' | 'coffre' | 'raison' | 'preuves'> & { face?: { de: number; a: number; avance: number } };
 
 /**
  * CE QU'IL Y A AU-DESSUS DE CE MUR. `longueur` : celle du mur de RoomPlan ;
@@ -174,7 +206,9 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, b
     vus de plus de 2,60 m, et aucun de plus près. Le plafond, lui, se lit de partout.
   */
   const pres = points.filter((p) => !p.loin);
-  const l = lireAvec(points, pres, longueur, bave);
+  const lu = lireAvec(points, pres, longueur, bave);
+  const monte = lu.etat === 'pasVu' ? undefined : monteeDuMur(points, longueur, lu.plafond);
+  const l: Lu = monte === undefined ? lu : { ...lu, monte };
   if (pres.length === points.length || l.etat !== 'plafond') return l;
   const { coffre, preuves } = lireAvec(points, points, longueur, bave);
   return coffre ? { ...l, raison: 'loin', preuves, face: { de: coffre.de, a: coffre.a, avance: coffre.avance } } : l;
@@ -546,8 +580,10 @@ export function mursAuPlafond(
     if (h.etat === 'pasVu') continue;
     const w = murs.find((x) => x.id === h.mur) ?? murs.find((x) => placeSur(x, h, (p) => p, 0.12) !== null);
     if (!w || vus.has(w)) continue;
+    // Un plafond, et rien pour dire ce qui l'en sépare : aux voisins de répondre. Ouvert (`0`), plus personne ne le monte.
+    if (h.monte === undefined && h.etat !== 'pente') continue;
     vus.add(w);
-    if (h.plafond !== undefined && h.plafond > 0.03) haut.set(w, sommet(w) + h.plafond);
+    if (h.monte !== undefined && h.monte > 0.03) haut.set(w, sommet(w) + h.monte);
   }
   const leHautDesMurs = Math.max(...murs.map(sommet));
   const volume = r.maillage?.volume;
