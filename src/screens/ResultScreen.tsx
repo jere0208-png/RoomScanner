@@ -86,7 +86,7 @@ import { TraceMursBar, motDEpaisseur } from '../components/TraceMursBar';
 import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '../geometry/traceMurs';
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
-import { avecSesChaises, sansLesChaises } from '../geometry/tablee';
+import { avecSesChaises, sansLesChaises, tableeDe } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
 import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
@@ -232,6 +232,8 @@ import { useTableauDeReference } from '../store/tableauDeReference';
 import { circuitsDuLogement } from '../geometry/tableauFini';
 import { buildMaterialPdf, materialFilename, toBase64 } from '../export/pdf';
 import { buildMetreCsv, metreFilename, type RoomMetre } from '../export/csv';
+import { piecesAPlacer } from '../geometry/accroche';
+import { mentionProvisoire } from '../ui/pieceACote';
 import { buildDxf, dxfFilename } from '../export/dxf';
 import {
   FIXTURES,
@@ -3424,6 +3426,8 @@ export function ResultScreen() {
     réflexion « grand public » : le chiffre qu'on écrit dans une annonce.
   */
   const habitable = useMemo(() => surfacesHabitables(rooms, parts, objects), [rooms, parts, objects]);
+  /** Une pièce attend à côté du plan : qui reçoit l'image doit le savoir aussi. */
+  const provisoire = mentionProvisoire(piecesAPlacer(rooms).length);
   /** La liste des surfaces que l'image partagée emporte (voir plus bas, `legendeImage`). */
   const legendeSurfaces = useMemo(() => {
     const virgule = frM2;
@@ -7502,8 +7506,13 @@ export function ResultScreen() {
                           haptic('accroche');
                         }),
                     geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, () => {
+                      const avant = useScanStore.getState().objects;
                       const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id);
                       if (!copie) return;
+                      // Une table se copie avec ses chaises : sans elles, on les cherchait.
+                      if (tableeDe(selectedObject, avant) && useScanStore.getState().objects.length === avant.length + 1) {
+                        astuce('Pas la place pour les chaises : copie faite sans elles.', { icone: 'dupliquer' });
+                      }
                       setSelectedObjectId(copie);
                       haptic('succes');
                     }),
@@ -9215,6 +9224,7 @@ export function ResultScreen() {
                 {`Habitable · ${legendeSurfaces.hab} m²`}
               </Text>
             )}
+            {provisoire && <Text style={[styles.legendeImageLigne, styles.legendeImageNote]}>{provisoire}</Text>}
           </View>
         )}
 

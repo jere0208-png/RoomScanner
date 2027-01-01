@@ -42,6 +42,7 @@ async function ouvrir(o = {}) {
   await p.exposeFunction('__apercuPdf', (b64, largeur, max) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'apercu-'));
     try { fs.writeFileSync(path.join(d, 'a.pdf'), Buffer.from(b64, 'base64')); execFileSync('pdftoppm', ['-jpeg', '-scale-to-x', String(Math.round(largeur)), '-scale-to-y', '-1', '-l', String(max || 30), path.join(d, 'a.pdf'), path.join(d, 'p')]);
       return fs.readdirSync(d).filter((f) => f.endsWith('.jpg')).sort().map((f) => fs.readFileSync(path.join(d, f)).toString('base64')); } catch { return null; } finally { fs.rmSync(d, { recursive: true }); } });
+  await p.exposeFunction('__capture', async () => { await t.photo('image-partagee'); return null; });
   // Le jour de la visite : le vrai calcul du module, fait ici (voir jour.js).
   await p.exposeFunction('__jourCuit', (scene) => { const j = cuire(scene); if (!j) return null; const b = (x) => Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString('base64');
     return { largeur: j.largeur, hauteur: j.hauteur, durees: j.durees, pixels: b(j.pixels), uvMaillage: b(j.uvMaillage), uvSols: b(j.uvSols), meubles: b(j.meubles), ambres: b(j.ambres) }; });
