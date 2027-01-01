@@ -270,7 +270,7 @@ it('une armoire que RoomPlan dit trop haute n’ôte pas le coffre au-dessus d�
   expect(estUnMeubleHaut(coffrage(0.28, 0.3), { baies: [], objets: [] })).toBe(false);
   expect(estUnMeubleHaut(coffrage(0.5, 0.15), { baies: [], objets: [] })).toBe(false);
   // Un meuble de 35 cm de haut, lu 31 sur un relevé qui s'étale de trois centimètres.
-  const meuble = { plafond: 0.313, coffre: { de: 0.5, a: 2.3, avance: 0.45, bas: 0 } };
+  const meuble = { plafond: 0.313, coffre: { de: 0.5, a: 2.3, avance: 0.28, bas: 0 } };
   expect(estUnMeubleHaut({ ...meuble, preuves: { etale: 0.029 } as never }, { baies: [], objets: [] })).toBe(true);
   expect(estUnMeubleHaut({ ...meuble, preuves: { etale: 0.004 } as never }, { baies: [], objets: [] })).toBe(false);
 });
