@@ -117,6 +117,7 @@ import { faceDeLaPile, nomDansLaPile, nomsDeLaPile, posesDeLaPile, pileDuMeuble,
 import { PileDeFace } from './PileDeFace';
 import { useLecteurDEcran } from '../ui/annoncer';
 import { bleuFenetre, encreElectrique } from '../ui/encreElec';
+import { marchesDuPlan, traitsDeMarche } from '../geometry/marches';
 import { cheminDuPoche, facadesEpaisses, pocheDesMurs, pocheDUnePartie, SUREPAISSEUR_FACADE } from '../geometry/poche';
 import { cibleDeFacade, cotesExterieurs } from '../geometry/cibleMur';
 import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './CeilingLayer';
@@ -5800,6 +5801,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     ));
   }, [battants, prenable, editable, onSelectOpening, selectedOpeningId]);
 
+  /** Les portes qu'une marche coupe, lue dans les sols du scan. */
+  const marches = useMemo(() => new Map(marchesDuPlan(openings, [...roomById.values()], parts).map((m) => [m.baie.id, m])), [openings, roomById, parts]);
+
   const coucheDesBaies = useMemo(() => {
     if (!mTraits) return null;
     return (
@@ -5911,6 +5915,17 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       />
                     ) : null,
                   )}
+                {/* La marche entre ses deux pièces, et par où l'on monte (voir `marches`). */}
+                {baie && marches.has(o.id) && traitsDeMarche(marches.get(o.id)!, baie, parts).map((t, i) => (
+                  <Path
+                    key={`marche${i}`}
+                    testID={i ? undefined : `marche-${o.id}`}
+                    d={t.map((p, k) => `${k ? 'L' : 'M'} ${mTraits.toPx(p).x} ${mTraits.toPx(p).y}`).join(' ')}
+                    fill="none"
+                    stroke={c.ink}
+                    strokeWidth={i ? 1 : 1.6}
+                  />
+                ))}
                 {/* La porte de garage : son tablier fermé, dans la trouée. */}
                 {o.type === 'door' && o.garage && (
                   <Line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={choisie ? c.blue : color} strokeWidth={1.4} />
@@ -5991,7 +6006,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </>
     );
   }, [
-    openings, baieDuPoche, volets, mTraits, colorOpenings, c, selectedOpeningId, partOf, battants,
+    openings, baieDuPoche, volets, mTraits, colorOpenings, c, selectedOpeningId, partOf, battants, marches, parts,
     portesBloquees, bloqueesEnVol, editable, prenable, onSelectOpening,
   ]);
 

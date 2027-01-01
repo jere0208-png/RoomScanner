@@ -432,6 +432,33 @@ Le patron a choisi la proposition B : l'image reste nue, ce qui est reconnu s'al
 
 À vérifier sur un vrai iPhone, et nulle part ailleurs : que nos formes tombent sur les traits d'Apple (on suppose qu'il remplit l'écran comme nous), le tremblement quand on tourne vite, et si les photos sont plus nettes.
 
+## LA MARCHE ENTRE DEUX PIÈCES (tour 8, refaite le 01/01/2027 après le contre-expert)
+
+`src/geometry/marches.ts` lit `sols[].y`. Une pièce n'a sa hauteur que si le pied de ses murs confirme son sol. Sous 30 cm, il faut deux preuves de plus, parce qu'un saut du suivi monte tout le relevé d'un coup, comme une marche :
+- le plafond est resté où il était, à 3 cm près ;
+- le seuil de la porte commune est au sol du haut, à 5 cm près. Sans porte commune, on se tait.
+
+Le haut de la porte n'ajoute rien : la porte est relevée d'un bloc, son haut suit son seuil.
+
+Le plan et le dossier montrent le nez et la flèche dans la porte, **sans hauteur écrite**. La 3D monte le sol de la hauteur lue.
+
+Cent logements inventés par case (`__tests__/marches.test.ts`, `GRAINE=770000`), jugés sur la 3D finie :
+
+| | bruit faible | moyen | fort |
+|---|---|---|---|
+| Une marche, une marche basse, une pièce surélevée, une pièce en contrebas : justes | 100 | 87 à 96 | 49 à 67 |
+| … à plus de 6 cm de la vraie hauteur | 0 | 0 | 0 à 4 |
+| Deux ou trois marches, demi-niveau : justes | 100 | 100 | 90 à 92 (3 faux) |
+| Trois marches, et le plafond monte avec : justes | 100 | 100 | 82 (13 faux) |
+| Une marche sous un faux plafond, ou dont la porte est au pied | 0, tue | 0, tue | 0, tue |
+| Dix pièges sans saut, et le suivi qui saute sous un plafond égal : marches inventées | 0 | 0 | 0 |
+| Le suivi saute de 10 à 16 cm en entrant sous un plafond différent : marches inventées | 8 à 15 | 7 à 14 | 4 à 15 |
+| Le pire : le faux plafond descend juste d'autant que le suivi a monté | 47 | 35 | 23 |
+
+**LA LIMITE, et elle ne se ferme pas avec ce que le natif envoie.** La porte ne trahit le saut que si elle est relevée avec la pièce la plus basse des deux. Relevée avec l'autre, et le plafond tombant juste, le relevé est au centimètre celui d'une vraie marche : une épreuve le constate. Avant ces deux preuves, les mêmes scènes inventaient 37 à 58 marches sur 60. Pour finir, il faudrait que le natif dise quand la caméra a sauté : il ne mesure aujourd'hui `saut` qu'au retour d'un appel ou d'une pause (`RoomScanRetour.swift`), et dans toutes les directions.
+
+Aucun vrai relevé n'a encore eu de marche : on ne sait pas si RoomPlan rend deux sols, ni où il met le pied des murs et le seuil.
+
 ## La barre du contre-expert (l'essentiel)
 **Promesse** : une avancée ou un creux d'au moins 6 cm, large d'au moins 15 cm, balayé à moins de 2,50 m, à 3 cm près neuf fois sur dix. De 3 à 6 cm, ne rien dessiner ; sous 3 cm, c'est du bruit. Jamais « cloison de 72 » ou « de 98 ».
 **Ne jamais dessiner** : plinthe, corniche, plaque ajoutée de 13 mm.

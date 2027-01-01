@@ -6,6 +6,7 @@
  *        | bains (salle de bains, WC, salle d'eau : boîtes de nuit, brunes, dos à la pièce, cuve perchée sur son meuble)
  *        | bout (deux murs) | ouvert (deux pièces fermées, une qui ne l'est pas) | vide (aucun mur)
  *        | plein (nombres à deux chiffres) | absent | refus | echec
+ *   Un relevé fait ailleurs (`tools/epreuves/radiateurs`, `marches`…) : `window.essai.releve = {…}`.
  *   En cours d'essai, `window.essai.prochain = 'studio'` change ce que rendra le scan suivant.
  */
 import { appartementExemple } from '../../../src/data/exemple';
@@ -62,6 +63,7 @@ function exemple() {
   return { surfaces: [...ex.walls, ...ex.openings].map(surface), objects: ex.objects.map((o, i) => ({ ...o, id: uuid('obj', i) })), maillage: { ancres: 12, faces: 24000, volume: { pas, minX, minZ, cols, rows, plafond: Array(cols * rows).fill(250) } } };
 }
 function releve(nom) {
+  if (window.essai?.releve) return window.essai.releve;
   if (nom === 'exemple') return exemple();
   const L = LOGEMENTS[nom] || LOGEMENTS.t2; graine = 7;
   const b = () => alea() * 0.008;

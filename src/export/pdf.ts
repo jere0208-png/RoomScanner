@@ -164,6 +164,7 @@ import {
 import { meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme, type RoomKind } from '../geometry/furniture';
 import { ecarterLesGaines, type PoseGaine } from '../geometry/routing';
 import { matieresDesSols } from '../ui/maquette';
+import { marchesDuPlan, traitsDeMarche } from '../geometry/marches';
 import { accentsDesPieces, peinturesDesPieces, solsDesPieces } from '../ui/habillage';
 import { cotesExterieures, ECART_DE_COTE } from '../geometry/cotes3d';
 import { arrondiM2, frM2 } from '../ui/mots';
@@ -3422,6 +3423,7 @@ function planPage(
         // le dessin.
         .map((o) => ({ id: o.id, a: o.a, b: o.b, pivot: o.pivot })),
     );
+    const marches = new Map(marchesDuPlan(openings, ctx.rooms ?? [], parts).map((m) => [m.baie.id, m]));
     /** Les traits des menuiseries — battant, arc, dormants — calculés une fois. */
     const traitsMenuiserie: { pts: Pt[]; w: number; c: string; tirete?: boolean }[] = [];
     for (const o of openings) {
@@ -3430,6 +3432,9 @@ function planPage(
       const len = Math.hypot(dx, dz) || 1;
       // La baie est un VIDE dans le poché : plus d'aplat pour effacer le noir.
       const baie = baieDuPoche.get(o.id);
+      // La marche entre ses deux pièces, et par où l'on monte (voir `marches`).
+      const marche = marches.get(o.id);
+      if (marche && baie) traitsDeMarche(marche, baie, parts).forEach((t, i) => traitsMenuiserie.push({ pts: t.map(px), w: i ? 0.7 : 1.1, c: INK }));
 
       // Côté intérieur de la pièce : le même qu'à l'écran (`normaleVersLaPiece`).
       const mid = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };

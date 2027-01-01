@@ -62,6 +62,7 @@ import { regardDArrivee } from '../geometry/arrivee';
 import { mixHex, pointInPolygon } from '../geometry/appearance';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../ui/maquette';
 import { hexDePeinture } from '../ui/peintures';
+import { solSousLesPieds } from '../geometry/marches';
 import { accentsDesPieces, solsDesPieces } from '../ui/habillage';
 import {
   HAUTEUR_OEIL,
@@ -689,7 +690,7 @@ export function Exploration({
   const { width: largeur, height: hauteur } = useWindowDimensions();
   const ouverture = ouvertureVerticale(largeur, hauteur);
   const cameraDe = (p: Pose) => ({
-    at: { x: p.x, y: HAUTEUR_OEIL, z: p.z },
+    at: { x: p.x, y: HAUTEUR_OEIL + solSousLesPieds(p, rooms, partiesDesPieces), z: p.z },
     yaw: p.lacet,
     pitch: p.tangage,
     fov: ouverture,
