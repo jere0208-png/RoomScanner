@@ -72,6 +72,16 @@ describe('la feuille du contrôle', () => {
     expect(mots(t.root)).not.toContain('À corriger');
     for (const rouge of [light.danger, dark.danger]) expect(fonds(t)).not.toContain(rouge);
   });
+  it('en sombre, le compte du filtre choisi se lit sur son blanc', () => {
+    const avant = st().themePref;
+    useScanStore.setState({ themePref: 'dark' });
+    const t = ouvrir([c('a', {}), manque('b')]);
+    const compte = t.root.findAllByType(Text).find((n) => [n.props.children].flat(9).join('') === '2' && (StyleSheet.flatten(n.props.style) as { color?: string }).color !== dark.inkSoft)!;
+    // `bleuTexte`, clair, y tenait 2,2 pour 4,5.
+    expect((StyleSheet.flatten(compte.props.style) as { color: string }).color).toBe(dark.blue);
+    act(() => t.unmount());
+    useScanStore.setState({ themePref: avant });
+  });
   it('une erreur : elle seule est « à corriger », sa pièce passe devant', () => {
     const t = ouvrir([manque('a'), manque('b'), manque('m'), c('faux', { roomId: 'r2' })]);
     const lus = mots(t.root);

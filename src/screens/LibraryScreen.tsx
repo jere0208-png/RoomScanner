@@ -855,7 +855,8 @@ const ScanRow = React.memo(function ScanRow({
             </View>
           ) : (
             <View style={styles.nomEtBouton}>
-              <Text style={styles.rowName} numberOfLines={1}>
+              {/* La date, en grand texte, passe à la ligne : coupée, « T3 du 1e… » ne dit plus le jour. */}
+              <Text style={styles.rowName} numberOfLines={aNommer ? 2 : 1}>
                 {nomEnClair(item.name)}
               </Text>
               {aNommer && (

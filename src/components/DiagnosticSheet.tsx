@@ -331,7 +331,8 @@ export function DiagnosticSheet({
                   <Text
                     style={[
                       styles.filtreCompteTexte,
-                      (pris || plein) && { color: pris ? c.bleuTexte : '#FFFFFF' },
+                      // Sur du blanc, en sombre aussi : `bleuTexte`, clair, n'y tenait que 2,2.
+                      (pris || plein) && { color: pris ? c.blue : '#FFFFFF' },
                     ]}>
                     {n}
                   </Text>

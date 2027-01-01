@@ -65,6 +65,10 @@ describe('« Mes plans »', () => {
     expect(lus().filter((x) => x === 'Donner un nom')).toHaveLength(1);
     expect(st().saves[0].name).toBe('T3 · 31/12');
   });
+  it('en grand texte, le jour passe à la ligne au lieu de se couper (« T3 du 1e… »)', () => {
+    const nom = (mot: string) => t.root.findAllByType(Text).find((n) => [n.props.children].flat(9).join('') === mot)!;
+    expect([nom('T3 du 31 déc.').props.numberOfLines, nom('Appartement de Léa').props.numberOfLines]).toEqual([2, 1]);
+  });
   it('on écrit sur la ligne, le nom est pris, le bouton s’en va', () => {
     act(() => bouton('Donner un nom').props.onPress());
     const champ = () => t.root.findAllByType(TextInput).find((n) => n.props.accessibilityLabel === 'Nom du plan');

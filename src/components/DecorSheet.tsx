@@ -1215,7 +1215,7 @@ const BORD = 18;
 /** Une ampoule, pour la tuile « Lampes ». */
 const AMPOULE = 'M9 21h6v-1.5H9V21Zm3-19a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Z';
 /** La part de chaque tuile, d'après la longueur de son mot. */
-const PLACE_DU_MOT: Record<string, number> = { Style: 60, Murs: 62, Sol: 62, Lampes: 61, Meubles: 66 };
+const PLACE_DU_MOT: Record<string, number> = { Style: 62, Murs: 62, Sol: 62, Lampes: 60, Meubles: 65 };
 const PLACE_EN_GRAND: Record<string, number> = { Style: 58, Murs: 53, Sol: 45, Lampes: 67, Meubles: 74 };
 
 const getStyles = themedStyles((c: Palette) =>
