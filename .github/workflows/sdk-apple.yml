@@ -52,8 +52,8 @@ jobs:
           swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
           swiftc -O -emit-module -emit-library -static -module-name ARKit -I . $S/ARKit/ARKit.swift
           IOS=../modules/react-native-room-scan/ios
-          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift $S/secours.swift $S/habillage.swift $S/peinture.swift $S/dessus.swift $IOS/RoomScanDessus.swift $IOS/RoomScanSecours.swift $IOS/RoomScanHabillageRegle.swift $IOS/RoomScanEndroits.swift $IOS/RoomScanLectureEnDirect.swift \
-            $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanAbords.swift $IOS/RoomScanMemoire.swift $IOS/RoomScanVue.swift \
+          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift $S/recalage.swift $S/secours.swift $S/habillage.swift $S/peinture.swift $S/dessus.swift $IOS/RoomScanDessus.swift $IOS/RoomScanSecours.swift $IOS/RoomScanHabillageRegle.swift $IOS/RoomScanEndroits.swift $IOS/RoomScanLectureEnDirect.swift \
+            $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanAbords.swift $IOS/RoomScanMemoire.swift $IOS/RoomScanRecalage.swift $IOS/RoomScanVue.swift \
             $IOS/RoomScanReperes.swift $IOS/RoomScanRetour.swift $IOS/RoomScanMaillage.swift $IOS/RoomScanPeinture.swift -o essais 2> compile.txt || { cat compile.txt; grep -m5 'error:' compile.txt | sed 's/^/::error::/'; exit 1; }
           # Les échecs ressortent aussi en annotations : elles se lisent sans le journal.
           set -o pipefail

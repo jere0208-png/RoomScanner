@@ -109,7 +109,15 @@ struct MemoireDeProfondeur {
   var places: Int { cles.count }
   var octetsPris: Int { cles.count * (8 + 2 + 4 + Self.PAR_CASE * 4) + regards.count * MemoryLayout<Oeil>.stride }
 
-  mutating func vider() { self = MemoireDeProfondeur() }
+  /// Ce que le même iPhone bavait à la pièce d'avant.
+  private var baveDAvant: Float?
+
+  /// Tout s'oublie, sauf ce que bave cet iPhone : une pièce vide, porte fermée, n'a pas une arête franche pour le redire.
+  mutating func vider() {
+    let sue = bave
+    self = MemoireDeProfondeur()
+    baveDAvant = sue
+  }
 
   // MARK: - Verser une image
 
@@ -307,7 +315,7 @@ struct MemoireDeProfondeur {
 
   /// Ce que bave une arête sûre, en pixels (écart type) ; `nil` quand on en a trop peu vu, ou qu'elles ne s'accordent pas.
   /// Le côté d'un meuble vu de biais élargit ses bords, rien ne les resserre : on lit le bas du premier tas, pas son milieu.
-  var bave: Float? { Self.premierTas(aretes[0]) }
+  var bave: Float? { Self.premierTas(aretes[0]) ?? baveDAvant }
 
   private static func premierTas(_ rangs: [Int]) -> Float? {
     let n = rangs[..<RAMPE].reduce(0, +)
@@ -453,6 +461,7 @@ struct MemoireDeProfondeur {
       "recalage": recalage.bilan(),
     ]
     if let b = bave { sortie["bave"] = (Double(b) * 100).rounded() / 100 }
+    if Self.premierTas(aretes[0]) == nil, baveDAvant != nil { sortie["baveDAvant"] = true }
     if let b = Self.premierTas(aretes[1]) { sortie["baveMoyens"] = (Double(b) * 100).rounded() / 100 }
     // Les largeurs, par trois dixièmes de pixel : de quoi relire la mesure d'un vrai scan.
     sortie["largeurs"] = stride(from: 0, to: 60, by: 3).map { aretes[0][$0..<($0 + 3)].reduce(0, +) }
