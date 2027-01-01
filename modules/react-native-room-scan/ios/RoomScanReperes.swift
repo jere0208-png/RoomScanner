@@ -554,7 +554,7 @@ enum Reperes {
 
   /// Un mur est dans le sol de l'autre passé trente-cinq centimètres de son bord : plus près, c'est une pause qui a glissé.
   private static let BORD: Float = 0.35
-  private static let DEDANS: Float = 0.15
+  private static let DEDANS: Float = 0.04
   /// Un mur et demi : assez pour dire qu'on se tient au même endroit.
   private static let COMMUN: Float = 1.5
 
@@ -585,7 +585,7 @@ enum Reperes {
     return choisis.rangs
   }
 
-  /// La part des murs de `a` qui passent au milieu du sol de `b`.
+  /// La part des murs de `a` qui passent au milieu du sol de `b`, sans y longer un de ses murs : une cloison revue n'est pas en travers.
   private static func traverse(_ a: Releve, _ b: Releve) -> Float {
     var (tout, dedans) = (0, 0)
     for m in a.murs {
@@ -594,10 +594,16 @@ enum Reperes {
       for i in 0..<n {
         let p = SIMD2<Float>(m.centre.x, m.centre.z) + axe * (((Float(i) + 0.5) / Float(n) - 0.5) * m.largeur)
         tout += 1
-        if b.sols.contains(where: { auMilieu(p, $0) }) { dedans += 1 }
+        if b.sols.contains(where: { auMilieu(p, $0) }), !b.murs.contains(where: { pres(p, $0) }) { dedans += 1 }
       }
     }
     return tout > 0 ? Float(dedans) / Float(tout) : 0
+  }
+
+  private static func pres(_ p: SIMD2<Float>, _ m: Surface) -> Bool {
+    guard let u = m.axe else { return false }
+    let d = p - SIMD2<Float>(m.centre.x, m.centre.z)
+    return abs(d.y * u.x - d.x * u.y) < BORD && abs(d.x * u.x + d.y * u.y) < m.largeur / 2 + BORD
   }
 
   private static func auMilieu(_ p: SIMD2<Float>, _ sol: [SIMD2<Float>]) -> Bool {

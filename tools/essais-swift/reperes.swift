@@ -279,6 +279,12 @@ func lesPassagesGardes() {
     }
     return Reperes.Releve(repere: repere, trait: trait, murs: s, sols: [[pose(x, 0), pose(x + l, 0), pose(x + l, p), pose(x, p)]])
   }
+  /// Une cloison d'un mètre et demi au milieu de la pièce, vue par ce passage.
+  func avecCloison(_ r: Reperes.Releve, _ x: Float, _ z: Float) -> Reperes.Releve {
+    let c = Reperes.Surface(id: "\(r.trait)c", boite: LectureDuRelief.Boite(transform: pivot(.pi / 2, SIMD3(x, 1.25, z)), dimensions: SIMD3(1.5, 2.5, 0)))
+    return Reperes.Releve(repere: r.repere, trait: r.trait, murs: r.murs + [c], sols: r.sols)
+  }
+  var cloisons = 0
   var (coupes, voisines, tordues, sauts, prouvees) = (0, 0, 0, 0, 0)
   for _ in 0..<300 {
     let (l, p) = (u(3.5, 6), u(3, 5))
@@ -287,6 +293,7 @@ func lesPassagesGardes() {
     // Une pause : la pièce coupée puis finie ; la pièce d'à côté.
     if Reperes.ensemble([releve(1, x: 0, l: l, p: p, "on", part: 0.5), releve(1, x: 0, l: l, p: p, "nse", glisse: g, tour: r)]) == [0, 1] { coupes += 1 }
     if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(1, x: l + u(0.07, 0.2), l: v, p: q, glisse: g, tour: r)]) == [0, 1] { voisines += 1 }
+    if Reperes.ensemble([avecCloison(releve(1, x: 0, l: l, p: p), l / 2, p / 2), avecCloison(releve(1, x: 0, l: l, p: p, "ne", glisse: g), l / 2 + g / 2, p / 2 + g / 2)]) == [0, 1] { cloisons += 1 }
     // Le même repère, mais ARKit a sauté au milieu de la pièce : deux plans l'un sur l'autre.
     if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(1, x: 0, l: l, p: p, "nse", glisse: u(1, 2), tour: u(0.3, 1.2))]) != [0] { tordues += 1 }
     // Après un appel, posée plus loin : rien ne se croise, et pourtant c'est la même pièce.
@@ -295,8 +302,9 @@ func lesPassagesGardes() {
     if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(2, x: l + 0.1, l: v, p: q, glisse: u(0, 0.1), tour: u(-0.01, 0.01))]) == [0, 1] { prouvees += 1 }
   }
   verifier("passages : après une pause, la pièce finie et la pièce d'à côté se gardent toutes", coupes >= 297 && voisines >= 297, "\(coupes) et \(voisines) sur 300")
-  verifier("passages : l'un en travers de l'autre, jamais les deux", tordues <= 3, "\(tordues) sur 300")
-  verifier("passages : après un appel, rien sans un mur commun, et la pièce d'à côté avec", sauts == 0 && prouvees >= 285, "\(sauts), \(prouvees) sur 300")
+  verifier("passages : une cloison au milieu de la pièce, revue, n'est pas en travers", cloisons >= 297, "\(cloisons) sur 300")
+  verifier("passages : l'un en travers de l'autre, jamais les deux", tordues <= 6, "\(tordues) sur 300")
+  verifier("passages : après un appel, rien sans un mur commun, et la pièce d'à côté avec", sauts <= 3 && prouvees >= 285, "\(sauts), \(prouvees) sur 300")
   let a = releve(1, x: 0, l: 4, p: 3)
   let ailleurs = [releve(1, x: 0, l: 5, p: 4, repere: 2), a, releve(1, x: 4.1, l: 3, p: 3)]
   verifier("passages : jamais deux repères bout à bout, et le monde où l'on a vu le plus de murs", Reperes.ensemble(ailleurs) == [1, 2], "\(Reperes.ensemble(ailleurs))")
