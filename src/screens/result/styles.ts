@@ -270,7 +270,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     position: 'absolute',
     bottom: 10,
     left: 10,
-    maxWidth: '62%',
+    // « Plan provisoire : une pièce reste à placer. » tient sur une ligne.
+    maxWidth: '72%',
     backgroundColor: 'rgba(255,255,255,0.92)',
     borderRadius: 9,
     paddingHorizontal: 9,
@@ -279,6 +280,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   legendeImageLigne: { color: '#1B2230', fontSize: 11, fontWeight: '500' },
   legendeImageTotal: { fontWeight: '700', marginTop: 2 },
+  legendeImageNote: { color: '#5B6472', fontWeight: '400', marginTop: 2 },
   legendeImageTitre: { fontWeight: '700', marginBottom: 2 },
   watermark: {
     position: 'absolute',

@@ -21,6 +21,7 @@ import { ResultScreen } from '../src/screens/ResultScreen';
 import { useAccountStore } from '../src/store/accountStore';
 import { useFinDuScan } from '../src/store/finDuScan';
 import { WALL_T } from '../src/geometry/floorplan';
+import { buildScanPdf } from '../src/export/pdf';
 import { SCHEMA_PLAN, useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
 import { useUsage } from '../src/store/usage';
@@ -313,6 +314,11 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
   };
   const lecture = () => { act(() => { arbre.root.findAll((x) => x.props.accessibilityLabel === 'Terminer' && typeof x.props.onPress === 'function')[0]?.props.onPress(); }); mesurer(); };
   const croix = () => act(() => { arbre.root.findAll((x) => x.props.accessibilityLabel === 'Laisser la pièce où elle est' && typeof x.props.onPress === 'function')[0].props.onPress(); });
+  const feuille = () => Buffer.from(
+    buildScanPdf({ name: 'Essai', walls: st().walls, openings: st().openings, objects: [], rooms: st().rooms, particulier: true } as never, false, { metre: false }),
+  ).toString('latin1');
+  /** En gras, 9 points : sur la feuille, les seules cotes à l'être sont les totales. */
+  const totalesImprimees = () => feuille().match(/BT \/F2 9 Tf .*\(\d+,\d\d m\) Tj/g) ?? [];
 
   it('pas de cote totale tant qu’elle attend : ni sur la page, ni en Lecture ; accrochée, elles reviennent', async () => {
     await interrompu('piece');
@@ -339,6 +345,7 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
     expect(mots()).not.toContain(DIT);
     expect(st().walls).toBe(murs);
     expect(totales()).toBeGreaterThan(0);
+    expect(feuille()).not.toContain('provisoire');
 
     act(() => st().undo());
     expect(mots()).toContain(DIT);
@@ -358,6 +365,16 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
       act(() => useScanStore.setState({ ...ici, screen: 'result' }));
       mesurer();
     }
+  });
+
+  it('la feuille exportée dit que le plan est provisoire, sans cote totale', async () => {
+    await interrompu('piece');
+    await encoreRate();
+    expect(feuille()).toMatch(/\(Plan provisoire : une pi.*reste .* placer\.\) Tj/);
+    expect(totalesImprimees()).toEqual([]);
+    act(() => st().moveRoom(st().rooms[1].id, -1.75, 0));
+    expect(feuille()).not.toContain('provisoire');
+    expect(totalesImprimees()).toHaveLength(2);
   });
 
   it('la pièce retirée : le message s’en va', async () => {
