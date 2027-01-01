@@ -182,7 +182,7 @@ export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, pl
   const [entier, sansBouts] = [tranches(points, cols, H), tranches(milieu, cols, H)];
   const { vues, derriere, plein, touche, leMur } = sansBouts;
   // Le mur LUI-MÊME, suivi de la coupe au plafond : une armoire ou un pot est devant, ou s'arrête avant.
-  if (leMur >= Math.max(REMPLI.tranches, cols * REMPLI.seul)) return { monte: H };
+  if (leMur >= Math.max(REMPLI.tranches + 1, cols * REMPLI.seul)) return { monte: H };
   const regardees = new Set([...derriere, ...vues]);
   if (derriere.size >= Math.max(REMPLI.tranches - 2, cols * REMPLI.auDela) && part(touche, regardees) < REMPLI.part) return { monte: 0 };
   if (entier.vues.size < Math.max(REMPLI.tranches, cols * REMPLI.vues)) return regardees.size >= 2 && part(touche, regardees) < REMPLI.peu ? { doute: true } : peuVu();
