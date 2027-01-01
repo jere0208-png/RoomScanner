@@ -90,7 +90,7 @@ export function scanSimule() {
     noter('releve');
     useScanStore.getState().finalize(releve);
     if (Settings.get('lampes')) poserDesLampes(nom);
-    ouvrirLaPageDeFin({ genre: 'neuf', avant: null, perdus: null });
+    ouvrirLaPageDeFin({ genre: 'neuf', avant: null, perdus: {}, aCote: [] });
   }, 3000);
   return true;
 }
