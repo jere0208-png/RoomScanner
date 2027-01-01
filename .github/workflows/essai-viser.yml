@@ -1,0 +1,83 @@
+# ESSAI SEULEMENT, jamais fusionné : « Recadrer » sur un iPhone simulé et dans les épreuves, sur l'ancien code puis le nouveau.
+name: Essai viser
+on:
+  push:
+    branches: [essai/viser]
+concurrency: { group: "essai-viser-${{ github.sha }}", cancel-in-progress: true }
+permissions: { contents: write }
+jobs:
+  suite:
+    if: contains(github.event.head_commit.message, '[suite]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { code: [apres], part: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - if: matrix.code == 'avant'
+        run: git checkout 4a68248c330380400ab0c11569a8c6c4e6841fb3 -- src
+      - if: matrix.part == 1
+        run: node tools/essai-gestes/chercher.js
+      - if: matrix.part == 1 && matrix.code == 'apres'
+        run: npx tsc --noEmit; npx eslint --quiet $(git diff --name-only --diff-filter=d origin/tour8/ensemble...origin/tour8/viser-juste | grep -E '\.tsx?$')
+      - run: npx jest --shard=${{ matrix.part }}/3
+      - if: always() && matrix.code == 'apres' && matrix.part == 2
+        run: UPDATE_SNAPSHOTS=1 npx jest renderplan
+      - if: always() && matrix.code == 'apres' && matrix.part == 2
+        uses: actions/upload-artifact@v4
+        with: { name: planches, path: assets/rendu-reference, retention-days: 3 }
+  iphone:
+    if: contains(github.event.head_commit.message, '[iphone]')
+    runs-on: macos-15
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: sudo xcode-select -s /Applications/Xcode_26.3.app && xcodebuild -version
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # Relevée avant la compilation : les pods changent `ios/`, et la clé avec.
+      - id: cle
+        run: echo "cle=natif-sim-${{ hashFiles('ios/**', 'modules/**', 'package-lock.json') }}" >> "$GITHUB_OUTPUT"
+      - id: natif
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/RoomScanner.app
+          key: ${{ steps.cle.outputs.cle }}
+      - name: Compiler l'app (une fois ; ensuite, seul le code JS change)
+        if: steps.natif.outputs.cache-hit != 'true'
+        run: |
+          bundle install
+          cd ios && bundle exec pod install
+          xcodebuild -workspace RoomScanner.xcworkspace -scheme RoomScanner -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -40
+          cp -R build/Build/Products/Release-iphonesimulator/RoomScanner.app /tmp/RoomScanner.app
+      - if: steps.natif.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/RoomScanner.app
+          key: ${{ steps.cle.outputs.cle }}
+      - run: bash tools/essai-gestes/iphone.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "iphone", path: /tmp/gestes, retention-days: 3 }
+  # Les artefacts ne se téléchargent pas depuis l'atelier ; une branche, si. L'appartement d'exemple seulement.
+  publier:
+    needs: [iphone, suite]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/download-artifact@v4
+        with: { path: tout }
+      - run: |
+          cd tout
+          # Le retour, image par image : les dernières secondes du film, sans les images répétées.
+          for d in iphone/*/; do [ -f "$d/film.mp4" ] && mkdir -p "$d/film" && ffmpeg -v error -sseof -40 -i "$d/film.mp4" -vf "mpdecimate=hi=200:lo=100:frac=0.01,scale=201:-1" -vsync vfr "$d/film/%03d.png"; rm -f "$d/film.mp4"; done || true
+          git init -q -b c; git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -A; git commit -q --allow-empty -m "Essai ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" c:essai/captures-viser

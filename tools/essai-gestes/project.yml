@@ -1,0 +1,19 @@
+name: Gestes
+options: { bundleIdPrefix: fr.essai.gestes, deploymentTarget: { iOS: "17.0" } }
+settings: { base: { CODE_SIGNING_ALLOWED: NO, SWIFT_VERSION: "5.0", GENERATE_INFOPLIST_FILE: YES } }
+targets:
+  Hote:
+    type: application
+    platform: iOS
+    sources: [Hote]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: fr.essai.gestes.hote, INFOPLIST_KEY_UILaunchScreen_Generation: YES } }
+  Doigts:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Doigts]
+    dependencies: [{ target: Hote }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: fr.essai.gestes.doigts, TEST_TARGET_NAME: Hote, SWIFT_OBJC_BRIDGING_HEADER: Doigts/Doigts.h } }
+schemes:
+  Gestes:
+    build: { targets: { Hote: all, Doigts: [test] } }
+    test: { targets: [Doigts] }
