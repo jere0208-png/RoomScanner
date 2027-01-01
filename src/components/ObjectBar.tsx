@@ -546,11 +546,13 @@ export function ObjectBar({
       {(onNudge || verrou || retenu) && (
         /* Le filet passe ICI : au-dessus de ce qui règle, sous ce qui nomme.
            Voir `bandeauFilet`. */
-        <View style={[styles.nudgeRow, styles.bandeauFilet, local.fleches, !!retenu && local.placeDesFleches]}>
+        <View style={[styles.nudgeRow, styles.bandeauFilet, local.fleches]}>
           {retenu ? (
-            <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(2)}>
-              {retenu}
-            </Text>
+            <View style={local.placeDesFleches}>
+              <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(2)}>
+                {retenu}
+              </Text>
+            </View>
           ) : onNudge && !verrou && (
             <>
               {fleche('Déplacer vers le haut', 0, -1, SOLAIRES.flecheHaut)}
@@ -641,8 +643,8 @@ const local = StyleSheet.create({
   cadenas: { marginRight: 4 },
   notePleine: { flexShrink: 1 },
   fleches: { gap: 5 },
-  /** Une flèche, le retrait et le filet de la rangée : la phrase n'y change pas la hauteur de la fiche. */
-  placeDesFleches: { minHeight: 34 + 6 + StyleSheet.hairlineWidth },
+  /** La hauteur d'une flèche (`nudgeBtn`) : la phrase ne change pas celle de la fiche. */
+  placeDesFleches: { minHeight: 34, flexShrink: 1, justifyContent: 'center' },
   puce: {
     flexDirection: 'row',
     alignItems: 'center',

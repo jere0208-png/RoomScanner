@@ -87,11 +87,12 @@ describe('le lit retenu par ses chevets', () => {
   it('la phrase est là où étaient les flèches, sans changer la hauteur de la fiche', () => {
     expect(fleches()).toBe(0);
     const mot = t.root.findAllByType(ObjectBar)[0].findAllByType(Text).find((n) => / au plus : /.test([n.props.children].flat().join('')))!;
-    let rangee = mot.parent!;
-    while (rangee.type !== View) rangee = rangee.parent!;
-    const avec = StyleSheet.flatten(rangee.props.style);
-    // Une flèche fait 34 points : deux lignes de phrase, un peu moins.
-    expect(avec.minHeight).toBe(34 + avec.paddingTop + avec.borderTopWidth);
+    let place = mot.parent!;
+    while (place.type !== View) place = place.parent!;
+    const { minHeight } = StyleSheet.flatten(place.props.style);
+    act(() => barre()!.onResize!(1.4, 2));
+    const fleche = t.root.findAllByType(ObjectBar)[0].findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Déplacer vers le haut')[0];
+    expect(minHeight).toBe(StyleSheet.flatten(fleche.props.style).height);
   });
 
   it('le lit touché : elles reviennent, et il reste choisi ; le second appui le relâche', () => {
