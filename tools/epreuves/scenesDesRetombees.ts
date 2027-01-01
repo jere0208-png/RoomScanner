@@ -22,11 +22,11 @@ type Hasard = ReturnType<typeof hasard>;
 export type Volume = 'murAMur' | 'murAMurRideaux' | 'debordant' | 'enAngle' | 'aMiMur' | 'poutre' | 'caissonnage' | 'arreteTropHaut';
 /** Rien à poser. `monte` : le mur va au plafond ; `pente` et `bas` : il ne bouge pas. */
 export type Sans =
-  | 'nu' | 'rideauAuPlafond' | 'voilageTendu' | 'cantonniere' | 'cantonniereRigide' | 'bandeauMurAMur' | 'corniche' | 'climatiseur' | 'meubleHaut' | 'cuisine' | 'placardToit'
+  | 'nu' | 'rideauAuPlafond' | 'voilageTendu' | 'cantonniere' | 'cantonniereRigide' | 'bandeauMurAMur' | 'lameMince' | 'corniche' | 'climatiseur' | 'meubleHaut' | 'cuisine' | 'placardToit'
   | 'poutreEnTravers' | 'rampant' | 'petitRampant' | 'fauxPlafond';
 export const VOLUMES: Volume[] = ['murAMur', 'murAMurRideaux', 'debordant', 'enAngle', 'aMiMur', 'poutre', 'caissonnage', 'arreteTropHaut'];
 export const SANS: Sans[] = [
-  'nu', 'rideauAuPlafond', 'voilageTendu', 'cantonniere', 'cantonniereRigide', 'bandeauMurAMur', 'corniche', 'climatiseur', 'meubleHaut', 'cuisine', 'placardToit',
+  'nu', 'rideauAuPlafond', 'voilageTendu', 'cantonniere', 'cantonniereRigide', 'bandeauMurAMur', 'lameMince', 'corniche', 'climatiseur', 'meubleHaut', 'cuisine', 'placardToit',
   'poutreEnTravers', 'rampant', 'petitRampant', 'fauxPlafond',
 ];
 
@@ -164,6 +164,14 @@ export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): Sce
       s.objets = h.nu() < 0.5
         ? [{ u: [0.05, L * 0.6], v: [v(H - haut), v(H - 0.05)], w: a, cuisine: false }]
         : [{ u: [L * 0.3, L * 0.3 + 0.6], v: [v(0.7), v(0.95)], w: 0.55, cuisine: true }];
+      break;
+    }
+    // La forme exacte d'un grand coffre, creuse : une planche d'un angle à l'autre, sans dessus ni rideaux. Le pire des pièges.
+    case 'lameMince': {
+      const [bas, a] = [H - h.entre(0.28, 0.45), h.entre(0.15, 0.26)];
+      vitre(2.1);
+      boite([-1, L + 1], [bas, 3], [a - 0.018, a]);
+      s.arret = bas + h.entre(-0.03, 0.07);
       break;
     }
     case 'placardToit': { const l = h.entre(1.2, L - 0.4); const x = h.nu() < 0.5 ? 0 : L - l; boite([x, x + l], [-0.1, 3], [-0.3, h.entre(0.45, 0.65)]); s.arret = auHasard(); break; }

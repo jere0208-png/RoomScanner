@@ -23,3 +23,4 @@
    Contrôle : l'inventaire `docs/qualite/logement.md`, tenu par `specialiste-logement`.
 10. **Le banc décrit le logement, pas notre lecteur.** On a cru : « les coffres se lisent, 84 sur 120 » ; tous avaient la largeur de leur fenêtre, comme notre lecteur les cherche. Celui du patron allait d'un angle à l'autre : zéro. Penser : avant de compter, énumérer les formes d'une chose dans de vrais logements (où elle commence, où elle finit, ce qui pend devant, ce qu'elle cache), et les tirer sans regarder le lecteur.
    Contrôle : `tools/epreuves/scenesDesRetombees.ts`, et un inventaire du logement écrit par un autre agent que celui du lecteur.
+   Et le bruit aussi se copie sur le réel, pas sur ce qu'on imagine : « 1 096 coffres sur 1 200 » au banc, zéro sur quarante sur les vrais points. Une grandeur dont tout dépend (le flou) se mesure dans l'app avant qu'on s'appuie dessus.
