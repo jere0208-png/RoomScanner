@@ -129,7 +129,7 @@ export async function envoyerLesPannes(): Promise<'rien' | 'envoye' | 'plus-tard
   dernierEnvoi = Date.now();
   try {
     const pannes = rapportDe(neuves);
-    const journal = JSON.stringify({ automatique: true, instant: await instantané(), pannes, evenements: etapes });
+    const journal = JSON.stringify({ automatique: true, instant: await instantané(true), pannes, evenements: etapes });
     const titre = `Panne automatique : ${pannes[0].message.slice(0, 160)} (${pannes[0].ecran})`;
     const r = await fetch(`${SERVEUR.url}/api.php`, { method: 'POST', body: construireFormData(qui, titre, journal, null) });
     if ((await r.json())?.ok !== true) return 'plus-tard';

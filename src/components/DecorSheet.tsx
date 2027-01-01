@@ -9,7 +9,7 @@
  * la pièce, puis ses murs, son sol, et chacun de ses meubles. Un appui
  * s'applique aussitôt — la maquette, au-dessus, se repeint sous les yeux.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
@@ -24,11 +24,12 @@ import { SOLS, SOL_DEFAUT, TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTe
 import { lireHex } from '../ui/couleurLibre';
 import { NuancierLibre } from './NuancierLibre';
 import { VignetteMeuble } from './VignetteMeuble';
+import { nomDansLaPile } from '../geometry/empiles';
 import { nomDuMeuble } from '../geometry/furniture';
 import { laTeinteSeVoit } from '../geometry/modeles3d';
 import { lampesDeLaPiece } from '../geometry/lampes';
 import { useScanStore } from '../store/scanStore';
-import { niveauDe, nomDuNiveau } from '../geometry/floorplan';
+import { niveauDe, nomDuNiveau, solDesMurs } from '../geometry/floorplan';
 import { useImageSansLogo } from '../store/accountStore';
 import { RAPPORT, usePriseDeVue, type FormatImage } from '../ui/partageRendu';
 import { alerte } from '../ui/alerte';
@@ -326,21 +327,23 @@ export function DecorSheet({
     [objects, piece],
   );
   const nLampes = useScanStore((st) => (piece ? lampesDeLaPiece(st, piece.id) : 0));
+  const murs = useScanStore((st) => st.walls);
+  const nomDe = useCallback((o: ObjectData) => nomDansLaPile(o, objects, solDesMurs(murs), rooms), [objects, murs, rooms]);
   // « Chaise 1 », « Chaise 2 » : deux meubles du même nom se distinguent.
   const nomsDesMeubles = useMemo(() => {
     const total = new Map<string, number>();
-    for (const o of meubles) total.set(nomDuMeuble(o), (total.get(nomDuMeuble(o)) ?? 0) + 1);
+    for (const o of meubles) total.set(nomDe(o), (total.get(nomDe(o)) ?? 0) + 1);
     const vu = new Map<string, number>();
     return new Map(
       meubles.map((o) => {
-        const nom = nomDuMeuble(o);
+        const nom = nomDe(o);
         if ((total.get(nom) ?? 0) < 2) return [o.id, nom];
         const k = (vu.get(nom) ?? 0) + 1;
         vu.set(nom, k);
         return [o.id, `${nom} ${k}`];
       }),
     );
-  }, [meubles]);
+  }, [meubles, nomDe]);
 
   const st = useScanStore.getState;
   const { height: hauteurEcran, width: largeurEcran, fontScale } = useWindowDimensions();
@@ -1118,11 +1121,11 @@ export function DecorSheet({
                     contentContainerStyle={s.meubles}
                     onTouchStart={() => (repos.current = Date.now())}>
                     {meubles.map((o) => {
-                      const nom = nomsDesMeubles.get(o.id) ?? nomDuMeuble(o);
+                      const nom = nomsDesMeubles.get(o.id) ?? nomDe(o);
                       const pris = o.id === meuble.id;
                       const teinte = pastilleDe(o);
                       // Le numéro à part : coupé en fin de nom, il ne distinguait plus rien.
-                      const rang = nom === nomDuMeuble(o) ? null : nom.slice(nomDuMeuble(o).length + 1);
+                      const rang = nom === nomDe(o) ? null : nom.slice(nomDe(o).length + 1);
                       return (
                         <Presse
                           key={o.id}
@@ -1155,14 +1158,14 @@ export function DecorSheet({
                             ) : null}
                           </View>
                           <Text style={[s.meubleNom, pris && s.meubleNomPris]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                            {nomDuMeuble(o)}
+                            {nomDe(o)}
                           </Text>
                         </Presse>
                       );
                     })}
                   </ScrollView>
                   {(() => {
-                    const nom = nomsDesMeubles.get(meuble.id) ?? nomDuMeuble(meuble);
+                    const nom = nomsDesMeubles.get(meuble.id) ?? nomDe(meuble);
                     const pastille = pastilleDe(meuble);
                     const horsNuancier = pastille?.cle === PRISE_LIBRE;
                     // Un WC, une télévision : aucune couleur n'y changerait rien, on n'en propose pas.

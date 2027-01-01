@@ -123,6 +123,7 @@ import { useTableauDeReference } from '../store/tableauDeReference';
 import { VignetteAppareil } from './VignetteAppareil';
 import { estEquipe } from '../geometry/origineDesLampes';
 import { wallLabel } from '../geometry/naming';
+import { avecSonNom } from '../geometry/empiles';
 import { frCategory } from '../geometry/furniture';
 // Une icône, un module : l'import groupé de Lucide faisait entrer ses
 // quelque 1 770 icônes dans l'application, évaluées à l'ouverture du plan.
@@ -843,8 +844,8 @@ export function WallElevation({
    * parce qu'à quatre meubles le mur ne se voit plus.
    */
   const meublesDuMur = useMemo(
-    () => (face ? wallFurniture(face, objects, solDesMurs(walls)) : []),
-    [face, objects, walls],
+    () => (face ? wallFurniture(face, avecSonNom(objects, solDesMurs(walls), rooms), solDesMurs(walls)) : []),
+    [face, objects, walls, rooms],
   );
 
   /** Les plans de travail que ce mur longe : ils changent la règle. */
@@ -1855,7 +1856,7 @@ export function WallElevation({
                           fontWeight="700"
                           textAnchor="middle"
                         >
-                          {`${frCategory(m.category)} ${Math.round(
+                          {`${m.nom === 'Meuble bas' ? m.nom : frCategory(m.category)} ${Math.round(
                             m.top * 100,
                           )}`}
                         </SvgText>

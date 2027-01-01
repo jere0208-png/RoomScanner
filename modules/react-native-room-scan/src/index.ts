@@ -287,6 +287,28 @@ export interface FilDuRelief {
  * supposer ici : le relief est-il allumé, par qui, que coûte-t-il, et quelle
  * matière voit les coffres (voir `RoomScanRelief.swift`).
  */
+/**
+ * CE QU'ARKIT A FAIT APRÈS UN APPEL OU UNE PAUSE, et comment les passages se sont
+ * réunis : ce qu'aucun essai ne dit sans iPhone (natif : `FilDuRetour`, `Reperes.accord`).
+ */
+export interface ReprisesDuScan {
+  interrompu?: boolean;
+  /** Ce qu'a rendu l'iPhone : gardé, refusé, ou écarté pour ce défaut. */
+  reunion?: 'gardee' | 'refusee' | 'travers' | 'biais' | 'recouvre';
+  /** Chaque passage face au précédent : mètres de mur commun, part en travers (%), ouvertures. */
+  passages?: { coupe: boolean; commun: number; travers: number; memes: number; contraires: number }[];
+  retours?: {
+    cause: 'fond' | 'pause';
+    /** Secondes hors de l'app. */
+    absence: number;
+    /** Il s'est cherché, puis retrouvé sans repartir de zéro. */
+    retrouve: boolean;
+    /** Le plus grand pas de la caméra en un dixième de seconde (cm) : des mètres, et l'origine a bougé. */
+    saut: number;
+    suivi: { etat: 'absent' | 'demarre' | 'relocalise' | 'limite' | 'normal'; a: number }[];
+  }[];
+}
+
 export interface MesuresDuScan {
   secondes: number;
   relief: {
@@ -398,6 +420,8 @@ export interface MesuresDuScan {
   };
   /** De « Terminer » au relevé rendu (ms). */
   attente?: number;
+  /** Seulement au diagnostic que la personne envoie elle-même (voir `dernierScanAEnvoyer`). */
+  reprises?: ReprisesDuScan;
   lecture?: {
     murs: number;
     mursNonOrientes: number;

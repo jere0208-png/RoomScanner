@@ -663,6 +663,9 @@ export function couleurMajoritaire(
 /** Ce qui sort d'usine blanc, gris ou noir : sa couleur lue au scan dit surtout l'éclairage de la pièce. */
 const APPAREIL_MENAGER = /washer|dryer|refrigerator|fridge/i;
 
+/** La céramique : blanche, quoi que le scan y ait lu. */
+const SANITAIRE = /toilet|bathtub|shower/i;
+
 /**
  * LA COULEUR D'UN APPAREIL MÉNAGER LU AU SCAN. Scanné de nuit, un lave-linge
  * blanc se lit brun (#6E685C) et se dessinait brun : une boîte en carton. Ces
@@ -671,7 +674,9 @@ const APPAREIL_MENAGER = /washer|dryer|refrigerator|fridge/i;
  * `undefined` : la teinte du modèle (blanc pour le linge, inox pour le froid).
  * Tout autre meuble garde ce qui a été lu. Une couleur CHOISIE ne passe jamais ici.
  */
-export function teinteDAppareil(categorie: string | undefined, lue: string | undefined): string | undefined {
+export function teinteDAppareil(categorie: string | undefined, lue: string | undefined, modele?: string): string | undefined {
+  // Un WC, une baignoire : de la céramique blanche, brune de nuit elle aussi. Une cuve seule de même ; dans son meuble, la couleur est celle du meuble.
+  if (SANITAIRE.test(categorie ?? '') || (!modele && /sink/i.test(categorie ?? ''))) return undefined;
   if (!lue || !APPAREIL_MENAGER.test(categorie ?? '')) return lue;
   const [l, a, b] = versLab(...rgbDe(lue));
   if (Math.hypot(a, b) > 28) return lue;

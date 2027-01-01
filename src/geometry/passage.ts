@@ -27,12 +27,13 @@ import {
   pivotsDesBattants,
   roomOf,
   roomParts,
+  solDesMurs,
   type Pt,
   type RoomShape,
   type WallSeg,
   normaleVersLaPiece,
 } from './floorplan';
-import { nomDuMeuble } from './furniture';
+import { nomDansLaPile } from './empiles';
 import { aDeuxVantaux, bat } from './modelesOuvertures';
 
 /** Le battant d'une porte, en mètres dans le repère du plan. */
@@ -384,7 +385,7 @@ export function passageDuMeuble(
     return out;
   };
 
-  const nom = nomDuMeuble(objet);
+  const nom = nomDansLaPile(objet, [objet], solDesMurs(plan.walls), plan.rooms);
   const taille = `${Math.round(objet.width * 100)} × ${Math.round(objet.depth * 100)} × ${Math.round(objet.height * 100)} cm`;
   const reserve = 'Porté debout ou sur le côté, sans compter la manœuvre en biais ni les couloirs étroits.';
   const bon = chemin(tient);

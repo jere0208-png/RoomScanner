@@ -109,6 +109,7 @@ import {
   circuitsDuDifferentiel,
   coffretDuPlan,
 } from '../geometry/nfc15100';
+import { avecSonNom } from '../geometry/empiles';
 import { auPluriel, type OrganeDuTableau } from '../geometry/coffret';
 import {
   circuitMarks,
@@ -7820,7 +7821,9 @@ function dessinerUneFace(
     const w = largeurDuTexte(texte, taille);
     occupees.push({ x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: y - 2, y1: y + taille + 1 });
   };
-  for (const m of wallFurniture(face, ctx.objects ?? [], solY)) {
+  // Son nom tapé passe avant ce que le scan a vu : voir `roomUse`.
+  const piecesNommees = (ctx.rooms ?? []).map((r) => ({ ...r, name: ctx.roomNames[r.id] }));
+  for (const m of wallFurniture(face, avecSonNom(ctx.objects ?? [], solY, piecesNommees), solY)) {
     const haut = Math.min(m.top, H);
     const bas = Math.min(m.base, haut);
     const contre = m.ecart <= 0.12;

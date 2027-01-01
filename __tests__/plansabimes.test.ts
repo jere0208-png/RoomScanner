@@ -235,7 +235,7 @@ describe('un plan sain ne change pas d’un millimètre', () => {
 describe('à l’ouverture, une seule fois', () => {
   const st = () => useScanStore.getState();
   const AsyncStorage = jest.requireMock('@react-native-async-storage/async-storage');
-  const save = (p: Plan, extra: Partial<SavedScan> = {}) => copie({ id: 'a', name: 'Maison A', createdAt: 1000, updatedAt: 1000, modelPath: null, schema: 2, ...p, ...extra }) as SavedScan;
+  const save = (p: Plan, extra: Partial<SavedScan> = {}) => copie({ id: 'a', name: 'Maison A', createdAt: 1000, updatedAt: 1000, modelPath: null, schema: 3, ...p, ...extra }) as SavedScan;
   const ranger = (s: SavedScan) => {
     mockDisque.set(cle(s.id), JSON.stringify(s));
     mockDisque.set('roomscanner.index.v2', JSON.stringify([s.id]));
@@ -302,15 +302,52 @@ describe('à l’ouverture, une seule fois', () => {
     expect(st().brouillon!.walls).toEqual(attendu(abime).walls);
   });
 
-  it.each([1, undefined])('un plan de version %s se répare, et la cuisine se range au vrai sol', async (schema) => {
-    const abime = save(tomber(releve(), 2.6), { schema });
-    const sain = save({ ...attendu(abime) }, { schema });
-    ranger(abime);
-    await ouvrir();
-    const a = st().saves[0];
-    ranger(sain);
-    await ouvrir();
-    expect(a).toEqual(st().saves[0]);
+  /*
+    CHAQUE RÉPARATION A SA BORNE — la même cuisine, la même salle d'eau, le même
+    éclat de mur, partis de chaque version : seules les étapes qui manquent se
+    jouent. Et le sol d'abord : rangés avant lui, les meubles ne se découperaient
+    pas, leurs hauteurs se comptant depuis le pied des murs.
+  */
+  const logement = (murs: 'sains' | 'tombés'): Plan => {
+    const d = -1.04;
+    const mur = (k: number, ax: number, az: number, bx: number, bz: number) => ({ id: uuid(k), type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.6, yCenter: murs === 'sains' ? d + 1.3 : 1.3 }) as WallSeg;
+    const boite = (k: number, roomId: string, category: string, x: number, width: number, bas: number, height: number, depth = 0.6) =>
+      ({ id: uuid(k), roomId, category, width, height, depth, transform: [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x, d + bas + height / 2, 0.3, 1] }) as ObjectData;
+    return {
+      // Le dernier, un « mur » de 0 cm : la version 1 l'ôte.
+      walls: [mur(1, 0, 0, 10, 0), mur(2, 10, 0, 10, 3), mur(3, 10, 3, 0, 3), mur(4, 0, 3, 0, 0), mur(5, 10, 0, 10, 0)],
+      openings: [{ id: uuid(6), type: 'door', a: { x: 4, z: 3 }, b: { x: 4.83, z: 3 }, height: 2.04, yCenter: d + 1.02 } as WallSeg],
+      objects: [
+        boite(11, 'cuisine', 'storage', 1, 2, 0, 0.9), boite(12, 'cuisine', 'sink', 1.5, 0.45, 0.68, 0.24, 0.42), boite(13, 'cuisine', 'refrigerator', 3, 0.6, 0, 1.9),
+        boite(21, 'bains', 'storage', 6, 0.8, 0, 0.84, 0.47), boite(22, 'bains', 'sink', 6, 0.5, 0.7, 0.19, 0.4), boite(23, 'bains', 'toilet', 7.4, 0.37, 0, 0.78, 0.67),
+      ],
+      rooms: [{ id: 'cuisine', name: 'Cuisine', floor: null, wallIds: [] }, { id: 'bains', name: 'Salle de bains', floor: null, wallIds: [] }],
+    };
+  };
+  it.each<[number | undefined, { eclat: boolean; cuisine: boolean; vasque: boolean; sol: boolean }]>([
+    [undefined, { eclat: true, cuisine: true, vasque: true, sol: true }],
+    [0, { eclat: true, cuisine: true, vasque: true, sol: true }],
+    [1, { eclat: false, cuisine: true, vasque: true, sol: true }],
+    [2, { eclat: false, cuisine: false, vasque: true, sol: true }],
+    [3, { eclat: false, cuisine: false, vasque: false, sol: true }],
+    [4, { eclat: false, cuisine: false, vasque: false, sol: false }],
+  ])('parti de la version %s', async (schema, joue) => {
+    const lu = async (murs: 'sains' | 'tombés') => {
+      ranger(save(logement(murs), { schema }));
+      await ouvrir();
+      return st().saves[0];
+    };
+    const a = await lu('tombés');
+    const modeles = a.objects.map((o) => o.modele);
+    expect({
+      eclat: a.walls.length === 4,
+      cuisine: modeles.includes('evier'),
+      vasque: modeles.includes('meubleVasque'),
+      sol: a.walls.every((w) => Math.abs(pied(w) + 1.04) < 1e-6),
+    }).toEqual(joue);
+    expect(a.schema).toBe(4);
+    // Les meubles se rangent comme dans le plan qui n'a jamais été abîmé.
+    expect(auMicron(a.objects)).toEqual(auMicron((await lu('sains')).objects));
   });
 
   it('disque plein : le plan d’origine y reste au caractère près, et se répare au lancement suivant', async () => {
