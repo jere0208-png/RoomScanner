@@ -1,0 +1,21 @@
+# Branche d'essai, jamais fusionnée : types, eslint et la suite entière.
+name: Essai épreuves
+on:
+  push:
+    branches: ["essai/baie-epreuves"]
+permissions:
+  contents: read
+jobs:
+  controles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx eslint src App.tsx __tests__
+      - run: npx jest 2>&1 | tail -n 120; exit ${PIPESTATUS[0]}
+        shell: bash
