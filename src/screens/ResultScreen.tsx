@@ -488,7 +488,8 @@ function PiluleDeVerre({
         accessibilityLargeContentTitle={mot}
         onPress={onPress}>
         <Svg width={18} height={18} viewBox="0 0 24 24">
-          <Trace d={icone} fill={c.blue} fillRule="evenodd" />
+          {/* `bleuTexte` : en sombre, le bleu des boutons pâlit sur le gris d'une capsule (2,3). */}
+          <Trace d={icone} fill={c.bleuTexte} fillRule="evenodd" />
         </Svg>
         <Text style={styles.piluleTexte} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
           {mot}
@@ -6307,7 +6308,7 @@ export function ResultScreen() {
                 setExporting(true);
               }}>
               <Svg width={20} height={20} viewBox="0 0 24 24">
-                <Trace d={SOLAIRES.partage} fill={teinte.blue} fillRule="evenodd" />
+                <Trace d={SOLAIRES.partage} fill={teinte.bleuTexte} fillRule="evenodd" />
               </Svg>
             </Presse>
           )}

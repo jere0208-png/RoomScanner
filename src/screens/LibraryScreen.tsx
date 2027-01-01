@@ -1753,7 +1753,7 @@ export function LibraryScreen() {
             accessibilityLabel="Nouveau dossier"
             onPress={() => addFolder()}>
             {/* Un « + » seul promettait un nouveau plan : c'est un dossier, et il se voit. */}
-            <IconeAccueil quoi="nouveauDossier" couleur={palette.blue} taille={24} />
+            <IconeAccueil quoi="nouveauDossier" couleur={palette.bleuTexte} taille={24} />
           </Presse>
         )}
       </View>
