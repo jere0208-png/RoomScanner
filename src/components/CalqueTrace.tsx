@@ -16,12 +16,14 @@
  * doigt, et rendre tout le plan à chaque image ferait ramer l'écran (voir
  * « maj-plan2d »). Seul ce calque se redessine.
  */
-import React, { memo, useEffect, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { GestureResponderEvent } from 'react-native';
 import { Circle, ClipPath, Defs, G, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { epaisseurDe, pointOnSeg, type Pt, type WallSeg } from '../geometry/floorplan';
-import { boutTenu, lireLeGeste, MUR_TIRE_MIN_PX, PORTEE_AIMANT_PX, suitLeMur, viser, type DepartDuMur, type LectureDuGeste, type Repere, type Visee } from '../geometry/traceMurs';
+import { aireSignee, boutTenu, lireLeGeste, longueurAuNu, MUR_TIRE_MIN_PX, PORTEE_AIMANT_PX, suitLeMur, viser, type DepartDuMur, type LectureDuGeste, type Repere, type Visee } from '../geometry/traceMurs';
+import { plaqueDeCote } from '../geometry/cotes';
 import { useAstuce } from '../ui/astuce';
+import { CORPS_DES_COTES, lectureDuTrait } from '../ui/feuilleDuPlan';
 import { GLISSEMENT_MIN, placeDuDoigt, type PlaceDuDoigt } from '../ui/geste';
 
 type Px = { x: number; y: number };
@@ -60,6 +62,10 @@ const LOUPE_LOIN = 108;
 const LOUPE_MOTS = 30;
 /** Demi-largeur de la mention la plus longue (« 3,30 m · passage 0,90 m »). */
 const DEMI_MENTION = 96;
+/** Du trait au milieu du chiffre d'un mur posé (points) : il ne touche ni le trait, ni un mur du plan. */
+const ECART_COTE = 11;
+/** Ce que la pulpe du doigt cache autour d'elle (points). */
+const SOUS_LE_DOIGT = 24;
 /** Un doigt qui reste posé demande à voir : la loupe paraît (ms). */
 const TENU_MS = 220;
 
@@ -103,6 +109,51 @@ export function placeDeLaLoupe(doigt: Px, origine: Px | null, zone: { gauche: nu
   return places.find((p) => libre(p) && montreLeBut(p)) ?? places.find(libre) ?? places[0];
 }
 
+interface CoteDuTrace {
+  x: number;
+  y: number;
+  angle: number;
+  texte: string;
+  /** Trois points de son mot : ses deux bouts et son milieu. */
+  mot: Px[];
+}
+
+/**
+ * CHAQUE MUR POSÉ GARDE SA LONGUEUR — choix n° 22 : elle ne se lisait qu'à la
+ * loupe, et le mur suivant commencé, on ne savait plus ce que faisait le
+ * précédent. Écrite dehors, où la pièce qu'on trace n'a rien ; dedans si un mur
+ * y passe déjà : sans plaque, elle ne se lirait pas dessus. Ni l'un ni l'autre,
+ * ou un mur plus court que son mot : elle se tait.
+ */
+function cotesDuTrace(coins: Pt[], walls: WallSeg[], mapping: CalqueTraceProps['mapping'], corps: number): CoteDuTrace[] {
+  const px = coins.map((p) => mapping.toPx(p));
+  // À l'écran, le tour laisse son dehors d'un seul côté de tous ses murs.
+  const tour = aireSignee(px.map((p) => ({ x: p.x, z: p.y })));
+  const traits = [
+    ...px.slice(1).map((b, i) => ({ a: px[i], b, demi: 2 })),
+    ...walls.map((w) => ({ a: mapping.toPx(w.a), b: mapping.toPx(w.b), demi: (epaisseurDe(w) * mapping.scale) / 2 })),
+  ];
+  const enPt = (p: Px): Pt => ({ x: p.x, z: p.y });
+  return px.slice(1).flatMap((b, i) => {
+    const a = px[i];
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    const texte = enMetres(longueurAuNu(coins[i], coins[i + 1], walls));
+    const { w, h } = plaqueDeCote(texte, corps);
+    if (L < w + 8) return [];
+    const u = { x: (b.x - a.x) / L, y: (b.y - a.y) / L };
+    const { angle, n } = lectureDuTrait(a, b);
+    // Un mur seul n'a pas de dehors : au-dessus, comme un refend.
+    const s = Math.abs(tour) < 1 ? 1 : (u.y * n.x - u.x * n.y) * tour > 0 ? 1 : -1;
+    for (const cote of [s, -s]) {
+      const x = (a.x + b.x) / 2 + n.x * cote * ECART_COTE;
+      const y = (a.y + b.y) / 2 + n.y * cote * ECART_COTE;
+      const mot = [-1, 0, 1].map((k) => ({ x: x + (u.x * k * w) / 2, y: y + (u.y * k * w) / 2 }));
+      if (mot.every((p) => traits.every((t) => pointOnSeg(enPt(p), enPt(t.a), enPt(t.b)).dist > t.demi + h / 2))) return [{ x, y, angle, texte, mot }];
+    }
+    return [];
+  });
+}
+
 export interface CalqueTraceProps {
   largeur: number;
   hauteur: number;
@@ -126,7 +177,9 @@ export interface CalqueTraceProps {
   marges?: { haut: number; bas: number };
   /** Un second doigt est posé : le geste est au plan, rien ne se pose. */
   plusieursDoigts?: () => boolean;
-  couleurs: { trait: string; accroche: string; texte: string; fond: string; mur?: string };
+  couleurs: { trait: string; accroche: string; texte: string; fond: string; mur?: string; cote?: string };
+  /** Le corps des cotes du plan, au zoom du moment. */
+  corpsDesCotes?: number;
 }
 
 export const CalqueTrace = memo(function CalqueTrace({
@@ -143,6 +196,7 @@ export const CalqueTrace = memo(function CalqueTrace({
   marges,
   plusieursDoigts,
   couleurs,
+  corpsDesCotes = CORPS_DES_COTES.mur,
 }: CalqueTraceProps) {
   const [vu, setVu] = useState<{ doigt: Px; montre: boolean; lu: LectureDuGeste } | null>(null);
   /** Où le doigt s'est posé, et où il est : relus DANS LE CADRE à chaque fois, voir `lire`. */
@@ -257,6 +311,18 @@ export const CalqueTrace = memo(function CalqueTrace({
   const but = coins.length >= 2 && visee?.accroche !== 'premier' ? mapping.toPx(coins[0]) : null;
   const loupe = vu?.montre && vise ? placeDeLaLoupe(vu.doigt, origine ?? depuis?.coin ?? null, zone, but) : null;
 
+  const cotes = useMemo(() => cotesDuTrace(coins, walls, mapping, corpsDesCotes), [coins, walls, mapping, corpsDesCotes]);
+  /** Sous le doigt ou la loupe (son mot compris), une longueur ne ferait que dépasser. */
+  const cachee = (c: CoteDuTrace) =>
+    !!vu &&
+    c.mot.some(
+      (p) =>
+        Math.hypot(p.x - vu.doigt.x, p.y - vu.doigt.y) < SOUS_LE_DOIGT ||
+        (!!loupe &&
+          (Math.hypot(p.x - loupe.x, p.y - loupe.y) < LOUPE_R + corpsDesCotes ||
+            (Math.abs(p.x - loupe.x) < DEMI_MENTION && p.y < loupe.y && p.y > loupe.y - LOUPE_R - LOUPE_MOTS - corpsDesCotes))),
+    );
+
   const trace = (
     <G>
       {px.length >= 2 && (
@@ -359,6 +425,24 @@ export const CalqueTrace = memo(function CalqueTrace({
         </G>
       )}
       {trace}
+      {/* Sous la capture du doigt, peinte en dernier : une longueur ne lui prend jamais un coin. */}
+      {cotes
+        .filter((c) => !cachee(c))
+        .map((c, i) => (
+          <SvgText
+            key={`cote-${i}`}
+            testID="cote-du-trace"
+            x={c.x}
+            y={c.y + corpsDesCotes * 0.36}
+            transform={`rotate(${c.angle}, ${c.x}, ${c.y})`}
+            fontSize={corpsDesCotes}
+            fontWeight="700"
+            fill={couleurs.cote ?? couleurs.texte}
+            textAnchor="middle"
+          >
+            {c.texte}
+          </SvgText>
+        ))}
       {/* Le premier coin s'offre pour refermer la pièce. */}
       {px.length >= 3 && (
         <Circle

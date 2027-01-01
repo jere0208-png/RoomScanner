@@ -1442,7 +1442,7 @@ export function ResultScreen() {
     plusTard(() => attendre(20), 0);
     return true;
   };
-  /** `releve` : la maquette arrive de trois quarts (« Décorer », la réalité augmentée). */
+  /** `releve` : la maquette arrive de trois quarts (« Décorer » de l'accueil, la réalité augmentée). */
   const basculerVue = (releveTroisQuarts = true) => {
     if (releve.current) return;
     if (passageRef.current) {
@@ -1939,6 +1939,7 @@ export function ResultScreen() {
   const [editMode, poserEditMode] = useState(() => !!useScanStore.getState().traceEnCours);
   /*
     TOUCHER UNE PORTE, UNE FENÊTRE OU UN MEUBLE L'OUVRE — accepté par le patron.
+    Le chiffre d'une cote aussi : il ouvre son mur (choix n° 20).
     L'appui entre en Édition avec l'élément choisi ; sa fiche fermée, on relit
     le plan comme avant. Cette référence dit que l'Édition ne tient qu'à lui, et
     par quel élément. Toute autre entrée en Édition (`setEditMode`) l'efface :
@@ -1947,6 +1948,9 @@ export function ResultScreen() {
   const ouvertAuToucher = useRef<string | null>(null);
   /** Où en était l'historique à cet appui : ce qui vient après est ce qu'on a retouché dans la fiche. */
   const avantLeToucher = useRef<readonly object[]>([]);
+  /** L'Édition, telle que le geste EN COURS la laisse : une fiche fermée par un nom rend la lecture avant que l'écran se redessine. */
+  const editionEnCours = useRef(editMode);
+  editionEnCours.current = editMode;
   const setEditMode = useCallback((v: React.SetStateAction<boolean>) => {
     ouvertAuToucher.current = null;
     poserEditMode(v);
@@ -4153,6 +4157,7 @@ export function ResultScreen() {
   const rendreLaLecture = useCallback(() => {
     rangerLEdition();
     setEditMode(false);
+    editionEnCours.current = false;
     const avant = avantLeToucher.current;
     if (useScanStore.getState().retouchesDepuis(avant) === 0) return;
     astuce('Plan modifié.', {
@@ -4250,25 +4255,27 @@ export function ResultScreen() {
     if (!ouvertAuToucher.current || !editMode) return;
     // La lampe d'un particulier s'ouvre au toucher, comme un meuble ; le plafond d'un électricien, non.
     const lampe = modeElec ? null : selCeiling ?? ceiling.find((x) => selRow && x.row === selRow)?.id ?? null;
-    if (selectedWallId || selectedRoomId || pier || ((selCeiling || selRow) && !lampe) || selNote || selMesure || poseArmee) {
+    // Un mur choisi modifie le plan — sauf celui qu'on a ouvert par son chiffre.
+    const mur = tousLesMurs.some((w) => w.id === ouvertAuToucher.current) ? selectedWallId : null;
+    if ((selectedWallId && !mur) || selectedRoomId || pier || ((selCeiling || selRow) && !lampe) || selNote || selMesure || poseArmee) {
       ouvertAuToucher.current = null;
       return;
     }
-    const choisi = selectedOpening?.id ?? selectedObject?.id ?? lampe;
+    const choisi = selectedOpening?.id ?? selectedObject?.id ?? mur ?? lampe;
     if (choisi) {
       ouvertAuToucher.current = choisi;
       return;
     }
     if (catalogue || meublesChoisis?.length) return;
     const st = useScanStore.getState();
-    if (![...st.openings, ...st.objects, ...(modeElec ? [] : [...st.ceiling, ...st.fixtures])].some((o) => o.id === ouvertAuToucher.current)) {
+    if (![...st.walls, ...st.openings, ...st.objects, ...(modeElec ? [] : [...st.ceiling, ...st.fixtures])].some((o) => o.id === ouvertAuToucher.current)) {
       ouvertAuToucher.current = null;
       return;
     }
     rendreLaLecture();
   }, [
     editMode, selectedOpening, selectedObject, meublesChoisis, selectedWallId, selectedRoomId, pier,
-    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rendreLaLecture, ceiling, modeElec,
+    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rendreLaLecture, ceiling, modeElec, tousLesMurs,
   ]);
   // L'astuce se pose sous la consigne, pas dessus : elle cachait sa croix.
   const sousLaConsigne = poseArmee ? H_CONSIGNE : 0;
@@ -4363,6 +4370,8 @@ export function ResultScreen() {
     ceiling.some((c) => c.roomId === roomId) || fixtures.some((f) => placement.get(f.id) === roomId);
   const promptRoomFor = (roomId: string) => {
     setSelectedRoomId(roomId);
+    // En Édition, le bandeau de la pièce dit déjà tout : le menu s'ouvrait par-dessus.
+    if (editionEnCours.current) return;
     const piece = rooms.find((r) => r.id === roomId);
     const autres = rooms.filter((r) => r.id !== roomId).length;
     setMenu({
@@ -4788,8 +4797,8 @@ export function ResultScreen() {
     kind: FixtureKind,
     wallId: string,
     height?: number,
-    /** Touché sur le plan : le trumeau visé, et le point quand il est hors du mur. */
-    vise?: { retour: { t0: number; t1: number } | null; at: Pt | null },
+    /** Touché sur le plan : où sur le mur, et le point quand il est hors du mur. */
+    vise?: { t: number; at: Pt | null },
   ) => {
     // Du côté de la pièce touchée ou choisie, s'il y en a une (revue « Nicolas »).
     const mur = walls.find((w) => w.id === wallId);
@@ -4804,7 +4813,8 @@ export function ResultScreen() {
             ? -1
             : undefined
         : undefined;
-    const retour = vise?.retour ? { wallId, ...vise.retour } : pier;
+    // L'appareil va sous le doigt : un point se vise comme un trumeau sans largeur.
+    const retour = vise ? { wallId, t0: vise.t, t1: vise.t } : pier;
     if (refuseLeGardeCorps(wallId)) return;
     const id = addFixture(kind, wallId, cibleDuRetour(wallId, retour, cote), cote);
     setPendingKind(null);
@@ -6413,6 +6423,7 @@ export function ResultScreen() {
             selectedWallId={selectedWallId}
             onDeleteWall={retirerLeMur}
             onSelectWall={(id) => {
+              if (id) ouvrirAuToucher(id);
               seuleSelection('mur');
               if (id) effacerRetour();
               setSelectedWallId(id);
@@ -6480,12 +6491,12 @@ export function ResultScreen() {
             }}
             onPoseAuMur={
               pendingKind
-                ? (id, retour, at) => {
+                ? (id, auPoint, at) => {
                     // Un appareil attendait son mur : le voici, choisi comme par un appui sur lui.
                     // Il n'est pas « choisi » pour autant : sa barre cacherait « Appareil » et « Plafond ».
                     seuleSelection();
                     effacerRetour();
-                    placeFixture(pendingKind, id, undefined, { retour, at });
+                    placeFixture(pendingKind, id, undefined, { t: auPoint, at });
                   }
                 : undefined
             }
@@ -7080,10 +7091,8 @@ export function ResultScreen() {
               setPendingCeiling(null);
               setPendingEclairage(true);
             }}
-            onDecorer={() => {
-              basculerVue();
-              setDecorant(true);
-            }}
+            // Sans passer en 3D : la feuille porte sa maquette, et le plan qu'on quitte doit être là quand elle descend.
+            onDecorer={() => setDecorant(true)}
             onAjouterMeuble={() => ajouterUnMeuble()}
           />
           </View>

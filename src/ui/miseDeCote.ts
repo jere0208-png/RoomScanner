@@ -25,7 +25,7 @@
  * naîtrait demain n'aurait qu'à l'appeler.
  */
 import { useEffect, useState } from 'react';
-import { couperLeNom, useScanStore, type SavedScan, type SuiteDuRangement } from '../store/scanStore';
+import { apresEcriture, couperLeNom, ecrirePlansMaintenant, useScanStore, type SavedScan, type SuiteDuRangement } from '../store/scanStore';
 import { choixEnAttente, laisserLeChoix } from '../store/finDuScan';
 import { useUsage } from '../store/usage';
 import { astuce } from './astuce';
@@ -127,6 +127,21 @@ export function rangerLeTravail(): void {
       },
     },
   });
+}
+
+/**
+ * RANGER, ET ATTENDRE QUE CE SOIT SUR LE DISQUE — pour un départ que personne
+ * n'a touché à l'écran (Siri, Spotlight). Rend faux si le stockage n'en a pas
+ * voulu : on reste alors sur le plan, et le message de l'écriture dit quoi
+ * faire. Un nouveau relevé efface le filet : parti quand même, il emportait
+ * la seule copie.
+ */
+export async function rangerSurLeDisque(): Promise<boolean> {
+  const avant = useScanStore.getState().saves;
+  rangerLeTravail();
+  if (useScanStore.getState().saves === avant) return true;
+  ecrirePlansMaintenant();
+  return apresEcriture();
 }
 
 /** La même chose, sans rien dire. Rend ce que `mettreDeCote` a fait. */
