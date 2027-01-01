@@ -1,7 +1,7 @@
 # ESSAI SEULEMENT, jamais fusionné : les idées d'éclairage, en images et en épreuves.
 name: Essai lampes visibles
-on: { push: { branches: [essai/lampes-visibles] } }
-concurrency: { group: essai-lampes-visibles, cancel-in-progress: true }
+on: { push: { branches: [essai/lampes-visibles, essai/allumage-visite] } }
+concurrency: { group: "essai-${{ github.ref }}", cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   epreuves:
