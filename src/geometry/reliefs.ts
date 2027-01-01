@@ -285,7 +285,7 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
       );
       if (a.noms?.length) out.push(`Noms dits : ${a.noms.join(', ')}`);
       if (a.suites?.length) {
-        const quoi = { dessus: 'dessus de baie', angle: 'angle', plafond: 'plafond' };
+        const quoi = { dessus: 'dessus de baie', angle: 'angle', trou: 'mur manquant', plafond: 'plafond' };
         const fin = { lu: 'lu', bloque: 'plus de progrès', dehors: 'hors de l’image', long: 'trop long', coupe: 'scan arrêté' };
         out.push(
           `Endroits : ${a.suites.map((s) => `${quoi[s.quoi]} à ${s.a} s, ${ms(s.duree)} s, ${s.lu} % (${fin[s.fin]})`).join(' · ')}`,

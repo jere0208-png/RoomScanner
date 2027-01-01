@@ -100,6 +100,10 @@ final class PhotographeDesMurs {
   private var filees = 0
   /// La durée de pose de chaque essai (ms) : la nuit ou la main ? Le filé seul ne le disait pas.
   private var poses: [Double] = []
+  /// Le mur qu'on guette, et la caméra du regard d'avant (voir `GuetDuCalme`).
+  private var guet: (mur: CapturedRoom.Surface, cote: Int, calme: GuetDuCalme, avant: (camera: ARCamera, heure: TimeInterval)?)?
+  /// Prises à l'instant calme, et non en fin d'attente.
+  private var calmes = 0
 
   func attach(to session: ARSession, repere: Int) {
     queue.async {
@@ -123,6 +127,7 @@ final class PhotographeDesMurs {
       self.timer?.cancel()
       self.timer = nil
       self.session = nil
+      self.guet = nil
     }
   }
 
@@ -133,6 +138,8 @@ final class PhotographeDesMurs {
       self.prises = 0
       self.filees = 0
       self.poses = []
+      self.calmes = 0
+      self.guet = nil
       self.tenuePire = 0
       self.travailPire = 0
       self.room = nil
@@ -147,6 +154,7 @@ final class PhotographeDesMurs {
   // MARK: - Regarder
 
   private func tick() {
+    guard guet == nil else { return }
     battement &+= 1
     switch ProcessInfo.processInfo.thermalState {
     case .critical:
@@ -168,15 +176,56 @@ final class PhotographeDesMurs {
       return
     }
     dernierePose = (oeil, visee)
-    var choix: (mur: CapturedRoom.Surface, gain: Float)?
+    var choix: (mur: CapturedRoom.Surface, cote: Int, gain: Float)?
     for mur in room.walls {
       guard let note = noter(mur, parmi: room.walls, camera: cam, oeil: oeil, visee: visee, taille: cam.imageResolution)
       else { continue }
       let gain = note.0 - dejaNote(mur)
       guard gain > Self.GAIN_MIN else { continue }
-      if choix == nil || gain > choix!.gain { choix = (mur, gain) }
+      if choix == nil || gain > choix!.gain { choix = (mur, note.1, gain) }
     }
-    guard let mur = choix?.mur, let vue = prendre(mur, parmi: room.walls, dans: session) else { return }
+    guard let c = choix else { return }
+    // L'iPhone chauffe : un seul regard, comme avant.
+    if ProcessInfo.processInfo.thermalState == .serious {
+      photographier(c.mur)
+    } else {
+      guet = (c.mur, c.cote, GuetDuCalme(), nil)
+      guetter()
+    }
+  }
+
+  /// D'un regard à l'autre, la file est rendue : « Terminer » n'attend jamais un guet.
+  private func guetter() {
+    guard var g = guet, let session = session, let a = camera(session), case .normal = a.camera.trackingState else {
+      guet = nil
+      return
+    }
+    var file: Double?
+    if let b = g.avant {
+      let taille = a.camera.imageResolution
+      let avant = coins(g.mur, cote: g.cote, camera: b.camera, taille: taille)
+      if let vu = VueDuMur.vu(avant, largeur: Double(taille.width), hauteur: Double(taille.height)) {
+        file = VueDuMur.file(avant, coins(g.mur, cote: g.cote, camera: a.camera, taille: taille),
+                             ecart: a.heure - b.heure, pose: a.camera.exposureDuration, vu: vu)
+      }
+    }
+    if g.calme.prendre(file) {
+      guet = nil
+      if let f = file, f <= VueDuMur.FILE_NET { calmes += 1 }
+      photographier(g.mur)
+      return
+    }
+    g.avant = a
+    guet = g
+    queue.asyncAfter(deadline: .now() + GuetDuCalme.PAS) { [weak self] in self?.guetter() }
+  }
+
+  private func camera(_ session: ARSession) -> (camera: ARCamera, heure: TimeInterval)? {
+    autoreleasepool { session.currentFrame.map { ($0.camera, $0.timestamp) } }
+  }
+
+  private func photographier(_ mur: CapturedRoom.Surface) {
+    guard let session = session, let room = room, let vue = prendre(mur, parmi: room.walls, dans: session) else { return }
     let vu = VueDuMur.vu(vue.dansLImage, largeur: Double(vue.taille.width), hauteur: Double(vue.taille.height))
     let file = filer(mur, vue, vu: vu, dans: session)
     if poses.count < 600 { poses.append(vue.pose * 1000) }
@@ -216,14 +265,11 @@ final class PhotographeDesMurs {
    */
   private func filer(_ mur: CapturedRoom.Surface, _ vue: Vue, vu: PartDuMur?, dans session: ARSession) -> Double? {
     guard let vu = vu else { return nil }
-    func suivante() -> (camera: ARCamera, heure: TimeInterval)? {
-      autoreleasepool { session.currentFrame.map { ($0.camera, $0.timestamp) } }
-    }
-    var apres = suivante()
+    var apres = camera(session)
     if (apres?.heure ?? 0) - vue.heure < 0.02 {
       // Deux images de caméra : la file est à nous seuls, personne n'attend.
       Thread.sleep(forTimeInterval: 0.035)
-      apres = suivante()
+      apres = camera(session)
     }
     guard let a = apres else { return nil }
     return VueDuMur.file(
@@ -393,7 +439,7 @@ final class PhotographeDesMurs {
   func mesures() -> [String: Any] {
     queue.sync {
       [
-        "prises": prises, "filees": filees,
+        "prises": prises, "filees": filees, "calmes": calmes,
         "pose": poses.isEmpty ? 0 : (poses.sorted()[poses.count / 2] * 10).rounded() / 10,
         "tenuePire": Int((tenuePire * 1000).rounded()), "travailPire": Int((travailPire * 1000).rounded()),
         // De quoi régler les seuils : ni mur, ni place, ni image.
