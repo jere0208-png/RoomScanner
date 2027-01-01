@@ -1,0 +1,312 @@
+1798794932.8010 assemblage
+1798794932.8053 memoire 60
+1798794935.8040 releve
+1798794935.8510 lampes 5
+1798794935.8726 memoire 61
+1798794935.9803 memoire 63
+1798794935.9930 etat voile=pose
+1798794935.9950 etat vue=2d
+1798794935.9950 etat enFin=true
+1798794935.9950 etat explorant=false
+1798794935.9950 etat passage=null
+1798794935.9950 etat maquette=false
+1798794935.9950 etat choix=rien
+1798794935.9950 etat fiche=false
+1798794936.0090 js 205
+1798794936.0754 memoire 67
+1798794936.1370 memoire 70
+1798794936.1410 js 132
+1798794936.1420 vu voile=pose
+1798794936.1420 vu vue=2d
+1798794936.1420 vu enFin=true
+1798794936.1420 vu explorant=false
+1798794936.1420 vu passage=null
+1798794936.1420 vu maquette=false
+1798794936.1420 vu choix=rien
+1798794936.1420 vu fiche=false
+1798794936.1883 memoire 71
+1798794936.2416 memoire 72
+1798794936.2917 memoire 73
+1798794936.3091 cibles
+1798794936.3094 cible 201 93 Votre plan est prêt
+1798794936.3096 cible 201 122 5 pièces · 48,00 m²
+1798794936.3098 cible 214 345 Autour du meuble Canapé
+1798794936.3099 cible 121 372 Autour du meuble Table
+1798794936.3100 cible 298 365 Autour du meuble Lit double
+1798794936.3100 cible 321 472 Autour du meuble WC
+1798794936.3101 cible 110 292 Porte-fenêtre
+1798794936.3101 cible 281 292 Porte-fenêtre
+1798794936.3102 cible 201 483 Porte
+1798794936.3102 cible 227 382 Porte
+1798794936.3102 cible 227 455 Porte
+1798794936.3102 cible 147 452 Porte
+1798794936.3103 cible 67 459 Porte-fenêtre
+1798794936.3103 cible 165 382 Point lumineux DCL
+1798794936.3104 cible 285 352 Point lumineux DCL
+1798794936.3104 cible 275 448 Point lumineux DCL
+1798794936.3104 cible 111 462 Point lumineux DCL
+1798794936.3105 cible 194 462 Point lumineux DCL
+1798794936.3105 cible 139 334 Salon, 21,01 mètres carrés
+1798794936.3107 cible 285 312 Chambre, 10,80 mètres carrés
+1798794936.3107 cible 275 472 Salle d’eau, 7,19 mètres carrés
+1798794936.3108 cible 111 482 Pièce 4, 4,68 mètres carrés
+1798794936.3109 cible 187 444 Entrée, 4,32 mètres carrés
+1798794936.3109 cible 57 650 2D
+1798794936.3110 cible 57 650 2D
+1798794936.3110 cible 101 650 3D
+1798794936.3110 cible 101 650 3D
+1798794936.3110 cible 201 736 Continuer avec ce plan
+1798794936.3111 cible 201 736 Continuer avec ce plan
+1798794936.3111 cible 201 802 Refaire le scan
+1798794936.3111 cible 201 802 Refaire le scan
+1798794936.3112 cibles finies
+1798794936.3165 principal 185
+1798794936.3450 memoire 102
+1798794936.6142 cibles
+1798794936.6150 cible 201 90 Votre plan est prêt
+1798794936.6151 cible 201 119 5 pièces · 48,00 m²
+1798794936.6156 cible 214 344 Autour du meuble Canapé
+1798794936.6157 cible 120 371 Autour du meuble Table
+1798794936.6158 cible 299 364 Autour du meuble Lit double
+1798794936.6159 cible 322 472 Autour du meuble WC
+1798794936.6161 cible 110 290 Porte-fenêtre
+1798794936.6162 cible 282 290 Porte-fenêtre
+1798794936.6164 cible 201 484 Porte
+1798794936.6164 cible 227 381 Porte
+1798794936.6165 cible 227 455 Porte
+1798794936.6165 cible 146 452 Porte
+1798794936.6165 cible 66 459 Porte-fenêtre
+1798794936.6165 cible 165 381 Point lumineux DCL
+1798794936.6166 cible 285 351 Point lumineux DCL
+1798794936.6166 cible 275 448 Point lumineux DCL
+1798794936.6167 cible 110 462 Point lumineux DCL
+1798794936.6167 cible 194 462 Point lumineux DCL
+1798794936.6168 cible 139 333 Salon, 21,01 mètres carrés
+1798794936.6169 cible 285 311 Chambre, 10,80 mètres carrés
+1798794936.6169 cible 275 473 Salle d’eau, 7,19 mètres carrés
+1798794936.6170 cible 110 483 Pièce 4, 4,68 mètres carrés
+1798794936.6170 cible 187 444 Entrée, 4,32 mètres carrés
+1798794936.6171 cible 56 652 2D
+1798794936.6172 cible 56 652 2D
+1798794936.6172 cible 100 652 3D
+1798794936.6172 cible 100 652 3D
+1798794936.6172 cible 201 739 Continuer avec ce plan
+1798794936.6173 cible 201 739 Continuer avec ce plan
+1798794936.6173 cible 201 805 Refaire le scan
+1798794936.6173 cible 201 805 Refaire le scan
+1798794936.6173 cibles finies
+1798794936.7140 calcul buildScene 15
+1798794936.7341 memoire 104
+1798794936.7810 calcul maillageDeLaMaquette 65
+1798794936.8360 calcul maillageDesMeubles 46
+1798794936.8399 memoire 107
+1798794936.8420 js 156
+1798794936.8430 etat maquette=true
+1798794936.8810 vu maquette=true
+1798794936.8968 memoire 112
+1798794937.0092 memoire 114
+1798794937.0139 en fenetre
+1798794937.0142 principal 150
+1798794937.0164 cibles
+1798794937.0167 cible 201 90 Votre plan est prêt
+1798794937.0168 cible 201 119 5 pièces · 48,00 m²
+1798794937.0170 cible 214 344 Autour du meuble Canapé
+1798794937.0171 cible 120 371 Autour du meuble Table
+1798794937.0171 cible 299 364 Autour du meuble Lit double
+1798794937.0172 cible 322 472 Autour du meuble WC
+1798794937.0173 cible 110 290 Porte-fenêtre
+1798794937.0173 cible 282 290 Porte-fenêtre
+1798794937.0174 cible 201 484 Porte
+1798794937.0174 cible 227 381 Porte
+1798794937.0174 cible 227 455 Porte
+1798794937.0175 cible 146 452 Porte
+1798794937.0175 cible 66 459 Porte-fenêtre
+1798794937.0175 cible 165 381 Point lumineux DCL
+1798794937.0177 cible 285 351 Point lumineux DCL
+1798794937.0178 cible 275 448 Point lumineux DCL
+1798794937.0178 cible 110 462 Point lumineux DCL
+1798794937.0179 cible 194 462 Point lumineux DCL
+1798794937.0180 cible 139 333 Salon, 21,01 mètres carrés
+1798794937.0181 cible 285 311 Chambre, 10,80 mètres carrés
+1798794937.0181 cible 275 473 Salle d’eau, 7,19 mètres carrés
+1798794937.0182 cible 110 483 Pièce 4, 4,68 mètres carrés
+1798794937.0183 cible 187 444 Entrée, 4,32 mètres carrés
+1798794937.0184 cible 56 652 2D
+1798794937.0185 cible 56 652 2D
+1798794937.0185 cible 100 652 3D
+1798794937.0185 cible 100 652 3D
+1798794937.0185 cible 201 739 Continuer avec ce plan
+1798794937.0186 cible 201 739 Continuer avec ce plan
+1798794937.0186 cible 201 805 Refaire le scan
+1798794937.0186 cible 201 805 Refaire le scan
+1798794937.0186 cibles finies
+1798794937.0186 commandee maquette-mycs2878-hesca7
+1798794937.0623 memoire 131
+1798794937.1200 memoire 142
+1798794937.1382 accrochee maquette-mycs2878-hesca7
+1798794937.1471 depart maquette-mycs2878-hesca7
+1798794937.1726 memoire 145
+1798794937.1970 doigt pose 201 739
+1798794937.2504 memoire 151
+1798794937.2637 doigt leve 201 739
+1798794937.3170 etat enFin=false
+1798794937.3318 memoire 155
+1798794937.4174 memoire 156
+1798794937.4460 js 129
+1798794937.4630 vu enFin=false
+1798794937.4867 principal 56
+1798794937.5058 memoire 164
+1798794937.5948 memoire 166
+1798794937.6415 cibles
+1798794937.6423 cible 216 368 Autour du meuble Canapé
+1798794937.6425 cible 110 398 Autour du meuble Table
+1798794937.6426 cible 310 391 Autour du meuble Lit double
+1798794937.6427 cible 337 511 Autour du meuble WC
+1798794937.6428 cible 310 391 Meuble Lit double
+1798794937.6429 cible 216 368 Meuble Canapé
+1798794937.6430 cible 110 398 Meuble Table
+1798794937.6431 cible 337 511 Meuble WC
+1798794937.6433 cible 99 308 Porte-fenêtre
+1798794937.6434 cible 291 308 Porte-fenêtre
+1798794937.6435 cible 201 523 Porte
+1798794937.6436 cible 229 409 Porte
+1798794937.6437 cible 229 492 Porte
+1798794937.6438 cible 139 489 Porte
+1798794937.6439 cible 50 496 Porte-fenêtre
+1798794937.6441 cible 161 410 Point lumineux DCL
+1798794937.6442 cible 295 376 Point lumineux DCL
+1798794937.6443 cible 284 484 Point lumineux DCL
+1798794937.6444 cible 99 500 Point lumineux DCL
+1798794937.6445 cible 194 500 Point lumineux DCL
+1798794937.6447 cible 131 356 Salon, 21,01 mètres carrés
+1798794937.6449 cible 295 331 Chambre, 10,80 mètres carrés
+1798794937.6451 cible 287 510 Salle d’eau, 7,19 mètres carrés
+1798794937.6452 cible 99 523 Pièce 4, 4,68 mètres carrés
+1798794937.6454 cible 185 479 Entrée, 4,32 mètres carrés
+1798794937.6455 cible 54 814 Afficher
+1798794937.6457 cible 54 826 Afficher
+1798794937.6458 cible 125 814 Mesurer
+1798794937.6459 cible 125 826 Mesurer
+1798794937.6459 cible 197 814 Meubler
+1798794937.6460 cible 197 826 Meubler
+1798794937.6461 cible 268 814 Décorer
+1798794937.6462 cible 268 826 Décorer
+1798794937.6463 cible 38 752 2D
+1798794937.6464 cible 38 752 2D
+1798794937.6465 cible 82 752 3D
+1798794937.6465 cible 82 752 3D
+1798794937.6466 cible 339 752 Visiter
+1798794937.6476 cible 352 752 Visiter
+1798794937.6477 cible 354 814 Édition
+1798794937.6479 cible 354 826 Édition
+1798794937.6481 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 5 points électriques, Modifié aujourd'hui à 09h15
+1798794937.6482 cible 125 80 T3 du 1er janv.
+1798794937.6484 cible 125 99 5 pièces · 48,00 m²
+1798794937.6485 cible 278 88 Contrôle — 9 points à compléter
+1798794937.6489 cible 328 88 Exporter ou imprimer le plan
+1798794937.6491 cible 370 88 Options du plan
+1798794937.6492 cible 34 88 Retour
+1798794937.6492 cibles finies
+1798794937.6498 principal 163
+1798794937.7142 memoire 236
+1798794937.9326 cibles
+1798794937.9351 cible 216 368 Autour du meuble Canapé
+1798794937.9353 cible 110 398 Autour du meuble Table
+1798794937.9355 cible 310 391 Autour du meuble Lit double
+1798794937.9356 cible 337 512 Autour du meuble WC
+1798794937.9359 cible 310 391 Meuble Lit double
+1798794937.9360 cible 216 368 Meuble Canapé
+1798794937.9361 cible 110 398 Meuble Table
+1798794937.9361 cible 337 512 Meuble WC
+1798794937.9365 cible 99 308 Porte-fenêtre
+1798794937.9366 cible 291 308 Porte-fenêtre
+1798794937.9367 cible 201 524 Porte
+1798794937.9368 cible 229 409 Porte
+1798794937.9368 cible 229 492 Porte
+1798794937.9369 cible 139 489 Porte
+1798794937.9370 cible 50 496 Porte-fenêtre
+1798794937.9372 cible 161 410 Point lumineux DCL
+1798794937.9373 cible 295 376 Point lumineux DCL
+1798794937.9374 cible 284 484 Point lumineux DCL
+1798794937.9375 cible 99 500 Point lumineux DCL
+1798794937.9376 cible 194 500 Point lumineux DCL
+1798794937.9378 cible 131 356 Salon, 21,01 mètres carrés
+1798794937.9380 cible 295 331 Chambre, 10,80 mètres carrés
+1798794937.9382 cible 287 510 Salle d’eau, 7,19 mètres carrés
+1798794937.9384 cible 99 523 Pièce 4, 4,68 mètres carrés
+1798794937.9386 cible 185 479 Entrée, 4,32 mètres carrés
+1798794937.9387 cible 54 814 Afficher
+1798794937.9391 cible 54 826 Afficher
+1798794937.9392 cible 125 814 Mesurer
+1798794937.9393 cible 125 826 Mesurer
+1798794937.9394 cible 197 814 Meubler
+1798794937.9395 cible 197 826 Meubler
+1798794937.9396 cible 268 814 Décorer
+1798794937.9397 cible 268 826 Décorer
+1798794937.9398 cible 38 752 2D
+1798794937.9399 cible 38 752 2D
+1798794937.9399 cible 82 752 3D
+1798794937.9400 cible 82 752 3D
+1798794937.9401 cible 339 752 Visiter
+1798794937.9402 cible 352 752 Visiter
+1798794937.9403 cible 354 814 Édition
+1798794937.9405 cible 354 826 Édition
+1798794937.9406 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 5 points électriques, Modifié aujourd'hui à 09h15
+1798794937.9407 cible 125 80 T3 du 1er janv.
+1798794937.9408 cible 125 99 5 pièces · 48,00 m²
+1798794937.9409 cible 278 88 Contrôle — 9 points à compléter
+1798794937.9410 cible 328 88 Exporter ou imprimer le plan
+1798794937.9411 cible 370 88 Options du plan
+1798794937.9412 cible 34 88 Retour
+1798794937.9413 cibles finies
+1798794938.0246 doigt pose 82 752
+1798794938.0912 doigt leve 82 752
+1798794938.1150 etat vue=3d
+1798794938.1150 etat passage="attente"
+1798794938.1310 vu vue=3d
+1798794938.1320 vu passage="attente"
+1798794938.2155 principal 101
+1798794938.2220 cibles
+1798794938.2223 cible 201 437 Préparation de la vue 3D
+1798794938.2224 cible 66 814 Afficher
+1798794938.2225 cible 66 826 Afficher
+1798794938.2225 cible 161 814 Meubler
+1798794938.2226 cible 161 826 Meubler
+1798794938.2226 cible 256 814 Décorer
+1798794938.2226 cible 256 826 Décorer
+1798794938.2227 cible 38 752 2D
+1798794938.2227 cible 38 752 2D
+1798794938.2227 cible 82 752 3D
+1798794938.2227 cible 82 752 3D
+1798794938.2228 cible 354 814 Visiter
+1798794938.2228 cible 354 826 Visiter
+1798794938.2229 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 5 points électriques, Modifié aujourd'hui à 09h15
+1798794938.2229 cible 125 80 T3 du 1er janv.
+1798794938.2229 cible 125 99 5 pièces · 48,00 m²
+1798794938.2230 cible 278 88 Contrôle — 9 points à compléter
+1798794938.2230 cible 328 88 Exporter ou imprimer le plan
+1798794938.2231 cible 370 88 Options du plan
+1798794938.2232 cible 34 88 Retour
+1798794938.2233 cibles finies
+1798794938.6138 cibles
+1798794938.6141 cible 201 437 Préparation de la vue 3D
+1798794938.6142 cible 66 814 Afficher
+1798794938.6143 cible 66 826 Afficher
+1798794938.6143 cible 161 814 Meubler
+1798794938.6143 cible 161 826 Meubler
+1798794938.6143 cible 256 814 Décorer
+1798794938.6144 cible 256 826 Décorer
+1798794938.6145 cible 38 752 2D
+1798794938.6145 cible 38 752 2D
+1798794938.6145 cible 82 752 3D
+1798794938.6145 cible 82 752 3D
+1798794938.6146 cible 354 814 Visiter
+1798794938.6146 cible 354 826 Visiter
+1798794938.6146 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 5 points électriques, Modifié aujourd'hui à 09h15
+1798794938.6147 cible 125 80 T3 du 1er janv.
+1798794938.6147 cible 125 99 5 pièces · 48,00 m²
+1798794938.6147 cible 278 88 Contrôle — 9 points à compléter
+1798794938.6148 cible 328 88 Exporter ou imprimer le plan
+1798794938.6148 cible 370 88 Options du plan
+1798794938.6149 cible 34 88 Retour
+1798794938.6149 cibles finies
