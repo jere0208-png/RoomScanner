@@ -1,0 +1,28 @@
+# ESSAI SEULEMENT, jamais fusionné : la suite entière sur tour8/pages-3, sans images.
+name: Essai pages, suite
+on: { push: { branches: [essai/pages-verif] } }
+concurrency: { group: essai-pages-verif, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  types:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit
+      - run: npx eslint --quiet $(git diff --name-only --diff-filter=AM 8d3685d HEAD -- 'src/*.ts' 'src/*.tsx' '__tests__/*.ts' '__tests__/*.tsx')
+        if: always()
+  suite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx jest --shard=${{ matrix.part }}/4
