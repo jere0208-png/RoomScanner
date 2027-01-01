@@ -83,10 +83,12 @@ import {
 } from '../geometry/lacher';
 import type { Pt } from '../geometry/floorplan';
 import {
+  copieDOuverture,
   hauteurMaxDe,
   largeurMaxDe,
   largeursPossibles,
   motDeLaPlace,
+  motDuDeplacement,
   motDuLogement,
   motDuMaximum,
   ouvertureMesuree,
@@ -6824,6 +6826,7 @@ export function ResultScreen() {
               }
               setSelectedOpeningId(id);
             }}
+            onOuvertureDeplacee={direLaPlace}
             retourEfface={retourEfface}
             // Pas d'alerte rouge sur l'image qu'on partage (revue « Yasmine ») :
             // un meuble scanné peut être décalé de 10 cm.
@@ -8757,13 +8760,14 @@ export function ResultScreen() {
                 icone: SOLAIRES.dupliquer,
                 sansMot: true,
                 onPress: () => {
-                  const id = useScanStore.getState().dupliquerOuverture(selectedOpening.id);
+                  const st = useScanStore.getState();
+                  const mot = motDuDeplacement(copieDOuverture(selectedOpening, st.walls, st.openings, st.rooms));
+                  const id = st.dupliquerOuverture(selectedOpening.id);
                   if (id) {
                     setSelectedOpeningId(id);
                     haptic('succes');
-                  } else {
-                    astuce('Plus de place sur ce mur pour une seconde menuiserie.', { icone: 'ouvertures' });
                   }
+                  direLaPlace(id ?? selectedOpening.id, mot);
                 },
               },
               {

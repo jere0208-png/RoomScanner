@@ -7233,7 +7233,7 @@ function longueurDedans(a: Pt, b: Pt, pts: Pt[]): number {
  */
 export function normaleVersLaPiece(
   o: { a: Pt; b: Pt; roomId?: string },
-  parts: readonly RoomPart[],
+  parts: readonly (PieceSansNom & { labelAt?: Pt })[],
 ): Pt | null {
   const dx = o.b.x - o.a.x;
   const dz = o.b.z - o.a.z;
@@ -7256,7 +7256,8 @@ export function normaleVersLaPiece(
   if (moins?.roomId === sienne) return inverse;
   if (plus && !moins) return n;
   if (moins && !plus) return inverse;
-  const ancre = parts.find((p) => p.roomId === sienne)?.labelAt;
+  const chez = parts.find((p) => p.roomId === sienne);
+  const ancre = chez && (chez.labelAt ?? chez.centroid);
   if (ancre) return (ancre.x - m.x) * n.x + (ancre.z - m.z) * n.z < 0 ? inverse : n;
   return plus ? n : null;
 }
@@ -7813,7 +7814,7 @@ export function positionOuverture(
   */
   // Sans contour au nu qui la borne (un plan scanné ouvert), la face du mur
   // d'angle reste celle de `retraitDuCoin`.
-  const bornes = bornesAuNu(walls, mur, parts ?? roomParts(walls.filter((w) => w.type === 'wall')));
+  const bornes = bornesAuNu(walls, mur, parts ?? piecesSansNom(walls.filter((w) => w.type === 'wall')));
   const sansNu = bornes.s0 === 0 && bornes.s1 === L;
   const retraitA = sansNu ? retraitDuCoin(walls, mur, mur.a) : Math.max(0, bornes.s0);
   const retraitB = sansNu ? retraitDuCoin(walls, mur, mur.b) : Math.max(0, L - bornes.s1);

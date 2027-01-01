@@ -22,6 +22,7 @@ import type { SurfaceData } from 'react-native-room-scan';
 import { useScanStore } from '../src/store/scanStore';
 import { CATALOGUE, ficheDe, modeleDe, type CleModele } from '../src/geometry/modelesOuvertures';
 import { demiFacesDe, murPorteurDe, niveauDe, roomOf, segLength, type Pt, type WallSeg } from '../src/geometry/floorplan';
+import { copieDOuverture, motDuDeplacement } from '../src/geometry/placeDesOuvertures';
 import { wcDuPatron } from '../tools/epreuves/wcDuPatron';
 import { planDeReference } from '../tools/epreuves/plansDeReference';
 
@@ -68,11 +69,16 @@ const projete = (w: WallSeg, p: Pt) => {
   return { t: (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z, d: (p.z - w.a.z) * u.x - (p.x - w.a.x) * u.z };
 };
 const memeNiveau = (x: WallSeg, y: WallSeg) => niveauDe(x) === niveauDe(y);
-/** Au pas du centimètre, de part et d'autre de `c`, tant qu'il y a du mur et rien en travers. */
-function videAutour(w: WallSeg, c: number, sauf?: string): number {
-  const murs = st().walls.filter((x) => memeNiveau(x, w) && x.type === 'wall');
+/** Ce que les murs en laissent, une fois par plan et par mur : ils ne bougent pas quand une porte bouge. */
+const murs0 = new WeakMap<object, Map<string, { droits: [number, number][]; pris: [number, number][] }>>();
+function desMurs(w: WallSeg) {
+  const plan = st().walls;
+  if (!murs0.has(plan)) murs0.set(plan, new Map());
+  const deja = murs0.get(plan)!.get(w.id);
+  if (deja) return deja;
   const droits: [number, number][] = [];
   const pris: [number, number][] = [];
+  const murs = plan.filter((x) => memeNiveau(x, w) && x.type === 'wall');
   for (const m of murs) {
     const [a, b] = [projete(w, m.a), projete(w, m.b)];
     if (Math.abs(a.d - b.d) < 0.05 * segLength(m)) {
@@ -80,11 +86,18 @@ function videAutour(w: WallSeg, c: number, sauf?: string): number {
     } else if (Math.min(a.d, b.d) < 0.2 && Math.max(a.d, b.d) > -0.2) {
       const t = a.t + (b.t - a.t) * Math.min(1, Math.max(0, -a.d / (b.d - a.d)));
       // Sa face de chaque côté : celle d'un mur relevé d'un côté est son trait, ou toute son épaisseur.
-      const f = demiFacesDe(st().walls, m);
+      const f = demiFacesDe(plan, m);
       const versB = (projete(m, w.b).d - projete(m, w.a).d) > 0;
       pris.push(versB ? [t - f.moins, t + f.plus] : [t - f.plus, t + f.moins]);
     }
   }
+  murs0.get(plan)!.set(w.id, { droits, pris });
+  return { droits, pris };
+}
+/** Au pas du centimètre, de part et d'autre de `c`, tant qu'il y a du mur et rien en travers. */
+function videAutour(w: WallSeg, c: number, sauf?: string): number {
+  const { droits, pris: murees } = desMurs(w);
+  const pris = [...murees];
   for (const o of st().openings) {
     if (o.id === sauf || !memeNiveau(o, w)) continue;
     const [a, b] = [projete(w, o.a), projete(w, o.b)];
@@ -228,6 +241,114 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
     expect(defauts.splice(0)).toEqual([]);
   });
 
+  /*
+    DÉPLACER, COTER SA PLACE, DUPLIQUER : elle a ses mesures, elle les garde.
+    Elle va où on la mène dès qu'elle y tient entière ; sinon elle reste, et
+    l'on dit de combien il s'en faut. Jamais plus étroite sans qu'on le sache.
+  */
+  it('chaque modèle, menée sur chaque mur, cotée à une autre place, dupliquée : entière, ou l’on dit pourquoi', () => {
+    PLANS[plan]();
+    const niveau = st().niveauCourant;
+    const murs = st().walls.filter((w) => w.type === 'wall' && niveauDe(w) === niveau);
+    const depart = murs.find((w) => LIEUX.long.lequel(w)) ?? [...murs].sort((x, y) => segLength(y) - segLength(x))[0];
+    /** Le plus grand vide de ce mur, et son milieu, sans celle qu'on mène. */
+    const vides = murs.map((w) => {
+      let mieux = { t: segLength(w) / 2, fin: 0, l: 0 };
+      for (let t = 0.05; t < segLength(w); t += 0.05) {
+        const l = videAutour(w, t);
+        if (l > mieux.l + 0.02) mieux = { t, fin: t, l };
+        else if (Math.abs(l - mieux.l) < 0.02 && t - mieux.fin < 0.06) mieux.fin = t;
+      }
+      return { w, t: mieux.fin ? (mieux.t + mieux.fin) / 2 : mieux.t, l: mieux.l };
+    });
+    for (const { cle } of CATALOGUE) {
+      const ou = `${plan} / ${cle}`;
+      const id = st().addOpening(depart.id, cle)!;
+      // Sa teinte doit la suivre (et ses cotes ne font plus un seul geste avec la pose).
+      st().setTeintePorte(id, '#AA8866');
+      const o0 = baie(id);
+      // Au millième de millimètre : un calcul refait n'est pas un déplacement.
+      const ecrit = () => JSON.stringify(st().openings, (_k, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 + 0 : v));
+      const tout = ecrit();
+      const surLeMur = (w: WallSeg, o: WallSeg) => Math.max(Math.abs(projete(w, o.a).d), Math.abs(projete(w, o.b).d)) < 0.07;
+      const entiere = (quand: string, k = id) => {
+        const o = baie(k);
+        if (Math.abs(segLength(o) - segLength(o0)) > 1e-4 || Math.abs(o.height - o0.height) > 1e-6) defauts.push(`${ou}, ${quand} : ${segLength(o0).toFixed(2)} × ${o0.height} devient ${segLength(o).toFixed(2)} × ${o.height}`);
+        const w = murs.find((m) => surLeMur(m, o) && projete(m, { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }).t > -0.01 && projete(m, { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }).t < segLength(m) + 0.01);
+        if (!w) return void defauts.push(`${ou}, ${quand} : hors des murs`);
+        const c = (projete(w, o.a).t + projete(w, o.b).t) / 2;
+        if (segLength(o) > videAutour(w, c, k) + 0.03) defauts.push(`${ou}, ${quand} : déborde de son vide (${videAutour(w, c, k).toFixed(2)})`);
+        for (const c2 of ['modele', 'teintePorte', 'type'] as const) if ((o as never)[c2] !== (o0 as never)[c2]) defauts.push(`${ou}, ${quand} : ${c2} a changé`);
+        const chez = st().rooms.find((r) => r.id === roomOf(o));
+        if (chez?.wallIds?.length && !murs.some((m) => chez.wallIds!.includes(m.id) && surLeMur(m, o))) defauts.push(`${ou}, ${quand} : rangée dans une pièce que son mur ne borde pas`);
+      };
+      const annuler = (quand: string) => {
+        st().undo();
+        if (ecrit() !== tout) defauts.push(`${ou}, ${quand} : un « Annuler » ne rend pas tout`);
+      };
+      // ——— Au doigt, vers chaque mur ; puis au ras de chaque bout.
+      for (const { w, t, l } of vides) {
+        for (const cible of [t, 0.02, segLength(w) - 0.02]) {
+          const L = segLength(w);
+          const p = { x: w.a.x + ((w.b.x - w.a.x) * cible) / L, z: w.a.z + ((w.b.z - w.a.z) * cible) / L };
+          const mot = st().deplacerOuverture(id, p);
+          const quand = `menée en ${p.x.toFixed(2)} ; ${p.z.toFixed(2)}`;
+          const bouge = ecrit() !== tout;
+          tableau[`déplacée ${mot ? 'refusée' : 'tenue'}`] = (tableau[`déplacée ${mot ? 'refusée' : 'tenue'}`] ?? 0) + 1;
+          entiere(quand);
+          if (cible === t) {
+            const la = surLeMur(w, baie(id));
+            if (!la && !mot) defauts.push(`${ou}, ${quand} : elle n’y va pas, et l’on ne dit rien`);
+            if (!la && l > segLength(o0) + JEU) defauts.push(`${ou}, ${quand} : elle n’y va pas, et il y a ${l.toFixed(2)}`);
+            if (!la && mot && !/\d+ cm.*\d+ cm/.test(mot)) defauts.push(`${ou}, ${quand} : « ${mot} » ne chiffre rien`);
+          }
+          if (bouge) annuler(quand);
+        }
+      }
+      for (const v of vides) {
+        // Sur chaque mur où elle tient, refends et voisines compris.
+        if (v.w.id !== depart.id) {
+          st().deplacerOuverture(id, { x: v.w.a.x + ((v.w.b.x - v.w.a.x) * v.t) / segLength(v.w), z: v.w.a.z + ((v.w.b.z - v.w.a.z) * v.t) / segLength(v.w) });
+          if (!surLeMur(v.w, baie(id))) {
+            if (ecrit() !== tout) st().undo();
+            continue;
+          }
+        }
+        const la = ecrit();
+        // ——— « Position » : la même largeur, d'un bout à l'autre du mur, et loin dehors.
+        for (const part of [0, 0.25, 0.5, 0.75, 1, 20]) {
+          const depuis = Math.round(part * segLength(v.w) * 100) / 100;
+          const { sol } = murPorteurDe(baie(id), murs);
+          st().coterOuverture(id, { largeur: segLength(o0), hauteur: o0.height, allege: baie(id).yCenter - o0.height / 2 - sol, depuis });
+          const l = segLength(baie(id));
+          if (Math.abs(l - segLength(o0)) > 0.006) defauts.push(`${ou}, cotée à ${depuis.toFixed(2)} : de ${segLength(o0).toFixed(2)} à ${l.toFixed(2)}`);
+          if (l > videAutour(v.w, (projete(v.w, baie(id).a).t + projete(v.w, baie(id).b).t) / 2, id) + 0.03) defauts.push(`${ou}, cotée à ${depuis.toFixed(2)} : déborde`);
+          if (ecrit() !== la) st().undo();
+          if (ecrit() !== la) defauts.push(`${ou}, cotée à ${depuis.toFixed(2)} : un « Annuler » ne rend pas tout`);
+        }
+        // ——— « Dupliquer », jusqu'à remplir le mur : toutes pareilles, jamais l'une sur l'autre.
+        let combien = 0;
+        for (let k = st().dupliquerOuverture(id); k && combien < 12; k = st().dupliquerOuverture(id)) {
+          combien++;
+          entiere(`copie ${combien}`, k);
+          if (k === id || st().openings.filter((x) => x.id === k).length !== 1) defauts.push(`${ou} : copie sans nom à elle`);
+        }
+        // Refusée à tort ? Un autre vide, sur ce morceau, l'aurait prise.
+        let libre = 0;
+        for (let t = 0.05; t < segLength(v.w); t += 0.05) libre = Math.max(libre, videAutour(v.w, t));
+        if (combien < 12 && libre > segLength(o0) + JEU) defauts.push(`${ou} : plus de copie, et il y a encore ${libre.toFixed(2)}`);
+        const faute = copieDOuverture(baie(id), st().walls, st().openings, st().rooms);
+        if (combien < 12 && (faute.ok || !/\d+ cm.*\d+ cm/.test(motDuDeplacement(faute) ?? ''))) defauts.push(`${ou} : plus de place, et l’on ne dit pas combien`);
+        tableau['copies'] = (tableau['copies'] ?? 0) + combien;
+        for (let k = 0; k < combien; k++) st().undo();
+        if (ecrit() !== la) defauts.push(`${ou} : « Annuler » ne retire pas les copies`);
+        if (la !== tout) st().undo();
+      }
+      st().removeOpening(id);
+    }
+    expect(defauts.splice(0)).toEqual([]);
+  });
+
   it('fermé puis rouvert, chaque porte et chaque fenêtre a gardé ses cotes', () => {
     for (const modeles of [['porte', 'galandage', 'un'], ['coulissante', 'vitree', 'hublot'], ['double', 'deux', 'passage']] as CleModele[][]) {
       PLANS[plan]();
@@ -246,6 +367,54 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
       expect(lire()).toEqual(avant);
       st().deleteSave(garde);
     }
+  });
+});
+
+describe('menée sur un autre mur', () => {
+  const mur = (a: Pt, b: Pt) => st().walls.find((w) => [[w.a, w.b], [w.b, w.a]].some(([p, q]) => Math.hypot(p.x - a.x, p.z - a.z) < 0.05 && Math.hypot(q.x - b.x, q.z - b.z) < 0.05))!;
+  const poser = () => {
+    vider();
+    st().commencerAuClavier();
+    st().arreterPiece(st().addRoomLibre(4, 3, 'Séjour')!);
+    const coins = st().walls.map((w) => w.a);
+    const [x0, x1, z0, z1] = [Math.min(...coins.map((p) => p.x)), Math.max(...coins.map((p) => p.x)), Math.min(...coins.map((p) => p.z)), Math.max(...coins.map((p) => p.z))];
+    return { x0, x1, z0, z1, haut: mur({ x: x0, z: z0 }, { x: x1, z: z0 }), droite: mur({ x: x1, z: z0 }, { x: x1, z: z1 }), bas: mur({ x: x0, z: z1 }, { x: x1, z: z1 }), gauche: mur({ x: x0, z: z0 }, { x: x0, z: z1 }) };
+  };
+  it('vue de la pièce, sa poignée reste du même côté, et elle bat toujours chez elle', () => {
+    const { x0, x1, z0, z1, haut } = poser();
+    const c = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+    for (const pivot of ['a', 'b'] as const) {
+      const id = st().addOpening(haut.id, 'porte')!;
+      useScanStore.setState({ openings: st().openings.map((o) => (o.id === id ? { ...o, pivot } : o)) });
+      const main = () => {
+        const o = baie(id);
+        return Math.sign((o.b.x - o.a.x) * (c.z - o.a.z) - (o.b.z - o.a.z) * (c.x - o.a.x)) * (o.pivot === 'b' ? -1 : 1);
+      };
+      const m0 = main();
+      for (const p of [{ x: x1, z: c.z }, { x: c.x, z: z1 }, { x: x0, z: c.z }, { x: c.x, z: z0 }]) {
+        expect(st().deplacerOuverture(id, p)).toBeNull();
+        expect(Math.hypot((baie(id).a.x + baie(id).b.x) / 2 - p.x, (baie(id).a.z + baie(id).b.z) / 2 - p.z)).toBeLessThan(0.01);
+        expect([pivot, p, main()]).toEqual([pivot, p, m0]);
+      }
+      st().removeOpening(id);
+    }
+  });
+  it('sous un plafond plus bas, une fenêtre descend et l’on dit de combien ; une porte trop haute reste, et l’on dit pourquoi', () => {
+    const { x1, z0, z1, haut, droite } = poser();
+    const sol = droite.yCenter - droite.height / 2;
+    const fenetre = st().addOpening(haut.id, 'un')!;
+    const porte = st().addOpening(haut.id, 'porte', [0, 1], true)!;
+    useScanStore.setState({ walls: st().walls.map((w) => (w.id === droite.id ? { ...w, height: 1.9, yCenter: sol + 0.95 } : w)) });
+    const [f0, p0] = [baie(fenetre), baie(porte)];
+    const la = { x: x1, z: (z0 + z1) / 2 };
+    expect(st().deplacerOuverture(porte, la)).toBe(`Mur trop bas : 190 cm, il en faut ${Math.round(p0.height * 100)} cm.`);
+    expect(baie(porte).height).toBe(p0.height);
+    expect(Math.abs(baie(porte).a.z - p0.a.z)).toBeLessThan(0.01);
+    const mot = st().deplacerOuverture(fenetre, la);
+    const bas = baie(fenetre).yCenter - f0.height / 2 - sol;
+    expect(baie(fenetre).height).toBe(f0.height);
+    expect(bas + f0.height).toBeLessThanOrEqual(1.9 + 1e-6);
+    expect(mot).toBe(`Descendue à ${Math.round(bas * 100)} cm du sol, pour tenir sous ce plafond.`);
   });
 });
 
