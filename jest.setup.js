@@ -94,6 +94,14 @@ jest.mock('./src/components/Texte', () => ({
 }));
 
 /**
+ * Le dessin du plan, le vrai, mais qui refuse ce que l'iPhone ne sait pas
+ * effacer : voir `tools/epreuves/attributsGardes.js`.
+ */
+jest.mock('react-native-svg', () =>
+  require('./tools/epreuves/attributsGardes').refuserLesAttributsRetires(jest.requireActual('react-native-svg')),
+);
+
+/**
  * Les icônes de Lucide, en doublet — pour le temps, pas pour la forme.
  *
  * Le paquet est publié en modules ES que Jest ne transforme pas, et sa
