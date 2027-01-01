@@ -372,6 +372,7 @@ struct AllumageDuScan {
   func actif(_ t: Double) -> Bool { allumes.contains { t < $0.fin } }
 
   /// Tout s'éteint (pause, « Terminer ») ; ce qui a brillé ne rebrillera pas.
+  mutating func venir(_ mur: FormeDuScan, depuis: Double, t: Double) {}
   mutating func eteindre() {
     allumes = []
     candidats = [:]

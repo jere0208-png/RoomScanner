@@ -311,6 +311,8 @@ enum EndroitsDeLaPiece {
     return out
   }
 
+  static func celuiQuiManquait(_ formes: [FormeDuScan], avant: [FormeDuScan], trou: SIMD3<Float>) -> FormeDuScan? { nil }
+
   /// Un carré au milieu de la pièce : assez pour une hauteur sous plafond.
   private static func plafond(_ murs: [FormeDuScan], _ oeil: SIMD3<Float>) -> EndroitDuScan? {
     let ici = murs.filter { simd_distance(plat($0.centre), plat(oeil)) < 5 && !cache($0.centre, oeil, murs) }
@@ -449,6 +451,7 @@ struct GuideDesEndroits {
   private var avant: Double?
   private(set) var montres = 0
   private(set) var reussis = 0
+  mutating func prendreLeVenu() -> (mur: FormeDuScan, depuis: Double)? { nil }
 
   /// Ce que chaque endroit est devenu : sans cela, « deux sur trois » ne disait ni lequel, ni pourquoi.
   struct Suite: Equatable {
