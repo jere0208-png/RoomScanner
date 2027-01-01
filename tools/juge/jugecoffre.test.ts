@@ -24,7 +24,7 @@ jest.mock('../tools/epreuves/camera', () => {
       let g = [0, 0, 0];
       for (let k = 0; k < prises.length; k += 8) {
         for (const x of vrai.filmer(rayon, prises.slice(k, k + 8).map((q: any) => ({ ...q, passage: 0 })), h, { ...reg, derive: 0 }, baves)) out.push({ ...x, p: [x.p[0] + g[0], x.p[1] + g[1], x.p[2] + g[2]] });
-        g = g.map((v, i) => 0.85 * v + h.bruit(i === 1 ? 0.011 : 0.022));
+        { const gl = reg.glisse ?? 0.022; g = g.map((v, i) => 0.85 * v + h.bruit(i === 1 ? gl / 2 : gl)); }
       }
       return out;
     },
