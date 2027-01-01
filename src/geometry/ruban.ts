@@ -227,6 +227,40 @@ export function rubanSousLesMeubles(
   return [point(choisie, choisie.de, d), point(choisie, choisie.a, d)];
 }
 
+/** Un meuble haut, et la hauteur de son dessous comptée du sol. */
+export type MeubleHaut = MeubleVuDeHaut & { dessous: number };
+
+/** Les meubles hauts d'un lot : un modèle du catalogue, ou un rangement relevé à plus de 1,20 m du sol. */
+export function lesMeublesHauts<F extends MeubleVuDeHaut & { modele?: string; category: string; yCenter: number; height: number }>(
+  meubles: readonly F[],
+  sol: number,
+): (F & MeubleHaut)[] {
+  return meubles
+    .map((f) => ({ ...f, dessous: f.yCenter - f.height / 2 - sol }))
+    .filter((f) => Number.isFinite(f.dessous) && (/^meubleHaut/.test(f.modele ?? '') || (f.category === 'storage' && f.dessous > 1.2)));
+}
+
+/**
+ * LE DESSOUS QUI PORTE LE RUBAN, compté du sol : il court sous des meubles hauts
+ * sur les deux tiers de sa longueur au moins, et il suit le plus courant de leurs
+ * dessous. `null` : il est au plafond. Lu sur le plan, et non retenu à la pose :
+ * le meuble monte ou descend, le ruban avec lui ; les plans d'avant y gagnent aussi.
+ */
+export function dessousDuRuban(trace: Pt[], ferme: boolean | undefined, hauts: readonly MeubleHaut[]): number | null {
+  if (trace.length < 2 || hauts.length === 0) return null;
+  const jalons = jalonsDuRuban(trace, ferme, 0.1, 200);
+  const dessous = jalons.flatMap((p) => {
+    const portes = hauts.filter((m) => {
+      const [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)];
+      const [dx, dz] = [p.x - m.cx, p.z - m.cz];
+      return Math.abs(dx * c + dz * s) <= m.width / 2 + 0.01 && Math.abs(dz * c - dx * s) <= m.depth / 2 + 0.01;
+    });
+    return portes.length ? [Math.min(...portes.map((m) => m.dessous))] : [];
+  });
+  if (dessous.length < (jalons.length * 2) / 3) return null;
+  return dessous.sort((a, b) => a - b)[Math.floor(dessous.length / 2)];
+}
+
 /** La longueur d'un ruban, en mètres — fermé, il revient à son départ. */
 /**
  * DES POINTS RÉGULIERS LE LONG DU RUBAN — pour poser sa lumière sur toute sa

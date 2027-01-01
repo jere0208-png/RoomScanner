@@ -41,6 +41,7 @@ import {
 import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
 import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture, teinteDAppareil } from './appearance';
 import { eclairerLeReleve } from './couleursMurs';
+import { dessinerLaCuisine } from './cuisineDessinee';
 import { dessinDuMeuble } from './piecesDeVie';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
@@ -48,6 +49,7 @@ import { furnitureParts, type FurnPart } from './furniture3d';
 import { CEILINGS, type CeilingFixture } from './ceiling';
 import { contexteDuPoint } from './lumieres';
 import { luminaireDe } from './luminaires';
+import { dessousDuRuban, lesMeublesHauts } from './ruban';
 import type { TraceGaine } from './routing';
 import {
   FIXTURES,
@@ -3855,6 +3857,14 @@ export function buildScene(
     });
   }
 
+  const pieceDe = (o: ObjectData): string => pieceDuMeubleDansLePlan(o, parts);
+  const parPiece = new Map<string, ObjectData[]>();
+  for (const o of objects) parPiece.set(pieceDe(o), [...(parPiece.get(pieceDe(o)) ?? []), o]);
+  // La cuisine se dessine d'un seul tenant : un plan de travail, un nu, une teinte (voir `dessinerLaCuisine`).
+  const enCuisine = new Map([...parPiece.values()].flatMap((os) => [...dessinerLaCuisine(os, walls, floorY)]));
+  // Un ruban posé sous les meubles hauts suit leur dessous, tel qu'il se dessine.
+  const meublesHauts = lesMeublesHauts(objects.map((o) => toFootprint(enCuisine.get(o)?.objet ?? o)), floorY);
+
   // ----------------------------------------------------------- plafond
   //
   // Un appareil de plafond est une PASTILLE ÉPAISSE, à son diamètre réel :
@@ -3889,7 +3899,9 @@ export function buildScene(
     if (cl.kind === 'led') {
       const tr = cl.trace ?? [];
       const chemin = cl.ferme && tr.length > 2 ? [...tr, tr[0]] : tr;
-      const yb = haut - 0.03;
+      const sousMeubles = dessousDuRuban(tr, cl.ferme, meublesHauts);
+      const porteur = sousMeubles === null ? haut : Math.min(haut, sousMeubles);
+      const yb = porteur - 0.03;
       /*
         ET SON DIFFUSEUR, EN VRAI MODÈLE — c'est lui qu'on voit dans la
         visite, toujours éteint (voir `ruban`, `lampesDeLaScene`). La bande
@@ -3907,7 +3919,7 @@ export function buildScene(
           genre: 'plafond',
           plafond: 'led',
           x: tr[0].x,
-          y: haut,
+          y: porteur,
           z: tr[0].z,
           nx: 0,
           nz: 0,
@@ -4098,10 +4110,8 @@ export function buildScene(
   // Un meuble n'est recalé que contre les murs de SA pièce : sinon la
   // cloison d'à côté le repousserait au milieu du salon.
   const poses: PoseDeMeuble[] = [];
-  const pieceDe = (o: ObjectData): string => pieceDuMeubleDansLePlan(o, parts);
-  const parPiece = new Map<string, ObjectData[]>();
-  for (const o of objects) parPiece.set(pieceDe(o), [...(parPiece.get(pieceDe(o)) ?? []), o]);
-  for (const source of objects) {
+  for (const brut of objects) {
+    const source = enCuisine.get(brut)?.objet ?? brut;
     /*
       RESSORTI DE TOUTE MAÇONNERIE, PAS SEULEMENT DE LA SIENNE.
 
@@ -4128,7 +4138,7 @@ export function buildScene(
       chambre de l'exemple), alors que le plan le laissait à sa place. La
       pièce qui le contient le recale, comme elle le ferait de son étiquette.
     */
-    const pieceDuMeuble = pieceDe(source);
+    const pieceDuMeuble = pieceDe(brut);
     const obj = clampFootprint(
       toFootprint(source),
       walls,
@@ -4183,7 +4193,7 @@ export function buildScene(
       : undefined;
     // La teinte CHOISIE passe devant tout (point 9 de la réflexion « grand
     // public ») ; sinon la couleur relevée, quand on la demande.
-    const skin = source.teinte ?? source.accord?.teinte ?? (opts.showTextures ? teinteDAppareil(obj.category, obj.color && jour(obj.color), obj.modele) : undefined);
+    const skin = source.teinte ?? source.accord?.teinte ?? (opts.showTextures ? teinteDAppareil(enCuisine.get(brut)?.habille ? 'storage' : obj.category, obj.color && jour(obj.color), obj.modele) : undefined);
     /*
       LA MATIÈRE HABILLE LE MEUBLE — relevé du patron : « un réalisme
       profond ». Quinze volumes du même gris se ressemblent tous ; un frigo
@@ -4769,8 +4779,9 @@ const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
   const modele = m.modele ?? '';
   if (/bathtub|shower/i.test(m.category)) return 'eau';
   if (/^colonne/i.test(modele) || m.height < 0.75 || m.height > 1.1) return null;
-  if (/stove|cooktop/i.test(m.category) || /^(sur-mesure:)?evier/i.test(modele)) return 'cuisson';
-  return sousPlan(m) || /oven|dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
+  // Un four sous le plan a sa plaque au-dessus de lui : la crédence y est aussi.
+  if (/stove|cooktop|oven/i.test(m.category) || /^(sur-mesure:)?evier/i.test(modele)) return 'cuisson';
+  return sousPlan(m) || /dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
 };
 
 /** Les quatre coins d'un meuble posé, vus de dessus. */

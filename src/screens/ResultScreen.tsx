@@ -86,7 +86,7 @@ import { TraceMursBar, motDEpaisseur } from '../components/TraceMursBar';
 import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '../geometry/traceMurs';
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
-import { avecSesChaises, sansLesChaises } from '../geometry/tablee';
+import { avecSesChaises, sansLesChaises, tableeDe } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
 import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
@@ -261,7 +261,7 @@ import { haptic } from '../ui/haptic';
 import { nomEnClair } from '../ui/nomDuPlan';
 import { annoncerAccesPhotos, prendreUnePhoto } from '../ui/photos';
 import { CeilingIcon } from '../components/CeilingIcon';
-import { rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
+import { lesMeublesHauts, rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
 import {
   BORNES_ALLEGE,
   BORNES_HAUTEUR,
@@ -6787,14 +6787,7 @@ export function ResultScreen() {
                 const sol = solDesMurs(part.walls);
                 const sousMeubles = rubanSousLesMeubles(
                   contour,
-                  objects
-                    .map((o) => toFootprint(o))
-                    .filter(
-                      (f) =>
-                        (/^meubleHaut/.test(f.modele ?? '') ||
-                          (f.category === 'storage' && f.yCenter - f.height / 2 - sol > 1.2)) &&
-                        pointInPolygon({ x: f.cx, z: f.cz }, contour),
-                    ),
+                  lesMeublesHauts(objects.map((o) => toFootprint(o)), sol).filter((f) => pointInPolygon({ x: f.cx, z: f.cz }, contour)),
                   at,
                 );
                 setMenu({
@@ -7481,8 +7474,13 @@ export function ResultScreen() {
                           haptic('accroche');
                         }),
                     geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, () => {
+                      const avant = useScanStore.getState().objects;
                       const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id);
                       if (!copie) return;
+                      // Une table se copie avec ses chaises : sans elles, on les cherchait.
+                      if (tableeDe(selectedObject, avant) && useScanStore.getState().objects.length === avant.length + 1) {
+                        astuce('Pas la place pour les chaises : copie faite sans elles.', { icone: 'dupliquer' });
+                      }
                       setSelectedObjectId(copie);
                       haptic('succes');
                     }),

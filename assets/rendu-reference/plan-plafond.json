@@ -443,27 +443,7 @@
            0
           ]
          },
-         "children": [
-          {
-           "type": "RNSVGRect",
-           "props": {
-            "pointerEvents": "none",
-            "fill": {
-             "type": 0,
-             "payload": 4294967295
-            },
-            "propList": [
-             "fill"
-            ],
-            "testID": "fond-du-nom",
-            "x": 354.479,
-            "y": 289.797,
-            "width": 64.65,
-            "height": 45.5
-           },
-           "children": null
-          }
-         ]
+         "children": null
         },
         {
          "type": "RNSVGGroup",

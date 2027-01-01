@@ -4,12 +4,12 @@
  * page ne montre que des gestes entiers : ils s'écartent d'un rien, juste
  * assez pour que le suivant commence sous la flèche.
  */
-/** Assez large pour qu'un geste qui passe s'efface avant la flèche. */
-export const FONDU = 46;
-/** Ce qu'une flèche prend au bord : elle, et dix points d'air. */
-export const RESERVE = 38;
+/** Ce qu'une flèche prend au bord : elle (trente points) et un rien. Le reste de l'air vient de l'écart entre deux gestes. */
+export const RESERVE = 33;
 /** L'écart de base entre deux gestes. */
 export const ECART = 7;
+/** Un geste qui passe s'y efface avant la flèche. À l'arrêt, il ne couvre que l'écart entre deux gestes : plus large, il pâlissait la fin de « Position ». */
+export const FONDU = RESERVE + ECART;
 
 export interface PagesDeGestes {
   /** Où commence chaque geste. */
@@ -34,7 +34,7 @@ export function pagesDeGestes(largeurs: number[], largeur: number): PagesDeGeste
     if (debut + reste > largeur) {
       let bout = debut;
       n = 0;
-      while (i + n < largeurs.length && bout + largeurs[i + n] <= largeur - RESERVE - 2) bout += largeurs[i + n++] + ECART;
+      while (i + n < largeurs.length && bout + largeurs[i + n] <= largeur - FONDU) bout += largeurs[i + n++] + ECART;
       if (n === 0) bout += largeurs[i] + ECART;
       n = Math.max(1, n);
       ecart += Math.max(0, largeur - RESERVE - bout) / n;
