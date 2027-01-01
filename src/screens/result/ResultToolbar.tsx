@@ -75,7 +75,7 @@ import { astuce } from '../../ui/astuce';
   le chercher. `null` : il y a de quoi montrer, la pastille s'allume.
 */
 const RIEN = {
-  cotes: 'Aucun mur à coter : scannez ou dessinez une pièce.',
+  cotes: 'Aucun mur à mesurer : scannez ou dessinez une pièce.',
   meubles2D: 'Aucun meuble à afficher — passez en mode édition pour en ajouter.',
   meubles3D: 'Aucun meuble à afficher — ajoutez-en en mode édition, sur le plan.',
   appareils: 'Aucun appareil à afficher — passez en mode édition pour en poser.',
@@ -250,7 +250,7 @@ export function Toolbar2D({
   /** La règle libre : entre deux points du plan. */
   onMesurer: () => void;
   mesurant: boolean;
-  /** Ouvre « Décorer » (la vue passe en 3D). */
+  /** Ouvre « Décorer », par-dessus le plan. */
   onDecorer?: () => void;
   /** Passe en édition et ouvre le catalogue des meubles. */
   onAjouterMeuble?: () => void;

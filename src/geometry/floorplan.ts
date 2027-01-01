@@ -93,6 +93,8 @@ export interface WallSeg {
    * relevée (revue « Amandine ») : le diagnostic le garde en mémoire.
    */
   versNonReleve?: boolean;
+  /** Le LiDAR y hésite comme sur une vitre (voir `geometry/baieOuPorte`). Un indice, pas une nature. */
+  vitreAuLidar?: boolean;
   /**
    * PORTE DE GARAGE — sectionnelle, basculante : elle ne bat pas. Ni
    * battant ni quart de cercle sur le plan, et elle ne devient pas une baie
@@ -4533,13 +4535,23 @@ export function fusionnerMursDoubles(
  * large soit-elle, reste une porte. Sans pièce refermée pour le dire, il
  * faut 1,80 m. `contours` : ceux des pièces, quand l'appelant les a ; sinon
  * on les cherche dans le graphe des murs.
+ *
+ * `peser` : à la fin d'un scan, les largeurs disputées, sous 1,80 m, se jugent
+ * sur tous les indices du relevé (voir `geometry/baieOuPorte`).
  */
 export const LARGEUR_DE_BAIE = 1.6;
 /** À partir de cette largeur, une « porte » est une baie, où qu'elle soit (m). */
 const BAIE_SANS_DOUTE = 2;
 
-export function baiesVitrees<O extends WallSeg>(openings: O[], walls: WallSeg[], contours?: Pt[][]): O[] {
-  if (!openings.some((o) => o.type === 'door' && !o.placard && segLength(o) >= LARGEUR_DE_BAIE)) return openings;
+export function baiesVitrees<O extends WallSeg>(
+  openings: O[],
+  walls: WallSeg[],
+  contours?: Pt[][],
+  peser?: (o: WallSeg, openings: readonly WallSeg[], walls: readonly WallSeg[], contours: readonly Pt[][]) => Pick<WallSeg, 'modele'> | null,
+): O[] {
+  // Rien d'assez large : on s'épargne la recherche des pièces.
+  const depuis = peser ? 1.05 : LARGEUR_DE_BAIE;
+  if (!openings.some((o) => o.type === 'door' && !o.placard && segLength(o) >= depuis)) return openings;
   const lesContours = (contours ?? detectRooms(walls, undefined, openings).map((r) => r.outline)).filter(
     (c) => c.length >= 3,
   );
@@ -4547,9 +4559,13 @@ export function baiesVitrees<O extends WallSeg>(openings: O[], walls: WallSeg[],
   return openings.map((o) => {
     const l = segLength(o);
     // Choisie au catalogue : personne ne la requalifie.
-    if (o.type !== 'door' || o.garage || o.placard || o.modele || o.choisie || l < LARGEUR_DE_BAIE) return o;
+    if (o.type !== 'door' || o.garage || o.placard || o.modele || o.choisie || l < depuis) return o;
     let facade: boolean;
-    if (l >= BAIE_SANS_DOUTE - 0.005) {
+    let plus: Pick<WallSeg, 'modele'> | null = null;
+    if (peser && l < 1.795) {
+      plus = peser(o, openings, walls, lesContours);
+      facade = !!plus;
+    } else if (l >= BAIE_SANS_DOUTE - 0.005) {
       /*
         DEUX MÈTRES ET PLUS, C'EST UNE BAIE, MÊME ENTRE DEUX PIÈCES — revues
         « Gérard » et « Bérénice » : la baie coulissante de 2,40 m entre le
@@ -4567,7 +4583,7 @@ export function baiesVitrees<O extends WallSeg>(openings: O[], walls: WallSeg[],
       facade = dehors({ x: m.x + n.x * d, z: m.z + n.z * d }) || dehors({ x: m.x - n.x * d, z: m.z - n.z * d });
     }
     return facade
-      ? { ...o, type: 'window', open: undefined, pivot: undefined, versExterieur: undefined, vantaux: undefined }
+      ? { ...o, type: 'window', open: undefined, pivot: undefined, versExterieur: undefined, vantaux: undefined, ...plus }
       : o;
   });
 }
@@ -6531,14 +6547,16 @@ function sliceTexture(
   if (!tex || tex.cols < 1 || tex.rows < 1) return undefined;
   const cols = Math.max(1, Math.round(tex.cols * (u1 - u0)));
   const texels: string[] = [];
+  const cases: number[] = [];
   for (let r = 0; r < tex.rows; r++) {
     for (let i = 0; i < cols; i++) {
       const u = u0 + (u1 - u0) * ((i + 0.5) / cols);
       const c = Math.min(tex.cols - 1, Math.max(0, Math.floor(u * tex.cols)));
       texels.push(tex.texels[r * tex.cols + c]);
+      if (tex.cases) cases.push(tex.cases[r * tex.cols + c]);
     }
   }
-  return { cols, rows: tex.rows, texels };
+  return { cols, rows: tex.rows, texels, ...(tex.cases ? { cases } : {}) };
 }
 
 /**
@@ -7259,6 +7277,9 @@ function mergeTextures(
   const rows = Math.max(...pieces.map((p) => p.wall.texture?.rows ?? 1));
   const cols = Math.min(24, Math.max(4, Math.round(total / 0.5)));
   const texels: string[] = [];
+  // Ce que valent les cases (voir `SurfaceTexture`) : seulement si tous les morceaux le disent.
+  const dites = pieces.every((p) => !p.wall.texture || p.wall.texture.cases);
+  const cases: number[] = [];
   for (let r = 0; r < rows; r++) {
     for (let i = 0; i < cols; i++) {
       const u = ((i + 0.5) / cols) * total;
@@ -7279,17 +7300,15 @@ function mergeTextures(
       // colonne 0 de sa grille reste son extrémité A d'origine.
       const flipped = piece.from !== piece.wall.a;
       const uu = flipped ? 1 - local : local;
-      const cell = tex
-        ? tex.texels[
-            Math.min(tex.rows - 1, Math.floor(((r + 0.5) / rows) * tex.rows)) *
-              tex.cols +
-              Math.min(tex.cols - 1, Math.floor(uu * tex.cols))
-          ]
-        : undefined;
-      texels.push(cell ?? piece.wall.color ?? '#FFFFFF');
+      const k = tex
+        ? Math.min(tex.rows - 1, Math.floor(((r + 0.5) / rows) * tex.rows)) * tex.cols +
+          Math.min(tex.cols - 1, Math.floor(uu * tex.cols))
+        : 0;
+      texels.push(tex?.texels[k] ?? piece.wall.color ?? '#FFFFFF');
+      cases.push(tex?.cases?.[k] ?? 0);
     }
   }
-  return { cols, rows, texels };
+  return { cols, rows, texels, ...(dites ? { cases } : {}) };
 }
 
 /**

@@ -49,7 +49,8 @@ interface Dessin {
 const BLANC = '#FFFFFF';
 const FILET = '#C7CDD6';
 const FONCE = '#3B424D';
-const VEINE = '#A9845A';
+/** Le trait d'un battant blanc : sans lui, blanc sur cadre blanc, la porte disparaît. */
+const MOULURE = '#A3A8B1';
 
 /** Le cadre blanc de la menuiserie, et l'ombre qu'il porte sur le mur. */
 const cadre = (x: number, y: number, l: number, h: number) => (
@@ -78,8 +79,8 @@ const appui = (x: number, l: number) => (
 const degrades = (id: string) => (
   <Defs>
     <LinearGradient id={`b${id}`} x1="0" y1="0" x2="1" y2="0">
-      <Stop offset="0" stopColor="#D6B48B" />
-      <Stop offset="1" stopColor="#C6A178" />
+      <Stop offset="0" stopColor="#FAF9F6" />
+      <Stop offset="1" stopColor="#ECEAE4" />
     </LinearGradient>
     <LinearGradient id={`v${id}`} x1="0" y1="0" x2="0" y2="1">
       <Stop offset="0" stopColor="#BFD9E8" />
@@ -100,12 +101,12 @@ const poignee = (x: number, y: number, bec: -1 | 0 | 1 = 0, couleur = FONCE) => 
   </>
 );
 
-/** Une porte en bois à deux panneaux moulurés ; `main` : le bord de la poignée. */
-const porteBois = (l: number, h: number, main: 'gauche' | 'droite') => (id: string) => (
+/** Une porte blanche, comme elle se pose, à deux panneaux moulurés ; `main` : le bord de la poignée. */
+const portePleine = (l: number, h: number, main: 'gauche' | 'droite') => (id: string) => (
   <>
-    <Rect x={0} y={0} width={l} height={h} fill={`url(#b${id})`} stroke={VEINE} strokeWidth={0.6} />
-    <Rect x={l * 0.16} y={h * 0.08} width={l * 0.68} height={h * 0.36} fill="none" stroke={VEINE} strokeWidth={0.7} />
-    <Rect x={l * 0.16} y={h * 0.55} width={l * 0.68} height={h * 0.37} fill="none" stroke={VEINE} strokeWidth={0.7} />
+    <Rect x={0} y={0} width={l} height={h} fill={`url(#b${id})`} stroke={MOULURE} strokeWidth={0.6} />
+    <Rect x={l * 0.16} y={h * 0.08} width={l * 0.68} height={h * 0.36} fill="none" stroke={MOULURE} strokeWidth={0.7} />
+    <Rect x={l * 0.16} y={h * 0.55} width={l * 0.68} height={h * 0.37} fill="none" stroke={MOULURE} strokeWidth={0.7} />
     {main === 'gauche' ? poignee(2.4, h / 2, 1) : poignee(l - 2.4, h / 2, -1)}
   </>
 );
@@ -129,13 +130,13 @@ const panneauDePlacard = () => (
 const DESSINS: Record<CleModele, Dessin> = {
   porte: {
     baie: (<>{cadre(34, 12, 24, 50)}{piece(34, 12, 24, 50)}</>),
-    panneaux: [{ x: 34, y: 12, l: 24, h: 50, bouge: { gond: 'droite' }, dessin: porteBois(24, 50, 'gauche') }],
+    panneaux: [{ x: 34, y: 12, l: 24, h: 50, bouge: { gond: 'droite' }, dessin: portePleine(24, 50, 'gauche') }],
   },
   double: {
     baie: (<>{cadre(23, 12, 46, 50)}{piece(23, 12, 46, 50)}</>),
     panneaux: [
-      { x: 23, y: 12, l: 23, h: 50, bouge: { gond: 'gauche' }, dessin: porteBois(23, 50, 'droite') },
-      { x: 46, y: 12, l: 23, h: 50, bouge: { gond: 'droite' }, dessin: porteBois(23, 50, 'gauche') },
+      { x: 23, y: 12, l: 23, h: 50, bouge: { gond: 'gauche' }, dessin: portePleine(23, 50, 'droite') },
+      { x: 46, y: 12, l: 23, h: 50, bouge: { gond: 'droite' }, dessin: portePleine(23, 50, 'gauche') },
     ],
   },
   vitree: {
@@ -168,7 +169,7 @@ const DESSINS: Record<CleModele, Dessin> = {
         x: 28, y: 12, l: 23, h: 50, bouge: { dx: 15 },
         dessin: (id) => (
           <>
-            <Rect x={0.3} y={0} width={22.4} height={50} fill={`url(#b${id})`} stroke={VEINE} strokeWidth={0.6} />
+            <Rect x={0.3} y={0} width={22.4} height={50} fill={`url(#b${id})`} stroke={MOULURE} strokeWidth={0.6} />
             <Circle cx={3.4} cy={26} r={1.5} fill={FONCE} />
           </>
         ),
@@ -184,8 +185,8 @@ const DESSINS: Record<CleModele, Dessin> = {
         dessin: (id) => (
           <>
             <Rect x={0.6} y={5.2} width={26.4} height={48} fill="#3A3226" opacity={0.16} />
-            <Rect x={0} y={4} width={26} height={48.4} fill={`url(#b${id})`} stroke={VEINE} strokeWidth={0.6} />
-            <Path d="M8.7 4V52.4M17.3 4V52.4" stroke={VEINE} strokeWidth={0.6} />
+            <Rect x={0} y={4} width={26} height={48.4} fill={`url(#b${id})`} stroke={MOULURE} strokeWidth={0.6} />
+            <Path d="M8.7 4V52.4M17.3 4V52.4" stroke={MOULURE} strokeWidth={0.6} />
             <Rect x={21.6} y={24} width={1.6} height={9} rx={0.8} fill={FONCE} />
             {[5, 21].map((x) => (
               <React.Fragment key={x}>

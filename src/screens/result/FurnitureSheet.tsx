@@ -39,21 +39,22 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text } from '../../components/Texte';
 import Svg, { Path as SvgPath } from 'react-native-svg';
 import { estSombre, PLAFOND_BARRE, useTheme } from '../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardInset } from '../../components/Sheet';
-import { CATALOGUE, articlesDeLaFamille, cleSurMesure, famillesDuMeuble, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
+import { CATALOGUE, articlesDeLaFamille, catalogItem, cleSurMesure, famillesDuMeuble, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
 import { meridienneDe, symboleDuMeuble } from '../../geometry/furniture';
 import { RegardDuCatalogue, type Place } from './regardDuCatalogue';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
 import { haptic } from '../../ui/haptic';
+import { dureeDuMouvement, reduireLesAnimations } from '../../ui/useReduceMotion';
 import { fr } from './format';
 import { getStyles, largeurDeVignette } from './styles';
 import { CroixFermer } from '../../components/CroixFermer';
@@ -417,7 +418,7 @@ const TuileMeuble = React.memo(function Tuile({
           depart.current = { x: pageX, y: pageY };
           leve.current = false;
           renonce.current = false;
-          Animated.timing(prise, {
+          if (!reduireLesAnimations()) Animated.timing(prise, {
             toValue: 0.5,
             duration: ATTENTE_LEVEE,
             useNativeDriver: true,
@@ -427,7 +428,7 @@ const TuileMeuble = React.memo(function Tuile({
             leve.current = true;
             setEnMain(true);
             haptic('leger');
-            Animated.spring(prise, {
+            if (!reduireLesAnimations()) Animated.spring(prise, {
               toValue: 1,
               friction: 6,
               tension: 120,
@@ -493,6 +494,9 @@ const TuileMeuble = React.memo(function Tuile({
 
   return (
     <Animated.View
+      // Sans `accessible`, VoiceOver lisait le nom sans pouvoir poser le meuble : la vignette est un geste, pas un bouton d'iOS.
+      accessible
+      onAccessibilityTap={() => onPick(item)}
       accessibilityRole="button"
       accessibilityLabel={`${item.label}, ${fr(item.w, 2)} sur ${fr(
         item.d,
@@ -535,6 +539,7 @@ const TuileMeuble = React.memo(function Tuile({
   // Ses gestes sont pris une fois pour toutes (voir `pan`) : seule sa place dans la liste la redessine.
 }, (a, b) => a.item === b.item && a.famille === b.famille && a.rang === b.rang && a.rangs === b.rangs && a.premiere === b.premiere);
 
+const SANS_PLAQUE_EN_TETE: readonly string[] = [];
 const TITRE_AJOUT = 'Ajouter un meuble';
 
 export function FurnitureSheet({
@@ -548,12 +553,19 @@ export function FurnitureSheet({
   poseValide = true,
   titre = TITRE_AJOUT,
   familleConseillee = null,
+  plaqueEnTete = SANS_PLAQUE_EN_TETE,
 }: {
   /**
    * LA FAMILLE DE LA PIÈCE CHOISIE — peaufinage MEUBLES : depuis la chambre,
    * le catalogue s'ouvre sur les meubles de chambre (« Tout » rend le reste).
    */
   familleConseillee?: string | null;
+  /**
+   * LES FAMILLES QUE LA PLAQUE DE CUISSON OUVRE — tranché par les superviseurs :
+   * dans une cuisine où le scan n'en a pas vu, elle est la première à prendre.
+   * Sans message, et rien ne se pose tout seul.
+   */
+  plaqueEnTete?: readonly string[];
   /** Le titre de la feuille : « Remplacer … par » quand on remplace un meuble. */
   titre?: string;
   visible: boolean;
@@ -660,7 +672,7 @@ export function FurnitureSheet({
   React.useEffect(() => {
     Animated.timing(voile, {
       toValue: enMain ? 0 : 1,
-      duration: enMain ? 160 : 130,
+      duration: dureeDuMouvement(enMain ? 160 : 130),
       useNativeDriver: true,
     }).start();
   }, [enMain, voile]);
@@ -720,10 +732,13 @@ export function FurnitureSheet({
   */
   const resultats = React.useMemo(() => CATALOGUE.map((famille) => ({
     famille,
-    trouves: (familleChoisie === famille.name ? articlesDeLaFamille(famille) : famille.items).filter((i) =>
-      matchItem(i, quete, famillesDuMeuble(i.key).join(' ')),
-    ),
-  })).filter((r) => r.trouves.length > 0), [quete, familleChoisie]);
+    trouves: (familleChoisie !== famille.name
+      ? famille.items
+      : quete.trim() || !plaqueEnTete.includes(famille.name)
+        ? articlesDeLaFamille(famille)
+        : [catalogItem('plaque')!, ...articlesDeLaFamille(famille).filter((i) => i.key !== 'plaque')]
+    ).filter((i) => matchItem(i, quete, famillesDuMeuble(i.key).join(' '))),
+  })).filter((r) => r.trouves.length > 0), [quete, familleChoisie, plaqueEnTete]);
   const montres = resultats.filter((r) => !familleChoisie || r.famille.name === familleChoisie);
   /*
     LA FENÊTRE D'ABORD, LA SUITE JUSTE APRÈS : deux douzaines de tuiles, puis
@@ -775,7 +790,14 @@ export function FurnitureSheet({
       transparent
       animationType="fade"
       onRequestClose={onClose}>
+      {/*
+        LE VOILE ET LA CARTE NE SONT PAS DES BOUTONS POUR VOICEOVER. Sur iOS un
+        élément accessible cache tout ce qu'il contient : le catalogue entier se
+        lisait d'un bloc, et aucun meuble ne pouvait se choisir. Le « Z » à deux
+        doigts referme, comme les autres feuilles.
+      */}
       <Pressable
+        accessible={false}
         style={[
           styles.modalBackdrop,
           auClavier && { justifyContent: 'flex-start', paddingTop: marges.top + 8, paddingBottom: clavier + 8 },
@@ -783,6 +805,9 @@ export function FurnitureSheet({
         onPress={onClose}>
         <Animated.View style={[styles.catVoile, { opacity: voile }]}>
           <Pressable
+            accessible={false}
+            accessibilityViewIsModal
+            onAccessibilityEscape={onClose}
             style={[
               styles.modalCard,
               { paddingBottom: 0 },
@@ -795,7 +820,7 @@ export function FurnitureSheet({
             ]}
             onPress={() => {}}>
             <CroixFermer coin style={styles.croixDeCarte} onFermer={onClose} />
-            <Text style={[styles.modalTitle, styles.titreSousCroix, { flexShrink: 0 }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
+            <Text accessibilityRole="header" style={[styles.modalTitle, styles.titreSousCroix, { flexShrink: 0 }]} numberOfLines={2} maxFontSizeMultiplier={1.3}>
               {titre}
             </Text>
             {!auClavier && (
@@ -815,6 +840,7 @@ export function FurnitureSheet({
                 onBlur={() => setQueteEnCours(false)}
                 value={quete}
                 onChangeText={onQuete}
+                accessibilityLabel="Rechercher un meuble"
                 placeholder="Rechercher un meuble…"
                 placeholderTextColor={teinte.inkFaint}
                 autoCorrect={false}
@@ -836,7 +862,7 @@ export function FurnitureSheet({
                     haptic('leger');
                     setFamilleChoisie(null);
                   }}>
-                  <Text style={[surMesure.ouvrirTexte, { color: teinte.blue }]}>Chercher partout</Text>
+                  <Text style={[surMesure.ouvrirTexte, { color: teinte.bleuTexte }]}>Chercher partout</Text>
                 </Presse>
               </View>
             )}
@@ -851,8 +877,8 @@ export function FurnitureSheet({
                 // Le nom qu'on vient de chercher en vain est celui du meuble : on ne le retape pas.
                 setMesure((m) => ({ ...m, ouvert: !m.ouvert, nom: nullePart && !m.ouvert ? quete.trim() : m.nom }));
               }}>
-              <Text style={[surMesure.ouvrirTexte, { color: teinte.blue }]}>
-                {mesure.ouvert ? 'Fermer le meuble sur mesure' : '+ Meuble sur mesure, à vos cotes'}
+              <Text style={[surMesure.ouvrirTexte, { color: teinte.bleuTexte }]}>
+                {mesure.ouvert ? 'Fermer le meuble sur mesure' : '+ Meuble sur mesure, à vos dimensions'}
               </Text>
             </Presse>
             )}

@@ -15,7 +15,9 @@
  * appelle (`tableauDepuisLePlan`), et le dit.
  */
 import React, { useMemo } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dimensionsDuCoffret, implanter, type TableauExistant } from '../geometry/existant';
@@ -59,7 +61,7 @@ export function TableauFiniSheet({
   if (!visible) return null;
   const echelle = lecture ? Math.max(0.6, (width - 40) / lecture.largeurMm) : 1;
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal visible={visible} animationType={reduireLesAnimations() ? 'fade' : 'slide'} presentationStyle="fullScreen" onRequestClose={onClose}>
       <View style={[s.fond, { paddingTop: marges.top }]}>
         <EnTetePage titre="Le tableau" onRetour={onClose} />
         <Text style={s.sous}>
@@ -86,7 +88,7 @@ export function TableauFiniSheet({
                 if (!e) return null;
                 const detail = [d.usage, d.piece].filter(Boolean).join(' · ');
                 return (
-                  <View key={d.id} style={s.ligne} accessibilityLabel={`${e.repere}, ${nommerOrgane(d)}${detail ? `, ${detail}` : ''}`}>
+                  <View key={d.id} style={s.ligne} accessible accessibilityLabel={`${e.repere}, ${nommerOrgane(d)}${detail ? `, ${detail}` : ''}`}>
                     <View style={[s.pastille, { backgroundColor: `${teinteDeLEtiquette(d)}22` }]}>
                       <Svg width={18} height={18} viewBox="0 0 24 24">
                         <Path d={SOLAIRES[e.icone]} fill={teinteDeLEtiquette(d)} fillRule="evenodd" />

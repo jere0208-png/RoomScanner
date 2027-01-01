@@ -19,10 +19,10 @@ import {
   PanResponder,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
   Circle,
@@ -121,7 +121,9 @@ import { habillerLesTableaux, posesDUnLot, postesDuLot, type PoseDAppareil } fro
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { VignetteAppareil } from './VignetteAppareil';
+import { estEquipe } from '../geometry/origineDesLampes';
 import { wallLabel } from '../geometry/naming';
+import { avecSonNom } from '../geometry/empiles';
 import { frCategory } from '../geometry/furniture';
 // Une icône, un module : l'import groupé de Lucide faisait entrer ses
 // quelque 1 770 icônes dans l'application, évaluées à l'ouverture du plan.
@@ -140,6 +142,9 @@ const PAD_X = 30;
 export const PAD_TOP = 42;
 /** Fuite du relief : l'épaisseur du mur, en pixels d'écran. */
 const FUITE = 9;
+/** Le mot du mur vide, tel qu'il s'affiche : ses 13 points et sa marge. */
+const H_MOT_VIDE = 28;
+const L_MOT_VIDE = 310;
 /** Hauteur de la ligne de cote au-dessus du plafond. */
 export const COTE_H = 26;
 
@@ -188,10 +193,27 @@ const PAD_BOTTOM = 34;
 const SNAP = 0.03;
 
 const cm = (m: number) => Math.round(m * 100);
+/**
+ * LE NOM D'UN MEUBLE ET SON DESSUS, dans sa silhouette (corps 8,5 gras). Coupé
+ * aux espaces si la hauteur le permet, abrégé sinon : un nom tapé peut être
+ * long, et il s'écrirait sur le voisin.
+ */
+function nomDansSaSilhouette(nom: string, dessus: number, large: number, haut: number): string[] {
+  const place = Math.floor((large - 4) / 4.9);
+  const lignes: string[] = [];
+  for (const mot of [...nom.split(' '), `${dessus}`]) {
+    const suite = lignes.length > 0 ? `${lignes[lignes.length - 1]} ${mot}` : mot;
+    if (lignes.length > 0 && suite.length <= place) lignes[lignes.length - 1] = suite;
+    else lignes.push(mot);
+  }
+  if (lignes.length === 1 || (lignes.every((l) => l.length <= place) && lignes.length * 10 + 4 <= haut)) return lignes;
+  return [`${nom.slice(0, Math.max(1, place - `${dessus}`.length - 2)).trimEnd()}… ${dessus}`];
+}
 
 import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
 import { lireCentimetres } from '../ui/saisieCote';
+import { TRAIT_PLEIN } from '../ui/traitPlein';
 import { Presse } from './Presse';
 import { LuminaireDuPlan } from './LuminaireSheet';
 
@@ -248,6 +270,7 @@ export function WallElevation({
   const openings = useScanStore(s => s.openings);
   const rooms = useScanStore(s => s.rooms);
   const fixtures = useScanStore(s => s.fixtures);
+  const ceiling = useScanStore(s => s.ceiling);
   const moveFixture = useScanStore(s => s.moveFixture);
   const addFixture = useScanStore(s => s.addFixture);
   const flipFixture = useScanStore(s => s.flipFixture);
@@ -465,6 +488,12 @@ export function WallElevation({
     encore ses socles et ses « points à revoir ».
   */
   const modeElec = useModeElec();
+  /*
+    ET ELLE ATTEND LE PREMIER APPAREIL, comme sur le plan et dans « Mes
+    plans » : un logement où rien n'est posé n'a rien à contrôler, et
+    « 0/3 socles » en rouge reprochait son mur vide à qui l'ouvrait.
+  */
+  const normeParle = modeElec && estEquipe({ fixtures, ceiling });
   // Les plans de travail, comme au contrôle du plan : sans eux, la page du mur
   // déclarait la plaque d'une cuisine ouverte « hors cuisine ».
   const worktops = useMemo(
@@ -472,7 +501,7 @@ export function WallElevation({
     [modeElec, walls, rooms, objects],
   );
   const objectif = useMemo(() => {
-    if (!modeElec) return null;
+    if (!normeParle) return null;
     const inputs = roomInputsOf(rooms, roomParts(walls, rooms));
     const w2r = wallToRooms(inputs);
     // Sur une cloison, la pièce de la face qu'on regarde — pas la première
@@ -520,7 +549,7 @@ export function WallElevation({
       */
       inconnu: !usageConnu(mien.name, mien.kind),
     };
-  }, [modeElec, rooms, walls, fixtures, wallId, wall, side, worktops]);
+  }, [normeParle, rooms, walls, fixtures, wallId, wall, side, worktops]);
 
   /**
    * Les autres constats de la pièce — ceux que le bandeau d'objectif et
@@ -529,7 +558,7 @@ export function WallElevation({
    * absurde de renvoyer ailleurs pour savoir lequel.
    */
   const constats = useMemo(() => {
-    if (!modeElec) return [];
+    if (!normeParle) return [];
     const inputs = roomInputsOf(rooms, roomParts(walls, rooms));
     const w2r = wallToRooms(inputs);
     const miens = w2r.get(wallId) ?? [];
@@ -548,7 +577,7 @@ export function WallElevation({
         !!i.roomId &&
         miens.includes(i.roomId),
     );
-  }, [modeElec, rooms, walls, fixtures, wallId, worktops]);
+  }, [normeParle, rooms, walls, fixtures, wallId, worktops]);
 
   // ------------------------------------------------------------- échelle
   const H = wall?.height ?? 2.5;
@@ -563,6 +592,13 @@ export function WallElevation({
   const originY = layout.h - PAD_BOTTOM;
   const px = (x: number) => originX + x * scale;
   const py = (y: number) => originY - y * scale;
+  /*
+    LA BANDE LIBRE DU MUR VIDE — sous « 210 » à droite, au-dessus de « 135 »
+    et du « H 2,50 m » écrit debout à gauche (24 points de part et d'autre du
+    milieu). Sur un iPhone SE, le mot du mur vide mordait sur ces textes.
+  */
+  const videHaut = py(Math.min(2.1, H)) + 6;
+  const videBas = Math.min(py(1.35) - 8, py(H / 2) - 24);
 
   /*
     LES APPAREILS DE LA FACE, EN VRAI — une pose par plaque (ou par appareil
@@ -825,8 +861,8 @@ export function WallElevation({
    * parce qu'à quatre meubles le mur ne se voit plus.
    */
   const meublesDuMur = useMemo(
-    () => (face ? wallFurniture(face, objects, solDesMurs(walls)) : []),
-    [face, objects, walls],
+    () => (face ? wallFurniture(face, avecSonNom(objects, solDesMurs(walls), rooms), solDesMurs(walls)) : []),
+    [face, objects, walls, rooms],
   );
 
   /** Les plans de travail que ce mur longe : ils changent la règle. */
@@ -1024,12 +1060,10 @@ export function WallElevation({
    */
   const poser = (kind: FixtureKind, height?: number) => {
     // Sur la face qu'on regarde, pas sur celle de la pièce d'à côté (revue « Nicolas »).
-    const id = addFixture(kind, wallId, undefined, side);
+    // Là où l'on regarde, comme par le dock ; la hauteur part avec la pose,
+    // pour qu'un seul « Annuler » la retire.
+    const id = addFixture(kind, wallId, placeIci(kind, height), side, height);
     if (!id) return;
-    if (height !== undefined) {
-      const pose = useScanStore.getState().fixtures.find(f => f.id === id);
-      if (pose) moveFixture(id, pose.along, height);
-    }
     onSelect(id);
   };
 
@@ -1211,6 +1245,7 @@ export function WallElevation({
       <Text style={styles.fieldLabel} maxFontSizeMultiplier={PLAFOND_BARRE}>{label}</Text>
       <View style={styles.fieldBox}>
         <TextInput
+          accessibilityLabel={`${label}, en centimètres`}
           style={styles.fieldInput}
           maxFontSizeMultiplier={PLAFOND_BARRE}
           value={editing === key ? draft : selected ? String(cm(value)) : '—'}
@@ -1240,7 +1275,7 @@ export function WallElevation({
    * visé — à sa hauteur type, sur la première place libre de part et
    * d'autre ; il arrive choisi, prêt à être glissé ou coté.
    */
-  const poserIci = (kind: FixtureKind) => {
+  const placeIci = (kind: FixtureKind, hauteur = FIXTURES[kind].std) => {
     const gabarit = FIXTURES[kind];
     const cible = retourVise
       ? (retourVise.x0 + retourVise.x1) / 2
@@ -1252,20 +1287,19 @@ export function WallElevation({
         f =>
           f.side === side &&
           overlaps(
-            { x, y: gabarit.std, kind },
+            { x, y: hauteur, kind },
             { x: faceX(face, f.along), y: f.height, kind: f.kind },
           ),
       );
-    let x = cible;
     for (let k = 0; k <= 16; k++) {
       const essais = k === 0 ? [cible] : [cible + k * 0.25, cible - k * 0.25];
       const trouve = essais.find(libre);
-      if (trouve !== undefined) {
-        x = trouve;
-        break;
-      }
+      if (trouve !== undefined) return trouve;
     }
-    const id = addFixture(kind, wallId, x, side);
+    return cible;
+  };
+  const poserIci = (kind: FixtureKind) => {
+    const id = addFixture(kind, wallId, placeIci(kind), side);
     if (!id) return;
     onSelect(id);
     haptic('succes');
@@ -1372,7 +1406,7 @@ export function WallElevation({
         {/* La sortie qui ABANDONNE, à gauche ; celle qui GARDE, à droite. */}
         <CroixFermer lieu="page" nom="Fermer sans garder" onFermer={fermerSansGarder} />
         <View style={styles.enteteTextes}>
-          <Text style={styles.titre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          <Text accessibilityRole="header" style={styles.titre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {titreDuMur}
           </Text>
           {/* Les cotes sont sur le dessin, et « Autre face » mène au dos : la voix les dit encore. */}
@@ -1828,22 +1862,21 @@ export function WallElevation({
                         fillOpacity={contre ? 0.1 : 0.09}
                         stroke={contre ? c.blue : c.inkFaint}
                         strokeWidth={contre ? 1.4 : 1}
-                        strokeDasharray={contre ? undefined : '5 4'}
+                        strokeDasharray={contre ? TRAIT_PLEIN : '5 4'}
                       />
-                      {(m.to - m.from) * scale > 46 && (
+                      {(m.to - m.from) * scale > 46 && nomDansSaSilhouette(m.nom ?? frCategory(m.category), Math.round(m.top * 100), (m.to - m.from) * scale, (haut - bas) * scale).map((ligne, k) => (
                         <SvgText
+                          key={k}
                           x={px((m.from + m.to) / 2)}
-                          y={py(haut) + 12}
+                          y={py(haut) + 12 + 10 * k}
                           fill={c.inkFaint}
                           fontSize={8.5}
                           fontWeight="700"
                           textAnchor="middle"
                         >
-                          {`${frCategory(m.category)} ${Math.round(
-                            m.top * 100,
-                          )}`}
+                          {ligne}
                         </SvgText>
-                      )}
+                      ))}
                     </G>
                   );
                 })}
@@ -2355,10 +2388,19 @@ export function WallElevation({
                 </Presse>
               );
             })()}
-          {/* Un mur vide dit par où commencer — sans prendre le doigt. */}
-          {modeElec && mine.length === 0 && !calqueVisible && (
-            <View style={styles.vide} pointerEvents="none">
-              <Text style={styles.videMot}>
+          {/*
+            Un mur vide dit par où commencer — sans prendre le doigt, et sans
+            cacher ce qui se lit : ni la longueur du mur au-dessus, ni les
+            hauteurs sur les côtés (voir `videHaut`).
+            Trop petit pour lui (petit iPhone, gros caractères), le mur reste
+            nu : la feuille du bas dit déjà la même chose.
+          */}
+          {modeElec && mine.length === 0 && !calqueVisible && face &&
+            (videBas - videHaut >= H_MOT_VIDE || face.len * scale >= L_MOT_VIDE) && (
+            <View
+              style={[styles.vide, { top: (videHaut + videBas - H_MOT_VIDE) / 2 }]}
+              pointerEvents="none">
+              <Text style={styles.videMot} maxFontSizeMultiplier={1}>
                 Touchez un appareil, en bas, pour le poser ici
               </Text>
             </View>
@@ -2384,7 +2426,7 @@ export function WallElevation({
           <View accessibilityLabel="Le mur, vu de face">
             <Text style={styles.dockTitre}>Le mur, vu de face</Text>
             <Text style={styles.dockSous}>
-              Ses cotes, ses portes et fenêtres, et les meubles posés devant :
+              Ses mesures, ses portes et fenêtres, et les meubles posés devant :
               de quoi prévoir une faïence, une arrivée d’eau, une étagère.
             </Text>
           </View>
@@ -2448,6 +2490,7 @@ export function WallElevation({
                           actif && styles.ensSegItemOn,
                         ]}
                         accessibilityLabel={sd.label}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => appliquer(sd.key, fusion.centre)}
                       >
                         <Svg width={18} height={18} viewBox="0 0 24 24">
@@ -2495,6 +2538,7 @@ export function WallElevation({
                           styles.ensSegLarge,
                           actif && styles.ensSegItemOn,
                         ]}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => appliquer(fusion.cote, opt.on)}
                       >
                         <Text
@@ -2590,6 +2634,7 @@ export function WallElevation({
                         hitSlop={{ top: 6, bottom: 6 }}
                         style={[styles.hauteur, actif && styles.hauteurOn]}
                         accessibilityLabel={`${cm(v)} cm`}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => {
                           moveFixture(selected.id, selected.along, v);
                           haptic('leger');
@@ -2612,6 +2657,8 @@ export function WallElevation({
                 <View style={styles.pave}>
                   <Presse
                     style={styles.pavePas}
+                    // « 5 cm » seul ne dit pas que c'est le pas des flèches.
+                    accessibilityLabel={`Pas des flèches : ${Math.round(pas * 100)} cm`}
                     onPress={() => setPas(pas === 0.01 ? 0.05 : 0.01)}
                   >
                     <Text style={styles.pavePasText} maxFontSizeMultiplier={PLAFOND_BARRE}>{`${Math.round(
@@ -2871,7 +2918,7 @@ export function WallElevation({
             <Text style={styles.dockTitre}>Poser un appareil</Text>
             <Text style={styles.dockSous}>
               Un appui le pose à sa hauteur type ; glissez-le ensuite, ou tapez
-              ses cotes.
+              ses mesures.
             </Text>
             <ScrollView
               horizontal
@@ -3165,7 +3212,6 @@ const getStyles = themedStyles((c: Palette) =>
       position: 'absolute',
       left: 0,
       right: 0,
-      top: 14,
       alignItems: 'center',
     },
     videMot: {
@@ -3424,7 +3470,7 @@ const getStyles = themedStyles((c: Palette) =>
       paddingVertical: 10,
     },
     fusionHead: { flexDirection: 'row', alignItems: 'center' },
-    fusionTitle: { color: c.blue, fontSize: 13, fontWeight: '600', flex: 1 },
+    fusionTitle: { color: c.bleuTexte, fontSize: 13, fontWeight: '600', flex: 1 },
     fusionNon: { color: c.inkFaint, fontSize: 12.5, fontWeight: '700' },
     fusionRule: {
       color: c.inkSoft,
@@ -3505,7 +3551,7 @@ const getStyles = themedStyles((c: Palette) =>
       paddingVertical: 8,
     },
     percageTitle: {
-      color: c.blue,
+      color: c.bleuTexte,
       fontSize: 10,
       fontWeight: '600',
       textTransform: 'uppercase',

@@ -156,6 +156,30 @@ siCompilateur('la lumière cuite', () => {
     expect(jourA(blanc.meubles, 1.5, 1.5)).toBeGreaterThan(1);
   });
 
+  // Vu sur l'iPhone simulé (31/12/2026) : le halo était au plafond, et le plateau, dessous, de la même clarté que le reste.
+  it('sous un abat-jour, la table ronde se détache du sol, et son bord s’adoucit', () => {
+    const abat = foyersDeLaScene([{ id: 'a', genre: 'plafond', plafond: 'dcl', x: 1.5, y: 2.5, z: 1.5, nx: 0, nz: 1, luminaire: { modele: 'abat-jour', finition: 'blanc', taille: 0.45, angle: 0, blanc: 2700, intensite: 1, descente: 0.75 } as never }]);
+    const chene = [0.8, 0.73, 0.62];
+    const m = affinerSousLesLampes(table(chene), abat);
+    const milieu = (foyers: number[]) => jourA((cuire({ ...base, meubles: m, foyers }) as Cuit).meubles, 1.5, 1.5);
+    const allumee = milieu(foyersEnNombres(abat));
+    expect(allumee).toBeGreaterThan(milieu([]) * 1.2);
+    expect(allumee).toBeGreaterThan(jourA((cuire({ ...base, meubles: m, foyers: foyersEnNombres(abat) }) as Cuit).meubles, 0.6, 1.5) * 1.15);
+    expect(allumee * chene[0] ** 2.2).toBeLessThan(0.91); // vive, jamais brûlée
+  });
+
+  // Vu sur l'iPhone simulé : dans une chambre à quatre lampes, le drap écru virait au jaune citron.
+  it('un tissu clair sous plusieurs lampes s’approche du blanc sans y buter', () => {
+    const lampes = [0.9, 1.3, 1.7, 2.1].flatMap((x) => foyersDeLaScene([{ id: `l${x}`, genre: 'plafond', plafond: 'dcl', x, y: 2.5, z: 1.5, nx: 0, nz: 1, luminaire: { modele: 'dome', finition: 'noir', taille: 0.45, angle: 0, blanc: 3000, intensite: 1, descente: 0.95 } as never }]));
+    const drap = [0.82, 0.79, 0.75];
+    const m = affinerSousLesLampes(table(drap), lampes);
+    m[0] = 2;
+    const c = cuire({ ...base, meubles: m, foyers: foyersEnNombres(lampes) }) as Cuit;
+    const vif = Math.max(...Array.from({ length: c.meubles[6] }, (_, k) => c.meubles[8 + k * 8 + 6]));
+    expect(vif * drap[0] ** 2.2).toBeLessThan(0.91); // au-delà, le rouge et le vert saturent, et le bleu reste seul en arrière
+    expect(vif).toBeGreaterThan(1.2); // il s'éclaire pour de bon
+  });
+
   it('un plateau ne se découpe que sous une lampe, sans changer de forme', () => {
     const t = table();
     expect(affinerSousLesLampes(t, [])).toBe(t);

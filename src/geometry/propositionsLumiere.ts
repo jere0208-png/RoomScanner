@@ -27,7 +27,8 @@
  * AJOUTER UNE CIRCONSTANCE : un besoin de plus dans `lesBesoins`, sa solution
  * dans `lesTaches`. Jamais un cas particulier ici.
  */
-import { aMoitieSurLeRepas, auDebut, lesAmbiances, lesSpots, lesTaches, lesVedettes, luminaire, type CoucheDeLumiere, type Famille } from './eclairageCouches';
+import { aligner, deTravers } from './eclairageAligne';
+import { aMoitieSurLeRepas, auDebut, lesAmbiances, lesSpots, lesTaches, lesVedettes, luminaire, surTable, type CoucheDeLumiere, type Famille } from './eclairageCouches';
 import { eclaireLaPiece, juger, lumiereDe, premierTri, tropPres, type Critere, type Idee, type Jugement, type Lumiere } from './eclairageNote';
 import { borne, dist, enMots, lire, Maj, pointInZone, tient, type Besoin, type Lecture, type P, type PieceAEclairer, type PointPropose } from './eclairagePiece';
 import type { Pt } from './floorplan';
@@ -288,28 +289,32 @@ function varier(js: Jugee[], max: number, premiere?: Jugee): Jugee[] {
 // ------------------------------------------------------------ dire, habiller
 
 const ORDRE: Record<string, number> = { table: 0, ilot: 1, miroir: 2, chevets: 3, plan: 4, atelier: 5, bureau: 6, rangement: 7, lecture: 8, salon: 9, centre: 10, rail: 10, trait: 10, lavage: 11 };
+/** Une table où rien ne peut pendre : ses lampes sont des spots (voir `spotsDuPlateau`). */
+const enSpots = (c: CoucheDeLumiere) => (c.famille === 'table' || c.famille === 'ilot') && c.cle.endsWith(':spots');
 const rangDe = (c: CoucheDeLumiere) => ORDRE[c.famille] ?? (c.genre === 'S' ? 12 : 13);
 
-/** Son nom court, quand elle n'est pas seule. */
-function court(c: CoucheDeLumiere, n: number, avec: CoucheDeLumiere[]): string {
+/**
+ * Son nom court, quand elle n'est pas seule : TOUJOURS UNE LAMPE, et l'endroit si la lampe seule ne le dit pas. Un lieu
+ * (« plan de travail », « centre ») ne dit rien à qui choisit une lampe : relevé de deux lecteurs neufs sur deux.
+ */
+function court(c: CoucheDeLumiere, n: number): string {
   if (c.genre === 'S') {
-    if (c.famille === 'angles') return n === 4 ? 'quatre angles' : 'un spot par angle';
+    if (c.famille === 'angles') return 'un spot par angle';
     if (c.famille === 'paires') return n / 2 === 1 ? 'une paire de spots' : `${enMots(n / 2)} paires de spots`;
     if (c.famille === 'pourtour') return 'spots tout autour';
     return n === 1 ? 'un spot' : `${enMots(n)} spots`;
   }
-  if (c.famille === 'centre') return c.points.length > 1 ? c.nom.replace(' en rangs', '') : avec.some((x) => /angles|pourtour/.test(x.famille)) ? 'centre' : c.cle.startsWith('V:suspension') ? 'suspension' : 'plafonnier';
-  if (c.famille === 'salon') return avec.some((x) => x.genre === 'T') ? 'salon' : 'suspension au salon';
+  if (c.famille === 'centre') return c.points.length > 1 ? c.nom.replace(' en rangs', '') : c.cle.startsWith('V:suspension') ? 'suspension' : 'plafonnier';
+  if (c.famille === 'salon') return 'suspension au salon';
   if (c.famille === 'rail') return 'rail de spots';
   if (c.famille === 'trait') return 'ligne lumineuse';
-  if (c.famille === 'corniche') return 'bande LED';
-  if (c.famille === 'chevets') return c.nom;
-  if (c.famille === 'rangement') return c.nom.startsWith('bib') ? 'bibliothèque' : 'rangements';
-  if (c.famille === 'bureau' && c.points.every((p) => p.kind === 'spot')) return 'bureau';
-  if (c.famille === 'atelier') return c.cle.includes('linge') ? 'coin linge' : 'établi';
-  if (c.cle.startsWith('T:douche')) return 'douche';
-  if (c.famille === 'table' || c.famille === 'ilot' || c.famille === 'bureau') return c.nom.replace(/ lumineuse/, '').replace(/ sur l.*/, '');
-  return c.nom;
+  if (c.famille === 'corniche') return 'ruban lumineux';
+  if (c.famille === 'appliques') return c.nom.replace(/ au mur$/, '');
+  if (c.cle.startsWith('T:douche')) return 'spot de douche';
+  if (enSpots(c)) return `${n > 1 ? 'spots' : 'spot'} ${c.famille === 'ilot' ? 'd’îlot' : 'de table'}`;
+  if (c.famille === 'table' || c.famille === 'ilot' || (c.famille === 'bureau' && c.points.some((p) => p.kind !== 'spot'))) return c.nom.replace(/ sur l.*/, '');
+  // Une couche allégée en route dit ce qu'il en reste.
+  return n === 1 ? c.nom.replace(/^spots/, 'spot') : c.nom;
 }
 
 /** Ce que l'œil voit d'abord : c'est cela que dit le nom. */
@@ -321,7 +326,7 @@ function couchesDites(i: Idee): { c: CoucheDeLumiere; mot: string; n: number }[]
   const cs = i.couches.filter((c) => c.genre !== 'X').sort((a, b) => rangDe(a) - rangDe(b));
   return cs.map((c) => {
     const n = c.points.filter((p) => i.points.includes(p)).length;
-    return { c, n, mot: court(c, n, cs) };
+    return { c, n, mot: court(c, n) };
   });
 }
 
@@ -333,27 +338,30 @@ function nommer(i: Idee, pris: Set<string>): string | null {
   const surTable = cs[0].c.famille === 'table' || cs[0].c.famille === 'ilot';
   if (cs.length === 1) essais.push(entier(cs[0]));
   else {
-    if (surTable && cs.some((x) => x.c.famille === 'salon')) essais.push(cs[0].c.famille === 'ilot' ? 'suspensions îlot et salon' : cs[1].c.famille === 'ilot' ? 'suspensions table, îlot et salon' : 'suspensions repas et salon');
-    if (surTable && cs[1].c.famille === 'table') {
-      const reste = cs.slice(2).sort((x, y) => vu(y.c) - vu(x.c))[0];
-      essais.push(...(reste ? [`deux tables et ${reste.mot}`] : []), 'suspensions sur deux tables');
-    }
-    if (surTable && cs[1].c.famille === 'ilot') {
-      const reste = cs.slice(2).sort((x, y) => vu(y.c) - vu(x.c))[0];
-      essais.push(...(reste ? [`table, îlot et ${reste.mot}`] : []), 'suspensions table et îlot');
+    // Deux endroits, un seul mot : « suspensions », ou « lampes » s'il s'y trouve une barre.
+    const pendues = cs.filter((x) => ['table', 'ilot', 'salon'].includes(x.c.famille));
+    const mot = pendues.some((x) => x.c.cle.endsWith('barre') || enSpots(x.c)) ? 'lampes' : 'suspensions';
+    const reste = cs.filter((x) => !pendues.includes(x)).sort((x, y) => vu(y.c) - vu(x.c))[0];
+    if (surTable && pendues.length > 1) {
+      const [ilot, table, salon] = ['ilot', 'table', 'salon'].map((q) => pendues.filter((x) => x.c.famille === q).length);
+      if (salon) essais.push(`${mot} ${ilot ? 'à l’îlot' : 'à table'} et au salon`);
+      if (table > 1) essais.push(...(reste ? [`${mot} de table et ${reste.mot}`] : []), `${mot} sur deux tables`);
+      if (ilot && table) essais.push(...(reste ? [`${mot} et ${reste.mot}`] : []), `${mot} sur la table et l’îlot`);
     }
     // Les deux couches qu'on voit le plus ; puis d'autres paires, si ce nom est pris.
     const paires = cs.flatMap((a, k) => cs.slice(k + 1).map((b) => ({ a, b, v: vu(a.c) + vu(b.c) }))).sort((x, y) => y.v - x.v);
-    for (const { a, b } of paires.slice(0, 1)) essais.push(`${a.mot} et ${b.mot}`, ...(surTable ? [`${entier(a)} et ${b.mot}`] : []));
+    for (const { a, b } of paires.slice(0, 1)) essais.push(...(surTable ? [`${entier(a)} et ${b.mot}`] : []), `${a.mot} et ${b.mot}`);
     if (cs.length > 2) essais.push(`${cs[0].mot}, ${cs[1].mot} et ${cs[2].mot}`);
     if (surTable && cs.length === 2) essais.push(entier(cs[0]));
     for (const { a, b } of paires.slice(1)) essais.push(`${a.mot} et ${b.mot}`);
   }
   for (const e of essais) {
     if (/^(.+) et \1$/.test(e)) continue;
-    const nom = Maj(e);
+    // « Spots de cuisine et quatre spots » se lit deux fois la même chose : « et quatre autres ».
+    if (/^suspension et suspension/.test(e)) continue;
+    const nom = Maj(e.replace(/(suspensions?\b.*) et suspension au salon$/, '$1 et une au salon').replace(/^(spots? [^,]*) et (\S+) spot(s?)$/, '$1 et $2 autre$3'));
     const mots = nom.split(' ').length;
-    if (nom.length <= 38 && mots >= 2 && mots <= 7 && !pris.has(nom)) return nom;
+    if (nom.length <= 42 && mots >= 2 && mots <= 7 && !pris.has(nom)) return nom;
   }
   return null;
 }
@@ -363,17 +371,17 @@ function enClair({ c, n }: { c: CoucheDeLumiere; n: number }, toutes: CoucheDeLu
   const spots = n === 1 ? 'un spot' : `${enMots(n)} spots`;
   const lampes = n === 1 ? 'une suspension' : `${enMots(n)} suspensions`;
   switch (c.famille) {
-    case 'table': case 'ilot': return `${c.cle.endsWith('barre') ? 'une barre lumineuse' : lampes} au-dessus ${c.famille === 'ilot' ? 'de l’îlot' : !/^T:[a-z]+2:/.test(c.cle) ? 'de la table' : toutes.some((x) => x !== c && [x.besoin, ...(x.sert ?? [])].some((b) => b?.quoi === 'manger')) ? 'de l’autre table' : 'd’une des deux tables'}`;
+    case 'table': case 'ilot': return `${c.cle.endsWith('barre') ? 'une barre lumineuse' : enSpots(c) ? spots : lampes} au-dessus ${c.famille === 'ilot' ? 'de l’îlot' : !/^T:[a-z]+2:/.test(c.cle) ? 'de la table' : toutes.some((x) => x !== c && [x.besoin, ...(x.sert ?? [])].some((b) => b?.quoi === 'manger')) ? 'de l’autre table' : 'd’une des deux tables'}`;
     case 'bureau': return `${c.points.every((p) => p.kind === 'spot') ? spots : c.cle.endsWith('barre') ? 'une barre lumineuse' : lampes} au-dessus du bureau`;
     case 'salon': return 'une suspension au salon';
     case 'plan': return `${spots} sur le plan de travail`;
-    case 'rangement': return `${spots} devant ${c.nom.startsWith('bib') ? 'la bibliothèque' : 'les placards'}`;
+    case 'rangement': return `${spots} devant ${c.nom.endsWith('bibliothèque') ? 'la bibliothèque' : 'les placards'}`;
     case 'atelier': return `${spots} au-dessus ${c.cle.includes('linge') ? 'des machines' : 'de l’établi'}`;
     case 'chevets': return (c.sert?.size ?? 0) > 1 ? (n > 1 ? 'une lampe près de chaque lit' : 'une lampe entre les deux lits') : n > 1 ? 'une lampe de chaque côté du lit' : 'une lampe près du lit';
     case 'miroir': return c.cle === 'T:douche' ? 'un spot dans la douche' : c.cle.endsWith('cotes') ? 'une applique de chaque côté du miroir' : c.cle.endsWith('dessus') ? 'une réglette au-dessus du miroir' : `${spots} devant le miroir`;
     case 'lecture': return 'une applique près du fauteuil';
     case 'lavage': return `${spots} vers le mur`;
-    case 'corniche': return 'une bande LED tout autour du plafond';
+    case 'corniche': return 'un ruban lumineux tout autour du plafond';
     case 'rail': return 'un rail de spots au plafond';
     case 'trait': return 'une ligne lumineuse au plafond';
     case 'appliques': return n === 1 ? 'une applique au mur' : `${enMots(n)} appliques aux murs`;
@@ -384,6 +392,10 @@ function enClair({ c, n }: { c: CoucheDeLumiere; n: number }, toutes: CoucheDeLu
     default: return n === 1 ? 'un spot au plafond' : `${spots} au plafond`;
   }
 }
+
+/** « Bande LED » est un mot de métier : on ne le dit qu'à qui a allumé le mode Électricité. */
+export const enElectricien = (mots: string): string =>
+  mots.replace(/\bun ruban lumineux/g, 'une bande LED').replace(/\bUn ruban lumineux/g, 'Une bande LED').replace(/\bruban lumineux/g, 'bande LED').replace(/\bRuban lumineux/g, 'Bande LED');
 
 /** Seule, une couche dit pourquoi elle est là ; à plusieurs, chacune dit ce qu'elle pose et où. Rien n'est caché. */
 function expliquer(i: Idee, j: Jugement): string {
@@ -399,7 +411,7 @@ function habiller(l: Lecture, i: Idee, style: StyleDeLuminaire, k: number): Idee
   for (const p of i.points) {
     if (i.couches.some((c) => c.genre === 'X' && c.points.includes(p))) { neufs.set(p, p); continue; }
     const f = luminaire(l, p.role, p.voulu, style, p.kind === 'spot' ? 0 : k);
-    if (!f || (p.kind === 'dcl' && !tient(l, p.at, p.role === 'centre' ? 'suspension' : 'plafonnier', f.d, i.couches.some((c) => c.famille === 'salon' && c.points.includes(p))))) return null;
+    if (!f || (p.kind === 'dcl' && !tient(i.couches.some((c) => c.besoin?.plateau && c.points.includes(p)) ? surTable(l) : l, p.at, p.role === 'centre' ? 'suspension' : 'plafonnier', f.d, i.couches.some((c) => c.famille === 'salon' && c.points.includes(p))))) return null;
     // Un autre modèle est parfois plus large.
     if (i.couches.some((c) => c.famille === 'salon' && c.points.includes(p)) && aMoitieSurLeRepas(l, p.at, f.d / 2)) return null;
     neufs.set(p, { ...p, luminaire: { ...f.lum }, modele: f.m });
@@ -459,11 +471,17 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
     if (!j.grave) bonnes = jugees.filter((x) => x.j.note > j.note + 1);
   }
 
+  // Au banc : une table sans lampe, à quelle étape l'a-t-elle perdue ?
+  if (journal) for (const b of l.besoins.filter(estUnPlateau)) {
+    const n = (is: Idee[]) => is.filter((i) => plateauxServis({ ...l, besoins: [b] }, i.couches)).length;
+    journal(`plateau ${b.meuble!.cx.toFixed(2)};${b.meuble!.cz.toFixed(2)} : ${n(triees.map((x) => x.idee))} composées, ${n(saines.map((x) => x.idee))} claires, ${n(finales.map((x) => x.idee))} finales, ${n(bonnes.map((x) => x.idee))} bonnes`);
+  }
   const pris = new Set<string>();
   const usages = new Map<string, number>();
   const posees: P[][] = [];
   const out: PropositionDEclairage[] = [];
   const servis = new Map<PropositionDEclairage, number>();
+  const travers = new Set<PropositionDEclairage>();
   const voulu = options.max ?? MAX_PROPOSITIONS;
   const bas = (bonnes[0]?.j.note ?? 0) - 9;
   const conseil = ({ idee, j }: Jugee) => (j.note < bas ? -1e3 : 0) + commeConseil(l, j.note, idee.points.length, idee.couches.filter((c) => c.genre !== 'X').map((c) => c.famille), plateauxServis(l, idee.couches));
@@ -481,14 +499,21 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
     for (const style of l.style ? [l.style] : TOUS.map((_, d) => TOUS[(tour + d) % TOUS.length])) {
       const roles = [...new Set(idee.points.filter((p) => p.kind !== 'spot').map((p) => `${style}${p.role}`))];
       const k = roles.reduce((t, c) => Math.max(t, usages.get(c) ?? 0), 0);
-      const essai = habiller(l, idee, style, k) ?? habiller(l, idee, style, 0);
-      if (!essai) continue;
-      const neuve = { ...essai, E: lum.somme(essai.points) };
-      const essaye = premierTri(l, lum, neuve);
-      const t = essaye.faible && j.douce ? { ...essaye, grave: null, douce: true } : essaye;
-      const jj = t.grave ? null : juger(l, lum, neuve, t);
-      if (!jj || jj.grave || neuve.points.some((p, a) => neuve.points.some((q, b) => b > a && coucheDe(neuve, p) !== coucheDe(neuve, q) && tropPres(p, q)))) continue;
-      [vetue, jv] = [neuve, jj];
+      const juste = (essai: Idee | null): Jugee | null => {
+        if (!essai) return null;
+        const neuve = { ...essai, E: lum.somme(essai.points) };
+        const essaye = premierTri(l, lum, neuve);
+        const t = essaye.faible && j.douce ? { ...essaye, grave: null, douce: true } : essaye;
+        const jj = t.grave ? null : juger(l, lum, neuve, t);
+        if (!jj || jj.grave || neuve.points.some((p, a) => neuve.points.some((q, b) => b > a && coucheDe(neuve, p) !== coucheDe(neuve, q) && tropPres(p, q)))) return null;
+        return { idee: neuve, j: jj };
+      };
+      const bonne = juste(habiller(l, idee, style, k) ?? habiller(l, idee, style, 0));
+      if (!bonne) continue;
+      // Un rang presque en face d'une lampe se met en face, si l'idée n'y perd rien.
+      const droite = juste(aligner(l, bonne.idee));
+      const garder = droite && droite.j.note >= bonne.j.note - 4 ? droite : bonne;
+      [vetue, jv] = [garder.idee, garder.j];
       for (const c of roles) usages.set(c, k + 1);
       break;
     }
@@ -505,10 +530,12 @@ export function proposerEclairage(piece: PieceAEclairer, options: OptionsDePropo
       ...(garde ? { complete: true } : {}),
     });
     servis.set(out[out.length - 1], plateauxServis(l, vetue.couches));
+    // Une pièce ronde ou hachée n’a pas de ligne : rien n’y est « de travers ».
+    if (l.contour.length <= 8 && deTravers(vetue.points)) travers.add(out[out.length - 1]);
   }
   // L'ordre du choix : la meilleure, puis la meilleure des autres. Trois sœurs ne se suivent pas en tête.
   const plancher = Math.max(0, ...out.map((p) => p.note)) - 10;
-  const rang = (p: PropositionDEclairage) => (p.note < plancher ? -1e3 : 0) + commeConseil(l, p.note, p.points.length, p.familles, servis.get(p)!);
+  const rang = (p: PropositionDEclairage) => (p.note < plancher ? -1e3 : 0) + commeConseil(l, p.note, p.points.length, p.familles, servis.get(p)!) - (travers.has(p) ? 4 : 0);
   const tete = out.reduce((k, p, i) => (rang(p) > rang(out[k]) ? i : k), 0);
   if (out.length) out.unshift(...out.splice(tete, 1));
   return out.map((p, i) => ({ ...p, id: `${garde ? 'plus-' : ''}${p.famille}-${i}` }));

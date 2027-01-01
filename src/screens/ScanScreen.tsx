@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
+  Platform,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScan, RoomScanView, scanEvents } from 'react-native-room-scan';
@@ -177,6 +178,24 @@ export function ScanScreen() {
     return () => clearTimeout(t);
   }, [processing]);
   /*
+    CE QUI REMPLACE LES BOUTONS SE DIT. L'attente, la pause et l'échec
+    arrivent à la place de ce que VoiceOver était en train de lire, sans un
+    mot : on restait devant une caméra muette. (La pause imposée par un appel
+    s'annonce déjà, avec sa raison, dans `useRoomScan`.)
+  */
+  const annonceDeLEtat = processing
+    ? assemblageLong
+      ? 'C’est plus long que prévu. Vous pouvez attendre, ou quitter le scan.'
+      : 'Votre plan arrive.'
+    : enPanne
+      ? `${expliquer('releve').titre}. ${wallCount > 0 ? ASSEMBLAGE_RATE : expliquer('releve', error).message}`
+      : paused && !interruption
+        ? 'Scan en pause. Revenez au même endroit et visez un mur déjà scanné.'
+        : null;
+  useEffect(() => {
+    annoncer(annonceDeLEtat);
+  }, [annonceDeLEtat]);
+  /*
     CE QU'ON SCANNE, RAPPELÉ EN ENTRANT — voir `contexteDuScan`. Lu une fois,
     à l'ouverture : l'étage et la pièce ajoutée sont décidés avant l'écran.
     La pastille tient quatre secondes : elle partait au premier mur trouvé,
@@ -187,6 +206,7 @@ export function ScanScreen() {
   const [contexteVisible, setContexteVisible] = useState(true);
   useEffect(() => {
     if (!contexte) return;
+    annoncer(contexte);
     const t = setTimeout(() => setContexteVisible(false), DUREE_CONTEXTE);
     return () => clearTimeout(t);
   }, [contexte]);
@@ -276,6 +296,17 @@ export function ScanScreen() {
     secondes) ; la phrase reste tant que l'état dure, et VoiceOver l'entend
     une fois.
   */
+  /*
+    LA PIÈCE S'ALLUME, ET C'EST ELLE QUI VIBRE — sur iPhone, ce qui est reconnu
+    brille à sa place, avec une touche légère. Le compteur vibrait déjà à chaque
+    trouvaille : les deux ensemble bourdonneraient. Il reprend la main si
+    l'habillage se retire (cadence trop basse), et ne l'a jamais perdue ailleurs.
+  */
+  const [pieceSAllume, setPieceSAllume] = useState(Platform.OS === 'ios');
+  useEffect(() => {
+    const abo = scanEvents.addListener('onHabillage', (e: { actif?: boolean }) => setPieceSAllume(!!e.actif));
+    return () => abo.remove();
+  }, []);
   const [energie, setEnergie] = useState<EtatEnergie | null>(null);
   const phraseEnergie = alerteEnergie(energie);
   useEffect(() => {
@@ -430,6 +461,7 @@ export function ScanScreen() {
               libelle={(n < 2 ? label.slice(0, -1) : label).toLowerCase()}
               ouverture={ouverture}
               actif={!paused && !processing}
+              vibre={!pieceSAllume}
               style={[styles.stat, i > 0 && styles.statBorder]}
               styleValeur={styles.statValue}
               styleLibelle={styles.statLabel}
@@ -513,6 +545,7 @@ export function ScanScreen() {
         <View style={[styles.bottomHud, { bottom: bas }]} pointerEvents="box-none">
           <Presse
             style={styles.pauseButton}
+            accessibilityRole="button"
             accessibilityLabel="Mettre en pause"
             onPress={pause}>
             {/* Icône dessinée : même hauteur (18) que l'éclair et la croix. */}
@@ -524,11 +557,16 @@ export function ScanScreen() {
           {/* Pendant l'assemblage, « Terminer » s'efface et ne répond plus. */}
           <Presse
             style={[styles.stopButton, processing && styles.cacheEnAssemblage]}
+            accessibilityRole="button"
             accessibilityLabel="Terminer"
             accessibilityState={{ disabled: processing }}
             disabled={processing}
             onPress={terminer}>
-            <Text style={styles.stopText}>Terminer</Text>
+            <Svg width={24} height={24} viewBox="0 0 24 24">
+              <Path d="M5 12.5 L10 17.5 L19 7" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </Svg>
+            {/* Comme le compteur : agrandi, il rejoindrait la maquette d'Apple. */}
+            <Text style={styles.stopText} maxFontSizeMultiplier={1}>Terminer</Text>
           </Presse>
         </View>
       )}
@@ -611,6 +649,7 @@ export function ScanScreen() {
           ) : (
             <Presse
               style={styles.panneBouton}
+              accessibilityRole="button"
               accessibilityLabel="Quitter le scan"
               onPress={cancel}>
               <Text style={styles.panneBoutonTexte}>Quitter le scan</Text>
@@ -799,7 +838,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     right: 16,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-end',
   },
   pauseButton: {
     width: 54,
@@ -815,18 +854,25 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   pauseIcon: { color: c.scanInk, fontSize: 16, fontWeight: '700' },
   stopButton: {
     backgroundColor: c.blue,
-    borderRadius: 27,
-    // Resserré : la miniature qu'Apple dessine en bas au centre (130 points de
-    // large) passait dessous. Le bouton garde ses 50 points de haut.
-    paddingHorizontal: 18,
-    paddingVertical: 16,
+    borderRadius: 20,
+    /*
+      ÉTROIT, LE MOT SOUS LA COCHE — la maquette qu'Apple dessine en bas touchait
+      encore ce bouton (relevé du patron, 31/12/2026). Mesurée sur son écran de
+      393 points, elle va de 137 à 285 et tourne avec le téléphone : jusqu'à 294.
+      Rien ne permet de la déplacer ; ce bouton commence à 305.
+    */
+    width: 72,
+    height: 62,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
     shadowColor: c.blue,
     shadowOpacity: 0.5,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 5,
   },
-  stopText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  stopText: { color: '#FFFFFF', fontSize: 14, lineHeight: 17, fontWeight: '700' },
   processing: {
     position: 'absolute',
     top: 0,

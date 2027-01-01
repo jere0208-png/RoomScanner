@@ -18,7 +18,8 @@
  * garder, l'envoyer, le coller dans un message.
  */
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
@@ -109,7 +110,7 @@ export function JournalSheet({
         <View style={s.bloc}>
           <Text style={s.entete}>RELEVÉS BRUTS</Text>
           <Text style={s.message}>
-            Le scan tel que l’iPhone l’a vu. Envoyez-le avec vos cotes prises au mètre pour améliorer la précision des plans.
+            Le scan tel que l’iPhone l’a vu. Envoyez-le avec vos mesures prises au mètre pour améliorer la précision des plans.
           </Text>
           {releves.slice(0, 5).map((r) => (
             <Presse
@@ -203,7 +204,7 @@ const getStyles = themedStyles((c: Palette) =>
     /* La pile en petit : elle sert à la recopier, pas à la lire. */
     pile: { color: c.inkFaint, fontSize: 10.5, lineHeight: 14, marginTop: 6 },
     partager: { alignSelf: 'flex-start', paddingVertical: 8, marginTop: 6 },
-    partagerMot: { color: c.blue, fontSize: 14.5, fontWeight: '700' },
+    partagerMot: { color: c.bleuTexte, fontSize: 14.5, fontWeight: '700' },
     releve: { color: c.inkSoft, fontSize: 12, marginTop: 2 },
     vider: { alignSelf: 'center', paddingVertical: 12, marginTop: 4 },
     viderMot: { color: c.dangerTexte, fontSize: 14.5, fontWeight: '700' },

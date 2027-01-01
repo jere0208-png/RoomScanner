@@ -10,15 +10,16 @@
  * apparaissait et disparaissait avec les constats : un verdict qui bouge de
  * place ne se consulte pas, il se cherche. Il tient maintenant dans un rond
  * posé contre le sélecteur de vue — toujours là, toujours au même endroit —
- * et c'est sa COULEUR qui parle : rouge qui pulse tant qu'une alerte reste,
- * vert plein quand le logement est bon.
+ * et c'est sa COULEUR qui parle : rouge qui pulse tant qu'une erreur reste,
+ * gris s'il reste seulement à poser, vert plein quand le logement est bon.
  *
  * L'onde est une seule bague qui s'élargit en s'effaçant, quatre secondes
  * de période : assez lente pour dire « viens voir » sans crier — le mot du
  * patron est « légère ».
  */
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { ombreBouton, PLAFOND_BARRE, themedStyles, useTheme, type Palette } from '../theme';
@@ -34,12 +35,16 @@ const D = 44;
 
 export function ControlePastille({
   alertes,
+  manques = 0,
   commence = true,
   releve = false,
   aPrevoir = false,
   onPress,
 }: {
+  /** Ce qui est FAUX. Lui seul se compte, et lui seul est rouge. */
   alertes: number;
+  /** Ce qui reste à poser : le bouclier devient gris, sans compte (voir `estUnManque`). */
+  manques?: number;
   /** Une alimentation n'est pas comptée : « conforme » tout court le tairait. */
   aPrevoir?: boolean;
   /**
@@ -101,7 +106,7 @@ export function ControlePastille({
     return () => boucle.stop();
   }, [enAlerte, onde, reduit]);
 
-  const teinte = !commence ? c.inkFaint : enAlerte ? c.danger : c.green;
+  const teinte = enAlerte ? c.danger : !commence || manques > 0 ? c.inkFaint : c.green;
   return (
     <Animated.View style={styles.cadre}>
       {enAlerte && commence && (
@@ -140,6 +145,8 @@ export function ControlePastille({
               'Contrôle des normes'
             : enAlerte
               ? `Contrôle — ${alertes} point${alertes > 1 ? 's' : ''} à corriger`
+              : manques > 0
+                ? `Contrôle — ${manques} point${manques > 1 ? 's' : ''} à compléter`
               : aPrevoir
                 ? 'Contrôle — rien à corriger, une alimentation à prévoir'
                 : 'Contrôle — conforme'

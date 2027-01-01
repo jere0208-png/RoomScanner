@@ -230,8 +230,6 @@ describe('les commandes suivent le meuble', () => {
           selectedObjectId="o1"
           showObjectDims={cotes}
           onSelectObject={() => {}}
-          onDeleteObject={() => {}}
-          onToggleObjectDims={() => {}}
         />,
       );
     });
@@ -258,71 +256,30 @@ describe('les commandes suivent le meuble', () => {
   };
 
   /*
-    UNE CORBEILLE, PAS UNE CROIX — décision du patron, 30 décembre : la croix
-    rouge se lisait « fermer ». Le mur a suivi le 31 (voir plus bas).
+    MIS À JOUR — accord du patron : les cinq ronds sont dans la fiche du
+    meuble (`fichedumeuble`). Il reste sur le plan la flèche qui le tourne au
+    degré près, sous « Mesures » avec les poignées de côté.
   */
-  it('un meuble se retire par la corbeille commune, au même endroit, sous le même doigt', () => {
-    const tree = planAvec(2.5, 2, false);
-    const bouton = tree.root.findAll(
-      (n) => n.props?.accessibilityLabel === 'Retirer le meuble' && typeof n.props.onPress === 'function',
-    )[0];
-    expect(bouton.findAllByType(CloseCross)).toHaveLength(0);
-    expect(bouton.findAll((n) => n.props?.d === SOLAIRES.supprimer).length).toBeGreaterThan(0);
-    const st = StyleSheet.flatten(bouton.props.style) as { width: number; backgroundColor: string };
-    expect([st.width, bouton.props.hitSlop.top]).toEqual([34, 6]);
-    expect(st.backgroundColor).toBe(light.danger);
-  });
-
-  it('pose ses trois commandes en rangée, à quelques points du meuble', () => {
-    const tree = planAvec(2.5, 2, false);
-    const tourne = pose(tree, 'Pivoter le meuble');
-    const coter = pose(tree, 'Cotes du meuble');
-    const retirer = pose(tree, 'Retirer le meuble');
-    expect(tourne).not.toBeNull();
-    expect(coter).not.toBeNull();
-    expect(retirer).not.toBeNull();
-    // Sur UNE ligne : les trois pastilles font 34 points, elles partagent
-    // donc le même bord haut.
-    expect(coter!.top).toBeCloseTo(tourne!.top, 0);
-    expect(retirer!.top).toBeCloseTo(tourne!.top, 0);
-    // Régulièrement espacées, et dans l'ordre : pivoter, coter, retirer.
-    const e1 = coter!.left - tourne!.left;
-    const e2 = retirer!.left - coter!.left;
-    expect(e1).toBeGreaterThan(0);
-    expect(Math.abs(e1 - e2)).toBeLessThan(1);
-    // ET PRÈS DU MEUBLE. La poignée de déplacement épouse son emprise :
-    // c'est elle qui donne le contour, à l'écran, sans refaire la
-    // projection à la main.
-    const emprise = tree.root.findByType(ObjectDragHandle).props;
-    const hautDuMeuble = emprise.center.y - emprise.half.y;
-    const basDesBoutons = tourne!.top + 34;
-    // La rangée est AU-DESSUS du meuble, et le frôle : quelques points, pas
-    // la moitié du plan.
-    expect(basDesBoutons).toBeLessThanOrEqual(hautDuMeuble);
-    expect(hautDuMeuble - basDesBoutons).toBeLessThan(30);
-    // Centrée sur lui, aussi : la rangée ne penche pas d'un côté.
-    const milieuRangee = (tourne!.left + retirer!.left + 34) / 2;
-    expect(Math.abs(milieuRangee - emprise.center.x)).toBeLessThan(2);
-  });
-
-  /**
-   * ET RIEN NE SE SUPERPOSE.
-   *
-   * Avec les cotes, la rangée de commandes mordait sur la poignée du bord
-   * haut : deux cibles au même endroit, dont on ne sait laquelle répondra.
-   */
-  it('ne pose aucune commande sur une poignée', () => {
+  it('la poignée qui tourne : avec les cotes seulement, au-dessus du meuble et centrée', () => {
+    expect(pose(planAvec(2.5, 2, false), 'Pivoter le meuble')).toBeNull();
     const tree = planAvec(2.5, 2, true);
-    const rangee = pose(tree, 'Cotes du meuble')!;
-    const haut = pose(tree, 'Étirer le côté profondeur-')!;
-    // La pastille fait 34 points, la zone de la poignée 40.
-    const basRangee = rangee.top + 34;
-    expect(basRangee).toBeLessThanOrEqual(haut.top);
+    const tourne = pose(tree, 'Pivoter le meuble')!;
+    const emprise = tree.root.findByType(ObjectDragHandle).props;
+    const vide = emprise.center.y - emprise.half.y - (tourne.top + 34);
+    expect(vide).toBeGreaterThanOrEqual(0);
+    expect(vide).toBeLessThan(50);
+    expect(Math.abs(tourne.left + 17 - emprise.center.x)).toBeLessThan(2);
+  });
+
+  /** Deux cibles au même endroit : on ne sait laquelle répondra. */
+  it('elle ne se pose pas sur la poignée du bord haut', () => {
+    const tree = planAvec(2.5, 2, true);
+    expect(pose(tree, 'Pivoter le meuble')!.top + 34).toBeLessThanOrEqual(pose(tree, 'Étirer le côté haut')!.top);
   });
 
   it('n’offre les poignées de côté qu’avec les cotes', () => {
     const sans = planAvec(2.5, 2, false);
-    const cotes = ['largeur+', 'largeur-', 'profondeur+', 'profondeur-'];
+    const cotes = ['droit', 'gauche', 'haut', 'bas'];
     for (const c of cotes) {
       expect(pose(sans, `Étirer le côté ${c}`)).toBeNull();
     }
@@ -335,17 +292,16 @@ describe('les commandes suivent le meuble', () => {
   /**
    * ET ELLES DISPARAISSENT AVEC LUI.
    *
-   * Un meuble poussé hors du cadre laissait ses boutons collés au bord,
+   * Un meuble poussé hors du cadre laissait ses poignées collées au bord,
    * sans plus rien à commander de visible.
    */
   it('efface tout quand le meuble sort du champ', () => {
     const dedans = planAvec(2.5, 2, true);
-    expect(pose(dedans, 'Retirer le meuble')).not.toBeNull();
+    expect(pose(dedans, 'Pivoter le meuble')).not.toBeNull();
     // Très loin sur la droite : le meuble n'est plus dans le cadre.
     const dehors = planAvec(60, 2, true);
-    expect(pose(dehors, 'Retirer le meuble')).toBeNull();
     expect(pose(dehors, 'Pivoter le meuble')).toBeNull();
-    expect(pose(dehors, 'Étirer le côté largeur+')).toBeNull();
+    expect(pose(dehors, 'Étirer le côté droit')).toBeNull();
   });
 });
 /**

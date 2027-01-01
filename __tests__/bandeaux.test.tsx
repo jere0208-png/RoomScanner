@@ -360,7 +360,7 @@ describe('l’écran des résultats', () => {
     )[0];
     expect(meuble).toBeDefined();
     act(() => meuble.props.onPress());
-    expect(bouton(tree, 'Cotes du meuble')).toBeDefined();
+    expect(bouton(tree, 'Mesures du meuble')).toBeDefined();
     const sol = tree.root
       .findAll((n) => typeof n.props?.onPress === 'function')
       .find(
@@ -369,7 +369,7 @@ describe('l’écran des résultats', () => {
       );
     act(() => sol!.props.onPress());
     // Le meuble est lâché…
-    expect(bouton(tree, 'Cotes du meuble')).toBeUndefined();
+    expect(bouton(tree, 'Mesures du meuble')).toBeUndefined();
     // …et la pièce n'est PAS prise à sa place.
     expect(textes(tree)).not.toContain('Renommer');
   });
@@ -754,7 +754,7 @@ describe('l’écran des résultats', () => {
     const carte = carteFixe(tree);
     expect(carte).toBeDefined();
     // Les gestes de l'ancienne barre ne vivent plus QUE dans la carte.
-    for (const geste of ['Porte ou fenêtre', 'Retirer']) {
+    for (const geste of ['Porte, fenêtre', 'Retirer']) {
       const partout = tree.root.findAll(
         (n) => n.props?.accessibilityLabel === geste && typeof n.props?.onPress === 'function',
       );
@@ -820,7 +820,7 @@ describe('l’écran des résultats', () => {
       .findAll((n) => typeof n.props?.onPress === 'function' && typeof n.props?.accessibilityLabel === 'string')
       .map((n) => n.props.accessibilityLabel as string);
     // « Type » : porteur, placo, doublage… (dossier d'architecte du patron).
-    for (const g of ['Mesures', 'Laser', 'Épaisseur', 'Type de mur', 'Cloison en T', 'Porte ou fenêtre', 'Retirer']) {
+    for (const g of ['Mesures', 'Laser', 'Épaisseur', 'Type de mur', 'Cloison en T', 'Porte, fenêtre', 'Retirer']) {
       expect(gestes).toContain(g);
     }
     // Une ligne qui glisse, pas deux rangées empilées sur le plan.
@@ -952,12 +952,12 @@ describe('l’écran des résultats', () => {
       jest.advanceTimersByTime(500);
     });
     // Et en sortant de l'édition, le meuble tenu est lâché.
-    expect(bouton(tree, 'Cotes du meuble')).toBeDefined();
+    expect(bouton(tree, 'Mesures du meuble')).toBeDefined();
     act(() => bouton(tree, 'Terminer')!.props.onPress());
     act(() => {
       jest.advanceTimersByTime(500);
     });
-    expect(bouton(tree, 'Cotes du meuble')).toBeUndefined();
+    expect(bouton(tree, 'Mesures du meuble')).toBeUndefined();
   });
 
   it('déplace le meuble d’un centimètre à la flèche', () => {
@@ -972,7 +972,7 @@ describe('l’écran des résultats', () => {
     )[0];
     expect(meuble).toBeDefined();
     act(() => meuble!.props.onPress());
-    const cotes = bouton(tree, 'Cotes du meuble');
+    const cotes = bouton(tree, 'Mesures du meuble');
     expect(cotes).toBeDefined();
     act(() => cotes!.props.onPress());
 
@@ -1010,7 +1010,7 @@ describe('l’écran des résultats', () => {
     )[0];
     expect(meuble).toBeDefined();
     act(() => meuble!.props.onPress());
-    const cotes = bouton(tree, 'Cotes du meuble');
+    const cotes = bouton(tree, 'Mesures du meuble');
     expect(cotes).toBeDefined();
     act(() => cotes!.props.onPress());
 
@@ -1038,7 +1038,7 @@ describe('l’écran des résultats', () => {
       String(n.props?.accessibilityLabel ?? '').startsWith('Meuble'),
     )[0];
     act(() => meuble!.props.onPress());
-    act(() => bouton(tree, 'Cotes du meuble')!.props.onPress());
+    act(() => bouton(tree, 'Mesures du meuble')!.props.onPress());
     expect(tree.root.findAllByType(TextInput)).toHaveLength(0);
   });
 
@@ -1334,7 +1334,8 @@ describe('les feuilles de l’écran des résultats', () => {
       .findAllByType(TextInput)
       .find((n) => n.props.placeholder === 'Rechercher un meuble…');
     expect(champ).toBeDefined();
-    expect(textes(tree)).toContain('Lit double');
+    // Le Séjour d'abord (planche du 31/12/2026) : les lits se montent plus bas.
+    expect(textes(tree)).toContain('Canapé 2 places');
     act(() => champ!.props.onChangeText('evier'));
     const apres = textes(tree);
     expect(apres).toContain('Évier');
@@ -2186,8 +2187,9 @@ describe('le bandeau d’attente', () => {
       )!;
     expect(consigne).toBeDefined();
     // Deux lignes plutôt qu'une tronquée : la consigne dit QUOI toucher,
-    // elle ne sert à rien coupée en son milieu.
-    expect(consigne.props.numberOfLines).toBeGreaterThanOrEqual(2);
+    // elle ne sert à rien coupée en son milieu. (Jest se dit en caractères
+    // doublés : elle y prend alors toutes les lignes qu'il lui faut.)
+    expect(consigne.props.numberOfLines ?? Infinity).toBeGreaterThanOrEqual(2);
     act(() => tree.unmount());
   });
 });
@@ -2246,7 +2248,7 @@ describe('une ouverture qu’on vient de poser', () => {
     })!;
     act(() => plan().onSelectWall(mur.id));
     expect(plan().selectedWallId).toBe(mur.id);
-    act(() => tree.root.findAll((n) => estUneTouche(n) && n.props.accessibilityLabel === 'Porte ou fenêtre')[0].props.onPress());
+    act(() => tree.root.findAll((n) => estUneTouche(n) && n.props.accessibilityLabel === 'Porte, fenêtre')[0].props.onPress());
     const avant = new Set(useScanStore.getState().openings.map((o) => o.id));
     const choix = tree.root.findAllByType(ChoixOuverture).find((n) => n.props.visible)!;
     act(() => choix.props.onChoisir('window'));

@@ -33,15 +33,16 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
   type ImageStyle,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { FeuilleDuDossier } from '../export/pdf';
 import { light, PLAFOND_BARRE, radius, shadowCard, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
+import { dureeDuMouvement, useReduceMotion } from '../ui/useReduceMotion';
 import { placeDeLaFenetre, useFenetreAuRepos, type Fenetre } from '../ui/fenetreAuRepos';
 import { cadrerLePlan, type MurDuFond } from './PetiteFeuille';
 import { CroixFermer } from './CroixFermer';
@@ -71,13 +72,16 @@ export function resumeDuDossier(sommaire: FeuilleDuDossier[]): string {
   dire(n('phases'), 'plan avant/après', 'plans avant/après');
   // Un métré sur deux feuilles reste UN métré.
   dire(Math.min(1, n('metre')), 'métré', 'métrés');
-  dire(Math.min(1, n('menuiseries')), 'carnet des menuiseries', 'carnets des menuiseries');
+  // Le carnet compte aussi quand il est sur la feuille du métré.
+  const surLeMetre = sommaire.some((f) => f.titre.startsWith('Métré et menuiseries'));
+  dire(surLeMetre ? 1 : Math.min(1, n('menuiseries')), 'carnet des menuiseries', 'carnets des menuiseries');
   dire(n('perspective'), 'vue 3D', 'vues 3D');
   dire(n('elevation'), 'mur de face', 'murs de face');
   // Le tableau de tirage, quand il a sa feuille, n'est pas un second plan.
   const tirages = sommaire.filter((f) => f.titre === 'Tirage des gaines').length;
   dire(n('gaines') - tirages, 'plan des gaines', 'plans des gaines');
-  dire(n('unifilaire'), 'schéma', 'schémas');
+  // Un schéma sur deux feuilles reste UN schéma.
+  dire(Math.min(1, n('unifilaire')), 'schéma', 'schémas');
   dire(n('existant'), 'tableau existant', 'tableaux existants');
   const dit = bouts.join(', ');
   return dit.charAt(0).toUpperCase() + dit.slice(1);
@@ -151,8 +155,9 @@ export function ApercuDuDossier({
 
   /* L'attente respire : les cartes vides battent doucement. */
   const souffle = useRef(new Animated.Value(0)).current;
+  const reduit = useReduceMotion();
   useEffect(() => {
-    if (!enCours) return;
+    if (!enCours || reduit) return;
     const boucle = Animated.loop(
       Animated.sequence([
         Animated.timing(souffle, { toValue: 1, duration: 650, useNativeDriver: true }),
@@ -161,7 +166,7 @@ export function ApercuDuDossier({
     );
     boucle.start();
     return () => boucle.stop();
-  }, [enCours, souffle]);
+  }, [enCours, souffle, reduit]);
 
   /* LE JOUR OÙ L'ABONNEMENT ARRIVE, LE DOSSIER SE DÉFLOUTE — et ça se sent. */
   const etaitNet = useRef(net);
@@ -258,7 +263,7 @@ function PageImage({ base64, style }: { base64: string; style: object }) {
   const fondu = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     fondu.setValue(0.35);
-    Animated.timing(fondu, { toValue: 1, duration: 320, useNativeDriver: true }).start();
+    Animated.timing(fondu, { toValue: 1, duration: dureeDuMouvement(320), useNativeDriver: true }).start();
   }, [base64, fondu]);
   return (
     <Animated.Image
@@ -474,6 +479,7 @@ function Visionneuse({
                       source={{ uri: `data:image/jpeg;base64,${images[i]}` }}
                       resizeMode="contain"
                       style={{ width: larg, height: haut, borderRadius: 6 }}
+                      accessible
                       accessibilityLabel={`Feuille ${i + 1} : ${f.titre}`}
                     />
                   ) : (

@@ -190,7 +190,7 @@ export function CeilingLayer({
               .map((g, i) => `M${tour[i].x} ${tour[i].y} L${g.x} ${g.y}`)
               .join(' ');
             return (
-              <G key={`cl-${cl.id}`} accessibilityLabel={spec.label}>
+              <G key={`cl-${cl.id}`}>
                 {choisi && (
                   <Polyline
                     points={ligne}
@@ -215,6 +215,8 @@ export function CeilingLayer({
                   d={cible}
                   large={LARGEUR_CIBLE_RUBAN}
                   strokeLinecap="round"
+                  accessible={!!onSelectCeiling}
+                  accessibilityLabel={spec.label}
                   onPress={onSelectCeiling ? (e: GestureResponderEvent) => onSelectCeiling(cl.id, e) : undefined}
                 />
               </G>
@@ -223,6 +225,8 @@ export function CeilingLayer({
           return (
             <G
               key={`cl-${cl.id}`}
+              // Un nom seul ne suffit pas : VoiceOver ne s'arrête que sur ce qui est `accessible`.
+              accessible={!!onSelectCeiling}
               accessibilityLabel={spec.label}
               onPress={
                 onSelectCeiling ? (e: GestureResponderEvent) => onSelectCeiling(cl.id, e) : undefined

@@ -11,7 +11,8 @@
  * bandeau est en bas de l'écran, et le clavier le recouvre en entier.
  */
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { castToWall, type Pt, type WallSeg } from '../geometry/floorplan';
 import { CEILINGS, type CeilingFixture } from '../geometry/ceiling';
@@ -23,10 +24,12 @@ import { DEBORD_COTE, DEBORD_DOIGT } from '../ui/bandeau';
 import type { PromptData } from './Sheet';
 import type { Palette } from '../theme';
 import { lireCentimetres, verifierCentimetres } from '../ui/saisieCote';
+import { TRAIT_PLEIN } from '../ui/traitPlein';
 import { Presse } from './Presse';
 
 export function CeilingBar({
   fixture,
+  nom,
   walls,
   trame,
   centre,
@@ -42,6 +45,8 @@ export function CeilingBar({
   onDone,
 }: {
   fixture: CeilingFixture;
+  /** Le modèle choisi, « Carré plat » : il passe devant, le point électrique suit en petit. */
+  nom?: string;
   /** Les murs de SA pièce : on se cote sur eux, pas sur ceux d'à côté. */
   walls: WallSeg[];
   /**
@@ -146,7 +151,7 @@ export function CeilingBar({
                   title: titre,
                   subtitle:
                     'Distance entre l’appareil et le nu du mur, en ' +
-                    'centimètres. C’est la cote que porte le plan.',
+                    'centimètres. C’est la mesure que porte le plan.',
                   value: String(Math.round(actuel * 100)),
                   unit: 'cm',
                   numeric: true,
@@ -198,12 +203,15 @@ export function CeilingBar({
                 <IconeBandeau icone={SOLAIRES.plafond} styles={styles} />
                 <View style={styles.bandeauTexte}>
                   <Text style={styles.bandeauTitre} {...lu(1)}>
-                    {CEILINGS[fixture.kind].label}
+                    {nom ?? CEILINGS[fixture.kind].label}
                     {/* Un ruban se dit à sa longueur : c'est ce qu'on achète. */}
                     {fixture.trace
                       ? ` · ${longueurDuRuban(fixture.trace, fixture.ferme).toFixed(2).replace('.', ',')} m`
                       : ''}
                   </Text>
+                  {nom && nom !== CEILINGS[fixture.kind].label ? (
+                    <Text style={styles.bandeauNote} {...lu(1)}>{CEILINGS[fixture.kind].label}</Text>
+                  ) : null}
                   <View style={styles.editRow}>
                     {/*
                       LE MUR LE PLUS PROCHE, DE CHAQUE CÔTÉ — relevé du
@@ -271,7 +279,7 @@ export function CeilingBar({
                           <Path d={SOLAIRES.lumiere} fill={palette.blue} fillRule="evenodd" />
                         </Svg>
                       </Presse>
-                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Modèle</Text>
+                      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Modèle</Text>
                     </View>
                   )}
                   {/*
@@ -309,7 +317,7 @@ export function CeilingBar({
                           />
                         </Svg>
                       </Presse>
-                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Centrer</Text>
+                      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Centrer</Text>
                     </View>
                   )}
                   {/* RELIER, à portée de pouce.
@@ -338,7 +346,7 @@ export function CeilingBar({
                     </Presse>
                       {/* Le mot sous la pastille : voir `bandeauMot`. Une
                           icône seule ne se comprend qu'en l'essayant. */}
-                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Relier</Text>
+                      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Relier</Text>
                     </View>
                   )}
                   {onPonter && (
@@ -379,11 +387,11 @@ export function CeilingBar({
                             stroke={onPonter.lie ? palette.blue : palette.inkSoft}
                             strokeWidth={2}
                             strokeLinecap="round"
-                            strokeDasharray={onPonter.lie ? undefined : '2 3'}
+                            strokeDasharray={onPonter.lie ? TRAIT_PLEIN : '2 3'}
                           />
                         </Svg>
                       </Presse>
-                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>
+                      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>
                         {onPonter.lie ? 'Pontés' : 'Seul'}
                       </Text>
                     </View>
@@ -410,7 +418,7 @@ export function CeilingBar({
                         />
                       </Svg>
                     </Presse>
-                    <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Retirer</Text>
+                    <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Retirer</Text>
                   </View>
                   <View style={styles.bandeauCellule}>
                     <Presse
@@ -424,7 +432,7 @@ export function CeilingBar({
                         <Path d={SOLAIRES.valider} fill="#FFFFFF" fillRule="evenodd" />
                       </Svg>
                     </Presse>
-                    <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Terminer</Text>
+                    <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Terminer</Text>
                   </View>
               </View>
             </CarteDuMenu>

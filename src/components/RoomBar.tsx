@@ -22,7 +22,8 @@
  * de douze points au bout d'une ligne grise, non.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu, FermerBandeau, IconeBandeau, MOT_DE_PASTILLE, RangeeDActions, useLuDansLeBandeau } from './StripBar';
@@ -75,7 +76,8 @@ function Geste({
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
       </Presse>
-      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
+      {/* Le bouton a déjà dit son nom. */}
+      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
     </View>
   );
 }
@@ -231,8 +233,8 @@ export function RoomBar({
         */}
         {!!onCotes && (
           <Geste
-            nom="Cotes de la pièce"
-            mot="Cotes"
+            nom="Mesures de la pièce"
+            mot="Mesures"
             d={SOLAIRES.cotes}
             styles={styles}
             onPress={onCotes}

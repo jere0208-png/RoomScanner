@@ -114,7 +114,7 @@ export const verifierCentimetres =
   (texte: string): FauteDeCote | null => {
     const v = lireCentimetres(texte, opts);
     if (v === null) {
-      return { message: `${quoi} : « ${texte.trim()} » ne se lit pas. Tapez une cote en centimètres, par exemple 25.` };
+      return { message: `${quoi} : « ${texte.trim()} » ne se lit pas. Tapez une mesure en centimètres, par exemple 25.` };
     }
     if (v < min) return { message: `${quoi} : ${Math.round(v * 1000) / 10} cm, c'est trop peu.` };
     if (v > max) return { message: `${quoi} : ${enM(v)}, c'est trop.` };
@@ -138,8 +138,8 @@ export function fauteDeMetres(texte: string, quoi: string, bornes: BornesDeCote)
   if (!texte.trim() || v === null) {
     return {
       message: texte.trim()
-        ? `${quoi} : « ${texte.trim()} » ne se lit pas. Tapez une cote en mètres, par exemple 3,60 ou 3m60.`
-        : `${quoi} : tapez une cote en mètres, par exemple 3,60.`,
+        ? `${quoi} : « ${texte.trim()} » ne se lit pas. Tapez une mesure en mètres, par exemple 3,60 ou 3m60.`
+        : `${quoi} : tapez une mesure en mètres, par exemple 3,60.`,
     };
   }
   const plafond = bornes.douteux ?? bornes.max;
@@ -151,7 +151,7 @@ export function fauteDeMetres(texte: string, quoi: string, bornes: BornesDeCote)
   if (v > bornes.max) {
     if (probable !== undefined) {
       return {
-        message: `${quoi} : ${enM(v)} ? Vouliez-vous dire ${enM(probable)} ? Les cotes se tapent en mètres.`,
+        message: `${quoi} : ${enM(v)} ? Vouliez-vous dire ${enM(probable)} ? Les mesures se tapent en mètres.`,
         proposition: champ(probable),
       };
     }

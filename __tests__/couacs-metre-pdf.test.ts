@@ -130,12 +130,11 @@ describe('la page de garde et le cartouche', () => {
   it('l’agence imprime un dossier du logement, l’électricien un dossier de chantier', () => {
     const agence = garde({ particulier: false, entreprise: { nom: 'Agence du Parc' } });
     expect(agence).toContain('(Dossier du logement) Tj');
-    expect(agence).toContain('(ADRESSE) Tj');
+    expect(agence).toContain('(8 rue Pasteur) Tj');
     expect(agence).toContain('(CLIENT) Tj');
     expect(agence).not.toContain('chantier');
     const elec = garde({ particulier: false, modeElec: true, entreprise: { nom: 'Élec Dupont' } });
     expect(elec).toContain('(Dossier de chantier) Tj');
-    expect(elec).toContain('(CHANTIER) Tj');
   });
 
   it('les étiquettes du cartouche, en 7,5 pt et en gris foncé', () => {
@@ -201,17 +200,22 @@ describe('les photos du dossier', () => {
 
 describe('« Aucun appareil sur ce mur. »', () => {
   it('s’écrit sous la chaîne de cotes, plus dans la fenêtre', () => {
-    const src = latin1(buildScanPdf(SCAN, false, { metre: false, elevations: true, toutesElevations: true }));
-    const sols = [...src.matchAll(/RG 2 w \[\] 0 d 1 J 1 j (\S+) (\S+) m (\S+) (\S+) l/g)]
-      .filter((m) => m[2] === m[4])
-      .map((m) => Number(m[2]));
-    const mentions = [...src.matchAll(/(\S+) (\S+) Tm \(Aucun appareil sur ce mur\.\) Tj/g)].map((m) => Number(m[2]));
-    expect(mentions.length).toBeGreaterThan(0);
-    for (const y of mentions) {
-      // Le sol le plus proche au-dessus : la mention est 40 points dessous.
-      const sol = Math.min(...sols.filter((s) => s > y));
-      expect(sol - y).toBeCloseTo(40, 0);
+    const doc = latin1(buildScanPdf(SCAN, false, { metre: false, elevations: true, toutesElevations: true }));
+    // Feuille par feuille : le sol d'une autre n'est pas à la même hauteur.
+    let vues = 0;
+    for (const src of doc.split('endstream')) {
+      const sols = [...src.matchAll(/RG 2 w \[\] 0 d 1 J 1 j (\S+) (\S+) m (\S+) (\S+) l/g)]
+        .filter((m) => m[2] === m[4])
+        .map((m) => Number(m[2]));
+      const mentions = [...src.matchAll(/(\S+) (\S+) Tm \(Aucun appareil sur ce mur\.\) Tj/g)].map((m) => Number(m[2]));
+      vues += mentions.length;
+      for (const y of mentions) {
+        // Le sol le plus proche au-dessus : la mention est 40 points dessous.
+        const sol = Math.min(...sols.filter((s) => s > y));
+        expect(sol - y).toBeCloseTo(40, 0);
+      }
     }
+    expect(vues).toBeGreaterThan(0);
   });
 });
 

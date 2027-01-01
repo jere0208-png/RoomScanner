@@ -4,9 +4,9 @@ import { RetourGlisse } from '../components/RetourGlisse';
 import {
   Linking,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScan } from 'react-native-room-scan';
@@ -69,7 +69,7 @@ export function CameraScreen() {
         <View style={styles.glyphCard}>
           <CameraGlyph color={c.blue} />
         </View>
-        <Text style={styles.title} maxFontSizeMultiplier={PLAFOND_TITRE}>Accès à la caméra</Text>
+        <Text accessibilityRole="header" style={styles.title} maxFontSizeMultiplier={PLAFOND_TITRE}>Accès à la caméra</Text>
         <Text style={styles.text} maxFontSizeMultiplier={PLAFOND_TEXTE}>
           Le scan se fait avec la caméra.{'\n'}Aucune image n’est envoyée.
         </Text>

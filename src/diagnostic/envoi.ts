@@ -66,8 +66,8 @@ export function identiteMasquee(identifiant: string | undefined | null): string 
   return i > 0 ? identifiant.slice(0, i) : 'compte';
 }
 
-/** L'instantané : où en est l'app, et sur quel appareil. */
-export async function instantané() {
+/** L'instantané : où en est l'app, et sur quel appareil. `seul` : il part sans que personne l'ait demandé. */
+export async function instantané(seul = false) {
   const s = useScanStore.getState();
   const infos = await infosDeLApp();
   // Le dernier scan date peut-être d'avant ce lancement : il se relit du disque.
@@ -88,7 +88,7 @@ export async function instantané() {
       appareils: s.fixtures.length,
     },
     // Relief allumé ou non, images perdues, chaleur : des nombres seulement.
-    dernierScan: dernierScanAEnvoyer(),
+    dernierScan: dernierScanAEnvoyer(seul),
     // Des pour cent et la version d'iOS : ni longueur, ni mur, ni plan.
     cotesRetapees: await cotesRetapees(),
   };

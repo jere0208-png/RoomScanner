@@ -94,17 +94,22 @@ describe('l’aperçu de « Décorer » ne montre que la pièce choisie', () => 
     expect(avec).toBe(sans);
   });
 
-  it('ni plafonnier, d’ici ou d’à côté', () => {
-    const sans = empreinte(apercu({}));
+  // Règle changée par le patron (31/12) : les lampes se choisissent dans « Décorer », donc elles s'y voient.
+  it('sa lampe, oui ; ni celle d’à côté, ni la bouche d’air, ni le détecteur', () => {
+    const lampe = { id: 'l1', kind: 'dcl', roomId: 'room-1', at: { x: 2, z: 1.5 } };
+    const seule = empreinte(apercu({ ceiling: [lampe] }));
+    expect(seule).not.toBe(empreinte(apercu({})));
     const avec = empreinte(
       apercu({
         ceiling: [
-          { id: 'l1', kind: 'dcl', roomId: 'room-1', x: 2, z: 1.5 },
-          { id: 'l2', kind: 'dcl', roomId: 'room-2', x: 6, z: 1.5 },
+          lampe,
+          { id: 'l2', kind: 'dcl', roomId: 'room-2', at: { x: 6, z: 1.5 } },
+          { id: 'v1', kind: 'vmc', roomId: 'room-1', at: { x: 1, z: 1 } },
+          { id: 'd1', kind: 'daaf', roomId: 'room-1', at: { x: 3, z: 1 } },
         ],
       }),
     );
-    expect(avec).toBe(sans);
+    expect(avec).toBe(seule);
   });
 
   it('ni meuble sans pièce, ni meuble de la pièce voisine', () => {

@@ -13,7 +13,8 @@
  * sur le mur du bas. On reconnaît ce qu'on va poser avant d'avoir lu.
  */
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { Presse } from './Presse';
@@ -157,7 +158,7 @@ export function RoomChoice({
           Sur mesure
         </Text>
         <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
-          À vos cotes
+          À vos dimensions
         </Text>
       </Presse>
     </View>

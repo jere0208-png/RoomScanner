@@ -231,11 +231,11 @@ class Atelier {
   }
 
   /** La place la plus proche de celle qu'on voudrait, à `course` près ; null si rien n'y tient. */
-  autour(b: Bloc, course: number, sens: 0 | 1 | -1 = 0): Bloc | null {
+  autour(b: Bloc, course: number, sens: 0 | 1 | -1 = 0, bien: (b: Bloc) => boolean = () => true): Bloc | null {
     for (let e = 0; e <= course + 1e-6; e += 0.05) {
       for (const s of sens ? [sens] : e > 0 ? [1, -1] : [1]) {
         const essai = { ...b, t: b.t + s * e };
-        if (this.tient(essai)) return essai;
+        if (this.tient(essai) && bien(essai)) return essai;
       }
     }
     return null;
@@ -359,19 +359,19 @@ function besoinLitProbable(a: Atelier): Besoin[] {
  * box, et une pour la console ou la barre de son. L'écran accroché a la sienne
  * derrière lui, seule. USAGE : la norme en veut deux près des RJ45 (guide EDF).
  *
- * Au séjour, les deux RJ45 et l'antenne vont sous une seule plaque.
+ * La télévision passe par les deux RJ45 du séjour. Le coaxial est une option du
+ * client (guides Hager et Schneider 2024) : on ne la choisit pas pour lui.
  */
 function plaquesTele(p: PieceAEquiper, rj: number): FixtureKind[][] {
   if (rj === 0) return [['prise3']];
   if (p.use !== 'sejour') return rj > 1 ? [['prise3'], ['rj2']] : [['rjPrise2']];
-  const antenne = p.deja.some((f) => f.kind === 'tv' || f.kind === 'tvPrise');
-  return [['prise3'], [rj > 1 ? 'rj2' : 'rj45', ...(antenne ? [] : (['tv'] as FixtureKind[]))]];
+  return [['prise3'], [rj > 1 ? 'rj2' : 'rj45']];
 }
 
 function motTele(plaques: FixtureKind[][], lieu: string): string {
   const k = plaques.flat();
   if (!k.some((x) => socketsOf(x) > 0)) return `${k.includes('rj2') ? 'deux RJ45' : 'une RJ45'} ${lieu}`;
-  if (k.includes('rj2') || k.includes('rj45')) return `une triple, ${k.includes('rj2') ? 'deux RJ45' : 'une RJ45'}${k.includes('tv') ? ' et l’antenne' : ''} ${lieu}`;
+  if (k.includes('rj2') || k.includes('rj45')) return `une triple, ${k.includes('rj2') ? 'deux RJ45' : 'une RJ45'} ${lieu}`;
   return k.includes('rjPrise2') ? `RJ45 et double ${lieu}` : `une triple ${lieu}`;
 }
 
@@ -415,7 +415,8 @@ function teleEnFace(a: Atelier, plaques: FixtureKind[][]): Option[] {
       const e = empriseAuMur(o, m);
       const dos = role === 'lit' ? litContreSonMur(o, p.murs)?.mur === m : contreLeMur(o, m, 0.6) && e.prof <= e.t1 - e.t0 + 0.3;
       const face = dos ? murEnFace(devantLeMur(m, e.t, 0.05), m.n, p.murs) : null;
-      const b = face && a.autour(bloc(face.m, face.t, R.H_PLINTHE, plaques), 1);
+      // Devant la fenêtre, l'écran est à contre-jour : juste à côté, s'il y a la place.
+      const b = face && (a.autour(bloc(face.m, face.t, R.H_PLINTHE, plaques), 1, 0, (x) => !a.sousFenetre(x)) ?? a.autour(bloc(face.m, face.t, R.H_PLINTHE, plaques), 1));
       if (!face || !b) return [];
       const q = 0.95 - Math.abs(b.t - face.t) * 0.3 - (a.cache(b) ? 0.3 : 0);
       return [{ blocs: [b], q, mot: motTele(plaques, role === 'lit' ? 'face au lit' : 'face au canapé') }];

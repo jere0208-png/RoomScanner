@@ -12,7 +12,8 @@
  * posent dessus.
  */
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { estSombre, PLAFOND_BARRE, themedStyles, useTheme, type Palette } from '../theme';
@@ -148,7 +149,7 @@ export function ToolPill({
   const styles = getStyles(c);
   const eteint = !!vide;
   const { cellule, toucher } = useAppui(vide, false, onPress);
-  const teinte = eteint ? c.inkFaint : active ? c.blue : c.ink;
+  const teinte = eteint ? c.inkFaint : active ? c.bleuTexte : c.ink;
   return (
     <View style={auMot ? styles.caseAuMot : styles.case} ref={cellule}>
       <Presse
@@ -349,7 +350,8 @@ export function BoutonMode({
         /* Seule, la coche porte tout : au trait, épaisse, plus forte que le
            pointillé qui l'entoure. */
         <Svg width={30} height={30} viewBox="0 0 24 24">
-          <Path d={SOLAIRES.coche} fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          {/* Son nom la sépare du crayon : au même rang, il hériterait de son trait épais sur l'iPhone. */}
+          <Path key="coche" d={SOLAIRES.coche} fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       ) : (
         <Svg width={22} height={22} viewBox="0 0 24 24">

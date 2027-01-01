@@ -143,7 +143,7 @@ describe('les meubles devant le mur', () => {
     const rects = tree.root.findAllByType(Rect);
     expect(
       rects.filter(
-        (n) => n.props.stroke === light.blue && !n.props.strokeDasharray,
+        (n) => n.props.stroke === light.blue && !n.props.strokeDasharray?.length,
       ).length,
     ).toBeGreaterThan(0);
     expect(
@@ -261,8 +261,12 @@ describe('le bas de l’établi', () => {
 });
 
 describe('le bandeau de conformité', () => {
+  /** La norme attend le premier appareil (voir `murvidetranquille`) : en voici un, qui n'est pas un socle. */
+  const EQUIPEE = {
+    fixtures: [{ id: 'i1', kind: 'interrupteur', wallId: 's', along: 2, height: 1.1, side: 1 } as unknown as Fixture],
+  };
   it('tient en une ligne, sans répéter la règle', () => {
-    const vu = textes(rendu());
+    const vu = textes(rendu(EQUIPEE));
     // L'objectif de la pièce, chiffré.
     expect(vu).toMatch(/Chambre · 0\/\d socles/);
     // Et la règle n'est PAS dépliée : elle attend qu'on la demande.
@@ -270,7 +274,7 @@ describe('le bandeau de conformité', () => {
   });
 
   it('et la règle se déplie d’un appui', () => {
-    const tree = rendu();
+    const tree = rendu(EQUIPEE);
     // Le bandeau est le bouton qui PORTE le titre de la pièce.
     const cible = tree.root
       .findAllByType(Presse)

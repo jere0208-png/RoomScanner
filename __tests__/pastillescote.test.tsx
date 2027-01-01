@@ -75,7 +75,7 @@ const pastillesDe = (t: TestRenderer.ReactTestRenderer) =>
       (n) =>
         typeof n.props?.accessibilityLabel === 'string' &&
         n.props.accessibilityRole === 'button' &&
-        /^Cote /.test(n.props.accessibilityLabel),
+        /^Mesure /.test(n.props.accessibilityLabel),
     )
     .map((n) => n.props as { accessibilityLabel: string; onPress: () => void })
     .filter(
@@ -105,14 +105,14 @@ describe('les cotes courantes, dans la feuille de saisie', () => {
     expect(pastillesDe(t)).toHaveLength(CHOIX.length);
     // L'etiquette parlee porte l'unite : « 63 » tout seul ne veut rien dire
     // a la synthese vocale.
-    expect(pastillesDe(t)[0].accessibilityLabel).toBe('Cote 63');
+    expect(pastillesDe(t)[0].accessibilityLabel).toBe('Mesure 63');
     act(() => t.unmount());
   });
 
   it('valident en UN appui, avec la valeur de la pastille', () => {
     const vus: string[] = [];
     const t = monter(base((v) => vus.push(v)));
-    const p = pastillesDe(t).find((x) => x.accessibilityLabel === 'Cote 73')!;
+    const p = pastillesDe(t).find((x) => x.accessibilityLabel === 'Mesure 73')!;
     act(() => p.onPress());
     act(() => {
       jest.advanceTimersByTime(400);
@@ -185,7 +185,7 @@ describe('les cotes courantes, dans la feuille de saisie', () => {
       )
       .map((n) => n.props.accessibilityLabel as string);
     expect(dits).toContain('Centrée');
-    expect(dits.some((d) => d.startsWith('Cote Centr'))).toBe(false);
+    expect(dits.some((d) => d.startsWith('Mesure Centr'))).toBe(false);
     act(() => t.unmount());
   });
 

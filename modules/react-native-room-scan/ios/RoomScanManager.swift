@@ -29,6 +29,8 @@ private final class Sursis {
 struct PieceRelevee {
   let piece: CapturedRoom
   let repere: Int
+  /// Le trait dont il est (voir `RoomScanManager.trait`).
+  var trait = 0
 }
 
 /// Les données d'un passage pas encore assemblé, avec le même numéro.
@@ -36,6 +38,7 @@ struct PieceRelevee {
 struct PassageBrut {
   let donnees: CapturedRoomData
   let repere: Int
+  let trait: Int
 }
 
 /// Détient la session RoomPlan. La vue (RoomScanViewManager) et le module
@@ -104,6 +107,16 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    numéro (voir `Reperes`).
    */
   private var repereEnCours = 0
+  /**
+   LE SCAN D'UN SEUL TRAIT. Une pause garde ARKit allumé ; l'app mise de côté,
+   ou une session qui tombe, l'interrompt, et il repart d'où il croit être, sous
+   le même numéro de repère. On note donc de quel trait est chaque passage, pris
+   à son DÉPART : ses données peuvent arriver après la coupure.
+   */
+  private var trait = 0
+  private var traitDuPassage = 0
+  /// Celui du passage qu'on vient d'arrêter : une reprise rapide peut démarrer avant ses données.
+  private var traitArrete: Int?
   /// Ce qu'on a lu du maillage de chaque session. Sous `verrouMaillage`.
   private var lectures: [Int: Reperes.Lecture] = [:]
   /// Où le chemin de la caméra change de session.
@@ -243,13 +256,114 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     NotificationCenter.default.addObserver(
       self, selector: #selector(retourAuPremierPlan),
       name: UIApplication.didBecomeActiveNotification, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(miseDeCote),
+      name: UIApplication.didEnterBackgroundNotification, object: nil)
   }
 
-  @objc private func retourAuPremierPlan() { livrerSiPret() }
+  @objc private func miseDeCote() {
+    trait &+= 1
+    arreterLaSonde()
+    quitteA = captureView == nil ? nil : CACurrentMediaTime()
+  }
+
+  @objc private func retourAuPremierPlan() {
+    if let a = quitteA { sonder("fond", absence: CACurrentMediaTime() - a) }
+    quitteA = nil
+    livrerSiPret()
+  }
+
+  // MARK: - Le retour d'ARKit, pour le diagnostic (voir `FilDuRetour`)
+
+  private var quitteA: CFTimeInterval?
+  private var retours: [FilDuRetour] = []
+  private var sonde: Timer?
+  /// Comment les passages se sont réunis, pour le diagnostic.
+  private var reunion: [String: Any]?
+
+  /// Dix regards par seconde sur l'état du suivi, vingt secondes au plus. On ne fait que lire.
+  private func sonder(_ cause: String, absence: Double) {
+    arreterLaSonde()
+    guard retours.count < 8, captureView != nil else { return }
+    retours.append(FilDuRetour(cause: cause, absence: absence))
+    let depart = CACurrentMediaTime()
+    let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] minuterie in
+      guard let self = self, let session = self.captureView?.captureSession.arSession, let rang = self.retours.indices.last else {
+        minuterie.invalidate()
+        return
+      }
+      let vu = autoreleasepool { () -> (etat: FilDuRetour.Etat, place: SIMD3<Float>?) in
+        guard let camera = session.currentFrame?.camera else { return (.absent, nil) }
+        let p = camera.transform.columns.3
+        return (Self.etat(camera.trackingState), SIMD3<Float>(p.x, p.y, p.z))
+      }
+      if self.retours[rang].lire(vu.etat, place: vu.place, t: CACurrentMediaTime() - depart) { self.arreterLaSonde() }
+    }
+    RunLoop.main.add(t, forMode: .common)
+    sonde = t
+  }
+
+  private func arreterLaSonde() {
+    sonde?.invalidate()
+    sonde = nil
+  }
+
+  private static func etat(_ e: ARCamera.TrackingState) -> FilDuRetour.Etat {
+    switch e {
+    case .normal: return .normal
+    case .notAvailable: return .absent
+    case .limited(.relocalizing): return .relocalise
+    case .limited(.initializing): return .demarre
+    default: return .limite
+    }
+  }
 
   // RoomCaptureViewDelegate hérite de NSCoding : implémentations requises.
   func encode(with coder: NSCoder) {}
   required init?(coder: NSCoder) { super.init() }
+
+  /**
+   LA PIÈCE S'ALLUME, par-dessus la vue d'Apple (voir `HabillageDuScan`). Une
+   seule, pour tous les scans. Elle ne reçoit que des copies, et rien ne revient
+   d'elle au relevé : allumée ou non, il est le même.
+   */
+  private lazy var habillage: HabillageDuScan = {
+    let h = HabillageDuScan()
+    h.oeil = { [weak self] taille in self?.oeilDuScan(taille) }
+    h.memoire = { RoomColorSampler.shared.lire($0, $1) }
+    h.quandIlChange = { RoomScanEvents.shared?.emit(name: "onHabillage", body: ["actif": $0]) }
+    gardien.compteur.aChaqueSeconde = { [weak self, weak h] n in
+      h?.seconde(images: n, cameraLente: self?.gardien.compteur.cameraLente ?? false,
+                 chaleur: GardienDuRelief.rang(ProcessInfo.processInfo.thermalState))
+    }
+    return h
+  }()
+
+  /// Ce que le lecteur de coffres, en JavaScript, a compris en direct (voir `LectureEnDirect`).
+  func montrerEnDirect(_ lectures: [[String: Any]]) {
+    DispatchQueue.main.async {
+      guard !self.enPause, !self.abandonne, self.stopResolver == nil else { return }
+      self.habillage.recevoir(lectures)
+    }
+  }
+
+  /// La caméra de l'instant, en nombres ; l'image d'ARKit repart en sortant du bloc.
+  private func oeilDuScan(_ taille: CGSize) -> OeilDuScan? {
+    guard taille.width > 0, taille.height > 0 else { return nil }
+    return autoreleasepool { () -> OeilDuScan? in
+      guard let camera = captureView?.captureSession.arSession.currentFrame?.camera else { return nil }
+      if case .notAvailable = camera.trackingState { return nil }
+      let c = camera.transform.columns.3
+      // L'app ne se tient que droite, et Apple remplit l'écran : la même coupe que la sienne.
+      return OeilDuScan(
+        projection: camera.projectionMatrix(for: .portrait, viewportSize: taille, zNear: 0.01, zFar: 50),
+        vue: camera.viewMatrix(for: .portrait), position: SIMD3<Float>(c.x, c.y, c.z),
+        largeur: Float(taille.width), hauteur: Float(taille.height))
+    }
+  }
+
+  /// Apple dit quelque chose en ce moment : rien ne se nomme par-dessus.
+  private var phraseDApple: Bool { !derniereInstruction.isEmpty && derniereInstruction != "normal" }
 
   // MARK: - Cycle de vie de la vue
 
@@ -270,6 +384,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     scan.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     boite.subviews.forEach { $0.removeFromSuperview() }
     boite.addSubview(scan)
+    // Retirée avec le reste deux lignes plus haut : elle revient par-dessus.
+    habillage.poser(dans: boite)
   }
 
   func makeCaptureView() -> RoomCaptureView {
@@ -320,6 +436,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     // Fini de veiller : RoomPlan reprend la session, le gardien repart avec lui.
     gardien.arreter()
     derniereInstruction = ""
+    traitDuPassage = trait
     // Les murs vus sont ceux de CE passage : gardés d'une reprise à l'autre, un
     // passage vide se faisait passer pour perdu. Sauf si les données du
     // précédent ne sont pas encore arrivées : elles ont besoin du compte.
@@ -337,6 +454,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       generationReleve &+= 1
       repereEnCours &+= 1
       oublierLesAssemblages()
+      arreterLaSonde()
+      retours = []
+      reunion = nil
       // Une pièce de plus garde les couleurs et le nord des pièces livrées.
       var garder: Set<Int> = additif ? Set(releves.prefix(passagesLivres).map { $0.repere }) : []
       // Celles du relevé qui attend de côté aussi : il peut revenir.
@@ -344,6 +464,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       RoomColorSampler.shared.reset(garder: garder)
       RoomScanCompass.shared.reset(garder: garder)
       gardien.nouveauReleve()
+      habillage.nouveauReleve()
       // Un relevé tout neuf oublie les passages précédents ; un passage
       // ajouté les garde, ce sont eux qu'on va fusionner.
       if additif {
@@ -390,6 +511,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         RoomColorSampler.shared.attach(to: view.captureSession.arSession, repere: self.repereEnCours)
         RoomScanCompass.shared.attach(to: view.captureSession.arSession, repere: self.repereEnCours)
         PhotographeDesMurs.shared.attach(to: view.captureSession.arSession, repere: self.repereEnCours)
+        if !fresh { self.sonder("pause", absence: 0) }
         view.captureSession.run(configuration: self.configuration)
       } else {
         self.pendingStart = true
@@ -515,6 +637,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     copierLePassageQuiFinit()
     enPause = true
     arretPourPause = true
+    habillage.eteindre()
     gardien.arreter()
     // ARKit reste chaud pendant la pause : la chaleur aussi se surveille.
     gardien.veiller { [weak self] in self?.surveillerLEnergie() }
@@ -598,6 +721,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   private func fermerLaSession(garderARKit: Bool) {
     guard let session = captureView?.captureSession else { return }
     finAttendue = true
+    traitArrete = traitDuPassage
     numeroDeFin &+= 1
     let fin: Int = numeroDeFin
     if #available(iOS 17.0, *) {
@@ -648,6 +772,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    suivant.
    */
   private func relacherLaVue() {
+    arreterLaSonde()
     gardien.arreter()
     gardien.relacher()
     captureView?.captureSession.arSession.pause()
@@ -738,6 +863,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     }
     abandonne = true
     enPause = true
+    habillage.eteindre()
     pieceVue = nil
     secours.fermer()
     secours.effacer()
@@ -793,6 +919,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     stopResolver = resolve
     stopRejecter = reject
     terminerA = CACurrentMediaTime()
+    habillage.eteindre()
     /*
       « TERMINER » SUR UNE SESSION DÉJÀ ARRÊTÉE — en pause, ou tombée en
       panne. L'arrêter une seconde fois ne rappelle personne, et la promesse
@@ -953,9 +1080,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     }
     if error == nil {
       if dernierPassageRate, !brutsEnAttente.isEmpty {
-        brutsEnAttente.removeLast()
+        let brut = brutsEnAttente.removeLast()
         dernierPassageRate = false
-        ranger(processedResult, repere: repereEnCours)
+        ranger(processedResult, repere: brut.repere, trait: brut.trait)
       } else {
         pieceDeLaVue = processedResult
       }
@@ -964,11 +1091,11 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   }
 
   /// Un passage assemblé rejoint la pile ; sans mur, il n'a rien à y faire.
-  private func ranger(_ piece: CapturedRoom, repere: Int) {
+  private func ranger(_ piece: CapturedRoom, repere: Int, trait: Int) {
     if piece.walls.isEmpty {
       pieceVide = piece
     } else {
-      releves.append(PieceRelevee(piece: piece, repere: repere))
+      releves.append(PieceRelevee(piece: piece, repere: repere, trait: trait))
     }
   }
 
@@ -979,7 +1106,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    */
   private func assemblerLePassage(_ donnees: CapturedRoomData) {
     assemblagesEnCours += 1
-    let brut = PassageBrut(donnees: donnees, repere: repereEnCours)
+    let brut = PassageBrut(donnees: donnees, repere: repereEnCours, trait: traitArrete ?? traitDuPassage)
+    traitArrete = nil
     let avecDesMurs: Bool = mursVus > 0
     let generation: Int = generationReleve
     let fin: Int = numeroDeFin
@@ -994,9 +1122,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         let dernier: Bool = fin == self.numeroDeFin
         if dernier { self.dernierPassageRate = false }
         if let piece = piece {
-          self.ranger(piece, repere: brut.repere)
+          self.ranger(piece, repere: brut.repere, trait: brut.trait)
         } else if dernier, let vue = self.pieceDeLaVue {
-          self.ranger(vue, repere: brut.repere)
+          self.ranger(vue, repere: brut.repere, trait: brut.trait)
         } else if avecDesMurs {
           if dernier {
             self.brutsEnAttente.append(brut)
@@ -1021,8 +1149,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
 
    Les passages ratés ont droit à une SECONDE CHANCE (l'app est revenue au
    premier plan), puis tout se réunit. Si l'iPhone refuse de réunir, on livre
-   le passage LE PLUS COMPLET, et non le dernier : après un appel, le dernier
-   n'est souvent qu'un mur, et tout le logement partait avec les autres. Le
+   les passages QUI SE SUPERPOSENT À COUP SÛR (voir `Reperes.ensemble`) : on ne
+   rendait que le plus complet, et la chambre relevée après une pause se perdait. Le
    JavaScript reçoit le nombre de passages qui manquent, et le dit.
    */
   private func livrerSiPret() {
@@ -1041,46 +1169,69 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       var rates = 0
       for brut in bruts {
         if let piece = await Self.embellir(brut.donnees) {
-          if !piece.walls.isEmpty { toutes.append(PieceRelevee(piece: piece, repere: brut.repere)) }
+          if !piece.walls.isEmpty { toutes.append(PieceRelevee(piece: piece, repere: brut.repere, trait: brut.trait)) }
         } else {
           rates += 1
         }
       }
       let reunies: [PieceRelevee] = toutes
       let manques: Int = rates
-      if #available(iOS 17.0, *), reunies.count > 1, reunies.count > livres,
-         let structure = await Self.fusionner(reunies.map { $0.piece }) {
-        await MainActor.run {
-          guard let self = self else { return }
-          guard self.generationReleve == generation else { return }
-          self.releves = reunies
-          self.livrer(
-            walls: structure.walls,
-            doors: structure.doors,
-            windows: structure.windows,
-            openings: structure.openings,
-            objets: structure.objects,
-            sections: Self.sectionsJSON(structure.sections),
-            sols: Self.solsJSON(structure.floors),
-            passages: reunies.count,
-            perdus: manques,
-            reunis: reunies,
-            exporter: { url in
-              try structure.export(to: url, exportOptions: .parametric)
-            },
-          )
+      var bilan: [String: Any]?
+      if #available(iOS 17.0, *), reunies.count > 1, reunies.count > livres {
+        let structure = await Self.fusionner(reunies.map { $0.piece })
+        /*
+          APRÈS UN APPEL, L'IPHONE RÉUNIT QUAND MÊME des passages qu'Apple dit
+          incompatibles (voir `Reperes.defaut`). On relit ce qu'il rend, et l'on
+          se passe de lui s'il a posé une pièce en travers. Un scan sans
+          interruption, lui, est rendu tel quel.
+        */
+        let interrompu = Reperes.interrompu(reunies.map { (repere: $0.repere, trait: $0.trait) })
+        let defaut: String? = interrompu
+          ? structure.flatMap { s in Reperes.defaut(s.rooms.map { Self.releve($0, repere: 0, trait: 0) }) } : nil
+        let vus = reunies.map { Self.releve($0.piece, repere: $0.repere, trait: $0.trait) }
+        let dit: [String: Any] = [
+          "interrompu": interrompu, "reunion": structure == nil ? "refusee" : defaut ?? "gardee",
+          "passages": zip(vus, vus.dropFirst()).prefix(12).map { Reperes.accord($0, $1) },
+        ]
+        bilan = dit
+        if let structure = structure, defaut == nil {
+          await MainActor.run {
+            guard let self = self else { return }
+            guard self.generationReleve == generation else { return }
+            self.releves = reunies
+            self.reunion = dit
+            self.livrer(
+              walls: structure.walls,
+              doors: structure.doors,
+              windows: structure.windows,
+              openings: structure.openings,
+              objets: structure.objects,
+              sections: Self.sectionsJSON(structure.sections),
+              sols: Self.solsJSON(structure.floors),
+              passages: reunies.count,
+              perdus: manques,
+              reunis: reunies,
+              exporter: { url in
+                try structure.export(to: url, exportOptions: .parametric)
+              },
+            )
+          }
+          return
         }
-        return
       }
+      let seuls = bilan
       await MainActor.run {
         guard let self = self else { return }
         guard self.generationReleve == generation else { return }
         self.releves = reunies
+        self.reunion = seuls
         // Ce que ce relevé-ci apporte : les passages déjà au plan ne manquent pas.
         let nouveaux: [PieceRelevee] = Array(reunies.dropFirst(livres))
         let vide = self.pieceVide.map { PieceRelevee(piece: $0, repere: self.repereEnCours) }
-        if let piece = Self.laPlusComplete(nouveaux) ?? vide {
-          self.livrerPiece(piece, perdus: manques + max(0, nouveaux.count - 1))
+        let gardes: [PieceRelevee] = Self.seSuperposent(nouveaux)
+        if let premier = Self.laPlusComplete(gardes) ?? vide {
+          self.livrerLesPassages(
+            gardes.isEmpty ? [premier] : gardes, modele: premier, perdus: manques + nouveaux.count - gardes.count)
           return
         }
         self.livraisonEnCours = false
@@ -1107,21 +1258,53 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     return pieces.max { metres($0) < metres($1) }
   }
 
-  /// Une pièce seule : mêmes listes, l'export du modèle en plus.
-  private func livrerPiece(_ releve: PieceRelevee, perdus: Int) {
-    let room = releve.piece
+  /**
+   CE QUI PEUT SE POSER ENSEMBLE SANS QU'APPLE LE RÉUNISSE (voir
+   `Reperes.ensemble`). Avant iOS 17, une reprise change de monde sans le dire :
+   le passage le plus complet, seul.
+   */
+  static func seSuperposent(_ pieces: [PieceRelevee]) -> [PieceRelevee] {
+    guard #available(iOS 17.0, *) else { return laPlusComplete(pieces).map { [$0] } ?? [] }
+    return Reperes.ensemble(pieces.map { releve($0.piece, repere: $0.repere, trait: $0.trait) }).map { pieces[$0] }
+  }
+
+  @available(iOS 17.0, *)
+  private static func releve(_ piece: CapturedRoom, repere: Int, trait: Int) -> Reperes.Releve {
+    func surface(_ s: CapturedRoom.Surface) -> Reperes.Surface {
+      Reperes.Surface(id: s.identifier.uuidString, boite: LectureDuRelief.Boite(transform: s.transform, dimensions: s.dimensions))
+    }
+    return Reperes.Releve(
+      repere: repere, trait: trait,
+      murs: piece.walls.map(surface),
+      sols: piece.floors.map { sol in
+        sol.polygonCorners.map { c in
+          let w = sol.transform * SIMD4<Float>(c.x, c.y, c.z, 1)
+          return SIMD2<Float>(w.x, w.z)
+        }
+      },
+      baies: (piece.doors + piece.windows + piece.openings).map(surface))
+  }
+
+  /**
+   SANS RÉUNION : les listes des passages gardés, bout à bout ; le plan réunit
+   les murs vus deux fois. Le modèle 3D d'Apple, lui, est celui du plus complet.
+   `passages` reste à un : rien n'a été réuni au plan déjà là, le JavaScript
+   doit poser ceci à côté.
+   */
+  private func livrerLesPassages(_ releves: [PieceRelevee], modele: PieceRelevee, perdus: Int) {
+    let salles: [CapturedRoom] = releves.map { $0.piece }
     livrer(
-      walls: room.walls,
-      doors: room.doors,
-      windows: room.windows,
-      openings: room.openings,
-      objets: room.objects,
-      sections: Self.sectionsDe(room),
-      sols: Self.solsDe(room),
+      walls: salles.flatMap { $0.walls },
+      doors: salles.flatMap { $0.doors },
+      windows: salles.flatMap { $0.windows },
+      openings: salles.flatMap { $0.openings },
+      objets: salles.flatMap { $0.objects },
+      sections: salles.flatMap { Self.sectionsDe($0) },
+      sols: salles.flatMap { Self.solsDe($0) },
       passages: 1,
       perdus: perdus,
-      reunis: [releve],
-      exporter: { url in try room.export(to: url, exportOptions: .parametric) },
+      reunis: releves,
+      exporter: { url in try modele.piece.export(to: url, exportOptions: .parametric) },
     )
   }
 
@@ -1276,6 +1459,12 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       ]
     payload["energie"] = energieDuScan()
     let mesures = gardien.mesures()
+    let habille = habillage.mesures()
+    arreterLaSonde()
+    var reprises: [String: Any] = reunion ?? [:]
+    if !retours.isEmpty { reprises["retours"] = retours.map { $0.enNombres() } }
+    let repris = reprises
+    habillage.reussi()
     RoomColorSampler.shared.detach()
     RoomScanCompass.shared.detach()
     let resolve = stopResolver
@@ -1417,6 +1606,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         comptes["attente"] = Int(((CACurrentMediaTime() - depart) * 1000).rounded())
       }
       comptes["photos"] = PhotographeDesMurs.shared.mesures()
+      comptes["habillage"] = habille
+      if !repris.isEmpty { comptes["reprises"] = repris }
       sortie["mesures"] = comptes
       resolve?(sortie)
     }
@@ -1500,7 +1691,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     surveillerLaLumiere(lu?.lumiere)
     surveillerLEnergie()
     if !enPause, !abandonne, stopResolver == nil {
-      pieceVue = PieceRelevee(piece: room, repere: repereEnCours)
+      pieceVue = PieceRelevee(piece: room, repere: repereEnCours, trait: traitDuPassage)
       if secours.due(murs: room.walls.count) { copierLeReleve() }
     }
     /*
@@ -1525,6 +1716,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     let cible = cibleDouteuse
     let camera = lu?.camera
     let generation = generationReleve
+    let repere = repereEnCours
     fileDuDirect.async { [weak self] in
       let analyse = RoomScanManager.analyserLeDirect(room, chemin: chemin, cible: cible, camera: camera)
       DispatchQueue.main.async {
@@ -1533,9 +1725,15 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         // Un relevé quitté ou recommencé entre-temps : l'analyse ne le concerne plus.
         guard self.generationReleve == generation, !self.abandonne else { return }
         self.cibleDouteuse = analyse.cible
-        guard analyse.apercu != self.dernierApercu || analyse.murValide else { return }
-        self.dernierApercu = analyse.apercu
-        RoomScanEvents.shared?.emit(name: "onScanUpdate", body: analyse.corps)
+        if analyse.apercu != self.dernierApercu || analyse.murValide {
+          self.dernierApercu = analyse.apercu
+          RoomScanEvents.shared?.emit(name: "onScanUpdate", body: analyse.corps)
+        }
+        // Après les nombres, jamais avant : le dessin ne fait attendre personne.
+        guard !self.enPause, self.stopResolver == nil else { return }
+        self.habillage.lire(
+          analyse.formes, monde: repere, phrase: self.phraseDApple,
+          ferme: (analyse.corps["trouContour"] as? Float ?? 1) == 0, ailleurs: analyse.corps["murDouteux"] != nil)
       }
     }
   }
@@ -1547,7 +1745,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    */
   static func analyserLeDirect(
     _ room: CapturedRoom, chemin trajet: [Float], cible cibleAvant: UUID?, camera: simd_float4x4?
-  ) -> (apercu: [Int], corps: [String: Any], cible: UUID?, murValide: Bool) {
+  ) -> (apercu: [Int], corps: [String: Any], cible: UUID?, murValide: Bool, formes: [FormeDuScan]) {
     /*
       CE QU'ON VOIT PAR LA PORTE NE COMPTE PAS : le mur du fond de la chambre
       aperçue ne fait pas « +1 », et ses bouts libres ne font pas croire
@@ -1595,7 +1793,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     let faceAFace: Float = RoomScanManager.trouDuContour(vus.murs)
     let trou: Float = faceAFace > 0 ? faceAFace : VuDuTrajet.trouVuDuChemin(vus.murs, chemin: trajet)
     let apercu = [
-      vus.murs.count, vus.objets, vus.portes, vus.fenetres, douteux,
+      vus.murs.count, vus.objets.count, vus.portes.count, vus.fenetres.count, douteux,
       Int((trou * 100).rounded()),
       // Le mur nommé change de côté, ou d'un demi-mètre : on le redit.
       (lequel?["code"] as? Int) ?? -1,
@@ -1603,16 +1801,38 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     ]
     var corps: [String: Any] = [
       "wallCount": vus.murs.count,
-      "objectCount": vus.objets,
-      "doorCount": vus.portes,
-      "windowCount": vus.fenetres,
+      "objectCount": vus.objets.count,
+      "doorCount": vus.portes.count,
+      "windowCount": vus.fenetres.count,
       "mursDouteux": douteux,
       "trouContour": trou,
     ]
     if let l = lequel { corps["murDouteux"] = l.filter { $0.key != "code" && $0.key != "ident" } }
     // Le mur qu'on désignait vient d'être bien vu : on le fête.
     if murValide { corps["murValide"] = true }
-    return (apercu, corps, cibleDouteuse, murValide)
+    // Ce qui s'allume est exactement ce qui est compté.
+    var formes: [FormeDuScan] = vus.murs.compactMap { forme($0, .mur) }
+    formes += vus.portes.compactMap { forme($0, .porte) }
+    formes += vus.fenetres.compactMap { forme($0, .fenetre) }
+    formes += vus.ouvertures.compactMap { forme($0, .ouverture) }
+    formes += vus.placards.compactMap { forme($0, .placard, "Placard") }
+    let eau = vus.objets.contains { $0.category == .toilet || $0.category == .bathtub }
+    formes += vus.objets.compactMap { forme(meuble: $0, eau: eau) }
+    return (apercu, corps, cibleDouteuse, murValide, formes)
+  }
+
+  /// Une copie en nombres, pour l'habillage. Ce dont RoomPlan doute encore ne s'allume pas.
+  private static func forme(_ s: CapturedRoom.Surface, _ genre: FormeDuScan.Genre, _ nom: String? = nil) -> FormeDuScan? {
+    if case .low = s.confidence { return nil }
+    guard s.dimensions.x >= 0.3, s.dimensions.y >= 0.3 else { return nil }
+    return FormeDuScan(id: s.identifier.uuidString, genre: genre, nom: nom, pose: s.transform, taille: s.dimensions)
+  }
+
+  /// `eau` : voir `FormeDuScan.nomDuMeuble`.
+  private static func forme(meuble o: CapturedRoom.Object, eau: Bool) -> FormeDuScan? {
+    if case .low = o.confidence { return nil }
+    let nom = FormeDuScan.nomDuMeuble(String(describing: o.category), hauteur: o.dimensions.y, eau: eau)
+    return FormeDuScan(id: o.identifier.uuidString, genre: .meuble, nom: nom, pose: o.transform, taille: o.dimensions)
   }
 
   /**
@@ -1683,6 +1903,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     if let error = error {
       copierLePassageQuiFinit()
       sessionEnPanne = true
+      trait &+= 1
+      habillage.eteindre()
       gardien.sessionTombee()
       erreurDeFin = error.localizedDescription
     }
@@ -1738,6 +1960,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     openings: [CapturedRoom.Surface],
     couleurs: [Reperes.Place]? = nil,
   ) -> [[String: Any]] {
+    let baies = doors + windows + openings
     func encode(_ s: CapturedRoom.Surface, type: String) -> [String: Any] {
       var out: [String: Any] = [
         "id": s.identifier.uuidString,
@@ -1751,7 +1974,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         "transform": matrixToArray(s.transform),
       ]
       if let places = couleurs {
-        out.merge(RoomColorSampler.shared.payload(for: s, places: places)) { a, _ in a }
+        out.merge(RoomColorSampler.shared.payload(for: s, places: places, baies: baies)) { a, _ in a }
       }
       /*
         CE QUE ROOMPLAN SAIT ET QU'ON NE DISAIT PAS (iOS 17) — revue d'un
@@ -1791,6 +2014,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       if couleurs != nil {
         let deux = RoomColorSampler.shared.couleurs(for: obj)
         if !deux.isEmpty { out["couleurs"] = deux }
+      }
+      // Le dessus d'un meuble bas, où se cherche la plaque (voir `MemoireDesDessus`).
+      if let places = couleurs, let plateau = RoomColorSampler.shared.plateau(for: obj, places: places) {
+        out["plateau"] = plateau
       }
       /*
         CE QUE ROOMPLAN PRÉCISE DU MEUBLE — canapé d'angle, table ronde,

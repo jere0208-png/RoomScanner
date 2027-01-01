@@ -11,7 +11,8 @@
  * même famille de bandeau.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu, IconeBandeau, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
@@ -24,6 +25,7 @@ import { Presse } from './Presse';
 
 export function SelectionMeublesBar({
   ids,
+  seuls = ids.length,
   styles,
   palette,
   onAligner,
@@ -35,6 +37,8 @@ export function SelectionMeublesBar({
   verrouilles = 0,
 }: {
   ids: string[];
+  /** Combien se rangent pour eux-mêmes : les chaises d'une table choisie la suivent. */
+  seuls?: number;
   styles: Record<string, object>;
   palette: Palette;
   onAligner: (mode: ModeDAlignement) => void;
@@ -62,7 +66,7 @@ export function SelectionMeublesBar({
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
       </Presse>
-      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
+      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
     </View>
   );
   const fleche = (nom: string, dx: number, dy: number, d: string) => (
@@ -106,8 +110,8 @@ export function SelectionMeublesBar({
           </Text>
         </View>
         <View style={[styles.bandeauGestes, local.gestes]}>
-          {n >= 2 && geste('Aligner les meubles', 'Aligner', SOLAIRES.aligner, palette.blue, aligner)}
-          {n >= 3 && geste('Répartir les meubles', 'Répartir', SOLAIRES.repartir, palette.blue, repartir)}
+          {seuls >= 2 && geste('Aligner les meubles', 'Aligner', SOLAIRES.aligner, palette.blue, aligner)}
+          {seuls >= 3 && geste('Répartir les meubles', 'Répartir', SOLAIRES.repartir, palette.blue, repartir)}
           {geste('Retirer les meubles choisis', 'Retirer', SOLAIRES.supprimer, palette.danger, onRetirer)}
           {geste('Terminer la sélection', 'Terminer', SOLAIRES.valider, palette.blue, onTerminer)}
         </View>

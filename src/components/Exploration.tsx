@@ -32,13 +32,13 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
   type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomScanVisite, poserCameraDeVisite } from 'react-native-room-scan';
@@ -46,6 +46,7 @@ import { Iso3DView } from './Iso3DView';
 import { SOLAIRES } from '../ui/solaires';
 import { floorsOf, useScanStore } from '../store/scanStore';
 import { useModeElec } from '../store/usage';
+import { lesAppliques, lesLampes } from '../geometry/lampes';
 import { estGardeCorps, filtrerAuNiveau, roomParts, type Pt, type WallSeg } from '../geometry/floorplan';
 import { buildScene, type ScenePalette } from '../geometry/scene3d';
 import { baiesDuJour } from '../geometry/jourvisite';
@@ -55,7 +56,9 @@ import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { affinerSousLesLampes } from '../geometry/flaques';
-import { foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
+import { contexteDuPoint, foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
+import { luminaireDe } from '../geometry/luminaires';
+import { regardDArrivee } from '../geometry/arrivee';
 import { mixHex, pointInPolygon } from '../geometry/appearance';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../ui/maquette';
 import { hexDePeinture } from '../ui/peintures';
@@ -132,14 +135,6 @@ const ouvertureVerticale = (w: number, h: number) => {
   const demi = ((OUVERTURE_LARGEUR / 2) * Math.PI) / 180;
   return (2 * Math.atan(Math.tan(demi) * (h / w)) * 180) / Math.PI;
 };
-/**
- * LE REGARD PART UN PEU VERS LE SOL — 7°.
- *
- * C'est l'angle de quelqu'un qui entre dans une pièce : on regarde où l'on
- * met les pieds, et l'on voit le parquet, les meubles, la profondeur. Droit
- * devant, à hauteur d'œil, on ne voit que des murs.
- */
-const TANGAGE_DEPART = -0.12;
 /** Ce que le regard peut lever ou baisser : ni le plafond, ni les pieds. */
 const TANGAGE_MAX = 0.6;
 /**
@@ -184,11 +179,15 @@ const PERIODE_CARTE = 100;
  * première image ; on ne voyait qu'un fond uni, qu'on prenait pour une
  * panne. Un voile de la couleur du ciel, la mini-carte et une ligne
  * « Préparation de la visite… » tiennent la place, puis la 3D apparaît en
- * fondu. Un binaire qui n'annonce pas sa première image lève le voile au
- * bout de deux secondes et demie : il ne doit jamais masquer une visite
- * déjà là.
+ * fondu.
+ *
+ * LE SECOURS NE LÈVE LE VOILE QU'AU BOUT DE VINGT SECONDES. À deux secondes et
+ * demie, un appareil lent montrait une visite VIDE, un pré sous le ciel : vu sur
+ * l'iPhone simulé démarré à froid, où le logement arrivait sept secondes après
+ * l'entrée (`accrocher` du natif). Tant qu'il se bâtit, on le dit ; « Retour au
+ * plan » reste sous le doigt.
  */
-export const SECOURS_PREMIERE_IMAGE = 2500;
+export const SECOURS_PREMIERE_IMAGE = 20000;
 /** Le fondu d'entrée : bref, de quoi ne pas voir la scène surgir d'un coup. */
 const FONDU_ENTREE = 180;
 /**
@@ -469,7 +468,7 @@ export function Exploration({
   const toutesLesPieces = useScanStore((s) => s.rooms);
   const tousLesMeubles = useScanStore((s) => s.objects);
   const niveauCourant = useScanStore((s) => s.niveauCourant);
-  // L'appareillage ne se voit qu'en mode Électricité — comme partout.
+  // L'appareillage ne se voit qu'en mode Électricité ; les lampes, toujours (voir `geometry/lampes`).
   const modeElec = useModeElec();
   const toutLAppareillage = useScanStore((s) => s.fixtures);
   /* Le tableau relevé, tel quel, au mur de la visite. */
@@ -494,10 +493,10 @@ export function Exploration({
           walls: tousLesMurs,
           openings: toutesLesOuvertures,
           rooms: toutesLesPieces,
-          fixtures: modeElec ? toutLAppareillage : [],
+          fixtures: modeElec ? toutLAppareillage : lesAppliques(toutLAppareillage),
           photos: [],
           objects: tousLesMeubles,
-          ceiling: modeElec ? toutLePlafond : [],
+          ceiling: modeElec ? toutLePlafond : lesLampes(toutLePlafond),
         },
         niveauCourant,
       ),
@@ -815,6 +814,16 @@ export function Exploration({
     regardBouge.current = false;
   };
 
+  /** Où l'on se tient, et la plus belle vue de la pièce depuis là (voir `arrivee`). */
+  const arriverDans = (roomId?: string) => regardDArrivee(pointDeDepart(walls, rooms, obstacles, undefined, roomId), {
+    walls, openings, rooms, objects, obstacles, roomId,
+    lampes: (ceiling ?? []).flatMap((c) => {
+      if (c.kind !== 'dcl' && c.kind !== 'applique') return [];
+      const h = Math.max(...walls.map((w) => w.height), 0) || 2.5;
+      const l = luminaireDe(c.luminaire, c.kind, contexteDuPoint(c.roomId, h, rooms, c.at, objects));
+      return [{ x: c.at.x, z: c.at.z, y: h - (l.descente ?? 0.15) }];
+    }),
+  });
   /*
     À chaque entrée : au cœur de la pièce isolée, sinon de la plus grande,
     face à sa profondeur. On venait de réduire la maquette au bureau, et la
@@ -827,13 +836,12 @@ export function Exploration({
       return;
     }
     const d =
-      (pieceInitiale ? pointDeDepart(walls, rooms, obstacles, undefined, pieceInitiale) : null) ??
-      pointDeDepart(walls, rooms, obstacles);
+      (pieceInitiale ? arriverDans(pieceInitiale) : null) ?? arriverDans();
     if (!d) return;
     arreterTout();
     // `yaw` est un angle du plan (0 = x croissants) ; la 3D compte depuis
     // les z croissants. La conversion se fait ici, une fois.
-    pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: TANGAGE_DEPART };
+    pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: d.tangage };
     setVue({ ...pose.current });
     poserCarte({ ...pose.current });
     setEntree({ ...pose.current });
@@ -921,7 +929,7 @@ export function Exploration({
     l'entrée : au cœur de la pièce, face à sa profondeur.
   */
   const allerDans = (roomId: string, nom: string) => {
-    const d = pointDeDepart(walls, rooms, obstacles, undefined, roomId);
+    const d = arriverDans(roomId);
     if (!d) return;
     haptic('leger');
     arreterTout();
@@ -930,7 +938,7 @@ export function Exploration({
     const arriver = () => {
       // Un pouce posé pendant le voile est oublié : la pose repart d'ici.
       arreterTout();
-      pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: TANGAGE_DEPART };
+      pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: d.tangage };
       setVue({ ...pose.current });
       poserCarte({ ...pose.current });
       setEntree({ ...pose.current });
@@ -1258,6 +1266,7 @@ export function Exploration({
         {/* Les deux pouces, une seule vue : voir « UN SEUL GESTE ». */}
         <View
           style={StyleSheet.absoluteFill}
+          accessible
           accessibilityLabel="Marcher et regarder"
           accessibilityHint="Pouce gauche pour marcher, pouce droit pour regarder"
           onStartShouldSetResponder={() => true}
@@ -1467,7 +1476,7 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
       ...ombreBouton,
     },
-    terminerTexte: { color: c.blue, fontSize: 16, fontWeight: '600' },
+    terminerTexte: { color: c.bleuTexte, fontSize: 16, fontWeight: '600' },
     hautDroite: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     /* Une colonne contre le bord droit : sa hauteur, voir `hauteurColonnePieces`.
        Le débord du haut et du bas tient dans la colonne (rembourrage). */

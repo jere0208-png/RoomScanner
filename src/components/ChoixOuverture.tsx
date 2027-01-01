@@ -13,7 +13,8 @@
  * lit ici est ce qui sera posé.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from './Texte';
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { Bouton } from './Bouton';
@@ -68,11 +69,12 @@ const CaseDuCatalogue = React.memo(function CaseDuCatalogue({
 }) {
   const s = getStyles(useTheme());
   const cotes = cotesDeLaFiche(fiche);
+  const parle = [fiche.nomLong, fiche.enClair?.toLowerCase(), sansCotes ? null : cotes].filter(Boolean).join(', ');
   return (
     <Presse
       unstable_pressDelay={DELAI_EN_LISTE}
       accessibilityRole="button"
-      accessibilityLabel={sansCotes ? fiche.nomLong : `${fiche.nomLong}, ${cotes}`}
+      accessibilityLabel={parle}
       accessibilityState={{ selected: choisie }}
       style={[s.case, { width: largeur }, choisie && s.caseChoisie]}
       onPress={() => onToucher(fiche.cle)}>
@@ -82,6 +84,11 @@ const CaseDuCatalogue = React.memo(function CaseDuCatalogue({
       <Text style={[s.nom, choisie && s.nomChoisi]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={PLAFOND_TITRE}>
         {fiche.nom}
       </Text>
+      {!!fiche.enClair && (
+        <Text style={[s.cotes, s.enClair]} maxFontSizeMultiplier={PLAFOND_TITRE}>
+          {fiche.enClair}
+        </Text>
+      )}
       {!sansCotes && (
         <Text style={s.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_TITRE}>
           {cotes}
@@ -249,8 +256,9 @@ const getStyles = themedStyles((c: Palette) =>
     caseChoisie: { borderColor: c.blue, backgroundColor: c.blueSoft },
     image: { height: undefined, aspectRatio: CASE.l / CASE.h, alignSelf: 'stretch' },
     nom: { color: c.ink, textAlign: 'center', fontSize: 13, fontWeight: '700', marginTop: 8, paddingHorizontal: 4 },
-    nomChoisi: { color: c.blue },
+    nomChoisi: { color: c.bleuTexte },
     cotes: { color: c.inkSoft, fontSize: 11.5, fontWeight: '500', marginTop: 1 },
+    enClair: { textAlign: 'center', paddingHorizontal: 2 },
     pied: { paddingTop: 12 },
   }),
 );

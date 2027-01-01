@@ -63,14 +63,14 @@ it.each([
 });
 
 it('ce que VoiceOver dit commence par ce qui est écrit : « Toucher Type » marche à la voix', () => {
-  for (const a of choisirUnMur()) expect(a.label.startsWith(a.mot ?? a.label)).toBe(true);
+  for (const a of choisirUnMur()) expect(a.label.startsWith((a.mot ?? a.label).replace('\n', ' '))).toBe(true);
 });
 
 it('les cinq gestes les plus demandés tiennent sur la première page (iPhone de 393 points)', () => {
   // Mots en gras, corps 10, mesurés ; un rond fait 34 au moins. « Déplacer » (43) cachait le cinquième.
-  const larges: Record<string, number> = { Mesures: 42, Porte: 34, Épaisseur: 48, Type: 34, Bouger: 35, Déplacer: 43.4 };
+  const larges: Record<string, number> = { Mesures: 42, 'Porte,\nfenêtre': 37, Épaisseur: 48, Type: 34, Bouger: 35, Déplacer: 43.4 };
   const mots = ecrits(choisirUnMur());
-  expect(mots.slice(0, 5)).toEqual(['Mesures', 'Porte', 'Épaisseur', 'Type', 'Bouger']);
+  expect(mots.slice(0, 5)).toEqual(['Mesures', 'Porte,\nfenêtre', 'Épaisseur', 'Type', 'Bouger']);
   const page = pagesDeGestes(mots.map((m) => larges[m] ?? 45), 265);
   // Tout ce qui se lit avant que la deuxième page ne commence.
   const debutDeLaDeuxieme = page.arrets[1] + FONDU;

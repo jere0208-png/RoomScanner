@@ -87,6 +87,48 @@ const point = (kind: P['kind'], at: Pt, f: { lum: Luminaire; m: ModeleDeLuminair
 /** Chaque ligne de spots est un rang : elle se déplace d'un bloc. */
 let rang = 0;
 export const auDebut = () => { rang = 0; };
+/**
+ * RIEN NE PEUT PENDRE LÀ : un ventilateur, une bouche d'air, un détecteur tient le plafond au-dessus de la table. Elle
+ * restait sans lampe. Deux spots encastrés de part et d'autre, ou un seul au plus près, hors des pales : sous elles, la
+ * lumière battrait. Une suspension décalée, elle, aurait l'air d'une erreur.
+ */
+function spotsDuPlateau(l: Lecture, b: Besoin): CoucheDeLumiere | null {
+  const p = b.plateau!;
+  const lu = surTable(l);
+  const vide = { ...lu, obstacles: [] };
+  const libre = (q: Pt) => tient(lu, q, 'spot') && !aMoitieSurLeRepas(l, q, 0, b);
+  if (!tient(vide, p.c, 'plafonnier', 0.3) || !l.obstacles.some((o) => dist(o.at, p.c) < R.LIBRE[o.kind] + 0.5)) return null;
+  const v = { x: -p.u.z, z: p.u.x };
+  const a = (s: number, t: number): Pt => ({ x: p.c.x + p.u.x * s + v.x * t, z: p.c.z + p.u.z * s + v.z * t });
+  const [S, T] = [p.L / 2 - 0.12, p.W / 2 - 0.12];
+  const pas = (k: number) => Array.from({ length: Math.floor((k - 0.27) / 0.05) + 1 }, (_, i) => 0.27 + i * 0.05).filter((x) => x <= k);
+  // La paire la plus proche du quart de la table : elle l'éclaire d'un bout à l'autre.
+  const paire = (k: number, L: number, ou: (x: number) => Pt) => {
+    const x = pas(k).filter((q) => libre(ou(q)) && libre(ou(-q))).sort((q, r) => Math.abs(q - L / 4) - Math.abs(r - L / 4))[0];
+    return x === undefined ? null : [ou(-x), ou(x)];
+  };
+  let ligne = paire(S, p.L, (x) => a(x, 0)) ?? paire(T, p.W, (x) => a(0, x));
+  if (!ligne) {
+    let mieux: { q: Pt; d: number } | null = null;
+    // Sur un axe de la table : ailleurs, un spot seul a l'air posé au hasard.
+    for (const [k, ou] of [[S, (x: number) => a(x, 0)], [T, (x: number) => a(0, x)]] as const) {
+      for (let x = -k; x <= k + 1e-6; x += 0.05) if (libre(ou(x)) && (!mieux || Math.abs(x) < mieux.d - 1e-6)) mieux = { q: ou(x), d: Math.abs(x) };
+    }
+    if (!mieux) return null;
+    ligne = [mieux.q];
+  }
+  const points = spots(l, [ligne], 'tache');
+  if (!points) return null;
+  const ilot = b.quoi === 'ilot';
+  const quoi = ilot ? 'l’îlot' : 'la table';
+  const pales = l.obstacles.some((o) => o.kind === 'ventilateur' && dist(o.at, p.c) < R.LIBRE.ventilateur + 0.5);
+  return {
+    cle: `T:${b.quoi}${b.poids < 1 ? '2' : ''}:spots`, genre: 'T', famille: ilot ? 'ilot' : 'table', points, soin: 0.9, besoin: b, boite: p.m.boite,
+    nom: `${points.length > 1 ? 'deux spots' : 'un spot'} sur ${quoi}`,
+    phrase: `${points.length > 1 ? 'deux spots' : 'un spot'} au-dessus de ${quoi}${pales ? ', à l’écart du ventilateur' : ''}`,
+  };
+}
+
 function spots(l: Lecture, lignes: Pt[][], couche: Couche, role: 'spot' | 'spotMur' = 'spot'): P[] | null {
   const c = luminaire(l, role);
   if (!c) return null;
@@ -405,7 +447,7 @@ export function lesSpots(l: Lecture, taches: CoucheDeLumiere[]): CoucheDeLumiere
       if (!c || c.length < 3 || c.length > 6 || c.some((p, i) => dist(p, c[(i + 1) % c.length]) < 1) || l.aire / c.length > 6.5 || petit < 2.1) continue;
       if (!c.every((p) => tient(l, p, 'spot') && dansLesYeux(l, p) !== 'lit')) continue;
       const points = spots(l, c.length === 4 && bord.length === 4 ? [[c[0], c[1]], [c[3], c[2]]] : c.map((p) => [p]), 'general');
-      if (points) out.push({ cle: `S:angles:${c.length}`, genre: 'S', famille: 'angles', points, soin: 1, nom: c.length === 4 ? 'quatre angles' : `un spot par angle`, phrase: `un spot dans chaque angle, à ${cote(m)} des murs` });
+      if (points) out.push({ cle: `S:angles:${c.length}`, genre: 'S', famille: 'angles', points, soin: 1, nom: 'un spot par angle', phrase: `un spot dans chaque angle, à ${cote(m)} des murs` });
       break;
     }
     if (petit >= 2.9 && l.aire <= 60) for (const m of [0.7, 0.8, 0.6]) {
@@ -440,8 +482,9 @@ export function lesSpots(l: Lecture, taches: CoucheDeLumiere[]): CoucheDeLumiere
   }
   // ---- la pièce couverte, quelle que soit sa forme.
   // … seulement si elle ne se met pas en rangs : à côté de vrais rangs, des spots semés font désordre.
+  // Une grande pièce sans équerre n'a que ses ronds, six spots au plus : trop peu pour elle.
   const enRangs = out.filter((c) => c.famille !== 'angles' && c.famille !== 'paires').length;
-  if (enRangs === 0 || (tordue(l) && enRangs < 2)) for (const k of [0.72, 0.95]) {
+  if (enRangs === 0 || (tordue(l) && enRangs < 2) || (l.biais && l.aire > 30)) for (const k of [0.72, 0.95]) {
     const pts = couvrir(l, 'spot', max * k, 0.1, 24);
     const points = pts && spots(l, pts.map((p) => [p]), 'general');
     if (points) out.push({ cle: `S:suit:${points.length}`, genre: 'S', famille: points.length > 1 ? 'trame' : 'ligne', points, soin: l.biais ? 0.85 : 0.7, nom: points.length > 1 ? `${enMots(points.length)} spots répartis` : 'un spot au centre', phrase: points.length > 1 ? 'ils suivent la forme de la pièce' : 'à la meilleure place libre' });
@@ -653,11 +696,19 @@ export function lesVedettes(l: Lecture): CoucheDeLumiere[] {
 
 // -------------------------------------------------------------- T : les tâches
 
+/**
+ * AU-DESSUS D'UNE TABLE, on ne passe pas : la lampe suit la table. Une table
+ * haute contre le mur a son milieu à trente centimètres de lui ; il suffit que
+ * la lampe ne le touche pas.
+ */
+export const surTable = (l: Lecture): Lecture => (l.serre ? l : { ...l, serre: true });
+
 /** AU-DESSUS D'UN PLATEAU : une, deux, trois suspensions, ou une barre. */
-function surLePlateau(l: Lecture, b: Besoin, quoi: 1 | 2 | 3 | 'barre'): CoucheDeLumiere | null {
+function surLePlateau(l: Lecture, b: Besoin, quoi: 1 | 2 | 3 | 'barre', reduite = 1): CoucheDeLumiere | null {
   const p: Plateau = b.plateau!;
   const ilot = b.quoi === 'ilot';
-  const dessus = ilot || p.m.haut > 0.95 ? R.AU_DESSUS_ILOT : R.AU_DESSUS_TABLE;
+  // Sous un plafond de deux mètres, la lampe n'a plus la place de son fil : elle descend de quelques centimètres de plus.
+  const dessus = borne(l.H - p.m.haut - 0.45, 0.55, ilot || p.m.haut > 0.95 ? R.AU_DESSUS_ILOT : R.AU_DESSUS_TABLE);
   const descente = l.H - p.m.haut - dessus;
   if (descente < 0.35) return null;
   const angle = Math.atan2(p.u.z, p.u.x);
@@ -668,16 +719,19 @@ function surLePlateau(l: Lecture, b: Besoin, quoi: 1 | 2 | 3 | 'barre'): CoucheD
     if (p.rond || p.L < 1.3) return null;
     const voulu = { taille: p.L * R.BARRE_TABLE, descente, angle };
     const f = luminaire(l, 'barre', voulu);
-    if (!f || f.d > p.L - 0.3 || !tient(l, p.c, 'suspension', 0.2, true) || aMoitieSurLeRepas(l, p.c, 0.1, b)) return null;
+    if (!f || f.d > p.L - 0.3 || !tient(surTable(l), p.c, 'suspension', 0.2, true) || aMoitieSurLeRepas(l, p.c, 0.1, b)) return null;
     return { ...base, cle: `${ici}:barre`, points: [point('dcl', p.c, f, 'tache', 'barre', voulu)], nom: `barre lumineuse sur ${ou}` };
   }
   // Une seule au milieu d'une table de 2,20 m laisse ses bouts dans l'ombre.
   if (quoi === 1 && !p.rond && p.L > 2.05) return null;
   if (quoi > 1 && (p.rond || p.L < (quoi === 2 ? 1.35 : 1.85))) return null;
-  const voulu = { taille: p.W * (quoi === 1 ? R.DIAMETRE_TABLE + 0.06 : quoi === 2 ? 0.36 : 0.26), descente };
-  const role = quoi === 1 ? 'table' : 'petite';
+  // Trop large pour la place : la même, plus petite. Une petite lampe vaut mieux qu'une table dans l'ombre.
+  if (quoi === 1 && reduite < 1 && p.W * reduite * (R.DIAMETRE_TABLE + 0.06) < 0.15) return null;
+  const voulu = { taille: p.W * (quoi === 1 ? reduite * (R.DIAMETRE_TABLE + 0.06) : quoi === 2 ? 0.36 : 0.26), descente };
+  const role = quoi === 1 && reduite > 0.5 ? 'table' : 'petite';
   const f = luminaire(l, role, voulu);
-  if (!f || f.d > p.W * 0.75) return null;
+  const plusPetite = () => (quoi === 1 && reduite > 0.5 ? surLePlateau(l, b, 1, reduite > 0.8 ? 0.7 : 0.45) : null);
+  if (!f || f.d > p.W * 0.75) return plusPetite();
   const pas = quoi === 1 ? 0 : borne((p.L - 2 * R.BOUT_DE_TABLE - f.d * 0.5) / (quoi - 1), R.ENTRE_SUSPENSIONS.min, R.ENTRE_SUSPENSIONS.max);
   if (quoi > 1 && (pas < f.d + 0.12 || ((quoi - 1) * pas + f.d) / 2 > p.L / 2 - 0.08)) return null;
   rang += 1;
@@ -686,7 +740,7 @@ function surLePlateau(l: Lecture, b: Besoin, quoi: 1 | 2 | 3 | 'barre'): CoucheD
     return { ...point('dcl', { x: p.c.x + p.u.x * t, z: p.c.z + p.u.z * t }, f, 'tache', role, voulu), ...(quoi > 1 ? { rang } : {}) };
   });
   // La table n'arrête pas une porte, mais le mur, l'armoire et le détecteur comptent.
-  if (!points.every((q) => tient(l, q.at, 'plafonnier', f.d) && !aMoitieSurLeRepas(l, q.at, f.d / 2, b))) return null;
+  if (!points.every((q) => tient(surTable(l), q.at, 'plafonnier', f.d) && !aMoitieSurLeRepas(l, q.at, f.d / 2, b))) return plusPetite();
   return { ...base, cle: `${ici}:${quoi}`, points, nom: quoi === 1 ? `suspension sur ${ou}` : `${enMots(quoi)} suspensions sur ${ou}` };
 }
 
@@ -774,10 +828,11 @@ export function lesTaches(l: Lecture): Map<Besoin, CoucheDeLumiere[]> {
       const L = b.plateau!.L;
       const ordre: (1 | 2 | 3 | 'barre')[] = L < 1.5 ? [1, 2, 'barre'] : L < 2 ? [2, 1, 'barre', 3] : [3, 2, 'barre'];
       pousse(b, ...ordre.map((q) => surLePlateau(l, b, q)));
+      if (!out.has(b)) pousse(b, spotsDuPlateau(l, b));
     }
     if (b.quoi === 'cuisiner' && b === plans[0]) {
       const points = bandeau(l, plans.map((x) => x.rangee!), (r) => borne(r.face, R.RECUL_PLAN, 0.7), R.ECART_PLAN, false);
-      if (points) pousse(b, { cle: 'T:plan', genre: 'T', famille: 'plan', points, soin: 1, besoin: b, nom: 'plan de travail', phrase: 'spots à 60 cm du mur, au-dessus de vos mains' });
+      if (points) pousse(b, { cle: 'T:plan', genre: 'T', famille: 'plan', points, soin: 1, besoin: b, nom: 'spots de cuisine', phrase: 'spots à 60 cm du mur, au-dessus de vos mains' });
     }
     if (b.quoi === 'dormir') {
       // Deux lits s'éclairent ensemble, avec les mêmes lampes.
@@ -794,17 +849,17 @@ export function lesTaches(l: Lecture): Map<Besoin, CoucheDeLumiere[]> {
       const freres = l.besoins.filter((x) => x.quoi === b.quoi && x.rangee);
       if (freres[0] !== b) continue;
       const points = bandeau(l, freres.map((x) => x.rangee!), (r) => r.face + R.RECUL_FACE, 0.9, true);
-      const quoi = b.quoi === 'livres' ? 'bibliothèque' : 'rangements';
-      if (points) pousse(b, { cle: `T:${b.quoi}:${Math.round(b.c.x)}${Math.round(b.c.z)}`, genre: 'T', famille: 'rangement', points: points.map((p) => ({ ...p, couche: 'ambiance' as const })), soin: 1, besoin: b, sert: new Set(freres), nom: `${quoi} ${b.quoi === 'livres' ? 'éclairée' : 'éclairés'}`, phrase: `des spots à ${cote(R.RECUL_FACE)} des façades : on voit ce qu’on cherche` });
+      const quoi = b.quoi === 'livres' ? 'de bibliothèque' : 'des placards';
+      if (points) pousse(b, { cle: `T:${b.quoi}:${Math.round(b.c.x)}${Math.round(b.c.z)}`, genre: 'T', famille: 'rangement', points: points.map((p) => ({ ...p, couche: 'ambiance' as const })), soin: 1, besoin: b, sert: new Set(freres), nom: `spots ${quoi}`, phrase: `des spots à ${cote(R.RECUL_FACE)} des façades : on voit ce qu’on cherche` });
     }
     if ((b.quoi === 'linge' || b.quoi === 'bricoler') && b.rangee) {
       const points = bandeau(l, [b.rangee], (r) => borne(r.face, 0.6, 0.75), 0.9, false);
-      if (points) pousse(b, { cle: `T:${b.quoi}`, genre: 'T', famille: 'atelier', points, soin: 1, besoin: b, nom: b.quoi === 'linge' ? 'coin linge éclairé' : 'établi éclairé', phrase: `des spots au-dessus ${b.quoi === 'linge' ? 'des machines' : 'de l’établi'}` });
+      if (points) pousse(b, { cle: `T:${b.quoi}`, genre: 'T', famille: 'atelier', points, soin: 1, besoin: b, nom: b.quoi === 'linge' ? 'spots du coin linge' : 'spots de l’établi', phrase: `des spots au-dessus ${b.quoi === 'linge' ? 'des machines' : 'de l’établi'}` });
     }
     if (b.quoi === 'travailler') {
       pousse(b, b.rangee ? null : surLePlateau(l, b, 'barre'));
       const points = b.rangee ? bandeau(l, [b.rangee], (r) => borne(r.face, 0.55, 0.8), 0.9, false) : null;
-      if (points) pousse(b, { cle: `T:bureau:${Math.round(b.c.x * 5)}${Math.round(b.c.z * 5)}`, genre: 'T', famille: 'bureau', points, soin: 1, besoin: b, nom: 'bureau éclairé', phrase: 'des spots au-dessus du bureau, pas dans l’écran' });
+      if (points) pousse(b, { cle: `T:bureau:${Math.round(b.c.x * 5)}${Math.round(b.c.z * 5)}`, genre: 'T', famille: 'bureau', points, soin: 1, besoin: b, nom: 'spots du bureau', phrase: 'des spots au-dessus du bureau, pas dans l’écran' });
     }
     if (b.quoi === 'lire') pousse(b, liseuse(l, b));
   }
@@ -817,7 +872,7 @@ function liseuse(l: Lecture, b: Besoin): CoucheDeLumiere | null {
   if (!mur) return null;
   for (const e of [0.5, -0.5, 0.65, -0.65]) {
     const p = applique(l, 'chevet', mur.m, mur.q.t + e, R.CHEVET.hauteur, 'tache');
-    if (p) return { cle: 'T:lire', genre: 'T', famille: 'lecture', points: [p], soin: 1, besoin: b, nom: 'coin lecture', phrase: 'une applique près du fauteuil' };
+    if (p) return { cle: 'T:lire', genre: 'T', famille: 'lecture', points: [p], soin: 1, besoin: b, nom: 'lampe de lecture', phrase: 'une applique près du fauteuil' };
   }
   return null;
 }
@@ -870,10 +925,10 @@ function chevets(l: Lecture, lits: Besoin[], quoi: 'applique' | 'suspension'): C
   const points = bords.map((t) => point('dcl', surLeMur({ mur }, t, 0.25), f, 'tache', 'petite', voulu));
   // Au-dessus d'une table de nuit, pas dans une armoire ni sous une porte.
   const libre = points.every((p) =>
-    pointInPolygon(p.at, l.contour) && !dansUnBattant(l, p.at, 0.2) && !l.obstacles.some((o) => dist(o.at, p.at) < R.LIBRE[o.kind]) &&
+    pointInPolygon(p.at, l.contour) && auBord(p.at, l.contour) > f.d / 2 + 0.04 && !dansUnBattant(l, p.at, 0.2) && !l.obstacles.some((o) => dist(o.at, p.at) < R.LIBRE[o.kind]) &&
     !l.meubles.some((m) => m !== b.meuble && m.haut > R.CHEVET.bas - 0.1 && (pointInPolygon(p.at, m.coins) || auBord(p.at, m.coins) < 0.12)) &&
     !l.piece.ouvertures.some((o) => o.type !== 'window' && auBord(p.at, [l.loc(o.a), l.loc(o.b)]) < 0.5));
-  return libre ? { ...base, cle: 'T:chevet:suspendu', points, nom: 'chevets suspendus', phrase: `deux petites suspensions, à ${cote(R.CHEVET.bas)} du sol` } : null;
+  return libre ? { ...base, cle: 'T:chevet:suspendu', points, nom: 'suspensions de chevet', phrase: `deux petites suspensions, à ${cote(R.CHEVET.bas)} du sol` } : null;
 }
 
 /** LE MIROIR : de chaque côté si la place y est, au-dessus, ou des spots devant. */
@@ -886,18 +941,18 @@ function miroir(l: Lecture, b: Besoin, quoi: 'cotes' | 'dessus' | 'spots'): Couc
   if (quoi === 'cotes') {
     const d = Math.max(R.MIROIR.ecart / 2, large + 0.05);
     const ps = [t - d, t + d].map((x) => applique(l, 'miroir', mur, x, R.MIROIR.hauteur, 'tache'));
-    return ps[0] && ps[1] ? { ...base, cle: 'T:miroir:cotes', points: [ps[0], ps[1]], nom: 'miroir encadré', phrase: `deux appliques à ${cote(R.MIROIR.hauteur)}, sans ombre sur le visage` } : null;
+    return ps[0] && ps[1] ? { ...base, cle: 'T:miroir:cotes', points: [ps[0], ps[1]], nom: 'deux lampes de miroir', phrase: `deux appliques à ${cote(R.MIROIR.hauteur)}, sans ombre sur le visage` } : null;
   }
   if (quoi === 'dessus') {
     const p = applique(l, 'reglette', mur, t, Math.min(R.MIROIR.dessus, l.H - 0.31), 'tache', { taille: large * 1.6 });
-    return p && { ...base, cle: 'T:miroir:dessus', points: [p], nom: 'miroir éclairé', phrase: 'une réglette au-dessus du miroir' };
+    return p && { ...base, cle: 'T:miroir:dessus', points: [p], nom: 'lampe de miroir', phrase: 'une réglette au-dessus du miroir' };
   }
   const d = large > 0.5 ? 0.45 : 0.3;
   // Devant un petit lavabo, dans un coin : un seul.
   const ligne = [[t - d, t + d], ...(large < 0.42 ? [[t]] : [])].map((ts) => ts.map((x) => surLeMur({ mur }, x, 0.5))).find((ps) => ps.every((p) => tient(l, p, 'spot')));
   if (!ligne) return null;
   const points = spots(l, [ligne], 'tache');
-  return points && { ...base, cle: 'T:miroir:spots', points, nom: 'vasque éclairée', phrase: ligne.length > 1 ? 'deux spots devant la vasque' : 'un spot devant le lavabo' };
+  return points && { ...base, cle: 'T:miroir:spots', points, nom: ligne.length > 1 ? 'spots du lavabo' : 'spot du lavabo', phrase: ligne.length > 1 ? 'deux spots devant la vasque' : 'un spot devant le lavabo' };
 }
 
 // ------------------------------------------------------------ A : l'ambiance
@@ -936,7 +991,7 @@ function lavage(l: Lecture): CoucheDeLumiere | null {
     const ligne = repartis(0, mur.L, n).map((t) => surLeMur({ mur }, t, recul));
     if (!ligne.every((p) => tient(l, p, 'spot') && dansLesYeux(l, p) !== 'lit')) continue;
     const points = spots(l, [ligne], 'ambiance', 'spotMur');
-    return points && { cle: 'A:mur', genre: 'A', famille: 'lavage', points, soin: 1, nom: quoi ? `mur ${quoi}` : 'mur éclairé', phrase: `des spots à ${cote(recul)} du mur l’éclairent de haut en bas` };
+    return points && { cle: 'A:mur', genre: 'A', famille: 'lavage', points, soin: 1, nom: `spots vers le mur${quoi ? ` ${quoi}` : ''}`, phrase: `des spots à ${cote(recul)} du mur l’éclairent de haut en bas` };
   }
   return null;
 }
@@ -985,7 +1040,7 @@ function appliques(l: Lecture): CoucheDeLumiere | null {
   const uniques = points.filter((p, i) => !points.some((q, j) => j < i && dist(p.at, q.at) < 0.6));
   if (uniques.length === 0 || uniques.length > 8) return null;
   const n = uniques.length;
-  return { cle: `A:appliques:${n}`, genre: 'A', famille: 'appliques', points: uniques, soin: 0.95, nom: n > 1 ? `${enMots(n)} appliques` : 'une applique', phrase: `${n > 1 ? 'des appliques' : 'une applique'} à ${cote(hautDApplique(l))} du sol` };
+  return { cle: `A:appliques:${n}`, genre: 'A', famille: 'appliques', points: uniques, soin: 0.95, nom: n > 1 ? `${enMots(n)} appliques au mur` : 'une applique au mur', phrase: `${n > 1 ? 'des appliques' : 'une applique'} à ${cote(hautDApplique(l))} du sol` };
 }
 
 /** DEHORS, sur le mur de la maison : près de la porte, de chaque côté, ou en rythme. */
@@ -1010,7 +1065,7 @@ function dehors(l: Lecture): CoucheDeLumiere[] {
     const trou = passages.map(([p, q]) => [contreLeMur(mur, p), contreLeMur(mur, q)]).filter(([p, q]) => Math.abs(p.d) < 0.35 && Math.abs(q.d) < 0.35).map(([p, q]) => [Math.min(p.t, q.t), Math.max(p.t, q.t)]).sort((a, b) => b[1] - b[0] - (a[1] - a[0]))[0];
     if (!trou) continue;
     const e = 0.35;
-    ajoute(`A:encadre${k}`, pose(mur, [trou[0] - e, trou[1] + e]), 'la porte encadrée', `une applique de chaque côté, ${h}`);
+    ajoute(`A:encadre${k}`, pose(mur, [trou[0] - e, trou[1] + e]), 'deux appliques près de la porte', `une applique de chaque côté, ${h}`);
     const seule = [trou[1] + e, trou[0] - e].map((t) => pose(mur, [t])).find((ps) => ps.length);
     if (seule) ajoute(`A:porte${k}`, seule, 'une applique près de la porte', `du côté libre, ${h}`);
   }
@@ -1020,7 +1075,7 @@ function dehors(l: Lecture): CoucheDeLumiere[] {
   const [un, deux] = rythmes;
   if (un && deux && l.aire > 3) {
     const autre = deux.filter((p) => un.every((q) => dist(p.at, q.at) > 1.2)).slice(0, 2);
-    if (autre.length) ajoute('A:deuxMurs', [...un, ...autre], 'deux murs éclairés', `des appliques sur deux murs, ${h}`);
+    if (autre.length) ajoute('A:deuxMurs', [...un, ...autre], 'appliques sur deux murs', `des appliques sur deux murs, ${h}`);
   }
   return out;
 }

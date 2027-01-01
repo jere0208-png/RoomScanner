@@ -10,7 +10,8 @@
  * qu'il contient. Cinq cases au plus, chacune sa part égale de la largeur.
  */
 import React from 'react';
-import { Animated, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from './Texte';
 import { PLAFOND_BARRE, themedStyles, useTheme, type Palette } from '../theme';
 import { BackChevron } from './BackChevron';
 import { ECART_DOCK, H_DOCK } from './ToolPill';

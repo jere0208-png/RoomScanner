@@ -5,7 +5,7 @@
  */
 import { lirePieceAEclairer } from '../src/geometry/pieceAEclairer';
 import { proposerEclairage } from '../src/geometry/propositionsLumiere';
-import { fautesDuChoix } from '../tools/eclairage/regles';
+import { fautesDe, fautesDuChoix, lesPlateaux, estServi } from '../tools/eclairage/regles';
 import { CUISINES as TOUTES_LES_CUISINES } from '../tools/eclairage/contre';
 import { pieceAuHasard } from '../tools/eclairage/hasard';
 import { planDuBanc, type PieceDuBanc } from '../tools/eclairage/logements';
@@ -23,8 +23,8 @@ it('un îlot ET une table : la conseillée n’oublie pas la table', () => {
   expect(CUISINES.filter((p) => !idees(p)[0].familles.includes('table')).map((p) => p.forme)).toEqual([]);
 });
 
-it('« repas » dans le nom : la table a sa lampe', () => {
-  expect(CUISINES.flatMap((p) => idees(p).filter((q) => /repas/i.test(q.nom) && !q.familles.includes('table')).map((q) => `${p.forme} ${q.nom} : ${q.raison}`))).toEqual([]);
+it('« table » dans le nom : la table a sa lampe', () => {
+  expect(CUISINES.flatMap((p) => idees(p).filter((q) => /\btable\b/i.test(q.nom) && !q.familles.includes('table')).map((q) => `${p.forme} ${q.nom} : ${q.raison}`))).toEqual([]);
 });
 
 it('« l’autre table » : la première est dite avant', () => {
@@ -67,6 +67,18 @@ it('trouvées par le tirage : la table et l’îlot passent avant la bande LED e
     const piece = lirePieceAEclairer(planDuBanc(l, p), 'piece')!;
     expect([g, fautesDuChoix(piece, proposerEclairage(piece))]).toEqual([g, []]);
   }
+});
+
+it.each([
+  ['une table haute contre le mur', 21], ['une table ronde dans six mètres carrés', 442],
+  ['un îlot sous un plafond de deux mètres', 173], ['une grande pièce biaise', 1318],
+])('la place existe : au moins une idée éclaire le plateau, %s', (_, g) => {
+  const { l, p } = pieceAuHasard(g);
+  const piece = lirePieceAEclairer(planDuBanc(l, p), 'piece')!;
+  const ps = proposerEclairage(piece);
+  const sans = lesPlateaux(piece).filter((x) => !ps.some((q) => estServi(piece, x.m, q.points)));
+  expect(sans.map((x) => x.quoi)).toEqual([]);
+  expect(ps.flatMap((q) => fautesDe(piece, q))).toEqual([]);
 });
 
 it('deux lits côte à côte : deux lampes si la place y est, une seule entre eux sinon', () => {

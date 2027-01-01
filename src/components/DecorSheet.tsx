@@ -9,30 +9,34 @@
  * la pièce, puis ses murs, son sol, et chacun de ses meubles. Un appui
  * s'applique aussitôt — la maquette, au-dessus, se repeint sous les yeux.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import type { ObjectData } from 'react-native-room-scan';
 import { EnTeteTirable, SheetShell } from './Sheet';
 import { titreDeFenetre } from './EnTeteFenetre';
 import { haptic } from '../ui/haptic';
+import { nomEnClair } from '../ui/nomDuPlan';
 import { SOLAIRES } from '../ui/solaires';
 import { COCHE_CLAIRE, COULEUR_PERSONNALISEE, MUR_RELEVE, PEINTURES, PEINTURE_DEFAUT, estCouleurLibre, hexDePeinture, type Peinture } from '../ui/peintures';
 import { SOLS, SOL_DEFAUT, TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { lireHex } from '../ui/couleurLibre';
 import { NuancierLibre } from './NuancierLibre';
 import { VignetteMeuble } from './VignetteMeuble';
+import { nomDansLaPile } from '../geometry/empiles';
 import { nomDuMeuble } from '../geometry/furniture';
 import { laTeinteSeVoit } from '../geometry/modeles3d';
+import { lampesDeLaPiece } from '../geometry/lampes';
 import { useScanStore } from '../store/scanStore';
-import { niveauDe, nomDuNiveau } from '../geometry/floorplan';
+import { niveauDe, nomDuNiveau, solDesMurs } from '../geometry/floorplan';
 import { useImageSansLogo } from '../store/accountStore';
 import { RAPPORT, usePriseDeVue, type FormatImage } from '../ui/partageRendu';
 import { alerte } from '../ui/alerte';
 import { DEFAULT_VIEW3D, Iso3DView, type View3DParams } from './Iso3DView';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { Bouton } from './Bouton';
-import { BoutonRond, ROND } from './BoutonRond';
+import { ROND } from './BoutonRond';
 import { Presse } from './Presse';
 
 /** Une teinte foncée : la coche s'y pose en blanc. */
@@ -232,6 +236,8 @@ export function DecorSheet({
   pieceInitiale,
   onDecoree,
   onMeubler,
+  onEclairer,
+  dejaFaits = 0,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -239,12 +245,16 @@ export function DecorSheet({
   onDecoree?: (pieceId: string) => void;
   /** Ouvrir le catalogue sur cette pièce, qui n'a pas encore de meuble. */
   onMeubler?: (pieceId: string) => void;
+  /** Les idées d'éclairage de cette pièce ; on revient ici ensuite. */
+  onEclairer?: (pieceId: string) => void;
+  /** Ce qu'on vient de poser pour cette pièce avant de rouvrir : « Annuler » le défait aussi. */
+  dejaFaits?: number;
   /** La pièce à décorer d'abord : celle qu'on regarde, ou la première. */
   pieceInitiale?: string | null;
 }) {
   const c = useTheme();
   const s = getStyles(c);
-  const nomDuPlan = useScanStore((st) => st.scanName);
+  const nomDuPlan = useScanStore((st) => nomEnClair(st.scanName));
   const rooms = useScanStore((st) => st.rooms);
   const objects = useScanStore((st) => st.objects);
   const canUndo = useScanStore((st) => st.canUndo);
@@ -302,7 +312,7 @@ export function DecorSheet({
       // « Tout le logement » restait armé d'une fois sur l'autre).
       setOnglet('murs');
       setPartout(false);
-      setFaits(0);
+      setFaits(dejaFaits);
     }
     etaitVisible.current = visible;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -316,24 +326,27 @@ export function DecorSheet({
     () => (piece ? objects.filter((o) => o.roomId === piece.id) : []),
     [objects, piece],
   );
+  const nLampes = useScanStore((st) => (piece ? lampesDeLaPiece(st, piece.id) : 0));
+  const murs = useScanStore((st) => st.walls);
+  const nomDe = useCallback((o: ObjectData) => nomDansLaPile(o, objects, solDesMurs(murs), rooms), [objects, murs, rooms]);
   // « Chaise 1 », « Chaise 2 » : deux meubles du même nom se distinguent.
   const nomsDesMeubles = useMemo(() => {
     const total = new Map<string, number>();
-    for (const o of meubles) total.set(nomDuMeuble(o), (total.get(nomDuMeuble(o)) ?? 0) + 1);
+    for (const o of meubles) total.set(nomDe(o), (total.get(nomDe(o)) ?? 0) + 1);
     const vu = new Map<string, number>();
     return new Map(
       meubles.map((o) => {
-        const nom = nomDuMeuble(o);
+        const nom = nomDe(o);
         if ((total.get(nom) ?? 0) < 2) return [o.id, nom];
         const k = (vu.get(nom) ?? 0) + 1;
         vu.set(nom, k);
         return [o.id, `${nom} ${k}`];
       }),
     );
-  }, [meubles]);
+  }, [meubles, nomDe]);
 
   const st = useScanStore.getState;
-  const { height: hauteurEcran, width: largeurEcran } = useWindowDimensions();
+  const { height: hauteurEcran, width: largeurEcran, fontScale } = useWindowDimensions();
   // Deux cartes et trois quarts : quelle que soit la largeur, la suivante dépasse. Tablette : une feuille de 560.
   const carteMeuble = largeurEcran > 620 ? 112 : Math.round((largeurEcran - BORD - 16) / 2.75);
   // L'aperçu prend un bon quart de l'écran : on décore ce qu'on voit, et
@@ -646,23 +659,35 @@ export function DecorSheet({
     );
   };
 
-  /** « Cette pièce » / « Tout le logement » : là où l'on choisit une ambiance, une peinture, un sol. */
+  /**
+   * « Cette pièce » / « Toutes », CÔTE À CÔTE — planche acceptée par le patron
+   * (31/12/2026). Un seul mot qui changeait à l'appui ne disait pas qu'il y
+   * avait un choix : aucun des deux lecteurs neufs n'y a touché.
+   */
   const portee = () =>
     nommees.length > 1 ? (
-      <Presse
-        accessibilityRole="switch"
-        accessibilityLabel="Tout le logement"
-        accessibilityState={{ checked: partout }}
-        hitSlop={7}
-        style={[s.portee, partout && s.porteeOn]}
-        onPress={() => {
-          haptic('leger');
-          setPartout((v) => !v);
-        }}>
-        <Text style={[s.porteeTexte, partout && s.porteeTexteOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
-          {partout ? 'Tout le logement' : 'Cette pièce'}
-        </Text>
-      </Presse>
+      <View style={s.portee}>
+        {[false, true].map((toutes) => {
+          const pris = partout === toutes;
+          return (
+            <Presse
+              key={String(toutes)}
+              accessibilityRole="button"
+              accessibilityLabel={toutes ? 'Toutes les pièces' : 'Cette pièce'}
+              accessibilityState={{ selected: pris }}
+              hitSlop={{ top: 10, bottom: 10 }}
+              style={[s.porteeCase, pris && s.porteeOn]}
+              onPress={() => {
+                haptic('leger');
+                setPartout(toutes);
+              }}>
+              <Text style={[s.porteeTexte, pris && s.porteeTexteOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                {toutes ? 'Toutes' : 'Cette pièce'}
+              </Text>
+            </Presse>
+          );
+        })}
+      </View>
     ) : null;
 
   /*
@@ -673,6 +698,25 @@ export function DecorSheet({
     bas défile. Une tuile montre sa teinte du moment, en grand : on sait ce
     qui est pris avant d'ouvrir.
   */
+  /*
+    CINQ TUILES : chacune a la place de son mot. À parts égales, « Meubles » se
+    coupait quand « Sol » avait de l'air. En grands caractères, la valeur
+    descend sous le titre du nuancier, et le nom reste entier.
+  */
+  const grandTexte = fontScale > 1.15;
+  const place = (nom: string) => ({ flexGrow: (grandTexte ? PLACE_EN_GRAND : PLACE_DU_MOT)[nom] ?? 1 });
+  const titre = (mot: string, pris: string | undefined) => (
+    <View style={s.titreEtPris}>
+      <Text accessibilityRole="header" style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+        {nbsp(mot)}
+      </Text>
+      {grandTexte && pris ? (
+        <Text style={s.prisEnGrand} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          {pris}
+        </Text>
+      ) : null}
+    </View>
+  );
   const tuile = (cle: Onglet, nom: string, valeur: string, visuel: React.ReactNode) => {
     const pris = onglet === cle;
     return (
@@ -681,7 +725,7 @@ export function DecorSheet({
         accessibilityRole="tab"
         accessibilityLabel={nom}
         accessibilityState={{ selected: pris }}
-        style={[s.tuile, pris && s.tuilePrise]}
+        style={[s.tuile, place(nom), pris && s.tuilePrise]}
         onPress={() => {
           haptic('leger');
           // Chaque onglet s'ouvre en haut : il gardait le défilement du précédent.
@@ -698,9 +742,11 @@ export function DecorSheet({
           maxFontSizeMultiplier={PLAFOND_BARRE}>
           {nom}
         </Text>
-        <Text style={s.tuileValeur} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
-          {valeur}
-        </Text>
+        {grandTexte ? null : (
+          <Text style={s.tuileValeur} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
+            {valeur}
+          </Text>
+        )}
       </Presse>
     );
   };
@@ -731,7 +777,7 @@ export function DecorSheet({
             et l'on pouvait peindre l'exemple en croyant peindre chez soi. */}
         <View style={s.titres}>
           {/* Une ligne : en gros caractères, le mot se cassait en « Décore / r ». */}
-          <Text style={s.titre} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          <Text accessibilityRole="header" style={s.titre} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>
             Décorer
           </Text>
           {!!nomDuPlan && (
@@ -748,9 +794,11 @@ export function DecorSheet({
           « Partager » ni la croix ne bougent sous le doigt.
         */}
         {peutAnnuler && (
-          <BoutonRond
+          <Presse
+            accessibilityRole="button"
             accessibilityLabel="Annuler le dernier changement"
-            style={s.rondDeTete}
+            hitSlop={8}
+            style={[s.partager, s.rondDeTete, dejaFaits > 0 && s.annulerEnToutesLettres]}
             onPress={() => {
               haptic('leger');
               st().undo();
@@ -759,7 +807,9 @@ export function DecorSheet({
             <Svg width={17} height={17} viewBox="0 0 24 24">
               <Path d={SOLAIRES.undo} fill={c.ink} fillRule="evenodd" />
             </Svg>
-          </BoutonRond>
+            {/* On vient de promettre « Vous pourrez annuler » : une flèche seule ne tient pas la promesse. */}
+            {dejaFaits > 0 ? <Text style={s.motAnnuler} maxFontSizeMultiplier={1.2}>Annuler</Text> : null}
+          </Presse>
         )}
         {piece ? (
           <Presse
@@ -871,7 +921,7 @@ export function DecorSheet({
                     </Text>
                     {ambianceActuelle && ambianceActuelle.cle !== 'origine' ? (
                       <Text style={s.legendePhotoAmbiance} numberOfLines={1}>
-                        {`Ambiance ${ambianceActuelle.nom}`}
+                        {`Style ${ambianceActuelle.nom}`}
                       </Text>
                     ) : null}
                   </View>
@@ -896,9 +946,39 @@ export function DecorSheet({
 
           {piece && (
             <View style={s.tuiles} accessibilityRole="tablist" onTouchStart={() => (repos.current = Date.now())}>
-              {tuile('ambiances', 'Ambiance', ambianceActuelle?.nom ?? 'Libre', rondTuile(c.blueSoft, null, SOLAIRES.baguette))}
+              {tuile(
+                'ambiances',
+                // « Ambiance », à côté de « Lampes », se lisait comme un éclairage.
+                'Style',
+                ambianceActuelle?.nom ?? 'Libre',
+                <View style={s.tuileRond}>
+                  <View style={[s.demiRond, { backgroundColor: peinture?.hex ?? '#FFFFFF' }]} />
+                  <View style={[s.demiRond, { backgroundColor: sol?.hex ?? '#D9CBB4' }]} />
+                </View>,
+              )}
               {tuile('murs', 'Murs', peinture?.nom ?? '', rondTuile(peinture?.hex ?? '#FFFFFF'))}
               {tuile('sol', 'Sol', sol?.nom ?? '', rondTuile(sol?.hex ?? '#D9CBB4', sol?.motif))}
+              {onEclairer ? (
+                <Presse
+                  key="lampes"
+                  accessibilityRole="button"
+                  accessibilityLabel="Lampes"
+                  style={[s.tuile, place('Lampes')]}
+                  onPress={() => {
+                    haptic('leger');
+                    onEclairer(piece.id);
+                  }}>
+                  {rondTuile('#FFE2A6', null, AMPOULE)}
+                  <Text style={s.tuileNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                    Lampes
+                  </Text>
+                  {grandTexte ? null : (
+                    <Text style={s.tuileValeur} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                      {nLampes > 0 ? `${nLampes} lampe${nLampes > 1 ? 's' : ''}` : 'Des idées'}
+                    </Text>
+                  )}
+                </Presse>
+              ) : null}
               {tuile(
                 'meubles',
                 'Meubles',
@@ -924,13 +1004,13 @@ export function DecorSheet({
             {piece && onglet === 'ambiances' && (
               <>
                 <View style={s.ligneTitre}>
-                  <Text style={[s.section, s.sectionEnLigne]} maxFontSizeMultiplier={PLAFOND_BARRE}>Ambiances</Text>
+                  <Text accessibilityRole="header" style={[s.section, s.sectionEnLigne]} maxFontSizeMultiplier={PLAFOND_BARRE}>Styles</Text>
                   {portee()}
                 </View>
                 <View style={s.ambiances}>
                   <Presse
                     accessibilityRole="button"
-                    accessibilityLabel="Surprise : une ambiance au hasard"
+                    accessibilityLabel="Surprise : un style au hasard"
                     style={[s.ambiance, s.ambianceSurprise]}
                     onPress={surprise}>
                     <Text style={s.de} maxFontSizeMultiplier={PLAFOND_BARRE}>🎲</Text>
@@ -942,7 +1022,7 @@ export function DecorSheet({
                       <Presse
                         key={a.cle}
                         accessibilityRole="button"
-                        accessibilityLabel={`Ambiance : ${a.nom}`}
+                        accessibilityLabel={`Style : ${a.nom}`}
                         accessibilityState={{ selected: prise }}
                         style={[s.ambiance, prise && s.ambiancePrise]}
                         onPress={() => appliquer(a)}>
@@ -964,9 +1044,7 @@ export function DecorSheet({
               <>
                 <View style={s.ligneTitre}>
                   {/* La couleur prise se lit sur la tuile et sur sa coche ; une teinte libre n'a que son numéro. */}
-                  <Text style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                    {nbsp(`Couleur des murs${estCouleurLibre(piece.peinture) ? ` : ${piece.peinture}` : ''}`)}
-                  </Text>
+                  {titre(`Couleur des murs${estCouleurLibre(piece.peinture) ? ` : ${piece.peinture}` : ''}`, peinture?.nom)}
                   {libre === 'murs' ? null : portee()}
                 </View>
                 {nuancier(
@@ -994,9 +1072,7 @@ export function DecorSheet({
             {piece && onglet === 'sol' && (
               <>
                 <View style={s.ligneTitre}>
-                  <Text style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                    {nbsp(`Matière du sol${solLibre ? ` : ${solLibre}` : ''}`)}
-                  </Text>
+                  {titre(`Matière du sol${solLibre ? ` : ${solLibre}` : ''}`, sol?.nom)}
                   {libre === 'sol' ? null : portee()}
                 </View>
                 {nuancier(
@@ -1045,11 +1121,11 @@ export function DecorSheet({
                     contentContainerStyle={s.meubles}
                     onTouchStart={() => (repos.current = Date.now())}>
                     {meubles.map((o) => {
-                      const nom = nomsDesMeubles.get(o.id) ?? nomDuMeuble(o);
+                      const nom = nomsDesMeubles.get(o.id) ?? nomDe(o);
                       const pris = o.id === meuble.id;
                       const teinte = pastilleDe(o);
                       // Le numéro à part : coupé en fin de nom, il ne distinguait plus rien.
-                      const rang = nom === nomDuMeuble(o) ? null : nom.slice(nomDuMeuble(o).length + 1);
+                      const rang = nom === nomDe(o) ? null : nom.slice(nomDe(o).length + 1);
                       return (
                         <Presse
                           key={o.id}
@@ -1082,14 +1158,14 @@ export function DecorSheet({
                             ) : null}
                           </View>
                           <Text style={[s.meubleNom, pris && s.meubleNomPris]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                            {nomDuMeuble(o)}
+                            {nomDe(o)}
                           </Text>
                         </Presse>
                       );
                     })}
                   </ScrollView>
                   {(() => {
-                    const nom = nomsDesMeubles.get(meuble.id) ?? nomDuMeuble(meuble);
+                    const nom = nomsDesMeubles.get(meuble.id) ?? nomDe(meuble);
                     const pastille = pastilleDe(meuble);
                     const horsNuancier = pastille?.cle === PRISE_LIBRE;
                     // Un WC, une télévision : aucune couleur n'y changerait rien, on n'en propose pas.
@@ -1139,6 +1215,11 @@ export function DecorSheet({
 
 /** La marge de la feuille (`Sheet`), que les rangées défilantes traversent. */
 const BORD = 18;
+/** Une ampoule, pour la tuile « Lampes ». */
+const AMPOULE = 'M9 21h6v-1.5H9V21Zm3-19a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Z';
+/** La part de chaque tuile, d'après la longueur de son mot. */
+const PLACE_DU_MOT: Record<string, number> = { Style: 62, Murs: 62, Sol: 62, Lampes: 60, Meubles: 65 };
+const PLACE_EN_GRAND: Record<string, number> = { Style: 58, Murs: 53, Sol: 45, Lampes: 67, Meubles: 74 };
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
@@ -1148,6 +1229,8 @@ const getStyles = themedStyles((c: Palette) =>
     titre: { ...titreDeFenetre(c), paddingRight: 0 },
     sousTitre: { color: c.inkSoft, fontSize: 13, marginTop: 1 },
     /* Sur la ligne de la croix, à la hauteur du titre. */
+    annulerEnToutesLettres: { width: 'auto', flexDirection: 'row', gap: 6, paddingHorizontal: 12 },
+    motAnnuler: { color: c.ink, fontSize: 14, fontWeight: '700' },
     rondDeTete: { alignSelf: 'flex-start', marginTop: -7 },
     partager: {
       width: ROND,
@@ -1225,15 +1308,16 @@ const getStyles = themedStyles((c: Palette) =>
       backgroundColor: c.surfaceVoile,
     },
     preteTexte: { color: c.ink, fontSize: 13, fontWeight: '700' },
-    tuiles: { flexDirection: 'row', gap: 8, marginTop: 10, flexShrink: 0 },
+    tuiles: { flexDirection: 'row', gap: 5, marginTop: 10, flexShrink: 0 },
     tuile: {
-      flex: 1,
+      flexBasis: 0,
+      flexShrink: 1,
       height: 102,
       borderRadius: radius.md,
       backgroundColor: c.surfaceSunken,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 4,
+      paddingHorizontal: 1,
       borderWidth: 2,
       borderColor: 'transparent',
     },
@@ -1248,14 +1332,17 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
       overflow: 'hidden',
     },
-    tuileNom: { color: c.ink, fontSize: 13.5, fontWeight: '700', marginTop: 6 },
-    tuileNomPris: { color: c.blue, fontWeight: '800' },
+    // Le style réunit les murs et le sol : sa pastille montre les deux.
+    demiRond: { flex: 1, alignSelf: 'stretch' },
+    tuileNom: { color: c.ink, fontSize: 12.5, fontWeight: '700', marginTop: 6 },
+    tuileNomPris: { color: c.bleuTexte, fontWeight: '800' },
     tuileValeur: { color: c.inkSoft, fontSize: 11, lineHeight: 13, marginTop: 1, textAlign: 'center' },
     corps: { flexShrink: 1, minHeight: 140, marginTop: 4, marginHorizontal: -BORD },
     /* La marge du bas est dans ce qui défile : rien ne s'arrête net avant le bord. */
     feuille: { paddingBottom: 0 },
     corpsFond: { paddingBottom: 52, paddingHorizontal: BORD },
-    ligneTitre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 30, marginTop: 12, marginBottom: 10 },
+    // Les deux choix passent sous le titre quand l'écran est étroit, ou le texte grand.
+    ligneTitre: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 30, marginTop: 12, marginBottom: 10 },
     section: {
       flexShrink: 1,
       color: c.inkSoft,
@@ -1267,16 +1354,19 @@ const getStyles = themedStyles((c: Palette) =>
       marginBottom: 10,
     },
     sectionEnLigne: { marginTop: 0, marginBottom: 0 },
+    titreEtPris: { flexShrink: 1 },
+    prisEnGrand: { color: c.ink, fontSize: 13, fontWeight: '600' },
     portee: {
       flexShrink: 0,
-      height: 30,
-      paddingHorizontal: 12,
-      borderRadius: 15,
+      flexDirection: 'row',
+      alignSelf: 'flex-start',
+      padding: 3,
+      borderRadius: 16,
       backgroundColor: c.surfaceSunken,
-      justifyContent: 'center',
     },
+    porteeCase: { minHeight: 26, paddingHorizontal: 11, borderRadius: 13, justifyContent: 'center' },
     porteeOn: { backgroundColor: c.blue },
-    porteeTexte: { color: c.ink, fontSize: 12.5, fontWeight: '700' },
+    porteeTexte: { color: c.inkSoft, fontSize: 12.5, fontWeight: '700' },
     porteeTexteOn: { color: '#FFFFFF' },
     ambiances: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     ambiance: {
@@ -1297,7 +1387,7 @@ const getStyles = themedStyles((c: Palette) =>
     miniMur: { flex: 1.4 },
     miniSol: { flex: 1 },
     ambianceNom: { color: c.ink, fontSize: 13, fontWeight: '700', marginTop: 6, textAlign: 'center' },
-    ambianceNomPris: { color: c.blue, fontWeight: '800' },
+    ambianceNomPris: { color: c.bleuTexte, fontWeight: '800' },
     // Cinq par rangée, sur toute la largeur : plus de vide à droite.
     nuancier: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
     teinte: { alignItems: 'center', width: '20%' },

@@ -30,7 +30,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
   type GestureResponderHandlers,
@@ -38,6 +37,7 @@ import {
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
+import { Text } from './Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { CroixFermer } from './CroixFermer';
@@ -782,6 +782,9 @@ export function enSections(actions: SheetAction[]): { titre?: string; actions: S
   return out;
 }
 
+/** L'unité du champ, en toutes lettres : seule à côté de lui, elle se lisait « m ». */
+const UNITES_DITES: Record<string, string> = { m: 'mètres', cm: 'centimètres' };
+
 /** Une valeur à saisir. Le champ prend le focus, et le clavier le pousse. */
 export function PromptSheet({
   data,
@@ -843,6 +846,7 @@ export function PromptSheet({
           {enTete.message ? <Text style={styles.message}>{enTete.message}</Text> : null}
           <View style={styles.champRow}>
             <TextInput
+              accessibilityLabel={vu.unit ? `${vu.title}, en ${UNITES_DITES[vu.unit] ?? vu.unit}` : vu.title}
               style={styles.champ}
               value={texte}
               onChangeText={(t) => {
@@ -857,7 +861,7 @@ export function PromptSheet({
               placeholderTextColor={c.inkFaint}
               {...(vu.maxLength ? { maxLength: vu.maxLength } : {})}
             />
-            {vu.unit ? <Text style={styles.unit}>{vu.unit}</Text> : null}
+            {vu.unit ? <Text accessible={false} style={styles.unit}>{vu.unit}</Text> : null}
             {vu.maxLength && texte.length >= vu.maxLength - 10 ? (
               <Text style={styles.unit} accessibilityLabel={`${texte.length} caractères sur ${vu.maxLength}`}>
                 {`${texte.length}/${vu.maxLength}`}
@@ -903,11 +907,11 @@ export function PromptSheet({
                   <Presse
                     key={ch.value}
                     accessibilityRole="button"
-                    /* « Cote 83 » se lit ; « 83 » tout seul, non. Mais une
+                    /* « Mesure 83 » se lit ; « 83 » tout seul, non. Mais une
                        pastille qui nomme un GESTE — « Centrée » — se dit
-                       telle quelle : « Cote centrée » ne veut rien dire. */
+                       telle quelle : « Mesure centrée » ne veut rien dire. */
                     accessibilityLabel={
-                      /^[0-9]/.test(ch.label) ? `Cote ${ch.label}` : ch.label
+                      /^[0-9]/.test(ch.label) ? `Mesure ${ch.label}` : ch.label
                     }
                     style={[styles.pastille, courante && styles.pastilleCourante]}
                     onPress={() => {
@@ -1075,7 +1079,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     pastilleCourante: { borderColor: c.blue, backgroundColor: c.blueSoft },
     pastilleTexte: { color: c.ink, fontSize: 15, fontWeight: '700' },
-    pastilleTexteCourant: { color: c.blue },
+    pastilleTexteCourant: { color: c.bleuTexte },
     actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
     // Seul : la croix est la sortie (patron, 30/12).
     primary: {
