@@ -40,7 +40,7 @@ export const NOUVEAUTES: Message[] = [
       'Les murs, les cloisons, les portes, les fenêtres et les meubles se placent ' +
       'maintenant aux mesures de votre mètre ruban, d’une face à l’autre — l’épaisseur ' +
       'de chaque mur est prise en compte.\n\n' +
-      'Les étages se recalent au centimètre et au demi-degré, et les spots se mesurent ' +
+      'Les étages s’alignent au centimètre et au demi-degré, et les spots se mesurent ' +
       'depuis le mur le plus proche.',
   },
 ];

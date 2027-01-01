@@ -6,7 +6,9 @@
  */
 import type { DevantDeMur, ScanResult } from 'react-native-room-scan';
 import { avecLesHautsLus } from '../../src/geometry/hautDeBaie';
+import { avecLesHautsDesMurs, jugerLeHaut, type HautARejouer, type VerdictDuHaut } from '../../src/geometry/hautDesMurs';
 import { deplier, trancherLeMur, type MurLu } from '../../src/geometry/retours';
+import type { PointsDuScan } from '../../src/ui/relevesBruts';
 import { CONDITIONS_MUR, filmerLeMur, plier, tirerMur } from './scenesDesMurs';
 import { hasard } from './scenesDuScan';
 
@@ -49,8 +51,32 @@ export function reperes(n = 6): string {
   }).join(', ');
 }
 
+type PreuvesDuHaut = NonNullable<NonNullable<ScanResult['hautsDesMurs']>[number]['preuves']>;
+const preuvesDuHaut = (p: PreuvesDuHaut) =>
+  ` · avance ${cm(p.avance)}, haut ${cm(p.hauteur)}, dessous vu ${pour100(p.vus)}, plein ${p.plein.toFixed(1)}, pente ${p.niveau.toFixed(2)}, plis ${cm(p.plis)}, tremble ${cm(p.tremble)} dont ${cm(p.deTrop)} à lui`;
+
+/** Un DIAGNOSTIC porte le haut des murs arrêtés trop bas : il se relit à l'identique, meubles compris. */
+function relireLesHauts(hauts: readonly HautARejouer[], aretes: readonly number[][] = []): string[] {
+  return [...hauts.map(({ autour, lu: dit, ...d }) => {
+    const lu = jugerLeHaut(d, autour);
+    const boite = lu.coffre ?? lu.refuse;
+    return `haut du mur de ${d.longueur.toFixed(2)} m, arrêté à ${d.hauteur.toFixed(2)} · ${Math.floor((d.points.length * 3) / 24)} points`
+      + ` · flou ${d.bave === undefined ? 'pas mesuré' : `${d.bave.toFixed(2).replace('.', ',')} px`} · ${lu.etat}${lu.raison ? ` (${lu.raison})` : ''}`
+      + (boite ? ` · de ${cm(boite.de)} à ${cm(boite.a)}, son dessous à ${cm(boite.bas)} du haut du mur` : '')
+      + (lu.plafond === undefined ? '' : ` · plafond ${cm(lu.plafond)} plus haut`) + (lu.monte === undefined ? '' : ` · le mur monte de ${cm(lu.monte)}`) + (lu.preuves ? preuvesDuHaut(lu.preuves) : '')
+      + (dit ? ` · ${memeVerdict(dit, lu) ? 'comme sur l’iPhone' : `l’iPhone avait dit ${JSON.stringify(dit)}`}` : '');
+  }), ...aretes.map(([debout, x, y, z, n, bas, milieu, haut]) =>
+    `arête ${debout ? 'debout' : 'couchée'} en ${[x, y, z].map((v) => (v / 100).toFixed(2)).join(' ; ')} · vue ${n} fois · large de ${[bas, milieu, haut].map((v) => (v / 10).toFixed(1).replace('.', ',')).join(' / ')} px`)];
+}
+/** Au millimètre : deux moteurs ne rendent pas la même dernière décimale. */
+function memeVerdict(a: VerdictDuHaut, b: VerdictDuHaut): boolean {
+  const arrondi = (x: VerdictDuHaut) => JSON.stringify([x.etat, x.raison, x.plafond, x.monte, x.coffre, x.refuse, x.preuves], (_, v: unknown) => (typeof v === 'number' ? Math.round(v * 1000) : v));
+  return arrondi(a) === arrondi(b);
+}
+
 export function relire(contenu: string): string[] {
-  const { releve, points } = JSON.parse(contenu) as { releve: ScanResult; points?: Pick<ScanResult, 'devants' | 'abords'> };
+  const { releve, points, hautsDesMurs } = JSON.parse(contenu) as { releve: ScanResult; points?: PointsDuScan; hautsDesMurs?: { hauts: HautARejouer[]; aretes?: number[][] } };
+  if (hautsDesMurs) return relireLesHauts(hautsDesMurs.hauts, hautsDesMurs.aretes);
   if (!points?.devants) return ['Pas de points dans ce relevé : une version d’avant, ou pas le dernier scan. Seules ses conclusions se lisent.'];
   const lignes = [`${points.devants.length} murs`];
   for (const d of points.devants) {
@@ -70,6 +96,13 @@ export function relire(contenu: string): string[] {
   for (const h of Object.values(hauts)) {
     const p = h.preuves;
     lignes.push(`baie · ${h.etat}${h.raison ? ` (${h.raison})` : ''} · vu ${pour100(h.vu)}${p ? ` · avance ${cm(p.avance)}, haut ${cm(p.hauteur)}${p.marche === undefined ? '' : `, marche ${cm(p.marche)}`}` : ''}`);
+  }
+  for (const h of avecLesHautsDesMurs({ ...releve, dessusDesMurs: points.dessusDesMurs }).hautsDesMurs ?? []) {
+    const p = h.preuves;
+    lignes.push(
+      `haut du mur de ${h.longueur.toFixed(2)} m · ${h.etat}${h.raison ? ` (${h.raison})` : ''}${h.plafond === undefined ? '' : ` · plafond ${cm(h.plafond)} plus haut`}`
+      + (p ? preuvesDuHaut(p) : ''),
+    );
   }
   return lignes;
 }

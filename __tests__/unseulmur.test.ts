@@ -120,7 +120,7 @@ describe('une pièce qui touche deux voisines', () => {
 describe('glisser une pièce contre une autre', () => {
   it('un glissement lent avance vraiment, et le lâcher soude les murs', () => {
     st().addRoomLibre(4, 3, 'Séjour', { auNu: true });
-    st().addRoomLibre(3, 3, 'Chambre', { auNu: true });
+    st().addRoomRect({ x: 9, z: 1 }, { x: 12.14, z: 4.14 }, 'Chambre');
     const ch = st().rooms.find((r) => r.name === 'Chambre')!;
     const ouest = (() => {
       const ws = st().walls.filter((w) => (ch.wallIds ?? []).includes(w.id));

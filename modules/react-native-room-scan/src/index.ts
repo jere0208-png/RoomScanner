@@ -101,6 +101,13 @@ export interface ObjectData {
    * pas une boîte). Absente des meubles relevés au scan.
    */
   modele?: string;
+  /**
+   * CE QUE L'APP A RECONNU dans un meuble relevé, d'après sa pièce et ses
+   * voisins : une clé de `NOMS_DEVINES`, ou `''` quand elle doute. Décidé UNE
+   * fois, à la fin du scan ou à la première ouverture (`deciderLesMeubles`) :
+   * son nom et son dessin en viennent, et ne changent plus tout seuls.
+   */
+  devine?: string;
   /** La matière dominante (bois, tissu, blanc…) : elle habille la 3D. */
   matiere?: string;
   /** Le nom donné à un meuble sur mesure (aucune entrée du catalogue ne le porte). */
@@ -457,8 +464,8 @@ export interface MesuresDuScan {
     areteGrande?: number;
     /** Durée de cette comparaison (ms). */
     calcul: number;
-    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%). */
-    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[] };
+    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses ; `largeurs` : les sûres, par trois dixièmes de pixel ; `aretesVues` : les plus vues, une à une (debout ou non, place en cm, combien, largeur que dépassent 85, 50 et 15 % des mesures, en dixièmes de pixel). */
+    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMoyens?: number; largeurs?: number[]; aretesVues?: number[][] };
   };
 }
 
@@ -472,6 +479,9 @@ export interface AbordsDeBaie {
   profondeur: number[];
   /** Là où l'iPhone n'était qu'à moitié sûr, et n'a rien eu de mieux. Absent d'un relevé d'avant. */
   moyens?: number[];
+  /** Où regarde chaque point, un octet en base 64 : un tour en 250 pas depuis la pièce, 255 couché. Pour rejouer un relevé, rien d'autre. */
+  sens?: string;
+  sensMoyens?: string;
   maillage: number[];
   regard: { champ: number; pres: number; lent: number; lus: number; faibles: number };
 }
@@ -493,6 +503,46 @@ export interface DevantDeMur {
   meubles: number[][];
   /** Son milieu et son axe au plan : `[x, z, ux, uz]` ; absent si l'on ne sait pas où il est. */
   place?: number[];
+}
+
+/**
+ * CE QU'IL Y A AU-DESSUS D'UN MUR QUE ROOMPLAN ARRÊTE PLUS BAS QUE LES AUTRES,
+ * tel que le natif le rend (`RoomScanAbords.swift`, `auDessus`) : lu à
+ * l'arrivée par `geometry/hautDesMurs`, puis jeté.
+ */
+export interface DessusDeMur {
+  id: string;
+  longueur: number;
+  hauteur: number;
+  /** De quel côté de son axe est la pièce : `(−uz, ux)` si 1, l'opposé si −1. */
+  cote: number;
+  /** Six octets par point, en base 64 : le long, depuis le haut du mur, devant lui (mm), et où regarde la surface. */
+  points: string;
+  /** Son milieu et son axe au plan : `[x, z, ux, uz]`. */
+  place?: number[];
+  /** De combien de pixels l'iPhone bave au bord des choses, sur tout le scan (écart type). Absent : trop peu d'arêtes vues. */
+  bave?: number;
+  /** Pendant le scan : la hauteur de son haut dans la session (m), et combien de regards nets, de près, ont visé chacun de cinq points le long de lui. */
+  sommet?: number;
+  regards?: number[];
+}
+
+/** Le même, lu. Mètres ; `plafond`, `bas` : au-dessus du haut que RoomPlan donne au mur. */
+export interface HautDeMur {
+  mur: string;
+  longueur: number;
+  cote: number;
+  place?: number[];
+  /** `coffre` : un volume plein ; `plafond` : le mur y monte, seul ; `pente` : un rampant ; `pasVu` : rien d'assez sûr. */
+  etat: 'coffre' | 'plafond' | 'pente' | 'pasVu';
+  plafond?: number;
+  /** De combien le mur monte, preuve vue ; `0` : c'est ouvert au-dessus de lui ; absent : pas assez vu. */
+  monte?: number;
+  coffre?: { de: number; a: number; avance: number; bas: number };
+  /** Ce qui avançait et n'a pas été pris pour un volume. */
+  raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou' | 'loin';
+  /** Ce qui a emporté la décision : pente et étendue du dessous, ce qu'il rend de points auprès de la face, plis de la face. */
+  preuves?: { etale: number; tremble: number; deTrop: number; niveau: number; plis: number; avance: number; hauteur: number; vus: number; dessous: number; face: number; plein: number; milieu: number; large: number };
 }
 
 /** Ce qu'on a lu devant un mur (`geometry/retours`) : les retours sûrs, et ceux qui ne se dessinent pas. */
@@ -605,6 +655,9 @@ export interface ScanResult {
   abords?: Record<string, AbordsDeBaie>;
   /** Le devant de chaque mur, brut ; ôté dès l'arrivée. */
   devants?: DevantDeMur[];
+  /** Au-dessus des murs arrêtés trop bas, brut ; ôté dès l'arrivée, remplacé par `hautsDesMurs`. */
+  dessusDesMurs?: DessusDeMur[];
+  hautsDesMurs?: HautDeMur[];
   /** Le même, lu ; absent d'un relevé d'avant. */
   retours?: RetourDuMur[];
   /** Le même, tranché ; absent d'un relevé d'avant. */

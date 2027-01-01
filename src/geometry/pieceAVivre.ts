@@ -16,7 +16,7 @@ import { estVerrouille } from './alignement';
 import { catalogItem, catalogTransform } from './catalogue';
 import { pointInPolygon } from './appearance';
 import { solDesMurs, hauteurDeLaPiece, type Pt, type RoomPart, type WallSeg } from './floorplan';
-import type { RoomKind } from './furniture';
+import { modeleVu, type RoomKind } from './furniture';
 import type { IdeeDeMeubles, MeubleDIdee, PieceAVivre, UsageDeMeubles } from './ideesDeMeubles';
 import { equipeeEnCuisine, estCuisine, roomUse } from './nfc15100';
 import { pieceAMeubler } from './pieceAMeubler';
@@ -41,7 +41,7 @@ const APPAREIL = /^(sink|stove|oven|refrigerator|dishwasher)$/;
 
 /** Un rangement relevé à côté de l'évier : c'est la cuisine, même si le scan ne l'a pas dit. */
 const deLaCuisine = (o: ObjectData, objets: ObjectData[], cuisine: boolean): boolean =>
-  !o.modele && /^storage$/.test(o.category) &&
+  !modeleVu(o) && /^storage$/.test(o.category) &&
   (cuisine || objets.some((a) => a !== o && APPAREIL.test(a.category) && Math.hypot(a.transform[12] - o.transform[12], a.transform[14] - o.transform[14]) < (a.width + o.width) / 2 + 0.3));
 
 const r2 = (v: number) => Math.round(v * 100) / 100 + 0;
@@ -101,7 +101,7 @@ export function lirePieceAVivre(plan: PlanAMeubler, roomId: string, garder = tru
   const pieces = plan.parts.map((p) => ({ id: p.roomId, outline: p.surface?.pts }));
   const dedans = meublesDeLaPiece(plan.objects, { id: roomId, outline: part.surface.pts }, pieces);
   const usage = usageDe(room.name, room.kind, dedans);
-  const fixe = (o: ObjectData) => estVerrouille(o) || FIXE.test(o.modele ?? '') || (!o.modele && FIXES.test(o.category)) || o.category === 'caisson' || deLaCuisine(o, dedans, usage === 'cuisine');
+  const fixe = (o: ObjectData) => estVerrouille(o) || FIXE.test(modeleVu(o) ?? '') || (!o.modele && FIXES.test(o.category)) || o.category === 'caisson' || deLaCuisine(o, dedans, usage === 'cuisine');
   const idee = dedans.filter(vientDUneIdee);
   const siens = dedans.filter((o) => !idee.includes(o) && !fixe(o));
   const partent = new Set([...idee, ...(garder ? [] : siens)]);

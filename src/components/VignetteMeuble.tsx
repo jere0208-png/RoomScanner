@@ -14,16 +14,17 @@
 import React, { useEffect, useState } from 'react';
 import { Image, PixelRatio, StyleSheet, View } from 'react-native';
 import type { ObjectData } from 'react-native-room-scan';
+import { modeleVu } from '../geometry/furniture';
 import { vignetteDuMeuble, vignetteEnCache, type MeubleAVoir } from '../geometry/vignette3d';
 import { estSombre, useTheme } from '../theme';
 import { apresLaPremiereImage } from '../ui/fileVignettes';
 
 /** Ce que la vignette sait d'un meuble posé : son modèle, ses cotes, sa teinte. */
 export function meubleAVoir(
-  o: Pick<ObjectData, 'category' | 'modele' | 'width' | 'depth' | 'height' | 'teinte' | 'accord'>,
+  o: Pick<ObjectData, 'category' | 'modele' | 'devine' | 'width' | 'depth' | 'height' | 'teinte' | 'accord'>,
 ): MeubleAVoir {
   return {
-    key: o.modele || o.category,
+    key: modeleVu(o) ?? o.category,
     category: o.category,
     w: o.width,
     d: o.depth,
@@ -39,7 +40,7 @@ export function VignetteMeuble({
   devant = false,
   testID,
 }: {
-  objet: Pick<ObjectData, 'id' | 'category' | 'modele' | 'width' | 'depth' | 'height' | 'teinte' | 'accord'>;
+  objet: Pick<ObjectData, 'id' | 'category' | 'modele' | 'devine' | 'width' | 'depth' | 'height' | 'teinte' | 'accord'>;
   /** Taille à l'écran, en points. */
   largeur: number;
   hauteur: number;

@@ -66,7 +66,18 @@ Où l'on est perdu, par ordre de gêne :
 
 Pour comparer deux versions : « Dupliquer le plan » et aller de l'un à l'autre par « Mes plans ». « Annuler » marche partout (40 pas).
 
-### Trois propositions, par ordre d'effet (au vote, rien n'est codé)
+### Recompté après `tour8/creer-un-appartement` (01/01/2027, rejoué au banc)
+
+| Parcours | Avant | Maintenant |
+|---|---|---|
+| De l'accueil à un T2 meublé, en 3D | 110 | **2** (4 au tout premier lancement) : « Dessiner », « T2 » |
+| Quatorze meubles à la main | 52, puis 7 à replacer | 52, **aucun à replacer** |
+| Le tout à la main, pièce par pièce | 110 | 110 : c'est l'objet de « Une pièce d'un geste » (carnet) |
+
+Réglés : 2 (sans mur touché, la pièce s'accole), 5, 6 et 7. Restent 1, 3 en partie (une porte déjà dans le mur sert ; rien n'est
+encore percé ni vitré) et 4.
+
+### Trois propositions, par ordre d'effet (votées ; la première est codée, la deuxième vit dans `tour8/idees-meubles`)
 
 1. **Un logement tout prêt** (`croquis/creer-1.png`) : Studio, T2, T3 dans la place vide en haut de « Dessiner » ; « Tracer les murs
    au doigt » et les neuf pièces restent. Le plan s'ouvre meublé, enregistré comme un vrai plan. Toucher une pièce montre ses

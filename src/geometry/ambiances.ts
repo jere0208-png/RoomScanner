@@ -20,7 +20,7 @@ import { pieceDuCote, type Fixture } from './electrical';
 import { roomOf, type Pt, type RoomShape, type WallSeg } from './floorplan';
 import { contexteDuPoint } from './lumieres';
 import { roomUse, type RoomUse } from './nfc15100';
-import type { RoomKind } from './furniture';
+import { modeleVu, type RoomKind } from './furniture';
 
 /** Les couleurs d'une ambiance, par ce qu'elles habillent. */
 export interface Palette {
@@ -102,8 +102,8 @@ const SALLE_D_EAU = /^(meubleVasque|doubleVasque|colonneSdb|armoireToilette|meub
  * LA TEINTE QU'UNE AMBIANCE DONNE À UN MEUBLE — `null` : elle n'y touche pas.
  * Un four, un lavabo, une plante, un tableau gardent leurs couleurs.
  */
-export function accordDuMeuble(o: Pick<ObjectData, 'category' | 'modele' | 'width' | 'depth' | 'height'>, p: Palette, usage?: RoomUse): AccordDeMeuble | null {
-  const m = o.modele ?? '';
+export function accordDuMeuble(o: Pick<ObjectData, 'category' | 'modele' | 'devine' | 'width' | 'depth' | 'height'>, p: Palette, usage?: RoomUse): AccordDeMeuble | null {
+  const m = modeleVu(o) ?? '';
   const c = o.category;
   const coussins = { accent: p.accent, second: p.second };
   const bois = { bois: p.bois };
