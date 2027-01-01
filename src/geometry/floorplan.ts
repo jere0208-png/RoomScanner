@@ -4990,8 +4990,10 @@ export function baiesHorsDesAngles<O extends WallSeg>(openings: O[], tousLesMurs
       niveaux et se recalait sur l'angle du WC du dessous : 30 cm de glissé.
     */
     const walls = mursDuNiveau(niveauDe(o));
-    const mur = murDeLOuverture(o, walls);
-    if (!mur) return o;
+    const morceau = murDeLOuverture(o, walls);
+    if (!morceau) return o;
+    // D'un angle à l'autre : une simple coupe du trait n'est pas un angle.
+    const mur = murDroitDe(morceau, walls);
     const L = segLength(mur);
     if (L < 1e-6) return o;
     const u = { x: (mur.b.x - mur.a.x) / L, z: (mur.b.z - mur.a.z) / L };
@@ -7693,6 +7695,92 @@ export function murDeLOuverture(o: WallSeg, walls: WallSeg[]): WallSeg | null {
   return mur && best <= 0.6 ? mur : null;
 }
 
+/** Un mur qui arrive de travers sur `mur`, à `t` de son bout `a` (voir `butees`). */
+export interface Butee {
+  w: WallSeg;
+  /** Ce qu'il prend du mur, d'une face à l'autre. */
+  de: number;
+  a: number;
+}
+
+/**
+ * LES MURS QUI COUPENT CELUI-CI POUR DE VRAI : ceux d'angle, les cloisons en T,
+ * les refends. Ses deux bouts compris.
+ */
+export function butees(mur: WallSeg, walls: WallSeg[]): Butee[] {
+  const L = segLength(mur);
+  if (L < 1e-6) return [];
+  const u = { x: (mur.b.x - mur.a.x) / L, z: (mur.b.z - mur.a.z) / L };
+  const t = (p: Pt) => (p.x - mur.a.x) * u.x + (p.z - mur.a.z) * u.z;
+  const d = (p: Pt) => (p.z - mur.a.z) * u.x - (p.x - mur.a.x) * u.z;
+  const out: Butee[] = [];
+  for (const w of walls) {
+    if (w.type !== 'wall' || w.id === mur.id || niveauDe(w) !== niveauDe(mur) || estGardeCorps(w)) continue;
+    const l = segLength(w);
+    if (l < 1e-6) continue;
+    const [t0, t1, d0, d1] = [t(w.a), t(w.b), d(w.a), d(w.b)];
+    // Presque dans l'alignement : un morceau du même mur, ou son double.
+    if (Math.abs(d1 - d0) < 0.17 * l) continue;
+    if (Math.min(d0, d1) > AU_CONTACT || Math.max(d0, d1) < -AU_CONTACT) continue;
+    const x = t0 + (t1 - t0) * Math.min(1, Math.max(0, -d0 / (d1 - d0)));
+    if (x < -0.1 || x > L + 0.1) continue;
+    const f = demiFacesDe(walls, w);
+    // La face de `w` du côté de `b`, puis celle du côté de `a`.
+    const versB = (u.x * -(w.b.z - w.a.z) + u.z * (w.b.x - w.a.x)) / l;
+    out.push({ w, de: x - faceDuCote(f, -versB), a: x + faceDuCote(f, versB) });
+  }
+  return out;
+}
+/** Un mur qui s'arrête à moins de vingt centimètres de l'axe d'un autre bute contre lui. */
+const AU_CONTACT = 0.2;
+
+/**
+ * LE MUR DROIT, D'UN ANGLE À L'AUTRE — relevé du patron (01/01/2027) : une
+ * porte posée sur un morceau de 43 cm y naissait à 39 et n'en bougeait plus.
+ * Une pièce accolée puis glissée laisse derrière elle des coupes que rien ne
+ * marque dans le logement : ces morceaux ne font qu'un mur, à lire comme tel.
+ *
+ * Il s'arrête là où un vrai mur arrive ; `franchir` continue au-delà d'une
+ * cloison en T, tant que le mur va droit. Le même objet quand il est entier.
+ */
+export function murDroitDe(mur: WallSeg, walls: WallSeg[], franchir = false): WallSeg {
+  if (mur.type !== 'wall') return mur;
+  const vus = new Set([mur.id]);
+  let droit = mur;
+  for (const bout of ['a', 'b'] as const) {
+    for (;;) {
+      const L = segLength(droit);
+      if (L < 1e-6) return mur;
+      const p = droit[bout];
+      const autre = droit[bout === 'a' ? 'b' : 'a'];
+      const u = { x: (p.x - autre.x) / L, z: (p.z - autre.z) / L };
+      let suite: Pt | null = null;
+      for (const w of walls) {
+        if (vus.has(w.id) || w.type !== 'wall' || niveauDe(w) !== niveauDe(mur) || estGardeCorps(w)) continue;
+        const pres = Math.hypot(w.a.x - p.x, w.a.z - p.z) <= Math.hypot(w.b.x - p.x, w.b.z - p.z) ? 'a' : 'b';
+        if (Math.hypot(w[pres].x - p.x, w[pres].z - p.z) > 0.06) continue;
+        const q = w[pres === 'a' ? 'b' : 'a'];
+        const l = segLength(w);
+        // Droit devant, de la même épaisseur et de la même hauteur : le même mur.
+        const droitDevant = ((q.x - p.x) * u.x + (q.z - p.z) * u.z) / (l || 1);
+        const ecart = Math.abs((q.x - autre.x) * u.z - (q.z - autre.z) * u.x);
+        if (droitDevant < 0.9976 || ecart > 0.05) continue;
+        if (Math.abs(epaisseurDe(w) - epaisseurDe(mur)) > 0.03 || Math.abs(w.height - mur.height) > 0.12) continue;
+        vus.add(w.id);
+        suite = { x: autre.x + u.x * ((q.x - autre.x) * u.x + (q.z - autre.z) * u.z), z: autre.z + u.z * ((q.x - autre.x) * u.x + (q.z - autre.z) * u.z) };
+        break;
+      }
+      if (!suite) break;
+      if (!franchir) {
+        const ici = bout === 'a' ? 0 : L;
+        if (butees(droit, walls).some((x) => x.de < ici + 0.06 && x.a > ici - 0.06)) break;
+      }
+      droit = { ...droit, [bout]: suite };
+    }
+  }
+  return droit;
+}
+
 /**
  * OÙ EST L'OUVERTURE, COMME ON LA MESURE — du nu de chaque coin au tableau
  * le plus proche.
@@ -7708,8 +7796,9 @@ export function positionOuverture(
   /** Les pièces du plan, si l'appelant les a ; sinon on les découpe. */
   parts?: ({ surface: RoomSurface | null; walls?: WallSeg[] })[],
 ): { mur: WallSeg; depuisA: number; depuisB: number; retraitA: number; retraitB: number } | null {
-  const mur = murDeLOuverture(o, walls);
-  if (!mur) return null;
+  const morceau = murDeLOuverture(o, walls);
+  if (!morceau) return null;
+  const mur = murDroitDe(morceau, walls);
   const L = segLength(mur);
   if (L < 1e-6) return null;
   const u = { x: (mur.b.x - mur.a.x) / L, z: (mur.b.z - mur.a.z) / L };

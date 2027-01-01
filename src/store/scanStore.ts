@@ -114,7 +114,7 @@ import {
   roomParts,
   coupeDePiece,
   type SaisieCoupe,
-  ouvertureCotee,
+  murDroitDe,
   type SaisieOuverture,
   WALL_T,
   planFrameAngle,
@@ -252,6 +252,7 @@ import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '..
 import type { MeublesDuRetour } from './libelleDuGeste';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
+import { elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, PASSAGE_MIN, placeDeLaPose, placeDeLOuverture } from '../geometry/placeDesOuvertures';
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
 import { coteQuiSeTire, courseDuBord, rectangleDe, retaillerUnBord, seChevauchent, type Axe, type Rectangle } from '../geometry/retailler';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
@@ -5178,6 +5179,8 @@ export interface ScanState {
     nature?: 'door' | 'window' | 'opening' | CleModele,
     /** Le bout de mur touché, en fractions du mur (0 à 1) : elle s'y pose, ou nulle part. */
     ici?: [number, number],
+    /** Trop court pour y passer : elle se pose à côté, sur le même mur. À dire (voir `motDeLaPlace`). */
+    aCote?: boolean,
   ) => string | undefined;
   /** Donne à une ouverture un modèle du catalogue ; ses cotes relevées restent. */
   setModeleOuverture: (id: string, cle: CleModele) => void;
@@ -14077,62 +14080,32 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       Le paramètre est facultatif : `addOpening(mur)` continue de poser une
       baie, comme le geste d'avant.
     */
-    addOpening: (wallId, nature = 'opening', ici) => {
+    addOpening: (wallId, nature = 'opening', ici, sinonACote = false) => {
       const st = get();
       const wall = st.walls.find((w) => w.id === wallId);
       // Rien à poser : pas d'entrée d'historique non plus, sinon l'annulation
       // suivante ne défait rien et se lit comme un geste raté.
-      if (!wall || estGardeCorps(wall)) return;
-      const wallLen = segLength(wall);
-      if (wallLen < 0.4) return;
+      if (!wall) return;
       // Une nature seule garde les cotes d'avant ; un modèle apporte les siennes.
       const modele = nature === 'door' || nature === 'window' || nature === 'opening' ? null : ficheDe(nature);
-      const cotes = modele ?? COTES_MENUISERIE[nature as 'door' | 'window' | 'opening'];
+      const cotes = modele ?? { ...COTES_MENUISERIE[nature as 'door' | 'window' | 'opening'], type: nature as 'door' | 'window' | 'opening' };
       /*
-        ELLE SE POSE DANS UNE PLACE LIBRE — agent testeur PLAN 2D : la
-        menuiserie neuve tombait toujours au milieu du mur, par-dessus la
-        fenêtre qui s'y trouvait déjà ; trois portes ajoutées s'empilaient
-        au même endroit. Elle prend la place libre du milieu si elle y tient,
-        sinon la plus grande ; s'il n'en reste aucune, rien ne se pose.
+        OÙ ELLE TIENT, ET DE QUELLE LARGEUR : voir `placeDeLaPose`. Entre deux
+        vrais murs et deux voisines, jamais plus étroite qu'un passage ; aucune
+        place, rien ne se pose, et l'écran dit pourquoi (`motDeLaPlace`).
       */
-      // Dix centimètres de tableau au coin, deux contre une voisine ; un mur
-      // entier garde sa règle (la menuiserie au milieu, 90 % au plus).
-      const plein = (x: [number, number]) => x[0] <= 0 && x[1] >= wallLen;
-      const minimum = Math.min(0.6, wallLen * 0.9);
-      const libres = placesLibresDuMur(wall, st.openings)
-        .map((x): [number, number] =>
-          plein(x) ? x : [x[0] <= 0 ? 0.1 : x[0] + 0.02, x[1] >= wallLen ? wallLen - 0.1 : x[1] - 0.02],
-        )
-        // Le bout de mur touché borne sa place : ailleurs, on croyait que rien ne s'était passé (30/12).
-        .map(([t0, t1]): [number, number] => (ici ? [Math.max(t0, ici[0] * wallLen), Math.min(t1, ici[1] * wallLen)] : [t0, t1]))
-        .filter(([t0, t1]) => t1 - t0 >= minimum - 1e-9);
-      if (libres.length === 0) return;
-      const milieu = (ici ? (ici[0] + ici[1]) / 2 : 0.5) * wallLen;
-      const auMilieu = libres.find(([t0, t1]) => t0 <= milieu && t1 >= milieu);
-      const place =
-        auMilieu && auMilieu[1] - auMilieu[0] >= Math.min(cotes.largeur, wallLen * 0.9)
-          ? auMilieu
-          : libres.reduce((x, y) => (y[1] - y[0] > x[1] - x[0] ? y : x));
-      const pleinMur = plein(place);
+      const pose = placeDeLaPose(wall, st.walls, st.openings, cotes, { ici, aCote: sinonACote, rooms: st.rooms });
+      if (!pose.ok) return;
       pushHistory('addOpening');
-      // Le mur borne tout : la largeur avec ses deux tableaux, la hauteur
-      // avec son allège. Une menuiserie de catalogue sur un mur de placard
-      // se rabote, elle ne le perce pas de part en part.
-      const len = Math.min(cotes.largeur, pleinMur ? wallLen * 0.9 : place[1] - place[0]);
-      const ux = (wall.b.x - wall.a.x) / wallLen;
-      const uz = (wall.b.z - wall.a.z) / wallLen;
-      const tc = Math.min(Math.max(milieu, place[0] + len / 2), place[1] - len / 2);
-      const mid = { x: wall.a.x + ux * tc, z: wall.a.z + uz * tc };
       const base = wall.yCenter - wall.height / 2;
+      // Le mur borne aussi la hauteur, avec son allège.
       const allege = Math.min(cotes.allege, Math.max(0, wall.height - 0.4));
-      const h = Math.min(modele?.cle === 'hublot' ? len : cotes.hauteur, wall.height - allege);
-      // Ce qui coulisse se range du côté où le mur laisse le plus de place.
-      const range = place[1] - (tc + len / 2) > tc - len / 2 - place[0] ? ('b' as const) : ('a' as const);
+      const h = Math.min(modele?.cle === 'hublot' ? pose.largeur : cotes.hauteur, wall.height - allege);
       const opening: WallSeg = {
         id: numeroNeuf('op'),
         ...(modele ? sansVides(champsDuModele(modele.cle)) : {}),
-        type: modele ? modele.type : (nature as 'door' | 'window' | 'opening'),
-        ...(modele && (modele.cle === 'coulissante' || modele.cle === 'galandage') ? { pivot: range } : {}),
+        type: cotes.type,
+        ...(pose.pivot ? { pivot: pose.pivot } : {}),
         roomId: roomOf(wall),
         /*
           À L'ÉTAGE DE SON MUR — revue « Léa » : sans niveau, une fenêtre
@@ -14140,8 +14113,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           l'étage, déduite des murs du bas dans le métré.
         */
         ...(niveauDe(wall) !== NIVEAU_RDC ? { niveau: niveauDe(wall) } : {}),
-        a: { x: mid.x - (ux * len) / 2, z: mid.z - (uz * len) / 2 },
-        b: { x: mid.x + (ux * len) / 2, z: mid.z + (uz * len) / 2 },
+        a: pose.a,
+        b: pose.b,
         height: h,
         yCenter: base + allege + h / 2,
       };
@@ -14155,8 +14128,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st = get();
       const o = st.openings.find((x) => x.id === id);
       if (!o) return;
-      // Les murs de SON niveau : la cote tombait sur le mur d'un autre étage (revue « Léa »).
-      const cote = ouvertureCotee(o, st.walls.filter((w) => niveauDe(w) === niveauDe(o)), s);
+      // Sur SON étage, entre ses voisines : voir `ouvertureMesuree`.
+      const mesuree = ouvertureMesuree(o, st.walls, st.openings, s);
+      const cote = mesuree && { a: mesuree.a, b: mesuree.b, height: mesuree.height, yCenter: mesuree.yCenter };
       // La garde AVANT le point de reprise : voir `annulerunefois`.
       if (!cote) return;
       // Ses cotes juste après la pose : le même geste (voir `ouverturePosee`).
@@ -14257,65 +14231,31 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const o = st.openings.find((x) => x.id === id);
       if (!o) return;
       pushHistory(`opening:${id}`);
-      const len = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) || 1;
-      const ux = (o.b.x - o.a.x) / len;
-      const uz = (o.b.z - o.a.z) / len;
-      const mid = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
-      /*
-        `Math.max(0.1, Math.min(6, x))` A L'AIR DE BORNER, et ne borne pas ce
-        qu'il faut : `Math.min(6, NaN)` vaut NaN, et `Math.max` le propage.
-        Deux bornes soigneusement posées, et le seul nombre dont on avait
-        vraiment peur passait entre les deux.
-      */
-      const lue =
-        width !== undefined && Number.isFinite(width)
-          ? Math.max(0.1, Math.min(6, width))
-          : len;
-      // L'allège ne bouge pas : c'est le linteau qui monte ou descend.
+      const len = segLength(o) || 1;
+      const voulue = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v);
+      // L'allège ne bouge pas : c'est le linteau qui monte ou descend, jamais
+      // au-delà du haut du mur qui la porte (revue « Malik »).
       const base = o.yCenter - o.height / 2;
-      /*
-        LE LINTEAU NE SORT PAS DU MUR — revue « Malik » : « remonter au niveau
-        des autres » aurait porté la fenêtre de la chambre à 3,20 m sur un
-        mur de 2,40 m. La baie s'arrête sous le haut du mur qui la porte.
-      */
-      const { sol: solDuMur, hauteur: hauteurDuMur } = murPorteurDe(o, st.walls.filter((w) => niveauDe(w) === niveauDe(o)));
-      const plafondDeBaie = Math.max(0.2, hauteurDuMur - (base - solDuMur));
+      const plafond = hauteurMaxDe(o, st.walls);
+      const place = placeDeLOuverture(o, st.walls, st.openings);
       // Un hublot est rond : sa hauteur suit sa largeur, et l'inverse.
       const rond = estRond(o);
-      const l = rond && width === undefined && height !== undefined && Number.isFinite(height) ? Math.max(0.2, Math.min(3, plafondDeBaie, height)) : lue;
-      const h = rond
-        ? Math.max(0.2, Math.min(3, plafondDeBaie, l))
-        : height !== undefined && Number.isFinite(height)
-          ? Math.max(0.2, Math.min(3, plafondDeBaie, height))
-          : o.height;
+      const demandee = voulue(width) ? width : rond && voulue(height) ? height : undefined;
+      const largeur =
+        demandee === undefined
+          ? len
+          : Math.min(Math.max(rond ? 0.2 : 0.1, demandee), largeurMaxDe(o, st.walls, st.openings));
+      const h = rond ? largeur : voulue(height) ? Math.max(0.2, Math.min(plafond, height)) : o.height;
       /*
-        ÉLARGIE, ELLE RESTE DANS SON MUR — enquête des gestes : une porte de
-        73 cm posée à 10 cm du coin, élargie à 1,00 m, commençait 3,5 cm
-        avant le bout du mur. La largeur se borne au mur, le milieu glisse
-        pour qu'elle y tienne, puis elle se recale contre les nus d'angle.
+        ÉLARGIE, ELLE RESTE DANS SON MUR, et elle y prend tout ce qu'il donne :
+        son axe glisse pour qu'elle tienne (voir `elargie`). Sans mur, autour du sien.
       */
-      const murs = st.walls.filter((w) => w.type === 'wall' && niveauDe(w) === niveauDe(o));
-      const porteur = murDeLOuverture(o, murs);
-      let centre = mid;
-      let largeur = l;
-      if (porteur && width !== undefined) {
-        const L = segLength(porteur);
-        const pu = { x: (porteur.b.x - porteur.a.x) / (L || 1), z: (porteur.b.z - porteur.a.z) / (L || 1) };
-        largeur = Math.min(l, Math.max(0.1, L - 0.02));
-        const t = (mid.x - porteur.a.x) * pu.x + (mid.z - porteur.a.z) * pu.z;
-        const tc = Math.min(Math.max(t, largeur / 2), L - largeur / 2);
-        centre = { x: mid.x + pu.x * (tc - t), z: mid.z + pu.z * (tc - t) };
-      }
-      const nouvelle = {
-        ...o,
-        a: { x: centre.x - (ux * largeur) / 2, z: centre.z - (uz * largeur) / 2 },
-        b: { x: centre.x + (ux * largeur) / 2, z: centre.z + (uz * largeur) / 2 },
-        height: h,
-        yCenter: base + h / 2,
-      };
-      const [recalee] = width !== undefined ? baiesHorsDesAngles([nouvelle], st.walls) : [nouvelle];
+      const bouts =
+        demandee === undefined
+          ? { a: o.a, b: o.b }
+          : elargie(o, place ?? { mur: o, de: -Infinity, a: Infinity, largeurMax: Infinity }, largeur);
       set({
-        openings: st.openings.map((x) => (x.id === id ? recalee : x)),
+        openings: st.openings.map((x) => (x.id === id ? { ...o, ...bouts, height: h, yCenter: base + h / 2 } : x)),
         dirty: true,
       });
     }),
@@ -14353,6 +14293,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
       }
       if (!mur || best > 0.6) return;
+      // Le mur entier, pas le morceau : une coupe du trait ne l'arrête pas.
+      mur = murDroitDe(mur, st.walls);
       const L = Math.hypot(mur.b.x - mur.a.x, mur.b.z - mur.a.z);
       const l = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
       if (L <= 0 || l <= 0) return;
@@ -14609,6 +14551,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         height,
         yCenter: base + height / 2,
       };
+      /*
+        UNE FENÊTRE DE 60 DEVENUE PORTE S'ÉLARGIT JUSQU'AU PASSAGE : on n'y
+        entrait pas. C'est la seule largeur qu'un modèle change.
+      */
+      if (f.type !== 'window' && o.type === 'window' && segLength(neuf) < PASSAGE_MIN) {
+        const place = placeDeLOuverture(neuf, st.walls, st.openings);
+        if (place) Object.assign(neuf, elargie(neuf, place, PASSAGE_MIN));
+      }
       // Un hublot, une porte n'ont pas de volets : ils s'en vont, au lieu d'attendre cachés.
       if (neuf.volet && !voletsPossibles(neuf, sol).includes(neuf.volet)) delete neuf.volet;
       set({ openings: st.openings.map((x) => (x.id === id ? neuf : x)), dirty: true });
@@ -14631,7 +14581,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         .map((w) => ({ w, d: pointOnSeg({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }, w.a, w.b).dist }))
         .sort((x, y) => x.d - y.d)[0];
       if (!mur || mur.d > 0.15) return null;
-      const w = mur.w;
+      const w = murDroitDe(mur.w, st.walls);
       const L = segLength(w);
       const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
       const t = (q: Pt) => (q.x - w.a.x) * u.x + (q.z - w.a.z) * u.z;
