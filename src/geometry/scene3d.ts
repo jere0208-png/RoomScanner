@@ -41,7 +41,8 @@ import {
 } from './floorplan';
 import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
 import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture, teinteDAppareil } from './appearance';
-import { couleursDesMurs } from './couleursMurs';
+import { eclairerLeReleve } from './couleursMurs';
+import { dessinDuMeuble } from './piecesDeVie';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
 import { furnitureParts, type FurnPart } from './furniture3d';
@@ -2815,8 +2816,8 @@ export function buildScene(
   // recouvre une autre selon l'angle.
   const holes = assignOpenings(walls, openings, floorY);
   /** La couleur relevée de chaque mur ; un mur absent garde celle du bâti. */
-  const releveDesMurs = opts.showTextures
-    ? couleursDesMurs(
+  const { murs: releveDesMurs, jour } = opts.showTextures
+    ? eclairerLeReleve(
         pleins.map((w) => ({
           id: w.id,
           piece: roomOf(w),
@@ -2828,7 +2829,7 @@ export function buildScene(
         })),
         [...Object.values(opts.floors ?? {}).map((f) => couleurMajoritaire(f?.texture, f?.color)), ...objects.map((o) => o.color)],
       )
-    : new Map<string, string>();
+    : { murs: new Map<string, string>(), jour: (hex: string) => hex };
   /** Les portes de la scène, que la carte graphique dessinera en volume. */
   const portesAPoser: { seg: WallSeg; w: WallSeg; t0: number; t1: number; y0: number; y1: number }[] = [];
   /** Les fenêtres et les baies vitrées, de même. */
@@ -4125,6 +4126,8 @@ export function buildScene(
   // cloison d'à côté le repousserait au milieu du salon.
   const poses: PoseDeMeuble[] = [];
   const pieceDe = (o: ObjectData): string => pieceDuMeubleDansLePlan(o, parts);
+  const parPiece = new Map<string, ObjectData[]>();
+  for (const o of objects) parPiece.set(pieceDe(o), [...(parPiece.get(pieceDe(o)) ?? []), o]);
   for (const source of objects) {
     /*
       RESSORTI DE TOUTE MAÇONNERIE, PAS SEULEMENT DE LA SIENNE.
@@ -4190,6 +4193,9 @@ export function buildScene(
     const sousLui = solDuNiveau(pieceDuMeuble);
     if (yb > sousLui && yb < sousLui + 0.45 && !obj.modele && POSE_AU_SOL.test(obj.category ?? '')) yb = sousLui;
     yb = Math.max(yb, sousLui);
+    // À quoi il sert, vu ce qui l'entoure : une commode, un bureau, un meuble TV (voir `dessinDuMeuble`, qui compte depuis le sol de la pièce).
+    const dessin = dessinDuMeuble(source, parPiece.get(pieceDuMeuble) ?? [], floorY + sousLui, yb - sousLui);
+    if (dessin.yb !== undefined) yb = sousLui + dessin.yb;
     /*
       L'AMBRE DU MOBILIER MOELLEUX — lits, canapés, fauteuils.
 
@@ -4206,7 +4212,7 @@ export function buildScene(
       : undefined;
     // La teinte CHOISIE passe devant tout (point 9 de la réflexion « grand
     // public ») ; sinon la couleur relevée, quand on la demande.
-    const skin = (source as { teinte?: string }).teinte ?? (opts.showTextures ? teinteDAppareil(obj.category, obj.color, obj.modele) : undefined);
+    const skin = (source as { teinte?: string }).teinte ?? (opts.showTextures ? teinteDAppareil(obj.category, obj.color && jour(obj.color), obj.modele) : undefined);
     /*
       LA MATIÈRE HABILLE LE MEUBLE — relevé du patron : « un réalisme
       profond ». Quinze volumes du même gris se ressemblent tous ; un frigo
@@ -4458,7 +4464,7 @@ export function buildScene(
     poses.push({
       id: obj.id,
       category: obj.category ?? '',
-      modele: obj.modele,
+      modele: obj.modele ?? dessin.modele,
       width: relevees.width,
       depth: relevees.depth,
       height: obj.height,
@@ -4468,7 +4474,9 @@ export function buildScene(
       yb,
       // UNE couleur par meuble : plus de dessus ni de côtés relevés à part.
       color: skin,
-      attributes: avecLesMursDeLaDouche(obj, (source as { attributes?: string[] }).attributes, walls),
+      attributes: dessin.auMur
+        ? [...((source as { attributes?: string[] }).attributes ?? []), 'AuMur:oui']
+        : avecLesMursDeLaDouche(obj, (source as { attributes?: string[] }).attributes, walls),
     });
     for (let i = avantMeuble; i < faces.length; i++) {
       const f = faces[i];

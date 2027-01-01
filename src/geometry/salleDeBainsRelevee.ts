@@ -14,6 +14,7 @@
 import type { ObjectData } from 'react-native-room-scan';
 import { rangerLaCuisine } from './cuisineRelevee';
 import { solDesMurs, type WallSeg } from './floorplan';
+import { reunirLesRangements } from './piecesDeVie';
 
 /** L'écart, du plan au bord de la cuve (m) : « Vasque:0.05 » parmi les précisions du meuble. */
 export const VASQUE = 'Vasque';
@@ -74,6 +75,6 @@ export function rangerLaSalleDEau<O extends ObjectData>(objets: O[], walls: read
   return objets.filter((o) => !pris.has(o)).map((o) => fait.get(o) ?? o);
 }
 
-/** Un relevé rangé : la cuisine en modules, puis le meuble vasque d'un seul tenant. À passer AVANT `separerLeMobilier`. */
+/** Un relevé rangé : la cuisine en modules, le meuble vasque d'un seul tenant, l'armoire lue en deux boîtes (voir `piecesDeVie`). À passer AVANT `separerLeMobilier`. */
 export const rangerLeReleve = <O extends ObjectData>(objets: O[], walls: WallSeg[]): O[] =>
-  rangerLaSalleDEau(rangerLaCuisine(objets, walls), walls);
+  reunirLesRangements(rangerLaSalleDEau(rangerLaCuisine(objets, walls), walls));

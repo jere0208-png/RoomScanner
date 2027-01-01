@@ -82,4 +82,26 @@ describe('la marche', () => {
   it('un saut que la porte et le faux plafond cachent tous les deux : la marche est inventée', () => {
     expect([1, 2, 3].map((g) => juger('un saut que le faux plafond cache', 'bruit faible', g, 'ici').dit)).toEqual([true, true, true]);
   });
+  it('une télé posée sur son meuble, dans la pièce du haut : tous deux comptent depuis ce sol-là', () => {
+    const h = hasard(1);
+    const { brut, milieux } = releverLesSols(MARCHES['une marche'](h), h, 'bruit faible');
+    vider();
+    st().finalize(brut);
+    const la = milieux.reduce((m, x) => (x.sol > m.sol ? x : m));
+    const haut = solVu(la);
+    const piece = roomParts(st().walls, st().rooms).find((p) => pointInPolygon(la, p.surface!.pts))!.roomId;
+    expect(haut).toBeGreaterThan(0.1);
+    const pied = Math.min(...st().walls.map((w) => w.yCenter - w.height / 2)) + haut;
+    const boite = (id: string, category: string, [width, height, depth]: number[], yb: number) => ({
+      id, roomId: piece, category, confidence: 'high', width, height, depth, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, la.x, pied + yb + height / 2, la.z, 1],
+    });
+    const objets = [boite('tv', 'television', [1, 0.6, 0.1], 0.55), boite('bas', 'storage', [1.4, 0.5, 0.4], 0)];
+    const { meubles = [] } = buildScene(st().walls, st().openings, objets as never, { palette: MAQUETTE, showSurfaces: true, rooms: st().rooms });
+    const yb = (id: string) => meubles.find((m) => m.id === id)!.yb;
+    expect(yb('bas')).toBeCloseTo(haut, 2);
+    expect(yb('tv')).toBeCloseTo(haut + 0.5, 2);
+    // Posée par terre en haut de la marche, elle n'est pas accrochée au mur.
+    const seule = buildScene(st().walls, st().openings, [boite('tv', 'television', [1, 0.6, 0.1], 0.03)] as never, { palette: MAQUETTE, showSurfaces: true, rooms: st().rooms }).meubles!.find((m) => m.id === 'tv')!;
+    expect(seule.attributes ?? []).not.toContain('AuMur:oui');
+  });
 });

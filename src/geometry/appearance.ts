@@ -666,6 +666,21 @@ const APPAREIL_MENAGER = /washer|dryer|refrigerator|fridge/i;
 /** La céramique : blanche, quoi que le scan y ait lu. */
 const SANITAIRE = /toilet|bathtub|shower/i;
 
+/** Ce qui se fait en bois ou en laque. */
+const BOISERIE = /storage|cabinet|table|desk/i;
+
+/**
+ * UN BOIS BRUN N'EST PAS MAUVE. Le blanc des murs, remis d'aplomb sous une
+ * ampoule chaude, pousse le bleu de tout le logement : un noyer lu brun sombre
+ * en sortait violet. Un mauve si terne est ce brun-là ; un violet franc reste.
+ */
+function sansMauve(hex: string): string {
+  const [r, g, b] = rgbDe(hex);
+  if (!(b > g && r > g && r >= b) || r - g > 26) return hex;
+  const d = Math.max(r - g, r * 0.2);
+  return hexDe([r, r - d * 0.5, r - d]);
+}
+
 /**
  * LA COULEUR D'UN APPAREIL MÉNAGER LU AU SCAN. Scanné de nuit, un lave-linge
  * blanc se lit brun (#6E685C) et se dessinait brun : une boîte en carton. Ces
@@ -677,7 +692,7 @@ const SANITAIRE = /toilet|bathtub|shower/i;
 export function teinteDAppareil(categorie: string | undefined, lue: string | undefined, modele?: string): string | undefined {
   // Un WC, une baignoire : de la céramique blanche, brune de nuit elle aussi. Une cuve seule de même ; dans son meuble, la couleur est celle du meuble.
   if (SANITAIRE.test(categorie ?? '') || (!modele && /sink/i.test(categorie ?? ''))) return undefined;
-  if (!lue || !APPAREIL_MENAGER.test(categorie ?? '')) return lue;
+  if (!lue || !APPAREIL_MENAGER.test(categorie ?? '')) return lue && BOISERIE.test(categorie ?? '') ? sansMauve(lue) : lue;
   const [l, a, b] = versLab(...rgbDe(lue));
   if (Math.hypot(a, b) > 28) return lue;
   if (l < 26) return '#3A3C40';

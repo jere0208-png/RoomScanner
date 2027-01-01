@@ -589,6 +589,58 @@ enum Reperes {
     return choisis.rangs
   }
 
+  /// Ce qu'on peut dire, sans se tromper, des passages écartés.
+  enum Absence: String { case piece, peutEtre, partie }
+
+  /**
+   QUE MANQUE-T-IL AU PLAN ? Un passage écarté est parfois la pièce suivante,
+   parfois un bout de celle-ci, parfois la même pièce vue une seconde fois : rien
+   ne manque alors. « Une pièce » se dit d'un tour de murs fermé qu'aucune
+   pièce gardée ne rappelle ; s'il en rappelle une, « peut-être ». `rates` :
+   passages que l'iPhone n'a pas su assembler, et dont on ne sait rien.
+   */
+  static func absence(_ ecartes: [Releve], _ gardes: [Releve], rates: Int) -> Absence {
+    let plan = gardes.flatMap { $0.murs }
+    guard rates == 0, !ecartes.isEmpty, ferme(plan) else { return .partie }
+    if ecartes.contains(where: { rappelle($0.murs, plan) }) { return .peutEtre }
+    return ecartes.count == 1 && ferme(ecartes[0].murs) ? .piece : .partie
+  }
+
+  /// Un tour complet : chaque bout de mur en touche un autre.
+  private static func ferme(_ murs: [Surface]) -> Bool {
+    let m = murs.filter { $0.axe != nil }
+    return m.count >= 3 && m.indices.allSatisfy { i in
+      [Float(-0.5), 0.5].allSatisfy { k in
+        let p = SIMD2<Float>(m[i].centre.x, m[i].centre.z) + m[i].axe! * (m[i].largeur * k)
+        return m.indices.contains { j in
+          guard j != i, let v = m[j].axe else { return false }
+          let d = p - SIMD2<Float>(m[j].centre.x, m[j].centre.z)
+          let u = max(-m[j].largeur / 2, min(m[j].largeur / 2, (d * v).sum()))
+          let r = d - v * u
+          return (r * r).sum().squareRoot() < 0.3
+        }
+      }
+    }
+  }
+
+  /**
+   Ces murs ont-ils les longueurs d'une pièce du plan ? On ne sait plus où il
+   étaient : seules les longueurs se comparent, à un mur ou à l'écart entre deux
+   murs parallèles, car une façade longe souvent plusieurs pièces.
+   */
+  private static func rappelle(_ murs: [Surface], _ plan: [Surface]) -> Bool {
+    var longueurs = plan.map { $0.largeur }
+    for i in plan.indices {
+      for j in plan.indices where j > i {
+        guard let u = plan[i].axe, let v = plan[j].axe, abs(u.x * v.x + u.y * v.y) > 0.995 else { continue }
+        longueurs.append(abs((plan[j].centre.x - plan[i].centre.x) * u.y - (plan[j].centre.z - plan[i].centre.z) * u.x))
+      }
+    }
+    let tout = murs.reduce(Float(0)) { $0 + $1.largeur }
+    let connus = murs.filter { m in longueurs.contains { abs($0 - m.largeur) < 0.12 } }.reduce(Float(0)) { $0 + $1.largeur }
+    return connus >= 0.4 * tout
+  }
+
   // MARK: - Quand l'iPhone les a réunis, après une interruption
 
   /// ARKit a-t-il été interrompu entre deux de ces passages ? Le même monde, et pourtant pas le même trait.
