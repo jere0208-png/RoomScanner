@@ -113,6 +113,7 @@ describe('la règle', () => {
 });
 
 const MASCULINS = [
+  'Cactus', 'Figuier', 'Monstera', 'Mur', 'Olivier', 'Palmier', 'Secrétaire', 'Store', 'Vase', 'Voilage',
   'Abri', 'Aquarium', 'Arbre', 'Baby-foot', 'Bac', 'Bain', 'Ballon', 'Banc', 'Barbecue', 'Billard', 'Bout', 'Buffet',
   'Bureau', 'Caisson', 'Canapé', 'Chauffe-eau', 'Climatiseur', 'Coffre', 'Congélateur', 'Convertible', 'Dressing',
   'Fauteuil', 'Four', 'Grand', 'Lampadaire', 'Lavabo', 'Lave', 'Lave-linge', 'Lave-mains', 'Lave-vaisselle', 'Lit',
@@ -129,8 +130,8 @@ describe('le message de la pose s’accorde', () => {
 
   it('« Baignoire posée », « Lits superposés posés »', () => {
     const mot = (label: string) => motDeLaPose(CATALOG_ITEMS.find((i) => i.label === label)!);
-    expect(['Lavabo', 'Baignoire', 'Baignoire-douche', 'Étagère murale', 'Tableau', 'Lits superposés', 'Patères', 'Double vasque', 'Grand vase'].map(mot)).toEqual([
-      'Lavabo posé', 'Baignoire posée', 'Baignoire-douche posée', 'Étagère murale posée', 'Tableau posé', 'Lits superposés posés', 'Patères posées', 'Double vasque posée', 'Grand vase posé',
+    expect(['Lavabo', 'Baignoire', 'Baignoire-douche', 'Étagère flottante', 'Trois tablettes', 'Tables gigognes', 'Tableau', 'Lits superposés', 'Patères', 'Double vasque', 'Grand vase'].map(mot)).toEqual([
+      'Lavabo posé', 'Baignoire posée', 'Baignoire-douche posée', 'Étagère flottante posée', 'Trois tablettes posées', 'Tables gigognes posées', 'Tableau posé', 'Lits superposés posés', 'Patères posées', 'Double vasque posée', 'Grand vase posé',
     ]);
   });
 

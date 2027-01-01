@@ -24,6 +24,8 @@ import { SOLS, SOL_DEFAUT, TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTe
 import { lireHex } from '../ui/couleurLibre';
 import { NuancierLibre } from './NuancierLibre';
 import { VignetteMeuble } from './VignetteMeuble';
+import { ReglagesMeuble } from './ReglagesMeuble';
+import { reglagesDuMeuble } from '../geometry/reglagesDuMeuble';
 import { nomDansLaPile } from '../geometry/empiles';
 import { nomDuMeuble } from '../geometry/furniture';
 import { laTeinteSeVoit } from '../geometry/modeles3d';
@@ -234,6 +236,7 @@ export function DecorSheet({
   visible,
   onClose,
   pieceInitiale,
+  meubleInitial = null,
   onDecoree,
   onMeubler,
   onEclairer,
@@ -251,6 +254,8 @@ export function DecorSheet({
   dejaFaits?: number;
   /** La pièce à décorer d'abord : celle qu'on regarde, ou la première. */
   pieceInitiale?: string | null;
+  /** Le meuble qu'on vient de toucher : la feuille s'ouvre sur lui. */
+  meubleInitial?: string | null;
 }) {
   const c = useTheme();
   const s = getStyles(c);
@@ -304,13 +309,23 @@ export function DecorSheet({
   */
   const bande = useRef<ScrollView>(null);
   const aMontrer = useRef<string | null>(null);
+  /** Ouverte depuis un meuble : sa pièce arrive, et c'est lui qu'on montre, pas les murs. */
+  const versLeMeuble = useRef<{ id: string; piece: string } | null>(null);
+  const meubleAMontrer = useRef<string | null>(null);
+  const bandeDesMeubles = useRef<ScrollView>(null);
+  const [meubleId, setMeubleId] = useState<string | null>(null);
   useEffect(() => {
     if (visible && !etaitVisible.current) {
-      aMontrer.current = pieceInitiale ?? null;
-      setPieceId(pieceInitiale ?? nommees[0]?.id ?? null);
+      const chezLui = objects.find((o) => o.id === meubleInitial)?.roomId;
+      const ou = chezLui ?? pieceInitiale;
+      aMontrer.current = ou ?? null;
+      setPieceId(ou ?? nommees[0]?.id ?? null);
       // Chaque ouverture repart des murs, sur la pièce seule (revue « Inès » :
       // « Tout le logement » restait armé d'une fois sur l'autre).
-      setOnglet('murs');
+      setOnglet(chezLui ? 'meubles' : 'murs');
+      setMeubleId(chezLui ? meubleInitial : null);
+      versLeMeuble.current = chezLui && meubleInitial ? { id: meubleInitial, piece: chezLui } : null;
+      meubleAMontrer.current = chezLui ? meubleInitial : null;
       setPartout(false);
       setFaits(dejaFaits);
     }
@@ -388,7 +403,6 @@ export function DecorSheet({
       { label: 'Paysage 4:3 · annonce', onPress: () => partager('paysage') },
     ]);
   };
-  const [meubleId, setMeubleId] = useState<string | null>(null);
   /** Le sélecteur libre ouvert, et pour quoi. */
   const [libre, setLibre] = useState<Onglet | null>(null);
   /** Un doigt dans le sélecteur : la liste ne défile pas sous lui. */
@@ -397,6 +411,12 @@ export function DecorSheet({
   const versLeSelecteur = useRef(false);
   // Une autre pièce : on repart des murs, sans meuble choisi.
   useEffect(() => {
+    const vers = versLeMeuble.current;
+    if (vers) {
+      // Sa pièce est là : la suivante, choisie à la main, repartira des murs.
+      if (vers.piece === piece?.id) versLeMeuble.current = null;
+      return;
+    }
     setOnglet((o) => (o === 'ambiances' ? o : 'murs'));
     setMeubleId(null);
   }, [piece?.id]);
@@ -1117,6 +1137,7 @@ export function DecorSheet({
                     moment ; on en touche une, son nuancier s'ouvre dessous.
                   */}
                   <ScrollView
+                    ref={bandeDesMeubles}
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     style={s.meublesBande}
@@ -1134,6 +1155,11 @@ export function DecorSheet({
                           accessibilityRole="button"
                           accessibilityLabel={nom}
                           accessibilityState={{ selected: pris }}
+                          onLayout={(e) => {
+                            if (meubleAMontrer.current !== o.id) return;
+                            meubleAMontrer.current = null;
+                            bandeDesMeubles.current?.scrollTo?.({ x: Math.max(0, e.nativeEvent.layout.x - BORD - 40), animated: false });
+                          }}
                           style={[s.meubleCarte, { width: carteMeuble }, pris && s.meubleCartePrise]}
                           onPress={() => {
                             haptic('leger');
@@ -1170,17 +1196,27 @@ export function DecorSheet({
                     const nom = nomsDesMeubles.get(meuble.id) ?? nomDe(meuble);
                     const pastille = pastilleDe(meuble);
                     const horsNuancier = pastille?.cle === PRISE_LIBRE;
+                    const choix = (
+                      <ReglagesMeuble
+                        meuble={meuble}
+                        quoi={nom}
+                        marge={BORD}
+                        onRegler={(cle, valeur) => compter(() => st().reglerMeuble(meuble.id, cle, valeur))}
+                      />
+                    );
                     // Un WC, une télévision : aucune couleur n'y changerait rien, on n'en propose pas.
                     if (!laTeinteSeVoit(meuble)) {
                       return (
                         // La place d'un nuancier : la feuille ne saute pas d'un meuble à l'autre.
                         <View style={{ minHeight: 110 }}>
-                          <Text style={s.aide}>Ce modèle garde sa couleur d’origine.</Text>
+                          {choix}
+                          {reglagesDuMeuble(meuble).length === 0 && <Text style={s.aide}>Ce modèle garde sa couleur d’origine.</Text>}
                         </View>
                       );
                     }
                     return (
                       <>
+                        {choix}
                         <Text style={s.section} maxFontSizeMultiplier={PLAFOND_BARRE}>
                           {nbsp(`${nom} : ${pastille?.nom ?? ''}${horsNuancier ? ` ${pastille.hex.toUpperCase()}` : ''}`)}
                         </Text>

@@ -218,6 +218,7 @@ import {
   seFixeAuMur,
   type CatalogItem,
 } from '../geometry/catalogue';
+import { appliquerLeReglage, sansLesChoix } from '../geometry/reglagesDuMeuble';
 import {
   COMMANDES_MURALES,
   FIXTURES,
@@ -5100,6 +5101,8 @@ export interface ScanState {
   moveCeilingRow: (row: string, dx: number, dz: number) => void;
   /** Le côté de la méridienne d'un canapé d'angle (revue « Yasmine »). */
   setMeridienne: (id: string, cote: 'gauche' | 'droite') => void;
+  /** Sa taille du commerce, sa matière, son dessin (voir `reglagesDuMeuble`) : un seul « Annuler ». */
+  reglerMeuble: (id: string, cle: string, valeur: string | number) => void;
   /** Oriente un meuble à l'angle donné (radians). */
   setObjectYaw: (id: string, yaw: number) => void;
   /**
@@ -14527,6 +14530,45 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
+    reglerMeuble: sansTraceSiRien<Parameters<ScanState['reglerMeuble']>>((id, cle, valeur) => {
+      const o = get().objects.find((x) => x.id === id);
+      if (!o) return;
+      const r = appliquerLeReglage(o, cle, valeur);
+      const retaille = Math.abs(r.width - o.width) > 1e-4 || Math.abs(r.depth - o.depth) > 1e-4;
+      const rehausse = Math.abs(r.height - o.height) > 1e-4 || Math.abs(r.dessous) > 1e-4;
+      const memes = (r.attributes.join(',') === (o.attributes ?? []).join(',')) && !r.sansTeinte && (r.modele ?? o.modele) === o.modele;
+      if (memes && !retaille && !rehausse) return;
+      // Verrouillé, il garde sa place et ses cotes ; sa housse se change encore, comme sa couleur.
+      if (estVerrouille(o) && (retaille || rehausse)) return;
+      pushHistory(`regler-${id}`);
+      const avant = suiteDuGeste;
+      suiteDuGeste = true;
+      try {
+        /*
+          CE QUI TIENT AU MUR Y RESTE : plus mince ou plus profond, il change du
+          côté de la pièce. Le milieu recule ou avance de la moitié de l'écart.
+        */
+        const recul = o.modele && (seFixeAuMur(o.modele) || sAdosse(o.modele)) ? (o.depth - r.depth) / 2 : 0;
+        set({
+          objects: get().objects.map((x) => {
+            if (x.id !== id) return x;
+            const t = [...x.transform];
+            t[12] += t[8] * recul;
+            t[14] += t[10] * recul;
+            const neuf: ObjectData = { ...x, ...(r.modele ? { modele: r.modele } : {}), attributes: r.attributes, transform: t };
+            if (r.attributes.length === 0) delete neuf.attributes;
+            if (r.sansTeinte) delete neuf.teinte;
+            return neuf;
+          }),
+          dirty: true,
+        });
+        if (rehausse) get().setObjectHeight(id, r.height, Math.max(0, o.transform[13] - o.height / 2 + r.dessous - solDesMurs(get().walls)));
+        if (retaille) get().resizeObject(id, r.width, r.depth);
+      } finally {
+        suiteDuGeste = avant;
+      }
+    }),
+
     rotateObject: sansTraceSiRien<Parameters<ScanState['rotateObject']>>((id, quarts = 1) => {
       const avant = get().objects.find((x) => x.id === id);
       if (!avant || estVerrouille(avant)) return;
@@ -14761,7 +14803,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(item.matiere ? { matiere: item.matiere } : {}),
         ...(item.key === SUR_MESURE ? { nom: item.label } : {}),
         // La méridienne n'a de sens que pour un canapé.
-        attributes: item.category === 'sofa' ? o.attributes : (o.attributes ?? []).filter((a) => !/^Sofa/i.test(a)),
+        attributes: sansLesChoix(item.category === 'sofa' ? o.attributes : (o.attributes ?? []).filter((a) => !/^Sofa/i.test(a))),
         width,
         depth,
         height,

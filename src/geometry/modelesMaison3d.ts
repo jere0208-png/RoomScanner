@@ -16,6 +16,7 @@
  * Ce fichier et `modeles3d` se citent l'un l'autre : rien ici ne lit
  * `modeles3d` au chargement, seulement quand un modèle se fabrique.
  */
+import { housseDe } from './formes3d';
 import {
   Atelier,
   SAILLIE_BOUTON,
@@ -70,7 +71,7 @@ const EAU = '#A9D3DD';
  * UNE PLANCHE DÉCOUPÉE : un contour convexe (x, z), tiré de y0 à y1. `rond` :
  * le flanc est lissé, comme un chant courbe.
  */
-function decoupe(a: Atelier, pts: [number, number][], y0: number, y1: number, mat: Matiere, couleur: string, o: { rond?: boolean; bas?: boolean; haut?: boolean } = {}) {
+export function decoupe(a: Atelier, pts: [number, number][], y0: number, y1: number, mat: Matiere, couleur: string, o: { rond?: boolean; bas?: boolean; haut?: boolean } = {}) {
   const [cx, cz] = [0, 1].map((k) => pts.reduce((s, p) => s + p[k], 0) / pts.length);
   const n = pts.length;
   const face = (i: number): [number, number] => {
@@ -93,7 +94,7 @@ function decoupe(a: Atelier, pts: [number, number][], y0: number, y1: number, ma
 }
 
 /** Les points d'un arc, du centre donné (x, z). */
-const arc = (cx: number, cz: number, rx: number, rz: number, t0: number, t1: number, n: number): [number, number][] =>
+export const arc = (cx: number, cz: number, rx: number, rz: number, t0: number, t1: number, n: number): [number, number][] =>
   Array.from({ length: n + 1 }, (_, k): [number, number] => {
     const t = t0 + ((t1 - t0) * k) / n;
     return [cx + rx * Math.cos(t), cz + rz * Math.sin(t)];
@@ -121,16 +122,16 @@ function roue(a: Atelier, x: number, y: number, z: number, R: number, ep: number
 }
 
 /** Une roulette : sa chape et sa petite roue. */
-function roulette(a: Atelier, x: number, z: number, h = 0.07) {
+export function roulette(a: Atelier, x: number, z: number, h = 0.07) {
   const r = h * 0.42;
   a.tube([x - 0.012, r, z], [x + 0.012, r, z], r, r, 'noir', TEINTES.noir, { seg: 10 });
   a.boite(x - 0.016, x + 0.016, r * 1.4, h, z - 0.012, z + 0.012, 'inox', TEINTES.inox, { sans: ['haut'] });
 }
 
 /** Un pot, un verre, une boule : ce qu'on pose sur une tablette. */
-const pot = (a: Atelier, x: number, y: number, z: number, r: number, h: number, mat: Matiere, couleur: string) =>
+export const pot = (a: Atelier, x: number, y: number, z: number, r: number, h: number, mat: Matiere, couleur: string) =>
   a.tour([[0, y], [r * 0.85, y, true], [r, y + h, true], [0, y + h]], x, z, mat, couleur, { seg: 12 });
-const boule = (a: Atelier, x: number, y: number, z: number, r: number, mat: Matiere, couleur: string, seg = 12) =>
+export const boule = (a: Atelier, x: number, y: number, z: number, r: number, mat: Matiere, couleur: string, seg = 12) =>
   a.tour([[0, y - r], [r * 0.7, y - r * 0.7], [r, y], [r * 0.7, y + r * 0.7], [0, y + r]], x, z, mat, couleur, { seg });
 
 /** Un matelas de cinq centimètres de galbe, fait au carré, son oreiller au fond. */
@@ -146,7 +147,7 @@ function couchage(a: Atelier, x0: number, x1: number, y: number, z0: number, z1:
 }
 
 /** Quatre montants carrés aux coins, du sol à `h`. */
-function montants(a: Atelier, W: number, D: number, h: number, e: number, mat: Matiere, couleur: string, y0 = 0) {
+export function montants(a: Atelier, W: number, D: number, h: number, e: number, mat: Matiere, couleur: string, y0 = 0) {
   for (const x of [-W / 2, W / 2 - e]) for (const z of [-D / 2, D / 2 - e]) a.boite(x, x + e, y0, h, z, z + e, mat, couleur, { r: 0.005 });
 }
 
@@ -536,14 +537,14 @@ const poubelle: Fabrique = (a, { W, D, H }, c) => {
 
 /** LE CONVERTIBLE DÉPLIÉ : le canapé, et son lit tiré jusque dans la pièce. */
 const convertibleOuvert: Fabrique = (a, { W, D, H }, c) => {
-  const tissu = c.teinte ?? TEINTES.ardoiseBleue;
+  const [mat, tissu] = housseDe(c, TEINTES.ardoiseBleue);
   const p = Math.min(0.95, D * 0.44);
   const zS = D / 2 - p;
   const bras = Math.min(0.17, W * 0.09);
-  for (const s of [-1, 1]) a.boite(s < 0 ? -W / 2 : W / 2 - bras, s < 0 ? -W / 2 + bras : W / 2, 0.05, Math.min(0.62, H * 0.76), zS, D / 2, 'tissu', tissu, { r: [0.045, 0.05, 0.045], seg: 3, sans: ['bas'] });
+  for (const s of [-1, 1]) a.boite(s < 0 ? -W / 2 : W / 2 - bras, s < 0 ? -W / 2 + bras : W / 2, 0.05, Math.min(0.62, H * 0.76), zS, D / 2, mat, tissu, { r: [0.045, 0.05, 0.045], seg: 3, sans: ['bas'] });
   const [x0, x1] = [-W / 2 + bras, W / 2 - bras];
-  a.boite(x0, x1, 0.05, H - 0.05, D / 2 - 0.2, D / 2, 'tissu', tissu, { r: [0.03, 0.05, 0.05], seg: 2, sans: ['bas'] });
-  for (const s of [-1, 1]) a.avec(tourner('x', 0.16, [0, 0.45, D / 2 - 0.2]), () => a.coussin(s < 0 ? x0 + 0.01 : 0.005, s < 0 ? -0.005 : x1 - 0.01, 0.42, H - 0.02, D / 2 - 0.36, D / 2 - 0.18, 'z', 'tissu', tissu, { bord: 0.07, coin: 0.05, dos: true }));
+  a.boite(x0, x1, 0.05, H - 0.05, D / 2 - 0.2, D / 2, mat, tissu, { r: [0.03, 0.05, 0.05], seg: 2, sans: ['bas'] });
+  for (const s of [-1, 1]) a.avec(tourner('x', 0.16, [0, 0.45, D / 2 - 0.2]), () => a.coussin(s < 0 ? x0 + 0.01 : 0.005, s < 0 ? -0.005 : x1 - 0.01, 0.42, H - 0.02, D / 2 - 0.36, D / 2 - 0.18, 'z', mat, tissu, { bord: 0.07, coin: 0.05, dos: true }));
   // Le sommier déplié : un cadre d'acier fin sur ses pieds, et le lit fait.
   a.boite(x0 + 0.02, x1 - 0.02, 0.24, 0.27, -D / 2, D / 2 - 0.2, 'noir', TEINTES.anthracite, { r: 0.005 });
   for (const z of [-D / 2 + 0.05, -D / 2 + 0.75]) for (const s of [-1, 1]) a.boite(s * (x1 - 0.09) - 0.012, s * (x1 - 0.09) + 0.012, 0, 0.24, z, z + 0.024, 'noir', TEINTES.anthracite);
@@ -556,7 +557,7 @@ const convertibleOuvert: Fabrique = (a, { W, D, H }, c) => {
 
 /** LE CANAPÉ CONVERTIBLE, fermé : un dossier plat, des galettes d'un seul tenant, ses bras fins. */
 const canapeConvertible: Fabrique = (a, { W, D, H }, c) => {
-  const tissu = c.teinte ?? TEINTES.laineGrise;
+  const [mat, tissu] = housseDe(c, TEINTES.laineGrise);
   const bois = TEINTES.chene;
   const hS = Math.min(0.42, H * 0.5);
   const b = 0.045;
@@ -571,8 +572,8 @@ const canapeConvertible: Fabrique = (a, { W, D, H }, c) => {
   // Deux galettes, capitonnées : c'est le matelas plié.
   for (const s of [-1, 1]) {
     const [g0, g1] = s < 0 ? [x0, -0.004] : [0.004, x1];
-    a.coussin(g0, g1, 0.22, hS + 0.02, -D / 2, D / 2 - 0.24, 'y', 'tissu', tissu, { bord: 0.13, coin: 0.02, dos: true });
-    a.avec(tourner('x', 0.16, [0, hS, D / 2 - 0.25]), () => a.coussin(g0, g1, hS - 0.04, H - 0.008, D / 2 - 0.36, D / 2 - 0.17, 'z', 'tissu', tissu, { bord: 0.11, coin: 0.02, dos: 'simple' }));
+    a.coussin(g0, g1, 0.22, hS + 0.02, -D / 2, D / 2 - 0.24, 'y', mat, tissu, { bord: 0.13, coin: 0.02, dos: true });
+    a.avec(tourner('x', 0.16, [0, hS, D / 2 - 0.25]), () => a.coussin(g0, g1, hS - 0.04, H - 0.008, D / 2 - 0.36, D / 2 - 0.17, 'z', mat, tissu, { bord: 0.11, coin: 0.02, dos: 'simple' }));
   }
   a.boite(x0, x1, 0.22, H * 0.7, D / 2 - 0.05, D / 2 - 0.02, 'bois', bois, { r: 0.005 });
   for (const s of [-1, 1]) a.boite(s * W * 0.3 - 0.02, s * W * 0.3 + 0.02, 0.22, 0.4, D / 2 - 0.02, D / 2, 'noir', TEINTES.anthracite);
@@ -581,37 +582,37 @@ const canapeConvertible: Fabrique = (a, { W, D, H }, c) => {
 
 /** LA MÉRIDIENNE : une longue assise, un dossier qui s'enroule d'un seul côté. */
 const meridienne: Fabrique = (a, { W, D, H }, c) => {
-  const tissu = c.teinte ?? TEINTES.sauge;
+  const [mat, tissu] = housseDe(c, TEINTES.sauge);
   pieds(a, [-W / 2 + 0.1, W / 2 - 0.1], [-D / 2 + 0.09, D / 2 - 0.09], 0, 0.14, 0.02, 0.012, 'bois', TEINTES.noyer);
   const hS = Math.min(0.45, H * 0.56);
-  a.boite(-W / 2 + 0.03, W / 2, 0.14, hS - 0.13, -D / 2, D / 2 - 0.02, 'tissu', tissu, { r: [0.06, 0.03, 0.06], seg: 3 });
-  a.coussin(-W / 2 + 0.16, W / 2 - 0.004, hS - 0.14, hS + 0.015, -D / 2 + 0.004, D / 2 - 0.12, 'y', 'tissu', tissu, { bord: 0.1, coin: 0.05, dos: true });
+  a.boite(-W / 2 + 0.03, W / 2, 0.14, hS - 0.13, -D / 2, D / 2 - 0.02, mat, tissu, { r: [0.06, 0.03, 0.06], seg: 3 });
+  a.coussin(-W / 2 + 0.16, W / 2 - 0.004, hS - 0.14, hS + 0.015, -D / 2 + 0.004, D / 2 - 0.12, 'y', mat, tissu, { bord: 0.1, coin: 0.05, dos: true });
   // Le dossier au bout, haut ; celui du mur, plus bas, qui meurt vers les pieds.
-  a.boite(-W / 2, -W / 2 + 0.17, 0.14, H, -D / 2, D / 2, 'tissu', tissu, { r: [0.075, 0.08, 0.075], seg: 4, sans: ['bas'] });
-  a.boite(-W / 2 + 0.1, W * 0.12, 0.2, H * 0.84, D / 2 - 0.15, D / 2, 'tissu', tissu, { r: [0.07, 0.07, 0.065], seg: 4, sans: ['bas'] });
+  a.boite(-W / 2, -W / 2 + 0.17, 0.14, H, -D / 2, D / 2, mat, tissu, { r: [0.075, 0.08, 0.075], seg: 4, sans: ['bas'] });
+  a.boite(-W / 2 + 0.1, W * 0.12, 0.2, H * 0.84, D / 2 - 0.15, D / 2, mat, tissu, { r: [0.07, 0.07, 0.065], seg: 4, sans: ['bas'] });
   a.avec(tourner('z', 0.35, [-W / 2 + 0.2, hS, 0]), () => a.coussin(-W / 2 + 0.17, -W / 2 + 0.3, hS + 0.01, hS + 0.36, -0.24, 0.16, 'z', 'tissu', TEINTES.ecru, { bord: 0.3, coin: 0.1, n: 5 }));
 };
 
 /** LE FAUTEUIL RELAX, allongé : dossier penché, repose-pieds levé. */
 const fauteuilRelax: Fabrique = (a, { W, D, H }, c) => {
-  const tissu = c.teinte ?? TEINTES.lin;
+  const [mat, tissu] = housseDe(c, TEINTES.lin);
   const p = Math.min(0.85, D * 0.55);
   const z0 = D / 2 - p;
   const b = Math.min(0.17, W * 0.21);
   const hS = Math.min(0.47, H * 0.47);
   a.boite(-W / 2 + 0.06, W / 2 - 0.06, 0, 0.06, z0 + 0.08, D / 2 - 0.12, 'noir', TEINTES.anthracite);
-  for (const s of [-1, 1]) a.boite(s < 0 ? -W / 2 : W / 2 - b, s < 0 ? -W / 2 + b : W / 2, 0.06, 0.62, z0, D / 2 - 0.08, 'tissu', tissu, { r: [0.06, 0.07, 0.06], seg: 3, sans: ['bas'] });
+  for (const s of [-1, 1]) a.boite(s < 0 ? -W / 2 : W / 2 - b, s < 0 ? -W / 2 + b : W / 2, 0.06, 0.62, z0, D / 2 - 0.08, mat, tissu, { r: [0.06, 0.07, 0.06], seg: 3, sans: ['bas'] });
   const [x0, x1] = [-W / 2 + b, W / 2 - b];
-  a.boite(x0, x1, 0.06, hS - 0.12, z0 + 0.03, D / 2 - 0.12, 'tissu', tissu, { r: 0.02, sans: ['bas'] });
-  a.coussin(x0 + 0.003, x1 - 0.003, hS - 0.13, hS + 0.02, z0 + 0.004, D / 2 - 0.2, 'y', 'tissu', tissu, { bord: 0.1, coin: 0.04, dos: true });
+  a.boite(x0, x1, 0.06, hS - 0.12, z0 + 0.03, D / 2 - 0.12, mat, tissu, { r: 0.02, sans: ['bas'] });
+  a.coussin(x0 + 0.003, x1 - 0.003, hS - 0.13, hS + 0.02, z0 + 0.004, D / 2 - 0.2, 'y', mat, tissu, { bord: 0.1, coin: 0.04, dos: true });
   // Le dossier en deux boudins, renversé ; la têtière au-dessus.
   const L = Math.hypot(H - hS, 0.26);
   a.avec(tourner('x', Math.atan2(0.26, H - hS), [0, hS, D / 2 - 0.36]), () => {
-    a.coussin(x0 + 0.003, x1 - 0.003, hS - 0.06, hS + L * 0.62, D / 2 - 0.4, D / 2 - 0.24, 'z', 'tissu', tissu, { bord: 0.09, coin: 0.05, dos: 'simple' });
-    a.coussin(x0 + 0.02, x1 - 0.02, hS + L * 0.6, hS + L - 0.02, D / 2 - 0.42, D / 2 - 0.27, 'z', 'tissu', tissu, { bord: 0.07, coin: 0.06, dos: 'simple' });
+    a.coussin(x0 + 0.003, x1 - 0.003, hS - 0.06, hS + L * 0.62, D / 2 - 0.4, D / 2 - 0.24, 'z', mat, tissu, { bord: 0.09, coin: 0.05, dos: 'simple' });
+    a.coussin(x0 + 0.02, x1 - 0.02, hS + L * 0.6, hS + L - 0.02, D / 2 - 0.42, D / 2 - 0.27, 'z', mat, tissu, { bord: 0.07, coin: 0.06, dos: 'simple' });
   });
   // Le repose-pieds, sur ses bras d'acier.
-  a.coussin(x0 + 0.02, x1 - 0.02, hS - 0.13, hS - 0.01, -D / 2, z0 - 0.12, 'y', 'tissu', tissu, { bord: 0.07, coin: 0.05 });
+  a.coussin(x0 + 0.02, x1 - 0.02, hS - 0.13, hS - 0.01, -D / 2, z0 - 0.12, 'y', mat, tissu, { bord: 0.07, coin: 0.05 });
   for (const s of [-1, 1]) a.tube([s * (x1 - 0.08), hS - 0.16, z0 + 0.06], [s * (x1 - 0.08), hS - 0.12, -D / 2 + 0.2], 0.01, 0.01, 'noir', TEINTES.anthracite, { seg: 6 });
 };
 

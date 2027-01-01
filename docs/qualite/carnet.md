@@ -8,6 +8,19 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 - Poser au mur en 3D, cotes en direct : agent du passage 3D (le gel restant de la visite attend).
 - Variété du catalogue : agent des meubles. Cuisine relevée : agent du réalisme.
+
+### Variété du catalogue : où l'on en est, et la suite (01/01/2027, branche `tour8/variete`)
+
+- PRÊTS : télés (43 à 85 pouces ; mur, pied, bras, façon cadre ; barre de son) et étagères réglables (`modelesReglables3d.ts`), choisies dans « Décorer » > Meubles. Tout réglage passe par `reglagesDuMeuble.ts` et `reglerMeuble` : une ligne par choix.
+- DESSINÉS ET AU CATALOGUE, à faire juger sur l'iPhone avant « prêt » : 6 canapés, 7 fauteuils, 10 chaises et bancs, 5 lits, 10 tables, 6 bureaux, 6 tapis, 5 rideaux et stores, 5 miroirs, un mur de cadres, 7 plantes et pampas.
+- Palmier, monstera, pampas : 7 à 10 cm de vide dans leur caisse. Tapis à arches : motif peu lisible de loin. « Marbre » : sans veines.
+- Voilage : opaque (le verre de SceneKit le rendrait invisible) ; chercher une étoffe à jour.
+- Sans choix de matière encore : méridiennes de jardin, tables ovale et extensible, commodes, buffets, armoires, bureaux droits.
+- Petits objets à poser : livres, bougies, coussins, plaids, corbeilles, jeux, enceintes, vaisselle ; les poser SUR un meuble demande un aimant au plateau.
+- Lampes à poser et lampadaires : un seul modèle chacun ; commodes, buffets, meubles TV et bibliothèques : une seule forme par article.
+- Coût : crémaillère pleine 1 938 triangles, la plus chère des étagères ; mur de cadres 12 lots de dessin.
+- Derniers choix : une rangée en tête du catalogue (`derniersMeubles.ts`), clés seulement ; garder aussi la matière serait mieux.
+- Épreuve à tenir : `reglagesdumeuble` (caisse, budget, chaque choix change l'image).
 - Créer un appartement complet de zéro : agent UX. Idées à voter : veille.
 - Le scan continue : mur seul, recalage.
 

@@ -633,6 +633,8 @@ const ADOSSABLES = new Set([
   'canapeAngle', 'meridienne',
   'convertibleOuvert', 'vitrine', 'poeleBois', 'poeleGranules', 'cheminee', 'baignoireDouche', 'baignoireAngle', 'doucheAngle', 'laveMains',
   'etagereSdb', 'meubleWc', 'colonneLinge', 'panierLinge', 'bureauAngle', 'armoireBureau', 'vestiaire', 'porteParapluies',
+  'canapeCourbe', 'canapeScandinave', 'canapeModulable', 'canapePanoramique', 'canapeCannele', 'banquetteLit', 'litBois', 'litPlateforme', 'litCapitonne',
+  'litMetal', 'litBaldaquin', 'tvPied', 'barreDeSon', 'bureauTreteaux', 'bureauMetal', 'bureauTiroirs', 'secretaire', 'bureauJeu',
   'climMobile', 'bacLaver', 'etagereMetal', 'etabli', 'ballonThermo', 'pompeAChaleur', 'velo', 'abri', 'arbreChat', 'litMedical',
 ]);
 /** Ceux qui vont dans un ANGLE : leur dos à un mur, leur côté droit à l'autre. */
@@ -643,7 +645,7 @@ const PAS_SOUS_LA_FENETRE = new Set([
   'biblio', 'frigo', 'frigoUs', 'colonneFour', 'colonneSdb',
   'lit120', 'litCoffre', 'litEscamotable', 'armoireCoulissante', 'litMezzanine', 'colonneCuisine', 'frigoEncastre', 'congelateur',
   'vitrine', 'poeleGranules', 'poeleBois', 'cheminee', 'doucheAngle', 'etagereSdb', 'colonneLinge', 'armoireBureau', 'vestiaire', 'etagereMetal',
-  'ballonThermo', 'litMedical',
+  'ballonThermo', 'litMedical', 'litBois', 'litPlateforme', 'litCapitonne', 'litMetal', 'litBaldaquin',
 ]);
 
 /** Le meuble du catalogue s'adosse-t-il au mur quand on le lâche près de lui ? */

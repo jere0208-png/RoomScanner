@@ -2449,6 +2449,18 @@ export function ResultScreen() {
   const [meubleATeinter, setMeubleATeinter] = useState<string | null>(null);
   /** La feuille « Décorer » : murs, sol et meubles d'une pièce, en 3D. */
   const [decorant, setDecorant] = useState(false);
+  /** Le meuble d'où l'on a ouvert « Décorer » : la feuille s'ouvre sur lui. */
+  const [meubleADecorer, setMeubleADecorer] = useState<string | null>(null);
+  const decorerLeMeuble = (o: ObjectData) => {
+    // Hors de toute pièce, « Décorer » ne le montrerait pas : sa couleur seule.
+    if (!o.roomId || !useScanStore.getState().rooms.some((r) => r.id === o.roomId)) {
+      setMeubleATeinter(o.id);
+      return;
+    }
+    setMeubleADecorer(o.id);
+    setDecorant(true);
+    haptic('leger');
+  };
   /*
     OUVERT DEPUIS L'ACCUEIL SUR UN GESTE — « Décorer », « Voir en 3D » : le
     plan s'ouvre droit au bon endroit, au lieu de laisser chercher le bouton.
@@ -7480,6 +7492,7 @@ export function ResultScreen() {
                   strong={nomEnPile(selectedObject)}
                   note={`${fr(selectedObject.width, 2)} × ${fr(selectedObject.depth, 2)} m`}
                   dessin={<IconeDuMeuble meuble={selectedObject} teinte={teinte.inkSoft} />}
+                  onDecorer={() => decorerLeMeuble(selectedObject)}
                   onFermer={fermerLaCarte}
                   onHauteur={laFicheMesure}
                   illustration={
@@ -7599,7 +7612,7 @@ export function ResultScreen() {
                   }
                   passage={verdict}
                   teinte={selectedObject.teinte ?? null}
-                  onTeinte={() => setMeubleATeinter(selectedObject.id)}
+                  onTeinte={() => decorerLeMeuble(selectedObject)}
                   bloque={porteGenee(bloquages, selectedObject.id) }
                   retenu={retenuIci?.par}
                   onPassage={() =>
@@ -9731,8 +9744,10 @@ export function ResultScreen() {
       {/* ---------- Décorer : murs, sol, meubles d'une pièce ---------- */}
       <DecorSheet
         visible={decorant}
+        meubleInitial={meubleADecorer}
         onClose={() => {
           setDecorant(false);
+          setMeubleADecorer(null);
           setEclaireeDepuisDecorer(null);
           setLampesPosees(0);
           // Dit en sortant : la fenêtre l'aurait caché.
