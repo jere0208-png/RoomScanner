@@ -70,6 +70,10 @@ Une carte montre la lampe elle-même (`LampesDeLaCarte`), pas seulement sa lumi�
 
 ## Compter avant de corriger
 
+`pires.ts` dessine les pièces où une table reste sans lampe (cercle rouge) : `causes.ts` compte, `pires.ts` montre. Une cause
+sur quatre est un dessin impossible (table dans un mur) : le dire, ne pas la « corriger ». Sous un ventilateur, une bouche
+d'air ou un détecteur, la table reçoit des spots (`spotsDuPlateau`), jamais une suspension décalée.
+
 Une table sans lampe, un spot de travers : d'abord compter les causes (`causes.ts`, `alignes.ts`), puis corriger la plus
 grosse. Lire le tirage jusqu'à « FAUTES » avant d'enregistrer. Le moteur et le juge mesurent pareil : même axe, celui de
 la pièce. Une lampe déjà posée ne bouge jamais.

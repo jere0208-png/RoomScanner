@@ -364,7 +364,7 @@ describe('sur le plan', () => {
 });
 
 describe('dans l’écran du plan', () => {
-  it('« Plusieurs », toucher un second meuble, aligner, puis « Terminer »', () => {
+  it('« Choisir plusieurs », toucher un second meuble, aligner, puis « Terminer »', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
       t = TestRenderer.create(<ResultScreen />);
@@ -375,9 +375,9 @@ describe('dans l’écran du plan', () => {
     act(() => t.root.find((n) => n.props.label === 'Édition' && typeof n.props.onPress === 'function').props.onPress());
     const editeur = () => t.root.findByType(FloorplanEditor);
     act(() => editeur().props.onSelectObject(trois[0]));
-    // La pastille « Plusieurs », à côté du meuble tenu.
+    // « Choisir plusieurs », dans la fiche du meuble tenu.
     act(() =>
-      t.root.find((n) => n.props.accessibilityLabel === 'Sélectionner plusieurs meubles' && typeof n.props.onPress === 'function').props.onPress(),
+      t.root.find((n) => n.props.accessibilityLabel === 'Choisir plusieurs meubles' && typeof n.props.onPress === 'function').props.onPress(),
     );
     // Le meuble tenu devient le premier choisi ; un appui en ajoute un second.
     act(() => editeur().props.onSelectObject(trois[1]));
@@ -392,17 +392,17 @@ describe('dans l’écran du plan', () => {
     expect(barre()[0].props.ids).toEqual([trois[0]]);
     act(() => barre()[0].props.onTerminer());
     expect(barre()).toHaveLength(0);
-    // À côté du meuble tenu, « Dupliquer » : la copie est tenue à son tour.
+    // Dans sa fiche, « Dupliquer » : la copie est tenue à son tour.
     const rond = (l: string) => t.root.findAll((n) => n.props.accessibilityLabel === l && typeof n.props.onPress === 'function');
     act(() => editeur().props.onSelectObject(trois[2]));
     expect(rond('Verrouiller le meuble')).toHaveLength(0);
     const combien = st().objects.length;
     act(() => rond('Dupliquer le meuble')[0].props.onPress());
     expect(st().objects).toHaveLength(combien + 1);
-    // Verrouillé, il montre son cadenas, qui le libère d'un appui.
+    // Verrouillé, sa fiche porte le cadenas à la place de « Tourner » : un appui le libère.
     act(() => editeur().props.onSelectObject(trois[2]));
     act(() => st().verrouillerMeuble(trois[2], true));
-    expect(rond('Dupliquer le meuble')).toHaveLength(0);
+    expect(rond('Tourner le meuble')).toHaveLength(0);
     act(() => rond('Déverrouiller le meuble')[0].props.onPress());
     expect(estVerrouille(meuble(trois[2]))).toBe(false);
     act(() => t.unmount());
