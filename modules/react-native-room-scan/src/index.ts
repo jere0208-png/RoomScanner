@@ -353,6 +353,16 @@ export interface MesuresDuScan {
     /** Endroits entourés de quatre coins, et combien ont été lus. */
     endroits?: number;
     endroitsLus?: number;
+    /** Les noms dits, dans l'ordre. */
+    noms?: string[];
+    /** Chaque endroit : à quelle seconde, combien de temps, sa part lue (%), et comment il a fini. */
+    suites?: {
+      quoi: 'dessus' | 'angle' | 'trou' | 'plafond';
+      a: number;
+      duree: number;
+      lu: number;
+      fin: 'lu' | 'bloque' | 'dehors' | 'long' | 'coupe';
+    }[];
     /** Images dessinées, et ce que chacune prend au fil principal (ms) : moyenne, pire. */
     images: number;
     temps?: number;
@@ -379,6 +389,10 @@ export interface MesuresDuScan {
     travailPire: number;
     /** Écartées avant tout travail : la main bougeait trop. */
     filees?: number;
+    /** Vues au moment où la main s'arrêtait. */
+    calmes?: number;
+    /** Durée de pose médiane (ms) : longue, c'est la nuit qui file ; courte, c'est la main. */
+    pose?: number;
     /** Ce que vaut chaque photo gardée, pour régler les seuils (quarante au plus). */
     vues?: JugementDePhoto[];
   };
