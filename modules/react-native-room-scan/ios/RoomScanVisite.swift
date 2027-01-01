@@ -1,6 +1,7 @@
 import CoreImage
 import Foundation
 import ImageIO
+import Metal
 import React
 import SceneKit
 import UIKit
@@ -784,7 +785,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   override func didMoveToWindow() {
     super.didMoveToWindow()
     journal.noter(window == nil ? "hors fenetre" : "en fenetre")
-    if window != nil { reveiller() }
+    if window != nil { reveiller(); programmerLaMesure() }
   }
 
   /*
@@ -934,6 +935,209 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       localFront: SCNVector3(x: 0, y: 0, z: -1))
     oeil.camera?.fieldOfView = CGFloat(ouverture)
     SCNTransaction.commit()
+    if refletVivant { refleter() }
+  }
+
+  // ---------------------------------------------------------------- ESSAI : LE MIROIR
+  // Jamais fusionné tel quel. Le même logement, vu une seconde fois depuis l'œil passé de
+  // l'autre côté de la glace : son cône est taillé au cadre du miroir, son plan proche est la glace.
+  static let GLACE = "glace"
+  private var refletVivant = true
+  private var coteDuReflet = 512
+  private lazy var peintre = SCNRenderer(device: vue.device, options: nil)
+  private let oeilDuReflet = SCNNode()
+  private var toileDuReflet: MTLTexture?
+  private var fondDuReflet: MTLTexture?
+
+  private static let nuanceurDuMiroir = """
+    #pragma arguments
+    texture2d<float> reflet;
+    float4x4 versLeReflet;
+    #pragma body
+    constexpr sampler lire(filter::linear, address::clamp_to_edge);
+    float4 q = versLeReflet * (scn_frame.inverseViewTransform * float4(_surface.position, 1.0));
+    float2 uv = float2(0.5 + 0.5 * q.x / q.w, 0.5 - 0.5 * q.y / q.w);
+    _output.color.rgb = reflet.sample(lire, uv).rgb * float3(0.94, 0.955, 0.95);
+    """
+
+  /// Le plan de la glace (un point, sa normale) et ses sommets, dans le monde.
+  private static func planDeLaGlace(_ n: SCNNode) -> (centre: simd_float3, normale: simd_float3, points: [simd_float3])? {
+    guard let g = n.geometry, let s = g.sources(for: .vertex).first, let m = g.sources(for: .normal).first else { return nil }
+    func lire(_ s: SCNGeometrySource, _ k: Int) -> simd_float3 {
+      s.data.withUnsafeBytes { b in
+        let o = s.dataOffset + k * s.dataStride
+        return simd_float3(
+          b.loadUnaligned(fromByteOffset: o, as: Float.self), b.loadUnaligned(fromByteOffset: o + 4, as: Float.self),
+          b.loadUnaligned(fromByteOffset: o + 8, as: Float.self))
+      }
+    }
+    let points = (0..<s.vectorCount).map { lire(s, $0) }
+    // La face qu'on regarde : la normale la plus portée.
+    var votes: [(n: simd_float3, k: Int, c: simd_float3)] = []
+    for k in 0..<points.count {
+      let q = lire(m, k)
+      if let j = votes.firstIndex(where: { simd_dot($0.n, q) > 0.99 }) { votes[j].k += 1; votes[j].c += points[k] } else { votes.append((q, 1, points[k])) }
+    }
+    // La glace se voit dans la pièce : sa grande face est celle dont les points s'étalent le plus.
+    func aire(_ v: simd_float3) -> Float {
+      let h = points.map { $0.y }
+      let l = points.map { simd_dot($0, simd_normalize(simd_cross(v, simd_float3(0, 1, 0.0001)))) }
+      return ((h.max() ?? 0) - (h.min() ?? 0)) * ((l.max() ?? 0) - (l.min() ?? 0))
+    }
+    let verticales = votes.filter { abs($0.n.y) < 0.5 }
+    guard let v = verticales.max(by: { aire($0.n) < aire($1.n) }) else { return nil }
+    return (v.c / Float(v.k), simd_normalize(v.n), points)
+  }
+
+  /// Peint le reflet dans `ordre` ; faux si l'œil est derrière la glace.
+  private func peindreLeReflet(_ ordre: MTLCommandBuffer) -> Bool {
+    guard let carte = vue.device, let n = gMeubles.childNodes.first(where: { $0.name == Self.GLACE }),
+      let plan = Self.planDeLaGlace(n), let matiere = n.geometry?.firstMaterial else { return false }
+    let oeilVrai = oeil.simdWorldPosition
+    let recul = simd_dot(oeilVrai - plan.centre, plan.normale)
+    guard recul > 0.05 else { return false }
+    if toileDuReflet?.width != coteDuReflet {
+      func toile(_ f: MTLPixelFormat, _ usage: MTLTextureUsage) -> MTLTexture? {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: coteDuReflet, height: coteDuReflet, mipmapped: false)
+        d.usage = usage
+        d.storageMode = .private
+        return carte.makeTexture(descriptor: d)
+      }
+      toileDuReflet = toile(.bgra8Unorm_srgb, [.renderTarget, .shaderRead])
+      fondDuReflet = toile(.depth32Float, .renderTarget)
+    }
+    guard let toile = toileDuReflet, let fond = fondDuReflet else { return false }
+    let o = oeilVrai - 2 * recul * plan.normale
+    let droite = simd_normalize(simd_cross(plan.normale, simd_float3(0, 1, 0)))
+    let haut = simd_cross(droite, plan.normale)
+    let xs = plan.points.map { simd_dot($0 - o, droite) }
+    let ys = plan.points.map { simd_dot($0 - o, haut) }
+    guard let l = xs.min(), let r = xs.max(), let b = ys.min(), let t = ys.max(), r - l > 0.01, t - b > 0.01 else { return false }
+    let (p, f) = (recul + 0.004, Float(60))
+    var m = SCNMatrix4Identity
+    m.m11 = 2 * recul / (r - l)
+    m.m22 = 2 * recul / (t - b)
+    m.m31 = (r + l) / (r - l)
+    m.m32 = (t + b) / (t - b)
+    m.m33 = -(f + p) / (f - p)
+    m.m34 = -1
+    m.m43 = -2 * f * p / (f - p)
+    m.m44 = 0
+    let cam = SCNCamera()
+    cam.wantsHDR = false
+    cam.zNear = Double(p)
+    cam.zFar = Double(f)
+    cam.projectionTransform = m
+    cam.categoryBitMask = ~2
+    let pose = simd_float4x4(columns: (
+      simd_float4(droite, 0), simd_float4(haut, 0), simd_float4(-plan.normale, 0), simd_float4(o, 1)))
+    oeilDuReflet.camera = cam
+    oeilDuReflet.simdTransform = pose
+    peintre.scene = scene
+    peintre.pointOfView = oeilDuReflet
+    peintre.usesReverseZ = false
+    let passe = MTLRenderPassDescriptor()
+    passe.colorAttachments[0].texture = toile
+    passe.colorAttachments[0].loadAction = .clear
+    passe.colorAttachments[0].clearColor = MTLClearColor(red: 0.8, green: 0.82, blue: 0.84, alpha: 1)
+    passe.colorAttachments[0].storeAction = .store
+    passe.depthAttachment.texture = fond
+    passe.depthAttachment.loadAction = .clear
+    passe.depthAttachment.clearDepth = 1
+    passe.depthAttachment.storeAction = .dontCare
+    peintre.render(atTime: 0, viewport: CGRect(x: 0, y: 0, width: coteDuReflet, height: coteDuReflet), commandBuffer: ordre, passDescriptor: passe)
+    if matiere.shaderModifiers == nil || matiere.lightingModel != .constant {
+      matiere.lightingModel = .constant
+      matiere.shaderModifiers = [.fragment: Self.nuanceurDuMiroir]
+    }
+    matiere.setValue(SCNMaterialProperty(contents: toile), forKey: "reflet")
+    let versLeReflet = simd_float4x4(m) * pose.inverse
+    matiere.setValue(NSValue(scnMatrix4: SCNMatrix4(versLeReflet)), forKey: "versLeReflet")
+    return true
+  }
+
+  private func refleter() {
+    guard let ordre = vue.commandQueue?.makeCommandBuffer() else { return }
+    if peindreLeReflet(ordre) { ordre.commit() }
+  }
+
+  private var mesurePrevue = false
+  private func programmerLaMesure() {
+    guard !mesurePrevue else { return }
+    mesurePrevue = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in
+      guard let self = self, self.window != nil, self.gMeubles.childNodes.contains(where: { $0.name == Self.GLACE }) else { return }
+      self.refleter()
+      self.mesurer()
+    }
+  }
+
+  private func ecrire(_ ligne: String) {
+    let f = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("reflet-temps.txt")
+    let avant = (try? String(contentsOf: f, encoding: .utf8)) ?? ""
+    try? (avant + ligne + "\n").write(to: f, atomically: true, encoding: .utf8)
+  }
+
+  private func mesurer() {
+    guard let carte = vue.device, let file = vue.commandQueue else { return }
+    let (l, h) = (780, 1688)
+    func texture(_ format: MTLPixelFormat, _ lisse: Bool) -> MTLTexture? {
+      let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: l, height: h, mipmapped: false)
+      d.usage = [.renderTarget]
+      d.storageMode = .private
+      if lisse { d.textureType = .type2DMultisample; d.sampleCount = 4 }
+      return carte.makeTexture(descriptor: d)
+    }
+    guard let couleur4 = texture(.bgra8Unorm_srgb, true), let sortie = texture(.bgra8Unorm_srgb, false),
+      let fond4 = texture(.depth32Float, true) else { return }
+    let r = SCNRenderer(device: carte, options: nil)
+    r.scene = scene
+    r.pointOfView = oeil
+    r.usesReverseZ = false
+    func q(_ v: [Double], _ part: Double) -> Double { v.sorted()[Int(Double(v.count - 1) * part)] }
+    // Sans, 512, 1024 ; trois tours, pour que le chaud et le froid se partagent.
+    for tour in 0..<3 {
+      for cote in [0, 512, 1024] {
+        if cote > 0 { coteDuReflet = cote }
+        var cpu: [Double] = [], gpu: [Double] = [], tout: [Double] = []
+        let depart = CACurrentMediaTime()
+        for k in 0..<120 {
+          if CACurrentMediaTime() - depart > 5 { break }
+          guard let ordre = file.makeCommandBuffer() else { return }
+          let t0 = CACurrentMediaTime()
+          if cote > 0 { _ = peindreLeReflet(ordre) }
+          let p = MTLRenderPassDescriptor()
+          p.colorAttachments[0].texture = couleur4
+          p.colorAttachments[0].resolveTexture = sortie
+          p.colorAttachments[0].loadAction = .clear
+          p.colorAttachments[0].storeAction = .multisampleResolve
+          p.depthAttachment.texture = fond4
+          p.depthAttachment.loadAction = .clear
+          p.depthAttachment.storeAction = .dontCare
+          r.render(atTime: 0, viewport: CGRect(x: 0, y: 0, width: l, height: h), commandBuffer: ordre, passDescriptor: p)
+          let t1 = CACurrentMediaTime()
+          ordre.commit()
+          ordre.waitUntilCompleted()
+          let t2 = CACurrentMediaTime()
+          guard k >= 10 else { continue }
+          cpu.append((t1 - t0) * 1000)
+          gpu.append((ordre.gpuEndTime - ordre.gpuStartTime) * 1000)
+          tout.append((t2 - t0) * 1000)
+        }
+        guard tout.count >= 5 else { ecrire("tour \(tour) reflet \(cote) : trop lent"); continue }
+        ecrire(String(format: "tour %d reflet %4d | preparer %.2f ms | carte %.2f ms | image %.2f ms, %.1f images/s | %d images",
+          tour, cote, q(cpu, 0.5), q(gpu, 0.5), q(tout, 0.5), 1000 / q(tout, 0.5), tout.count))
+      }
+    }
+    coteDuReflet = 1024
+    refleter()
+    let photo = SCNRenderer(device: carte, options: nil)
+    photo.scene = scene
+    photo.pointOfView = oeil
+    let image = photo.snapshot(atTime: 0, with: CGSize(width: l, height: h), antialiasingMode: .multisampling4X)
+    let ou = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("reflet.png")
+    try? image.pngData()?.write(to: ou)
+    reveiller()
   }
 
   /**
@@ -1792,6 +1996,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       let n = SCNNode(geometry: g)
       // Ce qui se pose PAR-DESSUS le reste — l'ombre, le verre — passe après.
       if code == 9 { n.renderingOrder = 5 }
+      // ESSAI : la glace d'un miroir, à sa rugosité et à son métal.
+      if code == 0 && metal > 0.9 && rugosite < 0.05 { n.name = RoomScanVisite.GLACE; n.categoryBitMask = 2 }
       if code == 3 || code == 6 { n.renderingOrder = 6 }
       // Le soleil passe par les vitres, et une ombre peinte n'en projette pas.
       // Ni un diffuseur : le tube d'un ruban LED doublait d'un trait l'ombre du mur.
