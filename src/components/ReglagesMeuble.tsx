@@ -116,7 +116,7 @@ const getStyles = themedStyles((c: Palette) =>
     puce: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 38, borderRadius: 19, paddingHorizontal: 14, backgroundColor: c.surfaceSunken },
     puceTeintee: { paddingLeft: 7 },
     prise: { backgroundColor: c.ink },
-    teinte: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: c.lineStrong },
+    teinte: { alignItems: 'center', justifyContent: 'center', width: 24, height: 24, borderRadius: 12, borderWidth: 1, borderColor: c.lineStrong },
     mot: { color: c.ink, fontSize: 14, fontWeight: '600' },
     motPris: { color: c.surface },
     nombre: { flexDirection: 'row', alignItems: 'center', marginTop: 10, minHeight: 40 },
