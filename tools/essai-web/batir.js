@@ -9,6 +9,8 @@ const greffe = { name: 'echoplan', setup(b) {
   b.onResolve({ filter: /^react-native\/Libraries\// }, () => ({ path: D('vide.js') }));
   // Un tracé devenu touchable après sa création (portes et fenêtres à l'entrée en édition) : l'iPhone le voit, la version web non.
   b.onLoad({ filter: /react-native-svg\/.*\/web\/WebShape\.(js|ts)$/ }, (a) => ({ contents: fs.readFileSync(a.path, 'utf8').replace('if (hasTouchableProperty(props))', 'if (true)'), loader: a.path.endsWith('ts') ? 'ts' : 'js' }));
+  // Sur l'iPhone, « none » sur un groupe ne fait pas taire ses enfants (voir `GROUPE_MUET`) ; dans une page web, si : tout le plan était sourd.
+  b.onLoad({ filter: /react-native-svg\/.*\/elements\.web\.(js|ts)$/ }, (a) => ({ contents: fs.readFileSync(a.path, 'utf8').replace(/(class G extends WebShape[\s\S]*?)return rest;/, "$1if (rest.pointerEvents === 'none') delete rest.pointerEvents;\n    return rest;"), loader: a.path.endsWith('ts') ? 'ts' : 'js' }));
   // Une image : ce que Metro rend, avec sa vraie taille.
   b.onLoad({ filter: /\.(png|jpg)$/ }, (a) => {
     const x = fs.readFileSync(a.path); let w = 0, h = 0;
