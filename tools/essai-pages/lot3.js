@@ -150,7 +150,6 @@ const LOTS = {
     ['393', 'p59', { sansPro: true }, ['Mon compte', 1500, 'Poser une question', 1500, ['p59']]],
   ],
 };
-LOTS.doute.push(...LOTS.meuble.filter((x) => /fleche/.test(x[1])), ...LOTS.geste.filter((x) => x[1] === 'tourne'));
 let enPlace = '';
 (async () => { for (const [reglages, nom, { sansPro, proto = '', ...o }, pas] of LOTS[quoi]) for (const r of reglages.split(' ')) {
   if (proto !== enPlace) { poser(proto); enPlace = proto; }
