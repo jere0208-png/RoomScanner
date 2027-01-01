@@ -296,17 +296,17 @@ La seule question possible : une boîte de 30 à 50 cm, au ras de la baie et de 
 
 ## Le radiateur et la marche (tour 8)
 
-**Le radiateur** (`src/geometry/radiateurs.ts`, banc `tools/epreuves/radiateurs.ts`) sort de `devants`, déjà reçu. Une face plane et d'aplomb, 5,5 à 15 cm devant le mur, 5 à 25 cm au-dessus du sol, sommet sous 1,10 m, et ses quatre bords VUS : le mur dessous, juste au-dessus, d'un côté au moins. Un bord caché n'est pas un bord : on ne pose rien plutôt qu'une taille inventée. Il devient un meuble du relevé ; `r.radiateurs` garde les écartés avec leur `raison`.
+**Le radiateur** (`src/geometry/radiateurs.ts`, banc `tools/epreuves/radiateurs.ts`) sort de `devants`, déjà reçu. Une face plane et d'aplomb, 5,5 à 15 cm devant le mur, 5 à 25 cm au-dessus du sol, sommet sous 1,10 m, et ses bords VUS : le mur juste au-dessus, d'un côté au moins, et dessous ou à son pied. Un bord caché n'est pas un bord : on ne pose rien plutôt qu'une taille inventée. Il devient un meuble du relevé ; `r.radiateurs` garde les écartés avec leur `raison`.
 
-LE PREMIER VRAI RELEVÉ (01/01/2027, un séjour meublé, dix murs) : 0 posé, 3 volumes écartés (deux qui montent, un trop haut). Son mur nu tremble de 25 mm par carreau de 20 cm ; notre bruit « fort », de 15. Nos scènes étaient trop propres : avec ce tremblement, 4 faux sur 150, tous posés au sol et lus comme accrochés. Corrigé, puis rejugé sur des graines neuves, nos volumes recouverts du tremblement du vrai relevé (épreuve privée, hors du dépôt) :
+LE PREMIER VRAI RELEVÉ (01/01/2027, un séjour meublé, dix murs) : 0 posé, 3 volumes écartés (deux qui montent, un trop haut). Son mur nu tremble de 25 mm par carreau de 20 cm ; notre bruit « fort », de 15. Nos scènes étaient trop propres : avec ce tremblement, des volumes posés au sol, un tissu et un casier à chaussures passaient. Les limites suivent maintenant ce que tremble le mur. Rejugé sur des graines neuves, nos volumes recouverts du tremblement du vrai relevé (épreuve privée, hors du dépôt) :
 
 | Cent deux pièces par case | posés |
 |---|---|
-| Panneau sous la fenêtre | 75 |
-| Convecteur | 65 |
-| Panneau ailleurs | 61 |
-| Rideaux ouverts de chaque côté | 36 |
-| Fonte (presque toujours plus de 15 cm), sous un bureau | 1 et 1 |
+| Panneau sous la fenêtre | 71 |
+| Convecteur | 51 |
+| Panneau ailleurs | 51 |
+| Rideaux ouverts de chaque côté | 35 |
+| Fonte (presque toujours plus de 15 cm), sous un bureau | 0 |
 | Vingt-cinq pièges (allège, rideau, tissu, tête de lit, meubles bas, consoles, plinthe, coffrage, canapé, porte-serviettes, casier, carton, étagère…) | **0 faux sur 2 550** |
 
 Dans le dépôt, `vrai relevé` est le niveau de bruit le plus proche ; il ondule encore trois fois moins que le vrai.
