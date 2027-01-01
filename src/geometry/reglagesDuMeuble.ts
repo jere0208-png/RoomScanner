@@ -140,7 +140,21 @@ const couchages = (marge: number, long: number): Taille[] => [90, 140, 160, 180,
 const larges = (...l: [string, number, number?][]): Taille[] => l.map(([nom, w, d]) => ({ nom, w, ...(d ? { d } : {}) }));
 const ronds = (...l: [string, number][]): Taille[] => l.map(([nom, w]) => ({ nom, w, d: w }));
 const formats = (...l: [number, number][]): Taille[] => l.map(([w, h]) => ({ nom: `${w} × ${h}`, w: w / 100, h: h / 100 }));
+/** Une largeur et la hauteur qui va avec, nommées comme on les lit sur l'étiquette. */
+const cadres = (...l: [number, number][]): Taille[] => l.map(([w, h]) => ({ nom: w === h ? `${w} cm` : `${w} × ${h}`, w: w / 100, h: h / 100 }));
 const TAILLES: [RegExp, string, Taille[]][] = [
+  [/^(miroirrond|miroirsoleil)$/, 'Taille', cadres([40, 40], [60, 60], [70, 70], [80, 80], [100, 100])],
+  [/^horloge$/, 'Taille', cadres([25, 25], [40, 40], [60, 60], [80, 80])],
+  [/^miroir$/, 'Taille', cadres([40, 120], [50, 150], [60, 160], [80, 180])],
+  [/^miroirarche$/, 'Taille', cadres([50, 120], [60, 150], [80, 170], [90, 190])],
+  [/^miroirgalet$/, 'Taille', cadres([50, 70], [70, 95], [90, 120])],
+  [/^miroirovale$/, 'Taille', cadres([40, 65], [55, 90], [70, 115])],
+  [/^miroirverriere$/, 'Taille', cadres([60, 90], [90, 120], [120, 150], [150, 120])],
+  [/^miroirled$/, 'Taille', cadres([60, 80], [80, 60], [100, 70], [120, 70], [140, 80])],
+  [/^cadresphotos$/, 'Taille', cadres([75, 32], [100, 42], [140, 59])],
+  [/^triptyque$/, 'Taille', cadres([90, 40], [120, 50], [160, 65])],
+  [/^tableaublanc$/, 'Taille', cadres([60, 45], [90, 60], [120, 90], [180, 120])],
+  [/^meubletvsuspendu$/, 'Longueur', larges(['120 cm', 1.2], ['160 cm', 1.6], ['200 cm', 2], ['240 cm', 2.4])],
   [/^litbois$/, 'Couchage', couchages(0.08, 2.08)],
   [/^litplateforme$/, 'Couchage', couchages(0.24, 2.16)],
   [/^litcapitonne$/, 'Couchage', couchages(0.12, 2.1)],
@@ -154,8 +168,8 @@ const TAILLES: [RegExp, string, Taille[]][] = [
   [/^tapis(uni|motif|orient|jute|galet)?$/, 'Taille', larges(['170 × 120', 1.7, 1.2], ['230 × 160', 2.3, 1.6], ['290 × 200', 2.9, 2], ['340 × 240', 3.4, 2.4])],
   [/^tapisrond$/, 'Taille', ronds(['120 cm', 1.2], ['160 cm', 1.6], ['200 cm', 2], ['250 cm', 2.5])],
   [/^tapiscouloir$/, 'Longueur', larges(['150 cm', 0.7, 1.5], ['250 cm', 0.8, 2.5], ['350 cm', 0.8, 3.5])],
-  [/^(tableaumural|tableauportrait|grandetoile|affiche)$/, 'Format', formats([30, 40], [40, 50], [50, 70], [70, 100], [100, 140])],
-  [/^(rideaux|voilage|rideauxdoubles)$/, 'Largeur', larges(['140 cm', 1.4], ['180 cm', 1.8], ['240 cm', 2.4], ['300 cm', 3])],
+  [/^(tableaumural|tableauportrait|grandetoile|affiche)$/, 'Format', formats([30, 40], [40, 50], [50, 70], [60, 80], [70, 100], [80, 120], [100, 140])],
+  [/^(rideaux|voilage|rideauxdoubles)$/, 'Largeur', larges(['140 cm', 1.4], ['180 cm', 1.8], ['200 cm', 2], ['240 cm', 2.4], ['300 cm', 3])],
   [/^store/, 'Largeur', larges(['60 cm', 0.6], ['90 cm', 0.9], ['120 cm', 1.2], ['150 cm', 1.5], ['180 cm', 1.8])],
 ];
 
@@ -164,7 +178,7 @@ const estUneEtagere = (m: string) => /^etagere(flottante|equerres|tablettes|crem
 const proche = (a: number, b: number) => Math.abs(a - b) < 0.016;
 /** Un tableau couché se choisit dans les mêmes formats, tournés. Un tapis posé dans l'autre sens aussi. */
 const tourne = (o: MeubleARegler, t: Taille): Taille =>
-  t.h !== undefined && o.width > o.height ? { ...t, w: t.h, h: t.w } : t.d !== undefined && !/couloir/.test(cleDe(o.modele)) && o.depth > o.width && t.w > t.d && /^tapis/.test(cleDe(o.modele)) ? { ...t, w: t.d, d: t.w } : t;
+  t.h !== undefined && o.width > o.height && /^(tableau(mural|portrait)|grandetoile|affiche)$/.test(cleDe(o.modele)) ? { ...t, w: t.h, h: t.w } : t.d !== undefined && !/couloir/.test(cleDe(o.modele)) && o.depth > o.width && t.w > t.d && /^tapis/.test(cleDe(o.modele)) ? { ...t, w: t.d, d: t.w } : t;
 
 /** Tout ce qui se choisit sur ce meuble, du plus gros au plus fin. Vide pour ce qui n'a pas de variante. */
 export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {

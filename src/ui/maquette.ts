@@ -121,6 +121,13 @@ export function crepuscule(pal: ScenePalette): ScenePalette {
   };
 }
 
+/** Une teinte sous le doré d'une lampe. */
+export const dorer = (hex: string, garde = 0.8): string => {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const v = (x: number, k: number) => Math.round(Math.min(255, x * garde * k)).toString(16).padStart(2, '0');
+  return `#${v((n >> 16) & 255, 1.03)}${v((n >> 8) & 255, 0.97)}${v(n & 255, 0.87)}`;
+};
+
 /**
  * LA PIÈCE ÉCLAIRÉE PAR SES LAMPES — les idées d'éclairage.
  *
@@ -131,11 +138,6 @@ export function crepuscule(pal: ScenePalette): ScenePalette {
  * crépuscule. Pure, elle aussi.
  */
 export function soiree(pal: ScenePalette): ScenePalette {
-  const dorer = (hex: string, garde = 0.8): string => {
-    const n = parseInt(hex.replace('#', ''), 16);
-    const v = (x: number, k: number) => Math.round(Math.min(255, x * garde * k)).toString(16).padStart(2, '0');
-    return `#${v((n >> 16) & 255, 1.03)}${v((n >> 8) & 255, 0.97)}${v(n & 255, 0.87)}`;
-  };
   return {
     ...pal,
     floor: dorer(pal.floor),

@@ -2569,6 +2569,12 @@ export function ResultScreen() {
   const [meubleATeinter, setMeubleATeinter] = useState<string | null>(null);
   /** La feuille « Décorer » : murs, sol et meubles d'une pièce, en 3D. */
   const [decorant, setDecorant] = useState(false);
+  /** « Décorer » se rouvre après un détour : « Avant » y reste la pièce de la première ouverture. */
+  const repriseDuDecor = useRef(false);
+  const rouvrirLeDecor = () => {
+    repriseDuDecor.current = true;
+    setDecorant(true);
+  };
   /** Le meuble d'où l'on a ouvert « Décorer » : la feuille s'ouvre sur lui. */
   const [meubleADecorer, setMeubleADecorer] = useState<string | null>(null);
   const decorerLeMeuble = (o: ObjectData) => {
@@ -7362,12 +7368,13 @@ export function ResultScreen() {
                               ouvert={murOuvert}
                               relais={auMur.relais}
                               onHors={auMur.mettreHors}
+                              onCadrer={auMur.cadrer}
                               onFinir={() => {
                                 auMur.sortir();
                                 // Venu de « Décorer », on y retourne.
                                 if (!duDecor.current) return;
                                 duDecor.current = false;
-                                ouvrirApres(() => setDecorant(true), 500);
+                                ouvrirApres(rouvrirLeDecor, 500);
                               }}
                             />
                           )
@@ -10008,6 +10015,7 @@ export function ResultScreen() {
         meubleInitial={meubleADecorer}
         onClose={() => {
           setDecorant(false);
+          repriseDuDecor.current = false;
           setMeubleADecorer(null);
           setEclaireeDepuisDecorer(null);
           setLampesPosees(0);
@@ -10019,10 +10027,10 @@ export function ResultScreen() {
         pieceInitiale={eclaireeDepuisDecorer ?? pieceIsolee ?? selectedRoomId ?? decoree}
         dejaFaits={lampesPosees}
         onDecoree={setDecoree}
-        onMur={peutPoserAuMur() ? (x, y, v) => {
-          const touche = auMur.chercher(x, y, v);
-          if (!touche) return false;
-          haptic('leger');
+        reprise={repriseDuDecor.current}
+        chercherMur={auMur.chercher}
+        onMur={peutPoserAuMur() ? (touche) => {
+          repriseDuDecor.current = false;
           duDecor.current = true;
           setDecoree(touche.piece);
           const piece = toutesLesPieces.find((r) => r.id === touche.piece);
@@ -10030,10 +10038,10 @@ export function ResultScreen() {
           setDecorant(false);
           if (vue === '2d') basculerVue();
           setMurTouche(touche);
-          return true;
         } : undefined}
         onEclairer={(id) => {
           setDecorant(false);
+          repriseDuDecor.current = false;
           setDecoree(id);
           setEclaireeDepuisDecorer(id);
           setLampesPosees(0);
@@ -10044,6 +10052,7 @@ export function ResultScreen() {
         }}
         onIdees={(id) => {
           setDecorant(false);
+          repriseDuDecor.current = false;
           setDecoree(id);
           setEclaireeDepuisDecorer(id);
           setLampesPosees(0);
@@ -10068,7 +10077,7 @@ export function ResultScreen() {
         plan={planAEclairer}
         onClose={() => {
           setEclairee(null);
-          if (eclaireeDepuisDecorer) ouvrirApres(() => setDecorant(true));
+          if (eclaireeDepuisDecorer) ouvrirApres(rouvrirLeDecor);
         }}
         onPoser={(pose) => {
           useScanStore.getState().poserEclairage(pose);
@@ -10080,7 +10089,7 @@ export function ResultScreen() {
           if (eclaireeDepuisDecorer) {
             setLampesPosees(1);
             interDehors.current = dehors;
-            ouvrirApres(() => setDecorant(true));
+            ouvrirApres(rouvrirLeDecor);
             return;
           }
           // Un seul « Annuler » : en Édition, la flèche est déjà sous le doigt.
@@ -10096,7 +10105,7 @@ export function ResultScreen() {
         onClose={() => {
           const d = ideesDe;
           setIdeesDe(null);
-          if (d) ouvrirApres(() => (d.depuis === 'decorer' ? setDecorant(true) : setCatalogue(true)));
+          if (d) ouvrirApres(() => (d.depuis === 'decorer' ? rouvrirLeDecor() : setCatalogue(true)));
         }}
         onUnParUn={() => {
           const d = ideesDe;
@@ -10114,7 +10123,7 @@ export function ResultScreen() {
           // Venu de « Décorer », on y revient : la pièce meublée, et son « Annuler ».
           if (d?.depuis === 'decorer') {
             setLampesPosees(1);
-            ouvrirApres(() => setDecorant(true));
+            ouvrirApres(rouvrirLeDecor);
             return;
           }
           astuce('Meubles posés.', editMode ? undefined : { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
