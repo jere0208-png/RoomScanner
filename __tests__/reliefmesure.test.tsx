@@ -264,10 +264,13 @@ describe('ce que l’app en dit', () => {
     );
     expect(phrasesDesMesures(mesures()).join()).not.toMatch(/Retour après|Reprise|Passages réunis/);
     // Dans le diagnostic que la personne envoie ; jamais dans la panne qui part seule.
+    // Une heure finissant par 312 : elle rougissait l'épreuve une fois sur mille.
+    const heure = jest.spyOn(Date, 'now').mockReturnValue(1798808049312);
     usePannes.getState().noterScan({ secondes: 10 }, undefined, { ...mesures(), reprises });
+    heure.mockRestore();
     expect(JSON.stringify(await instantané())).toContain('"saut":312');
     const seul = JSON.stringify(await instantané(true));
-    expect(seul).not.toMatch(/reprises|retours|312/);
+    expect(seul).not.toMatch(/reprises|retours|saut|:312\b/);
     expect(seul).toContain('"ancresMax":24');
   });
 
