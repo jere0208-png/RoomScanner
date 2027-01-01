@@ -6,17 +6,19 @@ on:
 concurrency: { group: "essai-recadrer-${{ github.sha }}", cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
-  planches:
+  film:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: UPDATE_SNAPSHOTS=1 npx jest renderplan
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-inter poppler-utils
+      - run: npm ci --ignore-scripts && cd tools/essai-web && npm ci --ignore-scripts && npm i --no-save --ignore-scripts playwright@1.56.1 && npx playwright install --with-deps chromium
+      - run: mkdir -p sortie && node tools/essai-gestes/retour.js "$PWD/sortie"
       - uses: actions/upload-artifact@v4
-        with: { name: planches, path: assets/rendu-reference, retention-days: 3 }
+        if: always()
+        with: { name: film, path: sortie, retention-days: 3 }
   iphone:
     if: contains(github.event.head_commit.message, '[iphone]')
     runs-on: macos-15
@@ -55,8 +57,8 @@ jobs:
         with: { name: "iphone", path: /tmp/gestes, retention-days: 3 }
   # Les artefacts ne se téléchargent pas depuis l'atelier ; une branche, si. L'appartement d'exemple seulement.
   publier:
-    needs: [iphone, planches]
-    if: always() && contains(github.event.head_commit.message, '[iphone]')
+    needs: [iphone, film]
+    if: always()
     runs-on: ubuntu-24.04
     steps:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
