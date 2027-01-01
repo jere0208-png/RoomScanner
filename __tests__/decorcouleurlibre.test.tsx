@@ -109,6 +109,9 @@ const piece = (id: string) => useScanStore.getState().rooms.find((r) => r.id ===
 const meuble = (id: string) => useScanStore.getState().objects.find((o) => o.id === id)!;
 
 afterEach(() => jest.restoreAllMocks());
+// La dernière image d'une animation arrive après le retrait de l'écran : on la
+// laisse passer, sinon Jest finit en erreur avec toutes ses épreuves vertes.
+afterAll(() => new Promise((fini) => setTimeout(fini, 100)));
 
 // ------------------------------------------------------------------------
 describe('le modèle du meuble dans chaque carte', () => {

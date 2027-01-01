@@ -30,11 +30,19 @@ import { dark, light } from '../src/theme';
 const st = () => useScanStore.getState();
 const mots = (t: TestRenderer.ReactTestInstance) =>
   t.findAllByType(Text).map((n) => [n.props.children].flat(9).filter((x) => typeof x === 'string' || typeof x === 'number').join(''));
+// Chaque écran monté se retire : l'onde rouge du bouclier tourne en boucle, et
+// un écran laissé là empêche la suite de rendre la main.
+const montes = new Set<TestRenderer.ReactTestRenderer>();
 const monter = (el: React.ReactElement) => {
   let t!: TestRenderer.ReactTestRenderer;
   act(() => { t = TestRenderer.create(el); });
+  montes.add(t);
   return t;
 };
+afterEach(() => {
+  for (const t of montes) act(() => t.unmount());
+  montes.clear();
+});
 const contour = (t: TestRenderer.ReactTestRenderer) =>
   (StyleSheet.flatten(t.root.findByType(Presse).props.style) as { borderColor: string }).borderColor;
 
@@ -79,7 +87,6 @@ describe('la feuille du contrôle', () => {
     const compte = t.root.findAllByType(Text).find((n) => [n.props.children].flat(9).join('') === '2' && (StyleSheet.flatten(n.props.style) as { color?: string }).color !== dark.inkSoft)!;
     // `bleuTexte`, clair, y tenait 2,2 pour 4,5.
     expect((StyleSheet.flatten(compte.props.style) as { color: string }).color).toBe(dark.blue);
-    act(() => t.unmount());
     useScanStore.setState({ themePref: avant });
   });
   it('une erreur : elle seule est « à corriger », sa pièce passe devant', () => {
