@@ -1926,6 +1926,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         let deux = RoomColorSampler.shared.couleurs(for: obj)
         if !deux.isEmpty { out["couleurs"] = deux }
       }
+      // Le dessus d'un meuble bas, où se cherche la plaque (voir `MemoireDesDessus`).
+      if let places = couleurs, let plateau = RoomColorSampler.shared.plateau(for: obj, places: places) {
+        out["plateau"] = plateau
+      }
       /*
         CE QUE ROOMPLAN PRÉCISE DU MEUBLE — canapé d'angle, table ronde,
         tabouret, étagère ouverte. Le type et la valeur, en clair :
