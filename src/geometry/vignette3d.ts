@@ -133,7 +133,8 @@ export function rendreLeModele(
   let u0 = Infinity;
   let u1 = -Infinity;
   for (const g of modele.groupes) {
-    if (g.i.length === 0) continue;
+    // Un voile d'ombre se fond dans ce qu'il couvre ; ici, tout est plein : il ferait une tache noire.
+    if (g.i.length === 0 || g.mat === 'ombre') continue;
     const [cr, cg, cb] = vue.sombre ? surCaseSombre(rgb(g.couleur)) : rgb(g.couleur);
     const propre = g.mat === 'lumiere';
     const verre = g.mat === 'verre' || g.mat === 'vitrage';
