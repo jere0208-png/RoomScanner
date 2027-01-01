@@ -5758,6 +5758,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   };
   /** Les prises des appareils que le doigt tient loin de tout mur (`emporterLesPrises`). */
   const prisesEnRoute = new Map<string, Fixture>();
+  /** L'écriture vient du mur vu de face, qui a ses propres mots. */
+  let faceAuMur = false;
   const set = ((partiel: Parameters<typeof setVrai>[0], ecraser?: boolean) => {
     const essai = essaiABlanc;
     /*
@@ -5774,7 +5776,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const objects = emporterCeQuiEstPose(st.objects, partiel.objects, sol, tientParTerre(la), (o) => plafondSur(la, o));
         if (objects !== partiel.objects) {
           // Un meuble rétréci, ou remplacé par un cadre, posait la lampe par terre sans un mot.
-          if (!essai) direLaChute(tombes(partiel.objects, objects, sol));
+          // Ce que le doigt descend lui-même ne tombe pas ; face au mur, l'écran le dit.
+          const laisses = new Set(partiel.objects);
+          if (!essai && !faceAuMur) direLaChute(tombes(st.objects.filter((o) => laisses.has(o)), objects, sol, st.objects));
           partiel = { ...partiel, objects };
         }
       }
@@ -14983,10 +14987,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (touches.some(estVerrouille) || (neufs.size === 0 && touches.length === 0)) return;
       pushHistory('mettreAuMur');
       const connus = new Set(objects.map((o) => o.id));
-      set({
-        objects: [...objects.filter((o) => !partent.has(o.id) || neufs.has(o.id)).map((o) => neufs.get(o.id) ?? o), ...objets.filter((o) => !connus.has(o.id))],
-        dirty: true,
-      });
+      faceAuMur = true;
+      try {
+        set({
+          objects: [...objects.filter((o) => !partent.has(o.id) || neufs.has(o.id)).map((o) => neufs.get(o.id) ?? o), ...objets.filter((o) => !connus.has(o.id))],
+          dirty: true,
+        });
+      } finally {
+        faceAuMur = false;
+      }
     },
 
     setMeridienne: (id, cote) => {

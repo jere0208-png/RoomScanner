@@ -40,15 +40,19 @@ import {
   tirerUnBout,
   toucherLeMur,
   type Aimant,
+  type Charge,
   type CleDeDistance,
   type FaceDePose,
   type Place,
   type Pose,
 } from '../../geometry/poserAuMur';
+import { porteurDe, posesSur, sePose, tombes } from '../../geometry/posesSurMeubles';
+import { doublerDevantLeMur, estDevantCeMur, jourDerriere, poserDevantLeMur, vaSurUnAppui, type Lieu } from '../../geometry/poserDevantLeMur';
 import { avecPrecision, decorFixe } from '../../geometry/precisions';
-import { appliquerLeReglage, bornesDeLargeur, laTeinteCouvre, reglagesDuMeuble } from '../../geometry/reglagesDuMeuble';
+import { appliquerLeReglage, bornesDeLargeur, estUneEtagere, laTeinteCouvre, reglagesDuMeuble } from '../../geometry/reglagesDuMeuble';
 import { ARTICLE, DEPART, MILIEU, composer, compositionsAEssayer, disposer, ensembleDe, memeComposition, phraseDeLaPlace, reglagesDeLEnsemble, reglerLEnsemble, regrouper, separer, suivreLEnsemble, type Composition } from '../../geometry/ensembleDeCadres';
 import type { CadreDuMur } from '../../geometry/vueDuMur';
+import { phraseDeLaChute, phraseDeLaPose, phraseDuRetrait } from '../../store/libelleDuGeste';
 import { useScanStore } from '../../store/scanStore';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../../theme';
 import { annoncer } from '../../ui/annoncer';
@@ -113,11 +117,16 @@ interface EnMain {
   pose: Pose;
   /** La largeur du dernier modèle bâti. */
   bati: number;
+  /** Ce qu'il porte, et qui passe avec lui. */
+  charge?: Charge;
+  /** Il se pose : sur quoi il est, et les meubles où il n'entre pas. */
+  appui?: { sur: string | null; pleins: Set<string> };
 }
 interface Vif {
   id: string;
   main: Main;
   pose: Pose;
+  jour: number;
   x?: Aimant;
   y?: Aimant;
   doigt: { x: number; y: number };
@@ -175,26 +184,31 @@ export function PoserAuMur({
   }, [murs, piece]);
   const face = useMemo(() => faceDePose(mursDeLaPiece, ouvert.mur, ouvert.vers)!, [mursDeLaPiece, ouvert.mur, ouvert.vers]);
   const dansLaPiece = useMemo(() => tous.filter((o) => o.roomId === ouvert.piece), [tous, ouvert.piece]);
-  /** Ce qui tient à CE mur : ce que le doigt peut prendre. */
-  const duMur = useMemo(
-    () =>
-      dansLaPiece.filter((o) => {
-        if (!seFixeAuMur(o.modele) && o.transform[13] - o.height / 2 - solY < 0.25) return false;
-        const m = murDeLObjet(mursDeLaPiece, o);
-        return !!m && face.murs.includes(m.mur);
-      }),
-    [dansLaPiece, mursDeLaPiece, face, solY],
-  );
   const reperes = useMemo(
     () => reperesDuMur(face, mursDeLaPiece, baies.filter((b) => niveauDe(b) === niveauDe(piece ?? {})), dansLaPiece, nomDuMeuble, solY),
     [face, mursDeLaPiece, baies, dansLaPiece, piece, solY],
   );
+  const surPlace = useMemo((): Lieu => ({ face, objets: dansLaPiece, reperes, sol: solY }), [face, dansLaPiece, reperes, solY]);
+  /** Ce qui tient à CE mur : ce que le doigt peut prendre. */
+  const duMur = useMemo(
+    () =>
+      dansLaPiece.filter((o) => {
+        // Sur un meuble de ce mur, ou par terre à son pied : posé là, il se reprend.
+        if (estDevantCeMur(o, surPlace)) return true;
+        if (!seFixeAuMur(o.modele) && o.transform[13] - o.height / 2 - solY < 0.25) return false;
+        const m = murDeLObjet(mursDeLaPiece, o);
+        return !!m && face.murs.includes(m.mur);
+      }),
+    [dansLaPiece, mursDeLaPiece, face, solY, surPlace],
+  );
   /** Ce que le doigt prend : un objet, ou les cadres d'un même ensemble, d'un bloc. */
   const prises = useMemo(() => regrouper(duMur, face, solY), [duMur, face, solY]);
   const cadresDe = (id: string) => prises.find((p) => p.o.id === id)?.cadres;
-  /** Ce qui compte autour d'un objet : ni la fenêtre pour un rideau, ni ses propres cadres pour un ensemble. */
+  /** Ce qu'il porte. */
+  const portesPar = (id: string) => { const o = dansLaPiece.find((x) => x.id === id); return o ? posesSur(o, dansLaPiece, solY) : []; };
+  /** Ce qui compte autour d'un objet : ni la fenêtre pour un rideau, ni ses propres cadres pour un ensemble, ni la lampe qu'il porte. */
   const reperesDe = (modele: string | undefined, id?: string) => {
-    const siens = new Set((id ? cadresDe(id) : undefined)?.map((x) => x.id));
+    const siens = new Set((id ? cadresDe(id) ?? portesPar(id) : undefined)?.map((x) => x.id));
     const autres = siens.size > 0 ? reperes.filter((x) => !siens.has(x.id)) : reperes;
     return vaDevantLaFenetre(modele) ? autres.map((x) => (x.genre === 'fenetre' ? { ...x, z1: 0 } : x)) : autres;
   };
@@ -235,8 +249,16 @@ export function PoserAuMur({
   }, []);
 
   const ecrireTous = (l: ObjectData[], retires: string[] = []) => {
+    const avant = useScanStore.getState().objects;
     useScanStore.getState().mettreTousAuMur(l, retires);
     setFaits((n) => n + 1);
+    // Ce qu'un objet portait et n'a plus où tenir : il est par terre, on le dit.
+    const chute = tombes(avant, useScanStore.getState().objects, () => solY).filter((o) => !l.some((x) => x.id === o.id));
+    if (chute.length > 0) dire(phraseDeLaChute(chute));
+  };
+  const chargeDe = (o: ObjectData): Charge | undefined => {
+    const boites = portesPar(o.id).map((x) => poseSurLeMur(face, x, solY));
+    return boites.length > 0 ? { de: poseSurLeMur(face, o, solY), boites } : undefined;
   };
   /** L'objet à sa nouvelle place ; un ensemble, chacun de ses cadres. */
   const ecrire = (o: ObjectData) => {
@@ -251,13 +273,16 @@ export function PoserAuMur({
   const aLEcran = (p: Place, out = 0) => projeterParLaCamera(orbite, pointDuMur(face, p.x, p.y, out), layout);
   const auMur = (x: number, y: number) =>
     toucherLeMur(rayonDuDoigt(camera.current.orbite, { sx: x, sy: y }, camera.current.layout), face);
+  /** De combien un objet qui se pose est en avant du mur ; ce qui est accroché y touche. */
+  const jourDe = (o: ObjectData) => (sePose(o.modele) ? jourDerriere(face, o) : 0);
   /** Points par mètre, sur le mur, ici. */
   const echelle = Math.abs(aLEcran({ x: 1, y: 1 }).sx - aLEcran({ x: 0, y: 1 }).sx) || 100;
-  const contour = (p: Pose): Cadre => {
+  /** Son cadre à l'écran ; `jour` : de combien son dos s'écarte du mur. */
+  const contour = (p: Pose, jour = 0): Cadre => {
     let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const x of [p.x - p.w / 2, p.x + p.w / 2]) {
       for (const y of [p.y, p.y + p.h]) {
-        for (const d of [0, p.d]) {
+        for (const d of [jour, jour + p.d]) {
           const q = aLEcran({ x, y }, d);
           [x0, x1, y0, y1] = [Math.min(x0, q.sx), Math.max(x1, q.sx), Math.min(y0, q.sy), Math.max(y1, q.sy)];
         }
@@ -276,13 +301,23 @@ export function PoserAuMur({
     const rep = reperesDe(m.o.modele, m.o.id);
     const seuil = porteeDeLAimant(echelle);
     let r;
-    if (m.main === 'glisse') {
+    if (m.appui && m.main === 'glisse') {
+      const voulu = { x: q.x + m.ecart.x, y: q.y + m.ecart.y };
+      const la = poserDevantLeMur(surPlace, m.o, voulu, { seuil, pleins: m.appui.pleins, dernier: m.appui.sur });
+      if (!la) return;
+      if ((la.sur?.id ?? null) !== m.appui.sur) haptic('accroche');
+      m.appui.sur = la.sur?.id ?? null;
+      r = { pose: la.pose, x: la.x, y: undefined, butee: false };
+      m.vu = la.objet;
+      bougerLeTenu(m.vu);
+    } else if (m.main === 'glisse') {
       r = glisserAuMur(face, m.debut, { x: q.x + m.ecart.x, y: q.y + m.ecart.y }, rep, {
         seuil,
         depuis: m.depuis,
         tenu: m.tenu,
         habituelle: catalogItem(m.o.modele ?? '')?.base,
         sauf: m.o.id,
+        charge: m.charge,
       });
       if (!r) return;
       m.vu = objetPose(m.o, face, r.pose, solY);
@@ -290,7 +325,14 @@ export function PoserAuMur({
     } else {
       const b = bornesDeLargeur(m.o.modele)!;
       r = tirerUnBout(face, m.debut, m.main, q.x + m.ecart.x, rep, { seuil, ...b, sauf: m.o.id, tenu: m.tenu.x });
-      m.vu = objetPose(etirer(m.o, m.debut, r.pose), face, r.pose, solY);
+      const etire = objetPose(etirer(m.o, m.debut, r.pose), face, r.pose, solY);
+      if (m.appui) {
+        // Plus large que son meuble, il ne tiendrait plus dessus : il s'arrête là.
+        const la = tenirSonAppui(etire, m.o);
+        if (!la) return haptic('butee', true);
+        r.pose = poseSurLeMur(face, la, solY);
+        m.vu = la;
+      } else m.vu = etire;
       // Le modèle se refait au centimètre : entre deux, rien ne se verrait.
       if (Math.abs(r.pose.w - m.bati) >= 0.01) {
         m.bati = r.pose.w;
@@ -304,7 +346,13 @@ export function PoserAuMur({
     m.tenu = { x: r.x?.raison, y: r.y?.raison };
     m.depuis = { x: r.pose.x, y: r.pose.y };
     m.pose = r.pose;
-    setVif({ id: m.o.id, main: m.main, pose: r.pose, x: r.x, y: r.y, doigt: { x, y } });
+    setVif({ id: m.o.id, main: m.main, pose: r.pose, jour: jourDe(m.vu), x: r.x, y: r.y, doigt: { x, y } });
+  };
+  /** Retaillé, un objet qui se pose reste sur ce qui le porte. `null` : il n'y tient plus. */
+  const tenirSonAppui = (neuf: ObjectData, avant: ObjectData): ObjectData | null => {
+    const [p, q] = [poseSurLeMur(face, neuf, solY), poseSurLeMur(face, avant, solY)];
+    const la = poserDevantLeMur(surPlace, { ...neuf, transform: [...neuf.transform.slice(0, 12), avant.transform[12], neuf.transform[13], avant.transform[14], 1] }, { x: p.x, y: q.y });
+    return la && Math.abs(la.pose.y - q.y) < 0.005 && Math.abs(la.pose.x - p.x) < 0.05 ? la.objet : null;
   };
   const bougerLeTenu = (o: ObjectData) => {
     const siens = cadresDe(o.id);
@@ -394,7 +442,7 @@ export function PoserAuMur({
       if (!q) return;
       const ecart =
         main === 'glisse' ? { x: debut.x - q.x, y: debut.y - q.y } : { x: debut.x + (main === 'droite' ? 1 : -1) * (debut.w / 2) - q.x, y: 0 };
-      enMain.current = { o, main, debut, ecart, depuis: { x: debut.x, y: debut.y }, tenu: {}, arrete: false, vu: o, pose: debut, bati: debut.w };
+      enMain.current = { o, main, debut, ecart, depuis: { x: debut.x, y: debut.y }, tenu: {}, arrete: false, vu: o, pose: debut, bati: debut.w, charge: chargeDe(o), ...(vaSurUnAppui(o, dansLaPiece, solY) ? { appui: { sur: porteurDe(o, dansLaPiece, solY)?.id ?? null, pleins: new Set<string>() } } : {}) };
     },
     tirer: (x, y) => {
       if (!enMain.current) return;
@@ -434,13 +482,21 @@ export function PoserAuMur({
     };
     if (item.key === ARTICLE) return composerIci(DEPART, { x: voulu.x, y: p0 ? p0.y + p0.h / 2 : MILIEU }, rep, partent, []);
     const b = bornesDeLargeur(item.key);
-    const r = premierePlace(face, { w: item.w, h: item.h, d: item.d }, voulu, rep, b ?? undefined);
+    // L'étagère qui portait une lampe se change contre une étagère au dessus libre : garnie, elle la mettrait par terre.
+    const porte = avant ? chargeDe(avant) : undefined;
+    const libre = porte && estUneEtagere(item.key.toLowerCase()) ? appliquerLeReglage({ modele: item.key, width: item.w, depth: item.d, height: item.h, attributes: [] }, 'Garniture', 'vide') : null;
+    const c = { w: item.w, h: libre?.height ?? item.h, d: libre?.depth ?? item.d };
+    // Ce qu'elle portait se retrouve sur son nouveau dessus.
+    const charge = porte && { de: porte.de, boites: porte.boites.map((x) => ({ ...x, y: x.y + c.h - porte.de.h })) };
+    const aPlace = premierePlace(face, c, voulu, rep, b ?? undefined, charge);
+    // Pas la place pour les deux : l'article choisi passe d'abord.
+    const r = aPlace.pose && !aPlace.raccourcie ? aPlace : premierePlace(face, c, voulu, rep, b ?? undefined);
     if (!r.pose) {
       haptic('alerte');
       dire(r.libre > 0.05 ? `Place libre : ${ecartEnClair(r.libre)}. ${item.label} : ${ecartEnClair(item.w)}.` : 'Plus de place sur ce mur.');
       return;
     }
-    const neuf = objetNeuf(item, ouvert.piece, face, r.pose, solY);
+    const neuf = { ...objetNeuf(item, ouvert.piece, face, r.pose, solY), ...(libre ? { attributes: libre.attributes } : {}) };
     // Un seul pour un seul : il garde son identité et son nom.
     const memeId = avant && partent[0] === avant.id;
     ecrireTous([memeId ? { ...neuf, id: avant.id, ...(avant.nom ? { nom: avant.nom } : {}) } : neuf], partent);
@@ -468,7 +524,9 @@ export function PoserAuMur({
         return dire(phraseDeLaPlace(voulue, essayee, true));
       }
       const ensemble = ensembleDe(avant[0] ?? { attributes: [] }) ?? numeroNeuf('en');
-      const poses = composer(essayee, r.pose, face, solY, ouvert.piece, { avant, ensemble, numero: () => numeroNeuf('mb') });
+      // L'étagère remplacée prête son identité : partie sans elle, sa lampe disparaissait.
+      const quiPortaient = retires.filter((id) => portesPar(id).length > 0);
+      const poses = composer(essayee, r.pose, face, solY, ouvert.piece, { avant, ensemble, numero: () => quiPortaient.pop() ?? numeroNeuf('mb') });
       const gardes = new Set(poses.map((x) => x.id));
       ecrireTous(poses, [...retires, ...avant.map((x) => x.id)].filter((id) => !gardes.has(id)));
       haptic('succes');
@@ -505,9 +563,15 @@ export function PoserAuMur({
     const neuf = { ...objet, ...(r.sansTeinte ? { teinte: undefined } : {}), ...(r.modele ? { modele: r.modele } : {}), attributes: r.attributes, ...(objet.accord && laTeinteCouvre(objet.modele, cle) ? { accord: null } : {}) } as ObjectData;
     if (Math.abs(r.width - p0.w) + Math.abs(r.height - p0.h) + Math.abs(r.depth - p0.d) < 1e-4) return ecrire(neuf);
     if (verrou) return dire('Cet objet est verrouillé.');
+    if (vaSurUnAppui(objet, dansLaPiece, solY)) {
+      const la = tenirSonAppui({ ...neuf, width: r.width, height: r.height, depth: r.depth }, objet);
+      if (la) return ecrire(la);
+      haptic('alerte');
+      return dire('Pas la place ici : essayez plus petit.');
+    }
     const voulu = { x: p0.x, y: Math.max(0, p0.y + r.dessous) };
     const c0 = { w: r.width, h: r.height, d: r.depth };
-    const q = premierePlace(face, c0, voulu, reperesDe(objet.modele).filter((x) => x.id !== objet.id));
+    const q = premierePlace(face, c0, voulu, reperesDe(objet.modele, objet.id).filter((x) => x.id !== objet.id));
     if (!q.pose) {
       haptic('alerte');
       return dire(q.libre > 0.05 ? `Place libre : ${ecartEnClair(q.libre)}. Il en faut ${ecartEnClair(r.width)}.` : 'Trop haut pour la place libre.');
@@ -517,7 +581,19 @@ export function PoserAuMur({
   };
   const doubler = () => {
     if (!objet) return;
-    const p = placeDuDouble(face, poseSurLeMur(face, objet, solY), reperesDe(objet.modele, objet.id), objet.id);
+    if (vaSurUnAppui(objet, dansLaPiece, solY)) {
+      const la = doublerDevantLeMur(surPlace, objet, { ...objet, id: numeroNeuf('mb') });
+      if (!la) {
+        haptic('alerte');
+        return dire('Plus de place sur ce mur.');
+      }
+      ecrire(la.objet);
+      haptic('succes');
+      setChoisi(la.objet.id);
+      return annoncer(phraseDeLaPose({ key: objet.modele!, label: nomDuMeuble(objet) }, '', { sur: la.sur, tous: dansLaPiece, sol: solY }));
+    }
+    // Ce qu'il porte n'aligne rien, mais la copie n'y entre pas.
+    const p = placeDuDouble(face, poseSurLeMur(face, objet, solY), cadres ? reperesDe(objet.modele, objet.id) : reperes, objet.id);
     if (!p) {
       haptic('alerte');
       dire('Plus de place sur ce mur.');
@@ -543,6 +619,8 @@ export function PoserAuMur({
     }
     if (cadres) ecrireTous([], cadres.map((x) => x.id));
     else {
+      // Ce qu'il portait part avec lui : on le dit, comme sur le plan.
+      if (portesPar(objet.id).length > 0) dire(phraseDuRetrait([objet], { tous: dansLaPiece, sol: solY, rooms: pieces }));
       useScanStore.getState().removeObject(objet.id);
       setFaits((n) => n + 1);
     }
@@ -562,14 +640,19 @@ export function PoserAuMur({
     if (!o || !cote || !objet) return null;
     const p = poseSurLeMur(face, o, solY);
     const b = bornesDeLargeur(o.modele);
-    const r = ecrireUneDistance(face, p, cote, v, reperesDe(o.modele, o.id), { ...b, sauf: o.id });
+    const r = ecrireUneDistance(face, p, cote, v, reperesDe(o.modele, o.id), { ...b, sauf: o.id, charge: o === objet ? chargeDe(objet) : undefined });
     if ('auPlus' in r) return `${ecartEnClair(r.auPlus)} au plus`;
     if ('auMoins' in r) return `${ecartEnClair(r.auMoins)} au moins`;
-    const neuf = objetPose(etirer(objet, poseSurLeMur(face, objet, solY), r.pose), face, r.pose, solY);
+    let neuf = objetPose(etirer(objet, poseSurLeMur(face, objet, solY), r.pose), face, r.pose, solY);
+    if (vaSurUnAppui(objet, dansLaPiece, solY)) {
+      const la = cote === 'longueur' ? tenirSonAppui(neuf, objet) : poserDevantLeMur(surPlace, objet, r.pose)?.objet;
+      if (!la || Math.abs(poseSurLeMur(face, la, solY).x - r.pose.x) > 0.005) return 'Pas la place ici';
+      neuf = la;
+    }
     essai.current = neuf;
     if (cote === 'longueur') tenus.tenir(neuf);
     else bougerLeTenu(neuf);
-    setVif({ id: o.id, main: 'glisse', pose: r.pose, doigt: { x: -999, y: -999 } });
+    setVif({ id: o.id, main: 'glisse', pose: poseSurLeMur(face, neuf, solY), jour: jourDe(neuf), doigt: { x: -999, y: -999 } });
     return null;
   };
   const finirLaCote = () => {
@@ -608,7 +691,7 @@ export function PoserAuMur({
   const basBarre = Math.max(marges.bottom, 12);
   const tirant = !!vif && !cote;
   const pose = objet ? (vif?.id === objet.id ? vif.pose : poseSurLeMur(face, objet, solY)) : null;
-  const rect = pose && contour(pose);
+  const rect = pose && contour(pose, vif?.id === objet!.id ? vif.jour : jourDe(objet!));
   /** Une porte ajoutée depuis, sur le plan : l'objet reste, et l'on dit ce qu'il couvre. */
   const devant = pose && objet && !vif ? baieSous(pose, reperesDe(objet.modele, objet.id)) : null;
   const aDire = mot ?? (devant ? `Devant ${devant.genre === 'fenetre' ? 'la fenêtre' : 'la porte'} : glissez-le à côté.` : null);
@@ -671,7 +754,9 @@ export function PoserAuMur({
           face,
           pose,
           reperes: reperesDe(objet.modele, objet.id),
-          distances: distancesDuMur(face, pose, reperesDe(objet.modele, objet.id), { sauf: objet.id, longueur: reglable && vif?.main !== 'glisse' }),
+          distances: distancesDuMur(face, pose, reperesDe(objet.modele, objet.id), { sauf: objet.id, longueur: reglable && vif?.main !== 'glisse' })
+            // La hauteur d'une lampe est celle de son meuble : elle ne s'écrit pas.
+            .filter((k) => k.cle !== 'sol' || !vaSurUnAppui(objet, dansLaPiece, solY)),
           sauf: objet.id,
           versLEcran: (p) => aLEcran(p),
           objet: rect,
@@ -699,7 +784,7 @@ export function PoserAuMur({
     );
   };
   const zoneDe = (o: ObjectData): Cadre => {
-    const r = o.id === objet?.id && rect ? rect : contour(poseSurLeMur(face, o, solY));
+    const r = o.id === objet?.id && rect ? rect : contour(poseSurLeMur(face, o, solY), jourDe(o));
     const w = Math.max(44, r.w);
     // Petit, il se prend jusqu'à un doigt plus bas : la main ne le cache pas.
     const h = r.h < 44 ? r.h + 44 : r.h;

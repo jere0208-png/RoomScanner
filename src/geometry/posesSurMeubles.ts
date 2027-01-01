@@ -385,6 +385,12 @@ function rangDe(quoi: Posable, m: ObjectData): number {
   return -1;
 }
 
+/** Ce meuble attend-il cet objet : une lampe, un chevet ? */
+export const lAttend = (m: ObjectData, o: ObjectData): boolean => {
+  const quoi = POSABLES[o.modele ?? ''];
+  return !!quoi && peutPorter(m) && rangDe(quoi, m) >= 0;
+};
+
 /** Cette pièce a-t-elle un meuble qui attend cet article ? Le rang du meilleur, `Infinity` s'il n'y en a pas. */
 export function attenduIci(modele: string, duLieu: readonly ObjectData[]): number {
   const quoi = POSABLES[modele];
@@ -393,7 +399,7 @@ export function attenduIci(modele: string, duLieu: readonly ObjectData[]): numbe
 }
 
 /** Où il se met de lui-même sur ce meuble : au milieu, ou contre le fond pour ce qui a un dos. */
-const saPlaceSur = (m: ObjectData, o: ObjectData): Pt =>
+export const saPlaceSur = (m: ObjectData, o: ObjectData): Pt =>
   repere(m).auPlan({ x: 0, z: POSABLES[o.modele ?? '']?.dos ? m.depth / 2 - o.depth / 2 - 0.03 : 0 });
 
 /**
@@ -502,11 +508,11 @@ export function emporterCeQuiEstPose(
   return apres.flatMap((o) => (posees.has(o.id) ? posees.get(o.id) ?? [] : o));
 }
 
-/** Ce qu'un geste a mis par terre : son meuble l'emmenait, et il n'y avait plus sa place. */
-export const tombes = (avant: readonly ObjectData[], apres: readonly ObjectData[], solDe: (o: ObjectData) => number): ObjectData[] => {
+/** Ce qu'un geste a mis par terre : son meuble l'emmenait, et il n'y avait plus sa place. `tous` : les meubles d'avant. */
+export const tombes = (avant: readonly ObjectData[], apres: readonly ObjectData[], solDe: (o: ObjectData) => number, tous = avant): ObjectData[] => {
   const la = new Map(avant.map((o) => [o.id, o]));
   return apres.filter((o) => {
     const a = la.get(o.id);
-    return !!a && a !== o && estPosable(o) && Math.abs(dessousDe(o) - solDe(o)) < 1e-4 && !!porteurDe(a, avant, solDe(a));
+    return !!a && a !== o && estPosable(o) && Math.abs(dessousDe(o) - solDe(o)) < 1e-4 && !!porteurDe(a, tous, solDe(a));
   });
 };
