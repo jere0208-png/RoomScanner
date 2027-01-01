@@ -956,14 +956,6 @@ export function Exploration({
     };
   }, [visitePrevue, voileEntree]);
   const vueNativeMontee = visitePrevue && carteLibre;
-  /*
-    LES COMMANDES ARRIVENT AVEC L'IMAGE — « Pouce gauche : marcher » devant un voile
-    n'a rien dit à trois lecteurs sur trois (01/01/2027). En attendant : le logement
-    qui se prépare, et la sortie. Un pouce posé trop tôt n'efface donc pas la consigne.
-  */
-  const arrivee = !visitePrevue || premiereImage;
-  // Sans vue native, pas de voile : elles sont là d'emblée.
-  const avecLImage = visitePrevue && { opacity: voileEntree.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) };
   const tropLong = usePlusLongQuePrevu(visitePrevue && !premiereImage);
   useEffect(() => {
     if (tropLong) annoncer(PLUS_LONG_QUE_PREVU);
@@ -1373,7 +1365,6 @@ export function Exploration({
         )}
 
         {/* Les deux pouces, une seule vue : voir « UN SEUL GESTE ». */}
-        {arrivee && (
         <View
           style={StyleSheet.absoluteFill}
           accessible
@@ -1397,15 +1388,14 @@ export function Exploration({
           onTouchEnd={lacher}
           onTouchCancel={lacher}
         />
-        )}
 
         {/*
           AVANT LE PREMIER PAS : DEUX REPÈRES, NETS — qui disent qu'on peut
           marcher et tourner. Ils s'effacent avec la consigne, au premier
           mouvement : ensuite, la vue est toute à la visite.
         */}
-        {arrivee && !aBouge && (
-          <Animated.View style={[StyleSheet.absoluteFill, avecLImage]} pointerEvents="none">
+        {!aBouge && (
+          <>
             <View
               style={[styles.repere, styles.repereGauche, { bottom: marges.bottom + 34 }]}
               pointerEvents="none">
@@ -1424,7 +1414,7 @@ export function Exploration({
                 </Svg>
               </View>
             </View>
-          </Animated.View>
+          </>
         )}
 
         <View style={[styles.haut, { top: marges.top + 8 }]} pointerEvents="box-none">
@@ -1434,8 +1424,7 @@ export function Exploration({
             (Infinity), et tout son dessin tombait en NaN. Une vue vide tient
             sa place : le retour reste à droite.
           */}
-          {walls.length > 0 && arrivee ? (
-            <Animated.View style={avecLImage}>
+          {walls.length > 0 ? (
             <MiniCarte
               murs={walls}
               ouvertures={openings}
@@ -1444,7 +1433,6 @@ export function Exploration({
               styles={styles}
               teinte={teinte}
             />
-            </Animated.View>
           ) : (
             <View />
           )}
@@ -1484,11 +1472,11 @@ export function Exploration({
           le retour, contre le bord droit : le regard passe au milieu.
           Celle de la pièce où l'on est se teinte, et suit le visiteur.
         */}
-        {arrivee && piecesNommees.length > 1 && (
+        {piecesNommees.length > 1 && (
           <Animated.ScrollView
             ref={colonne}
             testID="pieces-de-la-visite"
-            style={[styles.pieces, { top: marges.top + 58, maxHeight: hauteurColonne }, avecLImage]}
+            style={[styles.pieces, { top: marges.top + 58, maxHeight: hauteurColonne }]}
             contentContainerStyle={styles.piecesFond}
             scrollEventThrottle={16}
             onScroll={suivreLaColonne}>
@@ -1522,10 +1510,10 @@ export function Exploration({
           Le geste est celui de tous les jeux mobiles ; une phrase suffit à le
           rappeler, et elle s'efface dès le premier pas.
         */}
-        {arrivee && !aBouge && (
-          <Animated.View testID="consigne-de-la-visite" style={[styles.consigne, { bottom: marges.bottom + 118 }, avecLImage]} pointerEvents="none">
+        {!aBouge && (
+          <View style={[styles.consigne, { bottom: marges.bottom + 118 }]} pointerEvents="none">
             <Text style={styles.consigneTexte}>Pouce gauche : marcher · droit : regarder</Text>
-          </Animated.View>
+          </View>
         )}
 
         {/*
@@ -1533,7 +1521,7 @@ export function Exploration({
           pouces, là où aucun ne se pose. Il quitte l'écran le temps de la
           photo (il n'est pas dans l'image, qui ne porte que la 3D).
         */}
-        {arrivee && !capturant && (
+        {!capturant && (
           <Presse
             accessibilityRole="button"
             accessibilityLabel="Prendre une photo de la visite"

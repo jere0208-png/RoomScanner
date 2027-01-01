@@ -130,8 +130,7 @@ import {
   type CadreDeLaMaquette,
 } from '../ui/vueMaquette';
 import { PASSAGE } from '../ui/passageMaquette';
-import { useAttenteDite, usePlusLongQuePrevu } from '../ui/premiereImage';
-import { LA_3D_TARDE, MotDeLAttente, PREPARATION_DE_LA_3D, PiecesQuiRespirent } from '../components/AttenteDeLa3D';
+import { usePlusLongQuePrevu } from '../ui/premiereImage';
 import { dureeDuMouvement, reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
 import {
   fitsInRoom,
@@ -1025,12 +1024,17 @@ export function ResultScreen() {
     passageRef.current = p;
     setPassage(p);
   };
-  // Le plan est encore là, mais « 3D » est allumé : on dit qu'elle se prépare (`AttenteDeLa3D`).
-  const attenteDite = useAttenteDite(passage === 'attente', vue === '3d');
+  // Le plan est encore là, mais « 3D » est allumé : si rien ne vient, on le dit.
   const maquetteTarde = usePlusLongQuePrevu(passage === 'attente');
-  // La teinte s'efface avec le plan, au lieu de sauter quand la 3D part.
-  const teintee = useRef(false);
-  teintee.current = attenteDite || (teintee.current && passage === 'monte');
+  useEffect(() => {
+    if (!maquetteTarde) return;
+    const revenir = () => {
+      if (passageRef.current === 'attente') basculerVue(false);
+    };
+    astuce('La 3D est plus longue que prévu.', { icone: 'model', action: { label: 'Revenir au plan', faire: revenir } });
+    // L'annulation ne lit que des références : celle du rendu où l'astuce naît suffit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maquetteTarde]);
   const voilePlan = useRef(new Animated.Value(1)).current;
   /** Les cotes et les noms posés sur la maquette. */
   const voileNoms = useRef(new Animated.Value(0)).current;
@@ -3371,20 +3375,6 @@ export function ResultScreen() {
     doigt déplaçait un meuble.
   */
   const parts = useMemo(() => roomParts(walls, rooms), [walls, rooms]);
-  const solsDesPieces = useMemo(() => parts.map((p) => p.surface?.pts ?? []).filter((pts) => pts.length >= 3), [parts]);
-  // Dit une fois qu'elle se prépare, une fois qu'elle est là ; la visite, par-dessus, parle pour elle-même.
-  const annoncee = useRef(false);
-  useEffect(() => {
-    if (passage === 'attente') {
-      if (!attenteDite || explorant) return;
-      if (!annoncee.current) annoncer(PREPARATION_DE_LA_3D);
-      annoncee.current = true;
-      if (maquetteTarde) annoncer(LA_3D_TARDE);
-      return;
-    }
-    if (annoncee.current && passage === 'monte' && !explorant) annoncer('La 3D est là.');
-    annoncee.current = false;
-  }, [passage, attenteDite, maquetteTarde, explorant]);
   /** Ce que les idées d'éclairage lisent : l'étage affiché. */
   const planAEclairer = useMemo(
     () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame, electricite: modeElec }),
@@ -7057,9 +7047,6 @@ export function ResultScreen() {
             {...(enFin ? REGARDER : null)}
           />
           </PlanTenu>
-          {teintee.current && cadragePlan.current && (
-            <PiecesQuiRespirent cadrage={cadragePlan.current} pieces={solsDesPieces} reduit={immobile} />
-          )}
           </Animated.View>
         )}
         {maquetteMontee && (
@@ -7128,18 +7115,6 @@ export function ResultScreen() {
         )}
         </Animated.View>
         </Animated.View>
-
-        {attenteDite && cadragePlan.current && (
-          <MotDeLAttente
-            cadrage={cadragePlan.current}
-            pieces={solsDesPieces}
-            bas={margesDuPlan.bas}
-            tarde={maquetteTarde}
-            onRester={() => {
-              if (passageRef.current === 'attente') basculerVue(false);
-            }}
-          />
-        )}
 
         {/*
           UN TRACÉ PROPOSÉ N'EST PAS UN CÂBLE — revue « Paul » : il cherchait
@@ -9657,12 +9632,10 @@ export function ResultScreen() {
       <Exploration
         visible={explorant}
         pieceInitiale={pieceIsolee ?? decoree}
-        versLaMaquette={vue === '3d' && passage !== 'attente'}
+        versLaMaquette={vue === '3d'}
         onClose={() => {
           setExplorant(false);
           setDecoree(null);
-          // La 3D n'est pas encore là : on ressort sur le plan, pas dans son attente.
-          if (passageRef.current === 'attente') basculerVue(false);
         }}
       />
 
