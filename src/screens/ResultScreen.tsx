@@ -45,8 +45,13 @@ import { surfacesHabitables } from '../geometry/habitable';
 import { accrocher, texteDeMesure } from '../geometry/regle';
 import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
-import { DecorSheet } from '../components/DecorSheet';
+import { DecorSheet, TOUCHEZ_UN_MUR } from '../components/DecorSheet';
+import { vaDevantLaFenetre } from '../components/mur/articles';
+import { accrochesSurUneBaie } from '../geometry/poserAuMur';
+import { PoserAuMur } from '../components/mur/PoserAuMur';
+import { peutPoserAuMur, useMurEn3D, type MurTouche } from '../components/mur/useMurEn3D';
 import { EclairageSheet } from '../components/EclairageSheet';
+import { IdeesMeublesSheet } from '../components/IdeesMeublesSheet';
 import { LuminaireDuPlan } from '../components/LuminaireSheet';
 import { interrupteurAPoser, seRemplace } from '../geometry/pieceAEclairer';
 import { LaserSheet } from './result/LaserSheet';
@@ -135,7 +140,8 @@ import {
 } from '../ui/vueMaquette';
 import { PASSAGE } from '../ui/passageMaquette';
 import { suivreOuverture } from '../ui/ouvertures3d';
-import { usePlusLongQuePrevu } from '../ui/premiereImage';
+import { useAttenteDite, usePlusLongQuePrevu } from '../ui/premiereImage';
+import { LA_3D_TARDE, MotDeLAttente, PREPARATION_DE_LA_3D, PiecesQuiRespirent } from '../components/AttenteDeLa3D';
 import { dureeDuMouvement, reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
 import {
   fitsInRoom,
@@ -194,7 +200,7 @@ import {
   wetZones,
 } from '../geometry/volumes';
 import { buyingList, pullSchedule } from '../geometry/conduits';
-import { meridienneDe } from '../geometry/furniture';
+import { meridienneDe, nomDuMeuble } from '../geometry/furniture';
 import { phraseDuRetenu, type Retenu } from '../geometry/cederLaPlace';
 import { avecSonNom, commeCeluiDuDessous, nomDansLaPile } from '../geometry/empiles';
 import { pieceDuMeubleDansLePlan } from '../geometry/exploration';
@@ -206,7 +212,7 @@ import {
   passageDuMeuble,
 } from '../geometry/passage';
 import { portesAScanner } from '../geometry/diagnosticPlan';
-import { familleDeLaPiece, familleDuMeuble, motDeLaPose, type CatalogItem } from '../geometry/catalogue';
+import { familleDeLaPiece, familleDuMeuble, motDeLaPose, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
@@ -266,7 +272,7 @@ import { haptic } from '../ui/haptic';
 import { nomEnClair } from '../ui/nomDuPlan';
 import { annoncerAccesPhotos, prendreUnePhoto } from '../ui/photos';
 import { CeilingIcon } from '../components/CeilingIcon';
-import { rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
+import { lesMeublesHauts, rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
 import {
   BORNES_ALLEGE,
   BORNES_HAUTEUR,
@@ -1096,17 +1102,12 @@ export function ResultScreen() {
     const ouverture = suivreOuverture('3d');
     return () => (passageRef.current === 'monte' ? ouverture.image() : ouverture.quitter());
   }, [passage]);
-  // Le plan est encore là, mais « 3D » est allumé : si rien ne vient, on le dit.
+  // Le plan est encore là, mais « 3D » est allumé : on dit qu'elle se prépare (`AttenteDeLa3D`).
+  const attenteDite = useAttenteDite(passage === 'attente', vue === '3d');
   const maquetteTarde = usePlusLongQuePrevu(passage === 'attente');
-  useEffect(() => {
-    if (!maquetteTarde) return;
-    const revenir = () => {
-      if (passageRef.current === 'attente') basculerVue(false);
-    };
-    astuce('La 3D est plus longue que prévu.', { icone: 'model', action: { label: 'Revenir au plan', faire: revenir } });
-    // L'annulation ne lit que des références : celle du rendu où l'astuce naît suffit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [maquetteTarde]);
+  // La teinte s'efface avec le plan, au lieu de sauter quand la 3D part.
+  const teintee = useRef(false);
+  teintee.current = attenteDite || (teintee.current && passage === 'monte');
   const voilePlan = useRef(new Animated.Value(1)).current;
   /** Les cotes et les noms posés sur la maquette. */
   const voileNoms = useRef(new Animated.Value(0)).current;
@@ -1760,6 +1761,8 @@ export function ResultScreen() {
   /** On est parti de « Décorer » chercher des lampes : on y revient, sur cette pièce. */
   const [eclaireeDepuisDecorer, setEclaireeDepuisDecorer] = useState<string | null>(null);
   const [lampesPosees, setLampesPosees] = useState(0);
+  /** Les idées de meubles : la pièce, et d'où l'on vient, pour y revenir. */
+  const [ideesDe, setIdeesDe] = useState<{ piece: string; depuis: 'decorer' | 'meubler'; pieces?: { id: string; name: string }[] } | null>(null);
   /** Une pièce éclairée sans place pour son interrupteur : à dire en quittant « Décorer ». */
   const interDehors = useRef<string | null>(null);
   /** Le luminaire dont on règle le modèle — seul, ou toute sa ligne. */
@@ -2026,6 +2029,49 @@ export function ResultScreen() {
   // Un tracé repris d'un brouillon se continue : hors édition, il se poserait
   // aussitôt.
   const [editMode, poserEditMode] = useState(() => !!useScanStore.getState().traceEnCours);
+  /*
+    POSER AU MUR, EN 3D (planche 47) — jamais en simple lecture : toucher un mur ne
+    fait rien tant qu'on n'est pas venu meubler, décorer ou modifier.
+  */
+  const auMur = useMurEn3D({
+    vue: view3d,
+    poserLaVue: setView3d,
+    peutEntrer: vue === '3d' && passage === null && editMode,
+    taille: () => cadre3d.current?.layout,
+  });
+  const murOuvert = vue === '3d' ? auMur.ouvert : null;
+  /** Touché dans « Décorer » : on y entre une fois la 3D à l'écran. */
+  const [murTouche, setMurTouche] = useState<MurTouche | null>(null);
+  const duDecor = useRef(false);
+  const entrerPour = auMur.entrerPour;
+  useEffect(() => {
+    if (!murTouche || vue !== '3d' || passage !== null) return;
+    setMurTouche(null);
+    entrerPour(murTouche);
+  }, [murTouche, vue, passage, entrerPour]);
+  /* Une porte ou une fenêtre ajoutée là où un objet est accroché : il reste, et on le dit. */
+  const baiesVues = useRef(openings);
+  useEffect(() => {
+    const avant = new Set(baiesVues.current.map((o) => o.id));
+    baiesVues.current = openings;
+    const neuves = openings.filter((o) => !avant.has(o.id));
+    if (neuves.length !== 1) return;
+    const duNiveau = new Set(rooms.filter((r) => niveauDe(r) === niveauDe(neuves[0])).map((r) => r.id));
+    const sous = accrochesSurUneBaie(walls.filter((w) => niveauDe(w) === niveauDe(neuves[0])), neuves, objects.filter((o) => duNiveau.has(o.roomId ?? '') && !vaDevantLaFenetre(o.modele)), solDesMurs(walls));
+    if (sous.length === 0) return;
+    const nom = nomDuMeuble(sous[0].objet);
+    astuce(`${nom} : ${sous[0].baie.genre === 'fenetre' ? 'devant la fenêtre' : 'devant la porte'}. À déplacer.`, { icone: 'meubles', famille: 'devantUneBaie' });
+  }, [openings, walls, objects, rooms]);
+  /*
+    EN 3D, CE QU'UN MUR SAIT FAIRE SE DIT — tant que c'est vrai : on est venu meubler
+    ou modifier, et aucun mur n'est encore ouvert.
+  */
+  const unMurAttend = vue === '3d' && passage === null && editMode && !murOuvert && peutPoserAuMur();
+  useEffect(() => {
+    if (!unMurAttend) return;
+    astuce(TOUCHEZ_UN_MUR, { icone: 'murs', famille: 'auMur', reste: true });
+    return () => useAstuce.getState().retirer('auMur');
+  }, [unMurAttend]);
   /*
     TOUCHER UNE PORTE, UNE FENÊTRE OU UN MEUBLE L'OUVRE — accepté par le patron.
     Le chiffre d'une cote aussi : il ouvre son mur (choix n° 20).
@@ -2512,6 +2558,18 @@ export function ResultScreen() {
   const [meubleATeinter, setMeubleATeinter] = useState<string | null>(null);
   /** La feuille « Décorer » : murs, sol et meubles d'une pièce, en 3D. */
   const [decorant, setDecorant] = useState(false);
+  /** Le meuble d'où l'on a ouvert « Décorer » : la feuille s'ouvre sur lui. */
+  const [meubleADecorer, setMeubleADecorer] = useState<string | null>(null);
+  const decorerLeMeuble = (o: ObjectData) => {
+    // Hors de toute pièce, « Décorer » ne le montrerait pas : sa couleur seule.
+    if (!o.roomId || !useScanStore.getState().rooms.some((r) => r.id === o.roomId)) {
+      setMeubleATeinter(o.id);
+      return;
+    }
+    setMeubleADecorer(o.id);
+    setDecorant(true);
+    haptic('leger');
+  };
   /*
     OUVERT DEPUIS L'ACCUEIL SUR UN GESTE — « Décorer », « Voir en 3D » : le
     plan s'ouvre droit au bon endroit, au lieu de laisser chercher le bouton.
@@ -2685,7 +2743,7 @@ export function ResultScreen() {
    *  et ouvre le partage. Le watermark n'apparaît que sur l'image. */
   const [capturing, setCapturing] = useState(false);
   /** Ni outils ni panneaux : une image qu'on partage, ou la page de fin de scan. */
-  const nu = capturing || enFin;
+  const nu = capturing || enFin || !!murOuvert;
   /* ----- La maquette préparée d'avance (voir `preparee`) ----- */
   const maquetteMontee = vue === '3d' || passage !== null || (preparee === plan3d && !capturing);
   // La levée du scan appartient au montage : la changer en route la rejouerait.
@@ -3517,6 +3575,20 @@ export function ResultScreen() {
     doigt déplaçait un meuble.
   */
   const parts = useMemo(() => roomParts(walls, rooms), [walls, rooms]);
+  const solsDesPieces = useMemo(() => parts.map((p) => p.surface?.pts ?? []).filter((pts) => pts.length >= 3), [parts]);
+  // Dit une fois qu'elle se prépare, une fois qu'elle est là ; la visite, par-dessus, parle pour elle-même.
+  const annoncee = useRef(false);
+  useEffect(() => {
+    if (passage === 'attente') {
+      if (!attenteDite || explorant) return;
+      if (!annoncee.current) annoncer(PREPARATION_DE_LA_3D);
+      annoncee.current = true;
+      if (maquetteTarde) annoncer(LA_3D_TARDE);
+      return;
+    }
+    if (annoncee.current && passage === 'monte' && !explorant) annoncer('La 3D est là.');
+    annoncee.current = false;
+  }, [passage, attenteDite, maquetteTarde, explorant]);
   /** Ce que les idées d'éclairage lisent : l'étage affiché. */
   const planAEclairer = useMemo(
     () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame, electricite: modeElec }),
@@ -5921,7 +5993,17 @@ export function ResultScreen() {
     sur le plan : depuis la maquette, on y revient d'abord, en édition, et le
     catalogue s'ouvre une fois le plan à l'écran.
   */
+  const surLaMaquette = vue === '3d' && peutPoserAuMur();
   const ajouterUnMeuble = (piece: string | null = null) => {
+    // En 3D, la maquette reste : ce qui tient au mur s'y pose, et un mur s'y touche.
+    if (surLaMaquette && passage === null) {
+      setEditMode(true);
+      seulGeste();
+      setPieceAMeubler(piece ?? pieceIsolee);
+      setShowFurniture(true);
+      setCatalogue(true);
+      return;
+    }
     const ouvrir = () => {
       setEditMode(true);
       seulGeste();
@@ -6423,7 +6505,7 @@ export function ResultScreen() {
         faisaient trois étages ; il n'en reste qu'un, et les chiffres se
         lisent sous le nom.
       */}
-      {motsDeFin ? <FinEnTete {...motsDeFin} /> : (
+      {murOuvert ? null : motsDeFin ? <FinEnTete {...motsDeFin} /> : (
       <View ref={rangeeDuHaut} onLayout={ancrerLesAstuces} style={[styles.tete, { top: hautTete }]} pointerEvents="box-none">
         {/* Au-dessus du fond du titre, qui coupait net son ombre. */}
         <Verre style={styles.retourDevant}>
@@ -6878,14 +6960,7 @@ export function ResultScreen() {
                 const sol = solDesMurs(part.walls);
                 const sousMeubles = rubanSousLesMeubles(
                   contour,
-                  objects
-                    .map((o) => toFootprint(o))
-                    .filter(
-                      (f) =>
-                        (/^meubleHaut/.test(f.modele ?? '') ||
-                          (f.category === 'storage' && f.yCenter - f.height / 2 - sol > 1.2)) &&
-                        pointInPolygon({ x: f.cx, z: f.cz }, contour),
-                    ),
+                  lesMeublesHauts(objects.map((o) => toFootprint(o)), sol).filter((f) => pointInPolygon({ x: f.cx, z: f.cz }, contour)),
                   at,
                 );
                 setMenu({
@@ -7170,6 +7245,9 @@ export function ResultScreen() {
             {...(enFin ? REGARDER : null)}
           />
           </PlanTenu>
+          {teintee.current && cadragePlan.current && (
+            <PiecesQuiRespirent cadrage={cadragePlan.current} pieces={solsDesPieces} />
+          )}
           </Animated.View>
         )}
         {maquetteMontee && (
@@ -7228,16 +7306,53 @@ export function ResultScreen() {
                     gpu={!capturing}
                     /* « Décorer » ouvert par-dessus : la maquette du plan, cachée
                        derrière, ne rebâtit pas son logement à chaque teinte. */
-                    enPause={decorant}
+                    enPause={decorant || auMur.figee}
                     value={view3d}
                     onChange={setView3d}
-                    focusRoomId={pieceIsolee}
+                    focusRoomId={murOuvert?.piece ?? pieceIsolee}
+                    cutaway={murOuvert ? true : undefined}
+                    decor={!!murOuvert}
+                    cadre={murOuvert?.cadre}
+                    hors={auMur.hors}
+                    onAppui={auMur.onAppui}
+                    surCouche={
+                      murOuvert
+                        ? (v) => (
+                            <PoserAuMur
+                              key={murOuvert.mur + murOuvert.piece}
+                              vue={v}
+                              ouvert={murOuvert}
+                              relais={auMur.relais}
+                              onHors={auMur.mettreHors}
+                              onFinir={() => {
+                                auMur.sortir();
+                                // Venu de « Décorer », on y retourne.
+                                if (!duDecor.current) return;
+                                duDecor.current = false;
+                                ouvrirApres(() => setDecorant(true), 500);
+                              }}
+                            />
+                          )
+                        : undefined
+                    }
                   />,
                 )}
           </View>
         )}
         </Animated.View>
         </Animated.View>
+
+        {attenteDite && cadragePlan.current && (
+          <MotDeLAttente
+            cadrage={cadragePlan.current}
+            pieces={solsDesPieces}
+            bas={margesDuPlan.bas}
+            tarde={maquetteTarde}
+            onRester={() => {
+              if (passageRef.current === 'attente') basculerVue(false);
+            }}
+          />
+        )}
 
         {/*
           UN TRACÉ PROPOSÉ N'EST PAS UN CÂBLE — revue « Paul » : il cherchait
@@ -7392,7 +7507,7 @@ export function ResultScreen() {
           au bord droit en édition (la barre est aux outils de pose), et les
           retours en arrière juste avant : sans eux, la ligne n'a pas de trou.
         */}
-        {!capturing && !basPris && !afficher && (
+        {!capturing && !basPris && !afficher && !murOuvert && (
           <View style={[styles.ligneDeVue, enFin ? styles.ligneDeFin : { bottom: ligneVue }]} pointerEvents="box-none">
             {fin?.incomplet ? null : bascule2D3D}
             <View style={styles.pousse} pointerEvents="none" />
@@ -7561,6 +7676,7 @@ export function ResultScreen() {
                   strong={nomEnPile(selectedObject)}
                   note={`${fr(selectedObject.width, 2)} × ${fr(selectedObject.depth, 2)} m`}
                   dessin={<IconeDuMeuble meuble={selectedObject} teinte={teinte.inkSoft} />}
+                  onDecorer={() => decorerLeMeuble(selectedObject)}
                   onFermer={fermerLaCarte}
                   onHauteur={laFicheMesure}
                   illustration={
@@ -7680,7 +7796,7 @@ export function ResultScreen() {
                   }
                   passage={verdict}
                   teinte={selectedObject.teinte ?? null}
-                  onTeinte={() => setMeubleATeinter(selectedObject.id)}
+                  onTeinte={() => decorerLeMeuble(selectedObject)}
                   bloque={porteGenee(bloquages, selectedObject.id) }
                   retenu={retenuIci?.par}
                   onPassage={() =>
@@ -9793,10 +9909,12 @@ export function ResultScreen() {
       <Exploration
         visible={explorant}
         pieceInitiale={pieceIsolee ?? decoree}
-        versLaMaquette={vue === '3d'}
+        versLaMaquette={vue === '3d' && passage !== 'attente'}
         onClose={() => {
           setExplorant(false);
           setDecoree(null);
+          // La 3D n'est pas encore là : on ressort sur le plan, pas dans son attente.
+          if (passageRef.current === 'attente') basculerVue(false);
         }}
       />
 
@@ -9831,8 +9949,10 @@ export function ResultScreen() {
       {/* ---------- Décorer : murs, sol, meubles d'une pièce ---------- */}
       <DecorSheet
         visible={decorant}
+        meubleInitial={meubleADecorer}
         onClose={() => {
           setDecorant(false);
+          setMeubleADecorer(null);
           setEclaireeDepuisDecorer(null);
           setLampesPosees(0);
           // Dit en sortant : la fenêtre l'aurait caché.
@@ -9843,6 +9963,19 @@ export function ResultScreen() {
         pieceInitiale={eclaireeDepuisDecorer ?? pieceIsolee ?? selectedRoomId ?? decoree}
         dejaFaits={lampesPosees}
         onDecoree={setDecoree}
+        onMur={peutPoserAuMur() ? (x, y, v) => {
+          const touche = auMur.chercher(x, y, v);
+          if (!touche) return false;
+          haptic('leger');
+          duDecor.current = true;
+          setDecoree(touche.piece);
+          const piece = toutesLesPieces.find((r) => r.id === touche.piece);
+          if (piece) useScanStore.getState().allerAuNiveau(niveauDe(piece));
+          setDecorant(false);
+          if (vue === '2d') basculerVue();
+          setMurTouche(touche);
+          return true;
+        } : undefined}
         onEclairer={(id) => {
           setDecorant(false);
           setDecoree(id);
@@ -9852,6 +9985,15 @@ export function ResultScreen() {
           const piece = toutesLesPieces.find((r) => r.id === id);
           if (piece) useScanStore.getState().allerAuNiveau(niveauDe(piece));
           ouvrirApres(() => setEclairee(id));
+        }}
+        onIdees={(id) => {
+          setDecorant(false);
+          setDecoree(id);
+          setEclaireeDepuisDecorer(id);
+          setLampesPosees(0);
+          const piece = toutesLesPieces.find((r) => r.id === id);
+          if (piece) useScanStore.getState().allerAuNiveau(niveauDe(piece));
+          ouvrirApres(() => setIdeesDe({ piece: id, depuis: 'decorer' }));
         }}
         onMeubler={(id) => {
           setDecorant(false);
@@ -9887,6 +10029,39 @@ export function ResultScreen() {
           }
           // Un seul « Annuler » : en Édition, la flèche est déjà sous le doigt.
           astuce(dehors ? `Éclairage posé. ${dehors}` : 'Éclairage posé.', editMode ? undefined : { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
+        }}
+      />
+      {/* ---------- Meubler toute une pièce d'un coup ---------- */}
+      <IdeesMeublesSheet
+        roomId={ideesDe?.piece ?? null}
+        plan={planAEclairer}
+        pieces={ideesDe?.pieces}
+        onPiece={(piece) => setIdeesDe((d) => d && { ...d, piece })}
+        onClose={() => {
+          const d = ideesDe;
+          setIdeesDe(null);
+          if (d) ouvrirApres(() => (d.depuis === 'decorer' ? setDecorant(true) : setCatalogue(true)));
+        }}
+        onUnParUn={() => {
+          const d = ideesDe;
+          setIdeesDe(null);
+          if (!d) return;
+          seuleSelection();
+          ouvrirApres(() => ajouterUnMeuble(d.piece));
+        }}
+        onPoser={(pose) => {
+          useScanStore.getState().poserMeubles(pose);
+          const d = ideesDe;
+          setIdeesDe(null);
+          seuleSelection();
+          haptic('succes');
+          // Venu de « Décorer », on y revient : la pièce meublée, et son « Annuler ».
+          if (d?.depuis === 'decorer') {
+            setLampesPosees(1);
+            ouvrirApres(() => setDecorant(true));
+            return;
+          }
+          astuce('Meubles posés.', editMode ? undefined : { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
         }}
       />
       <LuminaireDuPlan id={aRegler?.id ?? null} ligne={aRegler?.ligne} onClose={() => setARegler(null)} />
@@ -9954,6 +10129,15 @@ export function ResultScreen() {
         })()}
         familleConseillee={familleAuCatalogue}
         plaqueEnTete={plaqueEnTete}
+        onIdees={remplacant || !parts.some((p) => p.surface) ? undefined : () => {
+          const closes = parts.filter((p) => p.surface).map((p) => rooms.find((r) => r.id === p.roomId)!).filter(Boolean);
+          const elle = closes.find((r) => r.id === (pieceAMeubler ?? selectedObject?.roomId ?? targetRoomId));
+          setCatalogue(false);
+          // Sans pièce choisie, la feuille les propose toutes, la plus grande d'abord.
+          const aire = (id: string) => parts.find((p) => p.roomId === id)?.surface?.area ?? 0;
+          const grandes = [...closes].sort((a, b) => aire(b.id) - aire(a.id));
+          ouvrirApres(() => setIdeesDe({ piece: (elle ?? grandes[0]).id, depuis: 'meubler', pieces: elle ? undefined : grandes.map((r) => ({ id: r.id, name: r.name })) }));
+        }}
         onClose={() => {
           setCatalogue(false);
           setRemplacant(null);
@@ -9969,13 +10153,24 @@ export function ResultScreen() {
             return;
           }
           setRemplacant(null);
-          placeObject(item);
+          if (!surLaMaquette) placeObject(item);
+          // Posé où l'app le mettrait, puis réglé face à son mur. Le reste va au sol, sur le plan.
+          else if (seFixeAuMur(item.key)) {
+            placeObject(item);
+            const neuf = useScanStore.getState().objects.at(-1);
+            // Face au mur, on voit où il est : le mot « posée : Séjour » le cacherait.
+            if (neuf?.modele === item.key && auMur.entrerPar(neuf.id, true)) useAstuce.getState().retirer('historique');
+          } else {
+            setCatalogue(false);
+            surLePlan(() => placeObject(item));
+          }
         }}
         /* Maintenue, la tuile se tire jusque sur le plan : le catalogue
            s'efface, le meuble suit le doigt, et il atterrit où on le lâche. */
         // On remplace : la tuile se touche, elle ne se tire pas sur le plan.
-        onGlisser={remplacant ? undefined : suivreLeMeuble}
-        onLacher={remplacant ? undefined : lacherLeMeuble}
+        enMaquette={surLaMaquette}
+        onGlisser={remplacant || surLaMaquette ? undefined : suivreLeMeuble}
+        onLacher={remplacant || surLaMaquette ? undefined : lacherLeMeuble}
         poseValide={poseValide}
       />
 

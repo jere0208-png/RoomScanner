@@ -1,0 +1,118 @@
+/**
+ * LA VUE D'UN MUR, EN FACE — où se place l'œil pour y poser un objet au doigt
+ * (vote 47) : le mur entier, son haut sous les boutons, le plafond visible, et de
+ * la place dessous pour le tiroir. Trop long pour l'écran, il déborde, et la vue
+ * suit l'objet.
+ *
+ * C'est une vue de la maquette comme une autre (`View3DParams`), avec son propre
+ * cadre : le doigt la tourne et la pince sans rien savoir de plus.
+ */
+import { cameraOrbite, projeterParLaCamera, reculDeLOeil, type VueOrbite } from './maquette3d';
+import { type FaceDePose, plafondA, pointDuMur } from './poserAuMur';
+import { type Pt } from './floorplan';
+
+export interface CadreDuMur {
+  centre: { x: number; y: number; z: number };
+  rayon: number;
+}
+export interface VueDuMur {
+  cadre: CadreDuMur;
+  vue: VueOrbite;
+  /** Points d'écran par mètre, sur le mur. */
+  echelle: number;
+  /** Le mur tient-il entier entre les bords de l'écran ? */
+  entier: boolean;
+}
+
+/** Presque de face : le sol se voit encore assez pour qu'on sache où l'on est. */
+const INCLINAISON = 80;
+/** L'œil à hauteur d'homme (m) : sous le plafond, qui se voit donc par-dessous. */
+const OEIL = 1.6;
+const MARGE = 16;
+/** Plus petit, une étagère d'un mètre ne se saisit plus (points par mètre). */
+const ECHELLE_MIN = 72;
+/** Un placard de quarante centimètres ne se regarde pas à la loupe. */
+const ECHELLE_MAX = 170;
+
+/**
+ * @param haut où doit tomber le haut du mur, en points depuis le haut de l'écran.
+ * @param bas  ce qui reste libre sous le pied du mur, en points : le tiroir.
+ * @param suivre l'abscisse à garder à l'écran, sur un mur trop long.
+ */
+export function vueDuMur(face: FaceDePose, layout: { w: number; h: number }, o: { haut: number; bas: number; suivre?: number }): VueDuMur {
+  const H = Math.max(...face.plafond.map((p) => p.h));
+  const large = (layout.w - 2 * MARGE) / Math.max(0.5, face.len);
+  const haute = Math.max(120, layout.h - o.haut - o.bas) / H;
+  const echelle = Math.min(ECHELLE_MAX, haute, Math.max(ECHELLE_MIN, large));
+  const entier = face.len * echelle <= layout.w - 2 * MARGE + 1;
+  // Ce que l'écran montre du mur, une marge de chaque côté ; au-delà de ses bouts, il n'y a rien à voir.
+  const demi = (layout.w / 2 - MARGE) / echelle;
+  const x = entier ? face.len / 2 : Math.min(face.len - demi, Math.max(demi, o.suivre ?? face.len / 2));
+  const centre = pointDuMur(face, x, H / 2);
+  const f = (INCLINAISON * Math.PI) / 180;
+  const theta = (Math.atan2(face.nx, face.nz) * 180) / Math.PI;
+  // Le haut du mur monte sous les boutons : le centre de l'écran descend d'autant, et l'œil recule pour rester à sa hauteur.
+  const sousLeHaut = (layout.h / 2 - o.haut) / echelle;
+  const recul = Math.min(30, Math.max(6, (OEIL - (H - sousLeHaut)) / Math.cos(f)));
+  const rayon = recul / (reculDeLOeil(INCLINAISON, 1) || 1);
+  const vue: VueOrbite = { theta, tilt: INCLINAISON, zoom: 1, ox: 0, oy: 0 };
+  // La perspective se corrige en regardant où les points tombent, pas en la résolvant.
+  const [gauche, droite, sommet] = [pointDuMur(face, x - 0.5, H), pointDuMur(face, x + 0.5, H), pointDuMur(face, x, H)];
+  for (let i = 0; i < 8; i++) {
+    const cam = () => cameraOrbite(vue, centre, rayon, layout, H);
+    const l = projeterParLaCamera(cam(), droite, layout).sx - projeterParLaCamera(cam(), gauche, layout).sx;
+    vue.zoom *= echelle / Math.max(1e-6, Math.abs(l));
+    const s = projeterParLaCamera(cam(), sommet, layout);
+    vue.oy += o.haut - s.sy;
+    vue.ox += layout.w / 2 - s.sx;
+  }
+  return { cadre: { centre, rayon }, vue, echelle, entier };
+}
+
+/** Une boîte de la scène : son emprise au sol, son dessous et son dessus (m, du sol). */
+export interface Boite {
+  id: string;
+  cx: number;
+  cz: number;
+  w: number;
+  d: number;
+  yaw: number;
+  y0: number;
+  y1: number;
+}
+
+/** Contre ce mur, il en fait partie : il arrête l'objet, il ne le cache pas. */
+const CONTRE = 0.35;
+/** Plus bas, ce qui est devant le mur ne cache pas ce qu'on y pose : le canapé, la table restent. */
+const BAS = 1;
+
+/**
+ * CE QUI CACHE LE MUR, vu de l'œil : son ombre, portée depuis l'œil, déborde sur
+ * lui au-dessus d'un mètre. Décidé une fois, à l'arrivée (vote 47).
+ */
+export function cacheLeMur(face: FaceDePose, cam: number[], b: Boite): boolean {
+  const [tx, ty, tz, vx, vy, vz, , , , , recul = 0] = cam;
+  const e = { x: tx + vx * (recul || 100), y: ty + vy * (recul || 100), z: tz + vz * (recul || 100) };
+  const loin = (p: Pt) => (p.x - face.A.x) * face.nx + (p.z - face.A.z) * face.nz;
+  const le = loin(e);
+  const [c, s] = [Math.cos(b.yaw), Math.sin(b.yaw)];
+  const coins = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+    const [lx, lz] = [(i * b.w) / 2, (j * b.d) / 2];
+    return { x: b.cx + lx * c - lz * s, z: b.cz + lx * s + lz * c };
+  });
+  if (Math.min(...coins.map(loin)) < CONTRE) return false;
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const p of coins) {
+    for (const y of [b.y0, b.y1]) {
+      const d = loin(p);
+      if (d >= le - 0.05) return false;
+      const t = le / (le - d);
+      const q = { x: e.x + (p.x - e.x) * t, z: e.z + (p.z - e.z) * t };
+      const x = (q.x - face.A.x) * face.ux + (q.z - face.A.z) * face.uz;
+      const h = e.y + (y - e.y) * t;
+      [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, h), Math.max(y1, h)];
+    }
+  }
+  const milieu = Math.min(face.len, Math.max(0, (x0 + x1) / 2));
+  return x1 > 0.05 && x0 < face.len - 0.05 && y1 > BAS && y0 < plafondA(face, milieu);
+}

@@ -118,22 +118,29 @@ const emprise = (m: MeublePose, jeu = JEU): Pt[] => {
   return rect(m, -w, -d, w, d);
 };
 
-/** Deux polygones convexes se chevauchent-ils ? (axes séparateurs) */
-function seCroisent(p: Pt[], q: Pt[]): boolean {
-  for (const poly of [p, q]) {
-    for (let i = 0; i < poly.length; i++) {
-      const a = poly[i];
-      const b = poly[(i + 1) % poly.length];
-      const n = { x: -(b.z - a.z), z: b.x - a.x };
-      if (Math.hypot(n.x, n.z) < 1e-9) continue;
-      const proj = (pts: Pt[]) => pts.map((v) => v.x * n.x + v.z * n.z);
-      const pp = proj(p);
-      const qq = proj(q);
-      if (Math.max(...pp) <= Math.min(...qq) + 1e-9 || Math.max(...qq) <= Math.min(...pp) + 1e-9) return false;
-    }
+/** Une droite portée par un côté de `p` les sépare-t-elle ? Sans rien allouer : on la cherche des milliers de fois. */
+function separes(p: Pt[], q: Pt[]): boolean {
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i];
+    const b = p[(i + 1) % p.length];
+    const [x, z] = [a.z - b.z, b.x - a.x];
+    if (x * x + z * z < 1e-18) continue;
+    let [p0, p1, q0, q1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const v of p) { const k = v.x * x + v.z * z; if (k < p0) p0 = k; if (k > p1) p1 = k; }
+    for (const v of q) { const k = v.x * x + v.z * z; if (k < q0) q0 = k; if (k > q1) q1 = k; }
+    if (p1 <= q0 + 1e-9 || q1 <= p0 + 1e-9) return true;
   }
-  return true;
+  return false;
 }
+/** Deux polygones convexes se chevauchent-ils ? (axes séparateurs) */
+const seCroisent = (p: Pt[], q: Pt[]): boolean => !separes(p, q) && !separes(q, p);
+/** Trop loin l'un de l'autre pour se gêner, même avec `jeu` entre eux : cela se sait sans dessiner leurs contours. */
+const auLoin = (a: MeublePose, b: MeublePose, jeu: number): boolean => {
+  const r = (a.width + a.depth + b.width + b.depth) / 2 + jeu;
+  return Math.abs(a.cx - b.cx) > r || Math.abs(a.cz - b.cz) > r;
+};
+/** Le plus grand recul d'un meuble (m), et sa marge : au-delà, personne ne prend celui de personne. */
+const RECUL_MAXI = 1;
 
 const segmentsSeCoupent = (a: Pt, b: Pt, c: Pt, d: Pt): boolean => {
   const o = (p: Pt, q: Pt, r: Pt) => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
@@ -244,76 +251,99 @@ const PAS = 0.1;
 /** Un siège se pousse, un tapis se foule, ce qui pend laisse passer. */
 const arrete = (m: MeublePose) => !estTapis(m) && !est(m, SIEGE, /chair/) && m.bas < 1.9;
 
-/** Les portes que l'on ne peut plus rejoindre depuis la première. */
-function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[]): number {
-  if (piece.portes.length < 2) return 0;
-  const { contour } = piece;
+interface Grille { x0: number; z0: number; nx: number; nz: number; libre: Uint8Array }
+/** Où l'on passe dans la pièce VIDE : elle ne bouge pas, on ne la quadrille qu'une fois. */
+const grilles = new WeakMap<Pt[], Grille | null>();
+const LARGE = PASSAGE / 2 - 0.02;
+function grilleDe(contour: Pt[]): Grille | null {
+  const deja = grilles.get(contour);
+  if (deja !== undefined) return deja;
   const xs = contour.map((p) => p.x);
   const zs = contour.map((p) => p.z);
   const [x0, z0] = [Math.min(...xs), Math.min(...zs)];
   const nx = Math.ceil((Math.max(...xs) - x0) / PAS);
   const nz = Math.ceil((Math.max(...zs) - z0) / PAS);
+  let g: Grille | null = null;
   // Une maison entière en une pièce : on ne quadrille pas un hangar.
-  if (nx * nz > 40000) return 0;
-  const large = PASSAGE / 2 - 0.02;
-  const pleins = meubles.filter(arrete).map((m) => ({ ...m, width: m.width + 2 * large, depth: m.depth + 2 * large }));
-  const grilles = pleins.map((m) => ({ m, ...axes(m.yaw) }));
-  const vu = new Int8Array(nx * nz); // 0 : pas regardé, 1 : libre, 2 : plein
-  const libre = (i: number, j: number): boolean => {
-    if (i < 0 || j < 0 || i >= nx || j >= nz) return false;
-    const k = j * nx + i;
-    if (vu[k] === 0) {
-      const p = { x: x0 + (i + 0.5) * PAS, z: z0 + (j + 0.5) * PAS };
-      let ok = pointInPolygon(p, contour);
-      if (ok) for (let e = 0; e < contour.length && ok; e++) ok = auSegment(p, contour[e], contour[(e + 1) % contour.length]) >= large;
-      if (ok)
-        ok = grilles.every(({ m, ex, ez }) => {
-          const [dx, dz] = [p.x - m.cx, p.z - m.cz];
-          return Math.abs(dx * ex.x + dz * ex.z) > m.width / 2 || Math.abs(dx * ez.x + dz * ez.z) > m.depth / 2;
-        });
-      vu[k] = ok ? 1 : 2;
+  if (nx * nz <= 40000) {
+    g = { x0, z0, nx, nz, libre: new Uint8Array(nx * nz) };
+    for (let j = 0; j < nz; j++) {
+      for (let k = 0; k < nx; k++) {
+        const p = { x: x0 + (k + 0.5) * PAS, z: z0 + (j + 0.5) * PAS };
+        if (pointInPolygon(p, contour) && contour.every((a, e) => auSegment(p, a, contour[(e + 1) % contour.length]) >= LARGE)) g.libre[j * nx + k] = 1;
+      }
     }
-    return vu[k] === 1;
-  };
+  }
+  grilles.set(contour, g);
+  return g;
+}
+
+/** Les portes que l'on ne peut plus rejoindre depuis la première. */
+function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[]): number {
+  if (piece.portes.length < 2) return 0;
+  const g = grilleDe(piece.contour);
+  if (!g) return 0;
+  const { x0, z0, nx, nz } = g;
+  const libre = g.libre.slice();
+  for (const m of meubles) {
+    if (!arrete(m)) continue;
+    const { ex, ez } = axes(m.yaw);
+    const [w, d] = [(m.width + 2 * LARGE) / 2, (m.depth + 2 * LARGE) / 2];
+    // Les seules cases que ce meuble peut couvrir.
+    const [rx, rz] = [Math.abs(ex.x) * w + Math.abs(ez.x) * d, Math.abs(ex.z) * w + Math.abs(ez.z) * d];
+    const [i0, i1] = [Math.max(0, Math.floor((m.cx - rx - x0) / PAS) - 1), Math.min(nx - 1, Math.ceil((m.cx + rx - x0) / PAS) + 1)];
+    const [j0, j1] = [Math.max(0, Math.floor((m.cz - rz - z0) / PAS) - 1), Math.min(nz - 1, Math.ceil((m.cz + rz - z0) / PAS) + 1)];
+    for (let j = j0; j <= j1; j++) {
+      const dz = z0 + (j + 0.5) * PAS - m.cz;
+      for (let i = i0; i <= i1; i++) {
+        const dx = x0 + (i + 0.5) * PAS - m.cx;
+        if (Math.abs(dx * ex.x + dz * ex.z) <= w && Math.abs(dx * ez.x + dz * ez.z) <= d) libre[j * nx + i] = 0;
+      }
+    }
+  }
   /** Les cases d'où l'on franchit cette porte. */
   const seuil = (o: { a: Pt; b: Pt }): number[] => {
-    const m = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
     const out: number[] = [];
     const r = Math.ceil(0.55 / PAS);
-    const [ci, cj] = [Math.floor((m.x - x0) / PAS), Math.floor((m.z - z0) / PAS)];
-    for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) if (libre(i, j)) out.push(j * nx + i);
+    const [ci, cj] = [Math.floor(((o.a.x + o.b.x) / 2 - x0) / PAS), Math.floor(((o.a.z + o.b.z) / 2 - z0) / PAS)];
+    for (let j = Math.max(0, cj - r); j <= Math.min(nz - 1, cj + r); j++) for (let i = Math.max(0, ci - r); i <= Math.min(nx - 1, ci + r); i++) if (libre[j * nx + i]) out.push(j * nx + i);
     return out;
   };
   const marque = new Uint8Array(nx * nz);
   const pile = seuil(piece.portes[0]);
   for (const k of pile) marque[k] = 1;
+  const aller = (n: number) => {
+    if (libre[n] && !marque[n]) {
+      marque[n] = 1;
+      pile.push(n);
+    }
+  };
   while (pile.length > 0) {
     const k = pile.pop()!;
-    const [i, j] = [k % nx, Math.floor(k / nx)];
-    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-      const n = b * nx + a;
-      if (libre(a, b) && !marque[n]) {
-        marque[n] = 1;
-        pile.push(n);
-      }
-    }
+    const i = k % nx;
+    if (i + 1 < nx) aller(k + 1);
+    if (i > 0) aller(k - 1);
+    if (k + nx < libre.length) aller(k + nx);
+    if (k >= nx) aller(k - nx);
   }
   return piece.portes.slice(1).filter((o) => !seuil(o).some((k) => marque[k])).length;
 }
 
-/** Sans le passage, qui se compte à part : il coûte cent fois le reste. */
-function jugerSurPlace(piece: PieceAMeubler, m: MeublePose): Defaut[] {
+/** Sans le passage, qui se compte à part : il coûte cent fois le reste. `vite` : le premier défaut grave suffit. */
+function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false): Defaut[] {
   const out: Defaut[] = [];
   const sol = emprise(m);
   if (!dansLaPiece(sol, piece.contour)) out.push({ sorte: 'mur', grave: true });
+  if (vite && out.length > 0) return out;
   const tapis = estTapis(m);
-  const autres = piece.meubles.filter((o) => o !== m && (!m.id || o.id !== m.id));
+  const autres = piece.meubles.filter((o) => o !== m && (!m.id || o.id !== m.id) && !auLoin(m, o, RECUL_MAXI));
   for (const o of autres) {
     if (tapis || estTapis(o)) continue;
     if (m.bas >= o.haut - 0.01 || o.bas >= m.haut - 0.01 || sousLaTable(m, o)) continue;
     if (seCroisent(sol, emprise(o))) out.push({ sorte: 'chevauche', grave: true, avec: o.id });
   }
   if (!tapis && m.bas < 2.05 && piece.zones.some((z) => seCroisent(sol, z))) out.push({ sorte: 'porte', grave: true });
+  if (vite && out.length > 0) return out;
   if (!tapis) {
     for (const f of piece.fenetres) {
       if (m.haut <= f.bas + 0.05 || est(m, /^rideaux/)) continue;
@@ -341,11 +371,12 @@ function jugerSurPlace(piece: PieceAMeubler, m: MeublePose): Defaut[] {
   return out;
 }
 
-const coupeLePassage = (piece: PieceAMeubler, m: MeublePose): boolean => {
+/** `avant` : ce qui était coupé sans lui, quand on le sait déjà. */
+const coupeLePassage = (piece: PieceAMeubler, m: MeublePose, avant?: number): boolean => {
   if (!arrete(m) || piece.portes.length < 2) return false;
   const autres = piece.meubles.filter((o) => o !== m && (!m.id || o.id !== m.id));
   // Ce qui était déjà coupé ne se reproche pas au dernier venu.
-  return portesCoupees(piece, [...autres, m]) > portesCoupees(piece, autres);
+  return portesCoupees(piece, [...autres, m]) > (avant ?? portesCoupees(piece, autres));
 };
 
 /** TOUT ce qui ne va pas à cette place, le plus grave d'abord. Vide : rien à redire. */
@@ -631,7 +662,7 @@ export function places(piece: PieceAMeubler, a: Article, n = 3, o: { pres?: Pt }
   ];
   const notes: Place[] = [];
   for (const c of tous) {
-    const defauts = jugerSurPlace(piece, poseDe(a, c));
+    const defauts = jugerSurPlace(piece, poseDe(a, c), true);
     if (!tient(defauts)) continue;
     const cout = defauts.reduce((s, d) => s + COUT[d.sorte] + (d.onEnSort ? 1 : 0), 0) + (o.pres ? dist(o.pres, c) * 0.03 : 0);
     notes.push({ ...c, note: c.note + cout, defauts });
@@ -640,12 +671,13 @@ export function places(piece: PieceAMeubler, a: Article, n = 3, o: { pres?: Pt }
   notes.sort((p, q) => p.note - q.note);
   const out: Place[] = [];
   let essais = 0;
+  const avant = arrete(poseDe(a, { x: 0, z: 0, yaw: 0 })) ? portesCoupees(piece, piece.meubles) : 0;
   for (const p of notes) {
     if (out.length >= n || essais > 60) break;
     const pareille = out.some((q) => Math.cos(p.yaw - q.yaw) > 0.9 && p.mur === q.mur && dist(p, q) < 1);
     if (pareille) continue;
     essais++;
-    if (coupeLePassage(piece, poseDe(a, p))) continue;
+    if (coupeLePassage(piece, poseDe(a, p), avant)) continue;
     out.push(p);
   }
   return out;

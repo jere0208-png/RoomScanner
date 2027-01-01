@@ -57,7 +57,7 @@ import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { affinerSousLesLampes } from '../geometry/flaques';
 import { contexteDuPoint, foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
-import { luminaireDe } from '../geometry/luminaires';
+import { empriseDe, luminaireDe } from '../geometry/luminaires';
 import { regardDArrivee } from '../geometry/arrivee';
 import { mixHex, pointInPolygon } from '../geometry/appearance';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../ui/maquette';
@@ -893,7 +893,7 @@ export function Exploration({
       if (c.kind !== 'dcl' && c.kind !== 'applique') return [];
       const h = Math.max(...walls.map((w) => w.height), 0) || 2.5;
       const l = luminaireDe(c.luminaire, c.kind, contexteDuPoint(c.roomId, h, rooms, c.at, objects));
-      return [{ x: c.at.x, z: c.at.z, y: h - (l.descente ?? 0.15) }];
+      return [{ x: c.at.x, z: c.at.z, y: h - (l.descente ?? 0.15), rayon: l.descente ? empriseDe(l).large / 2 : 0 }];
     }),
   });
   /*
@@ -965,6 +965,14 @@ export function Exploration({
     };
   }, [visitePrevue, voileEntree, demandee]);
   const vueNativeMontee = visitePrevue && carteLibre;
+  /*
+    LES COMMANDES ARRIVENT AVEC L'IMAGE — « Pouce gauche : marcher » devant un voile
+    n'a rien dit à trois lecteurs sur trois (01/01/2027). En attendant : le logement
+    qui se prépare, et la sortie. Un pouce posé trop tôt n'efface donc pas la consigne.
+  */
+  const arrivee = !visitePrevue || premiereImage;
+  // Sans vue native, pas de voile : elles sont là d'emblée.
+  const avecLImage = visitePrevue && { opacity: voileEntree.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) };
   const tropLong = usePlusLongQuePrevu(visitePrevue && !premiereImage);
   useEffect(() => {
     if (tropLong) annoncer(PLUS_LONG_QUE_PREVU);
@@ -1377,6 +1385,7 @@ export function Exploration({
         )}
 
         {/* Les deux pouces, une seule vue : voir « UN SEUL GESTE ». */}
+        {arrivee && (
         <View
           style={StyleSheet.absoluteFill}
           accessible
@@ -1400,14 +1409,15 @@ export function Exploration({
           onTouchEnd={lacher}
           onTouchCancel={lacher}
         />
+        )}
 
         {/*
           AVANT LE PREMIER PAS : DEUX REPÈRES, NETS — qui disent qu'on peut
           marcher et tourner. Ils s'effacent avec la consigne, au premier
           mouvement : ensuite, la vue est toute à la visite.
         */}
-        {!aBouge && (
-          <>
+        {arrivee && !aBouge && (
+          <Animated.View style={[StyleSheet.absoluteFill, avecLImage]} pointerEvents="none">
             <View
               style={[styles.repere, styles.repereGauche, { bottom: marges.bottom + 34 }]}
               pointerEvents="none">
@@ -1426,7 +1436,7 @@ export function Exploration({
                 </Svg>
               </View>
             </View>
-          </>
+          </Animated.View>
         )}
 
         <View style={[styles.haut, { top: marges.top + 8 }]} pointerEvents="box-none">
@@ -1436,7 +1446,8 @@ export function Exploration({
             (Infinity), et tout son dessin tombait en NaN. Une vue vide tient
             sa place : le retour reste à droite.
           */}
-          {walls.length > 0 ? (
+          {walls.length > 0 && arrivee ? (
+            <Animated.View style={avecLImage}>
             <MiniCarte
               murs={walls}
               ouvertures={openings}
@@ -1445,6 +1456,7 @@ export function Exploration({
               styles={styles}
               teinte={teinte}
             />
+            </Animated.View>
           ) : (
             <View />
           )}
@@ -1484,11 +1496,11 @@ export function Exploration({
           le retour, contre le bord droit : le regard passe au milieu.
           Celle de la pièce où l'on est se teinte, et suit le visiteur.
         */}
-        {piecesNommees.length > 1 && (
+        {arrivee && piecesNommees.length > 1 && (
           <Animated.ScrollView
             ref={colonne}
             testID="pieces-de-la-visite"
-            style={[styles.pieces, { top: marges.top + 58, maxHeight: hauteurColonne }]}
+            style={[styles.pieces, { top: marges.top + 58, maxHeight: hauteurColonne }, avecLImage]}
             contentContainerStyle={styles.piecesFond}
             scrollEventThrottle={16}
             onScroll={suivreLaColonne}>
@@ -1522,10 +1534,10 @@ export function Exploration({
           Le geste est celui de tous les jeux mobiles ; une phrase suffit à le
           rappeler, et elle s'efface dès le premier pas.
         */}
-        {!aBouge && (
-          <View style={[styles.consigne, { bottom: marges.bottom + 118 }]} pointerEvents="none">
+        {arrivee && !aBouge && (
+          <Animated.View style={[styles.consigne, { bottom: marges.bottom + 118 }, avecLImage]} pointerEvents="none">
             <Text style={styles.consigneTexte}>Pouce gauche : marcher · droit : regarder</Text>
-          </View>
+          </Animated.View>
         )}
 
         {/*
@@ -1533,7 +1545,7 @@ export function Exploration({
           pouces, là où aucun ne se pose. Il quitte l'écran le temps de la
           photo (il n'est pas dans l'image, qui ne porte que la 3D).
         */}
-        {!capturant && (
+        {arrivee && !capturant && (
           <Presse
             accessibilityRole="button"
             accessibilityLabel="Prendre une photo de la visite"
