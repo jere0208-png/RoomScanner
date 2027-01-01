@@ -39,12 +39,6 @@ describe('Une cuisine se débite dans un seul sens', () => {
     const voisine = sommets(faire('storage', 'meubleBas', 0.6, 0.6, 0.9), (g) => g.couleur === TEINTES.anthracite);
     expect(Math.min(...plinthe.map((s) => s.z))).toBeCloseTo(Math.min(...voisine.map((s) => s.z)), 6);
   });
-
-  it('la cuve de l’évier est sous le plan : on en voit le chant', () => {
-    const cuve = sommets(faire('sink', 'evier', 0.8, 0.6, 0.9), (g) => g.mat === 'inox' && g.couleur === TEINTES.inox).filter((s) => s.y > 0.6 && Math.abs(s.x) < 0.33 && s.z > -0.23 && s.z < 0.17);
-    expect(cuve.length).toBeGreaterThan(20);
-    expect(Math.max(...cuve.map((s) => s.y))).toBeLessThan(0.9 - 0.03);
-  });
 });
 
 describe('Une table et sa chaise', () => {

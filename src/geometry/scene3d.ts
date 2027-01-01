@@ -39,7 +39,7 @@ import {
   normaleVersLaPiece,
 } from './floorplan';
 import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
-import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture } from './appearance';
+import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture, teinteDAppareil } from './appearance';
 import { couleursDesMurs } from './couleursMurs';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
@@ -1881,8 +1881,6 @@ export interface Scene {
   faces: Face3D[];
   /** Une entrée par pièce du scan. */
   rooms: SceneRoom[];
-  /** Niveau du sol dans le repère monde (m). */
-  floorY: number;
   /**
    * Chaque meuble À SA PLACE — recalé hors de la maçonnerie, posé au sol :
    * exactement là où ses faces sont dessinées. La carte graphique y pose le
@@ -2146,6 +2144,11 @@ export function buildScene(
   const contourOf = new Map(parts.map((p) => [p.roomId, p.surface?.pts]));
   const wallsOf = new Map(parts.map((p) => [p.roomId, p.walls]));
   const fallbackInterior = wallsCentroid(walls);
+  /*
+    LA SCÈNE PART DU SOL : tout s'y pose depuis zéro. Le sol du RELEVÉ, lui, est
+    vers −1,40 m (RoomPlan compte depuis l'iPhone) : `floorY` ne sert qu'à en
+    RETRANCHER une hauteur relevée, jamais à poser quoi que ce soit.
+  */
   const floorY =
     walls.length > 0 ? Math.min(...walls.map((w) => w.yCenter - w.height / 2)) : 0;
 
@@ -3480,8 +3483,7 @@ export function buildScene(
     */
     const pose = route.pose;
     if (pose) {
-      const niveau =
-        floorY + (pose.kind === 'plafond' ? Math.max(0.1, pose.niveau - 0.04) : pose.niveau);
+      const niveau = pose.kind === 'plafond' ? Math.max(0.1, pose.niveau - 0.04) : pose.niveau;
       for (let i = 1; i < pts.length; i++) {
         tronc(
           { x: pts[i - 1].x, y: niveau, z: pts[i - 1].z },
@@ -3490,21 +3492,21 @@ export function buildScene(
       }
       const debut = pts[0];
       const fin = pts[pts.length - 1];
-      if (pose.depuis !== undefined && floorY + pose.depuis < niveau - 0.05) {
+      if (pose.depuis !== undefined && pose.depuis < niveau - 0.05) {
         tronc(
-          { x: debut.x, y: floorY + pose.depuis, z: debut.z },
+          { x: debut.x, y: pose.depuis, z: debut.z },
           { x: debut.x, y: niveau, z: debut.z },
         );
       }
-      if (pose.jusqua !== undefined && floorY + pose.jusqua < niveau - 0.05) {
+      if (pose.jusqua !== undefined && pose.jusqua < niveau - 0.05) {
         tronc(
           { x: fin.x, y: niveau, z: fin.z },
-          { x: fin.x, y: floorY + pose.jusqua, z: fin.z },
+          { x: fin.x, y: pose.jusqua, z: fin.z },
         );
       }
       continue;
     }
-    const sol = floorY + 0.05;
+    const sol = 0.05;
     for (let i = 1; i < pts.length; i++) {
       tronc(
         { x: pts[i - 1].x, y: sol, z: pts[i - 1].z },
@@ -3518,7 +3520,7 @@ export function buildScene(
     if (haut !== undefined && haut > 0.1) {
       tronc(
         { x: fin.x, y: sol, z: fin.z },
-        { x: fin.x, y: floorY + haut, z: fin.z },
+        { x: fin.x, y: haut, z: fin.z },
       );
     }
   }
@@ -3951,7 +3953,7 @@ export function buildScene(
     */
     if (cl.kind === 'spotSol') {
       const rs = Math.max(0.04, spec.d / 2);
-      const ys = floorY + 0.006;
+      const ys = 0.006;
       const disque = Array.from({ length: 10 }, (_, i) => ({
         x: cl.at.x + rs * Math.cos((i / 10) * Math.PI * 2),
         y: ys,
@@ -4156,7 +4158,7 @@ export function buildScene(
       : undefined;
     // La teinte CHOISIE passe devant tout (point 9 de la réflexion « grand
     // public ») ; sinon la couleur relevée, quand on la demande.
-    const skin = (source as { teinte?: string }).teinte ?? (opts.showTextures ? obj.color : undefined);
+    const skin = (source as { teinte?: string }).teinte ?? (opts.showTextures ? teinteDAppareil(obj.category, obj.color) : undefined);
     /*
       LA MATIÈRE HABILLE LE MEUBLE — relevé du patron : « un réalisme
       profond ». Quinze volumes du même gris se ressemblent tous ; un frigo
@@ -4717,7 +4719,7 @@ export function buildScene(
     );
   }
 
-  return { faces: faces.filter(nonDegenere), rooms, floorY, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets)] };
+  return { faces: faces.filter(nonDegenere), rooms, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets)] };
 }
 
 /**
@@ -4729,8 +4731,10 @@ const ENCASTRE = /bathtub|shower|stove|oven|cooktop|dishwasher|stair|fireplace/i
 const ELEMENT_DE_CUISINE = /^(sur-mesure:)?(meublebas|meubleangle|ilot|evier|colonne(four|cuisine))/i;
 /** Posée à distance du mur : ni faïence derrière elle — un panneau de carreaux y flottait, seul —, ni plinthe coupée. */
 const EN_ILOT = /^(sur-mesure:)?baignoireilot/i;
+/** Un appareil glissé sous le plan de travail (« SousPlan:oui ») fait partie de la cuisine, lave-linge compris. */
+const sousPlan = (m: PoseDeMeuble): boolean => (m.attributes ?? []).some((a) => /^sousplan:/i.test(a));
 const estEncastre = (m: PoseDeMeuble): boolean =>
-  m.yb < 0.05 && !EN_ILOT.test(m.modele ?? '') && (ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
+  m.yb < 0.05 && !EN_ILOT.test(m.modele ?? '') && (sousPlan(m) || ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
 
 /** Ce qu'un élément appelle sur son mur : de la faïence, ou une crédence (voir `revetements`). */
 const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
@@ -4738,7 +4742,7 @@ const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
   if (/bathtub|shower/i.test(m.category)) return 'eau';
   if (/^colonne/i.test(modele) || m.height < 0.75 || m.height > 1.1) return null;
   if (/stove|cooktop/i.test(m.category) || /^(sur-mesure:)?evier/i.test(modele)) return 'cuisson';
-  return /oven|dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
+  return sousPlan(m) || /oven|dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
 };
 
 /** Les quatre coins d'un meuble posé, vus de dessus. */

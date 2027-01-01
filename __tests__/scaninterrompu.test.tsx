@@ -145,9 +145,20 @@ describe('le natif ne perd plus de passage', () => {
     const livrer = corps(m, 'private func livrerSiPret()');
     expect(livrer).toContain('for brut in bruts {');
     expect(livrer).toContain('assemblagesEnCours == 0');
-    // Réunion refusée : le passage le plus complet, et le compte de ce qui manque.
-    expect(livrer).toContain('Self.laPlusComplete(nouveaux)');
-    expect(livrer).toContain('perdus: manques + max(0, nouveaux.count - 1)');
+    // Réunion refusée : les passages qui se superposent, et le compte des autres (voir `Reperes.ensemble`).
+    expect(livrer).toContain('Self.seSuperposent(nouveaux)');
+    expect(livrer).toContain('perdus: manques + nouveaux.count - gardes.count');
+    // Le plan déjà là n'est pas remplacé.
+    expect(corps(m, 'private func livrerLesPassages(')).toContain('passages: 1,');
+    expect(corps(m, 'static func seSuperposent(')).toMatch(/guard #available\(iOS 17\.0, \*\) else \{ return laPlusComplete/);
+  });
+
+  it('app mise de côté ou session tombée : le passage suivant est d’un autre trait', () => {
+    expect(corps(m, 'override init() {')).toContain('UIApplication.didEnterBackgroundNotification');
+    expect(m).toContain('@objc private func miseDeCote() { trait &+= 1 }');
+    expect(corps(m, 'didEndWith data: CapturedRoomData')).toContain('trait &+= 1');
+    // Pris au départ du passage : ses données peuvent arriver après la coupure.
+    expect(corps(m, 'func start(fresh: Bool')).toContain('traitDuPassage = trait');
   });
 
   it('un passage sans mur ne fait plus refuser la réunion', () => {

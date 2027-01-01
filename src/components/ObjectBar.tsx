@@ -196,7 +196,10 @@ export function ObjectBar({
   passage,
   sol,
   onCaler,
+  nom = object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category),
+  onMemeLargeur,
   bloque,
+  retenu,
   onPassage,
   teinte,
   onTeinte,
@@ -254,6 +257,10 @@ export function ObjectBar({
    * l'on prévient : elle n'apparaît que si le calage change quelque chose.
    */
   onCaler?: () => void;
+  /** Son nom du catalogue — « Meuble TV », pas « Rangement » (revue « Théo ») —, ou celui que sa pile lui donne. */
+  nom?: string;
+  /** Un meuble haut au-dessus d'un meuble bas : ses deux bords sur les siens. */
+  onMemeLargeur?: { mot: string; faire: () => void };
   /**
    * LE NIVEAU DU SOL DU PLAN, dans le repère du scan (voir `solDesMurs`).
    * RoomPlan ne met pas le sol à zéro : sans lui, un frigo posé par terre se
@@ -262,6 +269,11 @@ export function ObjectBar({
   sol?: number;
   /** Le meuble heurte le battant d'une porte : la phrase qui le dit. */
   bloque?: string | null;
+  /**
+   * La mesure tapée n'est pas passée : la phrase qui dit quoi écarter. Elle
+   * prend la place des flèches, qui pousseraient CE meuble-ci.
+   */
+  retenu?: string | null;
   onPassage?: () => void;
   /**
    * LA COULEUR DU MEUBLE EN 3D — relevé du patron, point 9 de la réflexion
@@ -287,8 +299,6 @@ export function ObjectBar({
   onHauteur?: (h: number) => void;
 }) {
   const verrou = estVerrouille(object);
-  /** Son nom du catalogue — « Meuble TV », pas « Rangement » (revue « Théo »). */
-  const nom = object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category);
   const lu = useLuDansLeBandeau();
   /** Le dessous du meuble, au-dessus du sol. */
   const pose = object.transform[13] - object.height / 2 - (sol ?? 0);
@@ -330,7 +340,7 @@ export function ObjectBar({
         onPrompt({
           title: titre,
           subtitle:
-            sous ?? `${frCategory(object.category)} — la mesure se prend au sol.`,
+            sous ?? `${nom} — la mesure se prend au sol.`,
           value: fr2(valeur),
           unit: 'm',
           numeric: true,
@@ -478,7 +488,7 @@ export function ObjectBar({
         patron l'a retiré (« enlève le “rentre” lors de la sélection d'un
         meuble ») : seule l'alerte s'affiche.
       */}
-      {((passage && !passage.ok) || bloque || onCaler) && (
+      {((passage && !passage.ok) || bloque || onCaler || onMemeLargeur) && (
         <View style={[local.verdicts, styles.bandeauFilet]}>
           {passage && !passage.ok && (
             <Presse
@@ -496,6 +506,21 @@ export function ObjectBar({
               </Text>
             </Presse>
           )}
+          {onMemeLargeur ? (
+            <Presse
+              accessibilityRole="button"
+              accessibilityLabel={onMemeLargeur.mot}
+              hitSlop={6}
+              style={[local.puce, { backgroundColor: `${palette.blue}1F` }]}
+              onPress={onMemeLargeur.faire}>
+              <Svg width={14} height={14} viewBox="0 0 24 24">
+                <Path d="M4 2v20M20 2v20M7 5h10v5H7zM7 14h10v5H7z" stroke={palette.blue} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+              </Svg>
+              <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                {onMemeLargeur.mot}
+              </Text>
+            </Presse>
+          ) : null}
           {onCaler ? (
             <Presse
               accessibilityRole="button"
@@ -512,17 +537,23 @@ export function ObjectBar({
             </Presse>
           ) : null}
           {bloque ? (
-            <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(1)}>
+            <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(2)}>
               {bloque}
             </Text>
           ) : null}
         </View>
       )}
-      {(onNudge || verrou) && (
+      {(onNudge || verrou || retenu) && (
         /* Le filet passe ICI : au-dessus de ce qui règle, sous ce qui nomme.
            Voir `bandeauFilet`. */
         <View style={[styles.nudgeRow, styles.bandeauFilet, local.fleches]}>
-          {onNudge && !verrou && (
+          {retenu ? (
+            <View style={local.placeDesFleches}>
+              <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(2)}>
+                {retenu}
+              </Text>
+            </View>
+          ) : onNudge && !verrou && (
             <>
               {fleche('Déplacer vers le haut', 0, -1, SOLAIRES.flecheHaut)}
               {fleche('Déplacer vers la gauche', -1, 0, SOLAIRES.flecheGauche)}
@@ -533,7 +564,7 @@ export function ObjectBar({
               <Text style={styles.nudgeNote} maxFontSizeMultiplier={1}>1 cm · maintenir</Text>
             </>
           )}
-          {verrou && <Text style={[styles.nudgeNote, local.notePleine]} maxFontSizeMultiplier={PLAFOND_BARRE}>Verrouillé : il ne bouge plus.</Text>}
+          {verrou && !retenu && <Text style={[styles.nudgeNote, local.notePleine]} maxFontSizeMultiplier={PLAFOND_BARRE}>Verrouillé : il ne bouge plus.</Text>}
         </View>
       )}
       {/*
@@ -572,7 +603,7 @@ export function ObjectBar({
               object.height,
               (v) => onHeight(v, undefined),
               undefined,
-              `${frCategory(object.category)} — du dessous au dessus.`,
+              `${nom} — du dessous au dessus.`,
               undefined,
               'H',
             )}
@@ -612,6 +643,8 @@ const local = StyleSheet.create({
   cadenas: { marginRight: 4 },
   notePleine: { flexShrink: 1 },
   fleches: { gap: 5 },
+  /** La hauteur d'une flèche (`nudgeBtn`) : la phrase ne change pas celle de la fiche. */
+  placeDesFleches: { minHeight: 34, flexShrink: 1, justifyContent: 'center' },
   puce: {
     flexDirection: 'row',
     alignItems: 'center',
