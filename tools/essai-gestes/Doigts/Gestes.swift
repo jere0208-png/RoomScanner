@@ -69,7 +69,7 @@ final class Gestes: XCTestCase {
     try ouvrir(); let o = app.coordinate(withNormalizedOffset: .zero)
     // D'abord agrandi : la fiche s'ouvre-t-elle encore sous le doigt ?
     pincerEn(CGPoint(x: 298, y: 301), 2.2); photo("v0-zoom")
-    for (nom, x, y) in [("fenêtre", 298.0, 306.0), ("lit", 320.0, 500.0), ("porte", 215.0, 560.0)] {
+    for (nom, x, y) in [("fenêtre-301", 298.0, 301.0), ("fenêtre-301-bis", 298.0, 301.0), ("fenêtre", 298.0, 306.0), ("lit", 320.0, 500.0), ("porte", 170.0, 560.0)] {
       o.withOffset(CGVector(dx: x, dy: y)).tap(); sleep(2); let f = voir("Fermer la sélection"); dire(f.exists, "agrandi, toucher \(nom) ouvre sa fiche"); photo("z-\(nom)"); if f.exists { f.tap(); sleep(2) }
     }
     toucher("Recadrer", 4, 2)
@@ -87,7 +87,7 @@ final class Gestes: XCTestCase {
     let r = voir("Recadrer"), t = voir("3D"); guard r.waitForExistence(timeout: 4), t.exists else { dire(false, "pas de pastille"); return }
     let b = CGPoint(x: t.frame.midX, y: t.frame.midY), a = CGPoint(x: r.frame.midX, y: r.frame.midY)
     // D'abord l'outil seul : un appui dans le vide, puis « 3D ». Ensuite « Recadrer », puis « 3D ».
-    for (i, (p, apres)) in [(CGPoint(x: 201, y: 620), 0.18), (a, 0.1), (a, 0.18), (a, 0.3), (a, 0.6)].enumerated() {
+    for (i, (p, apres)) in [(CGPoint(x: 201, y: 620), 0.18), (a, 0.1), (a, 0.3), (a, 0.18)].enumerated() {
       if i > 0 { glisser(10, 190); _ = voir("Recadrer").waitForExistence(timeout: 4) }
       let fini = expectation(description: "deux appuis \(i)")
       deuxAppuis(p, b, apres) { e in if let e { print("DOIGTS REFUSÉS : \(e)") }; fini.fulfill() }
