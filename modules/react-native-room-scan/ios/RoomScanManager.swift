@@ -1026,6 +1026,9 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       DispatchQueue.main.async { self.abandonner() }
       return
     }
+    // RoomPlan pas encore parti : sa session ne s'arrête pas, elle se rend.
+    if raccord != nil { relacherLaVue() }
+    rienCommence = false
     abandonne = true
     enPause = true
     habillage.eteindre()
@@ -1078,11 +1081,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     }
     // RoomPlan n'était pas encore parti : un passage sans un mur, comme si l'on terminait aussitôt.
     if raccord != nil || rienCommence {
-      rienCommence = false
-      relacherLaVue()
-      secours.fermer()
-      secours.effacer()
-      tenirEveille(false)
+      abandonner()
       resolve(["modelPath": "", "surfaces": [], "objects": [], "passages": 1, "passagesPerdus": 0] as [String: Any])
       return
     }
@@ -1688,8 +1687,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     if !raccordDit.isEmpty { reprises["raccord"] = raccordDit }
     // Ce que chaque scan a vu, pour le remettre sur les autres (voir `geometry/passagesRecales`).
     let lots = Reperes.lots(reunis.map { r in
-      (repere: r.repere, ids: (r.piece.walls + r.piece.doors + r.piece.windows + r.piece.openings).map { $0.identifier.uuidString }
-        + r.piece.objects.map { $0.identifier.uuidString })
+      var ids: [UUID] = (r.piece.walls + r.piece.doors + r.piece.windows + r.piece.openings).map { $0.identifier }
+      ids += r.piece.objects.map { $0.identifier }
+      if #available(iOS 17.0, *) { ids += r.piece.floors.map { $0.identifier } }
+      return (repere: r.repere, ids: ids.map { $0.uuidString })
     })
     if lots.count > 1 {
       payload["lots"] = lots

@@ -31,6 +31,8 @@ interface Lot {
   baies: WallSeg[];
   /** De quel côté chaque mur a sa pièce (normale unitaire) ; absent : ce n'est pas un mur de la pièce du passage. */
   dedans: Map<string, Pt>;
+  /** De même, pour ceux de la pièce d'avant, revus : le coin qu'ils font ensemble le dit. */
+  revus: Map<string, Pt>;
 }
 /** Un tour autour de `c`, puis un pas. */
 interface Pose { angle: number; c: Pt; d: Pt }
@@ -50,7 +52,8 @@ const placer = ({ angle, c, d }: Pose, p: Pt): Pt => {
 const bouger = (pose: Pose, l: Lot): Lot => {
   const seg = (w: WallSeg) => ({ ...w, a: placer(pose, w.a), b: placer(pose, w.b) });
   const tour: Pose = { angle: pose.angle, c: { x: 0, z: 0 }, d: { x: 0, z: 0 } };
-  return { murs: l.murs.map(seg), baies: l.baies.map(seg), dedans: new Map([...l.dedans].map(([id, n]) => [id, placer(tour, n)])) };
+  const tourner = (m: Map<string, Pt>) => new Map([...m].map(([id, n]) => [id, placer(tour, n)]));
+  return { murs: l.murs.map(seg), baies: l.baies.map(seg), dedans: tourner(l.dedans), revus: tourner(l.revus) };
 };
 
 /** Les bornes de `w` le long de `u`, depuis `o`. */
@@ -83,7 +86,16 @@ function lotDe(segments: WallSeg[]): Lot {
     });
     if (!devant) dedans.set(w.id, cotes[0]);
   }
-  return { murs, baies: segments.filter((w) => w.type !== 'wall'), dedans };
+  const autres = murs.filter((w) => !dedans.has(w.id));
+  const revus = new Map<string, Pt>();
+  for (const w of autres) {
+    const [m, n] = [milieu(w), normale(unite(w))];
+    const coins = autres.filter((v) => Math.abs(scal(unite(v), unite(w))) < 0.3
+      && [v.a, v.b].some((p) => [w.a, w.b].some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 0.3)));
+    const cotes = new Set(coins.map((v) => Math.sign(scal(moins(milieu(v), m), n))));
+    if (cotes.size === 1) revus.set(w.id, cotes.has(1) ? n : { x: -n.x, z: -n.z });
+  }
+  return { murs, baies: segments.filter((w) => w.type !== 'wall'), dedans, revus };
 }
 
 /** Le tour que racontent les murs longés des deux côtés : la médiane, chacun pour sa longueur. */
@@ -137,17 +149,19 @@ function parLesMursRevus(lot: Lot, avant: Lot): Mesure[] {
   return lot.murs.flatMap((v) => {
     const u = unite(v);
     const n = normale(u);
-    const sien = lot.dedans.get(v.id);
+    const sien = lot.dedans.get(v.id) ?? lot.revus.get(v.id);
     const faces = avant.murs.flatMap((w) => {
       const chez = avant.dedans.get(w.id);
       const d = ecart(v, w, n);
       if (!chez || Math.abs(scal(u, unite(w))) < 0.99 || Math.abs(d) > PAS_MAX || commun(v, w) < 0.6 * segLength(v)) return [];
-      // Sa pièce est du même côté, ou bien ce n'est pas un mur de la pièce neuve : il a les bouts de l'ancien.
+      // Sa pièce est du même côté ; revu seul, sans coin pour le dire, il a les bouts de l'ancien.
       const [[a, b], [e, f]] = [bornes(v, v.a, u), bornes(w, v.a, u)];
       const memeFace = sien ? scal(sien, chez) > 0.9 : ferme && Math.abs(a - e) < 0.25 && Math.abs(b - f) < 0.25;
       return memeFace ? [d] : [];
     });
-    return faces.length === 1 ? [{ n, d: faces[0], sigma: BRUIT_MUR }] : [];
+    // Déjà scanné deux fois, il compte une fois ; deux murs possibles, aucun.
+    return faces.length > 0 && Math.max(...faces) - Math.min(...faces) < 0.04
+      ? [{ n, d: faces.reduce((s, x) => s + x, 0) / faces.length, sigma: BRUIT_MUR }] : [];
   });
 }
 
@@ -217,7 +231,7 @@ export function passagesRecales(r: ScanResult): ScanResult {
     if (pose) poses.set(i, pose);
     const pose2 = pose ? bouger(pose, lu) : lu;
     avant = avant
-      ? { murs: [...avant.murs, ...pose2.murs], baies: [...avant.baies, ...pose2.baies], dedans: new Map([...avant.dedans, ...pose2.dedans]) }
+      ? { murs: [...avant.murs, ...pose2.murs], baies: [...avant.baies, ...pose2.baies], dedans: new Map([...avant.dedans, ...pose2.dedans]), revus: avant.revus }
       : pose2;
   });
   if (poses.size === 0) return r;
@@ -225,5 +239,15 @@ export function passagesRecales(r: ScanResult): ScanResult {
     const pose = poses.get(lotDUn(s.id));
     return pose ? deplacer(pose, s) : s;
   };
-  return { ...r, surfaces: surfaces.map(poser), objects: (r.objects ?? []).map(poser) };
+  const sols = r.sols?.map((s) => {
+    const pose = poses.get(lotDUn(s.id));
+    if (!pose) return s;
+    const coins = s.coins.slice();
+    for (let i = 0; i + 1 < coins.length; i += 2) {
+      const p = placer(pose, { x: coins[i], z: coins[i + 1] });
+      [coins[i], coins[i + 1]] = [p.x, p.z];
+    }
+    return { ...s, coins };
+  });
+  return { ...r, surfaces: surfaces.map(poser), objects: (r.objects ?? []).map(poser), ...(sols ? { sols } : {}) };
 }

@@ -524,6 +524,37 @@ Le patron a choisi la proposition B : l'image reste nue, ce qui est reconnu s'al
 
 À vérifier sur un vrai iPhone, et nulle part ailleurs : que nos formes tombent sur les traits d'Apple (on suppose qu'il remplit l'écran comme nous), le tremblement quand on tourne vite, et si les photos sont plus nettes.
 
+## LE LOGEMENT PIÈCE PAR PIÈCE : UNE SEULE ORIGINE (01/01/2027, nuit)
+**Lu** (doc Apple et notre Swift). `StructureBuilder` ne réunit que des scans de même origine : « otherwise, the function fails with an error ». « Terminer » arrête ARKit et rend la vue ; « Scanner une autre pièce » ouvrait une session neuve, donc une origine neuve. L'erreur d'Apple était avalée, et la pièce se posait À CÔTÉ du plan, à glisser à la main : aucune cloison partagée, et plus aucune réunion possible ensuite.
+**Supposé**, faute d'iPhone : qu'ARKit se reconnaît en moins de cinq secondes, et que RoomPlan garde l'origine en démarrant.
+
+**Ce que fait l'app.** En terminant, elle garde en mémoire la carte du monde d'ARKit (jamais sur le disque, jamais envoyée, sans ses ancres). La pièce suivante la lui rend, attend qu'il s'y reconnaisse, puis lance RoomPlan (`RoomScanRaccord.swift`). Si Apple refuse encore alors que l'origine est la même, les passages se livrent ensemble et le plan les réunit.
+Puis chaque scan est remis d'un bloc sur les précédents (`geometry/passagesRecales.ts`) : murs remis parallèles, porte commune face à face, mur revu sur lui-même. Sans preuve, rien ne bouge ; 30 cm et 6° au plus.
+
+| Cas | Ce qui se passe | Vérifié par |
+|---|---|---|
+| Une seule pièce, pause et reprise | le chemin d'avant, inchangé | épreuves, compilation |
+| Autre pièce tout de suite, reconnue | même origine | essai Swift ; iPhone à faire |
+| Pas reconnue en 5 s, noir, aucune image, ARKit reparti de zéro | vue neuve, scan d'avant, pièce à côté | essais Swift |
+| Arrière-plan ou pause pendant la recherche | on reprend à neuf | lecture ; iPhone à faire |
+| « Terminer » ou quitter pendant la recherche | « Aucune pièce ajoutée », plan intact | lecture ; iPhone à faire |
+| Lendemain, app relancée, mémoire basse, autre étage | pas de carte : le scan d'avant | lecture |
+| RoomPlan déplace l'origine en partant | vu (plus de 50 cm) : monde à part, comme avant | lecture ; iPhone à faire |
+| Apple refuse, même origine | livrés ensemble, le plan réunit | lecture ; iPhone à faire |
+
+**Mesuré** sur des scans simulés (bruit 1 cm ; cinq logements : côte à côte, couloir, coin, carré de quatre, ancien de travers), tirage neuf (graine 730000, 300 logements par case). Juste = toutes les pièces, surfaces à 5 %, une cloison par mur partagé, chaque porte une fois. Les deux colonnes ont la MÊME origine ; l'épaisseur est l'erreur de neuf cloisons sur dix.
+
+| Dérive d'un scan à l'autre (écart type) | Sans remise en place | Avec |
+|---|---|---|
+| aucune | 300, 10 mm | 300, 12 mm |
+| 1,5 cm, 0,3° | 300, 26 mm | 300, 16 mm |
+| 3 cm, 0,8° | 291, 58 mm | 300, 16 mm |
+| 6 cm, 1,5° | 244, 103 mm | 299, 16 mm |
+| 10 cm, 3° | 154, 160 mm | 263, 25 mm |
+
+Ce tableau suppose que la personne montre un coin de la pièce d'avant en entrant, ce que la reconnaissance d'ARKit demande de toute façon. Sans cela (le mur d'avant revu une fois sur deux), les pièces tiennent encore, l'épaisseur beaucoup moins : à 3 cm et 0,8°, 298 → 299 justes et 62 → 55 mm ; à 6 cm et 1,5°, 268 → 291 et 100 → 92 mm ; à 10 cm et 3°, 178 → 249 et 156 → 151 mm. **Limite** : sans un mur revu, rien ne sépare la dérive de l'épaisseur ; elle reste à mesurer. Et sans aucune dérive, la remise en place coûte 1 à 2 mm.
+À refaire : `PIECES=60 GRAINE=… nice npx jest --maxWorkers=1 pieceparpiece -t "grand tableau"`.
+
 ## L’essai unique sur l’iPhone du patron : ce que son diagnostic doit dire
 Un seul scan : la baie et son dessus d’abord, trente secondes dans une autre app au milieu, retour au même endroit, puis la pièce voisine. Puis, à l’accueil, les options de ce plan › « Diagnostiquer le plan », **avant tout autre scan** : le suivant efface ces nombres. Tout est sous `journal.dernierScan` ; `__tests__/essaiunique.test.tsx` vérifie que chacun y arrive.
 1. **Flou réel** (`mesures.photos`) : `file` de chaque photo, en pixels (médiane au 01/01 : 11), face à `prises`, `filees`, `calmes`. Une `pose` longue accuse la nuit ; courte, la main.
@@ -531,6 +562,7 @@ Un seul scan : la baie et son dessus d’abord, trente secondes dans une autre a
 3. **Ce que l’iPhone a réuni** (`mesures.reprises`) : `interrompu` doit être vrai, sinon l’essai ne répond pas ; `reunion` dit gardée, refusée ou écartée ; `commun` (mètres de mur) et `travers` (%) disent si l’on a eu raison.
 4. **Ouvertures** (`mesures.reprises.passages`) : `memes` et `contraires`. Des contraires sur une réunion juste, et la règle ne doit jamais rien écarter.
 5. **Coffre** (`reliefs.hauts.mesures`) : `etat`, `avance` et `hauteur` (mm), à comparer au mètre ; `champ` et `lent` disent si la baie a été regardée ; `profondeur` (`mesures.lecture.baies`) montre la matière, tranche par tranche.
+6. **La pièce suivante** (`mesures.reprises`) : « Scanner une autre pièce » aussitôt après « Terminer », en restant d’abord devant la porte. `raccord` donne `issue` (« retrouve » : ça marche ; « saut » : RoomPlan a déplacé l’origine), `attente` en secondes, `points` de la carte. `mondes` doit valoir 1. `erreur` nomme le refus d’Apple, `ensemble` dit qu’on s’en est passé, `reconnus` (%) si ses murs gardent leur nom : à zéro, rien ne se remet en place. **Le nombre qui tranche** : `porte`, de combien la porte commune a glissé (cm), puis l’épaisseur lue.
 
 ## La barre du contre-expert (l'essentiel)
 **Promesse** : une avancée ou un creux d'au moins 6 cm, large d'au moins 15 cm, balayé à moins de 2,50 m, à 3 cm près neuf fois sur dix. De 3 à 6 cm, ne rien dessiner ; sous 3 cm, c'est du bruit. Jamais « cloison de 72 » ou « de 98 ».
@@ -569,4 +601,4 @@ Les 4, 5 et 7 ne se négocient pas. Tant que 1, 11 et 12 ne sont pas mesurés su
 1. Lire la réponse du relevé du patron, et choisir la matière.
 2. Le coffre de volet, de bout en bout, avec un lecteur neuf qui voit les plis d'une cantonnière et les joues d'un coffre.
 3. Les coffres dans les questions de fin de scan.
-Ensuite : une seule origine pour toutes les pièces d'un logement. Apple la demande pour réunir des scans ; aujourd'hui chacune a la sienne, cause probable des réunions refusées.
+Une seule origine par logement : écrite le 01/01/2027, à prouver sur iPhone (voir « Le logement pièce par pièce »).

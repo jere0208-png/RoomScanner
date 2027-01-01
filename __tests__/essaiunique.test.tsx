@@ -55,7 +55,9 @@ const RELEVE = {
     reprises: {
       interrompu: true,
       reunion: 'gardee',
-      passages: [{ coupe: true, commun: 3.4, travers: 0, memes: 2, contraires: 1 }],
+      passages: [{ coupe: true, commun: 3.4, travers: 0, memes: 2, contraires: 1, porte: [3, 9] }],
+      mondes: 1, erreur: 'invalidRoomLocation', ensemble: true, reconnus: 100,
+      raccord: { issue: 'retrouve', attente: 1.8, points: 5200 },
       retours: [{ cause: 'fond', absence: 31, retrouve: true, saut: 4, suivi: [{ etat: 'relocalise', a: 0.2 }, { etat: 'normal', a: 3.1 }] }],
     },
   },
@@ -102,6 +104,11 @@ const ATTENDU: Record<string, [chemin: string, natif: string | null][]> = {
   ouvertures: [
     ['mesures.reprises.passages.0.memes', 'RoomScanReperes'], ['mesures.reprises.passages.0.contraires', 'RoomScanReperes'],
     ['mesures.reprises.passages.0.commun', 'RoomScanReperes'], ['mesures.reprises.passages.0.travers', 'RoomScanReperes'],
+  ],
+  'pièce suivante': [
+    ['mesures.reprises.raccord.issue', 'RoomScanManager'], ['mesures.reprises.raccord.attente', 'RoomScanManager'], ['mesures.reprises.raccord.points', 'RoomScanManager'],
+    ['mesures.reprises.mondes', 'RoomScanManager'], ['mesures.reprises.erreur', 'RoomScanManager'], ['mesures.reprises.ensemble', 'RoomScanManager'],
+    ['mesures.reprises.reconnus', 'RoomScanManager'], ['mesures.reprises.passages.0.porte.0', 'RoomScanReperes'],
   ],
   coffre: [
     ['reliefs.hauts.mesures.0.etat', null], ['reliefs.hauts.mesures.0.avance', null], ['reliefs.hauts.mesures.0.hauteur', null],
