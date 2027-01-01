@@ -66,8 +66,14 @@ final class Gestes: XCTestCase {
   func testFilm() throws { try ouvrir(); pincer(90, 1.7, degres: 30); glisser(30, 110); sleep(2); toucher("Recadrer", 4, 2) }
   /// La fenêtre de la chambre : sans volet, roulant, battants. Le battant est-il dessiné plein ?
   func testVolets() throws {
-    try ouvrir(); pincerEn(CGPoint(x: 298, y: 301), 2.2); photo("v0-zoom")
-    let o = app.coordinate(withNormalizedOffset: .zero); o.withOffset(CGVector(dx: 298, dy: 301)).tap(); sleep(2); photo("v1-fiche")
+    try ouvrir(); let o = app.coordinate(withNormalizedOffset: .zero)
+    // D'abord agrandi : la fiche s'ouvre-t-elle encore sous le doigt ?
+    pincerEn(CGPoint(x: 298, y: 301), 2.2); photo("v0-zoom")
+    for (nom, x, y) in [("fenêtre", 298.0, 306.0), ("lit", 320.0, 500.0), ("porte", 215.0, 560.0)] {
+      o.withOffset(CGVector(dx: x, dy: y)).tap(); sleep(2); let f = voir("Fermer la sélection"); dire(f.exists, "agrandi, toucher \(nom) ouvre sa fiche"); photo("z-\(nom)"); if f.exists { f.tap(); sleep(2) }
+    }
+    toucher("Recadrer", 4, 2)
+    o.withOffset(CGVector(dx: 298, dy: 301)).tap(); sleep(2); photo("v1-fiche")
     for (i, mot) in ["roulant", "battants", "sans", "roulant-encore", "battants-encore"].enumerated() {
       let b = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Volets de la fen'")).allElementsBoundByIndex.filter { $0.isHittable && $0.frame.height < 120 }
       dire(!b.isEmpty, "le bouton du volet est là (\(mot)) : \(b.map { $0.label })"); if b.isEmpty { print(app.debugDescription.prefix(9000)); photo("v-perdu"); return }

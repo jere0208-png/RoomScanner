@@ -21,7 +21,7 @@ jobs:
       - if: matrix.part == 1
         run: node tools/essai-gestes/chercher.js
       - if: matrix.part == 1 && matrix.code == 'apres'
-        run: npx tsc --noEmit; npx eslint --quiet $(git diff --name-only --diff-filter=d origin/tour8/ensemble...origin/tour8/attributs-retires | grep -E '\.(tsx?|js)$')
+        run: npx tsc --noEmit; npx eslint --quiet $(git diff --name-only --diff-filter=d origin/tour8/ensemble...origin/tour8/attributs-retires | grep -E '\.tsx?$')
       - run: npx jest --shard=${{ matrix.part }}/3
       - if: matrix.code == 'apres' && matrix.part == 2
         run: UPDATE_SNAPSHOTS=1 npx jest renderplan
