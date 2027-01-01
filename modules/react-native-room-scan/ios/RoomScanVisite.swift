@@ -72,7 +72,7 @@ import simd
  */
 @objc(RoomScanVisite)
 final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
-  private let vue = SCNView(frame: .zero)
+  private let vue = VueTenue(frame: .zero)
   private let scene = SCNScene()
   private let oeil = SCNNode()
   /// Le bâti : remplacé d'un bloc quand la scène change, jamais retouché.
@@ -941,6 +941,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   private func liberer() {
     phase = .libre
+    vue.occupee = false
     let suite = enAttente
     enAttente = []
     for e in suite { e.faire() }
@@ -1596,13 +1597,17 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         deux, l'écran l'attendait (jusqu'à 5,6 s sur l'iPhone simulé). Hors de
         l'écran, rien ne se dessine : la scène s'y pose, puis la vue va à l'abri.
       */
-      if ici != nil { vue.removeFromSuperview() }
+      if ici != nil {
+        vue.layoutIfNeeded()
+        vue.removeFromSuperview()
+      }
       SCNTransaction.flush()
       vue.scene = scene
       vue.pointOfView = oeil
       SCNTransaction.flush()
       if let ici = ici { mettreALAbri(ici) }
       phase = vide ? .libre : .prepare
+      vue.occupee = phase == .prepare
     }
     if !premiereAnnoncee && !gBati.childNodes.isEmpty {
       verrouDeCourse.lock()
@@ -3037,6 +3042,34 @@ final class RoomScanVisiteRegie: NSObject {
 final class RoomScanVisiteManager: RCTViewManager {
   override static func requiresMainQueueSetup() -> Bool { true }
   override func view() -> UIView! { RoomScanVisite() }
+}
+
+/**
+ * LA VUE DE SCENEKIT, SANS ATTENDRE LA CARTE GRAPHIQUE. Changer sa taille ou ses
+ * bords pendant la première image attend que celle-ci soit finie, l'écran figé :
+ * 1 à 8 s mesurées sur l'iPhone simulé. On le lui dit donc ensuite.
+ */
+private final class VueTenue: SCNView {
+  private var bordsChanges = false
+  private var tailleChangee = false
+  /// La première image se prépare.
+  var occupee = false {
+    didSet {
+      guard oldValue, !occupee else { return }
+      if bordsChanges { super.safeAreaInsetsDidChange() }
+      if tailleChangee { setNeedsLayout() }
+      bordsChanges = false
+      tailleChangee = false
+    }
+  }
+
+  override func safeAreaInsetsDidChange() {
+    if occupee { bordsChanges = true } else { super.safeAreaInsetsDidChange() }
+  }
+
+  override func layoutSubviews() {
+    if occupee { tailleChangee = true } else { super.layoutSubviews() }
+  }
 }
 
 /**
