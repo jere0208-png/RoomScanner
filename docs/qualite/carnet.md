@@ -23,7 +23,7 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
   - `partsGarnies` (`modelesReglables3d.ts`) : les planches se partagent un budget ; une planche de plus retire des objets, n'en déplace aucun. À sept planches, deux ou trois objets par planche.
   - Un anneau réduit à un point, un triangle sans surface ne partent plus (4 % du catalogue, rien à voir à l'œil).
 - Bornes tenues par `catalogueleger` : 120 lots pour tout le catalogue, 11 par article, 2 100 triangles (lits et canapés 3 000), 3 000 pour toute étagère réglée, 50 lots pour un séjour plein.
-- GAIN SUIVANT, non codé : en Swift (`RoomScanVisite.swift`), un seul maillage sans couleur portant l'ombre de tous les meubles, sur le modèle de `noeudDesOmbres` pour les murs ; les lots de couleur cesseraient de porter ombre (`castsShadow = false`). Aujourd'hui chaque lot est redessiné dans chaque carte d'ombre : maquette du T3, environ 273 dessins par image, 59 ensuite. Calculé avant l'allègement, pas essayé. À surveiller : la transparence (verre et feuilles), un meuble qu'on déplace (le maillage d'ombre suit), la mémoire (positions en double).
+- GAIN SUIVANT, FAIT le 01/01/2027 : un seul maillage porte l'ombre de tous les meubles, 237 → 61 dessins mesurés (voir « Suite du réalisme 3D »).
 - Derniers choix : une rangée en tête du catalogue (`derniersMeubles.ts`), clés seulement ; garder aussi la matière serait mieux.
 - Épreuve à tenir : `reglagesdumeuble` (caisse, budget, chaque choix change l'image).
 - Créer un appartement complet de zéro : agent UX. Idées à voter : veille.
