@@ -1,0 +1,715 @@
+1798800115.1169 methodes newLibraryWithDescriptor:error: newLibraryWithData:error: newLibraryWithImageFilterFunctionsSPI:imageFilterFunctionInfo:error: newLibraryWithSource:options:error: newLibraryWithURL:error: newRenderPipelineStateWithDescriptor:options:completionHandler: newLibraryWithCIFilters:imageFilterFunctionInfo:error: newLibraryWithDAG:functions:error: newLibraryWithDescriptor:completionHandler: newLibraryWithDescriptorSPI:error: newLibraryWithFile:error: newLibraryWithSource:options:completionHandler: newLibraryWithStitchedDescriptor:completionHandler: newLibraryWithStitchedDescriptor:error: newLibraryWithStitchedDescriptorSPI:error: newRenderPipelineStateWithDescriptor:completionHandler: newRenderPipelineStateWithDescriptor:error: newRenderPipelineStateWithDescriptor:options:reflection:error: newLibraryWithDescriptor:destinationBinaryArchive:error: newLibraryWithFunctionArray:error: newLibraryWithSource:options:compilerTask:completionHandler: newLibraryWithSource:options:compilerTask:error: newLibraryWithStitchedDescriptor:destinationBinaryArchive:error: newLibraryWithSource:options:warnings:error:
+1798800115.0580 assemblage
+1798800115.1202 memoire 59
+1798800115.1300 js 72
+1798800115.1714 memoire 60
+1798800118.0600 releve
+1798800118.1081 memoire 61
+1798800118.1340 lampes 8
+1798800118.2098 memoire 62
+1798800118.2350 etat voile=pose
+1798800118.2370 etat vue=2d
+1798800118.2370 etat enFin=true
+1798800118.2370 etat explorant=false
+1798800118.2370 etat passage=null
+1798800118.2370 etat maquette=false
+1798800118.2370 etat choix=rien
+1798800118.2370 etat fiche=false
+1798800118.2480 js 189
+1798800118.2659 memoire 64
+1798800118.2710 vu voile=pose
+1798800118.2710 vu vue=2d
+1798800118.2710 vu enFin=true
+1798800118.2710 vu explorant=false
+1798800118.2710 vu passage=null
+1798800118.2710 vu maquette=false
+1798800118.2710 vu choix=rien
+1798800118.2710 vu fiche=false
+1798800118.3766 memoire 67
+1798800118.5089 memoire 69
+1798800118.5530 js 282
+1798800118.5670 memoire 73
+1798800118.5851 cibles
+1798800118.5854 cible 201 90 Votre plan est prêt
+1798800118.5855 cible 201 119 5 pièces · 48,00 m² · plafond à 2,50 m
+1798800118.5857 cible 201 418 Autour du meuble Tapis
+1798800118.5858 cible 201 418 Autour du meuble Réfrigérateur
+1798800118.5858 cible 201 418 Autour du meuble Meuble bas 120
+1798800118.5859 cible 201 418 Autour du meuble Plaque de cuisson
+1798800118.5859 cible 201 418 Autour du meuble Four encastré
+1798800118.5860 cible 201 418 Autour du meuble Table à manger
+1798800118.5860 cible 201 418 Autour du meuble Chaise
+1798800118.5860 cible 201 418 Autour du meuble Chaise
+1798800118.5861 cible 201 418 Autour du meuble Chaise
+1798800118.5861 cible 201 418 Autour du meuble Chaise
+1798800118.5861 cible 201 418 Autour du meuble Canapé 2 places
+1798800118.5862 cible 201 418 Autour du meuble Table basse
+1798800118.5862 cible 201 418 Autour du meuble Fauteuil
+1798800118.5863 cible 201 418 Autour du meuble Plante verte
+1798800118.5863 cible 201 418 Autour du meuble Lit double 140
+1798800118.5864 cible 201 418 Autour du meuble Table de chevet
+1798800118.5864 cible 201 418 Autour du meuble Table de chevet
+1798800118.5865 cible 201 418 Autour du meuble Armoire 2 portes
+1798800118.5865 cible 201 418 Autour du meuble Douche
+1798800118.5865 cible 201 418 Autour du meuble Meuble vasque
+1798800118.5866 cible 201 418 Autour du meuble WC
+1798800118.5866 cible 201 418 Autour du meuble Lave-linge
+1798800118.5866 cible 201 418 Autour du meuble Bureau
+1798800118.5867 cible 201 418 Autour du meuble Fauteuil de bureau
+1798800118.5867 cible 201 418 Autour du meuble Bibliothèque haute
+1798800118.5868 cible 201 418 Autour du meuble Plante verte
+1798800118.5869 cible 201 418 Porte
+1798800118.5869 cible 201 418 Passage libre
+1798800118.5869 cible 201 418 Porte
+1798800118.5869 cible 201 418 Porte
+1798800118.5869 cible 201 418 Porte
+1798800118.5870 cible 201 418 Fenêtre à deux battants
+1798800118.5870 cible 201 418 Porte-fenêtre
+1798800118.5870 cible 201 418 Fenêtre à deux battants
+1798800118.5870 cible 201 418 Fenêtre à deux battants
+1798800118.5871 cible 201 418 Fenêtre à un battant
+1798800118.5871 cible 201 418 Point lumineux DCL
+1798800118.5871 cible 201 418 Point lumineux DCL
+1798800118.5872 cible 201 418 Point lumineux DCL
+1798800118.5872 cible 201 418 Point lumineux DCL
+1798800118.5872 cible 201 418 Bouche de VMC
+1798800118.5873 cible 201 418 Point lumineux DCL
+1798800118.5873 cible 201 418 Point lumineux DCL
+1798800118.5873 cible 201 418 Détecteur de fumée
+1798800118.5874 cible 130 411 Séjour-cuisine, 21,00 mètres carrés
+1798800118.5875 cible 285 393 Chambre, 10,80 mètres carrés
+1798800118.5875 cible 257 460 Salle de bains, 7,20 mètres carrés
+1798800118.5876 cible 119 487 Pièce 4, 4,68 mètres carrés
+1798800118.5876 cible 187 444 Entrée, 4,32 mètres carrés
+1798800118.5877 cible 56 652 2D
+1798800118.5877 cible 56 652 2D
+1798800118.5878 cible 100 652 3D
+1798800118.5878 cible 100 652 3D
+1798800118.5878 cible 201 739 Continuer avec ce plan
+1798800118.5878 cible 201 739 Continuer avec ce plan
+1798800118.5879 cible 201 805 Refaire le scan
+1798800118.5879 cible 201 805 Refaire le scan
+1798800118.5879 cibles finies
+1798800118.5880 principal 50
+1798800118.6225 memoire 74
+1798800118.6773 memoire 75
+1798800118.7346 memoire 76
+1798800118.7883 memoire 84
+1798800118.7931 cibles
+1798800118.7935 cible 201 90 Votre plan est prêt
+1798800118.7935 cible 201 119 5 pièces · 48,00 m² · plafond à 2,50 m
+1798800118.7937 cible 193 341 Autour du meuble Tapis
+1798800118.7937 cible 79 301 Autour du meuble Réfrigérateur
+1798800118.7938 cible 109 300 Autour du meuble Meuble bas 120
+1798800118.7939 cible 139 300 Autour du meuble Plaque de cuisson
+1798800118.7939 cible 160 300 Autour du meuble Four encastré
+1798800118.7940 cible 110 361 Autour du meuble Table à manger
+1798800118.7940 cible 95 337 Autour du meuble Chaise
+1798800118.7940 cible 125 337 Autour du meuble Chaise
+1798800118.7941 cible 95 385 Autour du meuble Chaise
+1798800118.7941 cible 125 385 Autour du meuble Chaise
+1798800118.7941 cible 218 341 Autour du meuble Canapé 2 places
+1798800118.7942 cible 182 341 Autour du meuble Table basse
+1798800118.7942 cible 193 390 Autour du meuble Fauteuil
+1798800118.7942 cible 76 420 Autour du meuble Plante verte
+1798800118.7943 cible 302 351 Autour du meuble Lit double 140
+1798800118.7943 cible 330 318 Autour du meuble Table de chevet
+1798800118.7943 cible 330 384 Autour du meuble Table de chevet
+1798800118.7944 cible 247 316 Autour du meuble Armoire 2 portes
+1798800118.7944 cible 321 430 Autour du meuble Douche
+1798800118.7944 cible 274 423 Autour du meuble Meuble vasque
+1798800118.7945 cible 317 481 Autour du meuble WC
+1798800118.7945 cible 279 483 Autour du meuble Lave-linge
+1798800118.7945 cible 76 462 Autour du meuble Bureau
+1798800118.7946 cible 98 462 Autour du meuble Fauteuil de bureau
+1798800118.7946 cible 125 439 Autour du meuble Bibliothèque haute
+1798800118.7946 cible 222 478 Autour du meuble Plante verte
+1798800118.7947 cible 193 483 Porte
+1798800118.7948 cible 198 432 Passage libre
+1798800118.7948 cible 146 463 Porte
+1798800118.7948 cible 227 389 Porte
+1798800118.7949 cible 229 458 Porte
+1798800118.7949 cible 117 290 Fenêtre à deux battants
+1798800118.7949 cible 194 290 Porte-fenêtre
+1798800118.7950 cible 289 290 Fenêtre à deux battants
+1798800118.7950 cible 66 462 Fenêtre à deux battants
+1798800118.7951 cible 336 452 Fenêtre à un battant
+1798800118.7951 cible 110 361 Point lumineux DCL
+1798800118.7951 cible 193 341 Point lumineux DCL
+1798800118.7952 cible 285 351 Point lumineux DCL
+1798800118.7952 cible 285 452 Point lumineux DCL
+1798800118.7952 cible 317 473 Bouche de VMC
+1798800118.7953 cible 110 462 Point lumineux DCL
+1798800118.7953 cible 187 462 Point lumineux DCL
+1798800118.7953 cible 211 452 Détecteur de fumée
+1798800118.7954 cible 130 411 Séjour-cuisine, 21,00 mètres carrés
+1798800118.7954 cible 285 393 Chambre, 10,80 mètres carrés
+1798800118.7955 cible 257 460 Salle de bains, 7,20 mètres carrés
+1798800118.7955 cible 119 487 Pièce 4, 4,68 mètres carrés
+1798800118.7956 cible 186 444 Entrée, 4,32 mètres carrés
+1798800118.7956 cible 56 652 2D
+1798800118.7957 cible 56 652 2D
+1798800118.7957 cible 100 652 3D
+1798800118.7957 cible 100 652 3D
+1798800118.7957 cible 201 739 Continuer avec ce plan
+1798800118.7958 cible 201 739 Continuer avec ce plan
+1798800118.7958 cible 201 805 Refaire le scan
+1798800118.7958 cible 201 805 Refaire le scan
+1798800118.7958 cibles finies
+1798800118.8037 principal 215
+1798800118.8471 memoire 104
+1798800118.9890 calcul buildScene 33
+1798800119.0072 memoire 107
+1798800119.0741 memoire 108
+1798800119.1060 calcul maillageDeLaMaquette 114
+1798800119.1287 memoire 109
+1798800119.1840 memoire 110
+1798800119.2350 calcul maillageDesMeubles 124
+1798800119.2438 memoire 115
+1798800119.2440 js 296
+1798800119.2460 etat maquette=true
+1798800119.2870 vu maquette=true
+1798800119.3083 memoire 133
+1798800119.4164 memoire 134
+1798800119.4193 en fenetre
+1798800119.3016 doigt pose 201 739
+1798800119.3682 doigt leve 201 739
+1798800119.4407 principal 170
+1798800119.4443 cibles
+1798800119.4446 cible 201 90 Votre plan est prêt
+1798800119.4447 cible 201 119 5 pièces · 48,00 m² · plafond à 2,50 m
+1798800119.4449 cible 193 341 Autour du meuble Tapis
+1798800119.4449 cible 79 301 Autour du meuble Réfrigérateur
+1798800119.4450 cible 109 300 Autour du meuble Meuble bas 120
+1798800119.4450 cible 139 300 Autour du meuble Plaque de cuisson
+1798800119.4450 cible 160 300 Autour du meuble Four encastré
+1798800119.4451 cible 110 361 Autour du meuble Table à manger
+1798800119.4451 cible 95 338 Autour du meuble Chaise
+1798800119.4451 cible 125 338 Autour du meuble Chaise
+1798800119.4452 cible 95 385 Autour du meuble Chaise
+1798800119.4452 cible 125 385 Autour du meuble Chaise
+1798800119.4452 cible 218 341 Autour du meuble Canapé 2 places
+1798800119.4453 cible 182 341 Autour du meuble Table basse
+1798800119.4453 cible 193 390 Autour du meuble Fauteuil
+1798800119.4453 cible 76 420 Autour du meuble Plante verte
+1798800119.4454 cible 302 351 Autour du meuble Lit double 140
+1798800119.4454 cible 330 318 Autour du meuble Table de chevet
+1798800119.4454 cible 330 384 Autour du meuble Table de chevet
+1798800119.4455 cible 247 316 Autour du meuble Armoire 2 portes
+1798800119.4455 cible 320 430 Autour du meuble Douche
+1798800119.4456 cible 274 423 Autour du meuble Meuble vasque
+1798800119.4456 cible 317 481 Autour du meuble WC
+1798800119.4456 cible 279 483 Autour du meuble Lave-linge
+1798800119.4456 cible 76 462 Autour du meuble Bureau
+1798800119.4459 cible 98 462 Autour du meuble Fauteuil de bureau
+1798800119.4461 cible 125 439 Autour du meuble Bibliothèque haute
+1798800119.4463 cible 222 478 Autour du meuble Plante verte
+1798800119.4465 cible 193 483 Porte
+1798800119.4467 cible 198 432 Passage libre
+1798800119.4468 cible 146 463 Porte
+1798800119.4468 cible 227 389 Porte
+1798800119.4470 cible 229 458 Porte
+1798800119.4471 cible 117 290 Fenêtre à deux battants
+1798800119.4472 cible 194 290 Porte-fenêtre
+1798800119.4473 cible 289 290 Fenêtre à deux battants
+1798800119.4474 cible 66 462 Fenêtre à deux battants
+1798800119.4476 cible 336 452 Fenêtre à un battant
+1798800119.4477 cible 110 361 Point lumineux DCL
+1798800119.4478 cible 193 341 Point lumineux DCL
+1798800119.4479 cible 285 351 Point lumineux DCL
+1798800119.4481 cible 285 452 Point lumineux DCL
+1798800119.4482 cible 317 472 Bouche de VMC
+1798800119.4489 cible 110 462 Point lumineux DCL
+1798800119.4490 cible 188 462 Point lumineux DCL
+1798800119.4490 cible 211 452 Détecteur de fumée
+1798800119.4491 cible 130 411 Séjour-cuisine, 21,00 mètres carrés
+1798800119.4492 cible 285 393 Chambre, 10,80 mètres carrés
+1798800119.4493 cible 257 460 Salle de bains, 7,20 mètres carrés
+1798800119.4496 cible 119 487 Pièce 4, 4,68 mètres carrés
+1798800119.4498 cible 187 444 Entrée, 4,32 mètres carrés
+1798800119.4500 cible 56 652 2D
+1798800119.4502 cible 56 652 2D
+1798800119.4503 cible 100 652 3D
+1798800119.4504 cible 100 652 3D
+1798800119.4505 cible 201 739 Continuer avec ce plan
+1798800119.4506 cible 201 739 Continuer avec ce plan
+1798800119.4507 cible 201 805 Refaire le scan
+1798800119.4508 cible 201 805 Refaire le scan
+1798800119.4508 cibles finies
+1798800119.4509 commandee maquette-mycv5ayr-8899ac
+1798800119.5230 etat enFin=false
+1798800119.5250 js 84
+1798800119.5617 memoire 144
+1798800119.5785 principal 58
+1798800119.7117 memoire 152
+1798800119.8390 js 314
+1798800119.8700 vu enFin=false
+1798800119.9298 memoire 181
+1798800120.1462 memoire 195
+1798800120.1500 cibles
+1798800120.1525 cible 192 364 Autour du meuble Tapis
+1798800120.1527 cible 64 320 Autour du meuble Réfrigérateur
+1798800120.1530 cible 98 319 Autour du meuble Meuble bas 120
+1798800120.1532 cible 132 319 Autour du meuble Plaque de cuisson
+1798800120.1534 cible 155 319 Autour du meuble Four encastré
+1798800120.1535 cible 99 387 Autour du meuble Table à manger
+1798800120.1536 cible 82 361 Autour du meuble Chaise
+1798800120.1537 cible 116 361 Autour du meuble Chaise
+1798800120.1538 cible 82 413 Autour du meuble Chaise
+1798800120.1540 cible 116 413 Autour du meuble Chaise
+1798800120.1541 cible 219 364 Autour du meuble Canapé 2 places
+1798800120.1542 cible 180 364 Autour du meuble Table basse
+1798800120.1544 cible 192 419 Autour du meuble Fauteuil
+1798800120.1546 cible 61 453 Autour du meuble Plante verte
+1798800120.1555 cible 314 376 Autour du meuble Lit double 140
+1798800120.1556 cible 345 339 Autour du meuble Table de chevet
+1798800120.1557 cible 345 413 Autour du meuble Table de chevet
+1798800120.1557 cible 252 336 Autour du meuble Armoire 2 portes
+1798800120.1558 cible 335 464 Autour du meuble Douche
+1798800120.1560 cible 282 456 Autour du meuble Meuble vasque
+1798800120.1561 cible 331 521 Autour du meuble WC
+1798800120.1561 cible 288 523 Autour du meuble Lave-linge
+1798800120.1562 cible 62 500 Autour du meuble Bureau
+1798800120.1562 cible 86 500 Autour du meuble Fauteuil de bureau
+1798800120.1564 cible 116 474 Autour du meuble Bibliothèque haute
+1798800120.1564 cible 224 517 Autour du meuble Plante verte
+1798800120.1565 cible 314 376 Meuble Lit double 140
+1798800120.1565 cible 192 364 Meuble Tapis
+1798800120.1566 cible 219 364 Meuble Canapé 2 places
+1798800120.1566 cible 99 387 Meuble Table à manger
+1798800120.1566 cible 180 364 Meuble Table basse
+1798800120.1567 cible 335 464 Meuble Douche
+1798800120.1567 cible 98 319 Meuble bas 120
+1798800120.1567 cible 62 500 Meuble Bureau
+1798800120.1568 cible 192 419 Meuble Fauteuil
+1798800120.1568 cible 252 336 Meuble Armoire 2 portes
+1798800120.1568 cible 282 456 Meuble vasque
+1798800120.1568 cible 64 320 Meuble Réfrigérateur
+1798800120.1569 cible 132 319 Meuble Plaque de cuisson
+1798800120.1569 cible 155 319 Meuble Four encastré
+1798800120.1569 cible 288 523 Meuble Lave-linge
+1798800120.1570 cible 86 500 Meuble Fauteuil de bureau
+1798800120.1570 cible 331 521 Meuble WC
+1798800120.1571 cible 116 474 Meuble Bibliothèque haute
+1798800120.1571 cible 82 361 Meuble Chaise
+1798800120.1571 cible 116 361 Meuble Chaise
+1798800120.1571 cible 82 413 Meuble Chaise
+1798800120.1571 cible 116 413 Meuble Chaise
+1798800120.1572 cible 61 453 Meuble Plante verte
+1798800120.1572 cible 224 517 Meuble Plante verte
+1798800120.1572 cible 345 339 Meuble Table de chevet
+1798800120.1573 cible 345 413 Meuble Table de chevet
+1798800120.1574 cible 192 523 Porte
+1798800120.1574 cible 197 466 Passage libre
+1798800120.1575 cible 139 501 Porte
+1798800120.1575 cible 229 418 Porte
+1798800120.1575 cible 231 495 Porte
+1798800120.1576 cible 107 308 Fenêtre à deux battants
+1798800120.1576 cible 193 308 Porte-fenêtre
+1798800120.1577 cible 299 308 Fenêtre à deux battants
+1798800120.1577 cible 50 500 Fenêtre à deux battants
+1798800120.1578 cible 352 489 Fenêtre à un battant
+1798800120.1579 cible 99 387 Point lumineux DCL
+1798800120.1580 cible 192 364 Point lumineux DCL
+1798800120.1580 cible 295 376 Point lumineux DCL
+1798800120.1581 cible 295 489 Point lumineux DCL
+1798800120.1581 cible 331 512 Bouche de VMC
+1798800120.1582 cible 99 500 Point lumineux DCL
+1798800120.1583 cible 186 500 Point lumineux DCL
+1798800120.1583 cible 212 489 Détecteur de fumée
+1798800120.1585 cible 121 443 Séjour-cuisine, 21,00 mètres carrés
+1798800120.1586 cible 295 421 Chambre, 10,80 mètres carrés
+1798800120.1589 cible 261 489 Salle de bains, 7,20 mètres carrés
+1798800120.1590 cible 108 523 Pièce 4, 4,68 mètres carrés
+1798800120.1592 cible 185 479 Entrée, 4,32 mètres carrés
+1798800120.1593 cible 54 814 Afficher
+1798800120.1594 cible 54 826 Afficher
+1798800120.1595 cible 125 814 Mesurer
+1798800120.1600 cible 125 826 Mesurer
+1798800120.1601 cible 197 814 Meubler
+1798800120.1601 cible 197 826 Meubler
+1798800120.1602 cible 268 814 Décorer
+1798800120.1611 cible 268 826 Décorer
+1798800120.1616 cible 38 752 2D
+1798800120.1617 cible 38 752 2D
+1798800120.1617 cible 82 752 3D
+1798800120.1617 cible 82 752 3D
+1798800120.1618 cible 339 752 Visiter
+1798800120.1618 cible 352 752 Visiter
+1798800120.1619 cible 354 814 Édition
+1798800120.1619 cible 354 826 Édition
+1798800120.1620 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 10h41
+1798800120.1623 cible 125 80 T3 du 1er janv.
+1798800120.1624 cible 125 99 5 pièces · 48,00 m²
+1798800120.1624 cible 278 88 Contrôle — 15 points à compléter
+1798800120.1626 cible 328 88 Exporter ou imprimer le plan
+1798800120.1627 cible 370 88 Options du plan
+1798800120.1627 cible 34 88 Retour
+1798800120.1627 cibles finies
+1798800120.1741 principal 337
+1798800120.1805 accrochee maquette-mycv5ayr-8899ac
+1798800120.1966 depart maquette-mycv5ayr-8899ac
+1798800120.1974 memoire 233
+1798800120.2630 js 67
+1798800120.2710 memoire 236
+1798800120.3244 memoire 247
+1798800120.3621 cibles
+1798800120.3687 cible 192 364 Autour du meuble Tapis
+1798800120.3690 cible 64 320 Autour du meuble Réfrigérateur
+1798800120.3691 cible 98 319 Autour du meuble Meuble bas 120
+1798800120.3692 cible 132 319 Autour du meuble Plaque de cuisson
+1798800120.3692 cible 155 319 Autour du meuble Four encastré
+1798800120.3692 cible 99 387 Autour du meuble Table à manger
+1798800120.3693 cible 82 361 Autour du meuble Chaise
+1798800120.3693 cible 116 361 Autour du meuble Chaise
+1798800120.3694 cible 82 413 Autour du meuble Chaise
+1798800120.3694 cible 116 413 Autour du meuble Chaise
+1798800120.3694 cible 219 364 Autour du meuble Canapé 2 places
+1798800120.3695 cible 180 364 Autour du meuble Table basse
+1798800120.3695 cible 192 419 Autour du meuble Fauteuil
+1798800120.3696 cible 61 453 Autour du meuble Plante verte
+1798800120.3697 cible 314 376 Autour du meuble Lit double 140
+1798800120.3698 cible 345 339 Autour du meuble Table de chevet
+1798800120.3698 cible 345 413 Autour du meuble Table de chevet
+1798800120.3698 cible 252 336 Autour du meuble Armoire 2 portes
+1798800120.3699 cible 335 464 Autour du meuble Douche
+1798800120.3700 cible 282 456 Autour du meuble Meuble vasque
+1798800120.3700 cible 331 521 Autour du meuble WC
+1798800120.3701 cible 288 523 Autour du meuble Lave-linge
+1798800120.3702 cible 62 500 Autour du meuble Bureau
+1798800120.3702 cible 86 500 Autour du meuble Fauteuil de bureau
+1798800120.3702 cible 116 474 Autour du meuble Bibliothèque haute
+1798800120.3703 cible 224 517 Autour du meuble Plante verte
+1798800120.3703 cible 314 376 Meuble Lit double 140
+1798800120.3703 cible 192 364 Meuble Tapis
+1798800120.3704 cible 219 364 Meuble Canapé 2 places
+1798800120.3704 cible 99 387 Meuble Table à manger
+1798800120.3704 cible 180 364 Meuble Table basse
+1798800120.3705 cible 335 464 Meuble Douche
+1798800120.3705 cible 98 319 Meuble bas 120
+1798800120.3705 cible 62 500 Meuble Bureau
+1798800120.3706 cible 192 419 Meuble Fauteuil
+1798800120.3706 cible 252 336 Meuble Armoire 2 portes
+1798800120.3706 cible 282 456 Meuble vasque
+1798800120.3707 cible 64 320 Meuble Réfrigérateur
+1798800120.3707 cible 132 319 Meuble Plaque de cuisson
+1798800120.3708 cible 155 319 Meuble Four encastré
+1798800120.3708 cible 288 523 Meuble Lave-linge
+1798800120.3708 cible 86 500 Meuble Fauteuil de bureau
+1798800120.3709 cible 331 521 Meuble WC
+1798800120.3709 cible 116 474 Meuble Bibliothèque haute
+1798800120.3709 cible 82 361 Meuble Chaise
+1798800120.3710 cible 116 361 Meuble Chaise
+1798800120.3710 cible 82 413 Meuble Chaise
+1798800120.3710 cible 116 413 Meuble Chaise
+1798800120.3711 cible 61 453 Meuble Plante verte
+1798800120.3711 cible 224 517 Meuble Plante verte
+1798800120.3711 cible 345 339 Meuble Table de chevet
+1798800120.3712 cible 345 413 Meuble Table de chevet
+1798800120.3713 cible 192 523 Porte
+1798800120.3713 cible 197 466 Passage libre
+1798800120.3714 cible 139 501 Porte
+1798800120.3714 cible 229 418 Porte
+1798800120.3715 cible 231 495 Porte
+1798800120.3715 cible 107 308 Fenêtre à deux battants
+1798800120.3716 cible 193 308 Porte-fenêtre
+1798800120.3716 cible 299 308 Fenêtre à deux battants
+1798800120.3716 cible 50 500 Fenêtre à deux battants
+1798800120.3717 cible 352 489 Fenêtre à un battant
+1798800120.3718 cible 99 387 Point lumineux DCL
+1798800120.3718 cible 192 364 Point lumineux DCL
+1798800120.3719 cible 295 376 Point lumineux DCL
+1798800120.3719 cible 295 489 Point lumineux DCL
+1798800120.3719 cible 331 512 Bouche de VMC
+1798800120.3720 cible 99 500 Point lumineux DCL
+1798800120.3720 cible 186 500 Point lumineux DCL
+1798800120.3720 cible 212 489 Détecteur de fumée
+1798800120.3721 cible 121 443 Séjour-cuisine, 21,00 mètres carrés
+1798800120.3722 cible 295 421 Chambre, 10,80 mètres carrés
+1798800120.3722 cible 261 489 Salle de bains, 7,20 mètres carrés
+1798800120.3723 cible 108 523 Pièce 4, 4,68 mètres carrés
+1798800120.3723 cible 185 479 Entrée, 4,32 mètres carrés
+1798800120.3724 cible 54 814 Afficher
+1798800120.3725 cible 54 826 Afficher
+1798800120.3725 cible 125 814 Mesurer
+1798800120.3726 cible 125 826 Mesurer
+1798800120.3727 cible 197 814 Meubler
+1798800120.3727 cible 197 826 Meubler
+1798800120.3728 cible 268 814 Décorer
+1798800120.3728 cible 268 826 Décorer
+1798800120.3729 cible 38 752 2D
+1798800120.3730 cible 38 752 2D
+1798800120.3730 cible 82 752 3D
+1798800120.3731 cible 82 752 3D
+1798800120.3731 cible 339 752 Visiter
+1798800120.3732 cible 352 752 Visiter
+1798800120.3732 cible 354 814 Édition
+1798800120.3733 cible 354 826 Édition
+1798800120.3733 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 10h41
+1798800120.3734 cible 125 80 T3 du 1er janv.
+1798800120.3741 cible 125 99 5 pièces · 48,00 m²
+1798800120.3741 cible 278 88 Contrôle — 15 points à compléter
+1798800120.3742 cible 328 88 Exporter ou imprimer le plan
+1798800120.3743 cible 370 88 Options du plan
+1798800120.3743 cible 34 88 Retour
+1798800120.3744 cibles finies
+1798800120.3807 memoire 248
+1798800120.4383 memoire 255
+1798800120.4418 doigt pose 82 752
+1798800120.5253 principal 54
+1798800120.5084 doigt leve 82 752
+1798800120.5750 etat vue=3d
+1798800120.5750 etat passage="attente"
+1798800120.5760 js 58
+1798800120.6030 vu vue=3d
+1798800120.6030 vu passage="attente"
+1798800120.7785 cibles
+1798800120.7789 cible 201 437 Préparation de la vue 3D
+1798800120.7789 cible 66 814 Afficher
+1798800120.7790 cible 66 826 Afficher
+1798800120.7790 cible 161 814 Meubler
+1798800120.7790 cible 161 826 Meubler
+1798800120.7791 cible 256 814 Décorer
+1798800120.7791 cible 256 826 Décorer
+1798800120.7791 cible 38 752 2D
+1798800120.7791 cible 38 752 2D
+1798800120.7791 cible 82 752 3D
+1798800120.7792 cible 82 752 3D
+1798800120.7792 cible 354 814 Visiter
+1798800120.7792 cible 354 826 Visiter
+1798800120.7792 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 10h41
+1798800120.7793 cible 125 80 T3 du 1er janv.
+1798800120.7793 cible 125 99 5 pièces · 48,00 m²
+1798800120.7793 cible 278 88 Contrôle — 15 points à compléter
+1798800120.7794 cible 328 88 Exporter ou imprimer le plan
+1798800120.7794 cible 370 88 Options du plan
+1798800120.7794 cible 34 88 Retour
+1798800120.7794 cibles finies
+1798800120.7864 principal 213
+1798800121.0721 cibles
+1798800121.0728 cible 201 437 Préparation de la vue 3D
+1798800121.0731 cible 66 814 Afficher
+1798800121.0733 cible 66 826 Afficher
+1798800121.0734 cible 161 814 Meubler
+1798800121.0735 cible 161 826 Meubler
+1798800121.0735 cible 256 814 Décorer
+1798800121.0735 cible 256 826 Décorer
+1798800121.0736 cible 38 752 2D
+1798800121.0736 cible 38 752 2D
+1798800121.0736 cible 82 752 3D
+1798800121.0736 cible 82 752 3D
+1798800121.0737 cible 354 814 Visiter
+1798800121.0737 cible 354 826 Visiter
+1798800121.0738 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 10h41
+1798800121.0740 cible 125 80 T3 du 1er janv.
+1798800121.0740 cible 125 99 5 pièces · 48,00 m²
+1798800121.0741 cible 278 88 Contrôle — 15 points à compléter
+1798800121.0741 cible 328 88 Exporter ou imprimer le plan
+1798800121.0742 cible 370 88 Options du plan
+1798800121.0743 cible 34 88 Retour
+1798800121.0743 cibles finies
+1798800122.4773 programme 488 132600 c5afd54f85c613f4 DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_REVERSE_Z=1;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800122.5008 source 511 132600 c5afd54f85c613f4 DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_REVERSE_Z=1;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800122.5147 etat-miroir 10 commonprofile_vert commonprofile_frag x1 c0 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800122.7120 programme 192 150711 9af9a1cc8a50c2 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800122.7166 source 196 150711 9af9a1cc8a50c2 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800122.7333 etat-miroir 8 commonprofile_vert commonprofile_frag x1 c0 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800122.8117 etat-gpu 9 scn_draw_fullscreen_quad_vertex cubemap_from_sh x1 c115 mfalse  PAR -[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(PBR)<-[SCNMTLResourceManager(PBR)<-[SCNMTLRenderContext<__39+[SCNMTLRenderContext<-[SCNMTLRenderContext
+1798800122.9032 principal 66
+1798800122.9220 js 84
+1798800123.0290 programme 137 150559 bf46891296cef44 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800123.0343 source 143 150559 bf46891296cef44 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800123.0463 etat-miroir 6 commonprofile_vert commonprofile_frag x1 c0 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800123.2287 programme 175 150665 1ab9e006159e084f C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;NEED_IN_TEXCOORD0=;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSETEXCOORD=;USE_DIFFUSE_MAP=;USE_EMISSION=2;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_TEXCOORD=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=1 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800123.2323 source 179 150665 1ab9e006159e084f C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;NEED_IN_TEXCOORD0=;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSETEXCOORD=;USE_DIFFUSE_MAP=;USE_EMISSION=2;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_TEXCOORD=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=1 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800123.2454 etat-miroir 9 commonprofile_vert commonprofile_frag x1 c0 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800123.3804 programme 117 150461 fb0a15969f7113b8 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800123.3839 source 121 150461 fb0a15969f7113b8 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800123.3929 etat-miroir 5 commonprofile_vert commonprofile_frag x1 c0 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800123.4948 programme 93 132600 c5afd54f85c613f4 DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_REVERSE_Z=1;USE_VERTEX_COLOR=;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800123.4980 source 96 132600 c5afd54f85c613f4 DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_REVERSE_Z=1;USE_VERTEX_COLOR=;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800123.5087 etat-miroir 7 commonprofile_vert commonprofile_frag x1 c0 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800123.6271 programme 111 132706 1d6576a35d88c09f DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;NEED_IN_TEXCOORD0=;USE_DIFFUSE=;USE_DIFFUSETEXCOORD=;USE_DIFFUSE_MAP=;USE_DISCARD=2;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_REVERSE_Z=1;USE_TEXCOORD=;kSCNTexcoordCount=1 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800123.6305 source 115 132706 1d6576a35d88c09f DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;NEED_IN_TEXCOORD0=;USE_DIFFUSE=;USE_DIFFUSETEXCOORD=;USE_DIFFUSE_MAP=;USE_DISCARD=2;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_REVERSE_Z=1;USE_TEXCOORD=;kSCNTexcoordCount=1 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800123.6396 etat-miroir 5 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800124.0540 principal 317
+1798800124.0540 js 324
+1798800124.0545 programme 409 151245 faec02a4516f639a C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_DOUBLE_SIDED=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800124.1080 principal 54
+1798800124.0581 source 413 151245 faec02a4516f639a C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_DOUBLE_SIDED=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800124.1080 js 54
+1798800124.3927 etat-miroir 284 commonprofile_vert commonprofile_frag x4 c81 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800124.5680 js 54
+1798800124.5808 programme 184 151245 faec02a4516f639a C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800124.5949 source 198 151245 faec02a4516f639a C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800124.6217 etat-miroir 16 commonprofile_vert commonprofile_frag x4 c81 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800124.7964 programme 171 151245 faec02a4516f639a C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=;USE_EMISSION_COLOR=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800124.8032 source 178 151245 faec02a4516f639a C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=;USE_EMISSION_COLOR=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800124.8240 etat-miroir 14 commonprofile_vert commonprofile_frag x4 c81 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800124.9849 programme 157 151397 abaa310a771864cc C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800124.9912 source 163 151397 abaa310a771864cc C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800125.0154 etat-miroir 19 commonprofile_vert commonprofile_frag x4 c81 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800125.1518 programme 132 133584 8162fe9d4b3359a9 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelLambert;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_VERTEX_COLOR=;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800125.1557 source 136 133584 8162fe9d4b3359a9 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelLambert;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_VERTEX_COLOR=;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800125.1817 etat-miroir 20 commonprofile_vert commonprofile_frag x4 c81 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800125.3290 programme 144 133392 500baec5d8858e37 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelLambert;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;NEED_IN_TEXCOORD0=;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSETEXCOORD=;USE_DIFFUSE_MAP=;USE_DOUBLE_SIDED=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_LIGHTING=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_TEXCOORD=;kSCNTexcoordCount=1 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800125.3326 source 148 133392 500baec5d8858e37 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelLambert;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;NEED_IN_TEXCOORD0=;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSETEXCOORD=;USE_DIFFUSE_MAP=;USE_DOUBLE_SIDED=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_LIGHTING=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_TEXCOORD=;kSCNTexcoordCount=1 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800125.3535 etat-miroir 15 commonprofile_vert commonprofile_frag x4 c81 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800125.4759 programme 119 132742 656ce3cfa7504e2c DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_FRAGMENT_MODIFIER=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_POSITION=2;USE_REVERSE_Z=1;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800125.4873 source 130 132742 656ce3cfa7504e2c DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_FRAGMENT_MODIFIER=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_POSITION=2;USE_REVERSE_Z=1;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800125.5020 etat-miroir 8 commonprofile_vert commonprofile_frag x4 c81 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800125.6638 programme 159 151397 abaa310a771864cc C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800125.6702 source 166 151397 abaa310a771864cc C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800125.6953 etat-miroir 21 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800125.8835 programme 184 151245 faec02a4516f639a C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800125.9081 source 209 151245 faec02a4516f639a C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800125.9361 etat-miroir 23 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800126.0586 programme 120 133392 500baec5d8858e37 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelLambert;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;NEED_IN_TEXCOORD0=;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSETEXCOORD=;USE_DIFFUSE_MAP=;USE_DISCARD=2;USE_DOUBLE_SIDED=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_LIGHTING=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_TEXCOORD=;kSCNTexcoordCount=1 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.0623 source 123 133392 500baec5d8858e37 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LIGHTING_MODEL=SCNLightingModelLambert;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;NEED_IN_TEXCOORD0=;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSETEXCOORD=;USE_DIFFUSE_MAP=;USE_DISCARD=2;USE_DOUBLE_SIDED=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_LIGHTING=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_TEXCOORD=;kSCNTexcoordCount=1 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.0761 etat-miroir 9 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800126.2521 programme 168 151351 b1ace8ee1ce65977 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;NEED_IN_TEXCOORD0=;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSETEXCOORD=;USE_DIFFUSE_MAP=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_TEXCOORD=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=1 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.2564 source 172 151351 b1ace8ee1ce65977 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;NEED_IN_TEXCOORD0=;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSETEXCOORD=;USE_DIFFUSE_MAP=;USE_EMISSION=2;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_TEXCOORD=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=1 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.2938 etat-miroir 30 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800126.4007 programme 100 132742 656ce3cfa7504e2c DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_FRAGMENT_MODIFIER=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_POSITION=2;USE_REVERSE_Z=1;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.4083 source 108 132742 656ce3cfa7504e2c DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_FRAGMENT_MODIFIER=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_POSITION=2;USE_REVERSE_Z=1;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.4209 etat-miroir 9 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800126.5838 programme 159 151147 cddbcffa456b5a16 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.5885 source 164 151147 cddbcffa456b5a16 C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelPhysicallyBased;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_LIGHTING=;USE_METALNESS=;USE_METALNESS_COLOR=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PBR=;USE_PBR_TRANSPARENCY=;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_ROUGHNESS=;USE_ROUGHNESS_COLOR=;USE_VERTEX_COLOR=;USE_VIEW=2;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.6074 etat-miroir 14 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800126.7093 programme 98 132600 c5afd54f85c613f4 DIFFUSE_PREMULTIPLIED=;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_DOUBLE_SIDED=;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_REVERSE_Z=1;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.7137 source 102 132600 c5afd54f85c613f4 DIFFUSE_PREMULTIPLIED=;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_DOUBLE_SIDED=;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_REVERSE_Z=1;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.7243 etat-miroir 7 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800126.8291 programme 102 132684 51f665f8ab9cd332 DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_GEOMETRY_MODIFIER=;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_REVERSE_Z=1;USE_VERTEX_EXTRA_ARGUMENTS=;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.8338 source 107 132684 51f665f8ab9cd332 DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_GEOMETRY_MODIFIER=;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_REVERSE_Z=1;USE_VERTEX_EXTRA_ARGUMENTS=;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.8481 etat-miroir 6 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800126.9817 programme 131 133463 c3620aeb5f48685f C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelLambert;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_VERTEX_COLOR=;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800126.9850 source 134 133463 c3620aeb5f48685f C3DLightIndexType=uchar;C3D_USE_TEXTURE_FOR_LIGHT_INDICES=;DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LIGHTING_MODEL=SCNLightingModelLambert;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_AMBIENT_LIGHTING=;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_FRAGMENT_EXTRA_ARGUMENTS=;USE_FRAGMENT_MODIFIER=;USE_LIGHTING=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_PER_PIXEL_LIGHTING=;USE_POSITION=2;USE_REVERSE_Z=1;USE_VERTEX_COLOR=;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800127.0078 etat-miroir 11 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800127.0120 etat-miroir 2 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC
+1798800127.1117 programme 97 133168 abdb0e15a28f2ab3 DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_DOUBLE_SIDED=;USE_FRAGMENT_MODIFIER=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_POSITION=2;USE_REVERSE_Z=1;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800127.1156 source 101 133168 abdb0e15a28f2ab3 DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_DOUBLE_SIDED=;USE_FRAGMENT_MODIFIER=;USE_MODELVIEWTRANSFORM=;USE_NORMAL=2;USE_POSITION=2;USE_REVERSE_Z=1;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800127.1280 etat-miroir 8 commonprofile_vert commonprofile_frag x4 c81 mtrue  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800127.2291 programme 96 132600 c5afd54f85c613f4 DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_DOUBLE_SIDED=;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_REVERSE_Z=1;USE_VERTEX_COLOR=;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800127.2350 source 102 132600 c5afd54f85c613f4 DIFFUSE_PREMULTIPLIED=;HAS_NORMAL=;HAS_OR_GENERATES_NORMAL=1;HAS_VERTEX_COLOR=;LOCK_AMBIENT_WITH_DIFFUSE=;METAL=1;USE_DIFFUSE=;USE_DIFFUSE_COLOR=;USE_DOUBLE_SIDED=;USE_MODELVIEWPROJECTIONTRANSFORM=;USE_REVERSE_Z=1;USE_VERTEX_COLOR=;kSCNTexcoordCount=0 PAR -[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext<-[SCNMTLRenderContext<_ZL23_processRendererElementP19SCNMTLRenderC<-[SCNMTLRenderContext
+1798800127.2439 etat-miroir 3 commonprofile_vert commonprofile_frag x4 c81 mfalse  PAR -[SCNMTLResourceManager(Compilation)<__69-[SCNMTLResourceManager(Compilation)<__64-[SCNMTLLibraryManager<-[SCNMTLLibraryManager<-[SCNMTLResourceManager(Compilation)<-[SCNMTLResourceManager(Compilation)<-[SCNMTLRenderContext
+1798800127.2455 image 0.0010 maquette-mycv5ayr-8899ac
+1798800127.2548 image 0.0010 maquette-mycv5ayr-8899ac
+1798800127.2550 LIBERE debut
+1798800127.3057 image 0.0010 maquette-mycv5ayr-8899ac
+1798800127.3064 LIBERE oeil
+1798800127.3065 SORT pause false echelle 2.0 format 81 gamut 1
+1798800127.3077 SORT ajoutee
+1798800127.3078 SORT cadre (402.0, 874.0) echelle 2.0 format 81 gamut 1
+1798800127.3228 LIBERE fin
+1798800127.3229 prete maquette-mycv5ayr-8899ac
+1798800127.3510 passer 1.0
+1798800127.3530 principal 98
+1798800127.3780 etat passage="monte"
+1798800127.4030 vu passage="monte"
+1798800127.4213 cibles
+1798800127.4219 cible 66 814 Afficher
+1798800127.4222 cible 66 826 Afficher
+1798800127.4223 cible 161 814 Meubler
+1798800127.4223 cible 161 826 Meubler
+1798800127.4224 cible 256 814 Décorer
+1798800127.4224 cible 256 826 Décorer
+1798800127.4225 cible 38 752 2D
+1798800127.4225 cible 38 752 2D
+1798800127.4226 cible 82 752 3D
+1798800127.4226 cible 82 752 3D
+1798800127.4226 cible 354 814 Visiter
+1798800127.4227 cible 354 826 Visiter
+1798800127.4227 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 10h41
+1798800127.4228 cible 125 80 T3 du 1er janv.
+1798800127.4228 cible 125 99 5 pièces · 48,00 m²
+1798800127.4228 cible 278 88 Contrôle — 15 points à compléter
+1798800127.4229 cible 328 88 Exporter ou imprimer le plan
+1798800127.4229 cible 370 88 Options du plan
+1798800127.4230 cible 34 88 Retour
+1798800127.4230 cibles finies
+1798800127.8806 cibles
+1798800127.8811 cible 66 814 Afficher
+1798800127.8813 cible 66 826 Afficher
+1798800127.8813 cible 161 814 Meubler
+1798800127.8813 cible 161 826 Meubler
+1798800127.8813 cible 256 814 Décorer
+1798800127.8814 cible 256 826 Décorer
+1798800127.8814 cible 38 752 2D
+1798800127.8814 cible 38 752 2D
+1798800127.8814 cible 82 752 3D
+1798800127.8815 cible 82 752 3D
+1798800127.8815 cible 354 814 Visiter
+1798800127.8815 cible 354 826 Visiter
+1798800127.8816 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 10h41
+1798800127.8816 cible 125 80 T3 du 1er janv.
+1798800127.8816 cible 125 99 5 pièces · 48,00 m²
+1798800127.8817 cible 278 88 Contrôle — 15 points à compléter
+1798800127.8817 cible 328 88 Exporter ou imprimer le plan
+1798800127.8817 cible 370 88 Options du plan
+1798800127.8818 cible 34 88 Retour
+1798800127.8818 cibles finies
+1798800128.5239 image 0.0010 maquette-mycv5ayr-8899ac
+1798800128.5472 image 0.6481 maquette-mycv5ayr-8899ac
+1798800129.1979 fini 1.0 secours
+1798800129.2041 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.2439 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.2450 etat passage=null
+1798800129.2480 js 58
+1798800129.2690 vu passage=null
+1798800129.2715 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.2874 cibles
+1798800129.2885 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.2884 cible 66 814 Afficher
+1798800129.2887 cible 66 826 Afficher
+1798800129.2888 cible 161 814 Meubler
+1798800129.2891 cible 161 826 Meubler
+1798800129.2892 cible 256 814 Décorer
+1798800129.2893 cible 256 826 Décorer
+1798800129.2893 cible 38 752 2D
+1798800129.2894 cible 38 752 2D
+1798800129.2894 cible 82 752 3D
+1798800129.2894 cible 82 752 3D
+1798800129.2894 cible 354 814 Visiter
+1798800129.2895 cible 354 826 Visiter
+1798800129.2895 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 10h41
+1798800129.2896 cible 125 80 T3 du 1er janv.
+1798800129.2896 cible 125 99 5 pièces · 48,00 m²
+1798800129.2896 cible 278 88 Contrôle — 15 points à compléter
+1798800129.2897 cible 328 88 Exporter ou imprimer le plan
+1798800129.2897 cible 370 88 Options du plan
+1798800129.2898 cible 34 88 Retour
+1798800129.2898 cibles finies
+1798800129.3065 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.3212 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.3396 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.3549 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.3722 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.3896 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.4056 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.4238 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.4413 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.4559 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.4716 image 1.0000 maquette-mycv5ayr-8899ac
+1798800129.7389 cibles
+1798800129.7392 cible 66 814 Afficher
+1798800129.7393 cible 66 826 Afficher
+1798800129.7394 cible 161 814 Meubler
+1798800129.7394 cible 161 826 Meubler
+1798800129.7394 cible 256 814 Décorer
+1798800129.7394 cible 256 826 Décorer
+1798800129.7395 cible 38 752 2D
+1798800129.7395 cible 38 752 2D
+1798800129.7395 cible 82 752 3D
+1798800129.7395 cible 82 752 3D
+1798800129.7395 cible 354 814 Visiter
+1798800129.7396 cible 354 826 Visiter
+1798800129.7396 cible 156 88 T3 du 1er janv., 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 10h41
+1798800129.7397 cible 125 80 T3 du 1er janv.
+1798800129.7397 cible 125 99 5 pièces · 48,00 m²
+1798800129.7397 cible 278 88 Contrôle — 15 points à compléter
+1798800129.7397 cible 328 88 Exporter ou imprimer le plan
+1798800129.7398 cible 370 88 Options du plan
+1798800129.7398 cible 34 88 Retour
+1798800129.7399 cible 196 143 Glissez vers le haut pour l’incliner.
+1798800129.7399 cible 331 143 Fermer l’astuce
+1798800129.7399 cibles finies
