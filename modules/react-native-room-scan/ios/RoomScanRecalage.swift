@@ -15,7 +15,9 @@ import simd
  sept centimètres : la correction ne bouge pas. Et l'on ne corrige que dans les
  directions que l'image montre : un mur nu ne dit rien de sa longueur. Si le suivi
  a sauté, ce que l'image ne montre pas ne se sait plus : sa correction d'avant,
- gardée, ferait deux fois l'erreur.
+ gardée, ferait deux fois l'erreur. Et tant que rien ne l'a redit, un point qui
+ regarde par là et tombe à côté de ce que la mémoire tient N'ENTRE PAS : un second
+ plafond, trois centimètres sous le premier, retiendrait ensuite tous les suivants.
 
  Sans ARKit, comme la mémoire. Le même calcul, pour le banc : `tools/epreuves/recalage.ts`.
  Ne touche ni aux murs de RoomPlan, ni aux photos : seulement à nos points.
@@ -35,6 +37,8 @@ struct Recalage {
   static let PAS: Float = 0.8
   /// Un écart pareil d'une image à l'autre (m) : le suivi a sauté.
   static let SAUT: Float = 0.015
+  /// Ce qui n'est pas redit n'entre pas au-delà de cet écart (m).
+  static let ECARTE: Float = 0.01
   static let TEMOINS = 600
 
   /// Un point de l'image, et où regarde sa surface : à l'horizontale, ou droit vers le bas.
@@ -45,6 +49,10 @@ struct Recalage {
 
   private(set) var correction = SIMD3<Float>(0, 0, 0)
   private(set) var images = 0
+  /// Les directions que rien n'a redites depuis le dernier saut, et combien de points elles ont tenus dehors.
+  private var tues: [SIMD3<Float>] = []
+  private(set) var ecartes = 0
+  var doute: Bool { !tues.isEmpty }
   private var doutes = [Int](repeating: 0, count: 3)
   /// Combien d'images corrigées de 0, 1, 2… centimètres.
   private var tailles = [Int](repeating: 0, count: 8)
@@ -89,8 +97,18 @@ struct Recalage {
       func garder(_ x: SIMD3<Float>) -> SIMD3<Float> { montre.reduce(SIMD3<Float>(0, 0, 0)) { $0 + $1 * simd_dot(x, $1) } }
       correction = garder(correction)
       c = garder(c)
+      tues = [SIMD3<Float>(1, 0, 0), SIMD3<Float>(0, 1, 0), SIMD3<Float>(0, 0, 1)]
     }
+    // Ce que cette image montre est redit ; il reste ce qu'elle ne montre pas.
+    tues = tues.map { t in montre.reduce(t) { $0 - $1 * simd_dot($0, $1) } }.filter { simd_length($0) > 0.3 }
     correction += (c - correction) * Self.PAS
+  }
+
+  /// Un point déjà corrigé, et où il regarde : entre-t-il ?
+  mutating func admettre(_ p: SIMD3<Float>, _ n: SIMD3<Float>, ecart: (SIMD3<Float>, SIMD3<Float>) -> Float?) -> Bool {
+    guard tues.contains(where: { abs(simd_dot($0, n)) > 0.3 }), let e = ecart(p, n), abs(e) > Self.ECARTE else { return true }
+    ecartes += 1
+    return false
   }
 
   private static func mediane(_ x: [Float]) -> Float {
@@ -140,6 +158,6 @@ struct Recalage {
 
   /// Pour le diagnostic : de combien, et quand. Des nombres, aucune place.
   func bilan() -> [String: Any] {
-    ["images": images, "doutes": doutes, "tailles": tailles, "moments": moments]
+    ["images": images, "doutes": doutes, "tailles": tailles, "moments": moments, "ecartes": ecartes]
   }
 }

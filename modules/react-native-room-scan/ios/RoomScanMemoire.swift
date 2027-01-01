@@ -197,7 +197,16 @@ struct MemoireDeProfondeur {
       suite.suivre(temoins, memoireVide: compte == 0) { ecart($0, $1) }
       recalage = suite
     }
-    for x in neufs { ajouter(x.p + recalage.correction, code: x.code, moyen: x.moyen, loin: x.loin, ici: ici) }
+    var suite = recalage
+    for x in neufs {
+      let p = x.p + suite.correction
+      if suite.doute {
+        let vers = Self.AZIMUTS[x.code == Self.COUCHE ? 0 : Int(x.code)]
+        guard suite.admettre(p, x.code == Self.COUCHE ? SIMD3<Float>(0, -1, 0) : SIMD3<Float>(vers.x, 0, vers.y), ecart: { ecart($0, $1) }) else { continue }
+      }
+      ajouter(p, code: x.code, moyen: x.moyen, loin: x.loin, ici: ici)
+    }
+    recalage = suite
   }
 
   /// Où regarde chaque azimut gardé.

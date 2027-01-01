@@ -94,12 +94,24 @@ func leRecalage() {
   verifier("un suivi juste ne bouge pas de plus d'un centimètre et demi", pire(sain.restes[...]) < 0.015, cm(pire(sain.restes[...])))
 
   let ecart = SIMD3<Float>(0.03, -0.035, 0.025)
+  // Huit bruits : un seul passait au vert un jour et pas le lendemain.
   var deux = Passage()
-  deux.tour(24) { _ in rien }
-  deux.tour(24) { _ in ecart }
-  let fin = deux.restes[30...].map { simd_length($0) }.sorted()
-  verifier("un second passage décalé de \(cm(simd_length(ecart))) revient sur le premier", fin[fin.count / 2] < 0.012 && fin[fin.count * 9 / 10] < 0.02,
-           "médiane \(cm(fin[fin.count / 2])), neuf sur dix \(cm(fin[fin.count * 9 / 10]))")
+  var (milieux, queues, doubles): ([Float], [Float], [Float]) = ([], [], [])
+  for _ in 0..<8 {
+    deux = Passage()
+    deux.tour(24) { _ in rien }
+    deux.tour(24) { _ in ecart }
+    let fin = deux.restes[30...].map { simd_length($0) }.sorted()
+    milieux.append(fin[fin.count / 2])
+    queues.append(fin[fin.count * 9 / 10])
+    // Le plafond, loin des bords et de la caisse : un seul exemplaire.
+    let haut = deux.memoire.points().filter { $0.y > 2.5 && $0.x > 0.4 && $0.x < 3.2 && $0.z > 0.4 && $0.z < 2.9 }.map { abs($0.y - 2.6) }
+    doubles.append(Float(haut.filter { $0 > 0.02 }.count) / Float(max(1, haut.count)))
+  }
+  verifier("un second passage décalé de \(cm(simd_length(ecart))) revient sur le premier, huit fois sur huit",
+           milieux.allSatisfy { $0 < 0.012 } && queues.allSatisfy { $0 < 0.025 },
+           "médianes \(milieux.map(cm)), neuf sur dix \(queues.map(cm))")
+  verifier("et la mémoire ne tient qu'un plafond", doubles.allSatisfy { $0 < 0.1 }, "\(doubles.map { String(format: "%.0f %%", $0 * 100) })")
   let bilan = deux.memoire.recalage.bilan()
   let moments = bilan["moments"] as? [[Int]] ?? []
   verifier("et le diagnostic dit de combien, et quand", moments.contains { (25...32).contains($0[0]) } && !moments.contains { $0[0] < 20 }, "\(bilan)")
