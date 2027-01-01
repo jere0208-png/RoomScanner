@@ -25,12 +25,12 @@ const PARCOURS = {
   arrivee: { scan: 't2', elec: false, faire: async (t, p) => {
     await t.scanner();
     await t.page.evaluate(() => { const s = window.essai.scan.getState(); const r = s.rooms.find((x) => x.name === 'Salon') || s.rooms[0]; window.essai.scan.setState({ ceiling: [{ id: 'lampe', kind: 'dcl', roomId: r.id, at: { x: 2.94, z: 2.7 }, luminaire: { modele: 'abat-jour' } }] }); });
-    await t.attendre(1500); await p('fin'); await t.toucher('Visiter', 6000); await p('visite');
+    await t.attendre(800); await t.toucher('Continuer avec ce plan', 3000); await p('plan'); await t.toucher('3D', 2500); await t.toucher('Visiter', 6000); await p('visite');
   } },
 };
 (async () => {
   let rates = 0; fs.mkdirSync(sortie, { recursive: true });
-  for (const [nom, { elec, faire, scan }] of Object.entries(PARCOURS)) {
+  for (const [nom, { elec, faire, scan }] of Object.entries(PARCOURS).filter(([n]) => !process.env.SEULS || process.env.SEULS.split(',').includes(n))) {
     let t; const p = async (n) => { await t.photo(n); console.log(`\n== ${theme} ${t0} ${nom} ${n}`); for (const x of new Set([...(await t.page.evaluate(mesurer)), ...(await commeIphone(t.page))])) console.log('   ' + x); console.log((await t.lire()).split('\n').map((l) => '      ' + l).join('\n')); };
     try {
       t = await ouvrir({ sortie: `${sortie}/${nom}`, taille: { width, height }, theme, nettete: 2, ...(scan ? { scan } : { exemple: true }), elec, pro: true, ...(gros ? { gros: Number(gros) } : {}) });
