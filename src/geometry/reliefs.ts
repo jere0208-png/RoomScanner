@@ -289,11 +289,27 @@ function direLesReprises(r: ReprisesDuScan): string[] {
   const mot = { absent: 'sans image', demarre: 'repart de zéro', relocalise: 'se cherche', limite: 'suivi limité', normal: 'suivi' };
   const out = (r.retours ?? []).map((x) =>
     [
-      `${x.cause === 'fond' ? `Retour après ${x.absence} s` : 'Reprise après une pause'} : ${x.suivi.map((s) => `${mot[s.etat]} ${v(s.a)} s`).join(', ') || 'rien vu'}`,
+      `${x.cause === 'fond' ? `Retour après ${x.absence} s` : x.cause === 'raccord' ? 'Départ de la pièce suivante' : 'Reprise après une pause'} : ${x.suivi.map((s) => `${mot[s.etat]} ${v(s.a)} s`).join(', ') || 'rien vu'}`,
       ...(x.retrouve ? ['s’est retrouvé'] : []),
       x.saut > 50 ? `origine déplacée de ${x.saut} cm` : `origine en place (${x.saut} cm)`,
     ].join(' · '),
   );
+  const k = r.raccord;
+  if (k) {
+    const issues = {
+      retrouve: 'pièce d’avant reconnue, même origine',
+      saut: 'pièce d’avant reconnue, puis origine déplacée',
+      delai: 'pièce d’avant pas reconnue, origine neuve',
+      coupe: 'interrompu avant de l’avoir reconnue',
+      sansCarte: 'pas de carte de la pièce d’avant, origine neuve',
+    };
+    out.push(
+      [
+        ...(k.issue ? [`Raccord : ${issues[k.issue]}${k.attente === undefined ? '' : ` (${v(k.attente)} s)`}`] : []),
+        k.points === undefined ? `pas de carte pour la pièce suivante${k.refus === undefined ? '' : ` (ARKit ${k.refus})`}` : `carte pour la pièce suivante : ${k.points} points`,
+      ].join(' · '),
+    );
+  }
   if (r.reunion) {
     const dit = {
       gardee: 'gardés',
@@ -304,10 +320,13 @@ function direLesReprises(r: ReprisesDuScan): string[] {
     };
     out.push(
       [
-        `Passages réunis par l’iPhone : ${dit[r.reunion]}`,
+        `Passages réunis par l’iPhone : ${dit[r.reunion]}${r.erreur ? ` (${r.erreur})` : ''}`,
+        ...(r.mondes === undefined ? [] : [pluriel(r.mondes, 'origine')]),
+        ...(r.ensemble ? ['livrés ensemble quand même'] : []),
+        ...(r.reconnus === undefined ? [] : [`${r.reconnus} % des murs reconnus`]),
         ...(r.passages ?? []).map(
           (p, i) =>
-            `${i + 1} et ${i + 2}${p.coupe ? ', coupés' : ''} : ${v(p.commun)} m de mur commun, ${p.travers} % en travers, ouvertures ${pluriel(p.memes, 'pareille')} et ${pluriel(p.contraires, 'contraire')}`,
+            `${i + 1} et ${i + 2}${p.coupe ? ', coupés' : ''} : ${v(p.commun)} m de mur commun, ${p.travers} % en travers, ouvertures ${pluriel(p.memes, 'pareille')} et ${pluriel(p.contraires, 'contraire')}${p.porte ? `, porte commune à ${p.porte[0]} cm près, mur de ${p.porte[1]} cm` : ''}`,
         ),
       ].join(' · '),
     );

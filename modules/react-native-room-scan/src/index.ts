@@ -311,9 +311,35 @@ export interface ReprisesDuScan {
   /** Ce qu'a rendu l'iPhone : gardé, refusé, ou écarté pour ce défaut. */
   reunion?: 'gardee' | 'refusee' | 'travers' | 'biais' | 'recouvre';
   /** Chaque passage face au précédent : mètres de mur commun, part en travers (%), ouvertures. */
-  passages?: { coupe: boolean; commun: number; travers: number; memes: number; contraires: number }[];
+  passages?: {
+    coupe: boolean;
+    commun: number;
+    travers: number;
+    memes: number;
+    contraires: number;
+    /** La porte vue des deux côtés (cm) : de combien elle a glissé le long du mur, et l'écart de ses deux faces. */
+    porte?: [glisse: number, epaisseur: number];
+  }[];
+  /** Combien d'origines pour tous ces passages : une, et Apple peut réunir. */
+  mondes?: number;
+  /** Ce qu'Apple a répondu en refusant (`invalidRoomLocation`…). */
+  erreur?: string;
+  /** Apple n'en a pas voulu, mais ils ont la même origine : livrés ensemble quand même. */
+  ensemble?: boolean;
+  /** La part des murs livrés qui ont gardé le nom de leur passage (%). */
+  reconnus?: number;
+  /** ARKit s'est-il reconnu dans la pièce d'avant (voir `RoomScanRaccord.swift`) ? */
+  raccord?: {
+    issue?: 'retrouve' | 'delai' | 'coupe' | 'saut' | 'sansCarte';
+    /** Secondes passées à se chercher. */
+    attente?: number;
+    /** Les repères de la carte laissée au scan suivant ; absent : ARKit n'en a pas donné. */
+    points?: number;
+    /** Son refus, en code d'erreur d'ARKit. */
+    refus?: number;
+  };
   retours?: {
-    cause: 'fond' | 'pause';
+    cause: 'fond' | 'pause' | 'raccord';
     /** Secondes hors de l'app. */
     absence: number;
     /** Il s'est cherché, puis retrouvé sans repartir de zéro. */
@@ -722,6 +748,12 @@ export interface ScanResult {
    * appel) : ils manquent au plan, et l'app le dit.
    */
   passagesPerdus?: number;
+  /**
+   * CE QUE CHAQUE SCAN A VU, dans l'ordre : les identifiants de ses murs, de ses
+   * baies et de ses meubles. De quoi les remettre l'un sur l'autre (voir
+   * `geometry/passagesRecales`). Absent quand il n'y en a qu'un.
+   */
+  lots?: string[][];
   /** Ce qu'on peut dire de ces passages : une pièce, peut-être une pièce, ou une partie. */
   manque?: 'piece' | 'peutEtre' | 'partie';
   /**

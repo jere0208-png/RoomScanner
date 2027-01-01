@@ -1,0 +1,229 @@
+/**
+ * CHAQUE PASSAGE REMIS SUR LES PRÉCÉDENTS, avant que les murs se réunissent.
+ *
+ * Deux pièces scannées l'une après l'autre ont la même origine, mais ARKit a
+ * dérivé entre les deux : quelques centimètres, un degré ou deux. La cloison
+ * vue des deux côtés prenait cette dérive pour son épaisseur, et la pièce
+ * tournée se fermait mal.
+ *
+ * Trois preuves, et elles seules : deux faces d'une cloison sont parallèles ; la
+ * porte vue des deux côtés est la même porte ; le mur revu en revenant est le
+ * même mur. Tout le passage tourne et glisse d'un bloc : ses cotes ne changent
+ * pas. Sans preuve, ou si elles se contredisent, il reste où il est.
+ */
+import type { ObjectData, ScanResult, SurfaceData } from 'react-native-room-scan';
+import { pointInPolygon } from './appearance';
+import { detectRooms, segLength, souderLesMurs, toSegment, type Pt, type WallSeg } from './floorplan';
+
+/** Au-delà, ce n'est plus une dérive : on ne touche à rien. */
+const TOUR_MAX = (6 * Math.PI) / 180;
+const PAS_MAX = 0.3;
+/** En deçà, c'est le bruit du relevé. */
+const TOUR_MIN = (0.4 * Math.PI) / 180;
+const PAS_MIN = 0.015;
+/** Un mur a deux faces, à cela près (m). */
+const MUR_MAX = 0.45;
+/** L'écart type d'un mur lu, d'une porte lue, et de ce qu'ARKit dérive d'une pièce à l'autre (m). */
+const [BRUIT_MUR, BRUIT_PORTE, DERIVE] = [0.01, 0.02, 0.05];
+
+interface Lot {
+  murs: WallSeg[];
+  baies: WallSeg[];
+  /** De quel côté chaque mur a sa pièce (normale unitaire) ; absent : ce n'est pas un mur de la pièce du passage. */
+  dedans: Map<string, Pt>;
+}
+/** Un tour autour de `c`, puis un pas. */
+interface Pose { angle: number; c: Pt; d: Pt }
+
+const unite = (w: WallSeg): Pt => {
+  const l = segLength(w) || 1;
+  return { x: (w.b.x - w.a.x) / l, z: (w.b.z - w.a.z) / l };
+};
+const scal = (p: Pt, q: Pt) => p.x * q.x + p.z * q.z;
+const moins = (p: Pt, q: Pt): Pt => ({ x: p.x - q.x, z: p.z - q.z });
+const milieu = (w: WallSeg): Pt => ({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 });
+const normale = (u: Pt): Pt => ({ x: -u.z, z: u.x });
+const placer = ({ angle, c, d }: Pose, p: Pt): Pt => {
+  const [cs, sn, v] = [Math.cos(angle), Math.sin(angle), moins(p, c)];
+  return { x: c.x + d.x + v.x * cs - v.z * sn, z: c.z + d.z + v.x * sn + v.z * cs };
+};
+const bouger = (pose: Pose, l: Lot): Lot => {
+  const seg = (w: WallSeg) => ({ ...w, a: placer(pose, w.a), b: placer(pose, w.b) });
+  const tour: Pose = { angle: pose.angle, c: { x: 0, z: 0 }, d: { x: 0, z: 0 } };
+  return { murs: l.murs.map(seg), baies: l.baies.map(seg), dedans: new Map([...l.dedans].map(([id, n]) => [id, placer(tour, n)])) };
+};
+
+/** Les bornes de `w` le long de `u`, depuis `o`. */
+const bornes = (w: WallSeg, o: Pt, u: Pt): [number, number] => {
+  const [s, t] = [scal(moins(w.a, o), u), scal(moins(w.b, o), u)];
+  return s < t ? [s, t] : [t, s];
+};
+const commun = (v: WallSeg, w: WallSeg): number => {
+  const u = unite(w);
+  const [[a, b], [c, d]] = [bornes(v, w.a, u), bornes(w, w.a, u)];
+  return Math.min(b, d) - Math.max(a, c);
+};
+/** De combien la droite de `w` est à côté du milieu de ce que les deux partagent, le long de `n`. */
+const ecart = (v: WallSeg, w: WallSeg, n: Pt): number => scal(moins(milieu(w), milieu(v)), n);
+
+/** Ce que ce passage a vu : ses murs, ses baies, et le côté de sa pièce pour chacun. */
+function lotDe(segments: WallSeg[]): Lot {
+  const murs = segments.filter((w) => w.type === 'wall' && segLength(w) > 0.3);
+  const contours = detectRooms(souderLesMurs(murs)).map((p) => p.outline);
+  const dedans = new Map<string, Pt>();
+  for (const w of murs) {
+    const [m, n] = [milieu(w), normale(unite(w))];
+    const cotes = [n, { x: -n.x, z: -n.z }].filter((k) => contours.some((c) => pointInPolygon({ x: m.x + k.x * 0.3, z: m.z + k.z * 0.3 }, c)));
+    if (cotes.length !== 1) continue;
+    // Une autre face devant lui : c'est elle, le mur de la pièce ; lui est l'autre face, revue de chez le voisin.
+    const devant = murs.some((v) => {
+      if (v === w || Math.abs(scal(unite(v), unite(w))) < 0.98) return false;
+      const d = scal(moins(milieu(v), m), cotes[0]);
+      return d > 0.03 && d < MUR_MAX && commun(w, v) > 0.5 * segLength(w);
+    });
+    if (!devant) dedans.set(w.id, cotes[0]);
+  }
+  return { murs, baies: segments.filter((w) => w.type !== 'wall'), dedans };
+}
+
+/** Le tour que racontent les murs longés des deux côtés : la médiane, chacun pour sa longueur. */
+function tourDe(lot: Lot, avant: Lot): Pose | null {
+  const vus: { angle: number; poids: number; m: Pt }[] = [];
+  for (const v of lot.murs) {
+    for (const w of avant.murs) {
+      const [u, uw] = [unite(v), unite(w)];
+      const sens = scal(u, uw) < 0 ? -1 : 1;
+      const angle = Math.asin(Math.max(-1, Math.min(1, sens * (u.x * uw.z - u.z * uw.x))));
+      const k = commun(v, w);
+      if (Math.abs(scal(u, uw)) < 0.98 || Math.abs(angle) > TOUR_MAX || k < 0.6 || Math.abs(ecart(v, w, normale(u))) > MUR_MAX) continue;
+      vus.push({ angle, poids: k, m: milieu(v) });
+    }
+  }
+  const total = vus.reduce((s, x) => s + x.poids, 0);
+  if (total < 1.5) return null;
+  vus.sort((a, b) => a.angle - b.angle);
+  let cumul = 0;
+  const { angle } = vus.find((x) => (cumul += x.poids) >= total / 2)!;
+  // Une cloison de biais contre d'autres d'aplomb : ce n'est pas le passage qui a tourné.
+  if (vus.filter((x) => Math.abs(x.angle - angle) < (1 * Math.PI) / 180).reduce((s, x) => s + x.poids, 0) < 0.6 * total) return null;
+  const c = { x: vus.reduce((s, x) => s + x.m.x * x.poids, 0) / total, z: vus.reduce((s, x) => s + x.m.z * x.poids, 0) / total };
+  return { angle: Math.abs(angle) < TOUR_MIN ? 0 : angle, c, d: { x: 0, z: 0 } };
+}
+
+/** Une mesure : le long de `n`, il manque `d` mètres, à `sigma` près. */
+interface Mesure { n: Pt; d: number; sigma: number }
+
+/** La porte vue des deux côtés : où elle est, le long du mur. Deux portes possibles : aucune ne compte. */
+function parLesPortes(lot: Lot, avant: Lot): Mesure[] {
+  const pareille = (v: WallSeg, w: WallSeg) => {
+    const u = unite(w);
+    const e = moins(milieu(w), milieu(v));
+    return Math.abs(scal(unite(v), u)) > 0.995 && Math.abs(scal(e, normale(u))) < MUR_MAX
+      && Math.abs(scal(e, u)) < 0.35 && Math.abs(segLength(v) - segLength(w)) < 0.15;
+  };
+  return lot.baies.flatMap((v) => {
+    const siennes = avant.baies.filter((w) => pareille(v, w));
+    if (siennes.length === 0 || lot.baies.some((x) => x !== v && siennes.some((w) => pareille(x, w)))) return [];
+    const u = unite(siennes[0]);
+    const pas = siennes.map((w) => scal(moins(milieu(w), milieu(v)), u));
+    if (Math.max(...pas) - Math.min(...pas) > 0.06) return [];
+    return [{ n: u, d: pas.reduce((s, x) => s + x, 0) / pas.length, sigma: BRUIT_PORTE }];
+  });
+}
+
+/** Le même mur, revu de la même pièce : où il est, face contre face. */
+function parLesMursRevus(lot: Lot, avant: Lot): Mesure[] {
+  const ferme = lot.dedans.size >= 3;
+  return lot.murs.flatMap((v) => {
+    const u = unite(v);
+    const n = normale(u);
+    const sien = lot.dedans.get(v.id);
+    const faces = avant.murs.flatMap((w) => {
+      const chez = avant.dedans.get(w.id);
+      const d = ecart(v, w, n);
+      if (!chez || Math.abs(scal(u, unite(w))) < 0.99 || Math.abs(d) > PAS_MAX || commun(v, w) < 0.6 * segLength(v)) return [];
+      // Sa pièce est du même côté, ou bien ce n'est pas un mur de la pièce neuve : il a les bouts de l'ancien.
+      const [[a, b], [e, f]] = [bornes(v, v.a, u), bornes(w, v.a, u)];
+      const memeFace = sien ? scal(sien, chez) > 0.9 : ferme && Math.abs(a - e) < 0.25 && Math.abs(b - f) < 0.25;
+      return memeFace ? [d] : [];
+    });
+    return faces.length === 1 ? [{ n, d: faces[0], sigma: BRUIT_MUR }] : [];
+  });
+}
+
+/** Le pas qui accorde le mieux ces mesures ; sans mesure dans un sens, on ne bouge pas dans ce sens-là. */
+function pasDe(mesures: Mesure[]): Pt | null {
+  let reste = mesures;
+  while (reste.length > 0) {
+    let [xx, xz, zz, bx, bz] = [1 / DERIVE ** 2, 0, 1 / DERIVE ** 2, 0, 0];
+    for (const { n, d, sigma } of reste) {
+      const p = 1 / sigma ** 2;
+      xx += p * n.x * n.x;
+      xz += p * n.x * n.z;
+      zz += p * n.z * n.z;
+      bx += p * n.x * d;
+      bz += p * n.z * d;
+    }
+    const det = xx * zz - xz * xz;
+    const pas = { x: (bx * zz - bz * xz) / det, z: (bz * xx - bx * xz) / det };
+    // Celle qui contredit les autres ne compte pas ; deux qui se contredisent, aucune.
+    const fautes = reste.map((m) => Math.abs(m.d - scal(pas, m.n)) - 3 * m.sigma);
+    const pire = Math.max(...fautes);
+    if (pire <= 0) return Math.hypot(pas.x, pas.z) > PAS_MAX ? null : pas;
+    if (reste.length < 3) return null;
+    reste = reste.filter((_, i) => fautes[i] !== pire);
+  }
+  return null;
+}
+
+/** Où poser ce passage ; `null` : rien ne le dit, ou il y est déjà. */
+function poseDe(lot: Lot, avant: Lot): Pose | null {
+  const tour = tourDe(lot, avant);
+  if (!tour) return null;
+  const droit = tour.angle === 0 ? lot : bouger(tour, lot);
+  const d = pasDe([...parLesPortes(droit, avant), ...parLesMursRevus(droit, avant)]) ?? { x: 0, z: 0 };
+  return tour.angle === 0 && Math.hypot(d.x, d.z) < PAS_MIN ? null : { ...tour, d };
+}
+
+const deplacer = <T extends SurfaceData | ObjectData>(pose: Pose, s: T): T => {
+  if (!s.transform) return s;
+  const t = [...s.transform];
+  const [cs, sn] = [Math.cos(pose.angle), Math.sin(pose.angle)];
+  for (const k of [0, 4, 8]) [t[k], t[k + 2]] = [t[k] * cs - t[k + 2] * sn, t[k] * sn + t[k + 2] * cs];
+  const p = placer(pose, { x: t[12], z: t[14] });
+  [t[12], t[14]] = [p.x, p.z];
+  return { ...s, transform: t };
+};
+
+/**
+ * LE RELEVÉ, SES PASSAGES ACCORDÉS. `r.lots` : ce que chaque scan a vu, dans
+ * l'ordre ; le premier ne bouge jamais, le plan est posé sur lui. Une surface
+ * que l'iPhone a refaite en réunissant n'est d'aucun lot : elle ne bouge pas, et
+ * si c'est le cas d'un mur sur cinq, rien ne bouge.
+ */
+export function passagesRecales(r: ScanResult): ScanResult {
+  const surfaces = r.surfaces ?? [];
+  const lots = (r.lots ?? []).map((ids) => new Set(ids));
+  if (lots.length < 2 || r.rooms?.length || surfaces.some((s) => !s.transform)) return r;
+  const lotDUn = (id: string) => lots.findIndex((l) => l.has(id));
+  const murs = surfaces.filter((s) => s.type === 'wall');
+  if (murs.filter((s) => lotDUn(s.id) < 0).length > 0.2 * murs.length) return r;
+  const poses = new Map<number, Pose>();
+  let avant: Lot | null = null;
+  lots.forEach((ids, i) => {
+    const lu = lotDe(surfaces.filter((s) => ids.has(s.id)).map((s) => toSegment(s)));
+    if (lu.murs.length === 0) return;
+    const pose = avant && poseDe(lu, avant);
+    if (pose) poses.set(i, pose);
+    const pose2 = pose ? bouger(pose, lu) : lu;
+    avant = avant
+      ? { murs: [...avant.murs, ...pose2.murs], baies: [...avant.baies, ...pose2.baies], dedans: new Map([...avant.dedans, ...pose2.dedans]) }
+      : pose2;
+  });
+  if (poses.size === 0) return r;
+  const poser = <T extends SurfaceData | ObjectData>(s: T): T => {
+    const pose = poses.get(lotDUn(s.id));
+    return pose ? deplacer(pose, s) : s;
+  };
+  return { ...r, surfaces: surfaces.map(poser), objects: (r.objects ?? []).map(poser) };
+}

@@ -404,6 +404,39 @@ func lesPassagesGardes() {
   let note = Reperes.accord(a, releve(2, x: 4.1, l: 3, p: 3))
   verifier("accord : des nombres, et la coupure", note["coupe"] as? Bool == true && (note["commun"] as? Double ?? 0) > 2.5 && note["travers"] as? Int == 0, "\(note)")
 
+  // MARK: La pièce suivante dans le monde de la première
+
+  /// Un regard tous les dixièmes ; rend ce qui est décidé, et quand.
+  func raccorder(_ e: [(FilDuRetour.Etat, Double)], _ place: (Double) -> Float = { Float($0) * 0.3 }) -> (Raccord.Ordre, Double) {
+    var x = Raccord()
+    for k in 0..<200 {
+      let t = Double(k) / 10
+      let s = e.last { $0.1 <= t }!.0
+      let o = x.battre(s, place: s == .absent ? nil : SIMD3(place(t), 0, 0), t: t)
+      if o != .attendre { return (o, t) }
+    }
+    return (.attendre, 20)
+  }
+  func verdict(_ r: (Raccord.Ordre, Double), _ o: Raccord.Ordre, _ t: Double) -> Bool { r.0 == o && abs(r.1 - t) < 0.15 }
+  let reconnu = raccorder([(.absent, 0), (.relocalise, 0.6), (.normal, 2)]) { $0 < 2 ? 0 : 7 }
+  verifier("raccord : reconnu, on scanne aussitôt, l'origine revenue dans l'ancien monde", verdict(reconnu, .lancer, 2.3), "\(reconnu)")
+  let autrePiece = raccorder([(.absent, 0), (.relocalise, 0.6)])
+  verifier("raccord : dans une autre pièce, cinq secondes et le scan d'avant", verdict(autrePiece, .renoncer, 5.6), "\(autrePiece)")
+  let (sombre, sansImage) = (raccorder([(.absent, 0), (.limite, 0.5)]), raccorder([(.absent, 0)]))
+  verifier("raccord : dans le noir ou sans image, pareil", verdict(sombre, .renoncer, 5.5) && verdict(sansImage, .renoncer, 4), "\(sombre) \(sansImage)")
+  let (deZero, jamaisCherche) = (raccorder([(.relocalise, 0), (.demarre, 2), (.normal, 3)]), raccorder([(.demarre, 0), (.normal, 1)]))
+  verifier("raccord : reparti de zéro, ou normal sans s'être cherché, ce n'est pas l'ancien monde",
+           verdict(deZero, .renoncer, 2) && jamaisCherche.0 == .renoncer, "\(deZero) \(jamaisCherche)")
+  let hesite = raccorder([(.relocalise, 0), (.normal, 1), (.limite, 1.2), (.normal, 1.6)])
+  verifier("raccord : un suivi qui vacille attend d'être tranquille", verdict(hesite, .lancer, 1.9), "\(hesite)")
+  verifier("raccord : le même monde, et jamais après une coupure",
+           Raccord.memeMonde([(1, 0, 1), (2, 1, 1)]) && !Raccord.memeMonde([(1, 0, 1), (2, 0, 2)]) && !Raccord.memeMonde([(1, 0, 1), (1, 1, 1), (2, 1, 1)]))
+  verifier("lots : une pause ne fait pas deux scans", Reperes.lots([(4, ["a"]), (4, ["b"]), (7, ["c"])]) == [["a", "b"], ["c"]])
+  let (cote, autreCote) = (meublee([baie("e", 1.5, 0.83, l: 4, p: 3)], l: 4, p: 3), meublee([baie("o", 1.56, 0.85, l: 3, p: 3)], l: 3, p: 3, 0, SIMD3(4.08, 0, 0)))
+  let commune = Reperes.porteCommune(cote, autreCote)
+  verifier("porte commune : la dérive le long du mur, et l'épaisseur lue", commune?.long == 6 && commune?.epaisseur == 8, "\(String(describing: commune))")
+  verifier("porte commune : aucune, rien à dire", Reperes.porteCommune(cote, a) == nil)
+
   // MARK: Le retour d'ARKit
 
   func fil(_ e: [(FilDuRetour.Etat, Double)], _ place: (Double) -> Float = { Float($0) * 0.3 }) -> (f: FilDuRetour, fin: Double) {

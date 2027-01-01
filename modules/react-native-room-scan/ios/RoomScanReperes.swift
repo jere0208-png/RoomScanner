@@ -744,12 +744,14 @@ enum Reperes {
   /// Un passage face au précédent, pour le diagnostic : des nombres, jamais un mur.
   static func accord(_ a: Releve, _ b: Releve) -> [String: Any] {
     let o = ouvertures(a, b)
-    return [
+    var out: [String: Any] = [
       "coupe": a.repere != b.repere || a.trait != b.trait,
       "commun": (Double(commun(b.murs, a.murs)) * 10).rounded() / 10,
       "travers": Int((max(traverse(a, b), traverse(b, a)) * 100).rounded()),
       "memes": o.memes, "contraires": o.contraires,
     ]
+    if let p = porteCommune(a, b) { out["porte"] = [p.long, p.epaisseur] }
+    return out
   }
 
   /// La part des murs de `a` qui passent au milieu du sol de `b`, sans y longer un de ses murs : une cloison revue n'est pas en travers.

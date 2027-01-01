@@ -196,6 +196,7 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
+import { passagesRecales } from '../geometry/passagesRecales';
 import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
 import { baiesDeLaPiece, porteALaLargeur, passagePar } from '../geometry/baiesDeLaPiece';
@@ -12180,7 +12181,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    finalizeMerge: (r) => {
+    finalizeMerge: (livre) => {
+      // D'abord, chaque pièce à sa place : la cloison vue des deux côtés n'aura pas la dérive pour épaisseur.
+      const r = passagesRecales(livre);
       const st = get();
       const n = st.niveauCourant;
       const surfaces = r.rooms?.length
