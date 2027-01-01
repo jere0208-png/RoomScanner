@@ -26,6 +26,16 @@ const METAL = `vec3 rv = reflect(-normalize(vViewPosition), normal); rv = normal
 float mur = smoothstep(-0.10 - flou, -0.10 + flou, rv.y), plafond = smoothstep(0.55 - flou, 0.55 + flou, rv.y), fenetre = smoothstep(0.80 - flou, 0.80 + flou, abs(dot(rv.xz, vec2(0.57, 0.82)))) * smoothstep(-0.85, -0.30, rv.y) * (1. - plafond);
 vec3 piece = mix(mix(vec3(0.30, 0.27, 0.24), vec3(0.62, 0.61, 0.60), mur), vec3(1., 0.99, 0.97), plafond) + fenetre * vec3(0.62, 0.64, 0.66); float brosse = step(metalness, 0.5);
 outgoingLight = mix(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * piece * mix(1., 1.25, brosse), mix(0.90, 0.70, brosse)); outgoingLight = min(outgoingLight, mix(vec3(1.), diffuseColor.rgb * 1.33, brosse));`;
+/** Ce que voit un reflet : sol, murs, plafond et une fenêtre, à leurs vraies hauteurs (voir `PIECE_VUE`, Swift). */
+const PIECE = `vec3 oeilVu = normalize(vViewPosition); vec3 nVue = normalize(normal); vec3 lieu = cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz; vec3 rv = (vec4(reflect(-oeilVu, nVue), 0.) * viewMatrix).xyz;
+float plat = max(length(rv.xz), 0.05); vec2 cap = rv.xz / plat; float hh = lieu.y + rv.y * 2.6 / plat; float fl = 0.02 + 2.2 * rugueux * rugueux;
+vec3 piece = mix(vec3(0.46, 0.33, 0.22), vec3(0.78, 0.76, 0.72) * mix(0.90, 1.0, smoothstep(-0.02 - fl, 0.02 + fl, abs(cap.x) - abs(cap.y))), smoothstep(-fl, fl, hh)); piece = mix(piece, vec3(0.93, 0.92, 0.90), smoothstep(2.5 - fl, 2.5 + fl, hh)); piece += 0.14 * (1. - smoothstep(0.02, 0.10, rugueux)) * smoothstep(-0.01, 0.01, hh) * (1. - smoothstep(0.07, 0.09, hh));
+float ecart = abs(dot(cap, vec2(-0.82, 0.57))) * 2.6; float baie = (1. - smoothstep(0.62 - fl, 0.62 + fl, ecart)) * smoothstep(0.95 - fl, 0.95 + fl, hh) * (1. - smoothstep(2.1 - fl, 2.1 + fl, hh)); baie *= mix(smoothstep(0.02, 0.05, ecart), 1., clamp(fl * 8., 0., 1.)); piece += baie * eclat;`;
+const MIROIR = `{ float rugueux = 0.; float eclat = 0.9; ${PIECE} outgoingLight = min(vec3(1.), piece * vec3(0.90, 0.93, 0.93)); }`;
+/** L'épaule : au-delà de huit dixièmes de sa teinte, la clarté monte de moins en moins ; deux plis ne finissent plus au même blanc. */
+const EPAULE = `{ vec3 w = vec3(0.30, 0.59, 0.11); float q = dot(outgoingLight, w) / max(dot(diffuseColor.rgb, w), 0.001); if (q > 0.8) outgoingLight *= (0.8 + 0.35 * (1. - exp(-(q - 0.8) / 0.35))) / q; }`;
+const LUSTRE = `{ float rugueux = roughness; float poli = clamp(1.25 - 1.8 * rugueux, 0., 1.); if (poli > 0.) { float eclat = 2.4; ${PIECE} float fr = 0.022 + (1. - rugueux) * 0.34 * pow(1. - clamp(dot(nVue, oeilVu), 0., 1.), 5.); outgoingLight = mix(outgoingLight, piece, fr * poli * (1. - 0.55 * dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)))); } }`;
+const TISSU = `{ vec3 nM = normalize((vec4(normal, 0.) * viewMatrix).xyz); float bord = 1. - clamp(dot(normalize(normal), normalize(vViewPosition)), 0., 1.); outgoingLight *= 0.81 + 0.15 * nM.y + 0.09 * dot(nM.xz, vec2(0.57, 0.82)); ${EPAULE} outgoingLight = min(outgoingLight + diffuseColor.rgb * 0.16 * bord * bord * bord, diffuseColor.rgb * 1.15); }`;
 let blanc = null;
 function imageDuJour(j) { if (!j) { blanc = blanc || new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blanc.needsUpdate = true; return blanc; }
   const t = new THREE.DataTexture(j.pixels, j.largeur, j.hauteur, THREE.RGBAFormat); t.colorSpace = S; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
@@ -57,9 +67,12 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
     const mat = new THREE.MeshStandardMaterial({ ...(c === 1 ? { map: bois(t) } : { color: new THREE.Color().setRGB(...t, S) }), vertexColors: true, roughness: Math.max(0.2, ru), metalness: me * 0.6, side: c === 4 || c === 3 ? THREE.DoubleSide : THREE.FrontSide, ...(c === 3 ? { transparent: true, opacity: 0.3, depthWrite: false } : {}) });
     // L'environnement à 0,2, puis le plafond de couleur (voir `nuanceurPlafondDesMeubles`).
     // Un métal montre la pièce (voir `nuanceurMetal`, Swift).
+    if (me >= 0.99) { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${MIROIR}\n#include <opaque_fragment>`); }; mat.customProgramCacheKey = () => 'miroir'; pose(geom, mat); continue; }
     if (me > 0.3 && me < 0.99) { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${METAL}\n#include <opaque_fragment>`); }; mat.customProgramCacheKey = () => 'metal'; mat.metalness = me; mat.roughness = ru; pose(geom, mat); continue; }
-    mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = ${c === 8 ? 'min(mix(diffuseColor.rgb, outgoingLight + diffuseColor.rgb * 0.16, 0.35), diffuseColor.rgb)' : me < 0.5 ? 'min(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * 1.15)' : 'outgoingLight + diffuseColor.rgb * 0.5'}${c === 7 ? ' + diffuseColor.rgb * 0.22' : ''};\n#include <opaque_fragment>`); };
-    mat.customProgramCacheKey = () => `${me < 0.5}${c === 7}${c === 8}`; pose(geom, mat, c === 3 ? 6 : 0); }
+    const plafond = 'outgoingLight = min(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * 1.15);';
+    const regle = c === 8 ? `outgoingLight = min(mix(diffuseColor.rgb, outgoingLight + diffuseColor.rgb * 0.16, 0.35), diffuseColor.rgb); ${LUSTRE}` : c === 3 || c === 4 ? plafond : c === 7 ? `${plafond} outgoingLight += diffuseColor.rgb * 0.22;` : `outgoingLight += diffuseColor.rgb * 0.16; ${c === 2 ? TISSU : `${EPAULE} ${LUSTRE}`}`;
+    mat.roughness = ru; mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${regle}\n#include <opaque_fragment>`); };
+    mat.customProgramCacheKey = () => `regle${c}`; pose(geom, mat, c === 3 ? 6 : 0); }
   if (p.aretes && p.aretes.length) { const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(p.aretes, 3)); const l = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: new THREE.Color().setRGB(0.33, 0.31, 0.29, S), transparent: true, opacity: jour ? 0.2 : 0.42, depthWrite: false })); l.renderOrder = 3; g.add(l); }
 }
 /** Les trois plus grandes baies dont le jour tombe sur ce sol (voir `baiesDuSol`, Swift). */
@@ -80,13 +93,23 @@ const ombre = () => toile('ombre', 128, 128, (x) => { const d = x.createImageDat
 /** Le dehors : l'image d'avant (`imageDuCiel`). */
 function ciel(fond) { const f = [1, 3, 5].map((i) => parseInt((fond || '#DCE8F4').slice(i, i + 2), 16) / 255);
   return toile('ciel' + fond, 1024, 512, (x) => { const v = (t, ...c) => css(mel(f, c, t)); const d = x.createLinearGradient(0, 0, 0, 512); [[0, v(0.55, 0.4, 0.6, 0.84)], [0.32, v(0.15, 0.62, 0.76, 0.9)], [0.497, v(0.55, 0.93, 0.94, 0.94)], [0.503, css([0.8, 0.81, 0.77])], [0.58, css([0.62, 0.65, 0.56])], [1, css([0.46, 0.5, 0.4])]].forEach(([p, c]) => d.addColorStop(p, c)); x.fillStyle = d; x.fillRect(0, 0, 1024, 512); }); }
-/** Le jardin d'une photo de pièce : surexposé, hors du point. L'horizon est à 256 ; une ligne vaut un tiers de degré. */
-function dehors(jardin) { return toile(jardin ? 'jardin' : 'dehors', 1024, 512, (x) => { const h = tirage(0x2545f4914f6cdd1dn); const d = x.createLinearGradient(0, 0, 0, 512);
-  [[0, [0.70, 0.81, 0.92]], [0.3, [0.84, 0.90, 0.95]], [0.47, [0.955, 0.965, 0.965]], [0.505, [0.90, 0.915, 0.89]], [0.53, [0.80, 0.83, 0.74]], [0.58, [0.82, 0.85, 0.76]], [0.612, [0.80, 0.83, 0.73]], ...(jardin ? [[0.622, [0.80, 0.83, 0.73]], [0.75, [0.77, 0.80, 0.69]], [1, [0.72, 0.76, 0.64]]] : [[0.622, [0.87, 0.86, 0.83]], [0.75, [0.86, 0.84, 0.81]], [1, [0.78, 0.76, 0.73]]])].forEach(([p, c]) => d.addColorStop(p, css(c))); x.fillStyle = d; x.fillRect(0, 0, 1024, 512);
-  const tache = (cx, cy, r, k, c, a) => { for (const dx of [-1024, 0, 1024]) { x.save(); x.translate(cx + dx, cy); x.scale(1, k); const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, css(c, a)); g.addColorStop(0.55, css(c, a * 0.8)); g.addColorStop(1, css(c, 0)); x.fillStyle = g; x.fillRect(-r, -r, 2 * r, 2 * r); x.restore(); } };
-  for (let i = 0; i < 22; i++) tache(h() * 1024, 70 + h() * 130, 50 + h() * 90, 0.28, [1, 1, 1], 0.10 + h() * 0.14);
-  for (let i = 0; i < 46; i++) tache(h() * 1024, 252 - h() * 6, 14 + h() * 18, 0.7, mel([0.76, 0.81, 0.78], [0.85, 0.88, 0.85], h()), 0.5);
-  for (let i = 0; i < 110; i++) tache(h() * 1024, 263 - h() * 8, 7 + h() * 11, 0.85, mel([0.60, 0.67, 0.55], [0.74, 0.79, 0.67], h()), 0.55); }); }
+/** Le jardin d'une photo de pièce (voir `peindre`, Swift) : collines, arbres, haie, pelouse, terrasse. L'horizon est à 512 ; 5,7 points par degré. */
+function dehors(jardin) { return toile(jardin ? 'jardin' : 'dehors', 1024, 512, (x) => { x.scale(0.5, 0.5); const h = tirage(0x2545f4914f6cdd1dn); const d = x.createLinearGradient(0, 0, 0, 1024);
+  [[0, [0.60, 0.75, 0.90]], [0.3, [0.76, 0.86, 0.94]], [0.46, [0.91, 0.94, 0.95]], [0.5, [0.95, 0.955, 0.94]], [0.502, [0.70, 0.76, 0.60]], [0.53, [0.72, 0.78, 0.60]], [0.612, [0.76, 0.81, 0.63]], ...(jardin ? [[0.622, [0.76, 0.81, 0.63]], [0.75, [0.72, 0.77, 0.58]], [1, [0.66, 0.71, 0.53]]] : [[0.622, [0.84, 0.82, 0.78]], [0.75, [0.84, 0.81, 0.77]], [1, [0.77, 0.74, 0.70]]])].forEach(([p, c]) => d.addColorStop(p, css(c))); x.fillStyle = d; x.fillRect(0, 0, 2048, 1024);
+  const tache = (cx, cy, r, k, c, a) => { for (const dx of [-2048, 0, 2048]) { if (cx + dx + r < 0 || cx + dx - r > 2048) continue; x.save(); x.translate(cx + dx, cy); x.scale(1, k); const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, css(c, a)); g.addColorStop(0.7, css(c, a * 0.9)); g.addColorStop(1, css(c, 0)); x.fillStyle = g; x.fillRect(-r, -r, 2 * r, 2 * r); x.restore(); } };
+  for (let i = 0; i < 9; i++) { const cx = h() * 2048, cy = 250 + h() * 170, large = 70 + h() * 90; for (let k = 0; k < 7; k++) tache(cx + (h() - 0.5) * 2.4 * large, cy + (h() - 0.5) * 16, large * (0.35 + h() * 0.4), 0.26, [1, 1, 1], 0.20); }
+  for (const [haut, ample, c] of [[493, 9, [0.74, 0.81, 0.84]], [501, 6, [0.66, 0.74, 0.70]]]) { const p1 = h() * 6.28, p2 = h() * 6.28; x.fillStyle = css(c); x.beginPath(); x.moveTo(0, 520); for (let q = 0; q <= 2048; q += 16) x.lineTo(q, haut - ample * (Math.sin((q / 2048) * 18.85 + p1) + 0.5 * Math.sin((q / 2048) * 43.98 + p2))); x.lineTo(2048, 520); x.fill(); }
+  for (let i = 0; i < 90; i++) tache(h() * 2048, 508 - h() * 7, 7 + h() * 9, 0.9, mel([0.52, 0.61, 0.50], [0.66, 0.73, 0.60], h()), 0.8);
+  for (let i = 0; i < 13; i++) { const cx = (i + 0.15 + h() * 0.7) * 157.5, loin = h(), haut = 120 - 60 * loin, large = haut * (0.40 + h() * 0.18), pied = 540 - 14 * loin, voile = 0.10 + 0.30 * loin, vif = h();
+    x.fillStyle = css(mel([0.44, 0.38, 0.32], [0.80, 0.84, 0.82], voile)); x.fillRect(cx - haut * 0.025, pied - haut * 0.4, haut * 0.05, haut * 0.4);
+    const sombre = mel([0.30, 0.39, 0.26], [0.35, 0.41, 0.23], vif), clair = mel([0.66, 0.74, 0.47], [0.74, 0.77, 0.49], vif), ciel = [0.84, 0.88, 0.86];
+    tache(cx, pied - haut * 0.60, large * 0.95, (haut * 0.36) / (large * 0.95), mel(mel(sombre, clair, 0.3), ciel, voile), 0.9);
+    for (let k = 0; k < 110; k++) { const an = h() * 6.283, ra = Math.sqrt(h()), v = ra * Math.sin(an), u = ra * Math.cos(an); const jour = Math.max(0, Math.min(1, 0.42 - 0.42 * v - 0.25 * u + (h() - 0.5) * 0.6));
+      tache(cx + large * u, pied - haut * 0.62 + haut * 0.38 * v, haut * (0.05 + h() * 0.055), 0.85, mel(mel(sombre, clair, jour), ciel, voile), 0.7); } }
+  x.fillStyle = css([0.50, 0.58, 0.40]); x.fillRect(0, 529, 2048, 20);
+  for (let i = 0; i < 420; i++) { const t = i / 420; tache(h() * 2048, 547 - t * 20 + h() * 3, 5 + h() * 5, 0.8, mel([0.38, 0.47, 0.32], [0.64, 0.71, 0.48], t * 0.7 + h() * 0.3), 0.6); }
+  for (let i = 0; i < 60; i++) tache(h() * 2048, 560 + h() * 60, 30 + h() * 60, 0.10, h() < 0.5 ? [0.60, 0.68, 0.46] : [0.86, 0.89, 0.70], 0.35);
+  x.fillStyle = css([1, 1, 1], 0.17); x.fillRect(0, 0, 2048, 1024); }); }
 export function lumieresDeLaVisite(scene, fond, jour = false, jardin = false) {
   scene.add(new THREE.AmbientLight('#fff', JOUR.ambiance * pi)); for (const [d, i] of [[D1, JOUR.jour], [D2, JOUR.contre]]) { const l = new THREE.DirectionalLight('#fff', i * pi); l.position.copy(d); scene.add(l); }
   const t = jour ? dehors(jardin) : ciel(fond); t.mapping = THREE.EquirectangularReflectionMapping; scene.background = t;

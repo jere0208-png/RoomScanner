@@ -428,10 +428,12 @@ extension RoomScanVisite {
 
   /**
    * LE DEHORS D'UNE PHOTO DE PIÈCE — relevé du patron : par la porte, un dégradé du
-   * vert au beige. Quand on règle la pose sur l'intérieur, le jardin est clair, pâle
-   * et hors du point : un ciel presque blanc à l'horizon, des feuillages en taches,
-   * une pelouse, et une terrasse claire devant le seuil. Rien qui prétende être le
-   * vrai jardin. Équirectangulaire : l'horizon est à mi-hauteur.
+   * vert au beige. Quand on règle la pose sur l'intérieur, le jardin est clair et hors du
+   * point, mais on y reconnaît ce qu'on voit (01/01/2027) : des collines au loin, des
+   * arbres et leur tronc, une haie, une pelouse, une terrasse claire devant le seuil. Les
+   * taches d'avant faisaient un verre dépoli. Rien qui prétende être le vrai jardin.
+   * Équirectangulaire : l'horizon est à mi-hauteur. On dessine sur 2048 × 1024 (5,7 points
+   * par degré), l'image en garde la moitié : ce flou-là est celui d'un objectif.
    */
   static let imageDuDehors: UIImage = peindreLeDehors(jardin: false)
   /// Depuis un balcon, on voit loin : la pelouse va jusqu'au bas de l'image, sans la
@@ -439,50 +441,115 @@ extension RoomScanVisite {
   static let imageDuJardin: UIImage = peindreLeDehors(jardin: true)
 
   private static func peindreLeDehors(jardin: Bool) -> UIImage {
-    toile(CGSize(width: 1024, height: 512)) { c in peindre(c, jardin: jardin) }
+    toile(CGSize(width: 1024, height: 512)) { c in
+      c.scaleBy(x: 0.5, y: 0.5)
+      peindre(c, jardin: jardin)
+    }
   }
 
   private static func peindre(_ c: CGContext, jardin: Bool) {
-    let seuil: [CGFloat] = jardin ? [0.80, 0.83, 0.73] : [0.87, 0.86, 0.83]
-    let devant: [CGFloat] = jardin ? [0.77, 0.80, 0.69] : [0.86, 0.84, 0.81]
-    let bas: [CGFloat] = jardin ? [0.72, 0.76, 0.64] : [0.78, 0.76, 0.73]
+    let seuil: [CGFloat] = jardin ? [0.76, 0.81, 0.63] : [0.84, 0.82, 0.78]
+    let devant: [CGFloat] = jardin ? [0.72, 0.77, 0.58] : [0.84, 0.81, 0.77]
+    let bas: [CGFloat] = jardin ? [0.66, 0.71, 0.53] : [0.77, 0.74, 0.70]
     let couches: [(CGFloat, [CGFloat])] = [
-      (0, [0.70, 0.81, 0.92]), (0.3, [0.84, 0.90, 0.95]), (0.47, [0.955, 0.965, 0.965]),
-      (0.505, [0.90, 0.915, 0.89]), (0.53, [0.80, 0.83, 0.74]), (0.58, [0.82, 0.85, 0.76]),
-      (0.612, [0.80, 0.83, 0.73]), (0.622, seuil), (0.75, devant), (1, bas),
+      (0, [0.60, 0.75, 0.90]), (0.3, [0.76, 0.86, 0.94]), (0.46, [0.91, 0.94, 0.95]),
+      (0.5, [0.95, 0.955, 0.94]), (0.502, [0.70, 0.76, 0.60]), (0.53, [0.72, 0.78, 0.60]),
+      (0.612, [0.76, 0.81, 0.63]), (0.622, seuil), (0.75, devant), (1, bas),
     ]
     let teintes: [CGColor] = couches.map { encre($0.1, 1) }
     let hauteurs: [CGFloat] = couches.map { $0.0 }
     if let g = CGGradient(
       colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: teintes as CFArray, locations: hauteurs)
     {
-      c.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 512), options: [])
+      c.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 1024), options: [])
     }
     var h = Tirage(graine: 0x2545_F491_4F6C_DD1D)
-    // Trois fois : une tache coupée par un bord de l'image reprend de l'autre côté.
+    // Une tache coupée par un bord de l'image reprend de l'autre côté.
     func poser(_ x: CGFloat, _ y: CGFloat, _ rayon: CGFloat, _ k: CGFloat, _ teinte: [CGFloat], _ opacite: CGFloat) {
-      let couleurs: [CGColor] = [encre(teinte, opacite), encre(teinte, opacite * 0.8), encre(teinte, 0)]
-      for dx in [CGFloat(-1024), 0, 1024] {
-        tache(c, x: x + dx, y: y, rayon: rayon, k: k, couleurs: couleurs, positions: [0, 0.55, 1])
+      let couleurs: [CGColor] = [encre(teinte, opacite), encre(teinte, opacite * 0.9), encre(teinte, 0)]
+      for dx in [CGFloat(-2048), 0, 2048] where x + dx + rayon > 0 && x + dx - rayon < 2048 {
+        tache(c, x: x + dx, y: y, rayon: rayon, k: k, couleurs: couleurs, positions: [0, 0.7, 1])
       }
     }
-    for _ in 0..<22 {
-      let x: CGFloat = h.suivant() * 1024
-      let y: CGFloat = 70 + h.suivant() * 130
-      let rayon: CGFloat = 50 + h.suivant() * 90
-      poser(x, y, rayon, 0.28, [1, 1, 1], 0.10 + h.suivant() * 0.14)
+    for _ in 0..<9 {
+      let cx: CGFloat = h.suivant() * 2048
+      let cy: CGFloat = 250 + h.suivant() * 170
+      let large: CGFloat = 70 + h.suivant() * 90
+      for _ in 0..<7 {
+        let x: CGFloat = cx + (h.suivant() - 0.5) * 2.4 * large
+        let y: CGFloat = cy + (h.suivant() - 0.5) * 16
+        let rayon: CGFloat = large * (0.35 + h.suivant() * 0.4)
+        poser(x, y, rayon, 0.26, [1, 1, 1], 0.20)
+      }
     }
-    for _ in 0..<46 {
-      let x: CGFloat = h.suivant() * 1024
-      let y: CGFloat = 252 - h.suivant() * 6
-      let rayon: CGFloat = 14 + h.suivant() * 18
-      poser(x, y, rayon, 0.7, entre([0.76, 0.81, 0.78], [0.85, 0.88, 0.85], h.suivant()), 0.5)
+    let collines: [(CGFloat, CGFloat, [CGFloat])] = [
+      (493, 9, [0.74, 0.81, 0.84]), (501, 6, [0.66, 0.74, 0.70]),
+    ]
+    for (haut, ample, teinte) in collines {
+      let p1 = Double(h.suivant()) * 6.28
+      let p2 = Double(h.suivant()) * 6.28
+      c.setFillColor(encre(teinte, 1))
+      c.beginPath()
+      c.move(to: CGPoint(x: 0, y: 520))
+      for q in stride(from: 0, through: 2048, by: 16) {
+        let t = Double(q) / 2048
+        let onde: Double = sin(t * 18.85 + p1) + 0.5 * sin(t * 43.98 + p2)
+        c.addLine(to: CGPoint(x: CGFloat(q), y: haut - ample * CGFloat(onde)))
+      }
+      c.addLine(to: CGPoint(x: 2048, y: 520))
+      c.fillPath()
     }
-    for _ in 0..<110 {
-      let x: CGFloat = h.suivant() * 1024
-      let y: CGFloat = 263 - h.suivant() * 8
-      let rayon: CGFloat = 7 + h.suivant() * 11
-      poser(x, y, rayon, 0.85, entre([0.60, 0.67, 0.55], [0.74, 0.79, 0.67], h.suivant()), 0.55)
+    for _ in 0..<90 {
+      let x: CGFloat = h.suivant() * 2048
+      let y: CGFloat = 508 - h.suivant() * 7
+      let rayon: CGFloat = 7 + h.suivant() * 9
+      poser(x, y, rayon, 0.9, entre([0.52, 0.61, 0.50], [0.66, 0.73, 0.60], h.suivant()), 0.8)
     }
+    let ciel: [CGFloat] = [0.84, 0.88, 0.86]
+    for i in 0..<13 {
+      let cx: CGFloat = (CGFloat(i) + 0.15 + h.suivant() * 0.7) * 157.5
+      let loin: CGFloat = h.suivant()
+      let haut: CGFloat = 120 - 60 * loin
+      let large: CGFloat = haut * (0.40 + h.suivant() * 0.18)
+      let pied: CGFloat = 540 - 14 * loin
+      let voile: CGFloat = 0.10 + 0.30 * loin
+      let vif: CGFloat = h.suivant()
+      c.setFillColor(encre(entre([0.44, 0.38, 0.32], [0.80, 0.84, 0.82], voile), 1))
+      c.fill(CGRect(x: cx - haut * 0.025, y: pied - haut * 0.4, width: haut * 0.05, height: haut * 0.4))
+      let sombre = entre([0.30, 0.39, 0.26], [0.35, 0.41, 0.23], vif)
+      let clair = entre([0.66, 0.74, 0.47], [0.74, 0.77, 0.49], vif)
+      let masse = entre(entre(sombre, clair, 0.3), ciel, voile)
+      poser(cx, pied - haut * 0.60, large * 0.95, (haut * 0.36) / (large * 0.95), masse, 0.9)
+      for _ in 0..<110 {
+        let angle = Double(h.suivant()) * 6.283
+        let ra: CGFloat = h.suivant().squareRoot()
+        let v: CGFloat = ra * CGFloat(sin(angle))
+        let u: CGFloat = ra * CGFloat(cos(angle))
+        // Le soleil vient d'en haut à gauche.
+        let brut: CGFloat = 0.42 - 0.42 * v - 0.25 * u + (h.suivant() - 0.5) * 0.6
+        let jour: CGFloat = max(0, min(1, brut))
+        let rayon: CGFloat = haut * (0.05 + h.suivant() * 0.055)
+        let feuille = entre(entre(sombre, clair, jour), ciel, voile)
+        poser(cx + large * u, pied - haut * 0.62 + haut * 0.38 * v, rayon, 0.85, feuille, 0.7)
+      }
+    }
+    c.setFillColor(encre([0.50, 0.58, 0.40], 1))
+    c.fill(CGRect(x: 0, y: 529, width: 2048, height: 20))
+    for i in 0..<420 {
+      let t: CGFloat = CGFloat(i) / 420
+      let x: CGFloat = h.suivant() * 2048
+      let y: CGFloat = 547 - t * 20 + h.suivant() * 3
+      let rayon: CGFloat = 5 + h.suivant() * 5
+      poser(x, y, rayon, 0.8, entre([0.38, 0.47, 0.32], [0.64, 0.71, 0.48], t * 0.7 + h.suivant() * 0.3), 0.6)
+    }
+    for _ in 0..<60 {
+      let x: CGFloat = h.suivant() * 2048
+      let y: CGFloat = 560 + h.suivant() * 60
+      let rayon: CGFloat = 30 + h.suivant() * 60
+      let herbe: [CGFloat] = h.suivant() < 0.5 ? [0.60, 0.68, 0.46] : [0.86, 0.89, 0.70]
+      poser(x, y, rayon, 0.10, herbe, 0.35)
+    }
+    c.setFillColor(encre([1, 1, 1], 0.17))
+    c.fill(CGRect(x: 0, y: 0, width: 2048, height: 1024))
   }
 }

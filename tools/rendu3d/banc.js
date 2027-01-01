@@ -1,0 +1,44 @@
+/**
+ * LES PLANCHES DE RÉALISME, sans app ni simulateur : chaque article dans une pièce, de près et à distance de visite ; les logements
+ * à hauteur d'œil, jour et soir. Mêmes nombres que l'app, jour cuit par le vrai `RoomScanJour.m`, matières de `doublures/rendu-visite.js`.
+ *   node tools/rendu3d/banc.js --sortie /dossier [--app /autre/copie] articles [cle,cle…]
+ *   node tools/rendu3d/banc.js --sortie /dossier logements t3,studio   (vues : VUES, plus bas)
+ *   node tools/rendu3d/banc.js --sortie /dossier scenes t3,studio      (les nombres, pour le banc natif)
+ */
+const fs = require('fs'); const path = require('path'); const os = require('os'); const { execFileSync } = require('child_process');
+const arg = (n, d) => { const k = process.argv.indexOf(n); if (k < 0) return d; const v = process.argv[k + 1]; process.argv.splice(k, 2); return v; };
+const SORTIE = path.resolve(arg('--sortie', '.')); const APP = path.resolve(arg('--app', path.join(__dirname, '../..'))); const TAILLE = arg('--taille', '300x300').split('x').map(Number);
+const [quoi = 'articles', liste = ''] = process.argv.slice(2); const MODULES = path.join(__dirname, '../essai-web/node_modules');
+const esbuild = require(path.join(MODULES, 'esbuild')); const { chromium } = (() => { try { return require(path.join(MODULES, 'playwright')); } catch { return require(path.join(execFileSync('npm', ['root', '-g']).toString().trim(), 'playwright')); } })(); const { cuire } = require(path.join(APP, 'tools/essai-web/jour.js'));
+const plein = (2 * Math.atan(Math.tan((34 * Math.PI) / 180) * (844 / 390)) * 180) / Math.PI;
+/** D'où l'on regarde : l'œil, ce qu'il regarde. */
+const VUES = {
+  t3: [], t2: [], studio: [],
+  exemple: [['cuisine', [2.4, 1.6, 2.9], [0.9, 0.95, 0.3]], ['sejour', [1.2, 1.6, 3.2], [4.4, 0.8, 1.2]], ['chambre', [5.5, 1.6, 2.9], [7, 0.7, 1]], ['bains', [6.3, 1.6, 5.5], [6.15, 0.9, 3.7]]],
+  ...(fs.existsSync(path.join(__dirname, 'vues.json')) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'vues.json'), 'utf8')) : {}),
+};
+(async () => {
+  fs.mkdirSync(SORTIE, { recursive: true }); const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rendu3d-'));
+  const vide = { name: 'vide', setup(b) { b.onResolve({ filter: /^(react-native.*|@react-native.*|expo.*)$/ }, (a) => ({ path: a.path, namespace: 'vide' })); b.onLoad({ filter: /.*/, namespace: 'vide' }, () => ({ contents: 'module.exports=new Proxy(function(){},{get:(t,k)=>k==="__esModule"?false:module.exports,apply:()=>module.exports});', loader: 'js' })); } };
+  // Le fichier des scènes se lit toujours ici, les sources de l'app dans la copie demandée.
+  const ici = fs.readFileSync(path.join(__dirname, 'scenes.ts'), 'utf8').replaceAll("'../../src/", `'${APP}/src/`); fs.writeFileSync(path.join(tmp, 'scenes.ts'), ici);
+  await esbuild.build({ entryPoints: [path.join(tmp, 'scenes.ts')], bundle: true, platform: 'node', outfile: path.join(tmp, 'scenes.cjs'), plugins: [vide], logLevel: 'error', define: { __DEV__: 'false' }, loader: { '.png': 'empty' } });
+  fs.writeFileSync(path.join(tmp, 'page.js'), fs.readFileSync(path.join(__dirname, 'page.js'), 'utf8').replace('ICI_DOUBLURES', path.join(APP, 'tools/essai-web/doublures')));
+  await esbuild.build({ entryPoints: [path.join(tmp, 'page.js')], bundle: true, format: 'iife', outfile: path.join(tmp, 'p.js'), nodePaths: [MODULES], logLevel: 'error' });
+  const S = require(path.join(tmp, 'scenes.cjs'));
+  if (quoi === 'scenes') { for (const c of liste.split(',')) { const p = S.logement(c); for (const [n, f] of [['visite', S.visite], ['maquette', S.maquette]]) fs.writeFileSync(path.join(SORTIE, `${n}-${c}.json`), JSON.stringify(f(p), (k, v) => (typeof v === 'number' ? Math.round(v * 1e5) / 1e5 : v))); } return; }
+  const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await nav.newPage(); p.on('pageerror', (e) => console.log('ERREUR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log(m.text().slice(0, 400)));
+  await p.setContent('<body style="margin:0"></body>'); await p.addScriptTag({ path: path.join(tmp, 'p.js') });
+  const b64 = (x) => Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString('base64');
+  const poser = async (sc, soir) => { const baies = Array.from(sc.baies).slice(1); const j = cuire({ ...sc, baies, foyers: soir ? sc.foyers : [] }); await p.evaluate(([q, c]) => window.poser(q, c), [sc, j && { largeur: j.largeur, hauteur: j.hauteur, pixels: b64(j.pixels), uvMaillage: b64(j.uvMaillage), uvSols: b64(j.uvSols), meubles: b64(j.meubles), ambres: b64(j.ambres) }]); };
+  const photo = async (nom, oeil, vers, fov, w, h) => { const u = await p.evaluate((a) => window.voir(...a), [oeil, vers, fov, w, h]); const f = path.join(SORTIE, `${nom}.jpg`); fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); return f; };
+  if (quoi === 'articles') {
+    const tous = S.articles(); const choisis = liste ? liste.split(',').map((c) => tous.find((a) => a.cle === c) || console.log('inconnu', c)).filter(Boolean) : tous; const mesures = {}; const faits = [];
+    for (const a of choisis) { const s = S.articleSeul(a.cle); const [x, y, z] = s.centre; const [w, h, d] = s.taille; mesures[a.cle] = [s.triangles, s.lots]; await poser(s.scene, false);
+      const grand = Math.max(w, h * 0.9, d * 0.8); const dir = [0.62, 0.78]; const vue = async (suffixe, recul, oeilY) => { const ox = Math.min(s.piece[0] - 0.25, x + dir[0] * recul), oz = Math.min(s.piece[1] - 0.25, z + dir[1] * recul); return photo(`${a.cle}-${suffixe}`, [ox, oeilY, oz], [x, y, z], 42, TAILLE[0], TAILLE[1]); };
+      faits.push([a, await vue('pres', 0.35 + d / 2 + grand * 1.05, Math.max(1.25, Math.min(1.6, y + 0.75))), await vue('loin', 1.5 + grand * 1.25, 1.6)]); }
+    fs.writeFileSync(path.join(SORTIE, 'mesures.json'), JSON.stringify(mesures));
+    const N = 24; for (let k = 0; k * N < faits.length; k++) { const l = faits.slice(k * N, k * N + N); execFileSync('montage', [...l.flatMap(([a, f, g]) => ['-label', `${a.cle} ${mesures[a.cle].join('/')}`, f, '-label', ' ', g]), '-tile', '8x', '-geometry', '+3+3', '-font', 'DejaVu-Sans', '-pointsize', '15', path.join(SORTIE, `planche-${String(k).padStart(2, '0')}.jpg`)]); }
+  } else for (const c of liste.split(',')) for (const [soir, suite] of [[false, 'jour'], [true, 'soir']]) { await poser(S.visite(S.logement(c)), soir); for (const [n, o, v] of VUES[c]) await photo(`${c}-${n}-${suite}`, o, v, plein, 390, 844); }
+  await nav.close();
+})().catch((e) => { console.error(e); process.exit(1); });
