@@ -88,8 +88,9 @@ const hote = (t: T) => plan(t).findAllByType(View).find((n) => typeof n.props.on
 /** De combien la couche du plan est encore poussée. */
 const pousse = (t: T) => {
   const n = plan(t).findAll((x) => x.type === (Animated.View as unknown) && Array.isArray(StyleSheet.flatten(x.props.style)?.transform) && x.findAllByType(Line).length > 0
-    && (StyleSheet.flatten(x.props.style).transform as object[]).some((o) => typeof (o as { translateX?: { __getValue?: unknown } }).translateX?.__getValue === 'function'))[0];
-  const v = Object.assign({}, ...(StyleSheet.flatten(n.props.style).transform as unknown as object[])) as Record<string, { __getValue: () => unknown }>;
+    && (StyleSheet.flatten(x.props.style).transform as object[]).some((o) => 'rotate' in o))[0];
+  // Les quatre premières seules : le repère des chiffres, ensuite, a les siennes.
+  const v = Object.assign({}, ...(StyleSheet.flatten(n.props.style).transform as unknown as object[]).slice(0, 4)) as Record<string, { __getValue: () => unknown }>;
   return Math.hypot(Number(v.translateX.__getValue()), Number(v.translateY.__getValue()));
 };
 const recadrer = (t: T) => t.root.findAll((n) => n.props.accessibilityLabel === 'Recadrer' && !!n.props.onPress)[0];
