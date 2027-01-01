@@ -143,7 +143,7 @@ function droiteDuProfil(profil: readonly (number | undefined)[]): { pente: numbe
 const unSeulRampant = (profil: readonly (number | undefined)[]) => (droiteDuProfil(profil)?.pente ?? 0) > RAMPANT.pente;
 
 /** Le vide au-dessus d'un mur se juge là où l'on a vu le plafond devant lui : sur tant de tranches, et cette part d'entre elles (m, puis parts). */
-const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9 };
+const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9, touche: 0.12, derriere: -0.08 };
 /** Une pente qui compte pour la hauteur d'un mur. */
 const PENTE_DOUCE = 0.03;
 /**
@@ -152,6 +152,10 @@ const PENTE_DOUCE = 0.03;
  * Il faut QUELQUE CHOSE DEBOUT dans l'intervalle, le mur lui-même ou ce qui le cache
  * (la face d'un coffre, des rideaux), là où le plafond se voit juste devant.
  *
+ *
+ * Et ce quelque chose TOUCHE LE PLAFOND : une armoire ou une plante plus haute que la
+ * cloison s'arrête avant. Ce qui regarde vers le mur est le mur d'en face. « Ouvert »
+ * veut aussi sa preuve, le plafond vu DERRIÈRE : une baie vitrée ne rend rien non plus.
  *
  * `0` : on a regardé, c'est ouvert. `undefined` : pas assez vu pour le dire.
  * La hauteur est celle du plafond AU MUR : sous une pente douce, elle est plus basse
@@ -166,14 +170,19 @@ export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, pl
   // Trop loin pour un mur que RoomPlan aurait mal coupé : c'est un mur bas.
   if (H > MONTE.max) return 0;
   const cols = Math.max(1, Math.round(longueur / COL));
-  const [vues, pleines] = [new Set<number>(), new Map<number, number>()];
+  const [vues, pleines, derriere] = [new Set<number>(), new Map<number, number>(), new Map<number, number>()];
+  const noter = (m: Map<number, number>, c: number) => m.set(c, (m.get(c) ?? 0) + 1);
   for (const p of points) {
     const c = Math.min(cols - 1, Math.max(0, Math.floor(p.u / COL)));
-    if (p.quoi === 3) { if (p.w > 0.02 && p.w < REMPLI.devant && p.v > H - 0.06) vues.add(c); }
-    else if (p.w > -0.12 && p.w < REMPLI.devant && p.v > 0.04 && p.v < H - 0.03) pleines.set(c, (pleines.get(c) ?? 0) + 1);
+    if (p.quoi === 3) {
+      if (p.v < H - 0.06) continue;
+      if (p.w > 0.02 && p.w < REMPLI.devant) vues.add(c);
+      else if (p.w < REMPLI.derriere) noter(derriere, c);
+    } else if (p.quoi !== 1 && p.w > -0.12 && p.w < REMPLI.devant && p.v > Math.max(0.04, H - REMPLI.touche) && p.v < H - 0.03) noter(pleines, c);
   }
   if (vues.size < Math.max(REMPLI.tranches, cols * REMPLI.vues)) return undefined;
-  return [...vues].filter((c) => (pleines.get(c) ?? 0) >= 2).length >= vues.size * REMPLI.part ? H : 0;
+  const assez = (m: Map<number, number>) => [...vues].filter((c) => (m.get(c) ?? 0) >= 2).length >= vues.size * REMPLI.part;
+  return assez(pleines) ? H : assez(derriere) ? 0 : undefined;
 }
 /**
  * LE PLAFOND DE CE MUR N'EST PAS TOUJOURS CELUI DU MILIEU DE LA PIÈCE. À plat dès le
@@ -645,7 +654,8 @@ export function mursAuPlafond(
   const fenetre = (w: WallSeg) => {
     const L = long(w);
     return segments.some((o) => {
-      if (o.type !== 'window') return false;
+      // La nuit, une baie vitrée se lit « porte » : large, elle compte.
+      if (o.type !== 'window' && !(o.type === 'door' && long(o) >= 1.1)) return false;
       const m = { x: (o.a.x + o.b.x) / 2 - w.a.x, z: (o.a.z + o.b.z) / 2 - w.a.z };
       const [t, d] = [(m.x * (w.b.x - w.a.x) + m.z * (w.b.z - w.a.z)) / L, Math.abs(m.z * (w.b.x - w.a.x) - m.x * (w.b.z - w.a.z)) / L];
       return d < 0.25 && t > 0 && t < L;
