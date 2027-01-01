@@ -3525,7 +3525,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         signature, la même place. Dehors, les noms dépendent les uns des autres :
         ceux-là se cherchent à chaque fois.
       */
-      // Il tient dans sa pièce : au-delà, rien ne le touche. Sur un plan tourné, `mordu` le compte à plat et déborde un peu.
+      // Il tient dans sa pièce : au-delà, rien ne le touche. Sur un plan tourné, `couvert` le compte à plat et déborde un peu.
       const large = 2 * airDuNom + (bornes && rotMots ? Math.hypot(bornes.w, bornes.h) / 2 : 0);
       const [obstaclesIci, aeresIci, serresIci, horsMeublesIci, portesIci, meublesIci] = [obstacles, aeres, serres, horsMeubles, portes, meublesPoses].map((lot) =>
         !bornes
@@ -3563,14 +3563,16 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           !!bornes &&
           (x - pw / 2 < bornes.x - 1e-9 || x + pw / 2 > bornes.x + bornes.w + 1e-9 ||
             z - ph / 2 < bornes.y - 1e-9 || z + ph / 2 > bornes.y + bornes.h + 1e-9);
-        /** Ce que coûte cette place ; `null` : elle ne convient pas. */
-        const juger = (cand: Pt): number | null => {
+        /** Ce que coûte cette place ; `null` : elle ne convient pas, ou ne vaut pas mieux que `aBattre`. */
+        const juger = (cand: Pt, aBattre = Infinity): number | null => {
           if (deborde(cand.x, cand.z)) return null;
           if (contour && contour.length >= 3 && !insidePoly(cand, contour)) {
             return null;
           }
           // Les meubles d'abord : ils coûtent dix fois moins à juger que les murs.
           if (!garde(cand, lw, lh)) return null;
+          const prix = cout ? cout(cand, lw, lh) : 0;
+          if (prix >= aBattre - 1e-6) return null;
           /*
             LE CARTOUCHE TIENT DANS SA PIÈCE, À L'ÉCART DES MURS — sans quoi,
             dans une petite pièce, il débordait sur le mur et lui volait le
@@ -3589,7 +3591,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             }
             if (enclaves.length > 0 && surUneEnclave(coins, cand)) return null;
           }
-          return cout ? cout(cand, lw, lh) : 0;
+          return prix;
         };
         const centre = autour ?? part.labelAt;
         for (const lot of places ?? [autour ? placesFines : toutesPlaces]) {
@@ -3598,10 +3600,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             const z = centre.z + ecart[1];
             if (deborde(x, z)) continue;
             const cand = { x, z };
-            const prix = juger(cand);
+            const prix = juger(cand, mieux?.prix);
             if (prix === null) continue;
             if (!cout) return { cand, box, prix: 0 };
-            if (!mieux || prix < mieux.prix - 1e-6) mieux = { cand, box, prix };
+            mieux = { cand, box, prix };
           }
         }
         // Au contact d'un meuble, les derniers centimètres comptent : on s'écarte tant qu'on y gagne.
@@ -3609,8 +3611,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const { cand: d, prix: avant } = mieux as { cand: Pt; prix: number };
           for (const [ox, oz] of [[0.02, 0], [-0.02, 0], [0, 0.02], [0, -0.02]]) {
             const cand = { x: d.x + ox, z: d.z + oz };
-            const prix = juger(cand);
-            if (prix !== null && prix < mieux.prix - 1e-6) mieux = { cand, box, prix };
+            const prix = juger(cand, mieux.prix);
+            if (prix !== null) mieux = { cand, box, prix };
           }
           if (mieux.prix >= avant) break;
         }
@@ -3707,15 +3709,26 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       */
       let place = sue ? sue.place : !gene;
       const air = airDuNom;
-      /** La part du cartouche posée sur des meubles, ou contre eux. */
-      const mordu = (cand: Pt, lw: number, lh: number, air: number) =>
-        meublesIci.reduce((s, o) => {
+      /**
+       * La part du cartouche posée sur des meubles, ou contre eux ; mordre sur
+       * le trait coûte plus que manquer d'air. Une passe, sans objet : elle se
+       * joue des milliers de fois à l'ouverture d'un plan.
+       */
+      const couvert = (cand: Pt, lw: number, lh: number) => {
+        let contre = 0;
+        let dessus = 0;
+        for (const o of meublesIci) {
           const lx = Math.min(cand.x + lw / 2, o.x + o.rx + air) - Math.max(cand.x - lw / 2, o.x - o.rx - air);
+          if (lx <= 0) continue;
           const lz = Math.min(cand.z + lh / 2, o.z + o.rz + air) - Math.max(cand.z - lh / 2, o.z - o.rz - air);
-          return s + (lx > 0 && lz > 0 ? (lx * lz) / (lw * lh) : 0);
-        }, 0);
-      // Mordre sur le trait coûte plus que manquer d'air.
-      const couvert = (cand: Pt, lw: number, lh: number) => mordu(cand, lw, lh, air) + 2 * mordu(cand, lw, lh, 0);
+          if (lz <= 0) continue;
+          contre += (lx * lz) / (lw * lh);
+          const tx = Math.min(cand.x + lw / 2, o.x + o.rx) - Math.max(cand.x - lw / 2, o.x - o.rx);
+          const tz = Math.min(cand.z + lh / 2, o.z + o.rz) - Math.max(cand.z - lh / 2, o.z - o.rz);
+          if (tx > 0 && tz > 0) dessus += (tx * tz) / (lw * lh);
+        }
+        return contre + 2 * dessus;
+      };
       // Par-dessus un meuble, jamais d'abord sur un point lumineux ou une prise.
       for (const interdits of sue ? [] : [horsMeublesIci, portesIci]) {
         if (place) break;
