@@ -55,6 +55,7 @@ export function motDeLaPiece(
   const la = accord === 'posés' ? 'les' : accord === 'posé' ? 'le' : 'la';
   if (!quoi.accolee && !seule) return `${mot} à côté. Glissez-${la} contre un mur.`;
   const manque = [!quoi.porte && 'porte', !quoi.fenetre && fenetresPour(roomUse(nom), nom).length > 0 && 'fenêtre'].filter(Boolean);
-  const ou = quoi.dehors && !seule ? ', porte vers l’extérieur' : '';
-  return manque.length > 0 ? `${mot}${ou}, sans ${manque.join(' ni ')}` : mot + ou;
+  // Court : sur deux lignes à côté de « Changer la porte », il ne couvre pas la pièce qu'on vient de poser.
+  if (quoi.dehors && !seule) return `${accord ? nom : 'Pièce posée'} : porte dehors${quoi.fenetre || manque.length === 0 ? '' : ', sans fenêtre'}`;
+  return manque.length > 0 ? `${mot}, sans ${manque.join(' ni ')}` : mot;
 }

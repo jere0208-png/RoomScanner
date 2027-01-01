@@ -180,7 +180,7 @@ it('cas 3 : un mur trop court pour une porte n’en reçoit pas ; elle donne deh
   expect(porte).toHaveLength(1);
   expect(segLength(porte[0])).toBeCloseTo(0.83, 2);
   expect(baiesDe('Couloir').filter((o) => o.type === 'door')).toEqual([]);
-  expect(mot('Chambre')).toBe('Chambre posée, porte vers l’extérieur');
+  expect(mot('Chambre')).toBe('Chambre : porte dehors');
   expect(recouvertes()).toEqual([]);
 });
 
