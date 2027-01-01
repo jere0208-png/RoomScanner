@@ -287,6 +287,8 @@ export function ObjectBar({
   onHauteur?: (h: number) => void;
 }) {
   const verrou = estVerrouille(object);
+  /** Son nom du catalogue — « Meuble TV », pas « Rangement » (revue « Théo »). */
+  const nom = object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category);
   const lu = useLuDansLeBandeau();
   /** Le dessous du meuble, au-dessus du sol. */
   const pose = object.transform[13] - object.height / 2 - (sol ?? 0);
@@ -419,9 +421,9 @@ export function ObjectBar({
           </View>
         ) : null}
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} {...lu(1)}>
-            {/* Son nom du catalogue — « Meuble TV », pas « Rangement » (revue « Théo »). */}
-            {object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category)}
+          {/* Un nom d'un seul mot se resserre : en très grand texte, « Réfrigérate / ur » se coupait. */}
+          <Text style={styles.bandeauTitre} {...lu(1)} numberOfLines={/[\s-]/.test(nom) ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            {nom}
           </Text>
         </View>
         {onTeinte && (
