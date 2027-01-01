@@ -25,7 +25,9 @@ export type Sans =
   | 'nu' | 'rideauAuPlafond' | 'voilageTendu' | 'cantonniere' | 'cantonniereRigide' | 'bandeauMurAMur' | 'lameMince' | 'corniche' | 'climatiseur' | 'meubleHaut' | 'cuisine' | 'placardToit'
   | 'poutreEnTravers' | 'rampant' | 'rampantDoux' | 'petitRampant' | 'fauxPlafond' | 'fauxPlafondLarge' | 'ilot'
   /** Une cloison voulue basse : rien au-dessus d'elle, la pièce continue derrière. Hors de `SANS` : on n'y cherche pas un coffre, on y juge la hauteur du mur. */
-  | 'cloisonBasse';
+  | 'cloisonBasse'
+  /** La même, habillée : une armoire plus haute qu'elle adossée, des plantes posées dessus, le mur d'en face d'un passage étroit. */
+  | 'cloisonArmoire' | 'cloisonPlantes' | 'cloisonPassage';
 export const VOLUMES: Volume[] = ['murAMur', 'murAMurRideaux', 'debordant', 'enAngle', 'aMiMur', 'poutre', 'caissonnage', 'arreteTropHaut'];
 export const SANS: Sans[] = [
   'nu', 'rideauAuPlafond', 'voilageTendu', 'cantonniere', 'cantonniereRigide', 'bandeauMurAMur', 'lameMince', 'corniche', 'climatiseur', 'meubleHaut', 'cuisine', 'placardToit',
@@ -202,6 +204,14 @@ export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): Sce
     case 'fauxPlafond': vitre(2.1); s.arret = arret(H); break;
     // Un faux plafond qui avance loin du mur : trop large pour un coffre, c'est le plafond de ce mur-là.
     case 'fauxPlafondLarge': { vitre(2); const bas = H - h.entre(0.12, 0.3); boite([-1, L + 1], [bas, 3], [-0.3, h.entre(0.85, 1.4)]); s.plafond = bas; s.arret = Math.min(bas, 2.3) - h.entre(0, 0.1); break; }
+    case 'cloisonArmoire': case 'cloisonPlantes': case 'cloisonPassage': {
+      s.arret = h.entre(1.95, 2.1); s.ouvert = h.entre(1.4, 3); s.plafond = s.arret;
+      const haut = () => Math.min(H - 0.15, s.arret + h.entre(0.15, 0.35));
+      if (famille === 'cloisonArmoire') boite([0, L * h.entre(0.7, 1)], [-0.1, haut()], [0, h.entre(0.4, 0.6)]);
+      else if (famille === 'cloisonPassage') boite([-1, L + 1], [-0.1, 3], [h.entre(0.8, 0.9), 5]);
+      else for (let x = 0.05; x < L - 0.2;) { const l = h.entre(0.2, 0.4); boite([x, x + l], [s.arret, haut()], [-0.09, 0.09]); x += l + h.entre(0.03, 0.15); }
+      break;
+    }
     case 'cloisonBasse': s.arret = h.entre(1.65, Math.min(2.2, H - 0.25)); s.ouvert = h.entre(0.9, 3.5); s.plafond = s.arret; break;
     // L'inverse : un îlot descend au milieu de la pièce ; au droit du mur, le plafond est plus haut.
     case 'ilot': { vitre(2.1); boite([0.5, L - 0.5], [H - h.entre(0.1, 0.22), 3], [h.entre(0.45, 0.65), 5]); s.arret = auHasard(); break; }
