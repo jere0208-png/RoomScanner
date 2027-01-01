@@ -188,7 +188,7 @@ describe('le plan 2D', () => {
     ouvrirLeReste(t, RESTE_2D);
     const vu = textes(t);
     expect(vu).toContain('Afficher sur le plan');
-    for (const mot of ['Grille', 'Portes et fenêtres en couleur', 'Repères des menuiseries']) {
+    for (const mot of ['Grille', 'Portes et fenêtres en couleur', 'Repères des portes et fenêtres']) {
       expect(vu).toContain(mot);
     }
     // Ni note, ni photo sur ce plan : leurs lignes n'apprendraient rien.

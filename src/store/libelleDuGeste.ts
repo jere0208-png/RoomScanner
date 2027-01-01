@@ -18,6 +18,8 @@ import { estVerrouille } from '../geometry/alignement';
 import { accorder, avecArticle, motDeLaPose, type CatalogItem } from '../geometry/catalogue';
 import { nomDuMeuble } from '../geometry/furniture';
 import { nomDansLaPile, type PiecesNommees } from '../geometry/empiles';
+import type { WallSeg } from '../geometry/floorplan';
+import { deLaBaie } from '../geometry/menuiseries';
 import { posesSur } from '../geometry/posesSurMeubles';
 import { sousLePlanDeTravail } from '../geometry/cuisineDessinee';
 import { siegesDeLaTable } from '../geometry/tablee';
@@ -64,14 +66,14 @@ const LIBELLES: Record<string, string> = {
   comblerTrou: 'trou comblé',
   declarerRecoin: 'recoin déclaré',
   north: 'orientation du nord',
-  // Menuiseries.
-  addOpening: 'pose de la menuiserie',
-  removeOpening: 'suppression de la menuiserie',
-  dupliquerOuverture: 'copie de la menuiserie',
-  opening: 'taille de la menuiserie',
-  coterOuverture: 'mesures de la menuiserie',
-  deplacerOuverture: 'déplacement de la menuiserie',
-  nature: 'type de menuiserie',
+  // Portes et fenêtres.
+  addOpening: 'pose de l’ouverture',
+  removeOpening: 'suppression de l’ouverture',
+  dupliquerOuverture: 'copie de l’ouverture',
+  opening: 'taille de l’ouverture',
+  coterOuverture: 'mesures de l’ouverture',
+  deplacerOuverture: 'déplacement de l’ouverture',
+  nature: 'type d’ouverture',
   battant: 'sens d’ouverture',
   allege: 'hauteur d’allège',
   coffre: 'coffre du volet',
@@ -169,6 +171,27 @@ export interface MeublesDuRetour {
   apres: readonly ObjectData[];
   sol: number;
   rooms: PiecesNommees;
+  /** Les portes et fenêtres, de part et d'autre du même geste. */
+  baies?: { avant: readonly WallSeg[]; apres: readonly WallSeg[] };
+}
+
+/** Les gestes sur une porte ou une fenêtre : « taille de la porte », pas « de la menuiserie » (vote 61). */
+const DES_BAIES: Record<string, string> = {
+  addOpening: 'pose',
+  removeOpening: 'suppression',
+  dupliquerOuverture: 'copie',
+  opening: 'taille',
+  coterOuverture: 'mesures',
+  deplacerOuverture: 'déplacement',
+  nature: 'type',
+};
+
+function libelleDeLaBaie(quoi: string, { baies, sol }: MeublesDuRetour): string | null {
+  const { avant, apres } = baies ?? { avant: [], apres: [] };
+  const [la, ici] = [new Set(avant), new Set(apres)];
+  // Comme on la voyait avant le geste ; posée, comme elle est venue.
+  const touchee = avant.find((o) => !ici.has(o)) ?? apres.find((o) => !la.has(o));
+  return touchee ? `${quoi} ${deLaBaie(touchee, sol)}` : null;
 }
 
 /** Les gestes qui portent sur des meubles, et le mot qui attend leur nom. */
@@ -255,7 +278,9 @@ export function direLaChute(objets: readonly ObjectData[]): void {
  * quatre chaises suivaient : avec trente meubles au plan, on cherchait.
  */
 export function libelleDuRetour(cle: string, meubles: MeublesDuRetour | null): string {
-  const quoi = DES_MEUBLES[cle.split(/[:-]/)[0]];
+  const geste = cle.split(/[:-]/)[0];
+  if (meubles && DES_BAIES[geste]) return libelleDeLaBaie(DES_BAIES[geste], meubles) ?? libelleDuGeste(cle);
+  const quoi = DES_MEUBLES[geste];
   if (!quoi || !meubles) return libelleDuGeste(cle);
   const { avant, apres } = meubles;
   // L'état où ils sont tous : avant une suppression, après un ajout.

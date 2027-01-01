@@ -108,14 +108,35 @@ describe('un mot que le catalogue ne connaît pas', () => {
 });
 
 describe('un mot qui existe dans une autre famille', () => {
-  it('« lit » depuis la cuisine : rien ici, et « Chercher partout » lève la famille', () => {
-    const t = catalogue('lit', { famille: 'Cuisine', clavier: true });
+  /*
+    La fenêtre rouvre sur la dernière famille : après une lampe, « vase »
+    répondait « Rien dans Chambre. » Taper, c'est chercher partout.
+  */
+  it.each([['Cuisine', 'lit', /Lit /], ['Chambre', 'vase', /[Vv]ase/], ['Salle d’eau', 'canapé', /Canapé/]] as const)(
+    'ouvert sur « %s », « %s » se trouve aussitôt',
+    (famille, mot, attendu) => {
+      const t = catalogue(mot, { famille, clavier: true });
+      expect(vu(t)).toMatch(attendu);
+      expect(vu(t)).not.toContain('Rien dans');
+      expect(bouton(t, 'Famille Tout').props.accessibilityState.selected).toBe(true);
+    },
+  );
+
+  it('une famille touchée trie les résultats ; le mot changé cherche de nouveau partout', () => {
+    const t = catalogue('lit', { famille: 'Cuisine' });
+    act(() => bouton(t, 'Famille Cuisine').props.onPress());
     expect(vu(t)).toContain('Rien dans Cuisine.');
-    expect(vu(t)).not.toContain('Aucun meuble à ce nom.');
     act(() => bouton(t, 'Chercher partout').props.onPress());
     expect(vu(t)).toMatch(/Lit /);
+    act(() => bouton(t, 'Famille Cuisine').props.onPress());
+    taper(t, 'vase');
     expect(vu(t)).not.toContain('Rien dans');
-    expect(bouton(t, 'Famille Tout').props.accessibilityState.selected).toBe(true);
+  });
+
+  it('le mot effacé, on retrouve la famille qu’on feuilletait', () => {
+    const t = catalogue('vase', { famille: 'Chambre' });
+    taper(t, '');
+    expect(bouton(t, 'Famille Chambre').props.accessibilityState.selected).toBe(true);
   });
 });
 

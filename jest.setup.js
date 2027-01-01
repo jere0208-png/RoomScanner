@@ -194,3 +194,7 @@ try {
 // Les bancs lisent le texte des pages du dossier PDF : flux laissés en clair
 // (voir `fluxDePage` dans `src/export/pdf.ts` et `pdfcompresse.test.ts`).
 process.env.ECHOPLAN_PDF_BRUT = '1';
+
+// Le premier dessin du plan se fait par tranches (`ui/usePremierDessin`) ; une épreuve
+// qui pose une mise en page attend le plan tout de suite. `premierdessin` l'éteint.
+globalThis.planDunTrait = true;

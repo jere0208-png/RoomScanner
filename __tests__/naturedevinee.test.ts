@@ -164,7 +164,7 @@ describe('1. les repères à l’écran', () => {
     return n;
   };
 
-  it('le calque « Repères des menuiseries » les pose, éteint par défaut', () => {
+  it('le calque « Repères des portes et fenêtres » les pose, éteint par défaut', () => {
     expect(reperes(false)).toBe(0);
     expect(reperes(true)).toBeGreaterThanOrEqual(appartementExemple().openings.length);
   });

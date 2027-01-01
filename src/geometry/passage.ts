@@ -33,6 +33,7 @@ import {
   type WallSeg,
   normaleVersLaPiece,
 } from './floorplan';
+import { avecArticle } from './catalogue';
 import { nomDansLaPile } from './empiles';
 import { aDeuxVantaux, bat } from './modelesOuvertures';
 
@@ -207,6 +208,30 @@ export function meublesQuiBloquent(
     if (heurtes.length > 0) out.set(b.id, [...new Set([...(out.get(b.id) ?? []), ...heurtes])]);
   }
   return out;
+}
+
+/**
+ * LE VANTAIL HEURTÉ N'EST PAS LE PASSAGE ENCOMBRÉ — vote 59 : on retournait la
+ * porte pour la dégager, elle restait rouge, parce que le canapé dépassait
+ * derrière elle. Chacun rougit pour lui : la porte que son battant heurte, et
+ * le meuble qui dépasse devant une porte libre de battre.
+ */
+export function departagerLesGenes(battants: Battant[], bloquages: Map<string, string[]>, objects: readonly ObjectData[]): { heurtees: Set<string>; deTravers: Set<string> } {
+  const heurtees = new Set<string>();
+  const deTravers = new Set<string>();
+  for (const [porte, ids] of bloquages) {
+    if (objects.some((o) => ids.includes(o.id) && dansLeBattant(battants, porte, o))) heurtees.add(porte);
+    else ids.forEach((id) => deTravers.add(id));
+  }
+  return { heurtees, deTravers };
+}
+
+/** « Le canapé dépasse devant la porte », « Mon coffre dépasse… », « 2 meubles dépassent… ». */
+export function direDeTravers(noms: string[]): string {
+  const [nom] = noms;
+  const sujet = noms.length > 1 ? `${noms.length} meubles` : /^(mon|ma|mes|notre|nos|le|la|les|un|une|des|l['’])(?= |$|(?<=['’]))/i.test(nom) ? nom : avecArticle(nom, 'le');
+  const plusieurs = noms.length > 1 || /^(les|mes|nos|des) /i.test(sujet);
+  return `${sujet.charAt(0).toUpperCase()}${sujet.slice(1)} ${plusieurs ? 'dépassent' : 'dépasse'} devant la porte`;
 }
 
 /** Le verdict, en deux longueurs : la puce, et l'explication. */

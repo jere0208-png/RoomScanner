@@ -54,6 +54,9 @@ describe('la rotation de l’aperçu', () => {
   it('avance d’un angle proportionnel au temps écoulé', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
     const t = await monter();
+    // Sur « Murs » elle est arrêtée (vote 64) ; ailleurs, elle repart et prend son allure.
+    act(() => t.root.findAll((n) => n.props.accessibilityLabel === 'Sol' && n.props.accessibilityRole === 'tab' && typeof n.props.onPress === 'function')[0].props.onPress());
+    act(() => jest.advanceTimersByTime(1000));
     const depart = theta(t);
     act(() => jest.advanceTimersByTime(1000));
     const apres1 = theta(t);
@@ -72,6 +75,7 @@ describe('la rotation de l’aperçu', () => {
   it('« Réduire les animations » : la pièce ne tourne plus', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
     const t = await monter();
+    act(() => t.root.findAll((n) => n.props.accessibilityLabel === 'Sol' && n.props.accessibilityRole === 'tab' && typeof n.props.onPress === 'function')[0].props.onPress());
     const depart = theta(t);
     act(() => jest.advanceTimersByTime(5000));
     expect(theta(t)).toBe(depart);

@@ -47,6 +47,20 @@ export function typeDeMenuiserie(o: WallSeg, sol = 0): string {
   return allege < 0.15 ? 'Porte-fenêtre' : 'Fenêtre';
 }
 
+/**
+ * LE MOT DE TOUS LES JOURS, avec son article : « la porte », « la fenêtre » —
+ * vote 61, « menuiserie » est un mot de métier. `sol` : voir `typeDeMenuiserie`.
+ */
+export function motDeLaBaie(o: WallSeg, sol = 0): string {
+  if (o.type === 'opening') return 'le passage';
+  if (o.type === 'door') return 'la porte';
+  if (o.modele === 'baie2' || o.modele === 'baie3') return 'la baie vitrée';
+  return o.yCenter - o.height / 2 - sol < 0.15 ? 'la porte-fenêtre' : 'la fenêtre';
+}
+
+/** « de la porte », « du passage ». */
+export const deLaBaie = (o: WallSeg, sol = 0): string => `de ${motDeLaBaie(o, sol)}`.replace('de le ', 'du ');
+
 /** Le nom écrit sur la baie d'un mur vu de face, à l'écran et au PDF. `y0` : son bas, depuis le sol. */
 export function nomSurLeMur(o: WallSeg, y0: number): string {
   // Une porte restée ouverte est une porte.

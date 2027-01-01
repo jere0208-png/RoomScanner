@@ -67,16 +67,17 @@ L'inventaire, tel qu'il est APRÈS ce tour (« se croirait-on devant l'objet ven
 
 ## Tour en cours
 
-### Où reprendre (31/12/2026, 19 h 30 UTC)
-- **Dernière version envoyée au patron** : 398a31b, exécution 53018763198 (scan accepté, 35 luminaires, corbeille du mur). `tour8/ensemble` a en plus les idées d'éclairage. Publiée sur main : 6317dcd.
-- **Avant main** : suite verte et les cinq superviseurs d'accord ; aucun ne s'est encore prononcé sur cette réunion.
-- **À finir puis réunir** : `tour8/placement-elec` (interrupteur derrière le lit à corriger), `tour8/eclairage-2` (défauts 1, 2, 4 à 7 et 9 du contre-expert), puis `tour8/lampes-pour-tous`, `tour8/pages-2`, `tour8/eclairage-modeles-2`, `tour8/pret-apres-scan` (d208489 ou après, jamais 9941966 : la préparation ralentissait la 3D).
-- **Accords du patron, 31/12** : « Essayer sans compte » en bouton ; « Passer » retiré du premier lancement ; « Aligner » devient « Murs droits » ; la visite dit « Retour au plan » ; tuile « Lampes » dans « Décorer », lampes visibles hors mode Électricité.
-- **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : même en mode Électricité, un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Elle commence au premier appareil posé ou à « Normes auto ». Ne pas y revenir.
-- **LE SCAN PASSE DEVANT TOUT** (patron, 31/12) : « il doit impressionner l'utilisateur […] il doit tout capter ». Coffre sur tout le mur (`tour8/coffre-du-mur`), inventaire des manques (`tour8/banc-logements`), écran pendant le scan (planches d'abord).
-- **Scan** : `tour/refend-epais` REFUSÉE (pièces inventées). Ensuite : murs de 45 cm et plus, escalier fermé au milieu d'une pièce, cloisons décalées. `RETOURS_LUS` reste éteint.
-- **En attente de relance** : exports (voir « Exports, où reprendre »), accessibilité (`tour8/acces`), réalisme, plan 2D (`essai/plan-net-captures` à lire).
-- Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
+### Où reprendre (01/01/2027, 23 h 20 UTC)
+- **Dernière version envoyée au patron** : 2bfab81, exécution 53202440392, artefact 18427394084 (vérification verte, superviseur fonction d'accord). Publiée sur main : 6317dcd.
+- **`tour8/ensemble` a en plus** : la lumière de la visite, les hauts de murs au scan (jugés), l'ouverture sans à-coup, les mots clairs. En construction : 53208051646. À FAIRE ESSAYER aux vrais boutons avant tout lien.
+- **Au travail** : `tour8/viser-juste-2` (appuis du doigt) ; `tour8/design-3d-2` (deuxième lot de modèles) ; `tour8/mur-double` (mur tracé en double) ; `tour8/copier-chercher` (votes 67 à 70) ; `tour8/scan-reconnaitre` (b22ca11, une même origine pour toutes les pièces), devant le juge du scan : ne pas réunir sans son accord.
+- **Avant main** : suite verte et les cinq superviseurs d'accord sur le MÊME état. Aucun tour complet encore sur cet état.
+- **Votes 54 à 71 tranchés.** 58, 65, 66, 71 : l'existant reste (le pointillé s'arrête sous un voile ; cotes alignées dehors ; lumière A). 59 à 64 codés. 67 à 70 en cours.
+- **À voter** : vase sous une lampe dessiné en anneau, ou lampe décalée ; « Repères des portes et fenêtres » sur deux lignes dans « Afficher » ; un mot pendant que l'iPhone se reconnaît (« Visez la pièce d'avant ») ; caméra gardée quelques dizaines de secondes après « Terminer ».
+- **À faire** : « Hauteur » sur un mur plein ; lâcher d'un coin et ouverture du catalogue (vitesse) ; « menuiseries » dans l'aperçu et le PDF ; yeux neufs ; noms des meubles au DXF et au tableur.
+- **Réservé au patron** : joindre le plan d'avant réparation aux diagnostics ? (rien de plus n'est envoyé en attendant) ; compte, prix, essai gratuit, serveur, publication.
+- **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) et `COFFRES_LUS.poser` restent éteints.
+- Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`, `tour/refend-epais`, `tour/doublage`, `tour8/candidate`, `tour8/cuisine-vraie-2`, `tour8/mur-doute`, `tour8/recalage`, `tour8/coffre-du-mur`.
 
 ### Cotes et pièces voisines, où reprendre (`tour8/accroche-juste`, 01/01/2027)
 - **Fait** : une cote tapée est tenue, les pièces voisines gardent les leurs (`src/geometry/retailler.ts`, épreuves `piecealacotevoulue`). Toute règle du magasin se vérifie sur la suite COMPLÈTE : une liste de voisins choisie par nom de fichier a laissé passer `refairelescan`.
@@ -763,14 +764,14 @@ Un petit objet sur un meuble, 01/01/2027 (`tour8/objets-poses`). Touché, il va 
 9. Bibliothèques, vitrines, réfrigérateurs hauts ne portent rien : au-delà de 1,75 m on ne voit plus l'objet. Poser DANS une bibliothèque reste à faire.
 10. Une télé relevée par le scan suit son meuble, mais reste si on le retire : c'est une mesure.
 
-La vitesse, 01/01/2027 (`tour8/vitesse`). Temps du processeur, banc web ; rien n'a été mesuré sur iPhone. Ce qu'il faut savoir avant d'y toucher :
+La vitesse, 01/01/2027 (`tour8/vitesse`, puis `tour8/vitesse-2`). Temps du processeur, banc web ; rien n'a été mesuré sur iPhone. Ce qu'il faut savoir avant d'y toucher :
 1. La 3D préparée sous le plan se bâtit par tranches de 8 ms (`parTranches`, `maquetteParEtapes`) ; un doigt posé la suspend. Un calcul neuf dans la maquette doit rendre la main (`yield`), sinon le gel revient.
-2. Son plus long morceau : 15 à 20 ms, contre 62 (T3) et 195 (trente pièces). La tâche la plus longue après l'ouverture reste le premier dessin du plan, surtout le rangement des noms : 62 ms (T3), 127 (trente), encore au-dessus de 50. Ranger les noms en deux temps les ferait bouger à l'œil : pas fait.
-3. Tirer un coin : 5,8 ms par image sur main, 6,9 ici, sous les 8 ; moteur bridé 7,0 et 9,8, au-dessus. L'écart vient surtout de `pocheDUnePartie` (`regionSure`, `assembler`), 1,3 à 2,5 ms par image : à garder d'une image à l'autre pour les pièces qui ne bougent pas.
-4. Le lâcher du coin reste plus long que sur main (68 puis 100 ms). Les 386 ms du superviseur comptaient aussi la 3D re-préparée 700 ms après.
+2. Ouvrir un plan : plus aucune tâche au-dessus de 50 ms. `usePremierDessin` range les noms par tranches (`rangerLesNoms` rend la main à chaque pièce et à chaque écriture essayée), puis monte le plan en transition ; il paraît d'un coup, entier. Plus longue tâche, moteur bridé : T3 114 puis 23 ms, trente pièces 390 puis 27 ; sans bride 56 puis 17, 130 puis 19. Le plan ne paraît pas plus tôt pour autant. Ensuite, tout se refait d'un trait : un geste n'attend pas. Les épreuves dessinent d'un trait (`planDunTrait`, `jest.setup.js`) ; `premierdessin` éprouve les tranches.
+3. Tirer un coin, moteur bridé : 9,7 puis 6,8 ms par image (main 6,7). Le gros venait du pointillé du bouton d'édition, recalculé à chaque image, et des icônes des poignées ; le poché, réécrit au bit près (`pochepareil`), comptait peu.
+4. Le lâcher du coin reste plus long que sur main : pire tâche 166 puis 122 ms, main 96, moteur bridé. Ce qui reste : les noms des pièces touchées (un quart) et le redessin de l'éditeur, d'un seul tenant. Le couper en tranches montrerait l'ancien plan une image de plus : pas fait.
 5. Le catalogue a 2,5 fois plus d'articles : son ouverture coûte le double au total, mais sa pire tâche est plus courte (87 puis 50 ms). Il se monte par paquets, recherche effacée comprise.
 6. Au repos, `rienNeTournePourRien` nomme chaque boucle par son fichier, écran par écran. Une animation neuve s'y déclare, ou l'épreuve échoue.
-7. Le pointillé du bouton d'édition se calcule sur le fil JavaScript : 71 ms par seconde. Il s'arrête sous le catalogue, le bilan et « Décorer » ; en mode édition, il tourne encore.
+7. Le pointillé du bouton d'édition se calcule sur le fil JavaScript : 71 ms par seconde. Il s'arrête sous une feuille et dès qu'on tient un meuble, un mur, un coin ou une pièce ; en mode édition, au repos, il tourne encore.
 8. « Décorer » ne fait plus tourner la maquette qu'il couvre (4 boucles, puis 2). Le gain en temps n'est pas établi : 88 puis 65 dans une série, 97 puis 92 dans l'autre. Le commit f339f2a n'en cite qu'une, et son « 57 > 1 » du catalogue se lit 71 > 0.
 9. Un mur touché dans « Décorer » l'emporte sur tout mouvement de caméra en cours (`vueVisee`, `murdepuisleplan`).
 10. Pour mesurer : le temps processeur des traces, pas `longtask`, que la charge de la machine gonfle quatre à neuf fois.
