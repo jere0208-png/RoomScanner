@@ -13,7 +13,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 import { CATALOG_ITEMS, catalogItem } from '../src/geometry/catalogue';
-import { ENTETE_GROUPE, PAR_SOMMET, maillageDesMeubles, modeleDe, type PoseDeMeuble } from '../src/geometry/modeles3d';
+import { Atelier, ENTETE_GROUPE, PAR_SOMMET, maillageDesMeubles, modeleDe, tonDe, type PoseDeMeuble } from '../src/geometry/modeles3d';
 import { appliquerLeReglage, reglagesDuMeuble, type MeubleARegler, type Regle } from '../src/geometry/reglagesDuMeuble';
 
 type Essai = MeubleARegler & { category: string };
@@ -36,6 +36,16 @@ const estUneEtagere = (cle: string) => /^etagere(flottante|equerres|tablettes|cr
 const plafond = (o: Essai) => (/^(sofa|bed)$/.test(o.category) ? 3000 : 2100);
 const LOTS = 11;
 const ETAGERES = CATALOG_ITEMS.map((i) => i.key).filter(estUneEtagere);
+
+it('un ton d’une teinte déjà là ne fait pas un dessin de plus, et se voit de la clarté demandée', () => {
+  const a = new Atelier();
+  a.boite(0, 1, 0, 1, 0, 1, 'papier', '#808080');
+  a.boite(2, 3, 0, 1, 0, 1, 'papier', tonDe('#808080', 0.5));
+  const { groupes } = a.finir();
+  expect(groupes.map((g) => g.couleur)).toEqual(['#808080']);
+  const jours = [...new Set(groupes[0].v.filter((_, k) => k % PAR_SOMMET === 6))];
+  expect(jours.map((j) => Math.pow(j, 1 / 2.2).toFixed(2))).toEqual(['1.00', '0.50']);
+});
 
 it('trente tirages de chaque article : ni trop de triangles, ni trop de matières', () => {
   const lourds: string[] = [];
