@@ -41,6 +41,7 @@ import {
   toucherLeMur,
   type Aimant,
   type CleDeDistance,
+  type FaceDePose,
   type Place,
   type Pose,
 } from '../../geometry/poserAuMur';
@@ -77,6 +78,8 @@ export interface MurOuvert {
   vers: Pt;
   piece: string;
   cadre: CadreDuMur;
+  /** Ce que l'œil a entre lui et ce mur. */
+  enFace: FaceDePose[];
   /** Le mur tient entier à l'écran : sinon, la vue suit l'objet. */
   entier: boolean;
   /** Où l'on a touché le mur. */
@@ -175,7 +178,7 @@ export function PoserAuMur({
   const reperesDe = (modele: string | undefined) =>
     vaDevantLaFenetre(modele) ? reperes.map((r) => (r.genre === 'fenetre' ? { ...r, z1: 0 } : r)) : reperes;
 
-  const tenus = useObjetsTenus({ cle: vue.cle, scene: vue.scene, orbite: vue.orbite, face, objets: duMur, solY, posee: vue.posee, onHors });
+  const tenus = useObjetsTenus({ cle: vue.cle, scene: vue.scene, orbite: vue.orbite, face, enFace: ouvert.enFace, objets: duMur, solY, posee: vue.posee, onHors });
 
   const [choisi, setChoisi] = useState<string | null>(ouvert.objet ?? null);
   const [tiroir, setTiroir] = useState<null | 'poser' | 'remplacer'>(ouvert.objet ? null : 'poser');

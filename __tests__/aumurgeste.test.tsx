@@ -41,10 +41,10 @@ let etat: ((e: string) => void)[] = [];
 let r: ReactTestRenderer;
 let objet: string;
 
-const arbre = (plus = {}) => (
+const arbre = (plus = {}, meubles: object[] = []) => (
   <PoserAuMur
-    vue={{ cle: 'c', orbite, layout, scene: { meubles: [], appareils: [], rooms: [] } as never, posee: true, decaler }}
-    ouvert={{ mur: 'n', vers: DEDANS, piece: 'r', cadre: V.cadre, entier: true, objet, ...plus }}
+    vue={{ cle: 'c', orbite, layout, scene: { meubles, appareils: [], rooms: [] } as never, posee: true, decaler }}
+    ouvert={{ mur: 'n', vers: DEDANS, piece: 'r', cadre: V.cadre, entier: true, enFace: [], objet, ...plus }}
     relais={{ current: null } as React.MutableRefObject<AppuiSurLeMur | null>}
     onHors={onHors}
     onFinir={onFinir}
@@ -164,7 +164,7 @@ it('un mur vu de loin : l’étagère qu’on tire suit le doigt, aucun repère 
   act(() => {
     useScanStore.setState({ objects: [...st().objects, { ...canape, id: 'canape' }] });
     r.update(arbre({ cadre: v.cadre }));
-    r.update(React.cloneElement(arbre({ cadre: v.cadre }), { vue: { cle: 'c', orbite: o2, layout: loin, scene: { meubles: [], appareils: [], rooms: [] } as never, posee: true, decaler } }));
+    r.update(React.cloneElement(arbre({ cadre: v.cadre }), { vue: { cle: 'c', orbite: o2, layout: loin, scene: { meubles, appareils: [], rooms: [] } as never, posee: true, decaler } }));
   });
   const p = (x: number) => projeterParLaCamera(o2, pointDuMur(FACE, x, 1.5), loin);
   const e = (x: number) => { const q = evt(x, p(2).sy); q.nativeEvent.locationX = 22; q.nativeEvent.locationY = 22; return q; };
@@ -182,4 +182,12 @@ it('un mur vu de loin : l’étagère qu’on tire suit le doigt, aucun repère 
   act(() => zone('poignee-droite').props.onResponderRelease(e(x0 + 50)));
   expect(mots()).toMatch(/Remplacer/);
   expect(pire).toBeLessThanOrEqual(16);
+});
+
+test('le comptoir d’en face, vu de dos, s’efface ; la table du milieu reste', () => {
+  const m = (id: string, cz: number, height: number) => ({ id, category: 'table', modele: 'tableRepas', width: 2, depth: 0.6, height, cx: 2, cz, yaw: 0, yb: 0 });
+  act(() => r.unmount());
+  onHors.mockClear();
+  act(() => { r = renderer.create(arbre({ enFace: [faceDePose(PIECE, 's', DEDANS)!] }, [m('comptoir', 3.65, 0.9), m('table', 2, 0.75)])); });
+  expect(onHors).toHaveBeenLastCalledWith(['mur', objet, 'comptoir']);
 });

@@ -11,7 +11,7 @@ import { pointInPolygon } from '../../geometry/appearance';
 import { roomParts, type Pt } from '../../geometry/floorplan';
 import { projeterParLaCamera } from '../../geometry/maquette3d';
 import { faceDePose, murDeLObjet, murSousLeDoigt, murVuDeDessus, rayonDuDoigt, type FaceDePose, type Place } from '../../geometry/poserAuMur';
-import { vueDuMur } from '../../geometry/vueDuMur';
+import { mursDEnFace, vueDuMur } from '../../geometry/vueDuMur';
 import { useScanStore } from '../../store/scanStore';
 import type { View3DParams, VueDeLaMaquette } from '../Iso3DView';
 import type { AppuiSurLeMur, MurOuvert } from './PoserAuMur';
@@ -82,9 +82,10 @@ export function useMurEn3D(o: { vue: View3DParams; poserLaVue: (v: View3DParams)
       const suivre = plus.ici?.x;
       const v = vueDuMur(face, layout, { haut: Math.max(marges.top, 20) + 4 + 44 + 16, bas: Math.min(SOUS_LE_MUR, layout.h * 0.4), suivre });
       avant.current = vif.current.vue;
+      const enFace = mursDEnFace(face, facesDeLaPiece(piece).map((f) => f.face));
       setHors(AUCUN);
       setFigee(false);
-      setOuvert({ mur: face.mur, vers, piece, cadre: v.cadre, entier: v.entier, ...plus });
+      setOuvert({ mur: face.mur, vers, piece, enFace, cadre: { ...v.cadre, enFace: enFace.flatMap((f) => f.murs) }, entier: v.entier, ...plus });
       vif.current.poserLaVue(v.vue);
       return true;
     },

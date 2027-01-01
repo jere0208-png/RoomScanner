@@ -826,10 +826,13 @@ export function Iso3DView({
     const ids = new Set(rooms[0]?.wallIds ?? []);
     return walls.filter((w) => ids.has(w.id));
   }, [walls, rooms, focusRoomId]);
+  const enFace = cadre?.enFace;
   const keptOpenings = useMemo(() => {
     if (!focusRoomId) return openings;
-    return openings.filter((o) => keptWalls.some((w) => baieDuMur(o, w)));
-  }, [openings, keptWalls, focusRoomId]);
+    // Face à un mur, les fenêtres du mur d'en face passaient devant lui (voir `mursDEnFace`).
+    const murs = enFace ? keptWalls.filter((w) => !enFace.includes(w.id)) : keptWalls;
+    return openings.filter((o) => murs.some((w) => baieDuMur(o, w)));
+  }, [openings, keptWalls, focusRoomId, enFace]);
   const keptObjects = useMemo(
     () =>
       // Le roomId exact : un meuble sans pièce n'appartient pas à « room-1 »

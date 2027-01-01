@@ -14,6 +14,8 @@ import { type Pt } from './floorplan';
 export interface CadreDuMur {
   centre: { x: number; y: number; z: number };
   rayon: number;
+  /** Les murs d'en face, entre l'œil et celui qu'on regarde : ni leurs fenêtres ni leurs portes ne se dessinent. */
+  enFace?: string[];
 }
 export interface VueDuMur {
   cadre: CadreDuMur;
@@ -81,6 +83,36 @@ export interface Boite {
   y1: number;
 }
 
+/**
+ * LES MURS D'EN FACE — l'œil recule plus loin que la pièce n'est profonde : il les a
+ * devant lui. Leurs pans s'effacent, mais pas leurs fenêtres ni ce qui s'y adosse : le
+ * comptoir de la cuisine, vu de dos, couvrait la moitié du mur d'en face.
+ */
+export function mursDEnFace(face: FaceDePose, faces: FaceDePose[]): FaceDePose[] {
+  return faces.filter((f) => {
+    if (f.nx * face.nx + f.nz * face.nz > -0.3) return false;
+    return (f.A.x - face.A.x) * face.nx + (f.A.z - face.A.z) * face.nz > 0.5;
+  });
+}
+
+/** Le dos de cette boîte touche-t-il un de ces murs ? */
+export function adosse(faces: FaceDePose[], b: Boite): boolean {
+  const coins = coinsDe(b);
+  return faces.some((f) => {
+    const s = coins.map((p) => (p.x - f.A.x) * f.ux + (p.z - f.A.z) * f.uz);
+    const l = coins.map((p) => (p.x - f.A.x) * f.nx + (p.z - f.A.z) * f.nz);
+    return Math.min(...l) < CONTRE && Math.max(...l) > 0 && Math.max(...s) > 0.02 && Math.min(...s) < f.len - 0.02;
+  });
+}
+
+const coinsDe = (b: Boite): Pt[] => {
+  const [c, s] = [Math.cos(b.yaw), Math.sin(b.yaw)];
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+    const [lx, lz] = [(i * b.w) / 2, (j * b.d) / 2];
+    return { x: b.cx + lx * c - lz * s, z: b.cz + lx * s + lz * c };
+  });
+};
+
 /** Contre ce mur, il en fait partie : il arrête l'objet, il ne le cache pas. */
 const CONTRE = 0.35;
 /** Plus bas, ce qui est devant le mur ne cache pas ce qu'on y pose : le canapé, la table restent. */
@@ -95,11 +127,7 @@ export function cacheLeMur(face: FaceDePose, cam: number[], b: Boite): boolean {
   const e = { x: tx + vx * (recul || 100), y: ty + vy * (recul || 100), z: tz + vz * (recul || 100) };
   const loin = (p: Pt) => (p.x - face.A.x) * face.nx + (p.z - face.A.z) * face.nz;
   const le = loin(e);
-  const [c, s] = [Math.cos(b.yaw), Math.sin(b.yaw)];
-  const coins = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
-    const [lx, lz] = [(i * b.w) / 2, (j * b.d) / 2];
-    return { x: b.cx + lx * c - lz * s, z: b.cz + lx * s + lz * c };
-  });
+  const coins = coinsDe(b);
   if (Math.min(...coins.map(loin)) < CONTRE) return false;
   let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const p of coins) {

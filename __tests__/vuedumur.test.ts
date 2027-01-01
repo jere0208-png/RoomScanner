@@ -1,7 +1,7 @@
 /** La vue d'un mur, en face : voir `geometry/vueDuMur`. */
 import { cameraOrbite, projeterParLaCamera } from '../src/geometry/maquette3d';
 import { faceDePose, pointDuMur, rayonDuDoigt, toucherLeMur } from '../src/geometry/poserAuMur';
-import { cacheLeMur, vueDuMur } from '../src/geometry/vueDuMur';
+import { adosse, cacheLeMur, mursDEnFace, vueDuMur } from '../src/geometry/vueDuMur';
 import type { WallSeg } from '../src/geometry/floorplan';
 
 const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg =>
@@ -63,4 +63,22 @@ test('ce qui pend et ce qui est haut cachent le mur ; le canapé, la table et l�
   expect(b({ w: 1.6, d: 0.9, y1: 0.75 })).toBe(false); // la table
   expect(b({ w: 1, d: 0.6, cz: 0.3, y1: 2 })).toBe(false); // l'armoire de ce mur
   expect(b({ cx: 7, y1: 1.9 })).toBe(false); // à côté
+});
+
+/* Le mur du séjour touché : l'œil, hors de la pièce, avait le comptoir et les fenêtres d'en face devant lui. */
+test('les murs d’en face, et ce qui s’y adosse, ne se mettent pas entre l’œil et le mur', () => {
+  const murs = piece(5, 4);
+  const faces = ['n', 'e', 's', 'o'].map((id) => faceDePose(murs, id, { x: 2.5, z: 2 })!);
+  const [n, e, s, o] = faces;
+  expect(mursDEnFace(s, faces)).toEqual([n]);
+  expect(mursDEnFace(o, faces)).toEqual([e]);
+  const b = (x: object) => ({ id: 'x', cx: 2.5, cz: 0.35, w: 2.4, d: 0.6, yaw: 0, y0: 0, y1: 0.9, ...x });
+  expect(adosse([n], b({}))).toBe(true); // le comptoir d'en face
+  expect(adosse([n], b({ cz: 2 }))).toBe(false); // la table au milieu
+  expect(adosse([n], b({ cz: 3.65 }))).toBe(false); // le canapé du mur regardé
+  // Dans un L, le décroché regarde du même côté que le mur : il n'est pas en face.
+  const l = [mur('a', 0, 0, 5, 0), mur('b', 5, 0, 5, 4), mur('c', 5, 4, 3, 4), mur('d', 3, 4, 3, 2.5), mur('f', 3, 2.5, 0, 2.5), mur('g', 0, 2.5, 0, 0)];
+  const fl = ['a', 'b', 'c', 'd', 'f', 'g'].map((id) => faceDePose(l, id, id === 'c' || id === 'd' ? { x: 4, z: 3 } : { x: 2, z: 1 })!);
+  expect(mursDEnFace(fl[2], fl).map((f) => f.mur)).toEqual(['a']);
+  expect(mursDEnFace(fl[0], fl).map((f) => f.mur)).toEqual(['c', 'f']);
 });
