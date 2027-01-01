@@ -386,6 +386,8 @@ final class GardienDuRelief {
   /// La seconde qui suit se compte à part : c'est le prix de notre geste.
   private func relancer(_ session: ARSession, _ config: ARWorldTrackingConfiguration) {
     compteur.noterRelance()
+    // La carte de la pièce d'avant a déjà servi : ARKit se chercherait de nouveau, en plein scan.
+    config.initialWorldMap = nil
     session.run(config)
   }
 

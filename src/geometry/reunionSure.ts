@@ -1,0 +1,155 @@
+/**
+ * RÉUNIR NE COÛTE JAMAIS UNE PIÈCE. Posée à côté, la pièce suivante était
+ * entière ; réunie, elle pouvait ouvrir le coin d'une autre, qui perdait son
+ * sol. Chaque pièce fermée d'un scan doit donc se retrouver au plan, à sa
+ * place : sinon on referme le coin que la réunion a ouvert, puis on se passe de
+ * la remise en place, et en dernier la pièce se pose à côté, comme avant.
+ */
+import type { ScanResult } from 'react-native-room-scan';
+import { pointInPolygon } from './appearance';
+import { detectRooms, loopAreaM2, mergeColinear, piecesSansNom, sansEclats, segLength, splitAtJunctions, toSegment, type Pt, type WallSeg } from './floorplan';
+import { releveSoude } from './logique';
+import { passagesRecales } from './passagesRecales';
+
+/** Un coin du scan reste un coin : ses deux murs se cherchent jusque-là (m). */
+const COIN = 0.45;
+/** La même pièce, à douze centimètres près sur son tour ; un WC a beaucoup de tour pour peu de sol. */
+const TOUR = 0.12;
+
+const unite = (w: WallSeg): Pt => {
+  const l = segLength(w) || 1;
+  return { x: (w.b.x - w.a.x) / l, z: (w.b.z - w.a.z) / l };
+};
+const loin = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z);
+const croix = (p: Pt, q: Pt) => p.x * q.z - p.z * q.x;
+
+type Releve = { walls: WallSeg[]; openings: WallSeg[] };
+const contours = ({ walls, openings }: Releve): Pt[][] => {
+  const pieces = detectRooms(walls, undefined, openings);
+  return piecesSansNom(walls, pieces.map((p, i) => ({ id: `${i}`, name: '', wallIds: p.wallIds })))
+    .flatMap((p) => (p.surface?.exact ? [p.surface.pts] : []));
+};
+const soudes = (s: WallSeg[]) => releveSoude(s.filter((w) => w.type === 'wall'), s.filter((w) => w.type !== 'wall'));
+
+/** La part de `a` qui est dans `b`, et de `b` dans `a`, à dix centimètres près. */
+function partage(a: Pt[], b: Pt[]): { a: number; b: number; union: number } {
+  const tous = [...a, ...b];
+  const [x0, x1] = [Math.min(...tous.map((p) => p.x)), Math.max(...tous.map((p) => p.x))];
+  const [z0, z1] = [Math.min(...tous.map((p) => p.z)), Math.max(...tous.map((p) => p.z))];
+  let [na, nb, deux] = [0, 0, 0];
+  for (let x = x0 + 0.05; x < x1; x += 0.1) {
+    for (let z = z0 + 0.05; z < z1; z += 0.1) {
+      const [ia, ib] = [pointInPolygon({ x, z }, a), pointInPolygon({ x, z }, b)];
+      if (ia) na++;
+      if (ib) nb++;
+      if (ia && ib) deux++;
+    }
+  }
+  return { a: na ? deux / na : 0, b: nb ? deux / nb : 0, union: na + nb - deux ? deux / (na + nb - deux) : 0 };
+}
+
+/** Combien de pièces fermées, vues dans un scan, ne sont plus au plan. */
+function perdues(vues: Pt[][], plan: Pt[][]): number {
+  const tenue = (c: Pt[]) => {
+    const tour = c.reduce((t, p, i) => t + loin(p, c[(i + 1) % c.length]), 0);
+    const seuil = 1 - Math.min(0.25, (TOUR * tour) / Math.max(0.1, loopAreaM2(c)));
+    return plan.some((p) => partage(c, p).union >= seuil);
+  };
+  const tenues = vues.filter(tenue);
+  // Un bout de pièce, revu entier dans un autre scan : c'est l'entier qui compte.
+  return vues.filter((c) => !tenues.includes(c) && !tenues.some((t) => partage(c, t).a >= 0.9)).length;
+}
+
+/**
+ * LES COINS D'UN SCAN, REFERMÉS. Là où trois pièces se touchent, chaque cloison
+ * se pose au milieu de ses deux faces, et le coin du séjour s'écartait de
+ * quinze centimètres. Ses deux murs se prolongent jusqu'à se croiser.
+ */
+export function coinsTenus(murs: WallSeg[], scans: WallSeg[][]): WallSeg[] {
+  const out = murs.map((w) => ({ ...w, a: { ...w.a }, b: { ...w.b } }));
+  let touche = false;
+  /** Le mur du plan qui porte celui-ci, et son bout de ce côté. */
+  const porteur = (v: WallSeg, q: Pt) => {
+    const u = unite(v);
+    let mieux: { w: WallSeg; bout: 'a' | 'b'; d: number } | null = null;
+    for (const w of out) {
+      if (w.type !== 'wall' || segLength(w) < 0.3 || Math.abs(croix(u, unite(w))) > 0.14) continue;
+      if (Math.abs(croix({ x: q.x - w.a.x, z: q.z - w.a.z }, unite(w))) > COIN) continue;
+      for (const bout of ['a', 'b'] as const) {
+        const d = loin(w[bout], q);
+        if (d < COIN && (!mieux || d < mieux.d)) mieux = { w, bout, d };
+      }
+    }
+    return mieux;
+  };
+  for (const scan of scans) {
+    const siens = scan.filter((w) => w.type === 'wall' && segLength(w) > 0.3);
+    siens.forEach((v, i) => siens.slice(i + 1).forEach((w) => {
+      if (Math.abs(croix(unite(v), unite(w))) < 0.7) return;
+      for (const p of [v.a, v.b]) {
+        for (const q of [w.a, w.b]) {
+          if (loin(p, q) > 0.2) continue;
+          const [x, y] = [porteur(v, p), porteur(w, q)];
+          if (!x || !y || x.w === y.w || loin(x.w[x.bout], y.w[y.bout]) < 0.02) continue;
+          const [ux, uy] = [unite(x.w), unite(y.w)];
+          const k = croix({ x: y.w.a.x - x.w.a.x, z: y.w.a.z - x.w.a.z }, uy) / croix(ux, uy);
+          const c = { x: x.w.a.x + ux.x * k, z: x.w.a.z + ux.z * k };
+          if (!Number.isFinite(k) || loin(c, x.w[x.bout]) > COIN || loin(c, y.w[y.bout]) > COIN) continue;
+          for (const { w: m, bout } of [x, y]) {
+            const autre = m[bout === 'a' ? 'b' : 'a'];
+            // On prolonge, on ne raccourcit jamais : un autre mur peut tenir à ce bout.
+            if (loin(c, autre) > segLength(m) + 0.005) {
+              m[bout] = { ...c };
+              touche = true;
+            }
+          }
+        }
+      }
+    }));
+  }
+  return touche ? sansEclats(mergeColinear(splitAtJunctions(out)), []).walls : murs;
+}
+
+const murs = (r: ScanResult, ids?: Set<string>) => (r.surfaces ?? []).filter((s) => !ids || ids.has(s.id)).map((s) => toSegment(s));
+/** Ce que chaque scan a vu, là où `r` l'a posé. */
+const scansDe = (r: ScanResult) => (r.lots ?? []).map((l) => murs(r, new Set(l)));
+
+export interface Reunion {
+  /** Le relevé à réunir au plan ; quand `aCote`, le seul dernier scan. */
+  r: ScanResult;
+  aCote: boolean;
+  /** Ce qu'il faut encore aux murs, une fois soudés. */
+  coins: (w: WallSeg[]) => WallSeg[];
+}
+
+const telsQuels = (w: WallSeg[]) => w;
+
+/** Le dernier scan, seul : il se pose à côté. */
+export function dernierScan(r: ScanResult): ScanResult {
+  const lots = r.lots ?? [];
+  if (lots.length < 2) return r;
+  const sien = new Set(lots[lots.length - 1]);
+  const garder = <T extends { id: string }>(l: T[] | undefined) => l?.filter((x) => sien.has(x.id));
+  return {
+    ...r, passages: 1, lots: undefined, surfaces: garder(r.surfaces) ?? [], objects: garder(r.objects) ?? [],
+    ...(r.sols ? { sols: garder(r.sols) } : {}),
+  } as ScanResult;
+}
+
+/** La première façon de réunir qui ne perd aucune pièce. Un relevé sans ses scans passe tel quel. */
+export function reunionSure(livre: ScanResult): Reunion {
+  const tel: Reunion = { r: livre, aCote: false, coins: telsQuels };
+  if ((livre.lots?.length ?? 0) < 2 || livre.rooms?.length || (livre.surfaces ?? []).some((s) => !s.transform)) return tel;
+  const essais = [passagesRecales(livre), livre].filter((r, i, l) => i === 0 || r !== l[0]);
+  for (const r of essais) {
+    const scans = scansDe(r);
+    const vues = scans.flatMap((s) => contours(soudes(s)));
+    const fondu = soudes(murs(r));
+    if (perdues(vues, contours(fondu)) === 0) return { ...tel, r };
+    const walls = coinsTenus(fondu.walls, scans);
+    if (walls !== fondu.walls && perdues(vues, contours({ ...fondu, walls })) === 0) {
+      return { ...tel, r, coins: (w) => coinsTenus(w, scans) };
+    }
+  }
+  return { r: dernierScan(livre), aCote: true, coins: telsQuels };
+}

@@ -98,9 +98,34 @@ function lotDe(segments: WallSeg[]): Lot {
   return { murs, baies: segments.filter((w) => w.type !== 'wall'), dedans, revus };
 }
 
-/** Le tour que racontent les murs longés des deux côtés : la médiane, chacun pour sa longueur. */
+/** Le même mur, vu du même côté : il ne peut pas être de biais sur lui-même. */
+function memeFace(lot: Lot, avant: Lot, v: WallSeg, w: WallSeg): boolean {
+  const [sien, chez] = [lot.dedans.get(v.id) ?? lot.revus.get(v.id), avant.dedans.get(w.id)];
+  return !!sien && !!chez && scal(sien, chez) > 0.9 && Math.abs(ecart(v, w, normale(unite(v)))) <= PAS_MAX;
+}
+
+/** Deux angles d'accord, et de quoi en faire la moyenne. */
+const ACCORD = (0.8 * Math.PI) / 180;
+interface Avis { angle: number; poids: number }
+const somme = (l: Avis[]) => l.reduce((s, x) => s + x.poids, 0);
+/** L'angle qui a le plus de mètres de mur avec lui, et la part de tous qu'il rassemble. */
+function majorite(l: Avis[]): { angle: number; part: number } | null {
+  if (l.length === 0) return null;
+  const avec = l.map((x) => l.filter((y) => Math.abs(y.angle - x.angle) < ACCORD));
+  const mieux = avec.reduce((m, x) => (somme(x) > somme(m) ? x : m));
+  return { angle: mieux.reduce((s, x) => s + x.angle * x.poids, 0) / somme(mieux), part: somme(mieux) / somme(l) };
+}
+/** L'angle, ramené à un huitième de tour : deux pièces d'équerre se comparent ainsi. */
+const aUnQuartPres = (a: number) => a - Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
+
+/**
+ * Le tour que racontent les murs. Le mur revu de la même pièce passe d'abord ;
+ * puis deux pièces d'équerre, chacune d'un seul aplomb : un vieux mur porteur
+ * n'a pas ses faces parallèles, et sa pièce n'a pas tourné pour autant. Sinon,
+ * les deux faces de la cloison.
+ */
 function tourDe(lot: Lot, avant: Lot): Pose | null {
-  const vus: { angle: number; poids: number; m: Pt }[] = [];
+  const vus: (Avis & { m: Pt; revu: boolean; v: WallSeg })[] = [];
   for (const v of lot.murs) {
     for (const w of avant.murs) {
       const [u, uw] = [unite(v), unite(w)];
@@ -108,18 +133,35 @@ function tourDe(lot: Lot, avant: Lot): Pose | null {
       const angle = Math.asin(Math.max(-1, Math.min(1, sens * (u.x * uw.z - u.z * uw.x))));
       const k = commun(v, w);
       if (Math.abs(scal(u, uw)) < 0.98 || Math.abs(angle) > TOUR_MAX || k < 0.6 || Math.abs(ecart(v, w, normale(u))) > MUR_MAX) continue;
-      vus.push({ angle, poids: k, m: milieu(v) });
+      vus.push({ angle, poids: k, m: milieu(v), revu: memeFace(lot, avant, v, w), v });
     }
   }
-  const total = vus.reduce((s, x) => s + x.poids, 0);
+  const total = somme(vus);
   if (total < 1.5) return null;
-  vus.sort((a, b) => a.angle - b.angle);
-  let cumul = 0;
-  const { angle } = vus.find((x) => (cumul += x.poids) >= total / 2)!;
-  // Une cloison de biais contre d'autres d'aplomb : ce n'est pas le passage qui a tourné.
-  if (vus.filter((x) => Math.abs(x.angle - angle) < (1 * Math.PI) / 180).reduce((s, x) => s + x.poids, 0) < 0.6 * total) return null;
   const c = { x: vus.reduce((s, x) => s + x.m.x * x.poids, 0) / total, z: vus.reduce((s, x) => s + x.m.z * x.poids, 0) / total };
-  return { angle: Math.abs(angle) < TOUR_MIN ? 0 : angle, c, d: { x: 0, z: 0 } };
+  const pose = (angle: number): Pose => ({ angle: Math.abs(angle) < TOUR_MIN ? 0 : angle, c, d: { x: 0, z: 0 } });
+
+  const revus = vus.filter((x) => x.revu);
+  const parRevus = somme(revus) >= 1.5 ? majorite(revus) : null;
+  // L'aplomb de chaque côté, sans les murs qui se font face : c'est d'eux qu'on doute.
+  const deFace = new Set(vus.map((x) => x.v));
+  const cap = (murs: WallSeg[], autour: number) =>
+    majorite(murs.map((w) => ({ angle: aUnQuartPres(Math.atan2(unite(w).z, unite(w).x) - autour), poids: segLength(w) })));
+  const libres = lot.murs.filter((w) => lot.dedans.has(w.id) && !deFace.has(w));
+  const la = cap(avant.murs.filter((w) => avant.dedans.has(w.id)), 0);
+  const ici = la && libres.length >= 3 ? cap(libres, la.angle) : null;
+  const parAplomb = la && ici && la.part > 0.75 && ici.part > 0.9 && Math.abs(ici.angle) <= TOUR_MAX ? -ici.angle : null;
+  const parFaces = majorite(vus)!;
+
+  if (parRevus && parRevus.part > 0.6) {
+    const proches = [...vus, ...(parAplomb === null ? [] : [{ angle: parAplomb, poids: total }])].filter((x) => Math.abs(x.angle - parRevus.angle) < ACCORD);
+    return pose(proches.reduce((s, x) => s + x.angle * x.poids, 0) / somme(proches));
+  }
+  if (parAplomb !== null) {
+    return pose(Math.abs(parFaces.angle - parAplomb) < ACCORD ? (parFaces.angle + parAplomb) / 2 : parAplomb);
+  }
+  // Une cloison de biais contre d'autres d'aplomb : ce n'est pas le passage qui a tourné.
+  return parFaces.part < 0.6 ? null : pose(parFaces.angle);
 }
 
 /** Une mesure : le long de `n`, il manque `d` mètres, à `sigma` près. */

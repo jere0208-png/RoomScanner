@@ -16,7 +16,7 @@ class RoomScanEvents: RCTEventEmitter {
   override static func requiresMainQueueSetup() -> Bool { false }
 
   override func supportedEvents() -> [String]! {
-    ["onScanUpdate", "onInstruction", "onScanError", "onScanInterrompu", "onTorche", "onEnergie", "onHabillage"]
+    ["onScanUpdate", "onInstruction", "onScanError", "onScanInterrompu", "onTorche", "onEnergie", "onHabillage", "onRaccord"]
   }
 
   override func startObserving() { hasListeners = true }

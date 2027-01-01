@@ -196,7 +196,7 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
-import { passagesRecales } from '../geometry/passagesRecales';
+import { dernierScan, reunionSure } from '../geometry/reunionSure';
 import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
 import { baiesDeLaPiece, porteALaLargeur, passagePar } from '../geometry/baiesDeLaPiece';
@@ -12182,10 +12182,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     finalizeMerge: (livre) => {
-      // D'abord, chaque pièce à sa place : la cloison vue des deux côtés n'aura pas la dérive pour épaisseur.
-      const r = passagesRecales(livre);
+      // D'abord, chaque pièce à sa place ; et si la réunion devait en perdre une, la nouvelle se pose à côté.
+      const { r, aCote, coins } = reunionSure(livre);
       const st = get();
       const n = st.niveauCourant;
+      if (aCote) {
+        empilerUnReleve(r, n, true);
+        get().ecrireBrouillon();
+        return;
+      }
       const surfaces = r.rooms?.length
         ? r.rooms.flatMap((x) => x.surfaces ?? [])
         : r.surfaces ?? [];
@@ -12254,7 +12259,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         faces, et le logement ressort en une seule pièce, ou en aucune.
       */
       // Puis la logique de construction : d'équerre, sur des niveaux communs.
-      const logique = releveSoude(segments.filter((x) => x.type === 'wall'), segments.filter((x) => x.type !== 'wall'));
+      const soude = releveSoude(segments.filter((x) => x.type === 'wall'), segments.filter((x) => x.type !== 'wall'));
+      const logique = { ...soude, walls: coins(soude.walls) };
       if (logique.walls.length === 0) {
         // Rien d'exploitable : on rend le plan tel qu'il était.
         set({
@@ -12280,7 +12286,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ne remplace rien : la pièce s'ajoute à côté.
       */
       if ((r.passages ?? 2) < 2 || partRecouverte(jeu.walls, venus) < 0.5) {
-        empilerUnReleve(r, n, true);
+        // Ceux d'avant sont déjà au plan : seul le dernier scan s'ajoute.
+        empilerUnReleve(dernierScan(r), n, true);
         // Sur le disque tout de suite : voir `finalizeEtage`.
         get().ecrireBrouillon();
         return;

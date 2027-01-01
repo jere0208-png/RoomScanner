@@ -77,6 +77,108 @@ struct Raccord {
   }
 }
 
+/// Le téléphone à une image : où il est, et comment il est tourné.
+struct Regard {
+  let place: SIMD3<Float>
+  /// Les lignes x et z de son orientation : de quoi lire un tour autour de la verticale, même téléphone penché.
+  private let x: SIMD3<Float>
+  private let z: SIMD3<Float>
+  /// L'heure de l'image.
+  let t: Double
+
+  init(_ m: simd_float4x4, t: Double) {
+    let (a, b, c, d) = m.columns
+    place = SIMD3<Float>(d.x, d.y, d.z)
+    x = SIMD3<Float>(a.x, b.x, c.x)
+    z = SIMD3<Float>(a.z, b.z, c.z)
+    self.t = t
+  }
+
+  /// De combien il a tourné autour de la verticale depuis `a`, en radians.
+  func tour(depuis a: Regard) -> Float {
+    atan2(simd_dot(x, a.z) - simd_dot(z, a.x), simd_dot(x, a.x) + simd_dot(z, a.z))
+  }
+}
+
+/**
+ L'ORIGINE A-T-ELLE BOUGÉ ? RoomPlan peut la déplacer en partant, ou ARKit
+ repartir de zéro, sans le dire : la pièce se poserait de travers. Une main
+ continue son geste d'une image à la suivante, l'origine, elle, saute. Le
+ premier regard est pris juste AVANT de lancer RoomPlan. Au moindre doute, ce
+ scan a son monde à lui, et la pièce va à côté, comme avant.
+ */
+struct SuiteDuMonde {
+  /// `zero` : ARKit repart, ou se cherche. `trou` : trop longtemps sans image pour en répondre.
+  enum Raison: String { case saut, tour, trou, zero }
+
+  /// Ce qu'une main n'explique pas d'une image à l'autre (m).
+  static let PAS: Float = 0.1
+  /// Le scan lancé, ARKit se corrige encore de quelques centimètres ; en deçà, le plan remet la pièce en place.
+  static let PAS_ENSUITE: Float = 0.25
+  static let DEPART = 5.0
+  static let TOUR: Float = 6 * .pi / 180
+  /// La caméra peut manquer quelques images quand RoomPlan la prend ; au-delà, on ne répond plus de rien.
+  static let TROU = 1.0
+  /// Un geste se prolonge sans changer d'allure pendant ce temps-là.
+  private static let ELAN: Float = 0.3
+
+  private(set) var raison: Raison?
+  /// Les plus grands écarts vus, pour le diagnostic (m, radians, s).
+  private(set) var saut: Float = 0
+  private(set) var tour: Float = 0
+  private(set) var trou = 0.0
+  private(set) var duree = 0.0
+  private let debut: Double
+  private var avant: Regard
+  private var allure: (pas: SIMD3<Float>, tour: Float)?
+
+  init(_ r: Regard) {
+    avant = r
+    debut = r.t
+  }
+
+  mutating func lire(_ etat: FilDuRetour.Etat, _ regard: Regard?) {
+    guard raison == nil else { return }
+    if etat == .demarre || etat == .relocalise {
+      raison = .zero
+      return
+    }
+    guard let r = regard, r.t > avant.t else { return }
+    let dt = Float(r.t - avant.t)
+    trou = max(trou, Double(dt))
+    duree = r.t - debut
+    let (pas, angle) = (r.place - avant.place, r.tour(depuis: avant))
+    var (loin, tourne) = (simd_length(pas), abs(angle))
+    if let a = allure, dt < Self.ELAN {
+      loin = min(loin, simd_length(pas - a.pas * dt))
+      tourne = min(tourne, abs(angle - a.tour * dt))
+    }
+    saut = max(saut, loin)
+    tour = max(tour, tourne)
+    // Sans image un moment, celui qui vise la porte a pu faire un petit geste.
+    let permis = (duree < Self.DEPART ? Self.PAS : Self.PAS_ENSUITE) + 0.15 * max(0, dt - 0.1)
+    if Double(dt) > Self.TROU {
+      raison = .trou
+    } else if loin > permis {
+      raison = .saut
+    } else if tourne > Self.TOUR {
+      raison = .tour
+    }
+    allure = dt < Self.ELAN ? (pas / dt, angle / dt) : nil
+    avant = r
+  }
+
+  /// Des nombres : ni mur, ni position.
+  func enNombres() -> [String: Any] {
+    var out: [String: Any] = [
+      "saut": Int((saut * 100).rounded()), "tour": Int((tour * 180 / .pi).rounded()),
+      "trou": (trou * 10).rounded() / 10, "duree": Int(duree.rounded()),
+    ]
+    if let r = raison { out["raison"] = r.rawValue }
+    return out
+  }
+}
+
 extension Reperes {
   /// Ce que chaque session a vu, par identifiant, dans l'ordre des sessions.
   static func lots(_ p: [(repere: Int, ids: [String])]) -> [[String]] {
