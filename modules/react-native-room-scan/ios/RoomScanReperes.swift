@@ -577,11 +577,12 @@ enum Reperes {
     var choisis: (rangs: [Int], metres: Float) = ([], -1)
     for k in r.indices where !r[..<k].contains(where: { $0.repere == r[k].repere && $0.trait == r[k].trait }) {
       var gardes: [Int] = []
-      for i in r.indices.filter({ r[$0].repere == r[k].repere && r[$0].trait == r[k].trait }).sorted(by: { (complets[$0], $1) > (complets[$1], $0) }) {
-        let accord = gardes.allSatisfy { traverse(r[i], r[$0]) <= DEDANS && traverse(r[$0], r[i]) <= DEDANS }
-        let prouve = gardes.isEmpty || gardes.contains { commun(r[i].murs, r[$0].murs) >= COMMUN }
-        if accord, prouve { gardes.append(i) }
-      }
+      var restent = r.indices.filter { r[$0].repere == r[k].repere && r[$0].trait == r[k].trait }.sorted { (complets[$0], $1) > (complets[$1], $0) }
+      // Le petit couloir relie deux grandes pièces qui ne se touchent pas : chacune se réessaie tant qu'il en entre une.
+      while let p = restent.firstIndex(where: { i in
+        gardes.allSatisfy { traverse(r[i], r[$0]) <= DEDANS && traverse(r[$0], r[i]) <= DEDANS }
+          && (gardes.isEmpty || gardes.contains { commun(r[i].murs, r[$0].murs) >= COMMUN })
+      }) { gardes.append(restent.remove(at: p)) }
       let total = metres(gardes.flatMap { r[$0].murs })
       if total > choisis.metres { choisis = (gardes.sorted(), total) }
     }
@@ -602,7 +603,6 @@ enum Reperes {
    la chambre au bout d'un couloir non scanné ne touche rien, et elle est juste.
    */
   static func defaut(_ r: [Releve]) -> String? {
-    return nil
     func etage(_ a: Releve) -> Float { a.murs.reduce(0) { $0 + $1.centre.y } / Float(max(1, a.murs.count)) }
     for i in r.indices {
       for j in r.indices where j > i && abs(etage(r[i]) - etage(r[j])) < 1.2 {
@@ -653,7 +653,6 @@ enum Reperes {
    que s'écrire au diagnostic.
    */
   static func ouvertures(_ a: Releve, _ b: Releve) -> (memes: Int, contraires: Int) {
-    return (0, 0)
     var (memes, contraires) = (0, 0)
     for (x, y) in [(a, b), (b, a)] {
       for o in x.baies {
