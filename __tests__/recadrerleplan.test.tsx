@@ -23,13 +23,12 @@ jest.mock('../src/ui/useReduceMotion', () => ({
 
 import fs from 'fs';
 import path from 'path';
-import { Animated, StyleSheet } from 'react-native';
-import { G, Line, Text as SvgText } from 'react-native-svg';
+import { Animated, StyleSheet, View } from 'react-native';
+import { G, Line } from 'react-native-svg';
 import { act, type ReactTestInstance } from 'react-test-renderer';
 import { EtiquetteDuPlan } from '../src/components/EtiquetteDuPlan';
 import { useScanStore } from '../src/store/scanStore';
 import { poserLaFeuille } from '../src/ui/feuilleDuPlan';
-import { aLEcran } from '../tools/epreuves/feuille';
 import { monterLePlan } from '../tools/epreuves/motsDuPlan';
 
 beforeAll(() => jest.useFakeTimers());
@@ -131,14 +130,20 @@ function plan(props: Partial<Parameters<typeof monterLePlan>[0]> = {}, magasin?:
         return porte(p);
       });
     },
+    /** Le point où chaque nom est accroché : la vue du dehors l'a en son milieu. (Il s'y redresse par le pilote, que Jest n'a pas.) */
     noms: (): Record<string, P> => {
       const porte = couche();
       return Object.fromEntries(
         m.r
           .findAll((n) => n.type === (EtiquetteDuPlan as unknown) && /m²/.test(n.props.mots))
           .map((n) => {
-            const t = n.findAllByType(SvgText)[0];
-            return [n.props.mots, porte(aLEcran(t, { x: Number(t.props.x), y: Number(t.props.y) }))];
+            const place = (v: ReactTestInstance) => {
+              const s = StyleSheet.flatten(v.props.style);
+              const [x, y] = s.transform as unknown as [{ translateX: number }, { translateY: number }];
+              return { x: x.translateX + Number(s.width ?? 0) / 2, y: y.translateY + Number(s.height ?? 0) / 2 };
+            };
+            const [nom, tous] = [place(n.findAllByType(View)[0]), place(m.r.findAll((v) => v.type === View && v.props.testID === 'mots-du-plan')[0])];
+            return [n.props.mots, porte({ x: nom.x + tous.x, y: nom.y + tous.y })];
           }),
       );
     },
