@@ -1,0 +1,29 @@
+DOIGT 1798807535.314 étape : Essayer sans compte
+DOIGT 1798807538.136 étape : Mesurer et meubler
+DOIGT 1798807540.191 étape : Voir un exemple.*
+DOIGT 1798807542.543 plan ouvert, 3D en 82,752, 2D en 38,752
+DOIGT 1798807549.802 appui Meubler.*
+DOIGT 1798807553.287 appui Fermer.*
+DOIGT 1798807555.588 appui 3D
+DOIGT 1798807560.894 incline
+DOIGT 1798807564.019 appui mur
+DOIGT 1798807569.609 appui Étagère flottante.*
+DOIGT 1798807572.972 geste glisse
+DOIGT 1798807574.489 fin
+DOIGT 1798807576.203 barre revenue (11076 points sombres)
+DOIGT 1798807577.264 geste glisse
+DOIGT 1798807578.779 fin
+DOIGT 1798807580.025 barre revenue (11076 points sombres)
+DOIGT 1798807581.079 geste glisse
+DOIGT 1798807582.626 fin
+DOIGT 1798807583.886 barre revenue (11076 points sombres)
+DOIGT 1798807584.930 geste tire
+DOIGT 1798807586.430 fin
+DOIGT 1798807587.687 barre revenue (11076 points sombres)
+DOIGT 1798807588.721 geste tire
+DOIGT 1798807590.295 fin
+DOIGT 1798807591.531 barre revenue (11076 points sombres)
+DOIGT 1798807592.569 geste tire
+DOIGT 1798807594.192 fin
+DOIGT 1798807595.454 barre revenue (11076 points sombres)
+DOIGT 1798807597.538 appui Terminer
