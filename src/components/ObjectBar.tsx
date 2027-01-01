@@ -287,6 +287,8 @@ export function ObjectBar({
   onHauteur?: (h: number) => void;
 }) {
   const verrou = estVerrouille(object);
+  /** Son nom du catalogue — « Meuble TV », pas « Rangement » (revue « Théo »). */
+  const nom = object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category);
   const lu = useLuDansLeBandeau();
   /** Le dessous du meuble, au-dessus du sol. */
   const pose = object.transform[13] - object.height / 2 - (sol ?? 0);
@@ -408,7 +410,7 @@ export function ObjectBar({
         en lui retirant des réglages, ce n'est pas le réduire, c'est
         l'amputer.
       */}
-      <View style={[styles.bandeauEntete, local.entete]}>
+      <View style={styles.bandeauEntete}>
         <IconeDuMeuble meuble={object} teinte={palette.inkSoft} />
         {verrou ? (
           /* Le cadenas devant le nom : on sait pourquoi rien ne bouge. */
@@ -419,9 +421,9 @@ export function ObjectBar({
           </View>
         ) : null}
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} {...lu(1)}>
-            {/* Son nom du catalogue — « Meuble TV », pas « Rangement » (revue « Théo »). */}
-            {object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category)}
+          {/* Un nom d'un seul mot se resserre : en très grand texte, « Réfrigérate / ur » se coupait. */}
+          <Text style={styles.bandeauTitre} {...lu(1)} numberOfLines={/[\s-]/.test(nom) ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            {nom}
           </Text>
         </View>
         {onTeinte && (
@@ -439,34 +441,35 @@ export function ObjectBar({
           </Presse>
         )}
         {onFermer && <CroixFermer nom="Fermer les mesures" onFermer={onFermer} style={local.croix} />}
-        {/* Les gestes ont leur ligne : la carte s'arrête avant le ✓, et à côté
-            d'eux le nom disparaissait. Ceux de sa fiche (tourner, dupliquer,
-            plusieurs, retirer) ne se répètent pas ici : sur un petit iPhone,
-            la carte cachait le meuble qu'on règle. */}
-        <View style={[styles.bandeauGestes, local.gestes]}>
-          {onPlacer && !verrou &&
-            geste('Placer au centimètre', 'Placer', SOLAIRES.metre, palette.blue, onPlacer)}
-          {onRemplacer &&
-            geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.blue, onRemplacer)}
-          {onRecoller && !verrou &&
-            geste('Contre un autre mur', 'Recoller', SOLAIRES.murs, palette.blue, onRecoller)}
-          {onMeridienne &&
-            geste(
-              onMeridienne.cote === 'droite' ? 'Méridienne à gauche' : 'Méridienne à droite',
-              onMeridienne.cote === 'droite' ? 'À gauche' : 'À droite',
-              onMeridienne.cote === 'droite' ? SOLAIRES.flecheGauche : SOLAIRES.flecheDroite,
-              palette.blue,
-              onMeridienne.basculer,
-            )}
-          {onVerrou &&
-            geste(
-              verrou ? 'Déverrouiller le meuble' : 'Verrouiller le meuble',
-              verrou ? 'Libérer' : 'Verrouiller',
-              verrou ? SOLAIRES.cadenas : SOLAIRES.cadenasOuvert,
-              verrou ? palette.amber : palette.blue,
-              () => onVerrou(!verrou),
-            )}
-        </View>
+      </View>
+      {/* Les gestes ont leur ligne : la carte s'arrête avant le ✓, et à côté
+          d'eux le nom disparaissait. Hors de celle du nom : quand elle passait
+          à la ligne, en très grand texte la croix tombait seule dessous. Ceux
+          de sa fiche (tourner, dupliquer, plusieurs, retirer) ne se répètent
+          pas ici : sur un petit iPhone, la carte cachait le meuble qu'on règle. */}
+      <View style={[styles.bandeauGestes, local.gestes]}>
+        {onPlacer && !verrou &&
+          geste('Placer au centimètre', 'Placer', SOLAIRES.metre, palette.blue, onPlacer)}
+        {onRemplacer &&
+          geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.blue, onRemplacer)}
+        {onRecoller && !verrou &&
+          geste('Contre un autre mur', 'Recoller', SOLAIRES.murs, palette.blue, onRecoller)}
+        {onMeridienne &&
+          geste(
+            onMeridienne.cote === 'droite' ? 'Méridienne à gauche' : 'Méridienne à droite',
+            onMeridienne.cote === 'droite' ? 'À gauche' : 'À droite',
+            onMeridienne.cote === 'droite' ? SOLAIRES.flecheGauche : SOLAIRES.flecheDroite,
+            palette.blue,
+            onMeridienne.basculer,
+          )}
+        {onVerrou &&
+          geste(
+            verrou ? 'Déverrouiller le meuble' : 'Verrouiller le meuble',
+            verrou ? 'Libérer' : 'Verrouiller',
+            verrou ? SOLAIRES.cadenas : SOLAIRES.cadenasOuvert,
+            verrou ? palette.amber : palette.blue,
+            () => onVerrou(!verrou),
+          )}
       </View>
       {/*
         « ÇA PASSE » — relevé du patron : « l'info “passe par les portes” n'est
@@ -604,7 +607,6 @@ const local = StyleSheet.create({
   cote: { paddingHorizontal: 5, gap: 2 },
   /** Une cote verrouillée : lue, pas ouverte. */
   fige: { opacity: 0.6 },
-  entete: { flexWrap: 'wrap' },
   croix: { marginLeft: 'auto' },
   gestes: { width: '100%', flexWrap: 'wrap', justifyContent: 'space-between' },
   cadenas: { marginRight: 4 },

@@ -164,6 +164,7 @@ import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
+import { rangerLaCuisine } from '../geometry/cuisineRelevee';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
@@ -1803,6 +1804,20 @@ function separerLeMobilier(
   return suite;
 }
 
+/** `rangerLaCuisine` sur un plan gardé, étage par étage, et pour les seuls meubles relevés : ce qu'on a posé à la main ne se découpe pas. */
+function cuisinesRangees(objects: ObjectData[], walls: WallSeg[], rooms: readonly { id: string; niveau?: number }[]): ObjectData[] {
+  const etage = (o: ObjectData) => niveauDe(rooms.find((r) => r.id === o.roomId));
+  let out = objects;
+  for (const n of new Set(objects.map(etage))) {
+    const ici = out.filter((o) => etage(o) === n && duReleve(o.id));
+    const ranges = rangerLaCuisine(ici, walls.filter((w) => niveauDe(w) === n));
+    if (ranges === ici) continue;
+    const avant = new Set(ici);
+    out = [...out.filter((o) => !avant.has(o)), ...ranges];
+  }
+  return out;
+}
+
 /**
  * LA VERSION DU FORMAT DES PLANS — relevé « bug-fluidité » : à chaque
  * lancement, toutes les migrations se rejouaient sur chaque plan (éclats,
@@ -1815,7 +1830,7 @@ function separerLeMobilier(
  * AJOUTÉE À `migrateSave` : c'est ce qui la fait jouer sur les plans déjà
  * estampillés.
  */
-export const SCHEMA_PLAN = 1;
+export const SCHEMA_PLAN = 2;
 
 /** Un point du plan : deux coordonnées qui sont des nombres. */
 function pointSain(p: unknown): boolean {
@@ -1888,8 +1903,8 @@ function filetSain<C extends object>(entree: C): C {
 }
 
 /** Le plan porte-t-il déjà la version de ce format (ou d'un plus récent) ? */
-function estampille(s: { schema?: unknown }): boolean {
-  return typeof s.schema === 'number' && s.schema >= SCHEMA_PLAN;
+function estampille(s: { schema?: unknown }, version = SCHEMA_PLAN): boolean {
+  return typeof s.schema === 'number' && s.schema >= version;
 }
 
 function migrateSave(entree: SavedScan): SavedScan {
@@ -1900,7 +1915,9 @@ function migrateSave(entree: SavedScan): SavedScan {
     if (plan !== brut.retouche.plan) brut = { ...brut, retouche: { ...brut.retouche, plan } };
   }
   // Déjà migré par cette version (ou une plus récente) : voir `SCHEMA_PLAN`.
-  const aJour = estampille(brut);
+  const cuisineRangee = estampille(brut, 2);
+  // Les migrations d'avant, version 1 : les rejouer écarterait des meubles que l'on a rapprochés depuis à la main.
+  const aJour = estampille(brut, 1);
   /*
     LES ÉCLATS D'UN PLAN D'AVANT S'EN VONT À L'OUVERTURE — un « mur » de
     0 cm sur un coin empêchait sa pièce de se fermer (voir `ECLAT`). Le
@@ -2028,6 +2045,11 @@ function migrateSave(entree: SavedScan): SavedScan {
     const objects = separerLeMobilier(s.objects, Array.isArray(s.rooms) ? s.rooms : undefined);
     if (objects !== s.objects) s = { ...s, objects };
   }
+  if (!cuisineRangee && s.objects.length >= 2) {
+    // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail (voir `rangerLaCuisine`).
+    const objects = cuisinesRangees(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : []);
+    if (objects !== s.objects) s = { ...s, objects };
+  }
   const fixtures = Array.isArray(s.fixtures) ? s.fixtures : [];
   if (s.fixtures !== fixtures) s = { ...s, fixtures };
   // Un plan d'aujourd'hui peut n'avoir AUCUNE pièce (des murs tracés, pas
@@ -2080,7 +2102,7 @@ function migrateSave(entree: SavedScan): SavedScan {
     devient un nouvel objet : le chargement le voit et le réécrit une fois
     (voir `loadSaves`), et le lancement suivant saute tout ce qui précède.
   */
-  return aJour ? s : { ...s, schema: SCHEMA_PLAN };
+  return cuisineRangee ? s : { ...s, schema: SCHEMA_PLAN };
 }
 
 /** Les murs déjà relevés gardent leur face quand une pièce se colle derrière (`tenirLesFaces`). */
@@ -3108,6 +3130,18 @@ export function meubleAuDoigt(
     width: obj.baseWidth ?? obj.width,
     depth: obj.baseDepth ?? obj.depth,
   };
+}
+
+/** Les murs autour d'un groupe qu'on glisse. Ils ne bougent pas pendant le geste : lus une fois, pas à chaque image. */
+type MursDuBloc = { murs: WallSeg[]; faces: ReturnType<typeof facesDesMurs>; pieces: ReturnType<typeof roomParts>; contours: Pt[][] };
+let blocLu: { walls: unknown; rooms: unknown; niveau: number; lu: MursDuBloc } | null = null;
+function mursDuBloc(st: Parameters<typeof jeuDuNiveau>[0], niveau: number): MursDuBloc {
+  if (blocLu && blocLu.walls === st.walls && blocLu.rooms === st.rooms && blocLu.niveau === niveau) return blocLu.lu;
+  const { walls: murs, rooms } = jeuDuNiveau(st, niveau);
+  const pieces = roomParts(murs, rooms);
+  const lu = { murs, faces: facesDesMurs(murs), pieces, contours: pieces.map((p) => p.surface?.pts ?? []) };
+  blocLu = { walls: st.walls, rooms: st.rooms, niveau, lu };
+  return lu;
 }
 
 /**
@@ -6400,31 +6434,35 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     const objects: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
       separerLeMobilier(
-        // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
-        reunirLesCanapesDAngle(sansMeublesEnDouble(entrants.filter((o) => !placardsEtage.meublesDuPlacard.has(o.id)))).map((o) => {
-          const t = [...o.transform];
-          if (angle) {
-            for (const k of [0, 4, 8]) {
-              const axe = redresser({ x: t[k], z: t[k + 2] });
-              t[k] = axe.x;
-              t[k + 2] = axe.z;
+        // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
+        rangerLaCuisine(
+          // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
+          reunirLesCanapesDAngle(sansMeublesEnDouble(entrants.filter((o) => !placardsEtage.meublesDuPlacard.has(o.id)))).map((o) => {
+            const t = [...o.transform];
+            if (angle) {
+              for (const k of [0, 4, 8]) {
+                const axe = redresser({ x: t[k], z: t[k + 2] });
+                t[k] = axe.x;
+                t[k + 2] = axe.z;
+              }
             }
-          }
-          const p = placer({ x: t[12], z: t[14] });
-          t[12] = p.x;
-          t[14] = p.z;
-          return {
-            ...o,
-            id: `${o.id}-${marque}`,
-            transform: t,
-            roomId: idPiece(
-              roomIndexAt(
-                { x: t[12], z: t[14] },
-                shapes.map((s) => s.outline),
+            const p = placer({ x: t[12], z: t[14] });
+            t[12] = p.x;
+            t[14] = p.z;
+            return {
+              ...o,
+              id: `${o.id}-${marque}`,
+              transform: t,
+              roomId: idPiece(
+                roomIndexAt(
+                  { x: t[12], z: t[14] },
+                  shapes.map((s) => s.outline),
+                ),
               ),
-            ),
-          };
-        }),
+            };
+          }),
+          walls,
+        ),
       ),
       walls,
     ), walls), walls);
@@ -11583,28 +11621,32 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Les sièges regardent la pièce, pas le mur : voir `orienterLesSieges`.
       const meublesVenus: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
-          // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
-          reunirLesCanapesDAngle(sansMeublesEnDouble(meublesDuPassage)).map((o) => {
-            const t = [...o.transform];
-            if (angle) {
-              const cs = Math.cos(angle);
-              const sn = Math.sin(angle);
-              for (const k of [0, 4, 8]) {
-                const x = t[k];
-                const z = t[k + 2];
-                t[k] = x * cs - z * sn;
-                t[k + 2] = x * sn + z * cs;
+          // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
+          rangerLaCuisine(
+            // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
+            reunirLesCanapesDAngle(sansMeublesEnDouble(meublesDuPassage)).map((o) => {
+              const t = [...o.transform];
+              if (angle) {
+                const cs = Math.cos(angle);
+                const sn = Math.sin(angle);
+                for (const k of [0, 4, 8]) {
+                  const x = t[k];
+                  const z = t[k + 2];
+                  t[k] = x * cs - z * sn;
+                  t[k + 2] = x * sn + z * cs;
+                }
               }
-            }
-            const p = placer({ x: t[12], z: t[14] });
-            t[12] = p.x;
-            t[14] = p.z;
-            return {
-              ...o,
-              transform: t,
-              roomId: idPiece(roomIndexAt({ x: t[12], z: t[14] }, contours)),
-            };
-          }),
+              const p = placer({ x: t[12], z: t[14] });
+              t[12] = p.x;
+              t[14] = p.z;
+              return {
+                ...o,
+                transform: t,
+                roomId: idPiece(roomIndexAt({ x: t[12], z: t[14] }, contours)),
+              };
+            }),
+            walls,
+          ),
         ),
         walls,
       ), walls), walls);
@@ -12185,14 +12227,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Les sièges regardent la pièce, pas le mur : voir `orienterLesSieges`.
       const objects: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
-          // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
-          reunirLesCanapesDAngle(sansMeublesEnDouble(incomingObjects.filter((o) => !placards.meublesDuPlacard.has(o.id)))).map((o) => ({
-            ...o,
-            roomId: `room-${roomIndexAt(
-              { x: o.transform[12], z: o.transform[14] },
-              shapes.map((s) => s.outline),
-            ) + 1}`,
-          })),
+          // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
+          rangerLaCuisine(
+            // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
+            reunirLesCanapesDAngle(sansMeublesEnDouble(incomingObjects.filter((o) => !placards.meublesDuPlacard.has(o.id)))).map((o) => ({
+              ...o,
+              roomId: `room-${roomIndexAt(
+                { x: o.transform[12], z: o.transform[14] },
+                shapes.map((s) => s.outline),
+              ) + 1}`,
+            })),
+            walls,
+          ),
         ),
         walls,
       ), walls), walls);
@@ -14553,21 +14599,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         return { ...o, transform: t };
       };
       const ensemble = new Set(bougent.map((o) => o.id));
-      let d = { x: dx, z: dz };
-      let pieces: ReturnType<typeof roomParts> = [];
-      if (opts?.ranger) {
-        // Au lâcher, d'un bloc : c'est lui que le mur arrête (voir `deplacementDuBloc`).
-        const st = get();
-        const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === bougent[0].roomId)) ?? st.niveauCourant);
-        pieces = roomParts(jeu.walls, jeu.rooms);
-        const contours = pieces.map((p) => p.surface?.pts ?? []);
-        d = deplacementDuBloc(bougent.map((o) => en(o, { x: 0, z: 0 })), d, jeu.walls, facesDesMurs(jeu.walls), contours, st.objects);
-      }
+      /*
+        D'un bloc : c'est lui que le mur arrête (voir `deplacementDuBloc`), et
+        sous le doigt déjà. Retenu chacun pour soi, le groupe se serrait contre
+        le mur puis se rouvrait au lâcher. Les meubles d'à côté, eux, ne
+        l'arrêtent qu'au lâcher : on passe par-dessus en route.
+      */
+      const st = get();
+      const { murs, faces, pieces, contours } = mursDuBloc(st, niveauDe(st.rooms.find((r) => r.id === bougent[0].roomId)) ?? st.niveauCourant);
+      const [t0, p0] = [bougent[0].transform, depart(bougent[0])];
+      const enRoute = opts?.ranger ? undefined : { x: t0[12] - p0.x, z: t0[14] - p0.z };
+      const d = deplacementDuBloc(
+        bougent.map((o) => en(o, { x: 0, z: 0 })), { x: dx, z: dz }, murs, faces, contours, opts?.ranger ? st.objects : [], enRoute,
+      );
       set({
         objects: get().objects.map((o) => {
           if (!ensemble.has(o.id)) return o;
           const la = en(o, d);
-          const chez = pieces.find((p) => pointInPolygon({ x: la.transform[12], z: la.transform[14] }, p.surface?.pts ?? []));
+          const chez = opts?.ranger && pieces.find((p) => pointInPolygon({ x: la.transform[12], z: la.transform[14] }, p.surface?.pts ?? []));
           return chez ? { ...la, roomId: chez.roomId } : la;
         }),
         dirty: true,
