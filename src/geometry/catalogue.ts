@@ -113,95 +113,11 @@ export const CATALOGUE: CatalogFamily[] = [
     UN style de mise en ambiance (voir `furniture3d`) : coussins blancs,
     bois clair, couverture beige — la panoplie du home staging, pas un
     magasin de déco.
+
+    LES FAMILLES PAR USAGE, LE SÉJOUR D'ABORD — planche acceptée par le patron
+    (31/12/2026) : deux lecteurs cherchaient un canapé et ne voyaient que des
+    lits, « Séjour » coupé au bord.
   */
-  {
-    name: 'Chambre',
-    items: [
-      { key: 'lit90', label: 'Lit simple 90', category: 'bed', w: 0.96, d: 1.99, h: 0.9 },
-      { key: 'lit120', label: 'Lit 120', category: 'bed', w: 1.26, d: 1.99, h: 0.95 },
-      { key: 'lit140', label: 'Lit double 140', category: 'bed', w: 1.46, d: 1.99, h: 0.95 },
-      { key: 'lit160', label: 'Lit 160', category: 'bed', w: 1.66, d: 2.09, h: 1.0 },
-      { key: 'lit180', label: 'Grand lit 180', category: 'bed', w: 1.86, d: 2.09, h: 1.0 },
-      { key: 'litCoffre', label: 'Lit coffre 160', category: 'bed', w: 1.66, d: 2.09, h: 1.0 },
-      { key: 'litEscamotable', label: 'Lit escamotable', category: 'bed', w: 1.5, d: 2.15, h: 2.15 },
-      { key: 'chevet', label: 'Table de chevet', category: 'storage', w: 0.46, d: 0.35, h: 0.55 },
-      { key: 'commode', label: 'Commode', category: 'storage', w: 0.8, d: 0.48, h: 1.0 },
-      { key: 'commodeLarge', label: 'Commode large', category: 'storage', w: 1.6, d: 0.48, h: 0.8 },
-      { key: 'armoire2p', label: 'Armoire 2 portes', category: 'storage', w: 1.0, d: 0.58, h: 2.01 },
-      { key: 'armoire', label: 'Armoire 3 portes', category: 'storage', w: 1.5, d: 0.58, h: 2.2 },
-      { key: 'armoireCoulissante', label: 'Armoire coulissante', category: 'storage', w: 2.0, d: 0.65, h: 2.2 },
-      { key: 'dressing', label: 'Dressing', category: 'storage', w: 1.8, d: 0.6, h: 2.2 },
-      { key: 'coiffeuse', label: 'Coiffeuse', category: 'table', w: 1.0, d: 0.45, h: 1.4 },
-      { key: 'miroirSurPied', label: 'Miroir sur pied', category: 'miroir', w: 0.55, d: 0.45, h: 1.65 },
-      { key: 'lampeChevet', label: 'Lampe de chevet', category: 'lampe', w: 0.26, d: 0.26, h: 0.45, base: 0.55 },
-      { key: 'portant', label: 'Portant à vêtements', category: 'portant', w: 1.2, d: 0.45, h: 1.6 },
-      { key: 'bancLit', label: 'Banc de bout de lit', category: 'chair', w: 1.2, d: 0.4, h: 0.45 },
-    ],
-  },
-  /* L'ENFANT — demande du patron : « combler un max de demandes ». Sa chambre a ses meubles à elle. */
-  {
-    name: 'Enfant',
-    aussi: ['lit90', 'lit120', 'chevet', 'armoire2p', 'commode', 'biblio', 'casiers2', 'bureau', 'tapisRond'],
-    items: [
-      { key: 'litEnfant', label: 'Lit d’enfant', category: 'bed', w: 0.78, d: 1.48, h: 0.65 },
-      { key: 'litBebe', label: 'Lit bébé', category: 'bed', w: 0.66, d: 1.24, h: 0.85 },
-      { key: 'litSuperpose', label: 'Lits superposés', category: 'bed', w: 0.98, d: 2.0, h: 1.6 },
-      { key: 'litGigogne', label: 'Lit gigogne', category: 'bed', w: 2.0, d: 0.98, h: 0.8 },
-      { key: 'litMezzanine', label: 'Lit mezzanine', category: 'bed', w: 2.06, d: 0.98, h: 1.85 },
-      { key: 'bureauEnfant', label: 'Bureau d’enfant', category: 'table', w: 0.9, d: 0.52, h: 0.86 },
-      { key: 'tableLanger', label: 'Table à langer', category: 'storage', w: 0.9, d: 0.72, h: 0.98 },
-      { key: 'coffreJouets', label: 'Coffre à jouets', category: 'storage', w: 0.8, d: 0.45, h: 0.85 },
-      { key: 'chaiseHaute', label: 'Chaise haute', category: 'chair', w: 0.52, d: 0.56, h: 0.98 },
-    ],
-  },
-  {
-    name: 'Cuisine',
-    aussi: ['tableRepas', 'tableRonde', 'tableExtensible', 'chaise', 'll'],
-    items: [
-      { key: 'meubleBas40', label: 'Meuble bas 40', category: 'storage', w: 0.4, d: 0.6, h: 0.9 },
-      { key: 'meubleBas', label: 'Meuble bas 60', category: 'storage', w: 0.6, d: 0.6, h: 0.9 },
-      { key: 'meubleBas80', label: 'Meuble bas 80', category: 'storage', w: 0.8, d: 0.6, h: 0.9 },
-      { key: 'meubleBas120', label: 'Meuble bas 120', category: 'storage', w: 1.2, d: 0.6, h: 0.9 },
-      { key: 'meubleAngle', label: 'Meuble d’angle', category: 'storage', w: 0.95, d: 0.95, h: 0.9 },
-      { key: 'colonneCuisine', label: 'Colonne de cuisine', category: 'storage', w: 0.6, d: 0.6, h: 2.1 },
-      { key: 'meubleHaut40', label: 'Meuble haut 40', category: 'storage', w: 0.4, d: 0.35, h: 0.7, base: 1.4 },
-      { key: 'meubleHaut', label: 'Meuble haut 80', category: 'storage', w: 0.8, d: 0.35, h: 0.7, base: 1.4 },
-      { key: 'meubleHaut120', label: 'Meuble haut 120', category: 'storage', w: 1.2, d: 0.35, h: 0.7, base: 1.4 },
-      { key: 'ilot', label: 'Îlot central', category: 'storage', w: 1.2, d: 0.9, h: 0.9 },
-      { key: 'ilotRepas', label: 'Îlot coin repas', category: 'storage', w: 1.8, d: 0.95, h: 0.9 },
-      { key: 'evier', label: 'Évier', category: 'sink', w: 0.8, d: 0.6, h: 0.9 },
-      { key: 'evierDouble', label: 'Évier double', category: 'sink', w: 1.2, d: 0.6, h: 0.9 },
-      /*
-        LA CUISSON D'AUJOURD'HUI — relevé du patron : « aujourd'hui la plaque
-        de cuisson n'est plus sur un four […] on ne met rien qui ne se vend
-        plus ». La plaque est encastrée dans le plan, sur ses tiroirs ; le
-        four est sous un plan de travail à lui, ou en colonne. Les anciens
-        articles restent lisibles (voir `RETIRES`).
-      */
-      { key: 'plaque', label: 'Plaque de cuisson', category: 'stove', w: 0.6, d: 0.6, h: 0.9 },
-      { key: 'plaque80', label: 'Plaque de cuisson 80', category: 'stove', w: 0.8, d: 0.6, h: 0.9 },
-      { key: 'fourBas', label: 'Four encastré', category: 'oven', w: 0.6, d: 0.6, h: 0.9 },
-      { key: 'microOndes', label: 'Micro-ondes', category: 'oven', w: 0.5, d: 0.4, h: 0.3, base: 1.0 },
-      { key: 'frigo', label: 'Réfrigérateur', category: 'refrigerator', w: 0.6, d: 0.65, h: 1.85 },
-      { key: 'frigoBas', label: 'Petit réfrigérateur', category: 'refrigerator', w: 0.55, d: 0.6, h: 0.85 },
-      { key: 'frigoEncastre', label: 'Réfrigérateur encastré', category: 'refrigerator', w: 0.6, d: 0.6, h: 2.1 },
-      { key: 'congelateur', label: 'Congélateur', category: 'refrigerator', w: 0.6, d: 0.65, h: 1.7 },
-      { key: 'lv45', label: 'Lave-vaisselle 45', category: 'dishwasher', w: 0.45, d: 0.6, h: 0.9 },
-      { key: 'lv', label: 'Lave-vaisselle', category: 'dishwasher', w: 0.6, d: 0.6, h: 0.9 },
-      { key: 'hotte', label: 'Hotte', category: 'storage', w: 0.6, d: 0.5, h: 0.4, base: 1.7 },
-      { key: 'hotteInclinee', label: 'Hotte inclinée', category: 'storage', w: 0.8, d: 0.4, h: 0.9, base: 1.5 },
-      { key: 'frigoUs', label: 'Réfrigérateur américain', category: 'refrigerator', w: 0.91, d: 0.72, h: 1.78 },
-      { key: 'caveVin', label: 'Cave à vin', category: 'refrigerator', w: 0.6, d: 0.6, h: 0.85 },
-      { key: 'colonneFour', label: 'Colonne four', category: 'oven', w: 0.6, d: 0.6, h: 2.1 },
-      { key: 'tabouret', label: 'Tabouret de bar', category: 'chair', w: 0.4, d: 0.4, h: 0.75 },
-      { key: 'tableHaute', label: 'Table haute', category: 'table', w: 1.2, d: 0.6, h: 1.05 },
-      { key: 'banquetteAngle', label: 'Banquette d’angle', category: 'chair', w: 1.6, d: 1.3, h: 0.85 },
-      { key: 'desserte', label: 'Desserte', category: 'desserte', w: 0.6, d: 0.4, h: 0.85 },
-      { key: 'poubelle', label: 'Poubelle de tri', category: 'poubelle', w: 0.45, d: 0.36, h: 0.65 },
-      { key: 'meubleHautVitre', label: 'Meuble haut vitré', category: 'storage', w: 0.8, d: 0.35, h: 0.7, base: 1.4 },
-      { key: 'etagereCuisine', label: 'Étagère à bocaux', category: 'storage', w: 0.8, d: 0.22, h: 0.3, base: 1.5 },
-    ],
-  },
   {
     name: 'Séjour',
     items: [
@@ -251,22 +167,78 @@ export const CATALOGUE: CatalogFamily[] = [
     est posé à sa hauteur (`base`).
   */
   {
-    name: 'Décoration',
+    name: 'Cuisine',
+    aussi: ['tableRepas', 'tableRonde', 'tableExtensible', 'chaise', 'll'],
     items: [
-      { key: 'tableauMural', label: 'Tableau', category: 'cadre', w: 0.8, d: 0.03, h: 0.6, base: 1.25 },
-      { key: 'cadresPhotos', label: 'Cadres photo', category: 'cadre', w: 1.0, d: 0.03, h: 0.42, base: 1.4 },
-      { key: 'miroirRond', label: 'Miroir rond', category: 'miroir', w: 0.7, d: 0.03, h: 0.7, base: 1.2 },
-      { key: 'horloge', label: 'Horloge murale', category: 'horloge', w: 0.4, d: 0.05, h: 0.4, base: 1.75 },
-      { key: 'grandVase', label: 'Grand vase', category: 'vase', w: 0.3, d: 0.3, h: 0.9 },
-      { key: 'planteHaute', label: 'Grande plante', category: 'plante', w: 0.7, d: 0.7, h: 1.9 },
-      { key: 'planteSuspendue', label: 'Plante suspendue', category: 'plante', w: 0.4, d: 0.4, h: 0.8, base: 1.4 },
-      { key: 'rideaux', label: 'Rideaux', category: 'rideau', w: 1.4, d: 0.12, h: 2.4 },
-      { key: 'tableauPortrait', label: 'Tableau vertical', category: 'cadre', w: 0.5, d: 0.03, h: 0.7, base: 1.3 },
-      { key: 'grandeToile', label: 'Grande toile', category: 'cadre', w: 1.2, d: 0.03, h: 0.8, base: 1.1 },
-      { key: 'affiche', label: 'Affiche encadrée', category: 'cadre', w: 0.5, d: 0.02, h: 0.7, base: 1.35 },
-      { key: 'triptyque', label: 'Triptyque', category: 'cadre', w: 1.2, d: 0.03, h: 0.5, base: 1.3 },
+      { key: 'meubleBas40', label: 'Meuble bas 40', category: 'storage', w: 0.4, d: 0.6, h: 0.9 },
+      { key: 'meubleBas', label: 'Meuble bas 60', category: 'storage', w: 0.6, d: 0.6, h: 0.9 },
+      { key: 'meubleBas80', label: 'Meuble bas 80', category: 'storage', w: 0.8, d: 0.6, h: 0.9 },
+      { key: 'meubleBas120', label: 'Meuble bas 120', category: 'storage', w: 1.2, d: 0.6, h: 0.9 },
+      { key: 'meubleAngle', label: 'Meuble d’angle', category: 'storage', w: 0.95, d: 0.95, h: 0.9 },
+      { key: 'colonneCuisine', label: 'Colonne de cuisine', category: 'storage', w: 0.6, d: 0.6, h: 2.1 },
+      { key: 'meubleHaut40', label: 'Meuble haut 40', category: 'storage', w: 0.4, d: 0.35, h: 0.7, base: 1.4 },
+      { key: 'meubleHaut', label: 'Meuble haut 80', category: 'storage', w: 0.8, d: 0.35, h: 0.7, base: 1.4 },
+      { key: 'meubleHaut120', label: 'Meuble haut 120', category: 'storage', w: 1.2, d: 0.35, h: 0.7, base: 1.4 },
+      { key: 'ilot', label: 'Îlot central', category: 'storage', w: 1.2, d: 0.9, h: 0.9 },
+      { key: 'ilotRepas', label: 'Îlot coin repas', category: 'storage', w: 1.8, d: 0.95, h: 0.9 },
+      { key: 'evier', label: 'Évier', category: 'sink', w: 0.8, d: 0.6, h: 0.9 },
+      { key: 'evierDouble', label: 'Évier double', category: 'sink', w: 1.2, d: 0.6, h: 0.9 },
+      /*
+        LA CUISSON D'AUJOURD'HUI — relevé du patron : « aujourd'hui la plaque
+        de cuisson n'est plus sur un four […] on ne met rien qui ne se vend
+        plus ». La plaque est encastrée dans le plan, sur ses tiroirs ; le
+        four est sous un plan de travail à lui, ou en colonne. Les anciens
+        articles restent lisibles (voir `RETIRES`).
+      */
+      { key: 'plaque', label: 'Plaque de cuisson', category: 'stove', w: 0.6, d: 0.6, h: 0.9 },
+      { key: 'plaque80', label: 'Plaque de cuisson 80', category: 'stove', w: 0.8, d: 0.6, h: 0.9 },
+      { key: 'fourBas', label: 'Four encastré', category: 'oven', w: 0.6, d: 0.6, h: 0.9 },
+      { key: 'microOndes', label: 'Micro-ondes', category: 'oven', w: 0.5, d: 0.4, h: 0.3, base: 1.0 },
+      { key: 'frigo', label: 'Réfrigérateur', category: 'refrigerator', w: 0.6, d: 0.65, h: 1.85 },
+      { key: 'frigoBas', label: 'Petit réfrigérateur', category: 'refrigerator', w: 0.55, d: 0.6, h: 0.85 },
+      { key: 'frigoEncastre', label: 'Réfrigérateur encastré', category: 'refrigerator', w: 0.6, d: 0.6, h: 2.1 },
+      { key: 'congelateur', label: 'Congélateur', category: 'refrigerator', w: 0.6, d: 0.65, h: 1.7 },
+      { key: 'lv45', label: 'Lave-vaisselle 45', category: 'dishwasher', w: 0.45, d: 0.6, h: 0.9 },
+      { key: 'lv', label: 'Lave-vaisselle', category: 'dishwasher', w: 0.6, d: 0.6, h: 0.9 },
+      { key: 'hotte', label: 'Hotte', category: 'storage', w: 0.6, d: 0.5, h: 0.4, base: 1.7 },
+      { key: 'hotteInclinee', label: 'Hotte inclinée', category: 'storage', w: 0.8, d: 0.4, h: 0.9, base: 1.5 },
+      { key: 'frigoUs', label: 'Réfrigérateur américain', category: 'refrigerator', w: 0.91, d: 0.72, h: 1.78 },
+      { key: 'caveVin', label: 'Cave à vin', category: 'refrigerator', w: 0.6, d: 0.6, h: 0.85 },
+      { key: 'colonneFour', label: 'Colonne four', category: 'oven', w: 0.6, d: 0.6, h: 2.1 },
+      { key: 'tabouret', label: 'Tabouret de bar', category: 'chair', w: 0.4, d: 0.4, h: 0.75 },
+      { key: 'tableHaute', label: 'Table haute', category: 'table', w: 1.2, d: 0.6, h: 1.05 },
+      { key: 'banquetteAngle', label: 'Banquette d’angle', category: 'chair', w: 1.6, d: 1.3, h: 0.85 },
+      { key: 'desserte', label: 'Desserte', category: 'desserte', w: 0.6, d: 0.4, h: 0.85 },
+      { key: 'poubelle', label: 'Poubelle de tri', category: 'poubelle', w: 0.45, d: 0.36, h: 0.65 },
+      { key: 'meubleHautVitre', label: 'Meuble haut vitré', category: 'storage', w: 0.8, d: 0.35, h: 0.7, base: 1.4 },
+      { key: 'etagereCuisine', label: 'Étagère à bocaux', category: 'storage', w: 0.8, d: 0.22, h: 0.3, base: 1.5 },
     ],
   },
+  {
+    name: 'Chambre',
+    items: [
+      { key: 'lit90', label: 'Lit simple 90', category: 'bed', w: 0.96, d: 1.99, h: 0.9 },
+      { key: 'lit120', label: 'Lit 120', category: 'bed', w: 1.26, d: 1.99, h: 0.95 },
+      { key: 'lit140', label: 'Lit double 140', category: 'bed', w: 1.46, d: 1.99, h: 0.95 },
+      { key: 'lit160', label: 'Lit 160', category: 'bed', w: 1.66, d: 2.09, h: 1.0 },
+      { key: 'lit180', label: 'Grand lit 180', category: 'bed', w: 1.86, d: 2.09, h: 1.0 },
+      { key: 'litCoffre', label: 'Lit coffre 160', category: 'bed', w: 1.66, d: 2.09, h: 1.0 },
+      { key: 'litEscamotable', label: 'Lit escamotable', category: 'bed', w: 1.5, d: 2.15, h: 2.15 },
+      { key: 'chevet', label: 'Table de chevet', category: 'storage', w: 0.46, d: 0.35, h: 0.55 },
+      { key: 'commode', label: 'Commode', category: 'storage', w: 0.8, d: 0.48, h: 1.0 },
+      { key: 'commodeLarge', label: 'Commode large', category: 'storage', w: 1.6, d: 0.48, h: 0.8 },
+      { key: 'armoire2p', label: 'Armoire 2 portes', category: 'storage', w: 1.0, d: 0.58, h: 2.01 },
+      { key: 'armoire', label: 'Armoire 3 portes', category: 'storage', w: 1.5, d: 0.58, h: 2.2 },
+      { key: 'armoireCoulissante', label: 'Armoire coulissante', category: 'storage', w: 2.0, d: 0.65, h: 2.2 },
+      { key: 'dressing', label: 'Dressing', category: 'storage', w: 1.8, d: 0.6, h: 2.2 },
+      { key: 'coiffeuse', label: 'Coiffeuse', category: 'table', w: 1.0, d: 0.45, h: 1.4 },
+      { key: 'miroirSurPied', label: 'Miroir sur pied', category: 'miroir', w: 0.55, d: 0.45, h: 1.65 },
+      { key: 'lampeChevet', label: 'Lampe de chevet', category: 'lampe', w: 0.26, d: 0.26, h: 0.45, base: 0.55 },
+      { key: 'portant', label: 'Portant à vêtements', category: 'portant', w: 1.2, d: 0.45, h: 1.6 },
+      { key: 'bancLit', label: 'Banc de bout de lit', category: 'chair', w: 1.2, d: 0.4, h: 0.45 },
+    ],
+  },
+  /* L'ENFANT — demande du patron : « combler un max de demandes ». Sa chambre a ses meubles à elle. */
   {
     name: 'Salle d’eau',
     items: [
@@ -293,6 +265,21 @@ export const CATALOGUE: CatalogFamily[] = [
       { key: 'sl', label: 'Sèche-linge', category: 'dryer', w: 0.6, d: 0.6, h: 0.85 },
       { key: 'colonneLinge', label: 'Lave et sèche-linge', category: 'washer', w: 0.6, d: 0.62, h: 1.75 },
       { key: 'panierLinge', label: 'Panier à linge', category: 'panier', w: 0.45, d: 0.35, h: 0.62 },
+    ],
+  },
+  {
+    name: 'Enfant',
+    aussi: ['lit90', 'lit120', 'chevet', 'armoire2p', 'commode', 'biblio', 'casiers2', 'bureau', 'tapisRond'],
+    items: [
+      { key: 'litEnfant', label: 'Lit d’enfant', category: 'bed', w: 0.78, d: 1.48, h: 0.65 },
+      { key: 'litBebe', label: 'Lit bébé', category: 'bed', w: 0.66, d: 1.24, h: 0.85 },
+      { key: 'litSuperpose', label: 'Lits superposés', category: 'bed', w: 0.98, d: 2.0, h: 1.6 },
+      { key: 'litGigogne', label: 'Lit gigogne', category: 'bed', w: 2.0, d: 0.98, h: 0.8 },
+      { key: 'litMezzanine', label: 'Lit mezzanine', category: 'bed', w: 2.06, d: 0.98, h: 1.85 },
+      { key: 'bureauEnfant', label: 'Bureau d’enfant', category: 'table', w: 0.9, d: 0.52, h: 0.86 },
+      { key: 'tableLanger', label: 'Table à langer', category: 'storage', w: 0.9, d: 0.72, h: 0.98 },
+      { key: 'coffreJouets', label: 'Coffre à jouets', category: 'storage', w: 0.8, d: 0.45, h: 0.85 },
+      { key: 'chaiseHaute', label: 'Chaise haute', category: 'chair', w: 0.52, d: 0.56, h: 0.98 },
     ],
   },
   {
@@ -331,20 +318,6 @@ export const CATALOGUE: CatalogFamily[] = [
     « tout ce qu'on peut trouver aujourd'hui dans un appartement ».
   */
   {
-    name: 'Confort',
-    items: [
-      { key: 'radiateur', label: 'Radiateur', category: 'radiateur', w: 0.8, d: 0.1, h: 0.6, base: 0.15 },
-      { key: 'radiateurVertical', label: 'Radiateur vertical', category: 'radiateur', w: 0.45, d: 0.1, h: 1.8, base: 0.15 },
-      { key: 'radiateurHuile', label: 'Radiateur mobile', category: 'radiateur', w: 0.5, d: 0.28, h: 0.62 },
-      { key: 'clim', label: 'Climatiseur', category: 'climatiseur', w: 0.8, d: 0.22, h: 0.3, base: 2.0 },
-      { key: 'climMobile', label: 'Climatiseur mobile', category: 'climatiseur', w: 0.42, d: 0.45, h: 0.75 },
-      { key: 'ventilateur', label: 'Ventilateur', category: 'ventilateur', w: 0.44, d: 0.4, h: 1.25 },
-      { key: 'cumulus', label: 'Chauffe-eau', category: 'chauffeEau', w: 0.56, d: 0.56, h: 1.4, base: 0.6 },
-      { key: 'chaudiere', label: 'Chaudière murale', category: 'chaudiere', w: 0.45, d: 0.35, h: 0.8, base: 1.2 },
-    ],
-  },
-  /* LA BUANDERIE, LE CELLIER, LE GARAGE — le linge, l'atelier, le chauffage, ce qui roule. */
-  {
     name: 'Buanderie et garage',
     dAbord: ['ll', 'sl', 'colonneLinge', 'panierLinge', 'congelateur'],
     items: [
@@ -379,6 +352,37 @@ export const CATALOGUE: CatalogFamily[] = [
     ],
   },
   /* LE SPORT, LES JEUX, LES ANIMAUX. */
+  {
+    name: 'Décoration',
+    items: [
+      { key: 'tableauMural', label: 'Tableau', category: 'cadre', w: 0.8, d: 0.03, h: 0.6, base: 1.25 },
+      { key: 'cadresPhotos', label: 'Cadres photo', category: 'cadre', w: 1.0, d: 0.03, h: 0.42, base: 1.4 },
+      { key: 'miroirRond', label: 'Miroir rond', category: 'miroir', w: 0.7, d: 0.03, h: 0.7, base: 1.2 },
+      { key: 'horloge', label: 'Horloge murale', category: 'horloge', w: 0.4, d: 0.05, h: 0.4, base: 1.75 },
+      { key: 'grandVase', label: 'Grand vase', category: 'vase', w: 0.3, d: 0.3, h: 0.9 },
+      { key: 'planteHaute', label: 'Grande plante', category: 'plante', w: 0.7, d: 0.7, h: 1.9 },
+      { key: 'planteSuspendue', label: 'Plante suspendue', category: 'plante', w: 0.4, d: 0.4, h: 0.8, base: 1.4 },
+      { key: 'rideaux', label: 'Rideaux', category: 'rideau', w: 1.4, d: 0.12, h: 2.4 },
+      { key: 'tableauPortrait', label: 'Tableau vertical', category: 'cadre', w: 0.5, d: 0.03, h: 0.7, base: 1.3 },
+      { key: 'grandeToile', label: 'Grande toile', category: 'cadre', w: 1.2, d: 0.03, h: 0.8, base: 1.1 },
+      { key: 'affiche', label: 'Affiche encadrée', category: 'cadre', w: 0.5, d: 0.02, h: 0.7, base: 1.35 },
+      { key: 'triptyque', label: 'Triptyque', category: 'cadre', w: 1.2, d: 0.03, h: 0.5, base: 1.3 },
+    ],
+  },
+  {
+    name: 'Confort',
+    items: [
+      { key: 'radiateur', label: 'Radiateur', category: 'radiateur', w: 0.8, d: 0.1, h: 0.6, base: 0.15 },
+      { key: 'radiateurVertical', label: 'Radiateur vertical', category: 'radiateur', w: 0.45, d: 0.1, h: 1.8, base: 0.15 },
+      { key: 'radiateurHuile', label: 'Radiateur mobile', category: 'radiateur', w: 0.5, d: 0.28, h: 0.62 },
+      { key: 'clim', label: 'Climatiseur', category: 'climatiseur', w: 0.8, d: 0.22, h: 0.3, base: 2.0 },
+      { key: 'climMobile', label: 'Climatiseur mobile', category: 'climatiseur', w: 0.42, d: 0.45, h: 0.75 },
+      { key: 'ventilateur', label: 'Ventilateur', category: 'ventilateur', w: 0.44, d: 0.4, h: 1.25 },
+      { key: 'cumulus', label: 'Chauffe-eau', category: 'chauffeEau', w: 0.56, d: 0.56, h: 1.4, base: 0.6 },
+      { key: 'chaudiere', label: 'Chaudière murale', category: 'chaudiere', w: 0.45, d: 0.35, h: 0.8, base: 1.2 },
+    ],
+  },
+  /* LA BUANDERIE, LE CELLIER, LE GARAGE — le linge, l'atelier, le chauffage, ce qui roule. */
   {
     name: 'Sport et animaux',
     items: [

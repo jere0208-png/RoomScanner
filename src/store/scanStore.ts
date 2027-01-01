@@ -48,6 +48,7 @@ import {
   reposerDuCoffre,
   type IssueRepose,
 } from '../ui/photos';
+import { jourEnLettres, nomDonneParLApp, nomEnClair } from '../ui/nomDuPlan';
 import { bornerCalage, CALAGE_NEUTRE, type Calage } from '../ui/calage';
 import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
@@ -1338,7 +1339,7 @@ export function nomDeVersion(nom: string, pris: string[], max = NOM_PLAN_MAX): s
 }
 
 /**
- * LE NOM D'UN PLAN NEUF : « Plan du 29/12/2026 », puis « Plan 2 du … ».
+ * LE NOM D'UN PLAN NEUF : « Plan du 29 déc. », puis « Plan 2 du … ».
  *
  * Il devenait « Plan du 29/12/2026 — version 2 » : ce n'est pas une version du
  * premier, c'est un autre logement — et, coupés au même endroit dans la liste
@@ -3594,7 +3595,6 @@ export function cleDuDernierRetour(): string | null {
 let lastKey = '';
 let lastAt = 0;
 
-const two = (n: number) => String(n).padStart(2, '0');
 /**
  * LE NOM D'UN RELEVÉ NEUF — assez court pour tenir.
  *
@@ -3653,11 +3653,11 @@ export function defaultName(d: Date, pieces?: { name?: string; kind?: RoomKind |
     était reconnue « Chambre », le plan s'appelait « Scan 13/10 · 21h31 ».
     Une pièce nommée donne son nom, plusieurs leur nombre ; la date reste.
   */
-  const jour = `${two(d.getDate())}/${two(d.getMonth() + 1)}`;
+  const jour = jourEnLettres(d.getDate(), d.getMonth());
   const nommees = (pieces ?? []).filter((p) => (p.name ?? '').trim() !== '');
   if (pieces && pieces.length === 1 && nommees.length === 1) {
     const nom = nommees[0].name!.trim();
-    if (nom.length + 8 <= 18) return `${nom} · ${jour}`;
+    if (nom.length <= 10) return `${nom} du ${jour}`;
   }
   /*
     UN T2 EST UN T2 — revue « Yasmine », agente immobilière : « 5 pièces »
@@ -3671,28 +3671,29 @@ export function defaultName(d: Date, pieces?: { name?: string; kind?: RoomKind |
         ? p.kind === 'living' || p.kind === 'bedroom' || p.kind === 'sejourCuisine' || p.kind === 'dining'
         : !/couloir|entr[ée]e|d[ée]gagement|placard|dressing|cellier|buanderie|garage|wc|toilette|bain|eau|cuisine/i.test(p.name ?? ''),
     ).length;
-    return principales > 0 ? `T${principales} · ${jour}` : `${pieces.length} pièces · ${jour}`;
+    return principales > 0 ? `T${principales} du ${jour}` : `${pieces.length} pièces du ${jour}`;
   }
-  return `Scan ${jour} · ${two(d.getHours())}h${two(d.getMinutes())}`;
+  // L'heure se lit dessous, dans « Mes plans » : ici, elle faisait couper le nom.
+  return `Scan du ${jour}`;
 }
 
 /*
   LE PLAN PREND LE NOM DE SON CHANTIER — peaufinage APPLI : la bibliothèque
-  se remplissait de « Scan 19/10 · 21h31 » et de « T3 · 19/10 » qu'il fallait
+  se remplissait de « Scan du 19 oct. » et de « T3 du 19 oct. » qu'il fallait
   renommer un par un, alors que le client et l'adresse étaient déjà tapés
   pour le dossier. Tant que le plan porte encore un nom donné par l'app
   (`defaultName`), le client — ou à défaut le début de l'adresse — le
   remplace, en gardant ce que le nom disait du logement : « Dupont · T3 ».
   Un nom choisi à la main n'est jamais touché.
 */
-const NOM_AUTOMATIQUE = /^(?:Scan (\d{2}\/\d{2}) · \d{2}h\d{2}|(.{1,10}) · (\d{2}\/\d{2}))$/;
 export function nomDuChantier(nomActuel: string, client: string, adresse: string): string | null {
-  const m = NOM_AUTOMATIQUE.exec(nomActuel.trim());
-  if (!m) return null;
+  const m = nomDonneParLApp(nomActuel);
+  // « Plan du 31 déc. » : un plan dessiné gardait son nom, il le garde.
+  if (!m || /^Plan\b/.test(m.quoi)) return null;
   const qui = client.trim() || adresse.split(/[,\n]/)[0].trim();
   if (!qui) return null;
   // « T3 », « 4 pièces », « Chambre » : ce que le nom disait du logement ; sinon la date.
-  const logement = m[2] ?? m[1];
+  const logement = m.quoi === 'Scan' ? m.jour : m.quoi;
   return couperLeNom(`${qui} · ${logement}`, NOM_PLAN_MAX);
 }
 
@@ -5702,7 +5703,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   const nomQuiSuit = (apres: RoomEntry[]): { scanName?: string } => {
     const st = get();
     const creeLe = st.saves.find((x) => x.id === st.currentSaveId)?.createdAt;
-    if (creeLe === undefined || st.scanName !== defaultName(new Date(creeLe), st.rooms)) return {};
+    if (creeLe === undefined || nomEnClair(st.scanName) !== defaultName(new Date(creeLe), st.rooms)) return {};
     const scanName = defaultName(new Date(creeLe), apres);
     if (scanName === st.scanName) return {};
     // Deux noms d'affilée sur la même pièce ne font qu'un geste : le plan
@@ -14067,8 +14068,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...((cle === 'coulissante' || cle === 'galandage') && aDeuxVantaux(o) ? { vantaux: 2 as const, pivot: undefined } : {}),
         // Elle se range du côté où le mur a de la place, pas dans le refend.
         ...((cle === 'coulissante' || cle === 'galandage') && !coulisse(o) && !aDeuxVantaux(o) ? { pivot: coteLibre(o, murs, st.openings) } : {}),
-        // Une porte garde la teinte qu'on lui avait donnée.
-        teintePorte: f.type === 'door' ? o.teintePorte ?? f.teinte : undefined,
+        // Une porte garde sa teinte, le blanc d'office compris : on a changé son
+        // modèle, pas sa couleur. Le modèle ne donne la sienne qu'à ce qui n'en avait pas.
+        teintePorte: f.type !== 'door' ? undefined : o.type === 'door' ? o.teintePorte : f.teinte,
         open: undefined,
         height,
         yCenter: base + height / 2,
@@ -16364,7 +16366,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         screen: 'result',
         // Deux plans du même jour ne portent pas le même nom (revue « Inès »).
         scanName: nomDuJour(
-          new Date().toLocaleDateString('fr-FR'),
+          jourEnLettres(new Date().getDate(), new Date().getMonth()),
           get().saves.map((x) => x.name),
         ),
         resultOrigin: 'scan',

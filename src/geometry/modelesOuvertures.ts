@@ -48,20 +48,22 @@ export interface FicheOuverture {
   largeur: number;
   hauteur: number;
   allege: number;
-  /** La teinte de pose (voir `ui/teintesPortes`) ; absente : le blanc d'office. */
+  /**
+   * La teinte de pose (voir `ui/teintesPortes`) ; absente : le blanc d'office,
+   * comme les portes du scan — le chêne se choisit (patron, 31/12/2026).
+   */
   teinte?: string;
 }
 
-const CHENE = '#CDAA81';
 const ANTHRACITE = '#4A4D52';
 const NOIR = '#26272A';
 
 export const CATALOGUE: readonly FicheOuverture[] = [
-  { cle: 'porte', nom: 'Porte', nomLong: 'Porte', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: CHENE },
-  { cle: 'double', nom: 'Porte double', nomLong: 'Porte double', famille: 'portes', type: 'door', largeur: 1.46, hauteur: 2.04, allege: 0, teinte: CHENE },
+  { cle: 'porte', nom: 'Porte', nomLong: 'Porte', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0 },
+  { cle: 'double', nom: 'Porte double', nomLong: 'Porte double', famille: 'portes', type: 'door', largeur: 1.46, hauteur: 2.04, allege: 0 },
   { cle: 'vitree', nom: 'Porte vitrée', nomLong: 'Porte vitrée', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: NOIR },
-  { cle: 'galandage', nom: 'À galandage', nomLong: 'Porte à galandage', enClair: 'Rentre dans\u00a0le\u00a0mur', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: CHENE },
-  { cle: 'coulissante', nom: 'Coulissante', nomLong: 'Porte coulissante', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0, teinte: CHENE },
+  { cle: 'galandage', nom: 'À galandage', nomLong: 'Porte à galandage', enClair: 'Rentre dans\u00a0le\u00a0mur', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0 },
+  { cle: 'coulissante', nom: 'Coulissante', nomLong: 'Porte coulissante', famille: 'portes', type: 'door', largeur: 0.83, hauteur: 2.04, allege: 0 },
   { cle: 'entree', nom: 'Porte d’entrée', nomLong: 'Porte d’entrée', famille: 'portes', type: 'door', largeur: 0.9, hauteur: 2.15, allege: 0, teinte: ANTHRACITE },
   { cle: 'deux', nom: 'Deux battants', nomLong: 'Fenêtre à deux battants', famille: 'fenetres', type: 'window', largeur: 1.2, hauteur: 1.15, allege: 0.95 },
   { cle: 'un', nom: 'Un battant', nomLong: 'Fenêtre à un battant', famille: 'fenetres', type: 'window', largeur: 0.6, hauteur: 0.95, allege: 1.15 },

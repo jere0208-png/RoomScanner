@@ -183,7 +183,7 @@ describe('les murs acceptent une couleur libre', () => {
     });
   });
 
-  it('« Autre couleur… » ouvre le sélecteur sur la couleur actuelle ; « Tout le logement » peint partout', () => {
+  it('« Autre couleur… » ouvre le sélecteur sur la couleur actuelle ; « Toutes » peint partout', () => {
     mettreEnPlace();
     act(() => useScanStore.getState().setRoomPeinture('r1', 'sauge'));
     const t = monter();
@@ -197,7 +197,7 @@ describe('les murs acceptent une couleur libre', () => {
     // La tuile et le titre le disent.
     const mots = t.root.findAllByType(Text).map((n) => [].concat(n.props.children ?? []).join(''));
     expect(mots.some((m) => m.includes(COULEUR_PERSONNALISEE))).toBe(true);
-    appuyer(t, 'Tout le logement');
+    appuyer(t, 'Toutes les pièces');
     appuyer(t, 'Appliquer la couleur #2A6F97');
     expect([piece('r1').peinture, piece('r2').peinture]).toEqual(['#2A6F97', '#2A6F97']);
     expect(parId(t, 'nuancier-libre')).toHaveLength(0);

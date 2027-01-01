@@ -172,31 +172,31 @@ describe('décorer, la refonte : ambiances, surprise, annuler', () => {
 
   it('une ambiance pose les murs et le sol ensemble, sur la pièce seule', () => {
     const t = monter();
-    appuyer(t, 'Ambiance');
-    appuyer(t, 'Ambiance : Nature');
+    appuyer(t, 'Style');
+    appuyer(t, 'Style : Nature');
     expect([piece('r1').peinture, piece('r1').sol]).toEqual(['sauge', 'chene']);
     expect(piece('r2').peinture).toBeUndefined();
     // La tuile et l'aperçu disent l'ambiance prise.
     expect(textes(t)).toContain('Nature');
     // « D'origine » rend la pièce telle que relevée.
-    appuyer(t, 'Ambiance : D’origine');
+    appuyer(t, 'Style : D’origine');
     expect([piece('r1').peinture ?? null, piece('r1').sol ?? null]).toEqual([null, null]);
     act(() => t.unmount());
   });
 
-  it('« Tout le logement » applique l’ambiance à chaque pièce', () => {
+  it('« Toutes » applique l’ambiance à chaque pièce', () => {
     const t = monter();
-    appuyer(t, 'Ambiance');
-    appuyer(t, 'Tout le logement');
-    appuyer(t, 'Ambiance : Chic');
+    appuyer(t, 'Style');
+    appuyer(t, 'Toutes les pièces');
+    appuyer(t, 'Style : Chic');
     expect([piece('r1').peinture, piece('r2').peinture, piece('r2').sol]).toEqual(['anthracite', 'anthracite', 'noyer']);
     act(() => t.unmount());
   });
 
   it('la surprise change les murs et le sol ; « Annuler » revient en arrière', () => {
     const t = monter();
-    appuyer(t, 'Ambiance');
-    appuyer(t, 'Surprise : une ambiance au hasard');
+    appuyer(t, 'Style');
+    appuyer(t, 'Surprise : un style au hasard');
     const apres = piece('r1');
     expect(apres.peinture).toBeTruthy();
     expect(apres.sol).toBeTruthy();
