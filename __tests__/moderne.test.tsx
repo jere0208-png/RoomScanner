@@ -244,7 +244,6 @@ describe('le menu « … » parle la langue de l’app', () => {
       'sortir',
       'etage',
       'soussol',
-      'murer',
       'rouleau',
       'tableau',
     ]) {

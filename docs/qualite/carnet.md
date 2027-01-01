@@ -35,6 +35,8 @@ Demande du patron : « un réalisme accru et un meilleur rendu, sans perdre trop
 
 Gains communs, sans un triangle ni un dessin de plus : bois à ramage et planches inégales (le veinage reste, choix du 30/12) ; miroirs, verres noirs, laques et métaux qui reflètent la pièce (`pieceVue`) ; un dehors avec arbres, haies et horizon ; étoffes que le jour traverse (matière `voile`) ; l'ombre au sol suit un meuble en L et ne se noircit plus sous des pieds fins (`assiseDe`, `enEquerre`).
 
+Triangles des meubles et appareils, avant puis après : visite de l'exemple 45 268, 40 532 ; du T3 49 679, 44 040 ; du studio 28 497, 25 178. Les modèles repris coûtent un peu plus ; l'appareillage électrique a tout rendu (une prise : 444, 244, sans différence visible). Suite possible : les six plafonniers du T3 coûtent 5 592 à eux seuls.
+
 Articles repris (note avant, après) : rideaux et voilage 1, 4 ; miroirs 1, 3 ; hotte inclinée 1, 4 ; tapis uni et jute 2, 3 ; plantes et olivier 2, 3 à 4 ; four, colonne de four et micro-ondes 2, 3 à 4 ; lits enfant, superposé et escamotable 2, 4 ; tables de marbre 2, 4 ; canapés et fauteuil 3, 4 ; commodes 3, 3.
 
 Reste à faire, les vingt suivants, du plus gênant au moins gênant (place à l'écran et fréquence comptées) :

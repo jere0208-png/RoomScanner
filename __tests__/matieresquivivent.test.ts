@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { fabriquerAppareil } from '../src/geometry/appareils3d';
 import { catalogItem } from '../src/geometry/catalogue';
 import { maillageDesMeubles, modeleDe, RENDU } from '../src/geometry/modeles3d';
 
@@ -51,4 +52,11 @@ it('l’ombre d’un canapé d’angle laisse libre le creux du L', () => {
 it('un four montre sa fenêtre, une hotte ses filtres, pour moins de trente triangles', () => {
   expect(modeleDe(poser('fourBas')).triangles).toBeLessThan(175);
   expect(modeleDe(poser('hotte')).triangles).toBeLessThan(105);
+});
+
+it('une prise de huit centimètres coûte moins qu’un chevet', () => {
+  const m = fabriquerAppareil({ genre: 'plaque', w: 0.08, h: 0.08, postes: [{ kind: 'prise', dx: 0, dy: 0 }] } as never);
+  const t = m.groupes.reduce((n, g) => n + g.i.length / 3, 0);
+  expect(t).toBeGreaterThan(100);
+  expect(t).toBeLessThan(260);
 });
