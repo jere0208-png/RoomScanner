@@ -15,6 +15,7 @@ import { ceQuOnRefait } from '../ui/refaire';
 import { cleDuDernierRetour, lacherLaCopie } from '../store/scanStore';
 import { direLeRetour } from '../store/libelleDuGeste';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
+import { vitresDuScan } from '../geometry/baieOuPorte';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
 import { avecLesRetoursLus, lireLesGrandesBaies } from '../geometry/retours';
 import { RETOURS_LUS } from '../geometry/retoursPoses';
@@ -718,7 +719,8 @@ export function useRoomScan() {
         */
         const lu = rendu && sansCasser(() => avecLesHautsLus(rendu), { ...rendu, abords: undefined });
         const devants = lu && !RETOURS_LUS.tracer ? lu.devants : undefined;
-        const sansAbords = lu && { ...lu, devants: undefined };
+        // Baie ou double porte : cela aussi décide du plan. Un seul mur se lit, et seulement si sa porte est large.
+        const sansAbords = lu && { ...lu, devants: undefined, vitres: sansCasser(() => vitresDuScan(lu), undefined) };
         const brut =
           lu && sansAbords &&
           sansCasser(
