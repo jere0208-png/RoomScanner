@@ -784,3 +784,12 @@ La lumière et la profondeur de la visite, 01/01/2027 (`tour8/lumiere`). Jugé s
 6. Les mêmes sommes sont écrites deux fois, en Swift et dans `rendu-visite.js` : `jourvisite` compare la force du soleil et l'or des lampes, pas le reste.
 7. Essayé et laissé : un relief d'enduit sur les murs, invisible à deux mètres ou sale de près.
 8. Banc : `node tools/rendu3d/banc.js --sortie <dossier> logements cas` montre séjour vitré, murs foncés, murs vifs, salle d'eau sans fenêtre.
+
+Poser, copier, chercher, 01/01/2027 (`tour8/copier-chercher`). Ce qu'il faut savoir avant d'y toucher :
+1. « Posé » et « accroché » ne sont jamais enregistrés : ils se lisent (`porteurDe`, `murDeLObjet`). Un micro-ondes ou une barre de son reste en hauteur seulement le dos à moins de cinq centimètres d'un mur, et le doigt l'en décroche au-delà de 15 cm (`DECROCHE`).
+2. Ce que le scan a vu ne s'efface jamais avec son meuble : il descend. Ce qui vient du catalogue part avec lui.
+3. Un ancien plan où une télé flotte ne bouge pas à l'ouverture ; le premier glissé la descend.
+4. Toute copie passe par `copierUnMeuble` (plan) ou `doublerDevantLeMur` (face au mur) ; l'ordre des meubles qui attendent est partagé (`quiAttendentSaCopie`).
+5. Une copie sans place tout contre va à la place libre la plus proche de la pièce. Pièce vraiment pleine : un gros meuble se pose encore par-dessus, comme avant.
+6. Recherche : tout se compare au singulier (`motsDe`). « table de nuit » ne trouve toujours rien : il manque un synonyme.
+7. Banc web, face au mur : les touchers passent au plan caché dessous. C'est le banc ; ajouter le style `svg, svg * { pointer-events: none !important }` une fois la vue ouverte.
