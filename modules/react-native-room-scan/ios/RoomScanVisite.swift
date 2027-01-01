@@ -1614,8 +1614,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         noeuds.append(SCNNode(geometry: g))
       }
       if let a = noeudDesAretes(c.aretes) {
-        // Les angles se lisent déjà à l'ombre : le trait ne fait plus que les affiner.
-        if cuit != nil { a.geometry?.firstMaterial?.transparency = 0.2 }
+        // Les angles se lisent à leur ombre : un trait de plume y faisait un dessin.
+        if cuit != nil { a.geometry?.firstMaterial?.transparency = 0.08 }
         noeuds.append(a)
       }
       if let g = geometrie(c.orientes, deuxFaces: false) {
@@ -2304,8 +2304,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       // Sous une lampe, le plateau se dore comme le sol (mêmes parts que l'image du jour).
       let ambre: Float = premier + i < ambres.count ? ambres[premier + i] : 0
       couleurs.append(jour)
-      couleurs.append(jour * (1 - 0.09 * ambre))
-      couleurs.append(jour * (1 - 0.28 * ambre))
+      couleurs.append(jour * (1 - 0.14 * ambre))
+      couleurs.append(jour * (1 - 0.34 * ambre))
     }
     guard utile else { return nil }
     let donnees: Data = couleurs.withUnsafeBufferPointer { Data(buffer: $0) }

@@ -15,6 +15,7 @@ const plein = (2 * Math.atan(Math.tan((34 * Math.PI) / 180) * (844 / 390)) * 180
 /** D'où l'on regarde : l'œil, ce qu'il regarde. */
 const VUES = {
   exemple: [['cuisine', [2.4, 1.6, 2.9], [0.9, 0.95, 0.3]], ['sejour', [1.2, 1.6, 3.2], [4.4, 0.8, 1.2]], ['chambre', [5.5, 1.6, 2.9], [7, 0.7, 1]], ['bains', [6.3, 1.6, 5.5], [6.15, 0.9, 3.7]]],
+  cas: [['vitre', [4.6, 1.6, 2.4], [1.2, 1, 0.9]], ['fonce', [5.4, 1.6, 3.5], [7.6, 0.9, 0.8]], ['vif', [9, 1.6, 3.6], [10.9, 1, 0.8]], ['sansfenetre', [13.2, 1.6, 3.6], [12.4, 0.9, 0.4]]],
   ...(fs.existsSync(path.join(__dirname, 'vues.json')) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'vues.json'), 'utf8')) : {}),
 };
 (async () => {
@@ -30,7 +31,7 @@ const VUES = {
   const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await nav.newPage(); p.on('pageerror', (e) => console.log('ERREUR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log(m.text().slice(0, 400)));
   await p.setContent('<body style="margin:0"></body>'); await p.addScriptTag({ path: path.join(tmp, 'p.js') });
   const b64 = (x) => Buffer.from(x.buffer, x.byteOffset, x.byteLength).toString('base64');
-  const poser = async (sc, soir) => { const baies = Array.from(sc.baies).slice(1); const j = cuire({ ...sc, baies, foyers: soir ? sc.foyers : [] }); await p.evaluate(([q, c]) => window.poser(q, c), [sc, j && { largeur: j.largeur, hauteur: j.hauteur, pixels: b64(j.pixels), uvMaillage: b64(j.uvMaillage), uvSols: b64(j.uvSols), meubles: b64(j.meubles), ambres: b64(j.ambres) }]); };
+  const poser = async (sc, soir) => { const baies = Array.from(sc.baies).slice(1); const q = soir ? sc : { ...sc, foyers: [] }; const j = cuire({ ...q, baies }); await p.evaluate(([q, c]) => window.poser(q, c), [q, j && { largeur: j.largeur, hauteur: j.hauteur, pixels: b64(j.pixels), uvMaillage: b64(j.uvMaillage), uvSols: b64(j.uvSols), meubles: b64(j.meubles), ambres: b64(j.ambres) }]); };
   const photo = async (nom, oeil, vers, fov, w, h) => { const u = await p.evaluate((a) => window.voir(...a), [oeil, vers, fov, w, h]); const f = path.join(SORTIE, `${nom}.jpg`); fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); return f; };
   if (quoi === 'articles') {
     const tous = S.articles(); const choisis = liste ? liste.split(',').map((c) => tous.find((a) => a.cle === c) || console.log('inconnu', c)).filter(Boolean) : tous; const mesures = {}; const faits = [];

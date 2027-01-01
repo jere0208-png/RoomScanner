@@ -1,4 +1,5 @@
 import Foundation
+import Metal
 import SceneKit
 import UIKit
 
@@ -47,7 +48,7 @@ private func jourLiberer(_ jour: UnsafeMutableRawPointer)
 
 /// Le jour d'un logement : son image, et où chaque surface la lit.
 struct JourCuit {
-  let image: CGImage
+  let image: MTLTexture
   /// Deux nombres par sommet, trois sommets par triangle.
   let uvMaillage: [Float]
   let uvSols: [Float]
@@ -57,6 +58,8 @@ struct JourCuit {
   let ambres: [Float]
   /// Huit nombres par baie (voir `baiesDuJour`, en JavaScript).
   let baies: [Float]
+  /// Douze nombres par foyer de luminaire (voir `foyersEnNombres`, en JavaScript).
+  let foyers: [Float]
 }
 
 extension RoomScanVisite {
@@ -93,15 +96,28 @@ extension RoomScanVisite {
     var ambres = [Float](repeating: 0, count: meubles.count / 8 + 1)
     jourFinir(
       jour, &pixels, &uvMaillage, maillage, &uvSols, sols, &eclaires, Int32(meubles.count), &ambres)
-    guard let fournisseur = CGDataProvider(data: Data(pixels) as CFData),
-      let espace = CGColorSpace(name: CGColorSpace.sRGB),
-      let image = CGImage(
-        width: largeur, height: hauteur, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: largeur * 4,
-        space: espace, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
-        provider: fournisseur, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-    else { return nil }
+    guard let image = imageDuJour(pixels, largeur: largeur, hauteur: hauteur) else { return nil }
     return JourCuit(
-      image: image, uvMaillage: uvMaillage, uvSols: uvSols, meubles: eclaires, ambres: ambres, baies: trous)
+      image: image, uvMaillage: uvMaillage, uvSols: uvSols, meubles: eclaires, ambres: ambres, baies: trous,
+      foyers: foyers)
+  }
+
+  private static let carteGraphique = MTLCreateSystemDefaultDevice()
+
+  /**
+   * L'IMAGE VA DROIT À LA CARTE GRAPHIQUE. Sa quatrième part n'est pas une transparence :
+   * c'est le soleil (voir `nuanceurDuJour`). Une image du système l'aurait multipliée au
+   * reste, et perdu l'ombre ; posée telle quelle, elle épargne aussi une copie.
+   */
+  private static func imageDuJour(_ pixels: [UInt8], largeur: Int, hauteur: Int) -> MTLTexture? {
+    let d = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .rgba8Unorm_srgb, width: largeur, height: hauteur, mipmapped: false)
+    d.usage = .shaderRead
+    d.storageMode = .shared
+    guard let t = carteGraphique?.makeTexture(descriptor: d) else { return nil }
+    t.replace(
+      region: MTLRegionMake2D(0, 0, largeur, hauteur), mipmapLevel: 0, withBytes: pixels, bytesPerRow: largeur * 4)
+    return t
   }
 
   // ------------------------------------------------------------- matières
@@ -109,19 +125,30 @@ extension RoomScanVisite {
   /*
     LA TEINTE × SON JOUR, ET RIEN D'AUTRE. Le jour voyage dans l'émission de la
     matière ; le résultat est écrit en entier ici, aucune lampe de la scène n'y
-    touche. 1,25 : la marge de l'image (`MARGE`, RoomScanJour.m), pour qu'une
-    flaque de soleil soit plus claire que la teinte du sol.
+    touche. 1,25 : la marge de l'image (`MARGE`, RoomScanJour.m).
+
+    LE SOLEIL A UN BORD. L'image a un point tous les quatre centimètres : peinte dedans, la
+    tache de soleil n'était qu'une lueur. Elle voyage à part, dans la quatrième part de
+    l'image (la portion du point que le soleil touche), et se tranche ici, à l'écran.
   */
+  private static let jourRecu = """
+    float3 jourRecu = _surface.emission.rgb * 1.25
+      + float3(1.0, 0.93, 0.80) * (0.60 * smoothstep(0.25, 0.75, _surface.emission.a));
+    """
   private static let nuanceurDuJour = """
     #pragma body
-    _output.color.rgb = _surface.diffuse.rgb * _surface.emission.rgb * 1.25;
+    \(jourRecu)
+    _output.color.rgb = _surface.diffuse.rgb * jourRecu;
     """
 
   /*
-    UN SOL POLI RENVOIE LA FENÊTRE. Un carrelage mat de face devient miroir au ras
-    du regard : la baie s'y étire, d'autant plus floue qu'elle est loin. Trois
+    UN SOL POLI RENVOIE LA FENÊTRE, ET LES LAMPES. Un carrelage mat de face devient miroir
+    au ras du regard : la baie s'y étire, d'autant plus floue qu'elle est loin. Trois
     baies au plus par sol, un rectangle chacune, sans rien rendre une seconde fois :
     `centre` porte la demi-hauteur en w, `cote` la demi-largeur (x, z) et sa longueur.
+    Une salle d'eau n'a souvent pas de fenêtre : quatre lampes au plus s'y mirent, en lueur
+    (`lampe` : son centre, son rayon en w). Dehors est bien plus clair que dedans : 2,4.
+    Le banc web porte les mêmes lignes (`PEAU`, rendu-visite.js) : on les change ensemble.
   */
   private static let nuanceurReflet = """
     #pragma arguments
@@ -132,9 +159,13 @@ extension RoomScanVisite {
     float4 coteA;
     float4 coteB;
     float4 coteC;
+    float4 lampeA;
+    float4 lampeB;
+    float4 lampeC;
+    float4 lampeD;
     #pragma body
-    float3 jourDuSol = _surface.emission.rgb * 1.25;
-    float3 teinteDuSol = _surface.diffuse.rgb * jourDuSol;
+    \(jourRecu)
+    float3 teinteDuSol = _surface.diffuse.rgb * jourRecu;
     float3 lieu = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
     float3 regard = normalize(lieu - scn_frame.inverseViewTransform[3].xyz);
     float rasant = 0.05 + 0.96 * pow(1.0 - clamp(-regard.y, 0.0, 1.0), 5.0);
@@ -157,7 +188,17 @@ extension RoomScanVisite {
       float flou = 0.03 + 0.05 * t;
       vu += (1.0 - smoothstep(-flou, flou, enLargeur)) * (1.0 - smoothstep(-flou, flou, enHauteur));
     }
-    float3 miroir = mix(jourDuSol * 0.62, float3(1.0), min(1.0, vu));
+    float4 lampes[4] = { lampeA, lampeB, lampeC, lampeD };
+    float lueur = 0.0;
+    for (int k = 0; k < 4; k++) {
+      float4 c = lampes[k];
+      if (c.w <= 0.0 || renvoi.y < 0.02) continue;
+      float t = (c.y - lieu.y) / renvoi.y;
+      float e = length(lieu.xz + renvoi.xz * t - c.xz) / (c.w + mix(0.55, 0.16, poli) + 0.06 * t);
+      lueur += exp(-2.5 * e * e);
+    }
+    float3 miroir = mix(jourRecu * 0.80, float3(2.4), min(1.0, vu))
+      + float3(1.0, 0.90, 0.72) * (2.4 * poli * min(1.0, lueur));
     _output.color.rgb = mix(teinteDuSol, miroir, rasant * poli);
     """
 
@@ -267,7 +308,9 @@ extension RoomScanVisite {
         m.diffuse.minificationFilter = .linear
         m.diffuse.magnificationFilter = .linear
         m.diffuse.maxAnisotropy = 8
-        refleter(m, baies: baiesDuSol(jour.baies, points), poli: matiere == 2 ? 1 : 0.5)
+        refleter(
+          m, baies: baiesDuSol(jour.baies, points), lampes: lampesDuSol(jour.foyers, points),
+          poli: matiere == 2 ? 1 : 0.5)
       } else {
         m.diffuse.contents = teinte
       }
@@ -280,8 +323,8 @@ extension RoomScanVisite {
     return out
   }
 
-  private static func refleter(_ m: SCNMaterial, baies: [[Float]], poli: Float) {
-    guard !baies.isEmpty else { return }
+  private static func refleter(_ m: SCNMaterial, baies: [[Float]], lampes: [[Float]], poli: Float) {
+    guard !baies.isEmpty || !lampes.isEmpty else { return }
     m.shaderModifiers = [.fragment: nuanceurReflet]
     m.setValue(NSNumber(value: poli), forKey: "poli")
     let noms: [String] = ["A", "B", "C"]
@@ -297,6 +340,28 @@ extension RoomScanVisite {
       m.setValue(NSValue(scnVector4: centre), forKey: "centre" + noms[k])
       m.setValue(NSValue(scnVector4: cote), forKey: "cote" + noms[k])
     }
+    for (k, nom) in ["lampeA", "lampeB", "lampeC", "lampeD"].enumerated() {
+      let w: [Float] = k < lampes.count ? lampes[k] : []
+      let lampe = w.isEmpty ? SCNVector4(x: 0, y: 0, z: 0, w: 0) : SCNVector4(x: w[0], y: w[1], z: w[2], w: max(0.06, w[10]))
+      m.setValue(NSValue(scnVector4: lampe), forKey: nom)
+    }
+  }
+
+  /// Ce point, vu de dessus, est-il sur ce sol ? Neuf nombres par triangle.
+  private static func surCeSol(_ tris: [Float], x: Float, z: Float) -> Bool {
+    for t in 0..<(tris.count / 9) {
+      var plus = 0
+      var moins = 0
+      for a in 0..<3 {
+        let i = t * 9 + a * 3
+        let j = t * 9 + ((a + 1) % 3) * 3
+        let s: Float = (tris[j] - tris[i]) * (z - tris[i + 2]) - (tris[j + 2] - tris[i + 2]) * (x - tris[i])
+        if s >= 0 { plus += 1 }
+        if s <= 0 { moins += 1 }
+      }
+      if plus == 3 || moins == 3 { return true }
+    }
+    return false
   }
 
   /** Les trois plus grandes baies qui donnent sur ce sol : celle de la pièce d'à côté ne s'y mire pas. */
@@ -304,27 +369,23 @@ extension RoomScanVisite {
     var dedans: [[Float]] = []
     for b in 0..<(baies.count / 8) {
       let w: [Float] = Array(baies[(b * 8)..<(b * 8 + 8)])
-      let x: Float = w[0] + w[6] * 0.25
-      let z: Float = w[2] + w[7] * 0.25
-      for t in 0..<(tris.count / 9) {
-        var plus = 0
-        var moins = 0
-        for a in 0..<3 {
-          let i = t * 9 + a * 3
-          let j = t * 9 + ((a + 1) % 3) * 3
-          let s: Float = (tris[j] - tris[i]) * (z - tris[i + 2]) - (tris[j + 2] - tris[i + 2]) * (x - tris[i])
-          if s >= 0 { plus += 1 }
-          if s <= 0 { moins += 1 }
-        }
-        if plus == 3 || moins == 3 {
-          dedans.append(w)
-          break
-        }
-      }
+      if surCeSol(tris, x: w[0] + w[6] * 0.25, z: w[2] + w[7] * 0.25) { dedans.append(w) }
     }
     func aire(_ w: [Float]) -> Float { sqrtf(w[3] * w[3] + w[4] * w[4]) * w[5] }
     dedans.sort { aire($0) > aire($1) }
     return Array(dedans.prefix(3))
+  }
+
+  /** Les quatre lampes les plus fortes au-dessus de ce sol, à plus d'un mètre vingt : une veilleuse ne s'y mire pas. */
+  private static func lampesDuSol(_ foyers: [Float], _ tris: [Float]) -> [[Float]] {
+    guard tris.count >= 9 else { return [] }
+    var dedans: [[Float]] = []
+    for f in 0..<(foyers.count / 12) {
+      let w: [Float] = Array(foyers[(f * 12)..<(f * 12 + 12)])
+      if w[1] - tris[1] > 1.2, surCeSol(tris, x: w[0], z: w[2]) { dedans.append(w) }
+    }
+    dedans.sort { $0[6] > $1[6] }
+    return Array(dedans.prefix(4))
   }
 
   // --------------------------------------------------------------- images

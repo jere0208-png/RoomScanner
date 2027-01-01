@@ -14,11 +14,12 @@ const lin = (t) => (t <= 0.04045 ? t / 12.92 : Math.pow((t + 0.055) / 1.055, 2.4
 
 const SOMMET = `attribute vec2 uvJour; varying vec3 vC; varying vec2 vU; varying vec2 vJ; varying vec3 vM; void main(){ vC = color; vU = uv; vJ = uvJour; vM = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vM, 1.); }`;
 /** Le bâti : sa teinte × son jour. Le sol y ajoute le reflet des baies (voir `nuanceurReflet`, Swift). */
-const PEAU = (sol) => `uniform sampler2D carte; uniform sampler2D jour; varying vec3 vC; varying vec2 vU; varying vec2 vJ; varying vec3 vM; uniform float poli; uniform float marge; uniform vec4 bC[3]; uniform vec4 bU[3];
-void main(){ vec3 c = vC; ${sol ? 'c *= texture2D(carte, vU).rgb;' : ''} vec3 l = texture2D(jour, vJ).rgb * marge; c *= l;
-${sol ? `vec3 v = normalize(vM - cameraPosition); float f = 0.05 + 0.96 * pow(1. - clamp(-v.y, 0., 1.), 5.); vec3 r = vec3(v.x, -v.y, v.z); float vu = 0.;
+const PEAU = (sol) => `uniform sampler2D carte; uniform sampler2D jour; varying vec3 vC; varying vec2 vU; varying vec2 vJ; varying vec3 vM; uniform float poli; uniform float marge; uniform vec4 bC[3]; uniform vec4 bU[3]; uniform vec4 bL[4];
+void main(){ vec3 c = vC; ${sol ? 'c *= texture2D(carte, vU).rgb;' : ''} vec4 j4 = texture2D(jour, vJ); vec3 l = j4.rgb * marge; if (marge > 1.) l += vec3(1., 0.93, 0.80) * (FORCE_SOLEIL * smoothstep(0.25, 0.75, j4.a)); c *= l;
+${sol ? `vec3 v = normalize(vM - cameraPosition); float f = 0.05 + 0.96 * pow(1. - clamp(-v.y, 0., 1.), 5.); vec3 r = vec3(v.x, -v.y, v.z); float vu = 0.; float lu = 0.;
 for (int k = 0; k < 3; k++) { vec4 b = bC[k]; vec4 u = bU[k]; if (b.w <= 0.) continue; vec2 n = vec2(-u.y, u.x) / u.z; float d = dot(r.xz, n); if (abs(d) < 0.001) continue; float t = dot(b.xz - vM.xz, n) / d; if (t <= 0.) continue; vec3 q = vM + r * t; float a = abs(dot(q.xz - b.xz, u.xy) / u.z); float h = abs(q.y - b.y); float fl = 0.03 + 0.05 * t; vu += (1. - smoothstep(-fl, fl, a - u.z)) * (1. - smoothstep(-fl, fl, h - b.w)); }
-vec3 miroir = mix(vec3(0.62) * l, vec3(1.0), min(1., vu)); c = mix(c, miroir, f * poli);` : ''}
+for (int k = 0; k < 4; k++) { vec4 b = bL[k]; if (b.w <= 0. || r.y < 0.02) continue; float t = (b.y - vM.y) / r.y; if (t <= 0.) continue; float fl = mix(0.55, 0.16, poli) + 0.06 * t; float e = length(vM.xz + r.xz * t - b.xz) / (b.w + fl); lu += exp(-2.5 * e * e); }
+vec3 miroir = mix(vec3(MURS_DU_REFLET) * l, vec3(ECLAT_BAIE), min(1., vu)) + vec3(1., 0.90, 0.72) * (ECLAT_LAMPE * poli * min(1., lu)); c = mix(c, miroir, f * poli);` : ''}
 gl_FragColor = vec4(c, 1.);
 #include <colorspace_fragment>
 }`;
@@ -47,10 +48,11 @@ let blanc = null;
 function imageDuJour(j) { if (!j) { blanc = blanc || new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blanc.needsUpdate = true; return blanc; }
   const t = new THREE.DataTexture(j.pixels, j.largeur, j.hauteur, THREE.RGBAFormat); t.colorSpace = S; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
 
+const FORCE_SOLEIL = '0.60', MURS_DU_REFLET = '0.80', ECLAT_BAIE = '2.4', ECLAT_LAMPE = '2.4';
 export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
   const pose = (geom, mat, ordre = 0) => { const m = new THREE.Mesh(geom, mat); m.renderOrder = ordre; g.add(m); return m; };
   const carteDuJour = imageDuJour(jour); const n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
-  const peau = (deSol, u = {}) => new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSide, vertexShader: SOMMET, fragmentShader: PEAU(deSol), uniforms: { jour: { value: carteDuJour }, carte: { value: null }, poli: { value: 0 }, marge: { value: jour ? 1.25 : 1 }, bC: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, bU: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 0)) }, ...u } });
+  const peau = (deSol, u = {}) => new THREE.ShaderMaterial({ vertexColors: true, side: THREE.DoubleSide, vertexShader: SOMMET, fragmentShader: PEAU(deSol).replaceAll('FORCE_SOLEIL', FORCE_SOLEIL).replaceAll('MURS_DU_REFLET', MURS_DU_REFLET).replaceAll('ECLAT_BAIE', ECLAT_BAIE).replaceAll('ECLAT_LAMPE', ECLAT_LAMPE), uniforms: { jour: { value: carteDuJour }, carte: { value: null }, poli: { value: 0 }, marge: { value: jour ? 1.25 : 1 }, bC: { value: [0, 1, 2].map(() => new THREE.Vector4()) }, bU: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 1, 0)) }, bL: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, ...u } });
   const lumiere = (n, clarte) => (jour ? 1 : JOUR.ambiance + JOUR.jour * Math.max(0, n.dot(D1)) + JOUR.contre * Math.max(0, n.dot(D2)) + clarte);
   { const v = p.maillage || [], pos = [], nor = [], col = []; for (let i = 0; i + 12 <= v.length; i += 12) { a.set(v[i + 3] - v[i], v[i + 4] - v[i + 1], v[i + 5] - v[i + 2]); b.set(v[i + 6] - v[i], v[i + 7] - v[i + 1], v[i + 8] - v[i + 2]); n.crossVectors(a, b).normalize(); const l = lumiere(n, JOUR.clarte);
       for (let k = 0; k < 3; k++) { pos.push(v[i + k * 3], v[i + k * 3 + 1], v[i + k * 3 + 2]); nor.push(n.x, n.y, n.z); col.push(...[9, 10, 11].map((q) => lin(v[i + q]) * l)); } }
@@ -60,11 +62,11 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
     for (let k = 0; k < N * 3; k++) { const x = d[i + k * 3], y = d[i + k * 3 + 1], z = d[i + k * 3 + 2]; pos.push(x, y, z); nor.push(0, 1, 0); uv.push((sens === 0 ? x : z) / tu, (sens === 0 ? z : x) / tv); col.push(...(m ? [l, l, l] : t.map((c) => lin(c) * l))); }
     const geom = G(pos, nor, col, uv); geom.setAttribute('uvJour', new THREE.Float32BufferAttribute(jour ? jour.uvSols.slice(rang, rang + N * 6) : new Float32Array(N * 6), 2)); rang += N * 6;
     const u = { carte: { value: m ? (m === 2 && jour ? carreaux(t) : sol(m, t)) : blancPlein() }, poli: { value: jour ? (m === 2 ? 1 : m === 1 ? 0.5 : 0) : 0 } };
-    if (jour) { const c = baiesDuSol(jour.baies, d.slice(i, i + N * 9)); u.bC = { value: c.map((w) => new THREE.Vector4(w[0], w[1], w[2], w[5])) }; u.bU = { value: c.map((w) => new THREE.Vector4(w[3], w[4], Math.hypot(w[3], w[4]) || 1, 0)) }; }
+    if (jour) { const c = baiesDuSol(jour.baies, d.slice(i, i + N * 9)); u.bC = { value: c.map((w) => new THREE.Vector4(w[0], w[1], w[2], w[5])) }; u.bL = { value: foyersDuSol(p.foyers || [], d.slice(i, i + N * 9)).map((w) => new THREE.Vector4(...w)) }; u.bU = { value: c.map((w) => new THREE.Vector4(w[3], w[4], Math.hypot(w[3], w[4]) || 1, 0)) }; }
     i += N * 9; pose(geom, peau(true, u)); }
   const q = (jour && jour.meubles) || p.meubles || []; const or = (jour && jour.ambres) || []; let premier = 0;
   for (let k = 0; k + 8 <= q.length;) { const [brut, R, V, B, ru, me, nS, nI] = q.slice(k, k + 8); k += 8; const c = brut % 100; const pos = [], nor = [], uv = [], col = [];
-    for (let i = 0; i < nS; i++) { const o = k + i * 8; pos.push(q[o], q[o + 1], q[o + 2]); nor.push(q[o + 3], q[o + 4], q[o + 5]); uv.push(...(c === 1 ? uvBois(q[o], q[o + 1], q[o + 2], q[o + 7]) : [q[o + 6], q[o + 7]])); const j = c === 9 ? 1 : Math.max(0, Math.min(3, q[o + 6])); const a = or[premier + i] || 0; col.push(j, j * (1 - 0.09 * a), j * (1 - 0.28 * a)); }
+    for (let i = 0; i < nS; i++) { const o = k + i * 8; pos.push(q[o], q[o + 1], q[o + 2]); nor.push(q[o + 3], q[o + 4], q[o + 5]); uv.push(...(c === 1 ? uvBois(q[o], q[o + 1], q[o + 2], q[o + 7]) : [q[o + 6], q[o + 7]])); const j = c === 9 ? 1 : Math.max(0, Math.min(3, q[o + 6])); const a = or[premier + i] || 0; col.push(j, j * (1 - 0.14 * a), j * (1 - 0.34 * a)); }
     premier += nS; k += nS * 8; const idx = q.slice(k, k + nI); k += nI; const geom = G(pos, nor, col, uv, idx);
     if (c === 9) { pose(geom, new THREE.MeshBasicMaterial({ map: ombre(), transparent: true, depthWrite: false }), 5); continue; }
     if (c === 6) { pose(geom, new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(0.8, 0.88, 0.87, S), transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }), 7); continue; }
@@ -80,8 +82,11 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
     const regle = c === 8 ? `outgoingLight = min(mix(diffuseColor.rgb, outgoingLight + diffuseColor.rgb * 0.16, 0.35), diffuseColor.rgb); ${LUSTRE}` : c === 3 ? VERRE : c === 4 ? plafond : c === 7 ? `${plafond} outgoingLight += diffuseColor.rgb * 0.22;` : `outgoingLight += diffuseColor.rgb * 0.16; ${c === 2 ? TISSU : `${EPAULE} ${LUSTRE}`}`;
     mat.roughness = ru; mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${regle}\n#include <opaque_fragment>`); };
     mat.customProgramCacheKey = () => `regle${c}`; pose(geom, mat, c === 3 ? 6 : 0); }
-  if (p.aretes && p.aretes.length) { const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(p.aretes, 3)); const l = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: new THREE.Color().setRGB(0.33, 0.31, 0.29, S), transparent: true, opacity: jour ? 0.2 : 0.42, depthWrite: false })); l.renderOrder = 3; g.add(l); }
+  if (p.aretes && p.aretes.length) { const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(p.aretes, 3)); const l = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: new THREE.Color().setRGB(0.33, 0.31, 0.29, S), transparent: true, opacity: jour ? 0.08 : 0.42, depthWrite: false })); l.renderOrder = 3; g.add(l); }
 }
+const surCeSol = (tris, x, z) => { for (let t = 0; t + 9 <= tris.length; t += 9) { const s = [0, 1, 2].map((a) => { const i = t + a * 3, j = t + ((a + 1) % 3) * 3; return (tris[j] - tris[i]) * (z - tris[i + 2]) - (tris[j + 2] - tris[i + 2]) * (x - tris[i]); }); if (s.every((v) => v >= 0) || s.every((v) => v <= 0)) return true; } return false; };
+/** Les quatre lampes les plus fortes au-dessus de ce sol (voir `foyersDuSol`, Swift). */
+function foyersDuSol(foyers, tris) { const l = []; for (let k = 0; k + 12 <= foyers.length; k += 12) { const w = foyers.slice(k, k + 12); if (w[1] - tris[1] > 1.2 && surCeSol(tris, w[0], w[2])) l.push(w); } l.sort((a, b) => b[6] - a[6]); const out = l.slice(0, 4).map((w) => [w[0], w[1], w[2], Math.max(0.06, w[10])]); while (out.length < 4) out.push([0, 0, 0, 0]); return out; }
 /** Les trois plus grandes baies dont le jour tombe sur ce sol (voir `baiesDuSol`, Swift). */
 function baiesDuSol(baies, tris) { const l = []; for (let k = 0; k + 8 <= baies.length; k += 8) { const w = baies.slice(k, k + 8), x = w[0] + w[6] * 0.25, z = w[2] + w[7] * 0.25; let dedans = false;
     for (let t = 0; t + 9 <= tris.length && !dedans; t += 9) { const s = [0, 1, 2].map((a) => { const i = t + a * 3, j = t + ((a + 1) % 3) * 3; return (tris[j] - tris[i]) * (z - tris[i + 2]) - (tris[j + 2] - tris[i + 2]) * (x - tris[i]); }); dedans = s.every((v) => v >= 0) || s.every((v) => v <= 0); }
