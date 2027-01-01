@@ -35,19 +35,22 @@ const orbite = cameraOrbite(V.vue, V.cadre.centre, V.cadre.rayon, layout, 2.5);
 const POSE: Pose = { x: 2, y: 1.4, w: 1, h: 0.25, d: 0.22 };
 const ecran = (x: number, y: number) => projeterParLaCamera(orbite, pointDuMur(FACE, x, y), layout);
 const decaler = jest.fn();
+const rendre = jest.fn();
 const onFinir = jest.fn();
 const onHors = jest.fn();
+const onCadrer = jest.fn();
 let etat: ((e: string) => void)[] = [];
 let r: ReactTestRenderer;
 let objet: string;
 
 const arbre = (plus = {}, meubles: object[] = []) => (
   <PoserAuMur
-    vue={{ cle: 'c', orbite, layout, scene: { meubles, appareils: [], rooms: [] } as never, posee: true, decaler }}
-    ouvert={{ mur: 'n', vers: DEDANS, piece: 'r', cadre: V.cadre, entier: true, enFace: [], objet, ...plus }}
+    vue={{ cle: 'c', orbite, layout, scene: { meubles, appareils: [], rooms: [] } as never, posee: true, decaler, rendre }}
+    ouvert={{ mur: 'n', vers: DEDANS, piece: 'r', cadre: V.cadre, entier: true, pied: V.pied, pres: false, enFace: [], objet, ...plus }}
     relais={{ current: null } as React.MutableRefObject<AppuiSurLeMur | null>}
     onHors={onHors}
     onFinir={onFinir}
+    onCadrer={onCadrer}
   />
 );
 beforeEach(() => {
@@ -55,7 +58,7 @@ beforeEach(() => {
   etat = [];
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, f) => { etat.push(f as never); return { remove: () => { etat = etat.filter((x) => x !== (f as never)); } } as never; });
   mockRecu.length = 0;
-  [decaler, onFinir, onHors].forEach((f) => f.mockClear());
+  [decaler, rendre, onFinir, onHors, onCadrer].forEach((f) => f.mockClear());
   st().reset();
   useScanStore.setState({ screen: 'result', walls: PIECE, openings: [], objects: [], rooms: [{ id: 'r', name: 'Salon', wallIds: ['n', 'e', 's', 'o'], floor: null }] as never });
   const o = objetNeuf(catalogItem('etagereFlottante')!, 'r', FACE, POSE, 0);
@@ -164,7 +167,7 @@ it('un mur vu de loin : l’étagère qu’on tire suit le doigt, aucun repère 
   act(() => {
     useScanStore.setState({ objects: [...st().objects, { ...canape, id: 'canape' }] });
     r.update(arbre({ cadre: v.cadre }));
-    r.update(React.cloneElement(arbre({ cadre: v.cadre }), { vue: { cle: 'c', orbite: o2, layout: loin, scene: { meubles, appareils: [], rooms: [] } as never, posee: true, decaler } }));
+    r.update(React.cloneElement(arbre({ cadre: v.cadre }), { vue: { cle: 'c', orbite: o2, layout: loin, scene: { meubles: [], appareils: [], rooms: [] } as never, posee: true, decaler, rendre } }));
   });
   const p = (x: number) => projeterParLaCamera(o2, pointDuMur(FACE, x, 1.5), loin);
   const e = (x: number) => { const q = evt(x, p(2).sy); q.nativeEvent.locationX = 22; q.nativeEvent.locationY = 22; return q; };
@@ -190,4 +193,37 @@ test('le comptoir d’en face, vu de dos, s’efface ; la table du milieu reste'
   onHors.mockClear();
   act(() => { r = renderer.create(arbre({ enFace: [faceDePose(PIECE, 's', DEDANS)!] }, [m('comptoir', 3.65, 0.9), m('table', 2, 0.75)])); });
   expect(onHors).toHaveBeenLastCalledWith(['mur', objet, 'comptoir']);
+});
+
+/* Vote 51 : « le mur vient à vous ». */
+describe('le mur s’approche et recule', () => {
+  const fois = () => onCadrer.mock.calls.length;
+  test('un appui choisit : un seul mouvement, vers l’objet ; jamais pendant qu’on le glisse', () => {
+    act(() => r.unmount());
+    act(() => { r = renderer.create(arbre({ objet: undefined })); });
+    onCadrer.mockClear();
+    const z = `objet-au-mur-${objet}`;
+    const e = ecran(2, 1.5);
+    act(() => { zone(z).props.onResponderGrant(evt(e.sx, e.sy)); });
+    expect(fois()).toBe(0);
+    act(() => { zone(z).props.onResponderRelease(evt(e.sx, e.sy, 0)); });
+    expect(fois()).toBe(1);
+    expect(onCadrer.mock.calls[0][0]).toEqual({ x: expect.closeTo(2, 6), w: 1 });
+    onCadrer.mockClear();
+    act(() => { zone(z).props.onResponderGrant(evt(e.sx, e.sy)); });
+    for (let i = 1; i <= 6; i++) act(() => { zone(z).props.onResponderMove(evt(e.sx + i * 8, e.sy)); jest.advanceTimersByTime(32); });
+    expect(fois()).toBe(0);
+    act(() => { zone(z).props.onResponderRelease(evt(e.sx + 48, e.sy, 0)); });
+    expect(fois()).toBe(1);
+    expect(rendre).toHaveBeenCalled();
+  });
+  test('devant un mur proche, l’objet lâché reste où on le voyait ; retiré, le mur recule', () => {
+    act(() => r.update(arbre({ pres: true, entier: false })));
+    onCadrer.mockClear();
+    const { e } = tirer(NOM(), ecran(2, 1.5), 0.4);
+    act(() => zone(NOM()).props.onResponderRelease(e(0, 0)));
+    expect(fois()).toBe(0);
+    act(() => { r.root.findAll((n) => n.props.accessibilityLabel === 'Retirer' && typeof n.props.onPress === 'function')[0].props.onPress(); });
+    expect(onCadrer).toHaveBeenLastCalledWith(null, expect.any(Function));
+  });
 });

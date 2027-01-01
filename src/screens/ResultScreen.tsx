@@ -7248,6 +7248,7 @@ export function ResultScreen() {
                               ouvert={murOuvert}
                               relais={auMur.relais}
                               onHors={auMur.mettreHors}
+                              onCadrer={auMur.cadrer}
                               onFinir={() => {
                                 auMur.sortir();
                                 // Venu de « Décorer », on y retourne.

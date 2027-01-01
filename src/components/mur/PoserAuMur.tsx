@@ -11,8 +11,8 @@
  * carte graphique ne reçoit que trois nombres (voir `useObjetsTenus`). Le plan
  * n'apprend la place qu'au lâcher, en une fois, qu'un seul « Annuler » défait.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, AppState, FlatList, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Line, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ObjectData } from 'react-native-room-scan';
@@ -55,6 +55,7 @@ import { useAstuce } from '../../ui/astuce';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE } from '../../ui/habillage';
 import { haptic, releaseHaptic } from '../../ui/haptic';
 import { ICONE_PINCEAU } from '../../ui/iconesOuvertures';
+import { reduireLesAnimations } from '../../ui/useReduceMotion';
 import { numeroNeuf } from '../../geometry/numeroNeuf';
 import { parImage } from '../../ui/parImage';
 import { SOLAIRES } from '../../ui/solaires';
@@ -82,6 +83,10 @@ export interface MurOuvert {
   enFace: FaceDePose[];
   /** Le mur tient entier à l'écran : sinon, la vue suit l'objet. */
   entier: boolean;
+  /** Le pied du mur, à l'écran : dessous, c'est au tiroir. */
+  pied: number;
+  /** Le mur s'est approché de l'objet choisi (vote 51). */
+  pres: boolean;
   /** Où l'on a touché le mur. */
   ici?: Place;
   /** Entré par cet objet ; `neuf` : le catalogue vient de le poser, « Annuler » l'enlève. */
@@ -121,6 +126,8 @@ const H_BARRE = 64;
 const H_TIROIR = 226;
 /** À cette distance du bord, sur un mur plus long que l'écran, la vue avance (points). */
 const LISIERE = 56;
+/** Ce que l'objet tenu garde de mur de chaque côté : la place de sa distance (points). */
+const PLACE_DU_CHIFFRE = 96;
 
 const NOMS: Record<CleDeDistance, string> = {
   sol: 'Hauteur depuis le sol',
@@ -137,12 +144,15 @@ export function PoserAuMur({
   relais,
   onHors,
   onFinir,
+  onCadrer,
 }: {
   vue: VueDeLaMaquette;
   ouvert: MurOuvert;
   relais: React.MutableRefObject<AppuiSurLeMur | null>;
   onHors: (ids: string[]) => void;
   onFinir: () => void;
+  /** Le mur s'approche de l'objet choisi ; `null`, il recule. */
+  onCadrer: (cible: { x: number; w: number } | null, partir?: (aller: () => void) => void) => void;
 }) {
   const c = useTheme();
   const s = getStyles(c);
@@ -181,7 +191,7 @@ export function PoserAuMur({
   const tenus = useObjetsTenus({ cle: vue.cle, scene: vue.scene, orbite: vue.orbite, face, enFace: ouvert.enFace, objets: duMur, solY, posee: vue.posee, onHors });
 
   const [choisi, setChoisi] = useState<string | null>(ouvert.objet ?? null);
-  const [tiroir, setTiroir] = useState<null | 'poser' | 'remplacer'>(ouvert.objet ? null : 'poser');
+  const [remplacer, setRemplacer] = useState(false);
   const [teintes, setTeintes] = useState(false);
   const [vif, setVif] = useState<Vif | null>(null);
   const [cote, setCote] = useState<CleDeDistance | null>(null);
@@ -190,6 +200,8 @@ export function PoserAuMur({
   const [faits, setFaits] = useState(ouvert.neuf ? 1 : 0);
   const ici = useRef<Place | null>(ouvert.ici ?? null);
   const objet = duMur.find((o) => o.id === choisi) ?? null;
+  /** Rien de choisi : tout ce qui se pose, sous le mur entier. Un objet choisi : de quoi le remplacer. */
+  const tiroir = !objet ? 'poser' : remplacer ? 'remplacer' : null;
   const enMain = useRef<EnMain | null>(null);
 
   const dire = (t: string) => {
@@ -285,7 +297,7 @@ export function PoserAuMur({
   const decaler = useRef(vue.decaler);
   decaler.current = vue.decaler;
   useEffect(() => {
-    if (ouvert.entier || !vif || vif.main !== 'glisse') return;
+    if (ouvert.entier || !vif) return;
     let jeton = 0;
     let avant = Date.now();
     const image = () => {
@@ -295,9 +307,12 @@ export function PoserAuMur({
       if (d) {
         const W = camera.current.layout.w;
         // Le doigt au bord, ou l'objet qui en sort : il se voit toujours entier.
-        const c = cadreVif.current;
-        const g = Math.min(d.x, c ? c.x + LISIERE - 16 : d.x);
-        const r = Math.max(d.x, c ? c.x + c.w - LISIERE + 16 : d.x);
+        const k = cadreVif.current;
+        const glisse = enMain.current?.main === 'glisse';
+        // Trop large pour garder un chiffre de chaque côté, l'objet se contente du bord.
+        const air = k ? Math.max(16, Math.min(PLACE_DU_CHIFFRE, (W - k.w) / 2 - 8)) : 16;
+        const g = Math.min(d.x, k && glisse ? k.x + LISIERE - air : d.x);
+        const r = Math.max(d.x, k && glisse ? k.x + k.w - LISIERE + air : d.x);
         const force = g < LISIERE ? Math.min(1, (LISIERE - g) / LISIERE) : r > W - LISIERE ? Math.max(-1, (W - LISIERE - r) / LISIERE) : 0;
         const bout = projeterParLaCamera(camera.current.orbite, pointDuMur(face, force > 0 ? 0 : face.len, 1), camera.current.layout).sx;
         // Le bout du mur s'arrête à sa marge : au-delà, il n'y a rien à voir.
@@ -315,6 +330,7 @@ export function PoserAuMur({
   }, [ouvert.entier, !!vif]);
 
   /** Lâché, ou l'appel qui arrive, ou l'application qu'on ferme : la dernière place VUE est gardée. */
+  const duDoigt = useRef(false);
   const poser = useRef(() => {});
   poser.current = () => {
     suivre.annuler();
@@ -323,6 +339,10 @@ export function PoserAuMur({
     enMain.current = null;
     setVif(null);
     releaseHaptic('butee');
+    // Lâché sur un mur déjà proche, il reste où on le voyait : la vue ne bouge plus.
+    duDoigt.current = ouvert.pres && !!m && m.vu !== m.o;
+    // La vue qui a suivi l'objet remonte au plan ; sans cela, plus rien ne la ramenait (ni « Annuler », ni la sortie).
+    if (m) vue.rendre();
     if (!m || m.vu === m.o) return;
     const p = m.debut;
     const q = m.pose;
@@ -355,7 +375,7 @@ export function PoserAuMur({
     tirer: (x, y) => {
       if (!enMain.current) return;
       if (choisi !== o.id) setChoisi(o.id);
-      if (tiroir) setTiroir(null);
+      if (remplacer) setRemplacer(false);
       doigtVif.current = { x, y };
       suivre({ x, y });
     },
@@ -371,7 +391,7 @@ export function PoserAuMur({
       if (estVerrouille(o)) dire('Cet objet est verrouillé.');
       haptic('leger');
       setChoisi(o.id);
-      setTiroir(null);
+      setRemplacer(false);
       setTeintes(false);
     },
   });
@@ -398,7 +418,7 @@ export function PoserAuMur({
     ecrire(avant ? { ...neuf, id: avant.id, ...(avant.nom ? { nom: avant.nom } : {}) } : neuf);
     haptic('succes');
     setChoisi(avant?.id ?? neuf.id);
-    setTiroir(null);
+    setRemplacer(false);
     ici.current = null;
     if (r.raccourcie) dire(`Posée à ${ecartEnClair(r.pose.w)} : c’est la place libre.`);
     else annoncer(`${item.label}, ${ecartEnClair(r.pose.y)} du sol.`);
@@ -474,14 +494,11 @@ export function PoserAuMur({
     const q = auMur(x, y);
     const surLeMur = q && q.x >= 0 && q.x <= face.len && q.y >= 0 && q.y <= face.plafond[0].h;
     setTeintes(false);
+    setRemplacer(false);
     setChoisi(null);
-    if (!surLeMur) {
-      setTiroir(null);
-      return;
-    }
+    if (!surLeMur) return;
     haptic('leger');
     ici.current = { x: q.x, y: q.y };
-    setTiroir('poser');
   };
 
   // ---------------------------------------------------------------------- dessin
@@ -495,19 +512,45 @@ export function PoserAuMur({
   const aDire = mot ?? (devant ? `Devant ${devant.genre === 'fenetre' ? 'la fenêtre' : 'la porte'} : glissez-le à côté.` : null);
   const reglable = !!objet && !estVerrouille(objet) && !!bornesDeLargeur(objet.modele);
   cadreVif.current = rect;
-  /* Choisi, posé ou écrit hors de l'écran, sur un mur plus long que lui : la vue vient à l'objet. */
+  /*
+    LE MUR VIENT À VOUS (vote 51). Un objet choisi, posé, ou qu'une distance écrite
+    envoie hors de l'écran : la vue vient à lui, en un seul mouvement. Plus rien de
+    choisi : elle recule. Jamais le doigt posé, et jamais pour ce qui se voit déjà.
+  */
+  const voile = useRef(new Animated.Value(0)).current;
+  const fondre = (aller: () => void) => {
+    if (!reduireLesAnimations()) return aller();
+    Animated.timing(voile, { toValue: 1, duration: 110, useNativeDriver: true }).start(() => {
+      aller();
+      Animated.timing(voile, { toValue: 0, duration: 220, delay: 50, useNativeDriver: true }).start();
+    });
+  };
   const versLui = useRef<() => void>(() => {});
   versLui.current = () => {
-    if (ouvert.entier || !rect || enMain.current) return;
-    const manque = rect.x < 24 ? 24 - rect.x : rect.x + rect.w > layout.w - 24 ? layout.w - 24 - rect.x - rect.w : 0;
-    if (Math.abs(manque) > 1) decaler.current(manque);
+    const suite = duDoigt.current;
+    duDoigt.current = false;
+    if (enMain.current || suite) return;
+    if (!pose || !rect) {
+      onCadrer(null, fondre);
+      return;
+    }
+    const loge = rect.x >= 24 && rect.x + rect.w <= layout.w - 24;
+    if (!ouvert.pres || !loge) onCadrer({ x: pose.x, w: pose.w }, fondre);
   };
-  const place = pose && !vif ? [objet!.id, pose.x, pose.w].join() : null;
-  useEffect(() => versLui.current(), [place]);
-  const poignees = rect && reglable && !cote && (!vif || vif.main !== 'glisse');
+  const place = vif ? 'au doigt' : pose ? [objet!.id, pose.x, pose.w].join() : 'rien';
+  const arrivee = useRef(false);
+  useEffect(() => {
+    if (place !== 'au doigt' && arrivee.current) versLui.current();
+  }, [place]);
+  // Bâti pendant le premier vol : il ne se montre qu'une fois devant le mur, puis ne s'en va plus.
+  if (vue.posee) arrivee.current = true;
+  const enVol = !vue.posee;
+  const poignees = rect && reglable && !cote && !tiroir && !enVol && (!vif || vif.main !== 'glisse');
   /** Ce qu'une poignée prend sur l'objet : un cadre de vingt centimètres garde son milieu, pour le glisser. */
   const mord = rect ? Math.min(POIGNEE / 2, rect.w / 4) : 0;
-  const couvert = tiroir ? H_TIROIR + basBarre : cote ? 320 : H_BARRE + basBarre + 8;
+  /** Le tiroir prend tout ce que le mur laisse ; devant un mur proche, il reste bas. */
+  const hTiroir = ouvert.pres || tiroir === 'remplacer' ? H_TIROIR + basBarre : Math.max(H_TIROIR + basBarre, layout.h - ouvert.pied - 24);
+  const couvert = tiroir ? hTiroir : cote ? 320 : H_BARRE + basBarre + 8;
   const mx = rect ? rect.x + rect.w / 2 : 0;
   const raisons = vif
     ? [vif.x && { a: vif.x, w: vif.x.raison.length * 7.4 * grossi + 24 }, vif.y && { a: vif.y, w: vif.y.raison.length * 7.4 * grossi + 24 }].filter((x): x is { a: Aimant; w: number } => !!x)
@@ -517,11 +560,11 @@ export function PoserAuMur({
     ? raisons.map((r, i) => ({
         ...r,
         x: Math.min(layout.w - 16 - r.w, Math.max(16, (r.a.axe === 'x' ? aLEcran({ x: lieu(r.a, pose!, vif?.main), y: pose!.y }).sx : mx) - r.w / 2)),
-        y: Math.max(hautTete + 52, rect.y - (i + 1) * (hPuce + 6) - (vif?.main === 'glisse' ? 8 : 40)),
+        y: Math.max(hautTete + 52, rect.y - (i + 1) * (hPuce + 6) - (vif?.main === 'glisse' ? 20 : 40)),
       }))
     : [];
   const cotes =
-    objet && pose && rect && !tiroir
+    objet && pose && rect && !tiroir && !enVol
       ? cotesDuMur({
           face,
           pose,
@@ -562,17 +605,17 @@ export function PoserAuMur({
   };
   const rayons = useMemo(rayonsDuMur, []);
 
-  if (!vue.posee) return null;
+  if (!arrivee.current) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="poser-au-mur">
       {/* Celui qu'on a choisi passe devant les autres : deux étagères proches se disputent la même place. */}
       {[...duMur].sort((a, b) => Number(a.id === choisi) - Number(b.id === choisi)).map((o) =>
-        cote ? null : (
+        cote || enVol ? null : (
           <PriseAuMur key={o.id} testID={`objet-au-mur-${o.id}`} nom={nomDuMeuble(o)} indice="Touchez deux fois pour régler sa place" choisie={o.id === choisi} zone={zoneDe(o)} geste={gesteDe(o, 'glisse')} />
         ),
       )}
       <Svg width={layout.w} height={layout.h} style={StyleSheet.absoluteFill} pointerEvents="none">
-        {rect && (
+        {rect && !enVol && (
           <Rect x={rect.x - 4} y={rect.y - 4} width={rect.w + 8} height={rect.h + 8} rx={7} fill="none" stroke={devant ? '#D92D20' : '#1F5BFF'} strokeWidth={2} />
         )}
         {raisons.map(({ a }, i) => {
@@ -582,6 +625,7 @@ export function PoserAuMur({
         })}
         {cotes.map((k) => (
           <React.Fragment key={k.cle}>
+            {k.fil && trait(`${k.cle}-f`, k.fil.de, k.fil.a, { tirets: true })}
             {k.rappel && trait(`${k.cle}-r`, k.rappel.de, k.rappel.a, { tirets: true })}
             {trait(k.cle, k.de, k.a, { bouts: true })}
           </React.Fragment>
@@ -630,6 +674,8 @@ export function PoserAuMur({
         );
       })}
 
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: voile }]} />
+
       {/* ---------------------------------------------------- les boutons */}
       <View style={[s.haut, { top: hautTete }]} pointerEvents="box-none">
         <Verre>
@@ -665,14 +711,6 @@ export function PoserAuMur({
           <Text style={s.motTexte} maxFontSizeMultiplier={1.4}>{aDire}</Text>
         </View>
       )}
-      {!tirant && !cote && !tiroir && !objet && (
-        <Presse style={[s.ajouter, { bottom: basBarre + 8 }]} accessibilityRole="button" accessibilityLabel="Poser un objet" onPress={() => setTiroir('poser')}>
-          <Svg width={20} height={20} viewBox="0 0 24 24">
-            <Path d="M12 5v14M5 12h14" stroke="#FFFFFF" strokeWidth={2.6} strokeLinecap="round" />
-          </Svg>
-          <Text style={s.ajouterTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>Poser un objet</Text>
-        </Presse>
-      )}
       {!tirant && !cote && !tiroir && objet && (
         <Verre rayon={24} style={[s.barre, { bottom: basBarre }]}>
           {teintes ? (
@@ -692,7 +730,7 @@ export function PoserAuMur({
           ) : (
             (
               [
-                ['Remplacer', SOLAIRES.meubler, () => setTiroir('remplacer'), true],
+                ['Remplacer', SOLAIRES.meubler, () => setRemplacer(true), true],
                 ['Couleur', ICONE_PINCEAU, () => setTeintes(true), laTeinteSeVoit(objet)],
                 ['Dupliquer', SOLAIRES.dupliquer, doubler, true],
                 ['Retirer', SOLAIRES.supprimer, retirer, true],
@@ -719,8 +757,9 @@ export function PoserAuMur({
           rayons={rayons}
           depart={objet?.modele}
           bas={basBarre}
+          haut={hTiroir}
           onChoisir={choisir}
-          onFermer={() => setTiroir(null)}
+          onFermer={tiroir === 'remplacer' ? () => setRemplacer(false) : undefined}
         />
       )}
     </View>
@@ -742,45 +781,119 @@ function lieu(a: Aimant, p: Pose, main?: Main): number {
   return /^(Même haut que|Haut de la porte)/.test(a.raison) ? a.v + p.h : a.v;
 }
 
-function Tiroir({ titre, rayons, depart, bas, onChoisir, onFermer }: {
+const H_TITRE = 36;
+/** Une carte : sa vignette, deux lignes de texte, son air. */
+const hCarte = (grossi: number) => Math.round(82 + 36 * grossi);
+type Ligne = { rayon: number; titre?: string; articles?: CatalogItem[]; h: number; y: number };
+
+/**
+ * TOUT CE QUI SE POSE, À LA SUITE (vote 51) — un seul défilement : un rayon de trois
+ * objets ne laisse plus un écran blanc sous lui. Les mots du haut y mènent, et
+ * disent où l'on est.
+ */
+function Tiroir({ titre, rayons, depart, bas, haut, onChoisir, onFermer }: {
   titre: string;
   rayons: ReturnType<typeof rayonsDuMur>;
   /** Remplacer un cadre ouvre les cadres. */
   depart?: string;
   bas: number;
+  /** Sa hauteur (points). */
+  haut: number;
   onChoisir: (i: CatalogItem) => void;
-  onFermer: () => void;
+  onFermer?: () => void;
 }) {
   const s = getStyles(useTheme());
-  const [rayon, setRayon] = useState(() => Math.max(0, rayons.findIndex((r) => r.articles.some((i) => i.key === depart))));
-  const defile = useRef<ScrollView>(null);
-  const garde = useCallback((i: number) => {
-    haptic('leger');
+  const { width, fontScale } = useWindowDimensions();
+  const grossi = Math.min(fontScale, PLAFOND_BARRE);
+  const parLigne = Math.max(3, Math.floor((width - 32 + 10) / 128));
+  const largeur = Math.floor((width - 32 - 10 * (parLigne - 1)) / parLigne);
+  const h = hCarte(grossi) + 10;
+  const lignes = useMemo(() => {
+    const out: Ligne[] = [];
+    let y = 0;
+    const ajouter = (l: Omit<Ligne, 'y'>) => {
+      out.push({ ...l, y });
+      y += l.h;
+    };
+    rayons.forEach((r, rayon) => {
+      ajouter({ rayon, titre: r.nom, h: H_TITRE });
+      for (let i = 0; i < r.articles.length; i += parLigne) ajouter({ rayon, articles: r.articles.slice(i, i + parLigne), h });
+    });
+    return out;
+  }, [rayons, parLigne, h]);
+  const debut = Math.max(0, rayons.findIndex((r) => r.articles.some((i) => i.key === depart)));
+  const [rayon, setRayon] = useState(debut);
+  const liste = useRef<FlatList<Ligne>>(null);
+  const mots = useRef<ScrollView>(null);
+  const placeDuMot = useRef<number[]>([]);
+  /** Un mot touché mène son rayon en haut ; la liste qui file ne le dédit pas en route. */
+  const vise = useRef<number | null>(null);
+  const montrer = (i: number) => {
     setRayon(i);
-    defile.current?.scrollTo({ x: 0, animated: false });
-  }, []);
+    mots.current?.scrollTo?.({ x: Math.max(0, (placeDuMot.current[i] ?? 0) - 48), animated: true });
+  };
   return (
-    <View style={[s.tiroir, { paddingBottom: bas }]} testID="tiroir-du-mur">
+    <View style={[s.tiroir, { height: haut }]} testID="tiroir-du-mur">
       <View style={s.tiroirTete}>
         <Text style={s.tiroirTitre} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.3}>{titre}</Text>
-        <CroixFermer onFermer={onFermer} />
+        {onFermer ? <CroixFermer onFermer={onFermer} /> : null}
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rayons} style={s.rayonsCadre}>
+      <ScrollView ref={mots} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rayons} style={s.rayonsCadre}>
         {rayons.map((r, i) => (
-          <Presse key={r.nom} style={[s.rayon, i === rayon && s.rayonPris]} accessibilityRole="button" accessibilityLabel={r.nom} accessibilityState={{ selected: i === rayon }} onPress={() => garde(i)}>
+          <Presse
+            key={r.nom}
+            style={[s.rayon, i === rayon && s.rayonPris]}
+            accessibilityRole="button"
+            accessibilityLabel={r.nom}
+            accessibilityState={{ selected: i === rayon }}
+            onLayout={(e) => (placeDuMot.current[i] = e.nativeEvent.layout.x)}
+            onPress={() => {
+              haptic('leger');
+              vise.current = i;
+              montrer(i);
+              liste.current?.scrollToIndex?.({ index: lignes.findIndex((l) => l.rayon === i), animated: !reduireLesAnimations() });
+            }}>
             <Text style={[s.rayonTexte, i === rayon && s.rayonTextePris]} maxFontSizeMultiplier={PLAFOND_BARRE}>{r.nom}</Text>
           </Presse>
         ))}
       </ScrollView>
-      <ScrollView ref={defile} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.articles}>
-        {rayons[rayon].articles.map((i) => (
-          <Presse key={i.key} style={s.article} accessibilityRole="button" accessibilityLabel={`${i.label}, ${ecartEnClair(i.w)}`} onPress={() => onChoisir(i)}>
-            <VignetteMeuble objet={{ id: i.key, category: i.category, modele: i.key, width: i.w, depth: i.d, height: i.h }} largeur={92} hauteur={60} />
-            <Text style={s.articleNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>{i.label}</Text>
-            <Text style={s.articleCote} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>{ecartEnClair(i.w)}</Text>
-          </Presse>
-        ))}
-      </ScrollView>
+      <FlatList
+        ref={liste}
+        style={s.liste}
+        data={lignes}
+        keyExtractor={(l) => `${l.rayon}-${l.y}`}
+        getItemLayout={(_d, index) => ({ length: lignes[index].h, offset: lignes[index].y, index })}
+        initialScrollIndex={debut > 0 ? lignes.findIndex((l) => l.rayon === debut) : undefined}
+        initialNumToRender={6}
+        windowSize={5}
+        contentContainerStyle={{ paddingBottom: bas }}
+        scrollEventThrottle={32}
+        onScrollBeginDrag={() => (vise.current = null)}
+        onMomentumScrollEnd={() => (vise.current = null)}
+        onScroll={(e) => {
+          if (vise.current !== null) return;
+          const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent;
+          const bout = contentOffset.y + layoutMeasurement.height >= contentSize.height - 4;
+          const l = [...lignes].reverse().find((x) => x.y <= contentOffset.y + H_TITRE) ?? lignes[0];
+          const ou = bout ? rayons.length - 1 : l.rayon;
+          if (ou !== rayon) montrer(ou);
+        }}
+        renderItem={({ item: l }) =>
+          l.titre ? (
+            <Text style={[s.rayonTitre, { height: l.h }]} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>{l.titre}</Text>
+          ) : (
+            <View style={[s.articles, { height: l.h }]}>
+              {l.articles!.map((i) => (
+                <Presse key={i.key} style={[s.article, { width: largeur, height: l.h - 10 }]} accessibilityRole="button" accessibilityLabel={`${i.label}, ${ecartEnClair(i.w)}`} onPress={() => onChoisir(i)}>
+                  <VignetteMeuble objet={{ id: i.key, category: i.category, modele: i.key, width: i.w, depth: i.d, height: i.h }} largeur={92} hauteur={60} />
+                  <Text style={s.articleNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>{i.label}</Text>
+                  <Text style={s.articleCote} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>{ecartEnClair(i.w)}</Text>
+                </Presse>
+              ))}
+            </View>
+          )
+        }
+      />
     </View>
   );
 }
@@ -803,8 +916,6 @@ const getStyles = themedStyles((c: Palette) =>
     coteTexteEcrite: { color: '#FFFFFF' },
     mot: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
     motTexte: { color: '#FFFFFF', backgroundColor: 'rgba(11,13,18,0.86)', overflow: 'hidden', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 9, fontSize: 14.5, fontWeight: '600', textAlign: 'center' },
-    ajouter: { position: 'absolute', alignSelf: 'center', height: 52, borderRadius: 26, backgroundColor: c.blue, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22 },
-    ajouterTexte: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
     barre: { position: 'absolute', left: 12, right: 12, height: H_BARRE, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 },
     action: { flex: 1, height: H_BARRE, alignItems: 'center', justifyContent: 'center', gap: 4 },
     actionTexte: { color: c.ink, fontSize: 12, fontWeight: '600' },
@@ -820,14 +931,16 @@ const getStyles = themedStyles((c: Palette) =>
     },
     tiroirTete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, marginBottom: 8 },
     tiroirTitre: { flex: 1, color: c.ink, fontSize: 18, fontWeight: '700' },
-    rayonsCadre: { flexGrow: 0 },
+    rayonsCadre: { flexGrow: 0, flexShrink: 0 },
+    liste: { flex: 1 },
     rayons: { paddingHorizontal: 16, gap: 8, paddingBottom: 10 },
     rayon: { minHeight: 36, borderRadius: 18, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: c.surfaceSunken },
     rayonPris: { backgroundColor: c.blue },
     rayonTexte: { color: c.ink, fontSize: 14, fontWeight: '600' },
     rayonTextePris: { color: '#FFFFFF' },
-    articles: { paddingHorizontal: 16, gap: 10 },
-    article: { width: 112, borderRadius: radius.md, borderWidth: 1, borderColor: c.line, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 6 },
+    rayonTitre: { color: c.inkSoft, fontSize: 14, fontWeight: '700', paddingHorizontal: 18, paddingTop: 8 },
+    articles: { flexDirection: 'row', paddingHorizontal: 16, gap: 10 },
+    article: { borderRadius: radius.md, borderWidth: 1, borderColor: c.line, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 6 },
     articleNom: { color: c.ink, fontSize: 13, fontWeight: '600', marginTop: 2 },
     articleCote: { color: c.inkSoft, fontSize: 12.5 },
   }),

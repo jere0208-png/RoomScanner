@@ -24,6 +24,8 @@ export interface VueDuMur {
   echelle: number;
   /** Le mur tient-il entier entre les bords de l'écran ? */
   entier: boolean;
+  /** Le pied du mur, à l'écran : ce qui est dessous est au tiroir. */
+  pied: number;
 }
 
 /** Presque de face : le sol se voit encore assez pour qu'on sache où l'on est. */
@@ -31,8 +33,8 @@ const INCLINAISON = 80;
 /** L'œil à hauteur d'homme (m) : sous le plafond, qui se voit donc par-dessous. */
 const OEIL = 1.6;
 const MARGE = 16;
-/** Plus petit, une étagère d'un mètre ne se saisit plus (points par mètre). */
-const ECHELLE_MIN = 72;
+/** Le mur se montre entier pour choisir ; au-delà de dix mètres, on ne verrait plus ce qu'il porte (points par mètre). */
+const ECHELLE_MIN = 34;
 /** Un placard de quarante centimètres ne se regarde pas à la loupe. */
 const ECHELLE_MAX = 170;
 
@@ -40,10 +42,11 @@ const ECHELLE_MAX = 170;
  * @param haut où doit tomber le haut du mur, en points depuis le haut de l'écran.
  * @param bas  ce qui reste libre sous le pied du mur, en points : le tiroir.
  * @param suivre l'abscisse à garder à l'écran, sur un mur trop long.
+ * @param large ce qu'on veut voir du mur (m) ; absent, tout.
  */
-export function vueDuMur(face: FaceDePose, layout: { w: number; h: number }, o: { haut: number; bas: number; suivre?: number }): VueDuMur {
+export function vueDuMur(face: FaceDePose, layout: { w: number; h: number }, o: { haut: number; bas: number; suivre?: number; large?: number }): VueDuMur {
   const H = Math.max(...face.plafond.map((p) => p.h));
-  const large = (layout.w - 2 * MARGE) / Math.max(0.5, face.len);
+  const large = (layout.w - 2 * MARGE) / Math.max(0.5, Math.min(face.len, o.large ?? face.len));
   const haute = Math.max(120, layout.h - o.haut - o.bas) / H;
   const echelle = Math.min(ECHELLE_MAX, haute, Math.max(ECHELLE_MIN, large));
   const entier = face.len * echelle <= layout.w - 2 * MARGE + 1;
@@ -68,7 +71,30 @@ export function vueDuMur(face: FaceDePose, layout: { w: number; h: number }, o: 
     vue.oy += o.haut - s.sy;
     vue.ox += layout.w / 2 - s.sx;
   }
-  return { cadre: { centre, rayon }, vue, echelle, entier };
+  const pied = projeterParLaCamera(cameraOrbite(vue, centre, rayon, layout, H), pointDuMur(face, x, 0), layout).sy;
+  return { cadre: { centre, rayon }, vue, echelle, entier, pied };
+}
+
+/** Ce qu'on garde à l'écran autour de l'objet : de quoi lire sa distance de chaque côté (m). */
+const AUTOUR = 0.7;
+/** Un mur de moins de deux mètres vingt ne se regarde pas de plus près. */
+const PRES = 2.2;
+/** En deçà, le mur est déjà assez grand : il ne bouge pas (vote 51). */
+const ASSEZ_GRAND = 1.2;
+
+/**
+ * LE MUR VIENT À VOUS (vote 51) — un objet choisi, la vue s'approche, centrée sur lui :
+ * un mètre passe de douze à vingt-cinq millimètres sous le doigt. Le mur tient en
+ * hauteur entre les boutons et le tiroir bas : rien de ce qu'on pose n'est couvert.
+ * `null` : vu en entier, il est déjà assez grand.
+ */
+export function vueDePres(face: FaceDePose, layout: { w: number; h: number }, o: { haut: number; bas: number; entier: number }, objet: { x: number; w: number }): VueDuMur | null {
+  const large = Math.max(PRES, objet.w + 2 * AUTOUR);
+  const H = Math.max(...face.plafond.map((p) => p.h));
+  const e = vueDuMur(face, layout, { haut: o.haut, bas: o.bas, suivre: objet.x, large });
+  if (e.echelle < o.entier * ASSEZ_GRAND) return null;
+  const reste = Math.max(0, layout.h - o.haut - o.bas - H * e.echelle);
+  return vueDuMur(face, layout, { haut: o.haut + reste * 0.4, bas: o.bas, suivre: objet.x, large });
 }
 
 /** Une boîte de la scène : son emprise au sol, son dessous et son dessus (m, du sol). */

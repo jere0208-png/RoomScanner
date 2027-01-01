@@ -607,6 +607,8 @@ export interface VueDeLaMaquette {
   posee: boolean;
   /** Décaler la vue, en points : un mur trop long suit l'objet. */
   decaler: (dx: number) => void;
+  /** Le décalage est fini : la vue remonte à l'écran du plan, qui peut de nouveau la mener. */
+  rendre: () => void;
 }
 
 /** Le vol vers un mur, et le retour (ms). */
@@ -3239,6 +3241,7 @@ export function Iso3DView({
     scene,
     posee: estPrete && !enVol && !volAFaire,
     decaler: (dx) => update({ ...viewRef.current, ox: viewRef.current.ox + dx }),
+    rendre: rendreLaVue,
   };
   const basculerRef = useRef<((tx: number, ty: number) => void) | null>(null);
   basculerRef.current = (tx, ty) => {
