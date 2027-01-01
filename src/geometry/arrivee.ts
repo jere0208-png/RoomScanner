@@ -22,6 +22,10 @@ export const TROP_PRES = 1.5;
 const PART_DE_LA_PIECE = 0.45;
 /** La moitié de ce que l'écran montre en largeur : 68° (voir `OUVERTURE_LARGEUR`). */
 const DEMI_CHAMP = (34 * Math.PI) / 180;
+/** La part de la largeur de l'image qu'une lampe peut prendre sans boucher la vue. */
+const PART_D_UNE_LAMPE = 0.2;
+/** Le haut de l'image, sur un téléphone tenu droit : la tangente de l'angle au-dessus du regard. */
+const HAUT_DU_CADRE = 1.46;
 const DIRECTIONS = 72;
 const deg = (d: number) => (d * Math.PI) / 180;
 /** L'écart entre deux angles, de 0 à π. */
@@ -34,8 +38,8 @@ export interface PieceVue {
   objects: ObjectData[];
   obstacles: Obstacle[];
   roomId?: string | null;
-  /** Les luminaires : où, et à quelle hauteur du sol (m). */
-  lampes?: { x: number; y: number; z: number }[];
+  /** Les luminaires : où, à quelle hauteur du sol est leur bas, et la demi-largeur de ceux qui pendent (m). */
+  lampes?: { x: number; y: number; z: number; rayon?: number }[];
 }
 export interface Arrivee { at: Pt; yaw: number; tangage: number }
 
@@ -57,6 +61,23 @@ const dedans = (p: Pt, c: Pt[]) => {
   }
   return oui;
 };
+
+/**
+ * CE QU'UNE LAMPE BOUCHE DE L'IMAGE, de 0 (rien) à 1 : un abat-jour à 80 cm des
+ * yeux en prenait la moitié. Juste au-dessus de soi, et bas, elle gêne de tous côtés.
+ */
+export function geneDUneLampe(at: Pt, yaw: number, l: { x: number; y: number; z: number; rayon?: number }): number {
+  const r = l.rayon ?? 0;
+  if (!r) return 0;
+  const d = Math.hypot(l.x - at.x, l.z - at.z);
+  const haut = l.y - HAUTEUR_OEIL;
+  if (d < r + 0.3) return haut < 0.6 ? 1 : 0;
+  // Son bord le plus loin est le dernier à sortir par le haut de l'image.
+  if (Math.tan(Math.atan2(haut, d + r) - TANGAGE_D_ARRIVEE) > HAUT_DU_CADRE) return 0;
+  const e = ecart(Math.atan2(l.z - at.z, l.x - at.x), yaw);
+  if (e - Math.atan2(r, d) > DEMI_CHAMP) return 0;
+  return Math.max(0, Math.min(1, (r / (d * Math.tan(DEMI_CHAMP)) - PART_D_UNE_LAMPE) / 0.2));
+}
 
 export function regardDArrivee(depart: { at: Pt; yaw: number } | null, v: PieceVue): Arrivee | null {
   if (!depart) return null;
@@ -86,6 +107,8 @@ export function regardDArrivee(depart: { at: Pt; yaw: number } | null, v: PieceV
     .filter((o) => o.transform?.length >= 15 && o.height > 0.3 && dedans({ x: o.transform[12], z: o.transform[14] }, contour))
     .map((o) => ({ x: o.transform[12], z: o.transform[14], poids: Math.min(1, (Math.max(o.width, o.depth) * o.height) / 1.2) }));
   const lampes = (v.lampes ?? []).filter((l) => dedans(l, contour));
+
+  const gene = (x: { at: Pt; t: number }) => Math.max(0, ...lampes.map((l) => geneDUneLampe(x.at, x.t, l)));
 
   const pas = (Math.PI * 2) / DIRECTIONS;
   const demi = Math.round(DEMI_CHAMP / pas);
@@ -123,7 +146,7 @@ export function regardDArrivee(depart: { at: Pt; yaw: number } | null, v: PieceV
       const battants = portes.map(vers);
       const porte = Math.max(0, ...battants.map((q) => doux(q.e, 8, 22) * (q.d > 2 ? 0.5 : 1)));
       const bouche = x.face < TROP_PRES || battants.some((q) => q.d < TROP_PRES && q.e < deg(16));
-      const note = x.surface / plusLarge + 0.8 * (x.face / plusLoin) + 0.5 * fenetre + 0.7 * garni + 0.45 * lampe - 0.6 * porte;
+      const note = x.surface / plusLarge + 0.8 * (x.face / plusLoin) + 0.5 * fenetre + 0.7 * garni + 0.45 * lampe - 0.6 * porte - 1.5 * gene(x);
       if (mieux && (bouche && !mieux.bouche || (mieux.bouche === bouche && note <= mieux.note + 1e-9))) continue;
       // Un meuble sous le nez coûte cher à chercher : seulement pour une vue qui peut encore gagner.
       const reste = note - 0.8 * Math.max(0, 1.1 - degagementDevant(x.at, x.t, v.obstacles, contour));
@@ -138,12 +161,12 @@ export function regardDArrivee(depart: { at: Pt; yaw: number } | null, v: PieceV
   const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
   /*
     LA PLACE N'EST PAS BONNE quand on se tient dans l'embrasure d'une porte, que
-    rien n'y a deux mètres de recul (une salle d'eau, une entrée), ou qu'au milieu
-    d'un grand séjour on ne voit pas la moitié de sa profondeur : la table basse
-    remplissait l'image. Alors, et alors seulement, on essaie les autres places
+    rien n'y a deux mètres de recul (une salle d'eau, une entrée), qu'au milieu
+    d'un grand séjour on ne voit pas la moitié de sa profondeur (la table basse
+    remplissait l'image), ou qu'une lampe pend devant les yeux. Alors, et alors seulement, on essaie les autres places
     libres de la pièce.
   */
-  if (distanceAuBord(depart.at) < 0.35 || vue.face < 2 || vue.face < PART_DE_LA_PIECE * Math.hypot(x1 - x0, z1 - z0)) {
+  if (distanceAuBord(depart.at) < 0.35 || vue.face < 2 || vue.face < PART_DE_LA_PIECE * Math.hypot(x1 - x0, z1 - z0) || gene(vue) > 0) {
     // Une quarantaine de places, quelle que soit la pièce.
     const maille = Math.max(0.25, Math.sqrt(((x1 - x0) * (z1 - z0)) / 40));
     const places: Pt[] = [];

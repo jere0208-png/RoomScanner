@@ -14,6 +14,7 @@ import { roomZones, type CeilingKind, type SpotAxis, type Zone } from './ceiling
 import type { Pt } from './floorplan';
 import type { Luminaire, ModeleDeLuminaire, StyleDeLuminaire } from './luminaires';
 import type { RoomUse } from './nfc15100';
+import { HAUT_DU_PASSAGE, passagesEntre, surUnPassage } from './passages';
 import type { RoleDeLuminaire } from './choixDuLuminaire';
 import * as R from './reperesLumiere';
 import { volumeAt, type WetZone } from './volumes';
@@ -219,6 +220,8 @@ export interface Lecture {
   hauts: MeubleLu[];
   obstacles: { at: Pt; kind: keyof typeof R.LIBRE }[];
   battants: { pivot: Pt; ferme: Pt; ouvert: Pt; r: number }[];
+  /** D'une porte à l'autre, tout droit. */
+  passages: [Pt, Pt][];
   humides: WetZone[];
   enPente: boolean;
   biais: boolean;
@@ -465,6 +468,7 @@ export function lire(piece: PieceAEclairer, style?: StyleDeLuminaire): Lecture |
     hauts,
     obstacles: (piece.plafond ?? []).flatMap((o) => (o.kind in R.LIBRE ? [{ at: loc(o.at), kind: o.kind as keyof typeof R.LIBRE }] : [])),
     battants: (piece.battants ?? []).map((b) => ({ pivot: loc(b.pivot), ferme: loc(b.ferme), ouvert: loc(b.ouvert), r: b.r })),
+    passages: passagesEntre(piece.ouvertures).map(([a, b]): [Pt, Pt] => [loc(a), loc(b)]),
     humides: (piece.zonesHumides ?? []).map((z) => ({ ...z, pts: z.pts.map(loc) })),
     enPente: !!versMonde,
     biais,
@@ -514,6 +518,8 @@ export function tient(l: Lecture, p: Pt, genre: Genre, diametre = 0.1, surMeuble
   if (genre === 'suspension') {
     if (dansUnBattant(l, p, rayon + 0.05)) return false;
     if (!surMeuble && !dUnMeuble(l, p, rayon)) return false;
+    // D'une porte à l'autre, on marche. Au-dessus d'un meuble, ou dans une pièce haute, personne ne passe si près.
+    if (l.H < HAUT_DU_PASSAGE + 0.75 && surUnPassage(l.passages, p, rayon) && !l.meubles.some((m) => m.haut > 0.3 && m.bas < 1.2 && pointInPolygon(p, m.coins))) return false;
   }
   // Volumes 0 et 1 : jamais. Le 2 se pose avec un luminaire fait pour (`humide`).
   const v = l.humides.length ? volumeAt(p, l.H, l.humides) : null;
