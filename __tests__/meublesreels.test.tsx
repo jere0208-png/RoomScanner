@@ -353,7 +353,8 @@ describe('dans la scène : chaque meuble à la place de sa caisse', () => {
     const tapis = (scene.meubles ?? []).find((p) => (p.modele ?? '').startsWith('tapis'))!;
     const lit = (scene.meubles ?? []).find((p) => p.category.includes('bed'))!;
     const ombres = (flux: number[]) => (flux[0] === CODE_OMBRE ? flux[6] : 0);
-    expect(ombres(maillageDesMeubles([lit]))).toBe(4);
+    // Seize sommets : pleine au cœur, et un bord qui fond tout autour.
+    expect(ombres(maillageDesMeubles([lit]))).toBe(16);
     expect(ombres(maillageDesMeubles([tapis]))).toBe(0);
   });
 });

@@ -97,15 +97,24 @@ const ampoule = (a: Atelier, r: number, y: number, lampe: string, seg = 12, n = 
   a.tour(arc(r, y, 0, Math.PI, n), 0, 0, 'lumiere', lampe, { seg });
 
 /** Un tambour de tissu : le tissu traversé, ses deux joncs, et l'opaline qui ferme le bas. */
-function tambour(a: Atelier, rb: number, rh: number, yb: number, yh: number, l: LuminaireComplet, lampe: string, seg: number) {
+function tambour(a: Atelier, rb: number, rh: number, yb: number, yh: number, l: LuminaireComplet, lampe: string, seg: number, auPlafond = false) {
   const opaque = l.finition === 'noir';
   const c = teinteDe(l);
   const tissu = opaque ? c : traverse(c, lampe);
   const r = (y: number) => rb + ((rh - rb) * (y - yb)) / (yh - yb);
-  const rang = [0, 0.3, 0.6, 1].map((k): [number, number] => [r(yb + (yh - yb) * k), yb + (yh - yb) * k]);
-  a.tour(opaque ? [rang[0], rang[3]] : rang, 0, 0, opaque ? 'tissu' : 'lumiere', tissu, { seg });
+  const rang = (auPlafond ? [0, 0.45, 1] : [0, 0.3, 0.6, 1]).map((k): [number, number] => [r(yb + (yh - yb) * k), yb + (yh - yb) * k]);
+  a.tour(opaque ? [rang[0], rang[rang.length - 1]] : rang, 0, 0, opaque ? 'tissu' : 'lumiere', tissu, { seg });
   // Le bas : le jonc, le retour du tissu, l'opaline.
   a.tour([[rb - 0.5, yb, true], [rb, yb]], 0, 0, 'tissu', c, { seg });
+  /*
+    Au ras du plafond, on ne voit ni l'intérieur du jonc ni le dessus de l'étoffe : une opaline
+    presque au bord, et un couvercle que seule la maquette regarde.
+  */
+  if (auPlafond) {
+    disque(a, rb - 0.5, yb + 0.3, 'lumiere', lampe, seg);
+    disque(a, rh, yh, 'lumiere', eclaire(opaque ? '#D9B878' : '#EDE4D3', lampe, 0.8), seg, true);
+    return;
+  }
   a.tour([[rb - 0.5, yb + 1.6], [rb - 0.5, yb]], 0, 0, 'lumiere', opaque ? eclaire('#D9B878', lampe) : traverse(c, lampe), { seg });
   a.tour([[0, yb + 1.6], [rb * 0.55, yb + 1.6], [rb - 0.5, yb + 1.6]], 0, 0, 'lumiere', lampe, { seg });
   a.tour([[rh, yh, true], [rh - 0.5, yh, true], [rh - 0.5, yh - 1.2, true], [0, yh - 1.2]], 0, 0, 'lumiere', eclaire(opaque ? '#D9B878' : '#EDE4D3', lampe, 0.8), { seg });
@@ -392,14 +401,14 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
 
       case 'plafonnier-disque':
         a.tour([[R - 1, -4.5, true], [R, -4.1], [R, 0]], 0, 0, f.mat, f.c, { seg: cotes(R) });
-        a.tour([[0, -4.4], [R * 0.6, -4.4], [R - 1, -4.4]], 0, 0, 'lumiere', lampe, { seg: cotes(R) });
+        disque(a, R - 1, -4.4, 'lumiere', lampe, cotes(R));
         clarte = (x, _y, z) => 1 - 0.1 * (Math.hypot(x, z) / R) ** 2;
         break;
       case 'plafonnier-dome': {
         const h = corps - 2;
         a.tour([[R - 0.8, -2.2, true], [R, -2], [R, 0]], 0, 0, f.mat, f.c, { seg: cotes(R) });
-        a.tour(Array.from({ length: 13 }, (_, k): [number, number] => {
-          const t = (k / 12) * (Math.PI / 2);
+        a.tour(Array.from({ length: 10 }, (_, k): [number, number] => {
+          const t = (k / 9) * (Math.PI / 2);
           return [Math.sin(t) * (R - 0.8), -2.1 - Math.cos(t) * h];
         }), 0, 0, 'lumiere', lampe, { seg: cotes(R) });
         clarte = (x, _y, z) => 1 - 0.18 * (Math.hypot(x, z) / R) ** 2;
@@ -411,7 +420,7 @@ export function fabriquerLuminaire(l: LuminaireComplet, trace?: { points: P[]; f
         break;
       case 'plafonnier-tissu':
         a.tour([[0, -0.6], [R * 0.5, -0.6, true], [R * 0.5, 0]], 0, 0, 'laque', BLANC, { seg: 20 });
-        tambour(a, R, R, -15, -1, l, lampe, cotes(R));
+        tambour(a, R, R, -15, -1, l, lampe, cotes(R), true);
         clarte = (_x, y, _z, ny) => (Math.abs(ny) > 0.7 ? 1 : 0.86 + 0.2 * Math.exp(-(((y + 15) / 14 - 0.45) ** 2) / 0.08));
         break;
       case 'plafonnier-globe':
