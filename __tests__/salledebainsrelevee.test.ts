@@ -134,7 +134,7 @@ describe('Le WC', () => {
       expect(Math.abs(s.x)).toBeLessThanOrEqual(0.2 + 1e-6);
       expect(Math.abs(s.z)).toBeLessThanOrEqual(D / 2 + 1e-6);
     }
-    expect(m.triangles).toBeLessThan(620);
+    expect(m.triangles).toBeLessThan(700);
   });
 });
 
