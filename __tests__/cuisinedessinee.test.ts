@@ -3,6 +3,7 @@
  * lave-vaisselle plus bas que ses voisins, l'évier deux centimètres devant,
  * le four dans sa colonne, la cuisinière dans le meuble bas.
  */
+import { deciderLesMeubles } from '../src/geometry/piecesDeVie';
 import type { ObjectData } from 'react-native-room-scan';
 import { COIN, dessinerLaCuisine } from '../src/geometry/cuisineDessinee';
 import { rangerLaCuisine } from '../src/geometry/cuisineRelevee';
@@ -186,11 +187,13 @@ describe('L’entrée et la buanderie', () => {
   });
 
   it('un meuble de vingt-deux centimètres de fond range des chaussures ; un ballon carré et suspendu chauffe l’eau', () => {
-    expect(pose('c', [boite('c', 'storage', 1, 0.12, [0.72, 0.22, 1.16])]).modele).toBe('meubleChaussures');
+    // Reconnus une fois, à la fin du scan (voir `deciderLesMeubles`), puis dessinés.
+    const vus = (o: ObjectData[]) => deciderLesMeubles(o, MURS, []);
+    expect(pose('c', vus([boite('c', 'storage', 1, 0.12, [0.72, 0.22, 1.16])])).modele).toBe('meubleChaussures');
     const ballon = boite('e', 'storage', 1, 0.3, [0.55, 0.55, 1.5], 0.75);
-    expect(pose('e', [ballon]).modele).toBe('cumulus');
+    expect(pose('e', vus([ballon])).modele).toBe('cumulus');
     // Dans l'angle, un voisin à sa hauteur : c'est un meuble haut.
-    expect(pose('e', [{ ...ballon, height: 0.7, transform: ballon.transform.map((v, k) => (k === 13 ? 1.75 : v)) }, boite('mh', 'storage', 1.7, 0.18, [0.8, 0.35, 0.7], 1.4)]).modele).toBeUndefined();
+    expect(pose('e', vus([{ ...ballon, height: 0.7, transform: ballon.transform.map((v, k) => (k === 13 ? 1.75 : v)) }, boite('mh', 'storage', 1.7, 0.18, [0.8, 0.35, 0.7], 1.4)])).modele).toBeUndefined();
   });
 });
 
