@@ -26,6 +26,7 @@ import { NuancierLibre } from './NuancierLibre';
 import { VignetteMeuble } from './VignetteMeuble';
 import { nomDansLaPile } from '../geometry/empiles';
 import { nomDuMeuble } from '../geometry/furniture';
+import { AMBIANCES } from '../geometry/ambiances';
 import { laTeinteSeVoit } from '../geometry/modeles3d';
 import { lampesDeLaPiece } from '../geometry/lampes';
 import { useScanStore } from '../store/scanStore';
@@ -190,19 +191,11 @@ const nbsp = (texte: string) => texte.replace(/ :/g, '\u00A0:');
 /*
   LES AMBIANCES, EN UN APPUI — relevé du patron : « trop compliqué pour
   choisir… fais une refonte intelligente, plus ludique et moderne ». Une
-  ambiance pose ensemble les murs et le sol qui vont ensemble ; on part
-  d'elle, puis on retouche. « D'origine » rend la pièce telle que relevée.
+  ambiance pose ensemble les murs, le sol, les teintes des meubles et les
+  lampes (voir `geometry/ambiances`) ; on part d'elle, puis on retouche.
+  « D'origine » rend la pièce telle que relevée.
 */
-export const AMBIANCES: { cle: string; nom: string; peinture: string; sol: string }[] = [
-  { cle: 'scandinave', nom: 'Scandinave', peinture: 'blanc', sol: 'blanchi' },
-  { cle: 'nature', nom: 'Nature', peinture: 'sauge', sol: 'chene' },
-  { cle: 'douceur', nom: 'Douceur', peinture: 'lin', sol: 'blanchi' },
-  { cle: 'terre', nom: 'Terre cuite', peinture: 'terracotta', sol: 'ciment' },
-  { cle: 'mer', nom: 'Bord de mer', peinture: 'bleuGris', sol: 'carrelage' },
-  { cle: 'mineral', nom: 'Minéral', peinture: 'perle', sol: 'beton' },
-  { cle: 'chic', nom: 'Chic', peinture: 'anthracite', sol: 'noyer' },
-  { cle: 'origine', nom: 'D’origine', peinture: ORIGINE, sol: SOL_DEFAUT },
-];
+export { AMBIANCES };
 
 // Une clé du nuancier, ou une couleur libre (`#RRGGBB`) : `hexDePeinture` lit les deux.
 const hexPeinture = (cle: string) => hexDePeinture(cle) ?? MUR_RELEVE.hex;
@@ -432,18 +425,20 @@ export function DecorSheet({
     cochait sur un meuble peint d'une couleur que le nuancier ne connaît pas.
   */
   const pastilleDe = (o: ObjectData) => {
-    if (o.teinte && !TEINTES_MEUBLES.some((t) => t.hex.toLowerCase() === o.teinte!.toLowerCase())) {
-      return { cle: PRISE_LIBRE, nom: COULEUR_PERSONNALISEE, hex: o.teinte };
+    const teinte = o.teinte ?? o.accord?.teinte;
+    if (teinte && !TEINTES_MEUBLES.some((t) => t.hex.toLowerCase() === teinte.toLowerCase())) {
+      return { cle: PRISE_LIBRE, nom: o.teinte ? COULEUR_PERSONNALISEE : 'Couleur du style', hex: teinte };
     }
-    return TEINTES_MEUBLES.find((p) => p.cle === (o.teinte ? cleDeTeinte(o.teinte) : TEINTE_ORIGINE));
+    return TEINTES_MEUBLES.find((p) => p.cle === (teinte ? cleDeTeinte(teinte) : TEINTE_ORIGINE));
   };
 
   /** Un changement compté seulement s'il change quelque chose. */
   const compter = (fait: () => void) => {
     const avant = st().rooms;
     const avantMeubles = st().objects;
+    const avantLampes = st().ceiling;
     fait();
-    if (st().rooms === avant && st().objects === avantMeubles) return;
+    if (st().rooms === avant && st().objects === avantMeubles && st().ceiling === avantLampes) return;
     setFaits((n) => n + 1);
     if (piece) onDecoree?.(piece.id);
   };
@@ -1180,11 +1175,11 @@ export function DecorSheet({
                     return (
                       <>
                         <Text style={s.section} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                          {nbsp(`${nom} : ${pastille?.nom ?? ''}${horsNuancier ? ` ${pastille.hex.toUpperCase()}` : ''}`)}
+                          {nbsp(`${nom} : ${pastille?.nom ?? ''}${horsNuancier && meuble.teinte ? ` ${pastille.hex.toUpperCase()}` : ''}`)}
                         </Text>
                         {nuancier(
                           TEINTES_MEUBLES,
-                          horsNuancier ? PRISE_LIBRE : meuble.teinte ? cleDeTeinte(meuble.teinte) : TEINTE_ORIGINE,
+                          pastille?.cle ?? TEINTE_ORIGINE,
                           (p) => `${nom} : ${p.nom}`,
                           (cle) => compter(() => st().setObjectTeinte(meuble.id, hexDeTeinte(cle))),
                           44,

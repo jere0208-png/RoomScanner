@@ -66,6 +66,7 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import type { Luminaire } from '../geometry/luminaires';
+import { avecLAmbiance, poseeParLApp, sans } from '../geometry/ambiances';
 import { numeroDeCopie } from '../geometry/origineDesLampes';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
 import { sansCesLampes } from '../geometry/lampes';
@@ -7405,25 +7406,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pièce, sinon : quatre appuis pour défaire une ambiance sur deux pièces).
     */
     appliquerAmbiance: (roomIds, peinture, sol) => {
-      const st = get();
-      const vise = new Set(roomIds);
-      const change = st.rooms.some(
-        (r) => vise.has(r.id) && ((r.peinture ?? null) !== peinture || (r.sol ?? null) !== sol || !!r.solTeinte),
-      );
-      if (!change) return;
+      const suite = avecLAmbiance(get(), roomIds, peinture, sol);
+      if (!suite) return;
       pushHistory('ambiance');
-      set({
-        rooms: st.rooms.map((r) => {
-          if (!vise.has(r.id)) return r;
-          const reste = { ...r };
-          delete reste.peinture;
-          delete reste.sol;
-          // L'ambiance pose son sol, avec sa teinte : la teinte libre s'en va.
-          delete reste.solTeinte;
-          return { ...reste, ...(peinture ? { peinture } : {}), ...(sol ? { sol } : {}) };
-        }),
-        dirty: true,
-      });
+      set({ ...suite, dirty: true });
     },
 
     setMurAccent: (roomId, wallId, cle) => {
@@ -7448,12 +7434,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     setObjectTeinte: (objectId, hex) => {
       const st = get();
       const meuble = st.objects.find((o) => o.id === objectId);
-      if (!meuble || (meuble.teinte ?? null) === hex) return;
+      if (!meuble || ((meuble.teinte ?? null) === hex && (hex || !meuble.accord))) return;
       pushHistory(`teinte-${objectId}`);
       set({
-        objects: st.objects.map((o) =>
-          o.id === objectId ? (hex ? { ...o, teinte: hex } : (({ teinte: _retiree, ...reste }) => reste)(o)) : o,
-        ),
+        objects: st.objects.map((o) => {
+          if (o.id !== objectId) return o;
+          const reste = sans(o, 'teinte', 'accord');
+          // « D'origine », choisi : aucune ambiance n'y touche plus.
+          return hex ? { ...reste, teinte: hex } : { ...reste, accord: null };
+        }),
         dirty: true,
       });
     },
@@ -11452,7 +11441,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         avant.roomId,
         faceDuCote(demiFacesDe(jeu.walls, w), sens),
       );
-      set({ objects: st.objects.map((x) => (x.id === id ? { ...o, ...(avant.teinte ? { teinte: avant.teinte } : {}) } : x)), dirty: true });
+      set({ objects: st.objects.map((x) => (x.id === id ? { ...o, ...(avant.teinte ? { teinte: avant.teinte } : {}), ...(avant.accord !== undefined ? { accord: avant.accord } : {}) } : x)), dirty: true });
       return true;
     },
 
@@ -14572,7 +14561,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (pose.retirer.length + pose.ceiling.length + pose.fixtures.length === 0) return;
       pushHistory('eclairage');
       const st = get();
-      set({ ...avecLaPose(st, pose), dirty: true });
+      set({ ...avecLaPose(st, { ...pose, ceiling: pose.ceiling.map(poseeParLApp), fixtures: pose.fixtures.map(poseeParLApp) }), dirty: true });
     },
 
     retirerLampes: (ids) => {

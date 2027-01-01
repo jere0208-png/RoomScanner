@@ -4183,7 +4183,7 @@ export function buildScene(
       : undefined;
     // La teinte CHOISIE passe devant tout (point 9 de la réflexion « grand
     // public ») ; sinon la couleur relevée, quand on la demande.
-    const skin = (source as { teinte?: string }).teinte ?? (opts.showTextures ? teinteDAppareil(obj.category, obj.color && jour(obj.color), obj.modele) : undefined);
+    const skin = source.teinte ?? source.accord?.teinte ?? (opts.showTextures ? teinteDAppareil(obj.category, obj.color && jour(obj.color), obj.modele) : undefined);
     /*
       LA MATIÈRE HABILLE LE MEUBLE — relevé du patron : « un réalisme
       profond ». Quinze volumes du même gris se ressemblent tous ; un frigo
@@ -4445,6 +4445,7 @@ export function buildScene(
       yb,
       // UNE couleur par meuble : plus de dessus ni de côtés relevés à part.
       color: skin,
+      ...(source.accord && !source.teinte ? { accent: source.accord.accent, second: source.accord.second, bois: source.accord.bois } : null),
       attributes: dessin.auMur
         ? [...((source as { attributes?: string[] }).attributes ?? []), 'AuMur:oui']
         : avecLesMursDeLaDouche(obj, (source as { attributes?: string[] }).attributes, walls),

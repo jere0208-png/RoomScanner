@@ -37,6 +37,11 @@ export interface Luminaire {
   blanc?: Blanc;
   /** 0,1 à 1. */
   intensite?: number;
+  /**
+   * L'APP L'A CHOISI, pas la personne : il suit l'ambiance de la pièce (voir
+   * `ambiances`). Sa finition d'avant, ou rien s'il n'avait pas de modèle.
+   */
+  accord?: string;
 }
 
 export interface ModeleDeLuminaire {
@@ -397,7 +402,7 @@ export interface Contexte {
 }
 
 /** Tous les réglages, remplis : ce que la 3D dessine et ce qu'un écran affiche. */
-export type LuminaireComplet = Required<Omit<Luminaire, 'descente'>> & { descente?: number };
+export type LuminaireComplet = Required<Omit<Luminaire, 'descente' | 'accord'>> & { descente?: number };
 
 /** LE LUMINAIRE D'UN POINT QUI N'EN A PAS : sobre, selon la pièce, jamais une ampoule nue. */
 export function luminaireParDefaut(point: PointDeLumiere, c: Contexte = {}): LuminaireComplet {
