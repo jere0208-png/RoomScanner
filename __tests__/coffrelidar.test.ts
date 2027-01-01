@@ -16,11 +16,14 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { avecCoffresDuLidar, coffreDuProfil, lireLeProfil, type ProfilDessus } from '../src/geometry/coffreLidar';
+import { COFFRES_LUS, avecCoffresDuLidar, coffreDuProfil, lireLeProfil, type ProfilDessus } from '../src/geometry/coffreLidar';
 import { avecLesBordsDuLidar } from '../src/geometry/logique';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { buildScene } from '../src/geometry/scene3d';
 import { MAQUETTE } from '../src/ui/maquette';
+
+// Ces épreuves jugent la boîte elle-même ; livrée éteinte, voir `coffreeteint`.
+COFFRES_LUS.poser = true;
 
 const lire = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
 

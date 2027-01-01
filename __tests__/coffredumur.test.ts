@@ -24,6 +24,10 @@ import { hasard } from '../tools/epreuves/scenesDuScan';
 import { filmerHaut, tirerHaut, type SceneDeHaut } from '../tools/epreuves/scenesDesRetombees';
 import { baveDuScan, filmer, type Prise, type V3 } from '../tools/epreuves/camera';
 import { CONDITIONS_MUR } from '../tools/epreuves/scenesDesMurs';
+import { COFFRES_LUS } from '../src/geometry/coffreLidar';
+
+// Ces épreuves jugent la boîte elle-même ; livrée éteinte, voir `coffreeteint`.
+COFFRES_LUS.poser = true;
 
 /** Un mur de `a` à `b`, dont le haut est à `haut`. */
 const mur = (id: string, a: [number, number], b: [number, number], haut: number): SurfaceData => {
@@ -341,6 +345,20 @@ describe('les murs qui doivent rester bas', () => {
     expect(haut(piece(2, 2.6, 2, 2.6), 'nord')).toBeCloseTo(2, 2);
     const vu = { mur: 'nord', longueur: L, cote: 1, place: [L / 2, 0, 1, 0], etat: 'pente' as const };
     expect(haut(piece(2, 2.6, 2.6, 2.6), 'nord', { hautsDesMurs: [vu] })).toBeCloseTo(2, 2);
+  });
+  it('une cloison voulue basse : le plafond se voit devant, mais rien ne le joint ; et elle ne fait monter personne', () => {
+    for (const graine of [61, 62, 63]) {
+      const h = hasard(graine);
+      const s = tirerHaut('cloisonBasse', h);
+      s.mur.cadre = { dw: 0, angle: 0, d0: 0, d1: 0 };
+      const d = filmerHaut(s, h, CONDITIONS_MUR['vrai relevé']);
+      expect(lireLeDessus(deplierLeHaut(d.points), d.longueur, d.bave).monte).toBe(0);
+      const [L, H] = [s.mur.L, s.mur.H];
+      const surfaces = [mur('nord', [0, 0], [L, 0], s.arret), mur('est', [L, 0], [L, 3], H), mur('sud', [L, 3], [0, 3], H), mur('ouest', [0, 3], [0, 0], H)];
+      const r = avecLesHautsDesMurs({ modelPath: '', surfaces, objects: [], dessusDesMurs: [{ ...d, id: 'nord', place: [L / 2, 0, 1, 0] }] } as unknown as ScanResult);
+      const nord = scanner(r).murs.find((w) => w.id === 'nord')!;
+      expect(Math.abs(nord.yCenter + nord.height / 2 - s.arret)).toBeLessThan(0.03);
+    }
   });
   it('le faux plafond de toute la pièce', () => {
     const vu = { mur: 'nord', longueur: L, cote: 1, place: [L / 2, 0, 1, 0], etat: 'plafond' as const, plafond: 0.004 };
