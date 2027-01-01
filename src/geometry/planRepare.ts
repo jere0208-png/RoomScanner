@@ -148,8 +148,8 @@ function piecesLisibles(c: Plan): Plan {
   const rooms = change(c.rooms, (r) => {
     if (!r || typeof r !== 'object') return r;
     const bancale = r.wallIds !== undefined && !(Array.isArray(r.wallIds) && r.wallIds.every((id) => typeof id === 'string'));
-    const baies: unknown = r.baiesPosees;
-    const perdues = baies !== undefined && !(Array.isArray(baies) && baies.every((b) => typeof b?.id === 'string'));
+    const baies = (r as { baiesPosees?: unknown }).baiesPosees;
+    const perdues = baies !== undefined && !(Array.isArray(baies) && baies.every((b: { id?: unknown } | null) => typeof b?.id === 'string'));
     if (typeof r.name === 'string' && !bancale && !perdues) return r;
     return { ...r, ...(perdues ? { baiesPosees: undefined } : {}), name: typeof r.name === 'string' ? r.name : '', ...(bancale ? { wallIds: Array.isArray(r.wallIds) ? r.wallIds.filter((id) => typeof id === 'string') : [] } : {}) };
   });
