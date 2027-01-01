@@ -12,6 +12,7 @@ import type { Fixture, FixtureKind } from './electrical';
 import { pointInPolygon } from './appearance';
 import { segLength, wallQuads, type Pt, type WallSeg } from './floorplan';
 import type { CeilingFixture, CeilingKind } from './ceiling';
+import { numeroNeuf } from './numeroNeuf';
 
 /*
   ON POSE À LA COTE DU MÉTIER, PAS À LA HAUTEUR DU DOIGT.
@@ -318,9 +319,7 @@ export function ancrerElec(
   ancres: AncreElec[],
   walls: WallSeg[],
   rooms: { id: string; outline?: Pt[] }[],
-  /** Fabrique un identifiant : le magasin a le sien. */
-  id: (prefixe: string, n: number) => string = (p, n) =>
-    `${p}-vis-${n}-${Math.random().toString(36).slice(2, 6)}`,
+  id: (prefixe: string, n: number) => string = (p) => numeroNeuf(`${p}-vis`),
 ): { fixtures: Fixture[]; ceiling: CeilingFixture[]; mots: string[] } {
   const quads = wallQuads(walls);
   const fixtures: Fixture[] = [];
