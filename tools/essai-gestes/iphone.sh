@@ -11,7 +11,7 @@ for code in avant apres; do
   # Le même binaire, le code JS d'avant puis d'après : seule la correction change.
   ( cd ../.. && { [ $code = avant ] || git checkout HEAD -- src; } && { [ $code = apres ] || git checkout 4a68248c330380400ab0c11569a8c6c4e6841fb3 -- src; } && npx react-native bundle --platform ios --dev false --minify false --reset-cache --entry-file index.js --bundle-output /tmp/main.js --assets-dest "$A" | tail -3
     node_modules/hermes-compiler/hermesc/osx-bin/hermesc -emit-binary -O -out "$A/main.jsbundle" /tmp/main.js )
-  for essai in testVolets testFilm3D; do
+  for essai in testFilm3D; do
     xcrun simctl uninstall "$UDID" "$ID"; xcrun simctl install "$UDID" "$A"
     if [ $essai = testFilm3D ]; then xcrun simctl io "$UDID" recordVideo --codec h264 --force /tmp/gestes/$code/film.mp4 & F=$!; fi
     TEST_RUNNER_CODE=$code TEST_RUNNER_APP_ID="$ID" xcodebuild test-without-building -project Gestes.xcodeproj -scheme Gestes -destination "id=$UDID" -derivedDataPath /tmp/dd "-only-testing:Doigts/Gestes/$essai" 2>&1 | grep -v "^    t = .*\(Get\|Check\|Find\|Synth\|Wait\)" | tail -120

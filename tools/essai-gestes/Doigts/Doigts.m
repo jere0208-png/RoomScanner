@@ -20,10 +20,17 @@ void deuxDoigts(CGPoint m, CGFloat ecart, CGFloat angle, CGFloat fois, CGFloat t
   [[XCUIDevice.sharedDevice eventSynthesizer] synthesizeEvent:e completion:^(BOOL ok, NSError *x) { fini(ok ? nil : (x.description ?: @"refusé")); }];
 }
 
+static id appui(CGPoint p) {
+  id e = [[NSClassFromString(@"XCSynthesizedEventRecord") alloc] initWithName:@"appui" interfaceOrientation:1];
+  id t = [[NSClassFromString(@"XCPointerEventPath") alloc] initForTouchAtPoint:p offset:0]; [t liftUpAtOffset:0.05]; [e addPointerEventPath:t]; return e;
+}
+// Deux événements, le second demandé `apres` secondes après le premier, sans rien chercher entre les deux :
+// dans un seul événement, le second appui n'arrivait jamais à l'app.
 void deuxAppuis(CGPoint a, CGPoint b, double apres, void (^fini)(NSString *)) {
-  id e = [[NSClassFromString(@"XCSynthesizedEventRecord") alloc] initWithName:@"deux appuis" interfaceOrientation:1];
-  // Un seul tracé, levé puis reposé : du second d'une paire, le simulateur ne livrait rien.
-  id p = [[NSClassFromString(@"XCPointerEventPath") alloc] initForTouchAtPoint:a offset:0];
-  [p liftUpAtOffset:0.06]; [p moveToPoint:b atOffset:apres - 0.01]; [p pressDownAtOffset:apres]; [p liftUpAtOffset:apres + 0.06]; [e addPointerEventPath:p];
-  [[XCUIDevice.sharedDevice eventSynthesizer] synthesizeEvent:e completion:^(BOOL ok, NSError *x) { fini(ok ? nil : (x.description ?: @"refusé")); }];
+  id s = [XCUIDevice.sharedDevice eventSynthesizer]; NSDate *t0 = NSDate.date;
+  [s synthesizeEvent:appui(a) completion:^(BOOL ok, NSError *x) { NSLog(@"APPUI 1 rendu à %.3f %@", -t0.timeIntervalSinceNow, x); }];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(apres * NSEC_PER_SEC)), dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+    NSLog(@"APPUI 2 demandé à %.3f", -t0.timeIntervalSinceNow);
+    [s synthesizeEvent:appui(b) completion:^(BOOL ok, NSError *x) { NSLog(@"APPUI 2 rendu à %.3f %@", -t0.timeIntervalSinceNow, x); fini(ok ? nil : (x.description ?: @"refusé")); }];
+  });
 }
