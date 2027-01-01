@@ -195,7 +195,6 @@ function plafondAuMur(profil: readonly (number | undefined)[]): number | undefin
   return large !== undefined && large < Math.max(...loin) - 0.05 ? large : undefined;
 }
 
-/** `face` : une face plane dont on n'a pas vu le dessous (`sansDessous`). `auLoin` : le plafond loin d'un mur que l'on croit sous une pente. */
 /**
  * Un coffre au-dessus de rideaux passe parfois pour une pente. Mais sa face est
  * D'APLOMB : même avancée du haut du mur au plafond, quand un rampant recule en montant.
@@ -219,6 +218,7 @@ function faceDAplomb(points: readonly PointDuHaut[], longueur: number, H: number
   return debout.size >= cols * REMPLI.part;
 }
 
+/** `face` : une face plane dont on n'a pas vu le dessous (`sansDessous`). `auLoin` : le plafond loin d'un mur que l'on croit sous une pente. */
 type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'monte' | 'coffre' | 'raison' | 'preuves'> & { face?: { de: number; a: number; avance: number }; auLoin?: number };
 
 /**
