@@ -27,6 +27,7 @@ import {
   planDifferentials,
   roomInputsOf,
   roomUse,
+  type RoomUse,
   priseDeCuisine,
   type Circuit,
   type Differential,
@@ -255,6 +256,26 @@ export function tableauDepuisLePlan(
 }
 
 /**
+ * LES PIÈCES DE TOUT LE LOGEMENT, comprises niveau par niveau (`marquerCuisines`) :
+ * le nombre de pièces principales, les RJ45 et les circuits se comptent sur elles.
+ */
+export function piecesComprises<T extends RoomShape & { id: string; name?: string; kind?: RoomKind | null; niveau?: number }>(
+  walls: WallSeg[],
+  rooms: T[],
+  objects: ObjectData[],
+) {
+  return niveauxPresents(walls, rooms).flatMap((n) => {
+    const x = filtrerAuNiveau({ walls, openings: [] as WallSeg[], rooms, fixtures: [] as Fixture[], photos: [], objects, ceiling: [] }, n);
+    return marquerCuisines(
+      x.rooms.map((r): typeof r & { name: string; equipeeCuisine?: boolean; usage?: RoomUse } => ({ ...r, name: r.name ?? '' })),
+      roomParts(x.walls, x.rooms),
+      x.objects,
+      rooms,
+    );
+  });
+}
+
+/**
  * LES CIRCUITS DE TOUT LE LOGEMENT — tous niveaux confondus : un tableau
  * dessert la maison entière. Chaque appareil est rattaché à sa pièce sur
  * SON niveau, comme le fait l'écran du plan, puis les circuits se forment
@@ -272,7 +293,8 @@ export function circuitsDuLogement(
 ): Circuit[] {
   if (fixtures.length === 0 && ceiling.length === 0) return [];
   const placement = new Map<string, string>();
-  const pieces = new Map<string, { id: string; name: string; kind?: RoomKind | null; equipeeCuisine?: boolean }>();
+  const comprises = piecesComprises(walls, rooms, objects);
+  const pieces = new Map(comprises.map((r) => [r.id, r]));
   for (const n of niveauxPresents(walls, rooms)) {
     const x = filtrerAuNiveau(
       { walls, openings: [], rooms, fixtures, photos: [], objects, ceiling },
@@ -280,9 +302,7 @@ export function circuitsDuLogement(
     );
     if (x.fixtures.length === 0) continue;
     const parts = roomParts(x.walls, x.rooms);
-    const nommees = marquerCuisines(x.rooms.map((r) => ({ ...r, name: r.name ?? '' })), parts, x.objects);
-    for (const r of nommees) pieces.set(r.id, r);
-    const p = fixturePlacement(x.fixtures, x.walls, roomInputsOf(nommees, parts));
+    const p = fixturePlacement(x.fixtures, x.walls, roomInputsOf(x.rooms.map((r) => ({ ...r, name: r.name ?? '' })), parts));
     for (const [k, v] of p) placement.set(k, v);
   }
   const pieceDe = (f: Fixture) => pieces.get(placement.get(f.id) ?? '');
@@ -293,7 +313,7 @@ export function circuitsDuLogement(
     (f) => pieceDe(f)?.id,
     ceiling,
     (id) => rooms.find((r) => r.id === id)?.name,
-    nombreDePrincipales(rooms),
+    nombreDePrincipales(comprises),
     surfaceDuLogement(walls, rooms),
     reperes,
   );

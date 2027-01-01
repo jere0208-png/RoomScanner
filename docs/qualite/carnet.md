@@ -320,7 +320,7 @@ Règle : un cadre a un rayon de 24, une ligne est une capsule. À voir sur iPhon
 
 ## Tour 3, constats du 29/12, contredits le même jour
 
-CORRIGÉS : S1, S2, S4, S5, S8, E1 à E7. Restes : un lave-linge entièrement sous une fenêtre reçoit une 20 A sans son sigle ;
+CORRIGÉS : S1, S2, S4, S5, S8, E1 à E7. Restes : un lave-linge entièrement sous une fenêtre (corrigé le 01/01, sauf porte-fenêtre) ;
 « Face au mur », dessin très petit quand la règle est ouverte avec un appareil choisi ; un tableau déjà constitué ne gagne pas
 le départ « Prises cuisine » (il ne suit aucune modification du plan, comme avant).
 À NE PAS RESIGNALER (choix déjà faits) : S3 (le catalogue s'ouvre sur la famille de la pièce ou du meuble choisi, sinon
@@ -400,8 +400,8 @@ Tour 5, vagues 2 et 3 (30/12), PUBLIÉ : « Dessiner » (deux pièces sous le m�
 « Pièce non ajoutée » ; « Recalculer » qui répond ; « Recommencer » après un assemblage raté ; consignes jamais affichées retirées) ; page de
 garde à quatre niveaux ; électricité, points 1 à 4 (plaque de la fiche en 6 mm² / 32 A, tableau hors salle d'eau et WC, prise du lave-linge
 hors volumes, cuisine ouverte = séjour sur la surface moins 8 m² + six socles, d'après les guides Schneider et EDF).
-Électricité, points 5 à 9 : LIVRÉS (30/12, `tour5elec`). Restes : multifilaire incomplet quand un circuit mêle simples et va-et-vient ; permutateur
-compté 3 fils au lieu de 4.
+Électricité, points 5 à 9 : LIVRÉS (30/12, `tour5elec`). Restes, multifilaire des circuits mêlés et
+permutateur à 4 fils : corrigés le 01/01 (`tour8elecsuite`).
 Idée notée, pas un défaut : encastrer la plaque dans un îlot (celle du catalogue est un meuble complet, elle se range à côté).
 À voir sur iPhone : où RoomPlan arrête ses murs entre deux pièces ; l'avertissement « Il manque un mur » (natif, `trouDuContour`), muet
 44 fois sur 48 dans les essais. Ensuite, par deux : plan 2D et novice ; simplicité et robustesse ; concurrence.
@@ -634,7 +634,7 @@ Chauffage et antenne, 01/01 (`tour8/tableau-stable`). Le texte en vigueur est la
 4. « washerDryer », le seul mot de l'iPhone pour les deux, devenait un sèche-linge : circuit et mots faux. Corrigé.
 5. Le compte rendu disait « Tableau électrique : Salle d'eau » pour un tableau posé côté entrée de la cloison. Corrigé.
 6. La télévision face au lit tombait devant la fenêtre : juste à côté maintenant.
-Restent : un studio que le scan nomme « Chambre » n'a ni tableau ni seconde RJ45 (le contrôle le dit) ; derrière une table, la télévision du séjour se pose quand même face au canapé.
+Les deux restes (studio nommé « Chambre », télévision derrière une table) : corrigés, voir « Normes auto comprend le logement ».
 Numéros : `tableauvivant` rendait 14 au lieu de 13 quand deux disjoncteurs clipsés dans la même milliseconde tiraient les mêmes trois lettres (1 fois sur 3 600 attendue, 3 sur 30 000 mesurées). Tout ce que l'app numérote passe désormais par `numeroNeuf` ou `marqueNeuve` (heure, rang dans la séance, hasard) : murs, baies, pièces, meubles, appareils, lampes, notes, mesures, photos, plans, dossiers, et la marque d'un relevé ajouté à un autre. Épreuve `numerosuniques`, heure et hasard arrêtés ; elle refuse aussi qu'un fichier refasse un numéro dans son coin. Les murs et meubles du scan gardent l'identifiant de RoomPlan.
 Un plan déjà enregistré qui porte deux fois le même numéro se répare à l'ouverture (`sansDoublon`, à chaque lancement, sans toucher à `SCHEMA_PLAN`) : le second devient `…~2`, rien ne part ni ne bouge, et lampe, circuit, rangée et mur retrouvent le leur. Sur le T2 relevé, les 35 paires d'appareils de même sorte mises au même numéro reviennent toutes à l'identique. Coût : 4 ms pour deux cents plans, que leur lecture prend en 21 (au poste, pas sur un iPhone).
 
@@ -702,5 +702,17 @@ Les plans abîmés, 01/01/2027 (`tour8/plans-abimes`). Un plan abîmé s'ouvre r
 5. Une liste qui n'en est plus une (`walls` en texte) laisse le plan « illisible », gardé tel quel. Une date illisible n'est pas réparée.
 6. Cuisine des formats 2 et 3 : redécoupée seulement si le plan vient d'un scan et n'a jamais été modifié (`createdAt` = `updatedAt`). Ailleurs rien ne dit quels meubles ont été rangés à la main. La hotte et la façade effacées par l'ancienne découpe ne reviennent pas.
 7. Épreuves : `plansrepares` (25 abîmes, cinq sortes de plans, d'ouvrir à exporter), `plansabimes` (chaque version). Un nouvel abîme s'ajoute en une ligne à la liste.
+
+« Normes auto » comprend le logement, 01/01/2027 (`tour8/elec-suite`). L'usage d'une pièce se lit dans ses meubles et dans le logement entier, pas dans son seul nom (`comprendreLesPieces`, champ `usage`, lu par `usageDe`). La suite, pour qui reprend :
+1. Le nom affiché ne change pas : un studio reste « Chambre » à l'écran, équipé en séjour et cuisine. Proposer de le renommer serait un choix d'écran, pas fait.
+2. `tools/placement-elec/juge.ts` juge sans lire le code de l'app ; `comme-lecran.ts` rejoue le geste de l'écran ; `essais.ts` ajoute dix-neuf logements piégés. Épreuves `tour8elecsuite` et `tour8elecjuge`. Une règle nouvelle se met d'abord au juge.
+3. Ce que l'app dit ne pas pouvoir faire (`dit-`) n'est pas compté comme une faute : douche à l'italienne dans moins de 5 m² (tout est en volume), mur de 1,15 m, cuisine sans plan libre.
+4. Reste : la commande à plus de 90 cm de la poignée alors qu'un pan est libre à côté, 38 fois sur 6 000 tirages (66 avant). Souvent une douche à l'italienne, dont l'app compte les volumes plus largement que le juge.
+5. Reste : un canapé qui n'a aucune place en face de lui garde sa télévision de côté (4 sur 6 000, 93 avant) ; un réfrigérateur devant une porte-fenêtre a sa prise à côté.
+6. Reste : un lave-linge devant une porte-fenêtre plus large que lui n'a pas de place ; l'app le dit, et pose une 20 A sans nom sur un autre mur.
+7. Reste : un interrupteur derrière une coiffeuse (1 tirage sur 9 000) ; deux pièces de même nom sur deux niveaux se confondent dans les phrases du contrôle ; un tableau déjà constitué ne gagne pas le départ « Prises cuisine ».
+8. Nos 1,20 m autour d'une douche sans receveur, les 60 cm ailleurs et les comptes de prises viennent des guides déjà cités ; le texte de la norme n'a pas été lu. « Face au canapé à 45° » et « pas à moins d'un mètre derrière une table » sont des choix de métier, pas la norme.
+9. Micro-ondes, lavabo et petit réfrigérateur ne font pas une cuisine ; il faut des feux, ou un évier avec un réfrigérateur, un lave-vaisselle ou un four. Une chambre d'étudiant avec évier et réfrigérateur est donc équipée en studio.
+10. Essayé sur des logements inventés et des scans simulés seulement : aucun vrai relevé de studio.
 
 À reprendre sur « face au mur » (vu sur les planches du 01/01/2027) : le mur de cadres « En escalier » laisse encore une bande vide entre le mur et le tiroir ; des noms de tuiles sont coupés (« Étagère sur équer… », « Étagère à crémaill… », « Télévision mur… » en grand texte) ; en 375 × 667, le message « Place libre » couvre la hauteur affichée.

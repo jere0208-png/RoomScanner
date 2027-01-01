@@ -247,7 +247,7 @@ import {
 } from '../geometry/nfc15100';
 import { TableauFiniSheet } from '../components/TableauFiniSheet';
 import { useTableauDeReference } from '../store/tableauDeReference';
-import { circuitsDuLogement } from '../geometry/tableauFini';
+import { circuitsDuLogement, piecesComprises } from '../geometry/tableauFini';
 import { buildMaterialPdf, materialFilename, toBase64 } from '../export/pdf';
 import { buildMetreCsv, metreFilename, type RoomMetre } from '../export/csv';
 import { piecesAPlacer } from '../geometry/accroche';
@@ -696,9 +696,12 @@ export function ResultScreen() {
   const reference = useTableauDeReference();
   // Ses rangées disent où sont ses manettes : c'est elles que le contrôle mesure.
   const rangeesDuTableau = reference.tableau ? implanter(reference.tableau).rangees : undefined;
+  // À quoi sert chaque pièce se lit dans ses meubles ; le doigt qui en tient un n'y change rien.
+  const aComprendre = useFigePendantLeGeste(useMemo(() => ({ murs: tousLesMurs, pieces: toutesLesPiecesDuLogement, meubles: tousLesMeubles }), [tousLesMurs, toutesLesPiecesDuLogement, tousLesMeubles]));
+  const piecesDuLogement = useMemo(() => piecesComprises(aComprendre.murs, aComprendre.pieces, aComprendre.meubles), [aComprendre]);
   const logement = useMemo(
-    () => ({ ...logementEntier(toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond), rangees: rangeesDuTableau }),
-    [toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond, rangeesDuTableau],
+    () => ({ ...logementEntier(piecesDuLogement, tousLesAppareils, toutLePlafond), rangees: rangeesDuTableau }),
+    [piecesDuLogement, tousLesAppareils, toutLePlafond, rangeesDuTableau],
   );
   /*
     L'ÉCRAN NE MONTRE QU'UN ÉTAGE.
@@ -4015,7 +4018,10 @@ export function ResultScreen() {
     `fixturePlacement` est le plus lourd des trois : il passe par
     `interiorSide`, qui redécoupe le logement pour CHAQUE appareil.
   */
-  const roomInputs = useMemo(() => roomInputsOf(rooms, parts), [rooms, parts]);
+  const roomInputs = useMemo(() => {
+    const comprises = new Map(piecesDuLogement.map((r) => [r.id, r]));
+    return roomInputsOf(rooms.map((r) => ({ ...r, usage: comprises.get(r.id)?.usage })), parts);
+  }, [rooms, parts, piecesDuLogement]);
   const wallRooms = useMemo(() => wallToRooms(roomInputs), [roomInputs]);
   const placement = useMemo(
     () => fixturePlacement(fixtures, walls, roomInputs),
@@ -4025,7 +4031,7 @@ export function ResultScreen() {
    * Plans de travail par mur : la règle des 1,30 m dit « hors plan de
    * travail », encore faut-il savoir où il y en a un.
    */
-  const wallWorktops = useMemo(() => plansDeTravailParMur(walls, rooms, objects), [walls, rooms, objects]);
+  const wallWorktops = useMemo(() => plansDeTravailParMur(walls, roomInputs, objects), [walls, roomInputs, objects]);
 
   /**
    * Cheminement des gaines et métré : même source que l'export, pour que le
@@ -4056,8 +4062,8 @@ export function ResultScreen() {
 
   // Pour les circuits seulement ; `roomInputs`, au contrôle, reste sans marque.
   const piecesDesCircuits = useMemo(
-    () => marquerCuisines(fige.rooms, fige.parts, fige.objects),
-    [fige.rooms, fige.parts, fige.objects],
+    () => marquerCuisines(fige.rooms, fige.parts, fige.objects, toutesLesPiecesDuLogement),
+    [fige.rooms, fige.parts, fige.objects, toutesLesPiecesDuLogement],
   );
   const cheminements = useMemo(
     () => planRoutes(fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings, reperes),
@@ -5852,7 +5858,7 @@ export function ResultScreen() {
           // Le logement, avec ce qu'on vient de poser à ce niveau.
           {
             ...logementEntier(
-              toutesLesPiecesDuLogement,
+              piecesDuLogement,
               [...tousLesAppareils.filter((f) => !fx.some((x) => x.id === f.id)), ...fx],
               [...toutLePlafond.filter((c) => !cl.some((x) => x.id === c.id)), ...cl],
             ),

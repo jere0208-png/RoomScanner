@@ -137,7 +137,7 @@ describe('les analyses attendent que le doigt se lève', () => {
   it('l’écran du plan lit le plan figé pour ses analyses, et la visite aussi', () => {
     const plan = lire('src/screens/ResultScreen.tsx');
     expect(plan).toContain('const fige = useFigePendantLeGeste({');
-    expect(plan).toContain('marquerCuisines(fige.rooms, fige.parts, fige.objects)');
+    expect(plan).toContain('marquerCuisines(fige.rooms, fige.parts, fige.objects');
     expect(plan).toMatch(/planRoutes\(fige\.walls, piecesDesCircuits, fige\.parts, fige\.fixtures/);
     expect(plan).toMatch(/checkPlan\(fige\.walls, fige\.rooms, fige\.openings\)/);
     expect(lire('src/components/Exploration.tsx')).toContain('useFigePendantLeGeste(useMemo(');
