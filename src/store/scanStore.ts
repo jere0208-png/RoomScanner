@@ -5945,7 +5945,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   // Et « rien » s'écrit de deux façons (champ absent, ou `null`) : c'est le même rien.
   const auDixieme = (_: string, v: unknown) =>
     typeof v === 'number' ? Math.round(v * 1e4) / 1e4 + 0 : v ?? undefined;
-  const memeListe = (a: unknown, b: unknown) =>
+  const pareil = (a: unknown, b: unknown) =>
     JSON.stringify(a ?? null, auDixieme) === JSON.stringify(b ?? null, auDixieme);
   const pointVide = (point: Snapshot, st: ScanState): boolean => {
     if (point.renomme) return false;
