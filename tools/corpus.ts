@@ -285,7 +285,7 @@ function jouer(nom: string, dit: Dit, condition: string, graine: number, dite: B
   (globalThis as any).FILM = `${nom} ${condition} ${graine}`; (globalThis as any).BORD = undefined;
   const c = (V[nom] ?? F[nom])(h);
   c.p.pleins.push(...c.vrais);
-  (globalThis as any).BORD = c.bord;
+  (globalThis as any).BORD = c.bord; (globalThis as any).LONGER = c.basse && nom.startsWith('refend') && !process.env.OBLIQUE ? c.basse.z : undefined;
   const { L, P, H: H0, rampant } = c.p;
   const [seul, chute] = [Math.floor(h.nu() * 4), h.entre(0.1, 0.5)];
   // Dans la face du volume, pas à son dessous : le relevé réel l'a fait, à 7 et 10 cm.

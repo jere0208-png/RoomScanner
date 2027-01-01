@@ -39,6 +39,9 @@ jobs:
       - run: npm ci --ignore-scripts
       - id: q
         run: if ${{ needs.film.result == 'success' }}; then echo "r=${{ github.run_id }}"; else echo "r=$(cat tools/passage)"; fi >> $GITHUB_OUTPUT
+      - if: needs.film.result != 'success'
+        uses: actions/download-artifact@v4
+        with: { pattern: 'c-*', path: corpus, merge-multiple: true, run-id: '53143711190', github-token: '${{ github.token }}' }
       - uses: actions/download-artifact@v4
         with: { pattern: 'c-*', path: corpus, merge-multiple: true, run-id: '${{ steps.q.outputs.r }}', github-token: '${{ github.token }}' }
       - run: |

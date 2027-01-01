@@ -192,6 +192,16 @@ function visiter(p: Piece, h: Hasard, reg: (typeof CONDITIONS_DU_LOGEMENT)[strin
       prises.push({ oeil: [oeil[0], Math.min(oeil[1], plafondNu(p, oeil[2]) - 0.2), oeil[2]], vise: enPiece(vise), passage });
     }
   }
+  // Un mur entre deux pièces se longe aussi, de chaque côté, comme les autres.
+  const milieu = (globalThis as any).LONGER as number | undefined;
+  if (milieu !== undefined) for (const cote of [1, -1]) {
+    const n = 2 * Math.max(3, Math.round((images * p.L) / 8)); const sens = h.nu() < 0.5 ? 1 : -1;
+    for (let k = 0; k < n; k++) {
+      const passage = k < n / 2 ? 0 : 1; const s = ((k % (n / 2)) + h.nu()) / (n / 2); const u = p.L / 2 + (passage ? -sens : sens) * (s - 0.5) * (p.L - 0.8);
+      const fond = cote > 0 ? p.P - milieu : milieu;
+      prises.push({ oeil: [u, h.entre(1.35, 1.55), milieu + cote * Math.min(fond - 0.4, h.entre(1.4, 2.4))], vise: [u + h.entre(-0.9, 0.9), viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(k * 1.9 + sens)), milieu], passage });
+    }
+  }
   return retenir(filmer((o, d) => toucher(p, o, d), prises, h, reg), h);
 }
 
