@@ -529,6 +529,17 @@ private func lesEndroits() {
   let quandTrou = f.g.suites.first { $0.rang == .trou }?.a ?? 999
   verifier("endroits : on ignore tout, et le mur qui manque se dit dans la demi-minute",
            quandTrou <= 30, "\(quandTrou) s ; \(f.g.suites.map { "\($0.rang) \($0.a)" })")
+  // Vu dans le film : on marche, et le trou redevenait neuf à chaque pas de trop ; un mur arrive, et son angle passait devant le trou qu'il laisse.
+  var w = Suivi()
+  w.jouer(0, 60, troue, ferme: false) { t in Int(t) % 5 == 4 ? (-1.6, -1.6, 0, -0.45) : (0, 0.3, 0, -0.45) }
+  let enMarchant = w.g.suites.first { $0.rang == .trou }?.a ?? 999
+  verifier("endroits : on marche dans la pièce, et le mur qui manque se dit dans la demi-minute",
+           enMarchant <= 30, "\(enMarchant) s ; \(w.g.suites.map { "\($0.rang) \($0.a)" })")
+  var q = Suivi()
+  q.jouer(0, 30, troue.filter { $0.id == "nord" }, ferme: false) { _ in (0, 0.3, 0, -0.45) }
+  q.jouer(30, 60, troue, ferme: false) { _ in (0, 0.3, 0, -0.45) }
+  verifier("endroits : un mur arrive tard, et le trou passe avant son angle",
+           q.g.suites.first?.rang == .trou, "\(q.g.suites.map { "\($0.rang) \($0.a)" })")
   var h = Suivi()
   var ferme = false
   for k in 0..<100 where !ferme {
