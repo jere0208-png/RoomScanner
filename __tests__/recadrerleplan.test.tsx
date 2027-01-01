@@ -15,6 +15,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(async () => undefined),
   removeItem: jest.fn(async () => undefined),
 }));
+let mockCalme = false;
+jest.mock('../src/ui/useReduceMotion', () => ({
+  ...jest.requireActual('../src/ui/useReduceMotion'),
+  reduireLesAnimations: () => mockCalme,
+}));
 
 import fs from 'fs';
 import path from 'path';
@@ -32,6 +37,7 @@ let demonter: (() => void) | null = null;
 afterEach(() => {
   demonter?.();
   demonter = null;
+  mockCalme = false;
 });
 
 type P = { x: number; y: number };
@@ -172,6 +178,60 @@ describe.each([['en lecture', false], ['en Édition', true]] as const)('%s', (_,
       expect(p.offert()).toBeNull();
     }
   });
+});
+
+it('le retour glisse, sans saut, sans redessiner le plan, et finit vite', () => {
+  const p = plan();
+  const encre = p.encre();
+  p.doigts.pincer(1.6, 0.7);
+  p.doigts.glisser(40, 120);
+  act(() => jest.advanceTimersByTime(1000));
+  p.relever();
+  const avant = p.encre();
+  const loin = ecart(avant, encre);
+  p.recadrer(0);
+  // À l'appui, rien ne saute : le dessin neuf part d'où l'on était.
+  expect(ecart(p.encre(), avant)).toBeLessThan(0.5);
+  const dessines = p.traits().map((n) => n.props);
+  let ici = p.encre();
+  let reste = loin;
+  for (let ms = 0; ms < 400; ms += 16) {
+    act(() => jest.advanceTimersByTime(16));
+    const la = p.encre();
+    expect(ecart(la, ici)).toBeLessThan(loin * 0.25);
+    expect(ecart(la, encre)).toBeLessThanOrEqual(reste + 0.01);
+    [ici, reste] = [la, ecart(la, encre)];
+    if (ms === 80) expect(reste).toBeGreaterThan(5);
+  }
+  expect(reste).toBeLessThan(0.01);
+  expect(p.traits().every((n, i) => n.props === dessines[i])).toBe(true);
+});
+
+it('un doigt posé pendant le retour tient le plan là où il le voit', () => {
+  const p = plan();
+  const encre = p.encre();
+  p.doigts.glisser(20, 190);
+  p.recadrer(90);
+  const ici = p.encre();
+  expect(ecart(ici, encre)).toBeGreaterThan(5);
+  p.doigts.glisser(30, 0);
+  p.relever();
+  const pousse = ici.map((q) => ({ x: q.x + 30, y: q.y }));
+  expect(ecart(p.encre(), pousse)).toBeLessThan(0.5);
+  act(() => jest.advanceTimersByTime(1000));
+  p.relever();
+  expect(ecart(p.encre(), pousse)).toBeLessThan(0.5);
+  p.recadrer();
+  expect(ecart(p.encre(), encre)).toBeLessThan(0.5);
+});
+
+it('« Réduire les animations » : il y est tout de suite', () => {
+  const p = plan();
+  const encre = p.encre();
+  p.doigts.glisser(20, 190);
+  mockCalme = true;
+  p.recadrer(0);
+  expect(ecart(p.encre(), encre)).toBeLessThan(0.5);
 });
 
 describe('la vue change aussi sans geste : l’encre et les noms restent ensemble', () => {

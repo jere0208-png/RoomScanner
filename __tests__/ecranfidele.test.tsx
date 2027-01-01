@@ -520,6 +520,7 @@ const fmt = (ps: Pt[]) => ps.map((p) => `(${p.x.toFixed(1)}, ${p.y.toFixed(1)})`
 function monter() {
   ecran.vider();
   let tree: Arbre | null = null;
+  let recadrer: (() => void) | null = null;
   act(() => {
     useScanStore.setState({
       walls: MURS,
@@ -540,6 +541,9 @@ function monter() {
           selectedWallId={null}
           onSelectWall={() => {}}
           filigrane={REPERES}
+          onRecadreur={(f) => {
+            recadrer = f ?? recadrer;
+          }}
         />
       </React.Profiler>,
     );
@@ -765,6 +769,24 @@ function monter() {
           }
         },
       );
+    },
+    /**
+     * « Recadrer » : à l'appui l'écran ne saute pas, puis le plan est à `ou`.
+     * Avec `arret`, on le laisse en chemin, après tant de millisecondes.
+     */
+    recadrer(ou: Pt[], arret?: number) {
+      const n0 = ecran.revisions.length;
+      act(() => recadrer!());
+      verifierFinal('RETOUR', 'à l’appui', attendu);
+      revisionsPermises('RETOUR', 'à l’appui', n0, [attendu]);
+      act(() => {
+        jest.advanceTimersByTime(arret ?? 1000);
+      });
+      if (arret === undefined) attendu = ou;
+      else attendu = ecran.voir();
+      verifierFinal('RETOUR', 'au bout', attendu);
+      auRepos = true;
+      premierApresLacher = true;
     },
     /** Le système reprend le toucher (un appel, une alerte). */
     interrompre() {
@@ -1185,6 +1207,24 @@ describe('l’écran suit les doigts et se pose d’une traite', () => {
     repos(b);
     glisser(b, { x: 300, y: 300 }, pasReguliers(6, 50, Math.PI), { dt: 8, dtLacher: 8 });
     repos(b);
+    b.verdict();
+  });
+
+  it('« Recadrer » part de ce qu’on voit, arrive, n’en bouge plus, et le geste suivant part de là', () => {
+    const b = monter();
+    b.scene('recadrer');
+    const ouvert = b.attendu();
+    for (const arret of [undefined, 120, undefined]) {
+      glisser(b, { x: 150, y: 250 }, pasReguliers(6, 40, 0.9), { dt: 8, dtLacher: 8 });
+      pincer(b, { centre: { x: 195, y: 310 }, d0: 90, a0: 0, k: 1.8, torsion: 0.7, deplace: { x: 10, y: 20 }, n: 8 });
+      repos(b);
+      b.recadrer(ouvert, arret);
+      if (arret === undefined) repos(b);
+      glisser(b, { x: 200, y: 300 }, pasReguliers(8, 12, 0.4));
+      repos(b);
+      b.recadrer(ouvert);
+      b.recadrer(ouvert);
+    }
     b.verdict();
   });
 
