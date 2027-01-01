@@ -663,7 +663,7 @@ const bouquetSec: Fabrique = (a, g, c) => {
     const t = k * 2.4 + 0.3;
     const e = k === 0 ? 0 : 0.72 + 0.28 * ((k * 0.37) % 1);
     const haut = H * (k === 0 ? 1 : 0.8 + 0.16 * c.hasard());
-    const ray = (r - 0.012) * e;
+    const ray = (r - 0.004) * e;
     const bout: V3 = [Math.cos(t) * ray, haut, Math.sin(t) * ray];
     const bas: V3 = [0, hv * 0.9, 0];
     const mi: V3 = [bout[0] * 0.3, hv + (haut - hv) * 0.42, bout[2] * 0.3];

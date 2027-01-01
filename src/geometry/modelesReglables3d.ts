@@ -49,7 +49,7 @@ export type PoseDeTele = 'mur' | 'pied' | 'bras' | 'cadre';
 export const POUCES = [43, 50, 55, 65, 75, 85] as const;
 
 /** Ce qu'une barre de son ajoute sous une télé accrochée (m) : le jour, et la barre. */
-const SOUS_LA_TELE = 0.13;
+export const SOUS_LA_TELE = 0.13;
 /** La hauteur des pieds d'une télé posée (m). */
 const PIED_DE_TELE = 0.07;
 /** Ce que le cadre de bois ajoute tout autour (m). */
@@ -205,11 +205,11 @@ export interface PlanDEtagere extends ReglagesDEtagere {
 const EQUERRE = 0.15;
 const SUR_LA_DERNIERE = 0.24;
 export const BORNES_ETAGERE = {
-  longueur: { min: 0.2, max: 3, pas: 0.05 },
-  profondeur: { min: 0.1, max: 0.5, pas: 0.01 },
+  longueur: { min: 0.2, max: 3, pas: 0.1 },
+  profondeur: { min: 0.1, max: 0.5, pas: 0.02 },
   epaisseur: { min: 0.015, max: 0.08, pas: 0.005 },
   tablettes: { min: 1, max: 7, pas: 1 },
-  ecart: { min: 0.15, max: 0.6, pas: 0.01 },
+  ecart: { min: 0.15, max: 0.6, pas: 0.02 },
 } as const;
 
 /** Les réglages d'une étagère posée, lus dans ses précisions. */

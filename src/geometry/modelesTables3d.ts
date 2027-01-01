@@ -76,7 +76,7 @@ const litCapitonne: Fabrique = (a, { W, D, H }, c) => {
   const ny = Math.max(2, Math.round((y1 - y0) / 0.24));
   const [lx, ly] = [(x1 - x0) / nx, (y1 - y0) / ny];
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) a.boite(x0 + i * lx, x0 + (i + 1) * lx, y0 + j * ly, y0 + (j + 1) * ly, zT, D / 2 - 0.04, mat, tissu, { r: [0.032, 0.032, 0.026], seg: 2, sans: ['arriere'] });
-  literie(a, { W, D, H: Math.min(H, 1.1) }, c, { zT, hCadre: hC, dessusMatelas: 0.555, dessusCouette: 0.6, tete: true, bas: hC - 0.09 });
+  literie(a, { W, D, H: Math.min(H, 1.1) }, c, { zT, hCadre: hC, dessusMatelas: 0.555, dessusCouette: 0.6, tete: true, bas: hC - 0.075 });
 };
 
 /** LE LIT DE MÉTAL : des tubes, deux dosserets en arceau. */

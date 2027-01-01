@@ -248,7 +248,7 @@ const fauteuilOreilles: Fabrique = (a, { W, D, H }, c) => {
   for (const x of [-1, 1]) for (const z of [-D / 2 + 0.08, D / 2 - 0.1]) piedFuseau(a, x * (W / 2 - 0.08), z, hP, 0.02, [bm, bois], 0.018);
   a.boite(-W / 2 + 0.01, W / 2 - 0.01, hP - 0.01, hS - 0.12, -D / 2 + 0.02, D / 2 - 0.06, mat, tissu, { r: 0.025, seg: 2 });
   a.coussin(-W / 2 + b, W / 2 - b, hS - 0.125, hS + 0.02, -D / 2, D / 2 - 0.2, 'y', mat, tissu, { bord: 0.08, coin: 0.04, dos: true });
-  const pente = 0.16;
+  const pente = 0.135;
   a.avec(tourner('x', pente, [0, hS - 0.1, D / 2 - 0.2]), () => {
     const h = hS - 0.1 + (H - hS + 0.1) / Math.cos(pente) - 0.022;
     a.boite(-W / 2 + 0.035, W / 2 - 0.035, hS - 0.14, h, D / 2 - 0.2, D / 2 - 0.08, mat, tissu, { r: [0.07, 0.08, 0.05], seg: 3 });

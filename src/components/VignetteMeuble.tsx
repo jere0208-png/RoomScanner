@@ -20,7 +20,7 @@ import { apresLaPremiereImage } from '../ui/fileVignettes';
 
 /** Ce que la vignette sait d'un meuble posé : son modèle, ses cotes, sa teinte. */
 export function meubleAVoir(
-  o: Pick<ObjectData, 'category' | 'modele' | 'width' | 'depth' | 'height' | 'teinte'>,
+  o: Pick<ObjectData, 'category' | 'modele' | 'width' | 'depth' | 'height' | 'teinte' | 'attributes'>,
 ): MeubleAVoir {
   return {
     key: o.modele || o.category,
@@ -29,6 +29,7 @@ export function meubleAVoir(
     d: o.depth,
     h: o.height,
     ...(o.teinte ? { teinte: o.teinte } : {}),
+    ...(o.attributes?.length ? { attributs: o.attributes } : {}),
   };
 }
 
@@ -39,7 +40,7 @@ export function VignetteMeuble({
   devant = false,
   testID,
 }: {
-  objet: Pick<ObjectData, 'id' | 'category' | 'modele' | 'width' | 'depth' | 'height' | 'teinte'>;
+  objet: Pick<ObjectData, 'id' | 'category' | 'modele' | 'width' | 'depth' | 'height' | 'teinte' | 'attributes'>;
   /** Taille à l'écran, en points. */
   largeur: number;
   hauteur: number;
@@ -54,7 +55,7 @@ export function VignetteMeuble({
   const sombre = estSombre(useTheme());
   const m: MeubleAVoir = { ...meubleAVoir(objet), ...(sombre ? { sombre } : {}) };
   const [uri, setUri] = useState<string | null>(() => vignetteEnCache(m, lw, lh));
-  const cle = `${m.key}|${m.category}|${m.w}|${m.d}|${m.h}|${m.teinte ?? ''}|${sombre}|${lw}|${lh}`;
+  const cle = `${m.key}|${m.category}|${m.w}|${m.d}|${m.h}|${m.teinte ?? ''}|${m.attributs?.join(',') ?? ''}|${sombre}|${lw}|${lh}`;
   useEffect(() => {
     const deja = vignetteEnCache(m, lw, lh);
     if (deja) {
