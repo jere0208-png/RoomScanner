@@ -5287,7 +5287,7 @@ export function ResultScreen() {
           un plan » et l'on n'en sortait plus qu'en tuant l'application. Le
           retour est celui de toutes les pages, au même endroit.
         */}
-        <EnTetePage titre={pageVierge ? 'Plan vierge' : undefined} onRetour={sortirDuPlan} />
+        <EnTetePage titre={pageVierge ? 'Dessiner' : undefined} onRetour={sortirDuPlan} />
         <View style={pageVierge ? styles.pleinePage : styles.emptyContainer}>
         {/*
           UN NIVEAU VIDE N'EST PAS UN PLAN VIDE — revue « Hugo » : après

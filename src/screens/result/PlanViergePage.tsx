@@ -60,7 +60,7 @@ export function PlanViergePage({
             key={l.cle}
             nom={l.nom}
             sous={l.sous}
-            dessin={<VignetteLogement cle={l.cle} largeur={76} />}
+            dessin={<VignetteLogement cle={l.cle} />}
             onPress={() => onLogement(l.cle)}
           />
         ))}
@@ -88,9 +88,9 @@ export function PlanViergePage({
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
     ecran: { flex: 1, alignSelf: 'stretch' },
-    page: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 4, paddingBottom: 12, justifyContent: 'center' },
-    titre: { color: c.ink, fontSize: 17, lineHeight: 22, fontWeight: '700', marginBottom: 8 },
-    second: { marginTop: 18 },
+    page: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 2, paddingBottom: 6, justifyContent: 'center' },
+    titre: { color: c.ink, fontSize: 17, lineHeight: 22, fontWeight: '700', marginBottom: 6 },
+    second: { marginTop: 12 },
     rangee: { flexDirection: 'row', gap: 10 },
     tracer: {
       alignSelf: 'stretch',

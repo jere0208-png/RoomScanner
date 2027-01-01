@@ -148,12 +148,12 @@ const T3 = (): Dessin => ({
   ],
   objects: [
     // La cuisine, le long du mur ouest.
-    meuble('fourBas', 0.3 + J, 0.75, 1),
-    meuble('plaque', 0.3 + J, 1.352, 1),
-    meuble('hotte', 0.25 + J, 1.352, 1),
-    meuble('meubleBas', 0.3 + J, 1.954, 1),
-    meuble('lv', 0.3 + J, 2.556, 1),
-    meuble('evier', 0.3 + J, 3.258, 1),
+    meuble('fourBas', 0.3 + J, 0.7, 1),
+    meuble('plaque', 0.3 + J, 1.302, 1),
+    meuble('hotte', 0.25 + J, 1.302, 1),
+    meuble('meubleBas', 0.3 + J, 1.904, 1),
+    meuble('lv', 0.3 + J, 2.506, 1),
+    meuble('evier', 0.3 + J, 3.208, 1),
     meuble('frigo', 0.325 + J, 3.92, 1),
     meuble('tableRepas', 2.05, 2.5, 1),
     meuble('chaise', 1.37, 2.1, 1),

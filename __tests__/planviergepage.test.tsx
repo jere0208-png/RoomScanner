@@ -25,7 +25,8 @@ describe('la page du plan vierge', () => {
       t = TestRenderer.create(<PlanViergePage onLogement={logement} onChoose={choisi} onSurMesure={surMesure} />);
     });
     // L'illustration dépassait sous la barre d'état : retirée (relevé du patron).
-    expect(t.root.findAllByType(Image)).toHaveLength(0);
+    // Les seules images sont les trois maquettes des logements.
+    expect(t.root.findAllByType(Image)).toHaveLength(3);
     // Trois gabarits par rangée : tout tient sur un écran.
     expect(t.root.findByType(RoomChoice).props.compact).toBe(true);
     // Elle ne défile que si les caractères agrandis la débordent.

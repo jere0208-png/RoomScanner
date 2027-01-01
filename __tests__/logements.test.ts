@@ -3,9 +3,11 @@
  * qui heurte un lit ou une salle de bains sans interrupteur s'y verraient tout
  * de suite. Chaque pièce est contrôlée comme un vrai relevé.
  */
+import { createHash } from 'crypto';
+import empreintes from '../src/assets/logements/empreintes.json';
 import { LOGEMENTS, logementPret, type CleDeLogement } from '../src/data/logements';
 import { checkPlan } from '../src/geometry/diagnostics';
-import { roomParts, solDesMurs, wallQuadsOf } from '../src/geometry/floorplan';
+import { meublesQuiSeChevauchent, roomParts, solDesMurs, wallQuadsOf } from '../src/geometry/floorplan';
 import { facePoint, faceX, wallFace } from '../src/geometry/electrical';
 import { checkElectrical, fixturePlacement, plansDeTravailParMur, roomInputsOf, wallToRooms } from '../src/geometry/nfc15100';
 import { pieceAMeubler } from '../src/geometry/pieceAMeubler';
@@ -76,6 +78,18 @@ describe.each(['studio', 't2', 't3'] as CleDeLogement[])('%s', (cle) => {
     expect(constats.filter((i) => i.severity === 'alerte').map((i) => i.message)).toEqual([]);
     expect(plan.fixtures.filter((f) => f.kind === 'tableau')).toHaveLength(1);
     expect(plan.ceiling.some((c) => c.kind === 'daaf')).toBe(true);
+  });
+
+  it('le bouclier de l’app reste vert : aucun meuble n’en touche un autre', () => {
+    expect(meublesQuiSeChevauchent(plan.objects.map((o) => ({
+      id: o.id, cx: o.transform[12], cz: o.transform[14], width: o.width, depth: o.depth, category: o.category,
+      yaw: Math.atan2(o.transform[2], o.transform[0]), y0: o.transform[13] - o.height / 2, y1: o.transform[13] + o.height / 2,
+    })))).toEqual([]);
+  });
+
+  it('sa vignette est bien la sienne (sinon : tools/essai-web/vignettes-logements.js)', () => {
+    const lu = createHash('sha1').update(JSON.stringify([plan.walls, plan.openings, plan.objects])).digest('hex').slice(0, 12);
+    expect((empreintes as Record<string, string>)[cle]).toBe(lu);
   });
 
   it('aucun identifiant en double', () => {

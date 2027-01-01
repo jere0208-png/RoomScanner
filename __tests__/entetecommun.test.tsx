@@ -37,8 +37,8 @@ it.each([
   expect(code).not.toMatch(/accessibilityLabel="Retour"|videBarre|paddingTop: 58/);
 });
 
-it('la page « Plan vierge » aussi, dans le plan', () => {
-  expect(lire('ResultScreen.tsx')).toMatch(/<EnTetePage titre=\{pageVierge \? 'Plan vierge'/);
+it('la page « Dessiner » aussi, dans le plan', () => {
+  expect(lire('ResultScreen.tsx')).toMatch(/<EnTetePage titre=\{pageVierge \? 'Dessiner'/);
 });
 
 it('« Mes plans » tombe à la même hauteur', () => {
