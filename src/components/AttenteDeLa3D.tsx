@@ -12,6 +12,7 @@ import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { PLAFOND_BARRE, estSombre, ombreBouton, radius, themedStyles, useTheme, type Palette } from '../theme';
 import type { Pt } from '../geometry/floorplan';
+import { useReduceMotion } from '../ui/useReduceMotion';
 import type { CadrageDuPlan } from '../ui/vueMaquette';
 import { Presse } from './Presse';
 import { Text } from './Texte';
@@ -28,14 +29,13 @@ export const LA_3D_TARDE = 'La 3D prend plus de temps que prévu.';
 export const PiecesQuiRespirent = React.memo(function PiecesQuiRespirent({
   cadrage,
   pieces,
-  reduit,
 }: {
   /** Là où le plan est dessiné à l'instant ; il ne bouge plus tant qu'on attend. */
   cadrage: CadrageDuPlan;
   pieces: Pt[][];
-  reduit: boolean;
 }) {
   const teinte = TEINTE_DE_L_ATTENTE[estSombre(useTheme()) ? 'sombre' : 'clair'];
+  const reduit = useReduceMotion();
   const souffle = useRef(new Animated.Value(reduit ? 0.5 : 0)).current;
   useEffect(() => {
     if (reduit) {
