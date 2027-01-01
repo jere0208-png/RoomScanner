@@ -50,6 +50,7 @@ import { RoomBar } from '../src/components/RoomBar';
 import { CeilingBar } from '../src/components/CeilingBar';
 import { IconeDuMeuble } from '../src/components/IconeDuMeuble';
 import { ObjectBar } from '../src/components/ObjectBar';
+import * as NOS_SILHOUETTES from '../src/ui/iconesOuvertures';
 import { SOLAIRES } from '../src/ui/solaires';
 import type { WallSeg } from '../src/geometry/floorplan';
 
@@ -165,7 +166,8 @@ const COQUILLES: [string, () => React.ReactElement][] = [
   ],
 ];
 
-const JEU = new Set<string>(Object.values(SOLAIRES));
+// Solar, et les silhouettes qu'il n'a pas, rangées dans un seul fichier elles aussi.
+const JEU = new Set<string>([...Object.values(SOLAIRES), ...Object.values(NOS_SILHOUETTES)]);
 
 /** Tous les traces dessines dans une coquille — sauf la silhouette du meuble : c'est son symbole du plan, calcule. */
 const traces = (t: TestRenderer.ReactTestRenderer) => {
