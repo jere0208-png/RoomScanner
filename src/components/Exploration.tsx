@@ -72,7 +72,7 @@ import {
 } from '../geometry/exploration';
 import { haptic, releaseHaptic } from '../ui/haptic';
 import { PLAFOND_TITRE } from './EnTetePage';
-import { estSombre, ombreBouton, PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, light, ombreBouton, PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { useFigePendantLeGeste } from '../store/geste';
 import { useImageSansLogo } from '../store/accountStore';
 import { usePriseDeVue } from '../ui/partageRendu';
@@ -496,7 +496,7 @@ const LogementQuiVient = React.memo(function LogementQuiVient({
         <Path
           d={dMurs}
           fill="none"
-          stroke={teinte.ink}
+          stroke={light.ink}
           strokeWidth={3}
           strokeLinecap="round"
           opacity={commencee ? 0.8 : 0.35}
@@ -1666,7 +1666,8 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
     },
     voileEntree: { alignItems: 'center', justifyContent: 'center', gap: 20 },
-    voileTexte: { color: c.inkSoft, fontSize: 15, fontWeight: '600' },
+    // Le ciel du voile est clair dans les deux thèmes : l'encre aussi est la même.
+    voileTexte: { color: light.ink, fontSize: 15, fontWeight: '600' },
     nomDePiece: {
       position: 'absolute',
       top: '42%',

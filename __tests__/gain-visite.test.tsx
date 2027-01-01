@@ -61,7 +61,7 @@ import {
   type Obstacle,
 } from '../src/geometry/exploration';
 import { detectRooms, roomParts, type Pt, type RoomShape, type WallSeg } from '../src/geometry/floorplan';
-import { pointInPolygon } from '../src/geometry/appearance';
+import { luminance, pointInPolygon } from '../src/geometry/appearance';
 import { appartementExemple } from '../src/data/exemple';
 import { useScanStore } from '../src/store/scanStore';
 import { light as lightPalette } from '../src/theme';
@@ -210,7 +210,7 @@ describe('1. l’entrée en visite : un écran d’attente, puis un fondu', () =
     });
     const t = ouvrir();
     act(() => {
-      jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE + 500);
+      jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE - 500);
     });
     // Rien de natif n'est créé, et le voile ne se lève pas sur du vide.
     expect(natif(t)).toBeUndefined();
@@ -226,6 +226,22 @@ describe('1. l’entrée en visite : un écran d’attente, puis un fondu', () =
     expect(murs()).toBeGreaterThan(attente);
     act(() => natif(t).props.onPremiereImage());
     expect(textes(t)).not.toContain('Préparation de la visite…');
+  });
+
+  it('en thème sombre, le voile reste lisible : son ciel est clair', () => {
+    act(() => useScanStore.setState({ themePref: 'dark' }));
+    try {
+      const t = ouvrir();
+      const voile = parTestID(t, 'voile-entree')[0];
+      const mot = voile.findAllByType(Text)[0];
+      const mur = voile.findAllByType(Path).find((n) => n.props.stroke)!;
+      const fond = luminance(StyleSheet.flatten(voile.props.style).backgroundColor as string);
+      for (const encre of [StyleSheet.flatten(mot.props.style).color as string, mur.props.stroke as string]) {
+        expect(Math.abs(fond - luminance(encre))).toBeGreaterThan(0.5);
+      }
+    } finally {
+      act(() => useScanStore.setState({ themePref: 'system' }));
+    }
   });
 
   it('un binaire qui annonce : au bout du secours, la visite se crée, mais le voile ne s’ouvre jamais sur le vide', () => {
