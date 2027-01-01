@@ -867,6 +867,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         return
       }
       self.premiereAnnoncee = true
+      NSLog("CHANTIER premiere image")
       self.onPremiereImage?([:])
     }
   }
@@ -1357,16 +1358,21 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
     weak var vue = self
     // Le type nommé en toutes lettres : rien, dans ce qui part, ne renvoie à la vue.
+    NSLog("CHANTIER demande %d vue %ld meubles %ld baies %ld", commande.numero, unsafeBitCast(self, to: Int.self) & 0xffff, commande.meubles.count, commande.baies.count)
+    let qui = unsafeBitCast(self, to: Int.self) & 0xffff
     RoomScanVisite.chantier.async {
+      NSLog("CHANTIER debut %d vue %ld", commande.numero, qui)
       // Déjà remplacée avant d'avoir commencé : rien à bâtir.
       guard compteur.estToujours(commande.numero) else { return }
       let ouvrage = RoomScanVisite.construire(commande, numero: compteur)
+      NSLog("CHANTIER construit %d vue %ld ok %d", commande.numero, qui, ouvrage != nil ? 1 : 0)
       DispatchQueue.main.async {
         vue?.accrocher(ouvrage, numero: commande.numero)
       }
       // L'ombre peinte autour de la maison suit : la maquette ne l'attend pas.
       guard ouvrage?.sols != nil else { return }
       let pose = RoomScanVisite.noeudDeLaPose(commande.sols)
+      NSLog("CHANTIER pose %d vue %ld", commande.numero, qui)
       DispatchQueue.main.async {
         vue?.accrocherLaPose(pose, numero: commande.numero)
       }
@@ -1385,6 +1391,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       cuit = cuireLeJour(
         maillage: c.maillage, sols: c.sols, meubles: c.meubles, baies: c.baies, foyers: c.foyers,
         encore: { numero.estToujours(c.numero) })
+      NSLog("CHANTIER cuit %d", c.numero)
       guard numero.estToujours(c.numero) else { return nil }
       if cuit != nil { o.dehors = c.jardin ? imageDuJardin : imageDuDehors }
     }
@@ -1452,6 +1459,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   /** L'accrochage, sur le fil principal : la seule étape qui touche la scène affichée. */
   private func accrocher(_ ouvrage: Ouvrage?, numero n: Int) {
     // Une reconstruction plus récente est partie : elle contient celle-ci.
+    NSLog("CHANTIER accroche %d vue %ld toujours %d", n, unsafeBitCast(self, to: Int.self) & 0xffff, numero.estToujours(n) ? 1 : 0)
     guard let o = ouvrage, numero.estToujours(n) else { return }
     enChantier = []
     if let d = o.dehors {

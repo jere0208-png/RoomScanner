@@ -2,7 +2,7 @@
 name: Trois meubles (iPhone simulé)
 on:
   push:
-    branches: ["essai/evier-lave-linge"]
+    branches: ["essai/visite-froide"]
     paths: ["tools/planche/iphone/**", ".github/workflows/planche-iphone.yml"]
 concurrency: { group: 'trois-meubles-${{ github.ref_name }}', cancel-in-progress: true }
 permissions: { contents: write }
@@ -132,22 +132,17 @@ jobs:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "360000"
         run: |
           node tools/planche/iphone/parcours.js .maestro/planche.yaml
-          node tools/planche/iphone/parcours.js .maestro/entree.yaml entree
-          for q in apres avant; do
-            mkdir -p sortie/$q
-            xcrun simctl uninstall "$SIM_UDID" "$APP_ID" || true
-            xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/$q.app"; xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
-            for essai in 1 2; do
-              maestro --device "$SIM_UDID" test .maestro/planche.yaml -e APP_ID="$APP_ID" --test-output-dir "brut/$q-$essai" --debug-output "debug/$q-$essai" && break; sleep 10
-            done
-            for v in evier evierlarge double linge rangee; do find . -maxdepth 7 -name "$v.png" -not -path './sortie/*' -exec cp {} sortie/$q/ \; -delete || true; done
-            for n in 1; do
-              xcrun simctl terminate "$SIM_UDID" "$APP_ID" || true
-              maestro --device "$SIM_UDID" test .maestro/entree.yaml -e APP_ID="$APP_ID" --test-output-dir "brut/$q-e$n" --debug-output "debug/$q-e$n" || true
-              for v in tot tard; do find . -maxdepth 7 -name "$v.png" -not -path './sortie/*' -exec cp {} sortie/$q/$v-$n.png \; -delete || true; done
-            done
+          for n in 1 2 3; do
+            mkdir -p sortie/froid-$n
+            xcrun simctl shutdown "$SIM_UDID" || true; xcrun simctl erase "$SIM_UDID"; xcrun simctl boot "$SIM_UDID"; xcrun simctl bootstatus "$SIM_UDID" -b
+            xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/apres.app"; xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
+            xcrun simctl spawn "$SIM_UDID" log stream --style compact --predicate 'eventMessage CONTAINS "CHANTIER"' > sortie/froid-$n/journal.txt 2>/dev/null &
+            J=$!
+            ( for k in $(seq 1 200); do xcrun simctl io "$SIM_UDID" screenshot --type=jpeg sortie/froid-$n/$(date +%H%M%S).jpg >/dev/null 2>&1; sleep 2; done ) & P=$!
+            maestro --device "$SIM_UDID" test .maestro/planche.yaml -e APP_ID="$APP_ID" --test-output-dir "brut/f$n" > sortie/froid-$n/maestro.txt 2>&1 || true
+            sleep 25; kill $J $P || true
           done
-          ls -R sortie; test -s sortie/apres/linge.png
+          ls -R sortie | head -50
       - name: Publier
         if: always()
         run: |
