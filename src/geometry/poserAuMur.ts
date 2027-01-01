@@ -23,6 +23,7 @@ import {
   type Pt,
   type WallSeg,
 } from './floorplan';
+import type { ObjectData } from 'react-native-room-scan';
 import { wallFace } from './electrical';
 import { assignOpenings, type P3 } from './scene3d';
 import { avecArticle } from './catalogue';
@@ -724,6 +725,16 @@ export function ecrireUneDistance(
 export function poseDansLaPiece(f: FaceDePose, p: Pose): { cx: number; cz: number; yaw: number; base: number } {
   const c = pointDuMur(f, p.x, p.y, p.d / 2);
   return { cx: c.x, cz: c.z, yaw: Math.atan2(f.nx, -f.nz), base: p.y };
+}
+
+/** L'objet à sa nouvelle pose : le reste de ce qu'il est ne change pas. */
+export function objetSurLaFace(o: ObjectData, face: FaceDePose, p: Pose, solY: number): ObjectData {
+  const q = poseDansLaPiece(face, p);
+  const [c, s] = [Math.cos(q.yaw), Math.sin(q.yaw)];
+  const t = [...o.transform];
+  [t[0], t[2], t[8], t[10]] = [c, s, -s, c];
+  [t[12], t[13], t[14]] = [q.cx, solY + q.base + p.h / 2, q.cz];
+  return { ...o, width: p.w, height: p.h, depth: p.d, transform: t };
 }
 
 /** L'inverse : la pose d'un objet déjà sur ce mur. */

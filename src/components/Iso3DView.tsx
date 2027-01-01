@@ -103,6 +103,7 @@ import { ECLAT_LAMPE,
   ENCRE_DES_MURS_SOMBRE,
   MAQUETTE,
   crepuscule,
+  dorer,
   soiree,
   matieresDesSols,
   plinthesDesPieces,
@@ -459,6 +460,10 @@ interface Props {
    * s'ajoute à la pièce, et le plan n'en sait rien.
    */
   essai?: { ceiling: CeilingFixture[]; fixtures: Fixture[] } | null;
+  /** LE SOIR : les lampes du plan allumées, dans le rendu d'une idée à l'essai. */
+  soir?: boolean;
+  /** LA PIÈCE D'AVANT (voir `DecorSheet`) : ceci à la place de ce que le plan en dit. Rien ne s'écrit. */
+  avant?: PlanDAvant | null;
   /** UNE IDÉE DE MEUBLES À L'ESSAI (voir `IdeesMeublesSheet`) : ceux-là à la place de ceux du plan. */
   meublesEssai?: ReturnType<typeof useScanStore.getState>['objects'] | null;
   /**
@@ -596,6 +601,9 @@ interface Props {
   surCouche?: (vue: VueDeLaMaquette) => React.ReactNode;
 }
 
+/** Ce qu'un décor change au plan. */
+export type PlanDAvant = Pick<ReturnType<typeof useScanStore.getState>, 'rooms' | 'objects' | 'ceiling' | 'fixtures'>;
+
 /** Ce qu'il faut savoir de la maquette pour dessiner dessus, et pour y toucher. */
 export interface VueDeLaMaquette {
   /** La clé de la vue native (voir `tenirUnObjet`). */
@@ -607,6 +615,8 @@ export interface VueDeLaMaquette {
   posee: boolean;
   /** Décaler la vue, en points : un mur trop long suit l'objet. */
   decaler: (dx: number) => void;
+  /** Le décalage est fini : la vue remonte à l'écran du plan, qui peut de nouveau la mener. */
+  rendre: () => void;
 }
 
 /** Le vol vers un mur, et le retour (ms). */
@@ -675,7 +685,9 @@ export function Iso3DView({
   sansElectricite = false,
   decor = false,
   enPause = false,
-  essai = null,
+  essai: idee = null,
+  soir = false,
+  avant = null,
   cadre = null,
   hors = AUCUN_HORS,
   onAppui,
@@ -704,6 +716,14 @@ export function Iso3DView({
     qui éclaire, et rien d'autre (voir `geometry/lampes`). « Décorer » fait de
     même, dans les deux modes : on y choisit ses lampes comme ses murs.
   */
+  const lePlafondDuPlan = useScanStore((s) => s.ceiling);
+  const lAppareillageDuPlan = useScanStore((s) => s.fixtures);
+  const toutLePlafondStocke = avant?.ceiling ?? lePlafondDuPlan;
+  const toutLAppareillageStocke = avant?.fixtures ?? lAppareillageDuPlan;
+  const essai = useMemo(
+    () => idee ?? (soir ? { ceiling: lesLampes(toutLePlafondStocke), fixtures: lesAppliques(toutLAppareillageStocke) } : null),
+    [idee, soir, toutLePlafondStocke, toutLAppareillageStocke],
+  );
   const lampesSeules = !essai && !modeElec && !sansElectricite;
   const showElecTags = modeElec && showElecTagsDemande;
   const showCeiling = !!essai || lampesSeules || (modeElec && showCeilingDemande);
@@ -716,7 +736,7 @@ export function Iso3DView({
   const tousLesMurs = useScanStore((s) => s.walls);
   const toutesLesOuvertures = useScanStore((s) => s.openings);
   const lesMeublesDuPlan = useScanStore((s) => s.objects);
-  const tousLesMeubles = meublesEssai ?? lesMeublesDuPlan;
+  const tousLesMeubles = meublesEssai ?? avant?.objects ?? lesMeublesDuPlan;
   const niveauAffiche = useScanStore((s) => s.niveauCourant);
   const niveauCourant = niveau ?? niveauAffiche;
   // « Décorer » montre toujours les meubles et le sol : c'est ce qu'on y teint.
@@ -724,9 +744,8 @@ export function Iso3DView({
   // Le sol, à part des surfaces (qui ne sont plus que les étiquettes).
   const showSol = useScanStore((s) => s.showSol) || decor;
   const north = useScanStore((s) => s.north);
-  const toutLePlafondStocke = useScanStore((s) => s.ceiling);
-  const toutesLesPieces = useScanStore((s) => s.rooms);
-  const toutLAppareillageStocke = useScanStore((s) => s.fixtures);
+  const lesPiecesDuPlan = useScanStore((s) => s.rooms);
+  const toutesLesPieces = avant?.rooms ?? lesPiecesDuPlan;
   /* Le tableau relevé se dessine tel quel dans la maquette. */
   /*
     LE TABLEAU DE RÉFÉRENCE — le même que le rendu réaliste et la feuille
@@ -826,10 +845,13 @@ export function Iso3DView({
     const ids = new Set(rooms[0]?.wallIds ?? []);
     return walls.filter((w) => ids.has(w.id));
   }, [walls, rooms, focusRoomId]);
+  const enFace = cadre?.enFace;
   const keptOpenings = useMemo(() => {
     if (!focusRoomId) return openings;
-    return openings.filter((o) => keptWalls.some((w) => baieDuMur(o, w)));
-  }, [openings, keptWalls, focusRoomId]);
+    // Face à un mur, les fenêtres du mur d'en face passaient devant lui (voir `mursDEnFace`).
+    const murs = enFace ? keptWalls.filter((w) => !enFace.includes(w.id)) : keptWalls;
+    return openings.filter((o) => murs.some((w) => baieDuMur(o, w)));
+  }, [openings, keptWalls, focusRoomId, enFace]);
   const keptObjects = useMemo(
     () =>
       // Le roomId exact : un meuble sans pièce n'appartient pas à « room-1 »
@@ -1466,16 +1488,24 @@ export function Iso3DView({
     sur le blanc du dessin plutôt que sur une couleur tirée au sort.
   */
   // Le sol choisi et les murs d'accent, pièce par pièce (point 9).
-  const sols = useMemo(() => solsDesPieces(rooms), [rooms]);
-  const accents = useMemo(() => accentsDesPieces(rooms), [rooms]);
+  // Le soir, ce qu'on a peint prend le doré des lampes, comme le reste de la pièce.
+  const lueur = useCallback((hex: string) => (essaiEnCours ? dorer(hex) : hex), [essaiEnCours]);
+  const sols = useMemo(
+    () => Object.fromEntries(Object.entries(solsDesPieces(rooms)).map(([id, sol]) => [id, { ...sol, hex: lueur(sol.hex) }])),
+    [rooms, lueur],
+  );
+  const accents = useMemo(
+    () => Object.fromEntries(Object.entries(accentsDesPieces(rooms)).map(([id, l]) => [id, Object.fromEntries(Object.entries(l).map(([w, hex]) => [w, lueur(hex)]))])),
+    [rooms, lueur],
+  );
   const peintures = useMemo(() => {
     const out: Record<string, string> = {};
     for (const r of rooms) {
       const hex = hexDePeinture(r.peinture);
-      if (hex) out[r.id] = hex;
+      if (hex) out[r.id] = lueur(hex);
     }
     return out;
-  }, [rooms]);
+  }, [rooms, lueur]);
 
   const batir = useCallback(
     (focus: string | null): Scene => {
@@ -3236,6 +3266,7 @@ export function Iso3DView({
     scene,
     posee: estPrete && !enVol && !volAFaire,
     decaler: (dx) => update({ ...viewRef.current, ox: viewRef.current.ox + dx }),
+    rendre: rendreLaVue,
   };
   const basculerRef = useRef<((tx: number, ty: number) => void) | null>(null);
   basculerRef.current = (tx, ty) => {

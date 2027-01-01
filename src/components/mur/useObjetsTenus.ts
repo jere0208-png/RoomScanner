@@ -19,7 +19,7 @@ import { teinteDAppareil } from '../../geometry/appearance';
 import { maillageDesMeubles, type PoseDeMeuble } from '../../geometry/modeles3d';
 import type { FaceDePose } from '../../geometry/poserAuMur';
 import type { Scene } from '../../geometry/scene3d';
-import { cacheLeMur, type Boite } from '../../geometry/vueDuMur';
+import { adosse, cacheLeMur, type Boite } from '../../geometry/vueDuMur';
 import { useScanStore } from '../../store/scanStore';
 
 interface Tenu {
@@ -59,6 +59,8 @@ export function useObjetsTenus(o: {
   scene: Scene;
   orbite: number[];
   face: FaceDePose;
+  /** Les murs qu'on a dans le dos : ce qui s'y adosse s'efface avec eux. */
+  enFace: FaceDePose[];
   /** Les objets de ce mur, du magasin. */
   objets: ObjectData[];
   solY: number;
@@ -138,15 +140,15 @@ export function useObjetsTenus(o: {
     for (const m of scene.meubles ?? []) {
       if (ids.has(m.id) || m.murId) continue;
       const b: Boite = { id: m.id, cx: m.cx, cz: m.cz, w: m.width, d: m.depth, yaw: m.yaw, y0: m.yb, y1: m.yb + m.height };
-      if (!cacheLeMur(o.face, o.orbite, b)) continue;
+      if (!adosse(o.enFace, b) && !cacheLeMur(o.face, o.orbite, b)) continue;
       tenirUnObjet(cle, m.id, maillageDesMeubles([m]), [0, 0, 0]);
       hors.push(m.id);
     }
     for (const a of scene.appareils ?? []) {
-      if (a.genre !== 'plafond') continue;
+      if (a.genre !== 'plafond' && o.enFace.length === 0) continue;
       const flux = maillageDesMeubles([], groupesDesAppareils([a]));
       const b = boiteDuFlux(a.id, flux);
-      if (!b || b.y1 - b.y0 < PEND || !cacheLeMur(o.face, o.orbite, b)) continue;
+      if (!b || !(a.genre === 'plafond' ? b.y1 - b.y0 >= PEND && cacheLeMur(o.face, o.orbite, b) : adosse(o.enFace, b))) continue;
       tenirUnObjet(cle, a.id, flux, [0, 0, 0]);
       hors.push(a.id);
     }

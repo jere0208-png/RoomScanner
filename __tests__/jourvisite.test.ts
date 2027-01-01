@@ -92,6 +92,27 @@ siCompilateur('le jour cuit (le fichier de l’iPhone, compilé ici)', () => {
     expect(auSol(vide, nue.points, 2, 1)).toBeGreaterThan(auSol(vide, nue.points, 2, 3.5) + 5);
   });
 
+  /** La clarté de la face `q` du bâti (un quad de `piece`), à la part `a` de sa largeur et `b` de sa hauteur. */
+  const surFace = (c: Cuit, q: number, a: number, b: number) => {
+    const p = (k: number) => [c.uvMaillage[(q * 6 + k) * 2], c.uvMaillage[(q * 6 + k) * 2 + 1]];
+    const [o, x, , , , y] = [0, 1, 2, 3, 4, 5].map(p);
+    return lireA(c, o[0] + (x[0] - o[0]) * a + (y[0] - o[0]) * b, o[1] + (x[1] - o[1]) * a + (y[1] - o[1]) * b);
+  };
+  /*
+    Un blanc contre un blanc : le mur et le plafond ne faisaient qu'une nappe. Le creux se
+    voit des deux côtés, s'éteint en deux mains, et ne descend pas le long des murs.
+  */
+  it('l’angle du mur et du plafond se lit, des deux côtés, et nulle part ailleurs', () => {
+    const [fond, plafond, linteau, aGauche] = [4, 7, 3, 0];
+    const auFond = (y: number, a = 0.5) => surFace(vide, fond, a, y / 2.5);
+    expect(auFond(2.49)).toBeLessThan(auFond(2.25) * 0.92);
+    expect(surFace(vide, plafond, 0.5, 0.995)).toBeLessThan(surFace(vide, plafond, 0.5, 0.9) * 0.92);
+    // À mi-hauteur, rien : le coin de deux murs n'est pas un plafond.
+    expect(Math.abs(auFond(1.25) - auFond(1.5))).toBeLessThan(6);
+    // Au-dessus d'une baie, le panneau de mur et le linteau se suivent sans tache.
+    expect(Math.abs(surFace(vide, linteau, 0.02, 0.97) - surFace(vide, aGauche, 0.98, 2.488 / 2.5))).toBeLessThan(8);
+  });
+
   it('sous un meuble, le sol s’assombrit ; plus loin, il ne bouge pas', () => {
     const m = piece(true);
     const meuble = cuire(m) as Cuit;

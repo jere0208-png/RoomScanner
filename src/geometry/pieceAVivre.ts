@@ -3,8 +3,8 @@
  *
  * LA RÈGLE QUAND LA PIÈCE EST DÉJÀ MEUBLÉE (vote 49). Tout ce que la personne
  * ou le scan a posé reste, et l'idée complète autour ; sauf si elle éteint
- * « Garder mes meubles ». La cuisine, les sanitaires, ce qui est fixé et ce
- * qu'elle a verrouillé ne partent jamais.
+ * « Garder mes meubles ». La cuisine, les sanitaires, ce qui est fixé, ce qui
+ * répond à un besoin (vote 52) et ce qu'elle a verrouillé ne partent jamais.
  *
  * UNE SECONDE IDÉE REMPLACE LA PREMIÈRE. Chaque meuble d'une idée porte son
  * empreinte : où il a été mis, à quelle taille, de quelle teinte. Déplacé,
@@ -42,6 +42,20 @@ const APPAREIL = /^(sink|stove|oven|refrigerator|dishwasher)$/;
 /** À la cuisine, aux sanitaires, au mur ou au chauffage, par nature. */
 export const estFixe = (o: Pick<ObjectData, 'category' | 'modele' | 'devine'>): boolean =>
   FIXE.test(modeleVu(o) ?? '') || (!o.modele && FIXES.test(o.category)) || o.category === 'caisson';
+
+/**
+ * CE QUI RÉPOND À UN BESOIN NE PART JAMAIS (vote 52) : se déplacer, être soigné, se tenir ;
+ * le bébé et l'animal de la maison. Une idée de décor ne les emporte pas, comme la cuisine.
+ */
+const BESOIN = /fauteuilRoulant|medical|medicalis|deambulateur|levePersonne|soulevePersonne|verticalisateur|barreAppui|poigneeAppui|siegeDouche|rehausseur|chaisePercee|litBebe|berceau|couffin|chaiseHaute|tableLanger|(panier|couchage|coussin|niche|litiere|gamelle|cage)(Chien|Chat|Animal)?$|(Chien|Chat|Animal)$/i;
+const BESOINS = /^(fauteuilroulant|barreappui|siege|animal)$/i;
+/** Un lit relevé aux mesures d'un berceau : le scan ne dit que « lit ». */
+const litDeBebe = (o: Pick<ObjectData, 'category' | 'width' | 'depth'>): boolean =>
+  o.category === 'bed' && Math.min(o.width, o.depth) <= 0.8 && Math.max(o.width, o.depth) <= 1.45;
+export const repondAUnBesoin = (o: Pick<ObjectData, 'category' | 'modele' | 'devine' | 'width' | 'depth'>): boolean => {
+  const vu = modeleVu(o);
+  return BESOINS.test(o.category) || (vu ? BESOIN.test(vu) : litDeBebe(o));
+};
 
 /** Un rangement relevé à côté de l'évier : c'est la cuisine, même si le scan ne l'a pas dit. */
 const deLaCuisine = (o: ObjectData, objets: ObjectData[], cuisine: boolean): boolean =>
@@ -105,7 +119,7 @@ export function lirePieceAVivre(plan: PlanAMeubler, roomId: string, garder = tru
   const pieces = plan.parts.map((p) => ({ id: p.roomId, outline: p.surface?.pts }));
   const dedans = meublesDeLaPiece(plan.objects, { id: roomId, outline: part.surface.pts }, pieces);
   const usage = usageDe(room.name, room.kind, dedans);
-  const fixe = (o: ObjectData) => estVerrouille(o) || estFixe(o) || deLaCuisine(o, dedans, usage === 'cuisine');
+  const fixe = (o: ObjectData) => estVerrouille(o) || estFixe(o) || repondAUnBesoin(o) || deLaCuisine(o, dedans, usage === 'cuisine');
   const idee = dedans.filter(vientDUneIdee);
   const siens = dedans.filter((o) => !idee.includes(o) && !fixe(o));
   const partent = new Set([...idee, ...(garder ? [] : siens)]);

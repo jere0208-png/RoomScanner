@@ -62,6 +62,13 @@
 #define CONTACT 0.11f
 #define FORCE_CONTACT 0.40f
 #define OMBRE_PEINTE 0.55f   /* l'ombre que la visite peint déjà sous un meuble (`RENDU.ombre`, RoomScanVisite.swift) */
+/*
+  L'ANGLE DU PLAFOND. Un blanc contre un blanc : dans une pièce claire, le mur et le
+  plafond ne faisaient qu'une nappe. En vrai, le creux de l'angle reçoit moins. Un
+  point tous les douze centimètres ne le voit pas : on le lui dit, des deux côtés.
+*/
+#define PRES_DE_L_ANGLE 0.08f
+#define FORCE_ANGLE 0.13f
 #define PORTEE_VOILE 1.0f
 #define FORCE_VOILE 1.1f
 /* Sous cette part de ciel, un mur ou un plafond est caché par un meuble. */
@@ -113,6 +120,7 @@ typedef struct {
   int nPtsFaces;
   P3 *pos, *nor;
   uint8_t *bon;
+  uint8_t *angle;    /* ce point borde l'angle d'un mur et du plafond */
   float *direct, *total, *plat; /* plat : la tache de soleil */
   P3 soleil;
   /* le renvoi */
@@ -533,7 +541,7 @@ void jour_liberer(void *poignee) {
   if (!j) return;
   for (int i = 0; i < j->nFaces; i++) { free(j->faces[i].flaque); free(j->faces[i].lampe); free(j->faces[i].dore); free(j->faces[i].poids); }
   free(j->plein); free(j->clair); free(j->garni); free(j->peinte); free(j->baies); free(j->faces); free(j->faceDe); free(j->pos); free(j->nor);
-  free(j->bon); free(j->direct); free(j->total); free(j->plat); free(j->rSomme); free(j->rCompte); free(j->noeud);
+  free(j->bon); free(j->angle); free(j->direct); free(j->total); free(j->plat); free(j->rSomme); free(j->rCompte); free(j->noeud);
   free(j->foyers); free(j->rLampe); free(j->rDore); free(j->lampe); free(j->dore); free(j->rendu);
   free(j->dPos); free(j->dNor); free(j->dLampe); free(j->dDore); free(j);
 }
@@ -658,7 +666,7 @@ void *jour_ouvrir(const float *maillage, int32_t nM, const float *sols, int32_t 
     k += s * 8 + n;
   }
   j->nPts = j->nPtsFaces + nN;
-  j->pos = calloc(j->nPts, sizeof(P3)); j->nor = calloc(j->nPts, sizeof(P3)); j->bon = calloc(j->nPts, 1);
+  j->pos = calloc(j->nPts, sizeof(P3)); j->nor = calloc(j->nPts, sizeof(P3)); j->bon = calloc(j->nPts, 1); j->angle = calloc(j->nPts, 1);
   j->lampe = calloc(j->nPts, sizeof(float)); j->dore = calloc(j->nPts, sizeof(float));
   j->direct = calloc(j->nPts, sizeof(float)); j->total = calloc(j->nPts, sizeof(float)); j->plat = calloc(j->nPts, sizeof(float));
   for (int i = 0; i < j->nFaces; i++) {
@@ -705,6 +713,19 @@ void *jour_ouvrir(const float *maillage, int32_t nM, const float *sols, int32_t 
     j->rayons[k] = d;
   }
   return j;
+}
+
+/* Ce point, décollé de son mur ou de son plafond, touche-t-il l'autre ? */
+static int auPlafond(const Jour *j, P3 p, P3 n) {
+  static const P3 sens[5] = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
+  if (n.y > 0.3f || (n.y < -0.3f && n.y > -0.9f)) return 0;
+  const int mur = n.y > -0.3f;
+  for (int k = mur ? 0 : 1; k < (mur ? 1 : 5); k++) {
+    size_t t;
+    marcher(j, p, sens[k], PRES_DE_L_ANGLE, 1, &t);
+    if (t != SIZE_MAX) return 1;
+  }
+  return 0;
 }
 
 /* La flaque de soleil d'un sol, une ligne sur `sur`. */
@@ -1036,6 +1057,18 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
     }
     if (f->lampe) boucherLesLampes(f);
     if (f->poids) finirLePoids(j, f);
+    uint8_t *an = j->angle + f->premier;
+    const float sommet = f->o.y + fmaxf(0, f->u.y * f->pu * (f->nu - 1)) + fmaxf(0, f->v.y * f->pv * (f->nv - 1));
+    if (f->pu * (f->nu - 1) > 0.15f && f->pv * (f->nv - 1) > 0.15f) for (int tour = 0; tour < 2; tour++) for (int b = 0; b < f->nv; b++) for (int a = 0; a < f->nu; a++) {
+      const int auBordA = a == 0 || a + 1 == f->nu, auBordB = b == 0 || b + 1 == f->nv, k = b * f->nu + a;
+      if (bon[k] ? tour == 1 : tour == 0) continue;
+      const int ia = a == 0 ? 1 : -1, ib = (b == 0 ? 1 : -1) * f->nu;
+      /* Seuls les bords peuvent toucher l'angle. Un point caché fait comme ses voisins : du coin, les deux le disent. */
+      const int enHaut = fabsf(f->n.y) > 0.9f || f->o.y + f->u.y * f->pu * a + f->v.y * f->pv * b > sommet - 0.01f;
+      if (bon[k]) an[k] = (uint8_t)((auBordA || auBordB) && enHaut && auPlafond(j, j->pos[f->premier + k], f->n));
+      else if (auBordA && auBordB) an[k] = an[k + ia] | an[k + ib];
+      else if (auBordA || auBordB) an[k] = auBordA ? an[k + ia] : an[k + ib];
+    }
     int L = large(f), Ha = haute(f);
     const float *so = j->plat + f->premier;
     for (int b = -1; b <= Ha; b++) for (int a = -1; a <= L; a++) {
@@ -1055,6 +1088,7 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
         l = melanger(l, k + f->lampe[y * L + x], d + f->dore[y * L + x], k, f->n.y > 0.9f ? CRETE_SOL : CRETE, &ambre);
       }
       if (f->poids) l *= 1 - f->poids[y * L + x];
+      l *= 1 - FORCE_ANGLE * (w[0] * an[q[0]] + w[1] * an[q[1]] + w[2] * an[q[2]] + w[3] * an[q[3]]);
       uint8_t *p = pixels + ((size_t)(f->y + b) * W + f->x + a) * 4;
       /* L'ombre d'une pièce est un rien plus chaude que son jour, et le soleil plus encore. */
       p[0] = ecran((l * (1 + 0.035f * fmaxf(0, 1 - l)) + rayon) / MARGE);
