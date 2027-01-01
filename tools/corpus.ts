@@ -32,7 +32,7 @@ import { CONDITIONS_DU_LOGEMENT, hauteurVraie, planRendu, relever, type Piece, t
 type H = ReturnType<typeof hasard>;
 type D = [number, number];
 type B = { x: D; y: D; z: D };
-interface Cas { bord?: number; retourne?: boolean; p: Piece; apple: any[]; vrais: B[]; objets: { category: string; boite: B }[]; porte?: number; basse?: { z: number; x: D; h: number } }
+interface Cas { bord?: number; retourne?: boolean; p: Piece; apple: any[]; vrais: B[]; objets: { category: string; boite: B }[]; porte?: number; basse?: { z: number; x: D; h: number; vrai?: number }; basse2?: { x: number; z: D; h: number } }
 const st = () => useScanStore.getState();
 
 /** Ce que rend `auDessus` (Swift), refait sur les points gardés, dans le repère du mur de RoomPlan. */
@@ -83,6 +83,7 @@ function murs(c: Cas, dit: (i: number) => number) {
   c.apple = q.map((a, i) => ({ type: 'wall', a, b: q[(i + 1) % 4], bas: 0, haut: dit(i) }));
   for (const k of c.p.creux) c.apple.push({ type: 'window', a: [k.u[0], 0], b: [k.u[1], 0], bas: k.v[0], haut: k.v[1], porteur: 0 });
   if (c.basse) { const [x0, x1] = c.retourne ? [c.basse.x[1], c.basse.x[0]] : c.basse.x; c.apple.push({ type: 'wall', a: [x0, c.basse.z], b: [x1, c.basse.z], bas: 0, haut: c.basse.h }); }
+  if (c.basse2) c.apple.push({ type: 'wall', a: [c.basse2.x, c.basse2.z[1]], b: [c.basse2.x, c.basse2.z[0]], bas: 0, haut: c.basse2.h });
   const l = c.porte ?? 0.78;
   if (l > 0) c.apple.push({ type: 'door', a: [L, P * 0.3], b: [L, P * 0.3 + l], bas: 0, haut: 2.04, porteur: 1 });
 }
@@ -250,7 +251,31 @@ const M: Record<string, (h: H) => Cas> = {
   /** Une baie presque au plafond, et des rideaux ouverts devant. */
   baieHauteRideaux: (h) => { const c = F.baieHaute(h); rideaux(c, h, c.p.H - 0.03, h.entre(0.08, 0.16)); return c; },
 };
-Object.assign(F, M);
+/** UN VRAI MUR AU MILIEU : deux pièces d'un même scan, une porte entre elles, et RoomPlan qui le coupe trop bas. */
+const refend = (h: H, coupe: number): Cas => {
+  const c = base(h); const { L } = c.p; c.p.P = h.entre(4.6, 5.8); const H0 = c.p.H;
+  const z = c.p.P * h.entre(0.42, 0.58); const e = h.entre(0.035, 0.05); const x = h.entre(0.15, L - 1); const Z: D = [z - e, z + e];
+  c.p.pleins.push({ x: [0, x], y: [0, H0], z: Z }, { x: [x + 0.8, L], y: [0, H0], z: Z }, { x: [x, x + 0.8], y: [2.04, H0], z: Z });
+  c.basse = { z, x: [0, L], h: H0 - coupe, vrai: H0 }; c.retourne = h.nu() < 0.5;
+  return c;
+};
+/** Contre ce mur, d'un côté ou de l'autre, du plafond ou du sol. */
+const contre = (c: Cas, h: H, y: D, a: number): Cas => { const z = c.basse!.z; const e = c.p.pleins[0].z[1] - z; c.p.pleins.push({ x: [0, c.p.L], y, z: h.nu() < 0.5 ? [z + e, z + e + a] : [z - e - a, z - e] }); return c; };
+const N2: Record<string, (h: H) => Cas> = {
+  refendNu: (h) => refend(h, h.entre(0.1, 0.5)),
+  refendRetombee: (h) => { const b = h.entre(0.15, 0.45); const c = refend(h, b - h.entre(0, 0.1)); return contre(c, h, [c.p.H - b, c.p.H], h.entre(0.15, 0.5)); },
+  refendArmoire: (h) => { const c = refend(h, h.entre(0.2, 0.5)); const i = h.nu() < 0.5 ? 0 : 1; const q = c.p.pleins[i]; const e = h.entre(0.4, 0.6); c.p.pleins.push({ x: q.x, y: [0, c.p.H - h.entre(0.13, 0.35)], z: h.nu() < 0.5 ? [q.z[1], q.z[1] + e] : [q.z[0] - e, q.z[0]] }); return c; },
+  refendMeubleHaut: (h) => { const c = refend(h, h.entre(0.3, 0.5)); const q = c.p.pleins[h.nu() < 0.5 ? 0 : 1]; c.p.pleins.push({ x: q.x, y: [c.p.H - h.entre(0.65, 0.9), c.p.H - h.entre(0, 0.2)], z: [q.z[1], q.z[1] + 0.35] }); return c; },
+  /** Un dressing d'angle : deux cloisons basses en équerre, armoires dedans ou non. */
+  dressingDAngle: (h) => {
+    const c = base(h); c.p.P = h.entre(4, 5.4); const [a, b, t] = [h.entre(1.6, c.p.L - 0.9), h.entre(1.5, 2.2), h.entre(1.95, 2.15)];
+    c.p.creux = []; c.p.pleins.push({ x: [0, a], y: [0, t], z: [b - 0.035, b + 0.035] }, { x: [a - 0.035, a + 0.035], y: [0, t], z: [0.7, b] });
+    c.basse = { z: b, x: [0, a], h: t }; c.basse2 = { x: a, z: [0.7, b], h: t };
+    if (h.nu() < 0.6) c.p.pleins.push({ x: [0, a - 0.04], y: [0, Math.min(c.p.H - 0.13, t + h.entre(0.1, 0.35))], z: [b - 0.55, b - 0.035] });
+    return c;
+  },
+};
+Object.assign(F, M, N2);
 /** Où RoomPlan arrête les murs : sous la chose, au plafond, ou n'importe où pour un seul mur. */
 type Dit = 'dedans' | 'dessous' | 'plafond' | 'ailleurs' | 'renommé';
 /** « à peu près » : le vrai flou, avec l'erreur d'une mesure (8 centièmes). « passe » : juste sous le seuil, quel que soit le flou. */
@@ -284,7 +309,7 @@ function jouer(nom: string, dit: Dit, condition: string, graine: number, dite: B
   }
   (r.brut as any).dessusDesMurs = dessus(r, dit === 'renommé', dite === 'mesurée' ? mesure : dite === 'inconnue' ? undefined : dite === 'passe' ? 1.05 : (Math.floor(10 * Math.max(0, CONDITIONS_DU_LOGEMENT[condition].flou! + hasard(graine + 5).bruit(0.08))) + 0.5) / 10);
   const { vus: _v, ...reste } = r as any;
-  return { nom, dit, condition, graine, cap: r.cap, brut: reste.brut, c: { L, P, H: H0, rampant, basse: c.basse, pleins: c.p.pleins, vrais: c.vrais } };
+  return { nom, dit, condition, graine, cap: r.cap, brut: reste.brut, c: { L, P, H: H0, rampant, basse: c.basse, basse2: c.basse2, pleins: c.p.pleins, vrais: c.vrais } };
 }
 import { appendFileSync } from 'fs';
 import { gzipSync } from 'zlib';

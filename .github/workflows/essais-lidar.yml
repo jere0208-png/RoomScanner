@@ -6,7 +6,29 @@ permissions:
   contents: read
   actions: read
 jobs:
+  film:
+    if: contains(github.event.head_commit.message, '[film]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        cas: ['refendNu,refendRetombee', 'refendArmoire,refendMeubleHaut,dressingDAngle']
+    name: ${{ matrix.cas }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: |
+          mkdir s; n=$(echo '${{ matrix.cas }}' | tr ',' '_')
+          J() { CAS='${{ matrix.cas }}' COND='survol;comme un vrai;comme un vrai, haut peu visé;comme un vrai, flou fort' N=$2 G=$3 SORTIE=$PWD/s/$1_$n.txt node tools/nu2.cjs $PWD tools/corpus.ts; }
+          J regler 4 2100000 & J regler2 4 2200000 & J regler3 4 2300000 & J regler4 4 2400000 & wait; ls -la s
+      - uses: actions/upload-artifact@v4
+        with: { name: 'c-${{ strategy.job-index }}', path: s, compression-level: 0, retention-days: 3 }
   rejoue:
+    needs: film
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -15,8 +37,10 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
+      - id: q
+        run: if ${{ needs.film.result == 'success' }}; then echo "r=${{ github.run_id }}"; else echo "r=$(cat tools/passage)"; fi >> $GITHUB_OUTPUT
       - uses: actions/download-artifact@v4
-        with: { pattern: 'c-*', path: corpus, merge-multiple: true, run-id: 53143711190, github-token: '${{ github.token }}' }
+        with: { pattern: 'c-*', path: corpus, merge-multiple: true, run-id: '${{ steps.q.outputs.r }}', github-token: '${{ github.token }}' }
       - run: |
           ls corpus | wc -l; mkdir o
           for v in $(cat tools/versions); do git worktree add -q ../v$v $v; ln -s $PWD/node_modules ../v$v/node_modules; for l in regler voir; do echo $v $l; done; done | xargs -P 4 -L 1 sh -c 'RACINE=$PWD/../v$0 CORPUS=$PWD/corpus FICHIERS=$1 SORTIE=$PWD/o/$0.$1.json node tools/nu2.cjs $PWD/../v$0 tools/rejouer.ts'
