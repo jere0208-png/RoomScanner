@@ -41,14 +41,32 @@ function aireVisible(p: PiecePossible, vue: PlanALEcran): number {
   return Math.abs(aireSignee(couperParConvexe(surLEcran, cadre)));
 }
 
+/** Ceux qui ont mieux que le séjour : un lit d'enfant va dans une chambre. */
+const A_DEFAUT: Record<string, string[]> = { Enfant: ['Chambre', 'Séjour'] };
+/** Les familles qui nomment une pièce : les autres (« Décoration ») vont partout. */
+const FAMILLES_DE_PIECE = new Set([
+  'Séjour', 'Cuisine', 'Chambre', 'Enfant', 'Salle d’eau', 'Bureau', 'Entrée', 'Buanderie et garage', 'Sport et animaux', 'Balcon et jardin',
+]);
+const sansSaPiece = <P extends PiecePossible>(possibles: P[], famille: string): P[] => {
+  for (const autre of A_DEFAUT[famille] ?? ['Séjour']) {
+    const la = possibles.filter((p) => familleDeLaPiece(p.nom) === autre);
+    if (la.length > 0) return la;
+  }
+  const seches = possibles.filter((p) => familleDeLaPiece(p.nom) !== 'Salle d’eau');
+  return seches.length > 0 ? seches : possibles;
+};
+
 /**
  * Dans l'ordre : la pièce CHOISIE ; celle du DERNIER meuble posé ; celle qui
  * va avec le meuble ; la plus visible à l'écran.
  *
  * LA FAMILLE DU MEUBLE L'EMPORTE SUR LE DERNIER POSÉ : un lavabo ne va pas au
  * salon parce que le canapé d'avant y était. Le dernier posé ne départage donc
- * que les pièces qui vont au meuble — deux chambres —, ou toutes quand le nom
- * d'aucune ne lui va.
+ * que les pièces qui vont au meuble — deux chambres.
+ *
+ * SA PIÈCE N'EXISTE PAS : le séjour, sinon la pièce qu'on regarde, jamais une
+ * salle d'eau. Un T2 dessiné sans pièce « Cuisine » recevait le réfrigérateur,
+ * l'évier et la plaque dans la douche, parce qu'on venait d'y poser un WC.
  */
 export function pieceDuMeuble<P extends PiecePossible>(
   possibles: P[],
@@ -62,7 +80,8 @@ export function pieceDuMeuble<P extends PiecePossible>(
       // Un séjour-cuisine est une cuisine pour le réfrigérateur.
       (familleDeLaPiece(p.nom) === o.famille || (o.famille === 'Cuisine' && /cuisine/i.test(p.nom))),
   );
-  const candidates = siennes.length > 0 ? siennes : possibles;
+  const candidates =
+    siennes.length > 0 ? siennes : o.famille !== null && FAMILLES_DE_PIECE.has(o.famille) ? sansSaPiece(possibles, o.famille) : possibles;
   const derniere = candidates.find((p) => p.roomId === o.derniere);
   if (derniere) return derniere;
   const vues = o.vue ? candidates.map((p) => aireVisible(p, o.vue!)) : [];
