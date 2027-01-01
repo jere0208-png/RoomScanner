@@ -129,9 +129,16 @@ export function dessinDuMeuble(o: ObjectData, voisins: readonly ObjectData[], so
     const chambre = autres.some((v) => /\bbed\b/i.test(v.category)) && !autres.some((v) => /sofa|refrigerator|stove|oven/i.test(v.category));
     return sieges.length <= 1 && (roulant || chambre) ? { modele: 'bureau' } : {};
   }
-  if (!RANGEMENT.test(category) || yb >= 0.3 || ((o as Lu).attributes ?? []).some((a) => /StorageType:shelf/i.test(a))) return {};
+  if (RANGEMENT.test(category) && yb >= 0.3) {
+    // LE CHAUFFE-EAU MURAL, lu « rangement » : aussi profond que large, haut, seul. Un meuble d'angle de cuisine, lui, a ses voisins.
+    const seul = !autres.some((v) => RANGEMENT.test(v.category) && dessous(v) - sol > 0.9 && Math.hypot(v.transform[12] - o.transform[12], v.transform[14] - o.transform[14]) < (W + v.width) / 2 + 0.15);
+    return Math.abs(W - D) <= 0.06 && D >= 0.44 && W <= 0.64 && H >= 0.65 && seul ? { modele: 'cumulus' } : {};
+  }
+  if (!RANGEMENT.test(category) || ((o as Lu).attributes ?? []).some((a) => /StorageType:shelf/i.test(a))) return {};
   if (H <= 0.75 && W >= 0.8 && autres.some((v) => ECRAN.test(v.category) && posee(v, o))) return { modele: 'meubleTv' };
   if (autres.some((v) => EN_CUISINE.test(v.category) || SALLE_D_EAU.test(v.category))) return {};
+  // Vingt-deux centimètres de fond : ni commode ni buffet, des abattants à chaussures.
+  if (D <= 0.27 && D >= 0.14 && H >= 0.75 && H <= 1.45 && W >= 0.45 && W <= 1.3) return { modele: 'meubleChaussures' };
   const lit = autres.some((v) => /\bbed\b/i.test(v.category));
   if (H > 0.72 && H <= 1.25 && D >= 0.36) {
     if (lit || W <= 1.1) return { modele: W > 1.15 ? 'commodeLarge' : 'commode' };
