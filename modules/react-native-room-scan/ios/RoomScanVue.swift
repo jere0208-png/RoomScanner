@@ -164,3 +164,23 @@ enum VueDuMur {
     return FILE_NET / f
   }
 }
+
+/**
+ LA PHOTO ATTEND QUE LA MAIN S'ARRÊTE. Premier vrai relevé, de nuit : 57 vues
+ filées pour 17 gardées. On tirait au battement, deux fois par seconde, au
+ hasard du geste ; or une main qui balaie un mur s'arrête à chaque bout. On
+ regarde donc la caméra seule (aucune image retenue) toutes les quarante
+ millisecondes, et l'on prend au premier instant calme. S'il ne vient pas, on
+ prend quand même avant le battement suivant : filée, elle vaut mieux que rien.
+ */
+struct GuetDuCalme {
+  static let PAS = 0.04
+  static let REGARDS = 9
+  private var regards = 0
+
+  /// `file` : ce que l'image glisserait pendant la pose, en ce moment ; `nil` au premier regard, qui n'a pas d'avant.
+  mutating func prendre(_ file: Double?) -> Bool {
+    regards += 1
+    return regards >= Self.REGARDS || (file.map { $0 <= VueDuMur.FILE_NET } ?? false)
+  }
+}
