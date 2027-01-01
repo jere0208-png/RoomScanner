@@ -1442,7 +1442,7 @@ export function ResultScreen() {
     plusTard(() => attendre(20), 0);
     return true;
   };
-  /** `releve` : la maquette arrive de trois quarts (« Décorer », la réalité augmentée). */
+  /** `releve` : la maquette arrive de trois quarts (« Décorer » de l'accueil, la réalité augmentée). */
   const basculerVue = (releveTroisQuarts = true) => {
     if (releve.current) return;
     if (passageRef.current) {
@@ -7091,10 +7091,8 @@ export function ResultScreen() {
               setPendingCeiling(null);
               setPendingEclairage(true);
             }}
-            onDecorer={() => {
-              basculerVue();
-              setDecorant(true);
-            }}
+            // Sans passer en 3D : la feuille porte sa maquette, et le plan qu'on quitte doit être là quand elle descend.
+            onDecorer={() => setDecorant(true)}
             onAjouterMeuble={() => ajouterUnMeuble()}
           />
           </View>
