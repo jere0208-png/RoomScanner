@@ -63,7 +63,7 @@ function relireLesHauts(hauts: readonly HautARejouer[], aretes: readonly number[
     return `haut du mur de ${d.longueur.toFixed(2)} m, arrêté à ${d.hauteur.toFixed(2)} · ${Math.floor((d.points.length * 3) / 24)} points`
       + ` · flou ${d.bave === undefined ? 'pas mesuré' : `${d.bave.toFixed(2).replace('.', ',')} px`} · ${lu.etat}${lu.raison ? ` (${lu.raison})` : ''}`
       + (boite ? ` · de ${cm(boite.de)} à ${cm(boite.a)}, son dessous à ${cm(boite.bas)} du haut du mur` : '')
-      + (lu.plafond === undefined ? '' : ` · plafond ${cm(lu.plafond)} plus haut`) + (lu.monte === undefined ? '' : ` · le mur monte de ${cm(lu.monte)}`) + (lu.doute ? ' · un doute : il reste bas s’il est au milieu de la pièce' : '') + (lu.preuves ? preuvesDuHaut(lu.preuves) : '')
+      + (lu.plafond === undefined ? '' : ` · plafond ${cm(lu.plafond)} plus haut`) + (lu.monte === undefined ? '' : ` · le mur monte de ${cm(lu.monte)}`) + (lu.doute ? ' · un doute : il reste bas s’il est au milieu de la pièce, sans porte, sous 2,25 m' : '') + (lu.preuves ? preuvesDuHaut(lu.preuves) : '')
       + (dit ? ` · ${memeVerdict(dit, lu) ? 'comme sur l’iPhone' : `l’iPhone avait dit ${JSON.stringify(dit)}`}` : '');
   }), ...aretes.map(([debout, x, y, z, n, bas, milieu, haut]) =>
     `arête ${debout ? 'debout' : 'couchée'} en ${[x, y, z].map((v) => (v / 100).toFixed(2)).join(' ; ')} · vue ${n} fois · large de ${[bas, milieu, haut].map((v) => (v / 10).toFixed(1).replace('.', ',')).join(' / ')} px`)];

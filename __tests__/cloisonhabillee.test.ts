@@ -184,6 +184,28 @@ describe('un doute, mur par mur', () => {
     }
   });
 
+  it('un plafond lu au haut même du mur : la carte dit si c’est un faux plafond, ou le dessous d’un coffre', () => {
+    const arase = (surfaces: SurfaceData[], plafond: number, place: number[], faux?: boolean) => {
+      const c = carte(surfaces);
+      if (faux) c.volume.plafond = c.volume.plafond.map((h) => Math.min(h, 230));
+      return ({ modelPath: '', surfaces, objects: [], maillage: c, hautsDesMurs: [{ mur: 'lu', longueur: 4, cote: 1, place, etat: 'plafond', plafond, monte: Math.max(0, plafond) }] }) as unknown as ScanResult;
+    };
+    const pourtour = piece(4, H, 2.3).map((s) => (s.id === 'nord' ? { ...s, id: 'lu' } : s));
+    for (const plafond of [-0.02, 0, 0.03]) {
+      expect(sommet(arase(pourtour, plafond, [2, 0, 1, 0]), 'lu')).toBeCloseTo(H, 2);
+      expect(sommet(arase(pourtour, plafond, [2, 0, 1, 0], true), 'lu')).toBeLessThan(2.34);
+      // Au milieu de la pièce, la carte verrait par-dessus une cloison.
+      expect(sommet(arase(avecRefend(2.3), plafond, milieu.place), 'lu')).toBeLessThan(2.34);
+    }
+  });
+  it('un bout libre sous un faux plafond : peu regardé, mais son plafond est là, il reste', () => {
+    const h = (plafond?: number) => [{ mur: 'lu', longueur: 2.8, cote: 1 as const, place: nord.place, etat: 'pasVu' as const, plafond }];
+    expect(sommet({ modelPath: '', surfaces: ouverte(2.3), objects: [], hautsDesMurs: h(0.01) } as unknown as ScanResult, 'lu')).toBeCloseTo(2.3, 2);
+    expect(sommet({ modelPath: '', surfaces: ouverte(2.3), objects: [], hautsDesMurs: h() } as unknown as ScanResult, 'lu')).toBeCloseTo(H, 2);
+    // Le lecteur le dit lui-même : quelques points couchés au ras du mur, trop peu pour un plafond sûr.
+    const points = Array.from({ length: 60 }, (_, k) => ({ u: 0.05 + (k % 6) * 0.1, v: 0.01, w: 0.1 + (k % 9) * 0.1, quoi: 3, moyen: false }));
+    expect(lireLeDessus(points, 2.8)).toMatchObject({ etat: 'pasVu', plafond: 0.01 });
+  });
   it('un dressing d’angle, deux cloisons du même trait : ni l’une ni l’autre n’a été vue monter, elles restent', () => {
     const surfaces = [...piece(4, H, H), cote('lu', [0, 2], [2, 2], 2.05), cote('retour', [2, 2], [2, 0.8], 2.05)];
     const un = { longueur: 2, cote: 1 as const, etat: 'plafond' as const, plafond: 0.45, monte: 0.45, doute: true as const };

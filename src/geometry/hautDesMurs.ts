@@ -163,6 +163,8 @@ const unSeulRampant = (profil: readonly (number | undefined)[]) => (droiteDuProf
 const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9, touche: 0.09, epais: 0.12, derriere: 0.08, auDela: 0.12, peu: 0.3, trop: 0.2, bout: 0.12, etage: 0.07, sous: 0.06, seul: 0.1 };
 /** Une cloison voulue basse s'arrête entre 1,90 et 2,15 m ; au-delà, c'est un mur que RoomPlan a coupé (m). */
 const CLOISON_MAX = 2.25;
+/** À moins de ça, le plafond lu est au haut même du mur : un faux plafond, ou le dessous d'un coffre (m). */
+const ARASE = 0.05;
 /** Une pente qui compte pour la hauteur d'un mur. */
 const PENTE_DOUCE = 0.03;
 /**
@@ -257,11 +259,15 @@ function sArreteNet(points: readonly PointDuHaut[]): boolean {
  * s'entasse à une seule hauteur, et quelque chose monte jusqu'à lui : le mur y va. Ou
  * rien ne monte : `doute`. Jamais un mur « ouvert » sur si peu.
  */
-function peuRegarde(points: readonly PointDuHaut[], longueur: number): { monte?: number; doute?: true } {
+function peuRegarde(points: readonly PointDuHaut[], longueur: number): { monte?: number; doute?: true; plafond?: number } {
   const couches = points.filter((p) => p.quoi === 3 && p.v > REMPLI.depuis && p.w > 0.02).map((p) => p.v);
   const haut = tas(couches, 0.03);
   const { monte, doute } = monteeDuMur(points, longueur, haut.n < 6 || haut.n < couches.length * 0.7 ? undefined : haut.x);
-  return doute || monte === 0 ? { doute: true } : monte === undefined ? {} : { monte };
+  if (!doute && monte) return { monte };
+  // Un plafond juste au haut du mur : RoomPlan a raison de l'arrêter là, sauf sous un coffre.
+  const auRas = points.filter((p) => p.quoi === 3 && p.w > 0.02 && Math.abs(p.v) < ARASE - 0.01).map((p) => p.v);
+  const arase = auRas.length >= 40 && auRas.length > points.filter((p) => p.quoi === 3).length * 0.4;
+  return { ...(doute || monte === 0 ? { doute: true } : {}), ...(arase ? { plafond: mediane(auRas) } : {}) };
 }
 /**
  * LE PLAFOND DE CE MUR N'EST PAS TOUJOURS CELUI DU MILIEU DE LA PIÈCE. À plat dès le
@@ -743,9 +749,12 @@ export function mursAuPlafond(
   const aDefaut = new Map<WallSeg, number>();
   /** Une cloison, pour autant qu'on sache : elle reste où RoomPlan l'a mise, et la carte n'y change rien ; un plafond passe aussi au-dessus d'une cloison. */
   const enDoute = new Set<WallSeg>();
+  /** Le plafond vu devant eux est à leur hauteur : faux plafond, ou dessous d'un coffre. De près, rien ne les distingue. */
+  const arases = new Set<WallSeg>();
   for (const h of r.hautsDesMurs ?? []) {
     const w = murs.find((x) => x.id === h.mur) ?? murs.find((x) => placeSur(x, h, (p) => p, 0.12) !== null);
     if (!w || vus.has(w) || enDoute.has(w)) continue;
+    if (h.plafond !== undefined && Math.abs(h.plafond) < ARASE) arases.add(w);
     if (h.doute && basse(w)) {
       enDoute.add(w);
       continue;
@@ -755,7 +764,7 @@ export function mursAuPlafond(
     // Une vitre ne rend rien, pas plus que le vide : sous une baie du pourtour, l'ouvert ne se croit pas.
     if (h.monte === 0 && h.plafond !== undefined && h.plafond >= REMPLI.depuis && h.plafond <= MONTE.max && baieDe(w, 1.1) && !auMilieu(w)) continue;
     // Un mur ne dépasse pas son plafond : ce qu'on a lu là est le dessous d'un coffre, et le mur est caché derrière.
-    if (h.monte === 0 && h.plafond !== undefined && h.plafond < -0.05 && !auMilieu(w)) continue;
+    if (h.monte === 0 && h.plafond !== undefined && h.plafond < -ARASE && !auMilieu(w)) continue;
     // Lu sur trop peu de plafond : les voisins d'abord, et cette hauteur-là s'ils n'ont rien à dire.
     if (h.etat === 'pasVu') {
       if (h.monte !== undefined) aDefaut.set(w, sommet(w) + h.monte);
@@ -768,7 +777,8 @@ export function mursAuPlafond(
   const volume = r.maillage?.volume;
   if (volume) {
     for (const w of murs) {
-      if (vus.has(w) || enDoute.has(w) || w.height < 1.6 || long(w) < 0.6 || sommet(w) > leHautDesMurs - 0.03) continue;
+      // La carte, elle, voit la pièce à un mètre du mur, où un coffre ne va plus : plus haut là-bas, le mur y monte.
+      if ((vus.has(w) && !(arases.has(w) && !auMilieu(w))) || enDoute.has(w) || w.height < 1.6 || long(w) < 0.6 || sommet(w) > leHautDesMurs - 0.03) continue;
       const lu = dansLaCarte(w, volume);
       if (lu === null) continue;
       vus.add(w);
@@ -794,7 +804,7 @@ export function mursAuPlafond(
    * aussi, même en doute, même un bout dans le vide. Une cloison voulue basse n'a aucune
    * raison de s'arrêter juste là.
    */
-  const memeTrait = (w: WallSeg, x: WallSeg) => vus.has(x) && haut.get(x)! > sommet(x) + 0.03 && Math.abs(sommet(x) - sommet(w)) < 0.02;
+  const memeTrait = (w: WallSeg, x: WallSeg) => vus.has(x) && haut.get(x)! > sommet(x) + 0.03 && Math.abs(sommet(x) - sommet(w)) < 0.01;
   // De proche en proche : un mur qui vient de monter fait monter le suivant.
   const parLesVoisins = () => {
     for (let tour = 0; tour < 4; tour++) {
@@ -807,9 +817,9 @@ export function mursAuPlafond(
         const ici = haut.get(w)!;
         const mesure = autres.some((x) => vus.has(x) && haut.get(x)! > sommet(x) + 0.03);
         // Un bout libre : une paroi de douche, un claustra. Il ne monte que de peu, et vers un plafond qu'on a vu ;
-        // ou jusqu'au voisin coupé du même trait ; ou s'il est déjà plus haut qu'eux.
+        // ou jusqu'au voisin coupé du même trait ; ou s'il est déjà plus haut qu'eux, et que son plafond n'est pas là.
         const coupe = attaches.some((x) => memeTrait(w, x));
-        if (attaches.length === 0 || (attaches.length === 1 && !baieDe(w) && !coupe && w.height <= CLOISON_MAX && !(mesure && attaches.every((x) => haut.get(x)! - ici < 0.12)))) continue;
+        if (attaches.length === 0 || (attaches.length === 1 && !baieDe(w) && !coupe && (w.height <= CLOISON_MAX || arases.has(w)) && !(mesure && attaches.every((x) => haut.get(x)! - ici < 0.12)))) continue;
         if (enDoute.has(w) && !coupe) continue;
         const H = Math.max(...attaches.map((x) => haut.get(x)!).filter((y) => y - ici > 0.03 && y - sommet(w) <= MONTE.max), -Infinity);
         if (!Number.isFinite(H) || (!mesure && enFace(w, autres))) continue;
