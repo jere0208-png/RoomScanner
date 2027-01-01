@@ -597,7 +597,7 @@ Poser au mur en 3D, 01/01/2027 (`tour8/poser-au-mur`, vote 47). On touche un mur
 2. Appliques, prises, tringles : les règles (`poserAuMur`) les connaissent, le tiroir ne les propose pas.
 3. Mansarde : la règle existe et son épreuve passe, mais le plan enregistré ne garde pas la pente du plafond ; seul le relevé brut l'a (`VolumeReleve`).
 4. L'entrée face au mur retient l'écran une demi-seconde au simulateur (pièce rebâtie sans ce qui se tient) : à préparer avant l'appui.
-5. Un repère attire à sept points et huit centimètres au plus (`porteeDeLAimant`) : à dix points, l'étagère restait collée de loin.
+5. Un repère attire à sept points et huit centimètres au plus (`porteeDeLAimant`) : à dix points, l'étagère tirée lentement restait collée 0,7 s. Un tapis n'aligne plus rien.
 6. Sur un téléphone tenu droit, un mur de cinq mètres n'occupe que le tiers haut : le reste est blanc, à voir avec les lecteurs.
 7. Au banc web, le plan caché prend encore les doigts et un appui dure parfois plus d'une demi-seconde : ni l'un ni l'autre sur l'iPhone.
 8. Rien de tout cela n'a encore été essayé sur un vrai iPhone : le film vient du simulateur (`filmer.sh film mur`, temps dans `gestes.txt`).

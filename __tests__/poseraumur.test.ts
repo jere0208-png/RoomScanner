@@ -325,3 +325,9 @@ describe('du mur au plan, et retour', () => {
     expect([duMeuble('Canapé 2 places'), duMeuble('Étagère murale'), duMeuble('Télévision'), duMeuble('Patères')]).toEqual(['du canapé', 'de l’étagère murale', 'de la télévision', 'des patères']);
   });
 });
+
+it('un tapis contre le mur n’est ni un obstacle ni un repère : « Bord du tapis » ne dit rien d’une étagère', () => {
+  const pose = (id: string, h: number) => ({ id, width: 2, height: h, depth: 1.4, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2.5, h / 2, 0.8, 1] });
+  const f = faceDePose(PIECE, 'n', DEDANS)!;
+  expect(reperesDuMur(f, PIECE, [], [pose('tapis', 0.02), pose('canape', 0.85)] as never, (o) => (o as { id: string }).id).map((r) => r.id)).toEqual(['canape']);
+});

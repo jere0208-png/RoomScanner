@@ -315,6 +315,8 @@ export function reperesDuMur<O extends MeubleVu>(
     const [x0, x1] = [Math.max(0, Math.min(...xs)), Math.min(face.len, Math.max(...xs))];
     if (x1 - x0 < 0.01) continue;
     const bas = o.transform[13] - o.height / 2 - solY;
+    // Un tapis n'arrête rien et n'aligne rien : filmée, l'étagère s'arrêtait au « Bord du tapis ».
+    if (bas + o.height < 0.05) continue;
     out.push({ id: o.id, genre: 'meuble', nom: nomDe(o), x0, x1, y0: Math.max(0, bas), y1: bas + o.height, z0, z1 });
   }
   return out;
@@ -521,8 +523,8 @@ export function aimantsDuMur(
 
 /**
  * Jusqu'où un repère attire, en mètres : sept points, huit centimètres au plus.
- * À dix points, sur un mur entier vu de loin, c'était vingt-sept centimètres de
- * chaque côté : filmée, l'étagère qu'on tirait restait collée sept dixièmes de seconde.
+ * À dix points, sur un mur de cinq mètres vu entier, l'étagère qu'on tirait
+ * lentement restait collée sept dixièmes de seconde au même repère (film).
  */
 export const porteeDeLAimant = (pointsParMetre: number): number => Math.min(7 / pointsParMetre, 0.08);
 
