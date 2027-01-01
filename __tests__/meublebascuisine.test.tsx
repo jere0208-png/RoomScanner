@@ -81,7 +81,7 @@ it('le mur de face et le PDF reçoivent le même nom, sans toucher au plan', () 
   const objets = [BAS, haut];
   const nommes = avecSonNom(objets, SOL, [{ id: 'r', name: 'Cuisine', kind: 'kitchen' }]);
   expect((nommes[0] as { nom?: string }).nom).toBe('Meuble bas');
-  expect(nommes[1]).toBe(haut);
+  expect((nommes[1] as { nom?: string }).nom).toBe('Meuble haut');
   expect((BAS as { nom?: string }).nom).toBeUndefined();
 });
 

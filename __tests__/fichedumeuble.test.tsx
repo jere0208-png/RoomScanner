@@ -98,8 +98,13 @@ describe('La fiche', () => {
   it('« Choisir plusieurs » : lui d’abord, puis ceux qu’on touche, et tous se glissent ensemble', () => {
     toucher(de('tableRepas'));
     faire('Choisir plusieurs');
+    // La table vient avec ses chaises ; une chaise touchée s'en retire.
+    const avec = [...t.root.findByType(SelectionMeublesBar).props.ids];
+    expect(avec[0]).toBe(de('tableRepas'));
     toucher(de('chaise'));
-    expect(t.root.findByType(SelectionMeublesBar).props.ids).toEqual([de('tableRepas'), de('chaise')]);
+    expect(t.root.findByType(SelectionMeublesBar).props.ids).toEqual(avec.filter((id) => id !== de('chaise')));
+    toucher(de('chaise'));
+    expect(t.root.findByType(SelectionMeublesBar).props.ids).toEqual([...avec.filter((id) => id !== de('chaise')), de('chaise')]);
     expect(plan().findAllByType(GroupeDragHandle)).toHaveLength(1);
   });
 
