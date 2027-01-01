@@ -30,6 +30,7 @@ import { matieresDesSols } from '../ui/maquette';
 import { solSurLePlan } from '../ui/habillage';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { piecesAPlacer } from '../geometry/accroche';
+import { rectangleDe } from '../geometry/retailler';
 import { horsToutDuPlan } from '../geometry/horsTout';
 import { PLAFOND_BARRE, SURFACE_BOUTON_SOMBRE, estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import {
@@ -94,7 +95,7 @@ import {
   interiorSide,
   wallFace,
 } from '../geometry/electrical';
-import { meridienneDe, symboleDuMeuble, traceFerme } from '../geometry/furniture';
+import { meridienneDe, modeleVu, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { estUnCaisson } from '../geometry/caisson';
 import type { DepartDuMur, Visee } from '../geometry/traceMurs';
 import { CalqueTrace } from './CalqueTrace';
@@ -4742,7 +4743,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const d = f.depth * mTraits.scale;
     // Tenu seul, ou l'un des meubles choisis à plusieurs : même trait bleu.
     const choisi = o.id === selectedObjectId || o.id === montre || !!meublesChoisis?.includes(o.id);
-    const symbole = symboleDuMeuble(f.category, w, d, meridienneDe(o), o.modele);
+    const symbole = symboleDuMeuble(f.category, w, d, meridienneDe(o), modeleVu(o));
     const refuse = poseRefusee && o.id === selectedObjectId;
     // L'emprise se cerne si le symbole ne la dessine pas, ou si elle a quelque chose à dire.
     const cerne = symbole.corps || choisi || refuse || !!meublesEnConflit?.has(o.id);
@@ -9712,20 +9713,11 @@ export function SideHandle({
   const prendreLEtat = useMemo(
     () => () => {
       if (roomId) {
-        const murs = useScanStore
-          .getState()
-          .walls.filter((w) => w.roomId === roomId);
-        const xs = murs.flatMap((w) => [w.a.x, w.b.x]);
-        const zs = murs.flatMap((w) => [w.a.z, w.b.z]);
-        departPiece.current =
-          murs.length === 4
-            ? {
-                x0: Math.min(...xs),
-                z0: Math.min(...zs),
-                largeur: Math.max(...xs) - Math.min(...xs),
-                profondeur: Math.max(...zs) - Math.min(...zs),
-              }
-            : null;
+        // Par son contour, comme `resizeRoomSide` : accrochée, elle partage un mur qui n'est pas à elle.
+        const { walls, rooms } = useScanStore.getState();
+        const ids = new Set(rooms.find((q) => q.id === roomId)?.wallIds ?? []);
+        const r = rectangleDe(walls.filter((w) => (ids.size > 0 ? ids.has(w.id) : roomOf(w) === roomId)));
+        departPiece.current = r ? { x0: r.x0, z0: r.z0, largeur: r.x1 - r.x0, profondeur: r.z1 - r.z0 } : null;
         return;
       }
       const o = useScanStore

@@ -3,6 +3,7 @@
  * lave-vaisselle plus bas que ses voisins, l'évier deux centimètres devant,
  * le four dans sa colonne, la cuisinière dans le meuble bas.
  */
+import { deciderLesMeubles } from '../src/geometry/piecesDeVie';
 import type { ObjectData } from 'react-native-room-scan';
 import { COIN, dessinerLaCuisine } from '../src/geometry/cuisineDessinee';
 import { rangerLaCuisine } from '../src/geometry/cuisineRelevee';
@@ -121,6 +122,25 @@ describe('Ce qui est encastré', () => {
     expect(pose('fr', [boite('fr', 'refrigerator', 0.94, 0.3, [0.6, 0.66, 1.78]), GAUCHE, LV]).modele).toBeUndefined();
   });
 
+  it('un réfrigérateur posé reste un appareil qu’on voit, même grand, même contre une colonne', () => {
+    const avec = (plus: object, [w, d, h] = [0.62, 0.61, 2.08], z = 0.3) => pose('fr', [COLONNE, { ...boite('fr', 'refrigerator', 0.94, z, [w, d, h]), ...plus }, GAUCHE]).modele;
+    expect(avec({})).toBe('frigoEncastre');
+    // D'une autre couleur, plus bas, en avant des façades, de couleur inconnue : on le voit.
+    expect(avec({ color: '#c9ccce' })).toBeUndefined();
+    expect(avec({}, [0.6, 0.61, 2.01])).toBeUndefined();
+    expect(avec({}, [0.62, 0.66, 2.08], 0.37)).toBeUndefined();
+    expect(avec({ color: undefined })).toBeUndefined();
+    // Seul, sans colonne qui le touche.
+    expect(pose('fr', [boite('fr', 'refrigerator', 0.94, 0.3, [0.62, 0.61, 2.08]), GAUCHE]).modele).toBeUndefined();
+  });
+
+  it('un lave-vaisselle dont la porte est d’une autre couleur ne se cache pas sous une façade', () => {
+    const lv = (color: string) => pose('lv', [GAUCHE, { ...LV, color } as ObjectData, LONG]).color;
+    expect(lv(LU)).toBe(pose('g', [GAUCHE, LV, LONG]).color);
+    expect(lv('#f4f4f2')).toBe('#F1F0EC');
+    expect(lv('#1c1c1e')).toBe('#3A3C40');
+  });
+
   it('la cuisinière lue dans le meuble bas devient une plaque au nu du plan, à sa place', () => {
     const o = rangerLaCuisine([boite('b', 'storage', 1.55, 0.31, [2.16, 0.62, 0.91]), boite('s', 'stove', 1.3, 0.32, [0.6, 0.6, 0.9], 0, 2, { color: '#2E2A28' })], MURS);
     const s = o.find((x) => x.id === 's')!;
@@ -186,11 +206,13 @@ describe('L’entrée et la buanderie', () => {
   });
 
   it('un meuble de vingt-deux centimètres de fond range des chaussures ; un ballon carré et suspendu chauffe l’eau', () => {
-    expect(pose('c', [boite('c', 'storage', 1, 0.12, [0.72, 0.22, 1.16])]).modele).toBe('meubleChaussures');
+    // Reconnus une fois, à la fin du scan (voir `deciderLesMeubles`), puis dessinés.
+    const vus = (o: ObjectData[]) => deciderLesMeubles(o, MURS, []);
+    expect(pose('c', vus([boite('c', 'storage', 1, 0.12, [0.72, 0.22, 1.16])])).modele).toBe('meubleChaussures');
     const ballon = boite('e', 'storage', 1, 0.3, [0.55, 0.55, 1.5], 0.75);
-    expect(pose('e', [ballon]).modele).toBe('cumulus');
+    expect(pose('e', vus([ballon])).modele).toBe('cumulus');
     // Dans l'angle, un voisin à sa hauteur : c'est un meuble haut.
-    expect(pose('e', [{ ...ballon, height: 0.7, transform: ballon.transform.map((v, k) => (k === 13 ? 1.75 : v)) }, boite('mh', 'storage', 1.7, 0.18, [0.8, 0.35, 0.7], 1.4)]).modele).toBeUndefined();
+    expect(pose('e', vus([{ ...ballon, height: 0.7, transform: ballon.transform.map((v, k) => (k === 13 ? 1.75 : v)) }, boite('mh', 'storage', 1.7, 0.18, [0.8, 0.35, 0.7], 1.4)])).modele).toBeUndefined();
   });
 });
 

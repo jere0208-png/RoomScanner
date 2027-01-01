@@ -127,6 +127,18 @@ describe('quand la pièce est déjà meublée', () => {
     for (const id of lue.partent) expect(st().objects.some((o) => o.id === id)).toBe(false);
   });
 
+  it('un meuble que le scan a reconnu compte pour ce qu’il est : le meuble bas reste, le buffet tient son rôle', () => {
+    vider(sejour());
+    const pts = plan().parts.find((p) => p.roomId === sejour())!.surface!.pts;
+    const pose = (id: string, devine: string, x: number, z: number): ObjectData =>
+      ({ id, category: 'storage', devine, roomId: sejour(), width: 1.2, depth: 0.45, height: 0.9, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0.45, z, 1] }) as ObjectData;
+    const [x, z] = [(pts[0].x + pts[2].x) / 2, (pts[0].z + pts[2].z) / 2];
+    act(() => useScanStore.setState({ objects: [...st().objects, pose('bas', 'meubleBas', x, z), pose('buf', 'buffet', x, z + 1)] }));
+    const lue = lirePieceAVivre(plan(), sejour(), false)!;
+    expect(lue.partent).toEqual(['buf']);
+    expect(lirePieceAVivre(plan(), sejour())!.piece.meubles.map((m) => m.cle).sort()).toEqual(['buffet', 'meubleBas']);
+  });
+
   it('une seconde idée remplace la première', () => {
     vider(chambre());
     poser(chambre(), 0);

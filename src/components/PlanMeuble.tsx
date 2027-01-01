@@ -8,7 +8,7 @@ import Svg, { G, Line, Polygon, Polyline, Rect } from 'react-native-svg';
 import type { ObjectData } from 'react-native-room-scan';
 import { luminance } from '../geometry/appearance';
 import type { Pt } from '../geometry/floorplan';
-import { meridienneDe, symboleDuMeuble, traceFerme } from '../geometry/furniture';
+import { meridienneDe, modeleVu, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { useTheme } from '../theme';
 import { bleuFenetre } from '../ui/encreElec';
 
@@ -56,7 +56,7 @@ export const PlanMeuble = React.memo(function PlanMeuble({
       {[...meubles].sort((a, b) => bas(a) - bas(b) || b.width * b.depth - a.width * a.depth).map((o) => {
         const q = ici(o.transform[12], o.transform[14]);
         const [w, d] = [o.width * k, o.depth * k];
-        const dessin = symboleDuMeuble(o.category, w, d, meridienneDe(o), o.modele);
+        const dessin = symboleDuMeuble(o.category, w, d, meridienneDe(o), modeleVu(o));
         const fond = neufs?.includes(o) ? t.neuf : t.meuble;
         const cap = (Math.atan2(o.transform[2], o.transform[0]) * 180) / Math.PI;
         return (

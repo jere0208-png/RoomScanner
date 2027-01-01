@@ -300,7 +300,7 @@ interface Arete {
  */
 export function passageDuMeuble(
   objet: ObjectData,
-  plan: { walls: WallSeg[]; openings: WallSeg[]; rooms: (RoomShape & { name?: string })[] },
+  plan: { walls: WallSeg[]; openings: WallSeg[]; rooms: (RoomShape & { name?: string })[]; /** Ses voisins, pour lui donner le même nom que sa fiche. */ objects?: readonly ObjectData[] },
 ): VerdictDePassage | null {
   // Le caisson sous plafond est bâti sur place : il ne passe aucune porte.
   if (estUnCaisson(objet)) return null;
@@ -385,7 +385,7 @@ export function passageDuMeuble(
     return out;
   };
 
-  const nom = nomDansLaPile(objet, [objet], solDesMurs(plan.walls), plan.rooms);
+  const nom = nomDansLaPile(objet, plan.objects ?? [objet], solDesMurs(plan.walls), plan.rooms);
   const taille = `${Math.round(objet.width * 100)} × ${Math.round(objet.depth * 100)} × ${Math.round(objet.height * 100)} cm`;
   const reserve = 'Porté debout ou sur le côté, sans compter la manœuvre en biais ni les couloirs étroits.';
   const bon = chemin(tient);

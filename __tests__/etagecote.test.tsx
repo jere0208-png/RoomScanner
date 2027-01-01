@@ -140,7 +140,7 @@ describe('la barre de recalage', () => {
       par('Tourner l’étage à gauche').props.onPressIn();
       par('Tourner l’étage à gauche').props.onPressOut();
     });
-    act(() => par('Terminer le recalage').props.onPress());
+    act(() => par('Terminer l’alignement').props.onPress());
     expect(pas).toEqual([[1, 0]]);
     expect(tours).toEqual([-1]);
     expect(fini).toBe(true);

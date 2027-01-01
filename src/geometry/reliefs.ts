@@ -9,7 +9,7 @@
  * Ce bilan part avec le journal et le diagnostic. Des nombres, jamais de
  * géométrie : ni place, ni cote, ni nom de pièce.
  */
-import type { FilDuRelief, HautDeBaie, MesuresDuScan, ReprisesDuScan, RetourDuMur, ScanResult } from 'react-native-room-scan';
+import type { FilDuRelief, HautDeBaie, HautDeMur, MesuresDuScan, ReprisesDuScan, RetourDuMur, ScanResult } from 'react-native-room-scan';
 import { bilanDesPlateaux, type BilanDesPlateaux } from './cuisineRelevee';
 import { DOUTES, lireLeProfil, type RaisonDuProfil } from './coffreLidar';
 import type { Ecarte } from './retoursPoses';
@@ -24,6 +24,8 @@ export interface BilanDesReliefs {
   hauts?: BilanDesHauts;
   /** Les retours de placo lus dans la profondeur (`geometry/retours`) ; absent d'un relevé d'avant. */
   retours?: BilanDesRetours;
+  /** Le haut des murs arrêtés trop bas (`geometry/hautDesMurs`) ; absent s'il n'y en avait pas. */
+  murs?: BilanDuHautDesMurs;
   /** Les plans de travail lus, et pourquoi aucune plaque n'y est (`geometry/plaqueDeCuisson`) ; absent d'un relevé d'avant. */
   plans?: BilanDesPlateaux;
 }
@@ -47,6 +49,16 @@ export interface BilanDesRetours {
   /** Ce que cette lecture a coûté sur cet iPhone (ms) : en tout, et le plus long moment sans rendre la main. */
   calcul?: number;
   pire?: number;
+}
+
+/** Les murs dont on a lu le haut : arrêtés sous leur plafond, ou avec quelque chose qui y pend. */
+export interface BilanDuHautDesMurs {
+  coffre: number;
+  plafond: number;
+  pente: number;
+  pasVu: number;
+  /** De quoi régler le lecteur sur un vrai iPhone : longueurs en mm, parts en %, `plein` en dixièmes. Aucune place. */
+  mesures: { etat: HautDeMur['etat']; raison?: HautDeMur['raison']; plafond?: number; avance?: number; hauteur?: number; plis?: number; niveau?: number; etale?: number; tremble?: number; deTrop?: number; vus?: number; milieu?: number; plein?: number; dessous?: number; face?: number }[];
 }
 
 /**
@@ -108,6 +120,26 @@ export function bilanDesHauts(hauts: Record<string, HautDeBaie>): BilanDesHauts 
   return out;
 }
 
+export function bilanDuHautDesMurs(murs: readonly HautDeMur[]): BilanDuHautDesMurs {
+  const out: BilanDuHautDesMurs = { coffre: 0, plafond: 0, pente: 0, pasVu: 0, mesures: [] };
+  for (const { etat, raison, plafond, preuves: p } of murs) {
+    out[etat]++;
+    if (out.mesures.length >= HAUTS_MAX) continue;
+    out.mesures.push({
+      etat,
+      ...(raison ? { raison } : {}),
+      ...(plafond === undefined ? {} : { plafond: mm(plafond) }),
+      ...(p
+        ? {
+            avance: mm(p.avance), hauteur: mm(p.hauteur), plis: mm(p.plis), etale: Math.round(p.etale * 1e4) / 10, tremble: Math.round(p.tremble * 1e4) / 10, deTrop: Math.round(p.deTrop * 1e4) / 10, niveau: Math.round(p.niveau * 100), vus: Math.round(p.vus * 100),
+            milieu: Math.round(p.milieu * 100), plein: Math.round(p.plein * 10), dessous: p.dessous, face: p.face,
+          }
+        : {}),
+    });
+  }
+  return out;
+}
+
 export function bilanDesRetours(murs: readonly RetourDuMur[]): BilanDesRetours {
   const lus = murs.flatMap((m) => m.retours);
   const doutes = murs.flatMap((m) => m.doutes);
@@ -130,14 +162,13 @@ export function bilanDesRetours(murs: readonly RetourDuMur[]): BilanDesRetours {
   };
 }
 
-export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts' | 'retours' | 'objects' | 'rooms'>): BilanDesReliefs {
+export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts' | 'retours' | 'objects' | 'rooms' | 'hautsDesMurs'>): BilanDesReliefs {
   const baies = (r.surfaces ?? []).filter((s) => s.type !== 'wall');
   const plans = bilanDesPlateaux(r.rooms?.length ? r.rooms.flatMap((x) => x.objects ?? []) : r.objects ?? []);
   const out: BilanDesReliefs = {
-    baies: baies.length,
-    coffres: 0,
-    ecartes: {},
+    baies: baies.length, coffres: 0, ecartes: {},
     ...(r.retours ? { retours: bilanDesRetours(r.retours) } : {}),
+    ...(r.hautsDesMurs?.length ? { murs: bilanDuHautDesMurs(r.hautsDesMurs) } : {}),
     ...(plans ? { plans } : {}),
   };
   if (r.hauts) {
@@ -214,6 +245,11 @@ const RETOUR_ECARTE: Record<Ecarte, string> = {
   dejaLa: 'déjà là',
   angle: 'angle ouvert',
   contour: 'la pièce ne tenait plus',
+};
+/** Ce qui avançait en haut d'un mur, et n'a pas été pris pour un coffre. */
+const HAUT_DU_MUR: Record<string, string> = {
+  plis: 'des plis', sansDessous: 'dessous pas vu', creux: 'dessous creux', descend: 'descend plus bas',
+  court: 'trop court', mince: 'trop mince', decale: 'décalé', meuble: 'comme un meuble', flou: 'trop flou',
 };
 const PLANS = ['aucun plan', 'plans horizontaux', 'plans verticaux', 'tous les plans'];
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -382,6 +418,19 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
         ...(doutes > 0 ? [`${doutes} avancée${doutes > 1 ? 's' : ''} non posée${doutes > 1 ? 's' : ''}`] : []),
         ...(autres > 0 ? [`${autres} sans saillie retenue`] : []),
         ...(nonVu > 0 ? [`${nonVu} non lue${nonVu > 1 ? 's' : ''}`] : []),
+      ].join(' · '),
+    );
+  }
+  const w = b?.murs;
+  if (w) {
+    const n = w.coffre + w.plafond + w.pente + w.pasVu;
+    const causes = [...new Set(w.mesures.map((x) => HAUT_DU_MUR[x.raison ?? '']).filter(Boolean))];
+    out.push(
+      [
+        `Haut de ${pluriel(n, 'mur')} : ${pluriel(w.coffre, 'coffre')}`,
+        ...(w.plafond > 0 ? [`${w.plafond} au plafond${causes.length > 0 ? ` (non posé : ${causes.join(', ')})` : ''}`] : []),
+        ...(w.pente > 0 ? [`${w.pente} en pente`] : []),
+        ...(w.pasVu > 0 ? [`${w.pasVu} trop peu vu${w.pasVu > 1 ? 's' : ''}`] : []),
       ].join(' · '),
     );
   }

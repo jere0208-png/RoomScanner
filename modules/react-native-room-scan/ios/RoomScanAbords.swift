@@ -112,13 +112,19 @@ extension MemoireDeProfondeur {
     }
     var surs: [SIMD3<Float>] = []
     var moyens: [SIMD3<Float>] = []
+    // Où chacun regarde : sans ça, un relevé réel ne se rejoue qu'à peu près (01/01/2027).
+    var (sens, sensMoyens) = ([UInt8](), [UInt8]())
+    let face = atan2(z.nz.z * cote, z.nz.x * cote)
     parcourir({ pris($0, 0.05) != nil }) { x in
       guard let q = pris(x.p) else { return }
-      if x.moyen { moyens.append(q) } else { surs.append(q) }
+      let s = Self.sens(x.azimut, face: face)
+      if x.moyen { moyens.append(q); sensMoyens.append(s) } else { surs.append(q); sens.append(s) }
     }
     return [
       "profondeur": Self.enMillimetres(surs, au: Self.POINTS_RENDUS),
       "moyens": Self.enMillimetres(moyens, au: Self.POINTS_RENDUS),
+      "sens": Self.enOctets(sens, au: Self.POINTS_RENDUS),
+      "sensMoyens": Self.enOctets(sensMoyens, au: Self.POINTS_RENDUS),
       "maillage": Self.enMillimetres(sommets.compactMap { pris($0) }, au: Self.SOMMETS_RENDUS),
       "regard": ["champ": r.champ, "pres": r.pres, "lent": r.lent, "lus": surs.count, "faibles": moyens.count],
     ]
@@ -188,7 +194,127 @@ extension MemoireDeProfondeur {
     ]
   }
 
+  /// Jusqu'où l'on regarde au-dessus d'un mur, sous son haut, et devant lui.
+  static let AU_DESSUS: Float = 0.90
+  static let SOUS_LE_HAUT: Float = 0.75
+  static let DEVANT_LE_HAUT: Float = 1.20
+  static let POINTS_DU_HAUT = 5000
+  /// Un mur monté jusqu'au plafond n'est rendu que si une surface couchée pend devant lui, sur soixante centimètres.
+  static let COLONNES_DU_DESSOUS = 6
+  /// Un mur arrêté plus bas que le plus haut de son passage, d'autant (m) ; et pas un garde-corps.
+  static let TROP_BAS: Float = 0.06
+  static let MUR_MIN: Float = 1.60
+  static let MURS_RELUS = 12
+
+  /**
+   LE HAUT D'UN MUR : un coffre d'un angle à l'autre, ou un haut de mur que
+   RoomPlan n'a pas suivi derrière des rideaux. `tropBas` : il l'a arrêté plus
+   bas que les autres. Sinon le mur n'est rendu que si quelque chose y pend. Six octets par point, petit bout devant : le long du mur depuis son
+   bout `−x`, la hauteur depuis UN MÈTRE SOUS son haut, ce qu'il avance depuis
+   cinquante centimètres derrière lui (mm, 12 bits), puis où regarde la surface
+   (0 : la pièce, 1 : l'autre côté, 2 : le long, 3 : couchée) et le bit « moyen ».
+   Le JavaScript tranche (`geometry/hautDesMurs`).
+   */
+  func auDessus(_ mur: LectureDuRelief.Boite, tropBas: Bool, trajet: [Float]) -> [String: Any]? {
+    guard let z = Cadre(mur), z.haut - z.bas >= Self.MUR_MIN else { return nil }
+    let r = regard(z)
+    let vuDe: Float? = r.cote == 0 ? nil : (r.cote > 0 ? 1 : -1)
+    guard let cote = LectureDuRelief.coteDeLaPiece(centre: z.centre, normale: z.nz, trajet: trajet) ?? vuDe else { return nil }
+    let long = min(2 * z.demi, 20)
+    let face = atan2(z.nz.z * cote, z.nz.x * cote)
+    var lus: [SIMD3<UInt16>] = []
+    var colonnes = Set<Int>()
+    parcourir({ p in
+      let q = z.place(p)
+      return abs(q.x) < z.demi + 0.05 && q.y > -Self.SOUS_LE_HAUT - 0.05 && q.y < Self.AU_DESSUS + 0.05
+        && q.z * cote > -Self.DERRIERE - 0.05 && q.z * cote < Self.DEVANT_LE_HAUT + 0.05
+    }) { x in
+      let q = z.place(x.p)
+      let (u, v, w) = (q.x + z.demi, q.y, q.z * cote)
+      guard u >= 0, u < long, v > -Self.SOUS_LE_HAUT, v < Self.AU_DESSUS, w > -Self.DERRIERE, w < Self.DEVANT_LE_HAUT else { return }
+      var quoi: UInt16 = 3
+      if let azimut = x.azimut {
+        let c = cos(azimut - face)
+        quoi = abs(c) >= 0.7071 ? (c > 0 ? 0 : 1) : 2
+      } else if v < -0.08, v > -0.65, w > 0.04, w < 0.6 {
+        colonnes.insert(Int(u * 10))
+      }
+      var devant = UInt16(((w + 0.5) * 1000).rounded()) | (quoi << 12)
+      if x.moyen { devant |= 1 << 14 }
+      if x.loin { devant |= 1 << 15 }
+      lus.append(SIMD3<UInt16>(UInt16((u * 1000).rounded()), UInt16(((v + 1) * 1000).rounded()), devant))
+    }
+    guard tropBas || colonnes.count >= Self.COLONNES_DU_DESSOUS else { return nil }
+    let garde = min(lus.count, Self.POINTS_DU_HAUT)
+    var octets = Data(capacity: garde * 6)
+    for k in 0..<garde {
+      let p = lus[k * lus.count / garde]
+      for d in [p.x, p.y, p.z] {
+        octets.append(UInt8(d & 0xFF))
+        octets.append(UInt8(d >> 8))
+      }
+    }
+    var sortie: [String: Any] = ["cote": cote > 0 ? 1 : -1, "longueur": Double(2 * z.demi), "hauteur": Double(z.haut - z.bas), "points": octets.base64EncodedString()]
+    if let b = bave { sortie["bave"] = (Double(b) * 100).rounded() / 100 }
+    return sortie
+  }
+
+  /// Les murs à relire : un autre du même passage monte plus haut, sans doubler la hauteur. Les plus longs d'abord.
+  static func arretesTropBas(_ murs: [Reperes.Surface]) -> [Reperes.Surface] {
+    func haut(_ m: Reperes.Surface) -> Float { m.boite.transform.columns.3.y + m.boite.dimensions.y / 2 }
+    let hauts = murs.map(haut)
+    let bas = murs.filter { m in
+      let h = haut(m)
+      return m.boite.dimensions.y >= MUR_MIN && hauts.contains { $0 > h + TROP_BAS && $0 < h + AU_DESSUS }
+    }
+    return bas.sorted { $0.boite.dimensions.x > $1.boite.dimensions.x }
+  }
+
+  /**
+   LA MÊME CHOSE PENDANT LE SCAN, sur les murs que RoomPlan rend à cet instant,
+   dans le repère de la session. En plus : la hauteur de leur haut, et combien
+   de regards nets, de près, ont visé chacun de cinq points le long de ce haut.
+   Un endroit bien regardé qui n'a rien rendu ne se réclame pas. À appeler hors
+   du fil principal, sur une copie de la mémoire, de temps en temps.
+   */
+  func hautsEnDirect(_ murs: [Reperes.Surface], trajet: [Float]) -> [[String: Any]] {
+    let tropBas = Self.arretesTropBas(murs)
+    let connus = Set(tropBas.map { $0.id })
+    var out: [[String: Any]] = []
+    for m in tropBas + murs.filter({ !connus.contains($0.id) }) {
+      guard out.count < Self.MURS_RELUS else { break }
+      guard let z = Cadre(m.boite), var d = auDessus(m.boite, tropBas: connus.contains(m.id), trajet: trajet) else { continue }
+      var nets = [Int](repeating: 0, count: 5)
+      for o in regards where o.vitesse <= Self.TROP_VITE {
+        for k in 0..<5 {
+          let p = z.point(z.demi * (Float(k) * 0.4 - 0.8), 0.17)
+          guard simd_distance(o.position, p) <= Self.PORTEE, let q = o.projeter(p), q.x > 0.02, q.x < 0.98, q.y > 0.02, q.y < 0.98 else { continue }
+          nets[k] += 1
+        }
+      }
+      d["id"] = m.id
+      d["place"] = [z.centre.x, z.centre.z, z.ex.x, z.ex.z].map { Double($0) }
+      d["sommet"] = Double(z.haut)
+      d["regards"] = nets
+      out.append(d)
+    }
+    return out
+  }
+
   /// Un point sur tant, quand il y en a trop : les proportions restent.
+  /// Un tour en 250 pas, depuis la pièce ; 255 : une surface couchée.
+  private static func sens(_ azimut: Float?, face: Float) -> UInt8 {
+    guard let a = azimut else { return 255 }
+    let t = (a - face) / (2 * .pi)
+    return UInt8(min(249, max(0, (t - t.rounded(.down)) * 250)))
+  }
+
+  /// Un octet par point, choisis comme dans `enMillimetres`.
+  private static func enOctets(_ s: [UInt8], au plus: Int) -> String {
+    let garde = min(s.count, plus)
+    return Data((0..<garde).map { s[$0 * s.count / garde] }).base64EncodedString()
+  }
+
   private static func enMillimetres(_ p: [SIMD3<Float>], au plus: Int) -> [Int] {
     var out: [Int] = []
     let garde = min(p.count, plus)
