@@ -13,8 +13,7 @@
  * Un raccourci ne dit pas seulement « scanne » : il arrive à un moment, et
  * l'application est quelque part. Sur l'accueil, c'est simple. Mais si un
  * plan est OUVERT AVEC DES MODIFICATIONS NON ENREGISTRÉES, partir scanner
- * les perd — et personne ne relie une perte de travail à une phrase dite
- * trente secondes plus tôt. On refuse, et on dit pourquoi.
+ * les perdrait : l'app les range d'abord, seule (voir `siririgeseule`).
  *
  * ET LE RACCOURCI NE FRANCHIT PAS LA BARRIÈRE DU PALIER GRATUIT. Il fait
  * exactement ce que fait le bouton « Commencer le scan », garde comprise :
@@ -31,36 +30,15 @@ import { suiteDuRaccourci, RACCOURCI_SCAN } from '../src/ui/raccourci';
 describe('la demande arrive, et l’app est quelque part', () => {
   it('sur l’accueil : on scanne, c’est tout l’objet', () => {
     expect(
-      suiteDuRaccourci({ demande: RACCOURCI_SCAN, screen: 'home', dirty: false }),
+      suiteDuRaccourci({ demande: RACCOURCI_SCAN, screen: 'home' }),
     ).toEqual({ faire: 'scanner' });
   });
 
-  it('ailleurs mais sans travail en cours : on scanne aussi', () => {
-    /*
-      Un plan ouvert et enregistré, la bibliothèque, les réglages : rien à
-      perdre. Refuser là ferait un raccourci qui marche une fois sur deux
-      sans qu'on sache laquelle.
-    */
-    expect(
-      suiteDuRaccourci({ demande: RACCOURCI_SCAN, screen: 'result', dirty: false }),
-    ).toEqual({ faire: 'scanner' });
-  });
-
-  it('sur un plan MODIFIÉ : on refuse, et on dit pourquoi', () => {
-    /*
-      Personne ne relie une perte de travail à une phrase dite trente
-      secondes plus tôt. Le silence serait le pire des deux : on croirait
-      que le raccourci n'a pas marché, on le redirait, et le plan serait
-      perdu au second essai.
-    */
-    const r = suiteDuRaccourci({
-      demande: RACCOURCI_SCAN,
-      screen: 'result',
-      dirty: true,
-    });
-    expect(r.faire).toBe('dire');
-    if (r.faire !== 'dire') return;
-    expect(r.message).toMatch(/enregistr/i);
+  it('ailleurs, plan modifié ou non : on scanne aussi, une fois le plan rangé', () => {
+    // Le rangement se fait dans `App`, et se prouve dans `siririgeseule`.
+    for (const screen of ['result', 'library', 'export', 'profil']) {
+      expect(suiteDuRaccourci({ demande: RACCOURCI_SCAN, screen })).toEqual({ faire: 'scanner' });
+    }
   });
 
   it('pendant un scan, la demande est sans objet', () => {
@@ -69,17 +47,17 @@ describe('la demande arrive, et l’app est quelque part', () => {
       cours. Et l'écran de scan ne se quitte pas au milieu.
     */
     expect(
-      suiteDuRaccourci({ demande: RACCOURCI_SCAN, screen: 'scan', dirty: true }).faire,
+      suiteDuRaccourci({ demande: RACCOURCI_SCAN, screen: 'scan' }).faire,
     ).toBe('rien');
     expect(
-      suiteDuRaccourci({ demande: RACCOURCI_SCAN, screen: 'camera', dirty: false })
+      suiteDuRaccourci({ demande: RACCOURCI_SCAN, screen: 'camera' })
         .faire,
     ).toBe('rien');
   });
 
   it('pas de demande : rien ne se passe, évidemment', () => {
     expect(
-      suiteDuRaccourci({ demande: null, screen: 'home', dirty: false }),
+      suiteDuRaccourci({ demande: null, screen: 'home' }),
     ).toEqual({ faire: 'rien' });
   });
 
@@ -93,7 +71,6 @@ describe('la demande arrive, et l’app est quelque part', () => {
       suiteDuRaccourci({
         demande: 'ouvrir-le-dernier',
         screen: 'home',
-        dirty: false,
       }),
     ).toEqual({ faire: 'rien' });
   });

@@ -21,6 +21,7 @@ import type { MesuresDuScan } from 'react-native-room-scan';
 import { CompteurVivant } from '../src/components/CompteurVivant';
 import { haptic } from '../src/ui/haptic';
 import { phrasesDesMesures } from '../src/geometry/reliefs';
+import { frCategory } from '../src/geometry/furniture';
 
 const natif = (f: string) =>
   readFileSync(join(__dirname, '../modules/react-native-room-scan/ios', f), 'utf8');
@@ -65,6 +66,22 @@ describe('le premier vrai scan le dira', () => {
     expect(ligne({ ...base, allume: true })).toEqual([
       'Pièce qui s’allume : gardée jusqu’au bout · 14 éléments en 9 fois · 58 images/s allumée · 60 éteinte · 0,4 ms par image, pire 2,1',
     ]);
+  });
+  it('les noms dits, et ce que chaque endroit est devenu', () => {
+    const h = { ...base, allume: true, noms: ['Canapé', 'Télévision'], suites: [
+      { quoi: 'dessus', a: 12, duree: 4.5, lu: 84, fin: 'lu' }, { quoi: 'angle', a: 30, duree: 5, lu: 12, fin: 'bloque' },
+    ] } as MesuresDuScan['habillage'];
+    const dit = phrasesDesMesures(mesures(h));
+    expect(dit).toContain('Noms dits : Canapé, Télévision');
+    expect(dit).toContain('Endroits : dessus de baie à 12 s, 4,5 s, 84 % (lu) · angle à 30 s, 5 s, 12 % (plus de progrès)');
+  });
+  it('les noms du scan sont ceux du plan', () => {
+    const regle = natif('RoomScanHabillageRegle.swift');
+    const i = regle.indexOf('static func nomDuMeuble(');
+    const table = regle.slice(i, regle.indexOf('\n  }\n', i));
+    for (const c of ['bed', 'sofa', 'bathtub', 'fireplace', 'stairs', 'television', 'refrigerator', 'washerDryer', 'dishwasher', 'stove', 'oven', 'storage', 'toilet']) {
+      expect(table).toContain(`case "${c}": return "${frCategory(c)}"`);
+    }
   });
   it('retirée : à quelle seconde, et pourquoi', () => {
     expect(ligne({ ...base, allume: false, retire: 'ecran', retireA: 31 })[0]).toContain('retirée à 31 s, écran lent');
