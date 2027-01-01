@@ -98,6 +98,8 @@ final class PhotographeDesMurs {
   private static let LARGEUR = CGFloat(VueDuMur.LARGEUR)
   /// Prises trop filées pour valoir mieux que la précédente : pas même redressées.
   private var filees = 0
+  /// La durée de pose de chaque essai (ms) : la nuit ou la main ? Le filé seul ne le disait pas.
+  private var poses: [Double] = []
 
   func attach(to session: ARSession, repere: Int) {
     queue.async {
@@ -130,6 +132,7 @@ final class PhotographeDesMurs {
       self.meilleures.removeAll()
       self.prises = 0
       self.filees = 0
+      self.poses = []
       self.tenuePire = 0
       self.travailPire = 0
       self.room = nil
@@ -176,6 +179,7 @@ final class PhotographeDesMurs {
     guard let mur = choix?.mur, let vue = prendre(mur, parmi: room.walls, dans: session) else { return }
     let vu = VueDuMur.vu(vue.dansLImage, largeur: Double(vue.taille.width), hauteur: Double(vue.taille.height))
     let file = filer(mur, vue, vu: vu, dans: session)
+    if poses.count < 600 { poses.append(vue.pose * 1000) }
     let score = vue.score * Float(VueDuMur.nettete(file))
     // La main bougeait : la prochaine sera plus nette, on n'use pas la carte graphique.
     guard score - dejaNote(mur) > Self.GAIN_MIN else {
@@ -390,6 +394,7 @@ final class PhotographeDesMurs {
     queue.sync {
       [
         "prises": prises, "filees": filees,
+        "pose": poses.isEmpty ? 0 : (poses.sorted()[poses.count / 2] * 10).rounded() / 10,
         "tenuePire": Int((tenuePire * 1000).rounded()), "travailPire": Int((travailPire * 1000).rounded()),
         // De quoi régler les seuils : ni mur, ni place, ni image.
         "vues": Array(jugees.prefix(40)),

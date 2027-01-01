@@ -164,7 +164,17 @@ struct FormeDuScan {
     case "bathtub": return "Baignoire"
     case "fireplace": return "Cheminée"
     case "stairs": return "Escalier"
-    default: return nil // ROUGE
+    case "television": return "Télévision"
+    case "table": return hauteur <= 0.55 ? "Table basse" : "Table"
+    case "refrigerator": return "Réfrigérateur"
+    case "washerDryer": return "Lave-linge"
+    case "dishwasher": return "Lave-vaisselle"
+    case "stove": return "Plaque de cuisson"
+    case "oven": return "Four"
+    case "storage": return "Rangement"
+    case "toilet": return "WC"
+    case "sink": return eau ? "Lavabo" : "Évier"
+    default: return nil
     }
   }
 
@@ -265,6 +275,8 @@ struct AllumageDuScan {
   /// Un aperçu manqué n'efface pas un candidat.
   static let OUBLI = 1.3
   static let ATTENTE = 8.0
+  /// Attendre son tour d'étiquette : le temps d'une seule. Au-delà on n'est plus devant, et mieux vaut s'allumer sans nom que pas du tout.
+  static let SON_TOUR = 5.2
   /**
    Ce qu'il faut en voir pour l'allumer. Un mur de cinq mètres, à deux mètres
    cinquante, ne montre jamais qu'un sixième de lui-même : à une part fixe, il ne
@@ -412,7 +424,7 @@ struct AllumageDuScan {
       if let nom = aDire {
         // L'étiquette d'avant, ou la phrase d'Apple, d'abord ; au bout du compte, sans nom.
         if nomPris || phrase {
-          guard age > Self.ATTENTE else { continue }
+          guard age > (phrase ? Self.ATTENTE : Self.SON_TOUR) else { continue }
           prets.append((c.forme, nil, part))
         } else {
           nomPris = true

@@ -214,11 +214,20 @@ enum EndroitsDeLaPiece {
   private static func haut(_ f: FormeDuScan) -> Float { f.centre.y + f.taille.y / 2 }
   private static func plat(_ v: SIMD3<Float>) -> SIMD3<Float> { SIMD3<Float>(v.x, 0, v.z) }
 
-  /// De la fenêtre au plafond, un peu plus large qu'elle : un coffre déborde.
+  /// Une porte-fenêtre ou une baie ; une porte de chambre fait 93 centimètres au plus.
+  static let GRANDE_BAIE: Float = 1.2
+
+  /**
+   De la baie au plafond, un peu plus large qu'elle : un coffre déborde. La nuit,
+   RoomPlan rend une grande baie en porte. Et sous une retombée, le mur s'arrête
+   à elle : le plafond est celui des autres murs.
+   */
   private static func dessus(_ murs: [FormeDuScan], _ baies: [FormeDuScan], _ oeil: SIMD3<Float>) -> [EndroitDuScan] {
-    baies.compactMap { b in
-      guard b.genre == .fenetre, let mur = murs.first(where: { porte($0, b) }) else { return nil }
-      let h = min(0.76, haut(mur) - haut(b))
+    let hauts = murs.filter { simd_distance(plat($0.centre), plat(oeil)) < 5 }.map(haut).sorted()
+    return baies.compactMap { b in
+      guard b.genre == .fenetre || (b.genre == .porte && b.taille.x >= GRANDE_BAIE), let mur = murs.first(where: { porte($0, b) }) else { return nil }
+      let sommet = hauts.count >= 3 ? max(haut(mur), hauts[hauts.count / 2]) : haut(mur)
+      let h = min(0.76, sommet - haut(b))
       guard h >= 0.12 else { return nil }
       let n = versLOeil(b, oeil)
       // De la gauche vers la droite, vu de la pièce.
@@ -342,6 +351,8 @@ struct GuideDesEndroits {
   static let SANS_PROGRES = 5.0
   static let HORS_IMAGE = 5.0
   static let AU_PLUS = 15.0
+  /// Passé une minute, un contour encore ouvert le restera sans doute : le plafond se demande quand même.
+  static let SANS_CONTOUR = 60.0
   static let REPOS = 1.5
   static let REPOS_REFUS = 4.0
   /// Deux refus de suite : on ne veut pas être guidé.
@@ -477,7 +488,7 @@ struct GuideDesEndroits {
     guard !occupe, t - depart >= Self.DEPART, t >= libreA else { return [] }
     let restent = trouves.filter { e in
       (stables[e.cle].map { t - $0.t >= Self.STABLE } ?? false)
-        && (e.rang != .plafond || ferme) && !faits.contains { $0.meme(e) }
+        && (e.rang != .plafond || ferme || t - depart >= Self.SANS_CONTOUR) && !faits.contains { $0.meme(e) }
     }
     // Un seul rang à la fois : le plafond attend que le reste soit lu, ou refusé.
     guard let rang = restent.map({ $0.rang.rawValue }).min() else { return [] }
