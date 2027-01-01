@@ -2791,6 +2791,8 @@ export interface RoomShape {
    * ses murs. Voir `hauteurDeLaPiece`.
    */
   hauteur?: number;
+  /** Posée à côté du plan, elle attend sa place. Voir `piecesAPlacer`. */
+  aPlacer?: true;
 }
 
 /**

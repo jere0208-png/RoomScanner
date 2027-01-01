@@ -237,7 +237,7 @@ import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '..
 import type { MeublesDuRetour } from './libelleDuGeste';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
-import { accrocher, rattraper } from '../geometry/accroche';
+import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon } from '../geometry/gardecorps';
@@ -285,6 +285,12 @@ export interface RoomEntry {
    * definition.
    */
   neuve?: boolean;
+  /**
+   * POSÉE À CÔTÉ DU PLAN, ELLE ATTEND SA PLACE (voir `piecesAPlacer`). S'en va
+   * dès qu'elle s'accroche, ou par la croix du message : « c'est sa place ».
+   * Absent des plans d'avant : on ne leur demande rien.
+   */
+  aPlacer?: true;
   id: string;
   /** Nom affiché sur le plan ; vide = pièce non nommée. */
   name: string;
@@ -3980,6 +3986,8 @@ export interface ScanState {
    * murs qui se recouvrent — au LÂCHER seulement pendant un glisser au doigt.
    */
   moveRoom: (roomId: string, dx: number, dz: number, aimant?: boolean) => void;
+  /** « C'est sa place » : ce qui attendait à côté du plan y reste, et l'on n'en reparle plus. */
+  laisserOuElleEst: () => void;
   /** Réunit deux pièces en une : la cloison qui les sépare cesse de les séparer. */
   mergeRooms: (a: string, b: string) => void;
   /** Oublie le chantier d'avant (voir `reset`) sans changer d'écran : un scan neuf commence. */
@@ -5240,27 +5248,26 @@ function poseesEnsemble(rooms: readonly RoomEntry[], roomId: string): string[] {
 }
 
 /**
- * LE MOT RESTE TANT QUE LA PIÈCE EST LÀ OÙ L'ON L'A POSÉE — cinq secondes ne
- * suffisaient pas : il passait pendant qu'on regardait le plan. Glissée,
- * retirée, ou le plan refermé, il n'est plus vrai.
+ * LE MOT RESTE TANT QU'UNE PIÈCE ATTEND SA PLACE — cinq secondes ne suffisaient
+ * pas : il passait pendant qu'on regardait le plan. Accrochée ou retirée, il
+ * n'est plus vrai. Un garage, lui, est bien là où on l'a mis : la croix le dit,
+ * et l'on n'en reparle plus, même au plan rouvert.
  */
-let oublierLaPieceACote = () => {};
-function direLaPieceACote(murs: readonly WallSeg[], combien: number): void {
-  oublierLaPieceACote();
-  const ou = new Map(murs.map((w) => [w.id, w.a]));
-  const famille = 'pieceACote';
-  astuce(motPieceACote(combien), { icone: 'rooms', famille, reste: true });
-  oublierLaPieceACote = useScanStore.subscribe((st, avant) => {
-    if (st.walls === avant.walls) return;
-    const enPlace = (w: WallSeg) => {
-      const a = ou.get(w.id);
-      return !!a && a.x === w.a.x && a.z === w.a.z;
-    };
-    if (st.walls.some(enPlace)) return;
-    oublierLaPieceACote();
-    oublierLaPieceACote = () => {};
-    useAstuce.getState().retirer(famille);
-  });
+const SUIT_LES_PIECES = 'pieceACote';
+let attendaient = 0;
+function direLesPiecesAPlacer(st: ScanState): void {
+  const combien = st.screen === 'result' ? piecesAPlacer(st.rooms).length : 0;
+  if (combien === attendaient) return;
+  attendaient = combien;
+  if (combien === 0) useAstuce.getState().retirer(SUIT_LES_PIECES);
+  else {
+    astuce(motPieceACote(combien), {
+      icone: 'rooms',
+      famille: SUIT_LES_PIECES,
+      reste: true,
+      croix: { nom: combien > 1 ? 'Laisser les pièces où elles sont' : 'Laisser la pièce où elle est', faire: () => useScanStore.getState().laisserOuElleEst() },
+    });
+  }
 }
 
 export const useScanStore = create<ScanState>((setVrai, getVrai) => {
@@ -6662,6 +6669,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         floor: solDeLaPiece(r.floor ?? r.rooms?.[0]?.floor, s.outline.map(versLeBrutEtage)),
         niveau: n,
         ...(releve ? { releve } : {}),
+        ...(aCote ? { aPlacer: true as const } : {}),
       };
     });
 
@@ -6715,7 +6723,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     });
     if (aCote) {
       set({ piecesACote: pieces.map((p) => p.id) });
-      direLaPieceACote(walls, pieces.length);
     } else {
       noterLeRendu(r);
     }
@@ -7589,6 +7596,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const accroche = aimant ? accrocher(deplaces, pieces, mesMurs, groupe, niveau) : null;
       const soude = accroche ? tenues(murs, { walls: accroche.walls, rooms: accroche.rooms }) : { walls: deplaces, rooms: pieces };
       const etires = accroche?.etires ?? deplaces;
+      // Accrochée, elle a sa place, et celles de son passage avec elle : plus tard écartée, on ne la réclame pas.
+      const attend = new Set(piecesAPlacer(soude.rooms).map((r) => r.id));
+      const enBloc = [...groupe].some((id) => !attend.has(id)) ? groupe : new Set<string>();
+      const placees = tenirPourPlacees(soude.rooms, new Set(soude.rooms.map((r) => r.id).filter((id) => enBloc.has(id) || !attend.has(id))));
       // Les menuiseries de ces murs suivent, sinon elles restent en l'air.
       const suiveuses = new Set<string>();
       const portees = st.openings.map((o) => {
@@ -7628,7 +7639,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       set({
         walls: soude.walls,
-        rooms: soude.rooms,
+        rooms: placees,
         // L'appareillage d'un mur soudé passe sur le mur conservé, par sa position —
         // et d'abord sur le sien, qui s'est prolongé : à un coin, un autre était plus près.
         fixtures: surLesMorceaux(etires, soude.walls, surLeSien(deplaces, etires, st.fixtures, reprojectFixtures), reprojectFixtures),
@@ -7683,6 +7694,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dirty: true,
       });
     })),
+
+    laisserOuElleEst: () => {
+      const { rooms } = get();
+      const placees = tenirPourPlacees(rooms, new Set(piecesAPlacer(rooms).map((r) => r.id)));
+      if (placees === rooms) return;
+      pushHistory('laisserOuElleEst');
+      set({ rooms: placees, dirty: true });
+    },
 
     removeRoom: (roomId) => {
       const st = get();
@@ -16695,3 +16714,7 @@ export function simuler(action: (st: ScanState) => void): ScanState | null {
 export function cloreLeGesteDansLHistorique(): void {
   lastKey = '';
 }
+
+useScanStore.subscribe((st, avant) => {
+  if (st.rooms !== avant.rooms || st.screen !== avant.screen) direLesPiecesAPlacer(st);
+});
