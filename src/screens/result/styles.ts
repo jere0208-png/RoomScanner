@@ -678,13 +678,11 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   */
   /** Les puces du meuble choisi : ce qui compte, sans ouvrir la barre. */
   pucesDuMeuble: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
+  geneDuMeuble: { width: '100%', marginTop: 0 },
   puceDuMeuble: {
     height: 32,
     paddingHorizontal: 12,

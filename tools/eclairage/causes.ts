@@ -9,7 +9,7 @@ import { lirePieceAEclairer } from '../../src/geometry/pieceAEclairer';
 import { proposerEclairage } from '../../src/geometry/propositionsLumiere';
 import { pieceAuHasard } from './hasard';
 import { planDuBanc } from './logements';
-import { lesPlateaux, pendAuDessus } from './regles';
+import { lesPlateaux, estServi } from './regles';
 
 const [N = '4000', premiere = '1'] = process.argv.slice(2);
 const causes = new Map<string, number[]>();
@@ -22,7 +22,7 @@ for (let g = +premiere; g < +premiere + +N; g++) {
   avec += 1;
   const mots: string[] = [];
   const ps = proposerEclairage(piece, { journal: (m) => mots.push(m) });
-  const sans = ms.filter((x) => !ps.some((q) => pendAuDessus(x.m, q.points, piece.hauteur)));
+  const sans = ms.filter((x) => !ps.some((q) => estServi(piece, x.m, q.points)));
   if (!sans.length) continue;
   pieces += 1;
   const l = lire(piece)!;
@@ -50,4 +50,4 @@ for (let g = +premiere; g < +premiere + +N; g++) {
   }
 }
 console.log(`${avec} pièces à plateau ; ${pieces} pièces et ${plateaux} plateaux sans lampe`);
-for (const [k, v] of [...causes].sort((a, b) => b[1].length - a[1].length)) console.log(`${String(v.length).padStart(4)}  ${k} — ${v.slice(0, 6).join(' ')}`);
+for (const [k, v] of [...causes].sort((a, b) => b[1].length - a[1].length)) console.log(`${String(v.length).padStart(4)}  ${k} — ${v.join(' ')}`);

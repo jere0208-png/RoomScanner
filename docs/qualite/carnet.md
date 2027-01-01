@@ -162,29 +162,26 @@ Fait, 31/12 (`tour8/pages-3`, épreuve `faitpuisannule`) : trois fenêtres de pl
 - « Exporter ou imprimer » RESTE dans le menu « ⋯ ». Ne pas le reproposer.
 - Bilan du scan, à redessiner plus tard : « elle fait trop gaming et pas professionnelle. Manque de visuel sur le scan etc. » Des maquettes au patron avant de coder ; d'ici là, n'y rien retoucher.
 
+## Tranché par les superviseurs (01/01/2027)
+
+Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois voix pour changer. Le patron peut revenir sur chacun.
+
+- **Retenus** : portes ajoutées blanches ; « Sens » puis « Charnière » en tête de la fiche d'une porte ; « Décorer » ouvert en 2D rend la 2D ; une seule icône de partage, la boîte à flèche ; « Porte, fenêtre » ; Siri range et ouvre sans phrase ; l'appareil se pose là où le doigt a touché ; en Édition, un nom touché n'ouvre que le bandeau ; un chiffre touché ouvre les mesures du mur ; boutons pleins lisibles en sombre ; longueur des murs déjà posés pendant le tracé.
+- **Gardés tels quels, à deux voix** : l'accueil avant la connexion ; créer un plan par le « + » de « Mes plans » (son dessin devient un dossier) ; la liste des noms d'office sur « Pièce 4 ».
+- **Gardés** : fiche du premier choix ; « Visiter » caché en Édition ; pas d'élan au glissé ; la maquette de « Décorer » tourne ; pas de message quand une cote voisine change ; rien au toucher d'un meuble en 3D ; pas d'interrupteur à toucher dans la visite.
+- **Déjà faits** : caméra gardée d'une pièce à l'autre ; phrase du bas de l'accueil ; scan interrompu annoncé ; meubles posés à la suite.
+- **Défaut, à traiter à part** : assemblage refusé par l'iPhone, la copie de secours garde tous les passages du même repère, la fin normale n'en garde qu'un (`RoomScanManager.swift`, `livrerSiPret`). Simulation d'abord, essai iPhone ensuite.
+
 ## À décider par le patron
 
 - Signaler aussi les pannes des autres utilisateurs, une fois l'app publiée ? (Ajout serveur, et à déclarer à Apple.)
 - **Règles électriques : ne plus demander.** Consigne du 29/12/2026 : « fie-toi au mieux à la norme NF C 15-100, sans me demander ».
 - Passage 2D vers 3D à plat : le plan rétrécit de 17 % et descend de 61 points. Cadrage et caméra native : à régler ensemble, sur iPhone.
-- « Pièce 4 » jamais nommée : ouvrir directement les noms au toucher ? Aujourd'hui, toucher un nom ouvre toujours ses options.
-- Toucher un meuble en 3D pour le décorer ? Fonction nouvelle ; un appui du même genre avait été retiré car il gênait.
 - « Surprise » avec une ambiance par pièce ? Aujourd'hui, la même partout, comme demandé.
-- Accueil vide : garder la phrase du bas « Votre logement en 3D… » ? Elle répète les tuiles, mais c'est une demande du patron.
 - Départ dédié quand une bouche de VMC est posée ? La norme veut 1,5 mm² sous 2 A pour une VMC individuelle, rien en collectif : le plan ne sait pas laquelle c'est.
-- Un appareil posé sur un mur arrive toujours à 20 cm du coin : le poser plutôt là où le doigt a touché ?
-- App fermée pendant un scan : rien n'en reste et rien ne le dit. Afficher « Votre scan a été interrompu » à la relance ?
 - « Où poser ? » alors qu'une pièce est choisie : en lecture, la pièce choisie ne se voit pas à l'écran. La montrer et y poser directement, ou garder la question ?
-- Meubles posés à la suite : le suivant va-t-il dans la pièce du précédent, sans redemander ?
-- En édition, toucher le nom d'une pièce ouvre deux menus superposés : garder le bandeau seul ?
-- Toucher une cote hors édition ne fait rien : afficher une astuce « Pour corriger une cote, passez en Édition » ?
 - Fin de scan : retenir le dernier choix de « Électricité proposée aux normes », au lieu de la recocher à chaque scan ?
-- Visite : arriver face aux meubles de la pièce plutôt que dans la plus longue perspective ? (On arrive parfois devant un mur nu.)
-- Thème sombre : foncer le bleu des boutons pleins, partout, pour mieux lire le blanc ? (Contraste 3,98, et 3,00 en Graphite, pour 4,5 visés.)
-- Tracé au doigt : écrire la longueur de chaque mur déjà posé pendant qu'on trace ?
-- Une cote saisie à la main qui change parce qu'on corrige la pièce voisine : prévenir l'utilisateur ?
 - Un premier PDF complet offert ?
-- Scan mis en pause, puis assemblage refusé par l'iPhone : seule la dernière partie est livrée, sans un mot (Swift, `RoomScanManager.swift` vers 1127, 807, 1034, 964 ; sous iOS 16, toute pause). Tout livrer bout à bout avec un avertissement, ou prévenir seulement ?
 - Quelques cotes du PDF se lisent à l'axe au lieu du nu sur un relevé bruité (1,46 pour 1,43) : la cause touche au découpage des faces, réglage protégé. Y toucher ?
 
 - **Où la norme parle encore sans qu'on l'appelle** (mode Électricité, relevé du 31/12). Proposition, planche faite, rien de livré : ce qui est FAUX s'affiche toujours (prise au ras du sol, appareil dans une baie, volume d'une douche) ; ce qui MANQUE se lit seulement en ouvrant le contrôle.
@@ -538,3 +535,7 @@ Les 12 pièces qui en avaient un avant et n'en ont plus, vues une à une, tirage
 Deux groupes de lampes, deux accès, 31/12 (`tour8/placement-elec-2`). Le double allumage des idées d'éclairage devenait un seul va-et-vient et mélangeait les groupes : il y en a un par groupe, deux mécanismes sous une plaque double à chaque accès (`secondesCommandes`). La lampe dit sa touche (`touche`). Contrôle : `doubleallumage`, commandes, fils et achats comptés dans les deux ordres.
 Reste tel quel, et « Normes auto » le dit : le double allumage d'un plan d'avant, dont rien ne dit quelle touche allume quoi. À savoir : dans la visite, un double allumage allume encore toutes ses lampes d'un appui.
 Hors du mode Électricité, une idée d'éclairage ne sépare rien : les commandes de l'électricien n'y gagnent aucun mécanisme (`electricite`, épreuve `lampessansmecanisme`).
+
+La baie de nuit, 01/01/2027 (`tour8/baie-de-nuit`). Relevé du patron : « la baie vitrée a été considérée comme une porte double, peut-être parce qu'il fait nuit dehors ». La nuit n'y était pour rien : une pièce qui ne se referme pas ne dit pas ce qui est dehors, et l'app n'écoutait alors que la largeur, 1,80 m ou rien. Pourquoi pas vu : nos grilles ne posaient que des pièces refermées. Elles en ont désormais des ouvertes (`baiedenuit`).
+La nuit laisse pourtant une trace, lue dans les points du même relevé : l'iPhone doute de la vitre, jamais du mur nu (`vitresDuScan`). Elle compte pour un point, lue seulement quand une largeur se dispute, 11 à 32 ms au banc.
+Une fausse baie corrigée du même coup : la double porte de 1,60 m vers un couloir aperçu, ou dont on n'a que le mur d'en face.
