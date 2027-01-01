@@ -195,7 +195,7 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
-import { aCote, estLibre, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
+import { aCote, dEquerreSurSonMur, estLibre, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
 import { baiesDeLaPiece, porteALaLargeur, passagePar } from '../geometry/baiesDeLaPiece';
 import { pieceAMeubler } from '../geometry/pieceAMeubler';
@@ -9660,6 +9660,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             dansLeMemeGeste(() => get().moveRoom(neuve, 0, 0, aimant === true ? undefined : aimant));
             if (tient(neuve, aElle)) {
               id = neuve;
+              // D'équerre sur le mur d'un relevé, toujours tourné d'un rien.
+              const droite = get().walls;
+              const siens = new Set(get().rooms.find((r) => r.id === neuve)!.wallIds);
+              const neufs = new Set([...siens].filter((w) => aElle.has(w.split('#')[0])));
+              set({ walls: dEquerreSurSonMur(droite, siens, neufs) });
+              if (!tient(neuve, aElle)) set({ walls: droite });
               break;
             }
             rendre();

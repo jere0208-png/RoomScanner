@@ -16,7 +16,7 @@ import { pointInPolygon } from './appearance';
 import { perceeDans } from './apresLeGeste';
 import type { RoomKind } from './furniture';
 import { roomUse } from './nfc15100';
-import { epaisseurDe, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
+import { epaisseurDe, pointOnSeg, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
 
 /** Entre axes de murs. */
 export interface Boite {
@@ -322,6 +322,70 @@ export function placeALaCloison(
     }
   }
   return mieux;
+}
+
+/**
+ * D'ÉQUERRE SUR SON MUR, pas sur la feuille. Un relevé est toujours tourné d'un
+ * rien : posée d'aplomb, la pièce y faisait un angle de quelques centièmes de
+ * degré, ses murs filaient à quelques millimètres de ceux qu'ils prolongent.
+ *
+ * Ses coins posés sur ce qui existait ne bougent pas ; ceux qui sont dehors
+ * viennent au croisement de deux droites : un côté prolonge le mur qui arrive
+ * à son pied, ou se dresse d'équerre ; le fond est parallèle au mur partagé.
+ * `siens` : ses murs, les partagés compris ; `neufs` : ceux qu'elle apporte.
+ */
+export function dEquerreSurSonMur<W extends WallSeg>(walls: W[], siens: ReadonlySet<string>, neufs: ReadonlySet<string>): W[] {
+  const vecteur = (w: WallSeg): Pt => {
+    const l = segLength(w) || 1;
+    return { x: (w.b.x - w.a.x) / l, z: (w.b.z - w.a.z) / l };
+  };
+  const scal = (u: Pt, v: Pt) => u.x * v.x + u.z * v.z;
+  const croix = (u: Pt, v: Pt) => u.x * v.z - u.z * v.x;
+  const ajoutes = walls.filter((w) => neufs.has(w.id));
+  const deja = walls.filter((w) => w.type === 'wall' && !neufs.has(w.id) && segLength(w) > 0.05);
+  const partage = deja.filter((w) => siens.has(w.id)).sort((v, w) => segLength(w) - segLength(v))[0];
+  if (!partage) return walls;
+  const tenu = (p: Pt) => deja.filter((w) => pointOnSeg(p, w.a, w.b).dist < 1e-3);
+  const droites = new Map<string, { p: Pt; u: Pt }>();
+  for (const w of ajoutes) {
+    const u = vecteur(w);
+    const pied = [w.a, w.b].find((p) => tenu(p).length > 0);
+    const memeSens = (v: Pt) => (scal(u, v) < 0 ? { x: -v.x, z: -v.z } : v);
+    const presque = (v: Pt) => Math.abs(croix(u, v)) < 0.03;
+    if (pied) {
+      const la = tenu(pied).map(vecteur);
+      const sens = la.find(presque) ?? la.map((v) => ({ x: -v.z, z: v.x })).find(presque);
+      if (!sens) return walls;
+      droites.set(w.id, { p: pied, u: memeSens(sens) });
+    } else {
+      const v = vecteur(partage);
+      const loin = (q: Pt) => croix(v, { x: q.x - partage.a.x, z: q.z - partage.a.z });
+      // Plus large que le mur partagé : ce côté-ci tombe au-delà de son bout, d'équerre aussi.
+      const equerre = { x: -v.z, z: v.x };
+      if (presque(equerre)) {
+        droites.set(w.id, { p: Math.abs(loin(w.a)) < Math.abs(loin(w.b)) ? w.a : w.b, u: memeSens(equerre) });
+        continue;
+      }
+      if (!presque(v)) return walls;
+      const d = (loin(w.a) + loin(w.b)) / 2;
+      droites.set(w.id, { p: { x: partage.a.x - v.z * d, z: partage.a.z + v.x * d }, u: memeSens(v) });
+    }
+  }
+  const pose = (p: Pt): Pt => {
+    if (tenu(p).length > 0) return p;
+    const [e, f] = ajoutes.filter((w) => [w.a, w.b].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1e-3)).map((w) => droites.get(w.id)!);
+    const d = e && f ? croix(e.u, f.u) : 0;
+    if (Math.abs(d) < 0.5) return p;
+    const t = croix({ x: f.p.x - e.p.x, z: f.p.z - e.p.z }, f.u) / d;
+    const q = { x: e.p.x + e.u.x * t, z: e.p.z + e.u.z * t };
+    const k = Math.hypot(q.x - p.x, q.z - p.z);
+    return k < 1e-9 || k > 0.1 ? p : q;
+  };
+  return walls.map((w) => {
+    if (!neufs.has(w.id)) return w;
+    const [a, b] = [pose(w.a), pose(w.b)];
+    return a === w.a && b === w.b ? w : { ...w, a, b };
+  });
 }
 
 /** À CÔTÉ : le plus près possible de ce qu'on regarde, sans rien toucher. */
