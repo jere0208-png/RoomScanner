@@ -21,6 +21,7 @@ const DANS = 0.03;
 const AU_DESSUS = 0.002;
 /** La force au contact, dans le dégradé du voile. */
 const FORCE = 0.62;
+const SUR_PIEDS = 0.42;
 const PAR_SOMMET = 8;
 
 type Plat = [number, number, number, number, number, number];
@@ -42,6 +43,17 @@ function plateau(m: ModeleLocal, y: number): { y: number; faces: Plat[] } | null
   const faces = vues.filter((q) => haut - q.y < 0.006).map((q) => q.f);
   return faces.length > 0 ? { y: haut, faces } : null;
 }
+
+/** Le bas d'une caisse court d'un bout à l'autre ; celui d'une télévision s'arrête au-dessus de ses pieds. */
+const unLongCoteTouche = (m: ModeleLocal, W: number) =>
+  m.groupes.some(({ v, i }) => {
+    for (let k = 0; k < i.length; k += 3) {
+      const t = [i[k] * PAR_SOMMET, i[k + 1] * PAR_SOMMET, i[k + 2] * PAR_SOMMET];
+      const bas = t.filter((s) => v[s + 1] < 0.012).map((s) => v[s]);
+      if (bas.length > 1 && Math.max(...bas) - Math.min(...bas) > W * 0.4) return true;
+    }
+    return false;
+  });
 
 const dedans = ([ax, az, bx, bz, cx, cz]: Plat, x: number, z: number) => {
   const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
@@ -82,6 +94,8 @@ export function ombreSurUnMeuble(
     };
     if (!porte(0, 0)) continue;
     const appuis = appuisDe(p);
+    // Une télévision sur ses deux pieds : du vide dessous. L'ombre y est légère, et fondue d'un bord à l'autre.
+    const surPieds = appuis.length > 0 && appuis.every(([a, b]) => Math.min(Math.abs(a), Math.abs(b)) > p.width * 0.25) && !unLongCoteTouche(modeleDe(p), p.width);
     // Ce qui touche : du premier au dernier appui, sinon l'essentiel de l'emprise.
     const [x0, x1, z0, z1] =
       appuis.length > 0
@@ -92,10 +106,10 @@ export function ombreSurUnMeuble(
     const [xm, zm] = [(x0 + x1) / 2, (z0 + z1) / 2];
     const jusque = (x: number, z: number, a: number, b: number) => marge * (pas.find((k) => porte(x + a * marge * k, z + b * marge * k)) ?? 0);
     const e = [x0 - jusque(x0, zm, -1, 0), x1 + jusque(x1, zm, 1, 0), z0 - jusque(xm, z0, 0, -1), z1 + jusque(xm, z1, 0, 1)];
-    const u = 1 - (0.25 * Math.pow(FORCE, 1 / 1.6)) / 2;
+    const u = 1 - (0.25 * Math.pow(surPieds ? SUR_PIEDS : FORCE, 1 / 1.6)) / 2;
     const v: number[] = [];
     // Un peu rentré sous l'objet : le plus sombre est à son bord, pas à côté.
-    const r = 0.94;
+    const r = surPieds ? 0.5 : 0.94;
     const coins = (a: number, b: number, c: number, d: number) => [[a, c], [b, c], [b, d], [a, d]];
     const coeur = coins(xm + (x0 - xm) * r, xm + (x1 - xm) * r, zm + (z0 - zm) * r, zm + (z1 - zm) * r);
     const pose = ([x, z]: number[], w: number) => v.push(x, 0, z, 0, 1, 0, w, 0.5);

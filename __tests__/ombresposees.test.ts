@@ -62,6 +62,20 @@ describe('l’ombre de ce qui est posé sur un meuble', () => {
     }
   });
 
+  test('une télévision sur deux pieds laisse un voile léger et fondu, un micro-ondes une ombre franche', () => {
+    const coeur = (sous: string, sur: string) => {
+      const q = pose(sous, 0, 0);
+      const siens = voile([q, pose(sur, 0, 0, q.height)]).points.filter((s) => s.y > 0.1);
+      // La force lue dans le dégradé du natif, et la part de la largeur qu'occupe le plus sombre.
+      return { force: Math.pow((1 - Math.abs(siens[0].u * 2 - 1)) / 0.25, 1.6), part: siens[1].x / siens[5].x };
+    };
+    const [tv, four] = [coeur('meubleTv', 'tvPied'), coeur('meubleBas120', 'microOndes')];
+    expect(tv.force).toBeCloseTo(0.42);
+    expect(tv.part).toBeLessThan(0.55);
+    expect(four.force).toBeCloseTo(0.62);
+    for (const [sous, sur] of [['chevet', 'lampeChevet'], ['bureau', 'ecran'], ['commode', 'grandVase'], ['meubleTv', 'barreDeSon']]) expect(coeur(sous, sur).force).toBeCloseTo(0.62);
+  });
+
   test('au bord du plateau, elle s’arrête au bord', () => {
     const q = pose('commode', 0, 0);
     const p = pose('lampeChevet', q.width / 2 - 0.08, 0, q.height);
