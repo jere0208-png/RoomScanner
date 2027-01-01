@@ -141,7 +141,7 @@ function gestesDeLaBarre({
       ? [
           <ToolPill
             key="mesurer"
-            icon="cotes3d"
+            icon="ruler"
             label="Mesurer"
             active={mesurant}
             vide={mesurerVide}

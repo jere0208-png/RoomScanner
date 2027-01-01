@@ -36,6 +36,7 @@ import { cleDuDernierRetour, useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
 import { direLeRetour, libelleDuGeste } from '../src/store/libelleDuGeste';
 import { useAstuce } from '../src/ui/astuce';
+import { ICONE_MESURES } from '../src/ui/iconesOuvertures';
 import { SOLAIRES } from '../src/ui/solaires';
 import { roomParts, type Pt, type WallSeg } from '../src/geometry/floorplan';
 import { cotesExterieurs } from '../src/geometry/cibleMur';
@@ -459,14 +460,14 @@ describe('5 et 6. la rangée du haut de l’écran du plan', () => {
   const motsDe = (n: TestRenderer.ReactTestInstance) =>
     n.findAllByType(Text).map((x) => [].concat(x.props.children).join(''));
 
-  it('« Mesurer » porte sa propre icône, plus la règle des cotes', () => {
-    expect(SOLAIRES.cotes3d).not.toBe(SOLAIRES.ruler);
+  it('« Mesurer » porte la règle, que « Mesures » a laissée (vote du 01/01)', () => {
+    expect(SOLAIRES.ruler).not.toBe(ICONE_MESURES);
     const t = monterEcran();
     const mesurer = bouton(t, 'Mesurer');
     expect(mesurer).toBeDefined();
     const traces = mesurer!.findAllByType(Path).map((p) => p.props.d);
-    expect(traces).toContain(SOLAIRES.cotes3d);
-    expect(traces).not.toContain(SOLAIRES.ruler);
+    expect(traces).toContain(SOLAIRES.ruler);
+    expect(traces).not.toContain(ICONE_MESURES);
     // Elle a son mot, comme toute la barre du bas.
     expect(motsDe(mesurer!)).toEqual(['Mesurer']);
   });
