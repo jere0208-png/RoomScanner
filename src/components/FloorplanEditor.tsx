@@ -4639,8 +4639,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const o = openings.find((x) => x.id === id);
     return {
       cle: `baie:${id}`,
-      libelle: !o ? 'Menuiserie' : nomDuModele(o, murPorteurDe(o, walls).sol),
-      genre: 'Menuiserie',
+      libelle: !o ? 'Ouverture' : nomDuModele(o, murPorteurDe(o, walls).sol),
+      // Ses mesures, comme un meuble : « Porte », dessous, aurait redit « Porte ».
+      genre: o ? `${segLength(o).toFixed(2)} × ${o.height.toFixed(2)} m`.replace(/\./g, ',') : 'Ouverture',
       icone: (
         <Svg width={20} height={20} viewBox="0 0 24 24">
           <Path d={SOLAIRES.ouvertures} fill={c.inkSoft} />

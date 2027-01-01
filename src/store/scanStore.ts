@@ -11737,7 +11737,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La clé reste à l'historique : l'état du magasin ne la porte pas.
       const { cle, renomme, jeton, copie, ...prev } = instantane;
       const st = get();
-      meublesDuRetour = { avant: prev.objects, apres: st.objects, sol: solDesMurs(st.walls), rooms: st.rooms };
+      meublesDuRetour = { avant: prev.objects, apres: st.objects, sol: solDesMurs(st.walls), rooms: st.rooms, baies: { avant: prev.openings, apres: st.openings } };
       const echange = echangerLesPassages(jeton);
       // Ce qu'on quitte part dans l'avenir : « Refaire » le ressortira.
       avenir.push({
@@ -11781,7 +11781,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       lastKey = '';
       const { cle, renomme, jeton, copie, ...suite } = instantane;
       const st = get();
-      meublesDuRetour = { avant: st.objects, apres: suite.objects, sol: solDesMurs(st.walls), rooms: st.rooms };
+      meublesDuRetour = { avant: st.objects, apres: suite.objects, sol: solDesMurs(st.walls), rooms: st.rooms, baies: { avant: st.openings, apres: suite.openings } };
       const echange = echangerLesPassages(jeton);
       // Et le voyage se fait dans les deux sens : ce qu'on quitte en
       // avançant redevient annulable.

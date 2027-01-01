@@ -612,7 +612,7 @@ export function Toolbar2D({
             { cle: 'grille', icone: 'grille', libelle: 'Grille', aide: 'Un trait tous les 50 cm', actif: showGrille, vide: contenu.murs === 0 ? RIEN.murs : null, onBascule: () => setShowGrille(!showGrille) },
             { cle: 'ouvertures', icone: 'ouvertures', libelle: 'Portes et fenêtres en couleur', aide: 'Portes en ambre, fenêtres en bleu', actif: showOpeningColors, onBascule: () => setShowOpeningColors(!showOpeningColors) },
             // Les repères du carnet des menuiseries du PDF (dossier d'architecte du patron).
-            { cle: 'reperesBaies', icone: 'etiquette', libelle: 'Repères des menuiseries', aide: 'P1, F1, B1…, comme dans le PDF', actif: showReperesBaies, vide: nbBaies === 0 ? 'Aucune porte ni fenêtre relevée.' : null, onBascule: () => setShowReperesBaies(!showReperesBaies) },
+            { cle: 'reperesBaies', icone: 'etiquette', libelle: 'Repères des portes et fenêtres', aide: 'P1, F1, B1…, comme dans le PDF', actif: showReperesBaies, vide: nbBaies === 0 ? 'Aucune porte ni fenêtre relevée.' : null, onBascule: () => setShowReperesBaies(!showReperesBaies) },
             // Une note, une photo : la ligne n'apparaît qu'avec la première.
             ...(contenu.notes > 0 ? [{ cle: 'notes', icone: 'note', libelle: 'Notes', aide: 'Les mots écrits sur le plan', actif: showNotes, onBascule: () => setShowNotes(!showNotes) } as const] : []),
             ...(contenu.photos > 0 ? [{ cle: 'photos', icone: 'image', libelle: 'Photos', aide: 'Les repères des photos prises sur place', actif: showPhotos, onBascule: () => setShowPhotos(!showPhotos) } as const] : []),

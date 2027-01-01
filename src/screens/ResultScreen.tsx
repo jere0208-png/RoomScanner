@@ -12,6 +12,7 @@ import {
   hauteursCourantes,
   largeursDuModele,
   pastilles,
+  pastillesDeLargeur,
 } from '../ui/cotesCourantes';
 import {
   ActivityIndicator,
@@ -87,6 +88,7 @@ import {
   hauteurMaxDe,
   largeurMaxDe,
   largeursPossibles,
+  largeursProposees,
   motDeLaPlace,
   motDuDeplacement,
   motDuLogement,
@@ -128,7 +130,7 @@ import {
 // quelque 1 770 icônes dans l'application, évaluées à l'ouverture du plan.
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
-import { typeDeMenuiserie } from '../geometry/menuiseries';
+import { deLaBaie, typeDeMenuiserie } from '../geometry/menuiseries';
 import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PINCEAU, ICONE_PLACER } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
@@ -3555,19 +3557,18 @@ export function ResultScreen() {
       : hauteursCourantes(o.type as 'door' | 'window' | 'opening');
     const choix = largeursPossibles(courantes, max);
     setPrompt({
-      title: large ? 'Largeur de la menuiserie' : 'Hauteur de la menuiserie',
-      subtitle:
-        choix.length < courantes.length || choix.some((v, i) => v !== courantes[i])
+      title: `${large ? 'Largeur' : 'Hauteur'} ${deLaBaie(o, murPorteurDe(o, walls).sol)}`,
+      subtitle: large
+        ? 'Elle se retaille autour de son axe.'
+        : choix.length < courantes.length || choix.some((v, i) => v !== courantes[i])
           ? motDuMaximum(Infinity, max, quoi) ?? undefined
-          : large
-            ? 'Elle se retaille autour de son axe.'
-            : 'Le bas ne bouge pas : le haut suit.',
+          : 'Le bas ne bouge pas : le haut suit.',
       value: actuel.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
       /* Les cotes du commerce, à toucher plutôt qu'à taper — et celles de
          SON modèle : une porte double ne fait pas 63. */
-      choix: pastilles(choix, 'cm'),
+      choix: large ? pastillesDeLargeur(largeursProposees(o, walls, openings, courantes)) : pastilles(choix, 'cm'),
       verifier: verifierMetres(large ? 'Largeur' : 'Hauteur', BORNES_MENUISERIE),
       onSubmit: (t) => {
         const v = lireMetres(t);
@@ -6014,7 +6015,7 @@ export function ResultScreen() {
         fix.type === 'poser' && fix.kind === 'tableau'
           ? 'L’app ne pose le tableau ni dans une salle d’eau ni dans les WC, et aucun ' +
               'autre mur n’est libre. Posez-le à la main dans une autre pièce.'
-          : 'Les murs de la pièce sont pris — meubles, menuiseries, appareils ' +
+          : 'Les murs de la pièce sont pris — meubles, portes, fenêtres, appareils ' +
               'déjà posés — ou trop près de la douche. Déplacez un meuble, ou ' +
               'posez l’appareil à la main où vous avez la place.',
       );
