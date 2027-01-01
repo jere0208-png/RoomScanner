@@ -219,6 +219,12 @@ final class HabillageDuScan: NSObject {
     out["etiquettes"] = regle.etiquettes
     out["endroits"] = guide.montres
     out["endroitsLus"] = guide.reussis
+    if !regle.noms.isEmpty { out["noms"] = regle.noms }
+    if !guide.suites.isEmpty {
+      out["suites"] = guide.suites.map { s -> [String: Any] in
+        ["quoi": "\(s.rang)", "a": Int(s.a.rounded()), "duree": (s.duree * 10).rounded() / 10, "lu": Int((s.lu * 100).rounded()), "fin": s.fin]
+      }
+    }
     out["images"] = images
     if images > 0 {
       out["temps"] = (temps * 100_000 / Double(images)).rounded() / 100

@@ -379,10 +379,27 @@ struct GuideDesEndroits {
   private(set) var montres = 0
   private(set) var reussis = 0
 
+  /// Ce que chaque endroit est devenu : sans cela, « deux sur trois » ne disait ni lequel, ni pourquoi.
+  struct Suite: Equatable {
+    let rang: EndroitDuScan.Rang
+    /// Depuis le début du relevé, puis le temps passé à l'écran.
+    let a: Double
+    let duree: Double
+    let lu: Float
+    let fin: String
+  }
+  private(set) var suites: [Suite] = []
+
+  private mutating func noter(_ m: Montre, _ t: Double, _ fin: String) {
+    guard suites.count < 20 else { return }
+    suites.append(Suite(rang: m.endroit.rang, a: m.a - (debut ?? m.a), duree: t - m.a, lu: lus[m.endroit.cle]?.tout ?? 0, fin: fin))
+  }
+
   func actif(_ t: Double) -> Bool { montre.map { $0.fin.map { t < $0 + Self.SORTIE } ?? true } ?? false }
 
   mutating func eteindre() {
     // Une pause n'est pas un refus : l'endroit pourra revenir.
+    if let m = montre, m.fin == nil { noter(m, avant ?? m.a, "coupe") }
     montre = nil
     avant = nil
   }
@@ -450,6 +467,7 @@ struct GuideDesEndroits {
       if trop || (l >= Self.PRESQUE && t - m.progresA > 1.5) {
         m.fin = t
         m.bien = l >= Self.PRESQUE
+        noter(m, t, m.bien ? "lu" : t - m.a > Self.AU_PLUS ? "long" : t - m.progresA > Self.SANS_PROGRES ? "bloque" : "dehors")
         clore(m, t)
       }
       montre = m
@@ -501,6 +519,7 @@ struct GuideDesEndroits {
     if l.tout >= Self.LU {
       m.fin = t
       m.bien = true
+      noter(m, t, "lu")
       clore(m, t)
     }
     montre = m

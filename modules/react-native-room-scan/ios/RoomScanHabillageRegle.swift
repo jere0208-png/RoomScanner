@@ -153,6 +153,21 @@ struct FormeDuScan {
 
   let id: String
   let genre: Genre
+  /**
+   LES MÊMES NOMS QU'AU PLAN (`geometry/furniture`). `eau` : une baignoire ou un
+   WC dans la pièce, et l'évier est un lavabo. Une chaise ne se crie pas : il y en a six.
+   */
+  static func nomDuMeuble(_ categorie: String, hauteur: Float, eau: Bool) -> String? {
+    switch categorie {
+    case "bed": return "Lit"
+    case "sofa": return "Canapé"
+    case "bathtub": return "Baignoire"
+    case "fireplace": return "Cheminée"
+    case "stairs": return "Escalier"
+    default: return nil // ROUGE
+    }
+  }
+
   /// Voir `OeilDuScan.juste`.
   var juste: Bool { pose.finie && (taille * 0).sum() == 0 }
   /// Seulement ce qui vaut la peine d'être dit. Un mur, une porte : jamais, le compteur les dit déjà.
@@ -338,6 +353,8 @@ struct AllumageDuScan {
   private(set) var vibrations = 0
   private(set) var total = 0
   private(set) var etiquettes = 0
+  /// Ce qu'on a dit, dans l'ordre : le diagnostic ne savait pas lequel.
+  private(set) var noms: [String] = []
 
   /// L'horloge du dessin s'arrête quand plus rien ne brille.
   func actif(_ t: Double) -> Bool { allumes.contains { t < $0.fin } }
@@ -415,6 +432,7 @@ struct AllumageDuScan {
       allumes.append(Allume(forme: p.forme, de: p.forme, change: t, a: t + Double(k) * Self.CASCADE, nom: p.nom))
       if let n = p.nom {
         nommes.insert(n)
+        noms.append(n)
         etiquettes += 1
       }
     }
