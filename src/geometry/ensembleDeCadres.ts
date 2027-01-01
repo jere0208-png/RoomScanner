@@ -239,3 +239,35 @@ export function reglerLEnsemble(cadres: ObjectData[], cle: string, valeur: strin
     }),
   };
 }
+
+/**
+ * CE QU'ON ESSAIE QUAND LA COMPOSITION VOULUE NE TIENT PAS, de la plus proche à la plus
+ * modeste. Ce qu'on vient de choisir (`cle`) ne cède pas : une disposition ou un nombre
+ * prend des cadres plus petits, puis en retire ; un format en retire ; un écart se
+ * resserre. Posée à l'instant, la composition garde son format aussi longtemps qu'elle peut.
+ */
+export function compositionsAEssayer(c: Composition, cle?: string): Composition[] {
+  const jusque = (n: number, min: number) => Array.from({ length: Math.max(1, Math.round(n - min) + 1) }, (_, i) => n - i);
+  const nombres = jusque(c.nombre, NOMBRE.min);
+  const formats = [{ w: c.w, h: c.h }, ...FORMATS.map(([w, h]) => ({ w: w / 100, h: h / 100 })).filter((f) => f.w * f.h < c.w * c.h - 1e-6).reverse()];
+  if (cle === 'Ecart') return jusque(Math.round(c.ecart * 100), ECART.min * 100).map((e) => ({ ...c, ecart: e / 100 }));
+  if (cle === 'Format') return nombres.map((nombre) => ({ ...c, nombre }));
+  if (!cle) return formats.flatMap((f) => nombres.map((nombre) => ({ ...c, ...f, nombre })));
+  return nombres.flatMap((nombre) => formats.map((f) => ({ ...c, ...f, nombre })));
+}
+
+/** Ces cadres sont-ils déjà rangés ainsi ? */
+export const memeComposition = (c: Composition, cadres: ObjectData[]): boolean => {
+  const l = lire(cadres);
+  return l.disposition === c.disposition && l.nombre === c.nombre && [l.ecart - c.ecart, l.w - c.w, l.h - c.h].every((e) => Math.abs(e) < 1e-6);
+};
+
+/** Ce que l'app a posé à la place de ce qu'on voulait, en une phrase. */
+export function phraseDeLaPlace(voulue: Composition, posee: Composition, dejaLa: boolean): string {
+  const ecart = Math.round(posee.ecart * 100);
+  if (ecart !== Math.round(voulue.ecart * 100)) return `${ecart} cm d’écart au plus ici.`;
+  if (dejaLa) return `${posee.nombre} cadres au plus ici.`;
+  const format = posee.w === voulue.w && posee.h === voulue.h ? '' : ` de ${Math.round(posee.w * 100)} × ${Math.round(posee.h * 100)}`;
+  const combien = posee.nombre === voulue.nombre ? 'Cadres' : `${posee.nombre} cadres`;
+  return `${format ? `${combien}${format}` : `Posé avec ${posee.nombre} cadres`} : c’est la place libre.`;
+}

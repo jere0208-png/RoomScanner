@@ -591,6 +591,25 @@ export function glisserAuMur(
 }
 
 /**
+ * LA MÊME POSE, PLUS LARGE OU PLUS ÉTROITE. Un rond grandit autant en hauteur, autour
+ * de son milieu : on lui changeait la largeur seule, et le miroir se dessinait à 54 cm
+ * dans un cadre resté haut de 70.
+ */
+const deLargeur = <T extends Cotes & { y: number }>(p: T, w: number, rond?: boolean): T => (rond ? { ...p, w, h: w, y: p.y + (p.h - w) / 2 } : { ...p, w });
+
+/** Jusqu'où un rond grandit sans toucher ce qu'il a dessus ou dessous, au centimètre. */
+function plusGrandRond(tient: (w: number) => boolean, min: number, max: number): number {
+  if (tient(max)) return max;
+  let [oui, non] = [Math.floor(min * 100), Math.ceil(max * 100)];
+  while (non - oui > 1) {
+    const m = Math.floor((oui + non) / 2);
+    if (tient(m / 100)) oui = m;
+    else non = m;
+  }
+  return Math.max(min, oui / 100);
+}
+
+/**
  * LA PREMIÈRE PLACE d'un objet qu'on vient de choisir. Trop large, ce qui se règle
  * se pose à la longueur qui tient, et le dit ; ce qui ne se règle pas rend la place
  * libre : « Place libre : 90 cm ».
@@ -600,21 +619,26 @@ export function premierePlace(
   c: Cotes,
   voulu: Place,
   reperes: Repere[],
-  reglage?: { min: number },
+  reglage?: { min: number; rond?: boolean },
 ): { pose: Pose; raccourcie: boolean } | { pose: null; libre: number } {
   const obstacles = obstaclesPour(reperes, c.d);
   const p = placeLaPlusProche(face, c, voulu, obstacles);
   if (p) return { pose: { ...c, ...p }, raccourcie: false };
+  const large = (w: number) => {
+    const q = deLargeur({ ...c, ...voulu }, w, reglage?.rond);
+    const ici = placeLaPlusProche(face, q, q, obstacles);
+    return ici && { ...q, ...ici };
+  };
   // La plus grande largeur qui entre quelque part : elle se cherche au centimètre, par moitiés.
   let [non, oui] = [Math.ceil(c.w * 100), 0];
   while (non - oui > 1) {
     const m = Math.floor((non + oui) / 2);
-    if (placeLaPlusProche(face, { ...c, w: m / 100 }, voulu, obstacles)) oui = m;
+    if (large(m / 100)) oui = m;
     else non = m;
   }
   const libre = oui / 100;
   if (!reglage || libre < reglage.min) return { pose: null, libre };
-  return { pose: { ...c, w: libre, ...placeLaPlusProche(face, { ...c, w: libre }, voulu, obstacles)! }, raccourcie: true };
+  return { pose: large(libre)!, raccourcie: true };
 }
 
 /** TIRER UN BOUT : l'autre ne bouge pas ; un obstacle, un bord, le rampant arrêtent celui qu'on tient. */
@@ -625,7 +649,7 @@ export function tirerUnBout(
   /** Où le doigt veut ce bout, en abscisse. */
   voulu: number,
   reperes: Repere[],
-  o: { seuil: number; min: number; max: number; sauf?: string; tenu?: string },
+  o: { seuil: number; min: number; max: number; rond?: boolean; sauf?: string; tenu?: string },
 ): Glisse {
   const s = bout === 'droite' ? 1 : -1;
   const fixe = p.x - (s * p.w) / 2;
@@ -633,7 +657,10 @@ export function tirerUnBout(
   const obstacles = obstaclesPour(autres, p.d);
   const b = bords(face, p, obstacles);
   const place = s > 0 ? b.d - fixe : fixe - b.g;
-  const [min, max] = [Math.min(o.min, place), Math.min(o.max, place)];
+  const de = (w: number): Pose => ({ ...deLargeur(p, w, o.rond), x: fixe + (s * w) / 2 });
+  const min = Math.min(o.min, place);
+  const large = Math.min(o.max, place);
+  const max = o.rond ? plusGrandRond((w) => tientLa(face, de(w), obstacles), min, large) : large;
   const w0 = s * (voulu - fixe);
   let w = entre(w0, min, max);
   const butee = Math.abs(w - w0) > 0.001;
@@ -647,7 +674,7 @@ export function tirerUnBout(
   const a = attire(aimants, 'x', w, o.seuil, o.tenu).find((q) => q.v >= min - 1e-9 && q.v <= max + 1e-9);
   if (a) w = a.v;
   else if (auCentimetre(w) >= min && auCentimetre(w) <= max) w = auCentimetre(w);
-  return { pose: { ...p, w, x: fixe + (s * w) / 2 }, x: a, butee };
+  return { pose: de(w), x: a, butee };
 }
 
 // -------------------------------------------------------------- les distances
@@ -689,7 +716,7 @@ export function ecrireUneDistance(
   cle: CleDeDistance,
   valeur: number,
   reperes: Repere[],
-  o: { sauf?: string; min?: number; max?: number } = {},
+  o: { sauf?: string; min?: number; max?: number; rond?: boolean } = {},
 ): { pose: Pose } | { auPlus: number } | { auMoins: number } {
   const obstacles = obstaclesPour(reperes, p.d, o.sauf);
   const b = bords(face, p, obstacles);
@@ -702,11 +729,13 @@ export function ecrireUneDistance(
   if (cle === 'gauche') return dans(0, Math.max(0, b.d - b.g - p.w), (v) => ({ ...p, x: b.g + v + p.w / 2 }));
   if (cle === 'droite') return dans(0, Math.max(0, b.d - b.g - p.w), (v) => ({ ...p, x: b.d - v - p.w / 2 }));
   if (cle === 'longueur') {
-    return dans(o.min ?? 0.1, Math.min(o.max ?? Infinity, b.d - b.g), (w) => {
+    const large = (w: number): Pose => {
       // Elle s'allonge vers la droite, puis reprend à gauche ce qui manque.
       const x0 = Math.max(b.g, Math.min(p.x - p.w / 2, b.d - w));
-      return { ...p, w, x: x0 + w / 2 };
-    });
+      return { ...deLargeur(p, w, o.rond), x: x0 + w / 2 };
+    };
+    const [min, max] = [o.min ?? 0.1, Math.min(o.max ?? Infinity, b.d - b.g)];
+    return dans(min, o.rond ? plusGrandRond((w) => tientLa(face, large(w), obstacles), min, max) : max, large);
   }
   // La hauteur : entre ce qui est dessous et ce qui est dessus, à l'aplomb.
   const [x0, x1] = [p.x - p.w / 2, p.x + p.w / 2];

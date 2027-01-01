@@ -251,6 +251,9 @@ describe('le menu « … » parle la langue de l’app', () => {
     }
     const feuille = lire('src/components/Sheet.tsx');
     expect(feuille).toContain('redetecter: SOLAIRES.baguette');
+    // « Tracer des murs » portait une gomme, l'inverse du geste (vote 57).
+    expect(jeu).not.toContain('eraser');
+    expect(feuille).toContain('tracerMurs: ICONE_TRACER_MURS');
     expect(feuille).not.toContain(
       'strokeLinecap="round"\n                      strokeLinejoin',
     );
