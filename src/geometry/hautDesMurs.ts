@@ -167,19 +167,31 @@ const PENTE_DOUCE = 0.03;
  * La hauteur est celle du plafond AU MUR : sous une pente douce, elle est plus basse
  * qu'au milieu de la pièce.
  */
-export function monteeDuMur(tous: readonly PointDuHaut[], longueur: number, plafond?: number): { monte?: number; doute?: true } {
-  // À ses bouts, ce qui est debout est le mur d'à côté.
-  const points = longueur < 0.8 ? tous : tous.filter((p) => p.u > REMPLI.bout && p.u < longueur - REMPLI.bout);
-  const couches = tous.filter((p) => p.quoi === 3);
+export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, plafond?: number): { monte?: number; doute?: true } {
+  const couches = points.filter((p) => p.quoi === 3);
   const droite = droiteDuProfil(profilDuHaut(couches));
   const H = droite && droite.pente > PENTE_DOUCE ? droite.auMur : plafond;
-  if (H === undefined) return sArreteNet(points) ? { doute: true } : {};
+  // À ses bouts, ce qui est debout est le mur d'à côté.
+  const milieu = longueur < 0.8 ? points : points.filter((p) => p.u > REMPLI.bout && p.u < longueur - REMPLI.bout);
+  const peuVu = () => (sArreteNet(milieu) ? { doute: true as const } : {});
+  if (H === undefined) return peuVu();
   if (H < REMPLI.depuis) return { monte: Math.max(0, H) };
   // Trop loin pour un mur que RoomPlan aurait mal coupé : c'est un mur bas.
   if (H > MONTE.max) return { monte: 0 };
   const cols = Math.max(1, Math.round(longueur / COL));
-  const [vues, derriere, pleines] = [new Set<number>(), new Set<number>(), new Map<number, number>()];
-  /** Par tranche : le plafond vu au plus près du mur, et ce qui monte jusqu'à lui, au mur ou en avant de lui. */
+  const [entier, sansBouts] = [tranches(points, cols, H), tranches(milieu, cols, H)];
+  const { vues, derriere, plein, touche } = sansBouts;
+  const regardees = new Set([...derriere, ...vues]);
+  if (derriere.size >= Math.max(REMPLI.tranches - 2, cols * REMPLI.auDela) && part(touche, regardees) < REMPLI.part) return { monte: 0 };
+  if (entier.vues.size < Math.max(REMPLI.tranches, cols * REMPLI.vues)) return regardees.size >= 2 && part(touche, regardees) < REMPLI.peu ? { doute: true } : peuVu();
+  // Personne n'arrête une cloison à quinze centimètres d'un plafond plat : on a mal vu.
+  if (part(entier.plein, entier.vues) < REMPLI.part) return H < REMPLI.trop && plat(couches, H) ? { doute: true } : { monte: 0 };
+  return part(plein, vues) < REMPLI.part || part(touche, vues) < REMPLI.part ? { monte: H, doute: true } : { monte: H };
+}
+const part = (oui: (c: number) => boolean, de: ReadonlySet<number>) => (de.size === 0 ? 0 : [...de].filter(oui).length / de.size);
+/** Par tranche de dix centimètres, sous un plafond à `H` : où on l'a vu, devant le mur et `derriere` lui ; ce qui est debout (`plein`), et ce qui monte jusqu'à lui (`touche`). */
+function tranches(points: readonly PointDuHaut[], cols: number, H: number) {
+  const [vues, derriere, debout] = [new Set<number>(), new Set<number>(), new Map<number, number>()];
   const [auRas, auMur, enAvant] = [new Map<number, number>(), new Map<number, number>(), new Map<number, number[]>()];
   for (const p of points) {
     const c = Math.min(cols - 1, Math.max(0, Math.floor(p.u / COL)));
@@ -190,22 +202,15 @@ export function monteeDuMur(tous: readonly PointDuHaut[], longueur: number, plaf
       vues.add(c);
       auRas.set(c, Math.min(auRas.get(c) ?? 9, p.w));
     } else if (p.w > -REMPLI.epais && p.w < (p.quoi === 1 ? REMPLI.epais : REMPLI.devant) && p.v > 0.04 && p.v < H - 0.03) {
-      pleines.set(c, (pleines.get(c) ?? 0) + 1);
+      debout.set(c, (debout.get(c) ?? 0) + 1);
       if (p.v < H - REMPLI.touche) continue;
       if (p.w < REMPLI.epais) auMur.set(c, (auMur.get(c) ?? 0) + 1);
       else enAvant.set(c, [...(enAvant.get(c) ?? []), p.w]);
     }
   }
-  const plein = (c: number) => (pleines.get(c) ?? 0) >= 2;
   // Un plafond vu ENTRE le mur et une face : elle n'y touche pas, on regarde par-dessus.
   const touche = (c: number) => (auMur.get(c) ?? 0) >= 2 || ((enAvant.get(c)?.length ?? 0) >= 2 && !((auRas.get(c) ?? 9) < mediane(enAvant.get(c)!) - 0.08));
-  const part = (oui: (c: number) => boolean, de: ReadonlySet<number>) => (de.size === 0 ? 0 : [...de].filter(oui).length / de.size);
-  const regardees = new Set([...derriere, ...vues]);
-  if (derriere.size >= Math.max(REMPLI.tranches - 2, cols * REMPLI.auDela) && part(touche, regardees) < REMPLI.part) return { monte: 0 };
-  if (vues.size < Math.max(REMPLI.tranches, cols * REMPLI.vues)) return (regardees.size >= 2 && part(touche, regardees) < REMPLI.peu) || sArreteNet(points) ? { doute: true } : {};
-  // Personne n'arrête une cloison à quinze centimètres d'un plafond plat : on a mal vu.
-  if (part(plein, vues) < REMPLI.part) return H < REMPLI.trop && plat(couches, H) ? { doute: true } : { monte: 0 };
-  return part(touche, vues) < REMPLI.part ? { monte: H, doute: true } : { monte: H };
+  return { vues, derriere, touche, plein: (c: number) => (debout.get(c) ?? 0) >= 2 };
 }
 /** Le plafond est à la même hauteur au ras du mur : ce n'est pas le pied d'une pente. */
 function plat(couches: readonly PointDuHaut[], H: number): boolean {
@@ -701,6 +706,7 @@ export function mursAuPlafond(
   const haut = new Map(murs.map((w) => [w, sommet(w)]));
   /** Ce qu'on a vu au-dessus : la profondeur, ou la carte. Ceux-là ne se devinent plus. */
   const vus = new Set<WallSeg>();
+  const aDefaut = new Map<WallSeg, number>();
   for (const h of r.hautsDesMurs ?? []) {
     const w = murs.find((x) => x.id === h.mur) ?? murs.find((x) => placeSur(x, h, (p) => p, 0.12) !== null);
     if (!w || vus.has(w)) continue;
@@ -708,6 +714,11 @@ export function mursAuPlafond(
     if (h.monte === undefined && h.etat !== 'pente' && !(h.doute && auMilieu(w))) continue;
     // Une vitre ne rend rien, pas plus que le vide : sous une baie du pourtour, l'ouvert ne se croit pas.
     if (h.monte === 0 && h.plafond !== undefined && h.plafond >= REMPLI.depuis && h.plafond <= MONTE.max && baieDe(w, 1.1) && !auMilieu(w)) continue;
+    // Lu sur trop peu de plafond : les voisins d'abord, et cette hauteur-là s'ils n'ont rien à dire.
+    if (h.etat === 'pasVu' && !(h.doute && auMilieu(w))) {
+      if (h.monte !== undefined) aDefaut.set(w, sommet(w) + h.monte);
+      continue;
+    }
     vus.add(w);
     // Ce qui le dépasse ne touche pas le plafond : au milieu de la pièce, c'est une cloison et ce qu'on y a mis ; au pourtour, un mur et son armoire.
     if (h.doute && auMilieu(w)) continue;
@@ -738,24 +749,30 @@ export function mursAuPlafond(
     });
   };
   // De proche en proche : un mur qui vient de monter fait monter le suivant.
-  for (let tour = 0; tour < 4; tour++) {
-    let bouge = false;
-    for (const w of murs) {
-      if (vus.has(w) || w.height < 1.9) continue;
-      const autres = memePiece(w);
-      const voisins = [voisinDe(autres, w, w.a), voisinDe(autres, w, w.b)];
-      const attaches = voisins.filter((x): x is WallSeg => x !== null);
-      const ici = haut.get(w)!;
-      const mesure = autres.some((x) => vus.has(x) && haut.get(x)! > sommet(x) + 0.03);
-      // Une pièce restée ouverte : un bout libre ne monte que de peu, et vers un plafond qu'on a vu.
-      if (attaches.length === 0 || (attaches.length === 1 && !baieDe(w) && !(mesure && attaches.every((x) => haut.get(x)! - ici < 0.12)))) continue;
-      const H = Math.max(...attaches.map((x) => haut.get(x)!).filter((y) => y - ici > 0.03 && y - sommet(w) <= MONTE.max), -Infinity);
-      if (!Number.isFinite(H) || (!mesure && enFace(w, autres))) continue;
-      haut.set(w, H);
-      bouge = true;
+  const parLesVoisins = () => {
+    for (let tour = 0; tour < 4; tour++) {
+      let bouge = false;
+      for (const w of murs) {
+        if (vus.has(w) || w.height < 1.9) continue;
+        const autres = memePiece(w);
+        const voisins = [voisinDe(autres, w, w.a), voisinDe(autres, w, w.b)];
+        const attaches = voisins.filter((x): x is WallSeg => x !== null);
+        const ici = haut.get(w)!;
+        const mesure = autres.some((x) => vus.has(x) && haut.get(x)! > sommet(x) + 0.03);
+        // Une pièce restée ouverte : un bout libre ne monte que de peu, et vers un plafond qu'on a vu.
+        if (attaches.length === 0 || (attaches.length === 1 && !baieDe(w) && !(mesure && attaches.every((x) => haut.get(x)! - ici < 0.12)))) continue;
+        const H = Math.max(...attaches.map((x) => haut.get(x)!).filter((y) => y - ici > 0.03 && y - sommet(w) <= MONTE.max), -Infinity);
+        if (!Number.isFinite(H) || (!mesure && enFace(w, autres))) continue;
+        haut.set(w, H);
+        bouge = true;
+      }
+      if (!bouge) break;
     }
-    if (!bouge) break;
-  }
+  };
+  parLesVoisins();
+  const restes = [...aDefaut].filter(([w, H]) => haut.get(w)! < sommet(w) + 0.03 && H > sommet(w) + 0.03);
+  for (const [w, H] of restes) haut.set(w, H);
+  if (restes.length > 0) parLesVoisins();
   return segments.map((s) => {
     const H = haut.get(s);
     if (H === undefined || H <= sommet(s) + 0.005) return s;
