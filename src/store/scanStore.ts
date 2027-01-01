@@ -164,7 +164,7 @@ import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
-import { rangerLeReleve } from '../geometry/salleDeBainsRelevee';
+import { rangerLaSalleDEau, rangerLeReleve } from '../geometry/salleDeBainsRelevee';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
@@ -1803,12 +1803,12 @@ function separerLeMobilier(
 }
 
 /** `rangerLeReleve` sur un plan gardé, étage par étage, et pour les seuls meubles relevés : ce qu'on a posé à la main ne se découpe pas. */
-function cuisinesRangees(objects: ObjectData[], walls: WallSeg[], rooms: readonly { id: string; niveau?: number }[]): ObjectData[] {
+function meublesRanges(objects: ObjectData[], walls: WallSeg[], rooms: readonly { id: string; niveau?: number }[], ranger = rangerLeReleve<ObjectData>): ObjectData[] {
   const etage = (o: ObjectData) => niveauDe(rooms.find((r) => r.id === o.roomId));
   let out = objects;
   for (const n of new Set(objects.map(etage))) {
     const ici = out.filter((o) => etage(o) === n && duReleve(o.id));
-    const ranges = rangerLeReleve(ici, walls.filter((w) => niveauDe(w) === n));
+    const ranges = ranger(ici, walls.filter((w) => niveauDe(w) === n));
     if (ranges === ici) continue;
     const avant = new Set(ici);
     out = [...out.filter((o) => !avant.has(o)), ...ranges];
@@ -1828,7 +1828,7 @@ function cuisinesRangees(objects: ObjectData[], walls: WallSeg[], rooms: readonl
  * AJOUTÉE À `migrateSave` : c'est ce qui la fait jouer sur les plans déjà
  * estampillés.
  */
-export const SCHEMA_PLAN = 2;
+export const SCHEMA_PLAN = 3;
 
 /** Un point du plan : deux coordonnées qui sont des nombres. */
 function pointSain(p: unknown): boolean {
@@ -1913,6 +1913,8 @@ function migrateSave(entree: SavedScan): SavedScan {
     if (plan !== brut.retouche.plan) brut = { ...brut, retouche: { ...brut.retouche, plan } };
   }
   // Déjà migré par cette version (ou une plus récente) : voir `SCHEMA_PLAN`.
+  const range = estampille(brut, 3);
+  // Version 2 : la cuisine est déjà découpée, il ne reste que la vasque et son meuble.
   const cuisineRangee = estampille(brut, 2);
   // Les migrations d'avant, version 1 : les rejouer écarterait des meubles que l'on a rapprochés depuis à la main.
   const aJour = estampille(brut, 1);
@@ -2043,9 +2045,9 @@ function migrateSave(entree: SavedScan): SavedScan {
     const objects = separerLeMobilier(s.objects, Array.isArray(s.rooms) ? s.rooms : undefined);
     if (objects !== s.objects) s = { ...s, objects };
   }
-  if (!cuisineRangee && s.objects.length >= 2) {
+  if (!range && s.objects.length >= 2) {
     // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail, la vasque et son meuble (voir `rangerLeReleve`).
-    const objects = cuisinesRangees(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : []);
+    const objects = meublesRanges(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : [], cuisineRangee ? rangerLaSalleDEau : rangerLeReleve);
     if (objects !== s.objects) s = { ...s, objects };
   }
   const fixtures = Array.isArray(s.fixtures) ? s.fixtures : [];
@@ -2100,7 +2102,7 @@ function migrateSave(entree: SavedScan): SavedScan {
     devient un nouvel objet : le chargement le voit et le réécrit une fois
     (voir `loadSaves`), et le lancement suivant saute tout ce qui précède.
   */
-  return cuisineRangee ? s : { ...s, schema: SCHEMA_PLAN };
+  return range ? s : { ...s, schema: SCHEMA_PLAN };
 }
 
 /** Les murs déjà relevés gardent leur face quand une pièce se colle derrière (`tenirLesFaces`). */
