@@ -502,7 +502,7 @@ export function segmentDansCadre(
 type EffMapping = CadrageEcran;
 import { RoomScan } from 'react-native-room-scan';
 import type { AccrocheAuMur } from '../geometry/niche';
-import { meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, tableeAuDoigt, useScanStore } from '../store/scanStore';
+import { meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, tableeAuDoigt, useScanStore, type ScanState } from '../store/scanStore';
 import { finirLeGeste, mettreEnVol, signalerRefus, useEnVol } from '../store/geste';
 import { atterrir, usePlanEnVol, volerLAction, type PlanEnVol } from '../store/planEnVol';
 import type { PlanNote } from '../store/scanStore';
@@ -742,6 +742,8 @@ interface Props {
    * cadre. Un plan cadré à la main part tel qu'on le voit.
    */
   pleinCadre?: boolean;
+  /** Une feuille couvre le plan : il garde son dessin, et se redessine une fois, découvert (voir `Fige`). */
+  fige?: boolean;
   /**
    * LES POSES OFFERTES À UN MUR NEUF — les fantômes bleus qu'on touche.
    *
@@ -1279,6 +1281,20 @@ function ChoixSousLeDoigt({
 }
 
 /**
+ * LE PLAN COUVERT NE SUIT PAS LE MAGASIN. « Décorer » garde le plan dessous :
+ * chaque teinte essayée le redessinait, caché (trente pièces, au banc : 387 ms
+ * de calcul par appui, 268 figé). `etat` est le magasin tel
+ * qu'il était quand la feuille l'a couvert ; `reprises` change quand il faut
+ * le relire, et c'est ce qui redessine, une seule fois.
+ */
+interface Fige {
+  etat: ScanState | null;
+  reprises: number;
+}
+/** Ce que le plan montre du magasin : celui d'avant la feuille, tant qu'il est figé. */
+const useMagasinDuPlan = <T,>(fige: Fige, lire: (s: ScanState) => T): T => useScanStore((s) => lire(fige.etat ?? s));
+
+/**
  * L'ÉDITEUR, TEL QUE LES ÉCRANS LE MONTENT — une enveloppe qui ne dessine rien.
  *
  * Relevé des testeurs (fluidité du plan 2D) : « une simple sélection coûte de
@@ -1301,6 +1317,13 @@ export function FloorplanEditor(props: Props) {
   const vif = useRef(props);
   vif.current = props;
   const relais = useRef(new Map<string, (...args: unknown[]) => unknown>()).current;
+  const magasin = useRef<Fige>({ etat: null, reprises: 0 }).current;
+  if (props.fige) magasin.etat ??= useScanStore.getState();
+  else if (magasin.etat) {
+    // Rien n'a changé sous la feuille : rien à redessiner.
+    if (magasin.etat !== useScanStore.getState()) magasin.reprises++;
+    magasin.etat = null;
+  }
   const stables: Record<string, unknown> = {};
   for (const [cle, v] of Object.entries(props)) {
     if (typeof v !== 'function') {
@@ -1317,7 +1340,7 @@ export function FloorplanEditor(props: Props) {
     }
     stables[cle] = f;
   }
-  return <EditeurDuPlan {...(stables as unknown as Props)} />;
+  return <EditeurDuPlan {...(stables as unknown as Props)} magasin={magasin} reprises={magasin.reprises} />;
 }
 
 /**
@@ -1327,9 +1350,11 @@ export function FloorplanEditor(props: Props) {
  * raison de tout redessiner.
  */
 function memesProps(avant: Props, apres: Props): boolean {
+  // Couvert, il garde son image : au dévoilement, il se compare à ce qu'il avait dessiné.
+  if (apres.fige) return true;
   const cles = new Set([...Object.keys(avant), ...Object.keys(apres)]);
   for (const cle of cles) {
-    if (cle === 'vueInitiale') continue;
+    if (cle === 'vueInitiale' || cle === 'fige') continue;
     if (!Object.is((avant as unknown as Record<string, unknown>)[cle], (apres as unknown as Record<string, unknown>)[cle])) {
       return false;
     }
@@ -1341,6 +1366,7 @@ function memesProps(avant: Props, apres: Props): boolean {
 // les piles d'appels (voir `meublefluide`, `maj-plan2d`).
 // eslint-disable-next-line @typescript-eslint/no-shadow
 const EditeurDuPlan = React.memo(function FloorplanEditor({
+  magasin,
   showMeasures,
   vueInitiale,
   marges: margesDeLEcran,
@@ -1406,7 +1432,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   meublesEnConflit,
   onRecoin,
   showObjectDims,
-}: Props) {
+}: Props & { magasin: Fige; reprises: number }) {
   /*
     LE MODE ÉLECTRICITÉ, LU ICI ET NULLE PART AILLEURS POUR LE PLAN.
 
@@ -1437,14 +1463,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const showCeiling = modeElec ? showCeilingDemande : false;
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
   const circuitMarks = modeElec ? circuitMarksDemandes : undefined;
-  const tousLesMurs = useScanStore((s) => s.walls);
-  const niveauCourant = useScanStore((s) => s.niveauCourant);
-  const toutesLesOuvertures = useScanStore((s) => s.openings);
-  const tousLesMeubles = useScanStore((s) => s.objects);
-  const showFurniture = useScanStore((s) => s.showFurniture);
-  const currentSaveId = useScanStore((s) => s.currentSaveId);
-  const toutesLesPieces = useScanStore((s) => s.rooms);
-  const toutLAppareillage = useScanStore((s) => s.fixtures);
+  const tousLesMurs = useMagasinDuPlan(magasin, (s) => s.walls);
+  const niveauCourant = useMagasinDuPlan(magasin, (s) => s.niveauCourant);
+  const toutesLesOuvertures = useMagasinDuPlan(magasin, (s) => s.openings);
+  const tousLesMeubles = useMagasinDuPlan(magasin, (s) => s.objects);
+  const showFurniture = useMagasinDuPlan(magasin, (s) => s.showFurniture);
+  const currentSaveId = useMagasinDuPlan(magasin, (s) => s.currentSaveId);
+  const toutesLesPieces = useMagasinDuPlan(magasin, (s) => s.rooms);
+  const toutLAppareillage = useMagasinDuPlan(magasin, (s) => s.fixtures);
   /*
     UN SEUL ÉTAGE À LA FOIS — relevé du patron, capture à l'appui :
     « ajouter un étage ne fonctionne pas bien, une construction mal faite
@@ -1502,11 +1528,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         : VIDE_MEUBLES,
     [showFurniture, plafondEnMain, ligneEnMain, meublesDuNiveau],
   );
-  const north = useScanStore((s) => s.north);
-  const colorOpenings = useScanStore((s) => s.showOpeningColors);
-  const showSurfaces = useScanStore((s) => s.showSurfaces);
-  const showGrille = useScanStore((s) => s.showGrille);
-  const showReperesBaies = useScanStore((s) => s.showReperesBaies);
+  const north = useMagasinDuPlan(magasin, (s) => s.north);
+  const colorOpenings = useMagasinDuPlan(magasin, (s) => s.showOpeningColors);
+  const showSurfaces = useMagasinDuPlan(magasin, (s) => s.showSurfaces);
+  const showGrille = useMagasinDuPlan(magasin, (s) => s.showGrille);
+  const showReperesBaies = useMagasinDuPlan(magasin, (s) => s.showReperesBaies);
   const c = useTheme();
   const styles = getStyles(c);
   /* Le conteneur du plan : c'est LUI qu'on mesure pour viser depuis

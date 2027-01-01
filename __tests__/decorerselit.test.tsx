@@ -62,9 +62,9 @@ it('« Annuler » ne paraît que quand il y a quelque chose à défaire', () => 
   expect(boutons()).toHaveLength(0);
 });
 
-it('la tuile Ambiance ne coupe plus son mot sur deux lignes (« Personnalisé / e »)', () => {
+it('la tuile Style ne coupe plus son mot sur deux lignes (« Personnalisé / e »)', () => {
   const src = readFileSync(join(__dirname, '..', 'src/components/DecorSheet.tsx'), 'utf8');
-  const m = src.match(/tuile\('ambiances', 'Ambiance', ambianceActuelle\?\.nom \?\? '([^']+)'/);
+  const m = src.match(/'Style',\s+ambianceActuelle\?\.nom \?\? '([^']+)'/);
   // Un mot court, d'un seul tenant : il tient sur la ligne de la tuile.
   expect(m?.[1]).toMatch(/^\S{1,8}$/);
 });

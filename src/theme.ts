@@ -104,7 +104,8 @@ export const dark: Palette = {
   inkFaint: '#949EAB',
   line: '#242C37',
   lineStrong: '#35404E',
-  blue: '#3D77FF',
+  // Blanc dessus à 4,62 : l'ancien #3D77FF tenait 3,98 (patron, 31/12/2026).
+  blue: '#2F6BF5',
   blueDark: '#2A5CE8',
   blueSoft: '#17264A',
   danger: '#F0575C',

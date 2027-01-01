@@ -203,6 +203,7 @@ import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
   checkElectrical,
+  estUnManque,
   planCircuits,
   marquerCuisines,
   priseDeCuisine,
@@ -249,6 +250,7 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import { haptic } from '../ui/haptic';
+import { nomEnClair } from '../ui/nomDuPlan';
 import { annoncerAccesPhotos, prendreUnePhoto } from '../ui/photos';
 import { CeilingIcon } from '../components/CeilingIcon';
 import { rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
@@ -487,7 +489,8 @@ function PiluleDeVerre({
         accessibilityLargeContentTitle={mot}
         onPress={onPress}>
         <Svg width={18} height={18} viewBox="0 0 24 24">
-          <Trace d={icone} fill={c.blue} fillRule="evenodd" />
+          {/* `bleuTexte` : en sombre, le bleu des boutons pâlit sur le gris d'une capsule (2,3). */}
+          <Trace d={icone} fill={c.bleuTexte} fillRule="evenodd" />
         </Svg>
         <Text style={styles.piluleTexte} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
           {mot}
@@ -599,7 +602,7 @@ export function ResultScreen() {
   const ligneHaute = ligneVue + H_VERRE + ECART_DOCK;
   const tousLesMurs = useScanStore((s) => s.walls);
   const tousLesMeubles = useScanStore((s) => s.objects);
-  const scanName = useScanStore((s) => s.scanName);
+  const scanName = useScanStore((s) => nomEnClair(s.scanName));
   /** L'appareil sait-il scanner ? `null` tant que l'accueil n'a pas vérifié. */
   const scanSupporte = useScanStore((s) => s.supported);
   /*
@@ -3959,6 +3962,7 @@ export function ResultScreen() {
         // ligne et son bouton « corriger » en vivent.
         code: i.code,
         fix: i.fix,
+        manque: estUnManque(i),
       })),
       /*
         LA CHUTE DE TENSION — le circuit trop long pour sa section, dit au
@@ -4049,6 +4053,8 @@ export function ResultScreen() {
     () => issues.filter((i) => i.severity === 'alerte').length,
     [issues],
   );
+  /** Parmi elles, ce qui reste à poser : le bouclier ne le compte pas (voir `estUnManque`). */
+  const manques = useMemo(() => issues.filter((i) => i.manque).length, [issues]);
   /*
     LA NORME ATTEND LE PREMIER APPAREIL. Sans lui, un seul défaut de relevé
     allumait la pastille ET y comptait toutes les prises « manquantes ».
@@ -5105,6 +5111,41 @@ export function ResultScreen() {
       (editMode && !!selectedOpening) ||
       (editMode && !selectedObject && !selectedOpening && !!selectedWall) ||
       (editMode && !selectedObject && !selectedOpening && !selectedWall && !!pier));
+  /*
+    LE SENS D'OUVERTURE — deux gestes, deux questions.
+
+    Le plan devine le battant et se trompe une fois sur deux. Pour qui pose
+    l'appareillage ce n'est pas un détail de trait : l'interrupteur va du côté
+    de la POIGNÉE, jamais du côté des paumelles, et une porte dessinée à
+    l'envers envoie percer derrière le battant.
+  */
+  const gestesDuVantail = (o: WallSeg) => {
+    const retourner = (quoi: 'pivot' | 'sens') => () => {
+      useScanStore.getState().flipBattant(o.id, quoi);
+      haptic('succes');
+    };
+    return [
+      // À deux vantaux, chacun a son côté : rien à choisir.
+      ...(aDeuxVantaux(o) ? [] : [{
+        // Une porte qui coulisse n'a pas de charnière : elle a un côté où elle se range.
+        label: glisse(o) ? 'Côté où elle se range' : 'Charnière',
+        mot: glisse(o) ? 'Côté' : 'Charnière',
+        icone: SOLAIRES.charniere,
+        sansMot: true,
+        ghost: true,
+        onPress: retourner('pivot'),
+      }]),
+      // Dans le mur, elle n'est d'aucun côté : le sens ne veut rien dire.
+      ...(o.modele === 'galandage' ? [] : [{
+        label: glisse(o) ? 'Changer de côté du mur' : 'Sens d’ouverture',
+        mot: 'Sens',
+        icone: SOLAIRES.sens,
+        sansMot: true,
+        ghost: true,
+        onPress: retourner('sens'),
+      }]),
+    ];
+  };
   /** La croix d'une carte : plus rien de sélectionné, les outils reviennent. */
   const fermerLaCarte = () => {
     seuleSelection();
@@ -6247,7 +6288,8 @@ export function ResultScreen() {
         */}
         {modeElec && (
           <ControlePastille
-            alertes={elecCommencee ? alertes : alertesDePlan}
+            alertes={elecCommencee ? alertes - manques : alertesDePlan}
+            manques={elecCommencee ? manques : 0}
             releve={!elecCommencee && alertesDePlan > 0}
             aPrevoir={aPrevoir}
             /* Un plan sans le moindre appareil n'est pas une installation
@@ -6288,7 +6330,7 @@ export function ResultScreen() {
                 setExporting(true);
               }}>
               <Svg width={20} height={20} viewBox="0 0 24 24">
-                <Trace d={SOLAIRES.partage} fill={teinte.blue} fillRule="evenodd" />
+                <Trace d={SOLAIRES.partage} fill={teinte.bleuTexte} fillRule="evenodd" />
               </Svg>
             </Presse>
           )}
@@ -6362,6 +6404,8 @@ export function ResultScreen() {
             // L'image ne montre que son étage : l'autre, en gris, barrait les noms de pièces.
             filigrane={capturing ? undefined : filigrane}
             pleinCadre={capturing}
+            // Sous « Décorer » : il se redessine une fois, quand la feuille se ferme.
+            fige={decorant && vue === '2d'}
             /* Les fantômes bleus d'un mur neuf, et le doigt qui tranche. */
             poses={posesDuPlan}
             traceMurs={trace && vue === '2d' && !capturing ? { coins: trace.coins, aimant: trace.aimant, epaisseur: trace.epaisseur, bas: basDuTrace } : null}
@@ -8176,6 +8220,9 @@ export function ResultScreen() {
                 ni charnière, ni sens d'ouverture. Un bouton qui ne peut
                 rien faire se lit comme un geste raté.
               */
+              // UNE PORTE QUI BAT : son sens, sa charnière, puis ses cotes — le
+              // plan les devine une fois sur deux, et ils étaient derrière la flèche.
+              ...(selectedOpening.type === 'door' && bat(selectedOpening) ? gestesDuVantail(selectedOpening).reverse() : []),
               {
                 label: 'Largeur',
                 icone: SOLAIRES.longueur,
@@ -8244,48 +8291,8 @@ export function ResultScreen() {
                   setChoixNature(true);
                 },
               },
-              /*
-                LE SENS D'OUVERTURE — deux gestes, deux questions.
-
-                Le plan devine le battant et se trompe une fois sur deux.
-                Pour qui pose l'appareillage ce n'est pas un détail de
-                trait : l'interrupteur va du côté de la POIGNÉE, jamais du
-                côté des paumelles, et une porte dessinée à l'envers envoie
-                percer derrière le battant.
-              */
-              ...(selectedOpening.type === 'door' && (bat(selectedOpening) || glisse(selectedOpening))
-                ? [
-                    // À deux vantaux, chacun a son côté : rien à choisir.
-                    ...(aDeuxVantaux(selectedOpening) ? [] : [{
-                      // Une porte qui coulisse n'a pas de charnière : elle a un côté où elle se range.
-                      label: glisse(selectedOpening) ? 'Côté où elle se range' : 'Charnière',
-                      mot: glisse(selectedOpening) ? 'Côté' : 'Charnière',
-                      icone: SOLAIRES.charniere,
-                      sansMot: true,
-                      ghost: true,
-                      onPress: () => {
-                        useScanStore
-                          .getState()
-                          .flipBattant(selectedOpening.id, 'pivot');
-                        haptic('succes');
-                      },
-                    }]),
-                    // Dans le mur, elle n'est d'aucun côté : le sens ne veut rien dire.
-                    ...(selectedOpening.modele === 'galandage' ? [] : [{
-                      label: glisse(selectedOpening) ? 'Changer de côté du mur' : 'Sens d’ouverture',
-                      mot: 'Sens',
-                      icone: SOLAIRES.sens,
-                      sansMot: true,
-                      ghost: true,
-                      onPress: () => {
-                        useScanStore
-                          .getState()
-                          .flipBattant(selectedOpening.id, 'sens');
-                        haptic('succes');
-                      },
-                    }]),
-                  ]
-                : []),
+              // Une porte qui glisse garde ses gestes ici ; celle qui bat les a en tête.
+              ...(selectedOpening.type === 'door' && !bat(selectedOpening) && glisse(selectedOpening) ? gestesDuVantail(selectedOpening) : []),
               ...(selectedOpening.type === 'door'
                 ? [
                     {
@@ -8523,8 +8530,8 @@ export function ResultScreen() {
               // Le geste le plus courant sur un mur, et il vivait hors de l'écran.
               // Rien ne se pose sur un garde-corps, et il n'a pas d'épaisseur de mur.
               ...(estGardeCorps(selectedWall) ? [] : [{
-                label: 'Porte ou fenêtre',
-                mot: 'Porte',
+                label: 'Porte, fenêtre',
+                mot: 'Porte,\nfenêtre',
                 icone: SOLAIRES.ouvertures,
                 sansMot: true,
                 onPress: () => percerLeMur(selectedWall.id),
@@ -8938,8 +8945,8 @@ export function ResultScreen() {
                     },
                   },
                   {
-                    label: 'Porte ou fenêtre',
-                    mot: 'Porte',
+                    label: 'Porte, fenêtre',
+                    mot: 'Porte,\nfenêtre',
                     icone: SOLAIRES.ouvertures,
                     sansMot: true,
                     onPress: () => percerLeMur(mur.id, [pier.t0, pier.t1]),

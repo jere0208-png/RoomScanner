@@ -93,11 +93,12 @@ describe('les autres comptes suivent le contrôle (E4)', () => {
     expect(avancementDesPieces(SALON, MURS, EQUIPE).get('r1')!.poses).toBe(11);
   });
 
-  it('« Mes plans » ne teinte pas un salon-cuisine conforme', () => {
+  // MIS À JOUR — 31/12/2026, planche acceptée : ce qui manque ne peint plus les murs (`bouclierdesfautes`).
+  it('« Mes plans » ne teinte ni un salon-cuisine conforme, ni celui à qui il manque des prises', () => {
     const scan = (fixtures: Fixture[]) => ({ walls: MURS, openings: [], rooms: SALON, objects: CUISINE, fixtures }) as never;
     const parts = roomParts(MURS, SALON as never);
     expect([...alertesDe(scan(EQUIPE), parts)]).toEqual([]);
-    expect([...alertesDe(scan(EQUIPE.slice(4)), parts)]).toEqual(['r1']);
+    expect([...alertesDe(scan(EQUIPE.slice(4)), parts)]).toEqual([]);
   });
 });
 
