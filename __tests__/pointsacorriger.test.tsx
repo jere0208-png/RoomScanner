@@ -99,7 +99,8 @@ describe('les points à corriger, version ludique', () => {
       .findAll(estUneTouche)
       .map((n) => n.props.accessibilityLabel)
       .filter((l) => typeof l === 'string' && /Défaut|À regarder/.test(l));
-    expect(messages).toEqual(['À regarder']);
+    // La gravité se dit aussi : à l'écran, elle n'est qu'une couleur.
+    expect(messages).toEqual(['À vérifier : À regarder']);
     act(() => filtre('Tout · 3').props.onPress());
     act(() => t.unmount());
   });

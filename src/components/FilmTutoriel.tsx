@@ -32,9 +32,9 @@ import {
   Image,
   Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Defs, G, LinearGradient, Path, Polygon, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
@@ -883,8 +883,9 @@ export function FilmTutoriel({
   /** La fin d'un chapitre : l'image se fige, « Suivant » apparaît. */
   const conclure = useCallback(() => {
     setFini(true);
-    Animated.spring(bouton, { toValue: 1, damping: 15, stiffness: 190, mass: 0.8, useNativeDriver: true }).start();
-  }, [bouton]);
+    if (reduit) bouton.setValue(1);
+    else Animated.spring(bouton, { toValue: 1, damping: 15, stiffness: 190, mass: 0.8, useNativeDriver: true }).start();
+  }, [bouton, reduit]);
 
   useEffect(() => {
     setFini(false);
@@ -924,9 +925,9 @@ export function FilmTutoriel({
       onFini();
       return;
     }
-    Animated.timing(coupure, { toValue: 1, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => {
+    Animated.timing(coupure, { toValue: 1, duration: reduit ? 0 : 90, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => {
       setRang((r) => r + 1);
-      Animated.timing(coupure, { toValue: 0, duration: 160, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
+      Animated.timing(coupure, { toValue: 0, duration: reduit ? 0 : 160, easing: Easing.in(Easing.quad), useNativeDriver: true }).start();
     });
   };
 
@@ -935,7 +936,7 @@ export function FilmTutoriel({
     <View style={[styles.fond, { paddingTop: marges.top + 8, paddingBottom: Math.max(marges.bottom, 14) + 6 }]}>
       {/* La barre des chapitres, et la sortie. */}
       <View style={styles.barre}>
-        <View style={styles.pistes} accessibilityLabel={`Étape ${rang + 1} sur ${CHAPITRES.length}`}>
+        <View style={styles.pistes} accessible accessibilityLabel={`Étape ${rang + 1} sur ${CHAPITRES.length}`}>
           {CHAPITRES.map((ch, i) => (
             <View key={ch.cle} style={styles.piste} testID={`piste-${i}`}>
               <Animated.View
@@ -1128,7 +1129,7 @@ const getStyles = themedStyles((c: Palette) =>
     etiquetteNom: { color: c.ink, fontSize: 12.5, fontWeight: '800' },
     etiquetteAire: { color: c.inkSoft, fontSize: 11.5, fontWeight: '600', marginTop: 1 },
     cote: { position: 'absolute', height: 1.5, backgroundColor: c.blue },
-    coteTexte: { position: 'absolute', textAlign: 'center', color: c.blue, fontSize: 12, fontWeight: '800' },
+    coteTexte: { position: 'absolute', textAlign: 'center', color: c.bleuTexte, fontSize: 12, fontWeight: '800' },
     coteVerticale: { width: 80 },
     catalogue: {
       position: 'absolute',

@@ -11,10 +11,10 @@ import {
   FlatList,
   PanResponder,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import Svg, { G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { PLAFOND_TITRE } from '../components/EnTetePage';
 import { ombreBouton, ombreAction, PLAFOND_BARRE, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
@@ -45,6 +45,7 @@ import {
 } from '../store/scanStore';
 import { COURRIEL_SUPPORT, envoyerUnDiagnostic, infosDeLApp } from '../native/support';
 import { haptic } from '../ui/haptic';
+import { dureeDuMouvement, reduireLesAnimations } from '../ui/useReduceMotion';
 import { alerte } from '../ui/alerte';
 import { estEquipe } from '../geometry/origineDesLampes';
 import { useModeElec } from '../store/usage';
@@ -612,6 +613,7 @@ function FolderTile({
       premier.current = false;
       return;
     }
+    if (reduireLesAnimations()) return;
     chute.setValue(0);
     Animated.timing(chute, {
       toValue: 1,
@@ -1170,7 +1172,7 @@ export function LibraryScreen() {
     shift.setValue(0);
     Animated.timing(lift, {
       toValue: 0,
-      duration: 160,
+      duration: dureeDuMouvement(160),
       useNativeDriver: true,
     }).start();
     if (deposer && scan && cible) {
@@ -1229,6 +1231,10 @@ export function LibraryScreen() {
       setDragId(id);
       // Elle naît là où le doigt se trouve, pas au coin de l'écran.
       bulle.setValue({ ...doigt.current });
+      if (reduireLesAnimations()) {
+        lift.setValue(1);
+        return;
+      }
       Animated.spring(lift, {
         toValue: 1,
         damping: 15,
@@ -1751,6 +1757,7 @@ export function LibraryScreen() {
               maxFontSizeMultiplier={PLAFOND_BARRE}
               value={quete}
               onChangeText={setQuete}
+              accessibilityLabel="Rechercher un plan"
               placeholder="Nom, client, adresse…"
               placeholderTextColor={palette.inkFaint}
               autoCorrect={false}
@@ -1964,7 +1971,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     backgroundColor: c.surface,
   },
   menageTexte: { flex: 1, color: c.inkSoft, fontSize: 13 },
-  illisibleAction: { color: c.blue, fontWeight: '700' },
+  illisibleAction: { color: c.bleuTexte, fontWeight: '700' },
   chercheRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
   champ: {
     flex: 1,
@@ -1984,8 +1991,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     backgroundColor: c.surface,
     justifyContent: 'center',
   },
-  triText: { color: c.blue, fontSize: 13.5, fontWeight: '600' },
-  rowClient: { color: c.blue, fontSize: 12, fontWeight: '700', marginTop: 1 },
+  triText: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '600' },
+  rowClient: { color: c.bleuTexte, fontSize: 12, fontWeight: '700', marginTop: 1 },
   backButton: {
     width: 44,
     height: 44,
@@ -2018,7 +2025,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  countText: { color: c.blue, fontSize: 13.5, fontWeight: '600' },
+  countText: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '600' },
   /**
    * LA BULLE — une carte qu'on tient au bout du doigt.
    *

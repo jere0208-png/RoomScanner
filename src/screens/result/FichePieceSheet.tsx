@@ -17,7 +17,8 @@
  *     appellent — posables d'un appui, derrière l'appareil.
  */
 import React from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../../components/Texte';
 import Svg, { Path } from 'react-native-svg';
 import type { CircuitConseille, FicheDeLaPiece } from '../../geometry/fichePiece';
 import { HAUTEUR_HABITABLE } from '../../geometry/fichePiece';
@@ -56,7 +57,7 @@ export function FichePieceSheet({
       onClose={onClose}
       styleFeuille={{ backgroundColor: c.bg }}
       entete={
-        <Text style={s.titre} numberOfLines={1}>
+        <Text accessibilityRole="header" style={s.titre} numberOfLines={1}>
           {nom || 'Pièce sans nom'}
         </Text>
       }>
@@ -223,7 +224,7 @@ function Tuile({ mot, valeur, note, accent }: { mot: string; valeur: string; not
   // Deux lignes suffisent à taille normale ; agrandie, « Estimation, pas un… » perdait l'essentiel.
   const agrandi = useWindowDimensions().fontScale > 1;
   return (
-    <View style={[s.tuile, accent && { borderColor: c.blue, borderWidth: 1.5 }]} accessibilityLabel={`${mot} : ${valeur}`}>
+    <View style={[s.tuile, accent && { borderColor: c.blue, borderWidth: 1.5 }]} accessible accessibilityLabel={`${mot} : ${valeur}, ${note}`}>
       <Text style={s.tuileMot}>{mot}</Text>
       <Text style={s.tuileValeur}>{valeur}</Text>
       <Text style={s.tuileNote} numberOfLines={agrandi ? undefined : 2}>
@@ -292,5 +293,5 @@ const getStyles = (c: Palette) =>
     poser: { backgroundColor: c.blue, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 8 },
     poserTexte: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' },
     toutPoser: { alignItems: 'center', paddingVertical: 10, borderRadius: radius.md, backgroundColor: c.blueSoft },
-    toutPoserTexte: { color: c.blue, fontSize: 14, fontWeight: '700' },
+    toutPoserTexte: { color: c.bleuTexte, fontSize: 14, fontWeight: '700' },
   });

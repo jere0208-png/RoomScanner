@@ -8,10 +8,10 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { RoomScan } from 'react-native-room-scan';
@@ -37,6 +37,7 @@ import {
 import { batirDUneTraite, batirSansFiger, type BatisseSansFiger } from '../export/batirSansFiger';
 import { ApercuDuDossier, imagesAlignees, type ZoneDuDossier } from '../components/ApercuDuDossier';
 import { haptic } from '../ui/haptic';
+import { dureeDuMouvement } from '../ui/useReduceMotion';
 import {
   filtrerAuNiveau,
   niveauxPresents,
@@ -925,7 +926,7 @@ const styles = getStyles(c);
   useEffect(() => {
     Animated.timing(fade, {
       toValue: 1,
-      duration: 240,
+      duration: dureeDuMouvement(240),
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -1313,7 +1314,7 @@ function Carte({
         <View style={s.carteTexte}>
           <View style={s.carteLigne}>
             <Text style={s.carteTitre}>{titre}</Text>
-            {!!pages && <Text style={[s.cartePages, allumee && { color: c.blue }]}>{pages}</Text>}
+            {!!pages && <Text style={[s.cartePages, allumee && { color: c.bleuTexte }]}>{pages}</Text>}
           </View>
           <Text style={s.carteDit}>{dit}</Text>
         </View>
@@ -1352,7 +1353,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     borderRadius: 14,
     backgroundColor: c.blueSoft,
   },
-  avantEnvoiGesteTexte: { color: c.blue, fontSize: 13, fontWeight: '600' },
+  avantEnvoiGesteTexte: { color: c.bleuTexte, fontSize: 13, fontWeight: '600' },
   container: {
     flex: 1,
     backgroundColor: c.bg,
@@ -1401,7 +1402,8 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     ...shadowCard,
     shadowOpacity: 0.06,
   },
-  carteEteinte: { opacity: 0.86 },
+  // À 0,86, « Surfaces, périmètres… » tombait à 4,3:1.
+  carteEteinte: { opacity: 0.92 },
   carteTete: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   carteIcone: {
     width: 40,

@@ -11,7 +11,8 @@
  * bandeau est en bas de l'écran, et le clavier le recouvre en entier.
  */
 import React from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { castToWall, type Pt, type WallSeg } from '../geometry/floorplan';
 import { CEILINGS, type CeilingFixture } from '../geometry/ceiling';
@@ -277,7 +278,7 @@ export function CeilingBar({
                           <Path d={SOLAIRES.lumiere} fill={palette.blue} fillRule="evenodd" />
                         </Svg>
                       </Presse>
-                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Modèle</Text>
+                      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Modèle</Text>
                     </View>
                   )}
                   {/*
@@ -315,7 +316,7 @@ export function CeilingBar({
                           />
                         </Svg>
                       </Presse>
-                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Centrer</Text>
+                      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Centrer</Text>
                     </View>
                   )}
                   {/* RELIER, à portée de pouce.
@@ -344,7 +345,7 @@ export function CeilingBar({
                     </Presse>
                       {/* Le mot sous la pastille : voir `bandeauMot`. Une
                           icône seule ne se comprend qu'en l'essayant. */}
-                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Relier</Text>
+                      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Relier</Text>
                     </View>
                   )}
                   {onPonter && (
@@ -389,7 +390,7 @@ export function CeilingBar({
                           />
                         </Svg>
                       </Presse>
-                      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>
+                      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>
                         {onPonter.lie ? 'Pontés' : 'Seul'}
                       </Text>
                     </View>
@@ -416,7 +417,7 @@ export function CeilingBar({
                         />
                       </Svg>
                     </Presse>
-                    <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Retirer</Text>
+                    <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Retirer</Text>
                   </View>
                   <View style={styles.bandeauCellule}>
                     <Presse
@@ -430,7 +431,7 @@ export function CeilingBar({
                         <Path d={SOLAIRES.valider} fill="#FFFFFF" fillRule="evenodd" />
                       </Svg>
                     </Presse>
-                    <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Terminer</Text>
+                    <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>Terminer</Text>
                   </View>
               </View>
             </CarteDuMenu>

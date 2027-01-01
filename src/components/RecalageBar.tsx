@@ -12,7 +12,8 @@
  * rotation au demi-degré, et toutes se répètent tant qu'on les tient.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { useRepetition } from './ObjectBar';
 import { SOLAIRES } from '../ui/solaires';
@@ -123,7 +124,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     entete: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     texte: { flex: 1, color: c.inkSoft, fontSize: 12.5, fontWeight: '600' },
-    fini: { color: c.blue, fontSize: 14, fontWeight: '600' },
+    fini: { color: c.bleuTexte, fontSize: 14, fontWeight: '600' },
     rangee: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     btn: {
       width: 38,

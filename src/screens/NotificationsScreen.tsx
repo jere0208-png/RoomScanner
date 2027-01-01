@@ -24,10 +24,10 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RetourGlisse } from '../components/RetourGlisse';
@@ -40,6 +40,7 @@ import { messagesVisibles, useNotifications } from '../store/notifications';
 import type { GenreMessage, Message } from '../net/messages';
 import { SOLAIRES } from '../ui/solaires';
 import { haptic } from '../ui/haptic';
+import { dureeDuMouvement } from '../ui/useReduceMotion';
 import { EnTetePage, PLAFOND_TITRE, RondBarre } from '../components/EnTetePage';
 import { Presse } from '../components/Presse';
 
@@ -168,10 +169,10 @@ export function NotificationsScreen() {
     marquerLu(m.id);
     setOuvert(m);
     detail.setValue(0);
-    Animated.timing(detail, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(detail, { toValue: 1, duration: dureeDuMouvement(320), easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   };
   const fermer = (apres?: () => void) => {
-    Animated.timing(detail, { toValue: 0, duration: 240, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
+    Animated.timing(detail, { toValue: 0, duration: dureeDuMouvement(240), easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
       setOuvert(null);
       apres?.();
     });
@@ -299,7 +300,7 @@ export function NotificationsScreen() {
           <ScrollView contentContainerStyle={[s.detailCorps, { paddingBottom: insets.bottom + 40 }]}>
             {/* « Information » n'apprend rien : seuls les autres genres se nomment. */}
             {ouvert.genre !== 'info' && <Puce genre={ouvert.genre} c={c} />}
-            <Text style={[s.detailTitre, ouvert.genre !== 'info' && s.detailTitreSousPuce]}>{ouvert.titre}</Text>
+            <Text accessibilityRole="header" style={[s.detailTitre, ouvert.genre !== 'info' && s.detailTitreSousPuce]}>{ouvert.titre}</Text>
             <Text style={s.detailDate}>{dateLongue(ouvert.date)}</Text>
             {ouvert.texte.split(/\n{2,}/).map((p, i) => (
               <Text key={i} style={s.detailTexte}>
@@ -535,7 +536,7 @@ const getStyles = themedStyles((c: Palette) =>
     fond: { flex: 1, backgroundColor: c.bg },
     flex: { flex: 1 },
     toutLireZone: { minHeight: 28, justifyContent: 'center' },
-    toutLire: { color: c.blue, fontSize: 15, fontWeight: '600' },
+    toutLire: { color: c.bleuTexte, fontSize: 15, fontWeight: '600' },
     filtres: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginBottom: 6 },
     filtre: {
       paddingHorizontal: 14,

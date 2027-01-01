@@ -18,7 +18,8 @@
  * patron est « légère ».
  */
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { ombreBouton, PLAFOND_BARRE, themedStyles, useTheme, type Palette } from '../theme';

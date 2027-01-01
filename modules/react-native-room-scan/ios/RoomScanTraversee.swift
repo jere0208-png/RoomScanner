@@ -209,7 +209,8 @@ enum VuDuTrajet {
    comptent. Sans chemin assez long, tout compte — on ne trie pas à l'aveugle.
    */
   static func filtrer(_ room: CapturedRoom, chemin brut: [Float]) -> (
-    murs: [CapturedRoom.Surface], portes: Int, fenetres: Int, objets: Int
+    murs: [CapturedRoom.Surface], portes: [CapturedRoom.Surface], fenetres: [CapturedRoom.Surface],
+    ouvertures: [CapturedRoom.Surface], placards: [CapturedRoom.Surface], objets: [CapturedRoom.Object]
   ) {
     var chemin: [SIMD2<Float>] = []
     var i = 0
@@ -235,8 +236,9 @@ enum VuDuTrajet {
         && plafond - (s.transform.columns.3.y + s.dimensions.y / 2) <= 0.12
     }
     let vraiesPortes = room.doors.filter { !placard($0) }
+    let facades = room.doors.filter(placard)
     guard chemin.count >= 3, room.walls.count >= 3 else {
-      return (room.walls, vraiesPortes.count, room.windows.count, room.objects.count)
+      return (room.walls, vraiesPortes, room.windows, room.openings, facades, room.objects)
     }
     let traits = room.walls.map { trait($0, allonge: 0.08) }
     var murs: [CapturedRoom.Surface] = []
@@ -255,7 +257,7 @@ enum VuDuTrajet {
     }
     // Trop peu de murs gardés : le chemin n'est sans doute pas dans leur repère.
     guard murs.count >= 3 else {
-      return (room.walls, vraiesPortes.count, room.windows.count, room.objects.count)
+      return (room.walls, vraiesPortes, room.windows, room.openings, facades, room.objects)
     }
     func ouverture(_ s: CapturedRoom.Surface) -> Bool {
       let t = trait(s, allonge: 0)
@@ -263,12 +265,12 @@ enum VuDuTrajet {
       let m: SIMD2<Float> = somme * 0.5
       return vu(m, chemin: chemin, murs: traits, sauf: porteurs(t, murs: traits, ecart: 0.25))
     }
-    let portes = vraiesPortes.filter(ouverture).count
-    let fenetres = room.windows.filter(ouverture).count
+    let portes = vraiesPortes.filter(ouverture)
+    let fenetres = room.windows.filter(ouverture)
     let objets = room.objects.filter { o in
       let c = SIMD2<Float>(o.transform.columns.3.x, o.transform.columns.3.z)
       return vu(c, chemin: chemin, murs: traits, sauf: [])
-    }.count
-    return (murs, portes, fenetres, objets)
+    }
+    return (murs, portes, fenetres, room.openings.filter(ouverture), facades.filter(ouverture), objets)
   }
 }

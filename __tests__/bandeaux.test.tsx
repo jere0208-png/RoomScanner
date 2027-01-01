@@ -2186,8 +2186,9 @@ describe('le bandeau d’attente', () => {
       )!;
     expect(consigne).toBeDefined();
     // Deux lignes plutôt qu'une tronquée : la consigne dit QUOI toucher,
-    // elle ne sert à rien coupée en son milieu.
-    expect(consigne.props.numberOfLines).toBeGreaterThanOrEqual(2);
+    // elle ne sert à rien coupée en son milieu. (Jest se dit en caractères
+    // doublés : elle y prend alors toutes les lignes qu'il lui faut.)
+    expect(consigne.props.numberOfLines ?? Infinity).toBeGreaterThanOrEqual(2);
     act(() => tree.unmount());
   });
 });
