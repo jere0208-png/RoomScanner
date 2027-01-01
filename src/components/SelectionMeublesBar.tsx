@@ -7,7 +7,7 @@
  * touché sur le plan s'ajoute ou se retire. La barre dit combien sont
  * choisis, et offre ce qui a du sens à plusieurs : aligner, répartir (trois
  * au moins), déplacer ensemble (flèches, ou glisser l'ensemble sur le plan),
- * retirer, et terminer. Elle reprend les styles des autres barres : c'est la
+ * dupliquer, retirer, et terminer. Elle reprend les styles des autres barres : c'est la
  * même famille de bandeau.
  */
 import React from 'react';
@@ -31,6 +31,7 @@ export function SelectionMeublesBar({
   onAligner,
   onRepartir,
   onNudge,
+  onDupliquer,
   onRetirer,
   onTerminer,
   onMenu,
@@ -45,6 +46,8 @@ export function SelectionMeublesBar({
   onRepartir: (axe: AxeDeRepartition) => void;
   /** Un centimètre dans l'axe de l'écran, comme les flèches d'un meuble seul. */
   onNudge: (dx: number, dy: number) => void;
+  /** Copier la sélection, avec ce qu'elle porte. */
+  onDupliquer: () => void;
   /** Retirer la sélection : l'écran demande confirmation (`alerte`). */
   onRetirer: () => void;
   onTerminer: () => void;
@@ -112,6 +115,7 @@ export function SelectionMeublesBar({
         <View style={[styles.bandeauGestes, local.gestes]}>
           {seuls >= 2 && geste('Aligner les meubles', 'Aligner', SOLAIRES.aligner, palette.bleuTexte, aligner)}
           {seuls >= 3 && geste('Répartir les meubles', 'Répartir', SOLAIRES.repartir, palette.bleuTexte, repartir)}
+          {geste('Dupliquer les meubles choisis', 'Dupliquer', SOLAIRES.dupliquer, palette.bleuTexte, onDupliquer)}
           {geste('Retirer les meubles choisis', 'Retirer', SOLAIRES.supprimer, palette.dangerTexte, onRetirer)}
           {geste('Terminer la sélection', 'Terminer', SOLAIRES.valider, palette.bleuTexte, onTerminer)}
         </View>

@@ -440,6 +440,99 @@ export function surLeMeubleQuiLAttend(o: ObjectData, pres: Pt, duLieu: readonly 
   return null;
 }
 
+// ------------------------------------------------------------ sa copie
+
+/**
+ * LES MEUBLES LIBRES QUI ATTENDENT CET OBJET : l'autre chevet pour la copie d'une
+ * lampe. Libres : rien de pareil n'y est posé. Le meilleur d'abord, puis le plus
+ * près. Face au mur et sur le plan, la même règle.
+ */
+export function quiAttendentSaCopie(o: ObjectData, parmi: readonly ObjectData[], objets: readonly ObjectData[], sol: number): ObjectData[] {
+  const quoi = POSABLES[o.modele ?? ''];
+  if (!quoi) return [];
+  const loin = (m: ObjectData) => Math.hypot(m.transform[12] - o.transform[12], m.transform[14] - o.transform[14]);
+  return parmi
+    .filter((m) => m.id !== o.id && lAttend(m, o) && !posesSur(m, objets, sol).some((x) => x.modele === o.modele))
+    .sort((a, b) => rangDe(quoi, a) - rangDe(quoi, b) || loin(a) - loin(b));
+}
+
+/** De combien la copie s'écarte de ce qu'elle copie (m). */
+const A_COTE = 0.04;
+
+/**
+ * LA COPIE D'UN OBJET POSÉ, sur le plan : au meuble libre qui l'attend ; sinon juste
+ * à côté, sur le même meuble, ou par terre. Jamais en l'air, jamais sur un autre.
+ * `vu` : ce qu'on a sous les yeux. Copiée hors de l'écran, on la croirait perdue.
+ * `null` : la pièce n'a plus de place pour elle.
+ */
+export function copieDUnObjetPose(
+  o: ObjectData,
+  copie: ObjectData,
+  duLieu: readonly ObjectData[],
+  sol: number,
+  tient: (o: ObjectData) => boolean,
+  vu: (o: ObjectData) => boolean = () => true,
+): ObjectData | null {
+  const sous = porteurDe(o, duLieu, sol);
+  const surLui = (m: ObjectData) => placeSur(m, copie, saPlaceSur(m, copie), capDe(m), duLieu, sol);
+  const lAutre = quiAttendentSaCopie(o, duLieu.filter((m) => m.id !== sous?.id && vu(m)), duLieu, sol);
+  for (const m of lAutre) {
+    const la = surLui(m);
+    if (la) return la;
+  }
+  const [cap, c, pas] = [capDe(o), centreDe(o), o.width + A_COTE];
+  const a = (sens: 1 | -1): Pt => ({ x: c.x + sens * Math.cos(cap) * pas, z: c.z + sens * Math.sin(cap) * pas });
+  const loin = (m: ObjectData) => Math.hypot(m.transform[12] - c.x, m.transform[14] - c.z);
+  // À droite ; à gauche si elle y est plus près, ou si la droite est hors de l'écran.
+  const duCote = (place: (p: Pt) => ObjectData | null) => (): ObjectData | null => {
+    const [d, g] = ([1, -1] as const).map((sens) => place(a(sens)));
+    if (!d || !g) return d ?? g;
+    return vu(d) !== vu(g) ? (vu(d) ? d : g) : loin(g) < loin(d) - 0.01 ? g : d;
+  };
+  const essais = [
+    duCote((p) => sous && placeSur(sous, copie, p, cap, duLieu, sol, Infinity)),
+    duCote((p) => parTerre(copie, p, cap, o.roomId, duLieu, sol, tient)),
+    () => surLeMeubleQuiLAttend(copie, c, duLieu, sol, vu)?.objet ?? null,
+  ];
+  let cachee: ObjectData | null = null;
+  for (const essai of essais) {
+    const la = essai();
+    if (la && vu(la)) return la;
+    cachee ??= la;
+  }
+  return cachee;
+}
+
+/** Ce qu'il porte, et ce qui est posé dessus encore. */
+export function toutCeQuIlPorte(p: ObjectData, objets: readonly ObjectData[], sol: number): ObjectData[] {
+  return posesSur(p, objets, sol).flatMap((o) => [o, ...toutCeQuIlPorte(o, objets, sol)]);
+}
+
+/**
+ * LA COPIE D'UN MEUBLE GARNI : ce qu'il porte, à la même place sur elle. Un
+ * objet qui s'y heurterait à un voisin se pousse, s'il a la place.
+ */
+export function copiesDeCeQuIlPorte(
+  de: ObjectData,
+  a: ObjectData,
+  objets: readonly ObjectData[],
+  sol: number,
+  numero: () => string,
+): ObjectData[] {
+  const neufs: ObjectData[] = [];
+  const copier = (p: ObjectData, q: ObjectData) => {
+    for (const o of posesSur(p, objets, sol)) {
+      const autour = [...objets, ...neufs];
+      const la = { ...suivreSonMeuble(o, p, q, autour, sol), id: numero() };
+      const place = autour.some((x) => x.id !== q.id && seGenent(la, x)) ? placeSur(q, la, centreDe(la), capDe(la), autour, sol, Infinity) ?? la : la;
+      neufs.push(place);
+      copier(o, place);
+    }
+  };
+  copier(de, a);
+  return neufs;
+}
+
 // ------------------------------------------------------------ il suit son meuble
 
 const memeForme = (a: ObjectData, b: ObjectData): boolean =>

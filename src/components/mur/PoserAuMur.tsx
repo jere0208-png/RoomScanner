@@ -46,7 +46,7 @@ import {
   type Place,
   type Pose,
 } from '../../geometry/poserAuMur';
-import { porteurDe, posesSur, sePose, tombes } from '../../geometry/posesSurMeubles';
+import { copiesDeCeQuIlPorte, porteurDe, posesSur, sePose, tombes } from '../../geometry/posesSurMeubles';
 import { doublerDevantLeMur, estDevantCeMur, jourDerriere, poserDevantLeMur, vaSurUnAppui, type Lieu } from '../../geometry/poserDevantLeMur';
 import { avecPrecision, decorFixe } from '../../geometry/precisions';
 import { appliquerLeReglage, bornesDeLargeur, estUneEtagere, laTeinteCouvre, reglagesDuMeuble } from '../../geometry/reglagesDuMeuble';
@@ -592,8 +592,8 @@ export function PoserAuMur({
       setChoisi(la.objet.id);
       return annoncer(phraseDeLaPose({ key: objet.modele!, label: nomDuMeuble(objet) }, '', { sur: la.sur, tous: dansLaPiece, sol: solY }));
     }
-    // Ce qu'il porte n'aligne rien, mais la copie n'y entre pas.
-    const p = placeDuDouble(face, poseSurLeMur(face, objet, solY), cadres ? reperesDe(objet.modele, objet.id) : reperes, objet.id);
+    // Ce qu'il porte n'aligne rien, mais la copie n'y entre pas ; et la copie a la place de ce qu'elle porte aussi.
+    const p = placeDuDouble(face, poseSurLeMur(face, objet, solY), cadres ? reperesDe(objet.modele, objet.id) : reperes, objet.id, cadres ? undefined : chargeDe(objet));
     if (!p) {
       haptic('alerte');
       dire('Plus de place sur ce mur.');
@@ -607,7 +607,8 @@ export function PoserAuMur({
       return;
     }
     const copie = { ...objetPose(objet, face, p, solY), id: numeroNeuf('mb') };
-    ecrire(copie);
+    // La lampe de l'étagère vient avec sa copie, comme sur le plan.
+    ecrireTous([copie, ...copiesDeCeQuIlPorte(objet, copie, dansLaPiece, solY, () => numeroNeuf('mb'))]);
     haptic('succes');
     setChoisi(copie.id);
   };

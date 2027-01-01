@@ -867,10 +867,10 @@ const ECART_DESSUS = 0.3;
  * mur par ses pareils. Une étagère se double au-dessus ou au-dessous ; un cadre, à
  * côté. Null si rien de sa taille n'entre plus ici.
  */
-export function placeDuDouble(face: FaceDePose, p: Pose, reperes: Repere[], id: string): Pose | null {
+export function placeDuDouble(mur: FaceDePose, p: Pose, reperes: Repere[], id: string, charge?: Charge): Pose | null {
   // Le premier compte comme les autres : le double ne se pose pas dessus.
   const moi: Repere = { id, nom: '', genre: 'meuble', x0: p.x - p.w / 2, x1: p.x + p.w / 2, y0: p.y, y1: p.y + p.h, z0: 0, z1: p.d };
-  const obstacles = obstaclesPour([...reperes.filter((r) => r.id !== id), moi], p.d);
+  const { face, obstacles } = avecLaCharge(mur, p, obstaclesPour([...reperes.filter((r) => r.id !== id), moi], p.d), charge);
   const pareils = reperes.filter((r) => r.id !== id && auMur(r));
   const ecart = (axe: 'x' | 'y', sinon: number) => {
     const e = pareils

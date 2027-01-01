@@ -305,6 +305,8 @@ export function placeDeLaCopie(
   faces: Map<string, DemiFaces>,
   piece: readonly Pt[],
   objets: readonly ObjectData[],
+  /** Ce que la place doit encore avoir : sous les yeux, un mur derrière une étagère. */
+  encore: (copie: ObjectData[]) => boolean = () => true,
 ): ObjectData[] | null {
   const tous = [table, ...chaises];
   const cap = capDe(table);
@@ -329,7 +331,7 @@ export function placeDeLaCopie(
     });
   const tient = (d: Pt): boolean => {
     const copie = decalee(d);
-    return copie.every((o) => {
+    const tiennent = copie.every((o) => {
       const p = centreDe(o);
       return (
         pointInPolygon(p, piece as Pt[]) &&
@@ -338,6 +340,7 @@ export function placeDeLaCopie(
         !objets.some((x) => seGenent(o, x))
       );
     });
+    return tiennent && encore(copie);
   };
   const c = centreDe(table);
   const [xs, zs] = [piece.map((p) => p.x - c.x), piece.map((p) => p.z - c.z)];

@@ -7,7 +7,7 @@
 import type { ObjectData } from 'react-native-room-scan';
 import type { Pt } from './floorplan';
 import { duMeuble, objetSurLaFace, obstaclesPour, plafondA, placeLaPlusProche, poseSurLeMur, type Aimant, type FaceDePose, type Place, type Pose, type Repere } from './poserAuMur';
-import { seFixeAussi, lAttend, peutPorter, placeSur, porteurDe, posesSur, saPlaceSur, sePose } from './posesSurMeubles';
+import { lAttend, peutPorter, placeSur, porteurDe, quiAttendentSaCopie, saPlaceSur, seFixeAussi, sePose } from './posesSurMeubles';
 
 /** Le mur, et ce qu'il y a devant. */
 export interface Lieu {
@@ -110,8 +110,9 @@ export function poserDevantLeMur(l: Lieu, o: ObjectData, voulu: Place, geste: { 
 }
 
 /**
- * SA COPIE : sur le meuble d'à côté qui l'attend et n'en a pas — l'autre chevet ; sinon
- * à côté de lui, sur le même ; sinon par terre ; sinon où il reste de la place.
+ * SA COPIE, comme sur le plan (voir `copieDUnObjetPose`) : sur le meuble libre de ce
+ * mur qui l'attend — l'autre chevet ; sinon juste à côté, sur le même meuble ou par
+ * terre ; sinon où il reste de la place. Toujours devant ce mur : on la voit.
  */
 export function doublerDevantLeMur(l: Lieu, o: ObjectData, copie: ObjectData): Appuye | null {
   const p = poseSurLeMur(l.face, o, l.sol);
@@ -122,11 +123,10 @@ export function doublerDevantLeMur(l: Lieu, o: ObjectData, copie: ObjectData): A
     const objet = surCeMeuble(l, m, copie, x, depuis);
     return objet && { objet, sur: m };
   };
-  const auMilieu = ({ m, r }: { m: ObjectData; r: Repere }) => sur(m, (r.x0 + r.x1) / 2, null);
-  const libre = ({ m }: { m: ObjectData }) => lAttend(m, o) && !posesSur(m, l.objets, l.sol).some((x) => x.modele === o.modele);
-  const premier = (liste: typeof autres): Appuye | null => {
-    for (const a of liste) {
-      const la = auMilieu(a);
+  const premier = (liste: readonly ObjectData[]): Appuye | null => {
+    for (const m of liste) {
+      const { r } = autres.find((x) => x.m.id === m.id)!;
+      const la = sur(m, (r.x0 + r.x1) / 2, null);
       if (la) return la;
     }
     return null;
@@ -135,5 +135,11 @@ export function doublerDevantLeMur(l: Lieu, o: ObjectData, copie: ObjectData): A
     const objet = auPiedDuMur(l, copie, p.x + p.w + 0.04);
     return objet && { objet, sur: null };
   };
-  return premier(autres.filter(libre)) ?? (sous && sur(sous, p.x + p.w + 0.04, sous)) ?? parTerre() ?? premier(autres);
+  const meubles = autres.map(({ m }) => m);
+  return (
+    premier(quiAttendentSaCopie(o, meubles, l.objets, l.sol)) ??
+    (sous && sur(sous, p.x + p.w + 0.04, sous)) ??
+    parTerre() ??
+    premier([...meubles].sort((a, b) => Number(lAttend(b, o)) - Number(lAttend(a, o))))
+  );
 }

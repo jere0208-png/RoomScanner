@@ -98,7 +98,7 @@ describe('les bandeaux du plan', () => {
   );
   const choisis = (
     <SelectionMeublesBar
-      ids={['a']} styles={styles} palette={light} onAligner={rien} onRepartir={rien} onNudge={rien} onRetirer={rien} onTerminer={rien} onMenu={rien}
+      ids={['a']} styles={styles} palette={light} onAligner={rien} onRepartir={rien} onNudge={rien} onDupliquer={rien} onRetirer={rien} onTerminer={rien} onMenu={rien}
     />
   );
   const spot = (

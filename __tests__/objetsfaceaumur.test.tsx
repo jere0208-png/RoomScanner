@@ -224,8 +224,7 @@ describe.each(SCENES)('%s', (_nom, scene, cles) => {
 });
 
 describe.each(SCENES)('sur le plan, %s', (_nom, scene, cles) => {
-  // Ces trois-là gardent la hauteur qu'on leur a donnée, loin d'un meuble.
-  it.each(cles.filter((k) => !/^(tvPied|barreDeSon|microOndes)$/.test(k)))('%s : glissé, dupliqué, étiré, remplacé, tourné, retiré', (cle) => {
+  it.each(cles)('%s : glissé, dupliqué, étiré, remplacé, tourné, retiré', (cle) => {
     const id = poserLe(scene(), cle);
     sol = solDesMurs(st().walls);
     const gestes: [string, () => void][] = [
@@ -313,6 +312,23 @@ function etagere(y: number, cle = 'etagereFlottante', porte = 'lampeChevet') {
 const portee = () => porteurDe(la('lampe'), st().objects, sol)?.id;
 
 describe('une étagère et la lampe qu’elle porte', () => {
+  // Avant : l'étagère se copiait nue ; au mur plein, sa copie n'avait pas compté la place de la lampe.
+  it.each(['etagereFlottante', 'etagereEquerres'])('dupliquée : la copie de %s porte la sienne, autant de fois qu’il y a la place', (cle) => {
+    etagere(1.2, cle);
+    let copies = 0;
+    for (; copies < 40; copies++) {
+      const avant = photo();
+      const n = st().objects.length;
+      appuyer(/^Dupliquer$/);
+      if (photo() === avant) break;
+      const [e, l] = st().objects.slice(n);
+      expect([e.modele, l?.modele, porteurDe(l, st().objects, sol)?.id === e.id]).toEqual([cle, 'lampeChevet', true]);
+      expect([enLAir(), melees()]).toEqual([[], []]);
+      annulerPuisRefaire(avant);
+    }
+    expect(copies).toBeGreaterThan(1);
+    expect(mots()).toMatch(/Plus de place/);
+  });
   it('ne s’aligne jamais sur sa lampe, et n’est pas arrêtée par elle', () => {
     etagere(1.2);
     for (const [dx, dy] of [[-0.1, 0], [-0.1, 0.01], [0.13, -0.3], [0, 0.35]]) {
