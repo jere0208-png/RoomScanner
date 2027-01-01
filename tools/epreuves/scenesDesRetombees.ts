@@ -205,7 +205,7 @@ export const plierHaut = (ps: { u: number; v: number; w: number; quoi: number; m
 };
 
 export function filmerHaut(s: SceneDeHaut, h: Hasard, reglages: ReglagesDuMur = {}): DessusDeMur {
-  const { images = 28, passages = 2, viseHaut = 2.3, viseBas = 0.6, recul = [1.4, 2.6] } = reglages;
+  const { images = 28, passages = 2, viseHaut = 2.3, viseBas = 0.6, recul = [1.4, 2.6], biais = 0 } = reglages;
   const { L, cadre: { dw, angle, d0, d1 } } = s.mur;
   const rayon = (o: V3, d: V3) => {
     const t = toucher(s.mur, o, d);
@@ -222,7 +222,7 @@ export function filmerHaut(s: SceneDeHaut, h: Hasard, reglages: ReglagesDuMur = 
     const passage = Math.floor(n / parPassage);
     const k = ((n % parPassage) + h.nu()) / parPassage;
     const oeil: V3 = [L / 2 + (passage % 2 ? -sens : sens) * (k - 0.5) * (L - 0.8), h.entre(1.35, 1.55), h.entre(recul[0], recul[1])];
-    prises.push({ oeil, vise: [oeil[0] + h.entre(-0.9, 0.9), viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(n * 1.9 + sens)), 0], passage });
+    prises.push({ oeil, vise: [oeil[0] + h.entre(-0.9, 0.9) + (passage % 2 ? -sens : sens) * biais, viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(n * 1.9 + sens)), 0], passage });
   }
   const long = L + d1 - d0;
   const lus = retenir(filmer(rayon, prises, h, reglages), h).flatMap(({ p, n, sur }) => {

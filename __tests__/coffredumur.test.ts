@@ -338,7 +338,7 @@ describe('les murs qui doivent rester bas', () => {
 describe('ce que la profondeur dit du haut d’un mur', () => {
   const lire = (famille: SceneDeHaut['famille'], graine: number) => {
     const { s, dessus } = filme(graine, famille);
-    return { s, l: lireLeDessus(deplierLeHaut(dessus.points), dessus.longueur) };
+    return { s, l: lireLeDessus(deplierLeHaut(dessus.points), dessus.longueur, dessus.bave) };
   };
   it('une poutre, un caisson qui fait le tour : des volumes', () => {
     for (const f of ['poutre', 'caissonnage'] as const) {
@@ -346,6 +346,13 @@ describe('ce que la profondeur dit du haut d’un mur', () => {
       expect(l.etat).toBe('coffre');
       expect(Math.abs(l.coffre!.avance - s.vrai!.avance)).toBeLessThan(0.03);
     }
+  });
+  it('sans savoir combien l’iPhone bave, même un relevé calme ne pose pas une boîte mince', () => {
+    const { dessus } = filme(17, 'murAMur');
+    const lu = (bave?: number) => lireLeDessus(deplierLeHaut(dessus.points), dessus.longueur, bave);
+    expect(lu(dessus.bave).etat).toBe('coffre');
+    expect(lu(dessus.bave).coffre!.avance).toBeLessThan(0.32);
+    for (const bave of [undefined, 2]) expect(lu(bave)).toMatchObject({ etat: 'plafond', raison: 'flou' });
   });
   it('une cantonnière, un climatiseur, un placard, un meuble haut, un panneau de tissu : non', () => {
     for (const f of ['cantonniere', 'climatiseur', 'placardToit', 'meubleHaut', 'voilageTendu'] as const) expect(lire(f, 12).l.etat).toBe('plafond');

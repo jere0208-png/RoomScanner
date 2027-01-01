@@ -77,10 +77,10 @@ const PENTE = 0.3;
 /** Le plafond de nos scènes calmes s'étale de moins que ça autour de sa hauteur, en moyenne (m) ; au-delà de `ETALE_MAX`, on n'en sait rien. */
 const ETALE_CALME = 0.008;
 const ETALE_MAX = 0.07;
-/** Sur un relevé qui s'étale : ce que l'iPhone devine sous une cantonnière remonte vers le mur (`niveau`), et en rend trois fois moins (`plein`). */
-const BROUILLE = { plein: 2.8, parColonne: 3, niveau: 0.11, milieu: 0.66, plis: 0.045 };
+/** Sur un relevé qui s'étale : ce que l'iPhone devine sous une cantonnière remonte vers le mur (`niveau`), et en rend trois fois moins (`plein`). Au banc, aucun n'a plus de 3,4 points par tranche de dix centimètres ; la moitié des coffres en ont onze. */
+const BROUILLE = { plein: 3.3, parColonne: 4.5, niveau: 0.11, milieu: 0.66, plis: 0.045 };
 /**
- * QUAND LE SUIVI A GLISSÉ ET QUE L'IPHONE BAVE, le bas d'une cantonnière fait un
+ * QUAND L'IPHONE BAVE, et plus encore quand le suivi a glissé, le bas d'une cantonnière fait un
  * dessous de coffre presque parfait. Trois jeux de preuves de plus ont été essayés
  * ici : chaque tirage neuf y a retrouvé des bandeaux. Le coffre ne se pose donc que
  * si la bave est MESURÉE, et faible (`bave`, en pixels), ou plus avancé qu'aucune
@@ -236,7 +236,7 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, b
   const auPlafond = couches.filter((p) => dedans(p) && p.w > avance + 0.08 && Math.abs(p.v - plafond) < 0.07);
   const deTrop = Math.sqrt(Math.max(0, tremble ** 2 - (auPlafond.length < 60 ? 0 : tremblement(auPlafond)) ** 2));
   preuves = {
-    tremble, deTrop, niveau, plis, avance, hauteur: plafond - fond.x, vus: vus / rangs, dessous: plat.length, face: plan.length, plein,
+    etale, tremble, deTrop, niveau, plis, avance, hauteur: plafond - fond.x, vus: vus / rangs, dessous: plat.length, face: plan.length, plein,
     milieu: mediane(plat.map((p) => p.w)) / avance, large: (a - de + 1) * COL,
   };
   const deBout = (de === 0 || vide.slice(0, de).every(Boolean)) && (a === cols - 1 || vide.slice(a + 1).every(Boolean));
@@ -250,13 +250,13 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, b
     */
     const parColonne = plat.length / (a - de + 1);
     if (plein < BROUILLE.plein || parColonne < BROUILLE.parColonne || niveau < -BROUILLE.niveau || niveau > 0.19 || preuves.milieu > BROUILLE.milieu) return rien('creux');
-    if (avance < NET.avance && !(bave !== undefined && bave <= NET.bave)) return rien('flou');
   } else {
     if (plis > 0.014) return rien('plis');
     if (vus < rangs * (deBout ? 0.6 : 0.85) || preuves.milieu > (deBout ? 0.8 : 0.68)) return rien('creux');
     if (plein < (deBout ? PLEIN.deBout : PLEIN.part) || plat.length < PLEIN.points || niveau < -0.06 || niveau > 0.12) return rien('creux');
     if (avance < FLOU.avance && tremble > FLOU.tremble && (deTrop > FLOU.deTrop || avance < FLOU.mince)) return rien('flou');
   }
+  if (avance < NET.avance && !(bave !== undefined && bave <= NET.bave)) return rien('flou');
   const bas = fond.x;
   if ((bas > RETOMBEE.ecartDuBas || bas < -RETOMBEE.dansLaFace) && Math.abs(plafond) > AU_PLAFOND) return rien('decale');
   // Glissée, une corniche de dix centimètres a deux copies, et l'air d'un petit coffre.
