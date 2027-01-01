@@ -26,6 +26,9 @@ ECHECS=0
 for SCENE in "${SCENES[@]}"; do
   NOM="${SCENE%%:*}"; OPTION=""; [[ "$SCENE" == *:* ]] && OPTION="${SCENE#*:}"
   FICHE="$NOM${OPTION:+-$OPTION}"
+  # Le bash des Mac (3.2) refuse un `case` dans `$( )`.
+  SECOURS=""
+  [[ "$OPTION" =~ ^(lent|chaud|panne)$ ]] && SECOURS="-essai-$OPTION YES"
   echo "::group::$FICHE"
   xcrun simctl spawn "$SIM_UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool "$([ "$OPTION" = calme ] && echo YES || echo NO)"
   xcrun simctl spawn "$SIM_UDID" notifyutil -p com.apple.accessibility.reduce.motion.status || true
@@ -34,7 +37,7 @@ for SCENE in "${SCENES[@]}"; do
   xcrun simctl install "$SIM_UDID" "$APP_PATH"
   xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
   xcrun simctl launch "$SIM_UDID" "$APP_ID" -essai-habillage YES -sans-habillage "$([ "$OPTION" = sans ] && echo YES || echo NO)" \
-    $(case "$OPTION" in lent|chaud|panne) echo "-essai-$OPTION YES";; esac)
+    $SECOURS
   FILM="$T/$FICHE.mov"
   xcrun simctl io "$SIM_UDID" recordVideo --codec h264 --force "$FILM" 2> "$T/film.log" &
   PELLICULE=$!
