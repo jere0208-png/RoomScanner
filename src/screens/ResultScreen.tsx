@@ -2487,6 +2487,14 @@ export function ResultScreen() {
     if (fin && moinsBonQuAvant(fin)) reprendreLePlanDAvant();
     else {
       continuerAvecCePlan();
+      // La pièce posée à côté : déjà choisie, il n'y a plus qu'à la glisser.
+      if (fin?.aCote) {
+        if (vue === '3d' || tab === '3d') quitterLaMaquette();
+        seuleSelection('piece');
+        setSelectedRoomId(fin.aCote[0]);
+        setEditMode(true);
+        return;
+      }
     }
     if (vue === '3d') direCommentIncliner();
   };
@@ -2496,6 +2504,15 @@ export function ResultScreen() {
     refaitEnRoute.current = true;
     haptic('leger');
     refaireLeReleve()
+      .catch(refusDuScan)
+      .finally(() => (refaitEnRoute.current = false));
+  };
+  /** Scanner ce que l'iPhone n'a pas su réunir : ce plan reste, la pièce s'y ajoute. */
+  const completer = () => {
+    if (refaitEnRoute.current) return;
+    refaitEnRoute.current = true;
+    haptic('leger');
+    demarrerComplement()
       .catch(refusDuScan)
       .finally(() => (refaitEnRoute.current = false));
   };
@@ -9093,7 +9110,7 @@ export function ResultScreen() {
         )}
 
       </Animated.View>
-      {fin && <FinBoutons fin={fin} onRefaire={refaire} onContinuer={continuer} />}
+      {fin && <FinBoutons fin={fin} onRefaire={refaire} onCompleter={completer} onContinuer={continuer} />}
       {/*
         L'ÉCRAN DIT CE QU'IL FAIT PENDANT LA CAPTURE — revue I5 : les
         boutons disparaissaient d'un coup, sans un mot. Hors du cadre capturé
