@@ -67,16 +67,17 @@ L'inventaire, tel qu'il est APRÈS ce tour (« se croirait-on devant l'objet ven
 
 ## Tour en cours
 
-### Où reprendre (31/12/2026, 19 h 30 UTC)
-- **Dernière version envoyée au patron** : 398a31b, exécution 53018763198 (scan accepté, 35 luminaires, corbeille du mur). `tour8/ensemble` a en plus les idées d'éclairage. Publiée sur main : 6317dcd.
-- **Avant main** : suite verte et les cinq superviseurs d'accord ; aucun ne s'est encore prononcé sur cette réunion.
-- **À finir puis réunir** : `tour8/placement-elec` (interrupteur derrière le lit à corriger), `tour8/eclairage-2` (défauts 1, 2, 4 à 7 et 9 du contre-expert), puis `tour8/lampes-pour-tous`, `tour8/pages-2`, `tour8/eclairage-modeles-2`, `tour8/pret-apres-scan` (d208489 ou après, jamais 9941966 : la préparation ralentissait la 3D).
-- **Accords du patron, 31/12** : « Essayer sans compte » en bouton ; « Passer » retiré du premier lancement ; « Aligner » devient « Murs droits » ; la visite dit « Retour au plan » ; tuile « Lampes » dans « Décorer », lampes visibles hors mode Électricité.
-- **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : même en mode Électricité, un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Elle commence au premier appareil posé ou à « Normes auto ». Ne pas y revenir.
-- **LE SCAN PASSE DEVANT TOUT** (patron, 31/12) : « il doit impressionner l'utilisateur […] il doit tout capter ». Coffre sur tout le mur (`tour8/coffre-du-mur`), inventaire des manques (`tour8/banc-logements`), écran pendant le scan (planches d'abord).
-- **Scan** : `tour/refend-epais` REFUSÉE (pièces inventées). Ensuite : murs de 45 cm et plus, escalier fermé au milieu d'une pièce, cloisons décalées. `RETOURS_LUS` reste éteint.
-- **En attente de relance** : exports (voir « Exports, où reprendre »), accessibilité (`tour8/acces`), réalisme, plan 2D (`essai/plan-net-captures` à lire).
-- Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`.
+### Où reprendre (01/01/2027, 23 h 20 UTC)
+- **Dernière version envoyée au patron** : 2bfab81, exécution 53202440392, artefact 18427394084 (vérification verte, superviseur fonction d'accord). Publiée sur main : 6317dcd.
+- **`tour8/ensemble` a en plus** : la lumière de la visite, les hauts de murs au scan (jugés), l'ouverture sans à-coup, les mots clairs. En construction : 53208051646. À FAIRE ESSAYER aux vrais boutons avant tout lien.
+- **Au travail** : `tour8/viser-juste-2` (appuis du doigt) ; `tour8/design-3d-2` (deuxième lot de modèles) ; `tour8/mur-double` (mur tracé en double) ; `tour8/copier-chercher` (votes 67 à 70) ; `tour8/scan-reconnaitre` (b22ca11, une même origine pour toutes les pièces), devant le juge du scan : ne pas réunir sans son accord.
+- **Avant main** : suite verte et les cinq superviseurs d'accord sur le MÊME état. Aucun tour complet encore sur cet état.
+- **Votes 54 à 71 tranchés.** 58, 65, 66, 71 : l'existant reste (le pointillé s'arrête sous un voile ; cotes alignées dehors ; lumière A). 59 à 64 codés. 67 à 70 en cours.
+- **À voter** : vase sous une lampe dessiné en anneau, ou lampe décalée ; « Repères des portes et fenêtres » sur deux lignes dans « Afficher » ; un mot pendant que l'iPhone se reconnaît (« Visez la pièce d'avant ») ; caméra gardée quelques dizaines de secondes après « Terminer ».
+- **À faire** : « Hauteur » sur un mur plein ; lâcher d'un coin et ouverture du catalogue (vitesse) ; « menuiseries » dans l'aperçu et le PDF ; yeux neufs ; noms des meubles au DXF et au tableur.
+- **Réservé au patron** : joindre le plan d'avant réparation aux diagnostics ? (rien de plus n'est envoyé en attendant) ; compte, prix, essai gratuit, serveur, publication.
+- **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) et `COFFRES_LUS.poser` restent éteints.
+- Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`, `tour/refend-epais`, `tour/doublage`, `tour8/candidate`, `tour8/cuisine-vraie-2`, `tour8/mur-doute`, `tour8/recalage`, `tour8/coffre-du-mur`.
 
 ### Cotes et pièces voisines, où reprendre (`tour8/accroche-juste`, 01/01/2027)
 - **Fait** : une cote tapée est tenue, les pièces voisines gardent les leurs (`src/geometry/retailler.ts`, épreuves `piecealacotevoulue`). Toute règle du magasin se vérifie sur la suite COMPLÈTE : une liste de voisins choisie par nom de fichier a laissé passer `refairelescan`.
