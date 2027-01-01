@@ -40,6 +40,7 @@ import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { grouperTraces } from '../ui/traces';
+import { suivreOuverture, type Suivi3d } from '../ui/ouvertures3d';
 import { facadesACoter } from '../geometry/cotes3d';
 import { facadesEpaisses } from '../geometry/poche';
 import { obstaclesDesCotes, pleinsDeLaMaison, rangerLesCotes } from '../ui/cotesEcran';
@@ -1792,15 +1793,27 @@ export function Iso3DView({
     clair-14 du 30/12). Le plan se relève quand la maquette est là, pas avant.
   */
   const [premiereImage, setPremiereImage] = useState<false | 'secours' | 'dessinee'>(false);
+  const suivi = useRef<Suivi3d | null>(null);
   useEffect(() => {
     if (!vueNativeAffichee) {
       setPremiereImage(false);
       return;
     }
-    const h = setTimeout(() => setPremiereImage((p) => p || 'secours'), 8000);
-    return () => clearTimeout(h);
+    const ouverture = suivreOuverture('maquette');
+    suivi.current = ouverture;
+    const h = setTimeout(() => {
+      ouverture.secours();
+      setPremiereImage((p) => p || 'secours');
+    }, 8000);
+    return () => {
+      clearTimeout(h);
+      ouverture.quitter();
+    };
   }, [vueNativeAffichee]);
-  const surPremiereImage = useCallback(() => setPremiereImage('dessinee'), []);
+  const surPremiereImage = useCallback(() => {
+    suivi.current?.image();
+    setPremiereImage('dessinee');
+  }, []);
   const attenteNative = vueNativeAffichee && !premiereImage;
   const prete = useRef(onPrete);
   prete.current = onPrete;

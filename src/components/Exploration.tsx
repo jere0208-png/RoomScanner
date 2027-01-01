@@ -79,6 +79,7 @@ import { usePriseDeVue } from '../ui/partageRendu';
 import { AlerteHote } from './AlerteHote';
 import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
+import { suivreOuverture, type Suivi3d } from '../ui/ouvertures3d';
 import { DELAI_EN_LISTE, Presse } from './Presse';
 
 /*
@@ -566,6 +567,9 @@ export function Exploration({
     maison, soixante à cent millisecondes que personne ne voyait. Le calcul
     se fait à l'ouverture, derrière le voile d'entrée.
   */
+  /** L'instant où l'on entre : le calcul du logement compte dans l'attente. */
+  const entree = useMemo(() => (visible ? Date.now() : 0), [visible]);
+  const suivi = useRef<Suivi3d | null>(null);
   const maille = useMemo(() => {
     if (!natif || !visible || walls.length === 0) return null;
     const { faces, meubles, appareils, ouvrages } = buildScene(walls, openings, objects, {
@@ -869,9 +873,17 @@ export function Exploration({
       voileEntree.setValue(1);
       return;
     }
-    const h = setTimeout(() => setPremiereImage(true), SECOURS_PREMIERE_IMAGE);
-    return () => clearTimeout(h);
-  }, [vueNativeMontee, voileEntree]);
+    const ouverture = suivreOuverture('visite', entree);
+    suivi.current = ouverture;
+    const h = setTimeout(() => {
+      ouverture.secours();
+      setPremiereImage(true);
+    }, SECOURS_PREMIERE_IMAGE);
+    return () => {
+      clearTimeout(h);
+      ouverture.quitter();
+    };
+  }, [vueNativeMontee, voileEntree, entree]);
   useEffect(() => {
     if (!premiereImage) return;
     if (reduit) {
@@ -888,7 +900,10 @@ export function Exploration({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [premiereImage, voileEntree]);
   // Stable : la vue native ne doit recevoir aucune propriété nouvelle pour rien.
-  const surPremiereImage = useCallback(() => setPremiereImage(true), []);
+  const surPremiereImage = useCallback(() => {
+    suivi.current?.image();
+    setPremiereImage(true);
+  }, []);
 
   /*
     « ALLER DANS » : UN VOILE, LA POSE DESSOUS, LE NOM DE LA PIÈCE — voir
