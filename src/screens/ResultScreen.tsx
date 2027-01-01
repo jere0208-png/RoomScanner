@@ -294,7 +294,7 @@ import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
 import { leveePourLaFiche } from '../ui/leveePourLaFiche';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
-import { direLeRetour } from '../store/libelleDuGeste';
+import { direLeRetour, phraseDuRetrait } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
 type Tab = '2d' | '3d';
@@ -789,14 +789,13 @@ export function ResultScreen() {
     [meublesChoisisBruts, objects],
   );
   /**
-   * RETIRER UN MEUBLE VERROUILLÉ SE DIT, SANS DEMANDER — le verrou garde des
-   * gestes par accident ; toucher la corbeille n'en est pas un, et le message
-   * porte « Annuler », comme pour un mur.
+   * RETIRER UN MEUBLE SE DIT, SANS DEMANDER — verrouillé ou non : le message
+   * le nomme et porte « Annuler », comme pour un mur (voir `phraseDuRetrait`).
    */
-  const retirerLeMeuble = (id: string, retirer: () => void) => {
-    const verrouille = estVerrouille(objects.find((x) => x.id === id));
+  const retirerDesMeubles = (ids: string[], retirer: () => void) => {
+    const texte = phraseDuRetrait(objects.filter((o) => ids.includes(o.id)), { tous: objects, sol: solDesMurs(walls), rooms });
     retirer();
-    if (verrouille) direRetire('Meuble verrouillé retiré.');
+    direRetire(texte);
   };
 
   /**
@@ -7451,7 +7450,7 @@ export function ResultScreen() {
                     geste('Mesures du meuble', 'Mesures', SOLAIRES.ruler, () => setObjDims(true)),
                     {
                       ...geste('Retirer le meuble', 'Retirer', SOLAIRES.supprimer, () =>
-                        retirerLeMeuble(selectedObject.id, () => {
+                        retirerDesMeubles([selectedObject.id], () => {
                           removeObject(selectedObject.id);
                           setSelectedObjectId(null);
                         }),
@@ -7710,13 +7709,9 @@ export function ResultScreen() {
                 .deplacerMeubles(meublesChoisis, (dx * c - dy * s) * PAS, (dx * s + dy * c) * PAS, { ranger: true });
             }}
             onRetirer={() => {
-              const n = meublesChoisis.length;
-              // Un meuble verrouillé ne part pas sans qu'on le dise : le message porte « Annuler ».
-              const v = objects.filter((o) => meublesChoisis.includes(o.id) && estVerrouille(o)).length;
-              useScanStore.getState().retirerLesMeubles(meublesChoisis);
+              retirerDesMeubles(meublesChoisis, () => useScanStore.getState().retirerLesMeubles(meublesChoisis));
               setMeublesChoisis(null);
               haptic('succes');
-              direRetire(`${pluriel(n, 'meuble retiré', 'meubles retirés')}${v > 0 ? `, dont ${pluriel(v, 'verrouillé')}` : ''}.`);
             }}
             onTerminer={() => setMeublesChoisis(null)}
           />

@@ -14,7 +14,8 @@
  * clé inconnue ne dit pas de bêtise : « dernière retouche ».
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { avecArticle } from '../geometry/catalogue';
+import { estVerrouille } from '../geometry/alignement';
+import { accorder, avecArticle } from '../geometry/catalogue';
 import { nomDansLaPile, type PiecesNommees } from '../geometry/empiles';
 import { siegesDeLaTable } from '../geometry/tablee';
 import { astuce } from '../ui/astuce';
@@ -189,6 +190,25 @@ function duMeuble(o: ObjectData, tous: readonly ObjectData[], { sol, rooms }: Me
   if (o.nom) return `de « ${o.nom} »`;
   const le = avecArticle(nomDansLaPile(o, tous, sol, rooms), 'le');
   return le.startsWith('le ') ? `du ${le.slice(3)}` : le.startsWith('les ') ? `des ${le.slice(4)}` : `de ${le}`;
+}
+
+/**
+ * CE QUI VIENT DE PARTIR, par son nom : la corbeille fait hésiter (trois
+ * lecteurs neufs), et « Annuler » ne rassure que si l'on voit ce qu'il rend.
+ */
+export function phraseDuRetrait(partis: readonly ObjectData[], { tous, sol, rooms }: { tous: readonly ObjectData[]; sol: number; rooms: PiecesNommees }): string {
+  const table = partis.find((o) => partis.length > 1 && siegesDeLaTable(o, tous).length > 0);
+  const chaises = table ? siegesDeLaTable(table, tous).filter((o) => partis.includes(o)).length : 0;
+  const verrous = partis.filter(estVerrouille).length;
+  const seul = partis.length === chaises + 1 ? table ?? partis[0] : null;
+  if (!seul) {
+    return `${pluriel(partis.length, 'meuble retiré', 'meubles retirés')}${verrous > 0 ? `, dont ${pluriel(verrous, 'verrouillé')}` : ''}.`;
+  }
+  const nom = nomDansLaPile(seul, tous, sol, rooms);
+  // Un nom tapé à la main : son genre ne se sait pas.
+  const mot = (m: string) => `${seul.nom ? m : accorder(m, nom)}${chaises > 0 ? 's' : ''}`;
+  const avec = chaises > 1 ? ` et ses ${pluriel(chaises, 'chaise')}` : chaises === 1 ? ' et sa chaise' : '';
+  return `${seul.nom ? `« ${seul.nom} »` : nom}${avec}${verrous > 0 ? ` ${mot('verrouillé')}` : ''} ${mot('retiré')}.`;
 }
 
 /**
