@@ -552,15 +552,79 @@ enum Reperes {
     let sols: [[SIMD2<Float>]]
   }
 
-  /// Un mur est dans le sol de l'autre passé trente-cinq centimètres de son bord.
+  /// Un mur est dans le sol de l'autre passé trente-cinq centimètres de son bord : plus près, c'est une pause qui a glissé.
   private static let BORD: Float = 0.35
   private static let DEDANS: Float = 0.15
+  /// Un mur et demi : assez pour dire qu'on se tient au même endroit.
   private static let COMMUN: Float = 1.5
 
+  /**
+   LES PASSAGES QUI SE SUPERPOSENT VRAIMENT, par leur rang. Un seul repère,
+   jamais deux bout à bout : celui où l'on a vu le plus de murs, le même mur vu
+   deux fois ne comptant qu'une.
+
+   Le même repère ne suffit pas. ARKit interrompu (un appel, l'app mise de
+   côté) repart d'où il croit être : la pièce se reposait en travers d'elle-même,
+   murs en double. Deux passages qui se croisent ne se gardent donc pas ensemble
+   et, d'un trait à l'autre, il faut des murs communs. Le plus complet d'abord.
+   */
   static func ensemble(_ r: [Releve]) -> [Int] {
-    // ROUGE : le plus complet, seul.
-    r.indices.max { a, b in
-      r[a].murs.reduce(0) { $0 + $1.largeur } < r[b].murs.reduce(0) { $0 + $1.largeur }
-    }.map { [$0] } ?? []
+    func metres(_ m: [Surface]) -> Float { sansDoublons(m).reduce(0) { $0 + $1.dimensions.x } }
+    let complets = r.map { metres($0.murs) }
+    var choisis: (rangs: [Int], metres: Float) = ([], -1)
+    for repere in Set(r.map { $0.repere }).sorted() {
+      var gardes: [Int] = []
+      for i in r.indices.filter({ r[$0].repere == repere }).sorted(by: { (complets[$0], $1) > (complets[$1], $0) }) {
+        let accord = gardes.allSatisfy { traverse(r[i], r[$0]) <= DEDANS && traverse(r[$0], r[i]) <= DEDANS }
+        let prouve = gardes.isEmpty || gardes.contains { r[$0].trait == r[i].trait || commun(r[i].murs, r[$0].murs) >= COMMUN }
+        if accord, prouve { gardes.append(i) }
+      }
+      let total = metres(gardes.flatMap { r[$0].murs })
+      if total > choisis.metres { choisis = (gardes.sorted(), total) }
+    }
+    return choisis.rangs
+  }
+
+  /// La part des murs de `a` qui passent au milieu du sol de `b`.
+  private static func traverse(_ a: Releve, _ b: Releve) -> Float {
+    var (tout, dedans) = (0, 0)
+    for m in a.murs {
+      guard let axe = m.axe else { continue }
+      let n = max(1, Int((m.largeur / 0.1).rounded()))
+      for i in 0..<n {
+        let p = SIMD2<Float>(m.centre.x, m.centre.z) + axe * (((Float(i) + 0.5) / Float(n) - 0.5) * m.largeur)
+        tout += 1
+        if b.sols.contains(where: { auMilieu(p, $0) }) { dedans += 1 }
+      }
+    }
+    return tout > 0 ? Float(dedans) / Float(tout) : 0
+  }
+
+  private static func auMilieu(_ p: SIMD2<Float>, _ sol: [SIMD2<Float>]) -> Bool {
+    guard sol.count >= 3 else { return false }
+    var dedans = false
+    for i in sol.indices {
+      let (a, b) = (sol[i], sol[(i + 1) % sol.count])
+      if (a.y > p.y) != (b.y > p.y), p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x { dedans.toggle() }
+      let v = b - a
+      let k = max(0, min(1, ((p - a) * v).sum() / max(1e-6, (v * v).sum())))
+      let d = p - a - v * k
+      if (d * d).sum() < BORD * BORD { return false }
+    }
+    return dedans
+  }
+
+  /// Combien de mètres des murs de `a` longent un mur de `b`, à trente centimètres.
+  private static func commun(_ a: [Surface], _ b: [Surface]) -> Float {
+    a.reduce(0) { total, m in
+      guard let u = m.axe else { return total }
+      return total + (b.compactMap { n -> Float? in
+        guard let v = n.axe, abs(u.x * v.x + u.y * v.y) > 0.99 else { return nil }
+        let d = SIMD2<Float>(m.centre.x - n.centre.x, m.centre.z - n.centre.z)
+        guard abs(d.y * v.x - d.x * v.y) <= 0.3 else { return nil }
+        let k = d.x * v.x + d.y * v.y
+        return max(0, min(k + m.largeur / 2, n.largeur / 2) - max(k - m.largeur / 2, -n.largeur / 2))
+      }.max() ?? 0)
+    }
   }
 }
