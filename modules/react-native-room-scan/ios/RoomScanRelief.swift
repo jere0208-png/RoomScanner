@@ -479,6 +479,9 @@ final class CompteurDImages: NSObject {
   private var perdues1 = 0
   private var pireArret1: Double = 0
 
+  /// Chaque seconde entière, et ses images : l'habillage du scan s'y juge (voir `RetraitDeLHabillage`).
+  var aChaqueSeconde: ((Int) -> Void)?
+
   private var nous: Double = 0
   private var pireNous: Double = 0
 
@@ -569,6 +572,7 @@ final class CompteurDImages: NSObject {
     if seconde != secondeEnCours {
       if secondeEnCours > 0, seconde == secondeEnCours + 1 {
         parSeconde[min(120, dansLaSeconde)] += 1
+        aChaqueSeconde?(dansLaSeconde)
       }
       secondeEnCours = seconde
       dansLaSeconde = 0

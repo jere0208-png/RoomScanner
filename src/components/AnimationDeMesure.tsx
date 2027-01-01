@@ -66,7 +66,7 @@ export function AnimationDeMesure({ cote = '3,20 m' }: { cote?: string }) {
       style={[s.cadre, { opacity: tout }]}
       accessible
       accessibilityLabel={`Exemple : touchez un premier point, puis un second ; la règle affiche la distance, ici ${cote}.`}>
-      <Animated.Text style={[s.cote, { color: c.blue, opacity: texte }]} maxFontSizeMultiplier={1.3}>
+      <Animated.Text style={[s.cote, { color: c.bleuTexte, opacity: texte }]} maxFontSizeMultiplier={1.3}>
         {cote}
       </Animated.Text>
       <View style={s.piste}>

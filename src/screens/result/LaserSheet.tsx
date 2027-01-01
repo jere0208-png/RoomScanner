@@ -22,9 +22,9 @@ import React, { useEffect, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '../../components/Texte';
 import { RoomScan, laserEvents } from 'react-native-room-scan';
 import { radius, useTheme, type Palette } from '../../theme';
 import { auCentimetre, ecartAuScan, mesurePlausible } from '../../geometry/telemetre';
@@ -283,7 +283,7 @@ const getStyles = (c: Palette) =>
       marginBottom: 8,
     },
     appareilNom: { flex: 1, color: c.ink, fontSize: 15, fontWeight: '700' },
-    appareilAction: { color: c.blue, fontSize: 13.5, fontWeight: '700' },
+    appareilAction: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '700' },
     vide: {
       color: c.inkFaint,
       fontSize: 12.5,

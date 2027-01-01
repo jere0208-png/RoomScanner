@@ -17,7 +17,8 @@
  * photos, pas les coordonnées de son client (`dossierDuDiagnostic`).
  */
 import React, { useMemo, useRef, useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { RetourGlisse } from '../components/RetourGlisse';

@@ -10,7 +10,8 @@
  * liste défile, au lieu de glisser sous la croix.
  */
 import React from 'react';
-import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Text } from './Texte';
 import { themedStyles, useTheme, type Palette } from '../theme';
 
 /** Le rond de la croix (36 points), et douze d'air. */
@@ -44,7 +45,7 @@ export function EnTeteFenetre({
   const s = getStyles(useTheme());
   return (
     <View style={style}>
-      <Text style={s.titre}>{titre}</Text>
+      <Text style={s.titre} accessibilityRole="header">{titre}</Text>
       {sousTitre ? <Text style={s.sousTitre}>{sousTitre}</Text> : null}
     </View>
   );

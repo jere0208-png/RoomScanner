@@ -302,6 +302,29 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
         ...(m.ecranFilme ? ['écran filmé'] : []),
       ].join(' · '),
     );
+    const a = m.habillage;
+    if (a) {
+      const cadence = [
+        ...(a.imagesAvec !== undefined ? [`${a.imagesAvec} images/s allumée`] : []),
+        ...(a.imagesSans !== undefined ? [`${a.imagesSans} éteinte`] : []),
+      ];
+      const ms = (n: number) => String(n).replace('.', ',');
+      out.push(
+        [
+          a.retire === 'panne'
+            ? 'Pièce qui s’allume : éteinte, le scan d’avant s’est arrêté net'
+            : a.retire
+            ? `Pièce qui s’allume : retirée à ${a.retireA ?? 0} s, ${{ ecran: 'écran lent', couche: 'elle ralentissait l’écran', camera: 'caméra lente', chaleur: 'iPhone chaud' }[a.retire]}`
+            : a.allume
+              ? 'Pièce qui s’allume : gardée jusqu’au bout'
+              : 'Pièce qui s’allume : coupée',
+          `${pluriel(a.elements, 'élément')} en ${a.vagues} fois`,
+          ...(a.endroits ? [`${a.endroitsLus ?? 0} endroit${(a.endroitsLus ?? 0) > 1 ? 's' : ''} lu${(a.endroitsLus ?? 0) > 1 ? 's' : ''} sur ${a.endroits} montré${a.endroits > 1 ? 's' : ''}`] : []),
+          ...cadence,
+          ...(a.temps !== undefined ? [`${ms(a.temps)} ms par image, pire ${ms(a.pireTemps ?? a.temps)}`] : []),
+        ].join(' · '),
+      );
+    }
     const secondes = (ms: number) => (ms / 1000).toFixed(1).replace('.', ',');
     const temps = [
       ...(i.relance?.affichees ? [`Départ du relief : pire arrêt ${i.relance.pireArret} ms`] : []),

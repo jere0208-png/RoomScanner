@@ -17,7 +17,8 @@
  * quand il s'agit d'en parler à quelqu'un au téléphone.
  */
 import React, { useRef } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
+import { Text } from '../../components/Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from '../../components/Sheet';
 import { PLAFOND_BARRE, useTheme } from '../../theme';
@@ -104,11 +105,11 @@ export function PeintureSheet({
       onClose={onClose}
       entete={
         <>
-          <Text style={[styles.modalTitle, styles.titreSousCroix]}>{titreVu}</Text>
+          <Text accessibilityRole="header" style={[styles.modalTitle, styles.titreSousCroix]}>{titreVu}</Text>
           <Text style={styles.catAide}>{aideVue}</Text>
         </>
       }>
-      {sol ? <Text style={styles.peintureTitre}>Les murs</Text> : null}
+      {sol ? <Text accessibilityRole="header" style={styles.peintureTitre}>Les murs</Text> : null}
       <View style={styles.peintureGrille}>
         {nuancier.map((p) => {
           const prise = p.cle === active;
@@ -154,7 +155,7 @@ export function PeintureSheet({
       </View>
       {sol ? (
         <>
-          <Text style={styles.peintureTitre}>Le sol</Text>
+          <Text accessibilityRole="header" style={styles.peintureTitre}>Le sol</Text>
           <View style={styles.peintureGrille}>
             {SOLS.map((s) => {
               const prise = s.cle === solActif;

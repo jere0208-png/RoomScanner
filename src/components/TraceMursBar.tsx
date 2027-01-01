@@ -18,7 +18,8 @@
  * flèche restait éteinte quand « Annuler » marchait, et l'inverse.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu } from './StripBar';
@@ -82,7 +83,7 @@ export function TraceMursBar({
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
       </Presse>
-      <Text style={[styles.bandeauMot, local.mot]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+      <Text accessible={false} style={[styles.bandeauMot, local.mot]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
         {mot}
       </Text>
     </View>

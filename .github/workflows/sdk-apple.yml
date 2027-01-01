@@ -10,7 +10,7 @@ name: SDK Apple (scan)
 on:
   workflow_dispatch:
   push:
-    branches: [tour/lidar, tour/lidar-2, tour/scan-secours, tour/image-nette, tour/coffre-du-mur, tour/carte-plafond, tour8/couleur-au-scan]
+    branches: [tour/lidar, tour/lidar-2, tour/scan-secours, tour/image-nette, tour/coffre-du-mur, tour/carte-plafond, tour8/scan-b, tour8/couleur-au-scan]
     paths:
       - '.github/workflows/sdk-apple.yml'
       - 'tools/essais-swift/**'
@@ -23,6 +23,12 @@ on:
       - 'modules/react-native-room-scan/ios/RoomScanCopie.swift'
       - 'modules/react-native-room-scan/ios/RoomScanVue.swift'
       - 'modules/react-native-room-scan/ios/RoomScanSecours.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanHabillageRegle.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanHabillage.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanEndroits.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanLectureEnDirect.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanTraversee.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanManager.swift'
       - 'modules/react-native-room-scan/ios/RoomScanPeinture.swift'
 
 permissions:
@@ -43,10 +49,27 @@ jobs:
           swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
           swiftc -O -emit-module -emit-library -static -module-name ARKit -I . $S/ARKit/ARKit.swift
           IOS=../modules/react-native-room-scan/ios
-          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift $S/secours.swift $S/peinture.swift $IOS/RoomScanSecours.swift \
+          swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift $S/secours.swift $S/habillage.swift $S/peinture.swift $IOS/RoomScanSecours.swift $IOS/RoomScanHabillageRegle.swift $IOS/RoomScanEndroits.swift $IOS/RoomScanLectureEnDirect.swift \
             $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanAbords.swift $IOS/RoomScanMemoire.swift $IOS/RoomScanVue.swift \
-            $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift $IOS/RoomScanPeinture.swift -o essais
-          ./essais
+            $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift $IOS/RoomScanPeinture.swift -o essais 2> compile.txt || { cat compile.txt; grep -m5 'error:' compile.txt | sed 's/^/::error::/'; exit 1; }
+          # Les échecs ressortent aussi en annotations : elles se lisent sans le journal.
+          set -o pipefail
+          ./essais | tee sortie.txt || { grep 'RATÉ ' sortie.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+
+      - name: Ce que le direct envoie n'a pas changé, à l'octet près
+        if: always()
+        run: |
+          mkdir -p direct && cd direct
+          S=../tools/essais-swift
+          IOS=../modules/react-native-room-scan/ios
+          swiftc -O -emit-module -emit-library -static -module-name simd $S/simd/simd.swift
+          swiftc -O -emit-module -emit-library -static -module-name RoomPlan -I . $S/RoomPlan/RoomPlan.swift
+          python3 $S/direct/extraire.py $IOS/RoomScanManager.swift > Direct.swift
+          swiftc -O -swift-version 5 -I . -L . -lRoomPlan -lsimd $S/direct/main.swift Direct.swift \
+            $IOS/RoomScanTraversee.swift $IOS/RoomScanHabillageRegle.swift -o direct
+          ./direct > sortie.txt
+          wc -l sortie.txt
+          cmp sortie.txt $S/direct/temoin.txt && echo "IDENTIQUE À L'OCTET PRÈS"
 
   # Les Mac manquent : celui-ci ne part que si le message de commit dit [sdk].
   declarations:

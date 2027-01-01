@@ -115,7 +115,7 @@ describe('le menu du plan', () => {
       .findAllByType(Text)
       .filter((n) => n.props.accessibilityRole === 'header')
       .map((n) => n.props.children);
-    expect(titres).toEqual(['Ajouter', 'Version']);
+    expect(titres).toEqual(['Plan', 'Ajouter', 'Version']);
     act(() => t.unmount());
   });
 });

@@ -190,10 +190,11 @@ Fait, 31/12 (`tour8/pages-3`, épreuve `faitpuisannule`) : trois fenêtres de pl
 - **Où la norme parle encore sans qu'on l'appelle** (mode Électricité, relevé du 31/12). Proposition, planche faite, rien de livré : ce qui est FAUX s'affiche toujours (prise au ras du sol, appareil dans une baie, volume d'une douche) ; ce qui MANQUE se lit seulement en ouvrant le contrôle.
   - Le bouclier passe au rouge et compte tout le logement dès le premier appareil. Proposé : gris et sans compte s'il ne fait que manquer.
   - « Mes plans » peint en rouge les murs des pièces à qui il manque des prises.
-  - Le mur de face écrit « 0/5 socles » avant la première prise.
+  - Le mur de face : muet tant que rien n'est posé (corrigé, `tour8/pages-4`) ; dès le premier appareil, il compte la pièce.
   - Liste du matériel et tableur : muets sans appareil (corrigé) ; dès le premier, ils listent ensemble le faux et le manque.
   - La fête « Plan aux normes » dépend du même compte : à revoir avec le bouclier.
-- **Planches à montrer (31/12)** : dessins de « Dupliquer » et de la sélection multiple ; date en clair dans le nom (« T3 du 31 déc. ») avec « Donner un nom » sur place ; icône de « Scanner » ; « Style » et « Cette pièce / Toutes » dans « Décorer » ; familles de meubles, Séjour en premier.
+- **Planches à montrer (31/12)** : dessins de « Dupliquer » et de la sélection multiple ; date en clair dans le nom (« T3 du 31 déc. ») avec « Donner un nom » sur place ; icône de « Scanner » ; « Style » et « Cette pièce / Toutes » dans « Décorer » ; familles de meubles, Séjour en premier ; la fiche du meuble comme celle de la porte, et la table qui emmène ses chaises.
+- **Un ensemble de meubles se disperse près d'un mur** (31/12) : `deplacerMeubles` range chaque meuble seul au lâcher. Table et quatre chaises poussées de 80 cm vers le mur : la table avance de 50 cm, deux chaises de 63, deux de 80. À corriger avec la table et ses chaises, si le patron dit oui.
 
 ## À nettoyer un jour
 
@@ -509,6 +510,9 @@ Compte : armoire 1,50 m 222 → 210 triangles, réfrigérateur 154 → 180, lave
 
 Bibliothèque, 31/12 (`tour8/bibliotheque`). Relevé du patron : « les livres sont beaucoup trop enfoncés à l'intérieur des étagères ». Ils partaient du FOND du meuble ; ils s'alignent à 2 ou 3 cm du bord, quelle que soit la profondeur relevée. Six compositions tournent d'une tablette à l'autre (pile, boîte, cadre et plante, serre-livres, rangée pleine) ; un montant au plus tous les mètres ; le fond passe devant la plinthe du mur, qui le traversait d'un trait blanc.
 Moyenne de vingt tirages : bibliothèque 1 099 → 1 085 triangles, étagère murale 338 → 204, flottante 405 → 239, casiers 4×4 699 → 903 (une case vide sur cinq au lieu d'une sur trois) ; catalogue plus léger. Entre deux livres d'une série, les côtés ne se fabriquent pas : c'est ce qui paie le reste.
+
+Cuisine, table, chaise, 31/12 (`tour8/trois-meubles`). Les vingt-quatre meubles les plus posés rendus un à un, à 1,60 m d'œil ; les trois pires refaits. Cuisine : chaque façade se veinait dans sa longueur, une porte en travers à côté d'une porte debout ; tout monte (`debout`), la colonne four prend les façades de la ligne et une plinthe en retrait, la cuve passe sous le plan. Table : `bloc` gardait le fil de la pièce d'avant, les pieds étaient veinés en travers ; pieds carrés aux arêtes abattues (`poteau`), qui s'affinent. Chaise : montants coudés, galette bombée, dossier incliné aux angles ronds. Lit : le plaid et la couette étaient au même nu et se perçaient. Table ronde : `tour` gardait lui aussi le fil du pied, le socle montrait un disque veiné au milieu.
+Compte : colonne four 246 → 206 triangles, table 140 → 180, chaise 294 → 292, lit et meubles bas inchangés ; catalogue +0,1 %. Gardés après examen : canapés, fauteuils, méridienne, table ronde, tabouret.
 
 Couleur des murs, 31/12 (`tour8/couleur-des-murs`). Un soir de scan, le mur de la fenêtre sort brun presque noir : c'était le rideau. La baie votait, son rideau aussi, et une case jamais vue reprend la médiane du mur : le rideau votait encore. `couleursMurs.ts` écarte la baie, 45 cm de chaque côté d'une fenêtre, et les cases jamais vues ; un mur qui n'est pas sûr prend la teinte de ses voisins de pièce, sinon celle du bâti.
 La pénombre se compense d'un seul gain, si la surface la plus claire du logement est entre 35 et 62 de clarté et sans couleur franche. Un mur foncé vu de bout en bout reste foncé. Vaut pour les plans déjà enregistrés. Reste : un rideau de mur à mur, vu en entier, ressemble à une peinture foncée ; seule la profondeur le dirait, donc le natif.

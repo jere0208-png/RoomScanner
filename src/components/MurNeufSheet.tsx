@@ -16,7 +16,8 @@
  * la cote : une valeur juste mesurée du mauvais côté est une valeur fausse.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { SheetShell, useKeyboardInset } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
@@ -373,7 +374,7 @@ const getStyles = themedStyles((c: Palette) =>
       borderRadius: radius.pill,
       backgroundColor: c.blueSoft,
     },
-    autreCoinTexte: { color: c.blue, fontSize: 13.5, fontWeight: '600' },
+    autreCoinTexte: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '600' },
     pastilles: { flexDirection: 'row', gap: 8, marginTop: 8 },
     pastille: {
       flex: 1,
@@ -394,7 +395,7 @@ const getStyles = themedStyles((c: Palette) =>
     epaisseurCase: { flexGrow: 1, flexShrink: 1, flexBasis: '30%' },
     epaisseurMot: { fontSize: 13, textAlign: 'center' },
     pastilleCote: { color: c.inkFaint, fontSize: 12, marginTop: 1 },
-    pastilleMotChoisi: { color: c.blue },
+    pastilleMotChoisi: { color: c.bleuTexte },
     note: { color: c.inkFaint, fontSize: 12.5, lineHeight: 17, marginTop: 12 },
     actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
     // Texte grossi : un bouton par ligne, sinon « Garder ainsi » se casse en deux.
@@ -408,7 +409,7 @@ const getStyles = themedStyles((c: Palette) =>
       alignItems: 'center',
       backgroundColor: c.blueSoft,
     },
-    secondaireTexte: { color: c.blue, fontWeight: '600', fontSize: 15 },
+    secondaireTexte: { color: c.bleuTexte, fontWeight: '600', fontSize: 15 },
     principal: {
       borderRadius: radius.pill,
       paddingVertical: 13,
@@ -712,6 +713,7 @@ export function OuvertureSheet({
                 key={t}
                 accessibilityRole="button"
                 accessibilityLabel={mot + ' ' + t}
+                accessibilityState={{ selected: choisie }}
                 style={[s.courante, choisie && s.pastilleChoisie]}
                 onPress={() => poser(t)}>
                 <Text style={[s.couranteTexte, choisie && s.pastilleMotChoisi]}>{t}</Text>

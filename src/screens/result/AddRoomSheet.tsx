@@ -16,7 +16,8 @@
  * sous le champ — la feuille reste ouverte.
  */
 import React, { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
+import { Text } from '../../components/Texte';
 import { useTheme } from '../../theme';
 import { RoomChoice } from '../../components/RoomChoice';
 import { getStyles } from './styles';
@@ -132,11 +133,12 @@ export function AddRoomSheet({
     suivant?: () => void,
   ) => (
     <View style={{ marginTop: 10 }}>
-      <Text style={styles.modalSubtitle}>{label}</Text>
+      {/* Le champ dit déjà son nom et son unité. */}
+      <Text accessible={false} style={styles.modalSubtitle}>{label}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <TextInput
           style={[styles.modalInput, { flex: 1 }]}
-          accessibilityLabel={label}
+          accessibilityLabel={`${label}, en mètres`}
           value={valeur}
           onChangeText={(t) => {
             changer(t);
@@ -148,7 +150,7 @@ export function AddRoomSheet({
           returnKeyType={suivant ? 'next' : 'done'}
           onSubmitEditing={suivant}
         />
-        <Text style={[styles.modalSubtitle, styles.uniteDeChamp]}>m</Text>
+        <Text accessible={false} style={[styles.modalSubtitle, styles.uniteDeChamp]}>m</Text>
       </View>
     </View>
   );

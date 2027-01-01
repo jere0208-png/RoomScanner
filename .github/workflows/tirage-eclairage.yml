@@ -3,7 +3,8 @@ name: Tirage éclairage
 on:
   workflow_dispatch:
   push:
-    branches-ignore: ['essai/**']
+    # Seulement là où l'on travaille la lumière : réunir l'ensemble ailleurs ne doit pas occuper la file du scan.
+    branches: [main, 'tour8/ensemble', '**eclairage**', '**lampes**', '**placement-elec**', '!essai/**']
     paths:
       - 'src/geometry/pieceAEclairer.ts'
       - 'src/geometry/eclairage*.ts'

@@ -10,7 +10,8 @@
  * qu'on a déjà vue se faire.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { estSombre, themedStyles, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
 import { annoncer, useLecteurDEcran } from '../ui/annoncer';
