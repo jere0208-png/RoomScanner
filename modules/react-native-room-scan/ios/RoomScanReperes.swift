@@ -622,12 +622,12 @@ enum Reperes {
     return dedans
   }
 
-  /// Combien de mètres des murs de `a` longent un mur de `b`, à trente centimètres.
+  /// Combien de mètres des murs de `a` longent un mur de `b`, à trente centimètres et trois degrés : de biais, c'est ARKit qui a tourné, et la cloison se verrait deux fois.
   private static func commun(_ a: [Surface], _ b: [Surface]) -> Float {
     a.reduce(0) { total, m in
       guard let u = m.axe else { return total }
       return total + (b.compactMap { n -> Float? in
-        guard let v = n.axe, abs(u.x * v.x + u.y * v.y) > 0.99 else { return nil }
+        guard let v = n.axe, abs(u.x * v.x + u.y * v.y) > 0.998 else { return nil }
         let d = SIMD2<Float>(m.centre.x - n.centre.x, m.centre.z - n.centre.z)
         guard abs(d.y * v.x - d.x * v.y) <= 0.3 else { return nil }
         let k = d.x * v.x + d.y * v.y
