@@ -584,8 +584,8 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
 
   it('la première image se prépare à l’abri, et rien n’écrit dans la scène d’ici là', () => {
     const a = corps('private func accrocherIci(');
-    // À l'abri avant de dessiner : la déplacer ensuite figerait l'écran.
-    const ordre = ['mettreALAbri()', 'vue.scene = scene', '.prepare'].map((m) => a.indexOf(m));
+    // Hors de l'écran, la scène se pose sans qu'un dessin parte ; puis l'abri, d'où elle ne bouge plus.
+    const ordre = ['vue.removeFromSuperview()', 'vue.scene = scene', 'mettreALAbri(ici)', '.prepare'].map((m) => a.indexOf(m));
     expect(Math.min(...ordre)).toBeGreaterThan(0);
     expect(ordre).toEqual([...ordre].sort((x, y) => x - y));
     // Ce qui a attendu passe avant que la vue ne prenne sa place.

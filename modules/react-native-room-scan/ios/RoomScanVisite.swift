@@ -802,9 +802,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   /// Celles qui se préparent : l'écran parti, plus personne d'autre ne les tient.
   private static var alAbri: [RoomScanVisite] = []
 
-  private func mettreALAbri() {
-    // Sans taille, elle ne dessinerait jamais.
-    guard abri == nil, vue.bounds.width > 0, vue.bounds.height > 0, let ici = vue.window else { return }
+  private func mettreALAbri(_ ici: UIWindow) {
     let a = UIView(frame: vue.bounds)
     a.alpha = 0.01
     a.clipsToBounds = true
@@ -1590,16 +1588,20 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     placerLesJours()
     if phase == .vide {
       let vide = gBati.childNodes.isEmpty
-      if !vide { mettreALAbri() }
+      // Sans taille, elle ne dessinerait jamais.
+      let ici = vide || vue.bounds.isEmpty ? nil : vue.window
       /*
         TOUT EST ÉCRIT AVANT QUE LE DESSIN NE COMMENCE. SceneKit garde pour la fin
-        du tour ce que le fil de l'interface change ; la première image était déjà
-        partie, et l'écran l'attendait (2,4 s sur l'iPhone simulé).
+        du tour ce que le fil de l'interface change ; la première image partie entre
+        deux, l'écran l'attendait (jusqu'à 5,6 s sur l'iPhone simulé). Hors de
+        l'écran, rien ne se dessine : la scène s'y pose, puis la vue va à l'abri.
       */
+      if ici != nil { vue.removeFromSuperview() }
       SCNTransaction.flush()
       vue.scene = scene
       vue.pointOfView = oeil
       SCNTransaction.flush()
+      if let ici = ici { mettreALAbri(ici) }
       phase = vide ? .libre : .prepare
     }
     if !premiereAnnoncee && !gBati.childNodes.isEmpty {
