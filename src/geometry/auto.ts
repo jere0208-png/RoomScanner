@@ -632,6 +632,8 @@ const EN_CLAIR: Record<string, string> = {
   MI: 'la prise du micro-ondes derrière lui',
   CU: 'l’alimentation du chauffe-eau',
   SS: 'l’alimentation du sèche-serviettes',
+  CH: 'l’alimentation du radiateur',
+  CL: 'l’alimentation du climatiseur',
 };
 
 /**
@@ -831,6 +833,8 @@ export function poserAuxNormes(input: {
   const rapport: string[] = [];
   const pour = new Map<string, string>();
   const sol = solDesMurs(input.walls);
+  // Une chaudière ou une pompe à chaleur : les radiateurs sont à eau, rien à leur tirer.
+  const aEau = input.objects.some((o) => /^(chaudiere|pompeachaleur)$/i.test((o as Appareil).category ?? ''));
 
   // Un étage à une chambre n'est pas un studio : il faut aussi la cuisine.
   const studio = nombreDePrincipales(input.rooms) === 1 && input.rooms.some((r) => roomUse(r.name, r.kind) === 'cuisine');
@@ -1020,8 +1024,9 @@ export function poserAuxNormes(input: {
     */
     for (const o of objets) {
       const b = brancher(o, murs, objets, sol);
-      if (!b || !EN_CLAIR[b.usage]) continue;
-      if ([...input.fixtures, ...fixtures].some((f) => dessert(f, o, murs, sol))) continue;
+      if (!b || !EN_CLAIR[b.usage] || (b.usage === 'CH' && aEau)) continue;
+      // Une sortie de câble sans nom, posée là par l'électricien, est la sienne.
+      if ([...input.fixtures, ...fixtures].some((f) => dessert(f.kind === 'sortieCable' && !f.usage ? { ...f, usage: b.usage } : f, o, murs, sol))) continue;
       const { pose: sienne, ou } = placeLibre(b, { openings: input.openings, fixtures: [...input.fixtures, ...fixtures, ...entrees], zones });
       if (!sienne) {
         pose.push(`${motDeLUsage(b)!.toLowerCase()} : prise à placer sur place`);

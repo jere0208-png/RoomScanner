@@ -13,7 +13,8 @@
  *   machine posée au sol : AU-DESSUS d'elle, dans sa largeur ;
  *   hotte : dans sa cheminée, à 1,80 m au moins (NF C 15-100, relu chez deux
  *     vendeurs : Legrand et Castorama) ;
- *   chauffe-eau, sèche-serviettes : sortie de câble sous l'appareil ou en bas de lui.
+ *   chauffe-eau, sèche-serviettes, radiateur, climatiseur : sortie de câble sous
+ *     l'appareil ou en bas de lui.
  *
  * Ce qui est USAGE et non norme : tout sauf la hotte. Deux sources concordent pour
  * l'encastré : la notice de raccordement d'Ikea (« dans l'armoire à côté de
@@ -63,6 +64,9 @@ export function alimentationDe(o: Appareil, sol: number): { kind: FixtureKind; u
   if (/^hotte/i.test(modele)) return { kind: 'prise', usage: 'H' };
   if (/chauffeEau/i.test(cat)) return { kind: 'sortieCable', usage: 'CU' };
   if (/^secheServiettes/i.test(modele)) return { kind: 'sortieCable', usage: 'SS' };
+  // Ceux qu'on fixe : un radiateur ou un climatiseur mobile se branche sur une prise.
+  if (/^radiateur(Vertical)?$/.test(modele)) return { kind: 'sortieCable', usage: 'CH' };
+  if (/^clim$/.test(modele)) return { kind: 'sortieCable', usage: 'CL' };
   return null;
 }
 

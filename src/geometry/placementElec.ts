@@ -359,19 +359,19 @@ function besoinLitProbable(a: Atelier): Besoin[] {
  * box, et une pour la console ou la barre de son. L'écran accroché a la sienne
  * derrière lui, seule. USAGE : la norme en veut deux près des RJ45 (guide EDF).
  *
- * Au séjour, les deux RJ45 et l'antenne vont sous une seule plaque.
+ * La télévision passe par les deux RJ45 du séjour. Le coaxial est une option du
+ * client (guides Hager et Schneider 2024) : on ne la choisit pas pour lui.
  */
 function plaquesTele(p: PieceAEquiper, rj: number): FixtureKind[][] {
   if (rj === 0) return [['prise3']];
   if (p.use !== 'sejour') return rj > 1 ? [['prise3'], ['rj2']] : [['rjPrise2']];
-  const antenne = p.deja.some((f) => f.kind === 'tv' || f.kind === 'tvPrise');
-  return [['prise3'], [rj > 1 ? 'rj2' : 'rj45', ...(antenne ? [] : (['tv'] as FixtureKind[]))]];
+  return [['prise3'], [rj > 1 ? 'rj2' : 'rj45']];
 }
 
 function motTele(plaques: FixtureKind[][], lieu: string): string {
   const k = plaques.flat();
   if (!k.some((x) => socketsOf(x) > 0)) return `${k.includes('rj2') ? 'deux RJ45' : 'une RJ45'} ${lieu}`;
-  if (k.includes('rj2') || k.includes('rj45')) return `une triple, ${k.includes('rj2') ? 'deux RJ45' : 'une RJ45'}${k.includes('tv') ? ' et l’antenne' : ''} ${lieu}`;
+  if (k.includes('rj2') || k.includes('rj45')) return `une triple, ${k.includes('rj2') ? 'deux RJ45' : 'une RJ45'} ${lieu}`;
   return k.includes('rjPrise2') ? `RJ45 et double ${lieu}` : `une triple ${lieu}`;
 }
 
