@@ -7058,7 +7058,7 @@ export function ResultScreen() {
           />
           </PlanTenu>
           {teintee.current && cadragePlan.current && (
-            <PiecesQuiRespirent cadrage={cadragePlan.current} pieces={solsDesPieces} reduit={immobile} />
+            <PiecesQuiRespirent cadrage={cadragePlan.current} pieces={solsDesPieces} />
           )}
           </Animated.View>
         )}
