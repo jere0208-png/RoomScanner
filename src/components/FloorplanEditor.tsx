@@ -5221,11 +5221,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     fillOf, planElec, decorDesMurs, c, lames, matieres, tourDesLames, manquants,
   ]);
 
-  /** Pas de point du semis sous un nom : ils s'y lisaient comme de la ponctuation, « 3,40 ×· ». */
+  /** Le meuble dont on cote les dégagements : le choisi, s'il se voit. */
+  const meubleCote = selectedObjectId && showFurniture && showObjectDims ? meublesDuNiveau.find((x) => x.id === selectedObjectId) : undefined;
+  const pieceReglee = meubleCote ? roomOf(meubleCote) : undefined;
+
+  /** Pas de point du semis sous un nom : ils s'y lisaient comme de la ponctuation, « 3,40 ×· ». Le nom caché, ils reviennent. */
   const coucheDesFonds = useMemo(() => {
-    if (!mMots || !editable || !showSurfaces) return null;
+    if (!mMots || !editable || !showSurfaces || plafondEnMain) return null;
     return [...cartouches].map(([id, car]) => {
-      if (car.rappel) return null;
+      if (car.rappel || id === pieceReglee) return null;
       const k = pleinCadre ? 1 : encreDuNom(view.zoom, car.echelle) / view.zoom;
       const q = milieuDuNom(car, mMots, k);
       // Au plus juste : à la largeur du cartouche, il passait sous la cloison et teintait la pièce d'à côté.
@@ -5244,7 +5248,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         </CacheEnVol>
       );
     });
-  }, [mMots, editable, showSurfaces, cartouches, fillOf, pleinCadre, view.zoom, echelleImage]);
+  }, [mMots, editable, showSurfaces, plafondEnMain, pieceReglee, cartouches, fillOf, pleinCadre, view.zoom, echelleImage]);
 
   const coucheDesHalos = useMemo(() => {
     if (!mTraits) return null;
@@ -5467,9 +5471,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     walls, quads, mTraits, dehorsDesMurs, roomById, editable, selectedWallId, appuiDuMur,
   ]);
 
-  /** Le meuble dont on cote les dégagements : le choisi, s'il se voit. */
-  const meubleCote = selectedObjectId && showFurniture && showObjectDims ? meublesDuNiveau.find((x) => x.id === selectedObjectId) : undefined;
-  const pieceReglee = meubleCote ? roomOf(meubleCote) : undefined;
   /*
     ON RÈGLE LE MEUBLE, LES MURS DE SA PIÈCE SE TAISENT, comme son nom : ses
     distances et ses poignées tombaient sur « 3,53 m » (refus du design,
