@@ -160,6 +160,14 @@ describe('un doute, mur par mur', () => {
     }
   });
 
+  it('rien vu, un bout dans le vide : au-dessus de 2,25 m c’est un mur, il suit son voisin ; plus bas, une paroi ou un claustra', () => {
+    for (const [arret, attendu] of [[2.3, H], [2.1, 2.1], [1.95, 1.95]]) for (const surfaces of [enEpi(arret), ouverte(arret)]) {
+      for (const hautsDesMurs of [[], [{ mur: 'lu', longueur: 2.8, cote: 1, place: surfaces.length === 4 ? nord.place : [1.55, 2.2, 1, 0], etat: 'pasVu' }]]) {
+        expect([arret, sommet({ modelPath: '', surfaces, objects: [], hautsDesMurs } as unknown as ScanResult, 'lu').toFixed(2)]).toEqual([arret, attendu.toFixed(2)]);
+      }
+    }
+  });
+
   it('deux murs coupés d’un même trait : l’un vu monter, l’autre le suit, même pas vu et un bout dans le vide', () => {
     const jouer = (arret: number, ouest: number, h: Partial<HautDeMur>[], plus: SurfaceData[] = []) => sommet({ modelPath: '', surfaces: ouverte(arret, plus, ouest), objects: [], hautsDesMurs: [{ mur: 'ouest', longueur: 4, cote: 1, place: [0, 2, 0, -1], etat: 'plafond', plafond: H - ouest, monte: H - ouest }, ...h] } as unknown as ScanResult, 'lu');
     const lu = { mur: 'lu', longueur: 2.8, cote: 1 as const, place: nord.place };

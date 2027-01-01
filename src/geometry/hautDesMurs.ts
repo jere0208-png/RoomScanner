@@ -806,10 +806,10 @@ export function mursAuPlafond(
         const attaches = voisins.filter((x): x is WallSeg => x !== null);
         const ici = haut.get(w)!;
         const mesure = autres.some((x) => vus.has(x) && haut.get(x)! > sommet(x) + 0.03);
-        // Une pièce restée ouverte : un bout libre ne monte que de peu, et vers un plafond qu'on a vu.
-        // Ou jusqu'où l'on a vu monter le voisin coupé du même trait.
+        // Un bout libre : une paroi de douche, un claustra. Il ne monte que de peu, et vers un plafond qu'on a vu ;
+        // ou jusqu'au voisin coupé du même trait ; ou s'il est déjà plus haut qu'eux.
         const coupe = attaches.some((x) => memeTrait(w, x));
-        if (attaches.length === 0 || (attaches.length === 1 && !baieDe(w) && !coupe && !(mesure && attaches.every((x) => haut.get(x)! - ici < 0.12)))) continue;
+        if (attaches.length === 0 || (attaches.length === 1 && !baieDe(w) && !coupe && w.height <= CLOISON_MAX && !(mesure && attaches.every((x) => haut.get(x)! - ici < 0.12)))) continue;
         if (enDoute.has(w) && !coupe) continue;
         const H = Math.max(...attaches.map((x) => haut.get(x)!).filter((y) => y - ici > 0.03 && y - sommet(w) <= MONTE.max), -Infinity);
         if (!Number.isFinite(H) || (!mesure && enFace(w, autres))) continue;
