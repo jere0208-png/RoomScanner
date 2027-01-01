@@ -70,8 +70,8 @@ export const seFixeAussi = (modele: string | undefined): boolean => !!POSABLES[m
 const TROUVE = /^(television|lampe|plante|vase|objet|imprimante)$/i;
 /** Le micro-ondes d'un relevé : RoomPlan n'y voit qu'un four. Un vrai four est plus haut. */
 const MICRO_ONDES = 0.45;
-const estPosable = (o: ObjectData): boolean =>
-  sePose(o.modele) || TROUVE.test(o.category) || (/^oven$/i.test(o.category) && !o.modele && o.height <= MICRO_ONDES);
+export const microOndesReleve = (o: ObjectData): boolean => /^oven$/i.test(o.category) && !o.modele && o.height <= MICRO_ONDES;
+const estPosable = (o: ObjectData): boolean => sePose(o.modele) || TROUVE.test(o.category) || microOndesReleve(o);
 
 /** Ce qui porte. Ni un lit, ni un siège, ni des plaques de cuisson ; un relevé aussi. */
 const PORTE = /^(table|desk|storage|cabinet|sink|refrigerator|dishwasher|washer(\/?dryer)?|dryer|oven|desserte|piano|etabli|fireplace)$/i;
@@ -609,7 +609,9 @@ export function emporterCeQuiEstPose(
   for (const [id, p] of aSuivre) {
     const o = la.get(id)!;
     const neuf = la.get(p.id);
-    if (neuf) posees.set(id, suivreSonMeuble(o, p, neuf, arrives(), solDe(neuf), tient, plafondDe(neuf)));
+    // Mesuré entre deux meubles de cuisine, le micro-ondes relevé ne bouge que s'il ne tient plus.
+    if (neuf && microOndesReleve(o) && !memeForme(p, neuf) && porteurDe(o, apres, solDe(o))) posees.set(id, o);
+    else if (neuf) posees.set(id, suivreSonMeuble(o, p, neuf, arrives(), solDe(neuf), tient, plafondDe(neuf)));
     // Parti : un autre a pris sa place sous l'objet (une idée de meubles), ou l'objet part avec lui.
     else if (porteurDe(o, apres, solDe(o)) || (!sePose(o.modele) && accrochee(o))) posees.set(id, o);
     else posees.set(id, sePose(o.modele) ? null : auPied(o, p, arrives(), solDe(o), tient));

@@ -23,7 +23,7 @@ import {
 import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
 import { emporterLesPrises, liensApres, type LienAuto } from '../geometry/auto';
-import { aHauteurDuPlateau, auPointSurUnMeuble, copieDUnObjetPose, copiesDeCeQuIlPorte, emporterCeQuiEstPose, porteurDe, posesSur, sePose, seFixeAussi, suivreSonMeuble, surLeMeubleQuiLAttend, tombes, toutCeQuIlPorte } from '../geometry/posesSurMeubles';
+import { aHauteurDuPlateau, auPointSurUnMeuble, copieDUnObjetPose, copiesDeCeQuIlPorte, emporterCeQuiEstPose, microOndesReleve, porteurDe, posesSur, sePose, seFixeAussi, suivreSonMeuble, surLeMeubleQuiLAttend, tombes, toutCeQuIlPorte } from '../geometry/posesSurMeubles';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
@@ -3690,10 +3690,13 @@ function duMemeEtage(st: { objects?: ObjectData[]; rooms: ScanState['rooms'] }, 
   return (st.objects ?? []).filter((x) => etage(x) === etage(o));
 }
 
-/** Les autres meubles de son étage, sans ce qui est posé sur lui : cela le suit, cela ne l'arrête pas. */
+/**
+ * Les autres meubles de son étage, sans ce qui est posé sur lui : cela le suit, cela ne
+ * l'arrête pas. Sauf le micro-ondes relevé, souvent pris entre le meuble bas et le haut.
+ */
 function sansCeQuIlPorte(st: { objects?: ObjectData[]; rooms: ScanState['rooms']; walls: WallSeg[] }, o: ObjectData): ObjectData[] {
   const etage = duMemeEtage(st, o);
-  const siens = new Set(posesSur(o, etage, solSous(st, o)).map((x) => x.id));
+  const siens = new Set(posesSur(o, etage, solSous(st, o)).filter((x) => !microOndesReleve(x)).map((x) => x.id));
   return siens.size > 0 ? etage.filter((x) => !siens.has(x.id)) : etage;
 }
 
