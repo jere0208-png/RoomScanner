@@ -221,7 +221,8 @@ import {
   passageDuMeuble,
 } from '../geometry/passage';
 import { portesAScanner } from '../geometry/diagnosticPlan';
-import { familleDeLaPiece, familleDuMeuble, motDeLaPose, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
+import { porteurDe, sePose } from '../geometry/posesSurMeubles';
+import { familleDeLaPiece, familleDuMeuble, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
@@ -319,7 +320,7 @@ import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
 import { leveePourLaFiche } from '../ui/leveePourLaFiche';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
-import { direLeRetour, phraseDuRetrait } from '../store/libelleDuGeste';
+import { direLeRetour, phraseDeLaPose, phraseDuRetrait } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
 type Tab = '2d' | '3d';
@@ -3357,17 +3358,21 @@ export function ResultScreen() {
   /**
    * OÙ IL EST ALLÉ — la pièce se devine, elle se dit donc, avec de quoi
    * revenir. La pièce choisie où il ne tenait pas se nomme : sans elle, on
-   * croirait que le choix n'a pas été entendu.
+   * croirait que le choix n'a pas été entendu. Un petit objet dit sur quel
+   * meuble il est allé ; au sol, qu'il se glisse sur un meuble.
    */
   const direPose = (item: CatalogItem, piece: string, tropPetite?: string) => {
-    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${motDeLaPose(item)} : ${piece}`;
+    const st = useScanStore.getState();
+    const pose = sePose(item.key) ? st.objects.find((o) => o.id === dernierMeuble.current) : undefined;
+    const sur = pose && porteurDe(pose, st.objects, solDesMurs(walls));
+    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${phraseDeLaPose(item, piece, pose && { sur: sur ?? null })}`;
     astuce(texte, {
       icone: 'meubles',
       // Avec les retours en arrière : « Annulé : … » le remplace.
       famille: 'historique',
       action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
     });
-    annoncer(`${texte}. Annuler disponible.`);
+    annoncer(`${texte.replace(/\.$/, '')}. Annuler disponible.`);
   };
 
   /**
@@ -3430,7 +3435,7 @@ export function ResultScreen() {
     if (cible) {
       poserDans(item, cible.part);
       // Une seule pièce : il ne pouvait aller nulle part ailleurs.
-      if (salles.length > 1) direPose(item, cible.nom, salles.filter((p) => p.roomId === choisie && p !== cible.part).map(nomDe)[0]);
+      if (salles.length > 1 || sePose(item.key)) direPose(item, salles.length > 1 ? cible.nom : '', salles.filter((p) => p.roomId === choisie && p !== cible.part).map(nomDe)[0]);
       return;
     }
 

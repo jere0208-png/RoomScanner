@@ -115,7 +115,10 @@ const margeDuPlan = (b: { minX: number; maxX: number }): number => MARGE_DU_PLAN
 
 /** L'ordre du dessin des meubles : le tapis au sol, le caisson au plafond. */
 const rangDuDessin = (o: { category?: string }) => (o.category === 'tapis' ? 0 : estUnCaisson(o) ? 2 : 1);
+/** Le meuble choisi passe devant ; ce qui est posé dessus, devant lui. */
+const passeDevant = (id: string, devant: string | null | undefined, porteur: string | undefined) => (!devant ? 0 : id === devant ? 1 : porteur === devant ? 2 : 0);
 import { markColor } from '../geometry/schema';
+import { porteurs } from '../geometry/posesSurMeubles';
 import { faceDeLaPile, nomDansLaPile, nomsDeLaPile, posesDeLaPile, pileDuMeuble, type BoiteDeFace } from '../geometry/empiles';
 import { PileDeFace } from './PileDeFace';
 import { useLecteurDEcran } from '../ui/annoncer';
@@ -517,7 +520,7 @@ export function segmentDansCadre(
 type EffMapping = CadrageEcran;
 import { RoomScan } from 'react-native-room-scan';
 import type { AccrocheAuMur } from '../geometry/niche';
-import { meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, tableeAuDoigt, useScanStore, type ScanState } from '../store/scanStore';
+import { meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, posableAuDoigt, tableeAuDoigt, useScanStore, type ScanState } from '../store/scanStore';
 import { finirLeGeste, mettreEnVol, signalerRefus, useEnVol } from '../store/geste';
 import { PieceNeuveEnVol } from './PieceNeuveEnVol';
 import { atterrir, usePlanEnVol, volerLAction, type PlanEnVol } from '../store/planEnVol';
@@ -4739,6 +4742,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   }, [montre, objects, selectedObjectId]);
   /** Ce que VoiceOver lit de chacun : le nom de sa fiche. */
   const solDuPlan = useMemo(() => solDesMurs(walls), [walls]);
+  /** La lampe se dessine par-dessus son chevet (voir `posesSurMeubles`). */
+  const portesPar = useMemo(() => porteurs(objects, solDuPlan), [objects, solDuPlan]);
   const nomsDesMeubles = useMemo(
     () => new Map(objects.map((o) => [o.id, nomDansLaPile(o, objects, solDuPlan, toutesLesPieces)])),
     [objects, solDuPlan, toutesLesPieces],
@@ -5288,8 +5293,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       <>
         {[...objects]
           // Les tapis d'abord, les caissons sous plafond en dernier : ils sont au-dessus de tout.
-          .sort((a, b) => rangDuDessin(a) - rangDuDessin(b))
-          .sort((a, b) => Number(a.id === devant) - Number(b.id === devant))
+          .sort((a, b) => rangDuDessin(a) - rangDuDessin(b) || Number(portesPar.has(a.id)) - Number(portesPar.has(b.id)))
+          .sort((a, b) => passeDevant(a.id, devant, portesPar.get(a.id)) - passeDevant(b.id, devant, portesPar.get(b.id)))
           /*
             LE MEUBLE TENU SE DESSINE EN VOL — voir `SuitLeDoigt`. À sa
             place dans l'ordre du dessin : il ne passe ni devant ni
@@ -5302,7 +5307,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           ))}
       </>
     );
-  }, [objects, mTraits, dessinerMeuble, devant]);
+  }, [objects, mTraits, dessinerMeuble, devant, portesPar]);
 
   /*
     CEUX QUI RETIENNENT LA MESURE, CERNÉS DE ROUGE — tranché par les
@@ -9126,6 +9131,9 @@ export function ObjectDragHandle({
     accrocher?: ReturnType<typeof mursDAccroche>;
     /** La table et ses chaises, où elles étaient à l'appui. */
     suite?: ReturnType<typeof tableeAuDoigt>;
+    /** Un petit objet : le meuble qu'il survole (voir `posableAuDoigt`). */
+    poser?: ReturnType<typeof posableAuDoigt>;
+    sur?: string;
   }>({ murs: [] });
   /** Le mur qui a tourné le meuble pendant CE geste (voir `accrocherAuMur`). */
   const accroche = useRef<AccrocheAuMur | null>(null);
@@ -9203,6 +9211,7 @@ export function ObjectDragHandle({
             faces: facesDesMurs(murs),
             accrocher: mursDAccroche(etat, objectId),
             suite: tableeAuDoigt(etat, objectId),
+            poser: posableAuDoigt(etat, objectId),
           };
           accroche.current = null;
         },
@@ -9227,6 +9236,24 @@ export function ObjectDragHandle({
           // Le magasin garde le cap du départ du geste ; `raw`, lui, a déjà pu tourner.
           const m = tenu ?? live.current.raw;
           const depart = Math.atan2(m.transform[2], m.transform[0]);
+          /*
+            UN PETIT OBJET SE POSE SOUS LE DOIGT : au-dessus d'un meuble, il
+            s'y montre à sa place ; le lâcher écrit la même. Rien à refuser.
+          */
+          const pret = prepare.current;
+          const pose0 = tenu && pret.poser?.(vise.x, vise.z);
+          if (pose0 && pose0.sur) {
+            accroche.current = null;
+            if (pret.sur !== undefined && pret.sur !== pose0.sur.id) haptic('accroche');
+            pret.sur = pose0.sur.id;
+            mettreEnVol(pose0.objet);
+            live.current.onRefus?.(false);
+            releaseHaptic('butee');
+            dernierVise.current = vise;
+            refuseAvant.current = false;
+            return;
+          }
+          pret.sur = '';
           const avant = accroche.current;
           accroche.current = prepare.current.accrocher?.(vise.x, vise.z, avant) ?? null;
           const cap = accroche.current?.yaw ?? depart;
@@ -9253,7 +9280,7 @@ export function ObjectDragHandle({
             C'est la même pose que l'action écrira au lâcher (`meubleAuDoigt`)
             ; seules les vues qui le dessinent se rendent.
           */
-          const pose = tenu && meubleAuDoigt(tenu, vise.x, vise.z, prepare.current.murs, prepare.current.faces, accroche.current?.yaw);
+          const pose = tenu && meubleAuDoigt(pose0?.objet ?? tenu, vise.x, vise.z, prepare.current.murs, prepare.current.faces, accroche.current?.yaw);
           if (pose) mettreEnVol(pose, prepare.current.suite?.suivre(pose));
           dire?.(!essai.valide);
           // On range CE point-là au lâcher, valable ou non : c'est le mur qui

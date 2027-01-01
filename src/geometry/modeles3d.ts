@@ -45,6 +45,7 @@ import { precisionsDe } from './precisions';
 import { MODELES_DECO } from './modelesDeco3d';
 import { MODELES_REGLABLES } from './modelesReglables3d';
 import { MODELES_TABLES } from './modelesTables3d';
+import { MODELES_POSES } from './modelesPoses3d';
 import { aLeMiroir } from './modelesOuvertures';
 import { CHAMBRANLE } from './plinthes';
 
@@ -4254,7 +4255,7 @@ export function fabriquer(categorie: string, g: Gabarit, c: Omit<Commande, 'cate
   const cmd: Commande = { ...c, categorie: cat, modele: m };
   const gab: Gabarit = { W: Math.max(0.02, g.W), D: Math.max(0.02, g.D), H: Math.max(0.005, g.H) };
   // L'équipement du logement se reconnaît à sa clé exacte (voir `modelesMaison3d`) : un meuble relevé n'en a pas.
-  const maison = MODELES_DECO[m] ?? MODELES_MAISON[m] ?? MODELES_REGLABLES[m] ?? MODELES_ASSISES[m] ?? MODELES_TABLES[m];
+  const maison = MODELES_DECO[m] ?? MODELES_MAISON[m] ?? MODELES_REGLABLES[m] ?? MODELES_ASSISES[m] ?? MODELES_TABLES[m] ?? MODELES_POSES[m];
   if (maison) maison(a, gab, cmd);
   else if (cat === 'porte3d') porte3d(a, gab, cmd);
   else if (cat === 'fenetre3d') fenetre3d(a, gab, cmd);

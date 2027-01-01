@@ -37,6 +37,7 @@ import type { FloorData, ObjectData } from 'react-native-room-scan';
 import {
   castToWall,
   clampFootprint,
+  solDesMurs,
   hauteurDeLaPiece,
   roomOf,
   roomParts,
@@ -163,6 +164,7 @@ import {
   type P3,
   type ScenePalette,
 } from '../geometry/scene3d';
+import { porteurs } from '../geometry/posesSurMeubles';
 import { meridienneDe, modeleVu, nomDuMeuble, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { ecarterLesGaines, type PoseGaine } from '../geometry/routing';
 import { matieresDesSols } from '../ui/maquette';
@@ -3380,7 +3382,9 @@ function planPage(
 
     // Les meubles : leur contour et leurs traits d'architecte, recalés
     // devant les murs de LEUR pièce.
-    const meublesDuPlan = objects.map((ob) => {
+    // Ce qui est posé sur un meuble s'imprime après lui, par-dessus.
+    const portesPar = porteurs(objects, solDesMurs(walls));
+    const meublesDuPlan = [...objects].sort((a, b) => Number(portesPar.has(a.id)) - Number(portesPar.has(b.id))).map((ob) => {
       // Deux centimètres de jour sur le papier (0,4 mm au 1/50) : le trait
       // du meuble ne se fond pas dans le poché du mur qu'il touche. L'écran,
       // lui, le dessine au ras (voir `clampFootprint`).

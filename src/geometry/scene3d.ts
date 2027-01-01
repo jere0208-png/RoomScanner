@@ -44,6 +44,7 @@ import { eclairerLeReleve } from './couleursMurs';
 import { ombresAuMur } from './ombresAuMur';
 import { dessinerLaCuisine } from './cuisineDessinee';
 import { modeleVu } from './furniture';
+import { porteurs } from './posesSurMeubles';
 import { poseDeLaTele } from './piecesDeVie';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
@@ -4137,6 +4138,21 @@ export function buildScene(
   // Un meuble n'est recalé que contre les murs de SA pièce : sinon la
   // cloison d'à côté le repousserait au milieu du salon.
   const poses: PoseDeMeuble[] = [];
+  /*
+    UN OBJET POSÉ SE DESSINE SUR SON MEUBLE TEL QU'IL SE DESSINE : une cuisine
+    redessinée d'un seul tenant, un buffet ressorti d'un mur l'emmènent avec eux
+    (voir `posesSurMeubles`).
+  */
+  const portesPar = porteurs(objects, floorY);
+  const parId = new Map(objects.map((o) => [o.id, o]));
+  const auDessin = (brut: ObjectData) =>
+    clampFootprint(toFootprint(enCuisine.get(brut)?.objet ?? brut), walls, interiorOf.get(pieceDe(brut)) ?? fallbackInterior, undefined, undefined, undefined, contourOf.get(pieceDe(brut)));
+  const surSonMeuble = (o: ObjectData) => {
+    const porteur = parId.get(portesPar.get(o.id) ?? '');
+    if (!porteur) return null;
+    const [avant, la, f] = [toFootprint(porteur), auDessin(porteur), toFootprint(o)];
+    return { ...f, cx: f.cx + la.cx - avant.cx, cz: f.cz + la.cz - avant.cz, yCenter: f.yCenter + la.yCenter + la.height / 2 - avant.yCenter - avant.height / 2 };
+  };
   for (const brut of objects) {
     const source = enCuisine.get(brut)?.objet ?? brut;
     /*
@@ -4166,7 +4182,7 @@ export function buildScene(
       pièce qui le contient le recale, comme elle le ferait de son étiquette.
     */
     const pieceDuMeuble = pieceDe(brut);
-    const obj = clampFootprint(
+    const obj = surSonMeuble(brut) ?? clampFootprint(
       toFootprint(source),
       walls,
       interiorOf.get(pieceDuMeuble) ?? fallbackInterior,

@@ -146,7 +146,7 @@ describe('quand la pièce est déjà meublée', () => {
     const articles = CATALOGUE.flatMap((f) => f.items);
     const sansRole = articles.filter((i) => /^(sofa|chair|table|bed|television|tapis|plante)$/.test(i.category) && !estFixe({ category: i.category, modele: i.key } as ObjectData)
       && !roleDe({ cle: i.key, category: i.category, width: i.w, depth: i.d, bas: 0, haut: i.h, cx: 0, cz: 0, yaw: 0 }));
-    expect(sansRole.map((i) => i.key).sort()).toEqual(['barreDeSon', 'chaiseHaute']);
+    expect(sansRole.map((i) => i.key).sort()).toEqual(['barreDeSon', 'chaiseHaute', 'petitePlante']); // posée, elle suit son meuble
     const partent = articles.filter((i) => /^(rideau|cadre|miroir)$/.test(i.category) && !estFixe({ category: i.category, modele: i.key } as ObjectData));
     expect(partent.map((i) => i.key)).toEqual([]);
   });
