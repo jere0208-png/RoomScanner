@@ -4,7 +4,6 @@ import { BackChevron } from '../components/BackChevron';
 import { EnTetePage } from '../components/EnTetePage';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { planJamaisEnregistre, rangerLeTravail } from '../ui/miseDeCote';
-import { NOM_EXEMPLE } from '../data/exemple';
 import { annoncer } from '../ui/annoncer';
 import { ChoixOuverture } from '../components/ChoixOuverture';
 import {
@@ -108,7 +107,7 @@ import {
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { typeDeMenuiserie } from '../geometry/menuiseries';
-import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PLACER } from '../ui/iconesOuvertures';
+import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PINCEAU, ICONE_PLACER } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon, hauteurVisible } from '../geometry/gardecorps';
@@ -232,6 +231,7 @@ import { circuitsDuLogement } from '../geometry/tableauFini';
 import { buildMaterialPdf, materialFilename, toBase64 } from '../export/pdf';
 import { buildMetreCsv, metreFilename, type RoomMetre } from '../export/csv';
 import { piecesAPlacer } from '../geometry/accroche';
+import { rectangleDe } from '../geometry/retailler';
 import { mentionProvisoire } from '../ui/pieceACote';
 import { buildDxf, dxfFilename } from '../export/dxf';
 import {
@@ -639,8 +639,6 @@ export function ResultScreen() {
   const renameCurrent = useScanStore((s) => s.renameCurrent);
   const saveAsCopy = useScanStore((s) => s.saveAsCopy);
   const dirty = useScanStore((s) => s.dirty);
-  /** L'exemple, jamais gardé : `enregistrerAuto` le laisse de côté, exprès. */
-  const exempleOuvert = useScanStore((s) => !s.currentSaveId && s.scanName === NOM_EXEMPLE);
   const commitCurrent = useScanStore((s) => s.commitCurrent);
   const showFurniture = useScanStore((s) => s.showFurniture);
   const setShowFurniture = useScanStore((s) => s.setShowFurniture);
@@ -1320,10 +1318,8 @@ export function ResultScreen() {
         hint:
           n === niveauCourant
             ? 'Niveau affiché'
-            : `${
-                toutesLesPieces.filter((r) => niveauDe(r) === n).length
-              } pièce(s)`,
-        icon: 'piece' as const,
+            : pluriel(toutesLesPieces.filter((r) => niveauDe(r) === n).length, 'pièce'),
+        icon: 'niveau' as const,
         onPress: () => {
           useScanStore.getState().allerAuNiveau(n);
           haptic('leger');
@@ -1338,12 +1334,12 @@ export function ResultScreen() {
                 rez-de-chaussée (revue « Inès »). Un seul niveau : rien à
                 caler.
               */
-              label: 'Recaler cet étage',
+              label: 'Aligner cet étage',
               hint:
                 (niveauDeReference(niveaux, niveauCourant) ?? 0) < niveauCourant
-                  ? 'Glissez-le sur le filigrane du dessous.'
-                  : 'Glissez-le sur le filigrane du dessus.',
-              icon: 'regle' as const,
+                  ? 'Glissez-le sur l’étage du dessous.'
+                  : 'Glissez-le sur l’étage du dessus.',
+              icon: 'aligner' as const,
               onPress: () => {
                 setRecalage(true);
                 haptic('leger');
@@ -1397,7 +1393,7 @@ export function ResultScreen() {
       {
         label: 'Scanner un étage de plus',
         hint: 'Il s’ajoute à ce dossier, au-dessus.',
-        icon: 'regle' as const,
+        icon: 'etage' as const,
         onPress: () => {
           // Au-dessus du plus haut : on monte, on ne creuse pas. Le
           // sous-sol se demande depuis le menu du plan, où l'on a la place
@@ -1845,7 +1841,7 @@ export function ResultScreen() {
         {
           label: 'Modifier',
           hint: 'Ouvre son mur : liens, mesures, hauteur.',
-          icon: 'regle' as const,
+          icon: 'crayon' as const,
           onPress: () => {
             setEditMode(true);
             setElecWallId(f.wallId);
@@ -2484,9 +2480,9 @@ export function ResultScreen() {
     }
     basculerVue();
     if (geste === 'decorer') setDecorant(true);
-    // Une fois, à l'arrivée.
+    // À l'arrivée, ou quand un logement tout prêt remplit la page « Dessiner ».
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [walls.length === 0]);
   const toutesLesMesures = useScanStore((st) => st.mesures);
   /*
     LA PAGE DE FIN DE SCAN EST CET ÉCRAN, DÉPOUILLÉ (voir `FinDuScan`) : le plan
@@ -2579,6 +2575,11 @@ export function ResultScreen() {
   const ringScale = (Math.max(winW, winH) * 2.4) / 120;
   const [transiting, setTransiting] = useState(false);
   const waveAnim = useRef(new Animated.Value(0)).current;
+  /** Envoyé, l'exemple ou un logement tout prêt est à quelqu'un : il se garde. */
+  const garderCeQuOnEnvoie = () => {
+    if (!useScanStore.getState().currentSaveId) commitCurrent();
+  };
+
   const goExport = () => {
     if (transiting) return;
     setTransiting(true);
@@ -3259,10 +3260,9 @@ export function ResultScreen() {
   /*
     CE PLAN S'ENREGISTRE-T-IL SEUL ? Alors pas de bouton : il clignotait une
     seconde et demie à chaque geste. Il reste là où lui seul enregistre : la
-    retouche d'un plan client (mode Électricité), l'exemple, et après une
-    écriture ratée. Mêmes règles que l'enregistrement automatique plus haut.
+    retouche d'un plan client (mode Électricité), et après une écriture ratée. Mêmes règles que l'enregistrement automatique plus haut.
   */
-  const sEnregistreSeul = (!modeElec || planJamaisEnregistre()) && !exempleOuvert;
+  const sEnregistreSeul = !modeElec || planJamaisEnregistre();
 
   /**
    * « Modifié hier à 18h05 » : la date d'enregistrement du scan ouvert.
@@ -3526,7 +3526,7 @@ export function ResultScreen() {
   const calerMeuble = useScanStore((st) => st.calerMeuble);
   // Le verdict suit le meuble et ses cotes, pas chaque image d'un glissé.
   const verdictDePassage = useMemo(
-    () => (selectedObject ? passageDuMeuble(selectedObject, { walls, openings, rooms }) : null),
+    () => (selectedObject ? passageDuMeuble(selectedObject, { walls, openings, rooms, objects }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [selectedObject?.id, selectedObject?.width, selectedObject?.depth, selectedObject?.height, selectedObject?.roomId, walls, openings, rooms],
   );
@@ -3572,7 +3572,7 @@ export function ResultScreen() {
     const v = {
       calage: calerDansLaNiche(o, walls),
       dansLaPiece: meubleDansLaPiece(o, parts.map((p) => p.surface?.nu ?? p.surface?.pts ?? [])),
-      passage: memesCotes ? verdictDePassage : passageDuMeuble(o, { walls, openings, rooms }),
+      passage: memesCotes ? verdictDePassage : passageDuMeuble(o, { walls, openings, rooms, objects }),
       bloquages: b,
       portes: new Set(b.keys()),
     };
@@ -4803,13 +4803,7 @@ export function ResultScreen() {
    * dessins : on n'en choisit pas un à la place de l'électricien, et le
    * geste ne s'offre simplement pas.
    */
-  const estRectangle = (
-    murs: { a: { x: number; z: number }; b: { x: number; z: number } }[],
-  ) =>
-    murs.length === 4 &&
-    murs.every(
-      (w) => Math.abs(w.a.x - w.b.x) < 1e-3 || Math.abs(w.a.z - w.b.z) < 1e-3,
-    );
+  const estRectangle = (murs: WallSeg[]) => rectangleDe(murs) !== null;
 
   /**
    * REPOSER LA PIÈCE À SES COTES, en deux saisies.
@@ -4829,6 +4823,8 @@ export function ResultScreen() {
     // Une pièce dessinée se cote à l'intérieur, de mur à mur — et toute
     // pièce dont le plan connaît le nu : c'est lui que la feuille propose.
     const auNu = !!targetPart && (estDessine(targetPart.walls) || !!targetPart.surface?.nu);
+    const siens = new Set(targetRoom.wallIds ?? []);
+    const accolee = rooms.some((r) => r.id !== roomId && r.wallIds?.some((id) => siens.has(id)));
     /*
       LA COTE SE LIT ET SE VÉRIFIE — revues « Inès » et « Hugo » : « 410 »
       tapé ici faisait un mur de 410 m (une pièce de 311 m²), « 320 × 310 »
@@ -4847,9 +4843,12 @@ export function ResultScreen() {
     const enZ = etendue('z') || targetExtent.depth;
     setPrompt({
       title: auNu ? 'Largeur intérieure (gauche-droite)' : 'Largeur de la pièce (gauche-droite)',
-      subtitle: auNu
-        ? 'De mur à mur. Le coin haut-gauche reste.'
-        : 'Le coin haut-gauche ne bouge pas.',
+      // Accolée, elle s'appuie sur ses voisines, pas toujours sur ce coin-là.
+      subtitle: accolee
+        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines ne changent pas.`
+        : auNu
+          ? 'De mur à mur. Le coin haut-gauche reste.'
+          : 'Le coin haut-gauche ne bouge pas.',
       value: enX.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
@@ -5287,7 +5286,7 @@ export function ResultScreen() {
           un plan » et l'on n'en sortait plus qu'en tuant l'application. Le
           retour est celui de toutes les pages, au même endroit.
         */}
-        <EnTetePage titre={pageVierge ? 'Plan vierge' : undefined} onRetour={sortirDuPlan} />
+        <EnTetePage titre={pageVierge ? 'Dessiner' : undefined} onRetour={sortirDuPlan} />
         <View style={pageVierge ? styles.pleinePage : styles.emptyContainer}>
         {/*
           UN NIVEAU VIDE N'EST PAS UN PLAN VIDE — revue « Hugo » : après
@@ -5317,6 +5316,12 @@ export function ResultScreen() {
         */}
         {pageVierge ? (
           <PlanViergePage
+            onLogement={(cle) => {
+              haptic('succes');
+              useScanStore.getState().ouvrirLogement(cle);
+              // En maquette, le plan restant à l'écran tant qu'elle se prépare.
+              useScanStore.setState({ gesteDOuverture: '3d' });
+            }}
             onTracer={commencerLeTrace}
             onChoose={(m) => {
               setSelectedRoomId(addRoomLibre(m.largeur, m.profondeur, m.nom, { auNu: true }));
@@ -6073,7 +6078,7 @@ export function ResultScreen() {
                                   section: 'Au-dessus',
                                   label: 'Scanner un étage',
                                   icon: 'etage' as const,
-                                  hint: 'Calé sur le plan du dessous, en filigrane.',
+                                  hint: 'Il s’aligne sur l’étage du dessous.',
                                   onPress: () => {
                                     demarrerEtage(Math.max(...niveaux) + 1).catch(refusDuScan);
                                   },
@@ -6127,7 +6132,7 @@ export function ResultScreen() {
                   {
                     section: 'Ajouter',
                     label: 'Ajouter un mur',
-                    icon: 'regle' as const,
+                    icon: 'murNeuf' as const,
                     hint: 'Un mur d’un mètre, à placer.',
                     onPress: () => surLePlan(() => {
                       // Relus au magasin : un tracé vient peut-être de s'y poser.
@@ -6191,6 +6196,24 @@ export function ResultScreen() {
                       haptic('succes');
                     }),
                   },
+                  // Un logement tout prêt qu'on veut meubler soi-même : un appui, un seul « Annuler ».
+                  ...(useScanStore.getState().objects.length > 0
+                    ? [
+                        {
+                          section: 'Modifier',
+                          label: 'Retirer tous les meubles',
+                          icon: 'supprimer' as const,
+                          hint: 'Les murs, les portes et les prises restent.',
+                          onPress: () => {
+                            // Tous, étages compris : le magasin, pas le niveau à l'écran.
+                            const s = useScanStore.getState();
+                            s.retirerLesMeubles(s.objects.map((o) => o.id));
+                            direRetire('Meubles retirés');
+                            haptic('succes');
+                          },
+                        },
+                      ]
+                    : []),
                   {
                     /**
                      * RECALCULER LES PIÈCES — sur un plan déjà relevé.
@@ -8409,7 +8432,7 @@ export function ResultScreen() {
                       */
                       label: 'Couleur de la porte',
                       mot: 'Couleur',
-                      icone: SOLAIRES.rouleau,
+                      icone: ICONE_PINCEAU,
                       sansMot: true,
                       ghost: true,
                       onPress: () => {
@@ -9312,26 +9335,32 @@ export function ResultScreen() {
         onDismiss={lancerPartage}
         onPdf={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           goExport();
         }}
         onObj={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareObj);
         }}
         onMaterial={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareMaterial);
         }}
         onCsv={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareCsv);
         }}
         onDxf={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareDxf);
         }}
         onImage={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareImage);
         }}
       />
@@ -9376,7 +9405,9 @@ export function ResultScreen() {
           haut={basTete + ECART_DOCK}
           texte={`Glissez ${abregerNiveau(
             niveauCourant,
-          )} sur le filigrane, puis finissez aux flèches`}
+          )} sur l’étage ${
+            (niveauDeReference(niveaux, niveauCourant) ?? 0) < niveauCourant ? 'du dessous' : 'du dessus'
+          }, puis finissez aux flèches`}
           onPas={(dx, dy) => {
             // Un centimètre dans l'axe de l'ÉCRAN : on défait la rotation
             // du plan, comme les flèches du meuble.

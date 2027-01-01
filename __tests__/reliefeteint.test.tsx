@@ -23,6 +23,7 @@ import { envoyerDiagnostic, instantané } from '../src/diagnostic/envoi';
 import { SERVEUR } from '../src/config/serveur';
 import { useAccountStore } from '../src/store/accountStore';
 import { useScanStore } from '../src/store/scanStore';
+import { COFFRES_LUS } from '../src/geometry/coffreLidar';
 import { useAstuce } from '../src/ui/astuce';
 import { useUsage } from '../src/store/usage';
 import { useFinDuScan } from '../src/store/finDuScan';
@@ -140,6 +141,12 @@ it('un rideau tiré devant la fenêtre ne pose pas de coffre au plan ; un coffre
     });
     return useScanStore.getState().openings.map((o) => o.coffre ?? 0);
   };
-  expect(await coffres((v) => (v < 0.18 ? 11 : 0))).toEqual([0]);
-  expect((await coffres((v) => (v < 0 ? -12 : v < 0.24 ? 14 : 0)))[0]).toBeCloseTo(0.24);
+  const vrai = (v: number) => (v < 0 ? -12 : v < 0.24 ? 14 : 0);
+  // Livré éteint (`COFFRES_LUS`) : même un vrai coffre ne se pose pas.
+  expect(await coffres(vrai)).toEqual([0]);
+  COFFRES_LUS.poser = true;
+  try {
+    expect(await coffres((v) => (v < 0.18 ? 11 : 0))).toEqual([0]);
+    expect((await coffres(vrai))[0]).toBeCloseTo(0.24);
+  } finally { COFFRES_LUS.poser = false; }
 });

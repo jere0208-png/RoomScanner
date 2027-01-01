@@ -373,6 +373,8 @@ export function DecorSheet({
   const hauteurCadre = useRef(0);
   const partager = (format: FormatImage) => {
     if (!piece) return;
+    // Envoyé, l'exemple ou un logement tout prêt est à quelqu'un : il se garde.
+    if (!useScanStore.getState().currentSaveId) useScanStore.getState().commitCurrent();
     prendre(cadre, format, () => {
       const w = largeurApercu.current;
       return w > 0 ? { w, h: w / RAPPORT[format] } : null;

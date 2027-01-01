@@ -10,7 +10,7 @@ import { voisinsEcartes, type Lieu } from './cederLaPlace';
 import { accorder } from './catalogue';
 import { contreLeMur, lireLeMur } from './faitsDePiece';
 import { glisseDessous, solDesMurs, type WallSeg } from './floorplan';
-import { nomDuMeuble, type RoomKind } from './furniture';
+import { modeleVu, nomDuMeuble, type RoomKind } from './furniture';
 import { EQUIPEMENT_DE_CUISINE, estCuisine, roomUse } from './nfc15100';
 import { seGenent } from './niche';
 
@@ -44,13 +44,16 @@ export type PiecesNommees = readonly { id: string; name?: string; kind?: RoomKin
  * hauteur et la profondeur d'un plan de travail : le meuble TV garde son nom.
  */
 function estMeubleBas(o: ObjectData, objets: readonly ObjectData[], sol: number, rooms: PiecesNommees): boolean {
-  if (o.nom || o.modele || !estUnRangement(o) || o.height > 1.05 || basDuMeuble(o, sol) >= 0.3) return false;
+  if (o.nom || o.modele || reconnu(o) || !estUnRangement(o) || o.height > 1.05 || basDuMeuble(o, sol) >= 0.3) return false;
   const piece = rooms.find((r) => r.id === o.roomId);
   const [name, kind] = [piece?.name ?? '', piece?.kind];
   if (roomUse(name, kind) === 'cuisine') return true;
   const equipee = objets.some((x) => x.roomId === o.roomId && EQUIPEMENT_DE_CUISINE.test(x.category));
   return estCuisine(name, kind, equipee) && o.height >= 0.7 && o.depth >= 0.45;
 }
+
+/** L'app a su dire ce que c'est (voir `deciderLesMeubles`) : ni la pièce renommée, ni la hauteur changée n'y reviennent. */
+const reconnu = (o: ObjectData) => !!o.devine && o.devine !== 'rangement';
 
 /** La nature de la pièce pour nommer ses meubles : le nom qu'on lui a donné, puis ce que le scan a vu. */
 function natureDePiece(piece: PiecesNommees[number] | undefined): RoomKind | null {
@@ -80,8 +83,11 @@ function natureDePiece(piece: PiecesNommees[number] | undefined): RoomKind | nul
 export function nomDansLaPile(o: ObjectData, objets: readonly ObjectData[], sol: number, rooms: PiecesNommees): string {
   if (estMeubleBas(o, objets, sol, rooms)) return 'Meuble bas';
   const base = basDuMeuble(o, sol);
-  if (!o.nom && !o.modele && estUnRangement(o) && base >= EN_HAUT) return 'Meuble haut';
-  return nomDuMeuble({ ...o, base }, natureDePiece(rooms.find((r) => r.id === o.roomId)));
+  if (!o.nom && !o.modele && !reconnu(o) && estUnRangement(o) && base >= EN_HAUT) return 'Meuble haut';
+  const nature = natureDePiece(rooms.find((r) => r.id === o.roomId));
+  // L'app a douté, une fois : étiré à deux mètres, le « Rangement » ne devient pas une « Armoire ». Une cuisine et une salle d'eau gardent leurs mots.
+  if (!o.nom && !o.modele && o.devine !== undefined && !reconnu(o) && estUnRangement(o) && !/kitchen|bathroom/.test(nature ?? '')) return 'Rangement';
+  return nomDuMeuble({ ...o, base, ...(reconnu(o) ? {} : { devine: undefined }) }, nature);
 }
 
 /** Les mêmes meubles, chacun son nom : pour le mur de face, le PDF et la fiche de la pièce, qui ne voient pas le reste du plan. */
@@ -117,6 +123,8 @@ export interface BoiteDeFace {
   y0: number;
   y1: number;
   category: string;
+  /** Le modèle dessiné, au catalogue ou reconnu : de face aussi, le meuble TV a sa niche. */
+  modele?: string;
 }
 
 /**
@@ -136,7 +144,7 @@ export function faceDeLaPile(pile: readonly ObjectData[], sol: number, tour = 0)
       const demi = (Math.abs(Math.cos(c)) * o.width + Math.abs(Math.sin(c)) * o.depth) / 2;
       const u = o.transform[12] * ax + o.transform[14] * az;
       const y0 = basDuMeuble(o, sol);
-      return { id: o.id, u0: u - demi, u1: u + demi, y0, y1: y0 + o.height, category: o.category };
+      return { id: o.id, u0: u - demi, u1: u + demi, y0, y1: y0 + o.height, category: o.category, modele: modeleVu(o) };
     })
     .sort((a, b) => b.y1 - a.y1 || a.u0 - b.u0);
 }

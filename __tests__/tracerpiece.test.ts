@@ -130,16 +130,16 @@ describe('tirer une piece au doigt', () => {
  * voit.
  */
 describe('poser une piece basique', () => {
-  it('la met au milieu de ce qui existe, aux cotes demandees', () => {
+  it('la met contre ce qui existe, aux cotes demandees', () => {
     st().addRoomRect({ x: 0, z: 0 }, { x: 6, z: 4 }, 'Sejour');
     const id = st().addRoomLibre(3, 3, 'Chambre')!;
     const c = cotes(id);
     expect(c.width).toBeCloseTo(3, 2);
     expect(c.depth).toBeCloseTo(3, 2);
-    // Au centre de l'emprise : la ou l'oeil est deja pose.
-    const p = roomParts(st().walls, st().rooms).find((x) => x.roomId === id)!;
-    const xs = p.walls.flatMap((w) => [w.a.x, w.b.x]);
-    expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(3, 1);
+    // Accolée : une cloison commune, et pas l'une sur l'autre (voir `placeDePiece`).
+    const de = (r: string) => st().rooms.find((x) => x.id === r)!.wallIds!;
+    expect(de(id).filter((w) => de(st().rooms[0].id).includes(w)).length).toBeGreaterThan(0);
+    expect(st().rooms).toHaveLength(2);
   });
 
   it('et se pose a l’origine quand le plan est vide', () => {
