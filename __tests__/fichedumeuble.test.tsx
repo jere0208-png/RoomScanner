@@ -23,6 +23,7 @@ import { ResultScreen } from '../src/screens/ResultScreen';
 import { finirLeGeste, mettreEnVol } from '../src/store/geste';
 import { useScanStore } from '../src/store/scanStore';
 import { leveePourLaFiche } from '../src/ui/leveePourLaFiche';
+import { ICONE_MESURES } from '../src/ui/iconesOuvertures';
 import { SOLAIRES } from '../src/ui/solaires';
 
 beforeAll(() => jest.useFakeTimers());
@@ -191,9 +192,9 @@ describe('Le mot et le dessin', () => {
     expect(bouton('Choisir plusieurs meubles')[0].props.accessibilityLargeContentTitle).toBe('Choisir plusieurs');
   });
 
-  it('la règle pour les mesures, pas le cadre d’une photo', () => {
+  it('la cote fléchée pour les mesures, pas le cadre d’une photo', () => {
     toucher(de('tableRepas'));
-    expect(action('Mesures').icone).toBe(SOLAIRES.ruler);
+    expect(action('Mesures').icone).toBe(ICONE_MESURES);
   });
 
   it('l’icône est celle du meuble touché : son dessin sur le plan, pas un fauteuil', () => {

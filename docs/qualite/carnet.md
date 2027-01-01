@@ -177,6 +177,12 @@ Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois
   - Choix 32 : cette phrase prend la place des flèches, qui pousseraient l'autre meuble ; elles reviennent dès qu'on le touche ou le glisse, qu'une mesure est retapée, qu'une table est déplacée, ou à « Annuler ». Aux lectures, 2 sur 2 font alors glisser la table rouge.
   - Essayé et écarté : le titre « 2 meubles à cet endroit » (0 lecteur sur 2 choisissait le bon meuble). « Quel meuble ? » reste.
   - Cuisine sans plaque : « Plaque de cuisson » en tête de la liste des meubles, sans message, et rien de posé tout seul.
+- **Dessins des boutons, C partout** (`tour8/tables-et-noms`, choix 33 à 37), après trois lectures à froid. Un geste, un dessin, sur toutes les fiches (`src/ui/iconesOuvertures.ts`) :
+  - « Mesurer » entre deux points : la règle. « Mesures » d'un mur, d'un meuble, d'une pièce : la cote fléchée entre deux butées.
+  - « Bouger » un mur, « Déplacer » une note : la croix à quatre flèches. Le mur n'a que deux sens : le panneau les nomme dès qu'il s'ouvre.
+  - « Placer » un meuble, « Position » d'une porte ou d'une fenêtre : l'épingle.
+  - Couleur d'un meuble : un pinceau sur rond bleu pâle, puis la couleur choisie. Un filet seulement si elle se perd sur la fiche (presque blanche en clair, presque noire en sombre).
+  - Les autres boutons de la planche, chevron compris : inchangés.
 - **Déjà faits** : caméra gardée d'une pièce à l'autre ; phrase du bas de l'accueil ; scan interrompu annoncé ; meubles posés à la suite.
 - **Défaut, à traiter à part** : assemblage refusé par l'iPhone, la copie de secours garde tous les passages du même repère, la fin normale n'en garde qu'un (`RoomScanManager.swift`, `livrerSiPret`). Simulation d'abord, essai iPhone ensuite.
 
