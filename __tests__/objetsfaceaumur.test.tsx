@@ -208,6 +208,13 @@ describe.each(SCENES)('%s', (_nom, scene, cles) => {
       expect([enLAir(), melees()]).toEqual([[], []]);
       if (photo() !== avantDEtirer) act(() => st().undo());
     }
+    // Face au mur, on le change contre un article du mur : lui seul change, le reste tient.
+    const avantDeRemplacer = photo();
+    appuyer(/^Remplacer$/);
+    appuyer(/^Étagère flottante, /);
+    expect([la(dernier).modele, enLAir(), melees()]).toEqual(['etagereFlottante', [], []]);
+    annulerPuisRefaire(avantDeRemplacer);
+    act(() => st().undo());
     const avant = photo();
     appuyer(/^Retirer$/);
     expect(st().objects.some((o) => o.id === dernier)).toBe(false);
