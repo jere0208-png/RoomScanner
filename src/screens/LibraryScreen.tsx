@@ -59,6 +59,7 @@ import {
   type ActionData,
   type PromptData,
 } from '../components/Sheet';
+import { IconeAccueil } from '../components/IconeAccueil';
 import { MoreDots } from '../components/MoreDots';
 import { pluriel, resumeDuScan } from '../ui/mots';
 import { CloseCross } from '../components/CloseCross';
@@ -1750,18 +1751,8 @@ export function LibraryScreen() {
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityLabel="Nouveau dossier"
             onPress={() => addFolder()}>
-            <Svg width={20} height={20} viewBox="0 0 24 24">
-              {['M12 5 v14', 'M5 12 h14'].map((d) => (
-                <Path
-                  key={d}
-                  d={d}
-                  stroke={palette.blue}
-                  strokeWidth={2.4}
-                  strokeLinecap="round"
-                  fill="none"
-                />
-              ))}
-            </Svg>
+            {/* Un « + » seul promettait un nouveau plan : c'est un dossier, et il se voit. */}
+            <IconeAccueil quoi="nouveauDossier" couleur={palette.blue} taille={24} />
           </Presse>
         )}
       </View>
