@@ -578,7 +578,7 @@ describe('l’élévation du dossier montre ce que l’écran montre', () => {
   it('dessine les meubles devant le mur, nommés et cotés', () => {
     const vu = texte(docFixtures(FX, { elevations: true }, [BIBLIO]));
     // Le nom du meuble et sa hauteur hors tout, comme face au mur.
-    expect(vu).toContain('Rangement');
+    expect(vu).toContain('Bibliothèque');
     expect(vu).toContain('180');
   });
 

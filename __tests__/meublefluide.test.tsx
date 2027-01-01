@@ -210,7 +210,7 @@ function prendre(tree: TestRenderer.ReactTestRenderer, quoi: 'meuble' | 'pivot' 
     const { center } = poignee.props;
     return { id, h: poignee.findAllByType(View)[0].props, x: center.x, y: center.y };
   }
-  const nom = quoi === 'pivot' ? 'Pivoter le meuble' : 'Étirer le côté largeur+';
+  const nom = quoi === 'pivot' ? 'Pivoter le meuble' : 'Étirer le côté droit';
   const v = tree.root.findAll(
     (n) => n.props?.accessibilityLabel === nom && typeof n.props?.onResponderMove === 'function',
   )[0];

@@ -153,10 +153,10 @@ describe('Son nom', () => {
     expect([noms.get('bas'), noms.get('haut')]).toEqual(['Meuble bas', 'Meuble haut']);
     expect(new Set(noms.values()).size).toBe(3);
   });
-  it('un rangement seul garde le sien, comme un nom donné ou du catalogue', () => {
-    expect(nomDansLaPile(HAUT, [HAUT, LINGE], SOL, CUISINE)).toBe('Rangement');
+  it('seul sur son mur, le meuble haut garde son nom, comme un nom donné ou du catalogue', () => {
+    expect(nomDansLaPile(HAUT, [HAUT, LINGE], SOL, CUISINE)).toBe('Meuble haut');
     expect(nomDansLaPile({ ...HAUT, nom: 'Vaisselier' } as ObjectData, TOUS, SOL, CUISINE)).toBe('Vaisselier');
-    expect(nomDansLaPile({ ...BAS, modele: 'meubleTV' } as ObjectData, TOUS, SOL, CUISINE)).not.toBe('Meuble bas');
+    expect(nomDansLaPile({ ...BAS, modele: 'meubleTv' } as ObjectData, TOUS, SOL, CUISINE)).not.toBe('Meuble bas');
   });
   it('deux pareils l’un au-dessus de l’autre : « du dessus », « du dessous »', () => {
     const autre = { ...HAUT, id: 'plus-haut', transform: [...HAUT.transform] };
