@@ -406,10 +406,10 @@ describe('le nom automatique suit le logement (revue « Hugo »)', () => {
   it('un étage de plus se recompte ; un nom choisi reste', () => {
     scanner(T2);
     const avant = st().scanName;
-    expect(avant).toMatch(/^T\d+ · /);
+    expect(avant).toMatch(/^T\d+ du /);
     act(() => st().finalizeEtage(releve(ETAGE) as never, 1));
     expect(st().scanName).not.toBe(avant);
-    expect(st().scanName).toMatch(/^T\d+ · /);
+    expect(st().scanName).toMatch(/^T\d+ du /);
     scanner(T2);
     act(() => st().renameCurrent('Maison Dupont'));
     act(() => st().finalizeEtage(releve(ETAGE) as never, 1));

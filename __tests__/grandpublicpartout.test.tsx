@@ -173,7 +173,7 @@ describe('3 — Mes scans : un salon sans prise n’est pas un salon en défaut'
     ceiling: [],
   };
   // Hors volume, à bonne hauteur : le premier appareil fait commencer la norme.
-  const UNE_PRISE = [{ id: 'f1', wallId: SNAPSHOT_WALLS[0].id, kind: 'prise', along: 0.5, height: 0.25, side: 1 }] as unknown as SavedScan['fixtures'];
+  const UNE_PRISE = [{ id: 'f1', wallId: SNAPSHOT_WALLS[0].id, kind: 'prise', along: 0.5, height: 0.25, side: 1 }] as unknown as NonNullable<SavedScan['fixtures']>;
   const rouges = (modeElec: boolean, fixtures: SavedScan['fixtures'] = []) => {
     enMode(modeElec);
     act(() =>
@@ -191,8 +191,10 @@ describe('3 — Mes scans : un salon sans prise n’est pas un salon en défaut'
     expect(rouges(true)).toBe(0);
   });
 
-  it('électricien, une prise posée : les pièces qui en manquent sortent en défaut', () => {
-    expect(rouges(true, UNE_PRISE)).toBeGreaterThan(0);
+  // MIS À JOUR — 31/12/2026, planche acceptée : ce qui reste à poser n'est pas une faute.
+  it('électricien, une prise bien posée : aucun mur rouge ; trop basse, sa pièce sort en défaut', () => {
+    expect(rouges(true, UNE_PRISE)).toBe(0);
+    expect(rouges(true, UNE_PRISE.map((f) => ({ ...f, height: 0.02 })))).toBeGreaterThan(0);
   });
 });
 
