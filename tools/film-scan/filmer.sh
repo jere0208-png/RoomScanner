@@ -8,8 +8,9 @@
 # Une scène : `tour` ou `boutons`, suivie au besoin de `:calme` (« Réduire les
 # animations ») ou de `:sans` (habillage coupé, pour comparer la cadence).
 # L'INTERRUPTEUR DE SECOURS : `:lent` (dessiner coûte trop), `:chaud` (l'iPhone
-# chauffe), `:panne` (le relevé d'avant s'est arrêté net). L'habillage s'en va,
-# le scan continue.
+# chauffe), `:panne` (le relevé d'avant s'est arrêté net : on tue vraiment l'app
+# pendant qu'il dessine, puis on la rouvre). L'habillage s'en va, le scan continue.
+# `:trou` : un mur manque, et n'arrive qu'à la quarante-quatrième seconde.
 set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
 SORTIE="$1"; shift
@@ -26,6 +27,9 @@ ECHECS=0
 for SCENE in "${SCENES[@]}"; do
   NOM="${SCENE%%:*}"; OPTION=""; [[ "$SCENE" == *:* ]] && OPTION="${SCENE#*:}"
   FICHE="$NOM${OPTION:+-$OPTION}"
+  # Le bash des Mac (3.2) refuse un `case` dans `$( )`.
+  SECOURS=""
+  [[ "$OPTION" =~ ^(lent|chaud|trou)$ ]] && SECOURS="-essai-$OPTION YES"
   echo "::group::$FICHE"
   xcrun simctl spawn "$SIM_UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool "$([ "$OPTION" = calme ] && echo YES || echo NO)"
   xcrun simctl spawn "$SIM_UDID" notifyutil -p com.apple.accessibility.reduce.motion.status || true
@@ -33,8 +37,23 @@ for SCENE in "${SCENES[@]}"; do
   xcrun simctl uninstall "$SIM_UDID" "$APP_ID"
   xcrun simctl install "$SIM_UDID" "$APP_PATH"
   xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
-  xcrun simctl launch "$SIM_UDID" "$APP_ID" -essai-habillage YES -sans-habillage "$([ "$OPTION" = sans ] && echo YES || echo NO)" \
-    $(case "$OPTION" in lent|chaud|panne) echo "-essai-$OPTION YES";; esac)
+  ouvrir() {
+    xcrun simctl launch "$SIM_UDID" "$APP_ID" -essai-habillage YES -sans-habillage "$([ "$OPTION" = sans ] && echo YES || echo NO)" $SECOURS
+  }
+  OUVERTE="$(ouvrir)"; echo "$OUVERTE"
+  if [ "$OPTION" = panne ]; then
+    JOURNAL="$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)/tmp/habillage.log"
+    TEST_RUNNER_APP_ID="$APP_ID" xcodebuild test-without-building \
+      -project "$T/Doigt.xcodeproj" -scheme Doigt -destination "id=$SIM_UDID" -derivedDataPath "$T/dd" \
+      -only-testing:"Doigt/Scan/testTour" > "$T/tue.log" 2>&1 &
+    DOIGT=$!
+    for _ in $(seq 900); do grep -qs "allume" "$JOURNAL" && break; sleep 0.1; done
+    sleep 0.4
+    kill -9 "${OUVERTE##*: }" && echo "app tuée net, pendant qu'elle dessine"
+    wait $DOIGT
+    rm -f "$JOURNAL"
+    ouvrir
+  fi
   FILM="$T/$FICHE.mov"
   xcrun simctl io "$SIM_UDID" recordVideo --codec h264 --force "$FILM" 2> "$T/film.log" &
   PELLICULE=$!

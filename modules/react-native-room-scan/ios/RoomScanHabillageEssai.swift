@@ -40,6 +40,9 @@ final class EssaiDuScan: NSObject {
   private var couverte = 0
   private let lent = UserDefaults.standard.bool(forKey: "essai-lent")
   private let chaud = UserDefaults.standard.bool(forKey: "essai-chaud")
+  /// Le mur de gauche n'est vu qu'à moitié jusqu'à la quarantième seconde : la lueur doit y envoyer.
+  private let troue = UserDefaults.standard.bool(forKey: "essai-trou")
+  private var suites = 0
   private var nomNote = ""
 
   /// La maquette d'Apple, à sa plus grande taille : trois plans gris, à sa place.
@@ -230,6 +233,10 @@ final class EssaiDuScan: NSObject {
       guard let vu = regards[c.forme.id], vu >= 0.5 else { return nil }
       var f = c.forme
       if f.genre == .mur, vu < 1.5 { f.taille.x *= 0.7 }
+      if troue, temps < 44, f.id == "ouest" {
+        f.taille.x = 2.6
+        f.pose.columns.3.z = -1.3
+      }
       return f
     }
     func combien(_ g: FormeDuScan.Genre) -> Int { connus.filter { $0.genre == g }.count }
@@ -250,9 +257,13 @@ final class EssaiDuScan: NSObject {
       ] as [String: Any]]])
     }
     let deja = habillage.mesures()["elements"] as? Int ?? 0
-    habillage.lire(connus, monde: 1, phrase: false, ferme: combien(.mur) == 4, ailleurs: false)
+    habillage.lire(connus, monde: 1, phrase: false, ferme: combien(.mur) == 4 && !troue, ailleurs: false)
     let ici = habillage.mesures()["elements"] as? Int ?? 0
     if ici > deja { noter(String(format: "allume %.1f %d", temps, ici - deja)) }
+    if let s = habillage.mesures()["suites"] as? [[String: Any]], s.count != suites {
+      suites = s.count
+      if let d = s.last { noter("endroit \(d["quoi"] ?? "") \(d["fin"] ?? "") \(d["duree"] ?? "") \(d["lu"] ?? "")") }
+    }
     if let n = habillage.nomDit, n != nomNote {
       nomNote = n
       noter("nom \(n)")

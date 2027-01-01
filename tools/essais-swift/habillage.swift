@@ -193,6 +193,24 @@ private func lAllumage() {
   for k in 0..<10 { if let v = d.lire(deux, oeil: face, phrase: k < 8, t: Double(k) * 0.5) { noms.append(v.nom) } }
   verifier("habillage : aucun nom pendant une phrase d'Apple, le nom juste après", noms == [nil, "Canapé"], "\(noms)")
 
+  // Ce qui est dans une cuisine et un séjour porte son nom ; une chaise, non.
+  func nomme(_ c: String, _ h: Float = 0.8, eau: Bool = false) -> String? { FormeDuScan.nomDuMeuble(c, hauteur: h, eau: eau) }
+  let dits = [nomme("bed"), nomme("television"), nomme("table", 0.45), nomme("table", 0.75), nomme("refrigerator"), nomme("washerDryer"),
+              nomme("dishwasher"), nomme("stove"), nomme("oven"), nomme("storage"), nomme("toilet"), nomme("sink"), nomme("sink", eau: true), nomme("chair")]
+  verifier("habillage : chaque meuble porte le nom qu'il aura au plan",
+           dits == ["Lit", "Télévision", "Table basse", "Table", "Réfrigérateur", "Lave-linge", "Lave-vaisselle", "Plaque de cuisson", "Four", "Rangement", "WC", "Évier", "Lavabo", nil], "\(dits)")
+
+  // Trois meubles nommés d'un coup : on n'attend pas son tour jusqu'à ce que l'utilisateur soit parti.
+  var f = AllumageDuScan()
+  let trio = [forme("a", .meuble, P(-1, 0.5, -2), P(0.6, 0.9, 0.6), nom: "Four"), forme("b", .meuble, P(0, 0.5, -2), P(0.6, 0.9, 0.6), nom: "Table"),
+              forme("c", .meuble, P(1, 0.5, -2), P(0.6, 0.9, 0.6), nom: "Canapé")]
+  var quand: [String: Double] = [:]
+  for k in 0..<24 {
+    let t = Double(k) * 0.5
+    if let v = f.lire(trio, oeil: oeil(0, 2.5, tangage: -0.2), phrase: false, t: t) { for i in v.ids { quand[i] = t } }
+  }
+  verifier("habillage : trois meubles d'un coup, tous allumés en six secondes, deux nommés", quand.count == 3 && quand.values.allSatisfy { $0 <= 6 } && f.etiquettes == 2, "\(quand) \(f.etiquettes)")
+
   // Une lueur, de sa naissance à sa fin.
   var e = AllumageDuScan()
   _ = e.lire([piece()[0]], oeil: o, phrase: false, t: 0)
@@ -469,6 +487,57 @@ private func lesEndroits() {
   var d = Suivi()
   d.jouer(0, 20, tout, ferme: false) { t in (0, 0.3, Float(t) * 0.35, 0.25) }
   verifier("endroits : pas de plafond tant que le contour est ouvert", !d.montres.contains("plafond"), "\(d.montres)")
+
+  // Une minute, et le contour reste ouvert : il le restera. Le plafond se demande quand même.
+  d.jouer(20, 200, tout, ferme: false) { t in (0, 0.3, Float(t) * 0.35, 0.25) }
+  verifier("endroits : après une minute, le plafond même si le contour reste ouvert", d.montres.contains("plafond"), "\(d.montres)")
+  verifier("endroits : chacun dit ce qu'il est devenu",
+           d.g.suites.count >= d.g.montres - 1 && d.g.suites.filter { $0.fin == "lu" }.count == d.g.reussis && d.g.suites.allSatisfy { $0.duree >= 0 && $0.duree < 40 }, "\(d.g.suites)")
+
+  /*
+    LA BAIE QUE ROOMPLAN PREND POUR UNE PORTE, sous une retombée : son mur
+    s'arrête au bas du coffre, et le plafond est plus haut. Vu sur un vrai relevé.
+  */
+  var basse = piece().filter { !$0.enVolume && $0.genre != .porte && $0.genre != .fenetre }
+  basse[0] = forme("nord", .mur, P(0, 1.1, -2.5), P(4, 2.2, 0))
+  let baieP = forme("baie", .porte, P(0, 1.05, -2.5), P(1.6, 2.1, 0))
+  let etroite = forme("etroite", .porte, P(0, 1.05, -2.5), P(0.83, 2.1, 0))
+  let surBaie = EndroitsDeLaPiece.trouver(basse + [baieP], oeil: P(0, 1.5, 0)).first { $0.rang == .dessus }
+  verifier("endroits : au-dessus d'une grande baie rendue en porte, jusqu'au plafond et non au haut de son mur ; pas d'une porte de chambre",
+           surBaie.map { abs($0.pans[0].o.y - 2.1) < 0.01 && abs($0.pans[0].v.y - 0.4) < 0.01 } ?? false
+             && !EndroitsDeLaPiece.trouver(basse + [etroite], oeil: P(0, 1.5, 0)).contains { $0.rang == .dessus }, "\(String(describing: surBaie?.pans[0].v))")
+
+  // LE TROU DU CONTOUR : le mur est manque. Une lueur, une fois ; il se ferme, c'est lu ; il reste ouvert, on n'insiste pas.
+  let sansEst = piece().filter { !$0.enVolume && $0.genre == .mur && $0.id != "est" }
+  let court = forme("est", .mur, P(2, 1.25, -1.4), P(2.2, 2.5, 0), tour: .pi / 2)
+  let troue = sansEst + [court]
+  let trou = EndroitsDeLaPiece.trous(troue, oeil: P(0, 1.5, 0))
+  verifier("endroits : le trou du contour, au milieu de ce qui manque",
+           trou.count == 1 && abs((trou.first?.centre.x ?? 0) - 2) < 0.05 && abs((trou.first?.centre.z ?? 0) - 1.1) < 0.1, "\(trou.map { $0.centre })")
+  let passage = forme("passage", .ouverture, P(2, 1.05, 1.1), P(2, 2.1, 0), tour: .pi / 2)
+  let haute = forme("haute", .meuble, P(1.5, 1.2, 1.1), P(0.9, 2.4, 2.4))
+  let isole = forme("isole", .mur, P(0, 1.25, 0.6), P(1, 2.5, 0))
+  verifier("endroits : ni contour fermé, ni passage reconnu, ni mur seul ne font un trou, et rien derrière une armoire",
+           trou.count == 1 && EndroitsDeLaPiece.trous(tout, oeil: P(0, 1.5, 0)).isEmpty && EndroitsDeLaPiece.trous(troue + [passage], oeil: P(0, 1.5, 0)).isEmpty
+             && EndroitsDeLaPiece.trous(tout + [isole], oeil: P(0, 1.5, 0)).isEmpty && !EndroitsDeLaPiece.trouver(troue + [haute], oeil: P(0, 1.5, 0)).contains { $0.rang == .trou })
+  var f = Suivi()
+  f.jouer(0, 200, troue, ferme: false) { t in (0, 0.3, 0, -0.45) }
+  let trousMontres = f.montres.filter { $0.hasPrefix("trou") }
+  verifier("endroits : un passage laissé ouvert se montre une fois, puis plus rien",
+           trousMontres.count == 1 && f.g.suites.filter { $0.rang == .trou }.map { $0.fin } == ["dehors"], "\(f.montres) \(f.g.suites)")
+  // Il ignore deux angles le temps que RoomPlan pose ses murs : le mur absent n'attend ni les suivants, ni le long silence.
+  let quandTrou = f.g.suites.first { $0.rang == .trou }?.a ?? 999
+  verifier("endroits : on ignore tout, et le mur qui manque se dit dans la demi-minute",
+           quandTrou <= 30, "\(quandTrou) s ; \(f.g.suites.map { "\($0.rang) \($0.a)" })")
+  var h = Suivi()
+  var ferme = false
+  for k in 0..<100 where !ferme {
+    h.jouer(Double(k), Double(k + 1), troue, ferme: false) { _ in (0, 0.3, 0, -0.45) }
+    ferme = h.montres.last?.hasPrefix("trou") ?? false
+  }
+  let quandT = h.g.suites.count
+  h.jouer(100, 104, tout) { _ in (0, 0.3, -.pi / 2, 0) }
+  verifier("endroits : le mur arrive, le trou est lu", ferme && h.g.suites.count > quandT && h.g.suites[quandT].rang == .trou && h.g.suites[quandT].fin == "lu", "\(h.g.suites)")
 
   // La lueur : en haut quand c'est au-dessus, à droite quand c'est à droite, et dans le dos, sur un côté.
   let bas = oeil(0, 0.3, tangage: -0.5)

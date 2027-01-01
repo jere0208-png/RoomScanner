@@ -29,17 +29,20 @@ import {
   cuisineBas,
   deplacer,
   electromenager,
+  evierDeCuisine,
   joint,
   livres,
   meubleHaut,
   pieds,
   poignee,
   portes,
+  mitigeurDeBain,
   robinet,
   semerDesFeuilles,
   table,
   tiroirs,
   tourner,
+  tuyau,
   type Commande,
   type Gabarit,
   type Matiere,
@@ -430,29 +433,8 @@ const congelateur: Fabrique = (a, { W, D, H }, c) => {
   poignee(a, W / 2 - 0.05, H * 0.6, zF, Math.min(0.5, H * 0.35), true);
 };
 
-/** L'ÉVIER DOUBLE : deux cuves d'inox dans le plan, un seul robinet. */
-const evierDouble: Fabrique = (a, g, c) => {
-  const { W, D, H } = g;
-  cuisineBas(a, g, c, true);
-  const e = 0.038;
-  const [z0, z1, y0] = [-D / 2 + 0.07, D / 2 - 0.12, H - e];
-  const quartz = c.dessus ?? TEINTES.quartz;
-  const l = Math.min(0.42, W * 0.33);
-  const x0 = -W / 2 + Math.max(0.05, W * 0.06);
-  const cuves: [number, number][] = [[x0, x0 + l], [x0 + l + 0.04, x0 + 2 * l + 0.04]];
-  a.boite(-W / 2, W / 2, y0, H, -D / 2, z0, 'pierre', quartz, { r: 0.003 });
-  a.boite(-W / 2, W / 2, y0, H, z1, D / 2, 'pierre', quartz, { r: 0.003 });
-  for (const [b0, b1] of [[-W / 2, x0], [x0 + l, x0 + l + 0.04], [x0 + 2 * l + 0.04, W / 2]]) a.boite(b0, b1, y0, H, z0, z1, 'pierre', quartz);
-  for (const [b0, b1] of cuves) {
-    a.boite(b0 + 0.001, b1 - 0.001, H - 0.2, H, z0 + 0.001, z1 - 0.001, 'inox', TEINTES.inox, { r: 0.025, seg: 2, dedans: true, sans: ['haut'] });
-    coinsDeCuve(a, b0, b1, z0, z1, 0.025, 2, H - 0.0005, 'inox', TEINTES.inox);
-    a.tour([[0, H - 0.199], [0.03, H - 0.199], [0.03, H - 0.198], [0, H - 0.198]], (b0 + b1) / 2, (z0 + z1) / 2, 'chrome', TEINTES.chrome, { seg: 14 });
-  }
-  robinet(a, x0 + l + 0.02, H, z1 + 0.05, 0.3, 0.2);
-  // L'égouttoir : des rainures dans le plan, à droite.
-  const xr = x0 + 2 * l + 0.09;
-  for (let k = 0; xr + k * 0.05 < W / 2 - 0.05; k++) a.boite(xr + k * 0.05, xr + k * 0.05 + 0.012, H + 0.0004, H + 0.0012, z0 + 0.03, z1 - 0.02, 'inox', TEINTES.inoxBrosse, { sans: ['bas'] });
-};
+/** L'ÉVIER DOUBLE : deux cuves, un égouttoir, un seul mitigeur (voir `evierDeCuisine`). */
+const evierDouble: Fabrique = (a, g, c) => evierDeCuisine(a, g, c, 2);
 
 /** LA HOTTE INCLINÉE : une vitre noire penchée, son conduit d'acier au mur. */
 const hotteInclinee: Fabrique = (a, { W, D, H }, c) => {
@@ -713,8 +695,7 @@ const baignoireIlot: Fabrique = (a, { W, D, H }) => {
   a.tour([[0, fond + 0.001], [0.032, fond + 0.001, true], [0.032, fond + 0.006], [0, fond + 0.007]], R * 0.4, 0, 'chrome', TEINTES.chrome, { seg: 16 });
   // La colonne de remplissage, au sol, du côté du mur.
   const [x, z] = [R * 0.55, D / 2 - 0.025];
-  a.tube([x, 0, z], [x, H + 0.3, z], 0.014, 0.014, 'chrome', TEINTES.chrome, { seg: 12 });
-  a.tube([x, H + 0.28, z], [x, H + 0.28, z - 0.2], 0.012, 0.012, 'chrome', TEINTES.chrome, { seg: 10 });
+  tuyau(a, [[x, 0, z], [x, H + 0.24, z], [x, H + 0.275, z - 0.03], [x, H + 0.28, z - 0.07], [x, H + 0.28, z - 0.25], [x, H + 0.25, z - 0.27]], 0.014, [1, 0, 0]);
 };
 
 /** LA BAIGNOIRE D'ANGLE : deux côtés au mur, le devant arrondi. */
@@ -742,9 +723,7 @@ const baignoireAngle: Fabrique = (a, { W, D, H }) => {
   a.bande(haut(dedans, H), haut(creux, fond), versDedans, versDedans, 'ceramique', cer);
   a.polygone(haut(creux, fond), [0, 1, 0], 'ceramique', cer);
   // Le mitigeur dans l'angle.
-  const [x, z] = [W / 2 - 0.12, D / 2 - 0.045];
-  a.tube([x, H, z], [x, H + 0.1, z], 0.018, 0.016, 'chrome', TEINTES.chrome, { seg: 12 });
-  a.tube([x, H + 0.09, z], [x - 0.1, H + 0.09, z - 0.1], 0.012, 0.012, 'chrome', TEINTES.chrome, { seg: 10 });
+  a.avec(composer(deplacer(W / 2 - 0.085, 0, D / 2 - 0.085), tourner('y', -Math.PI / 4)), () => mitigeurDeBain(a, 0, H, 0, 0.2));
 };
 
 /** LA BAIGNOIRE-DOUCHE : la baignoire, sa paroi de verre et sa colonne. */

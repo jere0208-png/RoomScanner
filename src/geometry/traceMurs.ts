@@ -410,6 +410,10 @@ function epaisseurAuBout(p: Pt, vers: Pt, walls: WallSeg[]): number {
   return retraitDuBout(walls, essai, p);
 }
 
+/** La longueur d'un mur POSÉ du tracé, de nu à nu : celle que la loupe disait au lâcher. `walls` : les murs du plan. */
+export const longueurAuNu = (a: Pt, b: Pt, walls: WallSeg[]): number =>
+  auCentimetre(Math.max(0, dist(a, b) - epaisseurAuBout(a, b, walls) - epaisseurAuBout(b, a, walls)));
+
 /**
  * LE MUR VA JUSQU'AU MUR, ET N'Y PASSE PAS PAR MÉGARDE — essai d'un T2 à main
  * levée : une cloison partie trente centimètres trop loin du mur laissait un

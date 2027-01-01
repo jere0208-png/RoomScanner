@@ -10,7 +10,7 @@ name: SDK Apple (scan)
 on:
   workflow_dispatch:
   push:
-    branches: [tour/lidar, tour/lidar-2, tour/scan-secours, tour/image-nette, tour/coffre-du-mur, tour/carte-plafond, tour8/scan-b, tour8/couleur-au-scan, tour8/cuisine-vraie]
+    branches: [tour/lidar, tour/lidar-2, tour/scan-secours, tour/image-nette, tour/coffre-du-mur, tour/recalage, tour/carte-plafond, tour8/scan-b, tour8/scan-b2, tour8/passages-gardes, tour8/scan-b3, tour8/couleur-au-scan, tour8/cuisine-vraie]
     paths:
       - '.github/workflows/sdk-apple.yml'
       - 'tools/essais-swift/**'
@@ -18,6 +18,7 @@ on:
       - 'modules/react-native-room-scan/ios/RoomScanAbords.swift'
       - 'modules/react-native-room-scan/ios/RoomScanMemoire.swift'
       - 'modules/react-native-room-scan/ios/RoomScanReperes.swift'
+      - 'modules/react-native-room-scan/ios/RoomScanRetour.swift'
       - 'modules/react-native-room-scan/ios/RoomScanMaillage.swift'
       - 'modules/react-native-room-scan/ios/RoomScanReliefRegle.swift'
       - 'modules/react-native-room-scan/ios/RoomScanCopie.swift'
@@ -52,7 +53,7 @@ jobs:
           IOS=../modules/react-native-room-scan/ios
           swiftc -O -swift-version 5 -I . -L . -lARKit -lsimd $S/main.swift $S/reperes.swift $S/vue.swift $S/abords.swift $S/secours.swift $S/habillage.swift $S/peinture.swift $S/dessus.swift $IOS/RoomScanDessus.swift $IOS/RoomScanSecours.swift $IOS/RoomScanHabillageRegle.swift $IOS/RoomScanEndroits.swift $IOS/RoomScanLectureEnDirect.swift \
             $IOS/RoomScanReliefRegle.swift $IOS/RoomScanLecture.swift $IOS/RoomScanAbords.swift $IOS/RoomScanMemoire.swift $IOS/RoomScanVue.swift \
-            $IOS/RoomScanReperes.swift $IOS/RoomScanMaillage.swift $IOS/RoomScanPeinture.swift -o essais 2> compile.txt || { cat compile.txt; grep -m5 'error:' compile.txt | sed 's/^/::error::/'; exit 1; }
+            $IOS/RoomScanReperes.swift $IOS/RoomScanRetour.swift $IOS/RoomScanMaillage.swift $IOS/RoomScanPeinture.swift -o essais 2> compile.txt || { cat compile.txt; grep -m5 'error:' compile.txt | sed 's/^/::error::/'; exit 1; }
           # Les échecs ressortent aussi en annotations : elles se lisent sans le journal.
           set -o pipefail
           ./essais | tee sortie.txt || { grep 'RATÉ ' sortie.txt | head -9 | sed 's/^/::error::/'; exit 1; }

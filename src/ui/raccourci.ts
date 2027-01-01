@@ -11,12 +11,11 @@
  * CE QUI VIT ICI, C'EST LA DÉCISION, et elle mérite d'être à part.
  *
  * Un raccourci ne dit pas seulement « scanne » : il arrive à un moment, et
- * l'application est quelque part. Sur l'accueil, c'est simple. Mais si un
- * plan est OUVERT AVEC DES MODIFICATIONS NON ENREGISTRÉES, partir scanner
- * les perd — et personne ne relie une perte de travail à une phrase dite
- * trente secondes plus tôt. Pire : le silence ferait croire que le raccourci
- * n'a pas marché, on le redirait, et le plan serait perdu au second essai.
- * On refuse, et on dit pourquoi.
+ * l'application est quelque part. Pendant un scan ou à la caméra, il ne fait
+ * rien : ces écrans ne se quittent pas au milieu. Partout ailleurs, il obéit,
+ * et `App` RANGE d'abord le plan en cours, comme la flèche de retour. Il
+ * refusait (« Enregistrez le plan en cours… ») : une consigne pour un travail
+ * que l'app sait faire seule.
  *
  * ET LE RACCOURCI NE FRANCHIT PAS LA BARRIÈRE DU PALIER GRATUIT. Il rend
  * « scanner », et c'est l'accueil qui l'exécute par SON chemin — celui du
@@ -36,8 +35,7 @@ export const PREFIXE_OUVRIR = 'ouvrir-plan:';
 export type SuiteDuRaccourci =
   | { faire: 'scanner' }
   | { faire: 'ouvrir'; id: string }
-  | { faire: 'rien' }
-  | { faire: 'dire'; message: string };
+  | { faire: 'rien' };
 
 /**
  * Que faire d'une demande de raccourci, vu où l'on est.
@@ -49,22 +47,11 @@ export type SuiteDuRaccourci =
 export function suiteDuRaccourci(etat: {
   demande: string | null;
   screen: string;
-  dirty: boolean;
 }): SuiteDuRaccourci {
-  /*
-    OUVRIR UN PLAN TROUVÉ DANS SPOTLIGHT : la même prudence qu'un scan. On
-    ne quitte pas un relevé en cours, et un plan modifié ne se laisse pas
-    remplacer en silence.
-  */
+  // Un plan trouvé dans Spotlight ne fait pas plus quitter un relevé en cours.
   if (etat.demande?.startsWith(PREFIXE_OUVRIR)) {
     const id = etat.demande.slice(PREFIXE_OUVRIR.length);
     if (!id || etat.screen === 'scan' || etat.screen === 'camera') return { faire: 'rien' };
-    if (etat.dirty && etat.screen !== 'home') {
-      return {
-        faire: 'dire',
-        message: 'Enregistrez le plan en cours avant d’en ouvrir un autre.',
-      };
-    }
     return { faire: 'ouvrir', id };
   }
   if (etat.demande !== RACCOURCI_SCAN) return { faire: 'rien' };
@@ -72,12 +59,7 @@ export function suiteDuRaccourci(etat: {
   // recommencer jetterait le relevé en cours, et ces écrans ne se quittent
   // pas au milieu.
   if (etat.screen === 'scan' || etat.screen === 'camera') return { faire: 'rien' };
-  if (etat.screen === 'home' || !etat.dirty) return { faire: 'scanner' };
-  return {
-    faire: 'dire',
-    message:
-      'Enregistrez le plan en cours avant de démarrer un nouveau relevé.',
-  };
+  return { faire: 'scanner' };
 }
 
 /**

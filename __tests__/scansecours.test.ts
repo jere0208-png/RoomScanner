@@ -120,6 +120,29 @@ describe('à la relance', () => {
     expect(b.objects).toHaveLength(1);
   });
 
+  /*
+    L'IPHONE REFUSE DE RÉUNIR : ses passages arrivent bout à bout, d'une copie ou
+    de « Terminer ». Une pause peut glisser de vingt centimètres.
+  */
+  it.each([0.05, 0.12, 0.2])('une pièce coupée puis finie, et la voisine, glissées de %s m : rien en double', (d) => {
+    const une = [surface('an', 2, 0, 4), surface('ao', 0, 1, 2, true)];
+    const finie = chambre('b', d);
+    const voisine = [
+      surface('cn', 5.6 + d, d, 3), surface('cs', 5.6 + d, 3 + d, 3),
+      surface('co', 4.1 + d, 1.5 + d, 3, true), surface('ce', 7.1 + d, 1.5 + d, 3, true),
+    ];
+    st().finalize({
+      modelPath: '', sections: [], sols: [], surfaces: [...une, ...finie.surfaces, ...voisine], objects: finie.objects,
+    } as never);
+    expect(st().rooms).toHaveLength(2);
+    expect(st().walls.length).toBeLessThanOrEqual(9);
+    const long = st().walls.reduce((s, w) => s + Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z), 0);
+    // Quatorze mètres autour de la première, neuf de plus pour la voisine.
+    expect(Math.abs(long - 23)).toBeLessThan(1);
+    expect(st().openings).toHaveLength(1);
+    expect(st().objects).toHaveLength(1);
+  });
+
   it('un brouillon déjà là passe devant (la copie : voir `copieetbrouillon`)', async () => {
     mockPrendre.mockResolvedValue(copie());
     await st().loadSaves();

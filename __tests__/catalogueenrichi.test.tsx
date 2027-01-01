@@ -159,11 +159,11 @@ describe('la feuille « Ajouter un meuble » se range par familles', () => {
     act(() => famille(t, 'Décoration').props.onPress());
     let vus = textes(t);
     expect(vus).toContain('Horloge murale');
-    expect(vus).not.toContain('Lit double 140');
+    expect(vus).not.toContain('Canapé 2 places');
     expect(famille(t, 'Décoration').props.accessibilityState).toEqual({ selected: true });
     act(() => famille(t, 'Tout').props.onPress());
     vus = textes(t);
-    expect(vus).toContain('Lit double 140');
+    expect(vus).toContain('Canapé 2 places');
     act(() => t.unmount());
   });
 });

@@ -47,6 +47,11 @@ if secours:
             fautes.append("le scan ne reprend pas sa cadence une fois l'habillage parti")
         if tard:
             fautes.append(f'il dessine encore après son départ : {tard[0]}')
+if option == 'trou':
+    fins = [q.split()[1:3] for _, q in lignes if q.startswith('endroit ')]
+    print('  endroits :', ', '.join(' '.join(f) for f in fins) or 'aucun')
+    if sum(f[0] == 'trou' for f in fins) != 1:
+        fautes.append('le mur qui manque doit se montrer une fois, et une seule')
 if '-sans' in nom and allumes:
     fautes.append('coupé, et pourtant quelque chose s’est allumé')
 if nom.startswith('tour') and '-sans' not in nom and not secours and sum(int(n) for _, n in allumes) < 8:
