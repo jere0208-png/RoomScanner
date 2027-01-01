@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import * as Natif from 'react-native-room-scan';
 
 /**
@@ -21,4 +22,25 @@ export function secoursDePremiereImage(decouvrir: () => void): () => void {
   if (premiereImageSure()) return () => {};
   const h = setTimeout(decouvrir, SECOURS_PREMIERE_IMAGE);
   return () => clearTimeout(h);
+}
+
+/**
+ * ET SI ELLE NE VIENT JAMAIS — mémoire pleine, dessin refusé. On ne découvre
+ * toujours pas le vide : on le dit, et l'on montre la sortie. L'image peut encore
+ * arriver (vingt-six secondes vues à froid), donc rien n'est abandonné.
+ */
+export const PLUS_LONG_QUE_PREVU = 'C’est plus long que prévu. Votre plan est intact : vous pouvez y revenir.';
+
+/** Vrai quand on `attend` depuis plus longtemps que le secours. */
+export function usePlusLongQuePrevu(attend: boolean): boolean {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    if (!attend) return;
+    const h = setTimeout(() => setLong(true), SECOURS_PREMIERE_IMAGE);
+    return () => {
+      clearTimeout(h);
+      setLong(false);
+    };
+  }, [attend]);
+  return attend && long;
 }

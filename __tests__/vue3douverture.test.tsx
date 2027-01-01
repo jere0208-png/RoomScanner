@@ -60,7 +60,7 @@ import { AccessibilityInfo, View } from 'react-native';
 import { Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Iso3DView } from '../src/components/Iso3DView';
-import { SECOURS_PREMIERE_IMAGE } from '../src/ui/premiereImage';
+import { PLUS_LONG_QUE_PREVU, SECOURS_PREMIERE_IMAGE } from '../src/ui/premiereImage';
 import { buildScene } from '../src/geometry/scene3d';
 import { useScanStore } from '../src/store/scanStore';
 import { appartementExemple } from '../src/data/exemple';
@@ -200,6 +200,7 @@ describe('l’attente de la première image', () => {
         jest.advanceTimersByTime(3 * SECOURS_PREMIERE_IMAGE);
       });
       expect(attente(t)).toHaveLength(1);
+      expect(attente(t)[0].props.accessibilityLabel).toBe(PLUS_LONG_QUE_PREVU);
       expect(onPrete).not.toHaveBeenCalled();
       act(() => {
         natif(t).props.onPremiereImage();

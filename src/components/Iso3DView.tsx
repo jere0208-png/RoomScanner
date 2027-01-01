@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, PanResponder, StyleSheet, View } from 'react-native';
+import { Animated, Easing, PanResponder, StyleSheet, Text, View } from 'react-native';
 import Svg, {
   Circle,
   ClipPath,
@@ -40,7 +40,7 @@ import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { grouperTraces } from '../ui/traces';
-import { secoursDePremiereImage } from '../ui/premiereImage';
+import { PLUS_LONG_QUE_PREVU, secoursDePremiereImage, usePlusLongQuePrevu } from '../ui/premiereImage';
 import { facadesACoter } from '../geometry/cotes3d';
 import { facadesEpaisses } from '../geometry/poche';
 import { obstaclesDesCotes, pleinsDeLaMaison, rangerLesCotes } from '../ui/cotesEcran';
@@ -1802,6 +1802,7 @@ export function Iso3DView({
   }, [vueNativeAffichee]);
   const surPremiereImage = useCallback(() => setPremiereImage('dessinee'), []);
   const attenteNative = vueNativeAffichee && !premiereImage;
+  const tropLong = usePlusLongQuePrevu(attenteNative);
   const prete = useRef(onPrete);
   prete.current = onPrete;
   // Avant la mise en page, rien n'est monté : ce n'est pas encore « prête ».
@@ -3921,7 +3922,7 @@ export function Iso3DView({
             <View
               testID="maquette-attente"
               accessible
-              accessibilityLabel="Préparation de la vue 3D"
+              accessibilityLabel={tropLong ? PLUS_LONG_QUE_PREVU : 'Préparation de la vue 3D'}
               style={[StyleSheet.absoluteFill, styles.attente]}>
               {silhouette && (
                 <Svg width={layout.w} height={layout.h}>
@@ -3934,6 +3935,7 @@ export function Iso3DView({
                   />
                 </Svg>
               )}
+              {tropLong && <Text style={styles.attenteLongue}>{PLUS_LONG_QUE_PREVU}</Text>}
             </View>
           )}
         </View>
@@ -3951,4 +3953,14 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   // Le fond de la carte, pour couvrir l'image par défaut de SceneKit.
   attente: { backgroundColor: c.surface },
+  attenteLongue: {
+    position: 'absolute',
+    top: '70%',
+    alignSelf: 'center',
+    maxWidth: 280,
+    textAlign: 'center',
+    color: c.ink,
+    fontSize: 15,
+    fontWeight: '600',
+  },
 }));

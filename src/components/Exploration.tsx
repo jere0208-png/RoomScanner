@@ -79,7 +79,7 @@ import { usePriseDeVue } from '../ui/partageRendu';
 import { AlerteHote } from './AlerteHote';
 import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
-import { SECOURS_PREMIERE_IMAGE, premiereImageSure } from '../ui/premiereImage';
+import { PLUS_LONG_QUE_PREVU, SECOURS_PREMIERE_IMAGE, premiereImageSure, usePlusLongQuePrevu } from '../ui/premiereImage';
 import { DELAI_EN_LISTE, Presse } from './Presse';
 
 /*
@@ -956,6 +956,10 @@ export function Exploration({
     };
   }, [visitePrevue, voileEntree]);
   const vueNativeMontee = visitePrevue && carteLibre;
+  const tropLong = usePlusLongQuePrevu(visitePrevue && !premiereImage);
+  useEffect(() => {
+    if (tropLong) annoncer(PLUS_LONG_QUE_PREVU);
+  }, [tropLong]);
 
   useEffect(() => {
     if (!premiereImage) return;
@@ -1341,7 +1345,7 @@ export function Exploration({
                   reduit={reduit}
                   teinte={teinte}
                 />
-                <Text style={styles.voileTexte}>Préparation de la visite…</Text>
+                <Text style={styles.voileTexte}>{tropLong ? PLUS_LONG_QUE_PREVU : 'Préparation de la visite…'}</Text>
               </>
             )}
           </Animated.View>
@@ -1667,7 +1671,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     voileEntree: { alignItems: 'center', justifyContent: 'center', gap: 20 },
     // Le ciel du voile est clair dans les deux thèmes : l'encre aussi est la même.
-    voileTexte: { color: light.ink, fontSize: 15, fontWeight: '600' },
+    voileTexte: { color: light.ink, fontSize: 15, fontWeight: '600', textAlign: 'center', maxWidth: 280 },
     nomDePiece: {
       position: 'absolute',
       top: '42%',

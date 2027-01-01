@@ -64,6 +64,7 @@ import { detectRooms, roomParts, type Pt, type RoomShape, type WallSeg } from '.
 import { luminance, pointInPolygon } from '../src/geometry/appearance';
 import { appartementExemple } from '../src/data/exemple';
 import { useScanStore } from '../src/store/scanStore';
+import { PLUS_LONG_QUE_PREVU } from '../src/ui/premiereImage';
 import { light as lightPalette } from '../src/theme';
 
 beforeAll(() => jest.useFakeTimers());
@@ -259,9 +260,11 @@ describe('1. l’entrée en visite : un écran d’attente, puis un fondu', () =
       act(() => {
         jest.advanceTimersByTime(3 * SECOURS_PREMIERE_IMAGE);
       });
-      expect(textes(t)).toContain('Préparation de la visite…');
+      // Une préparation qui échoue n'enferme personne : on le dit, et la sortie est là.
+      expect(textes(t)).toContain(PLUS_LONG_QUE_PREVU);
+      expect(t.root.findAll((n) => n.props.accessibilityLabel === 'Retour au plan' && !!n.props.onPress).length).toBeGreaterThan(0);
       act(() => natif(t).props.onPremiereImage());
-      expect(textes(t)).not.toContain('Préparation de la visite…');
+      expect(textes(t)).not.toContain(PLUS_LONG_QUE_PREVU);
     } finally {
       annonce.mockReturnValue(false);
     }
