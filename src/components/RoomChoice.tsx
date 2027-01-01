@@ -188,7 +188,7 @@ export function RoomChoice({
         <Text style={[styles.nom, quatre && styles.nomSerre]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
           Sur mesure
         </Text>
-        <LigneDeTuile style={styles.cotes}>{quatre ? 'Vos cotes' : 'À vos dimensions'}</LigneDeTuile>
+        <LigneDeTuile style={styles.cotes}>{quatre ? 'Vos mesures' : 'À vos dimensions'}</LigneDeTuile>
       </Presse>
     </View>
   );

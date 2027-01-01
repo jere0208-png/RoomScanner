@@ -16,6 +16,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import { useScanStore } from '../src/store/scanStore';
 import { MODELES_DE_PIECE } from '../src/screens/result/AddRoomSheet';
 import { ceQuElleA, motDeLaPiece } from '../src/ui/motDeLaPiece';
+import { battantsDesPortes, dansLeBattant } from '../src/geometry/passage';
 import { CATALOGUE, modeleDe } from '../src/geometry/modelesOuvertures';
 import { niveauDe, segLength, type WallSeg } from '../src/geometry/floorplan';
 import { SNAPSHOT_OPENINGS, SNAPSHOT_ROOMS, SNAPSHOT_WALLS } from '../src/export/snapshotFixture';
@@ -74,7 +75,7 @@ describe.each(Object.keys(PLANS))('sur un plan : %s', (plan) => {
     if (murs.length > 0)
       for (let x = Math.min(...xs) - 1.5; x <= Math.max(...xs) + 1.5; x += PAS)
         for (let z = Math.min(...zs) - 1.5; z <= Math.max(...zs) + 1.5; z += PAS) chemins.push({ doigt: { x, z } });
-    const vu: Record<string, number> = { poses: 0, avecPorte: 0, passageLibre: 0, sansPorte: 0, elargies: 0, murPlein: 0, changees: 0, bridees: 0 };
+    const vu: Record<string, number> = { poses: 0, avecPorte: 0, passageLibre: 0, sansPorte: 0, genees: 0, elargies: 0, murPlein: 0, changees: 0, bridees: 0 };
     const mal: string[] = [];
     for (const m of MODELES_DE_PIECE.filter((x) => process.env.TABLEAU || /^(Chambre|WC|Couloir|Garage)$/.test(x.nom)))
       for (const ou of chemins) {
@@ -97,6 +98,7 @@ describe.each(Object.keys(PLANS))('sur un plan : %s', (plan) => {
         vu.avecPorte++;
         const neuve = st().rooms.find((r) => r.id === id)!.baiesPosees?.some((b) => b.id === quoi.entree);
         if (neuve && defaut(quoi.entree!)) mal.push(`${cas} : porte ${defaut(quoi.entree!)}`);
+        if (neuve && st().objects.some((o) => dansLeBattant(battantsDesPortes(st().openings, st().walls, st().rooms), quoi.entree!, o))) vu.genees++;
         const pose = garde();
         if (ou?.doigt) continue;
         // Élargie ensuite à la main, de quinze centimètres : elle grandit, ou le mur est plein.

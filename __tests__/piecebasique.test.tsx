@@ -173,15 +173,16 @@ describe('la piece neuve sur le plan', () => {
     arbre = null;
   });
 
-  function plan(neuve: boolean) {
+  /** `dessinee` : ses murs sont posés à la main, et non relevés au scan. */
+  function plan(neuve: boolean, dessinee = true) {
     let tree!: TestRenderer.ReactTestRenderer;
     act(() => {
       useScanStore.setState({
-        walls: MURS,
+        walls: MURS.map((w) => ({ ...w, auNu: dessinee || undefined })),
         openings: [],
         objects: [],
         rooms: [
-          { id: 'r1', name: 'Chambre', floor: null, neuve: neuve || undefined },
+          { id: 'r1', name: 'Chambre', floor: null, neuve: neuve || undefined, wallIds: MURS.map((w) => w.id) },
         ],
         fixtures: [],
         ceiling: [],
@@ -238,8 +239,9 @@ describe('la piece neuve sur le plan', () => {
     for (const c of COTES) expect(poignee(tree, c).length).toBeGreaterThan(0);
   });
 
-  it('et les retire quand la piece est arretee', () => {
-    const tree = plan(false);
+  it('les garde une fois la piece posée (choix 50), et n’en montre aucune sur des murs relevés', () => {
+    for (const c of COTES) expect(poignee(plan(false), c).length).toBeGreaterThan(0);
+    const tree = plan(false, false);
     for (const c of COTES) expect(poignee(tree, c)).toHaveLength(0);
   });
 });

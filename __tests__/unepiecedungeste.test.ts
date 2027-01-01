@@ -10,6 +10,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import { useScanStore } from '../src/store/scanStore';
 import { insidePoly, niveauDe, roomParts, segLength, type Pt, type WallSeg } from '../src/geometry/floorplan';
 import { perceeDans } from '../src/geometry/apresLeGeste';
+import { battantsDesPortes, dansLeBattant } from '../src/geometry/passage';
 import { ceQuElleA, motDeLaPiece } from '../src/ui/motDeLaPiece';
 
 const st = () => useScanStore.getState();
@@ -314,4 +315,26 @@ it('cas 7 : un seul « Annuler » rend tout, appui après appui', () => {
     st().undo();
     expect(photo()).toBe(attendu);
   }
+});
+
+describe('la porte d’entrée du logement reste une porte d’entrée', () => {
+  const dehors = (id: string) => st().rooms.filter((r) => r.wallIds?.some((w) => st().walls.some((m) => m.id === w && perceeDans(st().openings.find((o) => o.id === id)!, m, st().walls)))).length === 1;
+  it('sur l’exemple, les WC ne se posent pas devant', () => {
+    st().ouvrirExemple();
+    const avant = st().openings.filter((o) => o.type === 'door' && dehors(o.id)).map((o) => o.id);
+    expect(avant).toHaveLength(1);
+    st().poserUnePiece(1.4, 1, 'WC');
+    expect(dehors(avant[0])).toBe(true);
+    expect(baiesDe('WC').filter((o) => o.type === 'door')).toHaveLength(1);
+    expect(mot('WC')).toBe('WC posés');
+    // Ni une porte qui s'ouvre sur une plante : le bouclier de l'app l'aurait signalé aussitôt.
+    const battants = battantsDesPortes(st().openings, st().walls, st().rooms);
+    const sienne = baiesDe('WC').find((o) => o.type === 'door')!.id;
+    expect(st().objects.filter((o) => dansLeBattant(battants, sienne, o)).map((o) => o.category)).toEqual([]);
+  });
+  it('un appartement monté pièce par pièce en garde une', () => {
+    for (const [nom, l, p] of [['Séjour', 5, 4], ['Chambre', 3.4, 3], ['Cuisine', 3.2, 2.6], ['Salle de bains', 2.4, 2], ['WC', 1.4, 1]] as const) st().poserUnePiece(l, p, nom);
+    expect(st().openings.filter((o) => o.type === 'door' && dehors(o.id))).toHaveLength(1);
+    expect(st().openings.filter((o) => o.type === 'door')).toHaveLength(5);
+  });
 });

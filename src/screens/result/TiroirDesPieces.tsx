@@ -27,6 +27,8 @@ const fr = (v: number) => v.toFixed(2).replace('.', ',');
 /** Les vignettes à la même échelle : un WC est un timbre-poste. */
 const ECHELLE = 44 / Math.max(...MODELES_DE_PIECE.map((m) => Math.max(m.largeur, m.profondeur)));
 const [L_DESSIN, H_DESSIN] = [64, 40];
+/** « Salle de bains » entier, même en grand texte. */
+const useLargeurDeTuile = () => Math.round(96 * Math.min(PLAFOND_BARRE, Math.max(1, useWindowDimensions().fontScale)));
 
 interface Prise {
   onPrendre: (m: RoomModel) => void;
@@ -37,6 +39,7 @@ interface Prise {
 function TuileAPrendre({ m, pris, onPoser, ...prise }: { m: RoomModel; pris: boolean; onPoser: (m: RoomModel) => void } & Prise) {
   const c = useTheme();
   const s = getStyles(c);
+  const largeur = useLargeurDeTuile();
   // Le responder naît une fois : ce qui change passe par la référence, sinon il perd le doigt qu'il tenait.
   const live = useRef(prise);
   live.current = prise;
@@ -61,7 +64,7 @@ function TuileAPrendre({ m, pris, onPoser, ...prise }: { m: RoomModel; pris: boo
   return (
     <View {...pan.panHandlers} style={pris && s.prise}>
       <Presse
-        style={s.tuile}
+        style={[s.tuile, { width: largeur }]}
         accessibilityRole="button"
         accessibilityLabel={`${m.nom}, ${cotes} m`}
         accessibilityHint="S’accroche au plan, avec sa porte et sa fenêtre."
@@ -116,6 +119,7 @@ export function TiroirDesPieces({
 }) {
   const c = useTheme();
   const s = getStyles(c);
+  const largeur = useLargeurDeTuile();
   const ecran = useWindowDimensions();
   const [prise, setPrise] = useState<{ m: RoomModel; page: Point } | null>(null);
   const haut = useRef(0);
@@ -161,14 +165,14 @@ export function TiroirDesPieces({
             <TuileAPrendre key={m.nom} m={m} pris={prise?.m === m} onPoser={onPoser} {...gestes} />
           ))}
           <Presse
-            style={s.tuile}
+            style={[s.tuile, { width: largeur }]}
             accessibilityRole="button"
             accessibilityLabel="Sur mesure"
             accessibilityHint="À vos dimensions"
             unstable_pressDelay={DELAI_EN_LISTE}
             onPress={onSurMesure}>
             <DessinSurMesure c={c} W={L_DESSIN} H={H_DESSIN} />
-            <Mots nom="Sur mesure" sous="Vos cotes" />
+            <Mots nom="Sur mesure" sous="Vos mesures" />
           </Presse>
         </ScrollView>
       </View>
@@ -184,7 +188,7 @@ export function TiroirDesPieces({
 
 const getStyles = themedStyles((c: Palette) => {
   const tuile = {
-    width: 96,
+    minWidth: 96,
     alignItems: 'center' as const,
     paddingVertical: 10,
     paddingHorizontal: 4,

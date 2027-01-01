@@ -11,8 +11,11 @@
  *
  * Rien de tout cela ne tient : `null`, et l'on pose à côté (`aCote`).
  */
+import type { ObjectData } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
 import { perceeDans } from './apresLeGeste';
+import type { RoomKind } from './furniture';
+import { roomUse } from './nfc15100';
 import { epaisseurDe, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
 
 /** Entre axes de murs. */
@@ -84,10 +87,12 @@ export const estLibre = (b: Boite, murs: WallSeg[], contours: Pt[][]): boolean =
 interface Plan {
   /** Ceux du niveau, et d'eux seuls. */
   walls: WallSeg[];
-  rooms: RoomShape[];
+  rooms: (RoomShape & { name?: string; kind?: RoomKind | null; baiesPosees?: { id: string }[] })[];
   openings: WallSeg[];
   /** Le contour de chaque pièce, par identifiant. */
   contours: Map<string, Pt[]>;
+  /** Les meubles : une porte ne s'ouvre pas sur eux. */
+  objects?: readonly ObjectData[];
 }
 
 /** Les morceaux de mur où percer : ni sur ses menuiseries, ni où une cloison y bute, ni dans ses coins. */
@@ -120,6 +125,20 @@ export function placesLibres(w: WallSeg, plan: Pick<Plan, 'walls' | 'openings'>)
   return libres;
 }
 
+/** Ce que les meubles posés contre ce mur, à moins d'un battant de porte, en prennent : `n` regarde ailleurs. */
+function derriereUnMeuble(w: WallSeg, u: Pt, n: Pt, objects: readonly ObjectData[]): [number, number][] {
+  return objects.flatMap(({ transform: m, width, depth }) => {
+    const [lx, lz] = [Math.hypot(m[0], m[2]) || 1, Math.hypot(m[8], m[10]) || 1];
+    const coins = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => ({
+      x: m[12] + (i * m[0] * width) / 2 / lx + (j * m[8] * depth) / 2 / lz - w.a.x,
+      z: m[14] + (i * m[2] * width) / 2 / lx + (j * m[10] * depth) / 2 / lz - w.a.z,
+    }));
+    const loin = coins.map((p) => -(p.x * n.x + p.z * n.z));
+    const le = coins.map((p) => p.x * u.x + p.z * u.z);
+    return Math.max(...loin) < 0 || Math.min(...loin) > PORTE ? [] : [[Math.min(...le), Math.max(...le)] as [number, number]];
+  });
+}
+
 /** Percée dans ce mur ? Rend ses bords le long de `u`, depuis `w.a`. */
 function dansLeMur(o: WallSeg, w: WallSeg, u: Pt): [number, number] | null {
   const le = (p: Pt) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z;
@@ -141,8 +160,29 @@ function surUnCote(o: WallSeg, b: Boite): 'entiere' | 'a cheval' | null {
   return null;
 }
 
-/** Ce qui donne dehors, ou doit y donner : on ne met rien derrière. */
-const veutLeDehors = (o: WallSeg) => o.type === 'window' || o.modele === 'entree';
+/**
+ * PAR OÙ L'ON ENTRE DANS LE LOGEMENT : on ne met rien derrière. Sur l'exemple,
+ * les WC se posaient devant la porte d'entrée, et l'appartement n'en avait plus.
+ * C'est la seule porte qui donne dehors, celle d'une entrée ou d'un couloir s'il
+ * y en a plusieurs, ou celle que la première pièce a reçue en se posant. Une
+ * porte que le scan a vue mener à une pièce jamais relevée reste une invitation.
+ */
+function portesDEntree(plan: Plan): Set<string> {
+  const dehors = plan.openings.flatMap((o) => {
+    if (o.type !== 'door' || o.placard || o.versNonReleve) return [];
+    const siens = plan.walls.filter((w) => w.type === 'wall' && perceeDans(o, w, plan.walls)).map((w) => w.id);
+    const pieces = plan.rooms.filter((r) => r.wallIds?.some((id) => siens.includes(id)));
+    return pieces.length === 1 ? [{ id: o.id, r: pieces[0] }] : [];
+  });
+  return new Set(
+    dehors
+      .filter(
+        ({ id, r }) =>
+          r.baiesPosees?.some((b) => b.id === id) || (plan.rooms.length > 1 && (dehors.length === 1 || roomUse(r.name ?? '', r.kind) === 'circulation')),
+      )
+      .map(({ id }) => id),
+  );
+}
 
 /** Une fenêtre qu'on tient à moins de soixante centimètres ne donne plus dehors. */
 const DEVANT = 0.6;
@@ -183,6 +223,9 @@ export function placeALaCloison(
 ): PlaceDePiece | null {
   const contours = [...plan.contours.values()];
   const cloisons = plan.walls.filter((w) => w.type === 'wall');
+  const entrees = portesDEntree(plan);
+  /** Ce qui donne dehors, ou doit y donner : on ne met rien derrière. */
+  const veutLeDehors = (o: WallSeg) => o.type === 'window' || o.modele === 'entree' || entrees.has(o.id);
   const fenetres = plan.openings.filter(veutLeDehors);
   const pts = cloisons.flatMap((w) => [w.a, w.b]);
   if (pts.length === 0) return null;
@@ -230,6 +273,7 @@ export function placeALaCloison(
       departs.push(coin ?? Math.min(L - 0.5, Math.max(0.5 - long, sous)));
     }
     const libres = avecPorte ? placesLibres(w, plan) : [];
+    const meubles = avecPorte ? derriereUnMeuble(w, u, n, plan.objects ?? []) : [];
     for (const d of departs) {
       const partage = Math.min(L, d + long) - Math.max(0, d);
       if (partage < 0.5) continue;
@@ -252,14 +296,21 @@ export function placeALaCloison(
       });
       if (touchees.some(({ o, sur }) => veutLeDehors(o) || sur === 'a cheval')) continue;
       const porte = touchees[0]?.o;
-      if (avecPorte && !porte && !libres.some(([s, t]) => Math.min(t, d + long - MONTANT) - Math.max(s, d + MONTANT) >= PORTE - 1e-9)) continue;
+      const passages = libres.map(([s, t]) => [Math.max(s, d + MONTANT), Math.min(t, d + long - MONTANT)]).filter(([s, t]) => t - s >= PORTE - 1e-9);
+      if (avecPorte && !porte && passages.length === 0) continue;
+      // Sa porte s'ouvrirait sur un meuble : ailleurs s'il y a mieux, sans contrarier le doigt.
+      const genee = avecPorte && !porte && !passages.some(([s, t]) => {
+        const bords = [s, ...meubles.map(([, f]) => f).filter((f) => f > s)];
+        return bords.some((b0) => b0 + PORTE <= t + 1e-9 && !meubles.some(([e, f]) => e < b0 + PORTE - 0.01 && f > b0 + 0.01));
+      });
       const c = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
       const apres: Boite = { x0: Math.min(tout.x0, b.x0), x1: Math.max(tout.x1, b.x1), z0: Math.min(tout.z0, b.z0), z1: Math.max(tout.z1, b.z1) };
       const coins = pts.filter((v) => [b.x0, b.x1].some((x) => Math.abs(x - v.x) < JEU) && [b.z0, b.z1].some((z) => Math.abs(z - v.z) < JEU)).length;
       const note = doigt
-        ? Math.hypot(c.x - doigt.x, c.z - doigt.z)
+        ? Math.hypot(c.x - doigt.x, c.z - doigt.z) + (genee ? 0.3 : 0)
         : (siennes[0] ? detour?.(siennes[0].id) ?? 0 : 0) +
         (porte ? -4 : 0) +
+        (genee ? 3 : 0) +
         (partage < MUR_POUR_UNE_PORTE && partage < long - 0.01 ? 3 : 0) +
         (coins > 0 ? -0.5 : 0) +
         (aire(apres) - aire(tout)) * 0.04 +

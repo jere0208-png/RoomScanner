@@ -73,12 +73,12 @@ const le = (w: WallSeg, t: number, hors = 0): Pt => {
   return { x: w.a.x + u.x * t - u.z * hors, z: w.a.z + u.z * t + u.x * hors };
 };
 
-/** Un meuble est-il dans le passage, à `t` du mur, jusqu'à soixante centimètres de chaque côté ? */
+/** Un meuble est-il dans le passage, à `t` du mur, jusqu'où bat la porte, de chaque côté ? */
 function meubleDevant(w: WallSeg, t0: number, t1: number, objets: ObjectData[]): boolean {
   return objets.some((o) => {
     const m = o.transform;
     const [lx, lz] = [Math.hypot(m[0], m[2]) || 1, Math.hypot(m[8], m[10]) || 1];
-    return [-0.6, -0.35, -0.12, 0.12, 0.35, 0.6].some((h) =>
+    return [-0.8, -0.6, -0.35, -0.12, 0.12, 0.35, 0.6, 0.8].some((h) =>
       [0, 0.25, 0.5, 0.75, 1].some((k) => {
         const p = le(w, t0 + (t1 - t0) * k, h);
         const d = { x: p.x - m[12], z: p.z - m[14] };
