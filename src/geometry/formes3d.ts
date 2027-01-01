@@ -209,3 +209,40 @@ export function piedFuseau(a: Atelier, x: number, z: number, h: number, ecart: n
   const l = Math.hypot(x, z) || 1;
   a.tube([x + (x / l) * ecart, 0.002, z + (z / l) * ecart], [x, h, z], r * 0.62, r, mat, couleur, { seg, bouts: 'bas' });
 }
+
+/** Un fût cannelé : des demi-rondes debout, serrées. Deux triangles par facette, rien de plus. */
+export function cannele(a: Atelier, Rx: number, Rz: number, y0: number, y1: number, n: number, [mat, couleur]: Peau) {
+  const creux = Math.min(0.012, (Math.PI * Rx) / n / 1.6);
+  const pts: { p: P2; n: V3 }[] = [];
+  for (let k = 0; k < n * 3; k++) {
+    const u = (k % 3) / 3;
+    const t = ((Math.floor(k / 3) + u) / n) * Math.PI * 2;
+    const r = 1 - (creux / Rx) * (u === 0 ? 1 : 0.06);
+    // La normale s'ouvre de part et d'autre du sommet : c'est elle qui fait la rondeur.
+    const b = t + (u === 0 ? 0 : u < 0.5 ? -0.45 : 0.45);
+    pts.push({ p: [Math.cos(t) * Rx * r, Math.sin(t) * Rz * r], n: [Math.cos(b), 0, Math.sin(b)] });
+  }
+  const rang = (y: number) => pts.map(({ p }): V3 => [p[0], y, p[1]]);
+  const nn = pts.map((q) => q.n);
+  a.veiner(1);
+  a.bande(rang(y0), rang(y1), nn, nn, mat, couleur, true, [0.8, 1]);
+}
+
+/** Un plateau de contour libre, son chant adouci. */
+export function plateauLibre(a: Atelier, pts: P2[], y0: number, y1: number, [mat, couleur]: Peau, r = 0.006) {
+  const n = pts.length;
+  const nor = pts.map((_, k): V3 => {
+    const [p, q] = [pts[(k + n - 1) % n], pts[(k + 1) % n]];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    return [(q[1] - p[1]) / l, 0, -(q[0] - p[0]) / l];
+  });
+  const rang = (y: number, e: number) => pts.map((p, k): V3 => [p[0] - nor[k][0] * e, y, p[1] - nor[k][2] * e]);
+  const mi = (s: number) => nor.map((v): V3 => [v[0] * 0.7, s * 0.7, v[2] * 0.7]);
+  const [h0, h1, h2, h3] = [rang(y0, r), rang(y0 + r, 0), rang(y1 - r, 0), rang(y1, r)];
+  a.veiner(0);
+  a.bande(h0, h1, mi(-1), nor, mat, couleur);
+  a.bande(h1, h2, nor, nor, mat, couleur);
+  a.bande(h2, h3, nor, mi(1), mat, couleur);
+  a.polygone(h3, [0, 1, 0], mat, couleur);
+  a.polygone(h0, [0, -1, 0], mat, couleur);
+}
