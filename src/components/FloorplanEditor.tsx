@@ -210,6 +210,38 @@ export function cartoucheHeurte(
 }
 
 /**
+ * TOUS LES POINTS D'UNE EMPRISE, DU PLUS PROCHE D'UN CENTRE AU PLUS LOIN, en écarts à lui.
+ * Dix mille points triés d'un coup pour un nom qui se pose au centième : c'était la
+ * moitié de la première image d'un plan de trente pièces (82 ms). Une couronne ne se
+ * trie que si l'on va jusqu'à elle ; l'ordre est celui du tri entier.
+ */
+export function duPlusPres(b: Boite, centre: Pt, pas: number): Iterable<readonly EcartAuCentre[]> {
+  const couronnes: [number, number, number][][] = [];
+  for (let x = b.x + pas; x < b.x + b.w; x += pas) {
+    for (let z = b.y + pas; z < b.y + b.h; z += pas) {
+      const dx = x - centre.x;
+      const dz = z - centre.z;
+      const d = Math.hypot(dx, dz);
+      (couronnes[Math.floor(d / (2 * pas))] ??= []).push([dx, dz, d]);
+    }
+  }
+  let triees = 0;
+  return {
+    *[Symbol.iterator]() {
+      for (let i = 0; i < couronnes.length; i++) {
+        const c = couronnes[i] ?? [];
+        if (i === triees) {
+          c.sort((p, q) => p[2] - q[2]);
+          triees++;
+        }
+        yield c;
+      }
+    },
+  };
+}
+type EcartAuCentre = readonly [dx: number, dz: number, ...unknown[]];
+
+/**
  * LE QUART DE CERCLE DE CHAQUE BATTANT, du côté où la porte s'ouvre : ses
  * quatre coins, en mètres (les deux bouts de la baie, puis les mêmes
  * avancés du rayon du vantail dans la pièce).
@@ -3475,6 +3507,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         contour && contour.length >= 3
           ? parts.filter((p) => p !== part && (p.surface?.pts.length ?? 0) >= 3 && p.surface!.pts.every((q) => insidePoly(q, contour)))
           : [];
+      const pleins = part.walls.filter((w) => w.type === 'wall').map((w) => ({ a: w.a, b: w.b, demi: epaisseurDe(w) / 2 }));
       const mursEnclaves = enclaves.flatMap((p) => p.walls.filter((w) => w.type === 'wall'));
       const surUneEnclave = (coins: Pt[], cand: Pt) =>
         enclaves.some((p) => insidePoly(cand, p.surface!.pts)) ||
@@ -3512,7 +3545,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const sue = connues.get(signature);
       let { textes: retenues, boite, echelle, pos, gene, posee } = sue ?? { textes: dernier, boite: emprise(dernier), echelle: 1, pos: part.labelAt, gene: true, posee: 'force' as PoseDuNom };
       let rappel: Pt | undefined;
-      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt, auPlusJuste?: number, places?: readonly [number, number][]) => {
+      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt, auPlusJuste?: number, places?: Iterable<readonly EcartAuCentre[]>) => {
         let mieux: { cand: Pt; box: Emprise; prix: number } | null = null;
         const box = emprise(essai, f);
         // `auPlusJuste` : ses lettres, et ce qu'on leur laisse d'air de chaque côté (points).
@@ -3525,8 +3558,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         const pw = Math.abs(cos) * lw + Math.abs(sin) * lh;
         const ph = Math.abs(sin) * lw + Math.abs(cos) * lh;
         if (bornes && (pw >= bornes.w || ph >= bornes.h)) return null;
+        /** Un coin hors de l'emprise est hors de la pièce : deux comparaisons, avant tout le reste. */
+        const deborde = (x: number, z: number) =>
+          !!bornes &&
+          (x - pw / 2 < bornes.x - 1e-9 || x + pw / 2 > bornes.x + bornes.w + 1e-9 ||
+            z - ph / 2 < bornes.y - 1e-9 || z + ph / 2 > bornes.y + bornes.h + 1e-9);
         /** Ce que coûte cette place ; `null` : elle ne convient pas. */
         const juger = (cand: Pt): number | null => {
+          if (deborde(cand.x, cand.z)) return null;
           if (contour && contour.length >= 3 && !insidePoly(cand, contour)) {
             return null;
           }
@@ -3539,32 +3578,31 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             coins restent dedans, à une demi-épaisseur de mur au moins.
           */
           if (contour && contour.length >= 3) {
-            const coin = (dx: number, dy: number): Pt => ({
-              x: cand.x + dx * cos + dy * sin,
-              z: cand.z - dx * sin + dy * cos,
-            });
-            const coins = [
-              coin(-lw / 2, -lh / 2),
-              coin(lw / 2, -lh / 2),
-              coin(lw / 2, lh / 2),
-              coin(-lw / 2, lh / 2),
-            ];
-            const deborde = coins.some(
-              (k) =>
-                !insidePoly(k, contour) ||
-                part.walls.some((w) => w.type === 'wall' && pointOnSeg(k, w.a, w.b).dist < epaisseurDe(w) / 2),
-            );
-            if (deborde || surUneEnclave(coins, cand)) return null;
+            const coins: Pt[] = [];
+            for (let i = 0; i < 4; i++) {
+              const dx = (i === 0 || i === 3 ? -lw : lw) / 2;
+              const dy = (i < 2 ? -lh : lh) / 2;
+              const coin = { x: cand.x + dx * cos + dy * sin, z: cand.z - dx * sin + dy * cos };
+              if (!insidePoly(coin, contour)) return null;
+              for (const m of pleins) if (pointOnSeg(coin, m.a, m.b).dist < m.demi) return null;
+              coins.push(coin);
+            }
+            if (enclaves.length > 0 && surUneEnclave(coins, cand)) return null;
           }
           return cout ? cout(cand, lw, lh) : 0;
         };
         const centre = autour ?? part.labelAt;
-        for (const [ox, oz] of places ?? (autour ? placesFines : toutesPlaces)) {
-          const cand = { x: centre.x + ox, z: centre.z + oz };
-          const prix = juger(cand);
-          if (prix === null) continue;
-          if (!cout) return { cand, box, prix: 0 };
-          if (!mieux || prix < mieux.prix - 1e-6) mieux = { cand, box, prix };
+        for (const lot of places ?? [autour ? placesFines : toutesPlaces]) {
+          for (const ecart of lot) {
+            const x = centre.x + ecart[0];
+            const z = centre.z + ecart[1];
+            if (deborde(x, z)) continue;
+            const cand = { x, z };
+            const prix = juger(cand);
+            if (prix === null) continue;
+            if (!cout) return { cand, box, prix: 0 };
+            if (!mieux || prix < mieux.prix - 1e-6) mieux = { cand, box, prix };
+          }
         }
         // Au contact d'un meuble, les derniers centimètres comptent : on s'écarte tant qu'on y gagne.
         for (let tour = 0; mieux && mieux.prix > 0 && tour < 6; tour++) {
@@ -3609,14 +3647,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         comptée large, ne passait plus nulle part. Ses lettres et un point et
         demi d'air tiennent ailleurs, entre les anneaux.
       */
-      let partout: [number, number][] | undefined;
+      let partout: Iterable<readonly EcartAuCentre[]> | undefined;
       const dansToute = () => {
-        if (partout || !bornes) return partout;
-        partout = [];
-        for (let x = bornes.x + 0.05; x < bornes.x + bornes.w; x += 0.05) {
-          for (let z = bornes.y + 0.05; z < bornes.y + bornes.h; z += 0.05) partout.push([x - part.labelAt.x, z - part.labelAt.z]);
-        }
-        return partout.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
+        if (!partout && bornes) partout = duPlusPres(bornes, part.labelAt, 0.05);
+        return partout;
       };
       /*
         PAS DANS LA BANDE D'UN PAN COUPÉ PAR UNE PORTE — sa cote, de près, n'a

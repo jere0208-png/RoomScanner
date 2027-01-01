@@ -3061,11 +3061,12 @@ function longestChain(walls: WallSeg[]): Pt[] {
   return best;
 }
 
-/** Distance d'un point au bord d'un polygone, négative à l'extérieur. */
-function signedDistToEdge(p: Pt, poly: Pt[]): number {
+/** Distance d'un point au bord d'un polygone, négative à l'extérieur. Sous `plancher`, on s'arrête : la réponse est « moins que lui ». */
+function signedDistToEdge(p: Pt, poly: Pt[], plancher = -Infinity): number {
   let best = Infinity;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
     best = Math.min(best, pointOnSeg(p, poly[j], poly[i]).dist);
+    if (best < plancher) return best;
   }
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -3101,8 +3102,8 @@ function centreDeSurface(poly: Pt[]): Pt {
 }
 
 /** La distance au mur ou à l'obstacle le plus proche, négative hors du contour. */
-function distanceAuLarge(q: Pt, poly: Pt[], obstacles: { a: Pt; b: Pt; demi: number }[]): number {
-  let d = signedDistToEdge(q, poly);
+function distanceAuLarge(q: Pt, poly: Pt[], obstacles: { a: Pt; b: Pt; demi: number }[], plancher = -Infinity): number {
+  let d = signedDistToEdge(q, poly, plancher);
   for (const o of obstacles) d = Math.min(d, pointOnSeg(q, o.a, o.b).dist - o.demi);
   return d;
 }
@@ -3140,7 +3141,7 @@ function placeDuNom(poly: Pt[], obstacles: { a: Pt; b: Pt; demi: number }[]): Pt
       const e = Math.hypot(x - centre.x, z - centre.z);
       if (e >= ecart) continue;
       const q = { x, z };
-      if (distanceAuLarge(q, poly, obstacles) >= seuil) {
+      if (distanceAuLarge(q, poly, obstacles, seuil) >= seuil) {
         mieux = q;
         ecart = e;
       }
@@ -3171,7 +3172,7 @@ export function interiorPole(
   if (poly.length < 3) {
     return poly[0] ?? { x: 0, z: 0 };
   }
-  const auLarge = (q: Pt) => distanceAuLarge(q, poly, obstacles);
+  const auLarge = (q: Pt, plancher: number) => distanceAuLarge(q, poly, obstacles, plancher);
   let minX = Infinity;
   let maxX = -Infinity;
   let minZ = Infinity;
@@ -3185,13 +3186,13 @@ export function interiorPole(
   const w = maxX - minX;
   const h = maxZ - minZ;
   let best = { x: minX + w / 2, z: minZ + h / 2 };
-  let bestD = auLarge(best);
+  let bestD = auLarge(best, -Infinity);
   // Une grille assez fine pour ne pas manquer le bon bras d'une pièce en L, quelle que soit son orientation.
   const N = 40;
   for (let i = 0; i <= N; i++) {
     for (let j = 0; j <= N; j++) {
       const p = { x: minX + (w * i) / N, z: minZ + (h * j) / N };
-      const d = auLarge(p);
+      const d = auLarge(p, bestD);
       if (d > bestD) {
         bestD = d;
         best = p;
@@ -3213,7 +3214,7 @@ export function interiorPole(
       [-1, -1],
     ]) {
       const p = { x: best.x + dx * step, z: best.z + dz * step };
-      const d = auLarge(p);
+      const d = auLarge(p, bestD);
       if (d > bestD) {
         bestD = d;
         best = p;
@@ -3236,7 +3237,7 @@ export function interiorPole(
   const loin = (q: Pt) => Math.hypot(q.x - centre.x, q.z - centre.z);
   let choisi = best;
   const essayer = (q: Pt) => {
-    if (loin(q) < loin(choisi) && auLarge(q) >= bestD - tol) choisi = q;
+    if (loin(q) < loin(choisi) && auLarge(q, bestD - tol) >= bestD - tol) choisi = q;
   };
   for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) essayer({ x: minX + (w * i) / N, z: minZ + (h * j) / N });
   // Puis on resserre autour du point choisi, à la précision demandée.
