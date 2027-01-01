@@ -541,4 +541,26 @@ enum Reperes {
     }
     return gardes.map { $0.boite }
   }
+
+  // MARK: - Quels passages se gardent, quand l'iPhone refuse de les réunir
+
+  /// Un passage, ses murs, ses sols à plat, et le trait dont il est (voir `RoomScanManager.trait`).
+  struct Releve {
+    let repere: Int
+    let trait: Int
+    let murs: [Surface]
+    let sols: [[SIMD2<Float>]]
+  }
+
+  /// Un mur est dans le sol de l'autre passé trente-cinq centimètres de son bord.
+  private static let BORD: Float = 0.35
+  private static let DEDANS: Float = 0.15
+  private static let COMMUN: Float = 1.5
+
+  static func ensemble(_ r: [Releve]) -> [Int] {
+    // ROUGE : le plus complet, seul.
+    r.indices.max { a, b in
+      r[a].murs.reduce(0) { $0 + $1.largeur } < r[b].murs.reduce(0) { $0 + $1.largeur }
+    }.map { [$0] } ?? []
+  }
 }

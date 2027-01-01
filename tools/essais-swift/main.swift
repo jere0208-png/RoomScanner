@@ -398,6 +398,7 @@ do {
 }
 
 lesReperes()
+lesPassagesGardes()
 lesAbords()
 laPoseLue()
 lAllure()
