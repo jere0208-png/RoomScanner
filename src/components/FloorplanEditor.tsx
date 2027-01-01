@@ -5223,7 +5223,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       édition elle se fait plus discrète.
                     */}
                     {editable ? (
+                      // Deux clés : sans elles React reprenait le même tracé, et l'iPhone gardait les tirets du semis sur les lames.
                       <Path
+                        key="semis"
                         testID={`semis-${part.roomId}`}
                         d={tracerLeSemis(contour, { ...trameDuSol, pas: trameDuSol.semis })}
                         fill="none"
@@ -5235,6 +5237,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       />
                     ) : !planElec && matieres[part.roomId] === 'parquet' ? (
                       <Path
+                        key="lames"
                         testID={`lames-${part.roomId}`}
                         d={tracerLesLames(contour, { ...trameDuSol, pas: trameDuSol.lame })}
                         fill="none"
