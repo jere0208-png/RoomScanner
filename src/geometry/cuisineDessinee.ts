@@ -67,6 +67,7 @@ function vue(a: ObjectData, b: ObjectData): (Boite & { sens: -1 | 0 | 1 }) | nul
 }
 /** La boîte déplacée et retaillée, dans son propre repère. */
 function retailler<O extends ObjectData>(o: O, b: Boite): O {
+  if (Math.abs(b.u0 + o.width / 2) + Math.abs(b.u1 - o.width / 2) + Math.abs(b.v0 + o.depth / 2) + Math.abs(b.v1 - o.depth / 2) < 1e-5) return o;
   const r = axes(o);
   const [u, v] = [(b.u0 + b.u1) / 2, (b.v0 + b.v1) / 2];
   const t = [...o.transform];
@@ -74,10 +75,12 @@ function retailler<O extends ObjectData>(o: O, b: Boite): O {
   t[14] += r.uz * u + r.vz * v;
   return { ...o, width: b.u1 - b.u0, depth: b.v1 - b.v0, transform: t };
 }
+/** Du même dessous au même dessus : le meuble lui-même. Sinon au centième de millimètre, pour que l'altitude du relevé n'y change rien. */
 const entre = <O extends ObjectData>(o: O, bas: number, haut: number): O => {
+  if (Math.abs(bas - dessous(o)) < 1e-5 && Math.abs(haut - sommet(o)) < 1e-5) return o;
   const t = [...o.transform];
   t[13] = (bas + haut) / 2;
-  return { ...o, height: haut - bas, transform: t };
+  return { ...o, height: Math.round((haut - bas) * 1e5) / 1e5, transform: t };
 };
 const avecAttribut = <O extends ObjectData>(o: O, cle: string, valeur: string): O =>
   ({ ...o, attributes: [...((o as Lu).attributes ?? []).filter((a) => !a.startsWith(`${cle}:`)), `${cle}:${valeur}`] });
