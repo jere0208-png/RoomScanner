@@ -271,6 +271,8 @@ it('exception : une question ouverte dans le même geste, pour autre chose, rest
   act(() => {
     st().removeWall('n');
     editeur().props.onEditRoomName('b');
+    // En Édition, le nom n'ouvre plus de menu : la question vient de la barre.
+    t.root.findByType(Toolbar2D).props.setMenu({ title: 'Autre chose', actions: [] });
   });
   expect(tenus()).toEqual(['b']);
   expect(menu()).not.toBeNull();

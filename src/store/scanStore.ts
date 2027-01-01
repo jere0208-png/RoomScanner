@@ -3331,7 +3331,7 @@ function estUneCote(v: number): boolean {
 let ecritureEnVol: Promise<boolean> = Promise.resolve(true);
 let enAttenteDEcriture: ((ok: boolean) => void)[] = [];
 let surEchecDEcriture: (id: string) => void = () => {};
-function apresEcriture(): Promise<boolean> {
+export function apresEcriture(): Promise<boolean> {
   if (persistTimer) return new Promise((r) => enAttenteDEcriture.push(r));
   return ecritureEnVol;
 }
@@ -4175,7 +4175,7 @@ export interface ScanState {
    * `cote` : la face où poser (+1 / −1). À défaut, celle de la pièce que le
    * mur borde — sur une cloison, la première trouvée, d'où l'intérêt de la dire.
    */
-  addFixture: (kind: FixtureKind, wallId: string, at?: number, cote?: 1 | -1) => string | null;
+  addFixture: (kind: FixtureKind, wallId: string, at?: number, cote?: 1 | -1, hauteur?: number) => string | null;
   /** Déplace un appareil sur sa face : cote depuis le bord, hauteur d'axe. */
   /**
    * RÉPÈTE UN APPAREIL LE LONG DE SON MUR, AU PAS DE LA SÉRIE.
@@ -9540,7 +9540,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return roomId;
     },
 
-    addFixture: (kind, wallId, at, cote) => {
+    addFixture: (kind, wallId, at, cote, hauteur) => {
       const st = get();
       const wall = st.walls.find((w) => w.id === wallId);
       if (!wall || estGardeCorps(wall)) return null;
@@ -9573,10 +9573,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // pareil : le premier compare les PLAQUES (82 mm, donc deux appareils
       // à 71 mm d'entraxe se chevauchent, et c'est normal — ils partagent
       // une plaque), le second compare les BOÎTES, une par poste.
-      const surUnAutre = (px: number) =>
+      const surUnAutre = (px: number, y = f.height) =>
         mine.find((o) =>
           overlaps(
-            { x: px, y: f.height, kind },
+            { x: px, y, kind },
             { x: faceX(face, o.along), y: o.height, kind: o.kind },
           ),
         );
@@ -9591,22 +9591,33 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Toujours sur la face, où qu'on ait touché : une cote plus longue que
       // le mur laissait l'appareil à côté de lui.
       const bord = Math.min(spec.w, face.len) / 2;
-      let x = Math.min(face.len - bord, Math.max(bord, at ?? faceX(face, f.along)));
+      const vise = Math.min(face.len - bord, Math.max(bord, at ?? faceX(face, f.along)));
+      const pleins = masonryRuns(
+        wallRuns(wall, st.openings),
+        segLength(wall),
+        face,
+      );
+      // Le doigt dans une baie : l'huisserie la plus proche, AVANT de regarder
+      // qui est déjà là. Recalé à la fin, il retombait sur le voisin.
+      let x = at === undefined ? vise : snapToMasonry(pleins, vise, spec.w / 2, face.len);
       /*
         AU-DESSUS D'UN PLAN DE TRAVAIL, À 1,10 M — revue « Karim » : la
         prise de cuisine partait à 25 cm, derrière le meuble, et l'alerte
         « trop bas » tombait aussitôt. Là où le mur longe un plan de
         travail, elle se pose 20 cm au-dessus, dans la plage de la crédence.
       */
-      {
-        const piece = st.rooms.find((r) => r.id === roomOf(wall));
-        const plans = worktopsOnWall(face, st.objects, estCuisine(piece?.name ?? '', piece?.kind), solDesMurs(st.walls));
-        const regle = plans.length > 0 ? heightRuleAt(kind, x, plans) : null;
-        const plan = plans.find((w) => x >= w.from - 0.05 && x <= w.to + 0.05);
-        if (regle && plan && regle !== HEIGHT_RULES[kind]) {
-          f.height = Math.min(regle.max ?? Infinity, Math.max(regle.min ?? 0, plan.height + 0.2));
-        }
-      }
+      const piece = st.rooms.find((r) => r.id === roomOf(wall));
+      const plans = worktopsOnWall(face, st.objects, estCuisine(piece?.name ?? '', piece?.kind), solDesMurs(st.walls));
+      const normale = f.height;
+      const hauteurA = (px: number) => {
+        if (hauteur !== undefined) return Math.max(spec.h / 2, Math.min(wall.height - spec.h / 2, hauteur));
+        const regle = plans.length > 0 ? heightRuleAt(kind, px, plans) : null;
+        const plan = plans.find((w) => px >= w.from - 0.05 && px <= w.to + 0.05);
+        return regle && plan && regle !== HEIGHT_RULES[kind]
+          ? Math.min(regle.max ?? Infinity, Math.max(regle.min ?? 0, plan.height + 0.2))
+          : normale;
+      };
+      f.height = hauteurA(x);
       let group: string | undefined;
       const voisin = surUnAutre(x);
       /*
@@ -9623,7 +9634,41 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           : ['inter', 'inter2', 'inter3', 'va', 'poussoir', 'variateur', 'volet', 'interGeneral'].includes(k)
             ? 'commande'
             : null;
-      if (voisin && (familleDe(kind) === null || familleDe(kind) !== familleDe(voisin.kind))) {
+      if (voisin && at !== undefined) {
+        /*
+          SOUS LE DOIGT, IL Y A DÉJÀ QUELQU'UN : la place libre la plus proche
+          du point touché, sur du mur. Une plaque commune se compte depuis le
+          voisin : depuis le doigt, l'entraxe partait de travers. Un appareil à
+          plusieurs postes est déjà une plaque : on se met à côté.
+        */
+        const tient = (px: number) => Math.abs(snapToMasonry(pleins, px, spec.w / 2, face.len) - px) < 1e-6;
+        const memePlaque = (o: Fixture) =>
+          !spec.posts && !FIXTURES[o.kind].posts && familleDe(kind) !== null && familleDe(kind) === familleDe(o.kind);
+        const axe = faceX(face, voisin.along);
+        const gene = (px: number, o: Fixture) =>
+          memePlaque(o)
+            ? Math.abs(px - faceX(face, o.along)) < ENTRAXE - 1e-6 && Math.abs(f.height - o.height) < ENTRAXE - 1e-6
+            : overlaps({ x: px, y: f.height, kind }, { x: faceX(face, o.along), y: o.height, kind: o.kind });
+        const postes = memePlaque(voisin)
+          ? [1, 2, 3, 4, 5, 6]
+              .flatMap((k) => [axe + k * ENTRAXE, axe - k * ENTRAXE])
+              .filter((px) => tient(px) && !mine.some((o) => gene(px, o)))
+              .sort((p, q) => Math.abs(p - vise) - Math.abs(q - vise))
+          : [];
+        if (postes.length > 0) {
+          x = postes[0];
+          group = voisin.group ?? `pl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+        } else {
+          for (let k = 1; k * 0.01 <= face.len; k++) {
+            const libre = [vise + k * 0.01, vise - k * 0.01].find((px) => tient(px) && !surUnAutre(px, hauteurA(px)));
+            if (libre !== undefined) {
+              x = libre;
+              f.height = hauteurA(x);
+              break;
+            }
+          }
+        }
+      } else if (voisin && (familleDe(kind) === null || familleDe(kind) !== familleDe(voisin.kind))) {
         for (let k = 1; k <= 30; k++) {
           const essais = [x + k * 0.05, x - k * 0.05].filter(
             (px) => px - spec.w / 2 >= 0 && px + spec.w / 2 <= face.len,
@@ -9666,11 +9711,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
        * atterrissait dans la baie : il fallait le rattraper au doigt pour
        * qu'il tienne sur quelque chose.
        */
-      const pleins = masonryRuns(
-        wallRuns(wall, st.openings),
-        segLength(wall),
-        face,
-      );
       if (pleins.length > 1) x = snapToMasonry(pleins, x, spec.w / 2, face.len);
 
       const pose = { ...f, along: fromFaceX(face, x), group };
