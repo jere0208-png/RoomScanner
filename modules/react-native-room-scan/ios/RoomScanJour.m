@@ -47,7 +47,7 @@
 */
 #define FOND 0.14f         /* le jour de fond */
 #define FOND_CLOS 0.30f    /* ce qu'il gagne dans une pièce sans fenêtre : l'œil s'y fait, elle ne noircit pas */
-#define SANS_JOUR 0.03f    /* le renvoi sous lequel une pièce est dite sans jour */
+#define SANS_JOUR 0.03f     /* le renvoi sous lequel une pièce est dite sans jour */
 #define DIRECT 2.8f        /* le jour des baies */
 #define SOL_DEHORS 0.70f   /* le sol du dehors, à côté du ciel : c'est lui qui éclaire le plafond près des baies */
 #define RENVOI 1.2f        /* ce que la pièce renvoie */
@@ -58,10 +58,11 @@
 #define PENTE 2.3f
 #define COURBE 1.4f        /* au-dessus de 1, les ombres se creusent sans toucher aux blancs */
 #define CREUX_VU 0.45f     /* l'assombrissement d'un angle, du pied d'un meuble */
+#define CREUX_PLAFOND 0.10f /* un plafond moins : au-dessus d'une hotte, d'une armoire, ce serait de la suie */
 #define CREUX_LAQUE 0.4f   /* une porte blanche, une vasque n'en prennent que cette part : elles restent blanches */
 #define MODELE 1.2f        /* un meuble se creuse un peu plus qu'un mur : un dessus, un devant, un côté */
 #define MODELE_LAQUE 0.6f /* le blanc d'une porte, d'une façade laquée : il reste blanc à côté d'un mur à l'ombre */
-#define REBOND_COLORE 1.0f /* un parquet réchauffe le bas des murs, un mur vert verdit son voisin */
+#define REBOND_COLORE 0.8f /* un parquet réchauffe le bas des murs, un mur vert verdit son voisin */
 #define OMBRE_CHAUDE 0.07f /* l'ombre d'une pièce tire au chaud, jamais au gris */
 /* L'or d'une lampe : ce qu'elle retire de vert et de bleu (les mêmes parts dans `jourDesSommets`). */
 #define OR_VERT 0.14f
@@ -1143,7 +1144,7 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
       }
       float rr = 0, rb = 0, creux = 0;
       for (int c = 0; c < 4; c++) { rr += w[c] * cr[q[c]]; rb += w[c] * cb[q[c]]; creux += w[c] * om[q[c]]; }
-      l *= 1 - CREUX_VU * creux;
+      l *= 1 - (f->n.y < -0.9f ? CREUX_PLAFOND : CREUX_VU) * creux;
       const float rv = -(0.3f * rr + 0.1f * rb) / 0.6f;
       if (f->poids) l *= 1 - f->poids[y * L + x];
       l *= 1 - FORCE_ANGLE * (w[0] * an[q[0]] + w[1] * an[q[1]] + w[2] * an[q[2]] + w[3] * an[q[3]]);
