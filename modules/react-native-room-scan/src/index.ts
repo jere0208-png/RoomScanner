@@ -449,8 +449,8 @@ export interface MesuresDuScan {
     areteGrande?: number;
     /** Durée de cette comparaison (ms). */
     calcul: number;
-    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses ; `largeurs` : les sûres, par trois dixièmes de pixel ; `baveDAvant` : cette pièce n'en avait pas assez, c'est la mesure de la précédente ; `recalage` : images vues, doutes (trop peu de surfaces communes, trop loin, mal recalé), images par centimètre de correction, et quand elle a changé (rang de l'image, trois axes en mm). */
-    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMoyens?: number; largeurs?: number[]; baveDAvant?: boolean; recalage?: { images: number; doutes: number[]; tailles: number[]; moments: number[][] } };
+    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses ; `largeurs` : les sûres, par trois dixièmes de pixel ; `recalage` : images vues, doutes (trop peu de surfaces communes, trop loin, mal recalé), images par centimètre de correction, et quand elle a changé (rang de l'image, trois axes en mm). */
+    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMoyens?: number; largeurs?: number[]; recalage?: { images: number; doutes: number[]; tailles: number[]; moments: number[][] } };
   };
 }
 

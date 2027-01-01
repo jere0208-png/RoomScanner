@@ -96,9 +96,9 @@ private struct Compte {
  `sigma` pixels dans l'inverse de la distance. La mesure doit retrouver `sigma`.
  `doute` : ce que l'iPhone dit de ses pixels.
  */
-private func baveMesuree(_ sigma: Float, doute: UInt8 = 2, vide: Bool = false, dans: MemoireDeProfondeur = MemoireDeProfondeur()) -> (MemoireDeProfondeur, Float?) {
+private func baveMesuree(_ sigma: Float, doute: UInt8 = 2, vide: Bool = false) -> (MemoireDeProfondeur, Float?) {
   let meubles: [[(Float, Float)]] = vide ? [] : [[(-1.0, -0.4), (0, 1.2), (0, 0.45)], [(0.3, 0.9), (0.5, 1.6), (0, 0.3)]]
-  var a = dans
+  var a = MemoireDeProfondeur()
   for k in 0..<10 {
     let (o, vers) = (SIMD3<Float>(Float(k) * 0.2 - 1, 1.45, 2.2), SIMD3<Float>(Float(k) * 0.1 - 0.5, 1.1, 0))
     let (_, m) = oeil(o, vers: vers)
@@ -194,12 +194,6 @@ func lesAbords() {
   let (douteux, rien) = baveMesuree(1, doute: 0)
   verifier("là où il doute, rien ne se mesure", rien == nil && (douteux.bilan()["aretes"] as? [Int])?.prefix(2) == [0, 0], "\(douteux.bilan()["aretes"] ?? "")")
   verifier("une pièce vide n'a que ses coins : la bave ne se dit pas", baveMesuree(1, vide: true).1 == nil)
-  var ensuite = baveMesuree(1).0
-  let sue = ensuite.bave
-  ensuite.vider()
-  let pieceVide = baveMesuree(1, vide: true, dans: ensuite)
-  verifier("après une pièce meublée, la pièce vide garde la mesure du même iPhone, et le dit",
-           sue != nil && pieceVide.1 == sue && pieceVide.0.bilan()["baveDAvant"] as? Bool == true && ensuite.compte == 0, "\(pieceVide.1 ?? -1)")
   // Vu de loin, un point le dit ; vu de près, il chasse ceux de loin, et eux ne le chassent pas.
   var deuxDistances = MemoireDeProfondeur()
   func parDistance(_ m: MemoireDeProfondeur) -> (loin: Int, pres: Int) {
