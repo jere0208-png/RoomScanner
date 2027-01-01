@@ -255,6 +255,10 @@ it('une armoire que RoomPlan dit trop haute n’ôte pas le coffre au-dessus d�
   expect(estUnMeubleHaut(lu, { baies, objets: [armoire] })).toBe(false);
   expect(estUnMeubleHaut(lu, { baies, objets: [{ ...armoire, v: [-0.1, 0.3] }] })).toBe(true);
   expect(estUnMeubleHaut(lu, { baies: [], objets: [armoire] })).toBe(true);
+  // Un placard au-dessus de la porte d'une entrée ; la même boîte sur un mur nu est un coffrage.
+  const placard = { plafond: 0.28, coffre: { de: 0, a: 2.4, avance: 0.37, bas: 0 } };
+  expect(estUnMeubleHaut(placard, { baies: [], portes: [[0.7, 1.5]], objets: [] })).toBe(true);
+  expect(estUnMeubleHaut(placard, { baies: [], objets: [] })).toBe(false);
 });
 
 describe('partout où un relevé entre au plan', () => {

@@ -44,7 +44,13 @@ export const RETOMBEE = { avanceMin: 0.06, avanceSure: 0.11, avanceMax: 0.65, ha
 /** RoomPlan a pu, à l'inverse, monter le mur jusqu'au plafond sans voir ce qui en descend. */
 const AU_PLAFOND = 0.08;
 /** Un pont de lit, un meuble au-dessus du réfrigérateur : aussi profond ET aussi haut, il ne va pas d'un angle à l'autre. Un meuble de cuisine fait 30 à 35 cm de profondeur, et l'on en lit parfois trois de moins. */
-export const commeUnMeuble = (avance: number, haut: number) => avance > 0.27 && haut > 0.32;
+export const commeUnMeuble = (avance: number, haut: number, des = 0.32) => avance > 0.27 && haut > des;
+/**
+ * LE PLACARD AU-DESSUS D'UNE PORTE, dans une entrée : d'un angle à l'autre, et moins
+ * haut qu'un meuble de cuisine. Cette limite-là, prise partout, ôterait deux vrais
+ * coffrages sur trois des murs sans fenêtre : elle ne vaut qu'au-dessus d'une porte.
+ */
+const PLACARD = 0.22;
 /** Un climatiseur ne dépasse pas un mètre : un volume qui ne va pas d'un angle à l'autre doit être plus long que lui. */
 const SEUL_MIN = 1.1;
 /** Un mur se monte de six centimètres à soixante-cinq : au-delà, c'est un mur bas ou une double hauteur. */
@@ -144,10 +150,12 @@ function plafondAuMur(profil: readonly (number | undefined)[]): number | undefin
     const m = mediane(vus);
     return vus.length === n && vus.every((v) => Math.abs(v - m) < 0.025) ? m : undefined;
   };
-  const [pres, large] = [plat(4), plat(7)];
+  const [bord, pres, large] = [plat(2), plat(4), plat(7)];
   const loin = profil.slice(7).filter((v): v is number => v !== undefined);
-  if (pres === undefined || loin.length === 0) return undefined;
-  if (pres > Math.max(...loin) + 0.05) return pres;
+  if (loin.length === 0) return undefined;
+  if (pres !== undefined && pres > Math.max(...loin) + 0.05) return pres;
+  // Une gorge étroite : deux tranches seulement, alors un écart plus franc.
+  if (bord !== undefined && bord > Math.max(...loin) + 0.08) return bord;
   return large !== undefined && large < Math.max(...loin) - 0.05 ? large : undefined;
 }
 
@@ -339,6 +347,8 @@ function lireAvec(points: readonly PointDuHaut[], juges: readonly PointDuHaut[],
 /** Ce que RoomPlan a rendu contre ce mur : `u` le long de lui, `v` depuis son haut, `w` devant lui (m). */
 export interface AutourDuMur {
   baies: [number, number][];
+  /** Les portes étroites : aucun volet n'y va. */
+  portes?: [number, number][];
   objets: { u: [number, number]; v: [number, number]; w: number; cuisine: boolean }[];
 }
 
@@ -346,7 +356,8 @@ export interface AutourDuMur {
 export function autourDuMur(
   h: { longueur: number; cote: number; place?: number[] }, haut: number, r: Pick<ScanResult, 'surfaces' | 'objects'>,
 ): AutourDuMur {
-  const out: AutourDuMur = { baies: [], objets: [] };
+  const portes: [number, number][] = [];
+  const out: AutourDuMur = { baies: [], portes, objets: [] };
   if (!h.place) return out;
   const [cx, cz, ux, uz] = h.place;
   const situer = (t: number[], large: number, epais: number) => {
@@ -359,9 +370,8 @@ export function autourDuMur(
   for (const s of r.surfaces ?? []) {
     if (s.type === 'wall' || !s.transform) continue;
     // Une porte étroite mène ailleurs : un volet ne va qu'à une fenêtre ou une porte-fenêtre.
-    if (s.type !== 'window' && s.length < 1.1) continue;
     const p = situer(s.transform, s.length, 0);
-    if (Math.abs(p.w) < 0.35 && p.dw < 0.15) out.baies.push(p.u);
+    if (Math.abs(p.w) < 0.35 && p.dw < 0.15) (s.type !== 'window' && s.length < 1.1 ? portes : out.baies).push(p.u);
   }
   for (const o of r.objects ?? []) {
     const p = situer(o.transform, o.width, o.depth);
@@ -389,7 +399,8 @@ export function estUnMeubleHaut({ coffre: c, plafond }: Pick<HautDeMur, 'coffre'
   if (dedans.reduce((s, o) => s + commun(o.u), 0) > (c.a - c.de) * 0.35) return true;
   if (surBaie) return false;
   const cuisine = autour.objets.some((o) => o.cuisine && commun(o.u) > 0.3);
-  return commeUnMeuble(c.avance, plafond - c.bas) || (cuisine && c.avance > 0.24);
+  const surPorte = (autour.portes ?? []).some((p) => commun(p) > 0.4);
+  return commeUnMeuble(c.avance, plafond - c.bas, surPorte ? PLACARD : undefined) || (cuisine && c.avance > 0.24);
 }
 
 const sansFace = ({ face: _, ...l }: Lu) => l;

@@ -8,6 +8,7 @@
 import { niveauDe } from '../geometry/floorplan';
 import { NOM_EXEMPLE } from '../data/exemple';
 import type { SavedScan } from '../store/scanStore';
+import { nomEnClair } from './nomDuPlan';
 
 /**
  * QUAND ON Y A TOUCHÉ, enregistré ou non — agent « casseur » : en mode
@@ -73,14 +74,14 @@ export function plansTrouves(plans: PlanCherche[], quete: string, max: number): 
     const motsDesPieces = p.rooms.filter((r) => r.name).map(motsDeLaPiece);
     const infos = [p.client, p.address].filter(Boolean).join(' · ');
     if (!quete.trim()) {
-      sortie.push({ id: p.id, nom: p.name, detail: infos || resumePieces(pieces) });
+      sortie.push({ id: p.id, nom: nomEnClair(p.name), detail: infos || resumePieces(pieces) });
       continue;
     }
-    if (!repond([p.name, p.client, p.address, ...motsDesPieces].filter(Boolean).join(' '), quete)) continue;
-    const piece = repond([p.name, infos].join(' '), quete) ? undefined : p.rooms.find((r) => r.name && repond(motsDeLaPiece(r), quete));
+    if (!repond([p.name, nomEnClair(p.name), p.client, p.address, ...motsDesPieces].filter(Boolean).join(' '), quete)) continue;
+    const piece = repond([p.name, nomEnClair(p.name), infos].join(' '), quete) ? undefined : p.rooms.find((r) => r.name && repond(motsDeLaPiece(r), quete));
     sortie.push({
       id: p.id,
-      nom: p.name,
+      nom: nomEnClair(p.name),
       detail: piece?.name ?? (infos || resumePieces(pieces)),
       ...(piece ? { niveau: niveauDe(piece) } : {}),
     });
