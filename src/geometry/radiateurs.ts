@@ -19,12 +19,13 @@ import { deplier, nuDuMur, type CelluleDeMur } from './retours';
 
 /**
  * CE QU'ON TROUVE DANS LE COMMERCE (m) : un panneau d'acier à deux nappes sort de
- * 15 cm du mur, support compris ; un meuble à chaussures commence à 17. Accroché
+ * 15 cm du mur, support compris ; un meuble à chaussures commence à 17, et un scan
+ * bruité le lit 1,7 cm trop mince : aucune marge au-delà de 15. Accroché
  * à 10 ou 15 cm du sol, 20 au plus, et cinq de plus pour l'erreur de lecture ; de
  * 30 à 90 cm de haut.
  */
 export const RADIATEUR = {
-  avanceMin: 0.055, avanceMax: 0.16, largeurMin: 0.36, largeurMax: 2.6,
+  avanceMin: 0.055, avanceMax: 0.15, largeurMin: 0.36, largeurMax: 2.6,
   hautMin: 0.28, hautMax: 0.95, basMin: 0.05, basMax: 0.25, sommetMax: 1.1,
 };
 const COL = 0.04;

@@ -296,7 +296,7 @@ La seule question possible : une boîte de 30 à 50 cm, au ras de la baie et de 
 
 ## Le radiateur et la marche (tour 8)
 
-**Le radiateur** (`src/geometry/radiateurs.ts`, banc `tools/epreuves/radiateurs.ts`) sort de `devants`, déjà reçu. Une face plane et d'aplomb, 5,5 à 16 cm devant le mur, 5 à 25 cm au-dessus du sol, sommet sous 1,10 m, et ses bords VUS : le mur nu d'un côté au moins, le mur juste au-dessus. Un bord caché n'est pas un bord : on ne pose rien plutôt qu'une largeur inventée. Il devient un meuble du relevé ; `r.radiateurs` garde les écartés avec leur `raison`.
+**Le radiateur** (`src/geometry/radiateurs.ts`, banc `tools/epreuves/radiateurs.ts`) sort de `devants`, déjà reçu. Une face plane et d'aplomb, 5,5 à 15 cm devant le mur, 5 à 25 cm au-dessus du sol, sommet sous 1,10 m, et ses bords VUS : le mur nu d'un côté au moins, le mur juste au-dessus. Un bord caché n'est pas un bord : on ne pose rien plutôt qu'une largeur inventée. Il devient un meuble du relevé ; `r.radiateurs` garde les écartés avec leur `raison`.
 
 Dix pièces par case, avant la dernière règle (« le haut doit être vu », qui n'a fait qu'écarter) :
 
@@ -306,7 +306,7 @@ Dix pièces par case, avant la dernière règle (« le haut doit être vu », qu
 | Panneau ailleurs | 10 | 9 | 5 |
 | Convecteur | 10 | 9 | 7 |
 | Rideaux ouverts de chaque côté | 8 | 5 | 4 |
-| Fonte (souvent plus de 16 cm) | 3 | — | — |
+| Fonte (souvent plus de 15 cm) | 3 | — | — |
 | Sous un bureau | 0 | — | — |
 
 Pièges (allège, rideau, tissu, tête de lit, meubles bas, consoles, plinthe, coffrage, canapé, porte-serviettes, carton, étagère…) : 0 faux sur 580 pièces.

@@ -96,7 +96,7 @@ L'ordre : ce qui saute aux yeux en ouvrant la 3D de son propre logement, pondér
 | 1 | Retombée, coffre sur tout le mur | un vide en haut du mur | en cours, `tour8/coffre-du-mur` |
 | 2 | Gaine, poteau, retour | un angle droit là où il y a une gaine | un vrai relevé, avant d'allumer |
 | 3 | Placard coulissant devenu fenêtre | une vitre à la place du placard | lecteur prêt, éteint : un vrai relevé |
-| 4 | Radiateur | FAIT (tour 8), chiffres dans `scan.md` | reste : fonte et panneaux de plus de 16 cm, sèche-serviettes, ceux qu'un meuble cache |
+| 4 | Radiateur | FAIT (tour 8), chiffres dans `scan.md` | reste : fonte et panneaux de plus de 15 cm, sèche-serviettes, ceux qu'un meuble cache |
 | 5 | Rampant | des combles à murs droits, trop de surface | transmettre `polygonCorners` |
 | 6 | Faux plafond, poutre | un plafond tout plat | faire la carte du plafond avec la profondeur |
 | 7 | Marche entre pièces | FAIT (tour 8), chiffres dans `scan.md` | reste : moins de 30 cm quand le plafond monte aussi |
