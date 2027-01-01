@@ -22,6 +22,7 @@
  * qu'une fois le mobilier commandé.
  */
 import { symboleDuModele } from '../geometry/symboles2d';
+import { modeleVu } from '../geometry/furniture';
 import { dansLeBati, pocheDesMurs } from '../geometry/poche';
 import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
 import { contourDuQuad, seDistingue, tracesDesGardeCorps, type NatureMur } from '../geometry/natureMurs';
@@ -615,7 +616,7 @@ export function buildDxf(plan: PlanPourDxf): string {
     });
     out += polyligne(CALQUE.meubles, [coin(-1, -1), coin(1, -1), coin(1, 1), coin(-1, 1)]);
     // Et son symbole : le vélo, la voiture ou l'évier se lisent dans le logiciel aussi.
-    const symbole = symboleDuModele(o.modele, o.width, o.depth);
+    const symbole = symboleDuModele(modeleVu(o), o.width, o.depth);
     for (const t of symbole?.traits ?? []) {
       out += polyligne(CALQUE.meubles, t.map((q) => ({ x: cx + ux.x * q.x + uz.x * q.y, z: cz + ux.z * q.x + uz.z * q.y })), false);
     }

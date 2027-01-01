@@ -254,12 +254,19 @@ describe('cas 6 : un côté tiré', () => {
   });
   it('il s’arrête avant la porte et la fenêtre : rétrécie à fond, la pièce les garde, au même endroit', () => {
     st().poserUnePiece(5, 4, 'Séjour');
-    st().poserUnePiece(3.4, 3, 'Chambre', { doigt: { x: 1.8, z: -3.6 } });
+    st().poserUnePiece(3.4, 3, 'Chambre', { doigt: { x: cadre('Séjour').x0 + 1.8, z: cadre('Séjour').z0 - 1.5 } });
     const avant = baiesDe('Chambre').map((o) => [o.id, o.a, o.b]);
     expect(avant).toHaveLength(2);
     for (const cote of ['largeur+', 'largeur-'] as const) st().resizeRoomSide(piece('Chambre').id, cote, -5);
     expect(baiesDe('Chambre').map((o) => [o.id, o.a, o.b])).toEqual(avant);
     expect(cotes('Chambre')).not.toBe('3.40 × 3.00');
+  });
+  it('un côté par mur libre : ni un mur scanné, ni la cloison commune', () => {
+    relever('Séjour', rect(0, 0, 5, 4));
+    st().poserUnePiece(3.4, 3, 'Chambre', { mur: 'Séjour1' });
+    const libres = (nom: string) => (['largeur+', 'largeur-', 'profondeur+', 'profondeur-'] as const).filter((c) => st().bornesDuCote(piece(nom).id, c));
+    expect(libres('Séjour')).toEqual([]);
+    expect(libres('Chambre')).toEqual(['largeur+', 'profondeur+', 'profondeur-']);
   });
   it('il s’arrête contre la pièce d’à côté, sans la pousser ni la recouvrir, et dit la limite', () => {
     const id = poser();

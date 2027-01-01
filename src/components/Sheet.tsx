@@ -44,6 +44,7 @@ import { CroixFermer } from './CroixFermer';
 import { EnTeteFenetre, sousTitreDeFenetre } from './EnTeteFenetre';
 import { AlerteHote } from './AlerteHote';
 import { SOLAIRES } from '../ui/solaires';
+import { ICONE_ALIGNER, ICONE_MUR_NEUF } from '../ui/iconesOuvertures';
 import { haptic } from '../ui/haptic';
 import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
@@ -81,6 +82,8 @@ const ICONS = {
   sortir: SOLAIRES.sortir,
   sauver: SOLAIRES.save,
   piece: SOLAIRES.room,
+  // Un étage déjà là : la même maison, sans le plus d'« Ajouter ».
+  niveau: SOLAIRES.maison,
   scanner: SOLAIRES.scanner,
   redetecter: SOLAIRES.baguette,
   etage: SOLAIRES.etage,
@@ -89,6 +92,7 @@ const ICONS = {
   menuiserie: SOLAIRES.ouvertures,
   coffre: SOLAIRES.coffre,
   murer: SOLAIRES.murer,
+  square: SOLAIRES.square,
   rouleau: SOLAIRES.rouleau,
   tableau: SOLAIRES.tableau,
   diagnostic: SOLAIRES.sirene,
@@ -108,6 +112,8 @@ const ICONS = {
   // L'export, nommé dans le menu du plan : le dessin de l'icône d'en-tête.
   partage: SOLAIRES.partage,
   model: SOLAIRES.model,
+  murNeuf: ICONE_MUR_NEUF,
+  aligner: ICONE_ALIGNER,
 } satisfies { [cle: string]: string };
 
 export interface SheetAction {

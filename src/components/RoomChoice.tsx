@@ -90,7 +90,7 @@ export function DessinSurMesure({ c, W, H }: { c: Palette; W: number; H: number 
   );
 }
 
-/** La ligne sous le nom : en grands caractères elle passe à deux lignes, jamais coupée. */
+/** La ligne sous le nom : en grands caractères elle passe à deux lignes, coupée au point, qui ne reste pas pendu. */
 function LigneDeTuile({ style, children }: { style: TextStyle; children: string }) {
   const grand = useWindowDimensions().fontScale > 1.05;
   return (
@@ -100,7 +100,7 @@ function LigneDeTuile({ style, children }: { style: TextStyle; children: string 
       maxFontSizeMultiplier={PLAFOND_BARRE}
       adjustsFontSizeToFit={!grand}
       minimumFontScale={0.8}>
-      {children}
+      {grand ? children.replace(' · ', '\n') : children}
     </Text>
   );
 }

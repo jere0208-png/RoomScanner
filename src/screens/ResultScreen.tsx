@@ -61,7 +61,8 @@ import { cotesManquants } from '../geometry/manquants';
 import { voirEnRealiteAugmentee } from '../ui/realiteAugmentee';
 import { RenameSheet } from './result/RenameSheet';
 import { RoomNameSheet } from './result/RoomNameSheet';
-import { Toolbar2D, Toolbar3D } from './result/ResultToolbar';
+import { redresserLePlan, Toolbar2D, Toolbar3D } from './result/ResultToolbar';
+import { aRedresser } from '../geometry/mursDroits';
 import {
   FloorplanEditor,
   SuitLeDoigt,
@@ -111,7 +112,7 @@ import {
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { typeDeMenuiserie } from '../geometry/menuiseries';
-import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PLACER } from '../ui/iconesOuvertures';
+import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PINCEAU, ICONE_PLACER } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon, hauteurVisible } from '../geometry/gardecorps';
@@ -1346,10 +1347,8 @@ export function ResultScreen() {
         hint:
           n === niveauCourant
             ? 'Niveau affiché'
-            : `${
-                toutesLesPieces.filter((r) => niveauDe(r) === n).length
-              } pièce(s)`,
-        icon: 'piece' as const,
+            : pluriel(toutesLesPieces.filter((r) => niveauDe(r) === n).length, 'pièce'),
+        icon: 'niveau' as const,
         onPress: () => {
           useScanStore.getState().allerAuNiveau(n);
           haptic('leger');
@@ -1364,12 +1363,12 @@ export function ResultScreen() {
                 rez-de-chaussée (revue « Inès »). Un seul niveau : rien à
                 caler.
               */
-              label: 'Recaler cet étage',
+              label: 'Aligner cet étage',
               hint:
                 (niveauDeReference(niveaux, niveauCourant) ?? 0) < niveauCourant
-                  ? 'Glissez-le sur le filigrane du dessous.'
-                  : 'Glissez-le sur le filigrane du dessus.',
-              icon: 'regle' as const,
+                  ? 'Glissez-le sur l’étage du dessous.'
+                  : 'Glissez-le sur l’étage du dessus.',
+              icon: 'aligner' as const,
               onPress: () => {
                 setRecalage(true);
                 haptic('leger');
@@ -1423,7 +1422,7 @@ export function ResultScreen() {
       {
         label: 'Scanner un étage de plus',
         hint: 'Il s’ajoute à ce dossier, au-dessus.',
-        icon: 'regle' as const,
+        icon: 'etage' as const,
         onPress: () => {
           // Au-dessus du plus haut : on monte, on ne creuse pas. Le
           // sous-sol se demande depuis le menu du plan, où l'on a la place
@@ -1871,7 +1870,7 @@ export function ResultScreen() {
         {
           label: 'Modifier',
           hint: 'Ouvre son mur : liens, mesures, hauteur.',
-          icon: 'regle' as const,
+          icon: 'crayon' as const,
           onPress: () => {
             setEditMode(true);
             setElecWallId(f.wallId);
@@ -3607,7 +3606,7 @@ export function ResultScreen() {
   const calerMeuble = useScanStore((st) => st.calerMeuble);
   // Le verdict suit le meuble et ses cotes, pas chaque image d'un glissé.
   const verdictDePassage = useMemo(
-    () => (selectedObject ? passageDuMeuble(selectedObject, { walls, openings, rooms }) : null),
+    () => (selectedObject ? passageDuMeuble(selectedObject, { walls, openings, rooms, objects }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [selectedObject?.id, selectedObject?.width, selectedObject?.depth, selectedObject?.height, selectedObject?.roomId, walls, openings, rooms],
   );
@@ -3653,7 +3652,7 @@ export function ResultScreen() {
     const v = {
       calage: calerDansLaNiche(o, walls),
       dansLaPiece: meubleDansLaPiece(o, parts.map((p) => p.surface?.nu ?? p.surface?.pts ?? [])),
-      passage: memesCotes ? verdictDePassage : passageDuMeuble(o, { walls, openings, rooms }),
+      passage: memesCotes ? verdictDePassage : passageDuMeuble(o, { walls, openings, rooms, objects }),
       bloquages: b,
       portes: new Set(b.keys()),
     };
@@ -6112,7 +6111,7 @@ export function ResultScreen() {
                                   section: 'Au-dessus',
                                   label: 'Scanner un étage',
                                   icon: 'etage' as const,
-                                  hint: 'Calé sur le plan du dessous, en filigrane.',
+                                  hint: 'Il s’aligne sur l’étage du dessous.',
                                   onPress: () => {
                                     demarrerEtage(Math.max(...niveaux) + 1).catch(refusDuScan);
                                   },
@@ -6166,7 +6165,7 @@ export function ResultScreen() {
                   {
                     section: 'Ajouter',
                     label: 'Ajouter un mur',
-                    icon: 'regle' as const,
+                    icon: 'murNeuf' as const,
                     hint: 'Un mur d’un mètre, à placer.',
                     onPress: () => surLePlan(() => {
                       // Relus au magasin : un tracé vient peut-être de s'y poser.
@@ -6245,6 +6244,18 @@ export function ResultScreen() {
                             direRetire('Meubles retirés');
                             haptic('succes');
                           },
+                        },
+                      ]
+                    : []),
+                  // La barre d'Édition de l'électricien a déjà ses cinq cases.
+                  ...(modeElec && aRedresser(walls)
+                    ? [
+                        {
+                          section: 'Modifier',
+                          label: 'Murs droits',
+                          icon: 'square' as const,
+                          hint: 'Remet le plan d’équerre.',
+                          onPress: () => surLePlan(redresserLePlan),
                         },
                       ]
                     : []),
@@ -8471,7 +8482,7 @@ export function ResultScreen() {
                       */
                       label: 'Couleur de la porte',
                       mot: 'Couleur',
-                      icone: SOLAIRES.rouleau,
+                      icone: ICONE_PINCEAU,
                       sansMot: true,
                       ghost: true,
                       onPress: () => {
@@ -9448,7 +9459,9 @@ export function ResultScreen() {
           haut={basTete + ECART_DOCK}
           texte={`Glissez ${abregerNiveau(
             niveauCourant,
-          )} sur le filigrane, puis finissez aux flèches`}
+          )} sur l’étage ${
+            (niveauDeReference(niveaux, niveauCourant) ?? 0) < niveauCourant ? 'du dessous' : 'du dessus'
+          }, puis finissez aux flèches`}
           onPas={(dx, dy) => {
             // Un centimètre dans l'axe de l'ÉCRAN : on défait la rotation
             // du plan, comme les flèches du meuble.

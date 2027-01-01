@@ -204,6 +204,16 @@ Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois
   - « Placer » un meuble, « Position » d'une porte ou d'une fenêtre : l'épingle.
   - Couleur d'un meuble : un pinceau sur rond bleu pâle, puis la couleur choisie. Un filet seulement si elle se perd sur la fiche (presque blanche en clair, presque noire en sombre).
   - Les autres boutons de la planche, chevron compris : inchangés.
+- **Choix 44 à 46, B partout, quatre voix sur quatre** (`tour8/noms-vrais`) :
+  - Le nom et le dessin d'un meuble relevé se décident ensemble, une fois (fin de scan ou première ouverture), dans `devine` (`deciderLesMeubles`, `piecesDeVie.ts`). Seuls « Remplacer » et un nom tapé y changent quelque chose ; dans le doute, « Rangement ». En cuisine, « Meuble bas ». Un meuble relevé accroché n'a jamais de pieds.
+  - « Quel meuble ? » : le meuble TV a sa niche. « Face au mur » : un nom s'écarte du contour qui le barrerait.
+  - « Aligner cet étage », « Glissez-le sur l'étage du dessous. » : « recaler » et « filigrane » ne parlent à personne. Dans son dessin, le vide autour de la flèche est exigé : serrée, elle se lit « télécharger ».
+  - « Ajouter un mur » : un mur et un plus. « Scanner un étage de plus » : la flèche double. « Modifier » une prise : le crayon. « Couleur » d'une porte : le pinceau. Un étage qui existe : la maison sans plus. Jamais « pièce(s) ».
+  - **À faire, retenu, rien de codé** :
+    - « Tracer des murs » se lit « gomme » (trois voix sur trois). Dessin prêt, à voter : un angle de mur et un crayon. `M3.8 2.5H20.2A1.3 1.3 0 0 1 21.5 3.8V5.7A1.3 1.3 0 0 1 20.2 7H7V20.2A1.3 1.3 0 0 1 5.7 21.5H3.8A1.3 1.3 0 0 1 2.5 20.2V3.8A1.3 1.3 0 0 1 3.8 2.5ZM17.4 10.6 20.9 14.1 14.3 20.7 9.9 21.6 10.8 17.2ZM18.4 9.6 19 9A2.47 2.47 0 0 1 22.5 12.5L21.9 13.1Z`
+    - DXF : le nom de chaque meuble sur un calque à part (`ECHOPLAN-MEUBLES-NOMS`), écrit en dernier dans `buildDxf`, le long du meuble et dedans, plus petit s'il le faut, jamais sur un texte (`ecrits`) ni une cote (`traits`) ; sans place, rien. Passer `avecSonNom(objects, solDesMurs(walls), rooms)` depuis `ResultScreen`. Le symbole des meubles reconnus y est déjà.
+    - Tableur : section « MEUBLES » après le métré, même sans le mode Électricité (`buildMetreCsv`) : pièce, meuble, largeur, profondeur, hauteur, hauteur du dessous. Ni prix ni liste d'achats. Pas de section quand il n'y a aucun meuble.
+    - « Fiche de la pièce » et « Cette pièce seulement » portent encore la maison avec un plus.
 - **Déjà faits** : caméra gardée d'une pièce à l'autre ; phrase du bas de l'accueil ; scan interrompu annoncé ; meubles posés à la suite.
 - **Défaut, à traiter à part** : assemblage refusé par l'iPhone, la copie de secours garde tous les passages du même repère, la fin normale n'en garde qu'un (`RoomScanManager.swift`, `livrerSiPret`). Simulation d'abord, essai iPhone ensuite.
 
@@ -635,6 +645,10 @@ Une fausse baie corrigée du même coup : la double porte de 1,60 m vers un coul
 
 La cuisine relevée, 01/01/2027 (`tour8/cuisine-relevee`). Chaque élément était juste, et la cuisine ne l'était pas : lave-vaisselle à 84 cm entre deux meubles à 90, évier deux centimètres devant, façades coincées dans l'angle. RoomPlan mesure des boîtes ; une cuisine se pose sous un seul plan. Le four d'une colonne et la cuisinière d'un meuble bas, eux, disparaissaient dans la boîte qui les contient. Pourquoi pas vu : nos épreuves regardaient un meuble à la fois, jamais la rangée.
 L'angle compté deux fois (les deux lignes menées jusqu'au mur) poussait un meuble de soixante centimètres dans la cloison. Au dessin, rien ne s'écrit dans le plan (`dessinerLaCuisine`) ; à l'arrivée du scan, seules les boîtes emboîtées se découpent (`rangerLaCuisine`).
+
+L'ombre des meubles sur leur mur, 01/01/2027 (`tour8/ombres-aux-murs`). Chaque meuble posait son ombre au sol, aucun au mur : sous un meuble haut, 1 % de clarté en moins mesuré sur l'iPhone simulé, quand on en attend un quart. D'où l'air collé des meubles hauts, de la hotte, de la télé. Le même voile qu'au sol, dans le même appel de dessin (`ombresAuMur`) ; pas de lampe, rien dans le Swift.
+Trois fautes vues sur image seulement : une raie claire au joint de deux meubles et dans l'intervalle étroit d'un angle, un liseré clair le long des appareils aux bords arrondis, et une bande claire au-dessus de la lame de la hotte. Payé par le dessous des poignées basses, que personne ne voit : la cuisine passe de 8 104 à 7 976 triangles.
+À savoir : la vue 3D du banc web ne dessine pas ce voile (`rendu3d.js`), sa visite si. En juger dans la visite, ou sur l'iPhone.
 
 L'appareil qu'on voit chez soi reste visible, 01/01/2027. La cuisine relevée cachait un réfrigérateur derrière une façade sur sa seule hauteur, ou sur celle de sa voisine. Il faut désormais quatre mesures d'accord avec une colonne qui le touche : 2,05 m au moins, même haut à 8 cm, même nu à 5 cm, même teinte. 28 268 frigos posés tirés au hasard (deux niveaux de bruit) : 3 830 cachés avant, aucun après. Le prix : 46 % des vrais encastrés restent dessinés comme un frigo posé au bruit ordinaire, 89 % au bruit double ; ils se choisissent à la main. Le lave-vaisselle d'une autre couleur que les façades garde de même sa porte.
 La hotte n'est jamais supposée : il faut une lame lue devant le mur, et maintenant un conduit ou un meuble au-dessus. Une étagère de 45 cm passait trois fois sur quatre ; zéro sur 400, et 400 vraies hottes sur 400 gardées. Cas de synthèse, pas de vrais relevés.

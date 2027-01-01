@@ -163,7 +163,7 @@ import {
   type P3,
   type ScenePalette,
 } from '../geometry/scene3d';
-import { meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme } from '../geometry/furniture';
+import { meridienneDe, modeleVu, nomDuMeuble, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { ecarterLesGaines, type PoseGaine } from '../geometry/routing';
 import { matieresDesSols } from '../ui/maquette';
 import { accentsDesPieces, peinturesDesPieces, solsDesPieces } from '../ui/habillage';
@@ -3405,7 +3405,7 @@ function planPage(
         [hw, hd],
         [-hw, hd],
       ].map(([lx, lz]) => loc(lx, lz));
-      const symbole = symboleDuMeuble(o.category, o.width, o.depth, meridienneDe(ob), ob.modele);
+      const symbole = symboleDuMeuble(o.category, o.width, o.depth, meridienneDe(ob), modeleVu(ob));
       const traits = symbole.traits.map((line) => line.map((q) => loc(q.x, q.y)));
       return { o, loc, contour, traits, corps: symbole.corps, pleins: symbole.traits.map(traceFerme) };
     });

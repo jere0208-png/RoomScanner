@@ -56,6 +56,8 @@ export type Matiere =
   | 'miroir'
   | 'pierre'
   | 'papier'
+  /** Le voile d'une ombre (voir `ombreDe`, `ombresAuMur`). */
+  | 'ombre'
   /**
    * CE QUI ÉCLAIRE — le diffuseur d'une applique, le verre d'un spot, une
    * ampoule. Il ne reçoit pas la lumière de la scène : il la DONNE, et se
@@ -98,6 +100,7 @@ export const RENDU: Record<Matiere, { code: number; rugosite: number; metal: num
   miroir: { code: 0, rugosite: 0.03, metal: 1 },
   pierre: { code: 0, rugosite: 0.42, metal: 0 },
   papier: { code: 0, rugosite: 0.8, metal: 0 },
+  ombre: { code: 9, rugosite: 1, metal: 0 },
   lumiere: { code: 5, rugosite: 0.5, metal: 0 },
   vitrage: { code: 6, rugosite: 0.05, metal: 0 },
 };
@@ -1376,17 +1379,20 @@ export const SAILLIE_BOUTON = 0.024;
  * La barre ronde sur deux plots en retrait coûtait cinquante-six triangles, et
  * ses plots se lisaient comme deux points flottants au-dessus d'elle. L'étrier
  * est ce que l'on pose aujourd'hui : une face plate qui prend le jour, des
- * bouts qui rejoignent la façade. Vingt-six triangles.
+ * bouts qui rejoignent la façade. Vingt-six triangles ; vingt sous le mètre
+ * vingt-cinq, où son dessous, large d'un centimètre, ne se voit de nulle part :
+ * ce qu'on y reprend paie l'ombre des meubles sur leur mur (`ombresAuMur`).
  */
 export function poignee(a: Atelier, x: number, y: number, zFace: number, long: number, verticale: boolean, e = 0.005) {
   const d = long / 2;
   const [zAv, zAr] = [zFace - 0.034, zFace - 0.026];
   const [l, h] = verticale ? [e, d] : [d, e];
-  a.boite(x - l, x + l, y - h, y + h, zAv, zAr, 'inox', TEINTES.inox, { sans: ['arriere'] });
+  const dessous: Cote[] = y < 1.25 ? ['bas'] : [];
+  a.boite(x - l, x + l, y - h, y + h, zAv, zAr, 'inox', TEINTES.inox, { sans: ['arriere', ...dessous] });
   for (const s of [-1, 1]) {
     const [u0, u1] = [s * d, s * (d - 0.008)];
-    if (verticale) a.boite(x - e, x + e, y + u0, y + u1, zAr, zFace, 'inox', TEINTES.inox, { sans: ['avant', 'arriere'] });
-    else a.boite(x + u0, x + u1, y - e, y + e, zAr, zFace, 'inox', TEINTES.inox, { sans: ['avant', 'arriere'] });
+    if (verticale) a.boite(x - e, x + e, y + u0, y + u1, zAr, zFace, 'inox', TEINTES.inox, { sans: ['avant', 'arriere', ...dessous] });
+    else a.boite(x + u0, x + u1, y - e, y + e, zAr, zFace, 'inox', TEINTES.inox, { sans: ['avant', 'arriere', ...dessous] });
   }
 }
 
@@ -4665,7 +4671,7 @@ export function maillageDesMeubles(
     // le verre, la lumière et la feuille gardent le leur.
     const code = r.code === 0 ? CODE_APPAREIL : r.code;
     const g = groupe(
-      lampe === null ? `app|${gl.mat}|${gl.couleur}` : `${gl.mat}|${gl.couleur}|L${lampe}`,
+      r.code === CODE_OMBRE ? 'ombre' : lampe === null ? `app|${gl.mat}|${gl.couleur}` : `${gl.mat}|${gl.couleur}|L${lampe}`,
       lampe === null ? code : code + 100 * (lampe + 1),
       gl.couleur,
       r.rugosite,
