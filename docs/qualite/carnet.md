@@ -199,7 +199,6 @@ Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois
   - Liste du matériel et tableur : muets sans appareil (corrigé) ; dès le premier, ils listent ensemble le faux et le manque.
   - La fête « Plan aux normes » dépend du même compte : à revoir avec le bouclier.
 - **Planches à montrer (31/12)** : dessins de « Dupliquer » et de la sélection multiple ; date en clair dans le nom (« T3 du 31 déc. ») avec « Donner un nom » sur place ; icône de « Scanner » ; « Style » et « Cette pièce / Toutes » dans « Décorer » ; familles de meubles, Séjour en premier ; la fiche du meuble comme celle de la porte, et la table qui emmène ses chaises.
-- **Un ensemble de meubles se disperse près d'un mur** (31/12) : `deplacerMeubles` range chaque meuble seul au lâcher. Table et quatre chaises poussées de 80 cm vers le mur : la table avance de 50 cm, deux chaises de 63, deux de 80. À corriger avec la table et ses chaises, si le patron dit oui.
 
 ## À nettoyer un jour
 
