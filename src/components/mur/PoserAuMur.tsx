@@ -65,6 +65,7 @@ import { Text } from '../Texte';
 import { Verre } from '../Verre';
 import { VignetteMeuble } from '../VignetteMeuble';
 import { objetNeuf, objetPose, rayonsDuMur, vaDevantLaFenetre } from './articles';
+import { TRAIT_PLEIN } from '../../ui/traitPlein';
 import { PaveDeCote } from './PaveDeCote';
 import { PriseAuMur, type GesteAuMur } from './PriseAuMur';
 import { useObjetsTenus } from './useObjetsTenus';
@@ -545,7 +546,7 @@ export function PoserAuMur({
     return (
       <React.Fragment key={k}>
         <Path d={d} stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={4.5} strokeLinecap="round" fill="none" />
-        <Path d={d} stroke="#1F5BFF" strokeWidth={2} strokeLinecap="round" strokeDasharray={o.tirets ? '5 5' : undefined} fill="none" />
+        <Path d={d} stroke="#1F5BFF" strokeWidth={2} strokeLinecap="round" strokeDasharray={o.tirets ? '5 5' : TRAIT_PLEIN} fill="none" />
       </React.Fragment>
     );
   };
@@ -808,7 +809,7 @@ const getStyles = themedStyles((c: Palette) =>
     teintes: { alignItems: 'center', paddingHorizontal: 6, gap: 2 },
     teinte: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: 'transparent' },
     teintePrise: { borderColor: c.blue },
-    teinteRond: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: c.lineStrong },
+    teinteRond: { alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: c.lineStrong },
     croixTeintes: { marginLeft: 6, marginRight: 6 },
     tiroir: {
       position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 12,

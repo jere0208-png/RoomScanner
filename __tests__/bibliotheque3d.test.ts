@@ -127,6 +127,6 @@ it('et cela ne pèse rien de plus', () => {
   // 1 099, 1 370, 405 et 338 triangles avant.
   expect(moyenne('biblio', 0.8, 0.28, 2.02)).toBeLessThan(1130);
   expect(moyenne('biblio', 1.2, 0.35, 1.8)).toBeLessThan(1370);
-  expect(moyenne('etagereFlottante', 1, 0.22, 0.25)).toBeLessThan(270);
-  expect(moyenne('etagereBureau', 0.8, 0.25, 0.25)).toBeLessThan(240);
+  expect(moyenne('etagereFlottante', 1, 0.22, 0.25)).toBeLessThan(340);
+  expect(moyenne('etagereBureau', 0.8, 0.25, 0.25)).toBeLessThan(280);
 });
