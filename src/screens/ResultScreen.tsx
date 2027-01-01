@@ -5856,9 +5856,10 @@ export function ResultScreen() {
     sur le plan : depuis la maquette, on y revient d'abord, en édition, et le
     catalogue s'ouvre une fois le plan à l'écran.
   */
+  const surLaMaquette = vue === '3d' && peutPoserAuMur();
   const ajouterUnMeuble = (piece: string | null = null) => {
     // En 3D, la maquette reste : ce qui tient au mur s'y pose, et un mur s'y touche.
-    if (vue === '3d' && passage === null && peutPoserAuMur()) {
+    if (surLaMaquette && passage === null) {
       setEditMode(true);
       seulGeste();
       setPieceAMeubler(piece ?? pieceIsolee);
@@ -9932,7 +9933,7 @@ export function ResultScreen() {
             return;
           }
           setRemplacant(null);
-          if (vue !== '3d') placeObject(item);
+          if (!surLaMaquette) placeObject(item);
           // Posé où l'app le mettrait, puis réglé face à son mur. Le reste va au sol, sur le plan.
           else if (seFixeAuMur(item.key)) {
             placeObject(item);
@@ -9947,8 +9948,9 @@ export function ResultScreen() {
         /* Maintenue, la tuile se tire jusque sur le plan : le catalogue
            s'efface, le meuble suit le doigt, et il atterrit où on le lâche. */
         // On remplace : la tuile se touche, elle ne se tire pas sur le plan.
-        onGlisser={remplacant || vue === '3d' ? undefined : suivreLeMeuble}
-        onLacher={remplacant || vue === '3d' ? undefined : lacherLeMeuble}
+        enMaquette={surLaMaquette}
+        onGlisser={remplacant || surLaMaquette ? undefined : suivreLeMeuble}
+        onLacher={remplacant || surLaMaquette ? undefined : lacherLeMeuble}
         poseValide={poseValide}
       />
 
