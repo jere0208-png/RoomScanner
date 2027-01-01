@@ -377,11 +377,15 @@ export function* retoursABlanc(r: ScanResult, lus: readonly RetourDuMur[]): ParE
   return { poses, ecartes };
 }
 
-/** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`). */
+/** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`), celles où le LiDAR hésite (`geometry/baieOuPorte`). */
 function marquerLesPortes<O extends WallSeg>(openings: O[], r: ScanResult): O[] {
-  const ids = new Set(r.portesVersNonReleve ?? []);
-  if (ids.size === 0) return openings;
-  return openings.map((o) => (ids.has(o.id) ? { ...o, versNonReleve: true } : o));
+  const [ids, vitres] = [new Set(r.portesVersNonReleve ?? []), new Set(r.vitres ?? [])];
+  if (ids.size + vitres.size === 0) return openings;
+  return openings.map((o) =>
+    ids.has(o.id) || vitres.has(o.id)
+      ? { ...o, ...(ids.has(o.id) && { versNonReleve: true }), ...(vitres.has(o.id) && { vitreAuLidar: true }) }
+      : o,
+  );
 }
 
 function releveDeLaPiece(

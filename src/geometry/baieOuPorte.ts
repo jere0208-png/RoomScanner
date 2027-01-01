@@ -9,20 +9,19 @@
  * elle-même. Ne se pèsent que les largeurs disputées, de 1,05 à 1,80 m ; les
  * autres sont tranchées ailleurs (voir `baiesVitrees`).
  *
- * LE LIDAR NE VOTE JAMAIS CONTRE. Au premier vrai relevé de nuit, l'iPhone a
- * rendu une surface pleine sur la vitre : « plein » ne dit pas « porte ». Un
- * volet fermé derrière elle se lit pareil.
+ * LE LIDAR NE VOTE JAMAIS CONTRE. Un volet fermé derrière la vitre, un voilage
+ * tiré rendent une surface franche : « net » ne dit pas « porte ».
  */
-import type { ObjectData } from 'react-native-room-scan';
+import type { ObjectData, ScanResult } from 'react-native-room-scan';
 import { insidePoly, pointOnSeg, segLength, WALL_T, type Pt, type WallSeg } from './floorplan';
 import { LARGEUR_QUI_COULISSE } from './modelesOuvertures';
 
 /** Ce qui fait pencher vers la baie (+) ou vers la porte (−). */
 export interface IndicesDeBaie {
-  /** De l'ouverture : plus large que les doubles portes courantes ; un coffre ou un volet, peut-être ; son image. */
+  /** De l'ouverture : plus large que les doubles portes courantes ; un coffre ou un volet, peut-être ; son image, sa profondeur. */
   large: 0 | 2;
   coffre: 0 | 1 | 2;
-  vitre: 0 | 1;
+  vitre: 0 | 1 | 2;
   /** De la pièce : rien de l'autre côté ; un séjour sans une seule fenêtre. */
   facade: 0 | 1;
   sansJour: 0 | 1;
@@ -36,6 +35,11 @@ export const SEUIL_DE_BAIE = 3;
 const UN_SEUL_VANTAIL = 1.05;
 /** Entre la plus grande double porte courante, 1,53 m avec son huisserie, et la porte-fenêtre de 1,60. */
 const LARGE = 1.56;
+/**
+ * Une vitre ne prouve rien sous cette largeur : une porte d'entrée en a souvent une. Jusqu'à `LARGE`, l'image et
+ * la profondeur ne comptent que pour une : la double porte vitrée d'un salon les a toutes les deux.
+ */
+const ETROIT = 1.35;
 /** En dessous, deux panneaux qui coulissent ne laissent pas passer. */
 const COULISSE_AU_MOINS = 1.5;
 const SEJOUR = /sofa|couch|television/i;
@@ -83,6 +87,81 @@ export function imageDeVitre(o: WallSeg, walls: readonly WallSeg[]): boolean {
   const nuit = part((v) => v < 60) >= 1 / 3 && Math.max(...dedans) - Math.min(...dedans) >= 80 && mediane(dedans) < 0.7 * mural;
   const jour = part((v) => v >= 245) >= 1 / 3 && mural <= 215;
   return nuit || jour;
+}
+
+/** Un carreau de dix centimètres s'y juge à partir de là (points). */
+const ASSEZ = 6;
+/**
+ * LA PROFONDEUR D'UNE VITRE HÉSITE. Premier vrai relevé de nuit : là où le mur
+ * nu rend cinquante points sûrs par carreau et aucun douteux, la vitre en rend
+ * surtout de douteux, et au milieu aucun sûr. 55 % de ses carreaux étaient
+ * troubles ; 15 % au pire ailleurs dans le logement, autour de la télévision ;
+ * zéro sur le mur nu. On demande le tiers, un vrai trou, et deux cinquièmes de
+ * l'ouverture vus.
+ */
+const VITRE = { troubles: 1 / 3, trous: 12, vue: 0.4 };
+
+/** Les « portes » de largeur disputée où la profondeur hésite comme sur une vitre. Seul leur mur se déplie. */
+export function vitresDuScan(r: Pick<ScanResult, 'surfaces' | 'rooms' | 'devants'>): string[] {
+  const surfaces = r.rooms?.length ? r.rooms.flatMap((x) => x.surfaces ?? []) : r.surfaces ?? [];
+  const out: string[] = [];
+  for (const s of surfaces) {
+    const t = s.transform;
+    if (s.type !== 'door' || !t || s.length < ETROIT || s.length >= LARGEUR_QUI_COULISSE) continue;
+    for (const d of r.devants ?? []) {
+      const m = surfaces.find((x) => x.id === d.id)?.transform;
+      if (!m || (s.parentId && s.parentId !== d.id)) continue;
+      const k = Math.hypot(m[0], m[2]) || 1;
+      const [dx, dz] = [t[12] - m[12], t[14] - m[14]];
+      // Son milieu le long du mur, depuis le bout d'où les cases se comptent ; elle est bien à lui.
+      const u = (dx * m[0] + dz * m[2]) / k + d.longueur / 2;
+      if (Math.abs(dx * m[2] - dz * m[0]) / k > 0.25 || u < 0 || u > d.longueur || Math.abs(t[0] * m[0] + t[2] * m[2]) < 0.95 * k) continue;
+      if (hesite(d.cases, u - s.length / 2, u + s.length / 2)) out.push(s.id);
+      break;
+    }
+  }
+  return out;
+}
+
+const SIX_BITS = new Uint8Array(128);
+'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.split('').forEach((c, i) => (SIX_BITS[c.charCodeAt(0)] = i));
+
+/**
+ * Les mêmes cases que `deplier` (`geometry/retours`), lues au fil du texte : on
+ * attend le plan, et quarante mille objets de moins se sentent.
+ */
+function hesite(cases: string, de: number, a: number): boolean {
+  // Par carreau : sûrs et douteux, au plan du mur ; et ce qui se tient devant, un rideau, un canapé.
+  const carreaux = new Map<number, [number, number, number]>();
+  const octets = new Uint8Array(Math.ceil(cases.length / 4) * 3);
+  for (let i = 0, k = 0; i < cases.length; i += 4, k += 3) {
+    const six = (x: number) => SIX_BITS[cases.charCodeAt(i + x)];
+    const trois = six(0) * 262144 + six(1) * 4096 + six(2) * 64 + six(3);
+    // Un octet se garde seul : le tableau ôte ce qui dépasse. Le « = » de la fin vaut zéro, une case de zéro point.
+    octets[k] = trois / 65536;
+    octets[k + 1] = trois / 256;
+    octets[k + 2] = trois;
+  }
+  for (let i = 0; i + 3 < octets.length; i += 4) {
+    const bas = octets[i] + octets[i + 1] * 256;
+    const u = ((bas % 1024) + 0.5) * 0.02;
+    // Par rangées de dix centimètres ; ni le seuil, caché par les meubles, ni le linteau.
+    const rangee = Math.floor(bas / 1024) % 32;
+    if (u < de || u > a || rangee < 4 || rangee > 19) continue;
+    const [haut, fort] = [octets[i + 2], octets[i + 3]];
+    const w = (Math.floor(bas / 32768) + (haut % 64) * 2 + 0.5) * 0.01 - 0.4;
+    const k = Math.floor(u * 10) * 100 + rangee;
+    if (!carreaux.has(k)) carreaux.set(k, [0, 0, 0]);
+    carreaux.get(k)![w > 0.17 ? 2 : w < -0.17 || Math.floor(fort / 16) % 2 === 1 ? 1 : 0] += fort % 8;
+  }
+  let [lus, troubles, trous] = [0, 0, 0];
+  for (const [surs, douteux, devant] of carreaux.values()) {
+    if (surs + douteux + devant < ASSEZ || devant > surs + douteux) continue;
+    lus++;
+    if (douteux > surs) troubles++;
+    if (surs <= 3 && douteux >= ASSEZ) trous++;
+  }
+  return lus >= VITRE.vue * (a - de) * 10 * 16 && trous >= VITRE.trous && troubles >= VITRE.troubles * lus;
 }
 
 /** Combien de regards sur trois, tirés droit d'un côté de l'ouverture, butent sur un mur. */
@@ -162,8 +241,7 @@ export function indicesDeBaie(
   return {
     large: l >= LARGE ? 2 : 0,
     coffre: o.coffre || o.volet || o.hautVu === 'coffre' ? 2 : o.coffrePropose || o.hautVu === 'doute' ? 1 : 0,
-    // Un panneau d'un mètre vingt a souvent son propre vitrage : une porte d'entrée.
-    vitre: l >= 1.35 && imageDeVitre(o, walls) ? 1 : 0,
+    vitre: l < ETROIT ? 0 : (Math.min(l >= LARGE ? 2 : 1, (imageDeVitre(o, walls) ? 1 : 0) + (o.vitreAuLidar ? 1 : 0)) as 0 | 1 | 2),
     facade: fermee ? 1 : 0,
     sansJour: !jour && dedans.some((x) => SEJOUR.test(x.category)) ? 1 : 0,
     derriere: o.versNonReleve || bati ? -2 : 0,
