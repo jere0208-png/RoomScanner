@@ -186,6 +186,7 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
+import { aCote, placeALaCloison } from '../geometry/placeDePiece';
 import { pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
@@ -9194,68 +9195,38 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ? Math.min(...sous.flatMap((w) => [w.a.z, w.b.z])) + p / 2
           : p / 2;
       /*
-        ELLE SE POSE SOUS LES YEUX, MAIS PAS SUR LES AUTRES.
-
-        Essai au doigt sur un relevé : « Ajouter une pièce » → WC. Le milieu
-        de l'emprise, c'est le séjour — le rectangle neuf tombait en plein
-        dedans, ses pointillés mêlés aux murs, et le premier geste demandé
-        était de l'en sortir.
-
-        On garde le principe (le milieu, là où l'œil est déjà posé : le
-        cadrage du plan est figé sur ce qui existait, une pièce posée au
-        large ne se verrait pas) et l'on cherche la place libre la plus
-        PROCHE de ce milieu. Si le logement est plein, elle revient au
-        milieu : mieux vaut une pièce à déplacer qu'une pièce invisible.
+        ELLE S'ACCOLE — essai au banc du 01/01/2027 : la chambre flottait à
+        côté du séjour, et il fallait l'y ramener au doigt. Elle prend la
+        meilleure cloison (voir `placeDePiece`) ; aucune ne convient, elle se
+        pose à côté, jamais dessus.
       */
       // Les pièces de CE niveau seulement : celles des autres ne prennent pas la place.
       const jeuIci = jeuDuNiveau(st, st.niveauCourant);
-      const prises = roomParts(jeuIci.walls, jeuIci.rooms)
-        .filter((r) => r.surface && r.surface.pts.length > 2)
-        .map((r) => {
-          const px = r.surface!.pts.map((q) => q.x);
-          const pz = r.surface!.pts.map((q) => q.z);
-          return {
-            x0: Math.min(...px),
-            x1: Math.max(...px),
-            z0: Math.min(...pz),
-            z1: Math.max(...pz),
-          };
-        });
-      const libre = (ax: number, az: number) =>
-        prises.every(
-          (r) =>
-            ax + l / 2 <= r.x0 + 0.01 ||
-            ax - l / 2 >= r.x1 - 0.01 ||
-            az + p / 2 <= r.z0 + 0.01 ||
-            az - p / 2 >= r.z1 - 0.01,
-        );
-      // Une spirale carrée, par pas d'une demi-pièce : la première place
-      // libre trouvée est la plus proche du milieu.
-      let ax = cx;
-      let az = cz;
-      chercher: for (let anneau = 0; anneau <= 6; anneau++) {
-        const d = anneau * Math.max(0.8, Math.max(l, p) * 0.6);
-        for (const [ux, uz] of [
-          [0, 0], [1, 0], [-1, 0], [0, 1], [0, -1],
-          [1, 1], [-1, 1], [1, -1], [-1, -1],
-        ]) {
-          const qx = cx + ux * d;
-          const qz = cz + uz * d;
-          if (!libre(qx, qz)) continue;
-          ax = qx;
-          az = qz;
-          break chercher;
-        }
-      }
-      const id = get().addRoomRect(
-        { x: ax - l / 2, z: az - p / 2 },
-        { x: ax + l / 2, z: az + p / 2 },
-        nom,
-      );
+      const plan = {
+        ...jeuIci,
+        contours: new Map(
+          roomParts(jeuIci.walls, jeuIci.rooms).flatMap((r) =>
+            r.surface && r.surface.pts.length > 2 ? [[r.roomId, r.surface.pts] as const] : [],
+          ),
+        ),
+      };
+      const vers = { x: cx, z: cz };
+      const accolee = placeALaCloison(plan, l, p, vers);
+      const place = accolee ?? aCote(plan, l, p, vers);
+      const id = get().addRoomRect({ x: place.x0, z: place.z0 }, { x: place.x1, z: place.z1 }, nom);
       if (!id) return null;
       set({
         rooms: get().rooms.map((r) => (r.id === id ? { ...r, neuve: true } : r)),
       });
+      if (accolee) {
+        // La cloison commune n'en fait qu'une : la fin du même geste, un seul « Annuler ».
+        suiteDuGeste = true;
+        try {
+          get().moveRoom(id, 0, 0);
+        } finally {
+          suiteDuGeste = false;
+        }
+      }
       return id;
     },
 
