@@ -507,7 +507,9 @@ struct GuideDesEndroits {
         && (e.rang != .dessus || !coffres.contains { simd_distance($0.centre, e.centre) < 0.6 })
     }
     var suite: [String: (c: SIMD3<Float>, t: Double)] = [:]
-    for e in trouves {
+    // Un trou trop loin pour être montré n'en est pas moins stable : à chaque pas de côté, il repartait de zéro.
+    let auLoin = EndroitsDeLaPiece.trous(formes, oeil: oeil.position).filter { e in !trouves.contains { $0.cle == e.cle } }
+    for e in trouves + auLoin {
       let c = e.centre
       if let s = stables[e.cle], simd_distance(s.c, c) < Self.BOUGE { suite[e.cle] = s } else { suite[e.cle] = (c, t) }
     }
@@ -557,9 +559,14 @@ struct GuideDesEndroits {
     }
 
     guard !occupe, t - depart >= Self.DEPART, t >= libreTrou else { return [] }
+    func trouBon(_ e: EndroitDuScan) -> Bool {
+      e.rang == .trou && !passage && t - depart >= Self.TROU_APRES && !(ailleurs && e.part(oeil) < 0.4) && !faits.contains { $0.meme(e) }
+    }
+    // Un mur vient d'arriver : son angle est prêt avant le trou qu'il laisse. L'angle l'attend.
+    let attendu = trouves.contains(where: trouBon)
     let restent = trouves.filter { e in
       (stables[e.cle].map { t - $0.t >= (e.rang == .trou ? Self.TROU_STABLE : Self.STABLE) } ?? false)
-        && (e.rang == .trou ? !passage && t - depart >= Self.TROU_APRES && !(ailleurs && e.part(oeil) < 0.4) : t >= libreA)
+        && (e.rang == .trou ? trouBon(e) : t >= libreA && (e.rang == .dessus || !attendu))
         && (e.rang != .plafond || ferme || t - depart >= Self.SANS_CONTOUR) && !faits.contains { $0.meme(e) }
     }
     // Un seul rang à la fois : le plafond attend que le reste soit lu, ou refusé.
