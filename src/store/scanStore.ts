@@ -13982,8 +13982,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...((cle === 'coulissante' || cle === 'galandage') && aDeuxVantaux(o) ? { vantaux: 2 as const, pivot: undefined } : {}),
         // Elle se range du côté où le mur a de la place, pas dans le refend.
         ...((cle === 'coulissante' || cle === 'galandage') && !coulisse(o) && !aDeuxVantaux(o) ? { pivot: coteLibre(o, murs, st.openings) } : {}),
-        // Une porte garde la teinte qu'on lui avait donnée.
-        teintePorte: f.type === 'door' ? o.teintePorte ?? f.teinte : undefined,
+        // Une porte garde sa teinte, le blanc d'office compris : on a changé son
+        // modèle, pas sa couleur. Le modèle ne donne la sienne qu'à ce qui n'en avait pas.
+        teintePorte: f.type !== 'door' ? undefined : o.type === 'door' ? o.teintePorte : f.teinte,
         open: undefined,
         height,
         yCenter: base + height / 2,
