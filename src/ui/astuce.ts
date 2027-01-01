@@ -59,6 +59,8 @@ export interface DonneesAstuce {
    * les autres passent devant, et elle revient. La croix la ferme.
    */
   reste?: boolean;
+  /** CE QUE DIT SA CROIX, quand la fermer est une réponse : le nom lu par VoiceOver, et ce qu'on en fait. */
+  croix?: { nom: string; faire: () => void };
   /** ELLE VAUT SUR TOUS LES ÉCRANS : un enregistrement, un envoi. Les autres parlent du plan, et s'en vont avec lui. */
   partout?: boolean;
 }
@@ -193,6 +195,7 @@ export function astuce(
     famille?: string;
     partout?: boolean;
     reste?: boolean;
+    croix?: DonneesAstuce['croix'];
   },
 ) {
   useAstuce.getState().poser({ texte, ...options });
