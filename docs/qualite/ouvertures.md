@@ -34,7 +34,7 @@ L'inventaire du `specialiste-ouvertures`. **Scan** : reconnue toute seule. **Cho
 |---|---|---|---|---|
 | Un, deux battants | oui | oui | oui | |
 | Trois vantaux | non | non | non | dessinée à deux |
-| Porte-fenêtre | oui | oui | oui | |
+| Porte-fenêtre | oui | oui | oui | dès 1,20 m, de nuit aussi : voir « Baie vitrée ou double porte » |
 | Baie coulissante, 2 ou 3 panneaux | oui | oui | oui | même prise pour une porte par RoomPlan |
 | Hublot | non | oui | oui | |
 | Fixe, sans ouvrant | non | non | non | dessinée avec sa crémone |
@@ -56,6 +56,21 @@ L'inventaire du `specialiste-ouvertures`. **Scan** : reconnue toute seule. **Cho
 
 ## Comment l'app décide (`src/geometry/grandesPortes.ts`, `logique.ts`, `floorplan.ts`)
 Dans cet ordre, sur ce que RoomPlan appelle « porte » : façade de placard (du plafond au sol), deux vantaux (plus de 1,05 m), double coulissante, baie vitrée. Un choix à la main (`choisie`) n'est jamais repris. Épreuves : `facadedeuxpanneaux`, `grandesportes` (16 largeurs, 4 hauteurs, ouverte et fermée, 4 fonds : 512 portes).
+
+## Baie vitrée ou double porte (`src/geometry/baieOuPorte.ts`)
+De 1,05 à 1,80 m, rien ne se décide sur un seul indice : trois points, dont un au moins de l'ouverture elle-même. Au-delà de 1,80 m, l'ancienne règle.
+| Indice | Points |
+|---|---|
+| 1,56 m et plus | 2 |
+| Coffre mesuré, volet ; ou seulement un doute | 2 ; 1 |
+| Image de vitre : noire et inégale la nuit, éblouie le jour, ou rien qui revient | 1 |
+| Pièce refermée, rien de l'autre côté | 1 |
+| Séjour sans une seule fenêtre | 1 |
+| Une pièce aperçue, ou un mur, de l'autre côté | −2 |
+| Pièce refermée où l'on n'entre que par elle ; pièce mal refermée qui a déjà une fenêtre | −1 |
+
+Entre deux pièces relevées, toujours une porte. Le LiDAR ne vote jamais contre : au premier vrai relevé de nuit, la vitre rendait une surface pleine. Deux battants d'office, deux panneaux qui coulissent si un meuble occupe leur passage. Épreuve : `baiedenuit`.
+Ce qu'elle confond encore : une double porte fermée de 1,60 m, dans un séjour mal refermé dont on n'a vu aucune fenêtre, devient une porte-fenêtre ; une porte-fenêtre de 1,20 ou 1,40 m, sans coffre ni image de vitre, reste une porte. Et AVANT d'allumer `RETOURS_LUS.coulissants` : une baie coulissante a deux rails elle aussi, `coulissantesDoubles` en ferait un placard.
 
 ## Lire les panneaux sur la photo du mur : étudié, pas branché
 Le scan redresse déjà une photo de chaque mur (1 280 points de large ; un montant de 2 cm y fait 5 à 8 points). Essai du 31/12/2026 sur 120 images de synthèse par cas, 2 à 4 panneaux :
