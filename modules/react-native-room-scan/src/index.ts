@@ -487,7 +487,7 @@ export interface HautDeMur {
   /** Ce qui avançait et n'a pas été pris pour un volume. */
   raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou';
   /** Ce qui a emporté la décision : pente et étendue du dessous, ce qu'il rend de points auprès de la face, plis de la face. */
-  preuves?: { tremble: number; deTrop: number; niveau: number; plis: number; avance: number; hauteur: number; vus: number; dessous: number; face: number; plein: number; milieu: number; large: number };
+  preuves?: { etale: number; tremble: number; deTrop: number; niveau: number; plis: number; avance: number; hauteur: number; vus: number; dessous: number; face: number; plein: number; milieu: number; large: number };
 }
 
 /** Ce qu'on a lu devant un mur (`geometry/retours`) : les retours sûrs, et ceux qui ne se dessinent pas. */

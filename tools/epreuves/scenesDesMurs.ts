@@ -72,6 +72,8 @@ export type ReglagesDuMur = Partial<Reglages> & {
   viseHaut?: number; viseBas?: number;
   /** À combien du mur on marche (m). */
   recul?: [number, number];
+  /** De combien on regarde de côté en marchant (m, le long du mur) ; sans lui, à peu près en face. */
+  biais?: number;
 };
 /** Le flou des arêtes et la dérive décident de tout : chacun sa ligne. */
 export const CONDITIONS_MUR: Record<string, ReglagesDuMur> = {
