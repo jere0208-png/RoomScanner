@@ -8,6 +8,7 @@
  * l'avant en z = −D/2, le mur en +D/2, tout tient dans la caisse.
  */
 import { TEINTES, borne, composer, deplacer, tourner, type Atelier, type Matiere } from './modeles3d';
+import { tonDe } from './teintes';
 import { boisDe, boudin, cintre, housseDe, jonc, metalDe, piedFuseau, type Fabrique, type P2, type Peau, type V3 } from './formes3d';
 
 /** Un coussin jeté, appuyé au dossier, tourné d'un rien ; il ne dépasse pas `haut`. */
@@ -102,7 +103,7 @@ const canapeModulable: Fabrique = (a, { W, D, H }, c) => {
     a.coussin(g0, g1, hS - 0.17, hS + 0.012, -D / 2 - 0.0, D / 2 - b, 'y', mat, tissu, { bord: 0.13, coin: 0.025, dos: true });
   }
   jete(a, -W * 0.2, hS + 0.01, D / 2 - b - 0.1, 0.48, TEINTES.ecru, 0.18, H, 0.5);
-  if (n > 2) jete(a, W * 0.24, hS + 0.01, D / 2 - b - 0.1, 0.44, '#8C7B68', -0.2, H, 0.5);
+  if (n > 2) jete(a, W * 0.24, hS + 0.01, D / 2 - b - 0.1, 0.44, tonDe('#B9AE9E', 0.74), -0.2, H, 0.5);
 };
 
 /** LE PANORAMIQUE : un grand U, deux méridiennes qui avancent. */
@@ -287,7 +288,7 @@ const fauteuilBascule: Fabrique = (a, { W, D, H }, c) => {
 /** L'ŒUF SUSPENDU : une nacelle tressée à son arceau, un gros coussin dedans. */
 const fauteuilSuspendu: Fabrique = (a, { W, D, H }, c) => {
   const [mm, metal] = metalDe(c, 'noir');
-  const osier = '#B9925F';
+  const osier = '#C39A6B';
   const [mat, tissu] = housseDe(c, TEINTES.linge);
   const r = 0.02;
   // Le pied : un anneau au sol, et le mât qui se courbe au-dessus de la nacelle.
@@ -374,7 +375,7 @@ const chaiseCoque: Fabrique = (a, { W, D, H }, c) => {
 /** LA CHAISE CANNÉE : bois courbé, assise ronde et dossier de cannage. */
 const chaiseCannee: Fabrique = (a, { W, D, H }, c) => {
   const [bm, bois] = c.teinte ? (['laque', c.teinte] as Peau) : boisDe(c, 'noir');
-  const canne = '#D9BE92';
+  const canne = '#CDB894';
   const hS = Math.min(0.46, H * 0.55);
   const R = W / 2 - 0.02;
   const zc = -D / 2 + R + 0.01;
@@ -460,7 +461,7 @@ const chaiseHoussee: Fabrique = (a, { W, D, H }, c) => {
 /** LA CHAISE LUGE : un tube d'acier plié d'un trait, cuir ou cannage tendu. */
 const chaiseLuge: Fabrique = (a, { W, D, H }, c) => {
   const [mm, metal] = metalDe(c, 'acier');
-  const [mat, tissu] = housseDe(c, '#8B5E42', 'cuir');
+  const [mat, tissu] = housseDe(c, tonDe('#7B5240', 1.13), 'cuir');
   const hS = Math.min(0.46, H * 0.55);
   const r = 0.012;
   const x = W / 2 - r;

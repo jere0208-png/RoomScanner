@@ -18,7 +18,12 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - Sans choix de matière encore : méridiennes de jardin, tables ovale et extensible, commodes, buffets, armoires, bureaux droits.
 - Petits objets à poser : livres, bougies, coussins, plaids, corbeilles, jeux, enceintes, vaisselle ; les poser SUR un meuble demande un aimant au plateau.
 - Lampes à poser et lampadaires : un seul modèle chacun ; commodes, buffets, meubles TV et bibliothèques : une seule forme par article.
-- Coût : crémaillère pleine 1 938 triangles, la plus chère des étagères ; mur de cadres 12 lots de dessin.
+- ALLÉGÉ (branche `tour8/catalogue-leger`, 01/01) : le catalogue demande 101 lots de dessin au lieu de 155 ; aucun article ni réglage ôté. Trois moyens, à garder pour tout article neuf :
+  - `tonDe` (`src/geometry/teintes.ts`) : une teinte plus sombre ou plus claire d'une teinte déjà là part dans le même lot, son jour porté par le sommet. Les trois verts ne font plus qu'un lot. Avant une teinte neuve, chercher un ton. À vérifier sur l'iPhone : les tons dans l'export en réalité augmentée (couleur par sommet).
+  - `partsGarnies` (`modelesReglables3d.ts`) : les planches se partagent un budget ; une planche de plus retire des objets, n'en déplace aucun. À sept planches, deux ou trois objets par planche.
+  - Un anneau réduit à un point, un triangle sans surface ne partent plus (4 % du catalogue, rien à voir à l'œil).
+- Bornes tenues par `catalogueleger` : 120 lots pour tout le catalogue, 11 par article, 2 100 triangles (lits et canapés 3 000), 3 000 pour toute étagère réglée, 50 lots pour un séjour plein.
+- GAIN SUIVANT, non codé : en Swift (`RoomScanVisite.swift`), un seul maillage sans couleur portant l'ombre de tous les meubles, sur le modèle de `noeudDesOmbres` pour les murs ; les lots de couleur cesseraient de porter ombre (`castsShadow = false`). Aujourd'hui chaque lot est redessiné dans chaque carte d'ombre : maquette du T3, environ 273 dessins par image, 59 ensuite. Calculé avant l'allègement, pas essayé. À surveiller : la transparence (verre et feuilles), un meuble qu'on déplace (le maillage d'ombre suit), la mémoire (positions en double).
 - Derniers choix : une rangée en tête du catalogue (`derniersMeubles.ts`), clés seulement ; garder aussi la matière serait mieux.
 - Épreuve à tenir : `reglagesdumeuble` (caisse, budget, chaque choix change l'image).
 - Créer un appartement complet de zéro : agent UX. Idées à voter : veille.
