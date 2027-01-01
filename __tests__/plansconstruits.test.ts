@@ -206,7 +206,7 @@ describe('un meuble collé au mur', () => {
 describe('chercher un meuble', () => {
   const trouve = (q: string) => CATALOG_ITEMS.filter((it) => matchItem(it, q)).map((it) => it.label);
   it('mot par mot, et avec les mots de tous les jours', () => {
-    expect(trouve('tv')).toContain('Télévision');
+    expect(trouve('tv')).toContain('Télévision murale');
     expect(trouve('table manger')).toContain('Table à manger');
     expect(trouve('canape angle')).toContain('Canapé d’angle');
     expect(trouve('')).toHaveLength(CATALOG_ITEMS.length);

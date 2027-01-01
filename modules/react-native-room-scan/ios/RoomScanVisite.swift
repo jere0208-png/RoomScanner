@@ -601,6 +601,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private let gSols = SCNNode()
   private let gImages = SCNNode()
   private let gMeubles = SCNNode()
+  /// Les objets tenus à part, un nœud chacun (voir `tenir`).
+  private let gTenus = SCNNode()
   /// Les façades : leur nœud, leur matière pleine, et la même en voile (voir `appliquerVoile`).
   private var noeudEcorche: SCNNode?
   private var matiereEcorche: SCNMaterial?
@@ -745,7 +747,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
 
     scene.rootNode.addChildNode(bati)
-    for g in [gBati, gSols, gImages, gMeubles] { bati.addChildNode(g) }
+    for g in [gBati, gSols, gImages, gMeubles, gTenus] { bati.addChildNode(g) }
 
     // L'ENVIRONNEMENT des matériaux physiques : un ciel clair au-dessus, un
     // sol chaud dessous. Sans lui, un chrome ne reflète rien et paraît noir.
@@ -1414,6 +1416,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let jardin: Bool
     let textures: [String]
     let choix: Rendu
+    /// Les objets tenus à part, absents de `meubles`.
+    let hors: Set<String>
     /// Encore à plat sous le plan : personne ne la regarde, l'ombre peinte vient avec le reste.
     let endormie: Bool
   }
@@ -1436,6 +1440,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     var pose: SCNNode?
     var images: [SCNNode]?
     var meubles: [SCNNode]?
+    /// Ceux que `meubles` ne contient pas.
+    var hors: Set<String> = []
     var dehors: UIImage?
   }
 
@@ -1454,7 +1460,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
       sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, foyers: fFoyers, jardin: jardin,
       textures: textures.map { $0 as String },
-      choix: choix, endormie: levee.floatValue < 0.01)
+      choix: choix, hors: Set(hors.map { $0 as String }), endormie: levee.floatValue < 0.01)
     journal.noter("commandee \(cle)")
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
     weak var vue = self
@@ -1548,6 +1554,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.meubles) {
       o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, ambres: cuit?.ambres ?? [], choix: c.choix)
+      o.hors = c.hors
     }
     return o
   }
@@ -1615,6 +1622,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         if noeud.name == Self.NOEUD_LISERE { noeud.geometry?.materials = [matiereContour] }
         gMeubles.addChildNode(noeud)
       }
+      rendreLesTenus(hors: o.hors)
     }
     placerLesJours()
     if !premiereAnnoncee && !gBati.childNodes.isEmpty {
@@ -1886,6 +1894,169 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let cout: Int = cg.bytesPerRow * cg.height
     imagesLues.setObject(image, forKey: chemin as NSString, cost: cout)
     return image
+  }
+
+  // ------------------------------------------------------------- l'objet dans la main
+
+  /*
+    L'OBJET QU'ON POSE AU MUR VIT SEUL — demande du patron : « créer des étagères et
+    voir le rendu en temps réel sur un mur en 3D ». Les meubles partent fondus par
+    matière : en déplacer un refait tout le lot, un quart de seconde, trop pour
+    suivre un doigt. Celui qu'on tient a donc son propre nœud, et le lot se refait
+    sans lui pendant que la vue arrive au mur.
+
+    - TENIR bâtit ce nœud, ou le rebâtit quand on étire l'objet : quelques centaines
+      de triangles, sur la file des meubles. Une seule construction à la fois, et la
+      plus récente seulement : le doigt ne fait jamais la queue.
+    - BOUGER pose trois nombres, comme la caméra, sans passer par les propriétés.
+    - LÂCHER ne sert qu'à retirer. Un objet posé reste ici jusqu'à ce que le lot qui
+      le contient de nouveau soit accroché, dans la même image : ni trou, ni double.
+      `hors` le dit, avec `meubles` : ce que ce lot-là ne contient pas. Vide, le lot
+      contient tout, et plus rien n'est tenu.
+  */
+  private final class Tenu {
+    let noeud = SCNNode()
+    /// Une construction est partie ; la demande suivante attend son retour.
+    var enRoute = false
+    var suite: (flux: [Float], place: [Float], ordre: Int)?
+    /// Le rang de la dernière place posée : un maillage plus ancien ne la reprend pas.
+    var ordre = 0
+    /// Ses matières, tant que ses groupes ne changent pas : une planche étirée garde son bois.
+    var signature: [Float] = []
+  }
+  private var tenus: [String: Tenu] = [:]
+  private var ordreDesPlaces = 0
+
+  /// Ce que `meubles` ne contient pas, parce que la vue le tient à part.
+  @objc var hors: [NSString] = [] {
+    didSet { if hors != oldValue { rebatir(.meubles) } }
+  }
+
+  func tenir(_ id: String, flux: [Float], place: [Float]) {
+    ordreDesPlaces += 1
+    let t = tenus[id] ?? Tenu()
+    tenus[id] = t
+    t.suite = (flux, place, ordreDesPlaces)
+    batirLeTenu(id, t)
+  }
+
+  private func batirLeTenu(_ id: String, _ t: Tenu) {
+    guard !t.enRoute, let s = t.suite else { return }
+    t.suite = nil
+    t.enRoute = true
+    let choix = self.choix
+    weak var vue = self
+    RoomScanVisite.chantier.async {
+      SCNTransaction.begin()
+      SCNTransaction.disableActions = true
+      let noeuds = RoomScanVisite.noeudsDesMeubles(s.flux, ambres: [], choix: choix)
+      SCNTransaction.commit()
+      let signature = RoomScanVisite.signature(s.flux)
+      DispatchQueue.main.async {
+        vue?.accrocherLeTenu(id, noeuds, signature: signature, place: s.place, ordre: s.ordre)
+      }
+    }
+  }
+
+  /// Les en-têtes des groupes, sans leurs tailles : deux maillages qui ont les mêmes ont les mêmes matières.
+  private static func signature(_ v: [Float]) -> [Float] {
+    var out: [Float] = []
+    var k = 0
+    while k + 8 <= v.count {
+      out.append(contentsOf: v[k..<(k + 6)])
+      k += 8 + entier(v[k + 6]) * 8 + entier(v[k + 7])
+    }
+    return out
+  }
+
+  private func accrocherLeTenu(_ id: String, _ noeuds: [SCNNode], signature: [Float], place: [Float], ordre: Int) {
+    guard let t = tenus[id] else { return }
+    t.enRoute = false
+    quandLibre("tenu \(id)") { [weak self] in
+      guard let self = self, self.tenus[id] === t else { return }
+      SCNTransaction.begin()
+      SCNTransaction.disableActions = true
+      SCNTransaction.animationDuration = 0
+      let anciens = t.noeud.childNodes
+      let memes = signature == t.signature && anciens.count == noeuds.count
+      for (i, n) in noeuds.enumerated() {
+        if n.name == Self.NOEUD_LISERE {
+          n.geometry?.materials = [self.matiereContour]
+        } else if memes, let m = anciens[i].geometry?.materials {
+          n.geometry?.materials = m
+        }
+        t.noeud.addChildNode(n)
+      }
+      for a in anciens { a.removeFromParentNode() }
+      t.signature = signature
+      if ordre > t.ordre {
+        t.ordre = ordre
+        Self.placer(t.noeud, place)
+      }
+      if t.noeud.parent == nil { self.gTenus.addChildNode(t.noeud) }
+      SCNTransaction.commit()
+      self.journal.noter("tenu \(id)")
+      self.redessiner()
+    }
+    batirLeTenu(id, t)
+  }
+
+  func bouger(_ id: String, place: [Float]) {
+    guard let t = tenus[id] else { return }
+    ordreDesPlaces += 1
+    t.ordre = ordreDesPlaces
+    quandLibre("place \(id)") { [weak self] in
+      SCNTransaction.begin()
+      SCNTransaction.disableActions = true
+      SCNTransaction.animationDuration = 0
+      Self.placer(t.noeud, place)
+      SCNTransaction.commit()
+      self?.journal.noter("bouge \(id)")
+      self?.redessiner()
+    }
+  }
+
+  func lacher(_ id: String) {
+    guard let t = tenus.removeValue(forKey: id) else { return }
+    quandLibre("lache \(id)") { [weak self] in
+      t.noeud.removeFromParentNode()
+      self?.redessiner()
+    }
+  }
+
+  /** Ce qui cache le mur s'efface en fondu, puis revient. Effacé, il ne porte plus d'ombre non plus. */
+  func estomper(_ ids: [String], opacite: CGFloat, duree: Double) {
+    quandLibre("estompe \(ids.joined(separator: " "))") { [weak self] in
+      guard let self = self else { return }
+      let noeuds = ids.compactMap { self.tenus[$0]?.noeud }
+      guard !noeuds.isEmpty else { return }
+      for n in noeuds { n.isHidden = false }
+      SCNTransaction.begin()
+      SCNTransaction.animationDuration = duree
+      SCNTransaction.completionBlock = { [weak self] in
+        for n in noeuds where n.opacity < 0.01 { n.isHidden = true }
+        self?.redessiner()
+      }
+      for n in noeuds { n.opacity = opacite }
+      SCNTransaction.commit()
+      self.reveiller(duree + 0.2)
+    }
+  }
+
+  private static func placer(_ n: SCNNode, _ p: [Float]) {
+    guard p.count >= 3, p[0].isFinite, p[1].isFinite, p[2].isFinite else { return }
+    n.position = SCNVector3(x: p[0], y: p[1], z: p[2])
+  }
+
+  private func redessiner() {
+    if premiereAnnoncee { vue.setNeedsDisplay() } else { reveiller(0.2) }
+  }
+
+  /// Un lot complet vient d'être accroché : il contient ce qu'on tenait, tel qu'on l'a laissé.
+  private func rendreLesTenus(hors: Set<String>) {
+    guard hors.isEmpty else { return }
+    for t in tenus.values { t.noeud.removeFromParentNode() }
+    tenus.removeAll()
   }
 
   // ------------------------------------------------------------- meubles
@@ -3031,6 +3202,29 @@ final class RoomScanVisiteRegie: NSObject {
       } else {
         RoomScanVisite.attendre(cle, orbite: valeurs)
       }
+    }
+  }
+
+  /** L'objet dans la main, et ce qui s'efface devant le mur : voir `RoomScanVisite.tenir`. */
+  @objc func tenir(_ cle: String, objet: String, flux: [NSNumber], place: [NSNumber]) {
+    let f = flux.map { $0.floatValue }
+    let p = place.map { $0.floatValue }
+    DispatchQueue.main.async { RoomScanVisite.parCle(cle)?.tenir(objet, flux: f, place: p) }
+  }
+
+  @objc func bouger(_ cle: String, objet: String, place: [NSNumber]) {
+    let p = place.map { $0.floatValue }
+    DispatchQueue.main.async { RoomScanVisite.parCle(cle)?.bouger(objet, place: p) }
+  }
+
+  @objc func lacher(_ cle: String, objet: String) {
+    DispatchQueue.main.async { RoomScanVisite.parCle(cle)?.lacher(objet) }
+  }
+
+  @objc func estomper(_ cle: String, objets: [String], opacite: NSNumber, duree: NSNumber) {
+    DispatchQueue.main.async {
+      RoomScanVisite.parCle(cle)?.estomper(
+        objets, opacite: CGFloat(opacite.doubleValue), duree: duree.doubleValue / 1000)
     }
   }
 

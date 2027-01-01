@@ -8,6 +8,19 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 - Poser au mur en 3D, cotes en direct : agent du passage 3D (le gel restant de la visite attend).
 - Variété du catalogue : agent des meubles. Cuisine relevée : agent du réalisme.
+
+### Variété du catalogue : où l'on en est, et la suite (01/01/2027, branche `tour8/variete`)
+
+- PRÊTS : télés (43 à 85 pouces ; mur, pied, bras, façon cadre ; barre de son) et étagères réglables (`modelesReglables3d.ts`), choisies dans « Décorer » > Meubles. Tout réglage passe par `reglagesDuMeuble.ts` et `reglerMeuble` : une ligne par choix.
+- DESSINÉS ET AU CATALOGUE, à faire juger sur l'iPhone avant « prêt » : 6 canapés, 7 fauteuils, 10 chaises et bancs, 5 lits, 10 tables, 6 bureaux, 6 tapis, 5 rideaux et stores, 5 miroirs, un mur de cadres, 7 plantes et pampas.
+- Palmier, monstera, pampas : 7 à 10 cm de vide dans leur caisse. Tapis à arches : motif peu lisible de loin. « Marbre » : sans veines.
+- Voilage : opaque (le verre de SceneKit le rendrait invisible) ; chercher une étoffe à jour.
+- Sans choix de matière encore : méridiennes de jardin, tables ovale et extensible, commodes, buffets, armoires, bureaux droits.
+- Petits objets à poser : livres, bougies, coussins, plaids, corbeilles, jeux, enceintes, vaisselle ; les poser SUR un meuble demande un aimant au plateau.
+- Lampes à poser et lampadaires : un seul modèle chacun ; commodes, buffets, meubles TV et bibliothèques : une seule forme par article.
+- Coût : crémaillère pleine 1 938 triangles, la plus chère des étagères ; mur de cadres 12 lots de dessin.
+- Derniers choix : une rangée en tête du catalogue (`derniersMeubles.ts`), clés seulement ; garder aussi la matière serait mieux.
+- Épreuve à tenir : `reglagesdumeuble` (caisse, budget, chaque choix change l'image).
 - Créer un appartement complet de zéro : agent UX. Idées à voter : veille.
 - Le scan continue : mur seul, recalage.
 
@@ -639,16 +652,53 @@ Restent : un studio que le scan nomme « Chambre » n'a ni tableau ni seconde RJ
 Numéros : `tableauvivant` rendait 14 au lieu de 13 quand deux disjoncteurs clipsés dans la même milliseconde tiraient les mêmes trois lettres (1 fois sur 3 600 attendue, 3 sur 30 000 mesurées). Tout ce que l'app numérote passe désormais par `numeroNeuf` ou `marqueNeuve` (heure, rang dans la séance, hasard) : murs, baies, pièces, meubles, appareils, lampes, notes, mesures, photos, plans, dossiers, et la marque d'un relevé ajouté à un autre. Épreuve `numerosuniques`, heure et hasard arrêtés ; elle refuse aussi qu'un fichier refasse un numéro dans son coin. Les murs et meubles du scan gardent l'identifiant de RoomPlan.
 Un plan déjà enregistré qui porte deux fois le même numéro se répare à l'ouverture (`sansDoublon`, à chaque lancement, sans toucher à `SCHEMA_PLAN`) : le second devient `…~2`, rien ne part ni ne bouge, et lampe, circuit, rangée et mur retrouvent le leur. Sur le T2 relevé, les 35 paires d'appareils de même sorte mises au même numéro reviennent toutes à l'identique. Coût : 4 ms pour deux cents plans, que leur lecture prend en 21 (au poste, pas sur un iPhone).
 
+Idées de meubles, 01/01/2027 (`tour8/idees-meubles`). Le moteur de pose dit OÙ un meuble tient ; `ideesDeMeubles` dit QUOI mettre et comment vivre la pièce (un programme par façon de vivre, essayé, noté, écarté s'il ressemble à un autre). `pieceAVivre` lit le plan et tient la règle de la pièce déjà meublée : chaque meuble d'une idée porte son empreinte (`idee`), et cesse de lui appartenir dès qu'on le touche. Contrôles : `ideesdemeubles`, et `tools/meubles/tirage.ts`, dont le juge ne connaît pas le moteur (2 300 idées au hasard, aucune faute).
+À savoir : tourner ou déplacer toute la pièce change aussi l'empreinte ; ses meubles deviennent alors ceux de la personne, et une seconde idée vient autour au lieu de remplacer.
+
+Idées de meubles et catalogue, 01/01/2027. Un article nouveau n'a pas de rôle tout seul : sans ligne dans `ROLES` (`ideesDeMeubles`), une chaise ou une télé posée par la personne ne compte pas, et l'idée en rajoute une. `node tools/eclairage/lancer.mjs ../meubles/couverture.ts` montre le rôle de tout le catalogue ; une épreuve refuse un siège, un lit, une table ou une télé oubliés. Une matière choisie (`Plateau:marbre`) passe devant la teinte de l'ambiance.
+
+À faire dans « Décorer », pour un agent neuf. Les trois changent un écran ou un geste : planche au vrai format d'abord, puis le vote.
+1. Le soir. Voir sa pièce de nuit, lampes allumées, depuis « Décorer ». Aujourd'hui `nuit` n'existe qu'en mode Électricité (`modeElec && nuitDemandee`, `Iso3DView`), sauf à l'essai d'une idée d'éclairage (`essai`, qui passe par `soiree`) : c'est ce rendu-là qu'il faut reprendre, avec les lampes du plan. Sans lampe dans la pièce, le soir doit mener aux idées d'éclairage, pas à une pièce noire.
+2. Le mur touché. Toucher un mur dans l'aperçu peint CE mur : `setMurAccent(pieceId, wallId, cle)` existe, avec son « Annuler ». À trouver : quel mur est sous le doigt (les murs de devant sont effacés, donc traversés), comment montrer qu'il est pris, et comment revenir à « toute la pièce ». Le même doigt tourne la maquette : un appui bref, jamais un glissé.
+3. Le doigt maintenu. Garder le doigt sur l'aperçu montre la pièce d'avant, le lâcher rend la nouvelle. L'état d'avant est celui de l'ouverture de « Décorer », pas le dernier geste ; rien ne s'écrit. `meublesEssai` et `essai` savent déjà montrer autre chose que le plan, mais ni les murs ni le sol. L'appui long ne doit pas gêner le glissé qui tourne la pièce, et VoiceOver demande un bouton.
+
 La baie de nuit, 01/01/2027 (`tour8/baie-de-nuit`). Relevé du patron : « la baie vitrée a été considérée comme une porte double, peut-être parce qu'il fait nuit dehors ». La nuit n'y était pour rien : une pièce qui ne se referme pas ne dit pas ce qui est dehors, et l'app n'écoutait alors que la largeur, 1,80 m ou rien. Pourquoi pas vu : nos grilles ne posaient que des pièces refermées. Elles en ont désormais des ouvertes (`baiedenuit`).
 La nuit laisse pourtant une trace, lue dans les points du même relevé : l'iPhone doute de la vitre, jamais du mur nu (`vitresDuScan`). Elle compte pour un point, lue seulement quand une largeur se dispute, 11 à 32 ms au banc.
 Une fausse baie corrigée du même coup : la double porte de 1,60 m vers un couloir aperçu, ou dont on n'a que le mur d'en face.
 
+La 3D prête après un scan, 01/01/2027 (`tour8/pret-apres-scan`, `tour8/attente-3d`). Le fil principal se figeait de 3 à 7 s derrière un verrou de SceneKit : toute écriture attend la fin de la première image. La vue se place d'abord, et ne reçoit sa scène qu'ensuite. Sur l'exemple, « Visiter » passe de dix gels de plus d'une seconde sur dix (pire 6,4 s) à un sur dix (1,5 s) ; quitter, de 3,2 s à 0,1 s. L'attente totale n'a pas changé : environ 10 s au simulateur, d'où le plan qui respire et son mot. « Visiter » tout de suite après « 3D » revient au plan si la 3D n'est pas venue.
+EN SUSPENS, le gel restant de 1 à 1,5 s, environ une ouverture de la 3D sur deux. Cause lue dans les piles : quand la maquette sort de son abri, `setFrame` ou `addSubview` change la marge sûre ou les traits, et `-[SCNRenderer _setInterfaceOrientation:]` attend le verrou de la deuxième image. Cette image ne compile plus rien : aucun programme après la première. Piste : donner à l'abri la taille et les marges définitives, ou attendre la deuxième image avant de sortir.
+EN SUSPENS, l'attente. Programmes Metal comptés à l'exemple : 25 pour la maquette (environ 4 s), 35 avec la visite, 14 pour la visite seule (2,3 s). Sans maquette préparée dessous, la visite paraît en 5,4 · 5,5 · 6,7 · 5,5 · 5,9 s au lieu de 8,8 · 10,9 · 8,2 · 8,9 · 10,0 ; à trente pièces, rien à gagner (9,7 contre 9,2). Reste à savoir ce que coûte alors le retour vers la 3D. Le vrai iPhone dira s'il connaît ces attentes : trois chiffres partent dans le diagnostic envoyé à la main.
+Essayé et retiré : relancer la préparation, guetter « la carte est occupée » avant d'entrer. Une médiane seule cache les pires cas : donner chaque passage.
+
 La cuisine relevée, 01/01/2027 (`tour8/cuisine-relevee`). Chaque élément était juste, et la cuisine ne l'était pas : lave-vaisselle à 84 cm entre deux meubles à 90, évier deux centimètres devant, façades coincées dans l'angle. RoomPlan mesure des boîtes ; une cuisine se pose sous un seul plan. Le four d'une colonne et la cuisinière d'un meuble bas, eux, disparaissaient dans la boîte qui les contient. Pourquoi pas vu : nos épreuves regardaient un meuble à la fois, jamais la rangée.
 L'angle compté deux fois (les deux lignes menées jusqu'au mur) poussait un meuble de soixante centimètres dans la cloison. Au dessin, rien ne s'écrit dans le plan (`dessinerLaCuisine`) ; à l'arrivée du scan, seules les boîtes emboîtées se découpent (`rangerLaCuisine`).
 
-L'ombre des meubles sur leur mur, 01/01/2027 (`tour8/ombres-aux-murs`). Chaque meuble posait son ombre au sol, aucun au mur : sous un meuble haut, 1 % de clarté en moins mesuré sur l'iPhone simulé, quand on en attend un quart. D'où l'air collé des meubles hauts, de la hotte, de la télé. Le même voile qu'au sol, dans le même appel de dessin (`ombresAuMur`) ; pas de lampe, rien dans le Swift.
-Trois fautes vues sur image seulement : une raie claire au joint de deux meubles et dans l'intervalle étroit d'un angle, un liseré clair le long des appareils aux bords arrondis, et une bande claire au-dessus de la lame de la hotte. Payé par le dessous des poignées basses, que personne ne voit : la cuisine passe de 8 104 à 7 976 triangles.
-À savoir : la vue 3D du banc web ne dessine pas ce voile (`rendu3d.js`), sa visite si. En juger dans la visite, ou sur l'iPhone.
-
 L'appareil qu'on voit chez soi reste visible, 01/01/2027. La cuisine relevée cachait un réfrigérateur derrière une façade sur sa seule hauteur, ou sur celle de sa voisine. Il faut désormais quatre mesures d'accord avec une colonne qui le touche : 2,05 m au moins, même haut à 8 cm, même nu à 5 cm, même teinte. 28 268 frigos posés tirés au hasard (deux niveaux de bruit) : 3 830 cachés avant, aucun après. Le prix : 46 % des vrais encastrés restent dessinés comme un frigo posé au bruit ordinaire, 89 % au bruit double ; ils se choisissent à la main. Le lave-vaisselle d'une autre couleur que les façades garde de même sa porte.
 La hotte n'est jamais supposée : il faut une lame lue devant le mur, et maintenant un conduit ou un meuble au-dessus. Une étagère de 45 cm passait trois fois sur quatre ; zéro sur 400, et 400 vraies hottes sur 400 gardées. Cas de synthèse, pas de vrais relevés.
+
+Poser au mur en 3D, 01/01/2027 (`tour8/poser-au-mur`, vote 47). On touche un mur (après « Meubler », dans « Décorer », ou en Édition), on choisit, on glisse, on tire un bout ; les distances se lisent et s'écrivent. L'objet tenu est un nœud natif à lui : la pièce n'est pas rebâtie sous le doigt. La suite, pour l'agent suivant :
+1. Télé, cadres, miroirs : ils se posent et se glissent déjà ; leur réglage au mur (taille d'un cadre, pouces d'une télé, composer plusieurs cadres) reste à dessiner.
+2. Appliques, prises, tringles : les règles (`poserAuMur`) les connaissent, le tiroir ne les propose pas.
+3. Mansarde : la règle existe et son épreuve passe, mais le plan enregistré ne garde pas la pente du plafond ; seul le relevé brut l'a (`VolumeReleve`).
+4. L'entrée face au mur retient l'écran une demi-seconde au simulateur (pièce rebâtie sans ce qui se tient) : à préparer avant l'appui.
+5. Un repère attire à sept points et huit centimètres au plus (`porteeDeLAimant`) : à dix points, l'étagère tirée lentement restait collée 0,7 s. Un tapis n'aligne plus rien.
+6. Sur un téléphone tenu droit, un mur de cinq mètres n'occupe que le tiers haut : le reste est blanc, à voir avec les lecteurs.
+7. Au banc web, le plan caché prend encore les doigts et un appui dure parfois plus d'une demi-seconde : ni l'un ni l'autre sur l'iPhone.
+8. Rien de tout cela n'a encore été essayé sur un vrai iPhone : le film vient du simulateur (`filmer.sh film mur`, temps dans `gestes.txt`).
+9. Passage 2D/3D : le gel restant est `_setInterfaceOrientation:` dans `sortirDeLAbri`, et la maquette prépare 25 programmes Metal (environ 4 s).
+10. Après « Continuer », le plan s'affiche trop haut environ 0,6 s puis se recentre ; la carte « Votre plan est prêt » est vide un instant.
+
+L'ombre des meubles sur leur mur, 01/01/2027 (`tour8/ombres-aux-murs`). Chaque meuble posait son ombre au sol, aucun au mur : sous un meuble haut, 1 % de clarté en moins mesuré sur l'iPhone simulé, quand on en attend un quart. D'où l'air collé des meubles hauts, de la hotte, de la télé. Le même voile qu'au sol, dans le même appel de dessin (`ombresAuMur`) ; pas de lampe, rien dans le Swift.
+Quatre fautes vues sur image seulement : une raie claire au joint de deux meubles et dans l'intervalle étroit d'un angle, un trou clair derrière un meuble décollé du mur (canapé, télé), un trait au raccord de deux murs alignés, et une bande claire au-dessus de la lame de la hotte. Payé par le dessous des poignées basses, que personne ne voit : la cuisine passe de 8 104 à 8 048 triangles, le séjour de 10 006 à 10 104.
+À savoir : la vue 3D du banc web ne dessine pas ce voile (`rendu3d.js`), sa visite si. En juger dans la visite, ou sur l'iPhone.
+
+Suite du réalisme 3D, pour qui reprend (01/01/2027), du plus au moins visible :
+1. Les métaux sont plats : hotte, poignées et robinets lisent un environnement à 0,2 (`RoomScanVisite.swift:754`). Essayer un dégradé plus contrasté, sur le métal seul.
+2. Ce qui est posé sur un meuble (vase, pied de télé, vasque) n'a pas d'ombre sous lui : le même voile, à la hauteur du plateau.
+3. Le mur et le plafond se confondent dans les pièces claires : assombrir leur angle, comme au pied des murs.
+4. Un raccord de murs alignés se devine encore dans la lumière et sur la plinthe (banc, scène `dos`) : d'avant ce lot, à vérifier sur iPhone.
+5. Les encastrés : la moitié des vrais frigos intégrés restent visibles, par prudence. Un relevé réel de cuisine intégrée dirait si le nu à 5 cm suffit.
+6. Une cuisinière lue jusqu'au sol devient une plaque sur casserolier ; les plans déjà enregistrés gardent leur four et leur angle mal découpés, il faudrait un format 4 (réservé).
+7. Les modèles de `tour8/variete` restent à juger en planche, de trois quarts et adossés à un mur.
+Méthode : juger dans la visite du banc (`doublures/scan-simule.js`, `?scan=cuisines`, `sejour`, `bains`, `entree`), puis sur l'iPhone simulé (`essai/ombres-aux-murs`, `planche-iphone.yml`, jamais réunie). Toujours un meuble décollé de 3 à 6 cm et un mur en deux segments : c'est là que les défauts se cachent.

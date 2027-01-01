@@ -39,14 +39,15 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { Iso3DView } from '../src/components/Iso3DView';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useScanStore } from '../src/store/scanStore';
-import { useAstuce } from '../src/ui/astuce';
-import { SECOURS_PREMIERE_IMAGE } from '../src/ui/premiereImage';
+import { DELAI_AVANT_DE_LE_DIRE, SECOURS_PREMIERE_IMAGE, TENUE_MINIMALE } from '../src/ui/premiereImage';
+import { LA_3D_TARDE, PREPARATION_DE_LA_3D, TEINTE_DE_L_ATTENTE } from '../src/components/AttenteDeLa3D';
+import { dark, light } from '../src/theme';
 import type { WallSeg } from '../src/geometry/floorplan';
 
 beforeAll(() => jest.useFakeTimers());
@@ -274,30 +275,149 @@ it('au retour, une maquette déjà à plomb se replie sans attendre ; penchée, 
   }
 });
 
-it('la maquette ne vient pas : le plan reste, on le dit, et un appui ramène au plan', () => {
-  mockJournal.length = 0;
-  let t!: T;
-  act(() => {
-    useAstuce.setState({ courante: null, file: [] });
-    useScanStore.getState().reset();
-    useScanStore.setState({ screen: 'result', scanName: 'T2', walls: MURS, openings: [], objects: [], rooms: [] });
+describe('on touche « 3D », et la maquette n’est pas prête', () => {
+  const dit: string[] = [];
+  beforeEach(() => {
+    dit.length = 0;
+    jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation((m) => { dit.push(m); });
   });
-  act(() => { t = TestRenderer.create(<ResultScreen />); });
-  mettreEnPage(t);
-  passer(1500);
-  mettreEnPage(t);
-  passer(100);
-  touche(t, '3D');
-  expect(plans(t)).toHaveLength(1);
-  act(() => { jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE + 100); });
-  const dites = () => [useAstuce.getState().courante, ...useAstuce.getState().file].filter((a) => a?.action?.label === 'Revenir au plan');
-  expect(dites()).toHaveLength(1);
-  expect(plans(t)).toHaveLength(1);
-  act(() => dites()[0]!.action!.faire());
-  passer(1000);
-  // Revenu au plan : l'image qui arrive enfin n'emporte plus personne.
-  act(() => natif(t).props.onPremiereImage());
-  passer(100);
-  expect(appels('passer')).toHaveLength(0);
-  act(() => t.unmount());
+  afterEach(() => jest.restoreAllMocks());
+
+  const parId = (t: T, id: string) => t.root.findAll((n) => typeof n.type === 'string' && n.props.testID === id)[0];
+  const bouton = (t: T, mot: string) => t.root.findAll((n) => n.props.accessibilityLabel === mot && !!n.props.onPress)[0];
+  const mots = (t: T) => JSON.stringify(parId(t, 'attente-de-la-3d')?.findAll((n) => typeof n.props.children === 'string').map((n) => n.props.children) ?? []);
+  const sortie = (t: T) => t.root.findAll((n) => n.props.accessibilityHint === 'Quitte la visite' && !!n.props.onPress)[0];
+  const passage = (t: T) => (maquette(t)?.props as { passage?: unknown } | undefined)?.passage;
+  const choisi = (t: T, mot: '2D' | '3D') => !!bouton(t, mot).props.accessibilityState?.selected;
+  /** L'image de la maquette : la première vue native, celle qui se préparait sous le plan. */
+  const imageVenue = (t: T) => act(() => natif(t).props.onPremiereImage());
+  const tropTot = () => {
+    mockJournal.length = 0;
+    mockFins.length = 0;
+    let t!: T;
+    act(() => {
+      useScanStore.getState().reset();
+      useScanStore.setState({
+        screen: 'result', scanName: 'T2', walls: MURS, openings: [], objects: [],
+        rooms: [{ id: 'sejour', name: 'Séjour', wallIds: MURS.map((m) => m.id) }] as never,
+      });
+    });
+    act(() => { t = TestRenderer.create(<ResultScreen />); });
+    mettreEnPage(t);
+    passer(1500);
+    mettreEnPage(t);
+    passer(100);
+    touche(t, '3D');
+    expect(passage(t)).toBe('attente');
+    return t;
+  };
+
+  it('brève, elle ne se dit pas ; au-delà, teinte et mot paraissent ensemble et restent', () => {
+    const t = tropTot();
+    passer(DELAI_AVANT_DE_LE_DIRE - 60);
+    expect([parId(t, 'pieces-qui-respirent'), parId(t, 'attente-de-la-3d')]).toEqual([undefined, undefined]);
+    passer(100);
+    expect(parId(t, 'pieces-qui-respirent')).toBeTruthy();
+    expect(mots(t)).toContain(PREPARATION_DE_LA_3D);
+    act(() => { jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE); });
+    expect(mots(t)).toContain(LA_3D_TARDE);
+    // Cinq secondes de plus : le mot d'avant s'en allait, et le plan ne disait plus rien.
+    passer(8000);
+    expect(mots(t)).toContain(LA_3D_TARDE);
+    expect(plans(t)).toHaveLength(1);
+    act(() => t.unmount());
+  });
+
+  it('venue juste après s’être dite, elle ne clignote pas', () => {
+    const t = tropTot();
+    passer(DELAI_AVANT_DE_LE_DIRE + 20);
+    imageVenue(t);
+    passer(TENUE_MINIMALE - 120);
+    expect(mots(t)).toContain(PREPARATION_DE_LA_3D);
+    passer(200);
+    expect(parId(t, 'attente-de-la-3d')).toBeUndefined();
+    finir();
+    passer(1500);
+    expect(parId(t, 'pieces-qui-respirent')).toBeUndefined();
+    act(() => t.unmount());
+  });
+
+  it.each(['Rester en 2D', '2D'])('« %s » renonce pour de bon : la 3D qui vient ensuite n’emporte personne', (mot) => {
+    const t = tropTot();
+    act(() => { jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE + 100); });
+    act(() => bouton(t, mot).props.onPress());
+    expect([parId(t, 'pieces-qui-respirent'), parId(t, 'attente-de-la-3d')]).toEqual([undefined, undefined]);
+    passer(300);
+    imageVenue(t);
+    passer(3000);
+    expect(appels('passer')).toHaveLength(0);
+    expect(choisi(t, '2D')).toBe(true);
+    expect(plans(t)).toHaveLength(1);
+    act(() => t.unmount());
+  });
+
+  it('VoiceOver dit la préparation une fois, puis l’arrivée', () => {
+    const t = tropTot();
+    passer(6000);
+    imageVenue(t);
+    passer(100);
+    finir();
+    passer(1500);
+    expect(dit.filter((m) => /3D/.test(m))).toEqual([PREPARATION_DE_LA_3D, 'La 3D est là.']);
+    act(() => t.unmount());
+  });
+
+  it('au plus fort de la teinte, les noms, les gris et le rouge se lisent encore', () => {
+    const rvb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const lum = (c: number[]) => {
+      const [r, v, b] = c.map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * v + 0.0722 * b;
+    };
+    for (const [c, t] of [[light, TEINTE_DE_L_ATTENTE.clair], [dark, TEINTE_DE_L_ATTENTE.sombre]] as const) {
+      const sous = (h: string) => lum(rvb(h).map((x, i) => x * (1 - t.voile) + rvb(t.couleur)[i] * t.voile));
+      const ecart = (a: string, b: string) => {
+        const [x, y] = [sous(a), sous(b)].sort((p, q) => q - p);
+        return (x + 0.05) / (y + 0.05);
+      };
+      expect(ecart(c.ink, c.surface)).toBeGreaterThan(7);
+      expect(ecart(c.inkSoft, c.surface)).toBeGreaterThan(4);
+      expect(ecart(c.danger, c.surface)).toBeGreaterThan(2.5);
+    }
+  });
+
+  describe('et l’on touche « Visiter » sans l’attendre', () => {
+    const visiter = (t: T) => { act(() => bouton(t, 'Visiter').props.onPress()); passer(200); };
+
+    it('elle ne vient pas : la sortie dit « Retour au plan », et y ramène', () => {
+      const t = tropTot();
+      passer(1000);
+      visiter(t);
+      passer(1000);
+      expect(sortie(t).props.accessibilityLabel).toBe('Retour au plan');
+      act(() => sortie(t).props.onPress());
+      passer(1000);
+      expect(choisi(t, '2D')).toBe(true);
+      expect(plans(t)).toHaveLength(1);
+      expect(appels('passer')).toHaveLength(0);
+      act(() => t.unmount());
+    });
+
+    it('elle vient pendant la visite : la sortie dit « Retour », et rend la 3D', () => {
+      const t = tropTot();
+      passer(1000);
+      visiter(t);
+      imageVenue(t);
+      passer(100);
+      finir();
+      passer(1500);
+      expect(passage(t)).toBe(null);
+      expect(sortie(t).props.accessibilityLabel).toBe('Retour');
+      act(() => sortie(t).props.onPress());
+      passer(1000);
+      expect(choisi(t, '3D')).toBe(true);
+      // La visite, par-dessus, parle pour elle-même.
+      expect(dit).not.toContain('La 3D est là.');
+      act(() => t.unmount());
+    });
+  });
 });

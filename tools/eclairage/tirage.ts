@@ -36,6 +36,22 @@ const secouer = (p: PieceDuBanc, g: number): PieceDuBanc => {
 const contre = [...PIECES, ...CUISINES];
 for (const [k, x] of [...contre, ...contre.map((p, i) => secouer(p, 100 + i))].entries()) essayer(-1 - k, { nom: 'contre', pieces: [x] }, x);
 for (let g = Number(premiere); g < Number(premiere) + Number(N); g++) { const { l, p } = pieceAuHasard(g); essayer(g, l, p); }
+/** Une pièce que l'on traverse : deux portes de plus, l'une en face de l'autre (graines 1 000 000 et au-delà). */
+const traversee = (p: PieceDuBanc, g: number): PieceDuBanc | null => {
+  const coins = typeof p.forme[0] === 'number' ? null : (p.forme as { x: number; z: number }[]);
+  // Un rectangle seulement : ailleurs, deux murs ne se font pas toujours face.
+  if (coins && coins.length !== 4) return null;
+  const [L, P] = coins ? [Math.max(...coins.map((c) => c.x)), Math.max(...coins.map((c) => c.z))] : (p.forme as [number, number]);
+  if (coins?.some((c) => Math.min(c.x, L - c.x) > 0.01 || Math.min(c.z, P - c.z) > 0.01)) return null;
+  const r = alea(g);
+  const [u, v] = [0.3 + r() * (L - 1.5), 0.3 + r() * (L - 1.5)];
+  return L < 2 ? null : { ...p, portes: [...(p.portes ?? []), [u, 0, u + 0.83, 0], [v, P, v + 0.83, P]] };
+};
+for (let g = Number(premiere); g < Number(premiere) + Number(N) / 5; g++) {
+  const { l, p } = pieceAuHasard(g);
+  const q = traversee(p, g);
+  if (q) essayer(1e6 + g, { ...l, pieces: [q] }, q);
+}
 
 function essayer(g: number, l: LogementDuBanc, p: PieceDuBanc) {
   const plan = planDuBanc(l, p);

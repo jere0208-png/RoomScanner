@@ -81,7 +81,15 @@ export function fautesDe(piece: PieceAEclairer, p: PropositionDEclairage): strin
       const bas = H - q.luminaire.descente;
       const sur = meubles.find((x) => { const v = vuDe(x, q.at); return x.haut > 0.3 && x.bas < 1.2 && v.u < x.width / 2 + 0.05 && v.v < x.depth / 2 + 0.05; });
       const chevet = piece.usage === 'chambre' && bas < 1.6 && q.couche === 'tache';
-      if (bas < (sur || chevet ? 1.12 : 1.99)) out.add('on y passe la tête');
+      if (bas < (sur || chevet ? 1.12 : 2.08)) out.add('on y passe la tête');
+      // D'une porte à l'autre, on marche : rien n'y pend, sauf bien haut.
+      const portes = piece.ouvertures.filter((o) => o.type === 'door' || o.type === 'opening').map((o) => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }));
+      if (!sur && !chevet && bas < 2.3 && portes.some((a, i) => portes.some((b, k) => {
+        if (k <= i) return false;
+        const L2 = (b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1;
+        const t = Math.max(0, Math.min(1, ((q.at.x - a.x) * (b.x - a.x) + (q.at.z - a.z) * (b.z - a.z)) / L2));
+        return d(q.at, { x: a.x + t * (b.x - a.x), z: a.z + t * (b.z - a.z) }) < rond(q) + 0.35;
+      }))) out.add('une suspension sur le passage');
       for (const x of meubles) {
         if (chevet || x.category !== 'table' || x.haut < 0.6 || x.haut > 1.15 || x.bas > 0.4) continue;
         const v = vuDe(x, q.at);

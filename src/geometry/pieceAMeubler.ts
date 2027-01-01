@@ -11,7 +11,8 @@ import type { MeublePose, PieceAMeubler } from './poseMeubles';
 
 export const meublePose = (o: ObjectData, sol: number): MeublePose => ({
   id: o.id,
-  cle: o.modele,
+  // Relevé, un meuble reconnu compte pour ce qu'il est : un chevet, un buffet.
+  cle: o.modele || (o.devine !== 'rangement' && o.devine) || undefined,
   category: o.category,
   cx: o.transform[12],
   cz: o.transform[14],

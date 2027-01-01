@@ -37,6 +37,11 @@ export interface Luminaire {
   blanc?: Blanc;
   /** 0,1 à 1. */
   intensite?: number;
+  /**
+   * L'APP L'A CHOISI, pas la personne : il suit l'ambiance de la pièce (voir
+   * `ambiances`). Sa finition d'avant, ou rien s'il n'avait pas de modèle.
+   */
+  accord?: string;
 }
 
 export interface ModeleDeLuminaire {
@@ -99,8 +104,10 @@ const F = {
 
 /** Le bas d'une suspension ne descend jamais plus près du sol, même sur une table (m). */
 const BAS_MINIMAL = 1.2;
-/** Sous une suspension où l'on passe, on garde de quoi passer (m) : une porte fait 2,04. */
-const BAS_DE_PASSAGE = 2.0;
+/** Sous une suspension où l'on passe, on garde de quoi passer, un chapeau sur la tête (m). */
+const BAS_DE_PASSAGE = 2.1;
+/** Hors d'une table, rien ne pend d'office sous ce plafond-là (m) : à deux mètres du sol, on l'a dans les yeux. */
+const PLAFOND_A_SUSPENSION = 2.7;
 /** Au-dessus d'un lit, on se redresse sans la toucher, et l'on voit le mur par-dessous (m). */
 const BAS_SUR_LIT = 1.9;
 /** Le câble le plus court qu'on laisse voir (m). */
@@ -395,7 +402,7 @@ export interface Contexte {
 }
 
 /** Tous les réglages, remplis : ce que la 3D dessine et ce qu'un écran affiche. */
-export type LuminaireComplet = Required<Omit<Luminaire, 'descente'>> & { descente?: number };
+export type LuminaireComplet = Required<Omit<Luminaire, 'descente' | 'accord'>> & { descente?: number };
 
 /** LE LUMINAIRE D'UN POINT QUI N'EN A PAS : sobre, selon la pièce, jamais une ampoule nue. */
 export function luminaireParDefaut(point: PointDeLumiere, c: Contexte = {}): LuminaireComplet {
@@ -415,8 +422,8 @@ function idParDefaut(point: PointDeLumiere, c: Contexte): string {
       return humide ? 'plafonnier-dome' : 'plafonnier-disque';
     case 'dcl':
       if (humide || c.usage === 'autre') return 'plafonnier-dome';
-      // Une suspension demande de la hauteur : sous 2,40 m, on se cogne.
-      if (c.usage === 'sejour') return (c.hauteur ?? 2.5) >= 2.4 ? 'abat-jour' : 'plafonnier-tissu';
+      // Une suspension pend au-dessus d'une table, ou dans une pièce haute : ailleurs, on l'a devant les yeux.
+      if (c.usage === 'sejour') return c.surMeuble || (c.hauteur ?? 2.5) >= PLAFOND_A_SUSPENSION ? 'abat-jour' : 'plafonnier-tissu';
       if (c.usage === 'chambre') return 'plafonnier-tissu';
       return 'plafonnier-disque';
   }

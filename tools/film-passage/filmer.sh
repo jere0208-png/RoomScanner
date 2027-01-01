@@ -5,6 +5,7 @@
 #   SIM_UDID=… APP_ID=… APP_PATH=… tools/film-passage/filmer.sh <sortie> [scène…]
 #
 # Une scène : `repos`, `froid`, `zoom`, `tournee`, `contrordre`, suivie au besoin
+# `mur` : poser une étagère au mur, le temps d'image sous le doigt (`geste.py`).
 # de `:sombre` ou de `:calme` (« Réduire les animations »).
 # Une fin de scan : `scan3d`, `scanvisite`, `scanzoom`, `scanfiche`, `scanpose`,
 # `scanglisse`, `scanrouvre`, `scanquitte`,
@@ -89,6 +90,12 @@ for SCENE in "${SCENES[@]}"; do
   if [[ "$NOM" == scan* ]]; then
     python3 "$ICI/attentes.py" "$SORTIE/$FICHE-natif.txt" "$SORTIE/$FICHE-appuis.txt" | tee -a "$SORTIE/attentes.txt"
     [ $FILMEE = 1 ] && ffmpeg -v error -y -i "$FILM" -vf scale=402:-2 -fps_mode passthrough -c:v libx264 -crf 26 -pix_fmt yuv420p "$SORTIE/$FICHE.mp4"
+    echo "::endgroup::"
+    continue
+  fi
+  if [ "$NOM" = mur ]; then
+    python3 "$ICI/geste.py" "$SORTIE/$FICHE-natif.txt" "$SORTIE/$FICHE-appuis.txt" | tee -a "$SORTIE/gestes.txt"
+    ffmpeg -v error -y -i "$FILM" -vf scale=402:-2 -fps_mode passthrough -c:v libx264 -crf 26 -pix_fmt yuv420p "$SORTIE/$FICHE.mp4"
     echo "::endgroup::"
     continue
   fi

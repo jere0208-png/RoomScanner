@@ -18,6 +18,7 @@
  * PNG. Une image par meuble, calculée une fois.
  */
 import { zlibSync } from 'fflate';
+import { precisionsDe } from './precisions';
 import { fabriquer, graineDe, PAR_SOMMET, type ModeleLocal } from './modeles3d';
 
 /** Le meuble à dessiner : ce que le catalogue en sait. */
@@ -28,6 +29,12 @@ export interface MeubleAVoir {
   d: number;
   h: number;
   teinte?: string;
+  /** Ses coussins, quand une ambiance les accorde. */
+  accent?: string;
+  second?: string;
+  bois?: string;
+  /** Ses choix (`Housse:cuir`) ; sans eux, ceux du modèle. */
+  attributs?: readonly string[];
   /** Posée sur une case sombre : ses noirs s'y détachent (voir `surCaseSombre`). */
   sombre?: boolean;
 }
@@ -96,7 +103,7 @@ export function rendreLeMeuble(m: MeubleAVoir, largeur: number, hauteur: number,
   const modele = fabriquer(
     m.category,
     { W: m.w, D: m.d, H: m.h },
-    { modele: m.key, teinte: m.teinte, attributs: [], hasard: graineDe(m.key) },
+    { modele: m.key, teinte: m.teinte, accent: m.accent, second: m.second, bois: m.bois, attributs: precisionsDe(m.key, m.attributs), hasard: graineDe(m.key) },
   );
   return rendreLeModele(modele, largeur, hauteur, marge, sur, { lacet: LACET, tangage: TANGAGE, sombre: m.sombre });
 }
@@ -335,7 +342,7 @@ export function base64(octets: Uint8Array): string {
 
 const CACHE = new Map<string, string>();
 const cleDe = (m: MeubleAVoir, largeur: number, hauteur: number) =>
-  `${m.key}|${m.category}|${m.w}|${m.d}|${m.h}|${m.teinte ?? ''}|${m.sombre ? 'sombre' : ''}|${largeur}|${hauteur}`;
+  `${m.key}|${m.category}|${m.w}|${m.d}|${m.h}|${m.teinte ?? ''}|${m.accent ?? ''}|${m.second ?? ''}|${m.bois ?? ''}|${m.attributs?.join(',') ?? ''}|${m.sombre ? 'sombre' : ''}|${largeur}|${hauteur}`;
 
 /** La vignette si elle est déjà calculée — sans rien calculer. */
 export function vignetteEnCache(m: MeubleAVoir, largeur: number, hauteur: number): string | null {
@@ -351,8 +358,8 @@ export function vignetteDuMeuble(m: MeubleAVoir, largeur: number, hauteur: numbe
   const deja = CACHE.get(cle);
   if (deja) return deja;
   const uri = `data:image/png;base64,${base64(encoderPng(rendreLeMeuble(m, largeur, hauteur)))}`;
-  // Le catalogue entier (près de deux cents) et les cartes de « Décorer » y tiennent.
-  if (CACHE.size > 500) CACHE.clear();
+  // Le catalogue entier (deux cent soixante) et les cartes de « Décorer » y tiennent.
+  if (CACHE.size > 700) CACHE.clear();
   CACHE.set(cle, uri);
   return uri;
 }

@@ -126,6 +126,8 @@ const presser = (t: TestRenderer.ReactTestRenderer, label: string) => {
   expect(b).toBeDefined();
   act(() => b!.props.onPress());
   act(() => jest.advanceTimersByTime(50));
+  // Les commandes de la visite arrivent avec son image.
+  if (label === 'Visiter') act(() => natif(t).props.onPremiereImage());
 };
 
 /** La vue SceneKit, telle que le natif la recevrait. */
