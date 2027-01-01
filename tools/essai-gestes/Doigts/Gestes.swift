@@ -1,0 +1,59 @@
+// De vrais doigts sur la vraie app : pousser le plan, puis « Recadrer ».
+import XCTest
+
+final class Gestes: XCTestCase {
+  let dossier = "/tmp/gestes"
+  let app = XCUIApplication(bundleIdentifier: ProcessInfo.processInfo.environment["APP_ID"] ?? "")
+  override func setUp() { continueAfterFailure = true; try? FileManager.default.createDirectory(atPath: dossier, withIntermediateDirectories: true) }
+  @discardableResult func photo(_ nom: String) -> UIImage { let i = XCUIScreen.main.screenshot().image; try? i.pngData()?.write(to: URL(fileURLWithPath: "\(dossier)/\(nom).png")); return i }
+  func voir(_ mot: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier == %@", mot, mot)).firstMatch }
+  @discardableResult func toucher(_ mot: String, _ attente: Double = 4, _ apres: UInt32 = 2) -> Bool {
+    let e = voir(mot); guard e.waitForExistence(timeout: attente) else { return false }
+    e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(apres); return true
+  }
+  func dire(_ ok: Bool, _ mot: String) { print("VERDICT \(ok ? "ok  " : "RATÉ") \(mot)") }
+  func ouvrir() {
+    app.launch(); sleep(8)
+    toucher("Découvrir sans compte", 20); toucher("Mesurer et aménager", 6); toucher("Compris", 2)
+    toucher("Voir un exemple", 8); toucher("Voir l’exemple", 2); _ = voir("Options du plan").waitForExistence(timeout: 20); toucher("Compris", 2); sleep(4)
+  }
+  func glisser(_ dx: CGFloat, _ dy: CGFloat) {
+    let o = app.coordinate(withNormalizedOffset: .zero), de = o.withOffset(CGVector(dx: 201, dy: 420))
+    de.press(forDuration: 0.02, thenDragTo: o.withOffset(CGVector(dx: 201 + dx, dy: 420 + dy))); sleep(1)
+  }
+  func pincer(_ ecart: CGFloat, _ fois: CGFloat, degres: CGFloat = 0) {
+    let fini = expectation(description: "pincer")
+    deuxDoigts(CGPoint(x: 201, y: 420), ecart, .pi / 2, fois, degres * .pi / 180, 0.2) { e in if let e { print("DOIGTS REFUSÉS : \(e)") }; fini.fulfill() }
+    wait(for: [fini], timeout: 20); sleep(1)
+  }
+  /// La part des points de la place du plan (sous l'en-tête, au-dessus des pastilles) qui ont franchement changé.
+  func change(_ a: UIImage, _ b: UIImage) -> Double {
+    func gris(_ i: UIImage) -> [UInt8] {
+      let k = i.scale; guard let c = i.cgImage?.cropping(to: CGRect(x: 0, y: 130 * k, width: 402 * k, height: 570 * k)) else { return [] }
+      var p = [UInt8](repeating: 0, count: c.width * c.height)
+      CGContext(data: &p, width: c.width, height: c.height, bitsPerComponent: 8, bytesPerRow: c.width, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)?.draw(c, in: CGRect(x: 0, y: 0, width: c.width, height: c.height))
+      return p
+    }
+    let (p, q) = (gris(a), gris(b)); guard p.count == q.count, !p.isEmpty else { return 1 }
+    var n = 0; for i in 0..<p.count where abs(Int(p[i]) - Int(q[i])) > 60 { n += 1 }
+    return Double(n) / Double(p.count) * 100
+  }
+  func recadrer(_ nom: String, _ ouvert: UIImage) {
+    let pousse = photo("\(nom)-a-pousse"); dire(change(ouvert, pousse) > 1, "\(nom) : le plan a bougé (\(String(format: "%.2f", change(ouvert, pousse))) %)")
+    dire(toucher("Recadrer", 4, 1), "\(nom) : la pastille est là")
+    let la = photo("\(nom)-b-recadre"), d = change(ouvert, la)
+    dire(d < 0.3, "\(nom) : le plan entier est revenu (\(String(format: "%.2f", d)) % des points diffèrent)")
+    dire(!voir("Recadrer").exists, "\(nom) : la pastille est partie")
+  }
+  func testPlan() {
+    ouvrir(); let ouvert = photo("0-ouvert")
+    glisser(10, 190); recadrer("1-glisse", ouvert)
+    pincer(90, 1.9); recadrer("2-pince", ouvert)
+    pincer(120, 1.3, degres: 40); recadrer("3-tourne", ouvert)
+    glisser(-60, -120); pincer(200, 0.6, degres: -35); glisser(30, 60); recadrer("4-tout", ouvert)
+    // Le doigt touche aussitôt : le plan ne doit ni sauter ni rester en deux.
+    glisser(10, 190); toucher("Recadrer", 4, 0); glisser(0, 80); photo("5-repris-a"); recadrer("5-repris", ouvert)
+    toucher("3D", 4, 3); photo("6-3d"); toucher("2D", 4, 3); let d = change(ouvert, photo("6-retour-3d")); dire(d < 0.3, "retour de la 3D : le plan est là (\(String(format: "%.2f", d)) %)")
+  }
+  func testFilm() { ouvrir(); pincer(90, 1.7, degres: 30); glisser(30, 110); sleep(2); toucher("Recadrer", 4, 2) }
+}
