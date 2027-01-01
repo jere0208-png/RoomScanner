@@ -6275,6 +6275,17 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const { bx, by } = placeDesCommandes(p, { hw, hh }, 0, 47, layout, marges);
     return { hw, hh, bx, by, commandes: { x: bx - DEMI_PASTILLE, y: by - DEMI_PASTILLE, w: 2 * DEMI_PASTILLE, h: 2 * DEMI_PASTILLE } };
   };
+  /** Ce point de l'écran tombe-t-il dans l'emprise de ce meuble ? */
+  const estSousLeDoigt = (o: ObjectData, q: { x: number; y: number }) => {
+    if (!mapping) return false;
+    const m = mapping.toMeters(q);
+    const f = footprintOf(o, partOf, facesPlan);
+    const dx = m.x - f.cx;
+    const dz = m.z - f.cz;
+    const u = dx * Math.cos(f.yaw) + dz * Math.sin(f.yaw);
+    const v = -dx * Math.sin(f.yaw) + dz * Math.cos(f.yaw);
+    return Math.abs(u) <= f.width / 2 && Math.abs(v) <= f.depth / 2;
+  };
   /** Ce qui sépare le meuble des murs, en chiffres : à l'écart des poignées et des boutons (voir `geometry/degagements`). */
   const chiffresDuMeuble = (o: ObjectData) => {
     if (!mapping || !mMots) return null;
@@ -7304,15 +7315,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                   mapping={mapping}
                   onTap={(q) => {
                     // Un appui sans glisser : le meuble dessous s'ajoute ou se retire.
-                    const m = mapping.toMeters(q);
-                    const dessous = meublesDuNiveau.find((o) => {
-                      const f = footprintOf(o, partOf, facesPlan);
-                      const dx = m.x - f.cx;
-                      const dz = m.z - f.cz;
-                      const u = dx * Math.cos(f.yaw) + dz * Math.sin(f.yaw);
-                      const v = -dx * Math.sin(f.yaw) + dz * Math.cos(f.yaw);
-                      return Math.abs(u) <= f.width / 2 && Math.abs(v) <= f.depth / 2;
-                    });
+                    const dessous = meublesDuNiveau.find((o) => estSousLeDoigt(o, q));
                     if (dessous) onSelectObject?.(dessous.id);
                   }}
                 />
@@ -7382,7 +7385,22 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                           mapping={mapping}
                           raw={o}
                           onRefus={signalerRefus}
-                          onTap={onSelectObject ? () => onSelectObject(null) : undefined}
+                          onTap={
+                            onSelectObject
+                              ? (q) => {
+                                  // Dans la marge de la table, le doigt est sur sa chaise :
+                                  // c'est elle qu'il veut, pas relâcher la table.
+                                  // Le plus petit d'abord : la table basse, pas le tapis dessous.
+                                  const voisin =
+                                    q && !estSousLeDoigt(o, q)
+                                      ? meublesDuNiveau
+                                          .filter((x) => x.id !== o.id && estSousLeDoigt(x, q))
+                                          .sort((x, y) => x.width * x.depth - y.width * y.depth)[0]
+                                      : undefined;
+                                  onSelectObject(voisin?.id ?? null);
+                                }
+                              : undefined
+                          }
                         />
                         )}
                         {showObjectDims && !fige &&
@@ -8616,9 +8634,10 @@ export function ObjectDragHandle({
   /**
    * Un appui sans glisser. Il tombait dans le vide : la poignée prend le
    * doigt au poser, et rien sous elle ne le recevait — ni la prise posée
-   * derrière le meuble, ni le meuble lui-même pour le relâcher.
+   * derrière le meuble, ni le meuble lui-même pour le relâcher. Le point
+   * touché est rendu : la poignée déborde sur les voisins.
    */
-  onTap?: () => void;
+  onTap?: (q?: { x: number; y: number }) => void;
   objectId: string;
   center: { x: number; y: number };
   /** Demi-largeur et demi-hauteur de l'emprise à l'écran. */
@@ -8666,14 +8685,15 @@ export function ObjectDragHandle({
    * « il revient tout seul ». Le responder est maintenant créé une fois pour
    * la vie de la poignée.
    */
-  const live = useRef({ mapping, raw, onRefus, onTap });
+  const live = useRef({ mapping, raw, onRefus, onTap, center, half });
   /*
     LE RAPPORT DE REFUS PASSE PAR LA RÉFÉRENCE, comme tout ce qui change à
     chaque image : mis dans les dépendances du geste, il refabriquerait le
     `PanResponder` à chaque rendu du parent — et le déplacement en cours
     perdrait son point de départ.
   */
-  live.current = { mapping, raw, onRefus, onTap };
+  live.current = { mapping, raw, onRefus, onTap, center, half };
+  const appui = useRef({ x: 0, y: 0 });
   /* Le verrou du slop : un tap sur la poignée ne déplace plus rien. */
   const seuil = useRef(creerSeuil()).current;
   /** Les murs du geste et leurs faces, lus une fois à l'appui. */
@@ -8725,8 +8745,10 @@ export function ObjectDragHandle({
         onMoveShouldSetPanResponder: () => true,
         onPanResponderTerminationRequest: () => false,
         onShouldBlockNativeResponder: () => true,
-        onPanResponderGrant: () => {
+        onPanResponderGrant: (e) => {
           seuil.reprendre();
+          const { center: c, half: h } = live.current;
+          appui.current = { x: c.x - h.x + e.nativeEvent.locationX, y: c.y - h.y + e.nativeEvent.locationY };
           const t = live.current.raw.transform;
           startRef.current = { x: t[12], z: t[14] };
           /*
@@ -8845,7 +8867,7 @@ export function ObjectDragHandle({
             // Rien de visé : c'était un appui. Il relâche le meuble, comme
             // un appui sur un meuble déjà choisi — et ce qu'il cachait
             // redevient touchable.
-            live.current.onTap?.();
+            live.current.onTap?.(appui.current);
           }
         },
         /*
