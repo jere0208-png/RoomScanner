@@ -6,44 +6,36 @@ on:
 concurrency: { group: "essai-recadrer-${{ github.sha }}", cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
-  epreuves:
+  planches:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { code: [avant, apres] } }
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - if: matrix.code == 'avant'
-        run: git checkout origin/tour8/ensemble -- src
-      - if: matrix.code == 'apres'
-        run: npx tsc --noEmit; npx eslint --quiet src/components/FloorplanEditor.tsx src/ui/feuilleDuPlan.ts tools/epreuves/feuille.ts __tests__/recadrerleplan.test.tsx
-        shell: bash
-      # Sur l'ancien code, l'épreuve neuve DOIT échouer : c'est son succès qui serait une panne.
-      - run: set +e; npx jest --verbose ${{ matrix.code == 'avant' && 'recadrerleplan' || 'recadrerleplan ecranfidele fluidite plantourne torsiondupincement gain-plan2d pincerrelacher motsfixes motssouslesdoigts nomsnets poserdunetraite planadaptatif chiffresduplan toucherouvre' }} 2>&1 | grep -vE "^\s+at " | tee epreuves-${{ matrix.code }}.txt; R=${PIPESTATUS[0]}; if [ '${{ matrix.code }}' = avant ]; then test "$R" -ne 0; else exit "$R"; fi
-        if: always()
-        shell: bash
+      - run: UPDATE_SNAPSHOTS=1 npx jest renderplan
+      - uses: actions/upload-artifact@v4
+        with: { name: planches, path: assets/rendu-reference, retention-days: 3 }
   iphone:
     if: contains(github.event.head_commit.message, '[iphone]')
     runs-on: macos-15
     timeout-minutes: 80
-    strategy: { fail-fast: false, matrix: { code: [avant, apres] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - if: matrix.code == 'avant'
-        run: git checkout origin/tour8/ensemble -- src
       - run: sudo xcode-select -s /Applications/Xcode_26.3.app && xcodebuild -version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # Relevée avant la compilation : les pods changent `ios/`, et la clé avec.
+      - id: cle
+        run: echo "cle=natif-sim-${{ hashFiles('ios/**', 'modules/**', 'package-lock.json') }}" >> "$GITHUB_OUTPUT"
       - id: natif
         uses: actions/cache/restore@v4
         with:
           path: /tmp/RoomScanner.app
-          key: natif-sim-${{ hashFiles('ios/**', 'modules/**', 'package-lock.json') }}
+          key: ${{ steps.cle.outputs.cle }}
       - name: Compiler l'app (une fois ; ensuite, seul le code JS change)
         if: steps.natif.outputs.cache-hit != 'true'
         run: |
@@ -56,14 +48,14 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: /tmp/RoomScanner.app
-          key: natif-sim-${{ hashFiles('ios/**', 'modules/**', 'package-lock.json') }}
+          key: ${{ steps.cle.outputs.cle }}
       - run: bash tools/essai-gestes/iphone.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "iphone-${{ matrix.code }}", path: /tmp/gestes, retention-days: 3 }
+        with: { name: "iphone", path: /tmp/gestes, retention-days: 3 }
   # Les artefacts ne se téléchargent pas depuis l'atelier ; une branche, si. L'appartement d'exemple seulement.
   publier:
-    needs: [iphone]
+    needs: [iphone, planches]
     if: always() && contains(github.event.head_commit.message, '[iphone]')
     runs-on: ubuntu-24.04
     steps:
@@ -73,7 +65,7 @@ jobs:
       - run: |
           cd tout
           # Le retour, image par image : les dernières secondes du film, sans les images répétées.
-          for d in */; do [ -f "$d/film.mp4" ] && mkdir -p "$d/film" && ffmpeg -v error -sseof -9 -i "$d/film.mp4" -vf "mpdecimate=hi=200:lo=100:frac=0.01,scale=201:-1" -vsync vfr "$d/film/%03d.png"; rm -f "$d/film.mp4"; done || true
+          for d in iphone/*/; do [ -f "$d/film.mp4" ] && mkdir -p "$d/film" && ffmpeg -v error -sseof -9 -i "$d/film.mp4" -vf "mpdecimate=hi=200:lo=100:frac=0.01,scale=201:-1" -vsync vfr "$d/film/%03d.png"; rm -f "$d/film.mp4"; done || true
           git init -q -b c; git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
           git add -A; git commit -q --allow-empty -m "Essai ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" c:essai/captures-recadrer

@@ -2,7 +2,7 @@
 import XCTest
 
 final class Gestes: XCTestCase {
-  let dossier = "/tmp/gestes"
+  let dossier = "/tmp/gestes/" + (ProcessInfo.processInfo.environment["CODE"] ?? "")
   let app = XCUIApplication(bundleIdentifier: ProcessInfo.processInfo.environment["APP_ID"] ?? "")
   override func setUp() { continueAfterFailure = true; try? FileManager.default.createDirectory(atPath: dossier, withIntermediateDirectories: true) }
   @discardableResult func photo(_ nom: String) -> UIImage { let i = XCUIScreen.main.screenshot().image; try? i.pngData()?.write(to: URL(fileURLWithPath: "\(dossier)/\(nom).png")); return i }
@@ -11,11 +11,15 @@ final class Gestes: XCTestCase {
     let e = voir(mot); guard e.waitForExistence(timeout: attente) else { return false }
     e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(apres); return true
   }
-  func dire(_ ok: Bool, _ mot: String) { print("VERDICT \(ok ? "ok  " : "RATÉ") \(mot)") }
-  func ouvrir() {
+  func dire(_ ok: Bool, _ mot: String) { print("VERDICT \(ProcessInfo.processInfo.environment["CODE"] ?? "") \(ok ? "ok  " : "RATÉ") \(mot)") }
+  /// Le plan n'est pas ouvert : on s'arrête là, on ne touche rien à l'aveugle.
+  func ouvrir() throws {
     app.launch(); sleep(8)
-    toucher("Découvrir sans compte", 20); toucher("Mesurer et aménager", 6); toucher("Compris", 2)
-    toucher("Voir un exemple", 8); toucher("Voir l’exemple", 2); _ = voir("Options du plan").waitForExistence(timeout: 20); toucher("Compris", 2); sleep(4)
+    toucher("Essayer sans compte", 20); toucher("Mesurer et meubler", 6); toucher("Compris", 2)
+    toucher("Voir un exemple", 8); toucher("Voir l’exemple", 2)
+    let la = voir("Options du plan").waitForExistence(timeout: 20); dire(la, "le plan est ouvert")
+    if !la { photo("x-perdu"); print(app.debugDescription.prefix(5000)); throw XCTSkip("perdu") }
+    toucher("Compris", 2); sleep(7)
   }
   func glisser(_ dx: CGFloat, _ dy: CGFloat) {
     let o = app.coordinate(withNormalizedOffset: .zero), de = o.withOffset(CGVector(dx: 201, dy: 420))
@@ -45,8 +49,8 @@ final class Gestes: XCTestCase {
     dire(d < 0.3, "\(nom) : le plan entier est revenu (\(String(format: "%.2f", d)) % des points diffèrent)")
     dire(!voir("Recadrer").exists, "\(nom) : la pastille est partie")
   }
-  func testPlan() {
-    ouvrir(); let ouvert = photo("0-ouvert")
+  func testPlan() throws {
+    try ouvrir(); let ouvert = photo("0-ouvert")
     glisser(10, 190); recadrer("1-glisse", ouvert)
     pincer(90, 1.9); recadrer("2-pince", ouvert)
     pincer(120, 1.3, degres: 40); recadrer("3-tourne", ouvert)
@@ -55,5 +59,5 @@ final class Gestes: XCTestCase {
     glisser(10, 190); toucher("Recadrer", 4, 0); glisser(0, 80); photo("5-repris-a"); recadrer("5-repris", ouvert)
     toucher("3D", 4, 3); photo("6-3d"); toucher("2D", 4, 3); let d = change(ouvert, photo("6-retour-3d")); dire(d < 0.3, "retour de la 3D : le plan est là (\(String(format: "%.2f", d)) %)")
   }
-  func testFilm() { ouvrir(); pincer(90, 1.7, degres: 30); glisser(30, 110); sleep(2); toucher("Recadrer", 4, 2) }
+  func testFilm() throws { try ouvrir(); pincer(90, 1.7, degres: 30); glisser(30, 110); sleep(2); toucher("Recadrer", 4, 2) }
 }
