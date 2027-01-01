@@ -197,9 +197,9 @@ func lesAbords() {
   var ensuite = baveMesuree(1).0
   let sue = ensuite.bave
   ensuite.vider()
-  let apres = baveMesuree(1, vide: true, dans: ensuite)
+  let pieceVide = baveMesuree(1, vide: true, dans: ensuite)
   verifier("après une pièce meublée, la pièce vide garde la mesure du même iPhone, et le dit",
-           sue != nil && apres.1 == sue && apres.0.bilan()["baveDAvant"] as? Bool == true && ensuite.compte == 0, "\(apres.1 ?? -1)")
+           sue != nil && pieceVide.1 == sue && pieceVide.0.bilan()["baveDAvant"] as? Bool == true && ensuite.compte == 0, "\(pieceVide.1 ?? -1)")
   // Vu de loin, un point le dit ; vu de près, il chasse ceux de loin, et eux ne le chassent pas.
   var deuxDistances = MemoireDeProfondeur()
   func parDistance(_ m: MemoireDeProfondeur) -> (loin: Int, pres: Int) {
