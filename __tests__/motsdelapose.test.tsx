@@ -94,7 +94,7 @@ afterEach(() => {
 const normesAuto = async (t: TestRenderer.ReactTestRenderer) => {
   await act(async () => { bouton(t, 'Options du plan').props.onPress(); });
   const menu = t.root.findAllByType(ActionSheet).map((x) => x.props.data).find((d) => !!d);
-  await act(async () => { menu.actions.find((a: { label: string }) => a.label === 'Normes auto').onPress(); });
+  await act(async () => { menu.actions.find((a: { label: string }) => a.label === 'Tout poser automatiquement').onPress(); });
 };
 const motsDuPlan = (t: TestRenderer.ReactTestRenderer): string[] => {
   const mots = t.root.findByType(FloorplanEditor).props.pourquoi as Map<string, string> | undefined;
@@ -116,7 +116,7 @@ it('après « Normes auto », ni fenêtre ni page : le plan dit à quoi sert cha
   const t = await planNu();
   await normesAuto(t);
   expect(useAlerte.getState().courante).toBeNull();
-  expect(messages()[0]!.texte).toBe(`${poses()} appareils posés. Tout se déplace.`);
+  expect(messages()[0]!.texte).toBe(`${poses()} appareils posés. Déplacez-les si besoin.`);
   expect(motsDuPlan(t)).toContain('Lit');
 });
 

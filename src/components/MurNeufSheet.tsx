@@ -38,7 +38,7 @@ import {
   type WallSeg,
 } from '../geometry/floorplan';
 import { ficheDe, estRond, modeleDe } from '../geometry/modelesOuvertures';
-import { hauteurMaxDe, largeurMaxDe, largeursPossibles, motDuMaximum } from '../geometry/placeDesOuvertures';
+import { hauteurMaxDe, largeurMaxDe, largeursProposees, motDuMaximum, type LargeurProposee } from '../geometry/placeDesOuvertures';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import {
   ALLEGES_COURANTES,
@@ -436,6 +436,9 @@ const getStyles = themedStyles((c: Palette) =>
       borderColor: c.lineStrong,
     },
     couranteTexte: { color: c.ink, fontSize: 13, fontWeight: '600' },
+    // Elle ne tient pas : pâlie, lisible, et elle dit pourquoi (vote 62).
+    courantePale: { backgroundColor: c.surfaceSunken, borderColor: c.surfaceSunken },
+    couranteTextePale: { color: c.inkSoft, fontWeight: '500' },
   }),
 );
 
@@ -642,6 +645,9 @@ export function OuvertureSheet({
   const [allege, setAllege] = useState('');
   const [depuis, setDepuis] = useState('');
   const [depuisB, setDepuisB] = useState(false);
+  /** Pourquoi la largeur qu'on vient de toucher ne tient pas ; changer la largeur l'efface. */
+  const [pourquoi, setPourquoi] = useState<string | null>(null);
+  useEffect(() => setPourquoi(null), [ouverture?.id, largeur]);
   const attente = useRef<null | (() => void)>(null);
   const porte = ouverture?.type === 'door';
   const empiles = useWindowDimensions().fontScale > 1.3;
@@ -698,18 +704,22 @@ export function OuvertureSheet({
     onClose();
   };
   const courantes = modele ? largeursDuModele(modele) : largeursCourantes(nature);
-  const largeurs = largeursPossibles(courantes, max);
+  const largeurs = useMemo(
+    () => (ouverture ? largeursProposees(ouverture, walls, openings, courantes) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ouverture, walls, openings, courantes.join()],
+  );
   const hauteurs = hauteursCourantes(nature);
   const sousPlafond = hautMax - (al ?? 0);
-  // Une phrase seulement quand le mur écarte une largeur, ou qu'on tape au-delà.
-  const trop = (l !== null ? motDuMaximum(l, max) : null) ?? (largeurs.join() !== courantes.join() ? motDuMaximum(Infinity, max) : null);
+  // Une phrase quand on touche une largeur qui ne tient pas, ou qu'on tape au-delà.
+  const trop = pourquoi ?? (l !== null ? motDuMaximum(l, max) : null);
 
   const champ = (
     mot: string,
     valeur: string,
     poser: (v: string) => void,
     id: string,
-    choix?: number[],
+    choix?: LargeurProposee[],
     dit?: string | null,
   ) => (
     <>
@@ -732,18 +742,20 @@ export function OuvertureSheet({
       </View>
       {choix && choix.length > 0 ? (
         <View style={s.courantes}>
-          {choix.map((v) => {
+          {choix.map(({ v, max: laPlusGrande, trop: raison }) => {
             const t = ecrireCm(v);
+            const ecrit = laPlusGrande ? `${t}, le maximum ici` : t;
             const choisie = t === valeur;
             return (
               <Presse
                 key={t}
                 accessibilityRole="button"
-                accessibilityLabel={mot + ' ' + t}
+                accessibilityLabel={`${mot} ${ecrit}`}
+                accessibilityHint={raison}
                 accessibilityState={{ selected: choisie }}
-                style={[s.courante, choisie && s.pastilleChoisie]}
-                onPress={() => poser(t)}>
-                <Text style={[s.couranteTexte, choisie && s.pastilleMotChoisi]}>{t}</Text>
+                style={[s.courante, raison ? s.courantePale : null, choisie && s.pastilleChoisie]}
+                onPress={() => (raison ? setPourquoi(raison) : poser(t))}>
+                <Text style={[s.couranteTexte, raison ? s.couranteTextePale : null, choisie && s.pastilleMotChoisi]}>{ecrit}</Text>
               </Presse>
             );
           })}
@@ -777,10 +789,10 @@ export function OuvertureSheet({
           hauteur,
           setHauteur,
           'champ-hauteur',
-          hauteurs.filter((v) => v <= sousPlafond + 1e-6),
+          hauteurs.filter((v) => v <= sousPlafond + 1e-6).map((v) => ({ v })),
           h !== null ? motDuMaximum(h, sousPlafond, 'hauteur') : null,
         )}
-      {!porte && champ('Bas (allège)', allege, setAllege, 'champ-allege', ALLEGES_COURANTES)}
+      {!porte && champ('Bas (allège)', allege, setAllege, 'champ-allege', ALLEGES_COURANTES.map((v) => ({ v })))}
 
       <View style={s.ligne}>
         <Text style={s.etiquette} maxFontSizeMultiplier={PLAFOND_ETIQUETTE}>Depuis le coin</Text>

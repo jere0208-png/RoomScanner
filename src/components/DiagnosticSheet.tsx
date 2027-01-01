@@ -24,6 +24,7 @@ import { SOLAIRES } from '../ui/solaires';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
 import type { ElecFix } from '../geometry/nfc15100';
+import { Bouton } from './Bouton';
 import { Presse } from './Presse';
 
 /** Un constat du diagnostic, d'où qu'il vienne — géométrie ou électricité. */
@@ -124,7 +125,12 @@ export interface DiagnosticSheetProps {
   onGoToIssue: (issue: Constat) => void;
   /** Applique le geste que le constat porte : pose, remise à hauteur. */
   onFix?: (issue: Constat) => void;
+  /** Pose d'un coup tout ce qui manque (vote 60). Absent : rien ne se pose seul, et le bouton ne se montre pas. */
+  onToutPoser?: () => void;
 }
+
+/** Le même geste, le même nom ici et dans « … ». */
+export const TOUT_POSER = 'Tout poser automatiquement';
 
 /*
   LES POINTS À CORRIGER, VERSION LUDIQUE — relevé du patron : « revois de
@@ -154,6 +160,7 @@ export function DiagnosticSheet({
   rooms,
   onGoToIssue,
   onFix,
+  onToutPoser,
 }: DiagnosticSheetProps) {
   const c = useTheme();
   const styles = getStyles(c);
@@ -161,6 +168,7 @@ export function DiagnosticSheet({
   const infos = issues.length - alertes;
   const manques = useMemo(() => issues.filter((i) => sorteDe(i) === 'manque').length, [issues]);
   const fautes = alertes - manques;
+  const toutPoser = manques > 0 ? onToutPoser : undefined;
 
   /*
     CE QU'ON A CORRIGÉ DEPUIS L'OUVERTURE. Le compte de départ se prend à
@@ -298,6 +306,9 @@ export function DiagnosticSheet({
         </View>
       </EnTeteTirable>
 
+      {/* LE GESTE QUI FAIT TOUT, EN TÊTE — vote 60 : il dormait dans « … » pendant qu'on posait huit appareils un par un. */}
+      {toutPoser && <Bouton label={TOUT_POSER} style={styles.toutPoser} onPress={toutPoser} />}
+
       {/* Les filtres : on regarde d'abord ce qui bloque. D'une seule sorte, il n'y a rien à trier. */}
       {sortes.length > 1 && (
         <View style={styles.filtres}>
@@ -434,15 +445,16 @@ export function DiagnosticSheet({
                         {issue.fix && onFix && (
                           <Presse
                             accessibilityLabel={issue.fix.label}
-                            style={styles.corriger}
+                            // Un seul bouton plein par feuille : celui du haut.
+                            style={[styles.corriger, toutPoser && { backgroundColor: c.blueSoft }]}
                             onPress={() => {
                               haptic('succes');
                               onFix(issue);
                             }}>
                             <Svg width={14} height={14} viewBox="0 0 24 24">
-                              <Path d={SOLAIRES.baguette} fill="#FFFFFF" fillRule="evenodd" />
+                              <Path d={SOLAIRES.baguette} fill={toutPoser ? c.bleuTexte : '#FFFFFF'} fillRule="evenodd" />
                             </Svg>
-                            <Text style={styles.corrigerTexte}>{issue.fix.label}</Text>
+                            <Text style={[styles.corrigerTexte, toutPoser && { color: c.bleuTexte }]}>{issue.fix.label}</Text>
                           </Presse>
                         )}
                       </View>
@@ -500,6 +512,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     filtreComptePris: { backgroundColor: '#FFFFFF' },
     filtreCompteTexte: { color: c.inkSoft, fontSize: 12, fontWeight: '800' },
+    toutPoser: { marginTop: 14 },
     scroll: { maxHeight: 434, marginTop: 6 },
     /* La marge du bas est dans ce qui défile : rien ne s'arrête net avant le bord. */
     feuille: { paddingBottom: 0 },

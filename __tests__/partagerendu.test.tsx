@@ -150,7 +150,8 @@ describe('« Décorer » : partager la pièce', () => {
     // La capture reste en suspens : on regarde l'écran pendant qu'elle dure.
     let finir!: (uri: string) => void;
     capturer.mockImplementation(() => new Promise<string>((r) => (finir = r)));
-    // La pièce tourne d'abord, seule.
+    // La pièce tourne d'abord, seule ; pas sur « Murs » (vote 64).
+    act(() => t.root.findAll((n) => n.props.accessibilityLabel === 'Sol' && n.props.accessibilityRole === 'tab' && typeof n.props.onPress === 'function')[0].props.onPress());
     await laisserFiler(4000);
     expect(apercu(t).props.gpu).toBe(true);
     expect(apercu(t).props.value.theta).not.toBe(VUE_PHOTO.theta);

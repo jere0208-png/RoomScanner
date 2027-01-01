@@ -75,8 +75,10 @@ describe('un geste porte la même icône sur tous les écrans', () => {
     expect(icones('Dupliquer')).toEqual(['dupliquer']);
     expect(icones('Renommer')).toEqual(['etiquette']);
   });
-  it('« Normes auto » passe par la tuile commune, alignée sur les autres lignes', () => {
-    expect(icones('Normes auto')).toEqual(['normes']);
+  it('« Tout poser automatiquement » : la tuile commune dans « … », et le même nom en tête du bouclier', () => {
+    expect(app).toMatch(/label: TOUT_POSER,\n(?:(?!label:)[\s\S]){0,400}?icon: 'normes'/);
+    expect(app).toMatch(/<Bouton label=\{TOUT_POSER\}/);
+    expect(app).not.toContain("'Normes auto'");
   });
 });
 

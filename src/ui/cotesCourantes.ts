@@ -22,6 +22,7 @@
  * et la rangée déborde de l'écran d'un téléphone.
  */
 import { ficheDe, type CleModele } from '../geometry/modelesOuvertures';
+import type { LargeurProposee } from '../geometry/placeDesOuvertures';
 
 export type Nature = 'door' | 'window' | 'opening';
 
@@ -104,6 +105,10 @@ export const HAUTEURS_SOUS_PLAFOND = [2.4, 2.5, 2.6, 2.7];
 export interface Pastille {
   label: string;
   value: string;
+  /** Elle prend toute la ligne. */
+  large?: boolean;
+  /** Elle ne tient pas : pourquoi. Pâlie, la toucher le dit et ne change rien. */
+  trop?: string;
 }
 
 export function pastilles(valeurs: number[], unite: 'cm' | 'm'): Pastille[] {
@@ -114,6 +119,14 @@ export function pastilles(valeurs: number[], unite: 'cm' | 'm'): Pastille[] {
         : v.toFixed(2).replace('.', ','),
     value: v.toFixed(2).replace('.', ','),
   }));
+}
+
+/** Les largeurs d'une porte ou d'une fenêtre, celle qui tient en tête (voir `largeursProposees`). */
+export function pastillesDeLargeur(largeurs: LargeurProposee[]): Pastille[] {
+  return largeurs.map(({ v, max, trop }) => {
+    const [p] = pastilles([v], 'cm');
+    return { ...p, ...(max ? { label: `${p.label} cm, le maximum ici`, large: true } : {}), ...(trop ? { trop } : {}) };
+  });
 }
 
 /*

@@ -48,6 +48,7 @@ import { ICONE_ALIGNER, ICONE_MUR_NEUF, ICONE_TRACER_MURS } from '../ui/iconesOu
 import { haptic } from '../ui/haptic';
 import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
+import type { Pastille } from '../ui/cotesCourantes';
 import type { FauteDeCote } from '../ui/saisieCote';
 import { radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import { Presse } from './Presse';
@@ -178,7 +179,7 @@ export interface PromptData {
    * proposer des valeurs rondes serait suggérer une cote que personne n'a
    * relevée.
    */
-  choix?: { label: string; value: string }[];
+  choix?: Pastille[];
   /**
    * CE QUI NE VA PAS DANS LA VALEUR — revues « Bernard », « Inès », « Hugo ».
    * Une cote illisible ou absurde (« 3m40 » lu 3 m, « 410 » lu 410 m) se
@@ -909,6 +910,7 @@ export function PromptSheet({
             <View style={styles.pastilles}>
               {vu.choix.map((ch) => {
                 const courante = ch.value === texte;
+                const { trop } = ch;
                 return (
                   <Presse
                     key={ch.value}
@@ -919,14 +921,23 @@ export function PromptSheet({
                     accessibilityLabel={
                       /^[0-9]/.test(ch.label) ? `Mesure ${ch.label}` : ch.label
                     }
-                    style={[styles.pastille, courante && styles.pastilleCourante]}
+                    accessibilityState={{ selected: courante }}
+                    accessibilityHint={trop}
+                    style={[styles.pastille, ch.large && styles.pastilleLarge, trop ? styles.pastillePale : null, courante && styles.pastilleCourante]}
                     onPress={() => {
+                      // Elle ne tient pas : elle dit pourquoi, et rien ne bouge.
+                      if (trop) {
+                        haptic('leger');
+                        setFaute({ message: trop });
+                        return;
+                      }
                       setTexte(ch.value);
                       valider(ch.value);
                     }}>
                     <Text
                       style={[
                         styles.pastilleTexte,
+                        trop ? styles.pastilleTextePale : null,
                         courante && styles.pastilleTexteCourant,
                       ]}>
                       {ch.label}
@@ -1083,6 +1094,11 @@ const getStyles = themedStyles((c: Palette) =>
       borderWidth: 1,
       borderColor: c.lineStrong,
     },
+    // Toute la ligne : « 68 cm, le maximum ici ».
+    pastilleLarge: { flexBasis: '100%' },
+    // Pâlie, et lisible : on la touche pour savoir pourquoi.
+    pastillePale: { backgroundColor: c.surfaceSunken, borderColor: c.surfaceSunken },
+    pastilleTextePale: { color: c.inkSoft, fontWeight: '500' },
     pastilleCourante: { borderColor: c.blue, backgroundColor: c.blueSoft },
     pastilleTexte: { color: c.ink, fontSize: 15, fontWeight: '700' },
     pastilleTexteCourant: { color: c.bleuTexte },

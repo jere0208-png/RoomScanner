@@ -120,6 +120,8 @@ describe('décorer sans se battre avec l’écran', () => {
   it('un doigt dans la liste arrête la maquette, qui repart ensuite', () => {
     jest.useFakeTimers();
     const t = monter();
+    // Sur « Murs », elle ne tourne pas (vote 64).
+    appuyer(t, 'Sol');
     const theta = () => t.root.findAllByType(Iso3DView)[0].props.value.theta;
     const liste = t.root.findAllByType(ScrollView).find((n) => typeof n.props.onScrollBeginDrag === 'function')!;
     act(() => liste.props.onTouchStart());
@@ -128,6 +130,39 @@ describe('décorer sans se battre avec l’écran', () => {
     expect(theta()).toBe(arretee);
     act(() => jest.advanceTimersByTime(2000));
     expect(theta()).not.toBe(arretee);
+    act(() => t.unmount());
+    jest.useRealTimers();
+  });
+
+  it('sur « Murs », la pièce s’arrête en douceur, et reprend au même angle ailleurs (vote 64)', () => {
+    jest.useFakeTimers();
+    const t = monter();
+    const theta = () => t.root.findAllByType(Iso3DView)[0].props.value.theta;
+    const passer = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+    const tour = (ms: number) => {
+      const avant = theta();
+      passer(ms);
+      return (theta() - avant + 360) % 360;
+    };
+    // On arrive sur « Murs » : on peut viser tout de suite.
+    passer(3000);
+    expect(tour(2000)).toBe(0);
+    const la = theta();
+    appuyer(t, 'Sol');
+    expect(theta()).toBe(la);
+    const elan = tour(200);
+    passer(3000);
+    const plein = tour(200);
+    expect(plein).toBeGreaterThan(3);
+    // Elle repart sans à-coup.
+    expect(elan).toBeLessThan(plein);
+    appuyer(t, 'Murs');
+    const un = tour(200);
+    const deux = tour(200);
+    expect(un).toBeGreaterThan(deux);
+    expect(deux).toBeGreaterThan(0);
+    passer(600);
+    expect(tour(5000)).toBe(0);
     act(() => t.unmount());
     jest.useRealTimers();
   });
@@ -205,6 +240,40 @@ describe('décorer, la refonte : ambiances, surprise, annuler', () => {
     appuyer(t, 'Annuler le dernier changement');
     expect([piece('r1').peinture ?? null, piece('r1').sol ?? null]).toEqual([null, null]);
     act(() => t.unmount());
+  });
+
+  it('la surprise ne met jamais de moquette dans une pièce d’eau ou de cuisine', () => {
+    /** Tous les sols que le hasard peut donner à cette pièce. */
+    const tires = (name: string, category?: string, toutes = false, kind?: string) => {
+      const vus = new Set<string>();
+      useScanStore.setState({
+        rooms: [{ id: 'r1', name, kind, floor: null }, { id: 'r2', name: 'WC', floor: null }] as never,
+        objects: (category ? [objet('o1', 'r1', undefined as never, category)] : []) as never,
+      });
+      const t = monter();
+      appuyer(t, 'Style');
+      if (toutes) appuyer(t, 'Toutes les pièces');
+      for (let k = 0; k < 24; k++) {
+        const hasard = jest.spyOn(Math, 'random').mockReturnValue((k + 0.5) / 24);
+        act(() => useScanStore.setState({ rooms: useScanStore.getState().rooms.map((r) => ({ ...r, sol: undefined, peinture: undefined })) }));
+        appuyer(t, 'Surprise : un style au hasard');
+        vus.add(piece('r1').sol!);
+        hasard.mockRestore();
+      }
+      act(() => t.unmount());
+      return vus;
+    };
+    for (const n of ['Cuisine', 'Séjour-cuisine', 'Salle d’eau', 'Salle de bains', 'WC', 'Buanderie', 'Balcon', 'Garage']) {
+      expect([n, tires(n).has('moquette'), tires(n).size]).toEqual([n, false, 7]);
+    }
+    // Le nom se tait, les meubles parlent ; ou le scan l'a vue ouverte sur la cuisine.
+    for (const c of ['stove', 'sink', 'bathtub', 'toilet', 'washer']) expect([c, tires('Séjour', c).has('moquette')]).toEqual([c, false]);
+    expect(tires('', undefined, false, 'bathroom').has('moquette')).toBe(false);
+    expect(tires('Séjour', undefined, false, 'sejourCuisine').has('moquette')).toBe(false);
+    // Partout à la fois : les toilettes aussi.
+    expect(tires('Chambre', undefined, true).has('moquette')).toBe(false);
+    // Une chambre, un salon la gardent.
+    for (const n of ['Chambre', 'Salon', 'Bureau', 'Couloir']) expect([n, tires(n, 'sofa').has('moquette')]).toEqual([n, true]);
   });
 
   it('chaque pièce montre ses deux couleurs, et les bandes ne se compressent plus', () => {

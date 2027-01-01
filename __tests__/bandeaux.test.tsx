@@ -1702,12 +1702,12 @@ describe('le menu du scan', () => {
     const points = bouton(tree, 'Options du plan')!;
     act(() => points.props.onPress());
     const vu = textes(tree);
-    expect(vu).toContain('Normes auto');
+    expect(vu).toContain('Tout poser automatiquement');
     // Les rangées du menu sont des Pressable : on cherche par le geste.
     const ligne = tree.root
       .findAll((n) => typeof n.props?.onPress === 'function')
       .find((n) =>
-        n.findAllByType(Text).some((t) => t.props.children === 'Normes auto'),
+        n.findAllByType(Text).some((t) => t.props.children === 'Tout poser automatiquement'),
       )!;
     expect(ligne).toBeDefined();
     const { SOLAIRES } = require('../src/ui/solaires');
@@ -1739,7 +1739,7 @@ describe('le menu du scan', () => {
     };
     const ordre = [
       'Relever le tableau existant',
-      'Normes auto',
+      'Tout poser automatiquement',
       'Scanner une autre pièce',
       'Ajouter un niveau',
       'Ajouter un mur',
@@ -1756,7 +1756,7 @@ describe('le menu du scan', () => {
     const tree = monter();
     act(() => bouton(tree, 'Options du plan')!.props.onPress());
     const vu = textes(tree);
-    expect(vu).not.toContain('Normes auto');
+    expect(vu).not.toContain('Tout poser automatiquement');
     // Et plus de proposition du mode : il s'active au profil (revue des
     // « découvreurs » : l'électricité s'imposait aux non-électriciens).
     expect(vu).not.toContain('Placer prises et interrupteurs');

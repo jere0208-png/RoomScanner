@@ -126,6 +126,41 @@ export function motDuMaximum(demande: number, max: number, quoi: 'largeur' | 'ha
   return quoi === 'largeur' ? `${cm(max)} au plus sur ce mur.` : `${cm(max)} de haut au plus, sous ce plafond.`;
 }
 
+export interface LargeurProposee {
+  v: number;
+  /** La plus grande qui tient ici : en tête, quand une autre ne tient pas. */
+  max?: true;
+  /** Elle ne tient pas : pourquoi, à dire quand on la touche. */
+  trop?: string;
+}
+
+/**
+ * LA PLUS GRANDE QUI TIENT, EN TÊTE, et celles du commerce derrière — vote 62 :
+ * le mot disait combien il manquait, puis « Largeur » proposait 73, 83, 93 sans
+ * dire lesquelles ne tenaient pas. Ce qui glisse compte aussi le mur où se ranger.
+ */
+export function largeursProposees(o: WallSeg, walls: WallSeg[], openings: WallSeg[], courantes: number[]): LargeurProposee[] {
+  const mur = largeurMaxDe(o, walls, openings);
+  const range = glisse(o) ? largeurQuiSeRange(o, walls, openings, mur) : mur;
+  const max = auCentimetre(range);
+  if (max < 0.2 || courantes.every((v) => v <= range + EPS)) return courantes.map((v) => ({ v }));
+  return [
+    { v: max, max: true },
+    ...courantes
+      .filter((v) => Math.abs(v - max) > 0.005)
+      .map((v) => (v <= range + EPS ? { v } : { v, trop: v <= mur + EPS ? `À ${cm(v)}, elle n’a plus de mur où se ranger : ${cm(max)} au plus.` : `${cm(v)} ne tient pas : ${motDuMaximum(Infinity, max)}` })),
+  ];
+}
+
+/** La plus large qui ait encore de quoi se ranger ; celle du mur quand il faudrait ne plus pouvoir y passer. */
+function largeurQuiSeRange(o: WallSeg, walls: WallSeg[], openings: WallSeg[], mur: number): number {
+  const place = placeDeLOuverture(o, walls, openings);
+  if (!place) return mur;
+  for (let l = mur; l >= PASSAGE_MIN - EPS; l = l === mur && auCentimetre(mur) < mur - EPS ? auCentimetre(mur) : l - 0.01)
+    if (!logementQuiManque({ ...o, ...elargie(o, place, l) }, walls, openings)) return l;
+  return mur;
+}
+
 /** Une porte qui glisse, sans la place de se ranger : on le dit, on n'empêche rien. */
 export function motDuLogement(o: WallSeg, walls: WallSeg[], openings: WallSeg[]): string | null {
   const m = logementQuiManque(o, walls, openings);

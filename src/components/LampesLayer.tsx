@@ -35,6 +35,7 @@ export const LampesLayer = React.memo(function LampesLayer({
   dessins,
   mapping,
   choisies,
+  enAnneau,
   onChoisir,
   c,
 }: {
@@ -42,6 +43,8 @@ export const LampesLayer = React.memo(function LampesLayer({
   mapping: Pick<CadrageEcran, 'scale' | 'toPx'>;
   /** La lampe tenue en main, ou toute sa ligne. */
   choisies?: ReadonlySet<string>;
+  /** Un vase, dessous : la lampe ne le cache pas (voir `lampesSurUnObjet`). */
+  enAnneau?: ReadonlySet<string>;
   onChoisir?: (id: string, e?: GestureResponderEvent) => void;
   c: Palette;
 }) {
@@ -50,6 +53,7 @@ export const LampesLayer = React.memo(function LampesLayer({
     <>
       {dessins.map((d) => {
         const prise = choisies?.has(d.id);
+        const plein = enAnneau?.has(d.id) ? 'none' : LAMPE;
         const toucher = onChoisir ? (e: GestureResponderEvent) => onChoisir(d.id, e) : undefined;
         if (d.forme === 'trait') {
           const pts = (d.ferme ? [...d.pts, d.pts[0]] : d.pts).map(mapping.toPx);
@@ -77,7 +81,7 @@ export const LampesLayer = React.memo(function LampesLayer({
             <G key={d.id} testID={`lampe-${d.id}`} pointerEvents={GROUPE_MUET} transform={`translate(${q.x} ${q.y}) rotate(${tour})`}>
               <Rect pointerEvents="none" {...barre(trait * 2.4)} fill={LUEUR} fillOpacity={0.28} />
               {prise && <Rect pointerEvents="none" {...barre(trait * 3)} fill="none" stroke={c.blue} strokeWidth={trait * 1.6} />}
-              <Rect pointerEvents="none" {...barre(0)} fill={LAMPE} stroke={CERNE} strokeWidth={trait} />
+              <Rect pointerEvents="none" {...barre(0)} fill={plein} stroke={CERNE} strokeWidth={trait} />
               {/* La barre, pas le rond qui la contient : de près, il couvrait le mur et le meuble vasque. */}
               {toucher && <LigneAViser x1={-r} y1={0} x2={r} y2={0} corps={l} marge={2 * MARGE_DU_DOIGT} mini={DOIGT_MINI} strokeLinecap="round" accessible accessibilityLabel="Lampe" onPress={toucher} />}
             </G>
@@ -87,7 +91,7 @@ export const LampesLayer = React.memo(function LampesLayer({
           <G key={d.id} testID={`lampe-${d.id}`} pointerEvents={GROUPE_MUET}>
             <Circle pointerEvents="none" cx={q.x} cy={q.y} r={r + trait * 2.4} fill={LUEUR} fillOpacity={0.28} />
             {prise && <Circle pointerEvents="none" cx={q.x} cy={q.y} r={r + trait * 3} fill="none" stroke={c.blue} strokeWidth={trait * 1.6} />}
-            <Circle pointerEvents="none" cx={q.x} cy={q.y} r={r} fill={LAMPE} stroke={CERNE} strokeWidth={trait} />
+            <Circle pointerEvents="none" cx={q.x} cy={q.y} r={r} fill={plein} stroke={CERNE} strokeWidth={trait} />
             {toucher && <RondAViser cx={q.x} cy={q.y} corps={r} marge={MARGE_DU_DOIGT} mini={DOIGT_MINI} accessible accessibilityLabel="Lampe" onPress={toucher} />}
           </G>
         );

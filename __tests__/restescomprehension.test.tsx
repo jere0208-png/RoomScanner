@@ -22,6 +22,7 @@ import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { RoomNameSheet } from '../src/screens/result/RoomNameSheet';
 import { ActionSheet } from '../src/components/Sheet';
 import { ecartsDuMeuble, facesDesMurs, type WallSeg } from '../src/geometry/floorplan';
+import { battantsDesPortes, direDeTravers } from '../src/geometry/passage';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { usePremieresFois } from '../src/store/premieresFois';
 import { useScanStore } from '../src/store/scanStore';
@@ -186,4 +187,41 @@ it('toucher une porte rouge dit quel meuble la gêne ; une porte libre ne dit ri
   expect(StyleSheet.flatten(ligne.props.style).color).toBeTruthy();
   act(() => useScanStore.setState({ objects: [] }));
   expect(mots().some((x) => /^Gênée/.test(x))).toBe(false);
+});
+
+/*
+  VOTE 59 — la porte retournée restait rouge : le canapé dépassait derrière
+  elle, là où elle ne bat plus. Chacun rougit pour lui.
+*/
+it('porte libre de battre, canapé devant : c’est lui qui rougit, et la phrase le nomme', () => {
+  const o = st().openings.find((x) => x.type === 'door' && !x.placard)!;
+  const [b] = battantsDesPortes([o], st().walls, st().rooms);
+  const m = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
+  const vers = { x: (b.ouvert.x - b.pivot.x) / b.r, z: (b.ouvert.z - b.pivot.z) / b.r };
+  const poser = (cote: number) => act(() => useScanStore.setState({ objects: [meuble('gros', 'sofa', m.x + vers.x * 0.5 * cote, m.z + vers.z * 0.5 * cote, 0.6, 0.6, 0.8)] as never }));
+  const rouge = () => plan().portesBloquees.has(o.id);
+  const teinte = () => t.root.findAll((n) => n.props?.testID === 'travers-gros').length > 0;
+  ouvrir();
+  act(() => plan().onSelectOpening(o.id));
+  poser(-1);
+  expect([rouge(), teinte()]).toEqual([false, true]);
+  expect(mots()).toContain('Le canapé 2 places dépasse devant la porte');
+  act(() => plan().onSelectObject('gros'));
+  expect(mots().some((x) => /^Dépasse devant la porte/.test(x))).toBe(true);
+  act(() => plan().onSelectOpening(o.id));
+  // Retournée vers lui, c'est le battant qui heurte : rien ne change.
+  act(() => st().flipBattant(o.id, 'sens'));
+  expect([rouge(), teinte()]).toEqual([true, false]);
+  expect(mots()).toContain('Gênée par un meuble\u00a0: canapé 2\u00a0places');
+});
+
+it('la phrase accorde le meuble, un nom tapé à la main reste comme il est', () => {
+  expect(['lit', 'armoire', 'rideaux', 'mon coffre', 'table basse'].map((n) => direDeTravers([n]))).toEqual([
+    'Le lit dépasse devant la porte',
+    'L’armoire dépasse devant la porte',
+    'Les rideaux dépassent devant la porte',
+    'Mon coffre dépasse devant la porte',
+    'La table basse dépasse devant la porte',
+  ]);
+  expect(direDeTravers(['lit', 'chaise'])).toBe('2 meubles dépassent devant la porte');
 });

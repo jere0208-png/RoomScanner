@@ -12,6 +12,7 @@ import {
   hauteursCourantes,
   largeursDuModele,
   pastilles,
+  pastillesDeLargeur,
 } from '../ui/cotesCourantes';
 import {
   ActivityIndicator,
@@ -87,6 +88,7 @@ import {
   hauteurMaxDe,
   largeurMaxDe,
   largeursPossibles,
+  largeursProposees,
   motDeLaPlace,
   motDuDeplacement,
   motDuLogement,
@@ -128,7 +130,7 @@ import {
 // quelque 1 770 icônes dans l'application, évaluées à l'ouverture du plan.
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
-import { typeDeMenuiserie } from '../geometry/menuiseries';
+import { deLaBaie, typeDeMenuiserie } from '../geometry/menuiseries';
 import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PINCEAU, ICONE_PLACER } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
@@ -218,6 +220,8 @@ import { pieceDuMeubleDansLePlan } from '../geometry/exploration';
 import {
   battantsDesPortes,
   dansLeBattant,
+  departagerLesGenes,
+  direDeTravers,
   meublesQuiBloquent,
   nomDeLaPorte,
   passageDuMeuble,
@@ -272,7 +276,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, meublesDuDernierRetour, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
 import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, reprendreLePlanDAvant } from '../native/useRoomScan';
-import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
+import { DiagnosticSheet, TOUT_POSER, type Constat } from '../components/DiagnosticSheet';
 import { EnAttente, H_CONSIGNE } from '../components/PendingPill';
 import {
   CEILINGS,
@@ -919,6 +923,12 @@ export function ResultScreen() {
     appareils : leurs mots, rangés par appareil, s'en vont avec eux.
   */
   const [venuesDePoser, setVenuesDePoser] = useState<{ mots: Map<string, string>; rapport: string[] } | null>(null);
+  /** Le plan tel que la pose l'a laissé : tant que rien n'y bouge, la refaire ne poserait rien. */
+  const poseAuBout = useRef<unknown[]>([]);
+  const ceQuiDecideDeLaPose = () => {
+    const s = useScanStore.getState();
+    return [s.fixtures, s.ceiling, s.objects, s.walls, s.openings];
+  };
   /** Photo de repérage ouverte en grand. */
   const [photoVue, setPhotoVue] = useState<string | null>(null);
   /**
@@ -3563,19 +3573,18 @@ export function ResultScreen() {
       : hauteursCourantes(o.type as 'door' | 'window' | 'opening');
     const choix = largeursPossibles(courantes, max);
     setPrompt({
-      title: large ? 'Largeur de la menuiserie' : 'Hauteur de la menuiserie',
-      subtitle:
-        choix.length < courantes.length || choix.some((v, i) => v !== courantes[i])
+      title: `${large ? 'Largeur' : 'Hauteur'} ${deLaBaie(o, murPorteurDe(o, walls).sol)}`,
+      subtitle: large
+        ? 'Elle se retaille autour de son axe.'
+        : choix.length < courantes.length || choix.some((v, i) => v !== courantes[i])
           ? motDuMaximum(Infinity, max, quoi) ?? undefined
-          : large
-            ? 'Elle se retaille autour de son axe.'
-            : 'Le bas ne bouge pas : le haut suit.',
+          : 'Le bas ne bouge pas : le haut suit.',
       value: actuel.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
       /* Les cotes du commerce, à toucher plutôt qu'à taper — et celles de
          SON modèle : une porte double ne fait pas 63. */
-      choix: pastilles(choix, 'cm'),
+      choix: large ? pastillesDeLargeur(largeursProposees(o, walls, openings, courantes)) : pastilles(choix, 'cm'),
       verifier: verifierMetres(large ? 'Largeur' : 'Hauteur', BORNES_MENUISERIE),
       onSubmit: (t) => {
         const v = lireMetres(t);
@@ -3786,11 +3795,12 @@ export function ResultScreen() {
   */
   const battants = useMemo(() => battantsDesPortes(openings, walls, rooms), [openings, walls, rooms]);
   const bloquages = useMemo(() => meublesQuiBloquent(battants, objects, solDesMurs(walls)), [battants, objects, walls]);
-  const portesBloquees = useMemo(() => new Set(bloquages.keys()), [bloquages]);
-  /** Pourquoi cette porte est rouge : le meuble qui la gêne. Rien, tant qu'elle ne l'est pas. */
+  const { heurtees: portesBloquees, deTravers } = useMemo(() => departagerLesGenes(battants, bloquages, objects), [battants, bloquages, objects]);
+  /** Pourquoi cette porte est rouge, ou quel meuble dépasse devant elle. Rien, quand on passe. */
   const gene = (porteId: string): string | null => {
     const ids = showFurniture && !nu ? bloquages.get(porteId) ?? [] : [];
     const noms = objects.filter((o) => ids.includes(o.id)).map((o) => nomDansLaPile(o, objects, solDesMurs(walls), rooms).toLowerCase());
+    if (noms.length > 0 && !portesBloquees.has(porteId)) return direDeTravers(noms);
     return noms.length > 0 ? `Gênée par un meuble\u00a0: ${noms.map((n) => n.replace(/(\d) /g, '$1\u00a0')).join(', ')}` : null;
   };
   // Le meuble choisi est-il logé entre des murs, un peu plus petit que sa place ?
@@ -3830,11 +3840,12 @@ export function ResultScreen() {
       passage: typeof verdictDePassage;
       bloquages: typeof bloquages;
       portes: Set<string>;
+      deTravers: Set<string>;
     };
   } | null>(null);
   const verdictsDe = (o: ObjectData) => {
     if (o === selectedObject) {
-      return { calage, dansLaPiece, passage: verdictDePassage, bloquages, portes: portesBloquees };
+      return { calage, dansLaPiece, passage: verdictDePassage, bloquages, portes: portesBloquees, deTravers };
     }
     if (verdictsEnVol.current?.o === o) return verdictsEnVol.current.v;
     const memesCotes =
@@ -3844,21 +3855,24 @@ export function ResultScreen() {
       selectedObject.depth === o.depth &&
       selectedObject.height === o.height &&
       selectedObject.roomId === o.roomId;
-    const b = meublesQuiBloquent(
-      battants,
-      objects.map((x) => (x.id === o.id ? o : x)),
-      solDesMurs(walls),
-    );
+    const places = objects.map((x) => (x.id === o.id ? o : x));
+    const b = meublesQuiBloquent(battants, places, solDesMurs(walls));
+    const gens = departagerLesGenes(battants, b, places);
     const v = {
       calage: calerDansLaNiche(o, walls),
       dansLaPiece: meubleDansLaPiece(o, parts.map((p) => p.surface?.nu ?? p.surface?.pts ?? [])),
       passage: memesCotes ? verdictDePassage : passageDuMeuble(o, { walls, openings, rooms, objects }),
       bloquages: b,
-      portes: new Set(b.keys()),
+      portes: gens.heurtees,
+      deTravers: gens.deTravers,
     };
     verdictsEnVol.current = { o, v };
     return v;
   };
+  // Une référence : le dessin des meubles est gardé d'un rendu à l'autre.
+  const verdictsDuMoment = useRef(verdictsDe);
+  verdictsDuMoment.current = verdictsDe;
+  const deTraversEnVol = useCallback((o: ObjectData) => verdictsDuMoment.current(o).deTravers.has(o.id), []);
   /**
    * La dernière fiche du meuble : neuve à chaque rendu de l'écran, gardée
    * pendant un glissé. La place d'une alerte vue en route y reste jusqu'au
@@ -3893,17 +3907,17 @@ export function ResultScreen() {
     };
   };
   /** La porte que ce meuble empêche de s'ouvrir, en une phrase. */
-  const porteGenee = (b: typeof bloquages, id: string) => {
-    const porte = [...b].find(([, ids]) => ids.includes(id))?.[0];
+  const porteGenee = (v: { bloquages: typeof bloquages; portes: Set<string> }, id: string) => {
+    const porte = [...v.bloquages].find(([, ids]) => ids.includes(id))?.[0];
     const o = porte ? openings.find((x) => x.id === porte) : undefined;
-    return o ? `Gêne ${nomDeLaPorte(o, rooms, parts)}` : null;
+    return o ? `${v.portes.has(o.id) ? 'Gêne' : 'Dépasse devant'} ${nomDeLaPorte(o, rooms, parts)}` : null;
   };
   /**
    * La phrase sous « Mesures » et le rouge sur le plan, d'un même pas : dès
    * qu'un meuble a bougé, ou qu'un autre est choisi, elle n'est plus vraie.
    */
   const retenuIci =
-    retenu && selectedObject && objDims && retenu.objets === objects && !retenu.ids.includes(selectedObject.id) && !porteGenee(bloquages, selectedObject.id)
+    retenu && selectedObject && objDims && retenu.objets === objects && !retenu.ids.includes(selectedObject.id) && !porteGenee({ bloquages, portes: portesBloquees }, selectedObject.id)
       ? retenu
       : null;
   // Et elle ne revient pas : « Annuler » ramenait les meubles où ils étaient, et la phrase avec eux.
@@ -3922,7 +3936,7 @@ export function ResultScreen() {
     // “rentre” lors de la sélection d'un meuble ». Seul le dépassement
     // s'affiche, comme le « ne passe pas ».
     const depasse = place && !place.dedans ? Math.round(place.depasse * 100) : null;
-    const porte = porteGenee(verdictsDe(enMain).bloquages, enMain.id);
+    const porte = porteGenee(verdictsDe(enMain), enMain.id);
     return (
       <View
         style={[styles.pucesDuMeuble, enMain !== selectedObject && { minHeight: ficheDite.place }]}
@@ -5917,6 +5931,16 @@ export function ResultScreen() {
         ),
     );
     if (pose.conforme && suite.poses.length === 0) {
+      poseAuBout.current = ceQuiDecideDeLaPose();
+      // Ce qui reste n'a pas de place : « Tout est aux normes » démentait le bouclier, qui le compte encore.
+      if (manques > 0) {
+        alerte(
+          'Aucune place libre',
+          `Il reste ${pluriel(manques, 'point', 'points')} à compléter. Les murs sont pris, ou trop près de la douche. ` +
+            'Déplacez un meuble, ou posez l’appareil à la main où vous avez la place.',
+        );
+        return;
+      }
       alerte(
         'Tout est aux normes',
         [
@@ -5942,6 +5966,7 @@ export function ResultScreen() {
     };
     const total = lesFixtures.length + leCeiling.length;
     poser();
+    poseAuBout.current = ceQuiDecideDeLaPose();
     /*
       ON LE FAIT, ON LE DIT, ÇA S'ANNULE : une fenêtre arrêtait tout pour montrer
       ce que le plan montre déjà. Ce qui reste à la main se compte dans la même
@@ -5951,8 +5976,10 @@ export function ResultScreen() {
       suite.manques.length +
       pose.rapport.flatMap((l) => l.split(', ')).filter((x) => /sans place|à placer sur place|à poser à l’extérieur/.test(x)).length;
     // Rien de posé, mais des lampes reliées ou une commande devenue va-et-vient.
-    const fait = total === 0 ? 'Lampes reliées à leur interrupteur' : `${pluriel(total, 'appareil posé', 'appareils posés')}`;
-    direRetire(`${fait}. ${restes > 0 ? `${restes} à poser à la main.` : 'Tout se déplace.'}`, 'elec');
+    const fait = total === 0 ? 'Lampes reliées à leur interrupteur.' : `${pluriel(total, 'appareil posé', 'appareils posés')}.`;
+    // « Tout se déplace » se lisait comme un mouvement en cours (vote 63).
+    const consigne = restes > 0 ? ` ${restes} à poser à la main.` : total === 0 ? '' : total === 1 ? ' Déplacez-le si besoin.' : ' Déplacez-les si besoin.';
+    direRetire(fait + consigne, 'elec');
   };
 
   /**
@@ -6004,7 +6031,7 @@ export function ResultScreen() {
         fix.type === 'poser' && fix.kind === 'tableau'
           ? 'L’app ne pose le tableau ni dans une salle d’eau ni dans les WC, et aucun ' +
               'autre mur n’est libre. Posez-le à la main dans une autre pièce.'
-          : 'Les murs de la pièce sont pris — meubles, menuiseries, appareils ' +
+          : 'Les murs de la pièce sont pris — meubles, portes, fenêtres, appareils ' +
               'déjà posés — ou trop près de la douche. Déplacez un meuble, ou ' +
               'posez l’appareil à la main où vous avez la place.',
       );
@@ -6267,7 +6294,7 @@ export function ResultScreen() {
                           qu'il n'a pas compris la demande.
                         */
                         section: 'Électricité',
-                        label: 'Normes auto',
+                        label: TOUT_POSER,
                         // Le bouclier de la pastille de contrôle — relevé du
                         // patron : c'est le même sujet, c'est le même dessin.
                         icon: 'normes' as const,
@@ -6892,6 +6919,8 @@ export function ResultScreen() {
             // un meuble scanné peut être décalé de 10 cm.
             portesBloquees={showFurniture && !nu ? portesBloquees : undefined}
             bloqueesEnVol={showFurniture && !nu ? (o) => verdictsDe(o).portes : undefined}
+            meublesDeTravers={showFurniture && !nu ? deTravers : undefined}
+            deTraversEnVol={deTraversEnVol}
             regle={mesurant ? regle : null}
             onRegleTap={viserRegle}
             onRegleBout={(bout, p, tol) => {
@@ -7768,7 +7797,7 @@ export function ResultScreen() {
             render={(enMain) => {
               const v = verdictsDe(enMain);
               const depasse = !!v.dansLaPiece && !v.dansLaPiece.dedans;
-              const gene = !!porteGenee(v.bloquages, selectedObject.id);
+              const gene = !!porteGenee(v, selectedObject.id);
               const alarme =
                 gene || depasse || !!v.calage || (!!v.passage && !v.passage.ok) || (ficheDite.alarme && enMain !== selectedObject);
               if (ficheDite.fiche && ficheDite.alarme === alarme) return ficheDite.fiche;
@@ -7902,7 +7931,7 @@ export function ResultScreen() {
                   passage={verdict}
                   teinte={selectedObject.teinte ?? null}
                   onTeinte={() => decorerLeMeuble(selectedObject)}
-                  bloque={porteGenee(bloquages, selectedObject.id) }
+                  bloque={porteGenee({ bloquages, portes: portesBloquees }, selectedObject.id)}
                   retenu={retenuIci?.par}
                   onPassage={() =>
                     verdict &&
@@ -9803,6 +9832,15 @@ export function ResultScreen() {
         plusieursNiveaux={niveaux.length > 1}
         onGoToIssue={goToIssue}
         onFix={corriger}
+        onToutPoser={
+          modeElec && ceQuiDecideDeLaPose().some((x, k) => x !== poseAuBout.current[k])
+            ? () => {
+                setChecking(false);
+                // La feuille s'en va d'abord : iOS n'ouvre ni alerte ni message par-dessus.
+                ouvrirApres(poserNormes);
+              }
+            : undefined
+        }
       />
 
       {/* ---------- Nom de la pièce : liste plutôt que clavier ---------- */}

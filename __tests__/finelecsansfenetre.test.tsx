@@ -124,7 +124,7 @@ it('« Normes auto », dans le menu du plan, pose quand on le demande ; la norme
   await continuer(t);
   await act(async () => { bouton(t, 'Options du plan').props.onPress(); });
   const menu = t.root.findAllByType(ActionSheet).map((x) => x.props.data).find((d) => !!d);
-  await act(async () => { menu.actions.find((a: { label: string }) => a.label === 'Normes auto').onPress(); });
+  await act(async () => { menu.actions.find((a: { label: string }) => a.label === 'Tout poser automatiquement').onPress(); });
   expect(poses()).toBeGreaterThan(0);
   expect(t.root.findByType(ControlePastille).props).toMatchObject({ commence: true, releve: false });
 });
