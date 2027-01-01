@@ -156,13 +156,14 @@ describe('ce qui a la forme d’un coffre et n’en est pas un', () => {
     expect(renomme([evier]).coffre).toBeDefined();
     expect(renomme([objet('storage', H - 0.2, 0.36, L * 0.8, 0.35)])).toMatchObject({ etat: 'plafond', raison: 'meuble' });
     expect(renomme([evier], true)).toMatchObject({ etat: 'plafond', raison: 'meuble' });
-    // Une porte étroite dessous n'est pas une fenêtre : des placards d'entrée. Une porte-fenêtre, si.
+    // Une porte, même large, n'est pas une fenêtre : des placards d'entrée.
     const sousUneBaie = (type: string, length: number) => {
       const brut = { ...sonCas(o), hautsDesMurs: undefined };
       const surfaces = brut.surfaces!.map((x) => (x.type === 'wall' ? x : { ...x, type, length }));
       return avecLesHautsDesMurs({ ...brut, surfaces, objects: [], dessusDesMurs: [dessus] } as unknown as ScanResult).hautsDesMurs![0].etat;
     };
-    expect([sousUneBaie('door', 0.83), sousUneBaie('door', 1.4)]).toEqual(['plafond', 'coffre']);
+    expect(['door', 'opening', 'window'].map((t) => sousUneBaie(t, 1.4))).toEqual(['plafond', 'plafond', 'coffre']);
+    expect(sousUneBaie('door', 0.83)).toBe('plafond');
     // Et sans coffre, le mur monte quand même.
     for (const h of hauts(avec([evier], true).murs)) expect(Math.abs(h - H)).toBeLessThan(0.03);
   });
@@ -259,10 +260,15 @@ it('une armoire que RoomPlan dit trop haute n’ôte pas le coffre au-dessus d�
   expect(estUnMeubleHaut(lu, { baies, objets: [armoire] })).toBe(false);
   expect(estUnMeubleHaut(lu, { baies, objets: [{ ...armoire, v: [-0.1, 0.3] }] })).toBe(true);
   expect(estUnMeubleHaut(lu, { baies: [], objets: [armoire] })).toBe(true);
-  // Un placard au-dessus de la porte d'une entrée ; la même boîte sur un mur nu est un coffrage.
+  // Un placard au-dessus de la porte d'une entrée, que RoomPlan l'ait vue ou non.
   const placard = { plafond: 0.28, coffre: { de: 0, a: 2.4, avance: 0.37, bas: 0 } };
   expect(estUnMeubleHaut(placard, { baies: [], portes: [[0.7, 1.5]], objets: [] })).toBe(true);
-  expect(estUnMeubleHaut(placard, { baies: [], objets: [] })).toBe(false);
+  expect(estUnMeubleHaut(placard, { baies: [], objets: [] })).toBe(true);
+  // Le coffre du patron, sous une baie vitrée que RoomPlan nomme « porte » la nuit ; un coffrage sur un mur nu ; un caisson large et mince.
+  const coffrage = (avance: number, haut: number) => ({ plafond: haut, coffre: { de: 0, a: 2.4, avance, bas: 0 } });
+  expect(estUnMeubleHaut(coffrage(0.22, 0.36), { baies: [], portes: [[0.5, 2.2]], objets: [] })).toBe(false);
+  expect(estUnMeubleHaut(coffrage(0.28, 0.3), { baies: [], objets: [] })).toBe(false);
+  expect(estUnMeubleHaut(coffrage(0.5, 0.15), { baies: [], objets: [] })).toBe(false);
   // Un meuble de 35 cm de haut, lu 31 sur un relevé qui s'étale de trois centimètres.
   const meuble = { plafond: 0.313, coffre: { de: 0.5, a: 2.3, avance: 0.45, bas: 0 } };
   expect(estUnMeubleHaut({ ...meuble, preuves: { etale: 0.029 } as never }, { baies: [], objets: [] })).toBe(true);
