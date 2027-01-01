@@ -247,6 +247,21 @@ describe('un mur de cadres vit comme un seul objet', () => {
     regler('Cadre', 'laiton');
     expect(siens().every((o) => o.attributes!.includes('Cadre:laiton'))).toBe(true);
   });
+  it('un cadre copié ou éloigné depuis le plan : l’ensemble se retrouve, se règle, et rien ne se perd', () => {
+    fermer();
+    const [un, ...reste] = st().objects;
+    const pousse = (o: ObjectData, dx: number) => ({ ...o, transform: o.transform.map((v, i) => (i === 12 ? v + dx : v)) }) as ObjectData;
+    useScanStore.setState({ objects: [un, ...reste.slice(0, 3), pousse(reste[3], 1.1), { ...pousse(un, -1), id: 'copie' } as ObjectData] });
+    const avant = st().objects;
+    ouvrir(un.id);
+    appuyer('Régler');
+    regler('Disposition', 'grille');
+    expect(siens()).toHaveLength(6);
+    const p = siens().map((o) => poseSurLeMur(face, o, 0));
+    p.forEach((a, i) => p.slice(i + 1).forEach((b) => expect(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.max(a.y, b.y) >= Math.min(a.y + a.h, b.y + b.h)).toBe(true)));
+    appuyer('Annuler');
+    expect(st().objects).toEqual(avant);
+  });
   it('fermé, rouvert : il se retrouve ; un cadre supprimé ailleurs, aussi', () => {
     fermer();
     useScanStore.setState({ objects: st().objects.slice(1) });
