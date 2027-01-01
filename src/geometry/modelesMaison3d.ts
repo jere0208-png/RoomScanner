@@ -70,7 +70,7 @@ const EAU = '#A9D3DD';
  * UNE PLANCHE DÉCOUPÉE : un contour convexe (x, z), tiré de y0 à y1. `rond` :
  * le flanc est lissé, comme un chant courbe.
  */
-function decoupe(a: Atelier, pts: [number, number][], y0: number, y1: number, mat: Matiere, couleur: string, o: { rond?: boolean; bas?: boolean; haut?: boolean } = {}) {
+export function decoupe(a: Atelier, pts: [number, number][], y0: number, y1: number, mat: Matiere, couleur: string, o: { rond?: boolean; bas?: boolean; haut?: boolean } = {}) {
   const [cx, cz] = [0, 1].map((k) => pts.reduce((s, p) => s + p[k], 0) / pts.length);
   const n = pts.length;
   const face = (i: number): [number, number] => {
@@ -93,7 +93,7 @@ function decoupe(a: Atelier, pts: [number, number][], y0: number, y1: number, ma
 }
 
 /** Les points d'un arc, du centre donné (x, z). */
-const arc = (cx: number, cz: number, rx: number, rz: number, t0: number, t1: number, n: number): [number, number][] =>
+export const arc = (cx: number, cz: number, rx: number, rz: number, t0: number, t1: number, n: number): [number, number][] =>
   Array.from({ length: n + 1 }, (_, k): [number, number] => {
     const t = t0 + ((t1 - t0) * k) / n;
     return [cx + rx * Math.cos(t), cz + rz * Math.sin(t)];
@@ -121,16 +121,16 @@ function roue(a: Atelier, x: number, y: number, z: number, R: number, ep: number
 }
 
 /** Une roulette : sa chape et sa petite roue. */
-function roulette(a: Atelier, x: number, z: number, h = 0.07) {
+export function roulette(a: Atelier, x: number, z: number, h = 0.07) {
   const r = h * 0.42;
   a.tube([x - 0.012, r, z], [x + 0.012, r, z], r, r, 'noir', TEINTES.noir, { seg: 10 });
   a.boite(x - 0.016, x + 0.016, r * 1.4, h, z - 0.012, z + 0.012, 'inox', TEINTES.inox, { sans: ['haut'] });
 }
 
 /** Un pot, un verre, une boule : ce qu'on pose sur une tablette. */
-const pot = (a: Atelier, x: number, y: number, z: number, r: number, h: number, mat: Matiere, couleur: string) =>
+export const pot = (a: Atelier, x: number, y: number, z: number, r: number, h: number, mat: Matiere, couleur: string) =>
   a.tour([[0, y], [r * 0.85, y, true], [r, y + h, true], [0, y + h]], x, z, mat, couleur, { seg: 12 });
-const boule = (a: Atelier, x: number, y: number, z: number, r: number, mat: Matiere, couleur: string, seg = 12) =>
+export const boule = (a: Atelier, x: number, y: number, z: number, r: number, mat: Matiere, couleur: string, seg = 12) =>
   a.tour([[0, y - r], [r * 0.7, y - r * 0.7], [r, y], [r * 0.7, y + r * 0.7], [0, y + r]], x, z, mat, couleur, { seg });
 
 /** Un matelas de cinq centimètres de galbe, fait au carré, son oreiller au fond. */
@@ -146,7 +146,7 @@ function couchage(a: Atelier, x0: number, x1: number, y: number, z0: number, z1:
 }
 
 /** Quatre montants carrés aux coins, du sol à `h`. */
-function montants(a: Atelier, W: number, D: number, h: number, e: number, mat: Matiere, couleur: string, y0 = 0) {
+export function montants(a: Atelier, W: number, D: number, h: number, e: number, mat: Matiere, couleur: string, y0 = 0) {
   for (const x of [-W / 2, W / 2 - e]) for (const z of [-D / 2, D / 2 - e]) a.boite(x, x + e, y0, h, z, z + e, mat, couleur, { r: 0.005 });
 }
 
