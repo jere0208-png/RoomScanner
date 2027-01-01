@@ -11,7 +11,7 @@ const derouler = (t) => t.page.evaluate(() => { const l = [...document.querySele
 
 /** La énième idée de la page : sa carte n'est pas « Ma pièce », et l'on ne sait pas son nom d'avance. */
 const carte = async (t, n) => {
-  const nom = await t.page.evaluate((k) => { const v = [...document.querySelectorAll('[role=button][aria-selected]')].filter((e) => e.getBoundingClientRect().height > 90).map((e) => e.getAttribute('aria-label')).filter((x) => x && !/^Ma pièce/.test(x)); return v[k] || null; }, n);
+  const nom = await t.page.evaluate((k) => { const v = [...document.querySelectorAll('[role=button][aria-label]')].filter((e) => e.getBoundingClientRect().height > 125 && e.querySelector('svg')).map((e) => e.getAttribute('aria-label')).filter((x) => x && !/^Ma pièce/.test(x)); return v[k] || null; }, n);
   if (!nom) { console.log('   (pas de carte ' + n + ')'); return; }
   await t.toucher(nom, 1800);
 };
