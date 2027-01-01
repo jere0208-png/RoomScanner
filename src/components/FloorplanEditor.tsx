@@ -3410,13 +3410,35 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         }
         return partout.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
       };
+      /*
+        PAS DANS LA BANDE D'UN PAN COUPÉ PAR UNE PORTE — sa cote, de près, n'a
+        que là où s'écrire : « Salle d'eau » chassait « 0,80 » du studio.
+      */
+      const pans = (sue || !brefsDAbord.length ? [] : part.walls)
+        .filter((w) => w.type === 'wall' && !dehorsDesMurs.get(w.id))
+        .flatMap((w) =>
+          wallRunsAuNu(walls, w, openings, parts, !pleinCadre)
+            .filter((run) => run.length >= PETITE_COTE && run.t1 - run.t0 < 0.98)
+            .map((run) => ({ de: epaisseurDe(w) / 2, bouts: [run.t0, run.t1].map((t) => ({ x: w.a.x + (w.b.x - w.a.x) * t, z: w.a.z + (w.b.z - w.a.z) * t })) })),
+        );
+      const bande = (corpsDesCotes.troncon + 6) / mMots.scale;
+      const horsDesPans = (cand: Pt, lw: number, lh: number) => {
+        const [cos, sin] = [Math.cos(rotMots), Math.sin(rotMots)];
+        return [-1, 1].every((i) =>
+          [-1, 0, 1].every((j) => {
+            const [dx, dy] = [(i * lw) / 2, (j * lh) / 2];
+            const k = { x: cand.x + dx * cos + dy * sin, z: cand.z - dx * sin + dy * cos };
+            return pans.every((p) => pointOnSeg(k, p.bouts[0], p.bouts[1]).dist >= p.de + bande);
+          }),
+        );
+      };
       premier: for (const [lot, gardes, enFin] of sue ? [] : [
         [auLarge, aeresIci], [auLarge, serresIci], [auLarge, obstaclesIci],
         [enClair, aeresIci], [enClair, serresIci], [enClair, obstaclesIci],
         [brefsDAbord.length > 0 ? enClair.filter(([e]) => !e.some((l) => l.role === 'hors')) : [], obstaclesIci, true], [brefsDAbord, aeresIci], [brefsDAbord, obstaclesIci],
       ] as const) {
         for (const [essai, f] of lot) {
-          const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotMots);
+          const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotMots) && (!enFin || horsDesPans(cand, lw, lh));
           const trouve = chercher(essai, juste, f, undefined, undefined, enFin ? 1.5 : undefined, enFin ? dansToute() : undefined);
           if (!trouve) continue;
           // Trouvé au ras d'un meuble : l'air manquant est souvent à deux centimètres.
