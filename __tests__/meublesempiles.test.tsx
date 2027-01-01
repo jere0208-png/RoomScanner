@@ -12,7 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Dimensions, StyleSheet, Text, View } from 'react-native';
 import type { ObjectData } from 'react-native-room-scan';
 import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
 import { FloorplanEditor, ObjectDragHandle } from '../src/components/FloorplanEditor';
@@ -257,6 +257,16 @@ describe('Sous « Mesures »', () => {
     ouvrir([BAS, { ...HAUT, verrou: true } as ObjectData, FRIGO]);
     ouvrirLesMesures('frigo');
     expect(barre().onMemeLargeur).toBeUndefined();
+  });
+  it('la phrase se lit en entier, sur deux lignes : « déplacez une table de che… »', () => {
+    const avant = Dimensions.get('window');
+    act(() => Dimensions.set({ window: { ...avant, fontScale: 1 } }));
+    ouvrir([BAS, FOUR, HAUT]);
+    ouvrirLesMesures('four');
+    act(() => barre().onHeight!(0.9));
+    const dite = t.root.findAll((n) => n.props.children === barre().bloque && 'numberOfLines' in n.props)[0].props.numberOfLines;
+    act(() => Dimensions.set({ window: avant }));
+    expect(dite).toBe(2);
   });
   it('une mesure retenue par un voisin dit laquelle passe et quoi faire ; la suivante, qui tient, l’efface', () => {
     ouvrir([BAS, FOUR, HAUT]);

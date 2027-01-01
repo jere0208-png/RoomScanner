@@ -531,7 +531,7 @@ export function ObjectBar({
             </Presse>
           ) : null}
           {bloque ? (
-            <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(1)}>
+            <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(2)}>
               {bloque}
             </Text>
           ) : null}
