@@ -25,6 +25,8 @@ import { avecPrecision, decorFixe, precision, precisionsDe } from './precisions'
 export interface BornesDeLargeur {
   min: number;
   max: number;
+  /** Rond : il n'a qu'une cote, sa hauteur suit sa largeur. */
+  rond?: boolean;
 }
 
 const LARGEURS: [RegExp, BornesDeLargeur | null][] = [
@@ -37,7 +39,8 @@ const LARGEURS: [RegExp, BornesDeLargeur | null][] = [
   [/^meublehaut/, { min: 0.3, max: 1.2 }],
   [/^armoiretoilette$/, { min: 0.4, max: 1.4 }],
   [/^pateres$/, { min: 0.3, max: 2 }],
-  [/^(miroirrond|horloge)$/, { min: 0.2, max: 1.2 }],
+  [/^(miroirrond|horloge)$/, { min: 0.2, max: 1.2, rond: true }],
+  [/^miroirsoleil$/, { min: 0.3, max: 2, rond: true }],
   [/^miroir/, { min: 0.3, max: 2 }],
   [/^cadresphotos$/, { min: 0.6, max: 2 }],
   [/^(tableau|grandetoile|affiche|triptyque)/, { min: 0.2, max: 2 }],

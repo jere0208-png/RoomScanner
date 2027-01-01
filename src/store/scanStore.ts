@@ -225,7 +225,7 @@ import {
   seFixeAuMur,
   type CatalogItem,
 } from '../geometry/catalogue';
-import { appliquerLeReglage, laTeinteCouvre, sansLesChoix } from '../geometry/reglagesDuMeuble';
+import { appliquerLeReglage, bornesDeLargeur, laTeinteCouvre, sansLesChoix } from '../geometry/reglagesDuMeuble';
 import {
   COMMANDES_MURALES,
   FIXTURES,
@@ -6221,6 +6221,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     } finally {
       suiteDuGeste = false;
     }
+  };
+
+  /** CE QUI EST ROND LE RESTE : sa hauteur suit sa largeur, autour de son milieu, entre le sol et le plafond de sa pièce. */
+  const enRond = (o: ObjectData): ObjectData => {
+    if (!bornesDeLargeur(o.modele)?.rond) return o;
+    const st = get();
+    const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === o.roomId)) ?? st.niveauCourant);
+    const part = roomParts(jeu.walls, jeu.rooms).find((p) => p.roomId === o.roomId);
+    const plafond = (part && hauteurDeLaPiece(part)) || Infinity;
+    const [cote, sol] = [Math.min(o.width, plafond), solDesMurs(st.walls)];
+    const t = [...o.transform];
+    t[13] = Math.max(sol + cote / 2, Math.min(t[13], sol + plafond - cote / 2));
+    return { ...o, width: cote, height: cote, ...(o.baseWidth ? { baseWidth: cote } : {}), transform: t };
   };
 
   /** Un geste discret qui, au bout du compte, n'a rien changé : ni point de reprise, ni « à enregistrer ». */
@@ -15861,7 +15874,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // `meubleEtire`.
       const r = meubleEtire(st, obj, cote, distance, depuis);
       set({
-        objects: st.objects.map((o) => (o.id === id ? r.objet : o)),
+        objects: st.objects.map((o) => (o.id === id ? enRond(r.objet) : o)),
         dirty: true,
       });
       return { accroche: r.accroche };
@@ -15913,7 +15926,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({
         objects: get().objects.map((o) => {
           if (o.id !== id) return pousses.get(o.id) ?? o;
-          if (arrete) return arrete.objet;
+          if (arrete) return enRond(arrete.objet);
           const t = [...o.transform];
           if (centre) {
             t[12] = centre.x;
@@ -15922,7 +15935,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Une cote saisie à la main devient LA référence : c'est
           // l'électricien qui a mesuré, et son chiffre prime sur celui
           // du scanner comme sur l'ajustement d'une niche.
-          return { ...o, width, depth, baseWidth: width, baseDepth: depth, transform: t };
+          return enRond({ ...o, width, depth, baseWidth: width, baseDepth: depth, transform: t });
         }),
         dirty: true,
       });
@@ -15961,6 +15974,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (height !== undefined && !(height > 0.05 && height <= 4)) return;
       if (base !== undefined && !(base >= 0 && base <= 6)) return;
       if (height === undefined && base === undefined) return;
+      // Un rond n'a qu'une cote : sa hauteur écrite est aussi sa largeur.
+      if (height !== undefined && base === undefined && bornesDeLargeur(o.modele)?.rond) return get().resizeObject(id, height, o.depth);
       let h = height ?? o.height;
       /*
         LA POSE SE COMPTE DEPUIS LE SOL DU PLAN — RoomPlan ne le met pas à

@@ -289,7 +289,7 @@ export function PoserAuMur({
       bougerLeTenu(m.vu);
     } else {
       const b = bornesDeLargeur(m.o.modele)!;
-      r = tirerUnBout(face, m.debut, m.main, q.x + m.ecart.x, rep, { seuil, min: b.min, max: b.max, sauf: m.o.id, tenu: m.tenu.x });
+      r = tirerUnBout(face, m.debut, m.main, q.x + m.ecart.x, rep, { seuil, ...b, sauf: m.o.id, tenu: m.tenu.x });
       m.vu = objetPose(etirer(m.o, m.debut, r.pose), face, r.pose, solY);
       // Le modèle se refait au centimètre : entre deux, rien ne se verrait.
       if (Math.abs(r.pose.w - m.bati) >= 0.01) {
@@ -434,7 +434,7 @@ export function PoserAuMur({
     };
     if (item.key === ARTICLE) return composerIci(DEPART, { x: voulu.x, y: p0 ? p0.y + p0.h / 2 : MILIEU }, rep, partent, [], true);
     const b = bornesDeLargeur(item.key);
-    const r = premierePlace(face, { w: item.w, h: item.h, d: item.d }, voulu, rep, b ? { min: b.min } : undefined);
+    const r = premierePlace(face, { w: item.w, h: item.h, d: item.d }, voulu, rep, b ?? undefined);
     if (!r.pose) {
       haptic('alerte');
       dire(r.libre > 0.05 ? `Place libre : ${ecartEnClair(r.libre)}. ${item.label} : ${ecartEnClair(item.w)}.` : 'Plus de place sur ce mur.');
@@ -558,7 +558,7 @@ export function PoserAuMur({
     if (!o || !cote || !objet) return null;
     const p = poseSurLeMur(face, o, solY);
     const b = bornesDeLargeur(o.modele);
-    const r = ecrireUneDistance(face, p, cote, v, reperesDe(o.modele, o.id), { sauf: o.id, min: b?.min, max: b?.max });
+    const r = ecrireUneDistance(face, p, cote, v, reperesDe(o.modele, o.id), { ...b, sauf: o.id });
     if ('auPlus' in r) return `${ecartEnClair(r.auPlus)} au plus`;
     if ('auMoins' in r) return `${ecartEnClair(r.auMoins)} au moins`;
     const neuf = objetPose(etirer(objet, poseSurLeMur(face, objet, solY), r.pose), face, r.pose, solY);
