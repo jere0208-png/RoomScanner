@@ -124,7 +124,7 @@ jobs:
         continue-on-error: true
         env:
           SCENES: ${{ inputs.scenes }}
-        run: tools/film-passage/filmer.sh film $SCENES
+        run: tools/film-passage/filmer.sh film mur mur
 
       - name: Publier sur la branche captures-passage
         if: always()
