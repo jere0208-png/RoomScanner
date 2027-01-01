@@ -309,6 +309,34 @@ export interface MesuresDuScan {
     nousParImage: number;
     nousPire: number;
   };
+  /**
+   * LA PIÈCE QUI S'ALLUME par-dessus le scan : ce qu'elle a coûté, et si elle
+   * s'est retirée d'elle-même (« ecran » : trois secondes lentes ; « couche » : nettement
+   * plus lentes avec elle que sans ; « camera » ; « chaleur » ; « panne » : le
+   * relevé d'avant s'est arrêté net pendant qu'elle dessinait).
+   * Les deux cadences se comparent : seconde médiane avec dessin, et sans.
+   */
+  habillage?: {
+    allume: boolean;
+    retire?: 'ecran' | 'couche' | 'camera' | 'chaleur' | 'panne';
+    /** À la combientième seconde. */
+    retireA?: number;
+    secondesAvec: number;
+    secondesSans: number;
+    imagesAvec?: number;
+    imagesSans?: number;
+    elements: number;
+    vagues: number;
+    vibrations: number;
+    etiquettes: number;
+    /** Endroits entourés de quatre coins, et combien ont été lus. */
+    endroits?: number;
+    endroitsLus?: number;
+    /** Images dessinées, et ce que chacune prend au fil principal (ms) : moyenne, pire. */
+    images: number;
+    temps?: number;
+    pireTemps?: number;
+  };
   /** Secondes de suivi limité. */
   suiviLimite: number;
   /** 0 frais, 1 tiède, 2 chaud, 3 brûlant. */
@@ -878,6 +906,19 @@ export const diagnosticEvents = new NativeEventEmitter(
   Platform.OS === 'ios' ? NativeModules.RoomScanDiagnostic : undefined,
 );
 
+/** Une réponse par mur lu en direct. Mètres, repère de la session ARKit (Y en haut). */
+export interface LectureEnDirect {
+  /** Stable d'une lecture à l'autre, même si RoomPlan renomme le mur. */
+  cle: string;
+  /** Un « retour » ne s'affiche pas : son lecteur est éteint tant que le contre-expert ne l'a pas admis. */
+  quoi: 'coffre' | 'retour';
+  etat: 'sur' | 'aVoir' | 'rien';
+  /** Si « sur » : la boîte entière, son centre, l'axe de sa largeur à plat, ses trois mesures. */
+  volume?: { centre: [number, number, number]; axe: [number, number]; largeur: number; hauteur: number; avance: number };
+  /** Si « aVoir » : l'endroit qui manque, et ce qu'on y cherche. */
+  manque?: { centre: [number, number, number]; axe: [number, number]; largeur: number; quoi: 'plafond' | 'dessous' };
+}
+
 export const RoomScan = {
   /** false = pas de LiDAR (iOS) ou pas d'ARCore (Android). */
   isSupported: (): Promise<boolean> =>
@@ -924,6 +965,12 @@ export const RoomScan = {
   abandon: (): void =>
     RoomScanModule?.abandonRoomScan ? RoomScanModule.abandonRoomScan() : RoomScanModule.pauseRoomScan(),
   resume: (): void => RoomScanModule.resumeRoomScan(),
+  /**
+   * CE QUE LE LECTEUR DE COFFRES A COMPRIS PENDANT LE SCAN : l'écran allume le
+   * coffre et dit son nom, ou entoure ce qui manque. Seulement les murs
+   * relus : un mur absent garde ce qu'on en montrait. Un binaire d'avant l'ignore.
+   */
+  montrerEnDirect: (lectures: LectureEnDirect[]): void => RoomScanModule?.montrerEnDirect?.(lectures),
 
   /**
    * LE RELEVÉ D'UN SCAN COUPÉ NET (l'app s'est fermée en plein balayage), tel

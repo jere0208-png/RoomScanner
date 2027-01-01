@@ -251,6 +251,49 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
   func encode(with coder: NSCoder) {}
   required init?(coder: NSCoder) { super.init() }
 
+  /**
+   LA PIÈCE S'ALLUME, par-dessus la vue d'Apple (voir `HabillageDuScan`). Une
+   seule, pour tous les scans. Elle ne reçoit que des copies, et rien ne revient
+   d'elle au relevé : allumée ou non, il est le même.
+   */
+  private lazy var habillage: HabillageDuScan = {
+    let h = HabillageDuScan()
+    h.oeil = { [weak self] taille in self?.oeilDuScan(taille) }
+    h.memoire = { RoomColorSampler.shared.lire($0, $1) }
+    h.quandIlChange = { RoomScanEvents.shared?.emit(name: "onHabillage", body: ["actif": $0]) }
+    gardien.compteur.aChaqueSeconde = { [weak self, weak h] n in
+      h?.seconde(images: n, cameraLente: self?.gardien.compteur.cameraLente ?? false,
+                 chaleur: GardienDuRelief.rang(ProcessInfo.processInfo.thermalState))
+    }
+    return h
+  }()
+
+  /// Ce que le lecteur de coffres, en JavaScript, a compris en direct (voir `LectureEnDirect`).
+  func montrerEnDirect(_ lectures: [[String: Any]]) {
+    DispatchQueue.main.async {
+      guard !self.enPause, !self.abandonne, self.stopResolver == nil else { return }
+      self.habillage.recevoir(lectures)
+    }
+  }
+
+  /// La caméra de l'instant, en nombres ; l'image d'ARKit repart en sortant du bloc.
+  private func oeilDuScan(_ taille: CGSize) -> OeilDuScan? {
+    guard taille.width > 0, taille.height > 0 else { return nil }
+    return autoreleasepool { () -> OeilDuScan? in
+      guard let camera = captureView?.captureSession.arSession.currentFrame?.camera else { return nil }
+      if case .notAvailable = camera.trackingState { return nil }
+      let c = camera.transform.columns.3
+      // L'app ne se tient que droite, et Apple remplit l'écran : la même coupe que la sienne.
+      return OeilDuScan(
+        projection: camera.projectionMatrix(for: .portrait, viewportSize: taille, zNear: 0.01, zFar: 50),
+        vue: camera.viewMatrix(for: .portrait), position: SIMD3<Float>(c.x, c.y, c.z),
+        largeur: Float(taille.width), hauteur: Float(taille.height))
+    }
+  }
+
+  /// Apple dit quelque chose en ce moment : rien ne se nomme par-dessus.
+  private var phraseDApple: Bool { !derniereInstruction.isEmpty && derniereInstruction != "normal" }
+
   // MARK: - Cycle de vie de la vue
 
   /**
@@ -270,6 +313,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     scan.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     boite.subviews.forEach { $0.removeFromSuperview() }
     boite.addSubview(scan)
+    // Retirée avec le reste deux lignes plus haut : elle revient par-dessus.
+    habillage.poser(dans: boite)
   }
 
   func makeCaptureView() -> RoomCaptureView {
@@ -344,6 +389,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       RoomColorSampler.shared.reset(garder: garder)
       RoomScanCompass.shared.reset(garder: garder)
       gardien.nouveauReleve()
+      habillage.nouveauReleve()
       // Un relevé tout neuf oublie les passages précédents ; un passage
       // ajouté les garde, ce sont eux qu'on va fusionner.
       if additif {
@@ -515,6 +561,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     copierLePassageQuiFinit()
     enPause = true
     arretPourPause = true
+    habillage.eteindre()
     gardien.arreter()
     // ARKit reste chaud pendant la pause : la chaleur aussi se surveille.
     gardien.veiller { [weak self] in self?.surveillerLEnergie() }
@@ -738,6 +785,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     }
     abandonne = true
     enPause = true
+    habillage.eteindre()
     pieceVue = nil
     secours.fermer()
     secours.effacer()
@@ -793,6 +841,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     stopResolver = resolve
     stopRejecter = reject
     terminerA = CACurrentMediaTime()
+    habillage.eteindre()
     /*
       « TERMINER » SUR UNE SESSION DÉJÀ ARRÊTÉE — en pause, ou tombée en
       panne. L'arrêter une seconde fois ne rappelle personne, et la promesse
@@ -1276,6 +1325,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       ]
     payload["energie"] = energieDuScan()
     let mesures = gardien.mesures()
+    let habille = habillage.mesures()
+    habillage.reussi()
     RoomColorSampler.shared.detach()
     RoomScanCompass.shared.detach()
     let resolve = stopResolver
@@ -1417,6 +1468,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         comptes["attente"] = Int(((CACurrentMediaTime() - depart) * 1000).rounded())
       }
       comptes["photos"] = PhotographeDesMurs.shared.mesures()
+      comptes["habillage"] = habille
       sortie["mesures"] = comptes
       resolve?(sortie)
     }
@@ -1525,6 +1577,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     let cible = cibleDouteuse
     let camera = lu?.camera
     let generation = generationReleve
+    let repere = repereEnCours
     fileDuDirect.async { [weak self] in
       let analyse = RoomScanManager.analyserLeDirect(room, chemin: chemin, cible: cible, camera: camera)
       DispatchQueue.main.async {
@@ -1533,9 +1586,15 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         // Un relevé quitté ou recommencé entre-temps : l'analyse ne le concerne plus.
         guard self.generationReleve == generation, !self.abandonne else { return }
         self.cibleDouteuse = analyse.cible
-        guard analyse.apercu != self.dernierApercu || analyse.murValide else { return }
-        self.dernierApercu = analyse.apercu
-        RoomScanEvents.shared?.emit(name: "onScanUpdate", body: analyse.corps)
+        if analyse.apercu != self.dernierApercu || analyse.murValide {
+          self.dernierApercu = analyse.apercu
+          RoomScanEvents.shared?.emit(name: "onScanUpdate", body: analyse.corps)
+        }
+        // Après les nombres, jamais avant : le dessin ne fait attendre personne.
+        guard !self.enPause, self.stopResolver == nil else { return }
+        self.habillage.lire(
+          analyse.formes, monde: repere, phrase: self.phraseDApple,
+          ferme: (analyse.corps["trouContour"] as? Float ?? 1) == 0, ailleurs: analyse.corps["murDouteux"] != nil)
       }
     }
   }
@@ -1547,7 +1606,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
    */
   static func analyserLeDirect(
     _ room: CapturedRoom, chemin trajet: [Float], cible cibleAvant: UUID?, camera: simd_float4x4?
-  ) -> (apercu: [Int], corps: [String: Any], cible: UUID?, murValide: Bool) {
+  ) -> (apercu: [Int], corps: [String: Any], cible: UUID?, murValide: Bool, formes: [FormeDuScan]) {
     /*
       CE QU'ON VOIT PAR LA PORTE NE COMPTE PAS : le mur du fond de la chambre
       aperçue ne fait pas « +1 », et ses bouts libres ne font pas croire
@@ -1595,7 +1654,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     let faceAFace: Float = RoomScanManager.trouDuContour(vus.murs)
     let trou: Float = faceAFace > 0 ? faceAFace : VuDuTrajet.trouVuDuChemin(vus.murs, chemin: trajet)
     let apercu = [
-      vus.murs.count, vus.objets, vus.portes, vus.fenetres, douteux,
+      vus.murs.count, vus.objets.count, vus.portes.count, vus.fenetres.count, douteux,
       Int((trou * 100).rounded()),
       // Le mur nommé change de côté, ou d'un demi-mètre : on le redit.
       (lequel?["code"] as? Int) ?? -1,
@@ -1603,16 +1662,48 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     ]
     var corps: [String: Any] = [
       "wallCount": vus.murs.count,
-      "objectCount": vus.objets,
-      "doorCount": vus.portes,
-      "windowCount": vus.fenetres,
+      "objectCount": vus.objets.count,
+      "doorCount": vus.portes.count,
+      "windowCount": vus.fenetres.count,
       "mursDouteux": douteux,
       "trouContour": trou,
     ]
     if let l = lequel { corps["murDouteux"] = l.filter { $0.key != "code" && $0.key != "ident" } }
     // Le mur qu'on désignait vient d'être bien vu : on le fête.
     if murValide { corps["murValide"] = true }
-    return (apercu, corps, cibleDouteuse, murValide)
+    // Ce qui s'allume est exactement ce qui est compté.
+    var formes: [FormeDuScan] = vus.murs.compactMap { forme($0, .mur) }
+    formes += vus.portes.compactMap { forme($0, .porte) }
+    formes += vus.fenetres.compactMap { forme($0, .fenetre) }
+    formes += vus.ouvertures.compactMap { forme($0, .ouverture) }
+    formes += vus.placards.compactMap { forme($0, .placard, "Placard") }
+    formes += vus.objets.compactMap { forme(meuble: $0) }
+    return (apercu, corps, cibleDouteuse, murValide, formes)
+  }
+
+  /// Une copie en nombres, pour l'habillage. Ce dont RoomPlan doute encore ne s'allume pas.
+  private static func forme(_ s: CapturedRoom.Surface, _ genre: FormeDuScan.Genre, _ nom: String? = nil) -> FormeDuScan? {
+    if case .low = s.confidence { return nil }
+    guard s.dimensions.x >= 0.3, s.dimensions.y >= 0.3 else { return nil }
+    return FormeDuScan(id: s.identifier.uuidString, genre: genre, nom: nom, pose: s.transform, taille: s.dimensions)
+  }
+
+  /**
+   LES MÊMES NOMS QU'AU PLAN (`geometry/furniture`), et seulement ceux qui
+   comptent pour un logement : une chaise reconnue ne se crie pas.
+   */
+  private static func forme(meuble o: CapturedRoom.Object) -> FormeDuScan? {
+    if case .low = o.confidence { return nil }
+    let nom: String?
+    switch o.category {
+    case .bed: nom = "Lit"
+    case .sofa: nom = "Canapé"
+    case .bathtub: nom = "Baignoire"
+    case .fireplace: nom = "Cheminée"
+    case .stairs: nom = "Escalier"
+    default: nom = nil
+    }
+    return FormeDuScan(id: o.identifier.uuidString, genre: .meuble, nom: nom, pose: o.transform, taille: o.dimensions)
   }
 
   /**
@@ -1683,6 +1774,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     if let error = error {
       copierLePassageQuiFinit()
       sessionEnPanne = true
+      habillage.eteindre()
       gardien.sessionTombee()
       erreurDeFin = error.localizedDescription
     }
