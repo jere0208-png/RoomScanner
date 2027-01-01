@@ -789,7 +789,7 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
           physiques, groupés par matière (voir `geometry/modeles3d`).
         */
         meubles?: number[];
-        /** Les objets que `meubles` ne contient pas : la vue les tient à part (voir `tenirUnObjet`). */
+        /** Ce que `meubles` ne contient pas, tenu à part (voir `tenirUnObjet`). Vide, le lot contient tout : plus rien n'est tenu. */
         hors?: string[];
         /*
           LE JOUR DE LA VISITE — combien de baies, puis huit nombres par baie

@@ -229,6 +229,50 @@
   attendre(14);
 }
 
+- (void)toucherMot:(NSString *)m puis:(double)s {
+  XCUIElement *e = [self trouver:m];
+  XCTAssertTrue([e waitForExistenceWithTimeout:30], @"%@", _app.debugDescription);
+  CGRect r = e.frame;
+  dire([@"appui " stringByAppendingString:m]);
+  toucher(CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r)));
+  attendre(s);
+}
+
+/** Poser une étagère au mur, la promener, l'étirer : le doigt ne doit jamais attendre (voir `geste.py`). */
+- (void)testMur {
+  [self ouvrirLExemple];
+  attendre(6);
+  [self toucherMot:@"Meubler.*" puis:2];
+  [self toucherMot:@"Fermer.*" puis:2];
+  dire(@"appui 3D");
+  toucher(_p3);
+  attendre(5);
+  dire(@"incline");
+  jouer(@[ ligne(CGPointMake(330, 600), CGPointMake(330, 470), 24) ], 0.5);
+  attendre(2);
+  dire(@"appui mur");
+  toucher(CGPointMake(156, 352));
+  attendre(4);
+  [self toucherMot:@"Étagère flottante.*" puis:3];
+  for (int k = 0; k < 3; k++) {
+    CGRect r = [self trouver:@"Étagère flottante.*"].frame;
+    CGPoint a = CGPointMake(CGRectGetMidX(r), CGRectGetMinY(r) + 14);
+    dire(@"geste glisse");
+    jouer(@[ ligne(a, CGPointMake(a.x + (k % 2 ? -90 : 90), a.y + (k % 2 ? -8 : 8)), 120) ], 2);
+    dire(@"fin");
+    attendre(2);
+  }
+  for (int k = 0; k < 3; k++) {
+    CGRect r = [self trouver:@"Bout droit.*"].frame;
+    CGPoint a = CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r));
+    dire(@"geste tire");
+    jouer(@[ ligne(a, CGPointMake(a.x + (k % 2 ? -50 : 50), a.y), 120) ], 2);
+    dire(@"fin");
+    attendre(2);
+  }
+  [self toucherMot:@"Terminer" puis:4];
+}
+
 - (void)vers3D { dire(@"appui 3D"); toucher(_p3); }
 - (void)vers2D { dire(@"appui 2D"); toucher(_p2); }
 

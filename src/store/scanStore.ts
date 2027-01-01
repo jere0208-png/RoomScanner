@@ -4878,6 +4878,11 @@ export interface ScanState {
    */
   /** `degage` : le point n'est pas choisi au doigt, on peut le décaler d'un battant de porte. */
   addObject: (item: CatalogItem, x: number, z: number, degage?: boolean) => string;
+  /**
+   * Posé, déplacé, étiré ou remplacé au mur, en 3D (voir `PoserAuMur`) : sa place
+   * vient de la règle de ce mur, rien ne la retouche. Un appel, un « Annuler ».
+   */
+  mettreAuMur: (objet: ObjectData) => void;
   /** Fait pivoter un meuble d'un quart de tour. */
   rotateObject: (id: string, quarts?: number) => void;
   /** Déplace toute une ligne de spots d'un bloc, sans la sortir de sa pièce. */
@@ -14454,6 +14459,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
       }
       return id;
+    },
+
+    mettreAuMur: (objet) => {
+      if (![objet.width, objet.depth, objet.height, ...objet.transform].every(Number.isFinite)) return;
+      const avant = get().objects.find((o) => o.id === objet.id);
+      if (estVerrouille(avant)) return;
+      pushHistory('mettreAuMur');
+      const { objects } = get();
+      set({ objects: avant ? objects.map((o) => (o.id === objet.id ? objet : o)) : [...objects, objet], dirty: true });
     },
 
     setMeridienne: (id, cote) => {

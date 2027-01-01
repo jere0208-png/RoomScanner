@@ -58,7 +58,7 @@ ecrire('src/atelierGrand.ts', "import type { ObjectData, SurfaceData } from 'rea
 retoucher('src/store/scanStore.ts', '    ouvrirExemple: () => {\n      get().reset();\n',
           "    ouvrirExemple: () => {\n      get().reset();\n      if (require('../atelier').scanSimule()) return;\n")
 retoucher('src/native/useRoomScan.ts', '\nfunction ouvrirLaPageDeFin(', '\nexport function ouvrirLaPageDeFin(')
-retoucher('src/screens/ResultScreen.tsx', '  const nu = capturing || enFin;\n', '''  const nu = capturing || enFin;
+retoucher('src/screens/ResultScreen.tsx', '  const nu = capturing || enFin || !!murOuvert;\n', '''  const nu = capturing || enFin || !!murOuvert;
   require('../atelier').useAtelier({
     vue, enFin, explorant, passage: JSON.stringify(passage), maquette: preparee === plan3d,
     choix: selectedRoomId ? 'piece' : selectedObjectId ? 'meuble' : editMode ? 'autre' : 'rien',
@@ -68,6 +68,9 @@ retoucher('src/screens/ResultScreen.tsx', '  const [ficheOuverte, setFicheOuvert
           "  const [ficheOuverte, setFicheOuverte] = useState(false);\n  require('../atelier').useAtelier({ fiche: ficheOuverte });\n")
 retoucher('src/components/Exploration.tsx', "  const voileEntree = useRef(new Animated.Value(1)).current;\n",
           "  const voileEntree = useRef(new Animated.Value(1)).current;\n  require('../atelier').useAtelier({ voile: voileLeve ? 'leve' : 'pose' });\n")
+
+retoucher('src/components/mur/PriseAuMur.tsx', "        if (s.fini) return;\n",
+          "        if (s.fini) return;\n        require('../../atelier').noter(`doigt ${Math.round(performance.now() - e.nativeEvent.timestamp)}`);\n")
 
 for f, nom in [
     ('src/geometry/scene3d.ts', 'buildScene'),

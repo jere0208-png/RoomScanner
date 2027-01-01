@@ -1,0 +1,139 @@
+/**
+ * OÙ ÉCRIRE LES DISTANCES D'UN OBJET AU MUR — vote 47 : « traits de bord à bord,
+ * sur l'objet lui-même et jusqu'au sol, jamais à travers un autre objet ni sous la
+ * main ; seize points du bord de l'écran ».
+ *
+ * Les traits vivent sur le mur (en mètres) ; les étiquettes, à l'écran (en points).
+ * Le tout se recalcule à chaque image du doigt : des additions, rien de plus.
+ */
+import { type CleDeDistance, type Distance, type FaceDePose, type Place, type Pose, type Repere } from './poserAuMur';
+
+export interface PointEcran {
+  sx: number;
+  sy: number;
+}
+export interface Cadre {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface CoteAuMur {
+  cle: CleDeDistance;
+  valeur: number;
+  de: PointEcran;
+  a: PointEcran;
+  /** Le trait du sol passe à côté de ce qui est dessous : un pointillé rejoint l'objet. */
+  rappel?: { de: PointEcran; a: PointEcran };
+  etiquette: Cadre;
+}
+
+/** Le bord de l'écran que rien n'approche. */
+const BORD = 16;
+/** La place que prend un bout de doigt, autour de son centre. */
+const DOIGT = 44;
+/** Un trait se pose à cinq centimètres du bord de l'objet : il n'en longe pas l'arête. */
+const RETRAIT = 0.05;
+
+/**
+ * L'APLOMB OÙ COMPTER LA HAUTEUR : sous l'objet, là où rien n'est posé entre lui et
+ * le sol ; sinon juste à côté de ce qui le gêne. Mur plein : au milieu de l'objet.
+ */
+export function aplombLibre(face: FaceDePose, p: Pose, reperes: Repere[], sauf?: string): { x: number; dehors: boolean } {
+  const [x0, x1] = [p.x - p.w / 2, p.x + p.w / 2];
+  // Une fenêtre, une porte n'arrêtent pas un trait ; un meuble, si.
+  const genants = reperes.filter((r) => r.id !== sauf && r.genre === 'meuble' && r.y0 < p.y - 0.01);
+  const libre = (x: number) => x >= 0 && x <= face.len && !genants.some((r) => x > r.x0 - 0.02 && x < r.x1 + 0.02);
+  const r = Math.min(RETRAIT, p.w / 4);
+  const dessous = [x0 + r, x1 - r, p.x, ...genants.flatMap((g) => [g.x0 - 0.04, g.x1 + 0.04])].filter((x) => x >= x0 && x <= x1 && libre(x));
+  if (dessous.length > 0) return { x: dessous[0], dehors: false };
+  const acote = genants
+    .flatMap((g) => [g.x0 - RETRAIT, g.x1 + RETRAIT])
+    .filter((x) => libre(x) && Math.min(Math.abs(x - x0), Math.abs(x - x1)) < 0.8)
+    .sort((a, b) => Math.min(Math.abs(a - x0), Math.abs(a - x1)) - Math.min(Math.abs(b - x0), Math.abs(b - x1)));
+  return acote.length > 0 ? { x: acote[0], dehors: true } : { x: p.x, dehors: false };
+}
+
+const aire = (a: Cadre, b: Cadre) =>
+  Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+/** La largeur d'une étiquette, à la taille de texte du moment. */
+export const largeurDeCote = (texte: string, grossi: number): number => Math.round(texte.length * 8 * grossi + 22);
+
+export function cotesDuMur(o: {
+  face: FaceDePose;
+  pose: Pose;
+  reperes: Repere[];
+  distances: Distance[];
+  sauf?: string;
+  /** Un point du mur, à l'écran. */
+  versLEcran: (p: Place) => PointEcran;
+  /** L'objet à l'écran, et ce qui s'y touche (poignées). */
+  objet: Cadre;
+  prises?: Cadre[];
+  doigt?: { x: number; y: number } | null;
+  /** Ce qui reste d'écran entre les boutons du haut et la barre du bas. */
+  zone: { x0: number; x1: number; y0: number; y1: number };
+  ecrire: (v: number) => string;
+  /** La taille du texte choisie sur l'iPhone. */
+  grossi?: number;
+}): CoteAuMur[] {
+  const g = o.grossi ?? 1;
+  const h = Math.round(28 * g);
+  const occupe: Cadre[] = [o.objet, ...(o.prises ?? [])];
+  const main: Cadre | null = o.doigt ? { x: o.doigt.x - DOIGT / 2, y: o.doigt.y - DOIGT / 2, w: DOIGT, h: DOIGT } : null;
+  const ordre: CleDeDistance[] = ['longueur', 'sol', 'gauche', 'droite'];
+  const out: CoteAuMur[] = [];
+  const traits: Cadre[] = [];
+  const faire = (d: Distance): CoteAuMur => {
+    let [de, a] = [d.de, d.a];
+    let rappel: CoteAuMur['rappel'];
+    if (d.cle === 'sol') {
+      const ap = aplombLibre(o.face, o.pose, o.reperes, o.sauf);
+      [de, a] = [{ x: ap.x, y: 0 }, { x: ap.x, y: o.pose.y }];
+      if (ap.dehors) {
+        const bout = ap.x < o.pose.x ? o.pose.x - o.pose.w / 2 : o.pose.x + o.pose.w / 2;
+        rappel = { de: o.versLEcran({ x: bout, y: o.pose.y }), a: o.versLEcran(a) };
+      }
+    }
+    const [p, q] = [o.versLEcran(de), o.versLEcran(a)];
+    const w = largeurDeCote(o.ecrire(d.valeur), g);
+    const [mx, my] = [(p.sx + q.sx) / 2, (p.sy + q.sy) / 2];
+    const long = Math.hypot(q.sx - p.sx, q.sy - p.sy);
+    const essais: [number, number][] = [];
+    if (d.cle === 'sol') {
+      for (const t of long > h + 12 ? [0.5, 0.35, 0.65, 0.2, 0.8] : []) essais.push([p.sx + (q.sx - p.sx) * t, p.sy + (q.sy - p.sy) * t]);
+      for (const s of [-1, 1]) essais.push([mx + s * (w / 2 + 10), my]);
+      essais.push([mx, p.sy + h / 2 + 8]);
+    } else {
+      const e = h / 2 + 8;
+      for (const pas of [1, 2, 3, 4]) for (const s of [-1, 1]) essais.push([mx, my + s * (e + (pas - 1) * (h + 6))]);
+      // Collé au plafond, l'objet n'a de place que dessous : la longueur s'y lit.
+      if (d.cle === 'longueur') essais.push([mx, o.objet.y + o.objet.h + e]);
+    }
+    let mieux: { c: Cadre; cout: number } | null = null;
+    for (let i = 0; i < essais.length; i++) {
+      const c: Cadre = {
+        x: Math.min(o.zone.x1 - BORD - w, Math.max(o.zone.x0 + BORD, essais[i][0] - w / 2)),
+        y: Math.min(o.zone.y1 - h - 4, Math.max(o.zone.y0 + 4, essais[i][1] - h / 2)),
+        w,
+        h,
+      };
+      let cout = i * 0.5;
+      for (const x of occupe) cout += aire(c, x);
+      if (main) cout += 2 * aire(c, main);
+      for (const t of traits) cout += 0.5 * aire(c, t);
+      if (!mieux || cout < mieux.cout - 1e-6) mieux = { c, cout };
+    }
+    const etiquette = mieux!.c;
+    // Quatre points d'air entre deux étiquettes.
+    occupe.push({ x: etiquette.x - 4, y: etiquette.y - 4, w: w + 8, h: h + 8 });
+    traits.push({ x: Math.min(p.sx, q.sx) - 1, y: Math.min(p.sy, q.sy) - 1, w: Math.abs(q.sx - p.sx) + 2, h: Math.abs(q.sy - p.sy) + 2 });
+    return { cle: d.cle, valeur: d.valeur, de: p, a: q, rappel, etiquette };
+  };
+  for (const cle of ordre) {
+    const d = o.distances.find((x) => x.cle === cle);
+    if (d) out.push(faire(d));
+  }
+  return out;
+}

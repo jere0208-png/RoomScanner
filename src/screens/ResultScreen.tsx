@@ -43,6 +43,8 @@ import { accrocher, texteDeMesure } from '../geometry/regle';
 import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { DecorSheet } from '../components/DecorSheet';
+import { PoserAuMur } from '../components/mur/PoserAuMur';
+import { useMurEn3D } from '../components/mur/useMurEn3D';
 import { EclairageSheet } from '../components/EclairageSheet';
 import { LuminaireDuPlan } from '../components/LuminaireSheet';
 import { interrupteurAPoser, seRemplace } from '../geometry/pieceAEclairer';
@@ -1970,6 +1972,17 @@ export function ResultScreen() {
   // aussitôt.
   const [editMode, poserEditMode] = useState(() => !!useScanStore.getState().traceEnCours);
   /*
+    POSER AU MUR, EN 3D (planche 47) — jamais en simple lecture : toucher un mur ne
+    fait rien tant qu'on n'est pas venu meubler, décorer ou modifier.
+  */
+  const auMur = useMurEn3D({
+    vue: view3d,
+    poserLaVue: setView3d,
+    peutEntrer: vue === '3d' && passage === null && editMode,
+    taille: () => cadre3d.current?.layout,
+  });
+  const murOuvert = vue === '3d' ? auMur.ouvert : null;
+  /*
     TOUCHER UNE PORTE, UNE FENÊTRE OU UN MEUBLE L'OUVRE — accepté par le patron.
     Le chiffre d'une cote aussi : il ouvre son mur (choix n° 20).
     L'appui entre en Édition avec l'élément choisi ; sa fiche fermée, on relit
@@ -2620,7 +2633,7 @@ export function ResultScreen() {
    *  et ouvre le partage. Le watermark n'apparaît que sur l'image. */
   const [capturing, setCapturing] = useState(false);
   /** Ni outils ni panneaux : une image qu'on partage, ou la page de fin de scan. */
-  const nu = capturing || enFin;
+  const nu = capturing || enFin || !!murOuvert;
   /* ----- La maquette préparée d'avance (voir `preparee`) ----- */
   const maquetteMontee = vue === '3d' || passage !== null || (preparee === plan3d && !capturing);
   // La levée du scan appartient au montage : la changer en route la rejouerait.
@@ -6332,7 +6345,7 @@ export function ResultScreen() {
         faisaient trois étages ; il n'en reste qu'un, et les chiffres se
         lisent sous le nom.
       */}
-      {motsDeFin ? <FinEnTete {...motsDeFin} /> : (
+      {murOuvert ? null : motsDeFin ? <FinEnTete {...motsDeFin} /> : (
       <View ref={rangeeDuHaut} onLayout={ancrerLesAstuces} style={[styles.tete, { top: hautTete }]} pointerEvents="box-none">
         {/* Au-dessus du fond du titre, qui coupait net son ombre. */}
         <Verre style={styles.retourDevant}>
@@ -7137,10 +7150,29 @@ export function ResultScreen() {
                     gpu={!capturing}
                     /* « Décorer » ouvert par-dessus : la maquette du plan, cachée
                        derrière, ne rebâtit pas son logement à chaque teinte. */
-                    enPause={decorant}
+                    enPause={decorant || auMur.figee}
                     value={view3d}
                     onChange={setView3d}
-                    focusRoomId={pieceIsolee}
+                    focusRoomId={murOuvert?.piece ?? pieceIsolee}
+                    cutaway={murOuvert ? true : undefined}
+                    decor={!!murOuvert}
+                    cadre={murOuvert?.cadre}
+                    hors={auMur.hors}
+                    onAppui={auMur.onAppui}
+                    surCouche={
+                      murOuvert
+                        ? (v) => (
+                            <PoserAuMur
+                              key={murOuvert.mur + murOuvert.piece}
+                              vue={v}
+                              ouvert={murOuvert}
+                              relais={auMur.relais}
+                              onHors={auMur.mettreHors}
+                              onFinir={auMur.sortir}
+                            />
+                          )
+                        : undefined
+                    }
                   />,
                 )}
           </View>
@@ -7296,7 +7328,7 @@ export function ResultScreen() {
           au bord droit en édition (la barre est aux outils de pose), et les
           retours en arrière juste avant : sans eux, la ligne n'a pas de trou.
         */}
-        {!capturing && !carteOuverte && !afficher && (
+        {!capturing && !carteOuverte && !afficher && !murOuvert && (
           <View style={[styles.ligneDeVue, enFin ? styles.ligneDeFin : { bottom: ligneVue }]} pointerEvents="box-none">
             {fin?.incomplet ? null : bascule2D3D}
             <View style={styles.pousse} pointerEvents="none" />

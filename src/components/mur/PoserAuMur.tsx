@@ -1,0 +1,810 @@
+/**
+ * POSER AU MUR — demande du patron : « on doit pouvoir créer des étagères et voir le
+ * rendu en temps réel sur un mur en 3D, avec les cotes qui s'affichent en temps réel,
+ * pour un placement parfait ». Planche 47.
+ *
+ * La vue est face au mur. L'objet suit le doigt, ses distances le suivent ; il
+ * s'aligne seul sur ce qui compte, et une distance se touche pour s'écrire. La même
+ * main sert à tout ce qui tient au mur.
+ *
+ * LE DOIGT N'ATTEND RIEN : pendant le geste, seul ce composant se redessine, et la
+ * carte graphique ne reçoit que trois nombres (voir `useObjetsTenus`). Le plan
+ * n'apprend la place qu'au lâcher, en une fois, qu'un seul « Annuler » défait.
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Svg, { Line, Path, Rect } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { ObjectData } from 'react-native-room-scan';
+import { estVerrouille } from '../../geometry/alignement';
+import { catalogItem, seFixeAuMur, type CatalogItem } from '../../geometry/catalogue';
+import { cotesDuMur, type Cadre } from '../../geometry/cotesDuMur';
+import { ecartEnClair, niveauDe, solDesMurs, type Pt } from '../../geometry/floorplan';
+import { nomDuMeuble } from '../../geometry/furniture';
+import { laTeinteSeVoit } from '../../geometry/modeles3d';
+import { projeterParLaCamera } from '../../geometry/maquette3d';
+import {
+  distancesDuMur,
+  ecrireUneDistance,
+  faceDePose,
+  glisserAuMur,
+  murDeLObjet,
+  placeDuDouble,
+  pointDuMur,
+  poseSurLeMur,
+  premierePlace,
+  rayonDuDoigt,
+  reperesDuMur,
+  tirerUnBout,
+  toucherLeMur,
+  type Aimant,
+  type CleDeDistance,
+  type Place,
+  type Pose,
+} from '../../geometry/poserAuMur';
+import { decorFixe } from '../../geometry/precisions';
+import { bornesDeLargeur } from '../../geometry/reglagesDuMeuble';
+import type { CadreDuMur } from '../../geometry/vueDuMur';
+import { useScanStore } from '../../store/scanStore';
+import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../../theme';
+import { annoncer } from '../../ui/annoncer';
+import { TEINTES_MEUBLES, TEINTE_ORIGINE } from '../../ui/habillage';
+import { haptic, releaseHaptic } from '../../ui/haptic';
+import { ICONE_PINCEAU } from '../../ui/iconesOuvertures';
+import { parImage } from '../../ui/parImage';
+import { SOLAIRES } from '../../ui/solaires';
+import { BackChevron } from '../BackChevron';
+import { CroixFermer } from '../CroixFermer';
+import type { VueDeLaMaquette } from '../Iso3DView';
+import { Presse } from '../Presse';
+import { Text } from '../Texte';
+import { Verre } from '../Verre';
+import { VignetteMeuble } from '../VignetteMeuble';
+import { objetNeuf, objetPose, rayonsDuMur, vaDevantLaFenetre } from './articles';
+import { PaveDeCote } from './PaveDeCote';
+import { PriseAuMur, type GesteAuMur } from './PriseAuMur';
+import { useObjetsTenus } from './useObjetsTenus';
+
+/** Le mur qu'on a devant soi, et par où l'on y est entré. */
+export interface MurOuvert {
+  mur: string;
+  /** Un point de la pièce : de quel côté de la cloison l'on est. */
+  vers: Pt;
+  piece: string;
+  cadre: CadreDuMur;
+  /** Le mur tient entier à l'écran : sinon, la vue suit l'objet. */
+  entier: boolean;
+  /** Où l'on a touché le mur. */
+  ici?: Place;
+  /** Entré par un objet, ou par le catalogue. */
+  objet?: string;
+  article?: CatalogItem;
+}
+
+/** Ce que l'écran demande au mur ouvert : un appui qui n'a touché aucun objet. */
+export type AppuiSurLeMur = (x: number, y: number) => void;
+
+type Main = 'glisse' | 'gauche' | 'droite';
+interface EnMain {
+  o: ObjectData;
+  main: Main;
+  debut: Pose;
+  /** Du doigt à l'objet : il ne saute pas sous lui. */
+  ecart: Place;
+  depuis: Place;
+  tenu: { x?: string; y?: string };
+  arrete: boolean;
+  vu: ObjectData;
+  pose: Pose;
+  /** La largeur du dernier modèle bâti. */
+  bati: number;
+}
+interface Vif {
+  id: string;
+  main: Main;
+  pose: Pose;
+  x?: Aimant;
+  y?: Aimant;
+  doigt: { x: number; y: number };
+}
+
+/** Jusqu'où un repère attire, en points : la moitié d'un bout de doigt. */
+const ATTIRE = 10;
+const POIGNEE = 44;
+const H_BARRE = 64;
+const H_TIROIR = 226;
+/** À cette distance du bord, sur un mur plus long que l'écran, la vue avance (points). */
+const LISIERE = 56;
+
+const NOMS: Record<CleDeDistance, string> = {
+  sol: 'Hauteur depuis le sol',
+  gauche: 'Distance à gauche',
+  droite: 'Distance à droite',
+  longueur: 'Longueur',
+};
+/** Ce qu'on a posé sur une étagère garde sa place quand on tire le bout gauche. */
+const garnie = (m: string | undefined) => /^etagere/i.test(m ?? '');
+
+export function PoserAuMur({
+  vue,
+  ouvert,
+  relais,
+  onHors,
+  onFinir,
+}: {
+  vue: VueDeLaMaquette;
+  ouvert: MurOuvert;
+  relais: React.MutableRefObject<AppuiSurLeMur | null>;
+  onHors: (ids: string[]) => void;
+  onFinir: () => void;
+}) {
+  const c = useTheme();
+  const s = getStyles(c);
+  const marges = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  const grossi = Math.min(fontScale, 1.6);
+  const murs = useScanStore((st) => st.walls);
+  const baies = useScanStore((st) => st.openings);
+  const tous = useScanStore((st) => st.objects);
+  const pieces = useScanStore((st) => st.rooms);
+  const solY = useMemo(() => solDesMurs(murs), [murs]);
+  const piece = pieces.find((r) => r.id === ouvert.piece);
+  const mursDeLaPiece = useMemo(() => {
+    const ids = new Set(piece?.wallIds ?? []);
+    return murs.filter((w) => ids.has(w.id));
+  }, [murs, piece]);
+  const face = useMemo(() => faceDePose(mursDeLaPiece, ouvert.mur, ouvert.vers)!, [mursDeLaPiece, ouvert.mur, ouvert.vers]);
+  const dansLaPiece = useMemo(() => tous.filter((o) => o.roomId === ouvert.piece), [tous, ouvert.piece]);
+  /** Ce qui tient à CE mur : ce que le doigt peut prendre. */
+  const duMur = useMemo(
+    () =>
+      dansLaPiece.filter((o) => {
+        if (!seFixeAuMur(o.modele) && o.transform[13] - o.height / 2 - solY < 0.25) return false;
+        const m = murDeLObjet(mursDeLaPiece, o);
+        return !!m && face.murs.includes(m.mur);
+      }),
+    [dansLaPiece, mursDeLaPiece, face, solY],
+  );
+  const reperes = useMemo(
+    () => reperesDuMur(face, mursDeLaPiece, baies.filter((b) => niveauDe(b) === niveauDe(piece ?? {})), dansLaPiece, nomDuMeuble, solY),
+    [face, mursDeLaPiece, baies, dansLaPiece, piece, solY],
+  );
+  const reperesDe = (modele: string | undefined) =>
+    vaDevantLaFenetre(modele) ? reperes.map((r) => (r.genre === 'fenetre' ? { ...r, z1: 0 } : r)) : reperes;
+
+  const tenus = useObjetsTenus({ cle: vue.cle, scene: vue.scene, orbite: vue.orbite, face, objets: duMur, solY, posee: vue.posee, onHors });
+
+  const [choisi, setChoisi] = useState<string | null>(ouvert.objet ?? null);
+  const [tiroir, setTiroir] = useState<null | 'poser' | 'remplacer'>(ouvert.objet || ouvert.article ? null : 'poser');
+  const [teintes, setTeintes] = useState(false);
+  const [vif, setVif] = useState<Vif | null>(null);
+  const [cote, setCote] = useState<CleDeDistance | null>(null);
+  const [mot, setMot] = useState<string | null>(null);
+  /** Les gestes faits ici : « Annuler » ne défait que ceux-là. */
+  const [faits, setFaits] = useState(0);
+  const ici = useRef<Place | null>(ouvert.ici ?? null);
+  const objet = duMur.find((o) => o.id === choisi) ?? null;
+  const enMain = useRef<EnMain | null>(null);
+
+  const dire = (t: string) => {
+    setMot(t);
+    annoncer(t);
+  };
+  useEffect(() => {
+    if (!mot) return;
+    const j = setTimeout(() => setMot(null), 3200);
+    return () => clearTimeout(j);
+  }, [mot]);
+
+  const ecrire = (o: ObjectData) => {
+    useScanStore.getState().mettreAuMur(o);
+    setFaits((n) => n + 1);
+  };
+
+  // ------------------------------------------------------------- de l'écran au mur
+  const { orbite, layout } = vue;
+  const camera = useRef({ orbite, layout });
+  camera.current = { orbite, layout };
+  const aLEcran = (p: Place, out = 0) => projeterParLaCamera(orbite, pointDuMur(face, p.x, p.y, out), layout);
+  const auMur = (x: number, y: number) =>
+    toucherLeMur(rayonDuDoigt(camera.current.orbite, { sx: x, sy: y }, camera.current.layout), face);
+  /** Points par mètre, sur le mur, ici. */
+  const echelle = Math.abs(aLEcran({ x: 1, y: 1 }).sx - aLEcran({ x: 0, y: 1 }).sx) || 100;
+  const contour = (p: Pose): Cadre => {
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const x of [p.x - p.w / 2, p.x + p.w / 2]) {
+      for (const y of [p.y, p.y + p.h]) {
+        for (const d of [0, p.d]) {
+          const q = aLEcran({ x, y }, d);
+          [x0, x1, y0, y1] = [Math.min(x0, q.sx), Math.max(x1, q.sx), Math.min(y0, q.sy), Math.max(y1, q.sy)];
+        }
+      }
+    }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  };
+
+  // ------------------------------------------------------------------ le geste
+  const appliquer = useRef((_: { x: number; y: number }) => {});
+  appliquer.current = ({ x, y }) => {
+    const m = enMain.current;
+    if (!m || m.arrete) return;
+    const q = auMur(x, y);
+    if (!q) return;
+    const rep = reperesDe(m.o.modele);
+    const seuil = ATTIRE / echelle;
+    let r;
+    if (m.main === 'glisse') {
+      r = glisserAuMur(face, m.debut, { x: q.x + m.ecart.x, y: q.y + m.ecart.y }, rep, {
+        seuil,
+        depuis: m.depuis,
+        tenu: m.tenu,
+        habituelle: catalogItem(m.o.modele ?? '')?.base,
+        sauf: m.o.id,
+      });
+      if (!r) return;
+      m.vu = objetPose(m.o, face, r.pose, solY);
+      bougerLeTenu(m.vu);
+    } else {
+      const b = bornesDeLargeur(m.o.modele)!;
+      r = tirerUnBout(face, m.debut, m.main, q.x + m.ecart.x, rep, { seuil, min: b.min, max: b.max, sauf: m.o.id, tenu: m.tenu.x });
+      m.vu = objetPose(etirer(m.o, m.debut, r.pose), face, r.pose, solY);
+      // Le modèle se refait au centimètre : entre deux, rien ne se verrait.
+      if (Math.abs(r.pose.w - m.bati) >= 0.01) {
+        m.bati = r.pose.w;
+        tenus.tenir(m.vu);
+      }
+    }
+    const neuf = (r.x && r.x.raison !== m.tenu.x) || (r.y && r.y.raison !== m.tenu.y);
+    if (neuf) haptic('accroche');
+    if (r.butee) haptic('butee', true);
+    else releaseHaptic('butee');
+    m.tenu = { x: r.x?.raison, y: r.y?.raison };
+    m.depuis = { x: r.pose.x, y: r.pose.y };
+    m.pose = r.pose;
+    setVif({ id: m.o.id, main: m.main, pose: r.pose, x: r.x, y: r.y, doigt: { x, y } });
+  };
+  const bougerLeTenu = tenus.bouger;
+  const suivre = useRef(parImage<{ x: number; y: number }>((p) => appliquer.current(p))).current;
+  useEffect(() => suivre.annuler, [suivre]);
+
+  /* SUR UN MUR PLUS LONG QUE L'ÉCRAN, l'objet tenu au bord fait avancer la vue. */
+  const doigtVif = useRef<{ x: number; y: number } | null>(null);
+  const decaler = useRef(vue.decaler);
+  decaler.current = vue.decaler;
+  useEffect(() => {
+    if (ouvert.entier || !vif || vif.main !== 'glisse') return;
+    let jeton = 0;
+    let avant = Date.now();
+    const image = () => {
+      const d = doigtVif.current;
+      const dt = Math.min(50, Date.now() - avant);
+      avant = Date.now();
+      if (d) {
+        const W = camera.current.layout.w;
+        const force = d.x < LISIERE ? (LISIERE - d.x) / LISIERE : d.x > W - LISIERE ? (W - LISIERE - d.x) / LISIERE : 0;
+        const bout = projeterParLaCamera(camera.current.orbite, pointDuMur(face, force > 0 ? 0 : face.len, 1), camera.current.layout).sx;
+        // Le bout du mur s'arrête à sa marge : au-delà, il n'y a rien à voir.
+        if (force && (force > 0 ? bout < 16 : bout > W - 16)) {
+          decaler.current(force * 0.5 * dt);
+          suivre(d);
+        }
+      }
+      jeton = requestAnimationFrame(image);
+    };
+    jeton = requestAnimationFrame(image);
+    return () => cancelAnimationFrame(jeton);
+    // Un seul battement par geste.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ouvert.entier, !!vif]);
+
+  /** Lâché, ou l'appel qui arrive, ou l'application qu'on ferme : la dernière place VUE est gardée. */
+  const poser = useRef(() => {});
+  poser.current = () => {
+    suivre.annuler();
+    doigtVif.current = null;
+    const m = enMain.current;
+    enMain.current = null;
+    setVif(null);
+    releaseHaptic('butee');
+    if (!m || m.vu === m.o) return;
+    const p = m.debut;
+    const q = m.pose;
+    if (Math.abs(p.x - q.x) + Math.abs(p.y - q.y) + Math.abs(p.w - q.w) < 1e-3) {
+      tenus.tenir(m.o);
+      return;
+    }
+    ecrire(m.vu);
+  };
+  useEffect(() => {
+    const abo = AppState.addEventListener('change', (e) => {
+      if (e !== 'active') poser.current();
+    });
+    return () => {
+      abo.remove();
+      poser.current();
+    };
+  }, []);
+
+  const gesteDe = (o: ObjectData, main: Main): GesteAuMur => ({
+    prendre: (x, y) => {
+      if (estVerrouille(o) || cote) return;
+      const q = auMur(x, y);
+      const debut = poseSurLeMur(face, o, solY);
+      if (!q) return;
+      const ecart =
+        main === 'glisse' ? { x: debut.x - q.x, y: debut.y - q.y } : { x: debut.x + (main === 'droite' ? 1 : -1) * (debut.w / 2) - q.x, y: 0 };
+      enMain.current = { o, main, debut, ecart, depuis: { x: debut.x, y: debut.y }, tenu: {}, arrete: false, vu: o, pose: debut, bati: debut.w };
+    },
+    tirer: (x, y) => {
+      if (!enMain.current) return;
+      if (choisi !== o.id) setChoisi(o.id);
+      if (tiroir) setTiroir(null);
+      doigtVif.current = { x, y };
+      suivre({ x, y });
+    },
+    arreter: () => {
+      if (enMain.current) enMain.current.arrete = true;
+      doigtVif.current = null;
+    },
+    lacher: (glisse) => {
+      // La dernière place demandée compte, même si l'image n'est pas encore passée.
+      if (glisse && doigtVif.current) appliquer.current(doigtVif.current);
+      poser.current();
+      if (glisse) return;
+      if (estVerrouille(o)) dire('Cet objet est verrouillé.');
+      haptic('leger');
+      setChoisi(o.id);
+      setTiroir(null);
+      setTeintes(false);
+    },
+  });
+
+  // ------------------------------------------------------- poser, doubler, retirer
+  const choisir = (item: CatalogItem) => {
+    const avant = tiroir === 'remplacer' ? objet : null;
+    const p0 = avant ? poseSurLeMur(face, avant, solY) : null;
+    const rep = reperesDe(item.key).filter((r) => r.id !== avant?.id);
+    const fenetre = vaDevantLaFenetre(item.key) ? rep.find((r) => r.genre === 'fenetre') : undefined;
+    const centre = auMur(layout.w / 2, layout.h / 3)?.x ?? face.len / 2;
+    const voulu = {
+      x: p0?.x ?? (fenetre ? (fenetre.x0 + fenetre.x1) / 2 : ici.current?.x ?? centre),
+      y: p0 && item.category === avant?.category ? p0.y : item.base ?? 0,
+    };
+    const b = bornesDeLargeur(item.key);
+    const r = premierePlace(face, { w: item.w, h: item.h, d: item.d }, voulu, rep, b ? { min: b.min } : undefined);
+    if (!r.pose) {
+      haptic('alerte');
+      dire(r.libre > 0.05 ? `Place libre : ${ecartEnClair(r.libre)}. ${item.label} : ${ecartEnClair(item.w)}.` : 'Plus de place sur ce mur.');
+      return;
+    }
+    const neuf = objetNeuf(item, ouvert.piece, face, r.pose, solY);
+    ecrire(avant ? { ...neuf, id: avant.id, ...(avant.nom ? { nom: avant.nom } : {}) } : neuf);
+    haptic('succes');
+    setChoisi(avant?.id ?? neuf.id);
+    setTiroir(null);
+    ici.current = null;
+    if (r.raccourcie) dire(`Posée à ${ecartEnClair(r.pose.w)} : c’est la place libre.`);
+    else annoncer(`${item.label}, ${ecartEnClair(r.pose.y)} du sol.`);
+  };
+  // Le catalogue a déjà choisi : l'objet arrive avec la vue.
+  const aPoser = useRef(ouvert.article);
+  useEffect(() => {
+    if (!vue.posee || !aPoser.current) return;
+    const item = aPoser.current;
+    aPoser.current = undefined;
+    choisir(item);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vue.posee]);
+
+  const doubler = () => {
+    if (!objet) return;
+    const p = placeDuDouble(face, poseSurLeMur(face, objet, solY), reperesDe(objet.modele), objet.id);
+    if (!p) {
+      haptic('alerte');
+      dire('Plus de place sur ce mur.');
+      return;
+    }
+    const copie = { ...objetPose(objet, face, p, solY), id: `${objet.id.slice(0, 24)}-${Date.now().toString(36)}` };
+    ecrire(copie);
+    haptic('succes');
+    setChoisi(copie.id);
+  };
+  const retirer = () => {
+    if (!objet) return;
+    if (estVerrouille(objet)) {
+      dire('Cet objet est verrouillé.');
+      return;
+    }
+    useScanStore.getState().removeObject(objet.id);
+    setFaits((n) => n + 1);
+    haptic('leger');
+    setChoisi(null);
+  };
+  const teindre = (cle: string, hex: string) => {
+    if (!objet) return;
+    ecrire({ ...objet, teinte: cle === TEINTE_ORIGINE ? undefined : hex });
+    haptic('leger');
+  };
+
+  // --------------------------------------------------------- une distance écrite
+  const essai = useRef<ObjectData | null>(null);
+  const essayer = (v: number): string | null => {
+    const o = essai.current ?? objet;
+    if (!o || !cote || !objet) return null;
+    const p = poseSurLeMur(face, o, solY);
+    const b = bornesDeLargeur(o.modele);
+    const r = ecrireUneDistance(face, p, cote, v, reperesDe(o.modele), { sauf: o.id, min: b?.min, max: b?.max });
+    if ('auPlus' in r) return `${ecartEnClair(r.auPlus)} au plus`;
+    if ('auMoins' in r) return `${ecartEnClair(r.auMoins)} au moins`;
+    const neuf = objetPose(etirer(objet, poseSurLeMur(face, objet, solY), r.pose), face, r.pose, solY);
+    essai.current = neuf;
+    if (cote === 'longueur') tenus.tenir(neuf);
+    else tenus.bouger(neuf);
+    setVif({ id: o.id, main: 'glisse', pose: r.pose, doigt: { x: -999, y: -999 } });
+    return null;
+  };
+  const finirLaCote = () => {
+    const o = essai.current;
+    essai.current = null;
+    setVif(null);
+    setCote(null);
+    if (o) ecrire(o);
+  };
+
+  const finir = () => {
+    poser.current();
+    finirLaCote();
+    haptic('succes');
+    tenus.rendre();
+    onFinir();
+  };
+
+  relais.current = (x, y) => {
+    if (cote) {
+      finirLaCote();
+      return;
+    }
+    const q = auMur(x, y);
+    const surLeMur = q && q.x >= 0 && q.x <= face.len && q.y >= 0 && q.y <= face.plafond[0].h;
+    setTeintes(false);
+    setChoisi(null);
+    if (!surLeMur) {
+      setTiroir(null);
+      return;
+    }
+    haptic('leger');
+    ici.current = { x: q.x, y: q.y };
+    setTiroir('poser');
+  };
+
+  // ---------------------------------------------------------------------- dessin
+  const hautTete = Math.max(marges.top, 20) + 4;
+  const basBarre = Math.max(marges.bottom, 12);
+  const tirant = !!vif && !cote;
+  const pose = objet ? (vif?.id === objet.id ? vif.pose : poseSurLeMur(face, objet, solY)) : null;
+  const rect = pose && contour(pose);
+  const reglable = !!objet && !estVerrouille(objet) && !!bornesDeLargeur(objet.modele);
+  const poignees = rect && reglable && !cote && (!vif || vif.main !== 'glisse');
+  const couvert = tiroir ? H_TIROIR + basBarre : cote ? 320 : H_BARRE + basBarre + 8;
+  const mx = rect ? rect.x + rect.w / 2 : 0;
+  const raisons = vif
+    ? [vif.x && { a: vif.x, w: vif.x.raison.length * 7.4 * grossi + 24 }, vif.y && { a: vif.y, w: vif.y.raison.length * 7.4 * grossi + 24 }].filter((x): x is { a: Aimant; w: number } => !!x)
+    : [];
+  const hPuce = 30 * grossi;
+  const puces = rect
+    ? raisons.map((r, i) => ({
+        ...r,
+        x: Math.min(layout.w - 16 - r.w, Math.max(16, (r.a.axe === 'x' ? aLEcran({ x: lieu(r.a, pose!), y: pose!.y }).sx : mx) - r.w / 2)),
+        y: Math.max(hautTete + 52, rect.y - (i + 1) * (hPuce + 6) - (vif?.main === 'glisse' ? 8 : 40)),
+      }))
+    : [];
+  const cotes =
+    objet && pose && rect && !tiroir
+      ? cotesDuMur({
+          face,
+          pose,
+          reperes: reperesDe(objet.modele),
+          distances: distancesDuMur(face, pose, reperesDe(objet.modele), { sauf: objet.id, longueur: reglable && vif?.main !== 'glisse' }),
+          sauf: objet.id,
+          versLEcran: (p) => aLEcran(p),
+          objet: rect,
+          prises: [
+            ...puces.map((p) => ({ x: p.x, y: p.y, w: p.w, h: hPuce })),
+            ...(poignees ? [rect.x, rect.x + rect.w].map((x) => ({ x: x - 12, y: rect.y + rect.h / 2 - 12, w: 24, h: 24 })) : []),
+          ],
+          doigt: tirant ? vif!.doigt : null,
+          zone: { x0: 0, x1: layout.w, y0: hautTete + 48, y1: layout.h - couvert },
+          ecrire: ecartEnClair,
+          grossi,
+        })
+      : [];
+  const trait = (k: string, a: { sx: number; sy: number }, b: { sx: number; sy: number }, o: { tirets?: boolean; bouts?: boolean } = {}) => {
+    const l = Math.hypot(b.sx - a.sx, b.sy - a.sy) || 1;
+    const [nx, ny] = [(-(b.sy - a.sy) / l) * 5, ((b.sx - a.sx) / l) * 5];
+    const d =
+      `M${a.sx} ${a.sy}L${b.sx} ${b.sy}` +
+      (o.bouts ? [a, b].map((p) => `M${p.sx - nx} ${p.sy - ny}L${p.sx + nx} ${p.sy + ny}`).join('') : '');
+    return (
+      <React.Fragment key={k}>
+        <Path d={d} stroke="#FFFFFF" strokeOpacity={0.85} strokeWidth={4.5} strokeLinecap="round" fill="none" />
+        <Path d={d} stroke="#1F5BFF" strokeWidth={2} strokeLinecap="round" strokeDasharray={o.tirets ? '5 5' : undefined} fill="none" />
+      </React.Fragment>
+    );
+  };
+  const zoneDe = (o: ObjectData): Cadre => {
+    const r = o.id === objet?.id && rect ? rect : contour(poseSurLeMur(face, o, solY));
+    const w = Math.max(44, r.w);
+    // Petit, il se prend jusqu'à un doigt plus bas : la main ne le cache pas.
+    const h = r.h < 44 ? r.h + 44 : r.h;
+    return { x: r.x - (w - r.w) / 2, y: r.y, w, h };
+  };
+  const rayons = useMemo(rayonsDuMur, []);
+
+  if (!vue.posee) return null;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="poser-au-mur">
+      {/* Celui qu'on a choisi passe devant les autres : deux étagères proches se disputent la même place. */}
+      {[...duMur].sort((a, b) => Number(a.id === choisi) - Number(b.id === choisi)).map((o) =>
+        cote ? null : (
+          <PriseAuMur key={o.id} testID={`objet-au-mur-${o.id}`} nom={nomDuMeuble(o)} indice="Touchez deux fois pour régler sa place" choisie={o.id === choisi} zone={zoneDe(o)} geste={gesteDe(o, 'glisse')} />
+        ),
+      )}
+      <Svg width={layout.w} height={layout.h} style={StyleSheet.absoluteFill} pointerEvents="none">
+        {rect && (
+          <Rect x={rect.x - 4} y={rect.y - 4} width={rect.w + 8} height={rect.h + 8} rx={7} fill="none" stroke="#1F5BFF" strokeWidth={2} />
+        )}
+        {raisons.map(({ a }, i) => {
+          const v = lieu(a, pose!);
+          const [p, q] = a.axe === 'x' ? [aLEcran({ x: v, y: a.de }), aLEcran({ x: v, y: a.a })] : [aLEcran({ x: a.de, y: v }), aLEcran({ x: a.a, y: v })];
+          return <Line key={i} x1={p.sx} y1={p.sy} x2={q.sx} y2={q.sy} stroke="#1F5BFF" strokeWidth={2} strokeDasharray="6 5" />;
+        })}
+        {cotes.map((k) => (
+          <React.Fragment key={k.cle}>
+            {k.rappel && trait(`${k.cle}-r`, k.rappel.de, k.rappel.a, { tirets: true })}
+            {trait(k.cle, k.de, k.a, { bouts: true })}
+          </React.Fragment>
+        ))}
+      </Svg>
+      {poignees &&
+        rect &&
+        (['gauche', 'droite'] as const).map((b) => (
+          <PriseAuMur
+            key={b}
+            testID={`poignee-${b}`}
+            nom={`Bout ${b === 'gauche' ? 'gauche' : 'droit'} : tirer pour changer la longueur`}
+            zone={{ x: (b === 'gauche' ? rect.x : rect.x + rect.w) - POIGNEE / 2, y: rect.y + rect.h / 2 - POIGNEE / 2, w: POIGNEE, h: POIGNEE }}
+            geste={gesteDe(objet!, b)}>
+            <View style={s.poignee} />
+          </PriseAuMur>
+        ))}
+      {puces.map((p, i) => (
+        <View key={i} pointerEvents="none" style={[s.raison, { left: p.x, top: p.y, width: p.w, height: hPuce }]}>
+          <Text style={s.raisonTexte} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.6}>{p.a.raison}</Text>
+        </View>
+      ))}
+      {cotes.map((k) => {
+        const e = k.etiquette;
+        const debord = Math.max(4, (44 - e.h) / 2);
+        return (
+          <Presse
+            key={k.cle}
+            testID={`distance-${k.cle}`}
+            disabled={tirant}
+            hitSlop={{ top: debord, bottom: debord, left: 4, right: 4 }}
+            style={[s.cote, { left: e.x, top: e.y, width: e.w, height: e.h, borderRadius: e.h / 2 }, cote === k.cle && s.coteEcrite]}
+            accessibilityRole="button"
+            accessibilityLabel={`${NOMS[k.cle]}, ${ecartEnClair(k.valeur)}`}
+            accessibilityHint="Écrire une autre valeur"
+            onPress={() => {
+              if (estVerrouille(objet)) return dire('Cet objet est verrouillé.');
+              haptic('leger');
+              finirLaCote();
+              setCote(k.cle);
+            }}>
+            <Text style={[s.coteTexte, cote === k.cle && s.coteTexteEcrite]} numberOfLines={1} maxFontSizeMultiplier={1.6}>
+              {ecartEnClair(k.valeur)}
+            </Text>
+          </Presse>
+        );
+      })}
+
+      {/* ---------------------------------------------------- les boutons */}
+      <View style={[s.haut, { top: hautTete }]} pointerEvents="box-none">
+        <Verre>
+          <Presse style={s.rond} accessibilityRole="button" accessibilityLabel="Retour" accessibilityHint="Ce qui est posé reste" onPress={finir}>
+            <BackChevron color={c.ink} />
+          </Presse>
+        </Verre>
+        <Presse style={s.fini} accessibilityRole="button" accessibilityLabel="Terminer" onPress={finir} testID="finir-le-mur">
+          <Svg width={24} height={24} viewBox="0 0 24 24">
+            <Path d={SOLAIRES.coche} fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        </Presse>
+      </View>
+      {faits > 0 && !tirant && !cote && (
+        <Verre style={[s.annuler, { bottom: couvert + 8 }]}>
+          <Presse
+            style={s.rond}
+            accessibilityRole="button"
+            accessibilityLabel="Annuler"
+            onPress={() => {
+              haptic('leger');
+              useScanStore.getState().undo();
+              setFaits((n) => n - 1);
+            }}>
+            <Svg width={21} height={21} viewBox="0 0 24 24">
+              <Path d="M9 5 4 10l5 5M4 10h10.5a5.5 5.5 0 0 1 0 11H11" fill="none" stroke={c.ink} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </Presse>
+        </Verre>
+      )}
+      {mot && !cote && (
+        <View style={[s.mot, { bottom: couvert + 62 }]} pointerEvents="none">
+          <Text style={s.motTexte} maxFontSizeMultiplier={1.4}>{mot}</Text>
+        </View>
+      )}
+      {!tirant && !cote && !tiroir && !objet && (
+        <Presse style={[s.ajouter, { bottom: basBarre + 8 }]} accessibilityRole="button" accessibilityLabel="Poser un objet" onPress={() => setTiroir('poser')}>
+          <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Path d="M12 5v14M5 12h14" stroke="#FFFFFF" strokeWidth={2.6} strokeLinecap="round" />
+          </Svg>
+          <Text style={s.ajouterTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>Poser un objet</Text>
+        </Presse>
+      )}
+      {!tirant && !cote && !tiroir && objet && (
+        <Verre rayon={24} style={[s.barre, { bottom: basBarre }]}>
+          {teintes ? (
+            <>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.teintes}>
+                {TEINTES_MEUBLES.map((t) => {
+                  const prise = (objet.teinte ?? '').toLowerCase() === (t.cle === TEINTE_ORIGINE ? '' : t.hex.toLowerCase());
+                  return (
+                    <Presse key={t.cle} style={[s.teinte, prise && s.teintePrise]} accessibilityRole="button" accessibilityLabel={t.nom} accessibilityState={{ selected: prise }} onPress={() => teindre(t.cle, t.hex)}>
+                      <View style={[s.teinteRond, { backgroundColor: t.hex }]} />
+                    </Presse>
+                  );
+                })}
+              </ScrollView>
+              <CroixFermer nom="Fermer les couleurs" onFermer={() => setTeintes(false)} style={s.croixTeintes} />
+            </>
+          ) : (
+            (
+              [
+                ['Remplacer', SOLAIRES.meubler, () => setTiroir('remplacer'), true],
+                ['Couleur', ICONE_PINCEAU, () => setTeintes(true), laTeinteSeVoit(objet)],
+                ['Dupliquer', SOLAIRES.dupliquer, doubler, true],
+                ['Retirer', SOLAIRES.supprimer, retirer, true],
+              ] as [string, string, () => void, boolean][]
+            )
+              .filter((x) => x[3])
+              .map(([nom, icone, faire]) => (
+                <Presse key={nom} style={s.action} accessibilityRole="button" accessibilityLabel={nom} accessibilityShowsLargeContentViewer accessibilityLargeContentTitle={nom} onPress={faire}>
+                  <Svg width={22} height={22} viewBox="0 0 24 24">
+                    <Path d={icone} fill={nom === 'Retirer' ? c.dangerTexte : c.ink} fillRule="evenodd" />
+                  </Svg>
+                  <Text style={[s.actionTexte, nom === 'Retirer' && s.danger]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={PLAFOND_BARRE}>{nom}</Text>
+                </Presse>
+              ))
+          )}
+        </Verre>
+      )}
+      {cote && objet && (
+        <PaveDeCote key={cote} titre={NOMS[cote]} actuelle={ecartEnClair(cotes.find((k) => k.cle === cote)?.valeur ?? 0)} bas={marges.bottom} essayer={essayer} onFini={finirLaCote} />
+      )}
+      {tiroir && !tirant && (
+        <Tiroir
+          titre={tiroir === 'remplacer' ? 'Remplacer' : 'Poser sur ce mur'}
+          rayons={rayons}
+          depart={objet?.modele}
+          bas={basBarre}
+          onChoisir={choisir}
+          onFermer={() => setTiroir(null)}
+        />
+      )}
+    </View>
+  );
+}
+
+/** Étirée par la gauche, une étagère garde en place ce qu'on y a posé. */
+function etirer(o: ObjectData, avant: Pose, apres: Pose): ObjectData {
+  if (!garnie(o.modele)) return o;
+  const versLaGauche = avant.x - avant.w / 2 - (apres.x - apres.w / 2);
+  return Math.abs(avant.w - apres.w) < 1e-6 ? o : { ...o, attributes: decorFixe(o.attributes, versLaGauche) };
+}
+
+/** Là où l'aimant se trace : un centre, un bord, un dessus. */
+function lieu(a: Aimant, p: Pose): number {
+  if (a.axe === 'x') return a.raison.startsWith('Bord gauche') ? a.v - p.w / 2 : a.raison.startsWith('Bord droit') ? a.v + p.w / 2 : a.v;
+  return /^(Même haut que|Haut de la porte)/.test(a.raison) ? a.v + p.h : a.v;
+}
+
+function Tiroir({ titre, rayons, depart, bas, onChoisir, onFermer }: {
+  titre: string;
+  rayons: ReturnType<typeof rayonsDuMur>;
+  /** Remplacer un cadre ouvre les cadres. */
+  depart?: string;
+  bas: number;
+  onChoisir: (i: CatalogItem) => void;
+  onFermer: () => void;
+}) {
+  const s = getStyles(useTheme());
+  const [rayon, setRayon] = useState(() => Math.max(0, rayons.findIndex((r) => r.articles.some((i) => i.key === depart))));
+  const defile = useRef<ScrollView>(null);
+  const garde = useCallback((i: number) => {
+    haptic('leger');
+    setRayon(i);
+    defile.current?.scrollTo({ x: 0, animated: false });
+  }, []);
+  return (
+    <View style={[s.tiroir, { paddingBottom: bas }]} testID="tiroir-du-mur">
+      <View style={s.tiroirTete}>
+        <Text style={s.tiroirTitre} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.3}>{titre}</Text>
+        <CroixFermer onFermer={onFermer} />
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rayons} style={s.rayonsCadre}>
+        {rayons.map((r, i) => (
+          <Presse key={r.nom} style={[s.rayon, i === rayon && s.rayonPris]} accessibilityRole="button" accessibilityLabel={r.nom} accessibilityState={{ selected: i === rayon }} onPress={() => garde(i)}>
+            <Text style={[s.rayonTexte, i === rayon && s.rayonTextePris]} maxFontSizeMultiplier={PLAFOND_BARRE}>{r.nom}</Text>
+          </Presse>
+        ))}
+      </ScrollView>
+      <ScrollView ref={defile} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.articles}>
+        {rayons[rayon].articles.map((i) => (
+          <Presse key={i.key} style={s.article} accessibilityRole="button" accessibilityLabel={`${i.label}, ${ecartEnClair(i.w)}`} onPress={() => onChoisir(i)}>
+            <VignetteMeuble objet={{ id: i.key, category: i.category, modele: i.key, width: i.w, depth: i.d, height: i.h }} largeur={92} hauteur={60} />
+            <Text style={s.articleNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>{i.label}</Text>
+            <Text style={s.articleCote} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>{ecartEnClair(i.w)}</Text>
+          </Presse>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+const getStyles = themedStyles((c: Palette) =>
+  StyleSheet.create({
+    haut: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between' },
+    rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    fini: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' },
+    annuler: { position: 'absolute', right: 12 },
+    poignee: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: '#1F5BFF' },
+    raison: { position: 'absolute', borderRadius: 15, backgroundColor: '#1F5BFF', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+    raisonTexte: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' },
+    cote: {
+      position: 'absolute', backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center',
+      shadowColor: '#0B0D12', shadowOpacity: 0.18, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
+    },
+    coteEcrite: { backgroundColor: '#1F5BFF' },
+    coteTexte: { color: '#1C56F5', fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    coteTexteEcrite: { color: '#FFFFFF' },
+    mot: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
+    motTexte: { color: '#FFFFFF', backgroundColor: 'rgba(11,13,18,0.86)', overflow: 'hidden', borderRadius: 16, paddingHorizontal: 14, paddingVertical: 9, fontSize: 14.5, fontWeight: '600', textAlign: 'center' },
+    ajouter: { position: 'absolute', alignSelf: 'center', height: 52, borderRadius: 26, backgroundColor: c.blue, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 22 },
+    ajouterTexte: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+    barre: { position: 'absolute', left: 12, right: 12, height: H_BARRE, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6 },
+    action: { flex: 1, height: H_BARRE, alignItems: 'center', justifyContent: 'center', gap: 4 },
+    actionTexte: { color: c.ink, fontSize: 12, fontWeight: '600' },
+    danger: { color: c.dangerTexte },
+    teintes: { alignItems: 'center', paddingHorizontal: 6, gap: 2 },
+    teinte: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: 'transparent' },
+    teintePrise: { borderColor: c.blue },
+    teinteRond: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: c.lineStrong },
+    croixTeintes: { marginLeft: 6, marginRight: 6 },
+    tiroir: {
+      position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 12,
+      shadowColor: '#0B0D12', shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: -4 },
+    },
+    tiroirTete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, marginBottom: 8 },
+    tiroirTitre: { flex: 1, color: c.ink, fontSize: 18, fontWeight: '700' },
+    rayonsCadre: { flexGrow: 0 },
+    rayons: { paddingHorizontal: 16, gap: 8, paddingBottom: 10 },
+    rayon: { minHeight: 36, borderRadius: 18, paddingHorizontal: 14, justifyContent: 'center', backgroundColor: c.surfaceSunken },
+    rayonPris: { backgroundColor: c.blue },
+    rayonTexte: { color: c.ink, fontSize: 14, fontWeight: '600' },
+    rayonTextePris: { color: '#FFFFFF' },
+    articles: { paddingHorizontal: 16, gap: 10 },
+    article: { width: 112, borderRadius: radius.md, borderWidth: 1, borderColor: c.line, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 6 },
+    articleNom: { color: c.ink, fontSize: 13, fontWeight: '600', marginTop: 2 },
+    articleCote: { color: c.inkSoft, fontSize: 12.5 },
+  }),
+);

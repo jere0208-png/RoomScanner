@@ -26,6 +26,7 @@ import {
   passerLaMaquette,
   poserLeveeDeMaquette,
   poserOrbiteDeMaquette,
+  saitTenir,
 } from 'react-native-room-scan';
 import {
   cameraOrbite,
@@ -129,7 +130,8 @@ import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } fro
 import { apresUnAppui, groupesDeLaPlaque } from '../geometry/allumage';
 import { lesAppliques, lesLampes } from '../geometry/lampes';
 import { type CeilingFixture } from '../geometry/ceiling';
-import { enInclinant, type CadreDeLaMaquette } from '../ui/vueMaquette';
+import { enInclinant, vueEntre, type CadreDeLaMaquette } from '../ui/vueMaquette';
+import { type CadreDuMur } from '../geometry/vueDuMur';
 import {
   PASSAGE,
   dureeDuRetour,
@@ -579,7 +581,35 @@ interface Props {
    * dernière construction ; à la reprise, elle se rebâtit UNE fois.
    */
   enPause?: boolean;
+  /**
+   * POSER AU MUR (voir `PoserAuMur`) — un cadre à soi, face au mur : la vue y vole
+   * depuis ce qui est à l'écran, et en revient quand il s'en va. Le plafond se voit.
+   */
+  cadre?: CadreDuMur | null;
+  /** Ce que la pose tient à part : absent du lot des meubles et des lampes dessinées. */
+  hors?: readonly string[];
+  /** Un appui sur la maquette. Vrai : il a servi, la vue n'en fait rien d'autre. */
+  onAppui?: (x: number, y: number, vue: VueDeLaMaquette) => boolean;
+  /** Ce qui se pose par-dessus, calé sur la caméra du moment. */
+  surCouche?: (vue: VueDeLaMaquette) => React.ReactNode;
 }
+
+/** Ce qu'il faut savoir de la maquette pour dessiner dessus, et pour y toucher. */
+export interface VueDeLaMaquette {
+  /** La clé de la vue native (voir `tenirUnObjet`). */
+  cle: string;
+  orbite: number[];
+  layout: { w: number; h: number };
+  scene: Scene;
+  /** L'image est là, et la vue ne vole plus. */
+  posee: boolean;
+  /** Décaler la vue, en points : un mur trop long suit l'objet. */
+  decaler: (dx: number) => void;
+}
+
+/** Le vol vers un mur, et le retour (ms). */
+const VOL = 460;
+const AUCUN_HORS: readonly string[] = [];
 
 /**
  * Vue 3D axonométrique du scan, dérivée des mêmes données paramétriques
@@ -644,6 +674,10 @@ export function Iso3DView({
   decor = false,
   enPause = false,
   essai = null,
+  cadre = null,
+  hors = AUCUN_HORS,
+  onAppui,
+  surCouche,
 }: Props) {
   /*
     LE MODE ÉLECTRICITÉ, LU À LA SOURCE — comme pour le plan (voir
@@ -1522,7 +1556,7 @@ export function Iso3DView({
             */
             showSurfaces: showSurfaces || dedans,
             showSol: showSol || dedans,
-            plafonds: dedans,
+            plafonds: dedans || !!cadre,
             showTextures,
             floors,
             rooms,
@@ -1596,6 +1630,7 @@ export function Iso3DView({
       focusRoomId,
       enPause,
       natif,
+      !!cadre,
     ],
   );
   sceneGelee.current = scene;
@@ -1605,7 +1640,9 @@ export function Iso3DView({
   // la moyenne dépend de la finesse du découpage. La scène ne change plus de
   // finesse en cours de geste, mais la règle reste la bonne — un centre qui
   // dépend du nombre de points est un centre qui bouge pour rien.
-  const { center, radius3d } = useMemo(() => sceneFraming(faces), [faces]);
+  const cadrage = useMemo(() => sceneFraming(faces), [faces]);
+  const center = cadre?.centre ?? cadrage.center;
+  const radius3d = cadre?.rayon ?? cadrage.radius3d;
   /** Le haut des murs : à la verticale, c'est lui qui est à l'échelle du plan (voir `avanceDeLaCible`). */
   /** Les façades à coter : elles ne dépendent pas de l'angle de vue. */
   const mursDessines = useMemo(
@@ -1662,11 +1699,11 @@ export function Iso3DView({
       natif
         ? maillageDesMeubles(
             // Un mur isolé ne garde que ses portes : pas de vantail en l'air.
-            (scene.meubles ?? []).filter((m) => !focusWallId || !m.murId || m.murId === focusWallId),
+            (scene.meubles ?? []).filter((m) => !hors.includes(m.id) && (!focusWallId || !m.murId || m.murId === focusWallId)),
             [
               ...groupesDesAppareils(
                 habillerLesTableaux(
-                  (scene.appareils ?? []).filter((a) => !focusWallId || !a.wallId || a.wallId === focusWallId),
+                  (scene.appareils ?? []).filter((a) => !hors.includes(a.id) && (!focusWallId || !a.wallId || a.wallId === focusWallId)),
                   rail,
                 ),
               ),
@@ -1674,7 +1711,7 @@ export function Iso3DView({
             ],
           )
         : null,
-    [natif, scene, focusWallId, rail],
+    [natif, scene, focusWallId, rail, hors],
   );
 
   /*
@@ -1752,8 +1789,38 @@ export function Iso3DView({
   const [secoursOrbite, setSecoursOrbite] = useState<number[] | null>(null);
   const [secoursLevee, setSecoursLevee] = useState<{ k: number; solY: number } | null>(null);
   const cleOrbite = orbite.join(',');
+  /*
+    LE VOL VERS UN MUR — le cadre change d'un coup (la pièce seule, un autre centre,
+    un autre recul) ; l'œil, lui, part de ce qui est à l'écran. La carte graphique
+    mène la course, comme pour le passage du plan à la maquette.
+  */
+  const cadreDAvant = useRef({ cadre, centre: center, rayon: rayonCadre, vue: view });
+  const [enVol, setEnVol] = useState(false);
+  const volAFaire = cadreDAvant.current.cadre !== cadre;
   useLayoutEffect(() => {
-    if (!vueNativeMontee || !orbiteFinie) return;
+    const avant = cadreDAvant.current;
+    cadreDAvant.current = { cadre, centre: center, rayon: rayonCadre, vue: view };
+    if (avant.cadre === cadre || !vueNativeMontee || !orbiteFinie || typeof passerLaMaquette !== 'function') return;
+    const poses: number[] = [];
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const k = 1 - Math.pow(1 - t, 3);
+      const mi = (a: number, b: number) => a + (b - a) * k;
+      const c0 = avant.centre;
+      poses.push(1, ...cameraOrbite(
+        // L'échelle dépend du recul : elle se mêle avec lui, sinon le zoom sauterait en route.
+        { ...vueEntre(avant.vue, view, k), zoom: (mi(avant.vue.zoom / avant.rayon, view.zoom / rayonCadre)) * mi(avant.rayon, rayonCadre) },
+        { x: mi(c0.x, center.x), y: mi(c0.y, center.y), z: mi(c0.z, center.z) },
+        mi(avant.rayon, rayonCadre), layout, hautDesMurs,
+      ));
+    }
+    const parti = passerLaMaquette(cleMaquette, poses, 1, 0, reduireLesAnimations() ? 0 : VOL, true, () => setEnVol(false));
+    if (parti) setEnVol(true);
+    // Le vol ne part que d'un changement de cadre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cadre, view, center, rayonCadre]);
+  useLayoutEffect(() => {
+    if (!vueNativeMontee || !orbiteFinie || volAFaire) return;
     const pose =
       typeof poserOrbiteDeMaquette === 'function' && poserOrbiteDeMaquette(cleMaquette, orbite);
     if (!pose) setSecoursOrbite(orbite);
@@ -3155,8 +3222,17 @@ export function Iso3DView({
    * l'on ne désignerait plus rien. Le partage se lit sans notice : ce qui
    * commande allume, ce qui consomme montre d'où il vient.
    */
+  const vueDuMoment: VueDeLaMaquette = {
+    cle: cleMaquette,
+    orbite,
+    layout,
+    scene,
+    posee: estPrete && !enVol && !volAFaire,
+    decaler: (dx) => update({ ...viewRef.current, ox: viewRef.current.ox + dx }),
+  };
   const basculerRef = useRef<((tx: number, ty: number) => void) | null>(null);
   basculerRef.current = (tx, ty) => {
+    if (onAppui?.(tx, ty, vueDuMoment)) return;
     const cibles = renduRef.current?.ciblesInter ?? [];
     let touchee: (typeof cibles)[number] | null = null;
     let plusProche = Infinity;
@@ -3284,6 +3360,7 @@ export function Iso3DView({
               textures={maquette.textures}
               texturees={maquette.texturees}
               meubles={meublesNatifs ?? undefined}
+              {...(hors.length > 0 || saitTenir() ? { hors: hors as string[] } : null)}
               voile={!solidWalls}
               facadesOuvertes={cutaway === true}
               orbite={orbiteDeLaVue}
@@ -3304,7 +3381,7 @@ export function Iso3DView({
             )
           )}
           {/* Pendant le passage, cotes et noms s'effacent : ils ne suivent pas ce qui se déplie. */}
-          <Animated.View
+          {cadre || enVol || volAFaire ? null : <Animated.View
             style={[
               RoomScanCanvas || natif ? StyleSheet.absoluteFill : undefined,
               voileDesNoms ? { opacity: voileDesNoms } : undefined,
@@ -3932,7 +4009,7 @@ export function Iso3DView({
               />
             )}
           </Svg>
-          </Animated.View>
+          </Animated.View>}
           {attenteNative && (
             <View
               testID="maquette-attente"
@@ -3955,6 +4032,7 @@ export function Iso3DView({
           )}
         </View>
       )}
+      {surCouche && layout.w > 0 && surCouche(vueDuMoment)}
     </View>
   );
 }

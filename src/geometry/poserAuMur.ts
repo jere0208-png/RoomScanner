@@ -725,3 +725,37 @@ export function murDeLObjet(walls: WallSeg[], o: MeubleVu): { mur: string; vers:
   }
   return mieux && { mur: mieux.mur, vers: { x: dos.x + n.x, z: dos.z + n.z } };
 }
+
+// ------------------------------------------------------------- le double
+
+/** L'écart qu'un double prend quand rien d'autre n'en donne un : entre deux cadres, entre deux étagères. */
+const ECART_COTE = 0.1;
+const ECART_DESSUS = 0.3;
+
+/**
+ * OÙ VA LE DOUBLE (vote 47) : aligné sur le premier, et à l'écart déjà pris sur ce
+ * mur par ses pareils. Une étagère se double au-dessus ou au-dessous ; un cadre, à
+ * côté. Null si rien de sa taille n'entre plus ici.
+ */
+export function placeDuDouble(face: FaceDePose, p: Pose, reperes: Repere[], id: string): Pose | null {
+  // Le premier compte comme les autres : le double ne se pose pas dessus.
+  const moi: Repere = { id, nom: '', genre: 'meuble', x0: p.x - p.w / 2, x1: p.x + p.w / 2, y0: p.y, y1: p.y + p.h, z0: 0, z1: p.d };
+  const obstacles = obstaclesPour([...reperes.filter((r) => r.id !== id), moi], p.d);
+  const pareils = reperes.filter((r) => r.id !== id && auMur(r));
+  const ecart = (axe: 'x' | 'y', sinon: number) => {
+    const e = pareils
+      .filter((r) => (axe === 'x' ? r.y0 < moi.y1 && r.y1 > moi.y0 : r.x0 < moi.x1 && r.x1 > moi.x0))
+      .map((r) => (axe === 'x' ? Math.max(r.x0 - moi.x1, moi.x0 - r.x1) : Math.max(r.y0 - moi.y1, moi.y0 - r.y1)))
+      .filter((v) => v > 0.01 && v < 1);
+    return e.length > 0 ? Math.min(...e) : sinon;
+  };
+  const [ex, ey] = [ecart('x', ECART_COTE), ecart('y', ECART_DESSUS)];
+  const cote = [{ ...p, x: p.x + p.w + ex }, { ...p, x: p.x - p.w - ex }];
+  const aplomb = [{ ...p, y: p.y + p.h + ey }, { ...p, y: p.y - p.h - ey }];
+  const couchee = p.w >= 0.6 && p.h < 0.45 && p.d > 0.1;
+  const essais = couchee ? [...aplomb, ...cote] : [...cote, ...aplomb];
+  const mieux = essais.find((q) => q.y > 0.25 && tientLa(face, q, obstacles));
+  if (mieux) return mieux;
+  const q = placeLaPlusProche(face, p, p, obstacles);
+  return q && { ...p, ...q };
+}

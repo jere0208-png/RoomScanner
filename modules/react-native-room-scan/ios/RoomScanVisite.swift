@@ -1911,7 +1911,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     - BOUGER pose trois nombres, comme la caméra, sans passer par les propriétés.
     - LÂCHER ne sert qu'à retirer. Un objet posé reste ici jusqu'à ce que le lot qui
       le contient de nouveau soit accroché, dans la même image : ni trou, ni double.
-      `hors` le dit, avec `meubles` : ce que ce lot-là ne contient pas.
+      `hors` le dit, avec `meubles` : ce que ce lot-là ne contient pas. Vide, le lot
+      contient tout, et plus rien n'est tenu.
   */
   private final class Tenu {
     let noeud = SCNNode()
@@ -1922,8 +1923,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     var ordre = 0
     /// Ses matières, tant que ses groupes ne changent pas : une planche étirée garde son bois.
     var signature: [Float] = []
-    /// Un lot qui ne le contient pas a été accroché : le prochain qui le contient le remplace.
-    var sorti = false
   }
   private var tenus: [String: Tenu] = [:]
   private var ordreDesPlaces = 0
@@ -2053,16 +2052,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     if premiereAnnoncee { vue.setNeedsDisplay() } else { reveiller(0.2) }
   }
 
-  /// Un lot vient d'être accroché : il reprend ceux qu'il contient, les autres restent à part.
+  /// Un lot complet vient d'être accroché : il contient ce qu'on tenait, tel qu'on l'a laissé.
   private func rendreLesTenus(hors: Set<String>) {
-    for (id, t) in tenus {
-      if hors.contains(id) {
-        t.sorti = true
-      } else if t.sorti {
-        t.noeud.removeFromParentNode()
-        tenus.removeValue(forKey: id)
-      }
-    }
+    guard hors.isEmpty else { return }
+    for t in tenus.values { t.noeud.removeFromParentNode() }
+    tenus.removeAll()
   }
 
   // ------------------------------------------------------------- meubles
