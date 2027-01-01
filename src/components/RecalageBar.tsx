@@ -89,7 +89,7 @@ export function RecalageBar({
           {texte}
         </Text>
         <Presse
-          accessibilityLabel="Terminer le recalage"
+          accessibilityLabel="Terminer l’alignement"
           hitSlop={DEBORD_DOIGT}
           onPress={onTerminer}>
           <Text style={s.fini}>Terminé</Text>

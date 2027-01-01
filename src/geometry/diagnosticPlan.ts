@@ -25,6 +25,7 @@ import { checkPlan } from './diagnostics';
 import { deLaPiece } from './passage';
 import { dansLeBati } from './poche';
 import { ECLAT, roomParts, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
+import { pluriel } from '../ui/mots';
 
 export interface PlanADiagnostiquer {
   name?: string;
@@ -461,13 +462,13 @@ export function rapportDuDiagnostic(e: {
   }
   l.push('', 'Le plan :');
   l.push(
-    `  ${r.murs} murs, ${r.portes} porte(s), ${r.fenetres} fenêtre(s), ${r.passages} passage(s), ` +
-      `${r.pieces} pièce(s) dont ${r.piecesOuvertes} ouverte(s), ${r.meubles} meuble(s), ` +
-      `${r.appareils} appareil(s), ${r.niveaux} niveau(x), ${m2(r.surface)}, ` +
+    `  ${pluriel(r.murs, 'mur')}, ${pluriel(r.portes, 'porte')}, ${pluriel(r.fenetres, 'fenêtre')}, ${pluriel(r.passages, 'passage')}, ` +
+      `${pluriel(r.pieces, 'pièce')} dont ${pluriel(r.piecesOuvertes, 'ouverte')}, ${pluriel(r.meubles, 'meuble')}, ` +
+      `${pluriel(r.appareils, 'appareil')}, ${pluriel(r.niveaux, 'niveau', 'niveaux')}, ${m2(r.surface)}, ` +
       `hauteur ${metres(r.hauteur)}`,
   );
   for (const p of e.diag.pieces) {
-    l.push(`  ${p.nom} : ${p.murs} murs, ${m2(p.aire)}, ${p.fermee ? 'fermée' : 'OUVERTE'}`);
+    l.push(`  ${p.nom} : ${pluriel(p.murs, 'mur')}, ${m2(p.aire)}, ${p.fermee ? 'fermée' : 'OUVERTE'}`);
   }
   l.push('');
   const qui = [e.contexte.version && `EchoPlan ${e.contexte.version}`, e.contexte.appareil, e.contexte.systeme]
