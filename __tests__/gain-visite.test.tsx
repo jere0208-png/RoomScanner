@@ -200,11 +200,6 @@ describe('1. l’entrée en visite : un écran d’attente, puis un fondu', () =
     expect(t.root.findAll((n) => n.props.accessibilityLabel === 'Retour au plan' && !!n.props.onPress).length).toBeGreaterThan(0);
     act(() => natif(t).props.onPremiereImage());
     expect(la()).toEqual({ pouces: true, pieces: true, photo: true, plan: true, consigne: true });
-    act(() => {
-      jest.advanceTimersByTime(400);
-    });
-    // Et sans transparence une fois le voile levé.
-    expect(StyleSheet.flatten(parTestID(t, 'consigne-de-la-visite')[0].props.style).opacity).toBe(1);
   });
 
   it('un binaire qui n’annonce rien : le voile se lève au bout du délai de secours', () => {

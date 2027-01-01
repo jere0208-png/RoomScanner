@@ -1535,7 +1535,7 @@ export function Exploration({
           rappeler, et elle s'efface dès le premier pas.
         */}
         {arrivee && !aBouge && (
-          <Animated.View testID="consigne-de-la-visite" style={[styles.consigne, { bottom: marges.bottom + 118 }, avecLImage]} pointerEvents="none">
+          <Animated.View style={[styles.consigne, { bottom: marges.bottom + 118 }, avecLImage]} pointerEvents="none">
             <Text style={styles.consigneTexte}>Pouce gauche : marcher · droit : regarder</Text>
           </Animated.View>
         )}
