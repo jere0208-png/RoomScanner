@@ -5198,7 +5198,7 @@ function rangerLeTableau(t: TableauExistant): TableauExistant {
 let essaiABlanc: { etat: ScanState; ecrit: boolean } | null = null;
 
 /** Ce que porte l'identifiant d'une pièce posée à côté : son niveau, et la marque de son passage (voir `empilerUnReleve`). */
-const PASSAGE_POSE = /^(room--?\d+-p[0-9a-z]+)-\d+$/;
+const PASSAGE_POSE = /^(room--?\d+-p[0-9a-z]+(?:-[0-9a-z]+)*)-\d+$/;
 
 /**
  * POSÉES ENSEMBLE, ELLES GLISSENT ENSEMBLE. Une chambre et sa salle d'eau vues

@@ -32,6 +32,7 @@ import {
   evierDeCuisine,
   joint,
   livres,
+  matiereDeFacade,
   meubleHaut,
   pieds,
   poignee,
@@ -150,7 +151,7 @@ function montants(a: Atelier, W: number, D: number, h: number, e: number, mat: M
 }
 
 /** Les bois et laques d'un meuble de cuisine : chêne d'origine, laque dès qu'on choisit une couleur. */
-const facade = (c: Commande): [Matiere, string] => [c.teinte ? 'laque' : 'bois', c.teinte ?? TEINTES.chene];
+const facade = (c: Commande): [Matiere, string] => [c.teinte ? matiereDeFacade(c) : 'bois', c.teinte ?? TEINTES.chene];
 
 // --------------------------------------------------------------- la chambre
 
@@ -174,12 +175,13 @@ const armoireCoulissante: Fabrique = (a, { W, D, H }, c) => {
 /** LA COMMODE LARGE : deux colonnes de tiroirs, sur pieds. */
 const commodeLarge: Fabrique = (a, { W, D, H }, c) => {
   const bois = c.teinte ?? TEINTES.chene;
+  const corps: Matiere = c.teinte ? matiereDeFacade(c) : 'bois';
   const h = Math.min(0.14, H * 0.18);
-  pieds(a, [-W / 2 + 0.05, W / 2 - 0.05], [-D / 2 + 0.06, D / 2 - 0.05], 0, h, 0.018, 0.012, 'bois', bois);
+  pieds(a, [-W / 2 + 0.05, W / 2 - 0.05], [-D / 2 + 0.06, D / 2 - 0.05], 0, h, 0.018, 0.012, corps, bois);
   const zF = -D / 2 + SAILLIE_BOUTON;
-  a.boite(-W / 2, W / 2, h, H, zF + 0.019, D / 2, 'bois', bois, { r: 0.004 });
+  a.boite(-W / 2, W / 2, h, H, zF + 0.019, D / 2, corps, bois, { r: 0.004, sans: ['bas'] });
   const n = Math.max(2, Math.round((H - h) / 0.22));
-  for (const s of [-1, 1]) tiroirs(a, s < 0 ? -W / 2 + 0.015 : 0.004, s < 0 ? -0.004 : W / 2 - 0.015, h + 0.015, H - 0.025, zF, new Array(n).fill(1), c.teinte ?? TEINTES.laque, 'laque', true);
+  for (const s of [-1, 1]) tiroirs(a, s < 0 ? -W / 2 + 0.015 : 0.004, s < 0 ? -0.004 : W / 2 - 0.015, h + 0.015, H - 0.025, zF, new Array(n).fill(1), c.teinte ?? TEINTES.laque, matiereDeFacade(c), true);
 };
 
 /** LE MIROIR SUR PIED : une glace arrondie en haut, penchée sur sa béquille. */
