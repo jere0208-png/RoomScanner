@@ -93,7 +93,8 @@ import {
   roomInputsOf,
   usageConnu,
   estCuisine,
-  roomUse,
+  marquerCuisines,
+  usageDe,
   wallToRooms,
 } from '../geometry/nfc15100';
 import { assignOpenings } from '../geometry/scene3d';
@@ -210,6 +211,7 @@ function nomDansSaSilhouette(nom: string, dessus: number, large: number, haut: n
   return [`${nom.slice(0, Math.max(1, place - `${dessus}`.length - 2)).trimEnd()}… ${dessus}`];
 }
 
+import { INTERLIGNE, placerLesNoms } from '../geometry/nomsDeFace';
 import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
 import { lireCentimetres } from '../ui/saisieCote';
@@ -497,12 +499,12 @@ export function WallElevation({
   // Les plans de travail, comme au contrôle du plan : sans eux, la page du mur
   // déclarait la plaque d'une cuisine ouverte « hors cuisine ».
   const worktops = useMemo(
-    () => (modeElec ? plansDeTravailParMur(walls, rooms, objects) : undefined),
+    () => (modeElec ? plansDeTravailParMur(walls, marquerCuisines(rooms, roomParts(walls, rooms), objects), objects) : undefined),
     [modeElec, walls, rooms, objects],
   );
   const objectif = useMemo(() => {
     if (!normeParle) return null;
-    const inputs = roomInputsOf(rooms, roomParts(walls, rooms));
+    const inputs = roomInputsOf(rooms, roomParts(walls, rooms), objects);
     const w2r = wallToRooms(inputs);
     // Sur une cloison, la pièce de la face qu'on regarde — pas la première
     // trouvée : vue de la cuisine, la pastille comptait les socles du séjour.
@@ -511,8 +513,8 @@ export function WallElevation({
       inputs.find(r => r.id === vue && (w2r.get(wallId) ?? []).includes(r.id)) ??
       inputs.find(r => (w2r.get(wallId) ?? []).includes(r.id));
     if (!mien) return null;
-    const use = roomUse(mien.name, mien.kind);
-    const ouverte = use !== 'cuisine' && estCuisine(mien.name, mien.kind, piecesEquipees(inputs, worktops).has(mien.id));
+    const use = usageDe(mien);
+    const ouverte = use !== 'cuisine' && estCuisine(mien.name, mien.kind, piecesEquipees(inputs, worktops).has(mien.id), mien.usage);
     const req = exigencesDeLaPiece(use, mien.area, ouverte);
     if (req.socles === 0) return null;
     const pose = fixturePlacement(fixtures, walls, inputs);
@@ -525,7 +527,7 @@ export function WallElevation({
       c'est l'utilisateur qui arbitre entre deux vérités.
     */
     const poses =
-      avancementDesPieces(rooms, walls, fixtures).get(mien.id)?.poses ??
+      avancementDesPieces(inputs, walls, fixtures).get(mien.id)?.poses ??
       fixtures.reduce((n, f) => n + socles(f), 0);
     // Cuisine : ce sont les socles du plan de travail qui manquent en
     // premier, et ceux-là se posent à 1,10 m, pas en plinthe.
@@ -547,9 +549,9 @@ export function WallElevation({
         CONFORME, alors que la même pièce nommée « Chambre » en exige trois.
         Le relevé passait, le chantier non.
       */
-      inconnu: !usageConnu(mien.name, mien.kind),
+      inconnu: !mien.usage && !usageConnu(mien.name, mien.kind),
     };
-  }, [normeParle, rooms, walls, fixtures, wallId, wall, side, worktops]);
+  }, [normeParle, rooms, walls, fixtures, objects, wallId, wall, side, worktops]);
 
   /**
    * Les autres constats de la pièce — ceux que le bandeau d'objectif et
@@ -559,7 +561,7 @@ export function WallElevation({
    */
   const constats = useMemo(() => {
     if (!normeParle) return [];
-    const inputs = roomInputsOf(rooms, roomParts(walls, rooms));
+    const inputs = roomInputsOf(rooms, roomParts(walls, rooms), objects);
     const w2r = wallToRooms(inputs);
     const miens = w2r.get(wallId) ?? [];
     return checkElectrical(
@@ -577,7 +579,7 @@ export function WallElevation({
         !!i.roomId &&
         miens.includes(i.roomId),
     );
-  }, [normeParle, rooms, walls, fixtures, wallId, worktops]);
+  }, [normeParle, rooms, walls, objects, fixtures, wallId, worktops]);
 
   // ------------------------------------------------------------- échelle
   const H = wall?.height ?? 2.5;
@@ -887,6 +889,19 @@ export function WallElevation({
       </View>
     );
   }
+
+  // Les silhouettes d'abord, leurs noms ensuite : un nom se pose là où aucune ne le barre.
+  const posees = meublesDuMur.map((m) => {
+    const haut = Math.min(m.top, H);
+    return { m, haut, bas: Math.min(m.base, haut) };
+  });
+  const noms = posees.map(({ m, haut, bas }) =>
+    (m.to - m.from) * scale > 46
+      ? nomDansSaSilhouette(m.nom ?? frCategory(m.category), Math.round(m.top * 100), (m.to - m.from) * scale, (haut - bas) * scale)
+      : null,
+  );
+  const places = placerLesNoms(posees.map(({ m, haut, bas }) => ({ x0: px(m.from), x1: px(m.to), y0: py(haut), y1: py(bas) })), noms);
+  const silhouettes = posees.map((x, k) => ({ ...x, nom: noms[k], ou: places[k] }));
 
   const spec = selected ? FIXTURES[selected.kind] : null;
   const selX = selected ? faceX(face, selected.along) : 0;
@@ -1839,9 +1854,7 @@ export function WallElevation({
               voit maintenant comme il est, et la place libre sous lui aussi.
             */}
               {voirMeubles &&
-                meublesDuMur.map((m, i) => {
-                  const haut = Math.min(m.top, H);
-                  const bas = Math.min(m.base, haut);
+                silhouettes.map(({ m, haut, bas, nom, ou }, i) => {
                   /*
                   CONTRE LE MUR, LE MEUBLE SE VOIT FRANCHEMENT — relevé du
                   patron : les silhouettes en creux (9 % d'opacité, tirets
@@ -1864,11 +1877,11 @@ export function WallElevation({
                         strokeWidth={contre ? 1.4 : 1}
                         strokeDasharray={contre ? TRAIT_PLEIN : '5 4'}
                       />
-                      {(m.to - m.from) * scale > 46 && nomDansSaSilhouette(m.nom ?? frCategory(m.category), Math.round(m.top * 100), (m.to - m.from) * scale, (haut - bas) * scale).map((ligne, k) => (
+                      {ou && nom?.map((ligne, k) => (
                         <SvgText
                           key={k}
-                          x={px((m.from + m.to) / 2)}
-                          y={py(haut) + 12 + 10 * k}
+                          x={ou.x}
+                          y={ou.y + INTERLIGNE * k}
                           fill={c.inkFaint}
                           fontSize={8.5}
                           fontWeight="700"
@@ -2695,7 +2708,7 @@ export function WallElevation({
                       onPressOut={arreterFleche}
                     >
                       <Svg width={22} height={22} viewBox="0 0 24 24">
-                        <Path d={fleche} fill={c.blue} fillRule="evenodd" />
+                        <Path d={fleche} fill={c.bleuTexte} fillRule="evenodd" />
                       </Svg>
                     </Presse>
                   ))}
@@ -2733,7 +2746,7 @@ export function WallElevation({
                       key: 'modele',
                       label: 'Modèle',
                       on: selected.kind === 'applique',
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: SOLAIRES.lumiere,
                       paths: [] as string[],
                       press: () => setModeleDe(selected.id),
@@ -2742,7 +2755,7 @@ export function WallElevation({
                       key: 'rep',
                       label: 'Répéter',
                       on: !!peutRepeter,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: SOLAIRES.dupliquer,
                       paths: [] as string[],
                       press: () => {
@@ -2759,7 +2772,7 @@ export function WallElevation({
                       key: 'pont',
                       label: selected.sansPontage ? 'Seule' : 'Pontée',
                       on: !!voisinePontable,
-                      tint: selected.sansPontage ? c.inkSoft : c.blue,
+                      tint: selected.sansPontage ? c.inkSoft : c.bleuTexte,
                       plein: null,
                       paths: [
                         'M6 12 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0',
@@ -2777,7 +2790,7 @@ export function WallElevation({
                       key: 'usage',
                       label: selected.usage ?? 'Appareil',
                       on: usagesPour(selected.kind).length > 0,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: ['M12 12 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0', 'M8.5 12 h7'],
                       press: () =>
@@ -2799,7 +2812,7 @@ export function WallElevation({
                       key: 'flip',
                       label: 'Autre face',
                       on: true,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: [
                         'M4 9 h16',
@@ -2818,7 +2831,7 @@ export function WallElevation({
                       key: 'mur',
                       label: 'Autre mur',
                       on: autresMurs.length > 0,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: ['M4 20 V8 l8 -4 l8 4 v12', 'M9 13 h6', 'M12.5 10.5 L15 13 l-2.5 2.5'],
                       press: () => {
@@ -2846,7 +2859,7 @@ export function WallElevation({
                         (seCommande(selected.kind) ||
                           COMMANDES_MURALES.includes(selected.kind)) &&
                         !!onLinkRequest,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: [
                         'M9.5 14.5 l5 -5',
@@ -2859,7 +2872,7 @@ export function WallElevation({
                       key: 'del',
                       label: 'Retirer',
                       on: true,
-                      tint: c.danger,
+                      tint: c.dangerTexte,
                       plein: SOLAIRES.supprimer,
                       paths: [] as string[],
                       press: () => {

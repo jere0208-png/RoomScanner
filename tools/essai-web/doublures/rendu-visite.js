@@ -22,6 +22,10 @@ vec3 miroir = mix(vec3(0.62) * l, vec3(1.0), min(1., vu)); c = mix(c, miroir, f 
 gl_FragColor = vec4(c, 1.);
 #include <colorspace_fragment>
 }`;
+const METAL = `vec3 rv = reflect(-normalize(vViewPosition), normal); rv = normalize((vec4(rv, 0.) * viewMatrix).xyz); float flou = mix(0.05, 0.55, roughness);
+float mur = smoothstep(-0.10 - flou, -0.10 + flou, rv.y), plafond = smoothstep(0.55 - flou, 0.55 + flou, rv.y), fenetre = smoothstep(0.80 - flou, 0.80 + flou, abs(dot(rv.xz, vec2(0.57, 0.82)))) * smoothstep(-0.85, -0.30, rv.y) * (1. - plafond);
+vec3 piece = mix(mix(vec3(0.30, 0.27, 0.24), vec3(0.62, 0.61, 0.60), mur), vec3(1., 0.99, 0.97), plafond) + fenetre * vec3(0.62, 0.64, 0.66); float brosse = step(metalness, 0.5);
+outgoingLight = mix(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * piece * mix(1., 1.25, brosse), mix(0.90, 0.70, brosse)); outgoingLight = min(outgoingLight, mix(vec3(1.), diffuseColor.rgb * 1.33, brosse));`;
 let blanc = null;
 function imageDuJour(j) { if (!j) { blanc = blanc || new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blanc.needsUpdate = true; return blanc; }
   const t = new THREE.DataTexture(j.pixels, j.largeur, j.hauteur, THREE.RGBAFormat); t.colorSpace = S; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
@@ -52,6 +56,8 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
     const t = [0, 1, 2, 4].includes(c) && me < 0.5 ? teinteReelle([R, V, B], 0.84) : [R, V, B];
     const mat = new THREE.MeshStandardMaterial({ ...(c === 1 ? { map: bois(t) } : { color: new THREE.Color().setRGB(...t, S) }), vertexColors: true, roughness: Math.max(0.2, ru), metalness: me * 0.6, side: c === 4 || c === 3 ? THREE.DoubleSide : THREE.FrontSide, ...(c === 3 ? { transparent: true, opacity: 0.3, depthWrite: false } : {}) });
     // L'environnement à 0,2, puis le plafond de couleur (voir `nuanceurPlafondDesMeubles`).
+    // Un métal montre la pièce (voir `nuanceurMetal`, Swift).
+    if (me > 0.3 && me < 0.99) { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${METAL}\n#include <opaque_fragment>`); }; mat.customProgramCacheKey = () => 'metal'; mat.metalness = me; mat.roughness = ru; pose(geom, mat); continue; }
     mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = ${c === 8 ? 'min(mix(diffuseColor.rgb, outgoingLight + diffuseColor.rgb * 0.16, 0.35), diffuseColor.rgb)' : me < 0.5 ? 'min(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * 1.15)' : 'outgoingLight + diffuseColor.rgb * 0.5'}${c === 7 ? ' + diffuseColor.rgb * 0.22' : ''};\n#include <opaque_fragment>`); };
     mat.customProgramCacheKey = () => `${me < 0.5}${c === 7}${c === 8}`; pose(geom, mat, c === 3 ? 6 : 0); }
   if (p.aretes && p.aretes.length) { const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(p.aretes, 3)); const l = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: new THREE.Color().setRGB(0.33, 0.31, 0.29, S), transparent: true, opacity: jour ? 0.2 : 0.42, depthWrite: false })); l.renderOrder = 3; g.add(l); }

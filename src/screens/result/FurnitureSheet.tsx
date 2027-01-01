@@ -48,8 +48,10 @@ import Svg, { Path as SvgPath } from 'react-native-svg';
 import { estSombre, PLAFOND_BARRE, useTheme } from '../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardInset } from '../../components/Sheet';
-import { CATALOGUE, articlesDeLaFamille, catalogItem, cleSurMesure, famillesDuMeuble, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
+import { CATALOGUE, articlesDeLaFamille, catalogItem, cleSurMesure, famillesDuMeuble, natureSurMesure, rayonsDe, type CatalogItem } from '../../geometry/catalogue';
 import { meridienneDe, symboleDuMeuble } from '../../geometry/furniture';
+import { SigneDesMeubles } from '../../components/PlanMeuble';
+import { useDerniersMeubles } from '../../store/derniersMeubles';
 import { RegardDuCatalogue, type Place } from './regardDuCatalogue';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
@@ -93,8 +95,9 @@ const SYNONYMES: Record<string, string[]> = {
   matelas: ['lit'],
   berceau: ['lit bebe'],
   bebe: ['lit bebe', 'langer', 'chaise haute'],
-  ordinateur: ['ecran', 'bureau'],
-  pc: ['ecran', 'bureau'],
+  ordinateur: ['ordinateur', 'ecran'],
+  pc: ['ordinateur', 'ecran'],
+  laptop: ['ordinateur portable'],
   luminaire: ['lampe', 'lampadaire'],
   toilettes: ['wc'],
   vasque: ['lavabo', 'meuble vasque'],
@@ -135,7 +138,7 @@ const SYNONYMES: Record<string, string[]> = {
   tancarville: ['etendoir'],
   fer: ['repasser'],
   repassage: ['repasser'],
-  corbeille: ['panier', 'poubelle'],
+  corbeille: ['corbeille', 'panier', 'poubelle'],
   bassin: ['bac a laver', 'piscine'],
   cabine: ['douche'],
   jacuzzi: ['spa'],
@@ -174,6 +177,66 @@ const SYNONYMES: Record<string, string[]> = {
   pmr: ['accessibilite'],
   medical: ['medicalise', 'accessibilite'],
   hopital: ['medicalise'],
+  /*
+    LES FORMES VARIÉES, DITES COMME AU MAGASIN. Une télé se cherche en pouces :
+    toute diagonale mène aux télévisions, où la taille se choisit.
+  */
+  ...Object.fromEntries(['32', '40', '43', '50', '55', '60', '65', '70', '75', '77', '83', '85', 'pouce', 'pouces'].map((p) => [p, ['television']])),
+  son: ['barre de son'],
+  enceinte: ['enceinte', 'barre de son'],
+  hautparleur: ['enceinte', 'barre de son'],
+  cafetiere: ['machine a cafe'],
+  expresso: ['machine a cafe'],
+  espresso: ['machine a cafe'],
+  the: ['bouilloire'],
+  toaster: ['grille-pain'],
+  fruits: ['corbeille de fruits'],
+  livre: ['pile de livres', 'bibliotheque'],
+  livres: ['pile de livres', 'bibliotheque'],
+  bouquet: ['vase de fleurs', 'pampas'],
+  tulipes: ['vase de fleurs'],
+  serviette: ['serviettes'],
+  linge: ['serviettes', 'panier a linge'],
+  bougie: ['bougies'],
+  soundbar: ['barre de son'],
+  galbe: ['arrondi'],
+  courbe: ['arrondi'],
+  panoramique: ['canape en u'],
+  scandinave: ['pieds fins'],
+  clip: ['banquette-lit'],
+  chesterfield: ['capitonne'],
+  rocking: ['bascule'],
+  berceuse: ['bascule'],
+  oeuf: ['fauteuil suspendu'],
+  hamac: ['suspendu'],
+  gamer: ['de jeu'],
+  gaming: ['de jeu'],
+  bistrot: ['ronde', 'pliante', 'metal'],
+  ronde: ['ronde', 'pied cannele'],
+  rotin: ['cannee', 'miroir soleil', 'panier'],
+  mikado: ['croises'],
+  industriel: ['metal', 'verriere', 'cremaillere'],
+  tablette: ['etagere', 'tablettes'],
+  equerre: ['equerres'],
+  persan: ['orient'],
+  kilim: ['orient', 'motif'],
+  berbere: ['tapis'],
+  couloir: ['couloir', 'entree'],
+  voile: ['voilage'],
+  jalousie: ['venitien'],
+  japonais: ['enrouleur'],
+  occultant: ['rideaux', 'store'],
+  tringle: ['rideaux'],
+  poster: ['affiche'],
+  photo: ['cadre a poser', 'cadres photo', 'mur de cadres'],
+  toile: ['tableau', 'grande toile'],
+  ficus: ['figuier', 'plante'],
+  philodendron: ['monstera'],
+  kentia: ['palmier'],
+  succulente: ['cactus'],
+  fleurs: ['vase de fleurs', 'pampas', 'vase', 'plante'],
+  fleur: ['vase de fleurs', 'pampas', 'vase', 'plante'],
+  arbre: ['arbre', 'olivier', 'figuier', 'palmier'],
 };
 
 /*
@@ -548,12 +611,14 @@ export function FurnitureSheet({
   onQuete,
   onClose,
   onPick,
+  enMaquette = false,
   onGlisser,
   onLacher,
   poseValide = true,
   titre = TITRE_AJOUT,
   familleConseillee = null,
   plaqueEnTete = SANS_PLAQUE_EN_TETE,
+  onIdees,
 }: {
   /**
    * LA FAMILLE DE LA PIÈCE CHOISIE — peaufinage MEUBLES : depuis la chambre,
@@ -568,11 +633,15 @@ export function FurnitureSheet({
   plaqueEnTete?: readonly string[];
   /** Le titre de la feuille : « Remplacer … par » quand on remplace un meuble. */
   titre?: string;
+  /** Ouvre les idées : l'app meuble la pièce d'un coup. Absent quand on remplace un meuble. */
+  onIdees?: () => void;
   visible: boolean;
   quete: string;
   onQuete: (q: string) => void;
   onClose: () => void;
   onPick: (item: CatalogItem) => void;
+  /** Ouvert par-dessus la 3D : un meuble s'y touche, il ne se glisse pas. */
+  enMaquette?: boolean;
   /** Le meuble est en main, à ce point de l'écran. */
   onGlisser?: (item: CatalogItem, page: { x: number; y: number }) => void;
   /** Le doigt s'est levé : ici, ou nulle part si le geste a été interrompu. */
@@ -598,6 +667,21 @@ export function FurnitureSheet({
     articles ; une rangée de puces mène droit à la décoration ou au jardin
     sans faire défiler les cuisines. « Tout » rend la liste entière.
   */
+  const recents = useDerniersMeubles((e) => e.cles);
+  React.useEffect(() => {
+    if (visible) void useDerniersMeubles.getState().charger();
+  }, [visible]);
+  /*
+    LA RANGÉE DES DERNIERS CHOIX NE BOUGE PAS SOUS LE DOIGT : elle se fige à
+    l'ouverture, et montre le nouveau choix la fois suivante.
+  */
+  const figes = React.useRef<{ ouverte: boolean; cles: string[] }>({ ouverte: false, cles: [] });
+  if (!visible) figes.current.ouverte = false;
+  else if (!figes.current.ouverte || figes.current.cles.length === 0) figes.current = { ouverte: true, cles: recents };
+  const choisir = (item: CatalogItem) => {
+    useDerniersMeubles.getState().retenir(item.key);
+    onPick(item);
+  };
   const rangee = React.useRef<ScrollView>(null);
   const [familleChoisie, setFamilleChoisie] = React.useState<string | null>(null);
   /*
@@ -710,8 +794,10 @@ export function FurnitureSheet({
     setEnMain(null);
     setDoigt(null);
     // Sans plan où lâcher (on remplace un meuble), la tuile levée se choisit.
-    if (onLacher) onLacher(item, page);
-    else if (page) onPick(item);
+    if (onLacher) {
+      if (page) useDerniersMeubles.getState().retenir(item.key);
+      onLacher(item, page);
+    } else if (page) choisir(item);
   };
 
   /*
@@ -739,7 +825,7 @@ export function FurnitureSheet({
         : [catalogItem('plaque')!, ...articlesDeLaFamille(famille).filter((i) => i.key !== 'plaque')]
     ).filter((i) => matchItem(i, quete, famillesDuMeuble(i.key).join(' '))),
   })).filter((r) => r.trouves.length > 0), [quete, familleChoisie, plaqueEnTete]);
-  const montres = resultats.filter((r) => !familleChoisie || r.famille.name === familleChoisie);
+  const enVue = resultats.filter((r) => !familleChoisie || r.famille.name === familleChoisie);
   /*
     LA FENÊTRE D'ABORD, LA SUITE JUSTE APRÈS : deux douzaines de tuiles, puis
     le reste par paquets entre deux images, pendant qu'on regarde les
@@ -747,6 +833,26 @@ export function FurnitureSheet({
   */
   const { width: ecran, fontScale } = useWindowDimensions();
   const colonnes = Math.max(1, colonnesDuCatalogue(ecran, fontScale));
+  /*
+    CE QU'ON LIT, TITRE PAR TITRE : une rangée de derniers choix (sans recherche,
+    et jamais devant la plaque que la cuisine attend), puis la famille choisie
+    rayon par rayon, ou toutes les familles à la suite.
+  */
+  const derniers = quete.trim() || (familleChoisie && plaqueEnTete.includes(familleChoisie))
+    ? []
+    : figes.current.cles.map((k) => catalogItem(k)).filter((i): i is CatalogItem => !!i).slice(0, colonnes);
+  const montres = [
+    ...(derniers.length > 0 ? [{ cle: 'derniers', titre: 'Derniers choix', trouves: derniers }] : []),
+    ...enVue.flatMap((r) =>
+      familleChoisie && !quete.trim()
+        ? [
+            // La plaque que la cuisine ouverte attend reste la première, hors des rayons du séjour.
+            ...(r.trouves[0].key === 'plaque' ? [{ cle: 'plaque', titre: 'Cuisine', trouves: r.trouves.slice(0, 1) }] : []),
+            ...rayonsDe(r.famille.name, r.trouves[0].key === 'plaque' ? r.trouves.slice(1) : r.trouves).map((x) => ({ cle: `${r.famille.name}/${x.nom}`, titre: x.nom, trouves: x.articles })),
+          ]
+        : [{ cle: r.famille.name, titre: r.famille.name, trouves: r.trouves }],
+    ),
+  ];
   const regard = React.useRef(new RegardDuCatalogue()).current;
   const [combien, setCombien] = React.useState(PREMIERES);
   const enTout = montres.reduce((n, r) => n + r.trouves.length, 0);
@@ -779,7 +885,7 @@ export function FurnitureSheet({
     liste.current?.scrollTo?.({ y: 0, animated: false });
   }, [familleChoisie, quete, regard]);
   const nullePart = resultats.length === 0;
-  const ailleurs = !nullePart && montres.length === 0;
+  const ailleurs = !nullePart && enVue.length === 0;
   // Le formulaire ouvert, l'issue est prise : sur un petit écran, clavier
   // sorti, la phrase repousserait le bouton « Poser » sous les touches.
   const dire = !(auClavier && mesure.ouvert);
@@ -827,9 +933,24 @@ export function FurnitureSheet({
               <Text style={styles.catAide} maxFontSizeMultiplier={1.3}>
                 {titre !== TITRE_AJOUT && !onGlisser
                   ? 'Le nouveau meuble prend la même place.'
+                  : enMaquette
+                  ? 'Touchez celui que vous voulez poser.'
                   : 'Touchez-le, ou glissez-le sur le plan.'}
               </Text>
             )}
+            {onIdees && !auClavier && !quete.trim() && !mesure.ouvert ? (
+              <Presse
+                accessibilityRole="button"
+                accessibilityLabel="Des idées pour toute la pièce"
+                style={[surMesure.idees, { backgroundColor: teinte.blueSoft }]}
+                onPress={() => {
+                  haptic('leger');
+                  onIdees();
+                }}>
+                <SigneDesMeubles taille={28} couleur={teinte.bleuTexte} />
+                <Text style={[surMesure.ideesMot, { color: teinte.bleuTexte }]} maxFontSizeMultiplier={1.3}>Des idées pour toute la pièce</Text>
+              </Presse>
+            ) : null}
             {/* « Sur mesure » se remplit au clavier : la recherche lui cède sa place. */}
             {!(auClavier && mesure.ouvert && !queteEnCours) && (
               <TextInput
@@ -989,26 +1110,26 @@ export function FurnitureSheet({
               onScroll={(e) => {
                 regard.glisse(e.nativeEvent.contentOffset.y);
               }}>
-              {montres.map(({ famille, trouves }, f) => debuts[f] < combien && (
+              {montres.map(({ cle, titre: nom, trouves }, f) => debuts[f] < combien && (
                 <View
-                  key={famille.name}
+                  key={cle}
                   onLayout={(e) => {
                     const { y, height } = e.nativeEvent.layout;
-                    regard.cadres.set(famille.name, { y, h: height });
+                    regard.cadres.set(cle, { y, h: height });
                     regard.previent();
                   }}>
-                  <Text style={styles.elecFamily}>{famille.name}</Text>
+                  <Text style={styles.elecFamily}>{nom}</Text>
                   <View style={styles.catGrid}>
                     {trouves.slice(0, combien - debuts[f]).map((item, k, la) => (
                       <TuileMeuble
                         key={item.key}
                         item={item}
-                        famille={famille.name}
+                        famille={cle}
                         rang={Math.floor(k / colonnes)}
                         rangs={Math.ceil(la.length / colonnes)}
                         premiere={debuts[f] + k < PREMIERES / 2}
                         regard={regard}
-                        onPick={onPick}
+                        onPick={choisir}
                         onLever={lever}
                         onSuivre={suivre}
                         onFin={finir}
@@ -1049,6 +1170,8 @@ export function FurnitureSheet({
 const surMesure = StyleSheet.create({
   ouvrir: { paddingVertical: 8 },
   ouvrirTexte: { fontSize: 14, fontWeight: '600' },
+  idees: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 14, marginTop: 10 },
+  ideesMot: { flexShrink: 1, fontSize: 15, fontWeight: '700' },
   cadre: { borderRadius: 14, padding: 10, gap: 8, marginBottom: 6 },
   // La marge de la barre de recherche poussait « Poser » sous le clavier.
   nom: { paddingVertical: 8, marginTop: 0, marginBottom: 0 },

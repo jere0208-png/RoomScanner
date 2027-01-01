@@ -20,6 +20,7 @@
  * boutons ont la taille d'un doigt, et la rangée passe à la ligne plutôt que
  * de serrer.
  */
+import { ICONE_PINCEAU } from '../ui/iconesOuvertures';
 import { usePlanEnVol, type PlanEnVol } from '../store/planEnVol';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -328,7 +329,7 @@ export function RangeeDActions({
         <Svg width={14} height={14} viewBox="0 0 24 24">
           <Path
             d={cote === 'droite' ? 'M9 5 l7 7 l-7 7' : 'M15 5 l-7 7 l7 7'}
-            stroke={c.blue}
+            stroke={c.bleuTexte}
             strokeWidth={2.6}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -448,6 +449,7 @@ export function StripBar({
   actions,
   icone,
   dessin,
+  onDecorer,
   onFermer,
   onHauteur,
   styles,
@@ -481,6 +483,8 @@ export function StripBar({
   icone?: string;
   /** À la place de `icone`, quand la silhouette se calcule (voir `IconeDuMeuble`). */
   dessin?: React.ReactNode;
+  /** Le pinceau, à côté de la croix : là où « Mesures » l'a déjà. Dans la rangée, il poussait « Retirer » hors de l'écran. */
+  onDecorer?: () => void;
   /** La croix : désélectionne. */
   onFermer?: () => void;
   onHauteur?: (h: number) => void;
@@ -521,6 +525,13 @@ export function StripBar({
             </Text>
           ) : null}
         </View>
+        {onDecorer && (
+          <Presse accessibilityRole="button" accessibilityLabel="Décorer le meuble" hitSlop={6} style={[styles.bandeauBtnGhost, styles.bandeauBtnIcone]} onPress={onDecorer}>
+            <Svg width={18} height={18} viewBox="0 0 24 24">
+              <Path d={ICONE_PINCEAU} fill={(StyleSheet.flatten(styles.bandeauIcone) as { color?: string })?.color ?? '#FFFFFF'} fillRule="evenodd" />
+            </Svg>
+          </Presse>
+        )}
         {onFermer && <FermerBandeau onPress={onFermer} />}
       </View>
       {illustration}

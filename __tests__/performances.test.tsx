@@ -137,7 +137,7 @@ describe('les analyses attendent que le doigt se lève', () => {
   it('l’écran du plan lit le plan figé pour ses analyses, et la visite aussi', () => {
     const plan = lire('src/screens/ResultScreen.tsx');
     expect(plan).toContain('const fige = useFigePendantLeGeste({');
-    expect(plan).toContain('marquerCuisines(fige.rooms, fige.parts, fige.objects)');
+    expect(plan).toContain('marquerCuisines(fige.rooms, fige.parts, fige.objects');
     expect(plan).toMatch(/planRoutes\(fige\.walls, piecesDesCircuits, fige\.parts, fige\.fixtures/);
     expect(plan).toMatch(/checkPlan\(fige\.walls, fige\.rooms, fige\.openings\)/);
     expect(lire('src/components/Exploration.tsx')).toContain('useFigePendantLeGeste(useMemo(');
@@ -317,7 +317,7 @@ describe('côté iPhone, plus rien ne tourne pour rien', () => {
       expect(visite).toContain(`set { if Self.recevoir(newValue, dans: &${f}) { rebatir(.${g}) } }`);
     }
     // Le voile change une matière, il ne rebâtit rien.
-    expect(visite).toContain('didSet { if voile != oldValue { appliquerVoile() } }');
+    expect(visite).toMatch(/didSet \{ if voile != oldValue \{ quandLibre\("[^"]+"\) \{ \[weak self\] in self\?\.appliquerVoile\(\) \} \} \}/);
     // Une seule matière pour tous les liserés.
     expect(visite).toContain('private lazy var matiereContour: SCNMaterial');
     expect(visite).not.toContain('materiauxContour');

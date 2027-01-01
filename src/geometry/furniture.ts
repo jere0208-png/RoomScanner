@@ -348,6 +348,31 @@ export function hiddenByBox(
 }
 
 /**
+ * CE QUE L'APP SAIT RECONNAÎTRE dans un meuble relevé (`deciderLesMeubles`) : la
+ * clé du modèle qui le dessine, et son nom. Pas celui du catalogue : « Armoire
+ * 3 portes » ou « Commode large » en diraient plus que le scan n'en a vu.
+ */
+export const NOMS_DEVINES: Record<string, string> = {
+  armoire: 'Armoire',
+  biblio: 'Bibliothèque',
+  buffet: 'Buffet',
+  bureau: 'Bureau',
+  chevet: 'Chevet',
+  colonne: 'Colonne',
+  commode: 'Commode',
+  commodeLarge: 'Commode',
+  cumulus: 'Chauffe-eau',
+  fauteuil: 'Fauteuil',
+  meubleBas: 'Meuble bas',
+  meubleChaussures: 'Meuble à chaussures',
+  meubleTv: 'Meuble TV',
+  rangement: 'Rangement',
+};
+
+/** Le modèle à dessiner, le même en 3D, sur le plan, dans le PDF et le DXF : celui du catalogue, sinon celui que l'app a reconnu. */
+export const modeleVu = (o: { modele?: string; devine?: string }): string | undefined => o.modele || o.devine || undefined;
+
+/**
  * LE NOM D'UN MEUBLE, PARTOUT LE MÊME — revue « Marc », plombier : la douche
  * à l'italienne posée du catalogue s'imprimait « Baignoire » sur les murs de
  * face, le meuble vasque « Évier », parce que le dossier ne lisait que la
@@ -358,6 +383,7 @@ export function nomDuMeuble(
   o: {
     nom?: string;
     modele?: string;
+    devine?: string;
     category?: string;
     width?: number;
     depth?: number;
@@ -371,6 +397,7 @@ export function nomDuMeuble(
   if (o.nom) return o.nom;
   const duCatalogue = o.modele ? catalogItem(o.modele)?.label : undefined;
   if (duCatalogue) return duCatalogue;
+  if (o.devine && NOMS_DEVINES[o.devine]) return NOMS_DEVINES[o.devine];
   if (furnKind(o.category ?? '') === 'sink' && (piece === 'bathroom' || piece === 'wc')) return 'Lavabo';
   return nomParLaForme(o, piece) ?? frCategory(o.category ?? '');
 }
@@ -384,7 +411,7 @@ export function nomDuMeuble(
   bas de cuisine fait 90 cm, un lit de 1,40 m est un lit double. Null quand
   la forme ne tranche pas : le nom de la catégorie reste.
 */
-function nomParLaForme(
+export function nomParLaForme(
   o: { category?: string; width?: number; depth?: number; height?: number; attributes?: string[]; base?: number },
   piece?: RoomKind | null,
 ): string | null {
@@ -453,6 +480,7 @@ const AUTRES: Record<string, string> = {
   cadre: 'Tableau',
   horloge: 'Horloge',
   vase: 'Vase',
+  objet: 'Objet',
   rideau: 'Rideaux',
   piano: 'Piano',
   aquarium: 'Aquarium',

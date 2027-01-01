@@ -18,6 +18,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   }),
 }));
 
+import { precisionsDe } from '../src/geometry/precisions';
 import React from 'react';
 import { Image, ScrollView, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -39,7 +40,7 @@ const TOUT = CATALOG_ITEMS.map((i) => [i.key, i] as const);
 const plat = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const modele = (key: string): ModeleLocal => {
   const it = catalogItem(key)!;
-  return fabriquer(it.category, { W: it.w, D: it.d, H: it.h }, { modele: it.key, attributs: [], hasard: graineDe(it.key) });
+  return fabriquer(it.category, { W: it.w, D: it.d, H: it.h }, { modele: it.key, attributs: precisionsDe(it.key, []), hasard: graineDe(it.key) });
 };
 
 /** Les triangles d'un modèle, sommet par sommet. */
@@ -133,7 +134,8 @@ describe('chaque article, partout', () => {
     const ys = m.groupes.flatMap((g) => g.v.filter((_, k) => k % 8 === 1));
     expect(ys.reduce((a, b) => Math.min(a, b), 9)).toBeGreaterThan(-0.002);
     // Au sol, ou à sa hauteur de pose ; ce qui se fixe au mur en montant du sol a le droit de flotter.
-    if (!/^(lavabo|meubleVasque|doubleVasque|laveMains)$/.test(it.key)) expect(ys.reduce((a, b) => Math.min(a, b), 9)).toBeLessThan(0.03);
+    // Un store à demi descendu laisse le bas de sa fenêtre.
+    if (!/^(storeBateau|storeEnrouleur|lavabo|meubleVasque|doubleVasque|laveMains)$/.test(it.key)) expect(ys.reduce((a, b) => Math.min(a, b), 9)).toBeLessThan(0.03);
     // Le budget : un lit ou un canapé en ont trois mille, le reste deux mille cent.
     expect(m.triangles).toBeLessThanOrEqual(/bed|sofa/.test(it.category) ? 3000 : 2100);
   });
@@ -355,7 +357,7 @@ describe('la fenêtre s’ouvre vite, et défile sans travailler', () => {
   it('un article n’apporte pas plus de lots de dessin que ses semblables', () => {
     const lots = (i: (typeof CATALOG_ITEMS)[number]) => modele(i.key).groupes.map((g) => `${g.mat}|${g.couleur}`);
     // Une matière et une teinte de plus, c'est un appel de dessin de plus dans toute la scène.
-    expect(new Set(CATALOG_ITEMS.flatMap(lots)).size).toBeLessThanOrEqual(90);
-    for (const i of CATALOG_ITEMS) if (i.key !== 'bureauEnfant') expect([i.key, lots(i).length <= 11]).toEqual([i.key, true]);
+    expect(new Set(CATALOG_ITEMS.flatMap(lots)).size).toBeLessThanOrEqual(165);
+    for (const i of CATALOG_ITEMS) if (i.key !== 'bureauEnfant') expect([i.key, lots(i).length <= (/^(murDeCadres|etagereEquerres|etagereCremaillere)$/.test(i.key) ? 12 : 11)]).toEqual([i.key, true]);
   });
 });

@@ -57,6 +57,8 @@ import {
 
 /** Ce que la façade gagne vers le dehors : un mur de 14 devient un mur de 24. */
 export const SUREPAISSEUR_FACADE = 0.1;
+/** En dessous, un bord de maçonnerie est l'écart de deux murs, pas un mur (m). */
+const MARCHE = 0.02;
 
 type Poly = Pt[];
 
@@ -107,6 +109,206 @@ const boiteDe = (pts: Pt[]): Boite => ({
  * pièces sont des trous dans la maçonnerie.
  */
 export function region(A: Poly[], B: Poly[] = []): Poly[] {
+  return regionSure(A, B).contours;
+}
+
+/**
+ * La région, et comment elle s'est faite : d'un trait, ou `enPieces` quand le
+ * filet a dû poser les corps un par un. `assembleur` ne se change que dans les
+ * épreuves, pour éprouver le filet.
+ */
+export function regionSure(A: Poly[], B: Poly[] = [], assembleur = assembler): { contours: Poly[]; enPieces: boolean } {
+  const direct = assembleur(A, B, 2e-5);
+  if (!direct.manque) return { contours: direct.contours, enPieces: false };
+  /*
+    UN BORD MANQUE : deux bords se longent à quelques centièmes de millimètre
+    (un relevé tourné de 0,03°, une pièce posée à 1 mm du trait, un mur
+    poussé), et regarder à deux centièmes de part et d'autre de l'un, c'est
+    regarder au-delà de l'autre. On accorde les bords — ce qui se touche
+    presque se touche — et l'on recommence. Les plans sains n'arrivent pas ici.
+  */
+  for (const tol of [1e-4, 1e-3]) {
+    const accord = accorder(A, B, tol);
+    const r = assembleur(accord.A, accord.B, tol / 5);
+    if (!r.manque) return { contours: r.contours, enPieces: false };
+  }
+  return { contours: enPieces(A, B), enPieces: true };
+}
+
+/**
+ * ACCORDER LES BORDS : deux sommets à moins de `tol` n'en font qu'un, un bord
+ * qui passe à moins de `tol` d'un sommet passe par lui, deux bords qui se
+ * croisent ont un sommet commun. Rien ne bouge de plus de quelques `tol`.
+ *
+ * Il en sort des bords qui ne se touchent plus QUE par leurs sommets, et tout
+ * sommet à plus de `tol` des autres bords : au milieu d'un bord, rien n'est à
+ * moins d'un quart de `tol`. Regarder à `tol / 5` de part et d'autre dit donc
+ * toujours vrai, et un contour se ferme toujours.
+ */
+function accorder(A: Poly[], B: Poly[], tol: number): { A: Poly[]; B: Poly[] } {
+  const cases = new Map<string, Pt[]>();
+  const sommet = (p: Pt): Pt => {
+    const ix = Math.floor(p.x / tol);
+    const iz = Math.floor(p.z / tol);
+    let mieux: Pt | null = null;
+    let ecart = tol;
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        for (const q of cases.get(`${ix + dx}:${iz + dz}`) ?? []) {
+          const d = Math.hypot(q.x - p.x, q.z - p.z);
+          if (d <= ecart) {
+            ecart = d;
+            mieux = q;
+          }
+        }
+      }
+    }
+    if (mieux) return mieux;
+    const ici = cases.get(`${ix}:${iz}`);
+    if (ici) ici.push(p);
+    else cases.set(`${ix}:${iz}`, [p]);
+    return p;
+  };
+  const sansDoublon = (p: Poly) => p.filter((q, i) => q !== p[(i + 1) % p.length]);
+  let polys = [...A, ...B].map((p) => sansDoublon(p.map(sommet)));
+  for (let passe = 0; passe < 12; passe++) {
+    const bords = polys.flatMap((p, k) => p.map((a, i) => ({ k, i, a, b: p[(i + 1) % p.length], boite: boiteDe([a, p[(i + 1) % p.length]]), par: [] as Pt[] })));
+    bords.sort((e, f) => e.boite.x0 - f.boite.x0);
+    let change = false;
+    const passer = (e: (typeof bords)[number], p: Pt) => {
+      if (p === e.a || p === e.b || e.par.includes(p)) return;
+      e.par.push(p);
+      change = true;
+    };
+    /** Ce bord passe-t-il tout près de ce sommet ? Il y passe, désormais. */
+    const accrocher = (e: (typeof bords)[number], p: Pt): boolean => {
+      const { a, b, boite } = e;
+      if (p === a || p === b) return true;
+      if (p.x < boite.x0 - tol || p.x > boite.x1 + tol || p.z < boite.z0 - tol || p.z > boite.z1 + tol) return false;
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz)));
+      if (Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z) > tol) return false;
+      passer(e, p);
+      return true;
+    };
+    for (let i = 0; i < bords.length; i++) {
+      const e = bords[i];
+      for (let j = i + 1; j < bords.length; j++) {
+        const f = bords[j];
+        if (f.boite.x0 > e.boite.x1 + tol) break;
+        if (f.boite.z0 > e.boite.z1 + tol || e.boite.z0 > f.boite.z1 + tol) continue;
+        const touches = [accrocher(e, f.a), accrocher(e, f.b), accrocher(f, e.a), accrocher(f, e.b)];
+        if (touches.includes(true)) continue;
+        const ex = e.b.x - e.a.x;
+        const ez = e.b.z - e.a.z;
+        const fx = f.b.x - f.a.x;
+        const fz = f.b.z - f.a.z;
+        const d = cross(ex, ez, fx, fz);
+        if (d === 0) continue;
+        const t = cross(f.a.x - e.a.x, f.a.z - e.a.z, fx, fz) / d;
+        const u = cross(f.a.x - e.a.x, f.a.z - e.a.z, ex, ez) / d;
+        if (t <= 0 || t >= 1 || u <= 0 || u >= 1) continue;
+        const p = sommet({ x: e.a.x + ex * t, z: e.a.z + ez * t });
+        passer(e, p);
+        passer(f, p);
+      }
+    }
+    if (!change) break;
+    const neufs: Poly[][] = polys.map((p) => new Array(p.length));
+    for (const e of bords) {
+      const le = (p: Pt) => (p.x - e.a.x) * (e.b.x - e.a.x) + (p.z - e.a.z) * (e.b.z - e.a.z);
+      neufs[e.k][e.i] = [e.a, ...[...e.par].sort((p, q) => le(p) - le(q))];
+    }
+    polys = neufs.map((p) => sansDoublon(p.flat()));
+  }
+  return { A: polys.slice(0, A.length), B: polys.slice(A.length) };
+}
+
+/** La part d'un polygone convexe du côté `s` de la droite ab (+1 : à gauche). */
+function moitie(p: Poly, a: Pt, b: Pt, s: 1 | -1): Poly {
+  const cote = (q: Pt) => s * cross(b.x - a.x, b.z - a.z, q.x - a.x, q.z - a.z);
+  return p.flatMap((q, i) => {
+    const r = p[(i + 1) % p.length];
+    const dq = cote(q);
+    const dr = cote(r);
+    const la = dq >= 0 ? [q] : [];
+    if (dq * dr >= 0) return la;
+    const t = dq / (dq - dr);
+    return [...la, { x: q.x + (r.x - q.x) * t, z: q.z + (r.z - q.z) * t }];
+  });
+}
+
+/** Un corps quelconque en morceaux convexes, tournés à gauche : des bandes, d'un sommet au suivant. */
+function convexes(p: Poly): Poly[] {
+  const n = p.length;
+  const tours = p.map((a, i) => cross(p[(i + 1) % n].x - a.x, p[(i + 1) % n].z - a.z, p[(i + 2) % n].x - p[(i + 1) % n].x, p[(i + 2) % n].z - p[(i + 1) % n].z));
+  if (n <= 4 && tours.every((t) => t >= 0)) return [p];
+  if (n <= 4 && tours.every((t) => t <= 0)) return [[...p].reverse()];
+  const bords = p.map((a, i) => (a.x < p[(i + 1) % n].x ? [a, p[(i + 1) % n]] : [p[(i + 1) % n], a])).filter(([a, b]) => a.x < b.x);
+  const xs = p.map((q) => q.x);
+  // Un corps qui se recoupe lui-même : ses bandes s'arrêtent aussi au croisement.
+  for (const [a, b] of bords) {
+    for (const [c, e] of bords) {
+      const d = cross(b.x - a.x, b.z - a.z, e.x - c.x, e.z - c.z);
+      if (d === 0) continue;
+      const t = cross(c.x - a.x, c.z - a.z, e.x - c.x, e.z - c.z) / d;
+      const u = cross(c.x - a.x, c.z - a.z, b.x - a.x, b.z - a.z) / d;
+      if (t > 0 && t < 1 && u > 0 && u < 1) xs.push(a.x + (b.x - a.x) * t);
+    }
+  }
+  xs.sort((a, b) => a - b);
+  const out: Poly[] = [];
+  for (let k = 1; k < xs.length; k++) {
+    const [x0, x1] = [xs[k - 1], xs[k]];
+    if (x1 - x0 < 1e-9) continue;
+    const z = ([a, b]: Pt[], x: number) => a.z + ((b.z - a.z) * (x - a.x)) / (b.x - a.x);
+    const ici = bords.filter(([a, b]) => a.x <= x0 + 1e-12 && b.x >= x1 - 1e-12).sort((e, f) => z(e, (x0 + x1) / 2) - z(f, (x0 + x1) / 2));
+    for (let i = 0; i + 1 < ici.length; i += 2) {
+      const [bas, haut] = [ici[i], ici[i + 1]];
+      out.push([{ x: x0, z: z(bas, x0) }, { x: x1, z: z(bas, x1) }, { x: x1, z: z(haut, x1) }, { x: x0, z: z(haut, x0) }]);
+    }
+  }
+  return out;
+}
+
+/**
+ * LE FILET — jamais un mur absent. Si, accordés, les bords ne se ferment
+ * toujours pas, chaque corps se pose pour lui-même, moins ce que les
+ * précédents ont déjà couvert (le remplissage est en pair-impair : deux noirs
+ * l'un sur l'autre feraient un blanc) et moins les vides. Rien à chaîner ici,
+ * donc rien à perdre : on ne fait que couper des polygones par des droites.
+ */
+function enPieces(A: Poly[], B: Poly[]): Poly[] {
+  const pleins: { p: Poly; boite: Boite }[] = [];
+  const vides = B.flatMap(convexes).map((p) => ({ p, boite: boiteDe(p) }));
+  for (const corps of A.filter((p) => p.length >= 3).flatMap(convexes)) {
+    let restes = [corps];
+    for (const { p: q, boite: b } of [...vides, ...pleins]) {
+      restes = restes.flatMap((r) => {
+        const a = boiteDe(r);
+        if (a.x0 >= b.x1 || a.x1 <= b.x0 || a.z0 >= b.z1 || a.z1 <= b.z0) return [r];
+        const dehors: Poly[] = [];
+        let dedans = r;
+        for (let i = 0; i < q.length && dedans.length >= 3; i++) {
+          const c = q[(i + 1) % q.length];
+          if (Math.hypot(c.x - q[i].x, c.z - q[i].z) < 1e-9) continue;
+          dehors.push(moitie(dedans, q[i], c, -1));
+          dedans = moitie(dedans, q[i], c, 1);
+        }
+        return dehors.filter((p) => p.length >= 3 && Math.abs(aireSignee(p)) > 1e-8);
+      });
+    }
+    pleins.push(...restes.map((p) => ({ p, boite: boiteDe(p) })));
+  }
+  return pleins.map(({ p }) => p);
+}
+
+/**
+ * Un tour du moteur. `eps` : à quelle distance de chaque bord on regarde.
+ * `manque` : un bout de contour est resté ouvert, il manquerait du noir.
+ */
+function assembler(A: Poly[], B: Poly[], eps: number): { contours: Poly[]; manque: boolean } {
   const polys = [...A, ...B].filter((p) => p.length >= 3);
   const boitesA = A.map(boiteDe);
   const boitesB = B.map(boiteDe);
@@ -215,7 +417,6 @@ export function region(A: Poly[], B: Poly[] = []): Poly[] {
       if (L < 1e-8) continue;
       const nx = -(b.z - a.z) / L;
       const nz = (b.x - a.x) / L;
-      const eps = 2e-5;
       const gauche = dansR({ x: mx + nx * eps, z: mz + nz * eps });
       const droite = dansR({ x: mx - nx * eps, z: mz - nz * eps });
       if (gauche === droite) continue;
@@ -250,7 +451,8 @@ export function region(A: Poly[], B: Poly[] = []): Poly[] {
     remplissage pair-impair la refermait d'un trait droit — un triangle noir
     de 2 à 4 m à travers la pièce, à l'écran, dans le PDF et dans le DXF.
     Les chaînes ouvertes se recousent bout à bout quand leurs extrémités se
-    touchent au millimètre ; ce qui reste ouvert ne se dessine pas.
+    touchent au millimètre ; ce qui reste ouvert ne se dessine pas, et se DIT
+    (`manque`) : un bord laissé de côté, c'est un mur entier qui disparaît.
   */
   const ouvertes: Pt[][] = [];
   for (let i = 0; i < uniques.length; i++) {
@@ -299,7 +501,9 @@ export function region(A: Poly[], B: Poly[] = []): Poly[] {
       }
     }
   }
-  return contours;
+  // Une miette de moins d'un millimètre ne cache aucun mur.
+  const manque = ouvertes.some((c) => c.some((p) => !touche(p, c[0])));
+  return { contours, manque };
 }
 
 /** Retire les sommets alignés et les doublons : un mur droit est UN trait. */
@@ -548,6 +752,8 @@ function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], piec
 
   // 1. La maçonnerie à l'épaisseur des murs.
   const brute = region(corps);
+  const boites = corps.map(boiteDe);
+  const dansUnCorps = (p: Pt) => corps.some((c, i) => p.x > boites[i].x0 && p.x < boites[i].x1 && p.z > boites[i].z0 && p.z < boites[i].z1 && dansPoly(p, c));
 
   // 2. La bande de façade, le long des bords extérieurs qui donnent dehors.
   const bandes: Poly[] = [];
@@ -561,17 +767,37 @@ function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], piec
       const n = c.length;
       const dehors: boolean[] = [];
       const normales: Pt[] = [];
+      const longueurs = c.map((a, i) => Math.hypot(c[(i + 1) % n].x - a.x, c[(i + 1) % n].z - a.z));
       for (let i = 0; i < n; i++) {
         const a = c[i];
         const b = c[(i + 1) % n];
-        const L = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+        const L = longueurs[i] || 1;
         // La région est à gauche : le dehors, à droite.
         const nr = { x: (b.z - a.z) / L, z: -(b.x - a.x) / L };
         normales.push(nr);
         const m = { x: (a.x + b.x) / 2 + nr.x * 0.3, z: (a.z + b.z) / 2 + nr.z * 0.3 };
-        const d = !dansUnePiece(m) && !epaisseurDite(a, b) && !partie?.coupe(a, b);
-        dehors.push(d);
-        if (d) {
+        // Deux murs qui se manquent de quelques millimètres : ce bord donne sur la fente, pas dehors.
+        const fente = () => dansUnCorps({ x: (a.x + b.x) / 2 + nr.x * 0.02, z: (a.z + b.z) / 2 + nr.z * 0.02 });
+        dehors.push(!dansUnePiece(m) && !epaisseurDite(a, b) && !partie?.coupe(a, b) && !fente());
+      }
+      for (let i = 0; i < n; i++) {
+        /*
+          UNE MARCHE DE QUELQUES MILLIMÈTRES ne dit rien du dehors : elle suit
+          les deux vrais bords qui l'encadrent. Crue sur parole, elle posait un
+          carré noir de dix centimètres dans le coin d'une pièce.
+        */
+        if (dehors[i] && longueurs[i] < MARCHE && longueurs.some((l) => l >= MARCHE)) {
+          const vrai = (sens: number) => {
+            let k = i;
+            while (longueurs[k] < MARCHE) k = (k + sens + n) % n;
+            return dehors[k];
+          };
+          dehors[i] = vrai(1) && vrai(-1);
+        }
+        const a = c[i];
+        const b = c[(i + 1) % n];
+        const nr = normales[i];
+        if (dehors[i]) {
           bandes.push([a, b, { x: b.x + nr.x * facade, z: b.z + nr.z * facade }, { x: a.x + nr.x * facade, z: a.z + nr.z * facade }]);
         }
       }

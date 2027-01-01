@@ -16,6 +16,7 @@ import { equipeeEnCuisine, estCuisine, fixturePlacement, roomUse, type RoomUse }
 import { battantsDesPortes } from './passage';
 import { luminaireDe, modeleDe, type PointDeLumiere, type StyleDeLuminaire } from './luminaires';
 import { contexteDuPoint } from './lumieres';
+import { numeroNeuf } from './numeroNeuf';
 import { PREFIXE, SECONDE } from './origineDesLampes';
 import { proposerEclairage, type PieceAEclairer, type PointPropose, type PropositionDEclairage } from './propositionsLumiere';
 import { meublesDeLaPiece, wetZones } from './volumes';
@@ -179,11 +180,7 @@ export function avecLaPose(plan: { ceiling: CeilingFixture[]; fixtures: Fixture[
   };
 }
 
-const desNoms = () => {
-  let n = 0;
-  const lot = Date.now().toString(36);
-  return (prefixe: string) => `${PREFIXE}${prefixe}-${lot}-${n++}`;
-};
+const unNom = (prefixe: string) => numeroNeuf(`${PREFIXE}${prefixe}`);
 
 /**
  * LES AUTRES PIÈCES À ÉCLAIRER du même geste : celles qui se lisent, et où
@@ -199,8 +196,7 @@ export function autresPieces(plan: PlanAEclairer, roomId: string): string[] {
 
 /** TOUT LE LOGEMENT D'UN COUP, dans le style de la pièce choisie : une seule pose, un seul « Annuler ». */
 export function poseDuLogement(plan: PlanAEclairer, roomId: string, choisie: PropositionDEclairage, style?: StyleDeLuminaire): PoseDEclairage {
-  const id = desNoms();
-  const tout: PoseDEclairage = poseDeLaProposition(plan, roomId, choisie, id);
+  const tout: PoseDEclairage = poseDeLaProposition(plan, roomId, choisie);
   let vu = { ...plan, ...avecLaPose(plan, tout) };
   // Sans style choisi, la première pièce donne le ton.
   const autres = autresPieces(plan, roomId);
@@ -209,7 +205,7 @@ export function poseDuLogement(plan: PlanAEclairer, roomId: string, choisie: Pro
     const piece = lirePieceAEclairer(plan, r)!;
     const p = proposerEclairage(piece, { style: ton, max: 1 })[0];
     if (!p) continue;
-    const pose = poseDeLaProposition(vu, r, p, id);
+    const pose = poseDeLaProposition(vu, r, p);
     vu = { ...vu, ...avecLaPose(vu, pose) };
     tout.retirer.push(...pose.retirer);
     tout.ceiling.push(...pose.ceiling);
@@ -229,7 +225,7 @@ export function poseDeLaProposition(
   plan: PlanAEclairer,
   roomId: string,
   p: PropositionDEclairage,
-  id: (prefixe: string) => string = desNoms(),
+  id: (prefixe: string) => string = unNom,
 ): PoseDEclairage {
   const part = plan.parts.find((x) => x.roomId === roomId);
   const murs = part?.walls ?? [];

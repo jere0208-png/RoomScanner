@@ -749,7 +749,10 @@ export function tenirLesFaces(avant: WallSeg[], apres: WallSeg[]): WallSeg[] {
   let change = false;
   const out = apres.map((w) => {
     if (!estAUneFace(w) || w.faceTenue) return w;
-    const source = anciens.get(w.id) ?? anciens.get(w.id.replace(/#\d+$/, ''));
+    // Coupé deux fois de suite, il s'appelle `mur#1#2` : on remonte jusqu'à celui qu'on connaissait.
+    let nom = w.id;
+    while (!anciens.has(nom) && /#\d+$/.test(nom)) nom = nom.replace(/#\d+$/, '');
+    const source = anciens.get(nom);
     const vu = source && coteDeLaFace(avant, source);
     if (!vu) return w;
     const maintenant = coteDeLaFace(apres, w);
@@ -2398,6 +2401,7 @@ export function contourAuNu(
     return { o: { x: p.x + nrm.x * h, z: p.z + nrm.z * h }, d, nrm, h };
   });
   const out: Pt[] = [];
+  const alignes: { i: number; d: Pt }[] = [];
   for (let j = 0; j < n; j++) {
     const a = cotes[(j - 1 + n) % n];
     const b = cotes[j];
@@ -2406,11 +2410,27 @@ export function contourAuNu(
       // Deux côtés dans l'alignement : un ressaut si les épaisseurs diffèrent.
       const p = pts[j];
       if (Math.abs(a.h - b.h) > 1e-6) out.push({ x: p.x + a.nrm.x * a.h, z: p.z + a.nrm.z * a.h });
+      else alignes.push({ i: out.length, d: b.d });
       out.push({ x: p.x + b.nrm.x * b.h, z: p.z + b.nrm.z * b.h });
       continue;
     }
     const t = ((b.o.x - a.o.x) * b.d.z - (b.o.z - a.o.z) * b.d.x) / den;
     out.push({ x: a.o.x + a.d.x * t, z: a.o.z + a.d.z * t });
+  }
+  /*
+    UN MUR COUPÉ À CINQ CENTIMÈTRES DU COIN : la coupe tombe DANS l'épaisseur
+    du mur d'à côté, au-delà du coin au nu. Le contour revenait sur ses pas,
+    et le salon de 4,00 s'affichait à 4,02. Elle se ramène au coin.
+  */
+  const droits = new Set(alignes.map((x) => x.i));
+  for (const { i, d } of alignes) {
+    const coin = (pas: 1 | -1): number => {
+      let j = i;
+      for (let k = 0; k < out.length && (k === 0 || droits.has(j)); k++) j = (j + pas + out.length) % out.length;
+      return (out[j].x - out[i].x) * d.x + (out[j].z - out[i].z) * d.z;
+    };
+    const t = Math.max(Math.min(0, coin(1)), coin(-1));
+    if (Math.abs(t) > 1e-9) out[i] = { x: out[i].x + d.x * t, z: out[i].z + d.z * t };
   }
   return out;
 }
@@ -2723,7 +2743,10 @@ function pieceSansNom(roomId: string, items: WallSeg[]): PieceSansNom {
     let area = loopAreaM2(nu);
     for (const w of items) {
       if (w.type !== 'wall') continue;
-      if (!dansLeContour({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 }, nu)) continue;
+      const milieu = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
+      if (!dansLeContour(milieu, nu)) continue;
+      // Un mur du contour dont le trait est la face : il borde le sol, il n'est pas dessus.
+      if (surface.pts.some((p, i, c) => pointOnSeg(milieu, p, c[(i + 1) % c.length]).dist < 1e-3)) continue;
       area -= longueurDedans(w.a, w.b, nu) * epaisseurDe(w);
     }
     surface = { ...surface, nu, area: Math.max(area, 0) };
@@ -2788,6 +2811,8 @@ export interface RoomShape {
    * ses murs. Voir `hauteurDeLaPiece`.
    */
   hauteur?: number;
+  /** Posée à côté du plan, elle attend sa place. Voir `piecesAPlacer`. */
+  aPlacer?: true;
 }
 
 /**
@@ -4965,8 +4990,10 @@ export function baiesHorsDesAngles<O extends WallSeg>(openings: O[], tousLesMurs
       niveaux et se recalait sur l'angle du WC du dessous : 30 cm de glissé.
     */
     const walls = mursDuNiveau(niveauDe(o));
-    const mur = murDeLOuverture(o, walls);
-    if (!mur) return o;
+    const morceau = murDeLOuverture(o, walls);
+    if (!morceau) return o;
+    // D'un angle à l'autre : une simple coupe du trait n'est pas un angle.
+    const mur = murDroitDe(morceau, walls);
     const L = segLength(mur);
     if (L < 1e-6) return o;
     const u = { x: (mur.b.x - mur.a.x) / L, z: (mur.b.z - mur.a.z) / L };
@@ -7206,7 +7233,7 @@ function longueurDedans(a: Pt, b: Pt, pts: Pt[]): number {
  */
 export function normaleVersLaPiece(
   o: { a: Pt; b: Pt; roomId?: string },
-  parts: readonly RoomPart[],
+  parts: readonly (PieceSansNom & { labelAt?: Pt })[],
 ): Pt | null {
   const dx = o.b.x - o.a.x;
   const dz = o.b.z - o.a.z;
@@ -7229,7 +7256,8 @@ export function normaleVersLaPiece(
   if (moins?.roomId === sienne) return inverse;
   if (plus && !moins) return n;
   if (moins && !plus) return inverse;
-  const ancre = parts.find((p) => p.roomId === sienne)?.labelAt;
+  const chez = parts.find((p) => p.roomId === sienne);
+  const ancre = chez && (chez.labelAt ?? chez.centroid);
   if (ancre) return (ancre.x - m.x) * n.x + (ancre.z - m.z) * n.z < 0 ? inverse : n;
   return plus ? n : null;
 }
@@ -7668,6 +7696,92 @@ export function murDeLOuverture(o: WallSeg, walls: WallSeg[]): WallSeg | null {
   return mur && best <= 0.6 ? mur : null;
 }
 
+/** Un mur qui arrive de travers sur `mur`, à `t` de son bout `a` (voir `butees`). */
+export interface Butee {
+  w: WallSeg;
+  /** Ce qu'il prend du mur, d'une face à l'autre. */
+  de: number;
+  a: number;
+}
+
+/**
+ * LES MURS QUI COUPENT CELUI-CI POUR DE VRAI : ceux d'angle, les cloisons en T,
+ * les refends. Ses deux bouts compris.
+ */
+export function butees(mur: WallSeg, walls: WallSeg[]): Butee[] {
+  const L = segLength(mur);
+  if (L < 1e-6) return [];
+  const u = { x: (mur.b.x - mur.a.x) / L, z: (mur.b.z - mur.a.z) / L };
+  const t = (p: Pt) => (p.x - mur.a.x) * u.x + (p.z - mur.a.z) * u.z;
+  const d = (p: Pt) => (p.z - mur.a.z) * u.x - (p.x - mur.a.x) * u.z;
+  const out: Butee[] = [];
+  for (const w of walls) {
+    if (w.type !== 'wall' || w.id === mur.id || niveauDe(w) !== niveauDe(mur) || estGardeCorps(w)) continue;
+    const l = segLength(w);
+    if (l < 1e-6) continue;
+    const [t0, t1, d0, d1] = [t(w.a), t(w.b), d(w.a), d(w.b)];
+    // Presque dans l'alignement : un morceau du même mur, ou son double.
+    if (Math.abs(d1 - d0) < 0.17 * l) continue;
+    if (Math.min(d0, d1) > AU_CONTACT || Math.max(d0, d1) < -AU_CONTACT) continue;
+    const x = t0 + (t1 - t0) * Math.min(1, Math.max(0, -d0 / (d1 - d0)));
+    if (x < -0.1 || x > L + 0.1) continue;
+    const f = demiFacesDe(walls, w);
+    // La face de `w` du côté de `b`, puis celle du côté de `a`.
+    const versB = (u.x * -(w.b.z - w.a.z) + u.z * (w.b.x - w.a.x)) / l;
+    out.push({ w, de: x - faceDuCote(f, -versB), a: x + faceDuCote(f, versB) });
+  }
+  return out;
+}
+/** Un mur qui s'arrête à moins de vingt centimètres de l'axe d'un autre bute contre lui. */
+const AU_CONTACT = 0.2;
+
+/**
+ * LE MUR DROIT, D'UN ANGLE À L'AUTRE — relevé du patron (01/01/2027) : une
+ * porte posée sur un morceau de 43 cm y naissait à 39 et n'en bougeait plus.
+ * Une pièce accolée puis glissée laisse derrière elle des coupes que rien ne
+ * marque dans le logement : ces morceaux ne font qu'un mur, à lire comme tel.
+ *
+ * Il s'arrête là où un vrai mur arrive ; `franchir` continue au-delà d'une
+ * cloison en T, tant que le mur va droit. Le même objet quand il est entier.
+ */
+export function murDroitDe(mur: WallSeg, walls: WallSeg[], franchir = false): WallSeg {
+  if (mur.type !== 'wall') return mur;
+  const vus = new Set([mur.id]);
+  let droit = mur;
+  for (const bout of ['a', 'b'] as const) {
+    for (;;) {
+      const L = segLength(droit);
+      if (L < 1e-6) return mur;
+      const p = droit[bout];
+      const autre = droit[bout === 'a' ? 'b' : 'a'];
+      const u = { x: (p.x - autre.x) / L, z: (p.z - autre.z) / L };
+      let suite: Pt | null = null;
+      for (const w of walls) {
+        if (vus.has(w.id) || w.type !== 'wall' || niveauDe(w) !== niveauDe(mur) || estGardeCorps(w)) continue;
+        const pres = Math.hypot(w.a.x - p.x, w.a.z - p.z) <= Math.hypot(w.b.x - p.x, w.b.z - p.z) ? 'a' : 'b';
+        if (Math.hypot(w[pres].x - p.x, w[pres].z - p.z) > 0.06) continue;
+        const q = w[pres === 'a' ? 'b' : 'a'];
+        const l = segLength(w);
+        // Droit devant, de la même épaisseur et de la même hauteur : le même mur.
+        const droitDevant = ((q.x - p.x) * u.x + (q.z - p.z) * u.z) / (l || 1);
+        const ecart = Math.abs((q.x - autre.x) * u.z - (q.z - autre.z) * u.x);
+        if (droitDevant < 0.9976 || ecart > 0.05) continue;
+        if (Math.abs(epaisseurDe(w) - epaisseurDe(mur)) > 0.03 || Math.abs(w.height - mur.height) > 0.12) continue;
+        vus.add(w.id);
+        suite = { x: autre.x + u.x * ((q.x - autre.x) * u.x + (q.z - autre.z) * u.z), z: autre.z + u.z * ((q.x - autre.x) * u.x + (q.z - autre.z) * u.z) };
+        break;
+      }
+      if (!suite) break;
+      if (!franchir) {
+        const ici = bout === 'a' ? 0 : L;
+        if (butees(droit, walls).some((x) => x.de < ici + 0.06 && x.a > ici - 0.06)) break;
+      }
+      droit = { ...droit, [bout]: suite };
+    }
+  }
+  return droit;
+}
+
 /**
  * OÙ EST L'OUVERTURE, COMME ON LA MESURE — du nu de chaque coin au tableau
  * le plus proche.
@@ -7683,8 +7797,9 @@ export function positionOuverture(
   /** Les pièces du plan, si l'appelant les a ; sinon on les découpe. */
   parts?: ({ surface: RoomSurface | null; walls?: WallSeg[] })[],
 ): { mur: WallSeg; depuisA: number; depuisB: number; retraitA: number; retraitB: number } | null {
-  const mur = murDeLOuverture(o, walls);
-  if (!mur) return null;
+  const morceau = murDeLOuverture(o, walls);
+  if (!morceau) return null;
+  const mur = murDroitDe(morceau, walls);
   const L = segLength(mur);
   if (L < 1e-6) return null;
   const u = { x: (mur.b.x - mur.a.x) / L, z: (mur.b.z - mur.a.z) / L };
@@ -7699,7 +7814,7 @@ export function positionOuverture(
   */
   // Sans contour au nu qui la borne (un plan scanné ouvert), la face du mur
   // d'angle reste celle de `retraitDuCoin`.
-  const bornes = bornesAuNu(walls, mur, parts ?? roomParts(walls.filter((w) => w.type === 'wall')));
+  const bornes = bornesAuNu(walls, mur, parts ?? piecesSansNom(walls.filter((w) => w.type === 'wall')));
   const sansNu = bornes.s0 === 0 && bornes.s1 === L;
   const retraitA = sansNu ? retraitDuCoin(walls, mur, mur.a) : Math.max(0, bornes.s0);
   const retraitB = sansNu ? retraitDuCoin(walls, mur, mur.b) : Math.max(0, L - bornes.s1);
@@ -8455,16 +8570,22 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
   rooms: Rm[],
   nouveaux: Set<string>,
   tol = 0.03,
+  /** Ce que l'accroche a décidé de ces deux murs-là (`accrocher`) : ne pas les fondre, ou l'épaisseur de leur part commune. */
+  contact?: (neuf: string, garde: string) => false | { epaisseur?: number },
 ): { walls: W[]; rooms: Rm[] } {
   let ws = [...walls];
   let rs = rooms;
   const neufs = new Set(nouveaux);
   const pris = new Set(ws.map((w) => w.id));
+  // De quel mur vient chaque morceau : `contact` parle des murs d'avant la coupe.
+  const source = new Map<string, string>();
+  const venuDe = (id: string) => source.get(id) ?? id;
   const nomLibre = (base: string) => {
     let k = 1;
     while (pris.has(`${base}#${k}`)) k++;
     const id = `${base}#${k}`;
     pris.add(id);
+    source.set(id, venuDe(base));
     return id;
   };
   const remplacer = (id: string, par: string[]) => {
@@ -8483,6 +8604,8 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
       const uN = { x: (N.b.x - N.a.x) / LN, z: (N.b.z - N.a.z) / LN };
       for (const E of ws) {
         if (E === N || neufs.has(E.id) || E.type !== 'wall' || niveauDe(E) !== niveauDe(N)) continue;
+        const regle = contact?.(venuDe(N.id), venuDe(E.id));
+        if (regle === false) continue;
         const L = segLength(E);
         if (L < 1e-6) continue;
         const u = { x: (E.b.x - E.a.x) / L, z: (E.b.z - E.a.z) / L };
@@ -8508,8 +8631,9 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
         const coupes = [0, ...[o0, o1].filter((s) => s > 1e-6 && s < L - 1e-6), L].sort((a, b) => a - b);
         const morceauxE = coupes.slice(1).map((fin, i) => ({ de: coupes[i], a: fin }));
         const idsE = morceauxE.map((_, i) => (i === 0 ? E.id : nomLibre(E.id)));
-        const neufsE = morceauxE.map((m, i) => ({ ...E, id: idsE[i], a: at(m.de), b: at(m.a) }));
-        const commun = idsE[morceauxE.findIndex((m) => m.de >= o0 - 1e-6 && m.a <= o1 + 1e-6)];
+        const iCommun = morceauxE.findIndex((m) => m.de >= o0 - 1e-6 && m.a <= o1 + 1e-6);
+        const neufsE = morceauxE.map((m, i) => ({ ...E, ...(i === iCommun ? regle : {}), id: idsE[i], a: at(m.de), b: at(m.a) }));
+        const commun = idsE[iCommun];
         /*
           Ce qui dépasse du mur neuf lui reste — DÈS QU'IL EXISTE. Revue
           « Inès » : une salle de bains qui dépassait le séjour de 1 à 4 cm
@@ -8549,13 +8673,16 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
  * L'inverse de `souderLesRecouvrements`, et rien de plus : les morceaux d'un
  * MÊME mur (`mur`, `mur#1`…), là où un mur parti arrivait, si plus aucun autre
  * n'y arrive et s'ils bordent les mêmes pièces. Une coupe voulue reste.
+ *
+ * `unSeul` : deux morceaux de noms différents qui ne font pourtant qu'un mur,
+ * parce qu'on les a dessinés. Deux murs d'un relevé, eux, restent deux.
  */
-export function recollerApresRetrait<W extends WallSeg, Rm extends { wallIds?: string[] }>(
+export function recollerApresRetrait<W extends WallSeg, Rm extends { wallIds?: string[]; accents?: Record<string, string> }>(
   walls: W[],
   rooms: Rm[],
-  partis: WallSeg[],
+  partis: readonly WallSeg[],
+  unSeul?: (p: W, q: W) => boolean,
 ): { walls: W[]; rooms: Rm[] } {
-  const souche = (id: string) => id.replace(/(#\d+)+$/, '');
   const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 1e-3;
   const bords = (id: string, rs: Rm[]) => rs.map((r) => (r.wallIds?.includes(id) ? 1 : 0)).join('');
   let ws = walls;
@@ -8567,7 +8694,9 @@ export function recollerApresRetrait<W extends WallSeg, Rm extends { wallIds?: s
       );
       if (bras.length !== 2) continue;
       const [p, q] = segLength(bras[0]) >= segLength(bras[1]) ? bras : [bras[1], bras[0]];
-      if (souche(p.id) !== souche(q.id) || bords(p.id, rs) !== bords(q.id, rs)) continue;
+      if ((soucheDuMur(p.id) !== soucheDuMur(q.id) && !unSeul?.(p, q)) || bords(p.id, rs) !== bords(q.id, rs)) continue;
+      // Peints de deux couleurs, ils se voient : la coupe a un sens.
+      if (rs.some((r) => r.accents?.[p.id] !== r.accents?.[q.id])) continue;
       const bout = (w: W): 'a' | 'b' | null => (pres(w.a, noeud) ? 'a' : pres(w.b, noeud) ? 'b' : null);
       const bp = bout(p);
       const bq = bout(q);
@@ -8591,11 +8720,22 @@ export function recollerApresRetrait<W extends WallSeg, Rm extends { wallIds?: s
       const part = garde === p.id ? q.id : p.id;
       const recolle = { ...p, id: garde, [bp]: { ...loin } } as W;
       ws = ws.filter((w) => w !== q).map((w) => (w === p ? recolle : w));
-      rs = rs.map((r) => (r.wallIds?.includes(part) ? { ...r, wallIds: r.wallIds.filter((id) => id !== part) } : r));
+      rs = rs.map((r) => {
+        if (!r.wallIds?.includes(part)) return r;
+        const reste = { ...r, wallIds: r.wallIds.filter((id) => id !== part) };
+        if (r.accents?.[part]) {
+          reste.accents = { ...r.accents };
+          delete reste.accents[part];
+        }
+        return reste;
+      });
     }
   }
   return { walls: ws, rooms: rs };
 }
+
+/** Le mur dont ce morceau vient : `mur#1#2` est un bout de `mur`. */
+export const soucheDuMur = (id: string): string => id.replace(/(#\d+)+$/, '');
 
 /**
  * LE NIVEAU SUR LEQUEL ON CALE CELUI QU'ON REGARDE — celui du dessous, ou à

@@ -11,7 +11,10 @@ const vues = new Map(); const attente = new Map();
 export const regie = {
   camera: (cle, v) => poser(cle, 'camera', v), orbite: (cle, v) => poser(cle, 'orbite', v),
   levee: (cle, k, solY) => poser(cle, 'levee', { k, solY }),
-  passer: (cle, poses, kVers, pivot, duree, repart, fini) => { const v = vues.get(cle); if (v) v.passer(poses, kVers, pivot, duree, repart, fini); else fini(false); },
+  passer: (cle, poses, kVers, pivot, duree, repart, fini) => { const v = vues.get(cle); if (v) v.passer(poses, kVers, pivot, duree, repart, fini); else setTimeout(() => fini(false), 0); },
+  // Les objets tenus : un nœud chacun, comme `RoomScanVisite.tenir`.
+  tenir: (cle, id, flux, place) => vues.get(cle)?.tenir(id, flux, place), bouger: (cle, id, place) => vues.get(cle)?.bouger(id, place),
+  lacher: (cle, id) => vues.get(cle)?.lacher(id), estomper: (cle, ids, opacite, duree) => vues.get(cle)?.estomper(ids, opacite, duree),
 };
 function poser(cle, quoi, v) { const vue = vues.get(cle); if (vue) vue[quoi](v); else attente.set(cle, { ...attente.get(cle), [quoi]: v }); }
 
@@ -49,14 +52,23 @@ function creer(hote) {
     const b = taille(); if (!b.width || !props) return;
     if (orb) RENDU.cadrer(orb, b, ortho, persp, (c) => { cam = c; });
     r.render(scene, cam); }); };
+  const tenus = new Map();
   const eclairer = () => { if (props) lumieres(scene, r, groupe, !!orb, props.fond, !!cuit, !!props.jardin); };
   return { scene, r,
     bati(p, jour = null) { props = p; cuit = jour; groupe.clear(); const maq = !!(p.orbite && p.orbite.length >= 10); construire(groupe, p, maq, jour);
+      // Un lot complet reprend tout ; sinon, ce qu'on tient reste devant lui.
+      if (!(p.hors && p.hors.length)) tenus.clear(); else for (const n of tenus.values()) groupe.add(n);
       if (!maq && !jour && !window.essai.sansJour) jourDe(p).then((j) => { if (j && props === p) this.bati(p, j); }); if (p.orbite) orb = orb || p.orbite; eclairer(); dessiner(); },
     orbite(o) { if (!o.every(Number.isFinite)) return; const neuf = !orb; orb = o; if (neuf) eclairer(); dessiner(); },
     camera(v) { orb = null; cam = persp; const [x, y, z, l, t, f] = v; const b = hote.getBoundingClientRect(); persp.aspect = b.width / Math.max(1, b.height); persp.fov = f; persp.near = 0.05; persp.far = 120; persp.updateProjectionMatrix();
       persp.up.set(0, 1, 0); persp.position.set(x, y, z); persp.lookAt(x + Math.sin(l) * Math.cos(t), y + Math.sin(t), z + Math.cos(l) * Math.cos(t)); dessiner(); },
     levee({ k, solY }) { k = Math.max(0.001, Math.min(1, k)); groupe.scale.y = k; groupe.position.y = solY * (1 - k); dessiner(); },
+    tenir(id, flux, place) { const n = new THREE.Group(); construire(n, { meubles: flux }, true); const avant = tenus.get(id); if (avant) groupe.remove(avant); n.position.set(...place); tenus.set(id, n); groupe.add(n); dessiner(); },
+    bouger(id, place) { const n = tenus.get(id); if (n) { n.position.set(...place); window.essai.bouges = (window.essai.bouges || 0) + 1; dessiner(); } },
+    lacher(id) { const n = tenus.get(id); if (n) groupe.remove(n); tenus.delete(id); dessiner(); },
+    estomper(ids, opacite, duree) { const t0 = performance.now(); const suite = () => { const k = Math.min(1, (performance.now() - t0) / Math.max(1, duree));
+      for (const id of ids) tenus.get(id)?.traverse((o) => { if (!o.material) return; const de = (o.userData.de ??= o.userData.op ?? 1); o.userData.op = de + (opacite - de) * k; if (k === 1) delete o.userData.de; o.material.transparent = true; o.material.opacity = o.userData.op; o.visible = o.userData.op > 0.01; });
+      dessiner(); if (k < 1) requestAnimationFrame(suite); }; suite(); },
     // La même course que `RoomScanVisite.passer` : une pose par image, depuis ce qui est à l'écran si l'on repart.
     passer(poses, kVers, pivot, duree, repart, fini) { const N = 12, rangs = poses.length / N; const numero = (this.course = (this.course || 0) + 1);
       const kDe = repart ? groupe.scale.y : 1 - kVers; const ecart = poses.slice(1, N).map((x, j) => (repart && orb ? orb[j] - x : 0)); let t0 = null;

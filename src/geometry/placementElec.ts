@@ -23,6 +23,7 @@
  */
 import { FIXTURES, rjOf, socketsOf, type Fixture, type FixtureKind } from './electrical';
 import {
+  centreDe,
   contreLeMur,
   derriereUnePorte,
   dessusDe,
@@ -231,11 +232,11 @@ class Atelier {
   }
 
   /** La place la plus proche de celle qu'on voudrait, à `course` près ; null si rien n'y tient. */
-  autour(b: Bloc, course: number, sens: 0 | 1 | -1 = 0): Bloc | null {
+  autour(b: Bloc, course: number, sens: 0 | 1 | -1 = 0, bien: (b: Bloc) => boolean = () => true): Bloc | null {
     for (let e = 0; e <= course + 1e-6; e += 0.05) {
       for (const s of sens ? [sens] : e > 0 ? [1, -1] : [1]) {
         const essai = { ...b, t: b.t + s * e };
-        if (this.tient(essai)) return essai;
+        if (this.tient(essai) && bien(essai)) return essai;
       }
     }
     return null;
@@ -359,19 +360,19 @@ function besoinLitProbable(a: Atelier): Besoin[] {
  * box, et une pour la console ou la barre de son. L'écran accroché a la sienne
  * derrière lui, seule. USAGE : la norme en veut deux près des RJ45 (guide EDF).
  *
- * Au séjour, les deux RJ45 et l'antenne vont sous une seule plaque.
+ * La télévision passe par les deux RJ45 du séjour. Le coaxial est une option du
+ * client (guides Hager et Schneider 2024) : on ne la choisit pas pour lui.
  */
 function plaquesTele(p: PieceAEquiper, rj: number): FixtureKind[][] {
   if (rj === 0) return [['prise3']];
   if (p.use !== 'sejour') return rj > 1 ? [['prise3'], ['rj2']] : [['rjPrise2']];
-  const antenne = p.deja.some((f) => f.kind === 'tv' || f.kind === 'tvPrise');
-  return [['prise3'], [rj > 1 ? 'rj2' : 'rj45', ...(antenne ? [] : (['tv'] as FixtureKind[]))]];
+  return [['prise3'], [rj > 1 ? 'rj2' : 'rj45']];
 }
 
 function motTele(plaques: FixtureKind[][], lieu: string): string {
   const k = plaques.flat();
   if (!k.some((x) => socketsOf(x) > 0)) return `${k.includes('rj2') ? 'deux RJ45' : 'une RJ45'} ${lieu}`;
-  if (k.includes('rj2') || k.includes('rj45')) return `une triple, ${k.includes('rj2') ? 'deux RJ45' : 'une RJ45'}${k.includes('tv') ? ' et l’antenne' : ''} ${lieu}`;
+  if (k.includes('rj2') || k.includes('rj45')) return `une triple, ${k.includes('rj2') ? 'deux RJ45' : 'une RJ45'} ${lieu}`;
   return k.includes('rjPrise2') ? `RJ45 et double ${lieu}` : `une triple ${lieu}`;
 }
 
@@ -409,18 +410,79 @@ function teleVue(a: Atelier, plaques: FixtureKind[][]): Option[] {
 /** Face à ceux qui regardent : le canapé, sinon le lit. */
 function teleEnFace(a: Atelier, plaques: FixtureKind[][]): Option[] {
   const { p } = a;
-  const role = p.use === 'sejour' ? 'canape' : 'lit';
+  const role = quiRegarde(a);
   return a.de(role).flatMap((o) =>
-    p.murs.flatMap((m): Option[] => {
-      const e = empriseAuMur(o, m);
-      const dos = role === 'lit' ? litContreSonMur(o, p.murs)?.mur === m : contreLeMur(o, m, 0.6) && e.prof <= e.t1 - e.t0 + 0.3;
-      const face = dos ? murEnFace(devantLeMur(m, e.t, 0.05), m.n, p.murs) : null;
-      const b = face && a.autour(bloc(face.m, face.t, R.H_PLINTHE, plaques), 1);
-      if (!face || !b) return [];
-      const q = 0.95 - Math.abs(b.t - face.t) * 0.3 - (a.cache(b) ? 0.3 : 0);
-      return [{ blocs: [b], q, mot: motTele(plaques, role === 'lit' ? 'face au lit' : 'face au canapé') }];
+    regards(a, o, role).flatMap(({ de, vers, sur }): Option[] => {
+      const face = murEnFace(de, vers, p.murs);
+      if (!face) return [];
+      const w = largeur({ plaques });
+      const options = p.murs.flatMap((m) =>
+        a.axes(m, R.H_PLINTHE, w).flatMap(([x0, x1]): Option[] => {
+          // Le long du pan, tous les dix centimètres, et juste en face.
+          const pas = Math.max(1, Math.ceil((x1 - x0) / 0.1));
+          const ici = [...Array(pas + 1).keys()].map((k) => x0 + ((x1 - x0) * k) / pas);
+          if (m === face.m && face.t > x0 && face.t < x1) ici.push(face.t);
+          const notes = ici.flatMap((t) => {
+            const b = bloc(m, t, R.H_PLINTHE, plaques);
+            const q = a.au(b);
+            const loin = dist(q, de);
+            const angle = Math.acos(Math.min(1, Math.max(-1, ((q.x - de.x) * vers.x + (q.z - de.z) * vers.z) / (loin || 1))));
+            if (angle > Math.PI / 4 || loin < 1.2 || derriereUneTable(a, b) || !a.tient(b)) return [];
+            // Devant la fenêtre, l'écran est à contre-jour : juste à côté, s'il y a la place.
+            const gene = (a.sousFenetre(b) ? 0.25 : 0) + (a.cache(b) ? 0.3 : 0) + (m === face.m ? 0 : 0.1);
+            return [{ b, q: sur - (angle / (Math.PI / 4)) * 0.3 - gene }];
+          });
+          const mieux = notes.sort((x, y) => y.q - x.q)[0];
+          // La meilleure, et une seconde un pas plus loin : la prise de la porte veut parfois la première.
+          const autre = mieux && notes.find((x) => Math.abs(x.b.t - mieux.b.t) > 0.7);
+          return [mieux, autre].flatMap((x): Option[] => (x ? [{ blocs: [x.b], q: x.q, mot: motTele(plaques, role === 'lit' ? 'face au lit' : 'face au canapé') }] : []));
+        }),
+      );
+      return options.sort((x, y) => y.q - x.q).slice(0, 3);
     }),
   );
+}
+
+/** Qui regarde la télévision : au séjour le canapé, ou le lit du studio qui n'en a pas. */
+const quiRegarde = (a: Atelier): 'canape' | 'lit' => (a.p.use === 'sejour' && a.de('canape').length > 0 ? 'canape' : 'lit');
+
+/**
+ * D'OÙ L'ON REGARDE, ET VERS OÙ. Adossé, un canapé regarde la pièce. Au milieu
+ * d'elle, c'est le relevé qui dit son sens ; il se trompe parfois d'un
+ * demi-tour : l'autre côté reste possible, moins bien noté.
+ */
+function regards(a: Atelier, o: MeublePose, role: 'canape' | 'lit'): { de: Pt; vers: Pt; sur: number }[] {
+  const dos = a.p.murs.find((m) => {
+    const e = empriseAuMur(o, m);
+    return role === 'lit' ? litContreSonMur(o, a.p.murs)?.mur === m : contreLeMur(o, m, 0.6) && e.prof <= e.t1 - e.t0 + 0.3;
+  });
+  const c = centreDe(o);
+  if (dos) return [{ de: devantLeMur(dos, empriseAuMur(o, dos).t, 0.05), vers: dos.n, sur: 0.95 }];
+  if (role === 'lit') return [];
+  const yaw = Math.atan2(o.transform[2], o.transform[0]);
+  const vers = { x: -Math.sin(yaw), z: Math.cos(yaw) };
+  return [{ de: c, vers, sur: 0.95 }, { de: c, vers: { x: -vers.x, z: -vers.z }, sur: 0.7 }];
+}
+
+/**
+ * JAMAIS DERRIÈRE UNE TABLE : ses chaises sont devant l'écran, et les fils
+ * passent entre les pieds. Un mètre devant le mur, sur la largeur d'un écran.
+ */
+function derriereUneTable(a: Atelier, b: Bloc): boolean {
+  return [...a.de('table'), ...a.de('bureau')].some((o) => {
+    const e = empriseAuMur(o, b.m);
+    return e.jour < 1 && e.jour + e.prof > 0 && b.t > e.t0 - 0.4 && b.t < e.t1 + 0.4;
+  });
+}
+
+/** Ce qu'on perd à regarder de côté, ou derrière soi : de 0 en face à 0,3 dans le dos. */
+function dosATele(a: Atelier, b: Bloc): number {
+  const role = quiRegarde(a);
+  const pertes = a.de(role).slice(0, 1).flatMap((o) => regards(a, o, role).slice(0, 1)).map(({ de, vers }) => {
+    const q = a.au(b);
+    return 0.15 * (1 - ((q.x - de.x) * vers.x + (q.z - de.z) * vers.z) / (dist(q, de) || 1));
+  });
+  return Math.max(0, ...pertes);
 }
 
 /** Rien ne dit où elle ira : un mur plein, pas face au jour, de la place autour. */
@@ -430,7 +492,7 @@ function teleProbable(a: Atelier, plaques: FixtureKind[][]): Option[] {
     a.axes(m, R.H_PLINTHE, largeur({ plaques })).flatMap(([x0, x1]): Option[] => {
       const b = bloc(m, (x0 + x1) / 2, R.H_PLINTHE, plaques);
       if (x1 - x0 < 0.9 || !a.tient(b)) return [];
-      const q = 0.45 + Math.min(0.2, (x1 - x0) * 0.05) - (a.perce(m, true) ? 0.15 : 0) - (a.perce(m, false) ? 0.1 : 0) - (a.cache(b) ? 0.2 : 0);
+      const q = 0.45 + Math.min(0.2, (x1 - x0) * 0.05) - (derriereUneTable(a, b) ? 0.3 : 0) - dosATele(a, b) - (a.perce(m, true) ? 0.15 : 0) - (a.perce(m, false) ? 0.1 : 0) - (a.cache(b) ? 0.2 : 0);
       return [{ blocs: [b], q, mot: motTele(plaques, lieu) }];
     }),
   );
@@ -448,7 +510,9 @@ function besoinTele(a: Atelier, rj: number): Besoin[] {
     const servie = teleVue(a, [['prise']]).some((o) => o.blocs.some((b) => a.servi(b, 1.2)));
     return unBesoin('Télévision', poids, servie ? (rj > 0 ? teleVue(a, seules) : []) : [...teleVue(a, plaques), ...sansRj]);
   }
-  return unBesoin('Télévision', poids, [...teleEnFace(a, plaques), ...teleProbable(a, plaques)]);
+  const enFace = teleEnFace(a, plaques);
+  // Un canapé qui a sa place en face ne regarde pas de côté, même pour écarter deux prises.
+  return unBesoin('Télévision', poids, a.p.use === 'sejour' && enFace.length > 0 ? enFace : [...enFace, ...teleProbable(a, plaques)]);
 }
 
 function besoinCanape(a: Atelier): Besoin[] {
@@ -921,7 +985,8 @@ function besoinsDeLaPiece(a: Atelier, rj: number): Besoin[] {
       return [...(a.de('lit').length > 0 ? besoinLits(a) : besoinLitProbable(a)), ...bureau, ...tele, ...besoinMenage(a)];
     }
     case 'sejour':
-      return [...besoinTele(a, rj), ...besoinCanape(a), ...besoinBureau(a, 0), ...besoinTable(a), ...besoinMenage(a)];
+      // Le studio a son lit : on y charge aussi son téléphone.
+      return [...besoinTele(a, rj), ...besoinCanape(a), ...besoinLits(a), ...besoinBureau(a, 0), ...besoinTable(a), ...besoinMenage(a)];
     case 'bureau':
       return [...besoinBureau(a, rj), ...besoinLits(a), ...besoinMenage(a)];
     case 'cuisine':
@@ -1021,7 +1086,7 @@ export function equiperLaPiece(p: PieceAEquiper): Pose {
 
 /** L'interrupteur du lit : du côté de la porte, à l'aplomb de la prise. Un lit simple se quitte d'un pas : il n'en a pas. */
 export function interrupteurDuLit(p: PieceAEquiper): Pick<Fixture, 'wallId' | 'along' | 'height' | 'side'> | null {
-  if (p.use !== 'chambre') return null;
+  if (p.use !== 'chambre' && p.use !== 'sejour') return null;
   const a = new Atelier(p);
   for (const { cotes, double, sauf } of cotesDuLit(a)) {
     for (const c of double ? cotes : []) {

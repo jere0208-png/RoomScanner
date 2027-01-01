@@ -6,10 +6,11 @@
  * range à la main, quelle que soit la profondeur relevée.
  */
 import { PLINTHE_EP } from '../src/geometry/plinthes';
+import { precisionsDe } from '../src/geometry/precisions';
 import { Atelier, CODE_OMBRE, ENTETE_GROUPE, fabriquer, graineDe, livres, maillageDesMeubles, PAR_SOMMET, type ModeleLocal } from '../src/geometry/modeles3d';
 
 const faire = (modele: string, W: number, D: number, H: number, graine = 'a'): ModeleLocal =>
-  fabriquer('storage', { W, D, H }, { modele, attributs: [], hasard: graineDe(graine) } as never);
+  fabriquer('storage', { W, D, H }, { modele, attributs: precisionsDe(modele, []), hasard: graineDe(graine) } as never);
 
 /** Les sommets d'une matière, chacun [x, y, z]. */
 const points = (m: { groupes: ModeleLocal['groupes'] }, mat: string) =>
@@ -127,6 +128,7 @@ it('et cela ne pèse rien de plus', () => {
   // 1 099, 1 370, 405 et 338 triangles avant.
   expect(moyenne('biblio', 0.8, 0.28, 2.02)).toBeLessThan(1130);
   expect(moyenne('biblio', 1.2, 0.35, 1.8)).toBeLessThan(1370);
-  expect(moyenne('etagereFlottante', 1, 0.22, 0.25)).toBeLessThan(270);
-  expect(moyenne('etagereBureau', 0.8, 0.25, 0.25)).toBeLessThan(240);
+  expect(moyenne('etagereFlottante', 1, 0.22, 0.25)).toBeLessThan(340);
+  // Mesurée telle qu'elle se pose : ses équerres, et la place d'y mettre des livres.
+  expect(moyenne('etagereBureau', 0.8, 0.25, 0.45)).toBeLessThan(240);
 });

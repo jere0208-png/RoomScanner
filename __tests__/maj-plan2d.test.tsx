@@ -615,7 +615,10 @@ describe('glisser une pièce, étirer une pièce neuve : en vol', () => {
     const { tree, montrer } = editeurSeul('exemple');
     let id: string | null = null;
     act(() => {
-      id = st().addRoomLibre(3, 3, 'Placard');
+      // À droite du plan, son côté droit libre : une cloison commune n'a pas de poignée (choix 50).
+      const droite = Math.max(...st().walls.map((w) => Math.max(w.a.x, w.b.x)));
+      id = st().addRoomRect({ x: droite + 0.5, z: 0 }, { x: droite + 3.5, z: 3 }, 'Placard', { seule: true });
+      useScanStore.setState((e) => ({ rooms: e.rooms.map((r) => (r.id === id ? { ...r, neuve: true } : r)) }));
     });
     expect(id).not.toBeNull();
     montrer({ piece: id });

@@ -23,7 +23,7 @@
  * Le dernier mot reste à l'électricien. L'app lui épargne le comptage, pas
  * le métier.
  */
-import { estMicroOndes, type RoomKind } from './furniture';
+import { deduceRoomKind, estMicroOndes, type RoomKind } from './furniture';
 import {
   CEILINGS,
   estLuminaire,
@@ -91,7 +91,7 @@ const sansArriereCuisine = (name: string) => sansAccent(name).replace(/arriere[\
 export function roomUse(name: string, kind?: RoomKind | null): RoomUse {
   const n = sansArriereCuisine(name);
   if (/loggia|balcon|terrasse/.test(n)) return 'exterieur';
-  if (/sejour|salon|salle a manger|living|piece principale|piece a vivre/.test(n)) return 'sejour';
+  if (/sejour|salon|salle a manger|living|piece principale|piece a vivre|piece de vie|\bstudio\b|\bloft\b|open space/.test(n)) return 'sejour';
   if (/cuisine|kitchenette/.test(n)) return 'cuisine';
   if (/chambre/.test(n)) return 'chambre';
   if (/bureau/.test(n)) return 'bureau';
@@ -117,6 +117,10 @@ export function roomUse(name: string, kind?: RoomKind | null): RoomUse {
   }
 }
 
+/** À quoi sert la pièce : ce qu'on y a compris (`comprendreLesPieces`), sinon ce que dit son nom. */
+export const usageDe = (r: { name?: string | null; kind?: RoomKind | null; usage?: RoomUse }): RoomUse =>
+  r.usage ?? roomUse(r.name ?? '', r.kind);
+
 /**
  * UNE CUISINE, MÊME OUVERTE — revue « Mehdi ». « Séjour-cuisine » se lisait
  * séjour (le mot vient en premier) : fausse alerte « socle 32 A hors
@@ -124,8 +128,8 @@ export function roomUse(name: string, kind?: RoomKind | null): RoomUse {
  * de travail, et les prises du plan de travail sur le circuit d'une chambre.
  * Le séjour garde son compte de socles ; la cuisine y ajoute ses règles.
  */
-export function estCuisine(name: string, kind?: RoomKind | null, equipee = false): boolean {
-  const use = roomUse(name, kind);
+export function estCuisine(name: string, kind?: RoomKind | null, equipee = false, usage?: RoomUse): boolean {
+  const use = usage ?? roomUse(name, kind);
   if (use === 'cuisine' || /cuisine|kitchenette/.test(sansArriereCuisine(name))) return true;
   /*
     LE NOM NE SUFFIT PAS — revue « Gérard » : l'exemple se disait conforme
@@ -148,12 +152,14 @@ export const EQUIPEMENT_DE_CUISINE = /stove|cooktop|oven|sink|counter/i;
  */
 export function equipeeEnCuisine(
   outline: Pt[] | undefined,
-  objets: readonly { category?: string; transform: number[] }[],
+  objets: readonly { category?: string; height?: number; transform: number[] }[],
 ): boolean {
   if (!outline || outline.length < 3) return false;
   return objets.some(
     (o) =>
       EQUIPEMENT_DE_CUISINE.test(o.category ?? '') &&
+      // Un micro-ondes posé sur un buffet ne fait pas une cuisine.
+      !estMicroOndes({ category: o.category, height: o.height ?? 1 }) &&
       pointInPolygon({ x: o.transform[12], z: o.transform[14] }, outline),
   );
 }
@@ -182,17 +188,90 @@ export function cuisineSansPlaque(
  * marquer, la liste reçue est rendue telle quelle : les calculs mémoïsés sur
  * elle ne se refont pas.
  */
-export function marquerCuisines<T extends { id: string; equipeeCuisine?: boolean }>(
+export function marquerCuisines<T extends { id: string; name?: string | null; kind?: RoomKind | null; usage?: RoomUse; equipeeCuisine?: boolean }>(
   rooms: T[],
   parts: readonly { roomId: string; surface: { pts: Pt[] } | null }[],
-  objects: readonly { category?: string; height: number; transform: number[] }[],
+  objects: readonly { category?: string; modele?: string; height: number; transform: number[] }[],
+  /** Toutes les pièces du logement, voir `comprendreLesPieces`. */
+  logement?: readonly { id: string; name?: string | null; kind?: RoomKind | null }[],
 ): T[] {
-  const meubles = objects.filter((o) => !estMicroOndes(o));
   const equipees = new Set(
-    parts.filter((p) => equipeeEnCuisine(p.surface?.pts, meubles)).map((p) => p.roomId),
+    parts.filter((p) => equipeeEnCuisine(p.surface?.pts, objects)).map((p) => p.roomId),
   );
-  if (!rooms.some((r) => equipees.has(r.id) && !r.equipeeCuisine)) return rooms;
-  return rooms.map((r) => (equipees.has(r.id) ? { ...r, equipeeCuisine: true } : r));
+  const comprises = comprendreLesPieces(rooms, parts, objects, logement);
+  if (!comprises.some((r) => equipees.has(r.id) && !r.equipeeCuisine)) return comprises;
+  return comprises.map((r) => (equipees.has(r.id) ? { ...r, equipeeCuisine: true } : r));
+}
+
+/** Un lavabo, une vasque, un bac à laver : de l'eau, pas une cuisine. */
+const PAS_UN_EVIER = /lavabo|lavemains|vasque|baclaver/i;
+
+/**
+ * CE QUE LA PIÈCE EST VRAIMENT — un studio que le scan nomme « Chambre » sortait
+ * sans tableau, sans cuisine et avec une seule RJ45. Le nom ne suffit pas : une
+ * kitchenette, un canapé, un lit, et les autres pièces du logement disent le reste.
+ *
+ * On ne contredit un nom que sur une preuve. Une chambre avec un lavabo ou un
+ * petit réfrigérateur, une cuisine avec sa banquette quand le séjour est à côté,
+ * restent ce qu'elles sont. Rien à comprendre : la liste reçue est rendue telle
+ * quelle, et rien ne se recalcule.
+ */
+export function comprendreLesPieces<T extends { id: string; name?: string | null; kind?: RoomKind | null; usage?: RoomUse; equipeeCuisine?: boolean }>(
+  rooms: T[],
+  parts: readonly { roomId: string; surface: { pts: Pt[] } | null }[],
+  objects: readonly { category?: string; modele?: string; height: number; transform: number[] }[],
+  /** Toutes les pièces du logement, quand `rooms` n'en est qu'un niveau. */
+  logement: readonly { id: string; name?: string | null; kind?: RoomKind | null }[] = rooms,
+): T[] {
+  const lire = (r: T) => {
+    const contour = parts.find((p) => p.roomId === r.id)?.surface?.pts;
+    const siens = (contour?.length ?? 0) < 3 ? [] : objects.filter((o) => !estMicroOndes(o) && pointInPolygon({ x: o.transform[12], z: o.transform[14] }, contour!));
+    const a = (quoi: RegExp) => siens.some((o) => quoi.test(o.category ?? ''));
+    const evier = siens.some((o) => /sink/i.test(o.category ?? '') && !PAS_UN_EVIER.test(o.modele ?? ''));
+    return {
+      categories: siens.map((o) => o.category ?? ''),
+      cuisine: a(/stove|cooktop/i) || (evier && !a(/bathtub|shower/i) && a(/refrigerator|dishwasher|oven/i)),
+      lit: a(/^bed$/i),
+      canape: a(/^sofa$/i),
+      bain: a(/bathtub|shower/i),
+    };
+  };
+  const nomme = (r: { id: string; name?: string | null; kind?: RoomKind | null }) => roomUse(r.name ?? '', r.kind);
+  const ailleurs = (moi: T, quoi: (u: RoomUse) => boolean) => logement.some((r) => r.id !== moi.id && quoi(nomme(r)));
+  let change = false;
+  const out = rooms.map((r): T => {
+    const nom = r.name ?? '';
+    const dit = nomme(r);
+    const vu = lire(r);
+    let usage: RoomUse = dit;
+    let cuisine = false;
+    if (!usageConnu(nom, r.kind)) {
+      // Un nom qui ne dit rien (« Pièce 3 ») : ses meubles parlent pour elle.
+      const devine = vu.cuisine && (vu.lit || vu.canape) ? 'sejourCuisine' : deduceRoomKind(vu.categories);
+      usage = roomUse('', devine);
+      cuisine = vu.cuisine;
+    } else if (dit === 'chambre' || dit === 'bureau') {
+      // Le coin cuisine dans la chambre : un studio. Un canapé et un lit dans la seule pièce où vivre : un T1.
+      const seule = logement.length > 1 && !ailleurs(r, (u) => PRINCIPALE.includes(u));
+      if (vu.cuisine || (seule && vu.lit && vu.canape)) usage = 'sejour';
+      cuisine = vu.cuisine;
+    } else if (dit === 'cuisine' && (vu.lit || (vu.canape && !ailleurs(r, (u) => u === 'sejour')))) {
+      usage = 'sejour';
+      cuisine = true;
+    } else if (dit === 'circulation' && vu.cuisine) {
+      // La kitchenette dans l'entrée, le studio d'à côté n'en a pas.
+      usage = 'cuisine';
+    } else if (dit === 'wc' && vu.bain) {
+      usage = 'sdb';
+    } else if (/\b(studio|loft)\b/.test(sansAccent(nom)) && !ailleurs(r, (u) => u === 'cuisine')) {
+      // Un studio a toujours sa cuisine, relevée ou non.
+      cuisine = true;
+    }
+    if (usage === dit && (!cuisine || r.equipeeCuisine)) return r;
+    change = true;
+    return { ...r, ...(usage === dit ? {} : { usage }), ...(cuisine ? { equipeeCuisine: true } : {}) };
+  });
+  return change ? out : rooms;
 }
 
 /**
@@ -202,12 +281,12 @@ export function marquerCuisines<T extends { id: string; equipeeCuisine?: boolean
  */
 export function priseDeCuisine(
   f: { height: number },
-  piece: { name?: string; kind?: RoomKind | null; equipeeCuisine?: boolean } | undefined,
+  piece: { name?: string; kind?: RoomKind | null; equipeeCuisine?: boolean; usage?: RoomUse } | undefined,
 ): boolean {
   if (!piece) return false;
   const nom = piece.name ?? '';
-  if (roomUse(nom, piece.kind) === 'cuisine') return true;
-  return estCuisine(nom, piece.kind, !!piece.equipeeCuisine) && f.height >= PLAN_TRAVAIL - 1e-6;
+  if (usageDe(piece) === 'cuisine') return true;
+  return estCuisine(nom, piece.kind, !!piece.equipeeCuisine, piece.usage) && f.height >= PLAN_TRAVAIL - 1e-6;
 }
 
 /**
@@ -562,7 +641,7 @@ export function plansDansLaPiece(
  */
 export function plansDeTravailParMur(
   walls: WallSeg[],
-  rooms: { id: string; name?: string; kind?: RoomKind | null }[],
+  rooms: { id: string; name?: string; kind?: RoomKind | null; usage?: RoomUse }[],
   objects: Parameters<typeof worktopsOnWall>[1],
 ): Map<string, PlansDuMur> {
   const quads = wallQuadsOf(walls);
@@ -570,7 +649,7 @@ export function plansDeTravailParMur(
   const m = new Map<string, PlansDuMur>();
   for (const w of walls) {
     const piece = rooms.find((r) => r.id === roomOf(w));
-    const nommee = estCuisine(piece?.name ?? '', piece?.kind);
+    const nommee = estCuisine(piece?.name ?? '', piece?.kind, false, piece?.usage);
     for (const side of [1, -1] as const) {
       const face = wallFace(w, quads.get(w.id), side);
       /*
@@ -920,6 +999,8 @@ export interface RoomInput {
   hauteur?: number;
   /** Une plaque, un évier ou un plan de travail y est posé (`equipeeEnCuisine`). */
   equipeeCuisine?: boolean;
+  /** Ce que ses meubles et le logement disent d'elle, quand son nom se trompe (`comprendreLesPieces`). */
+  usage?: RoomUse;
   /** Une baignoire ou une douche y est relevée : ses volumes se vérifient (`avecEauRelevee`). */
   eauRelevee?: boolean;
 }
@@ -1006,7 +1087,7 @@ export function fixturePlacement(
  *     non — l'établi connaît ce piège depuis longtemps.
  */
 export function avancementDesPieces(
-  rooms: { id: string; name: string; kind?: RoomKind | null; wallIds?: string[] }[],
+  rooms: Parameters<typeof roomInputsOf>[0],
   walls: WallSeg[],
   fixtures: Fixture[],
 ): Map<string, { nom: string; poses: number; exiges: number; fini: boolean }> {
@@ -1017,8 +1098,8 @@ export function avancementDesPieces(
     { nom: string; poses: number; exiges: number; fini: boolean }
   >();
   for (const piece of inputs) {
-    if (!usageConnu(piece.name, piece.kind)) continue;
-    const req = requirementFor(roomUse(piece.name, piece.kind), piece.area);
+    if (!piece.usage && !usageConnu(piece.name, piece.kind)) continue;
+    const req = requirementFor(usageDe(piece), piece.area);
     if (req.socles === 0) continue;
     // Un socle double compte pour deux : la règle du métier, celle que le
     // contrôle et le devis appliquent déjà (`socketsOf`). La prise d'un
@@ -1215,7 +1296,7 @@ export function checkElectrical(
   const roomOfFixture = (f: Fixture): string | undefined =>
     placement?.get(f.id) ?? roomOfWall.get(f.wallId)?.[0];
   const equipees = piecesEquipees(rooms, worktops);
-  const cuisineIci = (r: RoomInput) => estCuisine(r.name, r.kind, equipees.has(r.id));
+  const cuisineIci = (r: RoomInput) => estCuisine(r.name, r.kind, equipees.has(r.id), r.usage);
 
   // -------------------------------------------------- hauteurs de pose
   // SANS ACCORD À FAIRE — relevé « electricien » : « Tableau électrique
@@ -1275,7 +1356,7 @@ export function checkElectrical(
 
   // ------------------------------------------------ équipement par pièce
   for (const room of rooms) {
-    const use = roomUse(room.name, room.kind);
+    const use = usageDe(room);
     const req = exigencesDeLaPiece(use, room.area, use !== 'cuisine' && cuisineIci(room));
     // Un appareil ne compte QUE pour la pièce où il donne.
     const mine = fixtures.filter((f) => roomOfFixture(f) === room.id);
@@ -1595,7 +1676,7 @@ export function checkElectrical(
       les a toutes.
     */
     const ailleurs = principales > principalesIci;
-    const sejourIci = rooms.some((r) => roomUse(r.name ?? '', r.kind) === 'sejour');
+    const sejourIci = rooms.some((r) => usageDe(r) === 'sejour');
     out.push({
       code: 'rj45',
       severity: 'alerte',
@@ -1696,7 +1777,7 @@ export function checkElectrical(
   for (const t of tableaux) {
     const piece = rooms.find((r) => r.id === roomOfFixture(t));
     if (!piece) continue;
-    const usage = roomUse(piece.name, piece.kind);
+    const usage = usageDe(piece);
     /*
       LES WC NE SONT PAS UNE SALLE D'EAU : aucune des sources lues n'y interdit
       le tableau, une seule le déconseille. On le dit, sans alerte.
@@ -1752,7 +1833,7 @@ export function checkElectrical(
   // qu'on ne peut donc que rappeler.
   for (const r of rooms) {
     // La douche d'une chambre l'appelle autant que celle d'une salle d'eau.
-    if (roomUse(r.name, r.kind) !== 'sdb' && !r.eauRelevee) continue;
+    if (usageDe(r) !== 'sdb' && !r.eauRelevee) continue;
     out.push({
       code: 'volumes',
       roomId: r.id,
@@ -1780,7 +1861,7 @@ export function checkElectrical(
    * se taire vaut mieux que crier au loup.
    */
   for (const room of ceiling.length > 0 ? rooms : []) {
-    const use = roomUse(room.name, room.kind);
+    const use = usageDe(room);
     if (use === 'autre') continue;
     const label = room.name || USE_LABEL[use];
     const points = ceiling.filter(
@@ -1891,7 +1972,7 @@ export function checkElectrical(
       roomId: piece?.id,
       fixtureId: simple.id,
       severity: 'info',
-      message: `${piece ? piece.name || USE_LABEL[roomUse(piece.name, piece.kind)] : 'Éclairage'} : interrupteur simple dans un va-et-vient`,
+      message: `${piece ? piece.name || USE_LABEL[usageDe(piece)] : 'Éclairage'} : interrupteur simple dans un va-et-vient`,
       regle:
         'Un point commandé de deux endroits demande un va-et-vient à chaque ' +
         'commande. Remplacez l’interrupteur simple par un va-et-vient, ou ' +
@@ -1923,7 +2004,7 @@ export function checkElectrical(
   for (const d of daaf) {
     const room = rooms.find((r) => r.id === d.roomId);
     if (!room) continue;
-    const use = roomUse(room.name, room.kind);
+    const use = usageDe(room);
     if (use !== 'cuisine' && use !== 'sdb') continue;
     out.push({
       code: 'daaf',
@@ -1948,17 +2029,19 @@ export function checkElectrical(
  * vient du contour calculé, leurs murs de la liste que porte la pièce.
  */
 export function roomInputsOf(
-  rooms: { id: string; name: string; kind?: RoomKind | null; wallIds?: string[] }[],
+  rooms: { id: string; name: string; kind?: RoomKind | null; wallIds?: string[]; usage?: RoomUse; equipeeCuisine?: boolean }[],
   parts: {
     roomId: string;
     surface: { area: number; pts: Pt[] } | null;
     walls: { id: string }[];
     hauteur?: number;
   }[],
-  /** Les meubles, quand on les a : ils disent quelle pièce est équipée en cuisine. */
-  objects?: readonly { category?: string; transform: number[] }[],
+  /** Les meubles, quand on les a : ils disent à quoi sert chaque pièce (`marquerCuisines`). */
+  objects?: Parameters<typeof marquerCuisines>[2],
+  /** Toutes les pièces du logement, voir `comprendreLesPieces`. */
+  logement?: Parameters<typeof marquerCuisines>[3],
 ): RoomInput[] {
-  return rooms.map((r) => {
+  const lues = rooms.map((r): RoomInput => {
     const part = parts.find((p) => p.roomId === r.id);
     const outline = part?.surface?.pts;
     return {
@@ -1969,9 +2052,11 @@ export function roomInputsOf(
       wallIds: r.wallIds ?? part?.walls.map((w) => w.id) ?? [],
       outline,
       ...(part?.hauteur ? { hauteur: part.hauteur } : {}),
-      ...(objects && equipeeEnCuisine(outline, objects) ? { equipeeCuisine: true } : {}),
+      ...(r.usage ? { usage: r.usage } : {}),
+      ...(r.equipeeCuisine ? { equipeeCuisine: true } : {}),
     };
   });
+  return objects ? marquerCuisines(lues, parts, objects, logement) : lues;
 }
 
 /**
@@ -2217,6 +2302,8 @@ export interface Circuit {
    * interrupteurs du circuit. Absent tant que rien n'est en va-et-vient.
    */
   rangsVaEtVient?: Record<string, number>;
+  /** Celles du milieu, quand trois commandes allument le même point : des permutateurs, quatre navettes chacun. */
+  permutateurs?: string[];
   note?: string;
   /**
    * Métré de câble (m), quand la géométrie est connue : c'est la seule
@@ -2265,7 +2352,7 @@ function chunkByLoad(
  * d'éclairage (voir `planCircuits`).
  */
 export function surfaceDesPieces(rooms: { name?: string; kind?: RoomKind | null; area: number }[]): number | undefined {
-  return rooms.reduce((t, r) => t + (r.area > 0 && roomUse(r.name ?? '', r.kind) !== 'exterieur' ? r.area : 0), 0) || undefined;
+  return rooms.reduce((t, r) => t + (r.area > 0 && usageDe(r) !== 'exterieur' ? r.area : 0), 0) || undefined;
 }
 
 /**
@@ -2274,8 +2361,8 @@ export function surfaceDesPieces(rooms: { name?: string; kind?: RoomKind | null;
  * et les gaines passent TOUS ce compte et la surface à `planCircuits` : à deux
  * critères, les repères C1, C2… ne se correspondraient plus.
  */
-export function nombreDePrincipales(rooms: { name?: string | null; kind?: RoomKind | null }[]): number {
-  return rooms.filter((r) => PRINCIPALE.includes(roomUse(r.name ?? '', r.kind))).length;
+export function nombreDePrincipales(rooms: { name?: string | null; kind?: RoomKind | null; usage?: RoomUse }[]): number {
+  return rooms.filter((r) => PRINCIPALE.includes(usageDe(r))).length;
 }
 
 /** Une prise qu'un interrupteur allume : elle est sur l'éclairage, et compte comme un point. */
@@ -2703,8 +2790,13 @@ export function planCircuits(
       */
       const vaEtVient = lies || vaDeclare ? vaDeclare || pointsIci.some((p) => commandeurs(p).length >= 2) : false;
       const rangsVaEtVient: Record<string, number> = {};
+      const permutateurs: string[] = [];
       if (vaEtVient) {
-        const noter = (ids: string[]) => ids.forEach((id, k) => (rangsVaEtVient[id] ??= k));
+        const noter = (ids: string[]) =>
+          ids.forEach((id, k) => {
+            if (k > 0 && k < ids.length - 1 && rangsVaEtVient[id] === undefined) permutateurs.push(id);
+            rangsVaEtVient[id] ??= k;
+          });
         for (const p of pointsIci) if (commandeurs(p).length >= 2) noter(commandeurs(p));
         // Un « va » que rien ne relie encore à un second : par paires, dans l'ordre.
         lot
@@ -2716,6 +2808,7 @@ export function planCircuits(
         nature: 'eclairage',
         ...(vaEtVient !== undefined ? { vaEtVient } : {}),
         ...(vaEtVient ? { rangsVaEtVient } : {}),
+        ...(permutateurs.length > 0 ? { permutateurs } : {}),
         points,
         section: 1.5,
         breaker: 16,
@@ -3152,8 +3245,8 @@ export function materialList(
     }
     return {
       id: r.id,
-      room: r.name || USE_LABEL[roomUse(r.name, r.kind)],
-      use: USE_LABEL[roomUse(r.name, r.kind)],
+      room: r.name || USE_LABEL[usageDe(r)],
+      use: USE_LABEL[usageDe(r)],
       area: r.area,
       rows: [
         ...[...counts.entries()].map(([kind, quantity]) => ({

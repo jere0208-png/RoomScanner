@@ -18,8 +18,9 @@ import { ActionSheet } from '../src/components/Sheet';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { CATALOG_ITEMS, catalogItem, motDeLaPose, SUR_MESURE } from '../src/geometry/catalogue';
 import type { WallSeg } from '../src/geometry/floorplan';
-import { pieceDuMeuble, type PiecePossible } from '../src/geometry/pieceDuMeuble';
+import { pieceDuMeuble, piecesALEcran, type PiecePossible } from '../src/geometry/pieceDuMeuble';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
+import { Toolbar2D } from '../src/screens/result/ResultToolbar';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
@@ -45,6 +46,17 @@ describe('la règle', () => {
 
   it('la pièce choisie passe devant tout : la famille, le dernier posé, l’écran', () => {
     expect(ou(T3, { choisie: 'Chambre', famille: 'Salle d’eau', derniere: 'Salon', vue: ecran(60, 0) })).toBe('Chambre');
+  });
+
+  it('les pièces qu’on a sous les yeux : tout le plan, une seule de près, la plus visible à défaut (vote 54)', () => {
+    const vues = (echelle: number, x0: number) => piecesALEcran(T3, ecran(echelle, x0)).map((p) => p.nom);
+    expect(vues(30, 0)).toEqual(['Salon', 'Chambre', 'Salle d’eau']);
+    expect(vues(95, 6)).toEqual(['Chambre']);
+    // De si près qu'aucune n'est vue à moitié : celle qui remplit l'écran.
+    expect(vues(400, 2)).toEqual(['Salon']);
+    expect(piecesALEcran(T3, null)).toBe(T3);
+    // Le plan glissé hors de l'écran ne dit rien.
+    expect(vues(30, 500)).toHaveLength(3);
   });
 
   it('la pièce choisie où il ne tient pas n’est pas proposée : la suite de l’ordre décide', () => {
@@ -73,6 +85,25 @@ describe('la règle', () => {
     expect(ou(T3, { famille: 'Salle d’eau', vue: ecran(100, 0) })).toBe('Salle d’eau');
   });
 
+  it('sans cuisine, le réfrigérateur va au séjour, même si l’on vient de poser un WC', () => {
+    expect(ou(T3, { famille: 'Cuisine', derniere: 'Salle d’eau', vue: ecran(100, 9) })).toBe('Salon');
+  });
+
+  it('la même règle pour tout meuble dont la pièce n’existe pas', () => {
+    const studio = [rect('Salle d’eau', 0, 9), rect('Séjour', 9, 4), rect('Entrée', 13, 2)];
+    for (const famille of ['Chambre', 'Bureau', 'Cuisine', 'Enfant', 'Buanderie et garage', 'Sport et animaux', 'Balcon et jardin'])
+      expect([famille, ou(studio, { famille, derniere: 'Salle d’eau' })]).toEqual([famille, 'Séjour']);
+    expect(ou(T3, { famille: 'Enfant', derniere: 'Salon' })).toBe('Chambre');
+  });
+
+  it('sans séjour : la pièce regardée, jamais la salle d’eau', () => {
+    const sans = [rect('Salle d’eau', 0, 9), rect('Chambre', 9, 4), rect('Entrée', 13, 2)];
+    expect(ou(sans, { famille: 'Cuisine', derniere: 'Salle d’eau', vue: ecran(100, 0) })).toBe('Chambre');
+    expect(ou(sans, { famille: 'Cuisine', vue: ecran(100, 13) })).toBe('Entrée');
+    // Il n'y a qu'elle : on l'y pose quand même.
+    expect(ou(sans.slice(0, 1), { famille: 'Cuisine' })).toBe('Salle d’eau');
+  });
+
   it('un séjour-cuisine est une cuisine pour le réfrigérateur', () => {
     expect(ou([rect('Séjour-cuisine', 0, 4), rect('Chambre', 4, 6)], { famille: 'Cuisine' })).toBe('Séjour-cuisine');
   });
@@ -94,13 +125,14 @@ describe('la règle', () => {
 });
 
 const MASCULINS = [
+  'Cactus', 'Figuier', 'Monstera', 'Mur', 'Olivier', 'Palmier', 'Secrétaire', 'Store', 'Vase', 'Voilage',
   'Abri', 'Aquarium', 'Arbre', 'Baby-foot', 'Bac', 'Bain', 'Ballon', 'Banc', 'Barbecue', 'Billard', 'Bout', 'Buffet',
   'Bureau', 'Caisson', 'Canapé', 'Chauffe-eau', 'Climatiseur', 'Coffre', 'Congélateur', 'Convertible', 'Dressing',
   'Fauteuil', 'Four', 'Grand', 'Lampadaire', 'Lavabo', 'Lave', 'Lave-linge', 'Lave-mains', 'Lave-vaisselle', 'Lit',
   'Meuble', 'Micro-ondes', 'Miroir', 'Panier', 'Parasol', 'Petit', 'Piano', 'Portant', 'Porte-parapluies',
   'Portemanteau', 'Pouf', 'Poêle', 'Radiateur', 'Réfrigérateur', 'Siège', 'Spa', 'Sèche-linge', 'Sèche-serviettes',
   'Tableau', 'Tabouret', 'Tapis', 'Transat', 'Triptyque', 'Ventilateur', 'Vestiaire', 'Vélo', 'WC', 'Écran',
-  'Établi', 'Étendoir', 'Évier', 'Îlot',
+  'Cadre', 'Grille-pain', 'Ordinateur', 'Établi', 'Étendoir', 'Évier', 'Îlot',
 ];
 
 describe('le message de la pose s’accorde', () => {
@@ -110,8 +142,8 @@ describe('le message de la pose s’accorde', () => {
 
   it('« Baignoire posée », « Lits superposés posés »', () => {
     const mot = (label: string) => motDeLaPose(CATALOG_ITEMS.find((i) => i.label === label)!);
-    expect(['Lavabo', 'Baignoire', 'Baignoire-douche', 'Étagère murale', 'Tableau', 'Lits superposés', 'Patères', 'Double vasque', 'Grand vase'].map(mot)).toEqual([
-      'Lavabo posé', 'Baignoire posée', 'Baignoire-douche posée', 'Étagère murale posée', 'Tableau posé', 'Lits superposés posés', 'Patères posées', 'Double vasque posée', 'Grand vase posé',
+    expect(['Lavabo', 'Baignoire', 'Baignoire-douche', 'Étagère flottante', 'Trois tablettes', 'Tables gigognes', 'Tableau', 'Lits superposés', 'Patères', 'Double vasque', 'Grand vase'].map(mot)).toEqual([
+      'Lavabo posé', 'Baignoire posée', 'Baignoire-douche posée', 'Étagère flottante posée', 'Trois tablettes posées', 'Tables gigognes posées', 'Tableau posé', 'Lits superposés posés', 'Patères posées', 'Double vasque posée', 'Grand vase posé',
     ]);
   });
 
@@ -181,6 +213,38 @@ describe('sur l’écran', () => {
     prendre(catalogItem('lavabo')!);
     expect(meubles()[0].roomId).toBe('r1');
     expect(mot()!.texte).toBe('Lavabo posé : Chambre');
+  });
+
+  it('un petit objet va dans la pièce où un meuble l’attend, et le message dit lequel ; posé, il ne chevauche rien', () => {
+    ouvrir(T3);
+    prendre(catalogItem('tableRepas')!);
+    act(() => editeur().props.onSelectObject(null));
+    prendre(catalogItem('meubleVasque')!);
+    act(() => editeur().props.onSelectObject(null));
+    // Le dernier posé est dans la salle d'eau : le vase y allait par terre.
+    prendre(catalogItem('vaseFleurs')!);
+    expect([meubles()[2].roomId, mot()!.texte]).toEqual(['r0', 'Vase de fleurs posé sur la table à manger : Salon']);
+    act(() => editeur().props.onSelectRoom('r2'));
+    prendre(catalogItem('bougies')!);
+    expect([meubles()[3].roomId, mot()!.texte]).toEqual(['r2', 'Bougies posées sur le meuble vasque : Salle d’eau']);
+    act(() => jest.advanceTimersByTime(2000));
+    // Entre la vasque et le mur, plus bas que son bord : ce n'est pas un défaut du relevé.
+    expect([...editeur().props.meublesEnConflit]).toEqual([]);
+  });
+
+  it('le plan approché d’une chambre : le vase y reste, même si une table l’attend au salon (vote 54)', () => {
+    ouvrir(T3);
+    prendre(catalogItem('tableRepas')!);
+    act(() => editeur().props.onSelectObject(null));
+    // Tout le logement à l'écran, puis la chambre seule : elle va de 7 à 12 m.
+    for (const [echelle, x0, piece] of [[25, 0, 'r0'], [75, 6.9, 'r1']] as const) {
+      const { toPx, w, h } = ecran(echelle, x0);
+      act(() => editeur().props.onViseur({ cadrage: () => ({ toPx }), mesurer: (c: (m: object) => void) => c({ x: 0, y: 0, w, h }) }));
+      act(() => t.root.findByType(Toolbar2D).props.onFurniture());
+      prendre(catalogItem('vaseFleurs')!);
+      expect([echelle, meubles().at(-1)!.roomId]).toEqual([echelle, piece]);
+      act(() => editeur().props.onSelectObject(null));
+    }
   });
 
   it('le suivant suit le dernier posé, sauf quand sa famille dit le contraire', () => {

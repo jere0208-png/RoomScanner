@@ -152,7 +152,10 @@ export function LuminaireSheet({
         lot.map((x) => {
           const sien = luminaireDe(x.luminaire, x.point, x.contexte);
           const suite: Luminaire = { ...sien, ...change };
-          return [x.id, luminaireDe(suite, x.point, x.contexte)];
+          const neuf: Luminaire = luminaireDe(suite, x.point, x.contexte);
+          // Ni sa forme ni sa couleur : elle suit toujours l'ambiance de la pièce.
+          const accord = x.luminaire ? x.luminaire.accord : '';
+          return [x.id, accord === undefined || 'modele' in change || 'finition' in change ? neuf : { ...neuf, accord }];
         }),
       ),
       cle,

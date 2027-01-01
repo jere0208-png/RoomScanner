@@ -38,16 +38,21 @@ import {
   type WallSeg,
   normaleVersLaPiece,
 } from './floorplan';
-import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
+import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe, placeDuPanneau } from './modelesOuvertures';
 import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture, teinteDAppareil } from './appearance';
 import { eclairerLeReleve } from './couleursMurs';
-import { dessinDuMeuble } from './piecesDeVie';
+import { ombresAuMur } from './ombresAuMur';
+import { dessinerLaCuisine } from './cuisineDessinee';
+import { modeleVu } from './furniture';
+import { porteurs } from './posesSurMeubles';
+import { poseDeLaTele } from './piecesDeVie';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
 import { furnitureParts, type FurnPart } from './furniture3d';
 import { CEILINGS, type CeilingFixture } from './ceiling';
 import { contexteDuPoint } from './lumieres';
 import { luminaireDe } from './luminaires';
+import { dessousDuRuban, lesMeublesHauts } from './ruban';
 import type { TraceGaine } from './routing';
 import {
   FIXTURES,
@@ -1574,10 +1579,13 @@ const outwardOf = (p: Pt, q: Pt): P3 => {
 
 /** L'abscisse `t` du trait d'un mur, reportée d'équerre sur un de ses nus (voir `pushWallBlock`). */
 const auNu = (axe: { a: Pt; b: Pt } | undefined, A: Pt, B: Pt, t: number): Pt => {
-  if (!axe || t <= 1e-6 || t >= 1 - 1e-6) return lerp2(A, B, t);
+  if (!axe) return lerp2(A, B, t);
   const { a, b } = axe;
   const dx = b.x - a.x;
   const dz = b.z - a.z;
+  // Aux deux bouts, le coin du nu — le bon, même quand la face se lit de B vers A :
+  // une plinthe barrait la porte posée jusqu'au bout d'un morceau de mur.
+  if (t <= 1e-6 || t >= 1 - 1e-6) return lerp2(A, B, (B.x - A.x) * dx + (B.z - A.z) * dz < 0 ? 1 - t : t);
   const l2 = dx * dx + dz * dz;
   if (l2 < 1e-12) return lerp2(A, B, t);
   const sA = ((A.x - a.x) * dx + (A.z - a.z) * dz) / l2;
@@ -1615,6 +1623,16 @@ export interface WallHole {
    * mur principal.
    */
   secondaire?: boolean;
+  /**
+   * SA VRAIE LARGEUR, quand elle passe d'un morceau du mur au suivant : la
+   * menuiserie s'y pose d'un bord à l'autre, au lieu de s'arrêter à la coupe.
+   */
+  tout?: { t0: number; t1: number };
+  /**
+   * LE MORCEAU D'À CÔTÉ de la même baie : son seuil et sa vitre s'y
+   * dessinent, mais sa menuiserie en volume, entière, est déjà posée.
+   */
+  suite?: boolean;
 }
 
 /**
@@ -1696,12 +1714,13 @@ export function assignOpenings(
     const ub = { x: (b0.b.x - b0.a.x) / lb, z: (b0.b.z - b0.a.z) / lb };
     const surSaLigne = (x: WallSeg, q: Pt) =>
       Math.abs((q.x - b0.a.x) * ub.z - (q.z - b0.a.z) * ub.x) < Math.max(0.03, (epaisseurDe(b0) + epaisseurDe(x)) / 2 - 0.03);
-    const cibles = walls.filter(
+    const cibles = [b0, ...walls.filter(
       (x) =>
-        x === b0 ||
-        (x.type === 'wall' && surSaLigne(x, x.a) && surSaLigne(x, x.b) && pointOnSeg(mid, x.a, x.b).dist < 0.6),
-    );
+        x !== b0 && x.type === 'wall' && surSaLigne(x, x.a) && surSaLigne(x, x.b) && pointOnSeg(mid, x.a, x.b).dist < Math.max(0.6, ol / 2),
+    )];
     let pose = false;
+    const principal = (p: Pt) => ((p.x - b0.a.x) * ub.x + (p.z - b0.a.z) * ub.z) / lb;
+    let [tout0, tout1] = [Infinity, -Infinity];
     for (const w of cibles) {
       const wd = { x: w.b.x - w.a.x, z: w.b.z - w.a.z };
       const wl2 = wd.x * wd.x + wd.z * wd.z || 1;
@@ -1716,11 +1735,17 @@ export function assignOpenings(
       const y1 = Math.min(w.height, y0 + o.height);
       if (y1 - y0 < 1e-3) continue;
 
+      const [k0, k1] = [t0, t1].map((t) => principal({ x: w.a.x + wd.x * t, z: w.a.z + wd.z * t })).sort((x, y) => x - y);
+      // Bout à bout avec ce qui est déjà posé : la même baie continue. Par-dessus : un mur confondu.
+      const suite = w !== b0 && out.get(b0.id)?.some((h) => h.seg === o) && Math.min(k1, tout1) - Math.max(k0, tout0) < 0.01 / lb;
       const list = out.get(w.id) ?? [];
-      list.push({ seg: o, t0, t1, y0, y1, ...(w !== b0 ? { secondaire: true } : {}) });
+      list.push({ seg: o, t0, t1, y0, y1, ...(w === b0 ? {} : suite ? { suite: true } : { secondaire: true }) });
       out.set(w.id, list);
       pose = true;
+      if (w === b0 || suite) [tout0, tout1] = [Math.min(tout0, k0), Math.max(tout1, k1)];
     }
+    const sien = out.get(b0.id)?.find((h) => h.seg === o);
+    if (sien && (tout0 < sien.t0 - 1e-3 || tout1 > sien.t1 + 1e-3)) sien.tout = { t0: tout0, t1: tout1 };
     if (pose) out.set(`used:${o.id}`, []);
   }
   return out;
@@ -3186,6 +3211,11 @@ export function buildScene(
         curseur = Math.max(curseur, t1);
       }
     }
+    /** Ce que la menuiserie remplit : le trou percé ici, et sa suite sur le morceau voisin. */
+    const rempli = (h: WallHole) => {
+      const { t0, t1 } = perce.get(h) ?? h;
+      return h.tout ? { t0: t0 < 1e-3 ? Math.min(t0, h.tout.t0) : t0, t1: t1 > 1 - 1e-3 ? Math.max(t1, h.tout.t1) : t1 } : { t0, t1 };
+    };
     for (const hole of mine) {
       // Le trou d'un mur confondu : percé, mais rien ne s'y pose deux fois.
       if (hole.secondaire) continue;
@@ -3253,7 +3283,7 @@ export function buildScene(
         */
         if (porte) {
           // Le vantail en volume se pose après les meubles : voir `portesAPoser`.
-          portesAPoser.push({ seg: hole.seg, w, ...(perce.get(hole) ?? hole), y0: hole.y0, y1: hole.y1 });
+          if (!hole.suite) portesAPoser.push({ seg: hole.seg, w, ...rempli(hole), y0: hole.y0, y1: hole.y1 });
           const teinte = opts.colorOpenings ? pal.door : pal.opening;
           if (!pas) pushWallBlock(q, hole.t0, hole.t1, hole.y0, hole.y0 + 0.02, {
             axe: w,
@@ -3335,7 +3365,7 @@ export function buildScene(
       if (estRond(hole.seg)) {
         for (let k = avantMenuiserie; k < faces.length; k++) faces[k].pts = enRond(faces[k].pts);
       }
-      if (enVolume) fenetresAPoser.push({ seg: hole.seg, w, ...(perce.get(hole) ?? hole), y0: hole.y0, y1: hole.y1 });
+      if (enVolume && !hole.suite) fenetresAPoser.push({ seg: hole.seg, w, ...rempli(hole), y0: hole.y0, y1: hole.y1 });
       for (let k = avantMenuiserie; k < faces.length; k++) {
         faces[k].menuiserie = true;
         if (enVolume) faces[k].enVolume = true;
@@ -3855,6 +3885,14 @@ export function buildScene(
     });
   }
 
+  const pieceDe = (o: ObjectData): string => pieceDuMeubleDansLePlan(o, parts);
+  const parPiece = new Map<string, ObjectData[]>();
+  for (const o of objects) parPiece.set(pieceDe(o), [...(parPiece.get(pieceDe(o)) ?? []), o]);
+  // La cuisine se dessine d'un seul tenant : un plan de travail, un nu, une teinte (voir `dessinerLaCuisine`).
+  const enCuisine = new Map([...parPiece.values()].flatMap((os) => [...dessinerLaCuisine(os, walls, floorY)]));
+  // Un ruban posé sous les meubles hauts suit leur dessous, tel qu'il se dessine.
+  const meublesHauts = lesMeublesHauts(objects.map((o) => toFootprint(enCuisine.get(o)?.objet ?? o)), floorY);
+
   // ----------------------------------------------------------- plafond
   //
   // Un appareil de plafond est une PASTILLE ÉPAISSE, à son diamètre réel :
@@ -3889,7 +3927,9 @@ export function buildScene(
     if (cl.kind === 'led') {
       const tr = cl.trace ?? [];
       const chemin = cl.ferme && tr.length > 2 ? [...tr, tr[0]] : tr;
-      const yb = haut - 0.03;
+      const sousMeubles = dessousDuRuban(tr, cl.ferme, meublesHauts);
+      const porteur = sousMeubles === null ? haut : Math.min(haut, sousMeubles);
+      const yb = porteur - 0.03;
       /*
         ET SON DIFFUSEUR, EN VRAI MODÈLE — c'est lui qu'on voit dans la
         visite, toujours éteint (voir `ruban`, `lampesDeLaScene`). La bande
@@ -3907,7 +3947,7 @@ export function buildScene(
           genre: 'plafond',
           plafond: 'led',
           x: tr[0].x,
-          y: haut,
+          y: porteur,
           z: tr[0].z,
           nx: 0,
           nz: 0,
@@ -4098,10 +4138,23 @@ export function buildScene(
   // Un meuble n'est recalé que contre les murs de SA pièce : sinon la
   // cloison d'à côté le repousserait au milieu du salon.
   const poses: PoseDeMeuble[] = [];
-  const pieceDe = (o: ObjectData): string => pieceDuMeubleDansLePlan(o, parts);
-  const parPiece = new Map<string, ObjectData[]>();
-  for (const o of objects) parPiece.set(pieceDe(o), [...(parPiece.get(pieceDe(o)) ?? []), o]);
-  for (const source of objects) {
+  /*
+    UN OBJET POSÉ SE DESSINE SUR SON MEUBLE TEL QU'IL SE DESSINE : une cuisine
+    redessinée d'un seul tenant, un buffet ressorti d'un mur l'emmènent avec eux
+    (voir `posesSurMeubles`).
+  */
+  const portesPar = porteurs(objects, floorY);
+  const parId = new Map(objects.map((o) => [o.id, o]));
+  const auDessin = (brut: ObjectData) =>
+    clampFootprint(toFootprint(enCuisine.get(brut)?.objet ?? brut), walls, interiorOf.get(pieceDe(brut)) ?? fallbackInterior, undefined, undefined, undefined, contourOf.get(pieceDe(brut)));
+  const surSonMeuble = (o: ObjectData) => {
+    const porteur = parId.get(portesPar.get(o.id) ?? '');
+    if (!porteur) return null;
+    const [avant, la, f] = [toFootprint(porteur), auDessin(porteur), toFootprint(o)];
+    return { ...f, cx: f.cx + la.cx - avant.cx, cz: f.cz + la.cz - avant.cz, yCenter: f.yCenter + la.yCenter + la.height / 2 - avant.yCenter - avant.height / 2 };
+  };
+  for (const brut of objects) {
+    const source = enCuisine.get(brut)?.objet ?? brut;
     /*
       RESSORTI DE TOUTE MAÇONNERIE, PAS SEULEMENT DE LA SIENNE.
 
@@ -4128,8 +4181,8 @@ export function buildScene(
       chambre de l'exemple), alors que le plan le laissait à sa place. La
       pièce qui le contient le recale, comme elle le ferait de son étiquette.
     */
-    const pieceDuMeuble = pieceDe(source);
-    const obj = clampFootprint(
+    const pieceDuMeuble = pieceDe(brut);
+    const obj = surSonMeuble(brut) ?? clampFootprint(
       toFootprint(source),
       walls,
       interiorOf.get(pieceDuMeuble) ?? fallbackInterior,
@@ -4164,9 +4217,9 @@ export function buildScene(
       rattrape.
     */
     if (yb > 0 && yb < 0.45 && !obj.modele && POSE_AU_SOL.test(obj.category ?? '')) yb = 0;
-    // À quoi il sert, vu ce qui l'entoure : une commode, un bureau, un meuble TV (voir `dessinDuMeuble`).
-    const dessin = dessinDuMeuble(source, parPiece.get(pieceDuMeuble) ?? [], floorY, yb);
-    yb = dessin.yb ?? yb;
+    // La télé se pose sur son meuble, ou tient au mur.
+    const pose = poseDeLaTele(source, parPiece.get(pieceDuMeuble) ?? [], floorY, yb);
+    yb = pose.yb ?? yb;
     /*
       L'AMBRE DU MOBILIER MOELLEUX — lits, canapés, fauteuils.
 
@@ -4183,7 +4236,7 @@ export function buildScene(
       : undefined;
     // La teinte CHOISIE passe devant tout (point 9 de la réflexion « grand
     // public ») ; sinon la couleur relevée, quand on la demande.
-    const skin = (source as { teinte?: string }).teinte ?? (opts.showTextures ? teinteDAppareil(obj.category, obj.color && jour(obj.color), obj.modele) : undefined);
+    const skin = source.teinte ?? source.accord?.teinte ?? (opts.showTextures ? teinteDAppareil(enCuisine.get(brut)?.habille ? 'storage' : obj.category, obj.color && jour(obj.color), obj.modele) : undefined);
     /*
       LA MATIÈRE HABILLE LE MEUBLE — relevé du patron : « un réalisme
       profond ». Quinze volumes du même gris se ressemblent tous ; un frigo
@@ -4435,7 +4488,7 @@ export function buildScene(
     poses.push({
       id: obj.id,
       category: obj.category ?? '',
-      modele: obj.modele ?? dessin.modele,
+      modele: modeleVu(source),
       width: relevees.width,
       depth: relevees.depth,
       height: obj.height,
@@ -4445,7 +4498,8 @@ export function buildScene(
       yb,
       // UNE couleur par meuble : plus de dessus ni de côtés relevés à part.
       color: skin,
-      attributes: dessin.auMur
+      ...(source.accord && !source.teinte ? { accent: source.accord.accent, second: source.accord.second, bois: source.accord.bois } : null),
+      attributes: pose.auMur
         ? [...((source as { attributes?: string[] }).attributes ?? []), 'AuMur:oui']
         : avecLesMursDeLaDouche(obj, (source as { attributes?: string[] }).attributes, walls),
     });
@@ -4609,27 +4663,28 @@ export function buildScene(
     const boutRange = rangeVersB ? p.seg.b : p.seg.a;
     const versT = (boutRange.x - centre.x) * u.x + (boutRange.z - centre.z) * u.z > 0 ? 1 : -1;
     /** `versT` : le bord vers lequel ce panneau se range. À deux, chacun a la moitié de la baie. */
-    const ouvertureGlissee = (versT: 1 | -1): number => {
-      if (!deuxPieces) return 0;
-      const [t0, t1] = [p.t0 * L, p.t1 * L];
-      const voisines = (holes.get(p.w.id) ?? []).filter((h) => h.seg.id !== p.seg.id);
-      const libre =
-        versT > 0
-          ? Math.min(L, ...voisines.map((h) => h.t0 * L).filter((t) => t >= t1 - 1e-3)) - t1
-          : t0 - Math.max(0, ...voisines.map((h) => h.t1 * L).filter((t) => t <= t0 + 1e-3));
-      let part = Math.min(0.92, Math.max(0, libre) / portee);
-      if (cle === 'coulissante') {
-        for (let k = 1; k <= 8; k++) {
-          const d = largeur / 2 + (part * portee * k) / 8;
-          const e = sens * (ep / 2 + 0.05);
-          if (heurte({ x: centre.x + u.x * versT * d + n.x * e, z: centre.z + u.z * versT * d + n.z * e })) {
-            part = (part * (k - 1)) / 8;
-            break;
-          }
-        }
+    const libre = glisse(p.seg) ? placeDuPanneau({ ...p.seg, a: A, b: B }, walls, openings) : { a: 0, b: 0 };
+    const placeVers = (versT: 1 | -1): number => (versT > 0 ? libre.b : libre.a);
+    /*
+      DANS LA VISITE, ELLE LAISSE TOUJOURS PASSER — sans assez de mur, elle
+      restait entrouverte, et l'on butait dessus. Elle s'ouvre en entier ; ce qui
+      n'a pas la place de se ranger ne se voit pas (`PorteLogement`), et l'on a
+      dit, sur le plan, qu'il manquait de mur.
+    */
+    const ouvertureGlissee = deuxPieces ? 92 : 0;
+    /** Le mur où le panneau se range de ce côté : jusqu'au coin, à la voisine, et sur le mur jusqu'au premier meuble (cm). */
+    const placeOuSeRanger = (versT: 1 | -1): number => {
+      const mur = Math.min(9, placeVers(versT));
+      if (cle === 'galandage') return Math.floor(mur * 100);
+      const course = Math.min(mur, portee);
+      const e = sens * (ep / 2 + 0.05);
+      for (let d = 0.05; d <= course; d += 0.05) {
+        const t = largeur / 2 + d;
+        if (heurte({ x: centre.x + u.x * versT * t + n.x * e, z: centre.z + u.z * versT * t + n.z * e })) return Math.floor((d - 0.05) * 100 + 1e-6);
       }
-      return Math.round(part * 100);
+      return Math.floor(mur * 100);
     };
+    const logement = glisse(p.seg) ? [`PorteLogement:${placeOuSeRanger(-1)}/${placeOuSeRanger(1)}`] : [];
     poses.push({
       id: `porte-${p.seg.id}`,
       category: 'porte3d',
@@ -4645,7 +4700,8 @@ export function buildScene(
         `PorteGond:${(glisse(p.seg) ? versT : gond) === 1 ? 'droite' : 'gauche'}`,
         `PorteSens:${sens}`,
         ...(cle !== 'porte' && cle !== 'double' ? [`PorteModele:${cle}`] : []),
-        ...(glisse(p.seg) ? [`PorteGlisse:${ouvertureGlissee(versT)}`, ...(deuxVantaux ? [`PorteGlisse2:${ouvertureGlissee(versT === 1 ? -1 : 1)}`] : [])] : []),
+        ...logement,
+        ...(glisse(p.seg) ? [`PorteGlisse:${ouvertureGlissee}`, ...(deuxVantaux ? [`PorteGlisse2:${ouvertureGlissee}`] : [])] : []),
         ...(p.seg.placard ? [`PortePanneaux:${panneauxDe(p.seg)}`, ...(p.seg.miroir ? ['PorteMiroir:1'] : []), ...(p.seg.battant ? ['PorteBattant:1'] : [])] : []),
         ...(deuxVantaux ? ['PorteVantaux:2', ...(bat(p.seg) ? [`PorteAngle2:${angleLibre(gond === 1 ? -1 : 1)}`] : [])] : []),
       ],
@@ -4715,6 +4771,7 @@ export function buildScene(
     LES PLINTHES, en dernier : elles s'arrêtent contre les menuiseries et les
     meubles tels qu'ils viennent d'être posés (voir `plinthes`).
   */
+  const ombres: GroupeLocal[] = [];
   if (opts.plinthes) {
     const bati = { walls: pleins, quads, holes, jonctions, auNu };
     // Et la crédence, la faïence, derrière ce qui les appelle (voir `revetements`).
@@ -4730,6 +4787,8 @@ export function buildScene(
     });
     const panneaux = facesDesRevetements({ ...bati, meubles: revetus });
     if (panneaux.length > 0) appareils.forEach((a, i) => (appareils[i] = surLeRevetement(a, panneaux)));
+    const auMur = ombresAuMur({ ...bati, meubles: poses, revetements: panneaux });
+    if (auMur) ombres.push(auMur);
     faces.push(
       ...panneaux,
       ...facesDesPlinthes({
@@ -4746,7 +4805,7 @@ export function buildScene(
     );
   }
 
-  return { faces: faces.filter(nonDegenere), rooms, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets)] };
+  return { faces: faces.filter(nonDegenere), rooms, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets), ...ombres] };
 }
 
 /**
@@ -4768,8 +4827,9 @@ const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
   const modele = m.modele ?? '';
   if (/bathtub|shower/i.test(m.category)) return 'eau';
   if (/^colonne/i.test(modele) || m.height < 0.75 || m.height > 1.1) return null;
-  if (/stove|cooktop/i.test(m.category) || /^(sur-mesure:)?evier/i.test(modele)) return 'cuisson';
-  return sousPlan(m) || /oven|dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
+  // Un four sous le plan a sa plaque au-dessus de lui : la crédence y est aussi.
+  if (/stove|cooktop|oven/i.test(m.category) || /^(sur-mesure:)?evier/i.test(modele)) return 'cuisson';
+  return sousPlan(m) || /dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
 };
 
 /** Les quatre coins d'un meuble posé, vus de dessus. */

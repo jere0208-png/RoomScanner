@@ -24,6 +24,18 @@
 import type { HautDeBaie } from 'react-native-room-scan';
 import type { WallSeg } from './floorplan';
 
+/**
+ * L'INTERRUPTEUR, LE SEUL, de tout coffre LU PAR LE SCAN : celui d'une baie, celui
+ * qui court sur un mur, le caisson de la carte du plafond. Éteint depuis le
+ * 01/01/2027 : huit placards sur dix au-dessus d'un passage large devenaient des
+ * coffres, et personne ne sait ce que bave le vrai iPhone.
+ *
+ * Éteint, LE MUR MONTE QUAND MÊME au plafond, le calcul se fait et part au
+ * diagnostic (`hautsARejouer`) ; rien ne se pose, rien ne se demande. Un coffre
+ * posé à la main n'en dépend pas.
+ */
+export const COFFRES_LUS = { poser: false };
+
 /** Ce que le natif mesure au-dessus d'une baie (voir `profilsAuDessus`). */
 export interface ProfilDessus {
   /** Hauteur d'une tranche (m). */
@@ -250,7 +262,7 @@ export function avecCoffresDuLidar(
   hauts?: Record<string, HautDeBaie>,
 ): WallSeg[] {
   if (hauts) return segments.map((s) => (s.type === 'wall' || !hauts[s.id] ? s : avecSonHaut(s, hauts[s.id])));
-  if (!dessus) return segments;
+  if (!dessus || !COFFRES_LUS.poser) return segments;
   return segments.map((s) => {
     if (s.type === 'wall') return s;
     const p = dessus[s.id];
@@ -276,7 +288,8 @@ const poser = (s: WallSeg, c: NonNullable<WallSeg['coffrePropose']>): WallSeg =>
 function avecSonHaut(s: WallSeg, h: HautDeBaie): WallSeg {
   const baie: WallSeg = { ...s, hautVu: h.etat };
   const c = h.coffre;
-  if (!c) return baie;
+  // `hautVu` reste : il dit une baie vitrée d'une porte, il ne dessine rien.
+  if (!c || !COFFRES_LUS.poser) return baie;
   // Le mur au-dessous de lui est encore la baie : un tablier l'avait rabotée.
   const remonte = h.preuves?.colle === 1 && c.bas >= 0.08 ? auCentimetre(c.bas) : 0;
   const mesure = { hauteur: auCentimetre(c.haut - c.bas), saillie: auCentimetre(c.avance), remonte };

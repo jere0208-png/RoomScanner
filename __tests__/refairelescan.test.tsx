@@ -904,6 +904,7 @@ describe('après « Continuer », l’ancien relevé attend aussi à la corbeill
     act(() => useScanStore.setState({ passagesNatifs: null }));
     await act(async () => { await demarrerComplement(); });
     await finir(complet(3));
+    const premiere = st().rooms[1].id;
     await toucher('Refaire cette pièce');
     await finir(complet(5));
     await toucher('Continuer avec ce plan');
@@ -917,7 +918,28 @@ describe('après « Continuer », l’ancien relevé attend aussi à la corbeill
       await appuyer('Annuler');
       act(() => page.unmount());
     }
-    expect([message(), useAstuce.getState().file]).toEqual([['Annulé : pièce refaite'], []]);
+    /*
+      LA PIÈCE D'AVANT EST REVENUE, ET ELLE ATTEND TOUJOURS SA PLACE. Le message
+      s'effaçait au premier mur changé ; depuis le vote 41 il dure tant qu'une
+      pièce attend, sinon les cotes totales se taisaient sans dire pourquoi. Il
+      parle donc de la pièce rendue, et sa croix agit sur elle.
+    */
+    const aCote = () =>
+      st().rooms.slice(1).map((r) => {
+        const xs = st().walls.filter((w) => r.wallIds!.includes(w.id)).flatMap((w) => [w.a.x, w.b.x]);
+        return [r.id, Math.round(Math.max(...xs) - Math.min(...xs)), !!r.aPlacer];
+      });
+    expect(aCote()).toEqual([[premiere, 3, true]]);
+    expect([message(), useAstuce.getState().file.map((x) => x.texte)]).toEqual([
+      ['Annulé : pièce refaite'],
+      ['Pièce posée à côté du plan : faites-la glisser à sa place.'],
+    ]);
+    act(() => useAstuce.getState().fermer());
+    const hote = await monter(<AstuceHote />);
+    const [croix] = hote.root.findAll((x) => x.props.accessibilityLabel === 'Laisser la pièce où elle est' && typeof x.props.onPress === 'function');
+    await act(async () => { croix.props.onPress(); });
+    act(() => hote.unmount());
+    expect([aCote(), message(), useAstuce.getState().file]).toEqual([[[premiere, 3, false]], [], []]);
   });
 });
 

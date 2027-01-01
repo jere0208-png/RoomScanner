@@ -884,7 +884,7 @@ describe('l’écran des résultats', () => {
     // La rangée d'outils est là, effacée, et ne prend plus le doigt.
     const rangee = tree.root
       .findAll((n) => typeof n.type === 'string' && n.props?.pointerEvents === 'none')
-      .find((n) => n.findAll((x) => x.props?.accessibilityLabel === 'Murs droits').length > 0);
+      .find((n) => n.findAll((x) => x.props?.accessibilityLabel === 'Pièce').length > 0);
     expect(rangee).toBeDefined();
     expect(platDe(rangee!).opacity).toBe(0);
     // Et la carte s'arrête avant la colonne de droite.
@@ -1148,6 +1148,30 @@ describe('l’écran des résultats', () => {
   });
 });
 
+/** L'action d'une feuille de menu, prise par son intitulé. */
+const actionDuMenu = (
+  tree: TestRenderer.ReactTestRenderer,
+  label: string,
+) => {
+  const cible = tree.root
+    .findAll((n) => typeof n.props?.onPress === 'function')
+    .filter((n) =>
+      n.findAllByType(Text).some((x) => x.props.children === label),
+    )
+    .pop();
+  expect(cible).toBeDefined();
+  act(() => cible!.props.onPress());
+  // La feuille se retire AVANT que l'action parte : c'est la règle iOS,
+  // deux écrans ne se présentent pas ensemble.
+  act(() => {
+    jest.advanceTimersByTime(600);
+  });
+};
+
+/** Un mur qui penche de huit centimètres : de quoi redresser. */
+const penche = () =>
+  act(() => useScanStore.setState((st) => ({ walls: st.walls.map((w, i) => (i === 0 ? { ...w, b: { x: w.b.x, z: w.b.z + 0.08 } } : w)) })));
+
 /**
  * LES FEUILLES MODALES DE L'ÉCRAN — le banc qui manquait pour les déplacer.
  *
@@ -1162,26 +1186,6 @@ describe('l’écran des résultats', () => {
  * et elle porte ce qu'elle annonce.
  */
 describe('les feuilles de l’écran des résultats', () => {
-  /** L'action d'une feuille de menu, prise par son intitulé. */
-  const actionDuMenu = (
-    tree: TestRenderer.ReactTestRenderer,
-    label: string,
-  ) => {
-    const cible = tree.root
-      .findAll((n) => typeof n.props?.onPress === 'function')
-      .filter((n) =>
-        n.findAllByType(Text).some((x) => x.props.children === label),
-      )
-      .pop();
-    expect(cible).toBeDefined();
-    act(() => cible!.props.onPress());
-    // La feuille se retire AVANT que l'action parte : c'est la règle iOS,
-    // deux écrans ne se présentent pas ensemble.
-    act(() => {
-      jest.advanceTimersByTime(600);
-    });
-  };
-
   /**
    * LE CHOIX DU FORMAT — cinq sorties, pas une de moins.
    *
@@ -1248,11 +1252,12 @@ describe('les feuilles de l’écran des résultats', () => {
   */
   it('ouvre le choix des cotes plutôt qu’un mode d’attente', () => {
     const tree = monter();
-    act(() => bouton(tree, 'Options du plan')!.props.onPress());
-    // Le menu regroupé (revue des « découvreurs ») : « Ajouter une pièce »,
-    // puis la façon.
-    actionDuMenu(tree, 'Ajouter une pièce');
-    actionDuMenu(tree, 'Choisir une pièce toute faite');
+    // « Pièce », la première de la barre d'Édition (choix 50).
+    act(() => bouton(tree, 'Édition')!.props.onPress());
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    act(() => bouton(tree, 'Pièce')!.props.onPress());
     // Les gabarits sont la...
     expect(textes(tree)).toContain('WC');
     // ...et le calque qui attendait un glissement n'y est plus.
@@ -1263,28 +1268,31 @@ describe('les feuilles de l’écran des résultats', () => {
   });
 
   /**
-   * ET ELLE ARRIVE VRAIMENT SUR LE PLAN, en pointilles.
+   * ET ELLE ARRIVE VRAIMENT SUR LE PLAN.
    *
    * « Le "ajouter une piece" ne montre pas qu'il faut creer la piece » : le
    * seul remede qui vaille est que la piece SOIT LA, visible, des le choix
-   * fait. Neuve, donc pointillee, donc reglable par ses cotes.
+   * fait. Posée pour de bon (choix 50), et choisie : ses poignées la règlent.
    */
-  it('pose la pièce choisie, neuve et prête à être réglée', () => {
+  it('pose la pièce choisie, prête à être réglée', () => {
     const tree = monter();
     const avant = useScanStore.getState().rooms.length;
-    act(() => bouton(tree, 'Options du plan')!.props.onPress());
-    actionDuMenu(tree, 'Ajouter une pièce');
-    actionDuMenu(tree, 'Choisir une pièce toute faite');
+    act(() => bouton(tree, 'Édition')!.props.onPress());
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    act(() => bouton(tree, 'Pièce')!.props.onPress());
     const wc = tree.root
       .findAll(
         (n) =>
-          n.props?.accessibilityLabel === 'WC' &&
+          /^WC,/.test(n.props?.accessibilityLabel ?? '') &&
           typeof n.props?.onPress === 'function',
       )[0];
     act(() => wc.props.onPress());
     const rooms = useScanStore.getState().rooms;
     expect(rooms).toHaveLength(avant + 1);
-    expect(rooms.some((r) => r.neuve)).toBe(true);
+    expect(rooms.some((r) => r.neuve)).toBe(false);
+    expect(tree.root.findByType(FloorplanEditor).props.selectedRoomId).toBe(rooms[rooms.length - 1].id);
   });
 
   /**
@@ -1494,8 +1502,9 @@ describe('la rangée d’outils', () => {
       jest.advanceTimersByTime(500);
     });
     expect(bouton(tree, 'Appareil')).toBeDefined();
-    // « Redresser », puis « Aligner » : « Murs droits » (patron, 31/12).
-    expect(bouton(tree, 'Murs droits')).toBeDefined();
+    expect(bouton(tree, 'Pièce')).toBeDefined();
+    // Tous les murs sont droits : rien à redresser, pas de bouton.
+    expect(bouton(tree, 'Murs droits')).toBeUndefined();
     // « Meuble » ouvre le catalogue.
     expect(bouton(tree, 'Meuble')).toBeDefined();
     // Les calques ont cédé la place : ils reviendront en sortant d'édition.
@@ -1510,32 +1519,32 @@ describe('la rangée d’outils', () => {
       jest.advanceTimersByTime(500);
     });
     act(() => useAstuce.setState({ courante: null, file: [] }));
-    act(() => bouton(tree, 'Murs droits')!.props.onPress());
+    // En mode Électricité, la barre a déjà ses cinq cases : il est dans « … ».
+    penche();
+    act(() => bouton(tree, 'Options du plan')!.props.onPress());
+    actionDuMenu(tree, 'Murs droits');
     const a = useAstuce.getState();
     const dits = [a.courante, ...a.file].filter(Boolean).map((x: { texte: string }) => x.texte);
     expect(dits.some((x: string) => /^(Murs remis droits|Les murs étaient déjà droits)\.$/.test(x))).toBe(true);
   });
 
   /*
-    « REDRESSER » OUVRE LA RANGÉE — relevé du patron : « mets le bouton
-    Redresser tout à gauche des autres boutons ».
-
-    Il ne pose rien : il remet TOUT le plan d'équerre d'un coup. C'est le
-    geste qu'on fait en premier en entrant en édition — on redresse le
-    relevé, puis on place dessus.
+    « PIÈCE » OUVRE LA RANGÉE (choix 50, voté le 01/01/2027) : c'est ce qu'on
+    vient faire en Édition. « Redresser », que le patron voulait tout à gauche,
+    vient juste après, et seulement s'il y a un mur à redresser.
   */
-  it('ouvre la rangée d’édition par « Murs droits »', () => {
+  it('ouvre la rangée d’édition par « Pièce »', () => {
     const tree = monter();
     act(() => bouton(tree, 'Édition')!.props.onPress());
     act(() => {
       jest.advanceTimersByTime(500);
     });
-    const OUTILS = ['Murs droits', 'Appareil', 'Meuble', 'Plafond', 'Note'];
+    const OUTILS = ['Pièce', 'Murs droits', 'Appareil', 'Meuble', 'Plafond', 'Note'];
     const ordre = tree.root
       .findAll(estUneTouche)
       .map((n) => String(n.props.accessibilityLabel ?? ''))
       .filter((l) => OUTILS.includes(l));
-    expect(ordre[0]).toBe('Murs droits');
+    expect(ordre[0]).toBe('Pièce');
   });
 
   /**
@@ -1731,7 +1740,7 @@ describe('le menu du scan', () => {
     const ordre = [
       'Relever le tableau existant',
       'Normes auto',
-      'Ajouter une pièce',
+      'Scanner une autre pièce',
       'Ajouter un niveau',
       'Ajouter un mur',
       'Recalculer les pièces',

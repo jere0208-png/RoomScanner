@@ -160,7 +160,7 @@ export function CalquesSheet({
                       style={[s.ligne, i > 0 && s.filet]}>
                       <View style={[s.tuile, allume && { backgroundColor: c.blue }, eteint && s.tuileEteinte]}>
                         <Svg width={19} height={19} viewBox="0 0 24 24">
-                          <Path d={SOLAIRES[l.icone]} fill={allume ? '#FFFFFF' : eteint ? c.inkFaint : c.blue} fillRule="evenodd" />
+                          <Path d={SOLAIRES[l.icone]} fill={allume ? '#FFFFFF' : eteint ? c.inkFaint : c.bleuTexte} fillRule="evenodd" />
                         </Svg>
                       </View>
                       <View style={s.textes}>

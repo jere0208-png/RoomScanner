@@ -37,3 +37,12 @@ export const ICONE_PLACER =
 /** La couleur d'un meuble, tant qu'on n'en a pas choisi : les rayures se lisaient « interdit ». */
 export const ICONE_PINCEAU =
   'M19.2 3.4C19.9 4 19.8 5 19.1 5.7L13.1 12.1L11.7 11L17 3.9C17.5 3.1 18.5 2.8 19.2 3.4ZM10.2 11.3L13 13.6C13.2 16.2 12.4 18.1 10.4 19.2 8.7 20.2 6.6 20.3 4.7 20.7 4.8 18.7 4.5 16.6 5.2 14.9 6 12.7 7.7 11.5 10.2 11.3Z';
+/** Un mur, et un plus : la règle de « Ajouter un mur » parlait de mesurer. */
+export const ICONE_MUR_NEUF =
+  'M4.6 2.5H7A1.6 1.6 0 0 1 8.6 4.1V19.9A1.6 1.6 0 0 1 7 21.5H4.6A1.6 1.6 0 0 1 3 19.9V4.1A1.6 1.6 0 0 1 4.6 2.5ZM15.1 6.5H17.9V10.6H22V13.4H17.9V17.5H15.1V13.4H11V10.6H15.1Z';
+/** Un angle de mur et un crayon : « Tracer des murs » portait une gomme, l'inverse du geste (vote 57). */
+export const ICONE_TRACER_MURS =
+  'M3.8 2.5H20.2A1.3 1.3 0 0 1 21.5 3.8V5.7A1.3 1.3 0 0 1 20.2 7H7V20.2A1.3 1.3 0 0 1 5.7 21.5H3.8A1.3 1.3 0 0 1 2.5 20.2V3.8A1.3 1.3 0 0 1 3.8 2.5ZM16.74 10.76 20.84 14.86 14.9 20.8 9.6 22 10.8 16.7ZM17.87 9.63 18.3 9.2A2.9 2.9 0 0 1 22.4 13.3L21.97 13.73Z';
+/** Un étage qui descend sur l'autre. Du vide autour de la flèche : collée au plateau du bas, elle se lisait « télécharger ». */
+export const ICONE_ALIGNER =
+  'M12.7 1.6 21.4 5.3A.8.8 0 0 1 21.4 6.8L12.7 10.5A1.8 1.8 0 0 1 11.3 10.5L2.6 6.8A.8.8 0 0 1 2.6 5.3L11.3 1.6A1.8 1.8 0 0 1 12.7 1.6ZM10.8 12.3H13.2V14.1H15.8L12 18 8.2 14.1H10.8ZM3.8 16.2A.95.95 0 0 0 3 17.9L11.3 21.7A1.7 1.7 0 0 0 12.7 21.7L21 17.9A.95.95 0 0 0 20.2 16.2L12 19.9Z';

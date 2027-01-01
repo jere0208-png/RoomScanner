@@ -1,0 +1,739 @@
+/**
+ * OÙ SE POSE UN MEUBLE — le premier étage des « Idées de meubles ».
+ *
+ * Essai au banc d'un T2 créé de zéro : sur quatorze meubles choisis d'un appui,
+ * sept étaient à replacer. La table arrivait sur le canapé, le meuble TV au
+ * milieu du séjour, le chevet derrière la porte, loin du lit.
+ *
+ * Ici, rien ne dessine et rien n'écrit : une pièce, un meuble, des places.
+ *
+ *   1. CANDIDATS — le long de chaque mur, et là où un AUTRE meuble l'appelle :
+ *      le chevet au flanc du lit, la table basse devant le canapé, la télé en
+ *      face, la chaise à table.
+ *   2. JUGER — un défaut GRAVE suffit à écarter une place : dans un mur, sur un
+ *      autre meuble, dans la course d'une porte, en travers du passage. Les
+ *      autres coûtent : devant une fenêtre, sans recul pour s'en servir.
+ *   3. NOTER — à défauts égaux, le goût : le lit au milieu de son mur, l'armoire
+ *      dans un angle, la table près de la cuisine.
+ *
+ * `placer` ne rend que ce que `juger` accepte : une seule règle, jamais deux.
+ * Sans hasard : la même pièce rend les mêmes places.
+ *
+ * REPÈRE — l'avant d'un meuble est son côté −z local, comme partout ; `yaw` est
+ * celui de sa matrice, `atan2(t[2], t[0])`.
+ * AJOUTER UN MEUBLE : ses reculs dans `RECULS`, son voisin dans `parRelation`.
+ */
+import { pointInPolygon } from './appearance';
+import type { Pt } from './floorplan';
+
+/** Un meuble posé. `bas` et `haut` se comptent du sol. */
+export interface MeublePose {
+  id?: string;
+  /** La clé du catalogue ; absente pour un meuble relevé. */
+  cle?: string;
+  category?: string;
+  cx: number;
+  cz: number;
+  width: number;
+  depth: number;
+  yaw: number;
+  bas: number;
+  haut: number;
+}
+
+export interface PieceAMeubler {
+  /** Le contour au nu des murs (`surface.nu`, à défaut `surface.pts`). */
+  contour: Pt[];
+  /** Tout ce par quoi l'on passe : portes, baies sans porte. */
+  portes: { a: Pt; b: Pt }[];
+  /** Ce qu'elles demandent de libre, en polygones convexes (`zonesDesBattants`, `seuilDeLaBaie`). */
+  zones: Pt[][];
+  /** `bas` : l'allège, comptée du sol. */
+  fenetres: { a: Pt; b: Pt; bas: number }[];
+  /** Ce qui est déjà là et ne bouge pas. */
+  meubles: MeublePose[];
+}
+
+/** Un meuble à poser. Un `CatalogItem` donne tout cela. */
+export interface Article {
+  cle: string;
+  category?: string;
+  width: number;
+  depth: number;
+  height: number;
+  /** Le dessous, compté du sol. */
+  base?: number;
+}
+
+export type SorteDeDefaut = 'mur' | 'chevauche' | 'porte' | 'passage' | 'fenetre' | 'recul';
+export interface Defaut {
+  sorte: SorteDeDefaut;
+  /** Un seul suffit à refuser la place. */
+  grave: boolean;
+  /** Le meuble en cause, s'il y en a un. */
+  avec?: string;
+  /** La fenêtre descend au sol : on ne sort plus. */
+  onEnSort?: boolean;
+}
+
+export interface Place {
+  x: number;
+  z: number;
+  yaw: number;
+  /** Le côté du contour auquel il tourne le dos. */
+  mur?: number;
+  /** Un autre meuble l'appelait là. */
+  relation?: boolean;
+  /** Plus c'est bas, mieux c'est. */
+  note: number;
+  defauts: Defaut[];
+}
+
+// ------------------------------------------------------------ petits outils
+
+const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.z - b.z);
+const borne = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+/** Le cap d'un meuble dont le DOS regarde vers `v`. */
+const dosVers = (v: Pt) => Math.atan2(-v.x, v.z);
+const axes = (yaw: number) => {
+  const ex = { x: Math.cos(yaw), z: Math.sin(yaw) };
+  return { ex, ez: { x: -ex.z, z: ex.x } };
+};
+/** Un point du repère d'un meuble, rendu au plan. */
+const versLePlan = (m: { cx: number; cz: number; yaw: number }, x: number, z: number): Pt => {
+  const { ex, ez } = axes(m.yaw);
+  return { x: m.cx + ex.x * x + ez.x * z, z: m.cz + ex.z * x + ez.z * z };
+};
+const rect = (m: { cx: number; cz: number; yaw: number }, x0: number, z0: number, x1: number, z1: number): Pt[] => [
+  versLePlan(m, x0, z0),
+  versLePlan(m, x1, z0),
+  versLePlan(m, x1, z1),
+  versLePlan(m, x0, z1),
+];
+/** Deux meubles qui se touchent ne se chevauchent pas. */
+const JEU = 0.02;
+const emprise = (m: MeublePose, jeu = JEU): Pt[] => {
+  const w = Math.max(0.01, m.width / 2 - jeu);
+  const d = Math.max(0.01, m.depth / 2 - jeu);
+  return rect(m, -w, -d, w, d);
+};
+
+/** Une droite portée par un côté de `p` les sépare-t-elle ? Sans rien allouer : on la cherche des milliers de fois. */
+function separes(p: Pt[], q: Pt[]): boolean {
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i];
+    const b = p[(i + 1) % p.length];
+    const [x, z] = [a.z - b.z, b.x - a.x];
+    if (x * x + z * z < 1e-18) continue;
+    let [p0, p1, q0, q1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const v of p) { const k = v.x * x + v.z * z; if (k < p0) p0 = k; if (k > p1) p1 = k; }
+    for (const v of q) { const k = v.x * x + v.z * z; if (k < q0) q0 = k; if (k > q1) q1 = k; }
+    if (p1 <= q0 + 1e-9 || q1 <= p0 + 1e-9) return true;
+  }
+  return false;
+}
+/** Deux polygones convexes se chevauchent-ils ? (axes séparateurs) */
+const seCroisent = (p: Pt[], q: Pt[]): boolean => !separes(p, q) && !separes(q, p);
+/** Trop loin l'un de l'autre pour se gêner, même avec `jeu` entre eux : cela se sait sans dessiner leurs contours. */
+const auLoin = (a: MeublePose, b: MeublePose, jeu: number): boolean => {
+  const r = (a.width + a.depth + b.width + b.depth) / 2 + jeu;
+  return Math.abs(a.cx - b.cx) > r || Math.abs(a.cz - b.cz) > r;
+};
+/** Le plus grand recul d'un meuble (m), et sa marge : au-delà, personne ne prend celui de personne. */
+const RECUL_MAXI = 1;
+
+const segmentsSeCoupent = (a: Pt, b: Pt, c: Pt, d: Pt): boolean => {
+  const o = (p: Pt, q: Pt, r: Pt) => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+  return o(a, b, c) * o(a, b, d) < -1e-9 && o(c, d, a) * o(c, d, b) < -1e-9;
+};
+
+/** Un polygone tient-il dans la pièce, recoins compris ? */
+function dansLaPiece(pts: Pt[], contour: Pt[]): boolean {
+  if (!pts.every((p) => pointInPolygon(p, contour))) return false;
+  for (let i = 0; i < pts.length; i++) {
+    for (let j = 0; j < contour.length; j++) {
+      if (segmentsSeCoupent(pts[i], pts[(i + 1) % pts.length], contour[j], contour[(j + 1) % contour.length])) return false;
+    }
+  }
+  return true;
+}
+
+function auSegment(p: Pt, a: Pt, b: Pt): number {
+  const ex = b.x - a.x;
+  const ez = b.z - a.z;
+  const t = borne(((p.x - a.x) * ex + (p.z - a.z) * ez) / (ex * ex + ez * ez || 1e-9), 0, 1);
+  return Math.hypot(p.x - a.x - ex * t, p.z - a.z - ez * t);
+}
+
+// ------------------------------------------------------------ ce qu'est un meuble
+
+const est = (m: { cle?: string; category?: string }, cles: RegExp, categorie?: RegExp) =>
+  m.cle ? cles.test(m.cle) : !!categorie && categorie.test(m.category ?? '');
+
+const LIT = /^(lit|canapeLit)/;
+const CANAPE = /^(canape(?!Jardin)|convertible|meridienne)/;
+const BASSE = /^(tableBasse|pouf|boutCanape)/;
+const TABLE = /^(table(Repas|Ronde|Ovale|Extensible|Haute|Jardin)|ilotRepas)/;
+const BUREAU = /^bureau/;
+const SIEGE = /^(chaise(?!Haute)|tabouret|fauteuilBureau)/;
+const TAPIS = /^tapis/;
+const CUISINE = /^(meubleBas|meubleAngle|colonneCuisine|ilot$|evier|plaque|four|colonneFour|frigo|congelateur|caveVin|lv)/;
+
+const estTapis = (m: { cle?: string; category?: string; haut?: number }) => est(m, TAPIS, /tapis/) || (m.haut ?? 1) < 0.05;
+const estLit = (m: { cle?: string; category?: string }) => est(m, LIT, /^bed/);
+const estCanape = (m: { cle?: string; category?: string }) => est(m, CANAPE, /sofa|couch/i);
+const estTable = (m: { cle?: string; category?: string }) => est(m, TABLE, /^table$/);
+const estDeCuisine = (m: { cle?: string; category?: string }) => est(m, CUISINE, /stove|oven|refrigerator|dishwasher/i);
+
+/**
+ * LE RECUL POUR S'EN SERVIR, devant (m) ; `cotes` : de part et d'autre.
+ * Ouvrir une porte d'armoire, s'asseoir, tirer une chaise, faire son lit.
+ */
+const RECULS: [RegExp, { devant?: number; cotes?: number; autour?: number }][] = [
+  [LIT, { cotes: 0.5 }],
+  [CANAPE, { devant: 0.35 }],
+  [TABLE, { autour: 0.55 }],
+  [/^(armoire|dressing|commode|vestiaire|buffet|vitrine|biblio|casiers|coiffeuse|portant|colonneLinge|coffre)/, { devant: 0.6 }],
+  [CUISINE, { devant: 0.8 }],
+  [/^(baignoire|douche|lavabo|laveMains|meubleVasque|doubleVasque|wc|colonneSdb)/, { devant: 0.5 }],
+  [/^(ll|sl)$/, { devant: 0.5 }],
+  [BUREAU, { devant: 0.7 }],
+  [/^fauteuil(?!Bureau)/, { devant: 0.3 }],
+  [/^(cheminee|poele)/, { devant: 0.8 }],
+];
+const reculDe = (m: MeublePose) => (m.cle ? RECULS.find(([r]) => r.test(m.cle!))?.[1] : undefined);
+
+/** Les bandes qu'il lui faut libres ; un lit se contente d'un côté s'il est étroit. */
+function bandes(m: MeublePose): { pts: Pt[]; auChoix?: boolean }[] {
+  const r = reculDe(m);
+  if (!r) return [];
+  const [w, d] = [m.width / 2, m.depth / 2];
+  const out: { pts: Pt[]; auChoix?: boolean }[] = [];
+  const devant = r.devant ?? r.autour;
+  if (devant) out.push({ pts: rect(m, -w + JEU, -d - devant, w - JEU, -d) });
+  if (r.autour) out.push({ pts: rect(m, -w + JEU, d, w - JEU, d + r.autour) });
+  if (r.cotes) {
+    const auChoix = m.width < 1.35;
+    // À hauteur de buste : au pied, l'armoire en face a déjà sa bande ; à la tête, les chevets.
+    out.push({ pts: rect(m, -w - r.cotes, -d * 0.6, -w, d * 0.2), auChoix });
+    out.push({ pts: rect(m, w, -d * 0.6, w + r.cotes, d * 0.2), auChoix });
+  }
+  return out;
+}
+
+/** Ces deux-là vont ensemble : l'un dans le recul de l'autre n'est pas un défaut. */
+function ensemble(a: MeublePose, b: MeublePose): boolean {
+  const duo = (x: MeublePose, y: MeublePose) =>
+    estTapis(x) ||
+    (est(x, SIEGE, /chair/) && (estTable(y) || est(y, BUREAU) || est(y, /^ilot/))) ||
+    (estCanape(y) && est(x, BASSE)) ||
+    (estLit(y) && est(x, /^(chevet|lampeChevet|bancLit)/)) ||
+    (est(y, BUREAU) && est(x, /^(caisson|ecran|lampeBureau)/)) ||
+    (est(y, /^fauteuil/, /chair/) && est(x, BASSE));
+  return duo(a, b) || duo(b, a);
+}
+
+/** Une chaise se glisse sous la table. */
+const sousLaTable = (a: MeublePose, b: MeublePose) => {
+  const sous = (s: MeublePose, t: MeublePose) =>
+    est(s, SIEGE, /chair/) &&
+    (estTable(t) || est(t, BUREAU) || est(t, /^ilot/)) &&
+    // Ses pieds dessous, pas la chaise.
+    !seCroisent(emprise(s, 0.2), emprise(t, 0));
+  return sous(a, b) || sous(b, a);
+};
+
+// ------------------------------------------------------------ juger
+
+/** La largeur d'un passage (m). */
+export const PASSAGE = 0.6;
+const PAS = 0.1;
+/** Un siège se pousse, un tapis se foule, ce qui pend laisse passer. */
+const arrete = (m: MeublePose) => !estTapis(m) && !est(m, SIEGE, /chair/) && m.bas < 1.9;
+
+interface Grille { x0: number; z0: number; nx: number; nz: number; libre: Uint8Array }
+/** Où l'on passe dans la pièce VIDE : elle ne bouge pas, on ne la quadrille qu'une fois. */
+const grilles = new WeakMap<Pt[], Grille | null>();
+const LARGE = PASSAGE / 2 - 0.02;
+function grilleDe(contour: Pt[]): Grille | null {
+  const deja = grilles.get(contour);
+  if (deja !== undefined) return deja;
+  const xs = contour.map((p) => p.x);
+  const zs = contour.map((p) => p.z);
+  const [x0, z0] = [Math.min(...xs), Math.min(...zs)];
+  const nx = Math.ceil((Math.max(...xs) - x0) / PAS);
+  const nz = Math.ceil((Math.max(...zs) - z0) / PAS);
+  let g: Grille | null = null;
+  // Une maison entière en une pièce : on ne quadrille pas un hangar.
+  if (nx * nz <= 40000) {
+    g = { x0, z0, nx, nz, libre: new Uint8Array(nx * nz) };
+    for (let j = 0; j < nz; j++) {
+      for (let k = 0; k < nx; k++) {
+        const p = { x: x0 + (k + 0.5) * PAS, z: z0 + (j + 0.5) * PAS };
+        if (pointInPolygon(p, contour) && contour.every((a, e) => auSegment(p, a, contour[(e + 1) % contour.length]) >= LARGE)) g.libre[j * nx + k] = 1;
+      }
+    }
+  }
+  grilles.set(contour, g);
+  return g;
+}
+
+/** Les portes que l'on ne peut plus rejoindre depuis la première. */
+function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[]): number {
+  if (piece.portes.length < 2) return 0;
+  const g = grilleDe(piece.contour);
+  if (!g) return 0;
+  const { x0, z0, nx, nz } = g;
+  const libre = g.libre.slice();
+  for (const m of meubles) {
+    if (!arrete(m)) continue;
+    const { ex, ez } = axes(m.yaw);
+    const [w, d] = [(m.width + 2 * LARGE) / 2, (m.depth + 2 * LARGE) / 2];
+    // Les seules cases que ce meuble peut couvrir.
+    const [rx, rz] = [Math.abs(ex.x) * w + Math.abs(ez.x) * d, Math.abs(ex.z) * w + Math.abs(ez.z) * d];
+    const [i0, i1] = [Math.max(0, Math.floor((m.cx - rx - x0) / PAS) - 1), Math.min(nx - 1, Math.ceil((m.cx + rx - x0) / PAS) + 1)];
+    const [j0, j1] = [Math.max(0, Math.floor((m.cz - rz - z0) / PAS) - 1), Math.min(nz - 1, Math.ceil((m.cz + rz - z0) / PAS) + 1)];
+    for (let j = j0; j <= j1; j++) {
+      const dz = z0 + (j + 0.5) * PAS - m.cz;
+      for (let i = i0; i <= i1; i++) {
+        const dx = x0 + (i + 0.5) * PAS - m.cx;
+        if (Math.abs(dx * ex.x + dz * ex.z) <= w && Math.abs(dx * ez.x + dz * ez.z) <= d) libre[j * nx + i] = 0;
+      }
+    }
+  }
+  /** Les cases d'où l'on franchit cette porte. */
+  const seuil = (o: { a: Pt; b: Pt }): number[] => {
+    const out: number[] = [];
+    const r = Math.ceil(0.55 / PAS);
+    const [ci, cj] = [Math.floor(((o.a.x + o.b.x) / 2 - x0) / PAS), Math.floor(((o.a.z + o.b.z) / 2 - z0) / PAS)];
+    for (let j = Math.max(0, cj - r); j <= Math.min(nz - 1, cj + r); j++) for (let i = Math.max(0, ci - r); i <= Math.min(nx - 1, ci + r); i++) if (libre[j * nx + i]) out.push(j * nx + i);
+    return out;
+  };
+  const marque = new Uint8Array(nx * nz);
+  const pile = seuil(piece.portes[0]);
+  for (const k of pile) marque[k] = 1;
+  const aller = (n: number) => {
+    if (libre[n] && !marque[n]) {
+      marque[n] = 1;
+      pile.push(n);
+    }
+  };
+  while (pile.length > 0) {
+    const k = pile.pop()!;
+    const i = k % nx;
+    if (i + 1 < nx) aller(k + 1);
+    if (i > 0) aller(k - 1);
+    if (k + nx < libre.length) aller(k + nx);
+    if (k >= nx) aller(k - nx);
+  }
+  return piece.portes.slice(1).filter((o) => !seuil(o).some((k) => marque[k])).length;
+}
+
+/** Sans le passage, qui se compte à part : il coûte cent fois le reste. `vite` : le premier défaut grave suffit. */
+function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false): Defaut[] {
+  const out: Defaut[] = [];
+  const sol = emprise(m);
+  if (!dansLaPiece(sol, piece.contour)) out.push({ sorte: 'mur', grave: true });
+  if (vite && out.length > 0) return out;
+  const tapis = estTapis(m);
+  const autres = piece.meubles.filter((o) => o !== m && (!m.id || o.id !== m.id) && !auLoin(m, o, RECUL_MAXI));
+  for (const o of autres) {
+    if (tapis || estTapis(o)) continue;
+    if (m.bas >= o.haut - 0.01 || o.bas >= m.haut - 0.01 || sousLaTable(m, o)) continue;
+    if (seCroisent(sol, emprise(o))) out.push({ sorte: 'chevauche', grave: true, avec: o.id });
+  }
+  if (!tapis && m.bas < 2.05 && piece.zones.some((z) => seCroisent(sol, z))) out.push({ sorte: 'porte', grave: true });
+  if (vite && out.length > 0) return out;
+  if (!tapis) {
+    for (const f of piece.fenetres) {
+      if (m.haut <= f.bas + 0.05 || est(m, /^rideaux/)) continue;
+      const L = dist(f.a, f.b);
+      if (L < 0.1) continue;
+      const u = { x: (f.b.x - f.a.x) / L, z: (f.b.z - f.a.z) / L };
+      const n = { x: -u.z * 0.3, z: u.x * 0.3 };
+      const k = Math.min(0.05, L / 4);
+      const [a, b] = [{ x: f.a.x + u.x * k, z: f.a.z + u.z * k }, { x: f.b.x - u.x * k, z: f.b.z - u.z * k }];
+      const devant = [{ x: a.x + n.x, z: a.z + n.z }, { x: b.x + n.x, z: b.z + n.z }, { x: b.x - n.x, z: b.z - n.z }, { x: a.x - n.x, z: a.z - n.z }];
+      if (seCroisent(sol, devant)) out.push({ sorte: 'fenetre', grave: false, ...(f.bas < 0.1 ? { onEnSort: true } : {}) });
+    }
+  }
+  if (!tapis && m.bas < 1.9) {
+    // Mon recul : ni mur, ni meuble. Et je ne prends pas celui des autres.
+    const gene = (pts: Pt[]) => !dansLaPiece(pts, piece.contour) || autres.some((o) => o.bas < 1.9 && !ensemble(m, o) && seCroisent(pts, emprise(o)));
+    const miennes = bandes(m).map((b) => ({ ...b, gene: gene(b.pts) }));
+    const auChoix = miennes.filter((b) => b.auChoix);
+    if (miennes.some((b) => !b.auChoix && b.gene) || (auChoix.length > 0 && auChoix.every((b) => b.gene))) out.push({ sorte: 'recul', grave: false });
+    for (const o of autres) {
+      if (ensemble(m, o)) continue;
+      if (bandes(o).some((b) => !b.auChoix && seCroisent(sol, b.pts))) out.push({ sorte: 'recul', grave: false, avec: o.id });
+    }
+  }
+  return out;
+}
+
+/** `avant` : ce qui était coupé sans lui, quand on le sait déjà. */
+const coupeLePassage = (piece: PieceAMeubler, m: MeublePose, avant?: number): boolean => {
+  if (!arrete(m) || piece.portes.length < 2) return false;
+  const autres = piece.meubles.filter((o) => o !== m && (!m.id || o.id !== m.id));
+  // Ce qui était déjà coupé ne se reproche pas au dernier venu.
+  return portesCoupees(piece, [...autres, m]) > (avant ?? portesCoupees(piece, autres));
+};
+
+/** TOUT ce qui ne va pas à cette place, le plus grave d'abord. Vide : rien à redire. */
+export function juger(piece: PieceAMeubler, m: MeublePose): Defaut[] {
+  const d = jugerSurPlace(piece, m);
+  if (!d.some((x) => x.grave) && coupeLePassage(piece, m)) d.push({ sorte: 'passage', grave: true });
+  return d.sort((a, b) => Number(b.grave) - Number(a.grave));
+}
+
+/** La place est-elle tenable ? Ni dans un mur, ni sur un autre, ni devant une porte, ni en travers. */
+export const tient = (defauts: Defaut[]): boolean => !defauts.some((d) => d.grave);
+
+// ------------------------------------------------------------ candidats
+
+interface Mur {
+  i: number;
+  a: Pt;
+  L: number;
+  /** Le long du mur, et vers la pièce. */
+  u: Pt;
+  n: Pt;
+}
+
+function mursDe(contour: Pt[]): Mur[] {
+  let aire = 0;
+  contour.forEach((p, i) => {
+    const q = contour[(i + 1) % contour.length];
+    aire += p.x * q.z - q.x * p.z;
+  });
+  const sens = aire > 0 ? 1 : -1;
+  return contour
+    .map((a, i) => {
+      const b = contour[(i + 1) % contour.length];
+      const L = dist(a, b);
+      const u = { x: (b.x - a.x) / (L || 1), z: (b.z - a.z) / (L || 1) };
+      return { i, a, L, u, n: { x: -u.z * sens, z: u.x * sens } };
+    })
+    .filter((m) => m.L > 0.3);
+}
+
+type Candidat = Omit<Place, 'defauts'>;
+const COLLE = 0.005;
+/** Combien il faut regretter un défaut qui n'interdit pas. */
+const COUT: Record<SorteDeDefaut, number> = { mur: 99, chevauche: 99, porte: 99, passage: 99, fenetre: 1.2, recul: 1.5 };
+
+/** L'article, à cette place. */
+export const poseDe = (a: Article, c: { x: number; z: number; yaw: number }): MeublePose => ({
+  cle: a.cle,
+  category: a.category,
+  cx: c.x,
+  cz: c.z,
+  width: a.width,
+  depth: a.depth,
+  yaw: c.yaw,
+  bas: a.base ?? 0,
+  haut: (a.base ?? 0) + a.height,
+});
+
+/** Où il y a de la vue devant soi : la distance jusqu'au mur d'en face (m). */
+function devantSoi(p: Pt, n: Pt, contour: Pt[]): number {
+  for (let d = 0.3; d < 8; d += 0.2) if (!pointInPolygon({ x: p.x + n.x * d, z: p.z + n.z * d }, contour)) return d;
+  return 8;
+}
+
+const proche = (p: Pt, ms: MeublePose[]) => Math.min(...ms.map((m) => dist(p, { x: m.cx, z: m.cz })));
+const deplacer = (p: Pt, v: Pt, k: number): Pt => ({ x: p.x + v.x * k, z: p.z + v.z * k });
+
+/** Les angles plaisent à une armoire, le milieu du mur à un lit ou un canapé. */
+const AU_MILIEU = /^(lit|canape|convertible|meridienne|cheminee|meubleTv|tv|buffet|radiateur|affiche|triptyque|grandeToile|tableauPortrait|cadresPhotos)/;
+/** Évier, plaque, réfrigérateur et un plan de travail (m). */
+const UNE_CUISINE = 2.6;
+const LOIN_DE_LA_PORTE = /^(lit|canape|wc|bureau)/;
+
+/** Le long des murs, tous les dix centimètres, et pile aux endroits qui comptent. */
+function auxMurs(piece: PieceAMeubler, murs: Mur[], a: Article): Candidat[] {
+  const out: Candidat[] = [];
+  const cuisine = piece.meubles.filter(estDeCuisine);
+  const canapes = piece.meubles.filter(estCanape);
+  const entrees = piece.portes.map((o) => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }));
+  /** Le mur libre d'un seul tenant autour de `s` (m). */
+  const place = (m: Mur, s: number): number => {
+    let [g, d] = [0, m.L];
+    const prend = (s0: number, s1: number) => {
+      if (s1 <= s) g = Math.max(g, s1);
+      else if (s0 >= s) d = Math.min(d, s0);
+    };
+    for (const pts of [...piece.zones, ...piece.meubles.filter((v) => !estTapis(v)).map((v) => emprise(v))]) {
+      const t = pts.map((p) => (p.x - m.a.x) * m.n.x + (p.z - m.a.z) * m.n.z);
+      if (Math.min(...t) > a.depth) continue;
+      const l = pts.map((p) => (p.x - m.a.x) * m.u.x + (p.z - m.a.z) * m.u.z);
+      prend(Math.min(...l), Math.max(...l));
+    }
+    return d - g;
+  };
+  for (const m of murs) {
+    if (m.L < a.width + 2 * COLLE) continue;
+    const [s0, s1] = [a.width / 2 + COLLE, m.L - a.width / 2 - COLLE];
+    const pas = new Set<number>([s0, s1, (s0 + s1) / 2]);
+    for (let s = s0; s < s1; s += 0.1) pas.add(s);
+    // Au flanc de ceux qui sont déjà contre ce mur, sans jour entre les deux.
+    for (const v of piece.meubles) {
+      const { ex } = axes(v.yaw);
+      if (Math.abs(ex.x * m.u.x + ex.z * m.u.z) < 0.99) continue;
+      const w = { x: v.cx - m.a.x, z: v.cz - m.a.z };
+      if (Math.abs(w.x * m.n.x + w.z * m.n.z - v.depth / 2) > 0.15) continue;
+      const s = w.x * m.u.x + w.z * m.u.z;
+      for (const k of [-1, 1]) pas.add(s + (k * (v.width + a.width)) / 2 + k * 0.001);
+    }
+    // Au milieu d'une fenêtre : un évier, un bureau.
+    for (const f of piece.fenetres) pas.add((((f.a.x + f.b.x) / 2 - m.a.x) * m.u.x) + (((f.a.z + f.b.z) / 2 - m.a.z) * m.u.z));
+    for (const s of pas) {
+      if (s < s0 - 1e-6 || s > s1 + 1e-6) continue;
+      const nu = deplacer(m.a, m.u, s);
+      const c = deplacer(nu, m.n, a.depth / 2 + COLLE);
+      const coin = Math.min(s - s0, s1 - s);
+      let note = 1;
+      if (AU_MILIEU.test(a.cle)) note += Math.abs(s - m.L / 2) * 0.25;
+      else note += Math.min(coin, 1.5) * 0.35;
+      if (LOIN_DE_LA_PORTE.test(a.cle) && entrees.length > 0) note -= Math.min(4, Math.min(...entrees.map((e) => dist(e, c)))) * 0.15;
+      if (estCanape(a)) {
+        const vue = devantSoi(c, m.n, piece.contour);
+        note += vue < 2.4 ? (2.4 - vue) * 1.2 : 0;
+        if (cuisine.length > 0) note -= Math.min(4, proche(c, cuisine)) * 0.35;
+        // La télé ira en face : il lui faut un bout de mur, pas une porte.
+        const face = deplacer(c, m.n, vue - 0.1);
+        if (piece.zones.some((z) => seCroisent(z, rect({ cx: face.x, cz: face.z, yaw: dosVers(m.n) }, -0.7, -0.25, 0.7, 0.25)))) note += 0.5;
+      } else if (estDeCuisine(a)) {
+        if (cuisine.length > 0) note += proche(c, cuisine) * 0.6;
+        else {
+          // La première : là où les suivantes tiendront, l'une contre l'autre.
+          note += Math.max(0, UNE_CUISINE - place(m, s)) * 0.8;
+          if (canapes.length > 0) note -= Math.min(4, proche(c, canapes)) * 0.15;
+        }
+      } else if (BUREAU.test(a.cle)) {
+        const jour = piece.fenetres.map((f) => dist(c, { x: (f.a.x + f.b.x) / 2, z: (f.a.z + f.b.z) / 2 }));
+        if (jour.length > 0) note += Math.min(3, Math.min(...jour)) * 0.2;
+      }
+      out.push({ x: c.x, z: c.z, yaw: dosVers({ x: -m.n.x, z: -m.n.z }), mur: m.i, note });
+    }
+  }
+  return out;
+}
+
+/** Au milieu de la pièce, sur une trame : une table, un tapis, un vélo. */
+function auLarge(piece: PieceAMeubler, murs: Mur[], a: Article, pres?: Pt): Candidat[] {
+  const out: Candidat[] = [];
+  if (murs.length === 0) return out;
+  const grand = murs.reduce((p, q) => (q.L > p.L ? q : p));
+  const cuisine = piece.meubles.filter(estDeCuisine);
+  const canapes = piece.meubles.filter(estCanape);
+  const table = estTable(a);
+  const ts = piece.contour.map((p) => ({ s: (p.x - grand.a.x) * grand.u.x + (p.z - grand.a.z) * grand.u.z, t: (p.x - grand.a.x) * grand.n.x + (p.z - grand.a.z) * grand.n.z }));
+  const [s0, s1] = [Math.min(...ts.map((q) => q.s)), Math.max(...ts.map((q) => q.s))];
+  const [t0, t1] = [Math.min(...ts.map((q) => q.t)), Math.max(...ts.map((q) => q.t))];
+  const milieu = { s: (s0 + s1) / 2, t: (t0 + t1) / 2 };
+  // Le point qu'on regarde d'abord : dans une pièce vide, une table reste pile au milieu.
+  const points: { s: number; t: number; vise?: boolean }[] = pres
+    ? [{ s: (pres.x - grand.a.x) * grand.u.x + (pres.z - grand.a.z) * grand.u.z, t: (pres.x - grand.a.x) * grand.n.x + (pres.z - grand.a.z) * grand.n.z, vise: true }]
+    : [];
+  for (let s = s0 + 0.3; s < s1; s += 0.2) for (let t = t0 + 0.3; t < t1; t += 0.2) points.push({ s, t });
+  for (const { s, t, vise } of points) {
+    const c = vise ? { x: pres!.x, z: pres!.z } : deplacer(deplacer(grand.a, grand.u, s), grand.n, t);
+    for (const yaw of [dosVers(grand.n), dosVers(grand.u)]) {
+      let note = 1 + Math.hypot(s - milieu.s, t - milieu.t) * (table ? 0.05 : 0.2);
+      if (table && cuisine.length > 0) note += proche(c, cuisine) * 0.25;
+      if (table && canapes.length > 0) note -= Math.min(3, proche(c, canapes)) * 0.3;
+      if (table) {
+        const jour = piece.fenetres.map((f) => dist(c, { x: (f.a.x + f.b.x) / 2, z: (f.a.z + f.b.z) / 2 }));
+        if (jour.length > 0) note += Math.min(3, Math.min(...jour)) * 0.12;
+        // On circule autour : à moins de 75 cm du mur, une chaise ne recule plus.
+        const bords = Math.min(...murs.map((m) => Math.abs((c.x - m.a.x) * m.n.x + (c.z - m.a.z) * m.n.z)));
+        note += Math.max(0, 0.45 + 0.75 - bords) * 0.8;
+      }
+      out.push({ x: c.x, z: c.z, yaw, note: vise ? note - 0.1 : note });
+    }
+  }
+  return out;
+}
+
+/** Là où un autre meuble l'appelle. Rien ne l'appelle : une liste vide. */
+function parRelation(piece: PieceAMeubler, murs: Mur[], a: Article): Candidat[] {
+  const out: Candidat[] = [];
+  const la = (m: MeublePose, x: number, z: number, yaw: number, note = 0) => {
+    const p = versLePlan(m, x, z);
+    out.push({ x: p.x, z: p.z, yaw, relation: true, note });
+  };
+  const prises = (m: MeublePose) => piece.meubles.filter((o) => est(o, SIEGE, /chair/) && dist({ x: o.cx, z: o.cz }, { x: m.cx, z: m.cz }) < m.width / 2 + 0.8);
+
+  if (/^chevet|^lampeChevet/.test(a.cle)) {
+    for (const l of piece.meubles.filter(estLit)) {
+      const z = l.depth / 2 - a.depth / 2;
+      for (const k of [-1, 1]) la(l, k * (l.width / 2 + a.width / 2 + 0.03), z, l.yaw);
+    }
+  } else if (/^bancLit/.test(a.cle)) {
+    for (const l of piece.meubles.filter(estLit)) la(l, 0, -l.depth / 2 - a.depth / 2 - 0.05, l.yaw);
+  } else if (/^tableBasse|^pouf/.test(a.cle)) {
+    for (const c of piece.meubles.filter(estCanape)) {
+      la(c, 0, -c.depth / 2 - a.depth / 2 - 0.4, c.yaw);
+      la(c, 0, -c.depth / 2 - a.depth / 2 - 0.3, c.yaw, 0.1);
+      for (const k of [-1, 1]) la(c, k * (c.width / 2 + a.width / 2 + 0.15), -c.depth / 2 - a.depth / 2, c.yaw, 0.6);
+    }
+  } else if (/^boutCanape|^lampadaire/.test(a.cle)) {
+    for (const c of piece.meubles.filter(estCanape))
+      for (const k of [-1, 1]) la(c, k * (c.width / 2 + a.width / 2 + 0.05), c.depth / 2 - a.depth / 2 - 0.05, c.yaw);
+  } else if (TAPIS.test(a.cle)) {
+    for (const c of piece.meubles.filter(estCanape)) la(c, 0, -c.depth / 2 - a.depth / 2 + 0.15, c.yaw);
+    for (const l of piece.meubles.filter(estLit)) la(l, 0, -l.depth / 2 - a.depth / 2 + 0.7, l.yaw, 0.2);
+    for (const t of piece.meubles.filter(estTable)) la(t, 0, 0, t.yaw, 0.4);
+  } else if (/^(meubleTv|tv$|meubleTvSuspendu)/.test(a.cle)) {
+    // L'un au-dessus de l'autre, sur le même axe.
+    for (const t of piece.meubles.filter((o) => est(o, a.cle === 'tv' ? /^meubleTv/ : /^tv$/, a.cle === 'tv' ? undefined : /television/)))
+      la(t, 0, t.depth / 2 - a.depth / 2, t.yaw, -1);
+    for (const c of piece.meubles.filter(estCanape)) {
+      const { ez } = axes(c.yaw);
+      for (const m of murs) {
+        // Le mur que le canapé regarde.
+        if (m.n.x * ez.x + m.n.z * ez.z < 0.9 || m.L < a.width) continue;
+        const s = borne((c.cx - m.a.x) * m.u.x + (c.cz - m.a.z) * m.u.z, a.width / 2 + COLLE, m.L - a.width / 2 - COLLE);
+        for (let e = -1.2; e <= 1.21; e += 0.1) {
+          const k = borne(s + e, a.width / 2 + COLLE, m.L - a.width / 2 - COLLE);
+          const p = deplacer(deplacer(m.a, m.u, k), m.n, a.depth / 2 + COLLE);
+          const recul = (c.cx - p.x) * m.n.x + (c.cz - p.z) * m.n.z;
+          if (recul < 1.2) continue;
+          out.push({ x: p.x, z: p.z, yaw: dosVers({ x: -m.n.x, z: -m.n.z }), mur: m.i, relation: true, note: Math.abs(e) * 0.5 + (recul > 5 ? 0.5 : 0) });
+        }
+      }
+    }
+  } else if (/^fauteuil(Relax)?$/.test(a.cle)) {
+    for (const c of piece.meubles.filter(estCanape)) {
+      const face = -c.depth / 2 - 0.4 - 0.39;
+      for (const k of [-1, 1]) {
+        const { ex } = axes(c.yaw);
+        // De côté, tourné vers la table basse ; sinon en face du canapé.
+        la(c, k * (c.width / 2 + a.depth / 2 - 0.1), face, dosVers({ x: ex.x * k, z: ex.z * k }), 0.1);
+        la(c, k * 0.5, face - 0.39 - a.depth / 2 - 0.35, c.yaw + Math.PI, 0.3);
+      }
+    }
+  } else if (/^fauteuilBureau/.test(a.cle)) {
+    for (const b of piece.meubles.filter((o) => est(o, BUREAU))) la(b, 0, -b.depth / 2 - a.depth / 2 + 0.15, b.yaw + Math.PI);
+  } else if (/^(caisson$|ecran|lampeBureau)/.test(a.cle)) {
+    for (const b of piece.meubles.filter((o) => est(o, BUREAU)))
+      la(b, a.cle === 'ecran' ? 0 : b.width / 2 - a.width / 2 - 0.05, b.depth / 2 - a.depth / 2 - 0.05, b.yaw);
+  } else if (SIEGE.test(a.cle)) {
+    for (const t of piece.meubles.filter((o) => estTable(o) || (/^tabouret/.test(a.cle) && est(o, /^ilot/)))) {
+      const deja = prises(t).length;
+      const rang = Math.max(1, Math.floor(t.width / 0.62));
+      const loin = t.depth / 2 + a.depth / 2 + 0.03;
+      for (let i = 0; i < rang; i++) {
+        const x = -t.width / 2 + (t.width / rang) * (i + 0.5);
+        const { ez } = axes(t.yaw);
+        la(t, x, -loin, dosVers({ x: -ez.x, z: -ez.z }), deja * 0.05 + i * 0.01);
+        la(t, x, loin, dosVers(ez), deja * 0.05 + i * 0.01 + 0.005);
+      }
+      const { ex } = axes(t.yaw);
+      for (const k of [-1, 1]) la(t, k * (t.width / 2 + a.depth / 2 + 0.03), 0, dosVers({ x: ex.x * k, z: ex.z * k }), 0.3);
+    }
+  } else if (/^sl$|^ll$/.test(a.cle)) {
+    for (const o of piece.meubles.filter((m) => est(m, a.cle === 'sl' ? /^ll$/ : /^sl$/)))
+      for (const k of [-1, 1]) la(o, k * (o.width / 2 + a.width / 2 + 0.01), o.depth / 2 - a.depth / 2, o.yaw);
+  }
+  return out;
+}
+
+/** Ce qui vit loin des murs. Le reste leur tourne le dos. */
+const AU_LARGE = /^(table(Repas|Ronde|Ovale|Extensible|Haute|Basse|Jardin)|ilot|tapis|pouf|billard|babyfoot|voiture|piscine|spa|baignoireIlot|parasol|transat|bainSoleil)/;
+
+/**
+ * LES `n` MEILLEURES PLACES, vraiment différentes : un autre mur, un autre
+ * sens, ou plus d'un mètre plus loin. Toutes tiennent (`juger`) ; la meilleure
+ * d'abord. `pres` : ce qu'on a sous les yeux, pour départager à peine.
+ */
+export function places(piece: PieceAMeubler, a: Article, n = 3, o: { pres?: Pt } = {}): Place[] {
+  const murs = mursDe(piece.contour);
+  const appeles = parRelation(piece, murs, a);
+  const seul = appeles.length === 0;
+  const large = AU_LARGE.test(a.cle);
+  const milieu = large || SIEGE.test(a.cle);
+  const tous = [
+    ...appeles,
+    // Personne ne l'attend, ou sa place est prise : les murs, sinon le milieu.
+    ...(milieu && !seul ? [] : auxMurs(piece, murs, a).map((c) => ({ ...c, note: c.note + (milieu ? 2.5 : seul ? 0 : 1) }))),
+    ...(milieu ? auLarge(piece, murs, a, o.pres).map((c) => ({ ...c, note: c.note + (seul ? 0 : 1.5) })) : []),
+  ];
+  const notes: Place[] = [];
+  for (const c of tous) {
+    const defauts = jugerSurPlace(piece, poseDe(a, c), true);
+    if (!tient(defauts)) continue;
+    const cout = defauts.reduce((s, d) => s + COUT[d.sorte] + (d.onEnSort ? 1 : 0), 0) + (o.pres ? dist(o.pres, c) * 0.03 : 0);
+    notes.push({ ...c, note: c.note + cout, defauts });
+  }
+  // À égalité, le premier trouvé : la même pièce rend toujours les mêmes places.
+  notes.sort((p, q) => p.note - q.note);
+  const out: Place[] = [];
+  let essais = 0;
+  const avant = arrete(poseDe(a, { x: 0, z: 0, yaw: 0 })) ? portesCoupees(piece, piece.meubles) : 0;
+  for (const p of notes) {
+    if (out.length >= n || essais > 60) break;
+    const pareille = out.some((q) => Math.cos(p.yaw - q.yaw) > 0.9 && p.mur === q.mur && dist(p, q) < 1);
+    if (pareille) continue;
+    essais++;
+    if (coupeLePassage(piece, poseDe(a, p), avant)) continue;
+    out.push(p);
+  }
+  return out;
+}
+
+/**
+ * SA PLACE DÉPEND D'UN AUTRE MEUBLE, ou elle est loin des murs : le chevet, la
+ * table basse, la télé, la chaise, la table. Ceux-là se demandent ICI d'abord ;
+ * ce qui ne fait que s'adosser a aussi `placeDosAuMur`.
+ */
+export const seCherche = (cle: string): boolean =>
+  AU_LARGE.test(cle) || SIEGE.test(cle) || /^(chevet|bancLit|boutCanape|lampadaire|meubleTv|tv$|fauteuil|caisson$|ll$|sl$)/.test(cle);
+
+/** La meilleure place, ou `null` : ça ne tient pas. */
+export const placer = (piece: PieceAMeubler, a: Article, o: { pres?: Pt } = {}): Place | null => places(piece, a, 1, o)[0] ?? null;
+
+/** Un article du catalogue, vu par le moteur. */
+export const articleDe = (i: { key: string; category: string; w: number; d: number; h: number; base?: number }): Article => ({
+  cle: i.key,
+  category: i.category,
+  width: i.w,
+  depth: i.d,
+  height: i.h,
+  base: i.base,
+});
+
+export interface APoser extends Article {
+  /** La personne, ou l'idée, a choisi : le reste se place autour. */
+  impose?: { x: number; z: number; yaw: number };
+}
+
+/**
+ * TOUTE UNE LISTE, DANS SON ORDRE : les grands d'abord, ce qui va avec eux
+ * ensuite (le lit puis les chevets, la table puis les chaises). Une place
+ * imposée est gardée si elle tient ; sinon elle est rendue avec ses défauts.
+ */
+export function placerTout(
+  piece: PieceAMeubler,
+  liste: APoser[],
+): { poses: (MeublePose & { rang: number })[]; refuses: { rang: number; defauts: Defaut[] }[] } {
+  const poses: (MeublePose & { rang: number })[] = [];
+  const refuses: { rang: number; defauts: Defaut[] }[] = [];
+  const avec = () => ({ ...piece, meubles: [...piece.meubles, ...poses] });
+  // Les places imposées se prennent d'abord : rien ne s'y met à leur place.
+  const ordre = liste.map((a, rang) => ({ a, rang })).sort((p, q) => Number(!!q.a.impose) - Number(!!p.a.impose));
+  for (const { a, rang } of ordre) {
+    if (a.impose) {
+      const m = poseDe(a, a.impose);
+      const defauts = juger(avec(), m);
+      if (tient(defauts)) poses.push({ ...m, rang });
+      else refuses.push({ rang, defauts });
+      continue;
+    }
+    const p = placer(avec(), a);
+    if (p) poses.push({ ...poseDe(a, p), rang });
+    else refuses.push({ rang, defauts: [] });
+  }
+  return { poses: poses.sort((p, q) => p.rang - q.rang), refuses };
+}

@@ -13,7 +13,8 @@
  *   machine posée au sol : AU-DESSUS d'elle, dans sa largeur ;
  *   hotte : dans sa cheminée, à 1,80 m au moins (NF C 15-100, relu chez deux
  *     vendeurs : Legrand et Castorama) ;
- *   chauffe-eau, sèche-serviettes : sortie de câble sous l'appareil ou en bas de lui.
+ *   chauffe-eau, sèche-serviettes, radiateur, climatiseur : sortie de câble sous
+ *     l'appareil ou en bas de lui.
  *
  * Ce qui est USAGE et non norme : tout sauf la hotte. Deux sources concordent pour
  * l'encastré : la notice de raccordement d'Ikea (« dans l'armoire à côté de
@@ -56,13 +57,17 @@ export function alimentationDe(o: Appareil, sol: number): { kind: FixtureKind; u
   if (/congelateur/i.test(modele)) return { kind: 'prise20', usage: 'CG' };
   if (/refrigerator/i.test(cat)) return { kind: 'prise', usage: 'FRI' };
   if (/dishwasher/i.test(cat)) return { kind: 'prise20', usage: 'LV' };
-  if (/dryer/i.test(cat)) return { kind: 'prise20', usage: 'SL' };
+  // « washerDryer », le seul mot de l'iPhone pour les deux, est un lave-linge.
   if (/washer/i.test(cat)) return { kind: 'prise20', usage: 'LL' };
+  if (/dryer/i.test(cat)) return { kind: 'prise20', usage: 'SL' };
   if (/oven/i.test(cat)) return { kind: 'prise20', usage: 'FO' };
   if (/stove|cooktop/i.test(cat)) return { kind: 'prise32', usage: 'PL' };
   if (/^hotte/i.test(modele)) return { kind: 'prise', usage: 'H' };
   if (/chauffeEau/i.test(cat)) return { kind: 'sortieCable', usage: 'CU' };
   if (/^secheServiettes/i.test(modele)) return { kind: 'sortieCable', usage: 'SS' };
+  // Ceux qu'on fixe : un radiateur ou un climatiseur mobile se branche sur une prise.
+  if (/^radiateur(Vertical)?$/.test(modele)) return { kind: 'sortieCable', usage: 'CH' };
+  if (/^clim$/.test(modele)) return { kind: 'sortieCable', usage: 'CL' };
   return null;
 }
 
@@ -72,7 +77,9 @@ const APPAREIL = /oven|dishwasher|washer|dryer|stove|cooktop|refrigerator/i;
 
 /**
  * Les places où brancher `o`, contre les murs de sa pièce. Le mur de son dos
- * d'abord : dans un angle, l'appareil en touche deux et ne se tire que d'un.
+ * d'abord : dans un angle, l'appareil en touche deux et ne se tire que d'un. Une
+ * façade contre un mur n'existe pas : la boîte a été relevée à l'envers, et ce
+ * mur-là est encore celui de son dos.
  */
 export function brancher(o: Appareil, murs: readonly WallSeg[], objets: readonly Appareil[], sol: number): Branchement | null {
   const quoi = alimentationDe(o, sol);
@@ -84,7 +91,7 @@ export function brancher(o: Appareil, murs: readonly WallSeg[], objets: readonly
     .map((w) => lireLeMur(w, c))
     .map((m) => ({ m, e: empriseAuMur(o, m) }))
     .filter(({ m, e }) => m.len >= 0.3 && e.jour <= 0.4 && e.t > -0.05 && e.t < m.len + 0.05)
-    .map((x) => ({ ...x, note: Math.max(0, x.e.jour) + (x.m.n.x * face.x + x.m.n.z * face.z > 0.7 ? 0 : 0.3) }))
+    .map((x) => ({ ...x, note: Math.max(0, x.e.jour) + (Math.abs(x.m.n.x * face.x + x.m.n.z * face.z) > 0.7 ? 0 : 0.3) }))
     .sort((a, b) => a.note - b.note);
   const [dessus, bas] = [dessusDe(o, sol), dessusDe(o, sol) - o.height];
   const au = (m: MurLu, along: number, height: number, ou: PlaceDePrise['ou']): PlaceDePrise[] => {
@@ -138,7 +145,8 @@ export function brancher(o: Appareil, murs: readonly WallSeg[], objets: readonly
         const h = FIXTURES.prise20.std;
         // Une machine sur l'autre : la prise serait dans son dos, elle passe à côté.
         const libres = (dessus < h ? dedans(h, 'dessus') : []).filter((p) => !couvert(p));
-        return [...libres, ...aCote(h).filter((p) => !couvert(p)), ...dedans(h, 'dessus')];
+        // Sous une fenêtre, rien à 1,10 m : en bas, derrière elle, et on la tire.
+        return [...libres, ...aCote(h).filter((p) => !couvert(p)), ...dedans(h, 'dessus'), ...dedans(BAS), ...aCote(BAS)];
       }
       case 'PL':
         return dedans(FIXTURES.prise32.std);

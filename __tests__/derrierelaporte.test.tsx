@@ -56,7 +56,7 @@ describe('le nom de ce qui reste à scanner', () => {
   });
 });
 
-describe('la feuille « Ajouter une pièce »', () => {
+describe('« Scanner une autre pièce », dans le menu du plan', () => {
   let t: TestRenderer.ReactTestRenderer;
   beforeAll(() => jest.useFakeTimers());
   afterEach(() => {
@@ -64,7 +64,7 @@ describe('la feuille « Ajouter une pièce »', () => {
   });
   afterAll(() => jest.useRealTimers());
 
-  type Action = { label: string; onPress: () => void };
+  type Action = { label: string; hint?: string; onPress: () => void };
   const actions = (openings: WallSeg[]) => {
     act(() => {
       useScanStore.getState().reset();
@@ -76,20 +76,14 @@ describe('la feuille « Ajouter une pièce »', () => {
     });
     const feuille = () => t.root.findAllByType(ActionSheet).map((n) => n.props.data).find(Boolean) as { actions: Action[] };
     act(() => t.root.findAll((n) => n.props.accessibilityLabel === 'Options du plan' && typeof n.props.onPress === 'function')[0].props.onPress());
-    act(() => feuille().actions.find((a) => a.label === 'Ajouter une pièce')!.onPress());
-    return feuille().actions;
+    return feuille().actions.filter((a) => a.label === 'Scanner une autre pièce');
   };
 
-  it('la ligne est en tête, et lance le même scan que « Scanner une autre pièce »', async () => {
+  it('dit quelle porte mène à une pièce jamais relevée, et lance le scan', async () => {
     const start = RoomScan.start as unknown as jest.Mock;
     start.mockClear();
     const l = actions(marquees('porte'));
-    expect(l.map((a) => a.label)).toEqual([
-      'Derrière la porte du couloir · à scanner',
-      'Scanner une autre pièce',
-      'Choisir une pièce toute faite',
-    ]);
-    expect(l[0].onPress).toBe(l[1].onPress);
+    expect(l.map((a) => a.hint)).toEqual(['Derrière la porte du couloir, aperçu au scan.']);
     await act(async () => {
       l[0].onPress();
       for (let i = 0; i < 30; i++) await Promise.resolve();
@@ -98,7 +92,7 @@ describe('la feuille « Ajouter une pièce »', () => {
     expect(useScanStore.getState().complementEnCours).toBe(true);
   });
 
-  it('sans pièce aperçue, la feuille est celle d’avant', () => {
-    expect(actions(SNAPSHOT_OPENINGS).map((a) => a.label)).toEqual(['Scanner une autre pièce', 'Choisir une pièce toute faite']);
+  it('sans pièce aperçue, elle dit seulement où la pièce ira', () => {
+    expect(actions(SNAPSHOT_OPENINGS).map((a) => a.hint)).toEqual(['Réunie à ce plan, à côté des autres.']);
   });
 });

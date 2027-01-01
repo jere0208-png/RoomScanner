@@ -43,6 +43,16 @@ export function PileDeFace({ face, lignes, hauteur, montre, onMontrer, onChoisir
     const m = q.x + q.w / 2;
     if (Math.min(q.w, q.h) < 14) return null;
     if (/washer|dryer/i.test(b.category)) return <Circle cx={m} cy={q.y + q.h / 2 + 2} r={Math.min(q.w, q.h) * 0.28} stroke={teinte} strokeWidth={1.3} fill="none" />;
+    if (/^meubleTv/.test(b.modele ?? '')) {
+      // Deux portes, la niche ouverte au milieu : celui que montrent « Décorer » et la 3D.
+      const [g, d, yB] = [q.x + q.w / 3, q.x + (q.w * 2) / 3, q.y + q.h * 0.3];
+      return (
+        <G>
+          <Rect x={g} y={q.y + 2} width={d - g} height={q.h - 4} fill={teinte} fillOpacity={0.22} />
+          <Path d={`M${g} ${q.y}V${q.y + q.h}M${d} ${q.y}V${q.y + q.h}M${(q.x + g) / 2 - 2.5} ${yB}h5M${(q.x + q.w + d) / 2 - 2.5} ${yB}h5`} stroke={teinte} strokeWidth={1.2} fill="none" />
+        </G>
+      );
+    }
     if (/storage/i.test(b.category)) {
       // Les poignées du côté de la main : en bas d'un meuble haut, en haut d'un meuble bas.
       const z = b.y0 > 1 ? q.y + q.h * 0.82 : q.y + q.h * 0.18;

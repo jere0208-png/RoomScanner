@@ -274,7 +274,8 @@ describe('déplacer une pièce', () => {
     const avantXs = avantMurs
       .filter((w) => !CARRE.some((m) => m.id === w.id))
       .flatMap((w) => [w.a.x, w.b.x]);
-    expect(Math.min(...xs)).toBeCloseTo(Math.min(...avantXs) + 1.4, 6);
+    // Le bord du large : côté cloison, son mur redevient un axe (voir `decollerDuReleve`).
+    expect(Math.max(...xs)).toBeCloseTo(Math.max(...avantXs) + 1.4, 6);
     // Elle reste une pièce entière : son contour se ferme toujours.
     const part = roomParts(st.walls, st.rooms).find((p) => p.roomId === id);
     expect(part?.surface?.exact).toBe(true);

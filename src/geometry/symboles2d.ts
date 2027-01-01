@@ -107,7 +107,100 @@ const feuilles = (p: Plume, x: number, y: number, r: number): Pt[][] => [
   }),
 ];
 
+/** Un fauteuil : son dossier, ses deux bras, son assise. */
+const siege = (bras: number, dos: number): Dessin => (p) => plein(p.rect(-1, dos, 1, 1), p.rect(-1, -0.9, -1 + bras, dos), p.rect(1 - bras, -0.9, 1, dos));
+const coque: Dessin = (p) => libre([...p.ligne(1, -1, -1, -1), ...p.arc(0, 0, 1, 1, 2 * DEMI, 0, 18), ...p.ligne(1, -1)], [...p.ligne(0.66, -0.9), ...p.arc(0, 0, 0.66, 0.66, 0, 2 * DEMI, 14), ...p.ligne(-0.66, -0.9)]);
+/** Une chaise : son assise, et son dossier derrière. */
+const assise: Dessin = (p) => libre(p.rect(-0.94, -1, 0.94, 0.72), p.rect(-1, 0.72, 1, 1));
+const ovaleDeTable: Dessin = (p) => libre(p.ovale(0, 0, 1, 1, 36));
+const plateau: Dessin = (p) => libre(p.rect(-1, -1, 1, 1));
+const galetAuSol: Dessin = (p) => libre(Array.from({ length: 41 }, (_, k): Pt => {
+  const a = (k / 40) * 4 * DEMI;
+  const q = 0.94 + 0.06 * Math.cos(2 * a + 0.7);
+  return { x: p.hw * q * Math.cos(a), y: p.hd * q * Math.sin(a) };
+}));
+const feuillage = (n: number): Dessin => (p) => libre(Array.from({ length: n * 8 + 1 }, (_, k): Pt => {
+  const a = (k / (n * 8)) * 4 * DEMI;
+  const q = p.m * (0.72 + 0.28 * Math.abs(Math.cos((n * a) / 2)));
+  return { x: q * Math.cos(a), y: q * Math.sin(a) };
+}), p.rond(0, 0, 0.3));
+const ecranPose: Dessin = (p) => libre(p.rect(-0.9, -0.8, -0.66, 0.8), p.rect(0.66, -0.8, 0.9, 0.8), p.rect(-1, -0.12, 1, 0.2));
+const vagues = (y: number, h: number, n: number): Dessin => (p) => libre(Array.from({ length: 49 }, (_, k): Pt => ({ x: p.hw * (-1 + k / 24), y: p.hd * (y + h * Math.sin((k / 48) * Math.PI * n)) })));
+
 const DESSINS: Record<string, Dessin> = {
+  // ------------------------------------------------------- les formes variées
+  canapeCourbe: (p) => libre([...p.arc(0, -1, 1, 2, 0, 2 * DEMI, 24), ...p.arc(0, -1, 0.34, 0.5, 2 * DEMI, 0, 14), ...p.ligne(1, -1)], p.arc(0, -1, 0.82, 1.5, 0, 2 * DEMI, 20)),
+  canapeScandinave: (p) => plein(p.rect(-1, 0.6, 1, 1), p.ligne(-0.94, -1, -0.94, 0.6), p.ligne(0.94, -1, 0.94, 0.6), p.ligne(0, -1, 0, 0.6)),
+  canapeModulable: (p) => plein(p.rect(-1, 0.42, 1, 1), ...p.raies(2, -1, -1, 1, 1, 'x')),
+  canapePanoramique: (p) => libre(p.forme(-1, -1, -0.46, -1, -0.46, 0.05, 0.46, 0.05, 0.46, -1, 1, -1, 1, 1, -1, 1), p.ligne(-0.86, -1, -0.86, 0.72, 0.86, 0.72, 0.86, -1)),
+  canapeCannele: (p) => libre([...p.ligne(-1, -1, 1, -1, 1, 0.4), ...p.arc(0.8, 0.4, 0.2, 0.6, 0, DEMI, 6), ...p.arc(-0.8, 0.4, 0.2, 0.6, DEMI, 2 * DEMI, 6), ...p.ligne(-1, -1)], p.ligne(-0.86, -1, -0.86, 0.4, 0.86, 0.4, 0.86, -1), ...p.raies(9, -0.86, 0.4, 0.86, 0.96, 'x')),
+  banquetteLit: (p) => plein(p.rect(-0.96, 0.55, 0.96, 1), p.ligne(0, -1, 0, 1), p.ligne(-0.96, -0.9, 0.96, -0.9)),
+  fauteuilScandinave: siege(0.14, 0.6),
+  fauteuilCannele: coque,
+  fauteuilCoque: coque,
+  fauteuilOreilles: siege(0.28, 0.5),
+  fauteuilBascule: (p) => libre(p.ligne(-0.86, -1, -0.86, 1), p.ligne(0.86, -1, 0.86, 1), p.rect(-0.76, -0.8, 0.76, 0.5), p.rect(-0.76, 0.5, 0.76, 0.86)),
+  fauteuilSuspendu: (p) => libre(p.rond(0, 0, 1, 32), p.ovale(0, 0, 0.66, 0.62), p.rond(0, 0.1, 0.1, 10)),
+  fauteuilJeu: (p) => libre(p.rond(0, 0, 1, 5), p.rect(-0.66, -0.7, 0.66, 0.56), p.rect(-0.7, 0.56, 0.7, 0.86), p.rect(-0.94, -0.4, -0.72, 0.3), p.rect(0.72, -0.4, 0.94, 0.3)),
+  chaiseCoque: assise,
+  chaiseCannee: assise,
+  chaiseMetal: assise,
+  chaiseBarreaux: assise,
+  chaiseHoussee: assise,
+  chaiseLuge: assise,
+  chaisePliante: assise,
+  tabouretDossier: assise,
+  tabouretMetal: plateau,
+  bancTable: plateau,
+  tableCannelee: (p) => libre(p.rond(0, 0, 1, 36), p.rond(0, 0, 0.42)),
+  tableMarbre: (p) => libre(p.rond(0, 0, 1, 36), p.rond(0, 0, 0.08, 10)),
+  tableBasseGalet: galetAuSol,
+  tableBasseTambour: ovaleDeTable,
+  tableBasseVerre: (p) => libre(p.rect(-1, -1, 1, 1), p.ligne(-0.7, -0.2, -0.3, -0.7), p.ligne(-0.5, 0.2, 0.1, -0.6)),
+  tableBasseBloc: (p) => libre(p.rect(-1, -1, 0.3, 0.4), p.rect(-0.2, -0.2, 1, 1)),
+  tablesGigognes: (p) => libre(p.rond(0.3, 0.2, 0.86, 30), p.rond(-0.5, -0.4, 0.6, 26)),
+  tvPied: ecranPose,
+  tvBras: (p) => libre(p.rect(-0.1, 0.9, 0.3, 1), p.ligne(0.1, 0.9, -0.24, 0.3, 0, -0.5), p.forme(-1, -0.56, -0.97, -0.7, 1, -1, 1, -0.86)),
+  barreDeSon: plateau,
+  tapisUni: (p) => plein(p.rect(-0.95, -0.93, 0.95, 0.93)),
+  tapisMotif: (p) => plein([...p.ligne(0.2, -1), ...p.arc(0.55, -1, 0.35, 1, 2 * DEMI, 0, 12)], [...p.ligne(-0.8, 1), ...p.arc(-0.5, 1, 0.3, 0.9, 2 * DEMI, 4 * DEMI, 12)]),
+  tapisOrient: (p) => plein(p.rect(-0.94, -0.91, 0.94, 0.91), p.rect(-0.84, -0.78, 0.84, 0.78), p.forme(-0.46, 0, 0, -0.56, 0.46, 0, 0, 0.56)),
+  tapisJute: (p) => plein(...p.raies(5, -1, -1, 1, 1, 'y')),
+  tapisGalet: galetAuSol,
+  tapisCouloir: (p) => plein(...p.raies(9, -1, -1, 1, 1, 'y')),
+  etagereFlottante: etageres(0),
+  etagereEquerres: etageres(2),
+  etagereTablettes: etageres(0),
+  etagereCremaillere: etageres(2),
+  litBois: (p) => plein(...lit(p, -0.96, 0.94, 2), p.rect(-1, 0.94, 1, 1), ...p.raies(9, -1, 0.94, 1, 1, 'x')),
+  litPlateforme: (p) => plein(p.rect(-0.9, -0.95, 0.9, 0.92), ...lit(p, -0.95, 0.92, 2)),
+  litCapitonne: (p) => plein(...lit(p, -1, 0.88, 2), p.rect(-1, 0.88, 1, 1), ...p.raies(5, -1, 0.88, 1, 1, 'x')),
+  litMetal: (p) => plein(...lit(p, -0.96, 0.96, 2), p.ligne(-1, 0.96, 1, 0.96), p.ligne(-1, -0.96, 1, -0.96)),
+  litBaldaquin: (p) => plein(...lit(p, -1, 1, 2), ...[-1, 1].flatMap((x) => [-1, 1].map((y) => p.rect(x, y, x * 0.92, y * 0.94)))),
+  bureauTreteaux: (p) => libre(p.rect(-1, -1, 1, 1), p.ligne(-0.7, -0.9, -0.7, 0.9), p.ligne(0.7, -0.9, 0.7, 0.9)),
+  bureauMetal: plateau,
+  bureauTiroirs: (p) => libre(p.rect(-1, -1, 1, 1), p.ligne(-1, -0.84, 1, -0.84), p.ligne(-0.6, -0.92, -0.4, -0.92), p.ligne(0.4, -0.92, 0.6, -0.92)),
+  bureauMural: (p) => libre(p.rect(-1, -1, 1, 1), p.rect(-1, 0.45, 1, 1)),
+  secretaire: (p) => libre(p.rect(-1, -1, 1, 1), p.ligne(-1, 0.3, 1, 0.3), ...p.raies(3, -1, 0.3, 1, 1, 'x')),
+  bureauJeu: (p) => libre(p.forme(-1, -0.8, -0.5, -0.8, -0.3, -1, 0.3, -1, 0.5, -0.8, 1, -0.8, 1, 1, -1, 1), p.rect(-0.45, 0.5, 0.45, 0.68)),
+  rideauxDoubles: (p) => libre(...vagues(-0.4, 0.5, 14)(p).traits, p.ligne(-1, 0.7, 1, 0.7)),
+  voilage: vagues(0, 0.6, 20),
+  storeEnrouleur: plateau,
+  storeBateau: cadreMural,
+  storeVenitien: cadreMural,
+  miroirArche: cadreMural,
+  miroirGalet: cadreMural,
+  miroirOvale: cadreMural,
+  miroirVerriere: cadreMural,
+  miroirSoleil: cadreMural,
+  murDeCadres: plaqueAuMur(2),
+  monstera: feuillage(7),
+  palmier: feuillage(10),
+  olivier: feuillage(12),
+  ficusLyre: feuillage(6),
+  sansevieria: (p) => libre(p.rond(0, 0, 1), p.forme(-0.5, 0.1, 0, -0.14, 0.5, 0.1), p.forme(-0.2, 0.5, 0.05, 0, 0.25, 0.5)),
+  cactus: (p) => libre(p.rond(0, 0, 1), p.rond(0, 0, 0.42, 12), p.rond(-0.6, 0, 0.24, 10), p.rond(0.6, 0, 0.24, 10)),
+  bouquetSec: (p) => libre(p.rond(0, 0, 0.5), ...Array.from({ length: 7 }, (_, k) => p.ligne(0, 0, Math.cos(k * 0.9), Math.sin(k * 0.9)))),
   // ------------------------------------------------------------ la chambre
   litCoffre: (p) => plein(p.rect(-1, 0.86, 1, 1), ...lit(p, -1, 0.86, 2), p.rect(-0.14, -0.98, 0.14, -0.86)),
   litEscamotable: (p) => plein(p.rect(-1, 0.62, 1, 1), p.ligne(-1, 1, 1, 0.62), p.ligne(-1, 0.62, 1, 1), ...lit(p, -1, 0.62, 2)),
@@ -207,6 +300,18 @@ const DESSINS: Record<string, Dessin> = {
   armoireBureau: (p) => plein(p.ligne(-1, -0.8, 1, -0.8), ...p.raies(11, -0.95, -0.4, 0.95, 0.8, 'x')),
   imprimante: (p) => libre(p.rect(-0.55, -1, 0.55, -0.3), p.ligne(-0.35, -0.8, 0.35, -0.8), p.rect(-1, -0.55, 1, 1), p.rect(-0.78, -0.2, 0.78, 0.78)),
   tableauBlanc: (p) => libre(p.rect(-1, 0.2, 1, 1), p.rect(-0.3, -1, 0.3, 0.2)),
+  ordinateur: (p) => libre(p.rect(-1, -1, 1, 0.3), p.rect(-0.84, -0.28, 0.84, 0.18), p.rect(-0.3, -0.88, 0.3, -0.42), p.rect(-1, 0.3, 1, 1)),
+  // ------------------------------------------------- posé sur un meuble
+  livresPoses: (p) => libre(p.rect(-1, -1, 1, 1), p.forme(-0.86, -0.74, 0.72, -0.94, 0.86, 0.7, -0.7, 0.9), p.ligne(-0.86, -0.4, 0.74, -0.6)),
+  vaseFleurs: (p) => libre(...feuilles(p, 0, 0, 1), p.rond(0, 0, 0.44), ...[0, 1, 2].map((k) => p.rond(0.62 * Math.cos(k * 2.1 + 0.5), 0.62 * Math.sin(k * 2.1 + 0.5), 0.2, 10))),
+  corbeilleFruits: (p) => libre(p.rond(0, 0, 1, 28), p.rond(0, 0, 0.86), p.rond(-0.3, 0.26, 0.3, 14), p.rond(0.34, 0.22, 0.3, 14), p.rond(0, -0.32, 0.3, 14)),
+  machineCafe: (p) => libre(p.rect(-1, -1, 1, 1), p.rect(-0.7, 0.05, 0.7, 0.84), p.rond(0, -0.62, 0.3, 14)),
+  bouilloire: (p) => libre(p.rect(0.4, -0.16, 1, 0.16), p.rond(-0.2, 0, 1), p.rond(-0.2, 0, 0.62), p.forme(-0.86, -0.24, -1, 0, -0.86, 0.24)),
+  grillePain: (p) => libre(p.rect(-1, -1, 0.92, 1), p.rect(-0.7, 0.2, 0.62, 0.52), p.rect(-0.7, -0.52, 0.62, -0.2), p.rect(0.92, -0.22, 1, 0.22)),
+  bougies: (p) => libre(p.rect(-1, -1, 1, 1), ...[-0.6, 0.04, 0.64].map((x) => p.rond(x, 0, 0.5, 14)), ...[-0.6, 0.04, 0.64].map((x) => p.rond(x, 0, 0.1, 8))),
+  cadrePose: (p) => libre(p.rect(-0.16, -0.2, 0.16, 1), p.rect(-1, -1, 1, -0.2), p.ligne(-1, -0.66, 1, -0.66)),
+  enceinte: (p) => libre(p.rond(0, 0, 1), p.rond(0, 0, 0.8), p.ligne(-0.5, 0, -0.3, 0), p.ligne(0.3, 0, 0.5, 0)),
+  serviettes: (p) => libre(p.rect(-1, -1, 1, 1), p.ligne(-1, -0.72, 1, -0.72), p.ligne(-0.5, -0.72, -0.5, 1)),
   // -------------------------------------------------------------- l'entrée
   portemanteau: (p) => libre(p.ligne(-0.7, -0.7, 0.7, 0.7), p.ligne(-0.7, 0.7, 0.7, -0.7), p.ligne(-1, 0, 1, 0), p.ligne(0, -1, 0, 1), p.rond(0, 0, 0.3)),
   pateres: (p) => libre(p.rect(-1, 0.4, 1, 1), ...[-0.8, -0.4, 0, 0.4, 0.8].map((x) => p.ligne(x, 0.4, x, -0.9))),

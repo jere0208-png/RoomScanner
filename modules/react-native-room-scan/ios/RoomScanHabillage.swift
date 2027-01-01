@@ -184,6 +184,8 @@ final class HabillageDuScan: NSObject {
     // Qui écoute l'écran ne voit pas les coins : ils ne lui serviraient à rien.
     guard memoire != nil, !UIAccessibility.isVoiceOverRunning else { return }
     let demandes = guide.lire(formes + direct.coffres, aVoir: direct.aVoir, oeil: o, occupe: phrase || regle.etiquette(t) != nil, ailleurs: ailleurs, ferme: ferme, t: t)
+    // Il brille à la lecture suivante : la lueur s'est éteinte.
+    if let v = guide.prendreLeVenu() { regle.venir(v.mur, depuis: v.depuis, t: t) }
     guard !demandes.isEmpty else { return }
     let tour = self.tour
     memoire?(demandes) { [weak self] lus in

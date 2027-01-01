@@ -188,9 +188,11 @@ export function wiresOfRun(
    *   — `rang` : en va-et-vient, la PREMIÈRE commande (rang 0) reçoit la
    *     phase, les suivantes renvoient le retour de lampe ; chacune ses deux
    *     navettes ;
-   *   — `retours` : un double allumage renvoie deux retours, un triple trois.
+   *   — `retours` : un double allumage renvoie deux retours, un triple trois ;
+   *   — `permute` : la commande du milieu, quand trois allument le même point,
+   *     reçoit deux navettes et en renvoie deux.
    */
-  commande: { rang?: number; retours?: number } = {},
+  commande: { rang?: number; retours?: number; permute?: boolean } = {},
 ): Wire[] {
   const section = circuit.section ?? 0;
   if (circuit.section === null) {
@@ -203,6 +205,7 @@ export function wiresOfRun(
     return [fil('phase'), fil('neutre'), fil('terre')];
   }
   if (role === 'commande') {
+    if (vaEtVient && commande.permute) return [fil('navette'), fil('navette'), fil('navette'), fil('navette')];
     if (vaEtVient) return [fil((commande.rang ?? 0) > 0 ? 'retour' : 'phase'), fil('navette'), fil('navette')];
     return [fil('phase'), ...Array.from({ length: Math.max(1, commande.retours ?? 1) }, () => fil('retour'))];
   }
@@ -431,6 +434,10 @@ export function multiWire(
       // En étoile : la phase monte à la première, le retour redescend de la seconde.
       runs.push({ titre: 'Vers la première commande', wires: wiresOfRun(circuit, 'commande', va, { rang: 0 }) });
       runs.push({ titre: 'Vers la seconde commande', wires: wiresOfRun(circuit, 'commande', va, { rang: 1 }) });
+      if (circuit.permutateurs?.length) runs.push({ titre: 'Vers le permutateur', wires: wiresOfRun(circuit, 'commande', va, { permute: true }) });
+      // Le même circuit allume souvent une autre pièce d'un interrupteur simple : sa gaine n'a pas de navette.
+      const simples = devices.filter((d) => COMMANDES.includes(d.kind) && circuit.rangsVaEtVient && circuit.rangsVaEtVient[d.id] === undefined);
+      if (simples.length > 0) runs.push({ titre: 'Vers une commande simple', wires: wiresOfRun(circuit, 'commande', false) });
     } else if (aCommande) {
       runs.push({
         titre: 'Vers la commande',

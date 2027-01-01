@@ -44,6 +44,7 @@ import { CroixFermer } from './CroixFermer';
 import { EnTeteFenetre, sousTitreDeFenetre } from './EnTeteFenetre';
 import { AlerteHote } from './AlerteHote';
 import { SOLAIRES } from '../ui/solaires';
+import { ICONE_ALIGNER, ICONE_MUR_NEUF, ICONE_TRACER_MURS } from '../ui/iconesOuvertures';
 import { haptic } from '../ui/haptic';
 import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
@@ -81,6 +82,8 @@ const ICONS = {
   sortir: SOLAIRES.sortir,
   sauver: SOLAIRES.save,
   piece: SOLAIRES.room,
+  // Un étage déjà là : la même maison, sans le plus d'« Ajouter ».
+  niveau: SOLAIRES.maison,
   scanner: SOLAIRES.scanner,
   redetecter: SOLAIRES.baguette,
   etage: SOLAIRES.etage,
@@ -88,7 +91,7 @@ const ICONS = {
   charniere: SOLAIRES.charniere,
   menuiserie: SOLAIRES.ouvertures,
   coffre: SOLAIRES.coffre,
-  murer: SOLAIRES.murer,
+  square: SOLAIRES.square,
   rouleau: SOLAIRES.rouleau,
   tableau: SOLAIRES.tableau,
   diagnostic: SOLAIRES.sirene,
@@ -108,6 +111,9 @@ const ICONS = {
   // L'export, nommé dans le menu du plan : le dessin de l'icône d'en-tête.
   partage: SOLAIRES.partage,
   model: SOLAIRES.model,
+  murNeuf: ICONE_MUR_NEUF,
+  tracerMurs: ICONE_TRACER_MURS,
+  aligner: ICONE_ALIGNER,
 } satisfies { [cle: string]: string };
 
 export interface SheetAction {
@@ -734,7 +740,7 @@ export function ActionSheet({
                   <Svg width={19} height={19} viewBox="0 0 24 24">
                     <Path
                       d={ICONS[a.icon]}
-                      fill={a.danger ? c.danger : c.blue}
+                      fill={a.danger ? c.dangerTexte : c.bleuTexte}
                       fillRule="evenodd"
                     />
                   </Svg>

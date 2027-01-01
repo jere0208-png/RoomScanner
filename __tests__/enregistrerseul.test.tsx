@@ -66,13 +66,13 @@ describe('« Enregistrer »', () => {
     expect(st().saves).toHaveLength(1);
   });
 
-  it('l’exemple modifié garde le bouton, et ne promet pas de s’enregistrer', () => {
+  it('l’exemple modifié s’enregistre comme un autre : il est à quelqu’un', () => {
     act(() => useScanStore.setState({ scanName: NOM_EXEMPLE }));
     const t = monter();
     act(() => jest.advanceTimersByTime(2500));
-    expect(st().saves).toHaveLength(0);
-    expect(bouton(t, 'Enregistrer')).toBeDefined();
-    expect(JSON.stringify(t.toJSON())).not.toContain('Enregistrement automatique');
+    expect(st().saves).toHaveLength(1);
+    expect(st().saves[0].supprimeLe).toBeUndefined();
+    expect(bouton(t, 'Enregistrer')).toBeUndefined();
   });
 
   it('la retouche d’un plan client, en électricité, attend sa décision', () => {

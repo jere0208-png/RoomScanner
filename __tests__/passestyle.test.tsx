@@ -132,7 +132,8 @@ describe('2 — du blanc net sur les pages claires', () => {
       boutons posés sur le plan — et pour eux seuls : l'accueil, les cartes,
       le devant du scan gardent leurs aplats.
     */
-    const DU_PLAN = ['src/components/Verre.tsx', 'src/components/BarreDuPlan.tsx', 'src/screens/ResultScreen.tsx'];
+    // Face au mur, la barre de l'objet est posée sur la maquette : la même page, le même verre.
+    const DU_PLAN = ['src/components/Verre.tsx', 'src/components/BarreDuPlan.tsx', 'src/components/mur/PoserAuMur.tsx', 'src/screens/ResultScreen.tsx'];
     const avec = [...sources('src'), 'App.tsx'].filter((p) => /FondDeVerre|SUR_VERRE|RoomScanVerre|\/Verre'/.test(lire(p)));
     expect(avec.sort()).toEqual(DU_PLAN.sort());
     // La tuile porte sa couleur elle-même.

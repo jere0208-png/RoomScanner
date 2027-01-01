@@ -4,14 +4,13 @@ import { BackChevron } from '../components/BackChevron';
 import { EnTetePage } from '../components/EnTetePage';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { planJamaisEnregistre, rangerLeTravail } from '../ui/miseDeCote';
-import { NOM_EXEMPLE } from '../data/exemple';
 import { annoncer } from '../ui/annoncer';
 import { ChoixOuverture } from '../components/ChoixOuverture';
 import {
   ALLEGES_COURANTES,
   HAUTEURS_SOUS_PLAFOND,
   hauteursCourantes,
-  largeursCourantes,
+  largeursDuModele,
   pastilles,
 } from '../ui/cotesCourantes';
 import {
@@ -31,6 +30,10 @@ import { getStyles } from './result/styles';
 import { fr } from './result/format';
 import { arrondiM2, frM2, GESTES, pluriel } from '../ui/mots';
 import { AddRoomSheet } from './result/AddRoomSheet';
+import { type RoomModel } from '../components/RoomChoice';
+import { atterrir, volerLaPieceNeuve } from '../store/planEnVol';
+import { TiroirDesPieces } from './result/TiroirDesPieces';
+import { ceQuElleA, motDeLaPiece } from '../ui/motDeLaPiece';
 import { PlanViergePage } from './result/PlanViergePage';
 import { ElecSheet } from './result/ElecSheet';
 import { ExistantSheet } from './result/ExistantSheet';
@@ -42,8 +45,13 @@ import { surfacesHabitables } from '../geometry/habitable';
 import { accrocher, texteDeMesure } from '../geometry/regle';
 import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
-import { DecorSheet } from '../components/DecorSheet';
+import { DecorSheet, TOUCHEZ_UN_MUR } from '../components/DecorSheet';
+import { vaDevantLaFenetre } from '../components/mur/articles';
+import { accrochesSurUneBaie } from '../geometry/poserAuMur';
+import { PoserAuMur } from '../components/mur/PoserAuMur';
+import { peutPoserAuMur, useMurEn3D, type MurTouche } from '../components/mur/useMurEn3D';
 import { EclairageSheet } from '../components/EclairageSheet';
+import { IdeesMeublesSheet } from '../components/IdeesMeublesSheet';
 import { LuminaireDuPlan } from '../components/LuminaireSheet';
 import { interrupteurAPoser, seRemplace } from '../geometry/pieceAEclairer';
 import { LaserSheet } from './result/LaserSheet';
@@ -58,7 +66,8 @@ import { cotesManquants } from '../geometry/manquants';
 import { voirEnRealiteAugmentee } from '../ui/realiteAugmentee';
 import { RenameSheet } from './result/RenameSheet';
 import { RoomNameSheet } from './result/RoomNameSheet';
-import { Toolbar2D, Toolbar3D } from './result/ResultToolbar';
+import { redresserLePlan, Toolbar2D, Toolbar3D } from './result/ResultToolbar';
+import { aRedresser } from '../geometry/mursDroits';
 import {
   FloorplanEditor,
   SuitLeDoigt,
@@ -73,7 +82,19 @@ import {
   type SalleCible,
 } from '../geometry/lacher';
 import type { Pt } from '../geometry/floorplan';
-import { aDeuxVantaux, bat, glisse, modeleDe, panneauxDe, panneauxSuivants, type CleModele } from '../geometry/modelesOuvertures';
+import {
+  copieDOuverture,
+  hauteurMaxDe,
+  largeurMaxDe,
+  largeursPossibles,
+  motDeLaPlace,
+  motDuDeplacement,
+  motDuLogement,
+  motDuMaximum,
+  ouvertureMesuree,
+  placeDeLaPose,
+} from '../geometry/placeDesOuvertures';
+import { aDeuxVantaux, bat, estRond, ficheDe, glisse, modeleDe, panneauxDe, panneauxSuivants, type CleModele } from '../geometry/modelesOuvertures';
 import { H_VERRE, Verre } from '../components/Verre';
 import { BORD } from '../components/BarreDuPlan';
 import { Presse } from '../components/Presse';
@@ -86,10 +107,10 @@ import { TraceMursBar, motDEpaisseur } from '../components/TraceMursBar';
 import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '../geometry/traceMurs';
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
-import { avecSesChaises, sansLesChaises } from '../geometry/tablee';
+import { avecSesChaises, sansLesChaises, tableeDe } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
-import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
+import { pieceDuMeuble, piecesALEcran } from '../geometry/pieceDuMeuble';
 import { completerAuxNormes, corrigerConstat, direLaSuite, motDeLUsage, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
@@ -108,7 +129,7 @@ import {
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { typeDeMenuiserie } from '../geometry/menuiseries';
-import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PLACER } from '../ui/iconesOuvertures';
+import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PINCEAU, ICONE_PLACER } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon, hauteurVisible } from '../geometry/gardecorps';
@@ -130,6 +151,9 @@ import {
   type CadreDeLaMaquette,
 } from '../ui/vueMaquette';
 import { PASSAGE } from '../ui/passageMaquette';
+import { suivreOuverture } from '../ui/ouvertures3d';
+import { useAttenteDite, usePlusLongQuePrevu } from '../ui/premiereImage';
+import { LA_3D_TARDE, MotDeLAttente, PREPARATION_DE_LA_3D, PiecesQuiRespirent } from '../components/AttenteDeLa3D';
 import { dureeDuMouvement, reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
 import {
   fitsInRoom,
@@ -145,7 +169,6 @@ import {
   roomOf,
   placerAuPlusPres,
   type SaisieCoupe,
-  ouvertureCotee,
   type SaisieOuverture,
   EPAISSEURS,
   epaisseurDe,
@@ -188,7 +211,7 @@ import {
   wetZones,
 } from '../geometry/volumes';
 import { buyingList, pullSchedule } from '../geometry/conduits';
-import { meridienneDe } from '../geometry/furniture';
+import { meridienneDe, nomDuMeuble } from '../geometry/furniture';
 import { phraseDuRetenu, type Retenu } from '../geometry/cederLaPlace';
 import { avecSonNom, commeCeluiDuDessous, nomDansLaPile } from '../geometry/empiles';
 import { pieceDuMeubleDansLePlan } from '../geometry/exploration';
@@ -200,7 +223,8 @@ import {
   passageDuMeuble,
 } from '../geometry/passage';
 import { portesAScanner } from '../geometry/diagnosticPlan';
-import { familleDeLaPiece, familleDuMeuble, motDeLaPose, type CatalogItem } from '../geometry/catalogue';
+import { attenduIci, porteurDe, porteurs, sePose } from '../geometry/posesSurMeubles';
+import { familleDeLaPiece, familleDuMeuble, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
@@ -226,9 +250,12 @@ import {
 } from '../geometry/nfc15100';
 import { TableauFiniSheet } from '../components/TableauFiniSheet';
 import { useTableauDeReference } from '../store/tableauDeReference';
-import { circuitsDuLogement } from '../geometry/tableauFini';
+import { circuitsDuLogement, piecesComprises } from '../geometry/tableauFini';
 import { buildMaterialPdf, materialFilename, toBase64 } from '../export/pdf';
 import { buildMetreCsv, metreFilename, type RoomMetre } from '../export/csv';
+import { piecesAPlacer } from '../geometry/accroche';
+import { rectangleDe } from '../geometry/retailler';
+import { mentionProvisoire } from '../ui/pieceACote';
 import { buildDxf, dxfFilename } from '../export/dxf';
 import {
   FIXTURES,
@@ -257,7 +284,7 @@ import { haptic } from '../ui/haptic';
 import { nomEnClair } from '../ui/nomDuPlan';
 import { annoncerAccesPhotos, prendreUnePhoto } from '../ui/photos';
 import { CeilingIcon } from '../components/CeilingIcon';
-import { rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
+import { lesMeublesHauts, rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
 import {
   BORNES_ALLEGE,
   BORNES_HAUTEUR,
@@ -289,12 +316,13 @@ import { astuce, useAstuce } from '../ui/astuce';
 import { teinteDePorteSuivante } from '../ui/teintesPortes';
 import { celebrerSiAuxNormes, resetCelebration } from '../ui/auxNormes';
 import { estEquipe } from '../geometry/origineDesLampes';
+import { numeroNeuf } from '../geometry/numeroNeuf';
 import { useModeElec, useUsage } from '../store/usage';
 import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
 import { leveePourLaFiche } from '../ui/leveePourLaFiche';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
-import { direLeRetour, phraseDuRetrait } from '../store/libelleDuGeste';
+import { direLeRetour, phraseDeLaPose, phraseDuRetrait } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
 type Tab = '2d' | '3d';
@@ -634,8 +662,6 @@ export function ResultScreen() {
   const renameCurrent = useScanStore((s) => s.renameCurrent);
   const saveAsCopy = useScanStore((s) => s.saveAsCopy);
   const dirty = useScanStore((s) => s.dirty);
-  /** L'exemple, jamais gardé : `enregistrerAuto` le laisse de côté, exprès. */
-  const exempleOuvert = useScanStore((s) => !s.currentSaveId && s.scanName === NOM_EXEMPLE);
   const commitCurrent = useScanStore((s) => s.commitCurrent);
   const showFurniture = useScanStore((s) => s.showFurniture);
   const setShowFurniture = useScanStore((s) => s.setShowFurniture);
@@ -673,9 +699,12 @@ export function ResultScreen() {
   const reference = useTableauDeReference();
   // Ses rangées disent où sont ses manettes : c'est elles que le contrôle mesure.
   const rangeesDuTableau = reference.tableau ? implanter(reference.tableau).rangees : undefined;
+  // À quoi sert chaque pièce se lit dans ses meubles ; le doigt qui en tient un n'y change rien.
+  const aComprendre = useFigePendantLeGeste(useMemo(() => ({ murs: tousLesMurs, pieces: toutesLesPiecesDuLogement, meubles: tousLesMeubles }), [tousLesMurs, toutesLesPiecesDuLogement, tousLesMeubles]));
+  const piecesDuLogement = useMemo(() => piecesComprises(aComprendre.murs, aComprendre.pieces, aComprendre.meubles), [aComprendre]);
   const logement = useMemo(
-    () => ({ ...logementEntier(toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond), rangees: rangeesDuTableau }),
-    [toutesLesPiecesDuLogement, tousLesAppareils, toutLePlafond, rangeesDuTableau],
+    () => ({ ...logementEntier(piecesDuLogement, tousLesAppareils, toutLePlafond), rangees: rangeesDuTableau }),
+    [piecesDuLogement, tousLesAppareils, toutLePlafond, rangeesDuTableau],
   );
   /*
     L'ÉCRAN NE MONTRE QU'UN ÉTAGE.
@@ -732,9 +761,17 @@ export function ResultScreen() {
   // gros texte : mesurée, pour qu'aucun coin ne se pose dessous.
   const [carteDuTrace, setCarteDuTrace] = useState(0);
   const basDuTrace = carteDuTrace > 0 ? ligneOutils + carteDuTrace + 8 : 0;
+  /** Le tiroir des pièces (choix 50) : ouvert, et ce qu'il prend en bas de l'écran. */
+  const [tiroir, setTiroir] = useState(false);
+  const [hTiroir, setHTiroir] = useState(0);
   const margesDuPlan = useMemo(
-    () => ({ haut: basTete + 10, bas: ligneHaute + (aPlusieursNiveaux ? H_VERRE + ECART_DOCK : 0) }),
-    [basTete, ligneHaute, aPlusieursNiveaux],
+    () => ({
+      // Tiroir ouvert : le bandeau de la pièce posée en haut, « Annuler » en bas, et les poignées entre les deux.
+      haut: basTete + (tiroir ? 58 : 10),
+      tenues: tiroir,
+      bas: tiroir && hTiroir > 0 ? hTiroir + H_VERRE + ECART_DOCK : ligneHaute + (aPlusieursNiveaux ? H_VERRE + ECART_DOCK : 0),
+    }),
+    [basTete, ligneHaute, aPlusieursNiveaux, tiroir, hTiroir],
   );
   /*
     LE FILIGRANE DU NIVEAU DU DESSOUS.
@@ -756,8 +793,7 @@ export function ResultScreen() {
   const moveNote = useScanStore((s) => s.moveNote);
   const editNote = useScanStore((s) => s.editNote);
   const removeNote = useScanStore((s) => s.removeNote);
-  const addRoomBox = useScanStore((s) => s.addRoomBox);
-  const addRoomLibre = useScanStore((s) => s.addRoomLibre);
+  const poserUnePiece = useScanStore((s) => s.poserUnePiece);
   const arreterPiece = useScanStore((s) => s.arreterPiece);
   const moveRoom = useScanStore((s) => s.moveRoom);
   const removeCeiling = useScanStore((s) => s.removeCeiling);
@@ -920,6 +956,48 @@ export function ResultScreen() {
   }, [tab, vue, bascule]);
   // Pièce visée par l'outil « nom de pièce » et par la suppression.
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  /** La porte que la pièce posée vient de recevoir, dans le catalogue. */
+  const [porteAChanger, setPorteAChanger] = useState<{ id: string; modele: CleModele } | null>(null);
+  const [choixPorte, setChoixPorte] = useState(false);
+  /** La pièce annulée, la porte retirée : le bandeau qui en parlait s'en va, son bouton n'ouvrirait rien. */
+  const dite = useRef<{ piece: string; entree: string | null } | null>(null);
+  useEffect(() => {
+    const d = dite.current;
+    if (d && (!rooms.some((r) => r.id === d.piece) || (d.entree && !openings.some((o) => o.id === d.entree)))) {
+      dite.current = null;
+      useAstuce.getState().retirer('piece');
+    }
+  }, [rooms, openings]);
+  /** CE QUI A VRAIMENT ÉTÉ POSÉ, et de quoi le reprendre. */
+  const direLaPiecePosee = useCallback((id: string) => {
+    const st = useScanStore.getState();
+    const nom = st.rooms.find((r) => r.id === id)?.name ?? '';
+    const seule = st.rooms.filter((r) => niveauDe(r) === st.niveauCourant).length === 1;
+    const quoi = ceQuElleA(st, id);
+    /*
+      SA PORTE SE CHOISIT JUSTE APRÈS, D'UN APPUI, et rien ne le demande — retour
+      du patron sur iPhone : « on ne m'a pas demandé quelle porte je voulais ».
+      « Annuler » est déjà dans l'en-tête ; il ne revient ici que s'il n'y a pas de porte à changer.
+    */
+    const { entree } = quoi;
+    astuce(motDeLaPiece(nom, quoi, { seule }), {
+      icone: 'room',
+      famille: 'piece',
+      action: entree
+        ? {
+            label: quoi.porte ? 'Changer la porte' : 'Mettre une porte',
+            faire: () => {
+              const { openings: la, walls: murs } = useScanStore.getState();
+              const o = la.find((x) => x.id === entree);
+              if (!o) return;
+              setPorteAChanger({ id: o.id, modele: modeleDe(o, murPorteurDe(o, murs.filter((w) => niveauDe(w) === niveauDe(o))).sol) });
+              setChoixPorte(true);
+            },
+          }
+        : { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+    });
+    dite.current = { piece: id, entree };
+  }, []);
   /*
     LE DÉPLACEMENT DE LA PIÈCE CHOISIE, STABLE — il était écrit en ligne,
     neuf à chaque rendu. Le plan relaie de toute façon le rappel À JOUR
@@ -928,9 +1006,15 @@ export function ResultScreen() {
   */
   const deplacerLaPiece = useCallback(
     (dx: number, dz: number, aimant?: boolean) => {
-      if (selectedRoomId) moveRoom(selectedRoomId, dx, dz, aimant);
+      if (!selectedRoomId) return;
+      const seule = aimant && !ceQuElleA(useScanStore.getState(), selectedRoomId).accolee;
+      moveRoom(selectedRoomId, dx, dz, aimant);
+      // Posée à côté, la voilà contre un mur : sa porte et sa fenêtre viennent d'arriver.
+      const st = useScanStore.getState();
+      const elle = st.rooms.find((r) => r.id === selectedRoomId);
+      if (seule && elle?.baiesPosees && ceQuElleA(st, selectedRoomId).accolee) direLaPiecePosee(selectedRoomId);
     },
-    [selectedRoomId, moveRoom],
+    [selectedRoomId, moveRoom, direLaPiecePosee],
   );
   const [naming, setNaming] = useState(false);
   // Diagnostic du plan : ce dont il faut se méfier après un scan.
@@ -1023,6 +1107,22 @@ export function ResultScreen() {
     passageRef.current = p;
     setPassage(p);
   };
+  // Combien de temps « 3D » a fait attendre : rien, si la maquette était prête.
+  const passageDavant = useRef(passage);
+  useEffect(() => {
+    const avant = passageDavant.current;
+    passageDavant.current = passage;
+    if (passage === 'monte' && avant === null) suivreOuverture('3d').image();
+    if (passage !== 'attente') return;
+    const ouverture = suivreOuverture('3d');
+    return () => (passageRef.current === 'monte' ? ouverture.image() : ouverture.quitter());
+  }, [passage]);
+  // Le plan est encore là, mais « 3D » est allumé : on dit qu'elle se prépare (`AttenteDeLa3D`).
+  const attenteDite = useAttenteDite(passage === 'attente', vue === '3d');
+  const maquetteTarde = usePlusLongQuePrevu(passage === 'attente');
+  // La teinte s'efface avec le plan, au lieu de sauter quand la 3D part.
+  const teintee = useRef(false);
+  teintee.current = attenteDite || (teintee.current && passage === 'monte');
   const voilePlan = useRef(new Animated.Value(1)).current;
   /** Les cotes et les noms posés sur la maquette. */
   const voileNoms = useRef(new Animated.Value(0)).current;
@@ -1294,10 +1394,8 @@ export function ResultScreen() {
         hint:
           n === niveauCourant
             ? 'Niveau affiché'
-            : `${
-                toutesLesPieces.filter((r) => niveauDe(r) === n).length
-              } pièce(s)`,
-        icon: 'piece' as const,
+            : pluriel(toutesLesPieces.filter((r) => niveauDe(r) === n).length, 'pièce'),
+        icon: 'niveau' as const,
         onPress: () => {
           useScanStore.getState().allerAuNiveau(n);
           haptic('leger');
@@ -1312,12 +1410,12 @@ export function ResultScreen() {
                 rez-de-chaussée (revue « Inès »). Un seul niveau : rien à
                 caler.
               */
-              label: 'Recaler cet étage',
+              label: 'Aligner cet étage',
               hint:
                 (niveauDeReference(niveaux, niveauCourant) ?? 0) < niveauCourant
-                  ? 'Glissez-le sur le filigrane du dessous.'
-                  : 'Glissez-le sur le filigrane du dessus.',
-              icon: 'regle' as const,
+                  ? 'Glissez-le sur l’étage du dessous.'
+                  : 'Glissez-le sur l’étage du dessus.',
+              icon: 'aligner' as const,
               onPress: () => {
                 setRecalage(true);
                 haptic('leger');
@@ -1371,7 +1469,7 @@ export function ResultScreen() {
       {
         label: 'Scanner un étage de plus',
         hint: 'Il s’ajoute à ce dossier, au-dessus.',
-        icon: 'regle' as const,
+        icon: 'etage' as const,
         onPress: () => {
           // Au-dessus du plus haut : on monte, on ne creuse pas. Le
           // sous-sol se demande depuis le menu du plan, où l'on a la place
@@ -1661,6 +1759,8 @@ export function ResultScreen() {
   const [coteOuverture, setCoteOuverture] = useState<string | null>(null);
   /** Celle qu'on vient de poser : sa feuille la garde, elle ne l'annule pas. */
   const ouvertureNeuve = useRef<string | null>(null);
+  /** Ce que sa pose a eu à dire : posée à côté, ou plus étroite que le catalogue. */
+  const motDeLaNeuve = useRef<string | null>(null);
   /** La note tenue en main : son bandeau propose de la reprendre. */
   const [selNote, setSelNote] = useState<string | null>(null);
   /**
@@ -1678,6 +1778,8 @@ export function ResultScreen() {
   /** On est parti de « Décorer » chercher des lampes : on y revient, sur cette pièce. */
   const [eclaireeDepuisDecorer, setEclaireeDepuisDecorer] = useState<string | null>(null);
   const [lampesPosees, setLampesPosees] = useState(0);
+  /** Les idées de meubles : la pièce, et d'où l'on vient, pour y revenir. */
+  const [ideesDe, setIdeesDe] = useState<{ piece: string; depuis: 'decorer' | 'meubler'; pieces?: { id: string; name: string }[] } | null>(null);
   /** Une pièce éclairée sans place pour son interrupteur : à dire en quittant « Décorer ». */
   const interDehors = useRef<string | null>(null);
   /** Le luminaire dont on règle le modèle — seul, ou toute sa ligne. */
@@ -1819,7 +1921,7 @@ export function ResultScreen() {
         {
           label: 'Modifier',
           hint: 'Ouvre son mur : liens, mesures, hauteur.',
-          icon: 'regle' as const,
+          icon: 'crayon' as const,
           onPress: () => {
             setEditMode(true);
             setElecWallId(f.wallId);
@@ -1945,6 +2047,49 @@ export function ResultScreen() {
   // aussitôt.
   const [editMode, poserEditMode] = useState(() => !!useScanStore.getState().traceEnCours);
   /*
+    POSER AU MUR, EN 3D (planche 47) — jamais en simple lecture : toucher un mur ne
+    fait rien tant qu'on n'est pas venu meubler, décorer ou modifier.
+  */
+  const auMur = useMurEn3D({
+    vue: view3d,
+    poserLaVue: setView3d,
+    peutEntrer: vue === '3d' && passage === null && editMode,
+    taille: () => cadre3d.current?.layout,
+  });
+  const murOuvert = vue === '3d' ? auMur.ouvert : null;
+  /** Touché dans « Décorer » : on y entre une fois la 3D à l'écran. */
+  const [murTouche, setMurTouche] = useState<MurTouche | null>(null);
+  const duDecor = useRef(false);
+  const entrerPour = auMur.entrerPour;
+  useEffect(() => {
+    if (!murTouche || vue !== '3d' || passage !== null) return;
+    setMurTouche(null);
+    entrerPour(murTouche);
+  }, [murTouche, vue, passage, entrerPour]);
+  /* Une porte ou une fenêtre ajoutée là où un objet est accroché : il reste, et on le dit. */
+  const baiesVues = useRef(openings);
+  useEffect(() => {
+    const avant = new Set(baiesVues.current.map((o) => o.id));
+    baiesVues.current = openings;
+    const neuves = openings.filter((o) => !avant.has(o.id));
+    if (neuves.length !== 1) return;
+    const duNiveau = new Set(rooms.filter((r) => niveauDe(r) === niveauDe(neuves[0])).map((r) => r.id));
+    const sous = accrochesSurUneBaie(walls.filter((w) => niveauDe(w) === niveauDe(neuves[0])), neuves, objects.filter((o) => duNiveau.has(o.roomId ?? '') && !vaDevantLaFenetre(o.modele)), solDesMurs(walls));
+    if (sous.length === 0) return;
+    const nom = nomDuMeuble(sous[0].objet);
+    astuce(`${nom} : ${sous[0].baie.genre === 'fenetre' ? 'devant la fenêtre' : 'devant la porte'}. À déplacer.`, { icone: 'meubles', famille: 'devantUneBaie' });
+  }, [openings, walls, objects, rooms]);
+  /*
+    EN 3D, CE QU'UN MUR SAIT FAIRE SE DIT — tant que c'est vrai : on est venu meubler
+    ou modifier, et aucun mur n'est encore ouvert.
+  */
+  const unMurAttend = vue === '3d' && passage === null && editMode && !murOuvert && peutPoserAuMur();
+  useEffect(() => {
+    if (!unMurAttend) return;
+    astuce(TOUCHEZ_UN_MUR, { icone: 'murs', famille: 'auMur', reste: true });
+    return () => useAstuce.getState().retirer('auMur');
+  }, [unMurAttend]);
+  /*
     TOUCHER UNE PORTE, UNE FENÊTRE OU UN MEUBLE L'OUVRE — accepté par le patron.
     Le chiffre d'une cote aussi : il ouvre son mur (choix n° 20).
     L'appui entre en Édition avec l'élément choisi ; sa fiche fermée, on relit
@@ -1962,8 +2107,9 @@ export function ResultScreen() {
     ouvertAuToucher.current = null;
     poserEditMode(v);
   }, []);
-  // Hors édition, ou en quittant le plan 2D, la sélection multiple se referme.
+  // Hors édition, ou en quittant le plan 2D, le tiroir et la sélection multiple se referment.
   useEffect(() => {
+    if (!editMode || vue !== '2d') setTiroir(false);
     if (!editMode || vue !== '2d') setMeublesChoisis(null);
   }, [editMode, vue]);
   // En sortant de l'édition, le plafond choisi se lâche, et un lien en cours
@@ -2028,6 +2174,8 @@ export function ResultScreen() {
   const effacerRetour = useCallback(() => setRetourEfface((n) => n + 1), []);
   const seuleSelection = useCallback(
     (garde?: 'mur' | 'meuble' | 'piece' | 'ouverture' | 'plafond' | 'note' | 'retour') => {
+      // Le tiroir reste pour une pièce, et pour le mur où accoler la suivante.
+      if (garde && garde !== 'piece' && garde !== 'mur' && garde !== 'retour') setTiroir(false);
       if (garde !== 'note') setSelNote(null);
       if (garde !== 'mur') setSelectedWallId(null);
       if (garde !== 'meuble') {
@@ -2427,6 +2575,24 @@ export function ResultScreen() {
   const [meubleATeinter, setMeubleATeinter] = useState<string | null>(null);
   /** La feuille « Décorer » : murs, sol et meubles d'une pièce, en 3D. */
   const [decorant, setDecorant] = useState(false);
+  /** « Décorer » se rouvre après un détour : « Avant » y reste la pièce de la première ouverture. */
+  const repriseDuDecor = useRef(false);
+  const rouvrirLeDecor = () => {
+    repriseDuDecor.current = true;
+    setDecorant(true);
+  };
+  /** Le meuble d'où l'on a ouvert « Décorer » : la feuille s'ouvre sur lui. */
+  const [meubleADecorer, setMeubleADecorer] = useState<string | null>(null);
+  const decorerLeMeuble = (o: ObjectData) => {
+    // Hors de toute pièce, « Décorer » ne le montrerait pas : sa couleur seule.
+    if (!o.roomId || !useScanStore.getState().rooms.some((r) => r.id === o.roomId)) {
+      setMeubleATeinter(o.id);
+      return;
+    }
+    setMeubleADecorer(o.id);
+    setDecorant(true);
+    haptic('leger');
+  };
   /*
     OUVERT DEPUIS L'ACCUEIL SUR UN GESTE — « Décorer », « Voir en 3D » : le
     plan s'ouvre droit au bon endroit, au lieu de laisser chercher le bouton.
@@ -2458,9 +2624,9 @@ export function ResultScreen() {
     }
     basculerVue();
     if (geste === 'decorer') setDecorant(true);
-    // Une fois, à l'arrivée.
+    // À l'arrivée, ou quand un logement tout prêt remplit la page « Dessiner ».
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [walls.length === 0]);
   const toutesLesMesures = useScanStore((st) => st.mesures);
   /*
     LA PAGE DE FIN DE SCAN EST CET ÉCRAN, DÉPOUILLÉ (voir `FinDuScan`) : le plan
@@ -2553,6 +2719,11 @@ export function ResultScreen() {
   const ringScale = (Math.max(winW, winH) * 2.4) / 120;
   const [transiting, setTransiting] = useState(false);
   const waveAnim = useRef(new Animated.Value(0)).current;
+  /** Envoyé, l'exemple ou un logement tout prêt est à quelqu'un : il se garde. */
+  const garderCeQuOnEnvoie = () => {
+    if (!useScanStore.getState().currentSaveId) commitCurrent();
+  };
+
   const goExport = () => {
     if (transiting) return;
     setTransiting(true);
@@ -2595,7 +2766,7 @@ export function ResultScreen() {
    *  et ouvre le partage. Le watermark n'apparaît que sur l'image. */
   const [capturing, setCapturing] = useState(false);
   /** Ni outils ni panneaux : une image qu'on partage, ou la page de fin de scan. */
-  const nu = capturing || enFin;
+  const nu = capturing || enFin || !!murOuvert;
   /* ----- La maquette préparée d'avance (voir `preparee`) ----- */
   const maquetteMontee = vue === '3d' || passage !== null || (preparee === plan3d && !capturing);
   // La levée du scan appartient au montage : la changer en route la rejouerait.
@@ -3059,6 +3230,54 @@ export function ResultScreen() {
    * va se poser. Un refus qui n'arrive qu'après coup se vit comme une
    * panne.
    */
+  /*
+    LE TIROIR DES PIÈCES (choix 50). Touchée, la pièce va contre le mur choisi,
+    ou à la meilleure cloison ; glissée, elle se montre à blanc sous le doigt
+    (`volerLaPieceNeuve`) et le lâcher écrit exactement ce qu'on voyait.
+  */
+  const placeVue = useRef<Pt | null>(null);
+  const [pieceAuPlan, setPieceAuPlan] = useState(false);
+  const pieceEcrite = (id: string | null) => {
+    if (!id) return;
+    // Modifier le plan : l'Édition ne tient plus à l'élément touché.
+    setEditMode(true);
+    seuleSelection('piece');
+    // Le bout de mur s'efface : sa carte cachait celle de la pièce neuve,
+    // et son « Retirer » enlevait la façade.
+    effacerRetour();
+    fermerPiecesNeuves(id);
+    setSelectedRoomId(id);
+    setTiroir(true);
+    direLaPiecePosee(id);
+    haptic('succes');
+  };
+  const poserLaPiece = (m: RoomModel, mur: string | null) => pieceEcrite(poserUnePiece(m.largeur, m.profondeur, m.nom, { mur }));
+  const suivreLaPiece = (m: RoomModel, page: { x: number; y: number } | null) => {
+    const montrer = () => {
+      const monde = page && viserLePlan(page);
+      placeVue.current = monde || null;
+      setPieceAuPlan(volerLaPieceNeuve(monde ? (st) => void st.poserUnePiece(m.largeur, m.profondeur, m.nom, { doigt: monde }) : null));
+    };
+    if (cadrePlan.current) {
+      montrer();
+      return;
+    }
+    viseurPlan.current?.mesurer((c) => {
+      cadrePlan.current = c;
+      montrer();
+    });
+  };
+  const lacherLaPiece = (m: RoomModel, page: { x: number; y: number } | 'nulle part' | null) => {
+    // Le geste coupé (un appel) garde la dernière place vue.
+    const ou = page === 'nulle part' ? null : ((page && viserLePlan(page)) ?? placeVue.current);
+    placeVue.current = null;
+    cadrePlan.current = null;
+    setPieceAuPlan(false);
+    let id: string | null = null;
+    atterrir(ou ? (st) => (id = st.poserUnePiece(m.largeur, m.profondeur, m.nom, { doigt: ou })) : undefined);
+    pieceEcrite(id);
+  };
+
   const suivreLeMeuble = (item: CatalogItem, page: { x: number; y: number }) => {
     const juger = () => {
       const monde = viserLePlan(page);
@@ -3150,17 +3369,21 @@ export function ResultScreen() {
   /**
    * OÙ IL EST ALLÉ — la pièce se devine, elle se dit donc, avec de quoi
    * revenir. La pièce choisie où il ne tenait pas se nomme : sans elle, on
-   * croirait que le choix n'a pas été entendu.
+   * croirait que le choix n'a pas été entendu. Un petit objet dit sur quel
+   * meuble il est allé ; au sol, qu'il se glisse sur un meuble.
    */
   const direPose = (item: CatalogItem, piece: string, tropPetite?: string) => {
-    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${motDeLaPose(item)} : ${piece}`;
+    const st = useScanStore.getState();
+    const pose = sePose(item.key) ? st.objects.find((o) => o.id === dernierMeuble.current) : undefined;
+    const sur = pose && porteurDe(pose, st.objects, solDesMurs(walls));
+    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${phraseDeLaPose(item, piece, pose && { sur: sur ?? null })}`;
     astuce(texte, {
       icone: 'meubles',
       // Avec les retours en arrière : « Annulé : … » le remplace.
       famille: 'historique',
       action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
     });
-    annoncer(`${texte}. Annuler disponible.`);
+    annoncer(`${texte.replace(/\.$/, '')}. Annuler disponible.`);
   };
 
   /**
@@ -3211,19 +3434,34 @@ export function ResultScreen() {
     const plan = viseurPlan.current?.cadrage() ?? null;
     const cadre = cadreVu.current;
     const choisie = pieceAMeubler ?? targetRoomId;
-    const cible = pieceDuMeuble(
-      possibles.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
-      {
-        famille: familleDuMeuble({ modele: item.key, category: item.category }),
-        choisie,
-        derniere: objects.find((o) => o.id === dernierMeuble.current)?.roomId ?? null,
-        vue: plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null,
-      },
-    );
+    const vue = plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null;
+    const laPiece = (parmi: RoomPart[]) =>
+      pieceDuMeuble(
+        parmi.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
+        {
+          famille: familleDuMeuble({ modele: item.key, category: item.category }),
+          choisie,
+          derniere: objects.find((o) => o.id === dernierMeuble.current)?.roomId ?? null,
+          vue,
+        },
+      );
+    let cible = laPiece(possibles);
+    /*
+      Un petit objet va où un meuble l'attend : un vase, à la table, pas par terre
+      dans la salle d'eau. Mais parmi les pièces qu'on REGARDE (vote 54) : sur un
+      plan approché d'une chambre, il reste dans la chambre.
+    */
+    if (cible && cible.roomId !== choisie && sePose(item.key)) {
+      const sousLesYeux = piecesALEcran(possibles.map((part) => ({ roomId: part.roomId, nom: '', pts: part.surface!.pts, part })), vue).map((p) => p.part);
+      const rang = (p: RoomPart) => attenduIci(item.key, objects.filter((o) => o.roomId === p.roomId));
+      const mieux = Math.min(...sousLesYeux.map(rang));
+      const ailleurs = !sousLesYeux.includes(cible.part);
+      if (ailleurs || (rang(cible.part) === Infinity && mieux < Infinity)) cible = laPiece(mieux < Infinity ? sousLesYeux.filter((p) => rang(p) === mieux) : sousLesYeux) ?? cible;
+    }
     if (cible) {
       poserDans(item, cible.part);
       // Une seule pièce : il ne pouvait aller nulle part ailleurs.
-      if (salles.length > 1) direPose(item, cible.nom, salles.filter((p) => p.roomId === choisie && p !== cible.part).map(nomDe)[0]);
+      if (salles.length > 1 || sePose(item.key)) direPose(item, salles.length > 1 ? cible.nom : '', salles.filter((p) => p.roomId === choisie && p !== cible.part).map(nomDe)[0]);
       return;
     }
 
@@ -3233,10 +3471,9 @@ export function ResultScreen() {
   /*
     CE PLAN S'ENREGISTRE-T-IL SEUL ? Alors pas de bouton : il clignotait une
     seconde et demie à chaque geste. Il reste là où lui seul enregistre : la
-    retouche d'un plan client (mode Électricité), l'exemple, et après une
-    écriture ratée. Mêmes règles que l'enregistrement automatique plus haut.
+    retouche d'un plan client (mode Électricité), et après une écriture ratée. Mêmes règles que l'enregistrement automatique plus haut.
   */
-  const sEnregistreSeul = (!modeElec || planJamaisEnregistre()) && !exempleOuvert;
+  const sEnregistreSeul = !modeElec || planJamaisEnregistre();
 
   /**
    * « Modifié hier à 18h05 » : la date d'enregistrement du scan ouvert.
@@ -3289,31 +3526,55 @@ export function ResultScreen() {
   const promptOpening = (id: string, quoi: 'largeur' | 'hauteur') => {
     const o = openings.find((x) => x.id === id);
     if (!o) return;
-    const actuel = quoi === 'largeur' ? segLength(o) : o.height;
+    const large = quoi === 'largeur';
+    const actuel = large ? segLength(o) : o.height;
+    // Ce que le mur permet ICI : on ne propose que cela, et on le dit.
+    const max = large ? largeurMaxDe(o, walls, openings) : hauteurMaxDe(o, walls);
+    const courantes = large
+      ? largeursDuModele(modeleDe(o, murPorteurDe(o, walls).sol))
+      : hauteursCourantes(o.type as 'door' | 'window' | 'opening');
+    const choix = largeursPossibles(courantes, max);
     setPrompt({
-      title: quoi === 'largeur' ? 'Largeur de la menuiserie' : 'Hauteur de la menuiserie',
+      title: large ? 'Largeur de la menuiserie' : 'Hauteur de la menuiserie',
       subtitle:
-        quoi === 'largeur'
-          ? 'Elle se retaille autour de son axe.'
-          : 'Le bas ne bouge pas : le haut suit.',
+        choix.length < courantes.length || choix.some((v, i) => v !== courantes[i])
+          ? motDuMaximum(Infinity, max, quoi) ?? undefined
+          : large
+            ? 'Elle se retaille autour de son axe.'
+            : 'Le bas ne bouge pas : le haut suit.',
       value: actuel.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
       /* Les cotes du commerce, à toucher plutôt qu'à taper — et celles de
-         SA nature : on ne propose pas 63 pour une baie libre. */
-      choix: pastilles(
-        quoi === 'largeur'
-          ? largeursCourantes(o.type as 'door' | 'window' | 'opening')
-          : hauteursCourantes(o.type as 'door' | 'window' | 'opening'),
-        'cm',
-      ),
-      verifier: verifierMetres(quoi === 'largeur' ? 'Largeur' : 'Hauteur', BORNES_MENUISERIE),
+         SON modèle : une porte double ne fait pas 63. */
+      choix: pastilles(choix, 'cm'),
+      verifier: verifierMetres(large ? 'Largeur' : 'Hauteur', BORNES_MENUISERIE),
       onSubmit: (t) => {
         const v = lireMetres(t);
         if (v === null || !(v > 0)) return;
-        if (quoi === 'largeur') resizeOpening(id, v, undefined);
+        if (large) resizeOpening(id, v, undefined);
         else resizeOpening(id, undefined, v);
+        direLaPlace(id, motDuMaximum(v, max, quoi));
       },
+    });
+  };
+
+  /**
+   * CE QUE LE MUR N'A PAS PERMIS, DIT EN CLAIR — relevé du patron : il
+   * demandait plus large, rien ne bougeait, et l'app se taisait. Une porte qui
+   * glisse sans la place de se ranger est posée quand même : on propose celle
+   * qui bat.
+   */
+  const direLaPlace = (id: string, mot: string | null) => {
+    const st = useScanStore.getState();
+    const o = st.openings.find((x) => x.id === id);
+    if (mot) return astuce(mot, { icone: 'ouvertures', famille: 'place' });
+    const logement = o ? motDuLogement(o, st.walls, st.openings) : null;
+    if (!logement) return;
+    astuce(logement, {
+      icone: 'ouvertures',
+      famille: 'place',
+      action: { label: 'Porte qui bat', faire: () => useScanStore.getState().setModeleOuverture(id, aDeuxVantaux(o!) ? 'double' : 'porte') },
     });
   };
 
@@ -3328,6 +3589,7 @@ export function ResultScreen() {
   const promptAllege = (id: string) => {
     const o = openings.find((x) => x.id === id);
     if (!o) return;
+    const max = Math.max(0, murPorteurDe(o, walls).hauteur - o.height);
     setPrompt({
       /*
         LE MOT SIMPLE MÈNE, LE MOT DU MÉTIER SUIT — sortie tout public :
@@ -3348,11 +3610,13 @@ export function ResultScreen() {
       numeric: true,
       /* Zéro pour une porte-fenêtre, 110 au-dessus d'un plan de travail :
          quatre appuis qui couvrent presque tout un logement. */
-      choix: pastilles(ALLEGES_COURANTES, 'cm'),
+      choix: pastilles(ALLEGES_COURANTES.filter((v) => v <= max + 1e-6), 'cm'),
       verifier: verifierMetres('Bas de fenêtre', BORNES_ALLEGE),
       onSubmit: (t) => {
         const v = lireMetres(t, { zero: true });
-        if (v !== null) setAllege(id, v);
+        if (v === null) return;
+        setAllege(id, v);
+        if (v > max + 0.005) direLaPlace(id, `${Math.floor(max * 100 + 0.05)} cm au plus : elle touche le plafond.`);
       },
     });
   };
@@ -3380,6 +3644,20 @@ export function ResultScreen() {
     doigt déplaçait un meuble.
   */
   const parts = useMemo(() => roomParts(walls, rooms), [walls, rooms]);
+  const solsDesPieces = useMemo(() => parts.map((p) => p.surface?.pts ?? []).filter((pts) => pts.length >= 3), [parts]);
+  // Dit une fois qu'elle se prépare, une fois qu'elle est là ; la visite, par-dessus, parle pour elle-même.
+  const annoncee = useRef(false);
+  useEffect(() => {
+    if (passage === 'attente') {
+      if (!attenteDite || explorant) return;
+      if (!annoncee.current) annoncer(PREPARATION_DE_LA_3D);
+      annoncee.current = true;
+      if (maquetteTarde) annoncer(LA_3D_TARDE);
+      return;
+    }
+    if (annoncee.current && passage === 'monte' && !explorant) annoncer('La 3D est là.');
+    annoncee.current = false;
+  }, [passage, attenteDite, maquetteTarde, explorant]);
   /** Ce que les idées d'éclairage lisent : l'étage affiché. */
   const planAEclairer = useMemo(
     () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame, electricite: modeElec }),
@@ -3391,6 +3669,8 @@ export function ResultScreen() {
     réflexion « grand public » : le chiffre qu'on écrit dans une annonce.
   */
   const habitable = useMemo(() => surfacesHabitables(rooms, parts, objects), [rooms, parts, objects]);
+  /** Une pièce attend à côté du plan : qui reçoit l'image doit le savoir aussi. */
+  const provisoire = mentionProvisoire(piecesAPlacer(rooms).length);
   /** La liste des surfaces que l'image partagée emporte (voir plus bas, `legendeImage`). */
   const legendeSurfaces = useMemo(() => {
     const virgule = frM2;
@@ -3498,7 +3778,7 @@ export function ResultScreen() {
   const calerMeuble = useScanStore((st) => st.calerMeuble);
   // Le verdict suit le meuble et ses cotes, pas chaque image d'un glissé.
   const verdictDePassage = useMemo(
-    () => (selectedObject ? passageDuMeuble(selectedObject, { walls, openings, rooms }) : null),
+    () => (selectedObject ? passageDuMeuble(selectedObject, { walls, openings, rooms, objects }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [selectedObject?.id, selectedObject?.width, selectedObject?.depth, selectedObject?.height, selectedObject?.roomId, walls, openings, rooms],
   );
@@ -3544,7 +3824,7 @@ export function ResultScreen() {
     const v = {
       calage: calerDansLaNiche(o, walls),
       dansLaPiece: meubleDansLaPiece(o, parts.map((p) => p.surface?.nu ?? p.surface?.pts ?? [])),
-      passage: memesCotes ? verdictDePassage : passageDuMeuble(o, { walls, openings, rooms }),
+      passage: memesCotes ? verdictDePassage : passageDuMeuble(o, { walls, openings, rooms, objects }),
       bloquages: b,
       portes: new Set(b.keys()),
     };
@@ -3760,7 +4040,10 @@ export function ResultScreen() {
     `fixturePlacement` est le plus lourd des trois : il passe par
     `interiorSide`, qui redécoupe le logement pour CHAQUE appareil.
   */
-  const roomInputs = useMemo(() => roomInputsOf(rooms, parts), [rooms, parts]);
+  const roomInputs = useMemo(() => {
+    const comprises = new Map(piecesDuLogement.map((r) => [r.id, r]));
+    return roomInputsOf(rooms.map((r) => ({ ...r, usage: comprises.get(r.id)?.usage })), parts);
+  }, [rooms, parts, piecesDuLogement]);
   const wallRooms = useMemo(() => wallToRooms(roomInputs), [roomInputs]);
   const placement = useMemo(
     () => fixturePlacement(fixtures, walls, roomInputs),
@@ -3770,7 +4053,7 @@ export function ResultScreen() {
    * Plans de travail par mur : la règle des 1,30 m dit « hors plan de
    * travail », encore faut-il savoir où il y en a un.
    */
-  const wallWorktops = useMemo(() => plansDeTravailParMur(walls, rooms, objects), [walls, rooms, objects]);
+  const wallWorktops = useMemo(() => plansDeTravailParMur(walls, roomInputs, objects), [walls, roomInputs, objects]);
 
   /**
    * Cheminement des gaines et métré : même source que l'export, pour que le
@@ -3801,8 +4084,8 @@ export function ResultScreen() {
 
   // Pour les circuits seulement ; `roomInputs`, au contrôle, reste sans marque.
   const piecesDesCircuits = useMemo(
-    () => marquerCuisines(fige.rooms, fige.parts, fige.objects),
-    [fige.rooms, fige.parts, fige.objects],
+    () => marquerCuisines(fige.rooms, fige.parts, fige.objects, toutesLesPiecesDuLogement),
+    [fige.rooms, fige.parts, fige.objects, toutesLesPiecesDuLogement],
   );
   const cheminements = useMemo(
     () => planRoutes(fige.walls, piecesDesCircuits, fige.parts, fige.fixtures, fige.placement, fige.ceiling, fige.openings, reperes),
@@ -3981,26 +4264,26 @@ export function ResultScreen() {
     LES MEUBLES QUI SE CHEVAUCHENT, l'un au moins posé à la main — revue
     « Théo ». Le contrôle le dit, et le plan garde leur trait rouge.
   */
-  const chevauchements = useMemo(
-    () =>
-      meublesQuiSeChevauchent(
-        fige.objects.map((o) => {
-          const f = toFootprint(o);
-          return {
-            id: o.id,
-            cx: f.cx,
-            cz: f.cz,
-            width: f.width,
-            depth: f.depth,
-            yaw: f.yaw,
-            y0: f.yCenter - f.height / 2,
-            y1: f.yCenter + f.height / 2,
-            category: o.category,
-          };
-        }),
-      ).filter(([a, b]) => !duReleve(a) || !duReleve(b)),
-    [fige.objects],
-  );
+  const chevauchements = useMemo(() => {
+    // Posée à côté de la vasque, la bougie ne la chevauche pas (voir `posesSurMeubles`).
+    const portesPar = porteurs(fige.objects, solDesMurs(fige.walls));
+    return meublesQuiSeChevauchent(
+      fige.objects.map((o) => {
+        const f = toFootprint(o);
+        return {
+          id: o.id,
+          cx: f.cx,
+          cz: f.cz,
+          width: f.width,
+          depth: f.depth,
+          yaw: f.yaw,
+          y0: f.yCenter - f.height / 2,
+          y1: f.yCenter + f.height / 2,
+          category: o.category,
+        };
+      }),
+    ).filter(([a, b]) => (!duReleve(a) || !duReleve(b)) && portesPar.get(a) !== b && portesPar.get(b) !== a);
+  }, [fige.objects, fige.walls]);
   const meublesEnConflit = useMemo(() => new Set(chevauchements.flat()), [chevauchements]);
   const issues: Constat[] = useMemo(
     () => [
@@ -4775,13 +5058,7 @@ export function ResultScreen() {
    * dessins : on n'en choisit pas un à la place de l'électricien, et le
    * geste ne s'offre simplement pas.
    */
-  const estRectangle = (
-    murs: { a: { x: number; z: number }; b: { x: number; z: number } }[],
-  ) =>
-    murs.length === 4 &&
-    murs.every(
-      (w) => Math.abs(w.a.x - w.b.x) < 1e-3 || Math.abs(w.a.z - w.b.z) < 1e-3,
-    );
+  const estRectangle = (murs: WallSeg[]) => rectangleDe(murs) !== null;
 
   /**
    * REPOSER LA PIÈCE À SES COTES, en deux saisies.
@@ -4801,6 +5078,8 @@ export function ResultScreen() {
     // Une pièce dessinée se cote à l'intérieur, de mur à mur — et toute
     // pièce dont le plan connaît le nu : c'est lui que la feuille propose.
     const auNu = !!targetPart && (estDessine(targetPart.walls) || !!targetPart.surface?.nu);
+    const siens = new Set(targetRoom.wallIds ?? []);
+    const accolee = rooms.some((r) => r.id !== roomId && r.wallIds?.some((id) => siens.has(id)));
     /*
       LA COTE SE LIT ET SE VÉRIFIE — revues « Inès » et « Hugo » : « 410 »
       tapé ici faisait un mur de 410 m (une pièce de 311 m²), « 320 × 310 »
@@ -4819,9 +5098,12 @@ export function ResultScreen() {
     const enZ = etendue('z') || targetExtent.depth;
     setPrompt({
       title: auNu ? 'Largeur intérieure (gauche-droite)' : 'Largeur de la pièce (gauche-droite)',
-      subtitle: auNu
-        ? 'De mur à mur. Le coin haut-gauche reste.'
-        : 'Le coin haut-gauche ne bouge pas.',
+      // Accolée, elle s'appuie sur ses voisines, pas toujours sur ce coin-là.
+      subtitle: accolee
+        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines ne changent pas.`
+        : auNu
+          ? 'De mur à mur. Le coin haut-gauche reste.'
+          : 'Le coin haut-gauche ne bouge pas.',
       value: enX.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
@@ -5171,6 +5453,7 @@ export function ResultScreen() {
   const carteOuverte =
     vue === '2d' &&
     !capturing &&
+    !tiroir &&
     // La règle aussi pose son bandeau sur cette ligne : un bout de
     // « Dimensions » dépassait dessous.
     (mesurant ||
@@ -5220,6 +5503,8 @@ export function ResultScreen() {
       }]),
     ];
   };
+  /** Le tiroir des pièces tient le bas de l'écran comme une carte. */
+  const basPris = carteOuverte || tiroir;
   /** La croix d'une carte : plus rien de sélectionné, les outils reviennent. */
   const fermerLaCarte = () => {
     seuleSelection();
@@ -5259,7 +5544,7 @@ export function ResultScreen() {
           un plan » et l'on n'en sortait plus qu'en tuant l'application. Le
           retour est celui de toutes les pages, au même endroit.
         */}
-        <EnTetePage titre={pageVierge ? 'Plan vierge' : undefined} onRetour={sortirDuPlan} />
+        <EnTetePage titre={pageVierge ? 'Dessiner' : undefined} onRetour={sortirDuPlan} />
         <View style={pageVierge ? styles.pleinePage : styles.emptyContainer}>
         {/*
           UN NIVEAU VIDE N'EST PAS UN PLAN VIDE — revue « Hugo » : après
@@ -5289,11 +5574,15 @@ export function ResultScreen() {
         */}
         {pageVierge ? (
           <PlanViergePage
+            onLogement={(cle) => {
+              haptic('succes');
+              useScanStore.getState().ouvrirLogement(cle);
+              // En maquette, le plan restant à l'écran tant qu'elle se prépare.
+              useScanStore.setState({ gesteDOuverture: '3d' });
+            }}
             onTracer={commencerLeTrace}
             onChoose={(m) => {
-              setSelectedRoomId(addRoomLibre(m.largeur, m.profondeur, m.nom, { auNu: true }));
-              setEditMode(true);
-              haptic('succes');
+              poserLaPiece(m, null);
             }}
             onSurMesure={() => {
               setSurMesureDabord(true);
@@ -5356,14 +5645,9 @@ export function ResultScreen() {
             setSurMesureDabord(false);
           }}
           onChoose={(largeur, profondeur, nom) => {
-            // Rien au plan : elle se pose à l'origine, et elle est CHOISIE
-            // — sans quoi ni ses poignées ni son glissement n'existeraient.
-            // Des cotes intérieures : voir `AddRoomSheet`.
-            setSelectedRoomId(addRoomLibre(largeur, profondeur, nom, { auNu: true }));
             setAjoutPiece(false);
             setSurMesureDabord(false);
-            setEditMode(true);
-            haptic('succes');
+            poserLaPiece({ nom, largeur, profondeur }, null);
           }}
         />
         <PromptSheet data={prompt} onClose={() => setPrompt(null)} />
@@ -5567,10 +5851,7 @@ export function ResultScreen() {
       fixtures: frais.fixtures,
       ceiling: frais.ceiling,
       placement,
-      id: (prefixe) =>
-        `${prefixe}-${Date.now().toString(36)}-${Math.random()
-          .toString(36)
-          .slice(2, 6)}`,
+      id: numeroNeuf,
     });
     // Puis ce que le contrôle sait corriger d'un appui : voir `completerAuxNormes`.
     const suite = completerAuxNormes(
@@ -5584,10 +5865,7 @@ export function ResultScreen() {
         objects: frais.objects,
         fixtures: [...frais.fixtures.map((f) => pose.changes.find((c) => c.id === f.id) ?? f), ...pose.fixtures],
         ceiling: [...frais.ceiling, ...pose.ceiling],
-        id: (prefixe) =>
-          `${prefixe}-${Date.now().toString(36)}-${Math.random()
-            .toString(36)
-            .slice(2, 6)}`,
+        id: numeroNeuf,
       },
       (fx, cl) =>
         checkElectrical(
@@ -5602,7 +5880,7 @@ export function ResultScreen() {
           // Le logement, avec ce qu'on vient de poser à ce niveau.
           {
             ...logementEntier(
-              toutesLesPiecesDuLogement,
+              piecesDuLogement,
               [...tousLesAppareils.filter((f) => !fx.some((x) => x.id === f.id)), ...fx],
               [...toutLePlafond.filter((c) => !cl.some((x) => x.id === c.id)), ...cl],
             ),
@@ -5690,10 +5968,7 @@ export function ResultScreen() {
       objects,
       fixtures,
       ceiling,
-      id: (prefixe) =>
-        `${prefixe}-${Date.now().toString(36)}-${Math.random()
-          .toString(36)
-          .slice(2, 6)}`,
+      id: numeroNeuf,
     });
     if (!res) {
       alerte(
@@ -5766,7 +6041,7 @@ export function ResultScreen() {
       ancres,
       walls,
       rooms.map((r) => ({ id: r.id, outline: parts.find((p) => p.roomId === r.id)?.surface?.pts })),
-      (prefixe, n) => `${prefixe}-app-${Date.now().toString(36)}-${n}`,
+      (prefixe) => numeroNeuf(`${prefixe}-app`),
     );
     useScanStore.getState().poserDAuto(res.fixtures, []);
   };
@@ -5790,7 +6065,17 @@ export function ResultScreen() {
     sur le plan : depuis la maquette, on y revient d'abord, en édition, et le
     catalogue s'ouvre une fois le plan à l'écran.
   */
+  const surLaMaquette = vue === '3d' && peutPoserAuMur();
   const ajouterUnMeuble = (piece: string | null = null) => {
+    // En 3D, la maquette reste : ce qui tient au mur s'y pose, et un mur s'y touche.
+    if (surLaMaquette && passage === null) {
+      setEditMode(true);
+      seulGeste();
+      setPieceAMeubler(piece ?? pieceIsolee);
+      setShowFurniture(true);
+      setCatalogue(true);
+      return;
+    }
     const ouvrir = () => {
       setEditMode(true);
       seulGeste();
@@ -5808,6 +6093,7 @@ export function ResultScreen() {
     l'accueil remplit au lancement) ; tant qu'on ne sait pas, on propose.
   */
   const scanPossible = scanSupporte !== false;
+  const derriere = scanPossible ? portesAScanner(openings, rooms, parts) : null;
   const scannerUnePiece = () => {
     demarrerComplement().catch((e: any) => {
       const p = signaler(
@@ -5817,15 +6103,6 @@ export function ResultScreen() {
       );
       alerte(p.titre, p.message);
     });
-  };
-  /**
-   * DESSINER UNE PIÈCE, sans tout recommencer — elle se POSE aux cotes qu'on
-   * donne, en pointillés (relevé du patron : tirer un rectangle dans le vide
-   * s'annulait avec le déplacement du plan).
-   */
-  const dessinerUnePiece = () => {
-    seulGeste();
-    setAjoutPiece(true);
   };
   const dessinerUnNiveau = (n: number) => {
     useScanStore.getState().allerAuNiveau(n);
@@ -5973,59 +6250,24 @@ export function ResultScreen() {
                       },
                       ]
                     : []),
-                  {
-                    /*
-                      AJOUTER UNE PIÈCE — la relever (iOS 17 l'aligne sur ce
-                      qui existe, l'appareillage posé survit) ou la dessiner
-                      aux cotes qu'on donne. Sans LiDAR, on dessine tout de
-                      suite : une feuille à un seul choix est un détour.
-                    */
-                    section: 'Ajouter',
-                    label: 'Ajouter une pièce',
-                    icon: 'piece' as const,
-                    hint: scanPossible
-                      ? 'La scanner ou la choisir, sur ce plan.'
-                      : 'À vos mesures, contre un mur ou à côté.',
-                    onPress: () => {
-                      if (!scanPossible) {
-                        dessinerUnePiece();
-                        return;
-                      }
-                      const derriere = portesAScanner(openings, rooms, parts);
-                      setMenu({
-                        title: 'Ajouter une pièce',
-                        subtitle: 'Elle rejoint ce plan, à côté des autres.',
-                        actions: [
+                  /*
+                    UNE PIÈCE DE PLUS, PAR SCAN. iOS 17 l'aligne sur ce qui
+                    existe, l'appareillage posé survit. La choisir toute faite
+                    est dans la barre d'Édition (choix 50), et là seulement.
+                  */
+                  ...(scanPossible
+                    ? [
+                        {
+                          section: 'Ajouter',
+                          label: 'Scanner une autre pièce',
+                          icon: 'scanner' as const,
                           // Une porte du plan mène à une pièce aperçue, jamais relevée :
                           // c'est elle qu'on vient ajouter, le plus souvent.
-                          ...(derriere
-                            ? [
-                                {
-                                  label: `Derrière ${derriere} · à scanner`,
-                                  icon: 'scanner' as const,
-                                  hint: 'Aperçu au scan, pas encore relevé.',
-                                  onPress: scannerUnePiece,
-                                },
-                              ]
-                            : []),
-                          {
-                            // Revue « Léa » : « Scanner une pièce » à côté de
-                            // « Ajouter une pièce », deux gestes, un même mot.
-                            label: 'Scanner une autre pièce',
-                            icon: 'scanner' as const,
-                            hint: 'Chambre, salle de bains… réunie à ce plan.',
-                            onPress: scannerUnePiece,
-                          },
-                          {
-                            label: 'Choisir une pièce toute faite',
-                            icon: 'crayon' as const,
-                            hint: 'Sans scanner. Ses mesures se règlent ensuite.',
-                            onPress: dessinerUnePiece,
-                          },
-                        ],
-                      });
-                    },
-                  },
+                          hint: derriere ? `Derrière ${derriere}, aperçu au scan.` : 'Réunie à ce plan, à côté des autres.',
+                          onPress: scannerUnePiece,
+                        },
+                      ]
+                    : []),
                   {
                     /*
                       AJOUTER UN NIVEAU — un étage au-dessus, un sous-sol en
@@ -6054,7 +6296,7 @@ export function ResultScreen() {
                                   section: 'Au-dessus',
                                   label: 'Scanner un étage',
                                   icon: 'etage' as const,
-                                  hint: 'Calé sur le plan du dessous, en filigrane.',
+                                  hint: 'Il s’aligne sur l’étage du dessous.',
                                   onPress: () => {
                                     demarrerEtage(Math.max(...niveaux) + 1).catch(refusDuScan);
                                   },
@@ -6101,14 +6343,14 @@ export function ResultScreen() {
                     */
                     section: 'Ajouter',
                     label: 'Tracer des murs',
-                    icon: 'murer' as const,
+                    icon: 'tracerMurs' as const,
                     hint: 'Au doigt, un mur après l’autre.',
                     onPress: () => surLePlan(commencerLeTrace),
                   },
                   {
                     section: 'Ajouter',
                     label: 'Ajouter un mur',
-                    icon: 'regle' as const,
+                    icon: 'murNeuf' as const,
                     hint: 'Un mur d’un mètre, à placer.',
                     onPress: () => surLePlan(() => {
                       // Relus au magasin : un tracé vient peut-être de s'y poser.
@@ -6172,6 +6414,36 @@ export function ResultScreen() {
                       haptic('succes');
                     }),
                   },
+                  // Un logement tout prêt qu'on veut meubler soi-même : un appui, un seul « Annuler ».
+                  ...(useScanStore.getState().objects.length > 0
+                    ? [
+                        {
+                          section: 'Modifier',
+                          label: 'Retirer tous les meubles',
+                          icon: 'supprimer' as const,
+                          hint: 'Les murs, les portes et les prises restent.',
+                          onPress: () => {
+                            // Tous, étages compris : le magasin, pas le niveau à l'écran.
+                            const s = useScanStore.getState();
+                            s.retirerLesMeubles(s.objects.map((o) => o.id));
+                            direRetire('Meubles retirés');
+                            haptic('succes');
+                          },
+                        },
+                      ]
+                    : []),
+                  // La barre d'Édition de l'électricien a déjà ses cinq cases.
+                  ...(modeElec && aRedresser(walls)
+                    ? [
+                        {
+                          section: 'Modifier',
+                          label: 'Murs droits',
+                          icon: 'square' as const,
+                          hint: 'Remet le plan d’équerre.',
+                          onPress: () => surLePlan(redresserLePlan),
+                        },
+                      ]
+                    : []),
                   {
                     /**
                      * RECALCULER LES PIÈCES — sur un plan déjà relevé.
@@ -6305,7 +6577,7 @@ export function ResultScreen() {
         faisaient trois étages ; il n'en reste qu'un, et les chiffres se
         lisent sous le nom.
       */}
-      {motsDeFin ? <FinEnTete {...motsDeFin} /> : (
+      {murOuvert ? null : motsDeFin ? <FinEnTete {...motsDeFin} /> : (
       <View ref={rangeeDuHaut} onLayout={ancrerLesAstuces} style={[styles.tete, { top: hautTete }]} pointerEvents="box-none">
         {/* Au-dessus du fond du titre, qui coupait net son ombre. */}
         <Verre style={styles.retourDevant}>
@@ -6586,6 +6858,7 @@ export function ResultScreen() {
               }
               setSelectedOpeningId(id);
             }}
+            onOuvertureDeplacee={direLaPlace}
             retourEfface={retourEfface}
             // Pas d'alerte rouge sur l'image qu'on partage (revue « Yasmine ») :
             // un meuble scanné peut être décalé de 10 cm.
@@ -6760,14 +7033,7 @@ export function ResultScreen() {
                 const sol = solDesMurs(part.walls);
                 const sousMeubles = rubanSousLesMeubles(
                   contour,
-                  objects
-                    .map((o) => toFootprint(o))
-                    .filter(
-                      (f) =>
-                        (/^meubleHaut/.test(f.modele ?? '') ||
-                          (f.category === 'storage' && f.yCenter - f.height / 2 - sol > 1.2)) &&
-                        pointInPolygon({ x: f.cx, z: f.cz }, contour),
-                    ),
+                  lesMeublesHauts(objects.map((o) => toFootprint(o)), sol).filter((f) => pointInPolygon({ x: f.cx, z: f.cz }, contour)),
                   at,
                 );
                 setMenu({
@@ -7052,6 +7318,9 @@ export function ResultScreen() {
             {...(enFin ? REGARDER : null)}
           />
           </PlanTenu>
+          {teintee.current && cadragePlan.current && (
+            <PiecesQuiRespirent cadrage={cadragePlan.current} pieces={solsDesPieces} />
+          )}
           </Animated.View>
         )}
         {maquetteMontee && (
@@ -7110,16 +7379,54 @@ export function ResultScreen() {
                     gpu={!capturing}
                     /* « Décorer » ouvert par-dessus : la maquette du plan, cachée
                        derrière, ne rebâtit pas son logement à chaque teinte. */
-                    enPause={decorant}
+                    enPause={decorant || auMur.figee}
                     value={view3d}
                     onChange={setView3d}
-                    focusRoomId={pieceIsolee}
+                    focusRoomId={murOuvert?.piece ?? pieceIsolee}
+                    cutaway={murOuvert ? true : undefined}
+                    decor={!!murOuvert}
+                    cadre={murOuvert?.cadre}
+                    hors={auMur.hors}
+                    onAppui={auMur.onAppui}
+                    surCouche={
+                      murOuvert
+                        ? (v) => (
+                            <PoserAuMur
+                              key={murOuvert.mur + murOuvert.piece}
+                              vue={v}
+                              ouvert={murOuvert}
+                              relais={auMur.relais}
+                              onHors={auMur.mettreHors}
+                              onCadrer={auMur.cadrer}
+                              onFinir={() => {
+                                auMur.sortir();
+                                // Venu de « Décorer », on y retourne.
+                                if (!duDecor.current) return;
+                                duDecor.current = false;
+                                ouvrirApres(rouvrirLeDecor, 500);
+                              }}
+                            />
+                          )
+                        : undefined
+                    }
                   />,
                 )}
           </View>
         )}
         </Animated.View>
         </Animated.View>
+
+        {attenteDite && cadragePlan.current && (
+          <MotDeLAttente
+            cadrage={cadragePlan.current}
+            pieces={solsDesPieces}
+            bas={margesDuPlan.bas}
+            tarde={maquetteTarde}
+            onRester={() => {
+              if (passageRef.current === 'attente') basculerVue(false);
+            }}
+          />
+        )}
 
         {/*
           UN TRACÉ PROPOSÉ N'EST PAS UN CÂBLE — revue « Paul » : il cherchait
@@ -7146,7 +7453,7 @@ export function ResultScreen() {
           habitués à l'icône de sauvegarde », et le mot prenait trop de place.
           Une carte ouverte le range : il montait d'un cran et cachait un mur.
         */}
-        {!nu && !afficher && !carteOuverte && dirty && (!sEnregistreSeul || ecritureRatee) && (
+        {!nu && !afficher && !basPris && dirty && (!sEnregistreSeul || ecritureRatee) && (
           <View style={[styles.editAnchor, { bottom: ligneHaute }]} pointerEvents="box-none">
             <Presse
               style={styles.rondBleu}
@@ -7169,10 +7476,10 @@ export function ResultScreen() {
             doigt le temps que le menu fixe occupe sa place.
           */
           <View
-            style={[styles.rangeeEnRetrait, carteOuverte && styles.rangeeCachee]}
+            style={[styles.rangeeEnRetrait, basPris && styles.rangeeCachee]}
             // Un outil pris en main : l'Édition ne tient plus au seul meuble touché (voir `ouvertAuToucher`).
             onTouchStart={() => (ouvertAuToucher.current = null)}
-            pointerEvents={carteOuverte ? 'none' : 'box-none'}>
+            pointerEvents={basPris ? 'none' : 'box-none'}>
           <Toolbar2D
             anim={swap}
             reserve={garde}
@@ -7204,6 +7511,11 @@ export function ResultScreen() {
             showCeiling={showCeiling}
             setShowCeiling={setShowCeiling}
             onFixture={startFixture}
+            onPiece={() => {
+              seulGeste();
+              haptic('leger');
+              setTiroir(true);
+            }}
             onFurniture={() => {
               seulGeste();
               setShowFurniture(true);
@@ -7269,7 +7581,7 @@ export function ResultScreen() {
           au bord droit en édition (la barre est aux outils de pose), et les
           retours en arrière juste avant : sans eux, la ligne n'a pas de trou.
         */}
-        {!capturing && !carteOuverte && !afficher && (
+        {!capturing && !basPris && !afficher && !murOuvert && (
           <View style={[styles.ligneDeVue, enFin ? styles.ligneDeFin : { bottom: ligneVue }]} pointerEvents="box-none">
             {fin?.incomplet ? null : bascule2D3D}
             <View style={styles.pousse} pointerEvents="none" />
@@ -7332,7 +7644,7 @@ export function ResultScreen() {
           scanner un étage de plus). Le geste d'AJOUT vit dans le menu du
           plan — on ne part pas scanner un étage par mégarde.
         */}
-        {!nu && !carteOuverte && !afficher && niveaux.length > 1 && (
+        {!nu && !basPris && !afficher && niveaux.length > 1 && (
           <View style={[styles.ligneDeVue, { bottom: ligneHaute }]} pointerEvents="box-none">
             <Verre style={styles.segments} accessibilityRole="tablist">
               {[...niveaux].sort((x, y) => x - y).map((n) => {
@@ -7369,8 +7681,8 @@ export function ResultScreen() {
 
         {/* Une carte de réglage est ouverte : les retours en arrière restent
             sous la main, debout contre son bord. */}
-        {!capturing && carteOuverte && editMode && (
-          <View style={[styles.editAnchor, { bottom: ligneVue }]} pointerEvents="box-none">
+        {!capturing && basPris && editMode && (
+          <View style={[styles.editAnchor, { bottom: tiroir ? hTiroir + ECART_DOCK : ligneVue }]} pointerEvents="box-none">
             <RetoursEnArriere {...retours} debout />
           </View>
         )}
@@ -7380,7 +7692,7 @@ export function ResultScreen() {
           endroit. Il ouvre et ferme l'édition sur le plan ; sur la maquette,
           où l'on ne modifie rien, il fait entrer dedans.
         */}
-        {!nu && (
+        {!nu && !tiroir && (
           <View style={[styles.editAnchor, { bottom: ligneOutils }]}>
             {vue === '3d' ? (
               <BoutonMode
@@ -7438,6 +7750,7 @@ export function ResultScreen() {
                   strong={nomEnPile(selectedObject)}
                   note={`${fr(selectedObject.width, 2)} × ${fr(selectedObject.depth, 2)} m`}
                   dessin={<IconeDuMeuble meuble={selectedObject} teinte={teinte.inkSoft} />}
+                  onDecorer={() => decorerLeMeuble(selectedObject)}
                   onFermer={fermerLaCarte}
                   onHauteur={laFicheMesure}
                   illustration={
@@ -7454,8 +7767,13 @@ export function ResultScreen() {
                           haptic('accroche');
                         }),
                     geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, () => {
+                      const avant = useScanStore.getState().objects;
                       const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id);
                       if (!copie) return;
+                      // Une table se copie avec ses chaises : sans elles, on les cherchait.
+                      if (tableeDe(selectedObject, avant) && useScanStore.getState().objects.length === avant.length + 1) {
+                        astuce('Pas la place pour les chaises : copie faite sans elles.', { icone: 'dupliquer' });
+                      }
                       setSelectedObjectId(copie);
                       haptic('succes');
                     }),
@@ -7552,7 +7870,7 @@ export function ResultScreen() {
                   }
                   passage={verdict}
                   teinte={selectedObject.teinte ?? null}
-                  onTeinte={() => setMeubleATeinter(selectedObject.id)}
+                  onTeinte={() => decorerLeMeuble(selectedObject)}
                   bloque={porteGenee(bloquages, selectedObject.id) }
                   retenu={retenuIci?.par}
                   onPassage={() =>
@@ -8055,7 +8373,7 @@ export function ResultScreen() {
           cinq gestes qui ne regardent que la pièce, et rien du reste de
           l'écran.
         */}
-        {vue === '2d' && editMode && !capturing && !selectedObject && !selectedWall &&
+        {vue === '2d' && editMode && !capturing && !tiroir && !selectedObject && !selectedWall &&
           selectedRoomId && targetRoom && (
             <RoomBar
               key={targetRoom.id}
@@ -8267,6 +8585,7 @@ export function ResultScreen() {
                       onPress: () => {
                         setModeleOuverture(selectedOpening.id, glisse(selectedOpening) ? 'double' : 'coulissante');
                         haptic('leger');
+                        direLaPlace(selectedOpening.id, null);
                       },
                     },
                   ]
@@ -8385,7 +8704,7 @@ export function ResultScreen() {
                       */
                       label: 'Couleur de la porte',
                       mot: 'Couleur',
-                      icone: SOLAIRES.rouleau,
+                      icone: ICONE_PINCEAU,
                       sansMot: true,
                       ghost: true,
                       onPress: () => {
@@ -8474,13 +8793,14 @@ export function ResultScreen() {
                 icone: SOLAIRES.dupliquer,
                 sansMot: true,
                 onPress: () => {
-                  const id = useScanStore.getState().dupliquerOuverture(selectedOpening.id);
+                  const st = useScanStore.getState();
+                  const mot = motDuDeplacement(copieDOuverture(selectedOpening, st.walls, st.openings, st.rooms));
+                  const id = st.dupliquerOuverture(selectedOpening.id);
                   if (id) {
                     setSelectedOpeningId(id);
                     haptic('succes');
-                  } else {
-                    astuce('Plus de place sur ce mur pour une seconde menuiserie.', { icone: 'ouvertures' });
                   }
+                  direLaPlace(id ?? selectedOpening.id, mot);
                 },
               },
               {
@@ -8513,7 +8833,7 @@ export function ResultScreen() {
             sa hauteur sous plafond, et de quoi les changer. En haut, le
             bandeau mangeait le dessin qu'on est en train de regarder. */}
         {/* Pas pendant la pose au plafond : deux bandeaux pour un geste (revue « Nadia »). */}
-        {vue === '2d' && !selectedObject && !selectedOpening && !selCeiling && editMode && selectedWall && !capturing && (
+        {vue === '2d' && !tiroir && !selectedObject && !selectedOpening && !selCeiling && editMode && selectedWall && !capturing && (
           <StripBar
             key={selectedWall.id}
             styles={stylesBarres}
@@ -8981,6 +9301,7 @@ export function ResultScreen() {
           !selectedWall &&
           editMode &&
           pier &&
+          !tiroir &&
           !capturing &&
           (() => {
             const mur = walls.find((w) => w.id === pier.wallId);
@@ -9167,6 +9488,7 @@ export function ResultScreen() {
                 {`Habitable · ${legendeSurfaces.hab} m²`}
               </Text>
             )}
+            {provisoire && <Text style={[styles.legendeImageLigne, styles.legendeImageNote]}>{provisoire}</Text>}
           </View>
         )}
 
@@ -9287,54 +9609,63 @@ export function ResultScreen() {
         onDismiss={lancerPartage}
         onPdf={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           goExport();
         }}
         onObj={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareObj);
         }}
         onMaterial={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareMaterial);
         }}
         onCsv={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareCsv);
         }}
         onDxf={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareDxf);
         }}
         onImage={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareImage);
         }}
       />
 
-      {/* ---------- Ajouter une pièce ---------- */}
+      {/* ---------- Le tiroir des pièces ---------- */}
+      {tiroir ? (
+        <TiroirDesPieces
+          bas={marges.bottom}
+          contreUnMur={!!murDAppui}
+          auPlan={pieceAuPlan}
+          onPoser={(m) => poserLaPiece(m, murDAppui)}
+          onSuivre={suivreLaPiece}
+          onLacher={lacherLaPiece}
+          onSurMesure={() => setAjoutPiece(true)}
+          onFermer={() => {
+            setTiroir(false);
+            seuleSelection();
+          }}
+          onHauteur={setHTiroir}
+        />
+      ) : null}
+
+      {/* ---------- Une pièce sur mesure ---------- */}
       <AddRoomSheet
         visible={ajoutPiece}
         accolee={!!murDAppui}
+        surMesureDabord
         onClose={() => setAjoutPiece(false)}
         onChoose={(largeur, profondeur, nom) => {
-          // Accolée au mur choisi, s'il y en a un : c'est ainsi qu'on bâtit
-          // un appartement de proche en proche.
-          // Des cotes intérieures : voir `AddRoomSheet`.
-          const id = murDAppui
-            ? addRoomBox(largeur, profondeur, nom, murDAppui, { auNu: true })
-            : addRoomLibre(largeur, profondeur, nom, { auNu: true });
           setAjoutPiece(false);
-          seuleSelection('piece');
-          // Le bout de mur s'efface : sa carte cachait celle de la pièce neuve,
-          // et son « Retirer » enlevait la façade.
-          effacerRetour();
-          // Une SEULE pièce en pointillés à la fois : celle qu'on vient de
-          // poser. Sans ça, deux « Ajouter une pièce » de suite laissaient
-          // la première ouverte, dessinée en pointillés pour toujours.
-          fermerPiecesNeuves(id);
-          setSelectedRoomId(id);
-          setEditMode(true);
-          haptic('succes');
+          poserLaPiece({ nom, largeur, profondeur }, murDAppui);
         }}
       />
 
@@ -9351,7 +9682,9 @@ export function ResultScreen() {
           haut={basTete + ECART_DOCK}
           texte={`Glissez ${abregerNiveau(
             niveauCourant,
-          )} sur le filigrane, puis finissez aux flèches`}
+          )} sur l’étage ${
+            (niveauDeReference(niveaux, niveauCourant) ?? 0) < niveauCourant ? 'du dessous' : 'du dessus'
+          }, puis finissez aux flèches`}
           onPas={(dx, dy) => {
             // Un centimètre dans l'axe de l'ÉCRAN : on défait la rotation
             // du plan, comme les flèches du meuble.
@@ -9477,6 +9810,23 @@ export function ResultScreen() {
           if (!id) return;
           setModeleOuverture(id, modele);
           haptic('succes');
+          direLaPlace(id, null);
+        }}
+      />
+      <ChoixOuverture
+        porteNeuve
+        visible={choixPorte}
+        actuel={porteAChanger?.modele ?? null}
+        onClose={() => setChoixPorte(false)}
+        onChoisir={(modele) => {
+          if (!porteAChanger) return;
+          const obtenue = useScanStore.getState().choisirLaPorte(porteAChanger.id, modele);
+          const f = ficheDe(modele);
+          // Un mur trop court : on ne rabote pas en silence.
+          if (obtenue !== null && obtenue < f.largeur - 0.01)
+            astuce(`${f.nomLong} en ${obtenue.toFixed(2).replace('.', ',')} m : pas plus de place sur ce mur.`, { icone: 'ouvertures', famille: 'piece' });
+          else direLaPlace(porteAChanger.id, null);
+          haptic('succes');
         }}
       />
       <ChoixOuverture
@@ -9487,8 +9837,14 @@ export function ResultScreen() {
           const mur = murAPercer.current;
           murAPercer.current = null;
           if (!mur) return;
-          const id = addOpening(mur.id, modele, mur.ici);
-          haptic('succes');
+          const st = useScanStore.getState();
+          const cible = st.walls.find((w) => w.id === mur.id);
+          // La place qu'elle va prendre, et ce qu'on a à en dire : la même question que le magasin.
+          const fiche: ReturnType<typeof ficheDe> | undefined = ficheDe(modele);
+          const mot = cible && fiche ? motDeLaPlace(placeDeLaPose(cible, st.walls, st.openings, fiche, { ici: mur.ici, aCote: true, rooms: st.rooms }), fiche) : null;
+          const id = addOpening(mur.id, modele, mur.ici, true);
+          haptic(id ? 'succes' : 'leger');
+          motDeLaNeuve.current = id ? mot : null;
           /*
             LA MENUISERIE NEUVE DEMANDE SES COTES — relevé du patron :
             « fais pareil pour les ouvertures ». Posée au milieu du mur aux
@@ -9507,18 +9863,17 @@ export function ResultScreen() {
             setCoteOuverture(id);
             ouvertureNeuve.current = id;
           } else {
-            // Plus une place libre entre ses menuiseries : on le dit plutôt
-            // que d'empiler une ouverture sur une autre (agent testeur PLAN 2D).
-            astuce(
-              mur.ici ? 'Ce bout de mur est trop court pour une ouverture.' : 'Plus de place sur ce mur : déplacez ou réduisez une ouverture.',
-              { icone: 'ouvertures' },
-            );
+            // Nulle part sur ce mur : on dit ce qu'il y a, et ce qu'il faut,
+            // plutôt que d'empiler une ouverture sur une autre (agent testeur PLAN 2D).
+            astuce(mot ?? 'Plus de place sur ce mur.', { icone: 'ouvertures' });
           }
         }}
       />
       <ActionSheet data={menu} onClose={() => setMenu(null)} />
       <OuvertureSheet
         neuve={ouvertureNeuve.current === coteOuverture}
+        mot={ouvertureNeuve.current === coteOuverture ? motDeLaNeuve.current : null}
+        openings={openings}
         ouverture={openings.find((x) => x.id === coteOuverture) ?? null}
         walls={walls}
         sol={(() => {
@@ -9530,9 +9885,10 @@ export function ResultScreen() {
           setCoteOuverture(null);
           setApercuMur(null);
         }}
+        onGardee={(id) => direLaPlace(id, null)}
         onApercu={(saisie: SaisieOuverture | null) => {
           const o = openings.find((x) => x.id === coteOuverture);
-          const cote = o && saisie ? ouvertureCotee(o, walls, saisie) : null;
+          const cote = o && saisie ? ouvertureMesuree(o, walls, openings, saisie) : null;
           setApercuMur(
             cote
               ? { id: 'apercu-ouverture', wallId: '', bout: 'a', angle: 0, a: cote.a, b: cote.b }
@@ -9542,9 +9898,18 @@ export function ResultScreen() {
         onAppliquer={(saisie: SaisieOuverture) => {
           const id = coteOuverture;
           setApercuMur(null);
-          if (!id) return;
+          const o = openings.find((x) => x.id === id);
+          if (!id || !o) return;
+          const permis = ouvertureMesuree(o, walls, openings, saisie);
           useScanStore.getState().coterOuverture(id, saisie);
           haptic('succes');
+          direLaPlace(
+            id,
+            permis &&
+              (motDuMaximum(saisie.largeur, permis.largeurMax) ??
+                (estRond(o) ? null : motDuMaximum(saisie.hauteur, permis.height, 'hauteur')) ??
+                (permis.decalee ? 'Posée au plus près : le mur ou sa voisine l’arrête.' : null)),
+          );
         }}
       />
       <CoupeSheet
@@ -9637,10 +10002,12 @@ export function ResultScreen() {
       <Exploration
         visible={explorant}
         pieceInitiale={pieceIsolee ?? decoree}
-        versLaMaquette={vue === '3d'}
+        versLaMaquette={vue === '3d' && passage !== 'attente'}
         onClose={() => {
           setExplorant(false);
           setDecoree(null);
+          // La 3D n'est pas encore là : on ressort sur le plan, pas dans son attente.
+          if (passageRef.current === 'attente') basculerVue(false);
         }}
       />
 
@@ -9675,8 +10042,11 @@ export function ResultScreen() {
       {/* ---------- Décorer : murs, sol, meubles d'une pièce ---------- */}
       <DecorSheet
         visible={decorant}
+        meubleInitial={meubleADecorer}
         onClose={() => {
           setDecorant(false);
+          repriseDuDecor.current = false;
+          setMeubleADecorer(null);
           setEclaireeDepuisDecorer(null);
           setLampesPosees(0);
           // Dit en sortant : la fenêtre l'aurait caché.
@@ -9687,8 +10057,21 @@ export function ResultScreen() {
         pieceInitiale={eclaireeDepuisDecorer ?? pieceIsolee ?? selectedRoomId ?? decoree}
         dejaFaits={lampesPosees}
         onDecoree={setDecoree}
+        reprise={repriseDuDecor.current}
+        chercherMur={auMur.chercher}
+        onMur={peutPoserAuMur() ? (touche) => {
+          repriseDuDecor.current = false;
+          duDecor.current = true;
+          setDecoree(touche.piece);
+          const piece = toutesLesPieces.find((r) => r.id === touche.piece);
+          if (piece) useScanStore.getState().allerAuNiveau(niveauDe(piece));
+          setDecorant(false);
+          if (vue === '2d') basculerVue();
+          setMurTouche(touche);
+        } : undefined}
         onEclairer={(id) => {
           setDecorant(false);
+          repriseDuDecor.current = false;
           setDecoree(id);
           setEclaireeDepuisDecorer(id);
           setLampesPosees(0);
@@ -9696,6 +10079,16 @@ export function ResultScreen() {
           const piece = toutesLesPieces.find((r) => r.id === id);
           if (piece) useScanStore.getState().allerAuNiveau(niveauDe(piece));
           ouvrirApres(() => setEclairee(id));
+        }}
+        onIdees={(id) => {
+          setDecorant(false);
+          repriseDuDecor.current = false;
+          setDecoree(id);
+          setEclaireeDepuisDecorer(id);
+          setLampesPosees(0);
+          const piece = toutesLesPieces.find((r) => r.id === id);
+          if (piece) useScanStore.getState().allerAuNiveau(niveauDe(piece));
+          ouvrirApres(() => setIdeesDe({ piece: id, depuis: 'decorer' }));
         }}
         onMeubler={(id) => {
           setDecorant(false);
@@ -9714,7 +10107,7 @@ export function ResultScreen() {
         plan={planAEclairer}
         onClose={() => {
           setEclairee(null);
-          if (eclaireeDepuisDecorer) ouvrirApres(() => setDecorant(true));
+          if (eclaireeDepuisDecorer) ouvrirApres(rouvrirLeDecor);
         }}
         onPoser={(pose) => {
           useScanStore.getState().poserEclairage(pose);
@@ -9726,11 +10119,44 @@ export function ResultScreen() {
           if (eclaireeDepuisDecorer) {
             setLampesPosees(1);
             interDehors.current = dehors;
-            ouvrirApres(() => setDecorant(true));
+            ouvrirApres(rouvrirLeDecor);
             return;
           }
           // Un seul « Annuler » : en Édition, la flèche est déjà sous le doigt.
           astuce(dehors ? `Éclairage posé. ${dehors}` : 'Éclairage posé.', editMode ? undefined : { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
+        }}
+      />
+      {/* ---------- Meubler toute une pièce d'un coup ---------- */}
+      <IdeesMeublesSheet
+        roomId={ideesDe?.piece ?? null}
+        plan={planAEclairer}
+        pieces={ideesDe?.pieces}
+        onPiece={(piece) => setIdeesDe((d) => d && { ...d, piece })}
+        onClose={() => {
+          const d = ideesDe;
+          setIdeesDe(null);
+          if (d) ouvrirApres(() => (d.depuis === 'decorer' ? rouvrirLeDecor() : setCatalogue(true)));
+        }}
+        onUnParUn={() => {
+          const d = ideesDe;
+          setIdeesDe(null);
+          if (!d) return;
+          seuleSelection();
+          ouvrirApres(() => ajouterUnMeuble(d.piece));
+        }}
+        onPoser={(pose) => {
+          useScanStore.getState().poserMeubles(pose);
+          const d = ideesDe;
+          setIdeesDe(null);
+          seuleSelection();
+          haptic('succes');
+          // Venu de « Décorer », on y revient : la pièce meublée, et son « Annuler ».
+          if (d?.depuis === 'decorer') {
+            setLampesPosees(1);
+            ouvrirApres(rouvrirLeDecor);
+            return;
+          }
+          astuce('Meubles posés.', editMode ? undefined : { action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
         }}
       />
       <LuminaireDuPlan id={aRegler?.id ?? null} ligne={aRegler?.ligne} onClose={() => setARegler(null)} />
@@ -9798,6 +10224,15 @@ export function ResultScreen() {
         })()}
         familleConseillee={familleAuCatalogue}
         plaqueEnTete={plaqueEnTete}
+        onIdees={remplacant || !parts.some((p) => p.surface) ? undefined : () => {
+          const closes = parts.filter((p) => p.surface).map((p) => rooms.find((r) => r.id === p.roomId)!).filter(Boolean);
+          const elle = closes.find((r) => r.id === (pieceAMeubler ?? selectedObject?.roomId ?? targetRoomId));
+          setCatalogue(false);
+          // Sans pièce choisie, la feuille les propose toutes, la plus grande d'abord.
+          const aire = (id: string) => parts.find((p) => p.roomId === id)?.surface?.area ?? 0;
+          const grandes = [...closes].sort((a, b) => aire(b.id) - aire(a.id));
+          ouvrirApres(() => setIdeesDe({ piece: (elle ?? grandes[0]).id, depuis: 'meubler', pieces: elle ? undefined : grandes.map((r) => ({ id: r.id, name: r.name })) }));
+        }}
         onClose={() => {
           setCatalogue(false);
           setRemplacant(null);
@@ -9813,13 +10248,24 @@ export function ResultScreen() {
             return;
           }
           setRemplacant(null);
-          placeObject(item);
+          if (!surLaMaquette) placeObject(item);
+          // Posé où l'app le mettrait, puis réglé face à son mur. Le reste va au sol, sur le plan.
+          else if (seFixeAuMur(item.key)) {
+            placeObject(item);
+            const neuf = useScanStore.getState().objects.at(-1);
+            // Face au mur, on voit où il est : le mot « posée : Séjour » le cacherait.
+            if (neuf?.modele === item.key && auMur.entrerPar(neuf.id, true)) useAstuce.getState().retirer('historique');
+          } else {
+            setCatalogue(false);
+            surLePlan(() => placeObject(item));
+          }
         }}
         /* Maintenue, la tuile se tire jusque sur le plan : le catalogue
            s'efface, le meuble suit le doigt, et il atterrit où on le lâche. */
         // On remplace : la tuile se touche, elle ne se tire pas sur le plan.
-        onGlisser={remplacant ? undefined : suivreLeMeuble}
-        onLacher={remplacant ? undefined : lacherLeMeuble}
+        enMaquette={surLaMaquette}
+        onGlisser={remplacant || surLaMaquette ? undefined : suivreLeMeuble}
+        onLacher={remplacant || surLaMaquette ? undefined : lacherLeMeuble}
         poseValide={poseValide}
       />
 

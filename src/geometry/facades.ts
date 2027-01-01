@@ -9,8 +9,8 @@
  *   centimètres du plan de travail ; la façade, elle, s'arrête à 1,35 m du sol,
  *   et c'est la crédence qu'on voit dessous.
  * - LA HOTTE. Une lame de soixante de large, qui avance de cinquante
- *   centimètres à 1,65 m du sol, le mur nu dessous jusqu'au plan de travail :
- *   rien d'autre n'a cette forme. Et sous une hotte, il y a une plaque.
+ *   centimètres à 1,65 m du sol, le mur nu dessous jusqu'au plan de travail,
+ *   un conduit ou un meuble au-dessus : rien d'autre n'a cette forme. Et sous une hotte, il y a une plaque.
  *
  * Lu sur les seuls murs qui portent un meuble de cuisine, avant que ces cases
  * ne soient jetées.
@@ -122,6 +122,14 @@ function hotteAuDessus(cs: readonly CelluleDeMur[], u0: number, u1: number, plan
       if (c.w < 0.1) nu += c.n;
     }
     if (tout < 60 || nu < tout * 0.7) continue;
+    // Au-dessus, son conduit ou un meuble haut : une étagère profonde, une suspension n'ont que le mur.
+    let [relief, dessus] = [0, 0];
+    for (const c of cs) {
+      if (c.u < a || c.u > b || c.v < (k + bas + 3) * BANDE || c.v > (k + bas + 7) * BANDE) continue;
+      dessus += c.n;
+      if (c.w > 0.15) relief += c.n;
+    }
+    if (relief < 15 || relief < dessus * 0.15) continue;
     return { u0: a, u1: b };
   }
   return null;

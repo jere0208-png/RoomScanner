@@ -25,6 +25,7 @@ import { checkPlan } from './diagnostics';
 import { deLaPiece } from './passage';
 import { dansLeBati } from './poche';
 import { ECLAT, roomParts, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
+import { pluriel } from '../ui/mots';
 
 export interface PlanADiagnostiquer {
   name?: string;
@@ -461,13 +462,13 @@ export function rapportDuDiagnostic(e: {
   }
   l.push('', 'Le plan :');
   l.push(
-    `  ${r.murs} murs, ${r.portes} porte(s), ${r.fenetres} fenêtre(s), ${r.passages} passage(s), ` +
-      `${r.pieces} pièce(s) dont ${r.piecesOuvertes} ouverte(s), ${r.meubles} meuble(s), ` +
-      `${r.appareils} appareil(s), ${r.niveaux} niveau(x), ${m2(r.surface)}, ` +
+    `  ${pluriel(r.murs, 'mur')}, ${pluriel(r.portes, 'porte')}, ${pluriel(r.fenetres, 'fenêtre')}, ${pluriel(r.passages, 'passage')}, ` +
+      `${pluriel(r.pieces, 'pièce')} dont ${pluriel(r.piecesOuvertes, 'ouverte')}, ${pluriel(r.meubles, 'meuble')}, ` +
+      `${pluriel(r.appareils, 'appareil')}, ${pluriel(r.niveaux, 'niveau', 'niveaux')}, ${m2(r.surface)}, ` +
       `hauteur ${metres(r.hauteur)}`,
   );
   for (const p of e.diag.pieces) {
-    l.push(`  ${p.nom} : ${p.murs} murs, ${m2(p.aire)}, ${p.fermee ? 'fermée' : 'OUVERTE'}`);
+    l.push(`  ${p.nom} : ${pluriel(p.murs, 'mur')}, ${m2(p.aire)}, ${p.fermee ? 'fermée' : 'OUVERTE'}`);
   }
   l.push('');
   const qui = [e.contexte.version && `EchoPlan ${e.contexte.version}`, e.contexte.appareil, e.contexte.systeme]
@@ -490,10 +491,18 @@ export function dossierDuDiagnostic(e: {
   commentaire: string;
   contexte: ContexteDuDiagnostic;
   journal?: unknown;
+  /** Ce que le LiDAR a vu en haut des murs arrêtés trop bas (`hautsDuPlan`). */
+  hautsDesMurs?: unknown;
+  /** Le plan tel qu'il était avant que l'app le répare, s'il l'a été (`originalDuPlan`). */
+  original?: string | null;
 }): string {
-  const plan = { ...e.plan };
-  delete plan.client;
-  delete plan.address;
+  const plan = sansLeClient(e.plan);
+  let original: unknown;
+  try {
+    original = e.original ? sansLeClient(JSON.parse(e.original) as Record<string, unknown>) : undefined;
+  } catch {
+    // Illisible : on ne sait pas en ôter le client, il ne part pas.
+  }
   return JSON.stringify({
     format: 'echoplan-diagnostic',
     version: 1,
@@ -503,8 +512,20 @@ export function dossierDuDiagnostic(e: {
     commentaire: e.commentaire,
     diagnostic: e.diag,
     journal: e.journal ?? null,
+    ...(e.hautsDesMurs ? { hautsDesMurs: e.hautsDesMurs } : {}),
     plan,
+    ...(original ? { original } : {}),
   });
+}
+
+/** Le plan et ses retouches en attente, sans ce qui dit chez qui il est. */
+function sansLeClient(plan: Record<string, unknown>): Record<string, unknown> {
+  const s = { ...plan };
+  delete s.client;
+  delete s.address;
+  const r = s.retouche as { plan?: Record<string, unknown> } | undefined;
+  if (r?.plan && typeof r.plan === 'object') s.retouche = { ...r, plan: sansLeClient(r.plan) };
+  return s;
 }
 
 /** Un nom de fichier sûr, tiré du nom du plan. */

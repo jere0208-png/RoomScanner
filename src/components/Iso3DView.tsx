@@ -26,6 +26,7 @@ import {
   passerLaMaquette,
   poserLeveeDeMaquette,
   poserOrbiteDeMaquette,
+  saitTenir,
 } from 'react-native-room-scan';
 import {
   cameraOrbite,
@@ -40,6 +41,8 @@ import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { grouperTraces } from '../ui/traces';
+import { suivreOuverture, type Suivi3d } from '../ui/ouvertures3d';
+import { PLUS_LONG_QUE_PREVU, secoursDePremiereImage, usePlusLongQuePrevu } from '../ui/premiereImage';
 import { facadesACoter } from '../geometry/cotes3d';
 import { facadesEpaisses } from '../geometry/poche';
 import { obstaclesDesCotes, pleinsDeLaMaison, rangerLesCotes } from '../ui/cotesEcran';
@@ -100,6 +103,7 @@ import { ECLAT_LAMPE,
   ENCRE_DES_MURS_SOMBRE,
   MAQUETTE,
   crepuscule,
+  dorer,
   soiree,
   matieresDesSols,
   plinthesDesPieces,
@@ -111,6 +115,7 @@ import { parImage } from '../ui/parImage';
 import { haptic } from '../ui/haptic';
 import { floorsOf, useScanStore } from '../store/scanStore';
 import { CardinalRing } from './CardinalRing';
+import { Text } from './Texte';
 import {
   FIXTURES,
   assemblyTag,
@@ -126,7 +131,8 @@ import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } fro
 import { apresUnAppui, groupesDeLaPlaque } from '../geometry/allumage';
 import { lesAppliques, lesLampes } from '../geometry/lampes';
 import { type CeilingFixture } from '../geometry/ceiling';
-import { enInclinant, type CadreDeLaMaquette } from '../ui/vueMaquette';
+import { enInclinant, vueEntre, type CadreDeLaMaquette } from '../ui/vueMaquette';
+import { type CadreDuMur } from '../geometry/vueDuMur';
 import {
   PASSAGE,
   dureeDuRetour,
@@ -454,6 +460,12 @@ interface Props {
    * s'ajoute à la pièce, et le plan n'en sait rien.
    */
   essai?: { ceiling: CeilingFixture[]; fixtures: Fixture[] } | null;
+  /** LE SOIR : les lampes du plan allumées, dans le rendu d'une idée à l'essai. */
+  soir?: boolean;
+  /** LA PIÈCE D'AVANT (voir `DecorSheet`) : ceci à la place de ce que le plan en dit. Rien ne s'écrit. */
+  avant?: PlanDAvant | null;
+  /** UNE IDÉE DE MEUBLES À L'ESSAI (voir `IdeesMeublesSheet`) : ceux-là à la place de ceux du plan. */
+  meublesEssai?: ReturnType<typeof useScanStore.getState>['objects'] | null;
   /**
    * N'AFFICHER QU'UN MUR — celui qu'on est en train de présenter.
    *
@@ -493,7 +505,7 @@ interface Props {
    */
   cutaway?: boolean;
   /** La maquette est à l'écran, première image comprise. */
-  /** `dessinee` faux : le secours de huit secondes a parlé, la maison n'est pas encore à l'écran. */
+  /** `dessinee` faux : le secours a parlé, la maison n'est pas encore à l'écran. */
   onPrete?: (dessinee?: boolean) => void;
   /**
    * LE PASSAGE DU PLAN À LA MAQUETTE, vu du dessus — demande du patron. « attente » :
@@ -576,7 +588,40 @@ interface Props {
    * dernière construction ; à la reprise, elle se rebâtit UNE fois.
    */
   enPause?: boolean;
+  /**
+   * POSER AU MUR (voir `PoserAuMur`) — un cadre à soi, face au mur : la vue y vole
+   * depuis ce qui est à l'écran, et en revient quand il s'en va. Le plafond se voit.
+   */
+  cadre?: CadreDuMur | null;
+  /** Ce que la pose tient à part : absent du lot des meubles et des lampes dessinées. */
+  hors?: readonly string[];
+  /** Un appui sur la maquette. Vrai : il a servi, la vue n'en fait rien d'autre. */
+  onAppui?: (x: number, y: number, vue: VueDeLaMaquette) => boolean;
+  /** Ce qui se pose par-dessus, calé sur la caméra du moment. */
+  surCouche?: (vue: VueDeLaMaquette) => React.ReactNode;
 }
+
+/** Ce qu'un décor change au plan. */
+export type PlanDAvant = Pick<ReturnType<typeof useScanStore.getState>, 'rooms' | 'objects' | 'ceiling' | 'fixtures'>;
+
+/** Ce qu'il faut savoir de la maquette pour dessiner dessus, et pour y toucher. */
+export interface VueDeLaMaquette {
+  /** La clé de la vue native (voir `tenirUnObjet`). */
+  cle: string;
+  orbite: number[];
+  layout: { w: number; h: number };
+  scene: Scene;
+  /** L'image est là, et la vue ne vole plus. */
+  posee: boolean;
+  /** Décaler la vue, en points : un mur trop long suit l'objet. */
+  decaler: (dx: number) => void;
+  /** Le décalage est fini : la vue remonte à l'écran du plan, qui peut de nouveau la mener. */
+  rendre: () => void;
+}
+
+/** Le vol vers un mur, et le retour (ms). */
+const VOL = 460;
+const AUCUN_HORS: readonly string[] = [];
 
 /**
  * Vue 3D axonométrique du scan, dérivée des mêmes données paramétriques
@@ -640,8 +685,16 @@ export function Iso3DView({
   sansElectricite = false,
   decor = false,
   enPause = false,
-  essai = null,
+  essai: idee = null,
+  soir = false,
+  avant = null,
+  cadre = null,
+  hors = AUCUN_HORS,
+  onAppui,
+  surCouche,
+  meublesEssai = null,
 }: Props) {
+  const faceAuMur = cadre !== null;
   /*
     LE MODE ÉLECTRICITÉ, LU À LA SOURCE — comme pour le plan (voir
     `FloorplanEditor` et `store/usage`).
@@ -663,6 +716,14 @@ export function Iso3DView({
     qui éclaire, et rien d'autre (voir `geometry/lampes`). « Décorer » fait de
     même, dans les deux modes : on y choisit ses lampes comme ses murs.
   */
+  const lePlafondDuPlan = useScanStore((s) => s.ceiling);
+  const lAppareillageDuPlan = useScanStore((s) => s.fixtures);
+  const toutLePlafondStocke = avant?.ceiling ?? lePlafondDuPlan;
+  const toutLAppareillageStocke = avant?.fixtures ?? lAppareillageDuPlan;
+  const essai = useMemo(
+    () => idee ?? (soir ? { ceiling: lesLampes(toutLePlafondStocke), fixtures: lesAppliques(toutLAppareillageStocke) } : null),
+    [idee, soir, toutLePlafondStocke, toutLAppareillageStocke],
+  );
   const lampesSeules = !essai && !modeElec && !sansElectricite;
   const showElecTags = modeElec && showElecTagsDemande;
   const showCeiling = !!essai || lampesSeules || (modeElec && showCeilingDemande);
@@ -674,7 +735,8 @@ export function Iso3DView({
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
   const tousLesMurs = useScanStore((s) => s.walls);
   const toutesLesOuvertures = useScanStore((s) => s.openings);
-  const tousLesMeubles = useScanStore((s) => s.objects);
+  const lesMeublesDuPlan = useScanStore((s) => s.objects);
+  const tousLesMeubles = meublesEssai ?? avant?.objects ?? lesMeublesDuPlan;
   const niveauAffiche = useScanStore((s) => s.niveauCourant);
   const niveauCourant = niveau ?? niveauAffiche;
   // « Décorer » montre toujours les meubles et le sol : c'est ce qu'on y teint.
@@ -682,9 +744,8 @@ export function Iso3DView({
   // Le sol, à part des surfaces (qui ne sont plus que les étiquettes).
   const showSol = useScanStore((s) => s.showSol) || decor;
   const north = useScanStore((s) => s.north);
-  const toutLePlafondStocke = useScanStore((s) => s.ceiling);
-  const toutesLesPieces = useScanStore((s) => s.rooms);
-  const toutLAppareillageStocke = useScanStore((s) => s.fixtures);
+  const lesPiecesDuPlan = useScanStore((s) => s.rooms);
+  const toutesLesPieces = avant?.rooms ?? lesPiecesDuPlan;
   /* Le tableau relevé se dessine tel quel dans la maquette. */
   /*
     LE TABLEAU DE RÉFÉRENCE — le même que le rendu réaliste et la feuille
@@ -784,10 +845,13 @@ export function Iso3DView({
     const ids = new Set(rooms[0]?.wallIds ?? []);
     return walls.filter((w) => ids.has(w.id));
   }, [walls, rooms, focusRoomId]);
+  const enFace = cadre?.enFace;
   const keptOpenings = useMemo(() => {
     if (!focusRoomId) return openings;
-    return openings.filter((o) => keptWalls.some((w) => baieDuMur(o, w)));
-  }, [openings, keptWalls, focusRoomId]);
+    // Face à un mur, les fenêtres du mur d'en face passaient devant lui (voir `mursDEnFace`).
+    const murs = enFace ? keptWalls.filter((w) => !enFace.includes(w.id)) : keptWalls;
+    return openings.filter((o) => murs.some((w) => baieDuMur(o, w)));
+  }, [openings, keptWalls, focusRoomId, enFace]);
   const keptObjects = useMemo(
     () =>
       // Le roomId exact : un meuble sans pièce n'appartient pas à « room-1 »
@@ -1068,10 +1132,12 @@ export function Iso3DView({
    * panne. Deux secondes et demie l'aller-retour — le rythme d'une respiration,
    * celui du halo de la pastille de contrôle.
    */
+  /** À plat sous le plan 2D, personne ne la voit : ni le souffle ni l'onde n'y tournent. */
+  const endormie = passage === 'attente';
   const battement = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     // « Réduire les animations » : la lampe reste allumée, sans souffler.
-    if (allumees.size === 0 || reduitAnimations) return;
+    if (endormie || allumees.size === 0 || reduitAnimations) return;
     const boucle = Animated.loop(
       Animated.sequence([
         Animated.timing(battement, {
@@ -1090,7 +1156,7 @@ export function Iso3DView({
     );
     boucle.start();
     return () => boucle.stop();
-  }, [allumees.size, battement, reduitAnimations]);
+  }, [allumees.size, battement, reduitAnimations, endormie]);
   /*
     LA NUIT ÉCLAIRE PLUS FORT — voir `ECLAT_LAMPE`. Éteindre la maquette
     sans rehausser les halos, c'est perdre des deux côtés : le bâti s'assombrit
@@ -1129,7 +1195,7 @@ export function Iso3DView({
   const onde = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     // Sans l'onde, le premier anneau reste : la prise se lit encore alimentée.
-    if (allumees.size === 0 || reduitAnimations) return;
+    if (endormie || allumees.size === 0 || reduitAnimations) return;
     const boucle = Animated.loop(
       Animated.timing(onde, {
         toValue: 1,
@@ -1140,7 +1206,7 @@ export function Iso3DView({
     );
     boucle.start();
     return () => boucle.stop();
-  }, [allumees.size, onde, reduitAnimations]);
+  }, [allumees.size, onde, reduitAnimations, endormie]);
   /** L'éclat de l'anneau de rang `k` : il passe, puis c'est au suivant. */
   const eclat = (k: number) =>
     onde.interpolate({
@@ -1424,16 +1490,24 @@ export function Iso3DView({
     sur le blanc du dessin plutôt que sur une couleur tirée au sort.
   */
   // Le sol choisi et les murs d'accent, pièce par pièce (point 9).
-  const sols = useMemo(() => solsDesPieces(rooms), [rooms]);
-  const accents = useMemo(() => accentsDesPieces(rooms), [rooms]);
+  // Le soir, ce qu'on a peint prend le doré des lampes, comme le reste de la pièce.
+  const lueur = useCallback((hex: string) => (essaiEnCours ? dorer(hex) : hex), [essaiEnCours]);
+  const sols = useMemo(
+    () => Object.fromEntries(Object.entries(solsDesPieces(rooms)).map(([id, sol]) => [id, { ...sol, hex: lueur(sol.hex) }])),
+    [rooms, lueur],
+  );
+  const accents = useMemo(
+    () => Object.fromEntries(Object.entries(accentsDesPieces(rooms)).map(([id, l]) => [id, Object.fromEntries(Object.entries(l).map(([w, hex]) => [w, lueur(hex)]))])),
+    [rooms, lueur],
+  );
   const peintures = useMemo(() => {
     const out: Record<string, string> = {};
     for (const r of rooms) {
       const hex = hexDePeinture(r.peinture);
-      if (hex) out[r.id] = hex;
+      if (hex) out[r.id] = lueur(hex);
     }
     return out;
-  }, [rooms]);
+  }, [rooms, lueur]);
 
   const batir = useCallback(
     (focus: string | null): Scene => {
@@ -1519,7 +1593,7 @@ export function Iso3DView({
             */
             showSurfaces: showSurfaces || dedans,
             showSol: showSol || dedans,
-            plafonds: dedans,
+            plafonds: dedans || faceAuMur,
             showTextures,
             floors,
             rooms,
@@ -1593,6 +1667,7 @@ export function Iso3DView({
       focusRoomId,
       enPause,
       natif,
+      faceAuMur,
     ],
   );
   sceneGelee.current = scene;
@@ -1602,7 +1677,9 @@ export function Iso3DView({
   // la moyenne dépend de la finesse du découpage. La scène ne change plus de
   // finesse en cours de geste, mais la règle reste la bonne — un centre qui
   // dépend du nombre de points est un centre qui bouge pour rien.
-  const { center, radius3d } = useMemo(() => sceneFraming(faces), [faces]);
+  const cadrage = useMemo(() => sceneFraming(faces), [faces]);
+  const center = cadre?.centre ?? cadrage.center;
+  const radius3d = cadre?.rayon ?? cadrage.radius3d;
   /** Le haut des murs : à la verticale, c'est lui qui est à l'échelle du plan (voir `avanceDeLaCible`). */
   /** Les façades à coter : elles ne dépendent pas de l'angle de vue. */
   const mursDessines = useMemo(
@@ -1659,11 +1736,11 @@ export function Iso3DView({
       natif
         ? maillageDesMeubles(
             // Un mur isolé ne garde que ses portes : pas de vantail en l'air.
-            (scene.meubles ?? []).filter((m) => !focusWallId || !m.murId || m.murId === focusWallId),
+            (scene.meubles ?? []).filter((m) => !hors.includes(m.id) && (!focusWallId || !m.murId || m.murId === focusWallId)),
             [
               ...groupesDesAppareils(
                 habillerLesTableaux(
-                  (scene.appareils ?? []).filter((a) => !focusWallId || !a.wallId || a.wallId === focusWallId),
+                  (scene.appareils ?? []).filter((a) => !hors.includes(a.id) && (!focusWallId || !a.wallId || a.wallId === focusWallId)),
                   rail,
                 ),
               ),
@@ -1671,7 +1748,7 @@ export function Iso3DView({
             ],
           )
         : null,
-    [natif, scene, focusWallId, rail],
+    [natif, scene, focusWallId, rail, hors],
   );
 
   /*
@@ -1749,8 +1826,38 @@ export function Iso3DView({
   const [secoursOrbite, setSecoursOrbite] = useState<number[] | null>(null);
   const [secoursLevee, setSecoursLevee] = useState<{ k: number; solY: number } | null>(null);
   const cleOrbite = orbite.join(',');
+  /*
+    LE VOL VERS UN MUR — le cadre change d'un coup (la pièce seule, un autre centre,
+    un autre recul) ; l'œil, lui, part de ce qui est à l'écran. La carte graphique
+    mène la course, comme pour le passage du plan à la maquette.
+  */
+  const cadreDAvant = useRef({ cadre, centre: center, rayon: rayonCadre, vue: view });
+  const [enVol, setEnVol] = useState(false);
+  const volAFaire = cadreDAvant.current.cadre !== cadre;
   useLayoutEffect(() => {
-    if (!vueNativeMontee || !orbiteFinie) return;
+    const avant = cadreDAvant.current;
+    cadreDAvant.current = { cadre, centre: center, rayon: rayonCadre, vue: view };
+    if (avant.cadre === cadre || !vueNativeMontee || !orbiteFinie || typeof passerLaMaquette !== 'function') return;
+    const poses: number[] = [];
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const k = 1 - Math.pow(1 - t, 3);
+      const mi = (a: number, b: number) => a + (b - a) * k;
+      const c0 = avant.centre;
+      poses.push(1, ...cameraOrbite(
+        // L'échelle dépend du recul : elle se mêle avec lui, sinon le zoom sauterait en route.
+        { ...vueEntre(avant.vue, view, k), zoom: (mi(avant.vue.zoom / avant.rayon, view.zoom / rayonCadre)) * mi(avant.rayon, rayonCadre) },
+        { x: mi(c0.x, center.x), y: mi(c0.y, center.y), z: mi(c0.z, center.z) },
+        mi(avant.rayon, rayonCadre), layout, hautDesMurs,
+      ));
+    }
+    const parti = passerLaMaquette(cleMaquette, poses, 1, 0, reduireLesAnimations() ? 0 : VOL, true, () => setEnVol(false));
+    if (parti) setEnVol(true);
+    // Le vol ne part que d'un changement de cadre.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cadre, view, center, rayonCadre]);
+  useLayoutEffect(() => {
+    if (!vueNativeMontee || !orbiteFinie || volAFaire) return;
     const pose =
       typeof poserOrbiteDeMaquette === 'function' && poserOrbiteDeMaquette(cleMaquette, orbite);
     if (!pose) setSecoursOrbite(orbite);
@@ -1787,21 +1894,34 @@ export function Iso3DView({
     rien ne disait que quelque chose venait. Une silhouette douce du plan —
     les sols, projetés par la MÊME caméra que la maquette — tient la place
     jusqu'à ce que la vue native annonce sa première image
-    (`onPremiereImage`). Un secours la retire au bout de huit secondes ; à une
-    seconde et demie, il laissait un écran VIDE sur un appareil lent (capture
-    clair-14 du 30/12). Le plan se relève quand la maquette est là, pas avant.
+    (`onPremiereImage`, et `ui/premiereImage` pour le secours) ; levée à l'horloge,
+    elle laissait un écran VIDE sur un appareil lent (capture clair-14 du 30/12).
+    Le plan se relève quand la maquette est là, pas avant.
   */
   const [premiereImage, setPremiereImage] = useState<false | 'secours' | 'dessinee'>(false);
+  const suivi = useRef<Suivi3d | null>(null);
   useEffect(() => {
     if (!vueNativeAffichee) {
       setPremiereImage(false);
       return;
     }
-    const h = setTimeout(() => setPremiereImage((p) => p || 'secours'), 8000);
-    return () => clearTimeout(h);
+    const ouverture = suivreOuverture('maquette');
+    suivi.current = ouverture;
+    const arreter = secoursDePremiereImage(() => {
+      ouverture.secours();
+      setPremiereImage((p) => p || 'secours');
+    });
+    return () => {
+      arreter();
+      ouverture.quitter();
+    };
   }, [vueNativeAffichee]);
-  const surPremiereImage = useCallback(() => setPremiereImage('dessinee'), []);
+  const surPremiereImage = useCallback(() => {
+    suivi.current?.image();
+    setPremiereImage('dessinee');
+  }, []);
   const attenteNative = vueNativeAffichee && !premiereImage;
+  const tropLong = usePlusLongQuePrevu(attenteNative);
   const prete = useRef(onPrete);
   prete.current = onPrete;
   // Avant la mise en page, rien n'est monté : ce n'est pas encore « prête ».
@@ -2942,6 +3062,8 @@ export function Iso3DView({
         chaque jalon de son tracé.
       */
       if (cl.kind === 'led' && (cl.trace?.length ?? 0) >= 2) {
+        // Là où la scène l'a posé : au plafond, ou sous les meubles hauts.
+        const source = scene.appareils?.find((a) => a.id === `cl-${cl.id}`)?.y ?? haut;
         const r = Math.max(HALO_MIN, Math.min(HALO_PART * radius3d * scale, HALO_LAMPE * scale)) * 0.55;
         const trait = cl.trace!.map((t, k) => { const e = project({ x: t.x, y: source, z: t.z }); return `${k ? 'L' : 'M'}${e.sx.toFixed(1)} ${e.sy.toFixed(1)}`; }).join(' ') + (cl.ferme ? ' Z' : '');
         jalonsDuRuban(cl.trace!, cl.ferme).forEach((j, k) => {
@@ -3139,8 +3261,18 @@ export function Iso3DView({
    * l'on ne désignerait plus rien. Le partage se lit sans notice : ce qui
    * commande allume, ce qui consomme montre d'où il vient.
    */
+  const vueDuMoment: VueDeLaMaquette = {
+    cle: cleMaquette,
+    orbite,
+    layout,
+    scene,
+    posee: estPrete && !enVol && !volAFaire,
+    decaler: (dx) => update({ ...viewRef.current, ox: viewRef.current.ox + dx }),
+    rendre: rendreLaVue,
+  };
   const basculerRef = useRef<((tx: number, ty: number) => void) | null>(null);
   basculerRef.current = (tx, ty) => {
+    if (onAppui?.(tx, ty, vueDuMoment)) return;
     const cibles = renduRef.current?.ciblesInter ?? [];
     let touchee: (typeof cibles)[number] | null = null;
     let plusProche = Infinity;
@@ -3268,6 +3400,7 @@ export function Iso3DView({
               textures={maquette.textures}
               texturees={maquette.texturees}
               meubles={meublesNatifs ?? undefined}
+              {...(typeof saitTenir === 'function' && saitTenir() ? { hors: hors as string[] } : null)}
               voile={!solidWalls}
               facadesOuvertes={cutaway === true}
               orbite={orbiteDeLaVue}
@@ -3288,7 +3421,7 @@ export function Iso3DView({
             )
           )}
           {/* Pendant le passage, cotes et noms s'effacent : ils ne suivent pas ce qui se déplie. */}
-          <Animated.View
+          {cadre || enVol || volAFaire ? null : <Animated.View
             style={[
               RoomScanCanvas || natif ? StyleSheet.absoluteFill : undefined,
               voileDesNoms ? { opacity: voileDesNoms } : undefined,
@@ -3916,12 +4049,12 @@ export function Iso3DView({
               />
             )}
           </Svg>
-          </Animated.View>
+          </Animated.View>}
           {attenteNative && (
             <View
               testID="maquette-attente"
               accessible
-              accessibilityLabel="Préparation de la vue 3D"
+              accessibilityLabel={tropLong ? PLUS_LONG_QUE_PREVU : 'Préparation de la vue 3D'}
               style={[StyleSheet.absoluteFill, styles.attente]}>
               {silhouette && (
                 <Svg width={layout.w} height={layout.h}>
@@ -3934,10 +4067,12 @@ export function Iso3DView({
                   />
                 </Svg>
               )}
+              {tropLong && <Text style={styles.attenteLongue}>{PLUS_LONG_QUE_PREVU}</Text>}
             </View>
           )}
         </View>
       )}
+      {surCouche && layout.w > 0 && surCouche(vueDuMoment)}
     </View>
   );
 }
@@ -3951,4 +4086,14 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   // Le fond de la carte, pour couvrir l'image par défaut de SceneKit.
   attente: { backgroundColor: c.surface },
+  attenteLongue: {
+    position: 'absolute',
+    top: '70%',
+    alignSelf: 'center',
+    maxWidth: 280,
+    textAlign: 'center',
+    color: c.ink,
+    fontSize: 15,
+    fontWeight: '600',
+  },
 }));

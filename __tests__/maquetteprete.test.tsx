@@ -20,10 +20,12 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
+import { Animated } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Iso3DView } from '../src/components/Iso3DView';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useScanStore } from '../src/store/scanStore';
+import { useUsage } from '../src/store/usage';
 import type { WallSeg } from '../src/geometry/floorplan';
 
 beforeAll(() => jest.useFakeTimers());
@@ -87,4 +89,38 @@ it('retoucher l’écran ne redessine pas la maquette endormie', () => {
   act(() => useScanStore.setState({ scanName: 'Autre nom' }));
   expect(maquettes(t)[0].props).toBe(avant);
   act(() => t.unmount());
+});
+
+/*
+ * ENDORMIE SOUS LE PLAN, ELLE NE BAT PAS (01/01/2027) : le souffle des lampes et l'onde des
+ * prises tournaient sans fin là où personne ne les voit, 44 à 61 ms de calcul par seconde.
+ */
+it('des lampes allumées : rien ne bouge sous le plan 2D, tout reprend en 3D, tout s’arrête au retour', () => {
+  let t!: TestRenderer.ReactTestRenderer;
+  // Hors du mode Électricité, les lampes sont allumées d'office.
+  act(() => { useUsage.setState({ charge: true, modeElec: false, choisi: true }); useScanStore.getState().reset(); useScanStore.getState().ouvrirExemple(); });
+  act(() => { t = TestRenderer.create(<ResultScreen />); });
+  passer(4000);
+  const props = maquettes(t)[0].props as React.ComponentProps<typeof Iso3DView>;
+  act(() => t.unmount());
+
+  const enCours = new Set<object>();
+  const vraie = Animated.loop;
+  const espion = jest.spyOn(Animated, 'loop').mockImplementation((...a) => {
+    const b = vraie(...a);
+    return { ...b, start: (f) => { enCours.add(b); b.start(f); }, stop: () => { enCours.delete(b); b.stop(); } };
+  });
+  const voir = (passage: typeof props.passage) => <Iso3DView {...props} passage={passage} commandes={undefined} />;
+  act(() => { t = TestRenderer.create(voir('attente')); });
+  passer(3000);
+  const suite = [enCours.size];
+  for (const p of ['monte', null, 'descend', 'attente', null, 'attente'] as const) {
+    act(() => t.update(voir(p)));
+    passer(2000);
+    suite.push(enCours.size);
+  }
+  act(() => t.unmount());
+  espion.mockRestore();
+  expect(suite).toEqual([0, 2, 2, 2, 0, 2, 0]);
+  expect(enCours.size).toBe(0);
 });

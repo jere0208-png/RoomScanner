@@ -25,6 +25,7 @@ import { EnTeteFenetre } from './EnTeteFenetre';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { datePanne, usePannes } from '../ui/journalPannes';
 import { phraseEnergie } from '../ui/energie';
+import { phrasesDesOuvertures } from '../ui/ouvertures3d';
 import { phraseMaillage } from '../geometry/maillage';
 import { phrasesDesMesures } from '../geometry/reliefs';
 import { RoomScan } from 'react-native-room-scan';
@@ -50,6 +51,7 @@ export function JournalSheet({
   const incidents = usePannes((x) => x.incidents);
   const dernierScan = usePannes((x) => x.dernierScan);
   const vider = usePannes((x) => x.vider);
+  const ouvertures = visible ? phrasesDesOuvertures() : [];
   const [releves, setReleves] = React.useState<ReleveBrutResume[]>([]);
   React.useEffect(() => {
     if (!visible) return;
@@ -99,6 +101,14 @@ export function JournalSheet({
               <Text style={s.partagerMot}>Partager le maillage</Text>
             </Presse>
           )}
+        </View>
+      )}
+      {ouvertures.length > 0 && (
+        <View style={s.bloc}>
+          <Text style={s.entete}>OUVERTURES DE LA 3D</Text>
+          {ouvertures.map((phrase, i) => (
+            <Text key={i} style={s.message}>{phrase}</Text>
+          ))}
         </View>
       )}
       {/*

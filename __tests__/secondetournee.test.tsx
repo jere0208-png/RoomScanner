@@ -120,7 +120,7 @@ describe('les niveaux d’Inès', () => {
     expect(niveauDeReference([2, 0], 2)).toBe(0);
   });
 
-  it('« Recaler » s’offre à tous les niveaux dès qu’il y en a deux', () => {
+  it('« Aligner » s’offre à tous les niveaux dès qu’il y en a deux', () => {
     const ecran = lire('src/screens/ResultScreen.tsx');
     expect(ecran).not.toMatch(/niveauCourant !== Math\.min\(\.\.\.niveaux\)/);
     expect(ecran).toMatch(/niveauDeReference\(niveaux, niveauCourant\)/);
