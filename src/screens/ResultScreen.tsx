@@ -9702,7 +9702,8 @@ export function ResultScreen() {
           const st = useScanStore.getState();
           const cible = st.walls.find((w) => w.id === mur.id);
           // La place qu'elle va prendre, et ce qu'on a à en dire : la même question que le magasin.
-          const mot = cible ? motDeLaPlace(placeDeLaPose(cible, st.walls, st.openings, ficheDe(modele), { ici: mur.ici, aCote: true, rooms: st.rooms }), ficheDe(modele)) : null;
+          const fiche: ReturnType<typeof ficheDe> | undefined = ficheDe(modele);
+          const mot = cible && fiche ? motDeLaPlace(placeDeLaPose(cible, st.walls, st.openings, fiche, { ici: mur.ici, aCote: true, rooms: st.rooms }), fiche) : null;
           const id = addOpening(mur.id, modele, mur.ici, true);
           haptic(id ? 'succes' : 'leger');
           motDeLaNeuve.current = id ? mot : null;
