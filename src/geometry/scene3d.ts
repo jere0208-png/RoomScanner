@@ -52,6 +52,7 @@ import { furnitureParts, type FurnPart } from './furniture3d';
 import { CEILINGS, type CeilingFixture } from './ceiling';
 import { contexteDuPoint } from './lumieres';
 import { luminaireDe } from './luminaires';
+import { dunTrait, type ParEtapes } from './parEtapes';
 import { dessousDuRuban, lesMeublesHauts } from './ruban';
 import type { TraceGaine } from './routing';
 import {
@@ -2160,12 +2161,15 @@ function avecLesMursDeLaDouche(o: ObjectFootprint, attributs: string[] | undefin
 }
 
 /** Construit la scène complète : sol, murs, ouvertures, meubles. */
-export function buildScene(
+export const buildScene = (...args: Parameters<typeof sceneParEtapes>): Scene => dunTrait(sceneParEtapes(...args));
+
+/** La même, mur par mur et meuble par meuble : préparée sous le plan, elle rend la main entre deux. */
+export function* sceneParEtapes(
   walls: WallSeg[],
   openings: WallSeg[],
   objects: ObjectData[],
   opts: SceneOptions,
-): Scene {
+): ParEtapes<Scene> {
   const { palette: pal } = opts;
   const faces: Face3D[] = [];
   const parts = roomParts(walls, opts.rooms);
@@ -2932,6 +2936,7 @@ export function buildScene(
     }
   }
 
+  yield;
   // LES VOLETS, de même : leur face pour le canevas, leur volume pour la carte graphique.
   const volets = posesDesVolets(walls, openings, opts.rooms, quads);
   for (const p of volets) {
@@ -2949,6 +2954,7 @@ export function buildScene(
   }
 
   for (const w of pleins) {
+    yield;
     const q = quads.get(w.id);
     if (!q) continue;
     // Seule la face tournée vers la pièce a été vue par la caméra — et c'est
@@ -3601,6 +3607,7 @@ export function buildScene(
   }
 
   for (const lot of lots.values()) {
+    yield;
     const w = wallById.get(lot[0].wallId);
     if (!w) continue;
     const face = wallFace(w, quads.get(w.id), lot[0].side);
@@ -3885,6 +3892,7 @@ export function buildScene(
     });
   }
 
+  yield;
   const pieceDe = (o: ObjectData): string => pieceDuMeubleDansLePlan(o, parts);
   const parPiece = new Map<string, ObjectData[]>();
   for (const o of objects) parPiece.set(pieceDe(o), [...(parPiece.get(pieceDe(o)) ?? []), o]);
@@ -4154,6 +4162,7 @@ export function buildScene(
     return { ...f, cx: f.cx + la.cx - avant.cx, cz: f.cz + la.cz - avant.cz, yCenter: f.yCenter + la.yCenter + la.height / 2 - avant.yCenter - avant.height / 2 };
   };
   for (const brut of objects) {
+    yield;
     const source = enCuisine.get(brut)?.objet ?? brut;
     /*
       RESSORTI DE TOUTE MAÇONNERIE, PAS SEULEMENT DE LA SIENNE.
@@ -4570,6 +4579,7 @@ export function buildScene(
       return Math.abs(lx) <= m.width / 2 + 0.03 && Math.abs(lz) <= m.depth / 2 + 0.03;
     });
   for (const p of portesAPoser) {
+    yield;
     const L = Math.hypot(p.w.b.x - p.w.a.x, p.w.b.z - p.w.a.z) || 1;
     const u = { x: (p.w.b.x - p.w.a.x) / L, z: (p.w.b.z - p.w.a.z) / L };
     const A = { x: p.w.a.x + u.x * p.t0 * L, z: p.w.a.z + u.z * p.t0 * L };
@@ -4722,6 +4732,7 @@ export function buildScene(
   */
   const bleuDuDehors = mixHex(pal.window, '#FFFFFF', 0.55);
   for (const f of fenetresAPoser) {
+    yield;
     const L = Math.hypot(f.w.b.x - f.w.a.x, f.w.b.z - f.w.a.z) || 1;
     const u = { x: (f.w.b.x - f.w.a.x) / L, z: (f.w.b.z - f.w.a.z) / L };
     const largeur = (f.t1 - f.t0) * L;
@@ -4771,6 +4782,7 @@ export function buildScene(
     LES PLINTHES, en dernier : elles s'arrêtent contre les menuiseries et les
     meubles tels qu'ils viennent d'être posés (voir `plinthes`).
   */
+  yield;
   const ombres: GroupeLocal[] = [];
   if (opts.plinthes) {
     const bati = { walls: pleins, quads, holes, jonctions, auNu };
@@ -4789,9 +4801,10 @@ export function buildScene(
     if (panneaux.length > 0) appareils.forEach((a, i) => (appareils[i] = surLeRevetement(a, panneaux)));
     const auMur = ombresAuMur({ ...bati, meubles: poses, revetements: panneaux });
     if (auMur) ombres.push(auMur);
+    yield;
     faces.push(
       ...panneaux,
-      ...facesDesPlinthes({
+      ...(yield* facesDesPlinthes({
         ...bati,
         pieces: rooms.flatMap(({ roomId, surface, floorFill }) =>
           opts.plinthes?.[roomId] && surface && surface.pts.length >= 3
@@ -4801,7 +4814,7 @@ export function buildScene(
         encastres: poses.filter(estEncastre).map(empriseAuSol),
         traversante: (s) => s.type !== 'door' && estTraversante(s),
         chambranle: (s) => s.type === 'door' && !s.garage && !s.placard,
-      }),
+      })),
     );
   }
 

@@ -2780,6 +2780,15 @@ export function ResultScreen() {
   /** Ni outils ni panneaux : une image qu'on partage, ou la page de fin de scan. */
   const nu = capturing || enFin || !!murOuvert;
   /* ----- La maquette préparée d'avance (voir `preparee`) ----- */
+  const attendue = useRef(false);
+  attendue.current = vue === '3d';
+  /** On regarde le plan, sans rien y faire : ni Édition, ni fenêtre, ni visite. */
+  const planRegarde = !editMode && !explorant && !decorant && !exporting && !capturing;
+  const regarde = useRef(planRegarde);
+  regarde.current = planRegarde;
+  /** Aucun doigt sur le plan, ni à l'instant : on peut travailler dessous. */
+  const planTranquille = () => !doigtSurLePlan.current.pose && Date.now() - doigtSurLePlan.current.vers >= 500;
+  const auRythmeDuPlan = useRef({ peut: () => regarde.current && planTranquille(), presse: () => attendue.current }).current;
   const maquetteMontee = vue === '3d' || passage !== null || (preparee === plan3d && !capturing);
   // La levée du scan appartient au montage : la changer en route la rejouerait.
   const leveeDuMontage = useRef(false);
@@ -2797,14 +2806,13 @@ export function ResultScreen() {
     return dessin;
   };
   const aPreparer =
-    !!RoomScanVisite && vue === '2d' && walls.length > 0 && !editMode && !explorant && !decorant && !exporting && !capturing && preparee !== plan3d;
+    !!RoomScanVisite && vue === '2d' && walls.length > 0 && planRegarde && preparee !== plan3d;
   useEffect(() => {
     if (!aPreparer) return;
     let h: ReturnType<typeof setTimeout>;
     const essayer = () => {
       // Le doigt sur le plan, ou à peine levé : plus tard.
-      const { pose, vers } = doigtSurLePlan.current;
-      if (pose || Date.now() - vers < 500) h = setTimeout(essayer, 250);
+      if (!planTranquille()) h = setTimeout(essayer, 250);
       else setPreparee(plan3d);
     };
     h = setTimeout(essayer, 700);
@@ -2826,8 +2834,7 @@ export function ResultScreen() {
     if (planGarde) return;
     let h: ReturnType<typeof setTimeout>;
     const essayer = () => {
-      const { pose, vers } = doigtSurLePlan.current;
-      if (pose || Date.now() - vers < 500) h = setTimeout(essayer, 250);
+      if (!planTranquille()) h = setTimeout(essayer, 250);
       else setPlanGarde(true);
     };
     h = setTimeout(essayer, 900);
@@ -7353,6 +7360,8 @@ export function ResultScreen() {
                     onPrete={releverLePlan}
                     onCadre={recevoirCadre}
                     passage={vue === '2d' && !passage ? 'attente' : passage === 'retour' ? null : passage}
+                    // Sous le plan, par petits morceaux ; montrée tout de suite (« Décorer », la réalité augmentée), d'un trait.
+                    parEtapes={vue === '2d' || passage === 'attente' ? auRythmeDuPlan : undefined}
                     commandes={maitre}
                     voileDesNoms={voileNoms}
                     showMeasures={show3DMeasures}

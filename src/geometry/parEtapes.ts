@@ -39,3 +39,41 @@ export async function enRendantLaMain<T>(calcul: ParEtapes<T>, encore: () => boo
   }
   return null;
 }
+
+/** Quelqu'un attend le résultat : des tranches plus longues, sans pause entre elles (ms). */
+const TRANCHE_PRESSEE = 24;
+/** Le doigt est posé : on revient voir (ms). */
+const PLUS_TARD = 120;
+
+/**
+ * LE MÊME, SANS PROMESSE : `peut` faux suspend le calcul là où il en est, jusqu'à ce
+ * qu'il redevienne vrai ; `presse` vrai, on ne ménage plus que les images. Rend de quoi
+ * l'abandonner. Une erreur passe à `rate` : elle se relira là où elle se voit.
+ */
+export function parTranches<T>(calcul: ParEtapes<T>, o: { peut: () => boolean; presse: () => boolean; fini: (valeur: T) => void; rate: () => void }): () => void {
+  let h: ReturnType<typeof setTimeout> | null = null;
+  const tour = () => {
+    h = null;
+    const presse = o.presse();
+    if (!presse && !o.peut()) {
+      h = setTimeout(tour, PLUS_TARD);
+      return;
+    }
+    const debut = Date.now();
+    const assez = presse ? TRANCHE_PRESSEE : TRANCHE;
+    let e: IteratorResult<void, T>;
+    try {
+      do e = calcul.next();
+      while (!e.done && Date.now() - debut < assez);
+    } catch {
+      return o.rate();
+    }
+    if (e.done) return o.fini(e.value);
+    h = setTimeout(tour, presse ? 0 : Math.max(16, Date.now() - debut));
+  };
+  h = setTimeout(tour, 0);
+  return () => {
+    if (h) clearTimeout(h);
+    h = null;
+  };
+}

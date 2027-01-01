@@ -34,6 +34,7 @@
  *   `camera`   : [x, y, z, lacet, tangage, ouverture verticale en degrés].
  */
 import { Habilleur } from './habillage';
+import { dunTrait, type ParEtapes } from './parEtapes';
 import type { Face3D, P3, PovCamera } from './scene3d';
 
 /** La matière d'un sol, telle que le natif la lit. */
@@ -87,7 +88,10 @@ const aretesGardees: { empreinte: Float64Array; aretes: number[] }[] = [];
  * Le tableau rendu est PARTAGÉ entre les appels : il se lit, il ne se
  * modifie pas.
  */
-export function aretesDuBati(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
+export const aretesDuBati = (polysBruts: { pts: P3[]; n: P3 }[]): number[] => dunTrait(aretesParEtapes(polysBruts));
+
+/** Les mêmes, en rendant la main de côté en côté. */
+export function* aretesParEtapes(polysBruts: { pts: P3[]; n: P3 }[]): ParEtapes<number[]> {
   const empreinte = empreinteDesFaces(polysBruts);
   const i = aretesGardees.findIndex((g) => memesNombres(g.empreinte, empreinte));
   if (i >= 0) {
@@ -99,7 +103,7 @@ export function aretesDuBati(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
     }
     return g.aretes;
   }
-  const aretes = calculerLesAretes(polysBruts);
+  const aretes = yield* calculerLesAretes(polysBruts);
   aretesGardees.unshift({ empreinte, aretes });
   if (aretesGardees.length > ARETES_GARDEES) aretesGardees.length = ARETES_GARDEES;
   return aretes;
@@ -141,7 +145,7 @@ export function oublierLesAretesGardees(): void {
   aretesGardees.length = 0;
 }
 
-function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
+function* calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): ParEtapes<number[]> {
   const TOL = 0.005;
   const CASE = 0.5;
   /*
@@ -186,13 +190,14 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
       }
     }
   };
-  cotes.forEach((c, idx) => {
-    casesDe(c.a, c.b, (k) => {
+  for (let idx = 0; idx < cotes.length; idx++) {
+    if (idx % 512 === 0) yield;
+    casesDe(cotes[idx].a, cotes[idx].b, (k) => {
       const l = grille.get(k);
       if (l) l.push(idx);
       else grille.set(k, [idx]);
     });
-  });
+  }
   const distAuSegment = (p: P3, a: P3, b: P3): { d: number; t: number } => {
     const ux = b.x - a.x;
     const uy = b.y - a.y;
@@ -222,6 +227,7 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
     d'un même plan se trouvent de part et d'autre d'un tronçon, la surface
     continue : ce qui est derrière ne compte pas.
   */
+  yield;
   const vus = new Set<string>();
   const cle = (p: P3) => `${Math.round(p.x * 100)},${Math.round(p.y * 100)},${Math.round(p.z * 100)}`;
   const out: number[] = [];
@@ -330,7 +336,9 @@ function calculerLesAretes(polysBruts: { pts: P3[]; n: P3 }[]): number[] {
     }
     return reste;
   };
+  let faits = 0;
   for (const c of cotes) {
+    if (++faits % 32 === 0) yield;
     const proches = voisins(c.a, c.b);
     const coupes = [0, 1];
     const x0 = Math.min(c.a.x, c.b.x) - MARGE;

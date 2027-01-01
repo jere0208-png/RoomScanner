@@ -32,11 +32,14 @@ import {
   cameraOrbite,
   grandissement,
   maillageDeLaMaquette,
+  maquetteParEtapes,
+  type MaillageDeMaquette,
   projeterParLaCamera,
   avanceDeLaCible,
   reculDeLOeil,
 } from '../geometry/maquette3d';
-import { maillageDesMeubles } from '../geometry/modeles3d';
+import { maillageDesMeubles, meublesParEtapes } from '../geometry/modeles3d';
+import { dunTrait, parTranches, type ParEtapes } from '../geometry/parEtapes';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
@@ -71,6 +74,7 @@ const midOf = (o: WallSeg): Pt => ({
 import {
   faceDepth,
   buildScene,
+  sceneParEtapes,
   ajusterBlocs,
   masquesDeScene,
   coupeDevant,
@@ -514,6 +518,12 @@ interface Props {
    * Absent : d'aplomb.
    */
   passage?: PassageDeLaMaquette | null;
+  /**
+   * ELLE SE BÂTIT PAR PETITS MORCEAUX, sous le plan que personne n'a encore quitté :
+   * `peut` dit si l'on peut travailler (aucun doigt posé), `presse` si on l'attend.
+   * Absente, elle se bâtit d'un trait, à son premier rendu.
+   */
+  parEtapes?: { peut: () => boolean; presse: () => boolean };
   /** Reçoit de quoi lancer le passage À L'APPUI : attendre un rendu coûtait un dixième de seconde. */
   commandes?: React.RefObject<CommandesDeLaMaquette | null>;
   /** L'opacité des cotes et des noms posés sur la maquette. Absente : pleine. */
@@ -623,6 +633,30 @@ export interface VueDeLaMaquette {
 const VOL = 460;
 const AUCUN_HORS: readonly string[] = [];
 
+/** Tant qu'elle se prépare : rien. */
+const SCENE_A_VENIR: Scene = { faces: [], rooms: [] };
+type Rail = typeof RAIL_VIDE;
+/** Ce qu'une préparation a bâti, et de quoi elle l'a bâti (voir `parEtapes`). */
+interface MaquetteFaite {
+  recette: () => ParEtapes<Scene>;
+  focusWallId: string | null | undefined;
+  rail: Rail;
+  hors: readonly string[];
+  scene: Scene;
+  maquette: MaillageDeMaquette;
+  meubles: number[];
+}
+const facesDuMur = (scene: Scene, mur: string | null | undefined) => scene.faces.filter((f) => visibleAvecLeMur(f, mur));
+/** Les meubles et l'appareillage à envoyer. Un mur isolé ne garde que ses portes et ses appareils : pas de vantail en l'air. */
+const aMeubler = (scene: Scene, hors: readonly string[], mur: string | null | undefined, rail: Rail): Parameters<typeof meublesParEtapes> =>
+  [
+    (scene.meubles ?? []).filter((m) => !hors.includes(m.id) && (!mur || !m.murId || m.murId === mur)),
+    [
+      ...groupesDesAppareils(habillerLesTableaux((scene.appareils ?? []).filter((a) => !hors.includes(a.id) && (!mur || !a.wallId || a.wallId === mur)), rail)),
+      ...(mur ? [] : scene.ouvrages ?? []),
+    ],
+  ];
+
 /**
  * Vue 3D axonométrique du scan, dérivée des mêmes données paramétriques
  * que le plan 2D : murs épais extrudés, portes/fenêtres, meubles.
@@ -675,6 +709,7 @@ export function Iso3DView({
   cutaway,
   onPrete,
   passage = null,
+  parEtapes,
   commandes,
   voileDesNoms,
   onCadre,
@@ -1577,74 +1612,69 @@ export function Iso3DView({
   /** La carte graphique dessine la maquette (voir plus bas) : elle seule reçoit les plinthes. */
   const natif = gpu && !!RoomScanVisite && !pov && !light;
   // Scène partagée avec le PDF : mêmes onglets, mêmes bandes, mêmes couleurs.
-  const scene = useMemo(
+  const recette = useCallback(
     () =>
-      enPause && sceneGelee.current
-        ? sceneGelee.current
-        : light
-        ? batir(focusRoomId ?? null)
-        : buildScene(keptWalls, keptOpenings, keptObjects, {
-            palette,
-            colorOpenings,
-            /*
-              DEDANS, IL FAUT UN SOL ET UN PLAFOND — voir l'exploration.
-              Le calque « Surfaces » éteint ne vaut que pour la maquette vue
-              d'en haut ; à hauteur d'œil, sans sol, on marcherait sur le vide.
-            */
-            showSurfaces: showSurfaces || dedans,
-            showSol: showSol || dedans,
-            plafonds: dedans || faceAuMur,
-            showTextures,
-            floors,
-            rooms,
-            fixtures,
-            // Le plafond suit son propre calque, comme sur le plan :
-            // superposé au mobilier, il ne se lit plus.
-            ceiling: showCeiling ? ceiling : [],
-            // Parquet et carrelage, d'après le nom des pièces : le réalisme
-            // du sol coûte quelques arêtes, pas un calque de plus.
-            matieres: matieresDesSols(allRooms),
-            // La peinture choisie, face par face : voir `ui/peintures`.
-            peintures,
-            sols,
-            accents,
-            ...(natif ? { plinthes: plinthesDesPieces(rooms) } : null),
-            // Une pièce seule : le sol de la voisine se voit sous leur porte.
-            ...(natif && focusRoomId ? { autour: { walls, rooms: allRooms } } : null),
-            routes: cableRoutes,
-            routeHeights,
-            /*
-              LES MURS GARDENT LEURS BANDES, MÊME EN PLEIN GESTE.
+      sceneParEtapes(keptWalls, keptOpenings, keptObjects, {
+          palette,
+          colorOpenings,
+          /*
+            DEDANS, IL FAUT UN SOL ET UN PLAFOND — voir l'exploration.
+            Le calque « Surfaces » éteint ne vaut que pour la maquette vue
+            d'en haut ; à hauteur d'œil, sans sol, on marcherait sur le vide.
+          */
+          showSurfaces: showSurfaces || dedans,
+          showSol: showSol || dedans,
+          plafonds: dedans || faceAuMur,
+          showTextures,
+          floors,
+          rooms,
+          fixtures,
+          // Le plafond suit son propre calque, comme sur le plan :
+          // superposé au mobilier, il ne se lit plus.
+          ceiling: showCeiling ? ceiling : [],
+          // Parquet et carrelage, d'après le nom des pièces : le réalisme
+          // du sol coûte quelques arêtes, pas un calque de plus.
+          matieres: matieresDesSols(allRooms),
+          // La peinture choisie, face par face : voir `ui/peintures`.
+          peintures,
+          sols,
+          accents,
+          ...(natif ? { plinthes: plinthesDesPieces(rooms) } : null),
+          // Une pièce seule : le sol de la voisine se voit sous leur porte.
+          ...(natif && focusRoomId ? { autour: { walls, rooms: allRooms } } : null),
+          routes: cableRoutes,
+          routeHeights,
+          /*
+            LES MURS GARDENT LEURS BANDES, MÊME EN PLEIN GESTE.
 
-              Relevé du chantier, capture à l'appui : « il y a des modèles 3D
-              qui se font superposer par des murs lorsqu'on reste appuyé pour
-              tourner ». Le meuble disparaît derrière un mur qui est pourtant
-              derrière lui, et il revient dès qu'on lâche le doigt.
+            Relevé du chantier, capture à l'appui : « il y a des modèles 3D
+            qui se font superposer par des murs lorsqu'on reste appuyé pour
+            tourner ». Le meuble disparaît derrière un mur qui est pourtant
+            derrière lui, et il revient dès qu'on lâche le doigt.
 
-              La scène se bâtissait alors en mode GROSSIER — chaque mur d'un
-              seul tenant au lieu d'être découpé en bandes de soixante
-              centimètres — pour alléger le rendu. Or c'est le découpage qui
-              permet au tri du peintre de départager un mur long d'un objet
-              posé devant lui : d'un seul tenant, le mur ne porte plus qu'UNE
-              profondeur, celle de son centre, et il passe devant ou derrière
-              EN BLOC. Un meuble placé devant sa moitié proche se retrouve
-              classé derrière tout le mur.
+            La scène se bâtissait alors en mode GROSSIER — chaque mur d'un
+            seul tenant au lieu d'être découpé en bandes de soixante
+            centimètres — pour alléger le rendu. Or c'est le découpage qui
+            permet au tri du peintre de départager un mur long d'un objet
+            posé devant lui : d'un seul tenant, le mur ne porte plus qu'UNE
+            profondeur, celle de son centre, et il passe devant ou derrière
+            EN BLOC. Un meuble placé devant sa moitié proche se retrouve
+            classé derrière tout le mur.
 
-              Le mode grossier disparaît donc, et avec lui deux dépenses
-              qu'on ne voyait pas : la scène entière était RECONSTRUITE au
-              premier contact du doigt, puis une seconde fois au lâcher —
-              deux fois le calcul le plus lourd de la vue, à chaque geste.
-              Ce qu'on croyait économiser en pans, on le payait en
-              reconstructions. Le geste reste allégé là où c'est sans
-              conséquence : cotes, étiquettes et surfaces se taisent tant que
-              le doigt est posé.
-            */
-          }),
+            Le mode grossier disparaît donc, et avec lui deux dépenses
+            qu'on ne voyait pas : la scène entière était RECONSTRUITE au
+            premier contact du doigt, puis une seconde fois au lâcher —
+            deux fois le calcul le plus lourd de la vue, à chaque geste.
+            Ce qu'on croyait économiser en pans, on le payait en
+            reconstructions. Le geste reste allégé là où c'est sans
+            conséquence : cotes, étiquettes et surfaces se taisent tant que
+            le doigt est posé.
+          */
+        }),
     [
       keptWalls,
       keptOpenings,
       keptObjects,
-      light,
       cableRoutes,
       routeHeights,
       palette,
@@ -1663,13 +1693,58 @@ export function Iso3DView({
       ceiling,
       showCeiling,
       fixtures,
-      batir,
       focusRoomId,
-      enPause,
       natif,
       faceAuMur,
     ],
   );
+  /*
+    PRÉPARÉE SOUS LE PLAN, ELLE SE FAIT MORCEAU PAR MORCEAU — superviseur fluidité,
+    01/01/2027 : d'un trait, un T3 gelait le plan 157 ms juste après son ouverture, et
+    trente pièces 451. Tant qu'elle n'est pas finie, rien n'est monté ; finie, elle
+    arrive d'un coup, comme avant. Ensuite, elle se retouche d'un trait.
+  */
+  const faite = useRef<MaquetteFaite | null>(null);
+  if (faite.current && faite.current.recette !== recette) faite.current = null;
+  /** Bâtie une fois, d'une façon ou de l'autre : elle ne disparaît plus le temps d'une retouche. */
+  const batie = useRef(false);
+  const [, arriver] = useState(0);
+  const enPreparation = !!parEtapes && natif && !batie.current;
+  const rythme = useRef(parEtapes);
+  rythme.current = parEtapes;
+  useEffect(() => {
+    if (!enPreparation) return;
+    const finie = (f: MaquetteFaite | null) => {
+      faite.current = f;
+      batie.current = true;
+      arriver((n) => n + 1);
+    };
+    const tout = function* (): ParEtapes<MaquetteFaite> {
+      const bati = yield* recette();
+      const maillage = yield* maquetteParEtapes(facesDuMur(bati, focusWallId), { sansMeubles: true });
+      const meubles = yield* meublesParEtapes(...aMeubler(bati, hors, focusWallId, rail));
+      return { recette, focusWallId, rail, hors, scene: bati, maquette: maillage, meubles };
+    };
+    return parTranches(tout(), {
+      peut: () => rythme.current?.peut() ?? true,
+      presse: () => rythme.current?.presse() ?? true,
+      fini: finie,
+      // Une erreur se relit au rendu, d'un trait : là où l'écran sait la dire.
+      rate: () => finie(null),
+    });
+  }, [enPreparation, recette, focusWallId, rail, hors]);
+  const scene = useMemo(
+    () =>
+      enPreparation
+        ? SCENE_A_VENIR
+        : enPause && sceneGelee.current
+        ? sceneGelee.current
+        : light
+        ? batir(focusRoomId ?? null)
+        : faite.current?.scene ?? dunTrait(recette()),
+    [enPreparation, enPause, light, batir, focusRoomId, recette],
+  );
+  if (!enPreparation) batie.current = true;
   sceneGelee.current = scene;
   const faces = scene.faces;
 
@@ -1707,15 +1782,12 @@ export function Iso3DView({
     La première personne garde son chemin (l'exploration a le sien), et le
     rendu allégé des vignettes aussi : ni l'un ni l'autre ne tourne au doigt.
   */
+  /** Ce qui sort de la préparation vaut tant que rien de ce qu'elle a lu n'a changé. */
+  const prise = () => (faite.current?.scene === scene && faite.current.focusWallId === focusWallId ? faite.current : null);
   const maquette = useMemo(
-    () =>
-      natif
-        ? maillageDeLaMaquette(
-            faces.filter((f) => visibleAvecLeMur(f, focusWallId)),
-            { sansMeubles: true },
-          )
-        : null,
-    [natif, faces, focusWallId],
+    () => (!natif || enPreparation ? null : prise()?.maquette ?? maillageDeLaMaquette(facesDuMur(scene, focusWallId), { sansMeubles: true })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [natif, enPreparation, scene, focusWallId],
   );
   /*
     LES VRAIS MEUBLES — relevé du patron : « des modèles réalistes aux
@@ -1731,25 +1803,12 @@ export function Iso3DView({
     leurs cotes (`appareils3d`), dans le même flux que les meubles. Un mur
     isolé ne garde que ses appareils, comme il ne garde que ses caisses.
   */
-  const meublesNatifs = useMemo(
-    () =>
-      natif
-        ? maillageDesMeubles(
-            // Un mur isolé ne garde que ses portes : pas de vantail en l'air.
-            (scene.meubles ?? []).filter((m) => !hors.includes(m.id) && (!focusWallId || !m.murId || m.murId === focusWallId)),
-            [
-              ...groupesDesAppareils(
-                habillerLesTableaux(
-                  (scene.appareils ?? []).filter((a) => !hors.includes(a.id) && (!focusWallId || !a.wallId || a.wallId === focusWallId)),
-                  rail,
-                ),
-              ),
-              ...(focusWallId ? [] : scene.ouvrages ?? []),
-            ],
-          )
-        : null,
-    [natif, scene, focusWallId, rail, hors],
-  );
+  const meublesNatifs = useMemo(() => {
+    if (!natif || enPreparation) return null;
+    const f = prise();
+    return f && f.rail === rail && f.hors === hors ? f.meubles : maillageDesMeubles(...aMeubler(scene, hors, focusWallId, rail));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [natif, enPreparation, scene, focusWallId, rail, hors]);
 
   /*
     LA CAMÉRA DE LA MAQUETTE NE PASSE PLUS PAR LES PROPRIÉTÉS — relevé du
@@ -1785,8 +1844,8 @@ export function Iso3DView({
   const direLeCadre = useRef(onCadre);
   direLeCadre.current = onCadre;
   useLayoutEffect(() => {
-    if (layout.w > 0 && layout.h > 0) direLeCadre.current?.({ centre: center, rayon: rayonCadre, layout });
-  }, [center, rayonCadre, layout]);
+    if (layout.w > 0 && layout.h > 0 && !enPreparation) direLeCadre.current?.({ centre: center, rayon: rayonCadre, layout });
+  }, [center, rayonCadre, layout, enPreparation]);
   /*
     LA LEVÉE POSÉE AU NATIF. En attente, à plat au haut des murs ; pendant le
     passage, la carte graphique mène la course (`passerLaMaquette`) et rien ne se
@@ -3387,7 +3446,7 @@ export function Iso3DView({
             géométrie, elle — trois cents formes recalculées à chaque image
             —, passe au canevas natif : une seule vue, un seul dessin.
           */}
-          {natif && maquette && RoomScanVisite ? (
+          {enPreparation ? null : natif && maquette && RoomScanVisite ? (
             <RoomScanVisite
               testID="maquette-native"
               style={{ width: layout.w, height: layout.h }}

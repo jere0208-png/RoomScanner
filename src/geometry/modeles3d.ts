@@ -49,6 +49,7 @@ import { MODELES_POSES } from './modelesPoses3d';
 import { aLeMiroir } from './modelesOuvertures';
 import { ombreSurUnMeuble } from './ombresPosees';
 import { CHAMBRANLE } from './plinthes';
+import { dunTrait, type ParEtapes } from './parEtapes';
 
 /** Les matières réelles. */
 export type Matiere =
@@ -4647,7 +4648,10 @@ function hauteurDeLOmbre(p: PoseDeMeuble, tapisPoses: PoseDeMeuble[]): number {
  * grand que l'emprise, que le natif dégrade du centre vers le bord (`ombreDe`).
  * C'est ce qui fait qu'un meuble POSE au lieu de flotter.
  */
-export function maillageDesMeubles(
+export const maillageDesMeubles = (...args: Parameters<typeof meublesParEtapes>): number[] => dunTrait(meublesParEtapes(...args));
+
+/** Le même envoi, en rendant la main entre deux meubles : c'est leur première fabrication qui coûte. */
+export function* meublesParEtapes(
   poses: PoseDeMeuble[],
   /**
    * Des groupes DÉJÀ POSÉS dans la scène — l'appareillage, fabriqué à part
@@ -4659,7 +4663,7 @@ export function maillageDesMeubles(
   visite = false,
   /** Des meubles qui portent ceux-ci sans se dessiner ici : l'ombre d'un objet tenu à part (voir `useObjetsTenus`). */
   porteurs: readonly PoseDeMeuble[] = [],
-): number[] {
+): ParEtapes<number[]> {
   /*
     ON COMPTE, PUIS ON ÉCRIT UNE FOIS. Chaque nombre était poussé dans un
     tableau de groupe, puis recopié dans l'envoi : un demi-million de nombres
@@ -4689,6 +4693,7 @@ export function maillageDesMeubles(
   };
   const tapisPoses = poses.filter((p) => estUnTapis(p) && p.width > 0 && p.depth > 0);
   for (const p of poses) {
+    yield;
     if (!(p.width > 0) || !(p.depth > 0) || !(p.height > 0)) continue;
     const modele = modeleDe(p);
     for (const gl of modele.groupes) {
@@ -4741,6 +4746,7 @@ export function maillageDesMeubles(
   const out = new Array<number>(ordre.reduce((n, g) => n + ENTETE_GROUPE + g.nV + g.nI, 0));
   let k = 0;
   for (const g of ordre) {
+    yield;
     out[k++] = g.code;
     out[k++] = g.rgb[0];
     out[k++] = g.rgb[1];
