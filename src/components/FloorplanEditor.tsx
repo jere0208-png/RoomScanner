@@ -3304,7 +3304,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const sue = connues.get(signature);
       let { textes: retenues, boite, echelle, pos, gene, posee } = sue ?? { textes: dernier, boite: emprise(dernier), echelle: 1, pos: part.labelAt, gene: true, posee: 'force' as PoseDuNom };
       let rappel: Pt | undefined;
-      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt, auPlusJuste?: number) => {
+      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt, auPlusJuste?: number, places?: readonly [number, number][]) => {
         let mieux: { cand: Pt; box: Emprise; prix: number } | null = null;
         const box = emprise(essai, f);
         // `auPlusJuste` : ses lettres, et ce qu'on leur laisse d'air de chaque côté (points).
@@ -3351,7 +3351,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           return cout ? cout(cand, lw, lh) : 0;
         };
         const centre = autour ?? part.labelAt;
-        for (const [ox, oz] of autour ? placesFines : toutesPlaces) {
+        for (const [ox, oz] of places ?? (autour ? placesFines : toutesPlaces)) {
           const cand = { x: centre.x + ox, z: centre.z + oz };
           const prix = juger(cand);
           if (prix === null) continue;
@@ -3395,13 +3395,51 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       // Le nom d'une grande pièce ne descend sous les cotes que s'il ne tient pas autrement.
       const grande = !pleinCadre && (part.surface?.area ?? 0) >= GRANDE_PIECE;
       const auLarge = grande ? enClair.filter(([, f]) => f >= SERRE_DES_GRANDES) : [];
-      premier: for (const [lot, gardes] of sue ? [] : [
+      /*
+        AVANT D'ABRÉGER, TOUTE LA PIÈCE, AU PLUS JUSTE — « SdE » n'est pas
+        compris. La lampe prenait la place de « Salle d'eau », et sa boîte,
+        comptée large, ne passait plus nulle part. Ses lettres et un point et
+        demi d'air tiennent ailleurs, entre les anneaux.
+      */
+      let partout: [number, number][] | undefined;
+      const dansToute = () => {
+        if (partout || !bornes) return partout;
+        partout = [];
+        for (let x = bornes.x + 0.05; x < bornes.x + bornes.w; x += 0.05) {
+          for (let z = bornes.y + 0.05; z < bornes.y + bornes.h; z += 0.05) partout.push([x - part.labelAt.x, z - part.labelAt.z]);
+        }
+        return partout.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
+      };
+      /*
+        PAS DANS LA BANDE D'UN PAN COUPÉ PAR UNE PORTE — sa cote, de près, n'a
+        que là où s'écrire : « Salle d'eau » chassait « 0,80 » du studio.
+      */
+      const pans = (sue || !brefsDAbord.length ? [] : part.walls)
+        .filter((w) => w.type === 'wall' && !dehorsDesMurs.get(w.id))
+        .flatMap((w) =>
+          wallRunsAuNu(walls, w, openings, parts, !pleinCadre)
+            .filter((run) => run.length >= PETITE_COTE && run.t1 - run.t0 < 0.98)
+            .map((run) => ({ de: epaisseurDe(w) / 2, bouts: [run.t0, run.t1].map((t) => ({ x: w.a.x + (w.b.x - w.a.x) * t, z: w.a.z + (w.b.z - w.a.z) * t })) })),
+        );
+      const bande = (corpsDesCotes.troncon + 6) / mMots.scale;
+      const horsDesPans = (cand: Pt, lw: number, lh: number) => {
+        const [cos, sin] = [Math.cos(rotMots), Math.sin(rotMots)];
+        return [-1, 1].every((i) =>
+          [-1, 0, 1].every((j) => {
+            const [dx, dy] = [(i * lw) / 2, (j * lh) / 2];
+            const k = { x: cand.x + dx * cos + dy * sin, z: cand.z - dx * sin + dy * cos };
+            return pans.every((p) => pointOnSeg(k, p.bouts[0], p.bouts[1]).dist >= p.de + bande);
+          }),
+        );
+      };
+      premier: for (const [lot, gardes, enFin] of sue ? [] : [
         [auLarge, aeresIci], [auLarge, serresIci], [auLarge, obstaclesIci],
-        [enClair, aeresIci], [enClair, serresIci], [enClair, obstaclesIci], [brefsDAbord, aeresIci], [brefsDAbord, obstaclesIci],
+        [enClair, aeresIci], [enClair, serresIci], [enClair, obstaclesIci],
+        [brefsDAbord.length > 0 ? enClair.filter(([e]) => !e.some((l) => l.role === 'hors')) : [], obstaclesIci, true], [brefsDAbord, aeresIci], [brefsDAbord, obstaclesIci],
       ] as const) {
         for (const [essai, f] of lot) {
-          const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotMots);
-          const trouve = chercher(essai, juste, f);
+          const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotMots) && (!enFin || horsDesPans(cand, lw, lh));
+          const trouve = chercher(essai, juste, f, undefined, undefined, enFin ? 1.5 : undefined, enFin ? dansToute() : undefined);
           if (!trouve) continue;
           // Trouvé au ras d'un meuble : l'air manquant est souvent à deux centimètres.
           const aLAise =
@@ -8238,13 +8276,21 @@ function DessinDuPoche({
             </ClipPath>
           </Defs>
           <G clipPath={`url(#clip-${id}-nature)`}>
-            {corpsDeNature.coeurs.map((j, i) => (
-              <Polygon
-                key={`coeur-${i}`}
-                points={j.poly.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
-                fill={renduNature(j.nature, c.ink, c.surface).fond}
-              />
-            ))}
+            {/* Un liseré de sa couleur sous chaque morceau : bord à bord, deux
+                gris laissaient passer le noir du poché, un triangle au T. */}
+            {[...corpsDeNature.coeurs, ...corpsDeNature.corps.map((m) => ({ poly: m.contour, nature: m.nature }))].map((j, i) => {
+              const { fond } = renduNature(j.nature, c.ink, c.surface);
+              return (
+                <Polygon
+                  key={`dessous-${i}`}
+                  testID="dessous-nature"
+                  points={j.poly.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
+                  fill={fond}
+                  stroke={fond}
+                  strokeWidth={1}
+                />
+              );
+            })}
             {corpsDeNature.corps.map((m) => {
               const r = renduNature(m.nature, c.ink, c.surface);
               // Le trait est coupé de moitié par le poché : on le

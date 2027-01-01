@@ -3131,6 +3131,18 @@ export function meubleAuDoigt(
   };
 }
 
+/** Les murs autour d'un groupe qu'on glisse. Ils ne bougent pas pendant le geste : lus une fois, pas à chaque image. */
+type MursDuBloc = { murs: WallSeg[]; faces: ReturnType<typeof facesDesMurs>; pieces: ReturnType<typeof roomParts>; contours: Pt[][] };
+let blocLu: { walls: unknown; rooms: unknown; niveau: number; lu: MursDuBloc } | null = null;
+function mursDuBloc(st: Parameters<typeof jeuDuNiveau>[0], niveau: number): MursDuBloc {
+  if (blocLu && blocLu.walls === st.walls && blocLu.rooms === st.rooms && blocLu.niveau === niveau) return blocLu.lu;
+  const { walls: murs, rooms } = jeuDuNiveau(st, niveau);
+  const pieces = roomParts(murs, rooms);
+  const lu = { murs, faces: facesDesMurs(murs), pieces, contours: pieces.map((p) => p.surface?.pts ?? []) };
+  blocLu = { walls: st.walls, rooms: st.rooms, niveau, lu };
+  return lu;
+}
+
 /**
  * LES MURS QUI PEUVENT TOURNER CE MEUBLE, lus une fois au début du glissé.
  * Null pour ce qui garde son cap : une table, un meuble relevé, et tout ce
@@ -14585,21 +14597,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         return { ...o, transform: t };
       };
       const ensemble = new Set(bougent.map((o) => o.id));
-      let d = { x: dx, z: dz };
-      let pieces: ReturnType<typeof roomParts> = [];
-      if (opts?.ranger) {
-        // Au lâcher, d'un bloc : c'est lui que le mur arrête (voir `deplacementDuBloc`).
-        const st = get();
-        const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === bougent[0].roomId)) ?? st.niveauCourant);
-        pieces = roomParts(jeu.walls, jeu.rooms);
-        const contours = pieces.map((p) => p.surface?.pts ?? []);
-        d = deplacementDuBloc(bougent.map((o) => en(o, { x: 0, z: 0 })), d, jeu.walls, facesDesMurs(jeu.walls), contours, st.objects);
-      }
+      /*
+        D'un bloc : c'est lui que le mur arrête (voir `deplacementDuBloc`), et
+        sous le doigt déjà. Retenu chacun pour soi, le groupe se serrait contre
+        le mur puis se rouvrait au lâcher. Les meubles d'à côté, eux, ne
+        l'arrêtent qu'au lâcher : on passe par-dessus en route.
+      */
+      const st = get();
+      const { murs, faces, pieces, contours } = mursDuBloc(st, niveauDe(st.rooms.find((r) => r.id === bougent[0].roomId)) ?? st.niveauCourant);
+      const [t0, p0] = [bougent[0].transform, depart(bougent[0])];
+      const enRoute = opts?.ranger ? undefined : { x: t0[12] - p0.x, z: t0[14] - p0.z };
+      const d = deplacementDuBloc(
+        bougent.map((o) => en(o, { x: 0, z: 0 })), { x: dx, z: dz }, murs, faces, contours, opts?.ranger ? st.objects : [], enRoute,
+      );
       set({
         objects: get().objects.map((o) => {
           if (!ensemble.has(o.id)) return o;
           const la = en(o, d);
-          const chez = pieces.find((p) => pointInPolygon({ x: la.transform[12], z: la.transform[14] }, p.surface?.pts ?? []));
+          const chez = opts?.ranger && pieces.find((p) => pointInPolygon({ x: la.transform[12], z: la.transform[14] }, p.surface?.pts ?? []));
           return chez ? { ...la, roomId: chez.roomId } : la;
         }),
         dirty: true,
