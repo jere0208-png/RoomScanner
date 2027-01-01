@@ -789,6 +789,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
           physiques, groupés par matière (voir `geometry/modeles3d`).
         */
         meubles?: number[];
+        /** Les objets que `meubles` ne contient pas : la vue les tient à part (voir `tenirUnObjet`). */
+        hors?: string[];
         /*
           LE JOUR DE LA VISITE — combien de baies, puis huit nombres par baie
           (voir `geometry/jourvisite`). Présent : le natif cuit la lumière de la
@@ -868,6 +870,31 @@ export function passerLaMaquette(
   regie.passer(cle, poses, kVers, pivotY, dureeMs, repart, fini);
   return true;
 }
+
+const regieDesTenus = () => (Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined);
+
+/** Ce binaire sait tenir un objet à part du lot des meubles : sans cela, on ne pose pas au mur en 3D. */
+export const saitTenir = (): boolean => !!regieDesTenus()?.tenir;
+
+/**
+ * L'OBJET DANS LA MAIN (voir `RoomScanVisite.tenir`) : bâti seul, ou rebâti quand
+ * on l'étire. `flux` a le format de `meubles`, posé à l'origine ; `place` l'y met,
+ * en trois nombres. Le lot `meubles` se refait ensuite sans lui, et `hors` le dit.
+ */
+export const tenirUnObjet = (cle: string, objet: string, flux: number[], place: [number, number, number]): void =>
+  regieDesTenus()?.tenir?.(cle, objet, flux, place);
+
+/** Sa place, à chaque image du doigt : rien ne se rebâtit. */
+export const bougerUnObjet = (cle: string, objet: string, place: [number, number, number]): void =>
+  regieDesTenus()?.bouger?.(cle, objet, place);
+
+/** Il disparaît tout de suite. Un objet qui reste posé n'en a pas besoin : le lot qui le contient le reprend. */
+export const lacherUnObjet = (cle: string, objet: string): void => regieDesTenus()?.lacher?.(cle, objet);
+
+/** Ce qui cache le mur s'efface (0) ou revient (1), en `dureeMs`. */
+export const estomperDesObjets = (cle: string, objets: string[], opacite: 0 | 1, dureeMs: number): void => {
+  if (objets.length > 0) regieDesTenus()?.estomper?.(cle, objets, opacite, dureeMs);
+};
 
 /**
  * QUAND PLUS AUCUNE VUE 3D NE SE PRÉPARE. SceneKit n'a qu'un verrou pour toutes ses
