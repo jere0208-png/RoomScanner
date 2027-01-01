@@ -30,6 +30,7 @@ import { matieresDesSols } from '../ui/maquette';
 import { solSurLePlan } from '../ui/habillage';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { piecesAPlacer } from '../geometry/accroche';
+import { rectangleDe } from '../geometry/retailler';
 import { horsToutDuPlan } from '../geometry/horsTout';
 import { PLAFOND_BARRE, SURFACE_BOUTON_SOMBRE, estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import {
@@ -9712,20 +9713,11 @@ export function SideHandle({
   const prendreLEtat = useMemo(
     () => () => {
       if (roomId) {
-        const murs = useScanStore
-          .getState()
-          .walls.filter((w) => w.roomId === roomId);
-        const xs = murs.flatMap((w) => [w.a.x, w.b.x]);
-        const zs = murs.flatMap((w) => [w.a.z, w.b.z]);
-        departPiece.current =
-          murs.length === 4
-            ? {
-                x0: Math.min(...xs),
-                z0: Math.min(...zs),
-                largeur: Math.max(...xs) - Math.min(...xs),
-                profondeur: Math.max(...zs) - Math.min(...zs),
-              }
-            : null;
+        // Par son contour, comme `resizeRoomSide` : accrochée, elle partage un mur qui n'est pas à elle.
+        const { walls, rooms } = useScanStore.getState();
+        const ids = new Set(rooms.find((q) => q.id === roomId)?.wallIds ?? []);
+        const r = rectangleDe(walls.filter((w) => (ids.size > 0 ? ids.has(w.id) : roomOf(w) === roomId)));
+        departPiece.current = r ? { x0: r.x0, z0: r.z0, largeur: r.x1 - r.x0, profondeur: r.z1 - r.z0 } : null;
         return;
       }
       const o = useScanStore

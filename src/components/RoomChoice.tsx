@@ -13,7 +13,7 @@
  * sur le mur du bas. On reconnaît ce qu'on va poser avant d'avoir lu.
  */
 import React from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions, type TextStyle } from 'react-native';
 import { Text } from './Texte';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
@@ -81,6 +81,39 @@ function MiniPlan({
   );
 }
 
+/** La ligne sous le nom : en grands caractères elle passe à deux lignes, jamais coupée. */
+function LigneDeTuile({ style, children }: { style: TextStyle; children: string }) {
+  const grand = useWindowDimensions().fontScale > 1.05;
+  return (
+    <Text
+      style={style}
+      numberOfLines={grand ? 2 : 1}
+      maxFontSizeMultiplier={PLAFOND_BARRE}
+      adjustsFontSizeToFit={!grand}
+      minimumFontScale={0.8}>
+      {children}
+    </Text>
+  );
+}
+
+/**
+ * UNE TUILE DE CHOIX : un dessin, un nom, une ligne dessous. Trois par rangée,
+ * toutes de la même largeur et du même fond, pour une pièce comme pour un
+ * logement entier.
+ */
+export function TuileDeChoix({ dessin, nom, sous, onPress }: { dessin: React.ReactNode; nom: string; sous: string; onPress: () => void }) {
+  const styles = getStyles(useTheme());
+  return (
+    <Presse style={[styles.carte, styles.carteCompacte, styles.carteLogement]} accessibilityRole="button" accessibilityLabel={`${nom}, ${sous}`} onPress={onPress}>
+      {dessin}
+      <Text style={styles.nom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
+        {nom}
+      </Text>
+      <LigneDeTuile style={styles.sous}>{sous}</LigneDeTuile>
+    </Presse>
+  );
+}
+
 export function RoomChoice({
   modeles,
   onChoose,
@@ -127,9 +160,7 @@ export function RoomChoice({
           <Text style={styles.nom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
             {m.nom}
           </Text>
-          <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
-            {`${fr(m.largeur)} × ${fr(m.profondeur)} m`}
-          </Text>
+          <LigneDeTuile style={styles.cotes}>{`${fr(m.largeur)} × ${fr(m.profondeur)} m`}</LigneDeTuile>
         </Presse>
       ))}
       {/*
@@ -138,7 +169,7 @@ export function RoomChoice({
         encore de forme, c'est à l'électricien de la donner.
       */}
       <Presse
-        style={[styles.carte, compact && styles.carteCompacte, styles.carteLibre]}
+        style={[styles.carte, compact ? styles.carteCompacte : styles.carteLibre]}
         accessibilityLabel="Sur mesure"
         onPress={onCustom}>
         <Svg width={W} height={H}>
@@ -157,9 +188,7 @@ export function RoomChoice({
         <Text style={styles.nom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
           Sur mesure
         </Text>
-        <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
-          À vos dimensions
-        </Text>
+        <LigneDeTuile style={styles.cotes}>À vos dimensions</LigneDeTuile>
       </Presse>
     </View>
   );
@@ -188,6 +217,9 @@ const getStyles = themedStyles((c: Palette) => ({
   carteLibre: { backgroundColor: c.surface },
   // Trois par rangée quoi qu'il arrive, sans plancher de largeur.
   carteCompacte: { width: '30%' as const, minWidth: 0, paddingVertical: 8 },
+  carteLogement: { paddingHorizontal: 2, paddingTop: 12 },
   nom: { color: c.ink, fontSize: 13.5, fontWeight: '600' as const, marginTop: 6 },
-  cotes: { color: c.inkFaint, fontSize: 11.5, fontWeight: '600' as const },
+  cotes: { color: c.inkFaint, fontSize: 11.5, fontWeight: '600' as const, textAlign: 'center' as const },
+  // « 2 chambres · 64 m² » tient en entier, et les trois tuiles ont la même lettre.
+  sous: { color: c.inkFaint, fontSize: 10, fontWeight: '600' as const, textAlign: 'center' as const },
 }));

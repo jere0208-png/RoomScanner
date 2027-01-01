@@ -73,6 +73,25 @@ describe('la règle', () => {
     expect(ou(T3, { famille: 'Salle d’eau', vue: ecran(100, 0) })).toBe('Salle d’eau');
   });
 
+  it('sans cuisine, le réfrigérateur va au séjour, même si l’on vient de poser un WC', () => {
+    expect(ou(T3, { famille: 'Cuisine', derniere: 'Salle d’eau', vue: ecran(100, 9) })).toBe('Salon');
+  });
+
+  it('la même règle pour tout meuble dont la pièce n’existe pas', () => {
+    const studio = [rect('Salle d’eau', 0, 9), rect('Séjour', 9, 4), rect('Entrée', 13, 2)];
+    for (const famille of ['Chambre', 'Bureau', 'Cuisine', 'Enfant', 'Buanderie et garage', 'Sport et animaux', 'Balcon et jardin'])
+      expect([famille, ou(studio, { famille, derniere: 'Salle d’eau' })]).toEqual([famille, 'Séjour']);
+    expect(ou(T3, { famille: 'Enfant', derniere: 'Salon' })).toBe('Chambre');
+  });
+
+  it('sans séjour : la pièce regardée, jamais la salle d’eau', () => {
+    const sans = [rect('Salle d’eau', 0, 9), rect('Chambre', 9, 4), rect('Entrée', 13, 2)];
+    expect(ou(sans, { famille: 'Cuisine', derniere: 'Salle d’eau', vue: ecran(100, 0) })).toBe('Chambre');
+    expect(ou(sans, { famille: 'Cuisine', vue: ecran(100, 13) })).toBe('Entrée');
+    // Il n'y a qu'elle : on l'y pose quand même.
+    expect(ou(sans.slice(0, 1), { famille: 'Cuisine' })).toBe('Salle d’eau');
+  });
+
   it('un séjour-cuisine est une cuisine pour le réfrigérateur', () => {
     expect(ou([rect('Séjour-cuisine', 0, 4), rect('Chambre', 4, 6)], { famille: 'Cuisine' })).toBe('Séjour-cuisine');
   });

@@ -19,15 +19,18 @@ describe('la page du plan vierge', () => {
   it('montre le titre et tous les gabarits, sans illustration ni défilement', () => {
     const choisi = jest.fn();
     const surMesure = jest.fn();
+    const logement = jest.fn();
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
-      t = TestRenderer.create(<PlanViergePage onChoose={choisi} onSurMesure={surMesure} />);
+      t = TestRenderer.create(<PlanViergePage onLogement={logement} onChoose={choisi} onSurMesure={surMesure} />);
     });
     // L'illustration dépassait sous la barre d'état : retirée (relevé du patron).
-    expect(t.root.findAllByType(Image)).toHaveLength(0);
+    // Les seules images sont les trois maquettes des logements.
+    expect(t.root.findAllByType(Image)).toHaveLength(3);
     // Trois gabarits par rangée : tout tient sur un écran.
     expect(t.root.findByType(RoomChoice).props.compact).toBe(true);
-    expect(t.root.findAllByType(ScrollView)).toHaveLength(0);
+    // Elle ne défile que si les caractères agrandis la débordent.
+    expect(t.root.findByType(ScrollView).props.alwaysBounceVertical).toBe(false);
     for (const m of MODELES_DE_PIECE) {
       expect(t.root.findAll((n) => n.props.accessibilityLabel === m.nom && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
     }
@@ -37,6 +40,12 @@ describe('la page du plan vierge', () => {
     const libre = t.root.findAll((n) => n.props.accessibilityLabel === 'Sur mesure' && typeof n.props.onPress === 'function')[0];
     act(() => libre.props.onPress());
     expect(surMesure).toHaveBeenCalledTimes(1);
+    const textes = t.root.findAll((n) => typeof n.type === 'string' && typeof n.children[0] === 'string').map((n) => n.children.join(''));
+    expect(textes.slice(0, 7)).toEqual(['Un logement meublé', 'Studio', '30 m²', 'T2', '1 chambre · 46 m²', 'T3', '2 chambres · 64 m²']);
+    expect(textes.join(' ')).toContain('Une pièce');
+    const t2 = t.root.findAll((n) => n.props.accessibilityLabel === 'T2, 1 chambre · 46 m²' && typeof n.props.onPress === 'function')[0];
+    act(() => t2.props.onPress());
+    expect(logement).toHaveBeenCalledWith('t2');
     act(() => t.unmount());
   });
 

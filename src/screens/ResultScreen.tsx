@@ -4,7 +4,6 @@ import { BackChevron } from '../components/BackChevron';
 import { EnTetePage } from '../components/EnTetePage';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { planJamaisEnregistre, rangerLeTravail } from '../ui/miseDeCote';
-import { NOM_EXEMPLE } from '../data/exemple';
 import { annoncer } from '../ui/annoncer';
 import { ChoixOuverture } from '../components/ChoixOuverture';
 import {
@@ -232,6 +231,7 @@ import { circuitsDuLogement } from '../geometry/tableauFini';
 import { buildMaterialPdf, materialFilename, toBase64 } from '../export/pdf';
 import { buildMetreCsv, metreFilename, type RoomMetre } from '../export/csv';
 import { piecesAPlacer } from '../geometry/accroche';
+import { rectangleDe } from '../geometry/retailler';
 import { mentionProvisoire } from '../ui/pieceACote';
 import { buildDxf, dxfFilename } from '../export/dxf';
 import {
@@ -639,8 +639,6 @@ export function ResultScreen() {
   const renameCurrent = useScanStore((s) => s.renameCurrent);
   const saveAsCopy = useScanStore((s) => s.saveAsCopy);
   const dirty = useScanStore((s) => s.dirty);
-  /** L'exemple, jamais gardé : `enregistrerAuto` le laisse de côté, exprès. */
-  const exempleOuvert = useScanStore((s) => !s.currentSaveId && s.scanName === NOM_EXEMPLE);
   const commitCurrent = useScanStore((s) => s.commitCurrent);
   const showFurniture = useScanStore((s) => s.showFurniture);
   const setShowFurniture = useScanStore((s) => s.setShowFurniture);
@@ -2496,9 +2494,9 @@ export function ResultScreen() {
     }
     basculerVue();
     if (geste === 'decorer') setDecorant(true);
-    // Une fois, à l'arrivée.
+    // À l'arrivée, ou quand un logement tout prêt remplit la page « Dessiner ».
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [walls.length === 0]);
   const toutesLesMesures = useScanStore((st) => st.mesures);
   /*
     LA PAGE DE FIN DE SCAN EST CET ÉCRAN, DÉPOUILLÉ (voir `FinDuScan`) : le plan
@@ -2591,6 +2589,11 @@ export function ResultScreen() {
   const ringScale = (Math.max(winW, winH) * 2.4) / 120;
   const [transiting, setTransiting] = useState(false);
   const waveAnim = useRef(new Animated.Value(0)).current;
+  /** Envoyé, l'exemple ou un logement tout prêt est à quelqu'un : il se garde. */
+  const garderCeQuOnEnvoie = () => {
+    if (!useScanStore.getState().currentSaveId) commitCurrent();
+  };
+
   const goExport = () => {
     if (transiting) return;
     setTransiting(true);
@@ -3271,10 +3274,9 @@ export function ResultScreen() {
   /*
     CE PLAN S'ENREGISTRE-T-IL SEUL ? Alors pas de bouton : il clignotait une
     seconde et demie à chaque geste. Il reste là où lui seul enregistre : la
-    retouche d'un plan client (mode Électricité), l'exemple, et après une
-    écriture ratée. Mêmes règles que l'enregistrement automatique plus haut.
+    retouche d'un plan client (mode Électricité), et après une écriture ratée. Mêmes règles que l'enregistrement automatique plus haut.
   */
-  const sEnregistreSeul = (!modeElec || planJamaisEnregistre()) && !exempleOuvert;
+  const sEnregistreSeul = !modeElec || planJamaisEnregistre();
 
   /**
    * « Modifié hier à 18h05 » : la date d'enregistrement du scan ouvert.
@@ -4815,13 +4817,7 @@ export function ResultScreen() {
    * dessins : on n'en choisit pas un à la place de l'électricien, et le
    * geste ne s'offre simplement pas.
    */
-  const estRectangle = (
-    murs: { a: { x: number; z: number }; b: { x: number; z: number } }[],
-  ) =>
-    murs.length === 4 &&
-    murs.every(
-      (w) => Math.abs(w.a.x - w.b.x) < 1e-3 || Math.abs(w.a.z - w.b.z) < 1e-3,
-    );
+  const estRectangle = (murs: WallSeg[]) => rectangleDe(murs) !== null;
 
   /**
    * REPOSER LA PIÈCE À SES COTES, en deux saisies.
@@ -4841,6 +4837,8 @@ export function ResultScreen() {
     // Une pièce dessinée se cote à l'intérieur, de mur à mur — et toute
     // pièce dont le plan connaît le nu : c'est lui que la feuille propose.
     const auNu = !!targetPart && (estDessine(targetPart.walls) || !!targetPart.surface?.nu);
+    const siens = new Set(targetRoom.wallIds ?? []);
+    const accolee = rooms.some((r) => r.id !== roomId && r.wallIds?.some((id) => siens.has(id)));
     /*
       LA COTE SE LIT ET SE VÉRIFIE — revues « Inès » et « Hugo » : « 410 »
       tapé ici faisait un mur de 410 m (une pièce de 311 m²), « 320 × 310 »
@@ -4859,9 +4857,12 @@ export function ResultScreen() {
     const enZ = etendue('z') || targetExtent.depth;
     setPrompt({
       title: auNu ? 'Largeur intérieure (gauche-droite)' : 'Largeur de la pièce (gauche-droite)',
-      subtitle: auNu
-        ? 'De mur à mur. Le coin haut-gauche reste.'
-        : 'Le coin haut-gauche ne bouge pas.',
+      // Accolée, elle s'appuie sur ses voisines, pas toujours sur ce coin-là.
+      subtitle: accolee
+        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines ne changent pas.`
+        : auNu
+          ? 'De mur à mur. Le coin haut-gauche reste.'
+          : 'Le coin haut-gauche ne bouge pas.',
       value: enX.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
@@ -5299,7 +5300,7 @@ export function ResultScreen() {
           un plan » et l'on n'en sortait plus qu'en tuant l'application. Le
           retour est celui de toutes les pages, au même endroit.
         */}
-        <EnTetePage titre={pageVierge ? 'Plan vierge' : undefined} onRetour={sortirDuPlan} />
+        <EnTetePage titre={pageVierge ? 'Dessiner' : undefined} onRetour={sortirDuPlan} />
         <View style={pageVierge ? styles.pleinePage : styles.emptyContainer}>
         {/*
           UN NIVEAU VIDE N'EST PAS UN PLAN VIDE — revue « Hugo » : après
@@ -5329,6 +5330,12 @@ export function ResultScreen() {
         */}
         {pageVierge ? (
           <PlanViergePage
+            onLogement={(cle) => {
+              haptic('succes');
+              useScanStore.getState().ouvrirLogement(cle);
+              // En maquette, le plan restant à l'écran tant qu'elle se prépare.
+              useScanStore.setState({ gesteDOuverture: '3d' });
+            }}
             onTracer={commencerLeTrace}
             onChoose={(m) => {
               setSelectedRoomId(addRoomLibre(m.largeur, m.profondeur, m.nom, { auNu: true }));
@@ -6203,6 +6210,24 @@ export function ResultScreen() {
                       haptic('succes');
                     }),
                   },
+                  // Un logement tout prêt qu'on veut meubler soi-même : un appui, un seul « Annuler ».
+                  ...(useScanStore.getState().objects.length > 0
+                    ? [
+                        {
+                          section: 'Modifier',
+                          label: 'Retirer tous les meubles',
+                          icon: 'supprimer' as const,
+                          hint: 'Les murs, les portes et les prises restent.',
+                          onPress: () => {
+                            // Tous, étages compris : le magasin, pas le niveau à l'écran.
+                            const s = useScanStore.getState();
+                            s.retirerLesMeubles(s.objects.map((o) => o.id));
+                            direRetire('Meubles retirés');
+                            haptic('succes');
+                          },
+                        },
+                      ]
+                    : []),
                   {
                     /**
                      * RECALCULER LES PIÈCES — sur un plan déjà relevé.
@@ -9325,26 +9350,32 @@ export function ResultScreen() {
         onDismiss={lancerPartage}
         onPdf={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           goExport();
         }}
         onObj={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareObj);
         }}
         onMaterial={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareMaterial);
         }}
         onCsv={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareCsv);
         }}
         onDxf={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareDxf);
         }}
         onImage={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareImage);
         }}
       />

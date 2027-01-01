@@ -37,7 +37,7 @@ import type { RoomKind } from '../geometry/furniture';
 export const NOM_EXEMPLE = 'Appartement exemple';
 
 const H = 2.5;
-const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
+export const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
   id,
   type: 'wall',
   a: { x: ax, z: az },
@@ -68,7 +68,7 @@ const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSe
   deux faces (`deuxFaces`), et chaque pièce se compte à son nu. Les façades,
   elles, restent un trait qui est leur face intérieure.
 */
-const refend = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
+export const refend = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
   ...mur(id, ax, az, bx, bz),
   deuxFaces: true,
 });
@@ -78,8 +78,8 @@ const refend = (id: string, ax: number, az: number, bx: number, bz: number): Wal
   l'entrée et de la salle d'eau en plaque de plâtre — en gris sur le plan,
   et la légende du PDF le dit.
 */
-const porteur = (w: WallSeg): WallSeg => ({ ...w, nature: 'porteur' });
-const placo = (w: WallSeg): WallSeg => ({ ...w, nature: 'cloison' });
+export const porteur = (w: WallSeg): WallSeg => ({ ...w, nature: 'porteur' });
+export const placo = (w: WallSeg): WallSeg => ({ ...w, nature: 'cloison' });
 const BRUTS: WallSeg[] = [
   porteur(mur('nord', 0, 0, 8, 0)),
   porteur(mur('est', 8, 0, 8, 6)),
@@ -91,10 +91,13 @@ const BRUTS: WallSeg[] = [
   placo(refend('chambre-sud', 5, 3.6, 8, 3.6)),
 ];
 
-const WALLS = mergeColinear(splitAtJunctions(weldCorners(BRUTS)));
+/** Coupés à leurs jonctions, comme les rend l'iPhone. */
+export const couperLesMurs = (bruts: WallSeg[]): WallSeg[] => mergeColinear(splitAtJunctions(weldCorners(bruts)));
+
+const WALLS = couperLesMurs(BRUTS);
 
 /** Une menuiserie posée sur le trait d'un mur. */
-const baie = (
+export const baie = (
   id: string,
   type: 'door' | 'window' | 'opening',
   ax: number,
@@ -176,14 +179,14 @@ const ITEMS = new Map<string, CatalogItem>(
 /** Le nu d'un REFEND : son axe, moins une demi-épaisseur. Une façade, elle,
  *  s'épaissit vers le dehors : son trait EST son nu (`facesDesMurs`), et un
  *  meuble posé « à l'axe moins NU » contre elle flottait à 7 cm du mur. */
-const NU = WALL_T / 2;
+export const NU = WALL_T / 2;
 
 /**
  * Un meuble du catalogue, posé en (x, z), tourné de `quarts` quarts de tour.
  * Tourné, il échange largeur et profondeur à l'écran — on le pose donc en
  * pensant à son emprise réelle.
  */
-const meuble = (key: string, x: number, z: number, quarts = 0): ObjectData => {
+export const meuble = (key: string, x: number, z: number, quarts = 0): ObjectData => {
   const item = ITEMS.get(key);
   if (!item) throw new Error(`Meuble inconnu du catalogue : ${key}`);
   const t = catalogTransform(item, x, z, 0);
@@ -407,15 +410,51 @@ const PLAFOND_EXEMPLE: { id: string; kind: CeilingKind; at: { x: number; z: numb
 ];
 
 /** Tout ce qu'il faut pour ouvrir l'exemple comme on ouvre un relevé. */
-export function appartementExemple() {
-  const detectees = detectRooms(WALLS);
+export const appartementExemple = (): PlanPret =>
+  assembler({ walls: WALLS, openings: OPENINGS, portes: PORTES, pieces: PIECES, objects: OBJECTS, fixtures: FIXTURES_EXEMPLE, plafond: PLAFOND_EXEMPLE });
+
+/** L'exemple par morceaux : le T2 tout prêt est bâti dessus (voir `logements`). */
+export const DE_L_EXEMPLE = () => ({
+  walls: WALLS,
+  openings: OPENINGS,
+  portes: PORTES,
+  pieces: PIECES,
+  objects: OBJECTS,
+  fixtures: FIXTURES_EXEMPLE,
+  plafond: PLAFOND_EXEMPLE,
+});
+
+export interface PlanPret {
+  walls: WallSeg[];
+  openings: WallSeg[];
+  rooms: { id: string; name: string; wallIds: string[]; kind?: RoomKind }[];
+  objects: ObjectData[];
+  fixtures: Fixture[];
+  ceiling: CeilingFixture[];
+}
+
+/** Ce qu'on écrit à la main : des murs, des baies, des noms, des meubles. */
+export interface Dessin {
+  /** Déjà coupés à leurs jonctions (`couperLesMurs`). */
+  walls: WallSeg[];
+  openings: WallSeg[];
+  portes: Record<string, { dans: string; pivot: 'a' | 'b' }>;
+  pieces: { nom: string; kind?: RoomKind; ici: { x: number; z: number } }[];
+  objects: ObjectData[];
+  fixtures?: Fixture[];
+  plafond?: { id: string; kind: CeilingKind; at: { x: number; z: number }; commands?: string[] }[];
+}
+
+/** D'un dessin, un plan comme le rend un relevé : chaque chose sait sa pièce. */
+export function assembler(d: Dessin): PlanPret {
+  const detectees = detectRooms(d.walls);
   const parts = roomParts(
-    WALLS,
+    d.walls,
     detectees.map((r, i) => ({ id: `exemple-piece-${i + 1}`, wallIds: r.wallIds })),
   );
   const rooms = parts.map((p, i) => {
     const pts = p.surface?.pts ?? [];
-    const qui = PIECES.find((x) => pointInPolygon(x.ici, pts));
+    const qui = d.pieces.find((x) => pointInPolygon(x.ici, pts));
     return {
       id: p.roomId,
       name: qui?.nom ?? `Pièce ${i + 1}`,
@@ -424,13 +463,13 @@ export function appartementExemple() {
     };
   });
   // Chaque meuble retient sa pièce, comme à la pose au doigt.
-  const objects = OBJECTS.map((o) => {
+  const objects = d.objects.map((o) => {
     const ici = { x: o.transform[12], z: o.transform[14] };
     const part = parts.find((p) => pointInPolygon(ici, p.surface?.pts ?? []));
     return { ...o, roomId: part?.roomId };
   });
   // Le plafond appartient à la pièce qui le porte : son circuit, son métré.
-  const ceiling: CeilingFixture[] = PLAFOND_EXEMPLE.flatMap((c) => {
+  const ceiling: CeilingFixture[] = (d.plafond ?? []).flatMap((c) => {
     const part = parts.find((p) => pointInPolygon(c.at, p.surface?.pts ?? []));
     if (!part) return [];
     return [
@@ -444,10 +483,10 @@ export function appartementExemple() {
     ];
   });
   // Chaque porte connaît sa pièce — c'est vers elle que bat son vantail.
-  const openings: WallSeg[] = OPENINGS.map((o) => {
-    const porte = PORTES[o.id];
+  const openings: WallSeg[] = d.openings.map((o) => {
+    const porte = d.portes[o.id];
     const piece = porte ? rooms.find((r) => r.name === porte.dans) : undefined;
     return piece ? { ...o, roomId: piece.id, pivot: porte.pivot } : o;
   });
-  return { walls: WALLS, openings, rooms, objects, fixtures: FIXTURES_EXEMPLE, ceiling };
+  return { walls: d.walls, openings, rooms, objects, fixtures: d.fixtures ?? [], ceiling };
 }

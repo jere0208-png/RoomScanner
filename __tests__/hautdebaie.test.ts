@@ -14,11 +14,14 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import type { AbordsDeBaie, HautDeBaie, ScanResult, SurfaceData } from 'react-native-room-scan';
-import { coffresADemander } from '../src/geometry/coffreLidar';
+import { COFFRES_LUS, coffresADemander } from '../src/geometry/coffreLidar';
 import { avecLesHautsLus, lireLeHaut, trancher, type HautLu } from '../src/geometry/hautDeBaie';
 import { bilanDesReliefs, phrasesDesMesures } from '../src/geometry/reliefs';
 import { useScanStore } from '../src/store/scanStore';
 import { balayer, CONDITIONS, filmerLaBaie, hasard, MISES_EN_SCENE, NUS, PIEGES, tirer, type Famille } from '../tools/epreuves/scenesDuScan';
+
+// Ces épreuves jugent la boîte elle-même ; livrée éteinte, voir `coffreeteint`.
+COFFRES_LUS.poser = true;
 
 const st = () => useScanStore.getState();
 const idDe = (court: string) =>
@@ -191,6 +194,14 @@ describe('du relevé au plan', () => {
     expect(baie('f2')).toMatchObject({ hautVu: 'pasRegarde' });
     for (const id of ['f1', 'f2', 'f3']) expect([baie(id).coffre, baie(id).coffreSaillie]).toEqual([undefined, undefined]);
     expect(coffresADemander(st().openings).map((o) => o.id)).toEqual([idDe('f3')]);
+  });
+
+  it('éteint (`COFFRES_LUS`) : aucune boîte, aucune question ; l’indice qu’il y a un coffre reste', () => {
+    COFFRES_LUS.poser = false;
+    try { st().finalize(avecLesHautsLus(releve())); } finally { COFFRES_LUS.poser = true; }
+    expect(baie('f0')).toMatchObject({ hautVu: 'coffre' });
+    for (const id of ['f0', 'f1', 'f2', 'f3']) expect([baie(id).coffre, baie(id).coffreSaillie]).toEqual([undefined, undefined]);
+    expect(coffresADemander(st().openings)).toEqual([]);
   });
 
   it('« Oui » pose la boîte profonde, et se défait ; « Non » se retient', () => {

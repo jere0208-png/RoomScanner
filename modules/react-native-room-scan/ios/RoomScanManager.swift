@@ -1599,6 +1599,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
       // De quoi trancher « regardé, rien » : lu par le JavaScript, puis jeté.
       if !livraison.abords.isEmpty { sortie["abords"] = livraison.abords }
       if !livraison.devants.isEmpty { sortie["devants"] = livraison.devants }
+      if !livraison.dessusDesMurs.isEmpty { sortie["dessusDesMurs"] = livraison.dessusDesMurs }
       /*
         L'ENCADREMENT RÉEL DES BAIES : où le mur plein reprend, de chaque côté
         et sous l'appui (voir `profilsDesTableaux`).
