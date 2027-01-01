@@ -6085,10 +6085,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   // Une cote reposée se recalcule, un coin se ressoude : cela bouge de quelques
   // microns, et le plan est le même. Au dixième de millimètre, rien ne se voit.
   // Et « rien » s'écrit de deux façons (champ absent, ou `null`) : c'est le même rien.
-  const auDixieme = (_: string, v: unknown) =>
-    typeof v === 'number' ? Math.round(v * 1e4) / 1e4 + 0 : v ?? undefined;
-  const pareil = (a: unknown, b: unknown) =>
-    JSON.stringify(a ?? null, auDixieme) === JSON.stringify(b ?? null, auDixieme);
+  // L'écart se mesure, il ne s'arrondit pas : quinze microns à cheval sur un
+  // arrondi passaient pour un geste, et « Annuler » ne montrait rien.
+  const pareil = (a: unknown, b: unknown): boolean => {
+    if (a === b || (a ?? null) === (b ?? null)) return true;
+    if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-4;
+    if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+    const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+    return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => pareil(x[k], y[k]));
+  };
   const pointVide = (point: Snapshot, st: ScanState): boolean => {
     if (point.renomme) return false;
     return (Object.keys(point) as (keyof Snapshot)[]).every((k) => {
@@ -6110,14 +6115,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * ramené où il était) laisse un point de reprise pareil à ce qu'on voit :
    * on touchait « Annuler », rien ne bougeait, et l'on croyait avoir mal
    * appuyé. Ces points-là se jettent, et la marque d'enregistrement recule
-   * d'autant.
+   * d'autant. Rend le plus ancien point jeté.
    */
   const jeterLesPointsVides = (auPlus = Infinity) => {
     const st = get();
+    let jete: Snapshot | undefined;
     for (let k = 0; k < auPlus && history.length > 0 && pointVide(history[history.length - 1], st); k++) {
-      history.pop();
+      jete = history.pop();
       if (savedDepth > history.length) savedDepth--;
     }
+    return jete;
   };
   /**
    * LA CLOISON DESSINÉE AVANT LE TOUR — juge de « Dessiner » : on trace le
@@ -6243,11 +6250,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Fondu dans le geste d'avant (quatre « Pivoter » de suite), il a pu le ramener à son départ.
       const fondu = siens === 0;
       if (fondu && pointsFondus === fondus) return rendu;
-      const avant = history.length;
-      jeterLesPointsVides(Math.max(1, siens));
-      if (history.length < avant) {
+      const jete = jeterLesPointsVides(Math.max(1, siens));
+      if (jete) {
         lastKey = '';
-        set({ dirty: fondu ? salePourDeBon(get()) : dirty, canUndo: history.length > 0 });
+        /*
+          RIEN NE BOUGE, PAS MÊME DE SEIZE MICRONS — juge de la fonction : un coin tiré
+          que l'équerre ramène retombait sur l'angle droit exact. Trop peu pour se voir,
+          donc pour s'annuler ; mais le plan avait changé sans aucun « Annuler » à lui.
+        */
+        const { walls, openings, objects, rooms, fixtures, ceiling } = jete;
+        rendreLEtat({ walls, openings, objects, rooms, fixtures, ceiling, dirty: fondu ? salePourDeBon(get()) : dirty, canUndo: history.length > 0 });
       }
       return rendu;
     };
