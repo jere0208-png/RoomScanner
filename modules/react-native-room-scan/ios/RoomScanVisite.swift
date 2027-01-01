@@ -855,7 +855,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private var sommeilPrevu = false
 
   private func reveiller(_ duree: Double = 0.6) {
-    if !(phase == .prepare && vue.isPlaying) {
+    // Sans scène, rien à dessiner ; et l'affichage tourne même hors de l'écran.
+    if phase != .vide, !(phase == .prepare && vue.isPlaying) {
       vue.isPlaying = true
       vue.setNeedsDisplay()
     }
@@ -870,10 +871,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     DispatchQueue.main.asyncAfter(deadline: finDuReveil) { [weak self] in
       guard let self = self else { return }
       // Tant que la première image se prépare, on ne touche à rien.
-      if self.phase == .prepare {
-        self.finDuReveil = DispatchTime.now() + 0.3
-        self.relancerLeDessin()
-      }
+      if self.phase == .prepare { self.finDuReveil = DispatchTime.now() + 0.3 }
       if DispatchTime.now() < self.finDuReveil {
         self.planifierSommeil()
         return
@@ -881,22 +879,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       self.sommeilPrevu = false
       self.vue.isPlaying = false
     }
-  }
-
-  /**
-   UNE IMAGE QUI N'A MÊME PAS COMMENCÉ se redemande : changer de place endort parfois
-   le dessin, et la maquette attendait qu'une autre vue le réveille (20 s, film du
-   01/01/2027). Commencée, on n'y touche plus : voir plus bas.
-   */
-  private func relancerLeDessin() {
-    verrouDeCourse.lock()
-    let parti = dessinParti
-    verrouDeCourse.unlock()
-    guard !parti else { return }
-    journal.noter("relance \(cle)")
-    vue.isPlaying = false
-    vue.isPlaying = true
-    vue.setNeedsDisplay()
   }
 
   /*
@@ -1578,6 +1560,19 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private func accrocherIci(_ ouvrage: Ouvrage?, numero n: Int) {
     // Une reconstruction plus récente est partie : elle contient celle-ci.
     guard let o = ouvrage, numero.estToujours(n) else { return }
+    /*
+      D'ABORD L'ABRI, LA SCÈNE AU TOUR SUIVANT. Entrer dans la fenêtre attend l'image
+      en cours ; la scène donnée avant, le dessin partait parfois entre les deux et
+      l'écran attendait toute la compilation (4 passages sur 10, jusqu'à 48 s, piles
+      du 01/01/2027). Sans scène, la vue s'installe sans attendre personne.
+    */
+    if phase == .vide, abri == nil, !(o.bati ?? []).isEmpty, !vue.bounds.isEmpty, let ici = vue.window {
+      vue.layoutIfNeeded()
+      vue.removeFromSuperview()
+      mettreALAbri(ici)
+      DispatchQueue.main.async { [weak self] in self?.accrocherIci(ouvrage, numero: n) }
+      return
+    }
     enChantier = []
     journal.noter("accrochee \(cle)")
     if let d = o.dehors {
@@ -1622,32 +1617,6 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       }
     }
     placerLesJours()
-    if phase == .vide {
-      let vide = gBati.childNodes.isEmpty
-      // Sans taille, elle ne dessinerait jamais.
-      let ici = vide || vue.bounds.isEmpty ? nil : vue.window
-      /*
-        TOUT EST ÉCRIT AVANT QUE LE DESSIN NE COMMENCE. SceneKit garde pour la fin
-        du tour ce que le fil de l'interface change ; la première image partie entre
-        deux, l'écran l'attendait (jusqu'à 5,6 s sur l'iPhone simulé). Hors de
-        l'écran, rien ne se dessine : la scène s'y pose, puis la vue va à l'abri.
-      */
-      if ici != nil {
-        vue.layoutIfNeeded()
-        vue.removeFromSuperview()
-      }
-      SCNTransaction.flush()
-      vue.scene = scene
-      vue.pointOfView = oeil
-      SCNTransaction.flush()
-      phase = vide ? .libre : .prepare
-      // Occupée avant d'entrer dans la fenêtre : ses marges et sa taille y touchaient encore la scène.
-      vue.occupee = phase == .prepare
-      if let ici = ici {
-        mettreALAbri(ici)
-        SCNTransaction.flush()
-      }
-    }
     if !premiereAnnoncee && !gBati.childNodes.isEmpty {
       verrouDeCourse.lock()
       imagesAGuetter = 2
@@ -1656,7 +1625,21 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       dessinParti = false
       verrouDeCourse.unlock()
     }
+    guard phase == .vide else {
+      reveiller()
+      return
+    }
+    /*
+      LA SCÈNE EN DERNIER, et plus rien ensuite : tout est écrit avant que le dessin
+      ne parte, et il ne part qu'ici.
+    */
+    SCNTransaction.flush()
+    phase = gBati.childNodes.isEmpty ? .libre : .prepare
+    vue.occupee = phase == .prepare
+    vue.scene = scene
+    vue.pointOfView = oeil
     reveiller()
+    SCNTransaction.flush()
   }
 
   /// Le numéro de la commande dont les sols sont à l'écran : l'ombre peinte doit être la leur.
