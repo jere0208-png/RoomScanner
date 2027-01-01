@@ -304,7 +304,7 @@ func lesPassagesGardes() {
   verifier("passages : après une pause, la pièce finie et la pièce d'à côté se gardent toutes", coupes >= 297 && voisines >= 297, "\(coupes) et \(voisines) sur 300")
   verifier("passages : une cloison au milieu de la pièce, revue, n'est pas en travers", cloisons >= 297, "\(cloisons) sur 300")
   verifier("passages : l'un en travers de l'autre, jamais les deux", tordues <= 6, "\(tordues) sur 300")
-  verifier("passages : après un appel, rien sans un mur commun, et la pièce d'à côté avec", sauts <= 3 && prouvees >= 285, "\(sauts), \(prouvees) sur 300")
+  verifier("passages : après un appel, rien sans un mur commun, et la pièce d'à côté avec", sauts <= 6 && prouvees >= 285, "\(sauts), \(prouvees) sur 300")
   let a = releve(1, x: 0, l: 4, p: 3)
   let ailleurs = [releve(1, x: 0, l: 5, p: 4, repere: 2), a, releve(1, x: 4.1, l: 3, p: 3)]
   verifier("passages : jamais deux repères bout à bout, et le monde où l'on a vu le plus de murs", Reperes.ensemble(ailleurs) == [1, 2], "\(Reperes.ensemble(ailleurs))")

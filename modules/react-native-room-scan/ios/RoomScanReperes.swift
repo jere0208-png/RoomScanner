@@ -594,14 +594,15 @@ enum Reperes {
       for i in 0..<n {
         let p = SIMD2<Float>(m.centre.x, m.centre.z) + axe * (((Float(i) + 0.5) / Float(n) - 0.5) * m.largeur)
         tout += 1
-        if b.sols.contains(where: { auMilieu(p, $0) }), !b.murs.contains(where: { pres(p, $0) }) { dedans += 1 }
+        if b.sols.contains(where: { auMilieu(p, $0) }), !b.murs.contains(where: { longe(p, axe, $0) }) { dedans += 1 }
       }
     }
     return tout > 0 ? Float(dedans) / Float(tout) : 0
   }
 
-  private static func pres(_ p: SIMD2<Float>, _ m: Surface) -> Bool {
-    guard let u = m.axe else { return false }
+  /// Ce point d'un mur d'axe `v` est-il sur ce mur-là, dans le même sens ? Un mur qui le coupe ne compte pas.
+  private static func longe(_ p: SIMD2<Float>, _ v: SIMD2<Float>, _ m: Surface) -> Bool {
+    guard let u = m.axe, abs(u.x * v.x + u.y * v.y) > 0.98 else { return false }
     let d = p - SIMD2<Float>(m.centre.x, m.centre.z)
     return abs(d.y * u.x - d.x * u.y) < BORD && abs(d.x * u.x + d.y * u.y) < m.largeur / 2 + BORD
   }
