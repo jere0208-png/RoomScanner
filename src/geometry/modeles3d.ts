@@ -1041,23 +1041,28 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     const zP = surMur ? sens * (D / 2 + 0.045) : 0;
     const yR = H + 0.085;
     const jour = surMur ? W : passage;
+    /** Le mur libre de ce côté (voir `buildScene`), et le débord du panneau sur le nu de la baie. */
+    const place = (versT: 1 | -1): number => {
+      const dit = attribut(c, 'PorteLogement')?.split('/')[versT < 0 ? 0 : 1];
+      return dit === undefined ? Infinity : Number(dit) / 100 + (surMur ? 0.03 : 0);
+    };
     /** Un panneau : le bord `versT` qu'il gagne en s'ouvrant, son centre fermé, sa largeur, sa course. */
     const panneau = (versT: 1 | -1, x0: number, l: number, course: number, cle: string) => {
       const part = borne((Number(attribut(c, cle) ?? 0) || 0) / 100, 0, 1);
       const x = x0 + versT * part * course;
-      // Rentré dans le mur, il s'arrête où le mur s'arrête : rien ne ressort de l'autre côté de l'angle.
-      const dit = attribut(c, 'PorteLogement')?.split('/')[versT < 0 ? 0 : 1];
-      const logement = surMur || dit === undefined ? Infinity : Number(dit) / 100;
+      // Il s'arrête où le mur s'arrête, ou au premier meuble : rien ne ressort de l'autre côté de l'angle.
+      const logement = place(versT);
       const [p0, p1] = [Math.max(x - l / 2, -W / 2 - logement), Math.min(x + l / 2, W / 2 + logement)];
       a.boite(p0, p1, 0.008, 0.008 + (surMur ? H + 0.02 : hV), zP - e / 2, zP + e / 2, 'laque', teinte, { r: 0.004 });
       const xp = x - versT * (l / 2 - 0.07);
-      for (const cote of [-1, 1]) {
+      if (xp > p0 && xp < p1) for (const cote of [-1, 1]) {
         const zf = zP + cote * (e / 2);
         a.boite(xp - 0.013, xp + 0.013, 0.94, 1.16, zf - cote * 0.001, zf + cote * (surMur ? 0.012 : 0.004), 'noir', TEINTES.noir, { r: 0.003 });
       }
       if (!surMur) return;
       // Ses deux galets sur le rail.
       for (const k of [-0.32, 0.32]) {
+        if (x + k * l < p0 || x + k * l > p1) continue;
         a.boite(x + k * l - 0.014, x + k * l + 0.014, H - 0.06, yR + 0.02, zP + sens * 0.02, zP + sens * 0.028, 'noir', TEINTES.noir, { r: 0.003 });
         a.tube([x + k * l, yR + 0.03, zP + sens * 0.006], [x + k * l, yR + 0.03, zP + sens * 0.03], 0.034, 0.034, 'noir', TEINTES.noir, { seg: 16 });
       }
@@ -1069,7 +1074,8 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     } else panneau(premier, 0, surMur ? W + 0.06 : passage + 0.02, jour, 'PorteGlisse');
     // Le rail apparent, du bord de la baie au bout de la course ; un seul pour deux panneaux.
     if (surMur) {
-      const [r0, r1] = double ? [-(W + 0.05), W + 0.05] : [premier * -(W / 2 + 0.05), premier * (W * 1.5 + 0.05)];
+      const bout = (v: 1 | -1, course: number) => v * (W / 2 + Math.min(course + 0.05, Math.max(0.05, place(v))));
+      const [r0, r1] = double ? [bout(-1, W / 2), bout(1, W / 2)] : [premier * -(W / 2 + 0.05), bout(premier, W)];
       a.boite(r0, r1, yR - 0.018, yR + 0.018, zP - 0.006, zP + 0.006, 'noir', TEINTES.noir, { r: 0.003 });
     }
     return;
