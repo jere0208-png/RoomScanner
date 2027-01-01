@@ -12,7 +12,8 @@
  * posent dessus.
  */
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { estSombre, PLAFOND_BARRE, themedStyles, useTheme, type Palette } from '../theme';
@@ -148,7 +149,7 @@ export function ToolPill({
   const styles = getStyles(c);
   const eteint = !!vide;
   const { cellule, toucher } = useAppui(vide, false, onPress);
-  const teinte = eteint ? c.inkFaint : active ? c.blue : c.ink;
+  const teinte = eteint ? c.inkFaint : active ? c.bleuTexte : c.ink;
   return (
     <View style={auMot ? styles.caseAuMot : styles.case} ref={cellule}>
       <Presse

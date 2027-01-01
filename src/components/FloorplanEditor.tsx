@@ -7,10 +7,10 @@ import {
   type GestureResponderEvent,
   type GestureResponderHandlers,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, {
   Circle,
   ClipPath,
@@ -1139,6 +1139,10 @@ function MotEnVol({ piece, t, ...texte }: { piece: string; t: string } & Omit<Re
   return <SvgText {...texte}>{mot}</SvgText>;
 }
 
+/** Le nom d'une pièce, tel que VoiceOver le dit : entier, même quand le plan l'abrège. */
+export const ditLaPiece = (nom: string, surface: { area: number } | null | undefined) =>
+  [nom || 'Pièce sans nom', surface && `${frM2(surface.area)} mètres carrés`].filter(Boolean).join(', ');
+
 const etendueEcrite = (s: Parameters<typeof etendueDeLaPiece>[0]) => {
   const e = etendueDeLaPiece(s);
   return `${e.width.toFixed(2)} × ${e.depth.toFixed(2)} m`.replace(/\./g, ',');
@@ -1249,6 +1253,7 @@ function ChoixSousLeDoigt({
         style={StyleSheet.absoluteFill}
         activeOpacity={1}
         onPress={onFermer}
+        accessibilityRole="button"
         accessibilityLabel="Fermer le choix"
       />
       <View pointerEvents="none" style={[styles.choixDoigt, { left: choix.x - 9, top: choix.y - 9 }]} />
@@ -5036,6 +5041,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               return (
                 <Rect
                   key={`prise-${f.id}`}
+                  // Sans lui, le meuble a un nom que VoiceOver ne trouve jamais. En lecture, vingt-six meubles sépareraient les pièces des boutons.
+                  accessible={editable}
                   accessibilityLabel={`Meuble ${frCategory(f.category)}`}
                   x={-w / 2}
                   y={-d / 2}
@@ -5055,7 +5062,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             })}
       </>
     );
-  }, [onSelectObject, prenable, objects, partOf, facesPlan, mTraits, rotTraits]);
+  }, [onSelectObject, prenable, editable, objects, partOf, facesPlan, mTraits, rotTraits]);
 
   const coucheDesMassifs = useMemo(() => {
     if (!mTraits) return null;
@@ -5069,6 +5076,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               .map((p) => `${p.x},${p.y}`)
               .join(' ')}
             fill={c.ink}
+            accessible={editable && !!onRecoin}
+            accessibilityLabel="Recoin fermé"
             // Un placard fermé sans porte se poche aussi : un appui le déclare.
             onPress={
               editable && onRecoin
@@ -5209,7 +5218,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 angle={angle}
                 texte={longueurDuTroncon(w, ri, pose).toFixed(2).replace('.', ',')}
                 corps={corpsDesCotes.troncon}
-                teinte={run.kind === 'mur' ? c.inkSoft : c.blue}
+                teinte={run.kind === 'mur' ? c.inkSoft : c.bleuTexte}
                 trait={c.inkFaint}
                 fond={c.surface}
                 voile={0.92}
@@ -5273,7 +5282,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               droit>
             <G pointerEvents="none" testID={`repere-${r.texte}`}>
               <Rect x={p.x - larg / 2} y={p.y - 7.5} width={larg} height={15} rx={4} fill={c.surface} stroke={c.blue} strokeWidth={1} />
-              <SvgText x={p.x} y={p.y + 3.6} fontSize={10} fontWeight="700" fill={c.blue} textAnchor="middle">
+              <SvgText x={p.x} y={p.y + 3.6} fontSize={10} fontWeight="700" fill={c.bleuTexte} textAnchor="middle">
                 {r.texte}
               </SvgText>
             </G>
@@ -5298,6 +5307,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               return (
                 <Polygon
                   key={`pier-hit-${w.id}-${ri}`}
+                  accessible
+                  accessibilityLabel="Retour de mur"
                   points={pts}
                   fill="transparent"
                   stroke="transparent"
@@ -5543,6 +5554,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             <CacheEnVol key={o.id} baie={o.id}>
               <G
                 testID={`baie-${o.id}`}
+                accessible={editable}
+                accessibilityLabel={actes.current.cibleDeLaBaie(o.id).libelle}
                 onPress={
                   prenable && onSelectOpening
                     ? () => actes.current.toucher(actes.current.cibleDeLaBaie(o.id), () => actes.current.appuiSurLaBaie(o.id))
@@ -5953,13 +5966,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             fill:
               t.role === 'nom' || t.role === 'ligne'
                 ? selectedRoomId === part.roomId && editable
-                  ? c.blue
+                  ? c.bleuTexte
                   : c.ink
                 : t.role === 'aire'
                   ? roomName !== ''
                     ? c.inkSoft
                     : c.ink
-                  : c.inkFaint,
+                  : // Les dimensions aussi : le gris pâle tombait à 3,6:1 sur un sol, en sombre.
+                    c.inkSoft,
             bold: t.role === 'nom' || t.role === 'ligne' || t.role === 'invite' || roomName === '',
           }));
           const p = mMots.toPx(pos);
@@ -5974,7 +5988,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               mots={car.textes.map((t) => t.t).join('\n')}
               // Un point d'air autour : le liseré du texte déborde de sa boîte.
               boite={{ x: p.x - wpx / 2 - 2, y: p.y - hpx / 2 - 2, w: wpx + 4, h: hpx + 4 }}>
-              <G>
+              {/* Le dessin est muet pour VoiceOver : la pièce se dit d'un seul nom, et l'appui double la choisit comme le doigt. */}
+              <G accessible accessibilityLabel={ditLaPiece(roomName, part.surface)}>
                 <Rect
                   x={p.x - wpx / 2}
                   y={p.y - hpx / 2}
@@ -6171,8 +6186,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const pose = posesDesCotes.get(`w:${w.id}`);
       if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return [];
       const ancre = pose.attache ?? pose.pied ?? pose;
-      const p = plaqueDeCote(`${(longueurDuCote(w, pose) ?? segLength(w)).toFixed(2)} m`, corpsDesCotes.mur);
-      return [{ id: w.id, ancre, p, x: pose.x - ancre.x, y: pose.y - ancre.y, angle: lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle }];
+      const long = (longueurDuCote(w, pose) ?? segLength(w)).toFixed(2);
+      const p = plaqueDeCote(`${long} m`, corpsDesCotes.mur);
+      return [{ id: w.id, nom: `Mur de ${long.replace('.', ',')} mètres`, ancre, p, x: pose.x - ancre.x, y: pose.y - ancre.y, angle: lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle }];
     });
   }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
   /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. */
@@ -6196,8 +6212,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const doigtsDesCotes = useMemo(() => {
     if (!cotesAToucher) return null;
     const cibles = (cle: string, autour: number, choisir: (id: string) => () => void) =>
-      cotesAToucher.map(({ id, ancre, p, x, y, angle }) => (
-        <SousLeMot key={`${cle}-cote-${id}`} ancre={ancre} reduit={reduitCotes} onPress={choisir(id)}>
+      cotesAToucher.map(({ id, nom, ancre, p, x, y, angle }) => (
+        // VoiceOver choisit le mur par son chiffre ; la marge autour du chiffre ne se lit pas en plus.
+        <SousLeMot key={`${cle}-cote-${id}`} accessible={!autour} accessibilityLabel={nom} ancre={ancre} reduit={reduitCotes} onPress={choisir(id)}>
           <Rect
             x={x - p.w / 2 - autour}
             y={y - p.h / 2 - autour}
@@ -6228,6 +6245,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               <SousLeMot
                 key={`doigt-photo-${ph.id}`}
                 testID={`doigt-photo-${ph.id}`}
+                accessible
+                accessibilityLabel="Photo du mur"
                 ancre={mMots.toPx(facePoint(face, faceX(face, ph.along), 0.14))}
                 reduit={reduitNoms}
                 onPress={() => onSelectPhoto(ph.id)}>
@@ -6351,7 +6370,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         <EtiquetteDuPlan key={i} ancre={ancre} boite={{ x: m.x - w / 2, y: m.y - h / 2, w, h }} mots={texte} droit max={ENCRE_MAX_DU_CHOISI}>
           <G testID="degagement">
             <Rect x={m.x - w / 2} y={m.y - h / 2} width={w} height={h} rx={5} fill={c.surface} opacity={0.94} />
-            <SvgText x={m.x} y={m.y + 3.9} fill={c.blue} fontSize={11} fontWeight="800" textAnchor="middle">
+            <SvgText x={m.x} y={m.y + 3.9} fill={c.bleuTexte} fontSize={11} fontWeight="800" textAnchor="middle">
               {texte}
             </SvgText>
           </G>
@@ -6371,7 +6390,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         angle={lectureDuTrait(A, B, mMots!.tour).angle}
         texte={texte}
         gras="800"
-        teinte={c.blue}
+        teinte={c.bleuTexte}
         fond={c.surface}
       />
     );
@@ -6429,7 +6448,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 angle={angle}
                 texte={touche ? mesure.replace(' m', '') : mesure}
                 gras="800"
-                teinte={c.blue}
+                teinte={c.bleuTexte}
                 fond={c.surface}
               />
             );
@@ -6451,7 +6470,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const p = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
           const texte = texteDeMesure(m);
           const w = largeurDeMesure(texte);
-          const encreDuMot = vive || cle === selectedMesureId ? c.blue : c.ink;
+          const encreDuMot = vive || cle === selectedMesureId ? c.bleuTexte : c.ink;
           return (
             <EtiquetteDuPlan key={cle} ancre={p} boite={{ x: p.x - w / 2 - 1, y: p.y - 11, w: w + 2, h: 22 }} mots={texte} droit max={ENCRE_MAX_DU_CHOISI}>
               <G>
@@ -6830,6 +6849,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     y2={b2.y}
                     marge={26}
                     strokeLinecap="round"
+                    accessible
+                    accessibilityLabel="Poser le mur ici"
                     onPress={() => onPose?.(pose.id)}
                   />
                 </G>
@@ -7175,7 +7196,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               const choisie = cle === selectedMesureId;
               const encre = vive || choisie ? c.blue : c.ink;
               return (
-                <G key={cle} onPress={choisirLaMesure(cle, vive)}>
+                <G key={cle} accessible={!vive && editable} accessibilityLabel={`Mesure de ${texteDeMesure(m)}`} onPress={choisirLaMesure(cle, vive)}>
                   {!vive && editable ? (
                     <>
                       <LigneAViser x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} marge={22} />
@@ -8098,7 +8119,7 @@ const CoteDuMur = React.memo(function CoteDuMur({
       texte={`${(direct ?? longueur ?? segLength(w)).toFixed(2).replace('.', ',')} m`}
       corps={corps}
       gras="600"
-      teinte={selected ? c.blue : c.inkSoft}
+      teinte={selected ? c.bleuTexte : c.inkSoft}
       trait={c.inkFaint}
       fond={c.surface}
       voile={0.92}
@@ -10040,7 +10061,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 7,
   },
-  pierNoteTitle: { color: c.blue, fontSize: 12, fontWeight: '600' },
+  pierNoteTitle: { color: c.bleuTexte, fontSize: 12, fontWeight: '600' },
   pierNoteHint: {
     color: c.inkSoft,
     fontSize: 10,

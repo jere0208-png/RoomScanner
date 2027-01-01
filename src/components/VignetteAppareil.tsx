@@ -8,7 +8,8 @@
  * et le dock de l'établi montrent la même chose : elle vit ici, une fois.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { VignetteProduit } from './VignetteProduit';
 import { FIXTURES, type FixtureKind } from '../geometry/electrical';
 import { useTheme } from '../theme';

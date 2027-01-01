@@ -17,7 +17,8 @@
  * retire-la »). Les gabarits, trois par rangée, tiennent sur un écran.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../../components/Texte';
 import { RoomChoice, type RoomModel } from '../../components/RoomChoice';
 import { PLAFOND_TITRE } from '../../components/EnTetePage';
 import { themedStyles, useTheme, type Palette } from '../../theme';

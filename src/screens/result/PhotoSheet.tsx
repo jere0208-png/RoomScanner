@@ -7,7 +7,8 @@
  * supprimé entre-temps est dit plutôt que laissé vide.
  */
 import React from 'react';
-import { Image, Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Modal, Pressable, useWindowDimensions, View } from 'react-native';
+import { Text } from '../../components/Texte';
 import { AlerteHote } from '../../components/AlerteHote';
 import { PLAFOND_BARRE, useTheme } from '../../theme';
 import { segLength, type WallSeg } from '../../geometry/floorplan';

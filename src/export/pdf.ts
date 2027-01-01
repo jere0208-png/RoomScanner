@@ -169,6 +169,7 @@ import { cotesExterieures, ECART_DE_COTE } from '../geometry/cotes3d';
 import { arrondiM2, frM2 } from '../ui/mots';
 import { angleDeLecture } from '../ui/feuilleDuPlan';
 import { nomDeFichier } from './nomDeFichier';
+import { tenirLesSignes } from '../ui/insecable';
 
 const PAGE_W = 595;
 const PAGE_H = 842;
@@ -8923,7 +8924,8 @@ function wrapText(str: string, size: number, maxW: number, gras = false): string
   const place = Math.max(size * 4, maxW - 1);
   const out: string[] = [];
   let line = '';
-  for (const word of str.split(' ')) {
+  // « : » et « m » ne commencent pas une ligne ; écrite, l'insécable est une espace (voir `REMPLACE`).
+  for (const word of tenirLesSignes(str).split(' ')) {
     if (line && largeurDuTexte(`${line} ${word}`, size, gras) > place) {
       if (line) out.push(line);
       line = word;

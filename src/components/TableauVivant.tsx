@@ -18,7 +18,9 @@
  *   court, comme sous le pouce.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import type { DepartExistant, Implantation, ModuleImplante } from '../geometry/existant';
 import { radius, useTheme, type Palette } from '../theme';
@@ -151,7 +153,7 @@ export function TableauVivant({
                       return (
                         <View key={k} style={[s.place, { width: pas - 2 }, garde && s.placeReserve]}>
                           {k === 0 && !garde ? (
-                            <Text style={[s.plus, visee && { color: c.blue }]}>+</Text>
+                            <Text style={[s.plus, visee && { color: '#8AB0FF' /* La place est sombre dans les deux thèmes. */ }]}>+</Text>
                           ) : garde ? (
                             <Svg width={9} height={9} viewBox="0 0 24 24">
                               <Path d={CADENAS} fill={c.inkFaint} />
@@ -193,6 +195,10 @@ function Module({
   /* IL SE CLIPSE : il tombe d'un rien et se pose d'un ressort court. */
   const arrivee = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (reduireLesAnimations()) {
+      arrivee.setValue(1);
+      return;
+    }
     Animated.spring(arrivee, {
       toValue: 1,
       stiffness: 420,
@@ -414,6 +420,7 @@ export function usePulsation(cle: string | number): Animated.Value {
       premier.current = false;
       return;
     }
+    if (reduireLesAnimations()) return;
     v.setValue(0.92);
     Animated.timing(v, { toValue: 1, duration: 260, easing: Easing.out(Easing.back(2.2)), useNativeDriver: true }).start();
   }, [cle, v]);

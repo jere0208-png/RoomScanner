@@ -19,10 +19,10 @@ import {
   PanResponder,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, {
   Circle,
@@ -1229,6 +1229,7 @@ export function WallElevation({
       <Text style={styles.fieldLabel} maxFontSizeMultiplier={PLAFOND_BARRE}>{label}</Text>
       <View style={styles.fieldBox}>
         <TextInput
+          accessibilityLabel={`${label}, en centimètres`}
           style={styles.fieldInput}
           maxFontSizeMultiplier={PLAFOND_BARRE}
           value={editing === key ? draft : selected ? String(cm(value)) : '—'}
@@ -1390,7 +1391,7 @@ export function WallElevation({
         {/* La sortie qui ABANDONNE, à gauche ; celle qui GARDE, à droite. */}
         <CroixFermer lieu="page" nom="Fermer sans garder" onFermer={fermerSansGarder} />
         <View style={styles.enteteTextes}>
-          <Text style={styles.titre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          <Text accessibilityRole="header" style={styles.titre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
             {titreDuMur}
           </Text>
           {/* Les cotes sont sur le dessin, et « Autre face » mène au dos : la voix les dit encore. */}
@@ -2475,6 +2476,7 @@ export function WallElevation({
                           actif && styles.ensSegItemOn,
                         ]}
                         accessibilityLabel={sd.label}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => appliquer(sd.key, fusion.centre)}
                       >
                         <Svg width={18} height={18} viewBox="0 0 24 24">
@@ -2522,6 +2524,7 @@ export function WallElevation({
                           styles.ensSegLarge,
                           actif && styles.ensSegItemOn,
                         ]}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => appliquer(fusion.cote, opt.on)}
                       >
                         <Text
@@ -2617,6 +2620,7 @@ export function WallElevation({
                         hitSlop={{ top: 6, bottom: 6 }}
                         style={[styles.hauteur, actif && styles.hauteurOn]}
                         accessibilityLabel={`${cm(v)} cm`}
+                        accessibilityState={{ selected: actif }}
                         onPress={() => {
                           moveFixture(selected.id, selected.along, v);
                           haptic('leger');
@@ -2639,6 +2643,8 @@ export function WallElevation({
                 <View style={styles.pave}>
                   <Presse
                     style={styles.pavePas}
+                    // « 5 cm » seul ne dit pas que c'est le pas des flèches.
+                    accessibilityLabel={`Pas des flèches : ${Math.round(pas * 100)} cm`}
                     onPress={() => setPas(pas === 0.01 ? 0.05 : 0.01)}
                   >
                     <Text style={styles.pavePasText} maxFontSizeMultiplier={PLAFOND_BARRE}>{`${Math.round(
@@ -3450,7 +3456,7 @@ const getStyles = themedStyles((c: Palette) =>
       paddingVertical: 10,
     },
     fusionHead: { flexDirection: 'row', alignItems: 'center' },
-    fusionTitle: { color: c.blue, fontSize: 13, fontWeight: '600', flex: 1 },
+    fusionTitle: { color: c.bleuTexte, fontSize: 13, fontWeight: '600', flex: 1 },
     fusionNon: { color: c.inkFaint, fontSize: 12.5, fontWeight: '700' },
     fusionRule: {
       color: c.inkSoft,
@@ -3531,7 +3537,7 @@ const getStyles = themedStyles((c: Palette) =>
       paddingVertical: 8,
     },
     percageTitle: {
-      color: c.blue,
+      color: c.bleuTexte,
       fontSize: 10,
       fontWeight: '600',
       textTransform: 'uppercase',

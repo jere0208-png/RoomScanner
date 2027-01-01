@@ -10,7 +10,8 @@
  * de la liste, le même geste peut éclairer les autres pièces, dans le même style.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from './Texte';
 import { ligneDeSpots, SPOTS_MAXI, SPOTS_MINI } from '../geometry/ligneDeSpots';
 import type { StyleDeLuminaire } from '../geometry/luminaires';
 import { autresPieces, avecLaPose, lirePieceAEclairer, poseDeLaProposition, poseDuLogement, type PlanAEclairer, type PoseDEclairage } from '../geometry/pieceAEclairer';
@@ -337,7 +338,7 @@ const getStyles = themedStyles((c: Palette) =>
     cocheSigne: { color: '#FFFFFF', fontSize: 15, lineHeight: 18, fontWeight: '800' },
     carte: { borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent', backgroundColor: fondDeCarte(c), paddingBottom: 10, overflow: 'hidden' },
     cartePrise: { borderColor: c.blue },
-    conseil: { color: c.blue, fontSize: 13, lineHeight: 17, fontWeight: '800', paddingHorizontal: 10 },
+    conseil: { color: c.bleuTexte, fontSize: 13, lineHeight: 17, fontWeight: '800', paddingHorizontal: 10 },
     nom: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '600', paddingHorizontal: 10, marginTop: 2 },
     nomPris: { fontWeight: '800' },
     nomCompte: { minHeight: 18 },

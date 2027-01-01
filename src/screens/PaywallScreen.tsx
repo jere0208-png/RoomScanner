@@ -24,9 +24,10 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -250,7 +251,7 @@ export function PaywallScreen() {
   };
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={fermer}>
+    <Modal visible={visible} animationType={reduireLesAnimations() ? 'fade' : 'slide'} onRequestClose={fermer}>
       {/* Le bord gauche ferme la page, comme la flèche et comme le bouton
           « retour » d'Android : une page qui s'ouvre en glissant doit pouvoir
           se fermer pareil. */}
@@ -437,7 +438,7 @@ export function PaywallScreen() {
               }}>
               <Text style={s.lien}>Restaurer l’achat</Text>
             </Presse>
-            <Text style={s.lienPoint}>·</Text>
+            <Text accessible={false} style={s.lienPoint}>·</Text>
             <Presse
               accessibilityRole="button"
               accessibilityLabel="J’ai un code"
@@ -496,7 +497,7 @@ export function PaywallScreen() {
               }}>
               <Text style={s.lien}>Conditions d’utilisation</Text>
             </Presse>
-            <Text style={s.lienPoint}>·</Text>
+            <Text accessible={false} style={s.lienPoint}>·</Text>
             <Presse
               accessibilityRole="link"
               accessibilityLabel="Politique de confidentialité"
@@ -650,14 +651,14 @@ const themed = (c: Palette) =>
       elevation: 3,
     },
     ongletMot: { color: c.inkSoft, fontSize: 14.5, fontWeight: '700' },
-    ongletMotActif: { color: c.blue, fontWeight: '800' },
+    ongletMotActif: { color: c.bleuTexte, fontWeight: '800' },
     /*
       LE MOT « ÉCONOMIE » VIT SUR L'ONGLET, pas dans la carte : c'est au
       moment de CHOISIR la facturation qu'on veut savoir ce que l'annuel
       fait gagner — après, il est trop tard, on a déjà choisi.
     */
     ongletNote: {
-      color: c.blue,
+      color: c.bleuTexte,
       fontSize: 10.5,
       fontWeight: '800',
       textAlign: 'center',
@@ -705,7 +706,7 @@ const themed = (c: Palette) =>
       gap: 12,
       marginTop: 8,
     },
-    lien: { color: c.blue, fontSize: 13, fontWeight: '600', paddingVertical: 6 },
+    lien: { color: c.bleuTexte, fontSize: 13, fontWeight: '600', paddingVertical: 6 },
     motDuCode: { color: c.dangerTexte, fontSize: 13, textAlign: 'center', marginTop: 6 },
     lienPoint: { color: c.inkFaint, fontSize: 13 },
     mentions: {
@@ -727,7 +728,7 @@ const themed = (c: Palette) =>
       borderTopColor: c.line,
     },
     remiseNote: {
-      color: c.blue,
+      color: c.bleuTexte,
       fontSize: 12.5,
       fontWeight: '700',
       textAlign: 'center',
