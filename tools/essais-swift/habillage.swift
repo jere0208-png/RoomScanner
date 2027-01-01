@@ -525,6 +525,10 @@ private func lesEndroits() {
   let trousMontres = f.montres.filter { $0.hasPrefix("trou") }
   verifier("endroits : un passage laissé ouvert se montre une fois, puis plus rien",
            trousMontres.count == 1 && f.g.suites.filter { $0.rang == .trou }.map { $0.fin } == ["dehors"], "\(f.montres) \(f.g.suites)")
+  // Il ignore deux angles le temps que RoomPlan pose ses murs : le mur absent n'attend ni les suivants, ni le long silence.
+  let quandTrou = f.g.suites.first { $0.rang == .trou }?.a ?? 999
+  verifier("endroits : on ignore tout, et le mur qui manque se dit dans la demi-minute",
+           quandTrou <= 30, "\(quandTrou) s ; \(f.g.suites.map { "\($0.rang) \($0.a)" })")
   var h = Suivi()
   var ferme = false
   for k in 0..<100 where !ferme {

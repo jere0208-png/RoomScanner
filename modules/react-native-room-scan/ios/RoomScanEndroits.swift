@@ -17,8 +17,8 @@ import simd
  Sans UIKit ni RoomPlan, exprès : déroulé sur Linux par `tools/essais-swift`.
  */
 struct EndroitDuScan {
-  /// L'ordre où l'on demande : le plafond en dernier. Un trou du contour n'a que sa lueur : il n'y a rien à encadrer.
-  enum Rang: Int { case dessus = 0, angle, trou, plafond }
+  /// L'ordre où l'on demande : un mur absent fausse le plan, un angle le précise, le plafond en dernier. Un trou du contour n'a que sa lueur : il n'y a rien à encadrer.
+  enum Rang: Int { case dessus = 0, trou, angle, plafond }
 
   /// Un rectangle dans le monde, découpé en carreaux d'une douzaine de centimètres.
   struct Pan {
@@ -405,7 +405,7 @@ struct GuideDesEndroits {
   static let TROU_STABLE = 5.0
   static let REPOS = 1.5
   static let REPOS_REFUS = 4.0
-  /// Deux refus de suite : on ne veut pas être guidé.
+  /// Deux refus de suite : on ne veut pas être guidé. Le mur qui manque se dit quand même, une fois.
   static let REPOS_LONG = 30.0
   static let ENTREE = 0.3
   static let SORTIE = 0.45
@@ -434,6 +434,8 @@ struct GuideDesEndroits {
   private var debut: Double?
   private var montre: Montre?
   private var libreA = 0.0
+  /// Le long silence ne vaut pas pour un trou.
+  private var libreTrou = 0.0
   private var refus = 0
   private var faits: [EndroitDuScan] = []
   /// Un trou montré et resté ouvert : un passage, sans doute. On ne reparle plus d'aucun.
@@ -554,10 +556,10 @@ struct GuideDesEndroits {
       return m.fin == nil && m.endroit.rang != .trou ? [m.endroit] : []
     }
 
-    guard !occupe, t - depart >= Self.DEPART, t >= libreA else { return [] }
+    guard !occupe, t - depart >= Self.DEPART, t >= libreTrou else { return [] }
     let restent = trouves.filter { e in
       (stables[e.cle].map { t - $0.t >= (e.rang == .trou ? Self.TROU_STABLE : Self.STABLE) } ?? false)
-        && (e.rang != .trou || (!passage && t - depart >= Self.TROU_APRES))
+        && (e.rang == .trou ? !passage && t - depart >= Self.TROU_APRES && !(ailleurs && e.part(oeil) < 0.4) : t >= libreA)
         && (e.rang != .plafond || ferme || t - depart >= Self.SANS_CONTOUR) && !faits.contains { $0.meme(e) }
     }
     // Un seul rang à la fois : le plafond attend que le reste soit lu, ou refusé.
@@ -615,10 +617,12 @@ struct GuideDesEndroits {
       reussis += 1
       refus = 0
       libreA = t + Self.SORTIE + Self.REPOS
+      libreTrou = libreA
     } else {
       if m.endroit.rang == .trou { passage = true }
       refus += 1
       libreA = t + (refus >= 2 ? Self.REPOS_LONG : Self.REPOS_REFUS)
+      libreTrou = t + Self.REPOS_REFUS
       if refus >= 2 { refus = 0 }
     }
   }
