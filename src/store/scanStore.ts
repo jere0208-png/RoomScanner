@@ -23,7 +23,7 @@ import {
 import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
 import { emporterLesPrises, liensApres, type LienAuto } from '../geometry/auto';
-import { aHauteurDuPlateau, auPointSurUnMeuble, emporterCeQuiEstPose, placeSur, porteurDe, posesSur, sePose, suivreSonMeuble, surLeMeubleQuiLAttend } from '../geometry/posesSurMeubles';
+import { aHauteurDuPlateau, auPointSurUnMeuble, emporterCeQuiEstPose, placeSur, porteurDe, posesSur, sePose, suivreSonMeuble, surLeMeubleQuiLAttend, tombes } from '../geometry/posesSurMeubles';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
@@ -250,7 +250,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import type { MeublesDuRetour } from './libelleDuGeste';
+import { direLaChute, type MeublesDuRetour } from './libelleDuGeste';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement, PASSAGE_MIN, copieDOuverture, pieceDuMur, placeDeLaPose, placeDeLOuverture, placeDuDeplacement } from '../geometry/placeDesOuvertures';
@@ -3554,6 +3554,13 @@ export function mursDAccroche(
 const solSous = (st: Pick<ScanState, 'walls' | 'rooms'>, o: ObjectData): number =>
   solDuNiveau(st.walls, niveauDe(st.rooms.find((r) => r.id === o.roomId)));
 
+/** La hauteur sous plafond de sa pièce (m) : ses murs les plus hauts, à défaut ceux de l'étage. */
+const plafondSur = (st: Pick<ScanState, 'walls' | 'rooms'>, o: ObjectData): number => {
+  const piece = st.rooms.find((r) => r.id === o.roomId);
+  const siens = st.walls.filter((w) => piece?.wallIds?.includes(w.id));
+  return Math.max(0, ...(siens.length > 0 ? siens : st.walls.filter((w) => niveauDe(w) === niveauDe(piece))).map((w) => w.height)) || Infinity;
+};
+
 /** Un objet tombé de son meuble tient-il là : dans sa pièce, hors des murs ? */
 const tientParTerre = (st: Pick<ScanState, 'walls' | 'rooms'>) => {
   const parts = new Map<string, { contour: Pt[]; faces: ReturnType<typeof facesDesMurs>; murs: WallSeg[] }>();
@@ -5322,7 +5329,8 @@ export interface ScanState {
    * le déplacer.
    */
   /** `degage` : le point n'est pas choisi au doigt, on peut le décaler d'un battant de porte. */
-  addObject: (item: CatalogItem, x: number, z: number, degage?: boolean) => string;
+  /** `vu` : ce meuble est-il sous les yeux ? Un petit objet n'en choisit un caché qu'en dernier. */
+  addObject: (item: CatalogItem, x: number, z: number, degage?: boolean, vu?: (m: ObjectData) => boolean) => string;
   /**
    * Posé, déplacé, étiré ou remplacé au mur, en 3D (voir `PoserAuMur`) : sa place
    * vient de la règle de ce mur, rien ne la retouche. Un appel, un « Annuler ».
@@ -5762,8 +5770,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st = get();
       if (partiel.objects !== st.objects) {
         const la = { walls: partiel.walls ?? st.walls, rooms: partiel.rooms ?? st.rooms };
-        const objects = emporterCeQuiEstPose(st.objects, partiel.objects, (o) => solSous(la, o), tientParTerre(la));
-        if (objects !== partiel.objects) partiel = { ...partiel, objects };
+        const sol = (o: ObjectData) => solSous(la, o);
+        const objects = emporterCeQuiEstPose(st.objects, partiel.objects, sol, tientParTerre(la), (o) => plafondSur(la, o));
+        if (objects !== partiel.objects) {
+          // Un meuble rétréci, ou remplacé par un cadre, posait la lampe par terre sans un mot.
+          if (!essai) direLaChute(tombes(partiel.objects, objects, sol));
+          partiel = { ...partiel, objects };
+        }
       }
     }
     /*
@@ -14735,7 +14748,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    addObject: (item, x, z, degage) => {
+    addObject: (item, x, z, degage, vu) => {
       const st = get();
       pushHistory('addObject');
       const id = numeroNeuf('mb');
@@ -14777,7 +14790,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       if (sePose(item.key)) {
         const la = degage
-          ? surLeMeubleQuiLAttend(neuf, { x, z }, ici.objects.filter((o) => roomOf(o) === roomOf(neuf)), leSol)
+          ? surLeMeubleQuiLAttend(neuf, { x, z }, ici.objects.filter((o) => roomOf(o) === roomOf(neuf)), leSol, vu)
           : auPointSurUnMeuble(neuf, { x, z }, ici.objects, leSol);
         if (la?.sur) {
           set({ objects: [...st.objects, la.objet], dirty: true });

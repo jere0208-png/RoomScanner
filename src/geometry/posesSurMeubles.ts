@@ -75,6 +75,11 @@ const PORTE = /^(table|desk|storage|cabinet|sink|refrigerator|dishwasher|washer(
 export const peutPorter = (o: ObjectData): boolean =>
   PORTE.test(o.category) && !sePose(o.modele) && !estUnCaisson(o) && !/^(hotte|douche|fourEtPlaque)/.test(o.modele ?? '');
 
+/** Les feux et la cuve : ce qui est à leur aplomb, sur le plan de travail, est à eux. */
+const FEUX_OU_EAU = /^(stove|cooktop|sink)$/i;
+/** Jusqu'où leur aplomb monte (m) : un plan de travail les dépasse, ou l'inverse, d'un rien. */
+const APLOMB = 0.25;
+
 /** Plus haut, on ne voit plus ce qu'on y pose ; plus bas, c'est un socle (m, depuis le sol). */
 const HAUT = 1.75;
 const BAS = 0.2;
@@ -274,9 +279,10 @@ export const posesSur = (p: ObjectData, objets: readonly ObjectData[], sol: numb
  * SA PLACE SUR CE MEUBLE, au plus près du point demandé : entière sur le
  * plateau, sans traverser ce qui s'y trouve déjà ni ce qui pend au-dessus. Trop
  * grand pour lui, l'objet se centre et dépasse un peu, jamais du côté du mur.
- * `null` : il n'y a pas la place.
+ * `null` : il n'y a pas la place. `plusHaut` : le plateau le plus haut admis, du sol ;
+ * ce qui est déjà là-haut y reste.
  */
-export function placeSur(p: ObjectData, o: ObjectData, vers: Pt, cap: number, objets: readonly ObjectData[], sol: number): ObjectData | null {
+export function placeSur(p: ObjectData, o: ObjectData, vers: Pt, cap: number, objets: readonly ObjectData[], sol: number, plusHaut = HAUT): ObjectData | null {
   if (!peutPorter(p) || p.id === o.id) return null;
   const pied = dessousDe(p);
   if (pied + p.height - sol < BAS) return null;
@@ -298,10 +304,11 @@ export function placeSur(p: ObjectData, o: ObjectData, vers: Pt, cap: number, ob
   const autour = objets.filter(
     (x) => x.id !== p.id && x.id !== o.id && !/^(chair|tapis)$/.test(x.category) && dessousDe(x) + x.height > pied + BAS &&
       Math.hypot(x.transform[12] - la.x, x.transform[14] - la.z) < portee + Math.hypot(x.width, x.depth) / 2,
-  );
+  // Les plaques affleurent : sans leur aplomb, le vase se posait sur les feux.
+  ).map((x) => (FEUX_OU_EAU.test(x.category) ? { ...x, height: x.height + APLOMB, transform: x.transform.map((v, i) => (i === 13 ? v + APLOMB / 2 : v)) } : x));
   const essayer = (q: Pt): ObjectData | null => {
     const h = plateauSous(r, q.x, q.z, tour, o.width, o.depth, contact);
-    if (h === null || h < auMoins || pied + h - sol > HAUT) return null;
+    if (h === null || h < auMoins || pied + h - sol > plusHaut) return null;
     // Autour de la cuve, jamais dedans.
     if (/^sink$/i.test(p.category) && dansUneCuve(r, q.x, q.z, h)) return null;
     const pose = poser(o, auPlan(q), cap, pied + h, p.roomId);
@@ -359,7 +366,7 @@ export function auPointSurUnMeuble(o: ObjectData, p: Pt, objets: readonly Object
   if (!sePose(o.modele) && !avant) return null;
   for (const m of sousLePoint(p, objets, avant?.id)) {
     const cap = avant?.id === m.id ? capDe(o) : avant ? capDe(m) + capDe(o) - capDe(avant) : capDe(m);
-    const pose = placeSur(m, o, p, cap, objets, sol);
+    const pose = placeSur(m, o, p, cap, objets, sol, avant?.id === m.id ? Infinity : HAUT);
     if (pose) return { objet: pose, sur: m };
   }
   // Une télé relevée garde la hauteur mesurée ; une barre de son, celle qu'on lui a choisie au mur.
@@ -385,12 +392,17 @@ export function attenduIci(modele: string, duLieu: readonly ObjectData[]): numbe
   return Math.min(Infinity, ...rangs);
 }
 
+/** Où il se met de lui-même sur ce meuble : au milieu, ou contre le fond pour ce qui a un dos. */
+const saPlaceSur = (m: ObjectData, o: ObjectData): Pt =>
+  repere(m).auPlan({ x: 0, z: POSABLES[o.modele ?? '']?.dos ? m.depth / 2 - o.depth / 2 - 0.03 : 0 });
+
 /**
  * TOUCHÉ AU CATALOGUE, SANS VISER : le meuble de la pièce qui l'attend. La
  * lampe va au chevet qui n'en a pas, la machine à café au plan de travail, les
- * fruits à la table. À défaut, le premier meuble qui a la place.
+ * fruits à la table. À défaut, le premier meuble qui a la place. `vu` : ce qu'on a
+ * sous les yeux passe devant ; le vase partait sur une table hors de l'écran.
  */
-export function surLeMeubleQuiLAttend(o: ObjectData, pres: Pt, duLieu: readonly ObjectData[], sol: number): { objet: ObjectData; sur: ObjectData } | null {
+export function surLeMeubleQuiLAttend(o: ObjectData, pres: Pt, duLieu: readonly ObjectData[], sol: number, vu: (m: ObjectData) => boolean = () => true): { objet: ObjectData; sur: ObjectData } | null {
   const quoi = POSABLES[o.modele ?? ''];
   if (!quoi) return null;
   const choix = duLieu
@@ -398,12 +410,11 @@ export function surLeMeubleQuiLAttend(o: ObjectData, pres: Pt, duLieu: readonly 
     .map((m) => {
       const k = rangDe(quoi, m);
       const la = posesSur(m, duLieu, sol);
-      return { m, k: k < 0 ? quoi.chez.length : k, pareils: la.filter((x) => x.modele === o.modele).length, loin: Math.hypot(m.transform[12] - pres.x, m.transform[14] - pres.z) };
+      return { m, cache: Number(!vu(m)), k: k < 0 ? quoi.chez.length : k, pareils: la.filter((x) => x.modele === o.modele).length, loin: Math.hypot(m.transform[12] - pres.x, m.transform[14] - pres.z) };
     })
-    .sort((a, b) => a.k - b.k || a.pareils - b.pareils || a.loin - b.loin);
+    .sort((a, b) => a.cache - b.cache || a.k - b.k || a.pareils - b.pareils || a.loin - b.loin);
   for (const { m } of choix) {
-    const { auPlan } = repere(m);
-    const place = placeSur(m, o, auPlan({ x: 0, z: quoi.dos ? m.depth / 2 - o.depth / 2 - 0.03 : 0 }), capDe(m), duLieu, sol);
+    const place = placeSur(m, o, saPlaceSur(m, o), capDe(m), duLieu, sol);
     if (place) return { objet: place, sur: m };
   }
   return null;
@@ -438,6 +449,8 @@ export function suivreSonMeuble(
   objets: readonly ObjectData[],
   sol: number,
   tient: (o: ObjectData) => boolean = () => true,
+  /** Le plafond, du sol : plus bas, rien n'empêche ce qui était là-haut d'y rester. */
+  plafond = Infinity,
 ): ObjectData {
   const q = repere(avant).chezLui(centreDe(o));
   const cap = capDe(o) + capDe(apres) - capDe(avant);
@@ -448,7 +461,7 @@ export function suivreSonMeuble(
   }
   // Une autre taille, un autre modèle : la même part du plateau, à sa hauteur à lui.
   const vers = auPlan({ x: (q.x * apres.width) / avant.width, z: (q.z * apres.depth) / avant.depth });
-  return placeSur(apres, o, vers, cap, objets, sol) ?? auPied(o, apres, objets, sol, tient);
+  return placeSur(apres, o, vers, cap, objets, sol, plafond - o.height) ?? auPied(o, apres, objets, sol, tient);
 }
 
 /**
@@ -462,6 +475,7 @@ export function emporterCeQuiEstPose(
   apres: ObjectData[],
   solDe: (o: ObjectData) => number,
   tient: (o: ObjectData) => boolean = () => true,
+  plafondDe: (o: ObjectData) => number = () => Infinity,
 ): ObjectData[] {
   const la = new Map(apres.map((o) => [o.id, o]));
   const restes = avant.filter((o) => estPosable(o) && la.get(o.id) === o);
@@ -479,7 +493,7 @@ export function emporterCeQuiEstPose(
   for (const [id, p] of aSuivre) {
     const o = la.get(id)!;
     const neuf = la.get(p.id);
-    if (neuf) posees.set(id, suivreSonMeuble(o, p, neuf, arrives(), solDe(neuf), tient));
+    if (neuf) posees.set(id, suivreSonMeuble(o, p, neuf, arrives(), solDe(neuf), tient, plafondDe(neuf)));
     // Parti : un autre a pris sa place sous l'objet (une idée de meubles), ou l'objet part avec lui.
     else if (sePose(o.modele) && !porteurDe(o, apres, solDe(o))) posees.set(id, null);
     else posees.set(id, o);
@@ -487,3 +501,12 @@ export function emporterCeQuiEstPose(
   if ([...posees].every(([id, o]) => la.get(id) === o)) return apres;
   return apres.flatMap((o) => (posees.has(o.id) ? posees.get(o.id) ?? [] : o));
 }
+
+/** Ce qu'un geste a mis par terre : son meuble l'emmenait, et il n'y avait plus sa place. */
+export const tombes = (avant: readonly ObjectData[], apres: readonly ObjectData[], solDe: (o: ObjectData) => number): ObjectData[] => {
+  const la = new Map(avant.map((o) => [o.id, o]));
+  return apres.filter((o) => {
+    const a = la.get(o.id);
+    return !!a && a !== o && estPosable(o) && Math.abs(dessousDe(o) - solDe(o)) < 1e-4 && !!porteurDe(a, avant, solDe(a));
+  });
+};

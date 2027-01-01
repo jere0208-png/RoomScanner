@@ -104,6 +104,15 @@ function estSousLePlan(o: Lu, sol: number): boolean {
   return RANGEMENT.test(o.category) || /dishwasher|stove|cooktop|oven|sink/i.test(o.category) || (o.attributes ?? []).some((a) => a.startsWith(SOUS_PLAN));
 }
 
+/** Ce meuble est-il couvert d'un plan de travail ? Un meuble de cuisine du catalogue, ou un élément bas d'une cuisine relevée. */
+export function sousLePlanDeTravail(o: ObjectData, objets: readonly ObjectData[], sol: number): boolean {
+  if (o.modele) return /^(meubleBas|meubleAngle|ilot$|fourBas|lv|frigoBas|caveVin|evier)/.test(o.modele) && o.height < 1.1;
+  const siens = objets.filter((x) => x.roomId === o.roomId);
+  if (siens.some((x) => SALLE_D_EAU.test(x.category)) || !siens.some((x) => x !== o && (CUISSON_OU_EAU.test(x.category) || FROID.test(x.category)))) return false;
+  const haut = sommet(o) - sol;
+  return estSousLePlan(o, sol) || (/washer|dryer/i.test(o.category) && dessous(o) - sol <= 0.15 && haut >= 0.78 && haut <= 1.05);
+}
+
 /**
  * Les éléments de cuisine d'une pièce, tels qu'on les dessine. Une salle d'eau,
  * un salon sans évier ni cuisson n'en ont pas : rien ne change.

@@ -27,7 +27,7 @@ export interface PlanALEcran {
 }
 
 /** Ce qu'on voit d'une pièce, en points carrés. */
-function aireVisible(p: PiecePossible, vue: PlanALEcran): number {
+function aireVisible(p: { pts: Pt[] }, vue: PlanALEcran): number {
   const cadre = [
     { x: 0, z: 0 },
     { x: vue.w, z: 0 },
@@ -53,6 +53,13 @@ export function piecesALEcran<P extends PiecePossible>(possibles: P[], vue: Plan
   if (plus === 0) return possibles;
   const vues = possibles.filter((p, i) => aires[i] >= 0.5 * Math.abs(aireSignee(p.pts.map((q) => { const e = vue.toPx(q); return { x: e.x, z: e.y }; }))));
   return vues.length > 0 ? vues : [possibles[aires.indexOf(plus)]];
+}
+
+/** Cette emprise est-elle à l'écran, au moins à moitié ? Sans cadrage connu, oui. */
+export function seVoit(pts: Pt[], vue: PlanALEcran | null): boolean {
+  if (!vue) return true;
+  const entiere = Math.abs(aireSignee(pts.map((q) => { const e = vue.toPx(q); return { x: e.x, z: e.y }; })));
+  return aireVisible({ pts }, vue) >= 0.5 * entiere;
 }
 
 /** Ceux qui ont mieux que le séjour : un lit d'enfant va dans une chambre. */
