@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'fs';
 import { maillageDesMeubles, modeleDe, type PoseDeMeuble } from '../src/geometry/modeles3d';
+import { rendreLeModele } from '../src/geometry/vignette3d';
 import { CATALOGUE } from '../src/geometry/catalogue';
 
 const pose = (key: string, cx: number, cz: number, yb = 0, yaw = 0, plus: Partial<PoseDeMeuble> = {}): PoseDeMeuble => {
@@ -86,6 +87,13 @@ describe('l’ombre de ce qui est posé sur un meuble', () => {
     expect(rond).toHaveLength(24);
     for (const s of rond) expect(Math.abs(s.z)).toBeLessThan(m.depth / 2);
   });
+});
+
+test('dans la vignette du catalogue, le voile de la vasque ne fait pas d’anneau noir', () => {
+  const m = modeleDe(pose('meubleVasque', 0, 0));
+  const sans = { ...m, groupes: m.groupes.filter((g) => g.mat !== 'ombre') };
+  expect(sans.groupes.length).toBe(m.groupes.length - 1);
+  expect(Array.from(rendreLeModele(m, 90, 90).pixels)).toEqual(Array.from(rendreLeModele(sans, 90, 90).pixels));
 });
 
 describe('l’ombre portée et les métaux, côté iPhone', () => {
