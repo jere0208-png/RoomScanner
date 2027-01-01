@@ -2661,6 +2661,23 @@ function retenirLOriginal(brut: string, lu: SavedScan, plan: SavedScan) {
   if (touche) originaux.set(plan.id, { brut, plan });
 }
 
+/** Une liste absente et une liste vide disent la même chose : l'une devient l'autre en rouvrant. */
+const memeListe = (a: unknown, b: unknown) => a === b || ((a == null || (Array.isArray(a) && a.length === 0)) && (b == null || (Array.isArray(b) && b.length === 0)));
+
+/** Les plans dont on sait, dans cette session, qu'aucun original n'attend sur le disque. */
+const sansOriginal = new Set<string>();
+
+/** Le plan est devenu celui de la personne, et il est écrit : l'original s'en va, s'il y en avait un. */
+async function oublierLOriginal(id: string) {
+  if (sansOriginal.has(id)) return;
+  sansOriginal.add(id);
+  try {
+    if (await AsyncStorage.getItem(avantKey(id))) await AsyncStorage.removeItem(avantKey(id));
+  } catch {
+    sansOriginal.delete(id);
+  }
+}
+
 /** Les écritures d'un plan dont l'original se range encore : la suivante attend son tour, sans quoi l'ancienne la recouvrirait. */
 const ecrituresDuPlan = new Map<string, Promise<void>>();
 
@@ -2669,11 +2686,17 @@ function ecrireLePlan(s: SavedScan, json: string, avant: SavedScan | null | unde
   const { id } = s;
   const original = originaux.get(id);
   const reference = original?.plan ?? avant;
-  const modifie = !!reference && DESSINE.some((k) => s[k] !== reference[k]);
-  const ecrire = async () => {
-    await AsyncStorage.setItem(scanKey(id), json);
-    if (originaux.get(id) === original) originaux.delete(id);
-    if (modifie) await AsyncStorage.removeItem(avantKey(id)).catch(() => {});
+  const modifie = !!reference && DESSINE.some((k) => !memeListe(s[k], reference[k]));
+  const ecrire = () => {
+    const ecriture = AsyncStorage.setItem(scanKey(id), json);
+    ecriture.then(
+      () => {
+        if (originaux.get(id) === original) originaux.delete(id);
+        if (modifie) oublierLOriginal(id);
+      },
+      () => {},
+    );
+    return ecriture;
   };
   const enVol = ecrituresDuPlan.get(id);
   // Le cas de tous les jours part aussitôt : l'app peut se fermer derrière.
@@ -2682,7 +2705,10 @@ function ecrireLePlan(s: SavedScan, json: string, avant: SavedScan | null | unde
     .catch(() => {})
     .then(async () => {
       // Le premier gardé reste : c'est lui, le plus vrai. Refusé par le disque, le plan ne s'écrit pas non plus.
-      if (original && !modifie && !(await AsyncStorage.getItem(avantKey(id)))) await AsyncStorage.setItem(avantKey(id), original.brut);
+      if (original && !modifie) {
+        sansOriginal.delete(id);
+        if (!(await AsyncStorage.getItem(avantKey(id)))) await AsyncStorage.setItem(avantKey(id), original.brut);
+      }
       // Effacé pendant ce temps : il ne revient pas.
       if (!ecrits.has(id)) await AsyncStorage.removeItem(avantKey(id));
       else await ecrire();
@@ -2756,6 +2782,7 @@ export function resetPersistCache() {
   gardes.clear();
   originaux.clear();
   ecrituresDuPlan.clear();
+  sansOriginal.clear();
   bibliothequeChargee = true;
   // La file des suppressions se relira du disque (voir `chargerLaFile`).
   fileDesSuppressions = null;
@@ -5918,7 +5945,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   // Et « rien » s'écrit de deux façons (champ absent, ou `null`) : c'est le même rien.
   const auDixieme = (_: string, v: unknown) =>
     typeof v === 'number' ? Math.round(v * 1e4) / 1e4 + 0 : v ?? undefined;
-  const pareil = (a: unknown, b: unknown) =>
+  const memeListe = (a: unknown, b: unknown) =>
     JSON.stringify(a ?? null, auDixieme) === JSON.stringify(b ?? null, auDixieme);
   const pointVide = (point: Snapshot, st: ScanState): boolean => {
     if (point.renomme) return false;

@@ -554,6 +554,24 @@ describe('l’original', () => {
     expect(JSON.parse(mockDisque.get(cle('a'))!).walls[0].height).toBeCloseTo(2.31, 6);
   });
 
+  it('renommer le plan, un autre jour, n’est pas le modifier : il reste', async () => {
+    const p: Brut = { ...(await casse()), schema: 3 };
+    // Sans une seule prise, la liste n'est pas toujours écrite : rouverte, elle revient vide.
+    delete p.fixtures;
+    ranger(p);
+    const original = mockDisque.get(cle('a'))!;
+    await lancer();
+    const garde = JSON.parse(mockDisque.get(cle('a'))!);
+    delete garde.fixtures;
+    mockDisque.set(cle('a'), JSON.stringify(garde));
+    await lancer();
+    st().renameSave('a', 'Autre nom');
+    jest.advanceTimersByTime(900);
+    await ecrire();
+    expect(JSON.parse(mockDisque.get(cle('a'))!).name).toBe('Autre nom');
+    expect(mockDisque.get(cleAvant('a'))).toBe(original);
+  });
+
   it('s’efface avec son plan', async () => {
     ranger({ ...(await casse()), schema: 3 });
     await lancer();
