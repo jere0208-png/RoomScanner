@@ -43,8 +43,8 @@ export function deplierLeHaut(base64: string): PointDuHaut[] {
 export const RETOMBEE = { avanceMin: 0.06, avanceSure: 0.11, avanceMax: 0.65, hautMin: 0.09, hautMax: 0.62, longMin: 0.75, ecartDuBas: 0.1, dansLaFace: 0.17 };
 /** RoomPlan a pu, à l'inverse, monter le mur jusqu'au plafond sans voir ce qui en descend. */
 const AU_PLAFOND = 0.08;
-/** Un pont de lit, un meuble au-dessus du réfrigérateur : aussi profond ET aussi haut, il ne va pas d'un angle à l'autre. Un meuble de cuisine fait 30 à 35 cm de profondeur, et l'on en lit parfois trois de moins. */
-export const commeUnMeuble = (avance: number, haut: number, des = 0.32) => avance > 0.27 && haut > des;
+/** Un pont de lit, un meuble au-dessus du réfrigérateur : aussi profond ET aussi haut, il ne va pas d'un angle à l'autre. Un meuble de cuisine fait 30 à 35 cm de profondeur, et l'on en lit parfois trois de moins. Sa hauteur se lit d'autant plus mal que le relevé s'étale (`etale`). */
+export const commeUnMeuble = (avance: number, haut: number, etale = 0, des = 0.32) => avance > 0.27 && haut + etale > des;
 /**
  * LE PLACARD AU-DESSUS D'UNE PORTE, dans une entrée : d'un angle à l'autre, et moins
  * haut qu'un meuble de cuisine. Cette limite-là, prise partout, ôterait deux vrais
@@ -390,7 +390,7 @@ const DU_SOL = 1.2;
  * meuble n'est pas un coffre. À défaut : aucune baie dessous, et les cotes d'un
  * meuble ou une cuisine sous lui.
  */
-export function estUnMeubleHaut({ coffre: c, plafond }: Pick<HautDeMur, 'coffre' | 'plafond'>, autour: AutourDuMur): boolean {
+export function estUnMeubleHaut({ coffre: c, plafond, preuves }: Pick<HautDeMur, 'coffre' | 'plafond' | 'preuves'>, autour: AutourDuMur): boolean {
   if (!c || plafond === undefined) return false;
   const commun = ([g, d]: [number, number]) => Math.max(0, Math.min(d, c.a) - Math.max(g, c.de));
   const surBaie = autour.baies.some((b) => commun(b) > Math.min(0.4, (b[1] - b[0]) * 0.6));
@@ -400,7 +400,7 @@ export function estUnMeubleHaut({ coffre: c, plafond }: Pick<HautDeMur, 'coffre'
   if (surBaie) return false;
   const cuisine = autour.objets.some((o) => o.cuisine && commun(o.u) > 0.3);
   const surPorte = (autour.portes ?? []).some((p) => commun(p) > 0.4);
-  return commeUnMeuble(c.avance, plafond - c.bas, surPorte ? PLACARD : undefined) || (cuisine && c.avance > 0.24);
+  return commeUnMeuble(c.avance, plafond - c.bas, preuves?.etale, surPorte ? PLACARD : undefined) || (cuisine && c.avance > 0.24);
 }
 
 const sansFace = ({ face: _, ...l }: Lu) => l;

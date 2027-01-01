@@ -68,7 +68,7 @@ export function lireMaintenant(d: DessusDeMur, autour?: Autour): Lu | null {
     const { de, a, avance, bas } = l.coffre;
     const deBout = de === 0 && a === d.longueur;
     return {
-      ...ici, etat: 'sur', franc: avance >= FRANC.avance && (deBout || ((l.preuves?.plein ?? 0) >= FRANC.plein && !commeUnMeuble(avance, l.plafond - bas))),
+      ...ici, etat: 'sur', franc: avance >= FRANC.avance && (deBout || ((l.preuves?.plein ?? 0) >= FRANC.plein && !commeUnMeuble(avance, l.plafond - bas, l.preuves?.etale))),
       volume: { centre: au((de + a) / 2, (l.plafond + bas) / 2, avance / 2), axe, largeur: a - de, hauteur: l.plafond - bas, avance },
     };
   }

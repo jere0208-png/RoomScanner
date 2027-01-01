@@ -232,10 +232,10 @@ describe('quand le suivi a glissé, comme sur son vrai relevé du 01/01/2027', (
       }
       return Number.isFinite(t) ? t : null;
     };
-    const mesurer = (flou: number, les = meubles) => {
+    const mesurer = (flou: number, les = meubles, recul = 0) => {
       const h = hasard(77);
       const baves: number[] = [];
-      const prises: Prise[] = Array.from({ length: 12 }, (_, passage) => ({ oeil: [h.entre(0.3, 2.4), 1.45, h.entre(1.5, 2.6)], vise: [h.entre(0.5, 2), h.entre(0.6, 1.5), 0], passage }));
+      const prises: Prise[] = Array.from({ length: 12 }, (_, passage) => ({ oeil: [h.entre(0.3, 2.4), 1.45, h.entre(1.5, 2.6) + recul], vise: [h.entre(0.5, 2), h.entre(0.6, 1.5), 0], passage }));
       filmer(rayon(les), prises, h, { ...CONDITIONS_MUR['vrai relevé'], flou }, baves);
       return { lu: baveDuScan(baves), rampes: baves.filter((b) => b > 3).length };
     };
@@ -245,6 +245,10 @@ describe('quand le suivi a glissé, comme sur son vrai relevé du 01/01/2027', (
     const vide = mesurer(1, []);
     expect(vide.rampes).toBeGreaterThan(20);
     expect(vide.lu).toBeUndefined();
+    // La même, une porte ouverte sur un couloir : ses deux bords suffisent.
+    const perce = [[[-1, 0.9], [0, 3], [1.2, 1.3]], [[1.7, 4], [0, 3], [1.2, 1.3]], [[0.9, 1.7], [2.04, 3], [1.2, 1.3]]];
+    expect(Math.abs(mesurer(1, perce, 1.3).lu! - 1)).toBeLessThan(0.15);
+    expect(mesurer(2, perce, 1.3).lu!).toBeGreaterThan(1.5);
   });
 });
 
@@ -259,6 +263,10 @@ it('une armoire que RoomPlan dit trop haute n’ôte pas le coffre au-dessus d�
   const placard = { plafond: 0.28, coffre: { de: 0, a: 2.4, avance: 0.37, bas: 0 } };
   expect(estUnMeubleHaut(placard, { baies: [], portes: [[0.7, 1.5]], objets: [] })).toBe(true);
   expect(estUnMeubleHaut(placard, { baies: [], objets: [] })).toBe(false);
+  // Un meuble de 35 cm de haut, lu 31 sur un relevé qui s'étale de trois centimètres.
+  const meuble = { plafond: 0.313, coffre: { de: 0.5, a: 2.3, avance: 0.45, bas: 0 } };
+  expect(estUnMeubleHaut({ ...meuble, preuves: { etale: 0.029 } as never }, { baies: [], objets: [] })).toBe(true);
+  expect(estUnMeubleHaut({ ...meuble, preuves: { etale: 0.004 } as never }, { baies: [], objets: [] })).toBe(false);
 });
 
 describe('partout où un relevé entre au plan', () => {
