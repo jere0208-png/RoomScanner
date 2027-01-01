@@ -42,8 +42,6 @@ final class EssaiDuScan: NSObject {
   private let chaud = UserDefaults.standard.bool(forKey: "essai-chaud")
   /// Le mur de gauche n'est vu qu'à moitié, et l'on s'en va : la lueur doit y ramener. Revenu devant, il se complète à la quarantième seconde, et le placard avec lui : une façade sans mur n'existe pas.
   private let troue = UserDefaults.standard.bool(forKey: "essai-trou")
-  /// Le même, sans rien contre ce mur : lui seul peut dire qu'il est venu.
-  private let nu = UserDefaults.standard.bool(forKey: "essai-nu")
   private var suites = 0
   private var nomNote = ""
 
@@ -143,7 +141,7 @@ final class EssaiDuScan: NSObject {
   private let choses: [Chose] = {
     let d = Float.pi / 2
     let bois = UIColor(red: 0.43, green: 0.30, blue: 0.20, alpha: 1)
-    return [
+    let toutes: [Chose] = [
       EssaiDuScan.chose("nord", .mur, SIMD3(0, 1.25, -2.6), SIMD3(4.4, 2.5, 0), 0, 0.66),
       EssaiDuScan.chose("est", .mur, SIMD3(2.2, 1.25, 0), SIMD3(5.2, 2.5, 0), -d, 0.60),
       EssaiDuScan.chose("sud", .mur, SIMD3(0, 1.25, 2.6), SIMD3(4.4, 2.5, 0), 2 * d, 0.63),
@@ -156,6 +154,8 @@ final class EssaiDuScan: NSObject {
             teinte: UIColor(red: 0.36, green: 0.42, blue: 0.50, alpha: 1)),
       EssaiDuScan.chose("table", .meuble, SIMD3(-1.2, 0.36, -1.0), SIMD3(1.2, 0.72, 0.8), 0.2, 0, teinte: bois),
     ]
+    // `-essai-nu YES` : rien contre le mur de gauche, lui seul peut dire qu'il est venu.
+    return UserDefaults.standard.bool(forKey: "essai-nu") ? toutes.filter { $0.forme.genre != .placard } : toutes
   }()
 
   /// Où l'on regarde : instant, place au sol, lacet (vers la gauche), tangage.
@@ -237,7 +237,7 @@ final class EssaiDuScan: NSObject {
     let connus: [FormeDuScan] = choses.compactMap { c in
       guard let vu = regards[c.forme.id], vu >= 0.5 else { return nil }
       var f = c.forme
-      if nu || (troue && temps < 40), f.genre == .placard { return nil }
+      if troue, temps < 40, f.genre == .placard { return nil }
       if f.genre == .mur, vu < 1.5 { f.taille.x *= 0.7 }
       if troue, temps < 40, f.id == "ouest" {
         f.taille.x = 2.6
@@ -255,8 +255,8 @@ final class EssaiDuScan: NSObject {
       Inventée ici ; elle s'affine de deux centimètres, comme elle le fera.
     */
     let dessus = carreaux.filter { $0.hasPrefix("dessus") }.count
-    // Une vingtaine de carreaux : la moitié de ce dessus de fenêtre. À quarante, il n'en a pas tant, et le coffre ne venait jamais.
-    if dessus > 20 {
+    // Bien avant que les coins se ferment : ensuite plus rien ne se lit, et à une vingtaine le coffre ne venait qu'un film sur deux.
+    if dessus >= 12 {
       let avance: Float = temps > 14 ? 0.24 : 0.22
       habillage.recevoir([["cle": "coffre-nord", "quoi": "coffre", "etat": "sur", "volume": [
         "centre": [-0.2, 2.31, -2.6 + avance / 2], "axe": [1, 0], "largeur": 1.8, "hauteur": 0.38, "avance": avance,
