@@ -196,6 +196,9 @@ final class RoomColorSampler {
    au parquet.
    */
   private var floorTiles: [Int64: [SIMD3<Float>]] = [:]
+  /// Le dessus des meubles bas, case par case : c'est là qu'une plaque de cuisson se voit.
+  private var dessus = MemoireDesDessus()
+  private var images = 0
 
   /**
    LES COULEURS DES PIÈCES DÉJÀ LIVRÉES, chacune dans le repère de son scan.
@@ -207,13 +210,14 @@ final class RoomColorSampler {
     var walls: [UUID: Accum] = [:]
     var objects: [UUID: Accum] = [:]
     var sol: [Int64: [SIMD3<Float>]] = [:]
+    var dessus = MemoireDesDessus()
   }
   private var anciens: [Int: Releve] = [:]
   private var repere = 0
 
   private var tous: [Int: Releve] {
     guard !(walls.isEmpty && objects.isEmpty && floorTiles.isEmpty) else { return anciens }
-    return anciens.merging([repere: Releve(walls: walls, objects: objects, sol: floorTiles)]) { _, b in b }
+    return anciens.merging([repere: Releve(walls: walls, objects: objects, sol: floorTiles, dessus: dessus)]) { _, b in b }
   }
 
   // MARK: - Cycle de vie
@@ -273,6 +277,7 @@ final class RoomColorSampler {
     walls = r.walls
     objects = r.objects
     floorTiles = r.sol
+    dessus = r.dessus
     room = nil
     dernierePose = PoseLue()
   }
@@ -327,7 +332,10 @@ final class RoomColorSampler {
     sampleFloor(room, img: img)
     for object in room.objects {
       sampleObject(object, img: img)
+      // Une image sur deux suffit : ces cases se remplissent vite.
+      if images % 2 == 0 { sampleTop(object, img: img) }
     }
+    images &+= 1
   }
 
   /*
@@ -503,7 +511,33 @@ final class RoomColorSampler {
     objects[o.identifier] = acc
   }
 
+  /// Un rangement à hauteur de plan de travail : son dessus, case par case (voir `MemoireDesDessus`).
+  private func sampleTop(_ o: CapturedRoom.Object, img: FrameImage) {
+    guard case .storage = o.category, MemoireDesDessus.HAUTEURS.contains(o.dimensions.y) else { return }
+    let m = o.transform.columns.3
+    let y = m.y + o.dimensions.y / 2
+    // Trop loin, ou vu du dessous : pas la peine de parcourir ses cases.
+    let (dx, dz) = (m.x - img.camPos.x, m.z - img.camPos.z)
+    guard img.camPos.y > y + 0.15, dx * dx + dz * dz < 9 else { return }
+    for c in MemoireDesDessus.sous(LectureDuRelief.Boite(transform: o.transform, dimensions: o.dimensions)) where !dessus.pleine(c.cle) {
+      guard let lu = img.dessus(at: SIMD3<Float>(c.x, y, c.z)) else { continue }
+      dessus.noter(c.cle, clarte: lu.clarte, vue: lu.vue)
+    }
+  }
+
   // MARK: - Résultat
+
+  /// Le dessus d'un meuble bas, case par case : du passage qui l'a le mieux vu.
+  func plateau(for o: CapturedRoom.Object, places: [Reperes.Place]) -> [String: Any]? {
+    guard case .storage = o.category, MemoireDesDessus.HAUTEURS.contains(o.dimensions.y) else { return nil }
+    let boite = LectureDuRelief.Boite(transform: o.transform, dimensions: o.dimensions)
+    return queue.sync { () -> [String: Any]? in
+      let releves = tous
+      let lus = places.compactMap { releves[$0.repere]?.dessus.plateau(boite, pose: $0.pose) }
+      func vues(_ p: [String: Any]) -> Int { (p["clarte"] as? [Int] ?? []).filter { $0 >= 0 }.count }
+      return lus.max { vues($0) < vues($1) }
+    }
+  }
 
   /// Ce qu'on a déjà lu de ces endroits (voir `EndroitDuScan`), sur notre file ; la réponse arrive sur le fil principal.
   func lire(_ endroits: [EndroitDuScan], _ rendre: @escaping ([LuDeLEndroit]) -> Void) {
@@ -937,6 +971,35 @@ private struct FrameImage {
         return SIMD4<Float>(lineaire(lus[n / 2]), ecart)
       }
     }
+  }
+
+  /**
+   Un point du DESSUS d'un meuble bas : sa clarté (0…255), et ce que le LiDAR en dit.
+   Debout devant un plan de travail, on le voit de biais : jusqu'à soixante-dix degrés,
+   un demi-degré d'erreur de pose y fait trois centimètres, moins qu'une case.
+   */
+  func dessus(at world: SIMD3<Float>) -> (clarte: UInt8, vue: MemoireDesDessus.Vue)? {
+    let toCam = camPos - world
+    let dist = length(toCam)
+    guard dist > 0.2, dist < 3, toCam.y / dist > 0.34 else { return nil }
+    let p = camInv * SIMD4<Float>(world.x, world.y, world.z, 1)
+    let z = -p.z
+    guard z > 0.15 else { return nil }
+    let u = fx * (p.x / z) + cx
+    let v = fy * (-p.y / z) + cy
+    guard u.isFinite, v.isFinite, abs(u) < 100_000, abs(v) < 100_000 else { return nil }
+    let ix = Int(u.rounded())
+    let iy = Int(v.rounded())
+    guard ix >= 10, iy >= 10, ix < width - 10, iy < height - 10 else { return nil }
+    let dx = min(dWidth - 1, max(0, Int(u / Float(width) * Float(dWidth))))
+    let dy = min(dHeight - 1, max(0, Int(v / Float(height) * Float(dHeight))))
+    let mesure = dBase.advanced(by: dy * dLigne).assumingMemoryBound(to: Float32.self)[dx]
+    let sure = confBase.map { Int($0.advanced(by: dy * confLigne).assumingMemoryBound(to: UInt8.self)[dx]) } ?? 2
+    guard let vue = MemoireDesDessus.juger(mesure: mesure, attendue: z, auDessus: toCam.y, confiance: sure) else { return nil }
+    // La médiane de trois points : un reflet n'en prend qu'un. Sans tableau : ceci tourne des centaines de fois par image.
+    func clair(_ i: Int, _ j: Int) -> UInt8 { yBase.advanced(by: (iy + j) * yLigne).assumingMemoryBound(to: UInt8.self)[ix + i] }
+    let (a, b, c) = (clair(0, 0), clair(-4, 2), clair(4, -2))
+    return (max(min(a, b), min(max(a, b), c)), vue)
   }
 
   /// sRGB 0…255 → lumière linéaire 0…1 : c'est ainsi qu'on moyenne.

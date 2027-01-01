@@ -17,6 +17,7 @@ import { direLeRetour } from '../store/libelleDuGeste';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { vitresDuScan } from '../geometry/baieOuPorte';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
+import { avecLesFacadesLues } from '../geometry/facades';
 import { avecLesRetoursLus, lireLesGrandesBaies } from '../geometry/retours';
 import { RETOURS_LUS } from '../geometry/retoursPoses';
 import { bilanDesReliefs } from '../geometry/reliefs';
@@ -717,7 +718,9 @@ export function useRoomScan() {
           sans compilateur). Les murs, eux, se lisent après l'affichage. Leurs
           points n'entrent ni au plan, ni au relevé gardé.
         */
-        const lu = rendu && sansCasser(() => avecLesHautsLus(rendu), { ...rendu, abords: undefined });
+        const hauts = rendu && sansCasser(() => avecLesHautsLus(rendu), { ...rendu, abords: undefined });
+        // Et la hotte, le bas des meubles hauts : la cuisine se range avec le plan (voir `geometry/facades`).
+        const lu = hauts && sansCasser(() => avecLesFacadesLues(hauts), hauts);
         const devants = lu && !RETOURS_LUS.tracer ? lu.devants : undefined;
         // Baie ou double porte : cela aussi décide du plan. Un seul mur se lit, et seulement si sa porte est large.
         const sansAbords = lu && { ...lu, devants: undefined, vitres: sansCasser(() => vitresDuScan(lu), undefined) };
