@@ -77,7 +77,7 @@ const lit = () => useScanStore.getState().objects.find((o) => o.modele === 'lit1
 const baie = (id: string): Noeud | undefined =>
   t().findAll((n) => n.type === (G as unknown) && n.props.testID === `baie-${id}` && typeof n.props.onPress === 'function')[0];
 const meuble = (): Noeud | undefined =>
-  t().findAll((n) => n.type === (Rect as unknown) && n.props.accessibilityLabel === 'Meuble Lit' && typeof n.props.onPress === 'function')[0];
+  t().findAll((n) => n.type === (Rect as unknown) && /^Meuble Lit/.test(n.props.accessibilityLabel ?? '') && typeof n.props.onPress === 'function')[0];
 const sol = () =>
   t()
     .findAll((n) => typeof n.props.onPress === 'function')

@@ -49,7 +49,7 @@ const toucher = (type: unknown, dit: (p: Record<string, unknown>) => boolean) =>
   act(() => n.props.onPress());
 };
 const toucherLaPorte = () => toucher(G, (p) => p.testID === `baie-${PORTE}`);
-const toucherLeLit = () => toucher(Rect, (p) => p.accessibilityLabel === 'Meuble Lit');
+const toucherLeLit = () => toucher(Rect, (p) => /^Meuble Lit/.test(String(p.accessibilityLabel)));
 const fermer = () => toucher(Rect, (p) => p.x === 0 && p.y === 0 && p.fill === 'transparent' && p.width === 390);
 const sol = () => {
   const n = arbre.root.findAll((x) => typeof x.props.onPress === 'function').find((x) => x.findAll((y) => y.props.fill === 'url(#floorDots)').length > 0);

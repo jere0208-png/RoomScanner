@@ -193,6 +193,22 @@ const PAD_BOTTOM = 34;
 const SNAP = 0.03;
 
 const cm = (m: number) => Math.round(m * 100);
+/**
+ * LE NOM D'UN MEUBLE ET SON DESSUS, dans sa silhouette (corps 8,5 gras). Coupé
+ * aux espaces si la hauteur le permet, abrégé sinon : un nom tapé peut être
+ * long, et il s'écrirait sur le voisin.
+ */
+function nomDansSaSilhouette(nom: string, dessus: number, large: number, haut: number): string[] {
+  const place = Math.floor((large - 4) / 4.9);
+  const lignes: string[] = [];
+  for (const mot of [...nom.split(' '), `${dessus}`]) {
+    const suite = lignes.length > 0 ? `${lignes[lignes.length - 1]} ${mot}` : mot;
+    if (lignes.length > 0 && suite.length <= place) lignes[lignes.length - 1] = suite;
+    else lignes.push(mot);
+  }
+  if (lignes.length === 1 || (lignes.every((l) => l.length <= place) && lignes.length * 10 + 4 <= haut)) return lignes;
+  return [`${nom.slice(0, Math.max(1, place - `${dessus}`.length - 2)).trimEnd()}… ${dessus}`];
+}
 
 import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
@@ -1847,20 +1863,19 @@ export function WallElevation({
                         strokeWidth={contre ? 1.4 : 1}
                         strokeDasharray={contre ? undefined : '5 4'}
                       />
-                      {(m.to - m.from) * scale > 46 && (
+                      {(m.to - m.from) * scale > 46 && nomDansSaSilhouette(m.nom ?? frCategory(m.category), Math.round(m.top * 100), (m.to - m.from) * scale, (haut - bas) * scale).map((ligne, k) => (
                         <SvgText
+                          key={k}
                           x={px((m.from + m.to) / 2)}
-                          y={py(haut) + 12}
+                          y={py(haut) + 12 + 10 * k}
                           fill={c.inkFaint}
                           fontSize={8.5}
                           fontWeight="700"
                           textAnchor="middle"
                         >
-                          {`${m.nom === 'Meuble bas' ? m.nom : frCategory(m.category)} ${Math.round(
-                            m.top * 100,
-                          )}`}
+                          {ligne}
                         </SvgText>
-                      )}
+                      ))}
                     </G>
                   );
                 })}

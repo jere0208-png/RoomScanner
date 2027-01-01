@@ -92,7 +92,7 @@ import {
   interiorSide,
   wallFace,
 } from '../geometry/electrical';
-import { frCategory, meridienneDe, symboleDuMeuble, traceFerme } from '../geometry/furniture';
+import { meridienneDe, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { estUnCaisson } from '../geometry/caisson';
 import type { DepartDuMur, Visee } from '../geometry/traceMurs';
 import { CalqueTrace } from './CalqueTrace';
@@ -4628,7 +4628,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const pile = objects.filter((o) => cibles.some((x) => x.meuble === o.id));
     const sol = solDesMurs(walls);
     const noms = nomsDeLaPile(pile, objects, sol, toutesLesPieces, tourDuPlan());
-    const poses = posesDeLaPile(pile, objects, walls);
+    const poses = posesDeLaPile(pile, objects, walls, toutesLesPieces);
     const rang = new Map(faceDeLaPile(pile, sol).map((b, i) => [b.id, i]));
     haptic('leger');
     setTenuSurLaCarte(null);
@@ -4713,6 +4713,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const o = objects.find((x) => x.id === selectedObjectId);
     return o && o.category !== 'tapis' && pileDuMeuble(o, objects).length > 1 ? o.id : null;
   }, [montre, objects, selectedObjectId]);
+  /** Ce que VoiceOver lit de chacun : le nom de sa fiche. */
+  const solDuPlan = useMemo(() => solDesMurs(walls), [walls]);
+  const nomsDesMeubles = useMemo(
+    () => new Map(objects.map((o) => [o.id, nomDansLaPile(o, objects, solDuPlan, toutesLesPieces)])),
+    [objects, solDuPlan, toutesLesPieces],
+  );
   const dessinerMeuble = useCallback((o: ObjectData, poseRefusee = false) => {
     if (!mTraits) return null;
     const f = footprintOf(o, partOf, facesPlan);
@@ -4866,9 +4872,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           </G>
         )}
         <CadreAViser
-          accessibilityLabel={`Autour du meuble ${frCategory(
-            f.category,
-          )}`}
+          accessibilityLabel={`Autour du meuble ${nomsDesMeubles.get(o.id)}`}
           x={-w / 2}
           y={-d / 2}
           width={w}
@@ -4889,7 +4893,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     mTraits, partOf, facesPlan, rotTraits, selectedObjectId, planElec, c, meublesEnConflit,
-    onSelectObject, prenable, meublesChoisis, montre, devant,
+    onSelectObject, prenable, meublesChoisis, montre, devant, nomsDesMeubles,
   ]);
 
   /*
@@ -5315,7 +5319,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
 
   const coucheDesPrises = useMemo(() => {
     if (!mTraits) return null;
-    const sol = solDesMurs(walls);
     return (
       <>
         {onSelectObject &&
@@ -5327,14 +5330,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               const ctr = mTraits.toPx({ x: f.cx, z: f.cz });
               const w = f.width * mTraits.scale;
               const d = f.depth * mTraits.scale;
-              // Dans une pile, VoiceOver disait deux fois « Meuble Rangement ».
-              const nom = nomDansLaPile(o, objects, sol, toutesLesPieces);
+              const nom = nomsDesMeubles.get(o.id) ?? '';
               return (
                 <Rect
                   key={`prise-${f.id}`}
                   // Sans lui, le meuble a un nom que VoiceOver ne trouve jamais. En lecture, vingt-six meubles sépareraient les pièces des boutons.
                   accessible={editable}
-                  accessibilityLabel={/^Meuble (haut|bas)$/.test(nom) ? nom : `Meuble ${frCategory(f.category)}`}
+                  accessibilityLabel={/^meuble /i.test(nom) ? nom : `Meuble ${nom}`}
                   x={-w / 2}
                   y={-d / 2}
                   width={w}
@@ -5353,7 +5355,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             })}
       </>
     );
-  }, [onSelectObject, prenable, editable, objects, walls, toutesLesPieces, partOf, facesPlan, mTraits, rotTraits]);
+  }, [onSelectObject, prenable, editable, objects, nomsDesMeubles, partOf, facesPlan, mTraits, rotTraits]);
 
   const coucheDesMassifs = useMemo(() => {
     if (!mTraits) return null;

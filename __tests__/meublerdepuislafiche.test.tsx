@@ -43,7 +43,7 @@ const plan = () => arbre.root.findByType(FloorplanEditor).props;
 const catalogue = () => arbre.root.findByType(FurnitureSheet).props;
 const toucher = (dit: (p: Record<string, unknown>) => boolean) =>
   act(() => arbre.root.findAll((x) => x.type === (Rect as unknown) && typeof x.props.onPress === 'function' && dit(x.props))[0].props.onPress());
-const toucherLeLit = () => toucher((p) => p.accessibilityLabel === 'Meuble Lit');
+const toucherLeLit = () => toucher((p) => /^Meuble Lit/.test(String(p.accessibilityLabel)));
 const fermer = () => toucher((p) => p.x === 0 && p.y === 0 && p.fill === 'transparent' && p.width === 390);
 /** Le bouton, sans doigt sur la rangée : comme VoiceOver l'active. */
 const meubler = () => act(() => arbre.root.findByType(Toolbar2D).props.onFurniture());
