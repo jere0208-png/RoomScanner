@@ -263,3 +263,47 @@ export function filmerHaut(s: SceneDeHaut, h: Hasard, reglages: ReglagesDuMur = 
     points: plierHaut(Array.from({ length: garde }, (_, k) => lus[Math.floor((k * lus.length) / garde)])),
   };
 }
+
+/** La même, lue avec plusieurs idées de ce qui est « vu de loin ». */
+export function filmerHautSelon(s: SceneDeHaut, h: Hasard, reglages: ReglagesDuMur, loins: ((oeil: V3, p: V3) => boolean)[]): DessusDeMur[] {
+  const { images = 28, passages = 2, viseHaut = 2.3, viseBas = 0.6, recul = [1.4, 2.6], biais = 0 } = reglages;
+  const { L, cadre: { dw, angle, d0, d1 } } = s.mur;
+  const rayon = (o: V3, d: V3) => {
+    const t = toucher(s.mur, o, d);
+    if (!s.pente) return t;
+    // y = depuis + w · (H − depuis) / sur
+    const p = (s.mur.H - s.pente.depuis) / s.pente.sur;
+    const k = (s.pente.depuis + o[2] * p - o[1]) / (d[1] - d[2] * p);
+    return k > 1e-6 && (t === null || k < t) ? k : t;
+  };
+  const prises: Prise[] = [];
+  const sens = h.nu() < 0.5 ? 1 : -1;
+  for (let n = 0; n < images; n++) {
+    const parPassage = images / passages;
+    const passage = Math.floor(n / parPassage);
+    const k = ((n % parPassage) + h.nu()) / parPassage;
+    const oeil: V3 = [L / 2 + (passage % 2 ? -sens : sens) * (k - 0.5) * (L - 0.8), h.entre(1.35, 1.55), h.entre(recul[0], recul[1])];
+    prises.push({ oeil, vise: [oeil[0] + h.entre(-0.9, 0.9) + (passage % 2 ? -sens : sens) * biais, viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(n * 1.9 + sens)), 0], passage });
+  }
+  const long = L + d1 - d0;
+  const film = filmer(rayon, prises, h, reglages);
+  return loins.map((estLoin) => {
+  const lus = retenir(film.map((x) => ({ ...x, loin: estLoin(x.oeil, x.p) })), h).flatMap(({ p, n, sur, loin }) => {
+    const [px, pz] = [p[0] - L / 2, p[2] - dw];
+    const u = px * Math.cos(angle) + pz * Math.sin(angle) + L / 2 - d0;
+    const w = pz * Math.cos(angle) - px * Math.sin(angle);
+    const v = p[1] - s.arret;
+    if (u < 0 || u > long || v < -0.75 || v > 0.9 || w < -0.2 || w > 1.2) return [];
+    const q = Math.atan2(n[2], n[0]) - angle;
+    const quoi = Math.abs(n[1]) > Math.SQRT1_2 ? 3 : Math.abs(Math.sin(q)) >= Math.SQRT1_2 ? (Math.sin(q) > 0 ? 0 : 1) : 2;
+    return [{ u, v, w, quoi, moyen: !sur, loin }];
+  });
+  const garde = Math.min(lus.length, 5000);
+  return {
+    id: 'mur', longueur: long, hauteur: s.arret, cote: 1,
+    // Ce que le natif mesure quand l'image bave de `flou` pixels (réglé par l'épreuve de la bave).
+    bave: Math.round((reglages.flou ?? 0) * 10) / 10 + 0.05,
+    points: plierHaut(Array.from({ length: garde }, (_, k) => lus[Math.floor((k * lus.length) / garde)])),
+  };
+  });
+}

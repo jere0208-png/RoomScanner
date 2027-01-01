@@ -1,0 +1,22 @@
+name: Essais (scan)
+on:
+  push:
+    branches: [tour/lidar-bancs]
+permissions:
+  contents: read
+jobs:
+  pres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        flou: [0.8, 1.5, 2, 3]
+        part: [0, 1, 2, 3]
+    name: ${{ matrix.flou }} ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: FLOU=${{ matrix.flou }} P=${{ matrix.part }} N=8 T=5 node tools/mesures/nu2.cjs $PWD tools/mesures/pres.ts

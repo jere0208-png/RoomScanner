@@ -10,7 +10,7 @@
  */
 import { hasard } from './scenesDuScan';
 import type { ReglagesDuMur } from './scenesDesMurs';
-import { autourDeLaScene, filmerHaut, tirerHaut, type SceneDeHaut } from './scenesDesRetombees';
+import { autourDeLaScene, filmerHaut, filmerHautSelon, tirerHaut, type SceneDeHaut } from './scenesDesRetombees';
 
 export const AXES = {
   /** Le dernier flou que le lecteur accepte est entre le troisième et le quatrième. */
@@ -56,4 +56,13 @@ export function sceneDeLaGrille(c: number, k: number, tirage: number) {
   const s = tirerHaut(famille, h);
   const d = { ...filmerHaut(s, h, reglages), bave: reglages.flou! * 0.93 };
   return { c, k, rangs, famille, piege: k < 7, moitie: (c + k) % 2, s, d, autour: autourDeLaScene(s) };
+}
+
+/** Une scène de la grille, au flou qu'on veut, lue selon plusieurs idées du « vu de loin ». */
+export function sceneSelon(c: number, k: number, tirage: number, flou: number, loins: Parameters<typeof filmerHautSelon>[3]) {
+  const { rangs, reglages } = reglagesDe(c);
+  const famille = famillesDe(c)[k];
+  const h = hasard(tirage * 15485863 + c * 104729 + k * 1299709 + 17);
+  const s = tirerHaut(famille, h);
+  return { rangs, famille, piege: k < 7, s, lus: filmerHautSelon(s, h, { ...reglages, flou }, loins), autour: autourDeLaScene(s) };
 }
