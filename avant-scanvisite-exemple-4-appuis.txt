@@ -1,0 +1,5 @@
+DOIGT 1798779282.530 étape : Essayer sans compte
+DOIGT 1798779284.036 étape : Mesurer et meubler
+DOIGT 1798779285.540 étape : Voir un exemple.*
+DOIGT 1798779290.105 appui Continuer avec ce plan
+DOIGT 1798779291.693 appui Visiter

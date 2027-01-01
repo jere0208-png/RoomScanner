@@ -1,0 +1,633 @@
+1798779772.9130 assemblage
+1798779772.9144 memoire 60
+1798779775.9140 releve
+1798779775.9580 lampes 8
+1798779776.0110 memoire 62
+1798779776.0180 etat voile=pose
+1798779776.0190 etat vue=2d
+1798779776.0190 etat enFin=true
+1798779776.0190 etat explorant=false
+1798779776.0190 etat passage=null
+1798779776.0190 etat maquette=false
+1798779776.0190 etat choix=rien
+1798779776.0190 etat fiche=false
+1798779776.0230 js 109
+1798779776.0661 memoire 67
+1798779776.1650 js 142
+1798779776.1733 memoire 72
+1798779776.1890 vu voile=pose
+1798779776.1890 vu vue=2d
+1798779776.1890 vu enFin=true
+1798779776.1890 vu explorant=false
+1798779776.1890 vu passage=null
+1798779776.1890 vu maquette=false
+1798779776.1890 vu choix=rien
+1798779776.1900 vu fiche=false
+1798779776.2288 memoire 73
+1798779776.2783 cibles
+1798779776.2786 cible 201 92 Votre plan est prêt
+1798779776.2786 cible 201 121 5 pièces · 48,00 m² · plafond à 2,50 m
+1798779776.2788 cible 193 341 Autour du meuble Tapis
+1798779776.2789 cible 79 302 Autour du meuble Réfrigérateur
+1798779776.2789 cible 109 301 Autour du meuble Rangement
+1798779776.2789 cible 140 301 Autour du meuble Plaque de cuisson
+1798779776.2790 cible 160 301 Autour du meuble Four
+1798779776.2790 cible 110 362 Autour du meuble Table
+1798779776.2790 cible 95 338 Autour du meuble Chaise
+1798779776.2791 cible 125 338 Autour du meuble Chaise
+1798779776.2791 cible 95 385 Autour du meuble Chaise
+1798779776.2791 cible 125 385 Autour du meuble Chaise
+1798779776.2792 cible 217 341 Autour du meuble Canapé
+1798779776.2792 cible 183 341 Autour du meuble Table
+1798779776.2793 cible 193 390 Autour du meuble Chaise
+1798779776.2793 cible 77 420 Autour du meuble Plante
+1798779776.2794 cible 302 351 Autour du meuble Lit
+1798779776.2794 cible 329 319 Autour du meuble Rangement
+1798779776.2794 cible 329 384 Autour du meuble Rangement
+1798779776.2795 cible 247 316 Autour du meuble Rangement
+1798779776.2795 cible 320 430 Autour du meuble Baignoire
+1798779776.2796 cible 273 423 Autour du meuble Évier
+1798779776.2796 cible 317 481 Autour du meuble WC
+1798779776.2797 cible 278 482 Autour du meuble Lave-linge
+1798779776.2797 cible 77 462 Autour du meuble Table
+1798779776.2797 cible 99 462 Autour du meuble Chaise
+1798779776.2798 cible 125 439 Autour du meuble Rangement
+1798779776.2798 cible 222 477 Autour du meuble Plante
+1798779776.2799 cible 193 483 Porte
+1798779776.2799 cible 198 432 Passage libre
+1798779776.2800 cible 146 463 Porte
+1798779776.2800 cible 227 389 Porte
+1798779776.2800 cible 228 458 Porte
+1798779776.2800 cible 117 291 Fenêtre à deux battants
+1798779776.2801 cible 194 291 Porte-fenêtre
+1798779776.2801 cible 288 291 Fenêtre à deux battants
+1798779776.2801 cible 67 462 Fenêtre à deux battants
+1798779776.2802 cible 335 452 Fenêtre à un battant
+1798779776.2802 cible 110 362 Point lumineux DCL
+1798779776.2802 cible 193 341 Point lumineux DCL
+1798779776.2803 cible 285 351 Point lumineux DCL
+1798779776.2803 cible 285 452 Point lumineux DCL
+1798779776.2804 cible 317 472 Bouche de VMC
+1798779776.2804 cible 110 462 Point lumineux DCL
+1798779776.2804 cible 188 462 Point lumineux DCL
+1798779776.2805 cible 211 452 Détecteur de fumée
+1798779776.2806 cible 131 411 Séjour-cuisine, 21,00 mètres carrés
+1798779776.2806 cible 285 393 Chambre, 10,80 mètres carrés
+1798779776.2807 cible 257 460 Salle de bains, 7,20 mètres carrés
+1798779776.2807 cible 119 486 Pièce 4, 4,68 mètres carrés
+1798779776.2808 cible 187 444 Entrée, 4,32 mètres carrés
+1798779776.2809 cible 57 651 2D
+1798779776.2809 cible 57 651 2D
+1798779776.2809 cible 101 651 3D
+1798779776.2810 cible 101 651 3D
+1798779776.2810 cible 201 737 Continuer avec ce plan
+1798779776.2811 cible 201 737 Continuer avec ce plan
+1798779776.2811 cible 201 803 Refaire le scan
+1798779776.2811 cible 201 803 Refaire le scan
+1798779776.2811 cibles finies
+1798779776.2864 memoire 105
+1798779776.2899 principal 110
+1798779776.6572 cibles
+1798779776.6575 cible 201 90 Votre plan est prêt
+1798779776.6575 cible 201 119 5 pièces · 48,00 m² · plafond à 2,50 m
+1798779776.6577 cible 193 341 Autour du meuble Tapis
+1798779776.6578 cible 79 301 Autour du meuble Réfrigérateur
+1798779776.6578 cible 109 300 Autour du meuble Rangement
+1798779776.6579 cible 139 300 Autour du meuble Plaque de cuisson
+1798779776.6579 cible 160 300 Autour du meuble Four
+1798779776.6579 cible 110 361 Autour du meuble Table
+1798779776.6580 cible 95 337 Autour du meuble Chaise
+1798779776.6580 cible 125 337 Autour du meuble Chaise
+1798779776.6580 cible 95 385 Autour du meuble Chaise
+1798779776.6581 cible 125 385 Autour du meuble Chaise
+1798779776.6581 cible 218 341 Autour du meuble Canapé
+1798779776.6581 cible 182 341 Autour du meuble Table
+1798779776.6582 cible 193 390 Autour du meuble Chaise
+1798779776.6582 cible 76 420 Autour du meuble Plante
+1798779776.6583 cible 302 351 Autour du meuble Lit
+1798779776.6583 cible 330 318 Autour du meuble Rangement
+1798779776.6583 cible 330 384 Autour du meuble Rangement
+1798779776.6584 cible 247 316 Autour du meuble Rangement
+1798779776.6584 cible 320 430 Autour du meuble Baignoire
+1798779776.6585 cible 274 423 Autour du meuble Évier
+1798779776.6585 cible 317 481 Autour du meuble WC
+1798779776.6585 cible 279 483 Autour du meuble Lave-linge
+1798779776.6586 cible 76 462 Autour du meuble Table
+1798779776.6586 cible 98 462 Autour du meuble Chaise
+1798779776.6586 cible 125 439 Autour du meuble Rangement
+1798779776.6587 cible 222 478 Autour du meuble Plante
+1798779776.6588 cible 193 483 Porte
+1798779776.6588 cible 198 432 Passage libre
+1798779776.6588 cible 146 463 Porte
+1798779776.6589 cible 227 389 Porte
+1798779776.6589 cible 229 458 Porte
+1798779776.6589 cible 117 290 Fenêtre à deux battants
+1798779776.6590 cible 194 290 Porte-fenêtre
+1798779776.6590 cible 289 290 Fenêtre à deux battants
+1798779776.6590 cible 66 462 Fenêtre à deux battants
+1798779776.6591 cible 336 452 Fenêtre à un battant
+1798779776.6591 cible 110 361 Point lumineux DCL
+1798779776.6592 cible 193 341 Point lumineux DCL
+1798779776.6592 cible 285 351 Point lumineux DCL
+1798779776.6593 cible 285 452 Point lumineux DCL
+1798779776.6593 cible 317 473 Bouche de VMC
+1798779776.6593 cible 110 462 Point lumineux DCL
+1798779776.6594 cible 187 462 Point lumineux DCL
+1798779776.6594 cible 211 452 Détecteur de fumée
+1798779776.6595 cible 130 411 Séjour-cuisine, 21,00 mètres carrés
+1798779776.6595 cible 285 393 Chambre, 10,80 mètres carrés
+1798779776.6596 cible 257 460 Salle de bains, 7,20 mètres carrés
+1798779776.6597 cible 119 487 Pièce 4, 4,68 mètres carrés
+1798779776.6597 cible 187 444 Entrée, 4,32 mètres carrés
+1798779776.6598 cible 56 652 2D
+1798779776.6598 cible 56 652 2D
+1798779776.6598 cible 100 652 3D
+1798779776.6598 cible 100 652 3D
+1798779776.6599 cible 201 739 Continuer avec ce plan
+1798779776.6599 cible 201 739 Continuer avec ce plan
+1798779776.6599 cible 201 805 Refaire le scan
+1798779776.6599 cible 201 805 Refaire le scan
+1798779776.6599 cibles finies
+1798779776.7410 calcul buildScene 16
+1798779776.7605 memoire 107
+1798779776.8090 calcul maillageDeLaMaquette 64
+1798779776.8162 memoire 108
+1798779776.8701 memoire 110
+1798779776.8940 calcul maillageDesMeubles 82
+1798779776.8980 js 175
+1798779776.8980 etat maquette=true
+1798779776.9238 memoire 129
+1798779776.9410 vu maquette=true
+1798779776.9808 en fenetre
+1798779776.9809 principal 74
+1798779776.9818 memoire 134
+1798779776.9839 cibles
+1798779776.9841 cible 201 90 Votre plan est prêt
+1798779776.9841 cible 201 119 5 pièces · 48,00 m² · plafond à 2,50 m
+1798779776.9843 cible 193 341 Autour du meuble Tapis
+1798779776.9843 cible 79 301 Autour du meuble Réfrigérateur
+1798779776.9844 cible 109 300 Autour du meuble Rangement
+1798779776.9844 cible 139 300 Autour du meuble Plaque de cuisson
+1798779776.9844 cible 160 300 Autour du meuble Four
+1798779776.9845 cible 110 361 Autour du meuble Table
+1798779776.9845 cible 95 338 Autour du meuble Chaise
+1798779776.9845 cible 125 338 Autour du meuble Chaise
+1798779776.9846 cible 95 385 Autour du meuble Chaise
+1798779776.9846 cible 125 385 Autour du meuble Chaise
+1798779776.9847 cible 218 341 Autour du meuble Canapé
+1798779776.9847 cible 182 341 Autour du meuble Table
+1798779776.9848 cible 193 390 Autour du meuble Chaise
+1798779776.9848 cible 76 420 Autour du meuble Plante
+1798779776.9848 cible 302 351 Autour du meuble Lit
+1798779776.9849 cible 330 318 Autour du meuble Rangement
+1798779776.9849 cible 330 384 Autour du meuble Rangement
+1798779776.9850 cible 247 316 Autour du meuble Rangement
+1798779776.9850 cible 320 430 Autour du meuble Baignoire
+1798779776.9850 cible 274 423 Autour du meuble Évier
+1798779776.9851 cible 317 481 Autour du meuble WC
+1798779776.9851 cible 279 483 Autour du meuble Lave-linge
+1798779776.9851 cible 76 462 Autour du meuble Table
+1798779776.9852 cible 98 462 Autour du meuble Chaise
+1798779776.9852 cible 125 439 Autour du meuble Rangement
+1798779776.9852 cible 222 478 Autour du meuble Plante
+1798779776.9853 cible 193 483 Porte
+1798779776.9853 cible 198 432 Passage libre
+1798779776.9854 cible 146 463 Porte
+1798779776.9854 cible 227 389 Porte
+1798779776.9854 cible 229 458 Porte
+1798779776.9854 cible 117 290 Fenêtre à deux battants
+1798779776.9855 cible 194 290 Porte-fenêtre
+1798779776.9855 cible 289 290 Fenêtre à deux battants
+1798779776.9856 cible 66 462 Fenêtre à deux battants
+1798779776.9856 cible 336 452 Fenêtre à un battant
+1798779776.9856 cible 110 361 Point lumineux DCL
+1798779776.9857 cible 193 341 Point lumineux DCL
+1798779776.9857 cible 285 351 Point lumineux DCL
+1798779776.9858 cible 285 452 Point lumineux DCL
+1798779776.9858 cible 317 472 Bouche de VMC
+1798779776.9858 cible 110 462 Point lumineux DCL
+1798779776.9859 cible 188 462 Point lumineux DCL
+1798779776.9859 cible 211 452 Détecteur de fumée
+1798779776.9860 cible 130 411 Séjour-cuisine, 21,00 mètres carrés
+1798779776.9860 cible 285 393 Chambre, 10,80 mètres carrés
+1798779776.9861 cible 257 460 Salle de bains, 7,20 mètres carrés
+1798779776.9861 cible 119 487 Pièce 4, 4,68 mètres carrés
+1798779776.9862 cible 187 444 Entrée, 4,32 mètres carrés
+1798779776.9862 cible 56 652 2D
+1798779776.9863 cible 56 652 2D
+1798779776.9863 cible 100 652 3D
+1798779776.9863 cible 100 652 3D
+1798779776.9863 cible 201 739 Continuer avec ce plan
+1798779776.9864 cible 201 739 Continuer avec ce plan
+1798779776.9864 cible 201 805 Refaire le scan
+1798779776.9864 cible 201 805 Refaire le scan
+1798779776.9864 cibles finies
+1798779776.9865 commandee maquette-mycj1apq-65dkih
+1798779777.0576 memoire 163
+1798779777.1997 doigt pose 201 739
+1798779777.2218 memoire 166
+1798779777.2663 doigt leve 201 739
+1798779777.2920 etat enFin=false
+1798779777.3595 image 0.0010 maquette-mycj1apq-65dkih
+1798779777.3994 image 0.0010 maquette-mycj1apq-65dkih
+1798779777.4319 principal 125
+1798779777.4548 image 0.0010 maquette-mycj1apq-65dkih
+1798779777.4686 image 0.0010 maquette-mycj1apq-65dkih
+1798779777.4692 accrochee maquette-mycj1apq-65dkih
+1798779777.5260 js 234
+1798779777.5570 vu enFin=false
+1798779777.6068 memoire 179
+1798779777.6590 memoire 180
+1798779777.8802 memoire 181
+1798779778.0178 memoire 183
+1798779778.1433 memoire 184
+1798779778.1963 memoire 185
+1798779778.2642 memoire 187
+1798779778.3154 memoire 188
+1798779778.3931 memoire 189
+1798779779.7481 memoire 194
+1798779780.5611 image 0.0010 maquette-mycj1apq-65dkih
+1798779780.5625 image 0.0010 maquette-mycj1apq-65dkih
+1798779780.5759 image 0.0010 maquette-mycj1apq-65dkih
+1798779780.5989 memoire 196
+1798779780.6247 cibles
+1798779780.6252 cible 201 437 Autour du meuble Tapis
+1798779780.6254 cible 201 437 Autour du meuble Réfrigérateur
+1798779780.6254 cible 201 437 Autour du meuble Rangement
+1798779780.6255 cible 201 437 Autour du meuble Plaque de cuisson
+1798779780.6255 cible 201 437 Autour du meuble Four
+1798779780.6256 cible 201 437 Autour du meuble Table
+1798779780.6256 cible 201 437 Autour du meuble Chaise
+1798779780.6256 cible 201 437 Autour du meuble Chaise
+1798779780.6257 cible 201 437 Autour du meuble Chaise
+1798779780.6257 cible 201 437 Autour du meuble Chaise
+1798779780.6257 cible 201 437 Autour du meuble Canapé
+1798779780.6258 cible 201 437 Autour du meuble Table
+1798779780.6258 cible 201 437 Autour du meuble Chaise
+1798779780.6258 cible 201 437 Autour du meuble Plante
+1798779780.6258 cible 201 437 Autour du meuble Lit
+1798779780.6259 cible 201 437 Autour du meuble Rangement
+1798779780.6259 cible 201 437 Autour du meuble Rangement
+1798779780.6260 cible 201 437 Autour du meuble Rangement
+1798779780.6260 cible 201 437 Autour du meuble Baignoire
+1798779780.6260 cible 201 437 Autour du meuble Évier
+1798779780.6260 cible 201 437 Autour du meuble WC
+1798779780.6261 cible 201 437 Autour du meuble Lave-linge
+1798779780.6261 cible 201 437 Autour du meuble Table
+1798779780.6262 cible 201 437 Autour du meuble Chaise
+1798779780.6262 cible 201 437 Autour du meuble Rangement
+1798779780.6262 cible 201 437 Autour du meuble Plante
+1798779780.6262 cible 201 437 Meuble Lit
+1798779780.6263 cible 201 437 Meuble Tapis
+1798779780.6263 cible 201 437 Meuble Canapé
+1798779780.6263 cible 201 437 Meuble Table
+1798779780.6263 cible 201 437 Meuble Table
+1798779780.6264 cible 201 437 Meuble Baignoire
+1798779780.6264 cible 201 437 Meuble Rangement
+1798779780.6264 cible 201 437 Meuble Table
+1798779780.6264 cible 201 437 Meuble Chaise
+1798779780.6264 cible 201 437 Meuble Rangement
+1798779780.6264 cible 201 437 Meuble Évier
+1798779780.6265 cible 201 437 Meuble Réfrigérateur
+1798779780.6265 cible 201 437 Meuble Plaque de cuisson
+1798779780.6265 cible 201 437 Meuble Four
+1798779780.6266 cible 201 437 Meuble Lave-linge
+1798779780.6266 cible 201 437 Meuble Chaise
+1798779780.6266 cible 201 437 Meuble WC
+1798779780.6266 cible 201 437 Meuble Rangement
+1798779780.6267 cible 201 437 Meuble Chaise
+1798779780.6267 cible 201 437 Meuble Chaise
+1798779780.6267 cible 201 437 Meuble Chaise
+1798779780.6267 cible 201 437 Meuble Chaise
+1798779780.6268 cible 201 437 Meuble Plante
+1798779780.6268 cible 201 437 Meuble Plante
+1798779780.6268 cible 201 437 Meuble Rangement
+1798779780.6269 cible 201 437 Meuble Rangement
+1798779780.6269 cible 201 437 Porte
+1798779780.6270 cible 201 437 Passage libre
+1798779780.6270 cible 201 437 Porte
+1798779780.6270 cible 201 437 Porte
+1798779780.6270 cible 201 437 Porte
+1798779780.6270 cible 201 437 Fenêtre à deux battants
+1798779780.6271 cible 201 437 Porte-fenêtre
+1798779780.6271 cible 201 437 Fenêtre à deux battants
+1798779780.6272 cible 201 437 Fenêtre à deux battants
+1798779780.6272 cible 201 437 Fenêtre à un battant
+1798779780.6273 cible 201 437 Point lumineux DCL
+1798779780.6273 cible 201 437 Point lumineux DCL
+1798779780.6273 cible 201 437 Point lumineux DCL
+1798779780.6274 cible 201 437 Point lumineux DCL
+1798779780.6274 cible 201 437 Bouche de VMC
+1798779780.6274 cible 201 437 Point lumineux DCL
+1798779780.6275 cible 201 437 Point lumineux DCL
+1798779780.6275 cible 201 437 Détecteur de fumée
+1798779780.6276 cible 121 443 Séjour-cuisine, 21,00 mètres carrés
+1798779780.6276 cible 295 421 Chambre, 10,80 mètres carrés
+1798779780.6277 cible 261 489 Salle de bains, 7,20 mètres carrés
+1798779780.6277 cible 108 523 Pièce 4, 4,68 mètres carrés
+1798779780.6278 cible 185 479 Entrée, 4,32 mètres carrés
+1798779780.6278 cible 54 814 Afficher
+1798779780.6279 cible 54 826 Afficher
+1798779780.6280 cible 125 814 Mesurer
+1798779780.6280 cible 125 826 Mesurer
+1798779780.6280 cible 197 814 Meubler
+1798779780.6281 cible 197 826 Meubler
+1798779780.6281 cible 268 814 Décorer
+1798779780.6281 cible 268 826 Décorer
+1798779780.6282 cible 38 752 2D
+1798779780.6282 cible 38 752 2D
+1798779780.6282 cible 82 752 3D
+1798779780.6283 cible 82 752 3D
+1798779780.6283 cible 339 752 Visiter
+1798779780.6283 cible 352 752 Visiter
+1798779780.6283 cible 354 814 Édition
+1798779780.6284 cible 354 826 Édition
+1798779780.6285 cible 156 88 T3 · 01/01, 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 05h02
+1798779780.6285 cible 125 80 T3 · 01/01
+1798779780.6286 cible 125 99 5 pièces · 48,00 m²
+1798779780.6286 cible 278 88 Contrôle — 15 points à corriger
+1798779780.6287 cible 288 72 15
+1798779780.6287 cible 328 88 Exporter ou imprimer le plan
+1798779780.6287 cible 370 88 Options du plan
+1798779780.6288 cible 34 88 Retour
+1798779780.6288 cibles finies
+1798779780.6288 cibles
+1798779780.6291 cible 201 437 Autour du meuble Tapis
+1798779780.6291 cible 201 437 Autour du meuble Réfrigérateur
+1798779780.6292 cible 201 437 Autour du meuble Rangement
+1798779780.6292 cible 201 437 Autour du meuble Plaque de cuisson
+1798779780.6293 cible 201 437 Autour du meuble Four
+1798779780.6293 cible 201 437 Autour du meuble Table
+1798779780.6294 cible 201 437 Autour du meuble Chaise
+1798779780.6294 cible 201 437 Autour du meuble Chaise
+1798779780.6294 cible 201 437 Autour du meuble Chaise
+1798779780.6295 cible 201 437 Autour du meuble Chaise
+1798779780.6295 cible 201 437 Autour du meuble Canapé
+1798779780.6296 cible 201 437 Autour du meuble Table
+1798779780.6296 cible 201 437 Autour du meuble Chaise
+1798779780.6296 cible 201 437 Autour du meuble Plante
+1798779780.6297 cible 201 437 Autour du meuble Lit
+1798779780.6297 cible 201 437 Autour du meuble Rangement
+1798779780.6297 cible 201 437 Autour du meuble Rangement
+1798779780.6298 cible 201 437 Autour du meuble Rangement
+1798779780.6298 cible 201 437 Autour du meuble Baignoire
+1798779780.6298 cible 201 437 Autour du meuble Évier
+1798779780.6299 cible 201 437 Autour du meuble WC
+1798779780.6299 cible 201 437 Autour du meuble Lave-linge
+1798779780.6299 cible 201 437 Autour du meuble Table
+1798779780.6300 cible 201 437 Autour du meuble Chaise
+1798779780.6300 cible 201 437 Autour du meuble Rangement
+1798779780.6300 cible 201 437 Autour du meuble Plante
+1798779780.6301 cible 201 437 Meuble Lit
+1798779780.6301 cible 201 437 Meuble Tapis
+1798779780.6301 cible 201 437 Meuble Canapé
+1798779780.6301 cible 201 437 Meuble Table
+1798779780.6301 cible 201 437 Meuble Table
+1798779780.6302 cible 201 437 Meuble Baignoire
+1798779780.6302 cible 201 437 Meuble Rangement
+1798779780.6302 cible 201 437 Meuble Table
+1798779780.6302 cible 201 437 Meuble Chaise
+1798779780.6303 cible 201 437 Meuble Rangement
+1798779780.6303 cible 201 437 Meuble Évier
+1798779780.6303 cible 201 437 Meuble Réfrigérateur
+1798779780.6303 cible 201 437 Meuble Plaque de cuisson
+1798779780.6303 cible 201 437 Meuble Four
+1798779780.6304 cible 201 437 Meuble Lave-linge
+1798779780.6304 cible 201 437 Meuble Chaise
+1798779780.6304 cible 201 437 Meuble WC
+1798779780.6304 cible 201 437 Meuble Rangement
+1798779780.6304 cible 201 437 Meuble Chaise
+1798779780.6305 cible 201 437 Meuble Chaise
+1798779780.6305 cible 201 437 Meuble Chaise
+1798779780.6305 cible 201 437 Meuble Chaise
+1798779780.6305 cible 201 437 Meuble Plante
+1798779780.6305 cible 201 437 Meuble Plante
+1798779780.6305 cible 201 437 Meuble Rangement
+1798779780.6306 cible 201 437 Meuble Rangement
+1798779780.6306 cible 201 437 Porte
+1798779780.6307 cible 201 437 Passage libre
+1798779780.6307 cible 201 437 Porte
+1798779780.6307 cible 201 437 Porte
+1798779780.6307 cible 201 437 Porte
+1798779780.6308 cible 201 437 Fenêtre à deux battants
+1798779780.6308 cible 201 437 Porte-fenêtre
+1798779780.6308 cible 201 437 Fenêtre à deux battants
+1798779780.6308 cible 201 437 Fenêtre à deux battants
+1798779780.6309 cible 201 437 Fenêtre à un battant
+1798779780.6309 cible 201 437 Point lumineux DCL
+1798779780.6310 cible 201 437 Point lumineux DCL
+1798779780.6310 cible 201 437 Point lumineux DCL
+1798779780.6310 cible 201 437 Point lumineux DCL
+1798779780.6311 cible 201 437 Bouche de VMC
+1798779780.6311 cible 201 437 Point lumineux DCL
+1798779780.6311 cible 201 437 Point lumineux DCL
+1798779780.6312 cible 201 437 Détecteur de fumée
+1798779780.6312 cible 121 443 Séjour-cuisine, 21,00 mètres carrés
+1798779780.6313 cible 295 421 Chambre, 10,80 mètres carrés
+1798779780.6313 cible 261 489 Salle de bains, 7,20 mètres carrés
+1798779780.6314 cible 108 523 Pièce 4, 4,68 mètres carrés
+1798779780.6314 cible 185 479 Entrée, 4,32 mètres carrés
+1798779780.6315 cible 54 814 Afficher
+1798779780.6315 cible 54 826 Afficher
+1798779780.6315 cible 125 814 Mesurer
+1798779780.6316 cible 125 826 Mesurer
+1798779780.6316 cible 197 814 Meubler
+1798779780.6316 cible 197 826 Meubler
+1798779780.6316 cible 268 814 Décorer
+1798779780.6317 cible 268 826 Décorer
+1798779780.6317 cible 38 752 2D
+1798779780.6317 cible 38 752 2D
+1798779780.6318 cible 82 752 3D
+1798779780.6318 cible 82 752 3D
+1798779780.6318 cible 339 752 Visiter
+1798779780.6319 cible 352 752 Visiter
+1798779780.6319 cible 354 814 Édition
+1798779780.6319 cible 354 826 Édition
+1798779780.6320 cible 156 88 T3 · 01/01, 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 05h02
+1798779780.6320 cible 125 80 T3 · 01/01
+1798779780.6321 cible 125 99 5 pièces · 48,00 m²
+1798779780.6321 cible 278 88 Contrôle — 15 points à corriger
+1798779780.6321 cible 288 72 15
+1798779780.6322 cible 328 88 Exporter ou imprimer le plan
+1798779780.6322 cible 370 88 Options du plan
+1798779780.6322 cible 34 88 Retour
+1798779780.6322 cibles finies
+1798779780.6329 prete maquette-mycj1apq-65dkih
+1798779781.4012 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.4118 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.4169 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.4994 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.5288 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.5608 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.5913 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.6023 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.6195 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.6268 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.6597 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.6729 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.6993 image 0.0010 maquette-mycj1apq-65dkih
+1798779780.6562 doigt pose 82 752
+1798779780.7228 doigt leve 82 752
+1798779781.7304 principal 4251
+1798779781.7369 memoire 204
+1798779781.7903 memoire 237
+1798779781.8416 memoire 257
+1798779781.9796 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.9844 image 0.0010 maquette-mycj1apq-65dkih
+1798779781.9901 principal 259
+1798779781.9924 passer 1.0
+1798779782.0108 image 0.0010 maquette-mycj1apq-65dkih
+1798779782.0166 image 0.0010 maquette-mycj1apq-65dkih
+1798779782.0260 etat vue=3d
+1798779782.0260 etat passage="monte"
+1798779782.0268 image 0.1393 maquette-mycj1apq-65dkih
+1798779782.0270 js 53
+1798779782.0415 image 0.2652 maquette-mycj1apq-65dkih
+1798779782.0580 vu vue=3d
+1798779782.0590 vu passage="monte"
+1798779782.0612 image 0.3784 maquette-mycj1apq-65dkih
+1798779782.0763 image 0.4796 maquette-mycj1apq-65dkih
+1798779782.0979 image 0.5694 maquette-mycj1apq-65dkih
+1798779782.1099 image 0.6481 maquette-mycj1apq-65dkih
+1798779782.1253 image 0.7160 maquette-mycj1apq-65dkih
+1798779782.1436 image 0.7747 maquette-mycj1apq-65dkih
+1798779782.1594 image 0.8248 maquette-mycj1apq-65dkih
+1798779782.1724 principal 149
+1798779782.1755 cibles
+1798779782.1760 cible 66 814 Afficher
+1798779782.1761 cible 66 826 Afficher
+1798779782.1761 cible 161 814 Meubler
+1798779782.1762 cible 161 826 Meubler
+1798779782.1762 cible 256 814 Décorer
+1798779782.1762 cible 256 826 Décorer
+1798779782.1763 cible 38 752 2D
+1798779782.1763 cible 38 752 2D
+1798779782.1763 cible 82 752 3D
+1798779782.1763 cible 82 752 3D
+1798779782.1763 cible 354 814 Visiter
+1798779782.1764 cible 354 826 Visiter
+1798779782.1764 image 0.8670 maquette-mycj1apq-65dkih
+1798779782.1764 cible 156 88 T3 · 01/01, 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 05h02
+1798779782.1764 cible 125 80 T3 · 01/01
+1798779782.1765 cible 125 99 5 pièces · 48,00 m²
+1798779782.1765 cible 278 88 Contrôle — 15 points à corriger
+1798779782.1765 cible 288 72 15
+1798779782.1765 cible 328 88 Exporter ou imprimer le plan
+1798779782.1766 cible 370 88 Options du plan
+1798779782.1766 cible 34 88 Retour
+1798779782.1766 cibles finies
+1798779782.1916 image 0.9020 maquette-mycj1apq-65dkih
+1798779782.2083 image 0.9300 maquette-mycj1apq-65dkih
+1798779782.2247 image 0.9519 maquette-mycj1apq-65dkih
+1798779782.2412 image 0.9687 maquette-mycj1apq-65dkih
+1798779782.2581 image 0.9811 maquette-mycj1apq-65dkih
+1798779782.2742 image 0.9898 maquette-mycj1apq-65dkih
+1798779782.2909 image 0.9954 maquette-mycj1apq-65dkih
+1798779782.3078 image 0.9983 maquette-mycj1apq-65dkih
+1798779782.3243 image 0.9996 maquette-mycj1apq-65dkih
+1798779782.3414 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.3576 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.3577 fini 1.0 dessinee
+1798779782.3742 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.3932 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.3920 etat passage=null
+1798779782.4060 vu passage=null
+1798779782.4079 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.4243 cibles
+1798779782.4247 cible 66 814 Afficher
+1798779782.4247 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.4248 cible 66 826 Afficher
+1798779782.4248 cible 161 814 Meubler
+1798779782.4249 cible 161 826 Meubler
+1798779782.4249 cible 256 814 Décorer
+1798779782.4249 cible 256 826 Décorer
+1798779782.4250 cible 38 752 2D
+1798779782.4250 cible 38 752 2D
+1798779782.4250 cible 82 752 3D
+1798779782.4250 cible 82 752 3D
+1798779782.4251 cible 354 814 Visiter
+1798779782.4251 cible 354 826 Visiter
+1798779782.4251 cible 156 88 T3 · 01/01, 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 05h02
+1798779782.4252 cible 125 80 T3 · 01/01
+1798779782.4252 cible 125 99 5 pièces · 48,00 m²
+1798779782.4252 cible 278 88 Contrôle — 15 points à corriger
+1798779782.4253 cible 288 72 15
+1798779782.4253 cible 328 88 Exporter ou imprimer le plan
+1798779782.4253 cible 370 88 Options du plan
+1798779782.4253 cible 34 88 Retour
+1798779782.4254 cible 197 132 Glissez vers le haut pour l’incliner.
+1798779782.4254 cible 320 132 Fermer l’astuce
+1798779782.4254 cibles finies
+1798779782.4414 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.4590 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.4746 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.4912 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.5077 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.5247 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.5412 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.5415 cibles
+1798779782.5417 cible 66 814 Afficher
+1798779782.5418 cible 66 826 Afficher
+1798779782.5418 cible 161 814 Meubler
+1798779782.5418 cible 161 826 Meubler
+1798779782.5418 cible 256 814 Décorer
+1798779782.5419 cible 256 826 Décorer
+1798779782.5419 cible 38 752 2D
+1798779782.5419 cible 38 752 2D
+1798779782.5419 cible 82 752 3D
+1798779782.5419 cible 82 752 3D
+1798779782.5420 cible 354 814 Visiter
+1798779782.5420 cible 354 826 Visiter
+1798779782.5420 cible 156 88 T3 · 01/01, 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 05h02
+1798779782.5421 cible 125 80 T3 · 01/01
+1798779782.5421 cible 125 99 5 pièces · 48,00 m²
+1798779782.5422 cible 278 88 Contrôle — 15 points à corriger
+1798779782.5422 cible 288 72 15
+1798779782.5422 cible 328 88 Exporter ou imprimer le plan
+1798779782.5423 cible 370 88 Options du plan
+1798779782.5423 cible 34 88 Retour
+1798779782.5423 cible 196 142 Glissez vers le haut pour l’incliner.
+1798779782.5424 cible 334 142 Fermer l’astuce
+1798779782.5424 cibles finies
+1798779782.5578 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.5751 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.5917 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.6079 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.6245 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.6410 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.6585 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.6744 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.6911 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.7101 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.7247 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.7411 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.7576 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.7743 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.7912 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.8077 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.8245 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.8412 image 1.0000 maquette-mycj1apq-65dkih
+1798779782.8910 cibles
+1798779782.8912 cible 66 814 Afficher
+1798779782.8912 cible 66 826 Afficher
+1798779782.8913 cible 161 814 Meubler
+1798779782.8913 cible 161 826 Meubler
+1798779782.8913 cible 256 814 Décorer
+1798779782.8914 cible 256 826 Décorer
+1798779782.8914 cible 38 752 2D
+1798779782.8914 cible 38 752 2D
+1798779782.8914 cible 82 752 3D
+1798779782.8914 cible 82 752 3D
+1798779782.8915 cible 354 814 Visiter
+1798779782.8915 cible 354 826 Visiter
+1798779782.8915 cible 156 88 T3 · 01/01, 5 pièces, 48,00 mètres carrés habitables, 8 points électriques, Modifié aujourd'hui à 05h02
+1798779782.8916 cible 125 80 T3 · 01/01
+1798779782.8916 cible 125 99 5 pièces · 48,00 m²
+1798779782.8917 cible 278 88 Contrôle — 15 points à corriger
+1798779782.8917 cible 288 72 15
+1798779782.8917 cible 328 88 Exporter ou imprimer le plan
+1798779782.8917 cible 370 88 Options du plan
+1798779782.8918 cible 34 88 Retour
+1798779782.8918 cible 196 143 Glissez vers le haut pour l’incliner.
+1798779782.8918 cible 331 143 Fermer l’astuce
+1798779782.8919 cibles finies
