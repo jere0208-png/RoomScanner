@@ -132,24 +132,19 @@ jobs:
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "360000"
         run: |
-          for p in cuisine sejour; do
-            node tools/planche/iphone/parcours.js .maestro/planche-$p.yaml $p
-            for q in avant apres; do
-              for essai in 1 2; do
-                mkdir -p sortie/$p-$q
-                xcrun simctl uninstall "$SIM_UDID" "$APP_ID" || true
-                xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/$p$q.app"; xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
-                maestro --device "$SIM_UDID" test .maestro/planche-$p.yaml -e APP_ID="$APP_ID" --test-output-dir "brut/$p-$q-$essai" --debug-output "debug/$p-$q-$essai" && OK=1 || OK=0
-                for v in $(node -p "[...Object.keys(require('./tools/planche/banc/vues-$p.json')),'maquette','decorer'].join(' ')"); do find . -maxdepth 7 -name "$v.png" -not -path './sortie/*' -exec cp {} sortie/$p-$q/ \; -delete || true; done
-                [ $OK = 1 ] && break
-              done
-            done
-          done
-          ls -R sortie; test -s sortie/cuisine-apres/ligne.png
+          p=cuisine; node tools/planche/iphone/parcours.js .maestro/planche-$p.yaml $p chrono
+          for tour in 1 2 3; do for q in apres avant; do
+            mkdir -p sortie/$q-$tour
+            xcrun simctl uninstall "$SIM_UDID" "$APP_ID" || true
+            xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/$p$q.app"; xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
+            echo "TOUR $q-$tour charge $(uptime)"
+            maestro --device "$SIM_UDID" test .maestro/planche-$p.yaml -e APP_ID="$APP_ID" --test-output-dir "brut/$q-$tour" --debug-output "debug/$q-$tour" || true
+            find . -maxdepth 7 -name "ouverte.png" -not -path './sortie/*' -exec cp {} sortie/$q-$tour/ \; -delete || true
+          done; done
       - name: Publier
         if: always()
         run: |
           mkdir -p sortie/journal; find debug -name '*.log' -size -400k -exec cp {} sortie/journal/ \; || true
           cd sortie && git init -q -b p && git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git add -A && git commit -q -m "Planche du réalisme (iPhone simulé) ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" p:captures-${GITHUB_REF_NAME#essai/}-iphone
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" p:captures-ombres-chrono-iphone

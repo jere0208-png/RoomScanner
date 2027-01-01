@@ -1,4 +1,5 @@
 const [,,sortie,quoi]=process.argv;const VUES=require('../banc/vues-'+quoi+'.json'),fs=require('fs');const NOM=require('../banc/plan-sejour.json').rooms[1].name;const w=(ms)=>`- waitForAnimationToEnd:\n    timeout: ${ms}\n`;
 let s='appId: ${APP_ID}\nname: Planche\n---\n- launchApp\n- runFlow: commun/vers-accueil.yaml\n- runFlow: commun/ouvrir-exemple.yaml\n- tapOn: "Visiter"\n- extendedWaitUntil:\n    visible: "Retour au plan"\n    timeout: 60000\n'+w(6000);
+if(process.argv[4]){s=s.slice(0,s.indexOf('- extendedWaitUntil'))+'- extendedWaitUntil:\n    notVisible: "Préparation de la visite.*|C.est plus long.*"\n    timeout: 150000\n- takeScreenshot: ouverte\n';fs.writeFileSync(sortie,s);process.exit(0);}
 Object.keys(VUES).forEach((n)=>{s+=`- tapOn:\n    text: "Aller dans : ${quoi==='sejour'?NOM:'Cuisine'}"\n`+w(6000)+`- takeScreenshot: ${n}\n`;});s+='- tapOn: "Retour au plan"\n'+w(4000)+'- tapOn: "3D"\n'+w(9000)+'- takeScreenshot: maquette\n- tapOn:\n    text: "Décorer"\n    optional: true\n'+w(9000)+'- takeScreenshot: decorer\n';fs.writeFileSync(sortie,s);
 // code du 59634d0
