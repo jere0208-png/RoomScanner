@@ -109,14 +109,17 @@ describe('4,00 tapé sur le refend de 3,60 m', () => {
   });
 });
 
-it('4,50 passe par-dessus le tronçon suivant : rien ne se fond', () => {
+it('4,50 passe par-dessus le tronçon suivant : un seul mur, et le séjour ne change pas', () => {
   /*
     De 3,60 à 4,20 le refend continue avec un autre tronçon, plus court que les
-    90 cm demandés. L'allonger jusqu'à 4,50 le poserait par-dessus : le geste
-    garde son effet d'avant, sans un chevauchement de plus.
+    90 cm demandés. Le geste laissait 90 cm de mur l'un sur l'autre, et le séjour
+    passait de 20,36 à 20,69 m².
   */
   st().setWallLength('refend', 4.5);
-  expect(segLength(mur('refend'))).toBeCloseTo(3.6, 6);
-  // Le tronçon suivant, retourné par le geste, en recouvre déjà 90 cm en tout : pas un de plus.
-  expect(chevauchements()).toBeLessThanOrEqual(0.9 + 1e-6);
+  expect(chevauchements()).toBeCloseTo(0, 6);
+  expect(aire('Séjour')).toBeCloseTo(20.36, 2);
+  expect(aire('Chambre')).toBeCloseTo(12.98, 2);
+  // Sur la ligne du refend, le mur va toujours de 0 à 6 m, sans trou.
+  const ligne = st().walls.filter((w) => Math.abs(w.a.x - 5) < 1e-3 && Math.abs(w.b.x - 5) < 1e-3);
+  expect(ligne.reduce((t, w) => t + segLength(w), 0)).toBeCloseTo(6, 3);
 });

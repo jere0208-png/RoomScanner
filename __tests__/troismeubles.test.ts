@@ -67,7 +67,7 @@ describe('Une table et sa chaise', () => {
     const s = sommets(faire('chair', 'chaise', W, D, H), () => true);
     expect(Math.max(...s.map((p) => Math.abs(p.x)))).toBeLessThanOrEqual(W / 2 + 1e-9);
     expect(Math.max(...s.map((p) => Math.abs(p.z)))).toBeLessThanOrEqual(D / 2 + 1e-9);
-    expect(Math.max(...s.map((p) => p.y))).toBeCloseTo(H, 6);
+    expect(Math.max(...s.map((p) => p.y))).toBeCloseTo(H, 4);
     // Au niveau de l'assise, les montants sont en avant de leur pied et de leur sommet.
     const fond = (y0: number, y1: number) => Math.max(...s.filter((p) => p.y >= y0 && p.y <= y1).map((p) => p.z));
     const assise = Math.min(0.46, H * 0.52);

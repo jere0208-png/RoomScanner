@@ -9,7 +9,8 @@
  */
 import { TEINTES, borne, composer, deplacer, tourner, type Atelier, type Matiere } from './modeles3d';
 import { tonDe } from './teintes';
-import { boisDe, boudin, cintre, housseDe, jonc, metalDe, piedFuseau, type Fabrique, type P2, type Peau, type V3 } from './formes3d';
+import { couvreLit } from './linges3d';
+import { arrondir, boisDe, boudin, cintre, housseDe, flasque, jonc, metalDe, piedFuseau, type Fabrique, type P2, type Peau, type V3 } from './formes3d';
 
 /** Un coussin jeté, appuyé au dossier, tourné d'un rien ; il ne dépasse pas `haut`. */
 function jete(a: Atelier, x: number, y: number, z: number, cote: number, couleur: string, lacet: number, haut: number, recul = 0.42) {
@@ -18,6 +19,40 @@ function jete(a: Atelier, x: number, y: number, z: number, cote: number, couleur
     a.coussin(-cote / 2, cote / 2, 0, h, -0.13, 0, 'z', 'tissu', couleur, { pince: 0.07, n: 5, dos: 'simple' }),
   );
 }
+
+/**
+ * LE FAUTEUIL DU SALON. Un canapé coupé à une place faisait un cube vu de côté : des bras
+ * droits du sol au sommet, un dos d'aplomb. Ici les bras montent vers l'arrière et s'arrondissent
+ * devant, le dos penche, et quatre pieds fuselés laissent passer le jour dessous.
+ */
+export const fauteuilDeSalon: Fabrique = (a, { W, D, H }, c) => {
+  const peau = housseDe(c, TEINTES.terreCuite);
+  const [mat, tissu] = peau;
+  const hP = Math.min(0.17, H * 0.18);
+  const hA = Math.min(0.46, H * 0.5);
+  const hB = Math.min(0.6, H * 0.66);
+  const e = borne(W * 0.15, 0.08, 0.135);
+  const [av, ar] = [-D / 2, D / 2];
+  const pied: Peau = ['bois', c.bois ?? TEINTES.noyer];
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    const [px, pz] = [x * (W / 2 - 0.09), z > 0 ? ar - 0.17 : av + 0.12];
+    a.tube([px + x * 0.045, 0.002, pz + z * 0.045], [px, hP + 0.01, pz], 0.0105, 0.021, pied[0], pied[1], { seg: 7, bouts: 'aucun' });
+  }
+  // Le dos : une coque qui penche, plus large que l'assise, arrondie en haut.
+  const penche = Math.min(0.15, D * 0.18);
+  const coque = arrondir([[ar - penche - 0.15, hP], [ar - 0.15, H, 0.07], [ar, H, 0.07], [ar - penche, hP, 0.03]]);
+  flasque(a, coque, -W / 2 + 0.02, W / 2 - 0.02, peau, 0.045);
+  // Les bras.
+  const bras = arrondir([[av + 0.05, hP, 0.02], [av + 0.004, hB - 0.035, 0.075], [ar - 0.1, hB + 0.035, 0.02], [ar - penche - 0.05, hP]]);
+  for (const s of [-1, 1]) flasque(a, bras, s < 0 ? -W / 2 : W / 2 - e, s < 0 ? -W / 2 + e : W / 2, peau, 0.042);
+  const [x0, x1] = [-W / 2 + e, W / 2 - e];
+  const zD = ar - penche * 0.62 - 0.15;
+  a.dansLOmbre(0.9, () => a.boite(x0 - 0.01, x1 + 0.01, hP, hA - 0.14, av + 0.058, zD, mat, tissu, { r: [0, 0.02, 0.02], sans: ['gauche', 'droite', 'arriere'] }));
+  // L'assise, épaisse, passe un rien devant les bras ; le coussin de dos s'y pose et s'enfonce dans la coque.
+  a.coussin(x0 + 0.004, x1 - 0.004, hA - 0.15, hA + 0.03, av + 0.022, zD + 0.02, 'y', mat, tissu, { bord: 0.11, coin: 0.05, dos: true, couture: true });
+  a.avec(tourner('x', Math.atan2(penche, H - hP), [0, hA, zD]), () =>
+    a.coussin(x0 + 0.006, x1 - 0.006, hA - 0.005, H - 0.045, zD - 0.125, zD + 0.05, 'z', mat, tissu, { bord: 0.08, coin: 0.06, dos: 'simple', couture: true }));
+};
 
 // --------------------------------------------------------------- les canapés
 
@@ -42,8 +77,8 @@ const canapeCourbe: Fabrique = (a, { W, D, H }, c) => {
     boudin(a, ligne(R - e, 0.9), e, hS - 0.2, H, mat, tissu, { r: 0.13, seg: 3, bout: 0.14, dessous: true, haut: (u) => H - 0.17 * Math.abs(2 * u - 1) ** 3 });
     if (W > 1.6) {
       const zc = (x: number) => cz + Math.sqrt(Math.max(0, (R - 2 * e) ** 2 - x * x));
-      jete(a, W * 0.24, hS + 0.01, zc(W * 0.24) - 0.11, 0.42, TEINTES.argile, 0.28, H);
-      jete(a, -W * 0.26, hS + 0.01, zc(W * 0.26) - 0.11, 0.4, TEINTES.lin, -0.3, H);
+      jete(a, W * 0.24, hS + 0.01, zc(W * 0.24) - 0.08, 0.38, TEINTES.argile, 0.34, H - 0.05);
+      jete(a, -W * 0.26, hS + 0.01, zc(W * 0.26) - 0.08, 0.36, TEINTES.lin, -0.38, H - 0.06);
     }
   });
 };
@@ -211,7 +246,8 @@ const banquetteLit: Fabrique = (a, { W, D, H }, c) => {
   };
   lattes(-W / 2 + e, W / 2 - e, D / 2 - e / 2);
   for (const s of [-1, 1]) a.avec(composer(deplacer(s * (W / 2 - e / 2), 0, 0), tourner('y', Math.PI / 2)), () => lattes(-D / 2 + e, D / 2 - e, 0));
-  a.boite(-W / 2 + e + 0.008, W / 2 - e - 0.008, y, y + 0.19, -D / 2 + 0.01, D / 2 - e - 0.008, mat, tissu, { r: [0.03, 0.035, 0.03], seg: 2, sans: ['bas'] });
+a.boite(-W / 2 + e + 0.014, W / 2 - e - 0.014, y, y + 0.18, -D / 2 + 0.032, D / 2 - e - 0.008, mat, tissu, { r: [0.03, 0.035, 0.03], seg: 2, sans: ['bas', 'arriere'] });
+  couvreLit(a, -W / 2 + e + 0.006, W / 2 - e - 0.006, y + 0.05, y + 0.19, -D / 2 + 0.01, D / 2 - e - 0.008, tonDe(tissu, 0.94), mat);
   const yA = y + 0.19;
   const n = Math.max(2, Math.round(W / 0.66));
   const teintes = [TEINTES.ardoiseBleue, TEINTES.lin, TEINTES.terreCuite, TEINTES.sauge];

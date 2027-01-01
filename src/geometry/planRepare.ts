@@ -14,7 +14,7 @@
  * rencontre sur le disque.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { SUR_LE_MUR, bordsSansConfondus } from './apresLeGeste';
+import { SUR_LE_MUR, bordsSansConfondus, fondreLesRecouvrements, seRecouvrent } from './apresLeGeste';
 import { pointInPolygon } from './appearance';
 import { CATALOG_ITEMS, catalogItem } from './catalogue';
 import type { CeilingFixture } from './ceiling';
@@ -314,6 +314,63 @@ function mursEnTrop(c: Plan): Plan {
   return s;
 }
 
+/** Deux murs dessinés, du même corps : fondus, rien de ce qu'ils disaient ne se perd. */
+const memeCorps = (v: WallSeg, w: WallSeg) =>
+  (['height', 'yCenter', 'epaisseur', 'nature', 'color', 'nonSeparateur', 'vu', 'faceTenue'] as const).every((k) => JSON.stringify(v[k]) === JSON.stringify(w[k]));
+
+/**
+ * DEUX MURS EN PARTIE L'UN SUR L'AUTRE N'EN FONT QU'UN : un trait poussé au-delà
+ * d'un mur en posait un second dessus, et les plans d'avant le gardent. Dessinés
+ * tous deux, et pareils ; un mur relevé garde son image, deux murs d'épaisseurs
+ * différentes restent comme on les a trouvés. Une pièce qui y changerait de
+ * surface aussi : ce qu'elle vaut se lit, on n'y touche pas.
+ */
+function mursSuperposes(c: Plan): Plan {
+  if (!Array.isArray(c.walls)) return c;
+  const dessine = (w: WallSeg) => w?.type === 'wall' && !!w.auNu && !w.texture && !w.orthos && pointSain(w.a) && pointSain(w.b);
+  const murs = c.walls.filter(dessine);
+  const touches = new Set<WallSeg>();
+  for (let i = 1; i < murs.length; i++) {
+    for (let k = 0; k < i; k++) {
+      const [v, w] = [murs[k], murs[i]];
+      if (niveauDe(v) !== niveauDe(w) || !(seRecouvrent(w, v) || seRecouvrent(v, w)) || !memeCorps(v, w)) continue;
+      touches.add(v);
+      touches.add(w);
+    }
+  }
+  if (touches.size === 0) return c;
+  const rooms = Array.isArray(c.rooms) ? c.rooms : [];
+  const fondus = fondreLesRecouvrements(murs.filter((w) => !touches.has(w)), murs, rooms);
+  if (!fondus) return c;
+  const parId = new Map(fondus.walls.map((w) => [w.id, w]));
+  const la = new Set(c.walls.map((w) => w?.id));
+  const walls = [
+    ...c.walls.flatMap((w) => (!w || !dessine(w) ? [w] : parId.has(w.id) ? [parId.get(w.id)!] : [])),
+    ...fondus.walls.filter((w) => !la.has(w.id)),
+  ];
+  const sol = (ws: WallSeg[], rs: Piece[]) => new Map(roomParts(ws.filter((w) => !!w), rs).map((p) => [p.roomId, p.surface]));
+  const [avant, apres] = [sol(c.walls, rooms), sol(walls, fondus.rooms)];
+  for (const [id, s] of avant) {
+    const neuf = apres.get(id);
+    if (s?.exact && !(neuf?.exact && Math.abs(neuf.area - s.area) < 0.02)) return c;
+  }
+  const vieux = new Map(murs.map((w) => [w.id, w]));
+  const suivre = <T extends Ancre>(liste: T[] | undefined, faire: (v: WallSeg[], n: WallSeg[], l: T[]) => T[]): T[] | undefined =>
+    Array.isArray(liste)
+      ? change(liste, (x) => {
+          const v = x && vieux.get(x.wallId);
+          return !v || parId.get(v.id) === v ? x : faire([v], walls.filter((w) => w?.type === 'wall' && niveauDe(w) === niveauDe(v)), [x])[0];
+        })
+      : liste;
+  return {
+    ...c,
+    walls,
+    ...(c.rooms ? { rooms: fondus.rooms } : {}),
+    ...(c.fixtures ? { fixtures: suivre(c.fixtures, reprojectFixtures) } : {}),
+    ...(c.photos ? { photos: suivre(c.photos, reprojectAnchors) } : {}),
+  };
+}
+
 // -------------------------------------------------------------- les ouvertures
 
 /** Les places libres d'un mur (m, depuis son bout `a`), entre les ouvertures qui y sont déjà. */
@@ -547,4 +604,4 @@ function appareilsSansMesure(c: Plan): Plan {
 export const redevenirLisible = <C extends object>(c: C): C =>
   parEtapes(c, [numerosManquants, facultatifs, piecesLisibles, boutsPerdus, hauteurs, ouverturesPerdues, meublesSansMesure, appareilsSansMesure]);
 /** Puis les murs et les pièces, une fois chacun à son numéro (voir `sansDoublon`) : ici, tout se désigne par lui. */
-export const remettreLesMurs = <C extends object>(c: C): C => parEtapes(c, [mursEnTrop, contoursPerdus]);
+export const remettreLesMurs = <C extends object>(c: C): C => parEtapes(c, [mursEnTrop, mursSuperposes, contoursPerdus]);

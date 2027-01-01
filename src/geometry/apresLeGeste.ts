@@ -16,6 +16,7 @@ import {
   niveauDe,
   pointOnSeg,
   segLength,
+  souderLesRecouvrements,
   type Pt,
   type WallSeg,
 } from './floorplan';
@@ -247,4 +248,117 @@ export function bordsSansConfondus(
   const suite = ids.filter((id) => vus.get(id) === 1);
   // Jamais une pièce sans un seul mur : elle disparaîtrait avec ses meubles.
   return suite.length > 0 ? suite : [...new Set(ids.length > 0 ? ids : wallIds)];
+}
+
+/** `v` est-il en partie sur `w`, à 3 cm près, dans le même sens ? Ce que `souderLesRecouvrements` sait fondre. */
+export function seRecouvrent(v: WallSeg, w: WallSeg, tol = 0.03): boolean {
+  const [l, L] = [segLength(v), segLength(w)];
+  if (l < 0.05 || L < 0.05) return false;
+  const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+  const hors = (p: Pt) => Math.abs((p.x - w.a.x) * u.z - (p.z - w.a.z) * u.x);
+  if (hors(v.a) > tol || hors(v.b) > tol || Math.abs((v.b.x - v.a.x) * u.z - (v.b.z - v.a.z) * u.x) > 0.02 * l) return false;
+  const le = (p: Pt) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z;
+  return Math.min(L, Math.max(le(v.a), le(v.b))) - Math.max(0, Math.min(le(v.a), le(v.b))) > 0.06;
+}
+
+/**
+ * Le mur qui cède venait à deux ou trois centimètres de la ligne de l'autre ; ses
+ * voisins arrivaient à ses bouts. Ils vont jusqu'à la ligne gardée : laissés là,
+ * la pièce s'ouvrait pour un centimètre.
+ */
+function coinsSuivis(avant: readonly WallSeg[], apres: WallSeg[], cede: WallSeg): WallSeg[] {
+  const la = new Set(avant);
+  const noeuds = apres.filter((w) => !la.has(w)).flatMap((w) => [w.a, w.b]);
+  const suite = (p: Pt): Pt => {
+    if (![cede.a, cede.b].some((q) => meme(p, q, 1e-3))) return p;
+    let pres: Pt | null = null;
+    for (const q of noeuds) if (meme(p, q, 0.035) && (!pres || Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(pres.x - p.x, pres.z - p.z))) pres = q;
+    return pres ?? p;
+  };
+  return apres.map((w) => {
+    if (!la.has(w) || w.type !== 'wall' || niveauDe(w) !== niveauDe(cede)) return w;
+    const [a, b] = [suite(w.a), suite(w.b)];
+    return a === w.a && b === w.b ? w : { ...w, a: { ...a }, b: { ...b } };
+  });
+}
+
+/**
+ * DEUX MURS EN PARTIE L'UN SUR L'AUTRE : un coin rabattu sur le mur d'à côté, un
+ * mur allongé par-dessus sa suite. `mursConfondus` ne voyait que les murs qui se
+ * couvrent de bout en bout ; il en restait deux sur la part commune. Un seul la
+ * garde, celui qu'on tient d'abord. Rend `null` quand il n'y a rien à fondre.
+ */
+export function fondreLesRecouvrements<R extends { wallIds?: string[]; accents?: Record<string, string> }>(
+  avant: readonly WallSeg[],
+  apres: WallSeg[],
+  rooms: R[],
+  tenu?: string,
+  /**
+   * Une pièce entière glissée ou retaillée garde les cotes de ses voisines : ne
+   * se fond que ce qui est pile au même endroit, et du même trait. Un mur relevé
+   * (sa face) pris pour un mur dessiné (son axe), c'est sept centimètres.
+   */
+  pile = false,
+): { walls: WallSeg[]; rooms: R[] } | null {
+  const tol = pile ? 0.002 : 0.03;
+  const autreTrait = (v?: WallSeg, w?: WallSeg) => pile && !!v?.auNu !== !!w?.auNu;
+  const deja = new Set(avant);
+  let suspects = new Set(apres.filter((w) => w.type === 'wall' && !deja.has(w)).map((w) => w.id));
+  let soude = { walls: apres, rooms };
+  for (let garde = 0; garde < 50; garde++) {
+    const murs = soude.walls.filter((w) => w.type === 'wall');
+    let fondu = false;
+    for (const w of murs) {
+      if (!suspects.has(w.id)) continue;
+      for (const v of murs) {
+        if (v === w || niveauDe(v) !== niveauDe(w) || autreTrait(v, w)) continue;
+        // Celui qui sépare deux pièces reste ; sinon celui qu'on tient.
+        // (Le plus long des deux s'écarte au loin d'une ligne que l'autre suit tout du long : c'est alors l'autre.)
+        const prefere = !!w.nonSeparateur !== !!v.nonSeparateur ? !!w.nonSeparateur : w.id !== tenu;
+        const wCede = (prefere ? seRecouvrent(w, v, tol) : seRecouvrent(v, w, tol)) ? prefere : !prefere;
+        if (wCede !== prefere && !(wCede ? seRecouvrent(w, v, tol) : seRecouvrent(v, w, tol))) continue;
+        const ids = new Set(soude.walls.map((x) => x.id));
+        const suite = souderLesRecouvrements(soude.walls, soude.rooms, new Set([wCede ? w.id : v.id]), tol, (neuf, garde) =>
+          autreTrait(murs.find((x) => x.id === neuf), murs.find((x) => x.id === garde)) ? false : {},
+        );
+        if (suite.walls.length === soude.walls.length && suite.walls.every((x, i) => x === soude.walls[i])) continue;
+        // Un morceau neuf peut encore en couvrir un autre.
+        suspects = new Set([...suspects, ...suite.walls.filter((x) => !ids.has(x.id)).map((x) => x.id)]);
+        soude = { ...suite, walls: coinsSuivis(soude.walls, suite.walls, wCede ? w : v) };
+        fondu = true;
+        break;
+      }
+      if (fondu) break;
+    }
+    if (!fondu) break;
+  }
+  if (soude.walls === apres) return null;
+  /*
+    Une pièce que bordaient LES DEUX murs n'est plus bordée par leur part
+    commune : elle y fait demi-tour (voir `bordsSansConfondus`).
+  */
+  const avantFonte = new Map(apres.map((w) => [w.id, w]));
+  const neufs = new Map(soude.walls.map((w) => [w.id, w]));
+  const suiteDesPieces = soude.rooms.map((r, i) => {
+    if (r === rooms[i] || !r.wallIds) return r;
+    const siens = (rooms[i].wallIds ?? []).flatMap((id) => avantFonte.get(id) ?? []);
+    const bords = r.wallIds.filter((id) => {
+      const w = neufs.get(id);
+      if (!w) return true;
+      const m = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
+      return siens.filter((v) => seRecouvrent(w, v, tol) && pointOnSeg(m, v.a, v.b).dist < 0.03).length < 2;
+    });
+    const wallIds = bords.length > 2 ? bords : r.wallIds;
+    // Le mur peint l'est encore, d'un morceau à l'autre.
+    const accents = { ...r.accents };
+    for (const id of r.accents ? wallIds : []) {
+      const w = neufs.get(id);
+      if (!w || accents[id] || avantFonte.get(id) === w) continue;
+      const m = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
+      const peint = siens.find((v) => r.accents![v.id] && seRecouvrent(w, v, tol) && pointOnSeg(m, v.a, v.b).dist < 0.03);
+      if (peint) accents[id] = r.accents![peint.id];
+    }
+    return { ...r, wallIds, ...(r.accents ? { accents: Object.fromEntries(Object.entries(accents).filter(([id]) => neufs.has(id))) } : {}) };
+  });
+  return { walls: soude.walls, rooms: suiteDesPieces };
 }

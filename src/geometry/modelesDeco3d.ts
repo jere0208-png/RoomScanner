@@ -8,6 +8,7 @@
 import { attribut, borne, tapisBerbere, etoffePlissee, deplacer, composer, tourner, type Atelier, type Commande, type Gabarit, type Matiere } from './modeles3d';
 import { debout, galet, jonc, metalDe, boisDe, plateauLibre, type Fabrique, type P2, type Peau, type V3 } from './formes3d';
 import { METAUX, matiereDe } from './matieresAuChoix';
+import { couronne } from './feuillages3d';
 import { ENCRE, TEINTES, tonDe } from './teintes';
 
 // ---------------------------------------------------------------- les tapis
@@ -190,14 +191,29 @@ const storeBateau: Fabrique = (a, { W, D, H }, c) => {
   const n = 4;
   const hp = Math.min(0.1, long * 0.14);
   const yP = y0 + hp * (1 + (n - 1) * 0.42);
-  a.boite(x0, x1, yP, H - 0.004, zM - 0.036, zM - 0.031, 'tissu', toile, { sans: ['bas'] });
+a.boite(x0, x1, yP, H - 0.004, zM - 0.036, zM - 0.031, 'tissu', toile, { sans: ['bas'] });
   const nb = Math.max(1, Math.round((H - yP) / 0.3));
-  for (let k = 1; k < nb; k++) a.boite(x0, x1, yP + ((H - yP) * k) / nb - 0.004, yP + ((H - yP) * k) / nb + 0.004, zM - 0.04, zM - 0.035, 'tissu', toile, { sans: ['arriere'] });
-  const av = (D - 0.036) / n;
+  for (let k = 1; k < nb; k++) a.dansLOmbre(0.84, () => a.boite(x0, x1, yP + ((H - yP) * k) / nb - 0.004, yP + ((H - yP) * k) / nb + 0.004, zM - 0.039, zM - 0.035, 'tissu', toile, { sans: ['arriere'] }));
+  /*
+    LES PLIS RAMASSÉS TOMBENT : chacun fait un ventre, et son ourlet se creuse d'un rien entre deux
+    cordons. Des planches superposées faisaient un store de bois.
+  */
+  const av = (D - 0.04) / n;
+  const m = 8;
+  const rang = (y: number, z: number, creux: number): V3[] => Array.from({ length: m + 1 }, (_, i) => {
+    const u = (i / m) * 2;
+    const v = 2 * (u % 1 || (i === m ? 1 : 0)) - 1;
+    return [x0 + ((x1 - x0) * i) / m, y - creux * (1 - v * v), z];
+  });
+  const vers = (ny: number, nz: number): V3[] => Array.from({ length: m + 1 }, () => [0, ny, nz]);
   for (let k = 0; k < n; k++) {
-    const y = y0 + (n - 1 - k) * hp * 0.42;
-    const z0 = zM - 0.036 - (k + 1) * av;
-    a.dansLOmbre(0.9 + 0.033 * k, () => a.boite(x0, x1, y, y + hp, z0, z0 + av + 0.002, 'tissu', toile, { r: [0, Math.min(0.018, av * 0.48), Math.min(0.018, av * 0.48)], seg: 2, sans: ['arriere'] }));
+    // k = 0 : le pli du haut, contre la toile ; le dernier, en bas, avance le plus.
+    const y = y0 + 0.008 + (n - 1 - k) * hp * 0.42;
+    const z1 = zM - 0.036 - k * av;
+    const z0 = zM - 0.038 - (k + 1) * av;
+    const s = 0.008 + 0.002 * k;
+    const l: [V3[], V3[], number][] = [[rang(y + hp, z1, 0), vers(0.75, -0.66), 0.66], [rang(y + hp * 0.62, z0 + av * 0.16, s * 0.3), vers(0.3, -0.95), 0.94], [rang(y + hp * 0.24, z0, s * 0.8), vers(-0.1, -1), 1.04], [rang(y, z0 + av * 0.5, s), vers(-0.85, -0.5), 0.8], [rang(y + hp * 0.1, z1 + 0.004, s), vers(-1, 0), 0.5]];
+    for (let j = 0; j + 1 < l.length; j++) a.bande(l[j][0], l[j + 1][0], l[j][1], l[j + 1][1], 'tissu', toile, false, [l[j][2], l[j + 1][2]]);
   }
 };
 
@@ -455,7 +471,11 @@ const courbe = (p: V3, sommet: V3, q: V3, n: number): V3[] =>
     return [f(0), f(1), f(2)];
   });
 
-/** Une feuille en cœur, à doigts : deux triangles par doigt, le jour passe entre eux. */
+/**
+ * UNE FEUILLE DE MONSTERA : un cœur bombé, fendu en lobes arrondis qui filent vers la pointe.
+ * Chaque lobe part de la nervure et s'élargit ; la fente n'est qu'un coin de jour au bord.
+ * En doigts carrés, treize feuilles faisaient treize scies.
+ */
 function feuilleDecoupee(a: Atelier, base: V3, dir: V3, long: number, couleur: string) {
   const l = Math.hypot(dir[0], dir[1], dir[2]) || 1;
   const d: V3 = [dir[0] / l, dir[1] / l, dir[2] / l];
@@ -464,16 +484,22 @@ function feuilleDecoupee(a: Atelier, base: V3, dir: V3, long: number, couleur: s
   const n: V3 = [t[1] * d[2] - t[2] * d[1], t[2] * d[0] - t[0] * d[2], t[0] * d[1] - t[1] * d[0]];
   const s = n[1] < 0 ? -1 : 1;
   const N: V3 = [n[0] * s, n[1] * s, n[2] * s];
-  // u le long de la nervure, v en travers ; les bords se relèvent un peu.
-  const P = (u: number, v: number): V3 => [0, 1, 2].map((i) => base[i] + d[i] * u * long + t[i] * v * long + N[i] * (Math.abs(v) * 0.16 - u * u * 0.12) * long) as V3;
-  const doigts = [[-0.14, 0.12, 0.34], [0.06, 0.3, 0.47], [0.3, 0.52, 0.45], [0.52, 0.72, 0.36], [0.72, 0.9, 0.22]];
+  // u le long de la nervure, v en travers ; les bords retombent, la pointe aussi.
+  const P = (u: number, v: number): V3 => [0, 1, 2].map((i) => base[i] + d[i] * u * long + t[i] * v * long + N[i] * (0.1 * Math.abs(v) - 0.5 * v * v - u * u * 0.16) * long) as V3;
+  // Chaque lobe : son pied sur la nervure, puis trois points de bord (u, v).
+  const lobes: [number, number, [number, number][]][] = [
+    [0, 0.14, [[-0.17, 0.12], [-0.14, 0.33], [0.06, 0.47]]],
+    [0.14, 0.34, [[0.12, 0.5], [0.24, 0.53], [0.35, 0.47]]],
+    [0.34, 0.54, [[0.42, 0.48], [0.53, 0.45], [0.61, 0.37]]],
+    [0.54, 1, [[0.68, 0.37], [0.82, 0.25], [1, 0]]],
+  ];
   for (const c of [-1, 1]) {
-    for (const [u0, u1, v] of doigts) {
-      const nn: V3 = [N[0] - t[0] * c * 0.3, N[1], N[2] - t[2] * c * 0.3];
-      a.polygone([P(Math.max(0, u0), 0), P(u0 + 0.03, v * c), P(u1 + 0.05, v * 0.92 * c), P(Math.max(0.06, u1 + 0.02), 0)], nn, 'feuillage', couleur);
+    for (const [k, [u0, u1, bord]] of lobes.entries()) {
+      const nn: V3 = [N[0] + t[0] * c * 0.35, N[1], N[2] + t[2] * c * 0.35];
+      // Un demi-ton entre deux lobes : la nervure se lit sans qu'on la dessine.
+      a.dansLOmbre(k % 2 ? 1 : 0.9, () => a.polygone([P(u0, 0), ...bord.map(([u, v]) => P(u, v * c)), ...(k < 3 ? [P(u1, 0)] : [])], nn, 'feuillage', couleur));
     }
   }
-  a.polygone([P(0.84, -0.06), P(1, 0), P(0.84, 0.06)], N, 'feuillage', couleur);
 }
 
 /** Une feuille ronde, pliée sur sa nervure : celle du ficus lyre. */
@@ -496,7 +522,7 @@ const monstera: Fabrique = (a, g, c) => {
   const { W, D, H } = g;
   const r = Math.min(W, D) / 2;
   const y = enPot(a, c, 'blanc', r * 0.5, Math.min(0.3, H * 0.3));
-  const n = 13;
+  const n = 14;
   for (let k = 0; k < n; k++) {
     const t = k * 2.4 + c.hasard() * 0.3;
     const e = k / (n - 1);
@@ -553,16 +579,7 @@ const olivier: Fabrique = (a, g, c) => {
     const v = 0.2 + 0.7 * ((k * 0.37) % 1);
     jonc(a, courbe([0.004, yB - 0.03, 0], [Math.cos(t) * r * 0.25, yB + ry * 0.5, Math.sin(t) * r * 0.25], [Math.cos(t) * r * 0.72, yB + ry * 2 * v, Math.sin(t) * r * 0.72], 3), 0.006, 'bois', '#8C7A66', { seg: 4 });
   }
-  const verts = [tonDe('#93A283', 0.87), '#93A283', tonDe('#93A283', 0.75)];
-  for (let k = 0; k < 330; k++) {
-    const t = c.hasard() * Math.PI * 2;
-    const v = Math.acos(1 - 2 * c.hasard());
-    const s = 0.45 + 0.55 * Math.sqrt(c.hasard());
-    const d: V3 = [Math.sin(v) * Math.cos(t), Math.cos(v), Math.sin(v) * Math.sin(t)];
-    const long = 0.1 + c.hasard() * 0.055;
-    const base = dansLaCaisse(g, [d[0] * (r - 0.03) * s, cy + d[1] * ry * s, d[2] * (r - 0.03) * s], long + 0.006);
-    a.feuille(base, [d[0] + (c.hasard() - 0.5), d[1] * 0.5 + 0.5 - c.hasard(), d[2] + (c.hasard() - 0.5)], [0, 1, 0], long, long * 0.36, verts[k % 3]);
-  }
+  couronne(a, c, g, { centre: [0, cy, 0], rayons: [r - 0.004, ry, r - 0.004], feuilles: 560, long: 0.105, large: 0.3, couleur: '#93A283', bosses: 0.22 });
 };
 
 /** LE CACTUS : des colonnes à côtes, deux bras. */
@@ -571,22 +588,27 @@ const cactus: Fabrique = (a, { W, D, H }, c) => {
   const y = enPot(a, c, 'terre', Math.min(r * 0.9, 0.16), Math.min(0.22, H * 0.28));
   const vert = TEINTES.vert[0];
   const colonne = (x: number, z: number, y0: number, y1: number, R: number) => {
-    const n = 11;
-    const pts = Array.from({ length: n * 2 }, (_, k) => {
-      const t = (k / (n * 2)) * Math.PI * 2;
-      const q = k % 2 ? 0.8 : 1;
-      return { c: Math.cos(t), s: Math.sin(t), q, n: [Math.cos(t), 0, Math.sin(t)] as V3 };
+    // Le creux des côtes est à l'ombre, leur arête au jour : d'un seul ton, c'était un ballon vert.
+    const n = 10;
+    const e: [number, number][] = [[y0, 0.86], [y1 - R, 1], [y1 - R * 0.42, 0.84], [y1 - R * 0.08, 0.46], [y1, 0.05]];
+    const rang = (j: number, decal: number) => Array.from({ length: n * 2 }, (_, k): V3 => {
+      const t = ((k + decal) / (n * 2)) * Math.PI * 2;
+      const q = (k % 2 ? 0.78 : 1) * e[j][1] * R;
+      return [x + Math.cos(t) * q, e[j][0], z + Math.sin(t) * q];
     });
-    const rang = (yy: number, k: number): V3[] => pts.map((p) => [x + p.c * R * p.q * k, yy, z + p.s * R * p.q * k]);
-    const nor = (h: number): V3[] => pts.map((p) => [p.n[0], h, p.n[2]]);
-    const e: [number, number, number][] = [[y0, 0.86, 0], [y1 - R, 1, 0], [y1 - R * 0.42, 0.84, 0.6], [y1 - R * 0.08, 0.46, 1.6], [y1, 0.06, 6]];
-    // Le creux des côtes est à l'ombre, leur arête au jour : deux tons suffisent.
-    for (let i = 0; i + 1 < e.length; i++) a.bande(rang(e[i][0], e[i][1]), rang(e[i + 1][0], e[i + 1][1]), nor(e[i][2]), nor(e[i + 1][2]), 'feuillage', vert);
+    const rangs = e.map((_, j) => rang(j, 0));
+    a.drap(n * 2, e.length - 1, (i, j) => rangs[j][i % (n * 2)], 'feuillage', vert, (i, j) => (i % 2 ? 0.42 : 1.18) * (j === 0 ? 0.75 : 1));
+    // Les aréoles : un point clair, à pas réguliers, sur chaque arête.
+    for (let k = 0; k < n; k++) {
+      const t = (k / n) * Math.PI * 2;
+      const pas = Math.max(0.045, (y1 - y0) / 8);
+      for (let y = y0 + pas * (k % 2 ? 0.5 : 0.9); y < y1 - R * 0.8; y += pas) a.brin([x + Math.cos(t) * (R * 1.0), y - 0.006, z + Math.sin(t) * (R * 1.0)], [Math.cos(t) * 0.1, 1, Math.sin(t) * 0.1], [Math.cos(t), 0.2, Math.sin(t)], 0.012, 0.009, tonDe(vert, 2.6), [1, 1]);
+    }
   };
   const R = Math.min(r * 0.42, 0.075);
   colonne(-r * 0.06, 0, y, H, R);
   const bras = (s: number, yA: number, yH: number, Rb: number) => {
-    const x = s * (r - Rb - 0.002);
+    const x = s * (r - Rb - 0.005);
     jonc(a, [[s * R * 0.5, yA, 0], [x * 0.75, yA + 0.005, 0], [x, yA + 0.05, 0]], Rb * 0.78, 'feuillage', vert, { seg: 8 });
     colonne(x, 0, yA + 0.03, yH, Rb);
   };

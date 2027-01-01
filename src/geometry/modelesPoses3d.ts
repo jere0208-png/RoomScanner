@@ -7,6 +7,7 @@
  */
 import { composer, deplacer, tourner, type Atelier, type Matiere } from './modeles3d';
 import { jonc, type Fabrique, type V3 } from './formes3d';
+import { couronne } from './feuillages3d';
 import { ENCRE, TEINTES, tonDe } from './teintes';
 
 const ROUGE = '#B4483C';
@@ -43,7 +44,7 @@ const vaseFleurs: Fabrique = (a, { W, D, H }, c) => {
   const R = Math.min(W, D) / 2;
   const hv = H * 0.46;
   const rv = R * 0.46;
-  a.tour([[0, 0], [rv * 0.74, 0, true], [rv, hv * 0.36], [rv * 0.86, hv * 0.7], [rv * 0.56, hv * 0.92], [rv * 0.64, hv, true], [rv * 0.54, hv, true], [rv * 0.46, hv * 0.9]], 0, 0, 'ceramique', c.teinte ?? TEINTES.ceramique, { seg: 22 });
+  a.tour([[0, 0], [rv * 0.74, 0, true], [rv * 0.93, hv * 0.16], [rv, hv * 0.34], [rv * 0.97, hv * 0.52], [rv * 0.84, hv * 0.7], [rv * 0.64, hv * 0.85], [rv * 0.56, hv * 0.94], [rv * 0.64, hv, true], [rv * 0.54, hv, true], [rv * 0.46, hv * 0.9]], 0, 0, 'ceramique', c.teinte ?? TEINTES.ceramique, { seg: 22 });
   const petale = [TEINTES.terreCuite, TEINTES.linge, tonDe(TEINTES.terreCuite, 1.2)];
   const n = 9;
   for (let k = 0; k < n; k++) {
@@ -55,7 +56,7 @@ const vaseFleurs: Fabrique = (a, { W, D, H }, c) => {
     const q: V3 = [Math.cos(t) * ray, haut, Math.sin(t) * ray];
     jonc(a, [[Math.cos(t) * rv * 0.2, hv * 0.9, Math.sin(t) * rv * 0.2], [q[0] * 0.45, hv + (haut - hv) * 0.55, q[2] * 0.45], q], 0.0028, 'feuillage', TIGE, { seg: 4 });
     // Un bouton de tulipe : un œuf, ouvert en haut.
-    a.tour([[0, haut - 0.004], [rf * 0.72, haut + 0.004], [rf, haut + 0.018], [rf * 0.86, haut + 0.034], [rf * 0.55, haut + 0.044, true], [0, haut + 0.026]], q[0], q[2], k % 3 === 1 ? 'linge' : 'laque', petale[k % 3], { seg: 8 });
+    a.tour([[0, haut - 0.004], [rf * 0.72, haut + 0.004], [rf, haut + 0.018], [rf * 0.86, haut + 0.034], [rf * 0.55, haut + 0.044, true], [0, haut + 0.026]], q[0], q[2], k % 3 === 1 ? 'linge' : 'laque', petale[k % 3], { seg: 7 });
   }
   for (let k = 0; k < 7; k++) {
     const t = k * 2.4 + 1.3;
@@ -71,26 +72,17 @@ const petitePlante: Fabrique = (a, { W, D, H }, c) => {
   const hp = H * 0.38;
   a.tour([[0, 0], [rp * 0.76, 0, true], [rp, hp, true], [rp - 0.006, hp, true], [rp - 0.01, hp * 0.9]], 0, 0, 'ceramique', c.teinte ?? TEINTES.argile, { seg: 22 });
   a.tour([[rp - 0.008, hp * 0.9], [0, hp * 0.94]], 0, 0, 'terre', TEINTES.terreau, { seg: 14 });
-  for (let k = 0; k < 20; k++) {
-    const t = k * 2.4;
-    const e = k / 19;
-    const long = Math.min(0.11, R * 0.86);
-    const ouvert = 1.05 - 0.85 * e;
-    const pente = Math.hypot(ouvert, 0.35 + e);
-    const part = Math.max(0, Math.min(rp * 0.4, R - 0.004 - (long * ouvert) / pente));
-    const pied: V3 = [Math.cos(t) * part, hp * 0.92 + e * (H - hp - long * 1.0), Math.sin(t) * part];
-    a.tube([0, hp * 0.9, 0], pied, 0.002, 0.0016, 'feuillage', TIGE, { seg: 3, bouts: 'aucun' });
-    a.feuille(pied, [Math.cos(t) * ouvert, 0.35 + e, Math.sin(t) * ouvert], [0, 1, 0], long, 0.05, TEINTES.vert[k % 3]);
-  }
+  // Une touffe ronde, serrée, qui déborde du pot : vingt losanges en éventail faisaient un artichaut.
+  couronne(a, c, { W, D, H }, { centre: [0, (hp + H) / 2 - 0.006, 0], rayons: [R - 0.003, (H - hp) / 2 + 0.004, R - 0.003], feuilles: 84, long: Math.min(0.085, R * 0.8), large: 0.5, couleur: TEINTES.vert[0], port: 0.9, bosses: 0.2, coeur: 0.62 });
 };
 
 /** Un fruit : une boule un peu aplatie, sa queue. */
 function fruit(a: Atelier, [x, y, z]: V3, r: number, teinte: string, mat: Matiere = 'laque') {
-  const profil = Array.from({ length: 8 }, (_, k): [number, number] => {
-    const t = (k / 7) * Math.PI;
-    return [Math.sin(t) * r, y - Math.cos(t) * r * 0.92 - (k === 7 ? r * 0.14 : 0)];
+  const profil = Array.from({ length: 7 }, (_, k): [number, number] => {
+    const t = (k / 6) * Math.PI;
+    return [Math.sin(t) * r, y - Math.cos(t) * r * 0.92 - (k === 6 ? r * 0.14 : 0)];
   });
-  a.tour(profil, x, z, mat, teinte, { seg: 12 });
+  a.tour(profil, x, z, mat, teinte, { seg: 10 });
   a.tube([x, y + r * 0.74, z], [x + 0.003, y + r * 1.1, z], 0.0016, 0.0014, 'bois', TEINTES.noyer, { seg: 4 });
 }
 
@@ -98,7 +90,7 @@ function fruit(a: Atelier, [x, y, z]: V3, r: number, teinte: string, mat: Matier
 const corbeilleFruits: Fabrique = (a, { W, D, H }, c) => {
   const R = Math.min(W, D) / 2;
   const hc = H * 0.5;
-  a.tour([[0, 0], [R * 0.44, 0, true], [R * 0.5, 0.008], [R * 0.84, hc * 0.5], [R, hc, true], [R * 0.95, hc, true], [R * 0.78, hc * 0.54], [R * 0.4, 0.016], [0, 0.014]], 0, 0, 'bois', c.teinte ?? TEINTES.noyer, { seg: 32 });
+  a.tour([[0, 0], [R * 0.44, 0, true], [R * 0.5, 0.008], [R * 0.84, hc * 0.5], [R, hc, true], [R * 0.95, hc, true], [R * 0.78, hc * 0.54], [R * 0.4, 0.016], [0, 0.014]], 0, 0, 'bois', c.teinte ?? TEINTES.noyer, { seg: 26 });
   const r = Math.min(0.038, R * 0.26);
   const pas = R * 0.46;
   const teintes = [ROUGE, GRANNY, JAUNE, tonDe(ROUGE, 0.82), tonDe(GRANNY, 0.9)];
@@ -224,7 +216,7 @@ const enceinte: Fabrique = (a, { W, D, H }, c) => {
   // La maille : de fins joncs, à peine plus sombres.
   for (let k = 1; k < 7; k++) {
     const y = H * (0.2 + k * 0.083);
-    a.tour([[R * 0.999, y - 0.0012], [R + 0.0001, y], [R * 0.999, y + 0.0012]], 0, 0, 'tissu', tonDe(tissu, 0.82), { seg: 32 });
+    a.tour([[R + 0.0001, y - 0.001], [R + 0.0001, y + 0.001]], 0, 0, 'tissu', tonDe(tissu, 0.78), { seg: 32 });
   }
   a.tour([[R * 0.84, H * 0.985, true], [R * 0.8, H], [0, H]], 0, 0, 'noir', TEINTES.noir, { seg: 26 });
   for (const s of [-1, 1]) a.boite(s * R * 0.4 - 0.007, s * R * 0.4 + 0.007, H, H + 0.0004, -0.0012, 0.0012, 'papier', TEINTES.linge, { sans: ['bas'] });
@@ -257,13 +249,15 @@ const ordinateur: Fabrique = (a, { W, D, H }, c) => {
 const serviettes: Fabrique = (a, { W, D, H }, c) => {
   const teintes = [c.teinte ?? TEINTES.sauge, TEINTES.linge, c.teinte ?? TEINTES.sauge];
   const e = H / 3;
+  // Le liteau : la bande tissée, près du pli, qui dit une serviette de bain.
+  a.boite(-W / 2 + 0.022, W / 2 - 0.022, H - 0.0008, H + 0.0006, -D * 0.2, -D * 0.12, 'linge', tonDe(teintes[2], 0.84), { sans: ['bas'] });
   for (let k = 0; k < 3; k++) {
     const r = (2 - k) * 0.005;
     const y = k * e;
     const [x, z] = [W / 2 - 0.01 + r, D / 2];
-    for (const s of [0, 1]) a.boite(-x, x, y + s * e * 0.5, y + (s + 1) * e * 0.5 - 0.0005, -z + 0.004 + (2 - r) * 0.001, z, 'linge', s ? teintes[k] : tonDe(teintes[k], 0.95), { r: [0.006, e * 0.24, e * 0.24], seg: 3 });
+    for (const s of [0, 1]) a.boite(-x, x, y + s * e * 0.5, y + (s + 1) * e * 0.5 - 0.0005, -z + 0.004 + (2 - r) * 0.001, z, 'linge', s ? teintes[k] : tonDe(teintes[k], 0.95), { r: [0.006, e * 0.24, e * 0.24], seg: 2, sans: ['avant'] });
     // Le pli, qui enveloppe les deux.
-    a.boite(-x, x, y + 0.0005, y + e - 0.001, -z, -z + 0.03, 'linge', teintes[k], { r: [0.006, e * 0.48, 0.015], seg: 4 });
+    a.boite(-x, x, y + 0.0005, y + e - 0.001, -z, -z + 0.03, 'linge', teintes[k], { r: [0.006, e * 0.48, 0.015], seg: 3, sans: ['arriere'] });
   }
 };
 

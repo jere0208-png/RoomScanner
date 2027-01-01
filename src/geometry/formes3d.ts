@@ -248,3 +248,84 @@ export function plateauLibre(a: Atelier, pts: P2[], y0: number, y1: number, [mat
   a.polygone(h3, [0, 1, 0], mat, couleur);
   a.polygone(h0, [0, -1, 0], mat, couleur);
 }
+
+/** Un contour aux angles arrondis, chacun de son rayon ; `n` : les brins d'un quart de tour. */
+export function arrondir(pts: [number, number, number?][], n = 3): P2[] {
+  const out: P2[] = [];
+  pts.forEach(([x, y, r = 0], k) => {
+    const [p, q] = [pts[(k + pts.length - 1) % pts.length], pts[(k + 1) % pts.length]];
+    const [lp, lq] = [Math.hypot(p[0] - x, p[1] - y) || 1, Math.hypot(q[0] - x, q[1] - y) || 1];
+    const [u, v]: P2[] = [[(p[0] - x) / lp, (p[1] - y) / lp], [(q[0] - x) / lq, (q[1] - y) / lq]];
+    const e = Math.min(r, lp * 0.48, lq * 0.48);
+    if (e < 1e-4) { out.push([x, y]); return; }
+    for (let j = 0; j <= n; j++) {
+      const t = j / n;
+      const [A, B, C] = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t];
+      out.push([A * (x + u[0] * e) + B * x + C * (x + v[0] * e), A * (y + u[1] * e) + B * y + C * (y + v[1] * e)]);
+    }
+  });
+  return out;
+}
+
+/**
+ * UNE FLASQUE — un accoudoir, une coque de dossier, une joue : un profil vu de côté (z, y),
+ * tiré de x0 à x1, ses deux bords arrondis. Le profil est convexe ; il dit la forme qu'une
+ * boîte ne sait pas dire : un bras qui descend vers l'avant, un dos qui penche.
+ */
+export function flasque(a: Atelier, pts: P2[], x0: number, x1: number, [mat, couleur]: Peau, r = 0.03, o: { seg?: number; faces?: 'deux' | 'gauche' | 'droite' | 'aucune' } = {}) {
+  const n = pts.length;
+  const aire = pts.reduce((s, p, k) => s + p[0] * pts[(k + 1) % n][1] - pts[(k + 1) % n][0] * p[1], 0);
+  const sens = aire > 0 ? 1 : -1;
+  const nor = pts.map((_, k): P2 => {
+    const [p, q] = [pts[(k + n - 1) % n], pts[(k + 1) % n]];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    return [(sens * (q[1] - p[1])) / l, (-sens * (q[0] - p[0])) / l];
+  });
+  const seg = o.seg ?? 2;
+  const rr = Math.min(r, (x1 - x0) / 2);
+  const rang = (x: number, e: number): V3[] => pts.map((p, k): V3 => [x, p[1] - nor[k][1] * e, p[0] - nor[k][0] * e]);
+  const versDehors = (cx: number, c: number): V3[] => nor.map((v): V3 => [cx, v[1] * c, v[0] * c]);
+  const anneaux: [V3[], V3[]][] = [];
+  for (let j = 0; j <= seg; j++) { const t = (j / seg) * (Math.PI / 2); anneaux.push([rang(x0 + rr * (1 - Math.cos(t)), rr * (1 - Math.sin(t))), versDehors(-Math.cos(t), Math.sin(t))]); }
+  for (let j = seg; j >= 0; j--) { const t = (j / seg) * (Math.PI / 2); anneaux.push([rang(x1 - rr * (1 - Math.cos(t)), rr * (1 - Math.sin(t))), versDehors(Math.cos(t), Math.sin(t))]); }
+  a.veiner(1);
+  const faces = o.faces ?? 'deux';
+  const [de, a1] = [faces === 'droite' || faces === 'aucune' ? seg : 0, faces === 'gauche' || faces === 'aucune' ? seg + 1 : anneaux.length - 1];
+  for (let k = de; k < a1; k++) a.bande(anneaux[k][0], anneaux[k + 1][0], anneaux[k][1], anneaux[k + 1][1], mat, couleur);
+  if (de === 0) a.polygone(anneaux[0][0], [-1, 0, 0], mat, couleur);
+  if (a1 === anneaux.length - 1) a.polygone(anneaux[a1][0], [1, 0, 0], mat, couleur);
+}
+
+/**
+ * UNE GALETTE GARNIE — assise, dossier de chaise : un contour aux coins ronds, bombé, cintré.
+ * Elle se fabrique debout, face à la pièce (−z), centrée ; `avec` la pose ou la couche.
+ * `cintre` : ses côtés avancent ; `reins` : son milieu bombe en hauteur ; `dos` : son revers se voit.
+ */
+export function galette(a: Atelier, w: number, h: number, ep: number, [mat, couleur]: Peau, o: { n?: number; carre?: number; cintre?: number; reins?: number; dos?: boolean; haut?: number } = {}) {
+  const n = o.n ?? 16;
+  const q = 2 / (o.carre ?? 4.5);
+  const tour = Array.from({ length: n }, (_, k) => {
+    const t = ((k + 0.5) / n) * Math.PI * 2;
+    const [c, s] = [Math.cos(t), Math.sin(t)];
+    const [x, y] = [Math.sign(c) * Math.abs(c) ** q, Math.sign(s) * Math.abs(s) ** q];
+    const e = 2 / q - 1;
+    const [nx, ny] = [(Math.sign(x) * Math.abs(x) ** e) / w, (Math.sign(y) * Math.abs(y) ** e) / h];
+    const l = Math.hypot(nx, ny) || 1;
+    return { x, y, nx: nx / l, ny: ny / l };
+  });
+  const mx = Math.max(...tour.map((p) => p.x)), my = Math.max(...tour.map((p) => p.y));
+  for (const p of tour) { p.x /= mx; p.y /= my; }
+  // `haut` : le bord du haut est plus étroit que celui du bas (un dossier).
+  const pos = (s: number, prof: number): V3[] => tour.map((p): V3 => {
+    const y = p.y * s;
+    const x = p.x * s * (1 - (o.haut ?? 0) * (0.5 + y / 2));
+    return [(x * w) / 2, (y * h) / 2, prof - (o.cintre ?? 0) * x * x - (o.reins ?? 0) * (1 - Math.min(1, ((y + 0.35) / 0.75) ** 2))];
+  });
+  const nor = (radial: number, z: number): V3[] => tour.map((p): V3 => [p.nx * radial + ((o.cintre ?? 0) * 4 * p.x * (z < 0 ? -0.7 : 0.7)) / w, p.ny * radial, z]);
+  const rangs: [V3[], V3[]][] = [[pos(0.5, -ep), nor(0.06, -1)], [pos(0.86, -ep * 0.9), nor(0.35, -1)], [pos(0.97, -ep * 0.66), nor(0.95, -0.8)], [pos(1, -ep * 0.36), nor(1, 0)], [pos(0.95, 0), nor(0.6, 0.8)]];
+  a.polygone(rangs[0][0], [0, 0, -1], mat, couleur);
+  for (let k = 0; k + 1 < rangs.length; k++) a.bande(rangs[k][0], rangs[k + 1][0], rangs[k][1], rangs[k + 1][1], mat, couleur, true, k === 3 ? [0.9, 0.8] : [1, k === 2 ? 0.9 : 1]);
+  if (o.dos) a.polygone(rangs[4][0], [0, 0, 1], mat, couleur);
+}
+/** Coucher une galette : sa face vers le ciel, son haut vers le mur ; `y` est son dessous. */
+export const couchee = (x: number, y: number, z: number, penche = 0) => composer(deplacer(x, y, z), tourner('x', Math.PI / 2 + penche));

@@ -43,6 +43,7 @@ import {
   type Pt,
   type WallSeg,
 } from '../src/geometry/floorplan';
+import { superposes } from '../tools/epreuves/superposes';
 
 const st = () => useScanStore.getState();
 
@@ -413,6 +414,9 @@ function defauts(s: ScanState, glissee = false): { cle: string; dit: string }[] 
     if (vus.has(k)) mal('mur en double', `${vus.get(k)} et ${w.id}`);
     vus.set(k, w.id);
   }
+  // L'un sur l'autre, même en partie. (Un coin replié à plus d'un degré est une pointe, pas un double.)
+  // Une pièce glissée garde ses cotes relevées, à un ou deux centimètres d'une voisine (voir `accrochejuste`).
+  for (const x of superposes(murs, glissee ? 0.002 : 0.025, 0.07, 0.015)) mal('murs superposés', x);
   const ids = new Set<string>();
   for (const r of s.rooms) {
     if (ids.has(r.id)) mal('pièces de même nom', r.id);
@@ -524,6 +528,8 @@ function jouer(plan: string, pas: Pas[], ignorer: Set<string> = new Set()): { cl
       if (!ignorer.has(x.cle) && !ignorer.has(`${x.cle}/${nom}`)) return rend(`${x.cle}/${nom}`, x.dit, i);
       dejaLa.add(x.cle + x.dit);
     }
+    // Gardés ainsi par la pièce glissée, ils ne comptent pas contre l'action d'après.
+    if (nom === 'glisserUnePiece') for (const x of defauts(s)) if (x.cle === 'murs superposés') dejaLa.add(x.cle + x.dit);
     // Une pièce à laquelle on n'a pas touché garde sa surface.
     // (une cloison neuve posée dedans, elle, lui prend sa place.)
     const cloisonNeuve = s.walls.some((w) => !avant.walls.some((v) => v.id === w.id));
