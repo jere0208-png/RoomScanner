@@ -7,4 +7,4 @@ const bouchon=()=>new Proxy(function(){},{get:(t,p)=>p==='__esModule'?false:p===
 const vrai=M._load;M._load=function(q,...a){if(/^react-native-room-scan$/.test(q))return vrai.call(this,path.join(racine,'modules/react-native-room-scan/src/index.ts'),...a);
  if(/async-storage/.test(q))return {__esModule:true,default:{getItem:async()=>null,setItem:async()=>{},removeItem:async()=>{}}};if(/^(react-native|@react-native|expo|@shopify)/.test(q))return B;return vrai.call(this,q,...a)};
 global.__DEV__=false;global.jest={mock(){},fn:(x)=>x};global.it=(_n,g)=>{const t=Date.now();g();console.log('✓',Date.now()-t)};global.describe=(_,g)=>g();
-require(path.resolve(f));setTimeout(()=>process.exit(0),10);
+require(path.resolve(f));if(!process.env.RACINE)setTimeout(()=>process.exit(0),10);
