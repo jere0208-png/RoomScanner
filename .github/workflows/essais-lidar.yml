@@ -1,0 +1,28 @@
+name: Essais (scan)
+on:
+  push:
+    branches: [tour/lidar-bancs]
+permissions:
+  contents: read
+jobs:
+  pieces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        cas: [coffreRideaux, retombee, miMur, 'cloisonBasse,rampantDoux', 'planche,lambrequin', 'bandeauProfond,rideauxAuPlafond', 'placardSurPorte,placardSansPorte', 'placardPorteLarge,hautsDeCuisineMurAMur']
+    name: ${{ matrix.cas }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: |
+          git show origin/essai/juge-scan:tools/juge/jugecoffre.test.ts > __tests__/jugecoffre.test.ts
+          git show origin/essai/juge-scan:tools/juge/inventaire.ts.txt > tools/epreuves/inventaire.ts
+          sed -i 's/moyen: !x.sur });/moyen: !x.sur, loin: x.loin });/' __tests__/jugecoffre.test.ts
+          sed -i 's/COFFRES_LUS = { poser: false }/COFFRES_LUS = { poser: true }/' src/geometry/coffreLidar.ts; grep -c 'poser: true' src/geometry/coffreLidar.ts
+          for r in 0 1; do for k in 0 1; do (RECALE=$r CAS='${{ matrix.cas }}' DIT=dedans COND='comme un vrai;comme un vrai 1,2' BAVE='à peu près' N=12 G=$(( 1310000 + 1644 * k )) SORTIE=$PWD/t$r$k.txt npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts 2>&1 | grep -E "Tests:|●" | head -5) & done; done; wait
+          for r in 0 1; do for k in 0 1; do sed "s/^/Z | R$r | /" t$r$k.txt; done; done

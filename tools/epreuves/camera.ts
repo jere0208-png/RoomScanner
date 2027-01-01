@@ -179,6 +179,7 @@ export function filmer(rayon: (o: V3, d: V3) => number | null, prises: Prise[], 
 export function retenir(points: PointVu[], h: Hasard): { p: V3; n: V3; sur: boolean; loin: boolean; deux: boolean }[] {
   const cases = new Map<number, { vus: number; sur: boolean; loin: boolean; deux: boolean; premier: V3; lot: PointVu[] }>();
   const phase = [h.nu(), h.nu(), h.nu()];
+  if (process.env.RECALE === '1') points = require('./recalage').recaler(points).points;
   for (const x of points) {
     if (x.n[1] > Math.SQRT1_2) continue;
     const r = (k: number) => Math.floor(x.p[k] / 0.05 + phase[k]) + 512;
