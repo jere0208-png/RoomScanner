@@ -18,7 +18,7 @@ import simd
  */
 struct EndroitDuScan {
   /// L'ordre où l'on demande : le plafond en dernier.
-  enum Rang: Int { case dessus = 0, angle, plafond }
+  enum Rang: Int { case dessus = 0, angle, trou, plafond }
 
   /// Un rectangle dans le monde, découpé en carreaux d'une douzaine de centimètres.
   struct Pan {
@@ -175,6 +175,8 @@ extension MemoireDeProfondeur {
 // MARK: - Quels endroits, dans cette pièce
 
 enum EndroitsDeLaPiece {
+  static func trous(_ formes: [FormeDuScan], oeil: SIMD3<Float>) -> [EndroitDuScan] { [] } // ROUGE
+
   /// Ce qu'on lit en se tournant, sans avoir à marcher (`MemoireDeProfondeur.PORTEE` : trois mètres et demi).
   static let LOIN: Float = 3.3
   static let PERDU: Float = 0.4

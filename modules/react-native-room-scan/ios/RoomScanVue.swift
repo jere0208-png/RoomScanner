@@ -164,3 +164,9 @@ enum VueDuMur {
     return FILE_NET / f
   }
 }
+
+struct GuetDuCalme {
+  static let PAS = 0.04
+  static let REGARDS = 9
+  mutating func prendre(_ file: Double?) -> Bool { true } // ROUGE
+}

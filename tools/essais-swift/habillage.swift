@@ -507,6 +507,34 @@ private func lesEndroits() {
            surBaie.map { abs($0.pans[0].o.y - 2.1) < 0.01 && abs($0.pans[0].v.y - 0.4) < 0.01 } ?? false
              && !EndroitsDeLaPiece.trouver(basse + [etroite], oeil: P(0, 1.5, 0)).contains { $0.rang == .dessus }, "\(String(describing: surBaie?.pans[0].v))")
 
+  // LE TROU DU CONTOUR : le mur est manque. Une lueur, une fois ; il se ferme, c'est lu ; il reste ouvert, on n'insiste pas.
+  let sansEst = piece().filter { !$0.enVolume && $0.genre == .mur && $0.id != "est" }
+  let court = forme("est", .mur, P(2, 1.25, -1.4), P(2.2, 2.5, 0), tour: .pi / 2)
+  let troue = sansEst + [court]
+  let trou = EndroitsDeLaPiece.trous(troue, oeil: P(0, 1.5, 0))
+  verifier("endroits : le trou du contour, au milieu de ce qui manque",
+           trou.count == 1 && abs((trou.first?.centre.x ?? 0) - 2) < 0.05 && abs((trou.first?.centre.z ?? 0) - 1.1) < 0.1, "\(trou.map { $0.centre })")
+  let passage = forme("passage", .ouverture, P(2, 1.05, 1.1), P(2, 2.1, 0), tour: .pi / 2)
+  let haute = forme("haute", .meuble, P(1.5, 1.2, 1.1), P(0.9, 2.4, 2.4))
+  let isole = forme("isole", .mur, P(0, 1.25, 0.6), P(1, 2.5, 0))
+  verifier("endroits : ni contour fermé, ni passage reconnu, ni mur seul ne font un trou, et rien derrière une armoire",
+           trou.count == 1 && EndroitsDeLaPiece.trous(tout, oeil: P(0, 1.5, 0)).isEmpty && EndroitsDeLaPiece.trous(troue + [passage], oeil: P(0, 1.5, 0)).isEmpty
+             && EndroitsDeLaPiece.trous(tout + [isole], oeil: P(0, 1.5, 0)).isEmpty && !EndroitsDeLaPiece.trouver(troue + [haute], oeil: P(0, 1.5, 0)).contains { $0.rang == .trou })
+  var f = Suivi()
+  f.jouer(0, 200, troue, ferme: false) { t in (0, 0.3, 0, -0.45) }
+  let trousMontres = f.montres.filter { $0.hasPrefix("trou") }
+  verifier("endroits : un passage laissé ouvert se montre une fois, puis plus rien",
+           trousMontres.count == 1 && f.g.suites.filter { $0.rang == .trou }.map { $0.fin } == ["dehors"], "\(f.montres) \(f.g.suites)")
+  var h = Suivi()
+  var ferme = false
+  for k in 0..<100 where !ferme {
+    h.jouer(Double(k), Double(k + 1), troue, ferme: false) { _ in (0, 0.3, 0, -0.45) }
+    ferme = h.montres.last?.hasPrefix("trou") ?? false
+  }
+  let quandT = h.g.suites.count
+  h.jouer(100, 104, tout) { _ in (0, 0.3, -.pi / 2, 0) }
+  verifier("endroits : le mur arrive, le trou est lu", ferme && h.g.suites.count > quandT && h.g.suites[quandT].rang == .trou && h.g.suites[quandT].fin == "lu", "\(h.g.suites)")
+
   // La lueur : en haut quand c'est au-dessus, à droite quand c'est à droite, et dans le dos, sur un côté.
   let bas = oeil(0, 0.3, tangage: -0.5)
   let l1 = LueurDuBord(vers: dessus!.centre, oeil: bas, haut: 210, bas: 580)
