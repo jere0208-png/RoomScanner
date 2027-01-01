@@ -190,7 +190,8 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
-import { aCote, placeALaCloison, rectangleLibre } from '../geometry/placeDePiece';
+import { aCote, estLibre, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
+import { baiesDeLaPiece, passagePar } from '../geometry/baiesDeLaPiece';
 import { pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
@@ -245,7 +246,7 @@ import type { MeublesDuRetour } from './libelleDuGeste';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
-import { rectangleDe, retaillerUnBord, type Axe } from '../geometry/retailler';
+import { coteQuiSeTire, courseDuBord, rectangleDe, retaillerUnBord, seChevauchent, type Axe, type Rectangle } from '../geometry/retailler';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon } from '../geometry/gardecorps';
@@ -299,6 +300,13 @@ export interface RoomEntry {
    * Absent des plans d'avant : on ne leur demande rien.
    */
   aPlacer?: true;
+  /**
+   * LA PORTE ET LA FENÊTRE QU'ELLE A REÇUES EN S'ACCROCHANT (choix 50), telles
+   * que l'app les a mises. Vide : posée à côté, elle les attend encore. La pièce
+   * glissée ailleurs, elles la suivent ; retouchées, elles sont à la personne,
+   * et restent où elles sont.
+   */
+  baiesPosees?: { id: string; etat: string }[];
   id: string;
   /** Nom affiché sur le plan ; vide = pièce non nommée. */
   name: string;
@@ -2526,6 +2534,16 @@ function planDeLaNote(note: NoteDAjout | null, attend: BrouillonScan | null, sav
 /** Le relevé refait qui attend « Continuer » : à part, pour que le filet du plan ouvert ne l'écrase pas. */
 const CHOIX_KEY = 'roomscanner.choix.v1';
 const FOLDERS_KEY = 'roomscanner.folders.v1';
+/** Un meuble dont le dos est à moins de douze centimètres du mur y est adossé. */
+const ADOSSE = 0.12;
+/** Ce qu'un meuble occupe de part et d'autre de son centre, le long de l'axe. */
+const demiEmprise = (o: ObjectData, k: Axe): number => {
+  const [i, j] = k === 'x' ? [0, 8] : [2, 10];
+  const [lx, lz] = [Math.hypot(o.transform[0], o.transform[2]) || 1, Math.hypot(o.transform[8], o.transform[10]) || 1];
+  return (Math.abs(o.transform[i]) / lx) * (o.width / 2) + (Math.abs(o.transform[j]) / lz) * (o.depth / 2);
+};
+/** Tenue au doigt, une pièce s'aimante au mur dont elle est à moins d'un mètre. */
+const PORTEE_DE_LA_PIECE = 1;
 /** La plus grande cote qu'un mur puisse recevoir. Voir `setWallLength`. */
 const MUR_MAX_M = 60;
 /*
@@ -4193,7 +4211,8 @@ export interface ScanState {
    * Glisse une pièce. `aimant` (par défaut) : l'aimant et la soudure des
    * murs qui se recouvrent — au LÂCHER seulement pendant un glisser au doigt.
    */
-  moveRoom: (roomId: string, dx: number, dz: number, aimant?: boolean) => void;
+  /** `'surPlace'` : soudée là où elle est, sans chercher mieux à côté. */
+  moveRoom: (roomId: string, dx: number, dz: number, aimant?: boolean | 'surPlace') => void;
   /** « C'est sa place » : ce qui attendait à côté du plan y reste, et l'on n'en reparle plus. */
   laisserOuElleEst: () => void;
   /** Réunit deux pièces en une : la cloison qui les sépare cesse de les séparer. */
@@ -4302,6 +4321,15 @@ export interface ScanState {
     depuis?: { x0: number; z0: number; largeur: number; profondeur: number },
   ) => void;
   /**
+   * JUSQU'OÙ CE CÔTÉ SE TIRE, en cotes intérieures : au plus, contre la première
+   * pièce sur son chemin ; au moins, ce que ses meubles demandent. `course` : de
+   * combien il peut avancer. `null` : il ne se tire pas (contour libre, mur commun, mur relevé).
+   */
+  bornesDuCote: (
+    roomId: string,
+    cote: 'largeur+' | 'largeur-' | 'profondeur+' | 'profondeur-',
+  ) => { min: number; max: number; course: number; recul: number } | null;
+  /**
    * Trace un mur entre deux points choisis sur le plan. Le premier est
    * généralement l'extrémité d'un mur existant, pour que le nouveau s'y
    * raccroche ; le second se déplace ensuite par sa poignée.
@@ -4403,12 +4431,21 @@ export interface ScanState {
    * poussee et etiree. Rend son identifiant.
    */
   addRoomLibre: (largeur: number, profondeur: number, nom?: string, opts?: { auNu?: boolean }) => string | null;
+  /**
+   * UNE PIÈCE D'UN GESTE (choix 50) : elle s'accroche à la meilleure cloison,
+   * sa porte vers la voisine et sa fenêtre en façade. Cotes intérieures.
+   * `mur` : celui qu'on a touché. `doigt` : elle est tenue, et s'aimante au mur
+   * le plus proche. Aucune place : posée à côté, sans rien percer. Un seul « Annuler ».
+   */
+  poserUnePiece: (largeur: number, profondeur: number, nom: string, ou?: { mur?: string | null; doigt?: Pt }) => string | null;
   /** La piece cesse d'etre neuve : son trait se ferme. */
   arreterPiece: (roomId: string) => void;
+  /** `seule` : posée telle quelle, sans s'accrocher à rien. */
   addRoomRect: (
     a: Pt,
     b: Pt,
     nom?: string,
+    opts?: { seule?: boolean },
   ) => string | null;
   addRoomBox: (
     largeur: number,
@@ -4424,8 +4461,8 @@ export interface ScanState {
      * logement, et la cloison ne se dessine qu'une fois.
      */
     contreWallId?: string | null,
-    /** `auNu` : largeur et profondeur sont intérieures (voir `resizeRoom`). */
-    opts?: { auNu?: boolean },
+    /** `auNu` : largeur et profondeur sont intérieures (voir `resizeRoom`). `vers` : de ses places le long du mur, la plus proche de ce point. */
+    opts?: { auNu?: boolean; vers?: Pt },
   ) => string;
   /** Appareillage électrique posé sur les murs (prises, commandes, RJ45…). */
   fixtures: Fixture[];
@@ -7148,6 +7185,66 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     });
   };
 
+  /** Le niveau affiché, et le contour de ses pièces. Celles des autres ne prennent pas la place. */
+  const planDuNiveau = () => {
+    const st = get();
+    const jeu = jeuDuNiveau(st, st.niveauCourant);
+    return {
+      ...jeu,
+      contours: new Map(
+        roomParts(jeu.walls, jeu.rooms).flatMap((r) => (r.surface && r.surface.pts.length > 2 ? [[r.roomId, r.surface.pts] as const] : [])),
+      ),
+    };
+  };
+
+  /** La suite d'un geste : elle n'ajoute pas d'« Annuler ». */
+  const dansLeMemeGeste = (faire: () => void) => {
+    const dehors = suiteDuGeste;
+    suiteDuGeste = true;
+    try {
+      faire();
+    } finally {
+      suiteDuGeste = dehors;
+    }
+  };
+
+  /** Ce qu'on regarde pour savoir si quelqu'un a retouché une ouverture : tout, sauf où elle est. */
+  const etatDeLaBaie = (o: WallSeg) =>
+    [o.type, o.modele, segLength(o).toFixed(2), o.height.toFixed(2), o.pivot, o.versExterieur, o.teintePorte, o.volet, o.vantaux, o.placard].join('|');
+
+  /** Les ouvertures que la pièce a reçues en se posant, et que personne n'a retouchées. */
+  const baiesIntactes = (piece: RoomEntry, openings: WallSeg[]): Set<string> => {
+    const siennes = (piece.baiesPosees ?? []).map((b) => ({ ...b, o: openings.find((o) => o.id === b.id) }));
+    // Une porte retirée exprès ne revient pas avec la pièce : ce qui reste est à la personne.
+    if (siennes.some((b) => !b.o)) return new Set();
+    return new Set(siennes.filter((b) => etatDeLaBaie(b.o!) === b.etat).map((b) => b.id));
+  };
+
+  /** SA PORTE VERS LA VOISINE, SA FENÊTRE EN FAÇADE (voir `geometry/baiesDeLaPiece`). */
+  const percerLaPiece = (roomId: string) => {
+    const plan = planDuNiveau();
+    const usage = (id: string) => {
+      const r = plan.rooms.find((x) => x.id === id);
+      return roomUse(r?.name ?? '', r?.kind);
+    };
+    const choix = baiesDeLaPiece({ ...plan, usage }, roomId);
+    const posees: { id: string; etat: string }[] = [];
+    dansLeMemeGeste(() => {
+      for (const b of [choix.porte, choix.fenetre]) {
+        if (!b) continue;
+        const id = get().addOpening(b.mur, b.modele, b.ici);
+        if (!id) continue;
+        if (b.dans) set({ openings: get().openings.map((o) => (o.id === id ? { ...o, roomId: b.dans!, pivot: b.pivot } : o)) });
+        posees.push({ id, etat: etatDeLaBaie(get().openings.find((o) => o.id === id)!) });
+      }
+    });
+    // Ses cotes changées ensuite sont un geste de plus : voir `ouverturePosee`.
+    ouverturePosee = null;
+    const avant = get().rooms.find((r) => r.id === roomId)?.baiesPosees;
+    if (posees.length === 0 && avant?.length === 0) return;
+    set({ rooms: get().rooms.map((r) => (r.id === roomId ? { ...r, baiesPosees: posees } : r)) });
+  };
+
   return {
     screen: 'home',
     diagnosticId: null,
@@ -7555,9 +7652,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     moveRoom: sansTraceSiRien(rangeApres<Parameters<ScanState['moveRoom']>, void>((roomId, dx, dz, aimant = true) => {
       if (!sontFinis(dx, dz)) return;
-      const st = get();
-      const piece = st.rooms.find((r) => r.id === roomId);
+      const lu = get();
+      const piece = lu.rooms.find((r) => r.id === roomId);
       if (!piece) return;
+      // La porte et la fenêtre qu'elle a reçues en se posant se refont à sa nouvelle place.
+      const partent = aimant && Math.hypot(dx, dz) > 0.01 ? baiesIntactes(piece, lu.openings) : new Set<string>();
+      const st = partent.size > 0 ? { ...lu, openings: lu.openings.filter((o) => !partent.has(o.id)) } : lu;
       // Celles que l'iPhone a relevées d'un même morceau vont ensemble (voir `poseesEnsemble`).
       const groupe = new Set(poseesEnsemble(st.rooms, roomId));
       const aMoi = new Set(
@@ -7621,7 +7721,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         qu'à SON niveau (revue « Léa » : l'étage se soudait au rez-de-chaussée).
       */
       const niveau = niveauDe(piece);
-      const cale = aimant ? rattraper(murs, pieces, mesMurs, groupe, niveau, { x: dx, z: dz }) : { x: 0, z: 0 };
+      const cale = aimant === true ? rattraper(murs, pieces, mesMurs, groupe, niveau, { x: dx, z: dz }) : { x: 0, z: 0 };
       const ddx = dx + cale.x;
       const ddz = dz + cale.z;
 
@@ -7748,6 +7848,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         })(),
         dirty: true,
       });
+      /*
+        LA PORTE ET LA FENÊTRE VIENNENT À L'ACCROCHAGE (choix 50, cas 1) : pour
+        elle, et pour celle qui attendait à côté et qu'on vient de rejoindre.
+      */
+      if (!aimant) return;
+      const bords = (r: RoomEntry) => r.wallIds ?? [];
+      for (const r of get().rooms) {
+        if (!r.baiesPosees || (r.baiesPosees.length > 0 && (r.id !== roomId || partent.size === 0))) continue;
+        if (r.id !== roomId && !bords(r).some((id) => bords(get().rooms.find((x) => x.id === roomId)!).includes(id))) continue;
+        percerLaPiece(r.id);
+      }
     })),
 
     laisserOuElleEst: () => {
@@ -8216,7 +8327,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       };
       const surLargeur = cote.startsWith('largeur');
       const avant = surLargeur ? base.largeur : base.profondeur;
-      const apres = Math.min(MUR_MAX_M, Math.max(0.6, avant + distance));
+      /*
+        IL S'ARRÊTE CONTRE LA PIÈCE D'À CÔTÉ (choix 50, cas 6) : au doigt, on ne
+        pousse que ce qu'on touche déjà. Et il ne rentre pas dans ses meubles.
+      */
+      const bornes = get().bornesDuCote(roomId, cote);
+      const taille = surLargeur ? r.x1 - r.x0 : r.z1 - r.z0;
+      const apres = Math.min(
+        MUR_MAX_M,
+        bornes ? taille + bornes.course : Infinity,
+        Math.max(0.6, bornes ? taille - bornes.recul : 0, avant + distance),
+      );
       // Le bord tire recule vers l'exterieur : le coin d'appui suit,
       // pour que l'autre bord reste exactement ou il est.
       const recul = cote.endsWith('-') ? apres - avant : 0;
@@ -8230,7 +8351,48 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         },
         `resizeRoomSide:${roomId}`,
       );
+      /*
+        CE QUI EST DOS AU MUR LE SUIT : l'armoire restait au milieu, à soixante
+        centimètres de lui. Le reste ne bouge que si le mur lui passe dessus.
+      */
+      const fini = rectangleDe(mursDeLaPiece(roomId));
+      if (!fini) return;
+      const k: Axe = surLargeur ? 'x' : 'z';
+      const bord = cote.endsWith('+') ? 1 : -1;
+      const nuDuBord = (q: Rectangle) => (k === 'x' ? (bord > 0 ? q.x1 : q.x0) : bord > 0 ? q.z1 : q.z0) - (bord * WALL_T) / 2;
+      const [vieux, neuf] = [nuDuBord(r), nuDuBord(fini)];
+      if (Math.abs(neuf - vieux) < 1e-6) return;
+      const i = k === 'x' ? 12 : 14;
+      const deplacer = (o: ObjectData): ObjectData => {
+        if (roomOf(o) !== roomId) return o;
+        const bout = (o.transform[i] + bord * demiEmprise(o, k)) * bord;
+        const pas = Math.abs(bout - vieux * bord) < ADOSSE ? neuf - vieux : Math.min(0, neuf * bord - bout) * bord;
+        return pas === 0 ? o : { ...o, transform: o.transform.map((v, j) => (j === i ? v + pas : v)) };
+      };
+      const objects = get().objects.map(deplacer);
+      if (objects.some((o, j) => o !== get().objects[j])) set({ objects });
     }),
+
+    bornesDuCote: (roomId, cote) => {
+      const murs = mursDeLaPiece(roomId);
+      const r = rectangleDe(murs);
+      const k: Axe = cote.startsWith('largeur') ? 'x' : 'z';
+      const bord = cote.endsWith('+') ? 1 : -1;
+      if (!r || !coteQuiSeTire(murs, get().rooms, roomId, k, bord)) return null;
+      const s = roomParts(
+        get().walls.filter((w) => niveauDe(w) === niveauDe(murs[0])),
+        get().rooms.filter((x) => niveauDe(x) === niveauDe(murs[0])),
+      ).find((x) => x.roomId === roomId)?.surface;
+      const q = s?.nu ?? s?.pts;
+      if (!q) return null;
+      const la = Math.max(...q.map((p) => p[k])) - Math.min(...q.map((p) => p[k]));
+      const taille = k === 'x' ? r.x1 - r.x0 : r.z1 - r.z0;
+      const course = Math.min(courseDuBord(get().walls, murs, k, bord), MUR_MAX_M - taille);
+      // Un meuble, au moins, doit y tenir ; et l'on n'y entre plus sous soixante centimètres.
+      const meubles = get().objects.filter((o) => roomOf(o) === roomId).map((o) => demiEmprise(o, k) * 2);
+      const recul = Math.max(0, la - Math.max(0.6, ...meubles));
+      return { max: la + course, min: la - recul, course, recul };
+    },
 
     duplicateRoom: (roomId) => {
       const st = get();
@@ -9250,16 +9412,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         meilleure cloison (voir `placeDePiece`) ; aucune ne convient, elle se
         pose à côté, jamais dessus.
       */
-      // Les pièces de CE niveau seulement : celles des autres ne prennent pas la place.
-      const jeuIci = jeuDuNiveau(st, st.niveauCourant);
-      const plan = {
-        ...jeuIci,
-        contours: new Map(
-          roomParts(jeuIci.walls, jeuIci.rooms).flatMap((r) =>
-            r.surface && r.surface.pts.length > 2 ? [[r.roomId, r.surface.pts] as const] : [],
-          ),
-        ),
-      };
+      const plan = planDuNiveau();
       const vers = { x: cx, z: cz };
       const accolee = placeALaCloison(plan, l, p, vers);
       const place = accolee ?? aCote(plan, l, p, vers);
@@ -9270,13 +9423,117 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       if (accolee) {
         // La cloison commune n'en fait qu'une : la fin du même geste, un seul « Annuler ».
-        suiteDuGeste = true;
-        try {
-          get().moveRoom(id, 0, 0);
-        } finally {
-          suiteDuGeste = false;
+        dansLeMemeGeste(() => get().moveRoom(id, 0, 0));
+      }
+      return id;
+    },
+
+    poserUnePiece: (largeur, profondeur, nom, ou = {}) => {
+      const plan = planDuNiveau();
+      // La première du niveau : d'aplomb sur celui du dessous, et rien à quoi s'accrocher.
+      if (!plan.walls.some((w) => w.type === 'wall')) {
+        const id = get().addRoomLibre(largeur, profondeur, nom, { auNu: true });
+        if (id) get().arreterPiece(id);
+        return id;
+      }
+      const l = Math.min(MUR_MAX_M, Math.max(0.6, largeur) + WALL_T);
+      const p = Math.min(MUR_MAX_M, Math.max(0.6, profondeur) + WALL_T);
+      const xs = plan.walls.flatMap((w) => [w.a.x, w.b.x]);
+      const zs = plan.walls.flatMap((w) => [w.a.z, w.b.z]);
+      const vers = ou.doigt ?? { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
+      const detour = (id: string) => {
+        const r = plan.rooms.find((x) => x.id === id);
+        return passagePar(roomUse(r?.name ?? '', r?.kind));
+      };
+      const contours = [...plan.contours.values()];
+      /*
+        UN MUR DE BIAIS, ou un plan relevé de travers : la pièce s'y accole dans
+        son sens à lui. `addRoomBox` sait le faire ; d'aplomb, elle y laisserait un coin vide.
+      */
+      const deBiais = (w: WallSeg) => Math.min(Math.abs(w.b.x - w.a.x), Math.abs(w.b.z - w.a.z)) > 0.02 * segLength(w);
+      const touche = ou.mur ? plan.walls.find((w) => w.id === ou.mur) : undefined;
+      const penches = plan.walls.filter(
+        (w) =>
+          w.type === 'wall' &&
+          deBiais(w) &&
+          plan.rooms.filter((r) => r.wallIds?.includes(w.id)).length === 1 &&
+          !plan.openings.some((o) => o.type === 'window' && perceeDans(o, w, plan.walls)),
+      );
+      /** Les places essayées, où la soudure l'aurait poussée sur une voisine. */
+      const sauf: Boite[] = [];
+      const placeIci = (): { place: Boite; accolee: boolean } | { penche: WallSeg } => {
+        if (ou.doigt) {
+          const { x, z } = ou.doigt;
+          const place = placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, sauf });
+          if (place && Math.hypot((place.x0 + place.x1) / 2 - x, (place.z0 + place.z1) / 2 - z) <= PORTEE_DE_LA_PIECE) return { place, accolee: true };
+          const loin = (w: WallSeg) => pointOnSeg(ou.doigt!, w.a, w.b).dist;
+          const penche = penches.sort((v, w) => loin(v) - loin(w))[0];
+          if (penche && loin(penche) < Math.max(l, p) / 2 + PORTEE_DE_LA_PIECE) return { penche };
+          // Loin de tout mur, et la place est nette : on l'a voulue là. Plus près, elle boucherait une fenêtre.
+          const ici: Boite = { x0: x - l / 2, x1: x + l / 2, z0: z - p / 2, z1: z + p / 2 };
+          if (estLibre({ x0: ici.x0 - 0.5, x1: ici.x1 + 0.5, z0: ici.z0 - 0.5, z1: ici.z1 + 0.5 }, plan.walls, contours)) return { place: ici, accolee: false };
+          if (place) return { place, accolee: true };
+        } else {
+          if (touche && deBiais(touche)) return { penche: touche };
+          const place = (touche && placeALaCloison(plan, l, p, vers, { mur: touche.id, sauf })) ?? placeALaCloison(plan, l, p, vers, { detour, sauf });
+          if (place) return { place, accolee: true };
+        }
+        const penche = penches.sort((v, w) => segLength(w) - segLength(v))[0];
+        return penche ? { penche } : { place: aCote(plan, l, p, vers), accolee: false };
+      };
+      const avant = get();
+      /** Le premier essai fait le point de reprise ; les suivants sont le même geste. */
+      let entame = false;
+      const essayer = (faire: () => string | null): string | null => {
+        let r: string | null = null;
+        if (entame) dansLeMemeGeste(() => (r = faire()));
+        else r = faire();
+        entame = true;
+        return r;
+      };
+      const poser = (b: Boite) => essayer(() => get().addRoomRect({ x: b.x0, z: b.z0 }, { x: b.x1, z: b.z1 }, nom, { seule: true }));
+      const rendre = () =>
+        set({ walls: avant.walls, rooms: avant.rooms, openings: avant.openings, fixtures: avant.fixtures, photos: avant.photos, objects: avant.objects });
+      /** Soudée à une voisine, et sur aucune. */
+      const tient = (id: string) => {
+        const parts = roomParts(get().walls, get().rooms.filter((r) => niveauDe(r) === get().niveauCourant));
+        const sol = (r: string) => parts.find((x) => x.roomId === r)?.surface?.pts ?? [];
+        const siens = new Set(get().rooms.find((r) => r.id === id)!.wallIds);
+        return (
+          plan.rooms.some((r) => get().rooms.find((x) => x.id === r.id)?.wallIds?.some((w) => siens.has(w))) &&
+          !plan.rooms.some((r) => sol(r.id).length > 2 && seChevauchent(sol(id), sol(r.id), 0.03))
+        );
+      };
+      /*
+        ELLE SE SOUDE, UN SEUL « ANNULER ». L'aimant la cale aussi sur un second
+        mur, à quelques centimètres de là ; s'il la pousse sur une autre pièce ou
+        la décolle, elle se soude où on l'avait mise, sinon à la place suivante.
+      */
+      let id: string | null = null;
+      for (let essai = 0; essai < 6 && !id; essai++) {
+        const choix = placeIci();
+        if ('penche' in choix) {
+          id = essayer(() => get().addRoomBox(largeur, profondeur, nom, choix.penche.id, { auNu: true, ...(ou.doigt ? { vers: ou.doigt } : {}) }));
+        } else if (!choix.accolee) {
+          id = poser(choix.place);
+          if (!id) return null;
+        } else {
+          for (const aimant of [true, 'surPlace'] as const) {
+            const neuve = poser(choix.place);
+            if (!neuve) return null;
+            dansLeMemeGeste(() => get().moveRoom(neuve, 0, 0, aimant === true ? undefined : aimant));
+            if (tient(neuve)) {
+              id = neuve;
+              break;
+            }
+            rendre();
+          }
+          sauf.push(choix.place);
         }
       }
+      if (!id) id = poser(aCote(plan, l, p, vers));
+      if (!id) return null;
+      percerLaPiece(id);
       return id;
     },
 
@@ -9293,7 +9550,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    addRoomRect: (a, b, nom) => {
+    addRoomRect: (a, b, nom, opts) => {
       const st = get();
       const x0 = Math.min(a.x, b.x);
       const x1 = Math.max(a.x, b.x);
@@ -9374,15 +9631,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ],
         dirty: true,
       });
-      if (neufs.some((w) => dejaLa(w.a, w.b, 0.12))) {
+      if (!opts?.seule && neufs.some((w) => dejaLa(w.a, w.b, 0.12))) {
         // Le même geste : il n'écrit qu'un point de reprise.
-        const dehors = suiteDuGeste;
-        suiteDuGeste = true;
-        try {
-          get().moveRoom(roomId, 0, 0);
-        } finally {
-          suiteDuGeste = dehors;
-        }
+        dansLeMemeGeste(() => get().moveRoom(roomId, 0, 0));
       }
       return roomId;
     },
@@ -9475,6 +9726,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const partielle = !!opts?.auNu && W < len - JEU;
         const prolongee = !!opts?.auNu && W > len + JEU;
         const dedansW = interiorSide(w, st.walls, st.rooms);
+        const places = [];
         for (const dedans of [dedansW, -dedansW as 1 | -1]) {
           const nuMitoyen = faceDuCote(demiFacesDe(st.walls, w), -dedans);
           const p = Math.max(0.6, profondeur) + (opts?.auNu ? nuMitoyen + WALL_T / 2 : 0);
@@ -9487,10 +9739,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             const fin = partielle || prolongee ? { x: debut.x + u.x * W * sens, z: debut.z + u.z * W * sens } : w.b;
             const c1 = { x: fin.x + n.x * p, z: fin.z + n.z * p };
             const c2 = { x: debut.x + n.x * p, z: debut.z + n.z * p };
-            if (rectangleLibre([debut, fin, c1, c2], occupants, dejaLa)) return { contre: w, bout, debut, fin, c1, c2, partielle, prolongee };
+            if (rectangleLibre([debut, fin, c1, c2], occupants, dejaLa)) places.push({ contre: w, bout, debut, fin, c1, c2, partielle, prolongee });
           }
         }
-        return null;
+        const d = (x: { debut: Pt; c1: Pt }) => (opts?.vers ? Math.hypot((x.debut.x + x.c1.x) / 2 - opts.vers.x, (x.debut.z + x.c1.z) / 2 - opts.vers.z) : 0);
+        return places.sort((x, y) => d(x) - d(y))[0] ?? null;
       };
       let libre = choisi && niveauDe(choisi) === st.niveauCourant ? place(choisi) : null;
       for (const w of autres) libre ??= place(w);

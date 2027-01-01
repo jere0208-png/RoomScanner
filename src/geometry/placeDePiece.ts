@@ -110,13 +110,40 @@ function surUnCote(o: WallSeg, b: Boite): 'entiere' | 'a cheval' | null {
 /** Ce qui donne dehors, ou doit y donner : on ne met rien derrière. */
 const veutLeDehors = (o: WallSeg) => o.type === 'window' || o.modele === 'entree';
 
+/** Une fenêtre qu'on tient à moins de soixante centimètres ne donne plus dehors. */
+const DEVANT = 0.6;
+/** Regarde-t-elle la boîte ? Celle d'un mur voisin, de chant, ne la voit pas. */
+const enFace = (o: WallSeg, b: Boite): boolean => {
+  const k = Math.abs(o.b.x - o.a.x) > Math.abs(o.b.z - o.a.z) ? 'x' : 'z';
+  const [d0, d1] = k === 'x' ? [b.x0, b.x1] : [b.z0, b.z1];
+  return Math.min(Math.max(o.a[k], o.b[k]), d1) - Math.max(Math.min(o.a[k], o.b[k]), d0) > 0.05;
+};
+
+export interface Souhait {
+  /** Ce mur-là, et lui seul : celui qu'on a touché. */
+  mur?: string;
+  /** La pièce est au bout du doigt : la place la plus proche de lui, où que ce soit le long des murs. */
+  doigt?: Pt;
+  /** Ce qu'on perd à entrer par cette pièce : on n'accole pas une chambre à des toilettes s'il y a mieux. */
+  detour?: (roomId: string) => number;
+  /** Ces places-là, essayées, ne convenaient pas. */
+  sauf?: Boite[];
+}
+
 /**
  * LA MEILLEURE PLACE CONTRE UN MUR LIBRE, `largeur` × `profondeur` entre axes.
  * `vers` : ce qu'on a sous les yeux, pour départager.
  */
-export function placeALaCloison(plan: Plan, largeur: number, profondeur: number, vers: Pt): PlaceDePiece | null {
+export function placeALaCloison(
+  plan: Plan,
+  largeur: number,
+  profondeur: number,
+  vers: Pt,
+  { mur, doigt, detour, sauf = [] }: Souhait = {},
+): PlaceDePiece | null {
   const contours = [...plan.contours.values()];
   const cloisons = plan.walls.filter((w) => w.type === 'wall');
+  const fenetres = plan.openings.filter(veutLeDehors);
   const pts = cloisons.flatMap((w) => [w.a, w.b]);
   if (pts.length === 0) return null;
   const tout: Boite = {
@@ -130,6 +157,7 @@ export function placeALaCloison(plan: Plan, largeur: number, profondeur: number,
   let laNote = Infinity;
 
   for (const w of cloisons) {
+    if (mur && w.id !== mur) continue;
     const siennes = plan.rooms.filter((r) => r.wallIds?.includes(w.id) || (!r.wallIds && w.roomId === r.id));
     if (siennes.length !== 1) continue;
     const L = segLength(w);
@@ -153,6 +181,12 @@ export function placeALaCloison(plan: Plan, largeur: number, profondeur: number,
     // D'un coin à l'autre du mur, de part et d'autre de ses baies, et entre les deux.
     const departs = [0, L - long, (L - long) / 2];
     for (const { o, s, t } of baies) departs.push(...(veutLeDehors(o) ? [t + 0.1, s - 0.1 - long] : [(s + t - long) / 2]));
+    if (doigt) {
+      const sous = (doigt.x - w.a.x) * u.x + (doigt.z - w.a.z) * u.z - long / 2;
+      // Un coin tout près : elle s'y aligne. Sinon, pile sous le doigt.
+      const coin = [0, L - long].find((d) => Math.abs(d - sous) < 0.25);
+      departs.push(coin ?? Math.min(L - 0.5, Math.max(0.5 - long, sous)));
+    }
     for (const d of departs) {
       const partage = Math.min(L, d + long) - Math.max(0, d);
       if (partage < 0.5) continue;
@@ -162,6 +196,12 @@ export function placeALaCloison(plan: Plan, largeur: number, profondeur: number,
       ];
       const b: Boite = { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), z0: Math.min(p.z, q.z), z1: Math.max(p.z, q.z) };
       if (!estLibre(b, cloisons, contours)) continue;
+      if (sauf.some((v) => Math.abs(v.x0 - b.x0) + Math.abs(v.z0 - b.z0) < 0.05)) continue;
+      // Soudée, elle vient jusqu'au trait du mur relevé : ces sept centimètres sont libres aussi.
+      const jusquAuTrait = axe > 0 && coinsDe(b).map((c) => (Math.abs((c.x - w.a.x) * n.x + (c.z - w.a.z) * n.z - axe) < 1e-6 ? { x: c.x - n.x * axe, z: c.z - n.z * axe } : c));
+      if (jusquAuTrait && !rectangleLibre(jusquAuTrait, cloisons, contours)) continue;
+      // Ni devant une fenêtre : la pièce d'à côté la boucherait à trente centimètres.
+      if (fenetres.some((o) => traverse(o.a, o.b, coinsDe(rentree(b, -DEVANT)), 0) && !traverse(o.a, o.b, coinsDe(rentree(b, -0.25)), 0) && enFace(o, b))) continue;
       // Aucune baie murée, sur aucun de ses quatre côtés ; aucune à cheval sur un coin.
       const touchees = plan.openings.flatMap((o) => {
         const sur = surUnCote(o, b);
@@ -172,7 +212,9 @@ export function placeALaCloison(plan: Plan, largeur: number, profondeur: number,
       const c = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
       const apres: Boite = { x0: Math.min(tout.x0, b.x0), x1: Math.max(tout.x1, b.x1), z0: Math.min(tout.z0, b.z0), z1: Math.max(tout.z1, b.z1) };
       const coins = pts.filter((v) => [b.x0, b.x1].some((x) => Math.abs(x - v.x) < JEU) && [b.z0, b.z1].some((z) => Math.abs(z - v.z) < JEU)).length;
-      const note =
+      const note = doigt
+        ? Math.hypot(c.x - doigt.x, c.z - doigt.z)
+        : (detour?.(siennes[0].id) ?? 0) +
         (porte ? -4 : 0) +
         (partage < MUR_POUR_UNE_PORTE && partage < long - 0.01 ? 3 : 0) +
         (coins > 0 ? -0.5 : 0) +
