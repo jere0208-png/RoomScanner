@@ -1,0 +1,383 @@
+1798763768.6920 assemblage
+1798763768.6942 memoire 60
+1798763771.6940 releve
+1798763771.7700 memoire 61
+1798763771.9880 lampes 30
+1798763772.0043 memoire 62
+1798763772.2893 memoire 63
+1798763772.3995 memoire 65
+1798763772.4020 etat voile=pose
+1798763772.4030 etat vue=2d
+1798763772.4030 etat enFin=true
+1798763772.4030 etat explorant=false
+1798763772.4030 etat passage=null
+1798763772.4030 etat maquette=false
+1798763772.4030 etat choix=rien
+1798763772.4030 etat fiche=false
+1798763772.4130 js 726
+1798763772.4370 vu voile=pose
+1798763772.4370 vu vue=2d
+1798763772.4370 vu enFin=true
+1798763772.4370 vu explorant=false
+1798763772.4370 vu passage=null
+1798763772.4370 vu maquette=false
+1798763772.4380 vu choix=rien
+1798763772.4380 vu fiche=false
+1798763772.5150 memoire 69
+1798763772.7454 memoire 70
+1798763772.9902 memoire 79
+1798763773.0521 memoire 82
+1798763773.1084 memoire 83
+1798763773.1637 memoire 89
+1798763773.2190 memoire 94
+1798763773.2320 js 795
+1798763773.2802 memoire 101
+1798763773.3354 memoire 111
+1798763773.3473 principal 128
+1798763773.4111 memoire 114
+1798763773.4622 memoire 115
+1798763773.4760 calcul buildScene 200
+1798763773.5634 memoire 121
+1798763773.6207 memoire 123
+1798763773.7222 memoire 125
+1798763773.7773 memoire 126
+1798763773.9028 memoire 130
+1798763773.9380 calcul maillageDeLaMaquette 438
+1798763774.0572 memoire 143
+1798763774.1801 memoire 148
+1798763774.2826 cibles
+1798763774.2830 cible 201 90 Votre plan est prêt
+1798763774.2832 cible 201 119 30 pièces · 296,05 m²
+1798763774.2838 cible 98 312 Autour du meuble Rangement
+1798763774.2839 cible 137 295 Autour du meuble Lit
+1798763774.2839 cible 172 289 Autour du meuble Canapé
+1798763774.2839 cible 239 302 Autour du meuble Table
+1798763774.2840 cible 268 290 Autour du meuble Chaise
+1798763774.2840 cible 324 298 Autour du meuble Chaise
+1798763774.2840 cible 104 346 Autour du meuble Réfrigérateur
+1798763774.2840 cible 141 360 Autour du meuble Lave-linge
+1798763774.2841 cible 162 335 Autour du meuble Rangement
+1798763774.2841 cible 228 361 Autour du meuble Lit
+1798763774.2841 cible 277 351 Autour du meuble Canapé
+1798763774.2842 cible 310 349 Autour du meuble Table
+1798763774.2842 cible 76 386 Autour du meuble Chaise
+1798763774.2842 cible 135 406 Autour du meuble Chaise
+1798763774.2842 cible 195 378 Autour du meuble Réfrigérateur
+1798763774.2843 cible 232 396 Autour du meuble Lave-linge
+1798763774.2843 cible 258 383 Autour du meuble Rangement
+1798763774.2844 cible 304 407 Autour du meuble Lit
+1798763774.2844 cible 72 440 Autour du meuble Canapé
+1798763774.2845 cible 126 440 Autour du meuble Table
+1798763774.2845 cible 189 449 Autour du meuble Chaise
+1798763774.2846 cible 213 427 Autour du meuble Chaise
+1798763774.2846 cible 260 430 Autour du meuble Réfrigérateur
+1798763774.2846 cible 329 439 Autour du meuble Lave-linge
+1798763774.2846 cible 81 488 Autour du meuble Rangement
+1798763774.2847 cible 138 495 Autour du meuble Lit
+1798763774.2847 cible 173 487 Autour du meuble Canapé
+1798763774.2848 cible 226 475 Autour du meuble Table
+1798763774.2848 cible 261 470 Autour du meuble Chaise
+1798763774.2848 cible 317 489 Autour du meuble Chaise
+1798763774.2849 cible 78 309 Autour du meuble Réfrigérateur
+1798763774.2849 cible 146 303 Autour du meuble Lave-linge
+1798763774.2850 cible 175 307 Autour du meuble Rangement
+1798763774.2850 cible 228 286 Autour du meuble Lit
+1798763774.2850 cible 275 304 Autour du meuble Canapé
+1798763774.2850 cible 326 290 Autour du meuble Table
+1798763774.2851 cible 69 331 Autour du meuble Chaise
+1798763774.2851 cible 139 335 Autour du meuble Chaise
+1798763774.2853 cible 187 345 Autour du meuble Réfrigérateur
+1798763774.2856 cible 223 328 Autour du meuble Lave-linge
+1798763774.2857 cible 261 355 Autour du meuble Rangement
+1798763774.2858 cible 329 345 Autour du meuble Lit
+1798763774.2860 cible 89 403 Autour du meuble Canapé
+1798763774.2861 cible 145 379 Autour du meuble Table
+1798763774.2861 cible 168 395 Autour du meuble Chaise
+1798763774.2862 cible 243 400 Autour du meuble Chaise
+1798763774.2862 cible 269 378 Autour du meuble Réfrigérateur
+1798763774.2863 cible 299 399 Autour du meuble Lave-linge
+1798763774.2863 cible 70 424 Autour du meuble Rangement
+1798763774.2864 cible 125 451 Autour du meuble Lit
+1798763774.2864 cible 190 452 Autour du meuble Canapé
+1798763774.2864 cible 228 425 Autour du meuble Table
+1798763774.2865 cible 290 447 Autour du meuble Chaise
+1798763774.2865 cible 301 430 Autour du meuble Chaise
+1798763774.2866 cible 96 492 Autour du meuble Réfrigérateur
+1798763774.2866 cible 138 477 Autour du meuble Lave-linge
+1798763774.2867 cible 167 498 Autour du meuble Rangement
+1798763774.2867 cible 213 482 Autour du meuble Lit
+1798763774.2868 cible 258 477 Autour du meuble Canapé
+1798763774.2868 cible 309 497 Autour du meuble Table
+1798763774.2868 cible 88 288 Autour du meuble Chaise
+1798763774.2869 cible 134 313 Autour du meuble Chaise
+1798763774.2869 cible 184 305 Autour du meuble Réfrigérateur
+1798763774.2869 cible 215 305 Autour du meuble Lave-linge
+1798763774.2870 cible 269 304 Autour du meuble Rangement
+1798763774.2870 cible 331 311 Autour du meuble Lit
+1798763774.2871 cible 81 352 Autour du meuble Canapé
+1798763774.2871 cible 131 354 Autour du meuble Table
+1798763774.2872 cible 182 353 Autour du meuble Chaise
+1798763774.2872 cible 214 345 Autour du meuble Chaise
+1798763774.2873 cible 280 353 Autour du meuble Réfrigérateur
+1798763774.2873 cible 299 360 Autour du meuble Lave-linge
+1798763774.2951 cible 96 388 Autour du meuble Rangement
+1798763774.2954 cible 137 390 Autour du meuble Lit
+1798763774.2954 cible 187 385 Autour du meuble Canapé
+1798763774.2955 cible 231 382 Autour du meuble Table
+1798763774.2956 cible 266 397 Autour du meuble Chaise
+1798763774.2956 cible 299 377 Autour du meuble Chaise
+1798763774.2957 cible 87 422 Autour du meuble Réfrigérateur
+1798763774.2958 cible 142 424 Autour du meuble Lave-linge
+1798763774.2958 cible 192 440 Autour du meuble Rangement
+1798763774.2959 cible 220 434 Autour du meuble Lit
+1798763774.2960 cible 272 453 Autour du meuble Canapé
+1798763774.2960 cible 321 454 Autour du meuble Table
+1798763774.2961 cible 86 501 Autour du meuble Chaise
+1798763774.2961 cible 130 487 Autour du meuble Chaise
+1798763774.2961 cible 179 500 Autour du meuble Réfrigérateur
+1798763774.2962 cible 228 486 Autour du meuble Lave-linge
+1798763774.2962 cible 257 496 Autour du meuble Rangement
+1798763774.2963 cible 326 489 Autour du meuble Lit
+1798763774.2963 cible 68 306 Autour du meuble Canapé
+1798763774.2963 cible 126 298 Autour du meuble Table
+1798763774.2963 cible 184 287 Autour du meuble Chaise
+1798763774.2964 cible 242 300 Autour du meuble Chaise
+1798763774.2964 cible 285 311 Autour du meuble Réfrigérateur
+1798763774.2965 cible 313 287 Autour du meuble Lave-linge
+1798763774.2965 cible 98 352 Autour du meuble Rangement
+1798763774.2965 cible 132 336 Autour du meuble Lit
+1798763774.2966 cible 178 326 Autour du meuble Canapé
+1798763774.2966 cible 223 337 Autour du meuble Table
+1798763774.2967 cible 262 331 Autour du meuble Chaise
+1798763774.2967 cible 311 355 Autour du meuble Chaise
+1798763774.2967 cible 101 400 Autour du meuble Réfrigérateur
+1798763774.2968 cible 133 379 Autour du meuble Lave-linge
+1798763774.2968 cible 171 388 Autour du meuble Rangement
+1798763774.2968 cible 219 405 Autour du meuble Lit
+1798763774.2969 cible 282 378 Autour du meuble Canapé
+1798763774.2969 cible 307 387 Autour du meuble Table
+1798763774.2969 cible 79 422 Autour du meuble Chaise
+1798763774.2970 cible 126 427 Autour du meuble Chaise
+1798763774.2970 cible 188 426 Autour du meuble Réfrigérateur
+1798763774.2971 cible 209 445 Autour du meuble Lave-linge
+1798763774.2971 cible 283 447 Autour du meuble Rangement
+1798763774.2971 cible 309 450 Autour du meuble Lit
+1798763774.2972 cible 76 467 Autour du meuble Canapé
+1798763774.2972 cible 121 483 Autour du meuble Table
+1798763774.2972 cible 171 495 Autour du meuble Chaise
+1798763774.2973 cible 236 471 Autour du meuble Chaise
+1798763774.2973 cible 275 476 Autour du meuble Réfrigérateur
+1798763774.2973 cible 299 471 Autour du meuble Lave-linge
+1798763774.2974 cible 88 297 Autour du meuble Rangement
+1798763774.2974 cible 117 306 Autour du meuble Lit
+1798763774.2974 cible 192 292 Autour du meuble Canapé
+1798763774.2974 cible 219 314 Autour du meuble Table
+1798763774.2975 cible 269 319 Autour du meuble Chaise
+1798763774.2975 cible 320 297 Autour du meuble Chaise
+1798763774.2975 cible 82 343 Autour du meuble Réfrigérateur
+1798763774.2975 cible 118 342 Autour du meuble Lave-linge
+1798763774.2976 cible 174 334 Autour du meuble Rangement
+1798763774.2976 cible 237 340 Autour du meuble Lit
+1798763774.2977 cible 278 352 Autour du meuble Canapé
+1798763774.2977 cible 318 349 Autour du meuble Table
+1798763774.2977 cible 75 394 Autour du meuble Chaise
+1798763774.2978 cible 135 399 Autour du meuble Chaise
+1798763774.2978 cible 160 387 Autour du meuble Réfrigérateur
+1798763774.2978 cible 230 398 Autour du meuble Lave-linge
+1798763774.2979 cible 272 389 Autour du meuble Rangement
+1798763774.2979 cible 307 379 Autour du meuble Lit
+1798763774.2979 cible 97 451 Autour du meuble Canapé
+1798763774.2980 cible 136 445 Autour du meuble Table
+1798763774.2980 cible 185 431 Autour du meuble Chaise
+1798763774.2980 cible 219 444 Autour du meuble Chaise
+1798763774.2980 cible 273 435 Autour du meuble Réfrigérateur
+1798763774.2981 cible 312 441 Autour du meuble Lave-linge
+1798763774.2981 cible 93 474 Autour du meuble Rangement
+1798763774.2981 cible 120 497 Autour du meuble Lit
+1798763774.2982 cible 188 474 Autour du meuble Canapé
+1798763774.2982 cible 217 497 Autour du meuble Table
+1798763774.2982 cible 284 486 Autour du meuble Chaise
+1798763774.2982 cible 310 489 Autour du meuble Chaise
+1798763774.2983 cible 92 298 Autour du meuble Réfrigérateur
+1798763774.2983 cible 126 313 Autour du meuble Lave-linge
+1798763774.2983 cible 162 288 Autour du meuble Rangement
+1798763774.2983 cible 230 304 Autour du meuble Lit
+1798763774.2984 cible 257 299 Autour du meuble Canapé
+1798763774.2984 cible 307 297 Autour du meuble Table
+1798763774.2984 cible 83 350 Autour du meuble Chaise
+1798763774.2985 cible 113 359 Autour du meuble Chaise
+1798763774.2985 cible 173 352 Autour du meuble Réfrigérateur
+1798763774.2985 cible 229 355 Autour du meuble Lave-linge
+1798763774.2985 cible 271 342 Autour du meuble Rangement
+1798763774.2986 cible 309 333 Autour du meuble Lit
+1798763774.2986 cible 94 377 Autour du meuble Canapé
+1798763774.2986 cible 118 381 Autour du meuble Table
+1798763774.2987 cible 174 397 Autour du meuble Chaise
+1798763774.2987 cible 230 406 Autour du meuble Chaise
+1798763774.2987 cible 257 401 Autour du meuble Réfrigérateur
+1798763774.2988 cible 311 397 Autour du meuble Lave-linge
+1798763774.2988 cible 72 456 Autour du meuble Rangement
+1798763774.2988 cible 118 427 Autour du meuble Lit
+1798763774.2989 cible 176 438 Autour du meuble Canapé
+1798763774.2989 cible 231 452 Autour du meuble Table
+1798763774.2989 cible 264 440 Autour du meuble Chaise
+1798763774.2989 cible 329 453 Autour du meuble Chaise
+1798763774.2990 cible 72 475 Autour du meuble Réfrigérateur
+1798763774.2990 cible 123 465 Autour du meuble Lave-linge
+1798763774.2991 cible 190 492 Autour du meuble Rangement
+1798763774.2991 cible 239 495 Autour du meuble Lit
+1798763774.2991 cible 262 483 Autour du meuble Canapé
+1798763774.2992 cible 308 480 Autour du meuble Table
+1798763774.2992 cible 95 285 Autour du meuble Chaise
+1798763774.2992 cible 138 284 Autour du meuble Chaise
+1798763774.2993 cible 167 304 Autour du meuble Réfrigérateur
+1798763774.2993 cible 216 297 Autour du meuble Lave-linge
+1798763774.2993 cible 255 288 Autour du meuble Rangement
+1798763774.2993 cible 321 305 Autour du meuble Lit
+1798763774.2994 cible 76 332 Autour du meuble Canapé
+1798763774.2994 cible 118 358 Autour du meuble Table
+1798763774.2994 cible 166 347 Autour du meuble Chaise
+1798763774.2995 cible 227 341 Autour du meuble Chaise
+1798763774.2995 cible 270 342 Autour du meuble Réfrigérateur
+1798763774.2995 cible 312 350 Autour du meuble Lave-linge
+1798763774.2995 cible 76 406 Autour du meuble Rangement
+1798763774.2996 cible 118 389 Autour du meuble Lit
+1798763774.2996 cible 230 389 Autour du meuble Table
+1798763774.2996 cible 281 403 Autour du meuble Chaise
+1798763774.2996 cible 324 396 Autour du meuble Chaise
+1798763774.2997 cible 84 435 Autour du meuble Réfrigérateur
+1798763774.2997 cible 133 423 Autour du meuble Lave-linge
+1798763774.3006 cible 86 299 Point lumineux DCL
+1798763774.3007 cible 86 346 Point lumineux DCL
+1798763774.3008 cible 86 438 Point lumineux DCL
+1798763774.3008 cible 86 392 Point lumineux DCL
+1798763774.3009 cible 225 299 Point lumineux DCL
+1798763774.3009 cible 271 299 Point lumineux DCL
+1798763774.3010 cible 178 299 Point lumineux DCL
+1798763774.3010 cible 132 299 Point lumineux DCL
+1798763774.3010 cible 225 346 Point lumineux DCL
+1798763774.3011 cible 86 484 Point lumineux DCL
+1798763774.3011 cible 271 346 Point lumineux DCL
+1798763774.3011 cible 225 438 Point lumineux DCL
+1798763774.3012 cible 271 438 Point lumineux DCL
+1798763774.3012 cible 178 346 Point lumineux DCL
+1798763774.3012 cible 132 346 Point lumineux DCL
+1798763774.3013 cible 225 392 Point lumineux DCL
+1798763774.3013 cible 178 438 Point lumineux DCL
+1798763774.3013 cible 132 438 Point lumineux DCL
+1798763774.3014 cible 271 392 Point lumineux DCL
+1798763774.3014 cible 178 392 Point lumineux DCL
+1798763774.3014 cible 132 392 Point lumineux DCL
+1798763774.3014 cible 317 299 Point lumineux DCL
+1798763774.3015 cible 225 484 Point lumineux DCL
+1798763774.3015 cible 317 346 Point lumineux DCL
+1798763774.3015 cible 271 484 Point lumineux DCL
+1798763774.3015 cible 317 438 Point lumineux DCL
+1798763774.3016 cible 178 484 Point lumineux DCL
+1798763774.3016 cible 132 484 Point lumineux DCL
+1798763774.3016 cible 317 392 Point lumineux DCL
+1798763774.3016 cible 317 484 Point lumineux DCL
+1798763774.3074 cible 56 652 2D
+1798763774.3076 cible 56 652 2D
+1798763774.3076 cible 100 652 3D
+1798763774.3076 cible 100 652 3D
+1798763774.3077 cible 201 739 Continuer avec ce plan
+1798763774.3077 cible 201 739 Continuer avec ce plan
+1798763774.3077 cible 201 805 Refaire le scan
+1798763774.3077 cible 201 805 Refaire le scan
+1798763774.3077 cibles finies
+1798763774.3081 principal 960
+1798763774.3525 memoire 182
+1798763774.4211 doigt pose 201 739
+1798763774.4877 doigt leve 201 739
+1798763774.6115 memoire 187
+1798763774.6627 memoire 199
+1798763774.6840 calcul maillageDesMeubles 717
+1798763774.6970 js 1424
+1798763774.7270 etat maquette=true
+1798763774.7674 memoire 255
+1798763774.9434 memoire 269
+1798763774.9690 etat enFin=false
+1798763775.0238 memoire 273
+1798763775.1132 memoire 289
+1798763775.1684 memoire 300
+1798763775.3744 en fenetre
+1798763775.3838 commandee maquette-myc9ibbx-nlpk7r
+1798763775.3854 principal 416
+1798763775.4363 principal 50
+1798763775.4496 memoire 318
+1798763775.5800 memoire 330
+1798763775.7174 accrochee maquette-myc9ibbx-nlpk7r
+1798763775.7924 memoire 353
+1798763775.8713 memoire 356
+1798763775.9534 memoire 362
+1798763776.1000 js 1403
+1798763776.1206 memoire 439
+1798763776.1530 vu maquette=true
+1798763776.1530 vu enFin=false
+1798763776.2023 memoire 449
+1798763776.2842 memoire 460
+1798763776.3653 memoire 473
+1798763776.4483 memoire 475
+1798763776.5791 principal 493
+1798763777.4815 cibles
+1798763777.4822 cible 156 88 T29 · 01/01, 30 pièces, 296,05 mètres carrés habitables, 30 points électriques, Modifié aujourd'hui à 00h36
+1798763777.4826 cible 132 80 T29 · 01/01
+1798763777.4826 cible 132 99 30 pièces · 296,05 m²
+1798763777.4827 cible 278 88 Contrôle — 116 points à corriger
+1798763777.4827 cible 283 72 99+
+1798763777.4828 cible 328 88 Exporter ou imprimer le plan
+1798763777.4828 cible 370 88 Options du plan
+1798763777.4829 cible 34 88 Retour
+1798763777.4829 cibles finies
+1798763777.4829 cibles
+1798763777.4831 cible 156 88 T29 · 01/01, 30 pièces, 296,05 mètres carrés habitables, 30 points électriques, Modifié aujourd'hui à 00h36
+1798763777.4832 cible 132 80 T29 · 01/01
+1798763777.4833 cible 132 99 30 pièces · 296,05 m²
+1798763777.4833 cible 278 88 Contrôle — 116 points à corriger
+1798763777.4834 cible 283 72 99+
+1798763777.4834 cible 328 88 Exporter ou imprimer le plan
+1798763777.4835 cible 370 88 Options du plan
+1798763777.4835 cible 34 88 Retour
+1798763777.4835 cibles finies
+1798763777.4838 cibles
+1798763777.4840 cible 156 88 T29 · 01/01, 30 pièces, 296,05 mètres carrés habitables, 30 points électriques, Modifié aujourd'hui à 00h36
+1798763777.4841 cible 132 80 T29 · 01/01
+1798763777.4841 cible 132 99 30 pièces · 296,05 m²
+1798763777.4841 cible 278 88 Contrôle — 116 points à corriger
+1798763777.4842 cible 283 72 99+
+1798763777.4842 cible 328 88 Exporter ou imprimer le plan
+1798763777.4842 cible 370 88 Options du plan
+1798763777.4843 cible 34 88 Retour
+1798763777.4843 cibles finies
+1798763777.4860 principal 906
+1798763777.5400 js 70
+1798763777.5998 memoire 494
+1798763777.7619 doigt pose 34 88
+1798763777.8286 doigt leve 34 88
+1798763777.9160 js 89
+1798763777.9500 hors fenetre
+1798763778.0291 principal 126
+1798763778.7610 principal 58
+1798763778.7610 js 66
+1798763778.8856 principal 82
+1798763778.8850 js 90
+1798763778.9620 js 55
+1798763778.9688 principal 65
+1798763779.9510 js 291
+1798763779.9521 principal 299
+1798763780.0740 js 100
+1798763780.0855 principal 115
+1798763781.3723 image 0.0010 maquette-myc9ibbx-nlpk7r
+1798763781.3746 image 0.0010 maquette-myc9ibbx-nlpk7r
+1798763781.3751 prete maquette-myc9ibbx-nlpk7r
+1798763781.6657 principal 63
+1798763781.6660 js 60
+1798763782.3150 js 80
+1798763782.3772 principal 141
+1798763782.3770 js 62
+1798763783.1579 principal 655
+1798763783.1620 js 660
+1798763784.0180 js 57
+1798763787.0220 js 71
+1798763787.0355 principal 82

@@ -1,0 +1,51 @@
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project /var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/tmp.pUrQyqYWFX/Doigt.xcodeproj -scheme Doigt -destination id=FC67E6B0-AA11-4A98-B330-1A05649FBB2D -derivedDataPath /var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/tmp.pUrQyqYWFX/dd "-only-testing:Doigt/Passage/testScanvisite"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:FC67E6B0-AA11-4A98-B330-1A05649FBB2D, OS:26.2, name:iPhone 17 }
+{ platform:iOS Simulator, arch:x86_64, id:FC67E6B0-AA11-4A98-B330-1A05649FBB2D, OS:26.2, name:iPhone 17 }
+2027-01-01 00:24:08.082538+0000 Doigt-Runner[76065:202601] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2027-01-01 00:24:09.882.
+Test Suite 'Doigt.xctest' started at 2027-01-01 00:24:09.882.
+Test Suite 'Passage' started at 2027-01-01 00:24:09.882.
+Test Case '-[Passage testScanvisite]' started.
+    t =     0.01s Start Test at 2027-01-01 00:24:09.896
+    t =     0.21s Set Up
+    t =     0.30s Checking existence of `Any (First Match)`
+    t =     0.72s Find the Any (First Match)
+DOIGT 1798763050.650 étape : Essayer sans compte
+    t =     2.07s Checking existence of `Any (First Match)`
+    t =     2.10s Checking existence of `Any (First Match)`
+    t =     2.12s Checking existence of `Any (First Match)`
+    t =     2.14s Find the Any (First Match)
+DOIGT 1798763052.074 étape : Mesurer et meubler
+    t =     3.50s Checking existence of `Any (First Match)`
+    t =     3.54s Checking existence of `Any (First Match)`
+    t =     3.58s Checking existence of `Any (First Match)`
+    t =     3.60s Checking existence of `Any (First Match)`
+    t =     3.63s Checking existence of `Any (First Match)`
+    t =     3.66s Checking existence of `Any (First Match)`
+    t =     3.68s Find the Any (First Match)
+DOIGT 1798763053.604 étape : Voir un exemple.*
+    t =     5.03s Find the Window (First Match)
+DOIGT 1798763058.005 appui Continuer avec ce plan
+/Users/runner/work/RoomScanner/RoomScanner/tools/film-passage/Passage.m:155: error: -[Passage testScanvisite] : failed - Pas de bouton « Visiter »
+    t =    29.44s Tear Down
+Test Case '-[Passage testScanvisite]' failed (29.518 seconds).
+Test Suite 'Passage' failed at 2027-01-01 00:24:39.413.
+	 Executed 1 test, with 1 failure (0 unexpected) in 29.518 (29.530) seconds
+Test Suite 'Doigt.xctest' failed at 2027-01-01 00:24:39.413.
+	 Executed 1 test, with 1 failure (0 unexpected) in 29.518 (29.531) seconds
+Test Suite 'Selected tests' failed at 2027-01-01 00:24:39.414.
+	 Executed 1 test, with 1 failure (0 unexpected) in 29.518 (29.532) seconds
+2027-01-01 00:25:11.267 xcodebuild[75138:200054] [MT] IDETestOperationsObserverDebug: 71.168 elapsed -- Testing started completed.
+2027-01-01 00:25:11.269 xcodebuild[75138:200054] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 00:25:11.270 xcodebuild[75138:200054] [MT] IDETestOperationsObserverDebug: 71.168 sec, +71.167 sec -- end
+
+Test session results, code coverage, and logs:
+	/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/tmp.pUrQyqYWFX/dd/Logs/Test/Test-Doigt-2027.01.01_00-23-54-+0000.xcresult
+
+** TEST EXECUTE FAILED **
+
+Testing started
