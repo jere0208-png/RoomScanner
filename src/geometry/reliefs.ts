@@ -10,6 +10,7 @@
  * géométrie : ni place, ni cote, ni nom de pièce.
  */
 import type { FilDuRelief, HautDeBaie, HautDeMur, MesuresDuScan, RetourDuMur, ScanResult } from 'react-native-room-scan';
+import { bilanDesPlateaux, type BilanDesPlateaux } from './cuisineRelevee';
 import { DOUTES, lireLeProfil, type RaisonDuProfil } from './coffreLidar';
 import type { Ecarte } from './retoursPoses';
 
@@ -25,6 +26,8 @@ export interface BilanDesReliefs {
   retours?: BilanDesRetours;
   /** Le haut des murs arrêtés trop bas (`geometry/hautDesMurs`) ; absent s'il n'y en avait pas. */
   murs?: BilanDuHautDesMurs;
+  /** Les plans de travail lus, et pourquoi aucune plaque n'y est (`geometry/plaqueDeCuisson`) ; absent d'un relevé d'avant. */
+  plans?: BilanDesPlateaux;
 }
 
 /** Combien de murs lus, de retours, et pourquoi les autres ne se dessinent pas. Des cotes de retours, jamais leur place. */
@@ -159,12 +162,14 @@ export function bilanDesRetours(murs: readonly RetourDuMur[]): BilanDesRetours {
   };
 }
 
-export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts' | 'retours' | 'hautsDesMurs'>): BilanDesReliefs {
+export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts' | 'retours' | 'objects' | 'rooms' | 'hautsDesMurs'>): BilanDesReliefs {
   const baies = (r.surfaces ?? []).filter((s) => s.type !== 'wall');
+  const plans = bilanDesPlateaux(r.rooms?.length ? r.rooms.flatMap((x) => x.objects ?? []) : r.objects ?? []);
   const out: BilanDesReliefs = {
     baies: baies.length, coffres: 0, ecartes: {},
     ...(r.retours ? { retours: bilanDesRetours(r.retours) } : {}),
     ...(r.hautsDesMurs?.length ? { murs: bilanDuHautDesMurs(r.hautsDesMurs) } : {}),
+    ...(plans ? { plans } : {}),
   };
   if (r.hauts) {
     const hauts = bilanDesHauts(r.hauts);

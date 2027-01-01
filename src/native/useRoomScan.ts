@@ -18,6 +18,7 @@ import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { vitresDuScan } from '../geometry/baieOuPorte';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
 import { avecLesHautsDesMurs, hautsARejouer } from '../geometry/hautDesMurs';
+import { avecLesFacadesLues } from '../geometry/facades';
 import { avecLesRetoursLus, lireLesGrandesBaies } from '../geometry/retours';
 import { RETOURS_LUS } from '../geometry/retoursPoses';
 import { bilanDesReliefs } from '../geometry/reliefs';
@@ -720,7 +721,9 @@ export function useRoomScan() {
         */
         const baies = rendu && sansCasser(() => avecLesHautsLus(rendu), { ...rendu, abords: undefined });
         // De même le haut des murs arrêtés trop bas : ils montent, ils ne peuvent pas attendre.
-        const lu = baies && sansCasser(() => avecLesHautsDesMurs(baies), { ...baies, dessusDesMurs: undefined });
+        const hauts = baies && sansCasser(() => avecLesHautsDesMurs(baies), { ...baies, dessusDesMurs: undefined });
+        // Et la hotte, le bas des meubles hauts : la cuisine se range avec le plan (voir `geometry/facades`).
+        const lu = hauts && sansCasser(() => avecLesFacadesLues(hauts), hauts);
         const devants = lu && !RETOURS_LUS.tracer ? lu.devants : undefined;
         // Baie ou double porte : cela aussi décide du plan. Un seul mur se lit, et seulement si sa porte est large.
         const sansAbords = lu && { ...lu, devants: undefined, vitres: sansCasser(() => vitresDuScan(lu), undefined) };
