@@ -622,6 +622,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     le tissu perd de sa clarté sur ce qui ne regarde pas le ciel, et ses deux flancs ne
     prennent pas le même jour. Au bord des coussins, le poil du tissu accroche un filet de
     clarté : c'est ce qui dit « étoffe » sans la moindre trame. Le plafond des 15 % demeure.
+    Un rideau (`voile`, modeles3d : rugosité 1) laisse passer le jour : il ne grise pas.
   */
   private static let nuanceurTissu = """
     #pragma body
@@ -631,6 +632,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     float bord = 1.0 - clamp(dot(normalize(_surface.normal), normalize(_surface.view)), 0.0, 1.0);
     _output.color.rgb += _surface.diffuse.rgb * 0.16 * bord * bord * bord;
     _output.color.rgb = min(_output.color.rgb, _surface.diffuse.rgb * 1.15);
+    float voile = step(0.985, _surface.roughness);
+    _output.color.rgb = mix(_output.color.rgb, _surface.diffuse.rgb * 1.02, 0.72 * voile);
     """
 
   /*
@@ -2673,7 +2676,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         let moyenne = fibre(22)
         let courte = fibre(90)
         let force: Float = 0.5 + 0.5 * hasard()
-        let joint: Float = y < 1 ? 0.16 : 0
+        let joint: Float = y < 1 ? 0.08 : 0
         for x in 0..<L {
           let e: Float = v - coeur + ecart[x]
           let rayon: Float = sqrtf(e * e + creux[x]) * cernes + 0.10 * longue[x]
@@ -2692,16 +2695,19 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   /// Le fil, dans une teinte : trois tables de 256 tons, puis un point après l'autre.
   private static func dessinerLeBois(_ teinte: UIColor) -> UIImage? {
-    var c: [CGFloat] = [0, 0, 0]
+    var r: CGFloat = 0
+    var v: CGFloat = 0
+    var b: CGFloat = 0
     var a: CGFloat = 0
-    teinte.getRed(&c[0], green: &c[1], blue: &c[2], alpha: &a)
+    teinte.getRed(&r, green: &v, blue: &b, alpha: &a)
+    let c: [Float] = [Float(r), Float(v), Float(b)]
     // Un creux du fil tire vers le brun : le bleu s'y perd avant le rouge.
     let brun: [Float] = [0.712, 0.824, 0.904]
     let tables: [[UInt8]] = (0..<3).map { q in
       (0..<256).map { g in
         let k: Float = (Float(g) - 160) / 400
         let gain: Float = k >= 0 ? 1 + k : 1 + k * 1.6 * brun[q]
-        return UInt8(max(0, min(255, 255 * Float(c[q]) * gain)))
+        return UInt8(max(0, min(255, 255 * c[q] * gain)))
       }
     }
     let fil = filDuBois

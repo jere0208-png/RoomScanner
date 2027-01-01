@@ -26,7 +26,7 @@ export function filDuBois() { if (fil) return fil; const L = 1024, H = 128, T = 
     for (let x = 0; x < L; x++) { const u = (x / L) * T; ecart.push(0.05 * Math.sin(u + p1) + 0.02 * Math.sin(3 * u + p2)); creux.push(0.30 + 0.24 * Math.sin(u + p3) + 0.05 * Math.sin(2 * u + p4)); }
     for (let y = 0; y < H; y++) { const v = y / H, longue = fibre(6), moyenne = fibre(22), courte = fibre(90); const force = 0.5 + 0.5 * h();
       for (let x = 0; x < L; x++) { const e = v - coeur + ecart[x]; const a = (Math.sqrt(e * e + creux[x] * creux[x]) * n + 0.10 * longue(x)) % 1; const cerne = a * a * a * (1 - Math.max(0, (a - 0.92) / 0.08));
-        const k = ton + 0.015 - 0.085 * cerne - 0.06 * (longue(x) - 0.5) - 0.06 * (moyenne(x) - 0.5) - 0.08 * force * Math.max(0, courte(x) - 0.62) / 0.38 - (y < 1 ? 0.16 : 0);
+        const k = ton + 0.015 - 0.085 * cerne - 0.06 * (longue(x) - 0.5) - 0.06 * (moyenne(x) - 0.5) - 0.08 * force * Math.max(0, courte(x) - 0.62) / 0.38 - (y < 1 ? 0.08 : 0);
         fil[(p * H + y) * L + x] = Math.max(0, Math.min(255, Math.round(160 + k * 400))); } } }
   return fil; }
 function bois(t) { const cle = 'bois' + t.join(); if (images.has(cle)) return images.get(cle); const f = filDuBois(); const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const x = c.getContext('2d'); const d = x.createImageData(1024, 512); const sombre = [0.36, 0.22, 0.12];

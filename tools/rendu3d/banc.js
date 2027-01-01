@@ -1,3 +1,4 @@
+/* global Buffer */
 /**
  * LES PLANCHES DE RÉALISME, sans app ni simulateur : chaque article dans une pièce, de près et à distance de visite ; les logements
  * à hauteur d'œil, jour et soir. Mêmes nombres que l'app, jour cuit par le vrai `RoomScanJour.m`, matières de `doublures/rendu-visite.js`.
@@ -13,7 +14,6 @@ const esbuild = require(path.join(MODULES, 'esbuild')); const { chromium } = (()
 const plein = (2 * Math.atan(Math.tan((34 * Math.PI) / 180) * (844 / 390)) * 180) / Math.PI;
 /** D'où l'on regarde : l'œil, ce qu'il regarde. */
 const VUES = {
-  t3: [], t2: [], studio: [],
   exemple: [['cuisine', [2.4, 1.6, 2.9], [0.9, 0.95, 0.3]], ['sejour', [1.2, 1.6, 3.2], [4.4, 0.8, 1.2]], ['chambre', [5.5, 1.6, 2.9], [7, 0.7, 1]], ['bains', [6.3, 1.6, 5.5], [6.15, 0.9, 3.7]]],
   ...(fs.existsSync(path.join(__dirname, 'vues.json')) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'vues.json'), 'utf8')) : {}),
 };
@@ -39,6 +39,6 @@ const VUES = {
       faits.push([a, await vue('pres', 0.35 + d / 2 + grand * 1.05, Math.max(1.25, Math.min(1.6, y + 0.75))), await vue('loin', 1.5 + grand * 1.25, 1.6)]); }
     fs.writeFileSync(path.join(SORTIE, 'mesures.json'), JSON.stringify(mesures));
     const N = 24; for (let k = 0; k * N < faits.length; k++) { const l = faits.slice(k * N, k * N + N); execFileSync('montage', [...l.flatMap(([a, f, g]) => ['-label', `${a.cle} ${mesures[a.cle].join('/')}`, f, '-label', ' ', g]), '-tile', '8x', '-geometry', '+3+3', '-font', 'DejaVu-Sans', '-pointsize', '15', path.join(SORTIE, `planche-${String(k).padStart(2, '0')}.jpg`)]); }
-  } else for (const c of liste.split(',')) for (const [soir, suite] of [[false, 'jour'], [true, 'soir']]) { await poser(S.visite(S.logement(c)), soir); for (const [n, o, v] of VUES[c]) await photo(`${c}-${n}-${suite}`, o, v, plein, 390, 844); }
+  } else for (const c of liste.split(',')) for (const [soir, suite] of [[false, 'jour'], [true, 'soir']]) { await poser(S.visite(S.logement(c)), soir); for (const [n, o, v] of VUES[c] && VUES[c].length ? VUES[c] : S.vues(c)) await photo(`${c}-${n}-${suite}`, o, v, plein, 390, 844); }
   await nav.close();
 })().catch((e) => { console.error(e); process.exit(1); });
