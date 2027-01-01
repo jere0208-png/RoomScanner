@@ -68,10 +68,10 @@ De 1,05 à 1,80 m, rien ne se décide sur un seul indice : trois points, dont un
 | Pièce refermée, rien de l'autre côté | 1 |
 | Séjour sans une seule fenêtre | 1 |
 | Une pièce aperçue, ou un mur, de l'autre côté | −2 |
-| Pièce refermée où l'on n'entre que par elle ; pièce mal refermée qui a déjà une fenêtre | −1 |
+| Pièce mal refermée qui a déjà une fenêtre | −1 |
 
 Entre deux pièces relevées, toujours une porte. Le LiDAR ne vote jamais contre : un volet fermé, un voilage se lisent comme un panneau. Mesuré sur le premier vrai relevé de nuit : 55 % de carreaux troubles dans la vitre, 15 % au pire ailleurs (autour de la télévision), 0 sur le mur nu ; rien de lointain derrière, et pas de montant central lisible, un rideau couvrait un bord. Un seul relevé : de jour, et face à un miroir ou une porte laquée, c'est à mesurer. Deux battants d'office, deux panneaux qui coulissent si un meuble occupe leur passage. Épreuve : `baiedenuit`.
-Ce qu'elle confond encore : une double porte fermée de 1,60 m, dans un séjour mal refermé dont on n'a vu aucune fenêtre, devient une porte-fenêtre ; une porte-fenêtre de 1,20 ou 1,40 m, sans coffre ni image de vitre, reste une porte. Et AVANT d'allumer `RETOURS_LUS.coulissants` : une baie coulissante a deux rails elle aussi, `coulissantesDoubles` en ferait un placard.
+Essayé et retiré : « on n'entre que par elle, donc c'est une porte » ; le scan manque trop souvent la vraie porte. Ce qu'elle confond encore : une double porte fermée de 1,60 m, sur un couloir dont on n'a rien vu, devient une porte-fenêtre dans une pièce refermée ou un séjour sans fenêtre ; une porte-fenêtre de 1,20 ou 1,40 m, sans coffre ni image de vitre, reste une porte. Et AVANT d'allumer `RETOURS_LUS.coulissants` : une baie coulissante a deux rails elle aussi, `coulissantesDoubles` en ferait un placard.
 
 ## Lire les panneaux sur la photo du mur : étudié, pas branché
 Le scan redresse déjà une photo de chaque mur (1 280 points de large ; un montant de 2 cm y fait 5 à 8 points). Essai du 31/12/2026 sur 120 images de synthèse par cas, 2 à 4 panneaux :

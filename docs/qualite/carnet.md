@@ -535,4 +535,4 @@ Hors du mode Électricité, une idée d'éclairage ne sépare rien : les command
 
 La baie de nuit, 01/01/2027 (`tour8/baie-de-nuit`). Relevé du patron : « la baie vitrée a été considérée comme une porte double, peut-être parce qu'il fait nuit dehors ». La nuit n'y était pour rien : une pièce qui ne se referme pas ne dit pas ce qui est dehors, et l'app n'écoutait alors que la largeur, 1,80 m ou rien. Pourquoi pas vu : nos grilles ne posaient que des pièces refermées. Elles en ont désormais des ouvertes (`baiedenuit`).
 La nuit laisse pourtant une trace, lue dans les points du même relevé : l'iPhone doute de la vitre, jamais du mur nu (`vitresDuScan`). Elle compte pour un point, lue seulement quand une largeur se dispute, 11 à 32 ms au banc.
-Deux fausses baies corrigées du même coup : la double porte de 1,60 m vers un couloir aperçu, et la seule porte d'une pièce qui a sa fenêtre.
+Une fausse baie corrigée du même coup : la double porte de 1,60 m vers un couloir aperçu, ou dont on n'a que le mur d'en face.

@@ -150,6 +150,9 @@ describe('les vraies baies', () => {
     // Trop étroite pour coulisser : on pousse le canapé.
     expect(lire({ L: 1.2, coffre: true, meubleDevant: true })).toBe('portefenetre');
   });
+  it('la pièce refermée dont le scan a manqué la porte garde sa baie', () => {
+    for (const fenetre of [true, false]) expect([fenetre, lire({ L: 1.63, fenetre, entree: false })]).toEqual([fenetre, 'portefenetre']);
+  });
   it('tournée, retournée, à toutes les largeurs : la même réponse', () => {
     for (const tour of [0, 27, 90, 200])
       for (const retournee of [false, true]) {
@@ -189,9 +192,6 @@ describe('les fausses', () => {
   });
   it('un placard à miroirs de 1,63 m, dans une chambre qui a sa fenêtre', () => {
     expect(lire({ L: 1.63, ouverte: true, piece: 'chambre', fenetre: true, image: 'miroir', trouble: true })).toBe('double porte');
-  });
-  it('la seule porte d’une pièce refermée qui a sa fenêtre : on entre par elle', () => {
-    expect(lire({ L: 1.63, fenetre: true, entree: false })).toBe('double porte');
   });
   it('la porte d’entrée à deux vantaux, claire ou foncée', () => {
     for (const L of [1.1, 1.3, 1.46]) for (const image of ['rien lu', 'volet blanc', 'porte foncée'] as const) expect([L, image, lire({ L, image })]).toEqual([L, image, 'double porte']);
