@@ -143,7 +143,7 @@ import type { Boite } from '../ui/ecarter';
 import { pointInPolygon as insidePoly } from '../geometry/appearance';
 import { poleDe } from '../geometry/eclairagePiece';
 import { tracerLeSemis, tracerLesLames } from '../geometry/traitsDuSol';
-import { ecartALaSurface, ecartAuTrait, porteeAutour, traitDuVantail } from '../geometry/viserJuste';
+import { DEMI_DOIGT, ecartALaSurface, ecartAuTrait, porteeAutour, traitDuVantail } from '../geometry/viserJuste';
 import { CORPS_DU_MOT, rangerLesMots } from '../geometry/motsDeLaPose';
 import { FIXTURES, type Fixture } from '../geometry/electrical';
 import { C_LED, type CeilingFixture } from '../geometry/ceiling';
@@ -517,6 +517,8 @@ export /**
 const PRISE_MARGE = 8;
 /** Ce que le doigt a le droit de manquer autour d'une cote, en points d'écran. */
 const AUTOUR_D_UNE_COTE = 12;
+/** Et autour des lettres d'un nom : deux lignes de dix points, à la taille d'un doigt. */
+const PORTEE_D_UN_NOM = 12;
 /** À quelle distance du nu d'un mur le doigt le vise encore (px) : la moitié des 44 points d'une cible. */
 const PORTEE_DE_POSE = 22;
 
@@ -1274,8 +1276,10 @@ interface CibleDuPlan {
   choisir: () => void;
   /** Le meuble, pour le montrer sur le plan et de face. */
   meuble?: string;
-  /** Du doigt à lui, en points d'écran. Dit pour un appareil et une menuiserie : eux seuls se départagent ainsi. */
+  /** Du doigt à son dessin, en points d'écran. Dit quand il peut n'être que frôlé : un appareil, une lampe, une menuiserie. */
   ecart?: number;
+  /** Trop loin du doigt pour répondre (voir `auPlusPres`). */
+  hors?: boolean;
 }
 
 /** Où est le plan à l'écran, et ce qu'on vient d'y toucher : du haut au bas, en points. */
@@ -2983,7 +2987,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           </ClipPath>
         </Defs>
         {teinte ? (
-          <Polygon points={poly} fill="none" stroke={teinte} strokeWidth={epais} clipPath={`url(#${clip})`} />
+          <Polygon pointerEvents="none" points={poly} fill="none" stroke={teinte} strokeWidth={epais} clipPath={`url(#${clip})`} />
         ) : null}
         {accents.map(({ w, hex }) => {
           const a = mTraits!.toPx(w.a);
@@ -2991,6 +2995,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           return (
             <Line
               key={w.id}
+              pointerEvents="none"
               x1={a.x}
               y1={a.y}
               x2={b.x}
@@ -4504,6 +4509,27 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     // Le mur reste choisissable juste à côté d'une fenêtre : le plus proche du doigt des deux.
     return sienne && sienne.ecart <= ecartDuMur(p) ? sienne.id : null;
   };
+  /** Dans l'épaisseur d'une façade percée, loin de toute maçonnerie, le halo du mur passe encore : c'est la fenêtre qu'on vise. */
+  const baieDuVide = (): string | null => {
+    const p = dernierToucher.current;
+    if (!p || !mapping || !onSelectOpening || ecartDuMur(p) <= DEMI_DOIGT) return null;
+    const [o] = openings.map((x) => ({ id: x.id, ecart: ecartDeLaBaie(x, p).ecart })).sort((a, b) => a.ecart - b.ecart);
+    return o && o.ecart <= DEMI_DOIGT ? o.id : null;
+  };
+  /** Le mur dont la maçonnerie est la plus proche du doigt. */
+  const murAuDoigt = (p: { x: number; y: number }): string | null => {
+    if (!mapping) return null;
+    const loin = (w: WallSeg) => {
+      const q = quads.get(w.id);
+      return q ? ecartALaSurface(p, [[q.a1, q.b1, q.b2, q.a2].map(mapping.toPx)]) : ecartAuTrait(p, [w.a, w.b].map(mapping.toPx));
+    };
+    let sien: { id: string; ecart: number } | null = null;
+    for (const w of walls) {
+      const ecart = loin(w);
+      if (ecart < (sien?.ecart ?? Infinity)) sien = { id: w.id, ecart };
+    }
+    return sien?.id ?? null;
+  };
   /** Du doigt à la maçonnerie dessinée, en points : ses baies y sont de vrais trous. */
   const ecartDuMur = (p: { x: number; y: number }) => (mapping ? ecartALaSurface(p, poche.contours.map((l) => l.map(mapping.toPx))) : Infinity);
   /**
@@ -4534,21 +4560,27 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       pres: Math.max(8, 13 - Math.min(baie.plus, baie.moins) * mapping.scale),
     };
   };
-  /** La pièce dont le doigt touche les lettres. Un nom reste droit et à sa taille : son cadre se lit à l'écran. */
-  const nomSousLeDoigt = (): string | null => {
+  /** Le nom de pièce le plus proche du doigt : à combien de points de ses lettres. Un nom reste droit et à sa taille : son cadre se lit à l'écran. */
+  const nomAuDoigt = (): { id: string; ecart: number } | null => {
     const p = dernierToucher.current;
     if (!p || !mapping || !onEditRoomName) return null;
+    let sien: { id: string; ecart: number } | null = null;
     for (const { roomId } of parts) {
       const car = roomId && roomId !== pieceReglee ? cartouches.get(roomId) : undefined;
       if (!car) continue;
-      const q = mapping.toPx(car.pos);
+      // Là où sont ses lettres (voir `doigtsDesNoms`) : accroché à son point, il ne s'en éloigne pas quand le plan grandit.
+      const q = mapping.toPx(car.accroche);
       const k = pleinCadre ? view.zoom : encreDuNom(view.zoom, car.echelle);
-      const dessous = lignesDuNom(car, echelleImage, !!roomById.get(roomId)?.name).lignes.some(
-        (l) => Math.abs(p.x - q.x) <= (l.large / 2) * k && Math.abs(p.y - q.y - l.y * k) <= (l.haut / 2) * k,
-      );
-      if (dessous) return roomId;
+      for (const l of lignesDuNom(car, echelleImage, !!roomById.get(roomId)?.name).lignes) {
+        const ecart = Math.hypot(Math.max(0, Math.abs(p.x - q.x) - (l.large / 2) * k), Math.max(0, Math.abs(p.y - q.y - (car.montee + l.y) * k) - (l.haut / 2) * k));
+        if (ecart < (sien?.ecart ?? Infinity)) sien = { id: roomId, ecart };
+      }
     }
-    return null;
+    return sien;
+  };
+  const nomSousLeDoigt = (): string | null => {
+    const nom = nomAuDoigt();
+    return nom && nom.ecart === 0 ? nom.id : null;
   };
   /** Toucher un nom, en édition ou non : le nom EST le bouton de sa pièce. */
   const choisirParSonNom = (roomId: string) => {
@@ -4589,13 +4621,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   /**
    * Ce qui se choisit à ce point. `autour` : ce qui est à portée du doigt, même
    * si sa cible ne va pas jusque-là (voir `auPlusPres`) ; chacun dit son écart.
+   * `hors` : trop loin pour répondre, mais assez près pour qu'on l'ait visé.
    */
   const ciblesAuPoint = (p: { x: number; y: number }, autour = false): CibleDuPlan[] => {
     if (!mapping) return [];
     const out: CibleDuPlan[] = [];
     /** À `d` du dessin, de demi-corps `demi` ; sa cible à lui va jusqu'à `pres`. */
-    const poser = (cible: CibleDuPlan, d: number, demi: number, pres: number) => {
-      if (autour ? d <= porteeAutour(demi) : d <= pres) out.push(autour ? { ...cible, ecart: Math.max(0, d) } : cible);
+    const poser = (cible: CibleDuPlan, d: number, demi: number, pres: number, dire = autour) => {
+      if (d > (autour ? DEMI_DOIGT : pres)) return;
+      out.push(dire ? { ...cible, ecart: Math.max(0, d), hors: autour && d > porteeAutour(demi) } : cible);
     };
     if (showCeiling && onSelectCeiling) {
       const r = rayonDuPointLumineux(mapping.scale / encreTraits) * encreTraits;
@@ -4604,7 +4638,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           const e = cl.trace.map((pt) => mapping.toPx(pt));
           poser(cibleDuPlafond(cl.id), ecartAuTrait(p, cl.ferme ? [...e, e[0]] : e), 0, LARGEUR_CIBLE_RUBAN / 2);
         } else {
-          poser(cibleDuPlafond(cl.id), ecartAuTrait(p, [mapping.toPx(cl.at)]) - r, r, Math.max(6, 14 - r));
+          poser(cibleDuPlafond(cl.id), ecartAuTrait(p, [mapping.toPx(cl.at)]) - r, r, Math.max(6, 14 - r), true);
         }
       }
     }
@@ -4614,7 +4648,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           poser(cibleDuPlafond(d.id), ecartAuTrait(p, (d.ferme ? [...d.pts, d.pts[0]] : d.pts).map(mapping.toPx)), 0, LARGEUR_CIBLE_RUBAN / 2);
         } else {
           const r = rayonALEcran(d, mapping.scale);
-          poser(cibleDuPlafond(d.id), ecartAuTrait(p, [mapping.toPx(d.at)]) - r, r, Math.max(8, 14 - r));
+          const q = mapping.toPx(d.at);
+          const u = d.forme === 'barre' ? mapping.toPx({ x: d.at.x + Math.cos(d.angle), z: d.at.z + Math.sin(d.angle) }) : q;
+          const k = r / (Math.hypot(u.x - q.x, u.y - q.y) || 1);
+          const demi = d.forme === 'barre' ? Math.max(1.6, (d.large * mapping.scale) / 2) : r;
+          const corps = d.forme === 'barre' ? [-k, k].map((e) => ({ x: q.x + e * (u.x - q.x), y: q.y + e * (u.y - q.y) })) : [q];
+          poser(cibleDuPlafond(d.id), ecartAuTrait(p, corps) - demi, demi, d.forme === 'barre' ? PRISE_MARGE : Math.max(8, 14 - r), true);
         }
       }
     }
@@ -4643,7 +4682,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     if (prenable && onSelectOpening) {
       for (const o of openings) {
         const { ecart, portee, pres } = ecartDeLaBaie(o, p);
-        if (ecart <= (autour ? portee : pres)) out.push({ ...cibleDeLaBaie(o.id), ecart });
+        if (ecart <= (autour ? DEMI_DOIGT : pres)) out.push({ ...cibleDeLaBaie(o.id), ecart, hors: autour && ecart > portee });
       }
     }
     const ici = out.filter((x): x is CibleDuPlan => !!x);
@@ -4752,29 +4791,59 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
    *
    * Une cible de quarante-quatre points autour de chaque petit dessin volerait
    * l'appui de ses voisins. Ici rien ne se superpose : seul l'appui dont aucun
-   * dessin n'a voulu — le sol, le vide, le débord d'un meuble — cherche autour
-   * de lui. Un mur ou une cote plus proches le gardent. Et `sol`, la pièce
-   * touchée, garde son milieu : dans des toilettes, la porte est toujours à
-   * vingt-deux points ; la portée s'arrête donc à mi-chemin du centre.
-   * Rend faux quand il n'y a rien à prendre : l'appui fait alors son effet.
+   * dessin n'a voulu — le sol, le vide, un débord — cherche autour de lui. Un
+   * nom, un chiffre, un mur se voient aussi : plus proches, c'est eux qu'on
+   * visait ; à un point du nom d'une pièce, le radiateur s'ouvrait. Et ce qui
+   * est plus près, mais hors de portée, arrête la recherche.
+   *
+   * `de` : d'où vient l'appui. `sol`, la pièce touchée, garde son milieu : dans
+   * des toilettes, la porte est toujours à vingt-deux points ; la portée
+   * s'arrête donc à mi-chemin du centre. `mur` : le bord d'un mur, qui sait
+   * déjà lequel. Rend faux quand il n'y a rien à prendre : l'appui fait alors
+   * son effet.
    */
-  const auPlusPres = (sol?: Pt[]): boolean => {
+  const auPlusPres = (de: { sol?: Pt[]; mur?: boolean } = {}): boolean => {
     const p = dernierToucher.current;
     if (!prenable || !p || !mapping) return false;
     if (pincementRate()) return true;
-    const sien = ciblesAuPoint(p, true).reduce<CibleDuPlan | null>((m, x) => (!m || x.ecart! < m.ecart! ? x : m), null);
-    if (!sien || sien.cle === `meuble:${selectedObjectId}` || (editable && sien.cle === `baie:${selectedOpeningId}`)) return false;
-    const ecart = sien.ecart!;
-    if (editable) {
-      if ((actes.current.coteAuDoigt()?.ecart ?? Infinity) < ecart || ecartDuMur(p) < ecart - 1) return false;
-      if (sol && sol.length >= 3) {
-        const centre = poleDe({ contour: sol, depart: { x: sol.reduce((t, q) => t + q.x, 0) / sol.length, z: sol.reduce((t, q) => t + q.z, 0) / sol.length } });
-        const libre = ecartAuTrait(mapping.toPx(centre), [...sol, sol[0]].map(mapping.toPx));
-        if (ecart > libre / 2) return false;
-      }
+    const autour = ciblesAuPoint(p, true).sort((a, b) => a.ecart! - b.ecart!);
+    const sien = autour.find((x) => !x.hors);
+    const ecart = sien && autour[0].ecart! >= sien.ecart! - 2 ? sien.ecart! : Infinity;
+    const [nom, cote] = [nomAuDoigt(), actes.current.coteAuDoigt(true)];
+    const mur = editable ? ecartDuMur(p) : Infinity;
+    // Un symbole tient au mur : sur lui comme à côté, le mur ne lui prend pas sa marge.
+    const tientAuMur = ecart <= PRISE_MARGE && /^(appareil|plafond):/.test(sien!.cle);
+    if (nom && nom.ecart < Math.min(ecart, cote?.ecart ?? Infinity, mur)) {
+      // En Édition, le sol autour du nom choisit déjà sa pièce.
+      if (nom.ecart > PORTEE_D_UN_NOM || (de.sol && editable)) return false;
+      choisirParSonNom(nom.id);
+      return true;
     }
+    // En lecture, un chiffre frôlé ne change pas l'écran ; il garde l'appui devant ce qui est loin, et cède à ce qu'on frôle aussi.
+    const coteFrolee = !editable && !!cote && cote.ecart > 0;
+    if (cote && cote.ecart < Math.min(ecart, mur) && !(coteFrolee && ecart <= PRISE_MARGE)) {
+      if (coteFrolee) return true;
+      onSelectWall(cote.id);
+      return true;
+    }
+    // Le mur est peint par-dessus le meuble qu'un relevé lui a fait mordre.
+    if ((mur < ecart - 1 && !tientAuMur) || (mur === 0 && sien!.meuble)) {
+      const id = de.sol || de.mur || mur > PRISE_MARGE ? null : murAuDoigt(p);
+      if (id) appuiSurLeMur(id);
+      return !!id;
+    }
+    if (!sien || ecart === Infinity || sien.cle === `meuble:${selectedObjectId}` || (editable && sien.cle === `baie:${selectedOpeningId}`)) return false;
+    if (editable && de.sol && de.sol.length >= 3) {
+      const sol = de.sol;
+      const centre = poleDe({ contour: sol, depart: { x: sol.reduce((t, q) => t + q.x, 0) / sol.length, z: sol.reduce((t, q) => t + q.z, 0) / sol.length } });
+      const libre = ecartAuTrait(mapping.toPx(centre), [...sol, sol[0]].map(mapping.toPx));
+      if (ecart > libre / 2) return false;
+    }
+    // Deux dessins sous le doigt, la lampe et son chevet : on demande, comme partout.
+    const dessous = autour.filter((x) => x.ecart === 0);
+    if (dessous.length > 1) demander(p, dessous);
     // Un passage libre cède encore au nom posé contre lui.
-    if (sien.cle.startsWith('baie:')) appuiSurLaBaie(sien.cle.slice('baie:'.length));
+    else if (sien.cle.startsWith('baie:')) appuiSurLaBaie(sien.cle.slice('baie:'.length));
     else sien.choisir();
     return true;
   };
@@ -5035,9 +5104,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   */
   const doigtSurLaFeuille = () => (dernierToucher.current ? fMots.versFeuille(dernierToucher.current) : null);
   const actes = useRef({
-    coteAuDoigt: (): { id: string; ecart: number } | null => null,
+    coteAuDoigt: (_enLecture?: boolean): { id: string; ecart: number } | null => null,
+    appuiSurLePoche: () => {},
     appuiSurLaBaie,
     choisirParSonNom,
+    baieDuVide,
     appuiSurLeMur,
     pincementRate,
     toucher,
@@ -5052,8 +5123,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   });
   actes.current = {
     coteAuDoigt: actes.current.coteAuDoigt,
+    appuiSurLePoche: actes.current.appuiSurLePoche,
     appuiSurLaBaie,
     choisirParSonNom,
+    baieDuVide,
     appuiSurLeMur,
     pincementRate,
     toucher,
@@ -5078,6 +5151,27 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       return f;
     },
     [appuisDesMurs],
+  );
+  /** Le poché lui-même : un chiffre écrit sur un mur y était muet en lecture, et un bout de maçonnerie trop court n'avait pas de cible en Édition. */
+  const appuiDuPoche = useCallback(() => actes.current.appuiSurLePoche(), []);
+  /** Le bord d'un mur déborde sur la pièce : un nom, un chiffre, un meuble plus proches du doigt passent avant lui. */
+  const appuisDesBords = useRef(new Map<string, () => void>()).current;
+  const appuiDuBord = useCallback(
+    (id: string) => {
+      let f = appuisDesBords.get(id);
+      if (!f) {
+        f = () => {
+          const a = actes.current;
+          if (a.auPlusPres({ mur: true })) return;
+          const baie = a.baieDuVide();
+          if (baie) a.appuiSurLaBaie(baie);
+          else a.appuiSurLeMur(id);
+        };
+        appuisDesBords.set(id, f);
+      }
+      return f;
+    },
+    [appuisDesBords],
   );
   const choisirAuPlafond = useCallback(
     (id: string) =>
@@ -5279,7 +5373,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                               onSelectWall(null);
                               return;
                             }
-                            if (actes.current.auPlusPres(part.surface!.pts)) return;
+                            if (actes.current.auPlusPres({ sol: part.surface!.pts })) return;
                             onSelectRoom(
                               part.roomId === actes.current.selectedRoomId ? null : part.roomId,
                             );
@@ -5379,12 +5473,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             couche="halo"
             neuve={!!roomById.get(roomOf(w) ?? '')?.neuve}
             selected={false}
-            onPress={editable ? appuiDuMur(w.id) : undefined}
+            onPress={editable ? appuiDuBord(w.id) : undefined}
           />
         ))}
       </>
     );
-  }, [walls, quads, mTraits, roomById, editable, appuiDuMur]);
+  }, [walls, quads, mTraits, roomById, editable, appuiDuBord]);
 
   const coucheDesMeubles = useMemo(() => {
     if (!mTraits) return null;
@@ -5555,12 +5649,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           parts={parts}
           roomById={roomById}
           poche={poche}
+          onAppui={appuiDuPoche}
           natures={corpsDeNature}
           mapping={mTraits}
           c={c}
         />
       ) : null,
-    [mursPoses, openings, parts, roomById, poche, corpsDeNature, mTraits, c],
+    [mursPoses, openings, parts, roomById, poche, corpsDeNature, mTraits, appuiDuPoche, c],
   );
 
   const coucheDesMurs = useMemo(() => {
@@ -5719,7 +5814,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               mots={r.texte}
               droit>
             <G pointerEvents="none" testID={`repere-${r.texte}`}>
-              <Rect x={p.x - larg / 2} y={p.y - 7.5} width={larg} height={15} rx={4} fill={c.surface} stroke={c.blue} strokeWidth={1} />
+              <Rect pointerEvents="none" x={p.x - larg / 2} y={p.y - 7.5} width={larg} height={15} rx={4} fill={c.surface} stroke={c.blue} strokeWidth={1} />
               <SvgText x={p.x} y={p.y + 3.6} fontSize={10} fontWeight="700" fill={c.bleuTexte} textAnchor="middle">
                 {r.texte}
               </SvgText>
@@ -5756,6 +5851,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                   // retour se vise sur sa maçonnerie, pas au large.
                   strokeWidth={6}
                   onPress={() => {
+                    // Son bord dépasse de trois points sur le meuble adossé, qu'on voit.
+                    if (actes.current.auPlusPres({ mur: true })) return;
                     onSelectWall(null);
                     onSelectOpening?.(null);
                     onSelectObject?.(null);
@@ -5852,6 +5949,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           return (
               <Path
                 key={t.cle}
+                pointerEvents="none"
                 d={`M${t.a.x.toFixed(1)} ${t.a.y.toFixed(1)} L${t.b.x.toFixed(1)} ${t.b.y.toFixed(1)} ${pointe(t.a, 1)} ${pointe(t.b, -1)}`}
                 stroke={c.inkSoft}
                 strokeWidth={1}
@@ -6169,6 +6267,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               return (
                 <G key={`do-${o.id}`} pointerEvents="none">
                   <Rect
+                    pointerEvents="none"
                     x={g.x - t * 1.2}
                     y={g.y - t * 0.65}
                     width={t * 2.4}
@@ -6336,10 +6435,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             {/* Une cote totale croisée s'ouvre autour de lui : on ne prend pas l'un pour l'autre. */}
             {cotesTotales.map((s) => {
               const x = mMots && croisee({ x: bx, y: by }, r, mTraits.toPx(mMots.toMeters(s.a)), mTraits.toPx(mMots.toMeters(s.b)));
-              return x ? <Line testID="passage-du-rappel" key={s.cle} x1={x.x - 3 * ux} y1={x.y - 3 * uy} x2={x.x + 3 * ux} y2={x.y + 3 * uy} stroke={c.surface} strokeWidth={8} /> : null;
+              return x ? <Line testID="passage-du-rappel" pointerEvents="none" key={s.cle} x1={x.x - 3 * ux} y1={x.y - 3 * uy} x2={x.x + 3 * ux} y2={x.y + 3 * uy} stroke={c.surface} strokeWidth={8} /> : null;
             })}
-            <Line x1={bx} y1={by} x2={r.x} y2={r.y} stroke={c.inkSoft} strokeWidth={0.8} />
-            <Circle cx={r.x} cy={r.y} r={1.8} fill={c.inkSoft} />
+            <Line pointerEvents="none" x1={bx} y1={by} x2={r.x} y2={r.y} stroke={c.inkSoft} strokeWidth={0.8} />
+            <Circle pointerEvents="none" cx={r.x} cy={r.y} r={1.8} fill={c.inkSoft} />
           </G>
         </CacheEnVol>
       );
@@ -6621,9 +6720,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     });
   }, [mMots, prenable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
   /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. En Édition : en lecture, une porte ne cède jamais à une cote. */
-  const coteAuDoigt = () => {
+  const coteAuDoigt = (enLecture = false) => {
     const doigt = doigtSurLaFeuille();
-    if (!doigt || !cotesAToucher || !editable) return null;
+    if (!doigt || !cotesAToucher || !(editable || enLecture)) return null;
     let sienne: { id: string; ecart: number } | null = null;
     for (const { id, ancre, p, x, y, angle } of cotesAToucher) {
       const [dx, dy, r] = [doigt.x - ancre.x - x * reduitCotes, doigt.y - ancre.y - y * reduitCotes, (angle * Math.PI) / 180];
@@ -6636,6 +6735,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       if (ecart <= AUTOUR_D_UNE_COTE && ecart < (sienne?.ecart ?? Infinity)) sienne = { id, ecart };
     }
     return sienne;
+  };
+  actes.current.appuiSurLePoche = () => {
+    const [p, cote] = [dernierToucher.current, coteAuDoigt(true)];
+    if (!prenable || !p || pincementRate()) return;
+    // Le tableau d'une porte est peint par-dessus le bout du mur.
+    const baie = onSelectOpening && openings.find((o) => ecartDeLaBaie(o, p).ecart <= 1);
+    if (baie) return appuiSurLaBaie(baie.id);
+    const id = cote?.ecart === 0 ? cote.id : editable ? murAuDoigt(p) : null;
+    if (id) onSelectWall(id);
   };
   actes.current.coteAuDoigt = coteAuDoigt;
   const doigtsDesCotes = useMemo(() => {
@@ -6656,12 +6764,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       ));
     // Deux petits murs voisins : leurs tolérances se recouvrent, et la dernière peinte volait l'autre.
     const laPlusProche = (id: string) => () => {
-      if (!actes.current.auPlusPres()) appuiDuMur(actes.current.coteAuDoigt()?.id ?? id)();
+      if (!actes.current.auPlusPres()) onSelectWall(actes.current.coteAuDoigt()?.id ?? id);
     };
     // `autour` : le chiffre fait dix points de haut, le doigt tombait à côté et rien ne répondait (31/12).
     // En lecture, le chiffre seul : un doigt à côté ne doit pas changer l'écran.
     return { dessus: cibles('doigt', 0, appuiDuMur), autour: editable ? cibles('autour', AUTOUR_D_UNE_COTE / encreCotes, laPlusProche) : null };
-  }, [cotesAToucher, reduitCotes, appuiDuMur, encreCotes, editable]);
+  }, [cotesAToucher, reduitCotes, appuiDuMur, encreCotes, editable, onSelectWall]);
 
   /** Une photo, une note : posées exprès par-dessus le plan, elles gardent la première place. */
   const doigtsDesReperes = useMemo(() => {
@@ -8385,7 +8493,7 @@ const WallBody = React.memo(function WallBody({
 
   if (couche === 'halo') {
     return (
-      <G onPress={onPress}>
+      <G onPress={onPress} pointerEvents={GROUPE_MUET}>
         {/*
           LA CIBLE SUIT LE MUR DESSINÉ — relevé du patron : « la sélection
           d'un mur est capricieuse, et un clic au centre de la pièce
@@ -8432,8 +8540,10 @@ const WallBody = React.memo(function WallBody({
           .join(' ')
       : null;
 
+  // En lecture un mur ne se choisit pas : sourd, il laisse l'appui à la porte peinte sous son bout.
+  const sourd = onPress ? undefined : ('none' as const);
   return (
-    <G onPress={onPress}>
+    <G onPress={onPress} pointerEvents={GROUPE_MUET}>
       {facade ? <Polygon points={facade} fill="transparent" stroke="none" /> : null}
       {/*
         ICI, PLUS DE HALO : la cible de cette couche, c'est le poché
@@ -8448,6 +8558,7 @@ const WallBody = React.memo(function WallBody({
         // Le contour seul, en tirets : rien n'est poché tant que la pièce
         // n'est pas arrêtée.
         <Line
+          pointerEvents={sourd}
           x1={a.x}
           y1={a.y}
           x2={b.x}
@@ -8458,9 +8569,10 @@ const WallBody = React.memo(function WallBody({
           strokeDasharray="7,5"
         />
       ) : body ? (
-        <Polygon points={body} fill={sansCorps && !selected && !(enVol && !seDistingue(wall)) ? 'transparent' : teinte} stroke="none" />
+        <Polygon pointerEvents={sourd} points={body} fill={sansCorps && !selected && !(enVol && !seDistingue(wall)) ? 'transparent' : teinte} stroke="none" />
       ) : (
         <Line
+          pointerEvents={sourd}
           x1={a.x}
           y1={a.y}
           x2={b.x}
@@ -8659,8 +8771,10 @@ const CoucheDuPoche = React.memo(function CoucheDuPoche({
   poche,
   natures,
   mapping,
+  onAppui,
   c,
 }: {
+  onAppui: () => void;
   /** Les murs posés (hors pièce neuve) : ceux que le poché dessine. */
   murs: WallSeg[];
   baies: WallSeg[];
@@ -8695,7 +8809,7 @@ const CoucheDuPoche = React.memo(function CoucheDuPoche({
   return (
     <>
       {vol ? <PocheEnVol roomById={roomById} mapping={mapping} c={c} /> : null}
-      <DessinDuPoche contours={vol?.contours ?? poche.contours} natures={vol ? vol.natures : natures} mapping={mapping} c={c} id="poche" />
+      <DessinDuPoche contours={vol?.contours ?? poche.contours} natures={vol ? vol.natures : natures} mapping={mapping} c={c} id="poche" onAppui={onAppui} />
     </>
   );
 });
@@ -8733,7 +8847,9 @@ function DessinDuPoche({
   mapping,
   c,
   id,
+  onAppui,
 }: {
+  onAppui?: () => void;
   contours: Pt[][];
   natures: ReturnType<typeof dessinDesNatures>;
   mapping: EffMapping;
@@ -8756,24 +8872,27 @@ function DessinDuPoche({
       ) : null}
       <Path
         testID={id === 'poche' ? 'poche-des-murs' : 'poche-en-vol'}
+        onPress={onAppui}
         d={cheminDuPoche(contours, mapping.toPx)}
         fill={c.ink}
         fillRule="evenodd"
       />
       {corpsDeNature ? (
         <G testID="nature-des-murs" pointerEvents="none">
+          {/* Chaque tracé se tait lui-même : sur l’iPhone, le silence du groupe ne couvre pas ses enfants (voir `GROUPE_MUET`). */}
           <Defs>
             <ClipPath id={`clip-${id}-nature`}>
               <Path d={cheminDuPoche(contours, mapping.toPx)} clipRule="evenodd" />
             </ClipPath>
           </Defs>
-          <G clipPath={`url(#clip-${id}-nature)`}>
+          <G clipPath={`url(#clip-${id}-nature)`} pointerEvents="none">
             {/* Un liseré de sa couleur sous chaque morceau : bord à bord, deux
                 gris laissaient passer le noir du poché, un triangle au T. */}
             {[...corpsDeNature.coeurs, ...corpsDeNature.corps.map((m) => ({ poly: m.contour, nature: m.nature }))].map((j, i) => {
               const { fond } = renduNature(j.nature, c.ink, c.surface);
               return (
                 <Polygon
+                  pointerEvents="none"
                   key={`dessous-${i}`}
                   testID="dessous-nature"
                   points={j.poly.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
@@ -8789,14 +8908,16 @@ function DessinDuPoche({
               // double pour garder le filet fin du plan d'architecte.
               const trait = Math.min(2.4, Math.max(1.2, mapping.scale * 0.02));
               return (
-                <G key={`nature-${m.id}`}>
+                <G key={`nature-${m.id}`} pointerEvents="none">
                   <Polygon
+                    pointerEvents="none"
                     testID={`nature-${m.nature}`}
                     points={m.contour.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
                     fill={r.fond}
                   />
                   {m.filets.map((f, k) => (
                     <Polyline
+                      pointerEvents="none"
                       key={k}
                       points={f.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
                       fill="none"
@@ -8807,6 +8928,7 @@ function DessinDuPoche({
                   ))}
                   {m.boucles ? (
                     <Polyline
+                      pointerEvents="none"
                       points={m.boucles.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
                       fill="none"
                       stroke={r.contour}
@@ -8819,6 +8941,7 @@ function DessinDuPoche({
             {/* La maçonnerie reprend la main aux butées : voir `dessinDesNatures`. */}
             {corpsDeNature.maconnerie.map((poly, i) => (
               <Polygon
+                pointerEvents="none"
                 key={`macon-${i}`}
                 points={poly.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
                 fill={c.ink}

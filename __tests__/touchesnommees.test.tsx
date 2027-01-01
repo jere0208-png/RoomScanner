@@ -47,9 +47,10 @@ const EXCUSES: { fichier: string; reconnu: RegExp; pourquoi: string }[] = [
   { fichier: 'FloorplanEditor', reconnu: /actes\.current\.selectedObjectId\) \{\s*onSelectObject/, pourquoi: 'le sol : la pièce se choisit par son nom' },
   { fichier: 'FloorplanEditor', reconnu: /^<G onPress=\{prenable && !editable/, pourquoi: 'le sol en lecture : l’appui va au dessin le plus proche, qui a son nom' },
   { fichier: 'FloorplanEditor', reconnu: /testID=\{`doigt-nom-/, pourquoi: 'sous le nom de la pièce, qui se lit déjà' },
+  { fichier: 'FloorplanEditor', reconnu: /poche-des-murs/, pourquoi: 'chaque mur, chaque cote a sa cible nommée ; le poché rattrape l’appui tombé entre elles' },
   { fichier: 'FloorplanEditor', reconnu: /accessibilityLabel=\{`Autour du meuble/, pourquoi: 'la marge du meuble' },
   { fichier: 'FloorplanEditor', reconnu: /testID=\{`doigt-arc-/, pourquoi: 'le débattement de la porte' },
-  { fichier: 'FloorplanEditor', reconnu: /^<G onPress=\{onPress\}>$/, pourquoi: 'le corps du mur : il se choisit par sa mesure' },
+  { fichier: 'FloorplanEditor', reconnu: /^<G onPress=\{onPress\} pointerEvents=\{GROUPE_MUET\}>$/, pourquoi: 'le corps du mur : il se choisit par sa mesure' },
 ];
 
 type Faute = { ou: string; tag: string; manque: string; balise: string };

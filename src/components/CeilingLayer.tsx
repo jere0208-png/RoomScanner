@@ -12,7 +12,7 @@
  */
 import React from 'react';
 import type { GestureResponderEvent } from 'react-native';
-import { RondAViser, TraceAViser } from './SurLaFeuille';
+import { GROUPE_MUET, RondAViser, TraceAViser } from './SurLaFeuille';
 import { Circle, G, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { plaqueDeCote } from '../geometry/cotes';
 import { angleDeLecture } from '../ui/feuilleDuPlan';
@@ -190,7 +190,7 @@ export function CeilingLayer({
               .map((g, i) => `M${tour[i].x} ${tour[i].y} L${g.x} ${g.y}`)
               .join(' ');
             return (
-              <G key={`cl-${cl.id}`}>
+              <G key={`cl-${cl.id}`} pointerEvents={GROUPE_MUET}>
                 {choisi && (
                   <Polyline
                     points={ligne}
@@ -228,11 +228,13 @@ export function CeilingLayer({
               // Un nom seul ne suffit pas : VoiceOver ne s'arrête que sur ce qui est `accessible`.
               accessible={!!onSelectCeiling}
               accessibilityLabel={spec.label}
+              // Sans geste, sa marge invisible n'arrête pas l'appui du meuble ou du nom qu'on voit à côté.
+              pointerEvents={onSelectCeiling ? undefined : GROUPE_MUET}
               onPress={
                 onSelectCeiling ? (e: GestureResponderEvent) => onSelectCeiling(cl.id, e) : undefined
               }>
               {/* La cible du doigt ne rapetisse pas avec le dessin. */}
-              <RondAViser cx={q.x} cy={q.y} corps={r} marge={6} mini={14} />
+              <RondAViser cx={q.x} cy={q.y} corps={r} marge={6} mini={14} pointerEvents={onSelectCeiling ? undefined : 'none'} />
               {choisi && (
                 <Circle
                   cx={q.x}
@@ -281,8 +283,10 @@ export function CeilingLayer({
               return `${g.x},${g.y}`;
             });
             return (
-              <G key={`lien-${cl.id}-${fid}`}>
+              // L'iPhone compte l'intérieur d'une courbe, même sans couleur : entre la lampe et son interrupteur, rien ne répondait.
+              <G key={`lien-${cl.id}-${fid}`} pointerEvents={GROUPE_MUET}>
                 <Polyline
+                  pointerEvents="none"
                   points={courbe.join(' ')}
                   fill="none"
                   stroke={encre ?? c.inkSoft}
@@ -356,8 +360,9 @@ export function CeilingLayer({
           .filter((e) => !ecartsGardes || ecartsGardes.has(e.id))
           .map((e) => {
             return (
-            <G key={e.id}>
+            <G key={e.id} pointerEvents={GROUPE_MUET}>
               <Line
+                pointerEvents="none"
                 x1={e.a.x}
                 y1={e.a.y}
                 x2={e.b.x}
@@ -390,8 +395,8 @@ export function CeilingLayer({
             const B = mapping.toPx(to);
             if (Math.hypot(B.x - A.x, B.y - A.y) < 22) return null;
             return (
-              <G key={`clcote-${sens}`}>
-                <Line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={c.blue} strokeWidth={1} strokeDasharray="3 3" />
+              <G key={`clcote-${sens}`} pointerEvents={GROUPE_MUET}>
+                <Line pointerEvents="none" x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={c.blue} strokeWidth={1} strokeDasharray="3 3" />
                 <Circle cx={B.x} cy={B.y} r={2} fill={c.blue} />
                 {ecartsGardes ? null : (
                   <ChiffreDuPlafond

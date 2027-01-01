@@ -332,7 +332,7 @@
                    "strokeLinecap"
                   ],
                   "testID": "semis-room-1",
-                  "d": "M638.86 277.28L638.86 341.33M622.86 277.28L622.86 421.33M606.86 261.28L606.86 421.33M590.86 261.28L590.86 421.33M574.86 261.28L574.86 405.33M558.86 261.28L558.86 405.33M542.86 261.28L542.86 405.33M526.86 245.28L526.86 405.33M510.86 245.28L510.86 405.33M494.86 245.28L494.86 389.33M478.86 245.28L478.86 389.33M462.86 229.28L462.86 389.33M446.86 229.28L446.86 389.33M430.86 229.28L430.86 389.33M414.86 229.28L414.86 373.33M398.86 229.28L398.86 373.33M382.86 213.28L382.86 373.33M366.86 213.28L366.86 373.33M350.86 213.28L350.86 357.33M334.86 213.28L334.86 357.33M318.86 213.28L318.86 357.33M302.86 197.28L302.86 357.33M286.86 197.28L286.86 357.33M270.86 229.28L270.86 341.33M254.86 309.28L254.86 341.33"
+                  "d": "M638.86 277.28L638.86 325.33M622.86 277.28L622.86 405.33M606.86 261.28L606.86 421.33M590.86 261.28L590.86 421.33M574.86 261.28L574.86 405.33M558.86 261.28L558.86 405.33M542.86 261.28L542.86 405.33M526.86 245.28L526.86 405.33M510.86 245.28L510.86 405.33M494.86 245.28L494.86 389.33M478.86 245.28L478.86 389.33M462.86 245.28L462.86 389.33M446.86 229.28L446.86 389.33M430.86 229.28L430.86 373.33M414.86 229.28L414.86 373.33M398.86 229.28L398.86 373.33M382.86 213.28L382.86 373.33M366.86 213.28L366.86 373.33M350.86 213.28L350.86 357.33M334.86 213.28L334.86 357.33M318.86 213.28L318.86 357.33M302.86 197.28L302.86 357.33M286.86 197.28L286.86 357.33M270.86 245.28L270.86 341.33M254.86 309.28L254.86 341.33"
                  },
                  "children": null
                 }
@@ -768,6 +768,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -822,6 +823,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -876,6 +878,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -930,6 +933,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -984,6 +988,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -1038,6 +1043,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -1092,6 +1098,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -1595,6 +1602,13 @@
           {
            "type": "RNSVGPath",
            "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
             "fill": {
              "type": 0,
              "payload": 4278914322
@@ -1612,6 +1626,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -1662,6 +1677,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -1712,6 +1728,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -1762,6 +1779,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -1812,6 +1830,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -1862,6 +1881,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -1912,6 +1932,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "onResponderMove": "[fn]",
             "onResponderGrant": "[fn]",
             "onResponderRelease": "[fn]",
@@ -2686,6 +2707,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -2696,6 +2718,7 @@
             {
              "type": "RNSVGCircle",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 0
@@ -2822,6 +2845,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -2832,6 +2856,7 @@
             {
              "type": "RNSVGCircle",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 0
@@ -2960,6 +2985,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -2969,6 +2995,7 @@
             {
              "type": "RNSVGPath",
              "props": {
+              "pointerEvents": "none",
               "fill": null,
               "stroke": {
                "type": 0,
@@ -2996,6 +3023,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -3005,6 +3033,7 @@
             {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -3051,6 +3080,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -3060,6 +3090,7 @@
             {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -3106,6 +3137,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -3115,6 +3147,7 @@
             {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -3161,6 +3194,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -3170,6 +3204,7 @@
             {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 4278190080

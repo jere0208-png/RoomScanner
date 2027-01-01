@@ -218,3 +218,10 @@ export function geste(r: ReactTestInstance, p: P): (() => void) | null {
   }
   return null;
 }
+
+/** Les lignes d'une forme de la toile, là où l'écran les montre : toutes les transformations de ses groupes, même tournés. */
+export function lignesALEcran(n: ReactTestInstance): P[][] {
+  let m = IDENTITE;
+  for (let a: ReactTestInstance | null = n; a && a.type !== Svg; a = a.parent) if (a === n || a.type === G) m = fois(matrice(a.props.transform), m);
+  return lignesDe(n).map((l) => l.map((p) => porter(m, p)));
+}

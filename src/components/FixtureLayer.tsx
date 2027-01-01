@@ -12,7 +12,7 @@
  */
 import React from 'react';
 import type { GestureResponderEvent } from 'react-native';
-import { RondAViser } from './SurLaFeuille';
+import { GROUPE_MUET, RondAViser } from './SurLaFeuille';
 import { Circle, G, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import type { Palette } from '../theme';
 import {
@@ -267,8 +267,9 @@ export function FixtureLayer({
             return `${g.x},${g.y}`;
           });
           return (
-            <G key={`lienmur-${f.id}-${cid}`}>
+            <G key={`lienmur-${f.id}-${cid}`} pointerEvents={GROUPE_MUET}>
               <Polyline
+                pointerEvents="none"
                 points={courbe.join(' ')}
                 fill="none"
                 stroke={encre ?? c.inkSoft}

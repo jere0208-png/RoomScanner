@@ -9,7 +9,7 @@
 type P = { x: number; y: number };
 
 /** La moitié des quarante-quatre points qu'Apple demande à une cible. */
-const DEMI_DOIGT = 22;
+export const DEMI_DOIGT = 22;
 
 /**
  * Jusqu'où, autour de son bord, un dessin répond encore : ce qu'il lui manque
