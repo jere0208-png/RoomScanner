@@ -5,6 +5,7 @@
  *        | cuisine (évier, lave-linge et hotte sur un même plan de travail, un meuble haut descendu trop bas)
  *        | bains (salle de bains, WC, salle d'eau : boîtes de nuit, brunes, dos à la pièce, cuve perchée sur son meuble)
  *        | sejour (chambre et séjour : lit en travers, armoire et canapé d'angle lus en deux boîtes, meubles le nez au mur, bruns de nuit)
+ *        | cuisines (un L avec îlot, colonne four et frigo intégré ; une ligne avec four sous la plaque et frigo seul)
  *        | bout (deux murs) | ouvert (deux pièces fermées, une qui ne l'est pas) | vide (aucun mur)
  *        | perdus (coupé par un appel : une pièce manque) | partie (un bout manque) | doute (la même pièce revue, peut-être)
  *        | plein (nombres à deux chiffres) | absent | refus | echec
@@ -58,6 +59,21 @@ LOGEMENTS.sejour = { murs: [[0, 0, 4, 0], [4, 0, 4, 4.2], [4, 4.2, 0, 4.2], [0, 
     ['sofa', 6.5, 3.15, 2.45, 0.85, 0.95, Math.PI, 0, nuit('#5C5248', '#6A5F54', '#453C34', 'SofaType:lShaped')], ['sofa', 7.28, 2.3, 0.9, 0.62, 0.82, Math.PI, 0, nuit('#4F463D', '#6A5F54', '#453C34', 'SofaType:lShapedExtension')],
     ['table', 6.2, 1.85, 1.1, 0.41, 0.6, 0.03, 0, nuit('#573C26', '#5E422A', '#1E1316', 'TableShapeType:rectangular', 'TableType:coffee')], ['chair', 4.75, 1.9, 0.78, 0.83, 0.8, Math.PI / 2, 0, nuit('#6B5744', '#6B5744', '#54432F')],
     ['storage', 9.2, 1.0, 1.24, 1.92, 0.34, Math.PI / 2, 0.04, nuit('#6B5744', '#6B5744', '#54432F', 'StorageType:shelf')], ['storage', 9.13, 2.1, 0.71, 1.49, 0.51, Math.PI / 2, 0, nuit('#504334', '#504334', '#504334', 'StorageType:shelf')], ['storage', 9.14, 3.3, 1.45, 0.82, 0.46, Math.PI / 2, -0.03, nuit('#776C5E', '#7D736A', '#6B5F50', PLACARD)]] };
+// Deux cuisines. À gauche, un L avec îlot : colonne four, frigo intégré, lave-vaisselle entre deux meubles bas, angle pris par les deux boîtes ; à droite, une ligne simple, four sous la plaque et frigo seul.
+LOGEMENTS.cuisines = { murs: [[0, 0, 4.8, 0], [4.8, 0, 4.8, 4.2], [4.8, 4.2, 0, 4.2], [0, 4.2, 0, 0], [4.8, 0, 8.2, 0], [8.2, 0, 8.2, 4.2], [8.2, 4.2, 4.8, 4.2]],
+  ouv: [['window', 0, 2.55, 1.0, 1.05], ['door', 2, 3.9, 0.83, 2.04], ['window', 2, 1.2, 1.4, 1.2], ['door', 6, 2.6, 0.83, 2.04], ['window', 5, 2.6, 1.2, 1.2]], couleur: '#9A8E7C',
+  obj: [['storage', 0.32, 0.31, 0.61, 2.12, 0.6, 0, 0, nuit('#8C7E6B', '#5A4E40', '#7C6E5C', PLACARD)], ['oven', 0.33, 0.33, 0.56, 0.58, 0.56, 0, 0.82, nuit('#2A2624', '#2A2624', '#2A2624')], ['refrigerator', 0.94, 0.3, 0.62, 2.08, 0.61, Math.PI, 0, nuit('#8A7C69', '#5A4E40', '#7C6E5C')],
+    ['storage', 1.68, 0.31, 0.83, 0.9, 0.61, 0, 0, nuit('#857763', '#4A4038', '#7C6E5C', PLACARD)], ['dishwasher', 2.4, 0.32, 0.6, 0.84, 0.58, Math.PI, 0, nuit('#7A6B58', '#4A4038', '#6B5E50')], ['storage', 3.74, 0.3, 2.06, 0.92, 0.6, 0, -0.02, nuit('#8C7E6B', '#4A4038', '#7C6E5C', PLACARD)], ['sink', 3.15, 0.3, 0.76, 0.2, 0.44, 0, 0.71, nuit('#6E6A66', '#6E6A66', '#6E6A66')],
+    ['storage', 4.48, 1.62, 2.02, 0.89, 0.62, Math.PI / 2, 0, { ...nuit('#877965', '#4A4038', '#7C6E5C', PLACARD), hotte: { u0: -0.2, u1: 0.4 } }], ['stove', 4.5, 1.72, 0.58, 0.06, 0.5, Math.PI / 2, 0.85, nuit('#1E1C1C', '#1E1C1C', '#1E1C1C')],
+    ['storage', 1.68, 0.18, 0.82, 0.73, 0.35, 0, 1.42, nuit('#8C7E6B', '#5A4E40', '#7C6E5C', PLACARD)], ['storage', 3.95, 0.19, 1.62, 0.7, 0.37, 0, 1.39, nuit('#877965', '#5A4E40', '#7C6E5C', PLACARD)], ['storage', 4.62, 1.0, 0.85, 0.75, 0.34, Math.PI / 2, 1.4, nuit('#8C7E6B', '#5A4E40', '#7C6E5C', PLACARD)], ['storage', 4.63, 2.35, 0.6, 0.71, 0.33, Math.PI / 2, 1.43, nuit('#8C7E6B', '#5A4E40', '#7C6E5C', PLACARD)],
+    ['storage', 2.35, 2.35, 1.72, 0.91, 0.88, 0, 0, nuit('#8C7E6B', '#4A4038', '#7C6E5C', PLACARD)], ['chair', 1.95, 3.0, 0.42, 0.98, 0.42, 0, 0, nuit('#4A3A2D', '#4A3A2D', '#3A2C22', 'ChairType:stool')], ['chair', 2.7, 3.02, 0.41, 0.97, 0.43, 0, 0, nuit('#4A3A2D', '#4A3A2D', '#3A2C22', 'ChairType:stool')],
+    ['refrigerator', 5.14, 0.36, 0.6, 1.78, 0.66, 0, 0, nuit('#8E8578', '#6A6258', '#7E766A')], ['storage', 6.55, 0.31, 2.16, 0.91, 0.62, 0, 0, nuit('#6B5744', '#4A4038', '#5A4838', PLACARD)], ['stove', 6.3, 0.32, 0.6, 0.9, 0.6, 0, 0, nuit('#2E2A28', '#1E1C1C', '#2E2A28')], ['sink', 7.15, 0.31, 0.5, 0.18, 0.42, 0, 0.73, nuit('#6E6A66', '#6E6A66', '#6E6A66')], ['storage', 6.6, 0.18, 2.1, 1.12, 0.36, 0, 1.0, nuit('#6B5744', '#4A4038', '#5A4838', PLACARD)]] };
+// L'entrée et la buanderie : placard sans porte vue, meuble à chaussures étroit, banc lu en table, lave-linge et sèche-linge l'un sur l'autre, chauffe-eau lu en rangement suspendu.
+LOGEMENTS.entree = { murs: [[0, 0, 3.4, 0], [3.4, 0, 3.4, 2.2], [3.4, 2.2, 0, 2.2], [0, 2.2, 0, 0], [3.4, 0, 6, 0], [6, 0, 6, 2.2], [6, 2.2, 3.4, 2.2]],
+  ouv: [['door', 3, 1.1, 0.9, 2.05], ['door', 1, 1.2, 0.73, 2.04], ['window', 4, 1.9, 0.6, 0.6]], couleur: '#9A8E7C',
+  obj: [['storage', 2.4, 0.32, 1.3, 2.2, 0.62, 0, 0, nuit('#8C7E6B', '#5A4E40', '#7C6E5C', PLACARD)], ['storage', 1.2, 0.12, 0.72, 1.16, 0.22, 0, 0, nuit('#857763', '#7A6B58', '#6B5E50', PLACARD)], ['storage', 1.6, 2.0, 1.05, 0.81, 0.34, Math.PI, 0, nuit('#6B5744', '#6E5842', '#54432F', PLACARD)],
+    ['washerDryer', 3.78, 0.33, 0.6, 1.72, 0.61, 0, 0, nuit('#7A6B58', '#6B5E50', '#6B5E50')], ['storage', 4.9, 0.3, 1.5, 0.88, 0.58, 0, 0, nuit('#857763', '#4A4038', '#7C6E5C', PLACARD)], ['sink', 5.3, 0.3, 0.5, 0.24, 0.42, 0, 0.66, nuit('#6E6A66', '#6E6A66', '#6E6A66')],
+    ['storage', 5.68, 1.5, 0.55, 1.5, 0.55, Math.PI / 2, 0.75, nuit('#8C8478', '#8C8478', '#8C8478')], ['washerDryer', 4.0, 1.85, 0.6, 0.86, 0.6, Math.PI, 0, nuit('#7A6B58', '#6B5E50', '#6B5E50')]] };
 LOGEMENTS.vide = { murs: [], ouv: [], obj: [] };
 /**
  * LES IDENTIFIANTS DU NATIF — des UUID en capitales, comme `identifier.uuidString`. C'est à eux que l'app

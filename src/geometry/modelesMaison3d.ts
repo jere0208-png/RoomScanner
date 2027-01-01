@@ -413,10 +413,13 @@ const frigoEncastre: Fabrique = (a, g, c) => {
   const [mat, corps] = facade(c);
   const zF = -D / 2 + SAILLIE_POIGNEE;
   a.boite(-W / 2, W / 2, h + 0.0005, H, zF + 0.019, D / 2, mat, corps, { r: 0.002, sans: ['bas'] });
-  // La grille du haut, la grille du socle : des lames d'inox sur du noir.
+  // La grille du haut, la grille du socle : des lames d'inox sur du noir, d'une face chacune (leur épaisseur ne se voyait pas).
   for (const [y0, y1, z] of [[h + 0.012, H - 0.012, zF + 0.017], [0.02, 0.085, zF + 0.048]]) {
     a.boite(-W / 2 + 0.03, W / 2 - 0.03, y0, y1, z, z + 0.004, 'noir', TEINTES.noir, { sans: ['arriere'] });
-    for (let k = 0; k < 4; k++) a.boite(-W / 2 + 0.035, W / 2 - 0.035, y0 + 0.006 + (k * (y1 - y0 - 0.006)) / 4, y0 + 0.012 + (k * (y1 - y0 - 0.006)) / 4, z - 0.005, z, 'inox', TEINTES.inox, { sans: ['arriere'] });
+    for (let k = 0; k < 4; k++) {
+      const [b0, x, f] = [y0 + 0.006 + (k * (y1 - y0 - 0.006)) / 4, W / 2 - 0.035, z - 0.003];
+      a.polygone([[-x, b0, f], [x, b0, f], [x, b0 + 0.006, f], [-x, b0 + 0.006, f]], [0, 0, -1], 'inox', TEINTES.inox);
+    }
   }
 };
 
