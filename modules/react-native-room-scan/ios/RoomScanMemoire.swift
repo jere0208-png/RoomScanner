@@ -35,8 +35,10 @@ struct MemoireDeProfondeur {
   static let AILLEURS: Float = 0.5
   /// Une vingtaine de minutes de scan ; après, un regard sur deux s'efface.
   static let REGARDS_MAX = 6000
-  /// Une arête par image, en gros : en dessous, la bave mesurée ne veut rien dire.
-  static let ARETES_MIN = 150
+  /// En dessous, la bave mesurée ne veut rien dire. Un coin de pièce, un flanc vu de biais font une rampe de trois pixels
+  /// et plus, quel que soit le flou : ce ne sont pas des arêtes franches.
+  static let ARETES_MIN = 80
+  static let RAMPE = 30
 
   /// La caméra d'une image, réduite à ce qui place un point dedans. Tout est compté en pixels de profondeur.
   struct Oeil {
@@ -237,19 +239,20 @@ struct MemoireDeProfondeur {
     }
   }
 
-  /// Ce que bave une arête sûre, en pixels (écart type) ; `nil` quand on en a trop peu vu.
-  /// Le côté d'un meuble vu de biais élargit ses bords, rien ne les resserre : on lit donc l'arête au cinquième du rang, pas au milieu.
-  var bave: Float? { Self.rang(aretes[0], 0.2) }
+  /// Ce que bave une arête sûre, en pixels (écart type) ; `nil` quand on en a trop peu vu, ou qu'elles ne s'accordent pas.
+  /// Le côté d'un meuble vu de biais élargit ses bords, rien ne les resserre : on lit le bas du premier tas, pas son milieu.
+  var bave: Float? { Self.premierTas(aretes[0]) }
 
-  private static func rang(_ rangs: [Int], _ part: Float) -> Float? {
-    let n = rangs.reduce(0, +)
+  private static func premierTas(_ rangs: [Int]) -> Float? {
+    let n = rangs[..<RAMPE].reduce(0, +)
     guard n >= ARETES_MIN else { return nil }
-    var vus = 0
-    for (k, c) in rangs.enumerated() {
-      vus += c
-      if Float(vus) >= part * Float(n) { return (Float(k) + 0.5) / 10 }
+    var (k, vus) = (0, rangs[0])
+    while Float(vus) < 0.15 * Float(n) {
+      k += 1
+      vus += rangs[k]
     }
-    return nil
+    let autour = rangs[max(0, k - 1)...min(RAMPE - 1, k + 4)].reduce(0, +)
+    return Float(autour) >= max(0.6 * Float(ARETES_MIN), 0.3 * Float(n)) ? (Float(k) + 0.5) / 10 : nil
   }
 
   private mutating func noter(_ o: Oeil) {
@@ -379,9 +382,9 @@ struct MemoireDeProfondeur {
       "aretes": [aretes[0].reduce(0, +), aretes[1].reduce(0, +), douteuses],
     ]
     if let b = bave { sortie["bave"] = (Double(b) * 100).rounded() / 100 }
-    for (nom, quoi, part) in [("baveMediane", 0, Float(0.5)), ("baveMoyens", 1, 0.2)] {
-      if let b = Self.rang(aretes[quoi], part) { sortie[nom] = (Double(b) * 100).rounded() / 100 }
-    }
+    if let b = Self.premierTas(aretes[1]) { sortie["baveMoyens"] = (Double(b) * 100).rounded() / 100 }
+    // Les largeurs, par trois dixièmes de pixel : de quoi relire la mesure d'un vrai scan.
+    sortie["largeurs"] = stride(from: 0, to: 60, by: 3).map { aretes[0][$0..<($0 + 3)].reduce(0, +) }
     return sortie
   }
 }

@@ -97,11 +97,16 @@ export function bavesDe(val: Float64Array, prise: number, sure: (i: number, j: n
   return out;
 }
 
-/** Le cinquième du rang, au dixième de pixel comme le natif ; `undefined` : trop peu d'arêtes. */
+/** Le bas du premier tas, au dixième de pixel comme le natif (`premierTas`) ; `undefined` : trop peu d'arêtes franches. */
 export function baveDuScan(baves: readonly number[]): number | undefined {
-  if (baves.length < 150) return undefined;
-  const s = [...baves].sort((a, b) => a - b);
-  return (Math.min(59, Math.floor(s[Math.ceil(s.length * 0.2) - 1] * 10)) + 0.5) / 10;
+  const rangs = new Array<number>(30).fill(0);
+  for (const b of baves) { const k = Math.max(0, Math.floor(b * 10)); if (k < 30) rangs[k]++; }
+  const n = rangs.reduce((a, b) => a + b, 0);
+  if (n < 80) return undefined;
+  let vus = 0;
+  const k = rangs.findIndex((c) => (vus += c) >= 0.15 * n);
+  const autour = rangs.slice(Math.max(0, k - 1), k + 5).reduce((a, b) => a + b, 0);
+  return autour >= Math.max(48, 0.3 * n) ? (k + 0.5) / 10 : undefined;
 }
 
 /** `rayon` : la distance le long de `d` (l'axe de l'image compte pour 1), ou `null` (une vitre). */

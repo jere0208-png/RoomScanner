@@ -96,8 +96,8 @@ private struct Compte {
  `sigma` pixels dans l'inverse de la distance. La mesure doit retrouver `sigma`.
  `doute` : ce que l'iPhone dit de ses pixels.
  */
-private func baveMesuree(_ sigma: Float, doute: UInt8 = 2) -> (MemoireDeProfondeur, Float?) {
-  let meubles: [[(Float, Float)]] = [[(-1.0, -0.4), (0, 1.2), (0, 0.45)], [(0.3, 0.9), (0.5, 1.6), (0, 0.3)]]
+private func baveMesuree(_ sigma: Float, doute: UInt8 = 2, vide: Bool = false) -> (MemoireDeProfondeur, Float?) {
+  let meubles: [[(Float, Float)]] = vide ? [] : [[(-1.0, -0.4), (0, 1.2), (0, 0.45)], [(0.3, 0.9), (0.5, 1.6), (0, 0.3)]]
   var a = MemoireDeProfondeur()
   for k in 0..<10 {
     let (o, vers) = (SIMD3<Float>(Float(k) * 0.2 - 1, 1.45, 2.2), SIMD3<Float>(Float(k) * 0.1 - 0.5, 1.1, 0))
@@ -108,6 +108,8 @@ private func baveMesuree(_ sigma: Float, doute: UInt8 = 2) -> (MemoireDeProfonde
       let d = SIMD3<Float>(r.x, r.y, r.z)
       var t = d.z < 0 ? -o.z / d.z : Float(8)
       if d.y < 0 { t = min(t, -o.y / d.y) }
+      if d.y > 0 { t = min(t, (2.5 - o.y) / d.y) }
+      if d.x < 0 { t = min(t, (-2 - o.x) / d.x) }
       for b in meubles {
         var (de, a) = (Float(0), Float.infinity)
         for k in 0..<3 {
@@ -191,6 +193,7 @@ func lesAbords() {
   verifier("la bave d'une arête se retrouve, au cinquième de pixel près", zip(baves, [Float(0.7), 1, 1.5, 2]).allSatisfy { abs($0 - $1) < 0.25 }, "\(baves)")
   let (douteux, rien) = baveMesuree(1, doute: 0)
   verifier("là où il doute, rien ne se mesure", rien == nil && (douteux.bilan()["aretes"] as? [Int])?.prefix(2) == [0, 0], "\(douteux.bilan()["aretes"] ?? "")")
+  verifier("une pièce vide n'a que ses coins : la bave ne se dit pas", baveMesuree(1, vide: true).1 == nil)
   // Où regarde chaque point, pour rejouer un relevé : un octet chacun, la face vers la pièce, le dessous couché.
   let sens = [UInt8](Data(base64Encoded: r?["sens"] as? String ?? "") ?? Data())
   let lesPoints = r?["profondeur"] as? [Int] ?? []

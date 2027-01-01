@@ -221,25 +221,30 @@ describe('quand le suivi a glissé, comme sur son vrai relevé du 01/01/2027', (
   it('la bave se mesure : elle suit le flou de l’image, glissement et bruit compris', () => {
     // Deux meubles devant un mur : des arêtes franches.
     const meubles = [[[0.3, 0.9], [0, 0.9], [0, 0.45]], [[1.6, 2.2], [0.5, 1.6], [0, 0.3]]];
-    const rayon = (o: V3, d: V3) => {
+    const rayon = (les: number[][][]) => (o: V3, d: V3) => {
       let t = d[2] < 0 ? -o[2] / d[2] : Infinity;
-      for (const m of meubles) {
+      if (d[1] > 0) t = Math.min(t, (2.5 - o[1]) / d[1]);
+      if (d[0] < 0) t = Math.min(t, -o[0] / d[0]);
+      for (const m of les) {
         const bornes = m.map(([a, b], k) => [(a - o[k]) / d[k], (b - o[k]) / d[k]]);
         const [de, a] = [Math.max(...bornes.map((x) => Math.min(...x))), Math.min(...bornes.map((x) => Math.max(...x)))];
         if (de <= a && de > 0) t = Math.min(t, de);
       }
       return Number.isFinite(t) ? t : null;
     };
-    const mesurer = (flou: number) => {
+    const mesurer = (flou: number, les = meubles) => {
       const h = hasard(77);
       const baves: number[] = [];
-      const prises: Prise[] = Array.from({ length: 8 }, (_, passage) => ({ oeil: [h.entre(0.3, 2.4), 1.45, h.entre(1.5, 2.6)], vise: [h.entre(0.5, 2), h.entre(0.6, 1.5), 0], passage }));
-      filmer(rayon, prises, h, { ...CONDITIONS_MUR['vrai relevé'], flou }, baves);
-      return baveDuScan(baves)!;
+      const prises: Prise[] = Array.from({ length: 12 }, (_, passage) => ({ oeil: [h.entre(0.3, 2.4), 1.45, h.entre(1.5, 2.6)], vise: [h.entre(0.5, 2), h.entre(0.6, 1.5), 0], passage }));
+      filmer(rayon(les), prises, h, { ...CONDITIONS_MUR['vrai relevé'], flou }, baves);
+      return { lu: baveDuScan(baves), rampes: baves.filter((b) => b > 3).length };
     };
-    const [un, deux] = [mesurer(1), mesurer(2)];
-    expect(Math.abs(un - 1)).toBeLessThan(0.2);
-    expect(Math.abs(deux - 2)).toBeLessThan(0.3);
+    expect(Math.abs(mesurer(1).lu! - 1)).toBeLessThan(0.15);
+    expect(Math.abs(mesurer(2).lu! - 2)).toBeLessThan(0.3);
+    // Une pièce vide n'a que ses coins : des rampes, pas des arêtes. On ne sait pas, et on le dit.
+    const vide = mesurer(1, []);
+    expect(vide.rampes).toBeGreaterThan(20);
+    expect(vide.lu).toBeUndefined();
   });
 });
 
