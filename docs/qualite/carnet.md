@@ -643,10 +643,15 @@ Idées de meubles, 01/01/2027 (`tour8/idees-meubles`). Le moteur de pose dit OÙ
 
 Idées de meubles et catalogue, 01/01/2027. Un article nouveau n'a pas de rôle tout seul : sans ligne dans `ROLES` (`ideesDeMeubles`), une chaise ou une télé posée par la personne ne compte pas, et l'idée en rajoute une. `node tools/eclairage/lancer.mjs ../meubles/couverture.ts` montre le rôle de tout le catalogue ; une épreuve refuse un siège, un lit, une table ou une télé oubliés. Une matière choisie (`Plateau:marbre`) passe devant la teinte de l'ambiance.
 
-À faire dans « Décorer », pour un agent neuf. Les trois changent un écran ou un geste : planche au vrai format d'abord, puis le vote.
-1. Le soir. Voir sa pièce de nuit, lampes allumées, depuis « Décorer ». Aujourd'hui `nuit` n'existe qu'en mode Électricité (`modeElec && nuitDemandee`, `Iso3DView`), sauf à l'essai d'une idée d'éclairage (`essai`, qui passe par `soiree`) : c'est ce rendu-là qu'il faut reprendre, avec les lampes du plan. Sans lampe dans la pièce, le soir doit mener aux idées d'éclairage, pas à une pièce noire.
-2. Le mur touché. Toucher un mur dans l'aperçu peint CE mur : `setMurAccent(pieceId, wallId, cle)` existe, avec son « Annuler ». À trouver : quel mur est sous le doigt (les murs de devant sont effacés, donc traversés), comment montrer qu'il est pris, et comment revenir à « toute la pièce ». Le même doigt tourne la maquette : un appui bref, jamais un glissé.
-3. Le doigt maintenu. Garder le doigt sur l'aperçu montre la pièce d'avant, le lâcher rend la nouvelle. L'état d'avant est celui de l'ouverture de « Décorer », pas le dernier geste ; rien ne s'écrit. `meublesEssai` et `essai` savent déjà montrer autre chose que le plan, mais ni les murs ni le sol. L'appui long ne doit pas gêner le glissé qui tourne la pièce, et VoiceOver demande un bouton.
+Décorer comme un jeu, 01/01/2027 (`tour8/decorer-au-doigt`, votes 51 et 52). Face au mur, toucher un objet fait venir le mur (`vueDePres`), toucher le mur vide le fait reculer. Dans « Décorer », un mur se touche et se peint (`setMursAccent`), la lune montre le soir avec les lampes du plan, le doigt gardé (ou « Avant ») montre la pièce de l'ouverture. Au mur, « Régler » : pouces d'une télé, taille d'un cadre ou d'un miroir, « Mur de cadres ». Ce qui répond à un besoin ne part plus avec « Remplacer mes meubles » (`repondAUnBesoin`). Contrôles : `vuedumur`, `aumurgeste`, `decoreraudoigt`, `regleraumur` (chaque article du mur, chaque choix, quatre murs), `ideesdemeubles`. À savoir, et la suite :
+1. Un mur de cadres est fait de vraies affiches, liées par l'attribut `Ensemble:` (`ensembleDeCadres`) ; il n'est un seul objet que face au mur. Sur le plan et en 3D, on prend encore un cadre à la fois.
+2. L'article `murDeCadres` (d'une seule pièce) ne sert plus qu'aux plans déjà faits : « Choisir chaque cadre » le défait. Un nouvel article de mur se donne une taille dans `TAILLES`, celle où il arrive comprise.
+3. Une matière jamais choisie ne coche aucune pastille (image d'un tableau, bois d'un cadre) : dire « D'origine », ou cocher ce qu'on voit.
+4. En très grand texte, une distance peut s'écarter de son trait, reliée par un pointillé ; sur 375 × 667, le pavé de chiffres couvre le bas du mur.
+5. Le soir dore aussi les murs peints et les sols, donc les idées d'éclairage à l'essai (`dorer`, `maquette.ts`).
+6. Chaise haute et table à langer partent encore avec « Remplacer » : le vote 52 ne les nomme pas.
+7. Sans lampe dans la pièce, la lune mène aux idées d'éclairage ; elle ne montre jamais une pièce noire.
+8. La fluidité du mur qui vient et du doigt gardé n'a été jugée qu'au banc web : à sentir sur l'iPhone.
 
 La baie de nuit, 01/01/2027 (`tour8/baie-de-nuit`). Relevé du patron : « la baie vitrée a été considérée comme une porte double, peut-être parce qu'il fait nuit dehors ». La nuit n'y était pour rien : une pièce qui ne se referme pas ne dit pas ce qui est dehors, et l'app n'écoutait alors que la largeur, 1,80 m ou rien. Pourquoi pas vu : nos grilles ne posaient que des pièces refermées. Elles en ont désormais des ouvertes (`baiedenuit`).
 La nuit laisse pourtant une trace, lue dans les points du même relevé : l'iPhone doute de la vitre, jamais du mur nu (`vitresDuScan`). Elle compte pour un point, lue seulement quand une largeur se dispute, 11 à 32 ms au banc.
@@ -664,12 +669,12 @@ L'appareil qu'on voit chez soi reste visible, 01/01/2027. La cuisine relevée ca
 La hotte n'est jamais supposée : il faut une lame lue devant le mur, et maintenant un conduit ou un meuble au-dessus. Une étagère de 45 cm passait trois fois sur quatre ; zéro sur 400, et 400 vraies hottes sur 400 gardées. Cas de synthèse, pas de vrais relevés.
 
 Poser au mur en 3D, 01/01/2027 (`tour8/poser-au-mur`, vote 47). On touche un mur (après « Meubler », dans « Décorer », ou en Édition), on choisit, on glisse, on tire un bout ; les distances se lisent et s'écrivent. L'objet tenu est un nœud natif à lui : la pièce n'est pas rebâtie sous le doigt. La suite, pour l'agent suivant :
-1. Télé, cadres, miroirs : ils se posent et se glissent déjà ; leur réglage au mur (taille d'un cadre, pouces d'une télé, composer plusieurs cadres) reste à dessiner.
+1. Télé, cadres, miroirs : réglés depuis (« Décorer comme un jeu », plus haut).
 2. Appliques, prises, tringles : les règles (`poserAuMur`) les connaissent, le tiroir ne les propose pas.
 3. Mansarde : la règle existe et son épreuve passe, mais le plan enregistré ne garde pas la pente du plafond ; seul le relevé brut l'a (`VolumeReleve`).
 4. L'entrée face au mur retient l'écran une demi-seconde au simulateur (pièce rebâtie sans ce qui se tient) : à préparer avant l'appui.
 5. Un repère attire à sept points et huit centimètres au plus (`porteeDeLAimant`) : à dix points, l'étagère tirée lentement restait collée 0,7 s. Un tapis n'aligne plus rien.
-6. Sur un téléphone tenu droit, un mur de cinq mètres n'occupe que le tiers haut : le reste est blanc, à voir avec les lecteurs.
+6. Téléphone droit, mur long : réglé depuis, le mur vient à vous (vote 51).
 7. Au banc web, le plan caché prend encore les doigts et un appui dure parfois plus d'une demi-seconde : ni l'un ni l'autre sur l'iPhone.
 8. Rien de tout cela n'a encore été essayé sur un vrai iPhone : le film vient du simulateur (`filmer.sh film mur`, temps dans `gestes.txt`).
 9. Passage 2D/3D : le gel restant est `_setInterfaceOrientation:` dans `sortirDeLAbri`, et la maquette prépare 25 programmes Metal (environ 4 s).

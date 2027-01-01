@@ -856,7 +856,7 @@ export function PoserAuMur({
             <Text style={s.tiroirTitre} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.3}>{cadres ? 'Mur de cadres' : nomDuMeuble(objet)}</Text>
             <CroixFermer onFermer={() => setTiroirOuvert(null)} />
           </View>
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: basBarre }}>
+          <ScrollView key={objet.id} contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: basBarre }}>
             <ReglagesMeuble meuble={objet} quoi={cadres ? 'Mur de cadres' : nomDuMeuble(objet)} marge={18} reglages={cadres && reglagesDeLEnsemble(cadres)} onRegler={regler} />
             {cadres || objet.modele === ARTICLE ? (
               <Presse

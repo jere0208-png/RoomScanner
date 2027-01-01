@@ -143,7 +143,7 @@ const formats = (...l: [number, number][]): Taille[] => l.map(([w, h]) => ({ nom
 /** Une largeur et la hauteur qui va avec, nommées comme on les lit sur l'étiquette. */
 const cadres = (...l: [number, number][]): Taille[] => l.map(([w, h]) => ({ nom: w === h ? `${w} cm` : `${w} × ${h}`, w: w / 100, h: h / 100 }));
 const TAILLES: [RegExp, string, Taille[]][] = [
-  [/^(miroirrond|miroirsoleil)$/, 'Taille', cadres([40, 40], [60, 60], [80, 80], [100, 100])],
+  [/^(miroirrond|miroirsoleil)$/, 'Taille', cadres([40, 40], [60, 60], [70, 70], [80, 80], [100, 100])],
   [/^horloge$/, 'Taille', cadres([25, 25], [40, 40], [60, 60], [80, 80])],
   [/^miroir$/, 'Taille', cadres([40, 120], [50, 150], [60, 160], [80, 180])],
   [/^miroirarche$/, 'Taille', cadres([50, 120], [60, 150], [80, 170], [90, 190])],
@@ -168,8 +168,8 @@ const TAILLES: [RegExp, string, Taille[]][] = [
   [/^tapis(uni|motif|orient|jute|galet)?$/, 'Taille', larges(['170 × 120', 1.7, 1.2], ['230 × 160', 2.3, 1.6], ['290 × 200', 2.9, 2], ['340 × 240', 3.4, 2.4])],
   [/^tapisrond$/, 'Taille', ronds(['120 cm', 1.2], ['160 cm', 1.6], ['200 cm', 2], ['250 cm', 2.5])],
   [/^tapiscouloir$/, 'Longueur', larges(['150 cm', 0.7, 1.5], ['250 cm', 0.8, 2.5], ['350 cm', 0.8, 3.5])],
-  [/^(tableaumural|tableauportrait|grandetoile|affiche)$/, 'Format', formats([30, 40], [40, 50], [50, 70], [70, 100], [100, 140])],
-  [/^(rideaux|voilage|rideauxdoubles)$/, 'Largeur', larges(['140 cm', 1.4], ['180 cm', 1.8], ['240 cm', 2.4], ['300 cm', 3])],
+  [/^(tableaumural|tableauportrait|grandetoile|affiche)$/, 'Format', formats([30, 40], [40, 50], [50, 70], [60, 80], [70, 100], [80, 120], [100, 140])],
+  [/^(rideaux|voilage|rideauxdoubles)$/, 'Largeur', larges(['140 cm', 1.4], ['180 cm', 1.8], ['200 cm', 2], ['240 cm', 2.4], ['300 cm', 3])],
   [/^store/, 'Largeur', larges(['60 cm', 0.6], ['90 cm', 0.9], ['120 cm', 1.2], ['150 cm', 1.5], ['180 cm', 1.8])],
 ];
 

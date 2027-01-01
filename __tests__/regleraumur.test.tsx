@@ -92,6 +92,13 @@ afterEach(() => { fermer(); jest.useRealTimers(); });
 
 const ARTICLES: CatalogItem[] = rayonsDuMur().flatMap((x) => x.articles);
 
+it('un article neuf montre sa taille déjà cochée : celle où il arrive est dans sa liste', () => {
+  dansLeLieu('mur de 5 m');
+  const muets = ARTICLES.flatMap((i) => reglagesDuMeuble(objetNeuf(i, 'r', face, { x: 2.5, y: i.base ?? 1, w: i.w, h: i.h, d: i.d }, 0))
+    .filter((x) => x.cle === 'Taille' && x.valeur === null).map((x) => `${i.key} ${x.cle}`));
+  expect(muets).toEqual([]);
+});
+
 describe.each(Object.keys(LIEUX))('%s', (lieu) => {
   it('chaque choix de chaque article agit et tient, ou dit pourquoi', () => {
     const vus = { articles: 0, choix: 0, refuses: 0 };
@@ -171,6 +178,22 @@ it('la télé choisie en pouces garde le centre de son écran ; les distances se
   expect(milieu()).toBeCloseTo(avant, 2);
   expect(r!.root.findAll((n) => n.props.testID === 'distance-sol').length).toBeGreaterThan(0);
   expect(r!.root.findAll((n) => n.props.testID === 'distance-gauche').length).toBeGreaterThan(0);
+});
+
+it('verrouillé, rien ne change, et l’écran le dit ; une place trop courte dit ce qui manque', () => {
+  for (const verrou of [true, false]) {
+    dansLeLieu('mur de 1,30 m');
+    const o = objetNeuf(catalogItem('tv')!, 'r', face, { x: 0.65, y: 1, w: 1.23, h: 0.71, d: 0.08 }, 0);
+    useScanStore.setState({ objects: [o] });
+    if (verrou) act(() => st().verrouillerMeuble(o.id, true));
+    const avant = st().objects;
+    ouvrir(o.id);
+    appuyer('Régler');
+    appuyer(/Diagonale, 75/);
+    expect(st().objects).toEqual(avant);
+    expect(ecrits()).toMatch(verrou ? /verrouillé/ : /Place libre : 1,30 m\. Il en faut 1,67 m\./);
+    fermer();
+  }
 });
 
 describe('un mur de cadres vit comme un seul objet', () => {
