@@ -130,6 +130,7 @@ import {
   type CadreDeLaMaquette,
 } from '../ui/vueMaquette';
 import { PASSAGE } from '../ui/passageMaquette';
+import { suivreOuverture } from '../ui/ouvertures3d';
 import { useAttenteDite, usePlusLongQuePrevu } from '../ui/premiereImage';
 import { LA_3D_TARDE, MotDeLAttente, PREPARATION_DE_LA_3D, PiecesQuiRespirent } from '../components/AttenteDeLa3D';
 import { dureeDuMouvement, reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
@@ -1025,6 +1026,16 @@ export function ResultScreen() {
     passageRef.current = p;
     setPassage(p);
   };
+  // Combien de temps « 3D » a fait attendre : rien, si la maquette était prête.
+  const passageDavant = useRef(passage);
+  useEffect(() => {
+    const avant = passageDavant.current;
+    passageDavant.current = passage;
+    if (passage === 'monte' && avant === null) suivreOuverture('3d').image();
+    if (passage !== 'attente') return;
+    const ouverture = suivreOuverture('3d');
+    return () => (passageRef.current === 'monte' ? ouverture.image() : ouverture.quitter());
+  }, [passage]);
   // Le plan est encore là, mais « 3D » est allumé : on dit qu'elle se prépare (`AttenteDeLa3D`).
   const attenteDite = useAttenteDite(passage === 'attente', vue === '3d');
   const maquetteTarde = usePlusLongQuePrevu(passage === 'attente');
@@ -2502,6 +2513,14 @@ export function ResultScreen() {
     if (fin && moinsBonQuAvant(fin)) reprendreLePlanDAvant();
     else {
       continuerAvecCePlan();
+      // La pièce posée à côté : déjà choisie, il n'y a plus qu'à la glisser.
+      if (fin?.aCote) {
+        if (vue === '3d' || tab === '3d') quitterLaMaquette();
+        seuleSelection('piece');
+        setSelectedRoomId(fin.aCote[0]);
+        setEditMode(true);
+        return;
+      }
     }
     if (vue === '3d') direCommentIncliner();
   };
@@ -2511,6 +2530,15 @@ export function ResultScreen() {
     refaitEnRoute.current = true;
     haptic('leger');
     refaireLeReleve()
+      .catch(refusDuScan)
+      .finally(() => (refaitEnRoute.current = false));
+  };
+  /** Scanner ce que l'iPhone n'a pas su réunir : ce plan reste, la pièce s'y ajoute. */
+  const completer = () => {
+    if (refaitEnRoute.current) return;
+    refaitEnRoute.current = true;
+    haptic('leger');
+    demarrerComplement()
       .catch(refusDuScan)
       .finally(() => (refaitEnRoute.current = false));
   };
@@ -9204,7 +9232,7 @@ export function ResultScreen() {
         )}
 
       </Animated.View>
-      {fin && <FinBoutons fin={fin} onRefaire={refaire} onContinuer={continuer} />}
+      {fin && <FinBoutons fin={fin} onRefaire={refaire} onCompleter={completer} onContinuer={continuer} />}
       {/*
         L'ÉCRAN DIT CE QU'IL FAIT PENDANT LA CAPTURE — revue I5 : les
         boutons disparaissaient d'un coup, sans un mot. Hors du cadre capturé

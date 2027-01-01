@@ -79,6 +79,7 @@ import { usePriseDeVue } from '../ui/partageRendu';
 import { AlerteHote } from './AlerteHote';
 import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
+import { suivreOuverture, type Suivi3d } from '../ui/ouvertures3d';
 import { PLUS_LONG_QUE_PREVU, SECOURS_PREMIERE_IMAGE, premiereImageSure, usePlusLongQuePrevu } from '../ui/premiereImage';
 import { DELAI_EN_LISTE, Presse } from './Presse';
 
@@ -634,6 +635,9 @@ export function Exploration({
     maison, soixante à cent millisecondes que personne ne voyait. Le calcul
     se fait à l'ouverture, derrière le voile d'entrée.
   */
+  /** L'instant où l'on entre : le calcul du logement compte dans l'attente. */
+  const demandee = useMemo(() => (visible ? Date.now() : 0), [visible]);
+  const suivi = useRef<Suivi3d | null>(null);
   const maille = useMemo(() => {
     if (!natif || !visible || walls.length === 0) return null;
     const { faces, meubles, appareils, ouvrages } = buildScene(walls, openings, objects, {
@@ -940,6 +944,8 @@ export function Exploration({
       voileEntree.setValue(1);
       return;
     }
+    const ouverture = suivreOuverture('visite', demandee);
+    suivi.current = ouverture;
     let la = true;
     const libre = () => {
       if (la) setCarteLibre(true);
@@ -948,13 +954,16 @@ export function Exploration({
     // Le secours n'attend plus la maquette ; il ne lève le voile que si rien ne s'annonce.
     const h = setTimeout(() => {
       libre();
-      if (!premiereImageSure()) setPremiereImage(true);
+      if (premiereImageSure()) return;
+      ouverture.secours();
+      setPremiereImage(true);
     }, SECOURS_PREMIERE_IMAGE);
     return () => {
       la = false;
       clearTimeout(h);
+      ouverture.quitter();
     };
-  }, [visitePrevue, voileEntree]);
+  }, [visitePrevue, voileEntree, demandee]);
   const vueNativeMontee = visitePrevue && carteLibre;
   /*
     LES COMMANDES ARRIVENT AVEC L'IMAGE — « Pouce gauche : marcher » devant un voile
@@ -985,7 +994,10 @@ export function Exploration({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [premiereImage, voileEntree]);
   // Stable : la vue native ne doit recevoir aucune propriété nouvelle pour rien.
-  const surPremiereImage = useCallback(() => setPremiereImage(true), []);
+  const surPremiereImage = useCallback(() => {
+    suivi.current?.image();
+    setPremiereImage(true);
+  }, []);
 
   /*
     « ALLER DANS » : UN VOILE, LA POSE DESSOUS, LE NOM DE LA PIÈCE — voir

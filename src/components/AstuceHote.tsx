@@ -176,6 +176,7 @@ export function AstuceHote() {
     */
     const suite = Animated.sequence([
       entrer,
+      // Celle qui reste ne compte pas son temps : on la ferme, ou elle n'est plus vraie.
       Animated.delay(
         !courante.action
           ? DUREE_ASTUCE
@@ -185,12 +186,14 @@ export function AstuceHote() {
       ),
       sortir,
     ]);
-    suite.start(({ finished }) => {
-      if (finished && vivant) fermer();
-    });
+    if (courante.reste) entrer.start();
+    else
+      suite.start(({ finished }) => {
+        if (finished && vivant) fermer();
+      });
     return () => {
       vivant = false;
-      suite.stop();
+      (courante.reste ? entrer : suite).stop();
       onde.stop();
     };
   }, [courante, vie, echo, fermer, immobile, enAttente]);

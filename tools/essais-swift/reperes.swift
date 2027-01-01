@@ -320,6 +320,29 @@ func lesPassagesGardes() {
            Reperes.ensemble([a, a, a, releve(1, x: 0, l: 6, p: 5, repere: 2)]) == [3], "\(Reperes.ensemble([a, a, a, releve(1, x: 0, l: 6, p: 5, repere: 2)]))")
   verifier("passages : aucun, ou un seul", Reperes.ensemble([]).isEmpty && Reperes.ensemble([a]) == [0])
 
+  // MARK: Ce qu'on dit de ce qui est écarté
+
+  var (neuves, memes, longees, bouts, moities) = (0, 0, 0, 0, 0)
+  for _ in 0..<300 {
+    let (l, p, v) = (u(3.5, 6), u(3, 5), u(2.2, 4))
+    let un = releve(1, x: 0, l: l, p: p)
+    let (dl, dp) = (u(-0.04, 0.04), u(-0.04, 0.04))
+    // La pièce suivante, d'une autre taille ; la même, revue ; la voisine déjà au plan, sous une façade d'un seul tenant.
+    let autre = releve(2, x: 9, l: l + (u(0, 1) < 0.5 ? -1 : 1) * u(0.3, 1), p: p - u(0.3, 1), glisse: u(0, 3), tour: u(-3, 3))
+    if Reperes.absence([autre], [un], rates: 0) == .piece { neuves += 1 }
+    if Reperes.absence([releve(2, x: 2, l: l + dl, p: p + dp, tour: u(-3, 3))], [un], rates: 0) == .peutEtre { memes += 1 }
+    let deux = Reperes.Releve(repere: 1, trait: 1, murs: releve(1, x: 0, l: l + v, p: p).murs + releve(1, x: l, l: v, p: p, "o").murs, sols: [])
+    if Reperes.absence([releve(2, x: 3, l: v + dl, p: p + dp, tour: u(-3, 3))], [deux], rates: 0) == .piece { longees += 1 }
+    // Un bout de la pièce suivante ; la fin de celle-ci, quand le plan n'en a que le début.
+    if Reperes.absence([releve(2, x: 9, l: l + 0.5, p: p - 0.5, "no", part: u(0.3, 0.8))], [un], rates: 0) == .piece { bouts += 1 }
+    if Reperes.absence([releve(2, x: 0, l: l, p: p)], [releve(1, x: 0, l: l, p: p, "no")], rates: 0) != .partie { moities += 1 }
+  }
+  verifier("écarté : la pièce suivante se dit « une pièce », la même pièce revue « peut-être »", neuves >= 240 && memes == 300, "\(neuves) et \(memes) sur 300")
+  verifier("écarté : jamais « une pièce » pour une pièce déjà au plan, ni pour un bout", longees == 0 && bouts == 0, "\(longees) et \(bouts) sur 300")
+  verifier("écarté : le plan n'est pas fermé, c'est une partie qui manque", moities == 0, "\(moities) sur 300")
+  verifier("écarté : ce que l'iPhone n'a pas assemblé, on n'en sait rien",
+           Reperes.absence([], [a], rates: 1) == .partie && Reperes.absence([releve(2, x: 9, l: 6, p: 5)], [a], rates: 1) == .partie)
+
   // MARK: Réunis par l'iPhone après un appel
 
   verifier("réunion : on ne relit que ce qu'une interruption a coupé",

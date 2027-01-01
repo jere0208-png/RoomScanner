@@ -657,6 +657,8 @@ export interface ScanResult {
    * appel) : ils manquent au plan, et l'app le dit.
    */
   passagesPerdus?: number;
+  /** Ce qu'on peut dire de ces passages : une pièce, peut-être une pièce, ou une partie. */
+  manque?: 'piece' | 'peutEtre' | 'partie';
   /**
    * LES PORTES QUI DONNENT SUR CE QUI N'A ÉTÉ VU QUE PAR ELLES — posé côté JS
    * (`geometry/traversee`) : la pièce derrière n'est pas relevée.
@@ -890,6 +892,18 @@ export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): 
   regie.levee(cle, levee, solY);
   return true;
 }
+
+/** Guette le plus long gel de l'écran, jusqu'à `finirLaVeille`. `false` sans régie. */
+export function commencerLaVeille(id: number): boolean {
+  const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
+  if (!regie?.veiller) return false;
+  regie.veiller(id);
+  return true;
+}
+
+/** Rend le plus long gel (ms), ou `null` si l'app est passée au fond entre-temps. */
+export const finirLaVeille = (id: number, gel: (ms: number | null) => void): void =>
+  NativeModules.RoomScanVisiteRegie.finDeVeille(id, gel);
 
 /**
  * Émetteur d'événements du scan : 'onScanUpdate', 'onInstruction',
