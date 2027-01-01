@@ -529,17 +529,29 @@ Le patron a choisi la proposition B : l'image reste nue, ce qui est reconnu s'al
 **Supposé**, faute d'iPhone : qu'ARKit se reconnaît en moins de cinq secondes, et que RoomPlan garde l'origine en démarrant.
 
 **Ce que fait l'app.** En terminant, elle garde en mémoire la carte du monde d'ARKit (jamais sur le disque, jamais envoyée, sans ses ancres). La pièce suivante la lui rend, attend qu'il s'y reconnaisse, puis lance RoomPlan (`RoomScanRaccord.swift`). Si Apple refuse encore alors que l'origine est la même, les passages se livrent ensemble et le plan les réunit.
-Puis chaque scan est remis d'un bloc sur les précédents (`geometry/passagesRecales.ts`) : murs remis parallèles, porte commune face à face, mur revu sur lui-même. Sans preuve, rien ne bouge ; 30 cm et 6° au plus.
+Puis chaque scan est remis d'un bloc sur les précédents (`geometry/passagesRecales.ts`) : murs remis parallèles, porte commune face à face, mur revu sur lui-même. Sans preuve, rien ne bouge ; 30 cm et 6° au plus. Le plafond, le chemin et les noms d'Apple suivent leur pièce.
+
+**Jamais pire qu'à côté** (01/01/2027, après le juge). Au moindre doute, la pièce se pose à côté, comme avant :
+- **L'origine est guettée** image par image (`SuiteDuMonde`, `GuetDuMonde`), depuis l'instant d'avant RoomPlan jusqu'à « Terminer ». Un saut de plus de 10 cm (25 après cinq secondes), un tour de plus de 6° d'une image à l'autre, une seconde sans image, ARKit reparti de zéro : ce scan a son monde à lui, et l'on ne demande même pas à Apple de le réunir.
+- **L'étage** (`Reperes.autreEtage`) : deux sols à plus de 1,90 m, ou à plus de 1,20 m l'un au-dessus de l'autre. Les marches et le demi-niveau voisin restent réunis.
+- **Une pièce perdue** (`geometry/reunionSure.ts`) : chaque pièce fermée d'un scan doit se retrouver au plan ; sinon on referme le coin, puis on se passe de la remise en place, puis à côté.
+- **Corrigé à la main** : un mur déplacé ou retiré, une pièce dessinée qui disparaîtrait. Le passage suivant les défaisait.
+- **Même origine**, la relecture ne dit « biais » qu'à partir de 6° : en deçà c'est la dérive d'ARKit, et le plan la reprend.
 
 | Cas | Ce qui se passe | Vérifié par |
 |---|---|---|
 | Une seule pièce, pause et reprise | le chemin d'avant, inchangé | épreuves, compilation |
 | Autre pièce tout de suite, reconnue | même origine | essai Swift ; iPhone à faire |
 | Pas reconnue en 5 s, noir, aucune image, ARKit reparti de zéro | vue neuve, scan d'avant, pièce à côté | essais Swift |
+| Pendant la recherche | « Visez la porte de la pièce d'avant », compteurs pâles ; à la fin, vibration et « Scannez la pièce à ajouter » | `gain-scan` |
 | Arrière-plan ou pause pendant la recherche | on reprend à neuf | lecture ; iPhone à faire |
 | « Terminer » ou quitter pendant la recherche | « Aucune pièce ajoutée », plan intact | lecture ; iPhone à faire |
 | Lendemain, app relancée, mémoire basse, autre étage | pas de carte : le scan d'avant | lecture |
-| RoomPlan déplace l'origine en partant | vu (plus de 50 cm) : monde à part, comme avant | lecture ; iPhone à faire |
+| RoomPlan déplace l'origine en partant, ou ARKit repart de zéro | vu d'une image à l'autre : pièce à côté | essais Swift ; iPhone à faire |
+| On monte d'un étage sans le dire | pièce à côté | essai Swift, `pieceparpiece` |
+| Deux ou trois marches, demi-niveau voisin | réunis | essai Swift, `pieceparpiece` |
+| Mur déplacé ou retiré à la main avant la pièce suivante | rien ne bouge, pièce à côté | `pieceparpiece` |
+| Interrompu, puis repris | ce scan a son monde à lui : pièce à côté | lecture ; iPhone à faire |
 | Apple refuse, même origine | livrés ensemble, le plan réunit | lecture ; iPhone à faire |
 
 **Mesuré** sur des scans simulés (bruit 1 cm ; cinq logements : côte à côte, couloir, coin, carré de quatre, ancien de travers), tirage neuf (graine 730000, 300 logements par case). Juste = toutes les pièces, surfaces à 5 %, une cloison par mur partagé, chaque porte une fois. Les deux colonnes ont la MÊME origine ; l'épaisseur est l'erreur de neuf cloisons sur dix.
@@ -562,7 +574,7 @@ Un seul scan : la baie et son dessus d’abord, trente secondes dans une autre a
 3. **Ce que l’iPhone a réuni** (`mesures.reprises`) : `interrompu` doit être vrai, sinon l’essai ne répond pas ; `reunion` dit gardée, refusée ou écartée ; `commun` (mètres de mur) et `travers` (%) disent si l’on a eu raison.
 4. **Ouvertures** (`mesures.reprises.passages`) : `memes` et `contraires`. Des contraires sur une réunion juste, et la règle ne doit jamais rien écarter.
 5. **Coffre** (`reliefs.hauts.mesures`) : `etat`, `avance` et `hauteur` (mm), à comparer au mètre ; `champ` et `lent` disent si la baie a été regardée ; `profondeur` (`mesures.lecture.baies`) montre la matière, tranche par tranche.
-6. **La pièce suivante** (`mesures.reprises`) : « Scanner une autre pièce » aussitôt après « Terminer », en restant d’abord devant la porte. `raccord` donne `issue` (« retrouve » : ça marche ; « saut » : RoomPlan a déplacé l’origine), `attente` en secondes, `points` de la carte. `mondes` doit valoir 1. `erreur` nomme le refus d’Apple, `ensemble` dit qu’on s’en est passé, `reconnus` (%) si ses murs gardent leur nom : à zéro, rien ne se remet en place. **Le nombre qui tranche** : `porte`, de combien la porte commune a glissé (cm), puis l’épaisseur lue.
+6. **La pièce suivante** (`mesures.reprises`) : « Scanner une autre pièce » aussitôt après « Terminer », en restant d’abord devant la porte. `raccord` donne `issue` (« retrouve » : ça marche ; « saut » : l’origine a bougé, et `raison` dit comment), `attente` en secondes, `points` de la carte. Son `origine` donne le pire écart d’une image à la suivante : `saut` (cm), `tour` (degrés), `trou` (secondes sans image). Un `trou` de plus d’une seconde alors que la pièce était juste, et la règle est trop sévère. `mondes` doit valoir 1. `erreur` nomme le refus d’Apple, `ensemble` dit qu’on s’en est passé, `reconnus` (%) si ses murs gardent leur nom : à zéro, rien ne se remet en place. **Le nombre qui tranche** : `porte`, de combien la porte commune a glissé (cm), puis l’épaisseur lue.
 
 ## La barre du contre-expert (l'essentiel)
 **Promesse** : une avancée ou un creux d'au moins 6 cm, large d'au moins 15 cm, balayé à moins de 2,50 m, à 3 cm près neuf fois sur dix. De 3 à 6 cm, ne rien dessiner ; sous 3 cm, c'est du bruit. Jamais « cloison de 72 » ou « de 98 ».

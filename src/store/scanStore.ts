@@ -10,6 +10,7 @@ import {
   memeBattant,
   meublesRetouches,
   mursDeplaces,
+  mursRetires,
   mursRetouches,
   sansBruts,
   sousLesRetouches,
@@ -196,7 +197,7 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
-import { dernierScan, reunionSure } from '../geometry/reunionSure';
+import { contours as contoursDe, dernierScan, perdues, reunionSure } from '../geometry/reunionSure';
 import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
 import { baiesDeLaPiece, porteALaLargeur, passagePar } from '../geometry/baiesDeLaPiece';
@@ -12352,9 +12353,31 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           }),
       );
       let openings = [...baiesVenues, ...baiesALaMain].map(auNiveau);
-      pushHistory('completerReleve');
 
       const detected = detectRooms(walls, undefined, openings);
+      /*
+        CE QU'ON A CORRIGÉ À LA MAIN VAUT PLUS QU'UNE PIÈCE BIEN POSÉE. Le
+        passage relivre ses murs : le muret retiré revenait, le mur recalé au
+        mètre aussi, et la pièce dessinée là où l'on vient de scanner s'y
+        perdait. Dans le doute, la pièce se pose à côté, et rien ne bouge.
+      */
+      if ((livre.lots?.length ?? 0) > 1) {
+        const avant = roomParts(jeu.walls, jeu.rooms).flatMap((p) => (p.surface?.exact ? [p] : []));
+        const aLaMain = (p: RoomPart) => p.walls.filter((w) => duReleve(w.id)).length < p.walls.length / 2;
+        const apres = contoursDe({ walls, openings });
+        const tour = (l: RoomPart[]) => l.map((p) => p.surface!.pts);
+        if (
+          mursDeplaces(rendu, jeu.walls, repere) ||
+          mursRetires(rendu, jeu.walls, repere, duReleve, (p) => refait(p) || ecartees.some((c) => pres(p, c))) ||
+          perdues(tour(avant.filter((p) => !aLaMain(p))), apres) > 0 ||
+          perdues(tour(avant.filter(aLaMain)), apres, false) > 0
+        ) {
+          empilerUnReleve(dernierScan(r), n, true);
+          get().ecrireBrouillon();
+          return;
+        }
+      }
+      pushHistory('completerReleve');
       const shapes =
         detected.length > 0
           ? detected

@@ -24,7 +24,8 @@ const loin = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z);
 const croix = (p: Pt, q: Pt) => p.x * q.z - p.z * q.x;
 
 type Releve = { walls: WallSeg[]; openings: WallSeg[] };
-const contours = ({ walls, openings }: Releve): Pt[][] => {
+/** Le tour de chaque pièce fermée. */
+export const contours = ({ walls, openings }: Releve): Pt[][] => {
   const pieces = detectRooms(walls, undefined, openings);
   return piecesSansNom(walls, pieces.map((p, i) => ({ id: `${i}`, name: '', wallIds: p.wallIds })))
     .flatMap((p) => (p.surface?.exact ? [p.surface.pts] : []));
@@ -48,8 +49,8 @@ function partage(a: Pt[], b: Pt[]): { a: number; b: number; union: number } {
   return { a: na ? deux / na : 0, b: nb ? deux / nb : 0, union: na + nb - deux ? deux / (na + nb - deux) : 0 };
 }
 
-/** Combien de pièces fermées, vues dans un scan, ne sont plus au plan. */
-function perdues(vues: Pt[][], plan: Pt[][]): number {
+/** Combien de pièces fermées ne sont plus au plan. `ditEntier` : vues par l'iPhone, donc peut-être un bout d'une autre. */
+export function perdues(vues: Pt[][], plan: Pt[][], ditEntier = true): number {
   const tenue = (c: Pt[]) => {
     const tour = c.reduce((t, p, i) => t + loin(p, c[(i + 1) % c.length]), 0);
     const seuil = 1 - Math.min(0.25, (TOUR * tour) / Math.max(0.1, loopAreaM2(c)));
@@ -57,7 +58,7 @@ function perdues(vues: Pt[][], plan: Pt[][]): number {
   };
   const tenues = vues.filter(tenue);
   // Un bout de pièce, revu entier dans un autre scan : c'est l'entier qui compte.
-  return vues.filter((c) => !tenues.includes(c) && !tenues.some((t) => partage(c, t).a >= 0.9)).length;
+  return vues.filter((c) => !tenues.includes(c) && !(ditEntier && tenues.some((t) => partage(c, t).a >= 0.9))).length;
 }
 
 /**

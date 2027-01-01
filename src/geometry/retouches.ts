@@ -12,7 +12,7 @@
  * entre-temps n'est pas un étage retouché.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { normaleVersLaPiece, pivoterPoint, pointOnSeg, segLength, type Pt, type RoomPart, type WallSeg } from './floorplan';
+import { estRecouvert, normaleVersLaPiece, pivoterPoint, pointOnSeg, segLength, type Pt, type RoomPart, type WallSeg } from './floorplan';
 
 /** De combien le repère de l'iPhone a tourné, puis glissé, en entrant dans le plan. */
 export interface Cale {
@@ -233,6 +233,21 @@ export function mursDeplaces(rendu: PlanRendu | undefined, ici: readonly WallSeg
   return rendu.walls.some((o) => {
     const c = ici.find((w) => w.id === o.id);
     return !!c && Math.abs(segLength(c) - segLength(o)) > 0.03 && ecart(versLeBrut(milieu(o), rendu), versLeBrut(milieu(c), cale)) > 0.01;
+  });
+}
+
+/**
+ * LE MURET RETIRÉ REVIENDRAIT. Un mur que l'iPhone avait rendu, et qu'on ne
+ * retrouve plus au plan, a été retiré ou emmené à la main : le passage suivant
+ * le relivre. `oublier` : là où une pièce entière a été retirée, on sait déjà faire.
+ */
+export function mursRetires(rendu: PlanRendu | undefined, ici: readonly WallSeg[], cale: Cale, releve: (id: string) => boolean, oublier: (p: Pt) => boolean): boolean {
+  if (!rendu) return false;
+  const d = (p: Pt) => versLePlan(versLeBrut(p, rendu), cale);
+  return rendu.walls.some((o) => {
+    if (o.type !== 'wall' || !releve(o.id) || segLength(o) < 0.3 || ici.some((w) => w.id === o.id)) return false;
+    const w = { ...o, a: d(o.a), b: d(o.b) };
+    return !oublier(milieu(w)) && !estRecouvert(w, [...ici]);
   });
 }
 

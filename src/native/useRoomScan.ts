@@ -163,7 +163,7 @@ export async function demarrerComplement(): Promise<void> {
   }
   st.setComplement(true);
   // Sa première image le dit déjà (voir `ScanScreen`).
-  if (cherche) useScanStore.setState({ chercheLaPieceDAvant: true });
+  useScanStore.setState({ chercheLaPieceDAvant: cherche });
   st.setScreen('scan');
   st.setScanning(true);
   st.setPaused(false);
@@ -308,7 +308,7 @@ export async function refaireLeReleve(): Promise<void> {
   }
   if (fin.genre === 'etage') st.scannerUnEtage(fin.niveau);
   st.setComplement(complement);
-  if (cherche) useScanStore.setState({ chercheLaPieceDAvant: true });
+  useScanStore.setState({ chercheLaPieceDAvant: cherche });
   st.setScreen('scan');
   st.setScanning(true, true);
   st.setPaused(false);

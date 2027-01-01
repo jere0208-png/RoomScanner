@@ -25,22 +25,23 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, AppState, StyleSheet, Text, View } from 'react-native';
 import { Path } from 'react-native-svg';
 import { ICONE_TORCHE } from '../src/ui/iconesOuvertures';
 import { Presse } from '../src/components/Presse';
-import { RoomScan } from 'react-native-room-scan';
+import { RoomScan, scanEvents } from 'react-native-room-scan';
 import TestRenderer, { act } from 'react-test-renderer';
 import {
   ASSEMBLAGE_TROP_LONG,
   DUREE_CONTEXTE,
+  VISEZ_LA_PORTE,
   ScanScreen,
   contexteDuScan,
 } from '../src/screens/ScanScreen';
 import { HomeScreen } from '../src/screens/HomeScreen';
 import { CameraScreen } from '../src/screens/CameraScreen';
 import { AstuceHote } from '../src/components/AstuceHote';
-import { demarrerComplement, demarrerEtage } from '../src/native/useRoomScan';
+import { demarrerComplement, demarrerEtage, useRoomScan } from '../src/native/useRoomScan';
 import { useScanStore } from '../src/store/scanStore';
 import { useFinDuScan } from '../src/store/finDuScan';
 import { usePannes } from '../src/ui/journalPannes';
@@ -356,7 +357,7 @@ describe('6. pendant le scan, on rappelle ce qu’on scanne', () => {
     const base = { etageEnCours: null, complementEnCours: false, scanName: 'Chantier Dupont', passagesDuPlanOuvert: () => true };
     expect(contexteDuScan(base)).toBeNull();
     expect(contexteDuScan({ ...base, etageEnCours: 1 })).toBe('1er étage · Chantier Dupont');
-    expect(contexteDuScan({ ...base, complementEnCours: true })).toBe('Pièce ajoutée · se raccordera au plan');
+    expect(contexteDuScan({ ...base, complementEnCours: true })).toBe('Scannez la pièce à ajouter');
     expect(contexteDuScan({ ...base, complementEnCours: true, passagesDuPlanOuvert: () => false })).toBe(
       'Pièce ajoutée · à placer ensuite sur le plan',
     );
@@ -371,6 +372,64 @@ describe('6. pendant le scan, on rappelle ce qu’on scanne', () => {
       jest.advanceTimersByTime(DUREE_CONTEXTE);
     });
     expect(textes(t)).not.toContain('1er étage · Chantier Dupont');
+  });
+
+  describe('l’iPhone cherche d’abord la pièce d’avant', () => {
+    const CHERCHE = { complementEnCours: true, chercheLaPieceDAvant: true, passagesDuPlanOuvert: () => true };
+    const vrai = useScanStore.getState().passagesDuPlanOuvert;
+    afterEach(() => act(() => useScanStore.setState({ passagesDuPlanOuvert: vrai, chercheLaPieceDAvant: false } as never)));
+
+    it('dès l’ouverture, on dit quoi viser, entier et à voix haute ; trouvée ou non, le scan commence', () => {
+      jest.useFakeTimers();
+      const voix = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions').mockImplementation(() => undefined);
+      enScan(CHERCHE);
+      const t = monter(<ScanScreen />);
+      expect(textes(t)).toContain(VISEZ_LA_PORTE);
+      expect(textes(t)).not.toContain('Scannez la pièce à ajouter');
+      expect(voix).toHaveBeenCalledWith(VISEZ_LA_PORTE, { queue: true });
+      expect(t.root.findAllByType(Text).find((x) => x.props.children === VISEZ_LA_PORTE)!.props.numberOfLines).toBeUndefined();
+      act(() => useScanStore.setState({ chercheLaPieceDAvant: false }));
+      expect(textes(t)).not.toContain(VISEZ_LA_PORTE);
+      expect(textes(t)).toContain('Scannez la pièce à ajouter');
+      // Toute sa durée, comptée depuis le vrai début du scan.
+      act(() => { jest.advanceTimersByTime(DUREE_CONTEXTE - 100); });
+      expect(textes(t)).toContain('Scannez la pièce à ajouter');
+      act(() => { jest.advanceTimersByTime(200); });
+      expect(textes(t)).not.toContain('Scannez la pièce à ajouter');
+    });
+
+    it('un appel, le premier mur, ou un téléphone muet : elle ne reste jamais', () => {
+      jest.useFakeTimers();
+      for (const fin of [() => st().setPaused(true), () => st().applyLiveUpdate({ wallCount: 1, objectCount: 0, doorCount: 0, windowCount: 0 } as never), () => jest.advanceTimersByTime(12000)]) {
+        enScan(CHERCHE);
+        const t = monter(<ScanScreen />);
+        expect(textes(t)).toContain(VISEZ_LA_PORTE);
+        act(() => { fin(); });
+        expect(textes(t)).not.toContain(VISEZ_LA_PORTE);
+        act(() => t.unmount());
+      }
+    });
+
+    it('l’iPhone le dit en partant, puis par évènement ; une pièce sans carte n’en parle pas', async () => {
+      const Sonde = () => (useRoomScan(), null);
+      monter(<Sonde />);
+      const entendre = (scanEvents.addListener as unknown as jest.Mock).mock.calls.filter(([nom]) => nom === 'onRaccord').pop()![1];
+      const dire = (cherche: boolean) => act(() => entendre({ cherche }));
+      act(() => useScanStore.setState({ passagesDuPlanOuvert: () => true } as never));
+      for (const carte of [true, false]) {
+        (RoomScan.startAdditional as jest.Mock).mockResolvedValueOnce(carte);
+        await act(async () => demarrerComplement());
+        expect(st().chercheLaPieceDAvant).toBe(carte);
+      }
+      dire(true);
+      expect(st().chercheLaPieceDAvant).toBe(true);
+      dire(false);
+      expect(st().chercheLaPieceDAvant).toBe(false);
+      // En pause, un battement en retard ne la ramène pas.
+      act(() => st().setPaused(true));
+      dire(true);
+      expect(st().chercheLaPieceDAvant).toBe(false);
+    });
   });
 
   it('texte grossi : elle passe à la ligne au lieu de déborder de l’écran', () => {
