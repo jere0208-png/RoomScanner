@@ -11,7 +11,7 @@ const vues = new Map(); const attente = new Map();
 export const regie = {
   camera: (cle, v) => poser(cle, 'camera', v), orbite: (cle, v) => poser(cle, 'orbite', v),
   levee: (cle, k, solY) => poser(cle, 'levee', { k, solY }),
-  passer: (cle, poses, kVers, pivot, duree, repart, fini) => { const v = vues.get(cle); if (v) v.passer(poses, kVers, pivot, duree, repart, fini); else fini(false); },
+  passer: (cle, poses, kVers, pivot, duree, repart, fini) => { const v = vues.get(cle); if (v) v.passer(poses, kVers, pivot, duree, repart, fini); else setTimeout(() => fini(false), 0); },
   // Les objets tenus : un nœud chacun, comme `RoomScanVisite.tenir`.
   tenir: (cle, id, flux, place) => vues.get(cle)?.tenir(id, flux, place), bouger: (cle, id, place) => vues.get(cle)?.bouger(id, place),
   lacher: (cle, id) => vues.get(cle)?.lacher(id), estomper: (cle, ids, opacite, duree) => vues.get(cle)?.estomper(ids, opacite, duree),
