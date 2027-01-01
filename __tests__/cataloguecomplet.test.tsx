@@ -137,7 +137,7 @@ describe('chaque article, partout', () => {
     // Un store à demi descendu laisse le bas de sa fenêtre.
     if (!/^(storeBateau|storeEnrouleur|lavabo|meubleVasque|doubleVasque|laveMains)$/.test(it.key)) expect(ys.reduce((a, b) => Math.min(a, b), 9)).toBeLessThan(0.03);
     // Le budget : un lit ou un canapé en ont trois mille, le reste deux mille cent.
-    expect(m.triangles).toBeLessThanOrEqual(/bed|sofa/.test(it.category) ? 3000 : 2200);
+    expect(m.triangles).toBeLessThanOrEqual(/bed|sofa/.test(it.category) ? 3000 : 2100);
   });
 
   it.each(CATALOG_ITEMS.filter((i) => MODELES_MAISON[i.key.toLowerCase()]).map((i) => [i.key]))('%s : aucune face n’en dispute une autre', (key) => {

@@ -5,9 +5,10 @@
  * tapis, une affiche sont des aplats de couleur posés à leur place ; une plante
  * est faite de ses vraies feuilles, à la forme de son espèce.
  */
-import { TEINTES, attribut, borne, tapisBerbere, deplacer, composer, tourner, type Atelier, type Commande, type Gabarit, type Matiere } from './modeles3d';
+import { attribut, borne, tapisBerbere, deplacer, composer, tourner, type Atelier, type Commande, type Gabarit, type Matiere } from './modeles3d';
 import { debout, galet, jonc, metalDe, boisDe, plateauLibre, type Fabrique, type P2, type Peau, type V3 } from './formes3d';
 import { METAUX, matiereDe } from './matieresAuChoix';
+import { ENCRE, TEINTES, tonDe } from './teintes';
 
 // ---------------------------------------------------------------- les tapis
 
@@ -23,14 +24,14 @@ const estClair = (hex: string) => {
 };
 
 /** Les motifs, et la couleur de fond de chacun quand on n'en choisit pas. */
-const FOND: Record<string, string> = { uni: '#CFC4B2', bordure: '#ECE5D8', rayures: '#ECE5D8', damier: '#ECE5D8', arches: '#E4D9C7', orient: '#8E5546', jute: '#C2A274' };
+const FOND: Record<string, string> = { uni: TEINTES.lin, bordure: '#ECE5D8', rayures: '#ECE5D8', damier: '#ECE5D8', arches: TEINTES.beige, orient: '#8E5546', jute: '#C2A274' };
 
 /** LE TAPIS À MOTIF : un champ de laine, son dessin en aplats, jamais deux à la même hauteur. */
 const tapisAMotif: Fabrique = (a, { W, D, H }, c) => {
   const motif = attribut(c, 'Motif') ?? 'berbere';
   if (motif === 'berbere') return tapisBerbere(a, { W, D, H }, c);
   const fond = c.teinte ?? FOND[motif] ?? TEINTES.ecru;
-  const trait = estClair(fond) ? nuance(fond, 0.62) : nuance(fond, 1.55);
+  const trait = estClair(fond) ? tonDe(fond, 0.66) : nuance(fond, 1.55);
   const h = Math.min(H, 0.016);
   const y = h - 0.003;
   a.boite(-W / 2, W / 2, 0, y, -D / 2, D / 2, 'tissu', motif === 'bordure' ? trait : fond, { r: [0.012, 0.005, 0.012], sans: ['bas'] });
@@ -62,10 +63,10 @@ const tapisAMotif: Fabrique = (a, { W, D, H }, c) => {
     const r = Math.min(l * 0.92, L * 0.5);
     arche(-L * 0.38, -l, r, 0, c.teinte ? trait : TEINTES.terreCuite, 1);
     arche(-L * 0.38, -l, r * 0.62, 0, fond, 2);
-    arche(L * 0.42, l, r * 0.95, Math.PI, c.teinte ? nuance(trait, 1.25) : '#8C9A8A', 1);
-    arche(L * 0.42, l, r * 0.3, Math.PI, c.teinte ? trait : '#54606A', 2);
+    arche(L * 0.42, l, r * 0.95, Math.PI, c.teinte ? (estClair(fond) ? tonDe(fond, 0.82) : nuance(trait, 1.25)) : tonDe(TEINTES.sauge, 0.88), 1);
+    arche(L * 0.42, l, r * 0.3, Math.PI, c.teinte ? trait : tonDe(TEINTES.ardoiseBleue, 0.75), 2);
   } else if (motif === 'orient') {
-    const [clair, bleu] = [c.teinte ? nuance(fond, 1.6) : '#DCC9A8', c.teinte ? nuance(fond, 0.55) : '#3E4C5E'];
+    const [clair, bleu] = [c.teinte ? nuance(fond, 1.6) : '#DCC9A6', c.teinte ? tonDe(fond, 0.55) : tonDe(TEINTES.ardoiseBleue, 0.58)];
     cadre(0.03, 0.02, clair);
     cadre(0.07, 0.1, bleu);
     cadre(0.19, 0.014, clair);
@@ -99,20 +100,20 @@ const tapisRondAMotif: Fabrique = (a, { W, D, H }, c) => {
   const sz = D / W;
   a.tour([[R - 0.006, 0, true], [R, h * 0.5], [R - 0.01, h - 0.002, true], [0, h - 0.002]], 0, 0, 'tissu', fond, { seg: 48, sz });
   const anneaux: [number, number, string][] = motif === 'jute'
-    ? Array.from({ length: Math.round(R / 0.11) - 1 }, (_, k): [number, number, string] => { const r = ((k + 1) * 0.11) / R; return [r - 0.004 / R, r + 0.004 / R, nuance(fond, 0.7)]; })
+    ? Array.from({ length: Math.round(R / 0.11) - 1 }, (_, k): [number, number, string] => { const r = ((k + 1) * 0.11) / R; return [r - 0.004 / R, r + 0.004 / R, tonDe(fond, 0.72)]; })
     : motif === 'uni'
-      ? [[0.9, 0.915, nuance(fond, 0.8)]]
-      : [[0.88, 0.94, c.teinte ? nuance(fond, estClair(fond) ? 0.62 : 1.5) : TEINTES.laineGrise], [0.6, 0.63, c.teinte ? nuance(fond, 0.8) : TEINTES.terreCuite], [0.28, 0.31, c.teinte ? nuance(fond, 0.62) : TEINTES.laineGrise]];
+      ? [[0.9, 0.915, tonDe(fond, 0.82)]]
+      : [[0.88, 0.94, c.teinte ? estClair(fond) ? tonDe(fond, 0.64) : nuance(fond, 1.5) : TEINTES.laineGrise], [0.6, 0.63, c.teinte ? tonDe(fond, 0.8) : TEINTES.terreCuite], [0.28, 0.31, c.teinte ? tonDe(fond, 0.64) : TEINTES.laineGrise]];
   for (const [r0, r1, t] of anneaux) a.tour([[R * r1, h, true], [R * r0, h, true]], 0, 0, 'tissu', t, { seg: 48, sz });
 };
 
 /** LE TAPIS GALET : un contour libre, épais, d'une seule couleur, son ombre de relief. */
 const tapisGalet: Fabrique = (a, { W, D, H }, c) => {
-  const fond = c.teinte ?? '#D9CFBF';
+  const fond = c.teinte ?? TEINTES.lin2;
   const h = Math.min(H, 0.022);
   const pts = galet(W, D, 44, 0.9);
   plateauLibre(a, pts, 0, h - 0.002, ['tissu', fond], 0.006);
-  const t = nuance(fond, 0.8);
+  const t = tonDe(fond, 0.82);
   for (const k of [0.8, 0.5]) {
     const rang = (q: number) => pts.map(([x, z]): V3 => [x * q + W * 0.03 * (1 - k), h, z * q]);
     const n = pts.map((): V3 => [0, 1, 0]);
@@ -148,7 +149,7 @@ const rideauxAuChoix = (voilage: 'seul' | 'derriere' | 'sans'): Fabrique => (a, 
   const seul = voilage === 'seul';
   const double = voilage === 'derriere';
   const matiere: Matiere = attribut(c, 'Etoffe') === 'velours' ? 'velours' : 'tissu';
-  const tissu = c.teinte ?? (seul ? '#F7F5F0' : double ? '#A7A08F' : TEINTES.ecru);
+  const tissu = c.teinte ?? (seul ? TEINTES.linge : double ? tonDe('#B9AE9E', 0.93) : TEINTES.ecru);
   const part = COUVRE[attribut(c, 'Ouverture') ?? (seul ? 'fermes' : 'mi')] ?? COUVRE.mi;
   const yT = H - 0.018;
   const zAv = double ? -D / 2 + D * 0.3 : 0;
@@ -163,7 +164,7 @@ const rideauxAuChoix = (voilage: 'seul' | 'derriere' | 'sans'): Fabrique => (a, 
   }
   tringle(a, W, yT, zAv, c);
   if (double) {
-    pan(a, -W / 2 + 0.02, W / 2 - 0.02, 0.012, yT - 0.02, D / 2 - D * 0.16, D * 0.13, W * 10, 'linge', '#FAF8F4', 4);
+    pan(a, -W / 2 + 0.02, W / 2 - 0.02, 0.012, yT - 0.02, D / 2 - D * 0.16, D * 0.13, W * 10, 'linge', TEINTES.linge, 4);
     a.tube([-W / 2 + 0.01, yT - 0.012, D / 2 - D * 0.16], [W / 2 - 0.01, yT - 0.012, D / 2 - D * 0.16], 0.006, 0.006, 'laque', TEINTES.laque, { seg: 6 });
   }
 };
@@ -173,14 +174,14 @@ const descente = (c: Commande, defaut: number) => borne(Number(attribut(c, 'Desc
 
 /** LE STORE ENROULEUR : un coffret, une toile tendue, sa barre, sa chaînette. */
 const storeEnrouleur: Fabrique = (a, { W, D, H }, c) => {
-  const toile = c.teinte ?? '#E6DFD2';
+  const toile = c.teinte ?? TEINTES.ecru;
   const hC = Math.min(0.085, H * 0.2);
   a.boite(-W / 2, W / 2, H - hC, H, -D / 2, D / 2, 'laque', TEINTES.laque, { r: [0, 0.02, 0.02], seg: 2 });
   const y = (H - hC) * (1 - descente(c, 0.6));
   const z = D / 2 - 0.026;
   a.boite(-W / 2 + 0.014, W / 2 - 0.014, y, H - hC + 0.002, z - 0.0015, z + 0.0015, 'tissu', toile, { sans: ['haut'] });
   a.boite(-W / 2 + 0.012, W / 2 - 0.012, y - 0.001, y + 0.026, z - 0.009, z + 0.009, 'laque', TEINTES.laque, { r: [0, 0.006, 0.006] });
-  a.boite(-W / 2 + 0.004, -W / 2 + 0.008, 0, H - hC, z - 0.002, z + 0.002, 'laque', '#D8D6D0');
+  a.boite(-W / 2 + 0.004, -W / 2 + 0.008, 0, H - hC, z - 0.002, z + 0.002, 'laque', TEINTES.pierre);
 };
 
 /** LE STORE BATEAU : une toile qui se replie en grands plis plats. */
@@ -228,7 +229,7 @@ const storeVenitien: Fabrique = (a, { W, D, H }, c) => {
   const nb = Math.max(2, Math.round(W / 0.6) + 1);
   for (let k = 0; k < nb; k++) {
     const x = -W / 2 + 0.12 + (k * (W - 0.24)) / (nb - 1);
-    a.boite(x - 0.008, x + 0.008, y0 + 0.02, haut, -dz - 0.003, -dz - 0.002, 'tissu', nuance(lame, 0.85), { sans: ['haut', 'bas', 'arriere', 'gauche', 'droite'] });
+    a.boite(x - 0.008, x + 0.008, y0 + 0.02, haut, -dz - 0.003, -dz - 0.002, 'tissu', tonDe(lame, 0.85), { sans: ['haut', 'bas', 'arriere', 'gauche', 'droite'] });
   }
 };
 
@@ -288,7 +289,7 @@ const miroirVerriere: Fabrique = (a, { W, D, H }, c) => {
 /** LE MIROIR SOLEIL : des brins de rotin tout autour. */
 const miroirSoleil: Fabrique = (a, { W, D, H }, c) => {
   const R = Math.min(W, H) / 2;
-  const rotin = c.teinte ?? '#B9925F';
+  const rotin = c.teinte ?? '#C39A6B';
   const [e, rg] = [0.0055, R * 0.46];
   debout(a, H / 2, D / 2, () => {
     const n = 36;
@@ -307,9 +308,6 @@ const miroirSoleil: Fabrique = (a, { W, D, H }, c) => {
 /** Les sujets : des aplats, jamais l'œuvre de quelqu'un. */
 export const SUJETS = ['paysage', 'formes', 'botanique', 'aplats', 'lignes', 'photo', 'soleil'] as const;
 export type Sujet = (typeof SUJETS)[number];
-
-/** LA PALETTE DES CADRES : dix encres pour tous les sujets. Chaque couleur de plus serait un appel de dessin de plus. */
-const ENCRE = { papier: '#EFE6D8', blanc: '#F8F6F1', terre: '#B5654A', ocre: '#D9A55B', bleu: '#8E9FAC', sauge: '#A3AE9B', sapin: '#5F7466', gris: '#A9ACAE', ardoise: '#64788A', noir: '#3A3D40' };
 
 /** CE QUI SE MONTRE DANS UN CADRE, du fond vers l'avant, par demi-millimètres. */
 export function oeuvre(a: Atelier, x0: number, x1: number, y0: number, y1: number, z: number, sorte: string) {
@@ -433,10 +431,10 @@ const murDeCadres: Fabrique = (a, { W, D, H }, c) => {
 /** Ce dont est fait le pot. */
 export const POTS: { valeur: string; nom: string; mat: Matiere; hex: string }[] = [
   { valeur: 'terre', nom: 'Terre cuite', mat: 'terre', hex: '#BA7150' },
-  { valeur: 'blanc', nom: 'Blanc', mat: 'ceramique', hex: '#F4F2EC' },
-  { valeur: 'noir', nom: 'Noir', mat: 'pierre', hex: '#35373A' },
+  { valeur: 'blanc', nom: 'Blanc', mat: 'ceramique', hex: TEINTES.ceramique },
+  { valeur: 'noir', nom: 'Noir', mat: 'pierre', hex: '#3B3D40' },
   { valeur: 'gres', nom: 'Grès', mat: 'pierre', hex: '#A79C8C' },
-  { valeur: 'panier', nom: 'Panier', mat: 'bois', hex: '#C6A26E' },
+  { valeur: 'panier', nom: 'Panier', mat: 'bois', hex: '#C39A6B' },
 ];
 
 /** Le pot, sa terre ; rend la hauteur de la terre. */
@@ -446,7 +444,7 @@ function enPot(a: Atelier, c: Commande, defaut: string, r: number, h: number, su
   if (p.valeur === 'panier') {
     // Un panier : un galbe, trois cordons, deux anses.
     a.tour([[0, sur], [r * 0.86, sur, true], [r, sur + h * 0.42], [r * 0.95, sur + h, true], [r * 0.88, sur + h, true], [r * 0.88, sur + h - 0.05, true]], 0, 0, 'bois', teinte, { seg: 22 });
-    for (const k of [0.24, 0.5, 0.76]) a.tour([[r * (0.86 + 0.14 * Math.sin(k * 2.6)) + 0.004, sur + h * k - 0.006], [r * (0.87 + 0.14 * Math.sin(k * 2.6)) + 0.009, sur + h * k], [r * (0.86 + 0.14 * Math.sin(k * 2.6)) + 0.004, sur + h * k + 0.006]], 0, 0, 'bois', nuance(teinte, 0.84), { seg: 22 });
+    for (const k of [0.24, 0.5, 0.76]) a.tour([[r * (0.86 + 0.14 * Math.sin(k * 2.6)) + 0.004, sur + h * k - 0.006], [r * (0.87 + 0.14 * Math.sin(k * 2.6)) + 0.009, sur + h * k], [r * (0.86 + 0.14 * Math.sin(k * 2.6)) + 0.004, sur + h * k + 0.006]], 0, 0, 'bois', tonDe(teinte, 0.84), { seg: 22 });
   } else {
     a.tour([[0, sur], [r * 0.74, sur, true], [r, sur + h - 0.004], [r, sur + h, true], [r - 0.012, sur + h, true], [r - 0.014, sur + h - 0.035, true]], 0, 0, p.mat, teinte, { seg: 26 });
   }
@@ -513,7 +511,7 @@ const monstera: Fabrique = (a, g, c) => {
     const ray = loin * (0.95 - 0.6 * e);
     const haut = y + (H - y) * (0.34 + 0.6 * e);
     const q: V3 = [Math.cos(t) * ray, haut, Math.sin(t) * ray];
-    jonc(a, courbe([Math.cos(t) * 0.02, y, Math.sin(t) * 0.02], [q[0] * 0.4, haut * 0.85 + 0.15 * H, q[2] * 0.4], q, 4), 0.006, 'feuillage', '#5E7D4B', { seg: 4 });
+    jonc(a, courbe([Math.cos(t) * 0.02, y, Math.sin(t) * 0.02], [q[0] * 0.4, haut * 0.85 + 0.15 * H, q[2] * 0.4], q, 4), 0.006, 'feuillage', TEINTES.vert[0], { seg: 4 });
     feuilleDecoupee(a, q, [Math.cos(t), -0.5 + 0.7 * e, Math.sin(t)], long, TEINTES.vert[k % 3]);
   }
 };
@@ -531,8 +529,8 @@ const palmier: Fabrique = (a, g, c) => {
     const sommet = H - 0.02 - droit * H * 0.05;
     const bout: V3 = [Math.cos(t) * ray, y + (sommet - y) * (1 - 0.42 * droit), Math.sin(t) * ray];
     const pts = courbe([Math.cos(t) * 0.03, y, Math.sin(t) * 0.03], [Math.cos(t) * ray * 0.25, sommet * 1.14, Math.sin(t) * ray * 0.25], bout, 7).map((p) => dansLaCaisse(g, p, 0.03));
-    jonc(a, pts, 0.0055, 'feuillage', '#7A9150', { seg: 3 });
-    const vert = ['#5C8A4A', '#4B7A42', '#739A55'][k % 3];
+    jonc(a, pts, 0.0055, 'feuillage', TEINTES.vert[2], { seg: 3 });
+    const vert = TEINTES.vert[k % 3];
     for (let i = 2; i <= 7; i++) for (const s of [-1, 1]) for (const q of i < 7 ? [0, 0.5] : [0]) {
       const A = pts[i];
       const B = pts[Math.min(7, i + 1)];
@@ -561,7 +559,7 @@ const olivier: Fabrique = (a, g, c) => {
     const v = 0.2 + 0.7 * ((k * 0.37) % 1);
     jonc(a, courbe([0.004, yB - 0.03, 0], [Math.cos(t) * r * 0.25, yB + ry * 0.5, Math.sin(t) * r * 0.25], [Math.cos(t) * r * 0.72, yB + ry * 2 * v, Math.sin(t) * r * 0.72], 3), 0.006, 'bois', '#8C7A66', { seg: 4 });
   }
-  const verts = ['#7E8F6C', '#93A283', '#6B7E5C'];
+  const verts = [tonDe('#93A283', 0.87), '#93A283', tonDe('#93A283', 0.75)];
   for (let k = 0; k < 230; k++) {
     const t = c.hasard() * Math.PI * 2;
     const v = Math.acos(1 - 2 * c.hasard());
@@ -577,7 +575,7 @@ const olivier: Fabrique = (a, g, c) => {
 const cactus: Fabrique = (a, { W, D, H }, c) => {
   const r = Math.min(W, D) / 2;
   const y = enPot(a, c, 'terre', Math.min(r * 0.9, 0.16), Math.min(0.22, H * 0.28));
-  const vert = '#5B7F55';
+  const vert = TEINTES.vert[0];
   const colonne = (x: number, z: number, y0: number, y1: number, R: number) => {
     const n = 11;
     const pts = Array.from({ length: n * 2 }, (_, k) => {
@@ -622,7 +620,7 @@ const sansevieria: Fabrique = (a, g, c) => {
     const bords: [number, number][] = [[0, 0.6], [0.3, 0.95], [0.65, 0.9], [0.9, 0.5], [1, 0.02]];
     for (let i = 0; i + 1 < bords.length; i++) {
       const [[q0, w0], [q1, w1]] = [bords[i], bords[i + 1]];
-      a.polygone([pt(q0, -w0 * 0.72), pt(q0, w0 * 0.72), pt(q1, w1 * 0.72), pt(q1, -w1 * 0.72)], nn, 'feuillage', k % 2 ? '#4E7250' : '#5E8159');
+      a.polygone([pt(q0, -w0 * 0.72), pt(q0, w0 * 0.72), pt(q1, w1 * 0.72), pt(q1, -w1 * 0.72)], nn, 'feuillage', TEINTES.vert[k % 2]);
       for (const e of [-1, 1]) a.polygone([pt(q0, e * w0 * 0.72), pt(q0, e * w0), pt(q1, e * w1), pt(q1, e * w1 * 0.72)], nn, 'feuillage', '#B9BE7C');
     }
   }
@@ -633,7 +631,7 @@ const ficusLyre: Fabrique = (a, g, c) => {
   const { W, D, H } = g;
   const r = Math.min(W, D) / 2;
   const y = enPot(a, c, 'panier', Math.min(r * 0.6, 0.2), Math.min(0.34, H * 0.22));
-  jonc(a, [[0, y - 0.01, 0], [0.012, y + (H - y) * 0.3, 0.008], [-0.008, y + (H - y) * 0.65, 0], [0, H - 0.1, 0]], 0.012, 'bois', '#7D6A56', { seg: 6 });
+  jonc(a, [[0, y - 0.01, 0], [0.012, y + (H - y) * 0.3, 0.008], [-0.008, y + (H - y) * 0.65, 0], [0, H - 0.1, 0]], 0.012, 'bois', tonDe('#8C7A66', 0.9), { seg: 6 });
   const n = 30;
   for (let k = 0; k < n; k++) {
     const e = k / (n - 1);
@@ -644,7 +642,7 @@ const ficusLyre: Fabrique = (a, g, c) => {
     const ld = Math.hypot(dir[0], dir[1], dir[2]);
     const pas = Math.max(0, r - 0.012 - (long * Math.hypot(dir[0], dir[2])) / ld);
     const base: V3 = [Math.cos(t) * pas, Math.min(yy, H - 0.012 - (long * Math.max(0, dir[1])) / ld), Math.sin(t) * pas];
-    if (pas > 0.03) a.tube([0, yy - 0.02, 0], base, 0.004, 0.003, 'bois', '#7D6A56', { seg: 3, bouts: 'aucun' });
+    if (pas > 0.03) a.tube([0, yy - 0.02, 0], base, 0.004, 0.003, 'bois', tonDe('#8C7A66', 0.9), { seg: 3, bouts: 'aucun' });
     feuilleRonde(a, base, dir, long, long * 0.78, TEINTES.vert[k % 3]);
   }
 };
@@ -657,7 +655,7 @@ const bouquetSec: Fabrique = (a, g, c) => {
   const rv = Math.min(r * 0.5, 0.11);
   const p = POTS.find((q) => q.valeur === attribut(c, 'Pot') && q.valeur !== 'panier') ?? POTS[3];
   a.tour([[0, 0], [rv * 0.72, 0, true], [rv, hv * 0.34], [rv * 0.9, hv * 0.62], [rv * 0.42, hv * 0.88], [rv * 0.5, hv, true], [rv * 0.4, hv, true], [rv * 0.34, hv * 0.9]], 0, 0, p.mat, c.teinte ?? p.hex, { seg: 24 });
-  const tons = ['#DCC9A6', '#E8DBC2', '#C9AE84'];
+  const tons = ['#DCC9A6', TEINTES.beige, tonDe('#DCC9A6', 0.9)];
   const n = 8;
   for (let k = 0; k < n; k++) {
     const t = k * 2.4 + 0.3;
@@ -667,7 +665,7 @@ const bouquetSec: Fabrique = (a, g, c) => {
     const bout: V3 = [Math.cos(t) * ray, haut, Math.sin(t) * ray];
     const bas: V3 = [0, hv * 0.9, 0];
     const mi: V3 = [bout[0] * 0.3, hv + (haut - hv) * 0.42, bout[2] * 0.3];
-    a.tube(bas, mi, 0.0025, 0.0025, 'tissu', '#B59C72', { seg: 3, bouts: 'aucun' });
+    a.tube(bas, mi, 0.0025, 0.0025, 'tissu', '#C2A274', { seg: 3, bouts: 'aucun' });
     const d = Math.hypot(bout[0] - mi[0], bout[1] - mi[1], bout[2] - mi[2]);
     const pente = Math.acos((bout[1] - mi[1]) / d);
     const cap = Math.atan2(bout[0] - mi[0], bout[2] - mi[2]);

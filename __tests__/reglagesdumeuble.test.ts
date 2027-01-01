@@ -56,7 +56,7 @@ describe('les nouveaux modèles', () => {
       return mal.slice(0, 1);
     });
     expect(dehors).toEqual([]);
-    const plafond = /^(sofa|bed)$/.test(o.category) ? 3000 : 2200;
+    const plafond = /^(sofa|bed)$/.test(o.category) ? 3000 : 2100;
     expect(triangles(o)).toBeLessThanOrEqual(plafond);
   });
 });

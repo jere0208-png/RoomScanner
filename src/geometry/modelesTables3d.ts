@@ -263,7 +263,7 @@ const tableDeVerre: Fabrique = (a, { W, D, H }, c) => {
 /** LE BLOC : un monolithe, en retrait du sol, et son petit frère. */
 const tableBloc: Fabrique = (a, { W, D, H }, c) => {
   const p = plateauDe(c, 'marbre');
-  const peau: Peau = p[0] === 'verre' ? ['pierre', '#EEEBE5'] : p;
+  const peau: Peau = p[0] === 'verre' ? ['pierre', TEINTES.quartz] : p;
   const l = W * 0.62;
   const bloc = (x0: number, x1: number, z0: number, z1: number, h: number, q: Peau) => {
     a.boite(x0 + 0.03, x1 - 0.03, 0, 0.025, z0 + 0.03, z1 - 0.03, 'noir', TEINTES.noir, { sans: ['haut', 'bas'] });
