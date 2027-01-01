@@ -103,7 +103,7 @@ final class Gestes: XCTestCase {
   func testFenetre() throws {
     try ouvrir(); let o = app.coordinate(withNormalizedOffset: .zero)
     pincerEn(CGPoint(x: 298, y: 301), 2.2); let f0 = photo("f0-zoom"); var oui: [Int] = [], non: [Int] = []
-    for y in stride(from: 288, through: 333, by: 3) {
+    for y in Array(stride(from: 288, through: 345, by: 3)) {
       o.withOffset(CGVector(dx: 298, dy: CGFloat(y))).tap(); usleep(1_500_000); let f = voir("Fermer la sélection")
       if f.exists { if oui.isEmpty { photo("f1-fiche") }; oui.append(y); f.tap(); usleep(1_200_000); if oui.count == 1 { let b = photo("f2-fermee"); dire(change(f0, b) < 0.3, "fiche fermée : le plan n'a pas bougé (\(String(format: "%.2f", change(f0, b))) %)") } } else { non.append(y); photo("f3-muet-\(y)") }
     }
