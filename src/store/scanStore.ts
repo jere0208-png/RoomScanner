@@ -167,12 +167,8 @@ import { peserLaBaie } from '../geometry/baieOuPorte';
 import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
-<<<<<<< HEAD
-import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
-import { deciderLesMeubles } from '../geometry/piecesDeVie';
-=======
 import { avecCoffresDuLidar, COFFRES_LUS, repondreAuCoffre } from '../geometry/coffreLidar';
->>>>>>> origin/tour8/ensemble
+import { deciderLesMeubles } from '../geometry/piecesDeVie';
 import { rangerLaSalleDEau, rangerLeReleve } from '../geometry/salleDeBainsRelevee';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
