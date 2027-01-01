@@ -225,7 +225,7 @@ import {
   seFixeAuMur,
   type CatalogItem,
 } from '../geometry/catalogue';
-import { appliquerLeReglage, laTeinteCouvre, sansLesChoix } from '../geometry/reglagesDuMeuble';
+import { appliquerLeReglage, bornesDeLargeur, laTeinteCouvre, sansLesChoix } from '../geometry/reglagesDuMeuble';
 import {
   COMMANDES_MURALES,
   FIXTURES,
@@ -6085,10 +6085,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   // Une cote reposée se recalcule, un coin se ressoude : cela bouge de quelques
   // microns, et le plan est le même. Au dixième de millimètre, rien ne se voit.
   // Et « rien » s'écrit de deux façons (champ absent, ou `null`) : c'est le même rien.
-  const auDixieme = (_: string, v: unknown) =>
-    typeof v === 'number' ? Math.round(v * 1e4) / 1e4 + 0 : v ?? undefined;
-  const pareil = (a: unknown, b: unknown) =>
-    JSON.stringify(a ?? null, auDixieme) === JSON.stringify(b ?? null, auDixieme);
+  // L'écart se mesure, il ne s'arrondit pas : quinze microns à cheval sur un
+  // arrondi passaient pour un geste, et « Annuler » ne montrait rien.
+  const pareil = (a: unknown, b: unknown): boolean => {
+    if (a === b || (a ?? null) === (b ?? null)) return true;
+    if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-4;
+    if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+    const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+    return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((k) => pareil(x[k], y[k]));
+  };
   const pointVide = (point: Snapshot, st: ScanState): boolean => {
     if (point.renomme) return false;
     return (Object.keys(point) as (keyof Snapshot)[]).every((k) => {
@@ -6110,14 +6115,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * ramené où il était) laisse un point de reprise pareil à ce qu'on voit :
    * on touchait « Annuler », rien ne bougeait, et l'on croyait avoir mal
    * appuyé. Ces points-là se jettent, et la marque d'enregistrement recule
-   * d'autant.
+   * d'autant. Rend le plus ancien point jeté.
    */
   const jeterLesPointsVides = (auPlus = Infinity) => {
     const st = get();
+    let jete: Snapshot | undefined;
     for (let k = 0; k < auPlus && history.length > 0 && pointVide(history[history.length - 1], st); k++) {
-      history.pop();
+      jete = history.pop();
       if (savedDepth > history.length) savedDepth--;
     }
+    return jete;
   };
   /**
    * LA CLOISON DESSINÉE AVANT LE TOUR — juge de « Dessiner » : on trace le
@@ -6216,6 +6223,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     }
   };
 
+  /** CE QUI EST ROND LE RESTE : sa hauteur suit sa largeur, autour de son milieu, entre le sol et le plafond de sa pièce. */
+  const enRond = (o: ObjectData): ObjectData => {
+    if (!bornesDeLargeur(o.modele)?.rond) return o;
+    const st = get();
+    const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === o.roomId)) ?? st.niveauCourant);
+    const part = roomParts(jeu.walls, jeu.rooms).find((p) => p.roomId === o.roomId);
+    const plafond = (part && hauteurDeLaPiece(part)) || Infinity;
+    const [cote, sol] = [Math.min(o.width, plafond), solDesMurs(st.walls)];
+    const t = [...o.transform];
+    t[13] = Math.max(sol + cote / 2, Math.min(t[13], sol + plafond - cote / 2));
+    return { ...o, width: cote, height: cote, ...(o.baseWidth ? { baseWidth: cote } : {}), transform: t };
+  };
+
   /** Un geste discret qui, au bout du compte, n'a rien changé : ni point de reprise, ni « à enregistrer ». */
   let gestesEmboites = 0;
   const sansTraceSiRien =
@@ -6243,11 +6263,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Fondu dans le geste d'avant (quatre « Pivoter » de suite), il a pu le ramener à son départ.
       const fondu = siens === 0;
       if (fondu && pointsFondus === fondus) return rendu;
-      const avant = history.length;
-      jeterLesPointsVides(Math.max(1, siens));
-      if (history.length < avant) {
+      const jete = jeterLesPointsVides(Math.max(1, siens));
+      if (jete) {
         lastKey = '';
-        set({ dirty: fondu ? salePourDeBon(get()) : dirty, canUndo: history.length > 0 });
+        /*
+          RIEN NE BOUGE, PAS MÊME DE SEIZE MICRONS — juge de la fonction : un coin tiré
+          que l'équerre ramène retombait sur l'angle droit exact. Trop peu pour se voir,
+          donc pour s'annuler ; mais le plan avait changé sans aucun « Annuler » à lui.
+        */
+        const { walls, openings, objects, rooms, fixtures, ceiling } = jete;
+        rendreLEtat({ walls, openings, objects, rooms, fixtures, ceiling, dirty: fondu ? salePourDeBon(get()) : dirty, canUndo: history.length > 0 });
       }
       return rendu;
     };
@@ -15849,7 +15874,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // `meubleEtire`.
       const r = meubleEtire(st, obj, cote, distance, depuis);
       set({
-        objects: st.objects.map((o) => (o.id === id ? r.objet : o)),
+        objects: st.objects.map((o) => (o.id === id ? enRond(r.objet) : o)),
         dirty: true,
       });
       return { accroche: r.accroche };
@@ -15901,7 +15926,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({
         objects: get().objects.map((o) => {
           if (o.id !== id) return pousses.get(o.id) ?? o;
-          if (arrete) return arrete.objet;
+          if (arrete) return enRond(arrete.objet);
           const t = [...o.transform];
           if (centre) {
             t[12] = centre.x;
@@ -15910,7 +15935,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Une cote saisie à la main devient LA référence : c'est
           // l'électricien qui a mesuré, et son chiffre prime sur celui
           // du scanner comme sur l'ajustement d'une niche.
-          return { ...o, width, depth, baseWidth: width, baseDepth: depth, transform: t };
+          return enRond({ ...o, width, depth, baseWidth: width, baseDepth: depth, transform: t });
         }),
         dirty: true,
       });
@@ -15949,6 +15974,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (height !== undefined && !(height > 0.05 && height <= 4)) return;
       if (base !== undefined && !(base >= 0 && base <= 6)) return;
       if (height === undefined && base === undefined) return;
+      // Un rond n'a qu'une cote : sa hauteur écrite est aussi sa largeur.
+      if (height !== undefined && base === undefined && bornesDeLargeur(o.modele)?.rond) return get().resizeObject(id, height, o.depth);
       let h = height ?? o.height;
       /*
         LA POSE SE COMPTE DEPUIS LE SOL DU PLAN — RoomPlan ne le met pas à

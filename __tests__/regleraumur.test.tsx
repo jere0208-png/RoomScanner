@@ -83,7 +83,7 @@ const ecrits = () => r!.root.findAllByType(Text).map((t) => [t.props.children].f
 const regler = (cle: string, v: string | number) => act(() => r!.root.findByType(ReglagesMeuble).props.onRegler(cle, v));
 /** Un article du tiroir : la liste ne monte que ses premières rangées, on touche la sienne par son nom. */
 const prendre = (cle: string) => act(() => r!.root.findAll((n) => typeof n.props.onChoisir === 'function')[0].props.onChoisir(catalogItem(cle)));
-const DIT = /Place libre|Trop haut|Pas la place|Décalé de/;
+const DIT = /Place libre|Trop haut|Pas la place|Décalé de|au plus ici/;
 /** Ce qu'on peut demander à un réglage : chaque choix, ou les deux bouts et un cran de plus. */
 const valeurs = (x: Reglage): (string | number)[] => (x.sorte === 'choix' ? x.choix.map((c) => c.valeur) : [...new Set([x.min, x.max, Math.min(x.max, x.valeur + x.pas)])]);
 

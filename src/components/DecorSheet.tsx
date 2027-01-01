@@ -380,6 +380,12 @@ export function DecorSheet({
   const [partout, setPartout] = useState(false);
   /** Les changements faits depuis l'ouverture : « Annuler » ne défait qu'eux. */
   const [faits, setFaits] = useState(0);
+  /*
+    OÙ EN ÉTAIT L'HISTORIQUE EN ARRIVANT. On peint, on va poser un miroir au mur, on
+    revient : le compte repartait de zéro et « Annuler » disparaissait, la peinture et
+    le miroir avec lui. Au retour d'un détour, c'est l'historique qu'on compte.
+  */
+  const reperes = useRef<readonly object[]>([]);
   const peutAnnuler = canUndo && faits > 0;
   /*
     LA PIÈCE CHOISIE NE SE PERD PLUS — relevé du patron : « lorsqu'on change
@@ -423,9 +429,11 @@ export function DecorSheet({
       versLeMeuble.current = chezLui && meubleInitial ? { id: meubleInitial, piece: chezLui } : null;
       meubleAMontrer.current = chezLui ? meubleInitial : null;
       setPartout(false);
-      setFaits(dejaFaits);
       setMurPris(null);
-      if (!reprise || !ouverture.current) {
+      if (reprise && ouverture.current) setFaits(useScanStore.getState().retouchesDepuis(reperes.current));
+      else {
+        setFaits(dejaFaits);
+        reperes.current = useScanStore.getState().pointsDeReprise();
         const { rooms: r, objects: o, ceiling, fixtures } = useScanStore.getState();
         ouverture.current = { rooms: r, objects: o, ceiling, fixtures };
         setSoir(false);
