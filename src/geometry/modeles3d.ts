@@ -970,6 +970,9 @@ export interface Commande {
   auMur?: boolean;
 }
 
+/** L'appareil glissé sous le plan de travail de ses voisins : « SousPlan:oui » parmi ses précisions. */
+export const SOUS_PLAN = 'SousPlan';
+
 const attribut = (c: Commande, type: string): string | undefined => {
   const t = type.toLowerCase();
   for (const a of c.attributs) {
@@ -2773,9 +2776,15 @@ function cuisson(a: Atelier, g: Gabarit, c: Commande) {
   LE LAVE-LINGE ET SES FRÈRES — hublot chromé, bandeau, bac à produits ;
   le lave-vaisselle, lui, s'intègre sous le plan de travail.
 */
-export function electromenager(a: Atelier, g: Gabarit, c: Commande) {
+export function electromenager(a: Atelier, g: Gabarit, c: Commande): void {
   const { W, D, H } = g;
   if (c.categorie.includes('dishwasher') || c.modele === 'lv') return cuisineBas(a, g, c, false, 'pleine');
+  // Glissé sous le plan de travail (voir `cuisineRelevee`) : le plan de ses voisins court au-dessus de lui.
+  if (attribut(c, SOUS_PLAN) && H > 0.6) {
+    const ePlan = 0.038;
+    a.boite(-W / 2, W / 2, H - ePlan, H, -D / 2, D / 2, 'pierre', c.dessus ?? TEINTES.quartz, { r: ARETE_DU_PLAN });
+    return electromenager(a, { W: W - 0.008, D, H: H - ePlan - 0.006 }, { ...c, attributs: [] });
+  }
   const corps = c.teinte ?? TEINTES.laque;
   const zF = -D / 2 + SAILLIE_POIGNEE;
   a.boite(-W / 2, W / 2, 0, H, zF, D / 2, 'laque', corps, { r: [0.015, 0.012, 0.015], seg: 1 });
