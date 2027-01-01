@@ -8238,13 +8238,21 @@ function DessinDuPoche({
             </ClipPath>
           </Defs>
           <G clipPath={`url(#clip-${id}-nature)`}>
-            {corpsDeNature.coeurs.map((j, i) => (
-              <Polygon
-                key={`coeur-${i}`}
-                points={j.poly.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
-                fill={renduNature(j.nature, c.ink, c.surface).fond}
-              />
-            ))}
+            {/* Un liseré de sa couleur sous chaque morceau : bord à bord, deux
+                gris laissaient passer le noir du poché, un triangle au T. */}
+            {[...corpsDeNature.coeurs, ...corpsDeNature.corps.map((m) => ({ poly: m.contour, nature: m.nature }))].map((j, i) => {
+              const { fond } = renduNature(j.nature, c.ink, c.surface);
+              return (
+                <Polygon
+                  key={`dessous-${i}`}
+                  testID="dessous-nature"
+                  points={j.poly.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
+                  fill={fond}
+                  stroke={fond}
+                  strokeWidth={1}
+                />
+              );
+            })}
             {corpsDeNature.corps.map((m) => {
               const r = renduNature(m.nature, c.ink, c.surface);
               // Le trait est coupé de moitié par le poché : on le
