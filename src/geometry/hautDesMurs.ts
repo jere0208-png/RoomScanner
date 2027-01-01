@@ -201,7 +201,8 @@ export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, pl
   const regardees = new Set([...derriere, ...vues]);
   if (derriere.size >= Math.max(REMPLI.tranches - 2, cols * REMPLI.auDela) && part(touche, regardees) < REMPLI.part) return { monte: 0 };
   if (vues.size < Math.max(REMPLI.tranches, cols * REMPLI.vues)) return regardees.size >= 2 && part(plein, regardees) < REMPLI.peu ? { doute: true } : {};
-  if (part(plein, vues) < REMPLI.part) return { monte: 0 };
+  // Personne n'arrête une cloison à quinze centimètres d'un plafond plat : on a mal vu.
+  if (part(plein, vues) < REMPLI.part) return H < REMPLI.trop && !(droite && droite.pente > PENTE_DOUCE) ? { doute: true } : { monte: 0 };
   return part(touche, vues) < REMPLI.part ? { monte: H, doute: true } : { monte: H };
 }
 /**
@@ -686,8 +687,8 @@ export function mursAuPlafond(
     if (!w || vus.has(w)) continue;
     // Un plafond, et rien pour dire ce qui l'en sépare : aux voisins de répondre. Ouvert (`0`), plus personne ne le monte.
     if (h.monte === undefined && h.etat !== 'pente' && !(h.doute && auMilieu(w))) continue;
-    // Une vitre ne rend rien, pas plus que le vide ; et personne n'arrête un mur à quinze centimètres du plafond. Au pourtour, cet « ouvert »-là ne se croit pas.
-    if (h.monte === 0 && h.plafond !== undefined && h.plafond >= REMPLI.depuis && h.plafond <= MONTE.max && (h.plafond < REMPLI.trop || baieDe(w, 1.1)) && !auMilieu(w)) continue;
+    // Une vitre ne rend rien, pas plus que le vide : sous une baie du pourtour, l'ouvert ne se croit pas.
+    if (h.monte === 0 && h.plafond !== undefined && h.plafond >= REMPLI.depuis && h.plafond <= MONTE.max && baieDe(w, 1.1) && !auMilieu(w)) continue;
     vus.add(w);
     // Ce qui le dépasse ne touche pas le plafond : au milieu de la pièce, c'est une cloison et ce qu'on y a mis ; au pourtour, un mur et son armoire.
     if (h.doute && auMilieu(w)) continue;
