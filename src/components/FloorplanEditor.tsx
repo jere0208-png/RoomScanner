@@ -7062,7 +7062,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 onCoin={(v, depart) => onTraceCoin?.(v, depart)}
                 marges={margesDeLEcran && { ...margesDeLEcran, bas: Math.max(margesDeLEcran.bas, traceMurs.bas ?? 0) }}
                 plusieursDoigts={() => plusieursDoigts.current}
-                couleurs={{ trait: c.blue, accroche: c.blueDark, texte: c.ink, fond: c.surface }}
+                couleurs={{ trait: c.blue, accroche: c.blueDark, texte: c.ink, fond: c.surface, cote: c.inkSoft }}
+                corpsDesCotes={corpsDesCotes.mur * encreCotes}
               />
             )}
             {tracantPiece && (
