@@ -140,7 +140,7 @@ export function estCuisine(name: string, kind?: RoomKind | null, equipee = false
 }
 
 /** Ce qui fait une cuisine, où qu'on le pose : la plaque, le four, l'évier, le plan. */
-const EQUIPEMENT_DE_CUISINE = /stove|cooktop|oven|sink|counter/i;
+export const EQUIPEMENT_DE_CUISINE = /stove|cooktop|oven|sink|counter/i;
 
 /**
  * UNE PIÈCE ÉQUIPÉE EN CUISINE : un de ses meubles (au centre dans son
@@ -155,6 +155,17 @@ export function equipeeEnCuisine(
     (o) =>
       EQUIPEMENT_DE_CUISINE.test(o.category ?? '') &&
       pointInPolygon({ x: o.transform[12], z: o.transform[14] }, outline),
+  );
+}
+
+/** Une cuisine où l'on ne voit rien pour cuire : ni plaque, ni cuisinière. Le scan ne les voit pas toujours. */
+export function cuisineSansPlaque(
+  piece: { id: string; name: string; kind?: RoomKind | null },
+  objets: readonly { category: string; roomId?: string | null }[],
+): boolean {
+  const siens = objets.filter((o) => o.roomId === piece.id);
+  return (
+    estCuisine(piece.name, piece.kind, siens.some((o) => EQUIPEMENT_DE_CUISINE.test(o.category))) && !siens.some((o) => /stove|cooktop/i.test(o.category))
   );
 }
 

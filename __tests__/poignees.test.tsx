@@ -274,12 +274,12 @@ describe('les commandes suivent le meuble', () => {
   /** Deux cibles au même endroit : on ne sait laquelle répondra. */
   it('elle ne se pose pas sur la poignée du bord haut', () => {
     const tree = planAvec(2.5, 2, true);
-    expect(pose(tree, 'Pivoter le meuble')!.top + 34).toBeLessThanOrEqual(pose(tree, 'Étirer le côté profondeur-')!.top);
+    expect(pose(tree, 'Pivoter le meuble')!.top + 34).toBeLessThanOrEqual(pose(tree, 'Étirer le côté haut')!.top);
   });
 
   it('n’offre les poignées de côté qu’avec les cotes', () => {
     const sans = planAvec(2.5, 2, false);
-    const cotes = ['largeur+', 'largeur-', 'profondeur+', 'profondeur-'];
+    const cotes = ['droit', 'gauche', 'haut', 'bas'];
     for (const c of cotes) {
       expect(pose(sans, `Étirer le côté ${c}`)).toBeNull();
     }
@@ -301,7 +301,7 @@ describe('les commandes suivent le meuble', () => {
     // Très loin sur la droite : le meuble n'est plus dans le cadre.
     const dehors = planAvec(60, 2, true);
     expect(pose(dehors, 'Pivoter le meuble')).toBeNull();
-    expect(pose(dehors, 'Étirer le côté largeur+')).toBeNull();
+    expect(pose(dehors, 'Étirer le côté droit')).toBeNull();
   });
 });
 /**

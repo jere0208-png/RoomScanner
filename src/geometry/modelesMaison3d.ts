@@ -36,11 +36,13 @@ import {
   pieds,
   poignee,
   portes,
+  mitigeurDeBain,
   robinet,
   semerDesFeuilles,
   table,
   tiroirs,
   tourner,
+  tuyau,
   type Commande,
   type Gabarit,
   type Matiere,
@@ -693,8 +695,7 @@ const baignoireIlot: Fabrique = (a, { W, D, H }) => {
   a.tour([[0, fond + 0.001], [0.032, fond + 0.001, true], [0.032, fond + 0.006], [0, fond + 0.007]], R * 0.4, 0, 'chrome', TEINTES.chrome, { seg: 16 });
   // La colonne de remplissage, au sol, du côté du mur.
   const [x, z] = [R * 0.55, D / 2 - 0.025];
-  a.tube([x, 0, z], [x, H + 0.3, z], 0.014, 0.014, 'chrome', TEINTES.chrome, { seg: 12 });
-  a.tube([x, H + 0.28, z], [x, H + 0.28, z - 0.2], 0.012, 0.012, 'chrome', TEINTES.chrome, { seg: 10 });
+  tuyau(a, [[x, 0, z], [x, H + 0.24, z], [x, H + 0.275, z - 0.03], [x, H + 0.28, z - 0.07], [x, H + 0.28, z - 0.25], [x, H + 0.25, z - 0.27]], 0.014, [1, 0, 0]);
 };
 
 /** LA BAIGNOIRE D'ANGLE : deux côtés au mur, le devant arrondi. */
@@ -722,9 +723,7 @@ const baignoireAngle: Fabrique = (a, { W, D, H }) => {
   a.bande(haut(dedans, H), haut(creux, fond), versDedans, versDedans, 'ceramique', cer);
   a.polygone(haut(creux, fond), [0, 1, 0], 'ceramique', cer);
   // Le mitigeur dans l'angle.
-  const [x, z] = [W / 2 - 0.12, D / 2 - 0.045];
-  a.tube([x, H, z], [x, H + 0.1, z], 0.018, 0.016, 'chrome', TEINTES.chrome, { seg: 12 });
-  a.tube([x, H + 0.09, z], [x - 0.1, H + 0.09, z - 0.1], 0.012, 0.012, 'chrome', TEINTES.chrome, { seg: 10 });
+  a.avec(composer(deplacer(W / 2 - 0.085, 0, D / 2 - 0.085), tourner('y', -Math.PI / 4)), () => mitigeurDeBain(a, 0, H, 0, 0.2));
 };
 
 /** LA BAIGNOIRE-DOUCHE : la baignoire, sa paroi de verre et sa colonne. */

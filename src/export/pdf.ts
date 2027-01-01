@@ -109,6 +109,7 @@ import {
   circuitsDuDifferentiel,
   coffretDuPlan,
 } from '../geometry/nfc15100';
+import { avecSonNom } from '../geometry/empiles';
 import { auPluriel, type OrganeDuTableau } from '../geometry/coffret';
 import {
   circuitMarks,
@@ -160,7 +161,7 @@ import {
   type P3,
   type ScenePalette,
 } from '../geometry/scene3d';
-import { meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme, type RoomKind } from '../geometry/furniture';
+import { meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { ecarterLesGaines, type PoseGaine } from '../geometry/routing';
 import { matieresDesSols } from '../ui/maquette';
 import { accentsDesPieces, peinturesDesPieces, solsDesPieces } from '../ui/habillage';
@@ -7820,7 +7821,9 @@ function dessinerUneFace(
     const w = largeurDuTexte(texte, taille);
     occupees.push({ x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: y - 2, y1: y + taille + 1 });
   };
-  for (const m of wallFurniture(face, ctx.objects ?? [], solY)) {
+  // Son nom tapé passe avant ce que le scan a vu : voir `roomUse`.
+  const piecesNommees = (ctx.rooms ?? []).map((r) => ({ ...r, name: ctx.roomNames[r.id] }));
+  for (const m of wallFurniture(face, avecSonNom(ctx.objects ?? [], solY, piecesNommees), solY)) {
     const haut = Math.min(m.top, H);
     const bas = Math.min(m.base, haut);
     const contre = m.ecart <= 0.12;
@@ -7960,9 +7963,9 @@ function dessinerUneFace(
   for (const { m, haut, bas, larg } of etiquettesMeubles) {
     const taille = 7;
     const largeur = (t: string) => largeurDuTexte(t, taille);
-    // Le nom qu'on lui a donné : « Douche à l'italienne », pas « Baignoire »
-    // (revue « Marc ») ; et un évier de salle d'eau est un lavabo.
-    const nom = nomDuMeuble(m, ((ctx.rooms ?? []).find((r) => r.id === m.roomId) as { kind?: RoomKind } | undefined)?.kind ?? null);
+    // Le même nom que sur le plan (voir `avecSonNom`) : « Douche à l'italienne »,
+    // pas « Baignoire » (revue « Marc ») ; et un évier de salle d'eau est un lavabo.
+    const nom = nomDuMeuble(m);
     const cm = `h ${Math.round(m.top * 100)} cm`;
     const place = Math.max(0, larg - 6);
     // Une ligne si tout tient ; sinon le nom (abrégé au besoin) sur la

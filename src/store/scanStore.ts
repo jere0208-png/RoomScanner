@@ -164,7 +164,7 @@ import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
-import { rangerLaCuisine } from '../geometry/cuisineRelevee';
+import { rangerLaSalleDEau, rangerLeReleve } from '../geometry/salleDeBainsRelevee';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
@@ -231,7 +231,10 @@ import {
 } from '../geometry/electrical';
 import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
-import { deplacementDuBloc, emmenerLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
+import { cotesEntreVoisins } from '../geometry/cederLaPlace';
+import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
+import type { MeublesDuRetour } from './libelleDuGeste';
+import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
@@ -1802,13 +1805,13 @@ function separerLeMobilier(
   return suite;
 }
 
-/** `rangerLaCuisine` sur un plan gardé, étage par étage, et pour les seuls meubles relevés : ce qu'on a posé à la main ne se découpe pas. */
-function cuisinesRangees(objects: ObjectData[], walls: WallSeg[], rooms: readonly { id: string; niveau?: number }[]): ObjectData[] {
+/** `rangerLeReleve` sur un plan gardé, étage par étage, et pour les seuls meubles relevés : ce qu'on a posé à la main ne se découpe pas. */
+function meublesRanges(objects: ObjectData[], walls: WallSeg[], rooms: readonly { id: string; niveau?: number }[], ranger = rangerLeReleve<ObjectData>): ObjectData[] {
   const etage = (o: ObjectData) => niveauDe(rooms.find((r) => r.id === o.roomId));
   let out = objects;
   for (const n of new Set(objects.map(etage))) {
     const ici = out.filter((o) => etage(o) === n && duReleve(o.id));
-    const ranges = rangerLaCuisine(ici, walls.filter((w) => niveauDe(w) === n));
+    const ranges = ranger(ici, walls.filter((w) => niveauDe(w) === n));
     if (ranges === ici) continue;
     const avant = new Set(ici);
     out = [...out.filter((o) => !avant.has(o)), ...ranges];
@@ -1828,7 +1831,7 @@ function cuisinesRangees(objects: ObjectData[], walls: WallSeg[], rooms: readonl
  * AJOUTÉE À `migrateSave` : c'est ce qui la fait jouer sur les plans déjà
  * estampillés.
  */
-export const SCHEMA_PLAN = 2;
+export const SCHEMA_PLAN = 3;
 
 /** Un point du plan : deux coordonnées qui sont des nombres. */
 function pointSain(p: unknown): boolean {
@@ -1913,6 +1916,8 @@ function migrateSave(entree: SavedScan): SavedScan {
     if (plan !== brut.retouche.plan) brut = { ...brut, retouche: { ...brut.retouche, plan } };
   }
   // Déjà migré par cette version (ou une plus récente) : voir `SCHEMA_PLAN`.
+  const range = estampille(brut, 3);
+  // Version 2 : la cuisine est déjà découpée, il ne reste que la vasque et son meuble.
   const cuisineRangee = estampille(brut, 2);
   // Les migrations d'avant, version 1 : les rejouer écarterait des meubles que l'on a rapprochés depuis à la main.
   const aJour = estampille(brut, 1);
@@ -2043,9 +2048,9 @@ function migrateSave(entree: SavedScan): SavedScan {
     const objects = separerLeMobilier(s.objects, Array.isArray(s.rooms) ? s.rooms : undefined);
     if (objects !== s.objects) s = { ...s, objects };
   }
-  if (!cuisineRangee && s.objects.length >= 2) {
-    // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail (voir `rangerLaCuisine`).
-    const objects = cuisinesRangees(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : []);
+  if (!range && s.objects.length >= 2) {
+    // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail, la vasque et son meuble (voir `rangerLeReleve`).
+    const objects = meublesRanges(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : [], cuisineRangee ? rangerLaSalleDEau : rangerLeReleve);
     if (objects !== s.objects) s = { ...s, objects };
   }
   const fixtures = Array.isArray(s.fixtures) ? s.fixtures : [];
@@ -2100,7 +2105,7 @@ function migrateSave(entree: SavedScan): SavedScan {
     devient un nouvel objet : le chargement le voit et le réécrit une fois
     (voir `loadSaves`), et le lancement suivant saute tout ce qui précède.
   */
-  return cuisineRangee ? s : { ...s, schema: SCHEMA_PLAN };
+  return range ? s : { ...s, schema: SCHEMA_PLAN };
 }
 
 /** Les murs déjà relevés gardent leur face quand une pièce se colle derrière (`tenirLesFaces`). */
@@ -3205,9 +3210,21 @@ export function meubleTourne(obj: ObjectData, yaw: number): ObjectData | null {
   return { ...obj, transform: t };
 }
 
+/** Les meubles de son étage : celui du dessous n'arrête pas celui du dessus. */
+function duMemeEtage(st: { objects?: ObjectData[]; rooms: ScanState['rooms'] }, o: ObjectData): ObjectData[] {
+  const etage = (x: ObjectData) => niveauDe(st.rooms.find((r) => r.id === x.roomId));
+  return (st.objects ?? []).filter((x) => etage(x) === etage(o));
+}
+
+/** Ceux qui peuvent l'arrêter quand il grandit : pas ses propres chaises, qui lui font place. */
+function duMemeEtageSansSesChaises(st: { objects?: ObjectData[]; rooms: ScanState['rooms'] }, o: ObjectData): ObjectData[] {
+  const siennes = new Set(avecSesChaises(o.id, st.objects ?? []).slice(1));
+  return duMemeEtage(st, o).filter((x) => !siennes.has(x.id));
+}
+
 /** `resizeObjectSide` sans l'écriture : le meuble étiré, et l'aimant a-t-il pris ? */
 export function meubleEtire(
-  st: { walls: WallSeg[]; rooms: ScanState['rooms'] },
+  st: { walls: WallSeg[]; rooms: ScanState['rooms']; objects?: ObjectData[] },
   obj: ObjectData,
   cote: 'largeur+' | 'largeur-' | 'profondeur+' | 'profondeur-',
   distance: number,
@@ -3289,21 +3306,33 @@ export function meubleEtire(
   if (colle !== 0) {
     apres = Math.max(0.1, Math.min(12, apres + colle));
   }
-  const centre = {
-    x: fixe.x + n.x * (apres / 2),
-    z: fixe.z + n.z * (apres / 2),
+  const etire = (long_: number): ObjectData => {
+    const t = [...obj.transform];
+    t[12] = fixe.x + n.x * (long_ / 2);
+    t[14] = fixe.z + n.z * (long_ / 2);
+    const width = surLargeur ? long_ : obj.width;
+    const depth = surLargeur ? obj.depth : long_;
+    // La cote tirée à la main devient LA référence, comme celle qu'on
+    // tape : elle ne doit pas être reprise par l'ajustement en niche.
+    return { ...obj, width, depth, baseWidth: width, baseDepth: depth, transform: t };
   };
-  const t = [...obj.transform];
-  t[12] = centre.x;
-  t[14] = centre.z;
-  const width = surLargeur ? apres : obj.width;
-  const depth = surLargeur ? obj.depth : apres;
-  // La cote tirée à la main devient LA référence, comme celle qu'on
-  // tape : elle ne doit pas être reprise par l'ajustement en niche.
-  return {
-    objet: { ...obj, width, depth, baseWidth: width, baseDepth: depth, transform: t },
-    accroche: colle !== 0,
-  };
+  // Et le voisin l'arrête comme le mur : un meuble n'en traverse pas un autre.
+  let bute = false;
+  if (apres > avant) {
+    const voisins = voisinsQuiArretent(etire(avant), duMemeEtageSansSesChaises(st, obj));
+    const mord = (l: number) => voisins.some((x) => seGenent(etire(l), x));
+    if (mord(apres)) {
+      bute = true;
+      let [bon, trop] = [avant, apres];
+      while (trop - bon > 0.001) {
+        const l = (bon + trop) / 2;
+        if (mord(l)) trop = l;
+        else bon = l;
+      }
+      apres = bon;
+    }
+  }
+  return { objet: etire(apres), accroche: colle !== 0 || bute };
 }
 
 /**
@@ -3590,6 +3619,9 @@ let dernierRetour: string | null = null;
 export function cleDuDernierRetour(): string | null {
   return dernierRetour;
 }
+/** Les meubles avant et après ce geste : de quoi dire LESQUELS reviennent (voir `libelleDuRetour`). */
+let meublesDuRetour: MeublesDuRetour | null = null;
+export const meublesDuDernierRetour = (): MeublesDuRetour | null => meublesDuRetour;
 let lastKey = '';
 let lastAt = 0;
 
@@ -4966,6 +4998,8 @@ export interface ScanState {
   /** Cale le meuble dans sa niche (voir `calerDansLaNiche`). */
   calerMeuble: (id: string) => void;
   setObjectHeight: (id: string, height?: number, base?: number) => void;
+  /** La largeur et les deux bords du meuble du dessous, ou du dessus (voir `commeCeluiDuDessous`). */
+  memeLargeur: (id: string) => void;
   /**
    * ÉTIRE UN MEUBLE PAR UN DE SES CÔTÉS, le côté opposé restant en place.
    *
@@ -5602,6 +5636,27 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       icone: 'rooms',
       famille: 'trace',
     });
+  };
+
+  /** Ceux qu'on aligne : les chaises d'une table choisie suivent leur table (voir `sansLesChaises`). */
+  const pourEux = (ids: string[]) => {
+    const restent = sansLesChaises(ids, get().objects);
+    return get().objects.filter((o) => restent.includes(o.id));
+  };
+  const rangerAvecSesChaises = (vers: ReadonlyMap<string, { x: number; z: number }>, cle: string) => {
+    // Lues avant que rien ne bouge : une table passée près d'une autre lui prendrait les siennes.
+    const tablees = new Map([...vers.keys()].map((id) => [id, tableeDe(get().objects.find((o) => o.id === id), get().objects)]));
+    // Le point de reprise est posé : les chaises sont la queue du geste, pas un de plus.
+    suiteDuGeste = true;
+    try {
+      for (const [id, p] of vers) {
+        const tablee = tablees.get(id) ?? null;
+        get().rangerMeuble(id, p.x, p.z, cle, true, tablee?.chaises.map((c) => c.id));
+        get().suivreLaTable(tablee, cle);
+      }
+    } finally {
+      suiteDuGeste = false;
+    }
   };
 
   /** Un geste discret qui, au bout du compte, n'a rien changé : ni point de reprise, ni « à enregistrer ». */
@@ -6446,7 +6501,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const objects: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
       separerLeMobilier(
         // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
-        rangerLaCuisine(
+        rangerLeReleve(
           // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
           reunirLesCanapesDAngle(sansMeublesEnDouble(entrants.filter((o) => !placardsEtage.meublesDuPlacard.has(o.id)))).map((o) => {
             const t = [...o.transform];
@@ -11074,6 +11129,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La clé reste à l'historique : l'état du magasin ne la porte pas.
       const { cle, renomme, jeton, copie, ...prev } = instantane;
       const st = get();
+      meublesDuRetour = { avant: prev.objects, apres: st.objects, sol: solDesMurs(st.walls), rooms: st.rooms };
       const echange = echangerLesPassages(jeton);
       // Ce qu'on quitte part dans l'avenir : « Refaire » le ressortira.
       avenir.push({
@@ -11117,6 +11173,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       lastKey = '';
       const { cle, renomme, jeton, copie, ...suite } = instantane;
       const st = get();
+      meublesDuRetour = { avant: st.objects, apres: suite.objects, sol: solDesMurs(st.walls), rooms: st.rooms };
       const echange = echangerLesPassages(jeton);
       // Et le voyage se fait dans les deux sens : ce qu'on quitte en
       // avançant redevient annulable.
@@ -11673,7 +11730,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const meublesVenus: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
           // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
-          rangerLaCuisine(
+          rangerLeReleve(
             // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
             reunirLesCanapesDAngle(sansMeublesEnDouble(meublesDuPassage)).map((o) => {
               const t = [...o.transform];
@@ -12279,7 +12336,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const objects: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
           // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
-          rangerLaCuisine(
+          rangerLeReleve(
             // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
             reunirLesCanapesDAngle(sansMeublesEnDouble(incomingObjects.filter((o) => !placards.meublesDuPlacard.has(o.id)))).map((o) => ({
               ...o,
@@ -14528,6 +14585,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const essai = { ...obj, transform: t };
         return !st.objects.some((o) => o.id !== obj.id && seGenent(essai, o));
       };
+      // Une table se copie avec ses chaises, s'il y a la place pour toutes ; sinon seule, comme avant.
+      const tablee = contour ? tableeDe(obj, st.objects) : null;
+      if (tablee && contour) {
+        const { walls } = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === obj.roomId)) ?? st.niveauCourant);
+        const copie = placeDeLaCopie(tablee, walls, facesDesMurs(walls), contour, st.objects)?.map((o, i) => ({
+          ...o,
+          id: `mb-${Date.now()}-${i}${Math.random().toString(36).slice(2, 6)}`,
+        }));
+        if (copie) {
+          pushHistory(`copieMeuble:${copie[0].id}`);
+          set({ objects: [...st.objects, ...copie], dirty: true });
+          return copie[0].id;
+        }
+      }
       const cible =
         pas.find((p) => dansLaPiece(p) && libre(p)) ?? pas.find(dansLaPiece) ?? pas[0];
       const nouvel = `mb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -14591,7 +14662,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({ objects: st.objects.map((x) => (x.id === id ? neuf : x)), dirty: true });
       // Aux cotes du catalogue, il se range sous le même « Annuler ». Un meuble
       // relevé garde ses cotes : sa place est la mesure, il ne bouge pas.
-      if (!releve) get().rangerMeuble(id, t[12], t[14], undefined, true);
+      if (releve) return;
+      // Une table pour une autre : les chaises se replacent autour. Pour un lit, elles restent.
+      const tablee = neuf.category === 'table' ? tableeDe(o, st.objects) : null;
+      get().rangerMeuble(id, t[12], t[14], undefined, true, tablee?.chaises.map((c) => c.id));
+      get().suivreLaTable(tablee, `remplacer:${id}`);
     },
 
     removeObject: (id) => {
@@ -14616,21 +14691,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     alignerMeubles: sansTraceSiRien<Parameters<ScanState['alignerMeubles']>>((ids, mode, rot) => {
-      const meubles = get().objects.filter((o) => ids.includes(o.id));
-      const vers = cibleDAlignement(meubles, mode, rot);
+      const vers = cibleDAlignement(pourEux(ids), mode, rot);
       if (vers.size === 0) return;
       // Un seul point de reprise pour tout le geste ; chacun se range ensuite
       // comme au lâcher du doigt : le mur l'arrête, le voisin ne se traverse pas.
       pushHistory('alignerMeubles');
-      for (const [id, p] of vers) get().rangerMeuble(id, p.x, p.z, 'alignerMeubles', true);
+      rangerAvecSesChaises(vers, 'alignerMeubles');
     }),
 
     repartirMeubles: sansTraceSiRien<Parameters<ScanState['repartirMeubles']>>((ids, axe, rot) => {
-      const meubles = get().objects.filter((o) => ids.includes(o.id));
-      const vers = cibleDeRepartition(meubles, axe, rot);
+      const vers = cibleDeRepartition(pourEux(ids), axe, rot);
       if (vers.size === 0) return;
       pushHistory('repartirMeubles');
-      for (const [id, p] of vers) get().rangerMeuble(id, p.x, p.z, 'repartirMeubles', true);
+      rangerAvecSesChaises(vers, 'repartirMeubles');
     }),
 
     deplacerMeubles: sansTraceSiRien<Parameters<ScanState['deplacerMeubles']>>((ids, dx, dz, opts) => {
@@ -15169,9 +15242,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st0 = get();
       const o0 = st0.objects.find((o) => o.id === id);
       const centre = o0 ? horsDesMurs(st0, { ...o0, width, depth }) : null;
+      // Et ses voisins lui font place, ou l'arrêtent (`cederLaPlace`) : élargi contre le lave-linge, il entrait dedans.
+      const voisins = o0 ? duMemeEtageSansSesChaises(st0, o0) : [];
+      const tablee = tableeDe(o0, st0.objects);
+      const elargi = o0 && { ...o0, width, depth, transform: o0.transform.map((v, i) => (centre && i === 12 ? centre.x : centre && i === 14 ? centre.z : v)) };
+      const arrete =
+        o0 && voisinsQuiArretent(o0, voisins).some((x) => seGenent(elargi!, x))
+          ? cotesEntreVoisins(o0, width, depth, voisins, jeuDuNiveau(st0, niveauDe(st0.rooms.find((r) => r.id === o0.roomId))))
+          : null;
+      const pousses = new Map(arrete?.voisins.map((v) => [v.id, v]));
       set({
         objects: get().objects.map((o) => {
-          if (o.id !== id) return o;
+          if (o.id !== id) return pousses.get(o.id) ?? o;
+          if (arrete) return arrete.objet;
           const t = [...o.transform];
           if (centre) {
             t[12] = centre.x;
@@ -15184,6 +15267,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }),
         dirty: true,
       });
+      get().suivreLaTable(tablee, `resize:${id}`);
     }),
 
     calerMeuble: (id) => {
@@ -15195,6 +15279,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!cale) return;
       pushHistory(`caler:${id}`);
       set({ objects: st.objects.map((x) => (x.id === id ? cale : x)), dirty: true });
+    },
+
+    memeLargeur: (id) => {
+      const st = get();
+      const o = st.objects.find((x) => x.id === id);
+      if (!o || estVerrouille(o)) return;
+      const r = commeCeluiDuDessous(o, duMemeEtage(st, o), jeuDuNiveau(st, niveauDe(st.rooms.find((p) => p.id === o.roomId))));
+      // La garde AVANT le point de reprise : voir `annulerunefois`.
+      if (!r) return;
+      pushHistory(`memeLargeur:${id}`);
+      const poses = new Map([r.objet, ...r.voisins].map((x) => [x.id, x]));
+      set({ objects: st.objects.map((x) => poses.get(x.id) ?? x), dirty: true });
     },
 
     setObjectHeight: (id, height, base) => {
@@ -15244,6 +15340,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             if (!(h > 0.05)) return;
           }
         }
+        // Entre celui du dessous et celui du dessus : un meuble n'en traverse pas un autre.
+        const sol = solDesMurs(st0.walls);
+        const tient = hauteurEntreVoisins(o, h, b - sol, base !== undefined, duMemeEtage(st0, o), sol);
+        if (!tient) return;
+        h = tient.height;
+        b = tient.base + sol;
       }
       pushHistory(`objectHeight:${id}`);
       set({

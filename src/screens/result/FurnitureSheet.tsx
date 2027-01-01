@@ -48,7 +48,7 @@ import Svg, { Path as SvgPath } from 'react-native-svg';
 import { estSombre, PLAFOND_BARRE, useTheme } from '../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardInset } from '../../components/Sheet';
-import { CATALOGUE, articlesDeLaFamille, cleSurMesure, famillesDuMeuble, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
+import { CATALOGUE, articlesDeLaFamille, catalogItem, cleSurMesure, famillesDuMeuble, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
 import { meridienneDe, symboleDuMeuble } from '../../geometry/furniture';
 import { RegardDuCatalogue, type Place } from './regardDuCatalogue';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
@@ -539,6 +539,7 @@ const TuileMeuble = React.memo(function Tuile({
   // Ses gestes sont pris une fois pour toutes (voir `pan`) : seule sa place dans la liste la redessine.
 }, (a, b) => a.item === b.item && a.famille === b.famille && a.rang === b.rang && a.rangs === b.rangs && a.premiere === b.premiere);
 
+const SANS_PLAQUE_EN_TETE: readonly string[] = [];
 const TITRE_AJOUT = 'Ajouter un meuble';
 
 export function FurnitureSheet({
@@ -552,12 +553,19 @@ export function FurnitureSheet({
   poseValide = true,
   titre = TITRE_AJOUT,
   familleConseillee = null,
+  plaqueEnTete = SANS_PLAQUE_EN_TETE,
 }: {
   /**
    * LA FAMILLE DE LA PIÈCE CHOISIE — peaufinage MEUBLES : depuis la chambre,
    * le catalogue s'ouvre sur les meubles de chambre (« Tout » rend le reste).
    */
   familleConseillee?: string | null;
+  /**
+   * LES FAMILLES QUE LA PLAQUE DE CUISSON OUVRE — tranché par les superviseurs :
+   * dans une cuisine où le scan n'en a pas vu, elle est la première à prendre.
+   * Sans message, et rien ne se pose tout seul.
+   */
+  plaqueEnTete?: readonly string[];
   /** Le titre de la feuille : « Remplacer … par » quand on remplace un meuble. */
   titre?: string;
   visible: boolean;
@@ -724,10 +732,13 @@ export function FurnitureSheet({
   */
   const resultats = React.useMemo(() => CATALOGUE.map((famille) => ({
     famille,
-    trouves: (familleChoisie === famille.name ? articlesDeLaFamille(famille) : famille.items).filter((i) =>
-      matchItem(i, quete, famillesDuMeuble(i.key).join(' ')),
-    ),
-  })).filter((r) => r.trouves.length > 0), [quete, familleChoisie]);
+    trouves: (familleChoisie !== famille.name
+      ? famille.items
+      : quete.trim() || !plaqueEnTete.includes(famille.name)
+        ? articlesDeLaFamille(famille)
+        : [catalogItem('plaque')!, ...articlesDeLaFamille(famille).filter((i) => i.key !== 'plaque')]
+    ).filter((i) => matchItem(i, quete, famillesDuMeuble(i.key).join(' '))),
+  })).filter((r) => r.trouves.length > 0), [quete, familleChoisie, plaqueEnTete]);
   const montres = resultats.filter((r) => !familleChoisie || r.famille.name === familleChoisie);
   /*
     LA FENÊTRE D'ABORD, LA SUITE JUSTE APRÈS : deux douzaines de tuiles, puis
