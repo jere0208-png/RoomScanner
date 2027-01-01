@@ -253,12 +253,12 @@ describe('Sous « Mesures »', () => {
     ouvrirLesMesures('frigo');
     expect(barre().onMemeLargeur).toBeUndefined();
   });
-  it('une mesure retenue par un voisin dit par qui ; la suivante, qui tient, l’efface', () => {
+  it('une mesure retenue par un voisin dit laquelle passe et quoi faire ; la suivante, qui tient, l’efface', () => {
     ouvrir([BAS, FOUR, HAUT]);
     ouvrirLesMesures('four');
     act(() => barre().onHeight!(0.9));
     expect(le('four').height).toBeCloseTo(0.55, 2);
-    expect(barre().bloque).toBe('Arrêté par : Meuble haut');
+    expect(barre().bloque).toBe('0,55 m au plus : remontez le meuble haut.');
     act(() => barre().onHeight!(0.4));
     expect(le('four').height).toBeCloseTo(0.4, 2);
     expect(barre().bloque).toBeNull();

@@ -6,10 +6,10 @@
  * peut aller sans en traverser un autre.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { facesDesMurs, glisseDessous, solDesMurs, type WallSeg } from './floorplan';
+import { voisinsEcartes, type Lieu } from './cederLaPlace';
+import { glisseDessous, solDesMurs } from './floorplan';
 import { nomDuMeuble } from './furniture';
 import { seGenent } from './niche';
-import { poserLibre } from './poser';
 
 /** Son dessous au-dessus d'un mètre dix : on passe dessous, c'est un meuble haut. */
 const EN_HAUT = 1.1;
@@ -21,7 +21,7 @@ export const basDuMeuble = (o: ObjectData, sol: number): number => o.transform[1
 const estUnRangement = (o: ObjectData) => /storage/i.test(o.category);
 
 /** Le même endroit du sol, sans regarder la hauteur. */
-function surLaMemePlace(o: ObjectData, x: ObjectData): boolean {
+export function surLaMemePlace(o: ObjectData, x: ObjectData): boolean {
   const t = [...o.transform];
   t[13] = x.transform[13];
   return seGenent({ ...o, transform: t }, x);
@@ -114,18 +114,18 @@ export const voisinsQuiArretent = (o: ObjectData, objets: readonly ObjectData[])
       !(o.category === 'chair' && glisseDessous(o, x)),
   );
 
-/** Celui dans lequel ces mesures le feraient entrer : l'écran le nomme, au lieu de changer le chiffre sans un mot. */
-export function quiArrete(
+/** Ceux dans lesquels ces mesures le feraient entrer : l'écran les nomme, au lieu de changer le chiffre sans un mot. */
+export function quiArretent(
   o: ObjectData,
   voulu: { width?: number; depth?: number; height?: number; base?: number },
   objets: readonly ObjectData[],
   sol: number,
-): ObjectData | null {
+): ObjectData[] {
   const height = voulu.height ?? o.height;
   const t = [...o.transform];
   t[13] = sol + (voulu.base ?? basDuMeuble(o, sol)) + height / 2;
   const m = { ...o, width: voulu.width ?? o.width, depth: voulu.depth ?? o.depth, height, transform: t };
-  return voisinsQuiArretent(o, objets).find((x) => seGenent(m, x)) ?? null;
+  return voisinsQuiArretent(o, objets).filter((x) => seGenent(m, x));
 }
 
 /**
@@ -157,69 +157,19 @@ export function hauteurEntreVoisins(
 }
 
 /**
- * SA LARGEUR ET SA PROFONDEUR, entre ses voisins et ses murs. Il garde la
- * mesure tapée et grandit du côté libre ; serré des deux côtés, il prend toute
- * la place et pas plus.
- */
-export function cotesEntreVoisins(
-  o: ObjectData,
-  width: number,
-  depth: number,
-  objets: readonly ObjectData[],
-  walls: WallSeg[],
-): ObjectData {
-  const cap = Math.atan2(o.transform[2], o.transform[0]);
-  const [cos, sin] = [Math.cos(cap), Math.sin(cap)];
-  const faces = facesDesMurs(walls);
-  const voisins = voisinsQuiArretent(o, objets);
-  const horsDesMurs = (m: ObjectData) =>
-    poserLibre({ x: m.transform[12], z: m.transform[14] }, { width: m.width, depth: m.depth, yaw: cap }, walls, faces).valide;
-  const tenait = horsDesMurs(o);
-  const libre = (m: ObjectData) => !voisins.some((x) => seGenent(m, x)) && (!tenait || horsDesMurs(m));
-  const parts = [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1];
-  // Le long de sa largeur et de sa profondeur, du plus petit écart au plus grand.
-  const ecarts = parts
-    .flatMap((a) => parts.map((b) => [a, b]))
-    .sort((p, q) => Math.abs(p[0]) + Math.abs(p[1]) - Math.abs(q[0]) - Math.abs(q[1]));
-  const essayer = (k: number): ObjectData | null => {
-    const w = o.width + (width - o.width) * k;
-    const d = o.depth + (depth - o.depth) * k;
-    for (const [a, b] of ecarts) {
-      const u = (a * (w - o.width)) / 2;
-      const v = (b * (d - o.depth)) / 2;
-      const t = [...o.transform];
-      t[12] += u * cos - v * sin;
-      t[14] += u * sin + v * cos;
-      const m = { ...o, width: w, depth: d, baseWidth: w, baseDepth: d, transform: t };
-      if (libre(m)) return m;
-    }
-    return null;
-  };
-  let mieux = essayer(1);
-  if (mieux) return mieux;
-  mieux = o;
-  for (let bon = 0, pas = 0.5; pas > 0.001; pas /= 2) {
-    const m = essayer(bon + pas);
-    if (!m) continue;
-    bon += pas;
-    mieux = m;
-  }
-  return mieux;
-}
-
-/**
  * LA MÊME LARGEUR QUE CELUI DU DESSOUS, ou du dessus : ses deux bords sur les
  * siens, son dos où il est. Entre meubles de cuisine seulement : un four n'a
- * pas à prendre la largeur d'un placard. `null` : c'est déjà le cas, personne
- * en face, ou un voisin empêche.
+ * pas à prendre la largeur d'un placard. Les voisins lui font place, comme
+ * pour une mesure tapée. `null` : c'est déjà le cas, personne en face, ou un
+ * voisin ne peut pas céder.
  */
 export function commeCeluiDuDessous(
   o: ObjectData,
   objets: readonly ObjectData[],
-  walls: WallSeg[],
-): { autre: ObjectData; enBas: boolean; objet: ObjectData } | null {
+  lieu: Lieu,
+): { autre: ObjectData; enBas: boolean; objet: ObjectData; voisins: ObjectData[] } | null {
   if (!estUnRangement(o)) return null;
-  const sol = solDesMurs(walls);
+  const sol = solDesMurs(lieu.walls);
   const enBas = basDuMeuble(o, sol) >= EN_HAUT;
   const cap = Math.atan2(o.transform[2], o.transform[0]);
   const [cos, sin] = [Math.cos(cap), Math.sin(cap)];
@@ -241,5 +191,6 @@ export function commeCeluiDuDessous(
   t[12] += u * cos;
   t[14] += u * sin;
   const objet = { ...o, width: autre.width, baseWidth: autre.width, transform: t };
-  return voisinsQuiArretent(o, objets).some((x) => seGenent(objet, x)) ? null : { autre, enBas, objet };
+  const voisins = voisinsEcartes(o, objet, objets, lieu);
+  return voisins && { autre, enBas, objet, voisins };
 }

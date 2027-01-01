@@ -66,8 +66,6 @@ describe('une cote saisie agrandit le meuble vers la pièce, pas dans le mur', (
   });
 
   it('le lit élargi ne traverse pas le mur est', () => {
-    // Sans ses chevets : pris entre eux, ce sont eux qui l'arrêtent (voir `troisempiles`).
-    useScanStore.setState({ objects: st().objects.filter((o) => o.modele !== 'chevet') });
     st().resizeObject(LIT, 1.66, 2.1);
     const o = meuble(LIT);
     expect(o.width).toBe(1.66);

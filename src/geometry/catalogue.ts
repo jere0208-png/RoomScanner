@@ -468,13 +468,23 @@ export function catalogItem(key: string): CatalogItem | undefined {
 
 /** Les noms du catalogue qui ne sont pas au masculin singulier : « Baignoire posé » se lisait comme une faute. */
 const AU_FEMININ =
-  /^(affiche|armoire|baignoire|banquette|barre|bibliothèque|cave|chaise|chaudière|cheminée|coiffeuse|colonne|commode|console|desserte|double vasque|douche|étagère|grande|horloge|hotte|imprimante|jardinière|lampe|méridienne|patères|piscine|planche|plante|plaque|pompe|poubelle|table|télévision|vitrine|voiture)(?=$|[ -])/i;
-const AU_PLURIEL = /^(cadres|lits|patères|rideaux)(?=$|[ -])/i;
+  /^(affiche|armoire|baignoire|banquette|barre|bibliothèque|cave|chaise|chaudière|cheminée|coiffeuse|colonne|commode|console|desserte|double vasque|douche|étagère|grande|horloge|hotte|imprimante|jardinière|lampe|machine|méridienne|patères|piscine|planche|plante|plaque|pompe|poubelle|table|télévision|vitrine|voiture)(?=$|[ -])/i;
+const AU_PLURIEL = /^(cadres|lits|patères|rideaux|WC)(?=$|[ -])/i;
 
 /** « Lavabo posé », « Baignoire posée ». Le nom d'un meuble sur mesure est tapé à la main : son genre ne se sait pas. */
 export function motDeLaPose({ key, label }: Pick<CatalogItem, 'key' | 'label'>): string {
   if (!catalogItem(key)) return 'Meuble posé';
   return `${label} posé${AU_FEMININ.test(label) ? 'e' : ''}${AU_PLURIEL.test(label) ? 's' : ''}`;
+}
+
+/** « la table de chevet », « l’armoire 2 portes », « une chaise » : le nom dans une phrase. */
+export function avecArticle(nom: string, article: 'le' | 'un'): string {
+  // Un sigle garde ses capitales : « les WC ».
+  const bas = /^[A-Z]{2}/.test(nom) ? nom : nom.charAt(0).toLowerCase() + nom.slice(1);
+  if (AU_PLURIEL.test(nom)) return `les ${bas}`;
+  if (article === 'le' && /^([aeiouyàâéèêëîïôöùûü]|horloge)/i.test(nom)) return `l’${bas}`;
+  const f = AU_FEMININ.test(nom);
+  return `${article === 'un' ? (f ? 'une' : 'un') : f ? 'la' : 'le'} ${bas}`;
 }
 
 /*

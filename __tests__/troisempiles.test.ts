@@ -23,6 +23,7 @@ const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSe
   id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: SOL + 1.25, deuxFaces: true,
 });
 const MURS = [mur('n', 0, 0, 5, 0), mur('e', 5, 0, 5, 4), mur('s', 5, 4, 0, 4), mur('w', 0, 4, 0, 0)];
+const LIEU = { walls: MURS, openings: [], rooms: [] };
 const meuble = (id: string, category: string, x: number, width: number, depth: number, height: number, base = 0): ObjectData =>
   ({ id, category, width, depth, height, roomId: 'r', transform: [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x, SOL + base + height / 2, 0.07 + depth / 2, 1] }) as ObjectData;
 const BAS = meuble('bas', 'storage', 2, 1.2, 0.6, 0.9);
@@ -180,23 +181,23 @@ describe('« Même largeur que le meuble bas »', () => {
   it('ses deux bords sur ceux du bas, son dos où il est, et un seul « Annuler »', () => {
     const objets = [bas, HAUT];
     poser(objets);
-    const r = commeCeluiDuDessous(HAUT, objets, MURS)!;
+    const r = commeCeluiDuDessous(HAUT, objets, LIEU)!;
     expect([r.autre.id, r.enBas]).toEqual(['bas', true]);
     st().memeLargeur('haut');
     const m = le('haut');
     expect([bord(m, -1), bord(m, 1)].map((n) => +n.toFixed(3))).toEqual([bord(bas, -1), bord(bas, 1)].map((n) => +n.toFixed(3)));
     expect(m.transform[14]).toBeCloseTo(HAUT.transform[14], 6);
     expect(m.depth).toBe(0.36);
-    expect(commeCeluiDuDessous(m, [bas, m], MURS)).toBeNull();
+    expect(commeCeluiDuDessous(m, [bas, m], LIEU)).toBeNull();
     st().undo();
     expect(le('haut').width).toBe(1);
     expect(le('haut').transform[12]).toBe(2);
   });
-  it('pas pour un four, ni pour un meuble seul, ni quand un voisin empêche', () => {
-    expect(commeCeluiDuDessous(FOUR, TOUS, MURS)).toBeNull();
-    expect(commeCeluiDuDessous(HAUT, [HAUT, LINGE], MURS)).toBeNull();
-    const voisin = meuble('voisin', 'storage', 2.8, 0.55, 0.36, 0.72, 1.45);
-    expect(commeCeluiDuDessous(HAUT, [bas, HAUT, voisin], MURS)).toBeNull();
+  it('pas pour un four, ni pour un meuble seul, ni quand un voisin ne peut pas céder', () => {
+    expect(commeCeluiDuDessous(FOUR, TOUS, LIEU)).toBeNull();
+    expect(commeCeluiDuDessous(HAUT, [HAUT, LINGE], LIEU)).toBeNull();
+    const voisin = { ...meuble('voisin', 'storage', 2.8, 0.55, 0.36, 0.72, 1.45), verrou: true } as ObjectData;
+    expect(commeCeluiDuDessous(HAUT, [bas, HAUT, voisin], LIEU)).toBeNull();
   });
   it('verrouillé, il ne bouge pas', () => {
     poser([bas, { ...HAUT, verrou: true } as ObjectData]);

@@ -230,7 +230,8 @@ import {
 } from '../geometry/electrical';
 import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
-import { commeCeluiDuDessous, cotesEntreVoisins, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
+import { cotesEntreVoisins } from '../geometry/cederLaPlace';
+import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
 import { deplacementDuBloc, emmenerLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
@@ -15137,17 +15138,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st0 = get();
       const o0 = st0.objects.find((o) => o.id === id);
       const centre = o0 ? horsDesMurs(st0, { ...o0, width, depth }) : null;
-      // Et ses voisins l'arrêtent aussi : élargi contre le lave-linge, il entrait dedans.
+      // Et ses voisins lui font place, ou l'arrêtent (`cederLaPlace`) : élargi contre le lave-linge, il entrait dedans.
       const voisins = o0 ? duMemeEtage(st0, o0) : [];
       const elargi = o0 && { ...o0, width, depth, transform: o0.transform.map((v, i) => (centre && i === 12 ? centre.x : centre && i === 14 ? centre.z : v)) };
       const arrete =
         o0 && voisinsQuiArretent(o0, voisins).some((x) => seGenent(elargi!, x))
-          ? cotesEntreVoisins(o0, width, depth, voisins, jeuDuNiveau(st0, niveauDe(st0.rooms.find((r) => r.id === o0.roomId))).walls)
+          ? cotesEntreVoisins(o0, width, depth, voisins, jeuDuNiveau(st0, niveauDe(st0.rooms.find((r) => r.id === o0.roomId))))
           : null;
+      const pousses = new Map(arrete?.voisins.map((v) => [v.id, v]));
       set({
         objects: get().objects.map((o) => {
-          if (o.id !== id) return o;
-          if (arrete) return arrete;
+          if (o.id !== id) return pousses.get(o.id) ?? o;
+          if (arrete) return arrete.objet;
           const t = [...o.transform];
           if (centre) {
             t[12] = centre.x;
@@ -15177,11 +15179,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st = get();
       const o = st.objects.find((x) => x.id === id);
       if (!o || estVerrouille(o)) return;
-      const r = commeCeluiDuDessous(o, duMemeEtage(st, o), st.walls);
+      const r = commeCeluiDuDessous(o, duMemeEtage(st, o), jeuDuNiveau(st, niveauDe(st.rooms.find((p) => p.id === o.roomId))));
       // La garde AVANT le point de reprise : voir `annulerunefois`.
       if (!r) return;
       pushHistory(`memeLargeur:${id}`);
-      set({ objects: st.objects.map((x) => (x.id === id ? r.objet : x)), dirty: true });
+      const poses = new Map([r.objet, ...r.voisins].map((x) => [x.id, x]));
+      set({ objects: st.objects.map((x) => poses.get(x.id) ?? x), dirty: true });
     },
 
     setObjectHeight: (id, height, base) => {

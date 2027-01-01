@@ -188,7 +188,8 @@ import {
 } from '../geometry/volumes';
 import { buyingList, pullSchedule } from '../geometry/conduits';
 import { frCategory, meridienneDe } from '../geometry/furniture';
-import { commeCeluiDuDessous, nomDansLaPile, quiArrete } from '../geometry/empiles';
+import { phraseDuRetenu } from '../geometry/cederLaPlace';
+import { commeCeluiDuDessous, nomDansLaPile } from '../geometry/empiles';
 import { pieceDuMeubleDansLePlan } from '../geometry/exploration';
 import {
   battantsDesPortes,
@@ -3533,17 +3534,18 @@ export function ResultScreen() {
   const ficheDite: { alarme: boolean; place: number; fiche: React.JSX.Element | null } = { alarme: false, place: 0, fiche: null };
   /** Son nom sur la fiche, le même que sur la carte qui l'a fait choisir : « Meuble haut ». */
   const nomEnPile = (o: ObjectData) => nomDansLaPile(o, objects, solDesMurs(walls));
-  /** Le meuble qui a retenu la dernière mesure tapée : son chiffre change, on dit pourquoi. */
+  /** La dernière mesure tapée n'est pas passée : le chiffre change, on dit pourquoi et quoi faire. */
   const [retenu, setRetenu] = useState<{ objet: ObjectData | undefined; par: string } | null>(null);
   const mesurer = (o: ObjectData, v: { width?: number; depth?: number; height?: number; base?: number }) => {
-    const par = quiArrete(o, v, objects, solDesMurs(walls));
     if (v.width !== undefined && v.depth !== undefined) resizeObject(o.id, v.width, v.depth);
     else setObjectHeight(o.id, v.height, v.base);
-    setRetenu(par && { objet: useScanStore.getState().objects.find((x) => x.id === o.id), par: `Arrêté par : ${nomEnPile(par)}` });
+    const objet = useScanStore.getState().objects.find((x) => x.id === o.id);
+    const par = objet ? phraseDuRetenu(o, objet, v, objects, solDesMurs(walls)) : null;
+    setRetenu(par ? { objet, par } : null);
   };
   /** Le meuble haut au-dessus du bas, d'un appui : même largeur, mêmes bords. */
   const memeLargeur = (o: ObjectData) => {
-    const r = estVerrouille(o) ? null : commeCeluiDuDessous(o, objects, walls);
+    const r = estVerrouille(o) ? null : commeCeluiDuDessous(o, objects, { walls, openings, rooms });
     if (!r) return undefined;
     const nom = nomEnPile(r.autre);
     return {
