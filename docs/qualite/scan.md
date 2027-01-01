@@ -301,6 +301,8 @@ RÉEL, reconstitué en partie : les deux murs du patron montent 40 fois sur 40, 
 
 CE QUI CÈDE ENCORE
 - Scan pressé, sans carte : un mur en épi dont on n'a rien vu au-dessus ; un rampant lu à tort (`pente`) ; un refend derrière une bibliothèque. C'est l'essentiel des 14.
+- JUGÉE le 01/01/2027, tirage neuf et 13 pièges : acceptée avec deux retouches, faites. (1) Le bas d'une PENTE DOUCE passait pour le dessous d'un coffre : la règle ne vaut plus que pour un plafond lu à plat (18 murs de pied montés sur 36 en scan pressé, 11 ensuite). (2) Un mur de 90 cm sous un faux plafond à son ras montait : on n'ôte plus 40 cm à chaque bout d'un petit mur (36 sur 72, puis 31). Bilan pressé, sans carte puis avec : vrais murs restés bas 78 et 22 sur 540 (9d511da 144 et 81) ; murs bas montés à tort 76 et 75 sur 480 (9d511da 49 et 24, avant lui 84 et 131). « Les mêmes que 9d511da » ne vaut donc que pour les familles du tableau ci-dessus, pas pour les pièges.
+- À faire un jour : « Hauteur » sur un mur plein ; une cloison montée à tort, sans porte ni fenêtre, ne se baisse pas seule.
 - LE PRIX, en scan pressé et avec la carte (36 pièces par ligne) : cloison de 2,10 à 2,25 m qui porte une porte, 15 montées (9d511da 2, avant lui 15) ; cloison au bord du relevé, rien derrière elle, 22 (1, puis 23). Rien ne les distingue d'un vrai mur coupé.
 - Sans carte : un mur en épi de plus de 2,30 m sous un faux plafond à peine regardé monte 8 fois sur 36 (0 avec 9d511da). Avec la carte, jamais.
 - PAS ESSAYÉ : un vrai iPhone ; deux passages réunis, où « le même centimètre » peut se perdre.

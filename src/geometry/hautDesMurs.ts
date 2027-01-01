@@ -195,7 +195,7 @@ export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, pl
   const peuVu = () => (sArreteNet(milieu) ? { doute: true as const } : {});
   if (H === undefined) return peuVu();
   // Le dessous d'un coffre, sans doute : on n'a rien vu du vrai plafond.
-  if (Math.abs(H) < ARASE && !profond(couches.filter((p) => Math.abs(p.v - H) < ARASE), longueur)) return {};
+  if (H === plafond && Math.abs(H) < ARASE && !profond(couches.filter((p) => Math.abs(p.v - H) < ARASE), longueur)) return {};
   if (H < REMPLI.depuis) return { monte: Math.max(0, H) };
   // Trop loin pour un mur que RoomPlan aurait mal coupé : c'est un mur bas.
   if (H > MONTE.max) return { monte: 0 };
@@ -278,7 +278,7 @@ function peuRegarde(points: readonly PointDuHaut[], longueur: number): Pick<Haut
  * si, et tout du long. Près des bouts, ce qu'on voit au loin est le coffre du mur d'à côté.
  */
 function profond(auRas: readonly PointDuHaut[], longueur: number): boolean {
-  return new Set(auRas.filter((p) => p.w > 0.6 && p.u > 0.4 && p.u < longueur - 0.4).map((p) => Math.floor(p.u / COL))).size >= 2;
+  return new Set(auRas.filter((p) => p.w > 0.6 && p.u > Math.min(0.4, longueur * 0.25) && p.u < longueur - Math.min(0.4, longueur * 0.25)).map((p) => Math.floor(p.u / COL))).size >= 2;
 }
 /**
  * LE MUR CONTINUE AU-DESSUS DE LA COUPE, dans son propre plan, sur quinze centimètres au moins

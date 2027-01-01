@@ -11,7 +11,7 @@
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined), removeItem: jest.fn(async () => undefined) }));
 
 import type { HautDeMur, ScanResult, SurfaceData } from 'react-native-room-scan';
-import { avecLesHautsDesMurs, deplierLeHaut, lireLeDessus } from '../src/geometry/hautDesMurs';
+import { avecLesHautsDesMurs, deplierLeHaut, lireLeDessus, monteeDuMur, type PointDuHaut } from '../src/geometry/hautDesMurs';
 import { useScanStore } from '../src/store/scanStore';
 import { CONDITIONS_MUR } from '../tools/epreuves/scenesDesMurs';
 import { filmerHaut, tirerHaut, type SceneDeHaut } from '../tools/epreuves/scenesDesRetombees';
@@ -220,5 +220,23 @@ describe('un doute, mur par mur', () => {
     const un = { longueur: 2, cote: 1 as const, etat: 'plafond' as const, plafond: 0.45, monte: 0.45, doute: true as const };
     const r = { modelPath: '', surfaces, objects: [], maillage: carte(surfaces), hautsDesMurs: [{ ...un, mur: 'lu', place: [1, 2, 1, 0] }, { ...un, mur: 'retour', longueur: 1.2, place: [2, 1.4, 0, -1] }] } as unknown as ScanResult;
     for (const mur of ['lu', 'retour']) expect([mur, sommet(r, mur).toFixed(2)]).toEqual([mur, '2.05']);
+  });
+});
+
+/** Trouvé par le juge du scan, 01/01/2027 : le bas d'une pente et un petit mur sous faux plafond passaient pour le dessous d'un coffre. */
+describe('un plafond posé au haut même du mur', () => {
+  const nappe = (longueur: number, pente: number) => {
+    const points: PointDuHaut[] = [];
+    for (let u = 0.05; u < longueur; u += 0.05) for (let w = 0.05; w < 2; w += 0.05) points.push({ u, w, v: pente * w, quoi: 3, moyen: false });
+    return points;
+  };
+  it.each([0.08, 0.12, 0.2])('pied d’une pente douce (%f) : le mur s’arrête là', (pente) => {
+    expect(monteeDuMur(nappe(3, pente), 3, 0.3).monte).toBeCloseTo(0, 1);
+  });
+  it.each([0.7, 0.9, 1.2, 3])('faux plafond au ras d’un mur de %f m : il s’arrête là', (longueur) => {
+    expect(monteeDuMur(nappe(longueur, 0), longueur, 0)).toEqual({ monte: 0 });
+  });
+  it('le dessous d’un coffre, lu sur 50 cm seulement, ne dit rien', () => {
+    expect(monteeDuMur(nappe(3, 0).filter((p) => p.w < 0.5), 3, 0)).toEqual({});
   });
 });
