@@ -31,6 +31,7 @@ function tour() {
   natif.tour(tour);
 }
 if (natif && Settings.get('journal-passage')) tour();
+if (natif && Settings.get('bloquee')) setInterval(() => natif.cibles(), 3000);
 
 let releveDesCibles = null;
 function chercherLesCibles(ms) {
@@ -84,6 +85,8 @@ export function scanSimule() {
   const { useScanStore } = require('./store/scanStore');
   const { ouvrirLaPageDeFin } = require('./native/useRoomScan');
   const releve = nom === 'grand' ? require('./atelierGrand').grandLogement() : require('./atelierScan').releve(nom);
+  // Un vrai relevé a son sol à -1,35 m : l'iPhone compte depuis la main.
+  if (Settings.get('sol')) for (const e of [...releve.surfaces, ...releve.objects]) delete e.ax, delete e.az, delete e.bx, delete e.bz, e.transform = e.transform.map((v, k) => (k === 13 ? v - 1.35 : v));
   useScanStore.getState().setProcessing(true);
   noter('assemblage');
   setTimeout(() => {

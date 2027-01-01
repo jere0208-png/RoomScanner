@@ -82,4 +82,5 @@ for f, nom in [
     texte = re.sub(rf'(?<![\w.]){nom}(?=\()', f'{nom}Nu', texte)
     texte += f"\nexport const {nom}: typeof {nom}Nu = require('../atelier').chrono('{nom}', {nom}Nu);\n"
     ecrire(f, texte)
+retoucher(f'{MODULE}/RoomScanVisite.swift', "    guard compte else { return }\n", "    guard compte, !UserDefaults.standard.bool(forKey: \"bloquee\") else { return }\n")
 print('atelier en place')

@@ -37,15 +37,15 @@ for SCENE in "${SCENES[@]}"; do
   # La même scène demandée plusieurs fois : une fiche par passage.
   PASSAGE=2; while [ -e "$SORTIE/$FICHE-appuis.txt" ]; do FICHE="$BASE-$PASSAGE"; PASSAGE=$((PASSAGE + 1)); done
   echo "::group::$FICHE"
-  xcrun simctl ui "$SIM_UDID" appearance "$([ "$OPTION" = sombre ] && echo dark || echo light)"
-  calme "$([ "$OPTION" = calme ] && echo YES || echo NO)"
+  xcrun simctl ui "$SIM_UDID" appearance "$([[ "$OPTION" == *sombre ]] && echo dark || echo light)"
+  calme "$([[ "$OPTION" == *calme ]] && echo YES || echo NO)"
   # Repartir de zéro : chaque scène s'ouvre comme un premier lancement.
   xcrun simctl terminate "$SIM_UDID" "$APP_ID" 2>/dev/null
   xcrun simctl uninstall "$SIM_UDID" "$APP_ID"
   xcrun simctl install "$SIM_UDID" "$APPLI"
   xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
   DONNEES="$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)"
-  FILMEE=1; [[ "$NOM" == scan* && "$NOM" != scanpose && "$NOM" != scanvoile ]] && FILMEE=0
+  FILMEE=1; PLUS=""; [[ "$OPTION" == *+sol ]] && PLUS="-sol YES"; [[ "$NOM" == scanbloque* ]] && PLUS="$PLUS -bloquee YES"
 
   # Deux chances : le pilote d'un simulateur à froid rate parfois son départ.
   for ESSAI in 1 2; do
@@ -58,7 +58,7 @@ for SCENE in "${SCENES[@]}"; do
         DONNEES="$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)"
       fi
       rm -f "$DONNEES/tmp/passage.log"
-      LANCEE="$(xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES $([[ "$NOM" == scan* ]] && echo "-logement $OPTION ${LAMPES:+-lampes YES}"))"
+      LANCEE="$(xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES $([[ "$NOM" == scan* ]] && echo "-logement ${OPTION%+*} $PLUS ${LAMPES:+-lampes YES}"))"
       # Que fait le fil de l'interface pendant qu'il s'arrête ? On le regarde, `REGARDER="scan3d scanquitte"`.
       REPERE=""; [ "$NOM" = scan3d ] && REPERE="en fenetre"; [ "$NOM" = scanquitte ] && REPERE="accrochee maquette"; [ "$NOM" = scanvisite ] && REPERE="etat explorant=true"
       if [[ " ${REGARDER:-} " == *" $NOM "* ]] && [ -n "$REPERE" ]; then
