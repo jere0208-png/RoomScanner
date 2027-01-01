@@ -45,13 +45,22 @@ export const RETOMBEE = { avanceMin: 0.06, avanceSure: 0.11, avanceMax: 0.65, ha
 /** RoomPlan a pu, à l'inverse, monter le mur jusqu'au plafond sans voir ce qui en descend. */
 const AU_PLAFOND = 0.08;
 /** Un pont de lit, un meuble au-dessus du réfrigérateur : aussi profond ET aussi haut, il ne va pas d'un angle à l'autre. Un meuble de cuisine fait 30 à 35 cm de profondeur, et l'on en lit parfois trois de moins. Sa hauteur se lit d'autant plus mal que le relevé s'étale (`etale`). */
-export const commeUnMeuble = (avance: number, haut: number, etale = 0, des = 0.32) => avance > 0.27 && haut + etale > des;
+export const commeUnMeuble = (avance: number, haut: number, etale = 0, des = 0.32) => avance > 0.25 && haut + etale > des;
 /**
  * LE PLACARD AU-DESSUS D'UNE PORTE, dans une entrée : d'un angle à l'autre, et moins
  * haut qu'un meuble de cuisine. Cette limite-là, prise partout, ôterait deux vrais
- * coffrages sur trois des murs sans fenêtre : elle ne vaut qu'au-dessus d'une porte.
+ * coffrages sur trois des murs sans fenêtre : elle ne vaut qu'au-dessus d'une porte,
+ * ou au-delà de `SANS_BAIE`.
  */
 const PLACARD = 0.22;
+/**
+ * SANS FENÊTRE, un coffrage profond et un placard ont la même forme. Une porte ou un
+ * passage LARGE n'excuse rien : au-dessus de lui, huit placards sur dix passaient.
+ * La nuit, RoomPlan nomme pourtant « porte » une baie vitrée : un coffre de moins de
+ * 25 cm s'y pose encore, le moindre placard en fait 28. Sans porte non plus, RoomPlan
+ * a pu la manquer : au-delà de cette avancée (m), le même refus.
+ */
+const SANS_BAIE = 0.3;
 /** Un climatiseur ne dépasse pas un mètre : un volume qui ne va pas d'un angle à l'autre doit être plus long que lui. */
 const SEUL_MIN = 1.1;
 /** Un mur se monte de six centimètres à soixante-cinq : au-delà, c'est un mur bas ou une double hauteur. */
@@ -408,7 +417,7 @@ function lireAvec(points: readonly PointDuHaut[], juges: readonly PointDuHaut[],
 /** Ce que RoomPlan a rendu contre ce mur : `u` le long de lui, `v` depuis son haut, `w` devant lui (m). */
 export interface AutourDuMur {
   baies: [number, number][];
-  /** Les portes étroites : aucun volet n'y va. */
+  /** Portes et passages, larges compris. */
   portes?: [number, number][];
   objets: { u: [number, number]; v: [number, number]; w: number; cuisine: boolean }[];
 }
@@ -430,9 +439,8 @@ export function autourDuMur(
   };
   for (const s of r.surfaces ?? []) {
     if (s.type === 'wall' || !s.transform) continue;
-    // Une porte étroite mène ailleurs : un volet ne va qu'à une fenêtre ou une porte-fenêtre.
     const p = situer(s.transform, s.length, 0);
-    if (Math.abs(p.w) < 0.35 && p.dw < 0.15) (s.type !== 'window' && s.length < 1.1 ? portes : out.baies).push(p.u);
+    if (Math.abs(p.w) < 0.35 && p.dw < 0.15) (s.type === 'window' ? out.baies : portes).push(p.u);
   }
   for (const o of r.objects ?? []) {
     const p = situer(o.transform, o.width, o.depth);
@@ -461,7 +469,8 @@ export function estUnMeubleHaut({ coffre: c, plafond, preuves }: Pick<HautDeMur,
   if (surBaie) return false;
   const cuisine = autour.objets.some((o) => o.cuisine && commun(o.u) > 0.3);
   const surPorte = (autour.portes ?? []).some((p) => commun(p) > 0.4);
-  return commeUnMeuble(c.avance, plafond - c.bas, preuves?.etale, surPorte ? PLACARD : undefined) || (cuisine && c.avance > 0.24);
+  const haut = plafond - c.bas + (preuves?.etale ?? 0);
+  return commeUnMeuble(c.avance, haut, 0, surPorte ? PLACARD : undefined) || (c.avance > SANS_BAIE && haut > PLACARD) || (cuisine && c.avance > 0.24);
 }
 
 const sansFace = ({ face: _, auLoin: __, ...l }: Lu) => l;
