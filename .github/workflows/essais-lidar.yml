@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cas: ['refendNu,refendRetombee', 'refendArmoire,refendMeubleHaut,dressingDAngle']
+        cas: ['coffreRideaux,enL', 'retombee,enU', 'miMur,poutreContreMur,rien', 'poutreParallele,rampant,rampantDoux', 'baieHaute,baieHauteRideaux,rideauxAuPlafond', 'bandeau,climatiseur,etagerePleine', 'hautsDeCuisine,armoireVoisine,fauxPlafondLarge', 'vraiArmoire,vraiArmoireMurAMur,meubleDessous', 'cloisonArmoire,cloisonPlantes', 'cloisonPassage,passageRetourne', 'cloisonBasse,cloisonBasseEntiere,cloisonVoisins', 'armoireEntiere,plantesEntiere,armoirePresqueAuPlafond', 'armoireUnCote,plantesUnCote,nueUnCote', 'refendNu,refendRetombee,refendArmoire', 'refendMeubleHaut,dressingDAngle']
     name: ${{ matrix.cas }}
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +23,7 @@ jobs:
       - run: |
           mkdir s; n=$(echo '${{ matrix.cas }}' | tr ',' '_')
           J() { CAS='${{ matrix.cas }}' COND='survol;comme un vrai;comme un vrai, haut peu visé;comme un vrai, flou fort' N=$2 G=$3 SORTIE=$PWD/s/$1_$n.txt node tools/nu2.cjs $PWD tools/corpus.ts; }
-          J regler 4 2100000 & J regler2 4 2200000 & J regler3 4 2300000 & J regler4 4 2400000 & wait; ls -la s
+          J voir1 8 7500000 & J voir2 8 7601096 & J voir3 8 7702192 & LONGE=1 J longe 8 7803288 & wait; ls -la s
       - uses: actions/upload-artifact@v4
         with: { name: 'c-${{ strategy.job-index }}', path: s, compression-level: 0, retention-days: 3 }
   rejoue:
@@ -46,7 +46,7 @@ jobs:
         with: { pattern: 'c-*', path: corpus, merge-multiple: true, run-id: '${{ steps.q.outputs.r }}', github-token: '${{ github.token }}' }
       - run: |
           ls corpus | wc -l; mkdir o
-          for v in $(cat tools/versions); do git worktree add -q ../v$v $v; ln -s $PWD/node_modules ../v$v/node_modules; for l in regler voir; do echo $v $l; done; done | xargs -P 4 -L 1 sh -c 'RACINE=$PWD/../v$0 CORPUS=$PWD/corpus FICHIERS=$1 SORTIE=$PWD/o/$0.$1.json node tools/nu2.cjs $PWD/../v$0 tools/rejouer.ts'
-          for l in regler voir; do echo "== $l"; python3 tools/tab.py $(cat $(pwd)/tools/versions | tr '\n' ' ' | sed "s#\([^ ]*\) #o/\1.$l.json #g"); done
+          for v in $(cat tools/versions); do git worktree add -q ../v$v $v; ln -s $PWD/node_modules ../v$v/node_modules; for l in longe voir; do echo $v $l; done; done | xargs -P 4 -L 1 sh -c 'RACINE=$PWD/../v$0 CORPUS=$PWD/corpus FICHIERS=$1 SORTIE=$PWD/o/$0.$1.json node tools/nu2.cjs $PWD/../v$0 tools/rejouer.ts'
+          for l in longe voir; do echo "== $l"; python3 tools/tab.py $(cat $(pwd)/tools/versions | tr '\n' ' ' | sed "s#\([^ ]*\) #o/\1.$l.json #g"); done
           echo "== voir, par condition"; python3 tools/tab.py -c $(cat tools/versions | tr '\n' ' ' | sed "s#\([^ ]*\) #o/\1.voir.json #g")
-          echo "== restes"; python3 tools/restes.py $(tail -1 tools/versions)
+          echo "== regler"; echo "== restes"; python3 tools/restes.py $(tail -1 tools/versions)
