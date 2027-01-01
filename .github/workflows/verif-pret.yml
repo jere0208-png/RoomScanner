@@ -1,0 +1,27 @@
+# ESSAI SEULEMENT : types, règles et épreuves, hors de la machine partagée.
+name: Vérification de la préparation
+on:
+  push:
+    branches: ["essai/verif-pret*"]
+permissions:
+  contents: read
+jobs:
+  verif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+        if: always()
+      - run: npx eslint src App.tsx __tests__ --quiet
+      - run: npx jest __tests__/ouvertures3d.test.tsx __tests__/pannesauto.test.tsx __tests__/gain-visite.test.tsx __tests__/passagefluide.test.tsx
+        if: always()
+      - run: |
+          set +e
+          npx jest > jest.log 2>&1; C=$?
+          grep -E "●|^(FAIL|Tests:|Test Suites:)" jest.log | sort -u | head -80
+          tail -n 250 jest.log; exit $C
+        if: always()
