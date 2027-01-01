@@ -2917,36 +2917,80 @@ function vasqueAPoser(a: Atelier, x: number, y: number, z: number, R: number, sz
   bonde(a, x, y + 0.0135, z, 0.02);
 }
 
+/*
+  L'ÉVIER DE CUISINE — vrai scan du patron : « l'évier semble être mal fait ».
+  Une cuve peu profonde, du blanc du plan de travail, sans bonde : un creux dans
+  du plastique. Voici celui qui se vend : une feuille d'inox posée sur le plan,
+  une cuve de dix-huit centimètres aux angles ronds, sa bonde à panier, la plage
+  du mitigeur derrière elle, et l'égouttoir rainuré dès que le meuble a la
+  largeur. Le fond reçoit moins de jour que le bord : c'est ce qui le creuse.
+*/
+export function evierDeCuisine(a: Atelier, g: Gabarit, c: Commande, cuves: 1 | 2) {
+  const { W, D, H } = g;
+  cuisineBas(a, g, c, true);
+  const ePlan = 0.038;
+  const quartz = c.dessus ?? TEINTES.quartz;
+  // La feuille d'inox : un tour de plan visible devant, derrière et sur les côtés.
+  const [z0, z1] = [-D / 2 + 0.055, D / 2 - 0.035];
+  const large = Math.min(W - 0.08, cuves === 2 ? 1.16 : 1);
+  const egouttoir = large - cuves * 0.4 >= 0.26;
+  const x0 = -large / 2;
+  // Ce que prend une cuve et son bord ; l'égouttoir a le reste.
+  const pas = egouttoir ? Math.min(0.44, (large - 0.26) / cuves) : large / cuves;
+  // La cuve s'arrête sept centimètres avant le bord du fond : c'est la plage du mitigeur.
+  const [c0, c1] = [z0 + 0.03, z1 - 0.07];
+  const prof = Math.min(0.18, H * 0.4);
+  const y = H + 0.0025;
+  for (let k = 0; k < cuves; k++) {
+    const [f0, f1] = [x0 + k * pas, k === cuves - 1 ? x0 + large : x0 + (k + 1) * pas];
+    const [b0, b1] = [x0 + k * pas + 0.03, x0 + (k + 1) * pas - 0.03];
+    const feuille = (e: number, h: number, r: number): Anneau => ({ x: [f0 + e, f1 - e], z: [z0 + e, z1 - e], r, y: h });
+    const cuve = (e: number, h: number, r: number, jour: number): Anneau => ({ x: [b0 + e, b1 - e], z: [c0 + e, c1 - e], r, y: h, jour });
+    // Deux feuilles côte à côte se touchent : leurs coins restent vifs, sans encoche.
+    const coin = cuves === 2 ? 0.004 : 0.02;
+    // Un contour serré de part et d'autre de chaque pli : la feuille reste plate, le pli net.
+    const fond = peauCoulee(a, [
+      feuille(0, H + 0.0003, coin),
+      feuille(0.003, y, coin),
+      feuille(0.007, y, coin),
+      cuve(-0.006, y, 0.036, 1),
+      cuve(-0.002, y - 0.0006, 0.032, 1),
+      cuve(0.001, y - 0.006, 0.03, 0.8),
+      cuve(0.012, H - prof + 0.022, 0.03, 0.5),
+      cuve(0.032, H - prof, 0.02, 0.58),
+    ], 'inox', TEINTES.inoxBrosse);
+    const [xc, zc] = [(b0 + b1) / 2, (c0 + c1) / 2 + 0.03];
+    a.dansLOmbre(0.62, () => a.polygone(fond, [0, 1, 0], 'inox', TEINTES.inoxBrosse));
+    bonde(a, xc, H - prof + 0.001, zc, 0.042);
+    a.polygone(Array.from({ length: 10 }, (_, i): V3 => [xc + 0.026 * Math.cos((i * Math.PI) / 5), H - prof + 0.002, zc + 0.026 * Math.sin((i * Math.PI) / 5)]), [0, 1, 0], 'noir', TEINTES.noir);
+  }
+  // Le plan, découpé au droit des cuves : l'inox couvre la découpe, ses chants ne se fabriquent pas.
+  const [t0, t1] = [x0 + 0.018, x0 + cuves * pas - 0.018];
+  const y0 = H - ePlan;
+  a.boite(-W / 2, W / 2, y0, H, -D / 2, c0 - 0.012, 'pierre', quartz, { r: ARETE_DU_PLAN, sans: ['arriere'] });
+  a.boite(-W / 2, W / 2, y0, H, c1 + 0.012, D / 2, 'pierre', quartz, { sans: ['avant', 'bas'] });
+  a.boite(-W / 2, t0, y0, H, c0 - 0.012, c1 + 0.012, 'pierre', quartz, { sans: ['avant', 'arriere', 'droite', 'bas'] });
+  a.boite(t1, W / 2, y0, H, c0 - 0.012, c1 + 0.012, 'pierre', quartz, { sans: ['avant', 'arriere', 'gauche', 'bas'] });
+  if (egouttoir) {
+    // Les rainures courent vers la cuve, comme l'eau.
+    const [e0, e1] = [x0 + cuves * pas + 0.01, x0 + large - 0.035];
+    a.dansLOmbre(0.66, () => {
+      for (let k = 0; k < 7; k++) {
+        const z = c0 + 0.03 + ((c1 - c0 - 0.06) * k) / 6;
+        a.polygone([[e0, y + 0.001, z - 0.0045], [e1, y + 0.001, z - 0.0045], [e1, y + 0.001, z + 0.0045], [e0, y + 0.001, z + 0.0045]], [0, 1, 0], 'inox', TEINTES.inoxBrosse);
+      }
+    });
+  }
+  // Le mitigeur, sur sa plage, le bec au-dessus de la bonde.
+  robinet(a, x0 + (cuves * pas) / 2, y, z1 - 0.036, 0.24, 0.19);
+}
+
 function evier(a: Atelier, g: Gabarit, c: Commande) {
   const { W, D, H } = g;
   const m = c.modele;
   const cuisine = m.startsWith('evier') || (!m && D >= 0.55 && H >= 0.82 && W >= 0.7);
   if (cuisine) {
-    cuisineBas(a, g, c, true);
-    const ePlan = 0.038;
-    const bx0 = -W / 2 + Math.max(0.06, W * 0.12);
-    const bx1 = Math.min(W / 2 - 0.06, bx0 + Math.min(0.5, W * 0.6));
-    const bz0 = -D / 2 + 0.07;
-    const bz1 = D / 2 - 0.12;
-    const y0 = H - ePlan;
-    // Le plan, découpé autour de la cuve.
-    a.boite(-W / 2, W / 2, y0, H, -D / 2, bz0, 'pierre', TEINTES.quartz, { r: ARETE_DU_PLAN, sans: ['arriere'] });
-    a.boite(-W / 2, W / 2, y0, H, bz1, D / 2, 'pierre', TEINTES.quartz);
-    a.boite(-W / 2, bx0, y0, H, bz0, bz1, 'pierre', TEINTES.quartz);
-    a.boite(bx1, W / 2, y0, H, bz0, bz1, 'pierre', TEINTES.quartz);
-    /*
-      La cuve inox, posée SOUS le plan, comme elle se vend aujourd'hui : le
-      chant du quartz fait le tour de la découpe, et c'est lui, clair sur
-      l'inox, qui dit l'épaisseur du plan. Montée jusqu'au bord, la cuve
-      n'était qu'un rectangle gris collé dessus. EN RETRAIT D'UN MILLIMÈTRE — relevé « bug-3d » :
-      le bord de la cuve clignotait. Ses parois tombaient dans le plan même
-      des chants du plan découpé, tournées du même côté : l'inox et le chêne
-      se disputaient l'écran.
-    */
-    a.boite(bx0 + 0.001, bx1 - 0.001, H - 0.2, y0, bz0 + 0.001, bz1 - 0.001, 'inox', TEINTES.inox, { r: [0.025, 0.025, 0.025], seg: 2, dedans: true, sans: ['haut'], jour: (y) => 0.72 + (0.28 * (y - H + 0.2)) / 0.162 });
-    coinsDeCuve(a, bx0, bx1, bz0, bz1, 0.025, 2, y0, 'inox', TEINTES.inox);
-    bonde(a, (bx0 + bx1) / 2, H - 0.198, (bz0 + bz1) / 2, 0.03);
-    robinet(a, (bx0 + bx1) / 2, H, bz1 + 0.05, 0.3, 0.2);
+    evierDeCuisine(a, g, c, 1);
     return;
   }
   if (m.startsWith('lavabo') || (!m && W <= 0.7 && D <= 0.5)) {
