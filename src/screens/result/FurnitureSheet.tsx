@@ -861,13 +861,14 @@ export function FurnitureSheet({
     recherche qu'on précise garde les siennes : elles sont déjà là.
   */
   const cherche = quete.trim();
-  const [montage, setMontage] = React.useState({ famille: familleChoisie, cherche, combien: PREMIERES });
-  const precise = montage.famille === familleChoisie && cherche.startsWith(montage.cherche);
-  const combien = precise ? montage.combien : PREMIERES;
-  if (montage.famille !== familleChoisie || montage.cherche !== cherche) setMontage({ famille: familleChoisie, cherche, combien });
+  const [combien, setCombien] = React.useState(PREMIERES);
+  const montree = React.useRef({ famille: familleChoisie, cherche });
+  const autreListe = montree.current.famille !== familleChoisie || !cherche.startsWith(montree.current.cherche);
+  montree.current = { famille: familleChoisie, cherche };
+  if (autreListe && combien !== PREMIERES) setCombien(PREMIERES);
   React.useEffect(() => {
     if (!visible) {
-      setMontage((m) => (m.combien === PREMIERES ? m : { ...m, combien: PREMIERES }));
+      setCombien(PREMIERES);
       regard.enHaut();
       regard.cadres.clear();
       return;
@@ -877,7 +878,7 @@ export function FurnitureSheet({
     // La suite ne se monte pas pendant que la liste bouge, sauf si l'on arrive au bout.
     const monter = () => {
       if (regard.occupe()) t = setTimeout(monter, 80);
-      else setMontage((m) => ({ ...m, combien: m.combien + PAQUET }));
+      else setCombien((n) => n + PAQUET);
     };
     t = setTimeout(monter, 24);
     return () => clearTimeout(t);
