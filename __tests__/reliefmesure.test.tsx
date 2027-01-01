@@ -222,7 +222,7 @@ describe('ce que l’app en dit', () => {
       ],
     });
     expect(phrasesDesMesures(undefined, b)).toEqual(['Haut de 3 murs : 1 coffre · 1 au plafond (non posé : dessous creux) · 1 trop peu vu']);
-    expect(b.murs?.mesures[1]).toEqual({ etat: 'plafond', raison: 'creux', plafond: 300, avance: 280, hauteur: 320, plis: 3, tremble: 1.4, deTrop: 0, niveau: 1, vus: 100, milieu: 50, plein: 21, dessous: 300, face: 200 });
+    expect(b.murs?.mesures[1]).toEqual({ etat: 'plafond', raison: 'creux', plafond: 300, avance: 280, hauteur: 320, plis: 3, etale: 4, tremble: 1.4, deTrop: 0, niveau: 1, vus: 100, milieu: 50, plein: 21, dessous: 300, face: 200 });
     expect(JSON.stringify(b)).not.toMatch(/NORD|SUD|place|longueur/);
   });
 
