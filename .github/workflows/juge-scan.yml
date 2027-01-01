@@ -346,10 +346,10 @@ jobs:
           # La tête jugée : `tools/juge/coffre`. Son inventaire à elle, s'il y est ; sinon celui du banc.
           git worktree add ../v $(cat tools/juge/coffre); cp tools/juge/jugecoffre.test.ts ../v/__tests__/
           [ -f ../v/tools/epreuves/inventaire.ts ] || git show 50ae341bf83c46b995214f0d8311eb15ced3f7b1:tools/epreuves/inventaire.ts > ../v/tools/epreuves/inventaire.ts
-          sed -i "s/^  'haut jamais visé': { viseHaut: 1.5 },/&\n  'dérive': { derive: 0.03 }, 'flou': { flou: 2 }, 'flou et dérive': { flou: 2, derive: 0.03 },/" ../v/tools/epreuves/inventaire.ts
-          grep -c "flou et dérive" ../v/tools/epreuves/inventaire.ts
+          sed -i "s/^  'haut jamais visé': { viseHaut: 1.5 },/&\n  'dérive': { derive: 0.03 }, 'flou': { flou: 2 }, 'flou et dérive': { flou: 2, derive: 0.03 }, 'comme un vrai': { flou: 1, bruitLent: 0.012, grain: 0.004, moyens: 0.3 }, 'comme un vrai, vite': { images: 14, flou: 1, bruitLent: 0.012, grain: 0.004, moyens: 0.3 },/" ../v/tools/epreuves/inventaire.ts
+          grep -c "comme un vrai" ../v/tools/epreuves/inventaire.ts
           cd ../v && npm ci --no-audit --no-fund
-      - run: cd ../v && CAS='${{ matrix.cas }}' COND='bon scan,passage rapide,flou,flou et dérive' N=16 G=710000 SORTIE="$RUNNER_TEMP/t.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts
+      - run: cd ../v && CAS='${{ matrix.cas }}' COND='bon scan;comme un vrai;comme un vrai, vite;flou et dérive' N=16 G=710000 SORTIE="$RUNNER_TEMP/t.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'c-${{ strategy.job-index }}', path: '${{ runner.temp }}/t.txt' }

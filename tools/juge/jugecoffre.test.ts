@@ -1,12 +1,30 @@
 /** Contre-expert : le coffre du mur, dans des pièces entières. Vrais et pièges, trois façons pour RoomPlan d'arrêter ses murs. */
 jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn(async () => null), setItem: jest.fn(async () => undefined), removeItem: jest.fn(async () => undefined) }));
-/** Une pièce se filme une fois ; les façons d'arrêter les murs s'y rejouent. */
+/**
+ * Une pièce se filme une fois ; les façons d'arrêter les murs s'y rejouent.
+ *
+ * « comme un vrai » : le premier relevé réel montre des murs nus qui tremblent de
+ * 17 mm au milieu, des points étalés de 3 à 7 cm, des baies fermées à 5 cm de
+ * profondeur. Ici le suivi GLISSE PEU À PEU, toutes les huit images, et revient ; l'agent
+ * du lecteur, lui, décale un passage entier. Deux façons de se tromper valent mieux qu'une.
+ */
 jest.mock('../tools/epreuves/camera', () => {
   const vrai = jest.requireActual('../tools/epreuves/camera');
   const c = { cle: '', vus: null as unknown };
   return {
     ...vrai,
-    filmer: (...a: unknown[]) => ((globalThis as any).FILM === c.cle ? null : vrai.filmer(...a)),
+    filmer: (rayon: unknown, prises: unknown[], h: any, reg: any) => {
+      const cle = (globalThis as any).FILM as string;
+      if (cle === c.cle) return null;
+      if (!cle.includes('comme un vrai')) return vrai.filmer(rayon, prises, h, reg);
+      const out: any[] = [];
+      let g = [0, 0, 0];
+      for (let k = 0; k < prises.length; k += 8) {
+        for (const x of vrai.filmer(rayon, prises.slice(k, k + 8).map((q: any) => ({ ...q, passage: 0 })), h, { ...reg, derive: 0 })) out.push({ ...x, p: [x.p[0] + g[0], x.p[1] + g[1], x.p[2] + g[2]] });
+        g = g.map((v, i) => 0.85 * v + h.bruit(i === 1 ? 0.011 : 0.022));
+      }
+      return out;
+    },
     retenir: (pts: unknown, h: unknown) => { const k = (globalThis as any).FILM; if (pts === null && c.cle === k) return c.vus; c.vus = vrai.retenir(pts, h); c.cle = k; return c.vus; },
   };
 });
@@ -168,7 +186,7 @@ const F: Record<string, (h: H) => Cas> = {
   armoireVoisine: (h) => { const c = base(h); return meuble(c, h, { x: [0, h.entre(0.5, 0.65)], y: [0, c.p.H - h.entre(0.02, 0.3)], z: [c.p.P - h.entre(1.2, 2), c.p.P] }); },
 };
 /** Où RoomPlan arrête les murs : sous la chose, au plafond, ou n'importe où pour un seul mur. */
-type Dit = 'dessous' | 'plafond' | 'ailleurs' | 'renommé';
+type Dit = 'dedans' | 'dessous' | 'plafond' | 'ailleurs' | 'renommé';
 function jouer(nom: string, dit: Dit, condition: string, graine: number) {
   const h = hasard(graine);
   (globalThis as any).FILM = `${nom} ${condition} ${graine}`;
@@ -176,13 +194,24 @@ function jouer(nom: string, dit: Dit, condition: string, graine: number) {
   c.p.pleins.push(...c.vrais);
   const { L, P, H: H0, rampant } = c.p;
   const [seul, chute] = [Math.floor(h.nu() * 4), h.entre(0.1, 0.5)];
+  // Dans la face du volume, pas à son dessous : le relevé réel l'a fait, à 7 et 10 cm.
+  const dedans = h.entre(0.04, 0.12);
+  const monte = dit === 'dedans' ? dedans : 0;
+  // Volet ou rideau fermé : la baie a un fond.
+  if (condition.includes('comme un vrai') && nom !== 'rampant' && h.nu() < 0.6) for (const k of c.p.creux) { k.verre = false; k.fond = h.entre(0.04, 0.07); }
   murs(c, (i) => {
     const nu = rampant && i === 0 ? rampant.y0 : H0;
     const [x, z] = [[L / 2, 0.05], [L - 0.05, P / 2], [L / 2, P - 0.05], [0.05, P / 2]][i];
-    const y = dit === 'plafond' || dit === 'renommé' ? nu : dit === 'dessous' ? Math.max(1.7, Math.min(nu, hauteurVraie(c.p, x, z))) : i === seul ? Math.min(nu, H0 - chute) : nu;
+    const y = dit === 'plafond' || dit === 'renommé' ? nu : dit === 'dessous' || dit === 'dedans' ? Math.max(1.7, Math.min(nu, hauteurVraie(c.p, x, z) + monte)) : i === seul ? Math.min(nu, H0 - chute) : nu;
     return y + h.bruit(0.012);
   });
   const r = relever({ famille: 'retombee', piece: c.p, apple: c.apple, objets: c.objets, sien: () => false, juge: () => true } as never, h, condition);
+  if (process.env.CALIBRER) {
+    const nus = r.vus.filter((x) => x.p[2] < 0.25 && x.n[2] > 0.7 && x.p[1] > 0.3 && x.p[1] < 0.8 && x.p[0] > 0.3 && x.p[0] < L - 0.3).map((x) => x.p[2]).sort((a, b) => a - b);
+    const m = nus[nus.length >> 1];
+    const e = nus.map((z) => Math.abs(z - m)).sort((a, b) => a - b);
+    process.stdout.write(`mur nu : ${nus.length} points, écart médian ${(1000 * e[e.length >> 1]).toFixed(1)} mm, 90 % ${(1000 * e[Math.floor(e.length * 0.9)]).toFixed(1)} mm\n`);
+  }
   (r.brut as any).dessusDesMurs = dessus(r, dit === 'renommé');
   const lu: any = avecLesHautsDesMurs(avecLesHautsLus(r.brut));
   st().reset();
@@ -219,22 +248,23 @@ function jouer(nom: string, dit: Dit, condition: string, graine: number) {
 it('juge', () => {
   const N = Number(process.env.N ?? 2);
   const noms = (process.env.CAS ?? Object.keys({ ...V, ...F }).join()).split(',');
-  const conds = (process.env.COND ?? 'survol').split(',');
-  const dits = (process.env.DIT ?? 'dessous,plafond,ailleurs,renommé').split(',') as Dit[];
+  const conds = (process.env.COND ?? 'survol').split(';');
+  const dits = (process.env.DIT ?? 'dedans,dessous,plafond,ailleurs,renommé').split(',') as Dit[];
   const L: string[] = [];
-  for (const nom of noms) for (const c of conds) for (const d of dits) {
-    const n = { t: 0, a: 0, f: 0, v: 0, tr: 0, pz: 0, m: 0 };
-    const rs: Record<string, number> = {};
-    const ex: string[] = [];
-    for (let i = 0; i < N; i++) {
+  for (const nom of noms) for (const c of conds) {
+    const t = new Map(dits.map((d) => [d, { t: 0, a: 0, f: 0, v: 0, tr: 0, pz: 0, m: 0, rs: {} as Record<string, number>, ex: [] as string[] }]));
+    for (let i = 0; i < N; i++) for (const d of dits) {
+      const n = t.get(d)!;
       const g = Number(process.env.G ?? 1000) + 137 * i;
       const r = jouer(nom, d, c, g);
       n.t += r.tenus; n.m += r.malCotes; n.a += r.attendus; n.f += r.faux ? 1 : 0; n.v += r.vides ? 1 : 0; n.tr += r.trop ? 1 : 0; n.pz += r.pieces !== 1 ? 1 : 0;
-      for (const x of r.raisons) rs[x] = (rs[x] ?? 0) + 1;
-      if (r.faux + r.malCotes > 0 && ex.length < 6) ex.push(`${g}${r.declares ? ' déclaré' : ''}:${JSON.stringify(r.cais)}`);
+      for (const x of r.raisons) n.rs[x] = (n.rs[x] ?? 0) + 1;
+      if (r.faux + r.malCotes > 0 && n.ex.length < 6) n.ex.push(`${g}${r.declares ? ' déclaré' : ''}:${JSON.stringify(r.cais)}`);
     }
-    L.push([nom, c, d, `posés ${n.t}/${n.a}`, `mal cotés ${n.m}`, `faux ${n.f}/${N}`, `vide ${n.v}`, `trop haut ${n.tr}`, `≠1 pièce ${n.pz}`, JSON.stringify(rs), ex.join(' ')].join(' | '));
+    for (const [d, n] of t) {
+      L.push([nom, c, d, `posés ${n.t}/${n.a}`, `mal cotés ${n.m}`, `faux ${n.f}/${N}`, `vide ${n.v}`, `trop haut ${n.tr}`, `≠1 pièce ${n.pz}`, JSON.stringify(n.rs), n.ex.join(' ')].join(' | '));
+      if (!process.env.SORTIE) process.stdout.write(L[L.length - 1] + '\n');
+    }
     if (process.env.SORTIE) writeFileSync(process.env.SORTIE, L.join('\n') + '\n');
-    else process.stdout.write(L[L.length - 1] + '\n');
   }
 }, 7_200_000);
