@@ -8506,8 +8506,8 @@ export function ResultScreen() {
               // Le geste le plus courant sur un mur, et il vivait hors de l'écran.
               // Rien ne se pose sur un garde-corps, et il n'a pas d'épaisseur de mur.
               ...(estGardeCorps(selectedWall) ? [] : [{
-                label: 'Porte ou fenêtre',
-                mot: 'Porte',
+                label: 'Porte, fenêtre',
+                mot: 'Porte,\nfenêtre',
                 icone: SOLAIRES.ouvertures,
                 sansMot: true,
                 onPress: () => percerLeMur(selectedWall.id),
@@ -8921,8 +8921,8 @@ export function ResultScreen() {
                     },
                   },
                   {
-                    label: 'Porte ou fenêtre',
-                    mot: 'Porte',
+                    label: 'Porte, fenêtre',
+                    mot: 'Porte,\nfenêtre',
                     icone: SOLAIRES.ouvertures,
                     sansMot: true,
                     onPress: () => percerLeMur(mur.id, [pier.t0, pier.t1]),

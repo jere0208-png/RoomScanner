@@ -64,3 +64,14 @@ it.each([
   choisir(o);
   expect(ecrits().slice(0, ordre.length)).toEqual(ordre);
 });
+
+/** « Porte » seul : on cherchait où ajouter une fenêtre. Deux lignes, dans les deux fiches. */
+it('un mur, un retour de mur : « Porte, fenêtre », écrit et dit', () => {
+  ouvrir({});
+  act(() => t.root.findByType(FloorplanEditor).props.onSelectWall?.('e'));
+  const duMur = gestes().find((a) => a.label === 'Porte, fenêtre');
+  expect(duMur?.mot).toBe('Porte,\nfenêtre');
+  const source = require('fs').readFileSync('src/screens/ResultScreen.tsx', 'utf8') as string;
+  expect(source.match(/mot: 'Porte,\\nfenêtre'/g)).toHaveLength(2);
+  expect(source).not.toMatch(/mot: 'Porte'/);
+});
