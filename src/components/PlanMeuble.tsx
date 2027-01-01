@@ -12,8 +12,8 @@ import { meridienneDe, symboleDuMeuble, traceFerme } from '../geometry/furniture
 import { useTheme } from '../theme';
 import { bleuFenetre } from '../ui/encreElec';
 
-const JOUR = { sol: '#F1E6D6', meuble: '#FFFFFF', trait: '#4B5566', mur: '#0F131B' };
-const NUIT = { sol: '#39414F', meuble: '#5B6678', trait: '#D5DCE8', mur: '#DCE3EE' };
+const JOUR = { sol: '#F1E6D6', meuble: '#FFFFFF', neuf: '#BFD3FF', trait: '#4B5566', mur: '#0F131B' };
+const NUIT = { sol: '#39414F', meuble: '#5B6678', neuf: '#2F62D9', trait: '#D5DCE8', mur: '#DCE3EE' };
 
 export interface PieceDessinee {
   contour: Pt[];
@@ -27,12 +27,15 @@ const bas = (o: ObjectData) => o.transform[13] - o.height / 2;
 export const PlanMeuble = React.memo(function PlanMeuble({
   piece,
   meubles,
+  neufs,
   largeur,
   hauteur,
   marge = 9,
 }: {
   piece: PieceDessinee;
   meubles: readonly ObjectData[];
+  /** Parmi eux, ceux que l'idée apporte : bleus, pour les voir au milieu des siens. */
+  neufs?: readonly ObjectData[];
   /** En points d'écran. */
   largeur: number;
   hauteur: number;
@@ -54,15 +57,16 @@ export const PlanMeuble = React.memo(function PlanMeuble({
         const q = ici(o.transform[12], o.transform[14]);
         const [w, d] = [o.width * k, o.depth * k];
         const dessin = symboleDuMeuble(o.category, w, d, meridienneDe(o), o.modele);
+        const fond = neufs?.includes(o) ? t.neuf : t.meuble;
         const cap = (Math.atan2(o.transform[2], o.transform[0]) * 180) / Math.PI;
         return (
           <G key={o.id} transform={`translate(${q.x.toFixed(1)} ${q.y.toFixed(1)}) rotate(${cap.toFixed(1)})`}>
-            {dessin.corps ? <Rect x={-w / 2} y={-d / 2} width={w} height={d} fill={t.meuble} stroke={t.trait} strokeWidth={0.8} /> : null}
+            {dessin.corps ? <Rect x={-w / 2} y={-d / 2} width={w} height={d} fill={fond} stroke={t.trait} strokeWidth={0.8} /> : null}
             {dessin.traits.map((trace, i) => (
               <Polyline
                 key={i}
                 points={trace.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
-                fill={traceFerme(trace) ? t.meuble : 'none'}
+                fill={traceFerme(trace) ? fond : 'none'}
                 stroke={t.trait}
                 strokeWidth={0.8}
                 strokeLinejoin="round"

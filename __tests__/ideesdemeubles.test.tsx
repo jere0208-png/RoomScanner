@@ -105,6 +105,14 @@ describe('quand la pièce est déjà meublée', () => {
     expect(st().objects.length).toBeGreaterThan(avant.length);
   });
 
+  it('autour des siens, la carte dit ce que l’idée apporte, et rien que cela', () => {
+    for (const i of proposerMeubles(lirePieceAVivre(plan(), sejour())!.piece)) {
+      // La table et ses chaises étaient déjà là : « 4 places » ne distinguait aucune carte.
+      expect(i.detail).not.toMatch(/places/);
+      expect(i.detail).toMatch(/^avec une? /);
+    }
+  });
+
   it('« Garder mes meubles » éteint : ses meubles partent, la cuisine et le verrouillé restent', () => {
     const fauteuil = chez(sejour()).find((o) => /sofa|canape/.test(o.category + (o.modele ?? '')))!;
     act(() => st().verrouillerMeuble(fauteuil.id, true));

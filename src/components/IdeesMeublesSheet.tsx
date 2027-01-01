@@ -66,12 +66,15 @@ export function IdeesMeublesSheet({
   const [idees, setIdees] = useState<IdeeDeMeubles[]>([]);
   const [cherche, setCherche] = useState(true);
   const repos = useRef(0);
+  /** Moins de cartes, et la feuille rapetissait : la maquette sautait sous le doigt. */
+  const [plancher, setPlancher] = useState(0);
   useEffect(() => {
     if (!roomId) return;
     setGarder(true);
     setChoisie(MA_PIECE);
     setPage(0);
   }, [roomId]);
+  useEffect(() => setPlancher(0), [width, height, fontScale]);
 
   const lue = useMemo(() => (id ? lirePieceAVivre(plan, id, garder) : null), [plan, id, garder]);
   /*
@@ -152,8 +155,8 @@ export function IdeesMeublesSheet({
       </Presse>
     );
   };
-  const dessine = (objets: readonly (typeof plan.objects)[number][]) => (
-    <PlanMeuble piece={lue!.piece} meubles={objets} largeur={carte - 4} hauteur={DESSIN} />
+  const dessine = (objets: readonly (typeof plan.objects)[number][], neufs?: readonly (typeof plan.objects)[number][]) => (
+    <PlanMeuble piece={lue!.piece} meubles={objets} neufs={garder && siens > 0 ? neufs : undefined} largeur={carte - 4} hauteur={DESSIN} />
   );
 
   return (
@@ -189,7 +192,13 @@ export function IdeesMeublesSheet({
             {roomId ? <PieceTournante key={id} pieceId={id} repos={repos} fixe meubles={essai} /> : null}
           </View>
 
-          <ScrollView style={s.liste} contentContainerStyle={s.grille}>
+          <ScrollView
+            style={s.liste}
+            onLayout={(e) => {
+              const h = e.nativeEvent.layout.height;
+              setPlancher((p) => (h > p + 0.5 ? h : p));
+            }}
+            contentContainerStyle={[s.grille, { minHeight: plancher }]}>
             {siens > 0 ? (
               <Presse
                 accessibilityRole="switch"
@@ -213,7 +222,7 @@ export function IdeesMeublesSheet({
                   : 'Aucune idée ne tient bien dans cette pièce.'}
               </Text>
             ) : null}
-            {vues.map((i) => laCarte(i.id, i.nom, i.detail, dessine(avecCesMeubles(meubles, poses.get(i.id)!))))}
+            {vues.map((i) => laCarte(i.id, i.nom, i.detail, dessine(avecCesMeubles(meubles, poses.get(i.id)!), poses.get(i.id)!.ajouter)))}
             {cherche
               ? Array.from({ length: PAR_PAGE - vues.length }, (_, i) => (
                   <View key={`attente-${i}`} accessible={false} style={[s.carte, s.attente, { width: carte }]}>{dessine([])}</View>
@@ -268,7 +277,7 @@ const getStyles = themedStyles((c: Palette) =>
     pastilleMotPris: { color: c.surface },
     vue: { flexShrink: 0, marginTop: 6, overflow: 'hidden' },
     liste: { flexShrink: 1, marginTop: 8, marginHorizontal: -BORD },
-    grille: { flexDirection: 'row', flexWrap: 'wrap', gap: ECART, paddingHorizontal: BORD, paddingBottom: 14 },
+    grille: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap: ECART, paddingHorizontal: BORD, paddingBottom: 14 },
     garder: { width: '100%', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
     garderNom: { flexShrink: 1, color: c.ink, fontSize: 15, lineHeight: 20, fontWeight: '700' },
     coche: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: c.lineStrong, alignItems: 'center', justifyContent: 'center' },
