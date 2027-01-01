@@ -1132,10 +1132,12 @@ export function Iso3DView({
    * panne. Deux secondes et demie l'aller-retour — le rythme d'une respiration,
    * celui du halo de la pastille de contrôle.
    */
+  /** À plat sous le plan 2D, personne ne la voit : ni le souffle ni l'onde n'y tournent. */
+  const endormie = passage === 'attente';
   const battement = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     // « Réduire les animations » : la lampe reste allumée, sans souffler.
-    if (allumees.size === 0 || reduitAnimations) return;
+    if (endormie || allumees.size === 0 || reduitAnimations) return;
     const boucle = Animated.loop(
       Animated.sequence([
         Animated.timing(battement, {
@@ -1154,7 +1156,7 @@ export function Iso3DView({
     );
     boucle.start();
     return () => boucle.stop();
-  }, [allumees.size, battement, reduitAnimations]);
+  }, [allumees.size, battement, reduitAnimations, endormie]);
   /*
     LA NUIT ÉCLAIRE PLUS FORT — voir `ECLAT_LAMPE`. Éteindre la maquette
     sans rehausser les halos, c'est perdre des deux côtés : le bâti s'assombrit
@@ -1193,7 +1195,7 @@ export function Iso3DView({
   const onde = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     // Sans l'onde, le premier anneau reste : la prise se lit encore alimentée.
-    if (allumees.size === 0 || reduitAnimations) return;
+    if (endormie || allumees.size === 0 || reduitAnimations) return;
     const boucle = Animated.loop(
       Animated.timing(onde, {
         toValue: 1,
@@ -1204,7 +1206,7 @@ export function Iso3DView({
     );
     boucle.start();
     return () => boucle.stop();
-  }, [allumees.size, onde, reduitAnimations]);
+  }, [allumees.size, onde, reduitAnimations, endormie]);
   /** L'éclat de l'anneau de rang `k` : il passe, puis c'est au suivant. */
   const eclat = (k: number) =>
     onde.interpolate({

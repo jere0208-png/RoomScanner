@@ -164,6 +164,7 @@ export interface PullRow {
   nature: Circuit['nature'];
   /** Ses commandes en va-et-vient (voir `Circuit.rangsVaEtVient`). */
   rangsVaEtVient?: Circuit['rangsVaEtVient'];
+  permutateurs?: Circuit['permutateurs'];
   conduit: ConduitD;
   /** Nombre de départs tirés depuis le tableau. */
   runs: number;
@@ -224,7 +225,7 @@ export function pullSchedule(
     const fils =
       roles.has('commande') || roles.has('lumiere')
         ? Math.max(
-            ...[...roles].map((r) => wiresOfRun(c, r as RoleDepart, va).length),
+            ...[...roles].map((r) => wiresOfRun(c, r as RoleDepart, va, { permute: !!c.permutateurs?.length }).length),
           )
         : brins.length;
     return {
@@ -257,6 +258,7 @@ export function pullSchedule(
       section: c.section,
       nature: c.nature,
       ...(c.rangsVaEtVient ? { rangsVaEtVient: c.rangsVaEtVient } : {}),
+      ...(c.permutateurs ? { permutateurs: c.permutateurs } : {}),
       fils,
       conduit: conduitPour(c.section, fils),
       // La VMC n'a pas d'appareil au plan (son caisson n'est pas relevé) : un départ quand même.
@@ -624,12 +626,12 @@ export function buyingList(
     // Le rang de chaque commande sur la ligne, et ses retours (voir `wiresOfRun`).
     let rang = 0;
     for (const b of bouts) {
-      let commande: { rang?: number; retours?: number } = {};
+      let commande: { rang?: number; retours?: number; permute?: boolean } = {};
       const vaIci = r.rangsVaEtVient ? r.rangsVaEtVient[b.id] !== undefined : va;
       if (b.role === 'commande') {
         const f = fixtures.find((x) => x.id === b.id);
         const retours = f ? postsOf(f.kind).filter((k) => k === 'inter' || k === 'variateur').length : 1;
-        commande = { rang: r.rangsVaEtVient?.[b.id] ?? rang++, retours: Math.max(1, retours) };
+        commande = { rang: r.rangsVaEtVient?.[b.id] ?? rang++, retours: Math.max(1, retours), permute: r.permutateurs?.includes(b.id) };
       }
       const siens = connu
         ? wiresOfRun(

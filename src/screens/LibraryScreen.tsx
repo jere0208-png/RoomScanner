@@ -179,7 +179,7 @@ export function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>):
   if (vu) return vu;
   let out = new Set<string>();
   try {
-    const inputs = roomInputsOf(scan.rooms, parts);
+    const inputs = roomInputsOf(scan.rooms, parts, scan.objects ?? []);
     const fx = scan.fixtures ?? [];
     // Rien de posé, ou de simples lampes : la norme n'a encore rien à dire de ce plan.
     if (!estEquipe(scan)) return out;
@@ -198,11 +198,11 @@ export function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>):
         volumesDesAppareils(scan.walls, scan.rooms, fx, placement, scan.objects ?? [], scan.ceiling ?? []),
         // Comme sur le plan : sans eux, un salon à cuisine ouverte sortait en
         // défaut (« 32 A hors cuisine »).
-        plansDeTravailParMur(scan.walls, scan.rooms, scan.objects ?? []),
+        plansDeTravailParMur(scan.walls, inputs, scan.objects ?? []),
         undefined,
         { walls: scan.walls, openings: scan.openings },
         // Comme sur le plan : un tableau se juge à ses rangées.
-        { ...logementEntier(scan.rooms, fx, scan.ceiling ?? []), rangees: rangeesDuTableau({ ...scan, fixtures: fx, ceiling: scan.ceiling ?? [] }) },
+        { ...logementEntier(inputs, fx, scan.ceiling ?? []), rangees: rangeesDuTableau({ ...scan, fixtures: fx, ceiling: scan.ceiling ?? [] }) },
       )
         .filter((i) => !estUnManque(i))
         // Un défaut de pose nomme l'appareil, pas sa pièce.
