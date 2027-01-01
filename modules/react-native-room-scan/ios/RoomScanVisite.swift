@@ -786,6 +786,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     super.didMoveToWindow()
     journal.noter(window == nil ? "hors fenetre" : "en fenetre")
     Self.tracer("\(nomTrace) fenetre=\(window != nil)")
+    Self.battre()
     if window != nil { reveiller(); programmerLaMesure() }
   }
 
@@ -945,6 +946,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   static let GLACE = "glace"
   private var refletVivant = true
   private var coteDuReflet = 512
+  private var projectionDEssai = 0
+  private var toileLisse: MTLTexture?
   private lazy var peintre = SCNRenderer(device: vue.device, options: nil)
   private let oeilDuReflet = SCNNode()
   private var toileDuReflet: MTLTexture?
@@ -998,16 +1001,18 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let recul = simd_dot(oeilVrai - plan.centre, plan.normale)
     guard recul > 0.05 else { return false }
     if toileDuReflet?.width != coteDuReflet {
-      func toile(_ f: MTLPixelFormat, _ usage: MTLTextureUsage) -> MTLTexture? {
+      func toile(_ f: MTLPixelFormat, _ usage: MTLTextureUsage, lisse: Bool = false) -> MTLTexture? {
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: f, width: coteDuReflet, height: coteDuReflet, mipmapped: false)
         d.usage = usage
         d.storageMode = .private
+        if lisse { d.textureType = .type2DMultisample; d.sampleCount = 4 }
         return carte.makeTexture(descriptor: d)
       }
       toileDuReflet = toile(.bgra8Unorm_srgb, [.renderTarget, .shaderRead])
-      fondDuReflet = toile(.depth32Float, .renderTarget)
+      toileLisse = toile(.bgra8Unorm_srgb, .renderTarget, lisse: true)
+      fondDuReflet = toile(.depth32Float, .renderTarget, lisse: true)
     }
-    guard let toile = toileDuReflet, let fond = fondDuReflet else { return false }
+    guard let toile = toileDuReflet, let lisse = toileLisse, let fond = fondDuReflet else { return false }
     let o = oeilVrai - 2 * recul * plan.normale
     let droite = simd_normalize(simd_cross(plan.normale, simd_float3(0, 1, 0)))
     let haut = simd_cross(droite, plan.normale)
@@ -1020,15 +1025,27 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     m.m22 = 2 * recul / (t - b)
     m.m31 = (r + l) / (r - l)
     m.m32 = (t + b) / (t - b)
-    m.m33 = -(f + p) / (f - p)
+    m.m33 = p / (f - p)
     m.m34 = -1
-    m.m43 = -2 * f * p / (f - p)
+    m.m43 = f * p / (f - p)
     m.m44 = 0
     let cam = SCNCamera()
     cam.wantsHDR = false
     cam.zNear = Double(p)
     cam.zFar = Double(f)
-    cam.projectionTransform = m
+    if projectionDEssai == 1 {
+      // Témoin : la caméra ordinaire, large assez pour tout le miroir, que SceneKit projette seul.
+      let a = max(max(abs(l), abs(r)), max(abs(b), abs(t))) / recul
+      cam.projectionDirection = .vertical
+      cam.fieldOfView = CGFloat(2 * atan(a) * 180 / .pi)
+      m = SCNMatrix4Identity
+      m.m11 = 1 / a
+      m.m22 = 1 / a
+      m.m34 = -1
+      m.m44 = 0
+    } else {
+      cam.projectionTransform = m
+    }
     cam.categoryBitMask = ~2
     let pose = simd_float4x4(columns: (
       simd_float4(droite, 0), simd_float4(haut, 0), simd_float4(-plan.normale, 0), simd_float4(o, 1)))
@@ -1037,10 +1054,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     peintre.scene = scene
     peintre.pointOfView = oeilDuReflet
     let passe = MTLRenderPassDescriptor()
-    passe.colorAttachments[0].texture = toile
+    passe.colorAttachments[0].texture = lisse
+    passe.colorAttachments[0].resolveTexture = toile
     passe.colorAttachments[0].loadAction = .clear
     passe.colorAttachments[0].clearColor = MTLClearColor(red: 0.8, green: 0.82, blue: 0.84, alpha: 1)
-    passe.colorAttachments[0].storeAction = .store
+    passe.colorAttachments[0].storeAction = .multisampleResolve
     passe.depthAttachment.texture = fond
     passe.depthAttachment.loadAction = .clear
     passe.depthAttachment.clearDepth = 0
@@ -1073,6 +1091,17 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   }
   private var nomTrace: String { "\(cle.prefix(7))\(ObjectIdentifier(self).hashValue % 1000) visite=\(modePose == false)" }
 
+  private static var battement: Timer?
+  private static var dernierBattement = CACurrentMediaTime()
+  private static func battre() {
+    guard battement == nil else { return }
+    dernierBattement = CACurrentMediaTime()
+    battement = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
+      let t = CACurrentMediaTime()
+      if t - dernierBattement > 1 { tracer(String(format: "fil principal bloque %.1f s", t - dernierBattement)) }
+      dernierBattement = t
+    }
+  }
   private var mesurePrevue = false
   private func programmerLaMesure() {
     guard !mesurePrevue else { return }
@@ -1141,14 +1170,18 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
           tour, cote, q(cpu, 0.5), q(gpu, 0.5), q(tout, 0.5), 1000 / q(tout, 0.5), tout.count))
       }
     }
-    coteDuReflet = 1024
-    refleter()
     let photo = SCNRenderer(device: carte, options: nil)
     photo.scene = scene
     photo.pointOfView = oeil
-    let image = photo.snapshot(atTime: 0, with: CGSize(width: l, height: h), antialiasingMode: .multisampling4X)
-    let ou = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("reflet.png")
-    try? image.pngData()?.write(to: ou)
+    for (nom, cote, projection) in [("reflet-512", 512, 0), ("reflet-1024", 1024, 0), ("reflet-temoin", 1024, 1)] {
+      (coteDuReflet, projectionDEssai) = (cote, projection)
+      refleter()
+      let image = photo.snapshot(atTime: 0, with: CGSize(width: l, height: h), antialiasingMode: .multisampling4X)
+      let ou = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(nom + ".png")
+      try? image.pngData()?.write(to: ou)
+    }
+    (coteDuReflet, projectionDEssai) = (512, 0)
+    refleter()
     reveiller()
   }
 
@@ -1652,6 +1685,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     // Entre deux familles : une commande plus récente rend celle-ci inutile.
     guard numero.estToujours(c.numero) else { return nil }
+    tracer("bati fait")
     if c.sale.contains(.sols) {
       if let j = cuit {
         o.sols = noeudsDesSols(c.sols, choix: c.choix, jour: j)
@@ -1665,6 +1699,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.meubles) {
+      tracer("sols et images faits")
       o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, ambres: cuit?.ambres ?? [], choix: c.choix)
     }
     return o
