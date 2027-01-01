@@ -479,7 +479,8 @@
              1,
              367.5,
              214.3
-            ]
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres"
            },
            "children": [
             {
@@ -530,7 +531,8 @@
              1,
              560,
              214.3
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
            },
            "children": [
             {
@@ -581,7 +583,8 @@
              1,
              655.7,
              310
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
            },
            "children": [
             {
@@ -632,7 +635,8 @@
              1,
              560,
              405.7
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
            },
            "children": [
             {
@@ -683,7 +687,8 @@
              1,
              367.5,
              405.7
-            ]
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres"
            },
            "children": [
             {
@@ -734,7 +739,8 @@
              1,
              244.3,
              310
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
            },
            "children": [
             {
@@ -785,7 +791,8 @@
              1,
              473.65,
              366.1
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
            },
            "children": [
             {
@@ -1654,7 +1661,9 @@
              1,
              367.5,
              214.3
-            ]
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1705,7 +1714,9 @@
              1,
              560,
              214.3
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1756,7 +1767,9 @@
              1,
              655.7,
              310
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1807,7 +1820,9 @@
              1,
              560,
              405.7
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1858,7 +1873,9 @@
              1,
              367.5,
              405.7
-            ]
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1909,7 +1926,9 @@
              1,
              244.3,
              310
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -1960,7 +1979,9 @@
              1,
              473.65,
              366.1
-            ]
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
            },
            "children": [
             {
@@ -2386,6 +2407,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M481.35 227.5 532.5 227.5 532.5 214.3 477.5 214.3z"
            },
            "children": null
@@ -2414,6 +2437,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M598.5 227.5 642.5 227.5 655.7 214.3 598.5 214.3z"
            },
            "children": null
@@ -2442,6 +2467,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M642.5 227.5 642.5 282.5 655.7 282.5 655.7 214.3z"
            },
            "children": null
@@ -2470,6 +2497,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M642.5 348.5 642.5 392.5 655.7 405.70000000000005 655.7 348.49999999999994z"
            },
            "children": null
@@ -2498,6 +2527,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M257.5 392.5 257.5 332 244.3 332 244.3 405.70000000000005z"
            },
            "children": null
@@ -2526,6 +2557,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M257.5 282.5 257.5 227.5 244.3 214.3 244.3 282.5z"
            },
            "children": null
@@ -2554,6 +2587,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M473.65 227.5 473.65 282.5 481.35 282.5 481.35 227.5z"
            },
            "children": null
@@ -2582,6 +2617,8 @@
              "stroke",
              "strokeWidth"
             ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
             "d": "M473.65 332 473.65 392.5 481.35 392.5 481.35 332z"
            },
            "children": null
@@ -2604,7 +2641,9 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-porte"
+            "testID": "baie-porte",
+            "accessibilityLabel": "Porte",
+            "accessible": true
            },
            "children": [
             {
@@ -2661,7 +2700,9 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-passage"
+            "testID": "baie-passage",
+            "accessibilityLabel": "Porte",
+            "accessible": true
            },
            "children": [
             {
@@ -2718,7 +2759,9 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-baie"
+            "testID": "baie-baie",
+            "accessibilityLabel": "Passage libre",
+            "accessible": true
            },
            "children": [
             {
@@ -2809,7 +2852,9 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-fenetre"
+            "testID": "baie-fenetre",
+            "accessibilityLabel": "Fenêtre à deux battants",
+            "accessible": true
            },
            "children": [
             {
@@ -6230,7 +6275,9 @@
                     "fill": {
                      "type": 0,
                      "payload": 4278190080
-                    }
+                    },
+                    "accessibilityLabel": "Pièce 1, 21,00 mètres carrés",
+                    "accessible": true
                    },
                    "children": [
                     {
@@ -6522,7 +6569,7 @@
                      "props": {
                       "fill": {
                        "type": 0,
-                       "payload": 4284442739
+                       "payload": 4284114034
                       },
                       "propList": [
                        "fill"

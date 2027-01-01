@@ -14,7 +14,8 @@
  *   discret    : surface et liseré — ce qu'on ouvre sans y penser.
  */
 import React from 'react';
-import { StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text } from './Texte';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { Presse } from './Presse';
 
@@ -94,7 +95,7 @@ const getStyles = themedStyles((c: Palette) =>
     eteint: { backgroundColor: c.surfaceSunken, borderWidth: 0 },
     mot: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2, textAlign: 'center' },
     motPrimaire: { color: '#FFFFFF' },
-    motSecondaire: { color: c.blue },
+    motSecondaire: { color: c.bleuTexte },
     motDiscret: { color: c.ink },
     motEteint: { color: c.inkFaint },
     droite: { marginLeft: 10 },

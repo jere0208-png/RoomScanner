@@ -6,7 +6,8 @@
  * demander. « Autre… » reste là pour le dixième.
  */
 import React, { useRef } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../components/Texte';
 import { SheetShell } from '../../components/Sheet';
 import { useTheme } from '../../theme';
 import { ROOM_NAME_CHOICES } from '../../geometry/furniture';
@@ -40,7 +41,7 @@ export function RoomNameSheet({
         autre.current = false;
         if (suite) onOther();
       }}
-      entete={<Text style={[styles.modalTitle, styles.titreSousCroix, { marginBottom: 12 }]}>Nom de la pièce</Text>}>
+      entete={<Text accessibilityRole="header" style={[styles.modalTitle, styles.titreSousCroix, { marginBottom: 12 }]}>Nom de la pièce</Text>}>
       <View style={styles.nameGrid}>
         {ROOM_NAME_CHOICES.map((choice) => {
           // Les homonymes sont numérotés (« Chambre 2 ») : la pastille

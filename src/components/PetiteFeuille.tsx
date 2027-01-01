@@ -12,7 +12,8 @@
  * logement d'exemple tient lieu — le dessin ne reste jamais blanc.
  */
 import React, { useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { type Palette } from '../theme';
 import { luminance } from '../geometry/appearance';

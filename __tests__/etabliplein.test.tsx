@@ -307,7 +307,10 @@ describe('la fiche de l’appareil tenu', () => {
 
 describe('la pastille de la pièce', () => {
   it('compte les socles, et déplie la règle avec son correctif', () => {
-    const t = monter();
+    // La norme attend le premier appareil (voir `murvidetranquille`) : un interrupteur, sur un autre mur.
+    const t = monter({
+      fixtures: [{ id: 'i1', kind: 'interrupteur', wallId: 's', along: 2, height: 1.1, side: 1 } as unknown as Fixture],
+    });
     expect(textes(t)).toMatch(/Chambre · 0\/3 socles/);
     appuyer(t, 'Voir la règle');
     expect(bouton(t, 'Masquer la règle')).toBeDefined();
@@ -316,7 +319,7 @@ describe('la pastille de la pièce', () => {
       .find((n) => n.findAllByType(Text).some((x) => /Poser|Ajouter/.test(String(x.props.children))) && !n.props.accessibilityLabel);
     expect(fix).toBeDefined();
     act(() => fix!.props.onPress());
-    expect(useScanStore.getState().fixtures.length).toBeGreaterThan(0);
+    expect(useScanStore.getState().fixtures.length).toBeGreaterThan(1);
   });
 });
 

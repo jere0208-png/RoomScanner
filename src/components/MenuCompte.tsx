@@ -22,10 +22,10 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
   View,
   Linking,
 } from 'react-native';
+import { Text } from './Texte';
 import { useAccountStore } from '../store/accountStore';
 import { radius, shadowCard, useTheme, type Palette } from '../theme';
 import { alerte } from '../ui/alerte';
