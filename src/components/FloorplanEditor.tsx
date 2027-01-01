@@ -128,6 +128,7 @@ import { cibleDeFacade, cotesExterieurs } from '../geometry/cibleMur';
 import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './CeilingLayer';
 import { CeilingIcon } from './CeilingIcon';
 import { LampesLayer, PoigneeDApplique, rayonALEcran, SigneDeLampe } from './LampesLayer';
+import { PoigneeDOuverture } from './PoigneeDOuverture';
 import { boiteDeLaLampe, dessinDeLApplique, dessinDuPlafond, lesAppliques, lesLampes, nomDeLApplique, nomDeLaLampe, type DessinDeLampe } from '../geometry/lampes';
 import { CadreAViser, LigneAViser, SurLaFeuille } from './SurLaFeuille';
 import { degagementsDuPlafond } from './CeilingLayer';
@@ -851,6 +852,8 @@ interface Props {
   /** Ouverture sélectionnée : elle se retaille en largeur et en hauteur. */
   selectedOpeningId?: string | null;
   onSelectOpening?: (id: string | null) => void;
+  /** Glissée, puis lâchée : ce qu'il faut en dire (place qui manque, allège descendue), ou rien. */
+  onOuvertureDeplacee?: (id: string, mot: string | null) => void;
   /** Appui sur un symbole d'appareillage : ouvre son mur vu de face. */
   onSelectFixture?: (id: string, wallId: string) => void;
   /**
@@ -1541,6 +1544,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   onPierChange,
   selectedOpeningId,
   onSelectOpening,
+  onOuvertureDeplacee,
   onSelectObject,
   onComblerTrou,
   meublesEnConflit,
@@ -7665,6 +7669,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 />
               ))}
 
+          {/* La porte ou la fenêtre choisie : elle se glisse, d'un bout du mur à l'autre et d'un mur à l'autre. */}
+          {editable &&
+            onSelectOpening &&
+            openings
+              .filter((o) => o.id === selectedOpeningId)
+              .map((o) => (
+                <PoigneeDOuverture
+                  key={`glisser-${o.id}`}
+                  o={o}
+                  mapping={mapping}
+                  onTap={() => actes.current.toucher(actes.current.cibleDeLaBaie(o.id), () => actes.current.appuiSurLaBaie(o.id))}
+                  onDire={onOuvertureDeplacee}
+                />
+              ))}
+
           {/* Les bouts de la règle se glissent : un doigt n'y vise pas au centimètre. */}
           {regle &&
             (['a', 'b'] as const).map((bout) => {
@@ -8545,13 +8564,16 @@ const CoucheDuPoche = React.memo(function CoucheDuPoche({
 }) {
   // Ce que le geste emporte, en une clé : elle ne change pas d'une image à l'autre.
   const emportes = usePlanEnVol((st) => (st.plan ? JSON.stringify([...st.plan.murs.keys()].sort()) : null));
+  // Une porte qu'on glisse laisse son mur plein : son vide ne reste pas à l'ancienne place.
+  const glissees = usePlanEnVol((st) => (st.plan && st.plan.murs.size === 0 && st.plan.baies.size > 0 ? JSON.stringify([...st.plan.baies.keys()]) : null));
   const vol = useMemo(() => {
     if (emportes === null) return null;
     const ids = new Set(JSON.parse(emportes) as string[]);
+    const enVol = new Set(JSON.parse(glissees ?? '[]') as string[]);
     const partis = murs.filter((w) => ids.has(w.id));
     const pres = (p: Pt) => partis.some((w) => [w.a, w.b].some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 0.3));
     return {
-      contours: pocheDUnePartie(murs.filter((w) => !ids.has(w.id)), { tous: murs, quads: wallQuadsOf(murs), baies, parts }),
+      contours: pocheDUnePartie(murs.filter((w) => !ids.has(w.id)), { tous: murs, quads: wallQuadsOf(murs), baies: baies.filter((o) => !enVol.has(o.id)), parts }),
       natures: natures && {
         ...natures,
         corps: natures.corps.filter((m) => !ids.has(m.id)),
@@ -8560,7 +8582,7 @@ const CoucheDuPoche = React.memo(function CoucheDuPoche({
         gardeCorps: tracesDesGardeCorps(murs.filter((w) => !ids.has(w.id))),
       },
     };
-  }, [emportes, murs, baies, parts, natures]);
+  }, [emportes, glissees, murs, baies, parts, natures]);
   return (
     <>
       {vol ? <PocheEnVol roomById={roomById} mapping={mapping} c={c} /> : null}

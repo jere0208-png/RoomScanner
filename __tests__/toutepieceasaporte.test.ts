@@ -16,9 +16,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import { useScanStore } from '../src/store/scanStore';
 import { MODELES_DE_PIECE } from '../src/screens/result/AddRoomSheet';
 import { ceQuElleA, motDeLaPiece } from '../src/ui/motDeLaPiece';
-import { battantsDesPortes, dansLeBattant } from '../src/geometry/passage';
+import { battantsDesPortes, dansLeBattant, meublesQuiBloquent } from '../src/geometry/passage';
+import { placesLibres } from '../src/geometry/placeDePiece';
 import { CATALOGUE, modeleDe } from '../src/geometry/modelesOuvertures';
-import { niveauDe, segLength, type WallSeg } from '../src/geometry/floorplan';
+import { niveauDe, pointOnSeg, segLength, solDesMurs, type WallSeg } from '../src/geometry/floorplan';
 import { SNAPSHOT_OPENINGS, SNAPSHOT_ROOMS, SNAPSHOT_WALLS } from '../src/export/snapshotFixture';
 import type { Pt } from '../src/geometry/floorplan';
 
@@ -64,6 +65,30 @@ const defaut = (id: string): string | null => {
   return null;
 };
 
+/** Ce que cette porte heurte, comme le bouclier du plan le compte : 2, dans sa course ; 1, derrière elle ; 0, rien. */
+const gene = (porte: WallSeg): 0 | 1 | 2 => {
+  const murs = st().walls.filter((w) => niveauDe(w) === niveauDe(porte));
+  const meubles = st().objects.filter((o) => niveauDe(st().rooms.find((r) => r.id === o.roomId)) === niveauDe(porte));
+  const battants = battantsDesPortes([porte], murs, st().rooms);
+  const heurtes = meublesQuiBloquent(battants, meubles, solDesMurs(murs)).get(porte.id);
+  if (!heurtes) return 0;
+  return meubles.some((o) => heurtes.includes(o.id) && dansLeBattant(battants, porte.id, o)) ? 2 : 1;
+};
+/** Sur ce même mur, un autre sens, un autre côté ou une autre place où elle ne heurterait rien. */
+const mieuxAilleurs = (o: WallSeg): string | null => {
+  const ici = gene(o);
+  const m = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
+  const w = st().walls.find((x) => x.type === 'wall' && niveauDe(x) === niveauDe(o) && pointOnSeg(m, x.a, x.b).dist < 0.05)!;
+  const [L, l] = [segLength(w), segLength(o)];
+  const en = (t: number): Pt => ({ x: w.a.x + ((w.b.x - w.a.x) * t) / L, z: w.a.z + ((w.b.z - w.a.z) * t) / L });
+  const chez = st().rooms.filter((r) => r.wallIds?.includes(w.id)).map((r) => r.id);
+  for (const [s, e] of placesLibres(w, { walls: st().walls, openings: st().openings.filter((x) => x.id !== o.id) }))
+    for (let d = s; d <= e - l + 1e-9; d += 0.05)
+      for (const pivot of ['a', 'b'] as const)
+        for (const roomId of chez) if (gene({ ...o, a: en(d), b: en(d + l), pivot, roomId }) < ici) return `${d.toFixed(2)} ${pivot} ${roomId}`;
+  return null;
+};
+
 describe.each(Object.keys(PLANS))('sur un plan : %s', (plan) => {
   it('chaque pièce, par chaque chemin, a sa porte ou le dit ; chaque porte du catalogue la remplace', () => {
     PLANS[plan]();
@@ -75,7 +100,7 @@ describe.each(Object.keys(PLANS))('sur un plan : %s', (plan) => {
     if (murs.length > 0)
       for (let x = Math.min(...xs) - 1.5; x <= Math.max(...xs) + 1.5; x += PAS)
         for (let z = Math.min(...zs) - 1.5; z <= Math.max(...zs) + 1.5; z += PAS) chemins.push({ doigt: { x, z } });
-    const vu: Record<string, number> = { poses: 0, avecPorte: 0, passageLibre: 0, sansPorte: 0, genees: 0, elargies: 0, murPlein: 0, changees: 0, bridees: 0 };
+    const vu: Record<string, number> = { poses: 0, avecPorte: 0, passageLibre: 0, sansPorte: 0, genees: 0, encombrees: 0, elargies: 0, murPlein: 0, changees: 0, bridees: 0 };
     const mal: string[] = [];
     for (const m of MODELES_DE_PIECE.filter((x) => process.env.TABLEAU || /^(Chambre|WC|Couloir|Garage)$/.test(x.nom)))
       for (const ou of chemins) {
@@ -98,7 +123,13 @@ describe.each(Object.keys(PLANS))('sur un plan : %s', (plan) => {
         vu.avecPorte++;
         const neuve = st().rooms.find((r) => r.id === id)!.baiesPosees?.some((b) => b.id === quoi.entree);
         if (neuve && defaut(quoi.entree!)) mal.push(`${cas} : porte ${defaut(quoi.entree!)}`);
-        if (neuve && st().objects.some((o) => dansLeBattant(battantsDesPortes(st().openings, st().walls, st().rooms), quoi.entree!, o))) vu.genees++;
+const porte = st().openings.find((o) => o.id === quoi.entree)!;
+        // Elle ne bat sur un meuble que si ce mur n'offre rien d'autre.
+        if (neuve && gene(porte)) {
+          vu[gene(porte) === 2 ? 'genees' : 'encombrees']++;
+          const mieux = mieuxAilleurs(porte);
+          if (mieux) mal.push(`${cas} : bat sur un meuble, et il y avait ${mieux}`);
+        }
         const pose = garde();
         if (ou?.doigt) continue;
         // Élargie ensuite à la main, de quinze centimètres : elle grandit, ou le mur est plein.

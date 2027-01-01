@@ -10,10 +10,11 @@
  * cotes du catalogue (`modelesOuvertures`).
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { insidePoly, segLength, type Pt, type WallSeg } from './floorplan';
+import { insidePoly, segLength, solDesMurs, type Pt, type WallSeg } from './floorplan';
 import { perceeDans } from './apresLeGeste';
 import { ficheDe, type CleModele } from './modelesOuvertures';
 import type { RoomUse } from './nfc15100';
+import { dansLeBattant, meublesQuiBloquent, type Battant } from './passage';
 import { MUR_POUR_UNE_PORTE, placesLibres, rectangleLibre } from './placeDePiece';
 
 /** Du coin du mur au bord de la porte : de quoi ouvrir à angle droit. */
@@ -88,6 +89,28 @@ function meubleDevant(w: WallSeg, t0: number, t1: number, objets: ObjectData[]):
   });
 }
 
+/** Ce que coûte, en mètres de mur glissés, un sens qu'on n'aurait pas choisi : on l'essaie avant de changer de place. */
+const AUTRES_CHARNIERES = 0.15;
+const AUTRE_COTE = 0.3;
+/** Des toilettes qui s'ouvrent vers elles : on y entre moins bien, mais on y entre. */
+const AUTRE_COTE_DU_WC = 0.5;
+
+/** Ce que coûte un meuble dans la course du vantail ; un peu moins s'il n'est que derrière la porte. */
+function geneDuVantail(b: Battant, objets: ObjectData[], sol: number): number {
+  const heurtes = meublesQuiBloquent([b], objets, sol).get(b.id);
+  if (!heurtes) return 0;
+  return objets.some((o) => heurtes.includes(o.id) && dansLeBattant([b], b.id, o)) ? 60 : 40;
+}
+
+/** Son côté, ses charnières : les préférés d'abord, puis un seul des deux, puis ni l'un ni l'autre. */
+const SENS: [cote: boolean, charnieres: boolean][] = [[true, true], [true, false], [false, true], [false, false]];
+
+/** Le vantail d'une porte percée à `d` de ce mur : ses charnières, et le côté (`k`, sur la normale) où il bat. */
+function vantailDe(w: WallSeg, d: number, l: number, pivot: 'a' | 'b', k: 1 | -1): Battant {
+  const [g, f] = pivot === 'a' ? [d, d + l] : [d + l, d];
+  return { id: '', pivot: le(w, g), ferme: le(w, f), ouvert: le(w, g, k * l), r: l };
+}
+
 /**
  * LA MÊME PORTE, À LA LARGEUR DE SON NOUVEAU MODÈLE : elle grandit sur place,
  * glisse si un coin, une cloison ou une autre ouverture l'arrête, et ne
@@ -143,6 +166,7 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
   const dejaUnPassage = communs.some((w) => plan.openings.some((o) => o.type !== 'window' && perceeDans(o, w, plan.walls)));
   let porte: Percement | null = null;
   const laPorte = ficheDe('porte').largeur;
+  const sol = solDesMurs(plan.walls);
   const enBas = Math.max(...miens.map((w) => milieu(w).z));
   // Sur la cloison commune ; pas la place d'y percer, sur un mur qui donne dehors : une pièce où l'on n'entre pas n'en est pas une.
   for (const hotes of dejaUnPassage ? [] : [communs, miens.filter((w) => !communs.includes(w))]) {
@@ -156,23 +180,36 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
         const prises = plan.fixtures.filter((f) => f.wallId === w.id);
         for (let d = s; d <= e - laPorte + 1e-9; d += 0.05) {
           if (!voisine && !donneDehors(w, d, laPorte)) continue;
-          const note =
+          const place =
             // Seule, elle s'ouvre au pied du plan.
             (voisine ? passagePar(plan.usage(voisine.id)) : enBas - milieu(w).z) * 10 +
             // Près d'un coin, le mur reste libre pour les meubles ; collée, elle n'ouvre pas à angle droit.
             Math.abs(Math.min(d, L - d - laPorte) - DU_COIN) * 2 +
-            (prises.some((f) => f.along > d - 0.1 && f.along < d + laPorte + 0.1) ? 15 : 0) +
-            (meubleDevant(w, d, d + laPorte, plan.objects) ? 60 : 0);
-          if (note >= laNote - 1e-9) continue;
-          laNote = note;
+            (prises.some((f) => f.along > d - 0.1 && f.along < d + laPorte + 0.1) ? 15 : 0);
+          if (place >= laNote - 1e-9) continue;
+          const encombre = meubleDevant(w, d, d + laPorte, plan.objects);
           // Ses charnières du côté du coin, et chez elle — sauf aux toilettes, où l'on n'aurait plus la place d'entrer.
-          porte = {
-            mur: w.id,
-            modele: 'porte',
-            ici: bornes(w, d, laPorte),
-            dans: usage === 'wc' && voisine ? voisine.id : roomId,
-            pivot: d < L - d - laPorte ? 'a' : 'b',
-          };
+          const coin = d < L - d - laPorte ? 'a' : 'b';
+          const chezElle = !(usage === 'wc' && voisine);
+          const dedans = insidePoly(le(w, d + laPorte / 2, 0.3), contour) ? 1 : -1;
+          /*
+            ELLE NE BAT PAS SUR UN MEUBLE : l'autre sens, l'autre côté, puis une
+            autre place ; et seulement s'il n'y a rien de mieux, tant pis.
+          */
+          for (const [cote, charnieres] of SENS) {
+            const chez = cote ? chezElle : !chezElle;
+            if (!chez && !voisine) continue;
+            const pivot = charnieres ? coin : coin === 'a' ? 'b' : 'a';
+            const sens = (charnieres ? 0 : AUTRES_CHARNIERES) + (cote ? 0 : usage === 'wc' ? AUTRE_COTE_DU_WC : AUTRE_COTE);
+            const gene = encombre ? geneDuVantail(vantailDe(w, d, laPorte, pivot, (chez ? dedans : -dedans) as 1 | -1), plan.objects, sol) : 0;
+            const note = place + sens * 2 + (encombre ? 3 : 0) + gene;
+            if (note < laNote - 1e-9) {
+              laNote = note;
+              porte = { mur: w.id, modele: 'porte', ici: bornes(w, d, laPorte), dans: chez ? roomId : voisine!.id, pivot };
+            }
+            // Le sens qu'on préfère convient : les autres ne feraient pas mieux.
+            if (!gene) break;
+          }
         }
       }
     }
