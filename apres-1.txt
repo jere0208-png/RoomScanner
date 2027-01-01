@@ -1,0 +1,58 @@
+2027-01-01 16:55:39.752 Banc[9837:33215] encodeur MTLSimRenderCommandEncoder
+PRETE maquette-light 4295 ms 
+MESURE maquette-light-dessus dessins 64 triangles 133731 cpu 0.55 gpu 0.09 image 7.10 passes 2/19079 2/19079 2/19079 2/19079 2/19079 54/38336
+MESURE maquette-light-penchee dessins 61 triangles 132961 cpu 0.57 gpu 0.08 image 8.47 passes 2/19079 2/19079 2/19079 2/19079 2/19079 51/37566
+MESURE maquette-light-couchee dessins 59 triangles 133472 cpu 0.56 gpu 0.09 image 8.74 passes 2/19079 2/19079 2/19079 2/19079 2/19079 49/38077
+MESURE maquette-light-pres dessins 54 triangles 132388 cpu 0.51 gpu 0.08 image 10.40 passes 2/19079 2/19079 2/19079 2/19079 2/19079 44/36993
+PRETE maquette-dark 2202 ms 
+PRETE decorer-light 2488 ms 
+MESURE decorer-light-face dessins 49 triangles 53655 cpu 0.51 gpu 0.08 image 4.52 passes 2/7646 2/7646 2/7646 2/7646 2/7646 39/15425
+MESURE decorer-light-tourne dessins 49 triangles 53655 cpu 0.49 gpu 0.08 image 4.73 passes 2/7646 2/7646 2/7646 2/7646 2/7646 39/15425
+PRETE decorer-dark 2517 ms 
+PRETE visite-light 2016 ms 
+MESURE visite-jour-cuisine dessins 26 triangles 45405 cpu 0.35 gpu 0.05 image 2.76 passes 26/45405
+MESURE visite-jour-salon dessins 32 triangles 51206 cpu 0.30 gpu 0.05 image 2.50 passes 32/51206
+MESURE visite-jour-chambre dessins 26 triangles 49852 cpu 0.37 gpu 0.05 image 2.98 passes 26/49852
+MESURE visite-jour-sde dessins 40 triangles 55294 cpu 0.43 gpu 0.07 image 3.22 passes 40/55294
+MESURE visite-jour-entree dessins 20 triangles 43017 cpu 0.36 gpu 0.04 image 2.28 passes 20/43017
+PRETE visite-light 694 ms 
+PRETE visite-dark 646 ms 
+PRETE visite-cuisines 317 ms 
+MESURE visite-cuisines-evier dessins 18 triangles 14922 cpu 0.32 gpu 0.04 image 2.83 passes 18/14922
+MESURE visite-cuisines-angle dessins 19 triangles 15416 cpu 0.34 gpu 0.04 image 2.70 passes 19/15416
+MESURE visite-cuisines-plaque dessins 19 triangles 15416 cpu 0.28 gpu 0.04 image 2.59 passes 19/15416
+MESURE visite-cuisines-ligne dessins 19 triangles 15416 cpu 0.27 gpu 0.05 image 2.44 passes 19/15416
+MESURE visite-cuisines-colonne dessins 16 triangles 14192 cpu 0.25 gpu 0.04 image 2.37 passes 16/14192
+MESURE visite-cuisines-robinet dessins 17 triangles 14920 cpu 0.27 gpu 0.04 image 2.83 passes 17/14920
+MESURE visite-cuisines-hotte dessins 18 triangles 15414 cpu 0.28 gpu 0.04 image 2.28 passes 18/15414
+MESURE visite-cuisines-poignees dessins 16 triangles 14192 cpu 0.34 gpu 0.05 image 3.19 passes 16/14192
+PRETE maquette-cuisines 1425 ms 
+MESURE maquette-cuisines-penchee dessins 33 triangles 57093 cpu 0.64 gpu 0.08 image 9.06 passes 2/8178 2/8178 2/8178 2/8178 2/8178 23/16203
+PRETE visite-sejour 425 ms 
+MESURE visite-sejour-tele dessins 18 triangles 15812 cpu 0.47 gpu 0.04 image 2.37 passes 18/15812
+MESURE visite-sejour-etageres dessins 21 triangles 16204 cpu 0.28 gpu 0.04 image 2.28 passes 21/16204
+MESURE visite-sejour-armoire dessins 22 triangles 15970 cpu 0.31 gpu 0.05 image 2.66 passes 22/15970
+MESURE visite-sejour-commode dessins 18 triangles 14572 cpu 0.23 gpu 0.03 image 2.07 passes 18/14572
+PRETE visite-bains 211 ms 
+MESURE visite-bains-lavabo dessins 13 triangles 13840 cpu 0.25 gpu 0.04 image 2.02 passes 13/13840
+MESURE visite-bains-baignoire dessins 17 triangles 14020 cpu 0.24 gpu 0.04 image 1.85 passes 17/14020
+MESURE visite-bains-deux dessins 15 triangles 14016 cpu 0.27 gpu 0.04 image 2.09 passes 15/14016
+MESURE visite-bains-robinet dessins 13 triangles 13840 cpu 0.27 gpu 0.04 image 2.53 passes 13/13840
+PRETE maquette-light 2483 ms 
+MESURE tenu-tenir dessins 57 triangles 135358 cpu 0.60 gpu 0.09 image 11.42 passes 3/19687 3/19687 3/19687 3/19687 3/19687 42/36923
+MESURE tenu-bouger dessins 57 triangles 135358 cpu 0.51 gpu 0.09 image 10.82 passes 3/19687 3/19687 3/19687 3/19687 3/19687 42/36923
+MESURE tenu-estomper dessins 57 triangles 135358 cpu 0.48 gpu 0.08 image 10.04 passes 3/19687 3/19687 3/19687 3/19687 3/19687 42/36923
+MESURE tenu-effacer dessins 48 triangles 131100 cpu 0.45 gpu 0.08 image 10.02 passes 2/19079 2/19079 2/19079 2/19079 2/19079 38/35705
+MESURE tenu-revenir dessins 57 triangles 135358 cpu 0.48 gpu 0.08 image 10.27 passes 3/19687 3/19687 3/19687 3/19687 3/19687 42/36923
+MESURE tenu-lacher dessins 48 triangles 131100 cpu 0.55 gpu 0.09 image 10.98 passes 2/19079 2/19079 2/19079 2/19079 2/19079 38/35705
+PRETE visite-poses 427 ms 
+MESURE visite-poses-commode dessins 16 triangles 7294 cpu 0.26 gpu 0.04 image 2.50 passes 16/7294
+MESURE visite-poses-tele dessins 16 triangles 7216 cpu 0.30 gpu 0.04 image 2.56 passes 16/7216
+MESURE visite-poses-chevet dessins 13 triangles 6474 cpu 0.28 gpu 0.04 image 2.04 passes 13/6474
+MESURE visite-poses-bureau dessins 11 triangles 5819 cpu 0.27 gpu 0.04 image 2.11 passes 11/5819
+MESURE visite-poses-microondes dessins 14 triangles 5963 cpu 0.26 gpu 0.04 image 2.42 passes 14/5963
+PRETE visite-entree 243 ms 
+MESURE visite-entree-entree dessins 23 triangles 8000 cpu 0.29 gpu 0.04 image 2.39 passes 23/8000
+MESURE visite-entree-buanderie dessins 21 triangles 7946 cpu 0.29 gpu 0.04 image 2.32 passes 21/7946
+FINI
+banc.natif.apres: 9837
