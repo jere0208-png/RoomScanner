@@ -159,6 +159,7 @@ import {
   type Pt,
   type WallSeg,
 } from '../geometry/floorplan';
+import { peserLaBaie } from '../geometry/baieOuPorte';
 import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
@@ -388,11 +389,15 @@ export function* retoursABlanc(r: ScanResult, lus: readonly RetourDuMur[]): ParE
   return { poses, ecartes };
 }
 
-/** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`). */
+/** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`), celles où le LiDAR hésite (`geometry/baieOuPorte`). */
 function marquerLesPortes<O extends WallSeg>(openings: O[], r: ScanResult): O[] {
-  const ids = new Set(r.portesVersNonReleve ?? []);
-  if (ids.size === 0) return openings;
-  return openings.map((o) => (ids.has(o.id) ? { ...o, versNonReleve: true } : o));
+  const [ids, vitres] = [new Set(r.portesVersNonReleve ?? []), new Set(r.vitres ?? [])];
+  if (ids.size + vitres.size === 0) return openings;
+  return openings.map((o) =>
+    ids.has(o.id) || vitres.has(o.id)
+      ? { ...o, ...(ids.has(o.id) && { versNonReleve: true }), ...(vitres.has(o.id) && { vitreAuLidar: true }) }
+      : o,
+  );
 }
 
 function releveDeLaPiece(
@@ -6405,7 +6410,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // Les portes vers une pièce non relevée se marquent AVANT `pose`, qui
     // change les identifiants : le relevé ne connaît que les siens.
     let openings = baiesHorsDesAngles(
-      baiesVitrees(coulissantesDoubles(portesVuesOuvertes(pose(marquerLesPortes(ouverturesBrutes, r)), walls), walls, meublesEn(entrants, placer)), walls),
+      baiesVitrees(coulissantesDoubles(portesVuesOuvertes(pose(marquerLesPortes(ouverturesBrutes, r)), walls), walls, meublesEn(entrants, placer)), walls, undefined, peserLaBaie(meublesEn(entrants, placer))),
       walls,
     );
 
@@ -11559,7 +11564,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const { baies: baiesVenues, retouchees: baiesReglees } = baiesRetouchees(
         rendu,
         jeu.openings,
-        baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, meublesEn(entrants, placer)), walls), walls),
+        baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, meublesEn(entrants, placer)), walls, undefined, peserLaBaie(meublesEn(entrants, placer))), walls),
         walls,
         repere,
         refait,
@@ -12187,7 +12192,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La baie vitrée que RoomPlan a prise pour une porte (voir `baiesVitrees`),
       // et la porte collée à l'angle, dégagée du mur d'angle (voir
       // `baiesHorsDesAngles`).
-      let openings = baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, incomingObjects), walls), walls);
+      let openings = baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, incomingObjects), walls, undefined, peserLaBaie(incomingObjects)), walls);
 
       // Détection automatique : les pièces sont les faces du graphe des murs.
       // Si rien ne se referme (scan trop partiel), tout tient en une pièce.

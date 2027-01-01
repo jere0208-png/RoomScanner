@@ -83,6 +83,20 @@ it('le plan d’abord ; la lecture ensuite, sans toucher au plan ni à « Annule
   expect(await lesRelevesBruts()).toHaveLength(1);
 });
 
+it('la baie prise pour une double porte : le doute du LiDAR arrive avec le plan, pas après', async () => {
+  const r = rendu();
+  const [mur] = r.surfaces;
+  const porte = { ...mur, id: 'baie', type: 'door', category: 'door(isOpen: false)', length: 1.63, height: 2.1, parentId: mur.id, transform: mur.transform!.map((x, k) => (k === 13 ? x - 0.2 : x)) };
+  // Aucun point sûr sur la vitre, du doute partout ; le mur nu, à côté, n'hésite pas.
+  const cases = plier(Array.from({ length: 200 * 25 }, (_, i) => {
+    const [u, v] = [((i % 200) + 0.5) * 0.02, (Math.floor(i / 200) + 0.5) * 0.1];
+    const vitre = Math.abs(u - 2) < 0.815 && v < 2.1;
+    return { u, v, w: 0, face: 0 as const, n: 5, seul: false, moyen: vitre };
+  }));
+  await scanner({ ...r, surfaces: [...r.surfaces, porte], devants: [{ ...r.devants[0], cases }] });
+  expect(st().openings).toEqual([expect.objectContaining({ id: 'baie', vitreAuLidar: true })]);
+});
+
 it('un autre scan part : la lecture s’arrête, et n’écrit rien', async () => {
   await scanner(rendu());
   await act(async () => { await cmd.start(); });
