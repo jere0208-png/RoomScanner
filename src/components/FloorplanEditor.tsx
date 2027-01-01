@@ -980,6 +980,10 @@ interface Props {
    * `useEnVol`).
    */
   bloqueesEnVol?: (meuble: ObjectData) => Set<string>;
+  /** LES MEUBLES QUI DÉPASSENT DEVANT UNE PORTE LIBRE DE BATTRE (vote 59) : c'est eux qui rougissent, pas elle. */
+  meublesDeTravers?: Set<string>;
+  /** Le meuble que le doigt tient en vol en est-il un ? */
+  deTraversEnVol?: (meuble: ObjectData) => boolean;
   /**
    * LA RÈGLE LIBRE — relevé du patron, point 7 de la réflexion « grand
    * public » : mesurer entre deux points du plan. Sortie (`regle` non nul),
@@ -1516,6 +1520,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   retourEfface,
   portesBloquees,
   bloqueesEnVol,
+  meublesDeTravers,
+  deTraversEnVol,
   regle,
   onRegleTap,
   onRegleBout,
@@ -4763,7 +4769,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const symbole = symboleDuMeuble(f.category, w, d, meridienneDe(o), modeleVu(o));
     const refuse = poseRefusee && o.id === selectedObjectId;
     // L'emprise se cerne si le symbole ne la dessine pas, ou si elle a quelque chose à dire.
-    const cerne = symbole.corps || choisi || refuse || !!meublesEnConflit?.has(o.id);
+    const deTravers = !!meublesDeTravers && (o.id === selectedObjectId && deTraversEnVol ? deTraversEnVol(o) : meublesDeTravers.has(o.id));
+    const enConflit = deTravers || !!meublesEnConflit?.has(o.id);
+    const cerne = symbole.corps || choisi || refuse || enConflit;
     const matiere = planElec ? c.surface : o.teinte ?? c.surface;
     const tapis = f.category === 'tapis';
     return (
@@ -4807,7 +4815,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               ? c.danger
               : choisi
               ? c.blue
-              : meublesEnConflit?.has(o.id)
+              : enConflit
                 ? c.danger
                 : !cerne
                   ? 'none'
@@ -4819,7 +4827,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       ? c.lineStrong
                       : c.inkSoft
           }
-          strokeWidth={choisi ? 2.5 : meublesEnConflit?.has(o.id) ? 1.6 : 1}
+          strokeWidth={choisi ? 2.5 : enConflit ? 1.6 : 1}
           rx={estUnCaisson(o) ? 0 : 1.5}
           /*
             LE CAISSON SOUS PLAFOND EST AU-DESSUS : en pointillés, comme
@@ -4871,6 +4879,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               fillOpacity={planElec ? 1 : o.teinte ? 0.55 : 0.82}
             />
           ))}
+        {/* La teinte du battant heurté, sur celui qui dépasse devant la porte. */}
+        {deTravers && !refuse && (
+          <Rect testID={`travers-${f.id}`} x={-w / 2} y={-d / 2} width={w} height={d} rx={1.5} fill={c.danger} fillOpacity={0.12} stroke="none" pointerEvents="none" />
+        )}
         {/*
           PLUS DE NOM DE MEUBLE SUR LE PLAN — relevé du patron :
           « enlève le nom des meubles ». La silhouette dit déjà ce
@@ -4923,7 +4935,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </G>
     );
   }, [
-    mTraits, partOf, facesPlan, rotTraits, selectedObjectId, planElec, c, meublesEnConflit,
+    mTraits, partOf, facesPlan, rotTraits, selectedObjectId, planElec, c, meublesEnConflit, meublesDeTravers, deTraversEnVol,
     onSelectObject, prenable, meublesChoisis, montre, devant, nomsDesMeubles,
   ]);
 

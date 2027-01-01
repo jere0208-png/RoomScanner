@@ -218,6 +218,8 @@ import { pieceDuMeubleDansLePlan } from '../geometry/exploration';
 import {
   battantsDesPortes,
   dansLeBattant,
+  departagerLesGenes,
+  direDeTravers,
   meublesQuiBloquent,
   nomDeLaPorte,
   passageDuMeuble,
@@ -3770,11 +3772,12 @@ export function ResultScreen() {
   */
   const battants = useMemo(() => battantsDesPortes(openings, walls, rooms), [openings, walls, rooms]);
   const bloquages = useMemo(() => meublesQuiBloquent(battants, objects, solDesMurs(walls)), [battants, objects, walls]);
-  const portesBloquees = useMemo(() => new Set(bloquages.keys()), [bloquages]);
-  /** Pourquoi cette porte est rouge : le meuble qui la gêne. Rien, tant qu'elle ne l'est pas. */
+  const { heurtees: portesBloquees, deTravers } = useMemo(() => departagerLesGenes(battants, bloquages, objects), [battants, bloquages, objects]);
+  /** Pourquoi cette porte est rouge, ou quel meuble dépasse devant elle. Rien, quand on passe. */
   const gene = (porteId: string): string | null => {
     const ids = showFurniture && !nu ? bloquages.get(porteId) ?? [] : [];
     const noms = objects.filter((o) => ids.includes(o.id)).map((o) => nomDansLaPile(o, objects, solDesMurs(walls), rooms).toLowerCase());
+    if (noms.length > 0 && !portesBloquees.has(porteId)) return direDeTravers(noms);
     return noms.length > 0 ? `Gênée par un meuble\u00a0: ${noms.map((n) => n.replace(/(\d) /g, '$1\u00a0')).join(', ')}` : null;
   };
   // Le meuble choisi est-il logé entre des murs, un peu plus petit que sa place ?
@@ -3814,11 +3817,12 @@ export function ResultScreen() {
       passage: typeof verdictDePassage;
       bloquages: typeof bloquages;
       portes: Set<string>;
+      deTravers: Set<string>;
     };
   } | null>(null);
   const verdictsDe = (o: ObjectData) => {
     if (o === selectedObject) {
-      return { calage, dansLaPiece, passage: verdictDePassage, bloquages, portes: portesBloquees };
+      return { calage, dansLaPiece, passage: verdictDePassage, bloquages, portes: portesBloquees, deTravers };
     }
     if (verdictsEnVol.current?.o === o) return verdictsEnVol.current.v;
     const memesCotes =
@@ -3828,21 +3832,24 @@ export function ResultScreen() {
       selectedObject.depth === o.depth &&
       selectedObject.height === o.height &&
       selectedObject.roomId === o.roomId;
-    const b = meublesQuiBloquent(
-      battants,
-      objects.map((x) => (x.id === o.id ? o : x)),
-      solDesMurs(walls),
-    );
+    const places = objects.map((x) => (x.id === o.id ? o : x));
+    const b = meublesQuiBloquent(battants, places, solDesMurs(walls));
+    const gens = departagerLesGenes(battants, b, places);
     const v = {
       calage: calerDansLaNiche(o, walls),
       dansLaPiece: meubleDansLaPiece(o, parts.map((p) => p.surface?.nu ?? p.surface?.pts ?? [])),
       passage: memesCotes ? verdictDePassage : passageDuMeuble(o, { walls, openings, rooms, objects }),
       bloquages: b,
-      portes: new Set(b.keys()),
+      portes: gens.heurtees,
+      deTravers: gens.deTravers,
     };
     verdictsEnVol.current = { o, v };
     return v;
   };
+  // Une référence : le dessin des meubles est gardé d'un rendu à l'autre.
+  const verdictsDuMoment = useRef(verdictsDe);
+  verdictsDuMoment.current = verdictsDe;
+  const deTraversEnVol = useCallback((o: ObjectData) => verdictsDuMoment.current(o).deTravers.has(o.id), []);
   /**
    * La dernière fiche du meuble : neuve à chaque rendu de l'écran, gardée
    * pendant un glissé. La place d'une alerte vue en route y reste jusqu'au
@@ -3877,17 +3884,17 @@ export function ResultScreen() {
     };
   };
   /** La porte que ce meuble empêche de s'ouvrir, en une phrase. */
-  const porteGenee = (b: typeof bloquages, id: string) => {
-    const porte = [...b].find(([, ids]) => ids.includes(id))?.[0];
+  const porteGenee = (v: { bloquages: typeof bloquages; portes: Set<string> }, id: string) => {
+    const porte = [...v.bloquages].find(([, ids]) => ids.includes(id))?.[0];
     const o = porte ? openings.find((x) => x.id === porte) : undefined;
-    return o ? `Gêne ${nomDeLaPorte(o, rooms, parts)}` : null;
+    return o ? `${v.portes.has(o.id) ? 'Gêne' : 'Dépasse devant'} ${nomDeLaPorte(o, rooms, parts)}` : null;
   };
   /**
    * La phrase sous « Mesures » et le rouge sur le plan, d'un même pas : dès
    * qu'un meuble a bougé, ou qu'un autre est choisi, elle n'est plus vraie.
    */
   const retenuIci =
-    retenu && selectedObject && objDims && retenu.objets === objects && !retenu.ids.includes(selectedObject.id) && !porteGenee(bloquages, selectedObject.id)
+    retenu && selectedObject && objDims && retenu.objets === objects && !retenu.ids.includes(selectedObject.id) && !porteGenee({ bloquages, portes: portesBloquees }, selectedObject.id)
       ? retenu
       : null;
   // Et elle ne revient pas : « Annuler » ramenait les meubles où ils étaient, et la phrase avec eux.
@@ -3906,7 +3913,7 @@ export function ResultScreen() {
     // “rentre” lors de la sélection d'un meuble ». Seul le dépassement
     // s'affiche, comme le « ne passe pas ».
     const depasse = place && !place.dedans ? Math.round(place.depasse * 100) : null;
-    const porte = porteGenee(verdictsDe(enMain).bloquages, enMain.id);
+    const porte = porteGenee(verdictsDe(enMain), enMain.id);
     return (
       <View
         style={[styles.pucesDuMeuble, enMain !== selectedObject && { minHeight: ficheDite.place }]}
@@ -6876,6 +6883,8 @@ export function ResultScreen() {
             // un meuble scanné peut être décalé de 10 cm.
             portesBloquees={showFurniture && !nu ? portesBloquees : undefined}
             bloqueesEnVol={showFurniture && !nu ? (o) => verdictsDe(o).portes : undefined}
+            meublesDeTravers={showFurniture && !nu ? deTravers : undefined}
+            deTraversEnVol={deTraversEnVol}
             regle={mesurant ? regle : null}
             onRegleTap={viserRegle}
             onRegleBout={(bout, p, tol) => {
@@ -7749,7 +7758,7 @@ export function ResultScreen() {
             render={(enMain) => {
               const v = verdictsDe(enMain);
               const depasse = !!v.dansLaPiece && !v.dansLaPiece.dedans;
-              const gene = !!porteGenee(v.bloquages, selectedObject.id);
+              const gene = !!porteGenee(v, selectedObject.id);
               const alarme =
                 gene || depasse || !!v.calage || (!!v.passage && !v.passage.ok) || (ficheDite.alarme && enMain !== selectedObject);
               if (ficheDite.fiche && ficheDite.alarme === alarme) return ficheDite.fiche;
@@ -7883,7 +7892,7 @@ export function ResultScreen() {
                   passage={verdict}
                   teinte={selectedObject.teinte ?? null}
                   onTeinte={() => decorerLeMeuble(selectedObject)}
-                  bloque={porteGenee(bloquages, selectedObject.id) }
+                  bloque={porteGenee({ bloquages, portes: portesBloquees }, selectedObject.id)}
                   retenu={retenuIci?.par}
                   onPassage={() =>
                     verdict &&
