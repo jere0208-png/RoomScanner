@@ -294,6 +294,27 @@ La seule question possible : une boîte de 30 à 50 cm, au ras de la baie et de 
 
 **Ce que le prochain scan dira** (`reliefs.hauts.mesures`, une ligne par baie, sans place ni nom) : `regard` (dans l'image, de près, lentement), `faibles` (pixels dont l'iPhone doute), `vu`, `avance`, `dessous`, `pente`, `plis`. À surveiller : le temps du plan (`attentePlan`) ; lire une baie prend 11 ms sur Node, davantage sur l'iPhone.
 
+## Le radiateur et la marche (tour 8)
+
+**Le radiateur** (`src/geometry/radiateurs.ts`, banc `tools/epreuves/radiateurs.ts`) sort de `devants`, déjà reçu. Une face plane et d'aplomb, 5,5 à 16 cm devant le mur, 5 à 25 cm au-dessus du sol, sommet sous 1,10 m, et ses bords VUS : le mur nu d'un côté au moins, le mur juste au-dessus. Un bord caché n'est pas un bord : on ne pose rien plutôt qu'une largeur inventée. Il devient un meuble du relevé ; `r.radiateurs` garde les écartés avec leur `raison`.
+
+Dix pièces par case, avant la dernière règle (« le haut doit être vu », qui n'a fait qu'écarter) :
+
+| Vrais posés, sur 10 | bruit faible | moyen | fort |
+|---|---|---|---|
+| Panneau sous la fenêtre | 10 | 10 | 8 |
+| Panneau ailleurs | 10 | 9 | 5 |
+| Convecteur | 10 | 9 | 7 |
+| Rideaux ouverts de chaque côté | 8 | 5 | 4 |
+| Fonte (souvent plus de 16 cm) | 3 | — | — |
+| Sous un bureau | 0 | — | — |
+
+Pièges (allège, rideau, tissu, tête de lit, meubles bas, consoles, plinthe, coffrage, canapé, porte-serviettes, carton, étagère…) : 0 faux sur 580 pièces.
+
+**La marche** (`src/geometry/marches.ts`) sort de `sols[].y`, si le pied des murs confirme. Cent logements par case, graines neuves : bruit faible, 100 justes sur 100 ; moyen, 92 à 100 (une seule à plus de 6 cm de la vraie hauteur) ; fort, 69 à 88 (1 à 12 à plus de 6 cm, le reste tu). Dix pièges, trois bruits : 0 marche inventée sur 3 000. Sous 30 cm, si le plafond monte autant que le sol, on se tait : une dérive du scan a la même forme.
+
+**Ce que seul un iPhone dira** : si le maillage garde une tôle à 10 cm du mur, et si RoomPlan fait partir les murs du sol de leur pièce. Sinon le radiateur et la marche manquent, ils ne s'inventent pas.
+
 ## Fait le 30/12/2026
 1. LE RELIEF DEMANDÉ (`RoomScanRelief.swift`, règle pure dans `RoomScanReliefRegle.swift`). Dès iOS 17, à chaque départ de RoomPlan (début, reprise, pièce de plus), sans réinitialiser le suivi. Trois relances au plus pour tout le relevé. Retour au scan d'avant : iPhone chaud, moins de 300 Mo de mémoire deux secondes de suite, suivi jamais revenu en 15 s, caméra sous 20 images/s trois mesures de suite, session tombée, app fermée pendant un scan. Le maillage déjà relevé est gardé.
 2. DEUX MATIÈRES COMPARÉES (`RoomScanLecture.swift`). La profondeur « très sûre » s'accumule deux fois par seconde, dans l'image que le releveur de couleurs tient déjà : pas un lecteur de plus. À la fin, sur les mêmes carreaux de 10 cm, on compte ceux que chaque matière voit de 6 à 35 cm devant leur mur, dont ceux au haut des baies. Et par baie, l'avancée médiane (mm) par tranche de 5 cm, de 30 cm sous son haut à 60 au-dessus : c'est elle qui se compare au mètre.
