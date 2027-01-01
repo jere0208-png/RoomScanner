@@ -26,6 +26,8 @@ import { deplier, nuDuMur, type CelluleDeMur } from './retours';
 export const RADIATEUR = {
   avanceMin: 0.055, avanceMax: 0.15, meubleMin: 0.17, largeurMin: 0.36, largeurMax: 2.6,
   hautMin: 0.28, hautMax: 0.95, basMin: 0.05, basMax: 0.25, sommetMax: 1.1,
+  /** Sous une fenêtre : 75 cm de tôle à 10 cm du sol, et l'air chaud passe sous l'appui. Un rideau, un cache y montent. */
+  sousFenetre: 0.85, sousAppui: 0.1,
 };
 const COL = 0.04;
 const BANDE = 0.1;
@@ -41,8 +43,8 @@ interface Lu { de: number; a: number; bas: number; haut: number; avance: number;
 /** Un meuble que RoomPlan met contre ce mur. */
 interface Zone { de: number; a: number; bas: number; haut: number }
 
-/** `meubles` : ce que RoomPlan met contre ce mur. */
-export function lireLesRadiateurs(brutes: readonly CelluleDeMur[], L: number, meubles: readonly Zone[] = []): Lu[] {
+/** `meubles` : ce que RoomPlan met contre ce mur ; `fenetres` : les siennes. */
+export function lireLesRadiateurs(brutes: readonly CelluleDeMur[], L: number, meubles: readonly Zone[] = [], fenetres: readonly Zone[] = []): Lu[] {
   const nu = nuDuMur(brutes);
   if (!nu) return [];
   const cells = brutes.filter((c) => c.v < BANDES * BANDE).map(({ u, v, w, face, n, seul, moyen }) => ({ u, v, w: w - nu.a - nu.b * u, face, n, seul, moyen, j: Math.floor(v / BANDE) }));
@@ -106,22 +108,24 @@ export function lireLesRadiateurs(brutes: readonly CelluleDeMur[], L: number, me
     // Au millimètre : le reste est du bruit de calcul.
     const [d, f, b, h, w] = [de, a, bas, haut, avance].map((x) => Math.round(x * 1000) / 1000);
     const lu: Lu = { de: d, a: f, bas: b, haut: h, avance: w };
-    const raison = juger(lu, { cells, milieu, part, pleine, L, meubles, tremble: nu.tremble });
+    const raison = juger(lu, { cells, milieu, part, pleine, L, meubles, fenetres, tremble: nu.tremble });
     if (raison !== 'rien') out.push(raison ? { ...lu, raison } : lu);
   }
   return out;
 }
 
 type Vue = CelluleDeMur & { j: number };
-interface Autour { cells: Vue[]; milieu: Vue[]; part: number[]; pleine: number; L: number; meubles: readonly Zone[]; tremble: number }
+interface Autour { cells: Vue[]; milieu: Vue[]; part: number[]; pleine: number; L: number; meubles: readonly Zone[]; fenetres: readonly Zone[]; tremble: number }
 
 /** Pourquoi ce n'en est pas un ; `rien` : trop loin d'un radiateur pour en garder trace. */
-function juger(r: Lu, { cells, milieu, part, pleine, L, meubles, tremble }: Autour): Raison | 'rien' | undefined {
+function juger(r: Lu, { cells, milieu, part, pleine, L, meubles, fenetres, tremble }: Autour): Raison | 'rien' | undefined {
   const [large, hauteur] = [r.a - r.de, r.haut - r.bas];
   const R = RADIATEUR;
   if (r.avance < R.avanceMin || r.avance > 0.3 || large < R.largeurMin || hauteur < R.hautMin) return 'rien';
   // Un rideau, une armoire, une porte ouverte montent.
   if (r.haut > R.sommetMax || hauteur > R.hautMax || large > R.largeurMax) return 'monte';
+  const sousElle = fenetres.filter((f) => Math.min(f.a, r.a) - Math.max(f.de, r.de) > 0.2 * large);
+  if (sousElle.some((f) => r.haut > Math.min(R.sousFenetre, f.bas - R.sousAppui))) return 'monte';
   const dessus = Math.ceil(r.haut / BANDE + 0.2);
   const monte = part.slice(dessus + 1).filter((x) => x > 0.15).length;
   if (monte > 0) return 'monte';
@@ -238,7 +242,14 @@ export function avecLesRadiateursLus<R extends ScanResult>(r: R): R {
     if (!d.place || !mur?.transform) continue;
     const sol = mur.transform[13] - mur.height / 2;
     const meubles = objets.flatMap((o) => (DEVANT.test(o.category) ? [] : contre(d, sol, o) ?? []));
-    lireLesRadiateurs(deplier(d.cases), d.longueur, meubles).forEach((lu, k) => {
+    const [cx, cz, ux, uz] = d.place;
+    const fenetres = surfaces.flatMap((s) => {
+      const t = s.transform;
+      if (s.type !== 'window' || !t || Math.abs((t[14] - cz) * ux - (t[12] - cx) * uz) > 0.4 || Math.abs(t[0] * ux + t[2] * uz) < 0.9) return [];
+      const u = (t[12] - cx) * ux + (t[14] - cz) * uz + d.longueur / 2;
+      return [{ de: u - s.length / 2, a: u + s.length / 2, bas: t[13] - s.height / 2 - sol, haut: t[13] + s.height / 2 - sol }];
+    });
+    lireLesRadiateurs(deplier(d.cases), d.longueur, meubles, fenetres).forEach((lu, k) => {
       radiateurs.push({ mur: d.id, ...lu });
       if (!lu.raison) poses.push(objet(d, sol, lu, k));
     });
