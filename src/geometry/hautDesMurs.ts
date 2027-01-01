@@ -148,7 +148,7 @@ const unSeulRampant = (profil: readonly (number | undefined)[]) => (droiteDuProf
  * de ça du plafond le touche. `epais` : au-delà, derrière le mur, ce n'est plus lui.
  * `trop` : trop peu de vide pour qu'on l'ait voulu.
  */
-const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9, touche: 0.09, epais: 0.12, derriere: 0.08, auDela: 0.12, peu: 0.3, trop: 0.2 };
+const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9, touche: 0.09, epais: 0.12, derriere: 0.08, auDela: 0.12, peu: 0.3, trop: 0.2, bout: 0.12 };
 /** Une pente qui compte pour la hauteur d'un mur. */
 const PENTE_DOUCE = 0.03;
 /**
@@ -167,11 +167,13 @@ const PENTE_DOUCE = 0.03;
  * La hauteur est celle du plafond AU MUR : sous une pente douce, elle est plus basse
  * qu'au milieu de la pièce.
  */
-export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, plafond?: number): { monte?: number; doute?: true } {
-  const couches = points.filter((p) => p.quoi === 3);
+export function monteeDuMur(tous: readonly PointDuHaut[], longueur: number, plafond?: number): { monte?: number; doute?: true } {
+  // À ses bouts, ce qui est debout est le mur d'à côté.
+  const points = longueur < 0.8 ? tous : tous.filter((p) => p.u > REMPLI.bout && p.u < longueur - REMPLI.bout);
+  const couches = tous.filter((p) => p.quoi === 3);
   const droite = droiteDuProfil(profilDuHaut(couches));
   const H = droite && droite.pente > PENTE_DOUCE ? droite.auMur : plafond;
-  if (H === undefined) return {};
+  if (H === undefined) return sArreteNet(points) ? { doute: true } : {};
   if (H < REMPLI.depuis) return { monte: Math.max(0, H) };
   // Trop loin pour un mur que RoomPlan aurait mal coupé : c'est un mur bas.
   if (H > MONTE.max) return { monte: 0 };
@@ -200,10 +202,28 @@ export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, pl
   const part = (oui: (c: number) => boolean, de: ReadonlySet<number>) => (de.size === 0 ? 0 : [...de].filter(oui).length / de.size);
   const regardees = new Set([...derriere, ...vues]);
   if (derriere.size >= Math.max(REMPLI.tranches - 2, cols * REMPLI.auDela) && part(touche, regardees) < REMPLI.part) return { monte: 0 };
-  if (vues.size < Math.max(REMPLI.tranches, cols * REMPLI.vues)) return regardees.size >= 2 && part(plein, regardees) < REMPLI.peu ? { doute: true } : {};
+  if (vues.size < Math.max(REMPLI.tranches, cols * REMPLI.vues)) return (regardees.size >= 2 && part(touche, regardees) < REMPLI.peu) || sArreteNet(points) ? { doute: true } : {};
   // Personne n'arrête une cloison à quinze centimètres d'un plafond plat : on a mal vu.
-  if (part(plein, vues) < REMPLI.part) return H < REMPLI.trop && !(droite && droite.pente > PENTE_DOUCE) ? { doute: true } : { monte: 0 };
+  if (part(plein, vues) < REMPLI.part) return H < REMPLI.trop && plat(couches, H) ? { doute: true } : { monte: 0 };
   return part(touche, vues) < REMPLI.part ? { monte: H, doute: true } : { monte: H };
+}
+/** Le plafond est à la même hauteur au ras du mur : ce n'est pas le pied d'une pente. */
+function plat(couches: readonly PointDuHaut[], H: number): boolean {
+  const auRas = couches.filter((p) => p.w > 0.02 && p.w < 0.4 && p.v > 0.02).map((p) => p.v);
+  return auRas.length >= 6 && Math.abs(mediane(auRas) - H) < 0.025;
+}
+/**
+ * ON A VU LE MUR JUSQU'À SON BORD, ET RIEN DE PLUS. Un mur que RoomPlan coupe continue
+ * au-dessus de la coupe, lui ou ce qui le cache ; une cloison, non.
+ */
+function sArreteNet(points: readonly PointDuHaut[]): boolean {
+  let [dessous, dessus] = [0, 0];
+  for (const p of points) {
+    if (p.quoi === 3 || p.w < -REMPLI.epais || p.w > REMPLI.devant || (p.quoi === 1 && p.w > REMPLI.epais)) continue;
+    if (p.v > -0.16 && p.v < -0.04 && p.w < REMPLI.epais) dessous++;
+    else if (p.v > 0.04 && p.v < 0.16) dessus++;
+  }
+  return dessous >= 30 && dessus < dessous * 0.12;
 }
 /**
  * LE HAUT À PEINE REGARDÉ. Trop peu de plafond pour le lire au loin, mais ce qu'on en a
@@ -213,8 +233,7 @@ export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, pl
 function peuRegarde(points: readonly PointDuHaut[], longueur: number): { monte?: number; doute?: true } {
   const couches = points.filter((p) => p.quoi === 3 && p.v > REMPLI.depuis && p.w > 0.02).map((p) => p.v);
   const haut = tas(couches, 0.03);
-  if (haut.n < 6 || haut.n < couches.length * 0.7) return {};
-  const { monte, doute } = monteeDuMur(points, longueur, haut.x);
+  const { monte, doute } = monteeDuMur(points, longueur, haut.n < 6 || haut.n < couches.length * 0.7 ? undefined : haut.x);
   return doute || monte === 0 ? { doute: true } : monte === undefined ? {} : { monte };
 }
 /**
