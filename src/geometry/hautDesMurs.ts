@@ -604,12 +604,16 @@ export function mursAuPlafond(
   const haut = new Map(murs.map((w) => [w, sommet(w)]));
   /** Ce qu'on a vu au-dessus : la profondeur, ou la carte. Ceux-là ne se devinent plus. */
   const vus = new Set<WallSeg>();
+  /** On a regardé, et l'on ne sait pas. */
+  const douteux = new Set<WallSeg>();
   for (const h of r.hautsDesMurs ?? []) {
-    if (h.etat === 'pasVu') continue;
     const w = murs.find((x) => x.id === h.mur) ?? murs.find((x) => placeSur(x, h, (p) => p, 0.12) !== null);
     if (!w || vus.has(w)) continue;
-    // Un plafond, et rien pour dire ce qui l'en sépare : aux voisins de répondre. Ouvert (`0`), plus personne ne le monte.
-    if (h.monte === undefined && h.etat !== 'pente') continue;
+    // Rien pour dire ce qui le sépare du plafond : aux voisins de répondre, s'ils ont une raison. Ouvert (`0`), plus personne ne le monte.
+    if (h.etat === 'pasVu' || (h.monte === undefined && h.etat !== 'pente')) {
+      douteux.add(w);
+      continue;
+    }
     vus.add(w);
     if (h.monte !== undefined && h.monte > 0.03) haut.set(w, sommet(w) + h.monte);
   }
@@ -656,6 +660,13 @@ export function mursAuPlafond(
       const voisins = [voisinDe(autres, w, w.a), voisinDe(autres, w, w.b)];
       const attaches = voisins.filter((x): x is WallSeg => x !== null);
       const ici = haut.get(w)!;
+      /*
+        ON NE SAIT PAS, ALORS IL NE MONTE PAS : ce peut être une cloison voulue basse.
+        Deux raisons de le monter quand même : une fenêtre (RoomPlan s'arrête à son
+        linteau, et une cloison basse n'en a pas), ou un voisin coupé à la même
+        hauteur, et qu'on a vu monter.
+      */
+      if (douteux.has(w) && !fenetre(w) && !attaches.some((x) => vus.has(x) && haut.get(x)! > sommet(x) + 0.03 && Math.abs(sommet(x) - sommet(w)) < 0.06)) continue;
       const mesure = autres.some((x) => vus.has(x) && haut.get(x)! > sommet(x) + 0.03);
       // Une pièce restée ouverte : un bout libre ne monte que de peu, et vers un plafond qu'on a vu.
       if (attaches.length === 0 || (attaches.length === 1 && !fenetre(w) && !(mesure && attaches.every((x) => haut.get(x)! - ici < 0.12)))) continue;
