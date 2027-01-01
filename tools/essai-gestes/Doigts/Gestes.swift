@@ -85,9 +85,16 @@ final class Gestes: XCTestCase {
   func testFilm3D() throws {
     try ouvrir(); let ouvert = photo("t0-ouvert"); glisser(10, 190)
     let r = voir("Recadrer"), t = voir("3D"); guard r.waitForExistence(timeout: 4), t.exists else { dire(false, "pas de pastille"); return }
-    let (a, b) = (r.frame, t.frame), fini = expectation(description: "deux appuis")
-    deuxAppuis(CGPoint(x: a.midX, y: a.midY), CGPoint(x: b.midX, y: b.midY), 0.18) { e in if let e { print("DOIGTS REFUSÉS : \(e)") }; fini.fulfill() }
-    wait(for: [fini], timeout: 20); sleep(3); dire(!voir("Recadrer").exists, "3D : ouverte"); photo("t1-3d"); toucher("2D", 4, 3)
+    let b = CGPoint(x: t.frame.midX, y: t.frame.midY), a = CGPoint(x: r.frame.midX, y: r.frame.midY)
+    // D'abord l'outil seul : un appui dans le vide, puis « 3D ». Ensuite « Recadrer », puis « 3D ».
+    for (i, (p, apres)) in [(CGPoint(x: 201, y: 620), 0.18), (a, 0.1), (a, 0.18), (a, 0.3), (a, 0.6)].enumerated() {
+      if i > 0 { glisser(10, 190); _ = voir("Recadrer").waitForExistence(timeout: 4) }
+      let fini = expectation(description: "deux appuis \(i)")
+      deuxAppuis(p, b, apres) { e in if let e { print("DOIGTS REFUSÉS : \(e)") }; fini.fulfill() }
+      wait(for: [fini], timeout: 20); sleep(3)
+      dire(!voir("Mesurer").exists, "\(i == 0 ? "vide" : "Recadrer") puis 3D à \(apres) s : la maquette est ouverte"); photo("t1-3d-\(i)")
+      toucher("2D", 4, 3); if voir("Recadrer").exists && i == 0 { toucher("Recadrer", 2, 2) }
+    }
     let d = change(ouvert, photo("t2-retour")); dire(d < 0.3, "« 3D » pendant le retour, puis 2D : le plan est à sa place (\(String(format: "%.2f", d)) %)")
     dire(!voir("Recadrer").exists, "et la pastille est partie")
   }
