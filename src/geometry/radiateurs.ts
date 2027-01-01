@@ -19,13 +19,12 @@ import { deplier, nuDuMur, type CelluleDeMur } from './retours';
 
 /**
  * CE QU'ON TROUVE DANS LE COMMERCE (m) : un panneau d'acier à deux nappes sort de
- * 15 cm du mur, support compris ; un meuble à chaussures commence à 17, et un scan
- * bruité le lit 1,7 cm trop mince : aucune marge au-delà de 15. Accroché
+ * 15 cm du mur, support compris ; un meuble à chaussures commence à 17. Accroché
  * à 10 ou 15 cm du sol, 20 au plus, et cinq de plus pour l'erreur de lecture ; de
  * 30 à 90 cm de haut.
  */
 export const RADIATEUR = {
-  avanceMin: 0.055, avanceMax: 0.15, largeurMin: 0.36, largeurMax: 2.6,
+  avanceMin: 0.055, avanceMax: 0.15, meubleMin: 0.17, largeurMin: 0.36, largeurMax: 2.6,
   hautMin: 0.28, hautMax: 0.95, basMin: 0.05, basMax: 0.25, sommetMax: 1.1,
 };
 const COL = 0.04;
@@ -75,15 +74,15 @@ export function lireLesRadiateurs(brutes: readonly CelluleDeMur[], L: number, me
     const enFace = (c: { w: number }) => Math.abs(c.w - w0) < 0.045;
     const ici = devant.filter((c) => c.u > s.i * COL - 0.04 && c.u < (s.f + 1) * COL + 0.04);
     const sien = ici.filter((c) => c.j >= 1 && c.j <= 8 && enFace(c));
-    // Ses bords : là où sa face commence, un point sur cent mis à part.
-    const us = [...sien].sort((p, q) => p.u - q.u);
-    const total = pese(us);
-    let [de, a, reste] = [us[0].u, us[us.length - 1].u, total * 0.01];
-    for (const c of us) if ((reste -= c.n) < 0) { de = c.u; break; }
-    reste = total * 0.01;
-    for (let k = us.length - 1; k >= 0; k--) if ((reste -= us[k].n) < 0) { a = us[k].u; break; }
-    de = Math.max(0, de - 0.01);
-    a = Math.min(L, a + 0.01);
+    // Ses bords : là où sa face devient dense, à deux centimètres ; un vrai mur a des points égarés bien plus loin.
+    const dense = Array.from({ length: Math.ceil(L / 0.02) + 1 }, () => 0);
+    for (const c of sien) dense[Math.floor(c.u / 0.02)] += c.n;
+    const moitie = mediane(dense.filter((n) => n > 0)) / 2;
+    const plein = (k: number) => (dense[k] ?? 0) + (dense[k + 1] ?? 0) >= 2 * moitie;
+    const de = Math.max(0, dense.findIndex((_, k) => plein(k) && plein(k + 2)) * 0.02);
+    let fin = dense.length - 1;
+    while (fin > 2 && !(plein(fin - 1) && plein(fin - 3))) fin--;
+    const a = Math.min(L, (fin + 1) * 0.02);
     /*
       SON BAS ET SON HAUT, PLUS FINS QUE LES BANDES : la mémoire du natif se remplit
       partout autant, une bande à moitié pleine est une face qui s'arrête au milieu.
@@ -98,20 +97,26 @@ export function lireLesRadiateurs(brutes: readonly CelluleDeMur[], L: number, me
     while (j1 + 1 < BANDES && part[j1 + 1] > 0.6) j1++;
     const bas = j0 * BANDE - (j0 > 0 && part[j0 - 1] > 0.12 ? part[j0 - 1] * BANDE : 0);
     const haut = (j1 + 1) * BANDE + (j1 + 1 < BANDES && part[j1 + 1] > 0.12 ? part[j1 + 1] * BANDE : 0);
+    /*
+      SON AVANCÉE, AU MILIEU DE TOUS SES POINTS : n'en garder que ceux loin du mur ferait
+      d'un tissu de 5 cm qui tremble un panneau de 8.
+    */
+    const coeur = milieu.filter((c) => c.w > -0.1 && c.w < 0.35 && c.v > bas + 0.05 && c.v < haut - 0.05);
+    const avance = mediane(coeur.flatMap((c) => Array.from({ length: c.n }, () => c.w))) ?? w0;
     // Au millimètre : le reste est du bruit de calcul.
-    const [d, f, b, h, w] = [de, a, bas, haut, sien.reduce((t, c) => t + c.w * c.n, 0) / total].map((x) => Math.round(x * 1000) / 1000);
+    const [d, f, b, h, w] = [de, a, bas, haut, avance].map((x) => Math.round(x * 1000) / 1000);
     const lu: Lu = { de: d, a: f, bas: b, haut: h, avance: w };
-    const raison = juger(lu, { cells, milieu, part, pleine, L, meubles });
+    const raison = juger(lu, { cells, milieu, part, pleine, L, meubles, tremble: nu.tremble });
     if (raison !== 'rien') out.push(raison ? { ...lu, raison } : lu);
   }
   return out;
 }
 
 type Vue = CelluleDeMur & { j: number };
-interface Autour { cells: Vue[]; milieu: Vue[]; part: number[]; pleine: number; L: number; meubles: readonly Zone[] }
+interface Autour { cells: Vue[]; milieu: Vue[]; part: number[]; pleine: number; L: number; meubles: readonly Zone[]; tremble: number }
 
 /** Pourquoi ce n'en est pas un ; `rien` : trop loin d'un radiateur pour en garder trace. */
-function juger(r: Lu, { cells, milieu, part, pleine, L, meubles }: Autour): Raison | 'rien' | undefined {
+function juger(r: Lu, { cells, milieu, part, pleine, L, meubles, tremble }: Autour): Raison | 'rien' | undefined {
   const [large, hauteur] = [r.a - r.de, r.haut - r.bas];
   const R = RADIATEUR;
   if (r.avance < R.avanceMin || r.avance > 0.3 || large < R.largeurMin || hauteur < R.hautMin) return 'rien';
@@ -122,19 +127,29 @@ function juger(r: Lu, { cells, milieu, part, pleine, L, meubles }: Autour): Rais
   if (monte > 0) return 'monte';
   if (r.bas < R.basMin) return 'auSol';
   if (r.bas > R.basMax) return 'haut';
-  if (r.avance > R.avanceMax) return 'epais';
+  /*
+    CE QUE TREMBLE LE MUR BORNE CE QU'ON SAIT DE L'AVANCÉE : elle se lit à un tremblement
+    et demi près au pire, et plus mince que quatre on ne sait plus ce que c'est.
+  */
+  if (r.avance > Math.min(R.avanceMax, R.meubleMin - 1.5 * tremble)) return 'epais';
+  if (r.avance < 4 * tremble) return 'mince';
 
-  /* ACCROCHÉ : sous lui, le mur ou le vide, et le bas du mur se voit à côté. */
+  /*
+    ACCROCHÉ : sous lui, le mur ou le vide, VU. Un scan peut mal voir le ras du sol : un
+    carton ou un meuble mince y perd son pied, et passerait pour accroché. Et vu pour de
+    bon : en moyenne plus près du mur que de sa face, qui tremble aussi.
+  */
   const col = (u: number) => Math.floor(u / COL);
   const nu = (c: Vue) => Math.abs(c.w) < 0.035;
-  const dessous = pese(milieu.filter((c) => c.j === 0 && c.w > -0.05 && c.w < r.avance - 0.035));
+  const auPied = milieu.filter((c) => c.j === 0 && c.w > -0.06 && c.w < r.avance + 0.06);
+  const dessous = pese(auPied.filter((c) => c.w < r.avance / 2));
   const cote = (sens: 1 | -1, garde: (c: Vue) => boolean) => {
     const u = sens > 0 ? r.a : r.de;
     return cells.filter((c) => (c.u - u) * sens > 0.03 && (c.u - u) * sens < 0.2 && garde(c));
   };
   const parBande = (n: number, largeur: number) => n / ((pleine * largeur) / Math.max(0.1, large - 0.08));
-  const pied = Math.max(...([1, -1] as const).map((s) => parBande(pese(cote(s, (c) => c.j === 0 && c.face === 0 && c.w < 0.045)), 0.17)));
-  if (parBande(dessous, large - 0.08) < 0.05 && pied < 0.4) return 'basPasVu';
+  const moyenne = auPied.reduce((t, c) => t + c.w * c.n, 0) / Math.max(1, pese(auPied));
+  if (parBande(dessous, large - 0.08) < 0.05 || moyenne > r.avance / 2) return 'basPasVu';
 
   /*
     À CÔTÉ : le mur nu, l'angle, ou quelque chose devant. Le mur nu d'un côté au moins, et

@@ -90,7 +90,7 @@ export interface PlanRendu {
 }
 
 /** Les conditions d'un scan ordinaire. `images` : regards sur chaque mur de quatre mètres. */
-export const CONDITIONS_DU_LOGEMENT: Record<string, Partial<Reglages> & { images?: number; viseHaut?: number; rideaux?: boolean; meubles?: boolean }> = {
+export const CONDITIONS_DU_LOGEMENT: Record<string, Partial<Reglages> & { images?: number; passages?: number; viseHaut?: number; rideaux?: boolean; meubles?: boolean }> = {
   'bon scan': {},
   'rideaux': { rideaux: true },
   'peu de lumière': { moyens: 0.7, flou: 1, bruitLent: 0.008 },
@@ -164,16 +164,16 @@ const versLeMur = (i: number, [x, y, z]: V3): V3 => (i === 0 ? [x, y, z] : i ===
 
 /** On longe chaque mur à l'aller, puis au retour, en balayant de haut en bas. */
 function visiter(p: Piece, h: Hasard, reg: (typeof CONDITIONS_DU_LOGEMENT)[string]): Vu[] {
-  const { images = 28, viseHaut = 2.2, viseBas = 0.4 } = { viseBas: 0.4, ...reg };
+  const { images = 28, passages = 2, viseHaut = 2.2, viseBas = 0.4 } = { viseBas: 0.4, ...reg };
   const prises: Prise[] = [];
   for (let i = 0; i < 4; i++) {
     const [long, fond] = [longueurs(p)[i], longueurs(p)[(i + 1) % 4]];
     const n = 2 * Math.max(3, Math.round((images * long) / 8));
     const sens = h.nu() < 0.5 ? 1 : -1;
     for (let k = 0; k < n; k++) {
-      const passage = k < n / 2 ? 0 : 1;
+      const passage = Math.floor((k * passages) / n);
       const s = ((k % (n / 2)) + h.nu()) / (n / 2);
-      const u = long / 2 + (passage ? -sens : sens) * (s - 0.5) * (long - 0.8);
+      const u = long / 2 + (passage % 2 ? -sens : sens) * (s - 0.5) * (long - 0.8);
       const [w, y] = [Math.min(fond - 0.4, h.entre(1.4, 2.4)), h.entre(1.35, 1.55)];
       const vise: V3 = [u + h.entre(-0.9, 0.9), viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(k * 1.9 + sens)), 0];
       const enPiece = ([a, b, c]: V3): V3 => { const c0 = contourDe(p)[i]; const q = versLaPiece(i, [a, b, c]); return [c0[0] + q[0], b, c0[1] + q[2]]; };

@@ -15,12 +15,17 @@ import type { hasard } from './scenesDuScan';
 
 type Hasard = ReturnType<typeof hasard>;
 
-/** Trois niveaux de bruit, puis deux façons de mal filmer. */
-export const BRUITS = ['bruit faible', 'bruit moyen', 'bruit fort'] as const;
+/**
+ * Trois niveaux de bruit, puis LE SEUL QUI COMPTE, calé sur le premier vrai relevé
+ * (01/01/2027, même réglage que `scenesDesMurs`) : un carreau de mur nu de 20 cm y
+ * tremble de 25 mm, 30 ici ; les trois autres, 5, 9 et 15, sont trop propres.
+ */
+export const BRUITS = ['bruit faible', 'bruit moyen', 'bruit fort', 'vrai relevé'] as const;
 Object.assign(CONDITIONS_DU_LOGEMENT, {
   'bruit faible': {},
   'bruit moyen': { flou: 1, bruitLent: 0.008, grain: 0.003, moyens: 0.3 },
   'bruit fort': { flou: 2, bruitLent: 0.012, grain: 0.004, derive: 0.02, moyens: 0.5 },
+  'vrai relevé': { images: 56, passages: 4, flou: 1, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
 });
 
 /** Un volume contre le mur du fond : de `x` à `x`, de `bas` à `haut`, du mur plus `jeu` à `avance`. */
