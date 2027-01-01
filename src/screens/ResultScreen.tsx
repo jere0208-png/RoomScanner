@@ -1948,6 +1948,9 @@ export function ResultScreen() {
   const ouvertAuToucher = useRef<string | null>(null);
   /** Où en était l'historique à cet appui : ce qui vient après est ce qu'on a retouché dans la fiche. */
   const avantLeToucher = useRef<readonly object[]>([]);
+  /** L'Édition, telle que le geste EN COURS la laisse : une fiche fermée par un nom rend la lecture avant que l'écran se redessine. */
+  const editionEnCours = useRef(editMode);
+  editionEnCours.current = editMode;
   const setEditMode = useCallback((v: React.SetStateAction<boolean>) => {
     ouvertAuToucher.current = null;
     poserEditMode(v);
@@ -4154,6 +4157,7 @@ export function ResultScreen() {
   const rendreLaLecture = useCallback(() => {
     rangerLEdition();
     setEditMode(false);
+    editionEnCours.current = false;
     const avant = avantLeToucher.current;
     if (useScanStore.getState().retouchesDepuis(avant) === 0) return;
     astuce('Plan modifié.', {
@@ -4366,6 +4370,8 @@ export function ResultScreen() {
     ceiling.some((c) => c.roomId === roomId) || fixtures.some((f) => placement.get(f.id) === roomId);
   const promptRoomFor = (roomId: string) => {
     setSelectedRoomId(roomId);
+    // En Édition, le bandeau de la pièce dit déjà tout : le menu s'ouvrait par-dessus.
+    if (editionEnCours.current) return;
     const piece = rooms.find((r) => r.id === roomId);
     const autres = rooms.filter((r) => r.id !== roomId).length;
     setMenu({
