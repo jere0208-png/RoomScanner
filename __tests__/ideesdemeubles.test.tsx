@@ -20,7 +20,7 @@ import { pointInPolygon } from '../src/geometry/appearance';
 import { roomParts, type Pt } from '../src/geometry/floorplan';
 import { CATALOGUE } from '../src/geometry/catalogue';
 import { proposerMeubles, roleDe, type PieceAVivre } from '../src/geometry/ideesDeMeubles';
-import { estFixe, lirePieceAVivre, poseDeLIdee, vientDUneIdee, type PlanAMeubler, type PoseDeMeubles } from '../src/geometry/pieceAVivre';
+import { estFixe, lirePieceAVivre, poseDeLIdee, repondAUnBesoin, vientDUneIdee, type PlanAMeubler, type PoseDeMeubles } from '../src/geometry/pieceAVivre';
 import { CLES_DES_LOGEMENTS } from '../src/data/logements';
 import { estVerrouille } from '../src/geometry/alignement';
 import { useScanStore } from '../src/store/scanStore';
@@ -151,6 +151,54 @@ describe('quand la pièce est déjà meublée', () => {
     expect(partent.map((i) => i.key)).toEqual([]);
   });
 
+  it('vote 52 : tout le catalogue, article par article : ce qui répond à un besoin reste, et le nombre compte ce qui part', () => {
+    vider(sejour());
+    const nu = st().objects;
+    const pts = plan().parts.find((p) => p.roomId === sejour())!.surface!.pts;
+    const [x, z] = [(pts[0].x + pts[2].x) / 2, (pts[0].z + pts[2].z) / 2];
+    const restent: string[] = [];
+    const seul = (o: Partial<ObjectData>) => {
+      useScanStore.setState({ objects: [...nu, { id: 'o', roomId: sejour(), transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0.5, z, 1], ...o } as ObjectData] });
+      const lue = lirePieceAVivre(plan(), sejour(), false)!;
+      expect([o.modele, lue.siens]).toEqual([o.modele, lue.partent.length]);
+      expect(lirePieceAVivre(plan(), sejour(), true)!.partent).toEqual([]);
+      return lue.partent.length === 0;
+    };
+    for (const i of CATALOGUE.flatMap((f) => f.items)) {
+      const o = { category: i.category, modele: i.key, width: i.w, depth: i.d, height: i.h };
+      const reste = seul(o);
+      // Le même, reconnu par le scan : même règle.
+      expect([i.key, seul({ ...o, modele: undefined, devine: i.key })]).toEqual([i.key, reste]);
+      if (reste && !estFixe(o)) restent.push(i.key);
+    }
+    expect(restent.sort()).toEqual(['arbreChat', 'fauteuilRoulant', 'litBebe', 'litMedical', 'panierChien']);
+    // Le scan ne dit que « lit » : aux mesures d'un berceau il reste, un vrai lit part.
+    expect(seul({ category: 'bed', width: 0.66, depth: 1.26, height: 0.9 })).toBe(true);
+    expect(seul({ category: 'bed', width: 0.9, depth: 2, height: 0.5 })).toBe(false);
+  });
+
+  it('vote 52 : un canapé, un lit médicalisé, un fauteuil roulant et un panier : le bouton dit un meuble, et un seul part', () => {
+    vider(chambre());
+    const pts = plan().parts.find((p) => p.roomId === chambre())!.surface!.pts;
+    const [x, z] = [(pts[0].x + pts[2].x) / 2, (pts[0].z + pts[2].z) / 2];
+    const un = (modele: string, dx: number, dz: number) => {
+      const i = CATALOGUE.flatMap((f) => f.items).find((a) => a.key === modele)!;
+      return { id: modele, category: i.category, modele, roomId: chambre(), width: i.w, depth: i.d, height: i.h, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x + dx, i.h / 2, z + dz, 1] } as ObjectData;
+    };
+    act(() => useScanStore.setState({ objects: [...st().objects, un('litMedical', -0.6, -0.3), un('fauteuilRoulant', 0.7, 0.9), un('panierChien', 0.8, -0.8), un('pouf', -0.9, 1.1)] }));
+    const avant = st().objects;
+    const lue = lirePieceAVivre(plan(), chambre(), false)!;
+    expect([lue.siens, lue.partent]).toEqual([1, ['pouf']]);
+    const idee = proposerMeubles(lue.piece)[0];
+    act(() => st().poserMeubles(poseDeLIdee(plan(), lue, chambre(), idee)));
+    for (const id of ['litMedical', 'fauteuilRoulant', 'panierChien']) expect(st().objects).toContainEqual(avant.find((o) => o.id === id));
+    expect(st().objects.some((o) => o.id === 'pouf')).toBe(false);
+    // Le lit du malade est le lit de la pièce : l'idée n'en ajoute pas un second.
+    expect(idee.poses.filter((m) => /^lit/.test(m.cle))).toEqual([]);
+    act(() => st().undo());
+    expect(st().objects).toEqual(avant);
+  });
+
   it('le tableau des cas : chaque pièce de chaque logement tout prêt, garder ou remplacer ; posé, annulé, rouvert', () => {
     const lignes: Record<string, number> = {};
     for (const cle of ['exemple', ...CLES_DES_LOGEMENTS] as const) {
@@ -166,7 +214,7 @@ describe('quand la pièce est déjà meublée', () => {
           const pose = poseDeLIdee(plan(), lue!, r.id, idee);
           act(() => st().poserMeubles(pose));
           const partis = avant.filter((o) => !st().objects.some((x) => x.id === o.id));
-          expect(partis.filter((o) => estFixe(o) || estVerrouille(o) || o.roomId !== r.id)).toEqual([]);
+          expect(partis.filter((o) => estFixe(o) || repondAUnBesoin(o) || estVerrouille(o) || o.roomId !== r.id)).toEqual([]);
           if (garder) expect(partis.filter((o) => !vientDUneIdee(o))).toEqual([]);
           act(() => st().undo());
           expect(st().objects).toEqual(avant);
