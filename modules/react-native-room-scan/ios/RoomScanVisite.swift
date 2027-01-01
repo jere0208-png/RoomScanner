@@ -898,6 +898,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   */
   private var imagesAGuetter = 0
   private var imageCommencee = false
+  /// Une image a commencé depuis l'accrochage de la maison.
+  private var dessinParti = true
   private var premiereAnnoncee = false
 
   func renderer(_ renderer: SCNSceneRenderer, didRenderScene scene: SCNScene, atTime time: TimeInterval) {
@@ -1209,6 +1211,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
     verrouDeCourse.lock()
     imageCommencee = true
+    if !dessinParti {
+      dessinParti = true
+      journal.noter("depart \(cle)")
+    }
     guard var c = course, !c.arrivee else {
       verrouDeCourse.unlock()
       return
@@ -1624,6 +1630,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       imagesAGuetter = 2
       // Celle qui est en route a commencé sans la maison.
       imageCommencee = false
+      dessinParti = false
       verrouDeCourse.unlock()
     }
     reveiller()
