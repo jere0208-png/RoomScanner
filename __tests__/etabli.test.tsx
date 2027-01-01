@@ -143,7 +143,7 @@ describe('les meubles devant le mur', () => {
     const rects = tree.root.findAllByType(Rect);
     expect(
       rects.filter(
-        (n) => n.props.stroke === light.blue && !n.props.strokeDasharray,
+        (n) => n.props.stroke === light.blue && !n.props.strokeDasharray?.length,
       ).length,
     ).toBeGreaterThan(0);
     expect(
