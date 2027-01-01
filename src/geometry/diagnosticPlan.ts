@@ -490,6 +490,8 @@ export function dossierDuDiagnostic(e: {
   commentaire: string;
   contexte: ContexteDuDiagnostic;
   journal?: unknown;
+  /** Ce que le LiDAR a vu en haut des murs arrêtés trop bas (`hautsDuPlan`). */
+  hautsDesMurs?: unknown;
 }): string {
   const plan = { ...e.plan };
   delete plan.client;
@@ -503,6 +505,7 @@ export function dossierDuDiagnostic(e: {
     commentaire: e.commentaire,
     diagnostic: e.diag,
     journal: e.journal ?? null,
+    ...(e.hautsDesMurs ? { hautsDesMurs: e.hautsDesMurs } : {}),
     plan,
   });
 }

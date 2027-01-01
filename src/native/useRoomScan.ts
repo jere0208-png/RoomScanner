@@ -16,12 +16,12 @@ import { cleDuDernierRetour, lacherLaCopie } from '../store/scanStore';
 import { direLeRetour } from '../store/libelleDuGeste';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
-import { avecLesHautsDesMurs } from '../geometry/hautDesMurs';
+import { avecLesHautsDesMurs, hautsARejouer } from '../geometry/hautDesMurs';
 import { avecLesRetoursLus, lireLesGrandesBaies } from '../geometry/retours';
 import { RETOURS_LUS } from '../geometry/retoursPoses';
 import { bilanDesReliefs } from '../geometry/reliefs';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
-import { garderLeReleveBrut, type ModeDuReleve } from '../ui/relevesBruts';
+import { garderLeReleveBrut, garderLesHauts, type ModeDuReleve } from '../ui/relevesBruts';
 import { lireApresLePlan } from './lireApresLePlan';
 import { lireLaRaison, phraseInterruption, phrasePassagesPerdus } from '../ui/interruption';
 import { haptic } from '../ui/haptic';
@@ -879,6 +879,7 @@ export function useRoomScan() {
         enRefait = null;
         duPlanQuitte = null;
         trierDeCote();
+        if (rendu) sansCasser(() => garderLesHauts(hautsARejouer(rendu), quand), null);
         if (devants && brut) {
           const encore = () => tour === tourDuScan && !useScanStore.getState().scanning;
           lireApresLePlan(devants, brut, result, { mode, quand, garde: garde!, encore, points: { abords: rendu?.abords, dessusDesMurs: rendu?.dessusDesMurs } });

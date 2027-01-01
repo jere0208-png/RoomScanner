@@ -6,7 +6,7 @@
  */
 import type { DevantDeMur, ScanResult } from 'react-native-room-scan';
 import { avecLesHautsLus } from '../../src/geometry/hautDeBaie';
-import { avecLesHautsDesMurs } from '../../src/geometry/hautDesMurs';
+import { avecLesHautsDesMurs, deplierLeHaut, estUnMeubleHaut, lireLeDessus, type HautARejouer } from '../../src/geometry/hautDesMurs';
 import { deplier, trancherLeMur, type MurLu } from '../../src/geometry/retours';
 import type { PointsDuScan } from '../../src/ui/relevesBruts';
 import { CONDITIONS_MUR, filmerLeMur, plier, tirerMur } from './scenesDesMurs';
@@ -51,8 +51,25 @@ export function reperes(n = 6): string {
   }).join(', ');
 }
 
+type PreuvesDuHaut = NonNullable<NonNullable<ScanResult['hautsDesMurs']>[number]['preuves']>;
+const preuvesDuHaut = (p: PreuvesDuHaut) =>
+  ` · avance ${cm(p.avance)}, haut ${cm(p.hauteur)}, dessous vu ${pour100(p.vus)}, plein ${p.plein.toFixed(1)}, pente ${p.niveau.toFixed(2)}, plis ${cm(p.plis)}, tremble ${cm(p.tremble)} dont ${cm(p.deTrop)} à lui`;
+
+/** Un DIAGNOSTIC porte le haut des murs arrêtés trop bas : il se relit à l'identique, meubles compris. */
+function relireLesHauts(hauts: readonly HautARejouer[]): string[] {
+  return hauts.map(({ autour, ...d }) => {
+    const points = deplierLeHaut(d.points);
+    const lu = lireLeDessus(points, d.longueur);
+    const quoi = lu.coffre && estUnMeubleHaut(lu, autour) ? 'plafond (meuble)' : `${lu.etat}${lu.raison ? ` (${lu.raison})` : ''}`;
+    return `haut du mur de ${d.longueur.toFixed(2)} m, arrêté à ${d.hauteur.toFixed(2)} · ${points.length} points · ${quoi}`
+      + (lu.coffre ? ` · de ${cm(lu.coffre.de)} à ${cm(lu.coffre.a)}, son dessous à ${cm(lu.coffre.bas)} du haut du mur` : '')
+      + (lu.plafond === undefined ? '' : ` · plafond ${cm(lu.plafond)} plus haut`) + (lu.preuves ? preuvesDuHaut(lu.preuves) : '');
+  });
+}
+
 export function relire(contenu: string): string[] {
-  const { releve, points } = JSON.parse(contenu) as { releve: ScanResult; points?: PointsDuScan };
+  const { releve, points, hautsDesMurs } = JSON.parse(contenu) as { releve: ScanResult; points?: PointsDuScan; hautsDesMurs?: { hauts: HautARejouer[] } };
+  if (hautsDesMurs) return relireLesHauts(hautsDesMurs.hauts);
   if (!points?.devants) return ['Pas de points dans ce relevé : une version d’avant, ou pas le dernier scan. Seules ses conclusions se lisent.'];
   const lignes = [`${points.devants.length} murs`];
   for (const d of points.devants) {
@@ -77,7 +94,7 @@ export function relire(contenu: string): string[] {
     const p = h.preuves;
     lignes.push(
       `haut du mur de ${h.longueur.toFixed(2)} m · ${h.etat}${h.raison ? ` (${h.raison})` : ''}${h.plafond === undefined ? '' : ` · plafond ${cm(h.plafond)} plus haut`}`
-      + (p ? ` · avance ${cm(p.avance)}, haut ${cm(p.hauteur)}, dessous vu ${pour100(p.vus)}, plein ${p.plein.toFixed(1)}, pente ${p.niveau.toFixed(2)}, plis ${cm(p.plis)}` : ''),
+      + (p ? preuvesDuHaut(p) : ''),
     );
   }
   return lignes;

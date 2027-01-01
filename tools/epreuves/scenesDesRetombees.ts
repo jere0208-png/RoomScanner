@@ -19,12 +19,12 @@ import type { hasard } from './scenesDuScan';
 type Hasard = ReturnType<typeof hasard>;
 
 /** Un volume plein, du plafond jusqu'en bas de lui : à poser. */
-export type Volume = 'murAMur' | 'murAMurRideaux' | 'debordant' | 'enAngle' | 'aMiMur' | 'poutre' | 'caissonnage';
+export type Volume = 'murAMur' | 'murAMurRideaux' | 'debordant' | 'enAngle' | 'aMiMur' | 'poutre' | 'caissonnage' | 'arreteTropHaut';
 /** Rien à poser. `monte` : le mur va au plafond ; `pente` et `bas` : il ne bouge pas. */
 export type Sans =
   | 'nu' | 'rideauAuPlafond' | 'voilageTendu' | 'cantonniere' | 'cantonniereRigide' | 'bandeauMurAMur' | 'corniche' | 'climatiseur' | 'meubleHaut' | 'cuisine' | 'placardToit'
   | 'poutreEnTravers' | 'rampant' | 'petitRampant' | 'fauxPlafond';
-export const VOLUMES: Volume[] = ['murAMur', 'murAMurRideaux', 'debordant', 'enAngle', 'aMiMur', 'poutre', 'caissonnage'];
+export const VOLUMES: Volume[] = ['murAMur', 'murAMurRideaux', 'debordant', 'enAngle', 'aMiMur', 'poutre', 'caissonnage', 'arreteTropHaut'];
 export const SANS: Sans[] = [
   'nu', 'rideauAuPlafond', 'voilageTendu', 'cantonniere', 'cantonniereRigide', 'bandeauMurAMur', 'corniche', 'climatiseur', 'meubleHaut', 'cuisine', 'placardToit',
   'poutreEnTravers', 'rampant', 'petitRampant', 'fauxPlafond',
@@ -82,6 +82,21 @@ export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): Sce
       // La tringle est sous le coffre, ou juste devant lui.
       if (famille === 'murAMurRideaux') rideaux(bas - h.entre(0.02, 0.1), h.nu() < 0.7 ? h.entre(0.06, 0.16) : avance + h.entre(0.02, 0.08));
       s.arret = arret(bas);
+      s.vrai = { de: 0, a: L, avance, bas };
+      break;
+    }
+    /*
+      LE PREMIER VRAI RELEVÉ D'UN COFFRE MANQUÉ. RoomPlan n'a pas arrêté le mur sous
+      le coffre mais quelques centimètres PLUS HAUT, dans sa face ; et derrière la
+      baie, un volet fermé rend des points, en retrait.
+    */
+    case 'arreteTropHaut': {
+      const [haut, avance] = [h.entre(0.3, 0.5), h.entre(0.16, 0.35)];
+      const bas = H - haut;
+      boite([-1, L + 1], [bas, 3], [-0.3, avance]);
+      mur.creux = { u: fenetre, v: [0, bas], w: [-h.entre(0.04, 0.12), 0] };
+      for (const a of [u0 - 0.35, u0 + large - 0.05]) if (h.nu() < 0.7) drap([a, a + 0.4], bas - h.entre(0.02, 0.1), h.entre(0.06, avance - 0.05), h.entre(0.02, 0.05));
+      s.arret = bas + h.entre(0.03, 0.14);
       s.vrai = { de: 0, a: L, avance, bas };
       break;
     }
@@ -182,7 +197,7 @@ export const plierHaut = (ps: { u: number; v: number; w: number; quoi: number; m
 };
 
 export function filmerHaut(s: SceneDeHaut, h: Hasard, reglages: ReglagesDuMur = {}): DessusDeMur {
-  const { images = 28, viseHaut = 2.3, viseBas = 0.6, recul = [1.4, 2.6] } = reglages;
+  const { images = 28, passages = 2, viseHaut = 2.3, viseBas = 0.6, recul = [1.4, 2.6] } = reglages;
   const { L, cadre: { dw, angle, d0, d1 } } = s.mur;
   const rayon = (o: V3, d: V3) => {
     const t = toucher(s.mur, o, d);
@@ -195,9 +210,10 @@ export function filmerHaut(s: SceneDeHaut, h: Hasard, reglages: ReglagesDuMur = 
   const prises: Prise[] = [];
   const sens = h.nu() < 0.5 ? 1 : -1;
   for (let n = 0; n < images; n++) {
-    const passage = n < images / 2 ? 0 : 1;
-    const k = ((n % (images / 2)) + h.nu()) / (images / 2);
-    const oeil: V3 = [L / 2 + (passage ? -sens : sens) * (k - 0.5) * (L - 0.8), h.entre(1.35, 1.55), h.entre(recul[0], recul[1])];
+    const parPassage = images / passages;
+    const passage = Math.floor(n / parPassage);
+    const k = ((n % parPassage) + h.nu()) / parPassage;
+    const oeil: V3 = [L / 2 + (passage % 2 ? -sens : sens) * (k - 0.5) * (L - 0.8), h.entre(1.35, 1.55), h.entre(recul[0], recul[1])];
     prises.push({ oeil, vise: [oeil[0] + h.entre(-0.9, 0.9), viseBas + (viseHaut - viseBas) * (0.5 + 0.5 * Math.sin(n * 1.9 + sens)), 0], passage });
   }
   const long = L + d1 - d0;

@@ -292,6 +292,13 @@ function hautAuReleve(d: DessusDeMur, r: Pick<ScanResult, 'surfaces'>): number {
   return mur ? mur.transform![13] - mur.height / 2 + d.hauteur : NaN;
 }
 
+/** Un haut de mur tel que le lecteur l'a reçu, avec ce que RoomPlan met autour : de quoi le relire à l'identique. */
+export type HautARejouer = DessusDeMur & { autour: AutourDuMur };
+/** Les premiers sont les murs arrêtés trop bas (`arretesTropBas`, côté natif) : ceux qu'il faut pouvoir relire. */
+const A_REJOUER = 6;
+export const hautsARejouer = (r: ScanResult): HautARejouer[] =>
+  (r.dessusDesMurs ?? []).slice(0, A_REJOUER).map((d) => ({ ...d, autour: autourDuMur(d, hautAuReleve(d, r), r) }));
+
 /** Les hauts de murs d'un relevé, lus ; leurs points ne vont pas plus loin. */
 export function avecLesHautsDesMurs(r: ScanResult): ScanResult {
   if (!r.dessusDesMurs) return r;

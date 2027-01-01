@@ -66,7 +66,10 @@ export interface SceneDeMur {
 }
 
 export type ReglagesDuMur = Partial<Reglages> & {
-  images?: number; viseHaut?: number; viseBas?: number;
+  images?: number;
+  /** Combien de fois on repasse devant ce mur : chaque fois, le suivi a pu glisser. */
+  passages?: number;
+  viseHaut?: number; viseBas?: number;
   /** À combien du mur on marche (m). */
   recul?: [number, number];
 };
@@ -80,6 +83,12 @@ export const CONDITIONS_MUR: Record<string, ReglagesDuMur> = {
   'flou 2 px, dérive ±2 cm': { flou: 2, derive: 0.02 },
   'scan court': { images: 12, flou: 1 },
   'haut jamais visé': { viseHaut: 0.9 },
+  /*
+    LE PREMIER VRAI RELEVÉ, le 01/01/2027. Ses murs nus y tremblent trois fois plus
+    que nos scènes « nettes », et au-dessus de la baie les points s'étalent comme
+    après des passages qui ont glissé de quelques centimètres. Aucune mesure du flou.
+  */
+  'vrai relevé': { images: 56, passages: 4, flou: 1, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
 };
 
 /** `taille` : un mur donné, celui d'un logement ; sinon il se tire aussi. */
