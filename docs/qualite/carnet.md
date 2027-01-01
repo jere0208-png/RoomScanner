@@ -741,3 +741,15 @@ Un petit objet sur un meuble, 01/01/2027 (`tour8/objets-poses`). Touché, il va 
 8. Un meuble choisi avant d'ouvrir le catalogue n'est pas préféré aux autres ; la pièce choisie, si.
 9. Bibliothèques, vitrines, réfrigérateurs hauts ne portent rien : au-delà de 1,75 m on ne voit plus l'objet. Poser DANS une bibliothèque reste à faire.
 10. Une télé relevée par le scan suit son meuble, mais reste si on le retire : c'est une mesure.
+
+La vitesse, 01/01/2027 (`tour8/vitesse`). Temps du processeur, banc web ; rien n'a été mesuré sur iPhone. Ce qu'il faut savoir avant d'y toucher :
+1. La 3D préparée sous le plan se bâtit par tranches de 8 ms (`parTranches`, `maquetteParEtapes`) ; un doigt posé la suspend. Un calcul neuf dans la maquette doit rendre la main (`yield`), sinon le gel revient.
+2. Son plus long morceau : 15 à 20 ms, contre 62 (T3) et 195 (trente pièces). La tâche la plus longue après l'ouverture reste le premier dessin du plan, surtout le rangement des noms : 62 ms (T3), 127 (trente), encore au-dessus de 50. Ranger les noms en deux temps les ferait bouger à l'œil : pas fait.
+3. Tirer un coin : 5,8 ms par image sur main, 6,9 ici, sous les 8 ; moteur bridé 7,0 et 9,8, au-dessus. L'écart vient surtout de `pocheDUnePartie` (`regionSure`, `assembler`), 1,3 à 2,5 ms par image : à garder d'une image à l'autre pour les pièces qui ne bougent pas.
+4. Le lâcher du coin reste plus long que sur main (68 puis 100 ms). Les 386 ms du superviseur comptaient aussi la 3D re-préparée 700 ms après.
+5. Le catalogue a 2,5 fois plus d'articles : son ouverture coûte le double au total, mais sa pire tâche est plus courte (87 puis 50 ms). Il se monte par paquets, recherche effacée comprise.
+6. Au repos, `rienNeTournePourRien` nomme chaque boucle par son fichier, écran par écran. Une animation neuve s'y déclare, ou l'épreuve échoue.
+7. Le pointillé du bouton d'édition se calcule sur le fil JavaScript : 71 ms par seconde. Il s'arrête sous le catalogue, le bilan et « Décorer » ; en mode édition, il tourne encore.
+8. « Décorer » ne fait plus tourner la maquette qu'il couvre (4 boucles, puis 2). Le gain en temps n'est pas établi : 88 puis 65 dans une série, 97 puis 92 dans l'autre. Le commit f339f2a n'en cite qu'une, et son « 57 > 1 » du catalogue se lit 71 > 0.
+9. Un mur touché dans « Décorer » l'emporte sur tout mouvement de caméra en cours (`vueVisee`, `murdepuisleplan`).
+10. Pour mesurer : le temps processeur des traces, pas `longtask`, que la charge de la machine gonfle quatre à neuf fois.

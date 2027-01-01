@@ -52,7 +52,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 jest.mock('../src/geometry/scene3d', () => {
   const vrai = jest.requireActual('../src/geometry/scene3d');
-  return { ...vrai, buildScene: jest.fn(vrai.buildScene) };
+  return { ...vrai, sceneParEtapes: jest.fn(vrai.sceneParEtapes) };
 });
 
 import React from 'react';
@@ -61,7 +61,7 @@ import { Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Iso3DView } from '../src/components/Iso3DView';
 import { PLUS_LONG_QUE_PREVU, SECOURS_PREMIERE_IMAGE } from '../src/ui/premiereImage';
-import { buildScene } from '../src/geometry/scene3d';
+import { sceneParEtapes } from '../src/geometry/scene3d';
 import { useScanStore } from '../src/store/scanStore';
 import { appartementExemple } from '../src/data/exemple';
 
@@ -305,7 +305,7 @@ describe('en pause, la scène ne se rebâtit pas', () => {
 
   it('trois teintes essayées derrière la feuille : aucune construction ; une seule à la reprise', () => {
     const t = monter({ enPause: true });
-    const compte = buildScene as unknown as jest.Mock;
+    const compte = sceneParEtapes as unknown as jest.Mock;
     compte.mockClear();
     repeindre('sauge');
     repeindre('terracotta');
@@ -319,7 +319,7 @@ describe('en pause, la scène ne se rebâtit pas', () => {
 
   it('hors pause, chaque teinte rebâtit la scène (le comportement ordinaire)', () => {
     monter();
-    const compte = buildScene as unknown as jest.Mock;
+    const compte = sceneParEtapes as unknown as jest.Mock;
     compte.mockClear();
     repeindre('sauge');
     expect(compte).toHaveBeenCalled();

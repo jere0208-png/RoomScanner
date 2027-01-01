@@ -854,8 +854,18 @@ export function FurnitureSheet({
     ),
   ];
   const regard = React.useRef(new RegardDuCatalogue()).current;
-  const [combien, setCombien] = React.useState(PREMIERES);
   const enTout = montres.reduce((n, r) => n + r.trouves.length, 0);
+  /*
+    UNE AUTRE LISTE REPART DES PREMIÈRES — banc du 01/01/2027 : la recherche effacée,
+    les deux cent soixante-dix tuiles revenaient d'un bloc, 80 ms sous le doigt. Une
+    recherche qu'on précise garde les siennes : elles sont déjà là.
+  */
+  const cherche = quete.trim();
+  const [combien, setCombien] = React.useState(PREMIERES);
+  const montree = React.useRef({ famille: familleChoisie, cherche });
+  const autreListe = montree.current.famille !== familleChoisie || !cherche.startsWith(montree.current.cherche);
+  montree.current = { famille: familleChoisie, cherche };
+  if (autreListe && combien !== PREMIERES) setCombien(PREMIERES);
   React.useEffect(() => {
     if (!visible) {
       setCombien(PREMIERES);

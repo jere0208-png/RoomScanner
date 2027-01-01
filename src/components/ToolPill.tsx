@@ -273,6 +273,7 @@ export function BoutonMode({
   label,
   indice,
   encours = false,
+  couvert = false,
   sansMot = false,
   onPress,
 }: {
@@ -282,6 +283,8 @@ export function BoutonMode({
   indice?: string;
   /** On modifie : le pointillé court sur le bord du bouton. */
   encours?: boolean;
+  /** Une feuille est ouverte par-dessus : le pointillé reste, immobile, sous son voile. */
+  couvert?: boolean;
   /** Une coche seule, sans mot ; il reste pour VoiceOver et la loupe. */
   sansMot?: boolean;
   onPress: () => void;
@@ -291,13 +294,14 @@ export function BoutonMode({
   const fourmis = useRef(new Animated.Value(0)).current;
   /*
     LES FOURMIS NE TOURNENT QUE PENDANT L'ÉDITION, et s'arrêtent le temps
-    d'un glisser : leur pas se calcule sur le fil JavaScript, celui qui suit
-    le doigt quand on tire un mur. « Réduire les animations » les fige : le
+    d'un glisser et sous une feuille ouverte : leur pas se calcule sur le fil
+    JavaScript, celui qui suit le doigt quand on tire un mur, celui qui range
+    les vignettes du catalogue (57 ms par seconde, catalogue au repos). « Réduire les animations » les fige : le
     contour reste pointillé, immobile, et dit toujours « vous modifiez ».
   */
   const enGeste = useGeste((s) => s.enCours);
   const reduit = useReduceMotion();
-  const tourne = encours && !enGeste && !reduit;
+  const tourne = encours && !couvert && !enGeste && !reduit;
   useEffect(() => {
     if (!tourne) return;
     fourmis.setValue(0);

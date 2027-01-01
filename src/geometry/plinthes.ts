@@ -17,6 +17,7 @@
 import { pointInPolygon } from './appearance';
 import type { Pt, WallQuad, WallSeg } from './floorplan';
 import type { Face3D, P3, WallHole } from './scene3d';
+import type { ParEtapes } from './parEtapes';
 
 /** Huit centimètres sur douze millimètres : la plinthe courante du neuf (de 7 à 10 cm). */
 export const PLINTHE_H = 0.08;
@@ -153,7 +154,7 @@ export function largeurDeLaBaie(o: Batis, w: WallSeg, A: Pt, B: Pt, h: WallHole,
   return [Math.min(t0, t1), Math.max(t0, t1)];
 }
 
-function bandes(o: EntreesDesPlinthes): Bande[] {
+function* bandes(o: EntreesDesPlinthes): ParEtapes<Bande[]> {
   const lire = lecteurDesNus(o);
   const out: Bande[] = [];
   const face = (wallId: string, p: Pt, q: Pt, trous: Intervalle[]) => {
@@ -187,6 +188,7 @@ function bandes(o: EntreesDesPlinthes): Bande[] {
     }
   };
   for (const w of o.walls) {
+    yield;
     const q = o.quads.get(w.id);
     if (w.type !== 'wall' || !q || w.height < PLINTHE_H * 2) continue;
     // Ce qui s'ouvre au pied : une porte, un passage, une baie au sol. Sous une fenêtre, elle passe.
@@ -209,9 +211,9 @@ function bandes(o: EntreesDesPlinthes): Bande[] {
 }
 
 /** Les plinthes, en faces pour la carte graphique : un devant, un chant abattu, et le bout quand il se voit. */
-export function facesDesPlinthes(o: EntreesDesPlinthes): Face3D[] {
+export function* facesDesPlinthes(o: EntreesDesPlinthes): ParEtapes<Face3D[]> {
   if (o.pieces.length === 0) return [];
-  const toutes = bandes(o);
+  const toutes = yield* bandes(o);
   const faces: Face3D[] = [];
   /** Le bout d'une bande : son point au nu, son point devant, et s'il est à l'onglet. */
   const bout = (b: Bande, fin: boolean): { nu: Pt; avant: Pt; onglet: boolean } => {
@@ -240,6 +242,7 @@ export function facesDesPlinthes(o: EntreesDesPlinthes): Face3D[] {
   };
   const en = (p: Pt, y: number): P3 => ({ x: p.x, y, z: p.z });
   for (const b of toutes) {
+    yield;
     const A = bout(b, false);
     const B = bout(b, true);
     // Trop courte pour ses deux onglets : ses voisines se rejoignent sans elle.

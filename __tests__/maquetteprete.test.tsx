@@ -92,6 +92,73 @@ it('retoucher l’écran ne redessine pas la maquette endormie', () => {
 });
 
 /*
+ * ELLE SE BÂTIT MORCEAU PAR MORCEAU (01/01/2027) : d'un trait, un T3 gelait le plan
+ * 157 ms juste après son ouverture, et trente pièces 451.
+ */
+describe('préparée par petits morceaux', () => {
+  const natives = (t: TestRenderer.ReactTestRenderer) => t.root.findAll((n) => n.props.testID === 'maquette-native' && typeof n.type === 'string');
+  const plan = (t: TestRenderer.ReactTestRenderer) => t.root.findAll((n) => typeof n.type === 'string' && !!n.props.onTouchCancel && n.props.pointerEvents === 'auto')[0];
+  const miseEnPage = (t: TestRenderer.ReactTestRenderer) =>
+    act(() => maquettes(t)[0].findAll((n) => typeof n.type === 'string' && !!n.props.onLayout).forEach((n) => n.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 600 } } })));
+  /** Jusqu'au tour où elle se monte, sans un de plus. */
+  const jusquAuMontage = (t: TestRenderer.ReactTestRenderer) => {
+    for (let i = 0; i < 400 && !maquettes(t).length; i++) passer(10);
+    expect(maquettes(t)).toHaveLength(1);
+    miseEnPage(t);
+  };
+
+  it('montée vide, un doigt posé la suspend, levé elle se finit', () => {
+    const t = ouvrir();
+    jusquAuMontage(t);
+    act(() => plan(t).props.onTouchStart());
+    passer(8000);
+    expect(natives(t)).toHaveLength(0);
+    act(() => plan(t).props.onTouchEnd());
+    passer(400);
+    expect(natives(t)).toHaveLength(0);
+    passer(3000);
+    expect(natives(t)).toHaveLength(1);
+    act(() => t.unmount());
+  });
+
+  it('demandée avant d’être finie, elle se presse et se montre', () => {
+    const t = ouvrir();
+    jusquAuMontage(t);
+    act(() => plan(t).props.onTouchStart());
+    act(() => t.root.findAll((n) => n.props.accessibilityLabel === '3D' && !!n.props.onPress)[0].props.onPress());
+    passer(1500);
+    expect(natives(t)).toHaveLength(1);
+    act(() => t.unmount());
+  });
+
+  it('une retouche l’abandonne, la quitter aussi : plus rien ne travaille', () => {
+    const t = ouvrir();
+    jusquAuMontage(t);
+    act(() => useScanStore.setState({ walls: [...MURS, mur('c', 3, 0, 3, 4)] }));
+    expect(maquettes(t)).toHaveLength(0);
+    jusquAuMontage(t);
+    act(() => t.unmount());
+    const avant = jest.getTimerCount();
+    jest.advanceTimersByTime(5000);
+    expect(jest.getTimerCount()).toBeLessThanOrEqual(avant);
+  });
+
+  it('le même dessin que d’un trait', () => {
+    const t = ouvrir();
+    jusquAuMontage(t);
+    passer(4000);
+    const props = maquettes(t)[0].props as React.ComponentProps<typeof Iso3DView>;
+    const morceaux = natives(t)[0].props;
+    let d!: TestRenderer.ReactTestRenderer;
+    act(() => { d = TestRenderer.create(<Iso3DView {...props} parEtapes={undefined} commandes={undefined} />); });
+    miseEnPage(d);
+    const trait = natives(d)[0].props;
+    for (const k of ['maillage', 'orientes', 'ecorche', 'legers', 'aretes', 'meubles'] as const) expect([k, morceaux[k]]).toEqual([k, trait[k]]);
+    act(() => { d.unmount(); t.unmount(); });
+  });
+});
+
+/*
  * ENDORMIE SOUS LE PLAN, ELLE NE BAT PAS (01/01/2027) : le souffle des lampes et l'onde des
  * prises tournaient sans fin là où personne ne les voit, 44 à 61 ms de calcul par seconde.
  */

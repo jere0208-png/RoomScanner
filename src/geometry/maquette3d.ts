@@ -28,7 +28,7 @@
 import type { Face3D, P3 } from './scene3d';
 import {
   MATIERE,
-  aretesDuBati,
+  aretesParEtapes,
   composantes,
   contourCousu,
   normaleDuContour,
@@ -37,6 +37,7 @@ import {
   triangulerContour,
 } from './visite3d';
 import { Habilleur } from './habillage';
+import { dunTrait, type ParEtapes } from './parEtapes';
 
 export interface MaillageDeMaquette {
   /** Faces sans orientation connue : dessinées des deux côtés. */
@@ -86,10 +87,10 @@ function triangles(face: Face3D): { pts: P3[]; tris: [number, number, number][];
  * traits que la visite (`aretesDuBati`) : fins de mur, angles, tableaux,
  * pied des murs.
  */
-export function maillageDeLaMaquette(
-  faces: Face3D[],
-  o: { sansMeubles?: boolean } = {},
-): MaillageDeMaquette {
+export const maillageDeLaMaquette = (...args: Parameters<typeof maquetteParEtapes>): MaillageDeMaquette => dunTrait(maquetteParEtapes(...args));
+
+/** Le même maillage, en rendant la main entre deux paquets de faces. */
+export function* maquetteParEtapes(faces: Face3D[], o: { sansMeubles?: boolean } = {}): ParEtapes<MaillageDeMaquette> {
   const out: MaillageDeMaquette = {
     maillage: [],
     orientes: [],
@@ -103,7 +104,9 @@ export function maillageDeLaMaquette(
   const habilleur = new Habilleur();
   // Les faces du bâti et leur normale tournée, pour les arêtes (comme `maillageDeLaVisite`).
   const polys: { pts: P3[]; n: P3 }[] = [];
+  let vues = 0;
   for (const face of faces) {
+    if (++vues % 256 === 0) yield;
     if (face.pts.length < 3 || !face.fill || face.ombre || face.isCeiling) continue;
     // Les meubles et l'appareillage en caisses restent au canevas : la carte
     // graphique a les vrais.
@@ -145,7 +148,7 @@ export function maillageDeLaMaquette(
   }
   out.textures = habilleur.textures;
   out.texturees = habilleur.texturees;
-  out.aretes = aretesDuBati(polys);
+  out.aretes = yield* aretesParEtapes(polys);
   return out;
 }
 
