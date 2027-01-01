@@ -71,6 +71,7 @@ import { numeroDeCopie } from '../geometry/origineDesLampes';
 import { sansDoublon } from '../geometry/doublons';
 import { marqueNeuve, numeroNeuf } from '../geometry/numeroNeuf';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
+import { avecCesMeubles, type PoseDeMeubles } from '../geometry/pieceAVivre';
 import { sansCesLampes } from '../geometry/lampes';
 import type {
   FloorData,
@@ -4957,6 +4958,8 @@ export interface ScanState {
    * neuf arrive, en un seul « Annuler » (voir `geometry/pieceAEclairer`).
    */
   poserEclairage: (pose: PoseDEclairage) => void;
+  /** Pose une idée de meubles, et retire ce qu'elle remplace : un seul « Annuler ». Rien n'est retouché ailleurs. */
+  poserMeubles: (pose: PoseDeMeubles) => void;
   /** Retire des lampes, et l'interrupteur caché qui n'allumait qu'elles : un seul « Annuler » (voir `sansCesLampes`). */
   retirerLampes: (ids: string[]) => void;
   /**
@@ -14578,6 +14581,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory('eclairage');
       const st = get();
       set({ ...avecLaPose(st, { ...pose, ceiling: pose.ceiling.map(poseeParLApp), fixtures: pose.fixtures.map(poseeParLApp) }), dirty: true });
+    },
+
+    poserMeubles: (pose) => {
+      const st = get();
+      if (!pose.ajouter.length && !st.objects.some((o) => pose.retirer.includes(o.id))) return;
+      pushHistory('idees-meubles');
+      set({
+        objects: avecCesMeubles(st.objects, {
+          ...pose,
+          ajouter: pose.ajouter.map((o) => accorderALaPiece({ ...o, id: numeroNeuf('mb') }, st.rooms)),
+        }),
+        dirty: true,
+      });
     },
 
     retirerLampes: (ids) => {

@@ -50,6 +50,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardInset } from '../../components/Sheet';
 import { CATALOGUE, articlesDeLaFamille, catalogItem, cleSurMesure, famillesDuMeuble, natureSurMesure, type CatalogItem } from '../../geometry/catalogue';
 import { meridienneDe, symboleDuMeuble } from '../../geometry/furniture';
+import { SigneDesMeubles } from '../../components/PlanMeuble';
 import { RegardDuCatalogue, type Place } from './regardDuCatalogue';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
@@ -554,6 +555,7 @@ export function FurnitureSheet({
   titre = TITRE_AJOUT,
   familleConseillee = null,
   plaqueEnTete = SANS_PLAQUE_EN_TETE,
+  onIdees,
 }: {
   /**
    * LA FAMILLE DE LA PIÈCE CHOISIE — peaufinage MEUBLES : depuis la chambre,
@@ -568,6 +570,8 @@ export function FurnitureSheet({
   plaqueEnTete?: readonly string[];
   /** Le titre de la feuille : « Remplacer … par » quand on remplace un meuble. */
   titre?: string;
+  /** Ouvre les idées : l'app meuble la pièce d'un coup. Absent quand on remplace un meuble. */
+  onIdees?: () => void;
   visible: boolean;
   quete: string;
   onQuete: (q: string) => void;
@@ -830,6 +834,19 @@ export function FurnitureSheet({
                   : 'Touchez-le, ou glissez-le sur le plan.'}
               </Text>
             )}
+            {onIdees && !auClavier && !quete.trim() && !mesure.ouvert ? (
+              <Presse
+                accessibilityRole="button"
+                accessibilityLabel="Des idées pour toute la pièce"
+                style={[surMesure.idees, { backgroundColor: teinte.blueSoft }]}
+                onPress={() => {
+                  haptic('leger');
+                  onIdees();
+                }}>
+                <SigneDesMeubles taille={28} couleur={teinte.bleuTexte} />
+                <Text style={[surMesure.ideesMot, { color: teinte.bleuTexte }]} maxFontSizeMultiplier={1.3}>Des idées pour toute la pièce</Text>
+              </Presse>
+            ) : null}
             {/* « Sur mesure » se remplit au clavier : la recherche lui cède sa place. */}
             {!(auClavier && mesure.ouvert && !queteEnCours) && (
               <TextInput
@@ -1049,6 +1066,8 @@ export function FurnitureSheet({
 const surMesure = StyleSheet.create({
   ouvrir: { paddingVertical: 8 },
   ouvrirTexte: { fontSize: 14, fontWeight: '600' },
+  idees: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 14, marginTop: 10 },
+  ideesMot: { flexShrink: 1, fontSize: 15, fontWeight: '700' },
   cadre: { borderRadius: 14, padding: 10, gap: 8, marginBottom: 6 },
   // La marge de la barre de recherche poussait « Poser » sous le clavier.
   nom: { paddingVertical: 8, marginTop: 0, marginBottom: 0 },

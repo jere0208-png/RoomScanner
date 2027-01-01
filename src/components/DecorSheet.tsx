@@ -23,6 +23,7 @@ import { COCHE_CLAIRE, COULEUR_PERSONNALISEE, MUR_RELEVE, PEINTURES, PEINTURE_DE
 import { SOLS, SOL_DEFAUT, TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { lireHex } from '../ui/couleurLibre';
 import { NuancierLibre } from './NuancierLibre';
+import { SigneDesMeubles } from './PlanMeuble';
 import { VignetteMeuble } from './VignetteMeuble';
 import { nomDansLaPile } from '../geometry/empiles';
 import { nomDuMeuble } from '../geometry/furniture';
@@ -121,6 +122,8 @@ export function PieceTournante({
   repos,
   photo = false,
   essai,
+  meubles,
+  fixe = false,
 }: {
   pieceId: string | null;
   niveau?: number;
@@ -130,13 +133,17 @@ export function PieceTournante({
   photo?: boolean;
   /** Une idée d'éclairage à l'essai (voir `EclairageSheet`). */
   essai?: React.ComponentProps<typeof Iso3DView>['essai'];
+  /** Une idée de meubles à l'essai (voir `IdeesMeublesSheet`). */
+  meubles?: ObjectData[] | null;
+  /** Elle ne tourne qu'au doigt : d'une idée à l'autre, on compare sous le même angle. */
+  fixe?: boolean;
 }) {
   const [vue, setVue] = useState<View3DParams>({ ...DEFAULT_VIEW3D, tilt: 50, zoom: ZOOM_DECOR });
   const moinsDeMouvement = useMoinsDeMouvement();
   const enPhoto = useRef(photo);
   enPhoto.current = photo;
   useEffect(() => {
-    if (moinsDeMouvement) return;
+    if (moinsDeMouvement || fixe) return;
     let id = 0;
     let avant = Date.now();
     let cumul = 0;
@@ -159,7 +166,7 @@ export function PieceTournante({
     };
     id = requestAnimationFrame(image);
     return () => cancelAnimationFrame(id);
-  }, [repos, moinsDeMouvement]);
+  }, [repos, moinsDeMouvement, fixe]);
   return (
     <Iso3DView
       value={photo ? VUE_PHOTO : vue}
@@ -178,6 +185,7 @@ export function PieceTournante({
       decor
       cutaway
       essai={essai}
+      meublesEssai={meubles}
     />
   );
 }
@@ -230,6 +238,7 @@ export function DecorSheet({
   onDecoree,
   onMeubler,
   onEclairer,
+  onIdees,
   dejaFaits = 0,
 }: {
   visible: boolean;
@@ -240,6 +249,8 @@ export function DecorSheet({
   onMeubler?: (pieceId: string) => void;
   /** Les idées d'éclairage de cette pièce ; on revient ici ensuite. */
   onEclairer?: (pieceId: string) => void;
+  /** Ouvre les idées de meubles de cette pièce. */
+  onIdees?: (pieceId: string) => void;
   /** Ce qu'on vient de poser pour cette pièce avant de rouvrir : « Annuler » le défait aussi. */
   dejaFaits?: number;
   /** La pièce à décorer d'abord : celle qu'on regarde, ou la première. */
@@ -712,17 +723,18 @@ export function DecorSheet({
       ) : null}
     </View>
   );
-  const tuile = (cle: Onglet, nom: string, valeur: string, visuel: React.ReactNode) => {
+  const tuile = (cle: Onglet, nom: string, valeur: string, visuel: React.ReactNode, ouvre?: () => void) => {
     const pris = onglet === cle;
     return (
       <Presse
         key={cle}
-        accessibilityRole="tab"
+        accessibilityRole={ouvre ? 'button' : 'tab'}
         accessibilityLabel={nom}
         accessibilityState={{ selected: pris }}
         style={[s.tuile, place(nom), pris && s.tuilePrise]}
         onPress={() => {
           haptic('leger');
+          if (ouvre) return ouvre();
           // Chaque onglet s'ouvre en haut : il gardait le défilement du précédent.
           if (!pris) corps.current?.scrollTo?.({ y: 0, animated: false });
           setOnglet(cle);
@@ -977,8 +989,10 @@ export function DecorSheet({
               {tuile(
                 'meubles',
                 'Meubles',
-                meubles.length > 0 ? `${meubles.length} meuble${meubles.length > 1 ? 's' : ''}` : 'Aucun',
+                meubles.length > 0 ? `${meubles.length} meuble${meubles.length > 1 ? 's' : ''}` : onIdees ? 'Des idées' : 'Aucun',
                 rondTuile(c.surfaceSunken, null, SOLAIRES.meubles),
+                // Vide, elle n'a rien à recolorer : elle mène aux idées, comme « Lampes ».
+                meubles.length === 0 && onIdees ? () => onIdees(piece.id) : undefined,
               )}
             </View>
           )}
@@ -1115,6 +1129,20 @@ export function DecorSheet({
                     style={s.meublesBande}
                     contentContainerStyle={s.meubles}
                     onTouchStart={() => (repos.current = Date.now())}>
+                    {/* En tête, comme « Surprise » en tête des styles. */}
+                    {onIdees ? (
+                      <Presse
+                        accessibilityRole="button"
+                        accessibilityLabel="Des idées de meubles"
+                        style={[s.meubleCarte, s.carteIdees, { width: carteMeuble }]}
+                        onPress={() => {
+                          haptic('leger');
+                          onIdees(piece.id);
+                        }}>
+                        <SigneDesMeubles taille={38} couleur="#FFFFFF" />
+                        <Text style={s.carteIdeesMot} maxFontSizeMultiplier={PLAFOND_BARRE}>Des idées</Text>
+                      </Presse>
+                    ) : null}
                     {meubles.map((o) => {
                       const nom = nomsDesMeubles.get(o.id) ?? nomDe(o);
                       const pris = o.id === meuble.id;
@@ -1409,6 +1437,8 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'space-between',
     },
     meubleCartePrise: { borderColor: c.blue, backgroundColor: c.surface },
+    carteIdees: { backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center', gap: 6 },
+    carteIdeesMot: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
     meubleHaut: { width: 92, height: 54, alignSelf: 'center' },
     autreCoeur: { borderWidth: 2, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
     meubleRang: {

@@ -457,6 +457,8 @@ interface Props {
    * s'ajoute à la pièce, et le plan n'en sait rien.
    */
   essai?: { ceiling: CeilingFixture[]; fixtures: Fixture[] } | null;
+  /** UNE IDÉE DE MEUBLES À L'ESSAI (voir `IdeesMeublesSheet`) : ceux-là à la place de ceux du plan. */
+  meublesEssai?: ReturnType<typeof useScanStore.getState>['objects'] | null;
   /**
    * N'AFFICHER QU'UN MUR — celui qu'on est en train de présenter.
    *
@@ -644,6 +646,7 @@ export function Iso3DView({
   decor = false,
   enPause = false,
   essai = null,
+  meublesEssai = null,
 }: Props) {
   /*
     LE MODE ÉLECTRICITÉ, LU À LA SOURCE — comme pour le plan (voir
@@ -677,7 +680,8 @@ export function Iso3DView({
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
   const tousLesMurs = useScanStore((s) => s.walls);
   const toutesLesOuvertures = useScanStore((s) => s.openings);
-  const tousLesMeubles = useScanStore((s) => s.objects);
+  const lesMeublesDuPlan = useScanStore((s) => s.objects);
+  const tousLesMeubles = meublesEssai ?? lesMeublesDuPlan;
   const niveauAffiche = useScanStore((s) => s.niveauCourant);
   const niveauCourant = niveau ?? niveauAffiche;
   // « Décorer » montre toujours les meubles et le sol : c'est ce qu'on y teint.
