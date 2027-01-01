@@ -64,12 +64,13 @@ De 1,05 à 1,80 m, rien ne se décide sur un seul indice : trois points, dont un
 | 1,56 m et plus | 2 |
 | Coffre mesuré, volet ; ou seulement un doute | 2 ; 1 |
 | Image de vitre : noire et inégale la nuit, éblouie le jour, ou rien qui revient | 1 |
+| Profondeur de vitre : un tiers de carreaux où l'iPhone doute plus qu'il n'est sûr, et un trou (1,35 m et plus ; image et profondeur ne font qu'un point sous 1,56 m) | 1 |
 | Pièce refermée, rien de l'autre côté | 1 |
 | Séjour sans une seule fenêtre | 1 |
 | Une pièce aperçue, ou un mur, de l'autre côté | −2 |
 | Pièce refermée où l'on n'entre que par elle ; pièce mal refermée qui a déjà une fenêtre | −1 |
 
-Entre deux pièces relevées, toujours une porte. Le LiDAR ne vote jamais contre : au premier vrai relevé de nuit, la vitre rendait une surface pleine. Deux battants d'office, deux panneaux qui coulissent si un meuble occupe leur passage. Épreuve : `baiedenuit`.
+Entre deux pièces relevées, toujours une porte. Le LiDAR ne vote jamais contre : un volet fermé, un voilage se lisent comme un panneau. Mesuré sur le premier vrai relevé de nuit : 55 % de carreaux troubles dans la vitre, 15 % au pire ailleurs (autour de la télévision), 0 sur le mur nu ; rien de lointain derrière, et pas de montant central lisible, un rideau couvrait un bord. Un seul relevé : de jour, et face à un miroir ou une porte laquée, c'est à mesurer. Deux battants d'office, deux panneaux qui coulissent si un meuble occupe leur passage. Épreuve : `baiedenuit`.
 Ce qu'elle confond encore : une double porte fermée de 1,60 m, dans un séjour mal refermé dont on n'a vu aucune fenêtre, devient une porte-fenêtre ; une porte-fenêtre de 1,20 ou 1,40 m, sans coffre ni image de vitre, reste une porte. Et AVANT d'allumer `RETOURS_LUS.coulissants` : une baie coulissante a deux rails elle aussi, `coulissantesDoubles` en ferait un placard.
 
 ## Lire les panneaux sur la photo du mur : étudié, pas branché

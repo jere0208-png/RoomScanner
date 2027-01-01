@@ -93,6 +93,8 @@ export interface WallSeg {
    * relevée (revue « Amandine ») : le diagnostic le garde en mémoire.
    */
   versNonReleve?: boolean;
+  /** Le LiDAR y hésite comme sur une vitre (voir `geometry/baieOuPorte`). Un indice, pas une nature. */
+  vitreAuLidar?: boolean;
   /**
    * PORTE DE GARAGE — sectionnelle, basculante : elle ne bat pas. Ni
    * battant ni quart de cercle sur le plan, et elle ne devient pas une baie
