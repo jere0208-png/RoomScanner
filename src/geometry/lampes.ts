@@ -95,6 +95,33 @@ export type DessinDeLampe =
 /** Un grand anneau ne couvre pas la table : le plan dit où est la lampe, la 3D dit sa taille. */
 const RAYON_MAX = 0.28;
 
+/**
+ * LES LAMPES QUI CACHENT UN PETIT OBJET — le vase posé sur la table passait
+ * tout entier sous la pastille de la lampe du dessus. Celles-là se dessinent en
+ * anneau : on voit la lampe, et le vase dedans. Un meuble, lui, dépasse toujours.
+ */
+export function lampesSurUnObjet(
+  dessins: readonly DessinDeLampe[],
+  objets: readonly { cx: number; cz: number; width: number; depth: number }[],
+): Set<string> {
+  const petits = objets.filter((o) => Math.max(o.width, o.depth) <= 2 * RAYON_MAX);
+  const out = new Set<string>();
+  for (const d of dessins) {
+    if (d.forme === 'trait') continue;
+    const [u, w] = d.forme === 'rond' ? [0, d.r] : [Math.max(0, (d.long - d.large) / 2), d.large / 2];
+    const angle = d.forme === 'rond' ? 0 : d.angle;
+    const cache = petits.some((o) => {
+      const [dx, dz] = [o.cx - d.at.x, o.cz - d.at.z];
+      const long = Math.max(0, Math.abs(dx * Math.cos(angle) + dz * Math.sin(angle)) - u);
+      const travers = -dx * Math.sin(angle) + dz * Math.cos(angle);
+      // Son milieu sous la lampe ; à demi caché, il se voit encore.
+      return Math.hypot(long, travers) < w + 0.05;
+    });
+    if (cache) out.add(d.id);
+  }
+  return out;
+}
+
 export function dessinDuPlafond(cl: CeilingFixture, rooms: Pieces, murs: readonly WallSeg[], objects?: readonly ObjectData[]): DessinDeLampe {
   if (cl.trace && cl.trace.length >= 2) return { id: cl.id, forme: 'trait', pts: cl.trace, ferme: !!cl.ferme };
   const l = luminaireDuPlafond(cl, rooms, murs, objects);

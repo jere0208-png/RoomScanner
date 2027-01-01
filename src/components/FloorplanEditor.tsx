@@ -93,6 +93,7 @@ import {
   faceX,
   facePoint,
   interiorSide,
+  pieceDuCote as pieceDevantLeMur,
   wallFace,
 } from '../geometry/electrical';
 import { meridienneDe, modeleVu, symboleDuMeuble, traceFerme } from '../geometry/furniture';
@@ -129,7 +130,8 @@ import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './Ceili
 import { CeilingIcon } from './CeilingIcon';
 import { LampesLayer, PoigneeDApplique, rayonALEcran, SigneDeLampe } from './LampesLayer';
 import { PoigneeDOuverture } from './PoigneeDOuverture';
-import { boiteDeLaLampe, dessinDeLApplique, dessinDuPlafond, lesAppliques, lesLampes, nomDeLApplique, nomDeLaLampe, type DessinDeLampe } from '../geometry/lampes';
+import { boiteDeLaLampe, dessinDeLApplique, dessinDuPlafond, lampesSurUnObjet, lesAppliques, lesLampes, nomDeLApplique, nomDeLaLampe, type DessinDeLampe } from '../geometry/lampes';
+import { direLesJumeaux } from '../geometry/jumeaux';
 import { CadreAViser, LigneAViser, SurLaFeuille } from './SurLaFeuille';
 import { degagementsDuPlafond } from './CeilingLayer';
 import { CadreDesMotsContext, CoteEcrite, CoucheDesCotes, EtiquetteDuPlan, SousLeMot, TourLuContext, valeurDuPilote, type CadreDesMots, type MotDeLaCouche } from './EtiquetteDuPlan';
@@ -1244,6 +1246,9 @@ interface CibleDuPlan {
   choisir: () => void;
   /** Le meuble, pour le montrer sur le plan et de face. */
   meuble?: string;
+  /** Sa hauteur (m), et où il est à l'écran : de quoi séparer deux jumeaux (voir `direLesJumeaux`). */
+  haut?: number;
+  x?: number;
   /** Du doigt à lui, en points d'écran. Dit pour un appareil et une menuiserie : eux seuls se départagent ainsi. */
   ecart?: number;
 }
@@ -4574,7 +4579,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         const q = fTraits.versEcran(poseDeLUnite(u, mTraits!, walls, dehorsDesMurs, elecLod).p);
         const d = Math.hypot(q.x - p.x, q.y - p.y);
         // L'écart au symbole DESSINÉ : le doigt posé dessus le désigne, sans discussion.
-        if (d <= portee) out.push({ ...cibleDeLAppareil(u.f.id), ecart: Math.max(0, d - rayonDAppareil(mTraits!.scale) * encreTraits) });
+        if (d <= portee) out.push({ ...cibleDeLAppareil(u.f.id), x: q.x, ecart: Math.max(0, d - rayonDAppareil(mTraits!.scale) * encreTraits) });
       }
     }
     if (onSelectObject && prenable) {
@@ -4612,10 +4617,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   };
   const cibleDeLAppareil = (id: string): CibleDuPlan => {
     const f = (fixtures ?? []).find((x) => x.id === id);
+    const mur = f && walls.find((w) => w.id === f.wallId);
+    const chez = f && mur ? pieceDevantLeMur(mur, f.side, walls, rooms) ?? roomOf(mur) : null;
+    const piece = chez ? roomById.get(chez)?.name : undefined;
     return {
       cle: `appareil:${id}`,
       libelle: f ? FIXTURES[f.kind].label : 'Appareil',
-      genre: 'Au mur',
+      // Dos à dos dans une cloison, deux prises se lisaient pareil : sa pièce les sépare.
+      genre: piece ? `${piece}, au mur` : 'Au mur',
+      haut: f?.height,
       icone: f ? <VignetteAppareil kind={f.kind} taille={28} /> : null,
       choisir: () => f && onSelectFixture?.(f.id, f.wallId),
     };
@@ -4673,8 +4683,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     setChoixSousLeDoigt({
       x: p.x,
       y: p.y,
-      cibles: cibles
-        .map((x) => (x.meuble ? { ...x, libelle: noms.get(x.meuble) ?? x.libelle, genre: poses.get(x.meuble) ?? x.genre } : x))
+      cibles: direLesJumeaux(cibles.map((x) => (x.meuble ? { ...x, libelle: noms.get(x.meuble) ?? x.libelle, genre: poses.get(x.meuble) ?? x.genre } : x)))
         .sort((a, b) => (rang.get(a.meuble ?? '') ?? -1) - (rang.get(b.meuble ?? '') ?? -1)),
     });
   };
@@ -4734,7 +4743,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       agir();
       return;
     }
-    demander(p, [defaut, ...autres]);
+    demander(p, [ici.find((x) => x.cle === defaut.cle) ?? defaut, ...autres]);
   };
 
   /**
@@ -6222,12 +6231,16 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     () => new Set([...(selectedCeilingId ? [selectedCeilingId] : []), ...(selectedCeilingRow ? lampes.filter((x) => x.row === selectedCeilingRow).map((x) => x.id) : [])]),
     [selectedCeilingId, selectedCeilingRow, lampes],
   );
+  const lampesSurUnVase = useMemo(
+    () => lampesSurUnObjet(dessinsDesLampes, objects.map((o) => footprintOf(o, partOf, facesPlan))),
+    [dessinsDesLampes, objects, partOf, facesPlan],
+  );
   const coucheDesLampes = useMemo(
     () =>
       mTraits && dessinsDesLampes.length > 0 ? (
-        <LampesLayer dessins={dessinsDesLampes} mapping={mTraits} choisies={lampesEnMain} onChoisir={onSelectCeiling ? choisirAuPlafond : undefined} c={c} />
+        <LampesLayer dessins={dessinsDesLampes} mapping={mTraits} choisies={lampesEnMain} enAnneau={lampesSurUnVase} onChoisir={onSelectCeiling ? choisirAuPlafond : undefined} c={c} />
       ) : null,
-    [mTraits, dessinsDesLampes, lampesEnMain, onSelectCeiling, choisirAuPlafond, c],
+    [mTraits, dessinsDesLampes, lampesEnMain, lampesSurUnVase, onSelectCeiling, choisirAuPlafond, c],
   );
 
   /** Le trait de rappel d'un cartouche sorti de sa pièce trop petite : du bord de sa boîte à un point dans la pièce. */
