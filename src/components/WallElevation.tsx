@@ -2695,7 +2695,7 @@ export function WallElevation({
                       onPressOut={arreterFleche}
                     >
                       <Svg width={22} height={22} viewBox="0 0 24 24">
-                        <Path d={fleche} fill={c.blue} fillRule="evenodd" />
+                        <Path d={fleche} fill={c.bleuTexte} fillRule="evenodd" />
                       </Svg>
                     </Presse>
                   ))}
@@ -2733,7 +2733,7 @@ export function WallElevation({
                       key: 'modele',
                       label: 'Modèle',
                       on: selected.kind === 'applique',
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: SOLAIRES.lumiere,
                       paths: [] as string[],
                       press: () => setModeleDe(selected.id),
@@ -2742,7 +2742,7 @@ export function WallElevation({
                       key: 'rep',
                       label: 'Répéter',
                       on: !!peutRepeter,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: SOLAIRES.dupliquer,
                       paths: [] as string[],
                       press: () => {
@@ -2759,7 +2759,7 @@ export function WallElevation({
                       key: 'pont',
                       label: selected.sansPontage ? 'Seule' : 'Pontée',
                       on: !!voisinePontable,
-                      tint: selected.sansPontage ? c.inkSoft : c.blue,
+                      tint: selected.sansPontage ? c.inkSoft : c.bleuTexte,
                       plein: null,
                       paths: [
                         'M6 12 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0',
@@ -2777,7 +2777,7 @@ export function WallElevation({
                       key: 'usage',
                       label: selected.usage ?? 'Appareil',
                       on: usagesPour(selected.kind).length > 0,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: ['M12 12 m-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0', 'M8.5 12 h7'],
                       press: () =>
@@ -2799,7 +2799,7 @@ export function WallElevation({
                       key: 'flip',
                       label: 'Autre face',
                       on: true,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: [
                         'M4 9 h16',
@@ -2818,7 +2818,7 @@ export function WallElevation({
                       key: 'mur',
                       label: 'Autre mur',
                       on: autresMurs.length > 0,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: ['M4 20 V8 l8 -4 l8 4 v12', 'M9 13 h6', 'M12.5 10.5 L15 13 l-2.5 2.5'],
                       press: () => {
@@ -2846,7 +2846,7 @@ export function WallElevation({
                         (seCommande(selected.kind) ||
                           COMMANDES_MURALES.includes(selected.kind)) &&
                         !!onLinkRequest,
-                      tint: c.blue,
+                      tint: c.bleuTexte,
                       plein: null,
                       paths: [
                         'M9.5 14.5 l5 -5',
@@ -2859,7 +2859,7 @@ export function WallElevation({
                       key: 'del',
                       label: 'Retirer',
                       on: true,
-                      tint: c.danger,
+                      tint: c.dangerTexte,
                       plein: SOLAIRES.supprimer,
                       paths: [] as string[],
                       press: () => {

@@ -737,7 +737,7 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    backgroundColor: c.surfaceSunken,
+    backgroundColor: c.surfaceCase,
     borderRadius: 11,
     /*
       RESSERRÉES ENCORE — elles sont quatre sur la ligne, pas deux.

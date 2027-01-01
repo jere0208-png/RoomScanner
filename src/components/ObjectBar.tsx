@@ -467,7 +467,7 @@ export function ObjectBar({
             onPress={onTeinte}>
             {!teinte && (
               <Svg width={17} height={17} viewBox="0 0 24 24">
-                <Path d={ICONE_PINCEAU} fill={palette.blue} fillRule="evenodd" />
+                <Path d={ICONE_PINCEAU} fill={palette.bleuTexte} fillRule="evenodd" />
               </Svg>
             )}
           </Presse>
@@ -481,17 +481,17 @@ export function ObjectBar({
           pas ici : sur un petit iPhone, la carte cachait le meuble qu'on règle. */}
       <View style={[styles.bandeauGestes, local.gestes]}>
         {onPlacer && !verrou &&
-          geste('Placer au centimètre', 'Placer', ICONE_PLACER, palette.blue, onPlacer)}
+          geste('Placer au centimètre', 'Placer', ICONE_PLACER, palette.bleuTexte, onPlacer)}
         {onRemplacer &&
-          geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.blue, onRemplacer)}
+          geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.bleuTexte, onRemplacer)}
         {onRecoller && !verrou &&
-          geste('Contre un autre mur', 'Recoller', SOLAIRES.murs, palette.blue, onRecoller)}
+          geste('Contre un autre mur', 'Recoller', SOLAIRES.murs, palette.bleuTexte, onRecoller)}
         {onMeridienne &&
           geste(
             onMeridienne.cote === 'droite' ? 'Méridienne à gauche' : 'Méridienne à droite',
             onMeridienne.cote === 'droite' ? 'À gauche' : 'À droite',
             onMeridienne.cote === 'droite' ? SOLAIRES.flecheGauche : SOLAIRES.flecheDroite,
-            palette.blue,
+            palette.bleuTexte,
             onMeridienne.basculer,
           )}
         {onVerrou &&
@@ -499,7 +499,7 @@ export function ObjectBar({
             verrou ? 'Déverrouiller le meuble' : 'Verrouiller le meuble',
             verrou ? 'Libérer' : 'Verrouiller',
             verrou ? SOLAIRES.cadenas : SOLAIRES.cadenasOuvert,
-            verrou ? palette.amber : palette.blue,
+            verrou ? palette.amber : palette.bleuTexte,
             () => onVerrou(!verrou),
           )}
       </View>
@@ -536,7 +536,7 @@ export function ObjectBar({
               style={[local.puce, { backgroundColor: `${palette.blue}1F` }]}
               onPress={onMemeLargeur.faire}>
               <Svg width={14} height={14} viewBox="0 0 24 24">
-                <Path d="M4 2v20M20 2v20M7 5h10v5H7zM7 14h10v5H7z" stroke={palette.blue} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+                <Path d="M4 2v20M20 2v20M7 5h10v5H7zM7 14h10v5H7z" stroke={palette.bleuTexte} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
               </Svg>
               <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 {onMemeLargeur.mot}
@@ -551,7 +551,7 @@ export function ObjectBar({
               style={[local.puce, { backgroundColor: `${palette.blue}1F` }]}
               onPress={onCaler}>
               <Svg width={14} height={14} viewBox="0 0 24 24">
-                <Path d={SOLAIRES.centrer} fill={palette.blue} fillRule="evenodd" />
+                <Path d={SOLAIRES.centrer} fill={palette.bleuTexte} fillRule="evenodd" />
               </Svg>
               <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 Caler dans sa niche
