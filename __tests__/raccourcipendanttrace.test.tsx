@@ -2,7 +2,7 @@
  * « DIS SIRI, NOUVEAU RELEVÉ » PENDANT UN TRACÉ — même défaut que la flèche
  * Retour (voir `traceensortant`) : des coins posés ne sont pas encore des
  * murs, le plan se disait donc intact, et le raccourci partait scanner
- * par-dessus. Il refuse, comme pour tout plan modifié.
+ * par-dessus. Le mur se pose et se range, puis le scan part.
  */
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -24,11 +24,12 @@ import { useScanStore } from '../src/store/scanStore';
 const st = () => useScanStore.getState();
 
 it.each([
-  [2, 'result'],
-  // Un seul coin n'est pas un mur : rien à perdre, le scan part.
-  [1, 'home'],
-])('%i coin(s) posé(s) : on se retrouve sur « %s »', async (n, ecran) => {
+  [2, 1],
+  // Un seul coin n'est pas un mur : rien à garder.
+  [1, 0],
+])('%i coin(s) posé(s) : l’accueil, et %i plan rangé', async (n, ranges) => {
   NativeModules.RoomScanRaccourci = { prendre: jest.fn(async () => 'nouveau-releve') };
+  useScanStore.setState({ saves: [] });
   st().commencerAuClavier();
   useScanStore.setState({
     traceEnCours: {
@@ -43,6 +44,7 @@ it.each([
     t = TestRenderer.create(<App />);
   });
   await act(async () => {});
-  expect(st().screen).toBe(ecran);
+  expect(st().screen).toBe('home');
+  expect(st().saves).toHaveLength(ranges);
   await act(async () => t.unmount());
 });
