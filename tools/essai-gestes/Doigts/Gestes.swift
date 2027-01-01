@@ -84,10 +84,10 @@ final class Gestes: XCTestCase {
   /// « 3D » pendant le retour : les deux places relevées d'avance, pour enchaîner sans chercher.
   func testFilm3D() throws {
     try ouvrir(); let ouvert = photo("t0-ouvert"); glisser(10, 190)
-    let o = app.coordinate(withNormalizedOffset: .zero)
     let r = voir("Recadrer"), t = voir("3D"); guard r.waitForExistence(timeout: 4), t.exists else { dire(false, "pas de pastille"); return }
-    let (a, b) = (r.frame, t.frame), pa = o.withOffset(CGVector(dx: a.midX, dy: a.midY)), pb = o.withOffset(CGVector(dx: b.midX, dy: b.midY))
-    pa.tap(); pb.tap(); sleep(3); photo("t1-3d"); toucher("2D", 4, 3)
+    let (a, b) = (r.frame, t.frame), fini = expectation(description: "deux appuis")
+    deuxAppuis(CGPoint(x: a.midX, y: a.midY), CGPoint(x: b.midX, y: b.midY), 0.18) { e in if let e { print("DOIGTS REFUSÉS : \(e)") }; fini.fulfill() }
+    wait(for: [fini], timeout: 20); sleep(3); dire(!voir("Recadrer").exists, "3D : ouverte"); photo("t1-3d"); toucher("2D", 4, 3)
     let d = change(ouvert, photo("t2-retour")); dire(d < 0.3, "« 3D » pendant le retour, puis 2D : le plan est à sa place (\(String(format: "%.2f", d)) %)")
     dire(!voir("Recadrer").exists, "et la pastille est partie")
   }

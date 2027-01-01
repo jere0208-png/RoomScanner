@@ -18,3 +18,10 @@ void deuxDoigts(CGPoint m, CGFloat ecart, CGFloat angle, CGFloat fois, CGFloat t
   }
   [[XCUIDevice.sharedDevice eventSynthesizer] synthesizeEvent:e completion:^(BOOL ok, NSError *x) { fini(ok ? nil : (x.description ?: @"refusé")); }];
 }
+
+void deuxAppuis(CGPoint a, CGPoint b, double apres, void (^fini)(NSString *)) {
+  id e = [[NSClassFromString(@"XCSynthesizedEventRecord") alloc] initWithName:@"deux appuis" interfaceOrientation:1];
+  CGPoint ou[2] = {a, b};
+  for (int i = 0; i < 2; i++) { id p = [[NSClassFromString(@"XCPointerEventPath") alloc] initForTouchAtPoint:ou[i] offset:i * apres]; [p liftUpAtOffset:i * apres + 0.06]; [e addPointerEventPath:p]; }
+  [[XCUIDevice.sharedDevice eventSynthesizer] synthesizeEvent:e completion:^(BOOL ok, NSError *x) { fini(ok ? nil : (x.description ?: @"refusé")); }];
+}
