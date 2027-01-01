@@ -1,0 +1,25 @@
+2027-01-01 19:10:10.620 Banc[6933:25899] encodeur MTLSimRenderCommandEncoder
+PRETE maquette-light 5006 ms 
+MESURE maquette-light-dessus dessins 73 triangles 201089 cpu 0.62 gpu 0.10 image 8.34 passes 2/28847 2/28847 2/28847 2/28847 2/28847 63/56854
+MESURE maquette-light-penchee dessins 70 triangles 200319 cpu 0.69 gpu 0.10 image 9.59 passes 2/28847 2/28847 2/28847 2/28847 2/28847 60/56084
+MESURE maquette-light-couchee dessins 68 triangles 200830 cpu 0.68 gpu 0.09 image 9.26 passes 2/28847 2/28847 2/28847 2/28847 2/28847 58/56595
+MESURE maquette-light-pres dessins 59 triangles 199652 cpu 0.66 gpu 0.09 image 10.76 passes 2/28847 2/28847 2/28847 2/28847 2/28847 49/55417
+PRETE maquette-t3 2799 ms 
+MESURE maquette-t3-penchee dessins 67 triangles 224389 cpu 0.65 gpu 0.09 image 8.65 passes 2/32005 2/32005 2/32005 2/32005 2/32005 57/64364
+PRETE visite-light 2499 ms 
+MESURE visite-jour-cuisine dessins 31 triangles 63902 cpu 0.37 gpu 0.06 image 3.57 passes 31/63902
+MESURE visite-jour-salon dessins 37 triangles 69450 cpu 0.78 gpu 0.06 image 3.99 passes 37/69450
+MESURE visite-jour-chambre dessins 31 triangles 68096 cpu 0.69 gpu 0.07 image 4.66 passes 31/68096
+MESURE visite-jour-sde dessins 45 triangles 73886 cpu 0.42 gpu 0.06 image 3.01 passes 45/73886
+MESURE visite-jour-entree dessins 28 triangles 61400 cpu 0.63 gpu 0.06 image 3.33 passes 28/61400
+PRETE visite-light 839 ms 
+PRETE visite-t3 869 ms 
+MESURE visite-t3-p0 dessins 48 triangles 80417 cpu 0.51 gpu 0.06 image 3.65 passes 48/80417
+MESURE visite-t3-p1 dessins 39 triangles 78117 cpu 0.43 gpu 0.07 image 4.28 passes 39/78117
+MESURE visite-t3-p2 dessins 33 triangles 75976 cpu 0.49 gpu 0.07 image 3.97 passes 33/75976
+MESURE visite-t3-p4 dessins 29 triangles 68165 cpu 0.36 gpu 0.05 image 3.11 passes 29/68165
+PRETE visite-studio 581 ms 
+MESURE visite-studio-p0 dessins 42 triangles 44566 cpu 0.44 gpu 0.06 image 3.57 passes 42/44566
+MESURE visite-studio-p1 dessins 23 triangles 39644 cpu 0.37 gpu 0.05 image 2.92 passes 23/39644
+FINI
+banc.natif.apres: 6933

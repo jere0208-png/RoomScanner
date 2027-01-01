@@ -1,0 +1,25 @@
+2027-01-01 19:09:14.602 Banc[4939:20441] encodeur MTLSimRenderCommandEncoder
+PRETE maquette-light 6975 ms 
+MESURE maquette-light-dessus dessins 73 triangles 232849 cpu 1.25 gpu 0.11 image 8.90 passes 2/33235 2/33235 2/33235 2/33235 2/33235 63/66674
+MESURE maquette-light-penchee dessins 70 triangles 232079 cpu 1.02 gpu 0.10 image 9.61 passes 2/33235 2/33235 2/33235 2/33235 2/33235 60/65904
+MESURE maquette-light-couchee dessins 68 triangles 232590 cpu 0.79 gpu 0.10 image 10.71 passes 2/33235 2/33235 2/33235 2/33235 2/33235 58/66415
+MESURE maquette-light-pres dessins 59 triangles 231412 cpu 0.65 gpu 0.09 image 11.39 passes 2/33235 2/33235 2/33235 2/33235 2/33235 49/65237
+PRETE maquette-t3 2662 ms 
+MESURE maquette-t3-penchee dessins 67 triangles 263126 cpu 0.62 gpu 0.09 image 9.03 passes 2/37460 2/37460 2/37460 2/37460 2/37460 57/75826
+PRETE visite-light 2312 ms 
+MESURE visite-jour-cuisine dessins 31 triangles 73818 cpu 0.66 gpu 0.07 image 3.59 passes 31/73818
+MESURE visite-jour-salon dessins 37 triangles 79618 cpu 0.45 gpu 0.06 image 3.32 passes 37/79618
+MESURE visite-jour-chambre dessins 31 triangles 78264 cpu 0.38 gpu 0.05 image 3.19 passes 31/78264
+MESURE visite-jour-sde dessins 45 triangles 83706 cpu 0.56 gpu 0.07 image 3.66 passes 45/83706
+MESURE visite-jour-entree dessins 28 triangles 71508 cpu 0.40 gpu 0.06 image 3.01 passes 28/71508
+PRETE visite-light 876 ms 
+PRETE visite-t3 956 ms 
+MESURE visite-t3-p0 dessins 48 triangles 91879 cpu 0.40 gpu 0.06 image 3.46 passes 48/91879
+MESURE visite-t3-p1 dessins 39 triangles 89585 cpu 0.63 gpu 0.07 image 7.76 passes 39/89585
+MESURE visite-t3-p2 dessins 33 triangles 87628 cpu 0.49 gpu 0.06 image 3.34 passes 33/87628
+MESURE visite-t3-p4 dessins 29 triangles 80264 cpu 0.66 gpu 0.07 image 4.10 passes 29/80264
+PRETE visite-studio 591 ms 
+MESURE visite-studio-p0 dessins 42 triangles 51576 cpu 0.42 gpu 0.06 image 3.70 passes 42/51576
+MESURE visite-studio-p1 dessins 23 triangles 46729 cpu 0.43 gpu 0.05 image 3.20 passes 23/46729
+FINI
+banc.natif.avant: 4939

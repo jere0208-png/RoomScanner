@@ -1,0 +1,18 @@
+/Users/runner/work/_temp/ios/modules/react-native-room-scan/ios/RoomScanVisite.swift:1496:14: warning: weak variable 'vue' was never mutated; consider changing to 'let' constant [#WeakMutability]
+1494 |     journal.noter("commandee \(cle)")
+1495 |     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
+1496 |     weak var vue = self
+     |              `- warning: weak variable 'vue' was never mutated; consider changing to 'let' constant [#WeakMutability]
+1497 |     // Le type nommé en toutes lettres : rien, dans ce qui part, ne renvoie à la vue.
+1498 |     RoomScanVisite.chantier.async {
+
+/Users/runner/work/_temp/ios/modules/react-native-room-scan/ios/RoomScanVisite.swift:1983:14: warning: weak variable 'vue' was never mutated; consider changing to 'let' constant [#WeakMutability]
+1981 |     t.enRoute = true
+1982 |     let choix = self.choix
+1983 |     weak var vue = self
+     |              `- warning: weak variable 'vue' was never mutated; consider changing to 'let' constant [#WeakMutability]
+1984 |     RoomScanVisite.chantier.async {
+1985 |       SCNTransaction.begin()
+
+[#WeakMutability]: <https://docs.swift.org/compiler/documentation/diagnostics/weak-mutability>
+clang: warning: using sysroot for 'MacOSX' but targeting 'iPhone' [-Wincompatible-sysroot]
