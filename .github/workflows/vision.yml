@@ -1,0 +1,13 @@
+name: Essai Vision
+on: { push: { branches: [essai/vision] } }
+permissions: { contents: read }
+jobs:
+  vision:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 chercher.py
+          swiftc -O main.swift -o vision
+          ./vision img/plaque img/vitro img/plan img/evier img/buffet | tee sortie.txt
