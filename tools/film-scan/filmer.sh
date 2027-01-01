@@ -10,7 +10,7 @@
 # L'INTERRUPTEUR DE SECOURS : `:lent` (dessiner coûte trop), `:chaud` (l'iPhone
 # chauffe), `:panne` (le relevé d'avant s'est arrêté net : on tue vraiment l'app
 # pendant qu'il dessine, puis on la rouvre). L'habillage s'en va, le scan continue.
-# `:trou` : un mur manque, et n'arrive qu'à la trente-neuvième seconde.
+# `:trou` : un mur manque, et n'arrive qu'à la quarante-quatrième seconde.
 set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
 SORTIE="$1"; shift
