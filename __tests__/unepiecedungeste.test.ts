@@ -78,8 +78,8 @@ describe('un appartement, pièce par pièce', () => {
     }
     // On n'entre pas dans une chambre par les toilettes.
     expect(communs('Chambre', 'Séjour').length).toBeGreaterThan(0);
-    // La porte s'ouvre chez elle.
-    expect(baiesDe('Chambre').find((o) => o.type === 'door')!.roomId).toBe(piece('Chambre').id);
+    // Chaque porte s'ouvre chez l'une des deux pièces qu'elle relie.
+    for (const o of st().openings.filter((x) => x.type === 'door')) expect(st().rooms.map((x) => x.id)).toContain(o.roomId);
   });
 
   it('au hasard, touchées ou glissées : rien ne se recouvre, aucune fenêtre ne donne dans une pièce', () => {
@@ -107,14 +107,14 @@ describe('un appartement, pièce par pièce', () => {
   });
 });
 
-it('cas 1 : aucune place, elle se pose à côté sans rien recouvrir ni percer ; la porte et la fenêtre viennent à l’accrochage', () => {
+it('cas 1 : aucune place, elle se pose à côté sans rien recouvrir, sa porte dehors ; à l’accrochage, la porte passe sur la cloison', () => {
   relever('Séjour', rect(0, 0, 5, 4));
   // Une fenêtre sur chaque mur, d'un bout à l'autre : rien ne s'y accole.
   rect(0, 0, 5, 4).forEach((a, i, c) => baie(`f${i}`, 'window', a, c[(i + 1) % 4]));
   st().poserUnePiece(3.4, 3, 'Chambre');
   expect(recouvertes()).toEqual([]);
   expect(communs('Chambre', 'Séjour')).toEqual([]);
-  expect(st().openings).toHaveLength(4);
+  expect(st().openings.map((o) => o.type).sort()).toEqual(['door', 'window', 'window', 'window', 'window', 'window']);
   expect(mot('Chambre')).toBe('Chambre posée à côté. Glissez-la contre un mur.');
   // Une fenêtre part ; on la glisse contre ce mur-là, à dix centimètres près.
   useScanStore.setState({ openings: st().openings.filter((o) => o.id !== 'f1') });
@@ -123,8 +123,10 @@ it('cas 1 : aucune place, elle se pose à côté sans rien recouvrir ni percer ;
   expect(communs('Chambre', 'Séjour')).toHaveLength(1);
   expect(baiesDe('Chambre').map((o) => o.type).sort()).toEqual(['door', 'window']);
   expect(mot('Chambre')).toBe('Chambre posée');
+  expect(st().openings.filter((o) => o.type === 'door')).toHaveLength(1);
   st().undo();
-  expect(baiesDe('Chambre')).toEqual([]);
+  expect(communs('Chambre', 'Séjour')).toEqual([]);
+  expect(baiesDe('Chambre').map((o) => o.type).sort()).toEqual(['door', 'window']);
 });
 
 it('cas 1 bis : glissée ailleurs, sa porte et sa fenêtre la suivent ; une porte retouchée reste où on l’a mise', () => {
@@ -138,7 +140,8 @@ it('cas 1 bis : glissée ailleurs, sa porte et sa fenêtre la suivent ; une port
   st().moveRoom(piece('Chambre').id, s.x0 - c.x0, s.z1 + 0.1 - c.z0, true);
   expect(communs('Chambre', 'Séjour')).toHaveLength(1);
   expect(baiesDe('Chambre').map((o) => o.type).sort()).toEqual(['door', 'window']);
-  expect(st().openings).toHaveLength(2);
+  // Celles du Séjour n'ont pas bougé : sa porte sert maintenant aux deux.
+  expect(st().openings.filter((o) => o.type === 'door')).toHaveLength(1);
   const porte = baiesDe('Chambre').find((o) => o.type === 'door')!;
   st().setTeintePorte(porte.id, '#112233');
   const c2 = cadre('Chambre');
@@ -162,7 +165,7 @@ it('cas 2 : le mur à fenêtre est évité ; une porte qui attend sert de porte,
   expect(communs('Bureau', 'Séjour').length + communs('Bureau', 'Chambre').length).toBeGreaterThan(0);
 });
 
-it('cas 3 : un mur trop court pour une porte n’en reçoit pas, et le bandeau le dit', () => {
+it('cas 3 : un mur trop court pour une porte n’en reçoit pas ; elle donne dehors, et le bandeau le dit', () => {
   // Un couloir de 80 cm de large : on l'aborde par son bout.
   relever('Couloir', rect(0, 0, 0.8, 4));
   for (const i of [1, 3]) {
@@ -171,8 +174,12 @@ it('cas 3 : un mur trop court pour une porte n’en reçoit pas, et le bandeau l
   }
   st().poserUnePiece(3.4, 3, 'Chambre');
   expect(communs('Chambre', 'Couloir').length).toBeGreaterThan(0);
-  expect(baiesDe('Chambre').filter((o) => o.type === 'door')).toEqual([]);
-  expect(mot('Chambre')).toBe('Chambre posée, sans porte');
+  // Sa porte n'est pas sur le mur commun : il fait 80 cm.
+  const porte = baiesDe('Chambre').filter((o) => o.type === 'door');
+  expect(porte).toHaveLength(1);
+  expect(segLength(porte[0])).toBeCloseTo(0.83, 2);
+  expect(baiesDe('Couloir').filter((o) => o.type === 'door')).toEqual([]);
+  expect(mot('Chambre')).toBe('Chambre posée, porte vers l’extérieur');
   expect(recouvertes()).toEqual([]);
 });
 
@@ -215,6 +222,18 @@ it('cas 5 : à l’étage, elle ne touche que son étage ; seule sur une mezzani
   // Le rez-de-chaussée n'a pas bougé d'un point.
   expect(JSON.parse(bas)[0]).toEqual(JSON.parse(JSON.stringify(st().walls.filter((w) => niveauDe(w) === 0))));
   expect(st().openings.filter((o) => niveauDe(o) === 0)).toHaveLength(1);
+});
+
+it('un mur tracé seul, puis touché : la pièce s’y accole, du côté libre', () => {
+  const mur = { id: 'seul', type: 'wall', a: { x: 0, z: 0 }, b: { x: 4, z: 0 }, height: 2.5, yCenter: 1.25, auNu: true } as WallSeg;
+  useScanStore.setState({ walls: [mur], openings: [], rooms: [], objects: [] });
+  const id = st().poserUnePiece(3.4, 3, 'Chambre', { mur: 'seul' })!;
+  const siens = st().rooms.find((r) => r.id === id)!.wallIds!;
+  expect(siens.filter((w) => w.split('#')[0] === 'seul')).toHaveLength(1);
+  // Une seconde, sur le même mur, passe de l'autre côté ou à la suite : jamais dessus.
+  const deux = st().poserUnePiece(3.4, 3, 'Bureau', { mur: siens.find((w) => w.split('#')[0] === 'seul')! })!;
+  const [a, b] = [cadre('Chambre'), cadre('Bureau')];
+  expect(deux && (a.x1 <= b.x0 + 0.02 || b.x1 <= a.x0 + 0.02 || a.z1 <= b.z0 + 0.02 || b.z1 <= a.z0 + 0.02)).toBe(true);
 });
 
 describe('cas 6 : un côté tiré', () => {

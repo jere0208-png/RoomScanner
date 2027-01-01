@@ -12,6 +12,7 @@
  * Rien de tout cela ne tient : `null`, et l'on pose à côté (`aCote`).
  */
 import { pointInPolygon } from './appearance';
+import { perceeDans } from './apresLeGeste';
 import { epaisseurDe, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
 
 /** Entre axes de murs. */
@@ -30,6 +31,9 @@ export interface PlaceDePiece extends Boite {
   porte?: string;
 }
 
+/** Une porte, et ses montants de chaque côté (m). */
+export const MONTANT = 0.12;
+const PORTE = 0.83;
 /** De quoi mettre une porte et ses montants (m). */
 export const MUR_POUR_UNE_PORTE = 1;
 /** Deux murs d'aplomb à cela près. */
@@ -86,6 +90,36 @@ interface Plan {
   contours: Map<string, Pt[]>;
 }
 
+/** Les morceaux de mur où percer : ni sur ses menuiseries, ni où une cloison y bute, ni dans ses coins. */
+export function placesLibres(w: WallSeg, plan: Pick<Plan, 'walls' | 'openings'>): [number, number][] {
+  const L = segLength(w);
+  const u = { x: (w.b.x - w.a.x) / (L || 1), z: (w.b.z - w.a.z) / (L || 1) };
+  const t = (p: Pt) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z;
+  const hors = (p: Pt) => Math.abs((p.x - w.a.x) * u.z - (p.z - w.a.z) * u.x);
+  const pris: [number, number][] = [
+    [-1, MONTANT],
+    [L - MONTANT, L + 1],
+  ];
+  for (const o of plan.openings) {
+    const [s, e] = [Math.min(t(o.a), t(o.b)), Math.max(t(o.a), t(o.b))];
+    // Celle du morceau voisin compte aussi, si elle commence là où celui-ci finit.
+    const aCote = hors(o.a) < 0.12 && hors(o.b) < 0.12 && e > -MONTANT && s < L + MONTANT;
+    if (aCote || perceeDans(o, w, plan.walls)) pris.push([s - MONTANT, e + MONTANT]);
+  }
+  for (const v of plan.walls) {
+    if (v.id === w.id || v.type !== 'wall') continue;
+    for (const p of [v.a, v.b]) if (hors(p) < 0.1 && t(p) > 0.02 && t(p) < L - 0.02) pris.push([t(p) - MONTANT, t(p) + MONTANT]);
+  }
+  pris.sort((a, b) => a[0] - b[0]);
+  const libres: [number, number][] = [];
+  let debut = MONTANT;
+  for (const [s, e] of pris) {
+    if (s > debut) libres.push([debut, s]);
+    debut = Math.max(debut, e);
+  }
+  return libres;
+}
+
 /** Percée dans ce mur ? Rend ses bords le long de `u`, depuis `w.a`. */
 function dansLeMur(o: WallSeg, w: WallSeg, u: Pt): [number, number] | null {
   const le = (p: Pt) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z;
@@ -126,6 +160,12 @@ export interface Souhait {
   doigt?: Pt;
   /** Ce qu'on perd à entrer par cette pièce : on n'accole pas une chambre à des toilettes s'il y a mieux. */
   detour?: (roomId: string) => number;
+  /**
+   * On doit pouvoir y entrer : ce qu'elle partage porte déjà une porte, ou de
+   * quoi en percer une. Sur l'exemple, une pièce sur quatre arrivait sans :
+   * accolée à un bout de mur, entre une fenêtre et un coin.
+   */
+  avecPorte?: boolean;
   /** Ces places-là, essayées, ne convenaient pas. */
   sauf?: Boite[];
 }
@@ -139,7 +179,7 @@ export function placeALaCloison(
   largeur: number,
   profondeur: number,
   vers: Pt,
-  { mur, doigt, detour, sauf = [] }: Souhait = {},
+  { mur, doigt, detour, avecPorte = false, sauf = [] }: Souhait = {},
 ): PlaceDePiece | null {
   const contours = [...plan.contours.values()];
   const cloisons = plan.walls.filter((w) => w.type === 'wall');
@@ -159,16 +199,18 @@ export function placeALaCloison(
   for (const w of cloisons) {
     if (mur && w.id !== mur) continue;
     const siennes = plan.rooms.filter((r) => r.wallIds?.includes(w.id) || (!r.wallIds && w.roomId === r.id));
-    if (siennes.length !== 1) continue;
+    // Un mur tracé seul, qui n'est encore à aucune pièce : on ne s'y accole que si on le montre, d'un côté ou de l'autre.
+    const seul = siennes.length === 0 && (!!mur || !!doigt);
+    if (siennes.length !== 1 && !seul) continue;
     const L = segLength(w);
     if (L < 0.5) continue;
     const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
     // Un mur de biais : une pièce d'aplomb n'y fait pas cloison.
     if (Math.min(Math.abs(u.x), Math.abs(u.z)) > BIAIS) continue;
-    const contour = plan.contours.get(siennes[0].id);
-    if (!contour) continue;
+    const contour = seul ? null : plan.contours.get(siennes[0].id);
+    if (!contour && !seul) continue;
     const m = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
-    const k = pointInPolygon({ x: m.x - u.z * 0.2, z: m.z + u.x * 0.2 }, contour) ? -1 : 1;
+    for (const k of contour ? [pointInPolygon({ x: m.x - u.z * 0.2, z: m.z + u.x * 0.2 }, contour) ? -1 : 1] : [1, -1]) {
     const n = { x: -u.z * k, z: u.x * k };
     // Le trait d'un mur relevé est sa face ; celui d'un mur dessiné, son axe.
     const axe = w.auNu ? 0 : epaisseurDe(w) / 2;
@@ -187,6 +229,7 @@ export function placeALaCloison(
       const coin = [0, L - long].find((d) => Math.abs(d - sous) < 0.25);
       departs.push(coin ?? Math.min(L - 0.5, Math.max(0.5 - long, sous)));
     }
+    const libres = avecPorte ? placesLibres(w, plan) : [];
     for (const d of departs) {
       const partage = Math.min(L, d + long) - Math.max(0, d);
       if (partage < 0.5) continue;
@@ -209,12 +252,13 @@ export function placeALaCloison(
       });
       if (touchees.some(({ o, sur }) => veutLeDehors(o) || sur === 'a cheval')) continue;
       const porte = touchees[0]?.o;
+      if (avecPorte && !porte && !libres.some(([s, t]) => Math.min(t, d + long - MONTANT) - Math.max(s, d + MONTANT) >= PORTE - 1e-9)) continue;
       const c = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
       const apres: Boite = { x0: Math.min(tout.x0, b.x0), x1: Math.max(tout.x1, b.x1), z0: Math.min(tout.z0, b.z0), z1: Math.max(tout.z1, b.z1) };
       const coins = pts.filter((v) => [b.x0, b.x1].some((x) => Math.abs(x - v.x) < JEU) && [b.z0, b.z1].some((z) => Math.abs(z - v.z) < JEU)).length;
       const note = doigt
         ? Math.hypot(c.x - doigt.x, c.z - doigt.z)
-        : (detour?.(siennes[0].id) ?? 0) +
+        : (siennes[0] ? detour?.(siennes[0].id) ?? 0 : 0) +
         (porte ? -4 : 0) +
         (partage < MUR_POUR_UNE_PORTE && partage < long - 0.01 ? 3 : 0) +
         (coins > 0 ? -0.5 : 0) +
@@ -223,6 +267,7 @@ export function placeALaCloison(
       if (note >= laNote - 1e-9) continue;
       laNote = note;
       mieux = { ...b, mur: w.id, partage, ...(porte ? { porte: porte.id } : {}) };
+    }
     }
   }
   return mieux;

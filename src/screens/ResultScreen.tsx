@@ -77,7 +77,7 @@ import {
   type SalleCible,
 } from '../geometry/lacher';
 import type { Pt } from '../geometry/floorplan';
-import { aDeuxVantaux, bat, glisse, modeleDe, panneauxDe, panneauxSuivants, type CleModele } from '../geometry/modelesOuvertures';
+import { aDeuxVantaux, bat, ficheDe, glisse, modeleDe, panneauxDe, panneauxSuivants, type CleModele } from '../geometry/modelesOuvertures';
 import { H_VERRE, Verre } from '../components/Verre';
 import { BORD } from '../components/BarreDuPlan';
 import { Presse } from '../components/Presse';
@@ -935,16 +935,47 @@ export function ResultScreen() {
   }, [tab, vue, bascule]);
   // Pièce visée par l'outil « nom de pièce » et par la suppression.
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  /** La porte que la pièce posée vient de recevoir, dans le catalogue. */
+  const [porteAChanger, setPorteAChanger] = useState<{ id: string; modele: CleModele } | null>(null);
+  const [choixPorte, setChoixPorte] = useState(false);
+  /** La pièce annulée, la porte retirée : le bandeau qui en parlait s'en va, son bouton n'ouvrirait rien. */
+  const dite = useRef<{ piece: string; entree: string | null } | null>(null);
+  useEffect(() => {
+    const d = dite.current;
+    if (d && (!rooms.some((r) => r.id === d.piece) || (d.entree && !openings.some((o) => o.id === d.entree)))) {
+      dite.current = null;
+      useAstuce.getState().retirer('piece');
+    }
+  }, [rooms, openings]);
   /** CE QUI A VRAIMENT ÉTÉ POSÉ, et de quoi le reprendre. */
   const direLaPiecePosee = useCallback((id: string) => {
     const st = useScanStore.getState();
     const nom = st.rooms.find((r) => r.id === id)?.name ?? '';
     const seule = st.rooms.filter((r) => niveauDe(r) === st.niveauCourant).length === 1;
-    astuce(motDeLaPiece(nom, ceQuElleA(st, id), { seule }), {
+    const quoi = ceQuElleA(st, id);
+    /*
+      SA PORTE SE CHOISIT JUSTE APRÈS, D'UN APPUI, et rien ne le demande — retour
+      du patron sur iPhone : « on ne m'a pas demandé quelle porte je voulais ».
+      « Annuler » est déjà dans l'en-tête ; il ne revient ici que s'il n'y a pas de porte à changer.
+    */
+    const { entree } = quoi;
+    astuce(motDeLaPiece(nom, quoi, { seule }), {
       icone: 'room',
       famille: 'piece',
-      action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+      action: entree
+        ? {
+            label: quoi.porte ? 'Changer la porte' : 'Mettre une porte',
+            faire: () => {
+              const { openings: la, walls: murs } = useScanStore.getState();
+              const o = la.find((x) => x.id === entree);
+              if (!o) return;
+              setPorteAChanger({ id: o.id, modele: modeleDe(o, murPorteurDe(o, murs.filter((w) => niveauDe(w) === niveauDe(o))).sol) });
+              setChoixPorte(true);
+            },
+          }
+        : { label: 'Annuler', faire: () => useScanStore.getState().undo() },
     });
+    dite.current = { piece: id, entree };
   }, []);
   /*
     LE DÉPLACEMENT DE LA PIÈCE CHOISIE, STABLE — il était écrit en ligne,
@@ -9586,6 +9617,21 @@ export function ResultScreen() {
           natureAChanger.current = null;
           if (!id) return;
           setModeleOuverture(id, modele);
+          haptic('succes');
+        }}
+      />
+      <ChoixOuverture
+        porteNeuve
+        visible={choixPorte}
+        actuel={porteAChanger?.modele ?? null}
+        onClose={() => setChoixPorte(false)}
+        onChoisir={(modele) => {
+          if (!porteAChanger) return;
+          const obtenue = useScanStore.getState().choisirLaPorte(porteAChanger.id, modele);
+          const f = ficheDe(modele);
+          // Un mur trop court : on ne rabote pas en silence.
+          if (obtenue !== null && obtenue < f.largeur - 0.01)
+            astuce(`${f.nomLong} en ${obtenue.toFixed(2).replace('.', ',')} m : pas plus de place sur ce mur.`, { icone: 'ouvertures', famille: 'piece' });
           haptic('succes');
         }}
       />

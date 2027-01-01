@@ -14,11 +14,10 @@ import { insidePoly, segLength, type Pt, type WallSeg } from './floorplan';
 import { perceeDans } from './apresLeGeste';
 import { ficheDe, type CleModele } from './modelesOuvertures';
 import type { RoomUse } from './nfc15100';
-import { MUR_POUR_UNE_PORTE, rectangleLibre } from './placeDePiece';
+import { MUR_POUR_UNE_PORTE, placesLibres, rectangleLibre } from './placeDePiece';
 
-/** Du coin du mur au bord de la porte : ses montants, et de quoi ouvrir à angle droit. */
+/** Du coin du mur au bord de la porte : de quoi ouvrir à angle droit. */
 const DU_COIN = 0.3;
-const MONTANT = 0.12;
 /** Ce qu'il faut de dehors derrière une fenêtre. */
 const DEHORS = 1;
 
@@ -74,34 +73,6 @@ const le = (w: WallSeg, t: number, hors = 0): Pt => {
   return { x: w.a.x + u.x * t - u.z * hors, z: w.a.z + u.z * t + u.x * hors };
 };
 
-/** Ce qui occupe le mur : ses menuiseries, et les cloisons qui y butent. */
-function placesLibres(w: WallSeg, plan: Plan): [number, number][] {
-  const L = segLength(w);
-  const u = unite(w);
-  const t = (p: Pt) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z;
-  const hors = (p: Pt) => Math.abs((p.x - w.a.x) * u.z - (p.z - w.a.z) * u.x);
-  const pris: [number, number][] = [
-    [-1, MONTANT],
-    [L - MONTANT, L + 1],
-  ];
-  for (const o of plan.openings) {
-    if (!perceeDans(o, w, plan.walls)) continue;
-    pris.push([Math.min(t(o.a), t(o.b)) - MONTANT, Math.max(t(o.a), t(o.b)) + MONTANT]);
-  }
-  for (const v of plan.walls) {
-    if (v.id === w.id || v.type !== 'wall') continue;
-    for (const p of [v.a, v.b]) if (hors(p) < 0.1 && t(p) > 0.02 && t(p) < L - 0.02) pris.push([t(p) - MONTANT, t(p) + MONTANT]);
-  }
-  pris.sort((a, b) => a[0] - b[0]);
-  const libres: [number, number][] = [];
-  let debut = MONTANT;
-  for (const [s, e] of pris) {
-    if (s > debut) libres.push([debut, s]);
-    debut = Math.max(debut, e);
-  }
-  return libres;
-}
-
 /** Un meuble est-il dans le passage, à `t` du mur, jusqu'à soixante centimètres de chaque côté ? */
 function meubleDevant(w: WallSeg, t0: number, t1: number, objets: ObjectData[]): boolean {
   return objets.some((o) => {
@@ -115,6 +86,29 @@ function meubleDevant(w: WallSeg, t0: number, t1: number, objets: ObjectData[]):
       }),
     );
   });
+}
+
+/**
+ * LA MÊME PORTE, À LA LARGEUR DE SON NOUVEAU MODÈLE : elle grandit sur place,
+ * glisse si un coin, une cloison ou une autre ouverture l'arrête, et ne
+ * rétrécit que si le mur n'offre pas plus.
+ */
+export function porteALaLargeur(plan: Pick<Plan, 'walls' | 'openings'>, porte: WallSeg, largeur: number): { a: Pt; b: Pt } | null {
+  const sans = { walls: plan.walls, openings: plan.openings.filter((o) => o.id !== porte.id) };
+  const c = milieu(porte);
+  for (const w of plan.walls) {
+    if (w.type !== 'wall' || !perceeDans(porte, w, plan.walls)) continue;
+    const u = unite(w);
+    const t = (c.x - w.a.x) * u.x + (c.z - w.a.z) * u.z;
+    const place = placesLibres(w, sans).find(([s, e]) => t > s && t < e);
+    if (!place) continue;
+    const l = Math.min(largeur, place[1] - place[0]);
+    const k = Math.min(Math.max(t, place[0] + l / 2), place[1] - l / 2) - t;
+    const sens = (porte.b.x - porte.a.x) * u.x + (porte.b.z - porte.a.z) * u.z >= 0 ? 1 : -1;
+    const bout = (s: number): Pt => ({ x: c.x + u.x * (k + (s * l) / 2), z: c.z + u.z * (k + (s * l) / 2) });
+    return { a: bout(-sens), b: bout(sens) };
+  }
+  return null;
 }
 
 const bornes = (w: WallSeg, d: number, l: number): [number, number] => {
@@ -132,23 +126,39 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
   const communs = miens.filter(voisineDe);
   const usage = plan.usage(roomId);
   const fenetres = fenetresPour(usage, moi.name);
-  // Rien ne la touche : ni porte ni fenêtre, elles viendront quand on l'accrochera.
-  if (communs.length === 0) return { ...rien, veutUneFenetre: fenetres.length > 0 };
+  /*
+    TOUTE PIÈCE ARRIVE AVEC SA PORTE (patron, 01/01/2027) — la première aussi, et
+    celle qu'on pose à l'écart : sur un mur qui donne dehors. La pièce suivante
+    s'accole de préférence à cette porte ; celle-ci, accrochée ensuite, refait la sienne.
+  */
+  const cloisons = plan.walls.filter((w) => w.type === 'wall');
+  const autres = [...plan.contours].filter(([id]) => id !== roomId).map(([, c]) => c);
+  /** Un mètre de dehors devant ce morceau de mur, sans mur ni pièce. */
+  const donneDehors = (w: WallSeg, d: number, l: number): boolean => {
+    const k = insidePoly(le(w, d + l / 2, 0.3), contour) ? -1 : 1;
+    const dehors = [le(w, d, 0.1 * k), le(w, d + l, 0.1 * k), le(w, d + l, (0.1 + DEHORS) * k), le(w, d, (0.1 + DEHORS) * k)];
+    return rectangleLibre(dehors, cloisons, autres);
+  };
 
   const dejaUnPassage = communs.some((w) => plan.openings.some((o) => o.type !== 'window' && perceeDans(o, w, plan.walls)));
   let porte: Percement | null = null;
   const laPorte = ficheDe('porte').largeur;
-  if (!dejaUnPassage) {
+  const enBas = Math.max(...miens.map((w) => milieu(w).z));
+  // Sur la cloison commune ; pas la place d'y percer, sur un mur qui donne dehors : une pièce où l'on n'entre pas n'en est pas une.
+  for (const hotes of dejaUnPassage ? [] : [communs, miens.filter((w) => !communs.includes(w))]) {
+    if (porte) break;
     let laNote = Infinity;
-    for (const w of communs) {
+    for (const w of hotes) {
       const L = segLength(w);
       if (L < MUR_POUR_UNE_PORTE) continue;
-      const voisine = voisineDe(w)!;
+      const voisine = voisineDe(w);
       for (const [s, e] of placesLibres(w, plan)) {
         const prises = plan.fixtures.filter((f) => f.wallId === w.id);
         for (let d = s; d <= e - laPorte + 1e-9; d += 0.05) {
+          if (!voisine && !donneDehors(w, d, laPorte)) continue;
           const note =
-            passagePar(plan.usage(voisine.id)) * 10 +
+            // Seule, elle s'ouvre au pied du plan.
+            (voisine ? passagePar(plan.usage(voisine.id)) : enBas - milieu(w).z) * 10 +
             // Près d'un coin, le mur reste libre pour les meubles ; collée, elle n'ouvre pas à angle droit.
             Math.abs(Math.min(d, L - d - laPorte) - DU_COIN) * 2 +
             (prises.some((f) => f.along > d - 0.1 && f.along < d + laPorte + 0.1) ? 15 : 0) +
@@ -160,7 +170,7 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
             mur: w.id,
             modele: 'porte',
             ici: bornes(w, d, laPorte),
-            dans: usage === 'wc' ? voisine.id : roomId,
+            dans: usage === 'wc' && voisine ? voisine.id : roomId,
             pivot: d < L - d - laPorte ? 'a' : 'b',
           };
         }
@@ -170,21 +180,17 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
 
   let fenetre: Percement | null = null;
   if (fenetres.length > 0 && !miens.some((w) => plan.openings.some((o) => o.type === 'window' && perceeDans(o, w, plan.walls)))) {
-    const autres = [...plan.contours].filter(([id]) => id !== roomId).map(([, c]) => c);
-    const cloisons = plan.walls.filter((w) => w.type === 'wall');
-    const entree = milieu(communs[0]);
+    const aLaPorte = plan.walls.find((w) => w.id === porte?.mur);
+    const entree = milieu(communs[0] ?? aLaPorte ?? miens[0]);
     for (const modele of fenetres) {
       const l = ficheDe(modele).largeur;
       let laNote = -Infinity;
       for (const w of miens) {
-        if (communs.includes(w)) continue;
+        if (communs.includes(w) || w === aLaPorte) continue;
         for (const [s, e] of placesLibres(w, plan)) {
           if (e - s < l) continue;
           const d = (s + e - l) / 2;
-          // Le dehors, de ce côté : un mètre de ciel, sans mur ni pièce.
-          const k = insidePoly(le(w, d + l / 2, 0.3), contour) ? -1 : 1;
-          const dehors = [le(w, d, 0.1 * k), le(w, d + l, 0.1 * k), le(w, d + l, (0.1 + DEHORS) * k), le(w, d, (0.1 + DEHORS) * k)];
-          if (!rectangleLibre(dehors, cloisons, autres)) continue;
+          if (!donneDehors(w, d, l)) continue;
           const m = milieu(w);
           const note = Math.hypot(m.x - entree.x, m.z - entree.z) + segLength(w) * 0.3 - (meubleDevant(w, d, d + l, plan.objects) ? 1 : 0);
           if (note <= laNote + 1e-9) continue;

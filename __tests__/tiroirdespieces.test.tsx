@@ -11,6 +11,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import { Dimensions, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
+import { ChoixOuverture } from '../src/components/ChoixOuverture';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { TiroirDesPieces, prendLaPiece } from '../src/screens/result/TiroirDesPieces';
@@ -18,7 +19,8 @@ import { usePieceAPoser } from '../src/store/planEnVol';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
 import { useAstuce } from '../src/ui/astuce';
-import type { Pt, WallSeg } from '../src/geometry/floorplan';
+import { segLength, type Pt, type WallSeg } from '../src/geometry/floorplan';
+import { modeleDe } from '../src/geometry/modelesOuvertures';
 
 beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
@@ -114,12 +116,36 @@ it('« Pièce », puis « Chambre » : deux appuis, posée avec sa porte et sa f
   // La suivante : un seul.
   toucher(/^WC, /);
   expect(st().rooms).toHaveLength(3);
-  // Un « Annuler » du bandeau rend tout.
-  act(() => useAstuce.getState().courante!.action!.faire());
+  // Un « Annuler » par pièce rend tout, et le bandeau se tait avec elle.
+  act(() => st().undo());
+  expect(useAstuce.getState().courante?.famille).not.toBe('piece');
   act(() => st().undo());
   expect(st().rooms).toHaveLength(1);
   expect(st().openings).toHaveLength(0);
   expect(st().walls).toHaveLength(4);
+});
+
+it('sa porte se change d’un appui, juste après : le catalogue des portes, et la largeur du modèle', () => {
+  toucher(/^Pièce$/);
+  toucher(/^WC, /);
+  const a = useAstuce.getState().courante!;
+  expect([a.texte, a.action!.label]).toEqual(['WC posés', 'Changer la porte']);
+  // Rien ne s'est ouvert tout seul.
+  const catalogue = () => t.root.findAllByType(ChoixOuverture).find((n) => n.props.visible);
+  expect(catalogue()).toBeUndefined();
+  act(() => a.action!.faire());
+  expect(catalogue()!.findAll((n) => /battant|Baie|Garage/.test(n.props.accessibilityLabel ?? ''))).toEqual([]);
+  toucher(/^Porte à galandage/);
+  toucher(/^Changer pour : Porte à galandage$/);
+  act(() => jest.advanceTimersByTime(1500));
+  const porte = () => st().openings.find((o) => o.type === 'door')!;
+  expect(modeleDe(porte(), 0)).toBe('galandage');
+  expect(segLength(porte())).toBeCloseTo(0.83, 2);
+  // Un « Annuler » rend la porte d'avant, un second la pièce.
+  act(() => st().undo());
+  expect(modeleDe(porte(), 0)).toBe('porte');
+  act(() => st().undo());
+  expect(st().rooms).toHaveLength(1);
 });
 
 it('« Pièce » est la première de la barre ; « Murs droits » n’y est que si un mur penche', () => {

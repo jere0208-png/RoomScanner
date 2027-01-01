@@ -192,7 +192,7 @@ import {
 import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
 import { aCote, estLibre, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
-import { baiesDeLaPiece, passagePar } from '../geometry/baiesDeLaPiece';
+import { baiesDeLaPiece, porteALaLargeur, passagePar } from '../geometry/baiesDeLaPiece';
 import { pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
@@ -5065,6 +5065,8 @@ export interface ScanState {
   ) => string | undefined;
   /** Donne à une ouverture un modèle du catalogue ; ses cotes relevées restent. */
   setModeleOuverture: (id: string, cle: CleModele) => void;
+  /** La porte que la pièce vient de recevoir, changée d'un appui : le modèle ET sa largeur. Rend la largeur obtenue. */
+  choisirLaPorte: (id: string, cle: CleModele) => number | null;
   /**
    * TOUTES LES COTES D'UNE OUVERTURE, EN UN GESTE — largeur, hauteur,
    * allège, et la position depuis le nu du coin. Voir `OuvertureSheet`.
@@ -9413,7 +9415,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       const plan = planDuNiveau();
       const vers = { x: cx, z: cz };
-      const accolee = placeALaCloison(plan, l, p, vers);
+      const accolee = placeALaCloison(plan, l, p, vers, { avecPorte: true }) ?? placeALaCloison(plan, l, p, vers);
       const place = accolee ?? aCote(plan, l, p, vers);
       const id = get().addRoomRect({ x: place.x0, z: place.z0 }, { x: place.x1, z: place.z1 }, nom);
       if (!id) return null;
@@ -9432,7 +9434,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La première du niveau : d'aplomb sur celui du dessous, et rien à quoi s'accrocher.
       if (!plan.walls.some((w) => w.type === 'wall')) {
         const id = get().addRoomLibre(largeur, profondeur, nom, { auNu: true });
-        if (id) get().arreterPiece(id);
+        if (id) {
+          get().arreterPiece(id);
+          percerLaPiece(id);
+        }
         return id;
       }
       const l = Math.min(MUR_MAX_M, Math.max(0.6, largeur) + WALL_T);
@@ -9463,8 +9468,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const placeIci = (): { place: Boite; accolee: boolean } | { penche: WallSeg } => {
         if (ou.doigt) {
           const { x, z } = ou.doigt;
-          const place = placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, sauf });
-          if (place && Math.hypot((place.x0 + place.x1) / 2 - x, (place.z0 + place.z1) / 2 - z) <= PORTEE_DE_LA_PIECE) return { place, accolee: true };
+          const aPortee = (b: Boite | null, portee: number) => !!b && Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) <= portee;
+          // Deux pas plus loin, on peut y entrer : elle y va plutôt que de se poser là sans porte.
+          const entrable = placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, avecPorte: true, sauf });
+          const place = aPortee(entrable, 2 * PORTEE_DE_LA_PIECE) ? entrable : placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, sauf });
+          if (place && (place === entrable || aPortee(place, PORTEE_DE_LA_PIECE))) return { place, accolee: true };
           const loin = (w: WallSeg) => pointOnSeg(ou.doigt!, w.a, w.b).dist;
           const penche = penches.sort((v, w) => loin(v) - loin(w))[0];
           if (penche && loin(penche) < Math.max(l, p) / 2 + PORTEE_DE_LA_PIECE) return { penche };
@@ -9474,7 +9482,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           if (place) return { place, accolee: true };
         } else {
           if (touche && deBiais(touche)) return { penche: touche };
-          const place = (touche && placeALaCloison(plan, l, p, vers, { mur: touche.id, sauf })) ?? placeALaCloison(plan, l, p, vers, { detour, sauf });
+          // Le mur touché d'abord, et là où l'on peut y entrer d'abord.
+          const essais = [...(touche ? [{ mur: touche.id, avecPorte: true }, { mur: touche.id }] : []), { detour, avecPorte: true }, { detour }];
+          const place = essais.reduce<Boite | null>((deja, e) => deja ?? placeALaCloison(plan, l, p, vers, { ...e, sauf }), null);
           if (place) return { place, accolee: true };
         }
         const penche = penches.sort((v, w) => segLength(w) - segLength(v))[0];
@@ -9494,12 +9504,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const rendre = () =>
         set({ walls: avant.walls, rooms: avant.rooms, openings: avant.openings, fixtures: avant.fixtures, photos: avant.photos, objects: avant.objects });
       /** Soudée à une voisine, et sur aucune. */
-      const tient = (id: string) => {
+      const tient = (id: string, aElle: Set<string>) => {
         const parts = roomParts(get().walls, get().rooms.filter((r) => niveauDe(r) === get().niveauCourant));
         const sol = (r: string) => parts.find((x) => x.roomId === r)?.surface?.pts ?? [];
         const siens = new Set(get().rooms.find((r) => r.id === id)!.wallIds);
         return (
-          plan.rooms.some((r) => get().rooms.find((x) => x.id === r.id)?.wallIds?.some((w) => siens.has(w))) &&
+          // Le mur d'une voisine, ou un mur tracé seul qui devient le sien.
+          (plan.rooms.some((r) => get().rooms.find((x) => x.id === r.id)?.wallIds?.some((w) => siens.has(w))) || [...siens].some((w) => !aElle.has(w.split('#')[0]))) &&
           !plan.rooms.some((r) => sol(r.id).length > 2 && seChevauchent(sol(id), sol(r.id), 0.03))
         );
       };
@@ -9520,8 +9531,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           for (const aimant of [true, 'surPlace'] as const) {
             const neuve = poser(choix.place);
             if (!neuve) return null;
+            const aElle = new Set(get().rooms.find((r) => r.id === neuve)!.wallIds);
             dansLeMemeGeste(() => get().moveRoom(neuve, 0, 0, aimant === true ? undefined : aimant));
-            if (tient(neuve)) {
+            if (tient(neuve, aElle)) {
               id = neuve;
               break;
             }
@@ -14429,6 +14441,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       devenue porte faisait 1,20 m de haut, et la porte devenue fenêtre montait
       au plafond. Un hublot est rond.
     */
+    choisirLaPorte: (id, cle) => {
+      get().setModeleOuverture(id, cle);
+      const { openings } = get();
+      const o = openings.find((x) => x.id === id);
+      if (!o) return null;
+      // Personne n'a encore mesuré cette porte : elle prend la largeur de son modèle, dans le même geste.
+      const place = porteALaLargeur(planDuNiveau(), o, ficheDe(cle).largeur);
+      if (place) set({ openings: openings.map((x) => (x.id === id ? { ...x, ...place } : x)), dirty: true });
+      return segLength({ ...o, ...place });
+    },
+
     setModeleOuverture: (id, cle) => {
       const st = get();
       const o = st.openings.find((x) => x.id === id);

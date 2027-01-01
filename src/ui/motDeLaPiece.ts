@@ -11,20 +11,30 @@ import { roomUse } from '../geometry/nfc15100';
 interface Plan {
   walls: WallSeg[];
   openings: WallSeg[];
-  rooms: { id: string; name: string; wallIds?: string[] }[];
+  rooms: { id: string; name: string; wallIds?: string[]; baiesPosees?: { id: string }[] }[];
 }
 
-/** Elle touche une voisine ; on y entre ; elle a une fenêtre. */
-export function ceQuElleA(plan: Plan, roomId: string): { accolee: boolean; porte: boolean; fenetre: boolean } {
-  const siens = new Set(plan.rooms.find((r) => r.id === roomId)?.wallIds ?? []);
+/**
+ * Elle touche une voisine ; elle a une porte ; elle a une fenêtre. `entree` :
+ * par où l'on y entre, à changer d'un appui — sa porte, à défaut le passage
+ * sans porte qu'elle a trouvé là.
+ */
+export function ceQuElleA(plan: Plan, roomId: string): { accolee: boolean; porte: boolean; fenetre: boolean; entree: string | null; dehors: boolean } {
+  const elle = plan.rooms.find((r) => r.id === roomId);
+  const siens = new Set(elle?.wallIds ?? []);
   const miens = plan.walls.filter((w) => siens.has(w.id));
   const niveau = miens.length > 0 ? plan.walls.filter((w) => niveauDe(w) === niveauDe(miens[0])) : [];
-  const a = (fenetre: boolean) =>
-    plan.openings.some((o) => (o.type === 'window') === fenetre && miens.some((w) => perceeDans(o, w, niveau)));
+  const les = plan.openings.filter((o) => miens.some((w) => perceeDans(o, w, niveau)));
+  const portes = les.filter((o) => o.type === 'door');
+  const sienne = portes.find((o) => elle?.baiesPosees?.some((b) => b.id === o.id)) ?? portes[0];
+  const aUneVoisine = (w: WallSeg) => plan.rooms.some((r) => r.id !== roomId && r.wallIds?.includes(w.id));
   return {
-    accolee: plan.rooms.some((r) => r.id !== roomId && r.wallIds?.some((id) => siens.has(id))),
-    porte: a(false),
-    fenetre: a(true),
+    accolee: miens.some(aUneVoisine),
+    porte: portes.length > 0,
+    fenetre: les.some((o) => o.type === 'window'),
+    entree: (sienne ?? les.find((o) => o.type === 'opening'))?.id ?? null,
+    // Pas la place sur la cloison : ses portes donnent toutes dehors.
+    dehors: portes.length > 0 && !les.some((o) => o.type !== 'window' && miens.some((w) => aUneVoisine(w) && perceeDans(o, w, niveau))),
   };
 }
 
@@ -37,14 +47,14 @@ const ACCORDS: [RegExp, string][] = [
 
 export function motDeLaPiece(
   nom: string,
-  quoi: { accolee: boolean; porte: boolean; fenetre: boolean },
+  quoi: { accolee: boolean; porte: boolean; fenetre: boolean; dehors: boolean },
   { seule = false }: { seule?: boolean } = {},
 ): string {
   const accord = ACCORDS.find(([r]) => r.test(nom))?.[1];
   const mot = accord ? `${nom} ${accord}` : 'Pièce posée';
-  if (seule) return mot;
   const la = accord === 'posés' ? 'les' : accord === 'posé' ? 'le' : 'la';
-  if (!quoi.accolee) return `${mot} à côté. Glissez-${la} contre un mur.`;
+  if (!quoi.accolee && !seule) return `${mot} à côté. Glissez-${la} contre un mur.`;
   const manque = [!quoi.porte && 'porte', !quoi.fenetre && fenetresPour(roomUse(nom), nom).length > 0 && 'fenêtre'].filter(Boolean);
-  return manque.length > 0 ? `${mot}, sans ${manque.join(' ni ')}` : mot;
+  const ou = quoi.dehors && !seule ? ', porte vers l’extérieur' : '';
+  return manque.length > 0 ? `${mot}${ou}, sans ${manque.join(' ni ')}` : mot + ou;
 }
