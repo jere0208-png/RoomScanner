@@ -19,12 +19,12 @@ import React, { useEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
-  Text,
   View,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { Text } from './Texte';
 import { haptic } from '../ui/haptic';
 import { useReduceMotion } from '../ui/useReduceMotion';
 
@@ -93,7 +93,7 @@ export function CompteurVivant({
     }
   }, [valeur, actif, ouverture, saut, calme]);
   return (
-    <View style={style} accessibilityLabel={`${valeur} ${libelle}`}>
+    <View style={style} accessible accessibilityLabel={`${valeur} ${libelle}`}>
       {/* Le bandeau tient entre la croix et la torche : agrandi, il les couvrait. */}
       <Animated.Text maxFontSizeMultiplier={1} style={[styleValeur, { transform: [{ scale: saut }] }]}>
         {valeur}

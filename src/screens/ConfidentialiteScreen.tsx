@@ -14,7 +14,8 @@
  * pas est un mensonge écrit noir sur blanc.
  */
 import React from 'react';
-import { AppState, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { useScanStore, type Screen } from '../store/scanStore';
@@ -217,7 +218,7 @@ export function ConfidentialiteScreen() {
         </Text>
         {SECTIONS.map((sec) => (
           <View key={sec.titre} style={s.bloc}>
-            <Text style={s.blocTitre}>{sec.titre}</Text>
+            <Text accessibilityRole="header" style={s.blocTitre}>{sec.titre}</Text>
             <Text style={s.blocTexte}>{sec.texte}</Text>
             {sec.titre === TITRE_PHOTOS && <AccesPhotosLigne s={s} />}
           </View>
@@ -263,9 +264,9 @@ const themed = (c: Palette) =>
       gap: 8,
     },
     accesTexte: { color: c.ink, fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
-    accesGeste: { color: c.blue, fontSize: 13.5, fontWeight: '700' },
+    accesGeste: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '700' },
     contact: {
-      color: c.blue,
+      color: c.bleuTexte,
       fontSize: 13.5,
       fontWeight: '700',
       textAlign: 'center',

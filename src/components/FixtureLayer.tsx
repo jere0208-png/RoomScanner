@@ -430,6 +430,7 @@ export function FixtureLayer({
               key={f.id}
               // Le symbole ne dit rien à un lecteur d'écran : l'appareil
               // porte son nom, comme ses frères du catalogue.
+              accessible={!!onSelectFixture}
               accessibilityLabel={spec.label}
               onPress={
                 onSelectFixture

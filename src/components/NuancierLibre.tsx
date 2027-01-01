@@ -25,13 +25,13 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   StyleSheet,
-  Text,
   TextInput,
   View,
   type AccessibilityActionEvent,
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { haptic } from '../ui/haptic';
 import { annoncer } from '../ui/annoncer';

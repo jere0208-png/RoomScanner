@@ -10,7 +10,8 @@
  * s'applique aussitôt — la maquette, au-dessus, se repeint sous les yeux.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import type { ObjectData } from 'react-native-room-scan';
 import { EnTeteTirable, SheetShell } from './Sheet';
@@ -690,7 +691,7 @@ export function DecorSheet({
   const place = (nom: string) => ({ flexGrow: (grandTexte ? PLACE_EN_GRAND : PLACE_DU_MOT)[nom] ?? 1 });
   const titre = (mot: string, pris: string | undefined) => (
     <View style={s.titreEtPris}>
-      <Text style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+      <Text accessibilityRole="header" style={[s.section, s.sectionEnLigne]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
         {nbsp(mot)}
       </Text>
       {grandTexte && pris ? (
@@ -760,7 +761,7 @@ export function DecorSheet({
             et l'on pouvait peindre l'exemple en croyant peindre chez soi. */}
         <View style={s.titres}>
           {/* Une ligne : en gros caractères, le mot se cassait en « Décore / r ». */}
-          <Text style={s.titre} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          <Text accessibilityRole="header" style={s.titre} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>
             Décorer
           </Text>
           {!!nomDuPlan && (
@@ -978,7 +979,7 @@ export function DecorSheet({
             {piece && onglet === 'ambiances' && (
               <>
                 <View style={s.ligneTitre}>
-                  <Text style={[s.section, s.sectionEnLigne]} maxFontSizeMultiplier={PLAFOND_BARRE}>Ambiances</Text>
+                  <Text accessibilityRole="header" style={[s.section, s.sectionEnLigne]} maxFontSizeMultiplier={PLAFOND_BARRE}>Ambiances</Text>
                   {portee()}
                 </View>
                 <View style={s.ambiances}>
@@ -1307,7 +1308,7 @@ const getStyles = themedStyles((c: Palette) =>
       overflow: 'hidden',
     },
     tuileNom: { color: c.ink, fontSize: 12.5, fontWeight: '700', marginTop: 6 },
-    tuileNomPris: { color: c.blue, fontWeight: '800' },
+    tuileNomPris: { color: c.bleuTexte, fontWeight: '800' },
     tuileValeur: { color: c.inkSoft, fontSize: 11, lineHeight: 13, marginTop: 1, textAlign: 'center' },
     corps: { flexShrink: 1, minHeight: 140, marginTop: 4, marginHorizontal: -BORD },
     /* La marge du bas est dans ce qui défile : rien ne s'arrête net avant le bord. */
@@ -1357,7 +1358,7 @@ const getStyles = themedStyles((c: Palette) =>
     miniMur: { flex: 1.4 },
     miniSol: { flex: 1 },
     ambianceNom: { color: c.ink, fontSize: 13, fontWeight: '700', marginTop: 6, textAlign: 'center' },
-    ambianceNomPris: { color: c.blue, fontWeight: '800' },
+    ambianceNomPris: { color: c.bleuTexte, fontWeight: '800' },
     // Cinq par rangée, sur toute la largeur : plus de vide à droite.
     nuancier: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 },
     teinte: { alignItems: 'center', width: '20%' },

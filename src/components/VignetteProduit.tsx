@@ -12,7 +12,8 @@
  * plus. Le nom complet est de toute façon écrit en grand juste à côté.
  */
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { photoDe } from '../ui/produits';
 import { themedStyles, useTheme, type Palette } from '../theme';
 
