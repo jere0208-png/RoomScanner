@@ -210,6 +210,7 @@ function nomDansSaSilhouette(nom: string, dessus: number, large: number, haut: n
   return [`${nom.slice(0, Math.max(1, place - `${dessus}`.length - 2)).trimEnd()}… ${dessus}`];
 }
 
+import { INTERLIGNE, placerLesNoms } from '../geometry/nomsDeFace';
 import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
 import { lireCentimetres } from '../ui/saisieCote';
@@ -887,6 +888,19 @@ export function WallElevation({
       </View>
     );
   }
+
+  // Les silhouettes d'abord, leurs noms ensuite : un nom se pose là où aucune ne le barre.
+  const posees = meublesDuMur.map((m) => {
+    const haut = Math.min(m.top, H);
+    return { m, haut, bas: Math.min(m.base, haut) };
+  });
+  const noms = posees.map(({ m, haut, bas }) =>
+    (m.to - m.from) * scale > 46
+      ? nomDansSaSilhouette(m.nom ?? frCategory(m.category), Math.round(m.top * 100), (m.to - m.from) * scale, (haut - bas) * scale)
+      : null,
+  );
+  const places = placerLesNoms(posees.map(({ m, haut, bas }) => ({ x0: px(m.from), x1: px(m.to), y0: py(haut), y1: py(bas) })), noms);
+  const silhouettes = posees.map((x, k) => ({ ...x, nom: noms[k], ou: places[k] }));
 
   const spec = selected ? FIXTURES[selected.kind] : null;
   const selX = selected ? faceX(face, selected.along) : 0;
@@ -1839,9 +1853,7 @@ export function WallElevation({
               voit maintenant comme il est, et la place libre sous lui aussi.
             */}
               {voirMeubles &&
-                meublesDuMur.map((m, i) => {
-                  const haut = Math.min(m.top, H);
-                  const bas = Math.min(m.base, haut);
+                silhouettes.map(({ m, haut, bas, nom, ou }, i) => {
                   /*
                   CONTRE LE MUR, LE MEUBLE SE VOIT FRANCHEMENT — relevé du
                   patron : les silhouettes en creux (9 % d'opacité, tirets
@@ -1864,11 +1876,11 @@ export function WallElevation({
                         strokeWidth={contre ? 1.4 : 1}
                         strokeDasharray={contre ? TRAIT_PLEIN : '5 4'}
                       />
-                      {(m.to - m.from) * scale > 46 && nomDansSaSilhouette(m.nom ?? frCategory(m.category), Math.round(m.top * 100), (m.to - m.from) * scale, (haut - bas) * scale).map((ligne, k) => (
+                      {ou && nom?.map((ligne, k) => (
                         <SvgText
                           key={k}
-                          x={px((m.from + m.to) / 2)}
-                          y={py(haut) + 12 + 10 * k}
+                          x={ou.x}
+                          y={ou.y + INTERLIGNE * k}
                           fill={c.inkFaint}
                           fontSize={8.5}
                           fontWeight="700"

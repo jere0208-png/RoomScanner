@@ -9,12 +9,14 @@
  * dessus, un lit dans la pièce, un fauteuil à roulettes devant.
  *
  * Deux temps. À L'ARRIVÉE DU SCAN, `reunirLesRangements` rend d'un seul tenant
- * l'armoire que RoomPlan a lue en deux boîtes. AU DESSIN, `dessinDuMeuble` dit
- * quel modèle fabriquer : rien ne s'écrit dans le plan, et les plans déjà faits
- * en profitent. Un doute laisse le meuble comme il était.
+ * l'armoire que RoomPlan a lue en deux boîtes. Puis, UNE fois, `deciderLesMeubles`
+ * écrit dans chaque meuble ce qu'il est : son nom et son dessin en viennent.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { versLab, rgbDe } from './appearance';
+import { pointInPolygon, versLab, rgbDe } from './appearance';
+import { roomParts, solDesMurs, type RoomShape, type WallSeg } from './floorplan';
+import { nomParLaForme, type RoomKind } from './furniture';
+import { EQUIPEMENT_DE_CUISINE, estCuisine, roomUse, type RoomUse } from './nfc15100';
 
 const RANGEMENT = /storage|cabinet/i;
 const EN_CUISINE = /refrigerator|fridge|stove|cooktop|oven|dishwasher|sink/i;
@@ -91,58 +93,135 @@ export function reunirLesRangements<O extends ObjectData>(objets: O[]): O[] {
   return suite.length === objets.length ? objets : suite;
 }
 
-/** Ce que la scène dit d'un meuble relevé : le modèle à fabriquer, et la hauteur de son dessous quand elle se corrige (m, du sol). */
-export interface Dessin {
-  modele?: string;
-  yb?: number;
-  /** Une télé que rien ne porte tient au mur, même à soixante centimètres du sol. */
-  auMur?: boolean;
+const LIT = /\bbed\b/i;
+const CANAPE = /sofa|couch/i;
+const SIEGE = /chair/i;
+const TABLE = /table|desk/i;
+const dit = (o: Lu, quoi: RegExp) => (o.attributes ?? []).some((a) => quoi.test(a));
+
+/** `v` est-il au droit de `sur`, vu de dessus ? */
+const surplombe = (v: ObjectData, sur: ObjectData) => {
+  const p = dans(sur, v);
+  return Math.abs(p.u) < sur.width / 2 + 0.05 && Math.abs(p.v) < sur.depth / 2 + 0.12;
+};
+
+/**
+ * OÙ TIENT LA TÉLÉ : son dessous corrigé (m, du sol), ou le mur, même à soixante
+ * centimètres, quand rien ne la porte. Recalculé au dessin : elle suit son meuble.
+ */
+export function poseDeLaTele(o: ObjectData, voisins: readonly ObjectData[], sol: number, yb: number): { yb?: number; auMur?: boolean } {
+  if (o.modele || !ECRAN.test(o.category)) return {};
+  // Le plus haut des meubles qu'elle surmonte. Sa boîte s'y enfonce ou le survole de quelques centimètres : elle se pose dessus.
+  const dessus = voisins
+    .filter((v) => v.id !== o.id && (RANGEMENT.test(v.category) || TABLE.test(v.category)) && surplombe(o, v))
+    .map((v) => sommet(v) - sol)
+    .filter((y) => y <= yb + 0.15);
+  const appui = dessus.length > 0 ? Math.max(...dessus) : 0;
+  if (yb - appui <= 0.15) return yb > 0.2 || appui > 0 ? { yb: appui } : {};
+  return { auMur: true };
 }
 
-/** À quoi sert ce meuble, vu ce qui l'entoure ? `voisins` : les meubles de sa pièce. `yb` : son dessous, du sol. */
-export function dessinDuMeuble(o: ObjectData, voisins: readonly ObjectData[], sol: number, yb: number): Dessin {
-  if (o.modele) return {};
+/** La pièce où l'on devine. */
+export interface PieceDevinee {
+  usage: RoomUse;
+  /** On y cuisine, même si elle s'appelle « Séjour ». */
+  cuisine: boolean;
+  /** On y dort ET on y mange : un lit n'y prouve plus une chambre. */
+  studio?: boolean;
+}
+
+/**
+ * QU'EST-CE QUE CE MEUBLE ? Une clé de `NOMS_DEVINES`, ou `''` dans le doute.
+ *
+ * Son nom s'écrit partout : mieux vaut « Rangement » qu'une console d'entrée
+ * appelée « Buffet ». Un nom a donc sa preuve dans la pièce, jamais dans ses
+ * seules cotes. `voisins` : les meubles de sa pièce.
+ */
+export function deviner(o: ObjectData, voisins: readonly ObjectData[], sol: number, { usage, cuisine, studio }: PieceDevinee): string {
   const { width: W, depth: D, height: H, category } = o;
   const autres = voisins.filter((v) => v !== o && v.id !== o.id);
-  const posee = (v: ObjectData, sur: ObjectData) => {
-    const p = dans(sur, v);
-    return Math.abs(p.u) < sur.width / 2 + 0.05 && Math.abs(p.v) < sur.depth / 2 + 0.12;
-  };
-  if (ECRAN.test(category)) {
-    // Le plus haut des meubles qu'elle surmonte. Sa boîte s'y enfonce ou le survole de quelques centimètres : elle se pose dessus.
-    const dessus = autres.filter((v) => /storage|cabinet|table|desk/i.test(v.category) && posee(o, v)).map((v) => sommet(v) - sol).filter((y) => y <= yb + 0.15);
-    const appui = dessus.length > 0 ? Math.max(...dessus) : 0;
-    if (yb - appui <= 0.15) return yb > 0.2 || appui > 0 ? { yb: appui } : {};
-    return { auMur: true };
-  }
-  if (/chair/i.test(category)) {
+  const ya = (quoi: RegExp) => autres.some((v) => quoi.test(v.category));
+  const onCuisine = cuisine || ya(EN_CUISINE);
+  const chambre = (usage === 'chambre' || (usage === 'autre' && !studio && ya(LIT))) && !onCuisine && !ya(CANAPE);
+
+  if (SIEGE.test(category)) {
     // Un fauteuil a la place de s'y enfoncer ; une chaise, même à accoudoirs, fait moins de soixante-cinq centimètres.
-    const roulant = ((o as Lu).attributes ?? []).some((a) => /swivel|stool/i.test(a));
-    return !roulant && W >= 0.68 && D >= 0.68 && H >= 0.62 && W < 1.15 ? { modele: 'fauteuil' } : {};
+    return !dit(o, /swivel|stool/i) && W >= 0.68 && D >= 0.68 && H >= 0.62 && W < 1.15 ? 'fauteuil' : '';
   }
-  if (/table|desk/i.test(category)) {
-    const dit = (o as Lu).attributes ?? [];
-    if (H < 0.62 || H > 0.86 || D > 0.9 || W < 0.7 || W > 2 || dit.some((a) => /coffee|circular|elliptic|dining/i.test(a))) return {};
-    const sieges = autres.filter((v) => /chair/i.test(v.category) && Math.hypot(v.transform[12] - o.transform[12], v.transform[14] - o.transform[14]) < Math.max(W, D) / 2 + 0.7);
-    const roulant = sieges.some((v) => ((v as Lu).attributes ?? []).some((a) => /ChairType:swivel/i.test(a)));
-    // Dans une chambre, on ne dîne pas ; ailleurs, c'est le fauteuil à roulettes qui le dit.
-    const chambre = autres.some((v) => /\bbed\b/i.test(v.category)) && !autres.some((v) => /sofa|refrigerator|stove|oven/i.test(v.category));
-    return sieges.length <= 1 && (roulant || chambre) ? { modele: 'bureau' } : {};
+  if (TABLE.test(category)) {
+    const [long, fond] = [Math.max(W, D), Math.min(W, D)];
+    if (H < 0.62 || H > 0.86 || fond < 0.45 || fond > 0.9 || long < 0.7 || long > 2 || dit(o, /coffee|circular|elliptic|dining/i)) return '';
+    const sieges = autres.filter((v) => SIEGE.test(v.category) && Math.hypot(v.transform[12] - o.transform[12], v.transform[14] - o.transform[14]) < long / 2 + 0.7);
+    if (sieges.length > 1) return '';
+    if (sieges.some((v) => dit(v, /ChairType:swivel/i))) return 'bureau';
+    // Dans une chambre, on ne dîne pas. Mais un studio dont la cuisine n'a pas été relevée lui ressemble, et sa petite table est presque carrée.
+    return (chambre || usage === 'bureau') && fond <= 0.75 && long >= 1.5 * fond ? 'bureau' : '';
   }
-  if (RANGEMENT.test(category) && yb >= 0.3) {
+  if (!RANGEMENT.test(category) || usage === 'sdb' || usage === 'wc' || ya(SALLE_D_EAU)) return '';
+  // Un relevé flotte parfois un peu : la maquette le repose par terre, lui aussi.
+  const haut = dessous(o) - sol;
+  if (haut >= 0.45) {
     // LE CHAUFFE-EAU MURAL, lu « rangement » : aussi profond que large, haut, seul. Un meuble d'angle de cuisine, lui, a ses voisins.
     const seul = !autres.some((v) => RANGEMENT.test(v.category) && dessous(v) - sol > 0.9 && Math.hypot(v.transform[12] - o.transform[12], v.transform[14] - o.transform[14]) < (W + v.width) / 2 + 0.15);
-    return Math.abs(W - D) <= 0.06 && D >= 0.44 && W <= 0.64 && H >= 0.65 && seul ? { modele: 'cumulus' } : {};
+    return Math.abs(W - D) <= 0.06 && D >= 0.44 && W <= 0.64 && H >= 0.65 && seul ? 'cumulus' : '';
   }
-  if (!RANGEMENT.test(category) || ((o as Lu).attributes ?? []).some((a) => /StorageType:shelf/i.test(a))) return {};
-  if (H <= 0.75 && W >= 0.8 && autres.some((v) => ECRAN.test(v.category) && posee(v, o))) return { modele: 'meubleTv' };
-  if (autres.some((v) => EN_CUISINE.test(v.category) || SALLE_D_EAU.test(v.category))) return {};
-  // Vingt-deux centimètres de fond : ni commode ni buffet, des abattants à chaussures.
-  if (D <= 0.27 && D >= 0.14 && H >= 0.75 && H <= 1.45 && W >= 0.45 && W <= 1.3) return { modele: 'meubleChaussures' };
-  const lit = autres.some((v) => /\bbed\b/i.test(v.category));
-  if (H > 0.72 && H <= 1.25 && D >= 0.36) {
-    if (lit || W <= 1.1) return { modele: W > 1.15 ? 'commodeLarge' : 'commode' };
-    return { modele: 'buffet' };
+  const forme = nomParLaForme({ ...o, base: 0 }, usage === 'cuisine' ? 'kitchen' : chambre ? 'bedroom' : usage === 'sejour' ? 'living' : null);
+  if (usage === 'cuisine') return forme === 'Colonne' ? 'colonne' : H >= 0.7 && H <= 1.05 ? 'meubleBas' : '';
+  if (dit(o, /StorageType:shelf/i)) return H >= 1.2 ? 'biblio' : '';
+  if (forme === 'Armoire') return 'armoire';
+  if (forme === 'Bibliothèque') return 'biblio';
+  if (forme === 'Chevet') return 'chevet';
+  // Posée dessus, la télé le dit partout. Accrochée au-dessus d'une commode ou d'un coffre de chambre, elle n'en dit rien.
+  const teles = autres.filter((v) => ECRAN.test(v.category) && surplombe(v, o));
+  if (H <= 0.75 && W >= 0.8 && teles.some((v) => !ya(LIT) || dessous(v) - sommet(o) < 0.25)) return 'meubleTv';
+  if (H <= 0.72) return forme === 'Meuble TV' && !ya(LIT) ? 'meubleTv' : '';
+  if (cuisine && H <= 1.05 && D >= 0.45) return 'meubleBas';
+  if (onCuisine || H > 1.25) return '';
+  // Vingt-deux centimètres de fond : ni commode ni buffet, des abattants à chaussures. Plus bas que 90 cm, c'est aussi bien une console.
+  if (D >= 0.14 && D <= 0.27 && H >= 0.9 && W >= 0.45 && W <= 1.3) return 'meubleChaussures';
+  if (H <= 1.05) {
+    // Plus étroit, c'est aussi bien un petit placard à portes.
+    if (chambre && W >= 0.75 && D >= 0.36) return W > 1.15 ? 'commodeLarge' : 'commode';
+    // Moins profond, c'est une console. Et sans rien d'un salon autour, un meuble d'entrée.
+    const sejour = usage === 'sejour' || (usage === 'autre' && (ya(CANAPE) || ya(ECRAN) || ya(TABLE)));
+    if (sejour && !ya(LIT) && W > 1.15 && D >= 0.4) return 'buffet';
   }
-  return {};
+  return 'rangement';
+}
+
+/**
+ * LE NOM ET LE DESSIN DE CHAQUE MEUBLE, DÉCIDÉS ENSEMBLE ET UNE FOIS — voté par
+ * les superviseurs (1/01/2027). Relus à chaque image, ils changeaient sous le
+ * doigt : la télé retirée, le meuble TV redevenait un rangement. Ce qui est
+ * déjà décidé, ou du catalogue, ne se relit jamais. Rend la même liste quand il
+ * n'y a rien à décider.
+ */
+export function deciderLesMeubles<O extends ObjectData>(
+  objets: O[],
+  murs: WallSeg[],
+  pieces: readonly (RoomShape & { kind?: RoomKind | null; niveau?: number })[],
+): O[] {
+  const aFaire = (o: O) => !o.modele && o.devine === undefined && (RANGEMENT.test(o.category) || TABLE.test(o.category) || SIEGE.test(o.category));
+  if (!objets.some(aFaire)) return objets;
+  // Un vieux relevé ne dit pas toujours la pièce d'un meuble : celle qui le contient, comme pour la maquette.
+  const parId = new Map(pieces.map((p) => [p.id, p]));
+  const contours = objets.every((o) => parId.has(o.roomId ?? '')) ? [] : roomParts(murs, [...pieces]).filter((p) => (p.surface?.pts.length ?? 0) >= 3);
+  const chez = new Map(
+    objets.map((o) => [o, parId.has(o.roomId ?? '') ? o.roomId : contours.find((p) => pointInPolygon({ x: o.transform[12], z: o.transform[14] }, p.surface!.pts))?.roomId]),
+  );
+  return objets.map((o) => {
+    if (!aFaire(o)) return o;
+    const piece = parId.get(chez.get(o) ?? '');
+    const voisins = objets.filter((v) => chez.get(v) === chez.get(o));
+    const [nom, kind] = [piece?.name ?? '', piece?.kind];
+    const siens = murs.filter((w) => (w.niveau ?? 0) === (piece?.niveau ?? 0));
+    return {
+      ...o,
+      devine: deviner(o, voisins, solDesMurs(siens.length > 0 ? siens : murs), {
+        usage: roomUse(nom, kind),
+        cuisine: estCuisine(nom, kind, voisins.some((v) => EQUIPEMENT_DE_CUISINE.test(v.category))),
+        studio: /studio/i.test(nom),
+      }),
+    };
+  });
 }
