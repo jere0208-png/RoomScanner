@@ -93,6 +93,8 @@ describe('dans la visite', () => {
     act(() => {
       jest.advanceTimersByTime(50);
     });
+    // Les commandes arrivent avec l'image.
+    act(() => t.root.findAll((n) => n.type === ('RoomScanVisite' as never))[0].props.onPremiereImage());
     const camera = () => t.root.findAll((n) => n.type === ('RoomScanVisite' as never))[0].props.camera as number[];
     // On entre dans le séjour, le plus grand.
     expect(camera()[0]).toBeLessThan(6);
