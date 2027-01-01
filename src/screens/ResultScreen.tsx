@@ -110,7 +110,7 @@ import { estVerrouille } from '../geometry/alignement';
 import { avecSesChaises, sansLesChaises, tableeDe } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
-import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
+import { pieceDuMeuble, piecesALEcran } from '../geometry/pieceDuMeuble';
 import { completerAuxNormes, corrigerConstat, direLaSuite, motDeLUsage, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
@@ -223,7 +223,8 @@ import {
   passageDuMeuble,
 } from '../geometry/passage';
 import { portesAScanner } from '../geometry/diagnosticPlan';
-import { familleDeLaPiece, familleDuMeuble, motDeLaPose, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
+import { attenduIci, porteurDe, porteurs, sePose } from '../geometry/posesSurMeubles';
+import { familleDeLaPiece, familleDuMeuble, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
@@ -321,7 +322,7 @@ import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
 import { leveePourLaFiche } from '../ui/leveePourLaFiche';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
-import { direLeRetour, phraseDuRetrait } from '../store/libelleDuGeste';
+import { direLeRetour, phraseDeLaPose, phraseDuRetrait } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
 type Tab = '2d' | '3d';
@@ -3368,17 +3369,21 @@ export function ResultScreen() {
   /**
    * OÙ IL EST ALLÉ — la pièce se devine, elle se dit donc, avec de quoi
    * revenir. La pièce choisie où il ne tenait pas se nomme : sans elle, on
-   * croirait que le choix n'a pas été entendu.
+   * croirait que le choix n'a pas été entendu. Un petit objet dit sur quel
+   * meuble il est allé ; au sol, qu'il se glisse sur un meuble.
    */
   const direPose = (item: CatalogItem, piece: string, tropPetite?: string) => {
-    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${motDeLaPose(item)} : ${piece}`;
+    const st = useScanStore.getState();
+    const pose = sePose(item.key) ? st.objects.find((o) => o.id === dernierMeuble.current) : undefined;
+    const sur = pose && porteurDe(pose, st.objects, solDesMurs(walls));
+    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${phraseDeLaPose(item, piece, pose && { sur: sur ?? null })}`;
     astuce(texte, {
       icone: 'meubles',
       // Avec les retours en arrière : « Annulé : … » le remplace.
       famille: 'historique',
       action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
     });
-    annoncer(`${texte}. Annuler disponible.`);
+    annoncer(`${texte.replace(/\.$/, '')}. Annuler disponible.`);
   };
 
   /**
@@ -3429,19 +3434,34 @@ export function ResultScreen() {
     const plan = viseurPlan.current?.cadrage() ?? null;
     const cadre = cadreVu.current;
     const choisie = pieceAMeubler ?? targetRoomId;
-    const cible = pieceDuMeuble(
-      possibles.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
-      {
-        famille: familleDuMeuble({ modele: item.key, category: item.category }),
-        choisie,
-        derniere: objects.find((o) => o.id === dernierMeuble.current)?.roomId ?? null,
-        vue: plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null,
-      },
-    );
+    const vue = plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null;
+    const laPiece = (parmi: RoomPart[]) =>
+      pieceDuMeuble(
+        parmi.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
+        {
+          famille: familleDuMeuble({ modele: item.key, category: item.category }),
+          choisie,
+          derniere: objects.find((o) => o.id === dernierMeuble.current)?.roomId ?? null,
+          vue,
+        },
+      );
+    let cible = laPiece(possibles);
+    /*
+      Un petit objet va où un meuble l'attend : un vase, à la table, pas par terre
+      dans la salle d'eau. Mais parmi les pièces qu'on REGARDE (vote 54) : sur un
+      plan approché d'une chambre, il reste dans la chambre.
+    */
+    if (cible && cible.roomId !== choisie && sePose(item.key)) {
+      const sousLesYeux = piecesALEcran(possibles.map((part) => ({ roomId: part.roomId, nom: '', pts: part.surface!.pts, part })), vue).map((p) => p.part);
+      const rang = (p: RoomPart) => attenduIci(item.key, objects.filter((o) => o.roomId === p.roomId));
+      const mieux = Math.min(...sousLesYeux.map(rang));
+      const ailleurs = !sousLesYeux.includes(cible.part);
+      if (ailleurs || (rang(cible.part) === Infinity && mieux < Infinity)) cible = laPiece(mieux < Infinity ? sousLesYeux.filter((p) => rang(p) === mieux) : sousLesYeux) ?? cible;
+    }
     if (cible) {
       poserDans(item, cible.part);
       // Une seule pièce : il ne pouvait aller nulle part ailleurs.
-      if (salles.length > 1) direPose(item, cible.nom, salles.filter((p) => p.roomId === choisie && p !== cible.part).map(nomDe)[0]);
+      if (salles.length > 1 || sePose(item.key)) direPose(item, salles.length > 1 ? cible.nom : '', salles.filter((p) => p.roomId === choisie && p !== cible.part).map(nomDe)[0]);
       return;
     }
 
@@ -4244,26 +4264,26 @@ export function ResultScreen() {
     LES MEUBLES QUI SE CHEVAUCHENT, l'un au moins posé à la main — revue
     « Théo ». Le contrôle le dit, et le plan garde leur trait rouge.
   */
-  const chevauchements = useMemo(
-    () =>
-      meublesQuiSeChevauchent(
-        fige.objects.map((o) => {
-          const f = toFootprint(o);
-          return {
-            id: o.id,
-            cx: f.cx,
-            cz: f.cz,
-            width: f.width,
-            depth: f.depth,
-            yaw: f.yaw,
-            y0: f.yCenter - f.height / 2,
-            y1: f.yCenter + f.height / 2,
-            category: o.category,
-          };
-        }),
-      ).filter(([a, b]) => !duReleve(a) || !duReleve(b)),
-    [fige.objects],
-  );
+  const chevauchements = useMemo(() => {
+    // Posée à côté de la vasque, la bougie ne la chevauche pas (voir `posesSurMeubles`).
+    const portesPar = porteurs(fige.objects, solDesMurs(fige.walls));
+    return meublesQuiSeChevauchent(
+      fige.objects.map((o) => {
+        const f = toFootprint(o);
+        return {
+          id: o.id,
+          cx: f.cx,
+          cz: f.cz,
+          width: f.width,
+          depth: f.depth,
+          yaw: f.yaw,
+          y0: f.yCenter - f.height / 2,
+          y1: f.yCenter + f.height / 2,
+          category: o.category,
+        };
+      }),
+    ).filter(([a, b]) => (!duReleve(a) || !duReleve(b)) && portesPar.get(a) !== b && portesPar.get(b) !== a);
+  }, [fige.objects, fige.walls]);
   const meublesEnConflit = useMemo(() => new Set(chevauchements.flat()), [chevauchements]);
   const issues: Constat[] = useMemo(
     () => [
@@ -6323,7 +6343,7 @@ export function ResultScreen() {
                     */
                     section: 'Ajouter',
                     label: 'Tracer des murs',
-                    icon: 'murer' as const,
+                    icon: 'tracerMurs' as const,
                     hint: 'Au doigt, un mur après l’autre.',
                     onPress: () => surLePlan(commencerLeTrace),
                   },

@@ -41,6 +41,20 @@ function aireVisible(p: PiecePossible, vue: PlanALEcran): number {
   return Math.abs(aireSignee(couperParConvexe(surLEcran, cadre)));
 }
 
+/**
+ * LES PIÈCES QU'ON A SOUS LES YEUX — vues au moins à moitié ; de très près, celle
+ * qui remplit l'écran. Un objet touché au catalogue ne part jamais là où l'on ne
+ * regarde pas (vote 54).
+ */
+export function piecesALEcran<P extends PiecePossible>(possibles: P[], vue: PlanALEcran | null): P[] {
+  if (!vue) return possibles;
+  const aires = possibles.map((p) => aireVisible(p, vue));
+  const plus = Math.max(0, ...aires);
+  if (plus === 0) return possibles;
+  const vues = possibles.filter((p, i) => aires[i] >= 0.5 * Math.abs(aireSignee(p.pts.map((q) => { const e = vue.toPx(q); return { x: e.x, z: e.y }; }))));
+  return vues.length > 0 ? vues : [possibles[aires.indexOf(plus)]];
+}
+
 /** Ceux qui ont mieux que le séjour : un lit d'enfant va dans une chambre. */
 const A_DEFAUT: Record<string, string[]> = { Enfant: ['Chambre', 'Séjour'] };
 /** Les familles qui nomment une pièce : les autres (« Décoration ») vont partout. */

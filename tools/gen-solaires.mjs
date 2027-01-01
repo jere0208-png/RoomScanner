@@ -258,7 +258,6 @@ const CHOIX = {
   sortir: ['logout-3-bold', 'logout-2-bold'],
   etage: ['square-double-alt-arrow-up-bold', 'square-top-up-bold'],
   soussol: ['square-double-alt-arrow-down-bold', 'square-bottom-down-bold'],
-  murer: ['eraser-square-bold', 'eraser-bold'],
   rouleau: ['paint-roller-bold'],
   tableau: ['server-square-bold', 'server-minimalistic-bold'],
   /*

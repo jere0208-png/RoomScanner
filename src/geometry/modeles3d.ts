@@ -45,6 +45,7 @@ import { precisionsDe } from './precisions';
 import { MODELES_DECO } from './modelesDeco3d';
 import { MODELES_REGLABLES } from './modelesReglables3d';
 import { MODELES_TABLES } from './modelesTables3d';
+import { MODELES_POSES } from './modelesPoses3d';
 import { aLeMiroir } from './modelesOuvertures';
 import { ombreSurUnMeuble } from './ombresPosees';
 import { CHAMBRANLE } from './plinthes';
@@ -4324,7 +4325,7 @@ export function fabriquer(categorie: string, g: Gabarit, c: Omit<Commande, 'cate
   const cmd: Commande = { ...c, categorie: cat, modele: m };
   const gab: Gabarit = { W: Math.max(0.02, g.W), D: Math.max(0.02, g.D), H: Math.max(0.005, g.H) };
   // L'équipement du logement se reconnaît à sa clé exacte (voir `modelesMaison3d`) : un meuble relevé n'en a pas.
-  const maison = MODELES_DECO[m] ?? MODELES_MAISON[m] ?? MODELES_REGLABLES[m] ?? MODELES_ASSISES[m] ?? MODELES_TABLES[m];
+  const maison = MODELES_DECO[m] ?? MODELES_MAISON[m] ?? MODELES_REGLABLES[m] ?? MODELES_ASSISES[m] ?? MODELES_TABLES[m] ?? MODELES_POSES[m];
   if (maison) maison(a, gab, cmd);
   else if (cat === 'porte3d') porte3d(a, gab, cmd);
   else if (cat === 'fenetre3d') fenetre3d(a, gab, cmd);
@@ -4754,6 +4755,8 @@ export function maillageDesMeubles(
   dejaPoses: GroupeLocal[] = [],
   /** La visite donne aux menuiseries blanches la lumière des murs (voir `CODE_MENUISERIE`). */
   visite = false,
+  /** Des meubles qui portent ceux-ci sans se dessiner ici : l'ombre d'un objet tenu à part (voir `useObjetsTenus`). */
+  porteurs: readonly PoseDeMeuble[] = [],
 ): number[] {
   /*
     ON COMPTE, PUIS ON ÉCRIT UNE FOIS. Chaque nombre était poussé dans un
@@ -4804,7 +4807,7 @@ export function maillageDesMeubles(
       g.nI += gl.i.length;
     } else {
       // Posé sur un meuble : la sienne est au plateau.
-      const posee = ombreSurUnMeuble(p, poses, modeleDe, (q) => assiseDe(modeleDe(q), q.width, q.depth).appuis);
+      const posee = ombreSurUnMeuble(p, porteurs.length > 0 ? [...poses, ...porteurs] : poses, modeleDe, (q) => assiseDe(modeleDe(q), q.width, q.depth).appuis);
       if (posee) {
         const g = groupe('ombre', CODE_OMBRE, '#000000', 1, 0);
         g.parts.push({ gl: posee.gl, p, y: posee.y });
