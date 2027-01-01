@@ -45,10 +45,12 @@ afterEach(() => {
   jest.useRealTimers();
 });
 const editeur = () => t.root.findByType(FloorplanEditor);
+/** Un bouton de la fiche du meuble choisi. */
+const appuyer = (nom: string) => act(() => t.root.findAll((n) => n.props.accessibilityLabel === nom && typeof n.props.onPress === 'function')[0].props.onPress());
 
 it('un meuble verrouillé part d’un appui ; « Annuler » le rend, verrou compris', () => {
   act(() => editeur().props.onSelectObject(ids[0]));
-  act(() => editeur().props.onDeleteObject(ids[0]));
+  appuyer('Retirer le meuble');
   expect(useAlerte.getState().courante).toBeNull();
   expect(la(ids[0])).toBeUndefined();
   const dit = useAstuce.getState().courante!;
@@ -58,14 +60,16 @@ it('un meuble verrouillé part d’un appui ; « Annuler » le rend, verrou comp
 });
 
 it('un meuble libre part sans un mot, comme avant', () => {
-  act(() => editeur().props.onDeleteObject(ids[1]));
+  act(() => editeur().props.onSelectObject(ids[1]));
+  appuyer('Retirer le meuble');
   expect(la(ids[1])).toBeUndefined();
   expect([useAlerte.getState().courante, useAstuce.getState().courante]).toEqual([null, null]);
 });
 
 it('plusieurs d’un coup : le message compte ceux qui étaient verrouillés, et tout revient', () => {
   const combien = st().objects.length;
-  act(() => editeur().props.onSelectionMultiple(ids[0]));
+  act(() => editeur().props.onSelectObject(ids[0]));
+  appuyer('Choisir plusieurs meubles');
   for (const id of ids.slice(1)) act(() => editeur().props.onSelectObject(id));
   act(() => t.root.findByType(SelectionMeublesBar).props.onRetirer());
   expect(useAlerte.getState().courante).toBeNull();
