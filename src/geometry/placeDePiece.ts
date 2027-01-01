@@ -13,10 +13,11 @@
  */
 import type { ObjectData } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
+import { SUREPAISSEUR_FACADE } from './poche';
 import { perceeDans } from './apresLeGeste';
 import type { RoomKind } from './furniture';
 import { roomUse } from './nfc15100';
-import { epaisseurDe, pointOnSeg, segLength, type Pt, type RoomShape, type WallSeg } from './floorplan';
+import { demiFacesDe, epaisseurDe, faceDuCote, pointOnSeg, segLength, WALL_T, type Pt, type RoomShape, type WallSeg } from './floorplan';
 
 /** Entre axes de murs. */
 export interface Boite {
@@ -148,16 +149,30 @@ function dansLeMur(o: WallSeg, w: WallSeg, u: Pt): [number, number] | null {
   return t < 0.02 || s > segLength(w) - 0.02 ? null : [s, t];
 }
 
-/** Une baie que borde cette boîte : en entier, ou à cheval sur un de ses coins. */
+/** De l'axe d'un mur neuf à sa face ; et à celle de sa façade, qui gagne encore vers le dehors. */
+const DEMI_MUR = WALL_T / 2;
+const HORS_FACADE = DEMI_MUR + SUREPAISSEUR_FACADE;
+
+/** Une baie que borde cette boîte : en entier, ou à cheval sur un de ses coins, l'épaisseur des murs comprise. */
 function surUnCote(o: WallSeg, b: Boite): 'entiere' | 'a cheval' | null {
   for (const [k, l] of [['x', 'z'], ['z', 'x']] as const) {
     const [c0, c1, d0, d1] = k === 'x' ? [b.x0, b.x1, b.z0, b.z1] : [b.z0, b.z1, b.x0, b.x1];
     const [s, t] = [Math.min(o.a[l], o.b[l]), Math.max(o.a[l], o.b[l])];
     if (![c0, c1].some((c) => Math.abs(o.a[k] - c) < 0.25 && Math.abs(o.b[k] - c) < 0.25)) continue;
-    if (Math.min(t, d1) - Math.max(s, d0) < 0.02) continue;
-    return s > d0 - 0.02 && t < d1 + 0.02 ? 'entiere' : 'a cheval';
+    if (Math.min(t, d1 + HORS_FACADE) - Math.max(s, d0 - HORS_FACADE) < 0.005) continue;
+    return s > d0 + DEMI_MUR - 0.005 && t < d1 - DEMI_MUR + 0.005 ? 'entiere' : 'a cheval';
   }
   return null;
+}
+
+/**
+ * LA PIÈCE POSÉE MORD-ELLE SUR UNE BAIE ? L'aimant la déplace après le choix de
+ * sa place : sur le T3, des WC finissaient en travers de la porte d'entrée.
+ */
+export function mordUneBaie(siens: readonly WallSeg[], openings: readonly WallSeg[]): boolean {
+  const pts = siens.flatMap((w) => [w.a, w.b]);
+  const b: Boite = { x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)), z0: Math.min(...pts.map((p) => p.z)), z1: Math.max(...pts.map((p) => p.z)) };
+  return openings.some((o) => surUnCote(o, b) === 'a cheval');
 }
 
 /**
@@ -192,6 +207,31 @@ const enFace = (o: WallSeg, b: Boite): boolean => {
   const [d0, d1] = k === 'x' ? [b.x0, b.x1] : [b.z0, b.z1];
   return Math.min(Math.max(o.a[k], o.b[k]), d1) - Math.max(Math.min(o.a[k], o.b[k]), d0) > 0.05;
 };
+
+/**
+ * LES FAÇADES QUI ARRIVENT SUR LA DROITE DE CE MUR, le sien ou celui qui le suit : où est leur face de dehors, le
+ * long de `u` depuis `w.a`, et de quel côté est le dehors. Une pièce posée là
+ * la prolonge, au lieu d'y laisser une marche d'une demi-épaisseur.
+ */
+function bordsDeFacade(w: WallSeg, u: Pt, n: Pt, plan: Pick<Plan, 'walls' | 'rooms' | 'contours'>): { t: number; s: 1 | -1 }[] {
+  const le = (p: Pt) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z;
+  const hors = (p: Pt) => (p.x - w.a.x) * n.x + (p.z - w.a.z) * n.z;
+  return plan.walls.flatMap((f) => {
+    const lf = segLength(f);
+    if (f.id === w.id || f.type !== 'wall' || lf < 0.3) return [];
+    const uf = { x: (f.b.x - f.a.x) / lf, z: (f.b.z - f.a.z) / lf };
+    if (Math.abs(uf.x * u.x + uf.z * u.z) > 0.05) return [];
+    const [p, q] = Math.abs(hors(f.a)) < Math.abs(hors(f.b)) ? [f.a, f.b] : [f.b, f.a];
+    const siennes = plan.rooms.filter((r) => r.wallIds?.includes(f.id));
+    const contour = siennes.length === 1 ? plan.contours.get(siennes[0].id) : undefined;
+    // Elle s'arrête au mur et part du côté de la pièce d'en face : le long de l'autre, on ne s'aligne pas, on s'adosse.
+    if (!contour || Math.abs(hors(p)) > 0.1 || hors(q) > 0) return [];
+    const m = { x: (f.a.x + f.b.x) / 2, z: (f.a.z + f.b.z) / 2 };
+    const s = pointInPolygon({ x: m.x + u.x * 0.2, z: m.z + u.z * 0.2 }, contour) ? -1 : 1;
+    const dehors = s * (uf.x * u.z - uf.z * u.x) > 0 ? 1 : -1;
+    return [{ t: le(p) + s * faceDuCote(demiFacesDe(plan.walls, f), dehors), s } as const];
+  });
+}
 
 export interface Souhait {
   /** Ce mur-là, et lui seul : celui qu'on a touché. */
@@ -263,9 +303,15 @@ export function placeALaCloison(
       const ou = dansLeMur(o, w, u);
       return ou ? [{ o, s: ou[0], t: ou[1] }] : [];
     });
-    // D'un coin à l'autre du mur, de part et d'autre de ses baies, et entre les deux.
-    const departs = [0, L - long, (L - long) / 2];
-    for (const { o, s, t } of baies) departs.push(...(veutLeDehors(o) ? [t + 0.1, s - 0.1 - long] : [(s + t - long) / 2]));
+    const facades = bordsDeFacade(w, u, n, plan);
+    // Au droit des façades qui le bordent, d'un coin à l'autre du mur, de part et d'autre de ses baies, et entre les deux.
+    const departs = [...facades.map(({ t, s }) => (s > 0 ? t - DEMI_MUR - long : t + DEMI_MUR)), 0, L - long, (L - long) / 2];
+    /** Une marche de quelques centimètres avec la façade d'à côté : ni alignée, ni en retrait. */
+    const enMarche = (d: number) => facades.some(({ t, s }) => {
+      const ecart = Math.abs((s > 0 ? d + long + DEMI_MUR : d - DEMI_MUR) - t);
+      return ecart > 0.01 && ecart < 0.2;
+    });
+    for (const { o, s, t } of baies) departs.push(...(veutLeDehors(o) ? [t + HORS_FACADE, s - HORS_FACADE - long] : [(s + t - long) / 2]));
     if (doigt) {
       const sous = (doigt.x - w.a.x) * u.x + (doigt.z - w.a.z) * u.z - long / 2;
       // Un coin tout près : elle s'y aligne. Sinon, pile sous le doigt.
@@ -281,11 +327,13 @@ export function placeALaCloison(
         { x: w.a.x + u.x * d + n.x * axe, z: w.a.z + u.z * d + n.z * axe },
         { x: w.a.x + u.x * (d + long) + n.x * (axe + creux), z: w.a.z + u.z * (d + long) + n.z * (axe + creux) },
       ];
-      const b: Boite = { x0: Math.min(p.x, q.x), x1: Math.max(p.x, q.x), z0: Math.min(p.z, q.z), z1: Math.max(p.z, q.z) };
+      // Ses cotes, autour de son milieu : d'un coin à l'autre d'un mur penché de 0,4°, un garage perdait 3 cm.
+      const [milieu, dx, dz] = [{ x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 }, (couche ? long : creux) / 2, (couche ? creux : long) / 2];
+      const b: Boite = { x0: milieu.x - dx, x1: milieu.x + dx, z0: milieu.z - dz, z1: milieu.z + dz };
       if (!estLibre(b, cloisons, contours)) continue;
       if (sauf.some((v) => Math.abs(v.x0 - b.x0) + Math.abs(v.z0 - b.z0) < 0.05)) continue;
       // Soudée, elle vient jusqu'au trait du mur relevé : ces sept centimètres sont libres aussi.
-      const jusquAuTrait = axe > 0 && coinsDe(b).map((c) => (Math.abs((c.x - w.a.x) * n.x + (c.z - w.a.z) * n.z - axe) < 1e-6 ? { x: c.x - n.x * axe, z: c.z - n.z * axe } : c));
+      const jusquAuTrait = axe > 0 && coinsDe(b).map((c) => ((c.x - w.a.x) * n.x + (c.z - w.a.z) * n.z < axe + creux / 2 ? { x: c.x - n.x * axe, z: c.z - n.z * axe } : c));
       if (jusquAuTrait && !rectangleLibre(jusquAuTrait, cloisons, contours)) continue;
       // Ni devant une fenêtre : la pièce d'à côté la boucherait à trente centimètres.
       if (fenetres.some((o) => traverse(o.a, o.b, coinsDe(rentree(b, -DEVANT)), 0) && !traverse(o.a, o.b, coinsDe(rentree(b, -0.25)), 0) && enFace(o, b))) continue;
@@ -313,6 +361,7 @@ export function placeALaCloison(
         (genee ? 3 : 0) +
         (partage < MUR_POUR_UNE_PORTE && partage < long - 0.01 ? 3 : 0) +
         (coins > 0 ? -0.5 : 0) +
+        (enMarche(d) ? 2 : 0) +
         (aire(apres) - aire(tout)) * 0.04 +
         Math.hypot(c.x - vers.x, c.z - vers.z) * 0.15;
       if (note >= laNote - 1e-9) continue;

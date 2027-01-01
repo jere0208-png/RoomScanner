@@ -129,10 +129,18 @@ function face(
   const fG = facesGarde.get(garde.id);
   // Un mur entre deux pièces : rien ne dit où est son dedans. Trait sur trait, comme avant.
   if (!sensNeuf) return { n, ecart, cible: 0, dos: false, sens: 1, commun };
-  // Le même dedans, côte à côte : ils s'alignent, trait sur trait, et leurs coins se rejoignent.
-  if (sensGarde === sensNeuf) return { n, ecart, cible: 0, dos: false, sens: sensNeuf, commun };
   const vers = { x: n.x * sensNeuf, z: n.z * sensNeuf };
   const nuNeuf = duCote(neuf, fN, vers);
+  /*
+    Le même dedans, côte à côte : ils s'alignent, trait sur trait, et leurs
+    coins se rejoignent. Mais le trait d'un mur relevé est sa face, celui d'un
+    mur dessiné son axe : là, c'est le nu qui s'aligne, sinon la façade
+    faisait une marche d'une demi-épaisseur (01/01/2027).
+  */
+  if (sensGarde === sensNeuf) {
+    const surSaFace = dUneFace(garde, fG) && duCote(garde, fG, vers) < 1e-6;
+    return { n, ecart, cible: surSaFace ? -sensNeuf * nuNeuf : 0, dos: false, sens: sensNeuf, commun };
+  }
   const derriere = duCote(garde, fG, vers);
   const e = derriere > 1e-6 && dUneFace(garde, fG) ? epaisseurCommune(neuf, garde, fG) : derriere;
   return { n, ecart, cible: sensNeuf * (e - nuNeuf), dos: true, sens: sensNeuf, commun };
@@ -158,7 +166,7 @@ export function rattraper(
   ).map((c) => c.map(glisse));
   const autres = murs.filter((w) => w.type === 'wall' && !miens.has(w.id) && niveauDe(w) === niveau);
   const contoursGarde = contoursDe(autres, pieces.filter((r) => !groupe.has(r.id)));
-  const ecarts: { n: Pt; e: number }[] = [];
+  const tous: { n: Pt; e: number; dos: boolean }[] = [];
   for (const w of murs) {
     if (!miens.has(w.id) || w.type !== 'wall') continue;
     const neuf = { ...w, a: glisse(w.a), b: glisse(w.b) };
@@ -167,9 +175,13 @@ export function rattraper(
       // Bout à bout, d'un coin à l'autre de la cloison qui va les séparer : ils s'alignent encore.
       if (!f || f.commun < -(0.2 + WALL_T)) continue;
       const e = f.ecart - f.cible;
-      if (Math.abs(e) < AIMANT && Math.abs(e) > 1e-9) ecarts.push({ n: f.n, e });
+      if (Math.abs(e) < AIMANT && (Math.abs(e) > 1e-9 || f.cible !== 0)) tous.push({ n: f.n, e, dos: f.dos });
     }
   }
+  // Tirée autant d'un côté que de l'autre par deux façades, elle est coin sur coin : en choisir une doublerait la marche en face.
+  const contraire = (p: { n: Pt; e: number }, q: { n: Pt; e: number }) =>
+    Math.abs(p.e) > 1e-3 && Math.hypot(p.n.x * p.e + q.n.x * q.e, p.n.z * p.e + q.n.z * q.e) < 1e-3;
+  const ecarts = tous.filter((p) => p.dos || !tous.some((q) => !q.dos && contraire(p, q)));
   if (ecarts.length === 0) return { x: 0, z: 0 };
   ecarts.sort((p, q) => Math.abs(p.e) - Math.abs(q.e));
   const [premier] = ecarts;
@@ -220,6 +232,54 @@ export function accrocher<W extends WallSeg, R extends Piece>(
   */
   const facesGarde = facesDesMurs(fixes);
   const faits = new Set<string>();
+  /** Le mur `neuf` passe sur la droite de `garde`, et ceux qui s'y arrêtent le suivent. */
+  const poserSurLaDroite = (neuf: W, garde: W, corps: Partial<WallSeg>) => {
+    // Le mur entier glisse d'un bloc : ses morceaux, bout à bout sur la même droite.
+    const u = unitaire(garde);
+    const uN = unitaire(neuf);
+    const surLaDroite = (p: Pt) => Math.abs((p.x - neuf.a.x) * uN.z - (p.z - neuf.a.z) * uN.x) < ICI;
+    const chaine = new Set([neuf.id]);
+    const bouts: Pt[] = [neuf.a, neuf.b];
+    const touche = (p: Pt) => bouts.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < ICI);
+    for (let n = 0; n !== chaine.size; ) {
+      n = chaine.size;
+      for (const w of ws) {
+        if (chaine.has(w.id) || !miens.has(w.id) || w.type !== 'wall' || !surLaDroite(w.a) || !surLaDroite(w.b)) continue;
+        if (!touche(w.a) && !touche(w.b)) continue;
+        chaine.add(w.id);
+        bouts.push(w.a, w.b);
+      }
+    }
+    const droit = (p: Pt): Pt => {
+      const k = scal({ x: p.x - garde.a.x, z: p.z - garde.a.z }, u);
+      return { x: garde.a.x + u.x * k, z: garde.a.z + u.z * k };
+    };
+    const miensIci = ws.filter((w) => miens.has(w.id) && w.type === 'wall' && !chaine.has(w.id));
+    const arrive = (p: Pt): Pt => {
+      // Le mur qui s'y arrête se prolonge dans SON sens : un pan coupé garde son angle.
+      for (const w of miensIci) {
+        if (Math.hypot(w.a.x - p.x, w.a.z - p.z) > ICI && Math.hypot(w.b.x - p.x, w.b.z - p.z) > ICI) continue;
+        const q = prolonger(w, garde.a, u);
+        if (q) return q;
+      }
+      return droit(p);
+    };
+    const nouveaux = bouts.map((p) => ({ de: p, a: arrive(p) }));
+    const bouge = (p: Pt): Pt => nouveaux.find((x) => Math.hypot(x.de.x - p.x, x.de.z - p.z) < ICI)?.a ?? p;
+    const m = { x: (neuf.a.x + neuf.b.x) / 2, z: (neuf.a.z + neuf.b.z) / 2 };
+    const M = droit(m);
+    ws = ws.map((w) => {
+      if (w.type !== 'wall' || !miens.has(w.id)) return w;
+      if (chaine.has(w.id)) {
+        const avant = decales.get(w.id) ?? { x: 0, z: 0 };
+        decales.set(w.id, { x: avant.x + M.x - m.x, z: avant.z + M.z - m.z });
+        return propre({ ...w, ...corps, a: bouge(w.a), b: bouge(w.b) });
+      }
+      const [a, b] = [bouge(w.a), bouge(w.b)];
+      return a === w.a && b === w.b ? w : { ...w, a, b };
+    });
+    for (const x of chaine) faits.add(x);
+  };
   for (const id of miens) {
     for (const { id: idGarde } of fixes) {
       const neuf = ws.find((w) => w.id === id);
@@ -227,8 +287,14 @@ export function accrocher<W extends WallSeg, R extends Piece>(
       if (!neuf || !garde || neuf.type !== 'wall') continue;
       const facesNeuf = facesDesMurs(ws.filter((w) => miens.has(w.id)));
       const f = face(neuf, garde, facesNeuf, facesGarde, contoursNeuf, contoursGarde);
-      if (!f || !f.dos || f.commun < PART_COMMUNE) continue;
       const fG = facesGarde.get(garde.id);
+      if (f && !f.dos && !faits.has(id) && f.cible !== 0 && Math.abs(f.ecart - f.cible) < INVISIBLE && Math.abs(f.commun) < 0.2) {
+        // Il continue une façade relevée : même face, même épaisseur, un seul mur d'un bout à l'autre.
+        const vu = { x: f.n.x * f.sens, z: f.n.z * f.sens };
+        poserSurLaDroite(neuf, garde, { auNu: undefined, deuxFaces: undefined, vu, faceTenue: true, epaisseur: garde.epaisseur ?? neuf.epaisseur });
+        continue;
+      }
+      if (!f || !f.dos || f.commun < PART_COMMUNE) continue;
       const mince = dUneFace(garde, fG) && duCote(garde, fG, { x: f.n.x * f.sens, z: f.n.z * f.sens }) > 1e-6;
       const manque = (f.ecart - f.cible) * f.sens;
       const prevue = epaisseurCommune(neuf, garde, fG);
@@ -252,7 +318,6 @@ export function accrocher<W extends WallSeg, R extends Piece>(
         LA CLOISON D'UN SEUL CORPS : ce qui dépasse du mur gardé garde son
         épaisseur du même côté, sinon le nu ferait une marche au coin du voisin.
       */
-      const u = unitaire(garde);
       const corps: Partial<WallSeg> = mince
         ? {
             auNu: undefined,
@@ -264,50 +329,7 @@ export function accrocher<W extends WallSeg, R extends Piece>(
         : dUneFace(garde, fG)
           ? {}
           : { ...(neuf.auNu ? { auNu: true } : { deuxFaces: true }), vu: undefined, faceTenue: undefined, epaisseur: garde.epaisseur };
-      // Le mur entier glisse d'un bloc : ses morceaux, bout à bout sur la même droite.
-      const uN = unitaire(neuf);
-      const surLaDroite = (p: Pt) => Math.abs((p.x - neuf.a.x) * uN.z - (p.z - neuf.a.z) * uN.x) < ICI;
-      const chaine = new Set([neuf.id]);
-      const bouts: Pt[] = [neuf.a, neuf.b];
-      const touche = (p: Pt) => bouts.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < ICI);
-      for (let n = 0; n !== chaine.size; ) {
-        n = chaine.size;
-        for (const w of ws) {
-          if (chaine.has(w.id) || !miens.has(w.id) || w.type !== 'wall' || !surLaDroite(w.a) || !surLaDroite(w.b)) continue;
-          if (!touche(w.a) && !touche(w.b)) continue;
-          chaine.add(w.id);
-          bouts.push(w.a, w.b);
-        }
-      }
-      const droit = (p: Pt): Pt => {
-        const k = scal({ x: p.x - garde.a.x, z: p.z - garde.a.z }, u);
-        return { x: garde.a.x + u.x * k, z: garde.a.z + u.z * k };
-      };
-      const miensIci = ws.filter((w) => miens.has(w.id) && w.type === 'wall' && !chaine.has(w.id));
-      const arrive = (p: Pt): Pt => {
-        // Le mur qui s'y arrête se prolonge dans SON sens : un pan coupé garde son angle.
-        for (const w of miensIci) {
-          if (Math.hypot(w.a.x - p.x, w.a.z - p.z) > ICI && Math.hypot(w.b.x - p.x, w.b.z - p.z) > ICI) continue;
-          const q = prolonger(w, garde.a, u);
-          if (q) return q;
-        }
-        return droit(p);
-      };
-      const nouveaux = bouts.map((p) => ({ de: p, a: arrive(p) }));
-      const bouge = (p: Pt): Pt => nouveaux.find((x) => Math.hypot(x.de.x - p.x, x.de.z - p.z) < ICI)?.a ?? p;
-      const m = { x: (neuf.a.x + neuf.b.x) / 2, z: (neuf.a.z + neuf.b.z) / 2 };
-      const M = droit(m);
-      ws = ws.map((w) => {
-        if (w.type !== 'wall' || !miens.has(w.id)) return w;
-        if (chaine.has(w.id)) {
-          const avant = decales.get(w.id) ?? { x: 0, z: 0 };
-          decales.set(w.id, { x: avant.x + M.x - m.x, z: avant.z + M.z - m.z });
-          return propre({ ...w, ...corps, a: bouge(w.a), b: bouge(w.b) });
-        }
-        const [a, b] = [bouge(w.a), bouge(w.b)];
-        return a === w.a && b === w.b ? w : { ...w, a, b };
-      });
-      for (const x of chaine) faits.add(x);
+      poserSurLaDroite(neuf, garde, corps);
     }
   }
   const soude = souderLesRecouvrements(ws, rooms, miens, undefined, (neuf, garde) => regles.get(cle(neuf, garde)) ?? {});
