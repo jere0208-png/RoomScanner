@@ -155,3 +155,31 @@ it('un cadre de vingt centimètres se glisse par son milieu : les poignées ne l
   expect(style('poignee-droite').width).toBeGreaterThanOrEqual(44);
   expect(style(NOM()).width).toBeGreaterThanOrEqual(44);
 });
+
+it('un mur vu de loin : l’étagère qu’on tire suit le doigt, aucun repère ne la retient longtemps ; lâchée, la barre revient', () => {
+  const loin = { w: 180, h: 874 };
+  const v = vueDuMur(FACE, loin, { haut: 127, bas: 290 });
+  const o2 = cameraOrbite(v.vue, v.cadre.centre, v.cadre.rayon, loin, 2.5);
+  const canape = objetNeuf(catalogItem('canape') ?? catalogItem('canape3')!, 'r', FACE, { x: 2.1, y: 0, w: 1.8, h: 0.85, d: 0.9 }, 0);
+  act(() => {
+    useScanStore.setState({ objects: [...st().objects, { ...canape, id: 'canape' }] });
+    r.update(arbre({ cadre: v.cadre }));
+    r.update(React.cloneElement(arbre({ cadre: v.cadre }), { vue: { cle: 'c', orbite: o2, layout: loin, scene: { meubles: [], appareils: [], rooms: [] } as never, posee: true, decaler } }));
+  });
+  const p = (x: number) => projeterParLaCamera(o2, pointDuMur(FACE, x, 1.5), loin);
+  const e = (x: number) => { const q = evt(x, p(2).sy); q.nativeEvent.locationX = 22; q.nativeEvent.locationY = 22; return q; };
+  const x0 = p(2.5).sx;
+  act(() => zone('poignee-droite').props.onResponderGrant(e(x0)));
+  let [fige, pire] = [0, 0];
+  for (let i = 5; i <= 50; i++) {
+    const n = mockRecu.length;
+    act(() => { zone('poignee-droite').props.onResponderMove(e(x0 + i)); jest.advanceTimersByTime(20); });
+    fige = mockRecu.length > n ? 0 : fige + 1;
+    pire = Math.max(pire, fige);
+  }
+  const mots = () => JSON.stringify(r.toJSON());
+  expect(mots()).not.toMatch(/Remplacer/);
+  act(() => zone('poignee-droite').props.onResponderRelease(e(x0 + 50)));
+  expect(mots()).toMatch(/Remplacer/);
+  expect(pire).toBeLessThanOrEqual(16);
+});

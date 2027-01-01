@@ -519,6 +519,13 @@ export function aimantsDuMur(
   return out;
 }
 
+/**
+ * Jusqu'où un repère attire, en mètres : sept points, huit centimètres au plus.
+ * À dix points, sur un mur entier vu de loin, c'était vingt-sept centimètres de
+ * chaque côté : filmée, l'étagère qu'on tirait restait collée sept dixièmes de seconde.
+ */
+export const porteeDeLAimant = (pointsParMetre: number): number => Math.min(7 / pointsParMetre, 0.08);
+
 /** Tenu par un aimant, on s'en détache un peu plus loin qu'on n'y est venu : il ne tremble pas au seuil. */
 const TENUE = 1.6;
 

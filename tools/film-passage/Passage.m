@@ -238,6 +238,22 @@
   attendre(s);
 }
 
+/** Une seconde après le lâcher, la barre de l'objet est-elle revenue à l'écran ? Lu dans la photo, sans interroger l'app : l'interroger la réveille. */
+- (void)barreRevenue {
+  CGImageRef i = XCUIScreen.mainScreen.screenshot.image.CGImage;
+  size_t w = CGImageGetWidth(i), h = CGImageGetHeight(i), n = 0;
+  uint8_t *o = calloc(w * h, 4);
+  CGColorSpaceRef rvb = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(o, w, h, 8, w * 4, rvb, kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), i);
+  for (size_t y = h * 0.9; y < h * 0.97; y++)
+    for (size_t x = w * 0.05; x < w * 0.95; x++) n += o[(y * w + x) * 4 + 1] < 90;
+  CGContextRelease(c);
+  CGColorSpaceRelease(rvb);
+  free(o);
+  dire([NSString stringWithFormat:@"barre %@ (%zu points sombres)", n > 800 ? @"revenue" : @"ABSENTE", n]);
+}
+
 /** Poser une étagère au mur, la promener, l'étirer : le doigt ne doit jamais attendre (voir `geste.py`). */
 - (void)testMur {
   [self ouvrirLExemple];
@@ -260,7 +276,9 @@
     dire(@"geste glisse");
     jouer(@[ ligne(a, CGPointMake(a.x + (k % 2 ? -90 : 90), a.y + (k % 2 ? -8 : 8)), 120) ], 2);
     dire(@"fin");
-    attendre(2);
+    attendre(1);
+    [self barreRevenue];
+    attendre(1);
   }
   for (int k = 0; k < 3; k++) {
     CGRect r = [self trouver:@"Bout droit.*"].frame;
@@ -268,7 +286,9 @@
     dire(@"geste tire");
     jouer(@[ ligne(a, CGPointMake(a.x + (k % 2 ? -50 : 50), a.y), 120) ], 2);
     dire(@"fin");
-    attendre(2);
+    attendre(1);
+    [self barreRevenue];
+    attendre(1);
   }
   [self toucherMot:@"Terminer" puis:4];
 }

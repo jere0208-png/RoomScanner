@@ -32,6 +32,7 @@ import {
   murDeLObjet,
   placeDuDouble,
   pointDuMur,
+  porteeDeLAimant,
   poseSurLeMur,
   premierePlace,
   rayonDuDoigt,
@@ -111,8 +112,6 @@ interface Vif {
   doigt: { x: number; y: number };
 }
 
-/** Jusqu'où un repère attire, en points : la moitié d'un bout de doigt. */
-const ATTIRE = 10;
 const POIGNEE = 44;
 const H_BARRE = 64;
 const H_TIROIR = 226;
@@ -240,7 +239,7 @@ export function PoserAuMur({
     const q = auMur(x, y);
     if (!q) return;
     const rep = reperesDe(m.o.modele);
-    const seuil = ATTIRE / echelle;
+    const seuil = porteeDeLAimant(echelle);
     let r;
     if (m.main === 'glisse') {
       r = glisserAuMur(face, m.debut, { x: q.x + m.ecart.x, y: q.y + m.ecart.y }, rep, {
