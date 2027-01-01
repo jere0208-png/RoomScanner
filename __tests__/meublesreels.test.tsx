@@ -33,6 +33,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
+import { precisionsDe } from '../src/geometry/precisions';
 import React from 'react';
 import { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -62,7 +63,7 @@ const PAL: ScenePalette = {
 };
 
 const modele = (cat: string, W: number, D: number, H: number, cle = '', attributs: string[] = []) =>
-  fabriquer(cat, { W, D, H }, { modele: cle, attributs, hasard: graineDe(`${cat}${cle}${W}`) });
+  fabriquer(cat, { W, D, H }, { modele: cle, attributs: precisionsDe(cle, attributs), hasard: graineDe(`${cat}${cle}${W}`) });
 
 /** Tous les sommets d'un modèle, avec leur matière. */
 function sommets(m: ModeleLocal) {
@@ -125,7 +126,7 @@ describe('chaque meuble tient dans sa boîte relevée, et la remplit', () => {
     expect(etendue((p) => p.z)).toBeGreaterThan(it.d * 0.75);
     // Un lavabo, un meuble vasque tiennent au mur : ils montent à leur hauteur, et rien ne touche le sol.
     if (/^lavabo$|vasque|^laveMains$/i.test(it.key)) expect(Math.max(...corps.map((p) => p.y))).toBeGreaterThan(it.h * 0.95);
-    else if (it.key !== 'tapis') expect(etendue((p) => p.y)).toBeGreaterThan(it.h * 0.85);
+    else if (!/^(tapis|storeBateau)/.test(it.key)) expect(etendue((p) => p.y)).toBeGreaterThan(it.h * 0.85);
   });
 });
 

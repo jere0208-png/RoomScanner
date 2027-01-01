@@ -12,6 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({ getItem: jest.fn
 import { appartementExemple } from '../src/data/exemple';
 import { AMBIANCES, paletteDe } from '../src/geometry/ambiances';
 import { CATALOG_ITEMS } from '../src/geometry/catalogue';
+import { fabriquer } from '../src/geometry/modeles3d';
 import { LUMINAIRES, luminaireDe } from '../src/geometry/luminaires';
 import { buildScene, type ScenePalette } from '../src/geometry/scene3d';
 import { useScanStore } from '../src/store/scanStore';
@@ -131,6 +132,27 @@ describe('ce qu’on ajoute ensuite', () => {
     st().setObjectTeinte(id, '#123456');
     expect(meuble(id)).toMatchObject({ teinte: '#123456' });
     expect(vue().get(id)![0]).toBe('#123456');
+  });
+
+  it('un plateau choisi passe devant l’ambiance ; un linge choisi aussi ; « Annuler » rend la teinte', () => {
+    appliquer('nature');
+    const t = poser('tableMetal');
+    expect(meuble(t).accord?.teinte).toBe(nature.bois);
+    st().reglerMeuble(t, 'Plateau', 'marbre');
+    expect(meuble(t).attributes).toEqual(['Plateau:marbre']);
+    expect(meuble(t).accord).toBeNull();
+    st().undo();
+    expect(meuble(t).accord?.teinte).toBe(nature.bois);
+    const empreinte = (modele: string, accord: object, attributs: string[] = []) => {
+      const i = CATALOG_ITEMS.find((x) => x.key === modele)!;
+      return JSON.stringify(fabriquer(i.category, { W: i.w, D: i.d, H: i.h }, { modele, attributs, hasard: () => 0.5, ...accord }).groupes);
+    };
+    // Le lit prend les coussins de l'ambiance ; son linge choisi les reprend.
+    expect(empreinte('lit160', { accent: '#123456' })).not.toBe(empreinte('lit160', {}));
+    expect(empreinte('lit160', { accent: '#123456' }, ['Linge:bleu'])).toBe(empreinte('lit160', {}, ['Linge:bleu']));
+    // Les pieds d'un fauteuil prennent son bois ; le bois choisi les reprend.
+    expect(empreinte('fauteuilScandinave', { bois: '#123456' })).not.toBe(empreinte('fauteuilScandinave', {}));
+    expect(empreinte('fauteuilScandinave', { bois: '#123456' }, ['Bois:noyer'])).toBe(empreinte('fauteuilScandinave', {}, ['Bois:noyer']));
   });
 
   it('remplacé par un autre, il prend la teinte de sa nouvelle nature', () => {

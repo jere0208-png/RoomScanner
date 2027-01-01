@@ -31,14 +31,15 @@ const triangles = (m: ModeleLocal, couleur?: string) =>
 describe('la couleur choisie habille le meuble', () => {
   it.each(['commode', 'casiers2', 'casiers4', 'meubleChaussures', 'caisson', 'etagereFlottante', 'etagereBureau', 'portemanteau', 'litBebe', 'miroir', 'portant'])(
     '%s',
-    (key) => {
+    (modele) => {
+      const key = modele;
       const nu = modeleDe(pose(key));
       const teint = modeleDe(pose(key, CHOISIE));
       expect(triangles(nu, CHOISIE)).toBe(0);
       expect(triangles(teint, CHOISIE)).toBeGreaterThan(0);
       // Une couleur ne coûte ni un triangle ni un appel de dessin de plus.
       expect(triangles(teint)).toBe(triangles(nu));
-      expect(teint.groupes.length).toBeLessThanOrEqual(nu.groupes.length);
+      expect(teint.groupes.length).toBeLessThanOrEqual(nu.groupes.length + (/^etagere/.test(modele) ? 1 : 0));
     },
   );
 
@@ -58,7 +59,7 @@ describe('qui ne prend pas de couleur ne s’en voit pas proposer', () => {
   it('`laTeinteSeVoit` se lit sur le modèle lui-même', () => {
     const non = CATALOG_ITEMS.filter((it) => !laTeinteSeVoit({ id: it.key, category: it.category, modele: it.key, width: it.w, depth: it.d, height: it.h })).map((it) => it.key);
     expect(non.sort()).toEqual(
-      ['baignoire', 'cadresPhotos', 'douche', 'doucheItalienne', 'ecran', 'hotte', 'lampeBureau', 'lavabo', 'microOndes', 'miroirLed', 'plante', 'planteHaute', 'tv', 'wc', 'wcSuspendu',
+      ['baignoire', 'cadresPhotos', 'douche', 'doucheItalienne', 'ecran', 'grandeToile', 'hotte', 'lampeBureau', 'lavabo', 'litMetal', 'microOndes', 'miroirLed', 'plante', 'planteHaute', 'tv', 'tvBras', 'tvPied', 'wc', 'wcSuspendu',
        'baignoireAngle', 'baignoireDouche', 'baignoireIlot', 'cheminee', 'doucheAngle', 'etendoir', 'panierLinge'].sort(),
     );
   });

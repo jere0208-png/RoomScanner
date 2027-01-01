@@ -20,6 +20,7 @@ import { pieceDuCote, type Fixture } from './electrical';
 import { roomOf, type Pt, type RoomShape, type WallSeg } from './floorplan';
 import { contexteDuPoint } from './lumieres';
 import { roomUse, type RoomUse } from './nfc15100';
+import { laTeinteCouvre } from './reglagesDuMeuble';
 import { modeleVu, type RoomKind } from './furniture';
 
 /** Les couleurs d'une ambiance, par ce qu'elles habillent. */
@@ -130,9 +131,12 @@ export function sans<T extends object, K extends string>(x: T, ...champs: K[]): 
   return reste as Omit<T, K>;
 }
 
+/** La personne a choisi son cuir ou son marbre : une teinte d'ambiance les recouvrirait. */
+const matiereChoisie = (o: ObjectData): boolean => (o.attributes ?? []).some((a) => laTeinteCouvre(modeleVu(o), a.slice(0, a.indexOf(':'))));
+
 /** Un meuble mis à l'ambiance, ou rendu à lui-même (`p` absente). Le même objet quand rien ne change. */
 export function accorderLeMeuble<T extends ObjectData>(o: T, p: Palette | null, usage?: RoomUse): T {
-  if (o.teinte || o.accord === null) return o;
+  if (o.teinte || o.accord === null || matiereChoisie(o)) return o;
   const neuf = p ? accordDuMeuble(o, p, usage) : null;
   const avant = o.accord;
   if (neuf ? avant && (['teinte', 'accent', 'second', 'bois'] as const).every((k) => neuf[k] === avant[k]) : !avant) return o;
