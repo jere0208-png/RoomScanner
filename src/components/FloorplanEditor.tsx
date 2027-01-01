@@ -4991,7 +4991,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       if (ecart > libre / 2) return false;
     }
     // Deux dessins sous le doigt, la lampe et son chevet : on demande, comme partout.
-    const dessous = autour.filter((x) => x.ecart === 0);
+    // De même entre deux symboles frôlés d'aussi près, deux prises dos à dos : aucun n'est le plus proche.
+    const symbole = (x: CibleDuPlan) => /^(appareil|plafond):/.test(x.cle);
+    const dessous = autour.filter((x) => x.ecart === 0 || (!x.hors && symbole(sien) && symbole(x) && x.ecart! - ecart < 1));
     if (dessous.length > 1) demander(p, dessous);
     // Un passage libre cède encore au nom posé contre lui.
     else if (sien.cle.startsWith('baie:')) appuiSurLaBaie(sien.cle.slice('baie:'.length));
