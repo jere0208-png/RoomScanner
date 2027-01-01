@@ -133,6 +133,27 @@ export interface ObjectData {
    * « StorageType:shelf »… Le modèle 3D s'en sert pour choisir sa forme.
    */
   attributes?: string[];
+  /** LE DESSUS D'UN MEUBLE BAS, case par case. Lu à la fin du scan, jamais gardé au plan (voir `geometry/cuisineRelevee`). */
+  plateau?: PlateauLu;
+  /** Où finit vraiment la façade d'un meuble haut, en mètres sous son dessus. Lue devant le mur (`geometry/facades`), jamais gardée. */
+  facade?: number;
+  /** Une hotte vue au-dessus de ce meuble bas : de `u0` à `u1` sur sa largeur (x local, m). Même lecture. */
+  hotte?: { u0: number; u1: number };
+}
+
+/**
+ * LE DESSUS D'UN MEUBLE BAS, vu par l'iPhone (`RoomScanDessus.swift`). Ligne par
+ * ligne, de la façade au mur ; de gauche à droite sur sa largeur (x local).
+ */
+export interface PlateauLu {
+  cols: number;
+  rows: number;
+  /** La clarté de chaque case, 0 à 255 ; −1 : pas assez vue. */
+  clarte: number[];
+  /** Part des vues (%) où la surface est plus basse que le plan : la cuve d'un évier. */
+  creux?: number[];
+  /** Part des vues (%) où le LiDAR n'était sûr de rien. Pour le diagnostic : rien ne s'en décide encore. */
+  muets?: number[];
 }
 
 /** Relevé colorimétrique du sol de la pièce. */
@@ -603,6 +624,8 @@ export interface ScanResult {
    * (`geometry/traversee`) : la pièce derrière n'est pas relevée.
    */
   portesVersNonReleve?: string[];
+  /** LES « PORTES » DONT LA PROFONDEUR EST CELLE D'UNE VITRE — posé côté JS (`geometry/baieOuPorte`). */
+  vitres?: string[];
   /**
    * CE QUE ROOMPLAN DIT DE CHAQUE PIÈCE (iOS 17) : son type
    * (`kitchen`, `bathroom`, `bedroom`, `livingRoom`, `diningRoom`,
