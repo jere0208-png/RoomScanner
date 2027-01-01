@@ -870,7 +870,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     DispatchQueue.main.asyncAfter(deadline: finDuReveil) { [weak self] in
       guard let self = self else { return }
       // Tant que la première image se prépare, on ne touche à rien.
-      if self.phase == .prepare { self.finDuReveil = DispatchTime.now() + 0.3 }
+      if self.phase == .prepare {
+        self.finDuReveil = DispatchTime.now() + 0.3
+        self.relancerLeDessin()
+      }
       if DispatchTime.now() < self.finDuReveil {
         self.planifierSommeil()
         return
@@ -878,6 +881,22 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       self.sommeilPrevu = false
       self.vue.isPlaying = false
     }
+  }
+
+  /**
+   UNE IMAGE QUI N'A MÊME PAS COMMENCÉ se redemande : changer de place endort parfois
+   le dessin, et la maquette attendait qu'une autre vue le réveille (20 s, film du
+   01/01/2027). Commencée, on n'y touche plus : voir plus bas.
+   */
+  private func relancerLeDessin() {
+    verrouDeCourse.lock()
+    let parti = dessinParti
+    verrouDeCourse.unlock()
+    guard !parti else { return }
+    journal.noter("relance \(cle)")
+    vue.isPlaying = false
+    vue.isPlaying = true
+    vue.setNeedsDisplay()
   }
 
   /*
@@ -1621,9 +1640,13 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       vue.scene = scene
       vue.pointOfView = oeil
       SCNTransaction.flush()
-      if let ici = ici { mettreALAbri(ici) }
       phase = vide ? .libre : .prepare
+      // Occupée avant d'entrer dans la fenêtre : ses marges et sa taille y touchaient encore la scène.
       vue.occupee = phase == .prepare
+      if let ici = ici {
+        mettreALAbri(ici)
+        SCNTransaction.flush()
+      }
     }
     if !premiereAnnoncee && !gBati.childNodes.isEmpty {
       verrouDeCourse.lock()
