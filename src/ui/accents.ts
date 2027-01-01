@@ -71,19 +71,20 @@ export const ACCENTS: Accent[] = [
     nom: 'Bleu',
     // Les teintes d'origine du thème, écrites ici : voir l'import de type.
     clair: { blue: '#1F5BFF', blueDark: '#0E3FD8', blueSoft: '#EBF0FF', bleuTexte: '#1C56F5' },
-    sombre: { blue: '#3D77FF', blueDark: '#2A5CE8', blueSoft: '#17264A', bleuTexte: '#8AB0FF' },
+    // En sombre, chaque bouton porte du blanc à 4,5 au moins (`blancsurbleuensombre`).
+    sombre: { blue: '#2F6BF5', blueDark: '#2A5CE8', blueSoft: '#17264A', bleuTexte: '#8AB0FF' },
   },
   {
     cle: 'indigo',
     nom: 'Indigo',
     clair: { blue: '#5A4CF0', blueDark: '#3F31D6', blueSoft: '#EEECFE', bleuTexte: '#5A4CF0' },
-    sombre: { blue: '#7C6FFF', blueDark: '#5A4CF0', blueSoft: '#211C46', bleuTexte: '#ABA3FF' },
+    sombre: { blue: '#6B5DF7', blueDark: '#5A4CF0', blueSoft: '#211C46', bleuTexte: '#ABA3FF' },
   },
   {
     cle: 'prune',
     nom: 'Prune',
     clair: { blue: '#9A3FA8', blueDark: '#7B2C88', blueSoft: '#F9EDFB', bleuTexte: '#9A3FA8' },
-    sombre: { blue: '#B764C4', blueDark: '#9A3FA8', blueSoft: '#331539', bleuTexte: '#DE9FE8' },
+    sombre: { blue: '#A64FB4', blueDark: '#9A3FA8', blueSoft: '#331539', bleuTexte: '#DE9FE8' },
   },
   {
     /*
@@ -97,7 +98,7 @@ export const ACCENTS: Accent[] = [
     cle: 'graphite',
     nom: 'Graphite',
     clair: { blue: '#39424F', blueDark: '#232A34', blueSoft: '#ECEEF1', bleuTexte: '#39424F' },
-    sombre: { blue: '#8B96A6', blueDark: '#6B7688', blueSoft: '#232A34', bleuTexte: '#A9B3C2' },
+    sombre: { blue: '#697486', blueDark: '#556072', blueSoft: '#232A34', bleuTexte: '#A9B3C2' },
   },
 ];
 

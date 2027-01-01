@@ -173,7 +173,7 @@ describe('3 — Mes scans : un salon sans prise n’est pas un salon en défaut'
     ceiling: [],
   };
   // Hors volume, à bonne hauteur : le premier appareil fait commencer la norme.
-  const UNE_PRISE = [{ id: 'f1', wallId: SNAPSHOT_WALLS[0].id, kind: 'prise', along: 0.5, height: 0.25, side: 1 }] as unknown as SavedScan['fixtures'];
+  const UNE_PRISE = [{ id: 'f1', wallId: SNAPSHOT_WALLS[0].id, kind: 'prise', along: 0.5, height: 0.25, side: 1 }] as unknown as NonNullable<SavedScan['fixtures']>;
   const rouges = (modeElec: boolean, fixtures: SavedScan['fixtures'] = []) => {
     enMode(modeElec);
     act(() =>
