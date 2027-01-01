@@ -2511,8 +2511,10 @@ export function bornesAuNu(
         const ue = { x: (b.x - a.x) / le, z: (b.z - a.z) / le };
         if (Math.abs(u.x * ue.z - u.z * ue.x) > 1e-3) continue;
         const m = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
-        const d = Math.abs((m.x - w.a.x) * u.z - (m.z - w.a.z) * u.x);
-        if (Math.abs(d - h) > 0.02) continue;
+        const d = (m.z - w.a.z) * u.x - (m.x - w.a.x) * u.z;
+        // Posée derrière un mur relevé, une pièce en borde l'AUTRE face, à toute
+        // son épaisseur du trait : un WC de 1,40 s'y cotait 1,54, d'axe en axe.
+        if (Math.abs(Math.abs(d) - h) > 0.02 && Math.abs(Math.abs(d) - faceDuCote(demiFacesDe(walls, w), d)) > 0.02) continue;
         const t = ((m.x - w.a.x) * u.x + (m.z - w.a.z) * u.z) / L;
         if (t < -0.01 || t > 1.01) continue;
         if (le > ici) {
