@@ -8,7 +8,7 @@ import { teinteDAppareil, versLab, rgbDe } from '../src/geometry/appearance';
 import { eclairerLeReleve } from '../src/geometry/couleursMurs';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { fabriquer, matiereDeFacade, modeleDe, PAR_SOMMET, type Commande, type ModeleLocal, type PoseDeMeuble } from '../src/geometry/modeles3d';
-import { dessinDuMeuble, reunirLesRangements } from '../src/geometry/piecesDeVie';
+import { deciderLesMeubles, deviner, reunirLesRangements } from '../src/geometry/piecesDeVie';
 import { rangerLeReleve } from '../src/geometry/salleDeBainsRelevee';
 import { buildScene, type ScenePalette } from '../src/geometry/scene3d';
 
@@ -28,7 +28,7 @@ const COMMODE = boite('c', 'storage', 1.35, 3.92, [0.82, 0.5, 0.84]);
 const PAL = Object.fromEntries(
   ['floor', 'floorStroke', 'wall', 'wallStroke', 'wallTop', 'wallTopStroke', 'opening', 'door', 'window', 'passage', 'object', 'objectTop', 'objectStroke'].map((k) => [k, '#DDDDDD']),
 ) as unknown as ScenePalette;
-const poses = (objets: ObjectData[], murs = MURS): PoseDeMeuble[] => buildScene(murs, [], objets, { palette: PAL, showTextures: true }).meubles!;
+const poses = (objets: ObjectData[], murs = MURS): PoseDeMeuble[] => buildScene(murs, [], deciderLesMeubles(objets, murs, [{ id: 'p' }]), { palette: PAL, showTextures: true }).meubles!;
 const pose = (id: string, objets: ObjectData[], murs = MURS) => poses(objets, murs).find((p) => p.id === id)!;
 const mats = (m: ModeleLocal) => new Set(m.groupes.map((g) => g.mat));
 const lesZ = (m: ModeleLocal) => m.groupes.flatMap((g) => Array.from({ length: g.v.length / PAR_SOMMET }, (_, k) => g.v[k * PAR_SOMMET + 2]));
@@ -62,22 +62,26 @@ describe('L’armoire lue en deux boîtes', () => {
   });
 });
 
+/** Une pièce dont on ne sait rien : ses meubles seuls parlent. */
+const dessin = (o: ObjectData, voisins: ObjectData[]) => deviner(o, voisins, 0, { usage: 'autre', cuisine: false });
+
 describe('Ce qui l’entoure dit à quoi sert un meuble', () => {
   it('une commode de chambre n’a ni plan de travail ni plinthe de cuisine', () => {
     const p = pose('c', [LIT, COMMODE]);
     expect(p.modele).toBe('commode');
     expect(mats(modeleDe(p)).has('pierre')).toBe(false);
     // Deux colonnes de tiroirs quand elle est large ; un buffet au séjour ; en cuisine, rien ne change.
-    expect(dessinDuMeuble({ ...COMMODE, width: 1.6 }, [LIT], 0, 0).modele).toBe('commodeLarge');
-    expect(dessinDuMeuble({ ...COMMODE, width: 1.6 }, [], 0, 0).modele).toBe('buffet');
-    expect(dessinDuMeuble(COMMODE, [boite('e', 'sink', 1, 1, [0.5, 0.5, 0.2])], 0, 0)).toEqual({});
+    expect(dessin({ ...COMMODE, width: 1.6 }, [LIT])).toBe('commodeLarge');
+    expect(dessin({ ...COMMODE, width: 1.6 }, [boite('s', 'sofa', 2, 1, [2, 0.9, 0.8])])).toBe('buffet');
+    expect(dessin(COMMODE, [boite('e', 'sink', 1, 1, [0.5, 0.5, 0.2])])).toBe('');
   });
 
   it('ce qui est nommé, suspendu, ouvert ou trop haut garde son dessin', () => {
-    expect(dessinDuMeuble({ ...COMMODE, modele: 'biblio' } as ObjectData, [LIT], 0, 0)).toEqual({});
-    expect(dessinDuMeuble(COMMODE, [LIT], 0, 1.2)).toEqual({});
-    expect(dessinDuMeuble({ ...COMMODE, attributes: ['StorageType:shelf'] } as ObjectData, [LIT], 0, 0)).toEqual({});
-    expect(dessinDuMeuble(GAUCHE(), [LIT], 0, 0)).toEqual({});
+    const [choisi] = deciderLesMeubles([{ ...COMMODE, modele: 'biblio' } as ObjectData], MURS, []);
+    expect(choisi.devine).toBeUndefined();
+    expect(dessin(boite('c', 'storage', 1.35, 3.92, [0.82, 0.5, 0.84], 1.2), [LIT])).toBe('');
+    expect(dessin({ ...COMMODE, attributes: ['StorageType:shelf'] } as ObjectData, [LIT])).toBe('');
+    expect(dessin(GAUCHE(), [LIT])).toBe('armoire');
   });
 
   it('sous une télé, un meuble TV ; la télé se pose dessus, ni dedans ni au-dessus', () => {
@@ -101,17 +105,17 @@ describe('Ce qui l’entoure dit à quoi sert un meuble', () => {
     const table = boite('b', 'table', 3.68, 1.6, [1.16, 0.58, 0.73], 0, 1);
     const roulant = boite('r', 'chair', 3.16, 1.6, [0.56, 0.58, 0.92], 0, 1, { attributes: ['ChairType:swivel'] });
     const chaise = (id: string, z: number) => boite(id, 'chair', 3.1, z, [0.45, 0.5, 0.9], 0, 1);
-    expect(dessinDuMeuble(table, [roulant], 0, 0).modele).toBe('bureau');
-    expect(dessinDuMeuble(table, [LIT], 0, 0).modele).toBe('bureau');
-    expect(dessinDuMeuble(table, [], 0, 0)).toEqual({});
-    expect(dessinDuMeuble(table, [LIT, chaise('1', 1.3), chaise('2', 1.9)], 0, 0)).toEqual({});
-    expect(dessinDuMeuble(table, [LIT, boite('s', 'sofa', 2, 1, [2, 0.9, 0.8])], 0, 0)).toEqual({});
+    expect(dessin(table, [roulant])).toBe('bureau');
+    expect(dessin(table, [LIT])).toBe('bureau');
+    expect(dessin(table, [])).toBe('');
+    expect(dessin(table, [LIT, chaise('1', 1.3), chaise('2', 1.9)])).toBe('');
+    expect(dessin(table, [LIT, boite('s', 'sofa', 2, 1, [2, 0.9, 0.8])])).toBe('');
   });
 
   it('un siège large est un fauteuil, pas une chaise élargie', () => {
-    expect(dessinDuMeuble(boite('f', 'chair', 2, 2, [0.78, 0.8, 0.83]), [], 0, 0).modele).toBe('fauteuil');
-    expect(dessinDuMeuble(boite('f', 'chair', 2, 2, [0.5, 0.55, 0.9]), [], 0, 0)).toEqual({});
-    expect(dessinDuMeuble(boite('f', 'chair', 2, 2, [0.7, 0.7, 1.1], 0, 0, { attributes: ['ChairType:swivel'] }), [], 0, 0)).toEqual({});
+    expect(dessin(boite('f', 'chair', 2, 2, [0.78, 0.8, 0.83]), [])).toBe('fauteuil');
+    expect(dessin(boite('f', 'chair', 2, 2, [0.5, 0.55, 0.9]), [])).toBe('');
+    expect(dessin(boite('f', 'chair', 2, 2, [0.7, 0.7, 1.1], 0, 0, { attributes: ['ChairType:swivel'] }), [])).toBe('');
   });
 });
 

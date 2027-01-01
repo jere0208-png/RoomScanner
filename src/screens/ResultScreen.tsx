@@ -3525,7 +3525,7 @@ export function ResultScreen() {
   const calerMeuble = useScanStore((st) => st.calerMeuble);
   // Le verdict suit le meuble et ses cotes, pas chaque image d'un glissé.
   const verdictDePassage = useMemo(
-    () => (selectedObject ? passageDuMeuble(selectedObject, { walls, openings, rooms }) : null),
+    () => (selectedObject ? passageDuMeuble(selectedObject, { walls, openings, rooms, objects }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [selectedObject?.id, selectedObject?.width, selectedObject?.depth, selectedObject?.height, selectedObject?.roomId, walls, openings, rooms],
   );
@@ -3571,7 +3571,7 @@ export function ResultScreen() {
     const v = {
       calage: calerDansLaNiche(o, walls),
       dansLaPiece: meubleDansLaPiece(o, parts.map((p) => p.surface?.nu ?? p.surface?.pts ?? [])),
-      passage: memesCotes ? verdictDePassage : passageDuMeuble(o, { walls, openings, rooms }),
+      passage: memesCotes ? verdictDePassage : passageDuMeuble(o, { walls, openings, rooms, objects }),
       bloquages: b,
       portes: new Set(b.keys()),
     };

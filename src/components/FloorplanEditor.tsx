@@ -94,7 +94,7 @@ import {
   interiorSide,
   wallFace,
 } from '../geometry/electrical';
-import { meridienneDe, symboleDuMeuble, traceFerme } from '../geometry/furniture';
+import { meridienneDe, modeleVu, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { estUnCaisson } from '../geometry/caisson';
 import type { DepartDuMur, Visee } from '../geometry/traceMurs';
 import { CalqueTrace } from './CalqueTrace';
@@ -4742,7 +4742,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const d = f.depth * mTraits.scale;
     // Tenu seul, ou l'un des meubles choisis à plusieurs : même trait bleu.
     const choisi = o.id === selectedObjectId || o.id === montre || !!meublesChoisis?.includes(o.id);
-    const symbole = symboleDuMeuble(f.category, w, d, meridienneDe(o), o.modele);
+    const symbole = symboleDuMeuble(f.category, w, d, meridienneDe(o), modeleVu(o));
     const refuse = poseRefusee && o.id === selectedObjectId;
     // L'emprise se cerne si le symbole ne la dessine pas, ou si elle a quelque chose à dire.
     const cerne = symbole.corps || choisi || refuse || !!meublesEnConflit?.has(o.id);

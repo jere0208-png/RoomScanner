@@ -165,6 +165,7 @@ import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
+import { deciderLesMeubles } from '../geometry/piecesDeVie';
 import { rangerLaSalleDEau, rangerLeReleve } from '../geometry/salleDeBainsRelevee';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
@@ -2112,6 +2113,13 @@ function migrateSave(entree: SavedScan): SavedScan {
       ...(s.ceiling ? { ceiling: s.ceiling.map((x) => chez(x, x.at)) } : {}),
     };
   }
+  /*
+    LES MEUBLES D'UN PLAN DÉJÀ FAIT se décident à sa première ouverture, avec
+    les pièces telles qu'elles s'appellent. Sans nouveau numéro de format : seul
+    ce qui n'est pas décidé se lit, et les mêmes meubles donnent les mêmes noms.
+  */
+  const decides = deciderLesMeubles(s.objects, s.walls, s.rooms);
+  if (decides !== s.objects) s = { ...s, objects: decides };
   /*
     ESTAMPILLÉ, IL NE SE MIGRE PLUS — un plan qui ne portait pas la version
     devient un nouvel objet : le chargement le voit et le réécrit une fois
@@ -6692,7 +6700,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       walls: [...st.walls, ...walls],
       openings: [...st.openings, ...openings],
       rooms: [...st.rooms, ...pieces],
-      objects: [...st.objects, ...objects, ...caissons.objets],
+      objects: [...st.objects, ...deciderLesMeubles(objects, walls, pieces), ...caissons.objets],
       photos: [
         ...st.photos,
         ...photosDesMurs(r.photosMurs ?? [], surfaces, walls, { decalage: { dx, dz, angle } }),
@@ -11905,7 +11913,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Le blanc remis d'aplomb, une fois pour toutes : voir
       // `blancsDAplomb`. Tout ce qui lit ces champs — 3D, plan, dossier,
       // export — voit désormais la même chose.
-      const aplomb = blancsDAplomb(walls, [...objects, ...caissons.objets]);
+      const aplomb = blancsDAplomb(walls, [...deciderLesMeubles(objects, walls, kept), ...caissons.objets]);
       set({
         ...nomQuiSuit(remplacer(st.rooms, jeu.rooms, kept)),
         modelPath: r.modelPath ?? st.modelPath,
@@ -12439,7 +12447,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         solDe(walls),
         Date.now().toString(36),
       );
-      const objetsDuPlan = [...objects, ...caissons.objets];
       const kept: RoomEntry[] = shapes.map((s, i) => {
         const releve = releveDeLaPiece(
           r,
@@ -12457,6 +12464,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ...(releve ? { releve } : {}),
         };
       });
+      // Les pièces ont leur nom : chaque meuble peut avoir le sien.
+      const objetsDuPlan = [...deciderLesMeubles(objects, walls, kept), ...caissons.objets];
       return { walls, openings, objects, objetsDuPlan, kept, photosAuto };
     },
 
@@ -14694,6 +14703,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Le nom et les cotes de référence de l'ancien meuble ne le suivent pas.
       const reste: ObjectData = { ...o };
       delete reste.nom;
+      delete reste.devine;
       delete reste.baseWidth;
       delete reste.baseDepth;
       const neuf: ObjectData = {

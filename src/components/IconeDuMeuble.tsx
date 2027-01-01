@@ -8,7 +8,7 @@
 import React from 'react';
 import Svg, { Path } from 'react-native-svg';
 import type { ObjectData } from 'react-native-room-scan';
-import { meridienneDe, symboleDuMeuble } from '../geometry/furniture';
+import { meridienneDe, modeleVu, symboleDuMeuble } from '../geometry/furniture';
 
 const COTE = 26;
 
@@ -19,7 +19,7 @@ export function IconeDuMeuble({ meuble, teinte }: { meuble: ObjectData; teinte: 
   const p = Math.max(meuble.depth, grand * 0.3);
   const k = (COTE - 2) / Math.max(l, p);
   const [w, d] = [l * k, p * k];
-  const { corps, traits } = symboleDuMeuble(meuble.category, w, d, meridienneDe(meuble), meuble.modele);
+  const { corps, traits } = symboleDuMeuble(meuble.category, w, d, meridienneDe(meuble), modeleVu(meuble));
   const emprise = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([x, y]) => ({ x: (x * w) / 2, y: (y * d) / 2 }));
   // Demi-tour : le plan dessine un meuble dos en bas ; seul, on attend la tête du lit et le dossier en haut.
   const trace = [...(corps ? [emprise] : []), ...traits]

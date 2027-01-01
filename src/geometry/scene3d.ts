@@ -43,7 +43,8 @@ import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture, teinteDAppar
 import { eclairerLeReleve } from './couleursMurs';
 import { ombresAuMur } from './ombresAuMur';
 import { dessinerLaCuisine } from './cuisineDessinee';
-import { dessinDuMeuble } from './piecesDeVie';
+import { modeleVu } from './furniture';
+import { poseDeLaTele } from './piecesDeVie';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
 import { furnitureParts, type FurnPart } from './furniture3d';
@@ -4169,9 +4170,9 @@ export function buildScene(
       rattrape.
     */
     if (yb > 0 && yb < 0.45 && !obj.modele && POSE_AU_SOL.test(obj.category ?? '')) yb = 0;
-    // À quoi il sert, vu ce qui l'entoure : une commode, un bureau, un meuble TV (voir `dessinDuMeuble`).
-    const dessin = dessinDuMeuble(source, parPiece.get(pieceDuMeuble) ?? [], floorY, yb);
-    yb = dessin.yb ?? yb;
+    // La télé se pose sur son meuble, ou tient au mur.
+    const pose = poseDeLaTele(source, parPiece.get(pieceDuMeuble) ?? [], floorY, yb);
+    yb = pose.yb ?? yb;
     /*
       L'AMBRE DU MOBILIER MOELLEUX — lits, canapés, fauteuils.
 
@@ -4440,7 +4441,7 @@ export function buildScene(
     poses.push({
       id: obj.id,
       category: obj.category ?? '',
-      modele: obj.modele ?? dessin.modele,
+      modele: modeleVu(source),
       width: relevees.width,
       depth: relevees.depth,
       height: obj.height,
@@ -4450,7 +4451,7 @@ export function buildScene(
       yb,
       // UNE couleur par meuble : plus de dessus ni de côtés relevés à part.
       color: skin,
-      attributes: dessin.auMur
+      attributes: pose.auMur
         ? [...((source as { attributes?: string[] }).attributes ?? []), 'AuMur:oui']
         : avecLesMursDeLaDouche(obj, (source as { attributes?: string[] }).attributes, walls),
     });
