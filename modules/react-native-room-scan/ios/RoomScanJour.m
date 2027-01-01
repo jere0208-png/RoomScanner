@@ -61,6 +61,7 @@
 /* L'ombre des meubles au sol : le trait sombre au contact (m, force), et le voile sous un plateau. */
 #define CONTACT 0.11f
 #define FORCE_CONTACT 0.40f
+#define OMBRE_PEINTE 0.55f   /* l'ombre que la visite peint déjà sous un meuble (`RENDU.ombre`, RoomScanVisite.swift) */
 #define PORTEE_VOILE 1.0f
 #define FORCE_VOILE 1.1f
 /* Sous cette part de ciel, un mur ou un plafond est caché par un meuble. */
@@ -97,6 +98,7 @@ typedef struct {
   int nx, ny, nz;
   uint8_t *plein;    /* 1 : bâti, 2 : meuble, 4 : air où l'on circule, 8 : le trou d'une baie */
   uint8_t *garni;    /* vu de dessus : un meuble est assez près pour peser sur ce bout de sol */
+  float *peinte;     /* vu de dessus : l'ombre déjà peinte sous les meubles (code 9), de 0 à 1 */
   uint8_t *clair;    /* ce que le cube renvoie de lumière, 0 à 255 */
   /* les baies */
   float *baies; int nBaies;
@@ -530,7 +532,7 @@ void jour_liberer(void *poignee) {
   Jour *j = poignee;
   if (!j) return;
   for (int i = 0; i < j->nFaces; i++) { free(j->faces[i].flaque); free(j->faces[i].lampe); free(j->faces[i].dore); free(j->faces[i].poids); }
-  free(j->plein); free(j->clair); free(j->garni); free(j->baies); free(j->faces); free(j->faceDe); free(j->pos); free(j->nor);
+  free(j->plein); free(j->clair); free(j->garni); free(j->peinte); free(j->baies); free(j->faces); free(j->faceDe); free(j->pos); free(j->nor);
   free(j->bon); free(j->direct); free(j->total); free(j->plat); free(j->rSomme); free(j->rCompte); free(j->noeud);
   free(j->foyers); free(j->rLampe); free(j->rDore); free(j->lampe); free(j->dore); free(j->rendu);
   free(j->dPos); free(j->dNor); free(j->dLampe); free(j->dDore); free(j);
@@ -543,6 +545,7 @@ static int estUnDessus(const float *v) { return fini(v, 7) && v[4] > 0.8f; }
 static int codeEclaire(int brut) { int c = brut % 100; return c != 9 && c != 3 && c != 6 && c != 5; }
 
 static void reperer(Jour *j);
+static void lireLOmbrePeinte(Jour *j, const float *v, const float *i, int s, int n);
 
 /*
   Range la scène et prépare les points. Les trois tableaux sont ceux de la vue
@@ -584,6 +587,7 @@ void *jour_ouvrir(const float *maillage, int32_t nM, const float *sols, int32_t 
   j->nx = (int)(ex / j->h) + 1; j->ny = (int)(ey / j->h + 0.5f) + 1; j->nz = (int)(ez / j->h) + 1;
   size_t total = (size_t)j->nx * j->ny * j->nz;
   j->plein = calloc(total, 1); j->clair = calloc(total, 1);
+  j->peinte = calloc((size_t)j->nx * j->nz, sizeof(float));
   for (int t = 0; t < nTriM + nTriS; t++) poserTriangle(j, tris[t][0], tris[t][1], tris[t][2], 1, clairs[t]);
   for (int32_t k = 0; k + 8 <= nF;) {
     const float *e = meubles + k;
@@ -592,6 +596,7 @@ void *jour_ouvrir(const float *maillage, int32_t nM, const float *sols, int32_t 
     if (s <= 0 || n <= 0 || (int64_t)k + (int64_t)s * 8 + n > nF) break;
     const float *v = meubles + k, *i = v + s * 8;
     float c = powf(0.3f * e[1] + 0.6f * e[2] + 0.1f * e[3], 2.2f);
+    if (brut == 9) lireLOmbrePeinte(j, v, i, s, n);
     if (codeEclaire(brut) && brut < 100) for (int t = 0; t + 2 < n; t += 3) {
       int a = (int)i[t], b = (int)i[t + 1], d = (int)i[t + 2];
       if (a < 0 || b < 0 || d < 0 || a >= s || b >= s || d >= s) continue;
@@ -724,6 +729,9 @@ static void peindreLesLampes(const Jour *j, const Face *f, int part, int sur) {
   }
 }
 
+/* Un meuble plein a déjà son ombre, peinte sous lui (voir `lireLOmbrePeinte`). */
+static inline int dejaPeint(const Jour *j, int x, int z) { return j->peinte && j->peinte[z * j->nx + x] > 0.02f; }
+
 /*
   UN MEUBLE PÈSE SUR LE SOL. Un point de jour tous les douze centimètres voit à
   peine un pied de chaise : table et chaises semblaient flotter. À la finesse du
@@ -734,12 +742,12 @@ static void peindreLesLampes(const Jour *j, const Face *f, int part, int sur) {
 static float poidsDesMeubles(const Jour *j, P3 p) {
   int x, y, z;
   if (!caseDe(j, p, &x, &y, &z) || !j->garni || !j->garni[z * j->nx + x]) return 0;
-  if (j->plein[rang(j, x, y, z)] & 2) return FORCE_CONTACT;
+  if (j->plein[rang(j, x, y, z)] & 2) return dejaPeint(j, x, z) ? -1 : FORCE_CONTACT;
   const float h = j->h;
   int tour = (int)(CONTACT / h) + 1;
   float pres = CONTACT;
   for (int c = z - tour; c <= z + tour; c++) for (int a = x - tour; a <= x + tour; a++) {
-    if (a < 0 || c < 0 || a >= j->nx || c >= j->nz || !(j->plein[rang(j, a, y, c)] & 2)) continue;
+    if (a < 0 || c < 0 || a >= j->nx || c >= j->nz || !(j->plein[rang(j, a, y, c)] & 2) || dejaPeint(j, a, c)) continue;
     /* Au plus près du cube, un quart rentré : un pied de quatre centimètres ne remplit pas le sien. */
     float dx = fmaxf(0, fabsf(p.x - j->o.x - (a + 0.5f) * h) - 0.25f * h), dz = fmaxf(0, fabsf(p.z - j->o.z - (c + 0.5f) * h) - 0.25f * h);
     pres = fminf(pres, sqrtf(dx * dx + dz * dz));
@@ -752,6 +760,48 @@ static float poidsDesMeubles(const Jour *j, P3 p) {
     if (t != SIZE_MAX && (j->plein[t] & 2)) voile += expf(-loin / 0.55f);
   }
   return 1 - (1 - FORCE_CONTACT * contact * contact) * (1 - fminf(0.5f, FORCE_VOILE * voile * 2 / RAYONS));
+}
+
+/*
+  JAMAIS DEUX OMBRES L'UNE SUR L'AUTRE. Sous un meuble plein, la visite peint déjà
+  la sienne ; les deux ensemble faisaient, au pied des toilettes, une tache noire.
+  Le sol lit donc ce qui est peint, et n'ajoute que ce qui manque : le trait de
+  contact ne sert qu'aux pieds.
+*/
+static void lireLOmbrePeinte(Jour *j, const float *v, const float *i, int s, int n) {
+  for (int t = 0; j->peinte && t + 2 < n; t += 3) {
+    const float *q[3];
+    int bon = 1;
+    for (int k = 0; k < 3; k++) { int a = (int)i[t + k]; if (a < 0 || a >= s || !fini(v + a * 8, 8)) { bon = 0; break; } q[k] = v + a * 8; }
+    if (!bon) continue;
+    /* Seule compte l'ombre franche d'un meuble plein : elle va d'un bord à l'autre de l'image. Un voile, un pied n'en lisent que le milieu. */
+    if (fabsf(q[0][7] - q[1][7]) + fabsf(q[1][7] - q[2][7]) < 0.5f) continue;
+    float x0 = fminf(q[0][0], fminf(q[1][0], q[2][0])), x1 = fmaxf(q[0][0], fmaxf(q[1][0], q[2][0]));
+    float z0 = fminf(q[0][2], fminf(q[1][2], q[2][2])), z1 = fmaxf(q[0][2], fmaxf(q[1][2], q[2][2]));
+    float det = (q[1][2] - q[2][2]) * (q[0][0] - q[2][0]) + (q[2][0] - q[1][0]) * (q[0][2] - q[2][2]);
+    if (!(fmaxf(x1 - x0, z1 - z0) < 50) || fabsf(det) < 1e-6f) continue;
+    int a0 = (int)((x0 - j->o.x) / j->h), a1 = (int)((x1 - j->o.x) / j->h), c0 = (int)((z0 - j->o.z) / j->h), c1 = (int)((z1 - j->o.z) / j->h);
+    for (int c = c0 < 0 ? 0 : c0; c <= c1 && c < j->nz; c++) for (int a = a0 < 0 ? 0 : a0; a <= a1 && a < j->nx; a++) {
+      float x = j->o.x + (a + 0.5f) * j->h - q[2][0], z = j->o.z + (c + 0.5f) * j->h - q[2][2];
+      float w0 = ((q[1][2] - q[2][2]) * x + (q[2][0] - q[1][0]) * z) / det, w1 = ((q[2][2] - q[0][2]) * x + (q[0][0] - q[2][0]) * z) / det, w2 = 1 - w0 - w1;
+      if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+      /* Le dégradé de `imageDOmbre` : plein au cœur, éteint au bord. */
+      float du = fabsf((w0 * q[0][6] + w1 * q[1][6] + w2 * q[2][6]) * 2 - 1), dw = fabsf((w0 * q[0][7] + w1 * q[1][7] + w2 * q[2][7]) * 2 - 1);
+      float d = powf(du * du * du * du + dw * dw * dw * dw, 0.25f);
+      float *p = j->peinte + (size_t)c * j->nx + a;
+      *p = fmaxf(*p, OMBRE_PEINTE * powf(fminf(1, fmaxf(0, (1 - d) / 0.25f)), 1.6f));
+    }
+  }
+}
+
+/* L'ombre peinte en ce point du sol, lue entre quatre cases. */
+static float ombrePeinte(const Jour *j, P3 p) {
+  float x = (p.x - j->o.x) / j->h - 0.5f, z = (p.z - j->o.z) / j->h - 0.5f;
+  int a = (int)floorf(x), c = (int)floorf(z);
+  if (!j->peinte || a < 0 || c < 0 || a + 1 >= j->nx || c + 1 >= j->nz) return 0;
+  const float *q = j->peinte + (size_t)c * j->nx + a;
+  x -= a; z -= c;
+  return (q[0] * (1 - x) + q[1] * x) * (1 - z) + (q[j->nx] * (1 - x) + q[j->nx + 1] * x) * z;
 }
 
 /* Où un meuble est assez près pour peser : vu de dessus, chaque meuble élargi de la portée du voile. */
@@ -923,6 +973,21 @@ static void boucherLesLampes(Face *f) {
   free(su);
 }
 
+/* Le poids des meubles : sous un meuble plein, un point prend celui d'à côté ; puis on retire ce qui est déjà peint. */
+static void finirLePoids(const Jour *j, Face *f) {
+  int L = large(f), H = haute(f);
+  float pu = f->pu / f->fin, pv = f->pv / f->fin;
+  uint8_t *su = malloc((size_t)L * H);
+  if (!su) return;
+  for (int k = 0; k < L * H; k++) { su[k] = f->poids[k] >= 0; if (!su[k]) f->poids[k] = 0; }
+  boucher(f->poids, su, L, H);
+  free(su);
+  for (int b = 0; b < H; b++) for (int a = 0; a < L; a++) {
+    float *p = f->poids + b * L + a;
+    if (*p > 0) *p = fmaxf(0, 1 - (1 - *p) / (1 - ombrePeinte(j, plus(plus(f->o, f->u, pu * a), f->v, pv * b))));
+  }
+}
+
 /*
   LES LAMPES S'AJOUTENT AU JOUR, SANS LE BRÛLER. Elles comblent ce qui manque
   jusqu'au blanc, et à peine plus. Mais sur un mur déjà blanc, une lampe ne se
@@ -970,6 +1035,7 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
       for (int k = 0; k < n; k++) t[k] = seul;
     }
     if (f->lampe) boucherLesLampes(f);
+    if (f->poids) finirLePoids(j, f);
     int L = large(f), Ha = haute(f);
     const float *so = j->plat + f->premier;
     for (int b = -1; b <= Ha; b++) for (int a = -1; a <= L; a++) {

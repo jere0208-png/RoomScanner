@@ -127,6 +127,18 @@ siCompilateur('le jour cuit (le fichier de l’iPhone, compilé ici)', () => {
     expect(Math.abs(perte(plateau, 3.5, 1))).toBeLessThan(6);
   });
 
+  // Vu sur l'iPhone simulé : au pied des toilettes, l'ombre du sol et celle qui est peinte dessus faisaient une tache noire.
+  it('là où une ombre est déjà peinte sous un meuble, le sol n’en ajoute pas une seconde', () => {
+    const plein = piece(true).meubles;
+    const peinte = [9, 0, 0, 0, 1, 0, 4, 6, ...[[0.4, 1.9, 0, 0], [1.6, 1.9, 1, 0], [1.6, 3.1, 1, 1], [0.4, 3.1, 0, 1]].flatMap(([x, z, u, w]) => [x, 0.003, z, 0, 1, 0, u, w]), 0, 2, 1, 0, 3, 2];
+    const sol = (meubles: number[], x: number, z: number) => auSol(cuire({ ...nue, meubles }) as Cuit, nue.points, x, z);
+    expect(sol([...peinte, ...plein], 1, 2.5)).toBeGreaterThan(sol(plein, 1, 2.5) + 15);
+    // Ailleurs, elle ne change rien ; et sa force est celle que l'iPhone peint.
+    expect(sol([...peinte, ...plein], 2, 2.5)).toBe(sol(plein, 2, 2.5));
+    const force = (t: string, r: RegExp) => Number(r.exec(t)![1]);
+    expect(force(lire('modules/react-native-room-scan/ios/RoomScanJour.m'), /#define OMBRE_PEINTE ([\d.]+)f/)).toBe(force(lire('modules/react-native-room-scan/ios/RoomScanVisite.swift'), /static let RENDU = Rendu\([^)]*ombre: ([\d.]+)\)/));
+  });
+
   it('un blanc reste blanc : le mur le mieux éclairé garde presque toute sa teinte', () => {
     // Le mur face à la baie, à mi-hauteur : 0,8 (sa marge de 1,25) vaut la teinte entière, soit 231 à l'écran.
     const t = 8 * 6; // après les huit triangles du mur percé
