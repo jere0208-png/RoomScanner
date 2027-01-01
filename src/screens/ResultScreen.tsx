@@ -90,7 +90,7 @@ import { TraceMursBar, motDEpaisseur } from '../components/TraceMursBar';
 import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '../geometry/traceMurs';
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
-import { avecSesChaises, sansLesChaises } from '../geometry/tablee';
+import { avecSesChaises, sansLesChaises, tableeDe } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
 import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
@@ -297,6 +297,7 @@ import { astuce, useAstuce } from '../ui/astuce';
 import { teinteDePorteSuivante } from '../ui/teintesPortes';
 import { celebrerSiAuxNormes, resetCelebration } from '../ui/auxNormes';
 import { estEquipe } from '../geometry/origineDesLampes';
+import { numeroNeuf } from '../geometry/numeroNeuf';
 import { useModeElec, useUsage } from '../store/usage';
 import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
@@ -5641,10 +5642,7 @@ export function ResultScreen() {
       fixtures: frais.fixtures,
       ceiling: frais.ceiling,
       placement,
-      id: (prefixe) =>
-        `${prefixe}-${Date.now().toString(36)}-${Math.random()
-          .toString(36)
-          .slice(2, 6)}`,
+      id: numeroNeuf,
     });
     // Puis ce que le contrôle sait corriger d'un appui : voir `completerAuxNormes`.
     const suite = completerAuxNormes(
@@ -5658,10 +5656,7 @@ export function ResultScreen() {
         objects: frais.objects,
         fixtures: [...frais.fixtures.map((f) => pose.changes.find((c) => c.id === f.id) ?? f), ...pose.fixtures],
         ceiling: [...frais.ceiling, ...pose.ceiling],
-        id: (prefixe) =>
-          `${prefixe}-${Date.now().toString(36)}-${Math.random()
-            .toString(36)
-            .slice(2, 6)}`,
+        id: numeroNeuf,
       },
       (fx, cl) =>
         checkElectrical(
@@ -5764,10 +5759,7 @@ export function ResultScreen() {
       objects,
       fixtures,
       ceiling,
-      id: (prefixe) =>
-        `${prefixe}-${Date.now().toString(36)}-${Math.random()
-          .toString(36)
-          .slice(2, 6)}`,
+      id: numeroNeuf,
     });
     if (!res) {
       alerte(
@@ -5840,7 +5832,7 @@ export function ResultScreen() {
       ancres,
       walls,
       rooms.map((r) => ({ id: r.id, outline: parts.find((p) => p.roomId === r.id)?.surface?.pts })),
-      (prefixe, n) => `${prefixe}-app-${Date.now().toString(36)}-${n}`,
+      (prefixe) => numeroNeuf(`${prefixe}-app`),
     );
     useScanStore.getState().poserDAuto(res.fixtures, []);
   };
@@ -7562,8 +7554,13 @@ export function ResultScreen() {
                           haptic('accroche');
                         }),
                     geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, () => {
+                      const avant = useScanStore.getState().objects;
                       const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id);
                       if (!copie) return;
+                      // Une table se copie avec ses chaises : sans elles, on les cherchait.
+                      if (tableeDe(selectedObject, avant) && useScanStore.getState().objects.length === avant.length + 1) {
+                        astuce('Pas la place pour les chaises : copie faite sans elles.', { icone: 'dupliquer' });
+                      }
                       setSelectedObjectId(copie);
                       haptic('succes');
                     }),

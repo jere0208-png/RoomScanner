@@ -2135,17 +2135,25 @@ export function cuisineBas(a: Atelier, { W, D, H }: Gabarit, c: Commande, sansPl
   */
   // Des façades de chêne clair sous un plan de quartz ; la couleur choisie, elle, est une laque.
   const corps = c.teinte ?? TEINTES.chene;
-  const matF: Matiere = c.teinte ? 'laque' : 'bois';
+  const matF: Matiere = c.teinte ? matiereDeFacade(c) : 'bois';
   const hPlinthe = 0.1;
   const ePlan = 0.038;
   const zF = -D / 2 + SAILLIE_POIGNEE;
   a.boite(-W / 2, W / 2, 0, hPlinthe, zF + 0.05, D / 2 - 0.01, 'noir', TEINTES.anthracite);
-  a.boite(-W / 2, W / 2, hPlinthe, H - ePlan, zF + 0.019, D / 2, matF, corps, { sans: ['bas', 'haut'], debout: true });
+  // Un îlot, une presqu'île se voient de dos : le plan y déborde, au lieu de finir au ras du panneau.
+  a.boite(-W / 2, W / 2, hPlinthe, H - ePlan, zF + 0.019, D / 2 - (c.modele.startsWith('ilot') || attribut(c, 'Dos') ? 0.015 : 0), matF, corps, { sans: ['bas', 'haut'], debout: true });
   // Le plan de quartz clair, chant droit : c'est lui qu'on voit de dessus, et il se détache du parquet.
   if (!sansPlan) a.boite(-W / 2, W / 2, H - ePlan, H, -D / 2, D / 2, 'pierre', c.dessus ?? TEINTES.quartz, { r: ARETE_DU_PLAN });
   // Les façades, par modules de soixante : tiroirs à gauche, portes ensuite.
-  const nCol = Math.max(1, Math.round(W / 0.6));
-  const lc = W / nCol;
+  const [g, d] = (attribut(c, 'Coin') ?? '0,0').split(',').map(Number);
+  const x0 = -W / 2 + g;
+  // Un reste d'angle trop étroit pour une porte : du panneau, et pas une poignée de dix centimètres.
+  const lV = g + d > 0 && W - g - d < 0.25 ? 0 : W - g - d;
+  // Dans un angle, une bande lisse jusqu'à la façade d'en face : c'est elle qui laisse s'ouvrir les portes.
+  for (const [b0, b1] of (lV > 0 ? [[Math.max(-W / 2, x0 - 0.045), x0], [x0 + lV, Math.min(W / 2, x0 + lV + 0.045)]] : [[g > 0.1 ? x0 - 0.045 : -W / 2, d > 0.1 ? W / 2 - d + 0.045 : W / 2]])) if (b1 - b0 > 0.01) a.boite(b0, b1, hPlinthe, H - ePlan, zF, zF + 0.019, matF, corps, { sans: ['bas', 'haut', 'arriere'], debout: true });
+  if (lV < 0.1) return;
+  const nCol = Math.max(1, Math.round(lV / 0.6));
+  const lc = lV / nCol;
   if (facade === 'pleine') return tiroirs(a, -W / 2, W / 2, hPlinthe, H - ePlan, zF, [1], corps, matF, false, true);
   if (facade === 'four') {
     // Le four, juste sous le plan ; dessous, le tiroir qui reste.
@@ -2156,11 +2164,11 @@ export function cuisineBas(a: Atelier, { W, D, H }: Gabarit, c: Commande, sansPl
     return;
   }
   for (let k = 0; k < nCol; k++) {
-    const x0 = -W / 2 + k * lc;
-    if (facade === 'tiroirs' || (k === 0 && nCol > 1)) tiroirs(a, x0, x0 + lc, hPlinthe, H - ePlan, zF, [1, 1.4, 1.6], corps, matF, false, true);
+    const xk = x0 + k * lc;
+    if (facade === 'tiroirs' || (k === 0 && nCol > 1)) tiroirs(a, xk, xk + lc, hPlinthe, H - ePlan, zF, [1, 1.4, 1.6], corps, matF, false, true);
     else {
-      tiroirs(a, x0, x0 + lc, H - ePlan - 0.17, H - ePlan, zF, [1], corps, matF, false, true);
-      portes(a, x0, x0 + lc, hPlinthe, H - ePlan - 0.17, zF, lc > 0.75 ? 2 : 1, corps, matF, H - ePlan - 0.24);
+      tiroirs(a, xk, xk + lc, H - ePlan - 0.17, H - ePlan, zF, [1], corps, matF, false, true);
+      portes(a, xk, xk + lc, hPlinthe, H - ePlan - 0.17, zF, lc > 0.75 ? 2 : 1, corps, matF, H - ePlan - 0.24);
     }
   }
 }
@@ -2168,7 +2176,7 @@ export function cuisineBas(a: Atelier, { W, D, H }: Gabarit, c: Commande, sansPl
 export function meubleHaut(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   // Il se repeint, comme les autres meubles (voir « Décorer »).
   const corps = c.teinte ?? TEINTES.chene;
-  const matF: Matiere = c.teinte ? 'laque' : 'bois';
+  const matF: Matiere = c.teinte ? matiereDeFacade(c) : 'bois';
   const n = Math.max(1, Math.round(W / 0.45));
   if (c.modele.startsWith('meublehautvitre')) {
     /*
@@ -2816,6 +2824,11 @@ export function electromenager(a: Atelier, g: Gabarit, c: Commande): void {
     a.boite(-W / 2, W / 2, H - ePlan, H, -D / 2, D / 2, 'pierre', c.dessus ?? TEINTES.quartz, { r: ARETE_DU_PLAN });
     return electromenager(a, { W: W - 0.008, D, H: H - ePlan - 0.006 }, { ...c, attributs: [] });
   }
+  // Un mètre soixante-dix : le sèche-linge est posé sur le lave-linge, et non une machine étirée.
+  if (H >= 1.5) {
+    electromenager(a, { W, D, H: H / 2 }, c);
+    return a.avec(deplacer(0, H / 2, 0), () => electromenager(a, { W, D, H: H / 2 }, c));
+  }
   const corps = c.teinte ?? TEINTES.laque;
   const zF = -D / 2 + SAILLIE_POIGNEE;
   a.boite(-W / 2, W / 2, 0, H, zF, D / 2, 'laque', corps, { r: [0.015, 0.012, 0.015], seg: 1 });
@@ -2838,8 +2851,8 @@ export function electromenager(a: Atelier, g: Gabarit, c: Commande): void {
   const R = Math.min(W, H) * 0.33;
   const yc = Math.max(0.1 + R, (yB + 0.09) / 2);
   a.avec(composer(deplacer(0, yc, zF), tourner('x', -Math.PI / 2)), () => {
-    a.tour([[R, 0, true], [R, 0.016], [R * 0.95, 0.027], [R * 0.86, 0.026, true]], 0, 0, 'chrome', TEINTES.chrome, { seg: 32 });
-    a.tour([[R * 0.86, 0.026, true], [R * 0.62, 0.014], [R * 0.3, 0.03], [0, 0.036]], 0, 0, 'ecran', TEINTES.hublot, { seg: 32 });
+    a.tour([[R, 0, true], [R, 0.016], [R * 0.95, 0.027], [R * 0.86, 0.026, true]], 0, 0, 'chrome', TEINTES.chrome, { seg: 24 });
+    a.tour([[R * 0.86, 0.026, true], [R * 0.62, 0.014], [R * 0.3, 0.03], [0, 0.036]], 0, 0, 'ecran', TEINTES.hublot, { seg: 24 });
   });
 }
 
@@ -3633,18 +3646,20 @@ function colonneFour(a: Atelier, g: Gabarit, c: Commande) {
   const { W, D, H } = g;
   // Les mêmes façades que le reste de la ligne : une colonne de laque blanche au bout d'une cuisine de chêne n'était d'aucune cuisine.
   const corps = c.teinte ?? TEINTES.chene;
-  const matF: Matiere = c.teinte ? 'laque' : 'bois';
+  const matF: Matiere = c.teinte ? matiereDeFacade(c) : 'bois';
   const zF = -D / 2 + 0.055;
   // Le caisson s'arrête sur la plinthe, en retrait et à l'aplomb de celle des meubles bas : sa joue descendait au sol, un trait clair au bout de la ligne sombre.
   a.boite(-W / 2, W / 2, 0.1, H, zF, D / 2, matF, corps, { sans: ['bas'], debout: true });
   a.boite(-W / 2, W / 2, 0, 0.1, -D / 2 + SAILLIE_POIGNEE + 0.05, D / 2 - 0.01, 'noir', TEINTES.anthracite, { sans: ['bas', 'haut', 'arriere'] });
   // Le four, à hauteur d'yeux baissés.
-  const f0 = Math.min(0.78, H * 0.37);
+  // Relevée, le scan dit à quelle hauteur il est, et n'a pas vu de micro-ondes (voir `cuisineRelevee`).
+  const vu = Number(attribut(c, 'Four'));
+  const f0 = vu > 0 ? Math.max(0.3, Math.min(vu, H - 0.72)) : Math.min(0.78, H * 0.37);
   const f1 = f0 + 0.6;
   facadeDeFour(a, -W / 2 + 0.003, W / 2 - 0.003, f0, f1, zF - 0.02);
   // Le micro-ondes, juste au-dessus.
   const m0 = f1 + 0.02;
-  const m1 = Math.min(H - 0.25, m0 + 0.38);
+  const m1 = vu > 0 ? f1 : Math.min(H - 0.25, m0 + 0.38);
   if (m1 - m0 > 0.2) {
     facadeDeMicroOndes(a, -W / 2 + 0.003, W / 2 - 0.003, m0, m1, zF - 0.02);
   }
@@ -3715,7 +3730,7 @@ function chauffeEau(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     0,
     'laque',
     blanc,
-    { seg: 32 },
+    { seg: 24 },
   );
   // Le boîtier du thermostat, en saillie sur le devant de la cuve.
   a.boite(-R * 0.35, R * 0.35, bas + 0.06, bas + 0.2, -R, -Rc * 0.6, 'laque', '#E4E6E8', { r: 0.01 });
