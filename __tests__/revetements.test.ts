@@ -46,6 +46,14 @@ it('pose une crédence d’un seul tenant derrière l’évier et ses voisins', 
   expect(p[0].pts[0].z).toBeCloseTo(0.008, 3);
 });
 
+it('court aussi derrière le lave-linge glissé sous le même plan de travail', () => {
+  const linge = { ...meuble('ll', 2, 0.302), height: 0.9 };
+  expect(large(panneaux([meuble('evier', 1.3, 0.302), linge])[0])).toBeCloseTo(0.8, 2);
+  const p = panneaux([meuble('evier', 1.3, 0.302), { ...linge, attributes: ['SousPlan:oui'] }]);
+  expect(p).toHaveLength(1);
+  expect(large(p[0])).toBeCloseTo(1.4, 2);
+});
+
 it('passe sous la fenêtre sans la couvrir', () => {
   const p = panneaux([meuble('evier', 1.3, 0.302)], [FENETRE]);
   const dessous = p.filter((f) => f.pts.every((q) => q.x > 0.99 && q.x < 1.61));
