@@ -1,0 +1,14 @@
+VERDICT apres ok   « 3D » pendant le retour, puis 2D : le plan est à sa place (0.00 %)
+VERDICT apres ok   et la pastille est partie
+VERDICT apres ok   le plan est ouvert
+VERDICT apres ok   Recadrer puis 3D à 0.3 s : la maquette est ouverte
+VERDICT apres RATÉ Recadrer puis 3D à 0.1 s : la maquette est ouverte
+VERDICT apres RATÉ Recadrer puis 3D à 0.18 s : la maquette est ouverte
+VERDICT apres RATÉ vide puis 3D à 0.18 s : la maquette est ouverte
+VERDICT avant ok   « 3D » pendant le retour, puis 2D : le plan est à sa place (0.00 %)
+VERDICT avant ok   et la pastille est partie
+VERDICT avant ok   le plan est ouvert
+VERDICT avant ok   Recadrer puis 3D à 0.3 s : la maquette est ouverte
+VERDICT avant RATÉ Recadrer puis 3D à 0.1 s : la maquette est ouverte
+VERDICT avant RATÉ Recadrer puis 3D à 0.18 s : la maquette est ouverte
+VERDICT avant RATÉ vide puis 3D à 0.18 s : la maquette est ouverte

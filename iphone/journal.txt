@@ -1,0 +1,570 @@
+++ jq -r '[.devices|to_entries[]|select(.key|test("iOS-26"))|.key as $k|.value[]|select(.name|test("^iPhone 1[67] Pro$"))|{u:.udid,k:$k,n:.name}]|sort_by(.k)|last|.u'
+++ xcrun simctl list devices available -j
++ UDID=8D480244-9FA9-4171-AC1D-AF5BB496C7F2
++ xcrun simctl boot 8D480244-9FA9-4171-AC1D-AF5BB496C7F2
++ xcrun simctl bootstatus 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -b
+Monitoring boot status for iPhone 16 Pro (8D480244-9FA9-4171-AC1D-AF5BB496C7F2).
+[2027-01-01 06:40:34 +0000] Status=2, isTerminal=NO, Elapsed=00:34.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:27 seconds
+
+[2027-01-01 06:40:35 +0000] Status=2, isTerminal=NO, Elapsed=00:35.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:28 seconds
+
+[2027-01-01 06:40:36 +0000] Status=2, isTerminal=NO, Elapsed=00:36.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:29 seconds
+
+[2027-01-01 06:40:37 +0000] Status=2, isTerminal=NO, Elapsed=00:37.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:30 seconds
+
+[2027-01-01 06:40:38 +0000] Status=2, isTerminal=NO, Elapsed=00:38.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:31 seconds
+
+[2027-01-01 06:40:39 +0000] Status=2, isTerminal=NO, Elapsed=00:39.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:32 seconds
+
+[2027-01-01 06:40:40 +0000] Status=2, isTerminal=NO, Elapsed=00:40.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:33 seconds
+
+[2027-01-01 06:40:41 +0000] Status=2, isTerminal=NO, Elapsed=00:41.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:34 seconds
+
+[2027-01-01 06:40:42 +0000] Status=2, isTerminal=NO, Elapsed=00:42.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:35 seconds
+
+[2027-01-01 06:40:43 +0000] Status=2, isTerminal=NO, Elapsed=00:43.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:36 seconds
+
+[2027-01-01 06:40:44 +0000] Status=2, isTerminal=NO, Elapsed=00:44.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:37 seconds
+
+[2027-01-01 06:40:45 +0000] Status=2, isTerminal=NO, Elapsed=00:45.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:38 seconds
+
+[2027-01-01 06:40:46 +0000] Status=2, isTerminal=NO, Elapsed=00:46.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:39 seconds
+
+[2027-01-01 06:40:47 +0000] Status=2, isTerminal=NO, Elapsed=00:47.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:40 seconds
+
+[2027-01-01 06:40:48 +0000] Status=2, isTerminal=NO, Elapsed=00:48.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:41 seconds
+
+[2027-01-01 06:40:49 +0000] Status=2, isTerminal=NO, Elapsed=00:49.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:42 seconds
+
+[2027-01-01 06:40:50 +0000] Status=2, isTerminal=NO, Elapsed=00:50.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:43 seconds
+
+[2027-01-01 06:40:51 +0000] Status=2, isTerminal=NO, Elapsed=00:51.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:44 seconds
+
+[2027-01-01 06:40:52 +0000] Status=2, isTerminal=NO, Elapsed=00:52.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:45 seconds
+
+[2027-01-01 06:40:53 +0000] Status=2, isTerminal=NO, Elapsed=00:53.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:46 seconds
+
+[2027-01-01 06:40:54 +0000] Status=2, isTerminal=NO, Elapsed=00:54.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:47 seconds
+
+[2027-01-01 06:40:55 +0000] Status=2, isTerminal=NO, Elapsed=00:55.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:48 seconds
+
+[2027-01-01 06:40:59 +0000] Status=2, isTerminal=NO, Elapsed=01:00.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:50 seconds
+
+[2027-01-01 06:41:02 +0000] Status=2, isTerminal=NO, Elapsed=01:02.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.MobileSafari.migrator (MobileSafari.migrator)
+		Migration Elapsed:00:53 seconds
+
+[2027-01-01 06:41:04 +0000] Status=4, isTerminal=NO, Elapsed=01:05.
+	Waiting on System App
+
+[2027-01-01 06:41:06 +0000] Status=4, isTerminal=NO, Elapsed=01:07.
+	Waiting on System App
+
+[2027-01-01 06:41:07 +0000] Status=4, isTerminal=NO, Elapsed=01:07.
+	Waiting on System App
+
+[2027-01-01 06:41:08 +0000] Status=4, isTerminal=NO, Elapsed=01:08.
+	Waiting on System App
+
+[2027-01-01 06:41:09 +0000] Status=4, isTerminal=NO, Elapsed=01:10.
+	Waiting on System App
+
+[2027-01-01 06:41:10 +0000] Status=4, isTerminal=NO, Elapsed=01:10.
+	Waiting on System App
+
+[2027-01-01 06:41:10 +0000] Status=4, isTerminal=NO, Elapsed=01:10.
+	Waiting on System App
+
+[2027-01-01 06:41:12 +0000] Status=4, isTerminal=NO, Elapsed=01:12.
+	Waiting on System App
+
+[2027-01-01 06:41:13 +0000] Status=4, isTerminal=NO, Elapsed=01:13.
+	Waiting on System App
+
+[2027-01-01 06:41:13 +0000] Status=4, isTerminal=NO, Elapsed=01:14.
+	Waiting on System App
+
+[2027-01-01 06:41:20 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:21.
+	Finished
+
++ which xcodegen
++ brew install xcodegen
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest xcodegen (2.49.1)
+[32m==>[0m [1mFetching downloads for: [32mxcodegen[39m[0m
+✔︎ Bottle xcodegen (2.49.1)
+[34m==>[0m [1mPouring xcodegen--2.49.1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/xcodegen/2.49.1: 38 files, 9.8MB
++ xcodegen generate
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/RoomScanner/RoomScanner/tools/essai-gestes/Gestes.xcodeproj
++ A=/tmp/RoomScanner.app
+++ /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /tmp/RoomScanner.app/Info.plist
++ ID=fr.echoplan.app
++ xcodebuild build-for-testing -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO
++ tail -15
+
+Copy /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/Frameworks/Testing.framework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'Doigts' from project 'Gestes')
+    cd /Users/runner/work/RoomScanner/RoomScanner/tools/essai-gestes
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/Frameworks
+
+RegisterExecutionPolicyException /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/PlugIns/Doigts.xctest (in target 'Doigts' from project 'Gestes')
+    cd /Users/runner/work/RoomScanner/RoomScanner/tools/essai-gestes
+    builtin-RegisterExecutionPolicyException /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/PlugIns/Doigts.xctest
+
+Touch /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/PlugIns/Doigts.xctest (in target 'Doigts' from project 'Gestes')
+    cd /Users/runner/work/RoomScanner/RoomScanner/tools/essai-gestes
+    /usr/bin/touch -c /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/PlugIns/Doigts.xctest
+
+** TEST BUILD SUCCEEDED **
+
++ for code in avant apres
++ mkdir -p /tmp/gestes/avant
++ cd ../..
++ '[' avant = avant ']'
++ '[' avant = apres ']'
++ git checkout 4a68248c330380400ab0c11569a8c6c4e6841fb3 -- src
++ npx react-native bundle --platform ios --dev false --minify false --reset-cache --entry-file index.js --bundle-output /tmp/main.js --assets-dest /tmp/RoomScanner.app
++ tail -3
+LOG:Done writing bundle output
+Copying 28 asset files
+Done copying assets
++ node_modules/hermes-compiler/hermesc/osx-bin/hermesc -emit-binary -O -out /tmp/RoomScanner.app/main.jsbundle /tmp/main.js
+/tmp/main.js:1814:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/tmp/main.js:10859:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/tmp/main.js:13637:31: warning: the variable "nativeFabricUIManager" was not declared in anonymous function
+  var _nativeFabricUIManage = nativeFabricUIManager,
+                              ^~~~~~~~~~~~~~~~~~~~~
+/tmp/main.js:13701:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/tmp/main.js:18526:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/tmp/main.js:21479:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/tmp/main.js:21618:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/tmp/main.js:21671:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/tmp/main.js:21673:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/tmp/main.js:21926:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
++ for essai in testFilm3D
++ xcrun simctl uninstall 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 fr.echoplan.app
++ xcrun simctl install 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 /tmp/RoomScanner.app
++ '[' testFilm3D = testFilm3D ']'
++ F=15264
++ xcrun simctl io 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 recordVideo --codec h264 --force /tmp/gestes/avant/film.mp4
++ TEST_RUNNER_CODE=avant
++ TEST_RUNNER_APP_ID=fr.echoplan.app
++ xcodebuild test-without-building -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd -only-testing:Doigts/Gestes/testFilm3D
++ grep -v '^    t = .*\(Get\|Check\|Find\|Synth\|Wait\)'
++ tail -120
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+Recording started
+Test Suite 'Doigts.xctest' started at 2027-01-01 06:47:06.528.
+Test Suite 'Gestes' started at 2027-01-01 06:47:06.529.
+Test Case '-[Doigts.Gestes testFilm3D]' started.
+    t =     0.00s Start Test at 2027-01-01 06:47:06.531
+    t =     0.61s Set Up
+    t =     0.61s Open fr.echoplan.app
+    t =     0.61s     Launch fr.echoplan.app
+    t =     1.16s         Setting up automation session
+    t =    13.58s Tap Any (First Match)[0.50, 0.50]
+    t =    18.39s Tap Any (First Match)[0.50, 0.50]
+    t =    22.57s         Capturing element debug description
+    t =    23.57s         Capturing element debug description
+    t =    23.64s Collecting debug information to assist test failure triage
+    t =    23.64s     Requesting snapshot of accessibility hierarchy for app with pid 16515
+    t =    24.75s Tap Any (First Match)[0.50, 0.50]
+    t =    29.13s         Capturing element debug description
+    t =    29.65s         Capturing element debug description
+    t =    30.63s Collecting debug information to assist test failure triage
+    t =    30.63s     Requesting snapshot of accessibility hierarchy for app with pid 16515
+VERDICT avant ok   le plan est ouvert
+    t =    33.84s         Capturing element debug description
+    t =    34.49s         Capturing element debug description
+    t =    35.52s Collecting debug information to assist test failure triage
+    t =    35.52s     Requesting snapshot of accessibility hierarchy for app with pid 16515
+    t =    43.97s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (201.0, 420.0) for 0.0 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (211.0, 610.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+2027-01-01 06:48:00.178157+0000 Doigts-Runner[16287:55557] APPUI 2 demandé à 0.191
+2027-01-01 06:48:00.189078+0000 Doigts-Runner[16287:55556] APPUI 2 rendu à 0.202 Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+DOIGTS REFUSÉS : Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+2027-01-01 06:48:00.279694+0000 Doigts-Runner[16287:55556] APPUI 1 rendu à 0.293 (null)
+VERDICT avant RATÉ vide puis 3D à 0.18 s : la maquette est ouverte
+    t =    58.11s Tap Any (First Match)[0.50, 0.50]
+    t =    63.07s Tap Any (First Match)[0.50, 0.50]
+    t =    65.83s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (201.0, 420.0) for 0.0 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (211.0, 610.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+2027-01-01 06:48:16.472712+0000 Doigts-Runner[16287:55557] APPUI 2 demandé à 0.103
+2027-01-01 06:48:16.473633+0000 Doigts-Runner[16287:50159] APPUI 2 rendu à 0.104 Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+DOIGTS REFUSÉS : Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+2027-01-01 06:48:16.668922+0000 Doigts-Runner[16287:50159] APPUI 1 rendu à 0.299 (null)
+VERDICT avant RATÉ Recadrer puis 3D à 0.1 s : la maquette est ouverte
+    t =    74.34s Tap Any (First Match)[0.50, 0.50]
+    t =    78.70s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (201.0, 420.0) for 0.0 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (211.0, 610.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+2027-01-01 06:48:29.851143+0000 Doigts-Runner[16287:55557] APPUI 1 rendu à 0.293 (null)
+2027-01-01 06:48:29.877797+0000 Doigts-Runner[16287:55557] APPUI 2 demandé à 0.320
+2027-01-01 06:48:30.258224+0000 Doigts-Runner[16287:55492] APPUI 2 rendu à 0.640 (null)
+VERDICT avant ok   Recadrer puis 3D à 0.3 s : la maquette est ouverte
+    t =    88.90s Tap Any (First Match)[0.50, 0.50]
+    t =    93.43s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (201.0, 420.0) for 0.0 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (211.0, 610.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+2027-01-01 06:48:44.171190+0000 Doigts-Runner[16287:55556] APPUI 2 demandé à 0.196
+2027-01-01 06:48:44.176449+0000 Doigts-Runner[16287:55556] APPUI 2 rendu à 0.201 Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+DOIGTS REFUSÉS : Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+2027-01-01 06:48:44.273807+0000 Doigts-Runner[16287:55556] APPUI 1 rendu à 0.299 (null)
+VERDICT avant RATÉ Recadrer puis 3D à 0.18 s : la maquette est ouverte
+    t =   102.17s Tap Any (First Match)[0.50, 0.50]
+VERDICT avant ok   « 3D » pendant le retour, puis 2D : le plan est à sa place (0.00 %)
+VERDICT avant ok   et la pastille est partie
+    t =   109.09s Tear Down
+Test Case '-[Doigts.Gestes testFilm3D]' passed (109.825 seconds).
+Test Suite 'Gestes' passed at 2027-01-01 06:48:56.356.
+	 Executed 1 test, with 0 failures (0 unexpected) in 109.825 (109.827) seconds
+Test Suite 'Doigts.xctest' passed at 2027-01-01 06:48:56.356.
+	 Executed 1 test, with 0 failures (0 unexpected) in 109.825 (109.828) seconds
+Test Suite 'Selected tests' passed at 2027-01-01 06:48:56.356.
+	 Executed 1 test, with 0 failures (0 unexpected) in 109.825 (109.829) seconds
+2027-01-01 06:48:58.177 xcodebuild[15265:46887] [MT] IDETestOperationsObserverDebug: 130.029 elapsed -- Testing started completed.
+2027-01-01 06:48:58.177 xcodebuild[15265:46887] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 06:48:58.177 xcodebuild[15265:46887] [MT] IDETestOperationsObserverDebug: 130.029 sec, +130.029 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/dd/Logs/Test/Test-Gestes-2027.01.01_06-46-39-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
++ kill -INT 15264
++ sleep 5
+Recording completed. Writing to disk.
+
+Wrote video to: /tmp/gestes/avant/film.mp4
++ for code in avant apres
++ mkdir -p /tmp/gestes/apres
++ cd ../..
++ '[' apres = avant ']'
++ git checkout HEAD -- src
++ '[' apres = apres ']'
++ npx react-native bundle --platform ios --dev false --minify false --reset-cache --entry-file index.js --bundle-output /tmp/main.js --assets-dest /tmp/RoomScanner.app
++ tail -3
+LOG:Done writing bundle output
+Copying 28 asset files
+Done copying assets
++ node_modules/hermes-compiler/hermesc/osx-bin/hermesc -emit-binary -O -out /tmp/RoomScanner.app/main.jsbundle /tmp/main.js
+/tmp/main.js:1814:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/tmp/main.js:10859:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/tmp/main.js:13637:31: warning: the variable "nativeFabricUIManager" was not declared in anonymous function
+  var _nativeFabricUIManage = nativeFabricUIManager,
+                              ^~~~~~~~~~~~~~~~~~~~~
+/tmp/main.js:13701:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/tmp/main.js:18526:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/tmp/main.js:21479:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/tmp/main.js:21618:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/tmp/main.js:21671:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/tmp/main.js:21673:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/tmp/main.js:21926:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
++ for essai in testFilm3D
++ xcrun simctl uninstall 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 fr.echoplan.app
++ xcrun simctl install 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 /tmp/RoomScanner.app
++ '[' testFilm3D = testFilm3D ']'
++ F=27062
++ xcrun simctl io 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 recordVideo --codec h264 --force /tmp/gestes/apres/film.mp4
++ TEST_RUNNER_CODE=apres
++ TEST_RUNNER_APP_ID=fr.echoplan.app
++ xcodebuild test-without-building -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd -only-testing:Doigts/Gestes/testFilm3D
++ grep -v '^    t = .*\(Get\|Check\|Find\|Synth\|Wait\)'
++ tail -120
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+Recording started
+Test Suite 'Selected tests' started at 2027-01-01 06:51:53.946.
+Test Suite 'Doigts.xctest' started at 2027-01-01 06:51:53.946.
+Test Suite 'Gestes' started at 2027-01-01 06:51:53.947.
+Test Case '-[Doigts.Gestes testFilm3D]' started.
+    t =     0.00s Start Test at 2027-01-01 06:51:53.948
+    t =     0.11s Set Up
+    t =     0.11s Open fr.echoplan.app
+    t =     0.11s     Launch fr.echoplan.app
+    t =     2.79s         Setting up automation session
+    t =    13.42s Tap Any (First Match)[0.50, 0.50]
+    t =    17.74s Tap Any (First Match)[0.50, 0.50]
+    t =    21.89s         Capturing element debug description
+    t =    22.81s         Capturing element debug description
+    t =    22.85s Collecting debug information to assist test failure triage
+    t =    22.85s     Requesting snapshot of accessibility hierarchy for app with pid 28705
+    t =    24.00s Tap Any (First Match)[0.50, 0.50]
+    t =    28.95s         Capturing element debug description
+    t =    30.11s Collecting debug information to assist test failure triage
+    t =    30.11s     Requesting snapshot of accessibility hierarchy for app with pid 28705
+VERDICT apres ok   le plan est ouvert
+    t =    37.24s         Capturing element debug description
+    t =    37.61s         Capturing element debug description
+    t =    38.85s Collecting debug information to assist test failure triage
+    t =    38.85s     Requesting snapshot of accessibility hierarchy for app with pid 28705
+    t =    46.82s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (201.0, 420.0) for 0.0 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (211.0, 610.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+2027-01-01 06:52:45.686987+0000 Doigts-Runner[28426:80403] APPUI 2 demandé à 0.186
+2027-01-01 06:52:45.692052+0000 Doigts-Runner[28426:85314] APPUI 2 rendu à 0.191 Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+DOIGTS REFUSÉS : Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+2027-01-01 06:52:45.793459+0000 Doigts-Runner[28426:80403] APPUI 1 rendu à 0.293 (null)
+VERDICT apres RATÉ vide puis 3D à 0.18 s : la maquette est ouverte
+    t =    56.17s Tap Any (First Match)[0.50, 0.50]
+    t =    61.08s Tap Any (First Match)[0.50, 0.50]
+    t =    64.06s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (201.0, 420.0) for 0.0 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (211.0, 610.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+2027-01-01 06:53:03.144144+0000 Doigts-Runner[28426:80403] APPUI 2 demandé à 0.101
+2027-01-01 06:53:03.145977+0000 Doigts-Runner[28426:80403] APPUI 2 rendu à 0.103 Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+DOIGTS REFUSÉS : Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+2027-01-01 06:53:03.335330+0000 Doigts-Runner[28426:85315] APPUI 1 rendu à 0.292 (null)
+VERDICT apres RATÉ Recadrer puis 3D à 0.1 s : la maquette est ouverte
+    t =    73.69s Tap Any (First Match)[0.50, 0.50]
+    t =    78.28s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (201.0, 420.0) for 0.0 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (211.0, 610.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+2027-01-01 06:53:16.992804+0000 Doigts-Runner[28426:80403] APPUI 1 rendu à 0.297 (null)
+2027-01-01 06:53:17.005568+0000 Doigts-Runner[28426:80403] APPUI 2 demandé à 0.310
+2027-01-01 06:53:17.325138+0000 Doigts-Runner[28426:85314] APPUI 2 rendu à 0.629 (null)
+VERDICT apres ok   Recadrer puis 3D à 0.3 s : la maquette est ouverte
+    t =    88.34s Tap Any (First Match)[0.50, 0.50]
+    t =    92.89s Press Application 'fr.echoplan.app'[0.00, 0.00] -> (201.0, 420.0) for 0.0 seconds, then drag to Application 'fr.echoplan.app'[0.00, 0.00] -> (211.0, 610.0) with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+2027-01-01 06:53:31.185694+0000 Doigts-Runner[28426:80185] APPUI 2 demandé à 0.192
+2027-01-01 06:53:31.190420+0000 Doigts-Runner[28426:80185] APPUI 2 rendu à 0.198 Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+DOIGTS REFUSÉS : Error Domain=XCTDaemonErrorDomain Code=21 "Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time." UserInfo={NSLocalizedDescription=Unable to perform 
+<XCSynthesizedEventRecord 'appui display 0'>
+Path 1:
+	Touch down at 82.0, 752.0, offset=0.00s
+	Touch up at 82.0, 752.0, offset=0.05s, only one gesture can be performed at a time.}
+2027-01-01 06:53:31.274290+0000 Doigts-Runner[28426:85315] APPUI 1 rendu à 0.282 (null)
+VERDICT apres RATÉ Recadrer puis 3D à 0.18 s : la maquette est ouverte
+    t =   101.74s Tap Any (First Match)[0.50, 0.50]
+VERDICT apres ok   « 3D » pendant le retour, puis 2D : le plan est à sa place (0.00 %)
+VERDICT apres ok   et la pastille est partie
+    t =   107.68s Tear Down
+Test Case '-[Doigts.Gestes testFilm3D]' passed (108.025 seconds).
+Test Suite 'Gestes' passed at 2027-01-01 06:53:41.974.
+	 Executed 1 test, with 0 failures (0 unexpected) in 108.025 (108.027) seconds
+Test Suite 'Doigts.xctest' passed at 2027-01-01 06:53:41.975.
+	 Executed 1 test, with 0 failures (0 unexpected) in 108.025 (108.028) seconds
+Test Suite 'Selected tests' passed at 2027-01-01 06:53:41.975.
+	 Executed 1 test, with 0 failures (0 unexpected) in 108.025 (108.029) seconds
+2027-01-01 06:53:43.617 xcodebuild[27063:76318] [MT] IDETestOperationsObserverDebug: 123.422 elapsed -- Testing started completed.
+2027-01-01 06:53:43.617 xcodebuild[27063:76318] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 06:53:43.617 xcodebuild[27063:76318] [MT] IDETestOperationsObserverDebug: 123.422 sec, +123.422 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/dd/Logs/Test/Test-Gestes-2027.01.01_06-51-32-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
++ kill -INT 27062
++ sleep 5
+Recording completed. Writing to disk.
+
+Wrote video to: /tmp/gestes/apres/film.mp4
++ grep '^VERDICT' /tmp/gestes/journal.txt
++ sort -u
++ cat /tmp/gestes/verdicts.txt
+VERDICT apres ok   « 3D » pendant le retour, puis 2D : le plan est à sa place (0.00 %)
+VERDICT apres ok   et la pastille est partie
+VERDICT apres ok   le plan est ouvert
+VERDICT apres ok   Recadrer puis 3D à 0.3 s : la maquette est ouverte
+VERDICT apres RATÉ Recadrer puis 3D à 0.1 s : la maquette est ouverte
+VERDICT apres RATÉ Recadrer puis 3D à 0.18 s : la maquette est ouverte
+VERDICT apres RATÉ vide puis 3D à 0.18 s : la maquette est ouverte
+VERDICT avant ok   « 3D » pendant le retour, puis 2D : le plan est à sa place (0.00 %)
+VERDICT avant ok   et la pastille est partie
+VERDICT avant ok   le plan est ouvert
+VERDICT avant ok   Recadrer puis 3D à 0.3 s : la maquette est ouverte
+VERDICT avant RATÉ Recadrer puis 3D à 0.1 s : la maquette est ouverte
+VERDICT avant RATÉ Recadrer puis 3D à 0.18 s : la maquette est ouverte
+VERDICT avant RATÉ vide puis 3D à 0.18 s : la maquette est ouverte
++ true
