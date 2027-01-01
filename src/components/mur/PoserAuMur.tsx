@@ -674,7 +674,7 @@ export function PoserAuMur({
         );
       })}
 
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: voile }]} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: c.surface, opacity: voile }]} />
 
       {/* ---------------------------------------------------- les boutons */}
       <View style={[s.haut, { top: hautTete }]} pointerEvents="box-none">
