@@ -15,7 +15,7 @@ const BOUT = { points: [{ x: -0.09, z: 0 }, { x: 0.09, z: 0 }], ferme: false };
 /** Le jour vient de l'œil : d'en haut, tout ce qui regarde le sol serait gris. */
 const JOUR = [-0.42, 0.3, -0.86];
 
-export function rendreLeLuminaire(l: LuminaireComplet, largeur: number, hauteur: number): ImageRGBA {
+export function rendreLeLuminaire(l: LuminaireComplet, largeur: number, hauteur: number, deFace = false): ImageRGBA {
   const m = modeleDe(l.modele)!;
   const court = m.descente ? { ...l, descente: Math.min(l.descente ?? m.descente.defaut, hauteurDuCorps(m, l.taille) + CABLE) } : l;
   const droit = { ...court, angle: 0 };
@@ -23,7 +23,7 @@ export function rendreLeLuminaire(l: LuminaireComplet, largeur: number, hauteur:
   const tangage = m.pose === 'encastre' ? -58 : m.pose === 'mural' ? 8 : m.pose === 'ruban' ? -40 : -16;
   return rendreLeModele(fabriquerLuminaire(droit, m.pose === 'ruban' ? BOUT : undefined), largeur, hauteur, 4, 2, {
     // Au mur, le modèle nous tourne le dos : on passe de l'autre côté.
-    lacet: ((m.long ? -24 : m.id === 'spot-carre' ? 0 : -30) + (m.pose === 'mural' ? 180 : 0)) * RAD,
+    lacet: ((deFace ? 0 : m.long ? -24 : m.id === 'spot-carre' ? 0 : -30) + (m.pose === 'mural' ? 180 : 0)) * RAD,
     lumiere: m.pose === 'mural' ? [-JOUR[0], JOUR[1], JOUR[2]] : JOUR,
     tangage: tangage * RAD,
     nuances: true,
@@ -31,17 +31,17 @@ export function rendreLeLuminaire(l: LuminaireComplet, largeur: number, hauteur:
 }
 
 const CACHE = new Map<string, string>();
-const cleDe = (l: LuminaireComplet, largeur: number, hauteur: number) =>
-  `${l.modele}|${l.finition}|${l.taille}|${l.blanc}|${l.descente ?? ''}|${largeur}|${hauteur}`;
+const cleDe = (l: LuminaireComplet, largeur: number, hauteur: number, deFace: boolean) =>
+  `${l.modele}|${l.finition}|${l.taille}|${l.blanc}|${l.descente ?? ''}|${largeur}|${hauteur}${deFace ? '|face' : ''}`;
 
-export const vignetteDuLuminaireEnCache = (l: LuminaireComplet, largeur: number, hauteur: number): string | null =>
-  CACHE.get(cleDe(l, largeur, hauteur)) ?? null;
+export const vignetteDuLuminaireEnCache = (l: LuminaireComplet, largeur: number, hauteur: number, deFace = false): string | null =>
+  CACHE.get(cleDe(l, largeur, hauteur, deFace)) ?? null;
 
-export function vignetteDuLuminaire(l: LuminaireComplet, largeur: number, hauteur: number): string {
-  const cle = cleDe(l, largeur, hauteur);
+export function vignetteDuLuminaire(l: LuminaireComplet, largeur: number, hauteur: number, deFace = false): string {
+  const cle = cleDe(l, largeur, hauteur, deFace);
   const deja = CACHE.get(cle);
   if (deja) return deja;
-  const uri = `data:image/png;base64,${base64(encoderPng(rendreLeLuminaire(l, largeur, hauteur)))}`;
+  const uri = `data:image/png;base64,${base64(encoderPng(rendreLeLuminaire(l, largeur, hauteur, deFace)))}`;
   if (CACHE.size > 200) CACHE.clear();
   CACHE.set(cle, uri);
   return uri;

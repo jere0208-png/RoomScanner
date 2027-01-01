@@ -19,12 +19,12 @@ import React, { useEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
-  Text,
   View,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { Text } from './Texte';
 import { haptic } from '../ui/haptic';
 import { useReduceMotion } from '../ui/useReduceMotion';
 
@@ -48,6 +48,7 @@ export function CompteurVivant({
   libelle,
   ouverture,
   actif,
+  vibre = true,
   style,
   styleValeur,
   styleLibelle,
@@ -58,6 +59,8 @@ export function CompteurVivant({
   ouverture?: boolean;
   /** Pas de fête en pause, ni pendant l'assemblage. */
   actif: boolean;
+  /** Non quand la pièce s'allume : c'est elle qui vibre, à l'instant où l'on voit. */
+  vibre?: boolean;
   style?: StyleProp<ViewStyle>;
   styleValeur?: StyleProp<TextStyle>;
   styleLibelle?: StyleProp<TextStyle>;
@@ -86,14 +89,15 @@ export function CompteurVivant({
       }),
     ]);
     if (!calme) fete.start();
+    if (!vibre) return;
     const maintenant = Date.now();
     if (maintenant - derniere.t >= ECART_MIN) {
       derniere.t = maintenant;
       haptic(ouverture ? 'accroche' : 'leger');
     }
-  }, [valeur, actif, ouverture, saut, calme]);
+  }, [valeur, actif, vibre, ouverture, saut, calme]);
   return (
-    <View style={style} accessibilityLabel={`${valeur} ${libelle}`}>
+    <View style={style} accessible accessibilityLabel={`${valeur} ${libelle}`}>
       {/* Le bandeau tient entre la croix et la torche : agrandi, il les couvrait. */}
       <Animated.Text maxFontSizeMultiplier={1} style={[styleValeur, { transform: [{ scale: saut }] }]}>
         {valeur}

@@ -20,10 +20,10 @@ import {
   Image,
   Easing,
   Platform,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import { captureRef } from 'react-native-view-shot';
 import { RoomScan, RoomScanVisite, type ObjectData } from 'react-native-room-scan';
 import { PLAFOND_BARRE, useTheme } from '../theme';
@@ -129,7 +129,7 @@ import {
   type CadreDeLaMaquette,
 } from '../ui/vueMaquette';
 import { PASSAGE } from '../ui/passageMaquette';
-import { reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
+import { dureeDuMouvement, reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
 import {
   fitsInRoom,
   meubleDansLaPiece,
@@ -583,7 +583,7 @@ export function ResultScreen() {
       },
     ]);
   }, [panne]);
-  const { width: winLargeur, height: winHauteur } = useWindowDimensions();
+  const { width: winLargeur, height: winHauteur, fontScale } = useWindowDimensions();
   /*
     LES ÉTAGES DE L'HABILLAGE, DU PIED VERS LE HAUT — choix du patron sur
     maquette. La barre et son bouton bleu ; la ligne de vue (2D/3D, Visiter,
@@ -853,7 +853,7 @@ export function ResultScreen() {
     Animated.timing(pousse, {
       // Au plus un dixième de l'écran : sur un petit iPhone, il passerait sous l'en-tête.
       toValue: afficher ? -Math.min(winHauteur * 0.1, Math.max(0, hPanneau - H_VERRE - ECART_DOCK) / 2) : 0,
-      duration: 240,
+      duration: dureeDuMouvement(240),
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start();
@@ -2300,7 +2300,7 @@ export function ResultScreen() {
     if (editMode === barMode) {
       Animated.timing(swap, {
         toValue: 1,
-        duration: 260,
+        duration: dureeDuMouvement(260),
         easing: Easing.out(Easing.back(1.6)),
         useNativeDriver: true,
       }).start();
@@ -2309,7 +2309,7 @@ export function ResultScreen() {
     let vivant = true;
     Animated.timing(swap, {
       toValue: 0,
-      duration: 130,
+      duration: dureeDuMouvement(130),
       easing: Easing.in(Easing.cubic),
       useNativeDriver: true,
     }).start(() => {
@@ -2531,7 +2531,7 @@ export function ResultScreen() {
     waveAnim.setValue(0);
     Animated.timing(waveAnim, {
       toValue: 1,
-      duration: 580,
+      duration: dureeDuMouvement(580),
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     }).start(() => {
@@ -6198,7 +6198,10 @@ export function ResultScreen() {
             style={styles.nomDuPlan}
             numberOfLines={1}
             adjustsFontSizeToFit
-            minimumFontScale={0.75}
+            /* Il cède jusqu'aux trois quarts de sa taille ORDINAIRE : compté sur
+               le mot agrandi, « Appartement exemple » tenait à 100 % et se
+               coupait à 200, à côté du bouclier. */
+            minimumFontScale={0.75 / Math.min(Math.max(1, fontScale), PLAFOND_BARRE)}
             maxFontSizeMultiplier={PLAFOND_BARRE}>
             {scanName}
           </Text>

@@ -26,6 +26,7 @@ import { ResultScreen } from '../src/screens/ResultScreen';
 import { usePremieresFois } from '../src/store/premieresFois';
 import { useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
+import { tenirLesSignes } from '../src/ui/insecable';
 
 const st = () => useScanStore.getState();
 let t: TestRenderer.ReactTestRenderer;
@@ -145,7 +146,8 @@ it('« Cotes du meuble » : la hauteur se dit « Du sol »', () => {
 it('un message ne commence jamais une ligne par « : » ou « ? »', () => {
   act(() => { t = TestRenderer.create(<AstuceHote />); });
   act(() => useAstuce.getState().poser({ texte: 'Pièce posée à côté du plan. En Édition : touchez, puis glissez.' }));
-  expect(mots()[0]).toBe('Pièce posée à côté du plan. En Édition\u00a0: touchez, puis glissez.');
+  // C'est tout le texte de l'app qui suit la règle, plus ce seul message (voir `components/Texte`, neutralisé au banc).
+  expect(tenirLesSignes(mots()[0])).toBe('Pièce posée à côté du plan. En Édition\u00a0: touchez, puis glissez.');
 });
 
 describe('un balcon entouré de murs', () => {

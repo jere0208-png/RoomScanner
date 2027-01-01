@@ -268,3 +268,14 @@ describe('La fiche ne cache pas le meuble', () => {
     expect(hauteur()).toBeCloseTo(0, 5);
   });
 });
+
+it('sous « Mesures », la croix reste sur la ligne du nom : en très grand texte, elle tombait seule dessous', () => {
+  toucher(de('tableRepas'));
+  faire('Mesures');
+  const croix = bouton('Fermer les mesures')[0];
+  let ligne = croix.parent!;
+  while (StyleSheet.flatten(ligne.props.style)?.flexDirection !== 'row') ligne = ligne.parent!;
+  expect(StyleSheet.flatten(ligne.props.style).flexWrap).not.toBe('wrap');
+  // Ses gestes gardent la leur.
+  expect(ligne.findAll((n) => n.props.accessibilityLabel === 'Placer au centimètre')).toEqual([]);
+});

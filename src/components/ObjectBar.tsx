@@ -11,7 +11,8 @@
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import { DEBORD_COTE, DEBORD_DOIGT } from '../ui/bandeau';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
@@ -311,7 +312,7 @@ export function ObjectBar({
     mot?: string,
   ) => verrou ? (
     // Verrouillé : la cote se lit, elle ne s'ouvre plus.
-    <View style={[styles.clChamp, local.cote, local.fige]} accessibilityLabel={`${titre}, verrouillé`}>
+    <View style={[styles.clChamp, local.cote, local.fige]} accessible accessibilityLabel={`${titre}, verrouillé`}>
       {mot ? <Text style={styles.clMot} maxFontSizeMultiplier={PLAFOND_COTE}>{mot}</Text> : null}
       <Text style={styles.clValeur} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_COTE}>
         {fr2(valeur)}
@@ -378,7 +379,7 @@ export function ObjectBar({
       </Presse>
       {/* Le mot sous la pastille : voir `bandeauMot`. Il reste — un bouton
           muet se touche pour savoir, et c'est un relevé du patron. */}
-      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
+      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
     </View>
   );
 
@@ -407,11 +408,11 @@ export function ObjectBar({
         en lui retirant des réglages, ce n'est pas le réduire, c'est
         l'amputer.
       */}
-      <View style={[styles.bandeauEntete, local.entete]}>
+      <View style={styles.bandeauEntete}>
         <IconeDuMeuble meuble={object} teinte={palette.inkSoft} />
         {verrou ? (
           /* Le cadenas devant le nom : on sait pourquoi rien ne bouge. */
-          <View accessibilityLabel="Meuble verrouillé" style={local.cadenas}>
+          <View accessible accessibilityLabel="Meuble verrouillé" style={local.cadenas}>
             <Svg width={14} height={14} viewBox="0 0 24 24">
               <Path d={SOLAIRES.cadenas} fill={palette.amber} fillRule="evenodd" />
             </Svg>
@@ -438,34 +439,35 @@ export function ObjectBar({
           </Presse>
         )}
         {onFermer && <CroixFermer nom="Fermer les mesures" onFermer={onFermer} style={local.croix} />}
-        {/* Les gestes ont leur ligne : la carte s'arrête avant le ✓, et à côté
-            d'eux le nom disparaissait. Ceux de sa fiche (tourner, dupliquer,
-            plusieurs, retirer) ne se répètent pas ici : sur un petit iPhone,
-            la carte cachait le meuble qu'on règle. */}
-        <View style={[styles.bandeauGestes, local.gestes]}>
-          {onPlacer && !verrou &&
-            geste('Placer au centimètre', 'Placer', SOLAIRES.metre, palette.blue, onPlacer)}
-          {onRemplacer &&
-            geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.blue, onRemplacer)}
-          {onRecoller && !verrou &&
-            geste('Contre un autre mur', 'Recoller', SOLAIRES.murs, palette.blue, onRecoller)}
-          {onMeridienne &&
-            geste(
-              onMeridienne.cote === 'droite' ? 'Méridienne à gauche' : 'Méridienne à droite',
-              onMeridienne.cote === 'droite' ? 'À gauche' : 'À droite',
-              onMeridienne.cote === 'droite' ? SOLAIRES.flecheGauche : SOLAIRES.flecheDroite,
-              palette.blue,
-              onMeridienne.basculer,
-            )}
-          {onVerrou &&
-            geste(
-              verrou ? 'Déverrouiller le meuble' : 'Verrouiller le meuble',
-              verrou ? 'Libérer' : 'Verrouiller',
-              verrou ? SOLAIRES.cadenas : SOLAIRES.cadenasOuvert,
-              verrou ? palette.amber : palette.blue,
-              () => onVerrou(!verrou),
-            )}
-        </View>
+      </View>
+      {/* Les gestes ont leur ligne : la carte s'arrête avant le ✓, et à côté
+          d'eux le nom disparaissait. Hors de celle du nom : quand elle passait
+          à la ligne, en très grand texte la croix tombait seule dessous. Ceux
+          de sa fiche (tourner, dupliquer, plusieurs, retirer) ne se répètent
+          pas ici : sur un petit iPhone, la carte cachait le meuble qu'on règle. */}
+      <View style={[styles.bandeauGestes, local.gestes]}>
+        {onPlacer && !verrou &&
+          geste('Placer au centimètre', 'Placer', SOLAIRES.metre, palette.blue, onPlacer)}
+        {onRemplacer &&
+          geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.blue, onRemplacer)}
+        {onRecoller && !verrou &&
+          geste('Contre un autre mur', 'Recoller', SOLAIRES.murs, palette.blue, onRecoller)}
+        {onMeridienne &&
+          geste(
+            onMeridienne.cote === 'droite' ? 'Méridienne à gauche' : 'Méridienne à droite',
+            onMeridienne.cote === 'droite' ? 'À gauche' : 'À droite',
+            onMeridienne.cote === 'droite' ? SOLAIRES.flecheGauche : SOLAIRES.flecheDroite,
+            palette.blue,
+            onMeridienne.basculer,
+          )}
+        {onVerrou &&
+          geste(
+            verrou ? 'Déverrouiller le meuble' : 'Verrouiller le meuble',
+            verrou ? 'Libérer' : 'Verrouiller',
+            verrou ? SOLAIRES.cadenas : SOLAIRES.cadenasOuvert,
+            verrou ? palette.amber : palette.blue,
+            () => onVerrou(!verrou),
+          )}
       </View>
       {/*
         « ÇA PASSE » — relevé du patron : « l'info “passe par les portes” n'est
@@ -603,7 +605,6 @@ const local = StyleSheet.create({
   cote: { paddingHorizontal: 5, gap: 2 },
   /** Une cote verrouillée : lue, pas ouverte. */
   fige: { opacity: 0.6 },
-  entete: { flexWrap: 'wrap' },
   croix: { marginLeft: 'auto' },
   gestes: { width: '100%', flexWrap: 'wrap', justifyContent: 'space-between' },
   cadenas: { marginRight: 4 },

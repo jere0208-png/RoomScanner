@@ -16,11 +16,11 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { LogoMark } from '../components/LogoMark';
@@ -207,7 +207,7 @@ export function SignInScreen() {
         alwaysBounceVertical={false}>
       <View style={[s.haut, serre && s.hautSerre, depuisLApp && s.hautSousEnTete]}>
         <LogoMark size={92} />
-        <Text style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>EchoPlan</Text>
+        <Text accessibilityRole="header" style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>EchoPlan</Text>
         {!serre && (
           <Text style={s.sousTitre} maxFontSizeMultiplier={1.6}>
             Scannez un logement, repartez avec le plan, ses mesures et la 3D — puis
@@ -272,6 +272,7 @@ export function SignInScreen() {
             <TextInput
               maxFontSizeMultiplier={1.6}
               style={s.champ}
+              accessibilityLabel="Code à 6 chiffres"
               placeholder="Code à 6 chiffres"
               placeholderTextColor={c.inkFaint}
               value={code}
@@ -308,6 +309,7 @@ export function SignInScreen() {
             <TextInput
               maxFontSizeMultiplier={1.6}
               style={s.champ}
+              accessibilityLabel="Prénom"
               placeholder="Prénom"
               placeholderTextColor={c.inkFaint}
               value={prenom}
@@ -317,6 +319,7 @@ export function SignInScreen() {
             <TextInput
               maxFontSizeMultiplier={1.6}
               style={s.champ}
+              accessibilityLabel="Adresse e-mail"
               placeholder="adresse@exemple.fr"
               placeholderTextColor={c.inkFaint}
               value={email}
@@ -447,11 +450,11 @@ const themed = (c: Palette) =>
     btnBleuTexte: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
     /* Bleu pâle : il se voit comme un bouton, sans passer devant les connexions. */
     sansCompte: { backgroundColor: c.blueSoft },
-    sansCompteTexte: { color: c.blue, fontSize: 16, fontWeight: '700' },
+    sansCompteTexte: { color: c.bleuTexte, fontSize: 16, fontWeight: '700' },
     formulaire: { gap: 10 },
     codeEnvoye: { color: c.inkSoft, fontSize: 14, lineHeight: 19, textAlign: 'center' },
     codeActions: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
-    codeLien: { color: c.blue, fontSize: 14, fontWeight: '600' },
+    codeLien: { color: c.bleuTexte, fontSize: 14, fontWeight: '600' },
     champ: {
       height: 48,
       borderRadius: 12,

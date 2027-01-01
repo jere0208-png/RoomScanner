@@ -8,7 +8,8 @@
  * même largeur : plus de rond vide à droite pour l'équilibrer.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import { themedStyles, useTheme, type Palette } from '../theme';
 import { BackChevron } from './BackChevron';
 import { BoutonRond } from './BoutonRond';

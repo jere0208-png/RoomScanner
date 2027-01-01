@@ -10,6 +10,7 @@ export function VignetteLuminaire({
   largeur,
   hauteur,
   devant = false,
+  deFace = false,
 }: {
   luminaire: LuminaireComplet;
   /** En points d'écran. */
@@ -17,19 +18,21 @@ export function VignetteLuminaire({
   hauteur: number;
   /** Calculée avant les autres : celle qu'on règle. */
   devant?: boolean;
+  /** De face plutôt que de biais. */
+  deFace?: boolean;
 }) {
   const finesse = Math.min(2, PixelRatio.get() || 1);
   const [lw, lh] = [Math.round(largeur * finesse), Math.round(hauteur * finesse)];
-  const [uri, setUri] = useState<string | null>(() => vignetteDuLuminaireEnCache(luminaire, lw, lh));
-  const cle = `${JSON.stringify(luminaire)}|${lw}|${lh}`;
+  const [uri, setUri] = useState<string | null>(() => vignetteDuLuminaireEnCache(luminaire, lw, lh, deFace));
+  const cle = `${JSON.stringify(luminaire)}|${lw}|${lh}|${deFace}`;
   useEffect(() => {
-    const deja = vignetteDuLuminaireEnCache(luminaire, lw, lh);
+    const deja = vignetteDuLuminaireEnCache(luminaire, lw, lh, deFace);
     if (deja) {
       setUri(deja);
       return;
     }
     let vivant = true;
-    const annuler = apresLaPremiereImage(() => vivant && setUri(vignetteDuLuminaire(luminaire, lw, lh)), devant);
+    const annuler = apresLaPremiereImage(() => vivant && setUri(vignetteDuLuminaire(luminaire, lw, lh, deFace)), devant);
     return () => {
       vivant = false;
       annuler();

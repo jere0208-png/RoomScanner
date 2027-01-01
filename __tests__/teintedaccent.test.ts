@@ -140,15 +140,16 @@ describe('la palette teintée garde son IDENTITÉ', () => {
     expect(estUnAccent('indigo')).toBe(true);
   });
 
-  it('elle ne change QUE les trois bleus', () => {
+  it('elle ne change QUE les bleus', () => {
     const p = paletteTeintee(light, 'prune');
     expect(p.blue).not.toBe(light.blue);
     expect(p.blueDark).not.toBe(light.blueDark);
     expect(p.blueSoft).not.toBe(light.blueSoft);
+    expect(p.bleuTexte).not.toBe(light.bleuTexte);
     // Tout le reste est intact : l'accent habille, il ne redéfinit pas le
     // vocabulaire du plan.
     for (const cle of Object.keys(light) as (keyof Palette)[]) {
-      if (cle === 'blue' || cle === 'blueDark' || cle === 'blueSoft') continue;
+      if (cle === 'blue' || cle === 'blueDark' || cle === 'blueSoft' || cle === 'bleuTexte') continue;
       expect(p[cle]).toBe(light[cle]);
     }
   });

@@ -403,6 +403,7 @@ laPoseLue()
 lAllure()
 lesPhotosDeMur()
 laCopieDeSecours()
+lHabillage()
 laPeintureDuMur()
 
 print(rates == 0 ? "TOUT EST JUSTE" : "\(rates) RATÉS")

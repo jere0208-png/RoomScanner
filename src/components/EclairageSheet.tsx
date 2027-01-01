@@ -10,18 +10,22 @@
  * de la liste, le même geste peut éclairer les autres pièces, dans le même style.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from './Texte';
 import { ligneDeSpots, SPOTS_MAXI, SPOTS_MINI } from '../geometry/ligneDeSpots';
 import type { StyleDeLuminaire } from '../geometry/luminaires';
 import { autresPieces, avecLaPose, lirePieceAEclairer, poseDeLaProposition, poseDuLogement, type PlanAEclairer, type PoseDEclairage } from '../geometry/pieceAEclairer';
-import { proposerEclairage, remettreDAplomb, type FamilleDEclairage, type PropositionDEclairage } from '../geometry/propositionsLumiere';
+import { enElectricien, proposerEclairage, remettreDAplomb, type FamilleDEclairage, type PropositionDEclairage } from '../geometry/propositionsLumiere';
+import { useModeElec } from '../store/usage';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { bandeFranche, type Bande } from '../ui/bandeFranche';
 import { haptic } from '../ui/haptic';
 import { Bouton } from './Bouton';
 import { BoutonRond } from './BoutonRond';
 import { PieceTournante, useMoinsDeMouvement } from './DecorSheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
 import { fondDeCarte } from './PetiteFeuille';
+import { LampesDeLaCarte } from './LampesDeLaCarte';
 import { PlanEclaire } from './PlanEclaire';
 import { Presse } from './Presse';
 import { SheetShell } from './Sheet';
@@ -34,9 +38,13 @@ export const STYLES_DE_LUMIERE: { cle: StyleDeLuminaire; nom: string }[] = [
   { cle: 'chic', nom: 'Chic' },
 ];
 
+const TOUS_LES_STYLES = [{ cle: undefined, nom: 'Tous les styles' }, ...STYLES_DE_LUMIERE];
+
 const BORD = 18;
 const ECART = 10;
 const DESSIN = 118;
+/** La colonne des vrais modèles, à droite du petit plan. */
+const LAMPES = 66;
 const AU_NOMBRE = 'au-nombre';
 /** Combien d'idées gardent les lampes en place : le reste du choix est dessous. */
 const COMPLEMENTS = 4;
@@ -114,12 +122,18 @@ export function EclairageSheet({
     if (entiere && id) onPoser(entiere, id);
   };
   /*
-    « REMPLACER LES LAMPES » FAISAIT CROIRE À UN ACHAT — deux lecteurs neufs sur deux, arrêtés au dernier geste. Le bouton
-    dit donc toujours la même chose, et où cela se passe. Les lampes qui s'en vont se comptent au-dessus (une lampe
-    recentrée revient : elle ne s'en va pas).
+    LE DERNIER GESTE NE FAIT PAS PEUR — neuf lecteurs neufs. « Remplacer les lampes » faisait croire à un achat ;
+    « seront remplacées », à une perte ; « mon plan », à un devis. Le bouton dit ce qu'on fait, toujours pareil ; la
+    phrase dit ce qui s'en va, et qu'on peut revenir. (Une lampe recentrée revient : elle ne s'en va pas.)
   */
-  const partent = entiere && pose ? entiere.retirer.length - (prise?.deplace ? pose.retirer.length : 0) : 0;
-  const remplace = partent > 1 ? `Remplace les ${partent} lampes du plan.` : partent ? 'Remplace la lampe du plan.' : null;
+  // Une commande refaite (double allumage, va-et-vient) part et revient aussi : ce n'est pas une lampe.
+  const lampesDuPlan = useMemo(() => new Set([...plan.ceiling, ...plan.fixtures.filter((f) => f.kind === 'applique')].map((x) => x.id)), [plan]);
+  const combien = (p: PoseDEclairage | null) => (p ? p.retirer.filter((x) => lampesDuPlan.has(x)).length : 0);
+  const partent = combien(entiere) - (prise?.deplace ? combien(pose) : 0);
+  const neuvesPosees = entiere ? entiere.ceiling.length + entiere.fixtures.filter((f) => f.kind === 'applique').length : 0;
+  const remplace = partent ? `${neuvesPosees > 1 ? 'Elles prennent' : 'Elle prend'} la place de ${partent > 1 ? `vos ${partent} lampes` : 'votre lampe'}. Vous pourrez annuler.` : null;
+  const modeElec = useModeElec();
+  const dire = (mots: string) => (modeElec ? enElectricien(mots) : mots);
 
   /*
     LA PIÈCE S'ALLUME — à l'ouverture, et à chaque carte touchée. Trois lecteurs
@@ -155,7 +169,17 @@ export function EclairageSheet({
     setChoisie(AU_NOMBRE);
   };
 
-  const nomDe = (p: PropositionDEclairage) => (p.id === AU_NOMBRE ? `${nombre} spots en ligne` : p.nom);
+  /** Les mots se mesurent une fois ; la rangée se règle alors pour être coupée au milieu d'un bouton. */
+  const mots = useRef<number[]>([]);
+  const [bande, setBande] = useState<Bande>({ ecart: 8, marge: 14 });
+  const mesurer = (i: number, l: number) => {
+    mots.current[i] = l;
+    if (TOUS_LES_STYLES.some((_, k) => !(mots.current[k] > 0))) return;
+    const b = bandeFranche(mots.current, Math.min(width, 620), BORD);
+    if (b.ecart !== bande.ecart || b.marge !== bande.marge) setBande(b);
+  };
+
+  const nomDe = (p: PropositionDEclairage) => (p.id === AU_NOMBRE ? `${nombre} spots en ligne` : dire(p.nom));
 
   const laCarte = (p: PropositionDEclairage, i: number) => {
     const cette = p.id === prise?.id;
@@ -166,13 +190,16 @@ export function EclairageSheet({
         <Presse
           accessibilityRole="button"
           accessibilityLabel={i === 0 && !compte ? `${nom}, conseillé` : nom}
-          accessibilityHint={p.raison}
+          accessibilityHint={dire(p.raison)}
           accessibilityState={{ selected: cette }}
           onPress={() => choisir(p.id)}>
-          <PlanEclaire piece={piece!} points={surLaCarte(p)} largeur={carte - 4} hauteur={DESSIN} />
+          <View style={s.dessin}>
+            <PlanEclaire piece={piece!} points={surLaCarte(p)} largeur={carte - 4 - LAMPES} hauteur={DESSIN} />
+            <LampesDeLaCarte points={p.points} largeur={LAMPES - 6} hauteur={DESSIN} />
+          </View>
           {i === 0 && !compte ? <Text style={s.conseil}>Conseillé</Text> : null}
           <Text style={[s.nom, cette && s.nomPris, compte && s.nomCompte]}>{nom}</Text>
-          {gros && cette ? <Text style={[s.raison, s.raisonDeCarte]}>{p.raison}</Text> : null}
+          {gros && cette ? <Text style={[s.raison, s.raisonDeCarte]}>{dire(p.raison)}</Text> : null}
         </Presse>
         {compte ? (
           <View style={s.compteur}>
@@ -213,14 +240,14 @@ export function EclairageSheet({
             </View>
           </View>
 
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.bande} contentContainerStyle={s.pastilles}>
-            {[{ cle: undefined, nom: 'Tous les styles' }, ...STYLES_DE_LUMIERE].map((x) => (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.bande} contentContainerStyle={[s.pastilles, { gap: bande.ecart }]}>
+            {TOUS_LES_STYLES.map((x, i) => (
               <Presse
                 key={x.nom}
                 accessibilityRole="button"
                 accessibilityLabel={x.cle ? `Style ${x.nom.toLowerCase()}` : x.nom}
                 accessibilityState={{ selected: style === x.cle }}
-                style={[s.pastille, style === x.cle && s.pastillePrise]}
+                style={[s.pastille, { paddingHorizontal: bande.marge }, style === x.cle && s.pastillePrise]}
                 onPress={() => {
                   haptic('leger');
                   setStyle(x.cle);
@@ -228,7 +255,10 @@ export function EclairageSheet({
                   setIdee(choisie ? prise.famille : idee);
                   setChoisie(null);
                 }}>
-                <Text style={[s.pastilleMot, style === x.cle && s.pastilleMotPris]} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                <Text
+                  style={[s.pastilleMot, style === x.cle && s.pastilleMotPris]}
+                  maxFontSizeMultiplier={PLAFOND_BARRE}
+                  onLayout={(e) => mesurer(i, e.nativeEvent.layout.width)}>
                   {x.nom}
                 </Text>
               </Presse>
@@ -265,11 +295,11 @@ export function EclairageSheet({
           <View style={s.pied}>
             {!gros || remplace ? (
               <Text style={s.raison}>
-                {gros ? null : prise.raison}
-                {remplace ? <Text style={s.remplace}>{gros ? remplace : ` ${remplace}`}</Text> : null}
+                {gros ? null : dire(prise.raison)}
+                {remplace ? (gros ? remplace : ` ${remplace}`) : null}
               </Text>
             ) : null}
-            <Bouton label="Mettre dans mon plan" onPress={poser} />
+            <Bouton label="Mettre ces lampes" onPress={poser} />
           </View>
         </>
       )}
@@ -291,6 +321,7 @@ const getStyles = themedStyles((c: Palette) =>
     etiquetteMot: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '800' },
     bande: { flexGrow: 0, flexShrink: 0, marginTop: 12, marginHorizontal: -BORD },
     pastilles: { flexDirection: 'row', gap: 8, paddingHorizontal: BORD },
+    dessin: { flexDirection: 'row' },
     pastille: { minHeight: 38, paddingHorizontal: 14, borderRadius: 19, justifyContent: 'center', backgroundColor: c.surfaceSunken },
     pastillePrise: { backgroundColor: c.ink },
     pastilleMot: { color: c.ink, fontSize: 14, fontWeight: '700' },
@@ -307,7 +338,7 @@ const getStyles = themedStyles((c: Palette) =>
     cocheSigne: { color: '#FFFFFF', fontSize: 15, lineHeight: 18, fontWeight: '800' },
     carte: { borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent', backgroundColor: fondDeCarte(c), paddingBottom: 10, overflow: 'hidden' },
     cartePrise: { borderColor: c.blue },
-    conseil: { color: c.blue, fontSize: 13, lineHeight: 17, fontWeight: '800', paddingHorizontal: 10 },
+    conseil: { color: c.bleuTexte, fontSize: 13, lineHeight: 17, fontWeight: '800', paddingHorizontal: 10 },
     nom: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '600', paddingHorizontal: 10, marginTop: 2 },
     nomPris: { fontWeight: '800' },
     nomCompte: { minHeight: 18 },
@@ -316,7 +347,6 @@ const getStyles = themedStyles((c: Palette) =>
     filet: { height: StyleSheet.hairlineWidth, marginHorizontal: -BORD, backgroundColor: c.lineStrong, flexShrink: 0 },
     pied: { flexShrink: 0, paddingTop: 10, paddingBottom: 30, gap: 10 },
     raisonDeCarte: { paddingHorizontal: 10, marginTop: 4 },
-    remplace: { color: c.ink, fontWeight: '700' },
     raison: { color: c.inkSoft, fontSize: 14, lineHeight: 19 },
   }),
 );

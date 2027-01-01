@@ -28,11 +28,11 @@ import {
   Easing,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
   type ViewStyle,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { CroixFermer } from './CroixFermer';
 import { PLAFOND_BARRE, useTheme, estSombre, SURFACE_BOUTON_SOMBRE } from '../theme';
@@ -40,6 +40,7 @@ import { ECART, FONDU, RESERVE, pagesDeGestes } from '../ui/pagesDeGestes';
 import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
 import { DELAI_EN_LISTE, Presse } from './Presse';
 
 export interface StripAction {
@@ -320,7 +321,7 @@ export function RangeeDActions({
       vers > 0
         ? pages.arrets.find((b) => b > x + 4) ?? pages.arrets[pages.arrets.length - 1]
         : [...pages.arrets].reverse().find((b) => b < x - 4) ?? 0;
-    defile.current?.scrollTo({ x: cible, animated: true });
+    defile.current?.scrollTo({ x: cible, animated: !reduireLesAnimations() });
   };
   const fleche = (cote: 'gauche' | 'droite') => (
     <View pointerEvents="box-none" style={[rangee.bord, cote === 'droite' ? rangee.aDroite : rangee.aGauche]}>
@@ -620,7 +621,7 @@ export function StripBar({
           return (
             <View key={a.label} style={styles.bandeauCellule}>
               {bouton}
-              <Text style={styles.bandeauMot} numberOfLines={a.mot?.includes('\n') ? 2 : 1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+              <Text accessible={false} style={styles.bandeauMot} numberOfLines={a.mot?.includes('\n') ? 2 : 1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 {a.mot ?? a.label}
               </Text>
             </View>

@@ -22,10 +22,10 @@ import {
   Animated,
   Easing,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import {
@@ -36,6 +36,7 @@ import {
   type Palette,
 } from '../theme';
 import { SOLAIRES } from '../ui/solaires';
+import { annoncer, lecteurDEcranActif, useLecteurDEcran } from '../ui/annoncer';
 import { useAstuce } from '../ui/astuce';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import { useFinDuScan } from '../store/finDuScan';
@@ -56,6 +57,8 @@ export const DUREE_ASTUCE = 3000;
  * d'appuyer — deux temps, pas un.
  */
 export const DUREE_ASTUCE_ACTION = 5000;
+/** Avec VoiceOver, la phrase s'écoute, puis le bouton se cherche au balayage : le même délai que « Annuler ». */
+export const DUREE_ASTUCE_LECTEUR = 12000;
 /** L'en-tête d'une page (12 + 40 points, voir `EnTetePage`) et un peu d'air. */
 export const SOUS_L_EN_TETE = 60;
 /** L'air entre la pastille et les bords de l'écran. */
@@ -95,9 +98,6 @@ export function boutonDessous(
   return reste < mot || (texte.length * 7 * e) / reste > 2;
 }
 
-/** « : » et « ? » restent avec leur mot : un message coupé là commençait une ligne par eux. */
-const tenirLesSignes = (texte: string) => texte.replace(/ (?=[:;?!»])/g, '\u00a0').replace(/« /g, '«\u00a0');
-
 export function AstuceHote() {
   const courante = useAstuce(s => s.courante);
   const fermer = useAstuce(s => s.fermer);
@@ -106,6 +106,8 @@ export function AstuceHote() {
   const marges = useSafeAreaInsets();
   const ancreHaute = useAstuce(s => s.ancreHaute);
   const immobile = useReduceMotion();
+  // Tient `lecteurDEcranActif` à jour : cet hôte vit aussi longtemps que l'app.
+  useLecteurDEcran();
   const { width: largeurEcran, fontScale } = useWindowDimensions();
   const largeurMax = Math.min(460, largeurEcran - 2 * MARGE);
   /*
@@ -128,6 +130,18 @@ export function AstuceHote() {
   const vie = useRef(new Animated.Value(0)).current;
   const echo = useRef(new Animated.Value(1)).current;
 
+  /*
+    ELLE SE DIT AUSSI — « Plan enregistré », « Recoin fermé »… passaient en
+    silence : VoiceOver ne voit pas naître une pastille que personne n'a
+    touchée. À l'instant où elle paraît, et pas quand on la met en file.
+  */
+  const { texte: phrase, action } = courante ?? {};
+  useEffect(() => {
+    if (!phrase || enAttente) return;
+    // Le point : la même phrase, au signe près, que l'écran du plan — dite une seule fois.
+    annoncer(action ? `${/[.!?]$/.test(phrase) ? phrase : `${phrase}.`} ${action.label} disponible.` : phrase);
+  }, [phrase, action, enAttente]);
+
   useEffect(() => {
     if (!courante || enAttente) return;
     let vivant = true;
@@ -142,13 +156,13 @@ export function AstuceHote() {
     if (!immobile) onde.start();
     const entrer = Animated.timing(vie, {
       toValue: 1,
-      duration: GLISSE_ASTUCE,
+      duration: immobile ? 0 : GLISSE_ASTUCE,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
     const sortir = Animated.timing(vie, {
       toValue: 0,
-      duration: GLISSE_ASTUCE,
+      duration: immobile ? 0 : GLISSE_ASTUCE,
       easing: Easing.in(Easing.cubic),
       useNativeDriver: true,
     });
@@ -162,7 +176,13 @@ export function AstuceHote() {
     */
     const suite = Animated.sequence([
       entrer,
-      Animated.delay(courante.action ? DUREE_ASTUCE_ACTION : DUREE_ASTUCE),
+      Animated.delay(
+        !courante.action
+          ? DUREE_ASTUCE
+          : lecteurDEcranActif()
+            ? DUREE_ASTUCE_LECTEUR
+            : DUREE_ASTUCE_ACTION,
+      ),
       sortir,
     ]);
     suite.start(({ finished }) => {
@@ -313,7 +333,7 @@ export function AstuceHote() {
                 maxFontSizeMultiplier={PLAFOND_ASTUCE}
                 numberOfLines={4}
               >
-                {tenirLesSignes(courante.texte)}
+                {courante.texte}
               </Text>
             </View>
             {dessous ? null : bouton}
@@ -387,6 +407,7 @@ const getStyles = themedStyles((c: Palette) =>
     },
     actionFete: { backgroundColor: '#FFFFFF' },
     actionTexte: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+    // Sur du blanc, en clair comme en sombre : `bleuTexte`, éclairci pour le sombre, s'y perdrait.
     actionTexteFete: { color: c.blue },
   }),
 );
