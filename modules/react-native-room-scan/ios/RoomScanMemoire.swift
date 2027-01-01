@@ -88,6 +88,16 @@ struct MemoireDeProfondeur {
   private var aretes = [[Int]](repeating: [Int](repeating: 0, count: 60), count: 2)
   private var douteuses = 0
 
+  /// Une arête du logement, et ce qu'elle bave : toutes ne bavent peut-être pas pareil, et une seule ne doit pas répondre des autres.
+  private struct Arete {
+    let debout: Bool
+    var place: SIMD3<Float>
+    var n = 0
+    var rangs = [UInt16](repeating: 0, count: MemoireDeProfondeur.RAMPE)
+  }
+  private static let ARETES_GARDEES = 48
+  private var unesAUnes: [Arete] = []
+
   private var cles: [UInt64] = []
   /// Bits 0 à 11 : combien de points vus. 13 : de loin seulement. 14 : moyen. 15 : de deux endroits.
   private var etats: [UInt16] = []
@@ -129,7 +139,7 @@ struct MemoireDeProfondeur {
     prises += 1
     let (large, haut) = (Int(oeil.largeur), Int(oeil.hauteur))
     guard large > 8, haut > 8 else { return }
-    mesurerLesAretes(Profondeur(z: profondeur, ligne: ligne, confiance: confiance, ligneConfiance: ligneConfiance), large, haut)
+    mesurerLesAretes(Profondeur(z: profondeur, ligne: ligne, confiance: confiance, ligneConfiance: ligneConfiance), large, haut, oeil, pose)
     let (ax, ay, az) = (pose.columns.0, pose.columns.1, pose.columns.2)
     let o = oeil.position
     let ici = SIMD2<Int16>(Self.demiDecimetre(o.x), Self.demiDecimetre(o.z))
@@ -204,8 +214,11 @@ struct MemoireDeProfondeur {
    moins sûr ; un douteux n'entre pas dans la mémoire, il ne trompe personne.
    La même mesure, pour les bancs, est dans `tools/epreuves/camera.ts`.
    */
-  private mutating func mesurerLesAretes(_ p: Profondeur, _ large: Int, _ haut: Int) {
+  private mutating func mesurerLesAretes(_ p: Profondeur, _ large: Int, _ haut: Int, _ oeil: Oeil, _ pose: simd_float4x4) {
     for debout in [false, true] {
+      // L'arête suit l'autre côté de l'image ; le téléphone droit, ce côté-là n'est pas toujours debout dans la pièce.
+      let enPiece = debout ? pose.columns.0 : pose.columns.1
+      let monte = abs(enPiece.y) > 0.7
       let (n, lignes) = debout ? (haut, large) : (large, haut)
       func q(_ i: Int, _ j: Int) -> Float { debout ? p.q(j, i) : p.q(i, j) }
       for j in stride(from: 4 + prises % 12, to: lignes - 2, by: 12) {
@@ -238,10 +251,58 @@ struct MemoireDeProfondeur {
           switch pixels.map({ debout ? p.sure(j, $0) : p.sure($0, j) }).min() ?? 0 {
           case 0: douteuses += 1
           case 1: aretes[1][max(0, min(59, Int(bave * 10)))] += 1
-          default: aretes[0][max(0, min(59, Int(bave * 10)))] += 1
+          default:
+            aretes[0][max(0, min(59, Int(bave * 10)))] += 1
+            let (x, y) = debout ? (Float(j), Float(i)) : (Float(i), Float(j))
+            let z = 1 / max(g, d)
+            let v = pose * SIMD4<Float>((x + 0.5 - oeil.cx) / oeil.fx * z, (oeil.cy - y - 0.5) / oeil.fy * z, -z, 1)
+            noterArete(monte, SIMD3<Float>(v.x, v.y, v.z), bave)
           }
         }
       }
+    }
+  }
+
+  /// Debout, la même arête est au même endroit du sol ; couchée, à la même hauteur et pas loin.
+  private mutating func noterArete(_ debout: Bool, _ p: SIMD3<Float>, _ bave: Float) {
+    let rang = max(0, Int(bave * 10))
+    guard rang < Self.RAMPE, p.x.isFinite, p.y.isFinite, p.z.isFinite else { return }
+    var k = unesAUnes.firstIndex { a in
+      let (dx, dz) = (a.place.x - p.x, a.place.z - p.z)
+      let d = (dx * dx + dz * dz).squareRoot()
+      return a.debout == debout && (debout ? d < 0.15 : d < 0.8 && abs(a.place.y - p.y) < 0.08)
+    }
+    if k == nil {
+      // Plus de place : la moins vue s'en va, si elle n'a presque rien dit.
+      if unesAUnes.count >= Self.ARETES_GARDEES {
+        guard let moins = unesAUnes.indices.min(by: { unesAUnes[$0].n < unesAUnes[$1].n }), unesAUnes[moins].n < 4 else { return }
+        unesAUnes.remove(at: moins)
+      }
+      unesAUnes.append(Arete(debout: debout, place: p))
+      k = unesAUnes.count - 1
+    }
+    guard let ici = k else { return }
+    unesAUnes[ici].n += 1
+    unesAUnes[ici].place += (p - unesAUnes[ici].place) / Float(min(unesAUnes[ici].n, 50))
+    unesAUnes[ici].rangs[rang] &+= 1
+  }
+
+  /**
+   Les arêtes les plus vues, une à une, pour le diagnostic : debout (1) ou couchée
+   (0), sa place dans la pièce (cm), combien de mesures, et la largeur que
+   dépassent 85 %, 50 % et 15 % d'entre elles (dixièmes de pixel).
+   */
+  var aretesVues: [[Int]] {
+    unesAUnes.filter { $0.n >= 8 }.sorted { $0.n > $1.n }.prefix(24).map { a in
+      func part(_ q: Float) -> Int {
+        var (k, vus) = (0, Int(a.rangs[0]))
+        while Float(vus) < q * Float(a.n), k + 1 < Self.RAMPE {
+          k += 1
+          vus += Int(a.rangs[k])
+        }
+        return k
+      }
+      return [a.debout ? 1 : 0, Int((a.place.x * 100).rounded()), Int((a.place.y * 100).rounded()), Int((a.place.z * 100).rounded()), a.n, part(0.15), part(0.5), part(0.85)]
     }
   }
 
@@ -396,6 +457,7 @@ struct MemoireDeProfondeur {
     if let b = Self.premierTas(aretes[1]) { sortie["baveMoyens"] = (Double(b) * 100).rounded() / 100 }
     // Les largeurs, par trois dixièmes de pixel : de quoi relire la mesure d'un vrai scan.
     sortie["largeurs"] = stride(from: 0, to: 60, by: 3).map { aretes[0][$0..<($0 + 3)].reduce(0, +) }
+    sortie["aretesVues"] = aretesVues
     return sortie
   }
 }

@@ -12,6 +12,7 @@
  * rien obtenir, il devient `rien`.
  */
 import type { DessusDeMur, ScanResult } from 'react-native-room-scan';
+import { COFFRES_LUS } from './coffreLidar';
 import { autourDuMur, commeUnMeuble, deplierLeHaut, estUnMeubleHaut, lireLeDessus, type PointDuHaut } from './hautDesMurs';
 
 /** Une réponse par mur lu. Mètres, dans le repère de la session (Y en haut). */
@@ -64,6 +65,8 @@ export function lireMaintenant(d: DessusDeMur, autour?: Autour): Lu | null {
   const l = lireLeDessus(points, d.longueur, d.bave);
   const ici = { quoi: 'coffre' as const, place: [cx, cz] as [number, number], axe };
   if (l.coffre && l.plafond !== undefined) {
+    // Ce qui ne se posera pas ne s'annonce pas.
+    if (!COFFRES_LUS.poser) return { ...ici, etat: 'rien' };
     if (autour && estUnMeubleHaut(l, autourDuMur(d, d.sommet, autour))) return { ...ici, etat: 'rien' };
     const { de, a, avance, bas } = l.coffre;
     const deBout = de === 0 && a === d.longueur;
@@ -81,7 +84,7 @@ export function lireMaintenant(d: DessusDeMur, autour?: Autour): Lu | null {
     const t = trouDuPlafond(points, d.longueur);
     if (encore(t.u)) return { ...ici, etat: 'aVoir', manque: { centre: au(t.u, 0, 0.4), axe, largeur: t.large, quoi: 'plafond' } };
   }
-  if ((l.raison === 'sansDessous' || l.raison === 'loin') && l.face && encore((l.face.de + l.face.a) / 2)) {
+  if (COFFRES_LUS.poser && (l.raison === 'sansDessous' || l.raison === 'loin') && l.face && encore((l.face.de + l.face.a) / 2)) {
     const { de, a, avance } = l.face;
     return { ...ici, etat: 'aVoir', manque: { centre: au((de + a) / 2, Math.min(0, l.plafond ?? 0), avance / 2), axe, largeur: a - de, quoi: 'dessous' } };
   }

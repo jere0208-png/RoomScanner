@@ -18,6 +18,7 @@
  * un climatiseur ne touche pas le plafond ; un rampant monte peu à peu.
  */
 import type { DessusDeMur, HautDeMur, ScanResult, VolumeReleve } from 'react-native-room-scan';
+import { COFFRES_LUS } from './coffreLidar';
 import type { Pt, WallSeg } from './floorplan';
 
 /** `quoi` : où regarde la surface — 0 la pièce, 1 l'autre côté, 2 le long du mur, 3 couchée. */
@@ -418,24 +419,35 @@ function hautAuReleve(d: DessusDeMur, r: Pick<ScanResult, 'surfaces'>): number {
   return mur ? mur.transform![13] - mur.height / 2 + d.hauteur : NaN;
 }
 
-/** Un haut de mur tel que le lecteur l'a reçu, avec ce que RoomPlan met autour : de quoi le relire à l'identique. */
-export type HautARejouer = DessusDeMur & { autour: AutourDuMur };
+/**
+ * Un haut de mur tel que le lecteur l'a reçu, avec ce que RoomPlan met autour : de
+ * quoi le relire à l'identique. `lu` : ce que l'iPhone en a dit, même quand rien ne
+ * se pose (`COFFRES_LUS`) ; absent des diagnostics d'avant.
+ */
+export type HautARejouer = DessusDeMur & { autour: AutourDuMur; lu?: VerdictDuHaut };
 /** Les premiers sont les murs arrêtés trop bas (`arretesTropBas`, côté natif) : ceux qu'il faut pouvoir relire. */
 const A_REJOUER = 6;
 export const hautsARejouer = (r: ScanResult): HautARejouer[] =>
-  (r.dessusDesMurs ?? []).slice(0, A_REJOUER).map((d) => ({ ...d, autour: autourDuMur(d, hautAuReleve(d, r), r) }));
+  (r.dessusDesMurs ?? []).slice(0, A_REJOUER).map((d) => {
+    const autour = autourDuMur(d, hautAuReleve(d, r), r);
+    return { ...d, autour, lu: jugerLeHaut(d, autour) };
+  });
+
+export type VerdictDuHaut = Omit<HautDeMur, 'mur' | 'longueur' | 'cote' | 'place'> & { refuse?: HautDeMur['coffre'] };
+/** Un mur, jugé. `refuse` : la boîte mesurée, puis écartée parce que c'est un meuble. */
+export function jugerLeHaut(d: DessusDeMur, autour: AutourDuMur): VerdictDuHaut {
+  const lu: VerdictDuHaut = sansFace(lireLeDessus(deplierLeHaut(d.points), d.longueur, d.bave));
+  if (!lu.coffre || !estUnMeubleHaut(lu, autour)) return lu;
+  const { coffre, ...reste } = lu;
+  return { ...reste, etat: 'plafond', raison: 'meuble', refuse: coffre };
+}
 
 /** Les hauts de murs d'un relevé, lus ; leurs points ne vont pas plus loin. */
 export function avecLesHautsDesMurs(r: ScanResult): ScanResult {
   if (!r.dessusDesMurs) return r;
   const { dessusDesMurs, ...reste } = r;
   const hautsDesMurs = dessusDesMurs.map((d: DessusDeMur): HautDeMur => {
-    const lu = sansFace(lireLeDessus(deplierLeHaut(d.points), d.longueur, d.bave));
-    if (lu.coffre && estUnMeubleHaut(lu, autourDuMur(d, hautAuReleve(d, r), r))) {
-      lu.etat = 'plafond';
-      lu.raison = 'meuble';
-      delete lu.coffre;
-    }
+    const { refuse: _, ...lu } = jugerLeHaut(d, autourDuMur(d, hautAuReleve(d, r), r));
     return { mur: d.id, longueur: d.longueur, cote: d.cote, ...(d.place ? { place: d.place } : {}), ...lu };
   });
   return { ...reste, hautsDesMurs };
@@ -600,6 +612,7 @@ export function mursAuPlafond(
 /** Les baies que couvre un volume mesuré n'ont pas, en plus, leur coffre à elles. */
 export function baiesSousUnVolume(baies: readonly WallSeg[], hauts: readonly HautDeMur[] | undefined): Set<string> {
   const out = new Set<string>();
+  if (!COFFRES_LUS.poser) return out;
   for (const h of hauts ?? []) {
     if (!h.coffre || !h.place) continue;
     const [cx, cz, ux, uz] = h.place;
@@ -618,6 +631,7 @@ export interface VolumePose { mur: WallSeg; t0: number; t1: number; profondeur: 
 
 export function volumesPoses(hauts: readonly HautDeMur[] | undefined, murs: readonly WallSeg[], brut: (p: Pt) => Pt, sol: number): VolumePose[] {
   const out: VolumePose[] = [];
+  if (!COFFRES_LUS.poser) return out;
   for (const h of hauts ?? []) {
     if (!h.coffre || h.plafond === undefined) continue;
     const { de, a, avance, bas } = h.coffre;

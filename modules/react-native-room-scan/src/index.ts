@@ -449,8 +449,8 @@ export interface MesuresDuScan {
     areteGrande?: number;
     /** Durée de cette comparaison (ms). */
     calcul: number;
-    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses ; `largeurs` : les sûres, par trois dixièmes de pixel. */
-    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMoyens?: number; largeurs?: number[] };
+    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses ; `largeurs` : les sûres, par trois dixièmes de pixel ; `aretesVues` : les plus vues, une à une (debout ou non, place en cm, combien, largeur que dépassent 85, 50 et 15 % des mesures, en dixièmes de pixel). */
+    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMoyens?: number; largeurs?: number[]; aretesVues?: number[][] };
   };
 }
 

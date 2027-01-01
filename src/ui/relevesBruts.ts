@@ -65,18 +65,21 @@ const HAUTS = 'releve-hauts';
 /** Un plan neuf naît peu après la fin de son scan : pas plus de dix minutes. */
 const DU_MEME_SCAN = 600_000;
 
-export async function garderLesHauts(hauts: HautARejouer[], quand: number): Promise<void> {
+/** `aretes` : ce que bave chaque arête vue, une à une (`aretesVues` du natif) ; le flou de tous ces murs en vient. */
+export interface HautsGardes { quand: number; hauts: HautARejouer[]; aretes?: number[][] }
+
+export async function garderLesHauts(hauts: HautARejouer[], quand: number, aretes?: number[][]): Promise<void> {
   try {
-    if (hauts.length) await AsyncStorage.setItem(HAUTS, JSON.stringify({ quand, hauts }));
+    if (hauts.length) await AsyncStorage.setItem(HAUTS, JSON.stringify({ quand, hauts, aretes } satisfies HautsGardes));
     else await AsyncStorage.removeItem(HAUTS);
   } catch {
     // Plus de place : le diagnostic part sans eux.
   }
 }
 
-export async function hautsDuPlan(plan: { createdAt: number; updatedAt: number }): Promise<{ quand: number; hauts: HautARejouer[] } | null> {
+export async function hautsDuPlan(plan: { createdAt: number; updatedAt: number }): Promise<HautsGardes | null> {
   try {
-    const lu = JSON.parse((await AsyncStorage.getItem(HAUTS)) ?? 'null') as { quand: number; hauts: HautARejouer[] } | null;
+    const lu = JSON.parse((await AsyncStorage.getItem(HAUTS)) ?? 'null') as HautsGardes | null;
     return lu && plan.createdAt - lu.quand < DU_MEME_SCAN && lu.quand <= plan.updatedAt ? lu : null;
   } catch {
     return null;

@@ -165,7 +165,7 @@ import { peserLaBaie } from '../geometry/baieOuPorte';
 import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
-import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
+import { avecCoffresDuLidar, COFFRES_LUS, repondreAuCoffre } from '../geometry/coffreLidar';
 import { rangerLaSalleDEau, rangerLeReleve } from '../geometry/salleDeBainsRelevee';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
@@ -442,7 +442,8 @@ function caissonsDuScan(
   const deja = existants.filter(estUnCaisson).map(empriseDuCaisson);
   const poser = (o: ObjectData, roomId: string | undefined) => {
     if (deja.some((e) => pointInPolygon({ x: o.transform[12], z: o.transform[14] }, e))) return;
-    objets.push(o);
+    // Éteint, rien ne se pose ; ses carreaux, eux, ne passent toujours pas pour un plafond bas.
+    if (COFFRES_LUS.poser) objets.push(o);
     deja.push(empriseDuCaisson(o));
     if (roomId) emprises.set(roomId, [...(emprises.get(roomId) ?? []), empriseDuCaisson(o).map(versLeBrut)]);
   };

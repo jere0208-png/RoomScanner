@@ -893,7 +893,7 @@ export function useRoomScan() {
         enRefait = null;
         duPlanQuitte = null;
         trierDeCote();
-        if (rendu) sansCasser(() => garderLesHauts(hautsARejouer(rendu), quand), null);
+        if (rendu) sansCasser(() => garderLesHauts(hautsARejouer(rendu), quand, rendu.mesures?.relief?.memoire?.aretesVues), null);
         if (devants && brut) {
           const encore = () => tour === tourDuScan && !useScanStore.getState().scanning;
           lireApresLePlan(devants, brut, result, { mode, quand, garde: garde!, encore, points: { abords: rendu?.abords, dessusDesMurs: rendu?.dessusDesMurs } });
