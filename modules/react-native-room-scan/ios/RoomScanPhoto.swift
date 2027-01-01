@@ -577,7 +577,8 @@ class RoomScanPhoto: NSObject {
       .appendingPathComponent("photos", isDirectory: true)
     try? FileManager.default.createDirectory(at: dossier,
                                              withIntermediateDirectories: true)
-    let url = dossier.appendingPathComponent("p-\(Int(Date().timeIntervalSince1970 * 1000)).jpg")
+    // Jamais l'heure seule : deux photos du même instant s'écraseraient.
+    let url = dossier.appendingPathComponent("p-\(UUID().uuidString).jpg")
     do {
       // D'un bloc : coupée par un disque plein, l'écriture laissait un fichier tronqué.
       try data.write(to: url, options: .atomic)

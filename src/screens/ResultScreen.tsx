@@ -5741,7 +5741,7 @@ export function ResultScreen() {
       ancres,
       walls,
       rooms.map((r) => ({ id: r.id, outline: parts.find((p) => p.roomId === r.id)?.surface?.pts })),
-      (prefixe, n) => `${prefixe}-app-${Date.now().toString(36)}-${n}`,
+      (prefixe) => numeroNeuf(`${prefixe}-app`),
     );
     useScanStore.getState().poserDAuto(res.fixtures, []);
   };
