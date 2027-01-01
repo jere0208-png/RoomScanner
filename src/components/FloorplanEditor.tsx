@@ -524,6 +524,7 @@ import { DEBORD_DOIGT } from '../ui/bandeau';
 import { SOLAIRES } from '../ui/solaires';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
 import { useModeElec } from '../store/usage';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
 import { frM2 } from '../ui/mots';
 import { Presse } from './Presse';
 import {
@@ -620,6 +621,9 @@ export function vueDroiteDuPlan(walls: WallSeg[]): VuePlan {
   return { zoom: 1, ox: 0, oy: 0, rot: Math.abs(rot) < 1e-3 ? 0 : rot };
 }
 
+/** Le temps qu'un plan met à revenir droit et entier (ms) : celui de la maquette qui se recentre. */
+const DUREE_DU_RETOUR = 350;
+
 /** Le cadrage `v` est-il déjà le plan droit et entier `droite` ? */
 export function estRecadre(v: VuePlan, droite: VuePlan): boolean {
   const d = Math.atan2(Math.sin(v.rot - droite.rot), Math.cos(v.rot - droite.rot));
@@ -697,10 +701,10 @@ interface Props {
   /** Mode édition : sélection des murs + poignées de coin. */
   editable: boolean;
   /**
-   * HORS ÉDITION, UNE PORTE, UNE FENÊTRE OU UN MEUBLE RÉPOND QUAND MÊME à un
-   * appui franc : l'écran passe alors en édition avec l'élément choisi (voir
-   * `ouvrirAuToucher`, `ResultScreen`). Rien d'autre ne change : un mur, une
-   * pièce, un glissé gardent l'effet qu'ils ont hors édition.
+   * HORS ÉDITION, UNE PORTE, UNE FENÊTRE, UN MEUBLE OU LE CHIFFRE D'UNE COTE
+   * RÉPOND QUAND MÊME à un appui franc : l'écran passe alors en édition avec
+   * l'élément choisi (voir `ouvrirAuToucher`, `ResultScreen`). Rien d'autre ne
+   * change : un mur, une pièce, un glissé gardent l'effet qu'ils ont hors édition.
    */
   toucherOuvre?: boolean;
   selectedWallId: string | null;
@@ -870,11 +874,11 @@ interface Props {
    * l'appui, et la cuisine — le mur qu'on équipe le plus — n'offrait que
    * « 5 éléments ici », sans le mur parmi eux.
    *
-   * `retour` : le trumeau touché, sur un mur percé. `at` : le point du plan,
-   * quand le doigt est franchement d'un côté du mur — il dit quelle pièce on
-   * équipe.
+   * `t` : où le mur a été touché, en fraction de son axe — l'appareil va là.
+   * `at` : le point du plan, quand le doigt est franchement d'un côté du mur —
+   * il dit quelle pièce on équipe.
    */
-  onPoseAuMur?: (wallId: string, retour: { t0: number; t1: number } | null, at: Pt | null) => void;
+  onPoseAuMur?: (wallId: string, t: number, at: Pt | null) => void;
   /**
    * UN LIEN ATTEND SON AUTRE BOUT : ce qui peut l'être passe devant. Un
    * interrupteur est toujours près d'une porte, et « 2 éléments ici »
@@ -1696,8 +1700,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   /**
    * LE LÂCHER : le cadrage du geste, et sa couche neuve, dans le même rendu.
    * La toile se referme dans ce même rendu (son état est groupé avec eux).
+   *
+   * C'EST LA SEULE PORTE PAR OÙ LA VUE CHANGE : l'encre et les noms y passent
+   * ensemble. `de` : d'où l'on part, quand le plan doit y glisser lui-même
+   * (voir `revenirDepuis`) ; après un geste, on y est déjà.
    */
-  const poserLeGeste = () => {
+  const poserLeGeste = (de = vueVive.current) => {
     const vueAvant = viewRef.current;
     const couche = nouvelleCouche(marqueMontee.current ? 0 : 0.001);
     glisseRef.current = couche;
@@ -1728,12 +1736,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       pilote natif monte le nouveau dessin. Fermée ici, elle part avec lui.
     */
     if (vueVive.current !== vueAvant) setChoixSousLeDoigt(null);
-    const { zoom } = vueVive.current;
+    const { zoom } = de;
     if (contresRef.current.valeurs.some((m) => Math.abs(contreEncre(zoom, m.max) - m.v) > 0.005)) {
       contresRef.current = nouveauxMots(zoom);
       setContres(contresRef.current);
     }
     setView(vueVive.current);
+    // La couche neuve n'est pas montée : elle naît avec cette pose, dans le même rendu.
+    if (de !== vueVive.current) poserLaCouche(transformeDuGeste(vueVive.current, de, pivotRef.current));
   };
   /*
     UNE POSE PART À L'ÉCRAN EN UNE FOIS — quatre valeurs, UN envoi.
@@ -1763,6 +1773,48 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     c.rot.setOffset(pose.rot);
     c.tx.setOffset(pose.tx);
     c.ty.setValue(pose.ty);
+  };
+  /*
+    LE PLAN REVIENT EN GLISSANT, comme la maquette se recentre (350 ms).
+
+    Le dessin est déjà le bon, posé une fois à l'appui ; seule sa couche part
+    de l'ancien cadrage et rejoint le nouveau. Dans l'autre sens, un plan très
+    agrandi serait revenu coupé : ce qui sortait de la toile n'est pas peint.
+    Même prix que sous les doigts : une pose par image, aucun rendu.
+  */
+  const retour = useRef<number | null>(null);
+  const arreterLeRetour = () => {
+    if (retour.current !== null) cancelAnimationFrame(retour.current);
+    retour.current = null;
+  };
+  // Au démontage seulement : il n'arrête qu'une référence.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => arreterLeRetour, []);
+  const revenirDepuis = (de: VuePlan) => {
+    arreterLeRetour();
+    const vers = vueVive.current;
+    poserLeGeste(de);
+    vueVive.current = de;
+    // Par le plus court : un plan à l'envers ne fait pas trois quarts de tour.
+    const tour = Math.atan2(Math.sin(de.rot - vers.rot), Math.cos(de.rot - vers.rot));
+    let debut: number | null = null;
+    const image = () => {
+      // Compté de la première image, pas de l'appui : le rendu n'en mange rien.
+      debut ??= Date.now();
+      const t = Math.min(1, (Date.now() - debut) / DUREE_DU_RETOUR);
+      const reste = Math.pow(1 - t, 3);
+      const vue = t >= 1 ? vers : {
+        zoom: vers.zoom + (de.zoom - vers.zoom) * reste,
+        ox: vers.ox + (de.ox - vers.ox) * reste,
+        oy: vers.oy + (de.oy - vers.oy) * reste,
+        rot: vers.rot + tour * reste,
+      };
+      vueVive.current = vue;
+      reduireLesMots(vue.zoom);
+      poserLaCouche(transformeDuGeste(vers, vue, pivotRef.current));
+      retour.current = t >= 1 ? null : requestAnimationFrame(image);
+    };
+    retour.current = requestAnimationFrame(image);
   };
   const navBase = useRef({
     v: { zoom: 1, ox: 0, oy: 0, rot: 0 },
@@ -1895,9 +1947,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       haptic('alerte');
       return;
     }
-    const { w, t, auNu } = mieux;
-    const retour = (retours.get(w.id) ?? []).find((r) => t >= r.t0 && t <= r.t1);
-    onPoseAuMur(w.id, retour ? { t0: retour.t0, t1: retour.t1 } : null, auNu > 0 ? mapping.toMeters(p) : null);
+    onPoseAuMur(mieux.w.id, mieux.t, mieux.auNu > 0 ? mapping.toMeters(p) : null);
   };
   const pieceSousLeDoigt = (e: GestureResponderEvent) => {
     const poly = contourChoisi.current;
@@ -2065,7 +2115,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       onPanResponderGrant: (e, g) => {
         // Rien à peindre à la prise : la toile a sa taille fixe (voir
         // `margeFixeDeToile`).
-        vueVive.current = viewRef.current;
+        // Un plan qui revient se reprend là où on le voit. Un simple appui, lui, ne
+        // l'arrête pas : le second d'un double appui sur « Recadrer » le figeait.
+        if (retour.current !== null) arreterLeRetour();
+        else vueVive.current = viewRef.current;
         // Le recalage repart de zero a chaque prise (dans `snapshot`) : le
         // decalage se compte en petits pas, et un geste qui commence
         // n'herite pas du precedent. La rotation non plus : elle repasse son seuil.
@@ -2238,14 +2291,19 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     LE RECADRAGE PREND LE CHEMIN DU LÂCHER (`poserLeGeste`) : la vue visée
     devient `vueVive`, et le lâcher pose couche neuve et cadrage dans le
     même rendu, exactement comme au bout d'un pincement. Le pincer-relâcher
-    lui-même n'en est pas touché.
+    lui-même n'en est pas touché. Le plan y glisse ensuite (`revenirDepuis`),
+    sauf s'il y est déjà ou si l'iPhone réduit les animations.
   */
   const vueDroite = useMemo(() => vueDroiteDuPlan(walls), [walls]);
   const recadre = estRecadre(view, vueDroite);
   const recadrerMaintenant = useRef(() => {});
   recadrerMaintenant.current = () => {
+    const de = vueVive.current;
     vueVive.current = vueDroite;
-    poserLeGeste();
+    if (estRecadre(de, vueDroite) || reduireLesAnimations()) {
+      arreterLeRetour();
+      poserLeGeste();
+    } else revenirDepuis(de);
   };
   const recadrer = useCallback(() => recadrerMaintenant.current(), []);
   useEffect(() => {
@@ -4308,6 +4366,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     else onSelectOpening?.(editable && id === selectedOpeningId ? null : id);
   };
   const appuiSurLeMur = (id: string) => {
+    // Hors édition, seul le chiffre de sa cote mène ici : deux doigts levés n'ouvrent rien.
+    if (pincementRate()) return;
     const baie = baieSousLeDoigt();
     if (baie) {
       appuiSurLaBaie(baie);
@@ -6188,7 +6248,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
 
   /** Toucher une cote choisit son mur. Celle du mur choisi n'en a pas besoin : à côté de lui, tout le lâche. */
   const cotesAToucher = useMemo(() => {
-    if (!mMots || !editable || !showMeasures) return null;
+    if (!mMots || !prenable || !showMeasures) return null;
     return walls.flatMap((w) => {
       const pose = posesDesCotes.get(`w:${w.id}`);
       if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return [];
@@ -6197,11 +6257,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const p = plaqueDeCote(`${long} m`, corpsDesCotes.mur);
       return [{ id: w.id, nom: `Mur de ${long.replace('.', ',')} mètres`, ancre, p, x: pose.x - ancre.x, y: pose.y - ancre.y, angle: lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle }];
     });
-  }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
-  /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. */
+  }, [mMots, prenable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
+  /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. En Édition : en lecture, une porte ne cède jamais à une cote. */
   const coteAuDoigt = () => {
     const doigt = doigtSurLaFeuille();
-    if (!doigt || !cotesAToucher) return null;
+    if (!doigt || !cotesAToucher || !editable) return null;
     let sienne: { id: string; ecart: number } | null = null;
     for (const { id, ancre, p, x, y, angle } of cotesAToucher) {
       const [dx, dy, r] = [doigt.x - ancre.x - x * reduitCotes, doigt.y - ancre.y - y * reduitCotes, (angle * Math.PI) / 180];
@@ -6235,8 +6295,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     // Deux petits murs voisins : leurs tolérances se recouvrent, et la dernière peinte volait l'autre.
     const laPlusProche = (id: string) => () => appuiDuMur(actes.current.coteAuDoigt()?.id ?? id)();
     // `autour` : le chiffre fait dix points de haut, le doigt tombait à côté et rien ne répondait (31/12).
-    return { dessus: cibles('doigt', 0, appuiDuMur), autour: cibles('autour', AUTOUR_D_UNE_COTE / encreCotes, laPlusProche) };
-  }, [cotesAToucher, reduitCotes, appuiDuMur, encreCotes]);
+    // En lecture, le chiffre seul : un doigt à côté ne doit pas changer l'écran.
+    return { dessus: cibles('doigt', 0, appuiDuMur), autour: editable ? cibles('autour', AUTOUR_D_UNE_COTE / encreCotes, laPlusProche) : null };
+  }, [cotesAToucher, reduitCotes, appuiDuMur, encreCotes, editable]);
 
   /** Une photo, une note : posées exprès par-dessus le plan, elles gardent la première place. */
   const doigtsDesReperes = useMemo(() => {
@@ -7099,7 +7160,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 onCoin={(v, depart) => onTraceCoin?.(v, depart)}
                 marges={margesDeLEcran && { ...margesDeLEcran, bas: Math.max(margesDeLEcran.bas, traceMurs.bas ?? 0) }}
                 plusieursDoigts={() => plusieursDoigts.current}
-                couleurs={{ trait: c.blue, accroche: c.blueDark, texte: c.ink, fond: c.surface }}
+                couleurs={{ trait: c.blue, accroche: c.blueDark, texte: c.ink, fond: c.surface, cote: c.inkSoft }}
+                corpsDesCotes={corpsDesCotes.mur * encreCotes}
               />
             )}
             {tracantPiece && (
