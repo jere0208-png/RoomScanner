@@ -23,6 +23,7 @@ import { G, Svg } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { LigneAViser } from '../src/components/SurLaFeuille';
+import { appartementExemple } from '../src/data/exemple';
 import type { Pt, WallSeg } from '../src/geometry/floorplan';
 import { pocheDesMurs } from '../src/geometry/poche';
 import { useScanStore } from '../src/store/scanStore';
@@ -267,4 +268,16 @@ it.each([['d’aplomb', 100, 100], ['de biais', 200, 250]])('une ligne à viser,
   const a = (d: number) => geste(arbre!.root, { x: 150 + n.x * d, y: (y1 + y2) / 2 + n.y * d });
   for (const d of [-12, -6, 0, 6, 12]) expect([d, a(d)]).toEqual([d, oui]);
   for (const d of [-14, 14]) expect([d, a(d)]).toEqual([d, null]);
+});
+
+/** L'appui qui restait sans réponse sur l'iPhone simulé : agrandi 2,2 fois, entre la fenêtre de la chambre et le lit. */
+it.each([0, 0.5])('l’appartement d’exemple, en lecture, tourné de %s : la fenêtre répond aussi côté pièce', (rot) => {
+  const ex = appartementExemple();
+  const f = ex.openings.find((o) => o.id === 'fenetre-chambre')!;
+  const { vers, poser } = monter(ex as never, 2.2, { x: (f.a.x + f.b.x) / 2, z: (f.a.z + f.b.z) / 2 }, false, rot, { showMeasures: true });
+  const d = dessinDe(ex.walls as WallSeg[], ex.openings as WallSeg[], f.id);
+  const [o, n] = [vers(d.m), vers(d.en(0, 1))];
+  const e = Math.hypot(n.x - o.x, n.y - o.y);
+  const reponses = [-20, -10, 0, 10, 15, 20].map((k) => [k, poser(vers(d.en(0, k / e)))]);
+  expect(reponses).toEqual([-20, -10, 0, 10, 15, 20].map((k) => [k, `baie:${f.id}`]));
 });
