@@ -46,7 +46,7 @@ import { CONDITIONS_DU_LOGEMENT, hauteurVraie, planRendu, relever, type Piece, t
 type H = ReturnType<typeof hasard>;
 type D = [number, number];
 type B = { x: D; y: D; z: D };
-interface Cas { p: Piece; apple: any[]; vrais: B[]; objets: { category: string; boite: B }[]; porte?: number }
+interface Cas { p: Piece; apple: any[]; vrais: B[]; objets: { category: string; boite: B }[]; porte?: number; basse?: { z: number; x: D; h: number } }
 const st = () => useScanStore.getState();
 
 /** Ce que rend `auDessus` (Swift), refait sur les points gardés, dans le repère du mur de RoomPlan. */
@@ -96,6 +96,7 @@ function murs(c: Cas, dit: (i: number) => number) {
   const q = [[0, 0], [L, 0], [L, P], [0, P]];
   c.apple = q.map((a, i) => ({ type: 'wall', a, b: q[(i + 1) % 4], bas: 0, haut: dit(i) }));
   for (const k of c.p.creux) c.apple.push({ type: 'window', a: [k.u[0], 0], b: [k.u[1], 0], bas: k.v[0], haut: k.v[1], porteur: 0 });
+  if (c.basse) c.apple.push({ type: 'wall', a: [c.basse.x[0], c.basse.z], b: [c.basse.x[1], c.basse.z], bas: 0, haut: c.basse.h });
   const l = c.porte ?? 0.78;
   if (l > 0) c.apple.push({ type: 'door', a: [L, P * 0.3], b: [L, P * 0.3 + l], bas: 0, haut: 2.04, porteur: 1 });
 }
@@ -139,6 +140,14 @@ const V: Record<string, (h: H) => Cas> = {
   poutreContreMur: (h) => { const c = base(h); c.vrais = [auFond(c, [0, c.p.L], h.entre(0.15, 0.28), h.entre(0.12, 0.25))]; return c; },
   petitePiece: (h) => { const c = base(h, true); c.vrais = [auFond(c, [0, c.p.L], h.entre(0.18, 0.4), h.entre(0.18, 0.4))]; return c; },
 };
+function basse(h: H, haut: number, entiere: boolean): Cas {
+  const c = base(h);
+  c.p.P = h.entre(4, 5.4);
+  const [z, l] = [c.p.P * h.entre(0.42, 0.58), entiere ? c.p.L : h.entre(1.2, c.p.L - 0.9)];
+  c.basse = { z, x: [0, l], h: haut };
+  c.p.pleins.push({ x: [0, l], y: [0, haut], z: [z - 0.035, z + 0.035] });
+  return c;
+}
 /** Un meuble, que RoomPlan déclare sept fois sur dix. */
 const meuble = (c: Cas, h: H, b: B) => { c.p.pleins.push(b); if (h.nu() < 0.7) c.objets.push({ category: 'storage', boite: b }); return c; };
 const F: Record<string, (h: H) => Cas> = {
@@ -207,6 +216,10 @@ const F: Record<string, (h: H) => Cas> = {
   placardLimite: (h) => { const c = F.placardSurPorte(h); c.objets = []; c.p.H = 2.5; c.p.pleins[0] = { x: [c.p.L - h.entre(0.25, 0.36), c.p.L], y: [2.5 - h.entre(0.2, 0.32), 2.5 - h.entre(0, 0.02)], z: [0, c.p.P] }; return c; },
   /** Autour de l'autre limite : 27 cm d'avancée, 32 de haut, d'un angle à l'autre, sans baie, jamais déclaré. */
   meubleLimite: (h) => { const c = base(h, false, false); c.p.L = h.entre(1.9, 3.4); c.p.pleins.push(auFond(c, [0, c.p.L], h.entre(0.33, 0.45), h.entre(0.28, 0.37), h.entre(0, 0.02))); return c; },
+  /** LES CLOISONS QUI S'ARRÊTENT AVANT LE PLAFOND, et c'est voulu : en épi, tête de lit ou claustra ; de bout en bout, dressing ; muret de bar. */
+  cloisonBasse: (h) => basse(h, h.entre(1.65, 2.2), false),
+  cloisonBasseEntiere: (h) => basse(h, h.entre(1.8, 2.2), true),
+  muretDeBar: (h) => basse(h, h.entre(0.95, 1.3), false),
   rideauxAuPlafond: (h) => { const c = base(h); rideaux(c, h, c.p.H - 0.02, h.entre(0.08, 0.16), h.nu() < 0.5); return c; },
   climatiseur: (h) => { const c = base(h); const l = h.entre(0.75, 1.05); const x = h.entre(0.2, c.p.L - l - 0.1); const t = h.entre(0.03, 0.12); c.p.pleins.push(auFond(c, [x, x + l], t + 0.3, 0.22, t)); return c; },
   armoireVoisine: (h) => { const c = base(h); return meuble(c, h, { x: [0, h.entre(0.5, 0.65)], y: [0, c.p.H - h.entre(0.02, 0.3)], z: [c.p.P - h.entre(1.2, 2), c.p.P] }); },
@@ -269,7 +282,9 @@ function jouer(nom: string, dit: Dit, condition: string, graine: number, dite: B
   const bas = Math.min(...plan.murs.map((m) => m.pied));
   // Sous un faux plafond large, le mur du fond s'arrête bien au plafond bas.
   const sousLeBas = nom === 'fauxPlafondLarge' ? c.p.pleins[0].y[0] : null;
-  const ecarts = plan.murs.map((m) => (sousLeBas !== null && Math.min(m.a[1], m.b[1]) > P - 0.3 && m.pied - bas + m.hauteur < H0 - 0.06 ? m.pied - bas + m.hauteur - sousLeBas : null) ?? m.pied - bas + m.hauteur - (rampant && Math.abs(m.a[1]) < 0.3 && Math.abs(m.b[1]) < 0.3 ? rampant.y0 : H0));
+  const epi = c.basse;
+  const estBasse = (m: (typeof plan.murs)[number]) => !!epi && Math.abs(m.a[1] - epi.z) < 0.2 && Math.abs(m.b[1] - epi.z) < 0.2;
+  const ecarts = plan.murs.map((m) => estBasse(m) ? m.pied - bas + m.hauteur - epi!.h : (sousLeBas !== null && Math.min(m.a[1], m.b[1]) > P - 0.3 && m.pied - bas + m.hauteur < H0 - 0.06 ? m.pied - bas + m.hauteur - sousLeBas : null) ?? m.pied - bas + m.hauteur - (rampant && Math.abs(m.a[1]) < 0.3 && Math.abs(m.b[1]) < 0.3 ? rampant.y0 : H0));
   return {
     mesure, aretes: (globalThis as any).BAVES.length, tenus, attendus: c.vrais.length, declares: c.objets.length > 0, ecarts: ecarts.map((e) => +e.toFixed(2)), faux, surMeuble, malCotes, vides: ecarts.some((e) => e < -0.06), trop: ecarts.some((e) => e > 0.06), pieces: plan.pieces.length,
     raisons: (lu.hautsDesMurs ?? []).map((x: any) => x.etat + (x.raison ? ':' + x.raison : '')), cais: cais.map((o) => [o.dx, o.dz, o.haut].map((v) => +v.toFixed(2))),
@@ -294,6 +309,7 @@ it('juge', () => {
       n.t += r.tenus; n.m += r.malCotes; n.sm += r.surMeuble ? 1 : 0; n.a += r.attendus; n.f += r.faux ? 1 : 0; n.v += r.vides ? 1 : 0; n.tr += r.trop ? 1 : 0; n.pz += r.pieces !== 1 ? 1 : 0;
       for (const x of r.raisons) n.rs[x] = (n.rs[x] ?? 0) + 1;
       if (r.faux + r.malCotes > 0 && n.ex.length < 4) n.ex.push(`${g}${r.declares ? ' déclaré' : ''}:${JSON.stringify(r.cais)}`);
+      if (r.trop && n.ex.length < 6) n.ex.push(`${g} haut ${JSON.stringify(r.ecarts)}`);
       if (r.vides && n.ex.length < 6) n.ex.push(`${g} vide ${JSON.stringify(r.ecarts)}`);
     }
     L.push(`${nom} | ${c} | bave mesurée / arêtes : ${mes.join(' ')}`);
