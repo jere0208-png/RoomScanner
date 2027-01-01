@@ -196,7 +196,7 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
-import { aCote, dEquerreSurSonMur, estLibre, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
+import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
 import { baiesDeLaPiece, porteALaLargeur, passagePar } from '../geometry/baiesDeLaPiece';
 import { pieceAMeubler } from '../geometry/pieceAMeubler';
@@ -9773,7 +9773,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         return (
           // Le mur d'une voisine, ou un mur tracé seul qui devient le sien.
           (plan.rooms.some((r) => get().rooms.find((x) => x.id === r.id)?.wallIds?.some((w) => siens.has(w))) || [...siens].some((w) => !aElle.has(w.split('#')[0]))) &&
-          !plan.rooms.some((r) => sol(r.id).length > 2 && seChevauchent(sol(id), sol(r.id), 0.03))
+          !plan.rooms.some((r) => sol(r.id).length > 2 && seChevauchent(sol(id), sol(r.id), 0.03)) &&
+          !mordUneBaie(get().walls.filter((w) => siens.has(w.id)), plan.openings)
         );
       };
       /*
@@ -9786,6 +9787,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const choix = placeIci();
         if ('penche' in choix) {
           id = essayer(() => get().addRoomBox(largeur, profondeur, nom, choix.penche.id, { auNu: true, ...(ou.doigt ? { vers: ou.doigt } : {}) }));
+          // Posée du bout du trait, elle y laissait sa marche : l'aimant l'aligne sur la façade, comme d'aplomb.
+          const posee = get();
+          if (id) dansLeMemeGeste(() => get().moveRoom(id!, 0, 0));
+          if (id && !tient(id, new Set())) {
+            set({ walls: posee.walls, rooms: posee.rooms, openings: posee.openings, fixtures: posee.fixtures, photos: posee.photos, objects: posee.objects });
+          }
         } else if (!choix.accolee) {
           id = poser(choix.place);
           if (!id) return null;

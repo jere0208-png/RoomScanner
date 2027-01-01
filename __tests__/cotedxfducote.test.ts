@@ -147,7 +147,8 @@ const cotesDuPdf = (plan: Plan): { facades: Cote[]; cloisons: Cote[] } => {
     lues
       .filter((c) => c.facade === facade)
       .map((c) => {
-        const m = murDuTrait(plan.walls, versLeReleve(c.p), versLeReleve(c.q), 1.2);
+        // Dans un angle rentrant, la chaîne sort jusqu'au rang de la façade la plus avancée : loin de son mur, face à lui.
+        const m = murDuTrait(plan.walls, versLeReleve(c.p), versLeReleve(c.q), c.facade ? 6 : 1.2);
         if (!m) throw new Error(`Cote du PDF sans mur : ${c.valeur}`);
         return { mur: m.w.id, cote: Math.sign(m.k), valeur: c.valeur };
       });

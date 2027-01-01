@@ -1213,6 +1213,8 @@ export function ResultScreen() {
   const view3dRef = useRef(view3d);
   view3dRef.current = view3d;
   const releve = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** Où mène le mouvement en cours. */
+  const vueVisee = useRef<View3DParams | null>(null);
   /** Un relèvement est demandé, dès que la vue 3D paraîtra. */
   const attendReleve = useRef(false);
   useEffect(() => () => {
@@ -1235,6 +1237,7 @@ export function ResultScreen() {
     }
     const de = view3dRef.current;
     const t0 = Date.now();
+    vueVisee.current = vers;
     releve.current = setInterval(() => {
       const t = Math.min(1, (Date.now() - t0) / duree);
       // Départ franc, arrivée douce : le geste d'un plan qu'on relève.
@@ -1360,6 +1363,8 @@ export function ResultScreen() {
     if (sens === 'monte') fondre(Math.min(duree, PASSAGE.fonduDuPlan), 0, PASSAGE.noms, unDeFini);
     else fondre(Math.min(duree, PASSAGE.retourDuPlan), Math.max(0, duree - PASSAGE.retourDuPlan), 90, unDeFini);
   };
+  /** Entier, centré, de trois quarts par rapport au sens où l'on tenait le plan. */
+  const deTroisQuarts = (): View3DParams => ({ ...DEFAULT_VIEW3D, theta: view3dRef.current.theta + DEFAULT_VIEW3D.theta });
   /** La maquette est à l'écran : relevée avant, on n'en voyait que la fin. */
   const releverLePlan = (dessinee = true) => {
     // Film du 31/12/2026 : le secours disait « prête », et le plan s'effaçait sur une page blanche. Il attend l'image.
@@ -1373,8 +1378,7 @@ export function ResultScreen() {
     }
     if (!attendReleve.current) return;
     attendReleve.current = false;
-    // Entier, centré, de trois quarts par rapport au sens où l'on tenait le plan.
-    allerVers({ ...DEFAULT_VIEW3D, theta: view3dRef.current.theta + DEFAULT_VIEW3D.theta }, 700);
+    allerVers(deTroisQuarts(), 700);
   };
   /*
     LE MENU DES ÉTAGES.
@@ -1598,6 +1602,7 @@ export function ResultScreen() {
     }
     const t0 = Date.now();
     const duree = 350;
+    vueVisee.current = vers;
     releve.current = setInterval(() => {
       const t = Math.min(1, (Date.now() - t0) / duree);
       setView3d(t >= 1 ? vers : vueEntre(de, vers, 1 - Math.pow(1 - t, 3)));
@@ -2052,7 +2057,14 @@ export function ResultScreen() {
   */
   const auMur = useMurEn3D({
     vue: view3d,
-    poserLaVue: setView3d,
+    vueVisee: () => (attendReleve.current ? deTroisQuarts() : releve.current ? vueVisee.current : null),
+    // LE MUR TOUCHÉ L'EMPORTE : touché dans « Décorer » depuis le plan, la maquette se relevait par-dessus, et le mur restait de biais.
+    poserLaVue: (v) => {
+      if (releve.current) clearInterval(releve.current);
+      releve.current = null;
+      attendReleve.current = false;
+      setView3d(v);
+    },
     peutEntrer: vue === '3d' && passage === null && editMode,
     taille: () => cadre3d.current?.layout,
   });
@@ -2768,6 +2780,15 @@ export function ResultScreen() {
   /** Ni outils ni panneaux : une image qu'on partage, ou la page de fin de scan. */
   const nu = capturing || enFin || !!murOuvert;
   /* ----- La maquette préparée d'avance (voir `preparee`) ----- */
+  const attendue = useRef(false);
+  attendue.current = vue === '3d';
+  /** On regarde le plan, sans rien y faire : ni Édition, ni fenêtre, ni visite. */
+  const planRegarde = !editMode && !explorant && !decorant && !exporting && !capturing;
+  const regarde = useRef(planRegarde);
+  regarde.current = planRegarde;
+  /** Aucun doigt sur le plan, ni à l'instant : on peut travailler dessous. */
+  const planTranquille = () => !doigtSurLePlan.current.pose && Date.now() - doigtSurLePlan.current.vers >= 500;
+  const auRythmeDuPlan = useRef({ peut: () => regarde.current && planTranquille(), presse: () => attendue.current }).current;
   const maquetteMontee = vue === '3d' || passage !== null || (preparee === plan3d && !capturing);
   // La levée du scan appartient au montage : la changer en route la rejouerait.
   const leveeDuMontage = useRef(false);
@@ -2785,14 +2806,13 @@ export function ResultScreen() {
     return dessin;
   };
   const aPreparer =
-    !!RoomScanVisite && vue === '2d' && walls.length > 0 && !editMode && !explorant && !decorant && !exporting && !capturing && preparee !== plan3d;
+    !!RoomScanVisite && vue === '2d' && walls.length > 0 && planRegarde && preparee !== plan3d;
   useEffect(() => {
     if (!aPreparer) return;
     let h: ReturnType<typeof setTimeout>;
     const essayer = () => {
       // Le doigt sur le plan, ou à peine levé : plus tard.
-      const { pose, vers } = doigtSurLePlan.current;
-      if (pose || Date.now() - vers < 500) h = setTimeout(essayer, 250);
+      if (!planTranquille()) h = setTimeout(essayer, 250);
       else setPreparee(plan3d);
     };
     h = setTimeout(essayer, 700);
@@ -2814,8 +2834,7 @@ export function ResultScreen() {
     if (planGarde) return;
     let h: ReturnType<typeof setTimeout>;
     const essayer = () => {
-      const { pose, vers } = doigtSurLePlan.current;
-      if (pose || Date.now() - vers < 500) h = setTimeout(essayer, 250);
+      if (!planTranquille()) h = setTimeout(essayer, 250);
       else setPlanGarde(true);
     };
     h = setTimeout(essayer, 900);
@@ -7341,6 +7360,8 @@ export function ResultScreen() {
                     onPrete={releverLePlan}
                     onCadre={recevoirCadre}
                     passage={vue === '2d' && !passage ? 'attente' : passage === 'retour' ? null : passage}
+                    // Sous le plan, par petits morceaux ; montrée tout de suite (« Décorer », la réalité augmentée), d'un trait.
+                    parEtapes={vue === '2d' || passage === 'attente' ? auRythmeDuPlan : undefined}
                     commandes={maitre}
                     voileDesNoms={voileNoms}
                     showMeasures={show3DMeasures}
@@ -7380,6 +7401,7 @@ export function ResultScreen() {
                     /* « Décorer » ouvert par-dessus : la maquette du plan, cachée
                        derrière, ne rebâtit pas son logement à chaque teinte. */
                     enPause={decorant || auMur.figee}
+                    cachee={decorant || explorant}
                     value={view3d}
                     onChange={setView3d}
                     focusRoomId={murOuvert?.piece ?? pieceIsolee}
@@ -7702,7 +7724,7 @@ export function ResultScreen() {
                 onPress={explorer}
               />
             ) : editMode ? (
-              <BoutonMode icon="check" label="Terminer" sansMot indice="Quitter le mode édition" encours onPress={toggleEdit} />
+              <BoutonMode icon="check" label="Terminer" sansMot indice="Quitter le mode édition" encours couvert={catalogue || checking || decorant} onPress={toggleEdit} />
             ) : (
               <BoutonMode icon="edit" label="Édition" indice="Modifier le plan" onPress={toggleEdit} />
             )}

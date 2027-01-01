@@ -4756,17 +4756,109 @@ function planPage(
       const RANG_MURS = 27;
       /** Les cotes de façade posées : une cloison parallèle de même valeur ne se recote pas. */
       const cotesDeFacade: { a: Pt; b: Pt; valeur: number }[] = [];
-      for (const w of parLongueur) {
-        const sgn = coteFacade(w);
-        if (sgn === 0) continue;
+      /*
+        DANS UN ANGLE RENTRANT, LA CHAÎNE SORT JUSQU'AU RANG D'À CÔTÉ — un WC
+        ajouté au bord du logement (01/01/2027) : sa profondeur et la longueur
+        du mur voisin se cotaient toutes deux à 27 points de leur mur, dans le
+        même coin. Les traits se croisaient, entraient dans le noir des murs, et
+        « 1,00 m » s'écrivait sur l'un d'eux. L'architecte aligne ses cotes sur
+        la façade la plus avancée et n'y laisse descendre que des attaches.
+        Aucun rang libre : la cote se pose dans la pièce, comme au fond d'une cour.
+      */
+      const facades = parLongueur
+        .filter((w) => coteFacade(w) !== 0)
+        .map((w) => {
+          const sgn = coteFacade(w);
+          const [a, b] = [px(w.a), px(w.b)];
+          const u = unitaire({ x: b.x - a.x, y: b.y - a.y });
+          const n = normalePage(w, sgn);
+          // Du trait au bord du poché : le nu extérieur (toute l'épaisseur pour
+          // un mur relevé d'un côté), puis la surépaisseur de façade.
+          const facesW = demiFacesDe(walls, w);
+          const E = ((sgn > 0 ? facesW.plus : facesW.moins) + SUREPAISSEUR_FACADE) * scale;
+          const { s0, s1 } = bornesAuNu(walls, w, parts);
+          const Lw = segLength(w) || 1;
+          const surAxe = (t: number) => plus(a, u, Math.hypot(b.x - a.x, b.y - a.y) * t);
+          const bouts: [Pt, Pt] = [surAxe(Math.min(0.5, s0 / Lw)), surAxe(Math.max(0.5, s1 / Lw))];
+          const percee = (baiesDuMur.get(w.id) ?? []).length > 0;
+          const rang = (r: number): [Pt, Pt] => [plus(bouts[0], n, E + r), plus(bouts[1], n, E + r)];
+          return { w, n, E, percee, bouts, rang };
+        });
+      type Facade = (typeof facades)[number];
+      const traitsDesChaines: [Pt, Pt][] = [];
+      const tousLesBords = poche.contours.flat().map(px);
+      /** Les traits que tirerait cette chaîne, poussée de `k` points. */
+      const traitsDe = (f: Facade, k: number) => (f.percee ? [RANG_MURS, RANG_BAIES] : [RANG_MURS]).map((r) => f.rang(r + k));
+      // À leur rang, leurs attaches partent du mur : elles non plus n'entrent dans aucun autre, ni n'en longent le bord.
+      const dansUnMur = (f: Facade, k: number) => {
+        const u = unitaire({ x: f.bouts[1].x - f.bouts[0].x, y: f.bouts[1].y - f.bouts[0].y });
+        const attaches = [0, 1].map((i) => [f.rang(3)[i], f.rang(RANG_MURS + 3)[i]].map((p) => plus(p, u, i ? -1.5 : 1.5)));
+        return [...traitsDe(f, k), ...(k ? [] : attaches)].some(([p, q]) => maconnerie.leLong(p, q) > 2);
+      };
+      /** Deux traits qui se coupent, ou qui se suivent l'un sur l'autre. Bout à bout, ils se continuent. */
+      const seGenent = ([p, q]: [Pt, Pt], [r, s]: [Pt, Pt]) => {
+        const v = unitaire({ x: q.x - p.x, y: q.y - p.y });
+        const l = Math.hypot(q.x - p.x, q.y - p.y);
+        const le = (c: Pt) => (c.x - p.x) * v.x + (c.y - p.y) * v.y;
+        const loin = (c: Pt) => (c.y - p.y) * v.x - (c.x - p.x) * v.y;
+        const [d, e] = [loin(r), loin(s)];
+        if (Math.max(Math.abs(d), Math.abs(e)) < 9) return Math.min(l, Math.max(le(r), le(s))) - Math.max(0, Math.min(le(r), le(s))) > 3;
+        if (d * e > 0) return false;
+        const t = le(r) + ((le(s) - le(r)) * d) / (d - e);
+        return t > -3 && t < l + 3;
+      };
+      const avance = (f: Facade, p: Pt) => (p.x - f.bouts[0].x) * f.n.x + (p.y - f.bouts[0].y) * f.n.y;
+      /** De combien `g`, tournée du même côté, est plus avancée que `f` ; null si elle regarde ailleurs. */
+      const devant = (f: Facade, g: Facade) => (g.n.x * f.n.x + g.n.y * f.n.y > 0.999 ? avance(f, g.bouts[0]) + g.E - f.E : null);
+      const net = (f: Facade, k: number) =>
+        !dansUnMur(f, k) && traitsDe(f, k).every((t) => barreUnMot(...t) < 1 && !traitsDesChaines.some((x) => seGenent(x, t)));
+      const pousseeDe = (f: Facade, ensemble: Facade[]): number | null => {
+        const rangs = [...facades.map((g) => devant(f, g) ?? 0), Math.max(...tousLesBords.map((p) => avance(f, p))) - f.E].filter((k) => k > 1);
+        return [0, ...rangs.sort((x, y) => x - y)].find((k) => ensemble.every((g) => net(g, k - (k && devant(f, g)!)))) ?? null;
+      };
+      // Sur une même ligne, elles avancent ensemble : une chaîne continue, d'un bout de la façade à l'autre.
+      const lignes: Facade[][] = [];
+      for (const f of facades) {
+        const ligne = lignes.find(([g]) => Math.abs(devant(g, f) ?? 99) < 4);
+        if (ligne) ligne.push(f);
+        else lignes.push([f]);
+      }
+      const gene = (ligne: Facade[]) => ligne.some((f) => dansUnMur(f, 0));
+      // Celles qui ont leur place devant leur mur d'abord : elles ne bougent pas.
+      const rangees = [...lignes.filter((l) => !gene(l)), ...lignes.filter(gene)].flatMap((ligne) => ligne.map((f, i) => ({ f, ligne, i })));
+      const commune = new Map<Facade[], number | null>();
+      /*
+        L'ATTACHE S'INTERROMPT AUTOUR D'UN CHIFFRE, comme à la main : celles de
+        la porte d'entrée, descendues au rang d'un WC ajouté, rayaient son
+        « 1,00 m ». Elles comptent tout de suite dans l'encre, et se tirent une
+        fois toutes les cotes posées.
+      */
+      const attachesDeFacade: [Pt, Pt, number][] = [];
+      const attache = (a: Pt, b: Pt, w: number) => {
+        encre.segment(a, b, 0.8);
+        attachesDeFacade.push([a, b, w]);
+      };
+      for (const { f, ligne, i } of rangees) {
+        const { w, n } = f;
+        if (i === 0) commune.set(ligne, pousseeDe(f, ligne));
+        const c = commune.get(ligne) ?? null;
+        const pousse = c === null ? pousseeDe(f, [f]) : c === 0 ? 0 : c - devant(ligne[0], f)!;
+        if (pousse === null) {
+          enCreux.add(w.id);
+          continue;
+        }
+        traitsDesChaines.push(...traitsDe(f, pousse));
         const a = px(w.a);
         const b = px(w.b);
         const u = unitaire({ x: b.x - a.x, y: b.y - a.y });
-        const n = normalePage(w, sgn);
-        // Du trait au bord du poché : le nu extérieur (toute l'épaisseur pour
-        // un mur relevé d'un côté), puis la surépaisseur de façade.
-        const facesW = demiFacesDe(walls, w);
-        const E = ((sgn > 0 ? facesW.plus : facesW.moins) + SUREPAISSEUR_FACADE) * scale;
+        const E = f.E + pousse;
+        /** D'où part une attache : du dernier mur qu'elle quitte, le sien ou celui d'un angle rentrant. */
+        const pied = (P: Pt): number => {
+          let k = E + RANG_BAIES - 2;
+          const noir = (q: Pt) => maconnerie.sous({ x: q.x - 0.75, y: q.y - 0.75, w: 1.5, h: 1.5 }) > 0;
+          while (k > f.E && !noir(plus(P, n, k))) k -= 0.5;
+          return k + 2;
+        };
         const angle = angleDe(a, b);
         // Au nu pour un mur dessiné : la cote de l'écran (revue « Léa »),
         // avec ses pièces — un pan coupé n'a pas un demi-mur à chaque bout
@@ -4797,8 +4889,8 @@ function planPage(
         // La chaîne des murs : la longueur de chacun.
         const A2 = plus(aNu, n, E + RANG_MURS);
         const B2 = plus(bNu, n, E + RANG_MURS);
-        trace(plus(aNu, n, E + 2), plus(aNu, n, E + RANG_MURS + 3), 0.6, GREY);
-        trace(plus(bNu, n, E + 2), plus(bNu, n, E + RANG_MURS + 3), 0.6, GREY);
+        attache(plus(aNu, n, pied(aNu)), plus(aNu, n, E + RANG_MURS + 3), 0.6);
+        attache(plus(bNu, n, pied(bNu)), plus(bNu, n, E + RANG_MURS + 3), 0.6);
         trace(A2, B2, 0.8, INK);
         tiret(A2, u, n, 3.2, 1, INK);
         tiret(B2, u, n, 3.2, 1, INK);
@@ -4855,7 +4947,7 @@ function planPage(
           // Les bords des baies se rappellent jusqu'à la façade.
           if (tt > t0nu + 1e-4 && tt < t1nu - 1e-4) {
             const F = { x: a.x + (b.x - a.x) * tt, y: a.y + (b.y - a.y) * tt };
-            trace(plus(F, n, E + 2), plus(F, n, E + RANG_BAIES + 2.5), 0.5, GREY);
+            attache(plus(F, n, pied(F)), plus(F, n, E + RANG_BAIES + 2.5), 0.5);
           }
         }
         const longPage = Math.hypot(b.x - a.x, b.y - a.y);
@@ -5031,7 +5123,7 @@ function planPage(
         cloison qui a la même valeur, à un centimètre près, sur la même
         portée qu'une cote de façade déjà posée, ne se recote pas.
       */
-      const dejaCoteeEnFacade = (a: Pt, b: Pt, valeur: number) => {
+      const dejaCoteeEnFacade = (a: Pt, b: Pt, valeur: number, portee = 0.8) => {
         const lc = Math.hypot(b.x - a.x, b.y - a.y) || 1;
         const uc = { x: (b.x - a.x) / lc, y: (b.y - a.y) / lc };
         return cotesDeFacade.some((f) => {
@@ -5042,9 +5134,11 @@ function planPage(
           const ta = (a.x - f.a.x) * uf.x + (a.y - f.a.y) * uf.y;
           const tb = (b.x - f.a.x) * uf.x + (b.y - f.a.y) * uf.y;
           const commun = Math.min(Math.max(ta, tb), lf) - Math.max(Math.min(ta, tb), 0);
-          return commun >= 0.8 * Math.min(lf, lc);
+          return commun >= portee * Math.min(lf, lc);
         });
       };
+      /** Les cotes de cloison posées, et de quelles pièces : l'autre côté d'une petite pièce les répète. */
+      const cotesDeCloison: { pieces: Set<string>; mot: string; u: Pt; w: WallSeg }[] = [];
       for (const w of ensemble ? [] : parPlace) {
         const a = px(w.a);
         const b = px(w.b);
@@ -5059,6 +5153,9 @@ function planPage(
         */
         const faces = partsAvecSurface.filter((p) => p.walls.some((x) => x.id === w.id)).map((p) => faceEntiere(w, p));
         if (faces.length > 1 && faces.every((v) => v !== null && dejaCoteeEnFacade(a, b, v))) continue;
+        // Ni le tronçon d'une cloison commune, plus court que ses deux faces : « 1,31 m » s'écrivait dans un WC de 1,40, coté dehors.
+        const plusCourt = (v: number | null) => v !== null && v > longueurCotee(walls, w, parts) + 0.02;
+        if (faces.length > 1 && faces.every(plusCourt) && faces.some((v) => dejaCoteeEnFacade(a, b, v!, 0.2))) continue;
         const u = unitaire({ x: b.x - a.x, y: b.y - a.y });
         const angle = angleDe(a, b);
         const facesC = demiFacesDe(walls, w);
@@ -5132,10 +5229,21 @@ function planPage(
           // De ce côté, le mur n'est qu'un tronçon d'une face plus longue : on
           // n'y écrit pas un morceau, on cote de l'autre côté.
           const entiere = pieceIci ? faceEntiere(w, pieceIci) : null;
-          const troncon = longueurIci !== null && entiere !== null && entiere > longueurIci + 0.02 ? 5000 : 0;
+          const morceau = longueurIci !== null && entiere !== null && entiere > longueurIci + 0.02;
+          /*
+            LA PIÈCE TROP PETITE POUR SES COTES LES PORTE DEHORS — un WC de
+            1,06 × 1,16 : rien n'y tient, et la chambre d'à côté écrivait
+            « 1,13 m », un morceau de SA face. Elle y prête sa place, la
+            valeur et les deux bouts restent ceux du WC.
+          */
+          const dehors = morceau && faces.length > 1 && faces.some((v) => v !== null && Math.abs(v - longueurCotee(walls, w, parts)) < 0.01);
+          const troncon = morceau && !dehors ? 5000 : 0;
+          const mot = dehors ? txt : txtIci;
+          const bornes = dehors ? bornesAuNu(walls, w, parts) : null;
+          const surMur = (m: number) => plus(a, u, m * scale);
           for (const off of ecarts) {
-            const A = plus(a, n, F + off);
-            const B = plus(b, n, F + off);
+            const A = plus(bornes ? surMur(bornes.s0) : a, n, F + off);
+            const B = plus(bornes ? surMur(bornes.s1) : b, n, F + off);
             // Les bouts du trait passent dans les murs qu'il rejoint : on ne
             // compte que la portée libre.
             const rogne = Math.min(longPage / 3, F + 4);
@@ -5145,8 +5253,8 @@ function planPage(
               (traitsDuCreux.some((q) => q.mur === w.id && Math.abs((q.A.x - A.x) * n.x + (q.A.y - A.y) * n.y) < 4) ? 1 : 0);
             const attaches = (
               [
-                [a, A, portees[0]],
-                [b, B, portees[1]],
+                [bornes ? surMur(bornes.s0) : a, A, bornes ? 0 : portees[0]],
+                [bornes ? surMur(bornes.s1) : b, B, bornes ? 0 : portees[1]],
               ] as const
             )
               .filter(([, , portee]) => portee < F + off - 1)
@@ -5162,7 +5270,7 @@ function planPage(
               [7.5, 6.5].flatMap((z) => (off >= 14 ? [[tt, 1, z], [tt, -1, z]] : [[tt, 1, z]])),
             )) {
               const c = plus({ x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t }, n, (taille * 0.64) * cote);
-              const q = boiteDuMot(txtIci, c.x, c.y, taille, angle);
+              const q = boiteDuMot(mot, c.x, c.y, taille, angle);
               if (!dansLaFenetre(q.boite)) continue;
               const chocs = libre(q.boite) ? 0 : 1;
               const cout =
@@ -5175,14 +5283,28 @@ function planPage(
                 coutAttaches +
                 (pieceDuBord >= 0 && pieceDuPoint(c) !== pieceDuBord ? 3000 : 0) +
                 troncon +
+                (dehors ? 40 : 0) +
                 off * 0.5 +
                 Math.abs(t - 0.5) * 14 +
                 (taille < 7.5 ? 25 : 0);
-              if (!mieux || cout < mieux.cout) mieux = { A, B, n, texte: c, cout, taille, attaches, mot: txtIci };
+              if (!mieux || cout < mieux.cout) mieux = { A, B, n, texte: c, cout, taille, attaches, mot };
             }
           }
         }
         if (!mieux) continue;
+        // Déjà dite de l'autre côté de la même pièce : elle ne se répète pas à l'étroit.
+        const miennes = partsAvecSurface.filter((p) => p.walls.some((x) => x.id === w.id));
+        const siennes = miennes.map((p) => p.roomId);
+        // La pièce est entre les deux : les retours d'un coffre, dos à dos, gardent chacun la leur.
+        const entre = (v: WallSeg) => ({ x: (v.a.x + v.b.x + w.a.x + w.b.x) / 4, z: (v.a.z + v.b.z + w.a.z + w.b.z) / 4 });
+        const redite = cotesDeCloison.some(
+          (c) =>
+            c.mot === mieux!.mot &&
+            Math.abs(c.u.x * u.y - c.u.y * u.x) < 0.03 &&
+            miennes.some((p) => c.pieces.has(p.roomId) && dansLePoche(entre(c.w), [p.surface!.pts])),
+        );
+        if (redite && mieux.cout > 60) continue;
+        cotesDeCloison.push({ pieces: new Set(siennes), mot: mieux.mot, u, w });
         const { A, B, n } = mieux;
         for (const [P, Q] of mieux.attaches) trace(P, Q, 0.4, TRAIT_COTE);
         trace(A, B, 0.6, TRAIT_COTE);
@@ -5190,7 +5312,22 @@ function planPage(
         tiret(B, u, n, 2.6, 0.8, TRAIT_COTE);
         ecrire(mieux.mot, [mieux.texte], mieux.taille, angle, TEXTE_COTE);
       }
-
+      // En dernier : chaque mot a sa place.
+      for (const [p, q, w] of attachesDeFacade) {
+        const l = Math.hypot(q.x - p.x, q.y - p.y);
+        const le = (k: number) => plus(p, { x: (q.x - p.x) / (l || 1), y: (q.y - p.y) / (l || 1) }, k);
+        const surUnMot = (c: Pt) => posees.some((o) => c.x > o.x - 1 && c.x < o.x + o.w + 1 && c.y > o.y - 1 && c.y < o.y + o.h + 1);
+        let debut: number | null = null;
+        for (let k = 0; k <= l + 0.5; k += 0.5) {
+          const blanc = k <= l && !surUnMot(le(k));
+          if (blanc) debut ??= k;
+          else if (debut !== null) {
+            const fin = k > l ? l : k - 0.5;
+            if (fin - debut > 1) d.line(le(debut).x, le(debut).y, le(fin).x, le(fin).y, w, GREY);
+            debut = null;
+          }
+        }
+      }
     }
 
     // ------------------------------------------------- plan des gaines
