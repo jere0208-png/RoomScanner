@@ -5088,6 +5088,41 @@ export function ResultScreen() {
       (editMode && !!selectedOpening) ||
       (editMode && !selectedObject && !selectedOpening && !!selectedWall) ||
       (editMode && !selectedObject && !selectedOpening && !selectedWall && !!pier));
+  /*
+    LE SENS D'OUVERTURE — deux gestes, deux questions.
+
+    Le plan devine le battant et se trompe une fois sur deux. Pour qui pose
+    l'appareillage ce n'est pas un détail de trait : l'interrupteur va du côté
+    de la POIGNÉE, jamais du côté des paumelles, et une porte dessinée à
+    l'envers envoie percer derrière le battant.
+  */
+  const gestesDuVantail = (o: WallSeg) => {
+    const retourner = (quoi: 'pivot' | 'sens') => () => {
+      useScanStore.getState().flipBattant(o.id, quoi);
+      haptic('succes');
+    };
+    return [
+      // À deux vantaux, chacun a son côté : rien à choisir.
+      ...(aDeuxVantaux(o) ? [] : [{
+        // Une porte qui coulisse n'a pas de charnière : elle a un côté où elle se range.
+        label: glisse(o) ? 'Côté où elle se range' : 'Charnière',
+        mot: glisse(o) ? 'Côté' : 'Charnière',
+        icone: SOLAIRES.charniere,
+        sansMot: true,
+        ghost: true,
+        onPress: retourner('pivot'),
+      }]),
+      // Dans le mur, elle n'est d'aucun côté : le sens ne veut rien dire.
+      ...(o.modele === 'galandage' ? [] : [{
+        label: glisse(o) ? 'Changer de côté du mur' : 'Sens d’ouverture',
+        mot: 'Sens',
+        icone: SOLAIRES.sens,
+        sansMot: true,
+        ghost: true,
+        onPress: retourner('sens'),
+      }]),
+    ];
+  };
   /** La croix d'une carte : plus rien de sélectionné, les outils reviennent. */
   const fermerLaCarte = () => {
     seuleSelection();
@@ -8161,6 +8196,9 @@ export function ResultScreen() {
                 ni charnière, ni sens d'ouverture. Un bouton qui ne peut
                 rien faire se lit comme un geste raté.
               */
+              // UNE PORTE QUI BAT : son sens, sa charnière, puis ses cotes — le
+              // plan les devine une fois sur deux, et ils étaient derrière la flèche.
+              ...(selectedOpening.type === 'door' && bat(selectedOpening) ? gestesDuVantail(selectedOpening).reverse() : []),
               {
                 label: 'Largeur',
                 icone: SOLAIRES.longueur,
@@ -8229,48 +8267,8 @@ export function ResultScreen() {
                   setChoixNature(true);
                 },
               },
-              /*
-                LE SENS D'OUVERTURE — deux gestes, deux questions.
-
-                Le plan devine le battant et se trompe une fois sur deux.
-                Pour qui pose l'appareillage ce n'est pas un détail de
-                trait : l'interrupteur va du côté de la POIGNÉE, jamais du
-                côté des paumelles, et une porte dessinée à l'envers envoie
-                percer derrière le battant.
-              */
-              ...(selectedOpening.type === 'door' && (bat(selectedOpening) || glisse(selectedOpening))
-                ? [
-                    // À deux vantaux, chacun a son côté : rien à choisir.
-                    ...(aDeuxVantaux(selectedOpening) ? [] : [{
-                      // Une porte qui coulisse n'a pas de charnière : elle a un côté où elle se range.
-                      label: glisse(selectedOpening) ? 'Côté où elle se range' : 'Charnière',
-                      mot: glisse(selectedOpening) ? 'Côté' : 'Charnière',
-                      icone: SOLAIRES.charniere,
-                      sansMot: true,
-                      ghost: true,
-                      onPress: () => {
-                        useScanStore
-                          .getState()
-                          .flipBattant(selectedOpening.id, 'pivot');
-                        haptic('succes');
-                      },
-                    }]),
-                    // Dans le mur, elle n'est d'aucun côté : le sens ne veut rien dire.
-                    ...(selectedOpening.modele === 'galandage' ? [] : [{
-                      label: glisse(selectedOpening) ? 'Changer de côté du mur' : 'Sens d’ouverture',
-                      mot: 'Sens',
-                      icone: SOLAIRES.sens,
-                      sansMot: true,
-                      ghost: true,
-                      onPress: () => {
-                        useScanStore
-                          .getState()
-                          .flipBattant(selectedOpening.id, 'sens');
-                        haptic('succes');
-                      },
-                    }]),
-                  ]
-                : []),
+              // Une porte qui glisse garde ses gestes ici ; celle qui bat les a en tête.
+              ...(selectedOpening.type === 'door' && !bat(selectedOpening) && glisse(selectedOpening) ? gestesDuVantail(selectedOpening) : []),
               ...(selectedOpening.type === 'door'
                 ? [
                     {
