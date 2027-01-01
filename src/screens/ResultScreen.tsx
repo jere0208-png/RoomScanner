@@ -249,6 +249,7 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import { haptic } from '../ui/haptic';
+import { nomEnClair } from '../ui/nomDuPlan';
 import { annoncerAccesPhotos, prendreUnePhoto } from '../ui/photos';
 import { CeilingIcon } from '../components/CeilingIcon';
 import { rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
@@ -599,7 +600,7 @@ export function ResultScreen() {
   const ligneHaute = ligneVue + H_VERRE + ECART_DOCK;
   const tousLesMurs = useScanStore((s) => s.walls);
   const tousLesMeubles = useScanStore((s) => s.objects);
-  const scanName = useScanStore((s) => s.scanName);
+  const scanName = useScanStore((s) => nomEnClair(s.scanName));
   /** L'appareil sait-il scanner ? `null` tant que l'accueil n'a pas vérifié. */
   const scanSupporte = useScanStore((s) => s.supported);
   /*

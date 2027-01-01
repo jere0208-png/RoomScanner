@@ -37,7 +37,9 @@ import { annoncer } from '../ui/annoncer';
 import { astuce } from '../ui/astuce';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
 import { correspondAuPlan } from '../ui/recherchePlans';
+import { nomDonneParLApp, nomEnClair } from '../ui/nomDuPlan';
 import {
+  NOM_PLAN_MAX,
   brutDuPlanIllisible,
   horsCorbeille,
   niveauDeDepart,
@@ -152,7 +154,7 @@ function decoupageDe(item: SavedScan) {
 export function libelleDeLigne(item: SavedScan, maintenant = Date.now()): string {
   const attente = etatDAttente(item, maintenant);
   return [
-    item.name,
+    nomEnClair(item.name),
     [item.client, item.address].filter(Boolean).join(', '),
     attente ? attente.texte : formatDate(item.updatedAt),
     decoupageDe(item).details,
@@ -702,6 +704,8 @@ interface RowProps {
   refermer?: () => boolean;
   /** La mise à la corbeille, pour l'action VoiceOver « Supprimer ». */
   onSupprimer?: () => void;
+  /** Le nom écrit sur la ligne même. */
+  onNommer: (nom: string) => void;
 }
 
 /**
@@ -735,7 +739,22 @@ const ScanRow = React.memo(function ScanRow({
   onRelease,
   refermer,
   onSupprimer,
+  onNommer,
 }: RowProps) {
+  /*
+    « DONNER UN NOM », SUR LA LIGNE — planche acceptée par le patron
+    (31/12/2026). « Renommer » attendait derrière les trois points, et la
+    retraitée qui lisait la page craignait qu'ils ne suppriment le plan. Un
+    plan que personne n'a nommé le demande lui-même ; un appui, et l'on écrit
+    là où le nom se lira.
+  */
+  const [ecrit, setEcrit] = useState<string | null>(null);
+  const aNommer = nomDonneParLApp(item.name) !== null;
+  const valider = () => {
+    if (ecrit === null) return;
+    setEcrit(null);
+    if (ecrit.trim()) onNommer(ecrit);
+  };
   /*
     LA LIGNE NE SE DÉPLACE PLUS : ELLE LAISSE SA PLACE.
 
@@ -754,9 +773,10 @@ const ScanRow = React.memo(function ScanRow({
   return (
     <Animated.View
       style={[styles.row, styles.rowDansGlissante, pris && styles.rowGhost, anim]}
-      onTouchStart={(e) =>
-        onHold({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })
-      }
+      onTouchStart={(e) => {
+        // Le doigt posé dans le champ place le curseur : il ne lève pas le plan.
+        if (ecrit === null) onHold({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
+      }}
       onTouchMove={(e) =>
         onHoldMove({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })
       }
@@ -780,7 +800,9 @@ const ScanRow = React.memo(function ScanRow({
       <Presse
         unstable_pressDelay={DELAI_EN_LISTE}
         style={styles.rowMain}
-        disabled={fige}
+        disabled={fige || ecrit !== null}
+        // Pendant qu'on écrit, VoiceOver doit atteindre le champ et « OK ».
+        accessible={ecrit === null}
         accessibilityRole="button"
         accessibilityLabel={libelleDeLigne(item, maintenant)}
         accessibilityHint="Ouvre le plan"
@@ -790,11 +812,13 @@ const ScanRow = React.memo(function ScanRow({
           on balaie vers le haut sur la ligne et l'on choisit.
         */
         accessibilityActions={[
+          ...(aNommer ? [{ name: 'nommer', label: 'Donner un nom' }] : []),
           { name: 'options', label: 'Options' },
           ...(onSupprimer ? [{ name: 'supprimer', label: 'Mettre à la corbeille' }] : []),
         ]}
         onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === 'options') onMenu();
+          if (e.nativeEvent.actionName === 'nommer') setEcrit('');
+          else if (e.nativeEvent.actionName === 'options') onMenu();
           else if (e.nativeEvent.actionName === 'supprimer') onSupprimer?.();
         }}
         onPress={() => {
@@ -807,9 +831,44 @@ const ScanRow = React.memo(function ScanRow({
           <PlanThumb scan={item} c={palette} />
         </View>
         <View style={styles.rowTexts}>
-          <Text style={styles.rowName} numberOfLines={1}>
-            {item.name}
-          </Text>
+          {ecrit !== null ? (
+            <View style={styles.nommer}>
+              <TextInput
+                autoFocus
+                style={styles.nommerChamp}
+                value={ecrit}
+                onChangeText={setEcrit}
+                onSubmitEditing={valider}
+                // Toucher ailleurs garde ce qui est écrit : rien à retaper.
+                onBlur={valider}
+                maxLength={NOM_PLAN_MAX}
+                maxFontSizeMultiplier={PLAFOND_BARRE}
+                placeholder="Nom du plan"
+                placeholderTextColor={palette.inkFaint}
+                accessibilityLabel="Nom du plan"
+                returnKeyType="done"
+              />
+              <Presse accessibilityRole="button" accessibilityLabel="OK" style={styles.nommerOk} onPress={valider}>
+                <Text style={styles.nommerOkMot} maxFontSizeMultiplier={PLAFOND_BARRE}>OK</Text>
+              </Presse>
+            </View>
+          ) : (
+            <View style={styles.nomEtBouton}>
+              <Text style={styles.rowName} numberOfLines={1}>
+                {nomEnClair(item.name)}
+              </Text>
+              {aNommer && (
+                <Presse
+                  accessibilityRole="button"
+                  accessibilityLabel="Donner un nom"
+                  hitSlop={{ top: 9, bottom: 9, left: 9, right: 9 }}
+                  style={styles.donnerUnNom}
+                  onPress={() => setEcrit('')}>
+                  <Text style={styles.donnerUnNomMot} maxFontSizeMultiplier={PLAFOND_BARRE}>Donner un nom</Text>
+                </Presse>
+              )}
+            </View>
+          )}
           {/* Le client passe AVANT la date : c'est ce qu'on cherche. */}
           {item.client || item.address ? (
             <Text style={styles.rowClient} numberOfLines={1}>
@@ -845,7 +904,7 @@ const ScanRow = React.memo(function ScanRow({
           style={styles.more}
           hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
           accessibilityRole="button"
-          accessibilityLabel={`Options de ${item.name}`}
+          accessibilityLabel={`Options de ${nomEnClair(item.name)}`}
           onPress={onMenu}>
           <MoreDots size={20} color={palette.inkSoft} />
         </Presse>
@@ -863,6 +922,7 @@ interface ActionsDeLigne {
   ouvrir: (id: string) => void;
   menu: (id: string) => void;
   jeter: (id: string, nom: string) => void;
+  nommer: (id: string, nom: string) => void;
   tenir: (id: string, at: { x: number; y: number }) => void;
   bouger: (at: { x: number; y: number }) => void;
   lacher: (deposer: boolean) => void;
@@ -893,6 +953,7 @@ const LigneDePlan = React.memo(function LigneDePlan({
   const onMenu = useCallback(() => actions.menu(id), [actions, id]);
   const onHold = useCallback((at: { x: number; y: number }) => actions.tenir(id, at), [actions, id]);
   const onSupprimer = useCallback(() => actions.jeter(id, name), [actions, id, name]);
+  const onNommer = useCallback((nom: string) => actions.nommer(id, nom), [actions, id]);
   return (
     <GlisserPourSupprimer
       libelle={name}
@@ -920,6 +981,7 @@ const LigneDePlan = React.memo(function LigneDePlan({
           onRelease={actions.lacher}
           refermer={refermer}
           onSupprimer={onSupprimer}
+          onNommer={onNommer}
         />
       )}
     </GlisserPourSupprimer>
@@ -1321,7 +1383,7 @@ export function LibraryScreen() {
   /** Ce qu'on peut faire d'un relevé, sans l'ouvrir. */
   const scanMenu = (item: SavedScan) =>
     setMenu({
-      title: item.name,
+      title: nomEnClair(item.name),
       subtitle: [item.client, item.address].filter(Boolean).join(' · ') ||
         undefined,
       actions: [
@@ -1358,7 +1420,7 @@ export function LibraryScreen() {
           onPress: () =>
             setPrompt({
               title: 'Nom du plan',
-              value: item.name,
+              value: nomEnClair(item.name),
               onSubmit: (t) => renameSave(item.id, t),
             }),
         },
@@ -1428,6 +1490,7 @@ export function LibraryScreen() {
         if (item) scanMenu(item);
       },
       jeter: (id, nom) => suppression.jeter(id, nom),
+      nommer: renameSave,
       tenir: (id, at) => beginHold(id, at),
       bouger: (at) => {
         if (!dragRef.current && !prendLeRelevé(doigt.current, at)) stopHold();
@@ -1440,6 +1503,7 @@ export function LibraryScreen() {
       ouvrir: (id) => dernieresActions.current?.ouvrir(id),
       menu: (id) => dernieresActions.current?.menu(id),
       jeter: (id, nom) => dernieresActions.current?.jeter(id, nom),
+      nommer: (id, nom) => dernieresActions.current?.nommer(id, nom),
       tenir: (id, at) => dernieresActions.current?.tenir(id, at),
       bouger: (at) => dernieresActions.current?.bouger(at),
       lacher: (deposer) => dernieresActions.current?.lacher(deposer),
@@ -1782,6 +1846,17 @@ export function LibraryScreen() {
             accessibilityLabel={`Trier par ${LIBELLE_DU_TRI[TRI_SUIVANT[tri]].dit}`}
             accessibilityValue={{ text: LIBELLE_DU_TRI[tri].court }}
             onPress={() => setTri(TRI_SUIVANT[tri])}>
+            {/* « Récents » seul ne disait pas ce qu'il fait : les flèches disent « trier ». */}
+            <Svg width={14} height={14} viewBox="0 0 24 24">
+              <Path
+                d="M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5"
+                fill="none"
+                stroke={palette.bleuTexte}
+                strokeWidth={2.4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
             <Text style={styles.triText} maxFontSizeMultiplier={PLAFOND_BARRE}>{LIBELLE_DU_TRI[tri].court}</Text>
           </Presse>
         </View>
@@ -1883,6 +1958,9 @@ export function LibraryScreen() {
           initialNumToRender={10}
           maxToRenderPerBatch={8}
           windowSize={7}
+          // « OK » répond du premier appui, clavier ouvert, et la ligne reste au-dessus de lui.
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
           style={styles.liste}
           contentContainerStyle={styles.list}
           // Pendant qu'on tient un scan, la liste ne défile pas : les deux
@@ -2000,7 +2078,10 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: radius.pill,
     backgroundColor: c.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'center',
+    gap: 5,
   },
   triText: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '600' },
   rowClient: { color: c.bleuTexte, fontSize: 12, fontWeight: '700', marginTop: 1 },
@@ -2163,6 +2244,26 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   rowTexts: { flex: 1, marginRight: 10 },
   rowName: { color: c.ink, fontSize: 16, fontWeight: '700' },
+  // Le bouton tient à côté du nom, ou passe dessous : le nom ne se coupe pas pour lui.
+  nomEtBouton: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 4 },
+  donnerUnNom: { minHeight: 26, borderRadius: 13, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: c.blueSoft },
+  donnerUnNomMot: { color: c.bleuTexte, fontSize: 12.5, fontWeight: '700' },
+  nommer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  nommerChamp: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 38,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: c.blue,
+    paddingHorizontal: 10,
+    paddingVertical: 0,
+    fontSize: 16,
+    fontWeight: '700',
+    color: c.ink,
+  },
+  nommerOk: { minHeight: 38, borderRadius: 19, paddingHorizontal: 13, justifyContent: 'center', backgroundColor: c.blue },
+  nommerOkMot: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
   rowSub: { color: c.inkFaint, fontSize: 12, marginTop: 2 },
   /*
     CE QUI ATTEND D'ÊTRE ENREGISTRÉ se dit à la place de la date, en ambre :
