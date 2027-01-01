@@ -6,6 +6,8 @@
  * de vues 3D avec les mesures portées sur les murs.
  * PDF 1.4 non compressé, A4, polices Helvetica (WinAnsi).
  */
+import { piecesAPlacer } from '../geometry/accroche';
+import { mentionProvisoire } from '../ui/pieceACote';
 import { estUnCaisson } from '../geometry/caisson';
 import { zlibSync } from 'fflate';
 import { largeurWinAnsi } from './metriques';
@@ -109,6 +111,7 @@ import {
   circuitsDuDifferentiel,
   coffretDuPlan,
 } from '../geometry/nfc15100';
+import { avecSonNom } from '../geometry/empiles';
 import { auPluriel, type OrganeDuTableau } from '../geometry/coffret';
 import {
   circuitMarks,
@@ -160,7 +163,7 @@ import {
   type P3,
   type ScenePalette,
 } from '../geometry/scene3d';
-import { meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme, type RoomKind } from '../geometry/furniture';
+import { meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { ecarterLesGaines, type PoseGaine } from '../geometry/routing';
 import { matieresDesSols } from '../ui/maquette';
 import { accentsDesPieces, peinturesDesPieces, solsDesPieces } from '../ui/habillage';
@@ -168,6 +171,7 @@ import { cotesExterieures, ECART_DE_COTE } from '../geometry/cotes3d';
 import { arrondiM2, frM2 } from '../ui/mots';
 import { angleDeLecture } from '../ui/feuilleDuPlan';
 import { nomDeFichier } from './nomDeFichier';
+import { tenirLesSignes } from '../ui/insecable';
 
 const PAGE_W = 595;
 const PAGE_H = 842;
@@ -2696,6 +2700,8 @@ function planPage(
   const ensemble = !!coupe && !zone;
   /** Le plan coté, entier ou coupé — ni les gaines, ni les travaux. */
   const planCote = !extra || (!!coupe && !extra.overlay);
+  /** Une pièce attend sa place à côté du plan : la feuille le dit, et tait les cotes totales. */
+  const provisoire = planCote ? mentionProvisoire(piecesAPlacer(ctx.rooms ?? []).length) : null;
   const {
     name,
     filename,
@@ -3207,7 +3213,7 @@ function planPage(
     let manque = manqueEnBas();
     // Sous le sous-titre ; dix points de plus quand il passe sur deux lignes.
     const sousTitreLong = !!extra?.sub || (ctx.ceiling?.length ?? 0) > 0 || wallNumbers(ctx).size > 0;
-    const libreEnHaut = box.y + box.h + (sousTitreLong ? 34 : 44) - (milieuBoite + demiHauteur + pendDeCote);
+    const libreEnHaut = box.y + box.h + (sousTitreLong ? 34 : 44) - (provisoire ? 10 : 0) - (milieuBoite + demiHauteur + pendDeCote);
     // Six points d'écart et huit de descente possible : au-delà, ça se touche.
     if (showDims && manque > 0 && manque - libreEnHaut > 8 + 6) {
       const etalee = etalerLaLegende(colonnesLegende, FRAME.w - 32, largeurLegende);
@@ -3305,7 +3311,7 @@ function planPage(
     // réserve sa place comme les autres, aucun chiffre ne s'écrit dessous.
     if (avecLegende) posees.push({ x: FRAME.x + 16, y: legendeY, w: legendeW, h: legendeH });
     if (surLeSousTitre) {
-      const lignes = sousTitreLong ? 2 : 1;
+      const lignes = (sousTitreLong ? 2 : 1) + (provisoire ? 1 : 0);
       posees.push({ x: TITRE_X, y: TITRE_Y - 6 - lignes * 10, w: FRAME.w - 48, h: lignes * 10 });
     }
     /**
@@ -4472,7 +4478,11 @@ function planPage(
       if (dessin) {
         d.save();
         d.clipContours(poche.contours.map((c) => c.map(px)));
-        for (const j of dessin.coeurs) d.poly(j.poly.map(px), renduNature(j.nature, INK, '#FFFFFF').fond, null);
+        // Un liseré de sa couleur sous chaque morceau : sans lui, le noir du poché se voit aux raccords.
+        for (const j of [...dessin.coeurs, ...dessin.corps.map((m) => ({ poly: m.contour, nature: m.nature }))]) {
+          const { fond } = renduNature(j.nature, INK, '#FFFFFF');
+          d.poly(j.poly.map(px), fond, fond, 0.5);
+        }
         for (const m of dessin.corps) {
           const r = renduNature(m.nature, INK, '#FFFFFF');
           d.poly(m.contour.map(px), r.fond, null);
@@ -4952,7 +4962,7 @@ function planPage(
         des façades, en bas et à gauche ; en haut ou à droite si la place y
         manque. Sans place, elles se taisent : elles s'additionnent.
       */
-      if (parts.length > 1 && planCote && !zone) {
+      if (parts.length > 1 && planCote && !zone && !provisoire) {
         const RANG_TOTAL = 45;
         const bord = poche.contours.flat().map(R);
         const [u0, u1] = [Math.min(...bord.map((q) => q.x)), Math.max(...bord.map((q) => q.x))];
@@ -6028,7 +6038,7 @@ function planPage(
     // Un « · » ne commence ni ne finit une ligne : il sépare deux mentions.
     return out.map((l) => l.split(LIE).join(' ').replace(/^\u00b7 /, '').replace(/ \u00b7$/, ''));
   };
-  enLignes(sous, dispoTete).forEach((ligne, i) => {
+  [...enLignes(sous, dispoTete), ...(provisoire ? [provisoire] : [])].forEach((ligne, i) => {
     d.text(ligne, TITRE_X, TITRE_Y - 14 - i * 10, 8, GREY, { align: 'left' });
   });
 
@@ -7815,7 +7825,9 @@ function dessinerUneFace(
     const w = largeurDuTexte(texte, taille);
     occupees.push({ x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: y - 2, y1: y + taille + 1 });
   };
-  for (const m of wallFurniture(face, ctx.objects ?? [], solY)) {
+  // Son nom tapé passe avant ce que le scan a vu : voir `roomUse`.
+  const piecesNommees = (ctx.rooms ?? []).map((r) => ({ ...r, name: ctx.roomNames[r.id] }));
+  for (const m of wallFurniture(face, avecSonNom(ctx.objects ?? [], solY, piecesNommees), solY)) {
     const haut = Math.min(m.top, H);
     const bas = Math.min(m.base, haut);
     const contre = m.ecart <= 0.12;
@@ -7955,9 +7967,9 @@ function dessinerUneFace(
   for (const { m, haut, bas, larg } of etiquettesMeubles) {
     const taille = 7;
     const largeur = (t: string) => largeurDuTexte(t, taille);
-    // Le nom qu'on lui a donné : « Douche à l'italienne », pas « Baignoire »
-    // (revue « Marc ») ; et un évier de salle d'eau est un lavabo.
-    const nom = nomDuMeuble(m, ((ctx.rooms ?? []).find((r) => r.id === m.roomId) as { kind?: RoomKind } | undefined)?.kind ?? null);
+    // Le même nom que sur le plan (voir `avecSonNom`) : « Douche à l'italienne »,
+    // pas « Baignoire » (revue « Marc ») ; et un évier de salle d'eau est un lavabo.
+    const nom = nomDuMeuble(m);
     const cm = `h ${Math.round(m.top * 100)} cm`;
     const place = Math.max(0, larg - 6);
     // Une ligne si tout tient ; sinon le nom (abrégé au besoin) sur la
@@ -8917,7 +8929,8 @@ function wrapText(str: string, size: number, maxW: number, gras = false): string
   const place = Math.max(size * 4, maxW - 1);
   const out: string[] = [];
   let line = '';
-  for (const word of str.split(' ')) {
+  // « : » et « m » ne commencent pas une ligne ; écrite, l'insécable est une espace (voir `REMPLACE`).
+  for (const word of tenirLesSignes(str).split(' ')) {
     if (line && largeurDuTexte(`${line} ${word}`, size, gras) > place) {
       if (line) out.push(line);
       line = word;

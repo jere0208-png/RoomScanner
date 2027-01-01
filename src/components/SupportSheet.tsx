@@ -21,10 +21,10 @@ import React, { useState } from 'react';
 import {
   Platform,
   StyleSheet,
-  Text,
   TextInput,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { CloseCross } from './CloseCross';
 import { PLAFOND_TITRE } from './EnTetePage';
@@ -112,7 +112,7 @@ export function SupportSheet({
       entete={
         <>
           <View style={s.entete}>
-            <Text style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>{GESTES.aide}</Text>
+            <Text accessibilityRole="header" style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>{GESTES.aide}</Text>
           </View>
           <Text style={s.sous}>Un défaut, une idée : nous vous répondons.</Text>
         </>
@@ -167,7 +167,7 @@ export function SupportSheet({
           if (chemin) setPiece(chemin);
         }}>
         <Svg width={18} height={18} viewBox="0 0 24 24">
-          <Path d={SOLAIRES.image} fill={c.blue} fillRule="evenodd" />
+          <Path d={SOLAIRES.image} fill={c.bleuTexte} fillRule="evenodd" />
         </Svg>
         <Text style={s.joindreMot} numberOfLines={1}>
           {piece ? 'Photo jointe' : 'Joindre une photo'}
@@ -239,7 +239,7 @@ const themed = (c: Palette) =>
       paddingVertical: 9,
       marginTop: 12,
     },
-    joindreMot: { color: c.blue, fontSize: 13.5, fontWeight: '700' },
+    joindreMot: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '700' },
     envoyer: {
       height: 50,
       borderRadius: radius.md,

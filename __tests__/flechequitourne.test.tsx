@@ -36,7 +36,8 @@ const dessin = (nom: string) =>
 
 it('le meuble : l’objet et sa flèche, plus la flèche ronde d’« Annuler »', () => {
   act(() => useScanStore.getState().ouvrirExemple());
-  plan({ selectedObjectId: useScanStore.getState().objects[0].id });
+  // Sous « Mesures » : le quart de tour, lui, est dans la fiche, avec le même dessin (`fichedumeuble`).
+  plan({ selectedObjectId: useScanStore.getState().objects[0].id, showObjectDims: true });
   expect(dessin('Pivoter le meuble')).toEqual([ICONE_TOURNER]);
 });
 

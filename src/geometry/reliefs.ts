@@ -9,7 +9,8 @@
  * Ce bilan part avec le journal et le diagnostic. Des nombres, jamais de
  * géométrie : ni place, ni cote, ni nom de pièce.
  */
-import type { FilDuRelief, HautDeBaie, MesuresDuScan, RetourDuMur, ScanResult } from 'react-native-room-scan';
+import type { FilDuRelief, HautDeBaie, MesuresDuScan, ReprisesDuScan, RetourDuMur, ScanResult } from 'react-native-room-scan';
+import { bilanDesPlateaux, type BilanDesPlateaux } from './cuisineRelevee';
 import { DOUTES, lireLeProfil, type RaisonDuProfil } from './coffreLidar';
 import type { Ecarte } from './retoursPoses';
 
@@ -23,6 +24,8 @@ export interface BilanDesReliefs {
   hauts?: BilanDesHauts;
   /** Les retours de placo lus dans la profondeur (`geometry/retours`) ; absent d'un relevé d'avant. */
   retours?: BilanDesRetours;
+  /** Les plans de travail lus, et pourquoi aucune plaque n'y est (`geometry/plaqueDeCuisson`) ; absent d'un relevé d'avant. */
+  plans?: BilanDesPlateaux;
 }
 
 /** Combien de murs lus, de retours, et pourquoi les autres ne se dessinent pas. Des cotes de retours, jamais leur place. */
@@ -127,9 +130,16 @@ export function bilanDesRetours(murs: readonly RetourDuMur[]): BilanDesRetours {
   };
 }
 
-export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts' | 'retours'>): BilanDesReliefs {
+export function bilanDesReliefs(r: Pick<ScanResult, 'surfaces' | 'dessus' | 'hauts' | 'retours' | 'objects' | 'rooms'>): BilanDesReliefs {
   const baies = (r.surfaces ?? []).filter((s) => s.type !== 'wall');
-  const out: BilanDesReliefs = { baies: baies.length, coffres: 0, ecartes: {}, ...(r.retours ? { retours: bilanDesRetours(r.retours) } : {}) };
+  const plans = bilanDesPlateaux(r.rooms?.length ? r.rooms.flatMap((x) => x.objects ?? []) : r.objects ?? []);
+  const out: BilanDesReliefs = {
+    baies: baies.length,
+    coffres: 0,
+    ecartes: {},
+    ...(r.retours ? { retours: bilanDesRetours(r.retours) } : {}),
+    ...(plans ? { plans } : {}),
+  };
   if (r.hauts) {
     const hauts = bilanDesHauts(r.hauts);
     return { ...out, coffres: hauts.coffre, hauts };
@@ -237,6 +247,38 @@ function direLeFil(f: FilDuRelief): string[] {
   ];
 }
 
+/** Après un appel ou une pause : ARKit s'est-il retrouvé, et les passages vont-ils ensemble ? */
+function direLesReprises(r: ReprisesDuScan): string[] {
+  const v = (n: number) => String(n).replace('.', ',');
+  const mot = { absent: 'sans image', demarre: 'repart de zéro', relocalise: 'se cherche', limite: 'suivi limité', normal: 'suivi' };
+  const out = (r.retours ?? []).map((x) =>
+    [
+      `${x.cause === 'fond' ? `Retour après ${x.absence} s` : 'Reprise après une pause'} : ${x.suivi.map((s) => `${mot[s.etat]} ${v(s.a)} s`).join(', ') || 'rien vu'}`,
+      ...(x.retrouve ? ['s’est retrouvé'] : []),
+      x.saut > 50 ? `origine déplacée de ${x.saut} cm` : `origine en place (${x.saut} cm)`,
+    ].join(' · '),
+  );
+  if (r.reunion) {
+    const dit = {
+      gardee: 'gardés',
+      refusee: 'refusés',
+      travers: 'écartés, une pièce en travers',
+      biais: 'écartés, une cloison de biais',
+      recouvre: 'écartés, deux pièces l’une sur l’autre',
+    };
+    out.push(
+      [
+        `Passages réunis par l’iPhone : ${dit[r.reunion]}`,
+        ...(r.passages ?? []).map(
+          (p, i) =>
+            `${i + 1} et ${i + 2}${p.coupe ? ', coupés' : ''} : ${v(p.commun)} m de mur commun, ${p.travers} % en travers, ouvertures ${pluriel(p.memes, 'pareille')} et ${pluriel(p.contraires, 'contraire')}`,
+        ),
+      ].join(' · '),
+    );
+  }
+  return out;
+}
+
 /** Les lignes du Diagnostic : le relief, les images, les deux matières, les coffres. */
 export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attentePlan?: number): string[] {
   const out: string[] = [];
@@ -261,6 +303,37 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
         ...(m.ecranFilme ? ['écran filmé'] : []),
       ].join(' · '),
     );
+    const a = m.habillage;
+    if (a) {
+      const cadence = [
+        ...(a.imagesAvec !== undefined ? [`${a.imagesAvec} images/s allumée`] : []),
+        ...(a.imagesSans !== undefined ? [`${a.imagesSans} éteinte`] : []),
+      ];
+      const ms = (n: number) => String(n).replace('.', ',');
+      out.push(
+        [
+          a.retire === 'panne'
+            ? 'Pièce qui s’allume : éteinte, le scan d’avant s’est arrêté net'
+            : a.retire
+            ? `Pièce qui s’allume : retirée à ${a.retireA ?? 0} s, ${{ ecran: 'écran lent', couche: 'elle ralentissait l’écran', camera: 'caméra lente', chaleur: 'iPhone chaud' }[a.retire]}`
+            : a.allume
+              ? 'Pièce qui s’allume : gardée jusqu’au bout'
+              : 'Pièce qui s’allume : coupée',
+          `${pluriel(a.elements, 'élément')} en ${a.vagues} fois`,
+          ...(a.endroits ? [`${a.endroitsLus ?? 0} endroit${(a.endroitsLus ?? 0) > 1 ? 's' : ''} lu${(a.endroitsLus ?? 0) > 1 ? 's' : ''} sur ${a.endroits} montré${a.endroits > 1 ? 's' : ''}`] : []),
+          ...cadence,
+          ...(a.temps !== undefined ? [`${ms(a.temps)} ms par image, pire ${ms(a.pireTemps ?? a.temps)}`] : []),
+        ].join(' · '),
+      );
+      if (a.noms?.length) out.push(`Noms dits : ${a.noms.join(', ')}`);
+      if (a.suites?.length) {
+        const quoi = { dessus: 'dessus de baie', angle: 'angle', trou: 'mur manquant', plafond: 'plafond' };
+        const fin = { lu: 'lu', bloque: 'plus de progrès', dehors: 'hors de l’image', long: 'trop long', coupe: 'scan arrêté' };
+        out.push(
+          `Endroits : ${a.suites.map((s) => `${quoi[s.quoi]} à ${s.a} s, ${ms(s.duree)} s, ${s.lu} % (${fin[s.fin]})`).join(' · ')}`,
+        );
+      }
+    }
     const secondes = (ms: number) => (ms / 1000).toFixed(1).replace('.', ',');
     const temps = [
       ...(i.relance?.affichees ? [`Départ du relief : pire arrêt ${i.relance.pireArret} ms`] : []),
@@ -268,6 +341,7 @@ export function phrasesDesMesures(m?: MesuresDuScan, b?: BilanDesReliefs, attent
       ...(attentePlan !== undefined ? [`plan en ${secondes(attentePlan)} s`] : []),
     ];
     if (temps.length > 0) out.push(temps.join(' · '));
+    if (m.reprises) out.push(...direLesReprises(m.reprises));
     const l = m.lecture;
     if (l) {
       const dire = (nom: string, x: { relief: number; vus: number; dessusDesBaies: number }) =>

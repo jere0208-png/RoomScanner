@@ -45,27 +45,32 @@ afterEach(() => {
   jest.useRealTimers();
 });
 const editeur = () => t.root.findByType(FloorplanEditor);
+/** Un bouton de la fiche du meuble choisi. */
+const appuyer = (nom: string) => act(() => t.root.findAll((n) => n.props.accessibilityLabel === nom && typeof n.props.onPress === 'function')[0].props.onPress());
 
 it('un meuble verrouillé part d’un appui ; « Annuler » le rend, verrou compris', () => {
   act(() => editeur().props.onSelectObject(ids[0]));
-  act(() => editeur().props.onDeleteObject(ids[0]));
+  appuyer('Retirer le meuble');
   expect(useAlerte.getState().courante).toBeNull();
   expect(la(ids[0])).toBeUndefined();
   const dit = useAstuce.getState().courante!;
-  expect([dit.texte, dit.action?.label]).toEqual(['Meuble verrouillé retiré.', 'Annuler']);
+  expect([dit.texte, dit.action?.label]).toEqual([expect.stringMatching(/ verrouillée? retirée?\.$/), 'Annuler']);
   act(() => dit.action!.faire());
   expect(estVerrouille(la(ids[0]))).toBe(true);
 });
 
-it('un meuble libre part sans un mot, comme avant', () => {
-  act(() => editeur().props.onDeleteObject(ids[1]));
+it('un meuble libre part sans question, et se dit lui aussi', () => {
+  act(() => editeur().props.onSelectObject(ids[1]));
+  appuyer('Retirer le meuble');
   expect(la(ids[1])).toBeUndefined();
-  expect([useAlerte.getState().courante, useAstuce.getState().courante]).toEqual([null, null]);
+  expect([useAlerte.getState().courante, useAstuce.getState().courante?.action?.label]).toEqual([null, 'Annuler']);
+  expect(useAstuce.getState().courante!.texte).not.toContain('verrouillé');
 });
 
 it('plusieurs d’un coup : le message compte ceux qui étaient verrouillés, et tout revient', () => {
   const combien = st().objects.length;
-  act(() => editeur().props.onSelectionMultiple(ids[0]));
+  act(() => editeur().props.onSelectObject(ids[0]));
+  appuyer('Choisir plusieurs meubles');
   for (const id of ids.slice(1)) act(() => editeur().props.onSelectObject(id));
   act(() => t.root.findByType(SelectionMeublesBar).props.onRetirer());
   expect(useAlerte.getState().courante).toBeNull();

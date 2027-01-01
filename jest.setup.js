@@ -79,6 +79,29 @@ jest.mock('react-native-room-scan', () => ({
 }));
 
 /**
+ * LE TEXTE DE L'APP, TEL QU'IL EST ÉCRIT.
+ *
+ * `components/Texte` change certaines espaces en insécables au moment
+ * d'afficher. Des centaines d'épreuves cherchent « 12 m² » ou « Jeter le
+ * plan ? » tels qu'on les tape : elles lisent donc le texte de React Native,
+ * sans l'étage de plus. La règle elle-même a son banc
+ * (`espacesinsecables.test.tsx`), qui remet le vrai.
+ */
+jest.mock('./src/components/Texte', () => ({
+  get Text() {
+    return require('react-native').Text;
+  },
+}));
+
+/**
+ * Le dessin du plan, le vrai, mais qui refuse ce que l'iPhone ne sait pas
+ * effacer : voir `tools/epreuves/attributsGardes.js`.
+ */
+jest.mock('react-native-svg', () =>
+  require('./tools/epreuves/attributsGardes').refuserLesAttributsRetires(jest.requireActual('react-native-svg')),
+);
+
+/**
  * Les icônes de Lucide, en doublet — pour le temps, pas pour la forme.
  *
  * Le paquet est publié en modules ES que Jest ne transforme pas, et sa

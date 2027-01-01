@@ -11,6 +11,8 @@ import simd
 
 private typealias B = LectureDuRelief.Boite
 
+private func pivot(_ a: Float, _ t: SIMD3<Float>) -> simd_float4x4 { repere(a, t) }
+
 /// Une chambre rectangulaire, dans le repère de sa propre session.
 struct Chambre {
   let nom: String
@@ -247,4 +249,176 @@ func lesCouleursEtLeNord(_ une: Chambre, _ deux: Chambre) {
   let empilees = Reperes.sol(tous, places: Reperes.placer([une.passage(1), deux.passage(2)], dans: une.murs + deux.murs), cote: cote)
   verifier("deux pièces l'une sur l'autre : pas de couleur plutôt qu'une fausse", la(empilees, chezA) == nil)
   verifier("sans place connue : ni sol, ni nord", Reperes.sol(tous, places: [], cote: cote).isEmpty && Reperes.nord(deuxCaps, places: []) == nil)
+}
+
+/*
+  QUAND L'IPHONE REFUSE DE RÉUNIR : quels passages se superposent ? Mille
+  enchaînements inventés, avec le glissement d'ARKit après une pause, et le
+  saut qu'il fait après un appel.
+  La même pièce posée à côté d'elle-même ne croise rien : seuls des murs communs
+  la trahissent.
+*/
+func lesPassagesGardes() {
+  var k: UInt64 = 7
+  func u(_ a: Float, _ b: Float) -> Float {
+    k = k &* 6364136223846793005 &+ 1442695040888963407
+    return a + (b - a) * Float(k >> 40) / Float(1 << 24)
+  }
+  /// Un passage dans une pièce `l` sur `p` posée en `x` : les murs nommés (le dernier, en partie), puis un déplacement.
+  func releve(_ trait: Int, x: Float, l: Float, p: Float, _ murs: String = "nseo", part: Float = 1, repere: Int = 1,
+              glisse: Float = 0, tour: Float = 0) -> Reperes.Releve {
+    let sens = u(0, 6.28)
+    let t = SIMD3<Float>(cos(sens) * glisse, 0, sin(sens) * glisse)
+    let pans: [Character: (Float, Float, Float, Float)] = ["n": (x + l / 2, 0, 0, l), "s": (x + l / 2, p, 0, l), "o": (x, p / 2, .pi / 2, p), "e": (x + l, p / 2, .pi / 2, p)]
+    let s = murs.map { m -> Reperes.Surface in
+      let (cx, cz, a, largeur) = pans[m]!
+      let lg = m == murs.last! ? largeur * part : largeur
+      return deplacer(Reperes.Surface(id: "\(trait)\(m)", boite: LectureDuRelief.Boite(
+        transform: pivot(a, SIMD3(cx, 1.25, cz)), dimensions: SIMD3(lg, 2.5, 0))), tour, t)
+    }
+    let pose: (Float, Float) -> SIMD2<Float> = { px, pz in
+      SIMD2(cos(tour) * px - sin(tour) * pz + t.x, sin(tour) * px + cos(tour) * pz + t.z)
+    }
+    return Reperes.Releve(repere: repere, trait: trait, murs: s, sols: [[pose(x, 0), pose(x + l, 0), pose(x + l, p), pose(x, p)]])
+  }
+  /// Une cloison d'un mètre et demi au milieu de la pièce, vue par ce passage.
+  func avecCloison(_ r: Reperes.Releve, _ x: Float, _ z: Float) -> Reperes.Releve {
+    let c = Reperes.Surface(id: "\(r.trait)c", boite: LectureDuRelief.Boite(transform: pivot(.pi / 2, SIMD3(x, 1.25, z)), dimensions: SIMD3(1.5, 2.5, 0)))
+    return Reperes.Releve(repere: r.repere, trait: r.trait, murs: r.murs + [c], sols: r.sols)
+  }
+  var cloisons = 0
+  var (coupes, voisines, tordues, biais, sauts, prouvees) = (0, 0, 0, 0, 0, 0)
+  for _ in 0..<300 {
+    let (l, p) = (u(3.5, 6), u(3, 5))
+    let (v, q) = (u(2.8, 4), p * u(0.75, 1))
+    let (g, r) = (u(0, 0.2), u(-0.02, 0.02))
+    // Une pause : la pièce coupée puis finie ; la pièce d'à côté.
+    if Reperes.ensemble([releve(1, x: 0, l: l, p: p, "on", part: 0.5), releve(1, x: 0, l: l, p: p, "nse", glisse: g, tour: r)]) == [0, 1] { coupes += 1 }
+    if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(1, x: l + u(0.07, 0.2), l: v, p: q, glisse: g, tour: r)]) == [0, 1] { voisines += 1 }
+    if Reperes.ensemble([avecCloison(releve(1, x: 0, l: l, p: p), l / 2, p / 2), avecCloison(releve(1, x: 0, l: l, p: p, "ne", glisse: g), l / 2 + g / 2, p / 2 + g / 2)]) == [0, 1] { cloisons += 1 }
+    // Le même repère, mais ARKit a sauté au milieu de la pièce : deux plans l'un sur l'autre.
+    if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(1, x: 0, l: l, p: p, "nse", glisse: u(1, 2), tour: u(0.3, 1.2))]) != [0] { tordues += 1 }
+    // La pièce d'à côté, de biais : leur cloison se verrait deux fois.
+    if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(1, x: l + u(0.07, 0.2), l: v, p: q, glisse: u(0, 0.5), tour: u(0.08, 0.14))]).count != 1 { biais += 1 }
+    // Après un appel, posée plus loin : rien ne se croise, et pourtant c'est la même pièce.
+    if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(2, x: 0, l: l, p: p, "nse", glisse: u(8, 10), tour: u(0, 6))]) != [0] { sauts += 1 }
+    // Après un appel, même bien posée à ce qu'il semble : le plus complet, seul.
+    if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(2, x: l + 0.1, l: v, p: q, glisse: u(0, 0.1))]).count == 1 { prouvees += 1 }
+  }
+  verifier("passages : après une pause, la pièce finie et la pièce d'à côté se gardent toutes", coupes == 300 && voisines >= 270, "\(coupes) et \(voisines) sur 300")
+  verifier("passages : une cloison au milieu de la pièce, revue, n'est pas en travers", cloisons >= 297, "\(cloisons) sur 300")
+  verifier("passages : l'un en travers de l'autre, jamais les deux", tordues == 0, "\(tordues) sur 300")
+  verifier("passages : la pièce d'à côté posée de biais ne se garde pas", biais == 0, "\(biais) sur 300")
+  verifier("passages : après un appel, le plus complet, seul", sauts == 0 && prouvees == 300, "\(sauts), \(prouvees) sur 300")
+  // Deux grandes pièces de part et d'autre d'un petit couloir : il passe en dernier, et c'est lui qui les relie.
+  let couloir = [releve(1, x: 0, l: 5, p: 4), releve(1, x: 5.1, l: 1.2, p: 3.5), releve(1, x: 6.4, l: 4.5, p: 4)]
+  verifier("passages : le couloir relie les deux chambres", Reperes.ensemble(couloir) == [0, 1, 2], "\(Reperes.ensemble(couloir))")
+  let a = releve(1, x: 0, l: 4, p: 3)
+  let ailleurs = [releve(1, x: 0, l: 5, p: 4, repere: 2), a, releve(1, x: 4.1, l: 3, p: 3)]
+  verifier("passages : jamais deux repères bout à bout, et le monde où l'on a vu le plus de murs", Reperes.ensemble(ailleurs) == [1, 2], "\(Reperes.ensemble(ailleurs))")
+  verifier("passages : la même pièce vue trois fois ne vaut pas une grande pièce",
+           Reperes.ensemble([a, a, a, releve(1, x: 0, l: 6, p: 5, repere: 2)]) == [3], "\(Reperes.ensemble([a, a, a, releve(1, x: 0, l: 6, p: 5, repere: 2)]))")
+  verifier("passages : aucun, ou un seul", Reperes.ensemble([]).isEmpty && Reperes.ensemble([a]) == [0])
+
+  // MARK: Ce qu'on dit de ce qui est écarté
+
+  var (neuves, memes, longees, bouts, moities) = (0, 0, 0, 0, 0)
+  for _ in 0..<300 {
+    let (l, p, v) = (u(3.5, 6), u(3, 5), u(2.2, 4))
+    let un = releve(1, x: 0, l: l, p: p)
+    let (dl, dp) = (u(-0.04, 0.04), u(-0.04, 0.04))
+    // La pièce suivante, d'une autre taille ; la même, revue ; la voisine déjà au plan, sous une façade d'un seul tenant.
+    let autre = releve(2, x: 9, l: l + (u(0, 1) < 0.5 ? -1 : 1) * u(0.3, 1), p: p - u(0.3, 1), glisse: u(0, 3), tour: u(-3, 3))
+    if Reperes.absence([autre], [un], rates: 0) == .piece { neuves += 1 }
+    if Reperes.absence([releve(2, x: 2, l: l + dl, p: p + dp, tour: u(-3, 3))], [un], rates: 0) == .peutEtre { memes += 1 }
+    let deux = Reperes.Releve(repere: 1, trait: 1, murs: releve(1, x: 0, l: l + v, p: p).murs + releve(1, x: l, l: v, p: p, "o").murs, sols: [])
+    if Reperes.absence([releve(2, x: 3, l: v + dl, p: p + dp, tour: u(-3, 3))], [deux], rates: 0) == .piece { longees += 1 }
+    // Un bout de la pièce suivante ; la fin de celle-ci, quand le plan n'en a que le début.
+    if Reperes.absence([releve(2, x: 9, l: l + 0.5, p: p - 0.5, "no", part: u(0.3, 0.8))], [un], rates: 0) == .piece { bouts += 1 }
+    if Reperes.absence([releve(2, x: 0, l: l, p: p)], [releve(1, x: 0, l: l, p: p, "no")], rates: 0) != .partie { moities += 1 }
+  }
+  verifier("écarté : la pièce suivante se dit « une pièce », la même pièce revue « peut-être »", neuves >= 240 && memes == 300, "\(neuves) et \(memes) sur 300")
+  verifier("écarté : jamais « une pièce » pour une pièce déjà au plan, ni pour un bout", longees == 0 && bouts == 0, "\(longees) et \(bouts) sur 300")
+  verifier("écarté : le plan n'est pas fermé, c'est une partie qui manque", moities == 0, "\(moities) sur 300")
+  verifier("écarté : ce que l'iPhone n'a pas assemblé, on n'en sait rien",
+           Reperes.absence([], [a], rates: 1) == .partie && Reperes.absence([releve(2, x: 9, l: 6, p: 5)], [a], rates: 1) == .partie)
+
+  // MARK: Réunis par l'iPhone après un appel
+
+  verifier("réunion : on ne relit que ce qu'une interruption a coupé",
+           Reperes.interrompu([(1, 0), (1, 1)]) && !Reperes.interrompu([(1, 3), (1, 3)]) && !Reperes.interrompu([(1, 0), (2, 1)]) && !Reperes.interrompu([]))
+  /// Repart de zéro là où l'on se tient : ce point devient l'ancienne origine, cap quelconque.
+  func repart(_ r: Reperes.Releve, _ ici: SIMD2<Float>, _ la: SIMD2<Float>, _ tour: Float) -> Reperes.Releve {
+    let f: (SIMD2<Float>) -> SIMD2<Float> = { q in
+      let d = q - ici
+      return SIMD2(cos(tour) * d.x - sin(tour) * d.y + la.x, sin(tour) * d.x + cos(tour) * d.y + la.y)
+    }
+    let o = f(SIMD2(0, 0))
+    return Reperes.Releve(repere: 1, trait: 2, murs: r.murs.map { deplacer($0, tour, SIMD3(o.x, 0, o.y)) }, sols: r.sols.map { $0.map(f) })
+  }
+  var (justes, auBout, zero, equerre, penche) = (0, 0, 0, 0, 0)
+  for _ in 0..<300 {
+    let (l, p, v) = (u(3.5, 6), u(3, 5), u(2.8, 4))
+    let un = releve(1, x: 0, l: l, p: p)
+    if Reperes.defaut([un, releve(2, x: l + u(0.07, 0.3), l: v, p: p * u(0.75, 1), glisse: u(0, 0.3), tour: u(-0.02, 0.02))]) == nil { justes += 1 }
+    if Reperes.defaut([un, releve(2, x: l + u(0.9, 1.6), l: v, p: p, glisse: u(0, 0.2), tour: u(-0.02, 0.02))]) == nil { auBout += 1 }
+    let (ici, la) = (SIMD2(u(0.5, l - 0.5), u(0.5, p - 0.5)), SIMD2(u(0.5, l - 0.5), u(0.5, p - 0.5)))
+    if Reperes.defaut([un, repart(releve(1, x: 0, l: l, p: p), ici, la, u(-3.1, 3.1))]) == nil { zero += 1 }
+    let porte = SIMD2(l + u(0.4, v - 0.3), u(0.3, p * 0.75 - 0.3))
+    if Reperes.defaut([un, repart(releve(1, x: l + 0.1, l: v, p: p * 0.75), porte, la, Float(Int(u(0, 3.99))) * .pi / 2 + u(-0.03, 0.03))]) == nil { equerre += 1 }
+    if Reperes.defaut([un, releve(2, x: l + 0.1, l: v, p: p * 0.8, glisse: u(0, 0.1), tour: u(0.08, 0.14))]) == nil { penche += 1 }
+  }
+  verifier("réunion : bien posée, elle se garde, même au bout d'un couloir non scanné", justes == 300 && auBout == 300, "\(justes) et \(auBout) sur 300")
+  verifier("réunion : ARKit reparti de zéro, la pièce en travers ne passe pas", zero <= 3 && equerre <= 3, "\(zero) et \(equerre) sur 300")
+  verifier("réunion : la cloison vue deux fois, de travers, ne passe pas", penche == 0, "\(penche) sur 300")
+  let dessus = releve(2, x: 0.5, l: 4, p: 3)
+  let etage = Reperes.Releve(repere: 1, trait: 2, murs: dessus.murs.map { deplacer($0, 0.4, SIMD3(0, 2.7, 0)) }, sols: dessus.sols)
+  verifier("réunion : l'étage au-dessus ne croise rien", Reperes.defaut([a, etage]) == nil && Reperes.defaut([]) == nil)
+
+  // MARK: Les ouvertures
+
+  /// Une baie sur un des murs de la pièce : son milieu, à `t` mètres du coin.
+  func baie(_ c: Character, _ t: Float, _ largeur: Float, l: Float, p: Float) -> Reperes.Surface {
+    let (x, z, r): (Float, Float, Float) = c == "n" ? (t, 0, 0) : c == "s" ? (t, p, 0) : c == "o" ? (0, t, .pi / 2) : (l, t, .pi / 2)
+    return Reperes.Surface(id: "b", boite: LectureDuRelief.Boite(transform: pivot(r, SIMD3(x, 1, z)), dimensions: SIMD3(largeur, 2, 0)))
+  }
+  func meublee(_ b: [Reperes.Surface], l: Float, p: Float, _ tour: Float = 0, _ t: SIMD3<Float> = .zero) -> Reperes.Releve {
+    var r = releve(1, x: 0, l: l, p: p)
+    r.baies = b
+    r = Reperes.Releve(repere: 1, trait: 2, murs: r.murs.map { deplacer($0, tour, t) }, sols: r.sols, baies: r.baies.map { deplacer($0, tour, t) })
+    return r
+  }
+  var (pareilles, envers, jumelles) = (0, 0, 0)
+  for _ in 0..<300 {
+    let (l, p) = (u(3, 5.5), u(2.6, 4.5))
+    let b = [baie("n", u(0.7, l - 0.7), 0.83, l: l, p: p), baie("e", u(1, p - 1), 1.4, l: l, p: p)]
+    let x = meublee(b, l: l, p: p)
+    let bien = Reperes.ouvertures(x, meublee(b, l: l, p: p, u(-0.02, 0.02), SIMD3(u(-0.1, 0.1), 0, u(-0.1, 0.1))))
+    if bien.contraires == 0 && bien.memes == 4 { pareilles += 1 }
+    if Reperes.ouvertures(x, meublee(b, l: l, p: p, .pi, SIMD3(l, 0, p))).contraires > 0 { envers += 1 }
+    let autre = [baie("n", u(0.7, l - 0.7), 0.83, l: l, p: p), baie("s", u(1, l - 1), 1.4, l: l, p: p)]
+    if Reperes.ouvertures(x, meublee(autre, l: l, p: p)).contraires > 0 { jumelles += 1 }
+  }
+  verifier("ouvertures : la même pièce dit la même chose", pareilles >= 297, "\(pareilles) sur 300")
+  verifier("ouvertures : la pièce à l'envers et la chambre jumelle se contredisent", envers == 300 && jumelles == 300, "\(envers) et \(jumelles) sur 300")
+  let note = Reperes.accord(a, releve(2, x: 4.1, l: 3, p: 3))
+  verifier("accord : des nombres, et la coupure", note["coupe"] as? Bool == true && (note["commun"] as? Double ?? 0) > 2.5 && note["travers"] as? Int == 0, "\(note)")
+
+  // MARK: Le retour d'ARKit
+
+  func fil(_ e: [(FilDuRetour.Etat, Double)], _ place: (Double) -> Float = { Float($0) * 0.3 }) -> (f: FilDuRetour, fin: Double) {
+    var f = FilDuRetour(cause: "fond", absence: 12)
+    for k in 0..<400 {
+      let t = Double(k) / 10
+      let s = e.last { $0.1 <= t }!.0
+      if f.lire(s, place: s == .absent ? nil : SIMD3(place(t), 0, 0), t: t) { return (f, t) }
+    }
+    return (f, 40)
+  }
+  let (oui, quand) = fil([(.absent, 0), (.relocalise, 0.4), (.normal, 2.4)])
+  let (non, _) = fil([(.relocalise, 0), (.demarre, 4), (.normal, 5)]) { $0 < 4 ? 3 : 0 }
+  let (jamais, fin) = fil([(.relocalise, 0)])
+  verifier("retour : retrouvé, ou reparti de zéro, et de combien l'origine a bougé",
+           oui.retrouve && abs(quand - 5.4) < 0.15 && oui.saut < 0.1 && !non.retrouve && non.saut == 3 && !jamais.retrouve && abs(fin - 20) < 0.15,
+           "\(oui.etats) \(quand) ; \(non.etats) \(non.saut) ; \(fin)")
 }

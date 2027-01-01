@@ -40,6 +40,8 @@ import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { grouperTraces } from '../ui/traces';
+import { suivreOuverture, type Suivi3d } from '../ui/ouvertures3d';
+import { PLUS_LONG_QUE_PREVU, secoursDePremiereImage, usePlusLongQuePrevu } from '../ui/premiereImage';
 import { facadesACoter } from '../geometry/cotes3d';
 import { facadesEpaisses } from '../geometry/poche';
 import { obstaclesDesCotes, pleinsDeLaMaison, rangerLesCotes } from '../ui/cotesEcran';
@@ -111,6 +113,7 @@ import { parImage } from '../ui/parImage';
 import { haptic } from '../ui/haptic';
 import { floorsOf, useScanStore } from '../store/scanStore';
 import { CardinalRing } from './CardinalRing';
+import { Text } from './Texte';
 import {
   FIXTURES,
   assemblyTag,
@@ -493,7 +496,7 @@ interface Props {
    */
   cutaway?: boolean;
   /** La maquette est à l'écran, première image comprise. */
-  /** `dessinee` faux : le secours de huit secondes a parlé, la maison n'est pas encore à l'écran. */
+  /** `dessinee` faux : le secours a parlé, la maison n'est pas encore à l'écran. */
   onPrete?: (dessinee?: boolean) => void;
   /**
    * LE PASSAGE DU PLAN À LA MAQUETTE, vu du dessus — demande du patron. « attente » :
@@ -1070,7 +1073,8 @@ export function Iso3DView({
    */
   const battement = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (allumees.size === 0) return;
+    // « Réduire les animations » : la lampe reste allumée, sans souffler.
+    if (allumees.size === 0 || reduitAnimations) return;
     const boucle = Animated.loop(
       Animated.sequence([
         Animated.timing(battement, {
@@ -1089,7 +1093,7 @@ export function Iso3DView({
     );
     boucle.start();
     return () => boucle.stop();
-  }, [allumees.size, battement]);
+  }, [allumees.size, battement, reduitAnimations]);
   /*
     LA NUIT ÉCLAIRE PLUS FORT — voir `ECLAT_LAMPE`. Éteindre la maquette
     sans rehausser les halos, c'est perdre des deux côtés : le bâti s'assombrit
@@ -1127,7 +1131,8 @@ export function Iso3DView({
    */
   const onde = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (allumees.size === 0) return;
+    // Sans l'onde, le premier anneau reste : la prise se lit encore alimentée.
+    if (allumees.size === 0 || reduitAnimations) return;
     const boucle = Animated.loop(
       Animated.timing(onde, {
         toValue: 1,
@@ -1138,7 +1143,7 @@ export function Iso3DView({
     );
     boucle.start();
     return () => boucle.stop();
-  }, [allumees.size, onde]);
+  }, [allumees.size, onde, reduitAnimations]);
   /** L'éclat de l'anneau de rang `k` : il passe, puis c'est au suivant. */
   const eclat = (k: number) =>
     onde.interpolate({
@@ -1609,8 +1614,8 @@ export function Iso3DView({
   );
   const facades = useMemo(() => facadesACoter(keptWalls, scene.rooms, mursDessines), [keptWalls, scene.rooms, mursDessines]);
   const hautDesMurs = useMemo(
-    () => scene.floorY + keptWalls.reduce((m, w) => Math.max(m, w.height), 0),
-    [keptWalls, scene.floorY],
+    () => keptWalls.reduce((m, w) => Math.max(m, w.height), 0),
+    [keptWalls],
   );
 
   /*
@@ -1715,7 +1720,7 @@ export function Iso3DView({
   */
   const aPlat = passage === 'attente';
   const kPose = aPlat ? 0 : leve;
-  const pivotPose = aPlat ? hautDesMurs : scene.floorY;
+  const pivotPose = aPlat ? hautDesMurs : 0;
   /*
     L'ORBITE D'ENTRÉE ATTEND LA TAILLE DE LA VUE — revue I5, trois testeurs :
     « la 3D s'affiche de face (ou blanche), lisible seulement après un
@@ -1785,21 +1790,34 @@ export function Iso3DView({
     rien ne disait que quelque chose venait. Une silhouette douce du plan —
     les sols, projetés par la MÊME caméra que la maquette — tient la place
     jusqu'à ce que la vue native annonce sa première image
-    (`onPremiereImage`). Un secours la retire au bout de huit secondes ; à une
-    seconde et demie, il laissait un écran VIDE sur un appareil lent (capture
-    clair-14 du 30/12). Le plan se relève quand la maquette est là, pas avant.
+    (`onPremiereImage`, et `ui/premiereImage` pour le secours) ; levée à l'horloge,
+    elle laissait un écran VIDE sur un appareil lent (capture clair-14 du 30/12).
+    Le plan se relève quand la maquette est là, pas avant.
   */
   const [premiereImage, setPremiereImage] = useState<false | 'secours' | 'dessinee'>(false);
+  const suivi = useRef<Suivi3d | null>(null);
   useEffect(() => {
     if (!vueNativeAffichee) {
       setPremiereImage(false);
       return;
     }
-    const h = setTimeout(() => setPremiereImage((p) => p || 'secours'), 8000);
-    return () => clearTimeout(h);
+    const ouverture = suivreOuverture('maquette');
+    suivi.current = ouverture;
+    const arreter = secoursDePremiereImage(() => {
+      ouverture.secours();
+      setPremiereImage((p) => p || 'secours');
+    });
+    return () => {
+      arreter();
+      ouverture.quitter();
+    };
   }, [vueNativeAffichee]);
-  const surPremiereImage = useCallback(() => setPremiereImage('dessinee'), []);
+  const surPremiereImage = useCallback(() => {
+    suivi.current?.image();
+    setPremiereImage('dessinee');
+  }, []);
   const attenteNative = vueNativeAffichee && !premiereImage;
+  const tropLong = usePlusLongQuePrevu(attenteNative);
   const prete = useRef(onPrete);
   prete.current = onPrete;
   // Avant la mise en page, rien n'est monté : ce n'est pas encore « prête ».
@@ -1944,7 +1962,7 @@ export function Iso3DView({
       n'est reconstruit, et les meubles montent avec leurs murs.
     */
     const leverY = (p: P3): P3 =>
-      leve >= 1 ? p : { ...p, y: scene.floorY + (p.y - scene.floorY) * leve };
+      leve >= 1 ? p : { ...p, y: p.y * leve };
     const perspectiveLevee = perspective
       ? (p: P3) => perspective(leverY(p))
       : null;
@@ -3919,7 +3937,7 @@ export function Iso3DView({
             <View
               testID="maquette-attente"
               accessible
-              accessibilityLabel="Préparation de la vue 3D"
+              accessibilityLabel={tropLong ? PLUS_LONG_QUE_PREVU : 'Préparation de la vue 3D'}
               style={[StyleSheet.absoluteFill, styles.attente]}>
               {silhouette && (
                 <Svg width={layout.w} height={layout.h}>
@@ -3932,6 +3950,7 @@ export function Iso3DView({
                   />
                 </Svg>
               )}
+              {tropLong && <Text style={styles.attenteLongue}>{PLUS_LONG_QUE_PREVU}</Text>}
             </View>
           )}
         </View>
@@ -3949,4 +3968,14 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   // Le fond de la carte, pour couvrir l'image par défaut de SceneKit.
   attente: { backgroundColor: c.surface },
+  attenteLongue: {
+    position: 'absolute',
+    top: '70%',
+    alignSelf: 'center',
+    maxWidth: 280,
+    textAlign: 'center',
+    color: c.ink,
+    fontSize: 15,
+    fontWeight: '600',
+  },
 }));

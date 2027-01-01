@@ -28,18 +28,18 @@ import {
   Easing,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
   type ViewStyle,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { CroixFermer } from './CroixFermer';
 import { PLAFOND_BARRE, useTheme, estSombre, SURFACE_BOUTON_SOMBRE } from '../theme';
 import { ECART, FONDU, RESERVE, pagesDeGestes } from '../ui/pagesDeGestes';
-import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
+import { reduireLesAnimations } from '../ui/useReduceMotion';
 import { DELAI_EN_LISTE, Presse } from './Presse';
 
 export interface StripAction {
@@ -47,11 +47,6 @@ export interface StripAction {
   onPress: () => void;
   /** Rond pâle (`true`) ou plein (`false`) : plein veut dire « en marche ». */
   ghost?: boolean;
-  /**
-   * Le crayon devant le mot : il dit « ça s'édite » là où le mot seul ne
-   * suffit pas — « Mesures » sans lui se lirait comme une simple lecture.
-   */
-  crayon?: boolean;
   /**
    * Une silhouette Solar à la place (ou à côté) du mot. Avec `sansMot`,
    * l'icône parle seule et le mot vit dans l'étiquette d'accessibilité.
@@ -69,7 +64,8 @@ export interface StripAction {
    *
    * Ce qui s'écrit sous une pastille est donc UN mot. L'étiquette parlée,
    * elle, garde sa phrase entière : c'est elle que lit la synthèse vocale,
-   * et elle a tout le temps de la dire.
+   * et elle a tout le temps de la dire. Quand un mot ne suffit pas, un retour
+   * à la ligne le met sur deux : « Choisir / plusieurs ».
    */
   mot?: string;
   /**
@@ -81,19 +77,6 @@ export interface StripAction {
    * le bouton qu'on ne touche pas par erreur.
    */
   danger?: boolean;
-}
-
-/**
- * Le crayon, la silhouette « Solar Bold » du jeu commun (solaires.ts).
- * Un caractère « ✏️ » serait un emoji couleur qui ignore la teinte du
- * bouton : la leçon du soleil du thème.
- */
-function Crayon({ teinte }: { teinte: string }) {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24">
-      <Path d={SOLAIRES.crayon} fill={teinte} fillRule="evenodd" />
-    </Svg>
-  );
 }
 
 /**
@@ -155,9 +138,12 @@ export const ECHO_PX = 18;
  */
 export function CarteDuMenu({
   style,
+  onHauteur,
   children,
 }: {
   style: object;
+  /** Sa hauteur, dès qu'elle est posée : le plan monte s'il le faut (voir `leveePourLaFiche`). */
+  onHauteur?: (h: number) => void;
   children: React.ReactNode;
 }) {
   const c = useTheme();
@@ -231,6 +217,7 @@ export function CarteDuMenu({
       testID="bulle-du-menu"
       onLayout={(e) => {
         const { width, height } = e.nativeEvent.layout;
+        onHauteur?.(height);
         if (!taille || Math.abs(taille.w - width) > 1 || Math.abs(taille.h - height) > 1) {
           setTaille({ w: width, h: height });
         }
@@ -315,7 +302,7 @@ export function RangeeDActions({
       vers > 0
         ? pages.arrets.find((b) => b > x + 4) ?? pages.arrets[pages.arrets.length - 1]
         : [...pages.arrets].reverse().find((b) => b < x - 4) ?? 0;
-    defile.current?.scrollTo({ x: cible, animated: true });
+    defile.current?.scrollTo({ x: cible, animated: !reduireLesAnimations() });
   };
   const fleche = (cote: 'gauche' | 'droite') => (
     <View pointerEvents="box-none" style={[rangee.bord, cote === 'droite' ? rangee.aDroite : rangee.aGauche]}>
@@ -341,7 +328,7 @@ export function RangeeDActions({
         <Svg width={14} height={14} viewBox="0 0 24 24">
           <Path
             d={cote === 'droite' ? 'M9 5 l7 7 l-7 7' : 'M15 5 l-7 7 l7 7'}
-            stroke={c.blue}
+            stroke={c.bleuTexte}
             strokeWidth={2.6}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -460,7 +447,9 @@ export function StripBar({
   gene,
   actions,
   icone,
+  dessin,
   onFermer,
+  onHauteur,
   styles,
   illustration,
 }: {
@@ -490,13 +479,16 @@ export function StripBar({
    * silhouette par défaut mentirait sur ce qui est sélectionné.
    */
   icone?: string;
+  /** À la place de `icone`, quand la silhouette se calcule (voir `IconeDuMeuble`). */
+  dessin?: React.ReactNode;
   /** La croix : désélectionne. */
   onFermer?: () => void;
+  onHauteur?: (h: number) => void;
   styles: Record<string, object>;
 }) {
   const lu = useLuDansLeBandeau();
   return (
-    <CarteDuMenu style={styles.bandeau}>
+    <CarteDuMenu style={styles.bandeau} onHauteur={onHauteur}>
       {/*
         PARTIE HAUTE : CE QU'ON A TOUCHÉ.
 
@@ -510,7 +502,7 @@ export function StripBar({
         doit pas se couper au milieu d'un mot.
       */}
       <View style={styles.bandeauEntete}>
-        <IconeBandeau icone={icone} styles={styles} />
+        {dessin ?? <IconeBandeau icone={icone} styles={styles} />}
         <View style={styles.bandeauTexte}>
           <CoteEnVol
             cote={strong}
@@ -583,11 +575,10 @@ export function StripBar({
               /* Gros caractères : le mot est plafonné (PLAFOND_BARRE), la
                  loupe d'iOS le montre en grand sur un appui long. */
               accessibilityShowsLargeContentViewer
-              accessibilityLargeContentTitle={a.mot ?? a.label}
+              accessibilityLargeContentTitle={(a.mot ?? a.label).replace('\n', ' ')}
               /* Quarante points dessinés, quarante-huit sous le doigt. */
               hitSlop={DEBORD_DOIGT}
               onPress={a.onPress}>
-              {a.crayon && <Crayon teinte={teinte} />}
               {a.icone && (
                 <Svg width={17} height={17} viewBox="0 0 24 24">
                   <Path d={a.icone} fill={teinteIcone} fillRule="evenodd" />
@@ -610,7 +601,7 @@ export function StripBar({
           return (
             <View key={a.label} style={styles.bandeauCellule}>
               {bouton}
-              <Text style={styles.bandeauMot} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+              <Text accessible={false} style={styles.bandeauMot} numberOfLines={a.mot?.includes('\n') ? 2 : 1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 {a.mot ?? a.label}
               </Text>
             </View>

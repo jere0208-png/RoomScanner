@@ -22,7 +22,8 @@
  * le menu dit l'état réel.
  */
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, useWindowDimensions, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SheetShell } from './Sheet';
 import { EnTeteFenetre } from './EnTeteFenetre';
@@ -107,7 +108,7 @@ export function CalquesSheet({
       <ScrollView style={s.corps} contentContainerStyle={s.corpsFond}>
         {vue && vue.options.length > 1 ? (
           <View style={s.section}>
-            <Text style={s.sectionTitre}>{vue.titre}</Text>
+            <Text accessibilityRole="header" style={s.sectionTitre}>{vue.titre}</Text>
             <View style={s.puces}>
               {vue.options.map((o) => {
                 const pris = o.cle === vueActuelle;
@@ -135,7 +136,7 @@ export function CalquesSheet({
           .filter((sec) => sec.lignes.length > 0)
           .map((sec) => (
             <View key={sec.titre ?? sec.lignes[0].cle} style={s.section}>
-              {sec.titre ? <Text style={s.sectionTitre}>{sec.titre}</Text> : null}
+              {sec.titre ? <Text accessibilityRole="header" style={s.sectionTitre}>{sec.titre}</Text> : null}
               <View style={s.carte}>
                 {sec.lignes.map((l, i) => {
                   const eteint = !!l.vide;
@@ -159,7 +160,7 @@ export function CalquesSheet({
                       style={[s.ligne, i > 0 && s.filet]}>
                       <View style={[s.tuile, allume && { backgroundColor: c.blue }, eteint && s.tuileEteinte]}>
                         <Svg width={19} height={19} viewBox="0 0 24 24">
-                          <Path d={SOLAIRES[l.icone]} fill={allume ? '#FFFFFF' : eteint ? c.inkFaint : c.blue} fillRule="evenodd" />
+                          <Path d={SOLAIRES[l.icone]} fill={allume ? '#FFFFFF' : eteint ? c.inkFaint : c.bleuTexte} fillRule="evenodd" />
                         </Svg>
                       </View>
                       <View style={s.textes}>

@@ -33,6 +33,7 @@ import { RoomNameSheet } from '../src/screens/result/RoomNameSheet';
 import { Toolbar2D } from '../src/screens/result/ResultToolbar';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
+import { light } from '../src/theme';
 import { useAstuce } from '../src/ui/astuce';
 import { SOLAIRES } from '../src/ui/solaires';
 
@@ -105,7 +106,7 @@ const plan = (nom: string, ...x: unknown[]) => () => act(() => editeur().props[n
 const auMagasin = (nom: string, ...x: unknown[]) => () => act(() => (st() as never as Record<string, (...y: unknown[]) => void>)[nom](...x));
 const avecSesCotes = (id: string) => () => {
   plan('onSelectObject', id)();
-  plan('onToggleObjectDims')();
+  act(() => bouton('Mesures du meuble').pop()!.props.onPress());
 };
 const leRetour = () => {
   // Un bout de maçonnerie d'un mur percé : il se choisit dans le plan lui-même.
@@ -118,7 +119,8 @@ describe.each([
   ['une fenêtre', plan('onSelectOpening', 'fenetre'), auMagasin('removeOpening', 'fenetre')],
   ['la porte d’un mur retiré', plan('onSelectOpening', 'porte'), auMagasin('removeWall', 'n')],
   ['un retour, avec son mur', leRetour, auMagasin('removeWall', 'n')],
-  ['un meuble', avecSesCotes('lit'), auMagasin('removeObject', 'lit')],
+  ['un meuble', plan('onSelectObject', 'lit'), auMagasin('removeObject', 'lit')],
+  ['un meuble et ses mesures', avecSesCotes('lit'), auMagasin('removeObject', 'lit')],
   ['le meuble d’une pièce retirée', avecSesCotes('lit'), auMagasin('removeRoom', 'b')],
   ['un caisson', avecSesCotes('coffre'), auMagasin('removeObject', 'coffre')],
   ['un luminaire', plan('onSelectCeiling', 'seul'), auMagasin('removeCeiling', 'seul')],
@@ -154,20 +156,14 @@ it('ce qu’on vient de poser, puis d’annuler, ne laisse pas sa fiche', () => 
 });
 
 describe('la corbeille du mur, sur le plan', () => {
-  const corbeille = (nom: string) => {
-    const b = bouton(nom).pop()!;
-    const { left, top, ...style } = StyleSheet.flatten(b.props.style) as Record<string, unknown>;
-    expect([typeof left, typeof top]).toEqual(['number', 'number']);
-    return { style, doigt: b.props.hitSlop, dessin: b.findAllByType(Path).map((p) => [p.props.d, p.props.fill]), touche: b.type };
-  };
-
-  it('est exactement celle du meuble (choix A du patron)', () => {
+  /* MIS À JOUR — celle du meuble, qu'elle copiait, est entrée dans sa fiche. */
+  it('est la corbeille commune, blanche sur rouge, sous un doigt de 46 points', () => {
     monter();
-    plan('onSelectObject', 'lit')();
-    const celleDuMeuble = corbeille('Retirer le meuble');
     plan('onSelectWall', 'n')();
-    expect(corbeille('Retirer le mur')).toEqual(celleDuMeuble);
-    expect(celleDuMeuble.dessin).toEqual([[SOLAIRES.supprimer, '#FFFFFF']]);
+    const b = bouton('Retirer le mur').pop()!;
+    const { width, backgroundColor } = StyleSheet.flatten(b.props.style) as { width: number; backgroundColor: string };
+    expect([width, b.props.hitSlop.top, backgroundColor]).toEqual([34, 6, light.danger]);
+    expect(b.findAllByType(Path).map((p) => [p.props.d, p.props.fill])).toEqual([[SOLAIRES.supprimer, '#FFFFFF']]);
   });
 
   it.each([
@@ -275,6 +271,8 @@ it('exception : une question ouverte dans le même geste, pour autre chose, rest
   act(() => {
     st().removeWall('n');
     editeur().props.onEditRoomName('b');
+    // En Édition, le nom n'ouvre plus de menu : la question vient de la barre.
+    t.root.findByType(Toolbar2D).props.setMenu({ title: 'Autre chose', actions: [] });
   });
   expect(tenus()).toEqual(['b']);
   expect(menu()).not.toBeNull();

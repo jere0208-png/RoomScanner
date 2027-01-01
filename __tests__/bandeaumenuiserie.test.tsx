@@ -206,9 +206,9 @@ describe('un bouton qui ne sert à rien ne se montre pas', () => {
       act(() => arbre!.root.findByType(FloorplanEditor).props.onSelectWall('s'));
       const vus = boutons(arbre!);
       act(() => arbre!.unmount());
-      return ['Mesures', 'Porte ou fenêtre', 'Épaisseur', 'Type de mur'].filter((b) => vus.includes(b));
+      return ['Mesures', 'Porte, fenêtre', 'Épaisseur', 'Type de mur'].filter((b) => vus.includes(b));
     };
-    expect(duMur()).toEqual(['Mesures', 'Porte ou fenêtre', 'Épaisseur', 'Type de mur']);
+    expect(duMur()).toEqual(['Mesures', 'Porte, fenêtre', 'Épaisseur', 'Type de mur']);
     expect(duMur('gardecorps')).toEqual(['Mesures', 'Type de mur']);
   });
 });

@@ -23,6 +23,7 @@ import { getStyles } from '../src/screens/result/styles';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
 import { light } from '../src/theme';
+import { ICONE_MESURES } from '../src/ui/iconesOuvertures';
 import { SOLAIRES } from '../src/ui/solaires';
 
 beforeAll(() => jest.useFakeTimers());
@@ -46,7 +47,7 @@ const bandeau = (actions: StripAction[]) =>
 
 it('le premier rond n’est pas plein : il n’est pas allumé, il se touche comme les autres', () => {
   bandeau([
-    { label: 'Mesures', crayon: true, sansMot: true, onPress: rien },
+    { label: 'Mesures', icone: ICONE_MESURES, sansMot: true, onPress: rien },
     { label: 'Porte', icone: SOLAIRES.ouvertures, sansMot: true, onPress: rien },
   ]);
   expect(pleins()).toEqual([]);

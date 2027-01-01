@@ -152,25 +152,21 @@ describe('les plans dans la recherche de l’iPhone', () => {
     expect(indexer).toHaveBeenCalledWith(fichesSpotlight(PLANS));
   });
 
-  it('un plan touché dans Spotlight s’ouvre — sans jeter un relevé ni un plan modifié', () => {
+  it('un plan touché dans Spotlight s’ouvre — sans jeter un relevé (le plan modifié : voir `siririgeseule`)', () => {
     const demande = `${PREFIXE_OUVRIR}abc`;
-    expect(suiteDuRaccourci({ demande, screen: 'home', dirty: false })).toEqual(
+    expect(suiteDuRaccourci({ demande, screen: 'home' })).toEqual(
       { faire: 'ouvrir', id: 'abc' },
     );
     expect(
-      suiteDuRaccourci({ demande, screen: 'result', dirty: false }),
+      suiteDuRaccourci({ demande, screen: 'result' }),
     ).toEqual({ faire: 'ouvrir', id: 'abc' });
     expect(
-      suiteDuRaccourci({ demande, screen: 'scan', dirty: false }).faire,
+      suiteDuRaccourci({ demande, screen: 'scan' }).faire,
     ).toBe('rien');
-    expect(
-      suiteDuRaccourci({ demande, screen: 'result', dirty: true }).faire,
-    ).toBe('dire');
     expect(
       suiteDuRaccourci({
         demande: PREFIXE_OUVRIR,
         screen: 'home',
-        dirty: false,
       }).faire,
     ).toBe('rien');
   });

@@ -18,7 +18,8 @@
  * flèche restait éteinte quand « Annuler » marchait, et l'inverse.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu } from './StripBar';
@@ -82,7 +83,7 @@ export function TraceMursBar({
           <Path d={d} fill={teinte} fillRule="evenodd" />
         </Svg>
       </Presse>
-      <Text style={[styles.bandeauMot, local.mot]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
+      <Text accessible={false} style={[styles.bandeauMot, local.mot]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
         {mot}
       </Text>
     </View>
@@ -120,8 +121,8 @@ export function TraceMursBar({
           </Text>
         </View>
         <View style={styles.bandeauGestes}>
-          {coins >= 3 && geste('Fermer la pièce', 'Fermer la pièce', SOLAIRES.rooms, palette.blue, onFermer)}
-          {coins >= 1 && geste('Taper une longueur', 'Longueur', SOLAIRES.longueur, palette.blue, onCote)}
+          {coins >= 3 && geste('Fermer la pièce', 'Fermer la pièce', SOLAIRES.rooms, palette.bleuTexte, onFermer)}
+          {coins >= 1 && geste('Taper une longueur', 'Longueur', SOLAIRES.longueur, palette.bleuTexte, onCote)}
         </View>
       </View>
       <Text style={[local.aide, { color: palette.ink }]} accessibilityLiveRegion="polite">

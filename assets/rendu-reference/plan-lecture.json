@@ -229,7 +229,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": [
           {
@@ -385,7 +393,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": null
         },
@@ -395,7 +411,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": [
           {
@@ -667,11 +691,13 @@
                "payload": 4284442739
               },
               "strokeWidth": 1,
+              "strokeDasharray": [],
               "propList": [
                "fill",
                "fillOpacity",
                "stroke",
-               "strokeWidth"
+               "strokeWidth",
+               "strokeDasharray"
               ],
               "x": -49.5,
               "y": -24.75,
@@ -858,11 +884,13 @@
               "fillOpacity": 0,
               "stroke": null,
               "strokeWidth": 1,
+              "strokeDasharray": [],
               "propList": [
                "fill",
                "fillOpacity",
                "stroke",
-               "strokeWidth"
+               "strokeWidth",
+               "strokeDasharray"
               ],
               "x": -33,
               "y": -2.2,
@@ -974,11 +1002,13 @@
                "payload": 4284442739
               },
               "strokeWidth": 1,
+              "strokeDasharray": [],
               "propList": [
                "fill",
                "fillOpacity",
                "stroke",
-               "strokeWidth"
+               "strokeWidth",
+               "strokeDasharray"
               ],
               "x": -19.25,
               "y": -19.25,
@@ -1064,7 +1094,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": null
         },
@@ -1074,7 +1112,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": null
         },
@@ -1084,7 +1130,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": [
           {
@@ -1301,7 +1355,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": [
           {
@@ -1311,7 +1373,8 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-porte"
+            "testID": "baie-porte",
+            "accessibilityLabel": "Porte"
            },
            "children": [
             {
@@ -1368,7 +1431,8 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-passage"
+            "testID": "baie-passage",
+            "accessibilityLabel": "Porte"
            },
            "children": [
             {
@@ -1425,7 +1489,8 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-baie"
+            "testID": "baie-baie",
+            "accessibilityLabel": "Passage libre"
            },
            "children": [
             {
@@ -1516,7 +1581,8 @@
              "type": 0,
              "payload": 4278190080
             },
-            "testID": "baie-fenetre"
+            "testID": "baie-fenetre",
+            "accessibilityLabel": "Fenêtre à deux battants"
            },
            "children": [
             {
@@ -1644,7 +1710,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": null
         },
@@ -1654,7 +1728,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": [
           {
@@ -3353,7 +3435,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": null
         },
@@ -3363,7 +3453,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": null
         },
@@ -3373,7 +3471,15 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          }
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
          },
          "children": null
         }
@@ -4744,7 +4850,9 @@
                     "fill": {
                      "type": 0,
                      "payload": 4278190080
-                    }
+                    },
+                    "accessibilityLabel": "Pièce 1, 21,00 mètres carrés",
+                    "accessible": true
                    },
                    "children": [
                     {
@@ -5036,7 +5144,7 @@
                      "props": {
                       "fill": {
                        "type": 0,
-                       "payload": 4284442739
+                       "payload": 4284114034
                       },
                       "propList": [
                        "fill"

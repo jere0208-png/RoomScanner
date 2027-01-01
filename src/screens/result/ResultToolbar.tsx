@@ -141,7 +141,7 @@ function gestesDeLaBarre({
       ? [
           <ToolPill
             key="mesurer"
-            icon="cotes3d"
+            icon="ruler"
             label="Mesurer"
             active={mesurant}
             vide={mesurerVide}
@@ -250,7 +250,7 @@ export function Toolbar2D({
   /** La règle libre : entre deux points du plan. */
   onMesurer: () => void;
   mesurant: boolean;
-  /** Ouvre « Décorer » (la vue passe en 3D). */
+  /** Ouvre « Décorer », par-dessus le plan. */
   onDecorer?: () => void;
   /** Passe en édition et ouvre le catalogue des meubles. */
   onAjouterMeuble?: () => void;

@@ -129,6 +129,7 @@ export function DoigtsDesNotes({
         .map((n) => (
           <SousLeMot
             key={`doigt-note-${n.id}`}
+            accessible
             accessibilityLabel={`Note : ${n.text}`}
             ancre={mapping.toPx(n.at)}
             reduit={reduit}

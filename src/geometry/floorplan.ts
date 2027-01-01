@@ -93,6 +93,8 @@ export interface WallSeg {
    * relevée (revue « Amandine ») : le diagnostic le garde en mémoire.
    */
   versNonReleve?: boolean;
+  /** Le LiDAR y hésite comme sur une vitre (voir `geometry/baieOuPorte`). Un indice, pas une nature. */
+  vitreAuLidar?: boolean;
   /**
    * PORTE DE GARAGE — sectionnelle, basculante : elle ne bat pas. Ni
    * battant ni quart de cercle sur le plan, et elle ne devient pas une baie
@@ -2721,7 +2723,10 @@ function pieceSansNom(roomId: string, items: WallSeg[]): PieceSansNom {
     let area = loopAreaM2(nu);
     for (const w of items) {
       if (w.type !== 'wall') continue;
-      if (!dansLeContour({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 }, nu)) continue;
+      const milieu = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
+      if (!dansLeContour(milieu, nu)) continue;
+      // Un mur du contour dont le trait est la face : il borde le sol, il n'est pas dessus.
+      if (surface.pts.some((p, i, c) => pointOnSeg(milieu, p, c[(i + 1) % c.length]).dist < 1e-3)) continue;
       area -= longueurDedans(w.a, w.b, nu) * epaisseurDe(w);
     }
     surface = { ...surface, nu, area: Math.max(area, 0) };
@@ -2786,6 +2791,8 @@ export interface RoomShape {
    * ses murs. Voir `hauteurDeLaPiece`.
    */
   hauteur?: number;
+  /** Posée à côté du plan, elle attend sa place. Voir `piecesAPlacer`. */
+  aPlacer?: true;
 }
 
 /**
@@ -4533,13 +4540,23 @@ export function fusionnerMursDoubles(
  * large soit-elle, reste une porte. Sans pièce refermée pour le dire, il
  * faut 1,80 m. `contours` : ceux des pièces, quand l'appelant les a ; sinon
  * on les cherche dans le graphe des murs.
+ *
+ * `peser` : à la fin d'un scan, les largeurs disputées, sous 1,80 m, se jugent
+ * sur tous les indices du relevé (voir `geometry/baieOuPorte`).
  */
 export const LARGEUR_DE_BAIE = 1.6;
 /** À partir de cette largeur, une « porte » est une baie, où qu'elle soit (m). */
 const BAIE_SANS_DOUTE = 2;
 
-export function baiesVitrees<O extends WallSeg>(openings: O[], walls: WallSeg[], contours?: Pt[][]): O[] {
-  if (!openings.some((o) => o.type === 'door' && !o.placard && segLength(o) >= LARGEUR_DE_BAIE)) return openings;
+export function baiesVitrees<O extends WallSeg>(
+  openings: O[],
+  walls: WallSeg[],
+  contours?: Pt[][],
+  peser?: (o: WallSeg, openings: readonly WallSeg[], walls: readonly WallSeg[], contours: readonly Pt[][]) => Pick<WallSeg, 'modele'> | null,
+): O[] {
+  // Rien d'assez large : on s'épargne la recherche des pièces.
+  const depuis = peser ? 1.05 : LARGEUR_DE_BAIE;
+  if (!openings.some((o) => o.type === 'door' && !o.placard && segLength(o) >= depuis)) return openings;
   const lesContours = (contours ?? detectRooms(walls, undefined, openings).map((r) => r.outline)).filter(
     (c) => c.length >= 3,
   );
@@ -4547,9 +4564,13 @@ export function baiesVitrees<O extends WallSeg>(openings: O[], walls: WallSeg[],
   return openings.map((o) => {
     const l = segLength(o);
     // Choisie au catalogue : personne ne la requalifie.
-    if (o.type !== 'door' || o.garage || o.placard || o.modele || o.choisie || l < LARGEUR_DE_BAIE) return o;
+    if (o.type !== 'door' || o.garage || o.placard || o.modele || o.choisie || l < depuis) return o;
     let facade: boolean;
-    if (l >= BAIE_SANS_DOUTE - 0.005) {
+    let plus: Pick<WallSeg, 'modele'> | null = null;
+    if (peser && l < 1.795) {
+      plus = peser(o, openings, walls, lesContours);
+      facade = !!plus;
+    } else if (l >= BAIE_SANS_DOUTE - 0.005) {
       /*
         DEUX MÈTRES ET PLUS, C'EST UNE BAIE, MÊME ENTRE DEUX PIÈCES — revues
         « Gérard » et « Bérénice » : la baie coulissante de 2,40 m entre le
@@ -4567,7 +4588,7 @@ export function baiesVitrees<O extends WallSeg>(openings: O[], walls: WallSeg[],
       facade = dehors({ x: m.x + n.x * d, z: m.z + n.z * d }) || dehors({ x: m.x - n.x * d, z: m.z - n.z * d });
     }
     return facade
-      ? { ...o, type: 'window', open: undefined, pivot: undefined, versExterieur: undefined, vantaux: undefined }
+      ? { ...o, type: 'window', open: undefined, pivot: undefined, versExterieur: undefined, vantaux: undefined, ...plus }
       : o;
   });
 }
@@ -8439,16 +8460,22 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
   rooms: Rm[],
   nouveaux: Set<string>,
   tol = 0.03,
+  /** Ce que l'accroche a décidé de ces deux murs-là (`accrocher`) : ne pas les fondre, ou l'épaisseur de leur part commune. */
+  contact?: (neuf: string, garde: string) => false | { epaisseur?: number },
 ): { walls: W[]; rooms: Rm[] } {
   let ws = [...walls];
   let rs = rooms;
   const neufs = new Set(nouveaux);
   const pris = new Set(ws.map((w) => w.id));
+  // De quel mur vient chaque morceau : `contact` parle des murs d'avant la coupe.
+  const source = new Map<string, string>();
+  const venuDe = (id: string) => source.get(id) ?? id;
   const nomLibre = (base: string) => {
     let k = 1;
     while (pris.has(`${base}#${k}`)) k++;
     const id = `${base}#${k}`;
     pris.add(id);
+    source.set(id, venuDe(base));
     return id;
   };
   const remplacer = (id: string, par: string[]) => {
@@ -8467,6 +8494,8 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
       const uN = { x: (N.b.x - N.a.x) / LN, z: (N.b.z - N.a.z) / LN };
       for (const E of ws) {
         if (E === N || neufs.has(E.id) || E.type !== 'wall' || niveauDe(E) !== niveauDe(N)) continue;
+        const regle = contact?.(venuDe(N.id), venuDe(E.id));
+        if (regle === false) continue;
         const L = segLength(E);
         if (L < 1e-6) continue;
         const u = { x: (E.b.x - E.a.x) / L, z: (E.b.z - E.a.z) / L };
@@ -8492,8 +8521,9 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
         const coupes = [0, ...[o0, o1].filter((s) => s > 1e-6 && s < L - 1e-6), L].sort((a, b) => a - b);
         const morceauxE = coupes.slice(1).map((fin, i) => ({ de: coupes[i], a: fin }));
         const idsE = morceauxE.map((_, i) => (i === 0 ? E.id : nomLibre(E.id)));
-        const neufsE = morceauxE.map((m, i) => ({ ...E, id: idsE[i], a: at(m.de), b: at(m.a) }));
-        const commun = idsE[morceauxE.findIndex((m) => m.de >= o0 - 1e-6 && m.a <= o1 + 1e-6)];
+        const iCommun = morceauxE.findIndex((m) => m.de >= o0 - 1e-6 && m.a <= o1 + 1e-6);
+        const neufsE = morceauxE.map((m, i) => ({ ...E, ...(i === iCommun ? regle : {}), id: idsE[i], a: at(m.de), b: at(m.a) }));
+        const commun = idsE[iCommun];
         /*
           Ce qui dépasse du mur neuf lui reste — DÈS QU'IL EXISTE. Revue
           « Inès » : une salle de bains qui dépassait le séjour de 1 à 4 cm

@@ -25,6 +25,8 @@ jest.mock('react-native-room-scan', () => ({
   poserCameraDeVisite: jest.fn(() => true),
   poserOrbiteDeMaquette: jest.fn(() => true),
   poserLeveeDeMaquette: jest.fn(() => true),
+  quandLaCarteEstLibre: jest.fn(() => false),
+  laCarteSeDit: jest.fn(() => false),
 }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn(async () => null),
@@ -36,7 +38,7 @@ import React from 'react';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 import { Circle, Line, Path } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
-import type { ObjectData } from 'react-native-room-scan';
+import { laCarteSeDit, quandLaCarteEstLibre, type ObjectData } from 'react-native-room-scan';
 import { Presse } from '../src/components/Presse';
 import {
   DUREE_NOM_DE_PIECE,
@@ -59,9 +61,10 @@ import {
   type Obstacle,
 } from '../src/geometry/exploration';
 import { detectRooms, roomParts, type Pt, type RoomShape, type WallSeg } from '../src/geometry/floorplan';
-import { pointInPolygon } from '../src/geometry/appearance';
+import { luminance, pointInPolygon } from '../src/geometry/appearance';
 import { appartementExemple } from '../src/data/exemple';
 import { useScanStore } from '../src/store/scanStore';
+import { PLUS_LONG_QUE_PREVU } from '../src/ui/premiereImage';
 import { light as lightPalette } from '../src/theme';
 
 beforeAll(() => jest.useFakeTimers());
@@ -185,8 +188,9 @@ describe('1. l’entrée en visite : un écran d’attente, puis un fondu', () =
   });
 
   it('un binaire qui n’annonce rien : le voile se lève au bout du délai de secours', () => {
-    expect(SECOURS_PREMIERE_IMAGE).toBeGreaterThanOrEqual(2000);
-    expect(SECOURS_PREMIERE_IMAGE).toBeLessThanOrEqual(3000);
+    // Un logement lent à se bâtir ne s'ouvre pas sur le vide : sept secondes mesurées à froid.
+    expect(SECOURS_PREMIERE_IMAGE).toBeGreaterThanOrEqual(15000);
+    expect(SECOURS_PREMIERE_IMAGE).toBeLessThanOrEqual(30000);
     const t = ouvrir();
     act(() => {
       jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE - 300);
@@ -196,6 +200,74 @@ describe('1. l’entrée en visite : un écran d’attente, puis un fondu', () =
       jest.advanceTimersByTime(700);
     });
     expect(textes(t)).not.toContain('Préparation de la visite…');
+  });
+
+  it('la maquette se prépare encore : la visite attend derrière son voile, sans figer l’écran', () => {
+    const carte = quandLaCarteEstLibre as jest.Mock;
+    let libre = () => {};
+    carte.mockImplementationOnce((f: () => void) => {
+      libre = f;
+      return true;
+    });
+    const t = ouvrir();
+    act(() => {
+      jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE - 500);
+    });
+    // Rien de natif n'est créé, et le voile ne se lève pas sur du vide.
+    expect(natif(t)).toBeUndefined();
+    expect(textes(t)).toContain('Préparation de la visite…');
+    // Son propre plan tient la place ; ses murs foncent quand la visite commence vraiment.
+    const murs = () =>
+      parTestID(t, 'logement-qui-vient')[0]
+        .findAllByType(Path)
+        .find((n) => n.props.stroke)!.props.opacity as number;
+    const attente = murs();
+    act(() => libre());
+    expect(natif(t)).toBeDefined();
+    expect(murs()).toBeGreaterThan(attente);
+    act(() => natif(t).props.onPremiereImage());
+    expect(textes(t)).not.toContain('Préparation de la visite…');
+  });
+
+  it('en thème sombre, le voile reste lisible : son ciel est clair', () => {
+    act(() => useScanStore.setState({ themePref: 'dark' }));
+    try {
+      const t = ouvrir();
+      const voile = parTestID(t, 'voile-entree')[0];
+      const mot = voile.findAllByType(Text)[0];
+      const mur = voile.findAllByType(Path).find((n) => n.props.stroke)!;
+      const fond = luminance(StyleSheet.flatten(voile.props.style).backgroundColor as string);
+      for (const encre of [StyleSheet.flatten(mot.props.style).color as string, mur.props.stroke as string]) {
+        expect(Math.abs(fond - luminance(encre))).toBeGreaterThan(0.5);
+      }
+    } finally {
+      act(() => useScanStore.setState({ themePref: 'system' }));
+    }
+  });
+
+  it('un binaire qui annonce : au bout du secours, la visite se crée, mais le voile ne s’ouvre jamais sur le vide', () => {
+    const carte = quandLaCarteEstLibre as jest.Mock;
+    const annonce = laCarteSeDit as jest.Mock;
+    annonce.mockReturnValue(true);
+    carte.mockImplementationOnce(() => true);
+    try {
+      const t = ouvrir();
+      expect(natif(t)).toBeUndefined();
+      act(() => {
+        jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE);
+      });
+      expect(natif(t)).toBeDefined();
+      act(() => {
+        jest.advanceTimersByTime(3 * SECOURS_PREMIERE_IMAGE);
+      });
+      // Une préparation qui échoue n'enferme personne : on le dit, et la sortie est là.
+      expect(textes(t)).toContain(PLUS_LONG_QUE_PREVU);
+      expect(t.root.findAll((n) => n.props.accessibilityLabel === 'Retour au plan' && !!n.props.onPress).length).toBeGreaterThan(0);
+      act(() => natif(t).props.onPremiereImage());
+      expect(textes(t)).not.toContain(PLUS_LONG_QUE_PREVU);
+    } finally {
+      annonce.mockReturnValue(false);
+    }
   });
 });
 

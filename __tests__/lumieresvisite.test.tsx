@@ -42,7 +42,7 @@ describe('ce que la scène envoie', () => {
   const fixtures = [fix('ap', 'applique', murDuNord, 1, 1.9), fix('i', 'inter', murDuNord, 3, 1.1)];
   const ceiling: CeilingFixture[] = [
     { id: 's', kind: 'spot', roomId: 'room-1', at: { x: 1, z: 1.5 } },
-    { id: 'd', kind: 'dcl', roomId: 'room-1', at: { x: 2, z: 1.5 } },
+    { id: 'd', kind: 'dcl', roomId: 'room-1', at: { x: 2, z: 1.5 }, luminaire: { modele: 'abat-jour' } },
     { id: 'f', kind: 'daaf', roomId: 'room-1', at: { x: 3, z: 1.5 } },
   ];
   const scene = buildScene(MURS, [], [], { palette: PAL, rooms: ROOMS as never, showSurfaces: true, fixtures, ceiling });
@@ -154,6 +154,18 @@ siCompilateur('la lumière cuite', () => {
     const blanc = cuire({ ...base, meubles: affinerSousLesLampes(table([0.96, 0.96, 0.95]), dome), foyers: foyersEnNombres(dome) }) as Cuit;
     expect(jourA(blanc.meubles, 1.5, 1.5)).toBeLessThan(1.25);
     expect(jourA(blanc.meubles, 1.5, 1.5)).toBeGreaterThan(1);
+  });
+
+  // Vu sur l'iPhone simulé (31/12/2026) : le halo était au plafond, et le plateau, dessous, de la même clarté que le reste.
+  it('sous un abat-jour, la table ronde se détache du sol, et son bord s’adoucit', () => {
+    const abat = foyersDeLaScene([{ id: 'a', genre: 'plafond', plafond: 'dcl', x: 1.5, y: 2.5, z: 1.5, nx: 0, nz: 1, luminaire: { modele: 'abat-jour', finition: 'blanc', taille: 0.45, angle: 0, blanc: 2700, intensite: 1, descente: 0.75 } as never }]);
+    const chene = [0.8, 0.73, 0.62];
+    const m = affinerSousLesLampes(table(chene), abat);
+    const milieu = (foyers: number[]) => jourA((cuire({ ...base, meubles: m, foyers }) as Cuit).meubles, 1.5, 1.5);
+    const allumee = milieu(foyersEnNombres(abat));
+    expect(allumee).toBeGreaterThan(milieu([]) * 1.2);
+    expect(allumee).toBeGreaterThan(jourA((cuire({ ...base, meubles: m, foyers: foyersEnNombres(abat) }) as Cuit).meubles, 0.6, 1.5) * 1.15);
+    expect(allumee * chene[0] ** 2.2).toBeLessThan(0.91); // vive, jamais brûlée
   });
 
   // Vu sur l'iPhone simulé : dans une chambre à quatre lampes, le drap écru virait au jaune citron.

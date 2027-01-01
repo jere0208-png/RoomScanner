@@ -13,6 +13,7 @@
  * prend (voir `ui/raccourci`).
  */
 import { NativeModules, Platform } from 'react-native';
+import { nomEnClair } from './nomDuPlan';
 
 /** Ce que Spotlight retient d'un plan. */
 export interface FicheSpotlight {
@@ -70,7 +71,7 @@ export function fichesSpotlight(
       ].filter((x): x is string => !!x);
       return {
         id: p.id,
-        titre: p.name,
+        titre: nomEnClair(p.name),
         description: bouts.join(' · '),
         motsCles: [
           'EchoPlan',

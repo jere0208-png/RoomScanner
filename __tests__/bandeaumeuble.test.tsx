@@ -169,11 +169,11 @@ describe('le bandeau tient sur trois rangées', () => {
     }
   });
 
-  it('ne répète pas les boutons déjà posés autour du meuble', () => {
+  it('ne répète pas les boutons de sa fiche', () => {
     // Pivoter et retirer se lisaient deux fois à l'écran, et la carte cachait
     // le meuble qu'on règle sur un petit iPhone (relecture design, tour 3).
     const t = monter();
-    for (const nom of ['Pivoter', 'Retirer le meuble', 'Sélectionner plusieurs meubles']) {
+    for (const nom of ['Tourner le meuble', 'Retirer le meuble', 'Dupliquer le meuble', 'Choisir plusieurs meubles']) {
       expect(t.root.findAll((n) => n.props?.accessibilityLabel === nom)).toHaveLength(0);
     }
   });

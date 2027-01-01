@@ -20,12 +20,12 @@ import {
   Animated,
   Easing,
   StyleSheet,
-  Text,
   View,
   type StyleProp,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import { Text } from './Texte';
 import { useReduceMotion } from '../ui/useReduceMotion';
 import Svg, {
   Defs,

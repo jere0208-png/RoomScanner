@@ -203,13 +203,14 @@ const editeur = (t: TestRenderer.ReactTestRenderer) => t.root.findByType(Floorpl
 function prendre(tree: TestRenderer.ReactTestRenderer, quoi: 'meuble' | 'pivot' | 'etirer') {
   const id = useScanStore.getState().objects.find((o) => o.category === 'table')!.id;
   act(() => editeur(tree).props.onSelectObject(id));
-  if (quoi === 'etirer') act(() => editeur(tree).props.onToggleObjectDims());
+  // Étirer et tourner au doigt : sous « Mesures », dans la fiche.
+  if (quoi !== 'meuble') act(() => tree.root.findAll((n) => n.props?.accessibilityLabel === 'Mesures du meuble' && typeof n.props.onPress === 'function')[0].props.onPress());
   const poignee = tree.root.findByType(ObjectDragHandle);
   if (quoi === 'meuble') {
     const { center } = poignee.props;
     return { id, h: poignee.findAllByType(View)[0].props, x: center.x, y: center.y };
   }
-  const nom = quoi === 'pivot' ? 'Pivoter le meuble' : 'Étirer le côté largeur+';
+  const nom = quoi === 'pivot' ? 'Pivoter le meuble' : 'Étirer le côté droit';
   const v = tree.root.findAll(
     (n) => n.props?.accessibilityLabel === nom && typeof n.props?.onResponderMove === 'function',
   )[0];
@@ -258,7 +259,9 @@ describe('glisser un meuble', () => {
       // Avant : l'écran et le plan, une fois par image — quatre-vingt-six
       // composants sur l'exemple, cent cinquante sur le gros plan.
       expect(`écran ${r.de('ResultScreen')}, plan ${r.de('FloorplanEditor')}`).toBe('écran 0, plan 0');
-      // Ce qui se rend encore : la poignée et la rangée de commandes.
+      // Ce qui se rend encore : la poignée et ce qui suit le meuble. Sa fiche,
+      // elle, ne se refait que si elle a du neuf à dire (« Dépasse », « Gêne »).
+      expect(r.de('CarteDuMenu')).toBeLessThanOrEqual(2);
       expect(r.total).toBeLessThanOrEqual(3 * N);
       // Le magasin n'a rien appris, et pourtant le meuble a suivi le doigt.
       expect(useScanStore.getState().objects).toBe(avant);

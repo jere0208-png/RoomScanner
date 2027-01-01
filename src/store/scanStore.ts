@@ -48,11 +48,13 @@ import {
   reposerDuCoffre,
   type IssueRepose,
 } from '../ui/photos';
+import { jourEnLettres, nomDonneParLApp, nomEnClair } from '../ui/nomDuPlan';
 import { bornerCalage, CALAGE_NEUTRE, type Calage } from '../ui/calage';
 import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
 import type { RaisonInterruption } from '../ui/interruption';
 import { astuce, useAstuce } from '../ui/astuce';
+import { ECART_A_COTE, motPieceACote } from '../ui/pieceACote';
 import { effacerLaCopie, garderLaCopie, prendreLaCopie } from '../native/copieDeSecours';
 import { alerte } from '../ui/alerte';
 import { CLE_MONTES, CLE_REPRISE, identiteDuCompte, useAccountStore } from './accountStore';
@@ -64,6 +66,7 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import type { Luminaire } from '../geometry/luminaires';
+import { avecLAmbiance, poseeParLApp, sans } from '../geometry/ambiances';
 import { numeroDeCopie } from '../geometry/origineDesLampes';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
 import { sansCesLampes } from '../geometry/lampes';
@@ -102,6 +105,7 @@ import {
   snapSideToWalls,
   hauteurDeLaPiece,
   roomOf,
+  empriseAuPlan,
   roomParts,
   coupeDePiece,
   type SaisieCoupe,
@@ -157,10 +161,12 @@ import {
   type Pt,
   type WallSeg,
 } from '../geometry/floorplan';
+import { peserLaBaie } from '../geometry/baieOuPorte';
 import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
+import { rangerLaSalleDEau, rangerLeReleve } from '../geometry/salleDeBainsRelevee';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
@@ -227,7 +233,12 @@ import {
 } from '../geometry/electrical';
 import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
+import { cotesEntreVoisins } from '../geometry/cederLaPlace';
+import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
+import type { MeublesDuRetour } from './libelleDuGeste';
+import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
+import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon } from '../geometry/gardecorps';
@@ -275,6 +286,12 @@ export interface RoomEntry {
    * definition.
    */
   neuve?: boolean;
+  /**
+   * POSÉE À CÔTÉ DU PLAN, ELLE ATTEND SA PLACE (voir `piecesAPlacer`). S'en va
+   * dès qu'elle s'accroche, ou par la croix du message : « c'est sa place ».
+   * Absent des plans d'avant : on ne leur demande rien.
+   */
+  aPlacer?: true;
   id: string;
   /** Nom affiché sur le plan ; vide = pièce non nommée. */
   name: string;
@@ -376,11 +393,15 @@ export function* retoursABlanc(r: ScanResult, lus: readonly RetourDuMur[]): ParE
   return { poses, ecartes };
 }
 
-/** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`). */
+/** Les portes qui mènent à une pièce non relevée (voir `geometry/traversee`), celles où le LiDAR hésite (`geometry/baieOuPorte`). */
 function marquerLesPortes<O extends WallSeg>(openings: O[], r: ScanResult): O[] {
-  const ids = new Set(r.portesVersNonReleve ?? []);
-  if (ids.size === 0) return openings;
-  return openings.map((o) => (ids.has(o.id) ? { ...o, versNonReleve: true } : o));
+  const [ids, vitres] = [new Set(r.portesVersNonReleve ?? []), new Set(r.vitres ?? [])];
+  if (ids.size + vitres.size === 0) return openings;
+  return openings.map((o) =>
+    ids.has(o.id) || vitres.has(o.id)
+      ? { ...o, ...(ids.has(o.id) && { versNonReleve: true }), ...(vitres.has(o.id) && { vitreAuLidar: true }) }
+      : o,
+  );
 }
 
 function releveDeLaPiece(
@@ -1330,7 +1351,7 @@ export function nomDeVersion(nom: string, pris: string[], max = NOM_PLAN_MAX): s
 }
 
 /**
- * LE NOM D'UN PLAN NEUF : « Plan du 29/12/2026 », puis « Plan 2 du … ».
+ * LE NOM D'UN PLAN NEUF : « Plan du 29 déc. », puis « Plan 2 du … ».
  *
  * Il devenait « Plan du 29/12/2026 — version 2 » : ce n'est pas une version du
  * premier, c'est un autre logement — et, coupés au même endroit dans la liste
@@ -1481,13 +1502,11 @@ function rabattreSousLePlafond(
     fixtures: fixtures.map((f) => {
       const w = parId.get(f.wallId ?? '');
       if (!w) return f;
-      const sol = w.yCenter - w.height / 2;
-      // C'est son AXE qu'on range, pas son bord : un appareil a une taille.
+      // C'est son AXE qu'on range, pas son bord : un appareil a une taille. Et il se compte DEPUIS LE SOL, pas dans le repère du relevé.
       const demi = (FIXTURES[f.kind]?.h ?? 0.1) / 2;
-      const haut = sol + w.height - demi;
-      const bas = sol + demi;
+      const haut = w.height - demi;
       if (f.height <= haut) return f;
-      return { ...f, height: Math.max(bas, haut) };
+      return { ...f, height: Math.max(demi, haut) };
     }),
     openings: openings.map((o) => {
       const w = murDe.get(o.id);
@@ -1647,15 +1666,19 @@ function accentsRepris(
  * le recalage superpose les murs des étages, et la fenêtre d'une pièce
  * retirée au rez restait accrochée au mur de l'étage (enquête des gestes).
  */
-function nearestWall(o: WallSeg, walls: WallSeg[]): { dist: number } {
+function nearestWall(o: WallSeg, walls: WallSeg[]): { dist: number; id?: string } {
   const mid = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
   const n = niveauDe(o);
   let dist = Infinity;
+  let id: string | undefined;
   for (const w of walls) {
     if (niveauDe(w) !== n) continue;
-    dist = Math.min(dist, pointOnSeg(mid, w.a, w.b).dist);
+    const d = pointOnSeg(mid, w.a, w.b).dist;
+    if (d >= dist) continue;
+    dist = d;
+    id = w.id;
   }
-  return { dist };
+  return { dist, id };
 }
 
 /**
@@ -1795,6 +1818,20 @@ function separerLeMobilier(
   return suite;
 }
 
+/** `rangerLeReleve` sur un plan gardé, étage par étage, et pour les seuls meubles relevés : ce qu'on a posé à la main ne se découpe pas. */
+function meublesRanges(objects: ObjectData[], walls: WallSeg[], rooms: readonly { id: string; niveau?: number }[], ranger = rangerLeReleve<ObjectData>): ObjectData[] {
+  const etage = (o: ObjectData) => niveauDe(rooms.find((r) => r.id === o.roomId));
+  let out = objects;
+  for (const n of new Set(objects.map(etage))) {
+    const ici = out.filter((o) => etage(o) === n && duReleve(o.id));
+    const ranges = ranger(ici, walls.filter((w) => niveauDe(w) === n));
+    if (ranges === ici) continue;
+    const avant = new Set(ici);
+    out = [...out.filter((o) => !avant.has(o)), ...ranges];
+  }
+  return out;
+}
+
 /**
  * LA VERSION DU FORMAT DES PLANS — relevé « bug-fluidité » : à chaque
  * lancement, toutes les migrations se rejouaient sur chaque plan (éclats,
@@ -1807,7 +1844,7 @@ function separerLeMobilier(
  * AJOUTÉE À `migrateSave` : c'est ce qui la fait jouer sur les plans déjà
  * estampillés.
  */
-export const SCHEMA_PLAN = 1;
+export const SCHEMA_PLAN = 3;
 
 /** Un point du plan : deux coordonnées qui sont des nombres. */
 function pointSain(p: unknown): boolean {
@@ -1880,8 +1917,8 @@ function filetSain<C extends object>(entree: C): C {
 }
 
 /** Le plan porte-t-il déjà la version de ce format (ou d'un plus récent) ? */
-function estampille(s: { schema?: unknown }): boolean {
-  return typeof s.schema === 'number' && s.schema >= SCHEMA_PLAN;
+function estampille(s: { schema?: unknown }, version = SCHEMA_PLAN): boolean {
+  return typeof s.schema === 'number' && s.schema >= version;
 }
 
 function migrateSave(entree: SavedScan): SavedScan {
@@ -1892,7 +1929,11 @@ function migrateSave(entree: SavedScan): SavedScan {
     if (plan !== brut.retouche.plan) brut = { ...brut, retouche: { ...brut.retouche, plan } };
   }
   // Déjà migré par cette version (ou une plus récente) : voir `SCHEMA_PLAN`.
-  const aJour = estampille(brut);
+  const range = estampille(brut, 3);
+  // Version 2 : la cuisine est déjà découpée, il ne reste que la vasque et son meuble.
+  const cuisineRangee = estampille(brut, 2);
+  // Les migrations d'avant, version 1 : les rejouer écarterait des meubles que l'on a rapprochés depuis à la main.
+  const aJour = estampille(brut, 1);
   /*
     LES ÉCLATS D'UN PLAN D'AVANT S'EN VONT À L'OUVERTURE — un « mur » de
     0 cm sur un coin empêchait sa pièce de se fermer (voir `ECLAT`). Le
@@ -2020,6 +2061,11 @@ function migrateSave(entree: SavedScan): SavedScan {
     const objects = separerLeMobilier(s.objects, Array.isArray(s.rooms) ? s.rooms : undefined);
     if (objects !== s.objects) s = { ...s, objects };
   }
+  if (!range && s.objects.length >= 2) {
+    // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail, la vasque et son meuble (voir `rangerLeReleve`).
+    const objects = meublesRanges(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : [], cuisineRangee ? rangerLaSalleDEau : rangerLeReleve);
+    if (objects !== s.objects) s = { ...s, objects };
+  }
   const fixtures = Array.isArray(s.fixtures) ? s.fixtures : [];
   if (s.fixtures !== fixtures) s = { ...s, fixtures };
   // Un plan d'aujourd'hui peut n'avoir AUCUNE pièce (des murs tracés, pas
@@ -2072,7 +2118,7 @@ function migrateSave(entree: SavedScan): SavedScan {
     devient un nouvel objet : le chargement le voit et le réécrit une fois
     (voir `loadSaves`), et le lancement suivant saute tout ce qui précède.
   */
-  return aJour ? s : { ...s, schema: SCHEMA_PLAN };
+  return range ? s : { ...s, schema: SCHEMA_PLAN };
 }
 
 /** Les murs déjà relevés gardent leur face quand une pièce se colle derrière (`tenirLesFaces`). */
@@ -2105,6 +2151,22 @@ function surLesMorceaux<T extends { wallId: string }>(
     return faire([v], apres.filter((w) => w.type === 'wall' && niveauDe(w) === niveauDe(v)), [x])[0];
   });
   return change ? out : items;
+}
+
+/** Le même mur, allongé ou glissé sur sa droite : ce qu'il porte reste où c'était, compté depuis son nouveau bout. */
+function surLeSien<T extends { wallId: string }>(
+  avant: WallSeg[],
+  apres: WallSeg[],
+  items: T[],
+  faire: (vieux: WallSeg[], neufs: WallSeg[], items: T[]) => T[],
+): T[] {
+  if (avant === apres || items.length === 0) return items;
+  const vieux = new Map(avant.map((w) => [w.id, w]));
+  const neufs = new Map(apres.map((w) => [w.id, w]));
+  return items.map((x) => {
+    const [v, w] = [vieux.get(x.wallId), neufs.get(x.wallId)];
+    return v && w && v !== w ? faire([v], [w], [x])[0] : x;
+  });
 }
 
 /**
@@ -3102,6 +3164,18 @@ export function meubleAuDoigt(
   };
 }
 
+/** Les murs autour d'un groupe qu'on glisse. Ils ne bougent pas pendant le geste : lus une fois, pas à chaque image. */
+type MursDuBloc = { murs: WallSeg[]; faces: ReturnType<typeof facesDesMurs>; pieces: ReturnType<typeof roomParts>; contours: Pt[][] };
+let blocLu: { walls: unknown; rooms: unknown; niveau: number; lu: MursDuBloc } | null = null;
+function mursDuBloc(st: Parameters<typeof jeuDuNiveau>[0], niveau: number): MursDuBloc {
+  if (blocLu && blocLu.walls === st.walls && blocLu.rooms === st.rooms && blocLu.niveau === niveau) return blocLu.lu;
+  const { walls: murs, rooms } = jeuDuNiveau(st, niveau);
+  const pieces = roomParts(murs, rooms);
+  const lu = { murs, faces: facesDesMurs(murs), pieces, contours: pieces.map((p) => p.surface?.pts ?? []) };
+  blocLu = { walls: st.walls, rooms: st.rooms, niveau, lu };
+  return lu;
+}
+
 /**
  * LES MURS QUI PEUVENT TOURNER CE MEUBLE, lus une fois au début du glissé.
  * Null pour ce qui garde son cap : une table, un meuble relevé, et tout ce
@@ -3124,6 +3198,34 @@ export function mursDAccroche(
   return (x, z, tenu) => accrocherAuMur({ x, z }, box, jeu.walls, faces, contours, tenu);
 }
 
+/**
+ * LA TABLE ET SES CHAISES, lues une fois au début du geste, et où elles vont
+ * quand elle bouge. Contre les murs de son étage seulement : ceux du dessous
+ * ne l'arrêtent pas. Null pour ce que rien ne suit.
+ */
+export function tableeAuDoigt(
+  st: Pick<ScanState, 'walls' | 'openings' | 'rooms' | 'fixtures' | 'photos' | 'objects' | 'ceiling' | 'niveauCourant'>,
+  id: string,
+): { tablee: Tablee; suivre: (table: ObjectData) => ObjectData[] } | null {
+  const tablee = tableeDe(st.objects.find((o) => o.id === id), st.objects);
+  if (!tablee) return null;
+  const { walls, rooms } = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === tablee.table.roomId)) ?? st.niveauCourant);
+  const faces = facesDesMurs(walls);
+  const part = roomParts(walls, rooms).find((p) => p.roomId === roomOf(tablee.table));
+  return {
+    tablee,
+    suivre: (table) => {
+      // Autour de la table telle que le plan la montre, retenue contre le mur. Le
+      // doigt parti bien au-delà, une chaise se dessinait dehors, dans la rue.
+      const f = empriseAuPlan(table, part, faces);
+      const t = [...table.transform];
+      t[12] = f.cx;
+      t[14] = f.cz;
+      return emmenerLesChaises(tablee, { ...table, transform: t }, walls, faces);
+    },
+  };
+}
+
 /** `setObjectYaw` sans l'écriture. */
 export function meubleTourne(obj: ObjectData, yaw: number): ObjectData | null {
   if (!sontFinis(yaw)) return null;
@@ -3137,9 +3239,21 @@ export function meubleTourne(obj: ObjectData, yaw: number): ObjectData | null {
   return { ...obj, transform: t };
 }
 
+/** Les meubles de son étage : celui du dessous n'arrête pas celui du dessus. */
+function duMemeEtage(st: { objects?: ObjectData[]; rooms: ScanState['rooms'] }, o: ObjectData): ObjectData[] {
+  const etage = (x: ObjectData) => niveauDe(st.rooms.find((r) => r.id === x.roomId));
+  return (st.objects ?? []).filter((x) => etage(x) === etage(o));
+}
+
+/** Ceux qui peuvent l'arrêter quand il grandit : pas ses propres chaises, qui lui font place. */
+function duMemeEtageSansSesChaises(st: { objects?: ObjectData[]; rooms: ScanState['rooms'] }, o: ObjectData): ObjectData[] {
+  const siennes = new Set(avecSesChaises(o.id, st.objects ?? []).slice(1));
+  return duMemeEtage(st, o).filter((x) => !siennes.has(x.id));
+}
+
 /** `resizeObjectSide` sans l'écriture : le meuble étiré, et l'aimant a-t-il pris ? */
 export function meubleEtire(
-  st: { walls: WallSeg[]; rooms: ScanState['rooms'] },
+  st: { walls: WallSeg[]; rooms: ScanState['rooms']; objects?: ObjectData[] },
   obj: ObjectData,
   cote: 'largeur+' | 'largeur-' | 'profondeur+' | 'profondeur-',
   distance: number,
@@ -3221,21 +3335,33 @@ export function meubleEtire(
   if (colle !== 0) {
     apres = Math.max(0.1, Math.min(12, apres + colle));
   }
-  const centre = {
-    x: fixe.x + n.x * (apres / 2),
-    z: fixe.z + n.z * (apres / 2),
+  const etire = (long_: number): ObjectData => {
+    const t = [...obj.transform];
+    t[12] = fixe.x + n.x * (long_ / 2);
+    t[14] = fixe.z + n.z * (long_ / 2);
+    const width = surLargeur ? long_ : obj.width;
+    const depth = surLargeur ? obj.depth : long_;
+    // La cote tirée à la main devient LA référence, comme celle qu'on
+    // tape : elle ne doit pas être reprise par l'ajustement en niche.
+    return { ...obj, width, depth, baseWidth: width, baseDepth: depth, transform: t };
   };
-  const t = [...obj.transform];
-  t[12] = centre.x;
-  t[14] = centre.z;
-  const width = surLargeur ? apres : obj.width;
-  const depth = surLargeur ? obj.depth : apres;
-  // La cote tirée à la main devient LA référence, comme celle qu'on
-  // tape : elle ne doit pas être reprise par l'ajustement en niche.
-  return {
-    objet: { ...obj, width, depth, baseWidth: width, baseDepth: depth, transform: t },
-    accroche: colle !== 0,
-  };
+  // Et le voisin l'arrête comme le mur : un meuble n'en traverse pas un autre.
+  let bute = false;
+  if (apres > avant) {
+    const voisins = voisinsQuiArretent(etire(avant), duMemeEtageSansSesChaises(st, obj));
+    const mord = (l: number) => voisins.some((x) => seGenent(etire(l), x));
+    if (mord(apres)) {
+      bute = true;
+      let [bon, trop] = [avant, apres];
+      while (trop - bon > 0.001) {
+        const l = (bon + trop) / 2;
+        if (mord(l)) trop = l;
+        else bon = l;
+      }
+      apres = bon;
+    }
+  }
+  return { objet: etire(apres), accroche: colle !== 0 || bute };
 }
 
 /**
@@ -3262,7 +3388,7 @@ function estUneCote(v: number): boolean {
 let ecritureEnVol: Promise<boolean> = Promise.resolve(true);
 let enAttenteDEcriture: ((ok: boolean) => void)[] = [];
 let surEchecDEcriture: (id: string) => void = () => {};
-function apresEcriture(): Promise<boolean> {
+export function apresEcriture(): Promise<boolean> {
   if (persistTimer) return new Promise((r) => enAttenteDEcriture.push(r));
   return ecritureEnVol;
 }
@@ -3522,10 +3648,12 @@ let dernierRetour: string | null = null;
 export function cleDuDernierRetour(): string | null {
   return dernierRetour;
 }
+/** Les meubles avant et après ce geste : de quoi dire LESQUELS reviennent (voir `libelleDuRetour`). */
+let meublesDuRetour: MeublesDuRetour | null = null;
+export const meublesDuDernierRetour = (): MeublesDuRetour | null => meublesDuRetour;
 let lastKey = '';
 let lastAt = 0;
 
-const two = (n: number) => String(n).padStart(2, '0');
 /**
  * LE NOM D'UN RELEVÉ NEUF — assez court pour tenir.
  *
@@ -3584,11 +3712,11 @@ export function defaultName(d: Date, pieces?: { name?: string; kind?: RoomKind |
     était reconnue « Chambre », le plan s'appelait « Scan 13/10 · 21h31 ».
     Une pièce nommée donne son nom, plusieurs leur nombre ; la date reste.
   */
-  const jour = `${two(d.getDate())}/${two(d.getMonth() + 1)}`;
+  const jour = jourEnLettres(d.getDate(), d.getMonth());
   const nommees = (pieces ?? []).filter((p) => (p.name ?? '').trim() !== '');
   if (pieces && pieces.length === 1 && nommees.length === 1) {
     const nom = nommees[0].name!.trim();
-    if (nom.length + 8 <= 18) return `${nom} · ${jour}`;
+    if (nom.length <= 10) return `${nom} du ${jour}`;
   }
   /*
     UN T2 EST UN T2 — revue « Yasmine », agente immobilière : « 5 pièces »
@@ -3602,28 +3730,29 @@ export function defaultName(d: Date, pieces?: { name?: string; kind?: RoomKind |
         ? p.kind === 'living' || p.kind === 'bedroom' || p.kind === 'sejourCuisine' || p.kind === 'dining'
         : !/couloir|entr[ée]e|d[ée]gagement|placard|dressing|cellier|buanderie|garage|wc|toilette|bain|eau|cuisine/i.test(p.name ?? ''),
     ).length;
-    return principales > 0 ? `T${principales} · ${jour}` : `${pieces.length} pièces · ${jour}`;
+    return principales > 0 ? `T${principales} du ${jour}` : `${pieces.length} pièces du ${jour}`;
   }
-  return `Scan ${jour} · ${two(d.getHours())}h${two(d.getMinutes())}`;
+  // L'heure se lit dessous, dans « Mes plans » : ici, elle faisait couper le nom.
+  return `Scan du ${jour}`;
 }
 
 /*
   LE PLAN PREND LE NOM DE SON CHANTIER — peaufinage APPLI : la bibliothèque
-  se remplissait de « Scan 19/10 · 21h31 » et de « T3 · 19/10 » qu'il fallait
+  se remplissait de « Scan du 19 oct. » et de « T3 du 19 oct. » qu'il fallait
   renommer un par un, alors que le client et l'adresse étaient déjà tapés
   pour le dossier. Tant que le plan porte encore un nom donné par l'app
   (`defaultName`), le client — ou à défaut le début de l'adresse — le
   remplace, en gardant ce que le nom disait du logement : « Dupont · T3 ».
   Un nom choisi à la main n'est jamais touché.
 */
-const NOM_AUTOMATIQUE = /^(?:Scan (\d{2}\/\d{2}) · \d{2}h\d{2}|(.{1,10}) · (\d{2}\/\d{2}))$/;
 export function nomDuChantier(nomActuel: string, client: string, adresse: string): string | null {
-  const m = NOM_AUTOMATIQUE.exec(nomActuel.trim());
-  if (!m) return null;
+  const m = nomDonneParLApp(nomActuel);
+  // « Plan du 31 déc. » : un plan dessiné gardait son nom, il le garde.
+  if (!m || /^Plan\b/.test(m.quoi)) return null;
   const qui = client.trim() || adresse.split(/[,\n]/)[0].trim();
   if (!qui) return null;
   // « T3 », « 4 pièces », « Chambre » : ce que le nom disait du logement ; sinon la date.
-  const logement = m[2] ?? m[1];
+  const logement = m.quoi === 'Scan' ? m.jour : m.quoi;
   return couperLeNom(`${qui} · ${logement}`, NOM_PLAN_MAX);
 }
 
@@ -3691,6 +3820,8 @@ export interface ScanState {
    * enregistré : un redémarrage les efface, côté iPhone aussi.
    */
   piecesEcartees: PieceEcartee[];
+  /** Les pièces que le dernier passage a posées à côté du plan, faute de pouvoir les réunir. */
+  piecesACote: string[];
   passagesNatifs: {
     cle: string;
     niveau: number;
@@ -3856,6 +3987,8 @@ export interface ScanState {
    * murs qui se recouvrent — au LÂCHER seulement pendant un glisser au doigt.
    */
   moveRoom: (roomId: string, dx: number, dz: number, aimant?: boolean) => void;
+  /** « C'est sa place » : ce qui attendait à côté du plan y reste, et l'on n'en reparle plus. */
+  laisserOuElleEst: () => void;
   /** Réunit deux pièces en une : la cloison qui les sépare cesse de les séparer. */
   mergeRooms: (a: string, b: string) => void;
   /** Oublie le chantier d'avant (voir `reset`) sans changer d'écran : un scan neuf commence. */
@@ -4106,7 +4239,7 @@ export interface ScanState {
    * `cote` : la face où poser (+1 / −1). À défaut, celle de la pièce que le
    * mur borde — sur une cloison, la première trouvée, d'où l'intérêt de la dire.
    */
-  addFixture: (kind: FixtureKind, wallId: string, at?: number, cote?: 1 | -1) => string | null;
+  addFixture: (kind: FixtureKind, wallId: string, at?: number, cote?: 1 | -1, hauteur?: number) => string | null;
   /** Déplace un appareil sur sa face : cote depuis le bord, hauteur d'axe. */
   /**
    * RÉPÈTE UN APPAREIL LE LONG DE SON MUR, AU PAS DE LA SÉRIE.
@@ -4787,8 +4920,8 @@ export interface ScanState {
   /**
    * Déplace l'ensemble de (dx, dz). `depuis` : les positions de départ d'un
    * glisser (le doigt donne un déplacement depuis l'appui, pas depuis l'image
-   * d'avant) ; `ranger` : au lâcher, chacun se range hors des murs et des
-   * voisins. Un glisser entier ne coûte qu'un « Annuler ».
+   * d'avant) ; `ranger` : au lâcher, le bloc s'arrête aux murs et aux voisins,
+   * écarts gardés. Un glisser entier ne coûte qu'un « Annuler ».
    */
   deplacerMeubles: (
     ids: string[],
@@ -4870,7 +5003,21 @@ export interface ScanState {
    * : la clé d'historique du geste dont il est la queue (le glisser par
    * défaut, la rotation quand on vient de tourner).
    */
-  rangerMeuble: (id: string, x: number, z: number, cle?: string, sansHistorique?: boolean) => void;
+  rangerMeuble: (
+    id: string,
+    x: number,
+    z: number,
+    cle?: string,
+    sansHistorique?: boolean,
+    /** Ceux qui le suivent : ils n'arrêtent pas la table qui les emmène. */
+    saufEux?: string[],
+  ) => void;
+  /**
+   * Pose les chaises là où leur table les a emmenées (voir `geometry/tablee`),
+   * depuis leurs places du début du geste. `cle` : celle du geste dont c'est la
+   * queue — un seul « Annuler » pour la table et ses chaises.
+   */
+  suivreLaTable: (tablee: Tablee | null, cle: string) => void;
   resizeObject: (id: string, width: number, depth: number) => void;
   /**
    * LA TROISIÈME COTE, et la hauteur à laquelle elle commence.
@@ -4884,6 +5031,8 @@ export interface ScanState {
   /** Cale le meuble dans sa niche (voir `calerDansLaNiche`). */
   calerMeuble: (id: string) => void;
   setObjectHeight: (id: string, height?: number, base?: number) => void;
+  /** La largeur et les deux bords du meuble du dessous, ou du dessus (voir `commeCeluiDuDessous`). */
+  memeLargeur: (id: string) => void;
   /**
    * ÉTIRE UN MEUBLE PAR UN DE SES CÔTÉS, le côté opposé restant en place.
    *
@@ -5003,6 +5152,19 @@ const solDe = (walls: WallSeg[]) =>
     : 0;
 
 /**
+ * LE SOL D'UN NIVEAU : un mur dessiné y pose son pied, comme ses voisins. Sur un
+ * vrai relevé il est vers −1,40 m ; posé à zéro, il y portait ses portes en l'air.
+ * Un niveau encore vide part du sol du plan.
+ */
+const solDuNiveau = (walls: WallSeg[], n: number) => {
+  const siens = walls.filter((w) => w.type === 'wall' && niveauDe(w) === n);
+  return solDe(siens.length > 0 ? siens : walls);
+};
+
+/** Un mur mis à cette hauteur : son pied reste où il est, c'est le plafond qui bouge. */
+const aCetteHauteur = (w: WallSeg, height: number): WallSeg => ({ ...w, height, yCenter: w.yCenter + (height - w.height) / 2 });
+
+/**
  * LES CALQUES D'UN PLAN QUI S'OUVRE.
  *
  * Relevé du patron, deux fois : « sur la vue 3D de base au scan, on coche
@@ -5067,6 +5229,47 @@ function rangerLeTableau(t: TableauExistant): TableauExistant {
   et l'historique ne retient rien : voir `simuler`, plus bas.
 */
 let essaiABlanc: { etat: ScanState; ecrit: boolean } | null = null;
+
+/** Ce que porte l'identifiant d'une pièce posée à côté : son niveau, et la marque de son passage (voir `empilerUnReleve`). */
+const PASSAGE_POSE = /^(room--?\d+-p[0-9a-z]+)-\d+$/;
+
+/**
+ * POSÉES ENSEMBLE, ELLES GLISSENT ENSEMBLE. Une chambre et sa salle d'eau vues
+ * dans le même passage sont justes l'une par rapport à l'autre : en glisser une
+ * l'arrachait à l'autre. Dès que l'une est accrochée au plan (un mur commun avec
+ * le reste), chacune redevient libre, comme n'importe quelle pièce.
+ */
+function poseesEnsemble(rooms: readonly RoomEntry[], roomId: string): string[] {
+  const passage = PASSAGE_POSE.exec(roomId)?.[1];
+  const elles = passage ? rooms.filter((r) => PASSAGE_POSE.exec(r.id)?.[1] === passage) : [];
+  if (elles.length < 2) return [roomId];
+  const leurs = new Set(elles.flatMap((r) => r.wallIds ?? []));
+  const accrochee = rooms.some((r) => !elles.includes(r) && (r.wallIds ?? []).some((id) => leurs.has(id)));
+  return accrochee ? [roomId] : elles.map((r) => r.id);
+}
+
+/**
+ * LE MOT RESTE TANT QU'UNE PIÈCE ATTEND SA PLACE — cinq secondes ne suffisaient
+ * pas : il passait pendant qu'on regardait le plan. Accrochée ou retirée, il
+ * n'est plus vrai. Un garage, lui, est bien là où on l'a mis : la croix le dit,
+ * et l'on n'en reparle plus, même au plan rouvert.
+ */
+const SUIT_LES_PIECES = 'pieceACote';
+let attendaient = 0;
+function direLesPiecesAPlacer(st: ScanState): void {
+  const combien = st.screen === 'result' ? piecesAPlacer(st.rooms).length : 0;
+  if (combien === attendaient) return;
+  attendaient = combien;
+  if (combien === 0) useAstuce.getState().retirer(SUIT_LES_PIECES);
+  else {
+    astuce(motPieceACote(combien), {
+      icone: 'rooms',
+      famille: SUIT_LES_PIECES,
+      reste: true,
+      croix: { nom: combien > 1 ? 'Laisser les pièces où elles sont' : 'Laisser la pièce où elle est', faire: () => useScanStore.getState().laisserOuElleEst() },
+    });
+  }
+}
 
 export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   /*
@@ -5509,6 +5712,27 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     });
   };
 
+  /** Ceux qu'on aligne : les chaises d'une table choisie suivent leur table (voir `sansLesChaises`). */
+  const pourEux = (ids: string[]) => {
+    const restent = sansLesChaises(ids, get().objects);
+    return get().objects.filter((o) => restent.includes(o.id));
+  };
+  const rangerAvecSesChaises = (vers: ReadonlyMap<string, { x: number; z: number }>, cle: string) => {
+    // Lues avant que rien ne bouge : une table passée près d'une autre lui prendrait les siennes.
+    const tablees = new Map([...vers.keys()].map((id) => [id, tableeDe(get().objects.find((o) => o.id === id), get().objects)]));
+    // Le point de reprise est posé : les chaises sont la queue du geste, pas un de plus.
+    suiteDuGeste = true;
+    try {
+      for (const [id, p] of vers) {
+        const tablee = tablees.get(id) ?? null;
+        get().rangerMeuble(id, p.x, p.z, cle, true, tablee?.chaises.map((c) => c.id));
+        get().suivreLaTable(tablee, cle);
+      }
+    } finally {
+      suiteDuGeste = false;
+    }
+  };
+
   /** Un geste discret qui, au bout du compte, n'a rien changé : ni point de reprise, ni « à enregistrer ». */
   let gestesEmboites = 0;
   const sansTraceSiRien =
@@ -5590,7 +5814,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     Tant qu'on ne fait que tourner, chaque quart se range depuis la place
     d'avant le premier : quatre quarts reviennent où l'on était.
   */
-  const ancresDeRotation = new Map<string, { depart: Pt; apres: Pt }>();
+  const ancresDeRotation = new Map<string, { depart: Pt; apres: Pt; tablee: Tablee | null; posees: ObjectData[] }>();
 
   /*
     L'AVENIR : CE QU'UNE ANNULATION A RETIRÉ.
@@ -5619,7 +5843,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   const nomQuiSuit = (apres: RoomEntry[]): { scanName?: string } => {
     const st = get();
     const creeLe = st.saves.find((x) => x.id === st.currentSaveId)?.createdAt;
-    if (creeLe === undefined || st.scanName !== defaultName(new Date(creeLe), st.rooms)) return {};
+    if (creeLe === undefined || nomEnClair(st.scanName) !== defaultName(new Date(creeLe), st.rooms)) return {};
     const scanName = defaultName(new Date(creeLe), apres);
     if (scanName === st.scanName) return {};
     // Deux noms d'affilée sur la même pièce ne font qu'un geste : le plan
@@ -6305,11 +6529,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     let dx = 0;
     let dz = 0;
     if (aCote) {
-      /* À droite du niveau, un demi-mètre plus loin, alignée sur son haut. */
+      /* À droite du niveau, franchement détachée, alignée sur son haut. */
       const ici = st.walls.filter((w) => niveauDe(w) === n);
       if (ici.length > 0) {
         const e = emprise(ici);
-        dx = e.x1 + 0.5 - venu.x0;
+        dx = e.x1 + ECART_A_COTE - venu.x0;
         dz = e.z0 - venu.z0;
       }
     } else {
@@ -6337,7 +6561,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // Les portes vers une pièce non relevée se marquent AVANT `pose`, qui
     // change les identifiants : le relevé ne connaît que les siens.
     let openings = baiesHorsDesAngles(
-      baiesVitrees(coulissantesDoubles(portesVuesOuvertes(pose(marquerLesPortes(ouverturesBrutes, r)), walls), walls, meublesEn(entrants, placer)), walls),
+      baiesVitrees(coulissantesDoubles(portesVuesOuvertes(pose(marquerLesPortes(ouverturesBrutes, r)), walls), walls, meublesEn(entrants, placer)), walls, undefined, peserLaBaie(meublesEn(entrants, placer))),
       walls,
     );
 
@@ -6350,31 +6574,35 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     const objects: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
       separerLeMobilier(
-        // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
-        reunirLesCanapesDAngle(sansMeublesEnDouble(entrants.filter((o) => !placardsEtage.meublesDuPlacard.has(o.id)))).map((o) => {
-          const t = [...o.transform];
-          if (angle) {
-            for (const k of [0, 4, 8]) {
-              const axe = redresser({ x: t[k], z: t[k + 2] });
-              t[k] = axe.x;
-              t[k + 2] = axe.z;
+        // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
+        rangerLeReleve(
+          // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
+          reunirLesCanapesDAngle(sansMeublesEnDouble(entrants.filter((o) => !placardsEtage.meublesDuPlacard.has(o.id)))).map((o) => {
+            const t = [...o.transform];
+            if (angle) {
+              for (const k of [0, 4, 8]) {
+                const axe = redresser({ x: t[k], z: t[k + 2] });
+                t[k] = axe.x;
+                t[k + 2] = axe.z;
+              }
             }
-          }
-          const p = placer({ x: t[12], z: t[14] });
-          t[12] = p.x;
-          t[14] = p.z;
-          return {
-            ...o,
-            id: `${o.id}-${marque}`,
-            transform: t,
-            roomId: idPiece(
-              roomIndexAt(
-                { x: t[12], z: t[14] },
-                shapes.map((s) => s.outline),
+            const p = placer({ x: t[12], z: t[14] });
+            t[12] = p.x;
+            t[14] = p.z;
+            return {
+              ...o,
+              id: `${o.id}-${marque}`,
+              transform: t,
+              roomId: idPiece(
+                roomIndexAt(
+                  { x: t[12], z: t[14] },
+                  shapes.map((s) => s.outline),
+                ),
               ),
-            ),
-          };
-        }),
+            };
+          }),
+          walls,
+        ),
       ),
       walls,
     ), walls), walls);
@@ -6442,6 +6670,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         floor: solDeLaPiece(r.floor ?? r.rooms?.[0]?.floor, s.outline.map(versLeBrutEtage)),
         niveau: n,
         ...(releve ? { releve } : {}),
+        ...(aCote ? { aPlacer: true as const } : {}),
       };
     });
 
@@ -6494,10 +6723,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       passagesNatifs: aCote ? null : { cle: cleDuPlan, niveau: n, dx, dz },
     });
     if (aCote) {
-      // Deux lignes de pastille, pas plus : la phrase d'avant commençait par la
-      // cause et se coupait à « Glissez-la… », la seule chose à faire.
-      // « Annulé : pièce refaite » la remplace : la pièce n'est plus là.
-      astuce('Pièce posée à côté du plan. En Édition : touchez, puis glissez.', { icone: 'rooms', famille: 'historique' });
+      set({ piecesACote: pieces.map((p) => p.id) });
     } else {
       noterLeRendu(r);
     }
@@ -6887,6 +7113,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     cleDuReleve: null,
     passagesNatifs: null,
     piecesEcartees: [],
+    piecesACote: [],
     passagesDuPlanOuvert: () => {
       const st = get();
       const p = st.passagesNatifs;
@@ -7179,25 +7406,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pièce, sinon : quatre appuis pour défaire une ambiance sur deux pièces).
     */
     appliquerAmbiance: (roomIds, peinture, sol) => {
-      const st = get();
-      const vise = new Set(roomIds);
-      const change = st.rooms.some(
-        (r) => vise.has(r.id) && ((r.peinture ?? null) !== peinture || (r.sol ?? null) !== sol || !!r.solTeinte),
-      );
-      if (!change) return;
+      const suite = avecLAmbiance(get(), roomIds, peinture, sol);
+      if (!suite) return;
       pushHistory('ambiance');
-      set({
-        rooms: st.rooms.map((r) => {
-          if (!vise.has(r.id)) return r;
-          const reste = { ...r };
-          delete reste.peinture;
-          delete reste.sol;
-          // L'ambiance pose son sol, avec sa teinte : la teinte libre s'en va.
-          delete reste.solTeinte;
-          return { ...reste, ...(peinture ? { peinture } : {}), ...(sol ? { sol } : {}) };
-        }),
-        dirty: true,
-      });
+      set({ ...suite, dirty: true });
     },
 
     setMurAccent: (roomId, wallId, cle) => {
@@ -7222,12 +7434,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     setObjectTeinte: (objectId, hex) => {
       const st = get();
       const meuble = st.objects.find((o) => o.id === objectId);
-      if (!meuble || (meuble.teinte ?? null) === hex) return;
+      if (!meuble || ((meuble.teinte ?? null) === hex && (hex || !meuble.accord))) return;
       pushHistory(`teinte-${objectId}`);
       set({
-        objects: st.objects.map((o) =>
-          o.id === objectId ? (hex ? { ...o, teinte: hex } : (({ teinte: _retiree, ...reste }) => reste)(o)) : o,
-        ),
+        objects: st.objects.map((o) => {
+          if (o.id !== objectId) return o;
+          const reste = sans(o, 'teinte', 'accord');
+          // « D'origine », choisi : aucune ambiance n'y touche plus.
+          return hex ? { ...reste, teinte: hex } : { ...reste, accord: null };
+        }),
         dirty: true,
       });
     },
@@ -7277,9 +7492,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st = get();
       const piece = st.rooms.find((r) => r.id === roomId);
       if (!piece) return;
+      // Celles que l'iPhone a relevées d'un même morceau vont ensemble (voir `poseesEnsemble`).
+      const groupe = new Set(poseesEnsemble(st.rooms, roomId));
       const aMoi = new Set(
-        piece.wallIds ??
-          st.walls.filter((w) => roomOf(w) === roomId).map((w) => w.id),
+        st.rooms
+          .filter((r) => groupe.has(r.id))
+          .flatMap((r) => r.wallIds ?? st.walls.filter((w) => roomOf(w) === r.id).map((w) => w.id)),
       );
       if (aMoi.size === 0) return;
 
@@ -7304,7 +7522,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         (w) =>
           aMoi.has(w.id) &&
           st.rooms.some(
-            (r) => r.id !== roomId && (r.wallIds ?? []).includes(w.id),
+            (r) => !groupe.has(r.id) && (r.wallIds ?? []).includes(w.id),
           ),
       );
       let murs = st.walls;
@@ -7315,74 +7533,29 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const copies = mitoyens.map((w, i) => ({
           ...w,
           id: `mur-${graine}-${i}`,
-          roomId,
+          // À celle du groupe qui le bordait : c'est elle qui dit où est son dedans.
+          roomId: st.rooms.find((r) => groupe.has(r.id) && r.wallIds?.includes(w.id))?.id ?? roomId,
         }));
         const remap = new Map(mitoyens.map((w, i) => [w.id, copies[i].id]));
         murs = [...st.walls, ...copies];
         mesMurs = new Set([...aMoi].map((id) => remap.get(id) ?? id));
         pieces = st.rooms.map((r) =>
-          r.id === roomId && r.wallIds
+          groupe.has(r.id) && r.wallIds
             ? { ...r, wallIds: r.wallIds.map((id) => remap.get(id) ?? id) }
             : r,
         );
       }
 
-      /**
-       * L'AIMANT : on cherche le petit réajustement qui aligne.
-       *
-       * Pour chaque mur déplacé et chaque mur du reste du plan, s'ils sont
-       * PARALLÈLES et que leurs projections se recouvrent, l'écart
-       * perpendiculaire donne le décalage à rattraper. On garde le plus
-       * petit, et on ne l'applique que sous vingt-cinq centimètres : au-delà,
-       * c'est que l'électricien voulait bien poser la pièce là.
-       */
-      const AIMANT = 0.25;
-      const bouges = murs
-        .filter((w) => mesMurs.has(w.id))
-        .map((w) => ({
-          a: { x: w.a.x + dx, z: w.a.z + dz },
-          b: { x: w.b.x + dx, z: w.b.z + dz },
-        }));
-      // L'aimant ne cherche qu'à SON niveau (revue « Léa » : l'étage se soudait au rez-de-chaussée).
-      const autres = murs.filter((w) => !mesMurs.has(w.id) && niveauDe(w) === niveauDe(piece));
       /*
         L'AIMANT AU LÂCHER, ET SUR LES DEUX AXES — revues « Sophie » et
         « Théo ». Appliqué à chaque image d'un glisser, il ramenait la pièce
         à chaque petit pas : un glissement lent d'un mètre ne la bougeait pas
         d'un centimètre. Et il ne rattrapait qu'un écart, le plus petit : il
-        restait cinq centimètres de décalage sur l'autre axe.
+        restait cinq centimètres de décalage sur l'autre axe. Il ne cherche
+        qu'à SON niveau (revue « Léa » : l'étage se soudait au rez-de-chaussée).
       */
-      const rattrapages: { n: Pt; e: number }[] = [];
-      for (const m of bouges) {
-        const lm = Math.hypot(m.b.x - m.a.x, m.b.z - m.a.z) || 1;
-        const um = { x: (m.b.x - m.a.x) / lm, z: (m.b.z - m.a.z) / lm };
-        for (const o of autres) {
-          const lo = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) || 1;
-          const uo = { x: (o.b.x - o.a.x) / lo, z: (o.b.z - o.a.z) / lo };
-          // Parallèles ? Le produit vectoriel des directions est nul.
-          if (Math.abs(um.x * uo.z - um.z * uo.x) > 0.08) continue;
-          // Les projections se recouvrent-elles ? Sinon les murs sont
-          // alignés mais bout à bout, et il n'y a rien à aimanter.
-          const t = (p: Pt) => (p.x - o.a.x) * uo.x + (p.z - o.a.z) * uo.z;
-          const t0 = Math.min(t(m.a), t(m.b));
-          const t1 = Math.max(t(m.a), t(m.b));
-          if (t1 < -0.2 || t0 > lo + 0.2) continue;
-          // L'écart perpendiculaire, signé.
-          const n = { x: -uo.z, z: uo.x };
-          const e = (m.a.x - o.a.x) * n.x + (m.a.z - o.a.z) * n.z;
-          if (Math.abs(e) < AIMANT && Math.abs(e) > 1e-9) rattrapages.push({ n, e });
-        }
-      }
-      let cale = { x: 0, z: 0 };
-      if (aimant && rattrapages.length > 0) {
-        rattrapages.sort((p, q) => Math.abs(p.e) - Math.abs(q.e));
-        const premier = rattrapages[0];
-        cale = { x: -premier.n.x * premier.e, z: -premier.n.z * premier.e };
-        const second = rattrapages.find(
-          (r) => Math.abs(r.n.x * premier.n.z - r.n.z * premier.n.x) > 0.5,
-        );
-        if (second) cale = { x: cale.x - second.n.x * second.e, z: cale.z - second.n.z * second.e };
-      }
+      const niveau = niveauDe(piece);
+      const cale = aimant ? rattraper(murs, pieces, mesMurs, groupe, niveau, { x: dx, z: dz }) : { x: 0, z: 0 };
       const ddx = dx + cale.x;
       const ddz = dz + cale.z;
 
@@ -7394,10 +7567,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
        * l'ancienne. Sur le dessin ça ne se voit pas ; dans le métré, si :
        * la cloison est comptée deux fois, et le dossier ment d'un mur.
        *
-       * On soude donc ce qui se recouvre : le mur déplacé disparaît, et la
-       * pièce récupère celui qui était déjà là. Le mitoyen appartient alors
-       * aux deux, comme une cloison de vrai logement — et l'appareillage
-       * qu'il portait le suit.
+       * On soude donc : le mur déplacé disparaît, et la pièce récupère celui
+       * qui était déjà là, sans rien perdre de ses cotes (voir `accrocher`).
+       * Le mitoyen appartient alors aux deux, comme une cloison de vrai
+       * logement — et l'appareillage qu'il portait le suit.
        */
       pushHistory(`moveRoom:${roomId}`);
       const deplaces = murs.map((w) =>
@@ -7409,10 +7582,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             }
           : w,
       );
-      // La soudure de tout recouvrement, partiel compris (voir `souderLesRecouvrements`).
-      const soude = aimant
-        ? tenues(murs, souderLesRecouvrements(deplaces, pieces, mesMurs))
-        : { walls: deplaces, rooms: pieces };
+      const accroche = aimant ? accrocher(deplaces, pieces, mesMurs, groupe, niveau) : null;
+      const soude = accroche ? tenues(murs, { walls: accroche.walls, rooms: accroche.rooms }) : { walls: deplaces, rooms: pieces };
+      const etires = accroche?.etires ?? deplaces;
+      // Accrochée, elle a sa place, et celles de son passage avec elle : plus tard écartée, on ne la réclame pas.
+      const attend = new Set(piecesAPlacer(soude.rooms).map((r) => r.id));
+      const enBloc = [...groupe].some((id) => !attend.has(id)) ? groupe : new Set<string>();
+      const placees = tenirPourPlacees(soude.rooms, new Set(soude.rooms.map((r) => r.id).filter((id) => enBloc.has(id) || !attend.has(id))));
       // Les menuiseries de ces murs suivent, sinon elles restent en l'air.
       const suiveuses = new Set<string>();
       const portees = st.openings.map((o) => {
@@ -7425,10 +7601,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const ailleurs = nearestWall(o, murs.filter((w) => !mesMurs.has(w.id)));
         if (proche.dist >= 0.4 || proche.dist >= ailleurs.dist || niveauDe(o) !== niveauDe(piece)) return o;
         suiveuses.add(o.id);
+        // Son mur a rejoint celui de la voisine, à une épaisseur de là : elle aussi.
+        const plus = accroche?.decales.get(proche.id ?? '') ?? { x: 0, z: 0 };
         return {
           ...o,
-          a: { x: o.a.x + ddx, z: o.a.z + ddz },
-          b: { x: o.b.x + ddx, z: o.b.z + ddz },
+          a: { x: o.a.x + ddx + plus.x, z: o.a.z + ddz + plus.z },
+          b: { x: o.b.x + ddx + plus.x, z: o.b.z + ddz + plus.z },
         };
       });
       /*
@@ -7450,15 +7628,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       set({
         walls: soude.walls,
-        rooms: soude.rooms,
-        // L'appareillage d'un mur soudé passe sur le mur conservé, par sa position.
-        fixtures: surLesMorceaux(deplaces, soude.walls, st.fixtures, reprojectFixtures),
-        photos: surLesMorceaux(deplaces, soude.walls, st.photos, reprojectAnchors),
+        rooms: placees,
+        // L'appareillage d'un mur soudé passe sur le mur conservé, par sa position —
+        // et d'abord sur le sien, qui s'est prolongé : à un coin, un autre était plus près.
+        fixtures: surLesMorceaux(etires, soude.walls, surLeSien(deplaces, etires, st.fixtures, reprojectFixtures), reprojectFixtures),
+        photos: surLesMorceaux(etires, soude.walls, surLeSien(deplaces, etires, st.photos, reprojectAnchors), reprojectAnchors),
         // Et la porte dont le mur s'est soudé à un plus court y rentre.
         openings: ouverturesAuMur(st.walls, soude.walls, st.openings, openings),
         // Le mobilier et le plafond de la pièce voyagent avec elle.
         objects: st.objects.map((o) =>
-          roomOf(o) === roomId
+          groupe.has(roomOf(o) ?? '')
             ? {
                 ...o,
                 transform: o.transform.map((v, i) =>
@@ -7468,7 +7647,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             : o,
         ),
         ceiling: st.ceiling.map((cl) =>
-          cl.roomId === roomId
+          groupe.has(cl.roomId ?? '')
             ? avecSaTrace(cl, (p) => ({ x: p.x + ddx, z: p.z + ddz }))
             : cl,
         ),
@@ -7481,15 +7660,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           suit.
         */
         ...(() => {
-          const contour = roomParts(murs.filter((w) => mesMurs.has(w.id)), [{ ...piece, wallIds: [...mesMurs] }])[0]?.surface?.pts;
-          if (!contour || contour.length < 3 || (st.notes.length === 0 && st.mesures.length === 0)) return {};
+          if (st.notes.length === 0 && st.mesures.length === 0) return {};
+          const contours = roomParts(
+            murs.filter((w) => mesMurs.has(w.id)),
+            pieces.filter((r) => groupe.has(r.id)).map((r) => (r.id === roomId && !r.wallIds ? { ...r, wallIds: [...mesMurs] } : r)),
+          )
+            .map((p) => p.surface?.pts ?? [])
+            .filter((c) => c.length >= 3);
+          if (contours.length === 0) return {};
           const n = niveauDe(piece);
+          const auSol = (q: Pt) => contours.some((c) => pointInPolygon(q, c));
           const dedans = (q: Pt) =>
-            pointInPolygon(q, contour) ||
-            contour.some((c, i) => pointOnSeg(q, c, contour[(i + 1) % contour.length]).dist < 0.25);
+            auSol(q) || contours.some((c) => c.some((p, i) => pointOnSeg(q, p, c[(i + 1) % c.length]).dist < 0.25));
           const glisse = (q: Pt): Pt => ({ x: q.x + ddx, z: q.z + ddz });
           return {
-            notes: st.notes.map((x) => (niveauDe(x) === n && pointInPolygon(x.at, contour) ? { ...x, at: glisse(x.at) } : x)),
+            notes: st.notes.map((x) => (niveauDe(x) === n && auSol(x.at) ? { ...x, at: glisse(x.at) } : x)),
             mesures: st.mesures.map((x) =>
               niveauDe(x) === n && dedans(x.a) && dedans(x.b) ? { ...x, a: glisse(x.a), b: glisse(x.b) } : x,
             ),
@@ -7498,6 +7683,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dirty: true,
       });
     })),
+
+    laisserOuElleEst: () => {
+      const { rooms } = get();
+      const placees = tenirPourPlacees(rooms, new Set(piecesAPlacer(rooms).map((r) => r.id)));
+      if (placees === rooms) return;
+      pushHistory('laisserOuElleEst');
+      set({ rooms: placees, dirty: true });
+    },
 
     removeRoom: (roomId) => {
       const st = get();
@@ -7691,7 +7884,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         a: seg.a,
         b: seg.b,
         height: h,
-        yCenter: h / 2,
+        yCenter: solDe(part.walls) + h / 2,
         niveau: part.walls[0]?.niveau,
         // Le groupe de ses murs : voir `splitRoom`.
         ...groupeDesMurs(part.walls),
@@ -7793,7 +7986,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         a,
         b,
         height: h,
-        yCenter: h / 2,
+        yCenter: solDe(part.walls) + h / 2,
         // À L'ÉTAGE DE LA PIÈCE — revue « Inès » : sans niveau, la cloison
         // d'une chambre du premier tombait au rez-de-chaussée.
         niveau: part.walls[0]?.niveau,
@@ -8452,7 +8645,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           a: { x: p.x, z: p.z },
           b: { x: q.x, z: q.z },
           height: h,
-          yCenter: h / 2,
+          yCenter: solDuNiveau(st.walls, st.niveauCourant) + h / 2,
           roomId,
           niveau: st.niveauCourant,
           // Tracé à la main : ses cotes sont intérieures (voir `WallSeg.auNu`).
@@ -8601,7 +8794,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const haut = Math.max(h, dessous.height);
         set({
           walls: st.walls.map((w) =>
-            w.id === dessous.id ? { ...w, height: haut, yCenter: haut > w.height ? haut / 2 : w.yCenter, nonSeparateur: undefined } : w,
+            w.id === dessous.id ? { ...aCetteHauteur(w, haut), nonSeparateur: undefined } : w,
           ),
           dirty: true,
         });
@@ -8637,7 +8830,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             a,
             b,
             height: h,
-            yCenter: h / 2,
+            yCenter: solDuNiveau(st.walls, n) + h / 2,
             // Il naît à l'étage où l'on travaille : voir `addRoomBox`.
             niveau: depart?.niveau ?? st.niveauCourant,
             ...groupe,
@@ -8881,7 +9074,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         a: { ...trou.a },
         b: { ...trou.b },
         height: h,
-        yCenter: h / 2,
+        yCenter: solDuNiveau(st.walls, n) + h / 2,
         // Le morceau neuf appartient à la pièce de ses voisins : sans ça
         // il flotterait hors de tout, et la surface ne se refermerait pas.
         roomId: st.walls.find((w) => w.id === trou.wallA)?.roomId,
@@ -8906,7 +9099,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 a: { ...trou.a },
                 b: { ...trou.b },
                 height: Math.min(2.05, h * 0.85),
-                yCenter: Math.min(2.05, h * 0.85) / 2,
+                yCenter: mur.yCenter - h / 2 + Math.min(2.05, h * 0.85) / 2,
               },
             ]
           : [];
@@ -9123,7 +9316,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           a: p,
           b: q,
           height: h,
-          yCenter: h / 2,
+          yCenter: solDuNiveau(st.walls, st.niveauCourant) + h / 2,
           roomId,
           // A l'etage ou l'on travaille : voir `addRoomBox`.
           niveau: st.niveauCourant,
@@ -9294,7 +9487,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             a: seg.a,
             b: seg.b,
             height: h,
-            yCenter: h / 2,
+            yCenter: solDuNiveau(st.walls, st.niveauCourant) + h / 2,
             roomId,
             // À L'ÉTAGE OÙ L'ON TRAVAILLE, pas au rez-de-chaussée.
             //
@@ -9422,7 +9615,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         a: p,
         b: coins[(i + 1) % coins.length],
         height: h,
-        yCenter: h / 2,
+        yCenter: solDuNiveau(st.walls, st.niveauCourant) + h / 2,
         roomId,
         // À l'étage où l'on travaille : voir le bloc accolé, plus haut.
         niveau: st.niveauCourant,
@@ -9453,7 +9646,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return roomId;
     },
 
-    addFixture: (kind, wallId, at, cote) => {
+    addFixture: (kind, wallId, at, cote, hauteur) => {
       const st = get();
       const wall = st.walls.find((w) => w.id === wallId);
       if (!wall || estGardeCorps(wall)) return null;
@@ -9486,10 +9679,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // pareil : le premier compare les PLAQUES (82 mm, donc deux appareils
       // à 71 mm d'entraxe se chevauchent, et c'est normal — ils partagent
       // une plaque), le second compare les BOÎTES, une par poste.
-      const surUnAutre = (px: number) =>
+      const surUnAutre = (px: number, y = f.height) =>
         mine.find((o) =>
           overlaps(
-            { x: px, y: f.height, kind },
+            { x: px, y, kind },
             { x: faceX(face, o.along), y: o.height, kind: o.kind },
           ),
         );
@@ -9504,22 +9697,33 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Toujours sur la face, où qu'on ait touché : une cote plus longue que
       // le mur laissait l'appareil à côté de lui.
       const bord = Math.min(spec.w, face.len) / 2;
-      let x = Math.min(face.len - bord, Math.max(bord, at ?? faceX(face, f.along)));
+      const vise = Math.min(face.len - bord, Math.max(bord, at ?? faceX(face, f.along)));
+      const pleins = masonryRuns(
+        wallRuns(wall, st.openings),
+        segLength(wall),
+        face,
+      );
+      // Le doigt dans une baie : l'huisserie la plus proche, AVANT de regarder
+      // qui est déjà là. Recalé à la fin, il retombait sur le voisin.
+      let x = at === undefined ? vise : snapToMasonry(pleins, vise, spec.w / 2, face.len);
       /*
         AU-DESSUS D'UN PLAN DE TRAVAIL, À 1,10 M — revue « Karim » : la
         prise de cuisine partait à 25 cm, derrière le meuble, et l'alerte
         « trop bas » tombait aussitôt. Là où le mur longe un plan de
         travail, elle se pose 20 cm au-dessus, dans la plage de la crédence.
       */
-      {
-        const piece = st.rooms.find((r) => r.id === roomOf(wall));
-        const plans = worktopsOnWall(face, st.objects, estCuisine(piece?.name ?? '', piece?.kind), solDesMurs(st.walls));
-        const regle = plans.length > 0 ? heightRuleAt(kind, x, plans) : null;
-        const plan = plans.find((w) => x >= w.from - 0.05 && x <= w.to + 0.05);
-        if (regle && plan && regle !== HEIGHT_RULES[kind]) {
-          f.height = Math.min(regle.max ?? Infinity, Math.max(regle.min ?? 0, plan.height + 0.2));
-        }
-      }
+      const piece = st.rooms.find((r) => r.id === roomOf(wall));
+      const plans = worktopsOnWall(face, st.objects, estCuisine(piece?.name ?? '', piece?.kind), solDesMurs(st.walls));
+      const normale = f.height;
+      const hauteurA = (px: number) => {
+        if (hauteur !== undefined) return Math.max(spec.h / 2, Math.min(wall.height - spec.h / 2, hauteur));
+        const regle = plans.length > 0 ? heightRuleAt(kind, px, plans) : null;
+        const plan = plans.find((w) => px >= w.from - 0.05 && px <= w.to + 0.05);
+        return regle && plan && regle !== HEIGHT_RULES[kind]
+          ? Math.min(regle.max ?? Infinity, Math.max(regle.min ?? 0, plan.height + 0.2))
+          : normale;
+      };
+      f.height = hauteurA(x);
       let group: string | undefined;
       const voisin = surUnAutre(x);
       /*
@@ -9536,7 +9740,41 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           : ['inter', 'inter2', 'inter3', 'va', 'poussoir', 'variateur', 'volet', 'interGeneral'].includes(k)
             ? 'commande'
             : null;
-      if (voisin && (familleDe(kind) === null || familleDe(kind) !== familleDe(voisin.kind))) {
+      if (voisin && at !== undefined) {
+        /*
+          SOUS LE DOIGT, IL Y A DÉJÀ QUELQU'UN : la place libre la plus proche
+          du point touché, sur du mur. Une plaque commune se compte depuis le
+          voisin : depuis le doigt, l'entraxe partait de travers. Un appareil à
+          plusieurs postes est déjà une plaque : on se met à côté.
+        */
+        const tient = (px: number) => Math.abs(snapToMasonry(pleins, px, spec.w / 2, face.len) - px) < 1e-6;
+        const memePlaque = (o: Fixture) =>
+          !spec.posts && !FIXTURES[o.kind].posts && familleDe(kind) !== null && familleDe(kind) === familleDe(o.kind);
+        const axe = faceX(face, voisin.along);
+        const gene = (px: number, o: Fixture) =>
+          memePlaque(o)
+            ? Math.abs(px - faceX(face, o.along)) < ENTRAXE - 1e-6 && Math.abs(f.height - o.height) < ENTRAXE - 1e-6
+            : overlaps({ x: px, y: f.height, kind }, { x: faceX(face, o.along), y: o.height, kind: o.kind });
+        const postes = memePlaque(voisin)
+          ? [1, 2, 3, 4, 5, 6]
+              .flatMap((k) => [axe + k * ENTRAXE, axe - k * ENTRAXE])
+              .filter((px) => tient(px) && !mine.some((o) => gene(px, o)))
+              .sort((p, q) => Math.abs(p - vise) - Math.abs(q - vise))
+          : [];
+        if (postes.length > 0) {
+          x = postes[0];
+          group = voisin.group ?? `pl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+        } else {
+          for (let k = 1; k * 0.01 <= face.len; k++) {
+            const libre = [vise + k * 0.01, vise - k * 0.01].find((px) => tient(px) && !surUnAutre(px, hauteurA(px)));
+            if (libre !== undefined) {
+              x = libre;
+              f.height = hauteurA(x);
+              break;
+            }
+          }
+        }
+      } else if (voisin && (familleDe(kind) === null || familleDe(kind) !== familleDe(voisin.kind))) {
         for (let k = 1; k <= 30; k++) {
           const essais = [x + k * 0.05, x - k * 0.05].filter(
             (px) => px - spec.w / 2 >= 0 && px + spec.w / 2 <= face.len,
@@ -9579,11 +9817,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
        * atterrissait dans la baie : il fallait le rattraper au doigt pour
        * qu'il tienne sur quelque chose.
        */
-      const pleins = masonryRuns(
-        wallRuns(wall, st.openings),
-        segLength(wall),
-        face,
-      );
       if (pleins.length > 1) x = snapToMasonry(pleins, x, spec.w / 2, face.len);
 
       const pose = { ...f, along: fromFaceX(face, x), group };
@@ -10935,6 +11168,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La clé reste à l'historique : l'état du magasin ne la porte pas.
       const { cle, renomme, jeton, copie, ...prev } = instantane;
       const st = get();
+      meublesDuRetour = { avant: prev.objects, apres: st.objects, sol: solDesMurs(st.walls), rooms: st.rooms };
       const echange = echangerLesPassages(jeton);
       // Ce qu'on quitte part dans l'avenir : « Refaire » le ressortira.
       avenir.push({
@@ -10978,6 +11212,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       lastKey = '';
       const { cle, renomme, jeton, copie, ...suite } = instantane;
       const st = get();
+      meublesDuRetour = { avant: st.objects, apres: suite.objects, sol: solDesMurs(st.walls), rooms: st.rooms };
       const echange = echangerLesPassages(jeton);
       // Et le voyage se fait dans les deux sens : ce qu'on quitte en
       // avançant redevient annulable.
@@ -11068,7 +11303,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const walls = st.walls.map((w) => {
         if (!ids.has(w.id)) return w;
         if (mitoyens.has(w.id) && w.height > height) return w;
-        return { ...w, height, yCenter: height / 2 };
+        return aCetteHauteur(w, height);
       });
       const rooms = st.rooms.map((r) => {
         if (r.id !== roomId) return r;
@@ -11128,7 +11363,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const ici = (w: WallSeg) => niveauDe(w) === n;
       if (st.walls.every((w) => !ici(w) || Math.abs(w.height - height) < 1e-6)) return;
       pushHistory('height');
-      const walls = st.walls.map((w) => (ici(w) ? { ...w, height, yCenter: height / 2 } : w));
+      const walls = st.walls.map((w) => (ici(w) ? aCetteHauteur(w, height) : w));
       const suite = rabattreSousLePlafond(walls.filter(ici), st.fixtures, st.openings);
       // Tout le niveau à la même hauteur : les faux plafonds de ses pièces s'effacent.
       const rooms = st.rooms.map((r) => {
@@ -11206,7 +11441,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         avant.roomId,
         faceDuCote(demiFacesDe(jeu.walls, w), sens),
       );
-      set({ objects: st.objects.map((x) => (x.id === id ? { ...o, ...(avant.teinte ? { teinte: avant.teinte } : {}) } : x)), dirty: true });
+      set({ objects: st.objects.map((x) => (x.id === id ? { ...o, ...(avant.teinte ? { teinte: avant.teinte } : {}), ...(avant.accord !== undefined ? { accord: avant.accord } : {}) } : x)), dirty: true });
       return true;
     },
 
@@ -11491,7 +11726,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const { baies: baiesVenues, retouchees: baiesReglees } = baiesRetouchees(
         rendu,
         jeu.openings,
-        baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, meublesEn(entrants, placer)), walls), walls),
+        baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, meublesEn(entrants, placer)), walls, undefined, peserLaBaie(meublesEn(entrants, placer))), walls),
         walls,
         repere,
         refait,
@@ -11533,28 +11768,32 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Les sièges regardent la pièce, pas le mur : voir `orienterLesSieges`.
       const meublesVenus: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
-          // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
-          reunirLesCanapesDAngle(sansMeublesEnDouble(meublesDuPassage)).map((o) => {
-            const t = [...o.transform];
-            if (angle) {
-              const cs = Math.cos(angle);
-              const sn = Math.sin(angle);
-              for (const k of [0, 4, 8]) {
-                const x = t[k];
-                const z = t[k + 2];
-                t[k] = x * cs - z * sn;
-                t[k + 2] = x * sn + z * cs;
+          // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
+          rangerLeReleve(
+            // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
+            reunirLesCanapesDAngle(sansMeublesEnDouble(meublesDuPassage)).map((o) => {
+              const t = [...o.transform];
+              if (angle) {
+                const cs = Math.cos(angle);
+                const sn = Math.sin(angle);
+                for (const k of [0, 4, 8]) {
+                  const x = t[k];
+                  const z = t[k + 2];
+                  t[k] = x * cs - z * sn;
+                  t[k + 2] = x * sn + z * cs;
+                }
               }
-            }
-            const p = placer({ x: t[12], z: t[14] });
-            t[12] = p.x;
-            t[14] = p.z;
-            return {
-              ...o,
-              transform: t,
-              roomId: idPiece(roomIndexAt({ x: t[12], z: t[14] }, contours)),
-            };
-          }),
+              const p = placer({ x: t[12], z: t[14] });
+              t[12] = p.x;
+              t[14] = p.z;
+              return {
+                ...o,
+                transform: t,
+                roomId: idPiece(roomIndexAt({ x: t[12], z: t[14] }, contours)),
+              };
+            }),
+            walls,
+          ),
         ),
         walls,
       ), walls), walls);
@@ -12119,7 +12358,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La baie vitrée que RoomPlan a prise pour une porte (voir `baiesVitrees`),
       // et la porte collée à l'angle, dégagée du mur d'angle (voir
       // `baiesHorsDesAngles`).
-      let openings = baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, incomingObjects), walls), walls);
+      let openings = baiesHorsDesAngles(baiesVitrees(coulissantesDoubles(marquerLesPortes(portesVuesOuvertes(logique.openings, walls), r), walls, incomingObjects), walls, undefined, peserLaBaie(incomingObjects)), walls);
 
       // Détection automatique : les pièces sont les faces du graphe des murs.
       // Si rien ne se referme (scan trop partiel), tout tient en une pièce.
@@ -12135,14 +12374,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Les sièges regardent la pièce, pas le mur : voir `orienterLesSieges`.
       const objects: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
-          // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
-          reunirLesCanapesDAngle(sansMeublesEnDouble(incomingObjects.filter((o) => !placards.meublesDuPlacard.has(o.id)))).map((o) => ({
-            ...o,
-            roomId: `room-${roomIndexAt(
-              { x: o.transform[12], z: o.transform[14] },
-              shapes.map((s) => s.outline),
-            ) + 1}`,
-          })),
+          // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
+          rangerLeReleve(
+            // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
+            reunirLesCanapesDAngle(sansMeublesEnDouble(incomingObjects.filter((o) => !placards.meublesDuPlacard.has(o.id)))).map((o) => ({
+              ...o,
+              roomId: `room-${roomIndexAt(
+                { x: o.transform[12], z: o.transform[14] },
+                shapes.map((s) => s.outline),
+              ) + 1}`,
+            })),
+            walls,
+          ),
         ),
         walls,
       ), walls), walls);
@@ -13932,8 +14175,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...((cle === 'coulissante' || cle === 'galandage') && aDeuxVantaux(o) ? { vantaux: 2 as const, pivot: undefined } : {}),
         // Elle se range du côté où le mur a de la place, pas dans le refend.
         ...((cle === 'coulissante' || cle === 'galandage') && !coulisse(o) && !aDeuxVantaux(o) ? { pivot: coteLibre(o, murs, st.openings) } : {}),
-        // Une porte garde la teinte qu'on lui avait donnée.
-        teintePorte: f.type === 'door' ? o.teintePorte ?? f.teinte : undefined,
+        // Une porte garde sa teinte, le blanc d'office compris : on a changé son
+        // modèle, pas sa couleur. Le modèle ne donne la sienne qu'à ce qui n'en avait pas.
+        teintePorte: f.type !== 'door' ? undefined : o.type === 'door' ? o.teintePorte : f.teinte,
         open: undefined,
         height,
         yCenter: base + height / 2,
@@ -14222,6 +14466,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const ancre = ancresDeRotation.get(id);
       const depart =
         ancre && Math.hypot(ancre.apres.x - ici.x, ancre.apres.z - ici.z) < 1e-4 ? ancre.depart : ici;
+      // Ses chaises aussi reviennent où elles étaient au quatrième quart, si personne n'y a touché entre-temps.
+      const tablee =
+        ancre?.tablee && depart === ancre.depart && ancre.posees.every((c) => get().objects.includes(c))
+          ? ancre.tablee
+          : tableeDe(avant, get().objects);
       pushHistory(`rotate:${id}`);
       /*
         LE QUART DE TOUR RETOMBE D'APLOMB AVEC LES MURS — peaufinage MEUBLES :
@@ -14254,19 +14503,39 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         faisait pivoter entrait de 53 à 66 cm dans la maçonnerie. Le quart de
         tour finit comme un glisser, sous la même annulation.
       */
-      get().rangerMeuble(id, depart.x, depart.z, `rotate:${id}`);
+      const siennes = (tablee?.chaises ?? []).map((c) => c.id);
+      get().rangerMeuble(id, depart.x, depart.z, `rotate:${id}`, false, siennes);
+      get().suivreLaTable(tablee, `rotate:${id}`);
       const o = get().objects.find((x) => x.id === id);
-      if (o) ancresDeRotation.set(id, { depart, apres: { x: o.transform[12], z: o.transform[14] } });
+      if (o)
+        ancresDeRotation.set(id, {
+          depart,
+          apres: { x: o.transform[12], z: o.transform[14] },
+          tablee,
+          posees: get().objects.filter((x) => siennes.includes(x.id)),
+        });
     }),
 
     setObjectYaw: sansTraceSiRien<Parameters<ScanState['setObjectYaw']>>((id, yaw) => {
       if (!sontFinis(yaw) || estVerrouille(get().objects.find((o) => o.id === id))) return;
+      const tablee = tableeDe(get().objects.find((o) => o.id === id), get().objects);
       pushHistory(`yaw:${id}`);
       set({
         // Tourné à la main : plus aucun mur ne le retournera.
         objects: get().objects.map((o) => (o.id === id ? { ...(meubleTourne(o, yaw) ?? o), capAuto: undefined } : o)),
         dirty: true,
       });
+      get().suivreLaTable(tablee, `yaw:${id}`);
+    }),
+
+    suivreLaTable: sansTraceSiRien<Parameters<ScanState['suivreLaTable']>>((tablee, cle) => {
+      const st = get();
+      const table = tablee && st.objects.find((o) => o.id === tablee.table.id);
+      if (!tablee || !table) return;
+      const { walls } = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === table.roomId)) ?? st.niveauCourant);
+      const la = new Map(emmenerLesChaises(tablee, table, walls, facesDesMurs(walls), st.objects).map((c) => [c.id, c]));
+      pushHistory(cle);
+      set({ objects: st.objects.map((o) => la.get(o.id) ?? o), dirty: true });
     }),
 
     /**
@@ -14292,7 +14561,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (pose.retirer.length + pose.ceiling.length + pose.fixtures.length === 0) return;
       pushHistory('eclairage');
       const st = get();
-      set({ ...avecLaPose(st, pose), dirty: true });
+      set({ ...avecLaPose(st, { ...pose, ceiling: pose.ceiling.map(poseeParLApp), fixtures: pose.fixtures.map(poseeParLApp) }), dirty: true });
     },
 
     retirerLampes: (ids) => {
@@ -14355,6 +14624,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const essai = { ...obj, transform: t };
         return !st.objects.some((o) => o.id !== obj.id && seGenent(essai, o));
       };
+      // Une table se copie avec ses chaises, s'il y a la place pour toutes ; sinon seule, comme avant.
+      const tablee = contour ? tableeDe(obj, st.objects) : null;
+      if (tablee && contour) {
+        const { walls } = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === obj.roomId)) ?? st.niveauCourant);
+        const copie = placeDeLaCopie(tablee, walls, facesDesMurs(walls), contour, st.objects)?.map((o, i) => ({
+          ...o,
+          id: `mb-${Date.now()}-${i}${Math.random().toString(36).slice(2, 6)}`,
+        }));
+        if (copie) {
+          pushHistory(`copieMeuble:${copie[0].id}`);
+          set({ objects: [...st.objects, ...copie], dirty: true });
+          return copie[0].id;
+        }
+      }
       const cible =
         pas.find((p) => dansLaPiece(p) && libre(p)) ?? pas.find(dansLaPiece) ?? pas[0];
       const nouvel = `mb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -14418,7 +14701,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({ objects: st.objects.map((x) => (x.id === id ? neuf : x)), dirty: true });
       // Aux cotes du catalogue, il se range sous le même « Annuler ». Un meuble
       // relevé garde ses cotes : sa place est la mesure, il ne bouge pas.
-      if (!releve) get().rangerMeuble(id, t[12], t[14], undefined, true);
+      if (releve) return;
+      // Une table pour une autre : les chaises se replacent autour. Pour un lit, elles restent.
+      const tablee = neuf.category === 'table' ? tableeDe(o, st.objects) : null;
+      get().rangerMeuble(id, t[12], t[14], undefined, true, tablee?.chaises.map((c) => c.id));
+      get().suivreLaTable(tablee, `remplacer:${id}`);
     },
 
     removeObject: (id) => {
@@ -14443,21 +14730,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     alignerMeubles: sansTraceSiRien<Parameters<ScanState['alignerMeubles']>>((ids, mode, rot) => {
-      const meubles = get().objects.filter((o) => ids.includes(o.id));
-      const vers = cibleDAlignement(meubles, mode, rot);
+      const vers = cibleDAlignement(pourEux(ids), mode, rot);
       if (vers.size === 0) return;
       // Un seul point de reprise pour tout le geste ; chacun se range ensuite
       // comme au lâcher du doigt : le mur l'arrête, le voisin ne se traverse pas.
       pushHistory('alignerMeubles');
-      for (const [id, p] of vers) get().rangerMeuble(id, p.x, p.z, 'alignerMeubles', true);
+      rangerAvecSesChaises(vers, 'alignerMeubles');
     }),
 
     repartirMeubles: sansTraceSiRien<Parameters<ScanState['repartirMeubles']>>((ids, axe, rot) => {
-      const meubles = get().objects.filter((o) => ids.includes(o.id));
-      const vers = cibleDeRepartition(meubles, axe, rot);
+      const vers = cibleDeRepartition(pourEux(ids), axe, rot);
       if (vers.size === 0) return;
       pushHistory('repartirMeubles');
-      for (const [id, p] of vers) get().rangerMeuble(id, p.x, p.z, 'repartirMeubles', true);
+      rangerAvecSesChaises(vers, 'repartirMeubles');
     }),
 
     deplacerMeubles: sansTraceSiRien<Parameters<ScanState['deplacerMeubles']>>((ids, dx, dz, opts) => {
@@ -14469,22 +14754,33 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const cle = `deplacerMeubles:${[...ids].sort().join(',')}`;
       pushHistory(cle);
       const depart = (o: ObjectData) => opts?.depuis?.[o.id] ?? { x: o.transform[12], z: o.transform[14] };
-      if (opts?.ranger) {
-        for (const o of bougent) {
-          const d = depart(o);
-          get().rangerMeuble(o.id, d.x + dx, d.z + dz, cle, true);
-        }
-        return;
-      }
+      const en = (o: ObjectData, d: { x: number; z: number }): ObjectData => {
+        const p = depart(o);
+        const t = [...o.transform];
+        t[12] = p.x + d.x;
+        t[14] = p.z + d.z;
+        return { ...o, transform: t };
+      };
       const ensemble = new Set(bougent.map((o) => o.id));
+      /*
+        D'un bloc : c'est lui que le mur arrête (voir `deplacementDuBloc`), et
+        sous le doigt déjà. Retenu chacun pour soi, le groupe se serrait contre
+        le mur puis se rouvrait au lâcher. Les meubles d'à côté, eux, ne
+        l'arrêtent qu'au lâcher : on passe par-dessus en route.
+      */
+      const st = get();
+      const { murs, faces, pieces, contours } = mursDuBloc(st, niveauDe(st.rooms.find((r) => r.id === bougent[0].roomId)) ?? st.niveauCourant);
+      const [t0, p0] = [bougent[0].transform, depart(bougent[0])];
+      const enRoute = opts?.ranger ? undefined : { x: t0[12] - p0.x, z: t0[14] - p0.z };
+      const d = deplacementDuBloc(
+        bougent.map((o) => en(o, { x: 0, z: 0 })), { x: dx, z: dz }, murs, faces, contours, opts?.ranger ? st.objects : [], enRoute,
+      );
       set({
         objects: get().objects.map((o) => {
           if (!ensemble.has(o.id)) return o;
-          const d = depart(o);
-          const t = [...o.transform];
-          t[12] = d.x + dx;
-          t[14] = d.z + dz;
-          return { ...o, transform: t };
+          const la = en(o, d);
+          const chez = opts?.ranger && pieces.find((p) => pointInPolygon({ x: la.transform[12], z: la.transform[14] }, p.surface?.pts ?? []));
+          return chez ? { ...la, roomId: chez.roomId } : la;
         }),
         dirty: true,
       });
@@ -14539,6 +14835,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         C'est l'un des rares défauts qu'on ne signale jamais, parce qu'on
         croit avoir mal appuyé. Voir `annulerunefois`.
       */
+      const tablee = tableeDe(obj, st.objects);
       pushHistory(`moveObject:${id}`);
       /*
         EN LIBRE, LE MAGASIN N'ARBITRE PLUS.
@@ -14561,6 +14858,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           objects: st.objects.map((o) => (o.id === id && pose ? pose : o)),
           dirty: true,
         });
+        get().suivreLaTable(tablee, `moveObject:${id}`);
         return;
       }
       /*
@@ -14584,7 +14882,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         Le rabotage réversible qui vivait ici disparaît avec elles : les
         cotes rendues sont TOUJOURS celles du catalogue.
       */
-      get().rangerMeuble(id, x, z);
+      get().rangerMeuble(id, x, z, undefined, false, tablee?.chaises.map((c) => c.id));
+      get().suivreLaTable(tablee, `moveObject:${id}`);
     }),
 
     /*
@@ -14635,7 +14934,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pour changer une commode de pièce est LE geste que le doigt sait faire.
       Le ranger dans son ancienne pièce le ferait revenir sur ses pas.
     */
-    rangerMeuble: sansTraceSiRien<Parameters<ScanState['rangerMeuble']>>((id, x, z, cle, sansHistorique) => {
+    rangerMeuble: sansTraceSiRien<Parameters<ScanState['rangerMeuble']>>((id, x, z, cle, sansHistorique, saufEux) => {
       /*
         LA MÊME CLÉ QUE LE GLISSEMENT — le lâcher en est la QUEUE, pas un
         geste de plus.
@@ -14738,7 +15037,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const voisins = st.objects
         .filter((o) => o.id !== id && roomOf(o) === piece)
         // Tourner la table à manger la faisait sauter de 1,20 m, chassée par ses propres chaises.
-        .filter((o) => !(o.category === 'chair' && glisseDessous(o, obj)))
+        .filter((o) => !(o.category === 'chair' && glisseDessous(o, obj)) && !saufEux?.includes(o.id))
         .map((o) => ({
           cx: o.transform[12],
           cz: o.transform[14],
@@ -14982,9 +15281,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st0 = get();
       const o0 = st0.objects.find((o) => o.id === id);
       const centre = o0 ? horsDesMurs(st0, { ...o0, width, depth }) : null;
+      // Et ses voisins lui font place, ou l'arrêtent (`cederLaPlace`) : élargi contre le lave-linge, il entrait dedans.
+      const voisins = o0 ? duMemeEtageSansSesChaises(st0, o0) : [];
+      const tablee = tableeDe(o0, st0.objects);
+      const elargi = o0 && { ...o0, width, depth, transform: o0.transform.map((v, i) => (centre && i === 12 ? centre.x : centre && i === 14 ? centre.z : v)) };
+      const arrete =
+        o0 && voisinsQuiArretent(o0, voisins).some((x) => seGenent(elargi!, x))
+          ? cotesEntreVoisins(o0, width, depth, voisins, jeuDuNiveau(st0, niveauDe(st0.rooms.find((r) => r.id === o0.roomId))))
+          : null;
+      const pousses = new Map(arrete?.voisins.map((v) => [v.id, v]));
       set({
         objects: get().objects.map((o) => {
-          if (o.id !== id) return o;
+          if (o.id !== id) return pousses.get(o.id) ?? o;
+          if (arrete) return arrete.objet;
           const t = [...o.transform];
           if (centre) {
             t[12] = centre.x;
@@ -14997,6 +15306,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }),
         dirty: true,
       });
+      get().suivreLaTable(tablee, `resize:${id}`);
     }),
 
     calerMeuble: (id) => {
@@ -15008,6 +15318,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!cale) return;
       pushHistory(`caler:${id}`);
       set({ objects: st.objects.map((x) => (x.id === id ? cale : x)), dirty: true });
+    },
+
+    memeLargeur: (id) => {
+      const st = get();
+      const o = st.objects.find((x) => x.id === id);
+      if (!o || estVerrouille(o)) return;
+      const r = commeCeluiDuDessous(o, duMemeEtage(st, o), jeuDuNiveau(st, niveauDe(st.rooms.find((p) => p.id === o.roomId))));
+      // La garde AVANT le point de reprise : voir `annulerunefois`.
+      if (!r) return;
+      pushHistory(`memeLargeur:${id}`);
+      const poses = new Map([r.objet, ...r.voisins].map((x) => [x.id, x]));
+      set({ objects: st.objects.map((x) => poses.get(x.id) ?? x), dirty: true });
     },
 
     setObjectHeight: (id, height, base) => {
@@ -15057,6 +15379,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             if (!(h > 0.05)) return;
           }
         }
+        // Entre celui du dessous et celui du dessus : un meuble n'en traverse pas un autre.
+        const sol = solDesMurs(st0.walls);
+        const tient = hauteurEntreVoisins(o, h, b - sol, base !== undefined, duMemeEtage(st0, o), sol);
+        if (!tient) return;
+        h = tient.height;
+        b = tient.base + sol;
       }
       pushHistory(`objectHeight:${id}`);
       set({
@@ -16190,7 +16518,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         screen: 'result',
         // Deux plans du même jour ne portent pas le même nom (revue « Inès »).
         scanName: nomDuJour(
-          new Date().toLocaleDateString('fr-FR'),
+          jourEnLettres(new Date().getDate(), new Date().getMonth()),
           get().saves.map((x) => x.name),
         ),
         resultOrigin: 'scan',
@@ -16375,3 +16703,7 @@ export function simuler(action: (st: ScanState) => void): ScanState | null {
 export function cloreLeGesteDansLHistorique(): void {
   lastKey = '';
 }
+
+useScanStore.subscribe((st, avant) => {
+  if (st.rooms !== avant.rooms || st.screen !== avant.screen) direLesPiecesAPlacer(st);
+});

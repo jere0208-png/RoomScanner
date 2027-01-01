@@ -11,20 +11,25 @@
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import { DEBORD_COTE, DEBORD_DOIGT } from '../ui/bandeau';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
+import { ICONE_PINCEAU, ICONE_PLACER } from '../ui/iconesOuvertures';
 import { SOLAIRES } from '../ui/solaires';
-import { CarteDuMenu, IconeBandeau, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
+import { CarteDuMenu, MOT_DE_PASTILLE, useLuDansLeBandeau } from './StripBar';
 import { frCategory } from '../geometry/furniture';
 import { catalogItem } from '../geometry/catalogue';
 import type { PromptData } from './Sheet';
 import type { VerdictDePassage } from '../geometry/passage';
-import { PLAFOND_BARRE, type Palette } from '../theme';
+import { PLAFOND_BARRE, seConfond, type Palette } from '../theme';
 
 import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from '../geometry/alignement';
 import { lireMetres } from '../ui/saisieCote';
+import { useLecteurDEcran } from '../ui/annoncer';
 import { Presse } from './Presse';
+import { CroixFermer } from './CroixFermer';
+import { IconeDuMeuble } from './IconeDuMeuble';
 
 const fr2 = (v: number) => v.toFixed(2).replace('.', ',');
 
@@ -130,6 +135,9 @@ export function useRepetition(action: () => void) {
   return { demarrer, arreter };
 }
 
+/** La même consigne pour qui n'a pas le glissé : VoiceOver garde le doigt pour lire. */
+export const enParole = (phrase: string) => phrase.replace('faites glisser', 'déplacez');
+
 /** Une flèche qui répète tant qu'on la tient. */
 export function Fleche({
   nom,
@@ -189,18 +197,22 @@ export function ObjectBar({
   onHeight,
   onNudge,
   onPlacer,
-  onDupliquer,
   onRemplacer,
   passage,
   sol,
   onCaler,
+  nom = object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category),
+  onMemeLargeur,
   bloque,
+  retenu,
   onPassage,
   teinte,
   onTeinte,
   onMeridienne,
   onVerrou,
   onRecoller,
+  onFermer,
+  onHauteur,
 }: {
   object: ObjectData;
   /** Les styles de l'écran : le bandeau partage ceux des autres barres. */
@@ -226,8 +238,6 @@ export function ObjectBar({
    * flèches avancent d'un centimètre, et il fallait en compter quarante.
    */
   onPlacer?: () => void;
-  /** Un meuble de plus, le même : les chaises d'une table, deux chevets. */
-  onDupliquer?: () => void;
   /** Ce n'est pas ce meuble-là : le catalogue s'ouvre pour le remplacer, à sa place. */
   onRemplacer?: () => void;
   /**
@@ -252,6 +262,10 @@ export function ObjectBar({
    * l'on prévient : elle n'apparaît que si le calage change quelque chose.
    */
   onCaler?: () => void;
+  /** Son nom du catalogue — « Meuble TV », pas « Rangement » (revue « Théo ») —, ou celui que sa pile lui donne. */
+  nom?: string;
+  /** Un meuble haut au-dessus d'un meuble bas : ses deux bords sur les siens. */
+  onMemeLargeur?: { mot: string; faire: () => void };
   /**
    * LE NIVEAU DU SOL DU PLAN, dans le repère du scan (voir `solDesMurs`).
    * RoomPlan ne met pas le sol à zéro : sans lui, un frigo posé par terre se
@@ -260,6 +274,11 @@ export function ObjectBar({
   sol?: number;
   /** Le meuble heurte le battant d'une porte : la phrase qui le dit. */
   bloque?: string | null;
+  /**
+   * La mesure tapée n'est pas passée : la phrase qui dit quoi écarter. Elle
+   * prend la place des flèches, qui pousseraient CE meuble-ci.
+   */
+  retenu?: string | null;
   onPassage?: () => void;
   /**
    * LA COULEUR DU MEUBLE EN 3D — relevé du patron, point 9 de la réflexion
@@ -280,9 +299,23 @@ export function ObjectBar({
    * une poutre. Pour un caisson seulement (l'écran ne le passe qu'à lui).
    */
   onRecoller?: () => void;
+  /** La croix : les mesures se referment, la fiche du meuble revient. */
+  onFermer?: () => void;
+  onHauteur?: (h: number) => void;
 }) {
   const verrou = estVerrouille(object);
   const lu = useLuDansLeBandeau();
+  /*
+    AVEC VOICEOVER, LES FLÈCHES RESTENT : personne ne les prend pour celles du
+    voisin, chacune dit son nom, et sans elles il ne reste rien pour bouger le
+    meuble. La phrase passe au-dessus, sans le mot « glisser ».
+  */
+  const auLecteur = useLecteurDEcran();
+  const phrase = retenu ? (
+    <Text style={[local.bloque, { color: palette.dangerTexte }]} accessibilityLabel={enParole(retenu)} {...lu(2)}>
+      {retenu}
+    </Text>
+  ) : null;
   /** Le dessous du meuble, au-dessus du sol. */
   const pose = object.transform[13] - object.height / 2 - (sol ?? 0);
 
@@ -307,7 +340,7 @@ export function ObjectBar({
     mot?: string,
   ) => verrou ? (
     // Verrouillé : la cote se lit, elle ne s'ouvre plus.
-    <View style={[styles.clChamp, local.cote, local.fige]} accessibilityLabel={`${titre}, verrouillé`}>
+    <View style={[styles.clChamp, local.cote, local.fige]} accessible accessibilityLabel={`${titre}, verrouillé`}>
       {mot ? <Text style={styles.clMot} maxFontSizeMultiplier={PLAFOND_COTE}>{mot}</Text> : null}
       <Text style={styles.clValeur} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_COTE}>
         {fr2(valeur)}
@@ -323,7 +356,7 @@ export function ObjectBar({
         onPrompt({
           title: titre,
           subtitle:
-            sous ?? `${frCategory(object.category)} — la mesure se prend au sol.`,
+            sous ?? `${nom} — la mesure se prend au sol.`,
           value: fr2(valeur),
           unit: 'm',
           numeric: true,
@@ -374,12 +407,12 @@ export function ObjectBar({
       </Presse>
       {/* Le mot sous la pastille : voir `bandeauMot`. Il reste — un bouton
           muet se touche pour savoir, et c'est un relevé du patron. */}
-      <Text style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
+      <Text accessible={false} style={styles.bandeauMot} {...MOT_DE_PASTILLE}>{mot}</Text>
     </View>
   );
 
   return (
-    <CarteDuMenu style={styles.bandeau}>
+    <CarteDuMenu style={styles.bandeau} onHauteur={onHauteur}>
       {/*
         TROIS RANGÉES, ET RIEN N'EST PARTI — relevé du patron : « réduis le
         bloc d'édition de meuble comme tu peux intelligemment, il prend trop
@@ -403,20 +436,20 @@ export function ObjectBar({
         en lui retirant des réglages, ce n'est pas le réduire, c'est
         l'amputer.
       */}
-      <View style={[styles.bandeauEntete, local.entete]}>
-        <IconeBandeau icone={SOLAIRES.meubles} styles={styles} />
+      <View style={styles.bandeauEntete}>
+        <IconeDuMeuble meuble={object} teinte={palette.inkSoft} />
         {verrou ? (
           /* Le cadenas devant le nom : on sait pourquoi rien ne bouge. */
-          <View accessibilityLabel="Meuble verrouillé" style={local.cadenas}>
+          <View accessible accessibilityLabel="Meuble verrouillé" style={local.cadenas}>
             <Svg width={14} height={14} viewBox="0 0 24 24">
               <Path d={SOLAIRES.cadenas} fill={palette.amber} fillRule="evenodd" />
             </Svg>
           </View>
         ) : null}
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} {...lu(1)}>
-            {/* Son nom du catalogue — « Meuble TV », pas « Rangement » (revue « Théo »). */}
-            {object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category)}
+          {/* Un nom d'un seul mot se resserre : en très grand texte, « Réfrigérate / ur » se coupait. */}
+          <Text style={styles.bandeauTitre} {...lu(1)} numberOfLines={/[\s-]/.test(nom) ? 2 : 1} adjustsFontSizeToFit minimumFontScale={0.75}>
+            {nom}
           </Text>
         </View>
         {onTeinte && (
@@ -424,46 +457,51 @@ export function ObjectBar({
             accessibilityRole="button"
             accessibilityLabel="Couleur du meuble"
             hitSlop={10}
-            style={[local.teinte, { backgroundColor: teinte ?? palette.surface, borderColor: palette.lineStrong }]}
+            /* Un contour se lisait « choisi » ou « éteint » : il ne reste qu'aux
+               couleurs qui se perdraient sur la fiche. */
+            style={[
+              local.teinte,
+              { backgroundColor: teinte ?? palette.blueSoft },
+              !!teinte && seConfond(teinte, palette.surface) && { borderWidth: 1.5, borderColor: palette.lineStrong },
+            ]}
             onPress={onTeinte}>
             {!teinte && (
-              <Svg width={26} height={26} viewBox="0 0 22 22">
-                <Path d="M2 20 L20 2 M-2 12 L12 -2 M8 24 L24 8" stroke={palette.inkFaint} strokeWidth={1.4} />
+              <Svg width={17} height={17} viewBox="0 0 24 24">
+                <Path d={ICONE_PINCEAU} fill={palette.bleuTexte} fillRule="evenodd" />
               </Svg>
             )}
           </Presse>
         )}
-        {/* Les gestes ont leur ligne : la carte s'arrête avant le ✓, et à côté
-            d'eux le nom disparaissait. Ceux qui sont déjà autour du meuble
-            (pivoter, plusieurs, dupliquer, retirer) ne se répètent pas ici :
-            sur un petit iPhone, la carte cachait le meuble qu'on règle. */}
-        <View style={[styles.bandeauGestes, local.gestes]}>
-          {onPlacer && !verrou &&
-            geste('Placer au centimètre', 'Placer', SOLAIRES.metre, palette.blue, onPlacer)}
-          {/* Verrouillé, le bouton du plan laisse sa place au cadenas. */}
-          {onDupliquer && verrou &&
-            geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, palette.blue, onDupliquer)}
-          {onRemplacer &&
-            geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.blue, onRemplacer)}
-          {onRecoller && !verrou &&
-            geste('Contre un autre mur', 'Recoller', SOLAIRES.murs, palette.blue, onRecoller)}
-          {onMeridienne &&
-            geste(
-              onMeridienne.cote === 'droite' ? 'Méridienne à gauche' : 'Méridienne à droite',
-              onMeridienne.cote === 'droite' ? 'À gauche' : 'À droite',
-              onMeridienne.cote === 'droite' ? SOLAIRES.flecheGauche : SOLAIRES.flecheDroite,
-              palette.blue,
-              onMeridienne.basculer,
-            )}
-          {onVerrou &&
-            geste(
-              verrou ? 'Déverrouiller le meuble' : 'Verrouiller le meuble',
-              verrou ? 'Libérer' : 'Verrouiller',
-              verrou ? SOLAIRES.cadenas : SOLAIRES.cadenasOuvert,
-              verrou ? palette.amber : palette.blue,
-              () => onVerrou(!verrou),
-            )}
-        </View>
+        {onFermer && <CroixFermer nom="Fermer les mesures" onFermer={onFermer} style={local.croix} />}
+      </View>
+      {/* Les gestes ont leur ligne : la carte s'arrête avant le ✓, et à côté
+          d'eux le nom disparaissait. Hors de celle du nom : quand elle passait
+          à la ligne, en très grand texte la croix tombait seule dessous. Ceux
+          de sa fiche (tourner, dupliquer, plusieurs, retirer) ne se répètent
+          pas ici : sur un petit iPhone, la carte cachait le meuble qu'on règle. */}
+      <View style={[styles.bandeauGestes, local.gestes]}>
+        {onPlacer && !verrou &&
+          geste('Placer au centimètre', 'Placer', ICONE_PLACER, palette.bleuTexte, onPlacer)}
+        {onRemplacer &&
+          geste('Remplacer le meuble', 'Remplacer', SOLAIRES.meubler, palette.bleuTexte, onRemplacer)}
+        {onRecoller && !verrou &&
+          geste('Contre un autre mur', 'Recoller', SOLAIRES.murs, palette.bleuTexte, onRecoller)}
+        {onMeridienne &&
+          geste(
+            onMeridienne.cote === 'droite' ? 'Méridienne à gauche' : 'Méridienne à droite',
+            onMeridienne.cote === 'droite' ? 'À gauche' : 'À droite',
+            onMeridienne.cote === 'droite' ? SOLAIRES.flecheGauche : SOLAIRES.flecheDroite,
+            palette.bleuTexte,
+            onMeridienne.basculer,
+          )}
+        {onVerrou &&
+          geste(
+            verrou ? 'Déverrouiller le meuble' : 'Verrouiller le meuble',
+            verrou ? 'Libérer' : 'Verrouiller',
+            verrou ? SOLAIRES.cadenas : SOLAIRES.cadenasOuvert,
+            verrou ? palette.amber : palette.bleuTexte,
+            () => onVerrou(!verrou),
+          )}
       </View>
       {/*
         « ÇA PASSE » — relevé du patron : « l'info “passe par les portes” n'est
@@ -472,7 +510,7 @@ export function ObjectBar({
         patron l'a retiré (« enlève le “rentre” lors de la sélection d'un
         meuble ») : seule l'alerte s'affiche.
       */}
-      {((passage && !passage.ok) || bloque || onCaler) && (
+      {((passage && !passage.ok) || bloque || onCaler || onMemeLargeur || (retenu && auLecteur)) && (
         <View style={[local.verdicts, styles.bandeauFilet]}>
           {passage && !passage.ok && (
             <Presse
@@ -490,6 +528,21 @@ export function ObjectBar({
               </Text>
             </Presse>
           )}
+          {onMemeLargeur ? (
+            <Presse
+              accessibilityRole="button"
+              accessibilityLabel={onMemeLargeur.mot}
+              hitSlop={6}
+              style={[local.puce, { backgroundColor: `${palette.blue}1F` }]}
+              onPress={onMemeLargeur.faire}>
+              <Svg width={14} height={14} viewBox="0 0 24 24">
+                <Path d="M4 2v20M20 2v20M7 5h10v5H7zM7 14h10v5H7z" stroke={palette.bleuTexte} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+              </Svg>
+              <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                {onMemeLargeur.mot}
+              </Text>
+            </Presse>
+          ) : null}
           {onCaler ? (
             <Presse
               accessibilityRole="button"
@@ -498,7 +551,7 @@ export function ObjectBar({
               style={[local.puce, { backgroundColor: `${palette.blue}1F` }]}
               onPress={onCaler}>
               <Svg width={14} height={14} viewBox="0 0 24 24">
-                <Path d={SOLAIRES.centrer} fill={palette.blue} fillRule="evenodd" />
+                <Path d={SOLAIRES.centrer} fill={palette.bleuTexte} fillRule="evenodd" />
               </Svg>
               <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
                 Caler dans sa niche
@@ -506,17 +559,20 @@ export function ObjectBar({
             </Presse>
           ) : null}
           {bloque ? (
-            <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(1)}>
+            <Text style={[local.bloque, { color: palette.dangerTexte }]} {...lu(2)}>
               {bloque}
             </Text>
           ) : null}
+          {auLecteur && phrase}
         </View>
       )}
-      {(onNudge || verrou) && (
+      {(onNudge || verrou || retenu) && (
         /* Le filet passe ICI : au-dessus de ce qui règle, sous ce qui nomme.
            Voir `bandeauFilet`. */
         <View style={[styles.nudgeRow, styles.bandeauFilet, local.fleches]}>
-          {onNudge && !verrou && (
+          {retenu && !auLecteur ? (
+            <View style={local.placeDesFleches}>{phrase}</View>
+          ) : onNudge && !verrou && (
             <>
               {fleche('Déplacer vers le haut', 0, -1, SOLAIRES.flecheHaut)}
               {fleche('Déplacer vers la gauche', -1, 0, SOLAIRES.flecheGauche)}
@@ -527,7 +583,7 @@ export function ObjectBar({
               <Text style={styles.nudgeNote} maxFontSizeMultiplier={1}>1 cm · maintenir</Text>
             </>
           )}
-          {verrou && <Text style={[styles.nudgeNote, local.notePleine]} maxFontSizeMultiplier={PLAFOND_BARRE}>Verrouillé : il ne bouge plus.</Text>}
+          {verrou && !(retenu && !auLecteur) && <Text style={[styles.nudgeNote, local.notePleine]} maxFontSizeMultiplier={PLAFOND_BARRE}>Verrouillé : il ne bouge plus.</Text>}
         </View>
       )}
       {/*
@@ -566,7 +622,7 @@ export function ObjectBar({
               object.height,
               (v) => onHeight(v, undefined),
               undefined,
-              `${frCategory(object.category)} — du dessous au dessus.`,
+              `${nom} — du dessous au dessus.`,
               undefined,
               'H',
             )}
@@ -601,11 +657,13 @@ const local = StyleSheet.create({
   cote: { paddingHorizontal: 5, gap: 2 },
   /** Une cote verrouillée : lue, pas ouverte. */
   fige: { opacity: 0.6 },
-  entete: { flexWrap: 'wrap' },
+  croix: { marginLeft: 'auto' },
   gestes: { width: '100%', flexWrap: 'wrap', justifyContent: 'space-between' },
   cadenas: { marginRight: 4 },
   notePleine: { flexShrink: 1 },
   fleches: { gap: 5 },
+  /** La hauteur d'une flèche (`nudgeBtn`) : la phrase ne change pas celle de la fiche. */
+  placeDesFleches: { minHeight: 34, flexShrink: 1, justifyContent: 'center' },
   puce: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -623,7 +681,6 @@ const local = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    borderWidth: 1.5,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

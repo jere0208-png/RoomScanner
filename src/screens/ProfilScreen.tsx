@@ -18,11 +18,11 @@ import {
   ScrollView,
   StyleSheet,
   Switch,
-  Text,
   View,
   Linking,
   useWindowDimensions,
 } from 'react-native';
+import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { BackChevron } from '../components/BackChevron';
@@ -257,7 +257,7 @@ export function ProfilScreen() {
           </Presse>
         )}
 
-        <Text style={s.section}>Abonnement</Text>
+        <Text accessibilityRole="header" style={s.section}>Abonnement</Text>
         {/*
           LA CARTE DIT L'ÉTAT, PAS L'ENVIE.
 
@@ -394,7 +394,7 @@ export function ProfilScreen() {
           qu'il ajoute, en mots de particulier — quelqu'un qui hésite doit
           pouvoir trancher sans connaître la NF C 15-100.
         */}
-        <Text style={s.section}>Mon usage</Text>
+        <Text accessibilityRole="header" style={s.section}>Mon usage</Text>
         <View style={s.carteAbo}>
           <View style={s.aboTextes}>
             <Text style={s.aboTitre}>Mode Électricité</Text>
@@ -424,7 +424,7 @@ export function ProfilScreen() {
         */}
         {modeElec || pro ? (
           <>
-            <Text style={s.section}>Mon entreprise</Text>
+            <Text accessibilityRole="header" style={s.section}>Mon entreprise</Text>
             <Text style={s.sectionDit}>Remplace EchoPlan en tête de vos dossiers.</Text>
             {CHAMPS_ENTREPRISE.map((f) => (
               <Rangee
@@ -462,7 +462,7 @@ export function ProfilScreen() {
         */}
         {admin && (
           <>
-            <Text style={s.section}>Administrateur</Text>
+            <Text accessibilityRole="header" style={s.section}>Administrateur</Text>
             <View style={s.carteAbo}>
               <View style={s.aboTextes}>
                 <Text style={s.aboTitre}>Mode diagnostic</Text>
@@ -551,7 +551,7 @@ export function ProfilScreen() {
                         <Svg width={24} height={24} viewBox="0 0 24 24">
                           <Path
                             d={SOLAIRES.telephone}
-                            fill={actif ? c.blue : c.inkSoft}
+                            fill={actif ? c.bleuTexte : c.inkSoft}
                             fillRule="evenodd"
                           />
                         </Svg>
@@ -559,7 +559,7 @@ export function ProfilScreen() {
                         <ThemeGlyph
                           quoi={a.cle === 'dark' ? 'lune' : 'soleil'}
                           size={24}
-                          color={actif ? c.blue : c.inkSoft}
+                          color={actif ? c.bleuTexte : c.inkSoft}
                         />
                       )}
                     </View>
@@ -664,7 +664,7 @@ export function ProfilScreen() {
           </View>
         )}
 
-        <Text style={s.section}>Données et compte</Text>
+        <Text accessibilityRole="header" style={s.section}>Données et compte</Text>
         <Rangee
           s={s}
           c={c}
@@ -882,7 +882,7 @@ const themed = (c: Palette) =>
     aboSous: { color: c.inkSoft, fontSize: 12.5, marginTop: 2, lineHeight: 17 },
     // La date se lit d'un ton en dessous : c'est une précision, pas le
     // titre — mais elle porte la graisse, parce qu'on vient la chercher.
-    aboDate: { color: c.blue, fontSize: 12, fontWeight: '700', marginTop: 3 },
+    aboDate: { color: c.bleuTexte, fontSize: 12, fontWeight: '700', marginTop: 3 },
     aboAttente: { color: c.dangerTexte, fontSize: 12, fontWeight: '700', marginTop: 3 },
     // Le bouton de la carte est PLEIN et sombre, comme dans le design : sur
     // une carte blanche, c'est le seul contraste qui dit « touche ici ».
@@ -963,7 +963,7 @@ const themed = (c: Palette) =>
       ...shadowCard,
       shadowOpacity: 0.08,
     },
-    apparenceMotActif: { color: c.blue, fontWeight: '600' },
+    apparenceMotActif: { color: c.bleuTexte, fontWeight: '600' },
     rangee: {
       flexDirection: 'row',
       alignItems: 'center',

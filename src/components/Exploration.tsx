@@ -32,16 +32,16 @@ import {
   Modal,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
   type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RoomScanVisite, poserCameraDeVisite } from 'react-native-room-scan';
+import { RoomScanVisite, poserCameraDeVisite, quandLaCarteEstLibre } from 'react-native-room-scan';
 import { Iso3DView } from './Iso3DView';
 import { SOLAIRES } from '../ui/solaires';
 import { floorsOf, useScanStore } from '../store/scanStore';
@@ -56,7 +56,9 @@ import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { affinerSousLesLampes } from '../geometry/flaques';
-import { foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
+import { contexteDuPoint, foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
+import { empriseDe, luminaireDe } from '../geometry/luminaires';
+import { regardDArrivee } from '../geometry/arrivee';
 import { mixHex, pointInPolygon } from '../geometry/appearance';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../ui/maquette';
 import { hexDePeinture } from '../ui/peintures';
@@ -70,13 +72,15 @@ import {
 } from '../geometry/exploration';
 import { haptic, releaseHaptic } from '../ui/haptic';
 import { PLAFOND_TITRE } from './EnTetePage';
-import { estSombre, ombreBouton, PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
+import { estSombre, light, ombreBouton, PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { useFigePendantLeGeste } from '../store/geste';
 import { useImageSansLogo } from '../store/accountStore';
 import { usePriseDeVue } from '../ui/partageRendu';
 import { AlerteHote } from './AlerteHote';
 import { annoncer } from '../ui/annoncer';
 import { useReduceMotion } from '../ui/useReduceMotion';
+import { suivreOuverture, type Suivi3d } from '../ui/ouvertures3d';
+import { PLUS_LONG_QUE_PREVU, SECOURS_PREMIERE_IMAGE, premiereImageSure, usePlusLongQuePrevu } from '../ui/premiereImage';
 import { DELAI_EN_LISTE, Presse } from './Presse';
 
 /*
@@ -133,14 +137,6 @@ const ouvertureVerticale = (w: number, h: number) => {
   const demi = ((OUVERTURE_LARGEUR / 2) * Math.PI) / 180;
   return (2 * Math.atan(Math.tan(demi) * (h / w)) * 180) / Math.PI;
 };
-/**
- * LE REGARD PART UN PEU VERS LE SOL — 7°.
- *
- * C'est l'angle de quelqu'un qui entre dans une pièce : on regarde où l'on
- * met les pieds, et l'on voit le parquet, les meubles, la profondeur. Droit
- * devant, à hauteur d'œil, on ne voit que des murs.
- */
-const TANGAGE_DEPART = -0.12;
 /** Ce que le regard peut lever ou baisser : ni le plafond, ni les pieds. */
 const TANGAGE_MAX = 0.6;
 /**
@@ -179,17 +175,15 @@ const ARRET = 0.05;
 const VITESSE_NULLE = 0.05;
 /** La mini-carte suit à dix images par seconde : c'est un repère, pas un film. */
 const PERIODE_CARTE = 100;
-/**
- * L'ENTRÉE ATTEND LA PREMIÈRE IMAGE — revue « 3D / visite » : sur un grand
- * logement, la vue native reçoit tout le maillage et le bâtit avant sa
- * première image ; on ne voyait qu'un fond uni, qu'on prenait pour une
- * panne. Un voile de la couleur du ciel, la mini-carte et une ligne
- * « Préparation de la visite… » tiennent la place, puis la 3D apparaît en
- * fondu. Un binaire qui n'annonce pas sa première image lève le voile au
- * bout de deux secondes et demie : il ne doit jamais masquer une visite
- * déjà là.
- */
-export const SECOURS_PREMIERE_IMAGE = 2500;
+/*
+  L'ENTRÉE ATTEND LA PREMIÈRE IMAGE — revue « 3D / visite » : sur un grand
+  logement, la vue native reçoit tout le maillage et le bâtit avant sa première
+  image ; on ne voyait qu'un fond uni, ou un pré vide, qu'on prenait pour une
+  panne. Le voile, le plan du logement et « Préparation de la visite… » tiennent la
+  place, « Retour au plan » reste sous le doigt, puis la 3D apparaît en fondu. La
+  règle est celle de la maquette : voir `ui/premiereImage`.
+*/
+export { SECOURS_PREMIERE_IMAGE };
 /** Le fondu d'entrée : bref, de quoi ne pas voir la scène surgir d'un coup. */
 const FONDU_ENTREE = 180;
 /**
@@ -444,6 +438,75 @@ const MiniCarte = React.memo(function MiniCarte({
   );
 });
 
+/**
+ * SON LOGEMENT QUI VIENT — pendant que la visite se prépare, le voile montre le plan
+ * de la personne plutôt qu'un fond vide. Ses pièces respirent : l'écran vit. Ses
+ * murs foncent quand la maquette est prête et que la visite commence à se bâtir :
+ * une vraie étape, jamais une barre inventée.
+ */
+const TAILLE_VOILE = 200;
+const LogementQuiVient = React.memo(function LogementQuiVient({
+  murs,
+  ouvertures,
+  pieces,
+  commencee,
+  reduit,
+  teinte,
+}: {
+  murs: WallSeg[];
+  ouvertures: WallSeg[];
+  pieces: Pt[][];
+  /** La visite elle-même se bâtit. */
+  commencee: boolean;
+  reduit: boolean;
+  teinte: Palette;
+}) {
+  const souffle = useRef(new Animated.Value(0.5)).current;
+  useEffect(() => {
+    if (reduit) {
+      souffle.setValue(0.5);
+      return;
+    }
+    const vers = (toValue: number) => Animated.timing(souffle, { toValue, duration: 700, useNativeDriver: true });
+    const boucle = Animated.loop(Animated.sequence([vers(1), vers(0.25)]));
+    boucle.start();
+    return () => boucle.stop();
+  }, [reduit, souffle]);
+  const [dMurs, dPieces] = useMemo(() => {
+    const cadre = cadreDeLaCarte(murs, TAILLE_VOILE);
+    const ligne = (pts: Pt[]) =>
+      pts
+        .map((p, i) => {
+          const q = versLaCarte(cadre, p);
+          return `${i === 0 ? 'M' : 'L'}${q.x} ${q.y}`;
+        })
+        .join(' ');
+    return [
+      traitsDeLaCarte(murs, ouvertures).map((t) => ligne([t.a, t.b])).join(' '),
+      pieces.map((p) => `${ligne(p)} Z`).join(' '),
+    ];
+  }, [murs, ouvertures, pieces]);
+  return (
+    <View testID="logement-qui-vient" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.View style={{ opacity: souffle }}>
+        <Svg width={TAILLE_VOILE} height={TAILLE_VOILE}>
+          <Path d={dPieces} fill={teinte.blue} opacity={0.3} />
+        </Svg>
+      </Animated.View>
+      <Svg width={TAILLE_VOILE} height={TAILLE_VOILE} style={StyleSheet.absoluteFill}>
+        <Path
+          d={dMurs}
+          fill="none"
+          stroke={light.ink}
+          strokeWidth={3}
+          strokeLinecap="round"
+          opacity={commencee ? 0.8 : 0.35}
+        />
+      </Svg>
+    </View>
+  );
+});
+
 /** Les murs côté pièce de la visite (voir `palette`). */
 export const MURS_DE_LA_VISITE = '#F6F1E8';
 
@@ -514,6 +577,10 @@ export function Exploration({
     ],
   ));
   const partiesDesPieces = useMemo(() => roomParts(walls, rooms).filter((p) => p.surface), [walls, rooms]);
+  const contoursDesPieces = useMemo(
+    () => partiesDesPieces.map((p) => p.surface?.pts ?? []).filter((c) => c.length >= 3),
+    [partiesDesPieces],
+  );
   const piecesNommees = useMemo(
     () =>
       partiesDesPieces.map((p, i) => ({
@@ -568,6 +635,9 @@ export function Exploration({
     maison, soixante à cent millisecondes que personne ne voyait. Le calcul
     se fait à l'ouverture, derrière le voile d'entrée.
   */
+  /** L'instant où l'on entre : le calcul du logement compte dans l'attente. */
+  const demandee = useMemo(() => (visible ? Date.now() : 0), [visible]);
+  const suivi = useRef<Suivi3d | null>(null);
   const maille = useMemo(() => {
     if (!natif || !visible || walls.length === 0) return null;
     const { faces, meubles, appareils, ouvrages } = buildScene(walls, openings, objects, {
@@ -816,6 +886,16 @@ export function Exploration({
     regardBouge.current = false;
   };
 
+  /** Où l'on se tient, et la plus belle vue de la pièce depuis là (voir `arrivee`). */
+  const arriverDans = (roomId?: string) => regardDArrivee(pointDeDepart(walls, rooms, obstacles, undefined, roomId), {
+    walls, openings, rooms, objects, obstacles, roomId,
+    lampes: (ceiling ?? []).flatMap((c) => {
+      if (c.kind !== 'dcl' && c.kind !== 'applique') return [];
+      const h = Math.max(...walls.map((w) => w.height), 0) || 2.5;
+      const l = luminaireDe(c.luminaire, c.kind, contexteDuPoint(c.roomId, h, rooms, c.at, objects));
+      return [{ x: c.at.x, z: c.at.z, y: h - (l.descente ?? 0.15), rayon: l.descente ? empriseDe(l).large / 2 : 0 }];
+    }),
+  });
   /*
     À chaque entrée : au cœur de la pièce isolée, sinon de la plus grande,
     face à sa profondeur. On venait de réduire la maquette au bureau, et la
@@ -828,13 +908,12 @@ export function Exploration({
       return;
     }
     const d =
-      (pieceInitiale ? pointDeDepart(walls, rooms, obstacles, undefined, pieceInitiale) : null) ??
-      pointDeDepart(walls, rooms, obstacles);
+      (pieceInitiale ? arriverDans(pieceInitiale) : null) ?? arriverDans();
     if (!d) return;
     arreterTout();
     // `yaw` est un angle du plan (0 = x croissants) ; la 3D compte depuis
     // les z croissants. La conversion se fait ici, une fois.
-    pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: TANGAGE_DEPART };
+    pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: d.tangage };
     setVue({ ...pose.current });
     poserCarte({ ...pose.current });
     setEntree({ ...pose.current });
@@ -851,20 +930,46 @@ export function Exploration({
     Avec « Réduire les animations », il se retire d'un coup.
   */
   const reduit = useReduceMotion();
-  const vueNativeMontee = visible && walls.length > 0 && !!RoomScanVisite && !!maille;
+  const visitePrevue = visible && walls.length > 0 && !!RoomScanVisite && !!maille;
+  // Montée pendant que la maquette se prépare, elle figerait l'écran : le voile, lui, reste vivant.
+  const [carteLibre, setCarteLibre] = useState(false);
   const [premiereImage, setPremiereImage] = useState(false);
   const [voileLeve, setVoileLeve] = useState(false);
   const voileEntree = useRef(new Animated.Value(1)).current;
   useEffect(() => {
-    if (!vueNativeMontee) {
+    if (!visitePrevue) {
+      setCarteLibre(false);
       setPremiereImage(false);
       setVoileLeve(false);
       voileEntree.setValue(1);
       return;
     }
-    const h = setTimeout(() => setPremiereImage(true), SECOURS_PREMIERE_IMAGE);
-    return () => clearTimeout(h);
-  }, [vueNativeMontee, voileEntree]);
+    const ouverture = suivreOuverture('visite', demandee);
+    suivi.current = ouverture;
+    let la = true;
+    const libre = () => {
+      if (la) setCarteLibre(true);
+    };
+    if (typeof quandLaCarteEstLibre !== 'function' || !quandLaCarteEstLibre(libre)) libre();
+    // Le secours n'attend plus la maquette ; il ne lève le voile que si rien ne s'annonce.
+    const h = setTimeout(() => {
+      libre();
+      if (premiereImageSure()) return;
+      ouverture.secours();
+      setPremiereImage(true);
+    }, SECOURS_PREMIERE_IMAGE);
+    return () => {
+      la = false;
+      clearTimeout(h);
+      ouverture.quitter();
+    };
+  }, [visitePrevue, voileEntree, demandee]);
+  const vueNativeMontee = visitePrevue && carteLibre;
+  const tropLong = usePlusLongQuePrevu(visitePrevue && !premiereImage);
+  useEffect(() => {
+    if (tropLong) annoncer(PLUS_LONG_QUE_PREVU);
+  }, [tropLong]);
+
   useEffect(() => {
     if (!premiereImage) return;
     if (reduit) {
@@ -881,7 +986,10 @@ export function Exploration({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [premiereImage, voileEntree]);
   // Stable : la vue native ne doit recevoir aucune propriété nouvelle pour rien.
-  const surPremiereImage = useCallback(() => setPremiereImage(true), []);
+  const surPremiereImage = useCallback(() => {
+    suivi.current?.image();
+    setPremiereImage(true);
+  }, []);
 
   /*
     « ALLER DANS » : UN VOILE, LA POSE DESSOUS, LE NOM DE LA PIÈCE — voir
@@ -922,7 +1030,7 @@ export function Exploration({
     l'entrée : au cœur de la pièce, face à sa profondeur.
   */
   const allerDans = (roomId: string, nom: string) => {
-    const d = pointDeDepart(walls, rooms, obstacles, undefined, roomId);
+    const d = arriverDans(roomId);
     if (!d) return;
     haptic('leger');
     arreterTout();
@@ -931,7 +1039,7 @@ export function Exploration({
     const arriver = () => {
       // Un pouce posé pendant le voile est oublié : la pose repart d'ici.
       arreterTout();
-      pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: TANGAGE_DEPART };
+      pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: d.tangage };
       setVue({ ...pose.current });
       poserCarte({ ...pose.current });
       setEntree({ ...pose.current });
@@ -1193,7 +1301,7 @@ export function Exploration({
         {/* La 3D, à hauteur d'œil. Elle ne prend aucun doigt : les deux
             pouces sont pour la manette et le regard. */}
         <View ref={vueCapturee} collapsable={false} style={StyleSheet.absoluteFill} pointerEvents="none">
-          {visible && walls.length > 0 && RoomScanVisite && maille && (
+          {vueNativeMontee && RoomScanVisite && maille && (
             <RoomScanVisite
               style={StyleSheet.absoluteFill}
               maillage={maille.maillage}
@@ -1234,12 +1342,24 @@ export function Exploration({
         </View>
 
         {/* L'entrée : le ciel de la visite, et ce qui se prépare dessous. */}
-        {vueNativeMontee && !voileLeve && (
+        {visitePrevue && !voileLeve && (
           <Animated.View
             testID="voile-entree"
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, styles.voileEntree, { backgroundColor: fond, opacity: voileEntree }]}>
-            {!premiereImage && <Text style={styles.voileTexte}>Préparation de la visite…</Text>}
+            {!premiereImage && (
+              <>
+                <LogementQuiVient
+                  murs={walls}
+                  ouvertures={openings}
+                  pieces={contoursDesPieces}
+                  commencee={carteLibre}
+                  reduit={reduit}
+                  teinte={teinte}
+                />
+                <Text style={styles.voileTexte}>{tropLong ? PLUS_LONG_QUE_PREVU : 'Préparation de la visite…'}</Text>
+              </>
+            )}
           </Animated.View>
         )}
         {/* « Aller dans » : le voile du changement de pièce, transparent au repos. */}
@@ -1259,6 +1379,7 @@ export function Exploration({
         {/* Les deux pouces, une seule vue : voir « UN SEUL GESTE ». */}
         <View
           style={StyleSheet.absoluteFill}
+          accessible
           accessibilityLabel="Marcher et regarder"
           accessibilityHint="Pouce gauche pour marcher, pouce droit pour regarder"
           onStartShouldSetResponder={() => true}
@@ -1468,7 +1589,7 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
       ...ombreBouton,
     },
-    terminerTexte: { color: c.blue, fontSize: 16, fontWeight: '600' },
+    terminerTexte: { color: c.bleuTexte, fontSize: 16, fontWeight: '600' },
     hautDroite: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     /* Une colonne contre le bord droit : sa hauteur, voir `hauteurColonnePieces`.
        Le débord du haut et du bas tient dans la colonne (rembourrage). */
@@ -1560,8 +1681,9 @@ const getStyles = themedStyles((c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    voileEntree: { alignItems: 'center', justifyContent: 'center' },
-    voileTexte: { color: c.inkSoft, fontSize: 15, fontWeight: '600' },
+    voileEntree: { alignItems: 'center', justifyContent: 'center', gap: 20 },
+    // Le ciel du voile est clair dans les deux thèmes : l'encre aussi est la même.
+    voileTexte: { color: light.ink, fontSize: 15, fontWeight: '600', textAlign: 'center', maxWidth: 280 },
     nomDePiece: {
       position: 'absolute',
       top: '42%',

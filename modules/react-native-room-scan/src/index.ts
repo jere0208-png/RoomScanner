@@ -111,6 +111,12 @@ export interface ObjectData {
    */
   teinte?: string;
   /**
+   * LA TEINTE QU'UNE AMBIANCE LUI DONNE, sous celle que la personne choisit
+   * (voir `geometry/ambiances`). `null` : la personne lui a rendu sa couleur
+   * d'origine, aucune ambiance n'y touche plus.
+   */
+  accord?: { teinte: string; accent?: string; second?: string; bois?: string } | null;
+  /**
    * TAILLE DE RÉFÉRENCE, quand le meuble s'est ajusté à un recoin.
    *
    * Un meuble posé dans une niche plus étroite que lui s'y adapte au lieu
@@ -133,6 +139,27 @@ export interface ObjectData {
    * « StorageType:shelf »… Le modèle 3D s'en sert pour choisir sa forme.
    */
   attributes?: string[];
+  /** LE DESSUS D'UN MEUBLE BAS, case par case. Lu à la fin du scan, jamais gardé au plan (voir `geometry/cuisineRelevee`). */
+  plateau?: PlateauLu;
+  /** Où finit vraiment la façade d'un meuble haut, en mètres sous son dessus. Lue devant le mur (`geometry/facades`), jamais gardée. */
+  facade?: number;
+  /** Une hotte vue au-dessus de ce meuble bas : de `u0` à `u1` sur sa largeur (x local, m). Même lecture. */
+  hotte?: { u0: number; u1: number };
+}
+
+/**
+ * LE DESSUS D'UN MEUBLE BAS, vu par l'iPhone (`RoomScanDessus.swift`). Ligne par
+ * ligne, de la façade au mur ; de gauche à droite sur sa largeur (x local).
+ */
+export interface PlateauLu {
+  cols: number;
+  rows: number;
+  /** La clarté de chaque case, 0 à 255 ; −1 : pas assez vue. */
+  clarte: number[];
+  /** Part des vues (%) où la surface est plus basse que le plan : la cuve d'un évier. */
+  creux?: number[];
+  /** Part des vues (%) où le LiDAR n'était sûr de rien. Pour le diagnostic : rien ne s'en décide encore. */
+  muets?: number[];
 }
 
 /** Relevé colorimétrique du sol de la pièce. */
@@ -266,6 +293,28 @@ export interface FilDuRelief {
  * supposer ici : le relief est-il allumé, par qui, que coûte-t-il, et quelle
  * matière voit les coffres (voir `RoomScanRelief.swift`).
  */
+/**
+ * CE QU'ARKIT A FAIT APRÈS UN APPEL OU UNE PAUSE, et comment les passages se sont
+ * réunis : ce qu'aucun essai ne dit sans iPhone (natif : `FilDuRetour`, `Reperes.accord`).
+ */
+export interface ReprisesDuScan {
+  interrompu?: boolean;
+  /** Ce qu'a rendu l'iPhone : gardé, refusé, ou écarté pour ce défaut. */
+  reunion?: 'gardee' | 'refusee' | 'travers' | 'biais' | 'recouvre';
+  /** Chaque passage face au précédent : mètres de mur commun, part en travers (%), ouvertures. */
+  passages?: { coupe: boolean; commun: number; travers: number; memes: number; contraires: number }[];
+  retours?: {
+    cause: 'fond' | 'pause';
+    /** Secondes hors de l'app. */
+    absence: number;
+    /** Il s'est cherché, puis retrouvé sans repartir de zéro. */
+    retrouve: boolean;
+    /** Le plus grand pas de la caméra en un dixième de seconde (cm) : des mètres, et l'origine a bougé. */
+    saut: number;
+    suivi: { etat: 'absent' | 'demarre' | 'relocalise' | 'limite' | 'normal'; a: number }[];
+  }[];
+}
+
 export interface MesuresDuScan {
   secondes: number;
   relief: {
@@ -309,6 +358,44 @@ export interface MesuresDuScan {
     nousParImage: number;
     nousPire: number;
   };
+  /**
+   * LA PIÈCE QUI S'ALLUME par-dessus le scan : ce qu'elle a coûté, et si elle
+   * s'est retirée d'elle-même (« ecran » : trois secondes lentes ; « couche » : nettement
+   * plus lentes avec elle que sans ; « camera » ; « chaleur » ; « panne » : le
+   * relevé d'avant s'est arrêté net pendant qu'elle dessinait).
+   * Les deux cadences se comparent : seconde médiane avec dessin, et sans.
+   */
+  habillage?: {
+    allume: boolean;
+    retire?: 'ecran' | 'couche' | 'camera' | 'chaleur' | 'panne';
+    /** À la combientième seconde. */
+    retireA?: number;
+    secondesAvec: number;
+    secondesSans: number;
+    imagesAvec?: number;
+    imagesSans?: number;
+    elements: number;
+    vagues: number;
+    vibrations: number;
+    etiquettes: number;
+    /** Endroits entourés de quatre coins, et combien ont été lus. */
+    endroits?: number;
+    endroitsLus?: number;
+    /** Les noms dits, dans l'ordre. */
+    noms?: string[];
+    /** Chaque endroit : à quelle seconde, combien de temps, sa part lue (%), et comment il a fini. */
+    suites?: {
+      quoi: 'dessus' | 'angle' | 'trou' | 'plafond';
+      a: number;
+      duree: number;
+      lu: number;
+      fin: 'lu' | 'bloque' | 'dehors' | 'long' | 'coupe';
+    }[];
+    /** Images dessinées, et ce que chacune prend au fil principal (ms) : moyenne, pire. */
+    images: number;
+    temps?: number;
+    pireTemps?: number;
+  };
   /** Secondes de suivi limité. */
   suiviLimite: number;
   /** 0 frais, 1 tiède, 2 chaud, 3 brûlant. */
@@ -330,11 +417,17 @@ export interface MesuresDuScan {
     travailPire: number;
     /** Écartées avant tout travail : la main bougeait trop. */
     filees?: number;
+    /** Vues au moment où la main s'arrêtait. */
+    calmes?: number;
+    /** Durée de pose médiane (ms) : longue, c'est la nuit qui file ; courte, c'est la main. */
+    pose?: number;
     /** Ce que vaut chaque photo gardée, pour régler les seuils (quarante au plus). */
     vues?: JugementDePhoto[];
   };
   /** De « Terminer » au relevé rendu (ms). */
   attente?: number;
+  /** Seulement au diagnostic que la personne envoie elle-même (voir `dernierScanAEnvoyer`). */
+  reprises?: ReprisesDuScan;
   lecture?: {
     murs: number;
     mursNonOrientes: number;
@@ -570,11 +663,15 @@ export interface ScanResult {
    * appel) : ils manquent au plan, et l'app le dit.
    */
   passagesPerdus?: number;
+  /** Ce qu'on peut dire de ces passages : une pièce, peut-être une pièce, ou une partie. */
+  manque?: 'piece' | 'peutEtre' | 'partie';
   /**
    * LES PORTES QUI DONNENT SUR CE QUI N'A ÉTÉ VU QUE PAR ELLES — posé côté JS
    * (`geometry/traversee`) : la pièce derrière n'est pas relevée.
    */
   portesVersNonReleve?: string[];
+  /** LES « PORTES » DONT LA PROFONDEUR EST CELLE D'UNE VITRE — posé côté JS (`geometry/baieOuPorte`). */
+  vitres?: string[];
   /**
    * CE QUE ROOMPLAN DIT DE CHAQUE PIÈCE (iOS 17) : son type
    * (`kitchen`, `bathroom`, `bedroom`, `livingRoom`, `diningRoom`,
@@ -778,6 +875,22 @@ export function passerLaMaquette(
   return true;
 }
 
+/**
+ * QUAND PLUS AUCUNE VUE 3D NE SE PRÉPARE. SceneKit n'a qu'un verrou pour toutes ses
+ * scènes : tant que la carte graphique prépare la maquette, créer la visite fige
+ * l'écran (5 à 7 s mesurées sur l'iPhone simulé, 01/01/2027). Rend `false` sans
+ * régie : `libre` ne sera jamais appelé.
+ */
+export function quandLaCarteEstLibre(libre: () => void): boolean {
+  if (!laCarteSeDit()) return false;
+  NativeModules.RoomScanVisiteRegie.carteLibre(libre);
+  return true;
+}
+
+/** Ce binaire sait dire quand la carte graphique est libre (voir `quandLaCarteEstLibre`). */
+export const laCarteSeDit = (): boolean =>
+  Platform.OS === 'ios' && !!NativeModules.RoomScanVisiteRegie?.carteLibre;
+
 /** La levée de la maquette au retour d'un scan, posée directement. */
 export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): boolean {
   const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
@@ -785,6 +898,18 @@ export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): 
   regie.levee(cle, levee, solY);
   return true;
 }
+
+/** Guette le plus long gel de l'écran, jusqu'à `finirLaVeille`. `false` sans régie. */
+export function commencerLaVeille(id: number): boolean {
+  const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
+  if (!regie?.veiller) return false;
+  regie.veiller(id);
+  return true;
+}
+
+/** Rend le plus long gel (ms), ou `null` si l'app est passée au fond entre-temps. */
+export const finirLaVeille = (id: number, gel: (ms: number | null) => void): void =>
+  NativeModules.RoomScanVisiteRegie.finDeVeille(id, gel);
 
 /**
  * Émetteur d'événements du scan : 'onScanUpdate', 'onInstruction',
@@ -878,6 +1003,19 @@ export const diagnosticEvents = new NativeEventEmitter(
   Platform.OS === 'ios' ? NativeModules.RoomScanDiagnostic : undefined,
 );
 
+/** Une réponse par mur lu en direct. Mètres, repère de la session ARKit (Y en haut). */
+export interface LectureEnDirect {
+  /** Stable d'une lecture à l'autre, même si RoomPlan renomme le mur. */
+  cle: string;
+  /** Un « retour » ne s'affiche pas : son lecteur est éteint tant que le contre-expert ne l'a pas admis. */
+  quoi: 'coffre' | 'retour';
+  etat: 'sur' | 'aVoir' | 'rien';
+  /** Si « sur » : la boîte entière, son centre, l'axe de sa largeur à plat, ses trois mesures. */
+  volume?: { centre: [number, number, number]; axe: [number, number]; largeur: number; hauteur: number; avance: number };
+  /** Si « aVoir » : l'endroit qui manque, et ce qu'on y cherche. */
+  manque?: { centre: [number, number, number]; axe: [number, number]; largeur: number; quoi: 'plafond' | 'dessous' };
+}
+
 export const RoomScan = {
   /** false = pas de LiDAR (iOS) ou pas d'ARCore (Android). */
   isSupported: (): Promise<boolean> =>
@@ -924,6 +1062,12 @@ export const RoomScan = {
   abandon: (): void =>
     RoomScanModule?.abandonRoomScan ? RoomScanModule.abandonRoomScan() : RoomScanModule.pauseRoomScan(),
   resume: (): void => RoomScanModule.resumeRoomScan(),
+  /**
+   * CE QUE LE LECTEUR DE COFFRES A COMPRIS PENDANT LE SCAN : l'écran allume le
+   * coffre et dit son nom, ou entoure ce qui manque. Seulement les murs
+   * relus : un mur absent garde ce qu'on en montrait. Un binaire d'avant l'ignore.
+   */
+  montrerEnDirect: (lectures: LectureEnDirect[]): void => RoomScanModule?.montrerEnDirect?.(lectures),
 
   /**
    * LE RELEVÉ D'UN SCAN COUPÉ NET (l'app s'est fermée en plein balayage), tel
