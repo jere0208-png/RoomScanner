@@ -1,0 +1,21 @@
+name: Typage Swift
+on:
+  push:
+    branches: ["essai/typage*"]
+permissions:
+  contents: read
+jobs:
+  typage:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s /Applications/Xcode_26.3.app
+      - run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          C=arm64-apple-ios16.0
+          xcrun swiftc -target $C -sdk $SDK -emit-module -module-name React tools/typage/React.swift -emit-module-path React.swiftmodule
+          xcrun swiftc -typecheck -swift-version 5 -target $C -sdk $SDK -I . modules/react-native-room-scan/ios/*.swift 2> tout.txt || true
+          echo "--- RoomScanVisite"; grep 'RoomScanVisite.swift.*\(error\|warning\):' tout.txt || echo aucun
+          echo "--- autres erreurs"; grep 'error:' tout.txt | grep -v 'RoomScanVisite.swift' | head -20 || true
+          ! grep -q 'RoomScanVisite.swift.*error:' tout.txt
