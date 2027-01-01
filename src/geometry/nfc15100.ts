@@ -140,7 +140,7 @@ export function estCuisine(name: string, kind?: RoomKind | null, equipee = false
 }
 
 /** Ce qui fait une cuisine, où qu'on le pose : la plaque, le four, l'évier, le plan. */
-const EQUIPEMENT_DE_CUISINE = /stove|cooktop|oven|sink|counter/i;
+export const EQUIPEMENT_DE_CUISINE = /stove|cooktop|oven|sink|counter/i;
 
 /**
  * UNE PIÈCE ÉQUIPÉE EN CUISINE : un de ses meubles (au centre dans son

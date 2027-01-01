@@ -8,7 +8,8 @@
 import type { ObjectData } from 'react-native-room-scan';
 import { voisinsEcartes, type Lieu } from './cederLaPlace';
 import { glisseDessous, solDesMurs } from './floorplan';
-import { nomDuMeuble } from './furniture';
+import { nomDuMeuble, type RoomKind } from './furniture';
+import { EQUIPEMENT_DE_CUISINE, estCuisine, roomUse } from './nfc15100';
 import { seGenent } from './niche';
 
 /** Son dessous au-dessus d'un mètre dix : on passe dessous, c'est un meuble haut. */
@@ -31,17 +32,37 @@ export function surLaMemePlace(o: ObjectData, x: ObjectData): boolean {
 export const pileDuMeuble = (o: ObjectData, objets: readonly ObjectData[]): ObjectData[] =>
   objets.filter((x) => x.id === o.id || surLaMemePlace(o, x));
 
+/** Les pièces du plan, de quoi dire si l'on est dans une cuisine. */
+export type PiecesNommees = readonly { id: string; name?: string; kind?: RoomKind | null }[];
+
 /**
- * SON NOM DANS LA PILE. Le scan appelle « Rangement » le meuble haut comme le
- * meuble bas : sa hauteur les distingue. Un nom donné ou du catalogue reste,
- * et un rangement seul garde le sien.
+ * UN RANGEMENT BAS POSÉ AU SOL D'UNE CUISINE — tranché par les superviseurs :
+ * il s'appelle « Meuble bas », empilé ou non. Glissé loin du meuble haut, il
+ * redevenait « Rangement » sous le doigt. Dans une cuisine ouverte, il a la
+ * hauteur et la profondeur d'un plan de travail : le meuble TV garde son nom.
  */
-export function nomDansLaPile(o: ObjectData, objets: readonly ObjectData[], sol: number): string {
-  if (o.nom || o.modele || !estUnRangement(o) || pileDuMeuble(o, objets).length < 2) return nomDuMeuble(o);
-  const bas = basDuMeuble(o, sol);
-  if (bas >= EN_HAUT) return 'Meuble haut';
-  return bas < 0.3 && o.height <= 1.05 ? 'Meuble bas' : nomDuMeuble(o);
+function estMeubleBas(o: ObjectData, objets: readonly ObjectData[], sol: number, rooms: PiecesNommees): boolean {
+  if (o.nom || o.modele || !estUnRangement(o) || o.height > 1.05 || basDuMeuble(o, sol) >= 0.3) return false;
+  const piece = rooms.find((r) => r.id === o.roomId);
+  const [name, kind] = [piece?.name ?? '', piece?.kind];
+  if (roomUse(name, kind) === 'cuisine') return true;
+  const equipee = objets.some((x) => x.roomId === o.roomId && EQUIPEMENT_DE_CUISINE.test(x.category));
+  return estCuisine(name, kind, equipee) && o.height >= 0.7 && o.depth >= 0.45;
 }
+
+/**
+ * SON NOM SUR LE PLAN. Le scan appelle « Rangement » le meuble haut comme le
+ * meuble bas : sa hauteur les distingue. Un nom donné ou du catalogue reste.
+ */
+export function nomDansLaPile(o: ObjectData, objets: readonly ObjectData[], sol: number, rooms: PiecesNommees): string {
+  if (estMeubleBas(o, objets, sol, rooms)) return 'Meuble bas';
+  if (o.nom || o.modele || !estUnRangement(o) || pileDuMeuble(o, objets).length < 2) return nomDuMeuble(o);
+  return basDuMeuble(o, sol) >= EN_HAUT ? 'Meuble haut' : nomDuMeuble(o);
+}
+
+/** Les mêmes meubles, le « Meuble bas » nommé : pour le mur de face, le PDF et la fiche de la pièce, qui n'ont que la catégorie. */
+export const avecSonNom = (objets: readonly ObjectData[], sol: number, rooms: PiecesNommees): ObjectData[] =>
+  objets.map((o) => (estMeubleBas(o, objets, sol, rooms) ? { ...o, nom: 'Meuble bas' } : o));
 
 export interface BoiteDeFace {
   id: string;
@@ -79,8 +100,14 @@ export function faceDeLaPile(pile: readonly ObjectData[], sol: number, tour = 0)
  * place, du dessus et du dessous, à gauche et à droite ; au même endroit, ou à
  * plus de deux, par leur rang dans la liste.
  */
-export function nomsDeLaPile(pile: readonly ObjectData[], objets: readonly ObjectData[], sol: number, tour = 0): Map<string, string> {
-  const noms = new Map(pile.map((o) => [o.id, nomDansLaPile(o, objets, sol)]));
+export function nomsDeLaPile(
+  pile: readonly ObjectData[],
+  objets: readonly ObjectData[],
+  sol: number,
+  rooms: PiecesNommees,
+  tour = 0,
+): Map<string, string> {
+  const noms = new Map(pile.map((o) => [o.id, nomDansLaPile(o, objets, sol, rooms)]));
   const face = faceDeLaPile(pile, sol, tour);
   for (const nom of new Set(noms.values())) {
     const pareils = face.filter((b) => noms.get(b.id) === nom);

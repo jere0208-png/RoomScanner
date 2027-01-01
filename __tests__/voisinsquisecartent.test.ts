@@ -33,6 +33,8 @@ const chevet = (id: string, x: number, plus: Record<string, unknown> = {}) => me
 const A = chevet('a', 1.575);
 const B = chevet('b', 3.425);
 
+const CUISINE = [{ id: 'r', name: 'Cuisine', kind: 'kitchen' as const }];
+
 const st = () => useScanStore.getState();
 const poser = (objects: ObjectData[], openings: unknown[] = [], fixtures: unknown[] = []) =>
   useScanStore.setState({
@@ -46,7 +48,7 @@ const elargir = (w: number) => st().resizeObject('lit', w, 2);
 const phrase = (w: number) => {
   const avant = st().objects;
   elargir(w);
-  return phraseDuRetenu(avant[0], le('lit'), { width: w, depth: 2 }, avant, SOL);
+  return phraseDuRetenu(avant[0], le('lit'), { width: w, depth: 2 }, avant, SOL, []);
 };
 /** Rien n'a été poussé, et le lit a pris la place qu'il y avait. */
 const rienPousse = (autres: ObjectData[], w = 1.66) => {
@@ -222,7 +224,7 @@ it('au hasard : rien ne se traverse de plus, et seuls les voisins touchés ont b
 
 describe('La phrase dit la mesure et quoi faire', () => {
   const dit = (o: ObjectData, voisin: ObjectData, voulu: object, obtenu: object) =>
-    phraseDuRetenu(o, { ...o, ...obtenu } as ObjectData, voulu, [o, voisin], SOL);
+    phraseDuRetenu(o, { ...o, ...obtenu } as ObjectData, voulu, [o, voisin], SOL, CUISINE);
   const voisin = (category: string, plus: Record<string, unknown> = {}) => meuble('v', category, 3.5, 0.6, 0.6, 1.9, plus);
   it.each([
     ['storage', { modele: 'armoire' }, 'déplacez l’armoire 2 portes.'],
@@ -240,13 +242,13 @@ describe('La phrase dit la mesure et quoi faire', () => {
     const haut = meuble('haut', 'storage', 2, 1, 0.36, 0.72, {}, 1.45);
     poser([bas, haut]);
     st().setObjectHeight('bas', 1.6);
-    expect(phraseDuRetenu(bas, le('bas'), { height: 1.6 }, [bas, haut], SOL)).toBe('1,45 m au plus : remontez le meuble haut.');
+    expect(phraseDuRetenu(bas, le('bas'), { height: 1.6 }, [bas, haut], SOL, CUISINE)).toBe('1,45 m au plus : remontez le meuble haut.');
     poser([bas, haut]);
     st().setObjectHeight('haut', undefined, 0.5);
-    expect(phraseDuRetenu(haut, le('haut'), { base: 0.5 }, [bas, haut], SOL)).toBe('0,90 m au moins : le meuble bas est juste dessous.');
+    expect(phraseDuRetenu(haut, le('haut'), { base: 0.5 }, [bas, haut], SOL, CUISINE)).toBe('0,90 m au moins : le meuble bas est juste dessous.');
     const four = meuble('four', 'oven', 2, 0.5, 0.4, 0.3, {}, 0.9);
     poser([bas, four, haut]);
     st().setObjectHeight('four', undefined, 1.4);
-    expect(phraseDuRetenu(four, le('four'), { base: 1.4 }, [bas, four, haut], SOL)).toBe('1,15 m au plus : remontez le meuble haut.');
+    expect(phraseDuRetenu(four, le('four'), { base: 1.4 }, [bas, four, haut], SOL, CUISINE)).toBe('1,15 m au plus : remontez le meuble haut.');
   });
 });

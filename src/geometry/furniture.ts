@@ -363,6 +363,8 @@ export function nomDuMeuble(
     depth?: number;
     height?: number;
     attributes?: string[];
+    /** Son dessous au-dessus du sol, quand on le connaît : accroché, il n'est pas un « Meuble bas ». */
+    base?: number;
   },
   piece?: RoomKind | null,
 ): string {
@@ -383,7 +385,7 @@ export function nomDuMeuble(
   la forme ne tranche pas : le nom de la catégorie reste.
 */
 function nomParLaForme(
-  o: { category?: string; width?: number; depth?: number; height?: number; attributes?: string[] },
+  o: { category?: string; width?: number; depth?: number; height?: number; attributes?: string[]; base?: number },
   piece?: RoomKind | null,
 ): string | null {
   const w = o.width ?? 0;
@@ -412,7 +414,7 @@ function nomParLaForme(
   if (kind !== 'storage') return null;
   if (cuisine) {
     if (h >= 1.8) return 'Colonne';
-    if (h >= 0.7 && h <= 1.05 && d >= 0.45) return 'Meuble bas';
+    if (h >= 0.7 && h <= 1.05 && d >= 0.45 && (o.base ?? 0) < 0.3) return 'Meuble bas';
     if (h <= 1.0 && d < 0.45) return 'Meuble haut';
     return null;
   }

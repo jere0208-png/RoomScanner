@@ -92,7 +92,7 @@ import {
   interiorSide,
   wallFace,
 } from '../geometry/electrical';
-import { frCategory, meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme } from '../geometry/furniture';
+import { frCategory, meridienneDe, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { estUnCaisson } from '../geometry/caisson';
 import type { DepartDuMur, Visee } from '../geometry/traceMurs';
 import { CalqueTrace } from './CalqueTrace';
@@ -4499,7 +4499,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     return {
       cle: `meuble:${id}`,
       meuble: id,
-      libelle: o ? nomDuMeuble(o) : 'Meuble',
+      libelle: o ? nomDansLaPile(o, objects, solDesMurs(walls), toutesLesPieces) : 'Meuble',
       genre: o ? `${o.width.toFixed(2)} × ${o.depth.toFixed(2)} m`.replace(/\./g, ',') : 'Meuble',
       icone: (
         <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -4538,7 +4538,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const demander = (p: { x: number; y: number }, cibles: CibleDuPlan[]) => {
     const pile = objects.filter((o) => cibles.some((x) => x.meuble === o.id));
     const sol = solDesMurs(walls);
-    const noms = nomsDeLaPile(pile, objects, sol, tourDuPlan());
+    const noms = nomsDeLaPile(pile, objects, sol, toutesLesPieces, tourDuPlan());
     const rang = new Map(faceDeLaPile(pile, sol).map((b, i) => [b.id, i]));
     haptic('leger');
     setTenuSurLaCarte(null);
@@ -5199,7 +5199,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               const w = f.width * mTraits.scale;
               const d = f.depth * mTraits.scale;
               // Dans une pile, VoiceOver disait deux fois « Meuble Rangement ».
-              const nom = nomDansLaPile(o, objects, sol);
+              const nom = nomDansLaPile(o, objects, sol, toutesLesPieces);
               return (
                 <Rect
                   key={`prise-${f.id}`}
@@ -5224,7 +5224,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             })}
       </>
     );
-  }, [onSelectObject, prenable, editable, objects, walls, partOf, facesPlan, mTraits, rotTraits]);
+  }, [onSelectObject, prenable, editable, objects, walls, toutesLesPieces, partOf, facesPlan, mTraits, rotTraits]);
 
   const coucheDesMassifs = useMemo(() => {
     if (!mTraits) return null;

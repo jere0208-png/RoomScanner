@@ -42,7 +42,7 @@ import { surfacesHabitables } from '../geometry/habitable';
 import { accrocher, texteDeMesure } from '../geometry/regle';
 import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
-import { DecorSheet, nomDuMeuble } from '../components/DecorSheet';
+import { DecorSheet } from '../components/DecorSheet';
 import { EclairageSheet } from '../components/EclairageSheet';
 import { LuminaireDuPlan } from '../components/LuminaireSheet';
 import { interrupteurAPoser, seRemplace } from '../geometry/pieceAEclairer';
@@ -187,9 +187,9 @@ import {
   wetZones,
 } from '../geometry/volumes';
 import { buyingList, pullSchedule } from '../geometry/conduits';
-import { frCategory, meridienneDe } from '../geometry/furniture';
+import { meridienneDe } from '../geometry/furniture';
 import { phraseDuRetenu } from '../geometry/cederLaPlace';
-import { commeCeluiDuDessous, nomDansLaPile } from '../geometry/empiles';
+import { avecSonNom, commeCeluiDuDessous, nomDansLaPile } from '../geometry/empiles';
 import { pieceDuMeubleDansLePlan } from '../geometry/exploration';
 import {
   battantsDesPortes,
@@ -3460,7 +3460,7 @@ export function ResultScreen() {
   /** Pourquoi cette porte est rouge : le meuble qui la gêne. Rien, tant qu'elle ne l'est pas. */
   const gene = (porteId: string): string | null => {
     const ids = showFurniture && !nu ? bloquages.get(porteId) ?? [] : [];
-    const noms = objects.filter((o) => ids.includes(o.id)).map((o) => nomDuMeuble(o).toLowerCase());
+    const noms = objects.filter((o) => ids.includes(o.id)).map((o) => nomDansLaPile(o, objects, solDesMurs(walls), rooms).toLowerCase());
     return noms.length > 0 ? `Gênée par un meuble\u00a0: ${noms.map((n) => n.replace(/(\d) /g, '$1\u00a0')).join(', ')}` : null;
   };
   // Le meuble choisi est-il logé entre des murs, un peu plus petit que sa place ?
@@ -3537,14 +3537,14 @@ export function ResultScreen() {
    */
   const ficheDite: { alarme: boolean; place: number; fiche: React.JSX.Element | null } = { alarme: false, place: 0, fiche: null };
   /** Son nom sur la fiche, le même que sur la carte qui l'a fait choisir : « Meuble haut ». */
-  const nomEnPile = (o: ObjectData) => nomDansLaPile(o, objects, solDesMurs(walls));
+  const nomEnPile = (o: ObjectData) => nomDansLaPile(o, objects, solDesMurs(walls), rooms);
   /** La dernière mesure tapée n'est pas passée : le chiffre change, on dit pourquoi et quoi faire. */
   const [retenu, setRetenu] = useState<{ objet: ObjectData | undefined; par: string } | null>(null);
   const mesurer = (o: ObjectData, v: { width?: number; depth?: number; height?: number; base?: number }) => {
     if (v.width !== undefined && v.depth !== undefined) resizeObject(o.id, v.width, v.depth);
     else setObjectHeight(o.id, v.height, v.base);
     const objet = useScanStore.getState().objects.find((x) => x.id === o.id);
-    const par = objet ? phraseDuRetenu(o, objet, v, objects, solDesMurs(walls)) : null;
+    const par = objet ? phraseDuRetenu(o, objet, v, objects, solDesMurs(walls), rooms) : null;
     setRetenu(par ? { objet, par } : null);
   };
   /** Le meuble haut au-dessus du bas, d'un appui : même largeur, mêmes bords. */
@@ -3669,7 +3669,7 @@ export function ResultScreen() {
       murs: part.walls,
       tousLesMurs: walls,
       ouvertures: openings,
-      objets: objects.filter((o) => o.roomId === targetRoom.id),
+      objets: avecSonNom(objects.filter((o) => o.roomId === targetRoom.id), solDesMurs(walls), [targetRoom]),
       fixtures,
       north: nordReleve,
       releve: targetRoom.releve,
@@ -3994,8 +3994,9 @@ export function ResultScreen() {
       ...chevauchements.map(([a, b], n) => {
         const ma = fige.objects.find((o) => o.id === a);
         const mb = fige.objects.find((o) => o.id === b);
-        const na = ma ? nomDuMeuble(ma) : 'Un meuble';
-        const nb = mb ? nomDuMeuble(mb).toLowerCase() : 'un autre';
+        const nomIci = (o: ObjectData) => nomDansLaPile(o, fige.objects, solDesMurs(fige.walls), fige.rooms);
+        const na = ma ? nomIci(ma) : 'Un meuble';
+        const nb = mb ? nomIci(mb).toLowerCase() : 'un autre';
         return {
           key: `m${n}`,
           message: `${na} et ${nb} se chevauchent`,
@@ -4033,7 +4034,7 @@ export function ResultScreen() {
             // Son nom, comme au chevauchement plus haut : « Mon canapé » posé
             // sur mesure s'y lisait « rangement », sa catégorie.
             message: `${nom.charAt(0).toUpperCase()}${nom.slice(1)} : ${
-              ids.length > 1 ? 'des meubles gênent' : `${meuble ? nomDuMeuble(meuble).toLowerCase() : 'un meuble'} gêne`
+              ids.length > 1 ? 'des meubles gênent' : `${meuble ? nomDansLaPile(meuble, fige.objects, solDesMurs(fige.walls), fige.rooms).toLowerCase() : 'un meuble'} gêne`
             } ${bat ? 'son ouverture' : 'le passage'}`,
             hint: bat
               ? 'Le vantail heurte le meuble avant d’être grand ouvert. Décalez le meuble, ' +
@@ -7474,7 +7475,7 @@ export function ResultScreen() {
                     // La mesure du plan, au même obstacle (voir `ecartsDuMeuble`).
                     const part = parts.find((p2) => p2.roomId === roomOf(obj));
                     const faces = facesDesMurs(walls);
-                    const ecarts = ecartsDuMeuble(obj, objects, part, walls, faces, (o) => nomDuMeuble(o).toLowerCase())
+                    const ecarts = ecartsDuMeuble(obj, objects, part, walls, faces, (o) => nomEnPile(o).toLowerCase())
                       .map((e, rang) => ({ ...e, rang }))
                       .filter((e) => e.ecart !== null);
                     if (ecarts.length === 0) {
@@ -9699,7 +9700,7 @@ export function ResultScreen() {
       {/* ---------- La couleur d'un meuble ---------- */}
       {(() => {
         const meuble = meubleATeinter ? objects.find((o) => o.id === meubleATeinter) : null;
-        const nom = meuble ? frCategory(meuble.category ?? '').toLowerCase() : 'le meuble';
+        const nom = meuble ? nomEnPile(meuble).toLowerCase() : 'le meuble';
         return (
           <PeintureSheet
             visible={!!meuble}
@@ -9727,7 +9728,7 @@ export function ResultScreen() {
         onQuete={setQuete}
         titre={(() => {
           const o = remplacant ? objects.find((x) => x.id === remplacant) : undefined;
-          return o ? `Remplacer « ${nomDuMeuble(o)} » par` : undefined;
+          return o ? `Remplacer « ${nomEnPile(o)} » par` : undefined;
         })()}
         familleConseillee={(() => {
           const o = remplacant ? objects.find((x) => x.id === remplacant) : selectedObject;

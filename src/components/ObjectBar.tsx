@@ -334,7 +334,7 @@ export function ObjectBar({
         onPrompt({
           title: titre,
           subtitle:
-            sous ?? `${frCategory(object.category)} — la mesure se prend au sol.`,
+            sous ?? `${nom} — la mesure se prend au sol.`,
           value: fr2(valeur),
           unit: 'm',
           numeric: true,
@@ -591,7 +591,7 @@ export function ObjectBar({
               object.height,
               (v) => onHeight(v, undefined),
               undefined,
-              `${frCategory(object.category)} — du dessous au dessus.`,
+              `${nom} — du dessous au dessus.`,
               undefined,
               'H',
             )}

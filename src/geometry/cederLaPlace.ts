@@ -12,7 +12,7 @@
 import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from './alignement';
 import { seFixeAuMur, avecArticle } from './catalogue';
-import { basDuMeuble, nomDansLaPile, quiArretent, surLaMemePlace, voisinsQuiArretent } from './empiles';
+import { basDuMeuble, nomDansLaPile, quiArretent, surLaMemePlace, voisinsQuiArretent, type PiecesNommees } from './empiles';
 import { contreLeMur, empriseAuMur, lireLeMur, type MurLu } from './faitsDePiece';
 import { facesDesMurs, glisseDessous, solDesMurs, type RoomShape, type WallSeg } from './floorplan';
 import { seGenent } from './niche';
@@ -176,6 +176,7 @@ export function phraseDuRetenu(
   voulu: { width?: number; depth?: number; height?: number; base?: number },
   objets: readonly ObjectData[],
   sol: number,
+  rooms: PiecesNommees,
 ): string | null {
   const obtenu = { width: apres.width, depth: apres.depth, height: apres.height, base: basDuMeuble(apres, sol) };
   const cle = (['width', 'depth', 'height', 'base'] as const).find((k) => voulu[k] !== undefined && Math.abs(voulu[k]! - obtenu[k]) > 0.005);
@@ -188,8 +189,8 @@ export function phraseDuRetenu(
   // Celui qu'on peut bouger d'abord : c'est lui qui débloque.
   const rang = (x: ObjectData) => (!enHauteur && estFixe(x) ? 2 : estVerrouille(x) ? 1 : 0);
   const x = [...gens].sort((a, b) => rang(a) - rang(b))[0];
-  const nom = nomDansLaPile(x, objets, sol);
-  const pareils = gens.filter((y) => rang(y) === rang(x) && nomDansLaPile(y, objets, sol) === nom).length > 1;
+  const nom = nomDansLaPile(x, objets, sol, rooms);
+  const pareils = gens.filter((y) => rang(y) === rang(x) && nomDansLaPile(y, objets, sol, rooms) === nom).length > 1;
   const lui = x.nom ? `« ${x.nom} »` : avecArticle(nom, pareils ? 'un' : 'le');
   const est = /^les /.test(lui) ? 'sont' : 'est';
   if (trop) return `${tete}${lui} ${est} juste dessous.`;

@@ -92,13 +92,13 @@ const textes = (n: ReactTestInstance) => n.findAllByType(Text).map((x) => [x.pro
 const fiche = () => t.root.findAllByType(StripBar)[0]?.props as React.ComponentProps<typeof StripBar> | undefined;
 const faceDe = (id: string) => carte()!.findAll((n) => n.props.testID === `face-${id}` && typeof n.props.onPress === 'function')[0];
 
-it('un seul meuble sous le doigt : sa fiche, sans question, et son nom d’avant', () => {
+it('un seul meuble sous le doigt : sa fiche, sans question, et « Meuble bas » dans une cuisine', () => {
   ouvrir([BAS, HAUT, FRIGO, meuble('seul', 'storage', 2.5, 1, 0.4, 0.8, 0, 3)]);
   appuyer('frigo');
   expect(carte()).toBeUndefined();
   expect(fiche()!.strong).toBe('Réfrigérateur');
   act(() => plan().props.onSelectObject('seul'));
-  expect(fiche()!.strong).toBe('Rangement');
+  expect(fiche()!.strong).toBe('Meuble bas');
 });
 
 describe('Deux meubles l’un sur l’autre', () => {

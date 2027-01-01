@@ -24,6 +24,7 @@ const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSe
 });
 const MURS = [mur('n', 0, 0, 5, 0), mur('e', 5, 0, 5, 4), mur('s', 5, 4, 0, 4), mur('w', 0, 4, 0, 0)];
 const LIEU = { walls: MURS, openings: [], rooms: [] };
+const CUISINE = [{ id: 'r', name: 'Cuisine', kind: 'kitchen' as const }];
 const meuble = (id: string, category: string, x: number, width: number, depth: number, height: number, base = 0): ObjectData =>
   ({ id, category, width, depth, height, roomId: 'r', transform: [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x, SOL + base + height / 2, 0.07 + depth / 2, 1] }) as ObjectData;
 const BAS = meuble('bas', 'storage', 2, 1.2, 0.6, 0.9);
@@ -148,30 +149,30 @@ describe('Un bord tiré au doigt', () => {
 
 describe('Son nom', () => {
   it('chacun des trois a le sien', () => {
-    const noms = nomsDeLaPile([BAS, FOUR, HAUT], TOUS, SOL);
+    const noms = nomsDeLaPile([BAS, FOUR, HAUT], TOUS, SOL, CUISINE);
     expect([noms.get('bas'), noms.get('haut')]).toEqual(['Meuble bas', 'Meuble haut']);
     expect(new Set(noms.values()).size).toBe(3);
   });
   it('un rangement seul garde le sien, comme un nom donné ou du catalogue', () => {
-    expect(nomDansLaPile(HAUT, [HAUT, LINGE], SOL)).toBe('Rangement');
-    expect(nomDansLaPile({ ...HAUT, nom: 'Vaisselier' } as ObjectData, TOUS, SOL)).toBe('Vaisselier');
-    expect(nomDansLaPile({ ...BAS, modele: 'meubleTV' } as ObjectData, TOUS, SOL)).not.toBe('Meuble bas');
+    expect(nomDansLaPile(HAUT, [HAUT, LINGE], SOL, CUISINE)).toBe('Rangement');
+    expect(nomDansLaPile({ ...HAUT, nom: 'Vaisselier' } as ObjectData, TOUS, SOL, CUISINE)).toBe('Vaisselier');
+    expect(nomDansLaPile({ ...BAS, modele: 'meubleTV' } as ObjectData, TOUS, SOL, CUISINE)).not.toBe('Meuble bas');
   });
   it('deux pareils l’un au-dessus de l’autre : « du dessus », « du dessous »', () => {
     const autre = { ...HAUT, id: 'plus-haut', transform: [...HAUT.transform] };
     autre.transform[13] += 0.72;
-    const noms = nomsDeLaPile([HAUT, autre], [HAUT, autre], SOL);
+    const noms = nomsDeLaPile([HAUT, autre], [HAUT, autre], SOL, CUISINE);
     expect([noms.get('plus-haut'), noms.get('haut')]).toEqual(['Meuble haut du dessus', 'Meuble haut du dessous']);
   });
   it('deux pareils côte à côte : la gauche et la droite du PLAN, même tourné', () => {
     const [a, b] = [meuble('a', 'table', 1.8, 1, 0.6, 0.75), meuble('b', 'table', 2.3, 1, 0.6, 0.75)];
-    const noms = (tour: number) => [...nomsDeLaPile([b, a], [a, b], SOL, tour)].sort().map(([, n]) => n.replace(/^\S+ /, ''));
+    const noms = (tour: number) => [...nomsDeLaPile([b, a], [a, b], SOL, CUISINE, tour)].sort().map(([, n]) => n.replace(/^\S+ /, ''));
     expect(noms(0)).toEqual(['à gauche', 'à droite']);
     expect(noms(Math.PI)).toEqual(['à droite', 'à gauche']);
     expect(faceDeLaPile([a, b], SOL).find((x) => x.id === 'a')!.u0).toBeLessThan(faceDeLaPile([a, b], SOL).find((x) => x.id === 'b')!.u0);
   });
   it('deux vraiment pareils, au même endroit : un numéro', () => {
-    const noms = nomsDeLaPile([BAS, { ...BAS, id: 'copie' }], [BAS, { ...BAS, id: 'copie' }], SOL);
+    const noms = nomsDeLaPile([BAS, { ...BAS, id: 'copie' }], [BAS, { ...BAS, id: 'copie' }], SOL, CUISINE);
     expect([...noms.values()].sort()).toEqual(['Meuble bas 1', 'Meuble bas 2']);
   });
 });
