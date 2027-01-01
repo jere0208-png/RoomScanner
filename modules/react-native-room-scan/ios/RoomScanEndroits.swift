@@ -397,6 +397,8 @@ struct GuideDesEndroits {
   static let PRESQUE: Float = 0.6
   static let SANS_PROGRES = 5.0
   static let HORS_IMAGE = 5.0
+  /// Ce qu'il faut s'en rapprocher pour dire qu'on y va : plus que ce que tremble une main.
+  static let ON_Y_VA: Float = 0.15
   static let AU_PLUS = 15.0
   /// Passé une minute, un contour encore ouvert le restera sans doute : le plafond se demande quand même.
   static let SANS_CONTOUR = 60.0
@@ -425,6 +427,8 @@ struct GuideDesEndroits {
     let a: Double
     var progresA: Double
     var dehorsDepuis: Double?
+    /// Le plus près que le regard en soit venu, en radians.
+    var auPlusPres: Float?
     var fin: Double?
     var bien = false
     /// Un trou : depuis quand il n'y est plus.
@@ -526,6 +530,12 @@ struct GuideDesEndroits {
       }
       if m.endroit.part(oeil) < 0.4 {
         m.dehorsDepuis = m.dehorsDepuis ?? t
+        // On se tourne vers lui : la lueur s'éteignait à mi-chemin, cinq secondes après l'avoir montré.
+        let ecart = acos(max(-1, min(1, simd_dot(oeil.avant, simd_normalize(m.endroit.centre - oeil.position)))))
+        if ecart < (m.auPlusPres ?? .infinity) - Self.ON_Y_VA {
+          m.auPlusPres = ecart
+          m.dehorsDepuis = t
+        }
         // Hors de l'image, l'absence de progrès n'est pas un refus de lire.
         m.progresA += pas
       } else {
