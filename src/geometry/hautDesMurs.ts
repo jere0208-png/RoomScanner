@@ -146,8 +146,9 @@ const unSeulRampant = (profil: readonly (number | undefined)[]) => (droiteDuProf
  * Le vide au-dessus d'un mur se juge là où l'on a vu le plafond devant lui : sur tant de
  * tranches, et cette part d'entre elles (m, puis parts). `touche` : ce qui monte à moins
  * de ça du plafond le touche. `epais` : au-delà, derrière le mur, ce n'est plus lui.
+ * `trop` : trop peu de vide pour qu'on l'ait voulu.
  */
-const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9, touche: 0.09, epais: 0.12, derriere: 0.08, auDela: 0.12, peu: 0.3 };
+const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9, touche: 0.09, epais: 0.12, derriere: 0.08, auDela: 0.12, peu: 0.3, trop: 0.2 };
 /** Une pente qui compte pour la hauteur d'un mur. */
 const PENTE_DOUCE = 0.03;
 /**
@@ -685,8 +686,8 @@ export function mursAuPlafond(
     if (!w || vus.has(w)) continue;
     // Un plafond, et rien pour dire ce qui l'en sépare : aux voisins de répondre. Ouvert (`0`), plus personne ne le monte.
     if (h.monte === undefined && h.etat !== 'pente' && !(h.doute && auMilieu(w))) continue;
-    // Une vitre ne rend rien, pas plus que le vide : sous une baie, l'ouvert ne se croit pas.
-    if (h.monte === 0 && h.etat === 'plafond' && (h.plafond ?? 9) <= MONTE.max && baieDe(w, 1.1) && !auMilieu(w)) continue;
+    // Une vitre ne rend rien, pas plus que le vide ; et personne n'arrête un mur à quinze centimètres du plafond. Au pourtour, cet « ouvert »-là ne se croit pas.
+    if (h.monte === 0 && h.plafond !== undefined && h.plafond >= REMPLI.depuis && h.plafond <= MONTE.max && (h.plafond < REMPLI.trop || baieDe(w, 1.1)) && !auMilieu(w)) continue;
     vus.add(w);
     // Ce qui le dépasse ne touche pas le plafond : au milieu de la pièce, c'est une cloison et ce qu'on y a mis ; au pourtour, un mur et son armoire.
     if (h.doute && auMilieu(w)) continue;
