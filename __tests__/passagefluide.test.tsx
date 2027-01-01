@@ -14,6 +14,7 @@ const mockFins: ((arrivee: boolean) => void)[] = [];
 jest.mock('react-native-room-scan', () => {
   const noter = (quoi: string) => (...args: unknown[]) => { mockJournal.push({ quoi, args }); return true; };
   return {
+    laCarteSeDit: () => true,
     RoomScan: { isSupported: jest.fn(async () => true), viewModel: jest.fn(async () => false) },
     scanEvents: { addListener: jest.fn(() => ({ remove: jest.fn() })), removeAllListeners: jest.fn() },
     laserEvents: { addListener: jest.fn(() => ({ remove: jest.fn() })), removeAllListeners: jest.fn() },
@@ -44,6 +45,8 @@ import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { Iso3DView } from '../src/components/Iso3DView';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useScanStore } from '../src/store/scanStore';
+import { useAstuce } from '../src/ui/astuce';
+import { SECOURS_PREMIERE_IMAGE } from '../src/ui/premiereImage';
 import type { WallSeg } from '../src/geometry/floorplan';
 
 beforeAll(() => jest.useFakeTimers());
@@ -252,7 +255,7 @@ it('« prête » attend deux images commencées après l’accrochage, jamais ce
     expect(a).toBeGreaterThan(0);
     return swift.slice(a, swift.indexOf('\n  }\n', a));
   };
-  expect(corps('private func accrocher(')).toMatch(/imagesAGuetter = 2[\s\S]*imageCommencee = false/);
+  expect(corps('private func accrocherIci(')).toMatch(/imagesAGuetter = 2[\s\S]*imageCommencee = false/);
   expect(corps('updateAtTime time')).toContain('imageCommencee = true');
   expect(corps('didRenderScene scene')).toMatch(/imageCommencee && imagesAGuetter > 0[\s\S]*guard reste == 0/);
 });
@@ -269,4 +272,32 @@ it('au retour, une maquette déjà à plomb se replie sans attendre ; penchée, 
     }
     expect(k).toBe(1);
   }
+});
+
+it('la maquette ne vient pas : le plan reste, on le dit, et un appui ramène au plan', () => {
+  mockJournal.length = 0;
+  let t!: T;
+  act(() => {
+    useAstuce.setState({ courante: null, file: [] });
+    useScanStore.getState().reset();
+    useScanStore.setState({ screen: 'result', scanName: 'T2', walls: MURS, openings: [], objects: [], rooms: [] });
+  });
+  act(() => { t = TestRenderer.create(<ResultScreen />); });
+  mettreEnPage(t);
+  passer(1500);
+  mettreEnPage(t);
+  passer(100);
+  touche(t, '3D');
+  expect(plans(t)).toHaveLength(1);
+  act(() => { jest.advanceTimersByTime(SECOURS_PREMIERE_IMAGE + 100); });
+  const dites = () => [useAstuce.getState().courante, ...useAstuce.getState().file].filter((a) => a?.action?.label === 'Revenir au plan');
+  expect(dites()).toHaveLength(1);
+  expect(plans(t)).toHaveLength(1);
+  act(() => dites()[0]!.action!.faire());
+  passer(1000);
+  // Revenu au plan : l'image qui arrive enfin n'emporte plus personne.
+  act(() => natif(t).props.onPremiereImage());
+  passer(100);
+  expect(appels('passer')).toHaveLength(0);
+  act(() => t.unmount());
 });

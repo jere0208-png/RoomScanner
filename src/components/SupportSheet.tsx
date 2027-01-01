@@ -167,7 +167,7 @@ export function SupportSheet({
           if (chemin) setPiece(chemin);
         }}>
         <Svg width={18} height={18} viewBox="0 0 24 24">
-          <Path d={SOLAIRES.image} fill={c.blue} fillRule="evenodd" />
+          <Path d={SOLAIRES.image} fill={c.bleuTexte} fillRule="evenodd" />
         </Svg>
         <Text style={s.joindreMot} numberOfLines={1}>
           {piece ? 'Photo jointe' : 'Joindre une photo'}
