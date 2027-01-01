@@ -399,7 +399,7 @@ export function circuitsDesAppareils(
     });
     out.push({
       objetId: o.id,
-      appareil: frCategory(o.category ?? ''),
+      appareil: o.nom ?? frCategory(o.category ?? ''),
       kind: d.kind,
       quoi: d.quoi,
       pose,
@@ -546,8 +546,8 @@ export function ficheDeLaPiece(p: {
 
   const parNom = new Map<string, number>();
   for (const o of p.objets) {
-    // « Meuble bas » dans une cuisine, comme partout (voir `avecSonNom`).
-    const nom = o.nom === 'Meuble bas' ? o.nom : frCategory(o.category ?? '');
+    // Le même nom que sur le plan (voir `avecSonNom`).
+    const nom = o.nom ?? frCategory(o.category ?? '');
     parNom.set(nom, (parNom.get(nom) ?? 0) + 1);
   }
 

@@ -161,7 +161,7 @@ import {
   type P3,
   type ScenePalette,
 } from '../geometry/scene3d';
-import { meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme, type RoomKind } from '../geometry/furniture';
+import { meridienneDe, nomDuMeuble, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { ecarterLesGaines, type PoseGaine } from '../geometry/routing';
 import { matieresDesSols } from '../ui/maquette';
 import { marchesDuPlan, traitsDeMarche } from '../geometry/marches';
@@ -7968,9 +7968,9 @@ function dessinerUneFace(
   for (const { m, haut, bas, larg } of etiquettesMeubles) {
     const taille = 7;
     const largeur = (t: string) => largeurDuTexte(t, taille);
-    // Le nom qu'on lui a donné : « Douche à l'italienne », pas « Baignoire »
-    // (revue « Marc ») ; et un évier de salle d'eau est un lavabo.
-    const nom = nomDuMeuble(m, ((ctx.rooms ?? []).find((r) => r.id === m.roomId) as { kind?: RoomKind } | undefined)?.kind ?? null);
+    // Le même nom que sur le plan (voir `avecSonNom`) : « Douche à l'italienne »,
+    // pas « Baignoire » (revue « Marc ») ; et un évier de salle d'eau est un lavabo.
+    const nom = nomDuMeuble(m);
     const cm = `h ${Math.round(m.top * 100)} cm`;
     const place = Math.max(0, larg - 6);
     // Une ligne si tout tient ; sinon le nom (abrégé au besoin) sur la

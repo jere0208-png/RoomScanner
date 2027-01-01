@@ -23,6 +23,7 @@ import { ResultScreen } from '../src/screens/ResultScreen';
 import { finirLeGeste, mettreEnVol } from '../src/store/geste';
 import { useScanStore } from '../src/store/scanStore';
 import { leveePourLaFiche } from '../src/ui/leveePourLaFiche';
+import { ICONE_MESURES } from '../src/ui/iconesOuvertures';
 import { SOLAIRES } from '../src/ui/solaires';
 
 beforeAll(() => jest.useFakeTimers());
@@ -98,8 +99,13 @@ describe('La fiche', () => {
   it('« Choisir plusieurs » : lui d’abord, puis ceux qu’on touche, et tous se glissent ensemble', () => {
     toucher(de('tableRepas'));
     faire('Choisir plusieurs');
+    // La table vient avec ses chaises ; une chaise touchée s'en retire.
+    const avec = [...t.root.findByType(SelectionMeublesBar).props.ids];
+    expect(avec[0]).toBe(de('tableRepas'));
     toucher(de('chaise'));
-    expect(t.root.findByType(SelectionMeublesBar).props.ids).toEqual([de('tableRepas'), de('chaise')]);
+    expect(t.root.findByType(SelectionMeublesBar).props.ids).toEqual(avec.filter((id) => id !== de('chaise')));
+    toucher(de('chaise'));
+    expect(t.root.findByType(SelectionMeublesBar).props.ids).toEqual([...avec.filter((id) => id !== de('chaise')), de('chaise')]);
     expect(plan().findAllByType(GroupeDragHandle)).toHaveLength(1);
   });
 
@@ -186,9 +192,9 @@ describe('Le mot et le dessin', () => {
     expect(bouton('Choisir plusieurs meubles')[0].props.accessibilityLargeContentTitle).toBe('Choisir plusieurs');
   });
 
-  it('la règle pour les mesures, pas le cadre d’une photo', () => {
+  it('la cote fléchée pour les mesures, pas le cadre d’une photo', () => {
     toucher(de('tableRepas'));
-    expect(action('Mesures').icone).toBe(SOLAIRES.ruler);
+    expect(action('Mesures').icone).toBe(ICONE_MESURES);
   });
 
   it('l’icône est celle du meuble touché : son dessin sur le plan, pas un fauteuil', () => {
