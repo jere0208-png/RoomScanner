@@ -5123,7 +5123,7 @@ function planPage(
         cloison qui a la même valeur, à un centimètre près, sur la même
         portée qu'une cote de façade déjà posée, ne se recote pas.
       */
-      const dejaCoteeEnFacade = (a: Pt, b: Pt, valeur: number) => {
+      const dejaCoteeEnFacade = (a: Pt, b: Pt, valeur: number, portee = 0.8) => {
         const lc = Math.hypot(b.x - a.x, b.y - a.y) || 1;
         const uc = { x: (b.x - a.x) / lc, y: (b.y - a.y) / lc };
         return cotesDeFacade.some((f) => {
@@ -5134,7 +5134,7 @@ function planPage(
           const ta = (a.x - f.a.x) * uf.x + (a.y - f.a.y) * uf.y;
           const tb = (b.x - f.a.x) * uf.x + (b.y - f.a.y) * uf.y;
           const commun = Math.min(Math.max(ta, tb), lf) - Math.max(Math.min(ta, tb), 0);
-          return commun >= 0.8 * Math.min(lf, lc);
+          return commun >= portee * Math.min(lf, lc);
         });
       };
       /** Les cotes de cloison posées, et de quelles pièces : l'autre côté d'une petite pièce les répète. */
@@ -5153,6 +5153,9 @@ function planPage(
         */
         const faces = partsAvecSurface.filter((p) => p.walls.some((x) => x.id === w.id)).map((p) => faceEntiere(w, p));
         if (faces.length > 1 && faces.every((v) => v !== null && dejaCoteeEnFacade(a, b, v))) continue;
+        // Ni le tronçon d'une cloison commune, plus court que ses deux faces : « 1,31 m » s'écrivait dans un WC de 1,40, coté dehors.
+        const plusCourt = (v: number | null) => v !== null && v > longueurCotee(walls, w, parts) + 0.02;
+        if (faces.length > 1 && faces.every(plusCourt) && faces.some((v) => dejaCoteeEnFacade(a, b, v!, 0.2))) continue;
         const u = unitaire({ x: b.x - a.x, y: b.y - a.y });
         const angle = angleDe(a, b);
         const facesC = demiFacesDe(walls, w);

@@ -17,7 +17,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import { useScanStore } from '../src/store/scanStore';
 import { MODELES_DE_PIECE } from '../src/screens/result/AddRoomSheet';
 import { buildScanPdf, FENETRE_PLAN, largeurDuTexte } from '../src/export/pdf';
-import { longueurCotee, roomParts } from '../src/geometry/floorplan';
+import { faceEntiere, longueurCotee, roomParts } from '../src/geometry/floorplan';
 import { PRETS, RELEVES } from '../tools/epreuves/plansReleves';
 
 const st = () => useScanStore.getState();
@@ -177,6 +177,31 @@ it('la cloison partagée se cote à la longueur de la pièce où elle s’écrit
       const l = longueurCotee(walls, w, [part]);
       // Un mur partagé peut être coupé en deux par une cloison d'en face : un morceau est plus court, jamais plus long.
       if (l > 1.41) mal.push(`${nom} : ${l.toFixed(2)} m dans un WC de 1,40 × 1,00`);
+    }
+  }
+  expect(mal).toEqual([]);
+});
+
+it('un tronçon que ni l’une ni l’autre pièce ne montre en entier se tait, si la face entière est déjà cotée', () => {
+  const mal: string[] = [];
+  for (const [nom, ouvrir] of departs) {
+    ouvrir();
+    const s = st();
+    const garde = { walls: s.walls, openings: s.openings, rooms: s.rooms, fixtures: s.fixtures, photos: s.photos, objects: s.objects };
+    for (const m of gabarits) {
+      useScanStore.setState(garde);
+      const id = st().poserUnePiece(m.largeur, m.profondeur, m.nom)!;
+      const { walls, rooms } = st();
+      const parts = roomParts(walls, rooms);
+      const ecrits = lire(feuille()).mots.map((x) => x.mot);
+      for (const w of walls) {
+        const siennes = parts.filter((p) => p.walls.some((x) => x.id === w.id));
+        if (!siennes.some((p) => p.roomId === id) || siennes.length < 2) continue;
+        const entieres = siennes.map((p) => faceEntiere(w, p) ?? 0);
+        const l = longueurCotee(walls, w, parts);
+        const dit = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
+        if (entieres.every((v) => v > l + 0.02) && ecrits.includes(dit(l)) && !walls.some((v) => v !== w && dit(longueurCotee(walls, v, parts)) === dit(l))) mal.push(`${nom}, ${m.nom} : ${dit(l)} pour des faces de ${entieres.map(dit).join(' et ')}`);
+      }
     }
   }
   expect(mal).toEqual([]);
