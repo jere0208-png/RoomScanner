@@ -679,6 +679,7 @@ export function Iso3DView({
   onAppui,
   surCouche,
 }: Props) {
+  const faceAuMur = cadre !== null;
   /*
     LE MODE ÉLECTRICITÉ, LU À LA SOURCE — comme pour le plan (voir
     `FloorplanEditor` et `store/usage`).
@@ -1556,7 +1557,7 @@ export function Iso3DView({
             */
             showSurfaces: showSurfaces || dedans,
             showSol: showSol || dedans,
-            plafonds: dedans || !!cadre,
+            plafonds: dedans || faceAuMur,
             showTextures,
             floors,
             rooms,
@@ -1630,7 +1631,7 @@ export function Iso3DView({
       focusRoomId,
       enPause,
       natif,
-      !!cadre,
+      faceAuMur,
     ],
   );
   sceneGelee.current = scene;
