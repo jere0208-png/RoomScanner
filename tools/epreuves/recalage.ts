@@ -22,7 +22,9 @@ export const RECALAGE = {
   /** Ce qui reste d'écart, en médiane, une fois recalé (m) : au-delà, ce n'est pas un glissement. */
   reste: 0.016,
   /** Part du chemin faite à chaque image. */
-  pas: 0.5,
+  pas: 0.8,
+  /** Un écart pareil d'une image à l'autre (m) : le suivi a sauté, et ce que l'image ne montre pas ne se sait plus. */
+  saut: 0.015,
 };
 export interface SuiteDuRecalage { corrections: V3[]; doutes: number; refus: Record<string, number> }
 
@@ -46,15 +48,19 @@ function propres(a: number[][]): { l: number[]; v: number[][] } {
 export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; suite: SuiteDuRecalage } {
   const images: PointVu[][] = [];
   for (const p of points) { if (images[images.length - 1]?.[0].oeil !== p.oeil) images.push([]); images[images.length - 1].push(p); }
-  // Par case : la somme des places et des normales, et combien. Assez pour un plan local.
-  const cases = new Map<number, { s: V3; n: V3; k: number }>();
+  // Ce que la mémoire native tient : cinq points par case, et où ils regardent.
+  const cases = new Map<number, { lot: V3[]; n: V3[]; vus: number }>();
   const cle = (p: V3) => ((Math.floor(p[0] / R.case) + 512) * 1024 + Math.floor(p[1] / R.case) + 512) * 1024 + Math.floor(p[2] / R.case) + 512;
+  let graine = 7;
+  const sort = (n: number) => (graine = (graine * 48271) % 2147483647) % n;
   let d: V3 = [0, 0, 0];
   const suite: SuiteDuRecalage = { corrections: [], doutes: 0, refus: {} };
   const sortie: PointVu[] = [];
   const doute = (r: string) => { suite.doutes++; suite.refus[r] = (suite.refus[r] ?? 0) + 1; };
   for (const im of images) {
-    const choix = im.filter((p, k) => p.sur && k % 7 === 0 && p.n[1] <= Math.SQRT1_2);
+    // Des murs et des plafonds : d'une surface penchée, la mémoire ne garde pas la pente.
+    const choix = im.filter((p, k) => p.sur && k % 7 === 0 && (Math.abs(p.n[1]) < 0.2 || p.n[1] < -0.95))
+      .map(({ p, n }) => { if (n[1] < -0.5) return { p, n: [0, -1, 0] as V3 }; const a = Math.hypot(n[0], n[2]); return { p, n: [n[0] / a, 0, n[2] / a] as V3 }; });
     const mesurer = (c: V3) => {
       const e: { n: V3; s: number }[] = [];
       for (const { p, n } of choix) {
@@ -62,12 +68,14 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
         let mieux = Infinity;
         for (let k = -R.portee; k <= R.portee; k++) {
           const a = cases.get(cle([q[0] + n[0] * k * R.case, q[1] + n[1] * k * R.case, q[2] + n[2] * k * R.case]));
-          if (!a || a.k < 3) continue;
-          const nn = Math.hypot(a.n[0], a.n[1], a.n[2]);
-          if ((a.n[0] * n[0] + a.n[1] * n[1] + a.n[2] * n[2]) / nn < 0.9) continue;
-          // L'écart se prend le long de la normale tenue en mémoire : elle est moyennée, celle de l'image tremble.
-          const s = ((a.s[0] / a.k - q[0]) * a.n[0] + (a.s[1] / a.k - q[1]) * a.n[1] + (a.s[2] / a.k - q[2]) * a.n[2]) / nn;
-          if (Math.abs(s) < Math.abs(mieux)) mieux = s;
+          if (!a) continue;
+          let [t, m] = [0, 0];
+          for (let i = 0; i < a.lot.length; i++) {
+            if (a.n[i][0] * n[0] + a.n[i][1] * n[1] + a.n[i][2] * n[2] < 0.9) continue;
+            t += (a.lot[i][0] - q[0]) * n[0] + (a.lot[i][1] - q[1]) * n[1] + (a.lot[i][2] - q[2]) * n[2];
+            m++;
+          }
+          if (m >= 2 && Math.abs(t / m) < Math.abs(mieux)) mieux = t / m;
         }
         if (Number.isFinite(mieux)) e.push({ n, s: mieux });
       }
@@ -75,6 +83,7 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
     };
     let c: V3 = [...d];
     let bon = false;
+    let vues: V3[] = [];
     if (cases.size) {
       let e = mesurer(c);
       if (e.length < R.compares || e.length < R.part * choix.length) doute('peu');
@@ -90,9 +99,11 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
           const { l, v } = propres(a);
           const tot = l[0] + l[1] + l[2];
           const t: V3 = [0, 0, 0];
+          vues = [];
           for (let k = 0; k < 3; k++) if (l[k] > R.direction * tot) {
             const x = (v[0][k] * b[0] + v[1][k] * b[1] + v[2][k] * b[2]) / l[k];
             for (let i = 0; i < 3; i++) t[i] += v[i][k] * x;
+            vues.push([v[0][k], v[1][k], v[2][k]]);
           }
           c = [c[0] + t[0], c[1] + t[1], c[2] + t[2]];
           e = mesurer(c);
@@ -101,6 +112,12 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
         if (Math.hypot(...c) > R.max) doute('trop');
         else if (e.length < R.compares || med(e.map((x) => Math.abs(x.s))) > R.reste) doute('reste');
         else bon = true;
+      }
+      if (bon && Math.hypot(c[0] - d[0], c[1] - d[1], c[2] - d[2]) > R.saut) {
+        // Ce que l'image ne montre pas datait d'avant le saut : plus rien ne le dit.
+        const garder = (x: V3): V3 => vues.reduce((s, v) => { const q = x[0] * v[0] + x[1] * v[1] + x[2] * v[2]; return [s[0] + q * v[0], s[1] + q * v[1], s[2] + q * v[2]]; }, [0, 0, 0] as V3);
+        d = garder(d);
+        c = garder(c);
       }
       if (bon) d = [d[0] + R.pas * (c[0] - d[0]), d[1] + R.pas * (c[1] - d[1]), d[2] + R.pas * (c[2] - d[2])];
     }
@@ -111,9 +128,11 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
       if (!x.sur || x.n[1] > Math.SQRT1_2) continue;
       const k = cle(p);
       let a = cases.get(k);
-      if (!a) cases.set(k, (a = { s: [0, 0, 0], n: [0, 0, 0], k: 0 }));
-      for (let i = 0; i < 3; i++) { a.s[i] += p[i]; a.n[i] += x.n[i]; }
-      a.k++;
+      if (!a) cases.set(k, (a = { lot: [], n: [], vus: 0 }));
+      a.vus++;
+      const place = a.lot.length < 5 ? a.lot.length : sort(a.vus);
+      const n: V3 = x.n[1] < -Math.SQRT1_2 ? [0, -1, 0] : (() => { const h = Math.hypot(x.n[0], x.n[2]) || 1; return [x.n[0] / h, 0, x.n[2] / h] as V3; })();
+      if (place < 5) { a.lot[place] = p; a.n[place] = n; }
     }
   }
   return { points: sortie, suite };

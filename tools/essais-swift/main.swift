@@ -407,6 +407,7 @@ laCopieDeSecours()
 lHabillage()
 laPeintureDuMur()
 lesDessus()
+leRecalage()
 
 print(rates == 0 ? "TOUT EST JUSTE" : "\(rates) RATÉS")
 exit(rates == 0 ? 0 : 1)

@@ -84,6 +84,9 @@ struct MemoireDeProfondeur {
   private(set) var refus = 0
   private(set) var compte = 0
   private(set) var regards: [Oeil] = []
+  /// De combien chaque image se déplace avant d'entrer ; `recale` : faux, rien ne bouge (les essais comparent).
+  private(set) var recalage = Recalage()
+  var recale = true
   /// Les arêtes franches, rangées par ce qu'elles bavent : un dixième de pixel par rang. Les sûres, puis les moyennes ; et combien de douteuses.
   private var aretes = [[Int]](repeating: [Int](repeating: 0, count: 60), count: 2)
   private var douteuses = 0
@@ -135,6 +138,9 @@ struct MemoireDeProfondeur {
     let ici = SIMD2<Int16>(Self.demiDecimetre(o.x), Self.demiDecimetre(o.z))
     let (di, dj) = (prises & 1, (prises >> 1) & 1)
     var vues = SIMD3<Int>(0, 0, 0)
+    var neufs: [(p: SIMD3<Float>, code: UInt8, moyen: Bool, loin: Bool)] = []
+    neufs.reserveCapacity(large * haut / 4)
+    var temoins: [Recalage.Temoin] = []
     for j in stride(from: 3 + dj, to: haut - 3, by: 2) {
       let l = profondeur.advanced(by: j * ligne).assumingMemoryBound(to: Float32.self)
       let dessus = profondeur.advanced(by: (j - 2) * ligne).assumingMemoryBound(to: Float32.self)
@@ -160,7 +166,8 @@ struct MemoireDeProfondeur {
                              aCote.z * enHaut.x - aCote.x * enHaut.z,
                              aCote.x * enHaut.y - aCote.y * enHaut.x)
         let ny = ax.y * n.x + ay.y * n.y + az.y * n.z
-        let couche = ny * ny > 0.5 * simd_dot(n, n)
+        let carre = simd_dot(n, n)
+        let couche = ny * ny > 0.5 * carre
         // Un sol, une table : rien de ce qu'on cherche.
         if couche, ny > 0 { continue }
         var code = Self.COUCHE
@@ -172,10 +179,63 @@ struct MemoireDeProfondeur {
         let vers = SIMD3<Float>(ax.x * px + ay.x * py - az.x * z,
                                 ax.y * px + ay.y * py - az.y * z,
                                 ax.z * px + ay.z * py - az.z * z)
-        ajouter(o + vers, code: code, moyen: c < 2, loin: vers.x * vers.x + vers.z * vers.z > Self.LOIN * Self.LOIN, ici: ici)
+        neufs.append((o + vers, code, c < 2, vers.x * vers.x + vers.z * vers.z > Self.LOIN * Self.LOIN))
+        // Une surface penchée ne sert pas de repère : la mémoire n'en garde pas la pente.
+        guard recale, c >= 2, ny * ny < 0.04 * carre || ny * ny > 0.9 * carre else { continue }
+        if couche {
+          temoins.append(Recalage.Temoin(p: o + vers, n: SIMD3<Float>(0, -1, 0)))
+        } else {
+          let (nx, nz) = (ax.x * n.x + ay.x * n.y + az.x * n.z, ax.z * n.x + ay.z * n.y + az.z * n.z)
+          let long = (nx * nx + nz * nz).squareRoot()
+          temoins.append(Recalage.Temoin(p: o + vers, n: SIMD3<Float>(nx / long, 0, nz / long)))
+        }
       }
     }
     confiances = confiances &+ vues
+    if recale {
+      var suite = recalage
+      suite.suivre(temoins, memoireVide: compte == 0) { ecart($0, $1) }
+      recalage = suite
+    }
+    for x in neufs { ajouter(x.p + recalage.correction, code: x.code, moyen: x.moyen, loin: x.loin, ici: ici) }
+  }
+
+  /// Où regarde chaque azimut gardé.
+  private static let AZIMUTS: [SIMD2<Float>] = (0..<250).map { SIMD2<Float>(cos((Float($0) + 0.5) / TOUR * 2 * .pi), sin((Float($0) + 0.5) / TOUR * 2 * .pi)) }
+
+  /// À quelle distance de `q`, le long de `n`, la mémoire tient une surface qui regarde du même côté ; la plus proche, à dix centimètres au plus.
+  private func ecart(_ q: SIMD3<Float>, _ n: SIMD3<Float>) -> Float? {
+    guard !cles.isEmpty else { return nil }
+    var mieux: Float?
+    for k in -2...2 {
+      let c = ((q + n * (Float(k) * Self.CASE)) / Self.CASE).rounded(.down)
+      let cle = Self.cleDe(c)
+      var i = Int(truncatingIfNeeded: Self.melanger(cle)) & (cles.count - 1)
+      while cles[i] != 0, cles[i] != cle { i = (i + 1) & (cles.count - 1) }
+      guard cles[i] == cle, etats[i] & Self.MOYEN == 0 else { continue }
+      var (somme, m) = (Float(0), 0)
+      for p in 0..<min(Self.PAR_CASE, Int(etats[i] & Self.COMBIEN)) {
+        let a = (i * Self.PAR_CASE + p) * 4
+        let code = octets[a + 3]
+        if code == Self.COUCHE {
+          guard n.y < -0.5 else { continue }
+        } else {
+          guard n.y > -0.5, Self.AZIMUTS[Int(code)].x * n.x + Self.AZIMUTS[Int(code)].y * n.z > 0.9 else { continue }
+        }
+        let la = (c + (SIMD3<Float>(Float(octets[a]), Float(octets[a + 1]), Float(octets[a + 2])) + 0.5) / 256) * Self.CASE
+        somme += simd_dot(la - q, n)
+        m += 1
+      }
+      guard m >= 2 else { continue }
+      let s = somme / Float(m)
+      if abs(s) < abs(mieux ?? .infinity) { mieux = s }
+    }
+    return mieux
+  }
+
+  private static func cleDe(_ c: SIMD3<Float>) -> UInt64 {
+    func rang(_ v: Float) -> UInt64 { UInt64(Int64(v) + 1_000_000) }
+    return (rang(c.x) << 42) | (rang(c.y) << 21) | rang(c.z)
   }
 
   /// Une image de profondeur, lue pixel par pixel.
@@ -279,8 +339,7 @@ struct MemoireDeProfondeur {
     guard p.x.isFinite, p.y.isFinite, p.z.isFinite, abs(p.x) < 1000, abs(p.y) < 1000, abs(p.z) < 1000 else { return }
     let c = (p / Self.CASE).rounded(.down)
     let reste = (p / Self.CASE - c) * 256
-    func rang(_ v: Float) -> UInt64 { UInt64(Int64(v) + 1_000_000) }
-    let cle = (rang(c.x) << 42) | (rang(c.y) << 21) | rang(c.z)
+    let cle = Self.cleDe(c)
     if compte * 10 >= cles.count * 7 { agrandir() }
     let masque = cles.count - 1
     var i = Int(truncatingIfNeeded: Self.melanger(cle)) & masque
@@ -391,6 +450,7 @@ struct MemoireDeProfondeur {
       "cases": compte, "refus": refus, "prises": prises, "rapides": rapides, "octets": octetsPris,
       "confiance": [confiances.x, confiances.y, confiances.z].map { Int((Double($0) * 100 / Double(n)).rounded()) },
       "aretes": [aretes[0].reduce(0, +), aretes[1].reduce(0, +), douteuses],
+      "recalage": recalage.bilan(),
     ]
     if let b = bave { sortie["bave"] = (Double(b) * 100).rounded() / 100 }
     if let b = Self.premierTas(aretes[1]) { sortie["baveMoyens"] = (Double(b) * 100).rounded() / 100 }
