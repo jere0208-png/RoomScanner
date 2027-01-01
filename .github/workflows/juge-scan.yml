@@ -363,7 +363,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: a }
       - run: |
-          mkdir -p resultats; cat a/c-*/*.txt | sort > resultats/coffre.txt
+          mkdir -p resultats; cat a/c-*/*.txt | sort > resultats/coffre2.txt
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add resultats && git commit -m 'Essai : coffre' && git pull -q --rebase origin essai/juge-scan && git push origin HEAD:essai/juge-scan
   radiateur:

@@ -126,7 +126,7 @@ export function hauteurVraie(p: Piece, x: number, z: number): number {
 }
 
 /** Le premier point que touche un rayon, en `t` ; `null` : une vitre. */
-function toucher(p: Piece, o: V3, d: V3): number | null {
+export function toucher(p: Piece, o: V3, d: V3): number | null {
   let t = Infinity;
   for (const b of p.pleins) {
     let [de, a] = [0, Infinity];
