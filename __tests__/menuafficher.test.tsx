@@ -100,7 +100,8 @@ const rangee2D = (edition: boolean) =>
       showCeiling={false}
       setShowCeiling={jest.fn()}
       onFixture={jest.fn()}
-      onFurniture={jest.fn()}
+      onPiece={jest.fn()}
+        onFurniture={jest.fn()}
       onFurnitureOff={jest.fn()}
       seulGeste={jest.fn()}
       setMenu={jest.fn()}

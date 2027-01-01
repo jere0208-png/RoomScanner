@@ -104,6 +104,7 @@ export function ChoixOuverture({
   onClose,
   onChoisir,
   actuel = null,
+  porteNeuve = false,
 }: {
   visible: boolean;
   /** Un bout de mur est choisi : elle s'y pose, et non au milieu. */
@@ -112,6 +113,8 @@ export function ChoixOuverture({
   onChoisir: (modele: CleModele) => void;
   /** Le modèle de l'ouverture qu'on change ; absent quand on en pose une neuve. */
   actuel?: CleModele | null;
+  /** La porte qu'une pièce vient de recevoir : rien que des portes, aux mesures du catalogue. */
+  porteNeuve?: boolean;
 }) {
   const c = useTheme();
   const s = getStyles(c);
@@ -154,7 +157,7 @@ export function ChoixOuverture({
   const changer = actuel !== null;
   const fiche = choisi ? ficheDe(choisi) : null;
   const inchange = changer && choisi === actuel;
-  const montrees = SECTIONS.filter((x) => famille === null || x.famille === famille);
+  const montrees = SECTIONS.filter((x) => (porteNeuve ? x.famille === 'portes' : famille === null || x.famille === famille));
 
   return (
     <SheetShell
@@ -163,8 +166,8 @@ export function ChoixOuverture({
       defile={false}
       entete={
         <EnTeteFenetre
-          titre={changer ? 'Changer de modèle' : 'Ajouter sur ce mur'}
-          sousTitre={changer ? 'Largeur gardée.' : surUnBout ? 'Posé sur le bout de mur choisi, puis réglé.' : 'Posé au milieu, puis réglé à vos mesures.'}
+          titre={porteNeuve ? 'Changer la porte' : changer ? 'Changer de modèle' : 'Ajouter sur ce mur'}
+          sousTitre={porteNeuve ? 'Elle reste à sa place.' : changer ? 'Largeur gardée.' : surUnBout ? 'Posé sur le bout de mur choisi, puis réglé.' : 'Posé au milieu, puis réglé à vos mesures.'}
           style={s.entete}
         />
       }
@@ -173,7 +176,7 @@ export function ChoixOuverture({
         attente.current = null;
         suite?.();
       }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.puces} contentContainerStyle={s.pucesContenu}>
+      {!porteNeuve && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.puces} contentContainerStyle={s.pucesContenu}>
         {[{ famille: null, puce: 'Tout' }, ...SECTIONS.filter((x) => x.puce)].map((x) => {
           const on = famille === x.famille;
           return (
@@ -192,11 +195,11 @@ export function ChoixOuverture({
             </Presse>
           );
         })}
-      </ScrollView>
+      </ScrollView>}
       <ScrollView style={{ maxHeight: height * 0.56 }} contentContainerStyle={s.liste}>
         {montrees.map((x) => (
           <View key={x.famille}>
-            {famille === null && <Text style={s.section}>{x.titre}</Text>}
+            {famille === null && !porteNeuve && <Text style={s.section}>{x.titre}</Text>}
             <View style={s.grille}>
               {CATALOGUE.filter((f) => f.famille === x.famille).map((f) => (
                 <CaseDuCatalogue
@@ -204,7 +207,7 @@ export function ChoixOuverture({
                   fiche={f}
                   largeur={largeur}
                   choisie={choisi === f.cle}
-                  sansCotes={changer}
+                  sansCotes={changer && !porteNeuve}
                   jeu={choisi === f.cle ? jeu : undefined}
                   onToucher={toucher}
                 />

@@ -36,6 +36,7 @@
  * et du plan.
  */
 
+import { ENCRE, TEINTES, tonDe } from './teintes';
 import { MODELES_MAISON } from './modelesMaison3d';
 import { MODELES_ASSISES } from './modelesAssises3d';
 import { BOIS, matiereDe } from './matieresAuChoix';
@@ -151,56 +152,7 @@ const EST_LISSE: Partial<Record<Matiere, true>> = { laque: true, ceramique: true
 export const ENTETE_GROUPE = 8;
 export const PAR_SOMMET = 8;
 
-/** La palette de la mise en ambiance, en vraies matières. */
-export const TEINTES = {
-  /*
-    LE MEUBLE NE SE CONFOND PLUS AVEC LE PARQUET — images de référence du
-    patron (30/12/2026) : le chêne des meubles était celui du sol, le lin du
-    canapé celui du tapis, et la pièce sortait beige sur beige. Le chêne des
-    meubles s'éclaircit, un noyer franc le relève, et trois tissus portent la
-    couleur : un bleu ardoise, une terre cuite, un écru. Rien de plus.
-  */
-  chene: '#E2CFB2',
-  noyer: '#71503A',
-  noyerClair: '#8E6547',
-  ardoiseBleue: '#6F8190',
-  terreCuite: '#B08069',
-  ecru: '#ECE5D8',
-  quartz: '#EDEAE3',
-  inoxBrosse: '#B9BDBF',
-  grisAppareil: '#A3A7AA',
-  receveur: '#8C8E8D',
-  laineGrise: '#8D877E',
-  linge: '#F4F1EB',
-  lin: '#CBC1B0',
-  lin2: '#DAD1C2',
-  beige: '#E2D6C4',
-  laque: '#F1F0EC',
-  /** Un inox brossé, assez soutenu pour se lire sur un chêne clair comme sur un verre noir. */
-  inox: '#8E9396',
-  chrome: '#E2E5E8',
-  noir: '#2C2D30',
-  anthracite: '#4A4D52',
-  ceramique: '#F7F7F4',
-  verre: '#CFE3EA',
-  /** Une vitre vue du dehors, sur la maquette : claire, sans le bleu qui faisait dessin animé. */
-  vitreClaire: '#EEF2F3',
-  /** Le jour dépoli d'une porte d'entrée, un hublot de garage : posé sur un panneau plein, il ne laisse rien voir derrière. */
-  depoli: '#BFD0D6',
-  /** Le bleu du dehors, quand la scène ne donne pas le sien. */
-  ciel: '#BFE3F4',
-  hublot: '#3A4650',
-  ecran: '#15171B',
-  terre: '#BA7150',
-  terreau: '#4A3A2E',
-  pierre: '#E6E2DB',
-  ardoise: '#5A5E63',
-  sauge: '#A3AE9B',
-  argile: '#CDA58E',
-  bleu: '#8E9FAC',
-  vert: ['#4F7B47', '#3F6A3B', '#6C9153'],
-  livres: ['#ECE5D6', '#8FA08C', '#64788A', '#DCCBA8', '#A8674F'],
-} as const;
+export { ENCRE, TEINTES, tonDe };
 
 type V3 = [number, number, number];
 /** Une transformation affine : trois lignes de quatre (rotation | translation). */
@@ -294,6 +246,8 @@ export class Atelier {
   private m: Affine = IDENTITE;
   /** Ce que le sommet reçoit de jour : 1 à l'air libre, moins dans un creux (entre deux coussins). */
   private creux = 1;
+  /** La part de jour que porte la teinte de la pièce en cours (voir `tonDe`). */
+  private ton = 1;
   /** Les longueurs de la pièce de bois en cours, le long de x, de y et de z : le fil suit la plus grande. */
   private debit: V3 = [1, 0, 0];
 
@@ -357,7 +311,10 @@ export class Atelier {
     }
   }
 
-  private groupe(mat: Matiere, couleur: string): GroupeLocal {
+  private groupe(mat: Matiere, teinte: string): GroupeLocal {
+    const ton = teinte.indexOf('*');
+    const couleur = ton < 0 ? teinte : teinte.slice(0, ton);
+    this.ton = ton < 0 ? 1 : Number(teinte.slice(ton + 1));
     const cle = `${mat}|${couleur}`;
     let g = this.groupes.get(cle);
     if (!g) {
@@ -386,7 +343,7 @@ export class Atelier {
     NY /= l;
     NZ /= l;
     const k = g.v.length / PAR_SOMMET;
-    g.v.push(X, Y, Z, NX, NY, NZ, this.creux, g.mat === 'bois' ? this.fil(nx, ny, nz) : 0);
+    g.v.push(X, Y, Z, NX, NY, NZ, this.creux * this.ton, g.mat === 'bois' ? this.fil(nx, ny, nz) : 0);
     return k;
   }
 
@@ -789,7 +746,9 @@ export class Atelier {
       const A = anneau(k, k);
       const B = anneau(k + 1, k);
       for (let s = 0; s < seg; s++) {
-        g.i.push(A[s], B[s], B[s + 1], A[s], B[s + 1], A[s + 1]);
+        // Au centre, l'anneau n'est qu'un point : un des deux triangles n'a pas de surface.
+        if (profil[k + 1][0] > 0) g.i.push(A[s], B[s], B[s + 1]);
+        if (profil[k][0] > 0) g.i.push(A[s], B[s + 1], A[s + 1]);
       }
     }
   }
@@ -880,6 +839,8 @@ export class Atelier {
     const x = u[1] * v[2] - u[2] * v[1];
     const y = u[2] * v[0] - u[0] * v[2];
     const z = u[0] * v[1] - u[1] * v[0];
+    // Deux coins au même endroit : rien à montrer, rien à envoyer.
+    if (x * x + y * y + z * z < 1e-20) return;
     if (x * n[0] + y * n[1] + z * n[2] >= 0) g.i.push(ids[0], ids[1], ids[2]);
     else g.i.push(ids[0], ids[2], ids[1]);
   }
@@ -2484,11 +2445,11 @@ export function pile(a: Atelier, t: Tablette, n: number, hasard: () => number): 
 }
 
 /** Un vase à col, ou une coupe évasée. */
-export function vasePose(a: Atelier, x: number, y: number, z: number, r: number, h: number, coupe: boolean) {
+export function vasePose(a: Atelier, x: number, y: number, z: number, r: number, h: number, coupe: boolean, seg = 11) {
   const profil: [number, number, boolean?][] = coupe
     ? [[r * 0.5, y, true], [r * 0.95, y + h * 0.3], [r * 1.12, y + h * 0.6, true], [r * 1.02, y + h * 0.6, true], [0, y + h * 0.16]]
     : [[r * 0.72, y, true], [r, y + h * 0.4], [r * 0.5, y + h * 0.86], [r * 0.58, y + h, true], [r * 0.4, y + h * 0.9]];
-  a.tour(profil, x, z, 'ceramique', TEINTES.ceramique, { seg: 11 });
+  a.tour(profil, x, z, 'ceramique', TEINTES.ceramique, { seg });
 }
 
 /** Un serre-livres : une tôle d'acier noir contre le dernier livre. En quart de rond, du bois du meuble, il faisait une bosse sombre derrière les livres. */
@@ -2497,9 +2458,10 @@ function serreLivres(a: Atelier, x: number, y: number, z0: number, z1: number) {
 }
 
 /** Une petite plante en pot : elle retombe un peu devant la tablette. */
-export function plantule(a: Atelier, x: number, y: number, z: number, r: number, h: number) {
-  a.tour([[r * 0.76, y, true], [r, y + r * 1.7, true], [r - 0.006, y + r * 1.7, true], [0, y + r * 1.5]], x, z, 'ceramique', TEINTES.ceramique, { seg: 11 });
-  for (let k = 0; k < 9; k++) {
+export function plantule(a: Atelier, x: number, y: number, z: number, r: number, h: number, seg = 11, feuilles = 9) {
+  // De loin, l'épaisseur du bord ne se voit pas.
+  a.tour([[r * 0.76, y, true], [r, y + r * 1.7, true], ...(seg > 8 ? [[r - 0.006, y + r * 1.7, true] as [number, number, boolean]] : []), [0, y + r * 1.5]], x, z, 'ceramique', TEINTES.ceramique, { seg });
+  for (let k = 0; k < feuilles; k++) {
     const ang = k * 2.4;
     const ouvert = 0.35 + (k % 3) * 0.3;
     a.feuille([x, y + r * 1.4, z], [Math.cos(ang) * ouvert, 0.8, Math.sin(ang) * ouvert], [0, 1, 0], Math.min(0.12, h - r * 1.7) * (0.75 + (k % 3) * 0.12), 0.036, TEINTES.vert[k % 2]);
@@ -2507,10 +2469,10 @@ export function plantule(a: Atelier, x: number, y: number, z: number, r: number,
 }
 
 /** Un cadre photo, appuyé en arrière. */
-export function cadrePose(a: Atelier, x: number, y: number, z: number, w: number, h: number, bois: string) {
+export function cadrePose(a: Atelier, x: number, y: number, z: number, w: number, h: number, bois: string, mat: Matiere = 'bois') {
   a.avec(tourner('x', 0.13, [0, y, z]), () => {
     const face: OptionsBoite = { sans: ['bas', 'haut', 'gauche', 'droite', 'arriere'] };
-    a.boite(x, x + w, y, y + h, z, z + 0.014, 'bois', bois, { sans: ['bas', 'arriere'] });
+    a.boite(x, x + w, y, y + h, z, z + 0.014, mat, bois, { sans: ['bas', 'arriere'] });
     a.boite(x + 0.012, x + w - 0.012, y + 0.012, y + h - 0.012, z - 0.001, z, 'papier', TEINTES.livres[0], face);
     a.boite(x + w * 0.24, x + w * 0.76, y + h * 0.22, y + h * 0.52, z - 0.002, z, 'papier', TEINTES.livres[1], face);
     a.boite(x + w * 0.24, x + w * 0.76, y + h * 0.52, y + h * 0.78, z - 0.002, z, 'papier', TEINTES.livres[3], face);
@@ -2629,7 +2591,7 @@ function etagereMurale(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     // L'ÉTAGÈRE DE CUISINE : la planche, et des bocaux de verre, pleins.
     a.boite(-W / 2, W / 2, 0, 0.025, -D / 2, D / 2, 'bois', c.teinte ?? TEINTES.chene, { r: 0.003 });
     const n = Math.max(3, Math.floor((W - 0.06) / 0.13));
-    const contenus = ['#E9D9A6', '#5A3B28', '#B4743F', '#D8C9B0', '#8C5A3C'];
+    const contenus = ['#E9D9A6', tonDe('#B4743F', 0.5), '#B4743F', tonDe('#E9D9A6', 0.86), tonDe('#B4743F', 0.75)];
     for (let k = 0; k < n; k++) {
       const x = -W / 2 + 0.065 + (k * (W - 0.13)) / (n - 1);
       const r = Math.min(D / 2 - 0.015, 0.04 + c.hasard() * 0.015);
@@ -3853,10 +3815,12 @@ function cadre(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const zf = z0 + Math.min(0.01, D * 0.3);
   const unCadre = (x0: number, x1: number, y0: number, y1: number, bord: string, fond: string) => {
     const b = Math.min(0.035, (x1 - x0) * 0.08, (y1 - y0) * 0.08);
-    a.boite(x0, x1, y0, y0 + b, z0, z1, 'bois', bord, { r: 0.003, seg: 1 });
-    a.boite(x0, x1, y1 - b, y1, z0, z1, 'bois', bord, { r: 0.003, seg: 1 });
-    a.boite(x0, x0 + b, y0 + b, y1 - b, z0, z1, 'bois', bord, { r: 0.003, seg: 1 });
-    a.boite(x1 - b, x1, y0 + b, y1 - b, z0, z1, 'bois', bord, { r: 0.003, seg: 1 });
+    // Noir, c'est celui des poignées et des piètements : un bois noir à lui faisait un dessin de plus.
+    const mat: Matiere = bord === TEINTES.noir ? 'noir' : 'bois';
+    a.boite(x0, x1, y0, y0 + b, z0, z1, mat, bord, { r: 0.003, seg: 1 });
+    a.boite(x0, x1, y1 - b, y1, z0, z1, mat, bord, { r: 0.003, seg: 1 });
+    a.boite(x0, x0 + b, y0 + b, y1 - b, z0, z1, mat, bord, { r: 0.003, seg: 1 });
+    a.boite(x1 - b, x1, y0 + b, y1 - b, z0, z1, mat, bord, { r: 0.003, seg: 1 });
     // Le fond, en retrait du cadre.
     a.boite(x0 + b, x1 - b, y0 + b, y1 - b, zf, z1, 'papier', fond, { sans: ['arriere'] });
     return { x0: x0 + b, x1: x1 - b, y0: y0 + b, y1: y1 - b };
@@ -3877,13 +3841,13 @@ function cadre(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     const jeu = W * 0.04;
     const lw = (W - 2 * jeu) / 3;
     const teintes: [string, string][] = [
-      [TEINTES.sauge, TEINTES.bleu],
-      [TEINTES.argile, TEINTES.sauge],
-      [TEINTES.bleu, TEINTES.argile],
+      [ENCRE.sauge, ENCRE.bleu],
+      [ENCRE.argile, ENCRE.sauge],
+      [ENCRE.bleu, ENCRE.argile],
     ];
     teintes.forEach(([bas, haut], k) => {
       const x0 = -W / 2 + k * (lw + jeu);
-      const f = unCadre(x0, x0 + lw, 0, H, c.teinte ?? TEINTES.noir, '#F1ECE2');
+      const f = unCadre(x0, x0 + lw, 0, H, c.teinte ?? TEINTES.noir, TEINTES.linge);
       const lx = f.x1 - f.x0;
       const ly = f.y1 - f.y0;
       aplat(f.x0, f.x1, f.y0, f.y0 + ly * 0.4, bas);
@@ -3892,7 +3856,7 @@ function cadre(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     return;
   }
   if (c.modele.startsWith('cadresphotos')) {
-    const teintes = [TEINTES.bleu, TEINTES.argile, TEINTES.sauge];
+    const teintes = [ENCRE.bleu, ENCRE.argile, ENCRE.sauge];
     const cadres: [number, number, number, number][] = [
       [-W / 2, -W / 2 + W * 0.28, H * 0.18, H * 0.82],
       [-W / 2 + W * 0.34, W / 2 - W * 0.34, 0, H],
@@ -3907,12 +3871,12 @@ function cadre(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     return;
   }
   // Le tableau : une toile abstraite, un horizon, deux masses de couleur.
-  const f = unCadre(-W / 2, W / 2, 0, H, c.teinte ?? TEINTES.chene, '#F1ECE2');
+  const f = unCadre(-W / 2, W / 2, 0, H, c.teinte ?? TEINTES.chene, TEINTES.linge);
   const lx = f.x1 - f.x0;
   const ly = f.y1 - f.y0;
-  aplat(f.x0, f.x1, f.y0, f.y0 + ly * 0.38, TEINTES.sauge);
-  aplat(f.x0 + lx * 0.12, f.x0 + lx * 0.46, f.y0 + ly * 0.5, f.y0 + ly * 0.86, TEINTES.argile);
-  aplat(f.x0 + lx * 0.58, f.x0 + lx * 0.9, f.y0 + ly * 0.3, f.y0 + ly * 0.66, TEINTES.bleu);
+  aplat(f.x0, f.x1, f.y0, f.y0 + ly * 0.38, ENCRE.sauge);
+  aplat(f.x0 + lx * 0.12, f.x0 + lx * 0.46, f.y0 + ly * 0.5, f.y0 + ly * 0.86, ENCRE.argile);
+  aplat(f.x0 + lx * 0.58, f.x0 + lx * 0.9, f.y0 + ly * 0.3, f.y0 + ly * 0.66, ENCRE.bleu);
 }
 
 /** L'horloge murale : un boîtier rond, son cadran, ses aiguilles. */
@@ -3925,7 +3889,7 @@ function horloge(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   // on le redresse contre le mur.
   a.avec(tourner('x', -Math.PI / 2, [0, yc, z1]), () => {
     a.tour([[0, yc], [R, yc, true], [R, yc + ep - 0.006, true], [0, yc + ep - 0.006]], 0, z1, 'noir', c.teinte ?? TEINTES.noir, { seg: 48 });
-    a.tour([[0, yc + ep - 0.006], [R - 0.014, yc + ep - 0.006, true], [R - 0.014, yc + ep - 0.004, true], [0, yc + ep - 0.004]], 0, z1, 'laque', TEINTES.linge, { seg: 48 });
+    a.tour([[0, yc + ep - 0.006], [R - 0.014, yc + ep - 0.006, true], [R - 0.014, yc + ep - 0.004, true], [0, yc + ep - 0.004]], 0, z1, 'laque', TEINTES.laque, { seg: 48 });
   });
   const zh0 = z1 - ep + 0.0005;
   const zh1 = z1 - ep + 0.003;
@@ -4070,7 +4034,7 @@ function piano(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const zK = -D / 2 + 0.02;
   // Le lit du clavier, les blanches, les noires.
   a.boite(xg, xd, yK - 0.05, yK, zK, zDos, 'laque', corps, { r: 0.004 });
-  a.boite(xg + 0.01, xd - 0.01, yK, yK + 0.02, zK + 0.005, zK + 0.15, 'ceramique', TEINTES.linge, { r: 0.002 });
+  a.boite(xg + 0.01, xd - 0.01, yK, yK + 0.02, zK + 0.005, zK + 0.15, 'ceramique', TEINTES.ceramique, { r: 0.002 });
   const pas = 0.0235;
   const nb = Math.floor((xd - xg - 0.02) / pas);
   for (let k = 0; k < nb - 1; k++) {

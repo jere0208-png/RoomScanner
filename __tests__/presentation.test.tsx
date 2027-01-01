@@ -270,9 +270,8 @@ describe('l’écran du scan, refondu', () => {
       .find((n) => n.props.accessibilityLabel === 'Options du plan');
     expect(menu).toBeDefined();
     act(() => menu!.props.onPress());
-    // Le menu regroupé (revue des « découvreurs ») : « Ajouter une pièce »,
-    // puis la façon — scanner ou dessiner — dans une seconde feuille.
-    expect(textes(tree)).toContain('Ajouter une pièce');
+    // Par scan, ici ; toute faite, c'est « Pièce », la première de la barre d'Édition (choix 50).
+    expect(textes(tree)).toContain('Scanner une autre pièce');
     // « Nouveau scan » n'y est plus : un scan se lance de l'accueil.
     expect(textes(tree)).not.toContain('Nouveau scan');
   });

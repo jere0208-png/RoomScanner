@@ -19,6 +19,7 @@ import * as place from '../src/geometry/placeDesOuvertures';
 import { segLength, type WallSeg } from '../src/geometry/floorplan';
 import { buildScene } from '../src/geometry/scene3d';
 import { ecrireCm, lireCote } from '../src/components/MurNeufSheet';
+import { wcDuPatron } from '../tools/epreuves/wcDuPatron';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../src/ui/maquette';
 
 const st = () => useScanStore.getState();
@@ -27,12 +28,7 @@ const poser = (...a: unknown[]) => (st().addOpening as (...x: unknown[]) => stri
 
 /** L'exemple, son WC, et la porte que le patron y a mise. */
 function leCasDuPatron(modele = 'galandage') {
-  st().ouvrirExemple();
-  const wc = st().addRoomLibre(1.4, 1, 'WC', { auNu: true })!;
-  st().arreterPiece(wc);
-  st().moveRoom(wc, 1.108, 0);
-  const mur = st().walls.find((w) => w.id === 'sud#1')!;
-  expect(segLength(mur)).toBeCloseTo(0.43, 2);
+  const { wc, mur } = wcDuPatron(useScanStore);
   return { wc, mur, id: poser(mur.id, modele, [0, 1], true)! };
 }
 const scene = () =>

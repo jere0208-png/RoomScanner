@@ -22,6 +22,7 @@ import type { SurfaceData } from 'react-native-room-scan';
 import { useScanStore } from '../src/store/scanStore';
 import { CATALOGUE, ficheDe, modeleDe, type CleModele } from '../src/geometry/modelesOuvertures';
 import { demiFacesDe, murPorteurDe, niveauDe, roomOf, segLength, type Pt, type WallSeg } from '../src/geometry/floorplan';
+import { wcDuPatron } from '../tools/epreuves/wcDuPatron';
 import { planDeReference } from '../tools/epreuves/plansDeReference';
 
 const st = () => useScanStore.getState();
@@ -47,13 +48,8 @@ const PLANS: Record<string, () => void> = {
     st().arreterPiece(st().addRoomLibre(4, 3, 'Séjour', { auNu: true })!);
     st().arreterPiece(st().addRoomLibre(1.4, 1, 'WC', { auNu: true })!);
   },
-  // Le geste du patron : un WC ajouté à l'exemple, puis poussé là où l'on entre.
-  'exemple, WC poussé': () => {
-    st().ouvrirExemple();
-    const wc = st().addRoomLibre(1.4, 1, 'WC', { auNu: true })!;
-    st().arreterPiece(wc);
-    st().moveRoom(wc, 1.5, 0);
-  },
+  // Le plan du patron : un WC ajouté à l'exemple, puis poussé là où l'on entre.
+  'exemple, WC poussé': () => void wcDuPatron(useScanStore),
   'T2 tout prêt': () => st().ouvrirLogement('t2'),
   scanné: () => {
     vider();

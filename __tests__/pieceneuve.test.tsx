@@ -186,31 +186,23 @@ describe('deux poses de suite, depuis l’ecran', () => {
   });
 
   const poser = (t: TestRenderer.ReactTestRenderer) => {
-    // Le menu « Plus », puis l'action, puis un gabarit du catalogue.
-    // Le menu est regroupé (revue des « découvreurs ») : « Ajouter une
-    // pièce » d'abord, puis la façon — scanner ou dessiner.
-    const plus = t.root
-      .findAll(estUneTouche)
-      .find((n) => n.props.accessibilityLabel === 'Options du plan')!;
-    act(() => plus.props.onPress());
-    act(() => jest.advanceTimersByTime(600));
-    const choisir = (mot: string) => {
-      const item = t.root
-        .findAll((n) => typeof n.props?.onPress === 'function')
-        .filter((n) => n.findAllByType(Text).some((x) => x.props.children === mot))
-        .pop()!;
-      act(() => item.props.onPress());
+    // « Pièce », la première de la barre d'Édition, puis un gabarit du tiroir (choix 50) ; il reste ouvert.
+    const presser = (mot: string) => {
+      const b = t.root.findAll(estUneTouche).find((n) => n.props.accessibilityLabel === mot);
+      if (b) act(() => b.props.onPress());
       act(() => jest.advanceTimersByTime(600));
     };
-    choisir('Ajouter une pièce');
-    choisir('Choisir une pièce toute faite');
+    if (!t.root.findAll((n) => n.props?.testID === 'tiroir-des-pieces').length) {
+      presser('Édition');
+      presser('Pièce');
+    }
     const wc = t.root
-      .findAll((n) => n.props?.accessibilityLabel === 'WC' && typeof n.props?.onPress === 'function')[0];
+      .findAll((n) => /^WC,/.test(n.props?.accessibilityLabel ?? '') && typeof n.props?.onPress === 'function')[0];
     act(() => wc.props.onPress());
     act(() => jest.advanceTimersByTime(600));
   };
 
-  it('n’en laisse qu’une seule ouverte', () => {
+  it('n’en laisse aucune en pointillés : posée, elle est posée', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => {
       useScanStore.setState({
@@ -240,9 +232,9 @@ describe('deux poses de suite, depuis l’ecran', () => {
     });
     arbre = t;
     poser(t);
-    expect(st().rooms.filter((r) => r.neuve)).toHaveLength(1);
+    const avant = st().rooms.length;
     poser(t);
-    // Deux pieces posees, une seule en pointilles : la derniere.
-    expect(st().rooms.filter((r) => r.neuve)).toHaveLength(1);
+    expect(st().rooms).toHaveLength(avant + 1);
+    expect(st().rooms.filter((r) => r.neuve)).toHaveLength(0);
   });
 });

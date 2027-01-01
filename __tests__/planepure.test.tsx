@@ -13,7 +13,7 @@
  *   2. une barre stable : mêmes pastilles, mêmes mots, mêmes icônes en 2D et
  *      en 3D ; « Visite » n'est plus en bleu plein ; plus de « Liste
  *      d'achats » en haut ; plus de peigne ; « Autres » ne répète rien ;
- *   3. un menu du plan regroupé — « Ajouter une pièce », « Ajouter un
+ *   3. un menu du plan regroupé — « Scanner une autre pièce », « Ajouter un
  *      niveau », la façon ensuite ; pas de scan sans LiDAR ; l'électricité
  *      en premier pour l'électricien, absente pour les autres ;
  *   4. des onglets de niveaux visibles ;
@@ -228,24 +228,27 @@ describe('2. une barre stable et des boutons hiérarchisés', () => {
     expect(t.root.findByType(FurnitureSheet).props.visible).toBe(true);
   });
 
-  it('le bouton qui redresse le plan s’appelle « Murs droits »', () => {
+  it('le bouton qui redresse le plan s’appelle « Murs droits », et ne paraît que s’il y a un mur à redresser', () => {
     const t = monter(false);
     presser(t, 'Édition');
+    expect(bouton(t, 'Murs droits')).toBeUndefined();
+    act(() => useScanStore.setState((s) => ({ walls: s.walls.map((w, i) => (i === 0 ? { ...w, b: { x: w.b.x, z: w.b.z + 0.08 } } : w)) })));
     expect(bouton(t, 'Murs droits')).toBeDefined();
     for (const ancien of ['Redresser', 'Aligner']) expect(bouton(t, ancien)).toBeUndefined();
   });
 });
 
 describe('3. le menu du plan, regroupé', () => {
-  it('dit QUOI ajouter — une pièce, un niveau, un mur —, sans « Scanner… » ni « Dessiner… » au premier niveau', () => {
+  it('dit QUOI ajouter — une pièce par scan, un niveau, un mur —, sans les façons d’un niveau', () => {
     const t = monter(false);
     presser(t, 'Options du plan');
     const vu = menu(t);
-    for (const l of ['Ajouter une pièce', 'Ajouter un niveau', 'Ajouter un mur', 'Recalculer les pièces']) {
+    for (const l of ['Scanner une autre pièce', 'Ajouter un niveau', 'Ajouter un mur', 'Recalculer les pièces']) {
       expect([l, vu.includes(l)]).toEqual([l, true]);
     }
     for (const l of [
-      'Scanner une autre pièce',
+      // La pièce toute faite est dans la barre d'Édition (choix 50).
+      'Ajouter une pièce',
       'Scanner un étage',
       'Scanner un sous-sol',
       'Dessiner un étage',
@@ -279,12 +282,15 @@ describe('3. le menu du plan, regroupé', () => {
     expect(vu.some((m) => m.startsWith('Scanner'))).toBe(false);
   });
 
-  it('sans LiDAR, la pièce se dessine tout de suite', () => {
+  it('sans LiDAR, le menu ne parle pas de scan, et la pièce se pose depuis la barre', () => {
     const t = monter(false, { supported: false });
     presser(t, 'Options du plan');
-    choisir(t, 'Ajouter une pièce');
-    const vu = textes(t);
-    expect(vu).not.toContain('Scanner une autre pièce');
+    expect(menu(t)).not.toContain('Scanner une autre pièce');
+    act(() => t.unmount());
+    const u = monter(false, { supported: false });
+    presser(u, 'Édition');
+    presser(u, 'Pièce');
+    const vu = textes(u);
     // Les gabarits de la pièce à poser : on est déjà dans le dessin.
     expect(vu).toContain('WC');
   });
@@ -295,7 +301,7 @@ describe('3. le menu du plan, regroupé', () => {
     const vu = menu(t);
     const tableau = vu.indexOf('Relever le tableau existant');
     const normes = vu.indexOf('Normes auto');
-    const ajouter = vu.indexOf('Ajouter une pièce');
+    const ajouter = vu.indexOf('Ajouter un niveau');
     expect(tableau).toBeGreaterThanOrEqual(0);
     expect(normes).toBeGreaterThan(tableau);
     expect(ajouter).toBeGreaterThan(normes);

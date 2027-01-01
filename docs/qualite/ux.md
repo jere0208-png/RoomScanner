@@ -72,10 +72,22 @@ Pour comparer deux versions : « Dupliquer le plan » et aller de l'un à l'autr
 |---|---|---|
 | De l'accueil à un T2 meublé, en 3D | 110 | **2** (4 au tout premier lancement) : « Dessiner », « T2 » |
 | Quatorze meubles à la main | 52, puis 7 à replacer | 52, **aucun à replacer** |
-| Le tout à la main, pièce par pièce | 110 | 110 : c'est l'objet de « Une pièce d'un geste » (carnet) |
+| Le tout à la main, pièce par pièce | 110 | 110, puis 67 : voir juste dessous |
 
 Réglés : 2 (sans mur touché, la pièce s'accole), 5, 6 et 7. Restent 1, 3 en partie (une porte déjà dans le mur sert ; rien n'est
 encore percé ni vitré) et 4.
+
+### Recompté après `tour8/une-piece` (01/01/2027, T2 monté pièce par pièce au banc)
+
+| Étape | Avant | Maintenant |
+|---|---|---|
+| Première pièce, sa porte et sa fenêtre | 14 | **2** : « Dessiner », « Séjour » |
+| Une pièce de plus, sa porte et sa fenêtre | 15 | **1** tiroir ouvert, **2** sinon : « Pièce », « Chambre » |
+| Quatre pièces, leurs portes et leurs fenêtres | 51 | **8**, dont 2 du premier lancement et « Fermer » |
+| Choisir une autre porte, juste après | 5 | **3** : « Changer la porte », le modèle, « Changer » |
+| Le T2 entier, meubles et style compris | 110 | 67, dont 52 pour les meubles posés un à un |
+
+Réglés : 1, 3 et 4.
 
 ### Trois propositions, par ordre d'effet (votées ; la première est codée, la deuxième vit dans `tour8/idees-meubles`)
 
