@@ -47,6 +47,7 @@ import { MODELES_REGLABLES } from './modelesReglables3d';
 import { MODELES_TABLES } from './modelesTables3d';
 import { aLeMiroir } from './modelesOuvertures';
 import { ombreSurUnMeuble } from './ombresPosees';
+import { CHAMBRANLE } from './plinthes';
 
 /** Les matières réelles. */
 export type Matiere =
@@ -994,19 +995,32 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   if (modele === 'placard') return placard3d(a, { W, D, H }, c);
   const coulisse = modele === 'coulissante' || modele === 'galandage';
   const teinte = c.teinte ?? TEINTES.laque;
-  const cadre = Math.min(0.05, W * 0.08);
+  /*
+    LA LARGEUR DEMANDÉE EST CELLE OÙ L'ON PASSE — relevé du patron : « beaucoup
+    trop fine ». Cinq centimètres d'huisserie de chaque côté laissaient 73 à une
+    porte de 83. Elle se pose dans le mur, comme un vrai bloc-porte : deux
+    centimètres se voient dans la baie, le reste est sous le chambranle.
+  */
+  const cadre = 0.02;
   const prof = D + 0.012;
   // L'huisserie : deux montants et une traverse, un rien plus épais que le mur.
-  a.boite(-W / 2, -W / 2 + cadre, 0, H, -prof / 2, prof / 2, 'laque', teinte);
-  a.boite(W / 2 - cadre, W / 2, 0, H, -prof / 2, prof / 2, 'laque', teinte);
+  for (const x of [-1, 1] as const) {
+    const [m0, m1] = [x * (W / 2 - cadre), x * (W / 2)];
+    if (modele === 'galandage' && (double || x === premier)) {
+      // Là où le panneau rentre dans le mur, le montant se fend pour le laisser passer.
+      for (const z of [-1, 1]) a.boite(m0, m1, 0, H, z * 0.028, (z * prof) / 2, 'laque', teinte);
+      a.boite(x * (W / 2 - 0.003), m1, 0, H, -0.028, 0.028, 'noir', JOINT);
+    } else a.boite(m0, m1, 0, H, -prof / 2, prof / 2, 'laque', teinte);
+  }
   a.boite(-W / 2, W / 2, H - cadre, H, -prof / 2, prof / 2, 'laque', teinte);
-  // Le chambranle, des deux côtés du mur : il couvre le joint de la maçonnerie.
-  const lCh = 0.04;
+  // Le chambranle, des deux côtés du mur : il couvre le joint de la maçonnerie, et laisse voir le chant de l'huisserie.
+  const lCh = CHAMBRANLE;
+  const dCh = 0.008;
   for (const z of [-1, 1]) {
     const z0 = z * (prof / 2 - 0.004);
     const z1 = z * (prof / 2 + 0.01);
-    for (const x of [-1, 1]) a.boite(x * (W / 2 - 0.02), x * (W / 2 + lCh), 0, H + lCh, z0, z1, 'laque', teinte, { r: 0.004, sans: ['bas', z < 0 ? 'arriere' : 'avant'] });
-    a.boite(-W / 2 + 0.02, W / 2 - 0.02, H - 0.02, H + lCh, z0, z1, 'laque', teinte, { r: [0, 0.004, 0.004], sans: ['gauche', 'droite', z < 0 ? 'arriere' : 'avant'] });
+    for (const x of [-1, 1]) a.boite(x * (W / 2 - dCh), x * (W / 2 + lCh), 0, H + lCh, z0, z1, 'laque', teinte, { r: 0.004, sans: ['bas', z < 0 ? 'arriere' : 'avant'] });
+    a.boite(-W / 2 + dCh, W / 2 - dCh, H - dCh, H + lCh, z0, z1, 'laque', teinte, { r: [0, 0.004, 0.004], sans: ['gauche', 'droite', z < 0 ? 'arriere' : 'avant'] });
   }
   // La feuillure : l'ombre du jeu autour d'un vantail fermé, vue des deux côtés.
   if (Math.abs(angleDe('PorteAngle')) < 0.02 && !double && !coulisse) {
@@ -1032,7 +1046,11 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     const panneau = (versT: 1 | -1, x0: number, l: number, course: number, cle: string) => {
       const part = borne((Number(attribut(c, cle) ?? 0) || 0) / 100, 0, 1);
       const x = x0 + versT * part * course;
-      a.boite(x - l / 2, x + l / 2, 0.008, 0.008 + (surMur ? H + 0.02 : hV), zP - e / 2, zP + e / 2, 'laque', teinte, { r: 0.004 });
+      // Rentré dans le mur, il s'arrête où le mur s'arrête : rien ne ressort de l'autre côté de l'angle.
+      const dit = attribut(c, 'PorteLogement')?.split('/')[versT < 0 ? 0 : 1];
+      const logement = surMur || dit === undefined ? Infinity : Number(dit) / 100;
+      const [p0, p1] = [Math.max(x - l / 2, -W / 2 - logement), Math.min(x + l / 2, W / 2 + logement)];
+      a.boite(p0, p1, 0.008, 0.008 + (surMur ? H + 0.02 : hV), zP - e / 2, zP + e / 2, 'laque', teinte, { r: 0.004 });
       const xp = x - versT * (l / 2 - 0.07);
       for (const cote of [-1, 1]) {
         const zf = zP + cote * (e / 2);

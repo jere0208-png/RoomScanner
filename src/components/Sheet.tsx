@@ -92,6 +92,7 @@ const ICONS = {
   menuiserie: SOLAIRES.ouvertures,
   coffre: SOLAIRES.coffre,
   murer: SOLAIRES.murer,
+  square: SOLAIRES.square,
   rouleau: SOLAIRES.rouleau,
   tableau: SOLAIRES.tableau,
   diagnostic: SOLAIRES.sirene,

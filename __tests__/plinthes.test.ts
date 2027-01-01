@@ -13,6 +13,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import { CATALOGUE, catalogTransform } from '../src/geometry/catalogue';
 import { detectRooms, roomParts, splitAtJunctions, weldCorners, type WallSeg } from '../src/geometry/floorplan';
 import { pointInPolygon } from '../src/geometry/appearance';
+import { CHAMBRANLE } from '../src/geometry/plinthes';
 import { maillageDeLaMaquette } from '../src/geometry/maquette3d';
 import { maillageDeLaVisite } from '../src/geometry/visite3d';
 import { buildScene, type Face3D, type SceneOptions } from '../src/geometry/scene3d';
@@ -80,8 +81,8 @@ it('s’arrête contre le chambranle d’une porte, au bord d’une porte-fenêt
     baie('window', 4, 1, 4, 2, 1.2, 0.95),
   ]);
   const [g, d] = duMur(devants, 'n').sort((a, b) => xs(a)[0] - xs(b)[0]);
-  expect(xs(g)[1]).toBeCloseTo(1 - 0.04, 3);
-  expect(xs(d)[0]).toBeCloseTo(1.83 + 0.04, 3);
+  expect(xs(g)[1]).toBeCloseTo(1 - CHAMBRANLE, 3);
+  expect(xs(d)[0]).toBeCloseTo(1.83 + CHAMBRANLE, 3);
   const [g2, d2] = duMur(devants, 's').sort((a, b) => xs(a)[0] - xs(b)[0]);
   expect(xs(g2)[1]).toBeCloseTo(1, 3);
   expect(xs(d2)[0]).toBeCloseTo(2.4, 3);

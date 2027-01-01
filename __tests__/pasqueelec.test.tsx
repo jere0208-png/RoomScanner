@@ -137,6 +137,7 @@ describe('la rangée d’édition met le meuble avant l’appareil', () => {
         showCeiling={false}
         setShowCeiling={jest.fn()}
         onFixture={jest.fn()}
+        onPiece={jest.fn()}
         onFurniture={jest.fn()}
         onFurnitureOff={jest.fn()}
         seulGeste={jest.fn()}
@@ -171,10 +172,9 @@ describe('la rangée d’édition met le meuble avant l’appareil', () => {
     const ordre = rang(rangeeEnEdition());
     expect(ordre.indexOf('Appareil')).toBeLessThan(ordre.indexOf('Plafond'));
     expect(ordre.indexOf('Appareil')).toBeLessThan(ordre.indexOf('Note'));
-    // « Murs droits » ouvre
-    // toujours la rangée : il ne pose rien, il remet le fond d'équerre
-    // avant qu'on place quoi que ce soit.
-    expect(ordre.indexOf('Murs droits')).toBe(0);
+    // « Pièce » ouvre la rangée (choix 50) ; « Murs droits » n'y paraît que s'il y a un mur à redresser.
+    expect(ordre.indexOf('Pièce')).toBe(0);
+    expect(ordre).not.toContain('Murs droits');
   });
 });
 

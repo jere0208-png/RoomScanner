@@ -38,6 +38,7 @@ import {
   type WallSeg,
 } from '../geometry/floorplan';
 import { ficheDe, estRond, modeleDe } from '../geometry/modelesOuvertures';
+import { hauteurMaxDe, largeurMaxDe, largeursPossibles, motDuMaximum } from '../geometry/placeDesOuvertures';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import {
   ALLEGES_COURANTES,
@@ -66,9 +67,12 @@ export const lireCm = (t: string): number | null => lireCentimetres(t);
 /** Comme `lireCm`, mais zéro est une cote : « collé au mur ». */
 export const lireCote = (t: string): number | null => lireCentimetres(t, { zero: true });
 
-/** 0.835 m → « 83,5 ». */
+/**
+ * 0.835 m → « 83,5 ». Sous 5 cm, au centimètre rond : « 0,1 » se relirait
+ * 10 cm (voir au-dessus), et « Appliquer » sans rien changer déplaçait la porte.
+ */
 export const ecrireCm = (m: number): string =>
-  String(Math.round(m * 1000) / 10).replace('.', ',');
+  String(m < 0.05 ? Math.round(m * 100) : Math.round(m * 1000) / 10).replace('.', ',');
 
 export function MurNeufSheet({
   pose,
@@ -396,6 +400,7 @@ const getStyles = themedStyles((c: Palette) =>
     epaisseurMot: { fontSize: 13, textAlign: 'center' },
     pastilleCote: { color: c.inkFaint, fontSize: 12, marginTop: 1 },
     pastilleMotChoisi: { color: c.bleuTexte },
+    dit: { color: c.inkSoft, fontSize: 13, lineHeight: 18, marginTop: 6, marginLeft: 122 },
     note: { color: c.inkFaint, fontSize: 12.5, lineHeight: 17, marginTop: 12 },
     actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
     // Texte grossi : un bouton par ligne, sinon « Garder ainsi » se casse en deux.
@@ -605,19 +610,28 @@ export function CoupeSheet({
 export function OuvertureSheet({
   ouverture,
   walls,
+  openings = [],
   sol,
   neuve,
+  mot: aDire,
   onClose,
+  onGardee,
   onAppliquer,
   onApercu,
 }: {
   ouverture: WallSeg | null;
   walls: WallSeg[];
+  /** Ses voisines : elles bornent sa largeur, comme les murs. */
+  openings?: WallSeg[];
   /** Le sol du mur porteur : l'allège se compte depuis lui. */
   sol: number;
   /** Tout juste posée : refermer la garde, « Annuler » mentirait. */
   neuve?: boolean;
+  /** Ce que la pose a eu à dire : posée à côté, plus étroite que le catalogue. */
+  mot?: string | null;
   onClose: () => void;
+  /** La feuille refermée sans rien changer. */
+  onGardee?: (id: string) => void;
   onAppliquer: (saisie: SaisieOuverture) => void;
   onApercu?: (saisie: SaisieOuverture | null) => void;
 }) {
@@ -634,6 +648,10 @@ export function OuvertureSheet({
   const nature: Nature = (ouverture?.type as Nature) ?? 'opening';
   // Les nus du mur se lisent sur les pièces découpées : une fois par ouverture, pas à chaque frappe.
   const pos = useMemo(() => (ouverture ? positionOuverture(ouverture, walls) : null), [ouverture, walls]);
+
+  // Ce que ce mur permet, ici : les pastilles ne proposent que cela.
+  const max = useMemo(() => (ouverture ? largeurMaxDe(ouverture, walls, openings) : 0), [ouverture, walls, openings]);
+  const hautMax = useMemo(() => (ouverture ? hauteurMaxDe({ ...ouverture, height: 0, yCenter: sol }, walls) : 0), [ouverture, walls, sol]);
 
   // Les cotes actuelles, depuis le coin LE PLUS PROCHE : c'est de lui
   // qu'on mesure sur place.
@@ -671,12 +689,20 @@ export function OuvertureSheet({
     setDepuisB(false);
     setDepuis(ecrireCm(Math.max(0, (nu - l) / 2)));
   };
+  const derniere = useRef<string | null>(null);
+  if (ouverture) derniere.current = ouverture.id;
   const valider = () => {
     if (!saisie) return;
     const x = saisie;
     attente.current = () => onAppliquer(x);
     onClose();
   };
+  const courantes = modele ? largeursDuModele(modele) : largeursCourantes(nature);
+  const largeurs = largeursPossibles(courantes, max);
+  const hauteurs = hauteursCourantes(nature);
+  const sousPlafond = hautMax - (al ?? 0);
+  // Une phrase seulement quand le mur écarte une largeur, ou qu'on tape au-delà.
+  const trop = (l !== null ? motDuMaximum(l, max) : null) ?? (largeurs.join() !== courantes.join() ? motDuMaximum(Infinity, max) : null);
 
   const champ = (
     mot: string,
@@ -684,6 +710,7 @@ export function OuvertureSheet({
     poser: (v: string) => void,
     id: string,
     choix?: number[],
+    dit?: string | null,
   ) => (
     <>
       <View style={s.ligne}>
@@ -722,6 +749,7 @@ export function OuvertureSheet({
           })}
         </View>
       ) : null}
+      {dit ? <Text style={s.dit}>{dit}</Text> : null}
     </>
   );
 
@@ -733,16 +761,25 @@ export function OuvertureSheet({
         <EnTeteFenetre
           titre={modele ? ficheDe(modele).nomLong : 'Ses mesures'}
           // Le catalogue vient de dire « réglé à vos mesures » : ici, ce qu'on peut faire.
-          sousTitre={neuve ? 'Changez les mesures si besoin.' : 'Ses mesures, au mètre, d’une face à l’autre.'}
+          sousTitre={neuve ? (aDire && aDire !== trop ? aDire : 'Changez les mesures si besoin.') : 'Ses mesures, au mètre, d’une face à l’autre.'}
         />
       }
       onClosed={() => {
         const suite = attente.current;
         attente.current = null;
-        suite?.();
+        if (suite) suite();
+        else if (derniere.current) onGardee?.(derniere.current);
       }}>
-      {champ(rond ? 'Diamètre' : 'Largeur', largeur, setLargeur, 'champ-largeur', modele ? largeursDuModele(modele) : largeursCourantes(nature))}
-      {!rond && champ('Hauteur', hauteur, setHauteur, 'champ-hauteur', hauteursCourantes(nature))}
+      {champ(rond ? 'Diamètre' : 'Largeur', largeur, setLargeur, 'champ-largeur', largeurs, trop)}
+      {!rond &&
+        champ(
+          'Hauteur',
+          hauteur,
+          setHauteur,
+          'champ-hauteur',
+          hauteurs.filter((v) => v <= sousPlafond + 1e-6),
+          h !== null ? motDuMaximum(h, sousPlafond, 'hauteur') : null,
+        )}
       {!porte && champ('Bas (allège)', allege, setAllege, 'champ-allege', ALLEGES_COURANTES)}
 
       <View style={s.ligne}>
