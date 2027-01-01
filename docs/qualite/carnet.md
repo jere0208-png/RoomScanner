@@ -679,15 +679,15 @@ L'ombre des meubles sur leur mur, 01/01/2027 (`tour8/ombres-aux-murs`). Chaque m
 Quatre fautes vues sur image seulement : une raie claire au joint de deux meubles et dans l'intervalle étroit d'un angle, un trou clair derrière un meuble décollé du mur (canapé, télé), un trait au raccord de deux murs alignés, et une bande claire au-dessus de la lame de la hotte. Payé par le dessous des poignées basses, que personne ne voit : la cuisine passe de 8 104 à 8 048 triangles, le séjour de 10 006 à 10 104.
 À savoir : la vue 3D du banc web ne dessine pas ce voile (`rendu3d.js`), sa visite si. En juger dans la visite, ou sur l'iPhone.
 
-Suite du réalisme 3D, pour qui reprend (01/01/2027), du plus au moins visible :
-1. Les métaux sont plats : hotte, poignées et robinets lisent un environnement à 0,2 (`RoomScanVisite.swift:754`). Essayer un dégradé plus contrasté, sur le métal seul.
-2. Ce qui est posé sur un meuble (vase, pied de télé, vasque) n'a pas d'ombre sous lui : le même voile, à la hauteur du plateau.
-3. Le mur et le plafond se confondent dans les pièces claires : assombrir leur angle, comme au pied des murs.
-4. Un raccord de murs alignés se devine encore dans la lumière et sur la plinthe (banc, scène `dos`) : d'avant ce lot, à vérifier sur iPhone.
-5. Les encastrés : la moitié des vrais frigos intégrés restent visibles, par prudence. Un relevé réel de cuisine intégrée dirait si le nu à 5 cm suffit.
-6. Une cuisinière lue jusqu'au sol devient une plaque sur casserolier. Les relevés enregistrés jamais retouchés reçoivent le nouveau découpage (format 4, voir « Les plans abîmés ») ; les autres gardent leur four et leur angle.
-7. Les modèles de `tour8/variete` restent à juger en planche, de trois quarts et adossés à un mur.
-Méthode : juger dans la visite du banc (`doublures/scan-simule.js`, `?scan=cuisines`, `sejour`, `bains`, `entree`), puis sur l'iPhone simulé (`essai/ombres-aux-murs`, `planche-iphone.yml`, jamais réunie). Toujours un meuble décollé de 3 à 6 cm et un mur en deux segments : c'est là que les défauts se cachent.
+Suite du réalisme 3D, pour qui reprend (01/01/2027, `tour8/realisme-suite`), du plus au moins visible :
+Fait : une seule ombre portée pour tous les meubles, que l'œil ne dessine pas (`porteurDOmbre`, 237 → 61 dessins par image dans la maquette du T3, image identique) ; les métaux reflètent la pièce (`nuanceurMetal`) ; un voile sous ce qui est posé sur un meuble (`ombresPosees.ts`) ; le creux du mur et du plafond (`auPlafond`, `RoomScanJour.m`).
+1. Un objet posé perd son voile tant qu'on le tient dans « Décorer » : `useObjetsTenus` le bâtit seul, sans le meuble qui le porte. Il revient au lâcher.
+2. Le micro-ondes se pose à 1 m quand un meuble bas finit à 90 cm : il flotte. Le poser sur le meuble qui est dessous, comme la lampe sur son chevet.
+3. Un raccord de murs alignés se devine encore dans la lumière et sur la plinthe (banc, scène `dos`) : à vérifier sur iPhone.
+4. Les encastrés : la moitié des vrais frigos intégrés restent visibles, par prudence. Un relevé réel dirait si le nu à 5 cm suffit.
+5. Une cuisinière lue jusqu'au sol devient une plaque sur casserolier ; les plans déjà enregistrés gardent leur four et leur angle mal découpés (format 4, réservé).
+6. Les modèles de `tour8/variete` restent à juger en planche, de trois quarts et adossés à un mur.
+Méthode : `essai/realisme-suite` (jamais réunie) porte un banc natif, `tools/banc-natif` : la vraie `RoomScanVisite`, avant et après, photographiée et mesurée (dessins, triangles, temps) sur l'iPhone simulé ; 12 minutes par exécution. Régler d'abord au banc web. Toujours un meuble décollé du mur, un objet posé de biais, un mur en deux segments.
 
 Les plans abîmés, 01/01/2027 (`tour8/plans-abimes`). Un plan abîmé s'ouvre réparé, sans question (`geometry/planRepare`, `geometry/solRepare`). Ce qu'il faut savoir avant d'y toucher :
 1. Ces réparations passent à CHAQUE ouverture, pas une fois par format : un plan sain doit en ressortir le même objet, et vite (0,15 ms pour un T3, 0,6 ms pour trente pièces). Les migrations, elles, gardent leur borne (`SCHEMA_PLAN` = 4).
