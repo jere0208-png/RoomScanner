@@ -190,7 +190,7 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
-import { aCote, placeALaCloison } from '../geometry/placeDePiece';
+import { aCote, placeALaCloison, rectangleLibre } from '../geometry/placeDePiece';
 import { pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
@@ -9438,7 +9438,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         montrait un mur bordant une pièce d'un autre niveau, et corriger les
         cotes de l'une déformait l'autre un étage plus bas.
       */
-      const auto = [...st.walls]
+      const autres = st.walls
         .filter((w) => w.type === 'wall' && niveauDe(w) === st.niveauCourant)
         .filter((w) => bordures.has(w.id))
         // Un mur qui borde DEUX pièces est un refend : lui accoler une
@@ -9447,168 +9447,160 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           (w) =>
             st.rooms.filter((r) => (r.wallIds ?? []).includes(w.id)).length === 1,
         )
-        .sort((p, q) => segLength(q) - segLength(p))[0];
-      /*
-        JAMAIS PAR-DESSUS UNE PIÈCE — enquête des gestes : accolée au refend
-        séjour/chambre, la pièce neuve se posait DANS la chambre (le côté
-        « libre » se lisait sur la seule pièce trouvée par `interiorSide`).
-        On regarde ce qu'il y a des deux côtés, à mi-profondeur : un côté
-        occupé est écarté ; un mur sans côté libre cède la place au mur
-        extérieur le plus long.
-      */
+        .sort((p, q) => segLength(q) - segLength(p));
+      const duNiveau = st.walls.filter((w) => niveauDe(w) === st.niveauCourant);
       const dejaLa = roomParts(
-        st.walls.filter((w) => niveauDe(w) === st.niveauCourant),
+        duNiveau,
         st.rooms.filter((r) => niveauDe(r) === st.niveauCourant),
       )
         .map((pp) => pp.surface?.pts ?? [])
         .filter((pts) => pts.length >= 3);
-      // Le signe à donner à `dedans` pour que la pièce aille du côté libre.
-      const coteLibre = (w: WallSeg): 1 | -1 | null => {
-        const lw = segLength(w);
-        if (lw < 1e-6) return null;
-        const uw = { x: (w.b.x - w.a.x) / lw, z: (w.b.z - w.a.z) / lw };
-        const t = Math.min(lw, Math.max(0.6, largeur)) / 2;
-        const d = Math.max(0.6, profondeur) / 2 + WALL_T;
-        const occupe = (sens: 1 | -1) => {
-          const q = { x: w.a.x + uw.x * t + uw.z * sens * d, z: w.a.z + uw.z * t - uw.x * sens * d };
-          return dejaLa.some((pts) => pointInPolygon(q, pts));
-        };
+      const occupants = duNiveau.filter((w) => w.type === 'wall');
+      /*
+        JAMAIS PAR-DESSUS UNE PIÈCE. On regardait ce qu'il y a des deux côtés
+        en UN point, à mi-profondeur : une grande pièce passait sur ses
+        voisines, plus d'un appartement tiré au hasard sur trois. C'est toute
+        son étendue qui doit être libre (`rectangleLibre`), d'un côté du mur
+        puis de l'autre, calée sur un bout puis sur l'autre. Ce mur-là n'a pas
+        la place : le plus long qui l'a ; aucun : à côté.
+
+        Dès l'écart qu'une cote montre : à trente centimètres près, 3,80 devenait 4,00.
+      */
+      const JEU = 0.006;
+      const place = (w: WallSeg) => {
+        const len = segLength(w);
+        if (len <= 0.4) return null;
+        const u = { x: (w.b.x - w.a.x) / len, z: (w.b.z - w.a.z) / len };
+        const W = Math.max(0.6, largeur) + (opts?.auNu ? WALL_T : 0);
+        const partielle = !!opts?.auNu && W < len - JEU;
+        const prolongee = !!opts?.auNu && W > len + JEU;
         const dedansW = interiorSide(w, st.walls, st.rooms);
-        if (!occupe(dedansW)) return dedansW;
-        const autre = -dedansW as 1 | -1;
-        return occupe(autre) ? null : autre;
-      };
-      const contre = choisi && coteLibre(choisi) !== null ? choisi : auto && coteLibre(auto) !== null ? auto : undefined;
-      if (contre) {
-        const len = Math.hypot(contre.b.x - contre.a.x, contre.b.z - contre.a.z);
-        if (len > 0.4) {
-          const u = {
-            x: (contre.b.x - contre.a.x) / len,
-            z: (contre.b.z - contre.a.z) / len,
-          };
-          // La normale qui S'ÉLOIGNE de la pièce existante : la nouvelle se
-          // pose de l'autre côté, jamais par-dessus.
-          // `interiorSide` dit de quel côté est la pièce, par rapport à
-          // `perpOf(u)` = (−uz, ux). La nouvelle pièce va à l'OPPOSé.
-          const dedans = coteLibre(contre) ?? interiorSide(contre, st.walls, st.rooms);
-          const n = { x: u.z * dedans, z: -u.x * dedans };
-          // Une profondeur intérieure : du nu du mur mitoyen au nu du mur du fond.
-          // Le nu du mitoyen, de ce côté : à une demi-épaisseur de son axe,
-          // ou à toute son épaisseur du trait d'un mur relevé de la pièce
-          // voisine (`facesDesMurs`) — sinon la pièce gagnait le mur.
-          const nuMitoyen = faceDuCote(demiFacesDe(st.walls, contre), -dedans);
+        for (const dedans of [dedansW, -dedansW as 1 | -1]) {
+          const nuMitoyen = faceDuCote(demiFacesDe(st.walls, w), -dedans);
           const p = Math.max(0.6, profondeur) + (opts?.auNu ? nuMitoyen + WALL_T / 2 : 0);
-          /*
-            LA LARGEUR TAPÉE EST TENUE — revues « Théo » et « Nicolas » : la
-            pièce accolée prenait toute la longueur du mur choisi, et la
-            largeur tapée était ignorée sans un mot (3,20 × 3,00 demandée,
-            3,00 × 3,80 obtenue). Plus courte que le mur, elle part de son
-            début, et le mur mitoyen se COUPE là où elle s'arrête : la part
-            partagée garde son nom, le reste en prend un, et la voisine garde
-            les deux — son contour ne bouge pas.
-          */
-          const W = Math.max(0.6, largeur) + (opts?.auNu ? WALL_T : 0);
-          // Dès l'écart qu'une cote montre : à trente centimètres près, 3,80 devenait 4,00.
-          const JEU = 0.006;
-          const partielle = !!opts?.auNu && W < len - JEU;
-          /*
-            PLUS LARGE QUE LE MUR, ELLE LE PROLONGE — revue « Sophie » : une
-            chambre tapée 2,90 contre un mur de 1,00 sortait en 1,00 × 3,10,
-            sans un mot. Le mur choisi est partagé sur toute sa longueur, et
-            un prolongement porte le reste ; s'il tombe sur le mur d'une
-            autre pièce, il le partage aussi (voir `souderLesRecouvrements`).
-          */
-          const prolongee = !!opts?.auNu && W > len + JEU;
-          const fin = partielle || prolongee ? { x: contre.a.x + u.x * W, z: contre.a.z + u.z * W } : contre.b;
-          const c1 = { x: fin.x + n.x * p, z: fin.z + n.z * p };
-          const c2 = { x: contre.a.x + n.x * p, z: contre.a.z + n.z * p };
-          const murs = [
-            { a: fin, b: c1 },
-            { a: c1, b: c2 },
-            { a: c2, b: contre.a },
-          ].map((seg, i) => ({
-            id: `mur-${cle}-${i}`,
-            type: 'wall' as const,
-            a: seg.a,
-            b: seg.b,
-            height: h,
-            yCenter: solDuNiveau(st.walls, st.niveauCourant) + h / 2,
-            roomId,
-            // À L'ÉTAGE OÙ L'ON TRAVAILLE, pas au rez-de-chaussée.
-            //
-            // Seul le scan d'un étage posait le niveau ; tout ce qui se
-            // dessine à la main l'ignorait — or c'est précisément le chemin
-            // de ceux qui n'ont pas de caméra. La chambre ajoutée depuis le
-            // premier étage arrivait donc AU REZ-DE-CHAUSSÉE, superposée au
-            // séjour : deux pièces au même endroit, un métré faux, et une
-            // surface au sol qui double sans raison.
-            niveau: st.niveauCourant,
-            // Tracé à la main : voir `WallSeg.auNu`.
-            auNu: true,
-          }));
-          /*
-            LE PROLONGEMENT EST DANS L'ALIGNEMENT DU MUR : contre une façade
-            relevée, il en reprend la face. Centré sur le trait, il faisait
-            une marche de sept centimètres dans la pièce neuve.
-          */
-          const face = coteDeLaFace(st.walls, contre);
-          const prolongement: WallSeg[] = prolongee
-            ? [
-                {
-                  ...murs[0],
-                  id: `mur-${cle}-p`,
-                  a: { ...contre.b },
-                  b: { ...fin },
-                  ...(face ? { auNu: undefined, vu: face, faceTenue: true, epaisseur: contre.epaisseur } : {}),
-                },
-              ]
-            : [];
-          let walls: WallSeg[] = [...st.walls, ...murs, ...prolongement];
-          let rooms = st.rooms;
-          let fixtures = st.fixtures;
-          let photos = st.photos;
-          if (partielle) {
-            const pris = new Set(st.walls.map((w) => w.id));
-            let k = 1;
-            while (pris.has(`${contre.id}#${k}`)) k++;
-            const resteId = `${contre.id}#${k}`;
-            const partage: WallSeg = { ...contre, b: fin };
-            const reste: WallSeg = { ...contre, id: resteId, a: fin };
-            walls = [...st.walls.flatMap((w) => (w.id === contre.id ? [partage, reste] : [w])), ...murs];
-            rooms = st.rooms.map((r) =>
-              r.wallIds?.includes(contre.id)
-                ? { ...r, wallIds: r.wallIds.flatMap((id) => (id === contre.id ? [id, resteId] : [id])) }
-                : r,
-            );
-            // Ce qui était posé sur le reste du mur passe sur son morceau.
-            fixtures = surLesMorceaux(st.walls, walls, st.fixtures, reprojectFixtures);
-            photos = surLesMorceaux(st.walls, walls, st.photos, reprojectAnchors);
+          // La normale qui s'éloigne de la pièce existante : la nouvelle se pose
+          // de l'autre côté. `interiorSide` parle par rapport à (−uz, ux).
+          const n = { x: u.z * dedans, z: -u.x * dedans };
+          for (const bout of partielle || prolongee ? (['a', 'b'] as const) : (['a'] as const)) {
+            const sens = bout === 'a' ? 1 : -1;
+            const debut = w[bout];
+            const fin = partielle || prolongee ? { x: debut.x + u.x * W * sens, z: debut.z + u.z * W * sens } : w.b;
+            const c1 = { x: fin.x + n.x * p, z: fin.z + n.z * p };
+            const c2 = { x: debut.x + n.x * p, z: debut.z + n.z * p };
+            if (rectangleLibre([debut, fin, c1, c2], occupants, dejaLa)) return { contre: w, bout, debut, fin, c1, c2, partielle, prolongee };
           }
-          // Un côté qui tombe sur le mur d'une autre pièce le partage (voir `souderLesRecouvrements`).
-          const soude = tenues(st.walls, souderLesRecouvrements(
-            walls,
-            [
-              ...rooms,
-              {
-                id: roomId,
-                name: nom,
-                floor: null,
-                niveau: st.niveauCourant,
-                // Le mur mitoyen d'abord : c'est lui qui les relie.
-                wallIds: [contre.id, ...prolongement.map((w) => w.id), ...murs.map((w) => w.id)],
-              },
-            ],
-            new Set([...murs, ...prolongement].map((w) => w.id)),
-          ));
-          set({
-            walls: soude.walls,
-            fixtures: surLesMorceaux(walls, soude.walls, fixtures, reprojectFixtures),
-            photos: surLesMorceaux(walls, soude.walls, photos, reprojectAnchors),
-            rooms: soude.rooms,
-            dirty: true,
-          });
-          return roomId;
         }
+        return null;
+      };
+      let libre = choisi && niveauDe(choisi) === st.niveauCourant ? place(choisi) : null;
+      for (const w of autres) libre ??= place(w);
+      if (libre) {
+        const { contre, bout, debut, fin, c1, c2, partielle, prolongee } = libre;
+        /*
+          LA PROFONDEUR TAPÉE EST INTÉRIEURE : du nu du mur mitoyen (à une
+          demi-épaisseur de son axe, ou à toute son épaisseur du trait d'un
+          mur relevé) au nu du mur du fond.
+
+          LA LARGEUR TAPÉE EST TENUE — revues « Théo » et « Nicolas » : la
+          pièce accolée prenait toute la longueur du mur choisi, et la
+          largeur tapée était ignorée sans un mot (3,20 × 3,00 demandée,
+          3,00 × 3,80 obtenue). Plus courte que le mur, elle part d'un de ses
+          bouts, et le mur mitoyen se COUPE là où elle s'arrête : la part
+          partagée garde son nom, le reste en prend un, et la voisine garde
+          les deux — son contour ne bouge pas.
+
+          PLUS LARGE QUE LE MUR, ELLE LE PROLONGE — revue « Sophie » : une
+          chambre tapée 2,90 contre un mur de 1,00 sortait en 1,00 × 3,10,
+          sans un mot. Le mur choisi est partagé sur toute sa longueur, et
+          un prolongement porte le reste ; s'il tombe sur le mur d'une
+          autre pièce, il le partage aussi (voir `souderLesRecouvrements`).
+        */
+        const murs = [
+          { a: fin, b: c1 },
+          { a: c1, b: c2 },
+          { a: c2, b: debut },
+        ].map((seg, i) => ({
+          id: `mur-${cle}-${i}`,
+          type: 'wall' as const,
+          a: seg.a,
+          b: seg.b,
+          height: h,
+          yCenter: solDuNiveau(st.walls, st.niveauCourant) + h / 2,
+          roomId,
+          // À L'ÉTAGE OÙ L'ON TRAVAILLE, pas au rez-de-chaussée.
+          //
+          // Seul le scan d'un étage posait le niveau ; tout ce qui se
+          // dessine à la main l'ignorait — or c'est précisément le chemin
+          // de ceux qui n'ont pas de caméra. La chambre ajoutée depuis le
+          // premier étage arrivait donc AU REZ-DE-CHAUSSÉE, superposée au
+          // séjour : deux pièces au même endroit, un métré faux, et une
+          // surface au sol qui double sans raison.
+          niveau: st.niveauCourant,
+          // Tracé à la main : voir `WallSeg.auNu`.
+          auNu: true,
+        }));
+        /*
+          LE PROLONGEMENT EST DANS L'ALIGNEMENT DU MUR : contre une façade
+          relevée, il en reprend la face. Centré sur le trait, il faisait
+          une marche de sept centimètres dans la pièce neuve.
+        */
+        const face = coteDeLaFace(st.walls, contre);
+        const prolongement: WallSeg[] = prolongee
+          ? [
+              {
+                ...murs[0],
+                id: `mur-${cle}-p`,
+                a: { ...contre[bout === 'a' ? 'b' : 'a'] },
+                b: { ...fin },
+                ...(face ? { auNu: undefined, vu: face, faceTenue: true, epaisseur: contre.epaisseur } : {}),
+              },
+            ]
+          : [];
+        let walls: WallSeg[] = [...st.walls, ...murs, ...prolongement];
+        let rooms = st.rooms;
+        let fixtures = st.fixtures;
+        let photos = st.photos;
+        if (partielle) {
+          const pris = new Set(st.walls.map((w) => w.id));
+          let k = 1;
+          while (pris.has(`${contre.id}#${k}`)) k++;
+          const resteId = `${contre.id}#${k}`;
+          const partage: WallSeg = bout === 'a' ? { ...contre, b: fin } : { ...contre, a: fin };
+          const reste: WallSeg = bout === 'a' ? { ...contre, id: resteId, a: fin } : { ...contre, id: resteId, b: fin };
+          walls = [...st.walls.flatMap((w) => (w.id === contre.id ? [partage, reste] : [w])), ...murs];
+          rooms = st.rooms.map((r) =>
+            r.wallIds?.includes(contre.id)
+              ? { ...r, wallIds: r.wallIds.flatMap((id) => (id === contre.id ? [id, resteId] : [id])) }
+              : r,
+          );
+          // Ce qui était posé sur le reste du mur passe sur son morceau.
+          fixtures = surLesMorceaux(st.walls, walls, st.fixtures, reprojectFixtures);
+          photos = surLesMorceaux(st.walls, walls, st.photos, reprojectAnchors);
+        }
+        // Un côté qui tombe sur le mur d'une autre pièce le partage (voir `souderLesRecouvrements`).
+        const soude = tenues(st.walls, souderLesRecouvrements(
+          walls,
+          [
+            ...rooms,
+            {
+              id: roomId,
+              name: nom,
+              floor: null,
+              niveau: st.niveauCourant,
+              // Le mur mitoyen d'abord : c'est lui qui les relie.
+              wallIds: [contre.id, ...prolongement.map((w) => w.id), ...murs.map((w) => w.id)],
+            },
+          ],
+          new Set([...murs, ...prolongement].map((w) => w.id)),
+        ));
+        set({
+          walls: soude.walls,
+          fixtures: surLesMorceaux(walls, soude.walls, fixtures, reprojectFixtures),
+          photos: surLesMorceaux(walls, soude.walls, photos, reprojectAnchors),
+          rooms: soude.rooms,
+          dirty: true,
+        });
+        return roomId;
       }
       /**
        * OÙ SE POSE LA NOUVELLE PIÈCE : À DROITE DE CE QUI EXISTE.

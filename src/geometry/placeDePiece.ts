@@ -38,30 +38,44 @@ const JEU = 0.03;
 
 const rentree = (b: Boite, k: number): Boite => ({ x0: b.x0 + k, x1: b.x1 - k, z0: b.z0 + k, z1: b.z1 - k });
 
-/** Un segment passe-t-il dans la boîte ? (coupe de Liang et Barsky) */
-function traverse(a: Pt, b: Pt, r: Boite): boolean {
+const coinsDe = (b: Boite): Pt[] => [
+  { x: b.x0, z: b.z0 },
+  { x: b.x1, z: b.z0 },
+  { x: b.x1, z: b.z1 },
+  { x: b.x0, z: b.z1 },
+];
+
+/** Un segment passe-t-il dans ce rectangle, rentré de `k` de chaque côté ? Il peut être de biais. */
+function traverse(a: Pt, b: Pt, coins: Pt[], k: number): boolean {
+  const c = { x: (coins[0].x + coins[2].x) / 2, z: (coins[0].z + coins[2].z) / 2 };
   let [t0, t1] = [0, 1];
-  const [dx, dz] = [b.x - a.x, b.z - a.z];
-  for (const [p, q] of [
-    [-dx, a.x - r.x0],
-    [dx, r.x1 - a.x],
-    [-dz, a.z - r.z0],
-    [dz, r.z1 - a.z],
-  ]) {
-    if (Math.abs(p) < 1e-9) {
-      if (q < 0) return false;
-    } else if (p < 0) t0 = Math.max(t0, q / p);
-    else t1 = Math.min(t1, q / p);
+  for (let i = 0; i < 4; i++) {
+    const [p, q] = [coins[i], coins[(i + 1) % 4]];
+    const l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+    let n = { x: -(q.z - p.z) / l, z: (q.x - p.x) / l };
+    if ((c.x - p.x) * n.x + (c.z - p.z) * n.z < 0) n = { x: -n.x, z: -n.z };
+    // Combien chaque bout est dedans, de ce côté.
+    const da = (a.x - p.x) * n.x + (a.z - p.z) * n.z - k;
+    const pente = (b.x - a.x) * n.x + (b.z - a.z) * n.z;
+    if (Math.abs(pente) < 1e-9) {
+      if (da < 0) return false;
+    } else if (pente > 0) t0 = Math.max(t0, -da / pente);
+    else t1 = Math.min(t1, -da / pente);
   }
   return t0 < t1;
 }
 
-/** La place est-elle libre ? `contours` : ceux des pièces du niveau. */
-export function estLibre(b: Boite, murs: WallSeg[], contours: Pt[][]): boolean {
-  const dedans = rentree(b, JEU);
-  const centre = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
-  return !murs.some((w) => traverse(w.a, w.b, dedans)) && !contours.some((c) => pointInPolygon(centre, c));
+/**
+ * LA PLACE EST-ELLE LIBRE ? Sur TOUTE son étendue : aucun mur ne la traverse,
+ * et elle n'est pas au milieu d'une pièce. `contours` : les pièces du niveau.
+ */
+export function rectangleLibre(coins: Pt[], murs: readonly WallSeg[], contours: readonly Pt[][]): boolean {
+  const centre = { x: (coins[0].x + coins[2].x) / 2, z: (coins[0].z + coins[2].z) / 2 };
+  return !murs.some((w) => traverse(w.a, w.b, coins, JEU)) && !contours.some((c) => pointInPolygon(centre, c));
 }
+
+/** La même question, pour une boîte d'aplomb. */
+export const estLibre = (b: Boite, murs: WallSeg[], contours: Pt[][]): boolean => rectangleLibre(coinsDe(b), murs, contours);
 
 interface Plan {
   /** Ceux du niveau, et d'eux seuls. */
