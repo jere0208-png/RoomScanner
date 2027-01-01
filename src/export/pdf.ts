@@ -4473,7 +4473,11 @@ function planPage(
       if (dessin) {
         d.save();
         d.clipContours(poche.contours.map((c) => c.map(px)));
-        for (const j of dessin.coeurs) d.poly(j.poly.map(px), renduNature(j.nature, INK, '#FFFFFF').fond, null);
+        // Un liseré de sa couleur sous chaque morceau : sans lui, le noir du poché se voit aux raccords.
+        for (const j of [...dessin.coeurs, ...dessin.corps.map((m) => ({ poly: m.contour, nature: m.nature }))]) {
+          const { fond } = renduNature(j.nature, INK, '#FFFFFF');
+          d.poly(j.poly.map(px), fond, fond, 0.5);
+        }
         for (const m of dessin.corps) {
           const r = renduNature(m.nature, INK, '#FFFFFF');
           d.poly(m.contour.map(px), r.fond, null);
