@@ -80,7 +80,14 @@ function vues(face: FaceDePose, layout: { w: number; h: number }, encoche: numbe
   return { entiere, pres: (c: Cible) => vueDePres(face, layout, { haut, bas: Math.min(TIROIR_BAS, layout.h * 0.4), entier: entiere.echelle }, c) };
 }
 
-export function useMurEn3D(o: { vue: View3DParams; poserLaVue: (v: View3DParams) => void; peutEntrer: boolean; taille: () => { w: number; h: number } | undefined }) {
+export function useMurEn3D(o: {
+  vue: View3DParams;
+  /** Où va la vue, quand elle est en train d'y aller : c'est là qu'on revient en sortant. */
+  vueVisee?: () => View3DParams | null;
+  poserLaVue: (v: View3DParams) => void;
+  peutEntrer: boolean;
+  taille: () => { w: number; h: number } | undefined;
+}) {
   const { width, height } = useWindowDimensions();
   const marges = useSafeAreaInsets();
   const [ouvert, setOuvert] = useState<MurOuvert | null>(null);
@@ -98,7 +105,7 @@ export function useMurEn3D(o: { vue: View3DParams; poserLaVue: (v: View3DParams)
       const { entiere, pres } = vues(face, layout, marges.top, plus.ici?.x);
       const proche = cible ? pres(cible) : null;
       const v = proche ?? entiere;
-      avant.current = vif.current.vue;
+      avant.current = vif.current.vueVisee?.() ?? vif.current.vue;
       const enFace = mursDEnFace(face, facesDeLaPiece(piece).map((f) => f.face));
       setHors(AUCUN);
       setFigee(false);

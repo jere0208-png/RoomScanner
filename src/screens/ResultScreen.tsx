@@ -1213,6 +1213,8 @@ export function ResultScreen() {
   const view3dRef = useRef(view3d);
   view3dRef.current = view3d;
   const releve = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** Où mène le mouvement en cours. */
+  const vueVisee = useRef<View3DParams | null>(null);
   /** Un relèvement est demandé, dès que la vue 3D paraîtra. */
   const attendReleve = useRef(false);
   useEffect(() => () => {
@@ -1235,6 +1237,7 @@ export function ResultScreen() {
     }
     const de = view3dRef.current;
     const t0 = Date.now();
+    vueVisee.current = vers;
     releve.current = setInterval(() => {
       const t = Math.min(1, (Date.now() - t0) / duree);
       // Départ franc, arrivée douce : le geste d'un plan qu'on relève.
@@ -1360,6 +1363,8 @@ export function ResultScreen() {
     if (sens === 'monte') fondre(Math.min(duree, PASSAGE.fonduDuPlan), 0, PASSAGE.noms, unDeFini);
     else fondre(Math.min(duree, PASSAGE.retourDuPlan), Math.max(0, duree - PASSAGE.retourDuPlan), 90, unDeFini);
   };
+  /** Entier, centré, de trois quarts par rapport au sens où l'on tenait le plan. */
+  const deTroisQuarts = (): View3DParams => ({ ...DEFAULT_VIEW3D, theta: view3dRef.current.theta + DEFAULT_VIEW3D.theta });
   /** La maquette est à l'écran : relevée avant, on n'en voyait que la fin. */
   const releverLePlan = (dessinee = true) => {
     // Film du 31/12/2026 : le secours disait « prête », et le plan s'effaçait sur une page blanche. Il attend l'image.
@@ -1373,8 +1378,7 @@ export function ResultScreen() {
     }
     if (!attendReleve.current) return;
     attendReleve.current = false;
-    // Entier, centré, de trois quarts par rapport au sens où l'on tenait le plan.
-    allerVers({ ...DEFAULT_VIEW3D, theta: view3dRef.current.theta + DEFAULT_VIEW3D.theta }, 700);
+    allerVers(deTroisQuarts(), 700);
   };
   /*
     LE MENU DES ÉTAGES.
@@ -1598,6 +1602,7 @@ export function ResultScreen() {
     }
     const t0 = Date.now();
     const duree = 350;
+    vueVisee.current = vers;
     releve.current = setInterval(() => {
       const t = Math.min(1, (Date.now() - t0) / duree);
       setView3d(t >= 1 ? vers : vueEntre(de, vers, 1 - Math.pow(1 - t, 3)));
@@ -2052,7 +2057,14 @@ export function ResultScreen() {
   */
   const auMur = useMurEn3D({
     vue: view3d,
-    poserLaVue: setView3d,
+    vueVisee: () => (attendReleve.current ? deTroisQuarts() : releve.current ? vueVisee.current : null),
+    // LE MUR TOUCHÉ L'EMPORTE : touché dans « Décorer » depuis le plan, la maquette se relevait par-dessus, et le mur restait de biais.
+    poserLaVue: (v) => {
+      if (releve.current) clearInterval(releve.current);
+      releve.current = null;
+      attendReleve.current = false;
+      setView3d(v);
+    },
     peutEntrer: vue === '3d' && passage === null && editMode,
     taille: () => cadre3d.current?.layout,
   });
