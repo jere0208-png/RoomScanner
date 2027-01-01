@@ -1,0 +1,30 @@
+# ESSAI SEULEMENT, jamais fusionné : épreuves, arbre d'accessibilité et contrastes du lot « accès » (l'appartement d'exemple, rien d'autre).
+name: Essai acces
+on:
+  push:
+    branches: [essai/acces]
+concurrency: { group: essai-acces, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  verif:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - if: always()
+        run: npx eslint --quiet src App.tsx __tests__
+      - if: always()
+        run: npx jest --silent 2>&1 | grep -vE "^\s+at |^PASS" | tail -n 3000
+  planches:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: UPDATE_SNAPSHOTS=1 npx jest renderplan 2>&1 | tail -n 8; git --no-pager diff -U0 assets/rendu-reference
