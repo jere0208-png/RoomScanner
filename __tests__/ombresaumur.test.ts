@@ -70,6 +70,18 @@ describe("L'ombre des meubles sur leur mur", () => {
     expect(monter([meuble('storage', 2, 0, 1, 0.4, 0.9, 0.45, { transform: [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 2, 0.45, 0.45, 1] })]).ombres).toHaveLength(0);
   });
 
+  it('un lit : son dos monte sur le mur, son côté ne dépasse pas le matelas ; une douche vitrée, rien', () => {
+    const lit = (yaw: number) => {
+      const [c, s] = [Math.round(Math.cos(yaw)), Math.round(Math.sin(yaw))];
+      const z = (c ? 1 : 0.7) + 0.01;
+      return meuble('bed', 2, 0, 1.4, 2, 1.1, z, { transform: [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 2, 0.55, z, 1] });
+    };
+    const plusHaut = (o: unknown) => Math.max(0, ...cases(monter([o]).ombres[0]).filter((c) => c.every((p) => p.z < 0.2)).flat().map((p) => p.y));
+    expect(plusHaut(lit(Math.PI))).toBeGreaterThan(1);
+    expect(plusHaut(lit(Math.PI / 2))).toBeLessThan(0.7);
+    expect(plusHaut(meuble('bathtub', 2, 0, 0.9, 0.9, 2, 0.46, { modele: 'douche' }))).toBe(0);
+  });
+
   it('jamais sur une fenêtre', () => {
     const fenetre = { id: 'f', type: 'window', a: { x: 2.55, z: 0 }, b: { x: 3.4, z: 0 }, height: 1.2, yCenter: 1.6 } as WallSeg;
     const { ombres } = monter([HAUT], [fenetre]);

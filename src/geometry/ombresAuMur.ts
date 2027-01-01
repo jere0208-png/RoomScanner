@@ -20,8 +20,15 @@ import { avance, largeurDeLaBaie, lecteurDesNus, long, sans, type Batis, type In
 import { REVETEMENT_EP } from './revetements';
 
 /** Ce qui a un dos plein. Une table, une chaise, une plante laissent passer le jour. */
-const PLEIN = /storage|cabinet|refrigerator|fridge|stove|oven|washer|dryer|dishwasher|television|^tv$|bathtub|radiateur|chauffeeau|climatiseur/i;
+const PLEIN = /storage|cabinet|refrigerator|fridge|stove|oven|washer|dryer|dishwasher|television|^tv$|bathtub|radiateur|chauffeeau|climatiseur|chaudiere|fireplace|piano|cadre|toilet|\bbed\b|sofa/i;
 const CUVE = /^(sur-mesure:)?(evier|vasque|meublevasque|doublevasque)/i;
+/** Du verre, des barreaux, une échelle : le mur se voit au travers. */
+const A_JOUR = /^(sur-mesure:)?(douche|litbebe|litmezzanine|wcsuspendu)/i;
+const faitDeLOmbre = (m: PoseDeMeuble): boolean => {
+  const modele = m.modele ?? '';
+  if (m.height < 0.2 || m.width <= 0.1 || m.depth <= 0.015 || A_JOUR.test(modele)) return false;
+  return PLEIN.test(m.category) || (/sink/i.test(m.category) && CUVE.test(modele));
+};
 /** Plus loin du mur, le meuble ne lui fait plus d'ombre nette (m). */
 const CONTRE = 0.08;
 /** Les bords d'un appareil sont arrondis : l'ombre commence un peu derrière, sans liseré clair (m). */
@@ -75,10 +82,14 @@ function couvre(p: PoseDeMeuble, A: { x: number; z: number }, u: { x: number; z:
   if (d <= 0 || jeu > CONTRE || jeu < -0.1 || demi < 0.05 || x + demi < 0 || x - demi > L) return null;
   const fond = 2 * saillie;
   const pose = p.yb < 0.05;
-  const force = 1 - 0.7 * Math.max(0, jeu) / CONTRE;
+  // Un cadre, une affiche : deux centimètres de saillie, une ombre légère.
+  const force = (1 - 0.7 * Math.max(0, jeu) / CONTRE) * borne(fond / 0.12, 0.4, 1);
+  // Un lit, un canapé : seul leur dos monte ; par le côté, c'est le matelas, l'accoudoir. Une baignoire : sa cuve, pas son pare-douche.
+  const dos = -s * n.x + c * n.z < -0.9;
+  const plafond = /bathtub/i.test(p.category) ? 0.6 : !dos && /\bbed\b|sofa/i.test(p.category) ? 0.55 : Infinity;
   // Une hotte : sa lame porte l'ombre, pas le vide à côté de sa cheminée (voir `hotte` et `hotteInclinee`).
   const quoi = (p.modele ?? '').replace('sur-mesure:', '');
-  const h = quoi === 'hotte' ? Math.min(0.06, p.height * 0.3) : quoi === 'hotteInclinee' ? Math.min(0.42, p.height * 0.5) : p.height;
+  const h = quoi === 'hotte' ? Math.min(0.06, p.height * 0.3) : quoi === 'hotteInclinee' ? Math.min(0.42, p.height * 0.5) : Math.min(p.height, plafond);
   return {
     x0: x - demi,
     x1: x + demi,
@@ -128,7 +139,7 @@ const ranger = (v: number[], a: number, b: number) =>
 
 /** Les ombres de tous les meubles sur tous les murs, en un seul groupe ; `null` s'il n'y en a pas. */
 export function ombresAuMur(o: Batis & { meubles: readonly PoseDeMeuble[]; revetements: readonly Face3D[] }): GroupeLocal | null {
-  const pleins = o.meubles.filter((m) => m.height >= 0.2 && m.width > 0.1 && m.depth > 0.02 && (PLEIN.test(m.category) || (/sink/i.test(m.category) && CUVE.test(m.modele ?? ''))));
+  const pleins = o.meubles.filter(faitDeLOmbre);
   if (pleins.length === 0) return null;
   const lire = lecteurDesNus(o);
   const v: number[] = [];
