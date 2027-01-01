@@ -165,10 +165,18 @@ export function cotesEntreVoisins(
 
 const enMetres = (n: number) => `${n.toFixed(2).replace('.', ',')} m`;
 
+/** La phrase, les meubles qu'elle nomme (le plan les cerne de rouge), et s'ils se glissent sous le doigt. */
+export interface Retenu {
+  par: string;
+  ids: string[];
+  glisser: boolean;
+}
+
 /**
- * LA MESURE QU'IL A PU PRENDRE, ET QUOI FAIRE : « 1,52 m au plus : déplacez la
- * table de chevet. » Le chiffre changeait sans un mot. `null` : la mesure tapée
- * est passée, ou ce n'est pas un voisin qui l'a retenue.
+ * LA MESURE QU'IL A PU PRENDRE, ET QUOI FAIRE : « 1,52 m au plus : faites
+ * glisser la table de chevet. » Le chiffre changeait sans un mot, et
+ * « déplacez » ne disait pas comment. `null` : la mesure tapée est passée, ou
+ * ce n'est pas un voisin qui l'a retenue.
  */
 export function phraseDuRetenu(
   avant: ObjectData,
@@ -177,7 +185,7 @@ export function phraseDuRetenu(
   objets: readonly ObjectData[],
   sol: number,
   rooms: PiecesNommees,
-): string | null {
+): Retenu | null {
   const obtenu = { width: apres.width, depth: apres.depth, height: apres.height, base: basDuMeuble(apres, sol) };
   const cle = (['width', 'depth', 'height', 'base'] as const).find((k) => voulu[k] !== undefined && Math.abs(voulu[k]! - obtenu[k]) > 0.005);
   if (!cle) return null;
@@ -190,10 +198,12 @@ export function phraseDuRetenu(
   const rang = (x: ObjectData) => (!enHauteur && estFixe(x) ? 2 : estVerrouille(x) ? 1 : 0);
   const x = [...gens].sort((a, b) => rang(a) - rang(b))[0];
   const nom = nomDansLaPile(x, objets, sol, rooms);
-  const pareils = gens.filter((y) => rang(y) === rang(x) && nomDansLaPile(y, objets, sol, rooms) === nom).length > 1;
-  const lui = x.nom ? `« ${x.nom} »` : avecArticle(nom, pareils ? 'un' : 'le');
+  const ids = gens.filter((y) => rang(y) === rang(x) && nomDansLaPile(y, objets, sol, rooms) === nom).map((y) => y.id);
+  const lui = x.nom ? `« ${x.nom} »` : avecArticle(nom, ids.length > 1 ? 'un' : 'le');
   const est = /^les /.test(lui) ? 'sont' : 'est';
-  if (trop) return `${tete}${lui} ${est} juste dessous.`;
-  if (rang(x) === 2) return `${tete}${lui} ${est} juste à côté.`;
-  return `${tete}${rang(x) === 1 ? 'libérez' : enHauteur ? 'remontez' : 'déplacez'} ${lui}.`;
+  const dire = (quoi: string, glisser = false): Retenu => ({ par: `${tete}${quoi}.`, ids, glisser });
+  if (trop) return dire(`${lui} ${est} juste dessous`);
+  if (rang(x) === 2) return dire(`${lui} ${est} juste à côté`);
+  if (rang(x) === 1) return dire(`libérez ${lui}`);
+  return enHauteur ? dire(`remontez ${lui}`) : dire(`faites glisser ${lui}`, true);
 }

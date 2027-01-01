@@ -258,7 +258,7 @@ describe('Sous « Mesures »', () => {
     ouvrirLesMesures('frigo');
     expect(barre().onMemeLargeur).toBeUndefined();
   });
-  it('la phrase se lit en entier, sur deux lignes : « déplacez une table de che… »', () => {
+  it('la phrase se lit en entier, sur deux lignes : « faites glisser une table de che… »', () => {
     const avant = Dimensions.get('window');
     act(() => Dimensions.set({ window: { ...avant, fontScale: 1 } }));
     ouvrir([BAS, FOUR, HAUT]);

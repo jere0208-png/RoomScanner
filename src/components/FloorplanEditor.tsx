@@ -819,6 +819,8 @@ interface Props {
   onComblerTrou?: (trou: TrouDeReleve) => void;
   /** Les meubles qui en chevauchent un autre : leur trait reste rouge. */
   meublesEnConflit?: Set<string>;
+  /** Ceux qui retiennent la mesure tapée, tant que la phrase le dit : cernés de rouge, et à glisser sans les choisir d'abord. */
+  retenuPar?: { ids: string[]; glisser: boolean } | null;
   /**
    * Appui sur un recoin poché en noir : `at` est un point dedans. Il sert à
    * le déclarer (« C'est un placard »).
@@ -1487,6 +1489,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   onSelectObject,
   onComblerTrou,
   meublesEnConflit,
+  retenuPar,
   onRecoin,
   showObjectDims,
 }: Props) {
@@ -5185,6 +5188,44 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [objects, mTraits, dessinerMeuble, devant]);
 
+  /*
+    CEUX QUI RETIENNENT LA MESURE, CERNÉS DE ROUGE — tranché par les
+    superviseurs : la phrase nommait « une table de chevet », et personne ne
+    savait laquelle. Par-dessus tous les meubles : celui du dessus serait caché
+    sous le meuble choisi.
+  */
+  const coucheDuRetenu =
+    mTraits && showFurniture && retenuPar
+      ? meublesDuNiveau
+          .filter((o) => retenuPar.ids.includes(o.id))
+          .map((meuble) => (
+            <SuitLeDoigt
+              key={meuble.id}
+              objet={meuble}
+              render={(o) => {
+                const f = footprintOf(o, partOf, facesPlan);
+                const p = mTraits.toPx({ x: f.cx, z: f.cz });
+                const [w, d] = [f.width * mTraits.scale, f.depth * mTraits.scale];
+                return (
+                  <Rect
+                    testID={`cerne-${o.id}`}
+                    x={-w / 2}
+                    y={-d / 2}
+                    width={w}
+                    height={d}
+                    rx={1.5}
+                    transform={`translate(${p.x}, ${p.y}) rotate(${((f.yaw + rotTraits) * 180) / Math.PI})`}
+                    fill="none"
+                    stroke={c.danger}
+                    strokeWidth={4}
+                    pointerEvents="none"
+                  />
+                );
+              }}
+            />
+          ))
+      : null;
+
   const coucheDesPrises = useMemo(() => {
     if (!mTraits) return null;
     const sol = solDesMurs(walls);
@@ -6883,6 +6924,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               client. Un tapis est sous les meubles ; il se dessine dessous.
             */}
             {coucheDesMeubles}
+            {coucheDuRetenu}
             </SurLaFeuille>
 
             {/* Un mur, une menuiserie, un meuble passent toujours avant un mot : sa cible est dessous. */}
@@ -7674,6 +7716,40 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 />
               );
             })()}
+
+          {/*
+            CELUI QUI BLOQUE SE GLISSE DU PREMIER COUP. « Faites glisser une
+            table de chevet », et le doigt posé dessus, le lit encore choisi,
+            emmenait le plan. Au-dessus des poignées du lit : celle de son bord
+            couvre la table. Le lit reste choisi, pour retaper sa mesure.
+          */}
+          {selectedObjectId &&
+            showFurniture &&
+            retenuPar?.glisser &&
+            meublesDuNiveau
+              .filter((o) => retenuPar.ids.includes(o.id))
+              .map((meuble) => (
+                <SuitLeDoigt
+                  key={`retient-${meuble.id}`}
+                  objet={meuble}
+                  render={(o) => {
+                    const f = footprintOf(o, partOf, facesPlan);
+                    const p = mapping.toPx({ x: f.cx, z: f.cz });
+                    const { hw, hh } = autourDuMeuble(f, p);
+                    return (
+                      <ObjectDragHandle
+                        objectId={o.id}
+                        center={p}
+                        half={{ x: Math.max(22, hw - 10), y: Math.max(22, hh - 10) }}
+                        mapping={mapping}
+                        raw={o}
+                        onRefus={signalerRefus}
+                        onTap={onSelectObject ? () => onSelectObject(o.id) : undefined}
+                      />
+                    );
+                  }}
+                />
+              ))}
 
           {/*
             LA PIÈCE QU'ON VIENT DE POSER SE TIRE PAR SES BORDS.

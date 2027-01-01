@@ -188,7 +188,7 @@ import {
 } from '../geometry/volumes';
 import { buyingList, pullSchedule } from '../geometry/conduits';
 import { meridienneDe } from '../geometry/furniture';
-import { phraseDuRetenu } from '../geometry/cederLaPlace';
+import { phraseDuRetenu, type Retenu } from '../geometry/cederLaPlace';
 import { avecSonNom, commeCeluiDuDessous, nomDansLaPile } from '../geometry/empiles';
 import { pieceDuMeubleDansLePlan } from '../geometry/exploration';
 import {
@@ -3539,13 +3539,14 @@ export function ResultScreen() {
   /** Son nom sur la fiche, le même que sur la carte qui l'a fait choisir : « Meuble haut ». */
   const nomEnPile = (o: ObjectData) => nomDansLaPile(o, objects, solDesMurs(walls), rooms);
   /** La dernière mesure tapée n'est pas passée : le chiffre change, on dit pourquoi et quoi faire. */
-  const [retenu, setRetenu] = useState<{ objet: ObjectData | undefined; par: string } | null>(null);
+  const [retenu, setRetenu] = useState<(Retenu & { objets: readonly ObjectData[] }) | null>(null);
   const mesurer = (o: ObjectData, v: { width?: number; depth?: number; height?: number; base?: number }) => {
     if (v.width !== undefined && v.depth !== undefined) resizeObject(o.id, v.width, v.depth);
     else setObjectHeight(o.id, v.height, v.base);
-    const objet = useScanStore.getState().objects.find((x) => x.id === o.id);
-    const par = objet ? phraseDuRetenu(o, objet, v, objects, solDesMurs(walls), rooms) : null;
-    setRetenu(par ? { objet, par } : null);
+    const objets = useScanStore.getState().objects;
+    const objet = objets.find((x) => x.id === o.id);
+    const r = objet ? phraseDuRetenu(o, objet, v, objects, solDesMurs(walls), rooms) : null;
+    setRetenu(r ? { ...r, objets } : null);
   };
   /** Le meuble haut au-dessus du bas, d'un appui : même largeur, mêmes bords. */
   const memeLargeur = (o: ObjectData) => {
@@ -3566,6 +3567,14 @@ export function ResultScreen() {
     const o = porte ? openings.find((x) => x.id === porte) : undefined;
     return o ? `Gêne ${nomDeLaPorte(o, rooms, parts)}` : null;
   };
+  /**
+   * La phrase sous « Mesures » et le rouge sur le plan, d'un même pas : dès
+   * qu'un meuble a bougé, ou qu'un autre est choisi, elle n'est plus vraie.
+   */
+  const retenuIci =
+    retenu && selectedObject && objDims && retenu.objets === objects && !retenu.ids.includes(selectedObject.id) && !porteGenee(bloquages, selectedObject.id)
+      ? retenu
+      : null;
   /** Ce qui ne va pas à la place où on le tient, au centimètre : « Dépasse de 12 cm » se compte sous le doigt. */
   const pucesDuMeuble = (enMain: ObjectData) => {
     const { calage: niche, passage: verdict, dansLaPiece: place } = verdictsDe(enMain);
@@ -6436,6 +6445,7 @@ export function ResultScreen() {
               haptic('succes');
             }}
             meublesEnConflit={meublesEnConflit}
+            retenuPar={capturing ? null : retenuIci}
             /*
               LE RECOIN EN NOIR SE DÉCLARE — revue « Karim » : un placard
               fermé sans porte comptait comme une gaine, hors des surfaces.
@@ -7442,7 +7452,7 @@ export function ResultScreen() {
                   passage={verdict}
                   teinte={selectedObject.teinte ?? null}
                   onTeinte={() => setMeubleATeinter(selectedObject.id)}
-                  bloque={porteGenee(bloquages, selectedObject.id) ?? (retenu?.objet === selectedObject ? retenu.par : null)}
+                  bloque={porteGenee(bloquages, selectedObject.id) ?? retenuIci?.par ?? null}
                   onPassage={() =>
                     verdict &&
                     alerte(verdict.ok ? 'Il passe' : 'Il ne passe pas', verdict.detail)
