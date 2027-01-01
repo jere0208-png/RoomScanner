@@ -46,6 +46,7 @@ import { MODELES_DECO } from './modelesDeco3d';
 import { MODELES_REGLABLES } from './modelesReglables3d';
 import { MODELES_TABLES } from './modelesTables3d';
 import { aLeMiroir } from './modelesOuvertures';
+import { ombreSurUnMeuble } from './ombresPosees';
 import { CHAMBRANLE } from './plinthes';
 
 /** Les matières réelles. */
@@ -343,7 +344,7 @@ export class Atelier {
     NY /= l;
     NZ /= l;
     const k = g.v.length / PAR_SOMMET;
-    g.v.push(X, Y, Z, NX, NY, NZ, this.creux * this.ton, g.mat === 'bois' ? this.fil(nx, ny, nz) : 0);
+    g.v.push(X, Y, Z, NX, NY, NZ, this.creux * this.ton, g.mat === 'bois' ? this.fil(nx, ny, nz) : g.mat === 'ombre' ? 0.5 : 0);
     return k;
   }
 
@@ -2986,8 +2987,12 @@ function vasqueAPoser(a: Atelier, x: number, y: number, z: number, R: number, sz
     z,
     'ceramique',
     TEINTES.ceramique,
-    { seg: 24, sz },
+    { seg: 22, sz },
   );
+  // Son ombre sur le plan : franche sous le galbe, éteinte juste après le bord.
+  const rond = (r: number) => Array.from({ length: 12 }, (_, k): V3 => [x + r * Math.cos((k * Math.PI) / 6), y + 0.002, z + r * sz * Math.sin((k * Math.PI) / 6)]);
+  const ciel = Array.from({ length: 12 }, (): V3 => [0, 1, 0]);
+  a.bande(rond(R * 0.54), rond(R * 1.12), ciel, ciel, 'ombre', '#000000', true, [0.89, 1]);
   bonde(a, x, y + 0.0135, z, 0.02);
 }
 
@@ -4686,7 +4691,8 @@ export function maillageDesMeubles(
     for (const gl of modele.groupes) {
       const r = RENDU[gl.mat];
       const blanche = visite && EST_LISSE[gl.mat] && Math.max(...composantesDe(gl.couleur)) > (EST_MENUISERIE.test(p.category) ? SEUIL_DU_BLANC : CLAIR);
-      const g = groupe(`${blanche ? 'menuiserie|' : ''}${gl.mat}|${gl.couleur}`, blanche ? CODE_MENUISERIE : r.code, gl.couleur, r.rugosite, r.metal);
+      // L'ombre qu'un modèle porte en lui (sous une vasque posée) part avec les autres.
+      const g = groupe(gl.mat === 'ombre' ? 'ombre' : `${blanche ? 'menuiserie|' : ''}${gl.mat}|${gl.couleur}`, blanche ? CODE_MENUISERIE : r.code, gl.couleur, r.rugosite, r.metal);
       g.parts.push({ gl, p, y: p.yb });
       g.nV += gl.v.length;
       g.nI += gl.i.length;
@@ -4698,6 +4704,15 @@ export function maillageDesMeubles(
       g.parts.push({ gl, p, y: hauteurDeLOmbre(p, tapisPoses) });
       g.nV += gl.v.length;
       g.nI += gl.i.length;
+    } else {
+      // Posé sur un meuble : la sienne est au plateau.
+      const posee = ombreSurUnMeuble(p, poses, modeleDe, (q) => assiseDe(modeleDe(q), q.width, q.depth).appuis);
+      if (posee) {
+        const g = groupe('ombre', CODE_OMBRE, '#000000', 1, 0);
+        g.parts.push({ gl: posee.gl, p, y: posee.y });
+        g.nV += posee.gl.v.length;
+        g.nI += posee.gl.i.length;
+      }
     }
   }
   for (const gl of dejaPoses) {

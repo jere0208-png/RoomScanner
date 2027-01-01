@@ -25,6 +25,8 @@ export interface CoteAuMur {
   a: PointEcran;
   /** Le trait du sol passe à côté de ce qui est dessous : un pointillé rejoint l'objet. */
   rappel?: { de: PointEcran; a: PointEcran };
+  /** Le chiffre n'a pas trouvé de place contre son trait : un fil les relie. */
+  fil?: { de: PointEcran; a: PointEcran };
   etiquette: Cadre;
 }
 
@@ -34,6 +36,8 @@ const BORD = 16;
 const DOIGT = 44;
 /** Un trait se pose à cinq centimètres du bord de l'objet : il n'en longe pas l'arête. */
 const RETRAIT = 0.05;
+/** Plus loin de son trait, un chiffre n'est plus à lui : un fil le ramène. */
+const COLLE = 16;
 
 /**
  * L'APLOMB OÙ COMPTER LA HAUTEUR : sous l'objet, là où rien n'est posé entre lui et
@@ -56,6 +60,16 @@ export function aplombLibre(face: FaceDePose, p: Pose, reperes: Repere[], sauf?:
 
 const aire = (a: Cadre, b: Cadre) =>
   Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+
+const cadreDuTrait = (p: PointEcran, q: PointEcran): Cadre => ({ x: Math.min(p.sx, q.sx), y: Math.min(p.sy, q.sy), w: Math.abs(q.sx - p.sx), h: Math.abs(q.sy - p.sy) });
+/** Ce qui sépare deux cadres (points) ; zéro s'ils se touchent. */
+const ecart = (a: Cadre, b: Cadre) =>
+  Math.hypot(Math.max(0, b.x - a.x - a.w, a.x - b.x - b.w), Math.max(0, b.y - a.y - a.h, a.y - b.y - b.h));
+/** Du bord du chiffre au milieu de son trait. */
+const filVers = (c: Cadre, milieu: PointEcran): CoteAuMur['fil'] => ({
+  de: { sx: Math.min(c.x + c.w, Math.max(c.x, milieu.sx)), sy: Math.min(c.y + c.h, Math.max(c.y, milieu.sy)) },
+  a: milieu,
+});
 
 /** La largeur d'une étiquette, à la taille de texte du moment. */
 export const largeurDeCote = (texte: string, grossi: number): number => Math.round(texte.length * 8 * grossi + 22);
@@ -84,12 +98,13 @@ export function cotesDuMur(o: {
   const main: Cadre | null = o.doigt ? { x: o.doigt.x - DOIGT / 2, y: o.doigt.y - DOIGT / 2, w: DOIGT, h: DOIGT } : null;
   // La longueur en dernier : seule elle peut glisser le long de son trait sans se perdre.
   const ordre: CleDeDistance[] = ['sol', 'gauche', 'droite', 'longueur'];
-  const out: CoteAuMur[] = [];
-  const traits: Cadre[] = [];
-  const faire = (d: Distance): CoteAuMur => {
+  // Les traits d'abord, tous : un chiffre se place en sachant où passent les autres.
+  const lignes = ordre.flatMap((cle) => {
+    const d = o.distances.find((x) => x.cle === cle);
+    if (!d) return [];
     let [de, a] = [d.de, d.a];
     let rappel: CoteAuMur['rappel'];
-    if (d.cle === 'sol') {
+    if (cle === 'sol') {
       const ap = aplombLibre(o.face, o.pose, o.reperes, o.sauf);
       [de, a] = [{ x: ap.x, y: 0 }, { x: ap.x, y: o.pose.y }];
       if (ap.dehors) {
@@ -98,8 +113,15 @@ export function cotesDuMur(o: {
       }
     }
     const [p, q] = [o.versLEcran(de), o.versLEcran(a)];
+    return [{ d, p, q, rappel, trait: cadreDuTrait(p, q) }];
+  });
+  return lignes.map(({ d, p, q, rappel, trait }) => {
+    const autres = lignes.filter((x) => x.d !== d).map((x) => x.trait);
     const w = largeurDeCote(o.ecrire(d.valeur), g);
-    const [mx, my] = [(p.sx + q.sx) / 2, (p.sy + q.sy) / 2];
+    // Le mur déborde de l'écran : le chiffre se tient au milieu de ce qu'on VOIT de son trait.
+    const vu = (v: number) => Math.min(o.zone.x1, Math.max(o.zone.x0, v));
+    const [g0, g1] = [vu(p.sx), vu(q.sx)].sort((a, b) => a - b);
+    const [mx, my] = [(g0 + g1) / 2, (p.sy + q.sy) / 2];
     const long = Math.hypot(q.sx - p.sx, q.sy - p.sy);
     const essais: [number, number][] = [];
     if (d.cle === 'sol') {
@@ -108,9 +130,13 @@ export function cotesDuMur(o: {
       essais.push([mx, p.sy + h / 2 + 8]);
     } else {
       const e = h / 2 + 8;
+      // Sur son trait, comme la hauteur, dès qu'il en dépasse des deux côtés : on ne se demande plus à qui il est.
+      if (d.cle !== 'longueur' && g1 - g0 >= w + 8) essais.push([Math.min(Math.max(mx, o.zone.x0 + BORD + w / 2), o.zone.x1 - BORD - w / 2), my]);
       for (const pas of [1, 2, 3, 4]) for (const s of [-1, 1]) essais.push([mx, my + s * (e + (pas - 1) * (h + 6))]);
       // Collé au plafond, l'objet n'a de place que dessous : la longueur s'y lit.
       if (d.cle === 'longueur') for (const s of [0, -1, 1]) essais.push([mx + s * (w / 2 + 10), o.objet.y + o.objet.h + e]);
+      // Son trait trop court entre l'objet et le bord : au-dessus ou au-dessous de l'objet, un fil les relie.
+      else for (const y of [o.objet.y - e, o.objet.y + o.objet.h + e]) for (const pas of [0, 1, 2]) essais.push([mx, y + (y < my ? -1 : 1) * pas * (h + 6)]);
     }
     let mieux: { c: Cadre; cout: number } | null = null;
     for (let i = 0; i < essais.length; i++) {
@@ -121,20 +147,23 @@ export function cotesDuMur(o: {
         h,
       };
       let cout = i * 0.5;
+      // L'objet se voit toujours tout entier.
+      if (aire(c, o.objet) > 0) cout += 1000;
       for (const x of occupe) cout += aire(c, x);
       if (main) cout += 2 * aire(c, main);
-      for (const t of traits) cout += 0.5 * aire(c, t);
+      const sien = ecart(c, trait);
+      for (const t of autres) {
+        cout += 0.5 * aire(c, t);
+        // Plus près du trait d'une autre distance, il se lisait pour elle (vote 51).
+        if (ecart(c, t) < sien + 1) cout += 120;
+      }
+      if (sien > COLLE) cout += 60;
       if (!mieux || cout < mieux.cout - 1e-6) mieux = { c, cout };
     }
     const etiquette = mieux!.c;
     // Quatre points d'air entre deux étiquettes.
     occupe.push({ x: etiquette.x - 4, y: etiquette.y - 4, w: w + 8, h: h + 8 });
-    traits.push({ x: Math.min(p.sx, q.sx) - 1, y: Math.min(p.sy, q.sy) - 1, w: Math.abs(q.sx - p.sx) + 2, h: Math.abs(q.sy - p.sy) + 2 });
-    return { cle: d.cle, valeur: d.valeur, de: p, a: q, rappel, etiquette };
-  };
-  for (const cle of ordre) {
-    const d = o.distances.find((x) => x.cle === cle);
-    if (d) out.push(faire(d));
-  }
-  return out;
+    const loin = ecart(etiquette, trait) > COLLE || autres.some((t) => ecart(etiquette, t) < ecart(etiquette, trait));
+    return { cle: d.cle, valeur: d.valeur, de: p, a: q, rappel, fil: loin ? filVers(etiquette, { sx: mx, sy: my }) : undefined, etiquette };
+  });
 }

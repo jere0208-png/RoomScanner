@@ -571,6 +571,33 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     _output.color.rgb = min(mix(_surface.diffuse.rgb, _output.color.rgb, 0.35), _surface.diffuse.rgb);
     """
 
+  /*
+    UN MÉTAL MONTRE LA PIÈCE OÙ IL EST. L'environnement à 0,2 ne lui renvoyait qu'un
+    gris uni : robinets, hotte et poignées se lisaient comme du plastique. Ce qui dit
+    « métal », c'est le contraste : plafond clair, murs, sol sombre, et la tache d'une
+    fenêtre. Cette pièce-là tient en quatre lignes de calcul, sur les seuls pixels du
+    métal : ni lampe, ni image. Un métal brossé la voit floue, un chrome la voit nette.
+    Le jour du sommet reste dans la teinte : dans un coin sombre, le reflet s'éteint.
+    Un brossé ne monte pas plus haut que sa teinte et un tiers (voir `RENDU`, modeles3d.ts).
+  */
+  private static let nuanceurMetal = """
+    #pragma body
+    float3 versOeil = normalize(_surface.view);
+    float3 renvoi = reflect(-versOeil, normalize(_surface.normal));
+    renvoi = normalize((scn_frame.inverseViewTransform * float4(renvoi, 0.0)).xyz);
+    float flou = mix(0.05, 0.55, _surface.roughness);
+    float mur = smoothstep(-0.10 - flou, -0.10 + flou, renvoi.y);
+    float plafond = smoothstep(0.55 - flou, 0.55 + flou, renvoi.y);
+    float cote = abs(dot(renvoi.xz, float2(0.57, 0.82)));
+    float fenetre = smoothstep(0.80 - flou, 0.80 + flou, cote) * smoothstep(-0.85, -0.30, renvoi.y) * (1.0 - plafond);
+    float3 piece = mix(mix(float3(0.30, 0.27, 0.24), float3(0.62, 0.61, 0.60), mur), float3(1.0, 0.99, 0.97), plafond);
+    piece += fenetre * float3(0.62, 0.64, 0.66);
+    float brosse = step(_surface.metalness, 0.5);
+    float3 reflete = _surface.diffuse.rgb * piece * mix(1.0, 1.25, brosse);
+    _output.color.rgb = mix(_output.color.rgb, reflete, mix(0.90, 0.70, brosse));
+    _output.color.rgb = min(_output.color.rgb, mix(float3(1.0), _surface.diffuse.rgb * 1.33, brosse));
+    """
+
   /// Le parquet et le carrelage, dessinés une fois par matière et par teinte.
   /// UN CACHE QUI REND LA MÉMOIRE — relevé « bug-3d » : le dictionnaire
   /// gardait chaque teinte essayée au nuancier, sans fin. Comme `imagesLues` :
@@ -658,6 +685,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // centimètres, pour qu'un mur frôlé ne se troue pas.
     let cam = SCNCamera()
     cam.zNear = 0.05
+    cam.categoryBitMask = ~RoomScanVisite.HORS_DE_L_OEIL
     cam.zFar = 120
     cam.fieldOfView = 60
     cam.projectionDirection = .vertical
@@ -1426,8 +1454,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private static let NOEUD_LISERE = "lisere"
   /// L'ombre peinte autour de la maison — lue aussi par l'export en réalité augmentée, qui l'écarte.
   static let NOEUD_POSE = "ombre-du-logement"
-  /// Le double sans couleur qui porte l'ombre des murs (voir `noeudDesOmbres`) — écarté aussi de l'export.
-  static let NOEUD_OMBRES = "ombre-des-murs"
+  /// Les doubles sans couleur qui portent l'ombre, murs et meubles (voir `porteurDOmbre`) — écartés aussi de l'export.
+  static let NOEUD_OMBRES = "porteur-d-ombre"
+  /// Ce que l'œil ne dessine pas et que les cartes d'ombre voient : aucun triangle de plus dans l'image.
+  private static let HORS_DE_L_OEIL = 1 << 5
 
   /// Ce qu'elle rend : des nœuds finis, par famille — `nil`, famille non rebâtie.
   private struct Ouvrage {
@@ -1553,7 +1583,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.meubles) {
-      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, ambres: cuit?.ambres ?? [], choix: c.choix)
+      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, ambres: cuit?.ambres ?? [], choix: c.choix, ombrePortee: c.baies.isEmpty)
       o.hors = c.hors
     }
     return o
@@ -1744,19 +1774,24 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     impression bizarre de coupure nette ». Une façade voilée n'écrit plus la
     profondeur, et SceneKit la retirait aussi de la carte d'ombre : d'un angle à
     l'autre, il ne restait au sol que l'ombre du noir des murs. Un double des
-    murs, sans couleur, porte donc l'ombre à lui seul, toujours le même. Peint en
-    dernier : la profondeur qu'il écrit ne cache plus rien à personne.
+    murs, sans couleur, porte donc l'ombre à lui seul, toujours le même. L'œil ne
+    le dessine pas (`HORS_DE_L_OEIL`) : il ne cache rien à personne.
   */
   private static func noeudDesOmbres(_ v: [Float]) -> SCNNode? {
     guard let g = geometrie(v, deuxFaces: true) else { return nil }
+    return porteurDOmbre(g, deuxFaces: true)
+  }
+
+  /// Un nœud sans couleur, qui ne sert qu'aux cartes d'ombre.
+  private static func porteurDOmbre(_ g: SCNGeometry, deuxFaces: Bool) -> SCNNode {
     let m = SCNMaterial()
     m.lightingModel = .constant
-    m.isDoubleSided = true
+    m.isDoubleSided = deuxFaces
     m.colorBufferWriteMask = []
-    m.writesToDepthBuffer = true
     g.materials = [m]
     let n = SCNNode(geometry: g)
     n.name = NOEUD_OMBRES
+    n.categoryBitMask = HORS_DE_L_OEIL
     n.castsShadow = true
     n.renderingOrder = 50
     return n
@@ -1949,7 +1984,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     RoomScanVisite.chantier.async {
       SCNTransaction.begin()
       SCNTransaction.disableActions = true
-      let noeuds = RoomScanVisite.noeudsDesMeubles(s.flux, ambres: [], choix: choix)
+      let noeuds = RoomScanVisite.noeudsDesMeubles(s.flux, ambres: [], choix: choix, ombrePortee: true)
       SCNTransaction.commit()
       let signature = RoomScanVisite.signature(s.flux)
       DispatchQueue.main.async {
@@ -2062,12 +2097,15 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   // ------------------------------------------------------------- meubles
 
   /** Les meubles : un nœud par matière, toutes les pièces de la scène dedans. */
-  private static func noeudsDesMeubles(_ v: [Float], ambres: [Float], choix: Rendu) -> [SCNNode] {
+  private static func noeudsDesMeubles(
+    _ v: [Float], ambres: [Float], choix: Rendu, ombrePortee: Bool
+  ) -> [SCNNode] {
     var k = 0
     var rang = 0  // le rang du premier sommet du groupe, dans `ambres`
     var out: [SCNNode] = []
     // Les liserés de tous les groupes, bout à bout (voir `noeudDeContour`).
     var coque = Coque()
+    var ombre = OmbreDesMeubles()
     while k + 8 <= v.count {
       // Au-delà de cent, la matière d'un LUMINAIRE : le calcul du jour la reconnaît
       // (voir `RoomScanJour.m`) ; ici, elle se dessine comme les autres.
@@ -2116,7 +2154,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       if code == 3 || code == 6 { n.renderingOrder = 6 }
       // Le soleil passe par les vitres, et une ombre peinte n'en projette pas.
       // Ni un diffuseur : le tube d'un ruban LED doublait d'un trait l'ombre du mur.
-      if code == 3 || code == 5 || code == 6 || code == 9 { n.castsShadow = false }
+      n.castsShadow = false
+      if ombrePortee, code != 3 && code != 5 && code != 6 && code != 9 {
+        ombre.ajouter(v, debut: debut, nS: nS, indices: indices, deuxFaces: code == 4)
+      }
       out.append(n)
       // Le liseré : pour ce qui a une forme pleine (ni ombre, ni verre, ni
       // feuille, ni lumière — un diffuseur allumé n'a pas de bord sombre).
@@ -2125,7 +2166,44 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       }
     }
     if let lisere = noeudDeContour(coque) { out.append(lisere) }
+    if let porteur = ombre.noeud() { out.append(porteur) }
     return out
+  }
+
+  /*
+    UNE SEULE OMBRE POUR TOUS LES MEUBLES. Chaque matière était redessinée dans
+    chacune des cinq cartes d'ombre de la maquette : 273 dessins par image pour
+    l'appartement d'exemple, dont l'ombre ne lit pourtant ni teinte ni matière.
+    Les mêmes triangles, mis bout à bout sans couleur, la portent d'un seul
+    dessin par carte. Une feuille, vue des deux côtés, part dans les deux sens :
+    l'ombre reste la même, au point près. La visite n'en a pas : son jour est cuit.
+  */
+  private struct OmbreDesMeubles {
+    private var positions: [Float] = []
+    private var indices: [UInt32] = []
+
+    mutating func ajouter(_ v: [Float], debut: Int, nS: Int, indices ajout: [UInt32], deuxFaces: Bool) {
+      let base = UInt32(positions.count / 3)
+      for i in 0..<nS { positions.append(contentsOf: v[(debut + i * 8)..<(debut + i * 8 + 3)]) }
+      for i in ajout { indices.append(base + i) }
+      guard deuxFaces else { return }
+      for t in stride(from: 0, to: ajout.count - 2, by: 3) {
+        indices.append(base + ajout[t])
+        indices.append(base + ajout[t + 2])
+        indices.append(base + ajout[t + 1])
+      }
+    }
+
+    func noeud() -> SCNNode? {
+      guard !indices.isEmpty else { return nil }
+      let donnees: Data = positions.withUnsafeBufferPointer { Data(buffer: $0) }
+      let sommets = SCNGeometrySource(
+        data: donnees, semantic: .vertex, vectorCount: positions.count / 3, usesFloatComponents: true,
+        componentsPerVector: 3, bytesPerComponent: 4, dataOffset: 0, dataStride: 12)
+      let g = SCNGeometry(
+        sources: [sommets], elements: [SCNGeometryElement(indices: indices, primitiveType: .triangles)])
+      return RoomScanVisite.porteurDOmbre(g, deuxFaces: false)
+    }
   }
 
   /**
@@ -2396,9 +2474,12 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       break
     }
     // Le plafond de couleur : les matières pleines, ni verre, ni lumière,
-    // ni ombre, ni métal (un chrome vit de ses reflets).
+    // ni ombre ; un métal vit de ses reflets (voir `nuanceurMetal`).
     if code == 8 {
       m.shaderModifiers = [.fragment: Self.nuanceurMenuiserie]
+    } else if metal > 0.3, metal < 0.99, [0, 7].contains(code) {
+      // Un miroir, lui, garde son tain.
+      m.shaderModifiers = [.fragment: Self.nuanceurMetal]
     } else if [0, 1, 2, 4, 7].contains(code) && metal < 0.5 {
       m.shaderModifiers = [.fragment: code == 2 ? Self.nuanceurTissu : Self.nuanceurPlafondDesMeubles]
     }

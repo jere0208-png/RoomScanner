@@ -37,6 +37,13 @@ describe('plus de lampe allumée dans la visite', () => {
   it('rien n’éclaire plus les meubles que le jour (relevé du patron : « supprime la possibilité d’éclairer la pièce »)', () => {
     expect(swift).not.toMatch(/lueurDesMeubles/);
     expect(swift).not.toMatch(/lumiereDeLaPiece|\.type = \.omni|\.type = \.spot/);
-    expect(swift).not.toMatch(/categoryBitMask/);
+    /*
+      Aucune LAMPE masquée par catégorie. Deux masques seulement existent : l'œil,
+      et le porteur d'ombre qu'il ne dessine pas.
+    */
+    expect(swift.match(/\w+\.categoryBitMask = .*/g)).toEqual([
+      'cam.categoryBitMask = ~RoomScanVisite.HORS_DE_L_OEIL',
+      'n.categoryBitMask = HORS_DE_L_OEIL',
+    ]);
   });
 });

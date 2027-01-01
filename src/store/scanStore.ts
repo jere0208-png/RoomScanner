@@ -4310,6 +4310,8 @@ export interface ScanState {
   setSolTeinteDesPieces: (roomIds: string[], hex: string | null) => void;
   /** Peint un mur d'une pièce, côté pièce. `null` lui rend la teinte de la pièce. */
   setMurAccent: (roomId: string, wallId: string, cle: string | null) => void;
+  /** La même chose pour un mur en plusieurs morceaux, ou pour tous : UN geste annulable. */
+  setMursAccent: (roomId: string, wallIds: string[], cle: string | null) => void;
   /** Teinte un meuble (#RRGGBB). `null` lui rend sa couleur d'origine. */
   setObjectTeinte: (objectId: string, hex: string | null) => void;
   /** Cale une photo sur l'élévation de son mur. `null` la remet au neutre. */
@@ -5262,6 +5264,8 @@ export interface ScanState {
    * vient de la règle de ce mur, rien ne la retouche. Un appel, un « Annuler ».
    */
   mettreAuMur: (objet: ObjectData) => void;
+  /** Plusieurs à la fois — un mur de cadres —, et ceux qu'ils remplacent : UN geste annulable. */
+  mettreTousAuMur: (objets: ObjectData[], retires?: string[]) => void;
   /** Fait pivoter un meuble d'un quart de tour. */
   rotateObject: (id: string, quarts?: number) => void;
   /** Déplace toute une ligne de spots d'un bloc, sans la sortir de sa pièce. */
@@ -7707,17 +7711,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({ ...suite, dirty: true });
     },
 
-    setMurAccent: (roomId, wallId, cle) => {
+    setMurAccent: (roomId, wallId, cle) => get().setMursAccent(roomId, [wallId], cle),
+
+    setMursAccent: (roomId, wallIds, cle) => {
       const st = get();
       const piece = st.rooms.find((r) => r.id === roomId);
-      if (!piece || (piece.accents?.[wallId] ?? null) === cle) return;
-      pushHistory(`accent-${roomId}-${wallId}`);
+      if (!piece || wallIds.every((id) => (piece.accents?.[id] ?? null) === cle)) return;
+      pushHistory(`accent-${roomId}-${wallIds.join('+')}`);
       set({
         rooms: st.rooms.map((r) => {
           if (r.id !== roomId) return r;
           const accents = { ...(r.accents ?? {}) };
-          delete accents[wallId];
-          if (cle) accents[wallId] = cle;
+          for (const id of wallIds) {
+            delete accents[id];
+            if (cle) accents[id] = cle;
+          }
           if (Object.keys(accents).length > 0) return { ...r, accents };
           // Plus aucun mur d'accent : le champ s'efface, comme la peinture.
           return (({ accents: _vides, ...reste }) => reste)(r);
@@ -14813,13 +14821,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return id;
     },
 
-    mettreAuMur: (objet) => {
-      if (![objet.width, objet.depth, objet.height, ...objet.transform].every(Number.isFinite)) return;
-      const avant = get().objects.find((o) => o.id === objet.id);
-      if (estVerrouille(avant)) return;
-      pushHistory('mettreAuMur');
+    mettreAuMur: (objet) => get().mettreTousAuMur([objet]),
+
+    mettreTousAuMur: (objets, retires = []) => {
+      if (objets.some((o) => ![o.width, o.depth, o.height, ...o.transform].every(Number.isFinite))) return;
       const { objects } = get();
-      set({ objects: avant ? objects.map((o) => (o.id === objet.id ? objet : o)) : [...objects, objet], dirty: true });
+      const neufs = new Map(objets.map((o) => [o.id, o]));
+      const partent = new Set(retires);
+      const touches = objects.filter((o) => neufs.has(o.id) || partent.has(o.id));
+      if (touches.some(estVerrouille) || (neufs.size === 0 && touches.length === 0)) return;
+      pushHistory('mettreAuMur');
+      const connus = new Set(objects.map((o) => o.id));
+      set({
+        objects: [...objects.filter((o) => !partent.has(o.id) || neufs.has(o.id)).map((o) => neufs.get(o.id) ?? o), ...objets.filter((o) => !connus.has(o.id))],
+        dirty: true,
+      });
     },
 
     setMeridienne: (id, cote) => {
