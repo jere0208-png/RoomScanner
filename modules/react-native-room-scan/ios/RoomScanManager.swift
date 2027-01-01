@@ -628,10 +628,19 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
 
   /**
    CE QU'ON RECOPIE A LA FORME DU RELEVÉ RENDU À « TERMINER », sans couleurs,
-   photos ni reliefs : les passages qui se superposent (voir `seSuperposent`).
+   photos ni reliefs. Des passages vus dans des mondes différents ne se
+   superposent pas : on garde le monde où l'on a relevé le plus de murs. Avant
+   iOS 17, une reprise change de monde sans le dire : le passage le plus complet.
    */
   static func copieDe(_ pieces: [PieceRelevee], trajet: [Float], coupes: [Reperes.Coupe]) -> [String: Any]? {
-    let gardees: [PieceRelevee] = seSuperposent(pieces)
+    func metres(_ liste: [PieceRelevee]) -> Float {
+      liste.reduce(Float(0)) { t, p in p.piece.walls.reduce(t) { $0 + $1.dimensions.x } }
+    }
+    var gardees: [PieceRelevee] = laPlusComplete(pieces).map { [$0] } ?? []
+    if #available(iOS 17.0, *) {
+      let mondes = Dictionary(grouping: pieces, by: { $0.repere })
+      gardees = mondes.values.max { metres($0) < metres($1) } ?? []
+    }
     guard let repere = gardees.first?.repere else { return nil }
     let salles: [CapturedRoom] = gardees.map { $0.piece }
     let surfaces: [[String: Any]] = surfacesJSON(
@@ -1082,8 +1091,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
 
    Les passages ratés ont droit à une SECONDE CHANCE (l'app est revenue au
    premier plan), puis tout se réunit. Si l'iPhone refuse de réunir, on livre
-   les passages QUI SE SUPERPOSENT, comme la copie de secours : on ne rendait que
-   le plus complet, et la chambre relevée après une pause se perdait. Le
+   les passages QUI SE SUPERPOSENT À COUP SÛR (voir `Reperes.ensemble`) : on ne
+   rendait que le plus complet, et la chambre relevée après une pause se perdait. Le
    JavaScript reçoit le nombre de passages qui manquent, et le dit.
    */
   private func livrerSiPret() {

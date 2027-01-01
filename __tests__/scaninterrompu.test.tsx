@@ -148,8 +148,7 @@ describe('le natif ne perd plus de passage', () => {
     // Réunion refusée : les passages qui se superposent, et le compte des autres (voir `Reperes.ensemble`).
     expect(livrer).toContain('Self.seSuperposent(nouveaux)');
     expect(livrer).toContain('perdus: manques + nouveaux.count - gardes.count');
-    // La copie de secours suit la même règle, et le plan déjà là n'est pas remplacé.
-    expect(corps(m, 'static func copieDe(')).toContain('seSuperposent(pieces)');
+    // Le plan déjà là n'est pas remplacé.
     expect(corps(m, 'private func livrerLesPassages(')).toContain('passages: 1,');
     expect(corps(m, 'static func seSuperposent(')).toMatch(/guard #available\(iOS 17\.0, \*\) else \{ return laPlusComplete/);
   });

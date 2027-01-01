@@ -559,24 +559,25 @@ enum Reperes {
   private static let COMMUN: Float = 1.5
 
   /**
-   LES PASSAGES QUI SE SUPERPOSENT VRAIMENT, par leur rang. Un seul repère,
-   jamais deux bout à bout : celui où l'on a vu le plus de murs, le même mur vu
-   deux fois ne comptant qu'une.
+   LES PASSAGES QUI SE SUPERPOSENT À COUP SÛR, par leur rang. D'un seul repère et
+   d'un seul trait, jamais bout à bout : ceux où l'on a vu le plus de murs, le
+   même mur vu deux fois ne comptant qu'une.
 
-   Le même repère ne suffit pas. ARKit interrompu (un appel, l'app mise de
-   côté) repart d'où il croit être : la pièce se reposait en travers d'elle-même,
-   murs en double. Deux passages qui se croisent ne se gardent donc pas ensemble
-   et, d'un trait à l'autre, il faut des murs communs. Le plus complet d'abord.
+   ARKit interrompu (un appel, l'app mise de côté) repart d'où il croit être,
+   sous le même numéro : la pièce se reposait en travers d'elle-même, ou juste à
+   côté, murs en double. D'un trait à l'autre, on ne garde donc rien. Et dans le
+   même trait, il faut le prouver : des murs communs, et aucun en travers du sol
+   de l'autre. Un mur en double est pire qu'un passage qu'on dit manquant.
    */
   static func ensemble(_ r: [Releve]) -> [Int] {
     func metres(_ m: [Surface]) -> Float { sansDoublons(m).reduce(0) { $0 + $1.dimensions.x } }
     let complets = r.map { metres($0.murs) }
     var choisis: (rangs: [Int], metres: Float) = ([], -1)
-    for repere in Set(r.map { $0.repere }).sorted() {
+    for k in r.indices where !r[..<k].contains(where: { $0.repere == r[k].repere && $0.trait == r[k].trait }) {
       var gardes: [Int] = []
-      for i in r.indices.filter({ r[$0].repere == repere }).sorted(by: { (complets[$0], $1) > (complets[$1], $0) }) {
+      for i in r.indices.filter({ r[$0].repere == r[k].repere && r[$0].trait == r[k].trait }).sorted(by: { (complets[$0], $1) > (complets[$1], $0) }) {
         let accord = gardes.allSatisfy { traverse(r[i], r[$0]) <= DEDANS && traverse(r[$0], r[i]) <= DEDANS }
-        let prouve = gardes.isEmpty || gardes.contains { r[$0].trait == r[i].trait || commun(r[i].murs, r[$0].murs) >= COMMUN }
+        let prouve = gardes.isEmpty || gardes.contains { commun(r[i].murs, r[$0].murs) >= COMMUN }
         if accord, prouve { gardes.append(i) }
       }
       let total = metres(gardes.flatMap { r[$0].murs })

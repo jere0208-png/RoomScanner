@@ -255,6 +255,8 @@ func lesCouleursEtLeNord(_ une: Chambre, _ deux: Chambre) {
   QUAND L'IPHONE REFUSE DE RÉUNIR : quels passages se superposent ? Mille
   enchaînements inventés, avec le glissement d'ARKit après une pause, et le
   saut qu'il fait après un appel.
+  La même pièce posée à côté d'elle-même ne croise rien : seuls des murs communs
+  la trahissent.
 */
 func lesPassagesGardes() {
   var k: UInt64 = 7
@@ -298,13 +300,13 @@ func lesPassagesGardes() {
     if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(1, x: 0, l: l, p: p, "nse", glisse: u(1, 2), tour: u(0.3, 1.2))]) != [0] { tordues += 1 }
     // Après un appel, posée plus loin : rien ne se croise, et pourtant c'est la même pièce.
     if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(2, x: 0, l: l, p: p, "nse", glisse: u(8, 10), tour: u(0, 6))]) != [0] { sauts += 1 }
-    // Après un appel, et le mur commun le prouve : la pièce d'à côté reste.
-    if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(2, x: l + 0.1, l: v, p: q, glisse: u(0, 0.1), tour: u(-0.01, 0.01))]) == [0, 1] { prouvees += 1 }
+    // Après un appel, même bien posée à ce qu'il semble : le plus complet, seul.
+    if Reperes.ensemble([releve(1, x: 0, l: l, p: p), releve(2, x: l + 0.1, l: v, p: q, glisse: u(0, 0.1))]).count == 1 { prouvees += 1 }
   }
-  verifier("passages : après une pause, la pièce finie et la pièce d'à côté se gardent toutes", coupes >= 297 && voisines >= 297, "\(coupes) et \(voisines) sur 300")
+  verifier("passages : après une pause, la pièce finie et la pièce d'à côté se gardent toutes", coupes == 300 && voisines >= 270, "\(coupes) et \(voisines) sur 300")
   verifier("passages : une cloison au milieu de la pièce, revue, n'est pas en travers", cloisons >= 297, "\(cloisons) sur 300")
-  verifier("passages : l'un en travers de l'autre, jamais les deux", tordues <= 6, "\(tordues) sur 300")
-  verifier("passages : après un appel, rien sans un mur commun, et la pièce d'à côté avec", sauts <= 6 && prouvees >= 285, "\(sauts), \(prouvees) sur 300")
+  verifier("passages : l'un en travers de l'autre, jamais les deux", tordues == 0, "\(tordues) sur 300")
+  verifier("passages : après un appel, le plus complet, seul", sauts == 0 && prouvees == 300, "\(sauts), \(prouvees) sur 300")
   let a = releve(1, x: 0, l: 4, p: 3)
   let ailleurs = [releve(1, x: 0, l: 5, p: 4, repere: 2), a, releve(1, x: 4.1, l: 3, p: 3)]
   verifier("passages : jamais deux repères bout à bout, et le monde où l'on a vu le plus de murs", Reperes.ensemble(ailleurs) == [1, 2], "\(Reperes.ensemble(ailleurs))")
