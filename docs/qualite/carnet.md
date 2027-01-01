@@ -578,5 +578,15 @@ L'appareil qu'on voit chez soi reste visible, 01/01/2027. La cuisine relevée ca
 La hotte n'est jamais supposée : il faut une lame lue devant le mur, et maintenant un conduit ou un meuble au-dessus. Une étagère de 45 cm passait trois fois sur quatre ; zéro sur 400, et 400 vraies hottes sur 400 gardées. Cas de synthèse, pas de vrais relevés.
 
 L'ombre des meubles sur leur mur, 01/01/2027 (`tour8/ombres-aux-murs`). Chaque meuble posait son ombre au sol, aucun au mur : sous un meuble haut, 1 % de clarté en moins mesuré sur l'iPhone simulé, quand on en attend un quart. D'où l'air collé des meubles hauts, de la hotte, de la télé. Le même voile qu'au sol, dans le même appel de dessin (`ombresAuMur`) ; pas de lampe, rien dans le Swift.
-Trois fautes vues sur image seulement : une raie claire au joint de deux meubles et dans l'intervalle étroit d'un angle, un liseré clair le long des appareils aux bords arrondis, et une bande claire au-dessus de la lame de la hotte. Payé par le dessous des poignées basses, que personne ne voit : la cuisine passe de 8 104 à 7 976 triangles.
+Quatre fautes vues sur image seulement : une raie claire au joint de deux meubles et dans l'intervalle étroit d'un angle, un trou clair derrière un meuble décollé du mur (canapé, télé), un trait au raccord de deux murs alignés, et une bande claire au-dessus de la lame de la hotte. Payé par le dessous des poignées basses, que personne ne voit : la cuisine passe de 8 104 à 8 048 triangles, le séjour de 10 006 à 10 104.
 À savoir : la vue 3D du banc web ne dessine pas ce voile (`rendu3d.js`), sa visite si. En juger dans la visite, ou sur l'iPhone.
+
+Suite du réalisme 3D, pour qui reprend (01/01/2027), du plus au moins visible :
+1. Les métaux sont plats : hotte, poignées et robinets lisent un environnement à 0,2 (`RoomScanVisite.swift:754`). Essayer un dégradé plus contrasté, sur le métal seul.
+2. Ce qui est posé sur un meuble (vase, pied de télé, vasque) n'a pas d'ombre sous lui : le même voile, à la hauteur du plateau.
+3. Le mur et le plafond se confondent dans les pièces claires : assombrir leur angle, comme au pied des murs.
+4. Un raccord de murs alignés se devine encore dans la lumière et sur la plinthe (banc, scène `dos`) : d'avant ce lot, à vérifier sur iPhone.
+5. Les encastrés : la moitié des vrais frigos intégrés restent visibles, par prudence. Un relevé réel de cuisine intégrée dirait si le nu à 5 cm suffit.
+6. Une cuisinière lue jusqu'au sol devient une plaque sur casserolier ; les plans déjà enregistrés gardent leur four et leur angle mal découpés, il faudrait un format 4 (réservé).
+7. Les modèles de `tour8/variete` restent à juger en planche, de trois quarts et adossés à un mur.
+Méthode : juger dans la visite du banc (`doublures/scan-simule.js`, `?scan=cuisines`, `sejour`, `bains`, `entree`), puis sur l'iPhone simulé (`essai/ombres-aux-murs`, `planche-iphone.yml`, jamais réunie). Toujours un meuble décollé de 3 à 6 cm et un mur en deux segments : c'est là que les défauts se cachent.

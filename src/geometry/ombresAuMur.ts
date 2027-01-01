@@ -8,9 +8,10 @@
  * est sombre juste dessous, un peu sur les côtés, à peine au-dessus.
  *
  * LE MÊME VOILE QU'AU SOL (code 9) : pas une lampe, pas une image de plus, et
- * le même appel de dessin. On choisit seulement où on lit son dégradé. Ce qui
- * est caché par les meubles ne se dessine pas ; deux meubles voisins n'ont
- * qu'une ombre, la plus forte des deux, sans feston à leur joint.
+ * le même appel de dessin. On choisit seulement où on lit son dégradé. Il
+ * continue derrière le meuble : décollé du mur de trois centimètres, on y voit,
+ * et un trou clair s'y découpait. Deux meubles voisins n'ont qu'une ombre, la
+ * plus forte des deux, sans feston à leur joint.
  *
  * Pour la carte graphique seulement, comme les plinthes et la crédence.
  */
@@ -31,8 +32,8 @@ const faitDeLOmbre = (m: PoseDeMeuble): boolean => {
 };
 /** Plus loin du mur, le meuble ne lui fait plus d'ombre nette (m). */
 const CONTRE = 0.08;
-/** Les bords d'un appareil sont arrondis : l'ombre commence un peu derrière, sans liseré clair (m). */
-const BORD = 0.025;
+/** La plus longue ombre de côté : elle passe au mur aligné qui suit (m). */
+const PORTEE = 0.18;
 /** Un vide plus étroit entre deux meubles est à l'ombre comme eux (m). */
 const ETROIT = 0.3;
 /** Devant le mur : ce qu'il faut pour ne pas se disputer le pixel (m). */
@@ -79,7 +80,7 @@ function couvre(p: PoseDeMeuble, A: { x: number; z: number }, u: { x: number; z:
   const long = Math.abs(cu) > 0.5;
   const [demi, saillie] = long ? [p.width / 2, p.depth / 2] : [p.depth / 2, p.width / 2];
   const jeu = d - saillie;
-  if (d <= 0 || jeu > CONTRE || jeu < -0.1 || demi < 0.05 || x + demi < 0 || x - demi > L) return null;
+  if (d <= 0 || jeu > CONTRE || jeu < -0.1 || demi < 0.05 || x + demi < -PORTEE || x - demi > L + PORTEE) return null;
   const fond = 2 * saillie;
   const pose = p.yb < 0.05;
   // Un cadre, une affiche : deux centimètres de saillie, une ombre légère.
@@ -94,8 +95,8 @@ function couvre(p: PoseDeMeuble, A: { x: number; z: number }, u: { x: number; z:
     x0: x - demi,
     x1: x + demi,
     y0: pose ? 0 : p.yb,
-    y1: p.yb + h - Math.min(BORD, h / 4),
-    cote: borne(0.04 + fond * 0.36, 0.05, 0.18),
+    y1: p.yb + h,
+    cote: borne(0.04 + fond * 0.36, 0.05, PORTEE),
     bas: pose ? 0 : borne(0.06 + fond * 0.7, 0.08, 0.34),
     haut: borne(0.03 + fond * 0.1, 0.03, 0.08),
     fBas: (pose ? PIED : DESSOUS) * force,
@@ -112,13 +113,6 @@ function enUnPoint(r: Rect, x: number, y: number): number {
   const f = r.fBas + (r.fHaut - r.fBas) * borne((y - r.y0) / (r.y1 - r.y0), 0, 1);
   return f * (1 - dx / r.cote) * (dy > 0 ? 1 - dy / portee : 1);
 }
-
-/** Un bord libre recule d'un rien ; un bord contre un voisin reste au joint. */
-const enRetrait = (rects: Rect[]): Rect[] =>
-  rects.map((r) => {
-    const contre = (x: number) => rects.some((q) => q !== r && q.x0 < x + 0.04 && q.x1 > x - 0.04 && Math.min(q.y1, r.y1) - Math.max(q.y0, r.y0) > 0.1);
-    return { ...r, x0: r.x0 + (contre(r.x0) ? 0 : BORD), x1: r.x1 - (contre(r.x1) ? 0 : BORD) };
-  });
 
 /** Ceux qui se suivent, au même dessous : une seule ombre, la plus forte. L'intervalle étroit, plus profond que large, reste dans l'ombre : sans
     quoi chaque joint marquait d'une raie claire. */
@@ -153,7 +147,7 @@ export function ombresAuMur(o: Batis & { meubles: readonly PoseDeMeuble[]; revet
       if (L < 0.05) continue;
       const u = { x: (B.x - A.x) / L, z: (B.z - A.z) / L };
       const n = { x: -u.z, z: u.x };
-      const rects = enRetrait(pleins.flatMap((m) => couvre(m, A, u, n, L) ?? []));
+      const rects = pleins.flatMap((m) => couvre(m, A, u, n, L) ?? []);
       if (rects.length === 0) continue;
       const nu = lire(w.id, A, B);
       if (!nu) continue;
@@ -188,7 +182,6 @@ export function ombresAuMur(o: Batis & { meubles: readonly PoseDeMeuble[]; revet
           if (
             Math.max(...f) < 0.03 ||
             !libre.some(([a, b]) => xm > a * L && xm < b * L) ||
-            rects.some((r) => xm > r.x0 && xm < r.x1 && ym > r.y0 && ym < r.y1) ||
             baies.some((b) => xm > b.x[0] && xm < b.x[1] && ym > b.y0 && ym < b.y1)
           )
             continue;
