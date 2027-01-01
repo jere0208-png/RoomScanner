@@ -824,8 +824,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     guard let a = abri else { return }
     abri = nil
     if window == nil { vue.isPlaying = false }
+    journal.noter("SORT pause \(window == nil) echelle \(vue.contentScaleFactor) format \(vue.colorPixelFormat.rawValue) gamut \(vue.traitCollection.displayGamut.rawValue)")
     addSubview(vue)
+    journal.noter("SORT ajoutee")
     vue.frame = bounds
+    journal.noter("SORT cadre \(vue.frame.size) echelle \(vue.contentScaleFactor) format \(vue.colorPixelFormat.rawValue) gamut \(vue.traitCollection.displayGamut.rawValue)")
     a.removeFromSuperview()
     Self.alAbri.removeAll { $0 === self }
     guard Self.alAbri.isEmpty else { return }
@@ -957,8 +960,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     vue.occupee = false
     let suite = enAttente
     enAttente = []
-    for e in suite { e.faire() }
+    journal.noter("LIBERE debut")
+    for e in suite { e.faire(); journal.noter("LIBERE " + e.quoi) }
     sortirDeLAbri()
+    journal.noter("LIBERE fin")
   }
 
   // ------------------------------------------------------------ couleurs

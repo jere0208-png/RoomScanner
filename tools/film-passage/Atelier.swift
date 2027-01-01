@@ -12,8 +12,10 @@ final class AtelierDuFilm: NSObject {
   @objc static func requiresMainQueueSetup() -> Bool { false }
   private static let file = DispatchQueue(label: "atelier.film")
   private static var veille: Veille?
+  private static let compter: Void = Compilations.noter()
 
   @objc func noter(_ quoi: String, a t: NSNumber) {
+    _ = Self.compter
     JournalDuPassage.partage.noter(quoi, a: t.doubleValue)
     DispatchQueue.main.async { if Self.veille == nil { Self.veille = Veille() } }
   }
