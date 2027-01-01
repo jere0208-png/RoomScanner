@@ -130,6 +130,7 @@ import {
   type CadreDeLaMaquette,
 } from '../ui/vueMaquette';
 import { PASSAGE } from '../ui/passageMaquette';
+import { suivreOuverture } from '../ui/ouvertures3d';
 import { usePlusLongQuePrevu } from '../ui/premiereImage';
 import { dureeDuMouvement, reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
 import {
@@ -1024,6 +1025,16 @@ export function ResultScreen() {
     passageRef.current = p;
     setPassage(p);
   };
+  // Combien de temps « 3D » a fait attendre : rien, si la maquette était prête.
+  const passageDavant = useRef(passage);
+  useEffect(() => {
+    const avant = passageDavant.current;
+    passageDavant.current = passage;
+    if (passage === 'monte' && avant === null) suivreOuverture('3d').image();
+    if (passage !== 'attente') return;
+    const ouverture = suivreOuverture('3d');
+    return () => (passageRef.current === 'monte' ? ouverture.image() : ouverture.quitter());
+  }, [passage]);
   // Le plan est encore là, mais « 3D » est allumé : si rien ne vient, on le dit.
   const maquetteTarde = usePlusLongQuePrevu(passage === 'attente');
   useEffect(() => {

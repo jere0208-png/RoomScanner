@@ -893,6 +893,18 @@ export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): 
   return true;
 }
 
+/** Guette le plus long gel de l'écran, jusqu'à `finirLaVeille`. `false` sans régie. */
+export function commencerLaVeille(id: number): boolean {
+  const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
+  if (!regie?.veiller) return false;
+  regie.veiller(id);
+  return true;
+}
+
+/** Rend le plus long gel (ms), ou `null` si l'app est passée au fond entre-temps. */
+export const finirLaVeille = (id: number, gel: (ms: number | null) => void): void =>
+  NativeModules.RoomScanVisiteRegie.finDeVeille(id, gel);
+
 /**
  * Émetteur d'événements du scan : 'onScanUpdate', 'onInstruction',
  * 'onScanError', 'onScanInterrompu', 'onTorche' et 'onEnergie'.
