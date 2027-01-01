@@ -151,7 +151,7 @@ describe('Étirer la table', () => {
   it('un seul « Annuler », qui dit ce qui revient', () => {
     const avant = st().objects;
     st().resizeObject('t', 2.4, 1.1);
-    expect(annuler()).toBe('taille de la table à manger et de ses 4 chaises');
+    expect(annuler()).toBe('taille de la table à manger et place de ses 4 chaises');
     expect(st().objects).toEqual(avant);
   });
 
@@ -184,7 +184,7 @@ describe('Remplacer la table', () => {
   it('par une plus grande : les chaises se replacent autour ; par un lit : elles restent', () => {
     st().remplacerMeuble('t', catalogItem('tableOvale')!);
     expect(ecart('a').z).toBeCloseTo(-0.8, 1);
-    expect(annuler()).toBe('remplacement de la table ovale et de ses 4 chaises');
+    expect(annuler()).toBe('remplacement de la table ovale et place de ses 4 chaises');
     const chaises = st().objects.slice(1);
     st().remplacerMeuble('t', catalogItem('lit140')!);
     expect(st().objects.slice(1)).toEqual(chaises);

@@ -212,7 +212,10 @@ export function libelleDuRetour(cle: string, meubles: MeublesDuRetour | null): s
   if (!chef) return `${quoi} de ${touches.length} meubles`;
   const chaises = siegesDeLaTable(chef, tous).filter((o) => touches.includes(o)).length;
   if (chef.id !== nomme && touches.length > chaises + 1) return `${quoi} de ${touches.length} meubles`;
-  return `${quoi} ${duMeuble(chef, tous, meubles)}${chaises > 0 ? ` et de ${chaises > 1 ? 'ses' : 'sa'} ${chaises > 1 ? pluriel(chaises, 'chaise') : 'chaise'}` : ''}`;
+  if (chaises === 0) return `${quoi} ${duMeuble(chef, tous, meubles)}`;
+  // Elles ont changé de place, pas de taille.
+  const replacees = quoi === 'taille' || quoi === 'remplacement' ? 'place ' : '';
+  return `${quoi} ${duMeuble(chef, tous, meubles)} et ${replacees}de ${chaises > 1 ? `ses ${pluriel(chaises, 'chaise')}` : 'sa chaise'}`;
 }
 
 /**
