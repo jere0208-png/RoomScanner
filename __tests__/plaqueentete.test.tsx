@@ -101,6 +101,11 @@ it('un meuble de la cuisine est choisi : c’est elle qu’on meuble', () => {
   expect(tuiles()[0]).toBe('Plaque de cuisson');
 });
 it('une recherche garde son ordre', () => {
+  // « cui » trouve la plaque et la cuisinière : le même ordre, qu'il en manque une ou non.
+  ouvrir(['Cuisine', 'Chambre'], [objet('feu', 'stove', 0)], 'r0');
+  const avant = tuiles(undefined, 'cui');
+  expect(avant.indexOf('Plaque de cuisson')).toBeGreaterThan(0);
+  act(() => t.unmount());
   ouvrir(['Cuisine', 'Chambre'], [], 'r0');
-  expect(tuiles(undefined, 'meuble')[0]).toBe('Meuble bas 40');
+  expect(tuiles(undefined, 'cui')).toEqual(avant);
 });
