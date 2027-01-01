@@ -25,8 +25,10 @@ export const RECALAGE = {
   pas: 0.8,
   /** Un écart pareil d'une image à l'autre (m) : le suivi a sauté, et ce que l'image ne montre pas ne se sait plus. */
   saut: 0.015,
+  /** Après un saut, ce qui n'est pas redit n'entre pas s'il tombe à plus de ça de ce que la mémoire tient déjà (m). */
+  ecarte: 0.01,
 };
-export interface SuiteDuRecalage { corrections: V3[]; doutes: number; refus: Record<string, number> }
+export interface SuiteDuRecalage { corrections: V3[]; doutes: number; ecartes: number; refus: Record<string, number> }
 
 const med = (x: number[]) => { const s = [...x].sort((a, b) => a - b); return s[s.length >> 1]; };
 /** Valeurs et vecteurs propres d'une matrice symétrique de trois (Jacobi). */
@@ -54,17 +56,17 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
   let graine = 7;
   const sort = (n: number) => (graine = (graine * 48271) % 2147483647) % n;
   let d: V3 = [0, 0, 0];
-  const suite: SuiteDuRecalage = { corrections: [], doutes: 0, refus: {} };
+  /** Les directions que rien n'a redites depuis le dernier saut. */
+  let tues: V3[] = [];
+  const suite: SuiteDuRecalage = { corrections: [], doutes: 0, ecartes: 0, refus: {} };
   const sortie: PointVu[] = [];
   const doute = (r: string) => { suite.doutes++; suite.refus[r] = (suite.refus[r] ?? 0) + 1; };
   for (const im of images) {
     // Des murs et des plafonds : d'une surface penchée, la mémoire ne garde pas la pente.
     const choix = im.filter((p, k) => p.sur && k % 7 === 0 && (Math.abs(p.n[1]) < 0.2 || p.n[1] < -0.95))
       .map(({ p, n }) => { if (n[1] < -0.5) return { p, n: [0, -1, 0] as V3 }; const a = Math.hypot(n[0], n[2]); return { p, n: [n[0] / a, 0, n[2] / a] as V3 }; });
-    const mesurer = (c: V3) => {
-      const e: { n: V3; s: number }[] = [];
-      for (const { p, n } of choix) {
-        const q: V3 = [p[0] + c[0], p[1] + c[1], p[2] + c[2]];
+    /** À quelle distance de `q`, le long de `n`, la mémoire tient la même surface ; l'infini : nulle part. */
+    const ecart = (q: V3, n: V3) => {
         let mieux = Infinity;
         for (let k = -R.portee; k <= R.portee; k++) {
           const a = cases.get(cle([q[0] + n[0] * k * R.case, q[1] + n[1] * k * R.case, q[2] + n[2] * k * R.case]));
@@ -77,10 +79,12 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
           }
           if (m >= 2 && Math.abs(t / m) < Math.abs(mieux)) mieux = t / m;
         }
-        if (Number.isFinite(mieux)) e.push({ n, s: mieux });
-      }
-      return e;
+        return mieux;
     };
+    const mesurer = (c: V3) => choix.flatMap(({ p, n }) => {
+      const s = ecart([p[0] + c[0], p[1] + c[1], p[2] + c[2]], n);
+      return Number.isFinite(s) ? [{ n, s }] : [];
+    });
     let c: V3 = [...d];
     let bon = false;
     let vues: V3[] = [];
@@ -118,12 +122,20 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
         const garder = (x: V3): V3 => vues.reduce((s, v) => { const q = x[0] * v[0] + x[1] * v[1] + x[2] * v[2]; return [s[0] + q * v[0], s[1] + q * v[1], s[2] + q * v[2]]; }, [0, 0, 0] as V3);
         d = garder(d);
         c = garder(c);
+        tues = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
       }
+      // Ce que cette image montre est redit ; il reste ce qu'elle ne montre pas.
+      if (bon) tues = tues.map((t) => vues.reduce((x, v) => { const q = x[0] * v[0] + x[1] * v[1] + x[2] * v[2]; return [x[0] - q * v[0], x[1] - q * v[1], x[2] - q * v[2]]; }, t)).filter((t) => Math.hypot(...t) > 0.3);
       if (bon) d = [d[0] + R.pas * (c[0] - d[0]), d[1] + R.pas * (c[1] - d[1]), d[2] + R.pas * (c[2] - d[2])];
     }
     suite.corrections.push([...d]);
     for (const x of im) {
       const p: V3 = [x.p[0] + d[0], x.p[1] + d[1], x.p[2] + d[2]];
+      const n0: V3 = x.n[1] < -Math.SQRT1_2 ? [0, -1, 0] : (() => { const h = Math.hypot(x.n[0], x.n[2]) || 1; return [x.n[0] / h, 0, x.n[2] / h] as V3; })();
+      if (x.n[1] <= Math.SQRT1_2 && tues.some((t) => Math.abs(t[0] * n0[0] + t[1] * n0[1] + t[2] * n0[2]) > 0.3)) {
+        const e = Math.abs(ecart(p, n0));
+        if (Number.isFinite(e) && e > R.ecarte) { suite.ecartes++; continue; }
+      }
       sortie.push({ ...x, p });
       if (!x.sur || x.n[1] > Math.SQRT1_2) continue;
       const k = cle(p);
@@ -131,8 +143,7 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
       if (!a) cases.set(k, (a = { lot: [], n: [], vus: 0 }));
       a.vus++;
       const place = a.lot.length < 5 ? a.lot.length : sort(a.vus);
-      const n: V3 = x.n[1] < -Math.SQRT1_2 ? [0, -1, 0] : (() => { const h = Math.hypot(x.n[0], x.n[2]) || 1; return [x.n[0] / h, 0, x.n[2] / h] as V3; })();
-      if (place < 5) { a.lot[place] = p; a.n[place] = n; }
+      if (place < 5) { a.lot[place] = p; a.n[place] = n0; }
     }
   }
   return { points: sortie, suite };
