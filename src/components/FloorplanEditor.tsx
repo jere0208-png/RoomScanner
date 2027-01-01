@@ -526,6 +526,7 @@ import { ICONE_TOURNER } from '../ui/iconesOuvertures';
 import { useModeElec } from '../store/usage';
 import { reduireLesAnimations } from '../ui/useReduceMotion';
 import { frM2 } from '../ui/mots';
+import { TRAIT_PLEIN } from '../ui/traitPlein';
 import { Presse } from './Presse';
 import {
   BORNES_DES_MOTS,
@@ -701,10 +702,10 @@ interface Props {
   /** Mode édition : sélection des murs + poignées de coin. */
   editable: boolean;
   /**
-   * HORS ÉDITION, UNE PORTE, UNE FENÊTRE OU UN MEUBLE RÉPOND QUAND MÊME à un
-   * appui franc : l'écran passe alors en édition avec l'élément choisi (voir
-   * `ouvrirAuToucher`, `ResultScreen`). Rien d'autre ne change : un mur, une
-   * pièce, un glissé gardent l'effet qu'ils ont hors édition.
+   * HORS ÉDITION, UNE PORTE, UNE FENÊTRE, UN MEUBLE OU LE CHIFFRE D'UNE COTE
+   * RÉPOND QUAND MÊME à un appui franc : l'écran passe alors en édition avec
+   * l'élément choisi (voir `ouvrirAuToucher`, `ResultScreen`). Rien d'autre ne
+   * change : un mur, une pièce, un glissé gardent l'effet qu'ils ont hors édition.
    */
   toucherOuvre?: boolean;
   selectedWallId: string | null;
@@ -874,11 +875,11 @@ interface Props {
    * l'appui, et la cuisine — le mur qu'on équipe le plus — n'offrait que
    * « 5 éléments ici », sans le mur parmi eux.
    *
-   * `retour` : le trumeau touché, sur un mur percé. `at` : le point du plan,
-   * quand le doigt est franchement d'un côté du mur — il dit quelle pièce on
-   * équipe.
+   * `t` : où le mur a été touché, en fraction de son axe — l'appareil va là.
+   * `at` : le point du plan, quand le doigt est franchement d'un côté du mur —
+   * il dit quelle pièce on équipe.
    */
-  onPoseAuMur?: (wallId: string, retour: { t0: number; t1: number } | null, at: Pt | null) => void;
+  onPoseAuMur?: (wallId: string, t: number, at: Pt | null) => void;
   /**
    * UN LIEN ATTEND SON AUTRE BOUT : ce qui peut l'être passe devant. Un
    * interrupteur est toujours près d'une porte, et « 2 éléments ici »
@@ -1947,9 +1948,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       haptic('alerte');
       return;
     }
-    const { w, t, auNu } = mieux;
-    const retour = (retours.get(w.id) ?? []).find((r) => t >= r.t0 && t <= r.t1);
-    onPoseAuMur(w.id, retour ? { t0: retour.t0, t1: retour.t1 } : null, auNu > 0 ? mapping.toMeters(p) : null);
+    onPoseAuMur(mieux.w.id, mieux.t, mieux.auNu > 0 ? mapping.toMeters(p) : null);
   };
   const pieceSousLeDoigt = (e: GestureResponderEvent) => {
     const poly = contourChoisi.current;
@@ -4368,6 +4367,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     else onSelectOpening?.(editable && id === selectedOpeningId ? null : id);
   };
   const appuiSurLeMur = (id: string) => {
+    // Hors édition, seul le chiffre de sa cote mène ici : deux doigts levés n'ouvrent rien.
+    if (pincementRate()) return;
     const baie = baieSousLeDoigt();
     if (baie) {
       appuiSurLaBaie(baie);
@@ -4620,9 +4621,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             tout ce qu'un plan dessine au-dessus de la coupe, et presque
             transparent — on voit le meuble qui est dessous.
           */
-          {...(estUnCaisson(o) && !(poseRefusee && o.id === selectedObjectId)
-            ? { strokeDasharray: '6 4' }
-            : {})}
+          strokeDasharray={estUnCaisson(o) && !(poseRefusee && o.id === selectedObjectId) ? '6 4' : TRAIT_PLEIN}
         />
         {estUnCaisson(o) && (
           // Et ses deux diagonales : le signe du volume en hauteur.
@@ -5666,7 +5665,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     fill="none"
                     stroke={choisie ? c.blue : bleuFenetre(c)}
                     strokeWidth={1}
-                    strokeDasharray={t.tirete ? '4,3' : undefined}
+                    strokeDasharray={t.tirete ? '4,3' : TRAIT_PLEIN}
                   />
                 ))}
                 {/* Le vitrage : deux traits serrés au cœur du mur. */}
@@ -5719,7 +5718,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       // Le caisson se lit en clair dans le noir du mur.
                       stroke={t.role === 'poche' ? c.surface : trait}
                       strokeWidth={t.role === 'course' ? 1 : 1.1}
-                      strokeDasharray={t.role === 'course' ? '4,3' : undefined}
+                      strokeDasharray={t.role === 'course' ? '4,3' : TRAIT_PLEIN}
                       fill={t.role === 'vantail' && o.type === 'door' ? c.surface : 'none'}
                     />
                   );
@@ -6248,7 +6247,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
 
   /** Toucher une cote choisit son mur. Celle du mur choisi n'en a pas besoin : à côté de lui, tout le lâche. */
   const cotesAToucher = useMemo(() => {
-    if (!mMots || !editable || !showMeasures) return null;
+    if (!mMots || !prenable || !showMeasures) return null;
     return walls.flatMap((w) => {
       const pose = posesDesCotes.get(`w:${w.id}`);
       if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return [];
@@ -6257,11 +6256,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const p = plaqueDeCote(`${long} m`, corpsDesCotes.mur);
       return [{ id: w.id, nom: `Mur de ${long.replace('.', ',')} mètres`, ancre, p, x: pose.x - ancre.x, y: pose.y - ancre.y, angle: lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle }];
     });
-  }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
-  /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. */
+  }, [mMots, prenable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
+  /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. En Édition : en lecture, une porte ne cède jamais à une cote. */
   const coteAuDoigt = () => {
     const doigt = doigtSurLaFeuille();
-    if (!doigt || !cotesAToucher) return null;
+    if (!doigt || !cotesAToucher || !editable) return null;
     let sienne: { id: string; ecart: number } | null = null;
     for (const { id, ancre, p, x, y, angle } of cotesAToucher) {
       const [dx, dy, r] = [doigt.x - ancre.x - x * reduitCotes, doigt.y - ancre.y - y * reduitCotes, (angle * Math.PI) / 180];
@@ -6295,8 +6294,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     // Deux petits murs voisins : leurs tolérances se recouvrent, et la dernière peinte volait l'autre.
     const laPlusProche = (id: string) => () => appuiDuMur(actes.current.coteAuDoigt()?.id ?? id)();
     // `autour` : le chiffre fait dix points de haut, le doigt tombait à côté et rien ne répondait (31/12).
-    return { dessus: cibles('doigt', 0, appuiDuMur), autour: cibles('autour', AUTOUR_D_UNE_COTE / encreCotes, laPlusProche) };
-  }, [cotesAToucher, reduitCotes, appuiDuMur, encreCotes]);
+    // En lecture, le chiffre seul : un doigt à côté ne doit pas changer l'écran.
+    return { dessus: cibles('doigt', 0, appuiDuMur), autour: editable ? cibles('autour', AUTOUR_D_UNE_COTE / encreCotes, laPlusProche) : null };
+  }, [cotesAToucher, reduitCotes, appuiDuMur, encreCotes, editable]);
 
   /** Une photo, une note : posées exprès par-dessus le plan, elles gardent la première place. */
   const doigtsDesReperes = useMemo(() => {
@@ -7159,7 +7159,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                 onCoin={(v, depart) => onTraceCoin?.(v, depart)}
                 marges={margesDeLEcran && { ...margesDeLEcran, bas: Math.max(margesDeLEcran.bas, traceMurs.bas ?? 0) }}
                 plusieursDoigts={() => plusieursDoigts.current}
-                couleurs={{ trait: c.blue, accroche: c.blueDark, texte: c.ink, fond: c.surface }}
+                couleurs={{ trait: c.blue, accroche: c.blueDark, texte: c.ink, fond: c.surface, cote: c.inkSoft }}
+                corpsDesCotes={corpsDesCotes.mur * encreCotes}
               />
             )}
             {tracantPiece && (
@@ -8370,7 +8371,7 @@ function DessinDuPoche({
                       fill="none"
                       stroke={r.contour}
                       strokeWidth={trait}
-                      strokeDasharray={r.tirets ? [5, 3] : undefined}
+                      strokeDasharray={r.tirets ? [5, 3] : TRAIT_PLEIN}
                     />
                   ))}
                   {m.boucles ? (

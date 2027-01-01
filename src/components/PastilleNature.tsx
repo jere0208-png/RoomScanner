@@ -9,6 +9,7 @@ import React from 'react';
 import Svg, { Polyline, Rect } from 'react-native-svg';
 import { useTheme } from '../theme';
 import { bouclesDuDoublage, renduNature, type NatureMur } from '../geometry/natureMurs';
+import { TRAIT_PLEIN } from '../ui/traitPlein';
 
 const L = 36;
 const H = 12;
@@ -33,7 +34,7 @@ export function PastilleNature({ nature }: { nature: NatureMur }) {
         fill={r.fond}
         stroke={nature === 'porteur' ? 'none' : r.contour}
         strokeWidth={1}
-        strokeDasharray={r.tirets ? [4, 2] : undefined}
+        strokeDasharray={r.tirets ? [4, 2] : TRAIT_PLEIN}
       />
       {boucles ? (
         <Polyline points={boucles.map((p) => `${p.x},${p.z}`).join(' ')} fill="none" stroke={r.contour} strokeWidth={0.7} />
