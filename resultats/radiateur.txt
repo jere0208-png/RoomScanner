@@ -1,0 +1,46 @@
+banquette | reel ondulé | justes 0 | faux 0/16 | {"auSol":2} | tremble 27.5 | 
+banquette | reel | justes 0 | faux 0/16 | {"auSol":2,"monte":1} | tremble 27.2 | 
+cache-radiateur | reel ondulé | justes 0 | faux 1/16 | {"epais":7,"auSol":10,"monte":2,"posé":1} | tremble 27.6 | 688358[1.04 0.10 1.00 0.15]
+cache-radiateur | reel | justes 0 | faux 0/16 | {"epais":7,"auSol":9,"monte":3,"ondule":1} | tremble 28.1 | 
+caisson de WC | reel ondulé | justes 0 | faux 0/16 | {"haut":9,"epais":4,"monte":4,"basPasVu":1} | tremble 28 | 
+caisson de WC | reel | justes 0 | faux 0/16 | {"haut":10,"auSol":1,"monte":4,"epais":1} | tremble 26.3 | 
+canapé contre le mur | reel ondulé | justes 0 | faux 0/16 | {"haut":17,"monte":2} | tremble 30.4 | 
+canapé contre le mur | reel | justes 0 | faux 0/16 | {"haut":11,"monte":3} | tremble 29.9 | 
+canapé écarté du mur | reel ondulé | justes 0 | faux 0/16 | {} | tremble 32.3 | 
+canapé écarté du mur | reel | justes 0 | faux 0/16 | {"monte":3} | tremble 32.7 | 
+chevet accroché | reel ondulé | justes 0 | faux 0/16 | {"haut":3,"epais":1} | tremble 29.7 | 
+chevet accroché | reel | justes 0 | faux 0/16 | {"haut":6} | tremble 29.1 | 
+climatiseur posé bas | reel ondulé | justes 0 | faux 0/16 | {"epais":13,"auSol":3,"monte":1} | tremble 31.1 | 
+climatiseur posé bas | reel | justes 0 | faux 0/16 | {"epais":13,"auSol":3,"monte":1} | tremble 29.8 | 
+coffre à jouets | reel ondulé | justes 0 | faux 0/16 | {"monte":2,"auSol":3} | tremble 28.8 | 
+coffre à jouets | reel | justes 0 | faux 0/16 | {"monte":4,"auSol":2,"epais":1} | tremble 27.9 | 
+jumeau : table murale rabattue | reel ondulé | justes 0 | faux 2/16 | {"monte":7,"posé":2,"ondule":2,"mince":2} | tremble 28.2 | 854868[0.90 0.16 0.75 0.09] 855501[0.88 0.15 0.70 0.09]
+jumeau : table murale rabattue | reel | justes 0 | faux 6/16 | {"monte":5,"mince":3,"posé":6,"bordPasVu":1,"basPasVu":1} | tremble 27.1 | 854235[0.60 0.16 0.70 0.08] 854657[0.74 0.18 0.80 0.11] 854868[0.90 0.16 0.74 0.09] 855079[0.76 0.20 0.80 0.10] 855501[0.88 0.15 0.70 0.10] 856134[0.86 0.20 0.80 0.09]
+matelas debout | reel ondulé | justes 0 | faux 0/16 | {"auSol":10,"monte":8,"epais":1} | tremble 29.6 | 
+matelas debout | reel | justes 0 | faux 0/16 | {"auSol":11,"monte":5,"haut":1} | tremble 29 | 
+meuble TV suspendu | reel ondulé | justes 0 | faux 0/16 | {"epais":4,"haut":8} | tremble 29.4 | 
+meuble TV suspendu | reel | justes 0 | faux 0/16 | {"epais":5,"haut":7,"monte":1} | tremble 28.5 | 
+panneau mural bas | reel ondulé | justes 0 | faux 0/16 | {} | tremble 32.6 | 
+panneau mural bas | reel | justes 0 | faux 0/16 | {} | tremble 31 | 
+rideau épais court | reel ondulé | justes 0 | faux 0/16 | {"haut":1,"monte":12,"epais":4,"basPasVu":1,"ondule":2,"bordPasVu":4} | tremble 31.7 | 
+rideau épais court | reel | justes 0 | faux 1/16 | {"haut":1,"monte":11,"basPasVu":1,"ondule":2,"bordPasVu":2,"posé":1,"epais":1,"hautPasVu":1} | tremble 32.8 | 736716[1.14 0.16 0.90 0.08]
+soubassement | reel ondulé | justes 0 | faux 0/16 | {"monte":3} | tremble 30.6 | 
+soubassement | reel | justes 0 | faux 0/16 | {"monte":3} | tremble 30.1 | 
+tableau posé au sol | reel ondulé | justes 0 | faux 0/16 | {"monte":4,"auSol":4} | tremble 29 | 
+tableau posé au sol | reel | justes 0 | faux 0/16 | {"auSol":5,"monte":3,"basPasVu":1} | tremble 28.3 | 
+tableau épais | reel ondulé | justes 0 | faux 0/16 | {"monte":2,"haut":1} | tremble 28.9 | 
+tableau épais | reel | justes 0 | faux 0/16 | {"monte":4} | tremble 28.4 | 
+tissu lisse tendu | reel ondulé | justes 0 | faux 1/16 | {"mince":6,"bordPasVu":1,"posé":1,"basPasVu":5,"monte":2,"ondule":2,"epais":1} | tremble 28.7 | 743369[0.44 0.18 0.85 0.12]
+tissu lisse tendu | reel | justes 0 | faux 0/16 | {"mince":2,"basPasVu":8,"bordPasVu":1,"monte":2,"ondule":1,"epais":1,"auSol":1} | tremble 27.7 | 
+tête de lit accrochée | reel ondulé | justes 0 | faux 0/16 | {"monte":7,"haut":8} | tremble 27.3 | 
+tête de lit accrochée | reel | justes 0 | faux 0/16 | {"haut":10,"monte":1} | tremble 26.3 | 
+vrai : convecteur | reel ondulé | justes 2 | faux 1/16 | {"monte":9,"penche":1,"bordPasVu":2,"posé":3,"mince":1,"epais":1} | tremble 31.6 | 649396[0.70 0.17 0.66 0.12]
+vrai : convecteur | reel | justes 6 | faux 0/16 | {"posé":6,"bordPasVu":1,"monte":4,"basPasVu":1,"epais":1,"penche":1} | tremble 29.2 | 
+vrai : panneau ailleurs | reel ondulé | justes 1 | faux 0/16 | {"monte":10,"ondule":1,"epais":1,"basPasVu":5,"posé":1,"bordPasVu":1,"haut":1} | tremble 30.2 | 
+vrai : panneau ailleurs | reel | justes 2 | faux 0/16 | {"monte":8,"posé":2,"epais":1,"basPasVu":5,"bordPasVu":3} | tremble 29.2 | 
+vrai : panneau | reel ondulé | justes 1 | faux 0/16 | {"basPasVu":9,"penche":1,"bordPasVu":2,"mince":2,"posé":1,"monte":2,"epais":1} | tremble 28.1 | 
+vrai : panneau | reel | justes 3 | faux 0/16 | {"posé":3,"penche":1,"basPasVu":6,"monte":2,"mince":1,"epais":1,"bordPasVu":1} | tremble 28 | 
+vrai : rideaux ouverts | reel ondulé | justes 1 | faux 0/16 | {"monte":12,"basPasVu":8,"penche":1,"bordPasVu":3,"epais":1,"posé":1} | tremble 28.9 | 
+vrai : rideaux ouverts | reel | justes 2 | faux 0/16 | {"basPasVu":8,"posé":2,"monte":12,"epais":2,"bordPasVu":2} | tremble 27 | 
+écran sur meuble bas | reel ondulé | justes 0 | faux 0/16 | {"monte":13,"haut":8} | tremble 28.7 | 
+écran sur meuble bas | reel | justes 0 | faux 0/16 | {"monte":11,"haut":7} | tremble 28.3 | 
