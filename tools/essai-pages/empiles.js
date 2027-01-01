@@ -147,10 +147,17 @@ scene('dessins', ['393', 'sombre'], async (t, r, photo) => {
   const p = await t.page.evaluate(() => { const W = window.essai.scan.getState().walls, zs = W.flatMap((w) => [w.a.z, w.b.z]), T = document.querySelector('[data-testid="meuble-t"]').getBoundingClientRect(), k = T.width / 1.6; return [T.x + T.width / 2, T.y + T.height / 2 + (Math.max(...zs) - Math.min(...zs) - 1.9) * k]; });
   for (const d of [30, 20, 10, 0]) { await t.taper(p[0] - (d === 20 ? 18 : 0), p[1] - d, 1500); if (/Couleur de la porte|Voir les autres gestes/.test(await t.lire())) break; }
   for (let i = 0; i < 3 && !/Couleur de la porte/.test(await t.lire()); i++) await t.toucher('Voir les autres gestes', 900).catch(() => {});
-  await photo('45'); await t.toucher('Fermer la sélection', 900).catch(() => {}); await t.toucher('Terminer', 1200);
+  await t.page.evaluate(() => { const e = [...document.querySelectorAll('[aria-label="Couleur de la porte"]')].pop(); if (e) e.scrollIntoView({ inline: 'center' }); }); await t.attendre(700); await photo('45'); await t.toucher('Fermer la sélection', 900).catch(() => {}); await t.toucher('Terminer', 1200);
   await t.page.evaluate(() => { const s = window.essai.scan, g = s.getState(); const q = g.rooms[0];
     s.setState({ walls: [...g.walls, ...g.walls.map((w) => ({ ...w, id: w.id + '-1', niveau: 1, roomId: 'et1' }))], rooms: [...g.rooms, { ...q, id: 'et1', name: 'Chambre', niveau: 1, wallIds: (q.wallIds || []).map((i) => i + '-1') }] }); g.allerAuNiveau(1); });
   await t.attendre(1500); await t.page.getByRole('tab').last().click({ force: true }); await t.attendre(1300); await photo('44bc'); await t.toucher('Aligner cet étage', 1500); await photo('44b-barre');
+});
+scene('modifier', ['393', 'sombre'], async (t, r, photo) => {
+  await REPAS(t); await t.toucher('Terminer', 1200);
+  await t.page.evaluate(() => { const s = window.essai.scan, g = s.getState(); window.essai.usage.setState({ modeElec: true }); const z = Math.max(...g.walls.flatMap((w) => [w.a.z, w.b.z])); const mur = g.walls.find((w) => Math.abs(w.a.z - z) < 0.02 && Math.abs(w.b.z - z) < 0.02);
+    s.setState({ showFixtures: true, fixtures: [1, -1].map((side) => ({ id: 'pr' + side, kind: 'prise', wallId: mur.id, along: Math.hypot(mur.b.x - mur.a.x, mur.b.z - mur.a.z) / 2, height: 0.25, side })) }); }); await t.attendre(1500);
+  const p = await t.page.evaluate(() => { const T = document.querySelector('[data-testid="meuble-t"]').getBoundingClientRect(), k = T.width / 1.6; return [T.x + T.width / 2, T.y + T.height / 2 + (5.6 - 1.9) * k]; });
+  for (const d of [8, 2, 14, -4]) { await t.taper(p[0], p[1] - d, 1300); if (/Ouvre son mur/.test(await t.lire())) break; } await photo('44d');
 });
 scene('seule', ['393', 'sombre', 'se-gros'], async (t, r, photo) => {
   await REPAS(t);
@@ -190,7 +197,7 @@ for (const cas of ['sejour', 'entree', 'cuisines']) scene('scan-' + cas, ['393']
   await t.toucher('3D', 7000).catch(() => {}); await photo('1-3d');
 });
 (async () => {
-  const VOULU = { noms: 0, dessins: 0, 'scan-sejour': 0, 'scan-entree': 0, 'scan-cuisines': 0 };
+  const VOULU = { dessins: 0, modifier: 0, 'scan-entree': 0, 'scan-sejour': 0 };
   for (const [nom, r, suite] of TOUT.filter(([n, r]) => n in VOULU && (!VOULU[n] || VOULU[n].includes(r)))) {
     const t = await ouvrir({ sortie, nettete: 2, pro: true, ...(nom.startsWith('scan-') ? { scan: nom.slice(5) } : {}), ...G[r] }); let ici = '';
     const photo = async (n) => { ici = n; await t.page.screenshot({ path: `${sortie}/${nom}-${r}-${n}.png` }); console.log(`\n== ${nom}-${r}-${n}\n${await t.lire()}`); };
