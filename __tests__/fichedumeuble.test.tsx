@@ -279,3 +279,14 @@ it('sous « Mesures », la croix reste sur la ligne du nom : en très grand text
   // Ses gestes gardent la leur.
   expect(ligne.findAll((n) => n.props.accessibilityLabel === 'Placer au centimètre')).toEqual([]);
 });
+
+it('sous « Mesures », « Réfrigérateur » ne se coupe pas en deux', () => {
+  const lignes = (modele: string, nom: string) => {
+    toucher(de(modele));
+    faire('Mesures');
+    const titre = t.root.findAll((n) => n.props.children === nom && n.props.minimumFontScale !== undefined)[0];
+    return [titre.props.numberOfLines, titre.props.adjustsFontSizeToFit];
+  };
+  expect(lignes('frigo', 'Réfrigérateur')).toEqual([1, true]);
+  expect(lignes('tableRepas', 'Table à manger')).toEqual([2, true]);
+});
