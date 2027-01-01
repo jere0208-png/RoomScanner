@@ -115,7 +115,7 @@ const normale = (w: Brut) => {
  * casse ; sinon, les listes et champs touchés, et ce qu'on attend d'eux.
  */
 interface Abime {
-  casser: (p: Brut) => void;
+  casser: (p: Brut) => unknown;
   exact?: boolean;
   /** Le seul élément qui a le droit de différer. */
   sauf?: (p: Brut) => string;
@@ -150,11 +150,11 @@ const ABIMES: Record<string, Abime> = {
       w.b = { x: null, z: null };
     },
   },
-  'un bout de mur illisible': { exact: true, casser: (p) => void (murDe(p).b.x = null) },
+  'un bout de mur illisible': { exact: true, casser: (p) => (murDe(p).b.x = null) },
   'hauteur de mur illisible': { exact: true, casser: (p) => Object.assign(murDe(p), { height: null, yCenter: null }) },
   'épaisseur illisible': {
     sauf: (p) => murDe(p).id,
-    casser: (p) => void (murDe(p).epaisseur = null),
+    casser: (p) => (murDe(p).epaisseur = null),
     voir: (apres, avant) => expect('epaisseur' in apres.walls.find((w: Brut) => w.id === murDe(avant).id)).toBe(false),
   },
   'ouverture hors mur': {
@@ -183,7 +183,7 @@ const ABIMES: Record<string, Abime> = {
   },
   'ouverture sans largeur': {
     sauf: (p) => portee(p).id,
-    casser: (p) => void (portee(p).b = { ...portee(p).a }),
+    casser: (p) => (portee(p).b = { ...portee(p).a }),
     voir: (apres, avant) => {
       const o = apres.openings.find((x: Brut) => x.id === portee(avant).id);
       expect(segLength(o)).toBeGreaterThan(0.29);
@@ -192,10 +192,10 @@ const ABIMES: Record<string, Abime> = {
   },
   'un bout d’ouverture illisible': {
     sauf: (p) => portee(p).id,
-    casser: (p) => void (portee(p).a.x = null),
+    casser: (p) => (portee(p).a.x = null),
     voir: (apres, avant) => expect(segLength(apres.openings.find((x: Brut) => x.id === portee(avant).id))).toBeGreaterThan(0.29),
   },
-  'hauteur de porte illisible': { exact: true, casser: (p) => void (portee(p).height = null) },
+  'hauteur de porte illisible': { exact: true, casser: (p) => (portee(p).height = null) },
   'mur en double': {
     exact: true,
     casser: (p) => {
@@ -215,15 +215,15 @@ const ABIMES: Record<string, Abime> = {
       p.fixtures = p.fixtures.map((f: Brut) => (f.wallId === w.id ? { ...f, wallId: 'double', along: L - f.along, side: -f.side } : f));
     },
   },
-  'deux murs au même numéro': { exact: true, casser: (p) => void p.walls.push(copie(murDe(p))) },
+  'deux murs au même numéro': { exact: true, casser: (p) => p.walls.push(copie(murDe(p))) },
   'deux meubles au même numéro': {
-    casser: (p) => void (p.objects[1].id = p.objects[0].id),
+    casser: (p) => (p.objects[1].id = p.objects[0].id),
     sauf: (p) => p.objects[1].id,
     voir: (apres) => expect(new Set(apres.objects.map((o: Brut) => o.id)).size).toBe(apres.objects.length),
   },
   'numéro absent': {
     sauf: (p) => p.objects[0].id,
-    casser: (p) => void delete p.objects[0].id,
+    casser: (p) => delete p.objects[0].id,
     voir: (apres) => expect(typeof apres.objects[0].id).toBe('string'),
   },
   'nombres non finis partout': {
@@ -248,7 +248,7 @@ const ABIMES: Record<string, Abime> = {
     },
   },
   'note sans place': {
-    casser: (p) => void p.notes.push({ id: 'n1', text: 'Compteur ici', at: { x: null, z: null } }),
+    casser: (p) => p.notes.push({ id: 'n1', text: 'Compteur ici', at: { x: null, z: null } }),
     sauf: () => 'n1',
     voir: (apres) => expect(apres.notes[0]).toEqual({ id: 'n1', text: 'Compteur ici', at: { x: expect.any(Number), z: expect.any(Number) } }),
   },
@@ -259,8 +259,8 @@ const ABIMES: Record<string, Abime> = {
       r.wallIds = ['disparu', ...r.wallIds.slice(1)];
     },
   },
-  'pièce sans contour': { exact: true, casser: (p) => void (p.rooms[0].wallIds = []) },
-  'pièce sans liste de murs': { exact: true, casser: (p) => void delete p.rooms[0].wallIds },
+  'pièce sans contour': { exact: true, casser: (p) => (p.rooms[0].wallIds = []) },
+  'pièce sans liste de murs': { exact: true, casser: (p) => delete p.rooms[0].wallIds },
   'meuble sans mesure': {
     sauf: (p) => p.objects[0].id,
     casser: (p) => Object.assign(p.objects[0], { width: null, height: null, depth: null }),
@@ -412,7 +412,7 @@ describe.each(SORTES.map(([n]) => n))('%s', (sorte) => {
 });
 
 describe('au moindre doute, rien ne s’invente', () => {
-  const ouvrir = async (casser: (p: Brut) => void, sorte = 'exemple') => {
+  const ouvrir = async (casser: (p: Brut) => unknown, sorte = 'exemple') => {
     const p = await sain(sorte);
     casser(p);
     ranger(p);
@@ -430,7 +430,7 @@ describe('au moindre doute, rien ne s’invente', () => {
   });
 
   it('une pièce ouverte parce qu’on a ôté un mur n’est pas abîmée', async () => {
-    const { casse, apres } = await ouvrir((p) => void p.rooms[0].wallIds.pop());
+    const { casse, apres } = await ouvrir((p) => p.rooms[0].wallIds.pop());
     expect(apres).toEqual(casse);
   });
 
@@ -488,7 +488,7 @@ describe('au moindre doute, rien ne s’invente', () => {
 describe('tout plan d’une version passée s’ouvre, entier', () => {
   it.each(SORTES.flatMap(([n]) => [undefined, 1, 2, 3].map((v): [string, number | undefined] => [n, v])))('%s, version %s', async (sorte, version) => {
     const p = await sain(sorte);
-    const vieux = { ...copie(p), schema: version };
+    const vieux: Brut = { ...copie(p), schema: version };
     // Ce que les versions d'avant n'écrivaient pas.
     for (const o of vieux.objects) delete o.devine;
     delete vieux.reperes;

@@ -19,7 +19,7 @@ import { pointInPolygon } from './appearance';
 import { CATALOG_ITEMS, catalogItem } from './catalogue';
 import type { CeilingFixture } from './ceiling';
 import { FIXTURES, reprojectAnchors, reprojectFixtures, type Fixture } from './electrical';
-import { ECLAT, detectRooms, murDeLOuverture, niveauDe, pointOnSeg, roomParts, segLength, type Pt, type WallSeg } from './floorplan';
+import { ECLAT, detectRooms, niveauDe, pointOnSeg, roomParts, segLength, type Pt, type WallSeg } from './floorplan';
 import { CATALOGUE } from './modelesOuvertures';
 
 type Piece = { id: string; name?: string; niveau?: number; wallIds?: string[]; hauteur?: number; accents?: Record<string, string> };
@@ -55,6 +55,8 @@ const SANS_ZERO = new Set(['epaisseur', 'hauteur', 'baseWidth', 'baseDepth']);
 
 /** Deux murs au même endroit à deux millimètres près : voir `mursConfondus`. */
 const CONFONDUS = 2e-3;
+/** Un mur porte l'ouverture jusque-là (m) : la borne de `murDeLOuverture`. */
+const PORTE = 0.6;
 /** Jusqu'où l'on ramène une ouverture perdue (m) : au-delà, rien ne dit que ce mur était le sien. */
 const RAMENE = 1.5;
 /** La plus petite ouverture qu'on sache encore toucher (m). */
@@ -64,6 +66,10 @@ const HAUTEUR = 2.5;
 
 const fini = (x: unknown): x is number => Number.isFinite(x);
 const positif = (x: unknown): x is number => fini(x) && x > 0;
+const tousFinis = (t: readonly unknown[]) => {
+  for (let i = 0; i < t.length; i++) if (!fini(t[i])) return false;
+  return true;
+};
 const pointSain = (p: unknown): p is Pt => !!p && typeof p === 'object' && fini((p as Pt).x) && fini((p as Pt).z);
 const pres = (p: Pt, q: Pt, d: number) => Math.hypot(p.x - q.x, p.z - q.z) <= d;
 const milieu = (w: Trait): Pt => ({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 });
@@ -232,7 +238,10 @@ function hauteurs(c: Plan): Plan {
 /** Le même mur dans l'autre sens : sa cote se compte de l'autre bout, et sa face change de nom. */
 const retourne = (v: WallSeg, w: WallSeg) => !(pres(v.a, w.a, CONFONDUS) && pres(v.b, w.b, CONFONDUS));
 const memeTrace = (v: WallSeg, w: WallSeg) =>
-  (pres(v.a, w.a, CONFONDUS) && pres(v.b, w.b, CONFONDUS)) || (pres(v.a, w.b, CONFONDUS) && pres(v.b, w.a, CONFONDUS));
+  // Le milieu d'abord : d'un lancement à l'autre, c'est toute la bibliothèque qui passe ici.
+  Math.abs(v.a.x + v.b.x - w.a.x - w.b.x) <= 2 * CONFONDUS &&
+  Math.abs(v.a.z + v.b.z - w.a.z - w.b.z) <= 2 * CONFONDUS &&
+  ((pres(v.a, w.a, CONFONDUS) && pres(v.b, w.b, CONFONDUS)) || (pres(v.a, w.b, CONFONDUS) && pres(v.b, w.a, CONFONDUS)));
 /** L'un au-dessus de l'autre, ce sont deux murs : une allège et son imposte. */
 const memeHauteur = (v: WallSeg, w: WallSeg) =>
   Math.min(pied(v) + v.height, pied(w) + w.height) - Math.max(pied(v), pied(w)) > Math.min(v.height, w.height) / 2;
@@ -250,8 +259,12 @@ function mursEnTrop(c: Plan): Plan {
   const debout = murs.filter((w) => !partis.has(w.id));
   for (let i = 1; i < debout.length; i++) {
     const w = debout[i];
-    const reste = debout.find((v, k) => k < i && !remplaces.has(v.id) && niveauDe(v) === niveauDe(w) && memeTrace(v, w) && memeHauteur(v, w));
-    if (reste && reste.id !== w.id) remplaces.set(w.id, reste.id);
+    for (let k = 0; k < i; k++) {
+      const v = debout[k];
+      if (!memeTrace(v, w) || v.id === w.id || remplaces.has(v.id) || niveauDe(v) !== niveauDe(w) || !memeHauteur(v, w)) continue;
+      remplaces.set(w.id, v.id);
+      break;
+    }
   }
   if (partis.size + remplaces.size === 0) return c;
   const parId = new Map(murs.map((w) => [w.id, w]));
@@ -350,16 +363,22 @@ function poseeDans(o: WallSeg, mur: WallSeg, largeur: number, voulus: number[], 
  */
 function ouverturesPerdues(c: Plan): Plan {
   if (!Array.isArray(c.openings) || !Array.isArray(c.walls)) return c;
-  const murs = c.walls.filter((w) => w?.type === 'wall' && pointSain(w.a) && pointSain(w.b) && segLength(w) >= PLUS_PETITE);
   const entiere = (o: WallSeg) => pointSain(o.a) && pointSain(o.b) && segLength(o) >= ECLAT;
-  const auNiveau = new Map<number, WallSeg[]>();
-  const mursDe = (n: number) => {
-    if (!auNiveau.has(n)) auNiveau.set(n, murs.filter((w) => niveauDe(w) === n));
-    return auNiveau.get(n)!;
+  // Le premier mur à portée suffit : mêmes bornes que `murDeLOuverture`.
+  const tient = (o: WallSeg) => {
+    if (!entiere(o)) return false;
+    const m = milieu(o);
+    for (const w of c.walls!) {
+      if (w?.type !== 'wall' || !w.a || !w.b) continue;
+      // Le rectangle du mur d'abord : il écarte presque tous les autres.
+      if (m.x < Math.min(w.a.x, w.b.x) - PORTE || m.x > Math.max(w.a.x, w.b.x) + PORTE || m.z < Math.min(w.a.z, w.b.z) - PORTE || m.z > Math.max(w.a.z, w.b.z) + PORTE) continue;
+      if (niveauDe(w) === niveauDe(o) && pointSain(w.a) && pointSain(w.b) && pointOnSeg(m, w.a, w.b).dist <= PORTE) return true;
+    }
+    return false;
   };
-  const tient = (o: WallSeg) => entiere(o) && !!murDeLOuverture(o, mursDe(niveauDe(o)));
   const perdues = c.openings.filter((o) => o && typeof o === 'object' && (pointSain(o.a) || pointSain(o.b)) && !tient(o));
   if (perdues.length === 0) return c;
+  const murs = c.walls.filter((w) => w?.type === 'wall' && pointSain(w.a) && pointSain(w.b) && segLength(w) >= PLUS_PETITE);
   const enPlace = c.openings.filter((o) => o && !perdues.includes(o) && entiere(o));
   const openings = change(c.openings, (o) => {
     if (!perdues.includes(o)) return o;
@@ -367,7 +386,8 @@ function ouverturesPerdues(c: Plan): Plan {
     const largeur = entiere(o) ? segLength(o) : ficheDe(o).largeur;
     const unBout = !(pointSain(o.a) && pointSain(o.b));
     const biais = (w: WallSeg) => (entiere(o) ? Math.abs((o.b.x - o.a.x) * (w.b.z - w.a.z) - (o.b.z - o.a.z) * (w.b.x - w.a.x)) / (largeur * segLength(w)) : 0);
-    const candidats = mursDe(niveauDe(o))
+    const candidats = murs
+      .filter((w) => niveauDe(w) === niveauDe(o))
       .map((w) => ({ w, d: pointOnSeg(ici, w.a, w.b).dist, tourne: biais(w) > 0.17 }))
       .filter((x) => x.d <= RAMENE)
       .sort((x, y) => Number(x.tourne) - Number(y.tourne) || x.d - y.d);
@@ -431,9 +451,10 @@ function contoursPerdus(c: Plan): Plan {
 
 /** Le milieu d'une pièce, sinon celui de son étage : là où l'on remet ce qui a perdu sa place. */
 function centres(c: Plan): (roomId: string | undefined, niveau?: number) => Pt {
-  const sains = (c.walls ?? []).filter((w) => w && pointSain(w.a) && pointSain(w.b));
+  let sains: WallSeg[] = [];
   let gardes: Map<string, Pt> | null = null;
   return (roomId, niveau) => {
+    if (!gardes) sains = (c.walls ?? []).filter((w) => w && pointSain(w.a) && pointSain(w.b));
     gardes ??= new Map(roomParts(sains, (c.rooms ?? []).filter((r) => !!r)).flatMap((p): [string, Pt][] => (p.surface ? [[p.roomId, { ...p.labelAt }]] : [])));
     const sien = roomId === undefined ? undefined : gardes.get(roomId);
     if (sien) return sien;
@@ -451,7 +472,7 @@ const ficheDuMeuble = (o: ObjectData) =>
 function meublesSansMesure(c: Plan): Plan {
   if (!Array.isArray(c.objects)) return c;
   const sain = (o: ObjectData) =>
-    !o || typeof o !== 'object' || (positif(o.width) && positif(o.height) && positif(o.depth) && Array.isArray(o.transform) && o.transform.length >= 16 && o.transform.every(fini) && typeof o.category === 'string');
+    !o || typeof o !== 'object' || (positif(o.width) && positif(o.height) && positif(o.depth) && Array.isArray(o.transform) && o.transform.length >= 16 && tousFinis(o.transform) && typeof o.category === 'string');
   if (c.objects.every(sain)) return c;
   const deLEtage = etages(c);
   const centre = centres(c);

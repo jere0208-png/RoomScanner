@@ -2102,7 +2102,13 @@ function migrateSave(entree: SavedScan): SavedScan {
     const plan = s.retouche?.plan && solRepare(s.retouche.plan, duReleve);
     if (plan && plan !== s.retouche!.plan) s = { ...s, retouche: { ...s.retouche!, plan } };
   }
-  if (!cuisineRangee && s.objects.length >= 2) {
+  /*
+    LA CUISINE DÉCOUPÉE PAR UNE VERSION 2 OU 3 laissait le four hors de sa
+    colonne et l'angle mal partagé. Elle se reprend sur un relevé que personne
+    n'a retouché depuis : là seulement, aucun meuble n'a été rangé à la main.
+  */
+  const jamaisRetouche = !!s.cleDuReleve && s.createdAt === s.updatedAt && !s.retouche;
+  if ((!cuisineRangee || (!solRemis && jamaisRetouche)) && s.objects.length >= 2) {
     // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail (voir `rangerLaCuisine`).
     const objects = meublesRanges(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : [], rangerLaCuisine);
     if (objects !== s.objects) s = { ...s, objects };

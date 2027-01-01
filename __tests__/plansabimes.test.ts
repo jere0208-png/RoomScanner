@@ -314,7 +314,7 @@ describe('à l’ouverture, une seule fois', () => {
     const boite = (k: number, roomId: string, category: string, x: number, width: number, bas: number, height: number, depth = 0.6) =>
       ({ id: uuid(k), roomId, category, width, height, depth, transform: [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x, d + bas + height / 2, 0.3, 1] }) as ObjectData;
     return {
-      // Le dernier, un « mur » de 0 cm : la version 1 l'ôte.
+      // Le dernier, un « mur » de 0 cm : ôté à chaque ouverture (voir `planRepare`).
       walls: [mur(1, 0, 0, 10, 0), mur(2, 10, 0, 10, 3), mur(3, 10, 3, 0, 3), mur(4, 0, 3, 0, 0), mur(5, 10, 0, 10, 0)],
       openings: [{ id: uuid(6), type: 'door', a: { x: 4, z: 3 }, b: { x: 4.83, z: 3 }, height: 2.04, yCenter: d + 1.02 } as WallSeg],
       objects: [
@@ -327,10 +327,10 @@ describe('à l’ouverture, une seule fois', () => {
   it.each<[number | undefined, { eclat: boolean; cuisine: boolean; vasque: boolean; sol: boolean }]>([
     [undefined, { eclat: true, cuisine: true, vasque: true, sol: true }],
     [0, { eclat: true, cuisine: true, vasque: true, sol: true }],
-    [1, { eclat: false, cuisine: true, vasque: true, sol: true }],
-    [2, { eclat: false, cuisine: false, vasque: true, sol: true }],
-    [3, { eclat: false, cuisine: false, vasque: false, sol: true }],
-    [4, { eclat: false, cuisine: false, vasque: false, sol: false }],
+    [1, { eclat: true, cuisine: true, vasque: true, sol: true }],
+    [2, { eclat: true, cuisine: false, vasque: true, sol: true }],
+    [3, { eclat: true, cuisine: false, vasque: false, sol: true }],
+    [4, { eclat: true, cuisine: false, vasque: false, sol: false }],
   ])('parti de la version %s', async (schema, joue) => {
     const lu = async (murs: 'sains' | 'tombés') => {
       ranger(save(logement(murs), { schema }));
@@ -348,6 +348,51 @@ describe('à l’ouverture, une seule fois', () => {
     expect(a.schema).toBe(4);
     // Les meubles se rangent comme dans le plan qui n'a jamais été abîmé.
     expect(auMicron(a.objects)).toEqual(auMicron((await lu('sains')).objects));
+  });
+
+  describe('la cuisine découpée par une version 2 ou 3', () => {
+    const boite = (k: number, category: string, x: number, [width, depth, height]: number[], bas = 0) =>
+      ({ id: uuid(k), roomId: 'cuisine', category, width, depth, height, transform: [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x, bas + height / 2, 0.31, 1] }) as ObjectData;
+    const cuisine = (): Plan => {
+      const p = logement('sains');
+      return {
+        ...p,
+        rooms: [{ id: 'cuisine', name: 'Cuisine', floor: null, wallIds: p.walls.slice(0, 4).map((w) => w.id) }],
+        walls: p.walls.slice(0, 4).map((w) => ({ ...w, yCenter: 1.3 })),
+        openings: [],
+        // Ce que l'ancienne découpe laissait : le four dans la boîte de sa colonne, la cuisinière dans le meuble bas.
+        objects: [boite(11, 'storage', 0.32, [0.61, 0.6, 2.12]), boite(12, 'oven', 0.33, [0.56, 0.56, 0.58], 0.82), boite(13, 'storage', 3.74, [2.06, 0.6, 0.92]), boite(14, 'stove', 3.5, [0.6, 0.6, 0.9])],
+      };
+    };
+    const lu = async (extra: Partial<SavedScan>) => {
+      ranger(save(cuisine(), extra));
+      await ouvrir();
+      return st().saves[0];
+    };
+    const modeles = (p: SavedScan) => p.objects.map((o) => o.modele).filter((m) => m === 'colonneFour' || m === 'plaque').sort();
+
+    it.each([2, 3])('se reprend sur un relevé que personne n’a retouché (format %s), une seule fois', async (schema) => {
+      const p = await lu({ schema, cleDuReleve: 'scan-1' });
+      expect(modeles(p)).toEqual(['colonneFour', 'plaque']);
+      // Rien ne part : chaque appareil garde son numéro, et le plan de travail sa longueur.
+      for (const k of [12, 13, 14]) expect(p.objects.some((o) => o.id === uuid(k))).toBe(true);
+      expect(p.objects.filter((o) => o.height < 1).reduce((t, o) => t + o.width, 0)).toBeCloseTo(2.06, 3);
+      await ecrire();
+      const ecrit = mockDisque.get(cle('a'));
+      await ouvrir();
+      await ecrire();
+      expect(mockDisque.get(cle('a'))).toBe(ecrit);
+    });
+
+    it.each<[string, Partial<SavedScan>]>([
+      ['modifié depuis', { cleDuReleve: 'scan-1', updatedAt: 2000 }],
+      ['dessiné, ou copié', {}],
+      ['avec des retouches en attente', { cleDuReleve: 'scan-1', retouche: { at: 1, jusqua: Date.now() + 1e9, plan: { name: 'A', modelPath: null, ...cuisine() } } as never }],
+      ['déjà au format 4', { cleDuReleve: 'scan-1', schema: 4 }],
+    ])('%s : ses meubles restent où ils sont', async (_, extra) => {
+      const p = await lu(extra);
+      expect(p.objects.map((o) => [o.id, o.width, ...o.transform])).toEqual(cuisine().objects.map((o) => [o.id, o.width, ...o.transform]));
+    });
   });
 
   it('disque plein : le plan d’origine y reste au caractère près, et se répare au lancement suivant', async () => {
