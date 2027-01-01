@@ -52,7 +52,7 @@ Fréquence : ●●● presque chaque logement · ●● un sur trois environ ·
 
 | Ce qu'on y trouve | Fréq. | RoomPlan | Nous | Au plan, il faudrait | État |
 |---|---|---|---|---|---|
-| Radiateur | ●●● | aucune catégorie | aucun lecteur ; il est au catalogue (`catalogue.ts:336`) | radiateur | perdu |
+| Radiateur | ●●● | aucune catégorie | un lecteur essayé et refusé (voir `scan.md`) ; il est au catalogue (`catalogue.ts:336`) | radiateur | perdu |
 | Tableau électrique | ●●● | aucune catégorie | aucun lecteur | à montrer du doigt | perdu |
 | Chauffe-eau, chaudière | ●● | aucune, ou « rangement » | meuble quelconque | à nommer | perdu ou faux |
 | Sèche-serviettes, climatiseur | ●● | aucune catégorie | écarté comme doute (`coffreLidar.ts`) | objet | perdu |
@@ -96,7 +96,7 @@ L'ordre : ce qui saute aux yeux en ouvrant la 3D de son propre logement, pondér
 | 1 | Retombée, coffre sur tout le mur | un vide en haut du mur | en cours, `tour8/coffre-du-mur` |
 | 2 | Gaine, poteau, retour | un angle droit là où il y a une gaine | un vrai relevé, avant d'allumer |
 | 3 | Placard coulissant devenu fenêtre | une vitre à la place du placard | lecteur prêt, éteint : un vrai relevé |
-| 4 | Radiateur | un mur vide sous la fenêtre | un lecteur : tout est déjà au JavaScript |
+| 4 | Radiateur | un mur vide sous la fenêtre | ARRÊTÉ : 19 posés sur 64, voir `scan.md` ; reprendre avec l'image |
 | 5 | Rampant | des combles à murs droits, trop de surface | transmettre `polygonCorners` |
 | 6 | Faux plafond, poutre | un plafond tout plat | faire la carte du plafond avec la profondeur |
 | 7 | Marche entre pièces | FAIT (tour 8), chiffres dans `scan.md` | reste : sous 30 cm, quand le plafond change aussi ou que la porte est au pied de la marche |

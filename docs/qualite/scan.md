@@ -459,6 +459,30 @@ Cent logements inventés par case (`__tests__/marches.test.ts`, `GRAINE=770000`)
 
 Aucun vrai relevé n'a encore eu de marche : on ne sait pas si RoomPlan rend deux sols, ni où il met le pied des murs et le seuil.
 
+## LE RADIATEUR : ARRÊTÉ (01/01/2027)
+
+Un lecteur existe (`src/geometry/radiateurs.ts`, branche `tour8/radiateur`), refusé deux fois. **Il n'est pas dans l'app.** La règle était : plus aucun faux, et au moins un radiateur sur deux. Dernière tentative, sous une fenêtre le sommet reste à 85 cm au plus et 10 cm sous l'appui. Les pièces et le bruit « réel » du contre-expert, tirage neuf, seize pièces par case :
+
+| | avant | après |
+|---|---|---|
+| Panneau sous la fenêtre, posés | 3 | 6 |
+| Convecteur | 6 | 5 |
+| Panneau ailleurs | 2 | 4 |
+| Rideaux ouverts de chaque côté | 2 | 4 |
+| **Vrais radiateurs posés** | **13 sur 64** | **19 sur 64** |
+| Rideau épais court, tissu lisse tendu, cache-radiateur (murs droits et ondulés) : faux | 3 sur 96 | **0 sur 96** |
+| Table murale rabattue, la forme même d'un radiateur : faux | 6 sur 16 | **8 sur 16** |
+
+Les deux tirages diffèrent : « avant » et « après » ne sont pas les mêmes pièces. Les vingt autres pièges du contre-expert et les vrais radiateurs devant des murs ondulés n'ont pas été rejugés après ce changement.
+
+Pourquoi ça ne passe pas :
+- le mur nu tremble de 25 à 35 mm par carreau de 20 cm, pour un radiateur qui n'avance que de 8 à 15 cm. Son bas (`basPasVu`), son haut (`monte`) et son avancée (`epais`) se perdent dans ce tremblement, et desserrer ces trois limites laisse repasser rideaux et meubles bas ;
+- une table murale rabattue, une cheminée électrique ont sa forme exacte : la profondeur seule ne les séparera jamais. Il faudrait l'image.
+
+Les chiffres d'abord écrits pour ce lecteur (« 0 faux sur 2 550 ») sont RETIRÉS : avec quatre passages, l'œil du banc ne longeait que la moitié du mur, et ses pièges étaient trop faciles. Ils n'ont pas été refaits.
+
+À reprendre seulement avec un vrai relevé qui contient un radiateur, ou avec l'image.
+
 ## La barre du contre-expert (l'essentiel)
 **Promesse** : une avancée ou un creux d'au moins 6 cm, large d'au moins 15 cm, balayé à moins de 2,50 m, à 3 cm près neuf fois sur dix. De 3 à 6 cm, ne rien dessiner ; sous 3 cm, c'est du bruit. Jamais « cloison de 72 » ou « de 98 ».
 **Ne jamais dessiner** : plinthe, corniche, plaque ajoutée de 13 mm.
