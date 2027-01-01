@@ -20,17 +20,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ios"; git -C ../.. archive $AVANT modules/react-native-room-scan/ios | tar -x -C "$RUNNER_TEMP/ios"
           ./lancer.sh avant "$RUNNER_TEMP/ios/modules/react-native-room-scan/ios" scenes-avant "$RUNNER_TEMP/b"
           ./lancer.sh apres ../../modules/react-native-room-scan/ios scenes-apres "$RUNNER_TEMP/b"
-          # Variantes : l'ombre seule ; puis le porteur d'ombre invisible pour l'œil, visible pour les jours.
-          for v in ombre masque; do cp -R ../../modules/react-native-room-scan/ios "$RUNNER_TEMP/$v"; cp variantes/ombre.swift "$RUNNER_TEMP/$v/RoomScanVisite.swift"; done
-          perl -0pi -e 's/n\.name = NOEUD_OMBRES\n/n.name = NOEUD_OMBRES\n    n.categoryBitMask = 1 << 5\n/; s/cam\.zNear = 0\.05\n/cam.zNear = 0.05\n    cam.categoryBitMask = ~(1 << 5)\n/' "$RUNNER_TEMP/masque/RoomScanVisite.swift"; grep -c "1 << 5" "$RUNNER_TEMP/masque/RoomScanVisite.swift"
-          for v in ombre masque; do ./lancer.sh $v "$RUNNER_TEMP/$v" scenes-avant "$RUNNER_TEMP/b"; done
       - name: Simulateur
         run: |
           U=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|test("iOS-26"))|.value[]|select(.name|startswith("iPhone 1"))]|last|.udid'); echo "U=$U" >> $GITHUB_ENV
-          xcrun simctl boot $U || true; xcrun simctl bootstatus $U -b; for q in avant ombre masque apres; do xcrun simctl install $U "$RUNNER_TEMP/b/$q/Banc.app"; done
+          xcrun simctl boot $U || true; xcrun simctl bootstatus $U -b; for q in avant apres; do xcrun simctl install $U "$RUNNER_TEMP/b/$q/Banc.app"; done
       - name: Photographier et mesurer
         run: |
-          mkdir -p sortie; for t in 1 2 3; do for q in avant ombre masque apres; do
+          mkdir -p sortie; for t in 1 2 3; do for q in avant apres; do
             O=$([ $t = 1 ] || echo -sans-photos); echo "== $q $t"; (xcrun simctl launch --console-pty $U banc.natif.$q $O | tee sortie/$q-$t.txt) & P=$!
             for _ in $(seq 400); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null || true
             if [ $t = 1 ]; then mkdir -p sortie/$q; cp "$(xcrun simctl get_app_container $U banc.natif.$q data)"/Documents/*.png sortie/$q/ || true; fi

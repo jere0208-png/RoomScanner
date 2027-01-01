@@ -685,6 +685,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // centimètres, pour qu'un mur frôlé ne se troue pas.
     let cam = SCNCamera()
     cam.zNear = 0.05
+    cam.categoryBitMask = ~RoomScanVisite.HORS_DE_L_OEIL
     cam.zFar = 120
     cam.fieldOfView = 60
     cam.projectionDirection = .vertical
@@ -1455,6 +1456,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   static let NOEUD_POSE = "ombre-du-logement"
   /// Les doubles sans couleur qui portent l'ombre, murs et meubles (voir `porteurDOmbre`) — écartés aussi de l'export.
   static let NOEUD_OMBRES = "porteur-d-ombre"
+  /// Ce que l'œil ne dessine pas et que les cartes d'ombre voient : aucun triangle de plus dans l'image.
+  private static let HORS_DE_L_OEIL = 1 << 5
 
   /// Ce qu'elle rend : des nœuds finis, par famille — `nil`, famille non rebâtie.
   private struct Ouvrage {
@@ -1771,8 +1774,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     impression bizarre de coupure nette ». Une façade voilée n'écrit plus la
     profondeur, et SceneKit la retirait aussi de la carte d'ombre : d'un angle à
     l'autre, il ne restait au sol que l'ombre du noir des murs. Un double des
-    murs, sans couleur, porte donc l'ombre à lui seul, toujours le même. Peint en
-    dernier : la profondeur qu'il écrit ne cache plus rien à personne.
+    murs, sans couleur, porte donc l'ombre à lui seul, toujours le même. L'œil ne
+    le dessine pas (`HORS_DE_L_OEIL`) : il ne cache rien à personne.
   */
   private static func noeudDesOmbres(_ v: [Float]) -> SCNNode? {
     guard let g = geometrie(v, deuxFaces: true) else { return nil }
@@ -1785,10 +1788,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     m.lightingModel = .constant
     m.isDoubleSided = deuxFaces
     m.colorBufferWriteMask = []
-    m.writesToDepthBuffer = true
     g.materials = [m]
     let n = SCNNode(geometry: g)
     n.name = NOEUD_OMBRES
+    n.categoryBitMask = HORS_DE_L_OEIL
     n.castsShadow = true
     n.renderingOrder = 50
     return n

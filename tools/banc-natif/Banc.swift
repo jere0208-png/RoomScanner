@@ -3,7 +3,7 @@ import Metal
 import SceneKit
 import UIKit
 
-struct Vue: Decodable { let nom: String; let camera: [Double]?; let orbite: [Double]? }
+struct Vue: Decodable { let nom: String; let camera: [Double]?; let orbite: [Double]?; let geste: String? }
 struct Scene: Decodable { let fichier: String; let nom: String?; let taille: [Double]?; let sansFoyers: Bool?; let ouverte: Bool?; let mesurer: Bool?; let vues: [Vue] }
 
 @main
@@ -52,6 +52,17 @@ final class Delegue: UIResponder, UIApplicationDelegate {
       for p in s.vues {
         if let o = p.orbite { v.poserOrbite(o.map { NSNumber(value: $0) }) }
         if let c = p.camera { v.poserCamera(c.map { NSNumber(value: $0) }) }
+        if let g = p.geste, let d = try? Data(contentsOf: bundle.appendingPathComponent("scenes/tenu.json")),
+          let t = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let pl = t["places"] as? [[NSNumber]] {
+          let flux = (t["flux"] as! [NSNumber]).map { $0.floatValue }; let ou = pl.map { $0.map { $0.floatValue } }
+          if g == "tenir" { v.tenir("essai", flux: flux, place: ou[0]) }
+          if g == "bouger" { v.bouger("essai", place: ou[1]) }
+          if g == "estomper" { v.estomper(["essai"], opacite: 0.35, duree: 0.2) }
+          if g == "effacer" { v.estomper(["essai"], opacite: 0, duree: 0.2) }
+          if g == "revenir" { v.estomper(["essai"], opacite: 1, duree: 0.2) }
+          if g == "lacher" { v.lacher("essai") }
+          await dormir(0.8)
+        }
         await dormir(0.7)
         if photos { try? vue.snapshot().pngData()?.write(to: ou.appendingPathComponent("\(nom)-\(p.nom).png")) }
         if s.mesurer != false { mesurer("\(nom)-\(p.nom)", vue, scene, taille) }

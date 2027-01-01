@@ -13,6 +13,8 @@ const scenes = [
   { fichier: 'maquette-cuisines', vues: [orb('penchee', [4, 0.6, 2.1], 45, 25, 5.5, 20)] },
   { fichier: 'visite-sejour', vues: [de('tele', [6.6, 1.6, 2.9], [6.6, 0.8, 0.2]), de('etageres', [7.4, 1.6, 2.3], [9.3, 1.0, 1.4]), de('armoire', [1.9, 1.6, 3.0], [2.85, 0.95, 0.2]), de('commode', [2.3, 1.6, 2.3], [1.35, 0.55, 3.9])] },
   { fichier: 'visite-bains', vues: [de('lavabo', [1.6, 1.6, 1.0], [0.6, 0.9, 2.2]), de('baignoire', [0.9, 1.6, 1.6], [2.2, 0.8, 0.4]), de('deux', [4.9, 1.6, 1.7], [5.5, 0.9, 0.2]), de('robinet', [0.9, 1.45, 1.3], [0.64, 0.95, 2.2], 50)] },
+  { fichier: 'maquette-light', nom: 'tenu', vues: ['tenir', 'bouger', 'estomper', 'effacer', 'revenir', 'lacher'].map((geste) => ({ ...orb(geste, [4, 0.5, 3.4], 45, 25, 3.2, 18), geste })) },
+  { fichier: 'visite-poses', vues: [de('commode', [5.9, 1.55, 1.9], [5.5, 1.0, 0.3], 62), de('tele', [6.6, 1.5, 1.9], [7.1, 0.6, 0.3], 62), de('chevet', [8.1, 1.45, 1.5], [8.6, 0.6, 0.3], 62), de('bureau', [1.6, 1.5, 1.7], [1.3, 0.8, 0.3], 62), de('microondes', [2.5, 1.55, 1.7], [3.05, 1.0, 0.3], 62)] },
   { fichier: 'visite-entree', vues: [de('entree', [0.8, 1.6, 1.4], [2.4, 1.0, 0.3]), de('buanderie', [4.9, 1.6, 1.8], [4.6, 1.0, 0.3])] },
 ];
 fs.writeFileSync(__dirname + '/vues.json', JSON.stringify(scenes));
