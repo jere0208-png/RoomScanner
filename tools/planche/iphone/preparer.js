@@ -1,5 +1,5 @@
 // ESSAI SEULEMENT : « Aller dans » passe d'une vue de la planche à la suivante.
-const fs = require('fs'); const path = require('path'); const VUES = require(process.argv[2].startsWith('entree') ? '../banc/vues-entree.json' : '../banc/vues-cuisine.json');
+const fs = require('fs'); const path = require('path'); const VUES = require(process.argv[2].startsWith('sejour') ? '../banc/vues-sejour.json' : '../banc/vues-cuisine.json');
 const f = path.join(process.argv[2], 'src/components/Exploration.tsx'); let s = fs.readFileSync(f, 'utf8');
 const de = 'pose.current = { x: d.at.x, z: d.at.z, lacet: Math.PI / 2 - d.yaw, tangage: d.tangage };';
 // La même ligne sert à l'entrée de la visite : on prend celle d'« Aller dans ».

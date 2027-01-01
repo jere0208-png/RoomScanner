@@ -2,12 +2,12 @@
 name: Cuisine relevée (iPhone simulé)
 on:
   push:
-    branches: ["essai/cuisine-vraie"]
+    branches: ["essai/ombres-aux-murs"]
     paths: ["tools/planche/iphone/**", ".github/workflows/planche-iphone.yml"]
-concurrency: { group: 'cuisine-vraie-${{ github.ref_name }}', cancel-in-progress: true }
+concurrency: { group: 'ombres-aux-murs-${{ github.ref_name }}', cancel-in-progress: true }
 permissions: { contents: write }
 env:
-  AVANT: 03eebc5
+  AVANT: e52f0d4
   MAESTRO_VERSION: 2.10.0
   MAESTRO_CLI_NO_ANALYTICS: 1
   MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: true
@@ -46,9 +46,9 @@ jobs:
 
       - name: Préparer les vues
         run: |
-          for q in cuisineavant entreeavant; do mkdir $q; git archive $AVANT src | tar -x -C $q; done
-          cp -R src copie; mkdir entreeapres; mv copie entreeapres/src
-          for d in . cuisineavant entreeavant entreeapres; do node tools/planche/banc/preparer.js $d; node tools/planche/iphone/preparer.js $d; done
+          for q in cuisineavant sejouravant; do mkdir $q; git archive $AVANT src | tar -x -C $q; done
+          cp -R src copie; mkdir sejourapres; mv copie sejourapres/src
+          for d in . cuisineavant sejouravant sejourapres; do node tools/planche/banc/preparer.js $d; node tools/planche/iphone/preparer.js $d; done
 
       - name: Compiler pour le simulateur (Release, sans signature)
         working-directory: ios
@@ -74,7 +74,7 @@ jobs:
         run: |
           H=$(find ios/Pods node_modules -type f -name hermesc -path '*osx*' | head -1); [ -n "$H" ] || H=$(find ios/Pods node_modules -type f -name hermesc | head -1)
           mv src src-apres
-          for q in cuisineavant entreeavant entreeapres; do
+          for q in cuisineavant sejouravant sejourapres; do
             cp -R "$APP_PATH" "$RUNNER_TEMP/$q.app"; cp -R $q/src src
             npx react-native bundle --platform ios --dev false --minify true --reset-cache --entry-file index.js --bundle-output "$RUNNER_TEMP/$q.js" --assets-dest "$RUNNER_TEMP/$q.app"
             "$H" -emit-binary -O -out "$RUNNER_TEMP/$q.app/main.jsbundle" "$RUNNER_TEMP/$q.js"; rm -rf src
@@ -132,7 +132,7 @@ jobs:
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "360000"
         run: |
-          for p in cuisine entree; do
+          for p in cuisine sejour; do
             node tools/planche/iphone/parcours.js .maestro/planche-$p.yaml $p
             for q in avant apres; do
               for essai in 1 2; do
@@ -140,7 +140,7 @@ jobs:
                 xcrun simctl uninstall "$SIM_UDID" "$APP_ID" || true
                 xcrun simctl install "$SIM_UDID" "$RUNNER_TEMP/$p$q.app"; xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
                 maestro --device "$SIM_UDID" test .maestro/planche-$p.yaml -e APP_ID="$APP_ID" --test-output-dir "brut/$p-$q-$essai" --debug-output "debug/$p-$q-$essai" && OK=1 || OK=0
-                for v in $(node -p "Object.keys(require('./tools/planche/banc/vues-$p.json')).join(' ')"); do find . -maxdepth 7 -name "$v.png" -not -path './sortie/*' -exec cp {} sortie/$p-$q/ \; -delete || true; done
+                for v in $(node -p "[...Object.keys(require('./tools/planche/banc/vues-$p.json')),'maquette','decorer'].join(' ')"); do find . -maxdepth 7 -name "$v.png" -not -path './sortie/*' -exec cp {} sortie/$p-$q/ \; -delete || true; done
                 [ $OK = 1 ] && break
               done
             done
