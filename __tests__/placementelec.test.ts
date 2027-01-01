@@ -58,7 +58,7 @@ describe('la crédence se groupe', () => {
 describe('un besoin, une plaque', () => {
   it.each(cas.map((c) => c.nom))('%s : pas deux plaques de prises serrées à la même hauteur', (nom) => {
     const { r } = logement(nom);
-    // La télévision a ses plaques côte à côte, prises, RJ45 et antenne : c'est voulu.
+    // La télévision a ses plaques côte à côte, prises et RJ45 : c'est voulu.
     const l = plaques(r.fixtures.filter((f) => r.neuves.has(f.id) && !f.usage && socketsOf(f.kind) > 0 && !/20|32/.test(f.kind)));
     for (const a of l) {
       for (const b of l) {
