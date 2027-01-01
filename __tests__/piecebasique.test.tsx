@@ -216,7 +216,7 @@ describe('la piece neuve sur le plan', () => {
   const pointilles = (tree: TestRenderer.ReactTestRenderer) =>
     tree.root.findAll((n) => !!n.props?.strokeDasharray).length;
 
-  const COTES = ['largeur+', 'largeur-', 'profondeur+', 'profondeur-'];
+  const COTES = ['droit', 'gauche', 'bas', 'haut'];
   const poignee = (tree: TestRenderer.ReactTestRenderer, cote: string) =>
     tree.root.findAll(
       (n) =>

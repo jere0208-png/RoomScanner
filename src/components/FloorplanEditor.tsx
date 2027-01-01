@@ -9694,6 +9694,41 @@ export function SideHandle({
     },
     [objectId, roomId, cote],
   );
+  /** L'état de départ du geste, au doigt comme à VoiceOver. */
+  const prendreLEtat = useMemo(
+    () => () => {
+      if (roomId) {
+        const murs = useScanStore
+          .getState()
+          .walls.filter((w) => w.roomId === roomId);
+        const xs = murs.flatMap((w) => [w.a.x, w.b.x]);
+        const zs = murs.flatMap((w) => [w.a.z, w.b.z]);
+        departPiece.current =
+          murs.length === 4
+            ? {
+                x0: Math.min(...xs),
+                z0: Math.min(...zs),
+                largeur: Math.max(...xs) - Math.min(...xs),
+                profondeur: Math.max(...zs) - Math.min(...zs),
+              }
+            : null;
+        return;
+      }
+      const o = useScanStore
+        .getState()
+        .objects.find((x) => x.id === objectId);
+      suite.current = o ? tableeAuDoigt(useScanStore.getState(), o.id) : null;
+      depart.current = o
+        ? {
+            width: o.width,
+            depth: o.depth,
+            cx: o.transform[12],
+            cz: o.transform[14],
+          }
+        : null;
+    },
+    [objectId, roomId],
+  );
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -9704,35 +9739,7 @@ export function SideHandle({
         onPanResponderGrant: () => {
           seuil.reprendre();
           dernierEtirement.current = null;
-          if (roomId) {
-            const murs = useScanStore
-              .getState()
-              .walls.filter((w) => w.roomId === roomId);
-            const xs = murs.flatMap((w) => [w.a.x, w.b.x]);
-            const zs = murs.flatMap((w) => [w.a.z, w.b.z]);
-            departPiece.current =
-              murs.length === 4
-                ? {
-                    x0: Math.min(...xs),
-                    z0: Math.min(...zs),
-                    largeur: Math.max(...xs) - Math.min(...xs),
-                    profondeur: Math.max(...zs) - Math.min(...zs),
-                  }
-                : null;
-            return;
-          }
-          const o = useScanStore
-            .getState()
-            .objects.find((x) => x.id === objectId);
-          suite.current = o ? tableeAuDoigt(useScanStore.getState(), o.id) : null;
-          depart.current = o
-            ? {
-                width: o.width,
-                depth: o.depth,
-                cx: o.transform[12],
-                cz: o.transform[14],
-              }
-            : null;
+          prendreLEtat();
         },
         onPanResponderMove: (_e, g) => {
           if (!seuil.franchi(g.dx, g.dy)) return;
@@ -9779,15 +9786,27 @@ export function SideHandle({
           releaseHaptic('accroche');
         },
       }),
-    [objectId, roomId, cote, seuil, poserLEtirement],
+    [objectId, roomId, cote, seuil, poserLEtirement, prendreLEtat],
   );
   useEffect(() => () => poserLEtirement(), [poserLEtirement]);
+  // « largeur- » est le mot du magasin. On dit le côté qu'on voit, plan tourné compris ;
+  // et pile en biais, le même arrondi pour les quatre : deux « droit », et l'on ne sait plus.
+  const [o, v] = [mapping.toPx({ x: 0, z: 0 }), mapping.toPx(normale)];
+  const sens = ['droit', 'bas', 'gauche', 'haut'][((Math.round((Math.atan2(v.y - o.y, v.x - o.x) * 2) / Math.PI + 1e-6) % 4) + 4) % 4];
   return (
     <View
       {...pan.panHandlers}
-      accessibilityLabel={
-        roomId ? `Étirer le côté ${cote} de la pièce` : `Étirer le côté ${cote}`
-      }
+      accessible
+      accessibilityLabel={`Étirer le côté ${sens}${roomId ? ' de la pièce' : ''}`}
+      // Sans doigt à glisser, VoiceOver règle par dix centimètres : en deçà, l'aimant ramènerait le bord au mur.
+      accessibilityRole="adjustable"
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => {
+        prendreLEtat();
+        dernierEtirement.current = e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1;
+        poserLEtirement();
+        if (objectId) finirLeGeste();
+      }}
       // La zone touchable déborde largement la barre : un doigt couvre
       // quinze points, la barre en fait huit.
       style={[styles.sideTouch, { left: at.x - 20, top: at.y - 20 }]}>

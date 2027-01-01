@@ -80,7 +80,7 @@ import { Presse } from '../components/Presse';
 import { LampeBar } from '../components/LampeBar';
 import { estUneLampe, lesAppliques, lesLampes, nomDeLaLampe } from '../geometry/lampes';
 import { CeilingBar } from '../components/CeilingBar';
-import { ObjectBar } from '../components/ObjectBar';
+import { enParole, ObjectBar } from '../components/ObjectBar';
 import { SelectionMeublesBar } from '../components/SelectionMeublesBar';
 import { TraceMursBar, motDEpaisseur } from '../components/TraceMursBar';
 import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '../geometry/traceMurs';
@@ -3553,6 +3553,7 @@ export function ResultScreen() {
     const objet = objets.find((x) => x.id === o.id);
     const r = objet ? phraseDuRetenu(o, objet, v, objects, solDesMurs(walls), rooms) : null;
     setRetenu(r ? { ...r, objets } : null);
+    annoncer(r && enParole(r.par));
   };
   /** Le meuble haut au-dessus du bas, d'un appui : même largeur, mêmes bords. */
   const memeLargeur = (o: ObjectData) => {
