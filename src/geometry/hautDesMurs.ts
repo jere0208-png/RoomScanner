@@ -714,6 +714,8 @@ export function mursAuPlafond(
     if (h.monte === undefined && h.etat !== 'pente' && !(h.doute && auMilieu(w))) continue;
     // Une vitre ne rend rien, pas plus que le vide : sous une baie du pourtour, l'ouvert ne se croit pas.
     if (h.monte === 0 && h.plafond !== undefined && h.plafond >= REMPLI.depuis && h.plafond <= MONTE.max && baieDe(w, 1.1) && !auMilieu(w)) continue;
+    // Un mur ne dépasse pas son plafond : ce qu'on a lu là est le dessous d'un coffre, et le mur est caché derrière.
+    if (h.monte === 0 && h.plafond !== undefined && h.plafond < -0.05 && !auMilieu(w)) continue;
     // Lu sur trop peu de plafond : les voisins d'abord, et cette hauteur-là s'ils n'ont rien à dire.
     if (h.etat === 'pasVu' && !(h.doute && auMilieu(w))) {
       if (h.monte !== undefined) aDefaut.set(w, sommet(w) + h.monte);
