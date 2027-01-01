@@ -84,9 +84,10 @@ const BROUILLE = { plein: 2.8, parColonne: 3, niveau: 0.11, milieu: 0.66, plis: 
  * dessous de coffre presque parfait. Trois jeux de preuves de plus ont été essayés
  * ici : chaque tirage neuf y a retrouvé des bandeaux. Le coffre ne se pose donc que
  * si la bave est MESURÉE, et faible (`bave`, en pixels), ou plus avancé qu'aucune
- * cantonnière : 26 cm, et les 6 dont on se trompe au pire (`avance`).
+ * cantonnière : 26 cm, et les 6 dont on se trompe au pire (`avance`). À 1,2 pixel
+ * de vrai flou, 6 pièges sur 1 456 passeraient déjà, et la mesure lit un peu court.
  */
-const NET = { bave: 1.2, avance: 0.32 };
+const NET = { bave: 1.1, avance: 0.32 };
 /** La hauteur en fonction de l'avancée, au plus juste. */
 function droiteDe(ps: readonly PointDuHaut[]): { pente: number } {
   const [mw, mv] = [ps.reduce((s, p) => s + p.w, 0) / ps.length, ps.reduce((s, p) => s + p.v, 0) / ps.length];
