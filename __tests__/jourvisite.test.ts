@@ -70,7 +70,7 @@ function piece(meuble = false, gauche = 1.4) {
   return { maillage, sols: [1, 0, 0.7, 0.6, 0.5, sols.length / 9, ...sols], meubles, baies: [gauche + 0.6, 1.5, 0.05, 0.6, 0, 0.6, 0, 1], points: sols };
 }
 type Cuit = { largeur: number; hauteur: number; pixels: Uint8Array; uvMaillage: Float32Array; uvSols: Float32Array; meubles: Float32Array };
-const lireA = (c: Cuit, u: number, v: number) => c.pixels[(Math.min(c.hauteur - 1, Math.floor(v * c.hauteur)) * c.largeur + Math.min(c.largeur - 1, Math.floor(u * c.largeur))) * 4 + 1];
+const lireA = (c: Cuit, u: number, v: number, canal = 1) => c.pixels[(Math.min(c.hauteur - 1, Math.floor(v * c.hauteur)) * c.largeur + Math.min(c.largeur - 1, Math.floor(u * c.largeur))) * 4 + canal];
 /** La clarté du sol en (x, z). */
 const auSol = (c: Cuit, points: number[], x: number, z: number) => {
   for (let k = 0; k < points.length / 3; k++) if (Math.abs(points[k * 3] - x) < 0.01 && Math.abs(points[k * 3 + 2] - z) < 0.01) return lireA(c, c.uvSols[k * 2], c.uvSols[k * 2 + 1]);
@@ -168,10 +168,10 @@ siCompilateur('le jour cuit (le fichier de l’iPhone, compilé ici)', () => {
   });
 
   /** L'image d'un pan (quatre coins dessinés dans l'ordre), à `a` de son premier bord, `b` du second, de 0 à 1. */
-  const surLePan = (c: Cuit, pan: number, a: number, b: number) => {
+  const surLePan = (c: Cuit, pan: number, a: number, b: number, canal = 1) => {
     const t = pan * 12, uv = (k: number) => [c.uvMaillage[t + k * 2], c.uvMaillage[t + k * 2 + 1]];
     const [o, i, j] = [uv(0), uv(1), uv(5)];
-    return lireA(c, o[0] + a * (i[0] - o[0]) + b * (j[0] - o[0]), o[1] + a * (i[1] - o[1]) + b * (j[1] - o[1]));
+    return lireA(c, o[0] + a * (i[0] - o[0]) + b * (j[0] - o[0]), o[1] + a * (i[1] - o[1]) + b * (j[1] - o[1]), canal);
   };
   const [MUR_GAUCHE, MUR_DROIT, PLAFOND] = [5, 6, 7];
 
@@ -194,10 +194,12 @@ siCompilateur('le jour cuit (le fichier de l’iPhone, compilé ici)', () => {
 
   it('le soleil d’une fenêtre a un bord net sur un mur ; une lucarne n’y fait pas de traînée', () => {
     const m = piece(false, 0.3);
-    const ligne = (c: Cuit) => Array.from({ length: 200 }, (_, k) => surLePan(c, MUR_GAUCHE, 1 - (k + 0.5) / 200, 0.45));
+    // La tache est à part, dans la quatrième valeur : l'iPhone l'ajoute par-dessus, et une lampe ne la noie plus.
+    const ligne = (c: Cuit) => Array.from({ length: 200 }, (_, k) => surLePan(c, MUR_GAUCHE, 1 - (k + 0.5) / 200, 0.45, 3));
     const grande = cuire(m) as Cuit;
     const net = ligne(grande);
-    expect(Math.max(...net)).toBeGreaterThan(net[100] + 20);
+    expect(Math.max(...net)).toBeGreaterThan(240);
+    expect(net[100]).toBeLessThan(10);
     // Le mur au soleil se peint au pas du sol (quatre centimètres) ; l'autre garde le sien.
     const pas = (pan: number) => 4 / (Math.abs(grande.uvMaillage[pan * 12 + 2] - grande.uvMaillage[pan * 12]) * grande.largeur);
     expect(pas(MUR_GAUCHE)).toBeLessThan(0.05);
@@ -205,7 +207,32 @@ siCompilateur('le jour cuit (le fichier de l’iPhone, compilé ici)', () => {
     // La même, réduite à cinquante centimètres : son jour, sans tache.
     const [cx, cy, cz, , , , nx, nz] = m.baies;
     const petite = ligne(cuire({ ...m, baies: [cx, cy, cz, 0.25, 0, 0.25, nx, nz] }) as Cuit);
-    expect(Math.max(...petite)).toBeLessThan(petite[100] + 12);
+    expect(Math.max(...petite)).toBeLessThan(64);
+  });
+
+  /*
+    01/01/2027, « un vrai rendu pour se projeter » : murs et plafonds étaient d'un seul blanc.
+  */
+  it('la pièce a de la profondeur : le mur de la fenêtre est à l’ombre, celui d’en face reste blanc', () => {
+    const [deLaFenetre, enFace] = [surLePan(vide, 0, 0.5, 0.5), surLePan(vide, 4, 0.5, 0.5)];
+    expect(enFace).toBeGreaterThan(205);
+    expect(deLaFenetre).toBeLessThan(enFace - 12);
+    expect(deLaFenetre).toBeGreaterThan(120);
+  });
+
+  it('des murs peints renvoient un peu de leur couleur au plafond ; des murs blancs, non', () => {
+    // Les sept premiers pans sont les murs : deux triangles chacun, neuf coordonnées puis la couleur.
+    const avec = (teinte: number[]) => cuire({ ...nue, maillage: nue.maillage.map((v, k) => (k < 7 * 24 && k % 12 > 8 ? teinte[(k % 12) - 9] : v)) }) as Cuit;
+    // La moyenne du plafond : l'effet est doux, il ne doit pas le repeindre.
+    const chaleur = (c: Cuit) => { let s = 0; for (let a = 1; a < 20; a++) for (let b = 1; b < 20; b++) s += surLePan(c, PLAFOND, a / 20, b / 20, 0) - surLePan(c, PLAFOND, a / 20, b / 20, 2); return s / 361; };
+    const [orange, blanc, bleu] = [[0.85, 0.38, 0.17], [0.95, 0.95, 0.95], [0.2, 0.3, 0.9]].map((t) => chaleur(avec(t)));
+    expect(orange).toBeGreaterThan(blanc + 0.5);
+    expect(orange).toBeLessThan(blanc + 20);
+    expect(bleu).toBeLessThan(blanc - 0.4);
+  });
+
+  it('une pièce sans fenêtre ni lampe reste claire', () => {
+    expect(surLePan(cuire({ ...nue, baies: [] }) as Cuit, MUR_DROIT, 0.5, 0.5)).toBeGreaterThan(170);
   });
 
   it('une scène sans sol, ou un nombre sans valeur : pas de jour, pas de chute', () => {
@@ -248,8 +275,18 @@ describe('l’iPhone s’en sert, la maquette n’en sait rien', () => {
 
   it('la marge de l’image est la même des deux côtés, et rien ne se calcule par lampe', () => {
     expect(c).toMatch(/#define MARGE 1\.25f/);
-    expect(jour).toContain('_surface.diffuse.rgb * _surface.emission.rgb * 1.25');
+    expect(jour).toMatch(/_surface\.emission\.rgb \* 1\.25/);
     expect(jour).toContain('m.lightingModel = .constant');
     expect(jour).not.toMatch(/SCNLight|castsShadow = true|screenSpace/);
+  });
+
+  it('le soleil se lit à part, avec la même force sur le sol, le mur et le tapis ; le banc fait les mêmes sommes', () => {
+    const banc = lire('tools/essai-web/doublures/rendu-visite.js');
+    const force = Number(/FORCE_SOLEIL = '([\d.]+)'/.exec(banc)![1]);
+    for (const f of [jour, swift]) expect(Number(/\(([\d.]+) \* smoothstep\(0?\.25/.exec(f)![1])).toBeCloseTo(force);
+    // L'or des lampes : la même part sur les murs et sur les meubles.
+    const or = (k: string) => Number(new RegExp(`#define OR_${k} ([\\d.]+)f`).exec(c)![1]);
+    expect(swift).toMatch(new RegExp(`${or('VERT')} \\*`));
+    expect(swift).toMatch(new RegExp(`${or('BLEU')} \\*`));
   });
 });
