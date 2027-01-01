@@ -3297,7 +3297,7 @@ function estUneCote(v: number): boolean {
 let ecritureEnVol: Promise<boolean> = Promise.resolve(true);
 let enAttenteDEcriture: ((ok: boolean) => void)[] = [];
 let surEchecDEcriture: (id: string) => void = () => {};
-function apresEcriture(): Promise<boolean> {
+export function apresEcriture(): Promise<boolean> {
   if (persistTimer) return new Promise((r) => enAttenteDEcriture.push(r));
   return ecritureEnVol;
 }
