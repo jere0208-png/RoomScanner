@@ -17,6 +17,7 @@ import { direLeRetour } from '../store/libelleDuGeste';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { vitresDuScan } from '../geometry/baieOuPorte';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
+import { avecLesFacadesLues } from '../geometry/facades';
 import { avecLesRadiateursLus } from '../geometry/radiateurs';
 import { avecLesRetoursLus, lireLesGrandesBaies } from '../geometry/retours';
 import { RETOURS_LUS } from '../geometry/retoursPoses';
@@ -719,8 +720,10 @@ export function useRoomScan() {
           points n'entrent ni au plan, ni au relevé gardé.
         */
         const hauts = rendu && sansCasser(() => avecLesHautsLus(rendu), { ...rendu, abords: undefined });
+        // Et la hotte, le bas des meubles hauts : la cuisine se range avec le plan (voir `geometry/facades`).
+        const facades = hauts && sansCasser(() => avecLesFacadesLues(hauts), hauts);
         // Les radiateurs rejoignent les meubles de RoomPlan avant tout le reste : l'étage, la pièce de plus, la porte les traitent pareil.
-        const lu = hauts && sansCasser(() => avecLesRadiateursLus(hauts), hauts);
+        const lu = facades && sansCasser(() => avecLesRadiateursLus(facades), facades);
         const devants = lu && !RETOURS_LUS.tracer ? lu.devants : undefined;
         // Baie ou double porte : cela aussi décide du plan. Un seul mur se lit, et seulement si sa porte est large.
         const sansAbords = lu && { ...lu, devants: undefined, vitres: sansCasser(() => vitresDuScan(lu), undefined) };

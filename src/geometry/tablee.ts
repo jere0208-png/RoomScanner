@@ -182,6 +182,10 @@ export function emmenerLesChaises(
  * emmène, elles, se poussent sous elle : personne ne les a choisies.)
  *
  * `bloc` : les meubles à leur place de DÉPART. `pieces` : les contours.
+ *
+ * `enRoute` : le déplacement de l'image d'avant, doigt posé. On repart de lui
+ * vers le doigt, mur après mur ; chercher autour du doigt coûtait dix fois
+ * plus, trop pour chaque image.
  */
 export function deplacementDuBloc(
   bloc: readonly ObjectData[],
@@ -190,6 +194,7 @@ export function deplacementDuBloc(
   faces: Map<string, DemiFaces>,
   pieces: readonly Pt[][],
   objets: readonly ObjectData[],
+  enRoute?: Pt,
 ): Pt {
   const course = Math.hypot(vise.x, vise.z);
   if (bloc.length === 0 || course < 1e-9) return vise;
@@ -237,6 +242,20 @@ export function deplacementDuBloc(
 
   for (const exigeant of [true, false]) {
     if (tient(vise, exigeant)) return vise;
+    if (enRoute) {
+      if (!tient(enRoute, exigeant)) continue;
+      let d = enRoute;
+      for (const n of axes) {
+        let reste = (vise.x - d.x) * n.x + (vise.z - d.z) * n.z;
+        for (let pas = reste; Math.abs(pas) > 0.001; pas /= 2) {
+          const plus = { x: d.x + n.x * pas, z: d.z + n.z * pas };
+          if (Math.abs(pas) > Math.abs(reste) + 1e-9 || !tient(plus, exigeant)) continue;
+          d = plus;
+          reste -= pas;
+        }
+      }
+      return d;
+    }
     // De plus en plus loin du doigt, jusqu'à la place d'où il vient.
     for (let k = 1; (k - 1) * 0.05 < course; k++) {
       const loin = Math.min(k * 0.05, course);
@@ -256,5 +275,5 @@ export function deplacementDuBloc(
       return d;
     }
   }
-  return { x: 0, z: 0 };
+  return enRoute ?? { x: 0, z: 0 };
 }

@@ -2,6 +2,7 @@
  * UN SCAN SIMULÉ : les murs arrivent un à un, puis le relevé complet, au format
  * que rend RoomPlan. Géométries inventées, avec le bruit d'un vrai relevé.
  *   ?scan=t2 (défaut) | studio | l | exemple (l'appartement témoin, plafond mesuré) | trente (trente pièces)
+ *        | cuisine (évier, lave-linge et hotte sur un même plan de travail, un meuble haut descendu trop bas)
  *        | bout (deux murs) | ouvert (deux pièces fermées, une qui ne l'est pas) | vide (aucun mur)
  *        | plein (nombres à deux chiffres) | absent | refus | echec
  *   Un relevé fait ailleurs (`tools/epreuves/radiateurs`, `marches`…) : `window.essai.releve = {…}`.
@@ -30,6 +31,10 @@ LOGEMENTS.trente = (() => {
 LOGEMENTS.bout = { murs: [[0, 0, 1.12, 0], [0, 1.08, 0, 0]], ouv: [], obj: [['storage', 0.24, 0.32, 0.35, 1.8, 0.5, 0]] };
 LOGEMENTS.ouvert = { murs: [[0, 0, 4, 0], [4, 0, 4, 3.4], [4, 3.4, 0, 3.4], [0, 3.4, 0, 0], [4, 0, 7.2, 0], [7.2, 0, 7.2, 3.4], [7.2, 3.4, 4, 3.4], [0, 3.4, 0, 7], [0, 7, 4.4, 7]],
   ouv: [['door', 1, 2.6, 0.83, 2.05], ['window', 0, 2, 1.3, 1.2], ['door', 2, 1, 0.83, 2.05]], obj: [['sofa', 0.6, 5.4, 2.0, 0.8, 0.9, Math.PI / 2], ['bed', 5.9, 1.2, 1.5, 0.5, 2.0, 0]] };
+// Les boîtes de RoomPlan s'y emboîtent comme dans un vrai relevé. En huitième, la hauteur du dessous ; en neuvième, ce que le natif en dit.
+LOGEMENTS.cuisine = { murs: [[0, -3, 0, 0], [0, 0, 1.2, 0], [1.2, 0, 1.2, -0.62], [1.2, -0.62, 3.6, -0.62], [3.6, -0.62, 3.6, -3], [3.6, -3, 0, -3]].map(([a, b, c, d]) => [a, b + 3, c, d + 3]),
+  ouv: [['door', 5, 2.6, 0.83, 2.05]], obj: [['storage', 0.66, 2.69, 1.05, 0.97, 0.62, 0, 0, { hotte: { u0: -0.66, u1: -0.06 } }], ['sink', 0.9, 2.78, 0.44, 0.25, 0.43, 0, 0.72], ['washerDryer', 0.3, 2.69, 0.6, 0.98, 0.62, Math.PI],
+    ['storage', 0.6, 2.81, 1.19, 0.52, 0.38, 0, 1.7], ['storage', 1.95, 2.08, 1.4, 0.97, 0.6, 0], ['storage', 1.95, 2.17, 1.4, 1.21, 0.4, 0, 1.04], ['refrigerator', 3.25, 2.05, 0.65, 1.9, 0.65, 0]] };
 LOGEMENTS.vide = { murs: [], ouv: [], obj: [] };
 /**
  * LES IDENTIFIANTS DU NATIF — des UUID en capitales, comme `identifier.uuidString`. C'est à eux que l'app
@@ -65,7 +70,7 @@ function releve(nom) {
     return { id: uuid('ouv', i), type, length: larg + b(), height: haut, parentId: w.id, confidence: 'high',
       transform: mat(w._a, w._A.x + Math.cos(w._a) * t, y, w._A.z + Math.sin(w._a) * t) };
   });
-  const objects = L.obj.map(([category, x, z, width, height, depth, ang], i) => ({ id: uuid('obj', i), category, width, height, depth, confidence: 'high', transform: mat(ang, x, height / 2, z) }));
+  const objects = L.obj.map(([category, x, z, width, height, depth, ang, bas = 0, lu = {}], i) => ({ id: uuid('obj', i), category, width, height, depth, confidence: 'high', transform: mat(ang, x, bas + height / 2, z), ...lu }));
   return { surfaces: [...murs, ...ouv].map(({ _a, _A, ...s }) => s), objects };
 }
 export function scanner(bus, q) {

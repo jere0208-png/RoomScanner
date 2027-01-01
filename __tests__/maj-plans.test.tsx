@@ -383,6 +383,29 @@ describe('le démarrage ne refait pas les migrations', () => {
     expect(st().saves[0].walls.map((w) => w.id)).toContain('eclat');
   });
 
+  it('la cuisine d’un plan de la version d’avant se range une fois, et rien d’autre ne se rejoue', async () => {
+    const uuid = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+    const boite = (id: string, category: string, x: number, width: number, bas: number, height: number, depth = 0.6) => ({
+      id, category, width, height, depth, transform: [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, x, bas + height / 2, 0.3, 1],
+    });
+    const objects = [
+      boite(uuid(1), 'storage', 1, 2, 0, 0.9),
+      boite(uuid(2), 'sink', 1.5, 0.45, 0.68, 0.24, 0.42),
+      boite(uuid(3), 'refrigerator', 3, 0.6, 0, 1.9),
+      // Posés à la main : ils ne se découpent pas.
+      boite('mb-4', 'storage', 1, 2, 0, 0.9),
+    ];
+    ranger(scan('a', 'Maison A', { schema: 1, walls: [...carre(), eclat()], objects: objects as never }));
+    await st().loadSaves();
+    const [plan] = st().saves;
+    expect(plan.schema).toBe(SCHEMA_PLAN);
+    // Les migrations de la version 1 sont faites : l'éclat reste.
+    expect(plan.walls.map((w) => w.id)).toContain('eclat');
+    expect(plan.objects.find((o) => o.category === 'sink')!.modele).toBe('evier');
+    expect(plan.objects.filter((o) => o.id.startsWith(uuid(1)))).toHaveLength(2);
+    expect(plan.objects.find((o) => o.id === 'mb-4')!.width).toBe(2);
+  });
+
   it('une bibliothèque à jour ne se réécrit pas au lancement', async () => {
     jest.useFakeTimers();
     try {
