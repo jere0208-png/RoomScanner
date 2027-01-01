@@ -13,7 +13,7 @@ const PRISE = 44;
  * LA PORTE, LA FENÊTRE CHOISIE SE GLISSE — le long de son mur, et sur un
  * autre mur si le doigt y va. Rien ne se dessine de plus : on la touche, on la
  * tire, comme un meuble. Elle garde ses mesures ; là où elle ne tient pas, elle
- * reste au plus près, et le lâcher dit de combien il s'en faut (`onDire`).
+ * reste où elle était, et le lâcher dit de combien il s'en faut (`onDire`).
  * Un appui sans glisser rend la main au plan (`onTap`).
  */
 export function PoigneeDOuverture({

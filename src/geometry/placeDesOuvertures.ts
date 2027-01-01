@@ -361,8 +361,9 @@ export function placeDuDeplacement(
   const sien = murDroitDe(hote, murs, true);
   const sur = (w: WallSeg): (Deplacement & { ok: true }) | (Deplacement & { ok: false }) => deplacerSur(o, w, hote, sien, murs, openings, cible, rooms);
   const ici = sur(hote);
-  // Un bout de ce mur est trop bas pour elle : elle reste où elle est.
-  if (!ici.ok) return { pose: { ok: true, a: o.a, b: o.b, yCenter: o.yCenter, mur: hote, ailleurs: false }, refus: ici };
+  // Là où elle ne tient pas, elle ne va pas : elle reste exactement où elle était.
+  const surPlace: Deplacement & { ok: true } = { ok: true, a: o.a, b: o.b, yCenter: o.yCenter, mur: hote, ailleurs: false };
+  if (!ici.ok) return { pose: surPlace, refus: ici };
   if (seule) return { pose: ici, refus: null };
   const loin = pointOnSeg(cible, sien.a, sien.b).dist;
   const autre = murs
@@ -372,7 +373,7 @@ export function placeDuDeplacement(
     .sort((x, y) => x.d - y.d)[0];
   if (!autre) return { pose: ici, refus: null };
   const la = sur(autre.w);
-  return la.ok ? { pose: la, refus: null } : { pose: ici, refus: la };
+  return la.ok ? { pose: la, refus: null } : { pose: surPlace, refus: la };
 }
 
 /**

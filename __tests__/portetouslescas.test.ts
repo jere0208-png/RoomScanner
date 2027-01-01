@@ -300,6 +300,7 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
             const la = surLeMur(w, baie(id));
             if (!la && !mot) defauts.push(`${ou}, ${quand} : elle n’y va pas, et l’on ne dit rien`);
             if (!la && l > segLength(o0) + JEU) defauts.push(`${ou}, ${quand} : elle n’y va pas, et il y a ${l.toFixed(2)}`);
+            if (mot && !/Descendue/.test(mot) && bouge) defauts.push(`${ou}, ${quand} : refusée, et elle a bougé quand même`);
             if (!la && mot && !/\d+ cm.*\d+ cm/.test(mot)) defauts.push(`${ou}, ${quand} : « ${mot} » ne chiffre rien`);
           }
           if (bouge) annuler(quand);
