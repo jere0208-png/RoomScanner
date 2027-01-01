@@ -232,10 +232,10 @@ describe('quand le suivi a glissé, comme sur son vrai relevé du 01/01/2027', (
       }
       return Number.isFinite(t) ? t : null;
     };
-    const mesurer = (flou: number, les = meubles) => {
+    const mesurer = (flou: number, les = meubles, recul = 0) => {
       const h = hasard(77);
       const baves: number[] = [];
-      const prises: Prise[] = Array.from({ length: 12 }, (_, passage) => ({ oeil: [h.entre(0.3, 2.4), 1.45, h.entre(1.5, 2.6)], vise: [h.entre(0.5, 2), h.entre(0.6, 1.5), 0], passage }));
+      const prises: Prise[] = Array.from({ length: 12 }, (_, passage) => ({ oeil: [h.entre(0.3, 2.4), 1.45, h.entre(1.5, 2.6) + recul], vise: [h.entre(0.5, 2), h.entre(0.6, 1.5), 0], passage }));
       filmer(rayon(les), prises, h, { ...CONDITIONS_MUR['vrai relevé'], flou }, baves);
       return { lu: baveDuScan(baves), rampes: baves.filter((b) => b > 3).length };
     };
@@ -245,6 +245,10 @@ describe('quand le suivi a glissé, comme sur son vrai relevé du 01/01/2027', (
     const vide = mesurer(1, []);
     expect(vide.rampes).toBeGreaterThan(20);
     expect(vide.lu).toBeUndefined();
+    // La même, une porte ouverte sur un couloir : ses deux bords suffisent.
+    const perce = [[[-1, 0.9], [0, 3], [1.2, 1.3]], [[1.7, 4], [0, 3], [1.2, 1.3]], [[0.9, 1.7], [2.04, 3], [1.2, 1.3]]];
+    expect(Math.abs(mesurer(1, perce, 1.3).lu! - 1)).toBeLessThan(0.15);
+    expect(mesurer(2, perce, 1.3).lu!).toBeGreaterThan(1.5);
   });
 });
 
