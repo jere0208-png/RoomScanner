@@ -22,7 +22,7 @@ jobs:
       - if: always()
         run: npx tsc --noEmit; npx eslint --quiet $(git diff --name-only --diff-filter=d origin/tour8/ensemble...origin/tour8/viser-juste | grep -E '\.tsx?$')
       - if: always()
-        run: npx jest viserjuste toucherouvre viserlemur doigtdunecote appuisduplan bandeaux annulerlafiche maj-plan2d dessinexemple murtouche baievide carteempiles meublesempiles motssouslesdoigts attributs
+        run: npx jest viserjuste solquitourne renderplan plansdereference fluidite gain-perf recadrerleplan pincerrelacher motsfixes toucherouvre viserlemur doigtdunecote appuisduplan bandeaux annulerlafiche maj-plan2d dessinexemple murtouche baievide carteempiles meublesempiles motssouslesdoigts attributs
   suite:
     if: contains(github.event.head_commit.message, '[suite]')
     runs-on: ubuntu-24.04
