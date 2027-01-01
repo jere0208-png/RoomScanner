@@ -82,7 +82,8 @@ export function cotesDuMur(o: {
   const h = Math.round(28 * g);
   const occupe: Cadre[] = [o.objet, ...(o.prises ?? [])];
   const main: Cadre | null = o.doigt ? { x: o.doigt.x - DOIGT / 2, y: o.doigt.y - DOIGT / 2, w: DOIGT, h: DOIGT } : null;
-  const ordre: CleDeDistance[] = ['longueur', 'sol', 'gauche', 'droite'];
+  // La longueur en dernier : seule elle peut glisser le long de son trait sans se perdre.
+  const ordre: CleDeDistance[] = ['sol', 'gauche', 'droite', 'longueur'];
   const out: CoteAuMur[] = [];
   const traits: Cadre[] = [];
   const faire = (d: Distance): CoteAuMur => {
@@ -109,7 +110,7 @@ export function cotesDuMur(o: {
       const e = h / 2 + 8;
       for (const pas of [1, 2, 3, 4]) for (const s of [-1, 1]) essais.push([mx, my + s * (e + (pas - 1) * (h + 6))]);
       // Collé au plafond, l'objet n'a de place que dessous : la longueur s'y lit.
-      if (d.cle === 'longueur') essais.push([mx, o.objet.y + o.objet.h + e]);
+      if (d.cle === 'longueur') for (const s of [0, -1, 1]) essais.push([mx + s * (w / 2 + 10), o.objet.y + o.objet.h + e]);
     }
     let mieux: { c: Cadre; cout: number } | null = null;
     for (let i = 0; i < essais.length; i++) {

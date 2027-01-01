@@ -81,7 +81,8 @@ export function PaveDeCote({
           accessibilityLabel="OK"
           onPress={() => {
             arreter();
-            if (appliquer(texte)) onFini();
+            // Le refus déjà lu, OK garde la dernière place possible.
+            if (refus || appliquer(texte)) onFini();
           }}>
           <Text style={s.okTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>OK</Text>
         </Presse>

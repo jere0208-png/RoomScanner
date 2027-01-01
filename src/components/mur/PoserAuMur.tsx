@@ -24,6 +24,7 @@ import { nomDuMeuble } from '../../geometry/furniture';
 import { laTeinteSeVoit } from '../../geometry/modeles3d';
 import { projeterParLaCamera } from '../../geometry/maquette3d';
 import {
+  baieSous,
   distancesDuMur,
   ecrireUneDistance,
   faceDePose,
@@ -48,6 +49,7 @@ import type { CadreDuMur } from '../../geometry/vueDuMur';
 import { useScanStore } from '../../store/scanStore';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../../theme';
 import { annoncer } from '../../ui/annoncer';
+import { useAstuce } from '../../ui/astuce';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE } from '../../ui/habillage';
 import { haptic, releaseHaptic } from '../../ui/haptic';
 import { ICONE_PINCEAU } from '../../ui/iconesOuvertures';
@@ -76,9 +78,9 @@ export interface MurOuvert {
   entier: boolean;
   /** Où l'on a touché le mur. */
   ici?: Place;
-  /** Entré par un objet, ou par le catalogue. */
+  /** Entré par cet objet ; `neuf` : le catalogue vient de le poser, « Annuler » l'enlève. */
   objet?: string;
-  article?: CatalogItem;
+  neuf?: boolean;
 }
 
 /** Ce que l'écran demande au mur ouvert : un appui qui n'a touché aucun objet. */
@@ -175,13 +177,13 @@ export function PoserAuMur({
   const tenus = useObjetsTenus({ cle: vue.cle, scene: vue.scene, orbite: vue.orbite, face, objets: duMur, solY, posee: vue.posee, onHors });
 
   const [choisi, setChoisi] = useState<string | null>(ouvert.objet ?? null);
-  const [tiroir, setTiroir] = useState<null | 'poser' | 'remplacer'>(ouvert.objet || ouvert.article ? null : 'poser');
+  const [tiroir, setTiroir] = useState<null | 'poser' | 'remplacer'>(ouvert.objet ? null : 'poser');
   const [teintes, setTeintes] = useState(false);
   const [vif, setVif] = useState<Vif | null>(null);
   const [cote, setCote] = useState<CleDeDistance | null>(null);
   const [mot, setMot] = useState<string | null>(null);
   /** Les gestes faits ici : « Annuler » ne défait que ceux-là. */
-  const [faits, setFaits] = useState(0);
+  const [faits, setFaits] = useState(ouvert.neuf ? 1 : 0);
   const ici = useRef<Place | null>(ouvert.ici ?? null);
   const objet = duMur.find((o) => o.id === choisi) ?? null;
   const enMain = useRef<EnMain | null>(null);
@@ -195,6 +197,12 @@ export function PoserAuMur({
     const j = setTimeout(() => setMot(null), 3200);
     return () => clearTimeout(j);
   }, [mot]);
+
+  // Face au mur, rien ne passe devant : les messages du plan attendent la sortie.
+  useEffect(() => {
+    useAstuce.getState().retenir(true);
+    return () => useAstuce.getState().retenir(false);
+  }, []);
 
   const ecrire = (o: ObjectData) => {
     useScanStore.getState().mettreAuMur(o);
@@ -269,6 +277,7 @@ export function PoserAuMur({
 
   /* SUR UN MUR PLUS LONG QUE L'ÉCRAN, l'objet tenu au bord fait avancer la vue. */
   const doigtVif = useRef<{ x: number; y: number } | null>(null);
+  const cadreVif = useRef<Cadre | null>(null);
   const decaler = useRef(vue.decaler);
   decaler.current = vue.decaler;
   useEffect(() => {
@@ -281,11 +290,15 @@ export function PoserAuMur({
       avant = Date.now();
       if (d) {
         const W = camera.current.layout.w;
-        const force = d.x < LISIERE ? (LISIERE - d.x) / LISIERE : d.x > W - LISIERE ? (W - LISIERE - d.x) / LISIERE : 0;
+        // Le doigt au bord, ou l'objet qui en sort : il se voit toujours entier.
+        const c = cadreVif.current;
+        const g = Math.min(d.x, c ? c.x + LISIERE - 16 : d.x);
+        const r = Math.max(d.x, c ? c.x + c.w - LISIERE + 16 : d.x);
+        const force = g < LISIERE ? Math.min(1, (LISIERE - g) / LISIERE) : r > W - LISIERE ? Math.max(-1, (W - LISIERE - r) / LISIERE) : 0;
         const bout = projeterParLaCamera(camera.current.orbite, pointDuMur(face, force > 0 ? 0 : face.len, 1), camera.current.layout).sx;
         // Le bout du mur s'arrête à sa marge : au-delà, il n'y a rien à voir.
         if (force && (force > 0 ? bout < 16 : bout > W - 16)) {
-          decaler.current(force * 0.5 * dt);
+          decaler.current(force * 0.9 * dt);
           suivre(d);
         }
       }
@@ -386,16 +399,6 @@ export function PoserAuMur({
     if (r.raccourcie) dire(`Posée à ${ecartEnClair(r.pose.w)} : c’est la place libre.`);
     else annoncer(`${item.label}, ${ecartEnClair(r.pose.y)} du sol.`);
   };
-  // Le catalogue a déjà choisi : l'objet arrive avec la vue.
-  const aPoser = useRef(ouvert.article);
-  useEffect(() => {
-    if (!vue.posee || !aPoser.current) return;
-    const item = aPoser.current;
-    aPoser.current = undefined;
-    choisir(item);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vue.posee]);
-
   const doubler = () => {
     if (!objet) return;
     const p = placeDuDouble(face, poseSurLeMur(face, objet, solY), reperesDe(objet.modele), objet.id);
@@ -483,8 +486,23 @@ export function PoserAuMur({
   const tirant = !!vif && !cote;
   const pose = objet ? (vif?.id === objet.id ? vif.pose : poseSurLeMur(face, objet, solY)) : null;
   const rect = pose && contour(pose);
+  /** Une porte ajoutée depuis, sur le plan : l'objet reste, et l'on dit ce qu'il couvre. */
+  const devant = pose && objet && !vif ? baieSous(pose, reperesDe(objet.modele)) : null;
+  const aDire = mot ?? (devant ? `Devant ${devant.genre === 'fenetre' ? 'la fenêtre' : 'la porte'} : glissez-le à côté.` : null);
   const reglable = !!objet && !estVerrouille(objet) && !!bornesDeLargeur(objet.modele);
+  cadreVif.current = rect;
+  /* Choisi, posé ou écrit hors de l'écran, sur un mur plus long que lui : la vue vient à l'objet. */
+  const versLui = useRef<() => void>(() => {});
+  versLui.current = () => {
+    if (ouvert.entier || !rect || enMain.current) return;
+    const manque = rect.x < 24 ? 24 - rect.x : rect.x + rect.w > layout.w - 24 ? layout.w - 24 - rect.x - rect.w : 0;
+    if (Math.abs(manque) > 1) decaler.current(manque);
+  };
+  const place = pose && !vif ? [objet!.id, pose.x, pose.w].join() : null;
+  useEffect(() => versLui.current(), [place]);
   const poignees = rect && reglable && !cote && (!vif || vif.main !== 'glisse');
+  /** Ce qu'une poignée prend sur l'objet : un cadre de vingt centimètres garde son milieu, pour le glisser. */
+  const mord = rect ? Math.min(POIGNEE / 2, rect.w / 4) : 0;
   const couvert = tiroir ? H_TIROIR + basBarre : cote ? 320 : H_BARRE + basBarre + 8;
   const mx = rect ? rect.x + rect.w / 2 : 0;
   const raisons = vif
@@ -494,7 +512,7 @@ export function PoserAuMur({
   const puces = rect
     ? raisons.map((r, i) => ({
         ...r,
-        x: Math.min(layout.w - 16 - r.w, Math.max(16, (r.a.axe === 'x' ? aLEcran({ x: lieu(r.a, pose!), y: pose!.y }).sx : mx) - r.w / 2)),
+        x: Math.min(layout.w - 16 - r.w, Math.max(16, (r.a.axe === 'x' ? aLEcran({ x: lieu(r.a, pose!, vif?.main), y: pose!.y }).sx : mx) - r.w / 2)),
         y: Math.max(hautTete + 52, rect.y - (i + 1) * (hPuce + 6) - (vif?.main === 'glisse' ? 8 : 40)),
       }))
     : [];
@@ -551,10 +569,10 @@ export function PoserAuMur({
       )}
       <Svg width={layout.w} height={layout.h} style={StyleSheet.absoluteFill} pointerEvents="none">
         {rect && (
-          <Rect x={rect.x - 4} y={rect.y - 4} width={rect.w + 8} height={rect.h + 8} rx={7} fill="none" stroke="#1F5BFF" strokeWidth={2} />
+          <Rect x={rect.x - 4} y={rect.y - 4} width={rect.w + 8} height={rect.h + 8} rx={7} fill="none" stroke={devant ? '#D92D20' : '#1F5BFF'} strokeWidth={2} />
         )}
         {raisons.map(({ a }, i) => {
-          const v = lieu(a, pose!);
+          const v = lieu(a, pose!, vif?.main);
           const [p, q] = a.axe === 'x' ? [aLEcran({ x: v, y: a.de }), aLEcran({ x: v, y: a.a })] : [aLEcran({ x: a.de, y: v }), aLEcran({ x: a.a, y: v })];
           return <Line key={i} x1={p.sx} y1={p.sy} x2={q.sx} y2={q.sy} stroke="#1F5BFF" strokeWidth={2} strokeDasharray="6 5" />;
         })}
@@ -572,9 +590,9 @@ export function PoserAuMur({
             key={b}
             testID={`poignee-${b}`}
             nom={`Bout ${b === 'gauche' ? 'gauche' : 'droit'} : tirer pour changer la longueur`}
-            zone={{ x: (b === 'gauche' ? rect.x : rect.x + rect.w) - POIGNEE / 2, y: rect.y + rect.h / 2 - POIGNEE / 2, w: POIGNEE, h: POIGNEE }}
+            zone={{ x: b === 'gauche' ? rect.x + mord - POIGNEE : rect.x + rect.w - mord, y: rect.y + rect.h / 2 - POIGNEE / 2, w: POIGNEE, h: POIGNEE }}
             geste={gesteDe(objet!, b)}>
-            <View style={s.poignee} />
+            <View style={[s.poignee, { left: (b === 'gauche' ? POIGNEE - mord : mord) - 10 }]} />
           </PriseAuMur>
         ))}
       {puces.map((p, i) => (
@@ -638,9 +656,9 @@ export function PoserAuMur({
           </Presse>
         </Verre>
       )}
-      {mot && !cote && (
+      {aDire && !cote && !tirant && (
         <View style={[s.mot, { bottom: couvert + 62 }]} pointerEvents="none">
-          <Text style={s.motTexte} maxFontSizeMultiplier={1.4}>{mot}</Text>
+          <Text style={s.motTexte} maxFontSizeMultiplier={1.4}>{aDire}</Text>
         </View>
       )}
       {!tirant && !cote && !tiroir && !objet && (
@@ -712,8 +730,10 @@ function etirer(o: ObjectData, avant: Pose, apres: Pose): ObjectData {
   return Math.abs(avant.w - apres.w) < 1e-6 ? o : { ...o, attributes: decorFixe(o.attributes, versLaGauche) };
 }
 
-/** Là où l'aimant se trace : un centre, un bord, un dessus. */
-function lieu(a: Aimant, p: Pose): number {
+/** Là où l'aimant se trace : un centre, un bord, un dessus. Un bout qu'on tire, c'est ce bout. */
+function lieu(a: Aimant, p: Pose, main?: Main): number {
+  if (main === 'gauche') return p.x - p.w / 2;
+  if (main === 'droite') return p.x + p.w / 2;
   if (a.axe === 'x') return a.raison.startsWith('Bord gauche') ? a.v - p.w / 2 : a.raison.startsWith('Bord droit') ? a.v + p.w / 2 : a.v;
   return /^(Même haut que|Haut de la porte)/.test(a.raison) ? a.v + p.h : a.v;
 }
@@ -767,7 +787,7 @@ const getStyles = themedStyles((c: Palette) =>
     rond: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     fini: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.blue, alignItems: 'center', justifyContent: 'center' },
     annuler: { position: 'absolute', right: 12 },
-    poignee: { width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: '#1F5BFF' },
+    poignee: { position: 'absolute', top: POIGNEE / 2 - 10, width: 20, height: 20, borderRadius: 10, backgroundColor: '#FFFFFF', borderWidth: 3, borderColor: '#1F5BFF' },
     raison: { position: 'absolute', borderRadius: 15, backgroundColor: '#1F5BFF', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
     raisonTexte: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' },
     cote: {

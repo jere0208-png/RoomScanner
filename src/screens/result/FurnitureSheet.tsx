@@ -825,8 +825,8 @@ export function FurnitureSheet({
             </Text>
             {!auClavier && (
               <Text style={styles.catAide} maxFontSizeMultiplier={1.3}>
-                {titre !== TITRE_AJOUT && !onGlisser
-                  ? 'Le nouveau meuble prend la même place.'
+                {!onGlisser
+                  ? titre !== TITRE_AJOUT ? 'Le nouveau meuble prend la même place.' : 'Touchez celui que vous voulez poser.'
                   : 'Touchez-le, ou glissez-le sur le plan.'}
               </Text>
             )}

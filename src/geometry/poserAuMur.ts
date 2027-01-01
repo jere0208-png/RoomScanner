@@ -204,6 +204,32 @@ export function murSousLeDoigt(r: Rayon, faces: FaceDePose[], tenu?: string): { 
   return mieux && { face: mieux.face, x: mieux.x, y: mieux.y };
 }
 
+/** Un doigt (points) : de dessus, un mur n'est qu'un trait. */
+const DOIGT_SUR_LE_TRAIT = 24;
+
+/**
+ * VU DE DESSUS, un mur ne montre que sa tranche : le doigt qui s'y pose veut ce
+ * mur-là, du côté où il est tombé. `versLEcran` projette un point de la maquette.
+ */
+export function murVuDeDessus(
+  r: Rayon,
+  faces: FaceDePose[],
+  doigt: { sx: number; sy: number },
+  versLEcran: (p: { x: number; y: number; z: number }) => { sx: number; sy: number },
+): { face: FaceDePose; x: number; y: number } | null {
+  if (r.d.y > -0.8) return null;
+  let mieux: { face: FaceDePose; x: number; y: number; loin: number } | null = null;
+  for (const face of faces) {
+    const [a, b] = [0, face.len].map((x) => versLEcran(pointDuMur(face, x, plafondA(face, x))));
+    const [dx, dy] = [b.sx - a.sx, b.sy - a.sy];
+    const k = ((doigt.sx - a.sx) * dx + (doigt.sy - a.sy) * dy) / (dx * dx + dy * dy || 1);
+    if (k < 0 || k > 1) continue;
+    const loin = Math.hypot(a.sx + dx * k - doigt.sx, a.sy + dy * k - doigt.sy);
+    if (loin <= DOIGT_SUR_LE_TRAIT && (!mieux || loin < mieux.loin)) mieux = { face, x: face.len * k, y: 1.5, loin };
+  }
+  return mieux && { face: mieux.face, x: mieux.x, y: mieux.y };
+}
+
 // ------------------------------------------------------------- ce qui occupe
 
 /** Ce qui se tient sur le mur ou devant lui, vu de face. */
@@ -724,6 +750,28 @@ export function murDeLObjet(walls: WallSeg[], o: MeubleVu): { mur: string; vers:
     if (e < 0.05 && (!mieux || e < mieux.e)) mieux = { mur: w.id, e };
   }
   return mieux && { mur: mieux.mur, vers: { x: dos.x + n.x, z: dos.z + n.z } };
+}
+
+/** Ce que cette place couvre d'une porte ou d'une fenêtre, et de combien il faut mordre pour le dire (m). */
+const MORD = 0.03;
+export const baieSous = (p: Pose, reperes: Repere[]): Repere | null =>
+  reperes.find(
+    (r) =>
+      r.genre !== 'meuble' && r.z1 > 0 &&
+      Math.min(p.x + p.w / 2, r.x1) - Math.max(p.x - p.w / 2, r.x0) > MORD && Math.min(p.y + p.h, r.y1) - Math.max(p.y, r.y0) > MORD,
+  ) ?? null;
+
+/**
+ * UNE PORTE AJOUTÉE LÀ OÙ UN OBJET EST ACCROCHÉ — il ne s'efface pas : c'est à
+ * celui qui dessine de choisir. On dit lequel, et quoi.
+ */
+export function accrochesSurUneBaie<O extends MeubleVu>(walls: WallSeg[], openings: WallSeg[], objets: O[], solY = 0): { objet: O; baie: Repere }[] {
+  return objets.flatMap((objet) => {
+    const m = objet.transform[13] - objet.height / 2 - solY > 0.25 ? murDeLObjet(walls, objet) : null;
+    const face = m && faceDePose(walls, m.mur, m.vers);
+    const baie = face && baieSous(poseSurLeMur(face, objet, solY), reperesDuMur(face, walls, openings, [], () => '', solY));
+    return baie ? [{ objet, baie }] : [];
+  });
 }
 
 // ------------------------------------------------------------- le double

@@ -3360,7 +3360,7 @@ export function Iso3DView({
               textures={maquette.textures}
               texturees={maquette.texturees}
               meubles={meublesNatifs ?? undefined}
-              {...(hors.length > 0 || saitTenir() ? { hors: hors as string[] } : null)}
+              {...(typeof saitTenir === 'function' && saitTenir() ? { hors: hors as string[] } : null)}
               voile={!solidWalls}
               facadesOuvertes={cutaway === true}
               orbite={orbiteDeLaVue}

@@ -120,6 +120,7 @@ export function PieceTournante({
   repos,
   photo = false,
   essai,
+  onAppui,
 }: {
   pieceId: string | null;
   niveau?: number;
@@ -129,6 +130,8 @@ export function PieceTournante({
   photo?: boolean;
   /** Une idée d'éclairage à l'essai (voir `EclairageSheet`). */
   essai?: React.ComponentProps<typeof Iso3DView>['essai'];
+  /** Un appui sur la maquette : un mur, pour y poser un objet. */
+  onAppui?: React.ComponentProps<typeof Iso3DView>['onAppui'];
 }) {
   const [vue, setVue] = useState<View3DParams>({ ...DEFAULT_VIEW3D, tilt: 50, zoom: ZOOM_DECOR });
   const moinsDeMouvement = useMoinsDeMouvement();
@@ -177,9 +180,13 @@ export function PieceTournante({
       decor
       cutaway
       essai={essai}
+      onAppui={onAppui}
     />
   );
 }
+
+/** Le même mot partout où un mur attend le doigt. */
+export const TOUCHEZ_UN_MUR = 'Touchez un mur pour y poser un objet.';
 
 type Onglet = 'ambiances' | 'murs' | 'sol' | 'meubles';
 
@@ -237,6 +244,7 @@ export function DecorSheet({
   onDecoree,
   onMeubler,
   onEclairer,
+  onMur,
   dejaFaits = 0,
 }: {
   visible: boolean;
@@ -247,6 +255,8 @@ export function DecorSheet({
   onMeubler?: (pieceId: string) => void;
   /** Les idées d'éclairage de cette pièce ; on revient ici ensuite. */
   onEclairer?: (pieceId: string) => void;
+  /** Un mur touché sur la maquette : on y pose un objet. Absent, rien ne le propose. */
+  onMur?: React.ComponentProps<typeof Iso3DView>['onAppui'];
   /** Ce qu'on vient de poser pour cette pièce avant de rouvrir : « Annuler » le défait aussi. */
   dejaFaits?: number;
   /** La pièce à décorer d'abord : celle qu'on regarde, ou la première. */
@@ -913,7 +923,12 @@ export function DecorSheet({
                       ]
                     : StyleSheet.absoluteFill
                 }>
-                <PieceTournante pieceId={piece.id} niveau={niveauDe(piece)} repos={repos} photo={!!capturant} />
+                <PieceTournante pieceId={piece.id} niveau={niveauDe(piece)} repos={repos} photo={!!capturant} onAppui={onMur} />
+                {onMur && !capturant ? (
+                  <View style={s.motDuMur} pointerEvents="none">
+                    <Text style={s.motDuMurTexte} numberOfLines={2} maxFontSizeMultiplier={1.3}>{TOUCHEZ_UN_MUR}</Text>
+                  </View>
+                ) : null}
                 {capturant ? (
                   <View style={s.legendePhoto} pointerEvents="none">
                     <Text style={s.legendePhotoPiece} numberOfLines={1}>
@@ -1270,6 +1285,8 @@ const getStyles = themedStyles((c: Palette) =>
       overflow: 'hidden',
       backgroundColor: c.surfaceSunken,
     },
+    motDuMur: { position: 'absolute', left: 12, right: 12, top: 8, alignItems: 'center' },
+    motDuMurTexte: { color: c.inkSoft, fontSize: 13, fontWeight: '600', textAlign: 'center' },
     // Le temps de la photo, le cadre déborde de l'aperçu, par-dessus les tuiles.
     apercuPhoto: { overflow: 'visible', zIndex: 10 },
     cadrePhoto: {
