@@ -79,7 +79,8 @@ final class CoinsDuScan {
     let k = Float(1 - exp(-max(0, ecoule) * 7))
     dehors += ((vu < 0.25 ? 1 : 0) - dehors) * k
     calque.opacity = d.force
-    let ici = 1 - dehors
+    // Un mur manque : on dit où tourner, rien à encadrer une fois devant.
+    let ici = e.rang == .trou ? 0 : 1 - dehors
 
     var (nt, nc) = (0, 0)
     for (l, pan) in e.pans.enumerated() {
