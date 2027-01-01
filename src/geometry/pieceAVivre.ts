@@ -1,0 +1,154 @@
+/**
+ * UNE PIÈCE DU PLAN, LUE POUR LES IDÉES DE MEUBLES, et l'idée rendue au plan.
+ *
+ * LA RÈGLE QUAND LA PIÈCE EST DÉJÀ MEUBLÉE (vote 49). Tout ce que la personne
+ * ou le scan a posé reste, et l'idée complète autour ; sauf si elle éteint
+ * « Garder mes meubles ». La cuisine, les sanitaires, ce qui est fixé et ce
+ * qu'elle a verrouillé ne partent jamais.
+ *
+ * UNE SECONDE IDÉE REMPLACE LA PREMIÈRE. Chaque meuble d'une idée porte son
+ * empreinte : où il a été mis, à quelle taille, de quelle teinte. Déplacé,
+ * tourné, agrandi ou recoloré, il ne lui ressemble plus : il est à la personne.
+ * Aucun geste de l'app n'a donc à y penser.
+ */
+import type { ObjectData } from 'react-native-room-scan';
+import { estVerrouille } from './alignement';
+import { catalogItem, catalogTransform } from './catalogue';
+import { pointInPolygon } from './appearance';
+import { solDesMurs, hauteurDeLaPiece, type Pt, type RoomPart, type WallSeg } from './floorplan';
+import type { RoomKind } from './furniture';
+import type { IdeeDeMeubles, MeubleDIdee, PieceAVivre, UsageDeMeubles } from './ideesDeMeubles';
+import { equipeeEnCuisine, estCuisine, roomUse } from './nfc15100';
+import { pieceAMeubler } from './pieceAMeubler';
+import type { MeublePose } from './poseMeubles';
+import { meublesDeLaPiece } from './volumes';
+
+export interface PlanAMeubler {
+  walls: WallSeg[];
+  openings: WallSeg[];
+  rooms: { id: string; name: string; kind?: RoomKind | null; wallIds?: string[]; hauteur?: number }[];
+  parts: RoomPart[];
+  objects: ObjectData[];
+}
+
+/** Ce qu'une idée retire et pose, en un seul geste. */
+export interface PoseDeMeubles { roomId: string; retirer: string[]; ajouter: ObjectData[] }
+
+/** À la cuisine, à la salle de bains, au mur ou au chauffage : rien de cela ne part. */
+const FIXE = /^(meubleBas|meubleHaut|meubleAngle|colonne|ilot|etagereCuisine|evier|plaque|four|microOndes|frigo|congelateur|lv|hotte|caveVin|baignoire|douche|lavabo|laveMains|meubleVasque|doubleVasque|miroir|secheServiettes|armoireToilette|wc|meubleWc|ll$|sl$|bacLaver|ballonThermo|pompeAChaleur|cheminee|poele|radiateur|clim|cumulus|chaudiere|barreAppui|siegeDouche|rideaux|tableau|cadres|affiche|triptyque|grandeToile|horloge|etagereFlottante|etagereMurale|etagereBureau|caisson-plafond|piscine|spa$|abri|voiture)/;
+const FIXES = /^(caisson$|stairs|sink|stove|oven|refrigerator|dishwasher|toilet|bathtub|washer|dryer|fireplace|radiateur|climatiseur|chauffeEau|chaudiere|rideau|cadre|horloge|poele)/i;
+const APPAREIL = /^(sink|stove|oven|refrigerator|dishwasher)$/;
+
+/** Un rangement relevé à côté de l'évier : c'est la cuisine, même si le scan ne l'a pas dit. */
+const deLaCuisine = (o: ObjectData, objets: ObjectData[], cuisine: boolean): boolean =>
+  !o.modele && /^storage$/.test(o.category) &&
+  (cuisine || objets.some((a) => a !== o && APPAREIL.test(a.category) && Math.hypot(a.transform[12] - o.transform[12], a.transform[14] - o.transform[14]) < (a.width + o.width) / 2 + 0.3));
+
+const r2 = (v: number) => Math.round(v * 100) / 100 + 0;
+/** Ce qu'une idée a posé, tel qu'elle l'a posé. */
+export const empreinte = (o: ObjectData): string =>
+  [o.modele ?? '', r2(o.transform[12]), r2(o.transform[14]), r2(o.transform[0]), r2(o.transform[2]), r2(o.width), r2(o.depth), r2(o.height), o.teinte ?? '', o.accord === null ? 'sien' : ''].join('|');
+/** Posé par une idée, et jamais retouché depuis. */
+export const vientDUneIdee = (o: ObjectData): boolean => !!o.idee && o.idee === empreinte(o) && !estVerrouille(o);
+
+function usageDe(nom: string, kind: RoomKind | null | undefined, meubles: ObjectData[]): UsageDeMeubles {
+  const n = nom.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const use = roomUse(nom, kind);
+  if (use === 'chambre') return /enfant|bebe|fille|fils|garcon/.test(n) ? 'enfant' : 'chambre';
+  if (/patio|jardin|\bcour\b|pergola/.test(n)) return 'exterieur';
+  if (use === 'circulation' || /\bhall\b/.test(n)) return 'entree';
+  if (use !== 'autre') return use as UsageDeMeubles;
+  if (/dressing/.test(n)) return 'dressing';
+  if (/buanderie|lingerie/.test(n)) return 'buanderie';
+  if (/garage|carport/.test(n) || kind === 'garage') return 'garage';
+  if (/atelier/.test(n)) return 'garage';
+  if (/cellier|placard|local|cave|reserve|debarras/.test(n) || kind === 'cellier') return 'rangement';
+  const a = (...c: string[]) => meubles.some((m) => c.includes(m.category));
+  if (a('bed')) return 'chambre';
+  if (a('sofa', 'television')) return 'sejour';
+  if (a('bathtub')) return 'sdb';
+  if (a('stove') || (a('refrigerator') && a('sink'))) return 'cuisine';
+  return 'libre';
+}
+
+/**
+ * LE DOS EST AU MUR. Le relevé se trompe parfois d'un demi-tour : un canapé qui
+ * regarde le mur à dix centimètres est un canapé retourné. On le lit du bon
+ * côté, sans rien changer au plan.
+ */
+function dosAuMur(m: MeublePose, contour: Pt[]): MeublePose {
+  const jour = (k: 1 | -1) => {
+    const [dx, dz] = [-Math.sin(m.yaw) * k, Math.cos(m.yaw) * k];
+    for (let d = 0; d < 1; d += 0.05) if (!pointInPolygon({ x: m.cx + dx * (m.depth / 2 + d), z: m.cz + dz * (m.depth / 2 + d) }, contour)) return d;
+    return 1;
+  };
+  return jour(-1) < 0.3 && jour(1) > 0.5 ? { ...m, yaw: m.yaw + Math.PI } : m;
+}
+
+export interface PieceLue {
+  piece: PieceAVivre;
+  /** Ceux qui s'en vont si on pose une idée. */
+  partent: string[];
+  /** Combien la personne en perdrait en éteignant « Garder mes meubles ». Zéro : la question ne se pose pas. */
+  siens: number;
+}
+
+/** `null` : la pièce n'est pas close, on ne sait pas où sont ses murs. */
+export function lirePieceAVivre(plan: PlanAMeubler, roomId: string, garder = true): PieceLue | null {
+  const part = plan.parts.find((p) => p.roomId === roomId);
+  const room = plan.rooms.find((r) => r.id === roomId);
+  if (!part?.surface || !room) return null;
+  const pieces = plan.parts.map((p) => ({ id: p.roomId, outline: p.surface?.pts }));
+  const dedans = meublesDeLaPiece(plan.objects, { id: roomId, outline: part.surface.pts }, pieces);
+  const usage = usageDe(room.name, room.kind, dedans);
+  const fixe = (o: ObjectData) => estVerrouille(o) || FIXE.test(o.modele ?? '') || (!o.modele && FIXES.test(o.category)) || o.category === 'caisson' || deLaCuisine(o, dedans, usage === 'cuisine');
+  const idee = dedans.filter(vientDUneIdee);
+  const siens = dedans.filter((o) => !idee.includes(o) && !fixe(o));
+  const partent = new Set([...idee, ...(garder ? [] : siens)]);
+  const lue = pieceAMeubler(plan, part, dedans.filter((o) => !partent.has(o)), solDesMurs(part.walls));
+  if (!lue) return null;
+  const murs = part.walls.filter((w) => w.type === 'wall');
+  const h = hauteurDeLaPiece(part);
+  const ailleurs = (oui: (nom: string, kind: RoomKind | null | undefined, outline?: { x: number; z: number }[]) => boolean) =>
+    plan.rooms.some((r) => r.id !== roomId && oui(r.name, r.kind, pieces.find((p) => p.id === r.id)?.outline));
+  const contient = (cle: RegExp, cat: string) => plan.objects.some((o) => !dedans.includes(o) && (cle.test(o.modele ?? '') || o.category === cat));
+  const cuisineAilleurs = ailleurs((n, k, out) => estCuisine(n, k) || equipeeEnCuisine(out, plan.objects));
+  return {
+    piece: {
+      ...lue,
+      meubles: lue.meubles.map((m) => dosAuMur(m, lue.contour)),
+      usage,
+      // Sous une pente, on meuble pour le mur le plus bas : rien ne se cogne.
+      hauteur: usage === 'exterieur' ? 9 : Math.min(h, ...murs.map((w) => w.height).filter((x) => x > 1)),
+      cuisineOuverte: usage === 'sejour' && (estCuisine(room.name, room.kind) || (/studio|loft|piece (de vie|principale)/i.test(room.name) && !cuisineAilleurs)),
+      dormirIci: usage === 'sejour' && plan.rooms.length > 1 && !ailleurs((n, k) => roomUse(n, k) === 'chambre') && !contient(/^lit/, 'bed') && !ailleurs((n, k) => roomUse(n, k) === 'autre' && !/dressing|buanderie|cellier|garage|placard|local|cave/i.test(n)),
+      wcAilleurs: ailleurs((n, k) => roomUse(n, k) === 'wc') || contient(/^wc/, 'toilet'),
+      lingeAilleurs: ailleurs((n) => /buanderie|cellier|lingerie/i.test(n)) || contient(/^(ll|colonneLinge)$/, 'washer'),
+    },
+    partent: [...partent].map((o) => o.id),
+    siens: siens.length,
+  };
+}
+
+/** L'objet du plan, à la place que l'idée lui a trouvée. */
+export function objetDe(m: MeubleDIdee, roomId: string, sol: number, id: string): ObjectData {
+  const item = catalogItem(m.cle)!;
+  const t = catalogTransform(item, m.cx, m.cz, sol);
+  const [c, s] = [Math.cos(m.yaw), Math.sin(m.yaw)];
+  [t[0], t[2], t[8], t[10]] = [c, s, -s, c];
+  t[13] = sol + (m.bas + m.haut) / 2;
+  const o = { id, category: item.category, width: m.width, depth: m.depth, height: m.haut - m.bas, roomId, modele: item.key, ...(m.attributes ? { attributes: m.attributes } : {}), ...(item.matiere ? { matiere: item.matiere } : {}), transform: t } as ObjectData;
+  return { ...o, idee: empreinte(o) };
+}
+
+/** Ce que l'idée change au plan. Les noms sont stables : la même idée rend les mêmes. */
+export function poseDeLIdee(plan: PlanAMeubler, lue: PieceLue, roomId: string, idee: IdeeDeMeubles, marque = 'essai'): PoseDeMeubles {
+  const part = plan.parts.find((p) => p.roomId === roomId)!;
+  const sol = solDesMurs(part.walls);
+  return { roomId, retirer: lue.partent, ajouter: idee.poses.map((m, i) => objetDe(m, roomId, sol, `mb-idee-${marque}-${i}`)) };
+}
+
+export const avecCesMeubles = (objects: readonly ObjectData[], pose: PoseDeMeubles): ObjectData[] => {
+  const partent = new Set(pose.retirer);
+  return [...objects.filter((o) => !partent.has(o.id)), ...pose.ajouter];
+};

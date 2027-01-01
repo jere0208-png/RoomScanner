@@ -116,6 +116,8 @@ export interface ObjectData {
    * d'origine, aucune ambiance n'y touche plus.
    */
   accord?: { teinte: string; accent?: string; second?: string; bois?: string } | null;
+  /** L'empreinte d'un meuble posé par une idée : tant qu'il lui ressemble, une autre idée le remplace (voir `geometry/pieceAVivre`). */
+  idee?: string;
   /**
    * TAILLE DE RÉFÉRENCE, quand le meuble s'est ajusté à un recoin.
    *
