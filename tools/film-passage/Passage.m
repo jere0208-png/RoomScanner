@@ -191,6 +191,18 @@
 }
 
 /** « Visiter », filmé : ce qu'on voit pendant que la visite se prépare. */
+- (void)testScanbloque { [self bloquer:@"Visiter" puis:@"Retour au plan"]; }
+- (void)testScanbloque3d { [self bloquer:@"3D" puis:@"Revenir au plan"]; }
+/** La maquette ne vient jamais : l'attente, sa phrase après vingt secondes, et la sortie. */
+- (void)bloquer:(NSString *)bouton puis:(NSString *)sortie {
+  NSUInteger i = [self finirUnScan:1];
+  attendre(0.5);
+  [self toucherLe:bouton apres:i];
+  attendre(26);
+  [self toucherLe:sortie apres:i];
+  attendre(5);
+}
+
 - (void)testScanvoile { [self premier:@"Visiter" lecture:1]; }
 
 /** « Visiter », puis « Retour au plan » pendant que la visite se prépare. */
