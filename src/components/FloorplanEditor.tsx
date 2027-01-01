@@ -2117,7 +2117,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       onPanResponderGrant: (e, g) => {
         // Rien à peindre à la prise : la toile a sa taille fixe (voir
         // `margeFixeDeToile`).
-        vueVive.current = viewRef.current;
+        // Un plan qui revient se reprend là où on le voit. Un simple appui, lui, ne
+        // l'arrête pas : le second d'un double appui sur « Recadrer » le figeait.
+        if (retour.current !== null) arreterLeRetour();
+        else vueVive.current = viewRef.current;
         // Le recalage repart de zero a chaque prise (dans `snapshot`) : le
         // decalage se compte en petits pas, et un geste qui commence
         // n'herite pas du precedent. La rotation non plus : elle repasse son seuil.
@@ -6586,11 +6589,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         // pas toujours le cadre. La mesure revient bien avant le lâcher.
         const { pageX, pageY, locationX, locationY } = e.nativeEvent;
         plusieursDoigts.current = (e.nativeEvent.touches?.length ?? 1) > 1;
-        // Le doigt arrête un plan qui revient, là où il le voit.
-        if (retour.current !== null) {
-          arreterLeRetour();
-          poserLeGeste();
-        }
         dernierToucher.current = { x: locationX, y: locationY };
         const vue = hote.current;
         if (vue && typeof vue.measureInWindow === 'function') {
