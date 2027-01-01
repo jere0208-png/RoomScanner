@@ -173,7 +173,9 @@ Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois
 - **Meubles empilés, la suite, à quatre voix chacun** (`tour8/meubles-empiles`) :
   - « Quel meuble ? » dit « Accroché au mur » ou « Posé au sol » sous le nom. La mesure ne reste que si deux lignes se liraient pareil, ou si ni l'un ni l'autre n'est vrai.
   - Dans une cuisine, un rangement bas posé au sol s'appelle toujours « Meuble bas », empilé ou non ; ailleurs, « Rangement ». Jamais une colonne, une armoire ni un meuble accroché ; un nom tapé ne change pas.
-  - Les meubles qui retiennent une mesure sont cernés d'un trait rouge épais tant que la phrase est là, et se glissent du premier coup, l'autre meuble encore choisi. « 1,43 m au plus : faites glisser une table de chevet. » Ni dans l'image partagée, ni dans le PDF.
+  - Les meubles qui retiennent une mesure sont cernés de rouge, du même trait que le bleu du meuble choisi, tant que la phrase est là, et se glissent du premier coup, l'autre meuble encore choisi. « 1,43 m au plus : faites glisser une table de chevet. » Ni dans l'image partagée, ni dans le PDF.
+  - Choix 32 : cette phrase prend la place des flèches, qui pousseraient l'autre meuble ; elles reviennent dès qu'on le touche ou le glisse, qu'une mesure est retapée, qu'une table est déplacée, ou à « Annuler ». Aux lectures, 2 sur 2 font alors glisser la table rouge.
+  - Essayé et écarté : le titre « 2 meubles à cet endroit » (0 lecteur sur 2 choisissait le bon meuble). « Quel meuble ? » reste.
   - Cuisine sans plaque : « Plaque de cuisson » en tête de la liste des meubles, sans message, et rien de posé tout seul.
 - **Déjà faits** : caméra gardée d'une pièce à l'autre ; phrase du bas de l'accueil ; scan interrompu annoncé ; meubles posés à la suite.
 - **Défaut, à traiter à part** : assemblage refusé par l'iPhone, la copie de secours garde tous les passages du même repère, la fin normale n'en garde qu'un (`RoomScanManager.swift`, `livrerSiPret`). Simulation d'abord, essai iPhone ensuite.
