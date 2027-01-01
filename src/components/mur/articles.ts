@@ -1,6 +1,7 @@
 /** CE QUI SE POSE AU MUR, rangé comme on le cherche. Un modèle ajouté au catalogue vient de lui-même. */
 import type { ObjectData } from 'react-native-room-scan';
 import { CATALOG_ITEMS, seFixeAuMur, type CatalogItem } from '../../geometry/catalogue';
+import { numeroNeuf } from '../../geometry/numeroNeuf';
 import { poseDansLaPiece, type FaceDePose, type Pose } from '../../geometry/poserAuMur';
 
 const RAYONS: [string, RegExp][] = [
@@ -44,12 +45,11 @@ export function objetPose(o: ObjectData, face: FaceDePose, p: Pose, solY: number
   return { ...o, width: p.w, height: p.h, depth: p.d, transform: t };
 }
 
-let rang = 0;
 /** Un objet neuf, du catalogue, à cette pose. */
 export const objetNeuf = (item: CatalogItem, piece: string, face: FaceDePose, p: Pose, solY: number): ObjectData =>
   objetPose(
     {
-      id: `mb-${Date.now()}-m${(rang++).toString(36)}`,
+      id: numeroNeuf('mb'),
       category: item.category,
       width: p.w,
       depth: p.d,

@@ -53,6 +53,7 @@ import { useAstuce } from '../../ui/astuce';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE } from '../../ui/habillage';
 import { haptic, releaseHaptic } from '../../ui/haptic';
 import { ICONE_PINCEAU } from '../../ui/iconesOuvertures';
+import { numeroNeuf } from '../../geometry/numeroNeuf';
 import { parImage } from '../../ui/parImage';
 import { SOLAIRES } from '../../ui/solaires';
 import { BackChevron } from '../BackChevron';
@@ -407,7 +408,7 @@ export function PoserAuMur({
       dire('Plus de place sur ce mur.');
       return;
     }
-    const copie = { ...objetPose(objet, face, p, solY), id: `${objet.id.slice(0, 24)}-${Date.now().toString(36)}` };
+    const copie = { ...objetPose(objet, face, p, solY), id: numeroNeuf('mb') };
     ecrire(copie);
     haptic('succes');
     setChoisi(copie.id);
