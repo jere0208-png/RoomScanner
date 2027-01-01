@@ -88,7 +88,7 @@ const hote = (t: T) => plan(t).findAllByType(View).find((n) => typeof n.props.on
 /** De combien la couche du plan est encore poussée. */
 const pousse = (t: T) => {
   const n = plan(t).findAll((x) => x.type === (Animated.View as unknown) && Array.isArray(StyleSheet.flatten(x.props.style)?.transform) && x.findAllByType(Line).length > 0
-    && (StyleSheet.flatten(x.props.style).transform as object[]).some((o) => 'rotate' in o))[0];
+    && (StyleSheet.flatten(x.props.style).transform as object[]).some((o) => typeof (o as { translateX?: { __getValue?: unknown } }).translateX?.__getValue === 'function'))[0];
   const v = Object.assign({}, ...(StyleSheet.flatten(n.props.style).transform as unknown as object[])) as Record<string, { __getValue: () => unknown }>;
   return Math.hypot(Number(v.translateX.__getValue()), Number(v.translateY.__getValue()));
 };

@@ -16,6 +16,7 @@ const GARDES = [
   'font', 'fontSize', 'fontWeight',
   'x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'fx', 'fy', 'x1', 'y1', 'x2', 'y2',
   'dx', 'dy', 'rotate', 'textLength', 'inlineSize', 'baselineShift', 'startOffset',
+  'refX', 'refY', 'markerWidth', 'markerHeight',
   'gradient', 'gradientTransform', 'patternTransform',
   'bbWidth', 'bbHeight',
 ];
@@ -43,11 +44,12 @@ function refuserLesAttributsRetires(svg) {
       const element = dessiner.call(this);
       if (!element) return element;
       const avant = dernier.get(this);
-      dernier.set(this, element.props);
       const perdu = avant && gardes.find((a) => !rien(avant[a]) && rien(element.props[a]));
       if (perdu) {
         throw new Error(`sur l’iPhone, <${Dessin.displayName}> garde son ancien ${perdu} (${JSON.stringify(avant[perdu])}) quand il disparaît. ${ECRIRE[perdu] ?? `${perdu} : écrire sa valeur de repos`}`);
       }
+      // Après le refus seulement : React redemande aussitôt un dessin qui a échoué, et le second passerait.
+      dernier.set(this, element.props);
       return element;
     };
   }
