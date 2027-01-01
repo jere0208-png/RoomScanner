@@ -251,59 +251,80 @@ const PAS = 0.1;
 /** Un siège se pousse, un tapis se foule, ce qui pend laisse passer. */
 const arrete = (m: MeublePose) => !estTapis(m) && !est(m, SIEGE, /chair/) && m.bas < 1.9;
 
-/** Les portes que l'on ne peut plus rejoindre depuis la première. */
-function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[]): number {
-  if (piece.portes.length < 2) return 0;
-  const { contour } = piece;
+interface Grille { x0: number; z0: number; nx: number; nz: number; libre: Uint8Array }
+/** Où l'on passe dans la pièce VIDE : elle ne bouge pas, on ne la quadrille qu'une fois. */
+const grilles = new WeakMap<Pt[], Grille | null>();
+const LARGE = PASSAGE / 2 - 0.02;
+function grilleDe(contour: Pt[]): Grille | null {
+  const deja = grilles.get(contour);
+  if (deja !== undefined) return deja;
   const xs = contour.map((p) => p.x);
   const zs = contour.map((p) => p.z);
   const [x0, z0] = [Math.min(...xs), Math.min(...zs)];
   const nx = Math.ceil((Math.max(...xs) - x0) / PAS);
   const nz = Math.ceil((Math.max(...zs) - z0) / PAS);
+  let g: Grille | null = null;
   // Une maison entière en une pièce : on ne quadrille pas un hangar.
-  if (nx * nz > 40000) return 0;
-  const large = PASSAGE / 2 - 0.02;
-  const pleins = meubles.filter(arrete).map((m) => ({ ...m, width: m.width + 2 * large, depth: m.depth + 2 * large }));
-  const grilles = pleins.map((m) => ({ m, ...axes(m.yaw) }));
-  const vu = new Int8Array(nx * nz); // 0 : pas regardé, 1 : libre, 2 : plein
-  const libre = (i: number, j: number): boolean => {
-    if (i < 0 || j < 0 || i >= nx || j >= nz) return false;
-    const k = j * nx + i;
-    if (vu[k] === 0) {
-      const p = { x: x0 + (i + 0.5) * PAS, z: z0 + (j + 0.5) * PAS };
-      let ok = pointInPolygon(p, contour);
-      if (ok) for (let e = 0; e < contour.length && ok; e++) ok = auSegment(p, contour[e], contour[(e + 1) % contour.length]) >= large;
-      if (ok)
-        ok = grilles.every(({ m, ex, ez }) => {
-          const [dx, dz] = [p.x - m.cx, p.z - m.cz];
-          return Math.abs(dx * ex.x + dz * ex.z) > m.width / 2 || Math.abs(dx * ez.x + dz * ez.z) > m.depth / 2;
-        });
-      vu[k] = ok ? 1 : 2;
+  if (nx * nz <= 40000) {
+    g = { x0, z0, nx, nz, libre: new Uint8Array(nx * nz) };
+    for (let j = 0; j < nz; j++) {
+      for (let k = 0; k < nx; k++) {
+        const p = { x: x0 + (k + 0.5) * PAS, z: z0 + (j + 0.5) * PAS };
+        if (pointInPolygon(p, contour) && contour.every((a, e) => auSegment(p, a, contour[(e + 1) % contour.length]) >= LARGE)) g.libre[j * nx + k] = 1;
+      }
     }
-    return vu[k] === 1;
-  };
+  }
+  grilles.set(contour, g);
+  return g;
+}
+
+/** Les portes que l'on ne peut plus rejoindre depuis la première. */
+function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[]): number {
+  if (piece.portes.length < 2) return 0;
+  const g = grilleDe(piece.contour);
+  if (!g) return 0;
+  const { x0, z0, nx, nz } = g;
+  const libre = g.libre.slice();
+  for (const m of meubles) {
+    if (!arrete(m)) continue;
+    const { ex, ez } = axes(m.yaw);
+    const [w, d] = [(m.width + 2 * LARGE) / 2, (m.depth + 2 * LARGE) / 2];
+    // Les seules cases que ce meuble peut couvrir.
+    const [rx, rz] = [Math.abs(ex.x) * w + Math.abs(ez.x) * d, Math.abs(ex.z) * w + Math.abs(ez.z) * d];
+    const [i0, i1] = [Math.max(0, Math.floor((m.cx - rx - x0) / PAS) - 1), Math.min(nx - 1, Math.ceil((m.cx + rx - x0) / PAS) + 1)];
+    const [j0, j1] = [Math.max(0, Math.floor((m.cz - rz - z0) / PAS) - 1), Math.min(nz - 1, Math.ceil((m.cz + rz - z0) / PAS) + 1)];
+    for (let j = j0; j <= j1; j++) {
+      const dz = z0 + (j + 0.5) * PAS - m.cz;
+      for (let i = i0; i <= i1; i++) {
+        const dx = x0 + (i + 0.5) * PAS - m.cx;
+        if (Math.abs(dx * ex.x + dz * ex.z) <= w && Math.abs(dx * ez.x + dz * ez.z) <= d) libre[j * nx + i] = 0;
+      }
+    }
+  }
   /** Les cases d'où l'on franchit cette porte. */
   const seuil = (o: { a: Pt; b: Pt }): number[] => {
-    const m = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
     const out: number[] = [];
     const r = Math.ceil(0.55 / PAS);
-    const [ci, cj] = [Math.floor((m.x - x0) / PAS), Math.floor((m.z - z0) / PAS)];
-    for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) if (libre(i, j)) out.push(j * nx + i);
+    const [ci, cj] = [Math.floor(((o.a.x + o.b.x) / 2 - x0) / PAS), Math.floor(((o.a.z + o.b.z) / 2 - z0) / PAS)];
+    for (let j = Math.max(0, cj - r); j <= Math.min(nz - 1, cj + r); j++) for (let i = Math.max(0, ci - r); i <= Math.min(nx - 1, ci + r); i++) if (libre[j * nx + i]) out.push(j * nx + i);
     return out;
   };
   const marque = new Uint8Array(nx * nz);
   const pile = seuil(piece.portes[0]);
   for (const k of pile) marque[k] = 1;
+  const aller = (n: number) => {
+    if (libre[n] && !marque[n]) {
+      marque[n] = 1;
+      pile.push(n);
+    }
+  };
   while (pile.length > 0) {
     const k = pile.pop()!;
-    const [i, j] = [k % nx, Math.floor(k / nx)];
-    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-      const n = b * nx + a;
-      if (libre(a, b) && !marque[n]) {
-        marque[n] = 1;
-        pile.push(n);
-      }
-    }
+    const i = k % nx;
+    if (i + 1 < nx) aller(k + 1);
+    if (i > 0) aller(k - 1);
+    if (k + nx < libre.length) aller(k + nx);
+    if (k >= nx) aller(k - nx);
   }
   return piece.portes.slice(1).filter((o) => !seuil(o).some((k) => marque[k])).length;
 }

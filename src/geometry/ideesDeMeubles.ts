@@ -541,7 +541,8 @@ interface Essai {
 const combien = (meubles: MeublePose[], role: Role) => meubles.filter((m) => roleDe(m) === role).length;
 const DEFAUT_ADMIS = new Set<Role>(['table', 'lit', 'canape', 'bain', 'douche', 'vasque', 'wc', 'voiture', 'litEnfant', 'transat', 'jeu', 'armoire', 'bureau']);
 
-function essayer(base: PieceAVivre, aire: number, prog: Programme, rang: number, depart: MeublePose[]): Essai | null {
+/** Il rend la main entre deux articles essayés : sur un téléphone, l'écran continue de répondre. */
+function* essayer(base: PieceAVivre, aire: number, prog: Programme, rang: number, depart: MeublePose[]): Generator<null, Essai | null, void> {
   const poses = [...depart];
   const ici = (): PieceAMeubler => ({ ...base, meubles: [...base.meubles, ...poses] });
   let occupe = [...base.meubles, ...poses].reduce((s, m) => s + (auSol(m) ? m.width * m.depth : 0), 0) / aire;
@@ -591,12 +592,14 @@ function essayer(base: PieceAVivre, aire: number, prog: Programme, rang: number,
       voulait += vaut;
       const p = ici();
       // D'abord sans rien à redire ; l'essentiel, lui, accepte une petite gêne.
-      const essais = e.choix.flatMap((cle, rangDuChoix) => {
+      const essais: { m: MeublePose; gene: number; prix: number; rangDuChoix: number }[] = [];
+      for (const [rangDuChoix, cle] of e.choix.entries()) {
         const a = article(cle);
-        if (a.height + (a.base ?? 0) > base.hauteur - 0.02) return [];
-        if (i >= min && !LEGERS.has(e.role) && occupe + (a.width * a.depth) / aire > plein) return [];
-        return candidats(p, a, e, i, premier && i === dejaLa ? rang : 0).map((q) => ({ ...q, rangDuChoix }));
-      });
+        if (a.height + (a.base ?? 0) > base.hauteur - 0.02) continue;
+        if (i >= min && !LEGERS.has(e.role) && occupe + (a.width * a.depth) / aire > plein) continue;
+        essais.push(...candidats(p, a, e, i, premier && i === dejaLa ? rang : 0).map((q) => ({ ...q, rangDuChoix })));
+        yield null;
+      }
       for (const severe of i < min && DEFAUT_ADMIS.has(e.role) ? [true, false] : [true]) {
         for (const q of essais) {
           if (severe ? q.gene > 0 : q.gene === 0) continue;
@@ -714,7 +717,7 @@ export function* ideesUneAUne(piece: PieceAVivre): Generator<IdeeDeMeubles | nul
     for (let i = 0; i < cuisines.length && !mieux; i++) {
       const c = cuisines[((g.cuisine ?? rangDuProg) + i) % cuisines.length];
       for (const rang of [0, 1]) {
-        const x = essayer(piece, aire, g, rang, c);
+        const x = yield* essayer(piece, aire, g, rang, c);
         if (x && (!mieux || x.note > (mieux as Essai).note)) mieux = x;
         if (mieux && (mieux as Essai).part > 0.8) break;
       }
