@@ -23,7 +23,7 @@ import {
 import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
 import { emporterLesPrises, liensApres, type LienAuto } from '../geometry/auto';
-import { auPointSurUnMeuble, emporterCeQuiEstPose, placeSur, porteurDe, posesSur, sePose, suivreSonMeuble, surLeMeubleQuiLAttend } from '../geometry/posesSurMeubles';
+import { aHauteurDuPlateau, auPointSurUnMeuble, emporterCeQuiEstPose, placeSur, porteurDe, posesSur, sePose, suivreSonMeuble, surLeMeubleQuiLAttend } from '../geometry/posesSurMeubles';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
@@ -2182,6 +2182,9 @@ function migrateSave(entree: SavedScan): SavedScan {
   */
   const decides = deciderLesMeubles(s.objects, s.walls, s.rooms);
   if (decides !== s.objects) s = { ...s, objects: decides };
+  // Ce que le catalogue posait en l'air au-dessus de son meuble le touche (voir `aHauteurDuPlateau`).
+  const posees = aHauteurDuPlateau(s.objects, (o) => solSous({ walls: s.walls, rooms: s.rooms ?? [] }, o));
+  if (posees !== s.objects) s = { ...s, objects: posees };
   /*
     ESTAMPILLÉ, IL NE SE MIGRE PLUS — un plan qui ne portait pas la version
     devient un nouvel objet : le chargement le voit et le réécrit une fois

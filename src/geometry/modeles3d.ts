@@ -4651,6 +4651,8 @@ export function maillageDesMeubles(
   dejaPoses: GroupeLocal[] = [],
   /** La visite donne aux menuiseries blanches la lumière des murs (voir `CODE_MENUISERIE`). */
   visite = false,
+  /** Des meubles qui portent ceux-ci sans se dessiner ici : l'ombre d'un objet tenu à part (voir `useObjetsTenus`). */
+  porteurs: readonly PoseDeMeuble[] = [],
 ): number[] {
   /*
     ON COMPTE, PUIS ON ÉCRIT UNE FOIS. Chaque nombre était poussé dans un
@@ -4701,7 +4703,7 @@ export function maillageDesMeubles(
       g.nI += gl.i.length;
     } else {
       // Posé sur un meuble : la sienne est au plateau.
-      const posee = ombreSurUnMeuble(p, poses, modeleDe, (q) => assiseDe(modeleDe(q), q.width, q.depth).appuis);
+      const posee = ombreSurUnMeuble(p, porteurs.length > 0 ? [...poses, ...porteurs] : poses, modeleDe, (q) => assiseDe(modeleDe(q), q.width, q.depth).appuis);
       if (posee) {
         const g = groupe('ombre', CODE_OMBRE, '#000000', 1, 0);
         g.parts.push({ gl: posee.gl, p, y: posee.y });

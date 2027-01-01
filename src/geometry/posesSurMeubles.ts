@@ -17,6 +17,7 @@
  */
 import type { ObjectData } from 'react-native-room-scan';
 import { estUnCaisson } from './caisson';
+import { catalogItem } from './catalogue';
 import type { Pt } from './floorplan';
 import { modeleVu } from './furniture';
 import { modeleDe, PAR_SOMMET, type ModeleLocal } from './modeles3d';
@@ -123,12 +124,16 @@ const RELIEFS = new WeakMap<ModeleLocal, Relief>();
 function relever(m: ModeleLocal, W: number, D: number): Relief {
   const [nx, nz] = [Math.ceil(W / PAS) + 2, Math.ceil(D / PAS) + 2];
   const r: Relief = { x0: -(nx * PAS) / 2, z0: -(nz * PAS) / 2, nx, nz, h: new Float32Array(nx * nz).fill(-Infinity) };
-  const marquer = (x: number, y: number, z: number) => {
+  // Les livres et la plante d'une étagère garnie : rien ne se pose sur eux, si plats qu'ils tombent.
+  let garni = false;
+  const marquer = (x: number, y0: number, z: number) => {
     const [i, j] = [Math.floor((x - r.x0) / PAS), Math.floor((z - r.z0) / PAS)];
+    const y = garni && (i + j) % 2 ? y0 + 2 * PLAT : y0;
     if (i >= 0 && j >= 0 && i < nx && j < nz && y > r.h[j * nx + i]) r.h[j * nx + i] = y;
   };
   for (const { v, i, mat } of m.groupes) {
     if (mat === 'ombre') continue;
+    garni = mat === 'feuillage' || mat === 'papier';
     for (let k = 0; k + 2 < i.length; k += 3) {
       const s = [0, 1, 2].map((n) => i[k + n] * PAR_SOMMET);
       const [ax, ay, az, bx, by, bz, cx, cy, cz] = s.flatMap((n) => [v[n], v[n + 1], v[n + 2]]);
@@ -207,7 +212,7 @@ const dansUneCuve = (r: Relief, x: number, z: number, h: number): boolean =>
 // ------------------------------------------------------------ qui porte qui
 
 /** Le meuble sur lequel il est posé : son dessous touche le plateau. */
-export function porteurDe(o: ObjectData, objets: readonly ObjectData[], sol: number): ObjectData | null {
+export function porteurDe(o: ObjectData, objets: readonly ObjectData[], sol: number, auDessus = JEU_DU_CATALOGUE): ObjectData | null {
   if (!estPosable(o) || dessousDe(o) - sol < BAS - JEU) return null;
   let mieux: { p: ObjectData; ecart: number } | null = null;
   const c = centreDe(o);
@@ -216,13 +221,39 @@ export function porteurDe(o: ObjectData, objets: readonly ObjectData[], sol: num
     const q = repere(p).chezLui(c);
     if (Math.abs(q.x) > p.width / 2 || Math.abs(q.z) > p.depth / 2) continue;
     const dessous = dessousDe(o) - dessousDe(p);
-    if (dessous < 0.01 || dessous > p.height + JEU_DU_CATALOGUE) continue;
+    if (dessous < 0.01 || dessous > p.height + auDessus) continue;
     const h = plateauSous(reliefDe(p, sol), q.x, q.z, capDe(o) - capDe(p), Math.min(o.width, 0.06), Math.min(o.depth, 0.04), 1, false);
     if (h === null) continue;
     const ecart = Math.abs(dessous - h);
-    if (ecart <= (sePose(o.modele) && dessous > h ? JEU_DU_CATALOGUE : JEU) && (!mieux || ecart < mieux.ecart)) mieux = { p, ecart };
+    if (ecart <= (sePose(o.modele) && dessous > h ? auDessus : JEU) && (!mieux || ecart < mieux.ecart)) mieux = { p, ecart };
   }
   return mieux?.p ?? null;
+}
+
+/**
+ * À LA HAUTEUR DU PLATEAU, PAS À CELLE DU CATALOGUE. Un micro-ondes y attend à un
+ * mètre, une télé sur pied à quarante-cinq centimètres : sur un plan de travail à
+ * quatre-vingt-dix, sur un meuble bas à quarante, ils restaient en l'air, sans
+ * ombre. Seule la hauteur du catalogue, au millimètre, est reprise : celle qu'on
+ * a réglée, ou mesurée, est à la personne. Rend `objets` tel quel si tout touche.
+ */
+export function aHauteurDuPlateau<T extends readonly ObjectData[]>(objets: T, solDe: (o: ObjectData) => number): T {
+  let change = false;
+  const out = objets.map((o) => {
+    const base = sePose(o.modele) ? catalogItem(o.modele!)?.base : undefined;
+    if (base === undefined || !Array.isArray(o.transform)) return o;
+    const sol = solDe(o);
+    if (Math.abs(dessousDe(o) - sol - base) > 1e-3) return o;
+    const p = porteurDe(o, objets, sol, 0.25);
+    if (!p) return o;
+    const q = repere(p).chezLui(centreDe(o));
+    const h = plateauSous(reliefDe(p, sol), q.x, q.z, capDe(o) - capDe(p), Math.min(o.width, 0.06), Math.min(o.depth, 0.04), 1, false)!;
+    const dessous = dessousDe(p) + h;
+    if (Math.abs(dessous - dessousDe(o)) < 1e-3) return o;
+    change = true;
+    return poser(o, centreDe(o), capDe(o), dessous);
+  });
+  return change ? (out as unknown as T) : objets;
 }
 
 /** Qui porte qui : l'objet posé, et son meuble. Le dessin montre l'objet par-dessus. */

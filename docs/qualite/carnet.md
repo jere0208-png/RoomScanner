@@ -711,8 +711,8 @@ Un petit objet sur un meuble, 01/01/2027 (`tour8/objets-poses`). Touché, il va 
 3. Un objet de plus : sa clé dans `POSABLES` (qui l'attend, dans l'ordre), son modèle dans `modelesPoses3d`, son symbole, son mot de recherche, et une place dans `OBJETS` de `objetsposes`.
 4. Une table de chevet de 46 cm tient une lampe, pas une lampe et des livres : le second descend au sol, et le message le dit. Des livres plus petits, ou la lampe qui se pousse, seraient plus généreux.
 5. Aux flèches, un objet au sol ne monte pas sur le meuble voisin : il le contourne. Au doigt, si.
-6. En « Décorer » face au mur, ce qui est posé sur une étagère tenue ne la suit qu'au lâcher (`useObjetsTenus`).
-7. Pas d'ombre sous l'objet tant que `tour8/realisme-suite` n'est pas réunie (`ombresPosees`).
+6. Le catalogue garde des hauteurs à lui (micro-ondes 1 m, télé sur pied 45 cm) : `aHauteurDuPlateau` les ramène au plateau dans les idées de meubles et à l'ouverture d'un plan. Une hauteur réglée à la main n'est jamais reprise.
+7. En « Décorer », l'objet tenu garde l'ombre de son plateau, et ce que porte une étagère la suit sous le doigt (`useObjetsTenus`). Une étagère garnie n'a pas de place libre : il faut choisir « Garniture : Vide ».
 8. Un meuble choisi avant d'ouvrir le catalogue n'est pas préféré aux autres ; la pièce choisie, si.
 9. Bibliothèques, vitrines, réfrigérateurs hauts ne portent rien : au-delà de 1,75 m on ne voit plus l'objet. Poser DANS une bibliothèque reste à faire.
 10. Une télé relevée par le scan suit son meuble, mais reste si on le retire : c'est une mesure.

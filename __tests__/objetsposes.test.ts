@@ -19,6 +19,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import type { ObjectData } from 'react-native-room-scan';
 import { CATALOG_ITEMS, catalogItem } from '../src/geometry/catalogue';
 import type { WallSeg } from '../src/geometry/floorplan';
+import { poseDeLIdee } from '../src/geometry/pieceAVivre';
 import { buildScene } from '../src/geometry/scene3d';
 import { symboleDuMeuble } from '../src/geometry/furniture';
 import { finirLeGeste } from '../src/store/geste';
@@ -140,6 +141,16 @@ describe('glissé au doigt', () => {
       expect(dessous(la('x'))).toBe(0);
     }
   });
+});
+
+it('sur une étagère garnie, rien ne se pose sur la plante ni sur les livres ; vide, il va sur la planche', () => {
+  const glisse = (garniture: string) => {
+    poser([meuble('e', 'etagereFlottante', 4, 4, 0, { attributes: [`Garniture:${garniture}`] }), meuble('o', 'vaseFleurs', 8, 8)]);
+    glisser('o', 4, 4);
+    return dessous(la('o'));
+  };
+  expect(['melange', 'livres', 'plantes', 'objets'].map(glisse).filter((h) => h > 1.35)).toEqual([]);
+  expect(Math.abs(glisse('vide') - 1.33)).toBeLessThan(0.01);
 });
 
 describe('ce que dit l’app', () => {
@@ -270,4 +281,49 @@ describe.each(PORTEURS)('sur « %s »', (cle, haut, autre, autreHaut) => {
 it('le tableau connaît tous les petits objets du catalogue', () => {
   const objets = CATALOG_ITEMS.filter((i) => i.category === 'objet').map((i) => i.key);
   expect(objets.filter((k) => !OBJETS.includes(k))).toEqual([]);
+});
+
+/*
+  Constat : le catalogue pose un micro-ondes à un mètre, un plan de travail finit à
+  quatre-vingt-dix. Chaque article qui a une hauteur au catalogue et se pose sur un
+  meuble, sur chacun de ceux qui l'attendent, par les voies qui ne passent pas par la main.
+*/
+describe('à la hauteur du plateau, pas à celle du catalogue', () => {
+  const COUPLES: [string, string][] = [
+    ['microOndes', 'meubleBas80'], ['microOndes', 'lv'], ['microOndes', 'buffet'], ['tvPied', 'meubleTv'], ['barreDeSon', 'meubleTv'],
+    ['ecran', 'bureau'], ['ecran', 'bureau160'], ['ecran', 'bureauEnfant'], ['lampeBureau', 'bureau'], ['imprimante', 'bureau'], ['lampeChevet', 'chevet'], ['lampeChevet', 'boutCanape'],
+  ].filter(([, s]) => catalogItem(s)) as [string, string][];
+  const ecart = (objets: ObjectData[], id: string, sur: string) => {
+    const [o, p] = [objets.find((x) => x.id === id)!, objets.find((x) => x.id === sur)!];
+    return dessous(o) - dessous(p) - p.height;
+  };
+  const relu = (objects: ObjectData[]) => {
+    poser(objects);
+    st().commitCurrent();
+    st().openSave(st().currentSaveId!);
+    return st().objects;
+  };
+
+  it.each(COUPLES)('%s sur %s : un plan d’hier se rouvre posé', (objet, sur) => {
+    const objets = relu([meuble('p', sur, 4, 4, 30), meuble('o', objet, 4, 4, 30)]);
+    // Le bureau d'enfant monte à 86 cm par son casier ; on y écrit à soixante.
+    const plateau = sur === 'bureauEnfant' ? 0.6 : catalogItem(sur)!.h;
+    expect(dessous(objets.find((x) => x.id === 'o')!)).toBeCloseTo(plateau, 2);
+  });
+
+  it('une hauteur réglée à la main, ou loin d’un meuble, ne change pas', () => {
+    const regle = meuble('o', 'microOndes', 4, 4);
+    regle.transform[13] += 0.015;
+    const objets = relu([meuble('p', 'meubleBas80', 4, 4), regle, meuble('seul', 'microOndes', 8, 8)]);
+    expect(dessous(objets.find((x) => x.id === 'o')!)).toBeCloseTo(1.015, 3);
+    expect(dessous(objets.find((x) => x.id === 'seul')!)).toBeCloseTo(1, 3);
+  });
+
+  it('une idée de meubles pose l’écran sur le bureau', () => {
+    poser([]);
+    const item = (cle: string, cx: number) => { const c = catalogItem(cle)!; return { cle, cx, cz: 3, yaw: 0, width: c.w, depth: c.d, bas: c.base ?? 0, haut: (c.base ?? 0) + c.h }; };
+    const plan = { walls: MURS, openings: [], rooms: [{ id: 'r1', name: 'Bureau' }], parts: [{ roomId: 'r1', walls: MURS }], objects: [] };
+    const pose = poseDeLIdee(plan as never, { partent: [] } as never, 'r1', { poses: [item('bureau160', 3), item('ecran', 3)] } as never);
+    expect(Math.abs(ecart(pose.ajouter, 'mb-idee-essai-1', 'mb-idee-essai-0'))).toBeLessThan(0.002);
+  });
 });
