@@ -745,7 +745,7 @@ Un petit objet sur un meuble, 01/01/2027 (`tour8/objets-poses`). Touché, il va 
 La vitesse, 01/01/2027 (`tour8/vitesse`). Temps du processeur, banc web ; rien n'a été mesuré sur iPhone. Ce qu'il faut savoir avant d'y toucher :
 1. La 3D préparée sous le plan se bâtit par tranches de 8 ms (`parTranches`, `maquetteParEtapes`) ; un doigt posé la suspend. Un calcul neuf dans la maquette doit rendre la main (`yield`), sinon le gel revient.
 2. Son plus long morceau : 15 à 20 ms, contre 62 (T3) et 195 (trente pièces). La tâche la plus longue après l'ouverture reste le premier dessin du plan, surtout le rangement des noms : 62 ms (T3), 127 (trente), encore au-dessus de 50. Ranger les noms en deux temps les ferait bouger à l'œil : pas fait.
-3. Tirer un coin : 5,8 ms par image sur main, 6,9 ici, sous les 8 ; moteur bridé 9,9 et 12,6, au-dessus. L'écart vient surtout de `pocheDUnePartie` (`regionSure`, `assembler`), 1,3 à 2,5 ms par image : à garder d'une image à l'autre pour les pièces qui ne bougent pas.
+3. Tirer un coin : 5,8 ms par image sur main, 6,9 ici, sous les 8 ; moteur bridé 7,0 et 9,8, au-dessus. L'écart vient surtout de `pocheDUnePartie` (`regionSure`, `assembler`), 1,3 à 2,5 ms par image : à garder d'une image à l'autre pour les pièces qui ne bougent pas.
 4. Le lâcher du coin reste plus long que sur main (68 puis 100 ms). Les 386 ms du superviseur comptaient aussi la 3D re-préparée 700 ms après.
 5. Le catalogue a 2,5 fois plus d'articles : son ouverture coûte le double au total, mais sa pire tâche est plus courte (87 puis 50 ms). Il se monte par paquets, recherche effacée comprise.
 6. Au repos, `rienNeTournePourRien` nomme chaque boucle par son fichier, écran par écran. Une animation neuve s'y déclare, ou l'épreuve échoue.
