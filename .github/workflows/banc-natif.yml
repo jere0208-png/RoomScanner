@@ -1,0 +1,39 @@
+# ESSAI SEULEMENT, jamais fusionné : la vraie vue SceneKit, avant et après, sur les mêmes tableaux.
+name: Banc natif 3D
+on:
+  push:
+    branches: ["essai/design-3d"]
+concurrency: { group: 'banc-natif-${{ github.ref_name }}', cancel-in-progress: true }
+permissions: { contents: write }
+env: { AVANT: bf56a1d }
+jobs:
+  banc:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Bâtir
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          cd tools/banc-natif; chmod +x lancer.sh; gunzip -k scenes-*/*.gz
+          mkdir -p "$RUNNER_TEMP/ios"; git -C ../.. archive $AVANT modules/react-native-room-scan/ios | tar -x -C "$RUNNER_TEMP/ios"
+          ./lancer.sh avant "$RUNNER_TEMP/ios/modules/react-native-room-scan/ios" scenes-avant "$RUNNER_TEMP/b"
+          ./lancer.sh apres ../../modules/react-native-room-scan/ios scenes-apres "$RUNNER_TEMP/b"
+      - name: Simulateur
+        run: |
+          U=$(xcrun simctl list devices available -j | jq -r '[.devices|to_entries[]|select(.key|test("iOS-26"))|.value[]|select(.name|startswith("iPhone 1"))]|last|.udid'); echo "U=$U" >> $GITHUB_ENV
+          xcrun simctl boot $U || true; xcrun simctl bootstatus $U -b; for q in avant apres; do xcrun simctl install $U "$RUNNER_TEMP/b/$q/Banc.app"; done
+      - name: Photographier et mesurer
+        run: |
+          mkdir -p sortie; for t in 1; do for q in avant apres; do
+            O=$([ $t = 1 ] || echo -sans-photos); echo "== $q $t"; (xcrun simctl launch --console-pty $U banc.natif.$q $O | tee sortie/$q-$t.txt) & P=$!
+            for _ in $(seq 400); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null || true
+            if [ $t = 1 ]; then mkdir -p sortie/$q; cp "$(xcrun simctl get_app_container $U banc.natif.$q data)"/Documents/*.png sortie/$q/ || true; fi
+          done; done
+      - name: Publier
+        if: always()
+        run: |
+          mkdir -p sortie; cp "$RUNNER_TEMP"/b/*/compile.txt sortie/ || true; cp ~/Library/Logs/DiagnosticReports/Banc*.ips sortie/ 2>/dev/null || true
+          cd sortie; git init -q -b p; git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -A; git commit -q -m "Banc natif ${GITHUB_SHA::7}"; git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" p:captures-design-3d
