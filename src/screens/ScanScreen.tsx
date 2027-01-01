@@ -48,15 +48,19 @@ export const ASSEMBLAGE_TROP_LONG = 90000;
  */
 export const quatreCompteurs = (largeur: number) => largeur >= 420;
 
+/** Vote 72 : tant que l'iPhone cherche la pièce d'avant. */
+export const VISEZ_LA_PORTE = 'Visez la porte de la pièce d’avant';
+
 /** Le rappel de ce qu'on scanne s'efface seul : il se lit en entrant. */
 export const DUREE_CONTEXTE = 4000;
 
 /**
  * CE QU'ON SCANNE, DIT EN ENTRANT — l'écran est le même pour un logement
  * neuf, un étage et une pièce ajoutée. Pour la pièce, deux issues très
- * différentes : raccordée toute seule si l'iPhone a encore les passages du
- * plan (voir `passagesDuPlanOuvert`), sinon posée à côté, à recaler à la
- * main. On le dit avant, pour qu'il n'y ait pas de surprise sur le plan.
+ * différentes : raccordée toute seule si l'iPhone se reconnaît dans la pièce
+ * d'avant — il ne le sait pas encore, on ne le promet donc pas —, ou posée à
+ * côté, à recaler à la main, quand il n'a plus les passages du plan (voir
+ * `passagesDuPlanOuvert`). On le dit avant, pour qu'il n'y ait pas de surprise.
  * Rien pour un relevé neuf : il n'y a rien à rappeler. Quand on refait un
  * scan, ce qui compte est de savoir que l'ancien n'est pas perdu.
  */
@@ -76,7 +80,7 @@ export function contexteDuScan(st: {
   }
   if (st.complementEnCours) {
     return st.passagesDuPlanOuvert()
-      ? 'Pièce ajoutée · se raccordera au plan'
+      ? 'Scannez la pièce à ajouter'
       : 'Pièce ajoutée · à placer ensuite sur le plan';
   }
   return null;
@@ -204,12 +208,26 @@ export function ScanScreen() {
   */
   const [contexte] = useState(() => contexteDuScan(useScanStore.getState(), onRefait()));
   const [contexteVisible, setContexteVisible] = useState(true);
+  /*
+    L'IPHONE CHERCHE D'ABORD LA PIÈCE D'AVANT, neuf secondes au plus : ce qu'on
+    balaie ne compte pas encore, et la personne est souvent déjà dans l'autre
+    pièce. On dit quoi viser ; trouvée ou non, les compteurs s'allument et la
+    phrase devient celle du scan (vote 72).
+  */
+  const cherche = useScanStore((s) => s.chercheLaPieceDAvant);
   useEffect(() => {
-    if (!contexte) return;
+    if (!cherche) return;
+    annoncer(VISEZ_LA_PORTE);
+    // Si le téléphone ne disait plus rien, la phrase ne resterait pas.
+    const t = setTimeout(() => useScanStore.setState({ chercheLaPieceDAvant: false }), 12000);
+    return () => clearTimeout(t);
+  }, [cherche]);
+  useEffect(() => {
+    if (!contexte || cherche) return;
     annoncer(contexte);
     const t = setTimeout(() => setContexteVisible(false), DUREE_CONTEXTE);
     return () => clearTimeout(t);
-  }, [contexte]);
+  }, [contexte, cherche]);
   /*
     UN APPEL EN PLEIN SCAN — revue « Agathe ». Rien ne réagissait au passage
     en arrière-plan : au retour, la session était tombée, et le relevé avec.
@@ -451,7 +469,8 @@ export function ScanScreen() {
 
       {/* RoomPlan affiche déjà ses propres instructions : pas de doublon. */}
       <View style={[styles.topHud, { top: haut }]} pointerEvents="none">
-        <View style={styles.statsPill}>
+        {/* Pâles tant que le scan n'a pas commencé : rien ne se compte encore. */}
+        <View style={[styles.statsPill, cherche && styles.pasEncore]}>
           {/* Chaque trouvaille saute et vibre : voir `CompteurVivant`. */}
           {stats.map(([label, n, ouverture], i) => (
             <CompteurVivant
@@ -477,7 +496,14 @@ export function ScanScreen() {
       */}
       <View testID="bandeaux" style={[styles.bandeaux, { top: sousLaConsigneApple }]} pointerEvents="none">
         {/* La pause a sa carte, au centre : voir plus bas. */}
-        {!paused && !enPanne && !!contexte && contexteVisible && (
+        {cherche && !paused && !processing && !enPanne && (
+          <View testID="visez-la-porte" style={[styles.instructionPill, styles.viserPill]} accessibilityLiveRegion="polite">
+            <Text style={[styles.instructionText, styles.viserText]} maxFontSizeMultiplier={PLAFOND_TITRE}>
+              {VISEZ_LA_PORTE}
+            </Text>
+          </View>
+        )}
+        {!cherche && !paused && !enPanne && !!contexte && contexteVisible && (
           <View style={[styles.instructionPill, styles.contextePill]} accessibilityLiveRegion="polite">
             {/* Texte grossi : deux lignes, jamais au-delà des bords. */}
             <Text style={[styles.instructionText, styles.contexteText]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_TITRE}>
@@ -803,6 +829,10 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   /* Le rappel de ce qu'on scanne : discret, ce n'est ni une alerte ni une fête. */
   contextePill: { backgroundColor: c.scanPill, maxWidth: '92%' },
   contexteText: { flexShrink: 1, textAlign: 'center' },
+  /* Ce qu'il faut faire, tout de suite : plus grand que les rappels. */
+  viserPill: { backgroundColor: c.scanPill, maxWidth: '96%', borderRadius: 22, paddingHorizontal: 18, paddingVertical: 12 },
+  viserText: { fontSize: 17, lineHeight: 22, textAlign: 'center' },
+  pasEncore: { opacity: 0.35 },
   /* Ambre comme la pause : c'est un avertissement, pas une faute. */
   douteuxPill: { backgroundColor: 'rgba(232,161,59,0.9)' },
   torchePill: { backgroundColor: 'rgba(31,91,255,0.9)' },

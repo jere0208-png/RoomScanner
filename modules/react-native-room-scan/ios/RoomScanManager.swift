@@ -403,11 +403,18 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         // Redit tant que ça dure : l'écran peut s'ouvrir après le premier mot.
         self.direQuOnCherche(true)
       case .lancer:
-        self.finirLeRaccord(.retrouve)
+        /*
+          LA PHRASE RESTE JUSQU'AUX PREMIÈRES IMAGES DE ROOMPLAN, une seconde à
+          peine : effacée plus tôt, la personne se tournait juste quand la
+          caméra s'interrompt, et l'on ne savait plus dire qui avait bougé.
+        */
+        self.finirLeRaccord(.retrouve, dire: false)
+        let fini: () -> Void = { [weak self] in self?.direQuOnCherche(false) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: fini)
         // RoomPlan peut encore déplacer l'origine en partant : on guette, depuis cet instant-ci.
         if let regard = regard {
           self.mondes[self.repereEnCours] = c.monde
-          self.guet.partir(vue.captureSession.arSession, depuis: regard)
+          self.guet.partir(vue.captureSession.arSession, depuis: regard, installe: fini)
         }
         self.brancherLesReleveurs(vue)
         vue.captureSession.run(configuration: self.configuration)
@@ -422,14 +429,14 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     minuterieDuRaccord = t
   }
 
-  private func finirLeRaccord(_ issue: Raccord.Issue) {
+  private func finirLeRaccord(_ issue: Raccord.Issue, dire: Bool = true) {
     minuterieDuRaccord?.invalidate()
     minuterieDuRaccord = nil
     guard let r = raccord else { return }
     raccord = nil
     raccordDit["issue"] = issue.rawValue
     raccordDit["attente"] = (r.duree * 10).rounded() / 10
-    direQuOnCherche(false)
+    if dire { direQuOnCherche(false) }
   }
 
   /// L'écran dit quoi viser, et se tait dès que c'est fini, quelle qu'en soit l'issue.

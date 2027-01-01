@@ -4189,6 +4189,8 @@ export interface ScanState {
   error: string | null;
   /** Le scan s'est arrêté tout seul, relevé gardé : pourquoi (voir `ui/interruption`). */
   interruption: RaisonInterruption | null;
+  /** L'iPhone cherche la pièce d'avant ; le scan n'a pas commencé (voir `RoomScanRaccord.swift`). */
+  chercheLaPieceDAvant: boolean;
 
   // Pendant le scan (aperçu temps réel)
   /**
@@ -7537,6 +7539,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     processing: false,
     error: null,
     interruption: null,
+    chercheLaPieceDAvant: false,
     mursDouteux: 0,
     murDouteux: null,
     murValideA: 0,
@@ -12086,6 +12089,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         murDouteux: null,
         trouContour: 0,
         interruption: null,
+        chercheLaPieceDAvant: false,
       });
     },
 
@@ -12130,13 +12134,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }
     },
     // Reprendre, terminer, repartir : la raison de l'arrêt ne vaut que pour cette pause.
-    setPaused: (paused) => set(paused ? { paused } : { paused, interruption: null }),
+    setPaused: (paused) => set(paused ? { paused, chercheLaPieceDAvant: false } : { paused, interruption: null }),
     setProcessing: (processing) => set({ processing }),
     setError: (error) => set({ error }),
     setComplement: (v) => set({ complementEnCours: v }),
 
     applyLiveUpdate: (u) =>
       set({
+        // RoomPlan parle : il est parti, on ne cherche plus.
+        ...(get().chercheLaPieceDAvant ? { chercheLaPieceDAvant: false } : {}),
         wallCount: u.wallCount,
         objectCount: u.objectCount,
         doorCount: u.doorCount,

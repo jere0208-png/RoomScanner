@@ -309,7 +309,7 @@ export interface FilDuRelief {
 export interface ReprisesDuScan {
   interrompu?: boolean;
   /** Ce qu'a rendu l'iPhone : gardé, refusé, ou écarté pour ce défaut. */
-  reunion?: 'gardee' | 'refusee' | 'travers' | 'biais' | 'recouvre';
+  reunion?: 'gardee' | 'refusee' | 'travers' | 'biais' | 'recouvre' | 'origines' | 'etage';
   /** Chaque passage face au précédent : mètres de mur commun, part en travers (%), ouvertures. */
   passages?: {
     coupe: boolean;
@@ -337,9 +337,16 @@ export interface ReprisesDuScan {
     points?: number;
     /** Son refus, en code d'erreur d'ARKit. */
     refus?: number;
+    /**
+     * L'origine a-t-elle bougé une fois RoomPlan parti (voir `SuiteDuMonde`) ?
+     * Les plus grands écarts d'une image à l'autre (cm, degrés), le plus long
+     * trou sans image et la durée du guet (s) ; `raison` : ce qui a fait poser
+     * la pièce à côté.
+     */
+    origine?: { saut: number; tour: number; trou: number; duree: number; raison?: 'saut' | 'tour' | 'trou' | 'zero' };
   };
   retours?: {
-    cause: 'fond' | 'pause' | 'raccord';
+    cause: 'fond' | 'pause';
     /** Secondes hors de l'app. */
     absence: number;
     /** Il s'est cherché, puis retrouvé sans repartir de zéro. */
@@ -1031,7 +1038,8 @@ export const finirLaVeille = (id: number, gel: (ms: number | null) => void): voi
 
 /**
  * Émetteur d'événements du scan : 'onScanUpdate', 'onInstruction',
- * 'onScanError', 'onScanInterrompu', 'onTorche' et 'onEnergie'.
+ * 'onScanError', 'onScanInterrompu', 'onTorche', 'onEnergie', et 'onRaccord'
+ * (`{ cherche }` : l'iPhone cherche la pièce d'avant, le scan n'a pas commencé).
  * iOS émet via le module RoomScanEvents, Android via le DeviceEventEmitter.
  */
 export const scanEvents = new NativeEventEmitter(
@@ -1148,8 +1156,10 @@ export const RoomScan = {
    * (iOS 17) aligne les passages en une structure unique, au lieu de
    * laisser recoller les murs à la main. Rejette sous iOS 16 — l'app
    * garde alors le geste manuel « Ajouter une pièce ».
+   *
+   * Rend vrai s'il cherche d'abord la pièce d'avant : voir 'onRaccord'.
    */
-  startAdditional: (): Promise<void> =>
+  startAdditional: (): Promise<boolean | void> =>
     RoomScanModule?.startAdditionalScan
       ? RoomScanModule.startAdditionalScan()
       : Promise.reject(new Error('Non disponible sur cet appareil')),

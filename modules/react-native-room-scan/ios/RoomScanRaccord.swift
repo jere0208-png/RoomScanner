@@ -128,6 +128,9 @@ struct SuiteDuMonde {
   private(set) var tour: Float = 0
   private(set) var trou = 0.0
   private(set) var duree = 0.0
+  /// RoomPlan est installé : les images se suivent de nouveau. D'ici là, la personne vise encore la porte.
+  var installe: Bool { suivies >= 10 }
+  private var suivies = 0
   private let debut: Double
   private var avant: Regard
   private var allure: (pas: SIMD3<Float>, tour: Float)?
@@ -164,6 +167,7 @@ struct SuiteDuMonde {
     } else if tourne > Self.TOUR {
       raison = .tour
     }
+    suivies = dt < 0.1 ? suivies + 1 : 0
     allure = dt < Self.ELAN ? (pas / dt, angle / dt) : nil
     avant = r
   }

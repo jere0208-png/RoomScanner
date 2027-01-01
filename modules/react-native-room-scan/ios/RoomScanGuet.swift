@@ -16,9 +16,10 @@ final class GuetDuMonde {
 
   var actif: Bool { minuterie != nil }
 
-  /// `dernier` : la place connue juste avant de lancer RoomPlan.
-  func partir(_ session: ARSession, depuis dernier: Regard) {
+  /// `dernier` : la place connue juste avant de lancer RoomPlan. `installe` : une fois, sur le fil principal, quand ses images arrivent.
+  func partir(_ session: ARSession, depuis dernier: Regard, installe: @escaping () -> Void) {
     _ = arreter()
+    var dit = false
     file.sync { suite = SuiteDuMonde(dernier) }
     let t = DispatchSource.makeTimerSource(queue: file)
     t.schedule(deadline: .now() + 1.0 / 30, repeating: 1.0 / 30, leeway: .milliseconds(3))
@@ -26,6 +27,9 @@ final class GuetDuMonde {
       guard let self = self, let session = session, self.suite?.raison == nil else { return }
       let vu = Self.regard(session)
       self.suite?.lire(vu.etat, vu.regard)
+      guard !dit, let s = self.suite, s.installe || s.raison != nil else { return }
+      dit = true
+      DispatchQueue.main.async(execute: installe)
     }
     minuterie = t
     t.resume()

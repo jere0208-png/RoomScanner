@@ -289,7 +289,7 @@ function direLesReprises(r: ReprisesDuScan): string[] {
   const mot = { absent: 'sans image', demarre: 'repart de zéro', relocalise: 'se cherche', limite: 'suivi limité', normal: 'suivi' };
   const out = (r.retours ?? []).map((x) =>
     [
-      `${x.cause === 'fond' ? `Retour après ${x.absence} s` : x.cause === 'raccord' ? 'Départ de la pièce suivante' : 'Reprise après une pause'} : ${x.suivi.map((s) => `${mot[s.etat]} ${v(s.a)} s`).join(', ') || 'rien vu'}`,
+      `${x.cause === 'fond' ? `Retour après ${x.absence} s` : 'Reprise après une pause'} : ${x.suivi.map((s) => `${mot[s.etat]} ${v(s.a)} s`).join(', ') || 'rien vu'}`,
       ...(x.retrouve ? ['s’est retrouvé'] : []),
       x.saut > 50 ? `origine déplacée de ${x.saut} cm` : `origine en place (${x.saut} cm)`,
     ].join(' · '),
@@ -298,14 +298,17 @@ function direLesReprises(r: ReprisesDuScan): string[] {
   if (k) {
     const issues = {
       retrouve: 'pièce d’avant reconnue, même origine',
-      saut: 'pièce d’avant reconnue, puis origine déplacée',
+      saut: 'pièce d’avant reconnue, puis origine perdue',
       delai: 'pièce d’avant pas reconnue, origine neuve',
       coupe: 'interrompu avant de l’avoir reconnue',
       sansCarte: 'pas de carte de la pièce d’avant, origine neuve',
     };
+    const o = k.origine;
+    const perdue = { saut: 'elle a sauté', tour: 'elle a tourné', trou: 'trop longtemps sans image', zero: 'ARKit est reparti de zéro' };
     out.push(
       [
         ...(k.issue ? [`Raccord : ${issues[k.issue]}${k.attente === undefined ? '' : ` (${v(k.attente)} s)`}`] : []),
+        ...(o ? [`origine suivie ${o.duree} s : ${o.saut} cm, ${o.tour}°, ${v(o.trou)} s sans image${o.raison ? `, ${perdue[o.raison]}` : ''}`] : []),
         k.points === undefined ? `pas de carte pour la pièce suivante${k.refus === undefined ? '' : ` (ARKit ${k.refus})`}` : `carte pour la pièce suivante : ${k.points} points`,
       ].join(' · '),
     );
@@ -317,6 +320,8 @@ function direLesReprises(r: ReprisesDuScan): string[] {
       travers: 'écartés, une pièce en travers',
       biais: 'écartés, une cloison de biais',
       recouvre: 'écartés, deux pièces l’une sur l’autre',
+      origines: 'à côté, pas la même origine',
+      etage: 'à côté, d’un autre étage',
     };
     out.push(
       [

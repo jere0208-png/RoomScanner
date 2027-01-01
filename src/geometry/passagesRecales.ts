@@ -11,7 +11,7 @@
  * même mur. Tout le passage tourne et glisse d'un bloc : ses cotes ne changent
  * pas. Sans preuve, ou si elles se contredisent, il reste où il est.
  */
-import type { ObjectData, ScanResult, SurfaceData } from 'react-native-room-scan';
+import type { ObjectData, ScanResult, SurfaceData, VolumeReleve } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
 import { detectRooms, segLength, souderLesMurs, toSegment, type Pt, type WallSeg } from './floorplan';
 
@@ -33,6 +33,8 @@ interface Lot {
   dedans: Map<string, Pt>;
   /** De même, pour ceux de la pièce d'avant, revus : le coin qu'ils font ensemble le dit. */
   revus: Map<string, Pt>;
+  /** Le tour de ses pièces fermées. */
+  contours: Pt[][];
 }
 /** Un tour autour de `c`, puis un pas. */
 interface Pose { angle: number; c: Pt; d: Pt }
@@ -53,8 +55,14 @@ const bouger = (pose: Pose, l: Lot): Lot => {
   const seg = (w: WallSeg) => ({ ...w, a: placer(pose, w.a), b: placer(pose, w.b) });
   const tour: Pose = { angle: pose.angle, c: { x: 0, z: 0 }, d: { x: 0, z: 0 } };
   const tourner = (m: Map<string, Pt>) => new Map([...m].map(([id, n]) => [id, placer(tour, n)]));
-  return { murs: l.murs.map(seg), baies: l.baies.map(seg), dedans: tourner(l.dedans), revus: tourner(l.revus) };
+  return {
+    murs: l.murs.map(seg), baies: l.baies.map(seg), dedans: tourner(l.dedans), revus: tourner(l.revus),
+    contours: l.contours.map((k) => k.map((p) => placer(pose, p))),
+  };
 };
+/** D'où venait ce point, avant que son passage bouge. */
+const reprendre = ({ angle, c, d }: Pose, q: Pt): Pt =>
+  placer({ angle: -angle, c, d: { x: 0, z: 0 } }, { x: q.x - d.x, z: q.z - d.z });
 
 /** Les bornes de `w` le long de `u`, depuis `o`. */
 const bornes = (w: WallSeg, o: Pt, u: Pt): [number, number] => {
@@ -95,7 +103,7 @@ function lotDe(segments: WallSeg[]): Lot {
     const cotes = new Set(coins.map((v) => Math.sign(scal(moins(milieu(v), m), n))));
     if (cotes.size === 1) revus.set(w.id, cotes.has(1) ? n : { x: -n.x, z: -n.z });
   }
-  return { murs, baies: segments.filter((w) => w.type !== 'wall'), dedans, revus };
+  return { murs, baies: segments.filter((w) => w.type !== 'wall'), dedans, revus, contours };
 }
 
 /** Le même mur, vu du même côté : il ne peut pas être de biais sur lui-même. */
@@ -251,6 +259,25 @@ const deplacer = <T extends SurfaceData | ObjectData>(pose: Pose, s: T): T => {
   return { ...s, transform: t };
 };
 
+/** Ce qui n'a pas de nom de mur, et suit quand même sa pièce : un passage déplacé, et le tour de ses pièces, avant. */
+interface Parti { pose: Pose; contours: Pt[][] }
+const chez = (partis: Parti[], p: Pt) => partis.find((x) => x.contours.some((c) => pointInPolygon(p, c)));
+
+/** La carte du plafond, chaque carreau avec sa pièce ; celui qu'elle quitte n'a plus été vu. */
+function volumeSuivi(v: VolumeReleve, partis: Parti[]): VolumeReleve {
+  const lire = (p: Pt) => {
+    const [i, j] = [Math.floor((p.x - v.minX) / v.pas), Math.floor((p.z - v.minZ) / v.pas)];
+    return i >= 0 && i < v.cols && j >= 0 && j < v.rows ? v.plafond[j * v.cols + i] : 0;
+  };
+  const plafond = v.plafond.map((h, k) => {
+    const q = { x: v.minX + ((k % v.cols) + 0.5) * v.pas, z: v.minZ + (Math.floor(k / v.cols) + 0.5) * v.pas };
+    const venu = partis.find((x) => x.contours.some((c) => pointInPolygon(reprendre(x.pose, q), c)));
+    if (venu) return lire(reprendre(venu.pose, q));
+    return h !== 0 && chez(partis, q) ? 0 : h;
+  });
+  return { ...v, plafond };
+}
+
 /**
  * LE RELEVÉ, SES PASSAGES ACCORDÉS. `r.lots` : ce que chaque scan a vu, dans
  * l'ordre ; le premier ne bouge jamais, le plan est posé sur lui. Une surface
@@ -265,15 +292,19 @@ export function passagesRecales(r: ScanResult): ScanResult {
   const murs = surfaces.filter((s) => s.type === 'wall');
   if (murs.filter((s) => lotDUn(s.id) < 0).length > 0.2 * murs.length) return r;
   const poses = new Map<number, Pose>();
+  const partis: Parti[] = [];
   let avant: Lot | null = null;
   lots.forEach((ids, i) => {
     const lu = lotDe(surfaces.filter((s) => ids.has(s.id)).map((s) => toSegment(s)));
     if (lu.murs.length === 0) return;
     const pose = avant && poseDe(lu, avant);
-    if (pose) poses.set(i, pose);
+    if (pose) {
+      poses.set(i, pose);
+      partis.push({ pose, contours: lu.contours });
+    }
     const pose2 = pose ? bouger(pose, lu) : lu;
     avant = avant
-      ? { murs: [...avant.murs, ...pose2.murs], baies: [...avant.baies, ...pose2.baies], dedans: new Map([...avant.dedans, ...pose2.dedans]), revus: avant.revus }
+      ? { murs: [...avant.murs, ...pose2.murs], baies: [...avant.baies, ...pose2.baies], dedans: new Map([...avant.dedans, ...pose2.dedans]), revus: avant.revus, contours: avant.contours }
       : pose2;
   });
   if (poses.size === 0) return r;
@@ -291,5 +322,20 @@ export function passagesRecales(r: ScanResult): ScanResult {
     }
     return { ...s, coins };
   });
-  return { ...r, surfaces: surfaces.map(poser), objects: (r.objects ?? []).map(poser), ...(sols ? { sols } : {}) };
+  const suivre = (p: Pt) => {
+    const x = chez(partis, p);
+    return x ? placer(x.pose, p) : p;
+  };
+  const trajet = r.trajet?.slice();
+  for (let i = 0; trajet && i + 1 < trajet.length; i += 2) {
+    const p = suivre({ x: trajet[i], z: trajet[i + 1] });
+    [trajet[i], trajet[i + 1]] = [p.x, p.z];
+  }
+  const volume = r.maillage?.volume;
+  return {
+    ...r, surfaces: surfaces.map(poser), objects: (r.objects ?? []).map(poser), ...(sols ? { sols } : {}),
+    ...(trajet ? { trajet } : {}),
+    ...(r.sections ? { sections: r.sections.map((s) => ({ ...s, ...suivre(s) })) } : {}),
+    ...(volume ? { maillage: { ...r.maillage!, volume: volumeSuivi(volume, partis) } } : {}),
+  };
 }

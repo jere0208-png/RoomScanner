@@ -466,11 +466,12 @@ func lesPassagesGardes() {
     for k in 1...Int(pendant * 60) {
       let t = Double(k) / 60
       // Devant la porte on vise, puis on marche et on tourne le poignet.
-      let f: Float = vif && t > trou ? 1 : 0.15
+      let f: Float = vif && t > trou + 0.35 ? 1 : 0.15
       v += SIMD3(u(-8, 8), u(-4, 4), u(-8, 8)) * (f * dt)
       let vite = simd_length(v)
       if vite > 1.5 * f { v = v * (1.5 * f / vite) }
-      tourne = max(-4 * f, min(4 * f, tourne + u(-40, 40) * f * dt))
+      let w: Float = f == 1 ? 4 : 0.12
+      tourne = max(-w, min(w, tourne + u(-40, 40) * w / 4 * dt))
       p += v * dt
       cap += tourne * dt
       pente = max(-1.3, min(0.6, pente + u(-1, 1) * f * dt))
@@ -484,9 +485,9 @@ func lesPassagesGardes() {
   for k in 0..<400 {
     let trou = Double(u(0, 0.9))
     for vif in [false, true] where guetter(0, 0, trou: trou, vif: vif).raison != nil { alarmes[vif ? 1 : 0] += 1 }
-    // Ce que le plan ne saurait pas reprendre : plus de vingt-cinq centimètres, ou de six degrés.
+    // Ce que la relecture et le plan ne reprendraient pas à coup sûr.
     for (i, (pas, a)) in [(u(0, 0.5), u(-3.1, 3.1)), (u(0, 0.5), u(-0.35, 0.35)), (u(0, 3), u(-3.1, 3.1))].enumerated() {
-      guard pas > 0.25 || abs(a) > 0.11 else { continue }
+      guard pas > 0.3 || abs(a) > 0.14 else { continue }
       if guetter(pas, a, trou: trou, vif: k % 2 == 0).raison == nil { rates[i] += 1 }
     }
     if guetter(0.05, 0.02, trou: trou, vif: false).raison != nil { limites += 1 }

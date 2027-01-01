@@ -150,7 +150,8 @@ export async function demarrerComplement(): Promise<void> {
     d'un autre client. Sans les passages du plan à l'écran, on scanne à
     neuf, et la pièce s'ajoute à côté (voir `finalizeMerge`).
   */
-  if (st.passagesDuPlanOuvert()) await RoomScan.startAdditional();
+  let cherche = false;
+  if (st.passagesDuPlanOuvert()) cherche = (await RoomScan.startAdditional()) === true;
   else {
     garderLesPassagesDuPlan();
     try {
@@ -161,6 +162,8 @@ export async function demarrerComplement(): Promise<void> {
     }
   }
   st.setComplement(true);
+  // Sa première image le dit déjà (voir `ScanScreen`).
+  if (cherche) useScanStore.setState({ chercheLaPieceDAvant: true });
   st.setScreen('scan');
   st.setScanning(true);
   st.setPaused(false);
@@ -295,8 +298,9 @@ export async function refaireLeReleve(): Promise<void> {
   enRefait = { fin, jeton, astuces };
   st.setError(null);
   st.beginScan();
+  let cherche = false;
   try {
-    if (additif) await RoomScan.startAdditional();
+    if (additif) cherche = (await RoomScan.startAdditional()) === true;
     else await RoomScan.start();
   } catch (e) {
     rienNeDemarre();
@@ -304,6 +308,7 @@ export async function refaireLeReleve(): Promise<void> {
   }
   if (fin.genre === 'etage') st.scannerUnEtage(fin.niveau);
   st.setComplement(complement);
+  if (cherche) useScanStore.setState({ chercheLaPieceDAvant: true });
   st.setScreen('scan');
   st.setScanning(true, true);
   st.setPaused(false);
@@ -634,6 +639,13 @@ export function useRoomScan() {
       scanEvents.addListener('onScanError', (e: { message: string }) =>
         useScanStore.getState().setError(e.message),
       ),
+      // Trouvée ou non, le scan commence : une vibration, et l'écran change de phrase.
+      scanEvents.addListener('onRaccord', (e: { cherche?: boolean }) => {
+        const s = useScanStore.getState();
+        if (!s.scanning || s.paused || s.processing || s.chercheLaPieceDAvant === !!e?.cherche) return;
+        useScanStore.setState({ chercheLaPieceDAvant: !!e?.cherche });
+        if (!e?.cherche) haptic('leger');
+      }),
       /*
         LA SESSION EST TOMBÉE, LE RELEVÉ EST GARDÉ : on passe en pause au lieu
         d'annoncer un échec. Reprendre ou terminer, comme après un appel.
