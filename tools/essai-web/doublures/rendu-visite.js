@@ -49,6 +49,15 @@ function imageDuJour(j) { if (!j) { blanc = blanc || new THREE.DataTexture(new U
   const t = new THREE.DataTexture(j.pixels, j.largeur, j.hauteur, THREE.RGBAFormat); t.colorSpace = S; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
 
 const FORCE_SOLEIL = '0.60', MURS_DU_REFLET = '0.80', ECLAT_BAIE = '2.4', ECLAT_LAMPE = '2.4';
+/** Le soleil des sols, vu de dessus (voir `soleilVuDeDessus`, Swift) : un tapis le lit, lui aussi. */
+function soleilVuDeDessus(sols, jour) { const T = []; for (let i = 0, r = 0; i + 6 <= sols.length;) { const n = sols[i + 5]; i += 6; for (let t = 0; t < n; t++, i += 9, r += 6) T.push([i, r]); }
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [s] of T) for (let k = 0; k < 3; k++) { x0 = Math.min(x0, sols[s + k * 3]); x1 = Math.max(x1, sols[s + k * 3]); z0 = Math.min(z0, sols[s + k * 3 + 2]); z1 = Math.max(z1, sols[s + k * 3 + 2]); }
+  const pas = Math.max(0.05, Math.max(x1 - x0, z1 - z0) / 1024), l = Math.ceil((x1 - x0) / pas), h = Math.ceil((z1 - z0) / pas), vu = new Uint8Array(l * h * 4); const u = jour.uvSols;
+  for (const [s, r] of T) { const [ax, , az, bx, , bz, cx, , cz] = Array.from(sols.slice(s, s + 9)); const det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(det) < 1e-6) continue;
+    const borne = (v, m) => Math.max(0, Math.min(m - 1, Math.floor(v))); for (let b = borne((Math.min(az, bz, cz) - z0) / pas, h); b <= borne((Math.max(az, bz, cz) - z0) / pas, h); b++) for (let a = borne((Math.min(ax, bx, cx) - x0) / pas, l); a <= borne((Math.max(ax, bx, cx) - x0) / pas, l); a++) {
+      const x = x0 + (a + 0.5) * pas - cx, z = z0 + (b + 0.5) * pas - cz, p = ((bz - cz) * x + (cx - bx) * z) / det, q = ((cz - az) * x + (ax - cx) * z) / det, w = 1 - p - q; if (p < -0.01 || q < -0.01 || w < -0.01) continue;
+      const m = Math.floor((u[r] * p + u[r + 2] * q + u[r + 4] * w) * jour.largeur), n = Math.floor((u[r + 1] * p + u[r + 3] * q + u[r + 5] * w) * jour.hauteur); vu[(b * l + a) * 4] = jour.pixels[(n * jour.largeur + m) * 4 + 3]; } }
+  const t = new THREE.DataTexture(vu, l, h, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { image: t, cadre: new THREE.Vector4(x0, z0, 1 / (l * pas), 1 / (h * pas)) }; }
 export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
   const pose = (geom, mat, ordre = 0) => { const m = new THREE.Mesh(geom, mat); m.renderOrder = ordre; g.add(m); return m; };
   const carteDuJour = imageDuJour(jour); const n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -64,6 +73,7 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
     const u = { carte: { value: m ? (m === 2 && jour ? carreaux(t) : sol(m, t)) : blancPlein() }, poli: { value: jour ? (m === 2 ? 1 : m === 1 ? 0.5 : 0) : 0 } };
     if (jour) { const c = baiesDuSol(jour.baies, d.slice(i, i + N * 9)); u.bC = { value: c.map((w) => new THREE.Vector4(w[0], w[1], w[2], w[5])) }; u.bL = { value: foyersDuSol(p.foyers || [], d.slice(i, i + N * 9)).map((w) => new THREE.Vector4(...w)) }; u.bU = { value: c.map((w) => new THREE.Vector4(w[3], w[4], Math.hypot(w[3], w[4]) || 1, 0)) }; }
     i += N * 9; pose(geom, peau(true, u)); }
+  const auSoleil = jour && soleilVuDeDessus(d, jour);
   const q = (jour && jour.meubles) || p.meubles || []; const or = (jour && jour.ambres) || []; let premier = 0;
   for (let k = 0; k + 8 <= q.length;) { const [brut, R, V, B, ru, me, nS, nI] = q.slice(k, k + 8); k += 8; const c = brut % 100; const pos = [], nor = [], uv = [], col = [];
     for (let i = 0; i < nS; i++) { const o = k + i * 8; pos.push(q[o], q[o + 1], q[o + 2]); nor.push(q[o + 3], q[o + 4], q[o + 5]); uv.push(...(c === 1 ? uvBois(q[o], q[o + 1], q[o + 2], q[o + 7]) : [q[o + 6], q[o + 7]])); const j = c === 9 ? 1 : Math.max(0, Math.min(3, q[o + 6])); const a = or[premier + i] || 0; col.push(j, j * (1 - 0.14 * a), j * (1 - 0.34 * a)); }
@@ -80,8 +90,10 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois }) {
     if (me > 0.3 && me < 0.99) { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${METAL}\n#include <opaque_fragment>`); }; mat.customProgramCacheKey = () => 'metal'; mat.metalness = me; mat.roughness = ru; pose(geom, mat); continue; }
     const plafond = 'outgoingLight = min(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * 1.15);';
     const regle = c === 8 ? `outgoingLight = min(mix(diffuseColor.rgb, outgoingLight + diffuseColor.rgb * 0.16, 0.35), diffuseColor.rgb); ${LUSTRE}` : c === 3 ? VERRE : c === 4 ? plafond : c === 7 ? `${plafond} outgoingLight += diffuseColor.rgb * 0.22;` : `outgoingLight += diffuseColor.rgb * 0.16; ${c === 2 ? TISSU : `${EPAULE} ${LUSTRE}`}`;
-    mat.roughness = ru; mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${regle}\n#include <opaque_fragment>`); };
-    mat.customProgramCacheKey = () => `regle${c}`; pose(geom, mat, c === 3 ? 6 : 0); }
+    const tapis = auSoleil && c === 2 && pos.some((y, i) => i % 3 === 1 && y > -0.01 && y < 0.04 && nor[i] > 0.8);
+    const auTapis = tapis ? `{ vec3 lieu = cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz; float a = texture2D(soleil, (lieu.xz - cadre.xy) * cadre.zw).r * step(0.8, (vec4(normal, 0.) * viewMatrix).y); outgoingLight += diffuseColor.rgb * vec3(1., 0.93, 0.80) * (${FORCE_SOLEIL} * smoothstep(0.25, 0.75, a)); }` : '';
+    mat.roughness = ru; mat.onBeforeCompile = (s) => { if (tapis) { s.uniforms.soleil = { value: auSoleil.image }; s.uniforms.cadre = { value: auSoleil.cadre }; s.fragmentShader = `uniform sampler2D soleil; uniform vec4 cadre;\n${s.fragmentShader}`; } s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${regle}${auTapis}\n#include <opaque_fragment>`); };
+    mat.customProgramCacheKey = () => `regle${c}${tapis ? 'tapis' : ''}`; pose(geom, mat, c === 3 ? 6 : 0); }
   if (p.aretes && p.aretes.length) { const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(p.aretes, 3)); const l = new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color: new THREE.Color().setRGB(0.33, 0.31, 0.29, S), transparent: true, opacity: jour ? 0.08 : 0.42, depthWrite: false })); l.renderOrder = 3; g.add(l); }
 }
 const surCeSol = (tris, x, z) => { for (let t = 0; t + 9 <= tris.length; t += 9) { const s = [0, 1, 2].map((a) => { const i = t + a * 3, j = t + ((a + 1) % 3) * 3; return (tris[j] - tris[i]) * (z - tris[i + 2]) - (tris[j + 2] - tris[i + 2]) * (x - tris[i]); }); if (s.every((v) => v >= 0) || s.every((v) => v <= 0)) return true; } return false; };

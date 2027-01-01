@@ -60,6 +60,14 @@ struct JourCuit {
   let baies: [Float]
   /// Douze nombres par foyer de luminaire (voir `foyersEnNombres`, en JavaScript).
   let foyers: [Float]
+  /// Le soleil des sols, vu de dessus (voir `soleilVuDeDessus`).
+  let soleil: SoleilAuSol?
+}
+
+/// Une image du logement vu de dessus, et son cadre : le coin (x, z), puis l'inverse de ses côtés.
+struct SoleilAuSol {
+  let image: MTLTexture
+  let cadre: SCNVector4
 }
 
 extension RoomScanVisite {
@@ -99,7 +107,8 @@ extension RoomScanVisite {
     guard let image = imageDuJour(pixels, largeur: largeur, hauteur: hauteur) else { return nil }
     return JourCuit(
       image: image, uvMaillage: uvMaillage, uvSols: uvSols, meubles: eclaires, ambres: ambres, baies: trous,
-      foyers: foyers)
+      foyers: foyers,
+      soleil: soleilVuDeDessus(sols, uvSols, pixels, largeur: largeur, hauteur: hauteur))
   }
 
   private static let carteGraphique = MTLCreateSystemDefaultDevice()
@@ -109,15 +118,78 @@ extension RoomScanVisite {
    * c'est le soleil (voir `nuanceurDuJour`). Une image du système l'aurait multipliée au
    * reste, et perdu l'ombre ; posée telle quelle, elle épargne aussi une copie.
    */
-  private static func imageDuJour(_ pixels: [UInt8], largeur: Int, hauteur: Int) -> MTLTexture? {
+  private static func imageDuJour(
+    _ pixels: [UInt8], largeur: Int, hauteur: Int, gris: Bool = false
+  ) -> MTLTexture? {
     let d = MTLTextureDescriptor.texture2DDescriptor(
-      pixelFormat: .rgba8Unorm_srgb, width: largeur, height: hauteur, mipmapped: false)
+      pixelFormat: gris ? .r8Unorm : .rgba8Unorm_srgb, width: largeur, height: hauteur, mipmapped: false)
     d.usage = .shaderRead
     d.storageMode = .shared
     guard let t = carteGraphique?.makeTexture(descriptor: d) else { return nil }
     t.replace(
-      region: MTLRegionMake2D(0, 0, largeur, hauteur), mipmapLevel: 0, withBytes: pixels, bytesPerRow: largeur * 4)
+      region: MTLRegionMake2D(0, 0, largeur, hauteur), mipmapLevel: 0, withBytes: pixels, bytesPerRow: largeur * (gris ? 1 : 4))
     return t
+  }
+
+  /**
+   * LE SOLEIL PASSE SUR LE TAPIS. Il s'arrêtait à son bord : un tapis est un meuble, il ne lit pas
+   * l'image du sol. On la lui donne vue de dessus, un point tous les cinq centimètres ; seules les
+   * étoffes posées à plat la lisent (voir `nuanceurTapis`). Rien si aucun sol n'est au soleil.
+   */
+  private static func soleilVuDeDessus(
+    _ sols: [Float], _ uv: [Float], _ pixels: [UInt8], largeur: Int, hauteur: Int
+  ) -> SoleilAuSol? {
+    var tris: [(Int, Int)] = []  // où commence le triangle dans `sols`, et dans `uv`
+    var i = 0
+    while i + 6 <= sols.count {
+      let brut: Float = sols[i + 5]
+      let n: Int = brut > 0 && brut < 1e6 ? Int(brut) : 0
+      i += 6
+      guard n > 0, i + n * 9 <= sols.count, (tris.count + n) * 6 <= uv.count else { break }
+      for t in 0..<n { tris.append((i + t * 9, tris.count * 6)) }
+      i += n * 9
+    }
+    var (x0, x1, z0, z1): (Float, Float, Float, Float) = (.infinity, -.infinity, .infinity, -.infinity)
+    for (s, _) in tris {
+      for k in 0..<3 {
+        x0 = min(x0, sols[s + k * 3]); x1 = max(x1, sols[s + k * 3])
+        z0 = min(z0, sols[s + k * 3 + 2]); z1 = max(z1, sols[s + k * 3 + 2])
+      }
+    }
+    guard x1 - x0 > 0.1, z1 - z0 > 0.1, x1 - x0 < 150, z1 - z0 < 150 else { return nil }
+    let pas: Float = max(0.05, max(x1 - x0, z1 - z0) / 1024)
+    let l = Int(((x1 - x0) / pas).rounded(.up))
+    let h = Int(((z1 - z0) / pas).rounded(.up))
+    var vu = [UInt8](repeating: 0, count: l * h)
+    var utile = false
+    for (s, u) in tris {
+      let (ax, az, bx, bz) = (sols[s], sols[s + 2], sols[s + 3], sols[s + 5])
+      let (cx, cz) = (sols[s + 6], sols[s + 8])
+      let det: Float = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
+      guard abs(det) > 1e-6 else { continue }
+      let a0 = max(0, Int((min(ax, bx, cx) - x0) / pas)), a1 = min(l - 1, Int((max(ax, bx, cx) - x0) / pas))
+      let b0 = max(0, Int((min(az, bz, cz) - z0) / pas)), b1 = min(h - 1, Int((max(az, bz, cz) - z0) / pas))
+      guard a0 <= a1, b0 <= b1 else { continue }
+      for b in b0...b1 {
+        for a in a0...a1 {
+          let x: Float = x0 + (Float(a) + 0.5) * pas - cx
+          let z: Float = z0 + (Float(b) + 0.5) * pas - cz
+          let p: Float = ((bz - cz) * x + (cx - bx) * z) / det
+          let q: Float = ((cz - az) * x + (ax - cx) * z) / det
+          let r: Float = 1 - p - q
+          if p < -0.01 || q < -0.01 || r < -0.01 { continue }
+          let m = Int((uv[u] * p + uv[u + 2] * q + uv[u + 4] * r) * Float(largeur))
+          let n = Int((uv[u + 1] * p + uv[u + 3] * q + uv[u + 5] * r) * Float(hauteur))
+          guard m >= 0, n >= 0, m < largeur, n < hauteur else { continue }
+          let soleil = pixels[(n * largeur + m) * 4 + 3]
+          vu[b * l + a] = soleil
+          if soleil > 64 { utile = true }
+        }
+      }
+    }
+    guard utile, let image = imageDuJour(vu, largeur: l, hauteur: h, gris: true) else { return nil }
+    return SoleilAuSol(
+      image: image, cadre: SCNVector4(x: x0, y: z0, z: 1 / (Float(l) * pas), w: 1 / (Float(h) * pas)))
   }
 
   // ------------------------------------------------------------- matières

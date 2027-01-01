@@ -636,6 +636,21 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     _output.color.rgb = mix(_output.color.rgb, _surface.diffuse.rgb * 1.02, 0.72 * voile);
     """
 
+  /// Une étoffe posée au sol, et la tache de soleil qui la traverse (voir `soleilVuDeDessus`).
+  private static let nuanceurTapis = nuanceurTissu.replacingOccurrences(
+    of: "#pragma body", with: """
+      #pragma arguments
+      texture2d<float, access::sample> soleil;
+      float4 cadre;
+      #pragma body
+      """) + """
+
+    float3 lieuTapis = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
+    constexpr sampler lecture(coord::normalized, filter::linear, address::clamp_to_edge);
+    float touche = soleil.sample(lecture, (lieuTapis.xz - cadre.xy) * cadre.zw).r * step(0.8, normaleTissu.y);
+    _output.color.rgb += _surface.diffuse.rgb * float3(1.0, 0.93, 0.80) * (0.60 * smoothstep(0.25, 0.75, touche));
+    """
+
   /*
     UNE PORTE BLANCHE EST BLANCHE COMME LA PLINTHE. Son jour est déjà dans sa
     teinte (`jourDesSommets`), comme celui des murs ; les lampes fixes, faibles
@@ -1661,7 +1676,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.meubles) {
-      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, ambres: cuit?.ambres ?? [], choix: c.choix, ombrePortee: c.baies.isEmpty)
+      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, ambres: cuit?.ambres ?? [], soleil: cuit?.soleil, choix: c.choix, ombrePortee: c.baies.isEmpty)
       o.hors = c.hors
     }
     return o
@@ -2176,7 +2191,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   /** Les meubles : un nœud par matière, toutes les pièces de la scène dedans. */
   private static func noeudsDesMeubles(
-    _ v: [Float], ambres: [Float], choix: Rendu, ombrePortee: Bool
+    _ v: [Float], ambres: [Float], soleil: SoleilAuSol? = nil, choix: Rendu, ombrePortee: Bool
   ) -> [SCNNode] {
     var k = 0
     var rang = 0  // le rang du premier sommet du groupe, dans `ambres`
@@ -2225,7 +2240,13 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       var sources = [positions, normales, uvs]
       if code != 9, let jour = Self.jourDesSommets(v, debut: debut, nS: nS, ambres: ambres, premier: premier) { sources.append(jour) }
       let g = SCNGeometry(sources: sources, elements: [element])
-      g.materials = [materiauDuMeuble(code, teinte, rugosite, metal, choix: choix)]
+      let matiere = materiauDuMeuble(code, teinte, rugosite, metal, choix: choix)
+      if code == 2, let s = soleil, Self.poseAuSol(v, debut: debut, nS: nS) {
+        matiere.shaderModifiers = [.fragment: Self.nuanceurTapis]
+        matiere.setValue(SCNMaterialProperty(contents: s.image), forKey: "soleil")
+        matiere.setValue(NSValue(scnVector4: s.cadre), forKey: "cadre")
+      }
+      g.materials = [matiere]
       let n = SCNNode(geometry: g)
       // Ce qui se pose PAR-DESSUS le reste — l'ombre, le verre — passe après.
       if code == 9 { n.renderingOrder = 5 }
@@ -2246,6 +2267,15 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     if let lisere = noeudDeContour(coque) { out.append(lisere) }
     if let porteur = ombre.noeud() { out.append(porteur) }
     return out
+  }
+
+  /// Un tapis : des sommets qui regardent le ciel, à moins de quatre centimètres du sol.
+  private static func poseAuSol(_ v: [Float], debut: Int, nS: Int) -> Bool {
+    for i in 0..<nS {
+      let b = debut + i * 8
+      if v[b + 4] > 0.8, v[b + 1] > -0.01, v[b + 1] < 0.04 { return true }
+    }
+    return false
   }
 
   /*
