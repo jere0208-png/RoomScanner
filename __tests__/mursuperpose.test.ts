@@ -18,6 +18,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 import { epaisseurDe, niveauDe, pointOnSeg, roomParts, segLength, type Pt, type WallSeg } from '../src/geometry/floorplan';
 import { appartementExemple } from '../src/data/exemple';
+import { remettreLesMurs } from '../src/geometry/planRepare';
 import { lireLeGeste } from '../src/geometry/traceMurs';
 import { cloreLeGesteDansLHistorique, useScanStore } from '../src/store/scanStore';
 import { superposes } from '../tools/epreuves/superposes';
@@ -336,5 +337,61 @@ describe('recomposer les pièces ne rabat pas un mur sur un autre (graine 123457
     const z = [9.774482082109898, 1.6847986305691298, -0.5715223546139896];
     st().poserLeTrace([PX(x[0], z[0]), PX(x[1], z[0]), PX(x[1], z[1]), PX(x[2], z[1]), PX(x[2], z[2])], { ferme: true, epaisseur: 0.07, accroche: false });
     expect(superposes(st().walls, 0.025, 0.07, 0.015)).toEqual([]);
+  });
+});
+
+describe('un plan déjà abîmé se rouvre réparé', () => {
+  beforeAll(() => { angle = 0; });
+  /** Ce que l'ancienne app laissait : un second mur, du milieu du premier à 1,50 m au-delà. */
+  const abimer = (plus: Partial<WallSeg> = {}) => {
+    maison();
+    useScanStore.setState({
+      walls: [...st().walls, mur('double', 2.5, 8, 5.5, 8, { auNu: true, ...plus }), mur('double2', 2, 0, 9.5, 0, { auNu: true, ...plus })],
+    });
+    return { walls: st().walls, openings: st().openings, rooms: st().rooms, fixtures: st().fixtures };
+  };
+  const aire = (x: { walls: WallSeg[]; rooms: unknown[] }) => roomParts(x.walls, x.rooms as never).filter((p) => p.surface?.exact).map((p) => p.surface!.area.toFixed(2)).sort();
+
+  it('les murs dessinés en partie l’un sur l’autre n’en font qu’un, et rien ne se perd', () => {
+    const casse = abimer();
+    const avant = porte();
+    const sols = aire(casse);
+    const sain = remettreLesMurs(casse);
+    expect(superposes(sain.walls)).toEqual([]);
+    expect(aire(sain)).toEqual(sols);
+    useScanStore.setState(sain as never);
+    expect(porte()).toEqual(avant);
+    for (const p of [P(5.2, 8), P(9.2, 0)]) expect(couvert(p)).toBe(true);
+    // Rouvert, il ne change plus.
+    expect(remettreLesMurs(sain)).toBe(sain);
+  });
+
+  it('le tour qui repassait par son coin : son côté posé deux fois n’en fait plus qu’un, la pièce garde son sol', () => {
+    const coins = [P(0, 0), P(4, 0), P(4, 3), P(1, 3)];
+    const c = (i: number, j: number, id: string): WallSeg => ({ id, type: 'wall', a: coins[i], b: coins[j], height: 2.5, yCenter: 1.25, auNu: true });
+    const casse = {
+      walls: [c(0, 1, 'aller'), c(1, 2, 'p1'), c(2, 3, 'p2'), c(3, 1, 'p3'), c(1, 0, 'retour')],
+      rooms: [{ id: 'room-1', name: 'Bureau', wallIds: ['aller', 'p1', 'p2', 'p3', 'retour'] }],
+      fixtures: [{ id: 'pc', kind: 'prise', wallId: 'retour', along: 1, height: 0.25, side: 1 }],
+    };
+    const sain = remettreLesMurs(casse);
+    expect(sain.walls).toHaveLength(4);
+    expect(superposes(sain.walls)).toEqual([]);
+    // La prise garde son numéro, et sa place : à 1 m de l'ancien départ.
+    const pc = sain.fixtures[0];
+    const w = sain.walls.find((x) => x.id === pc.wallId)!;
+    const k = pc.along / segLength(w);
+    const ou = { x: w.a.x + (w.b.x - w.a.x) * k, z: w.a.z + (w.b.z - w.a.z) * k };
+    expect(Math.hypot(ou.x - P(3, 0).x, ou.z - P(3, 0).z)).toBeLessThan(0.01);
+    const sol = roomParts(sain.walls, sain.rooms as never)[0].surface!;
+    expect(sol.area).toBeGreaterThan(3.5);
+    expect(sol.area).toBeLessThan(4.5);
+  });
+
+  it('deux murs qui ne disent pas la même chose restent comme on les a trouvés', () => {
+    for (const plus of [{ epaisseur: 0.2 }, { height: 1.1, yCenter: 0.55 }, { auNu: undefined }]) {
+      const casse = abimer(plus);
+      expect(remettreLesMurs(casse)).toBe(casse);
+    }
   });
 });
