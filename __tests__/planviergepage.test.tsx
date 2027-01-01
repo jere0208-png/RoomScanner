@@ -9,7 +9,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 import React from 'react';
-import { Image, ScrollView } from 'react-native';
+import { Dimensions, Image, ScrollView } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { PlanViergePage } from '../src/screens/result/PlanViergePage';
 import { RoomChoice } from '../src/components/RoomChoice';
@@ -41,7 +41,8 @@ describe('la page du plan vierge', () => {
     act(() => libre.props.onPress());
     expect(surMesure).toHaveBeenCalledTimes(1);
     const textes = t.root.findAll((n) => typeof n.type === 'string' && typeof n.children[0] === 'string').map((n) => n.children.join(''));
-    expect(textes.slice(0, 7)).toEqual(['Un logement meublé', 'Studio', '30 m²', 'T2', '1 chambre · 46 m²', 'T3', '2 chambres · 64 m²']);
+    // L'écran d'essai est en grands caractères : deux lignes, lues ici comme une.
+    expect(textes.slice(0, 7).map((x) => x.replace('\n', ' · '))).toEqual(['Un logement meublé', 'Studio', '30 m²', 'T2', '1 chambre · 46 m²', 'T3', '2 chambres · 64 m²']);
     expect(textes.join(' ')).toContain('Une pièce');
     const t2 = t.root.findAll((n) => n.props.accessibilityLabel === 'T2, 1 chambre · 46 m²' && typeof n.props.onPress === 'function')[0];
     act(() => t2.props.onPress());
@@ -49,4 +50,20 @@ describe('la page du plan vierge', () => {
     act(() => t.unmount());
   });
 
+  // Le point restait pendu en bout de ligne : « 1 chambre · / 46 m² ».
+  it.each([
+    [1, '1 chambre · 46 m²'],
+    [1.3, '1 chambre\n46 m²'],
+  ])('sous T2, caractères × %s : une ligne entière, ou deux sans point pendu', (fontScale, attendu) => {
+    const avant = Dimensions.get('window');
+    act(() => Dimensions.set({ window: { ...avant, fontScale } }));
+    let t!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      t = TestRenderer.create(<PlanViergePage onLogement={jest.fn()} onChoose={jest.fn()} onSurMesure={jest.fn()} />);
+    });
+    const textes = t.root.findAll((n) => typeof n.type === 'string' && typeof n.children[0] === 'string').map((n) => n.children.join(''));
+    expect(textes[4]).toBe(attendu);
+    act(() => t.unmount());
+    act(() => Dimensions.set({ window: avant }));
+  });
 });
