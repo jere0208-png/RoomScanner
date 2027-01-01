@@ -63,11 +63,14 @@ const PIECE = (nom) => async (t) => { await t.page.evaluate((nom) => {
   chercher(f.stateNode.current).onSelectRoom(window.essai.scan.getState().rooms.find((r) => r.name === nom).id); }, nom); await t.attendre(1100); };
 const VOIR = (nom) => async (t) => { await t.page.getByLabel(nom, { exact: true }).last().scrollIntoViewIfNeeded({ timeout: 5000 }); await t.attendre(700); };
 /** À plusieurs : on choisit, on tire l'ensemble. */
+/** Ce que le doigt rencontre à l'endroit d'un bouton, et si l'appui lui est coupé en route. */
+const SOUS = (nom) => async (t) => { const b = await t.page.getByLabel(nom, { exact: true }).last().boundingBox(); console.log('sous', nom, JSON.stringify(b), await t.page.evaluate(([x, y]) => { for (const e of ['touchstart', 'touchend', 'touchcancel', 'scroll', 'click']) document.addEventListener(e, (v) => console.log('EVT', e, v.target.getAttribute && v.target.getAttribute('aria-label'), v.target.scrollLeft), true); return document.elementsFromPoint(x, y).slice(0, 6).map((e) => e.tagName + ':' + (e.getAttribute('aria-label') || '') + ':' + getComputedStyle(e).pointerEvents).join(' > '); }, [b.x + b.width / 2, b.y + b.height / 2])); t.page.on('console', (m) => /^EVT/.test(m.text()) && console.log(m.text())); };
 const LOTS = {
   meuble: [
     ['393 375 se se-gros sombre', 'table', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), ['fiche'], VOIR('Mesures du meuble'), 'Mesures du meuble', 1200, ['mesures'], 'Fermer les mesures', 1200, ['revenu'], 'Choisir plusieurs meubles', 1200, PRENDRE('canape2'), ['plusieurs']]],
     ['se-gros', 'bas', { exemple: true }, ['2D', 1200, POUSSER(0, 190), 'Édition', 1200, ['avant'], PRENDRE('ll'), ['fiche'], VOIR('Mesures du meuble'), 'Mesures du meuble', 1200, ['mesures'], 'Fermer les mesures', 1200, 'Fermer la sélection', 900, ['ferme']]],
     ['393', 'sortes', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('chaise'), ['chaise'], PRENDRE('lit140'), ['lit'], PRENDRE('wc'), ['wc'], PRENDRE('frigo'), ['frigo'], PRENDRE('biblio'), ['biblio']]],
+    ['se-gros', 'fleche', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), 'Voir les autres gestes', 1200, ['suite'], SOUS('Mesures du meuble'), 'Mesures du meuble', 1200, ['mesures']]],
     ['393 se-gros sombre', 'fige', { exemple: true }, ['2D', 1200, 'Édition', 1200, async (t) => { await t.page.evaluate(() => { const g = window.essai.scan.getState(); g.verrouillerMeuble(g.objects.find((o) => o.modele === 'tableRepas').id, true); }); await t.attendre(500); }, PRENDRE('tableRepas'), ['verrouille']]],
   ],
   geste: [
