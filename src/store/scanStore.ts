@@ -147,6 +147,7 @@ import {
   niveauxPresents,
   niveauDeReference,
   recollerApresRetrait,
+  soucheDuMur,
   souderLesRecouvrements,
   contourAuNu,
   filtrerAuNiveau,
@@ -2188,6 +2189,19 @@ function migrateSave(entree: SavedScan): SavedScan {
   */
   return estampille(brut) ? s : { ...s, schema: SCHEMA_PLAN };
 }
+
+/**
+ * DEUX MORCEAUX BOUT À BOUT, UN SEUL MUR : dessinés l'un et l'autre, ou coupés
+ * dans le même. Deux murs que le scan a vus séparés restent séparés, avec leurs
+ * images. `origine` : d'où vient une copie (voir `moveRoom`).
+ */
+const unSeulMur =
+  (origine: (id: string) => string = (id) => id) =>
+  (p: WallSeg, q: WallSeg): boolean => {
+    const [x, y] = [origine(p.id), origine(q.id)];
+    if (soucheDuMur(x) === soucheDuMur(y)) return true;
+    return !duReleve(x) && !duReleve(y) && !p.texture && !q.texture && !p.orthos && !q.orthos;
+  };
 
 /** Les murs déjà relevés gardent leur face quand une pièce se colle derrière (`tenirLesFaces`). */
 const tenues = <T extends { walls: WallSeg[] }>(avant: WallSeg[], soude: T): T => ({
@@ -7821,6 +7835,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       let murs = st.walls;
       let pieces = st.rooms;
       let mesMurs = aMoi;
+      /** La copie d'une cloison → celle dont elle vient. */
+      let origines = new Map<string, string>();
       if (mitoyens.length > 0) {
         const graine = marqueNeuve();
         const copies = mitoyens.map((w, i) => ({
@@ -7830,6 +7846,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           roomId: st.rooms.find((r) => groupe.has(r.id) && r.wallIds?.includes(w.id))?.id ?? roomId,
         }));
         const remap = new Map(mitoyens.map((w, i) => [w.id, copies[i].id]));
+        origines = new Map(mitoyens.map((w, i) => [copies[i].id, w.id]));
         mesMurs = new Set([...aMoi].map((id) => remap.get(id) ?? id));
         murs = decollerDuReleve([...st.walls, ...copies], mesMurs, new Set(copies.map((w) => w.id)));
         pieces = st.rooms.map((r) =>
@@ -7876,7 +7893,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           : w,
       );
       const accroche = aimant ? accrocher(deplaces, pieces, mesMurs, groupe, niveau) : null;
-      const soude = accroche ? tenues(murs, { walls: accroche.walls, rooms: accroche.rooms }) : { walls: deplaces, rooms: pieces };
+      /*
+        ET LA COUPE QU'ELLE LAISSE SE RECOLLE — relevé du patron (01/01/2027) :
+        la porte posée sur ce mur y naissait à 39 cm. Là d'où elle part, et chez
+        elle, là où les cloisons de ses voisines arrivaient.
+      */
+      const recolle =
+        accroche &&
+        recollerApresRetrait(
+          accroche.walls,
+          accroche.rooms,
+          [...st.walls.filter((w) => aMoi.has(w.id)), ...accroche.etires.filter((w) => mesMurs.has(w.id))],
+          unSeulMur((id) => origines.get(soucheDuMur(id)) ?? id),
+        );
+      const soude = recolle ? tenues(murs, recolle) : { walls: deplaces, rooms: pieces };
       const etires = accroche?.etires ?? deplaces;
       // Accrochée, elle a sa place, et celles de son passage avec elle : plus tard écartée, on ne la réclame pas.
       const attend = new Set(piecesAPlacer(soude.rooms).map((r) => r.id));
@@ -8031,6 +8061,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         debout,
         restantes,
         st.walls.filter((w) => doomed.has(w.id)),
+        unSeulMur(),
       );
       const dansLaPiece = pieceDesAppareils(st);
       /*

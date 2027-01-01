@@ -8672,13 +8672,16 @@ export function souderLesRecouvrements<W extends WallSeg, Rm extends { wallIds?:
  * L'inverse de `souderLesRecouvrements`, et rien de plus : les morceaux d'un
  * MÊME mur (`mur`, `mur#1`…), là où un mur parti arrivait, si plus aucun autre
  * n'y arrive et s'ils bordent les mêmes pièces. Une coupe voulue reste.
+ *
+ * `unSeul` : deux morceaux de noms différents qui ne font pourtant qu'un mur,
+ * parce qu'on les a dessinés. Deux murs d'un relevé, eux, restent deux.
  */
-export function recollerApresRetrait<W extends WallSeg, Rm extends { wallIds?: string[] }>(
+export function recollerApresRetrait<W extends WallSeg, Rm extends { wallIds?: string[]; accents?: Record<string, string> }>(
   walls: W[],
   rooms: Rm[],
-  partis: WallSeg[],
+  partis: readonly WallSeg[],
+  unSeul?: (p: W, q: W) => boolean,
 ): { walls: W[]; rooms: Rm[] } {
-  const souche = (id: string) => id.replace(/(#\d+)+$/, '');
   const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 1e-3;
   const bords = (id: string, rs: Rm[]) => rs.map((r) => (r.wallIds?.includes(id) ? 1 : 0)).join('');
   let ws = walls;
@@ -8690,7 +8693,9 @@ export function recollerApresRetrait<W extends WallSeg, Rm extends { wallIds?: s
       );
       if (bras.length !== 2) continue;
       const [p, q] = segLength(bras[0]) >= segLength(bras[1]) ? bras : [bras[1], bras[0]];
-      if (souche(p.id) !== souche(q.id) || bords(p.id, rs) !== bords(q.id, rs)) continue;
+      if ((soucheDuMur(p.id) !== soucheDuMur(q.id) && !unSeul?.(p, q)) || bords(p.id, rs) !== bords(q.id, rs)) continue;
+      // Peints de deux couleurs, ils se voient : la coupe a un sens.
+      if (rs.some((r) => r.accents?.[p.id] !== r.accents?.[q.id])) continue;
       const bout = (w: W): 'a' | 'b' | null => (pres(w.a, noeud) ? 'a' : pres(w.b, noeud) ? 'b' : null);
       const bp = bout(p);
       const bq = bout(q);
@@ -8714,11 +8719,22 @@ export function recollerApresRetrait<W extends WallSeg, Rm extends { wallIds?: s
       const part = garde === p.id ? q.id : p.id;
       const recolle = { ...p, id: garde, [bp]: { ...loin } } as W;
       ws = ws.filter((w) => w !== q).map((w) => (w === p ? recolle : w));
-      rs = rs.map((r) => (r.wallIds?.includes(part) ? { ...r, wallIds: r.wallIds.filter((id) => id !== part) } : r));
+      rs = rs.map((r) => {
+        if (!r.wallIds?.includes(part)) return r;
+        const reste = { ...r, wallIds: r.wallIds.filter((id) => id !== part) };
+        if (r.accents?.[part]) {
+          reste.accents = { ...r.accents };
+          delete reste.accents[part];
+        }
+        return reste;
+      });
     }
   }
   return { walls: ws, rooms: rs };
 }
+
+/** Le mur dont ce morceau vient : `mur#1#2` est un bout de `mur`. */
+export const soucheDuMur = (id: string): string => id.replace(/(#\d+)+$/, '');
 
 /**
  * LE NIVEAU SUR LEQUEL ON CALE CELUI QU'ON REGARDE — celui du dessous, ou à
