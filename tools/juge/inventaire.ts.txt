@@ -103,6 +103,7 @@ export const CONDITIONS_DU_LOGEMENT: Record<string, Partial<Reglages> & { images
   // Le même bruit, mais le suivi n'a glissé que d'un à deux centimètres en tout.
   'comme un vrai, peu glissé': { flou: 1, bruitLent: 0.012, grain: 0.004, moyens: 0.3, glisse: 0.005 } as never,
   'comme un vrai 1,2, peu glissé': { flou: 1.2, bruitLent: 0.012, grain: 0.004, moyens: 0.3, glisse: 0.005 } as never,
+  'comme un vrai, haut peu visé': { flou: 1, bruitLent: 0.012, grain: 0.004, moyens: 0.3, viseHaut: 1.5 },
   'comme un vrai 1,2': { flou: 1.2, bruitLent: 0.012, grain: 0.004, moyens: 0.3 },
 };
 /** Trois fois moins d'images, nettes : de quoi tenir dans la suite de tests. */

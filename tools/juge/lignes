@@ -1,40 +1,34 @@
-cloisonBasse|comme un vrai|12|626011|dedans,plafond,ailleurs
-cloisonBasseEntiere|comme un vrai|12|626011|dedans,plafond,ailleurs
-muretDeBar|comme un vrai|12|626011|dedans,plafond,ailleurs
-ilotPlafond|comme un vrai|12|626011|dedans,plafond,ailleurs
-fauxPlafondMoitie|comme un vrai|12|626011|dedans,plafond,ailleurs
-fauxPlafondLarge|comme un vrai|12|626011|dedans,plafond,ailleurs
-poutreParallele|comme un vrai|12|626011|dedans,plafond,ailleurs
-poutreEnTravers|comme un vrai|12|626011|dedans,plafond,ailleurs
-rampantDoux|comme un vrai|12|626011|dedans,plafond,ailleurs
-rampant|comme un vrai|12|626011|dedans,plafond,ailleurs
-rampantDoux|comme un vrai|12|838007|dedans,plafond,ailleurs
-cloisonBasse|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-cloisonBasseEntiere|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-muretDeBar|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-ilotPlafond|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-fauxPlafondMoitie|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-fauxPlafondLarge|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-poutreParallele|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-poutreEnTravers|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-rampantDoux|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-rampant|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-planche|comme un vrai, flou fort|12|626011|dedans,plafond,ailleurs
-bandeauProfond|comme un vrai, flou fort|12|626011|dedans,plafond,ailleurs
-lambrequin|comme un vrai, flou fort|12|626011|dedans,plafond,ailleurs
-bandeau|comme un vrai, flou fort|12|626011|dedans,plafond,ailleurs
-retombee|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-enL|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-enU|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-miMur|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-bandePlafond|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-poutreContreMur|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-coffreRideaux|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-petitePiece|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-meubleDessous|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-hautsDeCuisineMurAMur|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-climatiseur|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-rideauxAuPlafond|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-dressingMurAMur|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-armoireVoisine|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
-etagerePleine|comme un vrai, peu glissé|10|626011|dedans,plafond,ailleurs
+cloisonBasse|comme un vrai|12|517009|dedans,ailleurs|mesurée
+cloisonVoisins|comme un vrai|12|517009|dedans,ailleurs|mesurée
+cloisonArmoire|comme un vrai|12|517009|dedans,ailleurs|mesurée
+cloisonPlantes|comme un vrai|12|517009|dedans,ailleurs|mesurée
+cloisonPassage|comme un vrai|12|517009|dedans,ailleurs|mesurée
+baieHaute|comme un vrai|12|517009|dedans,ailleurs|mesurée
+cloisonBasse|comme un vrai, haut peu visé|12|517009|dedans,ailleurs|mesurée
+cloisonVoisins|comme un vrai, haut peu visé|12|517009|dedans,ailleurs|mesurée
+cloisonArmoire|comme un vrai, haut peu visé|12|517009|dedans,ailleurs|mesurée
+cloisonPlantes|comme un vrai, haut peu visé|12|517009|dedans,ailleurs|mesurée
+cloisonPassage|comme un vrai, haut peu visé|12|517009|dedans,ailleurs|mesurée
+baieHaute|comme un vrai, haut peu visé|12|517009|dedans,ailleurs|mesurée
+rampantDoux|comme un vrai, haut peu visé|12|517009|dedans,ailleurs|mesurée
+coffreRideaux|comme un vrai, haut peu visé|12|517009|dedans,ailleurs|mesurée
+retombee|comme un vrai, haut peu visé|12|517009|dedans,ailleurs|mesurée
+rien|comme un vrai, haut peu visé|12|517009|dedans,ailleurs|mesurée
+rampantDoux|comme un vrai|10|517009|dedans,ailleurs|mesurée
+rampant|comme un vrai|10|517009|dedans,ailleurs|mesurée
+ilotPlafond|comme un vrai|10|517009|dedans,ailleurs|mesurée
+fauxPlafondMoitie|comme un vrai|10|517009|dedans,ailleurs|mesurée
+fauxPlafondLarge|comme un vrai|10|517009|dedans,ailleurs|mesurée
+poutreParallele|comme un vrai|10|517009|dedans,ailleurs|mesurée
+poutreEnTravers|comme un vrai|10|517009|dedans,ailleurs|mesurée
+coffreRideaux|comme un vrai|10|517009|dedans,ailleurs|mesurée
+retombee|comme un vrai|10|517009|dedans,ailleurs|mesurée
+miMur|comme un vrai|10|517009|dedans,ailleurs|mesurée
+enL|comme un vrai|10|517009|dedans,ailleurs|mesurée
+rideauxAuPlafond|comme un vrai|10|517009|dedans,ailleurs|mesurée
+rien|comme un vrai|10|517009|dedans,ailleurs|mesurée
+bandePlafond|comme un vrai|10|517009|dedans,ailleurs|mesurée
+cloisonBasse|flou fort|10|517009|dedans,ailleurs|mesurée
+cloisonVoisins|flou fort|10|517009|dedans,ailleurs|mesurée
+coffreRideaux|flou fort|10|517009|dedans,ailleurs|mesurée
+retombee|flou fort|10|517009|dedans,ailleurs|mesurée

@@ -219,6 +219,28 @@ const F: Record<string, (h: H) => Cas> = {
   /** LES CLOISONS QUI S'ARRÊTENT AVANT LE PLAFOND, et c'est voulu : en épi, tête de lit ou claustra ; de bout en bout, dressing ; muret de bar. */
   cloisonBasse: (h) => basse(h, h.entre(1.65, 2.2), false),
   cloisonBasseEntiere: (h) => basse(h, h.entre(1.8, 2.2), true),
+  /** La même de bout en bout, à 1,92 m ou plus : là où les voisins ont le droit de la faire monter. */
+  cloisonVoisins: (h) => basse(h, h.entre(1.95, 2.2), true),
+  /** Une rangée d'armoires plus hautes que la cloison, adossées à elle : un dressing. */
+  cloisonArmoire: (h) => {
+    const c = basse(h, h.entre(1.95, 2.1), false); const b = c.basse!; const l = b.x[1] * h.entre(0.6, 1); const e = h.entre(0.4, 0.6);
+    c.p.pleins.push({ x: [0, l], y: [0, Math.min(c.p.H - 0.12, b.h + h.entre(0.1, 0.35))], z: h.nu() < 0.5 ? [b.z + 0.035, b.z + 0.035 + e] : [b.z - 0.035 - e, b.z - 0.035] });
+    return c;
+  },
+  /** Des objets, des plantes, des boîtes posés sur la cloison, 15 à 35 cm de haut. */
+  cloisonPlantes: (h) => {
+    const c = basse(h, h.entre(1.85, 2.1), false); const b = c.basse!;
+    for (let x = h.entre(0.02, 0.2); x < b.x[1] - 0.15;) { const l = h.entre(0.15, 0.4); c.p.pleins.push({ x: [x, Math.min(b.x[1], x + l)], y: [b.h, Math.min(c.p.H - 0.05, b.h + h.entre(0.15, 0.35))], z: [b.z - 0.09, b.z + 0.09] }); x += l + h.entre(0.05, 0.3); }
+    return c;
+  },
+  /** Un passage étroit : le mur d'en face est à 80 cm de la cloison, du côté où l'on marche, ou de l'autre. */
+  cloisonPassage: (h) => {
+    const c = basse(h, h.entre(1.95, 2.15), h.nu() < 0.5); const b = c.basse!; const z = h.nu() < 0.5 ? h.entre(0.8, 0.95) : c.p.P - h.entre(0.8, 0.95);
+    b.z = z; c.p.pleins[c.p.pleins.length - 1].z = [z - 0.035, z + 0.035];
+    return c;
+  },
+  /** Un vrai mur que RoomPlan coupe, et une baie vitrée qui monte presque au plafond : au-dessus du mur, la vitre ne rend rien. */
+  baieHaute: (h) => { const c = base(h); const l = c.p.L * h.entre(0.5, 0.85); const u = (c.p.L - l) * h.nu(); c.p.creux = [{ mur: 0, u: [u, u + l], v: [0.02, c.p.H - h.entre(0.03, 0.1)], fond: 0.15, verre: true }]; return c; },
   muretDeBar: (h) => basse(h, h.entre(0.95, 1.3), false),
   rideauxAuPlafond: (h) => { const c = base(h); rideaux(c, h, c.p.H - 0.02, h.entre(0.08, 0.16), h.nu() < 0.5); return c; },
   climatiseur: (h) => { const c = base(h); const l = h.entre(0.75, 1.05); const x = h.entre(0.2, c.p.L - l - 0.1); const t = h.entre(0.03, 0.12); c.p.pleins.push(auFond(c, [x, x + l], t + 0.3, 0.22, t)); return c; },
@@ -239,12 +261,12 @@ function jouer(nom: string, dit: Dit, condition: string, graine: number, dite: B
   const dedans = h.entre(0.04, 0.12);
   const monte = dit === 'dedans' ? dedans : 0;
   // Volet ou rideau fermé : la baie a un fond.
-  if (condition.includes('comme un vrai') && nom !== 'rampant' && h.nu() < 0.6) for (const k of c.p.creux) { k.verre = false; k.fond = h.entre(0.04, 0.07); }
+  if (condition.includes('comme un vrai') && nom !== 'rampant' && nom !== 'baieHaute' && h.nu() < 0.6) for (const k of c.p.creux) { k.verre = false; k.fond = h.entre(0.04, 0.07); }
   murs(c, (i) => {
     const nu = rampant && i === 0 ? rampant.y0 : H0;
     const [x, z] = [[L / 2, 0.05], [L - 0.05, P / 2], [L / 2, P - 0.05], [0.05, P / 2]][i];
     const y = dit === 'plafond' || dit === 'renommé' ? nu : dit === 'dessous' || dit === 'dedans' ? Math.max(1.7, Math.min(nu, hauteurVraie(c.p, x, z) + monte)) : i === seul ? Math.min(nu, H0 - chute) : nu;
-    return y + h.bruit(0.012);
+    return (nom === 'baieHaute' && i === 0 && dit !== 'plafond' ? H0 - Math.min(0.5, Math.max(0.15, chute)) : y) + h.bruit(0.012);
   });
   const r = relever({ famille: 'retombee', piece: c.p, apple: c.apple, objets: c.objets, sien: () => false, juge: () => true } as never, h, condition);
   const mesure = baveDuScan((globalThis as any).BAVES);

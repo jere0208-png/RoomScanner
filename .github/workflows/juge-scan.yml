@@ -348,7 +348,7 @@ jobs:
           cd ../v && npm ci --no-audit --no-fund
       - run: |
           cd ../v; mkdir -p "$RUNNER_TEMP/s"; export D="$RUNNER_TEMP/s"
-          une() { IFS='|' read -r n c d N G dit <<< "$1"; CAS="$c" COND="$d" N=$N G=$G DIT="$dit" SORTIE="$D/$n.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts > "$D/$n.log" 2>&1 || { echo "RATÉ $1"; tail -20 "$D/$n.log"; }; }
+          une() { IFS='|' read -r n c d N G dit bv <<< "$1"; CAS="$c" COND="$d" N=$N G=$G DIT="$dit" BAVE="$bv" SORTIE="$D/$n.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts > "$D/$n.log" 2>&1 || { echo "RATÉ $1"; tail -20 "$D/$n.log"; }; }
           export -f une
           awk 'NR%3==${{ matrix.part }} {print NR "|" $0}' "$GITHUB_WORKSPACE/tools/juge/lignes" | xargs -P 4 -d '\n' -I{} bash -c 'une "$1"' _ {}
       - uses: actions/upload-artifact@v4
@@ -363,7 +363,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: a }
       - run: |
-          mkdir -p resultats; cat a/c-*/*.txt | sort > resultats/coffre2.txt
+          mkdir -p resultats; cat a/c-*/*.txt | sort > resultats/murseul.txt
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add resultats && git commit -m 'Essai : coffre' && git pull -q --rebase origin essai/juge-scan && git push origin HEAD:essai/juge-scan
   radiateur:
