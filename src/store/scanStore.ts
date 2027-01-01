@@ -114,7 +114,6 @@ import {
   roomParts,
   coupeDePiece,
   type SaisieCoupe,
-  murDroitDe,
   type SaisieOuverture,
   WALL_T,
   planFrameAngle,
@@ -147,6 +146,7 @@ import {
   niveauxPresents,
   niveauDeReference,
   recollerApresRetrait,
+  soucheDuMur,
   souderLesRecouvrements,
   contourAuNu,
   filtrerAuNiveau,
@@ -252,7 +252,7 @@ import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '..
 import type { MeublesDuRetour } from './libelleDuGeste';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
-import { elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, PASSAGE_MIN, placeDeLaPose, placeDeLOuverture } from '../geometry/placeDesOuvertures';
+import { elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement, PASSAGE_MIN, copieDOuverture, pieceDuMur, placeDeLaPose, placeDeLOuverture, placeDuDeplacement } from '../geometry/placeDesOuvertures';
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
 import { coteQuiSeTire, courseDuBord, rectangleDe, retaillerUnBord, seChevauchent, type Axe, type Rectangle } from '../geometry/retailler';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
@@ -1732,9 +1732,9 @@ function nearestWall(o: WallSeg, walls: WallSeg[]): { dist: number; id?: string 
 /**
  * CE QUE LES MENUISERIES OCCUPENT DÉJÀ SUR UN MUR — en distances depuis son
  * début `a`, triées. Une ouverture compte si elle est posée sur la ligne du
- * mur (à 15 cm près), à son niveau ; `sauf` écarte celle qu'on déplace.
+ * mur (à 15 cm près), à son niveau.
  */
-function occupeesSurLeMur(mur: WallSeg, openings: WallSeg[], sauf?: string): [number, number][] {
+function occupeesSurLeMur(mur: WallSeg, openings: WallSeg[]): [number, number][] {
   const L = segLength(mur);
   if (L < 1e-6) return [];
   const u = { x: (mur.b.x - mur.a.x) / L, z: (mur.b.z - mur.a.z) / L };
@@ -1742,7 +1742,7 @@ function occupeesSurLeMur(mur: WallSeg, openings: WallSeg[], sauf?: string): [nu
   const d = (p: Pt) => Math.abs((p.x - mur.a.x) * -u.z + (p.z - mur.a.z) * u.x);
   const out: [number, number][] = [];
   for (const o of openings) {
-    if (o.id === sauf || niveauDe(o) !== niveauDe(mur)) continue;
+    if (niveauDe(o) !== niveauDe(mur)) continue;
     if (d(o.a) > 0.15 || d(o.b) > 0.15) continue;
     const t0 = Math.min(t(o.a), t(o.b));
     const t1 = Math.max(t(o.a), t(o.b));
@@ -1761,19 +1761,6 @@ const coteLibre = (o: WallSeg, murs: WallSeg[], openings: WallSeg[]): 'a' | 'b' 
 /** Les champs vides ne s'écrivent pas sur une ouverture neuve. */
 const sansVides = <T extends object>(o: T): T =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
-
-/** Les places libres d'un mur, entre ses menuiseries (voir `occupeesSurLeMur`). */
-function placesLibresDuMur(mur: WallSeg, openings: WallSeg[], sauf?: string): [number, number][] {
-  const L = segLength(mur);
-  const libres: [number, number][] = [];
-  let debut = 0;
-  for (const [t0, t1] of occupeesSurLeMur(mur, openings, sauf)) {
-    if (t0 > debut) libres.push([debut, Math.min(t0, L)]);
-    debut = Math.max(debut, t1);
-  }
-  if (L > debut) libres.push([debut, L]);
-  return libres;
-}
 
 /**
  * REMET LE BLANC D'APLOMB SUR TOUT UN RELEVÉ.
@@ -2188,6 +2175,19 @@ function migrateSave(entree: SavedScan): SavedScan {
   */
   return estampille(brut) ? s : { ...s, schema: SCHEMA_PLAN };
 }
+
+/**
+ * DEUX MORCEAUX BOUT À BOUT, UN SEUL MUR : dessinés l'un et l'autre, ou coupés
+ * dans le même. Deux murs que le scan a vus séparés restent séparés, avec leurs
+ * images. `origine` : d'où vient une copie (voir `moveRoom`).
+ */
+const unSeulMur =
+  (origine: (id: string) => string = (id) => id) =>
+  (p: WallSeg, q: WallSeg): boolean => {
+    const [x, y] = [origine(p.id), origine(q.id)];
+    if (soucheDuMur(x) === soucheDuMur(y)) return true;
+    return !duReleve(x) && !duReleve(y) && !p.texture && !q.texture && !p.orthos && !q.orthos;
+  };
 
 /** Les murs déjà relevés gardent leur face quand une pièce se colle derrière (`tenirLesFaces`). */
 const tenues = <T extends { walls: WallSeg[] }>(avant: WallSeg[], soude: T): T => ({
@@ -5205,6 +5205,11 @@ export interface ScanState {
    */
   moveOpening: (id: string, bord: number) => void;
   /**
+   * Au doigt, vers ce point du plan : au plus près sur son mur, ou sur celui
+   * qu'on vise. Elle garde ses mesures. Rend ce qu'il faut en dire, ou rien.
+   */
+  deplacerOuverture: (id: string, cible: Pt) => string | null;
+  /**
    * Retourne le battant d'une porte : son bord de pivot, ou la pièce vers
    * laquelle il s'ouvre. Sans effet sur une fenêtre, qui n'en dessine pas.
    */
@@ -7829,6 +7834,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       let murs = st.walls;
       let pieces = st.rooms;
       let mesMurs = aMoi;
+      /** La copie d'une cloison → celle dont elle vient. */
+      let origines = new Map<string, string>();
       if (mitoyens.length > 0) {
         const graine = marqueNeuve();
         const copies = mitoyens.map((w, i) => ({
@@ -7838,6 +7845,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           roomId: st.rooms.find((r) => groupe.has(r.id) && r.wallIds?.includes(w.id))?.id ?? roomId,
         }));
         const remap = new Map(mitoyens.map((w, i) => [w.id, copies[i].id]));
+        origines = new Map(mitoyens.map((w, i) => [copies[i].id, w.id]));
         mesMurs = new Set([...aMoi].map((id) => remap.get(id) ?? id));
         murs = decollerDuReleve([...st.walls, ...copies], mesMurs, new Set(copies.map((w) => w.id)));
         pieces = st.rooms.map((r) =>
@@ -7884,7 +7892,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           : w,
       );
       const accroche = aimant ? accrocher(deplaces, pieces, mesMurs, groupe, niveau) : null;
-      const soude = accroche ? tenues(murs, { walls: accroche.walls, rooms: accroche.rooms }) : { walls: deplaces, rooms: pieces };
+      /*
+        ET LA COUPE QU'ELLE LAISSE SE RECOLLE — relevé du patron (01/01/2027) :
+        la porte posée sur ce mur y naissait à 39 cm. Là d'où elle part, et chez
+        elle, là où les cloisons de ses voisines arrivaient.
+      */
+      const recolle =
+        accroche &&
+        recollerApresRetrait(
+          accroche.walls,
+          accroche.rooms,
+          [...st.walls.filter((w) => aMoi.has(w.id)), ...accroche.etires.filter((w) => mesMurs.has(w.id))],
+          unSeulMur((id) => origines.get(soucheDuMur(id)) ?? id),
+        );
+      const soude = recolle ? tenues(murs, recolle) : { walls: deplaces, rooms: pieces };
       const etires = accroche?.etires ?? deplaces;
       // Accrochée, elle a sa place, et celles de son passage avec elle : plus tard écartée, on ne la réclame pas.
       const attend = new Set(piecesAPlacer(soude.rooms).map((r) => r.id));
@@ -8039,6 +8060,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         debout,
         restantes,
         st.walls.filter((w) => doomed.has(w.id)),
+        unSeulMur(),
       );
       const dansLaPiece = pieceDesAppareils(st);
       /*
@@ -14120,7 +14142,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(modele ? sansVides(champsDuModele(modele.cle)) : {}),
         type: cotes.type,
         ...(pose.pivot ? { pivot: pose.pivot } : {}),
-        roomId: roomOf(wall),
+        roomId: pieceDuMur(wall, st.rooms),
         /*
           À L'ÉTAGE DE SON MUR — revue « Léa » : sans niveau, une fenêtre
           posée au premier se rangeait au rez-de-chaussée, invisible à
@@ -14293,63 +14315,49 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st = get();
       const o = st.openings.find((x) => x.id === id);
       if (!o) return;
-      // Le mur porteur : celui dont l'ouverture est le plus près. Sans lui,
-      // « depuis le début du mur » n'a pas de sens et on ne bouge rien.
-      let mur: WallSeg | null = null;
-      let best = Infinity;
-      const mid = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
-      for (const w of st.walls) {
-        if (niveauDe(w) !== niveauDe(o)) continue;
-        const d = pointOnSeg(mid, w.a, w.b).dist;
-        if (d < best) {
-          best = d;
-          mur = w;
-        }
-      }
-      if (!mur || best > 0.6) return;
-      // Le mur entier, pas le morceau : une coupe du trait ne l'arrête pas.
-      mur = murDroitDe(mur, st.walls);
-      const L = Math.hypot(mur.b.x - mur.a.x, mur.b.z - mur.a.z);
-      const l = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
+      /*
+        ELLE RESTE DANS SON MUR, ET S'ARRÊTE CONTRE SA VOISINE, contre le nu du
+        refend — agent testeur PLAN 2D : poussée sur la fenêtre d'à côté, la
+        porte-fenêtre se posait PAR-DESSUS. Sa largeur, elle, ne change jamais.
+      */
+      const place = placeDeLOuverture(o, st.walls, st.openings);
+      if (!place) return;
+      const { mur, de, a } = place;
+      const L = segLength(mur);
+      const l = segLength(o);
       if (L <= 0 || l <= 0) return;
-      const ux = (mur.b.x - mur.a.x) / L;
-      const uz = (mur.b.z - mur.a.z) / L;
-      /*
-        ELLE RESTE DANS SON MUR.
-
-        Poussée au-delà, une ouverture n'est plus une ouverture : la 3D la
-        découpe hors maçonnerie et le métré compte une menuiserie que
-        personne ne pourra poser. On s'arrête donc au coin — et le chiffre
-        qu'on lit ensuite dit la vérité, ce qu'un refus muet ne ferait pas.
-      */
-      let d0 = Math.min(Math.max(0, bord), Math.max(0, L - l));
-      /*
-        ET ELLE S'ARRÊTE CONTRE SA VOISINE — agent testeur PLAN 2D : poussée
-        sur la fenêtre d'à côté, la porte-fenêtre se posait PAR-DESSUS, deux
-        menuiseries au même endroit. Elle s'arrête au tableau de la voisine,
-        comme au coin du mur.
-      */
-      const tc0 = (mid.x - mur.a.x) * ux + (mid.z - mur.a.z) * uz;
-      const voisines = occupeesSurLeMur(mur, st.openings, id);
-      if (!voisines.some(([t0, t1]) => tc0 > t0 && tc0 < t1)) {
-        const gauche = Math.max(0, ...voisines.filter(([, t1]) => t1 <= tc0).map(([, t1]) => t1));
-        const droite = Math.min(L, ...voisines.filter(([t0]) => t0 >= tc0).map(([t0]) => t0));
-        if (droite - gauche >= l) d0 = Math.min(Math.max(d0, gauche), droite - l);
-      }
-      const c = d0 + l / 2;
+      const u = { x: (mur.b.x - mur.a.x) / L, z: (mur.b.z - mur.a.z) / L };
+      const d0 = Math.min(Math.max(bord, de), Math.max(de, a - l));
+      const en = (k: number): Pt => ({ x: mur.a.x + u.x * k, z: mur.a.z + u.z * k });
+      const sens = (o.b.x - o.a.x) * u.x + (o.b.z - o.a.z) * u.z >= 0;
       pushHistory(`opening:${id}`);
-      const posee = {
-        ...o,
-        a: { x: mur.a.x + ux * (c - l / 2), z: mur.a.z + uz * (c - l / 2) },
-        b: { x: mur.a.x + ux * (c + l / 2), z: mur.a.z + uz * (c + l / 2) },
-      };
-      // Poussée au coin, elle s'arrête au nu du mur d'angle, pas à son axe
-      // (enquête 2D : la porte trouait la moitié du mur d'angle).
-      const [recalee] = baiesHorsDesAngles([posee], st.walls);
+      const pose = sens ? { a: en(d0), b: en(d0 + l) } : { a: en(d0 + l), b: en(d0) };
+      set({ openings: st.openings.map((x) => (x.id === id ? { ...x, ...pose } : x)), dirty: true });
+    }),
+
+    /*
+      AU DOIGT, D'UN BOUT DU MUR À L'AUTRE, ET D'UN MUR À L'AUTRE — relevé du
+      patron (01/01/2027) : « vérifier dans tous les cas possibles que tout est
+      bien faisable ». Une porte posée sur le mauvais mur se retirait et se
+      reposait, en reperdant son modèle, sa teinte et ses mesures.
+    */
+    deplacerOuverture: sansTraceSiRien<Parameters<ScanState['deplacerOuverture']>, ReturnType<ScanState['deplacerOuverture']>>((id, cible) => {
+      const st = get();
+      const o = st.openings.find((x) => x.id === id);
+      if (!o || !sontFinis(cible.x, cible.z)) return null;
+      const va = placeDuDeplacement(o, st.walls, st.openings, cible, st.rooms);
+      if (!va) return null;
+      const { a, b, yCenter, roomId, pivot, mur } = va.pose;
+      // Le lâcher l'écrit une fois (`atterrir`) : chaque glisser a son « Annuler ».
+      pushHistory('deplacerOuverture');
+      // Le mur que l'iPhone lui connaissait n'est peut-être plus le sien.
       set({
-        openings: st.openings.map((x) => (x.id === id ? recalee : x)),
+        openings: st.openings.map((x) =>
+          x.id === id ? { ...(o.parentId === mur.id ? o : sans(o, 'parentId')), a, b, yCenter, ...(roomId ? { roomId } : {}), ...(pivot ? { pivot } : {}) } : x,
+        ),
         dirty: true,
       });
+      return motDuDeplacement(va.refus ?? va.pose);
     }),
 
     /*
@@ -14588,44 +14596,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     dupliquerOuverture: (id) => {
       const st = get();
       const o = st.openings.find((x) => x.id === id);
-      if (!o) return null;
-      const n = niveauDe(o);
-      const mur = st.walls
-        .filter((w) => w.type === 'wall' && niveauDe(w) === n)
-        .map((w) => ({ w, d: pointOnSeg({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }, w.a, w.b).dist }))
-        .sort((x, y) => x.d - y.d)[0];
-      if (!mur || mur.d > 0.15) return null;
-      const w = murDroitDe(mur.w, st.walls);
-      const L = segLength(w);
-      const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
-      const t = (q: Pt) => (q.x - w.a.x) * u.x + (q.z - w.a.z) * u.z;
-      const l = segLength(o);
-      const c0 = (t(o.a) + t(o.b)) / 2;
-      // Les places libres, ses coins gardés à 10 cm (voir `addOpening`).
-      const libres = placesLibresDuMur(w, st.openings)
-        .map(([t0, t1]): [number, number] => [t0 <= 0 ? 0.1 : t0, t1 >= L ? L - 0.1 : t1])
-        .filter(([t0, t1]) => t1 - t0 >= l + 0.02);
-      if (libres.length === 0) return null;
-      // Le centre le plus proche de l'original, un trumeau de 60 cm s'il tient.
-      let mieux: number | null = null;
-      for (const [t0, t1] of libres) {
-        const bas = t0 + l / 2 + 0.02;
-        const haut = t1 - l / 2 - 0.02;
-        for (const voulu of [c0 + l + 0.6, c0 - l - 0.6]) {
-          const c = Math.min(Math.max(voulu, bas), haut);
-          if (mieux === null || Math.abs(c - c0) < Math.abs(mieux - c0)) mieux = c;
-        }
-      }
-      if (mieux === null) return null;
+      const place = o && copieDOuverture(o, st.walls, st.openings, st.rooms);
+      if (!o || !place?.ok) return null;
+      const { a, b, yCenter, roomId, pivot } = place;
       pushHistory('dupliquerOuverture');
-      const sens = t(o.b) >= t(o.a) ? 1 : -1;
-      const en = (k: number): Pt => ({ x: w.a.x + u.x * k, z: w.a.z + u.z * k });
-      const copie: WallSeg = {
-        ...o,
-        id: numeroNeuf('op'),
-        a: en(mieux - (sens * l) / 2),
-        b: en(mieux + (sens * l) / 2),
-      };
+      const copie: WallSeg = { ...sans(o, 'parentId'), id: numeroNeuf('op'), a, b, yCenter, ...(roomId ? { roomId } : {}), ...(pivot ? { pivot } : {}) };
       set({ openings: [...st.openings, copie], dirty: true });
       return copie.id;
     },

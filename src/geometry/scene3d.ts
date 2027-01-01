@@ -4649,24 +4649,26 @@ export function buildScene(
     /** `versT` : le bord vers lequel ce panneau se range. À deux, chacun a la moitié de la baie. */
     const libre = glisse(p.seg) ? placeDuPanneau({ ...p.seg, a: A, b: B }, walls, openings) : { a: 0, b: 0 };
     const placeVers = (versT: 1 | -1): number => (versT > 0 ? libre.b : libre.a);
-    const ouvertureGlissee = (versT: 1 | -1): number => {
-      if (!deuxPieces) return 0;
-      // Dans l'épaisseur du mur, elle s'ouvre toujours : ce qui n'y loge pas ne se
-      // voit pas (`PorteLogement`), et l'on a dit qu'il manquait de mur.
-      if (cle === 'galandage') return 92;
-      let part = Math.min(0.92, placeVers(versT) / portee);
-      for (let k = 1; k <= 8; k++) {
-        const d = largeur / 2 + (part * portee * k) / 8;
-        const e = sens * (ep / 2 + 0.05);
-        if (heurte({ x: centre.x + u.x * versT * d + n.x * e, z: centre.z + u.z * versT * d + n.z * e })) {
-          part = (part * (k - 1)) / 8;
-          break;
-        }
+    /*
+      DANS LA VISITE, ELLE LAISSE TOUJOURS PASSER — sans assez de mur, elle
+      restait entrouverte, et l'on butait dessus. Elle s'ouvre en entier ; ce qui
+      n'a pas la place de se ranger ne se voit pas (`PorteLogement`), et l'on a
+      dit, sur le plan, qu'il manquait de mur.
+    */
+    const ouvertureGlissee = deuxPieces ? 92 : 0;
+    /** Le mur où le panneau se range de ce côté : jusqu'au coin, à la voisine, et sur le mur jusqu'au premier meuble (cm). */
+    const placeOuSeRanger = (versT: 1 | -1): number => {
+      const mur = Math.min(9, placeVers(versT));
+      if (cle === 'galandage') return Math.floor(mur * 100);
+      const course = Math.min(mur, portee);
+      const e = sens * (ep / 2 + 0.05);
+      for (let d = 0.05; d <= course; d += 0.05) {
+        const t = largeur / 2 + d;
+        if (heurte({ x: centre.x + u.x * versT * t + n.x * e, z: centre.z + u.z * versT * t + n.z * e })) return Math.floor((d - 0.05) * 100 + 1e-6);
       }
-      return Math.round(part * 100);
+      return Math.floor(mur * 100);
     };
-    /** Le mur où le panneau rentre, de chaque côté (cm) : à gauche, puis à droite. */
-    const logement = cle === 'galandage' ? [`PorteLogement:${Math.floor(Math.min(9, libre.a) * 100)}/${Math.floor(Math.min(9, libre.b) * 100)}`] : [];
+    const logement = glisse(p.seg) ? [`PorteLogement:${placeOuSeRanger(-1)}/${placeOuSeRanger(1)}`] : [];
     poses.push({
       id: `porte-${p.seg.id}`,
       category: 'porte3d',
@@ -4683,7 +4685,7 @@ export function buildScene(
         `PorteSens:${sens}`,
         ...(cle !== 'porte' && cle !== 'double' ? [`PorteModele:${cle}`] : []),
         ...logement,
-        ...(glisse(p.seg) ? [`PorteGlisse:${ouvertureGlissee(versT)}`, ...(deuxVantaux ? [`PorteGlisse2:${ouvertureGlissee(versT === 1 ? -1 : 1)}`] : [])] : []),
+        ...(glisse(p.seg) ? [`PorteGlisse:${ouvertureGlissee}`, ...(deuxVantaux ? [`PorteGlisse2:${ouvertureGlissee}`] : [])] : []),
         ...(p.seg.placard ? [`PortePanneaux:${panneauxDe(p.seg)}`, ...(p.seg.miroir ? ['PorteMiroir:1'] : []), ...(p.seg.battant ? ['PorteBattant:1'] : [])] : []),
         ...(deuxVantaux ? ['PorteVantaux:2', ...(bat(p.seg) ? [`PorteAngle2:${angleLibre(gond === 1 ? -1 : 1)}`] : [])] : []),
       ],

@@ -91,7 +91,8 @@ describe('les menuiseries d’un même mur', () => {
     S().moveOpening('porte-fenetre', 0.8);
     expect(seRecouvrent(surLeMur('nord'))).toBe(false);
     const pf = ouv('porte-fenetre');
-    expect(Math.min(pf.a.x, pf.b.x)).toBeCloseTo(2.2, 2);
+    // Deux centimètres de mur entre les deux, comme à la pose.
+    expect(Math.min(pf.a.x, pf.b.x)).toBeCloseTo(2.22, 2);
   });
 
   it('retirer un retour emporte la menuiserie qui était dessus, ou la rabote', () => {

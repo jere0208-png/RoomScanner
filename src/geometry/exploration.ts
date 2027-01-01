@@ -211,7 +211,7 @@ export function obstaclesDeLaVisite(
         // À deux panneaux, c'est ce qu'ils libèrent ensemble qui compte.
         (glisse(o) &&
           (attribut(pose, 'PorteVantaux') === '2'
-            ? ((Number(attribut(pose, 'PorteGlisse') ?? 0) + Number(attribut(pose, 'PorteGlisse2') ?? 0)) / 200) * pose.width >= 0.6
+            ? ((Number(attribut(pose, 'PorteGlisse') ?? 0) + Number(attribut(pose, 'PorteGlisse2') ?? 0)) / 200) * pose.width >= 0.5
             : Number(attribut(pose, 'PorteGlisse') ?? 0) >= 70)));
     }
     if (o.garage || o.placard) return false;
