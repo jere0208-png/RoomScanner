@@ -182,8 +182,13 @@ export function lectureDuTrait(a: P, b: P, tour = 0): { angle: number; n: P } {
 /** Où la feuille se pose à l'écran : agrandie de `encre` et tournée de `tour` autour de `c`, puis déplacée. */
 export interface PoseDeLaFeuille {
   encre: number;
-  /** Pour le `transform` d'un groupe ; absent quand la feuille est à sa place. */
-  transform: string | undefined;
+  /**
+   * Pour le `transform` d'un groupe, TOUJOURS écrit, même quand la feuille est à
+   * sa place. Sur l'iPhone, `react-native-svg` ne remet pas à zéro un groupe dont
+   * le `transform` disparaît : il garde le dernier. « Recadrer » laissait donc les
+   * murs où ils étaient pendant que les noms revenaient (patron, 01/01/2027).
+   */
+  transform: string;
   versEcran: (p: P) => P;
   versFeuille: (p: P) => P;
 }
@@ -193,10 +198,9 @@ export function poserLaFeuille(encre: number, vue: { ox: number; oy: number }, c
   const si = encre * Math.sin(tour);
   const tx = c.x - co * c.x + si * c.y + vue.ox;
   const ty = c.y - si * c.x - co * c.y + vue.oy;
-  const aSaPlace = encre === 1 && si === 0 && tx === 0 && ty === 0;
   return {
     encre,
-    transform: aSaPlace ? undefined : `matrix(${co} ${si} ${-si} ${co} ${tx} ${ty})`,
+    transform: `matrix(${co} ${si} ${-si} ${co} ${tx} ${ty})`,
     versEcran: (p) => ({ x: co * p.x - si * p.y + tx, y: si * p.x + co * p.y + ty }),
     versFeuille: (p) => {
       const dx = p.x - tx;
