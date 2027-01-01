@@ -42,7 +42,7 @@ import { ficheDeLaPiece, type CircuitConseille } from '../geometry/fichePiece';
 import { ancrerElec } from '../geometry/viseur';
 import { mursNetsDeLaPiece } from '../geometry/mursnets';
 import { surfacesHabitables } from '../geometry/habitable';
-import { accrocher, texteDeMesure } from '../geometry/regle';
+import { accrocher, coinsDuMeuble, texteDeMesure } from '../geometry/regle';
 import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { DecorSheet, TOUCHEZ_UN_MUR } from '../components/DecorSheet';
@@ -110,7 +110,7 @@ import { estVerrouille } from '../geometry/alignement';
 import { avecSesChaises, sansLesChaises, tableeDe } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
-import { pieceDuMeuble, piecesALEcran } from '../geometry/pieceDuMeuble';
+import { pieceDuMeuble, piecesALEcran, seVoit, type PlanALEcran } from '../geometry/pieceDuMeuble';
 import { completerAuxNormes, corrigerConstat, direLaSuite, motDeLUsage, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
@@ -3185,6 +3185,14 @@ export function ResultScreen() {
     fermerPiecesNeuves();
   }, [fermerPiecesNeuves]);
 
+  /** Le plan tel qu'il est à l'écran, quand on le connaît. */
+  const planVu = (): PlanALEcran | null => {
+    const [plan, cadre] = [viseurPlan.current?.cadrage() ?? null, cadreVu.current];
+    return plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null;
+  };
+  /** Ce meuble se voit-il ? Le vase du séjour partait sur une table hors de l'écran. */
+  const sousLesYeux = (m: ObjectData) => seVoit(coinsDuMeuble(m), planVu());
+
   /**
    * Pose un meuble à un point du plan, puis le sélectionne : un meuble
    * qu'on vient de poser, on va le déplacer.
@@ -3195,7 +3203,7 @@ export function ResultScreen() {
    * meuble, l'autre non, et on ne sait plus lequel des deux on regarde.
    */
   const poserAu = (item: CatalogItem, at: Pt, degage = false) => {
-    const id = addObject(item, at.x, at.z, degage);
+    const id = addObject(item, at.x, at.z, degage, degage ? sousLesYeux : undefined);
     // Meubler, c'est modifier le plan : l'Édition ne tient plus au meuble touché, et la
     // séance continue. La rangée d'outils le dit au doigt ; VoiceOver ne la touche pas.
     ouvertAuToucher.current = null;
@@ -3395,7 +3403,7 @@ export function ResultScreen() {
     const st = useScanStore.getState();
     const pose = sePose(item.key) ? st.objects.find((o) => o.id === dernierMeuble.current) : undefined;
     const sur = pose && porteurDe(pose, st.objects, solDesMurs(walls));
-    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${phraseDeLaPose(item, piece, pose && { sur: sur ?? null })}`;
+    const texte = `${tropPetite ? `Trop grand pour ${tropPetite}. ` : ''}${phraseDeLaPose(item, piece, pose && { sur: sur ?? null, tous: st.objects, sol: solDesMurs(walls) })}`;
     astuce(texte, {
       icone: 'meubles',
       // Avec les retours en arrière : « Annulé : … » le remplace.
@@ -3450,10 +3458,8 @@ export function ResultScreen() {
       const i = rooms.findIndex((r) => r.id === p.roomId);
       return rooms[i]?.name || `Pièce ${(i < 0 ? parts.indexOf(p) : i) + 1}`;
     };
-    const plan = viseurPlan.current?.cadrage() ?? null;
-    const cadre = cadreVu.current;
     const choisie = pieceAMeubler ?? targetRoomId;
-    const vue = plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null;
+    const vue = planVu();
     const laPiece = (parmi: RoomPart[]) =>
       pieceDuMeuble(
         parmi.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
@@ -3471,11 +3477,14 @@ export function ResultScreen() {
       plan approché d'une chambre, il reste dans la chambre.
     */
     if (cible && cible.roomId !== choisie && sePose(item.key)) {
-      const sousLesYeux = piecesALEcran(possibles.map((part) => ({ roomId: part.roomId, nom: '', pts: part.surface!.pts, part })), vue).map((p) => p.part);
-      const rang = (p: RoomPart) => attenduIci(item.key, objects.filter((o) => o.roomId === p.roomId));
-      const mieux = Math.min(...sousLesYeux.map(rang));
-      const ailleurs = !sousLesYeux.includes(cible.part);
-      if (ailleurs || (rang(cible.part) === Infinity && mieux < Infinity)) cible = laPiece(mieux < Infinity ? sousLesYeux.filter((p) => rang(p) === mieux) : sousLesYeux) ?? cible;
+      const piecesVues = piecesALEcran(possibles.map((part) => ({ roomId: part.roomId, nom: '', pts: part.surface!.pts, part })), vue).map((p) => p.part);
+      // Parmi les meubles qu'on voit ; s'il n'y en a aucun, parmi tous ceux de ces pièces.
+      const parmi = (o: ObjectData[]) => (p: RoomPart) => attenduIci(item.key, o.filter((x) => x.roomId === p.roomId));
+      const vus = parmi(objects.filter(sousLesYeux));
+      const rang = piecesVues.some((p) => vus(p) < Infinity) ? vus : parmi(objects);
+      const mieux = Math.min(...piecesVues.map(rang));
+      const ailleurs = !piecesVues.includes(cible.part);
+      if (ailleurs || (rang(cible.part) === Infinity && mieux < Infinity)) cible = laPiece(mieux < Infinity ? piecesVues.filter((p) => rang(p) === mieux) : piecesVues) ?? cible;
     }
     if (cible) {
       poserDans(item, cible.part);

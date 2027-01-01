@@ -177,7 +177,7 @@ const TAILLES: [RegExp, string, Taille[]][] = [
 ];
 
 const poseDe = (m: string): PoseDeTele | null => (m === 'tv' ? 'mur' : m === 'tvpied' ? 'pied' : m === 'tvbras' ? 'bras' : m === 'tvcadre' ? 'cadre' : null);
-const estUneEtagere = (m: string) => /^etagere(flottante|equerres|tablettes|cremaillere|bureau)$/.test(m);
+export const estUneEtagere = (m: string) => /^etagere(flottante|equerres|tablettes|cremaillere|bureau)$/.test(m);
 const proche = (a: number, b: number) => Math.abs(a - b) < 0.016;
 /** Un tableau couché se choisit dans les mêmes formats, tournés. Un tapis posé dans l'autre sens aussi. */
 const tourne = (o: MeubleARegler, t: Taille): Taille =>

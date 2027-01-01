@@ -25,7 +25,11 @@ export function RoomScanVisite(p) {
     window.essai.vue3d = v; (window.essai.vues3d = window.essai.vues3d || []).push(v);
     return () => { if (p.cle) vues.delete(p.cle); v.fin(); };
   }, []);
-  React.useEffect(() => { vue.current.bati(p); p.onPremiereImage && p.onPremiereImage({ nativeEvent: {} }); },
+  // Comme `rebatir` du Swift : les propriétés d'un même tour ne font qu'un lot, aux dernières valeurs. Bâti à chaque
+  // rendu, celui d'avant `hors` effaçait les lampes et les étagères qu'on venait de tenir.
+  const dernier = React.useRef(p); dernier.current = p; const prevu = React.useRef(false);
+  React.useEffect(() => { if (prevu.current) return; prevu.current = true;
+    queueMicrotask(() => { prevu.current = false; const q = dernier.current; if (!vue.current || vue.current.finie) return; vue.current.bati(q); q.onPremiereImage && q.onPremiereImage({ nativeEvent: {} }); }); },
     [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond, p.baies, p.foyers, p.jardin]);
   React.useEffect(() => { if (p.orbite && p.orbite.length >= 10) vue.current.orbite(p.orbite); else if (p.camera) vue.current.camera(p.camera); }, [p.orbite, p.camera]);
   const st = [p.style].flat(9).reduce((a, x) => ({ ...a, ...(x || {}) }), {}); // l'app fixe la taille : dans un parent sans hauteur, la vue restait vide
@@ -52,12 +56,13 @@ function creer(hote) {
     const b = taille(); if (!b.width || !props) return;
     if (orb) RENDU.cadrer(orb, b, ortho, persp, (c) => { cam = c; });
     r.render(scene, cam); }); };
-  const tenus = new Map();
+  const tenus = new Map(); let lot = null;
   const eclairer = () => { if (props) lumieres(scene, r, groupe, !!orb, props.fond, !!cuit, !!props.jardin); };
   return { scene, r,
     bati(p, jour = null) { props = p; cuit = jour; groupe.clear(); const maq = !!(p.orbite && p.orbite.length >= 10); construire(groupe, p, maq, jour);
-      // Un lot complet reprend tout ; sinon, ce qu'on tient reste devant lui.
-      if (!(p.hors && p.hors.length)) tenus.clear(); else for (const n of tenus.values()) groupe.add(n);
+      // Un lot de meubles NEUF et complet reprend tout (`rendreLesTenus`) ; une teinte de sol, un voile n'y touchent pas.
+      if (p.meubles !== lot && !(p.hors && p.hors.length)) tenus.clear(); else for (const n of tenus.values()) groupe.add(n);
+      lot = p.meubles;
       if (!maq && !jour && !window.essai.sansJour) jourDe(p).then((j) => { if (j && props === p) this.bati(p, j); }); if (p.orbite) orb = orb || p.orbite; eclairer(); dessiner(); },
     orbite(o) { if (!o.every(Number.isFinite)) return; const neuf = !orb; orb = o; if (neuf) eclairer(); dessiner(); },
     camera(v) { orb = null; cam = persp; const [x, y, z, l, t, f] = v; const b = hote.getBoundingClientRect(); persp.aspect = b.width / Math.max(1, b.height); persp.fov = f; persp.near = 0.05; persp.far = 120; persp.updateProjectionMatrix();
@@ -78,5 +83,5 @@ function creer(hote) {
         orb = ecart.map((e, j) => v(j + 1) + e * (1 - t) * (1 - t)); dessiner(); if (t < 1) requestAnimationFrame(image); else requestAnimationFrame(() => fini(true)); };
       requestAnimationFrame(image); },
     donnees: () => props && { maillage: props.maillage, orientes: props.orientes, ecorche: props.ecorche, legers: props.legers, sols: props.sols, meubles: props.meubles, aretes: props.aretes, baies: props.baies, foyers: props.foyers, fond: props.fond, orbite: orb },
-    fin() { r.dispose(); hote.innerHTML = ''; } };
+    fin() { this.finie = true; r.dispose(); hote.innerHTML = ''; } };
 }
