@@ -37,7 +37,6 @@ import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { CroixFermer } from './CroixFermer';
 import { PLAFOND_BARRE, useTheme, estSombre, SURFACE_BOUTON_SOMBRE } from '../theme';
 import { ECART, FONDU, RESERVE, pagesDeGestes } from '../ui/pagesDeGestes';
-import { SOLAIRES } from '../ui/solaires';
 import { DEBORD_DOIGT } from '../ui/bandeau';
 import { haptic } from '../ui/haptic';
 import { reduireLesAnimations } from '../ui/useReduceMotion';
@@ -48,11 +47,6 @@ export interface StripAction {
   onPress: () => void;
   /** Rond pâle (`true`) ou plein (`false`) : plein veut dire « en marche ». */
   ghost?: boolean;
-  /**
-   * Le crayon devant le mot : il dit « ça s'édite » là où le mot seul ne
-   * suffit pas — « Mesures » sans lui se lirait comme une simple lecture.
-   */
-  crayon?: boolean;
   /**
    * Une silhouette Solar à la place (ou à côté) du mot. Avec `sansMot`,
    * l'icône parle seule et le mot vit dans l'étiquette d'accessibilité.
@@ -83,19 +77,6 @@ export interface StripAction {
    * le bouton qu'on ne touche pas par erreur.
    */
   danger?: boolean;
-}
-
-/**
- * Le crayon, la silhouette « Solar Bold » du jeu commun (solaires.ts).
- * Un caractère « ✏️ » serait un emoji couleur qui ignore la teinte du
- * bouton : la leçon du soleil du thème.
- */
-function Crayon({ teinte }: { teinte: string }) {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24">
-      <Path d={SOLAIRES.crayon} fill={teinte} fillRule="evenodd" />
-    </Svg>
-  );
 }
 
 /**
@@ -598,7 +579,6 @@ export function StripBar({
               /* Quarante points dessinés, quarante-huit sous le doigt. */
               hitSlop={DEBORD_DOIGT}
               onPress={a.onPress}>
-              {a.crayon && <Crayon teinte={teinte} />}
               {a.icone && (
                 <Svg width={17} height={17} viewBox="0 0 24 24">
                   <Path d={a.icone} fill={teinteIcone} fillRule="evenodd" />

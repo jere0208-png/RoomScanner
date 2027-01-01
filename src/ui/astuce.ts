@@ -54,6 +54,11 @@ export interface DonneesAstuce {
    * pendant des secondes, des annulations déjà dépassées.
    */
   famille?: string;
+  /**
+   * ELLE RESTE tant que ce qu'elle dit est vrai (la pièce posée à côté du plan) :
+   * les autres passent devant, et elle revient. La croix la ferme.
+   */
+  reste?: boolean;
   /** ELLE VAUT SUR TOUS LES ÉCRANS : un enregistrement, un envoi. Les autres parlent du plan, et s'en vont avec lui. */
   partout?: boolean;
 }
@@ -63,6 +68,8 @@ interface EtatAstuce {
   file: DonneesAstuce[];
   poser: (a: DonneesAstuce) => void;
   fermer: () => void;
+  /** Ce que disait cette famille n'est plus vrai. */
+  retirer: (famille: string) => void;
   /** Retire les « Annuler » en attente : hors du plan, ils ne valent plus. */
   oublierLesAnnulations: () => void;
   /** On quitte le plan : ce qui parlait de lui se tait. « Annulé : étage refait » restait jusqu'à l'accueil. */
@@ -129,11 +136,23 @@ export const useAstuce = create<EtatAstuce>((set, get) => ({
       set({ courante: a, file: [st.courante, ...st.file] });
       return;
     }
+    // Une astuce qui reste laisse passer les autres, et attend derrière elles.
+    if (st.courante?.reste) {
+      set({ courante: a, file: [st.courante, ...st.file] });
+      return;
+    }
     if (st.courante) {
-      set({ file: [...st.file, a] });
+      const fin = st.file.findIndex((x) => x.reste);
+      set({ file: fin < 0 || a.reste ? [...st.file, a] : [...st.file.slice(0, fin), a, ...st.file.slice(fin)] });
       return;
     }
     set({ courante: a });
+  },
+  retirer: (famille) => {
+    const st = get();
+    const file = st.file.filter((x) => x.famille !== famille);
+    if (st.courante?.famille !== famille) set({ file });
+    else set({ courante: file[0] ?? null, file: file.slice(1) });
   },
   oublierLesAnnulations: () => {
     const st = get();
@@ -173,6 +192,7 @@ export function astuce(
     action?: DonneesAstuce['action'];
     famille?: string;
     partout?: boolean;
+    reste?: boolean;
   },
 ) {
   useAstuce.getState().poser({ texte, ...options });

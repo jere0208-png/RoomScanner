@@ -32,9 +32,8 @@ export type ToolIcon =
   | 'note'
   | 'save'
   | 'edit'
-  | 'ruler'
   /* « Mesurer » : la règle libre, entre deux points du plan. */
-  | 'cotes3d'
+  | 'ruler'
   | 'surface'
   | 'elec'
   | 'furniture'

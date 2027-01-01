@@ -108,7 +108,7 @@ import {
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { typeDeMenuiserie } from '../geometry/menuiseries';
-import { ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MIROIR, ICONE_PANNEAUX } from '../ui/iconesOuvertures';
+import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PLACER } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon, hauteurVisible } from '../geometry/gardecorps';
@@ -2494,6 +2494,14 @@ export function ResultScreen() {
     if (fin && moinsBonQuAvant(fin)) reprendreLePlanDAvant();
     else {
       continuerAvecCePlan();
+      // La pièce posée à côté : déjà choisie, il n'y a plus qu'à la glisser.
+      if (fin?.aCote) {
+        if (vue === '3d' || tab === '3d') quitterLaMaquette();
+        seuleSelection('piece');
+        setSelectedRoomId(fin.aCote[0]);
+        setEditMode(true);
+        return;
+      }
     }
     if (vue === '3d') direCommentIncliner();
   };
@@ -2503,6 +2511,15 @@ export function ResultScreen() {
     refaitEnRoute.current = true;
     haptic('leger');
     refaireLeReleve()
+      .catch(refusDuScan)
+      .finally(() => (refaitEnRoute.current = false));
+  };
+  /** Scanner ce que l'iPhone n'a pas su réunir : ce plan reste, la pièce s'y ajoute. */
+  const completer = () => {
+    if (refaitEnRoute.current) return;
+    refaitEnRoute.current = true;
+    haptic('leger');
+    demarrerComplement()
       .catch(refusDuScan)
       .finally(() => (refaitEnRoute.current = false));
   };
@@ -7277,7 +7294,7 @@ export function ResultScreen() {
                 <RetoursEnArriere {...retours} />
                 {walls.length > 0 && (
                   <RondDeVerre
-                    icone={SOLAIRES.cotes3d}
+                    icone={SOLAIRES.ruler}
                     label="Mesurer"
                     indice="Mesurer entre deux points du plan"
                     onPress={() => {
@@ -7447,7 +7464,7 @@ export function ResultScreen() {
                       setSelectedObjectId(null);
                       haptic('leger');
                     }),
-                    geste('Mesures du meuble', 'Mesures', SOLAIRES.ruler, () => setObjDims(true)),
+                    geste('Mesures du meuble', 'Mesures', ICONE_MESURES, () => setObjDims(true)),
                     {
                       ...geste('Retirer le meuble', 'Retirer', SOLAIRES.supprimer, () =>
                         retirerDesMeubles([selectedObject.id], () => {
@@ -7889,7 +7906,7 @@ export function ResultScreen() {
                   // attrape aussi bien le mur qui passe dessous. On
                   // redésigne le point, comme à la pose.
                   label: 'Déplacer',
-                  icone: SOLAIRES.points,
+                  icone: ICONE_BOUGER,
                   sansMot: true,
                   ghost: noteADeplacer !== note.id,
                   onPress: () => {
@@ -8325,7 +8342,8 @@ export function ResultScreen() {
                 */
                 label: 'Position sur le mur',
                 mot: 'Position',
-                icone: SOLAIRES.ruler,
+                // « Placer » d'un meuble, sur un mur : la même épingle.
+                icone: ICONE_PLACER,
                 sansMot: true,
                 ghost: true,
                 // La feuille des cotes : la position s'y compte au NU du
@@ -8526,7 +8544,7 @@ export function ResultScreen() {
             onFermer={fermerLaCarte}
             actions={[
               /*
-                UN SEUL GESTE : « MESURES », AVEC SON CRAYON.
+                UN SEUL GESTE : « MESURES ».
 
                 « Coter » était du jargon de dessinateur — relevé du patron :
                 « tout le monde ne comprend pas facilement » — et « Hauteur »
@@ -8546,19 +8564,12 @@ export function ResultScreen() {
                 Un mot réduit à sa première lettre ne dit rien ; une icône,
                 si. C'est exactement le remède déjà retenu pour le bandeau
                 des spots — relevé du patron, déjà : « des icônes, pas des
-                mots ». Le geste PRINCIPAL garde le sien, parce qu'un crayon
-                seul ne dit pas ce qu'il édite ; les deux autres passent en
-                silhouettes, leur mot vivant dans l'étiquette
-                d'accessibilité.
+                mots ». Le mot, en petit, se lit dessous.
               */
               {
-                /*
-                  LE CRAYON SEUL — le mot ne tenait pas, et un mot tronque
-                  ne dit rien. « Me. » ne se lit pas ; un crayon, si. Le mot
-                  vit dans l'etiquette d'accessibilite, ou il sert vraiment.
-                */
                 label: 'Mesures',
-                crayon: true,
+                // La cote du meuble et de la pièce : un crayon se lisait « écrire ».
+                icone: ICONE_MESURES,
                 sansMot: true,
                 onPress: () => promptLength(selectedWall.id),
               },
@@ -8720,7 +8731,7 @@ export function ResultScreen() {
                 // « Décaler » : « je ne sais pas si ça déplace le mur ou la pièce » (lecteur neuf).
                 // « Déplacer », plus large, passait derrière la flèche : on ne le voyait plus.
                 label: 'Bouger',
-                icone: SOLAIRES.flecheDroite,
+                icone: ICONE_BOUGER,
                 sansMot: true,
                 onPress: () => {
                   const id = selectedWall.id;
@@ -9173,7 +9184,7 @@ export function ResultScreen() {
         )}
 
       </Animated.View>
-      {fin && <FinBoutons fin={fin} onRefaire={refaire} onContinuer={continuer} />}
+      {fin && <FinBoutons fin={fin} onRefaire={refaire} onCompleter={completer} onContinuer={continuer} />}
       {/*
         L'ÉCRAN DIT CE QU'IL FAIT PENDANT LA CAPTURE — revue I5 : les
         boutons disparaissaient d'un coup, sans un mot. Hors du cadre capturé

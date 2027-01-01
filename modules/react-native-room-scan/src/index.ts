@@ -657,6 +657,8 @@ export interface ScanResult {
    * appel) : ils manquent au plan, et l'app le dit.
    */
   passagesPerdus?: number;
+  /** Ce qu'on peut dire de ces passages : une pièce, peut-être une pièce, ou une partie. */
+  manque?: 'piece' | 'peutEtre' | 'partie';
   /**
    * LES PORTES QUI DONNENT SUR CE QUI N'A ÉTÉ VU QUE PAR ELLES — posé côté JS
    * (`geometry/traversee`) : la pièce derrière n'est pas relevée.
