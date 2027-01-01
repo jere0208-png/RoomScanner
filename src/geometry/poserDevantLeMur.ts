@@ -7,7 +7,7 @@
 import type { ObjectData } from 'react-native-room-scan';
 import type { Pt } from './floorplan';
 import { duMeuble, objetSurLaFace, obstaclesPour, plafondA, placeLaPlusProche, poseSurLeMur, type Aimant, type FaceDePose, type Place, type Pose, type Repere } from './poserAuMur';
-import { gardeSaHauteur, lAttend, peutPorter, placeSur, porteurDe, posesSur, saPlaceSur, sePose } from './posesSurMeubles';
+import { seFixeAussi, lAttend, peutPorter, placeSur, porteurDe, posesSur, saPlaceSur, sePose } from './posesSurMeubles';
 
 /** Le mur, et ce qu'il y a devant. */
 export interface Lieu {
@@ -26,9 +26,9 @@ const CONTRE = 0.3;
 /** Changer d'appui se mérite : sans cela, l'objet sauterait de l'un à l'autre au milieu du chemin (m). */
 const GARDE = 0.04;
 
-/** Ce qu'un meuble ou le sol porte toujours. Un micro-ondes à une hauteur choisie, une barre de son au mur gardent la leur. */
+/** Ce qu'un meuble ou le sol porte toujours. Un micro-ondes, une barre de son fixés au mur y glissent comme une étagère. */
 export const vaSurUnAppui = (o: ObjectData, objets: readonly ObjectData[], sol: number): boolean =>
-  sePose(o.modele) && !(gardeSaHauteur(o.modele) && o.transform[13] - o.height / 2 - sol > 0.05 && !porteurDe(o, objets, sol));
+  sePose(o.modele) && !(seFixeAussi(o.modele) && o.transform[13] - o.height / 2 - sol > 0.05 && !porteurDe(o, objets, sol));
 
 const loinDuNu = (f: FaceDePose, o: ObjectData) => (o.transform[12] - f.A.x) * f.nx + (o.transform[14] - f.A.z) * f.nz;
 /** De combien son dos s'écarte du mur. */

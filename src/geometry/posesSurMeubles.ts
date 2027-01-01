@@ -27,8 +27,8 @@ import { seGenent } from './niche';
 interface Posable {
   chez: RegExp[];
   dos?: boolean;
-  /** Il se fixe aussi au mur, ou à une hauteur choisie : loin d'un meuble, il garde la sienne. */
-  libre?: boolean;
+  /** Il se fixe aussi au mur : le dos contre lui, à une hauteur choisie, il y reste. */
+  auMur?: boolean;
 }
 const TABLE_A_MANGER = /^(table(Repas|Ronde|Ovale|Extensible|Treteaux|Croisee|Metal|Cannelee|Marbre|Haute)|ilotRepas)/;
 const TABLE_BASSE = /^(tableBasse|tablesGigognes)/;
@@ -45,12 +45,12 @@ const POSABLES: Record<string, Posable> = {
   ecran: { chez: [BUREAU], dos: true },
   ordinateur: { chez: [BUREAU, TABLE_A_MANGER, TABLE_BASSE] },
   imprimante: { chez: [BUREAU, /^(caisson|casiers2|commode|buffet)/], dos: true },
-  microOndes: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true, libre: true },
+  microOndes: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true, auMur: true },
   machineCafe: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true },
   bouilloire: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true },
   grillePain: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true },
-  tvPied: { chez: [MEUBLE_TV, BUFFET], libre: true },
-  barreDeSon: { chez: [MEUBLE_TV, BUFFET], libre: true },
+  tvPied: { chez: [MEUBLE_TV, BUFFET] },
+  barreDeSon: { chez: [MEUBLE_TV, BUFFET], auMur: true },
   enceinte: { chez: [/^(buffet|commode|casiers)/, MEUBLE_TV, BUREAU, BUFFET], dos: true },
   vaseFleurs: { chez: [TABLE_A_MANGER, BUFFET, TABLE_BASSE] },
   petitePlante: { chez: [BUFFET, MEUBLE_TV, BUREAU, TABLE_BASSE, CHEVET] },
@@ -63,12 +63,15 @@ const POSABLES: Record<string, Posable> = {
 
 /** L'article se pose sur un meuble : touché ou glissé dessus, il y va. */
 export const sePose = (modele: string | undefined): boolean => !!modele && Object.hasOwn(POSABLES, modele);
-/** Loin d'un meuble, il garde la hauteur qu'il avait : une barre de son se fixe aussi au mur. */
-export const gardeSaHauteur = (modele: string | undefined): boolean => !!POSABLES[modele ?? '']?.libre;
+/** Une barre de son, un micro-ondes se fixent aussi au mur. Une télé sur pied, jamais : elle a des pieds. */
+export const seFixeAussi = (modele: string | undefined): boolean => !!POSABLES[modele ?? '']?.auMur;
 
 /** Ce qui peut se TROUVER posé : les articles d'au-dessus, une télé relevée sur son meuble, une plante qu'on a mise en hauteur. */
 const TROUVE = /^(television|lampe|plante|vase|objet|imprimante)$/i;
-const estPosable = (o: ObjectData): boolean => sePose(o.modele) || TROUVE.test(o.category);
+/** Le micro-ondes d'un relevé : RoomPlan n'y voit qu'un four. Un vrai four est plus haut. */
+const MICRO_ONDES = 0.45;
+const estPosable = (o: ObjectData): boolean =>
+  sePose(o.modele) || TROUVE.test(o.category) || (/^oven$/i.test(o.category) && !o.modele && o.height <= MICRO_ONDES);
 
 /** Ce qui porte. Ni un lit, ni un siège, ni des plaques de cuisson ; un relevé aussi. */
 const PORTE = /^(table|desk|storage|cabinet|sink|refrigerator|dishwasher|washer(\/?dryer)?|dryer|oven|desserte|piano|etabli|fireplace)$/i;
@@ -360,17 +363,28 @@ function sousLePoint(p: Pt, objets: readonly ObjectData[], dejaSur?: string): Ob
  * Venu du sol, il prend le sens du meuble ; venu d'un autre meuble, il garde le
  * sien par rapport à lui. Sorti d'un meuble, il descend au sol. `null` : ce
  * n'est pas un objet qui se pose, ou rien n'y change sa hauteur.
+ *
+ * `leLongDuMur` : où il serait, fixé au mur qu'il a dans le dos, ou `null` s'il n'y
+ * tient pas. Ce qu'on y a accroché soi-même y reste tant qu'on le glisse le long.
  */
-export function auPointSurUnMeuble(o: ObjectData, p: Pt, objets: readonly ObjectData[], sol: number): { objet: ObjectData; sur: ObjectData | null } | null {
+export function auPointSurUnMeuble(
+  o: ObjectData,
+  p: Pt,
+  objets: readonly ObjectData[],
+  sol: number,
+  leLongDuMur: (o: ObjectData, p: Pt) => ObjectData | null = () => null,
+): { objet: ObjectData; sur: ObjectData | null; auMur?: boolean } | null {
   const avant = porteurDe(o, objets, sol);
   if (!sePose(o.modele) && !avant) return null;
+  if (!avant && seFixeAussi(o.modele) && dessousDe(o) - sol > JEU) {
+    const la = leLongDuMur(o, p);
+    if (la) return { objet: la, sur: null, auMur: true };
+  }
   for (const m of sousLePoint(p, objets, avant?.id)) {
     const cap = avant?.id === m.id ? capDe(o) : avant ? capDe(m) + capDe(o) - capDe(avant) : capDe(m);
     const pose = placeSur(m, o, p, cap, objets, sol, avant?.id === m.id ? Infinity : HAUT);
     if (pose) return { objet: pose, sur: m };
   }
-  // Une télé relevée garde la hauteur mesurée ; une barre de son, celle qu'on lui a choisie au mur.
-  if (!avant ? gardeSaHauteur(o.modele) : !sePose(o.modele)) return null;
   return Math.abs(dessousDe(o) - sol) < 1e-4 ? null : { objet: poser(o, centreDe(o), capDe(o), sol), sur: null };
 }
 
@@ -432,20 +446,21 @@ const memeForme = (a: ObjectData, b: ObjectData): boolean =>
   a.modele === b.modele && a.devine === b.devine && a.category === b.category && Math.abs(a.width - b.width) < 1e-6 && Math.abs(a.depth - b.depth) < 1e-6 &&
   Math.abs(a.height - b.height) < 1e-6 && (a.attributes ?? []).join() === (b.attributes ?? []).join();
 
-/** Par terre, au pied du meuble qui ne le porte plus : la place libre la plus proche. `tient` : dans la pièce, hors des murs. */
-function auPied(o: ObjectData, p: ObjectData, objets: readonly ObjectData[], sol: number, tient: (o: ObjectData) => boolean): ObjectData {
-  const c = centreDe(o);
+/** Par terre, à la place libre la plus proche de ce point. `tient` : dans la pièce, hors des murs. `null` : il n'y en a pas. */
+function parTerre(o: ObjectData, c: Pt, tour: number, roomId: string | undefined, objets: readonly ObjectData[], sol: number, tient: (o: ObjectData) => boolean): ObjectData | null {
   const autour = objets.filter((x) => x.id !== o.id && x.category !== 'tapis');
-  const tombe = (q: Pt) => poser(o, q, capDe(o), sol, p.roomId);
   for (let r = 0; r < 2.5; r += 0.08) {
     for (let k = 0; k < (r ? 16 : 1); k++) {
-      const a = (k * Math.PI) / 8 - capDe(p);
-      const la = tombe({ x: c.x + r * Math.cos(a), z: c.z + r * Math.sin(a) });
+      const a = (k * Math.PI) / 8 - tour;
+      const la = poser(o, { x: c.x + r * Math.cos(a), z: c.z + r * Math.sin(a) }, capDe(o), sol, roomId);
       if (tient(la) && !autour.some((x) => seGenent(la, x))) return la;
     }
   }
-  return tombe(c);
+  return null;
 }
+/** Au pied du meuble qui ne le porte plus. */
+const auPied = (o: ObjectData, p: ObjectData, objets: readonly ObjectData[], sol: number, tient: (o: ObjectData) => boolean): ObjectData =>
+  parTerre(o, centreDe(o), capDe(p), p.roomId, objets, sol, tient) ?? poser(o, centreDe(o), capDe(o), sol, p.roomId);
 
 /** Cet objet, là où son meuble l'emmène. `objets` : les autres, à leur place d'arrivée. */
 export function suivreSonMeuble(
@@ -473,7 +488,8 @@ export function suivreSonMeuble(
 /**
  * CE QUI EST POSÉ SUIT SON MEUBLE — déplacé, tourné, étiré, remplacé ; et part
  * avec lui quand on le retire, sous le même « Annuler ». Une télé relevée, elle,
- * est une mesure : son meuble parti, elle reste où le scan l'a vue.
+ * est une vraie télé : son meuble parti, elle ne s'efface pas, elle descend au sol.
+ * Sauf si `accrochee` la dit au mur : il la tient encore.
  * Rend `apres` tel quel si rien ne suit. `solDe` : le sol de son étage.
  */
 export function emporterCeQuiEstPose(
@@ -482,6 +498,7 @@ export function emporterCeQuiEstPose(
   solDe: (o: ObjectData) => number,
   tient: (o: ObjectData) => boolean = () => true,
   plafondDe: (o: ObjectData) => number = () => Infinity,
+  accrochee: (o: ObjectData) => boolean = () => false,
 ): ObjectData[] {
   const la = new Map(apres.map((o) => [o.id, o]));
   const restes = avant.filter((o) => estPosable(o) && la.get(o.id) === o);
@@ -501,11 +518,12 @@ export function emporterCeQuiEstPose(
     const neuf = la.get(p.id);
     if (neuf) posees.set(id, suivreSonMeuble(o, p, neuf, arrives(), solDe(neuf), tient, plafondDe(neuf)));
     // Parti : un autre a pris sa place sous l'objet (une idée de meubles), ou l'objet part avec lui.
-    else if (sePose(o.modele) && !porteurDe(o, apres, solDe(o))) posees.set(id, null);
-    else posees.set(id, o);
+    else if (porteurDe(o, apres, solDe(o)) || (!sePose(o.modele) && accrochee(o))) posees.set(id, o);
+    else posees.set(id, sePose(o.modele) ? null : auPied(o, p, arrives(), solDe(o), tient));
   }
   if ([...posees].every(([id, o]) => la.get(id) === o)) return apres;
-  return apres.flatMap((o) => (posees.has(o.id) ? posees.get(o.id) ?? [] : o));
+  // Et ce qui était posé sur eux, à son tour : un vase sur le micro-ondes.
+  return emporterCeQuiEstPose(avant, apres.flatMap((o) => (posees.has(o.id) ? posees.get(o.id) ?? [] : o)), solDe, tient, plafondDe, accrochee);
 }
 
 /** Ce qu'un geste a mis par terre : son meuble l'emmenait, et il n'y avait plus sa place. `tous` : les meubles d'avant. */

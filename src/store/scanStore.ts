@@ -251,6 +251,7 @@ import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
 import { direLaChute, type MeublesDuRetour } from './libelleDuGeste';
+import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement, PASSAGE_MIN, copieDOuverture, pieceDuMur, placeDeLaPose, placeDeLOuverture, placeDuDeplacement } from '../geometry/placeDesOuvertures';
@@ -3561,6 +3562,34 @@ const plafondSur = (st: Pick<ScanState, 'walls' | 'rooms'>, o: ObjectData): numb
   return Math.max(0, ...(siens.length > 0 ? siens : st.walls.filter((w) => niveauDe(w) === niveauDe(piece))).map((w) => w.height)) || Infinity;
 };
 
+/** Les murs de l'étage de ce meuble. */
+const mursDeSonEtage = (st: Pick<ScanState, 'walls' | 'rooms'>, o: ObjectData): WallSeg[] => {
+  const ici = niveauDe(st.rooms.find((r) => r.id === o.roomId));
+  return st.walls.filter((w) => niveauDe(w) === ici);
+};
+/** Une télé relevée dos au mur y est accrochée, même si elle frôle le meuble d'en dessous. */
+const teleAuMur = (st: Pick<ScanState, 'walls' | 'rooms'>, o: ObjectData): boolean =>
+  /^television$/i.test(o.category) && !o.modele && !!murDeLObjet(mursDeSonEtage(st, o), o);
+
+/** Au-delà, le doigt l'a décroché (m). En deçà, il suit son mur sans qu'on ait à viser. */
+export const DECROCHE = 0.15;
+/**
+ * CE QU'ON A FIXÉ AU MUR, GLISSÉ LE LONG (voir `auPointSurUnMeuble`) : un micro-ondes
+ * en hauteur, une barre de son sous la télé. `aimant` : ce que le doigt s'en écarte
+ * sans le décrocher ; aux flèches, rien.
+ */
+const leLongDuMur = (st: Pick<ScanState, 'walls' | 'rooms'>, aimant: number) => (o: ObjectData, p: Pt): ObjectData | null => {
+  const murs = mursDeSonEtage(st, o);
+  if (!murDeLObjet(murs, o)) return null;
+  const en = (x: number, z: number): ObjectData => ({ ...o, transform: o.transform.map((v, i) => (i === 12 ? x : i === 14 ? z : v)) });
+  const [dx, dz] = [p.x - o.transform[12], p.z - o.transform[14]];
+  const [c, s] = [o.transform[0], o.transform[2]];
+  // Le dos est en +z local : au-delà du mur, c'est encore lui.
+  const ecart = dx * s - dz * c;
+  const la = aimant > 0 && ecart <= aimant && ecart > -1 ? en(o.transform[12] + c * (dx * c + dz * s), o.transform[14] + s * (dx * c + dz * s)) : en(p.x, p.z);
+  return murDeLObjet(murs, la) ? la : null;
+};
+
 /** Un objet tombé de son meuble tient-il là : dans sa pièce, hors des murs ? */
 const tientParTerre = (st: Pick<ScanState, 'walls' | 'rooms'>) => {
   const parts = new Map<string, { contour: Pt[]; faces: ReturnType<typeof facesDesMurs>; murs: WallSeg[] }>();
@@ -3582,12 +3611,13 @@ const tientParTerre = (st: Pick<ScanState, 'walls' | 'rooms'>) => {
  * LE PETIT OBJET QUE LE DOIGT GLISSE : sur quel meuble il se poserait, à chaque
  * image. La même règle que `setObjectCenter` au lâcher (`auPointSurUnMeuble`).
  */
-export function posableAuDoigt(st: Pick<ScanState, 'walls' | 'rooms' | 'objects'>, id: string): ((x: number, z: number) => ReturnType<typeof auPointSurUnMeuble>) | null {
+export function posableAuDoigt(st: Pick<ScanState, 'walls' | 'rooms' | 'objects'>, id: string, aimant = 0): ((x: number, z: number) => ReturnType<typeof auPointSurUnMeuble>) | null {
   const o = st.objects.find((x) => x.id === id);
   if (!o) return null;
   const [sol, etage] = [solSous(st, o), duMemeEtage(st, o)];
   if (!sePose(o.modele) && !porteurDe(o, etage, sol)) return null;
-  return (x, z) => auPointSurUnMeuble(o, { x, z }, etage, sol);
+  const auMur = leLongDuMur(st, aimant);
+  return (x, z) => auPointSurUnMeuble(o, { x, z }, etage, sol, auMur);
 }
 
 /**
@@ -5773,7 +5803,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (partiel.objects !== st.objects) {
         const la = { walls: partiel.walls ?? st.walls, rooms: partiel.rooms ?? st.rooms };
         const sol = (o: ObjectData) => solSous(la, o);
-        const objects = emporterCeQuiEstPose(st.objects, partiel.objects, sol, tientParTerre(la), (o) => plafondSur(la, o));
+        const objects = emporterCeQuiEstPose(st.objects, partiel.objects, sol, tientParTerre(la), (o) => plafondSur(la, o), (o) => teleAuMur(la, o));
         if (objects !== partiel.objects) {
           // Un meuble rétréci, ou remplacé par un cadre, posait la lampe par terre sans un mot.
           // Ce que le doigt descend lui-même ne tombe pas ; face au mur, l'écran le dit.
@@ -15422,16 +15452,28 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         opts?.ranger ? st.objects.filter((o) => !ids.includes(porteurDe(o, st.objects, solSous(st, o))?.id ?? '')) : [], enRoute,
       );
       // Un petit objet choisi sans son meuble se pose où il arrive, comme sous le doigt.
+      // Lu où il était au départ du geste : en route, plus rien ne le portait déjà.
+      const auDepart = st.objects.map((o) => (ensemble.has(o.id) ? en(o, { x: 0, z: 0 }) : o));
       const seuls = new Set(
-        opts?.ranger ? bougent.filter((o) => sePose(o.modele) && !ids.includes(porteurDe(o, st.objects, solSous(st, o))?.id ?? '')).map((o) => o.id) : [],
+        opts?.ranger
+          ? bougent.filter((o) => {
+              const p = porteurDe(en(o, { x: 0, z: 0 }), auDepart, solSous(st, o));
+              return p ? !ids.includes(p.id) : sePose(o.modele);
+            }).map((o) => o.id)
+          : [],
       );
+      /** Là où il arrive : sur un meuble, le long de son mur, ou par terre. */
+      const poserSeul = (o: ObjectData, vise: ObjectData): ObjectData => {
+        const p = { x: vise.transform[12], z: vise.transform[14] };
+        const la = auPointSurUnMeuble(en(o, { x: 0, z: 0 }), p, duMemeEtage({ ...st, objects: auDepart }, o), solSous(st, o), leLongDuMur(st, 0));
+        if (!la || la.sur || la.auMur) return la?.objet ?? vise;
+        return { ...vise, transform: vise.transform.map((v, i) => (i === 13 ? la.objet.transform[13] : v)) };
+      };
       set({
         objects: get().objects.map((o) => {
           if (!ensemble.has(o.id)) return o;
           const vise = en(o, d);
-          const la = seuls.has(o.id)
-            ? auPointSurUnMeuble(vise, { x: vise.transform[12], z: vise.transform[14] }, duMemeEtage(st, o), solSous(st, o))?.objet ?? vise
-            : vise;
+          const la = seuls.has(o.id) ? poserSeul(o, vise) : vise;
           const chez = opts?.ranger && pieces.find((p) => pointInPolygon({ x: la.transform[12], z: la.transform[14] }, p.surface?.pts ?? []));
           return chez ? { ...la, roomId: chez.roomId } : la;
         }),
@@ -15508,7 +15550,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // `meubleAuDoigt`.
         // Un petit objet se pose sur le meuble qu'il survole (voir `posableAuDoigt`).
         const sur = posableAuDoigt(st, id)?.(x, z);
-        const pose = sur?.sur ? sur.objet : meubleAuDoigt(sur?.objet ?? obj, x, z, st.walls, undefined, cap);
+        const pose = sur?.sur || sur?.auMur ? sur.objet : meubleAuDoigt(sur?.objet ?? obj, x, z, st.walls, undefined, cap);
         set({
           objects: st.objects.map((o) => (o.id === id && pose ? pose : o)),
           dirty: true,
