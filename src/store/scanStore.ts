@@ -170,6 +170,9 @@ import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, COFFRES_LUS, repondreAuCoffre } from '../geometry/coffreLidar';
+import { rangerLaCuisine } from '../geometry/cuisineRelevee';
+import { solRepare } from '../geometry/solRepare';
+import { redevenirLisible, remettreLesMurs } from '../geometry/planRepare';
 import { deciderLesMeubles } from '../geometry/piecesDeVie';
 import { rangerLaSalleDEau, rangerLeReleve } from '../geometry/salleDeBainsRelevee';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
@@ -1862,8 +1865,8 @@ function separerLeMobilier(
   return suite;
 }
 
-/** `rangerLeReleve` sur un plan gardé, étage par étage, et pour les seuls meubles relevés : ce qu'on a posé à la main ne se découpe pas. */
-function meublesRanges(objects: ObjectData[], walls: WallSeg[], rooms: readonly { id: string; niveau?: number }[], ranger = rangerLeReleve<ObjectData>): ObjectData[] {
+/** Un rangement du relevé sur un plan gardé, étage par étage, et pour les seuls meubles relevés : ce qu'on a posé à la main ne se découpe pas. */
+function meublesRanges(objects: ObjectData[], walls: WallSeg[], rooms: readonly { id: string; niveau?: number }[], ranger: typeof rangerLeReleve<ObjectData>): ObjectData[] {
   const etage = (o: ObjectData) => niveauDe(rooms.find((r) => r.id === o.roomId));
   let out = objects;
   for (const n of new Set(objects.map(etage))) {
@@ -1888,7 +1891,7 @@ function meublesRanges(objects: ObjectData[], walls: WallSeg[], rooms: readonly 
  * AJOUTÉE À `migrateSave` : c'est ce qui la fait jouer sur les plans déjà
  * estampillés.
  */
-export const SCHEMA_PLAN = 3;
+export const SCHEMA_PLAN = 4;
 
 /** Un point du plan : deux coordonnées qui sont des nombres. */
 function pointSain(p: unknown): boolean {
@@ -1936,14 +1939,20 @@ function elementsSains<T>(liste: T[] | undefined, sain: (x: unknown) => boolean)
   return liste.every(sain) ? liste : liste.filter(sain);
 }
 
-/** Les quatre listes géométriques d'un contenu, sans leurs éléments abîmés ; et aucun numéro porté deux fois (voir `sansDoublon`). */
-function contenuSain<C extends Partial<Pick<SavedScan, 'walls' | 'openings' | 'objects' | 'rooms'>>>(c: C): C {
+/**
+ * UN CONTENU RÉPARÉ : ce qui peut se relire se relit (`redevenirLisible`), ce
+ * qui reste illisible est écarté, aucun numéro n'est porté deux fois
+ * (`sansDoublon`), et chaque pièce a ses murs (`remettreLesMurs`). Sain, il
+ * ressort le même objet.
+ */
+function contenuSain<C extends Partial<Pick<SavedScan, 'walls' | 'openings' | 'objects' | 'rooms'>>>(entree: C): C {
+  const c = redevenirLisible(entree);
   const walls = elementsSains(c.walls, segmentSain);
   const openings = elementsSains(c.openings, segmentSain);
   const objects = elementsSains(c.objects, meubleSain);
   const rooms = elementsSains(c.rooms, pieceSaine);
-  if (walls === c.walls && openings === c.openings && objects === c.objects && rooms === c.rooms) return sansDoublon(c);
-  return sansDoublon({ ...c, walls, openings, objects, rooms });
+  const memes = walls === c.walls && openings === c.openings && objects === c.objects && rooms === c.rooms;
+  return remettreLesMurs(sansDoublon(memes ? c : { ...c, walls, openings, objects, rooms }));
 }
 
 /**
@@ -1957,7 +1966,8 @@ function filetSain<C extends object>(entree: C): C {
     const liste = s[champ];
     if (liste != null) s[champ] = Array.isArray(liste) ? liste.filter((x) => x != null) : [];
   }
-  return s as C;
+  // Interrompu sous une version d'avant, ses murs ont pu tomber aussi. Sur un relevé d'aujourd'hui, `solRepare` ne trouve rien.
+  return solRepare(s as Partial<BrouillonScan>, duReleve) as C;
 }
 
 /** Le plan porte-t-il déjà la version de ce format (ou d'un plus récent) ? */
@@ -1966,26 +1976,20 @@ function estampille(s: { schema?: unknown }, version = SCHEMA_PLAN): boolean {
 }
 
 function migrateSave(entree: SavedScan): SavedScan {
-  // D'abord ce qui ferait lever tout le reste : voir `elementsSains`.
+  // D'abord ce qui est abîmé, à chaque ouverture et quel que soit le format : voir `geometry/planRepare`.
   let brut = contenuSain(entree);
   if (brut.retouche?.plan) {
     const plan = contenuSain(brut.retouche.plan);
     if (plan !== brut.retouche.plan) brut = { ...brut, retouche: { ...brut.retouche, plan } };
   }
   // Déjà migré par cette version (ou une plus récente) : voir `SCHEMA_PLAN`.
-  const range = estampille(brut, 3);
-  // Version 2 : la cuisine est déjà découpée, il ne reste que la vasque et son meuble.
+  // UNE BORNE PAR RÉPARATION, jamais une pour deux : 1 la géométrie, 2 la cuisine, 3 la vasque et son meuble, 4 le sol des murs.
+  const solRemis = estampille(brut, 4);
+  const vasqueRangee = estampille(brut, 3);
   const cuisineRangee = estampille(brut, 2);
   // Les migrations d'avant, version 1 : les rejouer écarterait des meubles que l'on a rapprochés depuis à la main.
   const aJour = estampille(brut, 1);
-  /*
-    LES ÉCLATS D'UN PLAN D'AVANT S'EN VONT À L'OUVERTURE — un « mur » de
-    0 cm sur un coin empêchait sa pièce de se fermer (voir `ECLAT`). Le
-    plan et ses retouches en attente.
-  */
-  const propre = aJour ? null : sansEclats(brut.walls ?? [], brut.rooms ?? []);
-  let s: SavedScan =
-    !propre || propre.walls === (brut.walls ?? []) ? brut : { ...brut, walls: propre.walls, rooms: propre.rooms };
+  let s: SavedScan = brut;
   /*
     UN PLAN SANS NOM EN REÇOIT UN — relevé « bug-données » : un plan revenu
     sans `name` (sauvegarde bancale, ancien format) faisait lever
@@ -2084,12 +2088,6 @@ function migrateSave(entree: SavedScan): SavedScan {
       const recalees = baiesHorsDesAngles(s.openings, s.walls ?? []);
       if (recalees !== s.openings) s = { ...s, openings: recalees };
     }
-    if (s.retouche?.plan?.walls) {
-      const r = sansEclats(s.retouche.plan.walls, s.retouche.plan.rooms ?? []);
-      if (r.walls !== s.retouche.plan.walls) {
-        s = { ...s, retouche: { ...s.retouche, plan: { ...s.retouche.plan, walls: r.walls, rooms: r.rooms } } };
-      }
-    }
   }
   /*
     LA PORTE DOUBLE RESTÉE OUVERTE PENDANT LE SCAN n'avait qu'un battant
@@ -2105,9 +2103,27 @@ function migrateSave(entree: SavedScan): SavedScan {
     const objects = separerLeMobilier(s.objects, Array.isArray(s.rooms) ? s.rooms : undefined);
     if (objects !== s.objects) s = { ...s, objects };
   }
-  if (!range && s.objects.length >= 2) {
-    // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail, la vasque et son meuble (voir `rangerLeReleve`).
-    const objects = meublesRanges(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : [], cuisineRangee ? rangerLaSalleDEau : rangerLeReleve);
+  // Le sol d'abord : la cuisine et la salle d'eau comptent leurs hauteurs depuis le pied des murs.
+  if (!solRemis) {
+    // Les murs qu'une version d'avant avait reposés à zéro, loin de leur sol (voir `solRepare`) : le plan, et ses retouches, chacun sur ses propres témoins.
+    s = solRepare(s, duReleve);
+    const plan = s.retouche?.plan && solRepare(s.retouche.plan, duReleve);
+    if (plan && plan !== s.retouche!.plan) s = { ...s, retouche: { ...s.retouche!, plan } };
+  }
+  /*
+    LA CUISINE DÉCOUPÉE PAR UNE VERSION 2 OU 3 laissait le four hors de sa
+    colonne et l'angle mal partagé. Elle se reprend sur un relevé que personne
+    n'a retouché depuis : là seulement, aucun meuble n'a été rangé à la main.
+  */
+  const jamaisRetouche = !!s.cleDuReleve && s.createdAt === s.updatedAt && !s.retouche;
+  if ((!cuisineRangee || (!solRemis && jamaisRetouche)) && s.objects.length >= 2) {
+    // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail (voir `rangerLaCuisine`).
+    const objects = meublesRanges(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : [], rangerLaCuisine);
+    if (objects !== s.objects) s = { ...s, objects };
+  }
+  if (!vasqueRangee && s.objects.length >= 2) {
+    // La vasque et son meuble d'un seul tenant (voir `rangerLaSalleDEau`), après la cuisine, qui garde ses éviers.
+    const objects = meublesRanges(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : [], rangerLaSalleDEau);
     if (objects !== s.objects) s = { ...s, objects };
   }
   const fixtures = Array.isArray(s.fixtures) ? s.fixtures : [];
@@ -2169,7 +2185,7 @@ function migrateSave(entree: SavedScan): SavedScan {
     devient un nouvel objet : le chargement le voit et le réécrit une fois
     (voir `loadSaves`), et le lancement suivant saute tout ce qui précède.
   */
-  return range ? s : { ...s, schema: SCHEMA_PLAN };
+  return estampille(brut) ? s : { ...s, schema: SCHEMA_PLAN };
 }
 
 /** Les murs déjà relevés gardent leur face quand une pièce se colle derrière (`tenirLesFaces`). */
@@ -2643,6 +2659,90 @@ const ecrits = new Map<string, Ecrit>();
 let bibliothequeChargee = false;
 const gardes = new Set<string>();
 /**
+ * L'ORIGINAL D'UN PLAN QU'ON A RÉPARÉ OU MIS AU FORMAT, AU CARACTÈRE PRÈS —
+ * demande du patron : ne jamais perdre ni abîmer un plan. Réparé à
+ * l'ouverture, un plan se réécrit ; si la réparation se trompait, rien ne
+ * rendait ce qu'il y avait avant. Son texte passe donc à côté AVANT, et s'en
+ * va à la première modification de la personne : le plan est alors le sien.
+ *
+ * Ici, ceux de cette session, pas encore mis à côté : le texte lu, et le plan
+ * qu'on en a fait, pour savoir s'il a été modifié depuis.
+ */
+const originaux = new Map<string, { brut: string; plan: SavedScan }>();
+const avantKey = (id: string) => `roomscanner.avant.v1.${id}`;
+/** Ce que la personne dessine et pose. Le ranger dans un dossier ou le jeter n'est pas le modifier. */
+const DESSINE = ['walls', 'openings', 'objects', 'rooms', 'fixtures', 'ceiling', 'notes', 'mesures', 'photos', 'existant'] as const;
+
+/** Le plan lu n'est pas celui qui est écrit : son texte est à garder. */
+function retenirLOriginal(brut: string, lu: SavedScan, plan: SavedScan) {
+  const touche = (Object.keys(lu) as (keyof SavedScan)[]).some((k) => k !== 'schema' && lu[k] !== plan[k]);
+  if (touche) originaux.set(plan.id, { brut, plan });
+}
+
+/** Une liste absente et une liste vide disent la même chose : l'une devient l'autre en rouvrant. */
+const memeListe = (a: unknown, b: unknown) => a === b || ((a == null || (Array.isArray(a) && a.length === 0)) && (b == null || (Array.isArray(b) && b.length === 0)));
+
+/** Les plans dont on sait, dans cette session, qu'aucun original n'attend sur le disque. */
+const sansOriginal = new Set<string>();
+
+/** Le plan est devenu celui de la personne, et il est écrit : l'original s'en va, s'il y en avait un. */
+async function oublierLOriginal(id: string) {
+  if (sansOriginal.has(id)) return;
+  sansOriginal.add(id);
+  try {
+    if (await AsyncStorage.getItem(avantKey(id))) await AsyncStorage.removeItem(avantKey(id));
+  } catch {
+    sansOriginal.delete(id);
+  }
+}
+
+/** Les écritures d'un plan dont l'original se range encore : la suivante attend son tour, sans quoi l'ancienne la recouvrirait. */
+const ecrituresDuPlan = new Map<string, Promise<void>>();
+
+/** Écrit un plan, son original mis à côté d'abord ; modifié, l'original s'en va, une fois le plan écrit. */
+function ecrireLePlan(s: SavedScan, json: string, avant: SavedScan | null | undefined): Promise<void> {
+  const { id } = s;
+  const original = originaux.get(id);
+  const reference = original?.plan ?? avant;
+  const modifie = !!reference && DESSINE.some((k) => !memeListe(s[k], reference[k]));
+  const ecrire = () => {
+    const ecriture = AsyncStorage.setItem(scanKey(id), json);
+    ecriture.then(
+      () => {
+        if (originaux.get(id) === original) originaux.delete(id);
+        if (modifie) oublierLOriginal(id);
+      },
+      () => {},
+    );
+    return ecriture;
+  };
+  const enVol = ecrituresDuPlan.get(id);
+  // Le cas de tous les jours part aussitôt : l'app peut se fermer derrière.
+  if (!enVol && (!original || modifie)) return ecrire();
+  const suite = (enVol ?? Promise.resolve())
+    .catch(() => {})
+    .then(async () => {
+      // Le premier gardé reste : c'est lui, le plus vrai. Refusé par le disque, le plan ne s'écrit pas non plus.
+      if (original && !modifie) {
+        sansOriginal.delete(id);
+        if (!(await AsyncStorage.getItem(avantKey(id)))) await AsyncStorage.setItem(avantKey(id), original.brut);
+      }
+      // Effacé pendant ce temps : il ne revient pas.
+      if (!ecrits.has(id)) await AsyncStorage.removeItem(avantKey(id));
+      else await ecrire();
+    })
+    .finally(() => {
+      if (ecrituresDuPlan.get(id) === suite) ecrituresDuPlan.delete(id);
+    });
+  ecrituresDuPlan.set(id, suite);
+  return suite;
+}
+
+/** Le texte d'un plan réparé, tel qu'il était : pour le support (voir `DiagnosticPlanScreen`). */
+export async function originalDuPlan(id: string): Promise<string | null> {
+  return originaux.get(id)?.brut ?? (await AsyncStorage.getItem(avantKey(id)).catch(() => null));
+}
+/**
  * LA DERNIÈRE HEURE VUE — lecture « robustesse » : la corbeille croyait
  * l'horloge sur parole. Une date avancée d'un an dans les Réglages, et les
  * trente jours étaient passés : tout partait à l'ouverture. `null` : pas
@@ -2698,6 +2798,9 @@ function retenirLHeure(maintenant: number) {
 export function resetPersistCache() {
   ecrits.clear();
   gardes.clear();
+  originaux.clear();
+  ecrituresDuPlan.clear();
+  sansOriginal.clear();
   bibliothequeChargee = true;
   // La file des suppressions se relira du disque (voir `chargerLaFile`).
   fileDesSuppressions = null;
@@ -2742,7 +2845,8 @@ function contenuCompris(x: unknown): boolean {
   return (
     tous(p.fixtures, (f) => Object.keys(FIXTURES).includes(f.kind as string)) &&
     tous(p.ceiling, (c) => Object.keys(CEILINGS).includes(c.kind as string)) &&
-    tous(p.notes, (n) => pointSain(n.at))
+    // Une place illisible se répare (voir `planRepare`) ; une note sans place du tout vient d'ailleurs.
+    tous(p.notes, (n) => !!n.at && typeof n.at === 'object' && 'x' in n.at && 'z' in n.at)
   );
 }
 
@@ -2888,6 +2992,7 @@ async function loadLibrary(): Promise<{ plans: SavedScan[]; migres: number } | n
         const lu: unknown = JSON.parse(raw);
         if (!planValide(lu, id)) continue;
         const plan = migrateSave(lu);
+        retenirLOriginal(raw, lu, plan);
         out.push(plan);
         /*
           PAS D'EMPREINTE AU CHARGEMENT — relevé « bug-fluidité » : un
@@ -2994,6 +3099,7 @@ async function reprendreLAncienFormat(
     try {
       if (!planValide(s, s.id)) throw new Error('plan invalide');
       const plan = migrateSave(s);
+      retenirLOriginal(json, s, plan);
       charges.push(plan);
       if (ecrit) ecrits.set(s.id, { ref: s, quand: s.updatedAt, empreinte: empreinteDe(json) });
       if (!estampille(s) || !ecrit) migres += 1;
@@ -3720,7 +3826,7 @@ function ecrirePlans(saves: SavedScan[]) {
       }
       ecrits.set(s.id, { ref: s, quand: s.updatedAt, empreinte });
       ecritures.push(
-        AsyncStorage.setItem(scanKey(s.id), json).then(
+        ecrireLePlan(s, json, deja?.ref).then(
           () => true,
           (e) => {
             // Écriture perdue : on oublie ce qu'on croyait avoir écrit, la
@@ -3746,7 +3852,9 @@ function ecrirePlans(saves: SavedScan[]) {
       for (const id of [...ecrits.keys()]) {
         if (vus.has(id) || gardes.has(id)) continue;
         ecrits.delete(id);
+        originaux.delete(id);
         AsyncStorage.removeItem(scanKey(id)).catch(() => {});
+        AsyncStorage.removeItem(avantKey(id)).catch(() => {});
       }
     }
     const liste = [...saves.map((s) => s.id), ...[...gardes].filter((id) => !vus.has(id))];

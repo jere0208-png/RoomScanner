@@ -69,6 +69,8 @@ describe('un éclat de 0 cm sur un coin', () => {
 
   it('la fin du scan et l’ouverture d’un plan les retirent', () => {
     const store = readFileSync(join(__dirname, '..', 'src/store/scanStore.ts'), 'utf8');
-    expect(store.match(/sansEclats\(/g)?.length ?? 0).toBeGreaterThanOrEqual(4);
+    expect(store.match(/sansEclats\(/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+    // À l'ouverture, c'est `planRepare` qui s'en charge, quel que soit le format (voir `plansrepares`).
+    expect(store).toMatch(/remettreLesMurs\(/);
   });
 });
