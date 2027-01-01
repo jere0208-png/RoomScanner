@@ -349,7 +349,8 @@ export function BoutonMode({
         /* Seule, la coche porte tout : au trait, épaisse, plus forte que le
            pointillé qui l'entoure. */
         <Svg width={30} height={30} viewBox="0 0 24 24">
-          <Path d={SOLAIRES.coche} fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+          {/* Son nom la sépare du crayon : au même rang, il hériterait de son trait épais sur l'iPhone. */}
+          <Path key="coche" d={SOLAIRES.coche} fill="none" stroke="#FFFFFF" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       ) : (
         <Svg width={22} height={22} viewBox="0 0 24 24">

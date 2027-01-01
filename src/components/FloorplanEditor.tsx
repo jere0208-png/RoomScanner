@@ -533,6 +533,7 @@ import { ICONE_TOURNER } from '../ui/iconesOuvertures';
 import { useModeElec } from '../store/usage';
 import { reduireLesAnimations } from '../ui/useReduceMotion';
 import { frM2 } from '../ui/mots';
+import { TRAIT_PLEIN } from '../ui/traitPlein';
 import { Presse } from './Presse';
 import {
   BORNES_DES_MOTS,
@@ -4795,9 +4796,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             tout ce qu'un plan dessine au-dessus de la coupe, et presque
             transparent — on voit le meuble qui est dessous.
           */
-          {...(estUnCaisson(o) && !(poseRefusee && o.id === selectedObjectId)
-            ? { strokeDasharray: '6 4' }
-            : {})}
+          strokeDasharray={estUnCaisson(o) && !(poseRefusee && o.id === selectedObjectId) ? '6 4' : TRAIT_PLEIN}
         />
         {estUnCaisson(o) && (
           // Et ses deux diagonales : le signe du volume en hauteur.
@@ -5880,7 +5879,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     fill="none"
                     stroke={choisie ? c.blue : bleuFenetre(c)}
                     strokeWidth={1}
-                    strokeDasharray={t.tirete ? '4,3' : undefined}
+                    strokeDasharray={t.tirete ? '4,3' : TRAIT_PLEIN}
                   />
                 ))}
                 {/* Le vitrage : deux traits serrés au cœur du mur. */}
@@ -5933,7 +5932,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       // Le caisson se lit en clair dans le noir du mur.
                       stroke={t.role === 'poche' ? c.surface : trait}
                       strokeWidth={t.role === 'course' ? 1 : 1.1}
-                      strokeDasharray={t.role === 'course' ? '4,3' : undefined}
+                      strokeDasharray={t.role === 'course' ? '4,3' : TRAIT_PLEIN}
                       fill={t.role === 'vantail' && o.type === 'door' ? c.surface : 'none'}
                     />
                   );
@@ -8639,7 +8638,7 @@ function DessinDuPoche({
                       fill="none"
                       stroke={r.contour}
                       strokeWidth={trait}
-                      strokeDasharray={r.tirets ? [5, 3] : undefined}
+                      strokeDasharray={r.tirets ? [5, 3] : TRAIT_PLEIN}
                     />
                   ))}
                   {m.boucles ? (

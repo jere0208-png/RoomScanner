@@ -213,6 +213,7 @@ function nomDansSaSilhouette(nom: string, dessus: number, large: number, haut: n
 import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
 import { lireCentimetres } from '../ui/saisieCote';
+import { TRAIT_PLEIN } from '../ui/traitPlein';
 import { Presse } from './Presse';
 import { LuminaireDuPlan } from './LuminaireSheet';
 
@@ -1861,7 +1862,7 @@ export function WallElevation({
                         fillOpacity={contre ? 0.1 : 0.09}
                         stroke={contre ? c.blue : c.inkFaint}
                         strokeWidth={contre ? 1.4 : 1}
-                        strokeDasharray={contre ? undefined : '5 4'}
+                        strokeDasharray={contre ? TRAIT_PLEIN : '5 4'}
                       />
                       {(m.to - m.from) * scale > 46 && nomDansSaSilhouette(m.nom ?? frCategory(m.category), Math.round(m.top * 100), (m.to - m.from) * scale, (haut - bas) * scale).map((ligne, k) => (
                         <SvgText
