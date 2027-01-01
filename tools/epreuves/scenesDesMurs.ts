@@ -89,6 +89,8 @@ export const CONDITIONS_MUR: Record<string, ReglagesDuMur> = {
     après des passages qui ont glissé de quelques centimètres. Aucune mesure du flou.
   */
   'vrai relevé': { images: 56, passages: 4, flou: 1, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
+  // Le bord du seuil : ce flou se mesure à peine plus que ce que le lecteur accepte.
+  'vrai relevé, flou 1,2 px': { images: 56, passages: 4, flou: 1.2, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
   'vrai relevé, flou 2 px': { images: 56, passages: 4, flou: 2, bruitLent: 0.018, grain: 0.004, derive: 0.05, moyens: 0.25 },
 };
 

@@ -201,7 +201,7 @@ describe('quand le suivi a glissé, comme sur son vrai relevé du 01/01/2027', (
     expect(Math.abs(l.plafond! + plein.cotes.arret - plein.cotes.H)).toBeLessThan(0.04);
     expect(sien(true, 1, 72).lu().coffre).toBeUndefined();
   });
-  it('bave forte, ou qu’on n’a pas mesurée : aucun bandeau ne passe, et le mur monte', () => {
+  it('bave forte, ou qu’on n’a pas mesurée : rien ne se pose, et le mur monte', () => {
     for (const graine of [73, 74, 75]) {
       const b = sien(true, 2, graine);
       for (const l of [b.lu(), lireLeDessus(deplierLeHaut(b.d.points), b.d.longueur)]) {

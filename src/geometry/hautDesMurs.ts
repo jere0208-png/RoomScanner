@@ -77,18 +77,16 @@ const PENTE = 0.3;
 /** Le plafond de nos scènes calmes s'étale de moins que ça autour de sa hauteur, en moyenne (m) ; au-delà de `ETALE_MAX`, on n'en sait rien. */
 const ETALE_CALME = 0.008;
 const ETALE_MAX = 0.07;
-/** Sur un relevé qui s'étale : au banc, 9 vrais sur 10 passent, et la moins creuse des cantonnières en est à deux preuves près. */
-const BROUILLE = { plein: 2.8, parColonne: 3, niveau: 0.14, milieu: 0.66, plis: 0.045 };
+/** Sur un relevé qui s'étale : ce que l'iPhone devine sous une cantonnière remonte vers le mur (`niveau`), et en rend trois fois moins (`plein`). */
+const BROUILLE = { plein: 2.8, parColonne: 3, niveau: 0.11, milieu: 0.66, plis: 0.045 };
 /**
  * QUAND LE SUIVI A GLISSÉ ET QUE L'IPHONE BAVE, le bas d'une cantonnière fait un
- * dessous de coffre presque parfait. Au banc : aucun faux à un pixel de bave ; à
- * deux, un bandeau sur trois, et deux lames minces sur trois. Le coffre ne se pose
- * donc sans rien demander de plus que si la bave est MESURÉE, et faible (`bave`, en
- * pixels). Sinon, des preuves que le creux n'a jamais toutes : ce qui est deviné entre
- * un bas et un mur PENCHE, ou reste clairsemé (`plein`, `parColonne`), ou laisse voir
- * le mur derrière lui. Au-delà de `avance`, aucune cantonnière ne va.
+ * dessous de coffre presque parfait. Trois jeux de preuves de plus ont été essayés
+ * ici : chaque tirage neuf y a retrouvé des bandeaux. Le coffre ne se pose donc que
+ * si la bave est MESURÉE, et faible (`bave`, en pixels), ou plus avancé qu'aucune
+ * cantonnière : 26 cm, et les 6 dont on se trompe au pire (`avance`).
  */
-const DEVINE = { bave: 1.2, avance: 0.27, penche: 0.1, derriere: -0.015, plein: 5.2, parColonne: 6 };
+const NET = { bave: 1.2, avance: 0.32 };
 /** La hauteur en fonction de l'avancée, au plus juste. */
 function droiteDe(ps: readonly PointDuHaut[]): { pente: number } {
   const [mw, mv] = [ps.reduce((s, p) => s + p.w, 0) / ps.length, ps.reduce((s, p) => s + p.v, 0) / ps.length];
@@ -251,13 +249,7 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, b
     */
     const parColonne = plat.length / (a - de + 1);
     if (plein < BROUILLE.plein || parColonne < BROUILLE.parColonne || niveau < -BROUILLE.niveau || niveau > 0.19 || preuves.milieu > BROUILLE.milieu) return rien('creux');
-    if (avance < DEVINE.avance && !(bave !== undefined && bave <= DEVINE.bave)) {
-      const ici = points.filter((p) => dedans(p) && p.w > 0.3 * avance && p.w < 0.7 * avance && Math.abs(p.v - fond.x) < 0.08);
-      const aPlat = ici.filter((p) => p.quoi === 3).length;
-      const derriere = points.filter((p) => dedans(p) && p.quoi !== 3 && p.w > -0.15 && p.w < 0.5 * avance && p.v < plafond - 0.05).map((p) => p.v).sort((x, y) => x - y);
-      const leHaut = derriere.length > 20 ? derriere[Math.floor(derriere.length * 0.95)] - fond.x : -1;
-      if (ici.length - aPlat > DEVINE.penche * aPlat || leHaut > DEVINE.derriere || plein < DEVINE.plein || parColonne < DEVINE.parColonne) return rien('flou');
-    }
+    if (avance < NET.avance && !(bave !== undefined && bave <= NET.bave)) return rien('flou');
   } else {
     if (plis > 0.014) return rien('plis');
     if (vus < rangs * (deBout ? 0.6 : 0.85) || preuves.milieu > (deBout ? 0.8 : 0.68)) return rien('creux');
