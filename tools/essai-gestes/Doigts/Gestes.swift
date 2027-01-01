@@ -102,10 +102,10 @@ final class Gestes: XCTestCase {
   /// Agrandie 2,2 fois : où la fenêtre de la chambre répond-elle, de la façade à la pièce ? Puis le lit et la porte.
   func testFenetre() throws {
     try ouvrir(); let o = app.coordinate(withNormalizedOffset: .zero)
-    pincerEn(CGPoint(x: 298, y: 301), 2.2); photo("f0-zoom"); var oui: [Int] = [], non: [Int] = []
+    pincerEn(CGPoint(x: 298, y: 301), 2.2); let f0 = photo("f0-zoom"); var oui: [Int] = [], non: [Int] = []
     for y in stride(from: 288, through: 333, by: 3) {
       o.withOffset(CGVector(dx: 298, dy: CGFloat(y))).tap(); usleep(1_500_000); let f = voir("Fermer la sélection")
-      if f.exists { oui.append(y); f.tap(); usleep(1_200_000) } else { non.append(y) }
+      if f.exists { if oui.isEmpty { photo("f1-fiche") }; oui.append(y); f.tap(); usleep(1_200_000); if oui.count == 1 { let b = photo("f2-fermee"); dire(change(f0, b) < 0.3, "fiche fermée : le plan n'a pas bougé (\(String(format: "%.2f", change(f0, b))) %)") } } else { non.append(y); photo("f3-muet-\(y)") }
     }
     dire(true, "fenêtre, dessinée de 296 à 316 : répond à \(oui), muette à \(non)")
   }
@@ -115,7 +115,7 @@ final class Gestes: XCTestCase {
     pincer(90, 2.2); photo("m1-agrandi"); toucher("Recadrer", 4, 2)
     pincer(150, 1.3, degres: 40); photo("m2-tourne-40"); pincer(150, 1.0, degres: 50); photo("m3-tourne-90"); toucher("Recadrer", 4, 2)
     pincer(150, 1.3, degres: 10); photo("m4-tourne-10"); toucher("Recadrer", 4, 2)
-    toucher("Édition", 4, 3); photo("m5-edition"); pincer(150, 1.8, degres: 40); photo("m6-edition-tourne")
+    toucher("Édition", 4, 3); photo("m5-edition"); pincer(150, 1.8, degres: 40); photo("m6-edition-tourne"); toucher("Recadrer", 4, 2); toucher("Terminer", 4, 3); photo("m7-relu")
   }
 
   /// La rotation au doigt, filmée : douze quarts de tour d'affilée, en Édition puis en lecture. Le film dit la fluidité.
