@@ -734,7 +734,7 @@ export function ActionSheet({
                   <Svg width={19} height={19} viewBox="0 0 24 24">
                     <Path
                       d={ICONS[a.icon]}
-                      fill={a.danger ? c.danger : c.blue}
+                      fill={a.danger ? c.dangerTexte : c.bleuTexte}
                       fillRule="evenodd"
                     />
                   </Svg>

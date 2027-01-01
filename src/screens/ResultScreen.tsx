@@ -130,6 +130,8 @@ import {
   type CadreDeLaMaquette,
 } from '../ui/vueMaquette';
 import { PASSAGE } from '../ui/passageMaquette';
+import { suivreOuverture } from '../ui/ouvertures3d';
+import { usePlusLongQuePrevu } from '../ui/premiereImage';
 import { dureeDuMouvement, reduireLesAnimations, useReduceMotion } from '../ui/useReduceMotion';
 import {
   fitsInRoom,
@@ -1023,6 +1025,27 @@ export function ResultScreen() {
     passageRef.current = p;
     setPassage(p);
   };
+  // Combien de temps « 3D » a fait attendre : rien, si la maquette était prête.
+  const passageDavant = useRef(passage);
+  useEffect(() => {
+    const avant = passageDavant.current;
+    passageDavant.current = passage;
+    if (passage === 'monte' && avant === null) suivreOuverture('3d').image();
+    if (passage !== 'attente') return;
+    const ouverture = suivreOuverture('3d');
+    return () => (passageRef.current === 'monte' ? ouverture.image() : ouverture.quitter());
+  }, [passage]);
+  // Le plan est encore là, mais « 3D » est allumé : si rien ne vient, on le dit.
+  const maquetteTarde = usePlusLongQuePrevu(passage === 'attente');
+  useEffect(() => {
+    if (!maquetteTarde) return;
+    const revenir = () => {
+      if (passageRef.current === 'attente') basculerVue(false);
+    };
+    astuce('La 3D est plus longue que prévu.', { icone: 'model', action: { label: 'Revenir au plan', faire: revenir } });
+    // L'annulation ne lit que des références : celle du rendu où l'astuce naît suffit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maquetteTarde]);
   const voilePlan = useRef(new Animated.Value(1)).current;
   /** Les cotes et les noms posés sur la maquette. */
   const voileNoms = useRef(new Animated.Value(0)).current;

@@ -163,6 +163,8 @@ export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, pl
   const H = droite && droite.pente > PENTE_DOUCE ? droite.auMur : plafond;
   if (H === undefined) return undefined;
   if (H < REMPLI.depuis) return Math.max(0, H);
+  // Trop loin pour un mur que RoomPlan aurait mal coupé : c'est un mur bas.
+  if (H > MONTE.max) return 0;
   const cols = Math.max(1, Math.round(longueur / COL));
   const [vues, pleines] = [new Set<number>(), new Map<number, number>()];
   for (const p of points) {

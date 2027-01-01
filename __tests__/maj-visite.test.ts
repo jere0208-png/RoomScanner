@@ -566,7 +566,7 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
   });
 
   it('l’accrochage, sur le fil principal, jette ce qui est dépassé et annonce la première image', () => {
-    const a = corps('private func accrocher(');
+    const a = corps('private func accrocherIci(');
     expect(a).toContain('guard let o = ouvrage, numero.estToujours(n) else { return }');
     expect(a).toContain('enChantier = []');
     // La clarté du mode est posée à l'accrochage, et l'écorché revoilé.
@@ -580,5 +580,21 @@ describe('la visite native se bâtit hors du fil de l’interface', () => {
     const n = corps('private final class Numero');
     expect((n.match(/verrou\.lock\(\)/g) ?? []).length).toBe(2);
     expect((n.match(/defer \{ verrou\.unlock\(\) \}/g) ?? []).length).toBe(2);
+  });
+
+  it('la première image se prépare à l’abri, et rien n’écrit dans la scène d’ici là', () => {
+    const a = corps('private func accrocherIci(');
+    // L'abri d'abord, sans scène ; au tour suivant la maison, et la scène en dernier : rien n'attend le dessin.
+    const ordre = ['mettreALAbri(ici)', 'DispatchQueue.main.async', 'gBati.addChildNode', '.prepare', 'vue.scene = scene', 'SCNTransaction.flush()\n  }'].map((m) => a.indexOf(m));
+    expect(Math.min(...ordre)).toBeGreaterThan(0);
+    expect(ordre).toEqual([...ordre].sort((x, y) => x - y));
+    // Ce qui a attendu passe avant que la vue ne prenne sa place.
+    expect(corps('private func liberer(')).toMatch(/for e in suite \{ e\.faire\(\) \}\s+sortirDeLAbri\(\)/);
+    // La caméra, la levée et le logement suivant attendent leur tour.
+    for (const f of ['placerOeil()', 'lever()', 'accrocher(_ ouvrage']) {
+      const i = swift.indexOf(`private func ${f}`);
+      expect(i).toBeGreaterThan(0);
+      expect(swift.slice(i, i + 160)).toContain('quandLibre(');
+    }
   });
 });

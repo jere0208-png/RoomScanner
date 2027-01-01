@@ -35,6 +35,7 @@ import { radius, shadowCard, useTheme, type Palette } from '../theme';
 import { astuce } from '../ui/astuce';
 import { dernierScanAEnvoyer, usePannes } from '../ui/journalPannes';
 import { hautsDuPlan } from '../ui/relevesBruts';
+import { ouverturesAEnvoyer } from '../ui/ouvertures3d';
 import { EnTetePage } from '../components/EnTetePage';
 import { Presse } from '../components/Presse';
 
@@ -111,7 +112,7 @@ export function DiagnosticPlanScreen() {
       remarques,
       commentaire,
       contexte,
-      journal: { incidents: pannes.incidents, dernierScan: dernierScanAEnvoyer() },
+      journal: { incidents: pannes.incidents, dernierScan: dernierScanAEnvoyer(), ...ouverturesAEnvoyer() },
       hautsDesMurs: await hautsDuPlan(plan),
     });
     const corps = rapportDuDiagnostic({ nom: plan.name, diag, remarques, commentaire, contexte, fichier });
@@ -249,7 +250,7 @@ export function DiagnosticPlanScreen() {
 
         <Text style={s.note}>
           {`Le diagnostic part à ${COURRIEL_SUPPORT} depuis votre messagerie : vous le voyez avant de l’envoyer. ` +
-            'Il contient les données du plan (murs, pièces, meubles, appareillage) et ce que le LiDAR a vu en haut des murs, sans vos photos ni les coordonnées de votre client.'}
+            'Il contient les données du plan (murs, pièces, meubles, appareillage), ce que le LiDAR a vu du haut des murs et du bord des choses, et les temps d’affichage de la 3D, sans vos photos ni les coordonnées de votre client.'}
         </Text>
 
         {message[etat] ? (

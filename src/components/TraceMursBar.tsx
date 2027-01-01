@@ -121,8 +121,8 @@ export function TraceMursBar({
           </Text>
         </View>
         <View style={styles.bandeauGestes}>
-          {coins >= 3 && geste('Fermer la pièce', 'Fermer la pièce', SOLAIRES.rooms, palette.blue, onFermer)}
-          {coins >= 1 && geste('Taper une longueur', 'Longueur', SOLAIRES.longueur, palette.blue, onCote)}
+          {coins >= 3 && geste('Fermer la pièce', 'Fermer la pièce', SOLAIRES.rooms, palette.bleuTexte, onFermer)}
+          {coins >= 1 && geste('Taper une longueur', 'Longueur', SOLAIRES.longueur, palette.bleuTexte, onCote)}
         </View>
       </View>
       <Text style={[local.aide, { color: palette.ink }]} accessibilityLiveRegion="polite">

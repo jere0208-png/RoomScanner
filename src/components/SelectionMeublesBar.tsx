@@ -110,10 +110,10 @@ export function SelectionMeublesBar({
           </Text>
         </View>
         <View style={[styles.bandeauGestes, local.gestes]}>
-          {seuls >= 2 && geste('Aligner les meubles', 'Aligner', SOLAIRES.aligner, palette.blue, aligner)}
-          {seuls >= 3 && geste('Répartir les meubles', 'Répartir', SOLAIRES.repartir, palette.blue, repartir)}
-          {geste('Retirer les meubles choisis', 'Retirer', SOLAIRES.supprimer, palette.danger, onRetirer)}
-          {geste('Terminer la sélection', 'Terminer', SOLAIRES.valider, palette.blue, onTerminer)}
+          {seuls >= 2 && geste('Aligner les meubles', 'Aligner', SOLAIRES.aligner, palette.bleuTexte, aligner)}
+          {seuls >= 3 && geste('Répartir les meubles', 'Répartir', SOLAIRES.repartir, palette.bleuTexte, repartir)}
+          {geste('Retirer les meubles choisis', 'Retirer', SOLAIRES.supprimer, palette.dangerTexte, onRetirer)}
+          {geste('Terminer la sélection', 'Terminer', SOLAIRES.valider, palette.bleuTexte, onTerminer)}
         </View>
       </View>
       <View style={[styles.nudgeRow, styles.bandeauFilet]}>
