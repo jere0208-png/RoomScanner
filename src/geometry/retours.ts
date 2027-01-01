@@ -92,23 +92,30 @@ const PLACARD = { avance: 0.32, largeur: 0.32 };
 const BANDE = 0.1;
 const COL = 0.04;
 
+/** Le rang de chaque signe de la base 64, par son code. */
+const RANGS: number[] = [];
+for (let i = 0; i < 64; i++) RANGS['ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.charCodeAt(i)] = i;
+
 /** Les cases telles que le natif les envoie : quatre octets chacune, en base 64. */
 export function deplier(base64: string): CelluleDeMur[] {
-  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  const octets: number[] = [];
-  for (let i = 0; i + 3 < base64.length; i += 4) {
-    const q = [0, 1, 2, 3].map((k) => A.indexOf(base64[i + k]));
-    octets.push(q[0] * 4 + Math.floor(q[1] / 16));
-    if (q[2] >= 0) octets.push((q[1] % 16) * 16 + Math.floor(q[2] / 4));
-    if (q[3] >= 0) octets.push((q[2] % 4) * 64 + q[3]);
+  // En nombres et en bits : un mur a cinquante mille signes, et l'iPhone les lit sans compilateur.
+  const octets = new Uint8Array(Math.floor((base64.length * 3) / 4));
+  let [reste, bits, n] = [0, 0, 0];
+  for (let i = 0; i < base64.length; i++) {
+    const q = RANGS[base64.charCodeAt(i)];
+    if (q === undefined) break;
+    reste = ((reste << 6) | q) & 0xffff;
+    bits += 6;
+    if (bits < 8) continue;
+    bits -= 8;
+    octets[n++] = (reste >> bits) & 255;
   }
   const out: CelluleDeMur[] = [];
-  for (let i = 0; i + 3 < octets.length; i += 4) {
-    const k = octets[i] + octets[i + 1] * 256 + octets[i + 2] * 65536 + octets[i + 3] * 16777216;
-    const champ = (de: number, large: number) => Math.floor(k / 2 ** de) % 2 ** large;
+  for (let i = 0; i + 3 < n; i += 4) {
+    const k = octets[i] | (octets[i + 1] << 8) | (octets[i + 2] << 16) | (octets[i + 3] << 24);
     out.push({
-      u: (champ(0, 10) + 0.5) * 0.02, v: (champ(10, 5) + 0.5) * BANDE, w: (champ(15, 7) + 0.5) * 0.01 - 0.4,
-      face: champ(22, 2) as CelluleDeMur['face'], n: champ(24, 3), seul: champ(27, 1) === 1, moyen: champ(28, 1) === 1,
+      u: ((k & 1023) + 0.5) * 0.02, v: (((k >> 10) & 31) + 0.5) * BANDE, w: (((k >> 15) & 127) + 0.5) * 0.01 - 0.4,
+      face: ((k >> 22) & 3) as CelluleDeMur['face'], n: (k >> 24) & 7, seul: ((k >> 27) & 1) === 1, moyen: ((k >> 28) & 1) === 1,
     });
   }
   return out;

@@ -45,7 +45,7 @@ interface Zone { de: number; a: number; bas: number; haut: number }
 export function lireLesRadiateurs(brutes: readonly CelluleDeMur[], L: number, meubles: readonly Zone[] = []): Lu[] {
   const nu = nuDuMur(brutes);
   if (!nu) return [];
-  const cells = brutes.filter((c) => c.v < BANDES * BANDE).map((c) => ({ ...c, w: c.w - nu.a - nu.b * c.u, j: Math.floor(c.v / BANDE) }));
+  const cells = brutes.filter((c) => c.v < BANDES * BANDE).map(({ u, v, w, face, n, seul, moyen }) => ({ u, v, w: w - nu.a - nu.b * u, face, n, seul, moyen, j: Math.floor(v / BANDE) }));
   const devant = cells.filter((c) => c.face === 0);
   const cols = Math.ceil(L / COL);
   const col = (u: number) => Math.min(cols - 1, Math.max(0, Math.floor(u / COL)));
