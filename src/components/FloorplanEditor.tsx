@@ -29,6 +29,7 @@ import { hexDePeinture } from '../ui/peintures';
 import { matieresDesSols } from '../ui/maquette';
 import { solSurLePlan } from '../ui/habillage';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
+import { piecesAPlacer } from '../geometry/accroche';
 import { horsToutDuPlan } from '../geometry/horsTout';
 import { PLAFOND_BARRE, SURFACE_BOUTON_SOMBRE, estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import {
@@ -3014,13 +3015,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     de nu extérieur à nu extérieur, dans la trame du bâti : un plan tourné garde
     ses vraies longueurs. En lecture seulement : en édition, un mur tiré les ferait
     mentir le temps du geste. Une seule pièce n'en a pas besoin, ses murs les disent.
+    Ni tant qu'une pièce attend sa place : elles mesureraient le vide entre les deux.
   */
+  const resteAPlacer = useMemo(() => piecesAPlacer(rooms).length > 0, [rooms]);
   const cotesTotales = useMemo(
     () =>
-      showMeasures && mMots && rooms.length > 1 && !planElec && !editable
+      showMeasures && mMots && rooms.length > 1 && !planElec && !editable && !resteAPlacer
         ? horsToutDuPlan(poche.contours, frame, mMots.toPx)
         : [],
-    [showMeasures, mMots, rooms.length, planElec, editable, poche, frame],
+    [showMeasures, mMots, rooms.length, planElec, editable, resteAPlacer, poche, frame],
   );
   /** Les symboles tels qu'ils s'ouvrent : ceux que le zoom fait naître ne déplacent pas les noms. */
   const lodDesNoms = pleinCadre ? elecLod : lodDesSymboles(baseMapping?.scale ?? 0);
