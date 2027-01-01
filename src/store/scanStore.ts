@@ -66,6 +66,7 @@ import {
 } from '../geometry/ceiling';
 import type { Luminaire } from '../geometry/luminaires';
 import { numeroDeCopie } from '../geometry/origineDesLampes';
+import { sansDoublon } from '../geometry/doublons';
 import { marqueNeuve, numeroNeuf } from '../geometry/numeroNeuf';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
 import { sansCesLampes } from '../geometry/lampes';
@@ -1875,14 +1876,14 @@ function elementsSains<T>(liste: T[] | undefined, sain: (x: unknown) => boolean)
   return liste.every(sain) ? liste : liste.filter(sain);
 }
 
-/** Les quatre listes géométriques d'un contenu, sans leurs éléments abîmés. */
+/** Les quatre listes géométriques d'un contenu, sans leurs éléments abîmés ; et aucun numéro porté deux fois (voir `sansDoublon`). */
 function contenuSain<C extends Partial<Pick<SavedScan, 'walls' | 'openings' | 'objects' | 'rooms'>>>(c: C): C {
   const walls = elementsSains(c.walls, segmentSain);
   const openings = elementsSains(c.openings, segmentSain);
   const objects = elementsSains(c.objects, meubleSain);
   const rooms = elementsSains(c.rooms, pieceSaine);
-  if (walls === c.walls && openings === c.openings && objects === c.objects && rooms === c.rooms) return c;
-  return { ...c, walls, openings, objects, rooms };
+  if (walls === c.walls && openings === c.openings && objects === c.objects && rooms === c.rooms) return sansDoublon(c);
+  return sansDoublon({ ...c, walls, openings, objects, rooms });
 }
 
 /**
