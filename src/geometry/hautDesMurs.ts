@@ -145,8 +145,11 @@ const unSeulRampant = (profil: readonly (number | undefined)[]) => (droiteDuProf
 /**
  * Le vide au-dessus d'un mur se juge là où l'on a vu le plafond devant lui : sur tant de
  * tranches, et cette part d'entre elles (m, puis parts). `touche` : ce qui monte à moins
- * de ça du plafond le touche. `epais` : au-delà, derrière le mur, ce n'est plus lui.
- * `trop` : trop peu de vide pour qu'on l'ait voulu.
+ * de ça du plafond le touche. `epais` : au-delà, devant ou derrière, ce n'est plus le
+ * mur ; `derriere` : un plafond vu là passe par-dessus lui, sur `auDela` de sa longueur.
+ * `peu` : sous cette part, rien ne monte. `trop` : trop peu de vide pour qu'on l'ait voulu.
+ * `bout` : ce qu'on ôte à chaque bout. `etage`, `sous`, `seul` : le mur lui-même, vu à
+ * chaque étage et jusque sous le plafond, sur cette part de sa longueur.
  */
 const REMPLI = { depuis: 0.1, tranches: 5, vues: 0.25, part: 0.5, devant: 0.9, touche: 0.09, epais: 0.12, derriere: 0.08, auDela: 0.12, peu: 0.3, trop: 0.2, bout: 0.12, etage: 0.07, sous: 0.06, seul: 0.1 };
 /** Une pente qui compte pour la hauteur d'un mur. */
@@ -160,8 +163,9 @@ const PENTE_DOUCE = 0.03;
  * ET QUELQUE CHOSE QUI MONTE JUSQU'AU BOUT. Une armoire adossée à la cloison, des
  * plantes posées dessus la dépassent sans toucher le plafond : `doute`, et c'est la
  * place du mur dans la pièce qui tranche (`mursAuPlafond`). Ce qui regarde VERS le mur
- * est le mur d'en face, d'un passage étroit : il ne compte pas. Et si le plafond
- * continue DERRIÈRE le mur, c'est ouvert, même à peine regardé.
+ * est le mur d'en face, d'un passage étroit : il ne compte pas. Si le plafond continue
+ * DERRIÈRE le mur, c'est ouvert, même à peine regardé ; sauf si le mur LUI-MÊME se suit
+ * jusqu'en haut : un refend, filmé de ses deux côtés.
  *
  * `0` : on a regardé, c'est ouvert. `undefined` : pas assez vu pour le dire.
  * La hauteur est celle du plafond AU MUR : sous une pente douce, elle est plus basse
@@ -181,7 +185,7 @@ export function monteeDuMur(points: readonly PointDuHaut[], longueur: number, pl
   const cols = Math.max(1, Math.round(longueur / COL));
   const [entier, sansBouts] = [tranches(points, cols, H), tranches(milieu, cols, H)];
   const { vues, derriere, plein, touche, leMur } = sansBouts;
-  // Le mur LUI-MÊME, suivi de la coupe au plafond : une armoire ou un pot est devant, ou s'arrête avant.
+  // Une armoire est devant, un pot s'arrête avant : le mur, lui, se suit de la coupe au plafond.
   if (leMur >= Math.max(REMPLI.tranches, cols * REMPLI.seul)) return { monte: H };
   const regardees = new Set([...derriere, ...vues]);
   if (derriere.size >= Math.max(REMPLI.tranches - 2, cols * REMPLI.auDela) && part(touche, regardees) < REMPLI.part) return { monte: 0 };
