@@ -52,7 +52,7 @@ export const CLOCHE =
 export function apparenceDuGenre(g: GenreMessage, c: Palette) {
   switch (g) {
     case 'nouveaute':
-      return { mot: 'Nouveauté', icone: SOLAIRES.baguette, encre: c.blue, fond: c.blueSoft };
+      return { mot: 'Nouveauté', icone: SOLAIRES.baguette, encre: c.bleuTexte, fond: c.blueSoft };
     case 'astuce':
       return estSombre(c)
         ? { mot: 'Astuce', icone: SOLAIRES.etoile, encre: '#EFB45A', fond: '#3A2F1A' }

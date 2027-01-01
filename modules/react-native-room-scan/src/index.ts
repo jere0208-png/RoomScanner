@@ -869,6 +869,22 @@ export function passerLaMaquette(
   return true;
 }
 
+/**
+ * QUAND PLUS AUCUNE VUE 3D NE SE PRÉPARE. SceneKit n'a qu'un verrou pour toutes ses
+ * scènes : tant que la carte graphique prépare la maquette, créer la visite fige
+ * l'écran (5 à 7 s mesurées sur l'iPhone simulé, 01/01/2027). Rend `false` sans
+ * régie : `libre` ne sera jamais appelé.
+ */
+export function quandLaCarteEstLibre(libre: () => void): boolean {
+  if (!laCarteSeDit()) return false;
+  NativeModules.RoomScanVisiteRegie.carteLibre(libre);
+  return true;
+}
+
+/** Ce binaire sait dire quand la carte graphique est libre (voir `quandLaCarteEstLibre`). */
+export const laCarteSeDit = (): boolean =>
+  Platform.OS === 'ios' && !!NativeModules.RoomScanVisiteRegie?.carteLibre;
+
 /** La levée de la maquette au retour d'un scan, posée directement. */
 export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): boolean {
   const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
@@ -876,6 +892,18 @@ export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): 
   regie.levee(cle, levee, solY);
   return true;
 }
+
+/** Guette le plus long gel de l'écran, jusqu'à `finirLaVeille`. `false` sans régie. */
+export function commencerLaVeille(id: number): boolean {
+  const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;
+  if (!regie?.veiller) return false;
+  regie.veiller(id);
+  return true;
+}
+
+/** Rend le plus long gel (ms), ou `null` si l'app est passée au fond entre-temps. */
+export const finirLaVeille = (id: number, gel: (ms: number | null) => void): void =>
+  NativeModules.RoomScanVisiteRegie.finDeVeille(id, gel);
 
 /**
  * Émetteur d'événements du scan : 'onScanUpdate', 'onInstruction',

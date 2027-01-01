@@ -328,7 +328,7 @@ export function RangeeDActions({
         <Svg width={14} height={14} viewBox="0 0 24 24">
           <Path
             d={cote === 'droite' ? 'M9 5 l7 7 l-7 7' : 'M15 5 l-7 7 l7 7'}
-            stroke={c.blue}
+            stroke={c.bleuTexte}
             strokeWidth={2.6}
             strokeLinecap="round"
             strokeLinejoin="round"
