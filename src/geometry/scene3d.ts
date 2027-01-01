@@ -39,7 +39,7 @@ import {
   normaleVersLaPiece,
 } from './floorplan';
 import { aDeuxVantaux, bat, estRond, glisse, modeleDe, panneauxDe } from './modelesOuvertures';
-import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture } from './appearance';
+import { couleurMajoritaire, mixHex, pointInPolygon, sampleTexture, teinteDAppareil } from './appearance';
 import { couleursDesMurs } from './couleursMurs';
 import { pieceDuMeubleDansLePlan } from './exploration';
 import { AMBRE_MEUBLE, MEUBLE_MOELLEUX } from '../ui/maquette';
@@ -4156,7 +4156,7 @@ export function buildScene(
       : undefined;
     // La teinte CHOISIE passe devant tout (point 9 de la réflexion « grand
     // public ») ; sinon la couleur relevée, quand on la demande.
-    const skin = (source as { teinte?: string }).teinte ?? (opts.showTextures ? obj.color : undefined);
+    const skin = (source as { teinte?: string }).teinte ?? (opts.showTextures ? teinteDAppareil(obj.category, obj.color) : undefined);
     /*
       LA MATIÈRE HABILLE LE MEUBLE — relevé du patron : « un réalisme
       profond ». Quinze volumes du même gris se ressemblent tous ; un frigo
@@ -4729,8 +4729,10 @@ const ENCASTRE = /bathtub|shower|stove|oven|cooktop|dishwasher|stair|fireplace/i
 const ELEMENT_DE_CUISINE = /^(sur-mesure:)?(meublebas|meubleangle|ilot|evier|colonne(four|cuisine))/i;
 /** Posée à distance du mur : ni faïence derrière elle — un panneau de carreaux y flottait, seul —, ni plinthe coupée. */
 const EN_ILOT = /^(sur-mesure:)?baignoireilot/i;
+/** Un appareil glissé sous le plan de travail (« SousPlan:oui ») fait partie de la cuisine, lave-linge compris. */
+const sousPlan = (m: PoseDeMeuble): boolean => (m.attributes ?? []).some((a) => /^sousplan:/i.test(a));
 const estEncastre = (m: PoseDeMeuble): boolean =>
-  m.yb < 0.05 && !EN_ILOT.test(m.modele ?? '') && (ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
+  m.yb < 0.05 && !EN_ILOT.test(m.modele ?? '') && (sousPlan(m) || ENCASTRE.test(m.category) || ELEMENT_DE_CUISINE.test(m.modele ?? ''));
 
 /** Ce qu'un élément appelle sur son mur : de la faïence, ou une crédence (voir `revetements`). */
 const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
@@ -4738,7 +4740,7 @@ const genreRevetu = (m: PoseDeMeuble): MeubleRevetu['genre'] | null => {
   if (/bathtub|shower/i.test(m.category)) return 'eau';
   if (/^colonne/i.test(modele) || m.height < 0.75 || m.height > 1.1) return null;
   if (/stove|cooktop/i.test(m.category) || /^(sur-mesure:)?evier/i.test(modele)) return 'cuisson';
-  return /oven|dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
+  return sousPlan(m) || /oven|dishwasher/i.test(m.category) || ELEMENT_DE_CUISINE.test(modele) ? 'plan' : null;
 };
 
 /** Les quatre coins d'un meuble posé, vus de dessus. */
