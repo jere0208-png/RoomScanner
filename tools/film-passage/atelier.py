@@ -36,6 +36,7 @@ def retoucher(f, avant, apres):
 
 shutil.copy(os.path.join(ICI, 'atelier.js'), chemin('src/atelier.js'))
 shutil.copy(os.path.join(ICI, 'Atelier.swift'), chemin(f'{MODULE}/AtelierDuFilm.swift'))
+shutil.copy(os.path.join(ICI, 'Compilations.swift'), chemin(f'{MODULE}/CompilationsDuFilm.swift'))
 ecrire(f'{MODULE}/RoomScan.m', lire(f'{MODULE}/RoomScan.m') + '''
 @interface RCT_EXTERN_MODULE(AtelierDuFilm, NSObject)
 RCT_EXTERN_METHOD(noter:(NSString *)quoi a:(nonnull NSNumber *)t)
