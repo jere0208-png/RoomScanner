@@ -107,3 +107,72 @@ describe('la place du mur dans la pièce tranche', () => {
     expect(avec(piece(4, 2.5, 2.25), lu('nord', 0, { monte: 0, plafond: -0.01 }))).toBeCloseTo(2.25, 2);
   });
 });
+
+/**
+ * LE DOUTE NE LAISSE PAS UN VRAI MUR BAS. Le juge du scan, 01/01/2027 : au moindre doute,
+ * le mur du patron qui s'arrête au bord d'une alcôve restait à 2,17 m, parce que son
+ * bout finit dans le vide ; et un refend percé d'une porte, filmé trop vite, faisait
+ * taire la carte du plafond. Un tableau : chaque mur, dans chaque état de la lecture.
+ */
+describe('un doute, mur par mur', () => {
+  const H = 2.5;
+  type Cas = { mur: string; surfaces: SurfaceData[]; place: number[]; longueur: number; monte: boolean };
+  const cote = (id: string, a: Coin, b: Coin, haut = H) => surface(id, 'wall', a, b, 0, haut);
+  const porte = (a: Coin, b: Coin) => surface('porte', 'door', a, b, 0, 2.04);
+  /** Une pièce dont RoomPlan a manqué un coin : le mur du nord finit dans le vide. */
+  const ouverte = (arret: number, plus: SurfaceData[] = [], ouest = H) => [
+    cote('lu', [0, 0], [2.8, 0], arret), cote('ouest', [0, 4], [0, 0], ouest), cote('sud', [4, 4], [0, 4]), cote('est', [4, 1], [4, 4]), ...plus,
+  ];
+  const nord = { place: [1.4, 0, 1, 0], longueur: 2.8 };
+  const milieu = { place: [2, 2.2, 1, 0], longueur: 4 };
+  const avecRefend = (arret: number, plus: SurfaceData[] = []) => piece(4, H, arret, 'entiere', plus).map((s) => (s.id === 'cloison' ? { ...s, id: 'lu' } : s));
+  const enEpi = (arret: number, plus: SurfaceData[] = []) => piece(4, H, arret, 'epi', plus).map((s) => (s.id === 'cloison' ? { ...s, id: 'lu' } : s));
+  const CAS: Cas[] = [
+    { mur: 'bout dans le vide, rien derrière', surfaces: ouverte(2.1), ...nord, monte: true },
+    { mur: 'le même, la cuisine relevée plus loin et en retrait', surfaces: ouverte(2.1, [cote('c1', [3.3, 0], [3.3, -2]), cote('c2', [3.3, -2], [6, -2]), cote('c3', [6, -2], [6, 1])]), ...nord, monte: true },
+    { mur: 'refend percé d’une porte', surfaces: avecRefend(2.1, [porte([1, 2.2], [1.83, 2.2])]), ...milieu, monte: true },
+    { mur: 'mur en épi percé d’une porte', surfaces: enEpi(2.1, [porte([1, 2.2], [1.83, 2.2])]), ...milieu, place: [1.55, 2.2, 1, 0], longueur: 3.1, monte: true },
+    { mur: 'refend arrêté à 2,30 m', surfaces: avecRefend(2.3), ...milieu, monte: true },
+    { mur: 'cloison d’un angle à l’autre', surfaces: avecRefend(2.1), ...milieu, monte: false },
+    { mur: 'cloison en épi', surfaces: enEpi(2.1), ...milieu, place: [1.55, 2.2, 1, 0], longueur: 3.1, monte: false },
+    { mur: 'cloison, et une porte dans le mur d’à côté', surfaces: avecRefend(2.1, [porte([0, 2.5], [0, 3.33])]), ...milieu, monte: false },
+    { mur: 'cloison vitrée à 2,10 m', surfaces: avecRefend(2.1, [surface('vitre', 'window', [1, 2.2], [3, 2.2], 1, 2)]), ...milieu, monte: false },
+    { mur: 'tête de lit, libre des deux bouts', surfaces: [...piece(4, H, H), cote('lu', [1, 2.2], [3, 2.2], 2)], place: [2, 2.2, 1, 0], longueur: 2, monte: false },
+  ];
+  const carte = (surfaces: SurfaceData[]) => {
+    const [pas, cols, rows] = [0.25, 34, 34];
+    const dedans = (x: number, z: number) => x > 0 && x < 4 && z > 0 && z < (surfaces.some((s) => s.id === 'nord') ? 4.8 : 4);
+    return { ancres: 1, faces: 1, sommets: 1, classe: true, volume: { sol: 0, pas, minX: -1, minZ: -1, cols, rows, plafond: Array.from({ length: cols * rows }, (_, k) => (dedans(-1 + ((k % cols) + 0.5) * pas, -1 + (Math.floor(k / cols) + 0.5) * pas) ? H * 100 : 0)) } };
+  };
+  const retourne = (s: SurfaceData) => ({ ...s, transform: s.transform!.map((v, i) => (i < 3 || (i > 7 && i < 11) ? -v : v)) });
+
+  it.each(CAS)('$mur : monte, $monte', ({ surfaces, place, longueur, monte }) => {
+    const arret = surfaces.find((s) => s.id === 'lu')!.height;
+    const vu: [string, Partial<HautDeMur>, boolean][] = [
+      ['plafond vu, rien qui le touche', { etat: 'plafond', plafond: H - arret, monte: H - arret, doute: true }, false],
+      ['le même, avec la carte', { etat: 'plafond', plafond: H - arret, monte: H - arret, doute: true }, true],
+      ['plafond vu, rien de debout, avec la carte', { etat: 'plafond', plafond: H - arret, doute: true }, true],
+      ['rien vu au-dessus, avec la carte', { etat: 'pasVu', doute: true }, true],
+    ];
+    for (const [quoi, h, aCarte] of vu) for (const envers of [false, true]) {
+      const r = { modelPath: '', surfaces: envers ? [...surfaces].reverse().map(retourne) : surfaces, objects: [], hautsDesMurs: [{ mur: 'lu', longueur, cote: 1, place, ...h }], ...(aCarte ? { maillage: carte(surfaces) } : {}) } as unknown as ScanResult;
+      expect([quoi, envers, sommet(r, 'lu').toFixed(2)]).toEqual([quoi, envers, (monte ? H : arret).toFixed(2)]);
+    }
+  });
+
+  it('deux murs coupés d’un même trait : l’un vu monter, l’autre le suit, même pas vu et un bout dans le vide', () => {
+    const jouer = (arret: number, ouest: number, h: Partial<HautDeMur>[], plus: SurfaceData[] = []) => sommet({ modelPath: '', surfaces: ouverte(arret, plus, ouest), objects: [], hautsDesMurs: [{ mur: 'ouest', longueur: 4, cote: 1, place: [0, 2, 0, -1], etat: 'plafond', plafond: H - ouest, monte: H - ouest }, ...h] } as unknown as ScanResult, 'lu');
+    const lu = { mur: 'lu', longueur: 2.8, cote: 1 as const, place: nord.place };
+    expect(jouer(2.1, 2.1, [])).toBeCloseTo(H, 2);
+    expect(jouer(2.1, 2.1, [{ ...lu, etat: 'pasVu', doute: true }])).toBeCloseTo(H, 2);
+    // Pas le même trait : rien ne dit que c'est le même plafond. Vu ouvert : il reste où il est.
+    expect(jouer(2.0, 2.1, [])).toBeCloseTo(2.0, 2);
+    expect(jouer(2.1, 2.1, [{ ...lu, etat: 'plafond', plafond: 0.4, monte: 0 }])).toBeCloseTo(2.1, 2);
+    // La cuisine, derrière lui, relevée aussi : c'est le même mur. D'un autre trait, et en doute, c'est une cloison.
+    const cuisine = [cote('fond', [0, -3], [4, -3]), cote('ouest2', [0, 0], [0, -3]), cote('est2', [4, -3], [4, 1])];
+    for (const quoi of [{ etat: 'pasVu' }, { etat: 'plafond', plafond: 0.4 }, { etat: 'plafond', plafond: 0.4, monte: 0.4 }] as const) {
+      expect(jouer(2.1, 2.1, [{ ...lu, ...quoi, doute: true }], cuisine)).toBeCloseTo(H, 2);
+      expect(jouer(2.0, 2.1, [{ ...lu, ...quoi, doute: true }], cuisine)).toBeCloseTo(2.0, 2);
+    }
+  });
+});
