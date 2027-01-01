@@ -91,6 +91,53 @@ private struct Compte {
   }
 }
 
+/**
+ CE QUE BAVE UNE ARÊTE : deux meubles devant un mur, l'image brouillée de
+ `sigma` pixels dans l'inverse de la distance. La mesure doit retrouver `sigma`.
+ `doute` : ce que l'iPhone dit de ses pixels.
+ */
+private func baveMesuree(_ sigma: Float, doute: UInt8 = 2) -> (MemoireDeProfondeur, Float?) {
+  let meubles: [[(Float, Float)]] = [[(-1.0, -0.4), (0, 1.2), (0, 0.45)], [(0.3, 0.9), (0.5, 1.6), (0, 0.3)]]
+  var a = MemoireDeProfondeur()
+  for k in 0..<10 {
+    let (o, vers) = (SIMD3<Float>(Float(k) * 0.2 - 1, 1.45, 2.2), SIMD3<Float>(Float(k) * 0.1 - 0.5, 1.1, 0))
+    let (_, m) = oeil(o, vers: vers)
+    var q = [Float](repeating: 0, count: L * H)
+    for j in 0..<H { for i in 0..<L {
+      let r = m * SIMD4<Float>((Float(i) + 0.5 - 128) / 210, -(Float(j) + 0.5 - 96) / 210, -1, 0)
+      let d = SIMD3<Float>(r.x, r.y, r.z)
+      var t = d.z < 0 ? -o.z / d.z : Float(8)
+      if d.y < 0 { t = min(t, -o.y / d.y) }
+      for b in meubles {
+        var (de, a) = (Float(0), Float.infinity)
+        for k in 0..<3 {
+          let (x, y) = ((b[k].0 - o[k]) / d[k], (b[k].1 - o[k]) / d[k])
+          (de, a) = (max(de, min(x, y)), min(a, max(x, y)))
+        }
+        if de <= a, de > 0 { t = min(t, de) }
+      }
+      q[j * L + i] = 1 / t
+    } }
+    let rayon = Int((2.5 * sigma).rounded(.up))
+    let poids = (-rayon...rayon).map { exp(-Float($0 * $0) / (2 * sigma * sigma)) }
+    for (dx, dy) in [(1, 0), (0, 1)] {
+      let avant = q
+      for j in 0..<H { for i in 0..<L {
+        var (somme, n) = (Float(0), Float(0))
+        for e in -rayon...rayon {
+          let (x, y) = (i + e * dx, j + e * dy)
+          guard x >= 0, y >= 0, x < L, y < H else { continue }
+          somme += avant[y * L + x] * poids[e + rayon]
+          n += poids[e + rayon]
+        }
+        q[j * L + i] = somme / n
+      } }
+    }
+    regarder(&a, o, vers: vers, confiance: doute, toute: q.map { 1 / $0 + bruit(0.004) })
+  }
+  return (a, a.bave)
+}
+
 /// Une case du devant d'un mur, dépliée : le long, la profondeur, où elle regarde, un seul endroit.
 private func deplier(_ r: [String: Any]?) -> [(u: Float, w: Float, quoi: Int, seul: Bool)] {
   guard let t = r?["cases"] as? String, let d = Data(base64Encoded: t) else { return [] }
@@ -138,6 +185,20 @@ func lesAbords() {
   verifier("la fenêtre annoncée à la fin : la face, le mur et le DESSOUS du coffre y sont",
            c.face > 200 && c.dessous > 25 && c.mur > 100, "\(c)")
   verifier("et l'on sait qu'on l'a regardée", regard(r)["lent"] == 10, "\(regard(r))")
+
+  // Au bord des choses, l'iPhone bave : de combien se mesure, sur les arêtes dont il est sûr.
+  let baves = [Float(0.7), 1, 1.5, 2].map { baveMesuree($0).1 ?? -1 }
+  verifier("la bave d'une arête se retrouve, au cinquième de pixel près", zip(baves, [Float(0.7), 1, 1.5, 2]).allSatisfy { abs($0 - $1) < 0.25 }, "\(baves)")
+  let (douteux, rien) = baveMesuree(1, doute: 0)
+  verifier("là où il doute, rien ne se mesure", rien == nil && (douteux.bilan()["aretes"] as? [Int])?.prefix(2) == [0, 0], "\(douteux.bilan()["aretes"] ?? "")")
+  // Où regarde chaque point, pour rejouer un relevé : un octet chacun, la face vers la pièce, le dessous couché.
+  let sens = [UInt8](Data(base64Encoded: r?["sens"] as? String ?? "") ?? Data())
+  let lesPoints = r?["profondeur"] as? [Int] ?? []
+  let bienTournes = sens.count * 3 == lesPoints.count && sens.indices.allSatisfy { k in
+    let (u, h, w) = (lesPoints[k * 3], lesPoints[k * 3 + 1], lesPoints[k * 3 + 2])
+    return !(abs(u) < 500 && h > 60 && h < 180 && abs(w - 140) < 15) || sens[k] < 25 || (sens[k] > 225 && sens[k] < 250)
+  }
+  verifier("chaque point rendu dit où il regarde", bienTournes && sens.contains(255), "\(sens.count) octets")
 
   // Jamais levé les yeux : la baie est au bord haut de l'image, son dessus dehors.
   var bas = MemoireDeProfondeur()

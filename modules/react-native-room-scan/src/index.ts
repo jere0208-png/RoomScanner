@@ -390,8 +390,8 @@ export interface MesuresDuScan {
     areteGrande?: number;
     /** Durée de cette comparaison (ms). */
     calcul: number;
-    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%). */
-    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[] };
+    /** Ce que la mémoire de profondeur a coûté et vu ; `confiance` : pixels sûrs, moyens, douteux (%) ; `bave` : ce que déborde une arête sûre (pixels, écart type ; au cinquième du rang, et au milieu), `baveMoyens` une moyenne ; `aretes` : combien de sûres, de moyennes, de douteuses. */
+    memoire?: { cases: number; refus: number; prises: number; rapides?: number; octets: number; confiance: number[]; aretes?: number[]; bave?: number; baveMediane?: number; baveMoyens?: number };
   };
 }
 
@@ -405,6 +405,9 @@ export interface AbordsDeBaie {
   profondeur: number[];
   /** Là où l'iPhone n'était qu'à moitié sûr, et n'a rien eu de mieux. Absent d'un relevé d'avant. */
   moyens?: number[];
+  /** Où regarde chaque point, un octet en base 64 : un tour en 250 pas depuis la pièce, 255 couché. Pour rejouer un relevé, rien d'autre. */
+  sens?: string;
+  sensMoyens?: string;
   maillage: number[];
   regard: { champ: number; pres: number; lent: number; lus: number; faibles: number };
 }
@@ -443,6 +446,8 @@ export interface DessusDeMur {
   points: string;
   /** Son milieu et son axe au plan : `[x, z, ux, uz]`. */
   place?: number[];
+  /** De combien de pixels l'iPhone bave au bord des choses, sur tout le scan (écart type). Absent : trop peu d'arêtes vues. */
+  bave?: number;
   /** Pendant le scan : la hauteur de son haut dans la session (m), et combien de regards nets, de près, ont visé chacun de cinq points le long de lui. */
   sommet?: number;
   regards?: number[];

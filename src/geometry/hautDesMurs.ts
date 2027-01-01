@@ -79,6 +79,16 @@ const ETALE_CALME = 0.008;
 const ETALE_MAX = 0.07;
 /** Sur un relevé qui s'étale : au banc, 9 vrais sur 10 passent, et la moins creuse des cantonnières en est à deux preuves près. */
 const BROUILLE = { plein: 2.8, parColonne: 3, niveau: 0.14, milieu: 0.66, plis: 0.045 };
+/**
+ * QUAND LE SUIVI A GLISSÉ ET QUE L'IPHONE BAVE, le bas d'une cantonnière fait un
+ * dessous de coffre presque parfait. Au banc : aucun faux à un pixel de bave ; à
+ * deux, un bandeau sur trois, et deux lames minces sur trois. Le coffre ne se pose
+ * donc sans rien demander de plus que si la bave est MESURÉE, et faible (`bave`, en
+ * pixels). Sinon, des preuves que le creux n'a jamais toutes : ce qui est deviné entre
+ * un bas et un mur PENCHE, ou reste clairsemé (`plein`, `parColonne`), ou laisse voir
+ * le mur derrière lui. Au-delà de `avance`, aucune cantonnière ne va.
+ */
+const DEVINE = { bave: 1.2, avance: 0.27, penche: 0.1, derriere: -0.015, plein: 5.2, parColonne: 6 };
 /** La hauteur en fonction de l'avancée, au plus juste. */
 function droiteDe(ps: readonly PointDuHaut[]): { pente: number } {
   const [mw, mv] = [ps.reduce((s, p) => s + p.w, 0) / ps.length, ps.reduce((s, p) => s + p.v, 0) / ps.length];
@@ -108,9 +118,10 @@ function tas(xs: number[], large: number): { x: number; n: number } {
 type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'coffre' | 'raison' | 'preuves'> & { face?: { de: number; a: number; avance: number } };
 
 /**
- * CE QU'IL Y A AU-DESSUS DE CE MUR. `longueur` : celle du mur de RoomPlan.
+ * CE QU'IL Y A AU-DESSUS DE CE MUR. `longueur` : celle du mur de RoomPlan ;
+ * `bave` : ce que l'iPhone déborde au bord des choses, quand on a pu le mesurer.
  */
-export function lireLeDessus(points: readonly PointDuHaut[], longueur: number): Lu {
+export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, bave?: number): Lu {
   const couches = points.filter((p) => p.quoi === 3);
   // Le plafond se lit loin du mur, au-delà de tout coffre : à plat, il s'entasse.
   const loin = couches.filter((p) => p.w > RETOMBEE.avanceMax + 0.05 && p.v > -0.12);
@@ -240,6 +251,13 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number): 
     */
     const parColonne = plat.length / (a - de + 1);
     if (plein < BROUILLE.plein || parColonne < BROUILLE.parColonne || niveau < -BROUILLE.niveau || niveau > 0.19 || preuves.milieu > BROUILLE.milieu) return rien('creux');
+    if (avance < DEVINE.avance && !(bave !== undefined && bave <= DEVINE.bave)) {
+      const ici = points.filter((p) => dedans(p) && p.w > 0.3 * avance && p.w < 0.7 * avance && Math.abs(p.v - fond.x) < 0.08);
+      const aPlat = ici.filter((p) => p.quoi === 3).length;
+      const derriere = points.filter((p) => dedans(p) && p.quoi !== 3 && p.w > -0.15 && p.w < 0.5 * avance && p.v < plafond - 0.05).map((p) => p.v).sort((x, y) => x - y);
+      const leHaut = derriere.length > 20 ? derriere[Math.floor(derriere.length * 0.95)] - fond.x : -1;
+      if (ici.length - aPlat > DEVINE.penche * aPlat || leHaut > DEVINE.derriere || plein < DEVINE.plein || parColonne < DEVINE.parColonne) return rien('flou');
+    }
   } else {
     if (plis > 0.014) return rien('plis');
     if (vus < rangs * (deBout ? 0.6 : 0.85) || preuves.milieu > (deBout ? 0.8 : 0.68)) return rien('creux');
@@ -248,7 +266,8 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number): 
   }
   const bas = fond.x;
   if ((bas > RETOMBEE.ecartDuBas || bas < -RETOMBEE.dansLaFace) && Math.abs(plafond) > AU_PLAFOND) return rien('decale');
-  if (plafond - bas < RETOMBEE.hautMin || avance < RETOMBEE.avanceSure) return rien('mince');
+  // Glissée, une corniche de dix centimètres a deux copies, et l'air d'un petit coffre.
+  if (plafond - bas < (agite && avance < 0.15 ? 0.13 : RETOMBEE.hautMin) || avance < RETOMBEE.avanceSure) return rien('mince');
   // Un placard, un meuble plus haut : la même face continue sous ce dessous.
   const plusBas = points.filter((p) => p.quoi === 0 && dedans(p) && Math.abs(p.w - pente * (p.u - mu) - avance) < 0.05 && p.v < bas - 0.08 && p.v > bas - 0.35);
   // Des rideaux pendus à l'aplomb de la face, eux, plissent.
@@ -351,7 +370,7 @@ export function avecLesHautsDesMurs(r: ScanResult): ScanResult {
   if (!r.dessusDesMurs) return r;
   const { dessusDesMurs, ...reste } = r;
   const hautsDesMurs = dessusDesMurs.map((d: DessusDeMur): HautDeMur => {
-    const lu = sansFace(lireLeDessus(deplierLeHaut(d.points), d.longueur));
+    const lu = sansFace(lireLeDessus(deplierLeHaut(d.points), d.longueur, d.bave));
     if (lu.coffre && estUnMeubleHaut(lu, autourDuMur(d, hautAuReleve(d, r), r))) {
       lu.etat = 'plafond';
       lu.raison = 'meuble';

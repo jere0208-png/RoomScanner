@@ -59,7 +59,7 @@ const preuvesDuHaut = (p: PreuvesDuHaut) =>
 function relireLesHauts(hauts: readonly HautARejouer[]): string[] {
   return hauts.map(({ autour, ...d }) => {
     const points = deplierLeHaut(d.points);
-    const lu = lireLeDessus(points, d.longueur);
+    const lu = lireLeDessus(points, d.longueur, d.bave);
     const quoi = lu.coffre && estUnMeubleHaut(lu, autour) ? 'plafond (meuble)' : `${lu.etat}${lu.raison ? ` (${lu.raison})` : ''}`;
     return `haut du mur de ${d.longueur.toFixed(2)} m, arrêté à ${d.hauteur.toFixed(2)} · ${points.length} points · ${quoi}`
       + (lu.coffre ? ` · de ${cm(lu.coffre.de)} à ${cm(lu.coffre.a)}, son dessous à ${cm(lu.coffre.bas)} du haut du mur` : '')

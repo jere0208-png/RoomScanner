@@ -61,7 +61,7 @@ export function lireMaintenant(d: DessusDeMur, autour?: Autour): Lu | null {
   ];
   const axe: [number, number] = [ux, uz];
   const points = deplierLeHaut(d.points);
-  const l = lireLeDessus(points, d.longueur);
+  const l = lireLeDessus(points, d.longueur, d.bave);
   const ici = { quoi: 'coffre' as const, place: [cx, cz] as [number, number], axe };
   if (l.coffre && l.plafond !== undefined) {
     if (autour && estUnMeubleHaut(l, autourDuMur(d, d.sommet, autour))) return { ...ici, etat: 'rien' };

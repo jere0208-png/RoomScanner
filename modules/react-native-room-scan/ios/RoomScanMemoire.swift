@@ -35,6 +35,8 @@ struct MemoireDeProfondeur {
   static let AILLEURS: Float = 0.5
   /// Une vingtaine de minutes de scan ; après, un regard sur deux s'efface.
   static let REGARDS_MAX = 6000
+  /// Une arête par image, en gros : en dessous, la bave mesurée ne veut rien dire.
+  static let ARETES_MIN = 150
 
   /// La caméra d'une image, réduite à ce qui place un point dedans. Tout est compté en pixels de profondeur.
   struct Oeil {
@@ -75,6 +77,9 @@ struct MemoireDeProfondeur {
   private(set) var refus = 0
   private(set) var compte = 0
   private(set) var regards: [Oeil] = []
+  /// Les arêtes franches, rangées par ce qu'elles bavent : un dixième de pixel par rang. Les sûres, puis les moyennes ; et combien de douteuses.
+  private var aretes = [[Int]](repeating: [Int](repeating: 0, count: 60), count: 2)
+  private var douteuses = 0
 
   private var cles: [UInt64] = []
   /// Bits 0 à 11 : combien de points vus. 14 : moyen. 15 : de deux endroits.
@@ -116,6 +121,7 @@ struct MemoireDeProfondeur {
     prises += 1
     let (large, haut) = (Int(oeil.largeur), Int(oeil.hauteur))
     guard large > 8, haut > 8 else { return }
+    mesurerLesAretes(Profondeur(z: profondeur, ligne: ligne, confiance: confiance, ligneConfiance: ligneConfiance), large, haut)
     let (ax, ay, az) = (pose.columns.0, pose.columns.1, pose.columns.2)
     let o = oeil.position
     let ici = SIMD2<Int16>(Self.demiDecimetre(o.x), Self.demiDecimetre(o.z))
@@ -162,6 +168,88 @@ struct MemoireDeProfondeur {
       }
     }
     confiances = confiances &+ vues
+  }
+
+  /// Une image de profondeur, lue pixel par pixel.
+  private struct Profondeur {
+    let z: UnsafeRawPointer
+    let ligne: Int
+    let confiance: UnsafeRawPointer
+    let ligneConfiance: Int
+    /// L'inverse de la distance : c'est là qu'un flou est un flou. Zéro : rien.
+    func q(_ i: Int, _ j: Int) -> Float {
+      let v = z.load(fromByteOffset: j * ligne + i * 4, as: Float32.self)
+      return v > 0.3 && v < 6 ? 1 / v : 0
+    }
+    func sure(_ i: Int, _ j: Int) -> UInt8 { confiance.load(fromByteOffset: j * ligneConfiance + i, as: UInt8.self) }
+  }
+
+  /**
+   DE COMBIEN L'IPHONE BAVE AU BORD DES CHOSES. Sa profondeur est devinée entre
+   des points de laser : au bord d'une cantonnière, il relie son bas au mur
+   derrière elle, et cette surface inventée ressemble au dessous d'un coffre.
+   À un pixel de bave elle se reconnaît ; à deux, non. Autant le mesurer.
+
+   Une marche de quinze centimètres au moins entre deux plats : ce qui sépare
+   16 % et 84 % de sa hauteur fait deux écarts types. Une arête en biais paraît
+   plus large le long d'une ligne : on la redresse. Une arête vaut son pixel le
+   moins sûr ; un douteux n'entre pas dans la mémoire, il ne trompe personne.
+   La même mesure, pour les bancs, est dans `tools/epreuves/camera.ts`.
+   */
+  private mutating func mesurerLesAretes(_ p: Profondeur, _ large: Int, _ haut: Int) {
+    for debout in [false, true] {
+      let (n, lignes) = debout ? (haut, large) : (large, haut)
+      func q(_ i: Int, _ j: Int) -> Float { debout ? p.q(j, i) : p.q(i, j) }
+      for j in stride(from: 4 + prises % 12, to: lignes - 2, by: 12) {
+        for i in 13..<(n - 14) {
+          let (g, d) = (q(i - 9, j), q(i + 10, j))
+          guard g > 0, d > 0, max(g, d) > 1 / Self.PORTEE, abs(1 / g - 1 / d) > 0.15 else { continue }
+          let (marche, milieu) = (d - g, (d + g) / 2)
+          let (a, b) = (q(i, j), q(i + 1, j))
+          guard a > 0, b > 0, (a - milieu) * (b - milieu) <= 0, (b - a) * marche > 0,
+                abs(q(i - 12, j) - g) < 0.1 * abs(marche), abs(q(i + 13, j) - d) < 0.1 * abs(marche),
+                // Une vitre fait douter l'iPhone : ce qui la borde ne dit rien de ses arêtes.
+                [i - 12, i - 9, i + 10, i + 13].allSatisfy({ (debout ? p.sure(j, $0) : p.sure($0, j)) > 0 }) else { continue }
+          // De combien de pas le profil met à rejoindre chaque plat.
+          func jusqua(_ sens: Int, _ cible: Float) -> Float? {
+            var (k, avant) = (sens < 0 ? i + 1 : i, sens < 0 ? b : a)
+            for _ in 0..<10 {
+              let ici = q(k + sens, j)
+              guard ici > 0 else { return nil }
+              if (ici - cible) * Float(sens) * (marche > 0 ? 1 : -1) >= 0 {
+                return Float(k) + Float(sens) * (ici == avant ? 1 : (cible - avant) / (ici - avant))
+              }
+              (k, avant) = (k + sens, ici)
+            }
+            return nil
+          }
+          guard let de = jusqua(-1, g + 0.16 * marche), let a84 = jusqua(1, g + 0.84 * marche) else { continue }
+          let (long, travers) = (q(i + 2, j) - q(i - 1, j), (q(i, j + 2) - q(i, j - 2)) * 0.75)
+          let pixels = Int(de.rounded())...max(Int(de.rounded()), Int(a84.rounded()))
+          let bave = (a84 - de) / 2 * abs(long) / max(1e-6, (long * long + travers * travers).squareRoot())
+          switch pixels.map({ debout ? p.sure(j, $0) : p.sure($0, j) }).min() ?? 0 {
+          case 0: douteuses += 1
+          case 1: aretes[1][max(0, min(59, Int(bave * 10)))] += 1
+          default: aretes[0][max(0, min(59, Int(bave * 10)))] += 1
+          }
+        }
+      }
+    }
+  }
+
+  /// Ce que bave une arête sûre, en pixels (écart type) ; `nil` quand on en a trop peu vu.
+  /// Le côté d'un meuble vu de biais élargit ses bords, rien ne les resserre : on lit donc l'arête au cinquième du rang, pas au milieu.
+  var bave: Float? { Self.rang(aretes[0], 0.2) }
+
+  private static func rang(_ rangs: [Int], _ part: Float) -> Float? {
+    let n = rangs.reduce(0, +)
+    guard n >= ARETES_MIN else { return nil }
+    var vus = 0
+    for (k, c) in rangs.enumerated() {
+      vus += c
+      if Float(vus) >= part * Float(n) { return (Float(k) + 0.5) / 10 }
+    }
+    return nil
   }
 
   private mutating func noter(_ o: Oeil) {
@@ -285,10 +373,16 @@ struct MemoireDeProfondeur {
   /// Ce que la mémoire a coûté et vu, pour le diagnostic : des nombres.
   func bilan() -> [String: Any] {
     let n = max(1, confiances.x + confiances.y + confiances.z)
-    return [
+    var sortie: [String: Any] = [
       "cases": compte, "refus": refus, "prises": prises, "rapides": rapides, "octets": octetsPris,
       "confiance": [confiances.x, confiances.y, confiances.z].map { Int((Double($0) * 100 / Double(n)).rounded()) },
+      "aretes": [aretes[0].reduce(0, +), aretes[1].reduce(0, +), douteuses],
     ]
+    if let b = bave { sortie["bave"] = (Double(b) * 100).rounded() / 100 }
+    for (nom, quoi, part) in [("baveMediane", 0, Float(0.5)), ("baveMoyens", 1, 0.2)] {
+      if let b = Self.rang(aretes[quoi], part) { sortie[nom] = (Double(b) * 100).rounded() / 100 }
+    }
+    return sortie
   }
 }
 

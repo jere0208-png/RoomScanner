@@ -230,6 +230,8 @@ export function filmerHaut(s: SceneDeHaut, h: Hasard, reglages: ReglagesDuMur = 
   const garde = Math.min(lus.length, 5000);
   return {
     id: 'mur', longueur: long, hauteur: s.arret, cote: 1,
+    // Ce que le natif mesure quand l'image bave de `flou` pixels (réglé par l'épreuve de la bave).
+    bave: Math.round((reglages.flou ?? 0) * 10) / 10 + 0.05,
     points: plierHaut(Array.from({ length: garde }, (_, k) => lus[Math.floor((k * lus.length) / garde)])),
   };
 }

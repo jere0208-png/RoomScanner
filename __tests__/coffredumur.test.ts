@@ -16,12 +16,14 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import type { DessusDeMur, ScanResult, SurfaceData } from 'react-native-room-scan';
 import { useScanStore } from '../src/store/scanStore';
 import { empriseDuCaisson, estUnCaisson } from '../src/geometry/caisson';
-import { avecLesHautsDesMurs, deplierLeHaut, lireLeDessus } from '../src/geometry/hautDesMurs';
+import { avecLesHautsDesMurs, deplierLeHaut, estUnMeubleHaut, lireLeDessus } from '../src/geometry/hautDesMurs';
 import { SuiviDesCoffres } from '../src/geometry/hautEnDirect';
 import { buildScene } from '../src/geometry/scene3d';
 import { MAQUETTE } from '../src/ui/maquette';
 import { hasard } from '../tools/epreuves/scenesDuScan';
 import { filmerHaut, tirerHaut, type SceneDeHaut } from '../tools/epreuves/scenesDesRetombees';
+import { baveDuScan, filmer, type Prise, type V3 } from '../tools/epreuves/camera';
+import { CONDITIONS_MUR } from '../tools/epreuves/scenesDesMurs';
 
 /** Un mur de `a` à `b`, dont le haut est à `haut`. */
 const mur = (id: string, a: [number, number], b: [number, number], haut: number): SurfaceData => {
@@ -172,13 +174,94 @@ describe('ce qui a la forme d’un coffre et n’en est pas un', () => {
   });
 });
 
+describe('quand le suivi a glissé, comme sur son vrai relevé du 01/01/2027', () => {
+  /*
+    La forme de son cas, aux cotes d'ici : d'un angle à l'autre, une vingtaine de
+    centimètres d'avancée, un mur arrêté quatre centimètres au-dessus du dessous. La
+    face et le plafond existent en deux exemplaires. `creux` : le même, en bandeau.
+  */
+  const sien = (creux: boolean, flou: number, graine: number) => {
+    const h = hasard(graine);
+    const s = tirerHaut('murAMur', h);
+    const [L, H, bas, avance] = [s.mur.L, 2.6, 2.25, 0.2];
+    s.mur.H = H;
+    s.mur.boites = [{ u: [-1, L + 1], v: [bas, 3], w: creux ? [avance - 0.018, avance] : [-0.3, avance] }];
+    s.plafond = H;
+    s.arret = bas + 0.04;
+    return lireAvec(filmerHaut(s, h, { ...CONDITIONS_MUR['vrai relevé'], flou }), { avance, H, arret: s.arret });
+  };
+  const lireAvec = (d: DessusDeMur, cotes: { avance: number; H: number; arret: number }) => ({
+    d, cotes, lu: (bave = d.bave) => lireLeDessus(deplierLeHaut(d.points), d.longueur, bave),
+  });
+  it('bave mesurée et faible : le coffre se pose ; le même en bandeau creux, non', () => {
+    const plein = sien(false, 1, 71);
+    const l = plein.lu();
+    expect(l.etat).toBe('coffre');
+    expect(Math.abs(l.coffre!.avance - plein.cotes.avance)).toBeLessThan(0.04);
+    expect(Math.abs(l.plafond! + plein.cotes.arret - plein.cotes.H)).toBeLessThan(0.04);
+    expect(sien(true, 1, 72).lu().coffre).toBeUndefined();
+  });
+  it('bave forte, ou qu’on n’a pas mesurée : aucun bandeau ne passe, et le mur monte', () => {
+    for (const graine of [73, 74, 75]) {
+      const b = sien(true, 2, graine);
+      for (const l of [b.lu(), lireLeDessus(deplierLeHaut(b.d.points), b.d.longueur)]) {
+        expect([l.etat, l.coffre]).toEqual(['plafond', undefined]);
+        expect(Math.abs(l.plafond! + b.cotes.arret - b.cotes.H)).toBeLessThan(0.05);
+      }
+    }
+  });
+  it('un rampant reste un rampant', () => {
+    for (const f of ['rampant', 'petitRampant'] as const) {
+      const h = hasard(76);
+      const s = tirerHaut(f, h);
+      const d = filmerHaut(s, h, CONDITIONS_MUR['vrai relevé']);
+      expect(lireLeDessus(deplierLeHaut(d.points), d.longueur, d.bave).etat).toBe('pente');
+    }
+  });
+  it('la bave se mesure : elle suit le flou de l’image, glissement et bruit compris', () => {
+    // Deux meubles devant un mur : des arêtes franches.
+    const meubles = [[[0.3, 0.9], [0, 0.9], [0, 0.45]], [[1.6, 2.2], [0.5, 1.6], [0, 0.3]]];
+    const rayon = (o: V3, d: V3) => {
+      let t = d[2] < 0 ? -o[2] / d[2] : Infinity;
+      for (const m of meubles) {
+        const bornes = m.map(([a, b], k) => [(a - o[k]) / d[k], (b - o[k]) / d[k]]);
+        const [de, a] = [Math.max(...bornes.map((x) => Math.min(...x))), Math.min(...bornes.map((x) => Math.max(...x)))];
+        if (de <= a && de > 0) t = Math.min(t, de);
+      }
+      return Number.isFinite(t) ? t : null;
+    };
+    const mesurer = (flou: number) => {
+      const h = hasard(77);
+      const baves: number[] = [];
+      const prises: Prise[] = Array.from({ length: 8 }, (_, passage) => ({ oeil: [h.entre(0.3, 2.4), 1.45, h.entre(1.5, 2.6)], vise: [h.entre(0.5, 2), h.entre(0.6, 1.5), 0], passage }));
+      filmer(rayon, prises, h, { ...CONDITIONS_MUR['vrai relevé'], flou }, baves);
+      return baveDuScan(baves)!;
+    };
+    const [un, deux] = [mesurer(1), mesurer(2)];
+    expect(Math.abs(un - 1)).toBeLessThan(0.2);
+    expect(Math.abs(deux - 2)).toBeLessThan(0.3);
+  });
+});
+
+it('une armoire que RoomPlan dit trop haute n’ôte pas le coffre au-dessus d’une fenêtre', () => {
+  const lu = { plafond: 0.35, coffre: { de: 0, a: 3, avance: 0.25, bas: 0 } };
+  const armoire = { u: [0, 1.4] as [number, number], v: [-2.1, 0.3] as [number, number], w: 0.55, cuisine: false };
+  const baies: [number, number][] = [[1.5, 2.7]];
+  expect(estUnMeubleHaut(lu, { baies, objets: [armoire] })).toBe(false);
+  expect(estUnMeubleHaut(lu, { baies, objets: [{ ...armoire, v: [-0.1, 0.3] }] })).toBe(true);
+  expect(estUnMeubleHaut(lu, { baies: [], objets: [armoire] })).toBe(true);
+});
+
 describe('partout où un relevé entre au plan', () => {
   const vu = (L: number) => [{
     mur: 'nord', longueur: L, cote: 1, place: [L / 2, 0, 1, 0], etat: 'coffre' as const, plafond: 0.32, coffre: { de: 0, a: L, avance: 0.28, bas: 0 },
   }];
   it('au passage de plus il ne se pose pas deux fois, et à l’étage il monte avec les murs', () => {
     const r = { ...sonCas(), passages: 1, hautsDesMurs: vu(3.6) } as ScanResult;
-    expect(scanner(r).coffres).toHaveLength(1);
+    const plan = scanner(r);
+    expect(plan.coffres).toHaveLength(1);
+    // La fenêtre qu'il couvre n'a plus son coffre à elle, mais on sait qu'il y en a un : un indice de baie vitrée.
+    expect(plan.baies.find((b) => b.id === 'fenetre')).toMatchObject({ hautVu: 'coffre' });
     useScanStore.getState().finalizeMerge({ ...r, passages: 2 } as ScanResult);
     expect(useScanStore.getState().objects.filter(estUnCaisson)).toHaveLength(1);
     useScanStore.getState().finalizeEtage(r, 1);

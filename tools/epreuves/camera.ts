@@ -57,8 +57,55 @@ function flouter(z: Float64Array, sigma: number): Float64Array {
   return passe(passe(z, 1, 0), 0, 1);
 }
 
+/**
+ * CE QUE BAVE CHAQUE ARÊTE FRANCHE (pixels, écart type) : la mesure du natif
+ * (`mesurerLesAretes`, `RoomScanMemoire.swift`), refaite ici ligne pour ligne.
+ */
+export function bavesDe(val: Float64Array, prise: number, sure: (i: number, j: number) => boolean = () => true): number[] {
+  const [larg, haut] = [L, H];
+  const out: number[] = [];
+  const q0 = (i: number, j: number) => { const v = val[j * larg + i]; return v > 0.3 && v < 6 ? 1 / v : 0; };
+  for (const debout of [false, true]) {
+    const [n, lignes] = debout ? [haut, larg] : [larg, haut];
+    const q = (i: number, j: number) => (debout ? q0(j, i) : q0(i, j));
+    for (let j = 4 + (prise % 12); j < lignes - 2; j += 12) for (let i = 13; i < n - 14; i++) {
+      const [g, d] = [q(i - 9, j), q(i + 10, j)];
+      if (!(g > 0 && d > 0 && Math.max(g, d) > 1 / 3.5 && Math.abs(1 / g - 1 / d) > 0.15)) continue;
+      const [marche, milieu, a, b] = [d - g, (d + g) / 2, q(i, j), q(i + 1, j)];
+      if (!(a > 0 && b > 0 && (a - milieu) * (b - milieu) <= 0 && (b - a) * marche > 0
+        && Math.abs(q(i - 12, j) - g) < 0.1 * Math.abs(marche) && Math.abs(q(i + 13, j) - d) < 0.1 * Math.abs(marche))) continue;
+      const jusqua = (sens: 1 | -1, cible: number): number | null => {
+        let [k, avant] = sens < 0 ? [i + 1, b] : [i, a];
+        for (let e = 0; e < 10; e++) {
+          const ici = q(k + sens, j);
+          if (!(ici > 0)) return null;
+          if ((ici - cible) * sens * Math.sign(marche) >= 0) return k + sens * (ici === avant ? 1 : (cible - avant) / (ici - avant));
+          [k, avant] = [k + sens, ici];
+        }
+        return null;
+      };
+      const [de, a84] = [jusqua(-1, g + 0.16 * marche), jusqua(1, g + 0.84 * marche)];
+      if (de === null || a84 === null) continue;
+      // Une arête vaut son pixel le moins sûr : les moyennes se comptent à part, et ne décident de rien.
+      let franche = true;
+      for (let x = Math.round(de); x <= Math.round(a84); x++) franche &&= debout ? sure(j, x) : sure(x, j);
+      if (!franche) continue;
+      const [long, travers] = [q(i + 2, j) - q(i - 1, j), (q(i, j + 2) - q(i, j - 2)) * 0.75];
+      out.push(((a84 - de) / 2) * Math.abs(long) / Math.max(1e-6, Math.hypot(long, travers)));
+    }
+  }
+  return out;
+}
+
+/** Le cinquième du rang, au dixième de pixel comme le natif ; `undefined` : trop peu d'arêtes. */
+export function baveDuScan(baves: readonly number[]): number | undefined {
+  if (baves.length < 150) return undefined;
+  const s = [...baves].sort((a, b) => a - b);
+  return (Math.min(59, Math.floor(s[Math.ceil(s.length * 0.2) - 1] * 10)) + 0.5) / 10;
+}
+
 /** `rayon` : la distance le long de `d` (l'axe de l'image compte pour 1), ou `null` (une vitre). */
-export function filmer(rayon: (o: V3, d: V3) => number | null, prises: Prise[], h: Hasard, reglages: Partial<Reglages> = {}): PointVu[] {
+export function filmer(rayon: (o: V3, d: V3) => number | null, prises: Prise[], h: Hasard, reglages: Partial<Reglages> = {}, baves?: number[]): PointVu[] {
   const r = { ...NET, ...reglages };
   const out: PointVu[] = [];
   const glisse = new Map<number, V3>();
@@ -73,7 +120,7 @@ export function filmer(rayon: (o: V3, d: V3) => number | null, prises: Prise[], 
       return [f[0] + d[0] * x + t[0] * y, f[1] + d[1] * x + t[1] * y, f[2] + d[2] * x + t[2] * y];
     };
     // Sans flou, seuls comptent les pixels que le tri lira : un sur quatre.
-    const pas = r.flou > 0 || r.moyens > 0 ? 1 : 2;
+    const pas = r.flou > 0 || r.moyens > 0 || baves ? 1 : 2;
     const [i0, j0] = pas === 1 ? [0, 0] : [1 - (k % 2), 1 - ((k >> 1) % 2)];
     const vrai = new Float64Array(L * H).fill(NaN);
     for (let j = j0; j < H; j += pas) for (let i = i0; i < L; i += pas) vrai[j * L + i] = rayon(oeil, dir(i, j)) ?? NaN;
@@ -96,6 +143,7 @@ export function filmer(rayon: (o: V3, d: V3) => number | null, prises: Prise[], 
       const m = j * L + i;
       val[m] = moyen(i, j) ? plusFlou[m] + 2 * doux(i, j) + h.bruit(2 * r.grain) : z[m] + doux(i, j) + h.bruit(r.grain);
     }
+    if (baves) for (const x of bavesDe(val, k + 1, (i, j) => !moyen(i, j))) baves.push(x);
     const en = (i: number, j: number): V3 => {
       const [q, e] = [val[j * L + i], dir(i, j)];
       return [oeil[0] + e[0] * q, oeil[1] + e[1] * q, oeil[2] + e[2] * q];

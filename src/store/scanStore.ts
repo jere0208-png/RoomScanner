@@ -371,7 +371,9 @@ const segmentsDuReleve = (r: ScanResult, surfaces: readonly SurfaceData[], objet
   const couvertes = baiesSousUnVolume(segments, r.hautsDesMurs);
   const sans = <T,>(x: Record<string, T> | undefined) =>
     x && couvertes.size > 0 ? Object.fromEntries(Object.entries(x).filter(([id]) => !couvertes.has(id))) : x;
-  return facadesDePlacard(avecLesBordsDuLidar(avecCoffresDuLidar(segments, sans(r.dessus), sans(r.hauts)), r.dessus, r.tableaux), objets);
+  // Le volume du mur remplace son coffre à elle ; qu'il y en ait un reste un indice de baie vitrée (`baieOuPorte`).
+  const marques = couvertes.size === 0 ? segments : segments.map((s) => (couvertes.has(s.id) ? { ...s, hautVu: 'coffre' as const } : s));
+  return facadesDePlacard(avecLesBordsDuLidar(avecCoffresDuLidar(marques, sans(r.dessus), sans(r.hauts)), r.dessus, r.tableaux), objets);
 };
 
 /**
