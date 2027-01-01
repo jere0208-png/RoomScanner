@@ -11,6 +11,8 @@
  * Un seul tracé par pièce : autant de lignes que de lames, calculées avec la
  * feuille du plan, jamais pendant le geste.
  */
+import { ecartAuTrait } from './viserJuste';
+
 type P = { x: number; y: number };
 
 interface Trame {
@@ -56,10 +58,24 @@ export const tracerLesLames = (contour: readonly P[], trame: Trame) => couper(co
  * Le semis : une ligne par rangée, en tirets de longueur nulle au pas de la
  * trame (`strokeDasharray="0,pas"`) à bouts ronds — un point à chaque pas. Elle
  * part du premier point de la trame : d'une pièce à l'autre, la grille continue.
+ * Un point trop près du contour ne se pose pas : le mur en montrerait la moitié.
  */
-export const tracerLeSemis = (contour: readonly P[], trame: Trame) =>
-  couper(contour, trame, (en, t0, t1) => {
-    const de = (Math.ceil(t0 / trame.pas - 0.5) + 0.5) * trame.pas;
-    // Un cheveu au-delà du dernier point : une ligne de longueur nulle ne se peint pas.
-    return de <= t1 ? trait(en(de), en((Math.floor(t1 / trame.pas - 0.5) + 0.5) * trame.pas + 0.05)) : '';
+export const tracerLeSemis = (contour: readonly P[], trame: Trame) => {
+  const { pas } = trame;
+  const tour = contour.length ? [...contour, contour[0]] : [];
+  return couper(contour, trame, (en, t0, t1) => {
+    let d = '';
+    let de: number | null = null;
+    const fin = Math.floor(t1 / pas - 0.5);
+    for (let i = Math.ceil(t0 / pas - 0.5); i <= fin + 1; i++) {
+      const entier = i <= fin && ecartAuTrait(en((i + 0.5) * pas), tour) > pas / 12;
+      if (entier) de ??= i;
+      else if (de !== null) {
+        // Un cheveu au-delà du dernier point : une ligne de longueur nulle ne se peint pas.
+        d += trait(en((de + 0.5) * pas), en((i - 0.5) * pas + 0.05));
+        de = null;
+      }
+    }
+    return d;
   }).join('');
+};

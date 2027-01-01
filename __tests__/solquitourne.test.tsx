@@ -19,6 +19,7 @@ import { Line } from 'react-native-svg';
 import { pointInPolygon } from '../src/geometry/appearance';
 import { roomParts, type Pt } from '../src/geometry/floorplan';
 import { tracerLeSemis, tracerLesLames } from '../src/geometry/traitsDuSol';
+import { ecartAuTrait } from '../src/geometry/viserJuste';
 import { useScanStore } from '../src/store/scanStore';
 import { aLEcran } from '../tools/epreuves/feuille';
 import { monterLePlan } from '../tools/epreuves/motsDuPlan';
@@ -118,6 +119,12 @@ describe('le tracé', () => {
         expect(Math.abs(Math.round((a.x - 11) / 16) * 16 + 11 - a.x)).toBeLessThan(0.02);
         expect(Math.abs(Math.round((a.y - 13) / 16) * 16 + 13 - a.y)).toBeLessThan(0.02);
       }
+  });
+  it('aucun point n’est coupé par un mur, le long d’un côté comme au bout d’une rangée', () => {
+    // La première colonne tombe à un demi-point du mur de gauche ; la dernière rangée, à un point de celui du bas.
+    const points = traits(tracerLeSemis(L, { sens: Math.PI / 2, pas: 16, origine: { x: -7.5, y: -5 } })).flatMap(([a, b]) => Array.from({ length: Math.round((b.y - a.y) / 16) + 1 }, (_, i) => ({ x: a.x, y: a.y + 16 * i })));
+    expect(points.length).toBe(27);
+    for (const q of points) expect(ecartAuTrait(q, [...L, L[0]])).toBeGreaterThan(1);
   });
   it('un contour qui n’en est pas un ne trace rien', () => {
     expect(tracerLesLames([], { sens: 0, pas: 10, origine: { x: 0, y: 0 } })).toBe('');
