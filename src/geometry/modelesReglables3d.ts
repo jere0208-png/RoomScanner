@@ -35,6 +35,7 @@ import {
   type Matiere,
 } from './modeles3d';
 import { BOIS, METAUX, matiereDe } from './matieresAuChoix';
+import { origineDuDecor, precision } from './precisions';
 
 type V3 = [number, number, number];
 export type Fabrique = (a: Atelier, g: Gabarit, c: Commande) => void;
@@ -214,6 +215,8 @@ export interface ReglagesDEtagere {
   epaisseur: number;
   support: Support;
   garniture: Garniture;
+  /** D'où part le décor, depuis le bord gauche vu de la pièce (m). */
+  origine: number;
 }
 
 /** Où tombe chaque planche : la hauteur de son DESSUS, depuis le bas de l'étagère (m). */
@@ -237,17 +240,14 @@ export const BORNES_ETAGERE = {
   ecart: { min: 0.15, max: 0.6, pas: 0.01 },
 } as const;
 
-const lireDans = (attributs: readonly string[] | undefined, cle: string): string | undefined =>
-  attributs?.find((x) => x.toLowerCase().startsWith(`${cle.toLowerCase()}:`))?.split(':')[1]?.toLowerCase();
-
 /** Les réglages d'une étagère posée, lus dans ses précisions. */
 export function reglagesDeLEtagere(attributs: readonly string[] | undefined): ReglagesDEtagere {
   const nombre = (cle: string, defaut: number, b: { min: number; max: number }) => {
-    const v = Number(lireDans(attributs, cle));
+    const v = Number(precision(attributs, cle));
     return Number.isFinite(v) && v > 0 ? borne(v, b.min, b.max) : defaut;
   };
   const mot = <T extends string>(cle: string, permis: readonly T[], defaut: T): T => {
-    const v = lireDans(attributs, cle) as T | undefined;
+    const v = precision(attributs, cle) as T | undefined;
     return v && permis.includes(v) ? v : defaut;
   };
   return {
@@ -255,6 +255,7 @@ export function reglagesDeLEtagere(attributs: readonly string[] | undefined): Re
     epaisseur: nombre('Epaisseur', 25, { min: 15, max: 80 }) / 1000,
     support: mot('Support', ['cache', 'equerres', 'equerresbois', 'cremaillere'] as const, 'cache'),
     garniture: mot('Garniture', ['vide', 'livres', 'plantes', 'objets', 'melange'] as const, 'melange'),
+    origine: origineDuDecor(attributs),
   };
 }
 
@@ -300,12 +301,12 @@ export const PLANCHES = [
 ];
 
 /**
- * CE QU'ON POSE, DE GAUCHE À DROITE, ET QUI NE BOUGE PLUS. Chaque chose a sa
- * graine, son rang et sa largeur : allonger l'étagère en ajoute une au bout,
- * sans changer un livre des précédentes. C'est ce qui permet de l'étirer en
- * direct au mur.
+ * CE QU'ON POSE, ET QUI NE BOUGE PLUS. Chaque chose a sa graine, son rang et sa
+ * largeur ; elle se range depuis l'ORIGINE du décor, vers la droite puis vers la
+ * gauche. Tirer un bout en ajoute ou en retire de ce côté-là, sans changer ni
+ * déplacer un livre des autres. Rien ici ne dépend de la longueur de l'étagère.
  */
-function garnir(a: Atelier, t: { x0: number; x1: number; y: number; h: number; zBord: number; zFond: number }, sorte: Garniture, graine: string, bois: string) {
+function garnir(a: Atelier, t: { x0: number; x1: number; y: number; h: number; zBord: number; zFond: number }, sorte: Garniture, origine: number, graine: string, bois: string) {
   if (sorte === 'vide' || t.h < 0.07 || t.zFond - t.zBord < 0.07) return;
   const [MELANGE, LIVRES, PLANTES, OBJETS] = [
     ['livres', 'vase', 'pile', 'plante', 'livres', 'cadre', 'boite', 'bougies', 'livres', 'coupe'],
@@ -317,12 +318,20 @@ function garnir(a: Atelier, t: { x0: number; x1: number; y: number; h: number; z
   const de = Math.floor(graineDe(graine)() * suite.length);
   const r = Math.min(0.05, (t.zFond - t.zBord) / 2 - 0.012);
   const zO = Math.min(t.zBord + 0.1, (t.zBord + t.zFond) / 2);
-  let x = t.x0 + 0.025;
-  for (let k = 0; k < 40; k++) {
+  const long = t.x1 - t.x0;
+  // Le rang k, à sa place depuis le bord gauche vu de la pièce ; rend la place du suivant, ou rien passé le bout.
+  const poser = (k: number, u: number): number | null => {
     const g = graineDe(`${graine}|${k}`);
-    const quoi = suite[(de + k) % suite.length];
+    const quoi = suite[(((de + k) % suite.length) + suite.length) % suite.length];
     const l = quoi === 'livres' ? 0.15 + g() * 0.17 : quoi === 'pile' || quoi === 'boite' ? 0.23 : quoi === 'cadre' ? 0.15 : quoi === 'bougies' ? 0.14 : quoi === 'coupe' ? 0.13 : quoi === 'retombe' ? 0.17 : 2 * r + 0.03;
-    if (x + l > t.x1 - 0.015) break;
+    const jour = 0.012 + g() * 0.035;
+    const u0 = k >= 0 ? u : u - l;
+    const suivant = k >= 0 ? u0 + l + jour : u0 - jour;
+    // Il ne tient pas en entier sur la planche : on ne le pose pas ; passé le bout, on s'arrête.
+    if (u0 + l > long - 0.015) return k >= 0 ? null : suivant;
+    if (u0 < 0.015) return k >= 0 ? suivant : null;
+    // Vu de la pièce, la gauche est du côté des x croissants.
+    const x = t.x1 - u0 - l;
     const s = { ...t, x0: x, x1: x + l };
     const m = x + l / 2;
     const h = t.h - 0.02;
@@ -349,8 +358,12 @@ function garnir(a: Atelier, t: { x0: number; x1: number; y: number; h: number; z
       a.bande(arc(R - e, z0), arc(R - e, z1), n(-1), n(-1), 'bois', bois, false);
       a.bande(arc(R, z0), arc(R - e, z0), pts.map((): V3 => [0, 0, -1]), pts.map((): V3 => [0, 0, -1]), 'bois', bois, false);
     }
-    x += l + 0.012 + g() * 0.035;
-  }
+    return suivant;
+  };
+  let u: number | null = origine + 0.025;
+  for (let k = 0; k < 80 && u !== null; k++) u = poser(k, u);
+  u = origine + 0.005;
+  for (let k = -1; k > -80 && u !== null; k--) u = poser(k, u);
 }
 
 /** L'ÉTAGÈRE RÉGLABLE : des planches, ce qui les tient, et ce qu'on y pose. */
@@ -403,16 +416,20 @@ export const etagereReglable: Fabrique = (a, { W, D, H }, c) => {
       }
     }
     const h = k + 1 < p.tablettes ? p.ecart : p.dessus;
-    garnir(a, { x0: -W / 2, x1: W / 2, y, h, zBord: -D / 2, zFond: zFond - 0.004 }, p.garniture, `${s}|${k}`, mat === 'bois' ? couleur : TEINTES.chene);
+    garnir(a, { x0: -W / 2, x1: W / 2, y, h, zBord: -D / 2, zFond: zFond - 0.004 }, p.garniture, p.origine, `${s}|${k}`, mat === 'bois' ? couleur : TEINTES.chene);
   });
 };
 
 /** Les modèles réglables, par la clé exacte du catalogue, en minuscules. */
 export const MODELES_REGLABLES: Record<string, Fabrique | undefined> = {
-  telemurale: teleMurale,
-  telepied: telePosee,
-  telebras: teleSurBras,
-  telecadre: teleCadre,
+  tv: teleMurale,
+  tvpied: telePosee,
+  tvbras: teleSurBras,
+  tvcadre: teleCadre,
   barredeson: barreDeSon,
-  etagerereglable: etagereReglable,
+  etagereflottante: etagereReglable,
+  etagereequerres: etagereReglable,
+  etageretablettes: etagereReglable,
+  etagerecremaillere: etagereReglable,
+  etagerebureau: etagereReglable,
 };

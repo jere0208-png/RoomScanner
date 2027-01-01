@@ -38,6 +38,7 @@
 
 import { MODELES_MAISON } from './modelesMaison3d';
 import { MODELES_ASSISES } from './modelesAssises3d';
+import { precisionsDe } from './precisions';
 import { MODELES_REGLABLES } from './modelesReglables3d';
 import { aLeMiroir } from './modelesOuvertures';
 
@@ -4358,7 +4359,7 @@ export function modeleDe(p: PoseDeMeuble): ModeleLocal {
       teinte: p.color,
       dessus: p.couleurs?.dessus,
       cotes: p.couleurs?.cotes,
-      attributs: p.attributes ?? [],
+      attributs: precisionsDe(p.modele, p.attributes),
       hasard: graineDe(p.id || cle),
       suspendu: p.yb >= EN_HAUTEUR,
       auMur: p.yb >= AU_MUR,
