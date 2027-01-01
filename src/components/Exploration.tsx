@@ -440,6 +440,75 @@ const MiniCarte = React.memo(function MiniCarte({
   );
 });
 
+/**
+ * SON LOGEMENT QUI VIENT — pendant que la visite se prépare, le voile montre le plan
+ * de la personne plutôt qu'un fond vide. Ses pièces respirent : l'écran vit. Ses
+ * murs foncent quand la maquette est prête et que la visite commence à se bâtir :
+ * une vraie étape, jamais une barre inventée.
+ */
+const TAILLE_VOILE = 200;
+const LogementQuiVient = React.memo(function LogementQuiVient({
+  murs,
+  ouvertures,
+  pieces,
+  commencee,
+  reduit,
+  teinte,
+}: {
+  murs: WallSeg[];
+  ouvertures: WallSeg[];
+  pieces: Pt[][];
+  /** La visite elle-même se bâtit. */
+  commencee: boolean;
+  reduit: boolean;
+  teinte: Palette;
+}) {
+  const souffle = useRef(new Animated.Value(0.5)).current;
+  useEffect(() => {
+    if (reduit) {
+      souffle.setValue(0.5);
+      return;
+    }
+    const vers = (toValue: number) => Animated.timing(souffle, { toValue, duration: 700, useNativeDriver: true });
+    const boucle = Animated.loop(Animated.sequence([vers(1), vers(0.25)]));
+    boucle.start();
+    return () => boucle.stop();
+  }, [reduit, souffle]);
+  const [dMurs, dPieces] = useMemo(() => {
+    const cadre = cadreDeLaCarte(murs, TAILLE_VOILE);
+    const ligne = (pts: Pt[]) =>
+      pts
+        .map((p, i) => {
+          const q = versLaCarte(cadre, p);
+          return `${i === 0 ? 'M' : 'L'}${q.x} ${q.y}`;
+        })
+        .join(' ');
+    return [
+      traitsDeLaCarte(murs, ouvertures).map((t) => ligne([t.a, t.b])).join(' '),
+      pieces.map((p) => `${ligne(p)} Z`).join(' '),
+    ];
+  }, [murs, ouvertures, pieces]);
+  return (
+    <View testID="logement-qui-vient" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.View style={{ opacity: souffle }}>
+        <Svg width={TAILLE_VOILE} height={TAILLE_VOILE}>
+          <Path d={dPieces} fill={teinte.blue} opacity={0.3} />
+        </Svg>
+      </Animated.View>
+      <Svg width={TAILLE_VOILE} height={TAILLE_VOILE} style={StyleSheet.absoluteFill}>
+        <Path
+          d={dMurs}
+          fill="none"
+          stroke={teinte.ink}
+          strokeWidth={3}
+          strokeLinecap="round"
+          opacity={commencee ? 0.8 : 0.35}
+        />
+      </Svg>
+    </View>
+  );
+});
+
 /** Les murs côté pièce de la visite (voir `palette`). */
 export const MURS_DE_LA_VISITE = '#F6F1E8';
 
@@ -510,6 +579,10 @@ export function Exploration({
     ],
   ));
   const partiesDesPieces = useMemo(() => roomParts(walls, rooms).filter((p) => p.surface), [walls, rooms]);
+  const contoursDesPieces = useMemo(
+    () => partiesDesPieces.map((p) => p.surface?.pts ?? []).filter((c) => c.length >= 3),
+    [partiesDesPieces],
+  );
   const piecesNommees = useMemo(
     () =>
       partiesDesPieces.map((p, i) => ({
@@ -1263,7 +1336,19 @@ export function Exploration({
             testID="voile-entree"
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, styles.voileEntree, { backgroundColor: fond, opacity: voileEntree }]}>
-            {!premiereImage && <Text style={styles.voileTexte}>Préparation de la visite…</Text>}
+            {!premiereImage && (
+              <>
+                <LogementQuiVient
+                  murs={walls}
+                  ouvertures={openings}
+                  pieces={contoursDesPieces}
+                  commencee={carteLibre}
+                  reduit={reduit}
+                  teinte={teinte}
+                />
+                <Text style={styles.voileTexte}>Préparation de la visite…</Text>
+              </>
+            )}
           </Animated.View>
         )}
         {/* « Aller dans » : le voile du changement de pièce, transparent au repos. */}
@@ -1585,7 +1670,7 @@ const getStyles = themedStyles((c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    voileEntree: { alignItems: 'center', justifyContent: 'center' },
+    voileEntree: { alignItems: 'center', justifyContent: 'center', gap: 20 },
     voileTexte: { color: c.inkSoft, fontSize: 15, fontWeight: '600' },
     nomDePiece: {
       position: 'absolute',

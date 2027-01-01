@@ -190,6 +190,20 @@
   attendre(8);
 }
 
+/** « Visiter », filmé : ce qu'on voit pendant que la visite se prépare. */
+- (void)testScanvoile { [self premier:@"Visiter" lecture:1]; }
+
+/** « Visiter », puis « Retour au plan » pendant que la visite se prépare. */
+- (void)testScanvisiteretour {
+  NSUInteger i = [self finirUnScan:1];
+  attendre(0.5);
+  [self toucherLe:@"Visiter" apres:i];
+  i = [self attendreLigne:@"vu explorant=true" apres:i];
+  attendre(0.7);
+  [self toucherLe:@"Retour au plan" apres:i];
+  attendre(8);
+}
+
 - (void)testScanrouvre { [self rouvrirPuis:@"3D"]; }
 - (void)testScanrouvrevisite { [self rouvrirPuis:@"Visiter"]; }
 

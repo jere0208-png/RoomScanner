@@ -214,8 +214,15 @@ describe('1. l’entrée en visite : un écran d’attente, puis un fondu', () =
     // Rien de natif n'est créé, et le voile ne se lève pas sur du vide.
     expect(natif(t)).toBeUndefined();
     expect(textes(t)).toContain('Préparation de la visite…');
+    // Son propre plan tient la place ; ses murs foncent quand la visite commence vraiment.
+    const murs = () =>
+      parTestID(t, 'logement-qui-vient')[0]
+        .findAllByType(Path)
+        .find((n) => n.props.stroke)!.props.opacity as number;
+    const attente = murs();
     act(() => libre());
     expect(natif(t)).toBeDefined();
+    expect(murs()).toBeGreaterThan(attente);
     act(() => natif(t).props.onPremiereImage());
     expect(textes(t)).not.toContain('Préparation de la visite…');
   });

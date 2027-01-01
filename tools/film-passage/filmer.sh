@@ -8,7 +8,7 @@
 # de `:sombre` ou de `:calme` (« Réduire les animations »).
 # Une fin de scan : `scan3d`, `scanvisite`, `scanzoom`, `scanfiche`, `scanpose`,
 # `scanglisse`, `scanrouvre`, `scanquitte`,
-# `scan3dlu`, `scanvisitelu`, `scanrouvrevisite`, suivie de `:studio`, `:exemple` ou `:grand` (voir
+# `scan3dlu`, `scanvisitelu`, `scanrouvrevisite`, `scanvisiteretour`, `scanvoile` (filmée), suivie de `:studio`, `:exemple` ou `:grand` (voir
 # `atelier.js` ; `LAMPES=1` : le plafond déjà équipé ; l'app doit avoir été construite après `atelier.py`).
 set -uo pipefail
 ICI="$(cd "$(dirname "$0")" && pwd)"
@@ -45,7 +45,7 @@ for SCENE in "${SCENES[@]}"; do
   xcrun simctl install "$SIM_UDID" "$APPLI"
   xcrun simctl privacy "$SIM_UDID" grant all "$APP_ID" || true
   DONNEES="$(xcrun simctl get_app_container "$SIM_UDID" "$APP_ID" data)"
-  FILMEE=1; [[ "$NOM" == scan* && "$NOM" != scanpose ]] && FILMEE=0
+  FILMEE=1; [[ "$NOM" == scan* && "$NOM" != scanpose && "$NOM" != scanvoile ]] && FILMEE=0
 
   # Deux chances : le pilote d'un simulateur à froid rate parfois son départ.
   for ESSAI in 1 2; do

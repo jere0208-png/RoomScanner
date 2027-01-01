@@ -74,6 +74,13 @@ for t, quoi in A:
         voile = premier('vu voile=leve', pose)
         if voile:
             bilan['visite : voile leve'] = ms(leve, voile)
+        mont = premier('commandee visite', pose)
+        if ouvert and mont:
+            # Douze secondes : le délai de secours aurait joué.
+            bilan['visite : attend la maquette'] = ms(ouvert, mont)
+    elif quoi == 'Retour au plan':
+        bilan['retour : plan revu'] = ms(leve, premier('vu explorant=false', pose))
+        bilan['retour : pendant le voile'] = not any(q == 'vu voile=leve' for t, q in L if t < pose)
     elif quoi == 'Meuble':
         bilan['meuble : fiche'] = ms(leve, premier('vu choix=meuble', pose))
     elif quoi == 'Retour':
