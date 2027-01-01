@@ -341,7 +341,13 @@ export function AstuceHote() {
             </View>
             {dessous ? null : bouton}
             {/* La croix prend le doigt : pour qui a déjà lu. */}
-            <CroixFermer nom="Fermer l’astuce" onFermer={fermer} />
+            <CroixFermer
+              nom={courante.croix?.nom ?? 'Fermer l’astuce'}
+              onFermer={() => {
+                fermer();
+                courante.croix?.faire();
+              }}
+            />
           </View>
           {dessous ? (
             <View pointerEvents="box-none" style={styles.dessous}>

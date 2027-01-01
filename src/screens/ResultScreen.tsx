@@ -231,6 +231,8 @@ import { useTableauDeReference } from '../store/tableauDeReference';
 import { circuitsDuLogement } from '../geometry/tableauFini';
 import { buildMaterialPdf, materialFilename, toBase64 } from '../export/pdf';
 import { buildMetreCsv, metreFilename, type RoomMetre } from '../export/csv';
+import { piecesAPlacer } from '../geometry/accroche';
+import { mentionProvisoire } from '../ui/pieceACote';
 import { buildDxf, dxfFilename } from '../export/dxf';
 import {
   FIXTURES,
@@ -3414,6 +3416,8 @@ export function ResultScreen() {
     réflexion « grand public » : le chiffre qu'on écrit dans une annonce.
   */
   const habitable = useMemo(() => surfacesHabitables(rooms, parts, objects), [rooms, parts, objects]);
+  /** Une pièce attend à côté du plan : qui reçoit l'image doit le savoir aussi. */
+  const provisoire = mentionProvisoire(piecesAPlacer(rooms).length);
   /** La liste des surfaces que l'image partagée emporte (voir plus bas, `legendeImage`). */
   const legendeSurfaces = useMemo(() => {
     const virgule = frM2;
@@ -9190,6 +9194,7 @@ export function ResultScreen() {
                 {`Habitable · ${legendeSurfaces.hab} m²`}
               </Text>
             )}
+            {provisoire && <Text style={[styles.legendeImageLigne, styles.legendeImageNote]}>{provisoire}</Text>}
           </View>
         )}
 

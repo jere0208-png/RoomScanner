@@ -21,7 +21,7 @@ import { themedStyles, useTheme, type Palette } from '../theme';
 import { moinsBonQuAvant, type FinDuScan } from '../store/finDuScan';
 import { annoncer } from '../ui/annoncer';
 import { ceQuOnRefait } from '../ui/refaire';
-import { motPieceACote } from '../ui/pieceACote';
+import { motPieceACote, titrePieceACote } from '../ui/pieceACote';
 import { Presse } from './Presse';
 import { PLAFOND_TITRE } from './EnTetePage';
 
@@ -77,7 +77,7 @@ export function motsDeLaFin(
     };
   }
   return {
-    titre: 'Votre plan est prêt',
+    titre: fin.aCote ? titrePieceACote(fin.aCote.length) : 'Votre plan est prêt',
     phrase: [
       ...(fin.genre === 'etage' ? [nomDuNiveau(fin.niveau)] : []),
       ...(plan.pieces > 0 ? [`${plan.pieces} pièce${plan.pieces > 1 ? 's' : ''}`] : []),
