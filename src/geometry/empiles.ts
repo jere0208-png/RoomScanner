@@ -7,7 +7,9 @@
  */
 import type { ObjectData } from 'react-native-room-scan';
 import { voisinsEcartes, type Lieu } from './cederLaPlace';
-import { glisseDessous, solDesMurs } from './floorplan';
+import { accorder } from './catalogue';
+import { contreLeMur, lireLeMur } from './faitsDePiece';
+import { glisseDessous, solDesMurs, type WallSeg } from './floorplan';
 import { nomDuMeuble, type RoomKind } from './furniture';
 import { EQUIPEMENT_DE_CUISINE, estCuisine, roomUse } from './nfc15100';
 import { seGenent } from './niche';
@@ -63,6 +65,28 @@ export function nomDansLaPile(o: ObjectData, objets: readonly ObjectData[], sol:
 /** Les mêmes meubles, le « Meuble bas » nommé : pour le mur de face, le PDF et la fiche de la pièce, qui n'ont que la catégorie. */
 export const avecSonNom = (objets: readonly ObjectData[], sol: number, rooms: PiecesNommees): ObjectData[] =>
   objets.map((o) => (estMeubleBas(o, objets, sol, rooms) ? { ...o, nom: 'Meuble bas' } : o));
+
+/**
+ * AU MUR OU AU SOL : la ligne sous le nom, dans « Quel meuble ? » — tranché par
+ * les superviseurs. « 1,10 × 0,36 m » n'aidait personne à choisir. Absent là où
+ * ces mots ne départagent pas deux lignes, ou seraient faux (posé sur un autre
+ * meuble, suspendu au plafond) : la mesure reste.
+ */
+export function posesDeLaPile(pile: readonly ObjectData[], objets: readonly ObjectData[], walls: WallSeg[]): Map<string, string> {
+  const sol = solDesMurs(walls);
+  const mots = pile.flatMap((o): [ObjectData, 'Posé' | 'Accroché'][] => {
+    const bas = basDuMeuble(o, sol);
+    if (bas < 0.3) return [[o, 'Posé']];
+    const porte = objets.some((x) => x.id !== o.id && Math.abs(bas - basDuMeuble(x, sol) - x.height) < JEU && surLaMemePlace(o, x));
+    const auMur = walls.some((w) => contreLeMur(o, lireLeMur(w, { x: o.transform[12], z: o.transform[14] })));
+    return auMur && !porte ? [[o, 'Accroché']] : [];
+  });
+  return new Map(
+    mots
+      .filter(([, mot]) => mots.filter(([, m]) => m === mot).length === 1)
+      .map(([o, mot]) => [o.id, `${accorder(mot, nomDuMeuble(o))} au ${mot === 'Posé' ? 'sol' : 'mur'}`]),
+  );
+}
 
 export interface BoiteDeFace {
   id: string;

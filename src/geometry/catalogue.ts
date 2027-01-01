@@ -474,8 +474,11 @@ const AU_PLURIEL = /^(cadres|lits|patères|rideaux)(?=$|[ -])/i;
 /** « Lavabo posé », « Baignoire posée ». Le nom d'un meuble sur mesure est tapé à la main : son genre ne se sait pas. */
 export function motDeLaPose({ key, label }: Pick<CatalogItem, 'key' | 'label'>): string {
   if (!catalogItem(key)) return 'Meuble posé';
-  return `${label} posé${AU_FEMININ.test(label) ? 'e' : ''}${AU_PLURIEL.test(label) ? 's' : ''}`;
+  return `${label} ${accorder('posé', label)}`;
 }
+
+/** « Posée » pour une table, « posés » pour des rideaux. */
+export const accorder = (mot: string, nom: string): string => `${mot}${AU_FEMININ.test(nom) ? 'e' : ''}${AU_PLURIEL.test(nom) ? 's' : ''}`;
 
 /** « la table de chevet », « l’armoire 2 portes », « une chaise » : le nom dans une phrase. */
 export function avecArticle(nom: string, article: 'le' | 'un'): string {

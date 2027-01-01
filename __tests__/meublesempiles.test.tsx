@@ -103,11 +103,11 @@ it('un seul meuble sous le doigt : sa fiche, sans question, et « Meuble bas » 
 
 describe('Deux meubles l’un sur l’autre', () => {
   beforeEach(() => ouvrir([BAS, HAUT, FRIGO]));
-  it('« Quel meuble ? » : le haut en haut, chacun son nom et ses mesures, et plus de rond au doigt', () => {
+  it('« Quel meuble ? » : le haut en haut, chacun son nom et où il tient, et plus de rond au doigt', () => {
     appuyer('haut');
     expect(textes(carte()!)[0]).toBe('Quel meuble ?');
     expect(nomsDesLignes()).toEqual(['Choisir Meuble haut', 'Choisir Meuble bas']);
-    expect(ligne('Meuble haut').props.accessibilityValue).toEqual({ text: '1,10 × 0,36 m' });
+    expect(['Meuble haut', 'Meuble bas'].map((n) => ligne(n).props.accessibilityValue.text)).toEqual(['Accroché au mur', 'Posé au sol']);
     expect(faceDe('haut')).toBeTruthy();
     const ronds = plan().findAllByType(View).filter((n) => {
       const s = StyleSheet.flatten(n.props.style) ?? {};

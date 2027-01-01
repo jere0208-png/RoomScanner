@@ -113,7 +113,7 @@ const margeDuPlan = (b: { minX: number; maxX: number }): number => MARGE_DU_PLAN
 /** L'ordre du dessin des meubles : le tapis au sol, le caisson au plafond. */
 const rangDuDessin = (o: { category?: string }) => (o.category === 'tapis' ? 0 : estUnCaisson(o) ? 2 : 1);
 import { markColor } from '../geometry/schema';
-import { faceDeLaPile, nomDansLaPile, nomsDeLaPile, pileDuMeuble, type BoiteDeFace } from '../geometry/empiles';
+import { faceDeLaPile, nomDansLaPile, nomsDeLaPile, posesDeLaPile, pileDuMeuble, type BoiteDeFace } from '../geometry/empiles';
 import { PileDeFace } from './PileDeFace';
 import { useLecteurDEcran } from '../ui/annoncer';
 import { bleuFenetre, encreElectrique } from '../ui/encreElec';
@@ -4539,6 +4539,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const pile = objects.filter((o) => cibles.some((x) => x.meuble === o.id));
     const sol = solDesMurs(walls);
     const noms = nomsDeLaPile(pile, objects, sol, toutesLesPieces, tourDuPlan());
+    const poses = posesDeLaPile(pile, objects, walls);
     const rang = new Map(faceDeLaPile(pile, sol).map((b, i) => [b.id, i]));
     haptic('leger');
     setTenuSurLaCarte(null);
@@ -4546,7 +4547,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       x: p.x,
       y: p.y,
       cibles: cibles
-        .map((x) => (x.meuble ? { ...x, libelle: noms.get(x.meuble) ?? x.libelle } : x))
+        .map((x) => (x.meuble ? { ...x, libelle: noms.get(x.meuble) ?? x.libelle, genre: poses.get(x.meuble) ?? x.genre } : x))
         .sort((a, b) => (rang.get(a.meuble ?? '') ?? -1) - (rang.get(b.meuble ?? '') ?? -1)),
     });
   };
