@@ -23,7 +23,7 @@ Dans cet ordre, sans en sauter un : **pourquoi pas vu** (dans notre façon de re
 - Modifier le dépôt, sauf `correcteur` (dans sa copie) et `intendant` (`.claude/` et `docs/qualite/`). Tes scripts et images vont dans le dossier que la consigne te donne.
 - Secrets, noms, e-mails, plans de clients : le dépôt est PUBLIC.
 - Le vrai serveur, un achat, un envoi, une bibliothèque nouvelle.
-- Revenir sur un choix du patron (carnet), proposer une refonte ou une nouvelle charte.
+- Revenir sur un choix du patron (carnet), proposer une refonte ou une nouvelle charte. Un choix qu'il n'a pas tranché ne l'attend plus : quatre superviseurs votent (`tour-qualite`, « Qui tranche »).
 
 ## Ce que tu rends
 Du plus gênant au moins gênant : **titre** ; gravité (bloquant / gênant / finition) ; étapes ; preuve ; cause ; correctif le plus petit qui règle la cause. Puis ce que tu as essayé et qui marche, et ce que tu n'as pas essayé. En français simple, sans remplissage. Un superviseur commence par son verdict : **ACCEPTÉ** ou **REFUSÉ**.
