@@ -10,7 +10,20 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 
+jest.mock('react-native-room-scan', () => ({
+  RoomScan: { takePhoto: jest.fn(async () => null) },
+  scanEvents: { addListener: jest.fn(), removeAllListeners: jest.fn() },
+}));
+
+import React from 'react';
+import { View } from 'react-native';
 import type { ObjectData } from 'react-native-room-scan';
+import { Text as SvgText } from 'react-native-svg';
+import TestRenderer, { act } from 'react-test-renderer';
+import { WallElevation } from '../src/components/WallElevation';
+import { buildScanPdf } from '../src/export/pdf';
+import type { WallSeg } from '../src/geometry/floorplan';
+import { useScanStore } from '../src/store/scanStore';
 import { avecSonNom, nomDansLaPile } from '../src/geometry/empiles';
 import { nomDuMeuble, type RoomKind } from '../src/geometry/furniture';
 
@@ -70,4 +83,29 @@ it('le mur de face et le PDF reçoivent le même nom, sans toucher au plan', () 
   expect((nommes[0] as { nom?: string }).nom).toBe('Meuble bas');
   expect(nommes[1]).toBe(haut);
   expect((BAS as { nom?: string }).nom).toBeUndefined();
+});
+
+describe('écrit en toutes lettres', () => {
+  const mur = (id: string, ax: number, az: number, bx: number, bz: number): WallSeg => ({
+    id, type: 'wall', a: { x: ax, z: az }, b: { x: bx, z: bz }, height: 2.5, yCenter: SOL + 1.25, roomId: 'r',
+  });
+  const murs = [mur('n', 0, 0, 5, 0), mur('e', 5, 0, 5, 4), mur('s', 5, 4, 0, 4), mur('w', 0, 4, 0, 0)];
+  const bas = { ...BAS, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2.5, SOL + 0.45, 0.37, 1] } as ObjectData;
+  it.each([['Cuisine', 'Meuble bas'], ['Salon', 'Rangement']])('%s : « %s » face au mur et dans le PDF', (name, attendu) => {
+    const rooms = [{ id: 'r', name, wallIds: murs.map((w) => w.id) }];
+    const prise = { id: 'p', kind: 'prise', wallId: 'n', along: 4.2, height: 0.25, side: 1 } as const;
+    const octets = buildScanPdf({ name: 'T1', walls: murs, openings: [], objects: [bas], fixtures: [prise], rooms }, false, { metre: false, elevations: true });
+    const pdf = [...octets].map((n) => String.fromCharCode(n)).join('');
+    expect(pdf).toContain(attendu);
+
+    let t!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      useScanStore.setState({ walls: murs, openings: [], objects: [bas], rooms: rooms as never, fixtures: [], photos: [] });
+      t = TestRenderer.create(<WallElevation wallId="n" selectedId={null} onSelect={() => {}} onClose={() => {}} />);
+    });
+    act(() => t.root.findAllByType(View).find((n) => typeof n.props.onLayout === 'function')!.props.onLayout({ nativeEvent: { layout: { width: 700, height: 420 } } }));
+    const dits = t.root.findAllByType(SvgText).map((n) => [n.props.children].flat().join(''));
+    act(() => t.unmount());
+    expect(dits.filter((d) => /^(Meuble bas|Rangement)/.test(d))).toEqual([`${attendu} 90`]);
+  });
 });
