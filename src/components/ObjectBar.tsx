@@ -196,6 +196,8 @@ export function ObjectBar({
   passage,
   sol,
   onCaler,
+  nom = object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category),
+  onMemeLargeur,
   bloque,
   onPassage,
   teinte,
@@ -254,6 +256,10 @@ export function ObjectBar({
    * l'on prévient : elle n'apparaît que si le calage change quelque chose.
    */
   onCaler?: () => void;
+  /** Son nom du catalogue — « Meuble TV », pas « Rangement » (revue « Théo ») —, ou celui que sa pile lui donne. */
+  nom?: string;
+  /** Un meuble haut au-dessus d'un meuble bas : ses deux bords sur les siens. */
+  onMemeLargeur?: { mot: string; faire: () => void };
   /**
    * LE NIVEAU DU SOL DU PLAN, dans le repère du scan (voir `solDesMurs`).
    * RoomPlan ne met pas le sol à zéro : sans lui, un frigo posé par terre se
@@ -287,8 +293,6 @@ export function ObjectBar({
   onHauteur?: (h: number) => void;
 }) {
   const verrou = estVerrouille(object);
-  /** Son nom du catalogue — « Meuble TV », pas « Rangement » (revue « Théo »). */
-  const nom = object.nom || (object.modele && catalogItem(object.modele)?.label) || frCategory(object.category);
   const lu = useLuDansLeBandeau();
   /** Le dessous du meuble, au-dessus du sol. */
   const pose = object.transform[13] - object.height / 2 - (sol ?? 0);
@@ -478,7 +482,7 @@ export function ObjectBar({
         patron l'a retiré (« enlève le “rentre” lors de la sélection d'un
         meuble ») : seule l'alerte s'affiche.
       */}
-      {((passage && !passage.ok) || bloque || onCaler) && (
+      {((passage && !passage.ok) || bloque || onCaler || onMemeLargeur) && (
         <View style={[local.verdicts, styles.bandeauFilet]}>
           {passage && !passage.ok && (
             <Presse
@@ -496,6 +500,21 @@ export function ObjectBar({
               </Text>
             </Presse>
           )}
+          {onMemeLargeur ? (
+            <Presse
+              accessibilityRole="button"
+              accessibilityLabel={onMemeLargeur.mot}
+              hitSlop={6}
+              style={[local.puce, { backgroundColor: `${palette.blue}1F` }]}
+              onPress={onMemeLargeur.faire}>
+              <Svg width={14} height={14} viewBox="0 0 24 24">
+                <Path d="M4 2v20M20 2v20M7 5h10v5H7zM7 14h10v5H7z" stroke={palette.blue} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+              </Svg>
+              <Text style={[local.puceTexte, { color: palette.ink }]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                {onMemeLargeur.mot}
+              </Text>
+            </Presse>
+          ) : null}
           {onCaler ? (
             <Presse
               accessibilityRole="button"

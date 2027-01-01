@@ -114,6 +114,20 @@ export const voisinsQuiArretent = (o: ObjectData, objets: readonly ObjectData[])
       !(o.category === 'chair' && glisseDessous(o, x)),
   );
 
+/** Celui dans lequel ces mesures le feraient entrer : l'écran le nomme, au lieu de changer le chiffre sans un mot. */
+export function quiArrete(
+  o: ObjectData,
+  voulu: { width?: number; depth?: number; height?: number; base?: number },
+  objets: readonly ObjectData[],
+  sol: number,
+): ObjectData | null {
+  const height = voulu.height ?? o.height;
+  const t = [...o.transform];
+  t[13] = sol + (voulu.base ?? basDuMeuble(o, sol)) + height / 2;
+  const m = { ...o, width: voulu.width ?? o.width, depth: voulu.depth ?? o.depth, height, transform: t };
+  return voisinsQuiArretent(o, objets).find((x) => seGenent(m, x)) ?? null;
+}
+
 /**
  * SA HAUTEUR ET SA POSE, entre celui du dessous et celui du dessus. Au doigt,
  * le lâcher l'écarte déjà (`rangerMeuble`) ; taper 1,20 m de haut sous un

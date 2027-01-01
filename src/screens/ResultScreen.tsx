@@ -188,6 +188,7 @@ import {
 } from '../geometry/volumes';
 import { buyingList, pullSchedule } from '../geometry/conduits';
 import { frCategory, meridienneDe } from '../geometry/furniture';
+import { commeCeluiDuDessous, nomDansLaPile, quiArrete } from '../geometry/empiles';
 import { pieceDuMeubleDansLePlan } from '../geometry/exploration';
 import {
   battantsDesPortes,
@@ -3530,6 +3531,29 @@ export function ResultScreen() {
    * centimètre, et la fiche sautait sous le doigt.
    */
   const ficheDite: { alarme: boolean; place: number; fiche: React.JSX.Element | null } = { alarme: false, place: 0, fiche: null };
+  /** Son nom sur la fiche, le même que sur la carte qui l'a fait choisir : « Meuble haut ». */
+  const nomEnPile = (o: ObjectData) => nomDansLaPile(o, objects, solDesMurs(walls));
+  /** Le meuble qui a retenu la dernière mesure tapée : son chiffre change, on dit pourquoi. */
+  const [retenu, setRetenu] = useState<{ objet: ObjectData | undefined; par: string } | null>(null);
+  const mesurer = (o: ObjectData, v: { width?: number; depth?: number; height?: number; base?: number }) => {
+    const par = quiArrete(o, v, objects, solDesMurs(walls));
+    if (v.width !== undefined && v.depth !== undefined) resizeObject(o.id, v.width, v.depth);
+    else setObjectHeight(o.id, v.height, v.base);
+    setRetenu(par && { objet: useScanStore.getState().objects.find((x) => x.id === o.id), par: `Arrêté par : ${nomEnPile(par)}` });
+  };
+  /** Le meuble haut au-dessus du bas, d'un appui : même largeur, mêmes bords. */
+  const memeLargeur = (o: ObjectData) => {
+    const r = estVerrouille(o) ? null : commeCeluiDuDessous(o, objects, walls);
+    if (!r) return undefined;
+    const nom = nomEnPile(r.autre);
+    return {
+      mot: /^Meuble (haut|bas)$/.test(nom) ? `Même largeur que le ${nom.toLowerCase()}` : `Même largeur que celui du ${r.enBas ? 'dessous' : 'dessus'}`,
+      faire: () => {
+        useScanStore.getState().memeLargeur(o.id);
+        haptic('succes');
+      },
+    };
+  };
   /** La porte que ce meuble empêche de s'ouvrir, en une phrase. */
   const porteGenee = (b: typeof bloquages, id: string) => {
     const porte = [...b].find(([, ids]) => ids.includes(id))?.[0];
@@ -7288,7 +7312,7 @@ export function ResultScreen() {
               ficheDite.fiche = (
                 <StripBar
                   styles={stylesBarres}
-                  strong={nomDuMeuble(selectedObject)}
+                  strong={nomEnPile(selectedObject)}
                   note={`${fr(selectedObject.width, 2)} × ${fr(selectedObject.depth, 2)} m`}
                   dessin={<IconeDuMeuble meuble={selectedObject} teinte={teinte.inkSoft} />}
                   onFermer={fermerLaCarte}
@@ -7347,16 +7371,14 @@ export function ResultScreen() {
                 <ObjectBar
                   object={enMain}
                   sol={solDesMurs(walls)}
+                  nom={nomEnPile(selectedObject)}
+                  onMemeLargeur={memeLargeur(selectedObject)}
                   onCaler={enVol.calage ? () => calerMeuble(selectedObject.id) : undefined}
                   styles={stylesBarres}
                   palette={teinte}
                   onPrompt={setPrompt}
-                  onResize={(w, d) => {
-                    resizeObject(selectedObject.id, w, d);
-                  }}
-                  onHeight={(h, base) => {
-                    setObjectHeight(selectedObject.id, h, base);
-                  }}
+                  onResize={(width, depth) => mesurer(selectedObject, { width, depth })}
+                  onHeight={(height, base) => mesurer(selectedObject, { height, base })}
                   onMeridienne={(() => {
                     const cote = meridienneDe(selectedObject);
                     if (!cote) return undefined;
@@ -7408,7 +7430,7 @@ export function ResultScreen() {
                   passage={verdict}
                   teinte={selectedObject.teinte ?? null}
                   onTeinte={() => setMeubleATeinter(selectedObject.id)}
-                  bloque={porteGenee(bloquages, selectedObject.id)}
+                  bloque={porteGenee(bloquages, selectedObject.id) ?? (retenu?.objet === selectedObject ? retenu.par : null)}
                   onPassage={() =>
                     verdict &&
                     alerte(verdict.ok ? 'Il passe' : 'Il ne passe pas', verdict.detail)
