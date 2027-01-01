@@ -8,10 +8,10 @@ import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { saitTenir } from 'react-native-room-scan';
 import { pointInPolygon } from '../../geometry/appearance';
-import { roomParts, type Pt } from '../../geometry/floorplan';
+import { roomParts, solDesMurs, type Pt } from '../../geometry/floorplan';
 import { projeterParLaCamera } from '../../geometry/maquette3d';
-import { faceDePose, murDeLObjet, murSousLeDoigt, murVuDeDessus, rayonDuDoigt, type FaceDePose, type Place } from '../../geometry/poserAuMur';
-import { vueDuMur } from '../../geometry/vueDuMur';
+import { faceDePose, murDeLObjet, murSousLeDoigt, murVuDeDessus, poseSurLeMur, rayonDuDoigt, type FaceDePose, type Place } from '../../geometry/poserAuMur';
+import { mursDEnFace, vueDePres, vueDuMur } from '../../geometry/vueDuMur';
 import { useScanStore } from '../../store/scanStore';
 import type { View3DParams, VueDeLaMaquette } from '../Iso3DView';
 import type { AppuiSurLeMur, MurOuvert } from './PoserAuMur';
@@ -31,8 +31,11 @@ const AUCUN: string[] = [];
 /** Le tiroir, sous le pied du mur : il se lit sans cacher ce qu'on pose. */
 const SOUS_LE_MUR = 290;
 
+/** Objet choisi, ce qui s'ouvre en bas de l'écran : la barre, les réglages, le pavé d'une cote. */
+const TIROIR_BAS = 260;
+
 /** Les faces de mur d'une pièce, chacune vue du dedans. */
-function facesDeLaPiece(pieceId: string): { face: FaceDePose; vers: Pt }[] {
+export function facesDeLaPiece(pieceId: string): { face: FaceDePose; vers: Pt }[] {
   const st = useScanStore.getState();
   const part = roomParts(st.walls, st.rooms).find((p) => p.roomId === pieceId);
   if (!part) return [];
@@ -63,6 +66,20 @@ function duCoteDeLaPiece(a: Pt, b: Pt, contour: Pt[] | undefined): Pt | null {
   return null;
 }
 
+/** L'objet qu'on vient de choisir : où il est sur le mur, et sa largeur (m). */
+export interface Cible {
+  x: number;
+  w: number;
+}
+
+/** Les deux vues d'un mur : entier, pour choisir ; de près, pour placer. */
+function vues(face: FaceDePose, layout: { w: number; h: number }, encoche: number, suivre?: number) {
+  // Le haut du mur, seize points sous les boutons ; sur un petit iPhone, le tiroir garde sa place.
+  const haut = Math.max(encoche, 20) + 4 + 44 + 16;
+  const entiere = vueDuMur(face, layout, { haut, bas: Math.min(SOUS_LE_MUR, layout.h * 0.4), suivre });
+  return { entiere, pres: (c: Cible) => vueDePres(face, layout, { haut, bas: Math.min(TIROIR_BAS, layout.h * 0.4), entier: entiere.echelle }, c) };
+}
+
 export function useMurEn3D(o: { vue: View3DParams; poserLaVue: (v: View3DParams) => void; peutEntrer: boolean; taille: () => { w: number; h: number } | undefined }) {
   const { width, height } = useWindowDimensions();
   const marges = useSafeAreaInsets();
@@ -75,18 +92,44 @@ export function useMurEn3D(o: { vue: View3DParams; poserLaVue: (v: View3DParams)
   vif.current = { ...o, ouvert };
 
   const entrer = useCallback(
-    (piece: string, face: FaceDePose, vers: Pt, plus: Pick<MurOuvert, 'ici' | 'objet' | 'neuf'> = {}) => {
+    (piece: string, face: FaceDePose, vers: Pt, { pose: cible, ...plus }: Pick<MurOuvert, 'ici' | 'objet' | 'neuf'> & { pose?: Cible } = {}) => {
       if (!peutPoserAuMur()) return false;
       const layout = vif.current.taille() ?? { w: width, h: height };
-      // Le haut du mur, seize points sous les boutons ; sur un petit iPhone, le tiroir garde sa place.
-      const suivre = plus.ici?.x;
-      const v = vueDuMur(face, layout, { haut: Math.max(marges.top, 20) + 4 + 44 + 16, bas: Math.min(SOUS_LE_MUR, layout.h * 0.4), suivre });
+      const { entiere, pres } = vues(face, layout, marges.top, plus.ici?.x);
+      const proche = cible ? pres(cible) : null;
+      const v = proche ?? entiere;
       avant.current = vif.current.vue;
+      const enFace = mursDEnFace(face, facesDeLaPiece(piece).map((f) => f.face));
       setHors(AUCUN);
       setFigee(false);
-      setOuvert({ mur: face.mur, vers, piece, cadre: v.cadre, entier: v.entier, ...plus });
+      setOuvert({ mur: face.mur, vers, piece, enFace, cadre: { ...v.cadre, enFace: enFace.flatMap((f) => f.murs) }, entier: v.entier, pied: v.pied, pres: !!proche, ...plus });
       vif.current.poserLaVue(v.vue);
       return true;
+    },
+    [width, height, marges.top],
+  );
+
+  /**
+   * LE MUR VIENT, OU RECULE (vote 51). `cible` : l'objet choisi ; `null` : plus rien ne
+   * l'est, on revoit le mur entier. `partir` mène le mouvement (un fondu, quand les
+   * animations sont réduites) ; il n'est appelé que s'il y en a un.
+   */
+  const cadrer = useCallback(
+    (cible: Cible | null, partir: (aller: () => void) => void = (f) => f()) => {
+      const m = vif.current.ouvert;
+      const st = useScanStore.getState();
+      const part = m && roomParts(st.walls, st.rooms).find((p) => p.roomId === m.piece);
+      const face = part && faceDePose(part.walls, m.mur, m.vers);
+      if (!m || !face) return;
+      const { entiere, pres } = vues(face, vif.current.taille() ?? { w: width, h: height }, marges.top, cible?.x);
+      const proche = cible ? pres(cible) : null;
+      if (!proche && !m.pres) return;
+      const v = proche ?? entiere;
+      partir(() => {
+        if (!vif.current.ouvert) return;
+        setOuvert({ ...vif.current.ouvert, cadre: { ...v.cadre, enFace: m.cadre.enFace }, entier: v.entier, pied: v.pied, pres: !!proche });
+        vif.current.poserLaVue(v.vue);
+      });
     },
     [width, height, marges.top],
   );
@@ -100,14 +143,13 @@ export function useMurEn3D(o: { vue: View3DParams; poserLaVue: (v: View3DParams)
       const part = roomParts(st.walls, st.rooms).find((p) => p.roomId === x.roomId);
       const m = part && murDeLObjet(part.walls, x);
       const face = m && faceDePose(part.walls, m.mur, m.vers);
-      return !!face && entrer(x.roomId, face, m.vers, { objet: id, neuf });
+      return !!face && entrer(x.roomId, face, m.vers, { objet: id, neuf, pose: poseSurLeMur(face, x, solDesMurs(st.walls)) });
     },
     [entrer],
   );
 
   /** Le mur sous ce doigt, sur n'importe quelle maquette (celle de « Décorer » aussi). */
   const chercher = useCallback((x: number, y: number, vue: VueDeLaMaquette): MurTouche | null => {
-    if (!peutPoserAuMur()) return null;
     const rayon = rayonDuDoigt(vue.orbite, { sx: x, sy: y }, vue.layout);
     const par = vue.scene.rooms.flatMap((r) => (r.roomId ? facesDeLaPiece(r.roomId).map((f) => ({ ...f, piece: r.roomId })) : []));
     const faces = par.map((f) => f.face);
@@ -153,8 +195,8 @@ export function useMurEn3D(o: { vue: View3DParams; poserLaVue: (v: View3DParams)
   }, [ouvert, murs, sortir]);
 
   return useMemo(
-    () => ({ ouvert, hors, figee, relais, chercher, entrerPour, entrerPar, onAppui, sortir, mettreHors }),
-    [ouvert, hors, figee, chercher, entrerPour, entrerPar, onAppui, sortir, mettreHors],
+    () => ({ ouvert, hors, figee, relais, chercher, entrerPour, entrerPar, onAppui, sortir, mettreHors, cadrer }),
+    [ouvert, hors, figee, chercher, entrerPour, entrerPar, onAppui, sortir, mettreHors, cadrer],
   );
 }
 

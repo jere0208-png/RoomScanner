@@ -26,6 +26,7 @@ export function ReglagesMeuble({
   meuble,
   quoi,
   marge,
+  reglages: dits,
   onRegler,
 }: {
   meuble: MeubleARegler;
@@ -33,11 +34,13 @@ export function ReglagesMeuble({
   quoi: string;
   /** La marge de la feuille : les rangées filent jusqu'à ses bords. */
   marge: number;
+  /** Ses réglages, quand ce n'est pas le modèle qui les dit : un mur de cadres. */
+  reglages?: Reglage[];
   onRegler: (cle: string, valeur: string | number) => void;
 }) {
   const c = useTheme();
   const s = getStyles(c);
-  const reglages = reglagesDuMeuble(meuble);
+  const reglages = dits ?? reglagesDuMeuble(meuble);
   return (
     <>
       {reglages.map((r) =>
