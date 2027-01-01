@@ -1373,9 +1373,10 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         /*
           D'UNE AUTRE ORIGINE, OU D'UN AUTRE ÉTAGE : on ne demande même pas à
           Apple, la pièce se pose à côté. Il a déjà réuni ce qu'il dit
-          incompatible, et l'étage s'écrasait sur la pièce du dessous.
+          incompatible, et l'étage s'écrasait sur la pièce du dessous. Un
+          premier relevé, même coupé en deux, garde son chemin d'avant.
         */
-        let aCote: String? = !plusieurs ? nil : origines > 1 ? "origines"
+        let aCote: String? = livres == 0 || !plusieurs ? nil : origines > 1 ? "origines"
           : Reperes.autreEtage(Array(vus.dropFirst(livres)), Array(vus.prefix(livres))) ? "etage" : nil
         let (structure, erreur): (CapturedStructure?, String?) =
           await aCote == nil ? Self.fusionner(reunies.map { $0.piece }) : (nil, nil)

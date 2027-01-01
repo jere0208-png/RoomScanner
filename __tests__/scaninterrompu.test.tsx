@@ -159,7 +159,7 @@ describe('le natif ne perd plus de passage', () => {
     expect(livrer).toMatch(/let memeOrigine = plusieurs\s+&& Raccord\.memeMonde\(/);
     expect(livrer).toMatch(/let ensemble = livres > 0 && memeOrigine && aCote == nil[^\n]*\n\s*&& Reperes\.defaut\(vus, memeOrigine: true\) == nil/);
     // D'une autre origine ou d'un autre étage : on ne demande pas à Apple.
-    expect(livrer).toMatch(/let aCote: String\? = !plusieurs \? nil : origines > 1 \? "origines"/);
+    expect(livrer).toMatch(/let aCote: String\? = livres == 0 \|\| !plusieurs \? nil : origines > 1 \? "origines"/);
     expect(livrer).toMatch(/await aCote == nil \? Self\.fusionner\(/);
     // Le guet part avant RoomPlan, et rend son avis avant que la carte suivante soit prise.
     expect(m).toMatch(/self\.guet\.partir\([\s\S]{0,400}?vue\.captureSession\.run\(configuration/);
