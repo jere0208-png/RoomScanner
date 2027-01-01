@@ -7,6 +7,9 @@ export const motPieceACote = (combien: number): string =>
     ? 'Pièces posées à côté du plan : faites-les glisser à leur place.'
     : 'Pièce posée à côté du plan : faites-la glisser à sa place.';
 
+/** Le titre de la page de fin : « prêt » contredisait la ligne d'en dessous. */
+export const titrePieceACote = (combien: number): string => (combien > 1 ? 'Des pièces à placer' : 'Une pièce à placer');
+
 /**
  * D'un axe de mur à l'autre. À un demi-mètre, les deux pièces avaient l'air
  * réunies, portes en face : il faut qu'on les voie détachées sans lire.

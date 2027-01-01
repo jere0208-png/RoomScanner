@@ -223,6 +223,8 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
     await encoreRate();
     expect(st().rooms).toHaveLength(2);
     const [salon, neuve] = st().rooms.map((r) => r.id);
+    expect(mots()).toContain('Une pièce à placer');
+    expect(mots()).not.toContain('Votre plan est prêt');
     // Détachée à l'œil, et la page le dit.
     const ecart = bord(neuve, 'min') - bord(salon, 'max');
     expect(ecart).toBeGreaterThanOrEqual(1.5 + 0.2);
@@ -267,6 +269,7 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
     mesurer();
     expect(st().rooms).toHaveLength(n + 1);
     expect(mots()).toContain('Pièces posées à côté du plan : faites-les glisser à leur place.');
+    expect(mots()).toContain('Des pièces à placer');
     const [salon, ...neuves] = st().rooms.map((r) => r.id);
     const gauche = [...neuves].sort((a, b) => bord(a, 'min') - bord(b, 'min'));
     await appuyer('Continuer avec ce plan');
