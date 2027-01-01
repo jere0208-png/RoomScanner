@@ -7401,6 +7401,7 @@ export function ResultScreen() {
                     /* « Décorer » ouvert par-dessus : la maquette du plan, cachée
                        derrière, ne rebâtit pas son logement à chaque teinte. */
                     enPause={decorant || auMur.figee}
+                    cachee={decorant || explorant}
                     value={view3d}
                     onChange={setView3d}
                     focusRoomId={murOuvert?.piece ?? pieceIsolee}
@@ -7723,7 +7724,7 @@ export function ResultScreen() {
                 onPress={explorer}
               />
             ) : editMode ? (
-              <BoutonMode icon="check" label="Terminer" sansMot indice="Quitter le mode édition" encours onPress={toggleEdit} />
+              <BoutonMode icon="check" label="Terminer" sansMot indice="Quitter le mode édition" encours couvert={catalogue || checking || decorant} onPress={toggleEdit} />
             ) : (
               <BoutonMode icon="edit" label="Édition" indice="Modifier le plan" onPress={toggleEdit} />
             )}

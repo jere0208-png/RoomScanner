@@ -598,6 +598,8 @@ interface Props {
    * dernière construction ; à la reprise, elle se rebâtit UNE fois.
    */
   enPause?: boolean;
+  /** Une autre vue la couvre entière (« Décorer », la visite) : ni le souffle des lampes ni l'onde des prises n'y tournent. */
+  cachee?: boolean;
   /**
    * POSER AU MUR (voir `PoserAuMur`) — un cadre à soi, face au mur : la vue y vole
    * depuis ce qui est à l'écran, et en revient quand il s'en va. Le plafond se voit.
@@ -720,6 +722,7 @@ export function Iso3DView({
   sansElectricite = false,
   decor = false,
   enPause = false,
+  cachee = false,
   essai: idee = null,
   soir = false,
   avant = null,
@@ -1167,8 +1170,8 @@ export function Iso3DView({
    * panne. Deux secondes et demie l'aller-retour — le rythme d'une respiration,
    * celui du halo de la pastille de contrôle.
    */
-  /** À plat sous le plan 2D, personne ne la voit : ni le souffle ni l'onde n'y tournent. */
-  const endormie = passage === 'attente';
+  /** À plat sous le plan 2D, ou couverte, personne ne la voit : ni le souffle ni l'onde n'y tournent. */
+  const endormie = passage === 'attente' || cachee;
   const battement = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     // « Réduire les animations » : la lampe reste allumée, sans souffler.
