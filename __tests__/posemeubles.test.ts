@@ -5,7 +5,7 @@
  * quatre meubles de cuisine dans la salle de bains.
  */
 import { catalogItem } from '../src/geometry/catalogue';
-import type { Pt } from '../src/geometry/floorplan';
+import { meublesQuiSeChevauchent, type Pt } from '../src/geometry/floorplan';
 import { juger, placer, places, placerTout, tient, type Article, type MeublePose, type PieceAMeubler } from '../src/geometry/poseMeubles';
 
 const article = (cle: string): Article => {
@@ -83,7 +83,11 @@ describe('les quatorze meubles du T2, un appui chacun', () => {
     // Trois portes, une baie, un canapé de 2,28 m posé d'abord : il ne reste nulle part 2,60 m de mur.
     const genes = tout.filter(([p, m]) => juger(p, m).length > 0).map(([, m]) => m.cle);
     expect(genes.filter((c) => !['meubleBas120', 'frigo', 'evier', 'plaque', 'tableRepas'].includes(c!))).toEqual([]);
-    expect(genes.length).toBeLessThanOrEqual(2);
+    // À deux, le réfrigérateur mordait de deux centimètres sur la télé, et le plan les cernait de rouge.
+    expect(genes.length).toBeLessThanOrEqual(3);
+    for (const p of [salon, lit, eau]) {
+      expect(meublesQuiSeChevauchent(p.meubles.map((m) => ({ id: m.cle!, cx: m.cx, cz: m.cz, width: m.width, depth: m.depth, yaw: m.yaw, y0: m.bas, y1: m.haut })))).toEqual([]);
+    }
   });
 
   it('tous dos au mur, sauf les deux tables', () => {

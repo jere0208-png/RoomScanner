@@ -108,6 +108,8 @@ describe('« Décorer » reste sur la pièce, et la montre qui tourne', () => {
     const vue = () => t.root.findAllByType(Iso3DView)[0];
     expect(vue()).toBeDefined();
     expect(vue().props.focusRoomId).toBe('r2');
+    // Sur « Murs » elle attend le doigt (vote 64) ; sur « Sol », elle tourne.
+    act(() => t.root.findAll((n) => n.props.accessibilityLabel === 'Sol' && n.props.accessibilityRole === 'tab' && typeof n.props.onPress === 'function')[0].props.onPress());
     const avant = vue().props.value.theta;
     act(() => {
       jest.advanceTimersByTime(1000);

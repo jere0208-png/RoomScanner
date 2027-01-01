@@ -93,6 +93,7 @@ import {
   faceX,
   facePoint,
   interiorSide,
+  pieceDuCote as pieceDevantLeMur,
   wallFace,
 } from '../geometry/electrical';
 import { meridienneDe, modeleVu, symboleDuMeuble, traceFerme } from '../geometry/furniture';
@@ -129,7 +130,8 @@ import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './Ceili
 import { CeilingIcon } from './CeilingIcon';
 import { LampesLayer, PoigneeDApplique, rayonALEcran, SigneDeLampe } from './LampesLayer';
 import { PoigneeDOuverture } from './PoigneeDOuverture';
-import { boiteDeLaLampe, dessinDeLApplique, dessinDuPlafond, lesAppliques, lesLampes, nomDeLApplique, nomDeLaLampe, type DessinDeLampe } from '../geometry/lampes';
+import { boiteDeLaLampe, dessinDeLApplique, dessinDuPlafond, lampesSurUnObjet, lesAppliques, lesLampes, nomDeLApplique, nomDeLaLampe, type DessinDeLampe } from '../geometry/lampes';
+import { direLesJumeaux } from '../geometry/jumeaux';
 import { CadreAViser, LigneAViser, SurLaFeuille } from './SurLaFeuille';
 import { degagementsDuPlafond } from './CeilingLayer';
 import { CadreDesMotsContext, CoteEcrite, CoucheDesCotes, EtiquetteDuPlan, SousLeMot, TourLuContext, valeurDuPilote, type CadreDesMots, type MotDeLaCouche } from './EtiquetteDuPlan';
@@ -1051,6 +1053,10 @@ interface Props {
    * `useEnVol`).
    */
   bloqueesEnVol?: (meuble: ObjectData) => Set<string>;
+  /** LES MEUBLES QUI DÉPASSENT DEVANT UNE PORTE LIBRE DE BATTRE (vote 59) : c'est eux qui rougissent, pas elle. */
+  meublesDeTravers?: Set<string>;
+  /** Le meuble que le doigt tient en vol en est-il un ? */
+  deTraversEnVol?: (meuble: ObjectData) => boolean;
   /**
    * LA RÈGLE LIBRE — relevé du patron, point 7 de la réflexion « grand
    * public » : mesurer entre deux points du plan. Sortie (`regle` non nul),
@@ -1312,6 +1318,9 @@ interface CibleDuPlan {
   choisir: () => void;
   /** Le meuble, pour le montrer sur le plan et de face. */
   meuble?: string;
+  /** Sa hauteur (m), et où il est à l'écran : de quoi séparer deux jumeaux (voir `direLesJumeaux`). */
+  haut?: number;
+  x?: number;
   /** Du doigt à lui, en points d'écran. Dit pour un appareil et une menuiserie : eux seuls se départagent ainsi. */
   ecart?: number;
 }
@@ -1588,6 +1597,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   retourEfface,
   portesBloquees,
   bloqueesEnVol,
+  meublesDeTravers,
+  deTraversEnVol,
   regle,
   onRegleTap,
   onRegleBout,
@@ -4750,7 +4761,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         const q = fTraits.versEcran(poseDeLUnite(u, mTraits!, walls, dehorsDesMurs, elecLod).p);
         const d = Math.hypot(q.x - p.x, q.y - p.y);
         // L'écart au symbole DESSINÉ : le doigt posé dessus le désigne, sans discussion.
-        if (d <= portee) out.push({ ...cibleDeLAppareil(u.f.id), ecart: Math.max(0, d - rayonDAppareil(mTraits!.scale) * encreTraits) });
+        if (d <= portee) out.push({ ...cibleDeLAppareil(u.f.id), x: q.x, ecart: Math.max(0, d - rayonDAppareil(mTraits!.scale) * encreTraits) });
       }
     }
     if (onSelectObject && prenable) {
@@ -4788,10 +4799,15 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   };
   const cibleDeLAppareil = (id: string): CibleDuPlan => {
     const f = (fixtures ?? []).find((x) => x.id === id);
+    const mur = f && walls.find((w) => w.id === f.wallId);
+    const chez = f && mur ? pieceDevantLeMur(mur, f.side, walls, rooms) ?? roomOf(mur) : null;
+    const piece = chez ? roomById.get(chez)?.name : undefined;
     return {
       cle: `appareil:${id}`,
       libelle: f ? FIXTURES[f.kind].label : 'Appareil',
-      genre: 'Au mur',
+      // Dos à dos dans une cloison, deux prises se lisaient pareil : sa pièce les sépare.
+      genre: piece ? `${piece}, au mur` : 'Au mur',
+      haut: f?.height,
       icone: f ? <VignetteAppareil kind={f.kind} taille={28} /> : null,
       choisir: () => f && onSelectFixture?.(f.id, f.wallId),
     };
@@ -4815,8 +4831,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const o = openings.find((x) => x.id === id);
     return {
       cle: `baie:${id}`,
-      libelle: !o ? 'Menuiserie' : nomDuModele(o, murPorteurDe(o, walls).sol),
-      genre: 'Menuiserie',
+      libelle: !o ? 'Ouverture' : nomDuModele(o, murPorteurDe(o, walls).sol),
+      // Ses mesures, comme un meuble : « Porte », dessous, aurait redit « Porte ».
+      genre: o ? `${segLength(o).toFixed(2)} × ${o.height.toFixed(2)} m`.replace(/\./g, ',') : 'Ouverture',
       icone: (
         <Svg width={20} height={20} viewBox="0 0 24 24">
           <Path d={SOLAIRES.ouvertures} fill={c.inkSoft} />
@@ -4848,8 +4865,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     setChoixSousLeDoigt({
       x: p.x,
       y: p.y,
-      cibles: cibles
-        .map((x) => (x.meuble ? { ...x, libelle: noms.get(x.meuble) ?? x.libelle, genre: poses.get(x.meuble) ?? x.genre } : x))
+      cibles: direLesJumeaux(cibles.map((x) => (x.meuble ? { ...x, libelle: noms.get(x.meuble) ?? x.libelle, genre: poses.get(x.meuble) ?? x.genre } : x)))
         .sort((a, b) => (rang.get(a.meuble ?? '') ?? -1) - (rang.get(b.meuble ?? '') ?? -1)),
     });
   };
@@ -4909,7 +4925,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       agir();
       return;
     }
-    demander(p, [defaut, ...autres]);
+    demander(p, [ici.find((x) => x.cle === defaut.cle) ?? defaut, ...autres]);
   };
 
   /**
@@ -4945,7 +4961,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const symbole = symboleDuMeuble(f.category, w, d, meridienneDe(o), modeleVu(o));
     const refuse = poseRefusee && o.id === selectedObjectId;
     // L'emprise se cerne si le symbole ne la dessine pas, ou si elle a quelque chose à dire.
-    const cerne = symbole.corps || choisi || refuse || !!meublesEnConflit?.has(o.id);
+    const deTravers = !!meublesDeTravers && (o.id === selectedObjectId && deTraversEnVol ? deTraversEnVol(o) : meublesDeTravers.has(o.id));
+    const enConflit = deTravers || !!meublesEnConflit?.has(o.id);
+    const cerne = symbole.corps || choisi || refuse || enConflit;
     const matiere = planElec ? c.surface : o.teinte ?? c.surface;
     const tapis = f.category === 'tapis';
     return (
@@ -4989,7 +5007,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               ? c.danger
               : choisi
               ? c.blue
-              : meublesEnConflit?.has(o.id)
+              : enConflit
                 ? c.danger
                 : !cerne
                   ? 'none'
@@ -5001,7 +5019,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       ? c.lineStrong
                       : c.inkSoft
           }
-          strokeWidth={choisi ? 2.5 : meublesEnConflit?.has(o.id) ? 1.6 : 1}
+          strokeWidth={choisi ? 2.5 : enConflit ? 1.6 : 1}
           rx={estUnCaisson(o) ? 0 : 1.5}
           /*
             LE CAISSON SOUS PLAFOND EST AU-DESSUS : en pointillés, comme
@@ -5053,6 +5071,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               fillOpacity={planElec ? 1 : o.teinte ? 0.55 : 0.82}
             />
           ))}
+        {/* La teinte du battant heurté, sur celui qui dépasse devant la porte. */}
+        {deTravers && !refuse && (
+          <Rect testID={`travers-${f.id}`} x={-w / 2} y={-d / 2} width={w} height={d} rx={1.5} fill={c.danger} fillOpacity={0.12} stroke="none" pointerEvents="none" />
+        )}
         {/*
           PLUS DE NOM DE MEUBLE SUR LE PLAN — relevé du patron :
           « enlève le nom des meubles ». La silhouette dit déjà ce
@@ -5105,7 +5127,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </G>
     );
   }, [
-    mTraits, partOf, facesPlan, rotTraits, selectedObjectId, planElec, c, meublesEnConflit,
+    mTraits, partOf, facesPlan, rotTraits, selectedObjectId, planElec, c, meublesEnConflit, meublesDeTravers, deTraversEnVol,
     onSelectObject, prenable, meublesChoisis, montre, devant, nomsDesMeubles,
   ]);
 
@@ -6391,12 +6413,16 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     () => new Set([...(selectedCeilingId ? [selectedCeilingId] : []), ...(selectedCeilingRow ? lampes.filter((x) => x.row === selectedCeilingRow).map((x) => x.id) : [])]),
     [selectedCeilingId, selectedCeilingRow, lampes],
   );
+  const lampesSurUnVase = useMemo(
+    () => lampesSurUnObjet(dessinsDesLampes, objects.map((o) => footprintOf(o, partOf, facesPlan))),
+    [dessinsDesLampes, objects, partOf, facesPlan],
+  );
   const coucheDesLampes = useMemo(
     () =>
       mTraits && dessinsDesLampes.length > 0 ? (
-        <LampesLayer dessins={dessinsDesLampes} mapping={mTraits} choisies={lampesEnMain} onChoisir={onSelectCeiling ? choisirAuPlafond : undefined} c={c} />
+        <LampesLayer dessins={dessinsDesLampes} mapping={mTraits} choisies={lampesEnMain} enAnneau={lampesSurUnVase} onChoisir={onSelectCeiling ? choisirAuPlafond : undefined} c={c} />
       ) : null,
-    [mTraits, dessinsDesLampes, lampesEnMain, onSelectCeiling, choisirAuPlafond, c],
+    [mTraits, dessinsDesLampes, lampesEnMain, lampesSurUnVase, onSelectCeiling, choisirAuPlafond, c],
   );
 
   /** Le trait de rappel d'un cartouche sorti de sa pièce trop petite : du bord de sa boîte à un point dans la pièce. */

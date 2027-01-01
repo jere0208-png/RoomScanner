@@ -685,6 +685,20 @@ export function FurnitureSheet({
   const rangee = React.useRef<ScrollView>(null);
   const [familleChoisie, setFamilleChoisie] = React.useState<string | null>(null);
   /*
+    DÈS QU'ON TAPE, ON CHERCHE PARTOUT : la fenêtre rouvre sur la dernière
+    famille, et après une lampe « vase » répondait « Rien dans Chambre ». Une
+    puce touchée ensuite trie encore les résultats ; le mot effacé, on retrouve
+    la famille qu'on feuilletait.
+  */
+  const avantDeChercher = React.useRef<string | null>(null);
+  const chercher = (mot: string) => {
+    if (mot.trim() && !quete.trim()) avantDeChercher.current = familleChoisie;
+    if (mot.trim() !== quete.trim()) setFamilleChoisie(mot.trim() ? null : avantDeChercher.current);
+    // « Tout » est la première puce : allumée hors de l'écran, elle ne dirait rien.
+    if (mot.trim() && familleChoisie) rangee.current?.scrollTo?.({ x: 0, animated: false });
+    onQuete(mot);
+  };
+  /*
     LE CLAVIER NE CACHE PLUS LES MEUBLES QU'ON CHERCHE — relevé du patron :
     « la zone de texte gêne l'affichage du listing meubles ». La fenêtre
     était centrée sur l'écran entier : on tapait « frig », le clavier
@@ -970,7 +984,7 @@ export function FurnitureSheet({
                 onFocus={() => setQueteEnCours(true)}
                 onBlur={() => setQueteEnCours(false)}
                 value={quete}
-                onChangeText={onQuete}
+                onChangeText={chercher}
                 accessibilityLabel="Rechercher un meuble"
                 placeholder="Rechercher un meuble…"
                 placeholderTextColor={teinte.inkFaint}

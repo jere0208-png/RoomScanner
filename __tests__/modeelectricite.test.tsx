@@ -286,7 +286,7 @@ describe('la proposition', () => {
     const t = monter(false);
     presser(t, 'Options du plan');
     expect(textes(t)).not.toContain('Placer prises et interrupteurs');
-    expect(textes(t)).not.toContain('Normes auto');
+    expect(textes(t)).not.toContain('Tout poser automatiquement');
   });
 
   it('avec le mode, tout est là — et la proposition se tait', () => {

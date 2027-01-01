@@ -35,7 +35,7 @@
  *     là où quinze volumes gris se ressemblent tous.
  */
 import type { ScenePalette } from '../geometry/scene3d';
-import { roomUse } from '../geometry/nfc15100';
+import { estCuisine, roomUse, usageDe } from '../geometry/nfc15100';
 import { horsLogement } from '../geometry/habitable';
 
 /** L'encre du haut des murs, celle du poché du plan 2D (voir `ScenePalette.arase`). */
@@ -222,6 +222,27 @@ export function matieresDesSols(
         : 'parquet';
   }
   return out;
+}
+
+/** Ce qui met de l'eau ou de la cuisson dans une pièce, quel que soit son nom. */
+const EAU_OU_CUISSON = /toilet|bathtub|shower|sink|stove|cooktop|oven|refrigerator|fridge|dishwasher|washer|dryer/i;
+
+/**
+ * PAS DE MOQUETTE LÀ : pièce d'eau, cuisine même ouverte sur le séjour, cellier,
+ * garage, balcon. « Surprise » en posait une dans un séjour-cuisine. Le nom le
+ * dit, ou ses meubles quand le nom se tait. `meubles` : ceux de la pièce.
+ */
+export function jamaisDeMoquette(
+  p: { id: string; name?: string | null; kind?: string | null; usage?: ReturnType<typeof usageDe> },
+  meubles: readonly { category?: string }[],
+): boolean {
+  const usage = usageDe(p as never);
+  return (
+    matieresDesSols([p])[p.id] !== 'parquet' ||
+    ['sdb', 'wc', 'cuisine', 'exterieur'].includes(usage) ||
+    estCuisine(p.name ?? '', p.kind as never, false, usage) ||
+    meubles.some((o) => EAU_OU_CUISSON.test(o.category ?? ''))
+  );
 }
 
 /**

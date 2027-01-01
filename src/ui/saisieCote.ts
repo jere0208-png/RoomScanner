@@ -95,7 +95,7 @@ export const BORNES_HAUTEUR: BornesDeCote = {
   pour: 'pour une hauteur sous plafond',
 };
 /** Une menuiserie : de 20 cm à 8 m, au-delà de 4 m on vérifie. */
-export const BORNES_MENUISERIE: BornesDeCote = { min: 0.2, max: 8, douteux: 4, pour: 'pour une menuiserie' };
+export const BORNES_MENUISERIE: BornesDeCote = { min: 0.2, max: 8, douteux: 4, pour: 'pour une porte ou une fenêtre' };
 /** Le bas d'une fenêtre : du sol (zéro) à 3 m. */
 export const BORNES_ALLEGE: BornesDeCote = { min: 0, max: 3, zero: true, pour: 'pour un bas de fenêtre' };
 

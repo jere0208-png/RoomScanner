@@ -21,6 +21,7 @@ import { nomEnClair } from '../ui/nomDuPlan';
 import { SOLAIRES } from '../ui/solaires';
 import { COCHE_CLAIRE, COULEUR_PERSONNALISEE, MUR_RELEVE, PEINTURES, PEINTURE_DEFAUT, estCouleurLibre, hexDePeinture, type Peinture } from '../ui/peintures';
 import { SOLS, SOL_DEFAUT, TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
+import { jamaisDeMoquette } from '../ui/maquette';
 import { lireHex } from '../ui/couleurLibre';
 import { NuancierLibre } from './NuancierLibre';
 import { SigneDesMeubles } from './PlanMeuble';
@@ -85,6 +86,8 @@ export { nomDuMeuble };
 */
 export const DEGRES_PAR_SECONDE = 24;
 const IMAGE_MIN = 50;
+/** Le temps de s'arrêter, et de repartir, sans à-coup (ms). */
+const EN_DOUCEUR = 600;
 /** Pour comparer des dispositions : vu de plus haut, le mur de devant ne barre plus les meubles. */
 const DE_PLUS_HAUT = 33;
 const REPOS_APRES_LE_DOIGT = 2500;
@@ -133,6 +136,7 @@ export function PieceTournante({
   meubles,
   fixe = false,
   arretee = false,
+  calme = false,
   versLui = null,
   soir,
   avant,
@@ -154,6 +158,8 @@ export function PieceTournante({
   fixe?: boolean;
   /** Elle s'arrête où elle est : un mur est choisi. */
   arretee?: boolean;
+  /** Elle ralentit et s'arrête, puis reprend au même angle : on y vise un mur du doigt (vote 64). */
+  calme?: boolean;
   /** Le mur pris au bouton : la pièce tourne jusqu'à ce qu'on l'ait devant soi. */
   versLui?: FaceDePose | null;
   soir?: boolean;
@@ -164,8 +170,11 @@ export function PieceTournante({
   const moinsDeMouvement = useMoinsDeMouvement();
   const enPhoto = useRef(photo);
   enPhoto.current = photo;
+  /** De 0, arrêtée, à 1, son allure. */
+  const allure = useRef(calme ? 0 : 1);
   useEffect(() => {
     if (moinsDeMouvement || fixe || arretee) return;
+    if (calme && allure.current === 0) return;
     let id = 0;
     let derniere = Date.now();
     let cumul = 0;
@@ -176,19 +185,22 @@ export function PieceTournante({
       derniere = maintenant;
       if (enPhoto.current || maintenant - repos.current < REPOS_APRES_LE_DOIGT) {
         cumul = 0;
+        // Le doigt l'a déjà arrêtée : elle ne finit pas son élan dessous.
+        if (calme) allure.current = 0;
       } else {
         cumul += dt;
         if (cumul >= IMAGE_MIN) {
-          const pas = (DEGRES_PAR_SECONDE * cumul) / 1000;
+          allure.current = Math.min(1, Math.max(0, allure.current + ((calme ? -1 : 1) * cumul) / EN_DOUCEUR));
+          const pas = (DEGRES_PAR_SECONDE * cumul * allure.current) / 1000;
           cumul = 0;
           setVue((v) => ({ ...v, theta: (v.theta + pas) % 360 }));
         }
       }
-      id = requestAnimationFrame(image);
+      if (!calme || allure.current > 0) id = requestAnimationFrame(image);
     };
     id = requestAnimationFrame(image);
     return () => cancelAnimationFrame(id);
-  }, [repos, moinsDeMouvement, fixe, arretee]);
+  }, [repos, moinsDeMouvement, fixe, arretee, calme]);
   useEffect(() => {
     if (!versLui) return;
     // Un peu de biais : de face, la pièce n'aurait plus de volume.
@@ -687,7 +699,9 @@ export function DecorSheet({
   const surprise = () => {
     if (!piece) return;
     const murs = PEINTURES.filter((p) => p.cle !== (piece.peinture ?? ORIGINE));
-    const sols = SOLS.filter((p) => p.cle !== SOL_DEFAUT && p.cle !== (piece.sol ?? SOL_DEFAUT));
+    // Sur tout le logement, le même sol va aussi dans la salle d'eau.
+    const seche = (partout ? nommees : [piece]).every((r) => !jamaisDeMoquette(r, objects.filter((o) => o.roomId === r.id)));
+    const sols = SOLS.filter((p) => p.cle !== SOL_DEFAUT && p.cle !== (piece.sol ?? SOL_DEFAUT) && (seche || p.cle !== 'moquette'));
     appliquer({
       peinture: murs[Math.floor(Math.random() * murs.length)].cle,
       sol: sols[Math.floor(Math.random() * sols.length)].cle,
@@ -1049,7 +1063,7 @@ export function DecorSheet({
               st().undo();
               setFaits((n) => Math.max(0, n - 1));
             }}>
-            <Svg width={17} height={17} viewBox="0 0 24 24">
+            <Svg width={20} height={20} viewBox="0 0 24 24">
               <Path d={SOLAIRES.undo} fill={c.ink} fillRule="evenodd" />
             </Svg>
             {/* On vient de promettre « Vous pourrez annuler » : une flèche seule ne tient pas la promesse. */}
@@ -1156,7 +1170,7 @@ export function DecorSheet({
                       ]
                     : StyleSheet.absoluteFill
                 }>
-                <PieceTournante pieceId={piece.id} niveau={niveauDe(piece)} repos={repos} photo={!!capturant} arretee={!!mur} versLui={versLeMur} soir={auSoir} avant={montreAvant ? ouverture.current : null}
+                <PieceTournante pieceId={piece.id} niveau={niveauDe(piece)} repos={repos} photo={!!capturant} arretee={!!mur} calme={onglet === 'murs'} versLui={versLeMur} soir={auSoir} avant={montreAvant ? ouverture.current : null}
                   onAppui={chercherMur && appuiSurLApercu}
                   surCouche={mur && onglet === 'murs' && !capturant && !montreAvant ? (v) => <ContourDuMur face={mur.face} vue={v} /> : undefined}
                 />
