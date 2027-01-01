@@ -241,6 +241,7 @@ extension MemoireDeProfondeur {
       }
       var devant = UInt16(((w + 0.5) * 1000).rounded()) | (quoi << 12)
       if x.moyen { devant |= 1 << 14 }
+      if x.loin { devant |= 1 << 15 }
       lus.append(SIMD3<UInt16>(UInt16((u * 1000).rounded()), UInt16(((v + 1) * 1000).rounded()), devant))
     }
     guard tropBas || colonnes.count >= Self.COLONNES_DU_DESSOUS else { return nil }

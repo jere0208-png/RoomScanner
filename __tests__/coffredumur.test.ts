@@ -352,6 +352,27 @@ describe('ce que la profondeur dit du haut d’un mur', () => {
       expect(Math.abs(l.coffre!.avance - s.vrai!.avance)).toBeLessThan(0.03);
     }
   });
+  it('vu de trop loin : rien ne se pose, le mur monte ; revu de près, le coffre est là', () => {
+    const h = hasard(20);
+    const s = tirerHaut('murAMur', h);
+    const film = (recul: [number, number], graine: number) => filmerHaut(s, hasard(graine), { flou: 1, recul });
+    const [loin, pres] = [film([2.7, 3.2], 5), film([1.4, 2.4], 6)];
+    const l = lireLeDessus(deplierLeHaut(loin.points), loin.longueur, loin.bave);
+    expect(l).toMatchObject({ etat: 'plafond', raison: 'loin' });
+    expect(l.coffre).toBeUndefined();
+    expect(Math.abs(l.plafond! + s.arret - s.plafond!)).toBeLessThan(0.03);
+    expect(lireLeDessus(deplierLeHaut(pres.points), pres.longueur, pres.bave).etat).toBe('coffre');
+  });
+  it('un rampant doux, un îlot, un faux plafond large : le mur s’arrête où il faut', () => {
+    for (const [f, graine] of [['rampantDoux', 21], ['rampantDoux', 22], ['ilot', 23], ['fauxPlafondLarge', 24]] as const) {
+      const h = hasard(graine);
+      const s = tirerHaut(f, h);
+      const d = filmerHaut(s, h, CONDITIONS_MUR['vrai relevé']);
+      const l = lireLeDessus(deplierLeHaut(d.points), d.longueur, d.bave);
+      expect(l.etat).toBe(f === 'rampantDoux' ? 'pente' : 'plafond');
+      if (f !== 'rampantDoux') expect(Math.abs(l.plafond! + s.arret - s.plafond!)).toBeLessThan(0.04);
+    }
+  });
   it('sans savoir combien l’iPhone bave, même un relevé calme ne pose pas une boîte mince', () => {
     const { dessus } = filme(17, 'murAMur');
     const lu = (bave?: number) => lireLeDessus(deplierLeHaut(dessus.points), dessus.longueur, bave);

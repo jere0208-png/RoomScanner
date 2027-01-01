@@ -29,6 +29,9 @@ struct MemoireDeProfondeur {
   static let PLACES_MAX = 1 << 19
   /// Au-delà, la profondeur ne tient plus ses promesses.
   static let PORTEE: Float = 3.5
+  /// À plat, de l'œil au point. Au-delà, un pixel couvre plus d'un centimètre de mur, vu presque sans lever les yeux :
+  /// ce qui bave au bord des choses y invente des dessous.
+  static let LOIN: Float = 2.4
   /// Un quart de tour à la seconde : l'image et sa pose ne vont plus ensemble.
   static let TROP_VITE: Float = 1.57
   /// Deux regards sont de deux endroits quand un demi-mètre les sépare.
@@ -67,6 +70,8 @@ struct MemoireDeProfondeur {
     let azimut: Float?
     /// L'iPhone n'en était qu'à moitié sûr, et n'a rien eu de mieux ici.
     let moyen: Bool
+    /// On ne l'a jamais vu que de loin.
+    let loin: Bool
     let deuxEndroits: Bool
   }
 
@@ -84,12 +89,13 @@ struct MemoireDeProfondeur {
   private var douteuses = 0
 
   private var cles: [UInt64] = []
-  /// Bits 0 à 11 : combien de points vus. 14 : moyen. 15 : de deux endroits.
+  /// Bits 0 à 11 : combien de points vus. 13 : de loin seulement. 14 : moyen. 15 : de deux endroits.
   private var etats: [UInt16] = []
   private var premiers: [SIMD2<Int16>] = []
   private var octets: [UInt8] = []
   private var graine: UInt32 = 2_463_534_242
 
+  private static let DE_LOIN: UInt16 = 1 << 13
   private static let MOYEN: UInt16 = 1 << 14
   private static let DEUX: UInt16 = 1 << 15
   private static let COMBIEN: UInt16 = 0x0FFF
@@ -163,10 +169,10 @@ struct MemoireDeProfondeur {
           code = UInt8(max(0, min(249, (tour < 0 ? tour + 1 : tour) * Self.TOUR)))
         }
         let (px, py) = (x * z, y * z)
-        ajouter(SIMD3<Float>(ax.x * px + ay.x * py - az.x * z + o.x,
-                             ax.y * px + ay.y * py - az.y * z + o.y,
-                             ax.z * px + ay.z * py - az.z * z + o.z),
-                code: code, moyen: c < 2, ici: ici)
+        let vers = SIMD3<Float>(ax.x * px + ay.x * py - az.x * z,
+                                ax.y * px + ay.y * py - az.y * z,
+                                ax.z * px + ay.z * py - az.z * z)
+        ajouter(o + vers, code: code, moyen: c < 2, loin: vers.x * vers.x + vers.z * vers.z > Self.LOIN * Self.LOIN, ici: ici)
       }
     }
     confiances = confiances &+ vues
@@ -269,7 +275,7 @@ struct MemoireDeProfondeur {
     return k
   }
 
-  private mutating func ajouter(_ p: SIMD3<Float>, code: UInt8, moyen: Bool, ici: SIMD2<Int16>) {
+  private mutating func ajouter(_ p: SIMD3<Float>, code: UInt8, moyen: Bool, loin: Bool, ici: SIMD2<Int16>) {
     guard p.x.isFinite, p.y.isFinite, p.z.isFinite, abs(p.x) < 1000, abs(p.y) < 1000, abs(p.z) < 1000 else { return }
     let c = (p / Self.CASE).rounded(.down)
     let reste = (p / Self.CASE - c) * 256
@@ -285,12 +291,17 @@ struct MemoireDeProfondeur {
       cles[i] = cle
       compte += 1
       premiers[i] = ici
-      etat = moyen ? Self.MOYEN : 0
+      etat = (moyen ? Self.MOYEN : 0) | (loin ? Self.DE_LOIN : 0)
     } else if etat & Self.MOYEN != 0, !moyen {
       // Un point sûr chasse les points moyens : il n'en reste rien.
       premiers[i] = ici
-      etat = 0
+      etat = loin ? Self.DE_LOIN : 0
     } else if etat & Self.MOYEN == 0, moyen {
+      return
+    } else if etat & Self.DE_LOIN != 0, !loin {
+      // Vu de près, il chasse ce qu'on avait vu de loin ; d'où on l'a vu, lui, compte encore.
+      etat &= Self.DEUX | Self.MOYEN
+    } else if etat & Self.DE_LOIN == 0, loin {
       return
     }
     let loin = SIMD2<Int32>(truncatingIfNeeded: ici) &- SIMD2<Int32>(truncatingIfNeeded: premiers[i])
@@ -352,7 +363,7 @@ struct MemoireDeProfondeur {
         let code = octets[a + 3]
         rendre(Point(p: c + q * (Self.CASE / 256),
                      azimut: code == Self.COUCHE ? nil : (Float(code) + 0.5) / Self.TOUR * 2 * .pi,
-                     moyen: etat & Self.MOYEN != 0, deuxEndroits: etat & Self.DEUX != 0))
+                     moyen: etat & Self.MOYEN != 0, loin: etat & Self.DE_LOIN != 0, deuxEndroits: etat & Self.DEUX != 0))
       }
     }
   }

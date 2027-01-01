@@ -21,12 +21,12 @@ export const AXES = {
   /** Combien d'images, en combien de passages. */
   images: [[14, 2], [28, 2], [56, 4], [90, 4]],
   /** À combien du mur, et de combien on regarde de côté. */
-  marche: [[0.8, 1.4, 0], [1.4, 2.6, 0], [2.6, 3.3, 0], [0.8, 1.4, 1.2], [1.4, 2.6, 2], [2.6, 3.3, 2.5]],
+  marche: [[0.8, 1.4, 0], [1.4, 2.6, 0], [2.6, 3.3, 0], [0.8, 1.4, 1.2], [1.4, 2.6, 2], [2.6, 3.3, 2.5], [1.2, 3.3, 0.8]],
 } as const;
 export const CASES = Object.values(AXES).reduce((n, a) => n * a.length, 1);
 type Famille = SceneDeHaut['famille'];
 const CREUX: Famille[] = ['cantonniere', 'cantonniereRigide', 'bandeauMurAMur', 'lameMince'];
-const AUTRES: Famille[] = ['corniche', 'climatiseur', 'meubleHaut', 'cuisine', 'placardToit', 'poutreEnTravers', 'rampant', 'petitRampant', 'nu', 'rideauAuPlafond', 'voilageTendu', 'fauxPlafond'];
+const AUTRES: Famille[] = ['corniche', 'climatiseur', 'meubleHaut', 'cuisine', 'placardToit', 'poutreEnTravers', 'rampant', 'rampantDoux', 'petitRampant', 'nu', 'rideauAuPlafond', 'voilageTendu', 'fauxPlafond', 'fauxPlafondLarge', 'ilot'];
 const VRAIS: Famille[] = ['murAMur', 'murAMurRideaux', 'enAngle', 'caissonnage', 'poutre', 'arreteTropHaut', 'debordant', 'aMiMur'];
 
 /** Les dix scènes d'une case : quatre creux, trois autres pièges, trois vrais. Les familles tournent d'une case à l'autre. */

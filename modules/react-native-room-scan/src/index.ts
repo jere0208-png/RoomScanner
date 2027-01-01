@@ -485,7 +485,7 @@ export interface HautDeMur {
   plafond?: number;
   coffre?: { de: number; a: number; avance: number; bas: number };
   /** Ce qui avançait et n'a pas été pris pour un volume. */
-  raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou';
+  raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou' | 'loin';
   /** Ce qui a emporté la décision : pente et étendue du dessous, ce qu'il rend de points auprès de la face, plis de la face. */
   preuves?: { etale: number; tremble: number; deTrop: number; niveau: number; plis: number; avance: number; hauteur: number; vus: number; dessous: number; face: number; plein: number; milieu: number; large: number };
 }

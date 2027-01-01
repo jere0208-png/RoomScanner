@@ -194,6 +194,21 @@ func lesAbords() {
   let (douteux, rien) = baveMesuree(1, doute: 0)
   verifier("là où il doute, rien ne se mesure", rien == nil && (douteux.bilan()["aretes"] as? [Int])?.prefix(2) == [0, 0], "\(douteux.bilan()["aretes"] ?? "")")
   verifier("une pièce vide n'a que ses coins : la bave ne se dit pas", baveMesuree(1, vide: true).1 == nil)
+  // Vu de loin, un point le dit ; vu de près, il chasse ceux de loin, et eux ne le chassent pas.
+  var deuxDistances = MemoireDeProfondeur()
+  func parDistance(_ m: MemoireDeProfondeur) -> (loin: Int, pres: Int) {
+    var n = (loin: 0, pres: 0)
+    m.parcourir({ abs($0.x) < 0.3 && $0.y > 1.9 && $0.y < 2.4 }) { if $0.loin { n.loin += 1 } else { n.pres += 1 } }
+    return n
+  }
+  for k in 0..<5 { regarder(&deuxDistances, SIMD3(Float(k) * 0.05, 1.45, 3.1), vers: SIMD3(0, 1.9, 0)) }
+  let deLoin = parDistance(deuxDistances)
+  for k in 0..<5 { regarder(&deuxDistances, SIMD3(Float(k) * 0.05, 1.45, 1.8), vers: SIMD3(0, 1.9, 0)) }
+  let dePres = parDistance(deuxDistances)
+  for k in 0..<5 { regarder(&deuxDistances, SIMD3(Float(k) * 0.05, 1.45, 3.1), vers: SIMD3(0, 1.9, 0)) }
+  let encore = parDistance(deuxDistances)
+  verifier("un point vu de près chasse ceux qu'on a vus de loin, jamais l'inverse",
+    deLoin.pres == 0 && deLoin.loin > 100 && dePres.pres > 100 && dePres.loin < dePres.pres / 10 && encore.pres >= dePres.pres, "\(deLoin) puis \(dePres) puis \(encore)")
   // Où regarde chaque point, pour rejouer un relevé : un octet chacun, la face vers la pièce, le dessous couché.
   let sens = [UInt8](Data(base64Encoded: r?["sens"] as? String ?? "") ?? Data())
   let lesPoints = r?["profondeur"] as? [Int] ?? []
