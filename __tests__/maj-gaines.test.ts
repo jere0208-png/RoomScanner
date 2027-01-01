@@ -396,17 +396,17 @@ describe('la gaine en volume', () => {
   };
 
   it('trois tronçons : montée, traversée sous plafond, retombée', () => {
-    const { faces, floorY } = buildScene(PIECE, [], [], { palette: PAL, routes: [route] });
+    const { faces } = buildScene(PIECE, [], [], { palette: PAL, routes: [route] });
     const g = gaines(faces);
     expect(g).toHaveLength(12);
     const ys = g.flatMap((f) => f.pts.map((q) => q.y));
     // Sous le plafond, sans le traverser.
-    expect(Math.max(...ys)).toBeLessThan(floorY + 2.5);
-    expect(Math.max(...ys)).toBeGreaterThan(floorY + 2.4);
+    expect(Math.max(...ys)).toBeLessThan(2.5);
+    expect(Math.max(...ys)).toBeGreaterThan(2.4);
     // Et jamais plus bas que l'appareil : rien ne court dans la chape.
-    expect(Math.min(...ys)).toBeGreaterThan(floorY + 1.05);
+    expect(Math.min(...ys)).toBeGreaterThan(1.05);
     // La retombée est à l'aplomb du dernier point.
-    const basses = g.filter((f) => f.pts.some((q) => q.y < floorY + 1.2) && f.pts.some((q) => Math.hypot(q.x - 3, q.z - 3.9) < 0.05));
+    const basses = g.filter((f) => f.pts.some((q) => q.y < 1.2) && f.pts.some((q) => Math.hypot(q.x - 3, q.z - 3.9) < 0.05));
     expect(basses.length).toBeGreaterThan(0);
   });
 
@@ -419,12 +419,12 @@ describe('la gaine en volume', () => {
   });
 
   it('un pontage court au mur, à la hauteur des socles', () => {
-    const { faces, floorY } = buildScene(PIECE, [], [], {
+    const { faces } = buildScene(PIECE, [], [], {
       palette: PAL,
       routes: [{ ...route, pose: { kind: 'mur', niveau: 0.25 } }],
     });
     const g = gaines(faces);
     expect(g).toHaveLength(4);
-    for (const f of g) for (const q of f.pts) expect(Math.abs(q.y - (floorY + 0.25))).toBeLessThan(0.02);
+    for (const f of g) for (const q of f.pts) expect(Math.abs(q.y - (0.25))).toBeLessThan(0.02);
   });
 });
