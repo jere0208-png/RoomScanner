@@ -66,11 +66,15 @@ const VOIR = (nom) => async (t) => { await t.page.getByLabel(nom, { exact: true 
 /** Ce que le doigt rencontre à l'endroit d'un bouton, et si l'appui lui est coupé en route. */
 const SOUS = (nom) => async (t) => { const b = await t.page.getByLabel(nom, { exact: true }).last().boundingBox(); console.log('sous', nom, JSON.stringify(b), await t.page.evaluate(([x, y]) => { for (const e of ['touchstart', 'touchend', 'touchcancel', 'scroll', 'click']) document.addEventListener(e, (v) => console.log('EVT', e, v.target.getAttribute && v.target.getAttribute('aria-label'), v.target.scrollLeft), true); return document.elementsFromPoint(x, y).slice(0, 6).map((e) => e.tagName + ':' + (e.getAttribute('aria-label') || '') + ':' + getComputedStyle(e).pointerEvents).join(' > '); }, [b.x + b.width / 2, b.y + b.height / 2])); t.page.on('console', (m) => /^EVT/.test(m.text()) && console.log(m.text())); };
 const LOTS = {
+  doute: [
+    ['393', 'tourne', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), PRENDRE('bureau'), ['sans-annuler'], 'Tourner le meuble', 1100]],
+  ],
   meuble: [
     ['393 375 se se-gros sombre', 'table', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), ['fiche'], VOIR('Mesures du meuble'), 'Mesures du meuble', 1200, ['mesures'], 'Fermer les mesures', 1200, ['revenu'], 'Choisir plusieurs meubles', 1200, PRENDRE('canape2'), ['plusieurs']]],
     ['se-gros', 'bas', { exemple: true }, ['2D', 1200, POUSSER(0, 190), 'Édition', 1200, ['avant'], PRENDRE('ll'), ['fiche'], VOIR('Mesures du meuble'), 'Mesures du meuble', 1200, ['mesures'], 'Fermer les mesures', 1200, 'Fermer la sélection', 900, ['ferme']]],
     ['393', 'sortes', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('chaise'), ['chaise'], PRENDRE('lit140'), ['lit'], PRENDRE('wc'), ['wc'], PRENDRE('frigo'), ['frigo'], PRENDRE('biblio'), ['biblio']]],
-    ['se-gros', 'fleche', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), 'Voir les autres gestes', 1200, ['suite'], SOUS('Mesures du meuble'), 'Mesures du meuble', 1200, ['mesures']]],
+    ['se-gros', 'fleche', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), 'Voir les autres gestes', 1200, ['suite'], SOUS('Mesures du meuble'), 'Mesures du meuble', 1200, ['mesures-1'], async (t) => { const b = await t.page.getByLabel('Mesures du meuble', { exact: true }).last().boundingBox(); await t.appuiLong(b.x + 17, b.y + 17, 200); }, 900, ['mesures-2'], async (t) => { const b = await t.page.getByLabel('Mesures du meuble', { exact: true }).last().boundingBox(); await t.taper(b.x + 17, b.y + 17, 900); }, ['mesures-3']]],
+    ['se-gros', 'murfleche', { exemple: true }, ['2D', 1200, 'Édition', 1200, MUR, 'Voir les autres gestes', 1200, ['suite'], async (t) => { const n = await t.page.evaluate(() => { const g = document.querySelector('[aria-label="Revenir aux premiers gestes"]').parentElement.parentElement; return [...g.querySelectorAll('[aria-label]')].map((e) => [e.getAttribute('aria-label'), e.getBoundingClientRect().x, e.getBoundingClientRect().y]); }); console.log('rangee', JSON.stringify(n)); const v = n.filter(([l, x]) => x > 60 && x < 230 && !/Voir|Revenir/.test(l))[0]; await t.taper(v[1] + 17, v[2] + 17, 1200); }, ['apres']]],
     ['393 se-gros sombre', 'fige', { exemple: true }, ['2D', 1200, 'Édition', 1200, async (t) => { await t.page.evaluate(() => { const g = window.essai.scan.getState(); g.verrouillerMeuble(g.objects.find((o) => o.modele === 'tableRepas').id, true); }); await t.attendre(500); }, PRENDRE('tableRepas'), ['verrouille']]],
   ],
   geste: [
@@ -78,7 +82,7 @@ const LOTS = {
     ['393', 'glisse', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), TIRER('tableRepas', 0, [[25, 20], [30, 5]], 'libre'), 'Annuler', 900, ['annule'], PRENDRE('chaise', 1), TIRER('chaise', 1, [[60, 70]], 'chaise-seule'), PRENDRE('tableRepas'), TIRER('tableRepas', 0, [[-20, 15]], 'sans-elle')]],
     ['393 se-gros', 'mur', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), TIRER('tableRepas', 0, [[-30, 0], [-20, 0], [0, 45], [0, 40]], 'mur')]],
     ['393 sombre', 'alertes', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), TIRER('tableRepas', 0, [[95, 0], [30, 0], [-50, 0]], 'alerte')]],
-    ['393', 'tourne', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), 'Tourner le meuble', 1100, ['quart'], 'Annuler', 900, ['annule'], PRENDRE('bureau'), TIRER('bureau', 0, [[40, 0]], 'bureau')]],
+    ['393', 'tourne', { exemple: true }, ['2D', 1200, 'Édition', 1200, PRENDRE('tableRepas'), 'Tourner le meuble', 1100, ['quart'], 'Annuler', 900, ['annule'], PRENDRE('bureau'), ['bureau-touche'], TIRER('bureau', 0, [[40, 0]], 'bureau')]],
   ],
   pages4: [
     ['393 375 se-gros sombre', 'murvide', { exemple: true, elec: true }, ['2D', 1200, async (t) => { await t.page.evaluate(() => window.essai.scan.setState({ fixtures: [], ceiling: [] })); await t.attendre(1200); }, 'Édition', 1200, MUR, 'Élec', 1800, ['0-rien'], async (t) => { await t.page.evaluate(() => { const s = window.essai.scan; const w = s.getState().walls; const ici = s.getState().rooms.map((r) => r.id); s.setState({ fixtures: w.filter((x) => x.type === 'wall').slice(0, 1).map((x) => ({ id: 'loin', kind: 'prise', wallId: x.id, along: 0.6, height: 0.3, side: 1 })) }); }); await t.attendre(900); }, ['1-loin']]],
@@ -144,6 +148,7 @@ const LOTS = {
     ['393', 'p59', { sansPro: true }, ['Mon compte', 1500, 'Poser une question', 1500, ['p59']]],
   ],
 };
+LOTS.doute.push(...LOTS.meuble.filter((x) => /fleche/.test(x[1])), ...LOTS.geste.filter((x) => x[1] === 'tourne'));
 let enPlace = '';
 (async () => { for (const [reglages, nom, { sansPro, proto = '', ...o }, pas] of LOTS[quoi]) for (const r of reglages.split(' ')) {
   if (proto !== enPlace) { poser(proto); enPlace = proto; }
