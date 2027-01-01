@@ -12,6 +12,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ScanResult } from 'react-native-room-scan';
+import type { HautARejouer } from '../geometry/hautDesMurs';
 
 export type ModeDuReleve = 'scan' | 'etage' | 'complement';
 
@@ -28,13 +29,13 @@ const INDEX = 'releves-bruts';
 const GARDES = 10;
 /**
  * CE QUE LE LIDAR A VU, POUR LE DERNIER SCAN SEULEMENT : les points devant
- * chaque mur et autour de chaque baie, des centaines de kilo-octets. Sans eux, un
+ * chaque mur, au-dessus, et autour de chaque baie, des centaines de kilo-octets. Sans eux, un
  * relevé réel ne dit que ce que l'app en a conclu ; avec eux, il se relit autant
  * de fois qu'il faut. Ils restent sur le téléphone, et ne partent qu'avec le
  * relevé brut que l'on envoie soi-même.
  */
 const POINTS = 'releve-points';
-export type PointsDuScan = Pick<ScanResult, 'devants' | 'abords'>;
+export type PointsDuScan = Pick<ScanResult, 'devants' | 'abords' | 'dessusDesMurs'>;
 
 export async function garderLesPoints(points: PointsDuScan, quand: number): Promise<void> {
   try {
@@ -48,6 +49,35 @@ async function lesPointsDe(quand: number): Promise<PointsDuScan | null> {
   try {
     const { quand: leur, ...points } = JSON.parse((await AsyncStorage.getItem(POINTS)) ?? '{}') as PointsDuScan & { quand?: number };
     return leur === quand ? points : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * LE HAUT DES MURS, POUR LE DIAGNOSTIC. Le 01/01/2027, le premier vrai relevé d'un
+ * coffre manqué est arrivé sans ses points : on n'avait que la conclusion d'un
+ * lecteur. Le relevé brut les a, mais derrière un bouton que personne ne trouve.
+ * Ils partent donc avec le diagnostic du plan que ce scan a fait, et lui seul :
+ * quelques dizaines de kilo-octets par mur, sans image.
+ */
+const HAUTS = 'releve-hauts';
+/** Un plan neuf naît peu après la fin de son scan : pas plus de dix minutes. */
+const DU_MEME_SCAN = 600_000;
+
+export async function garderLesHauts(hauts: HautARejouer[], quand: number): Promise<void> {
+  try {
+    if (hauts.length) await AsyncStorage.setItem(HAUTS, JSON.stringify({ quand, hauts }));
+    else await AsyncStorage.removeItem(HAUTS);
+  } catch {
+    // Plus de place : le diagnostic part sans eux.
+  }
+}
+
+export async function hautsDuPlan(plan: { createdAt: number; updatedAt: number }): Promise<{ quand: number; hauts: HautARejouer[] } | null> {
+  try {
+    const lu = JSON.parse((await AsyncStorage.getItem(HAUTS)) ?? 'null') as { quand: number; hauts: HautARejouer[] } | null;
+    return lu && plan.createdAt - lu.quand < DU_MEME_SCAN && lu.quand <= plan.updatedAt ? lu : null;
   } catch {
     return null;
   }

@@ -228,7 +228,7 @@ describe('le fil du natif au plan', () => {
   it('les trois façons de finir un scan posent les coffres', () => {
     const store = lire('src/store/scanStore.ts');
     // Un seul chemin pour les trois : `segmentsDuReleve`, qui pose les coffres.
-    expect(store).toMatch(/const segmentsDuReleve = [^;]*avecCoffresDuLidar\(/);
+    expect(store).toMatch(/const segmentsDuReleve = (?:(?!\n};)[\s\S])*avecCoffresDuLidar\(/);
     expect(store.match(/= segmentsDuReleve\(r, surfaces, /g)?.length ?? 0).toBe(3);
   });
 

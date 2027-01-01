@@ -17,12 +17,13 @@ import { direLeRetour } from '../store/libelleDuGeste';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { vitresDuScan } from '../geometry/baieOuPorte';
 import { avecLesHautsLus } from '../geometry/hautDeBaie';
+import { avecLesHautsDesMurs, hautsARejouer } from '../geometry/hautDesMurs';
 import { avecLesFacadesLues } from '../geometry/facades';
 import { avecLesRetoursLus, lireLesGrandesBaies } from '../geometry/retours';
 import { RETOURS_LUS } from '../geometry/retoursPoses';
 import { bilanDesReliefs } from '../geometry/reliefs';
 import { sansCeQuOnAVuParLaPorte, type Ecartes } from '../geometry/traversee';
-import { garderLeReleveBrut, type ModeDuReleve } from '../ui/relevesBruts';
+import { garderLeReleveBrut, garderLesHauts, type ModeDuReleve } from '../ui/relevesBruts';
 import { lireApresLePlan } from './lireApresLePlan';
 import { lireLaRaison, phraseInterruption, motsDuManque } from '../ui/interruption';
 import { haptic } from '../ui/haptic';
@@ -725,7 +726,9 @@ export function useRoomScan() {
           sans compilateur). Les murs, eux, se lisent après l'affichage. Leurs
           points n'entrent ni au plan, ni au relevé gardé.
         */
-        const hauts = rendu && sansCasser(() => avecLesHautsLus(rendu), { ...rendu, abords: undefined });
+        const baies = rendu && sansCasser(() => avecLesHautsLus(rendu), { ...rendu, abords: undefined });
+        // De même le haut des murs arrêtés trop bas : ils montent, ils ne peuvent pas attendre.
+        const hauts = baies && sansCasser(() => avecLesHautsDesMurs(baies), { ...baies, dessusDesMurs: undefined });
         // Et la hotte, le bas des meubles hauts : la cuisine se range avec le plan (voir `geometry/facades`).
         const lu = hauts && sansCasser(() => avecLesFacadesLues(hauts), hauts);
         const devants = lu && !RETOURS_LUS.tracer ? lu.devants : undefined;
@@ -890,9 +893,10 @@ export function useRoomScan() {
         enRefait = null;
         duPlanQuitte = null;
         trierDeCote();
+        if (rendu) sansCasser(() => garderLesHauts(hautsARejouer(rendu), quand), null);
         if (devants && brut) {
           const encore = () => tour === tourDuScan && !useScanStore.getState().scanning;
-          lireApresLePlan(devants, brut, result, { mode, quand, garde: garde!, encore, abords: rendu?.abords });
+          lireApresLePlan(devants, brut, result, { mode, quand, garde: garde!, encore, points: { abords: rendu?.abords, dessusDesMurs: rendu?.dessusDesMurs } });
         }
       } catch (e: any) {
         // L'échec d'un scan quitté ne se pose pas sur le suivant.
