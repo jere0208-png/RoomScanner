@@ -86,7 +86,7 @@ import { TraceMursBar, motDEpaisseur } from '../components/TraceMursBar';
 import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '../geometry/traceMurs';
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
-import { avecSesChaises, sansLesChaises } from '../geometry/tablee';
+import { avecSesChaises, sansLesChaises, tableeDe } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
 import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
@@ -7481,8 +7481,13 @@ export function ResultScreen() {
                           haptic('accroche');
                         }),
                     geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, () => {
+                      const avant = useScanStore.getState().objects;
                       const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id);
                       if (!copie) return;
+                      // Une table se copie avec ses chaises : sans elles, on les cherchait.
+                      if (tableeDe(selectedObject, avant) && useScanStore.getState().objects.length === avant.length + 1) {
+                        astuce('Pas la place pour les chaises : copie faite sans elles.', { icone: 'dupliquer' });
+                      }
                       setSelectedObjectId(copie);
                       haptic('succes');
                     }),
