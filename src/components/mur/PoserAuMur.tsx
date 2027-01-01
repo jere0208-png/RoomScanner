@@ -47,7 +47,7 @@ import {
 } from '../../geometry/poserAuMur';
 import { avecPrecision, decorFixe } from '../../geometry/precisions';
 import { appliquerLeReglage, bornesDeLargeur, laTeinteCouvre, reglagesDuMeuble } from '../../geometry/reglagesDuMeuble';
-import { ARTICLE, DEPART, MILIEU, NOMBRE, composer, disposer, ensembleDe, reglagesDeLEnsemble, reglerLEnsemble, regrouper, separer, suivreLEnsemble, type Composition } from '../../geometry/ensembleDeCadres';
+import { ARTICLE, DEPART, MILIEU, composer, compositionsAEssayer, disposer, ensembleDe, memeComposition, phraseDeLaPlace, reglagesDeLEnsemble, reglerLEnsemble, regrouper, separer, suivreLEnsemble, type Composition } from '../../geometry/ensembleDeCadres';
 import type { CadreDuMur } from '../../geometry/vueDuMur';
 import { useScanStore } from '../../store/scanStore';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../../theme';
@@ -432,7 +432,7 @@ export function PoserAuMur({
       x: p0?.x ?? (fenetre ? (fenetre.x0 + fenetre.x1) / 2 : ici.current?.x ?? centre),
       y: p0 && item.category === avant?.category ? p0.y : item.base ?? 0,
     };
-    if (item.key === ARTICLE) return composerIci(DEPART, { x: voulu.x, y: p0 ? p0.y + p0.h / 2 : MILIEU }, rep, partent, [], true);
+    if (item.key === ARTICLE) return composerIci(DEPART, { x: voulu.x, y: p0 ? p0.y + p0.h / 2 : MILIEU }, rep, partent, []);
     const b = bornesDeLargeur(item.key);
     const r = premierePlace(face, { w: item.w, h: item.h, d: item.d }, voulu, rep, b ?? undefined);
     if (!r.pose) {
@@ -451,17 +451,21 @@ export function PoserAuMur({
     if (r.raccourcie) dire(`Posée à ${ecartEnClair(r.pose.w)} : c’est la place libre.`);
     else annoncer(`${item.label}, ${ecartEnClair(r.pose.y)} du sol.`);
   };
-  /** UN MUR DE CADRES : autour de ce milieu, au plus près. Trop grand, il le dit ; neuf, il se pose avec les cadres qui tiennent. */
-  const composerIci = (voulue: Composition, milieu: Place, rep: typeof reperes, retires: string[], avant: ObjectData[], neuf = false) => {
-    let libre = 0;
-    for (let n = voulue.nombre; n >= NOMBRE.min; n--) {
-      const essayee = { ...voulue, nombre: n };
+  /**
+   * UN MUR DE CADRES : autour de ce milieu, au plus près. Trop grand, l'app pose d'elle-même la
+   * composition la plus proche qui tient (« Il en faut 2,75 m » ne disait pas quoi faire), et le dit.
+   * `cle` : le réglage qu'on vient de toucher ; absent, la composition est neuve.
+   */
+  const composerIci = (voulue: Composition, milieu: Place, rep: typeof reperes, retires: string[], avant: ObjectData[], cle?: string) => {
+    for (const essayee of compositionsAEssayer(voulue, cle)) {
       const d = disposer(essayee);
       const r = premierePlace(face, { w: d.w, h: d.h, d: PROFONDEUR_DU_CADRE }, { x: milieu.x, y: milieu.y - d.h / 2 }, rep);
-      if (!r.pose) {
-        libre = Math.max(libre, r.libre);
-        if (neuf) continue;
-        break;
+      if (!r.pose) continue;
+      const telle = essayee.nombre === voulue.nombre && essayee.w === voulue.w && essayee.ecart === voulue.ecart;
+      // Ce qui tient est déjà là : rien ne se refait, et « Annuler » n'a rien de plus à défaire.
+      if (!telle && memeComposition(essayee, avant)) {
+        haptic('alerte');
+        return dire(phraseDeLaPlace(voulue, essayee, true));
       }
       const ensemble = ensembleDe(avant[0] ?? { attributes: [] }) ?? numeroNeuf('en');
       const poses = composer(essayee, r.pose, face, solY, ouvert.piece, { avant, ensemble, numero: () => numeroNeuf('mb') });
@@ -469,14 +473,14 @@ export function PoserAuMur({
       ecrireTous(poses, [...retires, ...avant.map((x) => x.id)].filter((id) => !gardes.has(id)));
       haptic('succes');
       setChoisi(`ensemble-${ensemble}`);
-      if (neuf) setTiroirOuvert('regler');
+      if (!cle) setTiroirOuvert('regler');
       ici.current = null;
-      if (n < voulue.nombre) dire(`Posé avec ${n} cadres : c’est la place libre.`);
-      else if (!neuf) direLeDeplacement({ x: milieu.x, y: milieu.y - d.h / 2 }, r.pose);
+      if (!telle) dire(phraseDeLaPlace(voulue, essayee, false));
+      else if (cle) direLeDeplacement({ x: milieu.x, y: milieu.y - d.h / 2 }, r.pose);
       return;
     }
     haptic('alerte');
-    dire(libre > 0.05 ? `Place libre : ${ecartEnClair(libre)}. Il en faut ${ecartEnClair(disposer(voulue).w)}.` : 'Pas la place sur ce mur.');
+    dire(!cle ? 'Pas la place ici : essayez un autre mur.' : cle === 'Format' ? 'Pas la place ici : essayez plus petit.' : 'Pas la place ici : essayez une autre disposition.');
   };
   const direLeDeplacement = (voulu: Place, p: Place) => {
     const l = Math.hypot(voulu.x - p.x, voulu.y - p.y);
@@ -494,7 +498,7 @@ export function PoserAuMur({
       if (verrou) return dire('Cet objet est verrouillé.');
       if ('cadres' in r) return ecrireTous(r.cadres);
       const p = poseSurLeMur(face, objet, solY);
-      return composerIci(r.composition, { x: p.x, y: p.y + p.h / 2 }, reperesDe(objet.modele, objet.id), [], cadres);
+      return composerIci(r.composition, { x: p.x, y: p.y + p.h / 2 }, reperesDe(objet.modele, objet.id), [], cadres, cle);
     }
     const r = appliquerLeReglage(objet, cle, valeur);
     const p0 = poseSurLeMur(face, objet, solY);
@@ -868,7 +872,7 @@ export function PoserAuMur({
                   haptic('leger');
                   if (!cadres) {
                     const p = poseSurLeMur(face, objet, solY);
-                    return composerIci(DEPART, { x: p.x, y: p.y + p.h / 2 }, reperesDe(ARTICLE).filter((x) => x.id !== objet.id), [objet.id], [], true);
+                    return composerIci(DEPART, { x: p.x, y: p.y + p.h / 2 }, reperesDe(ARTICLE).filter((x) => x.id !== objet.id), [objet.id], []);
                   }
                   ecrireTous(separer(cadres));
                   setChoisi(cadres[0].id);
