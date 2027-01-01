@@ -6,6 +6,23 @@ on:
 concurrency: { group: "essai-viser-${{ github.sha }}", cancel-in-progress: true }
 permissions: { contents: write }
 jobs:
+  cible:
+    if: contains(github.event.head_commit.message, '[cible]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - if: contains(github.event.head_commit.message, '[rouge]')
+        name: Sur l'ancien code
+        run: git checkout origin/tour8/ensemble -- src && (npx jest viserjuste 2>&1 | grep -v "^\s*at " | head -400 || true); git checkout HEAD -- src
+      - if: always()
+        run: npx tsc --noEmit; npx eslint --quiet $(git diff --name-only --diff-filter=d origin/tour8/ensemble...origin/tour8/viser-juste | grep -E '\.tsx?$')
+      - if: always()
+        run: npx jest viserjuste toucherouvre viserlemur doigtdunecote appuisduplan bandeaux annulerlafiche maj-plan2d dessinexemple murtouche baievide carteempiles meublesempiles motssouslesdoigts attributs
   suite:
     if: contains(github.event.head_commit.message, '[suite]')
     runs-on: ubuntu-24.04
