@@ -284,12 +284,13 @@ function plaque(a: Atelier, W: number, H: number, fenetres: P2[]) {
   const A = W / 2;
   const B = H / 2;
   const R = Math.min(R_PLAQUE, A, B);
-  const coin = 4;
+  // Huit centimètres, vus à deux mètres : deux pas au coin, deux au biseau. Une prise coûtait plus qu'un chevet.
+  const coin = 2;
   const bord = rectArrondi(A, B, R, coin);
   const nb = bord.n.map(([x, y]) => [x, y, 0] as V3);
   a.bande(en3(bord.p, 0), en3(bord.p, EP - BISEAU), nb, nb, 'laque', T.plaque);
-  // Le biseau : trois anneaux sur le quart de rond.
-  const S = 3;
+  // Le biseau : deux anneaux sur le quart de rond.
+  const S = 2;
   let avant = { p: en3(bord.p, EP - BISEAU), n: nb };
   for (let s = 1; s <= S; s++) {
     const phi = (s / S) * (Math.PI / 2);
@@ -360,7 +361,7 @@ function nu(a: Atelier, cx: number, cy: number, couleur: string = T.meca) {
 }
 
 /** Un disque plat, posé à `z` (une alvéole, un voyant, une vis). */
-function pastille(a: Atelier, cx: number, cy: number, r: number, z: number, mat: Matiere, couleur: string, n = 14) {
+function pastille(a: Atelier, cx: number, cy: number, r: number, z: number, mat: Matiere, couleur: string, n = 8) {
   a.polygone(en3(cercle(cx, cy, r, n), z), AVANT, mat, couleur);
 }
 
@@ -370,7 +371,7 @@ function pastille(a: Atelier, cx: number, cy: number, r: number, z: number, mat:
  * française au premier regard.
  */
 function prise(a: Atelier, cx: number, cy: number, calibre32 = false) {
-  const N = 40;
+  const N = 24;
   const ext = Array.from({ length: N }, (_, k) => bordDuCarre(cx, cy, FENETRE, (k / N) * Math.PI * 2));
   const bouche = cercle(cx, cy, R_PUITS, N);
   a.bande(en3(ext, Z_MECA), en3(bouche, Z_MECA), pareil(N, AVANT), pareil(N, AVANT), 'laque', T.meca);
@@ -393,7 +394,7 @@ function prise(a: Atelier, cx: number, cy: number, calibre32 = false) {
     return;
   }
   for (const dx of [-0.95, 0.95]) pastille(a, cx + dx, cy - 0.15, 0.27, Z_FOND + 0.015, 'noir', T.alveole);
-  a.tube([cx, cy + 1.0, Z_FOND], [cx, cy + 1.0, Z_MECA - 0.08], 0.24, 0.22, 'chrome', T.chrome, { seg: 10, bouts: 'haut' });
+  a.tube([cx, cy + 1.0, Z_FOND], [cx, cy + 1.0, Z_MECA - 0.08], 0.24, 0.22, 'chrome', T.chrome, { seg: 6, bouts: 'haut' });
 }
 
 /** La bascule d'un interrupteur : une touche qui couvre la fenêtre, légèrement inclinée. */

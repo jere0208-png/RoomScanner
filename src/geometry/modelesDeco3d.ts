@@ -5,7 +5,7 @@
  * tapis, une affiche sont des aplats de couleur posés à leur place ; une plante
  * est faite de ses vraies feuilles, à la forme de son espèce.
  */
-import { attribut, borne, tapisBerbere, deplacer, composer, tourner, type Atelier, type Commande, type Gabarit, type Matiere } from './modeles3d';
+import { attribut, borne, tapisBerbere, etoffePlissee, deplacer, composer, tourner, type Atelier, type Commande, type Gabarit, type Matiere } from './modeles3d';
 import { debout, galet, jonc, metalDe, boisDe, plateauLibre, type Fabrique, type P2, type Peau, type V3 } from './formes3d';
 import { METAUX, matiereDe } from './matieresAuChoix';
 import { ENCRE, TEINTES, tonDe } from './teintes';
@@ -48,7 +48,9 @@ const tapisAMotif: Fabrique = (a, { W, D, H }, c) => {
   // (u le long du tapis, v en travers) : un motif se dessine une fois, le tapis se tourne.
   const pan = (u0: number, u1: number, v0: number, v1: number, couleur: string, etage = 1) => (enLong ? rect(u0, u1, v0, v1, couleur, etage) : rect(v0, v1, u0, u1, couleur, etage));
   const poly = (pts: P2[], couleur: string, etage: number) => a.polygone(pts.map(([u, v]): V3 => (enLong ? [u, y + 0.0009 * etage, v] : [v, y + 0.0009 * etage, u])), [0, 1, 0], 'tissu', couleur);
-  if (motif === 'bordure') rect(-X + 0.1, X - 0.1, -Z + 0.1, Z - 0.1, fond);
+  // Uni ne veut pas dire nu : un galon cousu tout autour, et le champ d'un ton plus clair.
+  if (motif === 'uni') cadre(0.014, 0.011, tonDe(fond, estClair(fond) ? 0.84 : 1.3));
+  else if (motif === 'bordure') rect(-X + 0.1, X - 0.1, -Z + 0.1, Z - 0.1, fond);
   else if (motif === 'rayures') {
     const n = Math.max(5, Math.round((2 * L) / 0.16)) | 1;
     const p = (2 * L) / n;
@@ -84,10 +86,14 @@ const tapisAMotif: Fabrique = (a, { W, D, H }, c) => {
     losange(0, 0, ru * 0.3, rv * 0.3, clair, 4);
     for (const s of [-1, 1]) for (const t of [-1, 1]) losange(s * (L - 0.24) * 0.78, t * (l - 0.24) * 0.74, 0.07, 0.09, clair, 1);
   } else if (motif === 'jute') {
-    // Des tresses cousues bord à bord.
-    const n = Math.round((2 * l) / 0.1);
-    const p = (2 * l) / n;
-    for (let k = 1; k < n; k++) pan(-L, L, -l + k * p - 0.004, -l + k * p + 0.004, trait);
+    // Des tresses cousues bord à bord : une sur deux plus claire, un fil d'ombre entre elles, un galon autour.
+    const g = 0.035;
+    const n = Math.round((2 * (l - g)) / 0.075);
+    const p = (2 * (l - g)) / n;
+    const [clair, ombre] = estClair(fond) ? [1.07, 0.84] : [1.25, 0.7];
+    for (let k = 0; k < n; k++) pan(-L + g, L - g, -l + g + k * p + (k ? 0.003 : 0), -l + g + (k + 1) * p, tonDe(fond, k % 2 ? 1 : clair));
+    for (let k = 1; k < n; k++) pan(-L + g, L - g, -l + g + k * p, -l + g + k * p + 0.003, tonDe(fond, ombre));
+    cadre(g - 0.004, 0.004, tonDe(fond, ombre));
   }
 };
 
@@ -123,18 +129,6 @@ const tapisGalet: Fabrique = (a, { W, D, H }, c) => {
 
 // --------------------------------------------------------- rideaux et stores
 
-/** Un pan d'étoffe plissé, des deux côtés. `plis` par mètre, `amp` leur profondeur. */
-function pan(a: Atelier, x0: number, x1: number, y0: number, y1: number, z: number, amp: number, plis: number, mat: Matiere, couleur: string, pas = 5) {
-  const n = Math.max(2, Math.round(plis));
-  const N = n * pas;
-  const l = Array.from({ length: N + 1 }, (_, k): [number, number, number, number, number] => {
-    const t = (k / N) * n * Math.PI * 2;
-    return [x0 + ((x1 - x0) * k) / N, z + Math.cos(t) * amp, (-Math.sin(t) * amp * n * Math.PI * 2) / (x1 - x0), -1, 0.87 - 0.13 * Math.cos(t)];
-  });
-  a.nappe(l, y0, y1, mat, couleur);
-  a.nappe(l.map(([x, zz, nx, nz]) => [x, zz + 0.002, -nx, -nz, 1]), y0, y1, mat, couleur);
-}
-
 /** La part de la fenêtre que couvre chaque pan. */
 const COUVRE: Record<string, number> = { ouverts: 0.17, mi: 0.32, fermes: 0.502 };
 
@@ -148,8 +142,8 @@ function tringle(a: Atelier, W: number, y: number, z: number, c: Commande) {
 const rideauxAuChoix = (voilage: 'seul' | 'derriere' | 'sans'): Fabrique => (a, { W, D, H }, c) => {
   const seul = voilage === 'seul';
   const double = voilage === 'derriere';
-  const matiere: Matiere = attribut(c, 'Etoffe') === 'velours' ? 'velours' : 'tissu';
-  const tissu = c.teinte ?? (seul ? TEINTES.linge : double ? tonDe('#B9AE9E', 0.93) : TEINTES.ecru);
+  const matiere: Matiere = attribut(c, 'Etoffe') === 'velours' ? 'velours' : 'voile';
+  const tissu = c.teinte ?? (seul ? TEINTES.linge : double ? '#B9AE9E' : TEINTES.ecru);
   const part = COUVRE[attribut(c, 'Ouverture') ?? (seul ? 'fermes' : 'mi')] ?? COUVRE.mi;
   const yT = H - 0.018;
   const zAv = double ? -D / 2 + D * 0.3 : 0;
@@ -160,11 +154,11 @@ const rideauxAuChoix = (voilage: 'seul' | 'derriere' | 'sans'): Fabrique => (a, 
     // Ouvert, le tissu se serre : autant de plis, sur moins de largeur.
     const l = W * part;
     const n = Math.max(4, Math.round(W * 0.5 * plis * (part > 0.4 ? 1 : 0.72)));
-    pan(a, s < 0 ? -W / 2 : W / 2 - l, s < 0 ? -W / 2 + l : W / 2, bas, yT - 0.012, zAv, amp, n, matiere, tissu, seul ? 4 : 5);
+    etoffePlissee(a, s < 0 ? -W / 2 : W / 2 - l, s < 0 ? -W / 2 + l : W / 2, bas, yT - 0.012, zAv, amp, n, matiere, tissu, c.hasard, seul ? 4 : 5);
   }
   tringle(a, W, yT, zAv, c);
   if (double) {
-    pan(a, -W / 2 + 0.02, W / 2 - 0.02, 0.012, yT - 0.02, D / 2 - D * 0.16, D * 0.13, W * 10, 'linge', TEINTES.linge, 4);
+    etoffePlissee(a, -W / 2 + 0.02, W / 2 - 0.02, 0.012, yT - 0.02, D / 2 - D * 0.16, D * 0.13, W * 10, 'voile', TEINTES.linge, c.hasard, 4);
     a.tube([-W / 2 + 0.01, yT - 0.012, D / 2 - D * 0.16], [W / 2 - 0.01, yT - 0.012, D / 2 - D * 0.16], 0.006, 0.006, 'laque', TEINTES.laque, { seg: 6 });
   }
 };
@@ -179,7 +173,7 @@ const storeEnrouleur: Fabrique = (a, { W, D, H }, c) => {
   a.boite(-W / 2, W / 2, H - hC, H, -D / 2, D / 2, 'laque', TEINTES.laque, { r: [0, 0.02, 0.02], seg: 2 });
   const y = (H - hC) * (1 - descente(c, 0.6));
   const z = D / 2 - 0.026;
-  a.boite(-W / 2 + 0.014, W / 2 - 0.014, y, H - hC + 0.002, z - 0.0015, z + 0.0015, 'tissu', toile, { sans: ['haut'] });
+  a.boite(-W / 2 + 0.014, W / 2 - 0.014, y, H - hC + 0.002, z - 0.0015, z + 0.0015, 'voile', toile, { sans: ['haut'] });
   a.boite(-W / 2 + 0.012, W / 2 - 0.012, y - 0.001, y + 0.026, z - 0.009, z + 0.009, 'laque', TEINTES.laque, { r: [0, 0.006, 0.006] });
   a.boite(-W / 2 + 0.004, -W / 2 + 0.008, 0, H - hC, z - 0.002, z + 0.002, 'laque', TEINTES.pierre);
 };
@@ -560,14 +554,14 @@ const olivier: Fabrique = (a, g, c) => {
     jonc(a, courbe([0.004, yB - 0.03, 0], [Math.cos(t) * r * 0.25, yB + ry * 0.5, Math.sin(t) * r * 0.25], [Math.cos(t) * r * 0.72, yB + ry * 2 * v, Math.sin(t) * r * 0.72], 3), 0.006, 'bois', '#8C7A66', { seg: 4 });
   }
   const verts = [tonDe('#93A283', 0.87), '#93A283', tonDe('#93A283', 0.75)];
-  for (let k = 0; k < 230; k++) {
+  for (let k = 0; k < 330; k++) {
     const t = c.hasard() * Math.PI * 2;
     const v = Math.acos(1 - 2 * c.hasard());
     const s = 0.45 + 0.55 * Math.sqrt(c.hasard());
     const d: V3 = [Math.sin(v) * Math.cos(t), Math.cos(v), Math.sin(v) * Math.sin(t)];
-    const long = 0.09 + c.hasard() * 0.05;
+    const long = 0.1 + c.hasard() * 0.055;
     const base = dansLaCaisse(g, [d[0] * (r - 0.03) * s, cy + d[1] * ry * s, d[2] * (r - 0.03) * s], long + 0.006);
-    a.feuille(base, [d[0] + (c.hasard() - 0.5), d[1] * 0.5 + 0.5 - c.hasard(), d[2] + (c.hasard() - 0.5)], [0, 1, 0], long, long * 0.4, verts[k % 3]);
+    a.feuille(base, [d[0] + (c.hasard() - 0.5), d[1] * 0.5 + 0.5 - c.hasard(), d[2] + (c.hasard() - 0.5)], [0, 1, 0], long, long * 0.36, verts[k % 3]);
   }
 };
 

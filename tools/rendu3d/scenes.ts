@@ -1,0 +1,84 @@
+/**
+ * LES SCÈNES DES PLANCHES : un article du catalogue dans une petite pièce, ou un logement tout prêt,
+ * en nombres, tels que « Visiter » et la maquette les envoient (voir `Exploration`, `Iso3DView`).
+ */
+import { appartementExemple, baie, couperLesMurs, meuble, mur, porteur, assembler, type PlanPret } from '../../src/data/exemple';
+import { logementPret, type CleDeLogement } from '../../src/data/logements';
+import { groupesDesAppareils, habillerLesTableaux } from '../../src/geometry/appareils3d';
+import { mixHex } from '../../src/geometry/appearance';
+import { CATALOG_ITEMS, catalogItem } from '../../src/geometry/catalogue';
+import { RAIL_VIDE } from '../../src/geometry/existant';
+import { affinerSousLesLampes } from '../../src/geometry/flaques';
+import { baiesDuJour } from '../../src/geometry/jourvisite';
+import { foyersDeLaScene, foyersEnNombres } from '../../src/geometry/lumieres';
+import { maillageDeLaMaquette } from '../../src/geometry/maquette3d';
+import { maillageDesMeubles, modeleDe } from '../../src/geometry/modeles3d';
+import { buildScene } from '../../src/geometry/scene3d';
+import { roomParts } from '../../src/geometry/floorplan';
+import { maillageDeLaVisite } from '../../src/geometry/visite3d';
+import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../../src/ui/maquette';
+
+const FOND = mixHex('#8CC4F0', '#FFFFFF', 0.55);
+const options = (p: PlanPret, mur: string) => ({
+  palette: { ...MAQUETTE, wallInside: mur, door: '#E0A040', window: '#8CC4F0', passage: '#4A7BD0' },
+  colorOpenings: false, showSurfaces: true, showTextures: true, floors: {}, rooms: p.rooms, fixtures: p.fixtures, ceiling: p.ceiling,
+  matieres: matieresDesSols(p.rooms as never), plinthes: plinthesDesPieces(p.rooms as never), peintures: {}, sols: {}, accents: {},
+});
+
+export function visite(p: PlanPret) {
+  const { faces, meubles, appareils, ouvrages } = buildScene(p.walls, p.openings, p.objects, { ...options(p, '#F6F1E8'), plafonds: true } as never);
+  const foyers = foyersDeLaScene(appareils ?? []);
+  const m = maillageDeLaVisite(faces, { sansMeubles: true });
+  return { maillage: m.maillage, aretes: m.aretes, sols: m.sols, baies: baiesDuJour(p.walls, p.openings, p.rooms as never), foyers: foyersEnNombres(foyers), jardin: false, fond: FOND,
+    meubles: affinerSousLesLampes(maillageDesMeubles(meubles ?? [], [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], RAIL_VIDE), true), ...(ouvrages ?? [])], true), foyers) };
+}
+export function maquette(p: PlanPret) {
+  const { faces, meubles, appareils, ouvrages } = buildScene(p.walls, p.openings, p.objects, options(p, '#FFFCF6') as never);
+  const m = maillageDeLaMaquette(faces, { sansMeubles: true });
+  return { maillage: m.maillage, orientes: m.orientes, ecorche: m.ecorche, legers: m.legers, aretes: m.aretes, sols: m.sols, fond: '#FFFFFF',
+    meubles: maillageDesMeubles(meubles ?? [], [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], RAIL_VIDE), true), ...(ouvrages ?? [])], false) };
+}
+export const logement = (cle: string): PlanPret => (cle === 'exemple' ? appartementExemple() : logementPret(cle as CleDeLogement));
+export const articles = () => CATALOG_ITEMS.map((i) => ({ cle: i.key, nom: i.label, categorie: i.category, w: i.w, d: i.d, h: i.h, base: i.base ?? 0 }));
+
+/** L'article au milieu d'un mur de 5 m (ou de quoi le loger), la fenêtre à sa gauche. `carrele` : une pièce d'eau. */
+export function articleSeul(cle: string) {
+  const i = catalogItem(cle)!;
+  const L = Math.max(4.4, i.w + 2.6), P = Math.max(4, i.d + 2.6), n = 0.07;
+  const eau = /sink|bathtub|toilet|washer|dryer|stove|oven|refrigerator|dishwasher/.test(i.category) || /cuisine|meubleBas|meubleHaut|ilot|hotte|Sdb|Wc/i.test(cle);
+  const seul = /^(table|tapis|piscine|spa|voiture|parasol)$/.test(i.category) && !/bureau|console|coiffeuse|secretaire/i.test(cle);
+  const o = meuble(cle, L / 2, seul ? P / 2 - 0.3 : n + i.d / 2 + 0.002, 2);
+  const p = assembler({
+    walls: couperLesMurs([porteur(mur('n', 0, 0, L, 0)), porteur(mur('e', L, 0, L, P)), porteur(mur('s', L, P, 0, P)), porteur(mur('o', 0, P, 0, 0))]),
+    openings: [baie('f', 'window', 0, 0.5, 0, 2.1, 1.35, 0.9), baie('p', 'door', L, P - 1.2, L, P - 0.37, 2.04)],
+    portes: { p: { dans: 'P', pivot: 'a' } }, pieces: [{ nom: eau ? 'Cuisine' : 'Séjour', kind: (eau ? 'kitchen' : 'living') as never, ici: { x: L / 2, z: P / 2 } }], objects: [o],
+  });
+  const m = modeleDe({ id: o.id, category: i.category, modele: cle, width: i.w, depth: i.d, height: i.h, cx: 0, cz: 0, yaw: 0, yb: 0 } as never);
+  const t = o.transform;
+  return { scene: visite({ ...p, fixtures: [], ceiling: [] } as PlanPret), triangles: m.triangles, lots: m.groupes.length, centre: [t[12], (i.base ?? 0) + i.h / 2, t[14]], taille: [i.w, i.h, i.d], piece: [L, P] };
+}
+
+/** D'où regarder chaque pièce : à hauteur d'œil, de l'endroit dégagé d'où l'on voit le plus de ses meubles. */
+export function vues(cle: string): [string, number[], number[]][] {
+  const p = logement(cle);
+  const objets = p.objects.map((o) => ({ x: o.transform[12], y: o.transform[13], z: o.transform[14], c: o.transform[0], s: o.transform[2], w: o.width, d: o.depth ?? 0.5, h: o.height }));
+  const dans = (pts: { x: number; z: number }[], x: number, z: number) => pts.reduce((v, a, k) => { const b = pts[(k + 1) % pts.length]; return a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x ? !v : v; }, false);
+  return roomParts(p.walls, p.rooms as never).flatMap((r, rang): [string, number[], number[]][] => {
+const pts = r.surface?.pts ?? [];
+    if (pts.length < 3) return [];
+    const [xs, zs] = [pts.map((q) => q.x), pts.map((q) => q.z)];
+    const ici = objets.filter((o) => dans(pts, o.x, o.z));
+    if (ici.length < 2) return [];
+    let mieux = { note: -1, oeil: [0, 0], vers: [0, 0] };
+    for (let x = Math.min(...xs) + 0.35; x < Math.max(...xs); x += 0.2) for (let z = Math.min(...zs) + 0.35; z < Math.max(...zs); z += 0.2) {
+      if (![[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].every(([a, b]) => dans(pts, x + a, z + b))) continue;
+      if (ici.some((o) => { const [dx, dz] = [x - o.x, z - o.z]; return Math.abs(dx * o.c - dz * o.s) < o.w / 2 + 0.3 && Math.abs(dx * o.s + dz * o.c) < o.d / 2 + 0.3; })) continue;
+      for (let t = 0; t < 24; t++) {
+        const [cx, cz] = [Math.cos((t * Math.PI) / 12), Math.sin((t * Math.PI) / 12)];
+        const note = ici.reduce((n, o) => { const [dx, dz] = [o.x - x, o.z - z]; const l = Math.hypot(dx, dz); return (dx * cx + dz * cz) / l > 0.84 && l > 1.1 ? n + (o.w * Math.max(o.h, o.d)) / Math.sqrt(l) + 0.15 : n; }, 0);
+        if (note > mieux.note) mieux = { note, oeil: [x, z], vers: [x + cx * 2.5, z + cz * 2.5] };
+      }
+    }
+    return mieux.note < 0.6 ? [] : [[`${rang}`, [mieux.oeil[0], 1.55, mieux.oeil[1]], [mieux.vers[0], 0.85, mieux.vers[1]]]];
+  });
+}

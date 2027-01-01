@@ -547,16 +547,93 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     """
 
   /*
-    UN COUSSIN A UN DESSUS ET UN DESSOUS. Le dessus d'une assise bute sur le
-    plafond de couleur, et la face avant n'en était pas loin : le canapé se
-    lisait comme un bloc. Le tissu perd un dixième de sa clarté sur ce qui ne
-    regarde pas le ciel, avant le plafond : le dessus garde la sienne.
+    CE QUE VOIT UN REFLET (01/01/2027, « un vrai rendu pour se projeter ») : la pièce,
+    calculée sur place, sans image ni second rendu. Un sol, des murs et leur plinthe, un
+    plafond, une fenêtre à croisée, chacun à sa vraie hauteur : on part du point qui brille,
+    on suit le renvoi jusqu'à un mur à 2,60 m, et l'on regarde à quelle hauteur il tombe.
+    Le reflet glisse donc quand on marche, comme dans une vraie vitre. `rugueux` le floute ;
+    `eclat` dit de combien la fenêtre perce. Le banc web porte les mêmes lignes (`PIECE`,
+    tools/essai-web/doublures/rendu-visite.js) : on les change ensemble.
+  */
+  private static let pieceVue = """
+    float3 versOeil = normalize(_surface.view);
+    float3 normaleVue = normalize(_surface.normal);
+    float3 lieu = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
+    float3 renvoi = normalize((scn_frame.inverseViewTransform * float4(reflect(-versOeil, normaleVue), 0.0)).xyz);
+    float plat = max(length(renvoi.xz), 0.05);
+    float2 cap = renvoi.xz / plat;
+    float haut = lieu.y + renvoi.y * 2.6 / plat;
+    float flou = 0.02 + 2.2 * rugueux * rugueux;
+    float pan = smoothstep(-0.02 - flou, 0.02 + flou, abs(cap.x) - abs(cap.y));
+    float3 piece = mix(float3(0.46, 0.33, 0.22), float3(0.78, 0.76, 0.72) * mix(0.90, 1.0, pan), smoothstep(-flou, flou, haut));
+    piece = mix(piece, float3(0.93, 0.92, 0.90), smoothstep(2.5 - flou, 2.5 + flou, haut));
+    piece += 0.14 * (1.0 - smoothstep(0.02, 0.10, rugueux)) * smoothstep(-0.01, 0.01, haut) * (1.0 - smoothstep(0.07, 0.09, haut));
+    float ecart = abs(dot(cap, float2(-0.82, 0.57))) * 2.6;
+    float baie = (1.0 - smoothstep(0.62 - flou, 0.62 + flou, ecart)) * smoothstep(0.95 - flou, 0.95 + flou, haut) * (1.0 - smoothstep(2.1 - flou, 2.1 + flou, haut));
+    baie *= mix(smoothstep(0.02, 0.05, ecart), 1.0, clamp(flou * 8.0, 0.0, 1.0));
+    piece += baie * eclat;
+    """
+
+  /// UN MIROIR MONTRE UNE PIÈCE. Son tain nu sortait en aplat gris-bleu : une tôle au mur.
+  private static let nuanceurMiroir = """
+    #pragma body
+    float rugueux = 0.0;
+    float eclat = 0.9;
+    \(pieceVue)
+    _output.color.rgb = min(float3(1.0), piece * float3(0.90, 0.93, 0.93));
+    """
+
+  /*
+    L'ÉPAULE DU BLANC. Le plafond de couleur coupait net : deux plis d'une couette, le
+    dessus et le chant d'un plateau butaient tous sur le même ton, et la forme se perdait.
+    Passé huit dixièmes de la teinte, la clarté monte de moins en moins, sans jamais
+    franchir les 15 % voulus par le patron : chaque pan garde son ton.
+  */
+  private static let epaule = """
+    float3 poids = float3(0.30, 0.59, 0.11);
+    float part = dot(_output.color.rgb, poids) / max(dot(_surface.diffuse.rgb, poids), 0.001);
+    if (part > 0.8) _output.color.rgb *= (0.8 + 0.35 * (1.0 - exp(-(part - 0.8) / 0.35))) / part;
+    """
+
+  /*
+    CE QUI EST LISSE LUIT : plan de travail, laque, céramique, plaque, porte de four, écran.
+    Presque rien de face, davantage de biais, comme un vernis ; un mat (rugosité au-dessus
+    de 0,7) n'a rien. Un blanc en prend moitié moins : il ne doit pas éblouir.
+  */
+  private static let lustre = """
+    float rugueux = _surface.roughness;
+    float poli = clamp(1.25 - 1.8 * rugueux, 0.0, 1.0);
+    if (poli > 0.0) {
+      float eclat = 2.4;
+      \(pieceVue)
+      float vernis = 0.022 + (1.0 - rugueux) * 0.34 * pow(1.0 - clamp(dot(normaleVue, versOeil), 0.0, 1.0), 5.0);
+      float clarte = dot(_surface.diffuse.rgb, float3(0.30, 0.59, 0.11));
+      _output.color.rgb = mix(_output.color.rgb, piece, vernis * poli * (1.0 - 0.55 * clarte));
+    }
+    """
+  private static let nuanceurLustre = """
+    #pragma body
+    \(epaule)
+    \(lustre)
+    """
+
+  /*
+    UN COUSSIN A UN DESSUS, UN DEVANT ET UN CÔTÉ. Le canapé se lisait comme un bloc :
+    le tissu perd de sa clarté sur ce qui ne regarde pas le ciel, et ses deux flancs ne
+    prennent pas le même jour. Au bord des coussins, le poil du tissu accroche un filet de
+    clarté : c'est ce qui dit « étoffe » sans la moindre trame. Le plafond des 15 % demeure.
+    Un rideau (`voile`, modeles3d : rugosité 1) laisse passer le jour : il ne grise pas.
   */
   private static let nuanceurTissu = """
     #pragma body
     float3 normaleTissu = normalize((scn_frame.inverseViewTransform * float4(_surface.normal, 0.0)).xyz);
-    _output.color.rgb *= 0.90 + 0.10 * normaleTissu.y;
-    _output.color.rgb = min(_output.color.rgb, _surface.diffuse.rgb * 1.15 + _surface.emission.rgb);
+    _output.color.rgb *= 0.81 + 0.15 * normaleTissu.y + 0.09 * dot(normaleTissu.xz, float2(0.57, 0.82));
+    \(epaule)
+    float bord = 1.0 - clamp(dot(normalize(_surface.normal), normalize(_surface.view)), 0.0, 1.0);
+    _output.color.rgb += _surface.diffuse.rgb * 0.16 * bord * bord * bord;
+    _output.color.rgb = min(_output.color.rgb, _surface.diffuse.rgb * 1.15);
+    float voile = step(0.985, _surface.roughness);
+    _output.color.rgb = mix(_output.color.rgb, _surface.diffuse.rgb * 1.02, 0.72 * voile);
     """
 
   /*
@@ -564,11 +641,12 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     teinte (`jourDesSommets`), comme celui des murs ; les lampes fixes, faibles
     sur une face debout, la grisaient une seconde fois. Elles n'y gardent qu'un
     tiers de leur poids : assez pour le relief d'un cadre, sans jamais
-    dépasser la teinte.
+    dépasser la teinte. Le lustre vient par-dessus : une laque, une vasque luisent un peu.
   */
   private static let nuanceurMenuiserie = """
     #pragma body
     _output.color.rgb = min(mix(_surface.diffuse.rgb, _output.color.rgb, 0.35), _surface.diffuse.rgb);
+    \(lustre)
     """
 
   /*
@@ -2478,10 +2556,15 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     if code == 8 {
       m.shaderModifiers = [.fragment: Self.nuanceurMenuiserie]
     } else if metal > 0.3, metal < 0.99, [0, 7].contains(code) {
-      // Un miroir, lui, garde son tain.
       m.shaderModifiers = [.fragment: Self.nuanceurMetal]
-    } else if [0, 1, 2, 4, 7].contains(code) && metal < 0.5 {
-      m.shaderModifiers = [.fragment: code == 2 ? Self.nuanceurTissu : Self.nuanceurPlafondDesMeubles]
+    } else if code == 0, metal >= 0.99 {
+      m.shaderModifiers = [.fragment: Self.nuanceurMiroir]
+    } else if code == 2 {
+      m.shaderModifiers = [.fragment: Self.nuanceurTissu]
+    } else if [0, 1].contains(code) && metal < 0.5 {
+      m.shaderModifiers = [.fragment: Self.nuanceurLustre]
+    } else if [4, 7].contains(code) && metal < 0.5 {
+      m.shaderModifiers = [.fragment: Self.nuanceurPlafondDesMeubles]
     }
     return m
   }
@@ -2535,76 +2618,119 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     teinte.getRed(&r, green: &g, blue: &b, alpha: &a)
     let cle = "bois-\(entier(r * 255))-\(entier(g * 255))-\(entier(b * 255))"
     if let deja = Self.imagesDesSols.object(forKey: cle as NSString) { return deja }
-    let image = dessinerLeBois(teinte)
+    guard let image = dessinerLeBois(teinte) else { return nil }
     let cout: Int = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
     Self.imagesDesSols.setObject(image, forKey: cle as NSString, cost: cout)
     return image
   }
 
   /**
-   * QUATRE LAMES DE BOIS, à répéter. Dans une lame, tous les fils suivent la
-   * même onde — plus ample au cœur, presque droite aux bords : c'est le ramage
-   * d'une planche. Chaque onde fait un nombre entier de tours sur la longueur,
-   * l'image se raccorde donc à elle-même. Le tirage est fixe.
+   * LE FIL DU BOIS, UNE FOIS POUR TOUTES LES TEINTES. Quatre planches de 12,5 cm sur 2 m,
+   * en gris (160 : la teinte nue). Chacune est coupée dans un tronc : ses cernes sont les
+   * distances au cœur, la planche passe plus ou moins près, et le ramage en ogives vient
+   * de là. S'y ajoutent des fibres longues, et des pores courts. Tout boucle sur la
+   * longueur : l'image se raccorde à elle-même. Le tirage est fixe. Les traits parallèles
+   * d'avant rayaient les plateaux d'un papier peint.
    */
-  private static func dessinerLeBois(_ teinte: UIColor) -> UIImage {
-    let format = UIGraphicsImageRendererFormat.default()
-    format.scale = 1
-    format.preferredRange = .standard
-    format.opaque = true
-    let taille = CGSize(width: 1024, height: 512)
-    let noir = UIColor(red: 0, green: 0, blue: 0, alpha: 1)
-    return UIGraphicsImageRenderer(size: taille, format: format).image { ctx in
-      let c = ctx.cgContext
-      var graine: UInt64 = 0x2F_91D4_6A35_0C7B
-      func hasard() -> CGFloat {
-        graine = graine &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-        return CGFloat((graine >> 33) & 0xFF_FFFF) / CGFloat(0xFF_FFFF)
-      }
-      let tour: CGFloat = 2 * CGFloat.pi
-      let lame: CGFloat = taille.height / 4
-      let sombre = melange(teinte, noir, 0.42)
-      let clair = melange(teinte, .white, 0.3)
-      for r in 0..<4 {
-        let y0 = CGFloat(r) * lame
-        let zone = CGRect(x: 0, y: y0, width: taille.width, height: lame)
-        let ton: CGFloat = (hasard() - 0.5) * 0.1
-        let phase1: CGFloat = hasard() * tour
-        let phase2: CGFloat = hasard() * tour
-        let onde1: CGFloat = 5 + hasard() * 9
-        let onde2: CGFloat = 2 + hasard() * 4
-        let coeur: CGFloat = 0.25 + hasard() * 0.5
-        c.saveGState()
-        c.clip(to: zone)
-        c.setFillColor((ton >= 0 ? melange(teinte, .white, ton) : melange(teinte, noir, -ton)).cgColor)
-        c.fill(zone)
-        for k in 0..<34 {
-          let part: CGFloat = (CGFloat(k) + hasard()) / 34
-          let ecart: CGFloat = abs(part - coeur)
-          let large = k % 6 == 0
-          let fonce = hasard() < 0.76
-          let force: CGFloat = large ? 0.05 + hasard() * 0.05 : 0.07 + hasard() * 0.13
-          let trait: CGFloat = large ? 7 + hasard() * 9 : 0.7 + hasard() * 1.7
-          let ampleur: CGFloat = 0.35 + 1.5 * max(0, 0.5 - ecart)
-          c.setStrokeColor((fonce ? sombre : clair).withAlphaComponent(force).cgColor)
-          c.setLineWidth(trait)
-          c.beginPath()
-          var x: CGFloat = 0
-          while x <= taille.width {
-            let t: CGFloat = tour * x / taille.width
-            let o1: CGFloat = onde1 * CGFloat(sin(Double(t + phase1)))
-            let o2: CGFloat = onde2 * CGFloat(sin(Double(3 * t + phase2)))
-            let q = CGPoint(x: x, y: y0 + part * lame + ampleur * (o1 + o2))
-            if x == 0 { c.move(to: q) } else { c.addLine(to: q) }
-            x += 16
-          }
-          c.strokePath()
-        }
-        c.setFillColor(sombre.withAlphaComponent(0.18).cgColor)
-        c.fill(CGRect(x: 0, y: y0, width: taille.width, height: 1.5))
-        c.restoreGState()
+  private static let filDuBois: [UInt8] = {
+    let L = 1024
+    let H = 128
+    let tour: Float = 2 * Float.pi
+    var graine: UInt64 = 0x2F_91D4_6A
+    func hasard() -> Float {
+      graine = graine &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+      return Float((graine >> 33) & 0xFF_FFFF) / Float(0xFF_FFFF)
+    }
+    /// Un bruit doux à `n` bosses le long du fil, qui boucle.
+    func fibre(_ n: Int) -> [Float] {
+      let r: [Float] = (0..<n).map { _ in hasard() }
+      return (0..<L).map { x in
+        let q: Float = Float(x) / Float(L) * Float(n)
+        let i = Int(q)
+        let t: Float = q - Float(i)
+        let a: Float = r[i % n]
+        let b: Float = r[(i + 1) % n]
+        return a + (b - a) * t * t * (3 - 2 * t)
       }
     }
+    var sortie = [UInt8](repeating: 160, count: L * H * 4)
+    for p in 0..<4 {
+      let ton: Float = (hasard() - 0.5) * 0.10
+      let coeur: Float = 0.2 + 0.6 * hasard()
+      let p1: Float = hasard() * tour
+      let p2: Float = hasard() * tour
+      let p3: Float = hasard() * tour
+      let p4: Float = hasard() * tour
+      let cernes: Float = 11 + 5 * hasard()
+      var ecart = [Float](repeating: 0, count: L)
+      var creux = [Float](repeating: 0, count: L)
+      for x in 0..<L {
+        let u: Float = Float(x) / Float(L) * tour
+        ecart[x] = 0.05 * sinf(u + p1) + 0.02 * sinf(3 * u + p2)
+        let c: Float = 0.30 + 0.24 * sinf(u + p3) + 0.05 * sinf(2 * u + p4)
+        creux[x] = c * c
+      }
+      for y in 0..<H {
+        let v: Float = Float(y) / Float(H)
+        let longue = fibre(6)
+        let moyenne = fibre(22)
+        let courte = fibre(90)
+        let force: Float = 0.5 + 0.5 * hasard()
+        let joint: Float = y < 1 ? 0.08 : 0
+        for x in 0..<L {
+          let e: Float = v - coeur + ecart[x]
+          let rayon: Float = sqrtf(e * e + creux[x]) * cernes + 0.10 * longue[x]
+          let a: Float = rayon - floorf(rayon)
+          let cerne: Float = a * a * a * (1 - max(0, (a - 0.92) / 0.08))
+          let pore: Float = force * max(0, courte[x] - 0.62) / 0.38
+          var k: Float = ton + 0.015 - 0.085 * cerne - 0.08 * pore - joint
+          k -= 0.06 * (longue[x] - 0.5)
+          k -= 0.06 * (moyenne[x] - 0.5)
+          sortie[(p * H + y) * L + x] = UInt8(max(0, min(255, 160 + k * 400)))
+        }
+      }
+    }
+    return sortie
+  }()
+
+  /// Le fil, dans une teinte : trois tables de 256 tons, puis un point après l'autre.
+  private static func dessinerLeBois(_ teinte: UIColor) -> UIImage? {
+    var r: CGFloat = 0
+    var v: CGFloat = 0
+    var b: CGFloat = 0
+    var a: CGFloat = 0
+    teinte.getRed(&r, green: &v, blue: &b, alpha: &a)
+    let c: [Float] = [Float(r), Float(v), Float(b)]
+    // Un creux du fil tire vers le brun : le bleu s'y perd avant le rouge.
+    let brun: [Float] = [0.712, 0.824, 0.904]
+    let tables: [[UInt8]] = (0..<3).map { q in
+      (0..<256).map { g in
+        let k: Float = (Float(g) - 160) / 400
+        let gain: Float = k >= 0 ? 1 + k : 1 + k * 1.6 * brun[q]
+        return UInt8(max(0, min(255, 255 * c[q] * gain)))
+      }
+    }
+    let fil = filDuBois
+    let n = fil.count
+    var points = [UInt8](repeating: 255, count: n * 4)
+    points.withUnsafeMutableBufferPointer { sortie in
+      fil.withUnsafeBufferPointer { entree in
+        for i in 0..<n {
+          let g = Int(entree[i])
+          sortie[i * 4] = tables[0][g]
+          sortie[i * 4 + 1] = tables[1][g]
+          sortie[i * 4 + 2] = tables[2][g]
+        }
+      }
+    }
+    guard let fournisseur = CGDataProvider(data: Data(points) as CFData),
+      let espace = CGColorSpace(name: CGColorSpace.sRGB),
+      let image = CGImage(
+        width: 1024, height: 512, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4096,
+        space: espace, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+        provider: fournisseur, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    else { return nil }
+    return UIImage(cgImage: image)
   }
 
   /*

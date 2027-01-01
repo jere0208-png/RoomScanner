@@ -4,6 +4,7 @@
  * à part (`matieresAuChoix`).
  */
 import { TEINTES, literie, deplacer, tiroirs, bouton, type Atelier, type Commande, type Gabarit } from './modeles3d';
+import { tonDe } from './teintes';
 import { boisDe, cannele, cintre, galet, housseDe, jonc, metalDe, plateauDe, plateauLibre, type Fabrique, type Peau, type V3 } from './formes3d';
 
 // ------------------------------------------------------------------ les lits
@@ -197,9 +198,36 @@ const tableCannelee: Fabrique = (a, { W, D, H }, c) => {
   a.tour([[W * k * 0.94, 0, true], [W * k * 0.94, 0.02, true]], 0, 0, 'noir', TEINTES.noir, { seg: 28, sz: D / W });
 };
 
+/**
+ * LES VEINES D'UN MARBRE, tracées sur son dessus : trois coulées de biais, fines, qui se
+ * brisent et s'amincissent. `dedans` dit si un point est sur le plateau. Seul un plateau de
+ * marbre en a : sans elles, il se lisait comme une laque grise.
+ */
+function veiner(a: Atelier, c: Commande, [mat, couleur]: Peau, y: number, W: number, D: number, dedans: (x: number, z: number) => boolean) {
+  if (mat !== 'pierre') return;
+  const g = Math.max(W, D);
+  for (let v = 0; v < 4; v++) {
+    const ang = 0.55 + (c.hasard() - 0.5) * 0.5;
+    const [dx, dz] = [Math.cos(ang), Math.sin(ang)];
+    let [x, z] = [-dx * g * 0.62 - dz * g * (v - 1.5) * 0.27, -dz * g * 0.62 + dx * g * (v - 1.5) * 0.27];
+    const fin = v % 2 ? 0.0022 : 0.0042;
+    let w = fin * (0.4 + 0.6 * c.hasard());
+    for (let k = 0; k < 15; k++) {
+      const b = (c.hasard() - 0.5) * 1.1;
+      const q = g * 0.085;
+      const [xx, zz] = [x + (dx - dz * b) * q, z + (dz + dx * b) * q];
+      const ww = fin * (0.3 + 0.7 * c.hasard());
+      if (dedans(x, z) && dedans(xx, zz)) a.polygone([[x - dz * w, y, z + dx * w], [xx - dz * ww, y, zz + dx * ww], [xx + dz * ww, y, zz - dx * ww], [x + dz * w, y, z - dx * w]], [0, 1, 0], mat, tonDe(couleur, v % 2 ? 0.86 : 0.78));
+      [x, z, w] = [xx, zz, ww];
+    }
+  }
+}
+
 /** LE PIED CENTRAL : un plateau de pierre sur un pied laqué qui s'évase. */
 const tablePiedCentral: Fabrique = (a, { W, D, H }, c) => {
-  disque(a, W, D, H - 0.022, H, plateauDe(c, 'marbre'), 48, 0.008);
+  const marbre = plateauDe(c, 'marbre');
+  disque(a, W, D, H - 0.0232, H - 0.0012, marbre, 48, 0.008);
+  veiner(a, c, marbre, H - 0.0002, W, D, (x, z) => Math.hypot(x / (W / 2), z / (D / 2)) < 0.96);
   const [m, h] = metalDe(c, 'blanc');
   const R = Math.min(W, D) * 0.27;
   a.tour([[R, 0, true], [R, 0.008], [R * 0.9, 0.018], [R * 0.45, 0.05], [R * 0.2, 0.13], [0.042, H * 0.34], [0.036, H * 0.58], [0.05, H * 0.84], [0.11, H - 0.022]], 0, 0, m, h, { seg: 28 });
@@ -267,7 +295,8 @@ const tableBloc: Fabrique = (a, { W, D, H }, c) => {
   const l = W * 0.62;
   const bloc = (x0: number, x1: number, z0: number, z1: number, h: number, q: Peau) => {
     a.boite(x0 + 0.03, x1 - 0.03, 0, 0.025, z0 + 0.03, z1 - 0.03, 'noir', TEINTES.noir, { sans: ['haut', 'bas'] });
-    a.boite(x0, x1, 0.025, h, z0, z1, q[0], q[1], { r: 0.006, seg: 2 });
+    a.boite(x0, x1, 0.025, h - 0.0012, z0, z1, q[0], q[1], { r: 0.012, seg: 2 });
+    a.avec(deplacer((x0 + x1) / 2, 0, (z0 + z1) / 2), () => veiner(a, c, q, h - 0.0002, x1 - x0, z1 - z0, (x, z) => Math.abs(x) < (x1 - x0) / 2 - 0.014 && Math.abs(z) < (z1 - z0) / 2 - 0.014));
   };
   bloc(W / 2 - l, W / 2, -D / 2 + D * 0.12, D / 2, H, peau);
   bloc(-W / 2, W / 2 - l - 0.012, -D / 2, D / 2 - D * 0.3, H * 0.74, c.teinte || c.dessus ? peau : boisDe(c, 'naturel'));
