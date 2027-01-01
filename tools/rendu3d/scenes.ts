@@ -8,6 +8,7 @@ import { groupesDesAppareils, habillerLesTableaux } from '../../src/geometry/app
 import { mixHex } from '../../src/geometry/appearance';
 import { CATALOG_ITEMS, catalogItem } from '../../src/geometry/catalogue';
 import { RAIL_VIDE } from '../../src/geometry/existant';
+import { rendreLeMeuble } from '../../src/geometry/vignette3d';
 import { affinerSousLesLampes } from '../../src/geometry/flaques';
 import { baiesDuJour } from '../../src/geometry/jourvisite';
 import { foyersDeLaScene, foyersEnNombres } from '../../src/geometry/lumieres';
@@ -72,7 +73,8 @@ export function articleSeul(cle: string) {
   });
   const m = modeleDe({ id: o.id, category: i.category, modele: cle, width: i.w, depth: i.d, height: i.h, cx: 0, cz: 0, yaw: 0, yb: 0 } as never);
   const t = o.transform;
-  return { scene: visite({ ...p, fixtures: [], ceiling: [] } as PlanPret), triangles: m.triangles, lots: m.groupes.length, centre: [t[12], (i.base ?? 0) + i.h / 2, t[14]], taille: [i.w, i.h, i.d], piece: [L, P] };
+  const lampe = [{ id: 'l', kind: 'dcl', at: { x: L / 2, z: P / 2 } }];
+  return { scene: visite({ ...p, fixtures: [], ceiling: [] } as PlanPret), soir: () => visite({ ...p, fixtures: [], ceiling: lampe } as never), maquette: () => maquette({ ...p, fixtures: [], ceiling: [] } as PlanPret), vignette: (l: number, h: number) => rendreLeMeuble({ key: cle, category: i.category, w: i.w, d: i.d, h: i.h } as never, l, h), triangles: m.triangles, lots: m.groupes.length, centre: [t[12], (i.base ?? 0) + i.h / 2, t[14]], taille: [i.w, i.h, i.d], piece: [L, P] };
 }
 
 /** D'où regarder chaque pièce : à hauteur d'œil, de l'endroit dégagé d'où l'on voit le plus de ses meubles. */
