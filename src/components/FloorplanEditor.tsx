@@ -4702,7 +4702,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       if (sol && sol.length >= 3) {
         const centre = poleDe({ contour: sol, depart: { x: sol.reduce((t, q) => t + q.x, 0) / sol.length, z: sol.reduce((t, q) => t + q.z, 0) / sol.length } });
         const libre = ecartAuTrait(mapping.toPx(centre), [...sol, sol[0]].map(mapping.toPx));
-        if (ecart > Math.max(8, libre / 2)) return false;
+        if (ecart > libre / 2) return false;
       }
     }
     sien.choisir();
@@ -4736,6 +4736,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const frole = (x: CibleDuPlan) => x.ecart !== undefined && x.ecart > 1;
     const plusPres = Math.min(...ici.map((x) => x.ecart ?? Infinity));
     const surUnMeuble = ici.some((x) => x.meuble);
+    // Rien de dessiné sous le doigt, que des marges : un meuble, lui, peut être plus près encore.
+    if (ici.length > 0 && ici.every(frole) && auPlusPres()) return;
     ici = ici.filter((x) => !frole(x) || (x.ecart === plusPres && !(surUnMeuble && !estAppareil(x))));
     /*
       LE DESSIN NE DÉCIDE PAS SEUL DE CE QU'ON A TOUCHÉ — relevé du patron :

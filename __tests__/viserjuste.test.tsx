@@ -25,7 +25,7 @@ import type { Pt, WallSeg } from '../src/geometry/floorplan';
 import { pocheDesMurs } from '../src/geometry/poche';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
-import { geste } from '../tools/epreuves/doigtDansLaToile';
+import { geste, traceSousLeDoigt } from '../tools/epreuves/doigtDansLaToile';
 import { aLEcran } from '../tools/epreuves/feuille';
 
 type P = { x: number; y: number };
@@ -92,6 +92,8 @@ function monter(scene: { walls: WallSeg[]; openings: WallSeg[]; objects?: unknow
     const hote = arbre!.root.findAll((n) => typeof n.props.onTouchStart === 'function' && typeof n.props.onMoveShouldSetResponder === 'function')[0];
     act(() => hote.props.onTouchStart({ nativeEvent: { pageX: p.x, pageY: p.y, locationX: p.x, locationY: p.y, touches: [1] } }));
     pris.length = 0;
+    // Un mur percé se touche par ses retours : un bout de mur à la fois.
+    if (traceSousLeDoigt(arbre!.root, p)?.props.accessibilityLabel === 'Retour de mur') return 'mur';
     act(() => geste(arbre!.root, p)?.());
     return pris.filter((x) => x !== 'rien').pop() ?? 'rien';
   };
@@ -132,8 +134,8 @@ describe.each([['en lecture', false], ['en Édition', true]] as const)('%s', (_,
     // À côté, dans le noir du mur : le mur en Édition, et jamais la fenêtre quand le doigt est vraiment loin d'elle.
     for (const s of [-1, 1]) {
       const p = vers(d.en(s * (d.demi + 5 / echelle), 0));
-      if (editable) expect(poser(p)).toBe(`mur:${cote}`);
-      expect(poser(vers(d.en(s * (d.demi + 30 / echelle), 0)))).toBe(editable ? `mur:${cote}` : 'rien');
+      if (editable) expect(poser(p)).toBe('mur');
+      expect(poser(vers(d.en(s * (d.demi + 30 / echelle), 0)))).toBe(editable ? 'mur' : 'rien');
     }
   });
 });
@@ -186,8 +188,9 @@ describe('un petit meuble contre le mur, sous la fenêtre', () => {
 
   it.each([false, true])('loin de tout, trente centimètres font quarante-quatre points (édition : %s)', (editable) => {
     const { murs } = piece(0);
-    const { vers, poser } = monter({ walls: murs, openings: [], objects: [meuble('chevet', 2.5, 2, 0.3, 0.3)] }, 1, { x: 2.5, z: 2 }, editable);
-    const o = vers({ x: 2.5, z: 2 });
+    const { vers, poser } = monter({ walls: murs, openings: [], objects: [meuble('chevet', 1, 3, 0.3, 0.3)] }, 1, { x: 1, z: 3 }, editable);
+    // Loin du nom de la pièce, qui se touche aussi.
+    const o = vers({ x: 1, z: 3 });
     for (const [dx, dy] of [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]]) expect([dx, dy, poser({ x: o.x + dx, y: o.y + dy })]).toEqual([dx, dy, 'meuble:chevet']);
     expect(poser({ x: o.x + 40, y: o.y })).toBe(editable ? 'sol:r1' : 'rien');
   });
@@ -196,12 +199,12 @@ describe('un petit meuble contre le mur, sous la fenêtre', () => {
 it('des toilettes vues de loin : leur milieu reste à la pièce, la porte n’y vole rien', () => {
   const { murs } = piece(0);
   const grand = murs.map((m) => ({ ...m, a: { x: m.a.x * 2.4, z: m.a.z * 2 }, b: { x: m.b.x * 2.4, z: m.b.z * 2 } }) as WallSeg);
-  const wc = ([[0, 0, 0.9, 0], [0.9, 0, 0.9, 1.5], [0.9, 1.5, 0, 1.5], [0, 1.5, 0, 0]] as const).map(([ax, az, bx, bz], i) => ({ ...murs[0], id: `wc${i}`, roomId: 'r2', a: { x: 5 + ax, z: 3 + az }, b: { x: 5 + bx, z: 3 + bz } }) as WallSeg);
-  const porte = { ...murs[0], id: 'porte', type: 'door', roomId: 'r2', height: 2, yCenter: 1, a: { x: 5.1, z: 4.5 }, b: { x: 5.8, z: 4.5 } } as WallSeg;
+  const wc = ([[0, 0, 0.9, 0], [0.9, 0, 0.9, 2.5], [0.9, 2.5, 0, 2.5], [0, 2.5, 0, 0]] as const).map(([ax, az, bx, bz], i) => ({ ...murs[0], id: `wc${i}`, roomId: 'r2', a: { x: 5 + ax, z: 3 + az }, b: { x: 5 + bx, z: 3 + bz } }) as WallSeg);
+  const porte = { ...murs[0], id: 'porte', type: 'door', roomId: 'r2', height: 2, yCenter: 1, a: { x: 5.1, z: 5.5 }, b: { x: 5.8, z: 5.5 } } as WallSeg;
   const rooms = [{ id: 'r1', name: 'Chambre', floor: null }, { id: 'r2', name: 'WC', floor: null }];
-  const { vers, poser } = monter({ walls: [...grand, ...wc], openings: [porte], rooms } as never, 1, { x: 5.45, z: 3.75 }, true);
-  expect(poser(vers({ x: 5.45, z: 3.6 }))).toBe('sol:r2');
-  expect(poser(vers({ x: 5.45, z: 4.5 }))).toBe('baie:porte');
+  const { vers, poser } = monter({ walls: [...grand, ...wc], openings: [porte], rooms } as never, 1, { x: 5.45, z: 4.25 }, true);
+  expect(poser(vers({ x: 5.45, z: 4.35 }))).toBe('sol:r2');
+  expect(poser(vers({ x: 5.45, z: 5.5 }))).toBe('baie:porte');
 });
 
 describe('ce qui se dessine hors du mur', () => {
