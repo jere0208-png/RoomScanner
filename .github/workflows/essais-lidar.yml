@@ -1,0 +1,45 @@
+name: Essais (scan)
+on:
+  push:
+    branches: [tour/lidar-essais]
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: types et style, cmd: 'npx tsc --noEmit && npx eslint src App.tsx __tests__ --quiet' }
+          - { nom: jest 1, cmd: 'npx jest --shard=1/3' }
+          - { nom: jest 2, cmd: 'npx jest --shard=2/3' }
+          - { nom: jest 3, cmd: 'npx jest --shard=3/3' }
+    name: ${{ matrix.nom }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: ${{ matrix.cmd }}
+  pieces:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        cas: ['cloisonArmoire,cloisonPlantes', 'cloisonPassage,cloisonVoisins', 'baieHaute,enU', 'cloisonBasse,cloisonBasseEntiere', 'coffreRideaux,retombee', 'rien,rideauxAuPlafond', 'rampantDoux,poutreParallele']
+    name: ${{ matrix.cas }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: |
+          git show origin/essai/juge-scan:tools/juge/jugecoffre.test.ts > __tests__/jugecoffre.test.ts
+          git show origin/essai/juge-scan:tools/juge/inventaire.ts.txt > tools/epreuves/inventaire.ts
+          sed -i 's/moyen: !x.sur });/moyen: !x.sur, loin: x.loin });/' __tests__/jugecoffre.test.ts
+          for k in 0 1 2; do (CAS=${{ matrix.cas }} DIT=dedans,ailleurs COND='comme un vrai;comme un vrai, haut peu visé' BAVE='mesurée' N=8 G=$(( 1420000 + 1096 * k )) SORTIE=$PWD/t$k.txt npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts 2>&1 | grep -E "Tests:|●" | head -5) & done; wait
+          for k in 0 1 2; do sed "s/^/Z | R0 | /" t$k.txt; done
