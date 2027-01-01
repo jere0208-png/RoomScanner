@@ -204,6 +204,8 @@ describe('la visite : l’appareil photo', () => {
     await act(async () => {
       t = TestRenderer.create(<Exploration visible onClose={jest.fn()} />);
     });
+    // Les commandes arrivent avec l'image.
+    act(() => t.root.findAll((n) => n.type === ('RoomScanVisite' as never))[0].props.onPremiereImage());
     arbre = t;
     return t;
   }

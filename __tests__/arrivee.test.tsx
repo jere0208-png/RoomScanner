@@ -100,6 +100,8 @@ describe('dans la visite de l’exemple', () => {
     let t!: TestRenderer.ReactTestRenderer;
     act(() => { t = TestRenderer.create(<Exploration visible onClose={() => {}} />); });
     act(() => { jest.advanceTimersByTime(50); });
+    // Les commandes arrivent avec l'image.
+    act(() => t.root.findAll((n) => n.type === ('RoomScanVisite' as never))[0].props.onPremiereImage());
     const aller = t.root.findAll((n) => n.props?.accessibilityLabel === `Aller dans : ${nom}` && typeof n.props?.onPress === 'function')[0];
     act(() => aller.props.onPress());
     act(() => { jest.advanceTimersByTime(1000); });

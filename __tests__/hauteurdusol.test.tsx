@@ -128,6 +128,9 @@ const rendre = (element: React.ReactElement) => {
     for (const n of t.root.findAllByType(View)) n.props.onLayout?.({ nativeEvent: { layout: { width: 390, height: 520 } } });
   });
   act(() => jest.advanceTimersByTime(3000));
+  // L'image venue : les commandes de la visite en font partie.
+  act(() => t.root.findAll((n) => (n.type as unknown) === 'RoomScanVisite')[0]?.props.onPremiereImage?.());
+  act(() => jest.advanceTimersByTime(1000));
   const natif = t.root.findAll((n) => (n.type as unknown) === 'RoomScanVisite')[0]?.props;
   const out = net({ arbre: t.toJSON(), natif, levees: [...mockLevees] });
   act(() => t.unmount());

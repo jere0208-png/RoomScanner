@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as Natif from 'react-native-room-scan';
 
 /**
@@ -43,4 +43,39 @@ export function usePlusLongQuePrevu(attend: boolean): boolean {
     };
   }, [attend]);
   return attend && long;
+}
+
+/*
+  UNE ATTENTE BRÈVE NE SE DIT PAS, et une attente dite ne clignote pas. À régler
+  sur un vrai iPhone : l'iPhone simulé attend bien plus longtemps.
+*/
+/** De l'appui à « Préparation de la 3D… » (ms). */
+export const DELAI_AVANT_DE_LE_DIRE = 500;
+/** Ce qui est dit reste au moins ce temps-là (ms). */
+export const TENUE_MINIMALE = 500;
+
+/**
+ * Faut-il dire l'attente ? `attend` : elle dure. `suite` : ce qu'on attendait est
+ * là, et le mot finit sa demi-seconde ; sans suite, on a renoncé, et il s'en va.
+ */
+export function useAttenteDite(attend: boolean, suite: boolean): boolean {
+  const [dite, setDite] = useState(false);
+  const depuis = useRef(0);
+  useEffect(() => {
+    if (attend) {
+      const h = setTimeout(() => {
+        depuis.current = Date.now();
+        setDite(true);
+      }, DELAI_AVANT_DE_LE_DIRE);
+      return () => clearTimeout(h);
+    }
+    const reste = suite ? depuis.current + TENUE_MINIMALE - Date.now() : 0;
+    if (reste <= 0) {
+      setDite(false);
+      return;
+    }
+    const h = setTimeout(() => setDite(false), reste);
+    return () => clearTimeout(h);
+  }, [attend, suite]);
+  return dite && (attend || suite);
 }

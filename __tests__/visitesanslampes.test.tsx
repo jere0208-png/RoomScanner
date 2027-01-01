@@ -107,6 +107,8 @@ describe('dans la visite : plus aucun bouton de lumière', () => {
     act(() => {
       jest.advanceTimersByTime(50);
     });
+    // Les commandes arrivent avec l'image.
+    act(() => t.root.findAll((n) => n.type === ('RoomScanVisite' as never))[0].props.onPremiereImage());
 
     expect(t.root.findAll((n) => n.props?.testID === 'temperature-lampes')).toHaveLength(0);
     expect(t.root.findAll((n) => n.props?.testID === 'tout-allumer')).toHaveLength(0);
