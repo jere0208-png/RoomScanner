@@ -31,6 +31,8 @@ export const RECALAGE = {
 export interface SuiteDuRecalage { corrections: V3[]; doutes: number; ecartes: number; refus: Record<string, number> }
 
 const med = (x: number[]) => { const s = [...x].sort((a, b) => a - b); return s[s.length >> 1]; };
+/** `x`, moins ce qu'il a le long de ces directions, d'équerre entre elles. */
+const sans = (directions: V3[], x: V3): V3 => directions.reduce((s, v) => { const q = x[0] * v[0] + x[1] * v[1] + x[2] * v[2]; return [s[0] - q * v[0], s[1] - q * v[1], s[2] - q * v[2]]; }, x);
 /** Valeurs et vecteurs propres d'une matrice symétrique de trois (Jacobi). */
 function propres(a: number[][]): { l: number[]; v: number[][] } {
   const m = a.map((r) => [...r]);
@@ -117,7 +119,8 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
         else if (e.length < R.compares || med(e.map((x) => Math.abs(x.s))) > R.reste) doute('reste');
         else bon = true;
       }
-      if (bon && Math.hypot(c[0] - d[0], c[1] - d[1], c[2] - d[2]) > R.saut) {
+      // Redire enfin une direction perdue n'est pas un saut : sinon la hauteur ferait oublier les murs, et les murs la hauteur.
+      if (bon && Math.hypot(...sans(tues, [c[0] - d[0], c[1] - d[1], c[2] - d[2]])) > R.saut) {
         // Ce que l'image ne montre pas datait d'avant le saut : plus rien ne le dit.
         const garder = (x: V3): V3 => vues.reduce((s, v) => { const q = x[0] * v[0] + x[1] * v[1] + x[2] * v[2]; return [s[0] + q * v[0], s[1] + q * v[1], s[2] + q * v[2]]; }, [0, 0, 0] as V3);
         d = garder(d);
@@ -125,7 +128,11 @@ export function recaler(points: PointVu[], R = RECALAGE): { points: PointVu[]; s
         tues = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
       }
       // Ce que cette image montre est redit ; il reste ce qu'elle ne montre pas.
-      if (bon) tues = tues.map((t) => vues.reduce((x, v) => { const q = x[0] * v[0] + x[1] * v[1] + x[2] * v[2]; return [x[0] - q * v[0], x[1] - q * v[1], x[2] - q * v[2]]; }, t)).filter((t) => Math.hypot(...t) > 0.3);
+      if (bon) tues = tues.reduce<V3[]>((reste, t) => {
+        const r = sans(reste, sans(vues, t));
+        const l = Math.hypot(...r);
+        return l > 0.3 ? [...reste, [r[0] / l, r[1] / l, r[2] / l]] : reste;
+      }, []);
       if (bon) d = [d[0] + R.pas * (c[0] - d[0]), d[1] + R.pas * (c[1] - d[1]), d[2] + R.pas * (c[2] - d[2])];
     }
     suite.corrections.push([...d]);

@@ -93,14 +93,18 @@ struct Recalage {
       doutes[2] += 1
       return
     }
-    if simd_distance(c, correction) > Self.SAUT {
+    // Redire enfin une direction perdue n'est pas un saut : sinon la hauteur ferait oublier les murs, et les murs la hauteur.
+    if simd_length(Self.sans(tues, c - correction)) > Self.SAUT {
       func garder(_ x: SIMD3<Float>) -> SIMD3<Float> { montre.reduce(SIMD3<Float>(0, 0, 0)) { $0 + $1 * simd_dot(x, $1) } }
       correction = garder(correction)
       c = garder(c)
       tues = [SIMD3<Float>(1, 0, 0), SIMD3<Float>(0, 1, 0), SIMD3<Float>(0, 0, 1)]
     }
     // Ce que cette image montre est redit ; il reste ce qu'elle ne montre pas.
-    tues = tues.map { t in montre.reduce(t) { $0 - $1 * simd_dot($0, $1) } }.filter { simd_length($0) > 0.3 }
+    tues = tues.reduce(into: [SIMD3<Float>]()) { reste, t in
+      let r = Self.sans(reste, Self.sans(montre, t))
+      if simd_length(r) > 0.3 { reste.append(simd_normalize(r)) }
+    }
     correction += (c - correction) * Self.PAS
   }
 
@@ -109,6 +113,11 @@ struct Recalage {
     guard tues.contains(where: { abs(simd_dot($0, n)) > 0.3 }), let e = ecart(p, n), abs(e) > Self.ECARTE else { return true }
     ecartes += 1
     return false
+  }
+
+  /// `x`, moins ce qu'il a le long de ces directions, d'équerre entre elles.
+  private static func sans(_ directions: [SIMD3<Float>], _ x: SIMD3<Float>) -> SIMD3<Float> {
+    directions.reduce(x) { $0 - $1 * simd_dot(x, $1) }
   }
 
   private static func mediane(_ x: [Float]) -> Float {
