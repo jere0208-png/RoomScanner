@@ -541,6 +541,8 @@ interface Essai {
 const combien = (meubles: MeublePose[], role: Role) => meubles.filter((m) => roleDe(m) === role).length;
 const DEFAUT_ADMIS = new Set<Role>(['table', 'lit', 'canape', 'bain', 'douche', 'vasque', 'wc', 'voiture', 'litEnfant', 'transat', 'jeu', 'armoire', 'bureau']);
 
+/** Un siège se glisse sous un plateau, jamais dans un autre siège. */
+const SIEGES = new Set<Role>(['siege', 'siegeBureau', 'tabouret']);
 /** Il rend la main entre deux articles essayés : sur un téléphone, l'écran continue de répondre. */
 function* essayer(base: PieceAVivre, aire: number, prog: Programme, rang: number, depart: MeublePose[]): Generator<null, Essai | null, void> {
   const poses = [...depart];
@@ -556,7 +558,7 @@ function* essayer(base: PieceAVivre, aire: number, prog: Programme, rang: number
     const dessus = auDessus(p, a, e.role, base.hauteur);
     if (dessus || e.role === 'toile' || /^miroir(Led|Rond)/.test(a.cle)) return juste(dessus);
     if (e.role === 'lit' && i > 0) return juste(litJumeau(p, a));
-    if (e.role === 'siegeBureau') { const creux = dansLeCreux(p, a); if (creux) return juste(creux); }
+    if (e.role === 'siegeBureau') { const creux = dansLeCreux(p, a); if (creux && !p.meubles.some((m) => roleDe(m) === 'siegeBureau')) return juste(creux); }
     if (e.role === 'ilot') return juste(enFaceDuPlan(p, a));
     if (LE_LONG.test(a.cle)) { const l = leLongDuMur(p, a, ancre)[ancre]; if (l) return juste(l); }
     const enAngle = a.cle === 'bureauAngle';
@@ -568,7 +570,7 @@ function* essayer(base: PieceAVivre, aire: number, prog: Programme, rang: number
       // On ne mange pas dans les jambes de qui cuisine.
       .filter((q) => e.role !== 'table' || !q.defauts.some((d) => d.avec))
       .map((q) => ({ m: poseDe(a, q), gene: q.defauts.length, prix: q.defauts.length * 1.2 + Math.max(0, q.note) * 0.06 }))
-      .filter((q) => !seGenent(q.m, e.role, p.meubles) && (e.role === 'siege' || e.role === 'siegeBureau' || e.role === 'tabouret' || !seTraversent(p, q.m)))
+      .filter((q) => !seGenent(q.m, e.role, p.meubles) && !seTraversent(SIEGES.has(e.role) ? { ...p, meubles: p.meubles.filter((m) => SIEGES.has(roleDe(m)!)) } : p, q.m))
       .slice(ancre);
   };
 
@@ -642,7 +644,8 @@ const MOTS: Partial<Record<Role, [string, string, 'un' | 'une']>> = {
   canape: ['canapé', 'canapés', 'un'], fauteuil: ['fauteuil', 'fauteuils', 'un'], livres: ['bibliothèque', 'bibliothèques', 'une'], armoire: ['armoire', 'armoires', 'une'],
   commode: ['commode', 'commodes', 'une'], coiffeuse: ['coiffeuse', 'coiffeuses', 'une'], boutDeLit: ['banc', 'bancs', 'un'], bureau: ['bureau', 'bureaux', 'un'], table: ['table', 'tables', 'une'],
   jouets: ['coffre à jouets', 'coffres à jouets', 'un'], linge: ['lave-linge', 'lave-linge', 'un'], colonne: ['colonne', 'colonnes', 'une'], douche: ['douche', 'douches', 'une'], miroir: ['miroir', 'miroirs', 'un'],
-  etagere: ['étagère', 'étagères', 'une'], velo: ['vélo', 'vélos', 'un'], barbecue: ['barbecue', 'barbecues', 'un'], jardiniere: ['jardinière', 'jardinières', 'une'], bac: ['bac à laver', 'bacs à laver', 'un'],
+  buffet: ['buffet', 'buffets', 'un'], plante: ['plante', 'plantes', 'une'], lampe: ['lampe', 'lampes', 'une'], tapis: ['tapis', 'tapis', 'un'], chevet: ['chevet', 'chevets', 'un'], basse: ['table basse', 'tables basses', 'une'],
+  siegeBureau: ['fauteuil de bureau', 'fauteuils de bureau', 'un'], meubleTv: ['meuble télé', 'meubles télé', 'un'], etagere: ['étagère', 'étagères', 'une'], velo: ['vélo', 'vélos', 'un'], barbecue: ['barbecue', 'barbecues', 'un'], jardiniere: ['jardinière', 'jardinières', 'une'], bac: ['bac à laver', 'bacs à laver', 'un'],
   toile: ['tableau', 'tableaux', 'un'], chaussures: ['meuble à chaussures', 'meubles à chaussures', 'un'],
 };
 function dire(meubles: MeublePose[], dit: Role[] = []): string {
@@ -654,6 +657,18 @@ function dire(meubles: MeublePose[], dit: Role[] = []): string {
     else { const m = MOTS[r]; if (m) mots.push(n === 1 ? `${m[2]} ${m[0]}` : `${NOMBRES[n] ?? n} ${m[1]}`); }
   }
   return mots.join(', ');
+}
+
+/**
+ * AUTOUR DE CE QUI EST DÉJÀ LÀ, la carte dit ce que l'idée APPORTE : « 4 places »
+ * ne distingue rien quand la table est à la personne.
+ */
+function detailDe(deja: MeublePose[], poses: MeublePose[], dit: Role[] = []): string {
+  const tout = dire([...deja, ...poses], dit);
+  if (tout === dire(poses, dit)) return tout;
+  const roles = Object.keys(MOTS) as Role[];
+  const neuf = dire(poses, [...dit, ...roles.filter((r) => !dit.includes(r))]);
+  return neuf && `avec ${neuf}`;
 }
 
 // ------------------------------------------------------------ les idées
@@ -725,7 +740,7 @@ export function* ideesUneAUne(piece: PieceAVivre): Generator<IdeeDeMeubles | nul
     }
     const e = mieux as Essai | null;
     if (!e || !e.poses.some(COMPTE)) continue;
-    const idee: IdeeDeMeubles = { id: g.famille, nom: g.nom, detail: dire([...piece.meubles, ...e.poses], g.dit), poses: (e.poses as MeubleDIdee[]).map((m) => tourneDuBonCote(piece, m)), note: e.note };
+    const idee: IdeeDeMeubles = { id: g.famille, nom: g.nom, detail: detailDe(piece.meubles, e.poses, g.dit), poses: (e.poses as MeubleDIdee[]).map((m) => tourneDuBonCote(piece, m)), note: e.note };
     if (e.part < BIEN_GARNIE) { maigres.push(idee); continue; }
     if (!neuve(idee)) continue;
     rendues.push(idee);

@@ -80,6 +80,8 @@ export { nomDuMeuble };
 */
 export const DEGRES_PAR_SECONDE = 24;
 const IMAGE_MIN = 50;
+/** Pour comparer des dispositions : vu de plus haut, le mur de devant ne barre plus les meubles. */
+const DE_PLUS_HAUT = 33;
 const REPOS_APRES_LE_DOIGT = 2500;
 // En perspective, le coin avant vient vers l'œil : au-delà, il sortait par le bas en tournant.
 const ZOOM_DECOR = 1.16;
@@ -138,7 +140,7 @@ export function PieceTournante({
   /** Elle ne tourne qu'au doigt : d'une idée à l'autre, on compare sous le même angle. */
   fixe?: boolean;
 }) {
-  const [vue, setVue] = useState<View3DParams>({ ...DEFAULT_VIEW3D, tilt: 50, zoom: ZOOM_DECOR });
+  const [vue, setVue] = useState<View3DParams>({ ...DEFAULT_VIEW3D, tilt: fixe ? DE_PLUS_HAUT : 50, zoom: ZOOM_DECOR });
   const moinsDeMouvement = useMoinsDeMouvement();
   const enPhoto = useRef(photo);
   enPhoto.current = photo;

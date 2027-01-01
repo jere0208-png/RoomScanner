@@ -5,7 +5,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { proposerMeubles } from '../../src/geometry/ideesDeMeubles';
 import { lirePieceAVivre } from '../../src/geometry/pieceAVivre';
-import { LOGEMENTS, planDuBanc, type PieceDuBanc } from '../eclairage/logements';
+import { LOGEMENTS, planDuBanc, type PieceDuBanc, type LogementDuBanc } from '../eclairage/logements';
 import { feuille, vignette } from './dessin';
 
 /** Les pièces d'un appartement créé de zéro : vides, avec leurs portes et leurs fenêtres. */
@@ -35,7 +35,7 @@ export const VIDES: PieceDuBanc[] = [
 const [dossier, quoi = 'vide', combien = '3'] = process.argv.slice(2);
 if (dossier) {
   mkdirSync(dossier);
-  const pieces = quoi === 'vide' ? VIDES.map((p, i) => [{ nom: String(i), pieces: [] }, p] as const) : LOGEMENTS.flatMap((l) => l.pieces.map((p) => [l, p] as const));
+  const pieces = quoi === 'vide' ? VIDES.map((p, i): [LogementDuBanc, PieceDuBanc] => [{ nom: String(i), pieces: [] }, p]) : LOGEMENTS.flatMap((l) => l.pieces.map((p): [LogementDuBanc, PieceDuBanc] => [l, p]));
   // Des planches serrées : deux pièces par rang, trois idées chacune.
   const cases: string[] = [];
   for (const [l, p] of pieces) {
