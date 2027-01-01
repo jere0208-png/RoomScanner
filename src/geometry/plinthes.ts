@@ -24,7 +24,7 @@ export const PLINTHE_EP = 0.012;
 /** Le chant du haut, abattu à 45° : c'est lui qui prend la lumière. Vu de derrière un mur voilé, il disparaît. */
 const CHANFREIN = PLINTHE_EP;
 /** Ce que le chambranle d'une porte couvre du mur, de chaque côté (voir `porte3d`, dans `modeles3d`). */
-const CHAMBRANLE = 0.04;
+export const CHAMBRANLE = 0.055;
 /** Plus court, un bout de plinthe est une miette. */
 const MIETTE = 0.02;
 

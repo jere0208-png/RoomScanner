@@ -10,7 +10,7 @@ import {
   ALLEGES_COURANTES,
   HAUTEURS_SOUS_PLAFOND,
   hauteursCourantes,
-  largeursCourantes,
+  largeursDuModele,
   pastilles,
 } from '../ui/cotesCourantes';
 import {
@@ -82,7 +82,17 @@ import {
   type SalleCible,
 } from '../geometry/lacher';
 import type { Pt } from '../geometry/floorplan';
-import { aDeuxVantaux, bat, ficheDe, glisse, modeleDe, panneauxDe, panneauxSuivants, type CleModele } from '../geometry/modelesOuvertures';
+import {
+  hauteurMaxDe,
+  largeurMaxDe,
+  largeursPossibles,
+  motDeLaPlace,
+  motDuLogement,
+  motDuMaximum,
+  ouvertureMesuree,
+  placeDeLaPose,
+} from '../geometry/placeDesOuvertures';
+import { aDeuxVantaux, bat, estRond, ficheDe, glisse, modeleDe, panneauxDe, panneauxSuivants, type CleModele } from '../geometry/modelesOuvertures';
 import { H_VERRE, Verre } from '../components/Verre';
 import { BORD } from '../components/BarreDuPlan';
 import { Presse } from '../components/Presse';
@@ -157,7 +167,6 @@ import {
   roomOf,
   placerAuPlusPres,
   type SaisieCoupe,
-  ouvertureCotee,
   type SaisieOuverture,
   EPAISSEURS,
   epaisseurDe,
@@ -1744,6 +1753,8 @@ export function ResultScreen() {
   const [coteOuverture, setCoteOuverture] = useState<string | null>(null);
   /** Celle qu'on vient de poser : sa feuille la garde, elle ne l'annule pas. */
   const ouvertureNeuve = useRef<string | null>(null);
+  /** Ce que sa pose a eu à dire : posée à côté, ou plus étroite que le catalogue. */
+  const motDeLaNeuve = useRef<string | null>(null);
   /** La note tenue en main : son bandeau propose de la reprendre. */
   const [selNote, setSelNote] = useState<string | null>(null);
   /**
@@ -3490,31 +3501,55 @@ export function ResultScreen() {
   const promptOpening = (id: string, quoi: 'largeur' | 'hauteur') => {
     const o = openings.find((x) => x.id === id);
     if (!o) return;
-    const actuel = quoi === 'largeur' ? segLength(o) : o.height;
+    const large = quoi === 'largeur';
+    const actuel = large ? segLength(o) : o.height;
+    // Ce que le mur permet ICI : on ne propose que cela, et on le dit.
+    const max = large ? largeurMaxDe(o, walls, openings) : hauteurMaxDe(o, walls);
+    const courantes = large
+      ? largeursDuModele(modeleDe(o, murPorteurDe(o, walls).sol))
+      : hauteursCourantes(o.type as 'door' | 'window' | 'opening');
+    const choix = largeursPossibles(courantes, max);
     setPrompt({
-      title: quoi === 'largeur' ? 'Largeur de la menuiserie' : 'Hauteur de la menuiserie',
+      title: large ? 'Largeur de la menuiserie' : 'Hauteur de la menuiserie',
       subtitle:
-        quoi === 'largeur'
-          ? 'Elle se retaille autour de son axe.'
-          : 'Le bas ne bouge pas : le haut suit.',
+        choix.length < courantes.length || choix.some((v, i) => v !== courantes[i])
+          ? motDuMaximum(Infinity, max, quoi) ?? undefined
+          : large
+            ? 'Elle se retaille autour de son axe.'
+            : 'Le bas ne bouge pas : le haut suit.',
       value: actuel.toFixed(2).replace('.', ','),
       unit: 'm',
       numeric: true,
       /* Les cotes du commerce, à toucher plutôt qu'à taper — et celles de
-         SA nature : on ne propose pas 63 pour une baie libre. */
-      choix: pastilles(
-        quoi === 'largeur'
-          ? largeursCourantes(o.type as 'door' | 'window' | 'opening')
-          : hauteursCourantes(o.type as 'door' | 'window' | 'opening'),
-        'cm',
-      ),
-      verifier: verifierMetres(quoi === 'largeur' ? 'Largeur' : 'Hauteur', BORNES_MENUISERIE),
+         SON modèle : une porte double ne fait pas 63. */
+      choix: pastilles(choix, 'cm'),
+      verifier: verifierMetres(large ? 'Largeur' : 'Hauteur', BORNES_MENUISERIE),
       onSubmit: (t) => {
         const v = lireMetres(t);
         if (v === null || !(v > 0)) return;
-        if (quoi === 'largeur') resizeOpening(id, v, undefined);
+        if (large) resizeOpening(id, v, undefined);
         else resizeOpening(id, undefined, v);
+        direLaPlace(id, motDuMaximum(v, max, quoi));
       },
+    });
+  };
+
+  /**
+   * CE QUE LE MUR N'A PAS PERMIS, DIT EN CLAIR — relevé du patron : il
+   * demandait plus large, rien ne bougeait, et l'app se taisait. Une porte qui
+   * glisse sans la place de se ranger est posée quand même : on propose celle
+   * qui bat.
+   */
+  const direLaPlace = (id: string, mot: string | null) => {
+    const st = useScanStore.getState();
+    const o = st.openings.find((x) => x.id === id);
+    if (mot) return astuce(mot, { icone: 'ouvertures', famille: 'place' });
+    const logement = o ? motDuLogement(o, st.walls, st.openings) : null;
+    if (!logement) return;
+    astuce(logement, {
+      icone: 'ouvertures',
+      famille: 'place',
+      action: { label: 'Porte qui bat', faire: () => useScanStore.getState().setModeleOuverture(id, aDeuxVantaux(o!) ? 'double' : 'porte') },
     });
   };
 
@@ -3529,6 +3564,7 @@ export function ResultScreen() {
   const promptAllege = (id: string) => {
     const o = openings.find((x) => x.id === id);
     if (!o) return;
+    const max = Math.max(0, murPorteurDe(o, walls).hauteur - o.height);
     setPrompt({
       /*
         LE MOT SIMPLE MÈNE, LE MOT DU MÉTIER SUIT — sortie tout public :
@@ -3549,11 +3585,13 @@ export function ResultScreen() {
       numeric: true,
       /* Zéro pour une porte-fenêtre, 110 au-dessus d'un plan de travail :
          quatre appuis qui couvrent presque tout un logement. */
-      choix: pastilles(ALLEGES_COURANTES, 'cm'),
+      choix: pastilles(ALLEGES_COURANTES.filter((v) => v <= max + 1e-6), 'cm'),
       verifier: verifierMetres('Bas de fenêtre', BORNES_ALLEGE),
       onSubmit: (t) => {
         const v = lireMetres(t, { zero: true });
-        if (v !== null) setAllege(id, v);
+        if (v === null) return;
+        setAllege(id, v);
+        if (v > max + 0.005) direLaPlace(id, `${Math.floor(max * 100 + 0.05)} cm au plus : elle touche le plafond.`);
       },
     });
   };
@@ -8518,6 +8556,7 @@ export function ResultScreen() {
                       onPress: () => {
                         setModeleOuverture(selectedOpening.id, glisse(selectedOpening) ? 'double' : 'coulissante');
                         haptic('leger');
+                        direLaPlace(selectedOpening.id, null);
                       },
                     },
                   ]
@@ -9741,6 +9780,7 @@ export function ResultScreen() {
           if (!id) return;
           setModeleOuverture(id, modele);
           haptic('succes');
+          direLaPlace(id, null);
         }}
       />
       <ChoixOuverture
@@ -9755,6 +9795,7 @@ export function ResultScreen() {
           // Un mur trop court : on ne rabote pas en silence.
           if (obtenue !== null && obtenue < f.largeur - 0.01)
             astuce(`${f.nomLong} en ${obtenue.toFixed(2).replace('.', ',')} m : pas plus de place sur ce mur.`, { icone: 'ouvertures', famille: 'piece' });
+          else direLaPlace(porteAChanger.id, null);
           haptic('succes');
         }}
       />
@@ -9766,8 +9807,14 @@ export function ResultScreen() {
           const mur = murAPercer.current;
           murAPercer.current = null;
           if (!mur) return;
-          const id = addOpening(mur.id, modele, mur.ici);
-          haptic('succes');
+          const st = useScanStore.getState();
+          const cible = st.walls.find((w) => w.id === mur.id);
+          // La place qu'elle va prendre, et ce qu'on a à en dire : la même question que le magasin.
+          const fiche: ReturnType<typeof ficheDe> | undefined = ficheDe(modele);
+          const mot = cible && fiche ? motDeLaPlace(placeDeLaPose(cible, st.walls, st.openings, fiche, { ici: mur.ici, aCote: true, rooms: st.rooms }), fiche) : null;
+          const id = addOpening(mur.id, modele, mur.ici, true);
+          haptic(id ? 'succes' : 'leger');
+          motDeLaNeuve.current = id ? mot : null;
           /*
             LA MENUISERIE NEUVE DEMANDE SES COTES — relevé du patron :
             « fais pareil pour les ouvertures ». Posée au milieu du mur aux
@@ -9786,18 +9833,17 @@ export function ResultScreen() {
             setCoteOuverture(id);
             ouvertureNeuve.current = id;
           } else {
-            // Plus une place libre entre ses menuiseries : on le dit plutôt
-            // que d'empiler une ouverture sur une autre (agent testeur PLAN 2D).
-            astuce(
-              mur.ici ? 'Ce bout de mur est trop court pour une ouverture.' : 'Plus de place sur ce mur : déplacez ou réduisez une ouverture.',
-              { icone: 'ouvertures' },
-            );
+            // Nulle part sur ce mur : on dit ce qu'il y a, et ce qu'il faut,
+            // plutôt que d'empiler une ouverture sur une autre (agent testeur PLAN 2D).
+            astuce(mot ?? 'Plus de place sur ce mur.', { icone: 'ouvertures' });
           }
         }}
       />
       <ActionSheet data={menu} onClose={() => setMenu(null)} />
       <OuvertureSheet
         neuve={ouvertureNeuve.current === coteOuverture}
+        mot={ouvertureNeuve.current === coteOuverture ? motDeLaNeuve.current : null}
+        openings={openings}
         ouverture={openings.find((x) => x.id === coteOuverture) ?? null}
         walls={walls}
         sol={(() => {
@@ -9809,9 +9855,10 @@ export function ResultScreen() {
           setCoteOuverture(null);
           setApercuMur(null);
         }}
+        onGardee={(id) => direLaPlace(id, null)}
         onApercu={(saisie: SaisieOuverture | null) => {
           const o = openings.find((x) => x.id === coteOuverture);
-          const cote = o && saisie ? ouvertureCotee(o, walls, saisie) : null;
+          const cote = o && saisie ? ouvertureMesuree(o, walls, openings, saisie) : null;
           setApercuMur(
             cote
               ? { id: 'apercu-ouverture', wallId: '', bout: 'a', angle: 0, a: cote.a, b: cote.b }
@@ -9821,9 +9868,18 @@ export function ResultScreen() {
         onAppliquer={(saisie: SaisieOuverture) => {
           const id = coteOuverture;
           setApercuMur(null);
-          if (!id) return;
+          const o = openings.find((x) => x.id === id);
+          if (!id || !o) return;
+          const permis = ouvertureMesuree(o, walls, openings, saisie);
           useScanStore.getState().coterOuverture(id, saisie);
           haptic('succes');
+          direLaPlace(
+            id,
+            permis &&
+              (motDuMaximum(saisie.largeur, permis.largeurMax) ??
+                (estRond(o) ? null : motDuMaximum(saisie.hauteur, permis.height, 'hauteur')) ??
+                (permis.decalee ? 'Posée au plus près : le mur ou sa voisine l’arrête.' : null)),
+          );
         }}
       />
       <CoupeSheet

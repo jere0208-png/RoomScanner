@@ -690,6 +690,15 @@ Suite du réalisme 3D, pour qui reprend (01/01/2027), du plus au moins visible :
 3. Le mur et le plafond se confondent dans les pièces claires : assombrir leur angle, comme au pied des murs.
 4. Un raccord de murs alignés se devine encore dans la lumière et sur la plinthe (banc, scène `dos`) : d'avant ce lot, à vérifier sur iPhone.
 5. Les encastrés : la moitié des vrais frigos intégrés restent visibles, par prudence. Un relevé réel de cuisine intégrée dirait si le nu à 5 cm suffit.
-6. Une cuisinière lue jusqu'au sol devient une plaque sur casserolier ; les plans déjà enregistrés gardent leur four et leur angle mal découpés, il faudrait un format 4 (réservé).
+6. Une cuisinière lue jusqu'au sol devient une plaque sur casserolier. Les relevés enregistrés jamais retouchés reçoivent le nouveau découpage (format 4, voir « Les plans abîmés ») ; les autres gardent leur four et leur angle.
 7. Les modèles de `tour8/variete` restent à juger en planche, de trois quarts et adossés à un mur.
 Méthode : juger dans la visite du banc (`doublures/scan-simule.js`, `?scan=cuisines`, `sejour`, `bains`, `entree`), puis sur l'iPhone simulé (`essai/ombres-aux-murs`, `planche-iphone.yml`, jamais réunie). Toujours un meuble décollé de 3 à 6 cm et un mur en deux segments : c'est là que les défauts se cachent.
+
+Les plans abîmés, 01/01/2027 (`tour8/plans-abimes`). Un plan abîmé s'ouvre réparé, sans question (`geometry/planRepare`, `geometry/solRepare`). Ce qu'il faut savoir avant d'y toucher :
+1. Ces réparations passent à CHAQUE ouverture, pas une fois par format : un plan sain doit en ressortir le même objet, et vite (0,15 ms pour un T3, 0,6 ms pour trente pièces). Les migrations, elles, gardent leur borne (`SCHEMA_PLAN` = 4).
+2. L'original attend sous `roomscanner.avant.v1.<id>` jusqu'à la première modification du dessin. Il reste sur le téléphone : le joindre au diagnostic que la personne envoie attend l'accord du patron (`dossierDuDiagnostic` sait déjà le lire, sans client ni adresse). Aucun écran ne permet encore de le reprendre.
+3. Une cote retrouvée est une cote d'usage (porte de 83 cm, hauteur médiane de l'étage) : rien ne le dit à la personne. Une note sur la pièce serait plus honnête.
+4. Une ouverture à plus d'1,50 m de tout mur, ou sans place libre, reste où elle est ; une pièce sans contour ne reprend une face que si elle est seule à pouvoir la prendre ; un meuble sans place ni pièce reste écarté.
+5. Une liste qui n'en est plus une (`walls` en texte) laisse le plan « illisible », gardé tel quel. Une date illisible n'est pas réparée.
+6. Cuisine des formats 2 et 3 : redécoupée seulement si le plan vient d'un scan et n'a jamais été modifié (`createdAt` = `updatedAt`). Ailleurs rien ne dit quels meubles ont été rangés à la main. La hotte et la façade effacées par l'ancienne découpe ne reviennent pas.
+7. Épreuves : `plansrepares` (25 abîmes, cinq sortes de plans, d'ouvrir à exporter), `plansabimes` (chaque version). Un nouvel abîme s'ajoute en une ligne à la liste.

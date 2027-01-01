@@ -493,10 +493,16 @@ export function dossierDuDiagnostic(e: {
   journal?: unknown;
   /** Ce que le LiDAR a vu en haut des murs arrêtés trop bas (`hautsDuPlan`). */
   hautsDesMurs?: unknown;
+  /** Le plan tel qu'il était avant que l'app le répare, s'il l'a été (`originalDuPlan`). */
+  original?: string | null;
 }): string {
-  const plan = { ...e.plan };
-  delete plan.client;
-  delete plan.address;
+  const plan = sansLeClient(e.plan);
+  let original: unknown;
+  try {
+    original = e.original ? sansLeClient(JSON.parse(e.original) as Record<string, unknown>) : undefined;
+  } catch {
+    // Illisible : on ne sait pas en ôter le client, il ne part pas.
+  }
   return JSON.stringify({
     format: 'echoplan-diagnostic',
     version: 1,
@@ -508,7 +514,18 @@ export function dossierDuDiagnostic(e: {
     journal: e.journal ?? null,
     ...(e.hautsDesMurs ? { hautsDesMurs: e.hautsDesMurs } : {}),
     plan,
+    ...(original ? { original } : {}),
   });
+}
+
+/** Le plan et ses retouches en attente, sans ce qui dit chez qui il est. */
+function sansLeClient(plan: Record<string, unknown>): Record<string, unknown> {
+  const s = { ...plan };
+  delete s.client;
+  delete s.address;
+  const r = s.retouche as { plan?: Record<string, unknown> } | undefined;
+  if (r?.plan && typeof r.plan === 'object') s.retouche = { ...r, plan: sansLeClient(r.plan) };
+  return s;
 }
 
 /** Un nom de fichier sûr, tiré du nom du plan. */

@@ -114,7 +114,7 @@ import {
   roomParts,
   coupeDePiece,
   type SaisieCoupe,
-  ouvertureCotee,
+  murDroitDe,
   type SaisieOuverture,
   WALL_T,
   planFrameAngle,
@@ -170,6 +170,9 @@ import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, COFFRES_LUS, repondreAuCoffre } from '../geometry/coffreLidar';
+import { rangerLaCuisine } from '../geometry/cuisineRelevee';
+import { solRepare } from '../geometry/solRepare';
+import { redevenirLisible, remettreLesMurs } from '../geometry/planRepare';
 import { deciderLesMeubles } from '../geometry/piecesDeVie';
 import { rangerLaSalleDEau, rangerLeReleve } from '../geometry/salleDeBainsRelevee';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
@@ -249,6 +252,7 @@ import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '..
 import type { MeublesDuRetour } from './libelleDuGeste';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
+import { elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, PASSAGE_MIN, placeDeLaPose, placeDeLOuverture } from '../geometry/placeDesOuvertures';
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
 import { coteQuiSeTire, courseDuBord, rectangleDe, retaillerUnBord, seChevauchent, type Axe, type Rectangle } from '../geometry/retailler';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
@@ -1862,8 +1866,8 @@ function separerLeMobilier(
   return suite;
 }
 
-/** `rangerLeReleve` sur un plan gardé, étage par étage, et pour les seuls meubles relevés : ce qu'on a posé à la main ne se découpe pas. */
-function meublesRanges(objects: ObjectData[], walls: WallSeg[], rooms: readonly { id: string; niveau?: number }[], ranger = rangerLeReleve<ObjectData>): ObjectData[] {
+/** Un rangement du relevé sur un plan gardé, étage par étage, et pour les seuls meubles relevés : ce qu'on a posé à la main ne se découpe pas. */
+function meublesRanges(objects: ObjectData[], walls: WallSeg[], rooms: readonly { id: string; niveau?: number }[], ranger: typeof rangerLeReleve<ObjectData>): ObjectData[] {
   const etage = (o: ObjectData) => niveauDe(rooms.find((r) => r.id === o.roomId));
   let out = objects;
   for (const n of new Set(objects.map(etage))) {
@@ -1888,7 +1892,7 @@ function meublesRanges(objects: ObjectData[], walls: WallSeg[], rooms: readonly 
  * AJOUTÉE À `migrateSave` : c'est ce qui la fait jouer sur les plans déjà
  * estampillés.
  */
-export const SCHEMA_PLAN = 3;
+export const SCHEMA_PLAN = 4;
 
 /** Un point du plan : deux coordonnées qui sont des nombres. */
 function pointSain(p: unknown): boolean {
@@ -1936,14 +1940,20 @@ function elementsSains<T>(liste: T[] | undefined, sain: (x: unknown) => boolean)
   return liste.every(sain) ? liste : liste.filter(sain);
 }
 
-/** Les quatre listes géométriques d'un contenu, sans leurs éléments abîmés ; et aucun numéro porté deux fois (voir `sansDoublon`). */
-function contenuSain<C extends Partial<Pick<SavedScan, 'walls' | 'openings' | 'objects' | 'rooms'>>>(c: C): C {
+/**
+ * UN CONTENU RÉPARÉ : ce qui peut se relire se relit (`redevenirLisible`), ce
+ * qui reste illisible est écarté, aucun numéro n'est porté deux fois
+ * (`sansDoublon`), et chaque pièce a ses murs (`remettreLesMurs`). Sain, il
+ * ressort le même objet.
+ */
+function contenuSain<C extends Partial<Pick<SavedScan, 'walls' | 'openings' | 'objects' | 'rooms'>>>(entree: C): C {
+  const c = redevenirLisible(entree);
   const walls = elementsSains(c.walls, segmentSain);
   const openings = elementsSains(c.openings, segmentSain);
   const objects = elementsSains(c.objects, meubleSain);
   const rooms = elementsSains(c.rooms, pieceSaine);
-  if (walls === c.walls && openings === c.openings && objects === c.objects && rooms === c.rooms) return sansDoublon(c);
-  return sansDoublon({ ...c, walls, openings, objects, rooms });
+  const memes = walls === c.walls && openings === c.openings && objects === c.objects && rooms === c.rooms;
+  return remettreLesMurs(sansDoublon(memes ? c : { ...c, walls, openings, objects, rooms }));
 }
 
 /**
@@ -1957,7 +1967,8 @@ function filetSain<C extends object>(entree: C): C {
     const liste = s[champ];
     if (liste != null) s[champ] = Array.isArray(liste) ? liste.filter((x) => x != null) : [];
   }
-  return s as C;
+  // Interrompu sous une version d'avant, ses murs ont pu tomber aussi. Sur un relevé d'aujourd'hui, `solRepare` ne trouve rien.
+  return solRepare(s as Partial<BrouillonScan>, duReleve) as C;
 }
 
 /** Le plan porte-t-il déjà la version de ce format (ou d'un plus récent) ? */
@@ -1966,26 +1977,20 @@ function estampille(s: { schema?: unknown }, version = SCHEMA_PLAN): boolean {
 }
 
 function migrateSave(entree: SavedScan): SavedScan {
-  // D'abord ce qui ferait lever tout le reste : voir `elementsSains`.
+  // D'abord ce qui est abîmé, à chaque ouverture et quel que soit le format : voir `geometry/planRepare`.
   let brut = contenuSain(entree);
   if (brut.retouche?.plan) {
     const plan = contenuSain(brut.retouche.plan);
     if (plan !== brut.retouche.plan) brut = { ...brut, retouche: { ...brut.retouche, plan } };
   }
   // Déjà migré par cette version (ou une plus récente) : voir `SCHEMA_PLAN`.
-  const range = estampille(brut, 3);
-  // Version 2 : la cuisine est déjà découpée, il ne reste que la vasque et son meuble.
+  // UNE BORNE PAR RÉPARATION, jamais une pour deux : 1 la géométrie, 2 la cuisine, 3 la vasque et son meuble, 4 le sol des murs.
+  const solRemis = estampille(brut, 4);
+  const vasqueRangee = estampille(brut, 3);
   const cuisineRangee = estampille(brut, 2);
   // Les migrations d'avant, version 1 : les rejouer écarterait des meubles que l'on a rapprochés depuis à la main.
   const aJour = estampille(brut, 1);
-  /*
-    LES ÉCLATS D'UN PLAN D'AVANT S'EN VONT À L'OUVERTURE — un « mur » de
-    0 cm sur un coin empêchait sa pièce de se fermer (voir `ECLAT`). Le
-    plan et ses retouches en attente.
-  */
-  const propre = aJour ? null : sansEclats(brut.walls ?? [], brut.rooms ?? []);
-  let s: SavedScan =
-    !propre || propre.walls === (brut.walls ?? []) ? brut : { ...brut, walls: propre.walls, rooms: propre.rooms };
+  let s: SavedScan = brut;
   /*
     UN PLAN SANS NOM EN REÇOIT UN — relevé « bug-données » : un plan revenu
     sans `name` (sauvegarde bancale, ancien format) faisait lever
@@ -2084,12 +2089,6 @@ function migrateSave(entree: SavedScan): SavedScan {
       const recalees = baiesHorsDesAngles(s.openings, s.walls ?? []);
       if (recalees !== s.openings) s = { ...s, openings: recalees };
     }
-    if (s.retouche?.plan?.walls) {
-      const r = sansEclats(s.retouche.plan.walls, s.retouche.plan.rooms ?? []);
-      if (r.walls !== s.retouche.plan.walls) {
-        s = { ...s, retouche: { ...s.retouche, plan: { ...s.retouche.plan, walls: r.walls, rooms: r.rooms } } };
-      }
-    }
   }
   /*
     LA PORTE DOUBLE RESTÉE OUVERTE PENDANT LE SCAN n'avait qu'un battant
@@ -2105,9 +2104,27 @@ function migrateSave(entree: SavedScan): SavedScan {
     const objects = separerLeMobilier(s.objects, Array.isArray(s.rooms) ? s.rooms : undefined);
     if (objects !== s.objects) s = { ...s, objects };
   }
-  if (!range && s.objects.length >= 2) {
-    // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail, la vasque et son meuble (voir `rangerLeReleve`).
-    const objects = meublesRanges(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : [], cuisineRangee ? rangerLaSalleDEau : rangerLeReleve);
+  // Le sol d'abord : la cuisine et la salle d'eau comptent leurs hauteurs depuis le pied des murs.
+  if (!solRemis) {
+    // Les murs qu'une version d'avant avait reposés à zéro, loin de leur sol (voir `solRepare`) : le plan, et ses retouches, chacun sur ses propres témoins.
+    s = solRepare(s, duReleve);
+    const plan = s.retouche?.plan && solRepare(s.retouche.plan, duReleve);
+    if (plan && plan !== s.retouche!.plan) s = { ...s, retouche: { ...s.retouche!, plan } };
+  }
+  /*
+    LA CUISINE DÉCOUPÉE PAR UNE VERSION 2 OU 3 laissait le four hors de sa
+    colonne et l'angle mal partagé. Elle se reprend sur un relevé que personne
+    n'a retouché depuis : là seulement, aucun meuble n'a été rangé à la main.
+  */
+  const jamaisRetouche = !!s.cleDuReleve && s.createdAt === s.updatedAt && !s.retouche;
+  if ((!cuisineRangee || (!solRemis && jamaisRetouche)) && s.objects.length >= 2) {
+    // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail (voir `rangerLaCuisine`).
+    const objects = meublesRanges(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : [], rangerLaCuisine);
+    if (objects !== s.objects) s = { ...s, objects };
+  }
+  if (!vasqueRangee && s.objects.length >= 2) {
+    // La vasque et son meuble d'un seul tenant (voir `rangerLaSalleDEau`), après la cuisine, qui garde ses éviers.
+    const objects = meublesRanges(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : [], rangerLaSalleDEau);
     if (objects !== s.objects) s = { ...s, objects };
   }
   const fixtures = Array.isArray(s.fixtures) ? s.fixtures : [];
@@ -2169,7 +2186,7 @@ function migrateSave(entree: SavedScan): SavedScan {
     devient un nouvel objet : le chargement le voit et le réécrit une fois
     (voir `loadSaves`), et le lancement suivant saute tout ce qui précède.
   */
-  return range ? s : { ...s, schema: SCHEMA_PLAN };
+  return estampille(brut) ? s : { ...s, schema: SCHEMA_PLAN };
 }
 
 /** Les murs déjà relevés gardent leur face quand une pièce se colle derrière (`tenirLesFaces`). */
@@ -2643,6 +2660,93 @@ const ecrits = new Map<string, Ecrit>();
 let bibliothequeChargee = false;
 const gardes = new Set<string>();
 /**
+ * L'ORIGINAL D'UN PLAN QU'ON A RÉPARÉ OU MIS AU FORMAT, AU CARACTÈRE PRÈS —
+ * demande du patron : ne jamais perdre ni abîmer un plan. Réparé à
+ * l'ouverture, un plan se réécrit ; si la réparation se trompait, rien ne
+ * rendait ce qu'il y avait avant. Son texte passe donc à côté AVANT, et s'en
+ * va à la première modification de la personne : le plan est alors le sien.
+ *
+ * Ici, ceux de cette session, pas encore mis à côté : le texte lu, et le plan
+ * qu'on en a fait, pour savoir s'il a été modifié depuis.
+ */
+const originaux = new Map<string, { brut: string; plan: SavedScan }>();
+const avantKey = (id: string) => `roomscanner.avant.v1.${id}`;
+/** Ce que la personne dessine et pose. Le ranger dans un dossier ou le jeter n'est pas le modifier. */
+const DESSINE = ['walls', 'openings', 'objects', 'rooms', 'fixtures', 'ceiling', 'notes', 'mesures', 'photos', 'existant'] as const;
+
+/** Le plan lu n'est pas celui qui est écrit : son texte est à garder. */
+function retenirLOriginal(brut: string, lu: SavedScan, plan: SavedScan) {
+  const touche = (Object.keys(lu) as (keyof SavedScan)[]).some((k) => k !== 'schema' && lu[k] !== plan[k]);
+  if (touche) originaux.set(plan.id, { brut, plan });
+}
+
+/** Une liste absente et une liste vide disent la même chose : l'une devient l'autre en rouvrant. */
+const memeListe = (a: unknown, b: unknown) => a === b || ((a == null || (Array.isArray(a) && a.length === 0)) && (b == null || (Array.isArray(b) && b.length === 0)));
+
+/** Les plans dont on sait, dans cette session, qu'aucun original n'attend sur le disque. */
+const sansOriginal = new Set<string>();
+
+/** Le plan est devenu celui de la personne, et il est écrit : l'original s'en va, s'il y en avait un. */
+async function oublierLOriginal(id: string) {
+  if (sansOriginal.has(id)) return;
+  sansOriginal.add(id);
+  try {
+    if (await AsyncStorage.getItem(avantKey(id))) await AsyncStorage.removeItem(avantKey(id));
+  } catch {
+    sansOriginal.delete(id);
+  }
+}
+
+/** Les écritures d'un plan dont l'original se range encore : la suivante attend son tour, sans quoi l'ancienne la recouvrirait. */
+const ecrituresDuPlan = new Map<string, Promise<void>>();
+
+/** Écrit un plan, son original mis à côté d'abord ; modifié, l'original s'en va, une fois le plan écrit. */
+function ecrireLePlan(s: SavedScan, json: string, avant: SavedScan | null | undefined): Promise<void> {
+  const { id } = s;
+  const original = originaux.get(id);
+  const reference = original?.plan ?? avant;
+  const modifie = !!reference && DESSINE.some((k) => !memeListe(s[k], reference[k]));
+  const ecrire = () => {
+    const ecriture = AsyncStorage.setItem(scanKey(id), json);
+    ecriture.then(
+      () => {
+        if (originaux.get(id) === original) originaux.delete(id);
+        if (modifie) oublierLOriginal(id);
+      },
+      () => {},
+    );
+    return ecriture;
+  };
+  const enVol = ecrituresDuPlan.get(id);
+  // Le cas de tous les jours part aussitôt : l'app peut se fermer derrière.
+  if (!enVol && (!original || modifie)) return ecrire();
+  const suite = (enVol ?? Promise.resolve())
+    .catch(() => {})
+    .then(async () => {
+      // Le premier gardé reste : c'est lui, le plus vrai. Refusé par le disque, le plan ne s'écrit pas non plus.
+      if (original && !modifie) {
+        sansOriginal.delete(id);
+        if (!(await AsyncStorage.getItem(avantKey(id)))) await AsyncStorage.setItem(avantKey(id), original.brut);
+      }
+      // Effacé pendant ce temps : il ne revient pas.
+      if (!ecrits.has(id)) await AsyncStorage.removeItem(avantKey(id));
+      else await ecrire();
+    })
+    .finally(() => {
+      if (ecrituresDuPlan.get(id) === suite) ecrituresDuPlan.delete(id);
+    });
+  ecrituresDuPlan.set(id, suite);
+  return suite;
+}
+
+/**
+ * Le texte d'un plan réparé, tel qu'il était. Il reste sur le téléphone : le joindre
+ * au diagnostic envoyé demande l'accord du patron (`dossierDuDiagnostic` sait le lire).
+ */
+export async function originalDuPlan(id: string): Promise<string | null> {
+  return originaux.get(id)?.brut ?? (await AsyncStorage.getItem(avantKey(id)).catch(() => null));
+}
+/**
  * LA DERNIÈRE HEURE VUE — lecture « robustesse » : la corbeille croyait
  * l'horloge sur parole. Une date avancée d'un an dans les Réglages, et les
  * trente jours étaient passés : tout partait à l'ouverture. `null` : pas
@@ -2698,6 +2802,9 @@ function retenirLHeure(maintenant: number) {
 export function resetPersistCache() {
   ecrits.clear();
   gardes.clear();
+  originaux.clear();
+  ecrituresDuPlan.clear();
+  sansOriginal.clear();
   bibliothequeChargee = true;
   // La file des suppressions se relira du disque (voir `chargerLaFile`).
   fileDesSuppressions = null;
@@ -2742,7 +2849,8 @@ function contenuCompris(x: unknown): boolean {
   return (
     tous(p.fixtures, (f) => Object.keys(FIXTURES).includes(f.kind as string)) &&
     tous(p.ceiling, (c) => Object.keys(CEILINGS).includes(c.kind as string)) &&
-    tous(p.notes, (n) => pointSain(n.at))
+    // Une place illisible se répare (voir `planRepare`) ; une note sans place du tout vient d'ailleurs.
+    tous(p.notes, (n) => !!n.at && typeof n.at === 'object' && 'x' in n.at && 'z' in n.at)
   );
 }
 
@@ -2888,6 +2996,7 @@ async function loadLibrary(): Promise<{ plans: SavedScan[]; migres: number } | n
         const lu: unknown = JSON.parse(raw);
         if (!planValide(lu, id)) continue;
         const plan = migrateSave(lu);
+        retenirLOriginal(raw, lu, plan);
         out.push(plan);
         /*
           PAS D'EMPREINTE AU CHARGEMENT — relevé « bug-fluidité » : un
@@ -2994,6 +3103,7 @@ async function reprendreLAncienFormat(
     try {
       if (!planValide(s, s.id)) throw new Error('plan invalide');
       const plan = migrateSave(s);
+      retenirLOriginal(json, s, plan);
       charges.push(plan);
       if (ecrit) ecrits.set(s.id, { ref: s, quand: s.updatedAt, empreinte: empreinteDe(json) });
       if (!estampille(s) || !ecrit) migres += 1;
@@ -3720,7 +3830,7 @@ function ecrirePlans(saves: SavedScan[]) {
       }
       ecrits.set(s.id, { ref: s, quand: s.updatedAt, empreinte });
       ecritures.push(
-        AsyncStorage.setItem(scanKey(s.id), json).then(
+        ecrireLePlan(s, json, deja?.ref).then(
           () => true,
           (e) => {
             // Écriture perdue : on oublie ce qu'on croyait avoir écrit, la
@@ -3746,7 +3856,9 @@ function ecrirePlans(saves: SavedScan[]) {
       for (const id of [...ecrits.keys()]) {
         if (vus.has(id) || gardes.has(id)) continue;
         ecrits.delete(id);
+        originaux.delete(id);
         AsyncStorage.removeItem(scanKey(id)).catch(() => {});
+        AsyncStorage.removeItem(avantKey(id)).catch(() => {});
       }
     }
     const liste = [...saves.map((s) => s.id), ...[...gardes].filter((id) => !vus.has(id))];
@@ -5069,6 +5181,8 @@ export interface ScanState {
     nature?: 'door' | 'window' | 'opening' | CleModele,
     /** Le bout de mur touché, en fractions du mur (0 à 1) : elle s'y pose, ou nulle part. */
     ici?: [number, number],
+    /** Trop court pour y passer : elle se pose à côté, sur le même mur. À dire (voir `motDeLaPlace`). */
+    aCote?: boolean,
   ) => string | undefined;
   /** Donne à une ouverture un modèle du catalogue ; ses cotes relevées restent. */
   setModeleOuverture: (id: string, cle: CleModele) => void;
@@ -13974,62 +14088,32 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       Le paramètre est facultatif : `addOpening(mur)` continue de poser une
       baie, comme le geste d'avant.
     */
-    addOpening: (wallId, nature = 'opening', ici) => {
+    addOpening: (wallId, nature = 'opening', ici, sinonACote = false) => {
       const st = get();
       const wall = st.walls.find((w) => w.id === wallId);
       // Rien à poser : pas d'entrée d'historique non plus, sinon l'annulation
       // suivante ne défait rien et se lit comme un geste raté.
-      if (!wall || estGardeCorps(wall)) return;
-      const wallLen = segLength(wall);
-      if (wallLen < 0.4) return;
+      if (!wall) return;
       // Une nature seule garde les cotes d'avant ; un modèle apporte les siennes.
       const modele = nature === 'door' || nature === 'window' || nature === 'opening' ? null : ficheDe(nature);
-      const cotes = modele ?? COTES_MENUISERIE[nature as 'door' | 'window' | 'opening'];
+      const cotes = modele ?? { ...COTES_MENUISERIE[nature as 'door' | 'window' | 'opening'], type: nature as 'door' | 'window' | 'opening' };
       /*
-        ELLE SE POSE DANS UNE PLACE LIBRE — agent testeur PLAN 2D : la
-        menuiserie neuve tombait toujours au milieu du mur, par-dessus la
-        fenêtre qui s'y trouvait déjà ; trois portes ajoutées s'empilaient
-        au même endroit. Elle prend la place libre du milieu si elle y tient,
-        sinon la plus grande ; s'il n'en reste aucune, rien ne se pose.
+        OÙ ELLE TIENT, ET DE QUELLE LARGEUR : voir `placeDeLaPose`. Entre deux
+        vrais murs et deux voisines, jamais plus étroite qu'un passage ; aucune
+        place, rien ne se pose, et l'écran dit pourquoi (`motDeLaPlace`).
       */
-      // Dix centimètres de tableau au coin, deux contre une voisine ; un mur
-      // entier garde sa règle (la menuiserie au milieu, 90 % au plus).
-      const plein = (x: [number, number]) => x[0] <= 0 && x[1] >= wallLen;
-      const minimum = Math.min(0.6, wallLen * 0.9);
-      const libres = placesLibresDuMur(wall, st.openings)
-        .map((x): [number, number] =>
-          plein(x) ? x : [x[0] <= 0 ? 0.1 : x[0] + 0.02, x[1] >= wallLen ? wallLen - 0.1 : x[1] - 0.02],
-        )
-        // Le bout de mur touché borne sa place : ailleurs, on croyait que rien ne s'était passé (30/12).
-        .map(([t0, t1]): [number, number] => (ici ? [Math.max(t0, ici[0] * wallLen), Math.min(t1, ici[1] * wallLen)] : [t0, t1]))
-        .filter(([t0, t1]) => t1 - t0 >= minimum - 1e-9);
-      if (libres.length === 0) return;
-      const milieu = (ici ? (ici[0] + ici[1]) / 2 : 0.5) * wallLen;
-      const auMilieu = libres.find(([t0, t1]) => t0 <= milieu && t1 >= milieu);
-      const place =
-        auMilieu && auMilieu[1] - auMilieu[0] >= Math.min(cotes.largeur, wallLen * 0.9)
-          ? auMilieu
-          : libres.reduce((x, y) => (y[1] - y[0] > x[1] - x[0] ? y : x));
-      const pleinMur = plein(place);
+      const pose = placeDeLaPose(wall, st.walls, st.openings, cotes, { ici, aCote: sinonACote, rooms: st.rooms });
+      if (!pose.ok) return;
       pushHistory('addOpening');
-      // Le mur borne tout : la largeur avec ses deux tableaux, la hauteur
-      // avec son allège. Une menuiserie de catalogue sur un mur de placard
-      // se rabote, elle ne le perce pas de part en part.
-      const len = Math.min(cotes.largeur, pleinMur ? wallLen * 0.9 : place[1] - place[0]);
-      const ux = (wall.b.x - wall.a.x) / wallLen;
-      const uz = (wall.b.z - wall.a.z) / wallLen;
-      const tc = Math.min(Math.max(milieu, place[0] + len / 2), place[1] - len / 2);
-      const mid = { x: wall.a.x + ux * tc, z: wall.a.z + uz * tc };
       const base = wall.yCenter - wall.height / 2;
+      // Le mur borne aussi la hauteur, avec son allège.
       const allege = Math.min(cotes.allege, Math.max(0, wall.height - 0.4));
-      const h = Math.min(modele?.cle === 'hublot' ? len : cotes.hauteur, wall.height - allege);
-      // Ce qui coulisse se range du côté où le mur laisse le plus de place.
-      const range = place[1] - (tc + len / 2) > tc - len / 2 - place[0] ? ('b' as const) : ('a' as const);
+      const h = Math.min(modele?.cle === 'hublot' ? pose.largeur : cotes.hauteur, wall.height - allege);
       const opening: WallSeg = {
         id: numeroNeuf('op'),
         ...(modele ? sansVides(champsDuModele(modele.cle)) : {}),
-        type: modele ? modele.type : (nature as 'door' | 'window' | 'opening'),
-        ...(modele && (modele.cle === 'coulissante' || modele.cle === 'galandage') ? { pivot: range } : {}),
+        type: cotes.type,
+        ...(pose.pivot ? { pivot: pose.pivot } : {}),
         roomId: roomOf(wall),
         /*
           À L'ÉTAGE DE SON MUR — revue « Léa » : sans niveau, une fenêtre
@@ -14037,8 +14121,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           l'étage, déduite des murs du bas dans le métré.
         */
         ...(niveauDe(wall) !== NIVEAU_RDC ? { niveau: niveauDe(wall) } : {}),
-        a: { x: mid.x - (ux * len) / 2, z: mid.z - (uz * len) / 2 },
-        b: { x: mid.x + (ux * len) / 2, z: mid.z + (uz * len) / 2 },
+        a: pose.a,
+        b: pose.b,
         height: h,
         yCenter: base + allege + h / 2,
       };
@@ -14052,8 +14136,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st = get();
       const o = st.openings.find((x) => x.id === id);
       if (!o) return;
-      // Les murs de SON niveau : la cote tombait sur le mur d'un autre étage (revue « Léa »).
-      const cote = ouvertureCotee(o, st.walls.filter((w) => niveauDe(w) === niveauDe(o)), s);
+      // Sur SON étage, entre ses voisines : voir `ouvertureMesuree`.
+      const mesuree = ouvertureMesuree(o, st.walls, st.openings, s);
+      const cote = mesuree && { a: mesuree.a, b: mesuree.b, height: mesuree.height, yCenter: mesuree.yCenter };
       // La garde AVANT le point de reprise : voir `annulerunefois`.
       if (!cote) return;
       // Ses cotes juste après la pose : le même geste (voir `ouverturePosee`).
@@ -14154,65 +14239,31 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const o = st.openings.find((x) => x.id === id);
       if (!o) return;
       pushHistory(`opening:${id}`);
-      const len = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) || 1;
-      const ux = (o.b.x - o.a.x) / len;
-      const uz = (o.b.z - o.a.z) / len;
-      const mid = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
-      /*
-        `Math.max(0.1, Math.min(6, x))` A L'AIR DE BORNER, et ne borne pas ce
-        qu'il faut : `Math.min(6, NaN)` vaut NaN, et `Math.max` le propage.
-        Deux bornes soigneusement posées, et le seul nombre dont on avait
-        vraiment peur passait entre les deux.
-      */
-      const lue =
-        width !== undefined && Number.isFinite(width)
-          ? Math.max(0.1, Math.min(6, width))
-          : len;
-      // L'allège ne bouge pas : c'est le linteau qui monte ou descend.
+      const len = segLength(o) || 1;
+      const voulue = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v);
+      // L'allège ne bouge pas : c'est le linteau qui monte ou descend, jamais
+      // au-delà du haut du mur qui la porte (revue « Malik »).
       const base = o.yCenter - o.height / 2;
-      /*
-        LE LINTEAU NE SORT PAS DU MUR — revue « Malik » : « remonter au niveau
-        des autres » aurait porté la fenêtre de la chambre à 3,20 m sur un
-        mur de 2,40 m. La baie s'arrête sous le haut du mur qui la porte.
-      */
-      const { sol: solDuMur, hauteur: hauteurDuMur } = murPorteurDe(o, st.walls.filter((w) => niveauDe(w) === niveauDe(o)));
-      const plafondDeBaie = Math.max(0.2, hauteurDuMur - (base - solDuMur));
+      const plafond = hauteurMaxDe(o, st.walls);
+      const place = placeDeLOuverture(o, st.walls, st.openings);
       // Un hublot est rond : sa hauteur suit sa largeur, et l'inverse.
       const rond = estRond(o);
-      const l = rond && width === undefined && height !== undefined && Number.isFinite(height) ? Math.max(0.2, Math.min(3, plafondDeBaie, height)) : lue;
-      const h = rond
-        ? Math.max(0.2, Math.min(3, plafondDeBaie, l))
-        : height !== undefined && Number.isFinite(height)
-          ? Math.max(0.2, Math.min(3, plafondDeBaie, height))
-          : o.height;
+      const demandee = voulue(width) ? width : rond && voulue(height) ? height : undefined;
+      const largeur =
+        demandee === undefined
+          ? len
+          : Math.min(Math.max(rond ? 0.2 : 0.1, demandee), largeurMaxDe(o, st.walls, st.openings));
+      const h = rond ? largeur : voulue(height) ? Math.max(0.2, Math.min(plafond, height)) : o.height;
       /*
-        ÉLARGIE, ELLE RESTE DANS SON MUR — enquête des gestes : une porte de
-        73 cm posée à 10 cm du coin, élargie à 1,00 m, commençait 3,5 cm
-        avant le bout du mur. La largeur se borne au mur, le milieu glisse
-        pour qu'elle y tienne, puis elle se recale contre les nus d'angle.
+        ÉLARGIE, ELLE RESTE DANS SON MUR, et elle y prend tout ce qu'il donne :
+        son axe glisse pour qu'elle tienne (voir `elargie`). Sans mur, autour du sien.
       */
-      const murs = st.walls.filter((w) => w.type === 'wall' && niveauDe(w) === niveauDe(o));
-      const porteur = murDeLOuverture(o, murs);
-      let centre = mid;
-      let largeur = l;
-      if (porteur && width !== undefined) {
-        const L = segLength(porteur);
-        const pu = { x: (porteur.b.x - porteur.a.x) / (L || 1), z: (porteur.b.z - porteur.a.z) / (L || 1) };
-        largeur = Math.min(l, Math.max(0.1, L - 0.02));
-        const t = (mid.x - porteur.a.x) * pu.x + (mid.z - porteur.a.z) * pu.z;
-        const tc = Math.min(Math.max(t, largeur / 2), L - largeur / 2);
-        centre = { x: mid.x + pu.x * (tc - t), z: mid.z + pu.z * (tc - t) };
-      }
-      const nouvelle = {
-        ...o,
-        a: { x: centre.x - (ux * largeur) / 2, z: centre.z - (uz * largeur) / 2 },
-        b: { x: centre.x + (ux * largeur) / 2, z: centre.z + (uz * largeur) / 2 },
-        height: h,
-        yCenter: base + h / 2,
-      };
-      const [recalee] = width !== undefined ? baiesHorsDesAngles([nouvelle], st.walls) : [nouvelle];
+      const bouts =
+        demandee === undefined
+          ? { a: o.a, b: o.b }
+          : elargie(o, place ?? { mur: o, de: -Infinity, a: Infinity, largeurMax: Infinity }, largeur);
       set({
-        openings: st.openings.map((x) => (x.id === id ? recalee : x)),
+        openings: st.openings.map((x) => (x.id === id ? { ...o, ...bouts, height: h, yCenter: base + h / 2 } : x)),
         dirty: true,
       });
     }),
@@ -14250,6 +14301,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
       }
       if (!mur || best > 0.6) return;
+      // Le mur entier, pas le morceau : une coupe du trait ne l'arrête pas.
+      mur = murDroitDe(mur, st.walls);
       const L = Math.hypot(mur.b.x - mur.a.x, mur.b.z - mur.a.z);
       const l = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
       if (L <= 0 || l <= 0) return;
@@ -14506,6 +14559,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         height,
         yCenter: base + height / 2,
       };
+      /*
+        UNE FENÊTRE DE 60 DEVENUE PORTE S'ÉLARGIT JUSQU'AU PASSAGE : on n'y
+        entrait pas. C'est la seule largeur qu'un modèle change.
+      */
+      if (f.type !== 'window' && o.type === 'window' && segLength(neuf) < PASSAGE_MIN) {
+        const place = placeDeLOuverture(neuf, st.walls, st.openings);
+        if (place) Object.assign(neuf, elargie(neuf, place, PASSAGE_MIN));
+      }
       // Un hublot, une porte n'ont pas de volets : ils s'en vont, au lieu d'attendre cachés.
       if (neuf.volet && !voletsPossibles(neuf, sol).includes(neuf.volet)) delete neuf.volet;
       set({ openings: st.openings.map((x) => (x.id === id ? neuf : x)), dirty: true });
@@ -14528,7 +14589,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         .map((w) => ({ w, d: pointOnSeg({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }, w.a, w.b).dist }))
         .sort((x, y) => x.d - y.d)[0];
       if (!mur || mur.d > 0.15) return null;
-      const w = mur.w;
+      const w = murDroitDe(mur.w, st.walls);
       const L = segLength(w);
       const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
       const t = (q: Pt) => (q.x - w.a.x) * u.x + (q.z - w.a.z) * u.z;

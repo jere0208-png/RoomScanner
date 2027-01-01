@@ -249,31 +249,53 @@ export function placeDuPanneau(o: WallSeg, walls: readonly WallSeg[], openings: 
   const u = { x: (o.b.x - o.a.x) / L, z: (o.b.z - o.a.z) / L };
   const t = (p: Pt) => (p.x - o.a.x) * u.x + (p.z - o.a.z) * u.z;
   const d = (p: Pt) => (p.z - o.a.z) * u.x - (p.x - o.a.x) * u.z;
-  let porte = { a: Infinity, b: Infinity };
   const place = { a: Infinity, b: Infinity };
   const borner = (de: number, a: number) => {
     if (a <= L / 2) place.a = Math.min(place.a, Math.max(0, -a));
     else if (de >= L / 2) place.b = Math.min(place.b, Math.max(0, de - L));
   };
+  // Le mur qui la porte, tous ses morceaux bout à bout.
+  const droits: [number, number][] = [];
   for (const w of walls) {
-    if (w.type !== 'wall') continue;
+    if (w.type !== 'wall' || w.nature === 'gardecorps' || (w.niveau ?? 0) !== (o.niveau ?? 0)) continue;
     const [t0, t1, d0, d1] = [t(w.a), t(w.b), d(w.a), d(w.b)];
     if (Math.abs(d0 - d1) < 0.1 * Math.abs(t1 - t0)) {
-      // Le mur qui la porte s'arrête quelque part.
-      if (Math.abs(d0) < 0.2 && Math.min(t0, t1) < L / 2 && Math.max(t0, t1) > L / 2) porte = { a: Math.max(0, -Math.min(t0, t1)), b: Math.max(0, Math.max(t0, t1) - L) };
+      if (Math.abs(d0) < 0.2) droits.push([Math.min(t0, t1), Math.max(t0, t1)]);
       continue;
     }
     // Un mur en travers, qui touche ou coupe le nôtre.
     if (Math.min(d0, d1) > 0.2 || Math.max(d0, d1) < -0.2) continue;
-    const x = Math.abs(d1 - d0) < 1e-6 ? t0 : t0 + ((t1 - t0) * Math.min(1, Math.max(0, -d0 / (d1 - d0))));
+    const x = Math.abs(d1 - d0) < 1e-6 ? t0 : t0 + (t1 - t0) * Math.min(1, Math.max(0, -d0 / (d1 - d0)));
     const e = (w.epaisseur ?? 0.14) / 2;
     borner(x - e, x + e);
   }
+  let [debut, fin] = [Infinity, -Infinity];
+  for (const [t0, t1] of droits) if (t0 < L / 2 && t1 > L / 2) [debut, fin] = [Math.min(debut, t0), Math.max(fin, t1)];
+  for (let k = 0; k < droits.length; k++) {
+    const suite = droits.find(([t0, t1]) => (t0 < debut - 1e-3 && t1 > debut - 0.06) || (t1 > fin + 1e-3 && t0 < fin + 0.06));
+    if (!suite) break;
+    [debut, fin] = [Math.min(debut, suite[0]), Math.max(fin, suite[1])];
+  }
   for (const q of openings) {
-    if (q.id === o.id || Math.abs(d(q.a)) > 0.2 || Math.abs(d(q.b)) > 0.2) continue;
+    if (q.id === o.id || (q.niveau ?? 0) !== (o.niveau ?? 0) || Math.abs(d(q.a)) > 0.2 || Math.abs(d(q.b)) > 0.2) continue;
     borner(Math.min(t(q.a), t(q.b)), Math.max(t(q.a), t(q.b)));
   }
-  return { a: Math.min(place.a, porte.a), b: Math.min(place.b, porte.b) };
+  return { a: Math.min(place.a, debut < Infinity ? Math.max(0, -debut) : Infinity), b: Math.min(place.b, fin > -Infinity ? Math.max(0, fin - L) : Infinity) };
+}
+
+/**
+ * CE QU'IL FAUT DE MUR À CÔTÉ D'UNE PORTE QUI GLISSE, et ce qu'il y en a, du
+ * côté où elle se range (m). `null` : elle bat, ou elle a toute sa place.
+ */
+export function logementQuiManque(o: WallSeg, walls: readonly WallSeg[], openings: readonly WallSeg[]): { faut: number; ilYA: number } | null {
+  if (!glisse(o)) return null;
+  const L = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
+  const deux = aDeuxVantaux(o);
+  const place = placeDuPanneau(o, walls, openings);
+  const faut = deux ? L / 2 : L;
+  const ilYA = deux ? Math.min(place.a, place.b) : o.pivot === 'b' ? place.b : place.a;
+  // Une poignée dépasse toujours : elle se range sans ses huit derniers centimètres sur cent.
+  return ilYA >= faut * 0.92 - 1e-6 ? null : { faut, ilYA };
 }
 
 const EP_VANTAIL = 0.04;
