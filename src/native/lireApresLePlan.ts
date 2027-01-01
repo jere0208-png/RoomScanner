@@ -1,10 +1,10 @@
-import type { AbordsDeBaie, DevantDeMur, ScanResult } from 'react-native-room-scan';
+import type { DevantDeMur, ScanResult } from 'react-native-room-scan';
 import { enRendantLaMain, type ParEtapes } from '../geometry/parEtapes';
 import { bilanDesRetours, type BilanDesRetours } from '../geometry/reliefs';
 import { lireLesMurs } from '../geometry/retours';
 import { retoursABlanc } from '../store/scanStore';
 import { enregistrerPanne, usePannes } from '../ui/journalPannes';
-import { garderLeReleveBrut, garderLesPoints, type ModeDuReleve } from '../ui/relevesBruts';
+import { garderLeReleveBrut, garderLesPoints, type ModeDuReleve, type PointsDuScan } from '../ui/relevesBruts';
 
 /** Le temps que la page de fin s'ouvre. */
 const LAISSER_VOIR = 1200;
@@ -25,7 +25,7 @@ export async function lireApresLePlan(
   devants: readonly DevantDeMur[],
   brut: ScanResult,
   releve: ScanResult,
-  { mode, quand, garde, encore, abords }: { mode: ModeDuReleve; quand: number; garde: Promise<unknown>; encore: () => boolean; abords?: Record<string, AbordsDeBaie> },
+  { mode, quand, garde, encore, points }: { mode: ModeDuReleve; quand: number; garde: Promise<unknown>; encore: () => boolean; points?: Omit<PointsDuScan, 'devants'> },
 ): Promise<void> {
   try {
     const scan = usePannes.getState().dernierScan?.quand;
@@ -35,7 +35,7 @@ export async function lireApresLePlan(
     usePannes.getState().noterLesRetours(scan, { ...lu.valeur.bilan, ...lu.cout });
     await garde;
     await garderLeReleveBrut({ ...brut, retours: lu.valeur.retours }, mode, quand);
-    await garderLesPoints({ devants: [...devants], ...(abords ? { abords } : {}) }, quand);
+    await garderLesPoints({ devants: [...devants], ...points }, quand);
   } catch (e) {
     // Un à-côté : il se note, il ne dérange personne.
     enregistrerPanne(e, { ecran: 'scan · retours', fatale: false });

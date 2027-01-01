@@ -83,8 +83,9 @@ const ROUTES: TraceGaine[] = [
 ];
 const HAUTEURS = { sol: 1.1 };
 
-/** Au dixième de millimètre ; les fonctions et la clé tirée au sort de chaque vue s'écartent. */
+/** Au dixième de millimètre ; les fonctions, la clé tirée au sort de chaque vue, l'heure et le rang d'un numéro neuf s'écartent. */
 const net = (v: unknown): unknown => {
+  if (typeof v === 'string') return v.replace(/-[0-9a-z]{8}-[0-9a-z]+(?=-[0-9a-z]{4}\b)/g, '');
   if (typeof v === 'number') return Math.round(v * 1e4) / 1e4 + 0;
   if (v instanceof Map) return [...v].map(net);
   if (ArrayBuffer.isView(v)) return Array.from(v as unknown as ArrayLike<number>, net);

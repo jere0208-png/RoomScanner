@@ -16,11 +16,14 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { avecCoffresDuLidar, coffreDuProfil, lireLeProfil, type ProfilDessus } from '../src/geometry/coffreLidar';
+import { COFFRES_LUS, avecCoffresDuLidar, coffreDuProfil, lireLeProfil, type ProfilDessus } from '../src/geometry/coffreLidar';
 import { avecLesBordsDuLidar } from '../src/geometry/logique';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { buildScene } from '../src/geometry/scene3d';
 import { MAQUETTE } from '../src/ui/maquette';
+
+// Ces épreuves jugent la boîte elle-même ; livrée éteinte, voir `coffreeteint`.
+COFFRES_LUS.poser = true;
 
 const lire = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
 
@@ -228,7 +231,7 @@ describe('le fil du natif au plan', () => {
   it('les trois façons de finir un scan posent les coffres', () => {
     const store = lire('src/store/scanStore.ts');
     // Un seul chemin pour les trois : `segmentsDuReleve`, qui pose les coffres.
-    expect(store).toMatch(/const segmentsDuReleve = [^;]*avecCoffresDuLidar\(/);
+    expect(store).toMatch(/const segmentsDuReleve = (?:(?!\n};)[\s\S])*avecCoffresDuLidar\(/);
     expect(store.match(/= segmentsDuReleve\(r, surfaces, /g)?.length ?? 0).toBe(3);
   });
 
