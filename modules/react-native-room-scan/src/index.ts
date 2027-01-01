@@ -867,6 +867,22 @@ export function passerLaMaquette(
   return true;
 }
 
+/**
+ * QUAND PLUS AUCUNE VUE 3D NE SE PRÉPARE. SceneKit n'a qu'un verrou pour toutes ses
+ * scènes : tant que la carte graphique prépare la maquette, créer la visite fige
+ * l'écran (5 à 7 s mesurées sur l'iPhone simulé, 01/01/2027). Rend `false` sans
+ * régie : `libre` ne sera jamais appelé.
+ */
+export function quandLaCarteEstLibre(libre: () => void): boolean {
+  if (!laCarteSeDit()) return false;
+  NativeModules.RoomScanVisiteRegie.carteLibre(libre);
+  return true;
+}
+
+/** Ce binaire sait dire quand la carte graphique est libre (voir `quandLaCarteEstLibre`). */
+export const laCarteSeDit = (): boolean =>
+  Platform.OS === 'ios' && !!NativeModules.RoomScanVisiteRegie?.carteLibre;
+
 /** La levée de la maquette au retour d'un scan, posée directement. */
 export function poserLeveeDeMaquette(cle: string, levee: number, solY: number): boolean {
   const regie = Platform.OS === 'ios' ? NativeModules.RoomScanVisiteRegie : undefined;

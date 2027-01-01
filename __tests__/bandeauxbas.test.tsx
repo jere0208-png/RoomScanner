@@ -124,7 +124,7 @@ const CAS: [string, () => React.ReactElement][] = [
         strong="3,98 × 2,49 m"
         note="mur · 2,49 m sous plafond"
         actions={[
-          { label: 'Mesures', crayon: true, onPress: () => {} },
+          { label: 'Mesures', onPress: () => {} },
           { label: 'Hauteur', onPress: () => {} },
           { label: 'Retirer', ghost: true, onPress: () => {} },
         ]}
