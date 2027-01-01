@@ -112,6 +112,38 @@ describe('La fiche', () => {
     expect(fiche()).toBeUndefined();
   });
 
+  it('table choisie, un appui sur une de ses chaises choisit la chaise', () => {
+    /*
+      Vu au banc : la table prend le doigt dix points autour d'elle, et ses
+      chaises sont là. L'appui la relâchait sans rien choisir, et le glissé
+      suivant emmenait le plan au lieu de la chaise.
+    */
+    const ou = (id: string) => st().objects.find((o) => o.id === id)!.transform;
+    const table = de('tableRepas');
+    const appuyer = (m: number[]) => {
+      const poignee = plan().findByType(ObjectDragHandle);
+      const { center, half, mapping } = poignee.props;
+      const q = mapping.toPx({ x: m[12], z: m[14] });
+      const ev = { nativeEvent: { touches: [], locationX: q.x - center.x + half.x, locationY: q.y - center.y + half.y }, touchHistory: { touchBank: [], numberActiveTouches: 0, indexOfSingleActiveTouch: -1, mostRecentTimeStamp: 0 } };
+      const h = poignee.findAllByType(View)[0].props;
+      act(() => {
+        h.onResponderGrant(ev);
+        h.onResponderRelease(ev);
+      });
+    };
+    toucher(table);
+    appuyer(ou(de('chaise')));
+    expect(plan().props.selectedObjectId).toBe(de('chaise'));
+    // Un tapis dessous, même passé avant elle dans la liste, ne la cache pas.
+    act(() => useScanStore.setState((s) => ({ objects: [{ ...s.objects.find((o) => o.id === table)!, id: 'tapis', width: 3, depth: 3, baseWidth: 3, baseDepth: 3 }, ...s.objects] })));
+    toucher(table);
+    appuyer(ou(de('chaise')));
+    expect(plan().props.selectedObjectId).toBe(de('chaise'));
+    toucher(table);
+    appuyer(ou(table));
+    expect(fiche()).toBeUndefined();
+  });
+
   it('verrouillé : « Libérer » prend la place de « Tourner », et il ne se glisse plus', () => {
     const id = de('tableRepas');
     act(() => st().verrouillerMeuble(id, true));

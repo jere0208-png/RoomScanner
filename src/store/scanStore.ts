@@ -102,6 +102,7 @@ import {
   snapSideToWalls,
   hauteurDeLaPiece,
   roomOf,
+  empriseAuPlan,
   roomParts,
   coupeDePiece,
   type SaisieCoupe,
@@ -3136,9 +3137,21 @@ export function tableeAuDoigt(
 ): { tablee: Tablee; suivre: (table: ObjectData) => ObjectData[] } | null {
   const tablee = tableeDe(st.objects.find((o) => o.id === id), st.objects);
   if (!tablee) return null;
-  const { walls } = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === tablee.table.roomId)) ?? st.niveauCourant);
+  const { walls, rooms } = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === tablee.table.roomId)) ?? st.niveauCourant);
   const faces = facesDesMurs(walls);
-  return { tablee, suivre: (table) => emmenerLesChaises(tablee, table, walls, faces) };
+  const part = roomParts(walls, rooms).find((p) => p.roomId === roomOf(tablee.table));
+  return {
+    tablee,
+    suivre: (table) => {
+      // Autour de la table telle que le plan la montre, retenue contre le mur. Le
+      // doigt parti bien au-delà, une chaise se dessinait dehors, dans la rue.
+      const f = empriseAuPlan(table, part, faces);
+      const t = [...table.transform];
+      t[12] = f.cx;
+      t[14] = f.cz;
+      return emmenerLesChaises(tablee, { ...table, transform: t }, walls, faces);
+    },
+  };
 }
 
 /** `setObjectYaw` sans l'écriture. */
