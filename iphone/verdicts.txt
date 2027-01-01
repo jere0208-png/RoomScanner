@@ -1,0 +1,6 @@
+VERDICT apres ok   fenêtre, dessinée de 296 à 316 : répond à [288, 291, 294, 297, 300, 303, 306, 309, 312, 315, 318, 321, 324, 327], muette à [330, 333, 336, 339, 342, 345]
+VERDICT apres ok   fiche fermée : le plan n'a pas bougé (0.00 %)
+VERDICT apres ok   le plan est ouvert
+VERDICT avant ok   fenêtre, dessinée de 296 à 316 : répond à [303, 306, 309, 312, 315], muette à [288, 291, 294, 297, 300, 318, 321, 324, 327, 330, 333, 336, 339, 342, 345]
+VERDICT avant ok   fiche fermée : le plan n'a pas bougé (0.00 %)
+VERDICT avant ok   le plan est ouvert

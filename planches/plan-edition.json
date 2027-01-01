@@ -1,0 +1,6882 @@
+{
+ "type": "View",
+ "props": {
+  "collapsable": false,
+  "style": {
+   "flex": 1,
+   "backgroundColor": "#FFFFFF",
+   "borderRadius": 20,
+   "overflow": "hidden"
+  },
+  "onLayout": "[fn]",
+  "onTouchStart": "[fn]",
+  "onStartShouldSetResponder": "[fn]",
+  "onMoveShouldSetResponder": "[fn]",
+  "onStartShouldSetResponderCapture": "[fn]",
+  "onMoveShouldSetResponderCapture": "[fn]",
+  "onResponderGrant": "[fn]",
+  "onResponderReject": "[fn]",
+  "onResponderRelease": "[fn]",
+  "onResponderStart": "[fn]",
+  "onResponderMove": "[fn]",
+  "onResponderEnd": "[fn]",
+  "onResponderTerminate": "[fn]",
+  "onResponderTerminationRequest": "[fn]"
+ },
+ "children": [
+  {
+   "type": "View",
+   "props": {
+    "accessibilityRole": "button",
+    "accessibilityLabel": "Orienter le nord",
+    "accessibilityHint": "Donne au plan son nord, d'après la boussole du téléphone",
+    "collapsable": false,
+    "accessible": true,
+    "accessibilityState": {},
+    "focusable": true,
+    "accessibilityValue": {},
+    "onBlur": "[fn]",
+    "onFocus": "[fn]",
+    "onStartShouldSetResponder": "[fn]",
+    "onResponderGrant": "[fn]",
+    "onResponderMove": "[fn]",
+    "onResponderRelease": "[fn]",
+    "onResponderTerminate": "[fn]",
+    "onResponderTerminationRequest": "[fn]",
+    "onClick": "[fn]",
+    "style": {
+     "position": "absolute",
+     "flexDirection": "row",
+     "alignItems": "center",
+     "gap": 6,
+     "height": 32,
+     "paddingHorizontal": 11,
+     "borderRadius": 16,
+     "borderWidth": 1,
+     "shadowColor": "#000000",
+     "shadowOpacity": 0.08,
+     "shadowRadius": 6,
+     "shadowOffset": {
+      "width": 0,
+      "height": 2
+     },
+     "left": 10,
+     "top": 54,
+     "backgroundColor": "#FFFFFF",
+     "borderColor": "#E7EAF0",
+     "opacity": 1,
+     "transform": [
+      {
+       "scaleX": 1
+      },
+      {
+       "scaleY": 1
+      }
+     ]
+    }
+   },
+   "children": [
+    {
+     "type": "RNSVGSvgView",
+     "props": {
+      "width": 16,
+      "height": 16,
+      "focusable": false,
+      "style": [
+       {
+        "backgroundColor": "transparent",
+        "borderWidth": 0
+       },
+       {
+        "width": 16,
+        "height": 16,
+        "flex": 0
+       }
+      ],
+      "bbWidth": 16,
+      "bbHeight": 16,
+      "minX": 0,
+      "minY": 0,
+      "vbWidth": 24,
+      "vbHeight": 24,
+      "align": "xMidYMid",
+      "meetOrSlice": 0
+     },
+     "children": [
+      {
+       "type": "RNSVGGroup",
+       "props": {
+        "fill": {
+         "type": 0,
+         "payload": 4278190080
+        }
+       },
+       "children": [
+        {
+         "type": "RNSVGPath",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4280245247
+          },
+          "fillRule": 0,
+          "propList": [
+           "fill",
+           "fillRule"
+          ],
+          "d": "M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM13.9563 14.0949C13.763 14.2644 13.5167 14.3629 13.024 14.56C10.7142 15.4839 9.55936 15.9459 8.89971 15.4976C8.7433 15.3913 8.6084 15.2564 8.50212 15.1C8.05386 14.4404 8.51582 13.2855 9.43973 10.9757C9.6368 10.483 9.73533 10.2367 9.9048 10.0434C9.94799 9.99419 9.99435 9.94782 10.0436 9.90464C10.2368 9.73517 10.4832 9.63663 10.9759 9.43956C13.2856 8.51565 14.4405 8.0537 15.1002 8.50196C15.2566 8.60824 15.3915 8.74314 15.4978 8.89954C15.946 9.5592 15.4841 10.7141 14.5602 13.0239C14.3631 13.5165 14.2646 13.7629 14.0951 13.9561C14.0519 14.0054 14.0055 14.0517 13.9563 14.0949Z"
+         },
+         "children": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "Text",
+     "props": {
+      "style": [
+       {
+        "fontSize": 13,
+        "fontWeight": "700"
+       },
+       {
+        "color": "#0B0D12"
+       }
+      ],
+      "numberOfLines": 1
+     },
+     "children": [
+      "Orienter le nord"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "View",
+   "props": {
+    "collapsable": false,
+    "style": {
+     "position": "absolute",
+     "left": 0,
+     "right": 0,
+     "top": 0,
+     "bottom": 0,
+     "transform": [
+      {
+       "translateX": 0
+      },
+      {
+       "translateY": 0
+      },
+      {
+       "rotate": "0deg"
+      },
+      {
+       "scale": 1
+      },
+      {
+       "translateX": 0
+      }
+     ]
+    },
+    "pointerEvents": "box-none"
+   },
+   "children": [
+    {
+     "type": "RNSVGSvgView",
+     "props": {
+      "width": 1620,
+      "height": 1340,
+      "focusable": false,
+      "style": [
+       {
+        "backgroundColor": "transparent",
+        "borderWidth": 0
+       },
+       {
+        "marginLeft": -360,
+        "marginTop": -360
+       },
+       {
+        "width": 1620,
+        "height": 1340,
+        "flex": 0
+       }
+      ],
+      "bbWidth": 1620,
+      "bbHeight": 1340,
+      "minX": -360,
+      "minY": -360,
+      "vbWidth": 1620,
+      "vbHeight": 1340,
+      "align": "xMidYMid",
+      "meetOrSlice": 0
+     },
+     "children": [
+      {
+       "type": "RNSVGGroup",
+       "props": {
+        "fill": {
+         "type": 0,
+         "payload": 4278190080
+        }
+       },
+       "children": [
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          }
+         },
+         "children": [
+          {
+           "type": "RNSVGRect",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 0
+            },
+            "propList": [
+             "fill"
+            ],
+            "x": 0,
+            "y": 0,
+            "width": 900,
+            "height": 620
+           },
+           "children": null
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "pointerEvents": "none",
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             0,
+             0
+            ]
+           },
+           "children": [
+            {
+             "type": "RNSVGGroup",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              }
+             },
+             "children": [
+              {
+               "type": "RNSVGGroup",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4278190080
+                }
+               },
+               "children": [
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "stroke": null,
+                  "propList": [
+                   "fill",
+                   "stroke"
+                  ],
+                  "d": "M257.5 227.5 477.5 227.5 642.5 227.5 642.5 392.5 477.5 392.5 257.5 392.5z"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4284442739
+                  },
+                  "strokeWidth": 1.8,
+                  "strokeOpacity": 0.55,
+                  "strokeDasharray": [
+                   "0",
+                   "16"
+                  ],
+                  "strokeLinecap": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeOpacity",
+                   "strokeDasharray",
+                   "strokeLinecap"
+                  ],
+                  "testID": "semis-room-1",
+                  "d": "M633.50 235.50L633.50 379.55M617.50 235.50L617.50 379.55M601.50 235.50L601.50 379.55M585.50 235.50L585.50 379.55M569.50 235.50L569.50 379.55M553.50 235.50L553.50 379.55M537.50 235.50L537.50 379.55M521.50 235.50L521.50 379.55M505.50 235.50L505.50 379.55M489.50 235.50L489.50 379.55M473.50 235.50L473.50 379.55M457.50 235.50L457.50 379.55M441.50 235.50L441.50 379.55M425.50 235.50L425.50 379.55M409.50 235.50L409.50 379.55M393.50 235.50L393.50 379.55M377.50 235.50L377.50 379.55M361.50 235.50L361.50 379.55M345.50 235.50L345.50 379.55M329.50 235.50L329.50 379.55M313.50 235.50L313.50 379.55M297.50 235.50L297.50 379.55M281.50 235.50L281.50 379.55M265.50 235.50L265.50 379.55"
+                 },
+                 "children": null
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": [
+          {
+           "type": "RNSVGRect",
+           "props": {
+            "pointerEvents": "none",
+            "fill": {
+             "type": 0,
+             "payload": 4294967295
+            },
+            "propList": [
+             "fill"
+            ],
+            "testID": "fond-du-nom",
+            "x": 492.842,
+            "y": 288.167,
+            "width": 64.65,
+            "height": 45.5
+           },
+           "children": null
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": [
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             367.5,
+             214.3
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres"
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               1,
+               0,
+               0,
+               1,
+               0,
+               0
+              ],
+              "x": -28.025,
+              "y": -26.06,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             560,
+             214.3
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               1,
+               0,
+               0,
+               1,
+               0,
+               0
+              ],
+              "x": -28.025,
+              "y": -26.06,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             655.7,
+             310
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0,
+               -1,
+               1,
+               0,
+               9,
+               9
+              ],
+              "x": -19.025,
+              "y": -17.06,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             560,
+             405.7
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               1,
+               0,
+               0,
+               1,
+               0,
+               0
+              ],
+              "x": -28.025,
+              "y": -8.06,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             367.5,
+             405.7
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres"
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               1,
+               0,
+               0,
+               1,
+               0,
+               0
+              ],
+              "x": -28.025,
+              "y": -8.06,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             244.3,
+             310
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0,
+               -1,
+               1,
+               0,
+               -9,
+               -9
+              ],
+              "x": -37.025,
+              "y": -17.06,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             473.65,
+             366.1
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres"
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0,
+               -1,
+               1,
+               0,
+               -9,
+               -9
+              ],
+              "x": -37.025,
+              "y": -17.06,
+              "width": 56.05,
+              "height": 34.12
+             },
+             "children": null
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": [
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M257.5 234.35L477.5 234.35L477.5 220.65L257.5 220.65Z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "pointerEvents": "auto",
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 0
+              },
+              "strokeWidth": 13.7,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 257.5,
+              "y1": 227.5,
+              "x2": 477.5,
+              "y2": 227.5
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M477.5 234.35L642.5 234.35L642.5 220.65L477.5 220.65Z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "pointerEvents": "auto",
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 0
+              },
+              "strokeWidth": 13.7,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 477.5,
+              "y1": 227.5,
+              "x2": 642.5,
+              "y2": 227.5
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M635.65 227.5L635.65 392.5L649.35 392.5L649.35 227.5Z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "pointerEvents": "auto",
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 0
+              },
+              "strokeWidth": 13.7,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 642.5,
+              "y1": 227.5,
+              "x2": 642.5,
+              "y2": 392.5
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M642.5 385.65L477.5 385.65L477.5 399.35L642.5 399.35Z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "pointerEvents": "auto",
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 0
+              },
+              "strokeWidth": 13.7,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 642.5,
+              "y1": 392.5,
+              "x2": 477.5,
+              "y2": 392.5
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M477.5 385.65L257.5 385.65L257.5 399.35L477.5 399.35Z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "pointerEvents": "auto",
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 0
+              },
+              "strokeWidth": 13.7,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 477.5,
+              "y1": 392.5,
+              "x2": 257.5,
+              "y2": 392.5
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M264.35 392.5L264.35 227.5L250.65 227.5L250.65 392.5Z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "pointerEvents": "auto",
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 0
+              },
+              "strokeWidth": 13.7,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 257.5,
+              "y1": 392.5,
+              "x2": 257.5,
+              "y2": 227.5
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M470.65 227.5L470.65 392.5L484.35 392.5L484.35 227.5Z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "pointerEvents": "auto",
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 0
+              },
+              "strokeWidth": 13.7,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 477.5,
+              "y1": 227.5,
+              "x2": 477.5,
+              "y2": 392.5
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             367.5,
+             348.5
+            ],
+            "testID": "meuble-canape"
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4294967295
+              },
+              "fillOpacity": 1,
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeDasharray": [],
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeDasharray"
+              ],
+              "x": -49.5,
+              "y": -24.75,
+              "width": 99,
+              "height": 49.5,
+              "rx": 1.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4294967295
+              },
+              "fillOpacity": 1,
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeLinecap": 1,
+              "strokeLinejoin": 1,
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeLinecap",
+               "strokeLinejoin"
+              ],
+              "d": "M-49.5 11.1 L49.5 11.1 L49.5 24.8 L-49.5 24.8 L-49.5 11.1"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4294967295
+              },
+              "fillOpacity": 1,
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeLinecap": 1,
+              "strokeLinejoin": 1,
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeLinecap",
+               "strokeLinejoin"
+              ],
+              "d": "M-49.5 -24.8 L-35.6 -24.8 L-35.6 11.1 L-49.5 11.1 L-49.5 -24.8"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4294967295
+              },
+              "fillOpacity": 1,
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeLinecap": 1,
+              "strokeLinejoin": 1,
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeLinecap",
+               "strokeLinejoin"
+              ],
+              "d": "M35.6 -24.8 L49.5 -24.8 L49.5 11.1 L35.6 11.1 L35.6 -24.8"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": null,
+              "fillOpacity": 1,
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeLinecap": 1,
+              "strokeLinejoin": 1,
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeLinecap",
+               "strokeLinejoin"
+              ],
+              "d": "M-11.9 -24.8 L-11.9 11.1"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": null,
+              "fillOpacity": 1,
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeLinecap": 1,
+              "strokeLinejoin": 1,
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeLinecap",
+               "strokeLinejoin"
+              ],
+              "d": "M11.9 -24.8 L11.9 11.1"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "accessibilityLabel": "Autour du meuble Canapé",
+              "x": -57.5,
+              "y": -32.75,
+              "width": 115,
+              "height": 65.5
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             -1,
+             0,
+             0,
+             -1,
+             367.5,
+             229.81
+            ],
+            "testID": "meuble-tv"
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4294967295
+              },
+              "fillOpacity": 0,
+              "stroke": null,
+              "strokeWidth": 1,
+              "strokeDasharray": [],
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeDasharray"
+              ],
+              "x": -33,
+              "y": -2.2,
+              "width": 66,
+              "height": 4.4,
+              "rx": 1.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4294967295
+              },
+              "fillOpacity": 1,
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeLinecap": 1,
+              "strokeLinejoin": 1,
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeLinecap",
+               "strokeLinejoin"
+              ],
+              "d": "M-31.0 -0.9 L31.0 -0.9 L31.0 0.9 L-31.0 0.9 L-31.0 -0.9"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": null,
+              "fillOpacity": 1,
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeLinecap": 1,
+              "strokeLinejoin": 1,
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeLinecap",
+               "strokeLinejoin"
+              ],
+              "d": "M-8.3 0.9 L8.3 0.9"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "accessibilityLabel": "Autour du meuble Télévision",
+              "x": -41,
+              "y": -10.2,
+              "width": 82,
+              "height": 20.4
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             -1,
+             0,
+             0,
+             -1,
+             609.5,
+             255
+            ],
+            "testID": "meuble-frigo"
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4294967295
+              },
+              "fillOpacity": 1,
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeDasharray": [],
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeDasharray"
+              ],
+              "x": -19.25,
+              "y": -19.25,
+              "width": 38.5,
+              "height": 38.5,
+              "rx": 1.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": null,
+              "fillOpacity": 1,
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeLinecap": 1,
+              "strokeLinejoin": 1,
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeLinecap",
+               "strokeLinejoin"
+              ],
+              "d": "M-18.3 0.0 L18.3 0.0"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": null,
+              "fillOpacity": 1,
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeLinecap": 1,
+              "strokeLinejoin": 1,
+              "propList": [
+               "fill",
+               "fillOpacity",
+               "stroke",
+               "strokeWidth",
+               "strokeLinecap",
+               "strokeLinejoin"
+              ],
+              "d": "M-3.9 -10.6 L-3.9 -4.8"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "accessibilityLabel": "Autour du meuble Réfrigérateur",
+              "x": -27.25,
+              "y": -27.25,
+              "width": 54.5,
+              "height": 54.5
+             },
+             "children": null
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": [
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             525.167,
+             298.417
+            ],
+            "testID": "doigt-nom-room-1"
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "x": -20.057,
+              "y": -6.25,
+              "width": 40.115,
+              "height": 12.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "x": -26.175,
+              "y": 6.25,
+              "width": 52.35,
+              "height": 12.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "x": -30.325,
+              "y": 18.75,
+              "width": 60.65,
+              "height": 12.5
+             },
+             "children": null
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": [
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             367.5,
+             214.3
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres",
+            "accessible": true
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               1,
+               0,
+               0,
+               1,
+               0,
+               0
+              ],
+              "x": -16.025,
+              "y": -14.06,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             560,
+             214.3
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               1,
+               0,
+               0,
+               1,
+               0,
+               0
+              ],
+              "x": -16.025,
+              "y": -14.06,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             655.7,
+             310
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0,
+               -1,
+               1,
+               0,
+               9,
+               9
+              ],
+              "x": -7.025,
+              "y": -5.06,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             560,
+             405.7
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               1,
+               0,
+               0,
+               1,
+               0,
+               0
+              ],
+              "x": -16.025,
+              "y": 3.94,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             367.5,
+             405.7
+            ],
+            "accessibilityLabel": "Mur de 4,00 mètres",
+            "accessible": true
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               1,
+               0,
+               0,
+               1,
+               0,
+               0
+              ],
+              "x": -16.025,
+              "y": 3.94,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             244.3,
+             310
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0,
+               -1,
+               1,
+               0,
+               -9,
+               -9
+              ],
+              "x": -25.025,
+              "y": -5.06,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             473.65,
+             366.1
+            ],
+            "accessibilityLabel": "Mur de 3,00 mètres",
+            "accessible": true
+           },
+           "children": [
+            {
+             "type": "RNSVGRect",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "matrix": [
+               0,
+               -1,
+               1,
+               0,
+               -9,
+               -9
+              ],
+              "x": -25.025,
+              "y": -5.06,
+              "width": 32.05,
+              "height": 10.12
+             },
+             "children": null
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": null
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": [
+          {
+           "type": "RNSVGPath",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278914322
+            },
+            "fillRule": 0,
+            "propList": [
+             "fill",
+             "fillRule"
+            ],
+            "testID": "poche-des-murs",
+            "d": "M473.65 227.50 L257.50 227.50 L257.50 282.50 L244.30 282.50 L244.30 214.30 L532.50 214.30 L532.50 227.50 L481.35 227.50 L481.35 282.50 L473.65 282.50 Z M642.50 227.50 L598.50 227.50 L598.50 214.30 L655.70 214.30 L655.70 282.50 L642.50 282.50 Z M642.50 392.50 L642.50 348.50 L655.70 348.50 L655.70 405.70 L244.30 405.70 L244.30 332.00 L257.50 332.00 L257.50 392.50 L473.65 392.50 L473.65 332.00 L481.35 332.00 L481.35 392.50 Z"
+           },
+           "children": null
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M252 219.8 483 219.8 483 212.1 252 212.1z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M257.5 227.5 473.65 227.5 477.5 219.8 249.8 219.8z"
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M472 219.8 648 219.8 648 212.1 472 212.1z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M481.35 227.5 642.5 227.5 650.2 219.8 477.5 219.8z"
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M650.2 222 650.2 398 657.9 398 657.9 222z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M642.5 227.5 642.5 392.5 650.2 400.20000000000005 650.2 219.8z"
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M648 400.20000000000005 472 400.20000000000005 472 407.90000000000003 648 407.90000000000003z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M642.5 392.5 481.35 392.5 477.5 400.20000000000005 650.2 400.20000000000005z"
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M483 400.20000000000005 252 400.20000000000005 252 407.90000000000003 483 407.90000000000003z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M473.65 392.5 257.5 392.5 249.8 400.20000000000005 477.5 400.20000000000005z"
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M249.8 398 249.8 222 242.1 222 242.1 398z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M257.5 392.5 257.5 227.5 249.8 219.8 249.8 400.20000000000005z"
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "d": "M473.65 227.5 473.65 392.5 481.35 392.5 481.35 227.5z"
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGPath",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 0
+            },
+            "stroke": {
+             "type": 0,
+             "payload": 0
+            },
+            "strokeWidth": 6,
+            "propList": [
+             "fill",
+             "stroke",
+             "strokeWidth"
+            ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
+            "d": "M481.35 227.5 532.5 227.5 532.5 214.3 477.5 214.3z"
+           },
+           "children": null
+          },
+          {
+           "type": "RNSVGPath",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 0
+            },
+            "stroke": {
+             "type": 0,
+             "payload": 0
+            },
+            "strokeWidth": 6,
+            "propList": [
+             "fill",
+             "stroke",
+             "strokeWidth"
+            ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
+            "d": "M598.5 227.5 642.5 227.5 655.7 214.3 598.5 214.3z"
+           },
+           "children": null
+          },
+          {
+           "type": "RNSVGPath",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 0
+            },
+            "stroke": {
+             "type": 0,
+             "payload": 0
+            },
+            "strokeWidth": 6,
+            "propList": [
+             "fill",
+             "stroke",
+             "strokeWidth"
+            ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
+            "d": "M642.5 227.5 642.5 282.5 655.7 282.5 655.7 214.3z"
+           },
+           "children": null
+          },
+          {
+           "type": "RNSVGPath",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 0
+            },
+            "stroke": {
+             "type": 0,
+             "payload": 0
+            },
+            "strokeWidth": 6,
+            "propList": [
+             "fill",
+             "stroke",
+             "strokeWidth"
+            ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
+            "d": "M642.5 348.5 642.5 392.5 655.7 405.70000000000005 655.7 348.49999999999994z"
+           },
+           "children": null
+          },
+          {
+           "type": "RNSVGPath",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 0
+            },
+            "stroke": {
+             "type": 0,
+             "payload": 0
+            },
+            "strokeWidth": 6,
+            "propList": [
+             "fill",
+             "stroke",
+             "strokeWidth"
+            ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
+            "d": "M257.5 392.5 257.5 332 244.3 332 244.3 405.70000000000005z"
+           },
+           "children": null
+          },
+          {
+           "type": "RNSVGPath",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 0
+            },
+            "stroke": {
+             "type": 0,
+             "payload": 0
+            },
+            "strokeWidth": 6,
+            "propList": [
+             "fill",
+             "stroke",
+             "strokeWidth"
+            ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
+            "d": "M257.5 282.5 257.5 227.5 244.3 214.3 244.3 282.5z"
+           },
+           "children": null
+          },
+          {
+           "type": "RNSVGPath",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 0
+            },
+            "stroke": {
+             "type": 0,
+             "payload": 0
+            },
+            "strokeWidth": 6,
+            "propList": [
+             "fill",
+             "stroke",
+             "strokeWidth"
+            ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
+            "d": "M473.65 227.5 473.65 282.5 481.35 282.5 481.35 227.5z"
+           },
+           "children": null
+          },
+          {
+           "type": "RNSVGPath",
+           "props": {
+            "onResponderMove": "[fn]",
+            "onResponderGrant": "[fn]",
+            "onResponderRelease": "[fn]",
+            "onResponderTerminate": "[fn]",
+            "onStartShouldSetResponder": "[fn]",
+            "onResponderTerminationRequest": "[fn]",
+            "responsible": true,
+            "fill": {
+             "type": 0,
+             "payload": 0
+            },
+            "stroke": {
+             "type": 0,
+             "payload": 0
+            },
+            "strokeWidth": 6,
+            "propList": [
+             "fill",
+             "stroke",
+             "strokeWidth"
+            ],
+            "accessibilityLabel": "Retour de mur",
+            "accessible": true,
+            "d": "M473.65 332 473.65 392.5 481.35 392.5 481.35 332z"
+           },
+           "children": null
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": [
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "pointerEvents": "none",
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "testID": "baie-porte",
+            "accessibilityLabel": "Porte",
+            "accessible": true
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M244.5 282.5L244.5 332L270.5 332L270.5 282.5Z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 0
+              },
+              "strokeWidth": 26,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 257.5,
+              "y1": 282.5,
+              "x2": 257.5,
+              "y2": 332
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-porte",
+              "d": "M257.5 282.5 257.5 332 244.3 332 244.3 282.5z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "stroke": {
+               "type": 0,
+               "payload": 4293435707
+              },
+              "strokeWidth": 1.2,
+              "strokeLinecap": 1,
+              "propList": [
+               "fill",
+               "stroke",
+               "strokeWidth",
+               "strokeLinecap"
+              ],
+              "opacity": 0.9,
+              "d": "M 257.5 282.5 L 307 282.5 A 49.5 49.5 0 0 1 257.5 332"
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "pointerEvents": "none",
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "testID": "baie-passage",
+            "accessibilityLabel": "Porte",
+            "accessible": true
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M464.5 282.5L464.5 332L490.5 332L490.5 282.5Z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 0
+              },
+              "strokeWidth": 26,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 477.5,
+              "y1": 282.5,
+              "x2": 477.5,
+              "y2": 332
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-passage",
+              "d": "M473.65 282.5 473.65 332 481.35 332 481.35 282.5z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "stroke": {
+               "type": 0,
+               "payload": 4293435707
+              },
+              "strokeWidth": 1.2,
+              "strokeLinecap": 1,
+              "propList": [
+               "fill",
+               "stroke",
+               "strokeWidth",
+               "strokeLinecap"
+              ],
+              "opacity": 0.9,
+              "d": "M 477.5 282.5 L 428 282.5 A 49.5 49.5 0 0 0 477.5 332"
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "pointerEvents": "none",
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "testID": "baie-baie",
+            "accessibilityLabel": "Passage libre",
+            "accessible": true
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M532.5 240.5L598.5 240.5L598.5 214.5L532.5 214.5Z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 0
+              },
+              "strokeWidth": 26,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 532.5,
+              "y1": 227.5,
+              "x2": 598.5,
+              "y2": 227.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-baie",
+              "d": "M532.5 227.5 598.5 227.5 598.5 214.3 532.5 214.3z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeDasharray": [
+               "4",
+               "3"
+              ],
+              "propList": [
+               "stroke",
+               "strokeWidth",
+               "strokeDasharray"
+              ],
+              "x1": 532.5,
+              "y1": 227.5,
+              "x2": 598.5,
+              "y2": 227.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 4284442739
+              },
+              "strokeWidth": 1,
+              "strokeDasharray": [
+               "4",
+               "3"
+              ],
+              "propList": [
+               "stroke",
+               "strokeWidth",
+               "strokeDasharray"
+              ],
+              "x1": 532.5,
+              "y1": 214.3,
+              "x2": 598.5,
+              "y2": 214.3
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "pointerEvents": "none",
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "testID": "baie-fenetre",
+            "accessibilityLabel": "Fenêtre à deux battants",
+            "accessible": true
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M629.5 282.5L629.5 348.5L655.5 348.5L655.5 282.5Z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 0
+              },
+              "strokeWidth": 26,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 642.5,
+              "y1": 282.5,
+              "x2": 642.5,
+              "y2": 348.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-fenetre",
+              "d": "M642.5 282.5 642.5 348.5 655.7 348.5 655.7 282.5z"
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 4287016655
+              },
+              "strokeWidth": 1.2,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 642.5,
+              "y1": 282.5,
+              "x2": 642.5,
+              "y2": 348.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 4287016655
+              },
+              "strokeWidth": 1.2,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 655.7,
+              "y1": 282.5,
+              "x2": 655.7,
+              "y2": 348.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 4287016655
+              },
+              "strokeWidth": 1.1,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 645.525,
+              "y1": 282.5,
+              "x2": 645.525,
+              "y2": 348.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGLine",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "stroke": {
+               "type": 0,
+               "payload": 4287016655
+              },
+              "strokeWidth": 1.1,
+              "propList": [
+               "stroke",
+               "strokeWidth"
+              ],
+              "x1": 647.175,
+              "y1": 282.5,
+              "x2": 647.175,
+              "y2": 348.5
+             },
+             "children": null
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": [
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "accessibilityLabel": "Point lumineux DCL"
+           },
+           "children": [
+            {
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 345.5,
+              "cy": 304.5,
+              "r": 15.35
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGGroup",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "matrix": [
+               1.039,
+               0,
+               0,
+               1.039,
+               345.5,
+               304.5
+              ]
+             },
+             "children": [
+              {
+               "type": "RNSVGPath",
+               "props": {
+                "fill": null,
+                "stroke": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "strokeWidth": 1.5,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                 "fill",
+                 "stroke",
+                 "strokeWidth",
+                 "strokeLinecap",
+                 "strokeLinejoin"
+                ],
+                "d": "M-8 0 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0"
+               },
+               "children": null
+              },
+              {
+               "type": "RNSVGPath",
+               "props": {
+                "fill": null,
+                "stroke": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "strokeWidth": 1.5,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                 "fill",
+                 "stroke",
+                 "strokeWidth",
+                 "strokeLinecap",
+                 "strokeLinejoin"
+                ],
+                "d": "M-5.66 -5.66 L5.66 5.66"
+               },
+               "children": null
+              },
+              {
+               "type": "RNSVGPath",
+               "props": {
+                "fill": null,
+                "stroke": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "strokeWidth": 1.5,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                 "fill",
+                 "stroke",
+                 "strokeWidth",
+                 "strokeLinecap",
+                 "strokeLinejoin"
+                ],
+                "d": "M5.66 -5.66 L-5.66 5.66"
+               },
+               "children": null
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "accessibilityLabel": "Détecteur de fumée"
+           },
+           "children": [
+            {
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 400.5,
+              "cy": 271.5,
+              "r": 15.35
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGGroup",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              },
+              "matrix": [
+               1.039,
+               0,
+               0,
+               1.039,
+               400.5,
+               271.5
+              ]
+             },
+             "children": [
+              {
+               "type": "RNSVGPath",
+               "props": {
+                "fill": null,
+                "stroke": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "strokeWidth": 1.5,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                 "fill",
+                 "stroke",
+                 "strokeWidth",
+                 "strokeLinecap",
+                 "strokeLinejoin"
+                ],
+                "d": "M-6 0 a6 6 0 1 0 12 0 a6 6 0 1 0 -12 0"
+               },
+               "children": null
+              },
+              {
+               "type": "RNSVGPath",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "stroke": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "strokeWidth": 1.5,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                 "fill",
+                 "stroke",
+                 "strokeWidth",
+                 "strokeLinecap",
+                 "strokeLinejoin"
+                ],
+                "d": "M-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0"
+               },
+               "children": null
+              },
+              {
+               "type": "RNSVGPath",
+               "props": {
+                "fill": null,
+                "stroke": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "strokeWidth": 1.5,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                 "fill",
+                 "stroke",
+                 "strokeWidth",
+                 "strokeLinecap",
+                 "strokeLinejoin"
+                ],
+                "d": "M0 0 V-9"
+               },
+               "children": null
+              },
+              {
+               "type": "RNSVGPath",
+               "props": {
+                "fill": null,
+                "stroke": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "strokeWidth": 1.5,
+                "strokeLinecap": 1,
+                "strokeLinejoin": 1,
+                "propList": [
+                 "fill",
+                 "stroke",
+                 "strokeWidth",
+                 "strokeLinecap",
+                 "strokeLinejoin"
+                ],
+                "d": "M0 0 H9"
+               },
+               "children": null
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            }
+           },
+           "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": null,
+              "stroke": {
+               "type": 0,
+               "payload": 4292290109
+              },
+              "strokeWidth": 1.1,
+              "strokeDasharray": [
+               "4",
+               "3"
+              ],
+              "strokeLinecap": 1,
+              "propList": [
+               "fill",
+               "stroke",
+               "strokeWidth",
+               "strokeDasharray",
+               "strokeLinecap"
+              ],
+              "d": "M487.03333333333336 348.5 476.92699373141454 341.7808782851857 466.6362739315132 335.6548462072153 456.1611739336292 330.12190376608874 445.5016937377627 325.18205096180617 434.6578333439136 320.8352877943674 423.62959275208203 317.0816142637725 412.4169719622679 313.9210303700215 401.01997097447116 311.35353611311444 389.43858978869184 309.37913149305126 377.67282840493004 307.997816509832 365.72268682318565 307.2095911634565 353.5881650434587 307.014455453925"
+             },
+             "children": null
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "accessibilityLabel": "Prise 16 A"
+           },
+           "children": [
+            {
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 467.967,
+              "cy": 348.5,
+              "r": 18
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGGroup",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              }
+             },
+             "children": [
+              {
+               "type": "RNSVGGroup",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4278190080
+                },
+                "matrix": [
+                 0,
+                 -0.458,
+                 0.458,
+                 0,
+                 467.967,
+                 348.5
+                ]
+               },
+               "children": [
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M-7 10 A7 7 0 0 1 7 10"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M0 3 V-3"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M-7 10 A7 7 0 0 1 7 10"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M0 3 V-3"
+                 },
+                 "children": null
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "accessibilityLabel": "Interrupteur"
+           },
+           "children": [
+            {
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 487.033,
+              "cy": 348.5,
+              "r": 18
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGGroup",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              }
+             },
+             "children": [
+              {
+               "type": "RNSVGGroup",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4278190080
+                },
+                "matrix": [
+                 0,
+                 0.458,
+                 -0.458,
+                 0,
+                 487.033,
+                 348.5
+                ]
+               },
+               "children": [
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M0 7.6 m-2.4 0 a2.4 2.4 0 1 0 4.8 0 a2.4 2.4 0 1 0 -4.8 0"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M1.2 5.5 L6 -4"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M6 -4 L9.8 -2.3"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M0 7.6 m-2.4 0 a2.4 2.4 0 1 0 4.8 0 a2.4 2.4 0 1 0 -4.8 0"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M1.2 5.5 L6 -4"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M6 -4 L9.8 -2.3"
+                 },
+                 "children": null
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "accessibilityLabel": "Prise double"
+           },
+           "children": [
+            {
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 312.5,
+              "cy": 233.183,
+              "r": 18
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGGroup",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              }
+             },
+             "children": [
+              {
+               "type": "RNSVGGroup",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4278190080
+                },
+                "matrix": [
+                 -0.458,
+                 0,
+                 0,
+                 -0.458,
+                 312.5,
+                 233.183
+                ]
+               },
+               "children": [
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M-7 10 A7 7 0 0 1 7 10"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M0 3 V-3"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M-7 10 A7 7 0 0 1 7 10"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M0 3 V-3"
+                 },
+                 "children": null
+                }
+               ]
+              },
+              {
+               "type": "RNSVGText",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "propList": [
+                 "fill"
+                ],
+                "content": null,
+                "font": {
+                 "fontWeight": "700",
+                 "fontSize": 3.426,
+                 "textAnchor": "middle"
+                },
+                "x": [
+                 312.5
+                ],
+                "y": [
+                 239.912
+                ],
+                "dx": [],
+                "dy": [],
+                "rotate": []
+               },
+               "children": [
+                {
+                 "type": "RNSVGTSpan",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  },
+                  "content": "2",
+                  "font": {},
+                  "x": [],
+                  "y": [],
+                  "dx": [],
+                  "dy": [],
+                  "rotate": []
+                 },
+                 "children": null
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "accessibilityLabel": "Prise 20 A"
+           },
+           "children": [
+            {
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 345.5,
+              "cy": 232.954,
+              "r": 18
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGGroup",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              }
+             },
+             "children": [
+              {
+               "type": "RNSVGGroup",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4278190080
+                },
+                "matrix": [
+                 -0.458,
+                 0,
+                 0,
+                 -0.458,
+                 345.5,
+                 232.954
+                ]
+               },
+               "children": [
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M-6.5 3 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M-6.5 3 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0"
+                 },
+                 "children": null
+                }
+               ]
+              },
+              {
+               "type": "RNSVGText",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "propList": [
+                 "fill"
+                ],
+                "content": null,
+                "font": {
+                 "fontWeight": "700",
+                 "fontSize": 2.425,
+                 "textAnchor": "middle"
+                },
+                "x": [
+                 345.5
+                ],
+                "y": [
+                 232.452
+                ],
+                "dx": [],
+                "dy": [],
+                "rotate": []
+               },
+               "children": [
+                {
+                 "type": "RNSVGTSpan",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  },
+                  "content": "20A",
+                  "font": {},
+                  "x": [],
+                  "y": [],
+                  "dx": [],
+                  "dy": [],
+                  "rotate": []
+                 },
+                 "children": null
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "accessibilityLabel": "Prise 32 A"
+           },
+           "children": [
+            {
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 378.5,
+              "cy": 233.183,
+              "r": 18
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGGroup",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              }
+             },
+             "children": [
+              {
+               "type": "RNSVGGroup",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4278190080
+                },
+                "matrix": [
+                 -0.458,
+                 0,
+                 0,
+                 -0.458,
+                 378.5,
+                 233.183
+                ]
+               },
+               "children": [
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M-6.5 3 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M-6.5 10 H6.5"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M-6.5 3 a6.5 6.5 0 1 0 13 0 a6.5 6.5 0 1 0 -13 0"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M-6.5 10 H6.5"
+                 },
+                 "children": null
+                }
+               ]
+              },
+              {
+               "type": "RNSVGText",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "propList": [
+                 "fill"
+                ],
+                "content": null,
+                "font": {
+                 "fontWeight": "700",
+                 "fontSize": 2.425,
+                 "textAnchor": "middle"
+                },
+                "x": [
+                 378.5
+                ],
+                "y": [
+                 232.681
+                ],
+                "dx": [],
+                "dy": [],
+                "rotate": []
+               },
+               "children": [
+                {
+                 "type": "RNSVGTSpan",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  },
+                  "content": "32A",
+                  "font": {},
+                  "x": [],
+                  "y": [],
+                  "dx": [],
+                  "dy": [],
+                  "rotate": []
+                 },
+                 "children": null
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "accessibilityLabel": "Prise RJ45"
+           },
+           "children": [
+            {
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 411.5,
+              "cy": 233.183,
+              "r": 18
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGGroup",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              }
+             },
+             "children": [
+              {
+               "type": "RNSVGGroup",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4278190080
+                },
+                "matrix": [
+                 -0.458,
+                 0,
+                 0,
+                 -0.458,
+                 411.5,
+                 233.183
+                ]
+               },
+               "children": [
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M-7 10 A7 7 0 0 1 7 10"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M0 3 V-3"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M0 9.5 V5.5"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M-7 10 A7 7 0 0 1 7 10"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M0 3 V-3"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M0 9.5 V5.5"
+                 },
+                 "children": null
+                }
+               ]
+              },
+              {
+               "type": "RNSVGText",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "propList": [
+                 "fill"
+                ],
+                "content": null,
+                "font": {
+                 "fontWeight": "700",
+                 "fontSize": 2.846,
+                 "textAnchor": "middle"
+                },
+                "x": [
+                 411.5
+                ],
+                "y": [
+                 239.471
+                ],
+                "dx": [],
+                "dy": [],
+                "rotate": []
+               },
+               "children": [
+                {
+                 "type": "RNSVGTSpan",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  },
+                  "content": "RJ45",
+                  "font": {},
+                  "x": [],
+                  "y": [],
+                  "dx": [],
+                  "dy": [],
+                  "rotate": []
+                 },
+                 "children": null
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "type": "RNSVGGroup",
+           "props": {
+            "fill": {
+             "type": 0,
+             "payload": 4278190080
+            },
+            "accessibilityLabel": "Prise TV"
+           },
+           "children": [
+            {
+             "type": "RNSVGCircle",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "propList": [
+               "fill"
+              ],
+              "cx": 444.5,
+              "cy": 233.183,
+              "r": 18
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGGroup",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 4278190080
+              }
+             },
+             "children": [
+              {
+               "type": "RNSVGGroup",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4278190080
+                },
+                "matrix": [
+                 -0.458,
+                 0,
+                 0,
+                 -0.458,
+                 444.5,
+                 233.183
+                ]
+               },
+               "children": [
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M-7 10 A7 7 0 0 1 7 10"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M0 3 V-3"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M0 9.5 V5.5"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "strokeWidth": 3.6,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "opacity": 0.55,
+                  "d": "M-2.5 6.5 H2.5"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M-7 10 A7 7 0 0 1 7 10"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M0 3 V-3"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M0 9.5 V5.5"
+                 },
+                 "children": null
+                },
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": null,
+                  "stroke": {
+                   "type": 0,
+                   "payload": 4292290109
+                  },
+                  "strokeWidth": 1.4,
+                  "strokeLinecap": 1,
+                  "strokeLinejoin": 1,
+                  "propList": [
+                   "fill",
+                   "stroke",
+                   "strokeWidth",
+                   "strokeLinecap",
+                   "strokeLinejoin"
+                  ],
+                  "d": "M-2.5 6.5 H2.5"
+                 },
+                 "children": null
+                }
+               ]
+              },
+              {
+               "type": "RNSVGText",
+               "props": {
+                "fill": {
+                 "type": 0,
+                 "payload": 4292290109
+                },
+                "propList": [
+                 "fill"
+                ],
+                "content": null,
+                "font": {
+                 "fontWeight": "700",
+                 "fontSize": 3.162,
+                 "textAnchor": "middle"
+                },
+                "x": [
+                 444.5
+                ],
+                "y": [
+                 239.712
+                ],
+                "dx": [],
+                "dy": [],
+                "rotate": []
+               },
+               "children": [
+                {
+                 "type": "RNSVGTSpan",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  },
+                  "content": "TV",
+                  "font": {},
+                  "x": [],
+                  "y": [],
+                  "dx": [],
+                  "dy": [],
+                  "rotate": []
+                 },
+                 "children": null
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": null
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": null
+        },
+        {
+         "type": "RNSVGGroup",
+         "props": {
+          "pointerEvents": "none",
+          "fill": {
+           "type": 0,
+           "payload": 4278190080
+          },
+          "matrix": [
+           1,
+           0,
+           0,
+           1,
+           0,
+           0
+          ]
+         },
+         "children": null
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "View",
+     "props": {
+      "style": {
+       "position": "absolute",
+       "left": 0,
+       "right": 0,
+       "top": 0,
+       "bottom": 0
+      },
+      "pointerEvents": "none"
+     },
+     "children": [
+      {
+       "type": "View",
+       "props": {
+        "testID": "mots-du-plan",
+        "collapsable": false,
+        "style": [
+         {
+          "position": "absolute",
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "bottom": 0
+         },
+         {
+          "transform": [
+           {
+            "translateX": 0
+           },
+           {
+            "translateY": 0
+           }
+          ]
+         }
+        ]
+       },
+       "children": [
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 35,
+           "height": 31,
+           "transform": [
+            {
+             "translateX": 350
+            },
+            {
+             "translateY": 198.8
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 35,
+             "height": 31,
+             "transform": [
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 0,
+               "width": 35,
+               "height": 13
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 35,
+                "height": 13,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 35,
+                  "height": 13,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 35,
+                "bbHeight": 13,
+                "minX": 350,
+                "minY": 198.8,
+                "vbWidth": 35,
+                "vbHeight": 13,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       1,
+                       0,
+                       0,
+                       1,
+                       0,
+                       0
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 351.475,
+                      "y": 200.24,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       1,
+                       0,
+                       0,
+                       1,
+                       0,
+                       0
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       367.5
+                      ],
+                      "y": [
+                       208.318
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "4,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 35,
+           "height": 31,
+           "transform": [
+            {
+             "translateX": 542.5
+            },
+            {
+             "translateY": 198.8
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 35,
+             "height": 31,
+             "transform": [
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 0,
+               "width": 35,
+               "height": 13
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 35,
+                "height": 13,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 35,
+                  "height": 13,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 35,
+                "bbHeight": 13,
+                "minX": 542.5,
+                "minY": 198.8,
+                "vbWidth": 35,
+                "vbHeight": 13,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       1,
+                       0,
+                       0,
+                       1,
+                       0,
+                       0
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 543.975,
+                      "y": 200.24,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       1,
+                       0,
+                       0,
+                       1,
+                       0,
+                       0
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       560
+                      ],
+                      "y": [
+                       208.318
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 31,
+           "height": 35,
+           "transform": [
+            {
+             "translateX": 640.2
+            },
+            {
+             "translateY": 292.5
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 31,
+             "height": 35,
+             "transform": [
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 18,
+               "top": 0,
+               "width": 13,
+               "height": 35
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 13,
+                "height": 35,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 13,
+                  "height": 35,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 13,
+                "bbHeight": 35,
+                "minX": 658.2,
+                "minY": 292.5,
+                "vbWidth": 13,
+                "vbHeight": 35,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0,
+                       -1,
+                       1,
+                       0,
+                       354.7,
+                       974.7
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 648.675,
+                      "y": 304.94,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0,
+                       -1,
+                       1,
+                       0,
+                       354.7,
+                       974.7
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       664.7
+                      ],
+                      "y": [
+                       313.018
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 35,
+           "height": 31,
+           "transform": [
+            {
+             "translateX": 542.5
+            },
+            {
+             "translateY": 390.2
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 35,
+             "height": 31,
+             "transform": [
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 18,
+               "width": 35,
+               "height": 13
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 35,
+                "height": 13,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 35,
+                  "height": 13,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 35,
+                "bbHeight": 13,
+                "minX": 542.5,
+                "minY": 408.2,
+                "vbWidth": 35,
+                "vbHeight": 13,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       1,
+                       0,
+                       0,
+                       1,
+                       0,
+                       0
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 543.975,
+                      "y": 409.64,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       1,
+                       0,
+                       0,
+                       1,
+                       0,
+                       0
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       560
+                      ],
+                      "y": [
+                       417.718
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 35,
+           "height": 31,
+           "transform": [
+            {
+             "translateX": 350
+            },
+            {
+             "translateY": 390.2
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 35,
+             "height": 31,
+             "transform": [
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 18,
+               "width": 35,
+               "height": 13
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 35,
+                "height": 13,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 35,
+                  "height": 13,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 35,
+                "bbHeight": 13,
+                "minX": 350,
+                "minY": 408.2,
+                "vbWidth": 35,
+                "vbHeight": 13,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       1,
+                       0,
+                       0,
+                       1,
+                       0,
+                       0
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 351.475,
+                      "y": 409.64,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       1,
+                       0,
+                       0,
+                       1,
+                       0,
+                       0
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       367.5
+                      ],
+                      "y": [
+                       417.718
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "4,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 31,
+           "height": 35,
+           "transform": [
+            {
+             "translateX": 228.8
+            },
+            {
+             "translateY": 292.5
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 31,
+             "height": 35,
+             "transform": [
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 0,
+               "width": 13,
+               "height": 35
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 13,
+                "height": 35,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 13,
+                  "height": 35,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 13,
+                "bbHeight": 35,
+                "minX": 228.8,
+                "minY": 292.5,
+                "vbWidth": 13,
+                "vbHeight": 35,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0,
+                       -1,
+                       1,
+                       0,
+                       -74.7,
+                       545.3
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 219.275,
+                      "y": 304.94,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0,
+                       -1,
+                       1,
+                       0,
+                       -74.7,
+                       545.3
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       235.3
+                      ],
+                      "y": [
+                       313.018
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 31,
+           "height": 35,
+           "transform": [
+            {
+             "translateX": 458.15
+            },
+            {
+             "translateY": 348.6
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 31,
+             "height": 35,
+             "transform": [
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 0,
+               "width": 13,
+               "height": 35
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 13,
+                "height": 35,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 13,
+                  "height": 35,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 13,
+                "bbHeight": 35,
+                "minX": 458.15,
+                "minY": 348.6,
+                "vbWidth": 13,
+                "vbHeight": 35,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    }
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0,
+                       -1,
+                       1,
+                       0,
+                       98.55,
+                       830.75
+                      ],
+                      "opacity": 0.92,
+                      "testID": "plaque-de-cote",
+                      "x": 448.625,
+                      "y": 361.04,
+                      "width": 32.05,
+                      "height": 10.12,
+                      "rx": 3
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "matrix": [
+                       0,
+                       -1,
+                       1,
+                       0,
+                       98.55,
+                       830.75
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       464.65
+                      ],
+                      "y": [
+                       369.118
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "type": "View",
+         "props": {
+          "collapsable": false,
+          "style": {
+           "position": "absolute",
+           "left": 0,
+           "top": 0,
+           "width": 87,
+           "height": 75,
+           "transform": [
+            {
+             "translateX": 481.667
+            },
+            {
+             "translateY": 260.917
+            },
+            {
+             "rotate": "0rad"
+            },
+            {
+             "scaleX": 1
+            },
+            {
+             "scaleY": 1
+            }
+           ]
+          }
+         },
+         "children": [
+          {
+           "type": "View",
+           "props": {
+            "style": {
+             "position": "absolute",
+             "left": 0,
+             "top": 0,
+             "width": 87,
+             "height": 75,
+             "transform": [
+              {
+               "scaleX": 1
+              },
+              {
+               "scaleY": 1
+              }
+             ]
+            },
+            "collapsable": false
+           },
+           "children": [
+            {
+             "type": "View",
+             "props": {
+              "style": {
+               "position": "absolute",
+               "left": 0,
+               "top": 25,
+               "width": 87,
+               "height": 50
+              },
+              "collapsable": false
+             },
+             "children": [
+              {
+               "type": "RNSVGSvgView",
+               "props": {
+                "width": 87,
+                "height": 50,
+                "focusable": false,
+                "style": [
+                 {
+                  "backgroundColor": "transparent",
+                  "borderWidth": 0
+                 },
+                 {
+                  "width": 87,
+                  "height": 50,
+                  "flex": 0
+                 }
+                ],
+                "bbWidth": 87,
+                "bbHeight": 50,
+                "minX": 481.667,
+                "minY": 285.917,
+                "vbWidth": 87,
+                "vbHeight": 50,
+                "align": "xMidYMid",
+                "meetOrSlice": 0
+               },
+               "children": [
+                {
+                 "type": "RNSVGGroup",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4278190080
+                  }
+                 },
+                 "children": [
+                  {
+                   "type": "RNSVGGroup",
+                   "props": {
+                    "fill": {
+                     "type": 0,
+                     "payload": 4278190080
+                    },
+                    "accessibilityLabel": "Pièce 1, 21,00 mètres carrés",
+                    "accessible": true
+                   },
+                   "children": [
+                    {
+                     "type": "RNSVGRect",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "fillOpacity": 0,
+                      "stroke": null,
+                      "strokeWidth": 1,
+                      "propList": [
+                       "fill",
+                       "fillOpacity",
+                       "stroke",
+                       "strokeWidth"
+                      ],
+                      "x": 483.912,
+                      "y": 288.167,
+                      "width": 82.51,
+                      "height": 45.5,
+                      "rx": 5
+                     },
+                     "children": null
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "stroke": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "strokeWidth": 3,
+                      "strokeLinejoin": 1,
+                      "propList": [
+                       "fill",
+                       "stroke",
+                       "strokeWidth",
+                       "strokeLinejoin"
+                      ],
+                      "testID": "halo-nom",
+                      "content": null,
+                      "font": {
+                       "fontWeight": "700",
+                       "fontSize": 10.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       525.167
+                      ],
+                      "y": [
+                       302.092
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "Pièce 1",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "stroke": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "strokeWidth": 3,
+                      "strokeLinejoin": 1,
+                      "propList": [
+                       "fill",
+                       "stroke",
+                       "strokeWidth",
+                       "strokeLinejoin"
+                      ],
+                      "testID": "halo-nom",
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 9.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       525.167
+                      ],
+                      "y": [
+                       314.242
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "≈ 21,00 m²",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "stroke": {
+                       "type": 0,
+                       "payload": 4294967295
+                      },
+                      "strokeWidth": 3,
+                      "strokeLinejoin": 1,
+                      "propList": [
+                       "fill",
+                       "stroke",
+                       "strokeWidth",
+                       "strokeLinejoin"
+                      ],
+                      "testID": "halo-nom",
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       525.167
+                      ],
+                      "y": [
+                       326.392
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "7,00 × 3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4278914322
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "700",
+                       "fontSize": 10.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       525.167
+                      ],
+                      "y": [
+                       302.092
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "Pièce 1",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 9.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       525.167
+                      ],
+                      "y": [
+                       314.242
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "≈ 21,00 m²",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    },
+                    {
+                     "type": "RNSVGText",
+                     "props": {
+                      "fill": {
+                       "type": 0,
+                       "payload": 4284114034
+                      },
+                      "propList": [
+                       "fill"
+                      ],
+                      "content": null,
+                      "font": {
+                       "fontWeight": "600",
+                       "fontSize": 8.5,
+                       "textAnchor": "middle"
+                      },
+                      "x": [
+                       525.167
+                      ],
+                      "y": [
+                       326.392
+                      ],
+                      "dx": [],
+                      "dy": [],
+                      "rotate": []
+                     },
+                     "children": [
+                      {
+                       "type": "RNSVGTSpan",
+                       "props": {
+                        "fill": {
+                         "type": 0,
+                         "payload": 4278190080
+                        },
+                        "content": "7,00 × 3,00 m",
+                        "font": {},
+                        "x": [],
+                        "y": [],
+                        "dx": [],
+                        "dy": [],
+                        "rotate": []
+                       },
+                       "children": null
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

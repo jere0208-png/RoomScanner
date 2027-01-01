@@ -1,0 +1,561 @@
+++ xcrun simctl list devices available -j
+++ jq -r '[.devices|to_entries[]|select(.key|test("iOS-26"))|.key as $k|.value[]|select(.name|test("^iPhone 1[67] Pro$"))|{u:.udid,k:$k,n:.name}]|sort_by(.k)|last|.u'
++ UDID=8D480244-9FA9-4171-AC1D-AF5BB496C7F2
++ xcrun simctl boot 8D480244-9FA9-4171-AC1D-AF5BB496C7F2
++ xcrun simctl bootstatus 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -b
+Monitoring boot status for iPhone 16 Pro (8D480244-9FA9-4171-AC1D-AF5BB496C7F2).
+[2027-01-01 09:18:52 +0000] Status=2, isTerminal=NO, Elapsed=00:42.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:30 seconds
+
+[2027-01-01 09:18:53 +0000] Status=2, isTerminal=NO, Elapsed=00:43.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:31 seconds
+
+[2027-01-01 09:18:54 +0000] Status=2, isTerminal=NO, Elapsed=00:44.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:32 seconds
+
+[2027-01-01 09:18:55 +0000] Status=2, isTerminal=NO, Elapsed=00:45.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:33 seconds
+
+[2027-01-01 09:18:56 +0000] Status=2, isTerminal=NO, Elapsed=00:46.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:34 seconds
+
+[2027-01-01 09:19:00 +0000] Status=2, isTerminal=NO, Elapsed=00:50.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:35 seconds
+
+[2027-01-01 09:19:02 +0000] Status=2, isTerminal=NO, Elapsed=00:52.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:38 seconds
+
+[2027-01-01 09:19:02 +0000] Status=2, isTerminal=NO, Elapsed=00:52.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:40 seconds
+
+[2027-01-01 09:19:02 +0000] Status=2, isTerminal=NO, Elapsed=00:52.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:40 seconds
+
+[2027-01-01 09:19:03 +0000] Status=2, isTerminal=NO, Elapsed=00:54.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:41 seconds
+
+[2027-01-01 09:19:05 +0000] Status=2, isTerminal=NO, Elapsed=00:55.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:42 seconds
+
+[2027-01-01 09:19:06 +0000] Status=2, isTerminal=NO, Elapsed=00:56.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.MobileSafari.migrator (MobileSafari.migrator)
+		Migration Elapsed:00:43 seconds
+
+[2027-01-01 09:19:07 +0000] Status=2, isTerminal=NO, Elapsed=00:57.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.PreferencesMigrator (PreferencesMigrator.migrator)
+		Migration Elapsed:00:44 seconds
+
+[2027-01-01 09:19:09 +0000] Status=4, isTerminal=NO, Elapsed=00:59.
+	Waiting on System App
+
+[2027-01-01 09:19:09 +0000] Status=4, isTerminal=NO, Elapsed=00:59.
+	Waiting on System App
+
+[2027-01-01 09:19:10 +0000] Status=4, isTerminal=NO, Elapsed=01:00.
+	Waiting on System App
+
+[2027-01-01 09:19:11 +0000] Status=4, isTerminal=NO, Elapsed=01:01.
+	Waiting on System App
+
+[2027-01-01 09:19:11 +0000] Status=4, isTerminal=NO, Elapsed=01:02.
+	Waiting on System App
+
+[2027-01-01 09:19:12 +0000] Status=4, isTerminal=NO, Elapsed=01:02.
+	Waiting on System App
+
+[2027-01-01 09:19:13 +0000] Status=4, isTerminal=NO, Elapsed=01:04.
+	Waiting on System App
+
+[2027-01-01 09:19:15 +0000] Status=4, isTerminal=NO, Elapsed=01:05.
+	Waiting on System App
+
+[2027-01-01 09:19:16 +0000] Status=4, isTerminal=NO, Elapsed=01:06.
+	Waiting on System App
+
+[2027-01-01 09:19:20 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:11.
+	Finished
+
++ which xcodegen
++ brew install xcodegen
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest xcodegen (2.49.1)
+[32m==>[0m [1mFetching downloads for: [32mxcodegen[39m[0m
+✔︎ Bottle xcodegen (2.49.1)
+[34m==>[0m [1mPouring xcodegen--2.49.1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/xcodegen/2.49.1: 38 files, 9.8MB
++ xcodegen generate
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/RoomScanner/RoomScanner/tools/essai-gestes/Gestes.xcodeproj
++ A=/tmp/RoomScanner.app
+++ /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' /tmp/RoomScanner.app/Info.plist
++ ID=fr.echoplan.app
++ xcodebuild build-for-testing -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO
++ tail -15
+
+Copy /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/Frameworks/Testing.framework /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework (in target 'Doigts' from project 'Gestes')
+    cd /Users/runner/work/RoomScanner/RoomScanner/tools/essai-gestes
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -exclude Headers -exclude PrivateHeaders -exclude Modules -exclude \*.tbd -resolve-src-symlinks /Applications/Xcode_26.3.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/Frameworks
+
+RegisterExecutionPolicyException /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/PlugIns/Doigts.xctest (in target 'Doigts' from project 'Gestes')
+    cd /Users/runner/work/RoomScanner/RoomScanner/tools/essai-gestes
+    builtin-RegisterExecutionPolicyException /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/PlugIns/Doigts.xctest
+
+Touch /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/PlugIns/Doigts.xctest (in target 'Doigts' from project 'Gestes')
+    cd /Users/runner/work/RoomScanner/RoomScanner/tools/essai-gestes
+    /usr/bin/touch -c /tmp/dd/Build/Products/Debug-iphonesimulator/Doigts-Runner.app/PlugIns/Doigts.xctest
+
+** TEST BUILD SUCCEEDED **
+
++ for code in avant apres
++ mkdir -p /tmp/gestes/avant
++ cd ../..
++ '[' avant = avant ']'
++ '[' avant = apres ']'
++ git checkout 55d0646ca259bc1db7663ecea77e54d15316c82e -- src
++ npx react-native bundle --platform ios --dev false --minify false --reset-cache --entry-file index.js --bundle-output /tmp/main.js --assets-dest /tmp/RoomScanner.app
++ tail -3
+LOG:Done writing bundle output
+Copying 28 asset files
+Done copying assets
++ node_modules/hermes-compiler/hermesc/osx-bin/hermesc -emit-binary -O -out /tmp/RoomScanner.app/main.jsbundle /tmp/main.js
+/tmp/main.js:1814:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/tmp/main.js:10859:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/tmp/main.js:13637:31: warning: the variable "nativeFabricUIManager" was not declared in anonymous function
+  var _nativeFabricUIManage = nativeFabricUIManager,
+                              ^~~~~~~~~~~~~~~~~~~~~
+/tmp/main.js:13701:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/tmp/main.js:18526:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/tmp/main.js:21479:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/tmp/main.js:21618:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/tmp/main.js:21671:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/tmp/main.js:21673:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/tmp/main.js:21926:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
++ for essai in testFenetre testMotifs
++ xcrun simctl uninstall 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 fr.echoplan.app
++ xcrun simctl install 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 /tmp/RoomScanner.app
++ '[' testFenetre = testMotifs ']'
++ TEST_RUNNER_CODE=avant
++ TEST_RUNNER_APP_ID=fr.echoplan.app
++ xcodebuild test-without-building -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd -only-testing:Doigts/Gestes/testFenetre
++ grep -v '^    t = .*\(Get\|Check\|Find\|Synth\|Wait\)'
++ tail -120
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd "-only-testing:Doigts/Gestes/testFenetre"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2027-01-01 09:23:33.743771+0000 Doigts-Runner[25855:72951] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2027-01-01 09:23:38.507.
+Test Suite 'Doigts.xctest' started at 2027-01-01 09:23:38.507.
+Test Suite 'Gestes' started at 2027-01-01 09:23:38.508.
+Test Case '-[Doigts.Gestes testFenetre]' started.
+    t =     0.00s Start Test at 2027-01-01 09:23:38.509
+    t =     0.56s Set Up
+    t =     0.56s Open fr.echoplan.app
+    t =     0.56s     Launch fr.echoplan.app
+    t =     1.04s         Setting up automation session
+    t =    13.36s Tap Any (First Match)[0.50, 0.50]
+    t =    18.82s Tap Any (First Match)[0.50, 0.50]
+    t =    22.84s         Capturing element debug description
+    t =    23.77s         Capturing element debug description
+    t =    23.80s Collecting debug information to assist test failure triage
+    t =    23.80s     Requesting snapshot of accessibility hierarchy for app with pid 26609
+    t =    24.98s Tap Any (First Match)[0.50, 0.50]
+    t =    29.83s         Capturing element debug description
+    t =    33.13s Collecting debug information to assist test failure triage
+    t =    33.13s     Requesting snapshot of accessibility hierarchy for app with pid 26609
+VERDICT avant ok   le plan est ouvert
+    t =    36.02s         Capturing element debug description
+    t =    36.86s         Capturing element debug description
+    t =    37.44s Collecting debug information to assist test failure triage
+    t =    37.44s     Requesting snapshot of accessibility hierarchy for app with pid 26609
+    t =    48.08s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 288.0)
+    t =    51.54s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 291.0)
+    t =    55.32s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 294.0)
+    t =    59.07s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 297.0)
+    t =    63.09s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 300.0)
+    t =    67.19s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 303.0)
+    t =    70.18s Tap Any (First Match)
+VERDICT avant ok   fiche fermée : le plan n'a pas bougé (0.00 %)
+    t =    72.88s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 306.0)
+    t =    75.59s Tap Any (First Match)
+    t =    77.37s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 309.0)
+    t =    80.08s Tap Any (First Match)
+    t =    81.93s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 312.0)
+    t =    84.80s Tap Any (First Match)
+    t =    86.72s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 315.0)
+    t =    89.53s Tap Any (First Match)
+    t =    91.43s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 318.0)
+    t =    95.01s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 321.0)
+    t =    98.49s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 324.0)
+    t =   102.04s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 327.0)
+    t =   105.66s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 330.0)
+    t =   109.22s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 333.0)
+    t =   112.87s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 336.0)
+    t =   116.61s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 339.0)
+    t =   120.24s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 342.0)
+    t =   123.91s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 345.0)
+VERDICT avant ok   fenêtre, dessinée de 296 à 316 : répond à [303, 306, 309, 312, 315], muette à [288, 291, 294, 297, 300, 318, 321, 324, 327, 330, 333, 336, 339, 342, 345]
+    t =   127.67s Tear Down
+Test Case '-[Doigts.Gestes testFenetre]' passed (128.116 seconds).
+Test Suite 'Gestes' passed at 2027-01-01 09:25:46.626.
+	 Executed 1 test, with 0 failures (0 unexpected) in 128.116 (128.118) seconds
+Test Suite 'Doigts.xctest' passed at 2027-01-01 09:25:46.628.
+	 Executed 1 test, with 0 failures (0 unexpected) in 128.116 (128.120) seconds
+Test Suite 'Selected tests' passed at 2027-01-01 09:25:46.628.
+	 Executed 1 test, with 0 failures (0 unexpected) in 128.116 (128.121) seconds
+2027-01-01 09:25:47.757 xcodebuild[24975:70523] [MT] IDETestOperationsObserverDebug: 143.593 elapsed -- Testing started completed.
+2027-01-01 09:25:47.757 xcodebuild[24975:70523] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 09:25:47.757 xcodebuild[24975:70523] [MT] IDETestOperationsObserverDebug: 143.593 sec, +143.593 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/dd/Logs/Test/Test-Gestes-2027.01.01_09-23-19-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
++ for essai in testFenetre testMotifs
++ xcrun simctl uninstall 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 fr.echoplan.app
++ xcrun simctl install 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 /tmp/RoomScanner.app
++ '[' testMotifs = testMotifs ']'
++ F=33370
++ xcrun simctl io 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 recordVideo --codec h264 --force /tmp/gestes/avant/film.mp4
++ TEST_RUNNER_CODE=avant
++ TEST_RUNNER_APP_ID=fr.echoplan.app
++ xcodebuild test-without-building -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd -only-testing:Doigts/Gestes/testMotifs
++ grep -v '^    t = .*\(Get\|Check\|Find\|Synth\|Wait\)'
++ tail -120
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+Recording started
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd "-only-testing:Doigts/Gestes/testMotifs"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2027-01-01 09:26:20.803457+0000 Doigts-Runner[34374:95783] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2027-01-01 09:26:22.669.
+Test Suite 'Doigts.xctest' started at 2027-01-01 09:26:22.670.
+Test Suite 'Gestes' started at 2027-01-01 09:26:22.670.
+Test Case '-[Doigts.Gestes testMotifs]' started.
+    t =     0.00s Start Test at 2027-01-01 09:26:22.671
+    t =     0.07s Set Up
+    t =     0.07s Open fr.echoplan.app
+    t =     0.07s     Launch fr.echoplan.app
+    t =     0.99s         Setting up automation session
+    t =    12.01s Tap Any (First Match)[0.50, 0.50]
+    t =    16.14s Tap Any (First Match)[0.50, 0.50]
+    t =    20.06s         Capturing element debug description
+    t =    20.97s         Capturing element debug description
+    t =    21.00s Collecting debug information to assist test failure triage
+    t =    21.00s     Requesting snapshot of accessibility hierarchy for app with pid 34824
+    t =    22.07s Tap Any (First Match)[0.50, 0.50]
+    t =    26.36s         Capturing element debug description
+    t =    26.87s         Capturing element debug description
+    t =    27.69s Collecting debug information to assist test failure triage
+    t =    27.69s     Requesting snapshot of accessibility hierarchy for app with pid 34824
+VERDICT avant ok   le plan est ouvert
+    t =    30.62s         Capturing element debug description
+    t =    31.38s         Capturing element debug description
+    t =    32.03s Collecting debug information to assist test failure triage
+    t =    32.03s     Requesting snapshot of accessibility hierarchy for app with pid 34824
+    t =    42.81s Tap Any (First Match)[0.50, 0.50]
+    t =    50.93s Tap Any (First Match)[0.50, 0.50]
+    t =    56.93s Tap Any (First Match)[0.50, 0.50]
+    t =    60.84s Tap Any (First Match)[0.50, 0.50]
+    t =    67.93s Tap Any (First Match)[0.50, 0.50]
+    t =    71.92s Tap Any (First Match)[0.50, 0.50]
+    t =    75.89s Tear Down
+Test Case '-[Doigts.Gestes testMotifs]' passed (76.227 seconds).
+Test Suite 'Gestes' passed at 2027-01-01 09:27:38.899.
+	 Executed 1 test, with 0 failures (0 unexpected) in 76.227 (76.229) seconds
+Test Suite 'Doigts.xctest' passed at 2027-01-01 09:27:38.899.
+	 Executed 1 test, with 0 failures (0 unexpected) in 76.227 (76.230) seconds
+Test Suite 'Selected tests' passed at 2027-01-01 09:27:38.900.
+	 Executed 1 test, with 0 failures (0 unexpected) in 76.227 (76.231) seconds
+2027-01-01 09:27:39.818 xcodebuild[33371:93016] [MT] IDETestOperationsObserverDebug: 86.320 elapsed -- Testing started completed.
+2027-01-01 09:27:39.818 xcodebuild[33371:93016] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 09:27:39.818 xcodebuild[33371:93016] [MT] IDETestOperationsObserverDebug: 86.320 sec, +86.320 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/dd/Logs/Test/Test-Gestes-2027.01.01_09-26-08-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
++ kill -INT 33370
++ sleep 5
+Recording completed. Writing to disk.
+
+Wrote video to: /tmp/gestes/avant/film.mp4
++ for code in avant apres
++ mkdir -p /tmp/gestes/apres
++ cd ../..
++ '[' apres = avant ']'
++ git checkout HEAD -- src
++ '[' apres = apres ']'
++ npx react-native bundle --platform ios --dev false --minify false --reset-cache --entry-file index.js --bundle-output /tmp/main.js --assets-dest /tmp/RoomScanner.app
++ tail -3
+LOG:Done writing bundle output
+Copying 28 asset files
+Done copying assets
++ node_modules/hermes-compiler/hermesc/osx-bin/hermesc -emit-binary -O -out /tmp/RoomScanner.app/main.jsbundle /tmp/main.js
+/tmp/main.js:1814:20: warning: the variable "Promise" was not declared in function "promiseMethodWrapper"
+        return new Promise((resolve, reject) => {
+                   ^~~~~~~
+/tmp/main.js:10859:7: warning: the variable "setTimeout" was not declared in function "logUncaughtError"
+      setTimeout(function () {
+      ^~~~~~~~~~
+/tmp/main.js:13637:31: warning: the variable "nativeFabricUIManager" was not declared in anonymous function
+  var _nativeFabricUIManage = nativeFabricUIManager,
+                              ^~~~~~~~~~~~~~~~~~~~~
+/tmp/main.js:13701:21: warning: the variable "clearTimeout" was not declared in anonymous function
+    cancelTimeout = clearTimeout;
+                    ^~~~~~~~~~~~
+/tmp/main.js:18526:5: warning: the variable "setImmediate" was not declared in function "handleResolved"
+    setImmediate(function () {
+    ^~~~~~~~~~~~
+/tmp/main.js:21479:15: warning: the variable "Blob" was not declared in anonymous function
+          new Blob();
+              ^~~~
+/tmp/main.js:21618:24: warning: the variable "FileReader" was not declared in function "readBlobAsArrayBuffer"
+      var reader = new FileReader();
+                       ^~~~~~~~~~
+/tmp/main.js:21671:40: warning: the variable "FormData" was not declared in anonymous function
+        } else if (support.formData && FormData.prototype.isPrototypeOf(body)) {
+                                       ^~~~~~~~
+/tmp/main.js:21673:44: warning: the variable "URLSearchParams" was not declared in anonymous function
+        } else if (support.searchParams && URLSearchParams.prototype.isPrototypeOf(body)) {
+                                           ^~~~~~~~~~~~~~~
+/tmp/main.js:21926:23: warning: the variable "XMLHttpRequest" was not declared in anonymous function
+        var xhr = new XMLHttpRequest();
+                      ^~~~~~~~~~~~~~
++ for essai in testFenetre testMotifs
++ xcrun simctl uninstall 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 fr.echoplan.app
++ xcrun simctl install 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 /tmp/RoomScanner.app
++ '[' testFenetre = testMotifs ']'
++ TEST_RUNNER_CODE=apres
++ TEST_RUNNER_APP_ID=fr.echoplan.app
++ xcodebuild test-without-building -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd -only-testing:Doigts/Gestes/testFenetre
++ grep -v '^    t = .*\(Get\|Check\|Find\|Synth\|Wait\)'
++ tail -120
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd "-only-testing:Doigts/Gestes/testFenetre"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2027-01-01 09:29:02.974326+0000 Doigts-Runner[43822:118176] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2027-01-01 09:29:04.719.
+Test Suite 'Doigts.xctest' started at 2027-01-01 09:29:04.720.
+Test Suite 'Gestes' started at 2027-01-01 09:29:04.720.
+Test Case '-[Doigts.Gestes testFenetre]' started.
+    t =     0.00s Start Test at 2027-01-01 09:29:04.722
+    t =     0.14s Set Up
+    t =     0.14s Open fr.echoplan.app
+    t =     0.15s     Launch fr.echoplan.app
+    t =     1.15s         Setting up automation session
+    t =    12.50s Tap Any (First Match)[0.50, 0.50]
+    t =    16.54s Tap Any (First Match)[0.50, 0.50]
+    t =    20.49s         Capturing element debug description
+    t =    21.45s         Capturing element debug description
+    t =    21.49s Collecting debug information to assist test failure triage
+    t =    21.49s     Requesting snapshot of accessibility hierarchy for app with pid 44237
+    t =    22.70s Tap Any (First Match)[0.50, 0.50]
+    t =    27.32s         Capturing element debug description
+    t =    28.07s         Capturing element debug description
+    t =    29.06s Collecting debug information to assist test failure triage
+    t =    29.06s     Requesting snapshot of accessibility hierarchy for app with pid 44237
+VERDICT apres ok   le plan est ouvert
+    t =    32.57s         Capturing element debug description
+    t =    33.43s Collecting debug information to assist test failure triage
+    t =    33.43s     Requesting snapshot of accessibility hierarchy for app with pid 44237
+    t =    44.48s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 288.0)
+    t =    47.50s Tap Any (First Match)
+VERDICT apres ok   fiche fermée : le plan n'a pas bougé (0.00 %)
+    t =    50.29s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 291.0)
+    t =    53.15s Tap Any (First Match)
+    t =    55.08s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 294.0)
+    t =    58.77s Tap Any (First Match)
+    t =    60.82s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 297.0)
+    t =    64.00s Tap Any (First Match)
+    t =    65.79s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 300.0)
+    t =    68.65s Tap Any (First Match)
+    t =    70.44s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 303.0)
+    t =    73.50s Tap Any (First Match)
+    t =    75.55s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 306.0)
+    t =    78.35s Tap Any (First Match)
+    t =    80.12s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 309.0)
+    t =    83.00s Tap Any (First Match)
+    t =    84.79s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 312.0)
+    t =    88.02s Tap Any (First Match)
+    t =    89.88s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 315.0)
+    t =    92.64s Tap Any (First Match)
+    t =    94.56s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 318.0)
+    t =    97.59s Tap Any (First Match)
+    t =    99.45s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 321.0)
+    t =   102.38s Tap Any (First Match)
+    t =   104.21s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 324.0)
+    t =   107.26s Tap Any (First Match)
+    t =   110.38s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 327.0)
+    t =   113.44s Tap Any (First Match)
+    t =   115.30s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 330.0)
+    t =   119.02s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 333.0)
+    t =   122.63s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 336.0)
+    t =   126.30s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 339.0)
+    t =   130.28s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 342.0)
+    t =   134.55s Tap Application 'fr.echoplan.app'[0.00, 0.00] -> (298.0, 345.0)
+VERDICT apres ok   fenêtre, dessinée de 296 à 316 : répond à [288, 291, 294, 297, 300, 303, 306, 309, 312, 315, 318, 321, 324, 327], muette à [330, 333, 336, 339, 342, 345]
+    t =   138.49s Tear Down
+Test Case '-[Doigts.Gestes testFenetre]' passed (138.902 seconds).
+Test Suite 'Gestes' passed at 2027-01-01 09:31:23.623.
+	 Executed 1 test, with 0 failures (0 unexpected) in 138.902 (138.904) seconds
+Test Suite 'Doigts.xctest' passed at 2027-01-01 09:31:23.624.
+	 Executed 1 test, with 0 failures (0 unexpected) in 138.902 (138.904) seconds
+Test Suite 'Selected tests' passed at 2027-01-01 09:31:23.625.
+	 Executed 1 test, with 0 failures (0 unexpected) in 138.902 (138.906) seconds
+2027-01-01 09:31:24.638 xcodebuild[42549:115076] [MT] IDETestOperationsObserverDebug: 147.004 elapsed -- Testing started completed.
+2027-01-01 09:31:24.638 xcodebuild[42549:115076] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 09:31:24.638 xcodebuild[42549:115076] [MT] IDETestOperationsObserverDebug: 147.004 sec, +147.004 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/dd/Logs/Test/Test-Gestes-2027.01.01_09-28-53-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
++ for essai in testFenetre testMotifs
++ xcrun simctl uninstall 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 fr.echoplan.app
++ xcrun simctl install 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 /tmp/RoomScanner.app
++ '[' testMotifs = testMotifs ']'
++ F=51230
++ xcrun simctl io 8D480244-9FA9-4171-AC1D-AF5BB496C7F2 recordVideo --codec h264 --force /tmp/gestes/apres/film.mp4
++ TEST_RUNNER_CODE=apres
++ TEST_RUNNER_APP_ID=fr.echoplan.app
++ xcodebuild test-without-building -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd -only-testing:Doigts/Gestes/testMotifs
++ grep -v '^    t = .*\(Get\|Check\|Find\|Synth\|Wait\)'
++ tail -120
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+Recording started
+Command line invocation:
+    /Applications/Xcode_26.3.app/Contents/Developer/usr/bin/xcodebuild test-without-building -project Gestes.xcodeproj -scheme Gestes -destination id=8D480244-9FA9-4171-AC1D-AF5BB496C7F2 -derivedDataPath /tmp/dd "-only-testing:Doigts/Gestes/testMotifs"
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8D480244-9FA9-4171-AC1D-AF5BB496C7F2, OS:26.2, name:iPhone 16 Pro }
+2027-01-01 09:31:49.771634+0000 Doigts-Runner[52565:139311] [Default] Running tests...
+2027-01-01 09:31:49.895717+0000 Doigts-Runner[52565:139419] [General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+    t =      nans Interface orientation changed to Portrait
+2027-01-01 09:31:50.722566+0000 Doigts-Runner[52565:139419] [General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+Test Suite 'Selected tests' started at 2027-01-01 09:31:50.831.
+Test Suite 'Doigts.xctest' started at 2027-01-01 09:31:50.833.
+Test Suite 'Gestes' started at 2027-01-01 09:31:50.833.
+Test Case '-[Doigts.Gestes testMotifs]' started.
+    t =     0.00s Start Test at 2027-01-01 09:31:50.834
+    t =     0.05s Set Up
+    t =     0.06s Open fr.echoplan.app
+    t =     0.06s     Launch fr.echoplan.app
+    t =     1.15s         Setting up automation session
+    t =    12.25s Tap Any (First Match)[0.50, 0.50]
+    t =    16.43s Tap Any (First Match)[0.50, 0.50]
+    t =    20.58s         Capturing element debug description
+    t =    21.52s         Capturing element debug description
+    t =    21.54s Collecting debug information to assist test failure triage
+    t =    21.54s     Requesting snapshot of accessibility hierarchy for app with pid 52693
+    t =    22.63s Tap Any (First Match)[0.50, 0.50]
+    t =    26.86s         Capturing element debug description
+    t =    27.43s         Capturing element debug description
+    t =    30.39s Collecting debug information to assist test failure triage
+    t =    30.39s     Requesting snapshot of accessibility hierarchy for app with pid 52693
+VERDICT apres ok   le plan est ouvert
+    t =    33.59s         Capturing element debug description
+    t =    34.20s         Capturing element debug description
+    t =    34.79s Collecting debug information to assist test failure triage
+    t =    34.79s     Requesting snapshot of accessibility hierarchy for app with pid 52693
+    t =    45.59s Tap Any (First Match)[0.50, 0.50]
+    t =    53.76s Tap Any (First Match)[0.50, 0.50]
+    t =    59.65s Tap Any (First Match)[0.50, 0.50]
+    t =    63.50s Tap Any (First Match)[0.50, 0.50]
+    t =    70.63s Tap Any (First Match)[0.50, 0.50]
+    t =    74.49s Tap Any (First Match)[0.50, 0.50]
+    t =    78.56s Tear Down
+Test Case '-[Doigts.Gestes testMotifs]' passed (79.533 seconds).
+Test Suite 'Gestes' passed at 2027-01-01 09:33:10.368.
+	 Executed 1 test, with 0 failures (0 unexpected) in 79.533 (79.535) seconds
+Test Suite 'Doigts.xctest' passed at 2027-01-01 09:33:10.369.
+	 Executed 1 test, with 0 failures (0 unexpected) in 79.533 (79.536) seconds
+Test Suite 'Selected tests' passed at 2027-01-01 09:33:10.369.
+	 Executed 1 test, with 0 failures (0 unexpected) in 79.533 (79.538) seconds
+2027-01-01 09:33:11.886 xcodebuild[51231:135989] [MT] IDETestOperationsObserverDebug: 88.234 elapsed -- Testing started completed.
+2027-01-01 09:33:11.886 xcodebuild[51231:135989] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2027-01-01 09:33:11.886 xcodebuild[51231:135989] [MT] IDETestOperationsObserverDebug: 88.234 sec, +88.234 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/dd/Logs/Test/Test-Gestes-2027.01.01_09-31-39-+0000.xcresult
+
+** TEST EXECUTE SUCCEEDED **
+
+Testing started
++ kill -INT 51230
++ sleep 5
+Recording completed. Writing to disk.
+
+Wrote video to: /tmp/gestes/apres/film.mp4
++ grep '^VERDICT' /tmp/gestes/journal.txt
++ sort -u
++ cat /tmp/gestes/verdicts.txt
+VERDICT apres ok   fenêtre, dessinée de 296 à 316 : répond à [288, 291, 294, 297, 300, 303, 306, 309, 312, 315, 318, 321, 324, 327], muette à [330, 333, 336, 339, 342, 345]
+VERDICT apres ok   fiche fermée : le plan n'a pas bougé (0.00 %)
+VERDICT apres ok   le plan est ouvert
+VERDICT avant ok   fenêtre, dessinée de 296 à 316 : répond à [303, 306, 309, 312, 315], muette à [288, 291, 294, 297, 300, 318, 321, 324, 327, 330, 333, 336, 339, 342, 345]
+VERDICT avant ok   fiche fermée : le plan n'a pas bougé (0.00 %)
+VERDICT avant ok   le plan est ouvert
++ true
