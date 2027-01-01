@@ -66,6 +66,7 @@ import {
 } from '../geometry/ceiling';
 import type { Luminaire } from '../geometry/luminaires';
 import { numeroDeCopie } from '../geometry/origineDesLampes';
+import { numeroNeuf } from '../geometry/numeroNeuf';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
 import { sansCesLampes } from '../geometry/lampes';
 import type {
@@ -11899,9 +11900,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     */
 
     ajouterDepart: (d) => {
-      const id = `dep-${Date.now().toString(36)}-${Math.random()
-        .toString(36)
-        .slice(2, 5)}`;
+      const id = numeroNeuf('dep');
       const ex = get().existant;
       // Chaque retouche du tableau est un point de reprise : l'instantané
       // porte le tableau (voir `Snapshot.existant`).
