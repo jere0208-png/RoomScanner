@@ -106,7 +106,16 @@ function lireLeMur(w: MurReleve): { hex?: string; sur: boolean; rien?: boolean }
  * `autres` : les teintes du sol et des meubles. Un meuble bien plus clair que
  * les murs dit que la lumière y était, et que ce sont les murs qui sont foncés.
  */
-export function couleursDesMurs(murs: MurReleve[], autres: (string | undefined)[] = []): Map<string, string> {
+export const couleursDesMurs = (murs: MurReleve[], autres: (string | undefined)[] = []): Map<string, string> => eclairerLeReleve(murs, autres).murs;
+
+/**
+ * LES MURS, ET LA LUMIÈRE QUI LEUR A ÉTÉ RENDUE. Un logement scanné de nuit se
+ * lit brun en entier : les murs étaient compensés, les meubles non, et une
+ * armoire blanche restait un placard gris foncé contre un mur redevenu clair.
+ * `jour` applique à toute autre teinte relevée le gain des murs ; en plein
+ * jour, il ne change rien.
+ */
+export function eclairerLeReleve(murs: MurReleve[], autres: (string | undefined)[] = []): { murs: Map<string, string>; jour: (hex: string) => string } {
   const lus = murs.flatMap((w) => {
     const { hex, sur, rien } = lireLeMur(w);
     return hex && HEX.test(hex) ? [{ w, hex, sur, rien, lab: labDe(hex) }] : [];
@@ -145,5 +154,5 @@ export function couleursDesMurs(murs: MurReleve[], autres: (string | undefined)[
     const long = voisins.reduce<(typeof voisins)[0] | null>((m, v) => (!m || v.w.longueur > m.w.longueur ? v : m), null);
     if (long) rendu.set(x.w.id, rendu.get(long.w.id)!);
   }
-  return rendu;
+  return { murs: rendu, jour };
 }

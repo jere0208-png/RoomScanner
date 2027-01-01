@@ -20,3 +20,20 @@ export const ICONE_TOURNER =
 /** La lampe de poche de l'iPhone : l'éclair disait « électricité », ou rien (31/12). */
 export const ICONE_TORCHE =
   'M7.6 2H16.4A.9.9 0 0 1 17.3 2.9V5.3A2 2 0 0 1 16.9 6.5L15 9.1V20.1A1.9 1.9 0 0 1 13.1 22H10.9A1.9 1.9 0 0 1 9 20.1V9.1L7.1 6.5A2 2 0 0 1 6.7 5.3V2.9A.9.9 0 0 1 7.6 2ZM12 11.3A1 1 0 0 0 11 12.3V14.7A1 1 0 0 0 13 14.7V12.3A1 1 0 0 0 12 11.3Z';
+/**
+ * LES QUATRE SUIVANTES, VOTÉES LE 01/01 PAR QUATRE LECTEURS — un geste, un
+ * dessin, sur toutes les fiches. « Mesurer » entre deux points garde la règle
+ * de Solar (`ruler`).
+ */
+/** « Mesures » d'un mur, d'un meuble, d'une pièce : une cote entre ses deux butées. Le crayon se lisait « écrire ». */
+export const ICONE_MESURES =
+  'M2.9 4.5A1.3 1.3 0 0 1 4.2 5.8V18.2A1.3 1.3 0 0 1 1.6 18.2V5.8A1.3 1.3 0 0 1 2.9 4.5ZM21.1 4.5A1.3 1.3 0 0 1 22.4 5.8V18.2A1.3 1.3 0 0 1 19.8 18.2V5.8A1.3 1.3 0 0 1 21.1 4.5ZM5.4 12 9.8 7.8V10.8H14.2V7.8L18.6 12 14.2 16.2V13.2H9.8V16.2Z';
+/** Déplacer : le chevron seul se lisait « suivant ». */
+export const ICONE_BOUGER =
+  'M12 .8 16 5.2H13.2V10.8H18.8V8L23.2 12 18.8 16V13.2H13.2V18.8H16L12 23.2 8 18.8H10.8V13.2H5.2V16L.8 12 5.2 8V10.8H10.8V5.2H8Z';
+/** Poser à une distance exacte : la feuille de métré ne parlait à personne. */
+export const ICONE_PLACER =
+  'M12 1.5A7.8 7.8 0 0 1 19.8 9.3C19.8 14.6 15.2 18.8 12 22.6 8.8 18.8 4.2 14.6 4.2 9.3A7.8 7.8 0 0 1 12 1.5ZM12 6.3A3.1 3.1 0 1 0 12 12.5 3.1 3.1 0 1 0 12 6.3Z';
+/** La couleur d'un meuble, tant qu'on n'en a pas choisi : les rayures se lisaient « interdit ». */
+export const ICONE_PINCEAU =
+  'M19.2 3.4C19.9 4 19.8 5 19.1 5.7L13.1 12.1L11.7 11L17 3.9C17.5 3.1 18.5 2.8 19.2 3.4ZM10.2 11.3L13 13.6C13.2 16.2 12.4 18.1 10.4 19.2 8.7 20.2 6.6 20.3 4.7 20.7 4.8 18.7 4.5 16.6 5.2 14.9 6 12.7 7.7 11.5 10.2 11.3Z';

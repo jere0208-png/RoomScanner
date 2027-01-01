@@ -1392,7 +1392,7 @@ export function poignee(a: Atelier, x: number, y: number, zFace: number, long: n
 
 /** Un bouton de meuble, rond. */
 export function bouton(a: Atelier, x: number, y: number, zFace: number, couleur = TEINTES.noyer, mat: Matiere = 'bois') {
-  a.tube([x, y, zFace], [x, y, zFace - 0.022], 0.012, 0.016, mat, couleur, { seg: 10, bouts: 'haut' });
+  a.tube([x, y, zFace], [x, y, zFace - 0.022], 0.012, 0.016, mat, couleur, { seg: 7, bouts: 'haut' });
 }
 
 // ------------------------------------------------------------ ce qui se compte
@@ -1932,9 +1932,10 @@ function television(a: Atelier, { W, D, H }: Gabarit, c?: Commande) {
     et sa platine), et la télé à 1,20 m du sol recevait le pied d'une télé
     posée, pendu dans le vide. Au-dessus de 90 cm, aucun meuble ne la porte.
   */
-  const surPied = D > 0.14 && !c?.auMur;
+  const surPied = D > 0.14 && !c?.auMur && !(c && attribut(c, 'AuMur'));
   const y0 = surPied ? Math.min(0.08, H * 0.12) : 0;
-  const z0 = surPied ? -ep / 2 : -D / 2;
+  // Au mur, la dalle en est à quatre centimètres, l'épaisseur d'une platine : les vingt que donne RoomPlan la laissaient en l'air.
+  const z0 = surPied ? -ep / 2 : Math.max(-D / 2, D / 2 - ep - 0.04);
   const z1 = z0 + ep;
   a.boite(-W / 2, W / 2, y0, H, z0, z1, 'noir', TEINTES.noir, { r: 0.004 });
   // La platine murale : elle tient la dalle à quelques centimètres du mur.
@@ -2044,7 +2045,7 @@ export function armoire(a: Atelier, { W, D, H }: Gabarit, c: Commande, nForce?: 
   // Une caisse de chêne clair, des portes de laque blanche ; la couleur choisie habille le tout.
   const corps = c.teinte ?? TEINTES.laque;
   const caisse = c.teinte ?? TEINTES.chene;
-  const matC: Matiere = c.teinte ? 'laque' : 'bois';
+  const matC: Matiere = c.teinte ? matiereDeFacade(c) : 'bois';
   const zF = -D / 2 + SAILLIE_POIGNEE;
   a.boite(-W / 2 + 0.02, W / 2 - 0.02, 0, 0.07, zF + 0.03, D / 2 - 0.01, 'laque', TEINTES.pierre);
   a.boite(-W / 2, W / 2, 0.07, H, zF + 0.019, D / 2, matC, caisse, { r: 0.003, sans: ['bas'] });
@@ -2053,7 +2054,7 @@ export function armoire(a: Atelier, { W, D, H }: Gabarit, c: Commande, nForce?: 
   for (const x of [-W / 2, W / 2 - j]) a.boite(x, x + j, 0.07, H, zF - 0.002, zF + 0.02, matC, caisse, { r: 0.003, sans: ['arriere'] });
   a.boite(-W / 2 + j, W / 2 - j, H - 0.03, H, zF - 0.002, zF + 0.02, matC, caisse, { r: 0.003, sans: ['arriere'] });
   const n = nForce ?? portesDArmoire(W);
-  vantauxACadre(a, -W / 2 + j, W / 2 - j, 0.07, H - 0.03, zF, n, corps, Math.min(1.05, H * 0.5));
+  vantauxACadre(a, -W / 2 + j, W / 2 - j, 0.07, H - 0.03, zF, n, corps, Math.min(1.05, H * 0.5), c.teinte ? matC : 'laque');
 }
 
 /**
@@ -2063,7 +2064,9 @@ export function armoire(a: Atelier, { W, D, H }: Gabarit, c: Commande, nForce?: 
  * reçoit en haut : on compte les portes d'un coup d'œil. Vingt-six triangles
  * par porte, quatre de moins que la plaque aux arêtes chanfreinées.
  */
-function vantauxACadre(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFace: number, n: number, couleur: string, yPoignee: number) {
+function vantauxACadre(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFace: number, n: number, couleur: string, yPoignee: number, mat: Matiere = 'laque') {
+  // Le fil d'une porte d'armoire monte.
+  a.veiner(1);
   const [jeu, creux, b] = [0.005, 0.009, 0.07];
   joint(a, x0 + 0.001, x1 - 0.001, y0 + 0.001, y1 - 0.001, zFace + creux);
   const lp = (x1 - x0 - jeu * (n + 1)) / n;
@@ -2072,7 +2075,7 @@ function vantauxACadre(a: Atelier, x0: number, x1: number, y0: number, y1: numbe
   const tour = (u: Cadre, v: Cadre, normales: V3[], jours: number[]) => {
     const coins = ([p0, p1, q0, q1, z]: Cadre): V3[] => [[p0, q0, z], [p1, q0, z], [p1, q1, z], [p0, q1, z]];
     const [A, B] = [coins(u), coins(v)];
-    for (let k = 0; k < 4; k++) a.dansLOmbre(jours[k], () => a.polygone([A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k]], normales[k], 'laque', couleur));
+    for (let k = 0; k < 4; k++) a.dansLOmbre(jours[k], () => a.polygone([A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k]], normales[k], mat, couleur));
   };
   const face: V3 = [0, 0, -1];
   const dehors: V3[] = [[0, -1, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0]];
@@ -2085,7 +2088,7 @@ function vantauxACadre(a: Atelier, x0: number, x1: number, y0: number, y1: numbe
     tour([p0, p1, q0, q1, zFace], [i0, i1, h0, h1, zFace], [face, face, face, face], [1, 1, 1, 1]);
     // Le tranchant du cadre : clair en bas, où tombe le jour, sombre en haut.
     tour([i0, i1, h0, h1, zFace], [i0, i1, h0, h1, zFace + creux], dedans, [1, 0.7, 0.5, 0.7]);
-    a.dansLOmbre(0.94, () => a.polygone([[i0, h0, zFace + creux], [i1, h0, zFace + creux], [i1, h1, zFace + creux], [i0, h1, zFace + creux]], face, 'laque', couleur));
+    a.dansLOmbre(0.94, () => a.polygone([[i0, h0, zFace + creux], [i1, h0, zFace + creux], [i1, h1, zFace + creux], [i0, h1, zFace + creux]], face, mat, couleur));
     const versDroite = k % 2 === 0 && k + 1 < n;
     poignee(a, versDroite ? p1 - b / 2 : p0 + b / 2, yPoignee, zFace, Math.min(0.32, (y1 - y0) * 0.22), true, 0.006);
   }
@@ -2223,14 +2226,21 @@ function hotte(a: Atelier, { W, D, H }: Gabarit) {
   clair. Comme au chevet, elle habille tout le meuble ; ce qu'on y pose
   (livres, linge, vêtements) et le métal des poignées gardent la leur.
 */
+/** Une façade franchement brune est de bois, et son fil se voit ; grise, blanche ou d'une autre couleur, c'est une laque. */
+export function matiereDeFacade(c: Commande): Matiere {
+  const [r, b] = [1, 5].map((i) => parseInt((c.teinte ?? '#000000').slice(i, i + 2), 16));
+  return c.teinte && estUnBois(c.teinte) && r - b >= r * 0.16 ? 'bois' : 'laque';
+}
+
 function commode(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const bois = c.teinte ?? c.cotes ?? TEINTES.chene;
+  const corps: Matiere = c.teinte ? matiereDeFacade(c) : 'bois';
   const hPied = Math.min(0.14, H * 0.15);
-  pieds(a, [-W / 2 + 0.04, W / 2 - 0.04], [-D / 2 + 0.05, D / 2 - 0.05], 0, hPied, 0.018, 0.012, 'bois', bois);
+  pieds(a, [-W / 2 + 0.04, W / 2 - 0.04], [-D / 2 + 0.05, D / 2 - 0.05], 0, hPied, 0.018, 0.012, corps, bois);
   const zF = -D / 2 + SAILLIE_BOUTON;
-  a.boite(-W / 2, W / 2, hPied, H, zF + 0.019, D / 2, 'bois', bois, { r: 0.004 });
+  a.boite(-W / 2, W / 2, hPied, H, zF + 0.019, D / 2, corps, bois, { r: 0.004, sans: ['bas'] });
   const n = Math.max(2, Math.round((H - hPied) / 0.22));
-  tiroirs(a, -W / 2 + 0.015, W / 2 - 0.015, hPied + 0.015, H - 0.025, zF, new Array(n).fill(1), c.teinte ?? TEINTES.laque, 'laque', true);
+  tiroirs(a, -W / 2 + 0.015, W / 2 - 0.015, hPied + 0.015, H - 0.025, zF, new Array(n).fill(1), c.teinte ?? TEINTES.laque, matiereDeFacade(c), true);
 }
 
 // La couleur choisie habille tout le meuble, pas seulement ses côtés (revue « Théo »).
@@ -2273,32 +2283,34 @@ function meubleChaussures(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
 }
 
 function meubleTv(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+  const corps: Matiere = c.teinte ? matiereDeFacade(c) : 'bois';
   // Suspendu, il n'a pas de pieds : il tient au mur.
   const suspendu = c.suspendu || c.modele.startsWith('meubletvsuspendu');
   const hPied = suspendu ? 0 : Math.min(0.12, H * 0.3);
-  if (!suspendu) pieds(a, [-W / 2 + 0.05, W / 2 - 0.05], [-D / 2 + 0.05, D / 2 - 0.05], 0, hPied, 0.017, 0.012, 'bois', c.teinte ?? c.cotes ?? TEINTES.chene);
+  if (!suspendu) pieds(a, [-W / 2 + 0.05, W / 2 - 0.05], [-D / 2 + 0.05, D / 2 - 0.05], 0, hPied, 0.017, 0.012, corps, c.teinte ?? c.cotes ?? TEINTES.chene);
   const zF = -D / 2 + SAILLIE_BOUTON;
   const e = 0.018;
-  a.boite(-W / 2, W / 2, H - e, H, -D / 2, D / 2, 'bois', c.dessus ?? c.teinte ?? c.cotes ?? TEINTES.chene, { r: 0.004 });
-  a.boite(-W / 2, W / 2, hPied, hPied + e, zF, D / 2, 'bois', c.teinte ?? c.cotes ?? TEINTES.chene);
-  a.boite(-W / 2, -W / 2 + e, hPied, H - e, zF, D / 2, 'bois', c.teinte ?? c.cotes ?? TEINTES.chene);
-  a.boite(W / 2 - e, W / 2, hPied, H - e, zF, D / 2, 'bois', c.teinte ?? c.cotes ?? TEINTES.chene);
-  a.boite(-W / 2 + e, W / 2 - e, hPied, H - e, D / 2 - 0.008, D / 2, 'bois', c.teinte ?? c.cotes ?? TEINTES.chene);
+  a.boite(-W / 2, W / 2, H - e, H, -D / 2, D / 2, corps, c.dessus ?? c.teinte ?? c.cotes ?? TEINTES.chene, { r: 0.004 });
+  a.boite(-W / 2, W / 2, hPied, hPied + e, zF, D / 2, corps, c.teinte ?? c.cotes ?? TEINTES.chene);
+  a.boite(-W / 2, -W / 2 + e, hPied, H - e, zF, D / 2, corps, c.teinte ?? c.cotes ?? TEINTES.chene);
+  a.boite(W / 2 - e, W / 2, hPied, H - e, zF, D / 2, corps, c.teinte ?? c.cotes ?? TEINTES.chene);
+  a.boite(-W / 2 + e, W / 2 - e, hPied, H - e, D / 2 - 0.008, D / 2, corps, c.teinte ?? c.cotes ?? TEINTES.chene);
   // Deux tiroirs, une niche ouverte au milieu.
   const tiers = (W - 2 * e) / 3;
-  tiroirs(a, -W / 2 + e, -W / 2 + e + tiers, hPied + e, H - e, zF, [1], c.teinte ?? TEINTES.laque, 'laque', true);
-  tiroirs(a, W / 2 - e - tiers, W / 2 - e, hPied + e, H - e, zF, [1], c.teinte ?? TEINTES.laque, 'laque', true);
-  a.boite(-W / 2 + e + tiers, -W / 2 + e + tiers + e, hPied + e, H - e, zF, D / 2 - 0.008, 'bois', c.teinte ?? c.cotes ?? TEINTES.chene);
-  a.boite(W / 2 - e - tiers - e, W / 2 - e - tiers, hPied + e, H - e, zF, D / 2 - 0.008, 'bois', c.teinte ?? c.cotes ?? TEINTES.chene);
+  tiroirs(a, -W / 2 + e, -W / 2 + e + tiers, hPied + e, H - e, zF, [1], c.teinte ?? TEINTES.laque, matiereDeFacade(c), true);
+  tiroirs(a, W / 2 - e - tiers, W / 2 - e, hPied + e, H - e, zF, [1], c.teinte ?? TEINTES.laque, matiereDeFacade(c), true);
+  a.boite(-W / 2 + e + tiers, -W / 2 + e + tiers + e, hPied + e, H - e, zF, D / 2 - 0.008, corps, c.teinte ?? c.cotes ?? TEINTES.chene);
+  a.boite(W / 2 - e - tiers - e, W / 2 - e - tiers, hPied + e, H - e, zF, D / 2 - 0.008, corps, c.teinte ?? c.cotes ?? TEINTES.chene);
 }
 
 function buffet(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
+  const corps: Matiere = c.teinte ? matiereDeFacade(c) : 'bois';
   const hPied = Math.min(0.16, H * 0.2);
-  pieds(a, [-W / 2 + 0.05, W / 2 - 0.05], [-D / 2 + 0.05, D / 2 - 0.05], 0, hPied, 0.018, 0.012, 'bois', c.cotes ?? TEINTES.chene);
+  pieds(a, [-W / 2 + 0.05, W / 2 - 0.05], [-D / 2 + 0.05, D / 2 - 0.05], 0, hPied, 0.018, 0.012, corps, c.teinte ?? c.cotes ?? TEINTES.chene);
   const zF = -D / 2 + SAILLIE_POIGNEE;
-  a.boite(-W / 2, W / 2, hPied, H, zF + 0.019, D / 2, 'bois', c.teinte ?? TEINTES.chene, { r: 0.004 });
+  a.boite(-W / 2, W / 2, hPied, H, zF + 0.019, D / 2, corps, c.teinte ?? TEINTES.chene, { r: 0.004, sans: ['bas'] });
   const n = Math.max(1, Math.round(W / 0.45));
-  portes(a, -W / 2 + 0.015, W / 2 - 0.015, hPied + 0.015, H - 0.03, zF, n, TEINTES.laque);
+  portes(a, -W / 2 + 0.015, W / 2 - 0.015, hPied + 0.015, H - 0.03, zF, n, c.teinte ?? TEINTES.laque, matiereDeFacade(c));
 }
 
 /** Une tablette à garnir : de x0 à x1, posée en y, haute de h, son bord avant en zBord, son fond en zFond. */
@@ -2408,14 +2420,9 @@ function vasePose(a: Atelier, x: number, y: number, z: number, r: number, h: num
   a.tour(profil, x, z, 'ceramique', TEINTES.ceramique, { seg: 11 });
 }
 
-/** Un serre-livres : un quart de rond de bois, son dos droit contre le dernier livre. */
-function serreLivres(a: Atelier, x: number, y: number, z0: number, z1: number, bois: string) {
-  const r = 0.095;
-  const tour = [0, 1, 2, 3, 4].map((k) => (k * Math.PI) / 8);
-  const pts = (z: number) => tour.map((q): V3 => [x + r * Math.cos(q), y + r * 1.25 * Math.sin(q), z]);
-  const n = tour.map((q): V3 => [Math.cos(q), Math.sin(q), 0]);
-  a.polygone([[x, y, z0], ...pts(z0)], [0, 0, -1], 'bois', bois);
-  a.bande(pts(z0), pts(z1), n, n, 'bois', bois, false);
+/** Un serre-livres : une tôle d'acier noir contre le dernier livre. En quart de rond, du bois du meuble, il faisait une bosse sombre derrière les livres. */
+function serreLivres(a: Atelier, x: number, y: number, z0: number, z1: number) {
+  a.boite(x, x + 0.004, y, y + 0.14, z0, z1, 'noir', TEINTES.noir, { sans: ['bas', 'arriere'] });
 }
 
 /** Une petite plante en pot : elle retombe un peu devant la tablette. */
@@ -2498,7 +2505,7 @@ export function livres(a: Atelier, t: Tablette, hasard: () => number, rang = Mat
       case 4: // Un serre-livres, un vase.
         {
           const x = rangee(a, sur(0, L - 0.28), hasard, true);
-          serreLivres(a, x + 0.002, t.y, t.zBord + 0.03, Math.min(t.zFond, t.zBord + 0.13), bois);
+          serreLivres(a, x + 0.002, t.y, t.zBord + 0.03, Math.min(t.zFond, t.zBord + 0.13));
           vasePose(a, t.x0 + droite - 0.065, t.y, zObjet, r, Math.min(0.2, t.h - 0.04), false);
         }
         break;
