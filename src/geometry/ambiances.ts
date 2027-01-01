@@ -83,11 +83,13 @@ export const AMBIANCES: Ambiance[] = [
 ];
 
 /** La palette qui va avec un mur et un sol : celle de l'ambiance ; au hasard des deux, celle du mur, sinon celle du sol. */
-export function paletteDe(peinture: string | null | undefined, sol: string | null | undefined): Palette | null {
+export const paletteDe = (peinture: string | null | undefined, sol: string | null | undefined): Palette | null => ambianceDe(peinture, sol)?.palette ?? null;
+
+function ambianceDe(peinture: string | null | undefined, sol: string | null | undefined): Ambiance | null {
   if (!peinture && !sol) return null;
   const vraies = AMBIANCES.filter((a) => a.palette);
-  return (vraies.find((a) => a.peinture === peinture && a.sol === sol) ?? vraies.find((a) => a.peinture === peinture)
-    ?? vraies.find((a) => a.sol === sol) ?? vraies[0]).palette;
+  return vraies.find((a) => a.peinture === peinture && a.sol === sol) ?? vraies.find((a) => a.peinture === peinture)
+    ?? vraies.find((a) => a.sol === sol) ?? vraies[0];
 }
 
 /** Ce qu'une ambiance pose sur un meuble : sa teinte, et celles de ses coussins. */
@@ -182,7 +184,7 @@ export interface PlanAAccorder {
   ceiling: CeilingFixture[];
   fixtures: Fixture[];
 }
-type ScannedRoomDecor = RoomShape & { kind?: RoomKind | null; peinture?: string; sol?: string; solTeinte?: string };
+type ScannedRoomDecor = RoomShape & { kind?: RoomKind | null; peinture?: string; sol?: string; solTeinte?: string; ambiance?: string };
 
 const memeListe = <T,>(avant: T[], apres: T[]): T[] => (apres.some((x, i) => x !== avant[i]) ? apres : avant);
 
@@ -192,13 +194,14 @@ const memeListe = <T,>(avant: T[], apres: T[]): T[] => (apres.some((x, i) => x !
  */
 export function avecLAmbiance<P extends PlanAAccorder>(plan: P, roomIds: readonly string[], peinture: string | null, sol: string | null): Pick<P, 'rooms' | 'objects' | 'ceiling' | 'fixtures'> | null {
   const vise = new Set(roomIds);
-  const palette = paletteDe(peinture, sol);
+  const ambiance = ambianceDe(peinture, sol);
+  const palette = ambiance?.palette ?? null;
   const piece = (id?: string | null) => plan.rooms.find((r) => r.id === id);
   const usage = (id?: string | null) => { const r = piece(id); return r ? roomUse(r.name ?? '', r.kind) : undefined; };
   const rooms = plan.rooms.map((r) => {
-    if (!vise.has(r.id) || ((r.peinture ?? null) === peinture && (r.sol ?? null) === sol && !r.solTeinte)) return r;
+    if (!vise.has(r.id) || ((r.peinture ?? null) === peinture && (r.sol ?? null) === sol && !r.solTeinte && r.ambiance === ambiance?.cle)) return r;
     // L'ambiance pose son sol, avec sa teinte : la teinte libre s'en va.
-    return { ...sans(r, 'peinture', 'sol', 'solTeinte'), ...(peinture ? { peinture } : {}), ...(sol ? { sol } : {}) } as typeof r;
+    return { ...sans(r, 'peinture', 'sol', 'solTeinte', 'ambiance'), ...(peinture ? { peinture } : {}), ...(sol ? { sol } : {}), ...(ambiance ? { ambiance: ambiance.cle } : {}) } as typeof r;
   });
   const objects = plan.objects.map((o) => (vise.has(roomOf(o)) ? accorderLeMeuble(o, palette, usage(o.roomId)) : o));
   const hauteur = (roomId: string) => Math.max(0, ...plan.walls.filter((w) => piece(roomId)?.wallIds?.includes(w.id)).map((w) => w.height));
@@ -217,6 +220,17 @@ export function avecLAmbiance<P extends PlanAAccorder>(plan: P, roomIds: readonl
   });
   const suite = { rooms: memeListe(plan.rooms, rooms), objects: memeListe(plan.objects, objects), ceiling: memeListe(plan.ceiling, ceiling), fixtures: memeListe(plan.fixtures, fixtures) };
   return suite.rooms === plan.rooms && suite.objects === plan.objects && suite.ceiling === plan.ceiling && suite.fixtures === plan.fixtures ? null : suite as never;
+}
+
+/**
+ * CE QUI ARRIVE DANS UNE PIÈCE DÉJÀ MISE À L'AMBIANCE en prend les teintes : on
+ * choisit « Nature », puis on ajoute un canapé. La pièce retient son ambiance
+ * (`ambiance`), même si l'on repeint un mur ensuite.
+ */
+export function accorderALaPiece<T extends ObjectData>(o: T, rooms: readonly ScannedRoomDecor[]): T {
+  const r = rooms.find((x) => x.id === o.roomId);
+  const palette = AMBIANCES.find((a) => a.cle === r?.ambiance)?.palette;
+  return r && palette ? accorderLeMeuble(o, palette, roomUse(r.name ?? '', r.kind)) : o;
 }
 
 /** Une lampe posée par une idée d'éclairage : l'app en a choisi la finition, une ambiance peut la changer. */

@@ -66,7 +66,7 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import type { Luminaire } from '../geometry/luminaires';
-import { avecLAmbiance, poseeParLApp, sans } from '../geometry/ambiances';
+import { accorderALaPiece, avecLAmbiance, poseeParLApp, sans } from '../geometry/ambiances';
 import { numeroDeCopie } from '../geometry/origineDesLampes';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
 import { sansCesLampes } from '../geometry/lampes';
@@ -328,6 +328,8 @@ export interface RoomEntry {
    * nuancier la retire — il porte sa propre teinte.
    */
   solTeinte?: string;
+  /** L'AMBIANCE CHOISIE — une clé d'`AMBIANCES` : ce qu'on ajoute ensuite en prend les teintes. */
+  ambiance?: string;
   /**
    * LES MURS D'ACCENT — identifiant de mur → clé de peinture. Seule la face
    * qui regarde CETTE pièce prend la teinte : le mur d'accent du séjour ne
@@ -6375,6 +6377,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(kept?.hauteur ? { hauteur: kept.hauteur } : {}),
         ...(kept?.sol ? { sol: kept.sol } : {}),
         ...(kept?.solTeinte ? { solTeinte: kept.solTeinte } : {}),
+        ...(kept?.ambiance ? { ambiance: kept.ambiance } : {}),
         ...(accents ? { accents } : {}),
         ...(seule && kept?.releve ? { releve: kept.releve } : {}),
       };
@@ -11867,6 +11870,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ...(garde?.hauteur ? { hauteur: garde.hauteur } : {}),
           ...(garde?.sol ? { sol: garde.sol } : {}),
           ...(garde?.solTeinte ? { solTeinte: garde.solTeinte } : {}),
+          ...(garde?.ambiance ? { ambiance: garde.ambiance } : {}),
           ...(accents ? { accents } : {}),
         };
       });
@@ -14266,7 +14270,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({
         objects: [
           ...st.objects,
-          {
+          // Aux teintes de sa pièce, si elle a une ambiance.
+          accorderALaPiece({
             id,
             category: item.category,
             width: item.w,
@@ -14284,7 +14289,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             // plancher où il l'a trouvé, souvent un demi-mètre plus bas, et
             // le meuble se retrouvait sinon suspendu en l'air.
             transform: catalogTransform(item, x, z, solDe(ici.walls.length > 0 ? ici.walls : st.walls)),
-          },
+          }, st.rooms),
         ],
         dirty: true,
       });
@@ -14715,7 +14720,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         height,
         transform: t,
       };
-      set({ objects: st.objects.map((x) => (x.id === id ? neuf : x)), dirty: true });
+      // La teinte d'une ambiance va avec la sorte de meuble : un canapé devenu table prend le bois.
+      const accorde = neuf.accord ? accorderALaPiece(sans(neuf, 'accord') as ObjectData, st.rooms) : accorderALaPiece(neuf, st.rooms);
+      set({ objects: st.objects.map((x) => (x.id === id ? accorde : x)), dirty: true });
       // Aux cotes du catalogue, il se range sous le même « Annuler ». Un meuble
       // relevé garde ses cotes : sa place est la mesure, il ne bouge pas.
       if (releve) return;
