@@ -152,6 +152,7 @@ const PENTE_DOUCE = 0.03;
  * Il faut QUELQUE CHOSE DEBOUT dans l'intervalle, le mur lui-même ou ce qui le cache
  * (la face d'un coffre, des rideaux), là où le plafond se voit juste devant.
  *
+ *
  * `0` : on a regardé, c'est ouvert. `undefined` : pas assez vu pour le dire.
  * La hauteur est celle du plafond AU MUR : sous une pente douce, elle est plus basse
  * qu'au milieu de la pièce.
@@ -192,8 +193,31 @@ function plafondAuMur(profil: readonly (number | undefined)[]): number | undefin
   return large !== undefined && large < Math.max(...loin) - 0.05 ? large : undefined;
 }
 
-/** `face` : une face plane dont on n'a pas vu le dessous (`sansDessous`). */
-type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'monte' | 'coffre' | 'raison' | 'preuves'> & { face?: { de: number; a: number; avance: number } };
+/** `face` : une face plane dont on n'a pas vu le dessous (`sansDessous`). `auLoin` : le plafond loin d'un mur que l'on croit sous une pente. */
+/**
+ * Un coffre au-dessus de rideaux passe parfois pour une pente. Mais sa face est
+ * D'APLOMB : même avancée du haut du mur au plafond, quand un rampant recule en montant.
+ */
+function faceDAplomb(points: readonly PointDuHaut[], longueur: number, H: number): boolean {
+  if (H < 0.15 || H > MONTE.max) return false;
+  const cols = Math.max(1, Math.round(longueur / COL));
+  const etages = Math.floor((H - 0.02) / 0.05);
+  const vus = new Map<number, Set<number>>();
+  for (const p of points) {
+    if (p.quoi !== 0 || p.v < 0.02 || p.v >= 0.02 + etages * 0.05 || p.w < -0.05 || p.w > RETOMBEE.avanceMax) continue;
+    const c = Math.min(cols - 1, Math.max(0, Math.floor(p.u / COL)));
+    const k = Math.floor((p.w + 0.05) / 0.05);
+    for (const q of [k, k + 1]) {
+      const cle = c * 100 + q;
+      (vus.get(cle) ?? vus.set(cle, new Set()).get(cle)!).add(Math.floor((p.v - 0.02) / 0.05));
+    }
+  }
+  const debout = new Set<number>();
+  for (const [cle, e] of vus) if (e.size >= etages * 0.7) debout.add(Math.floor(cle / 100));
+  return debout.size >= cols * REMPLI.part;
+}
+
+type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'monte' | 'coffre' | 'raison' | 'preuves'> & { face?: { de: number; a: number; avance: number }; auLoin?: number };
 
 /**
  * CE QU'IL Y A AU-DESSUS DE CE MUR. `longueur` : celle du mur de RoomPlan ;
@@ -207,7 +231,7 @@ export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, b
   */
   const pres = points.filter((p) => !p.loin);
   const lu = lireAvec(points, pres, longueur, bave);
-  const monte = lu.etat === 'pasVu' ? undefined : monteeDuMur(points, longueur, lu.plafond);
+  const monte = lu.etat === 'pasVu' ? undefined : lu.auLoin === undefined ? monteeDuMur(points, longueur, lu.plafond) : faceDAplomb(points, longueur, lu.auLoin) ? lu.auLoin : undefined;
   const l: Lu = monte === undefined ? lu : { ...lu, monte };
   if (pres.length === points.length || l.etat !== 'plafond') return l;
   const { coffre, preuves } = lireAvec(points, points, longueur, bave);
@@ -248,7 +272,7 @@ function lireAvec(points: readonly PointDuHaut[], juges: readonly PointDuHaut[],
   const milieu = mediane(penche.map((p) => p.v));
   const monte = droiteDe(penche.filter((p) => Math.abs(p.v - milieu) < 0.05 + 2 * jeu)).pente > 0.17;
   if (agite) {
-    if (penche.length >= 120 && monte && droiteDe(penche).pente > 0.25) return { etat: 'pente' };
+    if (penche.length >= 120 && monte && droiteDe(penche).pente > 0.25) return { etat: 'pente', auLoin: plafond };
   } else {
     const marches: number[] = [];
     for (let w = 0.02; w < 0.7; w += 0.08) {
@@ -256,7 +280,7 @@ function lireAvec(points: readonly PointDuHaut[], juges: readonly PointDuHaut[],
       if (ici.length >= 6) marches.push(mediane(ici));
     }
     const montees = marches.slice(1).filter((v, i) => v - marches[i] > 0.02 && v - marches[i] < 0.12 && v < plafond + 0.03);
-    if (montees.length >= 2 && (monte || penche.length < 60)) return { etat: 'pente' };
+    if (montees.length >= 2 && (monte || penche.length < 60)) return { etat: 'pente', auLoin: plafond };
   }
   let preuves: Lu['preuves'];
   const rien = (raison?: Lu['raison']): Lu => ({ etat: 'plafond', plafond, ...(raison ? { raison } : {}), ...(preuves ? { preuves } : {}) });
@@ -438,7 +462,7 @@ export function estUnMeubleHaut({ coffre: c, plafond, preuves }: Pick<HautDeMur,
   return commeUnMeuble(c.avance, plafond - c.bas, preuves?.etale, surPorte ? PLACARD : undefined) || (cuisine && c.avance > 0.24);
 }
 
-const sansFace = ({ face: _, ...l }: Lu) => l;
+const sansFace = ({ face: _, auLoin: __, ...l }: Lu) => l;
 
 /** La hauteur du haut de ce mur : par son nom ; par sa place, quand la réunion des passages l'a renommé. `NaN` : introuvable. */
 function hautAuReleve(d: DessusDeMur, r: Pick<ScanResult, 'surfaces'>): number {
@@ -476,12 +500,14 @@ export function jugerLeHaut(d: DessusDeMur, autour: AutourDuMur): VerdictDuHaut 
   return { ...reste, etat: 'plafond', raison: 'meuble', refuse: coffre };
 }
 
+const sansRefus = ({ refuse: _, ...lu }: VerdictDuHaut) => lu;
+
 /** Les hauts de murs d'un relevé, lus ; leurs points ne vont pas plus loin. */
 export function avecLesHautsDesMurs(r: ScanResult): ScanResult {
   if (!r.dessusDesMurs) return r;
   const { dessusDesMurs, ...reste } = r;
   const hautsDesMurs = dessusDesMurs.map((d: DessusDeMur): HautDeMur => {
-    const { refuse: _, ...lu } = jugerLeHaut(d, autourDuMur(d, hautAuReleve(d, r), r));
+    const lu = sansRefus(jugerLeHaut(d, autourDuMur(d, hautAuReleve(d, r), r)));
     return { mur: d.id, longueur: d.longueur, cote: d.cote, ...(d.place ? { place: d.place } : {}), ...lu };
   });
   return { ...reste, hautsDesMurs };

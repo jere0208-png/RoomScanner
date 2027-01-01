@@ -23,7 +23,9 @@ export type Volume = 'murAMur' | 'murAMurRideaux' | 'debordant' | 'enAngle' | 'a
 /** Rien à poser. `monte` : le mur va au plafond ; `pente` et `bas` : il ne bouge pas. */
 export type Sans =
   | 'nu' | 'rideauAuPlafond' | 'voilageTendu' | 'cantonniere' | 'cantonniereRigide' | 'bandeauMurAMur' | 'lameMince' | 'corniche' | 'climatiseur' | 'meubleHaut' | 'cuisine' | 'placardToit'
-  | 'poutreEnTravers' | 'rampant' | 'rampantDoux' | 'petitRampant' | 'fauxPlafond' | 'fauxPlafondLarge' | 'ilot';
+  | 'poutreEnTravers' | 'rampant' | 'rampantDoux' | 'petitRampant' | 'fauxPlafond' | 'fauxPlafondLarge' | 'ilot'
+  /** Une cloison voulue basse : rien au-dessus d'elle, la pièce continue derrière. Hors de `SANS` : on n'y cherche pas un coffre, on y juge la hauteur du mur. */
+  | 'cloisonBasse';
 export const VOLUMES: Volume[] = ['murAMur', 'murAMurRideaux', 'debordant', 'enAngle', 'aMiMur', 'poutre', 'caissonnage', 'arreteTropHaut'];
 export const SANS: Sans[] = [
   'nu', 'rideauAuPlafond', 'voilageTendu', 'cantonniere', 'cantonniereRigide', 'bandeauMurAMur', 'lameMince', 'corniche', 'climatiseur', 'meubleHaut', 'cuisine', 'placardToit',
@@ -40,6 +42,8 @@ export interface SceneDeHaut {
   /** Le plafond vrai au droit du mur (m) ; absent sous un rampant. */
   plafond?: number;
   vrai?: { de: number; a: number; avance: number; bas: number };
+  /** Au-dessus de l'arrêt, le mur est ouvert : ce que la pièce a encore de profondeur derrière lui (m). */
+  ouvert?: number;
   /** Les meubles que RoomPlan déclare contre ce mur, comme `autourDuMur` les rend. */
   objets?: AutourDuMur['objets'];
 }
@@ -198,6 +202,7 @@ export function tirerHaut(famille: Volume | Sans, h: Hasard, monte = false): Sce
     case 'fauxPlafond': vitre(2.1); s.arret = arret(H); break;
     // Un faux plafond qui avance loin du mur : trop large pour un coffre, c'est le plafond de ce mur-là.
     case 'fauxPlafondLarge': { vitre(2); const bas = H - h.entre(0.12, 0.3); boite([-1, L + 1], [bas, 3], [-0.3, h.entre(0.85, 1.4)]); s.plafond = bas; s.arret = Math.min(bas, 2.3) - h.entre(0, 0.1); break; }
+    case 'cloisonBasse': s.arret = h.entre(1.65, Math.min(2.2, H - 0.25)); s.ouvert = h.entre(0.9, 3.5); s.plafond = s.arret; break;
     // L'inverse : un îlot descend au milieu de la pièce ; au droit du mur, le plafond est plus haut.
     case 'ilot': { vitre(2.1); boite([0.5, L - 0.5], [H - h.entre(0.1, 0.22), 3], [h.entre(0.45, 0.65), 5]); s.arret = auHasard(); break; }
   }
@@ -220,7 +225,10 @@ export function filmerHaut(s: SceneDeHaut, h: Hasard, reglages: ReglagesDuMur = 
   const { images = 28, passages = 2, viseHaut = 2.3, viseBas = 0.6, recul = [1.4, 2.6], biais = 0 } = reglages;
   const { L, cadre: { dw, angle, d0, d1 } } = s.mur;
   const rayon = (o: V3, d: V3) => {
-    const t = toucher(s.mur, o, d);
+    let t = toucher(s.mur, o, d);
+    if (s.ouvert && t !== null && d[2] < 0 && Math.abs(o[2] + t * d[2]) < 1e-4 && o[1] + t * d[1] > s.arret) {
+      t = Math.min((-s.ouvert - o[2]) / d[2], ...[[1, s.mur.H], [0, d[0] > 0 ? L : 0]].map(([k, x]) => { const q = (x - o[k]) / d[k]; return q > 0 ? q : Infinity; }));
+    }
     if (!s.pente) return t;
     // y = depuis + w · (H − depuis) / sur
     const p = (s.mur.H - s.pente.depuis) / s.pente.sur;
