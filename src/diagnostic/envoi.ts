@@ -37,6 +37,7 @@ import { infosDeLApp } from '../native/support';
 import { astuce } from '../ui/astuce';
 import { alerte } from '../ui/alerte';
 import { dernierScanAEnvoyer, usePannes } from '../ui/journalPannes';
+import { ouverturesAEnvoyer } from '../ui/ouvertures3d';
 import { cotesRetapees } from './cotesRetapees';
 import { evenementsDeLaSession, noter, viderJournal, type EvenementJournal } from './journal';
 
@@ -89,6 +90,7 @@ export async function instantané(seul = false) {
     },
     // Relief allumé ou non, images perdues, chaleur : des nombres seulement.
     dernierScan: dernierScanAEnvoyer(seul),
+    ...ouverturesAEnvoyer(seul),
     // Des pour cent et la version d'iOS : ni longueur, ni mur, ni plan.
     cotesRetapees: await cotesRetapees(),
   };

@@ -154,6 +154,8 @@ RCT_EXTERN_METHOD(passer:(NSString *)cle
                   duree:(nonnull NSNumber *)duree
                   repart:(BOOL)repart
                   fini:(RCTResponseSenderBlock)fini)
+RCT_EXTERN_METHOD(veiller:(nonnull NSNumber *)numero)
+RCT_EXTERN_METHOD(finDeVeille:(nonnull NSNumber *)numero gel:(RCTResponseSenderBlock)gel)
 RCT_EXTERN_METHOD(realiteAugmentee:(NSString *)cle
                   secours:(NSString *)secours
                   resolve:(RCTPromiseResolveBlock)resolve
