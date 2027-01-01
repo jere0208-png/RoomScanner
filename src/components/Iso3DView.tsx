@@ -123,6 +123,7 @@ import {
   type FixtureKind,
 } from '../geometry/electrical';
 import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } from '../geometry/nfc15100';
+import { apresUnAppui, groupesDeLaPlaque } from '../geometry/allumage';
 import { lesAppliques, lesLampes } from '../geometry/lampes';
 import { type CeilingFixture } from '../geometry/ceiling';
 import { enInclinant, type CadreDeLaMaquette } from '../ui/vueMaquette';
@@ -1905,7 +1906,7 @@ export function Iso3DView({
       id: string;
       cx: number;
       cy: number;
-      lampes: string[];
+      groupes: string[][];
       departs: string[];
       tableau?: boolean;
     }[];
@@ -2320,7 +2321,7 @@ export function Iso3DView({
       id: string;
       cx: number;
       cy: number;
-      lampes: string[];
+      groupes: string[][];
       departs: string[];
       tableau?: boolean;
     }[] = [];
@@ -2536,13 +2537,7 @@ export function Iso3DView({
           qu'on noue à l'établi, et celui que le plan dessine en tireté.
         */
         const mes = lot.map((f) => f.id);
-        const lampes = (showCeiling ? (ceiling ?? []) : [])
-          .filter(
-            (cl) =>
-              (cl.commands ?? []).some((id) => mes.includes(id)) ||
-              lot.some((f) => (f.commands ?? []).includes(cl.id)),
-          )
-          .map((cl) => cl.id);
+        const groupes = groupesDeLaPlaque(lot, showCeiling ? (ceiling ?? []) : [], fixtures);
         /*
           ET CE QUI S'ALLUME AU MUR — la prise commandée, l'applique.
 
@@ -2565,10 +2560,6 @@ export function Iso3DView({
           c'est cette liste-là qu'on lit maintenant, et pas la seule table du
           plafond.
         */
-        for (const f of fixtures) {
-          if (mes.includes(f.id)) continue;
-          if ((f.commands ?? []).some((id) => mes.includes(id))) lampes.push(f.id);
-        }
         /*
           ET SUR QUEL DÉPART EST-IL ?
 
@@ -2639,15 +2630,15 @@ export function Iso3DView({
         if (deDos) continue;
         // Le tableau, lui, se touche pour s'ouvrir — quand l'écran sait l'ouvrir.
         if (tableauTouchable && lot.some((f) => f.kind === 'tableau')) {
-          ciblesInter.push({ id: lot[0].id, cx: qc.sx, cy: qc.sy, lampes: [], departs: [], tableau: true });
+          ciblesInter.push({ id: lot[0].id, cx: qc.sx, cy: qc.sy, groupes: [], departs: [], tableau: true });
           continue;
         }
-        if (lampes.length === 0 && departs.length === 0) continue;
+        if (groupes.length === 0 && departs.length === 0) continue;
         ciblesInter.push({
           id: lot[0].id,
           cx: qc.sx,
           cy: qc.sy,
-          lampes,
+          groupes,
           departs,
         });
       }
@@ -3167,7 +3158,7 @@ export function Iso3DView({
       onTapTableauRef.current?.();
       return;
     }
-    if (cible.lampes.length === 0) {
+    if (cible.groupes.length === 0) {
       // Ce qui ne commande rien montre son départ.
       const depart = cible.departs[0];
       if (!depart) return;
@@ -3176,21 +3167,12 @@ export function Iso3DView({
       );
       return;
     }
-    setAllumees((avant) => {
-      const apres = new Set(avant);
-      /*
-        UN INTERRUPTEUR BASCULE TOUT SON GROUPE ENSEMBLE. S'il commande deux
-        points lumineux et qu'un seul est allumé, l'appui allume le second —
-        on ne laisse pas un va-et-vient dans un état que la vraie installation
-        ne peut pas prendre.
-      */
-      const toutAllume = cible.lampes.every((id: string) => apres.has(id));
-      for (const id of cible.lampes) {
-        if (toutAllume) apres.delete(id);
-        else apres.add(id);
-      }
-      return apres;
-    });
+    /*
+      UN INTERRUPTEUR BASCULE TOUT SON GROUPE ENSEMBLE — on ne laisse pas un
+      va-et-vient dans un état que la vraie installation ne peut pas prendre.
+      Deux groupes sous la même plaque passent l'un après l'autre (`allumage`).
+    */
+    setAllumees((avant) => apresUnAppui(cible.groupes, avant));
   };
 
   // La référence suit le rendu : le geste lit toujours l'état affiché.
