@@ -124,8 +124,9 @@ describe('les meubles hauts et les tableaux — « ajoute des meubles hauts, com
     expect(matieres(modele('meubleHautVitre')).has('verre')).toBe(true);
     expect(matieres(modele('armoireToilette')).has('miroir')).toBe(true);
     // Le triptyque : trois toiles, donc trois fonds de papier de plus qu'un tableau.
-    const papier = (m: ModeleLocal) => m.groupes.filter((g) => g.mat === 'papier').reduce((n, g) => n + g.i.length, 0);
-    expect(papier(modele('triptyque'))).toBeGreaterThan(papier(modele('tableauMural')));
+    // Se lisent au vide entre elles : rien à un sixième de la largeur, de part et d'autre.
+    const jours = (m: ModeleLocal) => m.groupes.every((g) => g.v.every((x, k) => k % 8 !== 0 || Math.abs(Math.abs(x) - 0.2) > 0.004));
+    expect(jours(modele('triptyque'))).toBe(true);
     // L'étagère de cuisine porte des bocaux, pas des livres.
     expect(matieres(modele('etagereCuisine')).has('papier')).toBe(false);
     // Un meuble haut se repeint.
@@ -158,7 +159,8 @@ describe('la feuille « Ajouter un meuble » se range par familles', () => {
     const t = monter();
     act(() => famille(t, 'Décoration').props.onPress());
     let vus = textes(t);
-    expect(vus).toContain('Horloge murale');
+    // Par rayons : les tapis d'abord, le reste arrive par paquets.
+    expect(vus).toContain('Tapis uni');
     expect(vus).not.toContain('Canapé 2 places');
     expect(famille(t, 'Décoration').props.accessibilityState).toEqual({ selected: true });
     act(() => famille(t, 'Tout').props.onPress());

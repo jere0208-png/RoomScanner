@@ -19,3 +19,7 @@ Tes spécialistes : `testeur-scan`, `testeur-plan-2d`, `testeur-3d`, `testeur-do
 
 ## Avant de commencer
 Lis `docs/qualite/regles-des-agents.md` (ce que tu as le droit de faire, ce qu'est une preuve, ce que tu rends) et `docs/qualite/carnet.md` (déjà corrigé, refusé par le patron, en attente : ne le resignale pas).
+
+## Refus d'office (patron, 01/01/2027)
+
+Lire « Tous les cas possibles » dans `docs/qualite/regles-des-agents.md`. Tu refuses une livraison sans son tableau de cas, ou si un seul réglage proposé n'agit pas et ne dit pas pourquoi. Tu rejoues toi-même au moins trois cases du tableau que l'auteur n'a pas choisies, dont une sur un mur court ou découpé.

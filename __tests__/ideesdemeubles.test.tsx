@@ -18,8 +18,11 @@ import { IdeesMeublesSheet } from '../src/components/IdeesMeublesSheet';
 import { Iso3DView } from '../src/components/Iso3DView';
 import { pointInPolygon } from '../src/geometry/appearance';
 import { roomParts, type Pt } from '../src/geometry/floorplan';
-import { proposerMeubles, type PieceAVivre } from '../src/geometry/ideesDeMeubles';
-import { lirePieceAVivre, poseDeLIdee, vientDUneIdee, type PlanAMeubler, type PoseDeMeubles } from '../src/geometry/pieceAVivre';
+import { CATALOGUE } from '../src/geometry/catalogue';
+import { proposerMeubles, roleDe, type PieceAVivre } from '../src/geometry/ideesDeMeubles';
+import { estFixe, lirePieceAVivre, poseDeLIdee, vientDUneIdee, type PlanAMeubler, type PoseDeMeubles } from '../src/geometry/pieceAVivre';
+import { CLES_DES_LOGEMENTS } from '../src/data/logements';
+import { estVerrouille } from '../src/geometry/alignement';
 import { useScanStore } from '../src/store/scanStore';
 
 const st = () => useScanStore.getState();
@@ -137,6 +140,51 @@ describe('quand la pièce est déjà meublée', () => {
     const lue = lirePieceAVivre(plan(), sejour(), false)!;
     expect(lue.partent).toEqual(['buf']);
     expect(lirePieceAVivre(plan(), sejour())!.piece.meubles.map((m) => m.cle).sort()).toEqual(['buffet', 'meubleBas']);
+  });
+
+  it('tout siège, lit, table ou télé du catalogue tient un rôle ; ce qui est au mur par nature reste', () => {
+    const articles = CATALOGUE.flatMap((f) => f.items);
+    const sansRole = articles.filter((i) => /^(sofa|chair|table|bed|television|tapis|plante)$/.test(i.category) && !estFixe({ category: i.category, modele: i.key } as ObjectData)
+      && !roleDe({ cle: i.key, category: i.category, width: i.w, depth: i.d, bas: 0, haut: i.h, cx: 0, cz: 0, yaw: 0 }));
+    expect(sansRole.map((i) => i.key).sort()).toEqual(['barreDeSon', 'chaiseHaute']);
+    const partent = articles.filter((i) => /^(rideau|cadre|miroir)$/.test(i.category) && !estFixe({ category: i.category, modele: i.key } as ObjectData));
+    expect(partent.map((i) => i.key)).toEqual([]);
+  });
+
+  it('le tableau des cas : chaque pièce de chaque logement tout prêt, garder ou remplacer ; posé, annulé, rouvert', () => {
+    const lignes: Record<string, number> = {};
+    for (const cle of ['exemple', ...CLES_DES_LOGEMENTS] as const) {
+      const ouvrir = () => act(() => { st().reset(); if (cle === 'exemple') st().ouvrirExemple(); else st().ouvrirLogement(cle); });
+      ouvrir();
+      for (const r of st().rooms) for (const garder of [true, false]) {
+        const lue = lirePieceAVivre(plan(), r.id, garder);
+        const idees = lue ? proposerMeubles(lue.piece).slice(0, 3) : [];
+        const cas = `${garder ? 'garder' : 'remplacer'} ${idees.length ? 'avec idées' : 'aucune idée'}`;
+        lignes[cas] = (lignes[cas] ?? 0) + 1;
+        for (const idee of idees) {
+          const avant = st().objects;
+          const pose = poseDeLIdee(plan(), lue!, r.id, idee);
+          act(() => st().poserMeubles(pose));
+          const partis = avant.filter((o) => !st().objects.some((x) => x.id === o.id));
+          expect(partis.filter((o) => estFixe(o) || estVerrouille(o) || o.roomId !== r.id)).toEqual([]);
+          if (garder) expect(partis.filter((o) => !vientDUneIdee(o))).toEqual([]);
+          act(() => st().undo());
+          expect(st().objects).toEqual(avant);
+        }
+      }
+      // Enregistré puis rouvert, le meuble d'une idée est toujours celui d'une idée.
+      const r = st().rooms.find((x) => proposerMeubles(lirePieceAVivre(plan(), x.id, false)!.piece).length)!;
+      poser(r.id, 0, false);
+      const nes = chez(r.id).filter(vientDUneIdee).length;
+      expect(nes).toBeGreaterThan(0);
+      act(() => { useScanStore.setState({ dirty: true, scanName: `Plan ${cle}` }); st().commitCurrent(); });
+      const id = st().currentSaveId!;
+      act(() => st().openSave(id));
+      expect(chez(r.id).filter(vientDUneIdee)).toHaveLength(nes);
+    }
+    // Aujourd'hui : 15 pièces sur 18 autour des meubles, 18 sur 18 en les remplaçant ; trois pièces pleines n'ont rien, et l'écran le dit.
+    expect(lignes['remplacer aucune idée'] ?? 0).toBe(0);
+    expect(lignes['garder avec idées']).toBeGreaterThanOrEqual(12);
   });
 
   it('une seconde idée remplace la première', () => {

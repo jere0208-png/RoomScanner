@@ -56,13 +56,13 @@ type Role =
 
 /** Ce que chaque meuble du catalogue vient faire. L'ordre compte : le premier qui convient. */
 const ROLES: [RegExp, Role][] = [
-  [/^canapeJardin/, 'canapeDehors'], [/^(canape|convertible|meridienne)/, 'canape'], [/^(tableBasse|boutCanape|pouf)/, 'basse'],
-  [/^meubleTv/, 'meubleTv'], [/^tv$/, 'tele'], [/^fauteuilBureau/, 'siegeBureau'], [/^fauteuil(Relax)?$/, 'fauteuil'],
-  [/^chaise(Jardin)?$|^banquette/, 'siege'], [/^table(Repas|Ronde|Ovale|Extensible|Haute|Jardin)/, 'table'],
-  [/^(buffet|vitrine)/, 'buffet'], [/^(biblio|casiers)/, 'livres'], [/^tapis/, 'tapis'], [/^lampadaire/, 'lampe'], [/^(plante|grandVase)/, 'plante'],
-  [/^(grandeToile|triptyque|tableau|affiche|cadres)/, 'toile'], [/^lit(Enfant|Bebe|Superpose|Gigogne|Mezzanine)/, 'litEnfant'], [/^lit/, 'lit'],
+  [/^canapeJardin/, 'canapeDehors'], [/^(canape|convertible|meridienne|banquetteLit)/, 'canape'], [/^(tableBasse|tablesGigognes|boutCanape|pouf)/, 'basse'],
+  [/^meubleTv/, 'meubleTv'], [/^tv(Pied|Bras|Cadre)?$/, 'tele'], [/^fauteuil(Bureau|Jeu)$/, 'siegeBureau'], [/^fauteuil(Relax|Scandinave|Cannele|Coque|Oreilles|Bascule|Suspendu)?$/, 'fauteuil'],
+  [/^chaise(Jardin|Coque|Cannee|Houssee|Barreaux|Luge|Metal|Pliante)?$|^banquette|^bancTable/, 'siege'], [/^table(Repas|Ronde|Ovale|Extensible|Haute|Jardin|Treteaux|Croisee|Metal|Cannelee|Marbre)/, 'table'],
+  [/^(buffet|vitrine)/, 'buffet'], [/^(biblio|casiers)/, 'livres'], [/^tapis/, 'tapis'], [/^lampadaire/, 'lampe'], [/^(plante|grandVase|monstera|palmier|olivier|ficusLyre|sansevieria|cactus|bouquetSec)/, 'plante'],
+  [/^(grandeToile|triptyque|tableau|affiche|cadres|murDeCadres)/, 'toile'], [/^lit(Enfant|Bebe|Superpose|Gigogne|Mezzanine)/, 'litEnfant'], [/^lit/, 'lit'],
   [/^chevet/, 'chevet'], [/^(armoire(2p|Coulissante)?|dressing|vestiaire)$/, 'armoire'], [/^(commode|tableLanger)/, 'commode'], [/^coiffeuse/, 'coiffeuse'], [/^bancLit/, 'boutDeLit'],
-  [/^bureau/, 'bureau'], [/^ecran/, 'ecran'], [/^caisson$/, 'caisson'], [/^coffreJouets/, 'jouets'], [/^armoireBureau/, 'livres'],
+  [/^(bureau|secretaire)/, 'bureau'], [/^ecran/, 'ecran'], [/^caisson$/, 'caisson'], [/^coffreJouets/, 'jouets'], [/^armoireBureau/, 'livres'],
   [/^ilot/, 'ilot'], [/^tabouret/, 'tabouret'], [/^(meuble(Bas|Angle|Haut)|evier|plaque|fourBas|colonne(Cuisine|Four)|frigo|hotte)/, 'cuisine'],
   [/^baignoire/, 'bain'], [/^douche/, 'douche'], [/^(lavabo|meubleVasque|doubleVasque)/, 'vasque'], [/^miroir/, 'miroir'], [/^wc/, 'wc'], [/^laveMains/, 'lavemains'],
   [/^(ll|colonneLinge)$/, 'linge'], [/^sl$/, 'seche-linge'], [/^piano/, 'piano'], [/^(colonneSdb|etagereSdb|meubleWc)/, 'colonne'], [/^secheServiettes/, 'seche'],
@@ -72,7 +72,7 @@ const ROLES: [RegExp, Role][] = [
 ];
 
 /** Le rôle d'un meuble, du catalogue ou du relevé. */
-function roleDe(m: MeublePose): Role | null {
+export function roleDe(m: MeublePose): Role | null {
   if (m.cle) return ROLES.find(([r]) => r.test(m.cle!))?.[1] ?? null;
   const [L, h] = [Math.max(m.width, m.depth), m.haut - m.bas];
   switch (m.category) {

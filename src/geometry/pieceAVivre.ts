@@ -35,9 +35,13 @@ export interface PlanAMeubler {
 export interface PoseDeMeubles { roomId: string; retirer: string[]; ajouter: ObjectData[] }
 
 /** À la cuisine, à la salle de bains, au mur ou au chauffage : rien de cela ne part. */
-const FIXE = /^(meubleBas|meubleHaut|meubleAngle|colonne|ilot|etagereCuisine|evier|plaque|four|microOndes|frigo|congelateur|lv|hotte|caveVin|baignoire|douche|lavabo|laveMains|meubleVasque|doubleVasque|miroir|secheServiettes|armoireToilette|wc|meubleWc|ll$|sl$|bacLaver|ballonThermo|pompeAChaleur|cheminee|poele|radiateur|clim|cumulus|chaudiere|barreAppui|siegeDouche|rideaux|tableau|cadres|affiche|triptyque|grandeToile|horloge|etagereFlottante|etagereMurale|etagereBureau|caisson-plafond|piscine|spa$|abri|voiture)/;
+const FIXE = /^(meubleBas|meubleHaut|meubleAngle|colonne|ilot|etagereCuisine|evier|plaque|four|microOndes|frigo|congelateur|lv|hotte|caveVin|baignoire|douche|lavabo|laveMains|meubleVasque|doubleVasque|miroir|secheServiettes|armoireToilette|wc|meubleWc|ll$|sl$|bacLaver|ballonThermo|pompeAChaleur|cheminee|poele|radiateur|clim|cumulus|chaudiere|barreAppui|siegeDouche|rideaux|voilage|store|tableau|cadres|murDeCadres|affiche|triptyque|grandeToile|horloge|etagere(?:Flottante|Murale|Bureau|Equerres|Tablettes|Cremaillere)|caisson-plafond|piscine|spa$|abri|voiture)/;
 const FIXES = /^(caisson$|stairs|sink|stove|oven|refrigerator|dishwasher|toilet|bathtub|washer|dryer|fireplace|radiateur|climatiseur|chauffeEau|chaudiere|rideau|cadre|horloge|poele)/i;
 const APPAREIL = /^(sink|stove|oven|refrigerator|dishwasher)$/;
+
+/** À la cuisine, aux sanitaires, au mur ou au chauffage, par nature. */
+export const estFixe = (o: Pick<ObjectData, 'category' | 'modele' | 'devine'>): boolean =>
+  FIXE.test(modeleVu(o) ?? '') || (!o.modele && FIXES.test(o.category)) || o.category === 'caisson';
 
 /** Un rangement relevé à côté de l'évier : c'est la cuisine, même si le scan ne l'a pas dit. */
 const deLaCuisine = (o: ObjectData, objets: ObjectData[], cuisine: boolean): boolean =>
@@ -47,7 +51,7 @@ const deLaCuisine = (o: ObjectData, objets: ObjectData[], cuisine: boolean): boo
 const r2 = (v: number) => Math.round(v * 100) / 100 + 0;
 /** Ce qu'une idée a posé, tel qu'elle l'a posé. */
 export const empreinte = (o: ObjectData): string =>
-  [o.modele ?? '', r2(o.transform[12]), r2(o.transform[14]), r2(o.transform[0]), r2(o.transform[2]), r2(o.width), r2(o.depth), r2(o.height), o.teinte ?? '', o.accord === null ? 'sien' : ''].join('|');
+  [o.modele ?? '', r2(o.transform[12]), r2(o.transform[14]), r2(o.transform[0]), r2(o.transform[2]), r2(o.width), r2(o.depth), r2(o.height), o.teinte ?? '', o.accord === null ? 'sien' : '', ...(o.attributes ?? [])].join('|');
 /** Posé par une idée, et jamais retouché depuis. */
 export const vientDUneIdee = (o: ObjectData): boolean => !!o.idee && o.idee === empreinte(o) && !estVerrouille(o);
 
@@ -101,7 +105,7 @@ export function lirePieceAVivre(plan: PlanAMeubler, roomId: string, garder = tru
   const pieces = plan.parts.map((p) => ({ id: p.roomId, outline: p.surface?.pts }));
   const dedans = meublesDeLaPiece(plan.objects, { id: roomId, outline: part.surface.pts }, pieces);
   const usage = usageDe(room.name, room.kind, dedans);
-  const fixe = (o: ObjectData) => estVerrouille(o) || FIXE.test(modeleVu(o) ?? '') || (!o.modele && FIXES.test(o.category)) || o.category === 'caisson' || deLaCuisine(o, dedans, usage === 'cuisine');
+  const fixe = (o: ObjectData) => estVerrouille(o) || estFixe(o) || deLaCuisine(o, dedans, usage === 'cuisine');
   const idee = dedans.filter(vientDUneIdee);
   const siens = dedans.filter((o) => !idee.includes(o) && !fixe(o));
   const partent = new Set([...idee, ...(garder ? [] : siens)]);
