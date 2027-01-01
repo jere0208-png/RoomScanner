@@ -334,9 +334,9 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 3
       matrix:
-        cas: ['planche', 'lambrequin', 'bandeauProfond', 'bandeau', 'rampant,rampantDoux', 'fauxPlafondMoitie,ilotPlafond', 'poutreParallele,poutreEnTravers', 'fauxPlafondLarge,rien', 'hautsDeCuisineMurAMur,placardSurPorte', 'rideauxAuPlafond,climatiseur', 'hautsDeCuisine,etagerePleine', 'dressingMurAMur,armoireVoisine', 'coffreRideaux,retombee', 'enL,enU', 'miMur,meubleDessous', 'meubleGonfle,petitePiece', 'bandePlafond,poutreContreMur']
+        part: [0, 1, 2]
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -346,10 +346,14 @@ jobs:
           # La tête jugée : `tools/juge/coffre` ; les pièces et le juge sont les miens.
           git worktree add ../v $(cat tools/juge/coffre); cp tools/juge/jugecoffre.test.ts ../v/__tests__/; cp tools/juge/inventaire.ts.txt ../v/tools/epreuves/inventaire.ts
           cd ../v && npm ci --no-audit --no-fund
-      - run: cd ../v && CAS='${{ matrix.cas }}' DIT='dedans,plafond,ailleurs' COND='comme un vrai;comme un vrai 1,2;flou fort' N=12 G=912000 SORTIE="$RUNNER_TEMP/t.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts
+      - run: |
+          cd ../v; mkdir -p "$RUNNER_TEMP/s"; export D="$RUNNER_TEMP/s"
+          une() { IFS='|' read -r n c d N G dit <<< "$1"; CAS="$c" COND="$d" N=$N G=$G DIT="$dit" SORTIE="$D/$n.txt" npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts > "$D/$n.log" 2>&1 || { echo "RATÉ $1"; tail -20 "$D/$n.log"; }; }
+          export -f une
+          awk 'NR%3==${{ matrix.part }} {print NR "|" $0}' "$GITHUB_WORKSPACE/tools/juge/lignes" | xargs -P 4 -d '\n' -I{} bash -c 'une "$1"' _ {}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'c-${{ strategy.job-index }}', path: '${{ runner.temp }}/t.txt' }
+        with: { name: 'c-${{ strategy.job-index }}', path: '${{ runner.temp }}/s/*.txt' }
   rendreCoffre:
     needs: coffre
     if: always() && contains(github.event.head_commit.message, '[coffre]')
@@ -359,7 +363,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { path: a }
       - run: |
-          mkdir -p resultats; cat a/c-*/t.txt | sort > resultats/coffre.txt
+          mkdir -p resultats; cat a/c-*/*.txt | sort > resultats/coffre.txt
           git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add resultats && git commit -m 'Essai : coffre' && git pull -q --rebase origin essai/juge-scan && git push origin HEAD:essai/juge-scan
   radiateur:
