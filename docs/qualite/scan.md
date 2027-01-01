@@ -298,18 +298,18 @@ La seule question possible : une boîte de 30 à 50 cm, au ras de la baie et de 
 
 **Le radiateur** (`src/geometry/radiateurs.ts`, banc `tools/epreuves/radiateurs.ts`) sort de `devants`, déjà reçu. Une face plane et d'aplomb, 5,5 à 15 cm devant le mur, 5 à 25 cm au-dessus du sol, sommet sous 1,10 m, et ses bords VUS : le mur nu d'un côté au moins, le mur juste au-dessus. Un bord caché n'est pas un bord : on ne pose rien plutôt qu'une largeur inventée. Il devient un meuble du relevé ; `r.radiateurs` garde les écartés avec leur `raison`.
 
-Dix pièces par case, avant la dernière règle (« le haut doit être vu », qui n'a fait qu'écarter) :
+Dix pièces par case :
 
 | Vrais posés, sur 10 | bruit faible | moyen | fort |
 |---|---|---|---|
 | Panneau sous la fenêtre | 10 | 10 | 8 |
 | Panneau ailleurs | 10 | 9 | 5 |
-| Convecteur | 10 | 9 | 7 |
+| Convecteur | 9 | 9 | 7 |
 | Rideaux ouverts de chaque côté | 8 | 5 | 4 |
-| Fonte (souvent plus de 15 cm) | 3 | — | — |
+| Fonte (presque toujours plus de 15 cm) | 0 | — | — |
 | Sous un bureau | 0 | — | — |
 
-Pièges (allège, rideau, tissu, tête de lit, meubles bas, consoles, plinthe, coffrage, canapé, porte-serviettes, carton, étagère…) : 0 faux sur 580 pièces.
+Pièges (allège, rideau, tissu, tête de lit, meubles bas, consoles, plinthe, coffrage, canapé, porte-serviettes, carton, étagère…) : 0 faux sur 580 pièces. Deux séries de graines neuves ont chacune montré un faux au bruit fort (un porte-serviettes, un casier à chaussures), à un centimètre des limites : elles laissent maintenant la place de l'erreur de lecture, 1,7 cm en avancée et 7 en hauteur. Nos pièces sont inventées : le contre-expert doit essayer les siennes.
 
 **La marche** (`src/geometry/marches.ts`) sort de `sols[].y`, si le pied des murs confirme. Cent logements par case, graines neuves : bruit faible, 100 justes sur 100 ; moyen, 92 à 100 (une seule à plus de 6 cm de la vraie hauteur) ; fort, 69 à 88 (1 à 12 à plus de 6 cm, le reste tu). Dix pièges, trois bruits : 0 marche inventée sur 3 000. Sous 30 cm, si le plafond monte autant que le sol, on se tait : une dérive du scan a la même forme.
 
