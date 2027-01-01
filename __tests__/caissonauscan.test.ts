@@ -13,6 +13,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import type { SurfaceData, VolumeReleve } from 'react-native-room-scan';
 import { useScanStore } from '../src/store/scanStore';
 import { empriseDuCaisson, estUnCaisson } from '../src/geometry/caisson';
+import { COFFRES_LUS } from '../src/geometry/coffreLidar';
+
+// Ces épreuves jugent la boîte elle-même ; livrée éteinte, voir `coffreeteint`.
+COFFRES_LUS.poser = true;
 
 const surface = (id: string, cx: number, cz: number, length: number, alongZ = false, height = 2.4): SurfaceData => ({
   id,
