@@ -19,8 +19,8 @@ const meuble = (category: string, x: number, bas: number, w: number, d: number, 
   transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, bas + h / 2, z, 1], ...plus,
 });
 
-function monter(objets: unknown[], baies: WallSeg[] = []) {
-  const walls = splitAtJunctions(weldCorners(CARRE));
+function monter(objets: unknown[], baies: WallSeg[] = [], murs: WallSeg[] = CARRE) {
+  const walls = splitAtJunctions(weldCorners(murs));
   const rooms = detectRooms(walls).map((r, i) => ({ id: `p${i}`, name: 'Séjour', wallIds: r.wallIds }));
   const scene = buildScene(walls, baies, objets as never, {
     palette: MAQUETTE, showSurfaces: true, showSol: true, rooms: rooms as never, plinthes: plinthesDesPieces(rooms),
@@ -42,7 +42,7 @@ const en = (g: GroupeLocal | undefined, x: number, y: number) =>
 const HAUT = meuble('storage', 2, 1.4, 1, 0.35, 0.7);
 
 describe("L'ombre des meubles sur leur mur", () => {
-  it('un meuble haut : sombre juste dessous, éteinte plus bas, et rien derrière lui', () => {
+  it('un meuble haut : sombre juste dessous, éteinte plus bas, et pas de trou clair derrière lui', () => {
     const { ombres } = monter([HAUT]);
     expect(ombres).toHaveLength(1);
     const dessous = en(ombres[0], 2, 1.35);
@@ -51,7 +51,7 @@ describe("L'ombre des meubles sur leur mur", () => {
     expect(haut.f).toBeGreaterThan(0.6);
     expect(bas.f).toBeLessThan(0.01);
     expect(haut.y).toBeCloseTo(1.4, 3);
-    expect(en(ombres[0], 2, 1.75)).toHaveLength(0);
+    expect(en(ombres[0], 2, 1.75)).toHaveLength(1);
     expect(en(ombres[0], 2, 0.8)).toHaveLength(0);
   });
 
@@ -68,6 +68,23 @@ describe("L'ombre des meubles sur leur mur", () => {
     expect(monter([meuble('storage', 2, 0, 1, 0.4, 0.9, 1.5)]).ombres).toHaveLength(0);
     const [c, s] = [Math.cos(0.4), Math.sin(0.4)];
     expect(monter([meuble('storage', 2, 0, 1, 0.4, 0.9, 0.45, { transform: [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 2, 0.45, 0.45, 1] })]).ombres).toHaveLength(0);
+  });
+
+  it('un lit : son dos monte sur le mur, son côté ne dépasse pas le matelas ; une douche vitrée, rien', () => {
+    const lit = (yaw: number) => {
+      const [c, s] = [Math.round(Math.cos(yaw)), Math.round(Math.sin(yaw))];
+      const z = (c ? 1 : 0.7) + 0.01;
+      return meuble('bed', 2, 0, 1.4, 2, 1.1, z, { transform: [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, 2, 0.55, z, 1] });
+    };
+    const plusHaut = (o: unknown) => Math.max(0, ...cases(monter([o]).ombres[0]).filter((c) => c.every((p) => p.z < 0.2)).flat().map((p) => p.y));
+    expect(plusHaut(lit(Math.PI))).toBeGreaterThan(1);
+    expect(plusHaut(lit(Math.PI / 2))).toBeLessThan(0.7);
+    expect(plusHaut(meuble('bathtub', 2, 0, 0.9, 0.9, 2, 0.46, { modele: 'douche' }))).toBe(0);
+  });
+
+  it('au raccord de deux murs alignés, l’ombre de côté continue sur le second', () => {
+    const coupe = [mur('n1', 0, 0, 2.5, 0), mur('n2', 2.5, 0, 4, 0), ...CARRE.slice(1)];
+    expect(en(monter([HAUT], [], coupe).ombres[0], 2.55, 1.75)).toHaveLength(1);
   });
 
   it('jamais sur une fenêtre', () => {

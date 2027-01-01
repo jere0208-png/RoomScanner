@@ -67,6 +67,8 @@ import {
 } from '../geometry/ceiling';
 import type { Luminaire } from '../geometry/luminaires';
 import { numeroDeCopie } from '../geometry/origineDesLampes';
+import { sansDoublon } from '../geometry/doublons';
+import { marqueNeuve, numeroNeuf } from '../geometry/numeroNeuf';
 import { avecLaPose, type PoseDEclairage } from '../geometry/pieceAEclairer';
 import { sansCesLampes } from '../geometry/lampes';
 import type {
@@ -1398,11 +1400,6 @@ function avecSaTrace(cl: CeilingFixture, f: (p: Pt) => Pt): CeilingFixture {
   return cl.trace ? { ...cl, at: f(cl.at), trace: cl.trace.map(f) } : { ...cl, at: f(cl.at) };
 }
 
-/** Une clé de relevé : unique, courte, sans signification. */
-function nouvelleCle(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
 /**
  * Pièce à laquelle rattacher un point. Un meuble plaqué contre un mur — une
  * télé, une étagère — a souvent son centre HORS du contour : on prend alors
@@ -1891,14 +1888,14 @@ function elementsSains<T>(liste: T[] | undefined, sain: (x: unknown) => boolean)
   return liste.every(sain) ? liste : liste.filter(sain);
 }
 
-/** Les quatre listes géométriques d'un contenu, sans leurs éléments abîmés. */
+/** Les quatre listes géométriques d'un contenu, sans leurs éléments abîmés ; et aucun numéro porté deux fois (voir `sansDoublon`). */
 function contenuSain<C extends Partial<Pick<SavedScan, 'walls' | 'openings' | 'objects' | 'rooms'>>>(c: C): C {
   const walls = elementsSains(c.walls, segmentSain);
   const openings = elementsSains(c.openings, segmentSain);
   const objects = elementsSains(c.objects, meubleSain);
   const rooms = elementsSains(c.rooms, pieceSaine);
-  if (walls === c.walls && openings === c.openings && objects === c.objects && rooms === c.rooms) return c;
-  return { ...c, walls, openings, objects, rooms };
+  if (walls === c.walls && openings === c.openings && objects === c.objects && rooms === c.rooms) return sansDoublon(c);
+  return sansDoublon({ ...c, walls, openings, objects, rooms });
 }
 
 /**
@@ -5230,7 +5227,7 @@ function rangerLeTableau(t: TableauExistant): TableauExistant {
 let essaiABlanc: { etat: ScanState; ecrit: boolean } | null = null;
 
 /** Ce que porte l'identifiant d'une pièce posée à côté : son niveau, et la marque de son passage (voir `empilerUnReleve`). */
-const PASSAGE_POSE = /^(room--?\d+-p[0-9a-z]+)-\d+$/;
+const PASSAGE_POSE = /^(room--?\d+-p[0-9a-z]+(?:-[0-9a-z]+)*)-\d+$/;
 
 /**
  * POSÉES ENSEMBLE, ELLES GLISSENT ENSEMBLE. Une chambre et sa salle d'eau vues
@@ -6117,7 +6114,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     }
     const copie: SavedScan = {
       ...save,
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: marqueNeuve(),
       name: nomDeCopie(save.name, get().saves.map((x) => x.name), NOM_PLAN_MAX, 'Retouches'),
       // Un numéro de devis envoyé n'appartient qu'à un seul plan.
       devis: lu.devis?.numero === save.devis?.numero ? sansNumero(save.devis) : save.devis,
@@ -6546,7 +6543,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }
     }
     const placer = (p: Pt) => versLePlan(p, { dx, dz, angle });
-    const marque = aCote ? `p${Date.now().toString(36)}` : `n${n}`;
+    const marque = aCote ? `p${marqueNeuve()}` : `n${n}`;
     const pose = <T extends WallSeg>(ws: T[]): T[] =>
       ws.map((w) => ({
         ...w,
@@ -6673,7 +6670,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       };
     });
 
-    const cleDuPlan = st.cleDuReleve ?? nouvelleCle();
+    const cleDuPlan = st.cleDuReleve ?? marqueNeuve();
     /*
       LE NOM AUTOMATIQUE SUIT LE LOGEMENT — revue « Hugo » : la coloc de six
       pièces sur deux niveaux restait « T3 · 14/10 ». Tant que le plan porte
@@ -7540,7 +7537,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       let pieces = st.rooms;
       let mesMurs = aMoi;
       if (mitoyens.length > 0) {
-        const graine = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const graine = marqueNeuve();
         const copies = mitoyens.map((w, i) => ({
           ...w,
           id: `mur-${graine}-${i}`,
@@ -7890,7 +7887,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const h = hauteurDeLaPiece(part) || 2.5;
       const e = saisie.epaisseur;
       const wall: WallSeg = {
-        id: `cl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: numeroNeuf('cl'),
         type: 'wall',
         a: seg.a,
         b: seg.b,
@@ -7992,7 +7989,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory('splitRoom');
       const h = hauteurDeLaPiece(part) || 2.5;
       const wall: WallSeg = {
-        id: `cl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: numeroNeuf('cl'),
         type: 'wall',
         a,
         b,
@@ -8199,7 +8196,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // deux chambres d'un couloir — pas en diagonale.
       const dz = 0;
 
-      const cle = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const cle = marqueNeuve();
       const neufId = `piece-${cle}`;
       /** Chaque mur copié retient d'où il vient : l'appareillage suivra. */
       const parMur = new Map<string, string>();
@@ -8484,7 +8481,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         morceau d'après en prend une nouvelle, et les pièces qui comptaient
         sur le mur comptent sur les deux.
       */
-      const nouvelId = `mur-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const nouvelId = numeroNeuf('mur');
       const morceaux: WallSeg[] = [];
       if (avant) morceaux.push({ ...mur, b: en(lo) });
       if (apres) morceaux.push({ ...mur, id: avant ? nouvelId : mur.id, a: en(hi) });
@@ -8560,7 +8557,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory('couperMur');
       const k = distance / L;
       const p: Pt = { x: mur.a.x + (mur.b.x - mur.a.x) * k, z: mur.a.z + (mur.b.z - mur.a.z) * k };
-      const nouvelId = `mur-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const nouvelId = numeroNeuf('mur');
       set({
         walls: st.walls.flatMap((w) => (w.id === wallId ? [{ ...mur, b: p }, { ...mur, id: nouvelId, a: p }] : [w])),
         rooms: st.rooms.map((r) => (r.wallIds?.includes(wallId) ? { ...r, wallIds: [...r.wallIds, nouvelId] } : r)),
@@ -8629,7 +8626,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (contourCroise(coins) || Math.abs(aireSignee(coins)) < 0.5) return null;
       pushHistory('addRoom');
       const h = hauteurDuNiveau(st.walls, st.niveauCourant);
-      const cle = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const cle = marqueNeuve();
       const roomId = `piece-${cle}`;
       const e = opts?.epaisseur;
       const epaisseur = e && e > 0 && Math.abs(e - WALL_T) > 1e-6 ? { epaisseur: Math.min(Math.max(e, 0.03), 0.6) } : {};
@@ -8719,7 +8716,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La hauteur de son mur de départ : un muret de cuisine prolongé
       // reste un muret. Sinon celle du plan.
       const h = depart?.height ?? hauteurDuNiveau(st.walls, st.niveauCourant);
-      const id = `mur-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const id = numeroNeuf('mur');
       const e = opts?.epaisseur;
       const n = depart ? niveauDe(depart) : st.niveauCourant;
       /*
@@ -9080,7 +9077,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }
       const h = hauteurDuNiveau(st.walls, st.niveauCourant);
       const mur: WallSeg = {
-        id: `mur-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: numeroNeuf('mur'),
         type: 'wall',
         a: { ...trou.a },
         b: { ...trou.b },
@@ -9103,7 +9100,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ecart >= 0.6 && ecart <= 1.3
           ? [
               {
-                id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                id: numeroNeuf('op'),
                 type: 'door',
                 roomId: mur.roomId,
                 ...(niveauDe(mur) !== NIVEAU_RDC ? { niveau: niveauDe(mur) } : {}),
@@ -9281,7 +9278,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
       pushHistory('addRoom');
       const h = hauteurDuNiveau(st.walls, st.niveauCourant);
-      const cle = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const cle = marqueNeuve();
       const roomId = `piece-${cle}`;
       const coins: Pt[] = [
         { x: x0, z: z0 },
@@ -9360,7 +9357,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       nom = nomDePieceLibre(nom ?? '', st.rooms.map((r) => r.name), NOM_PIECE_MAX);
       pushHistory('addRoom');
       const h = hauteurDuNiveau(st.walls, st.niveauCourant);
-      const cle = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const cle = marqueNeuve();
       const roomId = `piece-${cle}`;
 
       /**
@@ -9662,7 +9659,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const wall = st.walls.find((w) => w.id === wallId);
       if (!wall || estGardeCorps(wall)) return null;
       pushHistory('addFixture');
-      const id = `el-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const id = numeroNeuf('el');
       /*
         LA FACE QU'ON REGARDE — revue « Nicolas » : sur une cloison, la face
         était celle du premier contour trouvé, et neuf poses sur trente-huit
@@ -9774,7 +9771,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           : [];
         if (postes.length > 0) {
           x = postes[0];
-          group = voisin.group ?? `pl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+          group = voisin.group ?? numeroNeuf('pl');
         } else {
           for (let k = 1; k * 0.01 <= face.len; k++) {
             const libre = [vise + k * 0.01, vise - k * 0.01].find((px) => tient(px) && !surUnAutre(px, hauteurA(px)));
@@ -9813,7 +9810,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           x = place;
           group =
             voisin.group ??
-            `pl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+            numeroNeuf('pl');
         } else {
           // Plus de place sous une plaque commune : on s'écarte franchement
           // plutôt que de superposer.
@@ -9923,7 +9920,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory('repeterFixture');
       const neuf: Fixture = {
         ...src,
-        id: `el-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: numeroNeuf('el'),
         along: fromFaceX(face, place),
         // Une série, ce sont des boîtes SÉPARÉES : la copie ne rejoint pas la
         // plaque de son modèle, et elle ne garde pas ses liens de commande —
@@ -10100,7 +10097,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const now = Date.now();
       const copie: SavedScan = {
         ...source,
-        id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+        id: marqueNeuve(),
         // Un nom à elle (revues « Fatou » et « Hugo ») : voir `nomDeCopie`.
         name: nomDeCopie(source.name, st.saves.map((x) => x.name)),
         createdAt: now,
@@ -10131,7 +10128,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     addPhoto: (wallId, along, path, asset) => {
       pushHistory('photo');
-      const id = `ph-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+      const id = numeroNeuf('ph');
       set({
         photos: [
           ...get().photos,
@@ -10333,7 +10330,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     addCeiling: (kind, roomId, at, ligne) => {
       pushHistory('addCeiling');
-      const id = `pl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const id = numeroNeuf('pl');
       set({
         ceiling: [
           ...get().ceiling,
@@ -10347,7 +10344,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     addRuban: (roomId, trace, ferme, retrait) => {
       if (trace.length < 2 || trace.some((p) => !sontFinis(p.x, p.z))) return undefined;
       pushHistory('addCeiling');
-      const id = `pl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const id = numeroNeuf('pl');
       set({
         ceiling: [
           ...get().ceiling,
@@ -10498,7 +10495,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         notes: [
           ...st.notes,
           {
-            id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            id: numeroNeuf('note'),
             text: propre,
             at,
             niveau: st.niveauCourant,
@@ -10545,7 +10542,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         mesures: [
           ...st.mesures,
           {
-            id: `mesure-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            id: numeroNeuf('mesure'),
             a,
             b,
             niveau: st.niveauCourant,
@@ -10689,7 +10686,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!b) return;
       pushHistory('assemblage');
       const group =
-        b.group ?? `pl-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+        b.group ?? numeroNeuf('pl');
       set({
         fixtures: st.fixtures.map((f) => {
           if (f.id === baseId) return { ...f, ...base, group };
@@ -11019,7 +11016,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             .filter((sd) => pieceDuCote(w, sd, st.walls, st.rooms) === cibleId)
             .map((sd) => ({ w, side: sd, face: wallFace(w, quads.get(w.id), sd) })),
         );
-      const cle = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const cle = marqueNeuve();
       const idAppareil = new Map(sources.map((f, i) => [f.id, numeroDeCopie(f.id, `fx-${cle}-${i}`)]));
       const recable = (commands?: string[]) => {
         const neufs = (commands ?? []).map((c) => idAppareil.get(c)).filter((c): c is string => !!c);
@@ -11402,7 +11399,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const { s0, s1 } = bornesAuNu(jeu.walls, w, [part]);
       if (s1 - s0 < 0.1) return null;
       pushHistory('ajouterCaisson');
-      const id = `caisson-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const id = numeroNeuf('caisson');
       const o = objetCaisson(
         w,
         {
@@ -11841,7 +11838,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         shapes.map((sh, i) => ({ roomId: idPiece(i), outline: sh.outline, murs: walls.filter((w) => sh.wallIds.includes(w.id)) })),
         versLeBrut,
         solDe(walls),
-        Date.now().toString(36),
+        marqueNeuve(),
         objects,
       );
       /** L'ancien numéro de chaque pièce, et le sien aujourd'hui. */
@@ -11949,9 +11946,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     */
 
     ajouterDepart: (d) => {
-      const id = `dep-${Date.now().toString(36)}-${Math.random()
-        .toString(36)
-        .slice(2, 5)}`;
+      const id = numeroNeuf('dep');
       const ex = get().existant;
       // Chaque retouche du tableau est un point de reprise : l'instantané
       // porte le tableau (voir `Snapshot.existant`).
@@ -12042,14 +12037,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La garde AVANT le point de reprise : voir `annulerunefois`.
       if (get().existant) return;
       pushHistory('constituerLeTableau');
-      const graine = Date.now().toString(36);
       set({
         existant: {
           ...rangerLeTableau({
             ...t,
-            departs: t.departs.map((d, i) => ({
+            departs: t.departs.map((d) => ({
               ...d,
-              id: `dep-${graine}-${i.toString(36)}${Math.random().toString(36).slice(2, 4)}`,
+              id: numeroNeuf('dep'),
             })),
           }),
           // Déduit du plan : la feuille le dit (voir `TableauExistant.projete`).
@@ -12437,7 +12431,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         shapes.map((s, i) => ({ roomId: `room-${i + 1}`, outline: s.outline, murs: walls.filter((w) => s.wallIds.includes(w.id)) })),
         (p) => p,
         solDe(walls),
-        Date.now().toString(36),
+        marqueNeuve(),
       );
       const objetsDuPlan = [...objects, ...caissons.objets];
       const kept: RoomEntry[] = shapes.map((s, i) => {
@@ -12503,11 +12497,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Et refaire un plan n'en crée pas un second.
       if (!refait) useAccountStore.getState().noterPlanCree();
       dejaCompte = true;
-      const cle = nouvelleCle();
+      const cle = marqueNeuve();
       const now = new Date();
       const save: SavedScan = {
         cleDuReleve: cle,
-        id: `${now.getTime()}-${Math.random().toString(36).slice(2, 8)}`,
+        id: marqueNeuve(),
         name: defaultName(now, kept),
         createdAt: now.getTime(),
         updatedAt: now.getTime(),
@@ -13433,7 +13427,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
         const now = Date.now();
         const save: SavedScan = {
-          id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+          id: marqueNeuve(),
           name: st.scanName || defaultName(new Date(now)),
           createdAt: now,
           updatedAt: now,
@@ -13506,7 +13500,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (st.walls.length === 0) return 'rien';
         const neuf: SavedScan = {
           ...contenuCourant(),
-          id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+          id: marqueNeuve(),
           name: st.scanName || defaultName(new Date(now)),
           createdAt: now,
           updatedAt: now,
@@ -13724,7 +13718,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Ce qui coulisse se range du côté où le mur laisse le plus de place.
       const range = place[1] - (tc + len / 2) > tc - len / 2 - place[0] ? ('b' as const) : ('a' as const);
       const opening: WallSeg = {
-        id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: numeroNeuf('op'),
         ...(modele ? sansVides(champsDuModele(modele.cle)) : {}),
         type: modele ? modele.type : (nature as 'door' | 'window' | 'opening'),
         ...(modele && (modele.cle === 'coulissante' || modele.cle === 'galandage') ? { pivot: range } : {}),
@@ -14242,7 +14236,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const en = (k: number): Pt => ({ x: w.a.x + u.x * k, z: w.a.z + u.z * k });
       const copie: WallSeg = {
         ...o,
-        id: `op-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: numeroNeuf('op'),
         a: en(mieux - (sens * l) / 2),
         b: en(mieux + (sens * l) / 2),
       };
@@ -14261,7 +14255,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     addObject: (item, x, z, degage) => {
       const st = get();
       pushHistory('addObject');
-      const id = `mb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const id = numeroNeuf('mb');
       // Le meuble RETIENT sa pièce dès la pose. Sans ça, il n'appartenait à
       // rien : c'est le point visé qui décidait, à chaque image, des murs
       // qui devaient l'arrêter — et dès que le doigt sortait de la pièce,
@@ -14639,9 +14633,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const tablee = contour ? tableeDe(obj, st.objects) : null;
       if (tablee && contour) {
         const { walls } = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === obj.roomId)) ?? st.niveauCourant);
-        const copie = placeDeLaCopie(tablee, walls, facesDesMurs(walls), contour, st.objects)?.map((o, i) => ({
+        const copie = placeDeLaCopie(tablee, walls, facesDesMurs(walls), contour, st.objects)?.map((o) => ({
           ...o,
-          id: `mb-${Date.now()}-${i}${Math.random().toString(36).slice(2, 6)}`,
+          id: numeroNeuf('mb'),
         }));
         if (copie) {
           pushHistory(`copieMeuble:${copie[0].id}`);
@@ -14651,7 +14645,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }
       const cible =
         pas.find((p) => dansLaPiece(p) && libre(p)) ?? pas.find(dansLaPiece) ?? pas[0];
-      const nouvel = `mb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const nouvel = numeroNeuf('mb');
       // LA CLÉ DU RANGEMENT QUI SUIT : la copie et son rangement ne font
       // qu'UN geste, et « Annuler » les défait d'un seul appui.
       pushHistory(`copieMeuble:${nouvel}`);
@@ -15467,7 +15461,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La copie reste dans le dossier de l'original (revue « Fatou »).
       const dossier = st.saves.find((x) => x.id === st.currentSaveId)?.folderId;
       const save: SavedScan = {
-        id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+        id: marqueNeuve(),
         name: clean,
         createdAt: now,
         updatedAt: now,
@@ -15506,7 +15500,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     addFolder: (name) => {
-      const id = `dos-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const id = numeroNeuf('dos');
       const folders = [
         ...get().folders,
         { id, name: name?.trim() || `Dossier ${get().folders.length + 1}` },
@@ -15556,7 +15550,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const copie: SavedScan = {
         ...entree,
         ...(entree.retouche ? entree.retouche.plan : null),
-        id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+        id: marqueNeuve(),
         retouche: undefined,
         supprimeLe: undefined,
         // Le numéro du devis envoyé reste au plan (voir `duplicateSave`).
@@ -15583,7 +15577,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const now = Date.now();
       const copie: SavedScan & Partial<BrouillonScan> = {
         ...b,
-        id: `${now}-${Math.random().toString(36).slice(2, 8)}`,
+        id: marqueNeuve(),
         createdAt: b.at,
         updatedAt: b.at,
         devis: sansNumero(b.devis),

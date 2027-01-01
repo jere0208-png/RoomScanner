@@ -89,6 +89,11 @@ const memeTeinte = (a?: string, b?: string) => {
   const [x, y] = [versLab(...rgbDe(a)), versLab(...rgbDe(b))];
   return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 12;
 };
+/** La porte d'un appareil, telle qu'elle se vend : le scan de nuit ne sait pas mieux (voir `teinteDAppareil`). */
+const porteVisible = (lue: string): string => {
+  const [l] = versLab(...rgbDe(lue));
+  return l < 26 ? '#3A3C40' : l > 82 ? '#F1F0EC' : '#B9BDBF';
+};
 const plusLarge = <O extends ObjectData>(os: O[]): O => os.reduce((m, o) => (o.width > m.width ? o : m));
 
 /** Un élément posé sous le plan de travail, tel que le scan l'a rendu. */
@@ -139,6 +144,8 @@ export function dessinerLaCuisine<O extends ObjectData>(objets: readonly O[], wa
     const objet = maintenant(o);
     const lu = objet as Lu;
     const teinte = (modele as Lu).teinte;
+    // Le lave-vaisselle dont la porte n'est pas de la couleur des façades en est un qu'on voit : blanc, noir ou inox.
+    if (!lu.teinte && /dishwasher/i.test(o.category) && !memeTeinte(o.color, modele.color)) return { objet: { ...objet, teinte: porteVisible(o.color!) }, habille: false };
     if (lu.teinte || (RANGEMENT.test(o.category) && !memeTeinte(o.color, modele.color)) || /washer|dryer/i.test(o.category.replace(/dishwasher/i, ''))) return { objet, habille: false };
     return { objet: { ...objet, color: modele.color, ...(teinte ? { teinte } : {}) }, habille: true };
   };
@@ -245,11 +252,21 @@ export function dessinerLaCuisine<O extends ObjectData>(objets: readonly O[], wa
   const modele = habit(cuisine);
   const contre = (o: O, autres: readonly O[], jeu = 0.1) =>
     autres.some((b) => { const q = vue(o, b); return b !== o && !!q && Math.max(q.u0 - o.width / 2, -o.width / 2 - q.u1) <= jeu && Math.max(q.v0 - o.depth / 2, -o.depth / 2 - q.v1) <= jeu; });
-  // LES COLONNES, et le réfrigérateur qui se cache derrière une façade : aucun appareil en pose libre ne monte à 2,04 m.
+  /*
+    LES COLONNES, et le réfrigérateur qui se cache derrière une façade.
+    L'APPAREIL QUE LA PERSONNE VOIT CHEZ ELLE RESTE VISIBLE : il faut qu'il monte
+    à 2,05 m (aucun modèle en pose libre n'y va), du même haut, au même nu et de
+    la même teinte qu'une colonne qui le touche. Une seule de ces mesures manque,
+    et c'est un réfrigérateur posé.
+  */
   const hauts = objets.filter((o) => (!o.modele || o.modele === 'colonneFour') && dessous(o) - sol < 0.15 && o.height >= 1.8 && o.depth >= 0.5 && o.depth <= 0.75);
   const placards = hauts.filter((o) => RANGEMENT.test(o.category) || o.modele === 'colonneFour');
   const froids = hauts.filter((o) => FROID.test(o.category));
-  const encastres = froids.filter((f) => (f.height >= 2.04 && f.width <= 0.75) || placards.some((p) => contre(f, [p]) && Math.abs(sommet(p) - sommet(f)) < 0.06));
+  const derriereUneFacade = (f: O, p: O) => {
+    const q = vue(f, p);
+    return q?.sens === 1 && contre(f, [p], 0.05) && Math.abs(sommet(p) - sommet(f)) <= 0.08 && Math.abs(q.v0 + f.depth / 2) <= 0.05 && !!f.color && !!p.color && memeTeinte(f.color, p.color);
+  };
+  const encastres = froids.filter((f) => sommet(f) - sol >= 2.05 && f.width <= 0.72 && placards.some((p) => derriereUneFacade(f, p)));
   const colonnes = [...placards.filter((p) => p.width <= 0.75 && contre(p, [...cuisine, ...hauts])), ...encastres];
   if (colonnes.length > 0) {
     const tete = plusLarge(colonnes.filter((o) => RANGEMENT.test(o.category) || o.modele).concat(colonnes).slice(0, 1));
