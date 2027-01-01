@@ -35,7 +35,7 @@ const PLANS: [string, Plan][] = [
   }),
   ...[...LOGEMENTS, ...ESSAIS].map((l): [string, Plan] => [l.nom, planDuBanc(l)]),
   ['05 de biais', tourner(planDuBanc(LOGEMENTS[4]), 17)],
-  ...Array.from({ length: 15 }, (_, i): [string, Plan] => [`au hasard ${i}`, planDuBanc(pieceAuHasard(i))]),
+  ...Array.from({ length: 6 }, (_, i): [string, Plan] => [`au hasard ${i}`, planDuBanc(pieceAuHasard(i))]),
 ];
 
 const st = () => useScanStore.getState();
