@@ -1939,6 +1939,7 @@ export function ResultScreen() {
   const [editMode, poserEditMode] = useState(() => !!useScanStore.getState().traceEnCours);
   /*
     TOUCHER UNE PORTE, UNE FENÊTRE OU UN MEUBLE L'OUVRE — accepté par le patron.
+    Le chiffre d'une cote aussi : il ouvre son mur (choix n° 20).
     L'appui entre en Édition avec l'élément choisi ; sa fiche fermée, on relit
     le plan comme avant. Cette référence dit que l'Édition ne tient qu'à lui, et
     par quel élément. Toute autre entrée en Édition (`setEditMode`) l'efface :
@@ -4250,25 +4251,27 @@ export function ResultScreen() {
     if (!ouvertAuToucher.current || !editMode) return;
     // La lampe d'un particulier s'ouvre au toucher, comme un meuble ; le plafond d'un électricien, non.
     const lampe = modeElec ? null : selCeiling ?? ceiling.find((x) => selRow && x.row === selRow)?.id ?? null;
-    if (selectedWallId || selectedRoomId || pier || ((selCeiling || selRow) && !lampe) || selNote || selMesure || poseArmee) {
+    // Un mur choisi modifie le plan — sauf celui qu'on a ouvert par son chiffre.
+    const mur = tousLesMurs.some((w) => w.id === ouvertAuToucher.current) ? selectedWallId : null;
+    if ((selectedWallId && !mur) || selectedRoomId || pier || ((selCeiling || selRow) && !lampe) || selNote || selMesure || poseArmee) {
       ouvertAuToucher.current = null;
       return;
     }
-    const choisi = selectedOpening?.id ?? selectedObject?.id ?? lampe;
+    const choisi = selectedOpening?.id ?? selectedObject?.id ?? mur ?? lampe;
     if (choisi) {
       ouvertAuToucher.current = choisi;
       return;
     }
     if (catalogue || meublesChoisis?.length) return;
     const st = useScanStore.getState();
-    if (![...st.openings, ...st.objects, ...(modeElec ? [] : [...st.ceiling, ...st.fixtures])].some((o) => o.id === ouvertAuToucher.current)) {
+    if (![...st.walls, ...st.openings, ...st.objects, ...(modeElec ? [] : [...st.ceiling, ...st.fixtures])].some((o) => o.id === ouvertAuToucher.current)) {
       ouvertAuToucher.current = null;
       return;
     }
     rendreLaLecture();
   }, [
     editMode, selectedOpening, selectedObject, meublesChoisis, selectedWallId, selectedRoomId, pier,
-    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rendreLaLecture, ceiling, modeElec,
+    selCeiling, selRow, selNote, selMesure, poseArmee, catalogue, rendreLaLecture, ceiling, modeElec, tousLesMurs,
   ]);
   // L'astuce se pose sous la consigne, pas dessus : elle cachait sa croix.
   const sousLaConsigne = poseArmee ? H_CONSIGNE : 0;
@@ -6414,6 +6417,7 @@ export function ResultScreen() {
             selectedWallId={selectedWallId}
             onDeleteWall={retirerLeMur}
             onSelectWall={(id) => {
+              if (id) ouvrirAuToucher(id);
               seuleSelection('mur');
               if (id) effacerRetour();
               setSelectedWallId(id);

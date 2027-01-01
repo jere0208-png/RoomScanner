@@ -697,10 +697,10 @@ interface Props {
   /** Mode édition : sélection des murs + poignées de coin. */
   editable: boolean;
   /**
-   * HORS ÉDITION, UNE PORTE, UNE FENÊTRE OU UN MEUBLE RÉPOND QUAND MÊME à un
-   * appui franc : l'écran passe alors en édition avec l'élément choisi (voir
-   * `ouvrirAuToucher`, `ResultScreen`). Rien d'autre ne change : un mur, une
-   * pièce, un glissé gardent l'effet qu'ils ont hors édition.
+   * HORS ÉDITION, UNE PORTE, UNE FENÊTRE, UN MEUBLE OU LE CHIFFRE D'UNE COTE
+   * RÉPOND QUAND MÊME à un appui franc : l'écran passe alors en édition avec
+   * l'élément choisi (voir `ouvrirAuToucher`, `ResultScreen`). Rien d'autre ne
+   * change : un mur, une pièce, un glissé gardent l'effet qu'ils ont hors édition.
    */
   toucherOuvre?: boolean;
   selectedWallId: string | null;
@@ -4268,6 +4268,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     else onSelectOpening?.(editable && id === selectedOpeningId ? null : id);
   };
   const appuiSurLeMur = (id: string) => {
+    // Hors édition, seul le chiffre de sa cote mène ici : deux doigts levés n'ouvrent rien.
+    if (pincementRate()) return;
     const baie = baieSousLeDoigt();
     if (baie) {
       appuiSurLaBaie(baie);
@@ -6148,7 +6150,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
 
   /** Toucher une cote choisit son mur. Celle du mur choisi n'en a pas besoin : à côté de lui, tout le lâche. */
   const cotesAToucher = useMemo(() => {
-    if (!mMots || !editable || !showMeasures) return null;
+    if (!mMots || !prenable || !showMeasures) return null;
     return walls.flatMap((w) => {
       const pose = posesDesCotes.get(`w:${w.id}`);
       if (!pose || w.id === selectedWallId || mursTus.has(w.id)) return [];
@@ -6157,11 +6159,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const p = plaqueDeCote(`${long} m`, corpsDesCotes.mur);
       return [{ id: w.id, nom: `Mur de ${long.replace('.', ',')} mètres`, ancre, p, x: pose.x - ancre.x, y: pose.y - ancre.y, angle: lectureDuTrait(mMots.toPx(w.a), mMots.toPx(w.b), mMots.tour).angle }];
     });
-  }, [mMots, editable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
-  /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. */
+  }, [mMots, prenable, showMeasures, walls, posesDesCotes, selectedWallId, mursTus, longueurDuCote, corpsDesCotes]);
+  /** La cote la plus proche du doigt, à combien de points d'écran de son chiffre. En Édition : en lecture, une porte ne cède jamais à une cote. */
   const coteAuDoigt = () => {
     const doigt = doigtSurLaFeuille();
-    if (!doigt || !cotesAToucher) return null;
+    if (!doigt || !cotesAToucher || !editable) return null;
     let sienne: { id: string; ecart: number } | null = null;
     for (const { id, ancre, p, x, y, angle } of cotesAToucher) {
       const [dx, dy, r] = [doigt.x - ancre.x - x * reduitCotes, doigt.y - ancre.y - y * reduitCotes, (angle * Math.PI) / 180];
@@ -6195,8 +6197,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     // Deux petits murs voisins : leurs tolérances se recouvrent, et la dernière peinte volait l'autre.
     const laPlusProche = (id: string) => () => appuiDuMur(actes.current.coteAuDoigt()?.id ?? id)();
     // `autour` : le chiffre fait dix points de haut, le doigt tombait à côté et rien ne répondait (31/12).
-    return { dessus: cibles('doigt', 0, appuiDuMur), autour: cibles('autour', AUTOUR_D_UNE_COTE / encreCotes, laPlusProche) };
-  }, [cotesAToucher, reduitCotes, appuiDuMur, encreCotes]);
+    // En lecture, le chiffre seul : un doigt à côté ne doit pas changer l'écran.
+    return { dessus: cibles('doigt', 0, appuiDuMur), autour: editable ? cibles('autour', AUTOUR_D_UNE_COTE / encreCotes, laPlusProche) : null };
+  }, [cotesAToucher, reduitCotes, appuiDuMur, encreCotes, editable]);
 
   /** Une photo, une note : posées exprès par-dessus le plan, elles gardent la première place. */
   const doigtsDesReperes = useMemo(() => {
