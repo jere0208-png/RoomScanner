@@ -10,7 +10,7 @@
  * s'applique aussitôt — la maquette, au-dessus, se repeint sous les yeux.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Image, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
 import type { ObjectData } from 'react-native-room-scan';
@@ -33,11 +33,14 @@ import { AMBIANCES } from '../geometry/ambiances';
 import { laTeinteSeVoit } from '../geometry/modeles3d';
 import { lampesDeLaPiece } from '../geometry/lampes';
 import { useScanStore } from '../store/scanStore';
-import { niveauDe, nomDuNiveau, solDesMurs } from '../geometry/floorplan';
+import { ecartEnClair, niveauDe, nomDuNiveau, solDesMurs } from '../geometry/floorplan';
+import { projeterParLaCamera } from '../geometry/maquette3d';
+import { pointDuMur, type FaceDePose } from '../geometry/poserAuMur';
 import { useImageSansLogo } from '../store/accountStore';
 import { RAPPORT, usePriseDeVue, type FormatImage } from '../ui/partageRendu';
 import { alerte } from '../ui/alerte';
-import { DEFAULT_VIEW3D, Iso3DView, type View3DParams } from './Iso3DView';
+import { DEFAULT_VIEW3D, Iso3DView, type PlanDAvant, type View3DParams, type VueDeLaMaquette } from './Iso3DView';
+import { facesDeLaPiece, type MurTouche } from './mur/useMurEn3D';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../theme';
 import { Bouton } from './Bouton';
 import { ROND } from './BoutonRond';
@@ -129,6 +132,11 @@ export function PieceTournante({
   onAppui,
   meubles,
   fixe = false,
+  arretee = false,
+  versLui = null,
+  soir,
+  avant,
+  surCouche,
 }: {
   pieceId: string | null;
   niveau?: number;
@@ -144,21 +152,28 @@ export function PieceTournante({
   meubles?: ObjectData[] | null;
   /** Elle ne tourne qu'au doigt : d'une idée à l'autre, on compare sous le même angle. */
   fixe?: boolean;
+  /** Elle s'arrête où elle est : un mur est choisi. */
+  arretee?: boolean;
+  /** Le mur pris au bouton : la pièce tourne jusqu'à ce qu'on l'ait devant soi. */
+  versLui?: FaceDePose | null;
+  soir?: boolean;
+  avant?: PlanDAvant | null;
+  surCouche?: React.ComponentProps<typeof Iso3DView>['surCouche'];
 }) {
   const [vue, setVue] = useState<View3DParams>({ ...DEFAULT_VIEW3D, tilt: fixe ? DE_PLUS_HAUT : 50, zoom: ZOOM_DECOR });
   const moinsDeMouvement = useMoinsDeMouvement();
   const enPhoto = useRef(photo);
   enPhoto.current = photo;
   useEffect(() => {
-    if (moinsDeMouvement || fixe) return;
+    if (moinsDeMouvement || fixe || arretee) return;
     let id = 0;
-    let avant = Date.now();
+    let derniere = Date.now();
     let cumul = 0;
     const image = () => {
       const maintenant = Date.now();
       // Une application revenue du fond ne fait pas un tour d'un coup.
-      const dt = Math.min(maintenant - avant, 250);
-      avant = maintenant;
+      const dt = Math.min(maintenant - derniere, 250);
+      derniere = maintenant;
       if (enPhoto.current || maintenant - repos.current < REPOS_APRES_LE_DOIGT) {
         cumul = 0;
       } else {
@@ -173,7 +188,28 @@ export function PieceTournante({
     };
     id = requestAnimationFrame(image);
     return () => cancelAnimationFrame(id);
-  }, [repos, moinsDeMouvement, fixe]);
+  }, [repos, moinsDeMouvement, fixe, arretee]);
+  useEffect(() => {
+    if (!versLui) return;
+    // Un peu de biais : de face, la pièce n'aurait plus de volume.
+    const but = (Math.atan2(versLui.nx, versLui.nz) * 180) / Math.PI + 20;
+    let id = 0;
+    let de = 0;
+    const t0 = Date.now();
+    setVue((v) => {
+      de = v.theta;
+      return v;
+    });
+    const image = () => {
+      const k = moinsDeMouvement ? 1 : Math.min(1, (Date.now() - t0) / 420);
+      // Par le plus court.
+      const ecart = ((((but - de) % 360) + 540) % 360) - 180;
+      setVue((v) => ({ ...v, theta: de + ecart * (1 - (1 - k) ** 3) }));
+      if (k < 1) id = requestAnimationFrame(image);
+    };
+    id = requestAnimationFrame(image);
+    return () => cancelAnimationFrame(id);
+  }, [versLui, moinsDeMouvement]);
   return (
     <Iso3DView
       value={photo ? VUE_PHOTO : vue}
@@ -194,14 +230,44 @@ export function PieceTournante({
       essai={essai}
       onAppui={onAppui}
       meublesEssai={meubles}
+      soir={soir}
+      avant={avant}
+      surCouche={surCouche}
     />
+  );
+}
+
+/** Le doigt gardé sur la pièce montre celle d'avant (ms) ; il a bougé de tant, il la tourne (points). */
+const DOIGT_GARDE = 350;
+const DOIGT_BOUGE = 8;
+
+/** Le mur choisi, cerné sur la maquette. */
+function ContourDuMur({ face, vue }: { face: FaceDePose; vue: VueDeLaMaquette }) {
+  const bords = [...face.plafond].sort((a, b) => a.x - b.x);
+  const d = [{ x: 0, h: 0 }, ...(bords[0]?.x > 0.01 ? [{ x: 0, h: bords[0].h }] : []), ...bords, ...(bords.length && bords[bords.length - 1].x < face.len - 0.01 ? [{ x: face.len, h: bords[bords.length - 1].h }] : []), { x: face.len, h: 0 }]
+    .map((p, i) => {
+      const q = projeterParLaCamera(vue.orbite, pointDuMur(face, p.x, p.h), vue.layout);
+      return `${i ? 'L' : 'M'}${q.sx.toFixed(1)} ${q.sy.toFixed(1)}`;
+    })
+    .join('');
+  return (
+    <Svg width={vue.layout.w} height={vue.layout.h} style={StyleSheet.absoluteFill} pointerEvents="none" testID="contour-du-mur">
+      <Path d={`${d}Z`} fill="none" stroke="#FFFFFF" strokeOpacity={0.9} strokeWidth={5} strokeLinejoin="round" />
+      <Path d={`${d}Z`} fill="none" stroke="#1F5BFF" strokeWidth={2.5} strokeLinejoin="round" />
+    </Svg>
   );
 }
 
 /** Le même mot partout où un mur attend le doigt. */
 export const TOUCHEZ_UN_MUR = 'Touchez un mur pour y poser un objet.';
 
+export const MUR_A_PEINDRE = 'Touchez un mur pour le peindre.';
+
 type Onglet = 'ambiances' | 'murs' | 'sol' | 'meubles';
+
+/** Un mur peint à part qui reprend la couleur de sa pièce. */
+const COMME_LA_PIECE = 'piece';
+const nomDeLAccent = (cle: string | null) => (!cle ? 'Comme la pièce' : estCouleurLibre(cle) ? COULEUR_PERSONNALISEE : PEINTURES.find((p) => p.cle === cle)?.nom);
 
 /** La clé d'un mur ou d'une ambiance sans rien de posé (voir `MUR_RELEVE`). */
 const ORIGINE = PEINTURE_DEFAUT;
@@ -250,9 +316,11 @@ export function DecorSheet({
   onDecoree,
   onMeubler,
   onEclairer,
+  chercherMur,
   onMur,
   onIdees,
   dejaFaits = 0,
+  reprise = false,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -262,12 +330,16 @@ export function DecorSheet({
   onMeubler?: (pieceId: string) => void;
   /** Les idées d'éclairage de cette pièce ; on revient ici ensuite. */
   onEclairer?: (pieceId: string) => void;
-  /** Un mur touché sur la maquette : on y pose un objet. Absent, rien ne le propose. */
-  onMur?: React.ComponentProps<typeof Iso3DView>['onAppui'];
+  /** Le mur sous le doigt, sur la maquette de l'aperçu. */
+  chercherMur?: (x: number, y: number, vue: VueDeLaMaquette) => MurTouche | null;
+  /** Poser un objet sur ce mur. Absent, rien ne le propose. */
+  onMur?: (mur: MurTouche) => void;
   /** Ouvre les idées de meubles de cette pièce. */
   onIdees?: (pieceId: string) => void;
   /** Ce qu'on vient de poser pour cette pièce avant de rouvrir : « Annuler » le défait aussi. */
   dejaFaits?: number;
+  /** On y revient, après les lampes, les idées ou un mur : « Avant » reste la pièce de la première ouverture. */
+  reprise?: boolean;
   /** La pièce à décorer d'abord : celle qu'on regarde, ou la première. */
   pieceInitiale?: string | null;
   /** Le meuble qu'on vient de toucher : la feuille s'ouvre sur lui. */
@@ -315,6 +387,14 @@ export function DecorSheet({
     ne se reprend qu'à l'ouverture de la feuille.
   */
   const etaitVisible = useRef(false);
+  /** Le soir, lampes allumées. */
+  const [soir, setSoir] = useState(false);
+  /** Le mur qu'on peint seul : sa pièce, et lui. */
+  const [murPris, setMurPris] = useState<MurTouche | null>(null);
+  const [versLeMur, setVersLeMur] = useState<FaceDePose | null>(null);
+  /** Le plan tel qu'à l'ouverture, et s'il se montre à la place de celui d'aujourd'hui. */
+  const ouverture = useRef<PlanDAvant | null>(null);
+  const [montreAvant, setMontreAvant] = useState(false);
   /*
     ET SA PASTILLE SE VOIT — ouverte depuis « Pièce isolée : Bureau », la
     feuille décorait bien le Bureau, mais la bande montrait les trois
@@ -344,6 +424,12 @@ export function DecorSheet({
       meubleAMontrer.current = chezLui ? meubleInitial : null;
       setPartout(false);
       setFaits(dejaFaits);
+      setMurPris(null);
+      if (!reprise || !ouverture.current) {
+        const { rooms: r, objects: o, ceiling, fixtures } = useScanStore.getState();
+        ouverture.current = { rooms: r, objects: o, ceiling, fixtures };
+        setSoir(false);
+      }
     }
     etaitVisible.current = visible;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -419,6 +505,52 @@ export function DecorSheet({
       { label: 'Paysage 4:3 · annonce', onPress: () => partager('paysage') },
     ]);
   };
+  /*
+    LA PIÈCE D'AVANT, SOUS LE DOIGT — gardé sur l'aperçu sans bouger, il montre la
+    pièce telle qu'à l'ouverture ; levé, il rend la nouvelle. Rien ne s'écrit. Qui
+    bouge tourne la pièce, qui touche brièvement choisit un mur.
+  */
+  const change = useScanStore((x) => {
+    const o = ouverture.current;
+    return !!o && (o.rooms !== x.rooms || o.objects !== x.objects || o.ceiling !== x.ceiling || o.fixtures !== x.fixtures);
+  });
+  const doigt = useRef<{ x: number; y: number; minuterie: ReturnType<typeof setTimeout> } | null>(null);
+  /** Ce doigt-là a montré l'avant : en se levant, il ne choisit pas de mur. */
+  const aMontreAvant = useRef(false);
+  const boutonTenu = useRef(false);
+  const lacherLAvant = useCallback(() => {
+    if (doigt.current) clearTimeout(doigt.current.minuterie);
+    doigt.current = null;
+    repos.current = Date.now();
+    setMontreAvant(false);
+  }, []);
+  useEffect(() => lacherLAvant, [lacherLAvant]);
+  useEffect(() => lacherLAvant(), [visible, piece?.id, lacherLAvant]);
+  const montrerLAvant = () => {
+    aMontreAvant.current = true;
+    // La pièce ne repart pas sous le doigt.
+    repos.current = Infinity;
+    haptic('leger');
+    setMontreAvant(true);
+  };
+  const surLApercu = {
+    onTouchStart: (e: GestureResponderEvent) => {
+      // Un doigt posé, même immobile, arrête le tour (revue « Hugo »).
+      lacherLAvant();
+      aMontreAvant.current = false;
+      const { touches, pageX, pageY } = e.nativeEvent;
+      if (!change || (touches?.length ?? 1) > 1) return;
+      doigt.current = { x: pageX, y: pageY, minuterie: setTimeout(montrerLAvant, DOIGT_GARDE) };
+    },
+    onTouchMove: (e: GestureResponderEvent) => {
+      const d = doigt.current;
+      if (aMontreAvant.current) return;
+      repos.current = Date.now();
+      if (d && Math.hypot(e.nativeEvent.pageX - d.x, e.nativeEvent.pageY - d.y) > DOIGT_BOUGE) lacherLAvant();
+    },
+    onTouchEnd: lacherLAvant,
+    onTouchCancel: lacherLAvant,
+  };
   /** Le sélecteur libre ouvert, et pour quoi. */
   const [libre, setLibre] = useState<Onglet | null>(null);
   /** Un doigt dans le sélecteur : la liste ne défile pas sous lui. */
@@ -491,9 +623,37 @@ export function DecorSheet({
     « TOUT LE LOGEMENT » VAUT AUSSI POUR LES MURS ET LE SOL — et pour une
     couleur libre : la même teinte partout, en UN geste qu'« Annuler » défait.
   */
+  /** Le mur choisi, tant qu'il est à cette pièce et toujours là. */
+  const mur = murPris && murPris.piece === piece?.id && murPris.face.murs.every((id) => piece.wallIds?.includes(id)) ? murPris : null;
+  const accent = mur ? piece!.accents?.[mur.face.mur] ?? null : null;
+  const choisirMur = (m: MurTouche | null, parBouton = false) => {
+    setMurPris(m);
+    setVersLeMur(m && parBouton ? m.face : null);
+    if (m) {
+      setPieceId(m.piece);
+      setPartout(false);
+    }
+  };
+  /** « Un mur » : le premier, puis le suivant ; le doigt, lui, prend celui qu'il touche. */
+  const murSuivant = () => {
+    if (!piece) return;
+    const tous = facesDeLaPiece(piece.id);
+    if (tous.length === 0) return;
+    const i = mur ? tous.findIndex((f) => f.face.mur === mur.face.mur) : -1;
+    const { face, vers } = tous[(i + 1) % tous.length];
+    choisirMur({ piece: piece.id, face, vers, ici: { x: face.len / 2, y: 1.4 } }, true);
+    AccessibilityInfo.announceForAccessibility?.(`Mur de ${ecartEnClair(face.len)}`);
+  };
   const visees = (roomId: string) => (partout ? nommees.map((r) => r.id) : [roomId]);
   const peindre = (roomId: string, cle: string) =>
-    compter(() => st().setPeintureDesPieces(visees(roomId), cle === ORIGINE ? null : cle));
+    compter(() => {
+      if (mur) return st().setMursAccent(roomId, mur.face.murs, cle === COMME_LA_PIECE ? null : cle);
+      const voulue = cle === ORIGINE ? null : cle;
+      const r = rooms.find((x) => x.id === roomId);
+      // La couleur déjà prise, touchée encore : les murs peints à part la reprennent.
+      if (!partout && r?.accents && (r.peinture ?? null) === voulue) return st().setMursAccent(roomId, Object.keys(r.accents), null);
+      st().setPeintureDesPieces(visees(roomId), voulue);
+    });
   const poserSol = (roomId: string, cle: string) =>
     compter(() => st().setSolDesPieces(visees(roomId), cle === SOL_DEFAUT ? null : cle));
   const teinterSol = (roomId: string, hex: string) => compter(() => st().setSolTeinteDesPieces(visees(roomId), hex));
@@ -704,31 +864,41 @@ export function DecorSheet({
    * (31/12/2026). Un seul mot qui changeait à l'appui ne disait pas qu'il y
    * avait un choix : aucun des deux lecteurs neufs n'y a touché.
    */
-  const portee = () =>
-    nommees.length > 1 ? (
+  const portee = () => {
+    const choix = [
+      ...(onglet === 'murs' && chercherMur ? ['mur' as const] : []),
+      'piece' as const,
+      ...(nommees.length > 1 ? ['toutes' as const] : []),
+    ];
+    if (choix.length < 2) return null;
+    return (
       <View style={s.portee}>
-        {[false, true].map((toutes) => {
-          const pris = partout === toutes;
+        {choix.map((x) => {
+          const pris = x === (mur && onglet === 'murs' ? 'mur' : partout ? 'toutes' : 'piece');
           return (
             <Presse
-              key={String(toutes)}
+              key={x}
               accessibilityRole="button"
-              accessibilityLabel={toutes ? 'Toutes les pièces' : 'Cette pièce'}
+              accessibilityLabel={x === 'toutes' ? 'Toutes les pièces' : x === 'piece' ? 'Cette pièce' : mur ? `Ce mur, ${ecartEnClair(mur.face.len)}` : 'Un mur'}
+              accessibilityHint={x === 'mur' && mur ? 'Passer au mur suivant' : undefined}
               accessibilityState={{ selected: pris }}
               hitSlop={{ top: 10, bottom: 10 }}
               style={[s.porteeCase, pris && s.porteeOn]}
               onPress={() => {
                 haptic('leger');
-                setPartout(toutes);
+                if (x === 'mur') return murSuivant();
+                choisirMur(null);
+                setPartout(x === 'toutes');
               }}>
               <Text style={[s.porteeTexte, pris && s.porteeTexteOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                {toutes ? 'Toutes' : 'Cette pièce'}
+                {x === 'toutes' ? 'Toutes' : x === 'piece' ? 'Cette pièce' : mur ? 'Ce mur' : 'Un mur'}
               </Text>
             </Presse>
           );
         })}
       </View>
-    ) : null;
+    );
+  };
 
   /*
     QUATRE TUILES, CE QU'ON CHANGE — la refonte. Les puces des pièces, les
@@ -810,6 +980,26 @@ export function DecorSheet({
       ) : null}
     </View>
   );
+
+  /** Ce que porte ce qu'on peint : le mur choisi, ou la pièce. */
+  const prise = mur ? accent : piece?.peinture ?? null;
+  const hexDuMur = (mur && hexDePeinture(accent ?? undefined)) || (peinture?.hex ?? MUR_RELEVE.hex);
+  const auSoir = soir && nLampes > 0;
+  const appuiSurLApercu = (x: number, y: number, v: VueDeLaMaquette): boolean => {
+    if (aMontreAvant.current) return true;
+    const m = chercherMur?.(x, y, v) ?? null;
+    if (onglet === 'murs') {
+      if (!m && !mur) return false;
+      haptic('leger');
+      // Le même mur, ou à côté : on revient à la pièce.
+      choisirMur(m && m.face.mur !== mur?.face.mur ? m : null);
+      return true;
+    }
+    if (!m || !onMur) return false;
+    haptic('leger');
+    onMur(m);
+    return true;
+  };
 
   return (
     <SheetShell visible={visible} onClose={onClose} defile={false} styleFeuille={s.feuille}>
@@ -929,10 +1119,7 @@ export function DecorSheet({
           {visible && piece ? (
             <View
               style={[s.apercu, { height: hauteurApercu }, capturant && s.apercuPhoto]}
-              onLayout={(e) => (largeurApercu.current = e.nativeEvent.layout.width)}
-              // Un doigt posé, même immobile, arrête le tour (revue « Hugo »).
-              onTouchStart={() => (repos.current = Date.now())}
-              onTouchMove={() => (repos.current = Date.now())}>
+              onLayout={(e) => (largeurApercu.current = e.nativeEvent.layout.width)}>
               {/*
                 LE CADRE DE LA PHOTO — le même arbre que l'aperçu, pour que la
                 maquette ne se remonte pas : il prend, le temps de la capture,
@@ -943,6 +1130,7 @@ export function DecorSheet({
                 ref={cadre}
                 collapsable={false}
                 testID="cadre-photo-decor"
+                {...surLApercu}
                 onLayout={(e) => (hauteurCadre.current = e.nativeEvent.layout.height)}
                 style={
                   capturant
@@ -954,10 +1142,13 @@ export function DecorSheet({
                       ]
                     : StyleSheet.absoluteFill
                 }>
-                <PieceTournante pieceId={piece.id} niveau={niveauDe(piece)} repos={repos} photo={!!capturant} onAppui={onMur} />
-                {onMur && !capturant ? (
+                <PieceTournante pieceId={piece.id} niveau={niveauDe(piece)} repos={repos} photo={!!capturant} arretee={!!mur} versLui={versLeMur} soir={auSoir} avant={montreAvant ? ouverture.current : null}
+                  onAppui={chercherMur && appuiSurLApercu}
+                  surCouche={mur && onglet === 'murs' && !capturant && !montreAvant ? (v) => <ContourDuMur face={mur.face} vue={v} /> : undefined}
+                />
+                {chercherMur && !capturant && !(mur && onglet === 'murs') && (onglet === 'murs' || onMur) ? (
                   <View style={s.motDuMur} pointerEvents="none">
-                    <Text style={s.motDuMurTexte} numberOfLines={2} maxFontSizeMultiplier={1.3}>{TOUCHEZ_UN_MUR}</Text>
+                    <Text style={s.motDuMurTexte} numberOfLines={2} maxFontSizeMultiplier={1.3}>{onglet === 'murs' ? MUR_A_PEINDRE : TOUCHEZ_UN_MUR}</Text>
                   </View>
                 ) : null}
                 {capturant ? (
@@ -979,6 +1170,62 @@ export function DecorSheet({
                   </View>
                 ) : null}
               </View>
+              {capturant ? null : (
+                <>
+                  {change ? (
+                    <Presse
+                      accessibilityRole="button"
+                      accessibilityLabel="Avant"
+                      accessibilityHint="Montre la pièce telle qu’à l’ouverture"
+                      accessibilityState={{ selected: montreAvant }}
+                      hitSlop={6}
+                      testID="voir-avant"
+                      style={[s.surLaPiece, s.avant, montreAvant && s.surLaPieceOn]}
+                      // VoiceOver ne garde pas le doigt : chez lui, un appui montre, le suivant rend.
+                      onPressIn={() => {
+                        boutonTenu.current = true;
+                        montrerLAvant();
+                      }}
+                      onPressOut={lacherLAvant}
+                      onPress={() => {
+                        if (!boutonTenu.current) setMontreAvant((v) => !v);
+                        boutonTenu.current = false;
+                      }}>
+                      <Text style={[s.surLaPieceTexte, montreAvant && s.porteeTexteOn]} maxFontSizeMultiplier={1.3}>Avant</Text>
+                    </Presse>
+                  ) : null}
+                  {nLampes > 0 || onEclairer ? (
+                    <Presse
+                      accessibilityRole="button"
+                      accessibilityLabel="Voir la pièce le soir"
+                      accessibilityHint={nLampes > 0 ? undefined : 'Aucune lampe ici : ouvre les idées d’éclairage'}
+                      accessibilityState={{ selected: auSoir }}
+                      hitSlop={6}
+                      testID="voir-le-soir"
+                      style={[s.surLaPiece, s.soir, auSoir && s.surLaPieceOn]}
+                      onPress={() => {
+                        haptic('leger');
+                        // Sans lampe, le soir serait noir : on en choisit, et l'on revient au soir.
+                        setSoir(nLampes === 0 || !soir);
+                        if (nLampes === 0) onEclairer?.(piece.id);
+                      }}>
+                      <Svg width={20} height={20} viewBox="0 0 24 24">
+                        <Path d={SOLAIRES.lune} fill={auSoir ? '#FFFFFF' : c.ink} fillRule="evenodd" />
+                      </Svg>
+                    </Presse>
+                  ) : null}
+                  {mur && onglet === 'murs' && onMur ? (
+                    <Presse
+                      accessibilityRole="button"
+                      accessibilityLabel="Poser un objet sur ce mur"
+                      hitSlop={6}
+                      style={[s.surLaPiece, s.poserIci]}
+                      onPress={() => onMur(mur)}>
+                      <Text style={s.surLaPieceTexte} numberOfLines={1} maxFontSizeMultiplier={1.3}>Poser un objet</Text>
+                    </Presse>
+                  ) : null}
+                </>
+              )}
               {prete && !capturant ? (
                 <View style={s.prete} pointerEvents="none" testID="image-prete" accessibilityLiveRegion="polite">
                   <Svg width={14} height={14} viewBox="0 0 24 24">
@@ -1092,27 +1339,30 @@ export function DecorSheet({
               <>
                 <View style={s.ligneTitre}>
                   {/* La couleur prise se lit sur la tuile et sur sa coche ; une teinte libre n'a que son numéro. */}
-                  {titre(`Couleur des murs${estCouleurLibre(piece.peinture) ? ` : ${piece.peinture}` : ''}`, peinture?.nom)}
+                  {titre(
+                    mur ? `Mur de ${ecartEnClair(mur.face.len)}${estCouleurLibre(accent ?? undefined) ? ` : ${accent}` : ''}` : `${chercherMur ? 'Couleur' : 'Couleur des murs'}${estCouleurLibre(piece.peinture) ? ` : ${piece.peinture}` : ''}`,
+                    mur ? nomDeLAccent(accent) : peinture?.nom,
+                  )}
                   {libre === 'murs' ? null : portee()}
                 </View>
                 {nuancier(
-                  [MUR_RELEVE, ...PEINTURES],
-                  estCouleurLibre(piece.peinture) ? PRISE_LIBRE : piece.peinture ?? ORIGINE,
-                  (p) => `Murs : ${p.nom}`,
+                  [mur ? { cle: COMME_LA_PIECE, nom: 'Comme la pièce', hex: peinture?.hex ?? MUR_RELEVE.hex } : MUR_RELEVE, ...PEINTURES],
+                  prise && estCouleurLibre(prise) ? PRISE_LIBRE : prise ?? (mur ? COMME_LA_PIECE : ORIGINE),
+                  (p) => `${mur ? 'Ce mur' : 'Murs'} : ${p.nom}`,
                   (cle) => peindre(piece.id, cle),
                   46,
                   {
-                    hex: peinture?.hex ?? MUR_RELEVE.hex,
-                    actif: estCouleurLibre(piece.peinture),
+                    hex: hexDuMur,
+                    actif: estCouleurLibre(prise ?? undefined),
                     quoi: 'Murs',
                     ouvert: libre === 'murs',
                     ouvrir: () => basculerLibre('murs'),
                   },
                 )}
                 {libre === 'murs' &&
-                  selecteur('Autre couleur', peinture?.hex ?? MUR_RELEVE.hex, (hex) => peindre(piece.id, hex))}
+                  selecteur('Autre couleur', hexDuMur, (hex) => peindre(piece.id, hex))}
                 {/* Une couleur libre n'a pas de pot au rayon : elle se fait teinter. */}
-                {estCouleurLibre(piece.peinture) ? (
+                {estCouleurLibre(prise ?? undefined) ? (
                   <Text style={s.aide}>Teinte sur mesure : le pot se fait teinter en magasin.</Text>
                 ) : null}
               </>
@@ -1349,6 +1599,16 @@ const getStyles = themedStyles((c: Palette) =>
       backgroundColor: c.surfaceSunken,
     },
     motDuMur: { position: 'absolute', left: 12, right: 12, top: 8, alignItems: 'center' },
+    /* Ce qui se touche par-dessus la pièce. */
+    surLaPiece: {
+      position: 'absolute', minWidth: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceVoile,
+      shadowColor: '#0B0D12', shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
+    },
+    surLaPieceOn: { backgroundColor: c.blue },
+    surLaPieceTexte: { color: c.ink, fontSize: 13.5, fontWeight: '700' },
+    avant: { left: 8, bottom: 8, paddingHorizontal: 12 },
+    soir: { right: 8, bottom: 8 },
+    poserIci: { bottom: 8, alignSelf: 'center', paddingHorizontal: 14 },
     motDuMurTexte: { color: c.inkSoft, fontSize: 13, fontWeight: '600', textAlign: 'center' },
     // Le temps de la photo, le cadre déborde de l'aperçu, par-dessus les tuiles.
     apercuPhoto: { overflow: 'visible', zIndex: 10 },

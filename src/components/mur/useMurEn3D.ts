@@ -35,7 +35,7 @@ const SOUS_LE_MUR = 290;
 const TIROIR_BAS = 260;
 
 /** Les faces de mur d'une pièce, chacune vue du dedans. */
-function facesDeLaPiece(pieceId: string): { face: FaceDePose; vers: Pt }[] {
+export function facesDeLaPiece(pieceId: string): { face: FaceDePose; vers: Pt }[] {
   const st = useScanStore.getState();
   const part = roomParts(st.walls, st.rooms).find((p) => p.roomId === pieceId);
   if (!part) return [];
@@ -150,7 +150,6 @@ export function useMurEn3D(o: { vue: View3DParams; poserLaVue: (v: View3DParams)
 
   /** Le mur sous ce doigt, sur n'importe quelle maquette (celle de « Décorer » aussi). */
   const chercher = useCallback((x: number, y: number, vue: VueDeLaMaquette): MurTouche | null => {
-    if (!peutPoserAuMur()) return null;
     const rayon = rayonDuDoigt(vue.orbite, { sx: x, sy: y }, vue.layout);
     const par = vue.scene.rooms.flatMap((r) => (r.roomId ? facesDeLaPiece(r.roomId).map((f) => ({ ...f, piece: r.roomId })) : []));
     const faces = par.map((f) => f.face);
