@@ -117,4 +117,10 @@ final class Gestes: XCTestCase {
     pincer(150, 1.3, degres: 10); photo("m4-tourne-10"); toucher("Recadrer", 4, 2)
     toucher("Édition", 4, 3); photo("m5-edition"); pincer(150, 1.8, degres: 40); photo("m6-edition-tourne")
   }
+
+  /// La rotation au doigt, filmée : douze quarts de tour d'affilée, en Édition puis en lecture. Le film dit la fluidité.
+  func testTourne() throws {
+    try ouvrir(); for i in 0..<6 { pincer(200, 1, degres: i % 2 == 0 ? 60 : -60) }
+    toucher("Édition", 4, 3); for i in 0..<6 { pincer(200, 1, degres: i % 2 == 0 ? 60 : -60) }
+  }
 }
