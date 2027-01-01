@@ -3159,12 +3159,12 @@ function wc(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const zB = suspendu ? zR : D / 2 - 0.02;
   const bord = peauCoulee(a, suspendu
     ? [tour(0.62, long * 0.34, 0.1, zB, 0.6), tour(0.76, long * 0.2, hB * 0.42, zB), tour(0.93, long * 0.06, hB * 0.78, zB), tour(1, 0, hB - 0.02, zB), tour(0.99, 0.004, hB, zB, 0.7)]
-    : [tour(0.7, long * 0.2, 0, zB), tour(0.74, long * 0.17, hB * 0.42, zB), tour(0.92, long * 0.05, hB * 0.8, zB), tour(1, 0, hB - 0.02, zB), tour(0.99, 0.004, hB, zB, 0.7)], 'ceramique', cer, 5);
+    : [tour(0.7, long * 0.2, 0, zB), tour(0.74, long * 0.17, hB * 0.42, zB), tour(0.92, long * 0.05, hB * 0.8, zB), tour(1, 0, hB - 0.02, zB), tour(0.99, 0.004, hB, zB, 0.7)], 'ceramique', cer, 6);
   // Fermée sous l'abattant : par la fente, on voyait le noir du dedans.
   a.dansLOmbre(0.6, () => a.polygone(bord, [0, 1, 0], 'ceramique', cer));
   // L'abattant fermé : deux lames, l'ombre d'un joint entre la cuvette et lui.
   const zC = zR - 0.03;
-  const dessus = peauCoulee(a, [tour(0.96, 0.01, hB + 0.004, zC, 0.6), tour(0.99, 0.003, hB + 0.008, zC), tour(0.99, 0.003, hB + 0.022, zC), tour(0.94, 0.014, hB + 0.03, zC - 0.01)], 'laque', TEINTES.laque, 5);
+  const dessus = peauCoulee(a, [tour(0.96, 0.01, hB + 0.004, zC, 0.6), tour(0.99, 0.003, hB + 0.008, zC), tour(0.99, 0.003, hB + 0.022, zC), tour(0.94, 0.014, hB + 0.03, zC - 0.01)], 'laque', TEINTES.laque, 6);
   a.polygone(dessus, [0, 1, 0], 'laque', TEINTES.laque);
 }
 
