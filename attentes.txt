@@ -1,0 +1,60 @@
+== scan3d-exemple
+   page                                 None
+   maquette commandee                   None
+   maquette accrochee                   None
+   maquette prete                       None
+   visite prete                         None
+   calculs                              {}
+   memoire                              62
+   plus longs arrets js                 [91]
+   plus longs arrets ecran              []
+== scanvisite-exemple
+   page                                 None
+   maquette commandee                   None
+   maquette accrochee                   None
+   maquette prete                       None
+   visite prete                         None
+   calculs                              {}
+   memoire                              61
+   plus longs arrets js                 [109]
+   plus longs arrets ecran              []
+== scanpuisvisite-exemple
+   page                                 None
+   maquette commandee                   None
+   maquette accrochee                   None
+   maquette prete                       None
+   visite prete                         None
+   calculs                              {}
+   memoire                              61
+   plus longs arrets js                 [90, 69]
+   plus longs arrets ecran              []
+== scanbloque3d-exemple
+   page                                 None
+   maquette commandee                   None
+   maquette accrochee                   None
+   maquette prete                       None
+   visite prete                         None
+   calculs                              {}
+   memoire                              61
+   plus longs arrets js                 [136]
+   plus longs arrets ecran              []
+== scan3d-exemple+sombre
+   page                                 None
+   maquette commandee                   None
+   maquette accrochee                   None
+   maquette prete                       None
+   visite prete                         None
+   calculs                              {}
+   memoire                              61
+   plus longs arrets js                 [118]
+   plus longs arrets ecran              []
+== scan3d-exemple+calme
+   page                                 None
+   maquette commandee                   None
+   maquette accrochee                   None
+   maquette prete                       None
+   visite prete                         None
+   calculs                              {}
+   memoire                              61
+   plus longs arrets js                 [91]
+   plus longs arrets ecran              []
