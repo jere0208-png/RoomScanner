@@ -2094,26 +2094,45 @@ function matiereDuMeuble(obj: {
  * (gauche : −x local) touche un mur, et il met son verre de l'autre côté.
  */
 function avecLesMursDeLaDouche(o: ObjectFootprint, attributs: string[] | undefined, walls: WallSeg[]): string[] | undefined {
+  const bain = /bathtub|shower/i.test(o.category);
   // Comme `baignoire`, dans les modèles : une « baignoire » de deux mètres de haut est une douche.
-  if (!/^douche/i.test(o.modele ?? '') && !(/bathtub|shower/i.test(o.category) && o.height > 1.2)) return attributs;
+  const douche = /^douche/i.test(o.modele ?? '') || (bain && o.height > 1.2);
+  const wc = !o.modele && /toilet/i.test(o.category) && o.height < 0.6;
+  if (!douche && !bain && !wc) return attributs;
   const ex = { x: Math.cos(o.yaw), z: Math.sin(o.yaw) };
-  const touche = (sens: 1 | -1) =>
-    walls.some((w) => {
+  const ez = { x: -ex.z, z: ex.x };
+  /** Le jeu, de ce flanc à la face dessinée du mur qu'il longe (m, négatif s'il y entre) ; `undefined` : aucun mur. */
+  const jeu = (axe: Pt, demi: number): number | undefined => {
+    for (const w of walls) {
       const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
-      if (w.type !== 'wall' || L < 1e-6 || w.height < 1.5) return false;
+      if (w.type !== 'wall' || L < 1e-6 || w.height < 1.5) continue;
       const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
-      // Un mur le long du flanc, qui passe à son milieu.
-      if (Math.abs(ex.x * u.x + ex.z * u.z) > 0.2) return false;
-      const p = { x: o.cx + (ex.x * sens * o.width) / 2 - w.a.x, z: o.cz + (ex.z * sens * o.width) / 2 - w.a.z };
+      // Un mur le long de ce flanc, qui passe à son milieu.
+      if (Math.abs(axe.x * u.x + axe.z * u.z) > 0.2) continue;
+      const p = { x: o.cx + axe.x * demi - w.a.x, z: o.cz + axe.z * demi - w.a.z };
       const s = p.x * u.x + p.z * u.z;
-      if (s < 0 || s > L) return false;
+      if (s < 0 || s > L) continue;
       const f = demiFacesDe(walls, w);
       const d = p.x * -u.z + p.z * u.x;
-      return d < f.plus + 0.12 && d > -f.moins - 0.12;
-    });
-  const [gauche, droite] = [touche(-1), touche(1)];
+      if (d >= f.plus + 0.12 || d <= -f.moins - 0.12) continue;
+      // La pièce est du côté d'où vient le meuble : c'est cette face-là qu'on voit.
+      return (axe.x * -u.z + axe.z * u.x) * Math.sign(demi) < 0 ? d - f.plus : -d - f.moins;
+    }
+    return undefined;
+  };
+  const touche = (axe: Pt, demi: number) => jeu(axe, demi) !== undefined;
+  // La cuvette relevée seule : sa plaque de commande va sur le mur, s'il est là.
+  if (wc) {
+    const derriere = jeu(ez, o.depth / 2);
+    return derriere === undefined ? attributs : [...(attributs ?? []), `MurDerriere:${derriere.toFixed(3)}`];
+  }
+  // Une baignoire relevée en long se dessine tournée d'un quart : ses bouts sont sur sa profondeur.
+  const enLong = !douche && o.depth > o.width * 1.15;
+  const gauche = enLong ? touche(ez, o.depth / 2) : touche(ex, -o.width / 2);
+  const droite = enLong ? touche(ez, -o.depth / 2) : touche(ex, o.width / 2);
   if (!gauche && !droite) return attributs;
-  return [...(attributs ?? []), `DoucheMur:${gauche && droite ? 'deux' : gauche ? 'gauche' : 'droite'}`];
+  const ou = gauche && droite ? 'deux' : gauche ? 'gauche' : 'droite';
+  return [...(attributs ?? []), `${douche ? 'DoucheMur' : 'BaignoireMur'}:${ou}`];
 }
 
 /** Construit la scène complète : sol, murs, ouvertures, meubles. */
@@ -4156,7 +4175,7 @@ export function buildScene(
       : undefined;
     // La teinte CHOISIE passe devant tout (point 9 de la réflexion « grand
     // public ») ; sinon la couleur relevée, quand on la demande.
-    const skin = (source as { teinte?: string }).teinte ?? (opts.showTextures ? teinteDAppareil(obj.category, obj.color) : undefined);
+    const skin = (source as { teinte?: string }).teinte ?? (opts.showTextures ? teinteDAppareil(obj.category, obj.color, obj.modele) : undefined);
     /*
       LA MATIÈRE HABILLE LE MEUBLE — relevé du patron : « un réalisme
       profond ». Quinze volumes du même gris se ressemblent tous ; un frigo

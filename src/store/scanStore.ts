@@ -163,7 +163,7 @@ import { coulissantesDoubles } from '../geometry/grandesPortes';
 import { poserParEtapes, tracerLesRetours, type RetoursPoses } from '../geometry/retoursPoses';
 import type { ParEtapes } from '../geometry/parEtapes';
 import { avecCoffresDuLidar, repondreAuCoffre } from '../geometry/coffreLidar';
-import { rangerLaCuisine } from '../geometry/cuisineRelevee';
+import { rangerLeReleve } from '../geometry/salleDeBainsRelevee';
 import { avecLesBordsDuLidar, portesDoubles, releveSoude, sansMeublesEnDouble } from '../geometry/logique';
 import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
@@ -1803,13 +1803,13 @@ function separerLeMobilier(
   return suite;
 }
 
-/** `rangerLaCuisine` sur un plan gardé, étage par étage, et pour les seuls meubles relevés : ce qu'on a posé à la main ne se découpe pas. */
+/** `rangerLeReleve` sur un plan gardé, étage par étage, et pour les seuls meubles relevés : ce qu'on a posé à la main ne se découpe pas. */
 function cuisinesRangees(objects: ObjectData[], walls: WallSeg[], rooms: readonly { id: string; niveau?: number }[]): ObjectData[] {
   const etage = (o: ObjectData) => niveauDe(rooms.find((r) => r.id === o.roomId));
   let out = objects;
   for (const n of new Set(objects.map(etage))) {
     const ici = out.filter((o) => etage(o) === n && duReleve(o.id));
-    const ranges = rangerLaCuisine(ici, walls.filter((w) => niveauDe(w) === n));
+    const ranges = rangerLeReleve(ici, walls.filter((w) => niveauDe(w) === n));
     if (ranges === ici) continue;
     const avant = new Set(ici);
     out = [...out.filter((o) => !avant.has(o)), ...ranges];
@@ -2045,7 +2045,7 @@ function migrateSave(entree: SavedScan): SavedScan {
     if (objects !== s.objects) s = { ...s, objects };
   }
   if (!cuisineRangee && s.objects.length >= 2) {
-    // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail (voir `rangerLaCuisine`).
+    // La cuisine d'un plan déjà fait : l'évier dans son meuble, l'appareil sous le même plan de travail, la vasque et son meuble (voir `rangerLeReleve`).
     const objects = cuisinesRangees(s.objects, s.walls, Array.isArray(s.rooms) ? s.rooms : []);
     if (objects !== s.objects) s = { ...s, objects };
   }
@@ -6434,7 +6434,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const objects: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
       separerLeMobilier(
         // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
-        rangerLaCuisine(
+        rangerLeReleve(
           // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
           reunirLesCanapesDAngle(sansMeublesEnDouble(entrants.filter((o) => !placardsEtage.meublesDuPlacard.has(o.id)))).map((o) => {
             const t = [...o.transform];
@@ -11661,7 +11661,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const meublesVenus: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
           // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
-          rangerLaCuisine(
+          rangerLeReleve(
             // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
             reunirLesCanapesDAngle(sansMeublesEnDouble(meublesDuPassage)).map((o) => {
               const t = [...o.transform];
@@ -12267,7 +12267,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const objects: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
           // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
-          rangerLaCuisine(
+          rangerLeReleve(
             // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
             reunirLesCanapesDAngle(sansMeublesEnDouble(incomingObjects.filter((o) => !placards.meublesDuPlacard.has(o.id)))).map((o) => ({
               ...o,

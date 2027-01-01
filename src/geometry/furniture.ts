@@ -671,7 +671,8 @@ export function furnitureStrokes(
       LA BAIGNOIRE : la cuve en retrait, et la bonde.
     */
     case 'bathtub':
-      return [rect(-0.86, -0.78, 0.86, 0.78), cercle(0.62, 0, 0.12)];
+      // Relevée en long, sa bonde reste au bout, pas contre le flanc : comme en 3D.
+      return hd > hw * 1.15 ? [rect(-0.78, -0.86, 0.78, 0.86), cercle(0, -0.62, 0.12)] : [rect(-0.86, -0.78, 0.86, 0.78), cercle(0.62, 0, 0.12)];
 
     /*
       LE WC : la cuvette et son réservoir — vu de dessus, c'est ça qu'on
