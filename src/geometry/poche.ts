@@ -77,12 +77,14 @@ export function aireSignee(p: Poly): number {
   return s / 2;
 }
 
-function dansPoly(pt: Pt, poly: Poly): boolean {
+const dansPoly = (pt: Pt, poly: Poly): boolean => dansPolyXZ(pt.x, pt.z, poly);
+function dansPolyXZ(x: number, z: number, poly: Poly): boolean {
   let dedans = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+  let b = poly[poly.length - 1];
+  for (let i = 0; i < poly.length; i++) {
     const a = poly[i];
-    const b = poly[j];
-    if (a.z > pt.z !== b.z > pt.z && pt.x < ((b.x - a.x) * (pt.z - a.z)) / (b.z - a.z) + a.x) dedans = !dedans;
+    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) dedans = !dedans;
+    b = a;
   }
   return dedans;
 }
@@ -93,12 +95,27 @@ interface Boite {
   z0: number;
   z1: number;
 }
-const boiteDe = (pts: Pt[]): Boite => ({
-  x0: Math.min(...pts.map((p) => p.x)),
-  x1: Math.max(...pts.map((p) => p.x)),
-  z0: Math.min(...pts.map((p) => p.z)),
-  z1: Math.max(...pts.map((p) => p.z)),
-});
+const boiteDe = (pts: Pt[]): Boite => {
+  const b = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+  for (const p of pts) {
+    if (p.x < b.x0) b.x0 = p.x;
+    if (p.x > b.x1) b.x1 = p.x;
+    if (p.z < b.z0) b.z0 = p.z;
+    if (p.z > b.z1) b.z1 = p.z;
+  }
+  return b;
+};
+
+/** Un bord, son élan, son emprise, et les fractions où il se coupe. */
+interface Arete extends Boite {
+  /** Le rang de son polygone. */
+  de: number;
+  a: Pt;
+  b: Pt;
+  dx: number;
+  dz: number;
+  coupes: number[];
+}
 
 /**
  * LA RÉGION ∪A − ∪B, en contours — le moteur du poché.
@@ -307,48 +324,54 @@ function enPieces(A: Poly[], B: Poly[]): Poly[] {
 /**
  * Un tour du moteur. `eps` : à quelle distance de chaque bord on regarde.
  * `manque` : un bout de contour est resté ouvert, il manquerait du noir.
+ *
+ * Il tourne deux fois par image quand on tire un mur : des nombres et des
+ * rangs, ni chaîne ni fonction par point. `pochepareil` garde l'écriture
+ * d'avant et compare les deux, au bit près.
  */
 function assembler(A: Poly[], B: Poly[], eps: number): { contours: Poly[]; manque: boolean } {
-  const polys = [...A, ...B].filter((p) => p.length >= 3);
-  const boitesA = A.map(boiteDe);
-  const boitesB = B.map(boiteDe);
-  const dansA = (p: Pt) => A.some((q, i) => p.x >= boitesA[i].x0 && p.x <= boitesA[i].x1 && p.z >= boitesA[i].z0 && p.z <= boitesA[i].z1 && dansPoly(p, q));
-  const dansB = (p: Pt) => B.some((q, i) => p.x >= boitesB[i].x0 && p.x <= boitesB[i].x1 && p.z >= boitesB[i].z0 && p.z <= boitesB[i].z1 && dansPoly(p, q));
-  const dansR = (p: Pt) => dansA(p) && !dansB(p);
-
-  const aretes: { a: Pt; b: Pt; boite: Boite }[] = [];
-  for (const p of polys) {
+  const nA = A.length;
+  const polys = [...A, ...B];
+  const boites = polys.map(boiteDe);
+  const aretes: Arete[] = [];
+  for (let de = 0; de < polys.length; de++) {
+    const p = polys[de];
+    if (p.length < 3) continue;
     for (let i = 0; i < p.length; i++) {
       const a = p[i];
-      const b = p[(i + 1) % p.length];
-      if (Math.hypot(b.x - a.x, b.z - a.z) < 1e-9) continue;
-      aretes.push({ a, b, boite: boiteDe([a, b]) });
+      const b = p[i + 1 < p.length ? i + 1 : 0];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      if (Math.hypot(dx, dz) < 1e-9) continue;
+      aretes.push({ de, a, b, dx, dz, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z), coupes: [0, 1] });
     }
   }
 
   // Les points se recollent au micron : deux calculs du même croisement
   // doivent tomber sur le même sommet, sinon les contours ne se ferment pas.
-  // (Un sommet recollé est UN objet : son rang suffit ensuite à le nommer.)
-  const grille = new Map<string, Pt>();
-  const rangs = new Map<Pt, number>();
+  // Un sommet recollé a un rang, qui suffit ensuite à le nommer.
+  const grille = new Map<number, Map<number, number>>();
+  const sommets: Pt[] = [];
   const Q = 1e-6;
-  const canon = (p: Pt): Pt => {
-    const ix = Math.round(p.x / Q);
-    const iz = Math.round(p.z / Q);
+  const canon = (x: number, z: number): number => {
+    const ix = Math.round(x / Q);
+    const iz = Math.round(z / Q);
     // Le plus souvent il est déjà là, au même micron : les huit voisins attendent.
-    const ici = grille.get(`${ix}:${iz}`);
-    if (ici) return ici;
+    let colonne = grille.get(ix);
+    const ici = colonne?.get(iz);
+    if (ici !== undefined) return ici;
     for (let dx = -1; dx <= 1; dx++) {
+      const voisine = dx === 0 ? colonne : grille.get(ix + dx);
+      if (!voisine) continue;
       for (let dz = -1; dz <= 1; dz++) {
-        const deja = grille.get(`${ix + dx}:${iz + dz}`);
-        if (deja && Math.abs(deja.x - p.x) <= 1.5 * Q && Math.abs(deja.z - p.z) <= 1.5 * Q) return deja;
+        const deja = voisine.get(iz + dz);
+        if (deja !== undefined && Math.abs(sommets[deja].x - x) <= 1.5 * Q && Math.abs(sommets[deja].z - z) <= 1.5 * Q) return deja;
       }
     }
-    grille.set(`${ix}:${iz}`, p);
-    rangs.set(p, rangs.size);
-    return p;
+    if (!colonne) grille.set(ix, (colonne = new Map()));
+    colonne.set(iz, sommets.length);
+    return sommets.push({ x, z }) - 1;
   };
-  const cle = (p: Pt): number => rangs.get(p)!;
 
   /*
     LES CROISEMENTS, PAR BALAYAGE — les bords triés par leur abscisse
@@ -356,92 +379,111 @@ function assembler(A: Poly[], B: Poly[], eps: number): { contours: Poly[]; manqu
     chaque croisement se calcule UNE fois, pour les deux bords. Le poché se
     refait à chaque image d'un mur qu'on fait glisser.
   */
-  const coupes: number[][] = aretes.map(() => [0, 1]);
-  const ordre = aretes.map((_, i) => i).sort((i, j) => aretes[i].boite.x0 - aretes[j].boite.x0);
+  const ordre = [...aretes].sort((e, f) => e.x0 - f.x0);
   for (let oi = 0; oi < ordre.length; oi++) {
-    const i = ordre[oi];
-    const e = aretes[i];
-    const ex = e.b.x - e.a.x;
-    const ez = e.b.z - e.a.z;
+    const e = ordre[oi];
+    const ex = e.dx;
+    const ez = e.dz;
+    const finX = e.x1 + 1e-7;
+    const finZ = e.z1 + 1e-7;
     const l2e = ex * ex + ez * ez;
     for (let oj = oi + 1; oj < ordre.length; oj++) {
-      const j = ordre[oj];
-      const f = aretes[j];
-      if (f.boite.x0 > e.boite.x1 + 1e-7) break;
-      if (f.boite.z0 > e.boite.z1 + 1e-7 || e.boite.z0 > f.boite.z1 + 1e-7) continue;
-      const fx = f.b.x - f.a.x;
-      const fz = f.b.z - f.a.z;
+      const f = ordre[oj];
+      if (f.x0 > finX) break;
+      if (f.z0 > finZ || e.z0 > f.z1 + 1e-7) continue;
+      const fx = f.dx;
+      const fz = f.dz;
       const l2f = fx * fx + fz * fz;
-      const d = cross(ex, ez, fx, fz);
+      const d = ex * fz - ez * fx;
       const wx = f.a.x - e.a.x;
       const wz = f.a.z - e.a.z;
       if (Math.abs(d) > 1e-12 * Math.sqrt(l2e * l2f)) {
-        const t = cross(wx, wz, fx, fz) / d;
-        const u = cross(wx, wz, ex, ez) / d;
-        if (t > -1e-9 && t < 1 + 1e-9 && u > -1e-9 && u < 1 + 1e-9) {
-          coupes[i].push(Math.min(1, Math.max(0, t)));
-          coupes[j].push(Math.min(1, Math.max(0, u)));
+        const t = (wx * fz - wz * fx) / d;
+        if (!(t > -1e-9 && t < 1 + 1e-9)) continue;
+        const u = (wx * ez - wz * ex) / d;
+        if (u > -1e-9 && u < 1 + 1e-9) {
+          // Aux bouts, rien à couper : ils y sont déjà.
+          if (t >= 1e-9 && t < 1) e.coupes.push(t);
+          if (u >= 1e-9 && u < 1) f.coupes.push(u);
         }
-      } else if (Math.abs(cross(wx, wz, ex, ez)) / Math.sqrt(l2e) < 1e-7) {
+      } else if (Math.abs(wx * ez - wz * ex) / Math.sqrt(l2e) < 1e-7) {
         // Colinéaires : chacun se coupe aux bouts de l'autre.
         for (const q of [f.a, f.b]) {
           const t = ((q.x - e.a.x) * ex + (q.z - e.a.z) * ez) / l2e;
-          if (t > 1e-9 && t < 1 - 1e-9) coupes[i].push(t);
+          if (t > 1e-9 && t < 1 - 1e-9) e.coupes.push(t);
         }
         for (const q of [e.a, e.b]) {
           const u = ((q.x - f.a.x) * fx + (q.z - f.a.z) * fz) / l2f;
-          if (u > 1e-9 && u < 1 - 1e-9) coupes[j].push(u);
+          if (u > 1e-9 && u < 1 - 1e-9) f.coupes.push(u);
         }
       }
     }
   }
 
-  const morceaux: { a: Pt; b: Pt }[] = [];
-  for (let i = 0; i < aretes.length; i++) {
-    const e = aretes[i];
-    const ex = e.b.x - e.a.x;
-    const ez = e.b.z - e.a.z;
-    const ts = coupes[i];
-    ts.sort((x, y) => x - y);
+  /** Ceux des corps, puis des vides, que le bord en cours touche : lui seul compte ici. */
+  const corpsPres: number[] = [];
+  const videsPres: number[] = [];
+  const dans = (x: number, z: number, lot: number[]): boolean => {
+    for (let n = 0; n < lot.length; n++) {
+      const c = boites[lot[n]];
+      if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && dansPolyXZ(x, z, polys[lot[n]])) return true;
+    }
+    return false;
+  };
+  // Un même bord vu par deux murs n'en fait qu'un.
+  const vus = new Set<number>();
+  const des: number[] = [];
+  const vers: number[] = [];
+  for (const e of aretes) {
+    corpsPres.length = videsPres.length = 0;
+    // Le sien d'abord : d'un côté du bord, il répond tout de suite.
+    (e.de < nA ? corpsPres : videsPres).push(e.de);
+    const [x0, x1, z0, z1] = [e.x0 - 2 * eps, e.x1 + 2 * eps, e.z0 - 2 * eps, e.z1 + 2 * eps];
+    for (let i = 0; i < polys.length; i++) {
+      const c = boites[i];
+      if (c.x0 > x1 || c.x1 < x0 || c.z0 > z1 || c.z1 < z0 || i === e.de) continue;
+      (i < nA ? corpsPres : videsPres).push(i);
+    }
+    const ts = e.coupes;
+    for (let i = 2; i < ts.length; i++) {
+      const t = ts[i];
+      let k = i - 1;
+      for (; ts[k] > t; k--) ts[k + 1] = ts[k];
+      ts[k + 1] = t;
+    }
     let prec = 0;
     for (let k = 1; k < ts.length; k++) {
       const t = ts[k];
       if (t - prec < 1e-9) continue;
-      const a = { x: e.a.x + ex * prec, z: e.a.z + ez * prec };
-      const b = { x: e.a.x + ex * t, z: e.a.z + ez * t };
+      const ax = e.a.x + e.dx * prec;
+      const az = e.a.z + e.dz * prec;
+      const bx = e.a.x + e.dx * t;
+      const bz = e.a.z + e.dz * t;
       prec = t;
       // Le morceau sépare-t-il la région du reste ? On regarde de part et d'autre.
-      const mx = (a.x + b.x) / 2;
-      const mz = (a.z + b.z) / 2;
-      const L = Math.hypot(b.x - a.x, b.z - a.z);
+      const L = Math.hypot(bx - ax, bz - az);
       if (L < 1e-8) continue;
-      const nx = -(b.z - a.z) / L;
-      const nz = (b.x - a.x) / L;
-      const gauche = dansR({ x: mx + nx * eps, z: mz + nz * eps });
-      const droite = dansR({ x: mx - nx * eps, z: mz - nz * eps });
+      const mx = (ax + bx) / 2;
+      const mz = (az + bz) / 2;
+      const nx = (-(bz - az) / L) * eps;
+      const nz = ((bx - ax) / L) * eps;
+      const gauche = dans(mx + nx, mz + nz, corpsPres) && !dans(mx + nx, mz + nz, videsPres);
+      const droite = dans(mx - nx, mz - nz, corpsPres) && !dans(mx - nx, mz - nz, videsPres);
       if (gauche === droite) continue;
-      morceaux.push(gauche ? { a: canon(a), b: canon(b) } : { a: canon(b), b: canon(a) });
+      const de = gauche ? canon(ax, az) : canon(bx, bz);
+      const a = gauche ? canon(bx, bz) : canon(ax, az);
+      const nom = de * 67108864 + a;
+      if (de === a || vus.has(nom)) continue;
+      vus.add(nom);
+      des.push(de);
+      vers.push(a);
     }
   }
 
-  // Un même bord vu par deux murs n'en fait qu'un.
-  const vus = new Set<number>();
-  const uniques = morceaux.filter((m) => {
-    const k = cle(m.a) * rangs.size + cle(m.b);
-    if (vus.has(k) || cle(m.a) === cle(m.b)) return false;
-    vus.add(k);
-    return true;
-  });
-
   // Les morceaux se chaînent en contours.
-  const partants = new Map<number, number[]>();
-  uniques.forEach((m, i) => {
-    const k = cle(m.a);
-    const l = partants.get(k) ?? [];
-    l.push(i);
-    partants.set(k, l);
-  });
-  const pris = new Array(uniques.length).fill(false);
+  const partants: number[][] = sommets.map(() => []);
+  des.forEach((de, i) => partants[de].push(i));
+  const pris: boolean[] = new Array(des.length).fill(false);
   const contours: Poly[] = [];
   /*
     UNE CHAÎNE QUI NE SE REFERME PAS N'EST PAS UN CONTOUR — revues
@@ -455,21 +497,20 @@ function assembler(A: Poly[], B: Poly[], eps: number): { contours: Poly[]; manqu
     (`manque`) : un bord laissé de côté, c'est un mur entier qui disparaît.
   */
   const ouvertes: Pt[][] = [];
-  for (let i = 0; i < uniques.length; i++) {
+  for (let i = 0; i < des.length; i++) {
     if (pris[i]) continue;
-    const depart = cle(uniques[i].a);
-    const pts: Pt[] = [uniques[i].a];
+    const pts: Pt[] = [sommets[des[i]]];
     let cour = i;
     let ferme = false;
-    for (let garde = 0; garde < uniques.length + 2; garde++) {
+    for (let garde = 0; garde < des.length + 2; garde++) {
       pris[cour] = true;
-      const fin = uniques[cour].b;
-      if (cle(fin) === depart) {
+      const fin = vers[cour];
+      if (fin === des[i]) {
         ferme = true;
         break;
       }
-      pts.push(fin);
-      const suite = (partants.get(cle(fin)) ?? []).find((j) => !pris[j]);
+      pts.push(sommets[fin]);
+      const suite = partants[fin].find((j) => !pris[j]);
       if (suite === undefined) break;
       cour = suite;
     }

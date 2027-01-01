@@ -29,6 +29,7 @@ import { DiagnosticSheet } from '../src/components/DiagnosticSheet';
 import { HomeScreen } from '../src/screens/HomeScreen';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
 import { ResultScreen } from '../src/screens/ResultScreen';
+import { atterrir, volerLAction } from '../src/store/planEnVol';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
 
@@ -145,5 +146,15 @@ it('l’édition : le pointillé de son bouton ; le catalogue ouvert par-dessus 
   expect(tournent()).toEqual([]);
   act(() => feuille.props.onClose());
   passer(1000);
+  expect(tournent()).toEqual(['ToolPill']);
+});
+
+it('un mur tenu : le pointillé de l’édition se tait, et repart au lâcher', () => {
+  const t = ouvrir(false);
+  presser(t, 'Édition');
+  const { walls } = useScanStore.getState();
+  act(() => { volerLAction((st) => st.moveWallPoint(walls[0].id, 'a', { x: walls[0].a.x - 0.3, z: walls[0].a.z })); });
+  expect(tournent()).toEqual([]);
+  act(() => atterrir());
   expect(tournent()).toEqual(['ToolPill']);
 });
