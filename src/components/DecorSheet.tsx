@@ -9,7 +9,7 @@
  * la pièce, puis ses murs, son sol, et chacun de ses meubles. Un appui
  * s'applique aussitôt — la maquette, au-dessus, se repeint sous les yeux.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
@@ -17,17 +17,19 @@ import type { ObjectData } from 'react-native-room-scan';
 import { EnTeteTirable, SheetShell } from './Sheet';
 import { titreDeFenetre } from './EnTeteFenetre';
 import { haptic } from '../ui/haptic';
+import { nomEnClair } from '../ui/nomDuPlan';
 import { SOLAIRES } from '../ui/solaires';
 import { COCHE_CLAIRE, COULEUR_PERSONNALISEE, MUR_RELEVE, PEINTURES, PEINTURE_DEFAUT, estCouleurLibre, hexDePeinture, type Peinture } from '../ui/peintures';
 import { SOLS, SOL_DEFAUT, TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { lireHex } from '../ui/couleurLibre';
 import { NuancierLibre } from './NuancierLibre';
 import { VignetteMeuble } from './VignetteMeuble';
+import { nomDansLaPile } from '../geometry/empiles';
 import { nomDuMeuble } from '../geometry/furniture';
 import { laTeinteSeVoit } from '../geometry/modeles3d';
 import { lampesDeLaPiece } from '../geometry/lampes';
 import { useScanStore } from '../store/scanStore';
-import { niveauDe, nomDuNiveau } from '../geometry/floorplan';
+import { niveauDe, nomDuNiveau, solDesMurs } from '../geometry/floorplan';
 import { useImageSansLogo } from '../store/accountStore';
 import { RAPPORT, usePriseDeVue, type FormatImage } from '../ui/partageRendu';
 import { alerte } from '../ui/alerte';
@@ -252,7 +254,7 @@ export function DecorSheet({
 }) {
   const c = useTheme();
   const s = getStyles(c);
-  const nomDuPlan = useScanStore((st) => st.scanName);
+  const nomDuPlan = useScanStore((st) => nomEnClair(st.scanName));
   const rooms = useScanStore((st) => st.rooms);
   const objects = useScanStore((st) => st.objects);
   const canUndo = useScanStore((st) => st.canUndo);
@@ -325,21 +327,23 @@ export function DecorSheet({
     [objects, piece],
   );
   const nLampes = useScanStore((st) => (piece ? lampesDeLaPiece(st, piece.id) : 0));
+  const murs = useScanStore((st) => st.walls);
+  const nomDe = useCallback((o: ObjectData) => nomDansLaPile(o, objects, solDesMurs(murs), rooms), [objects, murs, rooms]);
   // « Chaise 1 », « Chaise 2 » : deux meubles du même nom se distinguent.
   const nomsDesMeubles = useMemo(() => {
     const total = new Map<string, number>();
-    for (const o of meubles) total.set(nomDuMeuble(o), (total.get(nomDuMeuble(o)) ?? 0) + 1);
+    for (const o of meubles) total.set(nomDe(o), (total.get(nomDe(o)) ?? 0) + 1);
     const vu = new Map<string, number>();
     return new Map(
       meubles.map((o) => {
-        const nom = nomDuMeuble(o);
+        const nom = nomDe(o);
         if ((total.get(nom) ?? 0) < 2) return [o.id, nom];
         const k = (vu.get(nom) ?? 0) + 1;
         vu.set(nom, k);
         return [o.id, `${nom} ${k}`];
       }),
     );
-  }, [meubles]);
+  }, [meubles, nomDe]);
 
   const st = useScanStore.getState;
   const { height: hauteurEcran, width: largeurEcran, fontScale } = useWindowDimensions();
@@ -655,23 +659,35 @@ export function DecorSheet({
     );
   };
 
-  /** « Cette pièce » / « Tout le logement » : là où l'on choisit une ambiance, une peinture, un sol. */
+  /**
+   * « Cette pièce » / « Toutes », CÔTE À CÔTE — planche acceptée par le patron
+   * (31/12/2026). Un seul mot qui changeait à l'appui ne disait pas qu'il y
+   * avait un choix : aucun des deux lecteurs neufs n'y a touché.
+   */
   const portee = () =>
     nommees.length > 1 ? (
-      <Presse
-        accessibilityRole="switch"
-        accessibilityLabel="Tout le logement"
-        accessibilityState={{ checked: partout }}
-        hitSlop={7}
-        style={[s.portee, partout && s.porteeOn]}
-        onPress={() => {
-          haptic('leger');
-          setPartout((v) => !v);
-        }}>
-        <Text style={[s.porteeTexte, partout && s.porteeTexteOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
-          {partout ? 'Tout le logement' : 'Cette pièce'}
-        </Text>
-      </Presse>
+      <View style={s.portee}>
+        {[false, true].map((toutes) => {
+          const pris = partout === toutes;
+          return (
+            <Presse
+              key={String(toutes)}
+              accessibilityRole="button"
+              accessibilityLabel={toutes ? 'Toutes les pièces' : 'Cette pièce'}
+              accessibilityState={{ selected: pris }}
+              hitSlop={{ top: 10, bottom: 10 }}
+              style={[s.porteeCase, pris && s.porteeOn]}
+              onPress={() => {
+                haptic('leger');
+                setPartout(toutes);
+              }}>
+              <Text style={[s.porteeTexte, pris && s.porteeTexteOn]} maxFontSizeMultiplier={PLAFOND_BARRE}>
+                {toutes ? 'Toutes' : 'Cette pièce'}
+              </Text>
+            </Presse>
+          );
+        })}
+      </View>
     ) : null;
 
   /*
@@ -683,7 +699,7 @@ export function DecorSheet({
     qui est pris avant d'ouvrir.
   */
   /*
-    CINQ TUILES : chacune a la place de son mot. À parts égales, « Ambiance » se
+    CINQ TUILES : chacune a la place de son mot. À parts égales, « Meubles » se
     coupait quand « Sol » avait de l'air. En grands caractères, la valeur
     descend sous le titre du nuancier, et le nom reste entier.
   */
@@ -905,7 +921,7 @@ export function DecorSheet({
                     </Text>
                     {ambianceActuelle && ambianceActuelle.cle !== 'origine' ? (
                       <Text style={s.legendePhotoAmbiance} numberOfLines={1}>
-                        {`Ambiance ${ambianceActuelle.nom}`}
+                        {`Style ${ambianceActuelle.nom}`}
                       </Text>
                     ) : null}
                   </View>
@@ -930,7 +946,16 @@ export function DecorSheet({
 
           {piece && (
             <View style={s.tuiles} accessibilityRole="tablist" onTouchStart={() => (repos.current = Date.now())}>
-              {tuile('ambiances', 'Ambiance', ambianceActuelle?.nom ?? 'Libre', rondTuile(c.blueSoft, null, SOLAIRES.baguette))}
+              {tuile(
+                'ambiances',
+                // « Ambiance », à côté de « Lampes », se lisait comme un éclairage.
+                'Style',
+                ambianceActuelle?.nom ?? 'Libre',
+                <View style={s.tuileRond}>
+                  <View style={[s.demiRond, { backgroundColor: peinture?.hex ?? '#FFFFFF' }]} />
+                  <View style={[s.demiRond, { backgroundColor: sol?.hex ?? '#D9CBB4' }]} />
+                </View>,
+              )}
               {tuile('murs', 'Murs', peinture?.nom ?? '', rondTuile(peinture?.hex ?? '#FFFFFF'))}
               {tuile('sol', 'Sol', sol?.nom ?? '', rondTuile(sol?.hex ?? '#D9CBB4', sol?.motif))}
               {onEclairer ? (
@@ -979,13 +1004,13 @@ export function DecorSheet({
             {piece && onglet === 'ambiances' && (
               <>
                 <View style={s.ligneTitre}>
-                  <Text accessibilityRole="header" style={[s.section, s.sectionEnLigne]} maxFontSizeMultiplier={PLAFOND_BARRE}>Ambiances</Text>
+                  <Text accessibilityRole="header" style={[s.section, s.sectionEnLigne]} maxFontSizeMultiplier={PLAFOND_BARRE}>Styles</Text>
                   {portee()}
                 </View>
                 <View style={s.ambiances}>
                   <Presse
                     accessibilityRole="button"
-                    accessibilityLabel="Surprise : une ambiance au hasard"
+                    accessibilityLabel="Surprise : un style au hasard"
                     style={[s.ambiance, s.ambianceSurprise]}
                     onPress={surprise}>
                     <Text style={s.de} maxFontSizeMultiplier={PLAFOND_BARRE}>🎲</Text>
@@ -997,7 +1022,7 @@ export function DecorSheet({
                       <Presse
                         key={a.cle}
                         accessibilityRole="button"
-                        accessibilityLabel={`Ambiance : ${a.nom}`}
+                        accessibilityLabel={`Style : ${a.nom}`}
                         accessibilityState={{ selected: prise }}
                         style={[s.ambiance, prise && s.ambiancePrise]}
                         onPress={() => appliquer(a)}>
@@ -1096,11 +1121,11 @@ export function DecorSheet({
                     contentContainerStyle={s.meubles}
                     onTouchStart={() => (repos.current = Date.now())}>
                     {meubles.map((o) => {
-                      const nom = nomsDesMeubles.get(o.id) ?? nomDuMeuble(o);
+                      const nom = nomsDesMeubles.get(o.id) ?? nomDe(o);
                       const pris = o.id === meuble.id;
                       const teinte = pastilleDe(o);
                       // Le numéro à part : coupé en fin de nom, il ne distinguait plus rien.
-                      const rang = nom === nomDuMeuble(o) ? null : nom.slice(nomDuMeuble(o).length + 1);
+                      const rang = nom === nomDe(o) ? null : nom.slice(nomDe(o).length + 1);
                       return (
                         <Presse
                           key={o.id}
@@ -1133,14 +1158,14 @@ export function DecorSheet({
                             ) : null}
                           </View>
                           <Text style={[s.meubleNom, pris && s.meubleNomPris]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
-                            {nomDuMeuble(o)}
+                            {nomDe(o)}
                           </Text>
                         </Presse>
                       );
                     })}
                   </ScrollView>
                   {(() => {
-                    const nom = nomsDesMeubles.get(meuble.id) ?? nomDuMeuble(meuble);
+                    const nom = nomsDesMeubles.get(meuble.id) ?? nomDe(meuble);
                     const pastille = pastilleDe(meuble);
                     const horsNuancier = pastille?.cle === PRISE_LIBRE;
                     // Un WC, une télévision : aucune couleur n'y changerait rien, on n'en propose pas.
@@ -1193,8 +1218,8 @@ const BORD = 18;
 /** Une ampoule, pour la tuile « Lampes ». */
 const AMPOULE = 'M9 21h6v-1.5H9V21Zm3-19a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Z';
 /** La part de chaque tuile, d'après la longueur de son mot. */
-const PLACE_DU_MOT: Record<string, number> = { Ambiance: 70, Murs: 62, Sol: 62, Lampes: 61, Meubles: 66 };
-const PLACE_EN_GRAND: Record<string, number> = { Ambiance: 84, Murs: 53, Sol: 45, Lampes: 67, Meubles: 74 };
+const PLACE_DU_MOT: Record<string, number> = { Style: 62, Murs: 62, Sol: 62, Lampes: 60, Meubles: 65 };
+const PLACE_EN_GRAND: Record<string, number> = { Style: 58, Murs: 53, Sol: 45, Lampes: 67, Meubles: 74 };
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
@@ -1307,6 +1332,8 @@ const getStyles = themedStyles((c: Palette) =>
       justifyContent: 'center',
       overflow: 'hidden',
     },
+    // Le style réunit les murs et le sol : sa pastille montre les deux.
+    demiRond: { flex: 1, alignSelf: 'stretch' },
     tuileNom: { color: c.ink, fontSize: 12.5, fontWeight: '700', marginTop: 6 },
     tuileNomPris: { color: c.bleuTexte, fontWeight: '800' },
     tuileValeur: { color: c.inkSoft, fontSize: 11, lineHeight: 13, marginTop: 1, textAlign: 'center' },
@@ -1314,7 +1341,8 @@ const getStyles = themedStyles((c: Palette) =>
     /* La marge du bas est dans ce qui défile : rien ne s'arrête net avant le bord. */
     feuille: { paddingBottom: 0 },
     corpsFond: { paddingBottom: 52, paddingHorizontal: BORD },
-    ligneTitre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 30, marginTop: 12, marginBottom: 10 },
+    // Les deux choix passent sous le titre quand l'écran est étroit, ou le texte grand.
+    ligneTitre: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 30, marginTop: 12, marginBottom: 10 },
     section: {
       flexShrink: 1,
       color: c.inkSoft,
@@ -1330,14 +1358,15 @@ const getStyles = themedStyles((c: Palette) =>
     prisEnGrand: { color: c.ink, fontSize: 13, fontWeight: '600' },
     portee: {
       flexShrink: 0,
-      height: 30,
-      paddingHorizontal: 12,
-      borderRadius: 15,
+      flexDirection: 'row',
+      alignSelf: 'flex-start',
+      padding: 3,
+      borderRadius: 16,
       backgroundColor: c.surfaceSunken,
-      justifyContent: 'center',
     },
+    porteeCase: { minHeight: 26, paddingHorizontal: 11, borderRadius: 13, justifyContent: 'center' },
     porteeOn: { backgroundColor: c.blue },
-    porteeTexte: { color: c.ink, fontSize: 12.5, fontWeight: '700' },
+    porteeTexte: { color: c.inkSoft, fontSize: 12.5, fontWeight: '700' },
     porteeTexteOn: { color: '#FFFFFF' },
     ambiances: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     ambiance: {

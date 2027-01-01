@@ -136,7 +136,7 @@ export function NuancierLibre({
   onFermer: () => void;
   /** Un doigt pose ou lève : la feuille qui défile se fige le temps du geste. */
   onGeste?: (actif: boolean) => void;
-  /** Un réglage de plus sous le titre (« Tout le logement »). */
+  /** Un réglage de plus sous le titre (« Cette pièce », « Toutes »). */
   enTete?: React.ReactNode;
 }) {
   const c = useTheme();

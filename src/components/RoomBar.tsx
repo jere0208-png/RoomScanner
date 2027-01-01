@@ -25,6 +25,7 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from './Texte';
 import Svg, { Path } from 'react-native-svg';
+import { ICONE_MESURES } from '../ui/iconesOuvertures';
 import { SOLAIRES } from '../ui/solaires';
 import { CarteDuMenu, FermerBandeau, IconeBandeau, MOT_DE_PASTILLE, RangeeDActions, useLuDansLeBandeau } from './StripBar';
 import { DEBORD_DOIGT } from '../ui/bandeau';
@@ -235,7 +236,7 @@ export function RoomBar({
           <Geste
             nom="Mesures de la pièce"
             mot="Mesures"
-            d={SOLAIRES.cotes}
+            d={ICONE_MESURES}
             styles={styles}
             onPress={onCotes}
           />

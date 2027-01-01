@@ -14,6 +14,7 @@
  *     ferait tout correspondre.
  */
 import { pourChercher } from './mots';
+import { nomEnClair } from './nomDuPlan';
 
 export interface PlanCherchable {
   name?: string;
@@ -26,7 +27,7 @@ const textes = new WeakMap<object, { tout: string; mots: string[] }>();
 function texteDuPlan(p: PlanCherchable): { tout: string; mots: string[] } {
   const deja = textes.get(p);
   if (deja) return deja;
-  const tout = pourChercher([p.name ?? '', p.client ?? '', p.address ?? ''].join(' '));
+  const tout = pourChercher([p.name ?? '', nomEnClair(p.name ?? ''), p.client ?? '', p.address ?? ''].join(' '));
   const t = { tout, mots: tout.split(/[^a-z0-9]+/).filter((m) => m.length > 0) };
   textes.set(p, t);
   return t;

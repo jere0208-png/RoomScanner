@@ -3,6 +3,7 @@
  * que rend RoomPlan. Géométries inventées, avec le bruit d'un vrai relevé.
  *   ?scan=t2 (défaut) | studio | l | exemple (l'appartement témoin, plafond mesuré) | trente (trente pièces)
  *        | cuisine (évier, lave-linge et hotte sur un même plan de travail, un meuble haut descendu trop bas)
+ *        | bains (salle de bains, WC, salle d'eau : boîtes de nuit, brunes, dos à la pièce, cuve perchée sur son meuble)
  *        | bout (deux murs) | ouvert (deux pièces fermées, une qui ne l'est pas) | vide (aucun mur)
  *        | perdus (coupé par un appel : une pièce manque) | partie (un bout manque) | doute (la même pièce revue, peut-être)
  *        | plein (nombres à deux chiffres) | absent | refus | echec
@@ -38,6 +39,13 @@ LOGEMENTS.cuisine = { murs: [[0, -3, 0, 0], [0, 0, 1.2, 0], [1.2, 0, 1.2, -0.62]
 LOGEMENTS.perdus = { murs: [[0, 0, 5, 0], [5, 0, 5, 4.2], [5, 4.2, 0, 4.2], [0, 4.2, 0, 0]], ouv: [['window', 0, 1.3, 1.3, 1.2], ['door', 1, 2.7, 0.83, 2.05], ['door', 3, 1.2, 0.9, 2.05]], obj: [['sofa', 2.2, 3.6, 2.0, 0.8, 0.9, Math.PI], ['table', 1.6, 1.6, 1.5, 0.74, 0.85, 0]] };
 LOGEMENTS.partie = LOGEMENTS.doute = LOGEMENTS.perdus;
 const MANQUE = { perdus: 'piece', partie: 'partie', doute: 'peutEtre' };
+// De nuit, tout se lit brun ; RoomPlan ne sait ni où est le dos d'une baignoire, ni que la vasque et son meuble ne font qu'un.
+const BRUN = { color: '#7A6B58' }, BOIS_LU = { color: '#6B5744' };
+LOGEMENTS.bains = { murs: [[0, 0, 2.8, 0], [2.8, 0, 2.8, 2.4], [2.8, 2.4, 0, 2.4], [0, 2.4, 0, 0], [2.8, 0, 3.8, 0], [3.8, 0, 3.8, 2.4], [3.8, 2.4, 2.8, 2.4], [3.8, 0, 6.4, 0], [6.4, 0, 6.4, 2.4], [6.4, 2.4, 3.8, 2.4]],
+  ouv: [['door', 3, 0.6, 0.73, 2.04], ['door', 6, 0.5, 0.73, 2.04], ['door', 9, 2.1, 0.73, 2.04], ['window', 3, 1.6, 0.8, 0.9], ['window', 4, 0.5, 0.4, 0.6], ['window', 8, 0.9, 0.8, 0.9]], couleur: '#9A8E7C',
+  obj: [['bathtub', 1.93, 0.37, 1.68, 0.56, 0.72, Math.PI, 0, BRUN], ['storage', 0.62, 2.15, 0.79, 0.84, 0.47, Math.PI, 0, BOIS_LU], ['sink', 0.64, 2.14, 0.5, 0.19, 0.4, Math.PI, 0.7, BRUN], ['toilet', 2.5, 1.5, 0.37, 0.42, 0.55, Math.PI / 2, 0, BRUN],
+    ['toilet', 3.3, 0.36, 0.37, 0.78, 0.67, 0, 0, BRUN], ['sink', 3.66, 1.35, 0.4, 0.16, 0.24, Math.PI / 2, 0.72, BRUN],
+    ['bathtub', 4.17, 1.53, 0.72, 0.57, 1.69, 0, 0, BRUN], ['sink', 5.3, 0.24, 0.62, 0.86, 0.46, Math.PI, 0, BRUN], ['toilet', 6.05, 1.5, 0.38, 0.8, 0.66, -Math.PI / 2, 0, BRUN], ['washerDryer', 6.08, 0.33, 0.6, 0.85, 0.6, Math.PI, 0, BRUN]] };
 LOGEMENTS.vide = { murs: [], ouv: [], obj: [] };
 /**
  * LES IDENTIFIANTS DU NATIF — des UUID en capitales, comme `identifier.uuidString`. C'est à eux que l'app
@@ -64,7 +72,7 @@ function releve(nom) {
   const murs = L.murs.map(([ax, az, bx, bz], i) => {
     const A = { x: ax + b(), z: az + b() }, B = { x: bx + b(), z: bz + b() };
     const l = Math.hypot(B.x - A.x, B.z - A.z), a = Math.atan2(B.z - A.z, B.x - A.x);
-    return { id: uuid('mur', i), type: 'wall', length: l, height: H, confidence: 'high', completedEdges: ['top', 'bottom', 'left', 'right'],
+    return { id: uuid('mur', i), type: 'wall', length: l, height: H, confidence: 'high', completedEdges: ['top', 'bottom', 'left', 'right'], ...(L.couleur ? { color: L.couleur } : {}),
       transform: mat(a, (A.x + B.x) / 2, H / 2, (A.z + B.z) / 2), ax: A.x, az: A.z, bx: B.x, bz: B.z, _a: a, _A: A };
   });
   const ouv = L.ouv.map(([type, m, t, larg, haut], i) => {

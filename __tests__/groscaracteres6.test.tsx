@@ -83,7 +83,7 @@ describe('« Dessiner », « Meubler », « Décorer »', () => {
     useScanStore.getState().reset();
     useScanStore.setState({ screen: 'result', rooms: [{ id: 'r1', name: 'Séjour', floor: null }] as never });
     const t = monter(<DecorSheet visible onClose={rien} pieceInitiale="r1" />, 2);
-    const onglet = t.root.findAll((n) => n.props.accessibilityLabel === 'Ambiance' && typeof n.props.onPress === 'function')[0];
+    const onglet = t.root.findAll((n) => n.props.accessibilityLabel === 'Style' && typeof n.props.onPress === 'function')[0];
     act(() => onglet.props.onPress());
     for (const mot of ['Scandinave', 'Bord de mer']) expect([mot, texte(t, mot).adjustsFontSizeToFit]).toEqual([mot, true]);
   });

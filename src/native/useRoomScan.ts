@@ -12,7 +12,7 @@ import { rangerSansMot } from '../ui/miseDeCote';
 import { useUsage } from '../store/usage';
 import { useFinDuScan, type FinDuScan, type ReleveDAvant } from '../store/finDuScan';
 import { ceQuOnRefait } from '../ui/refaire';
-import { cleDuDernierRetour, lacherLaCopie } from '../store/scanStore';
+import { cleDuDernierRetour, lacherLaCopie, meublesDuDernierRetour } from '../store/scanStore';
 import { direLeRetour } from '../store/libelleDuGeste';
 import { filtrerAuNiveau, nomDuNiveau } from '../geometry/floorplan';
 import { vitresDuScan } from '../geometry/baieOuPorte';
@@ -397,7 +397,7 @@ function proposerDAnnuler(fin: FinDuScan, avant: ReleveDAvant, mots: string): vo
           st.undo();
           // L'installation posée à l'arrivée est au-dessus du relevé : elle part la première.
           if (cleDuDernierRetour() === 'normesAuto') st.undo();
-          direLeRetour('annule', cleDuDernierRetour());
+          direLeRetour('annule', cleDuDernierRetour(), meublesDuDernierRetour());
           // Le plan enregistré portait déjà le nouveau relevé.
           if (!useUsage.getState().modeElec) st.enregistrerAuto();
           return;

@@ -38,6 +38,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { light } from '../src/theme';
 import { getStyles } from '../src/screens/result/styles';
 import { RoomBar } from '../src/components/RoomBar';
+import * as NOS_SILHOUETTES from '../src/ui/iconesOuvertures';
 import { SOLAIRES } from '../src/ui/solaires';
 
 const styles = getStyles(light) as unknown as Record<string, object>;
@@ -112,7 +113,8 @@ describe('les gestes d’une piece', () => {
 
   it('portent chacun sa silhouette, prise au jeu commun', () => {
     const t = monter();
-    const jeu = new Set<string>(Object.values(SOLAIRES));
+    // Le jeu Solar, et les quelques silhouettes qu'il n'a pas.
+    const jeu = new Set<string>([...Object.values(SOLAIRES), ...Object.values(NOS_SILHOUETTES)]);
     const traces = t.root.findAllByType(Path).map((n) => String(n.props.d));
     expect(traces.length).toBeGreaterThan(4);
     expect(traces.filter((d) => !jeu.has(d))).toEqual([]);

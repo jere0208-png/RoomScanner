@@ -104,7 +104,8 @@ export const dark: Palette = {
   inkFaint: '#949EAB',
   line: '#242C37',
   lineStrong: '#35404E',
-  blue: '#3D77FF',
+  // Blanc dessus à 4,62 : l'ancien #3D77FF tenait 3,98 (patron, 31/12/2026).
+  blue: '#2F6BF5',
   blueDark: '#2A5CE8',
   blueSoft: '#17264A',
   danger: '#F0575C',
@@ -175,6 +176,22 @@ export function estSombre(c: Palette): boolean {
   if (!m) return false;
   const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x, 16) / 255);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.35;
+}
+
+/**
+ * Cette couleur se perd-elle sur ce fond ? Un blanc sur la fiche claire, un
+ * noir sur la sombre — un beige ou un anthracite se voient encore.
+ */
+export function seConfond(hex: string, fond: string): boolean {
+  const clarte = (h: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const v = parseInt(h.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
+  };
+  const [a, b] = [clarte(hex), clarte(fond)];
+  return Math.max(a, b) / Math.min(a, b) < 1.25;
 }
 
 /**

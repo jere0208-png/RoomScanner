@@ -42,7 +42,7 @@ import { surfacesHabitables } from '../geometry/habitable';
 import { accrocher, texteDeMesure } from '../geometry/regle';
 import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
-import { DecorSheet, nomDuMeuble } from '../components/DecorSheet';
+import { DecorSheet } from '../components/DecorSheet';
 import { EclairageSheet } from '../components/EclairageSheet';
 import { LuminaireDuPlan } from '../components/LuminaireSheet';
 import { interrupteurAPoser, seRemplace } from '../geometry/pieceAEclairer';
@@ -80,12 +80,13 @@ import { Presse } from '../components/Presse';
 import { LampeBar } from '../components/LampeBar';
 import { estUneLampe, lesAppliques, lesLampes, nomDeLaLampe } from '../geometry/lampes';
 import { CeilingBar } from '../components/CeilingBar';
-import { ObjectBar } from '../components/ObjectBar';
+import { enParole, ObjectBar } from '../components/ObjectBar';
 import { SelectionMeublesBar } from '../components/SelectionMeublesBar';
 import { TraceMursBar, motDEpaisseur } from '../components/TraceMursBar';
 import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '../geometry/traceMurs';
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
+import { avecSesChaises, sansLesChaises } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
 import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
@@ -107,7 +108,7 @@ import {
 import Svg, { Path as Trace } from 'react-native-svg';
 import { SOLAIRES } from '../ui/solaires';
 import { typeDeMenuiserie } from '../geometry/menuiseries';
-import { ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MIROIR, ICONE_PANNEAUX } from '../ui/iconesOuvertures';
+import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PLACER } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon, hauteurVisible } from '../geometry/gardecorps';
@@ -187,7 +188,9 @@ import {
   wetZones,
 } from '../geometry/volumes';
 import { buyingList, pullSchedule } from '../geometry/conduits';
-import { frCategory, meridienneDe } from '../geometry/furniture';
+import { meridienneDe } from '../geometry/furniture';
+import { phraseDuRetenu, type Retenu } from '../geometry/cederLaPlace';
+import { avecSonNom, commeCeluiDuDessous, nomDansLaPile } from '../geometry/empiles';
 import { pieceDuMeubleDansLePlan } from '../geometry/exploration';
 import {
   battantsDesPortes,
@@ -202,6 +205,7 @@ import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
   checkElectrical,
+  estUnManque,
   planCircuits,
   marquerCuisines,
   priseDeCuisine,
@@ -217,6 +221,8 @@ import {
   volumesDesAppareils,
   roomInputsOf,
   wallToRooms,
+  cuisineSansPlaque,
+  estCuisine,
 } from '../geometry/nfc15100';
 import { TableauFiniSheet } from '../components/TableauFiniSheet';
 import { useTableauDeReference } from '../store/tableauDeReference';
@@ -236,7 +242,7 @@ import {
   pieceDuCote,
 } from '../geometry/electrical';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
+import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, meublesDuDernierRetour, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
 import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, reprendreLePlanDAvant } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
@@ -248,6 +254,7 @@ import {
   type SpotAxis,
 } from '../geometry/ceiling';
 import { haptic } from '../ui/haptic';
+import { nomEnClair } from '../ui/nomDuPlan';
 import { annoncerAccesPhotos, prendreUnePhoto } from '../ui/photos';
 import { CeilingIcon } from '../components/CeilingIcon';
 import { rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
@@ -287,7 +294,7 @@ import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
 import { leveePourLaFiche } from '../ui/leveePourLaFiche';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
-import { direLeRetour } from '../store/libelleDuGeste';
+import { direLeRetour, phraseDuRetrait } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
 type Tab = '2d' | '3d';
@@ -486,7 +493,8 @@ function PiluleDeVerre({
         accessibilityLargeContentTitle={mot}
         onPress={onPress}>
         <Svg width={18} height={18} viewBox="0 0 24 24">
-          <Trace d={icone} fill={c.blue} fillRule="evenodd" />
+          {/* `bleuTexte` : en sombre, le bleu des boutons pâlit sur le gris d'une capsule (2,3). */}
+          <Trace d={icone} fill={c.bleuTexte} fillRule="evenodd" />
         </Svg>
         <Text style={styles.piluleTexte} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
           {mot}
@@ -598,7 +606,7 @@ export function ResultScreen() {
   const ligneHaute = ligneVue + H_VERRE + ECART_DOCK;
   const tousLesMurs = useScanStore((s) => s.walls);
   const tousLesMeubles = useScanStore((s) => s.objects);
-  const scanName = useScanStore((s) => s.scanName);
+  const scanName = useScanStore((s) => nomEnClair(s.scanName));
   /** L'appareil sait-il scanner ? `null` tant que l'accueil n'a pas vérifié. */
   const scanSupporte = useScanStore((s) => s.supported);
   /*
@@ -781,14 +789,13 @@ export function ResultScreen() {
     [meublesChoisisBruts, objects],
   );
   /**
-   * RETIRER UN MEUBLE VERROUILLÉ SE DIT, SANS DEMANDER — le verrou garde des
-   * gestes par accident ; toucher la corbeille n'en est pas un, et le message
-   * porte « Annuler », comme pour un mur.
+   * RETIRER UN MEUBLE SE DIT, SANS DEMANDER — verrouillé ou non : le message
+   * le nomme et porte « Annuler », comme pour un mur (voir `phraseDuRetrait`).
    */
-  const retirerLeMeuble = (id: string, retirer: () => void) => {
-    const verrouille = estVerrouille(objects.find((x) => x.id === id));
+  const retirerDesMeubles = (ids: string[], retirer: () => void) => {
+    const texte = phraseDuRetrait(objects.filter((o) => ids.includes(o.id)), { tous: objects, sol: solDesMurs(walls), rooms });
     retirer();
-    if (verrouille) direRetire('Meuble verrouillé retiré.');
+    direRetire(texte);
   };
 
   /**
@@ -3475,7 +3482,7 @@ export function ResultScreen() {
   /** Pourquoi cette porte est rouge : le meuble qui la gêne. Rien, tant qu'elle ne l'est pas. */
   const gene = (porteId: string): string | null => {
     const ids = showFurniture && !nu ? bloquages.get(porteId) ?? [] : [];
-    const noms = objects.filter((o) => ids.includes(o.id)).map((o) => nomDuMeuble(o).toLowerCase());
+    const noms = objects.filter((o) => ids.includes(o.id)).map((o) => nomDansLaPile(o, objects, solDesMurs(walls), rooms).toLowerCase());
     return noms.length > 0 ? `Gênée par un meuble\u00a0: ${noms.map((n) => n.replace(/(\d) /g, '$1\u00a0')).join(', ')}` : null;
   };
   // Le meuble choisi est-il logé entre des murs, un peu plus petit que sa place ?
@@ -3551,12 +3558,55 @@ export function ResultScreen() {
    * centimètre, et la fiche sautait sous le doigt.
    */
   const ficheDite: { alarme: boolean; place: number; fiche: React.JSX.Element | null } = { alarme: false, place: 0, fiche: null };
+  /** Son nom sur la fiche, le même que sur la carte qui l'a fait choisir : « Meuble haut ». */
+  const nomEnPile = (o: ObjectData) => nomDansLaPile(o, objects, solDesMurs(walls), rooms);
+  /** La dernière mesure tapée n'est pas passée : le chiffre change, on dit pourquoi et quoi faire. */
+  const [retenu, setRetenu] = useState<(Retenu & { objets: readonly ObjectData[] }) | null>(null);
+  const mesurer = (o: ObjectData, v: { width?: number; depth?: number; height?: number; base?: number }) => {
+    if (v.width !== undefined && v.depth !== undefined) resizeObject(o.id, v.width, v.depth);
+    else setObjectHeight(o.id, v.height, v.base);
+    const objets = useScanStore.getState().objects;
+    const objet = objets.find((x) => x.id === o.id);
+    const r = objet ? phraseDuRetenu(o, objet, v, objects, solDesMurs(walls), rooms) : null;
+    setRetenu(r ? { ...r, objets } : null);
+    annoncer(r && enParole(r.par));
+  };
+  /** Le meuble haut au-dessus du bas, d'un appui : même largeur, mêmes bords. */
+  const memeLargeur = (o: ObjectData) => {
+    const r = estVerrouille(o) ? null : commeCeluiDuDessous(o, objects, { walls, openings, rooms });
+    if (!r) return undefined;
+    const nom = nomEnPile(r.autre);
+    return {
+      mot: /^Meuble (haut|bas)$/.test(nom) ? `Même largeur que le ${nom.toLowerCase()}` : `Même largeur que celui du ${r.enBas ? 'dessous' : 'dessus'}`,
+      faire: () => {
+        useScanStore.getState().memeLargeur(o.id);
+        haptic('succes');
+      },
+    };
+  };
   /** La porte que ce meuble empêche de s'ouvrir, en une phrase. */
   const porteGenee = (b: typeof bloquages, id: string) => {
     const porte = [...b].find(([, ids]) => ids.includes(id))?.[0];
     const o = porte ? openings.find((x) => x.id === porte) : undefined;
     return o ? `Gêne ${nomDeLaPorte(o, rooms, parts)}` : null;
   };
+  /**
+   * La phrase sous « Mesures » et le rouge sur le plan, d'un même pas : dès
+   * qu'un meuble a bougé, ou qu'un autre est choisi, elle n'est plus vraie.
+   */
+  const retenuIci =
+    retenu && selectedObject && objDims && retenu.objets === objects && !retenu.ids.includes(selectedObject.id) && !porteGenee(bloquages, selectedObject.id)
+      ? retenu
+      : null;
+  // Et elle ne revient pas : « Annuler » ramenait les meubles où ils étaient, et la phrase avec eux.
+  useEffect(() => {
+    if (retenu && !retenuIci) setRetenu(null);
+  }, [retenu, retenuIci]);
+  // Le meuble part sous le doigt : ses flèches reviennent tout de suite, pas au lâcher.
+  useEffect(
+    () => (retenu ? useEnVol.subscribe((v) => v.objet?.id === selectedObjectId && setRetenu(null)) : undefined),
+    [retenu, selectedObjectId],
+  );
   /** Ce qui ne va pas à la place où on le tient, au centimètre : « Dépasse de 12 cm » se compte sous le doigt. */
   const pucesDuMeuble = (enMain: ObjectData) => {
     const { calage: niche, passage: verdict, dansLaPiece: place } = verdictsDe(enMain);
@@ -3635,6 +3685,27 @@ export function ResultScreen() {
   const targetRoomId =
     selectedRoomId ?? (rooms.length === 1 ? rooms[0].id : null);
   const targetRoom = rooms.find((r) => r.id === targetRoomId) ?? null;
+  /** La famille sur laquelle le catalogue s'ouvre. */
+  const familleAuCatalogue = (() => {
+    const o = remplacant ? objects.find((x) => x.id === remplacant) : selectedObject;
+    const sienne = o && familleDuMeuble(o);
+    if (sienne || o?.id === remplacant) return sienne ?? familleDeLaPiece(targetRoom?.name);
+    const derniere = derniereFamille.current;
+    const chez = rooms.find((r) => r.id === pieceAMeubler) ?? targetRoom;
+    const ailleurs = !!chez && !derniere?.pieces.includes(chez.id);
+    return (ailleurs ? familleDeLaPiece(chez.name) : null) ?? derniere?.nom ?? familleDeLaPiece(chez?.name);
+  })();
+  /*
+    LA CUISINE QU'ON MEUBLE N'A PAS DE PLAQUE : « Plaque de cuisson » ouvre sa
+    liste (voir `FurnitureSheet`). Sans pièce choisie, sous « Cuisine » seulement.
+  */
+  const plaqueEnTete = useMemo(() => {
+    if (remplacant) return [];
+    const chez = rooms.find((r) => r.id === (pieceAMeubler ?? selectedObject?.roomId ?? targetRoomId));
+    if (chez) return cuisineSansPlaque(chez, objects) ? ['Cuisine', ...(familleAuCatalogue ? [familleAuCatalogue] : [])] : [];
+    const cuisines = rooms.filter((r) => estCuisine(r.name, r.kind));
+    return cuisines.length > 0 && cuisines.every((r) => cuisineSansPlaque(r, objects)) ? ['Cuisine'] : [];
+  }, [remplacant, rooms, pieceAMeubler, selectedObject, targetRoomId, objects, familleAuCatalogue]);
   /*
     LA FICHE DE LA PIÈCE CHOISIE — ce que le scan en a appris (voir
     `fichePiece`). Calculée seulement quand on l'ouvre.
@@ -3660,7 +3731,7 @@ export function ResultScreen() {
       murs: part.walls,
       tousLesMurs: walls,
       ouvertures: openings,
-      objets: objects.filter((o) => o.roomId === targetRoom.id),
+      objets: avecSonNom(objects.filter((o) => o.roomId === targetRoom.id), solDesMurs(walls), [targetRoom]),
       fixtures,
       north: nordReleve,
       releve: targetRoom.releve,
@@ -3964,6 +4035,7 @@ export function ResultScreen() {
         // ligne et son bouton « corriger » en vivent.
         code: i.code,
         fix: i.fix,
+        manque: estUnManque(i),
       })),
       /*
         LA CHUTE DE TENSION — le circuit trop long pour sa section, dit au
@@ -3985,8 +4057,9 @@ export function ResultScreen() {
       ...chevauchements.map(([a, b], n) => {
         const ma = fige.objects.find((o) => o.id === a);
         const mb = fige.objects.find((o) => o.id === b);
-        const na = ma ? nomDuMeuble(ma) : 'Un meuble';
-        const nb = mb ? nomDuMeuble(mb).toLowerCase() : 'un autre';
+        const nomIci = (o: ObjectData) => nomDansLaPile(o, fige.objects, solDesMurs(fige.walls), fige.rooms);
+        const na = ma ? nomIci(ma) : 'Un meuble';
+        const nb = mb ? nomIci(mb).toLowerCase() : 'un autre';
         return {
           key: `m${n}`,
           message: `${na} et ${nb} se chevauchent`,
@@ -4024,7 +4097,7 @@ export function ResultScreen() {
             // Son nom, comme au chevauchement plus haut : « Mon canapé » posé
             // sur mesure s'y lisait « rangement », sa catégorie.
             message: `${nom.charAt(0).toUpperCase()}${nom.slice(1)} : ${
-              ids.length > 1 ? 'des meubles gênent' : `${meuble ? nomDuMeuble(meuble).toLowerCase() : 'un meuble'} gêne`
+              ids.length > 1 ? 'des meubles gênent' : `${meuble ? nomDansLaPile(meuble, fige.objects, solDesMurs(fige.walls), fige.rooms).toLowerCase() : 'un meuble'} gêne`
             } ${bat ? 'son ouverture' : 'le passage'}`,
             hint: bat
               ? 'Le vantail heurte le meuble avant d’être grand ouvert. Décalez le meuble, ' +
@@ -4054,6 +4127,8 @@ export function ResultScreen() {
     () => issues.filter((i) => i.severity === 'alerte').length,
     [issues],
   );
+  /** Parmi elles, ce qui reste à poser : le bouclier ne le compte pas (voir `estUnManque`). */
+  const manques = useMemo(() => issues.filter((i) => i.manque).length, [issues]);
   /*
     LA NORME ATTEND LE PREMIER APPAREIL. Sans lui, un seul défaut de relevé
     allumait la pastille ET y comptait toutes les prises « manquantes ».
@@ -5110,6 +5185,41 @@ export function ResultScreen() {
       (editMode && !!selectedOpening) ||
       (editMode && !selectedObject && !selectedOpening && !!selectedWall) ||
       (editMode && !selectedObject && !selectedOpening && !selectedWall && !!pier));
+  /*
+    LE SENS D'OUVERTURE — deux gestes, deux questions.
+
+    Le plan devine le battant et se trompe une fois sur deux. Pour qui pose
+    l'appareillage ce n'est pas un détail de trait : l'interrupteur va du côté
+    de la POIGNÉE, jamais du côté des paumelles, et une porte dessinée à
+    l'envers envoie percer derrière le battant.
+  */
+  const gestesDuVantail = (o: WallSeg) => {
+    const retourner = (quoi: 'pivot' | 'sens') => () => {
+      useScanStore.getState().flipBattant(o.id, quoi);
+      haptic('succes');
+    };
+    return [
+      // À deux vantaux, chacun a son côté : rien à choisir.
+      ...(aDeuxVantaux(o) ? [] : [{
+        // Une porte qui coulisse n'a pas de charnière : elle a un côté où elle se range.
+        label: glisse(o) ? 'Côté où elle se range' : 'Charnière',
+        mot: glisse(o) ? 'Côté' : 'Charnière',
+        icone: SOLAIRES.charniere,
+        sansMot: true,
+        ghost: true,
+        onPress: retourner('pivot'),
+      }]),
+      // Dans le mur, elle n'est d'aucun côté : le sens ne veut rien dire.
+      ...(o.modele === 'galandage' ? [] : [{
+        label: glisse(o) ? 'Changer de côté du mur' : 'Sens d’ouverture',
+        mot: 'Sens',
+        icone: SOLAIRES.sens,
+        sansMot: true,
+        ghost: true,
+        onPress: retourner('sens'),
+      }]),
+    ];
+  };
   /** La croix d'une carte : plus rien de sélectionné, les outils reviennent. */
   const fermerLaCarte = () => {
     seuleSelection();
@@ -5353,14 +5463,15 @@ export function ResultScreen() {
         return;
       }
       undo();
+      setRetenu(null);
       // « Étage d'avant remplacé · Annuler » défaisait alors un relevé de plus.
       useAstuce.getState().oublierLesAnnulations();
-      direLeRetour('annule', cleDuDernierRetour());
+      direLeRetour('annule', cleDuDernierRetour(), meublesDuDernierRetour());
     },
     onRefaire: () => {
       if (trace && filDuTrace.refaire()) return;
       redo();
-      direLeRetour('retabli', cleDuDernierRetour());
+      direLeRetour('retabli', cleDuDernierRetour(), meublesDuDernierRetour());
     },
   };
   /*
@@ -6252,7 +6363,8 @@ export function ResultScreen() {
         */}
         {modeElec && (
           <ControlePastille
-            alertes={elecCommencee ? alertes : alertesDePlan}
+            alertes={elecCommencee ? alertes - manques : alertesDePlan}
+            manques={elecCommencee ? manques : 0}
             releve={!elecCommencee && alertesDePlan > 0}
             aPrevoir={aPrevoir}
             /* Un plan sans le moindre appareil n'est pas une installation
@@ -6293,7 +6405,7 @@ export function ResultScreen() {
                 setExporting(true);
               }}>
               <Svg width={20} height={20} viewBox="0 0 24 24">
-                <Trace d={SOLAIRES.partage} fill={teinte.blue} fillRule="evenodd" />
+                <Trace d={SOLAIRES.partage} fill={teinte.bleuTexte} fillRule="evenodd" />
               </Svg>
             </Presse>
           )}
@@ -6367,6 +6479,8 @@ export function ResultScreen() {
             // L'image ne montre que son étage : l'autre, en gris, barrait les noms de pièces.
             filigrane={capturing ? undefined : filigrane}
             pleinCadre={capturing}
+            // Sous « Décorer » : il se redessine une fois, quand la feuille se ferme.
+            fige={decorant && vue === '2d'}
             /* Les fantômes bleus d'un mur neuf, et le doigt qui tranche. */
             poses={posesDuPlan}
             traceMurs={trace && vue === '2d' && !capturing ? { coins: trace.coins, aimant: trace.aimant, epaisseur: trace.epaisseur, bas: basDuTrace } : null}
@@ -6402,11 +6516,17 @@ export function ResultScreen() {
               if (meublesChoisis) {
                 // À plusieurs : toucher un meuble l'ajoute ou le retire.
                 if (!id) return;
-                const suite = meublesChoisis.includes(id)
-                  ? meublesChoisis.filter((x) => x !== id)
-                  : [...meublesChoisis, id];
+                // Une table vient et s'en va avec ses chaises ; une chaise se retire à part.
+                const avec = avecSesChaises(id, useScanStore.getState().objects);
+                const autres = meublesChoisis.filter((x) => !avec.includes(x));
+                const suite = meublesChoisis.includes(id) ? autres : [...autres, ...avec];
                 setMeublesChoisis(suite.length > 0 ? suite : null);
                 haptic('leger');
+                return;
+              }
+              if (id && id === selectedObjectId && retenuIci) {
+                // Le meuble retenu, touché : on rend ses flèches, il reste en main.
+                setRetenu(null);
                 return;
               }
               if (id) ouvrirAuToucher(id);
@@ -6426,6 +6546,7 @@ export function ResultScreen() {
               haptic('succes');
             }}
             meublesEnConflit={meublesEnConflit}
+            retenuPar={capturing ? null : retenuIci}
             /*
               LE RECOIN EN NOIR SE DÉCLARE — revue « Karim » : un placard
               fermé sans porte comptait comme une gaine, hors des surfaces.
@@ -7173,7 +7294,7 @@ export function ResultScreen() {
                 <RetoursEnArriere {...retours} />
                 {walls.length > 0 && (
                   <RondDeVerre
-                    icone={SOLAIRES.cotes3d}
+                    icone={SOLAIRES.ruler}
                     label="Mesurer"
                     indice="Mesurer entre deux points du plan"
                     onPress={() => {
@@ -7314,7 +7435,7 @@ export function ResultScreen() {
               ficheDite.fiche = (
                 <StripBar
                   styles={stylesBarres}
-                  strong={nomDuMeuble(selectedObject)}
+                  strong={nomEnPile(selectedObject)}
                   note={`${fr(selectedObject.width, 2)} × ${fr(selectedObject.depth, 2)} m`}
                   dessin={<IconeDuMeuble meuble={selectedObject} teinte={teinte.inkSoft} />}
                   onFermer={fermerLaCarte}
@@ -7339,14 +7460,14 @@ export function ResultScreen() {
                       haptic('succes');
                     }),
                     geste('Choisir plusieurs meubles', 'Choisir\nplusieurs', SOLAIRES.selection, () => {
-                      setMeublesChoisis([selectedObject.id]);
+                      setMeublesChoisis(avecSesChaises(selectedObject.id, useScanStore.getState().objects));
                       setSelectedObjectId(null);
                       haptic('leger');
                     }),
-                    geste('Mesures du meuble', 'Mesures', SOLAIRES.ruler, () => setObjDims(true)),
+                    geste('Mesures du meuble', 'Mesures', ICONE_MESURES, () => setObjDims(true)),
                     {
                       ...geste('Retirer le meuble', 'Retirer', SOLAIRES.supprimer, () =>
-                        retirerLeMeuble(selectedObject.id, () => {
+                        retirerDesMeubles([selectedObject.id], () => {
                           removeObject(selectedObject.id);
                           setSelectedObjectId(null);
                         }),
@@ -7373,16 +7494,14 @@ export function ResultScreen() {
                 <ObjectBar
                   object={enMain}
                   sol={solDesMurs(walls)}
+                  nom={nomEnPile(selectedObject)}
+                  onMemeLargeur={memeLargeur(selectedObject)}
                   onCaler={enVol.calage ? () => calerMeuble(selectedObject.id) : undefined}
                   styles={stylesBarres}
                   palette={teinte}
                   onPrompt={setPrompt}
-                  onResize={(w, d) => {
-                    resizeObject(selectedObject.id, w, d);
-                  }}
-                  onHeight={(h, base) => {
-                    setObjectHeight(selectedObject.id, h, base);
-                  }}
+                  onResize={(width, depth) => mesurer(selectedObject, { width, depth })}
+                  onHeight={(height, base) => mesurer(selectedObject, { height, base })}
                   onMeridienne={(() => {
                     const cote = meridienneDe(selectedObject);
                     if (!cote) return undefined;
@@ -7434,7 +7553,8 @@ export function ResultScreen() {
                   passage={verdict}
                   teinte={selectedObject.teinte ?? null}
                   onTeinte={() => setMeubleATeinter(selectedObject.id)}
-                  bloque={porteGenee(bloquages, selectedObject.id)}
+                  bloque={porteGenee(bloquages, selectedObject.id) }
+                  retenu={retenuIci?.par}
                   onPassage={() =>
                     verdict &&
                     alerte(verdict.ok ? 'Il passe' : 'Il ne passe pas', verdict.detail)
@@ -7467,7 +7587,7 @@ export function ResultScreen() {
                     // La mesure du plan, au même obstacle (voir `ecartsDuMeuble`).
                     const part = parts.find((p2) => p2.roomId === roomOf(obj));
                     const faces = facesDesMurs(walls);
-                    const ecarts = ecartsDuMeuble(obj, objects, part, walls, faces, (o) => nomDuMeuble(o).toLowerCase())
+                    const ecarts = ecartsDuMeuble(obj, objects, part, walls, faces, (o) => nomEnPile(o).toLowerCase())
                       .map((e, rang) => ({ ...e, rang }))
                       .filter((e) => e.ecart !== null);
                     if (ecarts.length === 0) {
@@ -7583,6 +7703,7 @@ export function ResultScreen() {
         {vue === '2d' && editMode && meublesChoisis && meublesChoisis.length > 0 && !capturing && (
           <SelectionMeublesBar
             ids={meublesChoisis}
+            seuls={sansLesChaises(meublesChoisis, objects).length}
             styles={stylesBarres}
             palette={teinte}
             verrouilles={objects.filter((o) => meublesChoisis.includes(o.id) && estVerrouille(o)).length}
@@ -7605,13 +7726,9 @@ export function ResultScreen() {
                 .deplacerMeubles(meublesChoisis, (dx * c - dy * s) * PAS, (dx * s + dy * c) * PAS, { ranger: true });
             }}
             onRetirer={() => {
-              const n = meublesChoisis.length;
-              // Un meuble verrouillé ne part pas sans qu'on le dise : le message porte « Annuler ».
-              const v = objects.filter((o) => meublesChoisis.includes(o.id) && estVerrouille(o)).length;
-              useScanStore.getState().retirerLesMeubles(meublesChoisis);
+              retirerDesMeubles(meublesChoisis, () => useScanStore.getState().retirerLesMeubles(meublesChoisis));
               setMeublesChoisis(null);
               haptic('succes');
-              direRetire(`${pluriel(n, 'meuble retiré', 'meubles retirés')}${v > 0 ? `, dont ${pluriel(v, 'verrouillé')}` : ''}.`);
             }}
             onTerminer={() => setMeublesChoisis(null)}
           />
@@ -7789,7 +7906,7 @@ export function ResultScreen() {
                   // attrape aussi bien le mur qui passe dessous. On
                   // redésigne le point, comme à la pose.
                   label: 'Déplacer',
-                  icone: SOLAIRES.points,
+                  icone: ICONE_BOUGER,
                   sansMot: true,
                   ghost: noteADeplacer !== note.id,
                   onPress: () => {
@@ -8181,6 +8298,9 @@ export function ResultScreen() {
                 ni charnière, ni sens d'ouverture. Un bouton qui ne peut
                 rien faire se lit comme un geste raté.
               */
+              // UNE PORTE QUI BAT : son sens, sa charnière, puis ses cotes — le
+              // plan les devine une fois sur deux, et ils étaient derrière la flèche.
+              ...(selectedOpening.type === 'door' && bat(selectedOpening) ? gestesDuVantail(selectedOpening).reverse() : []),
               {
                 label: 'Largeur',
                 icone: SOLAIRES.longueur,
@@ -8222,7 +8342,8 @@ export function ResultScreen() {
                 */
                 label: 'Position sur le mur',
                 mot: 'Position',
-                icone: SOLAIRES.ruler,
+                // « Placer » d'un meuble, sur un mur : la même épingle.
+                icone: ICONE_PLACER,
                 sansMot: true,
                 ghost: true,
                 // La feuille des cotes : la position s'y compte au NU du
@@ -8249,48 +8370,8 @@ export function ResultScreen() {
                   setChoixNature(true);
                 },
               },
-              /*
-                LE SENS D'OUVERTURE — deux gestes, deux questions.
-
-                Le plan devine le battant et se trompe une fois sur deux.
-                Pour qui pose l'appareillage ce n'est pas un détail de
-                trait : l'interrupteur va du côté de la POIGNÉE, jamais du
-                côté des paumelles, et une porte dessinée à l'envers envoie
-                percer derrière le battant.
-              */
-              ...(selectedOpening.type === 'door' && (bat(selectedOpening) || glisse(selectedOpening))
-                ? [
-                    // À deux vantaux, chacun a son côté : rien à choisir.
-                    ...(aDeuxVantaux(selectedOpening) ? [] : [{
-                      // Une porte qui coulisse n'a pas de charnière : elle a un côté où elle se range.
-                      label: glisse(selectedOpening) ? 'Côté où elle se range' : 'Charnière',
-                      mot: glisse(selectedOpening) ? 'Côté' : 'Charnière',
-                      icone: SOLAIRES.charniere,
-                      sansMot: true,
-                      ghost: true,
-                      onPress: () => {
-                        useScanStore
-                          .getState()
-                          .flipBattant(selectedOpening.id, 'pivot');
-                        haptic('succes');
-                      },
-                    }]),
-                    // Dans le mur, elle n'est d'aucun côté : le sens ne veut rien dire.
-                    ...(selectedOpening.modele === 'galandage' ? [] : [{
-                      label: glisse(selectedOpening) ? 'Changer de côté du mur' : 'Sens d’ouverture',
-                      mot: 'Sens',
-                      icone: SOLAIRES.sens,
-                      sansMot: true,
-                      ghost: true,
-                      onPress: () => {
-                        useScanStore
-                          .getState()
-                          .flipBattant(selectedOpening.id, 'sens');
-                        haptic('succes');
-                      },
-                    }]),
-                  ]
-                : []),
+              // Une porte qui glisse garde ses gestes ici ; celle qui bat les a en tête.
+              ...(selectedOpening.type === 'door' && !bat(selectedOpening) && glisse(selectedOpening) ? gestesDuVantail(selectedOpening) : []),
               ...(selectedOpening.type === 'door'
                 ? [
                     {
@@ -8463,7 +8544,7 @@ export function ResultScreen() {
             onFermer={fermerLaCarte}
             actions={[
               /*
-                UN SEUL GESTE : « MESURES », AVEC SON CRAYON.
+                UN SEUL GESTE : « MESURES ».
 
                 « Coter » était du jargon de dessinateur — relevé du patron :
                 « tout le monde ne comprend pas facilement » — et « Hauteur »
@@ -8483,19 +8564,12 @@ export function ResultScreen() {
                 Un mot réduit à sa première lettre ne dit rien ; une icône,
                 si. C'est exactement le remède déjà retenu pour le bandeau
                 des spots — relevé du patron, déjà : « des icônes, pas des
-                mots ». Le geste PRINCIPAL garde le sien, parce qu'un crayon
-                seul ne dit pas ce qu'il édite ; les deux autres passent en
-                silhouettes, leur mot vivant dans l'étiquette
-                d'accessibilité.
+                mots ». Le mot, en petit, se lit dessous.
               */
               {
-                /*
-                  LE CRAYON SEUL — le mot ne tenait pas, et un mot tronque
-                  ne dit rien. « Me. » ne se lit pas ; un crayon, si. Le mot
-                  vit dans l'etiquette d'accessibilite, ou il sert vraiment.
-                */
                 label: 'Mesures',
-                crayon: true,
+                // La cote du meuble et de la pièce : un crayon se lisait « écrire ».
+                icone: ICONE_MESURES,
                 sansMot: true,
                 onPress: () => promptLength(selectedWall.id),
               },
@@ -8528,8 +8602,8 @@ export function ResultScreen() {
               // Le geste le plus courant sur un mur, et il vivait hors de l'écran.
               // Rien ne se pose sur un garde-corps, et il n'a pas d'épaisseur de mur.
               ...(estGardeCorps(selectedWall) ? [] : [{
-                label: 'Porte ou fenêtre',
-                mot: 'Porte',
+                label: 'Porte, fenêtre',
+                mot: 'Porte,\nfenêtre',
                 icone: SOLAIRES.ouvertures,
                 sansMot: true,
                 onPress: () => percerLeMur(selectedWall.id),
@@ -8657,7 +8731,7 @@ export function ResultScreen() {
                 // « Décaler » : « je ne sais pas si ça déplace le mur ou la pièce » (lecteur neuf).
                 // « Déplacer », plus large, passait derrière la flèche : on ne le voyait plus.
                 label: 'Bouger',
-                icone: SOLAIRES.flecheDroite,
+                icone: ICONE_BOUGER,
                 sansMot: true,
                 onPress: () => {
                   const id = selectedWall.id;
@@ -8943,8 +9017,8 @@ export function ResultScreen() {
                     },
                   },
                   {
-                    label: 'Porte ou fenêtre',
-                    mot: 'Porte',
+                    label: 'Porte, fenêtre',
+                    mot: 'Porte,\nfenêtre',
                     icone: SOLAIRES.ouvertures,
                     sansMot: true,
                     onPress: () => percerLeMur(mur.id, [pier.t0, pier.t1]),
@@ -9692,7 +9766,7 @@ export function ResultScreen() {
       {/* ---------- La couleur d'un meuble ---------- */}
       {(() => {
         const meuble = meubleATeinter ? objects.find((o) => o.id === meubleATeinter) : null;
-        const nom = meuble ? frCategory(meuble.category ?? '').toLowerCase() : 'le meuble';
+        const nom = meuble ? nomEnPile(meuble).toLowerCase() : 'le meuble';
         return (
           <PeintureSheet
             visible={!!meuble}
@@ -9720,17 +9794,10 @@ export function ResultScreen() {
         onQuete={setQuete}
         titre={(() => {
           const o = remplacant ? objects.find((x) => x.id === remplacant) : undefined;
-          return o ? `Remplacer « ${nomDuMeuble(o)} » par` : undefined;
+          return o ? `Remplacer « ${nomEnPile(o)} » par` : undefined;
         })()}
-        familleConseillee={(() => {
-          const o = remplacant ? objects.find((x) => x.id === remplacant) : selectedObject;
-          const sienne = o && familleDuMeuble(o);
-          if (sienne || o?.id === remplacant) return sienne ?? familleDeLaPiece(targetRoom?.name);
-          const derniere = derniereFamille.current;
-          const chez = rooms.find((r) => r.id === pieceAMeubler) ?? targetRoom;
-          const ailleurs = !!chez && !derniere?.pieces.includes(chez.id);
-          return (ailleurs ? familleDeLaPiece(chez.name) : null) ?? derniere?.nom ?? familleDeLaPiece(chez?.name);
-        })()}
+        familleConseillee={familleAuCatalogue}
+        plaqueEnTete={plaqueEnTete}
         onClose={() => {
           setCatalogue(false);
           setRemplacant(null);
