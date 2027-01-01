@@ -91,11 +91,9 @@ it('l’iPhone ne s’est pas reconnu : la pièce se pose à côté, comme avant
     const l = pieceParPiece(hasard(1000 + i), 'cote', 'legere', { revient: false });
     expect(juger(l, true, false).pieces).toBe(true);
     expect(st().rooms.filter((r) => r.aPlacer)).toHaveLength(1);
-    const murs = st().walls.length;
     // Avec la même origine, elle est à sa place, et la cloison n'a plus qu'un mur.
-    expect(juger(l)).toMatchObject({ pieces: true, portes: true });
+    expect(juger(l)).toMatchObject({ pieces: true, seules: true, portes: true });
     expect(st().rooms.filter((r) => r.aPlacer)).toHaveLength(0);
-    expect(st().walls.length).toBeLessThan(murs);
   }
 });
 

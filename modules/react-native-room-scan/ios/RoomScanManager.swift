@@ -992,8 +992,8 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     }
     guard let avant = deCote.removeValue(forKey: jeton) else { return }
     releves = avant.releves
-    carte = avant.carte
     passagesLivres = avant.releves.count
+    carte = avant.carte
     livresAvant = avant.livresAvant
     trajet = avant.trajet
     trajetLivre = avant.trajet.count
@@ -1094,6 +1094,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     stopRejecter = reject
     terminerA = CACurrentMediaTime()
     habillage.eteindre()
+    prendreLaCarte()
     /*
       « TERMINER » SUR UNE SESSION DÉJÀ ARRÊTÉE — en pause, ou tombée en
       panne. L'arrêter une seconde fois ne rappelle personne, et la promesse
@@ -1102,7 +1103,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     */
     if enPause || sessionEnPanne {
       lancerLeMaillage()
-      prendreLaCarte()
       livrerSiPret()
       return
     }
@@ -1115,7 +1115,6 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
     // Le maillage se lit AVANT l'arrêt : une session arrêtée n'a plus
     // d'image courante, donc plus d'ancres.
     lancerLeMaillage()
-    prendreLaCarte()
     // Relancer une configuration après l'arrêt rallumerait la caméra.
     gardien.arreter()
     arretPourPause = false
