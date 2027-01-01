@@ -199,7 +199,7 @@ export function PoserAuMur({
     return vaDevantLaFenetre(modele) ? autres.map((x) => (x.genre === 'fenetre' ? { ...x, z1: 0 } : x)) : autres;
   };
 
-  const tenus = useObjetsTenus({ cle: vue.cle, scene: vue.scene, orbite: vue.orbite, face, enFace: ouvert.enFace, objets: duMur, solY, posee: vue.posee, onHors });
+  const tenus = useObjetsTenus({ cle: vue.cle, scene: vue.scene, orbite: vue.orbite, face, enFace: ouvert.enFace, objets: duMur, tous: dansLaPiece, solY, posee: vue.posee, onHors });
 
   const [choisi, setChoisi] = useState<string | null>(ouvert.objet ?? null);
   /** Ce qui s'est ouvert sous l'objet choisi. */

@@ -245,11 +245,24 @@ Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois
 - **Reste, du plus au moins grave** :
   1. Rien n'a tourné sur un iPhone : la prise vers le haut dans une rangée qui défile, surtout.
   2. Après cinq secondes, le bandeau part ; la porte se change alors en la touchant, comme les autres.
-  3. Glissée par la personne devant un meuble, la porte peut battre dessus (28 places sur 803 sur l'exemple) ; le bouclier le dit.
+  3. Une porte ne bat plus sur un meuble (154 places sur 3 102 avant, aucune après). Un meuble reste DERRIÈRE elle là où ce mur n'offre rien d'autre (160 places sur 803 sur l'exemple) ; le bouclier le dit.
   4. Une porte double demandée sur un mur trop court prend la largeur qui tient ; l'app dit laquelle.
   5. Sur un plan scanné, une pièce accolée à un passage libre le garde : le bandeau dit « sans porte » et propose « Mettre une porte ».
   6. Tenue tout près du bord gauche, la pièce en vol sort un peu de l'écran ; le sol ne s'étire pas pendant le tirage, seulement au lâcher.
 - **Choisi sans vote, à regarder** : Dressing et Garage dans la liste ; quatre tuiles par rangée sur petit écran ; en mode Électricité, « Murs droits » est dans « … » (six cases coupaient tous les mots).
+
+### PORTES ET FENÊTRES, LA SUITE : FAIT (`tour8/portes-suite`, 01/01/2027), où reprendre
+
+1. Geste nouveau, sans vote : en Édition, la porte ou la fenêtre choisie se glisse au doigt, le long de son mur et d'un mur à l'autre (`PoigneeDOuverture`, `deplacerOuverture`). Rien de dessiné en plus. À faire sentir au patron sur son iPhone.
+2. Règle unique (`placeDuDeplacement`, `copieDOuverture`) : elle garde sa largeur et sa hauteur ; là où elle ne tient pas, elle ne bouge pas et l'app dit « X cm, il en faut Y ». « Position » ne rétrécit plus.
+3. Sous un plafond plus bas, une fenêtre descend et l'app dit de combien ; une porte trop haute refuse.
+4. En vol, on voit la trouée et un trait bleu ; l'arc de la porte revient au lâcher. Le dessiner en vol serait mieux.
+5. Pousser une pièce recolle la coupe qu'elle laissait (`unSeulMur`, `recollerApresRetrait`). Deux murs relevés par l'iPhone restent deux, même alignés ; deux morceaux peints autrement aussi.
+6. Une porte qui glisse s'ouvre toujours en entier dans la visite. Le panneau s'arrête au coin du mur ou au premier meuble (`PorteLogement`) : sans place, on n'en voit qu'un bout.
+7. Reste : une porte qui BAT, bloquée par un meuble à tous les angles, est dessinée fermée, et la visite ne la traverse pas.
+8. Un relevé de plusieurs pièces range tous ses murs dans la première : `pieceDuMur` corrige ce qu'on pose ou déplace, pas les portes venues du scan.
+9. « Position » découpait le plan deux fois à chaque essai pour placer des noms : `piecesSansNom` suffit, l'épreuve passe de 450 à 28 secondes.
+10. Rejouer : `TABLEAU=1 npx jest portetouslescas`, puis `coupesrecollees`, `coulissantesvisite`, `toutepieceasaporte`.
 
 ## À décider par le patron
 
@@ -716,3 +729,15 @@ Les plans abîmés, 01/01/2027 (`tour8/plans-abimes`). Un plan abîmé s'ouvre r
 10. Essayé sur des logements inventés et des scans simulés seulement : aucun vrai relevé de studio.
 
 À reprendre sur « face au mur » (vu sur les planches du 01/01/2027) : le mur de cadres « En escalier » laisse encore une bande vide entre le mur et le tiroir ; des noms de tuiles sont coupés (« Étagère sur équer… », « Étagère à crémaill… », « Télévision mur… » en grand texte) ; en 375 × 667, le message « Place libre » couvre la hauteur affichée.
+
+Un petit objet sur un meuble, 01/01/2027 (`tour8/objets-poses`). Touché, il va au meuble qui l'attend ; glissé dessus, il s'y pose ; il le suit, et part avec lui. Ce qu'il faut savoir avant d'y toucher :
+1. Rien n'est enregistré : « posé » se lit à la géométrie (`posesSurMeubles`), comme les chaises d'une table. Le plateau se lit sur le modèle du meuble, vu du ciel, à 2 cm près : un meuble neuf au catalogue n'a rien à déclarer.
+2. Le suivi est à la porte du magasin (`set`, `emporterCeQuiEstPose`) : un geste neuf n'a rien à appeler. « Annuler » et « Refaire » passent à côté, par `rendreLEtat`.
+3. Un objet de plus : sa clé dans `POSABLES` (qui l'attend, dans l'ordre), son modèle dans `modelesPoses3d`, son symbole, son mot de recherche, et une place dans `OBJETS` de `objetsposes`.
+4. Une table de chevet de 46 cm tient une lampe, pas une lampe et des livres : le second descend au sol, et le message le dit. Des livres plus petits, ou la lampe qui se pousse, seraient plus généreux.
+5. Aux flèches, un objet au sol ne monte pas sur le meuble voisin : il le contourne. Au doigt, si.
+6. Le catalogue garde des hauteurs à lui (micro-ondes 1 m, télé sur pied 45 cm) : `aHauteurDuPlateau` les ramène au plateau dans les idées de meubles et à l'ouverture d'un plan. Une hauteur réglée à la main n'est jamais reprise.
+7. En « Décorer », l'objet tenu garde l'ombre de son plateau, et ce que porte une étagère la suit sous le doigt (`useObjetsTenus`). Une étagère garnie n'a pas de place libre : il faut choisir « Garniture : Vide ».
+8. Un meuble choisi avant d'ouvrir le catalogue n'est pas préféré aux autres ; la pièce choisie, si.
+9. Bibliothèques, vitrines, réfrigérateurs hauts ne portent rien : au-delà de 1,75 m on ne voit plus l'objet. Poser DANS une bibliothèque reste à faire.
+10. Une télé relevée par le scan suit son meuble, mais reste si on le retire : c'est une mesure.
