@@ -208,6 +208,7 @@ import {
   baiesQuiTiennent,
   horsDuMur,
   bordsSansConfondus,
+  fondreLesRecouvrements,
   mursConfondus,
   ouverturesAuMur,
   perceeDans,
@@ -259,6 +260,7 @@ import { coteQuiSeTire, courseDuBord, rectangleDe, retaillerUnBord, seChevauchen
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
 import { bordsDuBalcon, estOccupe, estUnBalcon } from '../geometry/gardecorps';
+import { ceQuiManque, coinsSurLesMurs, estACote, repasseSurLui } from '../geometry/surLeMur';
 import { aireSignee, contourCroise, JONCTION_DEPART_M, type Accroche } from '../geometry/traceMurs';
 import type { SurfaceTexture } from 'react-native-room-scan';
 import { mettreDeCote, reprendreDeCote, tenirDesPassages, trierDeCote } from '../native/passagesDeCote';
@@ -2192,6 +2194,26 @@ const unSeulMur =
     if (soucheDuMur(x) === soucheDuMur(y)) return true;
     return !duReleve(x) && !duReleve(y) && !p.texture && !q.texture && !p.orthos && !q.orthos;
   };
+
+/**
+ * UN TOUR QUI REPASSE SUR UN DE SES CÔTÉS N'A QU'UN MUR À CET ENDROIT — tirage
+ * au sort, graine 918273 : partie d'un point, passée par un coin, la pièce
+ * revenait à ce coin avant de se fermer, et deux murs se posaient l'un sur
+ * l'autre. Chaque côté cède la place à ceux d'avant lui. Le mur longé deux fois
+ * ne borde pas la pièce : il n'est à elle que s'il est dedans.
+ */
+function souderLeTour(murs: WallSeg[], neufs: WallSeg[], rooms: RoomEntry[], piece: RoomEntry, tour: Pt[]): { walls: WallSeg[]; rooms: RoomEntry[] } {
+  let soude = { walls: murs, rooms: [...rooms, piece] };
+  for (const w of neufs) soude = souderLesRecouvrements([...soude.walls, w], soude.rooms, new Set([w.id]));
+  const milieu = (w: WallSeg): Pt => ({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 });
+  const parId = new Map(soude.walls.map((w) => [w.id, w]));
+  const siens = (soude.rooms[soude.rooms.length - 1].wallIds ?? []).filter((id) => parId.has(id));
+  const passages = (id: string) => tour.filter((p, i) => pointOnSeg(milieu(parId.get(id)!), p, tour[(i + 1) % tour.length]).dist < 0.02).length;
+  const bords = siens.filter((id) => passages(id) < 2);
+  const contour = roomParts(soude.walls, [{ ...piece, wallIds: bords }])[0]?.surface?.pts;
+  const wallIds = contour ? siens.filter((id) => bords.includes(id) || pointInPolygon(milieu(parId.get(id)!), contour)) : siens;
+  return { walls: soude.walls, rooms: soude.rooms.map((r) => (r.id === piece.id ? { ...r, wallIds } : r)) };
+}
 
 /** Les murs déjà relevés gardent leur face quand une pièce se colle derrière (`tenirLesFaces`). */
 const tenues = <T extends { walls: WallSeg[] }>(avant: WallSeg[], soude: T): T => ({
@@ -4541,7 +4563,15 @@ export interface ScanState {
   addWallBetween: (
     a: Pt,
     b: Pt,
-    opts?: { epaisseur?: number; depuis?: string; duTrace?: boolean },
+    opts?: {
+      epaisseur?: number;
+      depuis?: string;
+      duTrace?: boolean;
+      /** Le mur dont celui-ci est la suite, tout droit : il en prend le corps, et n'en fait qu'un si son bout est libre. */
+      suite?: string;
+      /** Ce qui restait d'un trait, les murs qu'il longe retirés : il n'y a plus rien à en retirer. */
+      reste?: boolean;
+    },
   ) => string | undefined;
   /**
    * POSE UN TRACÉ DE MURS — relevé du patron : « ajouter un mur exactement
@@ -5825,8 +5855,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   // un autre (`setWallLength` → `moveWall`) ne recale qu'une fois, au
   // geste du dehors.
   let gesteEnCours = 0;
+  type Fonte = 'tout' | 'pile' | 'rien';
   const suivreLesMurs =
-    <A extends unknown[]>(geste: (...args: A) => void) =>
+    <A extends unknown[]>(geste: (...args: A) => void, fonte?: Fonte) =>
     (...args: A) => {
       if (gesteEnCours > 0) return geste(...args);
       const avant = getVrai().walls;
@@ -5844,13 +5875,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const openings = ouverturesQuiSuivent(avant, st.walls, ouverturesAvant, st.openings);
       if (fixtures !== st.fixtures || openings !== st.openings) setVrai({ fixtures, openings });
       // Un geste sur un mur le nomme en premier ; c'est lui qu'on tient.
-      rangerApresLeGeste(avant, ouverturesAvant, typeof args[0] === 'string' ? args[0] : undefined);
+      rangerApresLeGeste(avant, ouverturesAvant, typeof args[0] === 'string' ? args[0] : undefined, fonte);
     };
   /**
    * UN GESTE NE LAISSE NI MUR ÉCRASÉ, NI MUR EN DOUBLE, NI BAIE DANS LE VIDE
    * (voir `geometry/apresLeGeste`). Sous le même point de reprise que lui.
+   * `fonte` : ce que deviennent deux murs qui se recouvrent en partie (voir
+   * `fondreLesRecouvrements`).
    */
-  const rangerApresLeGeste = (avant: WallSeg[], ouverturesAvant: WallSeg[], tenu?: string) => {
+  const rangerApresLeGeste = (avant: WallSeg[], ouverturesAvant: WallSeg[], tenu?: string, fonte: Fonte = 'tout', encore = true) => {
     const st = getVrai();
     const confondus = mursConfondus(avant, st.walls, tenu);
     const { partis, remplaces } = confondus;
@@ -5898,14 +5931,43 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const { walls, openings } = getVrai();
     const remises = ouverturesAuMur(avant, walls, ouverturesAvant, openings);
     if (remises !== openings) setVrai({ openings: remises });
+    // Les baies d'abord : elles reviennent sur leur mur tant qu'il porte encore son nom.
+    const la = getVrai();
+    const fondus = fonte === 'rien' ? null : fondreLesRecouvrements(avant, la.walls, la.rooms, tenu, fonte === 'pile');
+    if (fondus) {
+      // Le mur qui a cédé laissait ses coupes sur l'autre : là où rien d'autre n'arrive, il se recolle.
+      const restent = new Set(fondus.walls.map((w) => w.id));
+      const recolle = recollerApresRetrait(fondus.walls, fondus.rooms, la.walls.filter((w) => w.type === 'wall' && !restent.has(w.id)));
+      const { walls, rooms } = tenues(la.walls, recolle);
+      setVrai({
+        walls,
+        rooms,
+        fixtures: surLesMorceaux(la.walls, walls, la.fixtures, reprojectFixtures),
+        photos: surLesMorceaux(la.walls, walls, la.photos, reprojectAnchors),
+      });
+      // Les coins ont suivi : un mur de trois centimètres a pu s'écraser.
+      if (encore) rangerApresLeGeste(avant, ouverturesAvant, tenu, fonte, false);
+    }
+  };
+  /**
+   * Recoudre les coins (`weldCorners`) rabat un bout de mur sur un nœud voisin,
+   * parfois jusque sur la ligne d'un autre mur : les pièces recomposées, le plan
+   * se range comme après un geste.
+   */
+  const redetecterUnNiveau = (n: number, historique = true, declarerEn?: Pt): boolean => {
+    const { walls, openings } = getVrai();
+    if (!recomposerUnNiveau(n, historique, declarerEn)) return false;
+    rangerApresLeGeste(walls, openings);
+    return true;
   };
   /** Couper, scinder, glisser une pièce : ce qui se pose pile sur un autre mur s'y fond. */
   const rangeApres =
-    <A extends unknown[], R>(geste: (...args: A) => R) =>
+    <A extends unknown[], R>(geste: (...args: A) => R, fonte?: Fonte) =>
     (...args: A): R => {
       const { walls, openings } = getVrai();
       const rendu = geste(...args);
-      if (getVrai().walls !== walls) rangerApresLeGeste(walls, openings);
+      // Au milieu d'un plus grand geste (une pièce retaillée qui pousse ses voisines), tout n'est pas encore à sa place.
+      if (getVrai().walls !== walls) rangerApresLeGeste(walls, openings, undefined, gesteEnCours > 0 ? 'rien' : fonte);
       return rendu;
     };
   // Un geste en appelle d'autres (l'étage scanné se tourne et se recentre,
@@ -6745,7 +6807,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * place. Les identifiants d'étage portent leur niveau (`room-1-2`), comme
    * ceux d'un étage scanné.
    */
-  const redetecterUnNiveau = (n: number, historique = true, declarerEn?: Pt): boolean => {
+  const recomposerUnNiveau = (n: number, historique: boolean, declarerEn?: Pt): boolean => {
     const st = get();
     const jeu = jeuDuNiveau(st, n);
     const olds = roomParts(jeu.walls, jeu.rooms);
@@ -8147,7 +8209,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (r.id !== roomId && !bords(r).some((id) => bords(get().rooms.find((x) => x.id === roomId)!).includes(id))) continue;
         percerLaPiece(r.id);
       }
-    })),
+      // Une pièce entière : l'accroche a dit quels murs gardent leurs cotes relevées, à un ou deux
+      // centimètres d'un autre. Seul ce qui est pile au même endroit se fond.
+    }, 'pile')),
 
     laisserOuElleEst: () => {
       const { rooms } = get();
@@ -8574,7 +8638,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // Les murs voisins qu'elle étire emportent leur appareillage (`suivreLesMurs`).
     resizeRoom: suivreLesMurs<Parameters<ScanState['resizeRoom']>>((roomId, largeur, profondeur, opts) =>
       reposerPiece(roomId, largeur, profondeur, null, 'resizeRoom', !!opts?.auNu),
-    ),
+    'pile'),
 
     /*
       ET LE MEME RECTANGLE SE TIRE PAR UN BORD.
@@ -8645,7 +8709,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       };
       const objects = get().objects.map(deplacer);
       if (objects.some((o, j) => o !== get().objects[j])) set({ objects });
-    }),
+    }, 'pile'),
 
     bornesDuCote: (roomId, cote) => {
       const murs = mursDeLaPiece(roomId);
@@ -8674,7 +8738,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return { max: la + course, min: la - recul, course, recul };
     },
 
-    duplicateRoom: (roomId) => {
+    duplicateRoom: rangeApres<Parameters<ScanState['duplicateRoom']>, ReturnType<ScanState['duplicateRoom']>>((roomId) => {
       const st = get();
       const source = st.rooms.find((r) => r.id === roomId);
       const mursSource = mursDeLaPiece(roomId);
@@ -8818,7 +8882,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dirty: true,
       });
       return neufId;
-    },
+    }),
 
     removeWall: (wallId) => {
       const st = get();
@@ -9076,6 +9140,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (prec && Math.hypot(p.x - prec.x, p.z - prec.z) < 0.02) continue;
         pts.push(p);
       }
+      /*
+        LE LONG D'UN MUR, LES COINS VIENNENT SUR SON AXE, les pans d'un même
+        coin ensemble : ramenés un par un, le pan suivant partait à quelques
+        centimètres du précédent.
+      */
+      const murs = get().walls.filter((w) => w.type === 'wall' && niveauDe(w) === get().niveauCourant);
       if (opts.ferme) {
         const premier = pts[0];
         const dernier = pts[pts.length - 1];
@@ -9092,17 +9162,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           dehors (`contourAuNu`, à demi-épaisseur négative).
         */
         const axes = opts.accroche ? pts : contourAuNu(pts, [], () => -e / 2);
-        const roomId = get().addRoomPolygone(axes, { epaisseur: e });
+        const tour = coinsSurLesMurs(murs, axes, e, true).filter((p, i, l) => {
+          const q = l[(i + 1) % l.length];
+          return Math.hypot(p.x - q.x, p.z - q.z) >= 0.02;
+        });
+        const roomId = get().addRoomPolygone(tour, { epaisseur: e });
         if (!roomId) return null;
         raccorderAuTour(roomId, e);
-        return { roomId, murs: axes.length };
+        return { roomId, murs: tour.length };
       }
       if (pts.length < 2) return null;
-      let murs = 0;
-      for (let i = 0; i + 1 < pts.length; i++) {
-        if (get().addWallBetween(pts[i], pts[i + 1], { epaisseur: opts.epaisseur, duTrace: true })) murs++;
+      let poses = 0;
+      const axes = coinsSurLesMurs(murs, pts, opts.epaisseur ?? WALL_T, false);
+      for (let i = 0; i + 1 < axes.length; i++) {
+        if (get().addWallBetween(axes[i], axes[i + 1], { epaisseur: opts.epaisseur, duTrace: true })) poses++;
       }
-      return murs > 0 ? { roomId: null, murs } : null;
+      return poses > 0 ? { roomId: null, murs: poses } : null;
     },
 
     poserLeTraceEnCours: () => {
@@ -9118,7 +9193,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    addRoomPolygone: (coins, opts) => {
+    addRoomPolygone: rangeApres<Parameters<ScanState['addRoomPolygone']>, ReturnType<ScanState['addRoomPolygone']>>((coins, opts) => {
       const st = get();
       if (coins.length < 3 || coins.some((p) => !sontFinis(p.x, p.z))) return null;
       if (contourCroise(coins) || Math.abs(aireSignee(coins)) < 0.5) return null;
@@ -9176,11 +9251,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         wallIds,
       };
       // Un côté qui longe en partie un mur existant le partage (`souderLesRecouvrements`).
+      const ids = new Set(neufs.map((w) => w.id));
       const soude = tenues(
         st.walls,
-        souderLesRecouvrements([...st.walls, ...neufs], [...st.rooms, piece], new Set(neufs.map((w) => w.id))),
+        repasseSurLui(coins, epaisseur.epaisseur ?? WALL_T)
+          ? souderLeTour(st.walls, neufs, st.rooms, piece, coins)
+          : souderLesRecouvrements([...st.walls, ...neufs], [...st.rooms, piece], ids),
       );
-      const ids = new Set(neufs.map((w) => w.id));
       set({
         walls: 'epaisseur' in epaisseur ? devinerLesNatures(soude.walls, ids) : soude.walls,
         rooms: soude.rooms,
@@ -9197,7 +9274,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         });
       }
       return roomId;
-    },
+    }),
 
     addWallBetween: sansTraceSiRien<Parameters<ScanState['addWallBetween']>, string | undefined>((a, b, opts) => {
       const st = get();
@@ -9214,7 +9291,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La hauteur de son mur de départ : un muret de cuisine prolongé
       // reste un muret. Sinon celle du plan.
       const h = depart?.height ?? hauteurDuNiveau(st.walls, st.niveauCourant);
-      const id = numeroNeuf('mur');
+      let id = numeroNeuf('mur');
       const e = opts?.epaisseur;
       const n = depart ? niveauDe(depart) : st.niveauCourant;
       /*
@@ -9225,10 +9302,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         À moins d'une demi-épaisseur (et 3 cm) d'un mur de son niveau, le
         bout se pose sur l'axe de ce mur.
       */
+      const murs = st.walls.filter((w) => w.type === 'wall' && niveauDe(w) === n);
+      let trait = [a, b];
       const versLAxe = (p: Pt): Pt => {
         let mieux: { q: Pt; d: number } | null = null;
-        for (const w of st.walls) {
-          if (w.type !== 'wall' || niveauDe(w) !== n) continue;
+        for (const w of murs) {
+          // Un doublage collé à ce mur longe sa face : il n'y entre pas.
+          if (estACote(murs, w, trait[0], trait[1], e)) continue;
           const { dist, t } = pointOnSeg(p, w.a, w.b);
           if (t < -1e-6 || t > 1 + 1e-6 || dist > epaisseurDe(w) / 2 + 0.03 || dist < 1e-9) continue;
           if (!mieux || dist < mieux.d) {
@@ -9273,39 +9353,62 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           }
         }
       }
-      a = versLAxe(a);
-      b = versLAxe(b);
-      // Un bout de trait posé le long d'un mur : ses deux bouts tombent au même point de l'axe.
-      if (Math.hypot(b.x - a.x, b.z - a.z) < ECLAT) return undefined;
-      // LE MUR Y EST DÉJÀ : tracer le long d'un mur en posait un second dessus,
-      // compté deux fois au métré ; retirer l'un laissait l'autre à la même place.
+      /*
+        LE LONG D'UN MUR, SEUL CE QUI MANQUE SE POSE (`ceQuiManque`) : poussé
+        au-delà de son bout, le trait posait un second mur sur toute sa
+        longueur. Ce qui manque prolonge le mur, sous un seul « Annuler ».
+      */
+      /** Le bout de ce mur d'où part le trait. */
+      const boutDe = (w: WallSeg): 'a' | 'b' | null =>
+        Math.hypot(w.a.x - a.x, w.a.z - a.z) < 1e-3 ? 'a' : Math.hypot(w.b.x - a.x, w.b.z - a.z) < 1e-3 ? 'b' : null;
+      // Une part posée avant celle-ci a pu recoudre le plan : le mur prolongé se retrouve alors par son bout.
+      const hote = opts?.suite
+        ? (murs.find((w) => w.id === opts.suite && boutDe(w)) ??
+           murs.find((w) => boutDe(w) && pointOnSeg(w[boutDe(w)!], w[boutDe(w) === 'a' ? 'b' : 'a'], b).dist < 2e-3))
+        : undefined;
+      let manque = opts?.reste ? null : ceQuiManque(murs, a, b, e, opts?.duTrace);
+      if (!manque) {
+        trait = [a, b];
+        if (!hote) a = versLAxe(a);
+        b = versLAxe(b);
+        // Un bout de trait posé le long d'un mur : ses deux bouts tombent au même point de l'axe.
+        if (Math.hypot(b.x - a.x, b.z - a.z) < ECLAT) return undefined;
+        // Ses bouts ramenés sur un mur, le trait peut en longer un autre.
+        if (!opts?.reste) manque = ceQuiManque(murs, a, b, e, opts?.duTrace);
+      }
+      if (manque) {
+        pushHistory('addWall');
+        // Le mur de départ, allongé pour faire le coin (`prolonge`), va jusqu'à l'axe de celui qu'on longe.
+        if (prolonge) {
+          const coin = { ...prolonge, [prolonge.a === depart!.a ? 'b' : 'a']: manque.bouts[0] } as WallSeg;
+          set({ walls: st.walls.map((w) => (w.id === coin.id ? coin : w)), dirty: true });
+        }
+        // Retracé d'un bout à l'autre, un muret devient un mur, et la cloison
+        // entre deux pièces réunies les sépare de nouveau. Un bout de trait
+        // posé dessus ne change rien.
+        const releves = new Map<string, WallSeg>();
+        for (const { mur, de, a: fin } of manque.couverts) {
+          if (!(mur.nonSeparateur || mur.height < h - 0.01) || ![mur.a, mur.b].every((p) => pointOnSeg(p, de, fin).dist < 0.05)) continue;
+          releves.set(mur.id, { ...aCetteHauteur(mur, Math.max(h, mur.height)), nonSeparateur: undefined });
+        }
+        if (releves.size > 0) set({ walls: get().walls.map((w) => releves.get(w.id) ?? w), dirty: true });
+        const dehors = suiteDuGeste;
+        suiteDuGeste = true;
+        let neuf: string | undefined;
+        try {
+          for (const p of manque.parts) {
+            neuf = get().addWallBetween(p.a, p.b, { epaisseur: e, duTrace: true, reste: true, suite: p.suite?.id }) ?? neuf;
+          }
+          if (manque.couverts.some(({ mur }) => mur.nonSeparateur && releves.has(mur.id))) redetecterUnNiveau(n, false);
+        } finally {
+          suiteDuGeste = dehors;
+        }
+        return neuf ?? manque.couverts[0].mur.id;
+      }
+      // Un trait de quelques centimètres, en travers d'un mur : ses deux bouts y tombent.
       const dessous = prolonge
         ? undefined
-        : st.walls.find(
-            (w) =>
-              w.type === 'wall' &&
-              niveauDe(w) === n &&
-              pointOnSeg(a, w.a, w.b).dist < 0.02 &&
-              pointOnSeg(b, w.a, w.b).dist < 0.02,
-          );
-      // Retracé d'un bout à l'autre, un muret devient un mur, et la cloison
-      // entre deux pièces réunies les sépare de nouveau. Un bout de trait posé
-      // dessus ne change rien.
-      if (
-        dessous &&
-        (dessous.nonSeparateur || dessous.height < h - 0.01) &&
-        [dessous.a, dessous.b].every((p) => pointOnSeg(p, a, b).dist < 0.05)
-      ) {
-        pushHistory('addWall');
-        const haut = Math.max(h, dessous.height);
-        set({
-          walls: st.walls.map((w) =>
-            w.id === dessous.id ? { ...aCetteHauteur(w, haut), nonSeparateur: undefined } : w,
-          ),
-          dirty: true,
-        });
-        if (dessous.nonSeparateur) redetecterUnNiveau(n, false);
-      }
+        : murs.find((w) => pointOnSeg(a, w.a, w.b).dist < 0.02 && pointOnSeg(b, w.a, w.b).dist < 0.02);
       if (dessous) return dessous.id;
       pushHistory('addWall');
       /** Les murs de son niveau que touche ce bout. */
@@ -9327,30 +9430,59 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const dansUnReleve = roomParts(chezLui.walls, chezLui.rooms).some(
         (p) => p.surface?.exact && !estDessine(p.walls) && pointInPolygon(auMilieu, p.surface.pts),
       );
-      set({
-        walls: [
-          ...(prolonge ? st.walls.map((w) => (w.id === prolonge!.id ? prolonge! : w)) : st.walls),
-          {
-            id,
-            type: 'wall',
-            a,
-            b,
-            height: h,
-            yCenter: solDuNiveau(st.walls, n) + h / 2,
-            // Il naît à l'étage où l'on travaille : voir `addRoomBox`.
-            niveau: depart?.niveau ?? st.niveauCourant,
-            ...groupe,
-            // Tracé à la main : voir `WallSeg.auNu`.
-            ...(dansUnReleve ? { deuxFaces: true } : { auNu: true }),
-            ...(e && e > 0 && Math.abs(e - WALL_T) > 1e-6
-              ? { epaisseur: Math.min(Math.max(e, 0.03), 0.6) }
-              : {}),
-          },
-        ],
-        dirty: true,
-      });
+      const neuf: WallSeg = {
+        id,
+        type: 'wall',
+        a,
+        b,
+        height: h,
+        yCenter: solDuNiveau(st.walls, n) + h / 2,
+        // Il naît à l'étage où l'on travaille : voir `addRoomBox`.
+        niveau: depart?.niveau ?? st.niveauCourant,
+        ...groupe,
+        // Tracé à la main : voir `WallSeg.auNu`.
+        ...(dansUnReleve ? { deuxFaces: true } : { auNu: true }),
+        ...(e && e > 0 && Math.abs(e - WALL_T) > 1e-6
+          ? { epaisseur: Math.min(Math.max(e, 0.03), 0.6) }
+          : {}),
+      };
+      if (hote) {
+        /*
+          LA SUITE D'UN MUR EN A LE CORPS : sa hauteur, son épaisseur, sa face.
+          Par un bout libre, c'est lui qui s'allonge, et ce qu'il porte reste à
+          sa place. À un angle, ou pour un mur relevé, dont l'image tient à sa
+          longueur, un second morceau le continue.
+        */
+        const face = coteDeLaFace(st.walls, hote);
+        const tenu = face ? { auNu: undefined, vu: face, faceTenue: true } : {};
+        const libre =
+          !duReleve(hote.id) && !hote.texture && !hote.orthos &&
+          !murs.some((w) => w !== hote && pointOnSeg(a, w.a, w.b).dist < 0.02);
+        if (libre) {
+          id = hote.id;
+          const duDebut = boutDe(hote) === 'a';
+          const gagne = duDebut ? Math.hypot(b.x - a.x, b.z - a.z) : 0;
+          const glisser = <T extends { wallId: string; along: number }>(l: T[]) =>
+            gagne > 0 && l.some((x) => x.wallId === id) ? l.map((x) => (x.wallId === id ? { ...x, along: x.along + gagne } : x)) : l;
+          set({
+            walls: st.walls.map((w) => (w === hote ? { ...w, ...tenu, [duDebut ? 'a' : 'b']: b } : w)),
+            fixtures: glisser(st.fixtures),
+            photos: glisser(st.photos),
+            dirty: true,
+          });
+        } else {
+          const { height, yCenter, epaisseur, nature, color, auNu, deuxFaces, vu, faceTenue } = hote;
+          const corps = { height, yCenter, epaisseur, nature, color, auNu, deuxFaces, vu, faceTenue, ...tenu };
+          set({ walls: [...st.walls, { ...neuf, ...corps, ...(hote.roomId ? { roomId: hote.roomId } : {}) }], dirty: true });
+        }
+      } else {
+        set({
+          walls: [...(prolonge ? st.walls.map((w) => (w.id === prolonge!.id ? prolonge! : w)) : st.walls), neuf],
+          dirty: true,
+        });
+      }
       // Posé à « Cloison · 7 cm » : il se dessine en cloison (`devinerNature`).
-      if (e && e > 0) set({ walls: devinerLesNatures(get().walls, new Set([id])) });
+      if (e && e > 0 && !hote) set({ walls: devinerLesNatures(get().walls, new Set([id])) });
       /*
         LE MUR QUI REFERME UNE PIÈCE LA FAIT APPARAÎTRE — revue « Hugo » :
         les deux pans de la cloison de sa salle d'eau posés, le plan disait
@@ -9547,7 +9679,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({ rooms: s.rooms.map((r) => (r.id === lui.roomId ? { ...r, name: nomLibre } : r)) });
     },
 
-    comblerTrou: (trou) => {
+    comblerTrou: rangeApres<Parameters<ScanState['comblerTrou']>, void>((trou) => {
       const st = get();
       const ecart = Math.hypot(trou.b.x - trou.a.x, trou.b.z - trou.a.z);
       if (ecart < 0.02) return;
@@ -9616,7 +9748,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       // Le contour s'est refermé : la pièce se relit, sous le même « Annuler ».
       redetecterUnNiveau(n, false);
-    },
+    }),
 
     /*
       TIRER UNE PIECE AU DOIGT — releve du patron : « a la selection d'une
@@ -9708,7 +9840,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return id;
     },
 
-    poserUnePiece: (largeur, profondeur, nom, ou = {}) => {
+    poserUnePiece: rangeApres<Parameters<ScanState['poserUnePiece']>, ReturnType<ScanState['poserUnePiece']>>((largeur, profondeur, nom, ou = {}) => {
       const plan = planDuNiveau();
       // La première du niveau : d'aplomb sur celui du dessous, et rien à quoi s'accrocher.
       if (!plan.walls.some((w) => w.type === 'wall')) {
@@ -9838,7 +9970,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!id) return null;
       percerLaPiece(id);
       return id;
-    },
+    }),
 
     /*
       « PAS DE BOUTON VALIDER » — deja tranche pour les meubles, et la regle
@@ -9941,7 +10073,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return roomId;
     },
 
-    addRoomBox: (largeur, profondeur, nom, contreWallId, opts) => {
+    addRoomBox: rangeApres<Parameters<ScanState['addRoomBox']>, ReturnType<ScanState['addRoomBox']>>((largeur, profondeur, nom, contreWallId, opts) => {
       const st = get();
       nom = nomDePieceLibre(nom ?? '', st.rooms.map((r) => r.name), NOM_PIECE_MAX);
       pushHistory('addRoom');
@@ -10237,7 +10369,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dirty: true,
       });
       return roomId;
-    },
+    }),
 
     addFixture: (kind, wallId, at, cote, hauteur) => {
       const st = get();
