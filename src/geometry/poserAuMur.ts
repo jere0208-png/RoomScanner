@@ -422,6 +422,33 @@ export function placeLaPlusProche(
   return mieux && { x: mieux.x, y: mieux.y };
 }
 
+// ------------------------------------------------------------- ce qu'il porte
+
+/** Ce qu'un objet porte, vu de face : la lampe d'une étagère. `de` : où est l'étagère quand ils y sont. */
+export interface Charge {
+  de: Pose;
+  boites: Pose[];
+}
+
+/**
+ * CE QU'IL PORTE PASSE AVEC LUI : ce qui gênerait la lampe gêne l'étagère, décalé de
+ * l'une à l'autre ; et le plafond descend de ce qui dépasse. Un voisin déjà mordu ne
+ * retient pas : on doit pouvoir s'en dégager.
+ */
+function avecLaCharge(face: FaceDePose, c: Cotes, obstacles: Repere[], charge?: Charge): { face: FaceDePose; obstacles: Repere[] } {
+  if (!charge || charge.boites.length === 0) return { face, obstacles };
+  const { de } = charge;
+  const depart = { ...c, x: de.x, y: de.y };
+  const plus = charge.boites.flatMap((b) => {
+    const [dx, dy] = [b.x - de.x, b.y - de.y];
+    return obstacles
+      .map((o) => ({ ...o, x0: o.x0 - dx - (b.w - c.w) / 2, x1: o.x1 - dx + (b.w - c.w) / 2, y0: o.y0 - dy - b.h + c.h, y1: o.y1 - dy }))
+      .filter((o) => tientLa(face, depart, [o]) || !tientLa(face, depart, []));
+  });
+  const depasse = Math.max(0, ...charge.boites.map((b) => b.y + b.h - de.y - c.h));
+  return { face: { ...face, plafond: face.plafond.map((p) => ({ ...p, h: p.h - depasse })) }, obstacles: [...obstacles, ...plus] };
+}
+
 // --------------------------------------------------------------- les aimants
 
 export interface Aimant {
@@ -566,14 +593,16 @@ export function glisserAuMur(
     habituelle?: number;
     /** L'objet qu'on déplace, s'il est déjà sur le plan. */
     sauf?: string;
+    charge?: Charge;
   },
 ): Glisse | null {
   const autres = o.sauf ? reperes.filter((r) => r.id !== o.sauf) : reperes;
   const obstacles = obstaclesPour(autres, c.d);
-  const p0 = placeLaPlusProche(face, c, voulu, obstacles, o.depuis);
+  const avec = avecLaCharge(face, c, obstacles, o.charge);
+  const p0 = placeLaPlusProche(avec.face, c, voulu, avec.obstacles, o.depuis);
   if (!p0) return null;
   const butee = Math.abs(p0.x - voulu.x) > 0.001 || Math.abs(p0.y - voulu.y) > 0.001;
-  const bon = (x: number, y: number) => tientLa(face, { ...c, x, y }, obstacles);
+  const bon = (x: number, y: number) => tientLa(avec.face, { ...c, x, y }, avec.obstacles);
   const aimants = aimantsDuMur(face, { ...c, ...p0 }, autres, obstacles, o.habituelle);
   let { x, y } = p0;
   const ax = attire(aimants, 'x', x, o.seuil, o.tenu?.x).find((a) => bon(a.v, y));
@@ -615,13 +644,14 @@ function plusGrandRond(tient: (w: number) => boolean, min: number, max: number):
  * libre : « Place libre : 90 cm ».
  */
 export function premierePlace(
-  face: FaceDePose,
+  mur: FaceDePose,
   c: Cotes,
   voulu: Place,
   reperes: Repere[],
   reglage?: { min: number; rond?: boolean },
+  charge?: Charge,
 ): { pose: Pose; raccourcie: boolean } | { pose: null; libre: number } {
-  const obstacles = obstaclesPour(reperes, c.d);
+  const { face, obstacles } = avecLaCharge(mur, c, obstaclesPour(reperes, c.d), charge);
   const p = placeLaPlusProche(face, c, voulu, obstacles);
   if (p) return { pose: { ...c, ...p }, raccourcie: false };
   const large = (w: number) => {
@@ -716,18 +746,21 @@ export function ecrireUneDistance(
   cle: CleDeDistance,
   valeur: number,
   reperes: Repere[],
-  o: { sauf?: string; min?: number; max?: number; rond?: boolean } = {},
+  o: { sauf?: string; min?: number; max?: number; rond?: boolean; charge?: Charge } = {},
 ): { pose: Pose } | { auPlus: number } | { auMoins: number } {
   const obstacles = obstaclesPour(reperes, p.d, o.sauf);
   const b = bords(face, p, obstacles);
+  // La distance se compte du même bord ; ce qu'il porte peut l'arrêter plus tôt.
+  const avec = avecLaCharge(face, p, obstacles, o.charge);
+  const b2 = bords(avec.face, p, avec.obstacles);
   // Le centimètre écrit vaut le millimètre près : un mur de 2,999 m reçoit « 3 m ».
   const dans = (min: number, max: number, faire: (v: number) => Pose) => {
     if (valeur > max + 0.005) return { auPlus: Math.floor(max * 100 + 0.5) / 100 };
     if (valeur < min - 0.005) return { auMoins: Math.ceil(min * 100 - 0.5) / 100 };
     return { pose: faire(entre(valeur, min, max)) };
   };
-  if (cle === 'gauche') return dans(0, Math.max(0, b.d - b.g - p.w), (v) => ({ ...p, x: b.g + v + p.w / 2 }));
-  if (cle === 'droite') return dans(0, Math.max(0, b.d - b.g - p.w), (v) => ({ ...p, x: b.d - v - p.w / 2 }));
+  if (cle === 'gauche') return dans(b2.g - b.g, Math.max(0, b2.d - b.g - p.w), (v) => ({ ...p, x: b.g + v + p.w / 2 }));
+  if (cle === 'droite') return dans(b.d - b2.d, Math.max(0, b.d - b2.g - p.w), (v) => ({ ...p, x: b.d - v - p.w / 2 }));
   if (cle === 'longueur') {
     const large = (w: number): Pose => {
       // Elle s'allonge vers la droite, puis reprend à gauche ce qui manque.
@@ -739,8 +772,8 @@ export function ecrireUneDistance(
   }
   // La hauteur : entre ce qui est dessous et ce qui est dessus, à l'aplomb.
   const [x0, x1] = [p.x - p.w / 2, p.x + p.w / 2];
-  let [bas, haut] = [0, plafondSur(face, x0, x1)];
-  for (const r of obstacles) {
+  let [bas, haut] = [0, plafondSur(avec.face, x0, x1)];
+  for (const r of avec.obstacles) {
     if (r.x1 <= x0 + JEU || r.x0 >= x1 - JEU) continue;
     if (r.y1 <= p.y + JEU) bas = Math.max(bas, r.y1);
     else if (r.y0 >= p.y + p.h - JEU) haut = Math.min(haut, r.y0);

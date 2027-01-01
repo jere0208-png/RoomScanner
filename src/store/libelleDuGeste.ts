@@ -19,6 +19,7 @@ import { accorder, avecArticle, motDeLaPose, type CatalogItem } from '../geometr
 import { nomDuMeuble } from '../geometry/furniture';
 import { nomDansLaPile, type PiecesNommees } from '../geometry/empiles';
 import { posesSur } from '../geometry/posesSurMeubles';
+import { sousLePlanDeTravail } from '../geometry/cuisineDessinee';
 import { siegesDeLaTable } from '../geometry/tablee';
 import { astuce } from '../ui/astuce';
 import { pluriel } from '../ui/mots';
@@ -226,13 +227,27 @@ export function phraseDuRetrait(partis: readonly ObjectData[], { tous, sol, room
  * Un petit objet dit sur quoi ; au sol, qu'il se glisse. `piece` : vide dans
  * un plan d'une seule pièce.
  */
-export function phraseDeLaPose(item: Pick<CatalogItem, 'key' | 'label'>, piece: string, pose?: { sur: ObjectData | null }): string {
+export function phraseDeLaPose(item: Pick<CatalogItem, 'key' | 'label'>, piece: string, pose?: { sur: ObjectData | null; tous?: readonly ObjectData[]; sol?: number }): string {
   const chez = piece ? ` : ${piece}` : '';
   if (!pose) return `${motDeLaPose(item)}${chez}`;
   const { sur } = pose;
-  if (sur) return `${motDeLaPose(item)} sur ${sur.nom ? `« ${sur.nom} »` : avecArticle(nomDuMeuble(sur), 'le')}${chez}`;
+  if (sur) {
+    // Le lave-linge de la cuisine ne se voit pas : on voit le plan de travail qui le couvre.
+    const dessus = sousLePlanDeTravail(sur, pose.tous ?? [sur], pose.sol ?? 0) ? 'Plan de travail' : nomDuMeuble(sur);
+    return `${motDeLaPose(item)} sur ${sur.nom ? `« ${sur.nom} »` : avecArticle(dessus, 'le')}${chez}`;
+  }
   const mot = accorder('posé', item.label);
   return `${motDeLaPose(item)} au sol${chez}. Glissez-${mot.endsWith('s') ? 'les' : mot === 'posée' ? 'la' : 'le'} sur un meuble.`;
+}
+
+/** Ce que leur meuble a laissé par terre : on ne le cherche pas. Le nom d'un seul, le nombre de plusieurs. */
+export function phraseDeLaChute(objets: readonly ObjectData[]): string {
+  if (objets.length !== 1) return `${objets.length} objets posés au sol, faute de place.`;
+  const [o] = objets;
+  return o.nom ? `« ${o.nom} » posé au sol, faute de place.` : `${motDeLaPose({ key: o.modele ?? '', label: nomDuMeuble(o) })} au sol, faute de place.`;
+}
+export function direLaChute(objets: readonly ObjectData[]): void {
+  if (objets.length > 0) astuce(phraseDeLaChute(objets), { icone: 'meubles', famille: 'historique' });
 }
 
 /**

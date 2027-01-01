@@ -22,7 +22,7 @@ const FOND = mixHex('#8CC4F0', '#FFFFFF', 0.55);
 const options = (p: PlanPret, mur: string) => ({
   palette: { ...MAQUETTE, wallInside: mur, door: '#E0A040', window: '#8CC4F0', passage: '#4A7BD0' },
   colorOpenings: false, showSurfaces: true, showTextures: true, floors: {}, rooms: p.rooms, fixtures: p.fixtures, ceiling: p.ceiling,
-  matieres: matieresDesSols(p.rooms as never), plinthes: plinthesDesPieces(p.rooms as never), peintures: {}, sols: {}, accents: {},
+  matieres: matieresDesSols(p.rooms as never), plinthes: plinthesDesPieces(p.rooms as never), peintures: Object.fromEntries((p.rooms as { id: string; peinture?: string }[]).flatMap((r) => (r.peinture ? [[r.id, r.peinture]] : []))), sols: {}, accents: {},
 });
 
 export function visite(p: PlanPret) {
@@ -38,7 +38,24 @@ export function maquette(p: PlanPret) {
   return { maillage: m.maillage, orientes: m.orientes, ecorche: m.ecorche, legers: m.legers, aretes: m.aretes, sols: m.sols, fond: '#FFFFFF',
     meubles: maillageDesMeubles(meubles ?? [], [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], RAIL_VIDE), true), ...(ouvrages ?? [])], false) };
 }
-export const logement = (cle: string): PlanPret => (cle === 'exemple' ? appartementExemple() : logementPret(cle as CleDeLogement));
+/**
+ * LES CAS DE LA LUMIÈRE, en une ligne de quatre pièces : un séjour très vitré, une chambre aux murs foncés,
+ * un bureau aux murs vifs, une petite salle d'eau sans fenêtre.
+ */
+function casDeLumiere(): PlanPret {
+  const p = assembler({
+    walls: couperLesMurs([porteur(mur('n', 0, 0, 13.6, 0)), porteur(mur('e', 13.6, 0, 13.6, 4)), porteur(mur('s', 13.6, 4, 0, 4)), porteur(mur('o', 0, 4, 0, 0)), mur('c1', 5, 0, 5, 4), mur('c2', 8.5, 0, 8.5, 4), mur('c3', 11.8, 0, 11.8, 4)]),
+    openings: [baie('f1', 'window', 0.4, 0, 2.6, 0, 2.2, 0), baie('f2', 'window', 2.9, 0, 4.7, 0, 2.2, 0), baie('f3', 'window', 0, 3.2, 0, 0.8, 2.2, 0), baie('f4', 'window', 6.1, 0, 7.4, 0, 1.35, 0.9), baie('f5', 'window', 9.5, 0, 10.7, 0, 1.35, 0.9),
+      baie('p1', 'door', 5, 2.9, 5, 3.73, 2.04), baie('p2', 'door', 8.5, 2.9, 8.5, 3.73, 2.04), baie('p3', 'door', 11.8, 2.9, 11.8, 3.73, 2.04)],
+    portes: {}, pieces: [{ nom: 'Séjour', kind: 'living' as never, ici: { x: 2.5, z: 2 } }, { nom: 'Chambre', kind: 'bedroom' as never, ici: { x: 6.7, z: 2 } }, { nom: 'Bureau', kind: 'office' as never, ici: { x: 10, z: 2 } }, { nom: 'Salle d’eau', kind: 'bathroom' as never, ici: { x: 12.7, z: 2 } }],
+    objects: [meuble('canape3', 3.2, 3.45, 2), meuble('tableBasse', 3, 2.2), meuble('tapisUni', 3, 2.2), meuble('lit140', 7.3, 1.9, 1), meuble('bureau', 10.2, 3.6, 2), meuble('fauteuil', 9.2, 1, 0), meuble('meubleVasque', 12.7, 0.33), meuble('wcSuspendu', 13.2, 2.2, 1)],
+    plafond: [[2.5, 2], [6.7, 2], [10.2, 2], [12.7, 2]].map(([x, z], k) => ({ id: `l${k}`, kind: 'dcl' as never, at: { x, z } })),
+  });
+  const peints: Record<string, string> = { Chambre: '#2F4A3E', Bureau: '#D9622B' };
+  for (const r of p.rooms as { name: string; peinture?: string }[]) r.peinture = peints[r.name];
+  return p;
+}
+export const logement = (cle: string): PlanPret => (cle === 'exemple' ? appartementExemple() : cle === 'cas' ? casDeLumiere() : logementPret(cle as CleDeLogement));
 export const articles = () => CATALOG_ITEMS.map((i) => ({ cle: i.key, nom: i.label, categorie: i.category, w: i.w, d: i.d, h: i.h, base: i.base ?? 0 }));
 
 /** L'article au milieu d'un mur de 5 m (ou de quoi le loger), la fenêtre à sa gauche. `carrele` : une pièce d'eau. */

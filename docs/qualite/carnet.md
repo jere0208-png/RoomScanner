@@ -774,3 +774,13 @@ La vitesse, 01/01/2027 (`tour8/vitesse`). Temps du processeur, banc web ; rien n
 8. « Décorer » ne fait plus tourner la maquette qu'il couvre (4 boucles, puis 2). Le gain en temps n'est pas établi : 88 puis 65 dans une série, 97 puis 92 dans l'autre. Le commit f339f2a n'en cite qu'une, et son « 57 > 1 » du catalogue se lit 71 > 0.
 9. Un mur touché dans « Décorer » l'emporte sur tout mouvement de caméra en cours (`vueVisee`, `murdepuisleplan`).
 10. Pour mesurer : le temps processeur des traces, pas `longtask`, que la charge de la machine gonfle quatre à neuf fois.
+
+La lumière et la profondeur de la visite, 01/01/2027 (`tour8/lumiere`). Jugé sur images du banc natif (simulateur, branche `essai/lumiere`), pas sur un iPhone. Ce qu'il faut savoir avant d'y toucher :
+1. Tout se règle en tête de `RoomScanJour.m`, une ligne par effet. La pièce paraissait dessinée parce que le fond de lumière (`FOND`) était égal partout et que le blanc saturait trop tôt (`QUART`, `COURBE`).
+2. Le soleil ne se mélange plus au jour : il est dans la quatrième valeur de l'image, le nuanceur l'ajoute par-dessus avec un bord net. Une lampe allumée ne le noie plus.
+3. Un tapis est un meuble, il ne lit pas l'image du sol : il reçoit le soleil par une petite carte vue de dessus (`soleilVuDeDessus`). Un canapé ou un lit au soleil ne l'ont pas encore.
+4. Une pièce sans fenêtre garde un fond plus fort (`FOND_CLOS`, `SANS_JOUR`). Baisser `SANS_JOUR` à 0,015 creuse toutes les pièces, mais les blancs virent au gris.
+5. Une porte, une vasque, une façade laquée (code 8) se creusent moins (`CREUX_LAQUE`, `MODELE_LAQUE`), sinon elles sortent grises. Le plafond aussi (`CREUX_PLAFOND`), sinon il y a de la suie au-dessus d'une hotte.
+6. Les mêmes sommes sont écrites deux fois, en Swift et dans `rendu-visite.js` : `jourvisite` compare la force du soleil et l'or des lampes, pas le reste.
+7. Essayé et laissé : un relief d'enduit sur les murs, invisible à deux mètres ou sale de près.
+8. Banc : `node tools/rendu3d/banc.js --sortie <dossier> logements cas` montre séjour vitré, murs foncés, murs vifs, salle d'eau sans fenêtre.
