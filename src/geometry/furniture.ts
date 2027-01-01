@@ -415,15 +415,15 @@ function nomParLaForme(
   if (cuisine) {
     if (h >= 1.8) return 'Colonne';
     if (h >= 0.7 && h <= 1.05 && d >= 0.45 && (o.base ?? 0) < 0.3) return 'Meuble bas';
-    if (h <= 1.0 && d < 0.45) return 'Meuble haut';
+    if (h <= 1.0 && d < 0.45 && (o.base ?? 1) >= 0.3) return 'Meuble haut';
     return null;
   }
   if (piece === 'bathroom') return 'Meuble de salle de bain';
   if (h >= 1.5 && d >= 0.45) return 'Armoire';
   if (h >= 1.2 && d < 0.45) return 'Bibliothèque';
   if (piece === 'bedroom' && w <= 0.6 && h <= 0.75) return 'Chevet';
-  if (h <= 0.65 && w >= 1.1 && (piece === 'living' || !piece)) return 'Meuble TV';
-  if (h >= 0.7 && h <= 1.3) return piece === 'bedroom' ? 'Commode' : piece === 'living' || piece === 'dining' ? 'Buffet' : null;
+  if (h >= 0.2 && h <= 0.65 && w >= 1.1 && (piece === 'living' || !piece)) return 'Meuble TV';
+  // À hauteur de commode, il reste « Rangement » : le nom voté pour ce qui n'est pas dans une cuisine.
   return null;
 }
 

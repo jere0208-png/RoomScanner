@@ -54,16 +54,17 @@ it('un meuble verrouillé part d’un appui ; « Annuler » le rend, verrou comp
   expect(useAlerte.getState().courante).toBeNull();
   expect(la(ids[0])).toBeUndefined();
   const dit = useAstuce.getState().courante!;
-  expect([dit.texte, dit.action?.label]).toEqual(['Meuble verrouillé retiré.', 'Annuler']);
+  expect([dit.texte, dit.action?.label]).toEqual([expect.stringMatching(/ verrouillée? retirée?\.$/), 'Annuler']);
   act(() => dit.action!.faire());
   expect(estVerrouille(la(ids[0]))).toBe(true);
 });
 
-it('un meuble libre part sans un mot, comme avant', () => {
+it('un meuble libre part sans question, et se dit lui aussi', () => {
   act(() => editeur().props.onSelectObject(ids[1]));
   appuyer('Retirer le meuble');
   expect(la(ids[1])).toBeUndefined();
-  expect([useAlerte.getState().courante, useAstuce.getState().courante]).toEqual([null, null]);
+  expect([useAlerte.getState().courante, useAstuce.getState().courante?.action?.label]).toEqual([null, 'Annuler']);
+  expect(useAstuce.getState().courante!.texte).not.toContain('verrouillé');
 });
 
 it('plusieurs d’un coup : le message compte ceux qui étaient verrouillés, et tout revient', () => {

@@ -151,7 +151,7 @@ describe('un nom posé sur un meuble', () => {
     });
     act(() => t().findAllByType(View)[0].props.onLayout?.({ nativeEvent: { layout: { width: 390, height: 560 } } }));
     // Du dessous vers le dessus : la cible du nom, le lit, la couche des appareils.
-    return t().findAll((n) => n.props.testID === 'doigt-nom-r1' || n.props.accessibilityLabel === 'Meuble Lit' || n.type === FixtureLayer)
+    return t().findAll((n) => n.props.testID === 'doigt-nom-r1' || /^Meuble Lit/.test(n.props.accessibilityLabel ?? '') || n.type === FixtureLayer)
       .map((n) => (n.type === FixtureLayer ? 'appareils' : n.props.testID ? 'nom' : 'lit')).filter((x, i, l) => x !== l[i - 1]);
   };
   const nom = () => t().findAll((n) => n.props.testID === 'doigt-nom-r1' && typeof n.props.onPress === 'function')[0].props;
