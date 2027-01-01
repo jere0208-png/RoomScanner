@@ -296,24 +296,24 @@ La seule question possible : une boîte de 30 à 50 cm, au ras de la baie et de 
 
 ## Le radiateur et la marche (tour 8)
 
-**Le radiateur** (`src/geometry/radiateurs.ts`, banc `tools/epreuves/radiateurs.ts`) sort de `devants`, déjà reçu. Une face plane et d'aplomb, 5,5 à 15 cm devant le mur, 5 à 25 cm au-dessus du sol, sommet sous 1,10 m, et ses bords VUS : le mur nu d'un côté au moins, le mur juste au-dessus. Un bord caché n'est pas un bord : on ne pose rien plutôt qu'une largeur inventée. Il devient un meuble du relevé ; `r.radiateurs` garde les écartés avec leur `raison`.
+**Le radiateur** (`src/geometry/radiateurs.ts`, banc `tools/epreuves/radiateurs.ts`) sort de `devants`, déjà reçu. Une face plane et d'aplomb, 5,5 à 15 cm devant le mur, 5 à 25 cm au-dessus du sol, sommet sous 1,10 m, et ses quatre bords VUS : le mur dessous, juste au-dessus, d'un côté au moins. Un bord caché n'est pas un bord : on ne pose rien plutôt qu'une taille inventée. Il devient un meuble du relevé ; `r.radiateurs` garde les écartés avec leur `raison`.
 
-Dix pièces par case :
+LE PREMIER VRAI RELEVÉ (01/01/2027, un séjour meublé, dix murs) : 0 posé, 3 volumes écartés (deux qui montent, un trop haut). Son mur nu tremble de 25 mm par carreau de 20 cm ; notre bruit « fort », de 15. Nos scènes étaient trop propres : avec ce tremblement, 4 faux sur 150, tous posés au sol et lus comme accrochés. Corrigé, puis rejugé sur des graines neuves, nos volumes recouverts du tremblement du vrai relevé (épreuve privée, hors du dépôt) :
 
-| Vrais posés, sur 10 | bruit faible | moyen | fort |
-|---|---|---|---|
-| Panneau sous la fenêtre | 10 | 10 | 8 |
-| Panneau ailleurs | 10 | 9 | 5 |
-| Convecteur | 9 | 9 | 7 |
-| Rideaux ouverts de chaque côté | 8 | 5 | 4 |
-| Fonte (presque toujours plus de 15 cm) | 0 | — | — |
-| Sous un bureau | 0 | — | — |
+| Cent deux pièces par case | posés |
+|---|---|
+| Panneau sous la fenêtre | 75 |
+| Convecteur | 65 |
+| Panneau ailleurs | 61 |
+| Rideaux ouverts de chaque côté | 36 |
+| Fonte (presque toujours plus de 15 cm), sous un bureau | 1 et 1 |
+| Vingt-cinq pièges (allège, rideau, tissu, tête de lit, meubles bas, consoles, plinthe, coffrage, canapé, porte-serviettes, casier, carton, étagère…) | **0 faux sur 2 550** |
 
-Pièges (allège, rideau, tissu, tête de lit, meubles bas, consoles, plinthe, coffrage, canapé, porte-serviettes, carton, étagère…) : 0 faux sur 580 pièces. Deux séries de graines neuves ont chacune montré un faux au bruit fort (un porte-serviettes, un casier à chaussures), à un centimètre des limites : elles laissent maintenant la place de l'erreur de lecture, 1,7 cm en avancée et 7 en hauteur. Nos pièces sont inventées : le contre-expert doit essayer les siennes.
+Dans le dépôt, `vrai relevé` est le niveau de bruit le plus proche ; il ondule encore trois fois moins que le vrai.
 
 **La marche** (`src/geometry/marches.ts`) sort de `sols[].y`, si le pied des murs confirme. Cent logements par case, graines neuves : bruit faible, 100 justes sur 100 ; moyen, 92 à 100 (une seule à plus de 6 cm de la vraie hauteur) ; fort, 69 à 88 (1 à 12 à plus de 6 cm, le reste tu). Dix pièges, trois bruits : 0 marche inventée sur 3 000. Sous 30 cm, si le plafond monte autant que le sol, on se tait : une dérive du scan a la même forme.
 
-**Ce que seul un iPhone dira** : si le maillage garde une tôle à 10 cm du mur, et si RoomPlan fait partir les murs du sol de leur pièce. Sinon le radiateur et la marche manquent, ils ne s'inventent pas.
+**Ce que seul un iPhone dira** : un relevé AVEC un radiateur (une tôle blanche et luisante rend-elle ses points ?), et un relevé avec une marche : sur le premier, d'un seul tenant, tous les murs partent du sol ; avec deux sols, on ne sait pas. Sinon le radiateur et la marche manquent, ils ne s'inventent pas.
 
 ## Fait le 30/12/2026
 1. LE RELIEF DEMANDÉ (`RoomScanRelief.swift`, règle pure dans `RoomScanReliefRegle.swift`). Dès iOS 17, à chaque départ de RoomPlan (début, reprise, pièce de plus), sans réinitialiser le suivi. Trois relances au plus pour tout le relevé. Retour au scan d'avant : iPhone chaud, moins de 300 Mo de mémoire deux secondes de suite, suivi jamais revenu en 15 s, caméra sous 20 images/s trois mesures de suite, session tombée, app fermée pendant un scan. Le maillage déjà relevé est gardé.
