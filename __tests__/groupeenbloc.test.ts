@@ -120,6 +120,23 @@ it('dans un angle, il touche les deux murs', () => {
   }
 });
 
+it('sous le doigt déjà, avant le lâcher : les écarts restent, et personne n’est dans le mur', () => {
+  /*
+    Vu au banc : le doigt dans le mur, chaque meuble se dessinait retenu pour
+    soi. Les chaises se serraient, puis tout se rouvrait au lâcher.
+  */
+  poser(REPAS());
+  for (let i = 1; i <= 13; i++) st().deplacerMeubles(TOUS, -0.2 * i, 0.05 * i, { depuis: depart });
+  expect(vide(TOUS, 'w')).toBeLessThan(0.01);
+  const d = { x: ou('t').x - depart.t.x, z: ou('t').z - depart.t.z };
+  for (const id of TOUS) {
+    expect(ou(id).x - depart[id].x).toBeCloseTo(d.x, 6);
+    expect(poserLibre(ou(id), { width: objet(id).width, depth: objet(id).depth, yaw: 0 }, MURS, facesDesMurs(MURS)).valide).toBe(true);
+  }
+  // Et il a glissé le long du mur, avec le doigt.
+  expect(d.z).toBeCloseTo(0.65, 2);
+});
+
 it('un meuble laissé là l’arrête aussi', () => {
   poser([...REPAS(), meuble('lit', 'lit140', 3, 5)]);
   glisser(TOUS, 0, 0.9);
