@@ -26,7 +26,7 @@ import {
   type ElecIssue,
   type RoomInput,
 } from './nfc15100';
-import { circuitsDuLogement, surfaceDuLogement, tableauDeReference } from './tableauFini';
+import { circuitsDuLogement, piecesComprises, surfaceDuLogement, tableauDeReference } from './tableauFini';
 import type { CeilingFixture } from './ceiling';
 import type { Fixture } from './electrical';
 import type { ObjectData } from 'react-native-room-scan';
@@ -80,6 +80,7 @@ export function placerAuxNiveaux(
       ),
       p,
       x.objects,
+      rooms,
     );
     parts.push(...p);
     entrees.push(...e);
@@ -180,14 +181,14 @@ export function constatsDuLogement(tout: {
   const { walls, openings, rooms, fixtures, objects, ceiling } = tout;
   // Rien de posé dans la maison : la norme n'a encore rien à en dire.
   if (fixtures.length + ceiling.length === 0) return [];
-  const logement = { ...logementEntier(rooms, fixtures, ceiling), rangees: rangeesDuTableau(tout) };
+  const logement = { ...logementEntier(piecesComprises(walls, rooms, objects), fixtures, ceiling), rangees: rangeesDuTableau(tout) };
   const dits = new Set<string>();
   const constats = niveauxPresents(walls, rooms)
     .sort((a, b) => a - b)
     .flatMap((n) => {
       const x = filtrerAuNiveau({ walls, openings, rooms, fixtures, objects, ceiling, photos: [] }, n);
       const nommees = x.rooms.map((r) => ({ ...r, name: r.name ?? '' }));
-      const entrees = avecEauRelevee(roomInputsOf(nommees, roomParts(x.walls, nommees)), x.objects);
+      const entrees = avecEauRelevee(roomInputsOf(nommees, roomParts(x.walls, nommees), x.objects, rooms), x.objects);
       const placement = fixturePlacement(x.fixtures, x.walls, entrees);
       return checkElectrical(
         entrees,
@@ -195,7 +196,7 @@ export function constatsDuLogement(tout: {
         wallToRooms(entrees),
         placement,
         volumesDesAppareils(x.walls, nommees, x.fixtures, placement, x.objects, x.ceiling),
-        plansDeTravailParMur(x.walls, nommees, x.objects),
+        plansDeTravailParMur(x.walls, entrees, x.objects),
         x.ceiling,
         { walls: x.walls, openings: x.openings },
         logement,

@@ -25,7 +25,7 @@ export function installer(plan: PlanDuBanc, plafond: CeilingFixture[] = []): Ins
   const id = (p: string) => `${p}-${++n}`;
   const base = { rooms, walls: plan.walls, openings: plan.openings, objects: plan.objects, id };
   const pose = poserAuxNormes({ ...base, fixtures: plan.fixtures, ceiling: plafond, placement: fixturePlacement(plan.fixtures, plan.walls, rooms) } as never);
-  const plans = plansDeTravailParMur(plan.walls, plan.rooms, plan.objects);
+  const plans = plansDeTravailParMur(plan.walls, rooms, plan.objects);
   const murs = wallToRooms(rooms);
   const verifier = (fx: Fixture[], cl: CeilingFixture[]) => {
     const place = fixturePlacement(fx, plan.walls, rooms);

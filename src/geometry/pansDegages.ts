@@ -12,7 +12,7 @@
 import { FIXTURES, type Fixture } from './electrical';
 import { centreDe, derriereUnePorte, devantLeMur, dessusDe, empriseAuMur, lireLeMur, surLeMur, type MeublePose } from './faitsDePiece';
 import { estGardeCorps, pointOnSeg, solDesMurs, type Pt, type WallSeg } from './floorplan';
-import { roomUse, type RoomInput } from './nfc15100';
+import { usageDe, type RoomInput } from './nfc15100';
 import { battantsDesPortes, type Battant } from './passage';
 
 type Piece = RoomInput & { interieur: Pt };
@@ -108,7 +108,7 @@ function entrees(l: Logement): WallSeg[] {
 
 /** Où l'on cherche le tableau, dans l'ordre. `null` : jamais là. */
 function rangDuTableau(r: Piece): number | null {
-  const use = roomUse(r.name, r.kind);
+  const use = usageDe(r);
   // La chambre : on n'y réveille personne pour réarmer un disjoncteur. L'usage, pas la norme.
   if (use === 'exterieur' || use === 'sdb' || use === 'wc' || use === 'chambre') return null;
   if (use === 'circulation') return 0;
@@ -145,7 +145,7 @@ export function placeDuTableau(l: Logement, roomId?: string): { pan: Pan } | { p
  */
 export function placeDuLaveLinge(l: Logement, height: number, permis: (room: Piece, pan: Pan) => boolean): Pan | null {
   const battants = battantsDesPortes(l.openings, l.walls, l.rooms);
-  const rang = (r: Piece) => (/buanderie|cellier|garage|local/i.test(r.name) ? 0 : roomUse(r.name, r.kind) === 'sdb' ? 1 : null);
+  const rang = (r: Piece) => (/buanderie|cellier|garage|local/i.test(r.name) ? 0 : usageDe(r) === 'sdb' ? 1 : null);
   let mieux: { note: number; pan: Pan } | null = null as { note: number; pan: Pan } | null;
   for (const r of l.rooms) {
     const n = rang(r);

@@ -216,7 +216,7 @@ export const logementPret = (cle: CleDeLogement): PlanPret =>
     const plan = logementNu(cle);
     const { walls, openings, rooms, objects } = plan;
     const parts = roomParts(walls, rooms);
-    const pieces = roomInputsOf(rooms, parts).map((r) => ({
+    const pieces = roomInputsOf(rooms, parts, objects).map((r) => ({
       ...r,
       interieur: parts.find((p) => p.roomId === r.id)?.labelAt ?? { x: 0, z: 0 },
     }));
@@ -225,7 +225,7 @@ export const logementPret = (cle: CleDeLogement): PlanPret =>
     const id = (prefixe: string) => `${cle}-${prefixe}-${++n}`;
     const base = { rooms: pieces, walls, openings, objects: objects as never, id };
     const pose = poserAuxNormes({ ...base, fixtures: [], ceiling: [], placement: new Map() });
-    const travail = plansDeTravailParMur(walls, rooms, objects);
+    const travail = plansDeTravailParMur(walls, pieces, objects);
     const suite = completerAuxNormes({ ...base, fixtures: pose.fixtures, ceiling: pose.ceiling }, (fx, cl) =>
       checkElectrical(pieces, fx, wallToRooms(pieces), fixturePlacement(fx, walls, pieces), undefined, travail, cl, { walls, openings }),
     );

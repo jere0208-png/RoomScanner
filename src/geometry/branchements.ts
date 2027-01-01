@@ -145,7 +145,8 @@ export function brancher(o: Appareil, murs: readonly WallSeg[], objets: readonly
         const h = FIXTURES.prise20.std;
         // Une machine sur l'autre : la prise serait dans son dos, elle passe à côté.
         const libres = (dessus < h ? dedans(h, 'dessus') : []).filter((p) => !couvert(p));
-        return [...libres, ...aCote(h).filter((p) => !couvert(p)), ...dedans(h, 'dessus')];
+        // Sous une fenêtre, rien à 1,10 m : en bas, derrière elle, et on la tire.
+        return [...libres, ...aCote(h).filter((p) => !couvert(p)), ...dedans(h, 'dessus'), ...dedans(BAS), ...aCote(BAS)];
       }
       case 'PL':
         return dedans(FIXTURES.prise32.std);

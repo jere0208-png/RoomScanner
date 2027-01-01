@@ -391,9 +391,11 @@ const styles = getStyles(c);
     () => fixturePlacement(fixtures, walls, roomInputsOf(rooms, parts)),
     [fixtures, walls, rooms, parts],
   );
+  /** Les pièces de ce niveau, comprises par ce qu'elles contiennent et par le logement entier. */
+  const comprises = useMemo(() => marquerCuisines(rooms, parts, objects, toutesLesPieces), [rooms, parts, objects, toutesLesPieces]);
   const cheminements = useMemo(
-    () => planRoutes(walls, marquerCuisines(rooms, parts, objects), parts, fixtures, placement, ceiling, openings, reperes),
-    [walls, rooms, parts, objects, fixtures, placement, ceiling, openings, reperes],
+    () => planRoutes(walls, comprises, parts, fixtures, placement, ceiling, openings, reperes),
+    [walls, comprises, parts, fixtures, placement, ceiling, openings, reperes],
   );
   /**
    * Le nom de chaque appareil : « Séjour, mur nord — Prise plinthe 2 ».
@@ -411,9 +413,9 @@ const styles = getStyles(c);
         Object.fromEntries(rooms.map((r) => [r.id, r.name])),
         new Map(parts.map((p) => [p.roomId, p.labelAt])),
         north,
-        plansDeTravailParMur(walls, rooms, objects),
+        plansDeTravailParMur(walls, comprises, objects),
       ),
-    [fixtures, walls, placement, rooms, parts, north, objects],
+    [fixtures, walls, placement, rooms, comprises, parts, north, objects],
   );
   /**
    * CE QUI EST COCHÉ QUAND ON ARRIVE — relevé du patron : « dans l'export
@@ -477,7 +479,7 @@ const styles = getStyles(c);
                   Object.fromEntries(x.rooms.map((r) => [r.id, r.name])),
                   new Map(p.map((q) => [q.roomId, q.labelAt])),
                   north,
-                  plansDeTravailParMur(x.walls, x.rooms, x.objects),
+                  plansDeTravailParMur(x.walls, marquerCuisines(x.rooms, p, x.objects, toutesLesPieces), x.objects),
                 ),
               ];
             }),
@@ -487,7 +489,7 @@ const styles = getStyles(c);
     }
     if (fixtures.length === 0) return null;
     const list = materialList(
-      marquerCuisines(roomInputsOf(rooms, parts), parts, objects),
+      marquerCuisines(roomInputsOf(rooms, parts), parts, objects, toutesLesPieces),
       fixtures,
       wallToRooms(roomInputsOf(rooms, parts)),
       placement,

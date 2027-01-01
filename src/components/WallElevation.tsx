@@ -93,7 +93,8 @@ import {
   roomInputsOf,
   usageConnu,
   estCuisine,
-  roomUse,
+  marquerCuisines,
+  usageDe,
   wallToRooms,
 } from '../geometry/nfc15100';
 import { assignOpenings } from '../geometry/scene3d';
@@ -498,12 +499,12 @@ export function WallElevation({
   // Les plans de travail, comme au contrôle du plan : sans eux, la page du mur
   // déclarait la plaque d'une cuisine ouverte « hors cuisine ».
   const worktops = useMemo(
-    () => (modeElec ? plansDeTravailParMur(walls, rooms, objects) : undefined),
+    () => (modeElec ? plansDeTravailParMur(walls, marquerCuisines(rooms, roomParts(walls, rooms), objects), objects) : undefined),
     [modeElec, walls, rooms, objects],
   );
   const objectif = useMemo(() => {
     if (!normeParle) return null;
-    const inputs = roomInputsOf(rooms, roomParts(walls, rooms));
+    const inputs = roomInputsOf(rooms, roomParts(walls, rooms), objects);
     const w2r = wallToRooms(inputs);
     // Sur une cloison, la pièce de la face qu'on regarde — pas la première
     // trouvée : vue de la cuisine, la pastille comptait les socles du séjour.
@@ -512,8 +513,8 @@ export function WallElevation({
       inputs.find(r => r.id === vue && (w2r.get(wallId) ?? []).includes(r.id)) ??
       inputs.find(r => (w2r.get(wallId) ?? []).includes(r.id));
     if (!mien) return null;
-    const use = roomUse(mien.name, mien.kind);
-    const ouverte = use !== 'cuisine' && estCuisine(mien.name, mien.kind, piecesEquipees(inputs, worktops).has(mien.id));
+    const use = usageDe(mien);
+    const ouverte = use !== 'cuisine' && estCuisine(mien.name, mien.kind, piecesEquipees(inputs, worktops).has(mien.id), mien.usage);
     const req = exigencesDeLaPiece(use, mien.area, ouverte);
     if (req.socles === 0) return null;
     const pose = fixturePlacement(fixtures, walls, inputs);
@@ -526,7 +527,7 @@ export function WallElevation({
       c'est l'utilisateur qui arbitre entre deux vérités.
     */
     const poses =
-      avancementDesPieces(rooms, walls, fixtures).get(mien.id)?.poses ??
+      avancementDesPieces(inputs, walls, fixtures).get(mien.id)?.poses ??
       fixtures.reduce((n, f) => n + socles(f), 0);
     // Cuisine : ce sont les socles du plan de travail qui manquent en
     // premier, et ceux-là se posent à 1,10 m, pas en plinthe.
@@ -548,9 +549,9 @@ export function WallElevation({
         CONFORME, alors que la même pièce nommée « Chambre » en exige trois.
         Le relevé passait, le chantier non.
       */
-      inconnu: !usageConnu(mien.name, mien.kind),
+      inconnu: !mien.usage && !usageConnu(mien.name, mien.kind),
     };
-  }, [normeParle, rooms, walls, fixtures, wallId, wall, side, worktops]);
+  }, [normeParle, rooms, walls, fixtures, objects, wallId, wall, side, worktops]);
 
   /**
    * Les autres constats de la pièce — ceux que le bandeau d'objectif et
@@ -560,7 +561,7 @@ export function WallElevation({
    */
   const constats = useMemo(() => {
     if (!normeParle) return [];
-    const inputs = roomInputsOf(rooms, roomParts(walls, rooms));
+    const inputs = roomInputsOf(rooms, roomParts(walls, rooms), objects);
     const w2r = wallToRooms(inputs);
     const miens = w2r.get(wallId) ?? [];
     return checkElectrical(
@@ -578,7 +579,7 @@ export function WallElevation({
         !!i.roomId &&
         miens.includes(i.roomId),
     );
-  }, [normeParle, rooms, walls, fixtures, wallId, worktops]);
+  }, [normeParle, rooms, walls, objects, fixtures, wallId, worktops]);
 
   // ------------------------------------------------------------- échelle
   const H = wall?.height ?? 2.5;
