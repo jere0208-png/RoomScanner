@@ -1,6 +1,6 @@
 import json,sys
 V=open('tools/versions').read().split(); a,b=V[0],V[-1]
-def lire(v,l): return {(o['nom'],o['cond'],o['dit'],o['g']):o for o in map(json.loads,open(f'o/{v}.{l}.json'))}
+def lire(v,l): return {(o['nom'],o['cond'],o['dit'],o['g']):o for o in map(json.loads,(x for x in open(f'o/{v}.{l}.json') if x.strip()))}
 n=[0,0]
 for l in ('regler','voir'):
     A,B=lire(a,l),lire(b,l)

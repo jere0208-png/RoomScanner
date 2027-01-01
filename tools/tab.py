@@ -5,7 +5,7 @@ if args[0]=='-c': par=True; args=args[1:]
 T=[]; 
 for f in args:
     d={}
-    for l in open(f):
+    for l in (x for x in open(f) if x.strip()):
         o=json.loads(l); d[(o['nom'],o['cond'],o['dit'],o['g'])]=o
     T.append(d)
 ks=sorted({(k[0],k[1] if par else '') for d in T for k in d})
