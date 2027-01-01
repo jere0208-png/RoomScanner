@@ -13408,6 +13408,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // renommé ici et resté « Sans titre » au coffre serait introuvable
         // après une réinstallation.
         deposerPlusTard(st.currentSaveId);
+      } else if (st.walls.length > 0) {
+        // Nommé, un plan pas encore gardé (l'exemple, un logement tout prêt) est à quelqu'un.
+        set({ dirty: true });
       }
     },
 
