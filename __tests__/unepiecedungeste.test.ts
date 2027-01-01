@@ -252,6 +252,15 @@ describe('cas 6 : un côté tiré', () => {
     st().resizeRoomSide(id, 'largeur+', -2);
     expect(x('table') + 0.4).toBeLessThan(cadre('Chambre').x1 - 0.06);
   });
+  it('il s’arrête avant la porte et la fenêtre : rétrécie à fond, la pièce les garde, au même endroit', () => {
+    st().poserUnePiece(5, 4, 'Séjour');
+    st().poserUnePiece(3.4, 3, 'Chambre', { doigt: { x: 1.8, z: -3.6 } });
+    const avant = baiesDe('Chambre').map((o) => [o.id, o.a, o.b]);
+    expect(avant).toHaveLength(2);
+    for (const cote of ['largeur+', 'largeur-'] as const) st().resizeRoomSide(piece('Chambre').id, cote, -5);
+    expect(baiesDe('Chambre').map((o) => [o.id, o.a, o.b])).toEqual(avant);
+    expect(cotes('Chambre')).not.toBe('3.40 × 3.00');
+  });
   it('il s’arrête contre la pièce d’à côté, sans la pousser ni la recouvrir, et dit la limite', () => {
     const id = poser();
     const c = cadre('Chambre');

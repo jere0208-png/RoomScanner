@@ -137,6 +137,7 @@ describe('la rangée d’édition met le meuble avant l’appareil', () => {
         showCeiling={false}
         setShowCeiling={jest.fn()}
         onFixture={jest.fn()}
+        onPiece={jest.fn()}
         onFurniture={jest.fn()}
         onFurnitureOff={jest.fn()}
         seulGeste={jest.fn()}

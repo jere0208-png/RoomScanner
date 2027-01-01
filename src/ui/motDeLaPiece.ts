@@ -4,7 +4,9 @@
  * manque et qu'on attendait : des toilettes sans fenêtre n'ont rien d'étonnant.
  */
 import { perceeDans } from '../geometry/apresLeGeste';
+import { fenetresPour } from '../geometry/baiesDeLaPiece';
 import { niveauDe, type WallSeg } from '../geometry/floorplan';
+import { roomUse } from '../geometry/nfc15100';
 
 interface Plan {
   walls: WallSeg[];
@@ -36,13 +38,13 @@ const ACCORDS: [RegExp, string][] = [
 export function motDeLaPiece(
   nom: string,
   quoi: { accolee: boolean; porte: boolean; fenetre: boolean },
-  { seule = false, sansFenetre = false }: { seule?: boolean; sansFenetre?: boolean } = {},
+  { seule = false }: { seule?: boolean } = {},
 ): string {
   const accord = ACCORDS.find(([r]) => r.test(nom))?.[1];
   const mot = accord ? `${nom} ${accord}` : 'Pièce posée';
   if (seule) return mot;
   const la = accord === 'posés' ? 'les' : accord === 'posé' ? 'le' : 'la';
   if (!quoi.accolee) return `${mot} à côté. Glissez-${la} contre un mur.`;
-  const manque = [!quoi.porte && 'porte', !quoi.fenetre && !sansFenetre && 'fenêtre'].filter(Boolean);
+  const manque = [!quoi.porte && 'porte', !quoi.fenetre && fenetresPour(roomUse(nom), nom).length > 0 && 'fenêtre'].filter(Boolean);
   return manque.length > 0 ? `${mot}, sans ${manque.join(' ni ')}` : mot;
 }

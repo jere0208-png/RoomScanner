@@ -25,7 +25,7 @@
  */
 import { create } from 'zustand';
 import type { ObjectData } from 'react-native-room-scan';
-import { niveauDe, piecesSansNom, wallQuads, type PieceSansNom, type WallQuad, type WallSeg } from '../geometry/floorplan';
+import { niveauDe, piecesSansNom, wallQuads, type PieceSansNom, type Pt, type WallQuad, type WallSeg } from '../geometry/floorplan';
 import { finirLeGeste } from './geste';
 import {
   cloreLeGesteDansLHistorique,
@@ -146,6 +146,45 @@ export function volerLAction(
 }
 
 /**
+ * LA PIÈCE NEUVE AU BOUT DU DOIGT (choix 50) : elle sort du tiroir et n'est pas
+ * encore au plan. Rien du plan ne bouge sous elle ; un calque la dessine
+ * (`PieceNeuveEnVol`), là où le lâcher l'écrira, avec sa porte et sa fenêtre.
+ */
+export interface PieceAPoser {
+  nom: string;
+  contour: Pt[];
+  aire: number;
+  baies: { o: WallSeg; /** Elle bat vers la pièce neuve. */ chezElle: boolean }[];
+}
+
+export const usePieceAPoser = create<{ piece: PieceAPoser | null }>(() => ({ piece: null }));
+
+/** Montre ce que poserait `action`, à blanc ; sans elle, la pièce a quitté le plan. Rend `false` si rien ne se poserait. */
+export function volerLaPieceNeuve(action: ((st: ScanState) => void) | null): boolean {
+  const avant = useScanStore.getState();
+  const apres = action ? simuler(action) : null;
+  const neuve = apres?.rooms.find((r) => !avant.rooms.some((x) => x.id === r.id));
+  const surface =
+    apres && neuve
+      ? piecesSansNom(apres.walls.filter((w) => niveauDe(w) === avant.niveauCourant), apres.rooms).find((p) => p.roomId === neuve.id)?.surface
+      : null;
+  if (!apres || !neuve || !surface) {
+    if (usePieceAPoser.getState().piece) usePieceAPoser.setState({ piece: null });
+    return false;
+  }
+  const la = new Set(avant.openings.map((o) => o.id));
+  usePieceAPoser.setState({
+    piece: {
+      nom: neuve.name,
+      contour: surface.pts,
+      aire: surface.area,
+      baies: apres.openings.filter((o) => !la.has(o.id)).map((o) => ({ o, chezElle: o.roomId === neuve.id })),
+    },
+  });
+  return true;
+}
+
+/**
  * LE LÂCHER : le magasin reçoit l'action, une fois, et le vol se retire.
  *
  * Sans action (un geste qui n'a rien déplacé, un geste repris par le
@@ -163,6 +202,7 @@ export function atterrir(action?: (st: ScanState) => void): void {
     finirLeGeste();
   }
   if (usePlanEnVol.getState().plan !== null) usePlanEnVol.setState({ plan: null });
+  if (usePieceAPoser.getState().piece !== null) usePieceAPoser.setState({ piece: null });
 }
 
 /** Un geste est-il en vol ? */

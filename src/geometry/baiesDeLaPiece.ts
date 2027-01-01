@@ -58,10 +58,10 @@ const ON_PASSE_PAR: Record<RoomUse, number> = { circulation: 0, sejour: 1, cuisi
 export const passagePar = (u: RoomUse): number => ON_PASSE_PAR[u];
 
 /** La fenêtre qui convient : aucune aux toilettes, ni dans une entrée ou un couloir. */
-function fenetresPour(u: RoomUse, nom: string): CleModele[] {
+export function fenetresPour(u: RoomUse, nom: string): CleModele[] {
   if (u === 'wc' || u === 'circulation' || u === 'exterieur') return [];
   if (u === 'sdb') return ['un'];
-  if (/buanderie|cellier|dressing|placard|local/i.test(nom)) return [];
+  if (/buanderie|cellier|dressing|placard|local|garage|cave/i.test(nom)) return [];
   return ['deux', 'un'];
 }
 

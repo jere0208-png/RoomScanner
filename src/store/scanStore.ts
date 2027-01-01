@@ -123,7 +123,6 @@ import {
   snapToNeighbours,
   soudureAuBout,
   splitAtJunctions,
-  straightenWalls,
   toSegment,
   wallQuadsOf,
   wallRuns,
@@ -191,6 +190,7 @@ import {
 } from '../geometry/niche';
 import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
 import { aCote, estLibre, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
+import { mursDroits } from '../geometry/mursDroits';
 import { baiesDeLaPiece, passagePar } from '../geometry/baiesDeLaPiece';
 import { pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
@@ -8198,22 +8198,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Même clé que la redétection qui suit : les deux ne comptent que pour
       // une annulation, l'utilisateur n'a fait qu'un geste.
       pushHistory('redetect');
-      /*
-        JUSQU'À CE QUE ÇA TIENNE — revue « Camille » : la soudure des coins
-        qui suit le redressement rebiaisait le plan (1,95° → 2,29°), et il
-        fallait un second appui. On redresse et l'on soude jusqu'à ce que
-        plus rien ne bouge, trois fois au plus.
-      */
-      let droits = straightenWalls(jeu.walls);
-      for (let k = 0; k < 2; k++) {
-        const soudes = straightenWalls(weldCorners(droits));
-        const bouge = soudes.some((w, i) => {
-          const v = droits[i];
-          return !v || Math.hypot(w.a.x - v.a.x, w.a.z - v.a.z) > 1e-4 || Math.hypot(w.b.x - v.b.x, w.b.z - v.b.z) > 1e-4;
-        });
-        if (!bouge || soudes.length !== droits.length) break;
-        droits = soudes;
-      }
+      const droits = mursDroits(jeu.walls);
       /*
         LE PLAFOND PREND LE MÊME BLOC QUE SA PIÈCE — relevé du patron :
         « au redressage d'une pièce, les spots se décentrent ». Un spot est
@@ -8390,7 +8375,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const course = Math.min(courseDuBord(get().walls, murs, k, bord), MUR_MAX_M - taille);
       // Un meuble, au moins, doit y tenir ; et l'on n'y entre plus sous soixante centimètres.
       const meubles = get().objects.filter((o) => roomOf(o) === roomId).map((o) => demiEmprise(o, k) * 2);
-      const recul = Math.max(0, la - Math.max(0.6, ...meubles));
+      // Ni passer sur sa porte ou sa fenêtre : elles restent à la même distance de l'autre coin.
+      const duNiveau = get().walls.filter((w) => niveauDe(w) === niveauDe(murs[0]));
+      const coin = Math.max(...q.map((p) => p[k] * bord));
+      const baies = get()
+        .openings.filter((o) => murs.some((w) => Math.abs(w.a[k] - w.b[k]) > 0.1 && perceeDans(o, w, duNiveau)))
+        .map((o) => coin - Math.max(o.a[k] * bord, o.b[k] * bord) - 0.05);
+      const recul = Math.max(0, Math.min(la - Math.max(0.6, ...meubles), ...baies));
       return { max: la + course, min: la - recul, course, recul };
     },
 

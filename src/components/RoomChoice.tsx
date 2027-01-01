@@ -34,7 +34,7 @@ const fr = (v: number) => v.toFixed(2).replace('.', ',');
  * dessinent à la même échelle. C'est ce rapport de taille qui fait qu'on
  * voit la différence entre un dégagement et un séjour sans lire un chiffre.
  */
-function MiniPlan({
+export function MiniPlan({
   largeur,
   profondeur,
   echelle,
@@ -77,6 +77,15 @@ function MiniPlan({
         stroke={c.surface}
         strokeWidth={3}
       />
+    </Svg>
+  );
+}
+
+/** Ce qui n'a pas encore de forme : un cadre en tirets. */
+export function DessinSurMesure({ c, W, H }: { c: Palette; W: number; H: number }) {
+  return (
+    <Svg width={W} height={H}>
+      <Rect x={W * 0.17} y={H * 0.15} width={W * 0.66} height={H * 0.7} rx={2} fill="none" stroke={c.inkFaint} strokeWidth={2} strokeDasharray="5 4" />
     </Svg>
   );
 }
@@ -139,14 +148,17 @@ export function RoomChoice({
     1,
   );
   const echelle = (compact ? 36 : 46) / plusGrand;
-  const W = compact ? 76 : 92;
+  // Douze tuiles : sur un petit écran, quatre par rangée, et la page tient sans défiler.
+  const ecran = useWindowDimensions();
+  const quatre = compact && ecran.height < 700 && ecran.fontScale <= 1.05;
+  const W = quatre ? 60 : compact ? 76 : 92;
   const H = compact ? 44 : 58;
   return (
     <View style={styles.grille}>
       {modeles.map((m) => (
         <Presse
           key={m.nom}
-          style={[styles.carte, compact && styles.carteCompacte]}
+          style={[styles.carte, compact && styles.carteCompacte, quatre && styles.carteSerree]}
           accessibilityLabel={m.nom}
           onPress={() => onChoose(m)}>
           <MiniPlan
@@ -157,7 +169,7 @@ export function RoomChoice({
             W={W}
             H={H}
           />
-          <Text style={styles.nom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
+          <Text style={[styles.nom, quatre && styles.nomSerre]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
             {m.nom}
           </Text>
           <LigneDeTuile style={styles.cotes}>{`${fr(m.largeur)} × ${fr(m.profondeur)} m`}</LigneDeTuile>
@@ -169,26 +181,14 @@ export function RoomChoice({
         encore de forme, c'est à l'électricien de la donner.
       */}
       <Presse
-        style={[styles.carte, compact ? styles.carteCompacte : styles.carteLibre]}
+        style={[styles.carte, compact ? styles.carteCompacte : styles.carteLibre, quatre && styles.carteSerree]}
         accessibilityLabel="Sur mesure"
         onPress={onCustom}>
-        <Svg width={W} height={H}>
-          <Rect
-            x={W * 0.17}
-            y={H * 0.15}
-            width={W * 0.66}
-            height={H * 0.7}
-            rx={2}
-            fill="none"
-            stroke={c.inkFaint}
-            strokeWidth={2}
-            strokeDasharray="5 4"
-          />
-        </Svg>
-        <Text style={styles.nom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
+        <DessinSurMesure c={c} W={W} H={H} />
+        <Text style={[styles.nom, quatre && styles.nomSerre]} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
           Sur mesure
         </Text>
-        <LigneDeTuile style={styles.cotes}>À vos dimensions</LigneDeTuile>
+        <LigneDeTuile style={styles.cotes}>{quatre ? 'Vos cotes' : 'À vos dimensions'}</LigneDeTuile>
       </Presse>
     </View>
   );
@@ -217,8 +217,10 @@ const getStyles = themedStyles((c: Palette) => ({
   carteLibre: { backgroundColor: c.surface },
   // Trois par rangée quoi qu'il arrive, sans plancher de largeur.
   carteCompacte: { width: '30%' as const, minWidth: 0, paddingVertical: 8 },
+  carteSerree: { width: '22%' as const, paddingHorizontal: 2 },
   carteLogement: { paddingHorizontal: 2, paddingTop: 12 },
   nom: { color: c.ink, fontSize: 13.5, fontWeight: '600' as const, marginTop: 6 },
+  nomSerre: { fontSize: 12 },
   cotes: { color: c.inkFaint, fontSize: 11.5, fontWeight: '600' as const, textAlign: 'center' as const },
   // « 2 chambres · 64 m² » tient en entier, et les trois tuiles ont la même lettre.
   sous: { color: c.inkFaint, fontSize: 10, fontWeight: '600' as const, textAlign: 'center' as const },
