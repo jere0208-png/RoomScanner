@@ -697,3 +697,15 @@ Les plans abîmés, 01/01/2027 (`tour8/plans-abimes`). Un plan abîmé s'ouvre r
 5. Une liste qui n'en est plus une (`walls` en texte) laisse le plan « illisible », gardé tel quel. Une date illisible n'est pas réparée.
 6. Cuisine des formats 2 et 3 : redécoupée seulement si le plan vient d'un scan et n'a jamais été modifié (`createdAt` = `updatedAt`). Ailleurs rien ne dit quels meubles ont été rangés à la main. La hotte et la façade effacées par l'ancienne découpe ne reviennent pas.
 7. Épreuves : `plansrepares` (25 abîmes, cinq sortes de plans, d'ouvrir à exporter), `plansabimes` (chaque version). Un nouvel abîme s'ajoute en une ligne à la liste.
+
+Un petit objet sur un meuble, 01/01/2027 (`tour8/objets-poses`). Touché, il va au meuble qui l'attend ; glissé dessus, il s'y pose ; il le suit, et part avec lui. Ce qu'il faut savoir avant d'y toucher :
+1. Rien n'est enregistré : « posé » se lit à la géométrie (`posesSurMeubles`), comme les chaises d'une table. Le plateau se lit sur le modèle du meuble, vu du ciel, à 2 cm près : un meuble neuf au catalogue n'a rien à déclarer.
+2. Le suivi est à la porte du magasin (`set`, `emporterCeQuiEstPose`) : un geste neuf n'a rien à appeler. « Annuler » et « Refaire » passent à côté, par `rendreLEtat`.
+3. Un objet de plus : sa clé dans `POSABLES` (qui l'attend, dans l'ordre), son modèle dans `modelesPoses3d`, son symbole, son mot de recherche, et une place dans `OBJETS` de `objetsposes`.
+4. Une table de chevet de 46 cm tient une lampe, pas une lampe et des livres : le second descend au sol, et le message le dit. Des livres plus petits, ou la lampe qui se pousse, seraient plus généreux.
+5. Aux flèches, un objet au sol ne monte pas sur le meuble voisin : il le contourne. Au doigt, si.
+6. En « Décorer » face au mur, ce qui est posé sur une étagère tenue ne la suit qu'au lâcher (`useObjetsTenus`, `tour8/decorer-au-doigt`).
+7. Pas d'ombre sous l'objet tant que `tour8/realisme-suite` n'est pas réunie (`ombresPosees`).
+8. Un meuble choisi avant d'ouvrir le catalogue n'est pas préféré aux autres ; la pièce choisie, si.
+9. Bibliothèques, vitrines, réfrigérateurs hauts ne portent rien : au-delà de 1,75 m on ne voit plus l'objet. Poser DANS une bibliothèque reste à faire.
+10. Une télé relevée par le scan suit son meuble, mais reste si on le retire : c'est une mesure.

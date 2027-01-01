@@ -5,12 +5,13 @@
  * Tels qu'on les achète aujourd'hui, aux teintes qui servent déjà ailleurs :
  * un objet posé n'ajoute presque aucun appel de dessin à la pièce.
  */
-import { composer, deplacer, tourner, type Atelier } from './modeles3d';
+import { composer, deplacer, tourner, type Atelier, type Matiere } from './modeles3d';
 import { jonc, type Fabrique, type V3 } from './formes3d';
 import { ENCRE, TEINTES, tonDe } from './teintes';
 
 const ROUGE = '#B4483C';
 const JAUNE = '#E0B95A';
+const GRANNY = '#B9BE7C';
 const TIGE = TEINTES.vert[0];
 const LUEUR = '#FFF2D6';
 
@@ -84,12 +85,12 @@ const petitePlante: Fabrique = (a, { W, D, H }, c) => {
 };
 
 /** Un fruit : une boule un peu aplatie, sa queue. */
-function fruit(a: Atelier, [x, y, z]: V3, r: number, teinte: string) {
+function fruit(a: Atelier, [x, y, z]: V3, r: number, teinte: string, mat: Matiere = 'laque') {
   const profil = Array.from({ length: 8 }, (_, k): [number, number] => {
     const t = (k / 7) * Math.PI;
     return [Math.sin(t) * r, y - Math.cos(t) * r * 0.92 - (k === 7 ? r * 0.14 : 0)];
   });
-  a.tour(profil, x, z, 'laque', teinte, { seg: 12 });
+  a.tour(profil, x, z, mat, teinte, { seg: 12 });
   a.tube([x, y + r * 0.74, z], [x + 0.003, y + r * 1.1, z], 0.0016, 0.0014, 'bois', TEINTES.noyer, { seg: 4 });
 }
 
@@ -100,16 +101,17 @@ const corbeilleFruits: Fabrique = (a, { W, D, H }, c) => {
   a.tour([[0, 0], [R * 0.44, 0, true], [R * 0.5, 0.008], [R * 0.84, hc * 0.5], [R, hc, true], [R * 0.95, hc, true], [R * 0.78, hc * 0.54], [R * 0.4, 0.016], [0, 0.014]], 0, 0, 'bois', c.teinte ?? TEINTES.noyer, { seg: 32 });
   const r = Math.min(0.038, R * 0.26);
   const pas = R * 0.46;
-  const teintes = [ROUGE, '#4E8A5C*1.9', JAUNE, tonDe(ROUGE, 0.82), '#4E8A5C*1.6'];
-  for (let k = 0; k < 5; k++) fruit(a, [Math.cos(k * 1.257 + 0.3) * pas, hc * 0.5 + r * 0.9, Math.sin(k * 1.257 + 0.3) * pas], r, teintes[k]);
+  const teintes = [ROUGE, GRANNY, JAUNE, tonDe(ROUGE, 0.82), tonDe(GRANNY, 0.9)];
+  for (let k = 0; k < 5; k++) fruit(a, [Math.cos(k * 1.257 + 0.3) * pas, hc * 0.5 + r * 0.9, Math.sin(k * 1.257 + 0.3) * pas], r, teintes[k], k % 3 === 1 ? 'feuillage' : 'laque');
   fruit(a, [R * 0.05, Math.min(H - r * 1.15, hc * 0.5 + r * 2.4), R * 0.12], r, ROUGE);
-  // Deux bananes, couchées devant, côte à côte.
+  // Deux bananes, couchées devant, côte à côte : effilées aux deux bouts.
+  const gros = [0.0045, 0.0105, 0.0145, 0.0155, 0.0145, 0.0105, 0.0055];
   for (const k of [0, 1]) {
-    const arc = Array.from({ length: 6 }, (_, i): V3 => {
-      const t = -0.95 + (i / 5) * 1.9;
-      return [Math.sin(t) * R * 0.6, hc * 0.72 + Math.cos(t) * R * 0.16 + k * 0.004, -R * 0.3 - k * 0.03 - Math.cos(t) * 0.02];
+    const arc = gros.map((_, i): V3 => {
+      const t = -1 + i / 3;
+      return [t * R * 0.5 + k * 0.006, Math.min(H - 0.02, hc * 0.5 + r * 1.75) + (1 - t * t) * 0.012 - k * 0.006, -R * 0.3 - k * 0.028 - (1 - t * t) * 0.018];
     });
-    jonc(a, arc, 0.0145, 'laque', k ? tonDe(JAUNE, 0.93) : JAUNE, { seg: 7 });
+    for (let i = 0; i + 1 < arc.length; i++) a.tube(arc[i].map((v, q) => v - (arc[i + 1][q] - v) * 0.12) as V3, arc[i + 1], gros[i], gros[i + 1], 'laque', k ? tonDe(JAUNE, 0.93) : JAUNE, { seg: 8, bouts: i === 0 ? 'bas' : i === 5 ? 'haut' : 'aucun' });
   }
 };
 
@@ -149,12 +151,11 @@ const bouilloire: Fabrique = (a, { W, D, H }, c) => {
   // Le couvercle et son bouton.
   a.tour([[R * 0.6, H * 0.935], [R * 0.5, H * 0.962], [0, H * 0.968]], x0, 0, 'noir', TEINTES.noir, { seg: 20 });
   a.tour([[0.008, H * 0.96], [0.013, H * 0.985], [0.009, H], [0, H]], x0, 0, 'noir', TEINTES.noir, { seg: 12 });
-  // Le bec, pincé.
-  a.polygone([[x0 - R * 0.62, H * 0.9, -0.022], [x0 - R * 0.62, H * 0.9, 0.022], [-W / 2, H * 0.9, 0]], [0, 1, 0], mat, corps);
-  for (const s of [-1, 1]) a.polygone([[x0 - R * 0.62, H * 0.9, s * 0.022], [-W / 2, H * 0.9, 0], [x0 - R * 0.78, H * 0.7, 0]], [-0.5, -0.2, s], mat, corps);
+  // Le bec, qui s'affine.
+  a.tube([x0 - R * 0.6, H * 0.74, 0], [-W / 2 + 0.006, H * 0.885, 0], 0.021, 0.0095, mat, corps, { seg: 12, bouts: 'haut' });
   // La poignée, à droite.
   const xp = W / 2 - 0.011;
-  jonc(a, [[x0 + R * 0.62, H * 0.86, 0], [xp - 0.02, H * 0.88, 0], [xp, H * 0.78, 0], [xp, H * 0.38, 0], [xp - 0.016, H * 0.27, 0], [x0 + R * 0.86, H * 0.26, 0]], 0.0105, 'noir', TEINTES.noir, { seg: 8 });
+  jonc(a, [[x0 + R * 0.62, H * 0.86, 0], [xp - 0.022, H * 0.87, 0], [xp - 0.007, H * 0.84, 0], [xp, H * 0.77, 0], [xp, H * 0.4, 0], [xp - 0.006, H * 0.31, 0], [xp - 0.02, H * 0.265, 0], [x0 + R * 0.86, H * 0.25, 0]], 0.0105, 'noir', TEINTES.noir, { seg: 8 });
 };
 
 /** LE GRILLE-PAIN : deux fentes, son levier, son bouton ; une tranche qui dépasse. */
@@ -192,11 +193,11 @@ const bougies: Fabrique = (a, { W, D, H }, c) => {
 const cadrePose: Fabrique = (a, { W, D, H }, c) => {
   const pente = Math.atan2(D * 0.5, H);
   const h = H / Math.cos(pente) - 0.016 * Math.tan(pente) - 0.002;
-  a.avec(composer(deplacer(0, 0.001, -D / 2 + 0.002), tourner('x', pente)), () => {
+  a.avec(composer(deplacer(0, 0.0035, -D / 2 + 0.002), tourner('x', pente)), () => {
     const z = 0.016;
     const b = 0.014;
     const bois = c.teinte ?? TEINTES.chene;
-    for (const [x0, x1, y0, y1] of [[-W / 2, W / 2, 0, b], [-W / 2, W / 2, h - b, h], [-W / 2, -W / 2 + b, b, h - b], [W / 2 - b, W / 2, b, h - b]]) a.boite(x0, x1, y0, y1, 0, z, 'bois', bois, { r: 0.0035 });
+    for (const [x0, x1, y0, y1] of [[-W / 2, W / 2, 0, b], [-W / 2, W / 2, h - b, h], [-W / 2, -W / 2 + b, b, h - b], [W / 2 - b, W / 2, b, h - b]]) a.boite(x0, x1, y0, y1, 0, z, 'bois', bois, { r: 0.0012, seg: 1 });
     a.boite(-W / 2 + b, W / 2 - b, b, h - b, 0.006, 0.014, 'papier', TEINTES.linge);
     const m = Math.min(0.026, W * 0.16);
     const [x, y0, y1] = [W / 2 - b - m, b + m, h - b - m];
@@ -210,8 +211,8 @@ const cadrePose: Fabrique = (a, { W, D, H }, c) => {
     a.polygone(Array.from({ length: 14 }, (_, k): V3 => [x * 0.3 + Math.cos((k / 14) * Math.PI * 2) * s, de(0.72) + Math.sin((k / 14) * Math.PI * 2) * s, 0.0052]), [0, 0, -1], 'papier', TEINTES.livres[4]);
   });
   // La béquille, derrière.
-  a.polygone([[-0.02, 0, D / 2], [0.02, 0, D / 2], [0.014, H * 0.68, -D / 2 + D * 0.42], [-0.014, H * 0.68, -D / 2 + D * 0.42]], [0, 0.3, 1], 'noir', TEINTES.anthracite);
-  a.polygone([[-0.02, 0, D / 2 - 0.002], [0.02, 0, D / 2 - 0.002], [0.014, H * 0.68, -D / 2 + D * 0.42 - 0.002], [-0.014, H * 0.68, -D / 2 + D * 0.42 - 0.002]], [0, -0.3, -1], 'noir', TEINTES.anthracite);
+  a.polygone([[-0.02, 0, D / 2], [0.02, 0, D / 2], [0.014, H * 0.68, -D / 2 + D * 0.34 + 0.023], [-0.014, H * 0.68, -D / 2 + D * 0.34 + 0.023]], [0, 0.3, 1], 'noir', TEINTES.anthracite);
+  a.polygone([[-0.02, 0, D / 2 - 0.002], [0.02, 0, D / 2 - 0.002], [0.014, H * 0.68, -D / 2 + D * 0.34 + 0.021], [-0.014, H * 0.68, -D / 2 + D * 0.34 + 0.021]], [0, -0.3, -1], 'noir', TEINTES.anthracite);
 };
 
 /** L'ENCEINTE CONNECTÉE : un galet de tissu, son dessus tactile. */

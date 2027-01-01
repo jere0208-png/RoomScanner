@@ -31,7 +31,9 @@ interface Posable {
 }
 const TABLE_A_MANGER = /^(table(Repas|Ronde|Ovale|Extensible|Treteaux|Croisee|Metal|Cannelee|Marbre|Haute)|ilotRepas)/;
 const TABLE_BASSE = /^(tableBasse|tablesGigognes)/;
-const PLAN_DE_TRAVAIL = /^(meubleBas|meubleAngle|ilot|fourBas|lv|frigoBas|caveVin|evier)/;
+const PLAN_DE_TRAVAIL = /^(meubleBas|meubleAngle|ilot)/;
+/** Le plan de travail passe aussi au-dessus d'eux. */
+const SOUS_PLAN = /^(fourBas|lv|frigoBas|caveVin|evier)/;
 const BUFFET = /^(buffet|commode|console|casiers2)/;
 const CHEVET = /^(chevet|boutCanape)/;
 const BUREAU = /^(bureau|secretaire)/;
@@ -42,16 +44,16 @@ const POSABLES: Record<string, Posable> = {
   ecran: { chez: [BUREAU], dos: true },
   ordinateur: { chez: [BUREAU, TABLE_A_MANGER, TABLE_BASSE] },
   imprimante: { chez: [BUREAU, /^(caisson|casiers2|commode|buffet)/], dos: true },
-  microOndes: { chez: [PLAN_DE_TRAVAIL, /^desserte/, BUFFET], dos: true, libre: true },
-  machineCafe: { chez: [PLAN_DE_TRAVAIL, /^desserte/, BUFFET], dos: true },
-  bouilloire: { chez: [PLAN_DE_TRAVAIL, /^desserte/, BUFFET], dos: true },
-  grillePain: { chez: [PLAN_DE_TRAVAIL, /^desserte/, BUFFET], dos: true },
+  microOndes: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true, libre: true },
+  machineCafe: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true },
+  bouilloire: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true },
+  grillePain: { chez: [PLAN_DE_TRAVAIL, SOUS_PLAN, /^desserte/, BUFFET], dos: true },
   tvPied: { chez: [MEUBLE_TV, BUFFET], libre: true },
   barreDeSon: { chez: [MEUBLE_TV, BUFFET], libre: true },
   enceinte: { chez: [/^(buffet|commode|casiers)/, MEUBLE_TV, BUREAU, BUFFET], dos: true },
   vaseFleurs: { chez: [TABLE_A_MANGER, BUFFET, TABLE_BASSE] },
   petitePlante: { chez: [BUFFET, MEUBLE_TV, BUREAU, TABLE_BASSE, CHEVET] },
-  corbeilleFruits: { chez: [TABLE_A_MANGER, PLAN_DE_TRAVAIL] },
+  corbeilleFruits: { chez: [TABLE_A_MANGER, PLAN_DE_TRAVAIL, SOUS_PLAN] },
   livresPoses: { chez: [TABLE_BASSE, CHEVET, BUFFET, BUREAU] },
   bougies: { chez: [TABLE_BASSE, BUFFET, TABLE_A_MANGER, /^lavabo|Vasque$/] },
   cadrePose: { chez: [BUFFET, CHEVET, BUREAU], dos: true },
@@ -334,6 +336,24 @@ export function auPointSurUnMeuble(o: ObjectData, p: Pt, objets: readonly Object
   return Math.abs(dessousDe(o) - sol) < 1e-4 ? null : { objet: poser(o, centreDe(o), capDe(o), sol), sur: null };
 }
 
+/** Son rang parmi les meubles qui attendent cet objet : 0 pour le meilleur, -1 pour les autres. */
+function rangDe(quoi: Posable, m: ObjectData): number {
+  const vu = modeleVu(m) ?? '';
+  const k = quoi.chez.findIndex((r) => r.test(vu));
+  if (k >= 0) return k;
+  // Un relevé sans nom de modèle : sa hauteur et sa nature disent ce qu'il est.
+  if (!vu && /^(table|desk)$/i.test(m.category)) return quoi.chez.findIndex((r) => r === (m.height < 0.55 ? TABLE_BASSE : TABLE_A_MANGER) || r === BUREAU);
+  if (!vu && /^storage$/i.test(m.category)) return quoi.chez.findIndex((r) => r === BUFFET || r === PLAN_DE_TRAVAIL);
+  return -1;
+}
+
+/** Cette pièce a-t-elle un meuble qui attend cet article ? Le rang du meilleur, `Infinity` s'il n'y en a pas. */
+export function attenduIci(modele: string, duLieu: readonly ObjectData[]): number {
+  const quoi = POSABLES[modele];
+  const rangs = quoi ? duLieu.filter(peutPorter).map((m) => rangDe(quoi, m)).filter((k) => k >= 0) : [];
+  return Math.min(Infinity, ...rangs);
+}
+
 /**
  * TOUCHÉ AU CATALOGUE, SANS VISER : le meuble de la pièce qui l'attend. La
  * lampe va au chevet qui n'en a pas, la machine à café au plan de travail, les
@@ -342,19 +362,10 @@ export function auPointSurUnMeuble(o: ObjectData, p: Pt, objets: readonly Object
 export function surLeMeubleQuiLAttend(o: ObjectData, pres: Pt, duLieu: readonly ObjectData[], sol: number): { objet: ObjectData; sur: ObjectData } | null {
   const quoi = POSABLES[o.modele ?? ''];
   if (!quoi) return null;
-  const rang = (m: ObjectData) => {
-    const vu = modeleVu(m) ?? '';
-    const k = quoi.chez.findIndex((r) => r.test(vu));
-    if (k >= 0) return k;
-    // Un relevé sans nom de modèle : sa hauteur et sa nature disent ce qu'il est.
-    if (!vu && /^(table|desk)$/i.test(m.category)) return quoi.chez.findIndex((r) => r === (m.height < 0.55 ? TABLE_BASSE : TABLE_A_MANGER) || r === BUREAU);
-    if (!vu && /^storage$/i.test(m.category)) return quoi.chez.findIndex((r) => r === BUFFET || r === PLAN_DE_TRAVAIL);
-    return -1;
-  };
   const choix = duLieu
     .filter(peutPorter)
     .map((m) => {
-      const k = rang(m);
+      const k = rangDe(quoi, m);
       const la = posesSur(m, duLieu, sol);
       return { m, k: k < 0 ? quoi.chez.length : k, pareils: la.filter((x) => x.modele === o.modele).length, loin: Math.hypot(m.transform[12] - pres.x, m.transform[14] - pres.z) };
     })

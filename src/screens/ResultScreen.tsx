@@ -221,7 +221,7 @@ import {
   passageDuMeuble,
 } from '../geometry/passage';
 import { portesAScanner } from '../geometry/diagnosticPlan';
-import { porteurDe, sePose } from '../geometry/posesSurMeubles';
+import { attenduIci, porteurDe, porteurs, sePose } from '../geometry/posesSurMeubles';
 import { familleDeLaPiece, familleDuMeuble, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
 import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
@@ -3423,15 +3423,23 @@ export function ResultScreen() {
     const plan = viseurPlan.current?.cadrage() ?? null;
     const cadre = cadreVu.current;
     const choisie = pieceAMeubler ?? targetRoomId;
-    const cible = pieceDuMeuble(
-      possibles.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
-      {
-        famille: familleDuMeuble({ modele: item.key, category: item.category }),
-        choisie,
-        derniere: objects.find((o) => o.id === dernierMeuble.current)?.roomId ?? null,
-        vue: plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null,
-      },
-    );
+    const laPiece = (parmi: RoomPart[]) =>
+      pieceDuMeuble(
+        parmi.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
+        {
+          famille: familleDuMeuble({ modele: item.key, category: item.category }),
+          choisie,
+          derniere: objects.find((o) => o.id === dernierMeuble.current)?.roomId ?? null,
+          vue: plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null,
+        },
+      );
+    let cible = laPiece(possibles);
+    // Un petit objet va où un meuble l'attend : un vase, à la table, pas par terre dans la salle d'eau.
+    if (cible && cible.roomId !== choisie && sePose(item.key)) {
+      const rang = (p: RoomPart) => attenduIci(item.key, objects.filter((o) => o.roomId === p.roomId));
+      const mieux = Math.min(...possibles.map(rang));
+      if (rang(cible.part) === Infinity && mieux < Infinity) cible = laPiece(possibles.filter((p) => rang(p) === mieux)) ?? cible;
+    }
     if (cible) {
       poserDans(item, cible.part);
       // Une seule pièce : il ne pouvait aller nulle part ailleurs.
@@ -4235,26 +4243,26 @@ export function ResultScreen() {
     LES MEUBLES QUI SE CHEVAUCHENT, l'un au moins posé à la main — revue
     « Théo ». Le contrôle le dit, et le plan garde leur trait rouge.
   */
-  const chevauchements = useMemo(
-    () =>
-      meublesQuiSeChevauchent(
-        fige.objects.map((o) => {
-          const f = toFootprint(o);
-          return {
-            id: o.id,
-            cx: f.cx,
-            cz: f.cz,
-            width: f.width,
-            depth: f.depth,
-            yaw: f.yaw,
-            y0: f.yCenter - f.height / 2,
-            y1: f.yCenter + f.height / 2,
-            category: o.category,
-          };
-        }),
-      ).filter(([a, b]) => !duReleve(a) || !duReleve(b)),
-    [fige.objects],
-  );
+  const chevauchements = useMemo(() => {
+    // Posée à côté de la vasque, la bougie ne la chevauche pas (voir `posesSurMeubles`).
+    const portesPar = porteurs(fige.objects, solDesMurs(fige.walls));
+    return meublesQuiSeChevauchent(
+      fige.objects.map((o) => {
+        const f = toFootprint(o);
+        return {
+          id: o.id,
+          cx: f.cx,
+          cz: f.cz,
+          width: f.width,
+          depth: f.depth,
+          yaw: f.yaw,
+          y0: f.yCenter - f.height / 2,
+          y1: f.yCenter + f.height / 2,
+          category: o.category,
+        };
+      }),
+    ).filter(([a, b]) => (!duReleve(a) || !duReleve(b)) && portesPar.get(a) !== b && portesPar.get(b) !== a);
+  }, [fige.objects, fige.walls]);
   const meublesEnConflit = useMemo(() => new Set(chevauchements.flat()), [chevauchements]);
   const issues: Constat[] = useMemo(
     () => [

@@ -120,7 +120,7 @@ const MASCULINS = [
   'Meuble', 'Micro-ondes', 'Miroir', 'Panier', 'Parasol', 'Petit', 'Piano', 'Portant', 'Porte-parapluies',
   'Portemanteau', 'Pouf', 'Poêle', 'Radiateur', 'Réfrigérateur', 'Siège', 'Spa', 'Sèche-linge', 'Sèche-serviettes',
   'Tableau', 'Tabouret', 'Tapis', 'Transat', 'Triptyque', 'Ventilateur', 'Vestiaire', 'Vélo', 'WC', 'Écran',
-  'Établi', 'Étendoir', 'Évier', 'Îlot',
+  'Cadre', 'Grille-pain', 'Ordinateur', 'Établi', 'Étendoir', 'Évier', 'Îlot',
 ];
 
 describe('le message de la pose s’accorde', () => {
@@ -201,6 +201,23 @@ describe('sur l’écran', () => {
     prendre(catalogItem('lavabo')!);
     expect(meubles()[0].roomId).toBe('r1');
     expect(mot()!.texte).toBe('Lavabo posé : Chambre');
+  });
+
+  it('un petit objet va dans la pièce où un meuble l’attend, et le message dit lequel ; posé, il ne chevauche rien', () => {
+    ouvrir(T3);
+    prendre(catalogItem('tableRepas')!);
+    act(() => editeur().props.onSelectObject(null));
+    prendre(catalogItem('meubleVasque')!);
+    act(() => editeur().props.onSelectObject(null));
+    // Le dernier posé est dans la salle d'eau : le vase y allait par terre.
+    prendre(catalogItem('vaseFleurs')!);
+    expect([meubles()[2].roomId, mot()!.texte]).toEqual(['r0', 'Vase de fleurs posé sur la table à manger : Salon']);
+    act(() => editeur().props.onSelectRoom('r2'));
+    prendre(catalogItem('bougies')!);
+    expect([meubles()[3].roomId, mot()!.texte]).toEqual(['r2', 'Bougies posées sur le meuble vasque : Salle d’eau']);
+    act(() => jest.advanceTimersByTime(2000));
+    // Entre la vasque et le mur, plus bas que son bord : ce n'est pas un défaut du relevé.
+    expect([...editeur().props.meublesEnConflit]).toEqual([]);
   });
 
   it('le suivant suit le dernier posé, sauf quand sa famille dit le contraire', () => {
