@@ -80,12 +80,13 @@ import { Presse } from '../components/Presse';
 import { LampeBar } from '../components/LampeBar';
 import { estUneLampe, lesAppliques, lesLampes, nomDeLaLampe } from '../geometry/lampes';
 import { CeilingBar } from '../components/CeilingBar';
-import { ObjectBar } from '../components/ObjectBar';
+import { enParole, ObjectBar } from '../components/ObjectBar';
 import { SelectionMeublesBar } from '../components/SelectionMeublesBar';
 import { TraceMursBar, motDEpaisseur } from '../components/TraceMursBar';
 import { pointALaLongueur, type Accroche, type DepartDuMur, type Visee } from '../geometry/traceMurs';
 import { creerFilDuTrace } from '../ui/filDuTrace';
 import { estVerrouille } from '../geometry/alignement';
+import { avecSesChaises, sansLesChaises } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
 import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
@@ -242,7 +243,7 @@ import {
   pieceDuCote,
 } from '../geometry/electrical';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
+import { NOM_PIECE_MAX, cleDuDernierRetour, duReleve, meublesDuDernierRetour, niveauDeDepart, nomDeCopie, nomDePieceLibre, useScanStore, type TraceEnCours } from '../store/scanStore';
 import { useAccountStore, useImageSansLogo } from '../store/accountStore';
 import { demarrerComplement, demarrerEtage, lancerUnScan, recalculerLesPieces, refaireLeReleve, continuerAvecCePlan, reprendreLePlanDAvant } from '../native/useRoomScan';
 import { DiagnosticSheet, type Constat } from '../components/DiagnosticSheet';
@@ -294,7 +295,7 @@ import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
 import { leveePourLaFiche } from '../ui/leveePourLaFiche';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
-import { direLeRetour } from '../store/libelleDuGeste';
+import { direLeRetour, phraseDuRetrait } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
 type Tab = '2d' | '3d';
@@ -789,14 +790,13 @@ export function ResultScreen() {
     [meublesChoisisBruts, objects],
   );
   /**
-   * RETIRER UN MEUBLE VERROUILLÉ SE DIT, SANS DEMANDER — le verrou garde des
-   * gestes par accident ; toucher la corbeille n'en est pas un, et le message
-   * porte « Annuler », comme pour un mur.
+   * RETIRER UN MEUBLE SE DIT, SANS DEMANDER — verrouillé ou non : le message
+   * le nomme et porte « Annuler », comme pour un mur (voir `phraseDuRetrait`).
    */
-  const retirerLeMeuble = (id: string, retirer: () => void) => {
-    const verrouille = estVerrouille(objects.find((x) => x.id === id));
+  const retirerDesMeubles = (ids: string[], retirer: () => void) => {
+    const texte = phraseDuRetrait(objects.filter((o) => ids.includes(o.id)), { tous: objects, sol: solDesMurs(walls), rooms });
     retirer();
-    if (verrouille) direRetire('Meuble verrouillé retiré.');
+    direRetire(texte);
   };
 
   /**
@@ -3563,6 +3563,7 @@ export function ResultScreen() {
     const objet = objets.find((x) => x.id === o.id);
     const r = objet ? phraseDuRetenu(o, objet, v, objects, solDesMurs(walls), rooms) : null;
     setRetenu(r ? { ...r, objets } : null);
+    annoncer(r && enParole(r.par));
   };
   /** Le meuble haut au-dessus du bas, d'un appui : même largeur, mêmes bords. */
   const memeLargeur = (o: ObjectData) => {
@@ -5459,12 +5460,12 @@ export function ResultScreen() {
       setRetenu(null);
       // « Étage d'avant remplacé · Annuler » défaisait alors un relevé de plus.
       useAstuce.getState().oublierLesAnnulations();
-      direLeRetour('annule', cleDuDernierRetour());
+      direLeRetour('annule', cleDuDernierRetour(), meublesDuDernierRetour());
     },
     onRefaire: () => {
       if (trace && filDuTrace.refaire()) return;
       redo();
-      direLeRetour('retabli', cleDuDernierRetour());
+      direLeRetour('retabli', cleDuDernierRetour(), meublesDuDernierRetour());
     },
   };
   /*
@@ -6509,9 +6510,10 @@ export function ResultScreen() {
               if (meublesChoisis) {
                 // À plusieurs : toucher un meuble l'ajoute ou le retire.
                 if (!id) return;
-                const suite = meublesChoisis.includes(id)
-                  ? meublesChoisis.filter((x) => x !== id)
-                  : [...meublesChoisis, id];
+                // Une table vient et s'en va avec ses chaises ; une chaise se retire à part.
+                const avec = avecSesChaises(id, useScanStore.getState().objects);
+                const autres = meublesChoisis.filter((x) => !avec.includes(x));
+                const suite = meublesChoisis.includes(id) ? autres : [...autres, ...avec];
                 setMeublesChoisis(suite.length > 0 ? suite : null);
                 haptic('leger');
                 return;
@@ -7452,14 +7454,14 @@ export function ResultScreen() {
                       haptic('succes');
                     }),
                     geste('Choisir plusieurs meubles', 'Choisir\nplusieurs', SOLAIRES.selection, () => {
-                      setMeublesChoisis([selectedObject.id]);
+                      setMeublesChoisis(avecSesChaises(selectedObject.id, useScanStore.getState().objects));
                       setSelectedObjectId(null);
                       haptic('leger');
                     }),
                     geste('Mesures du meuble', 'Mesures', SOLAIRES.ruler, () => setObjDims(true)),
                     {
                       ...geste('Retirer le meuble', 'Retirer', SOLAIRES.supprimer, () =>
-                        retirerLeMeuble(selectedObject.id, () => {
+                        retirerDesMeubles([selectedObject.id], () => {
                           removeObject(selectedObject.id);
                           setSelectedObjectId(null);
                         }),
@@ -7695,6 +7697,7 @@ export function ResultScreen() {
         {vue === '2d' && editMode && meublesChoisis && meublesChoisis.length > 0 && !capturing && (
           <SelectionMeublesBar
             ids={meublesChoisis}
+            seuls={sansLesChaises(meublesChoisis, objects).length}
             styles={stylesBarres}
             palette={teinte}
             verrouilles={objects.filter((o) => meublesChoisis.includes(o.id) && estVerrouille(o)).length}
@@ -7717,13 +7720,9 @@ export function ResultScreen() {
                 .deplacerMeubles(meublesChoisis, (dx * c - dy * s) * PAS, (dx * s + dy * c) * PAS, { ranger: true });
             }}
             onRetirer={() => {
-              const n = meublesChoisis.length;
-              // Un meuble verrouillé ne part pas sans qu'on le dise : le message porte « Annuler ».
-              const v = objects.filter((o) => meublesChoisis.includes(o.id) && estVerrouille(o)).length;
-              useScanStore.getState().retirerLesMeubles(meublesChoisis);
+              retirerDesMeubles(meublesChoisis, () => useScanStore.getState().retirerLesMeubles(meublesChoisis));
               setMeublesChoisis(null);
               haptic('succes');
-              direRetire(`${pluriel(n, 'meuble retiré', 'meubles retirés')}${v > 0 ? `, dont ${pluriel(v, 'verrouillé')}` : ''}.`);
             }}
             onTerminer={() => setMeublesChoisis(null)}
           />

@@ -66,6 +66,7 @@ import {
   type WallQuad,
   type WallRun,
   type WallSeg,
+  niveauDe,
   pointOnSeg,
   epaisseurDe,
   facesDesMurs,
@@ -92,7 +93,7 @@ import {
   interiorSide,
   wallFace,
 } from '../geometry/electrical';
-import { frCategory, meridienneDe, symboleDuMeuble, traceFerme } from '../geometry/furniture';
+import { meridienneDe, symboleDuMeuble, traceFerme } from '../geometry/furniture';
 import { estUnCaisson } from '../geometry/caisson';
 import type { DepartDuMur, Visee } from '../geometry/traceMurs';
 import { CalqueTrace } from './CalqueTrace';
@@ -522,6 +523,7 @@ import {
   type EtiquetteMobile,
   type Place,
 } from '../geometry/cotes';
+import { astuce } from '../ui/astuce';
 import { haptic, releaseHaptic } from '../ui/haptic';
 import { creerSeuil, estUnGlissement, estUnTap, placeDuDoigt, torsionDuPincement, type PlaceDuDoigt } from '../ui/geste';
 import { dansLeCadre, type CadreEcran } from '../geometry/lacher';
@@ -531,6 +533,7 @@ import { ICONE_TOURNER } from '../ui/iconesOuvertures';
 import { useModeElec } from '../store/usage';
 import { reduireLesAnimations } from '../ui/useReduceMotion';
 import { frM2 } from '../ui/mots';
+import { TRAIT_PLEIN } from '../ui/traitPlein';
 import { Presse } from './Presse';
 import {
   BORNES_DES_MOTS,
@@ -4628,7 +4631,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const pile = objects.filter((o) => cibles.some((x) => x.meuble === o.id));
     const sol = solDesMurs(walls);
     const noms = nomsDeLaPile(pile, objects, sol, toutesLesPieces, tourDuPlan());
-    const poses = posesDeLaPile(pile, objects, walls);
+    const poses = posesDeLaPile(pile, objects, walls, toutesLesPieces);
     const rang = new Map(faceDeLaPile(pile, sol).map((b, i) => [b.id, i]));
     haptic('leger');
     setTenuSurLaCarte(null);
@@ -4713,6 +4716,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const o = objects.find((x) => x.id === selectedObjectId);
     return o && o.category !== 'tapis' && pileDuMeuble(o, objects).length > 1 ? o.id : null;
   }, [montre, objects, selectedObjectId]);
+  /** Ce que VoiceOver lit de chacun : le nom de sa fiche. */
+  const solDuPlan = useMemo(() => solDesMurs(walls), [walls]);
+  const nomsDesMeubles = useMemo(
+    () => new Map(objects.map((o) => [o.id, nomDansLaPile(o, objects, solDuPlan, toutesLesPieces)])),
+    [objects, solDuPlan, toutesLesPieces],
+  );
   const dessinerMeuble = useCallback((o: ObjectData, poseRefusee = false) => {
     if (!mTraits) return null;
     const f = footprintOf(o, partOf, facesPlan);
@@ -4787,9 +4796,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             tout ce qu'un plan dessine au-dessus de la coupe, et presque
             transparent — on voit le meuble qui est dessous.
           */
-          {...(estUnCaisson(o) && !(poseRefusee && o.id === selectedObjectId)
-            ? { strokeDasharray: '6 4' }
-            : {})}
+          strokeDasharray={estUnCaisson(o) && !(poseRefusee && o.id === selectedObjectId) ? '6 4' : TRAIT_PLEIN}
         />
         {estUnCaisson(o) && (
           // Et ses deux diagonales : le signe du volume en hauteur.
@@ -4866,9 +4873,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           </G>
         )}
         <CadreAViser
-          accessibilityLabel={`Autour du meuble ${frCategory(
-            f.category,
-          )}`}
+          accessibilityLabel={`Autour du meuble ${nomsDesMeubles.get(o.id)}`}
           x={-w / 2}
           y={-d / 2}
           width={w}
@@ -4889,7 +4894,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     );
   }, [
     mTraits, partOf, facesPlan, rotTraits, selectedObjectId, planElec, c, meublesEnConflit,
-    onSelectObject, prenable, meublesChoisis, montre, devant,
+    onSelectObject, prenable, meublesChoisis, montre, devant, nomsDesMeubles,
   ]);
 
   /*
@@ -5315,7 +5320,6 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
 
   const coucheDesPrises = useMemo(() => {
     if (!mTraits) return null;
-    const sol = solDesMurs(walls);
     return (
       <>
         {onSelectObject &&
@@ -5327,14 +5331,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               const ctr = mTraits.toPx({ x: f.cx, z: f.cz });
               const w = f.width * mTraits.scale;
               const d = f.depth * mTraits.scale;
-              // Dans une pile, VoiceOver disait deux fois « Meuble Rangement ».
-              const nom = nomDansLaPile(o, objects, sol, toutesLesPieces);
+              const nom = nomsDesMeubles.get(o.id) ?? '';
               return (
                 <Rect
                   key={`prise-${f.id}`}
                   // Sans lui, le meuble a un nom que VoiceOver ne trouve jamais. En lecture, vingt-six meubles sépareraient les pièces des boutons.
                   accessible={editable}
-                  accessibilityLabel={/^Meuble (haut|bas)$/.test(nom) ? nom : `Meuble ${frCategory(f.category)}`}
+                  accessibilityLabel={/^meuble /i.test(nom) ? nom : `Meuble ${nom}`}
                   x={-w / 2}
                   y={-d / 2}
                   width={w}
@@ -5353,7 +5356,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             })}
       </>
     );
-  }, [onSelectObject, prenable, editable, objects, walls, toutesLesPieces, partOf, facesPlan, mTraits, rotTraits]);
+  }, [onSelectObject, prenable, editable, objects, nomsDesMeubles, partOf, facesPlan, mTraits, rotTraits]);
 
   const coucheDesMassifs = useMemo(() => {
     if (!mTraits) return null;
@@ -5876,7 +5879,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                     fill="none"
                     stroke={choisie ? c.blue : bleuFenetre(c)}
                     strokeWidth={1}
-                    strokeDasharray={t.tirete ? '4,3' : undefined}
+                    strokeDasharray={t.tirete ? '4,3' : TRAIT_PLEIN}
                   />
                 ))}
                 {/* Le vitrage : deux traits serrés au cœur du mur. */}
@@ -5929,7 +5932,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       // Le caisson se lit en clair dans le noir du mur.
                       stroke={t.role === 'poche' ? c.surface : trait}
                       strokeWidth={t.role === 'course' ? 1 : 1.1}
-                      strokeDasharray={t.role === 'course' ? '4,3' : undefined}
+                      strokeDasharray={t.role === 'course' ? '4,3' : TRAIT_PLEIN}
                       fill={t.role === 'vantail' && o.type === 'door' ? c.surface : 'none'}
                     />
                   );
@@ -8635,7 +8638,7 @@ function DessinDuPoche({
                       fill="none"
                       stroke={r.contour}
                       strokeWidth={trait}
-                      strokeDasharray={r.tirets ? [5, 3] : undefined}
+                      strokeDasharray={r.tirets ? [5, 3] : TRAIT_PLEIN}
                     />
                   ))}
                   {m.boucles ? (
@@ -9655,6 +9658,8 @@ export function SideHandle({
   } | null>(null);
   /* Le verrou du slop : un tap sur la poignée ne déplace plus rien. */
   const seuil = useRef(creerSeuil()).current;
+  /** Les chaises de la table qu'on étire, lues à l'appui : elles se replacent autour. */
+  const suite = useRef<ReturnType<typeof tableeAuDoigt>>(null);
   /** La course montrée en vol, que le magasin n'a pas encore reçue. */
   const dernierEtirement = useRef<number | null>(null);
   /*
@@ -9682,10 +9687,48 @@ export function SideHandle({
       const base = depart.current;
       // Rien de montré en vol : ce n'est pas elle qui tient le meuble.
       if (!objectId || total === null) return;
-      if (base) useScanStore.getState().resizeObjectSide(objectId, cote, total, base);
+      if (base) {
+        useScanStore.getState().resizeObjectSide(objectId, cote, total, base);
+        useScanStore.getState().suivreLaTable(suite.current?.tablee ?? null, `resizeSide:${objectId}`);
+      }
       if (useEnVol.getState().objet?.id === objectId) mettreEnVol(null);
     },
     [objectId, roomId, cote],
+  );
+  /** L'état de départ du geste, au doigt comme à VoiceOver. */
+  const prendreLEtat = useMemo(
+    () => () => {
+      if (roomId) {
+        const murs = useScanStore
+          .getState()
+          .walls.filter((w) => w.roomId === roomId);
+        const xs = murs.flatMap((w) => [w.a.x, w.b.x]);
+        const zs = murs.flatMap((w) => [w.a.z, w.b.z]);
+        departPiece.current =
+          murs.length === 4
+            ? {
+                x0: Math.min(...xs),
+                z0: Math.min(...zs),
+                largeur: Math.max(...xs) - Math.min(...xs),
+                profondeur: Math.max(...zs) - Math.min(...zs),
+              }
+            : null;
+        return;
+      }
+      const o = useScanStore
+        .getState()
+        .objects.find((x) => x.id === objectId);
+      suite.current = o ? tableeAuDoigt(useScanStore.getState(), o.id) : null;
+      depart.current = o
+        ? {
+            width: o.width,
+            depth: o.depth,
+            cx: o.transform[12],
+            cz: o.transform[14],
+          }
+        : null;
+    },
+    [objectId, roomId],
   );
   const pan = useMemo(
     () =>
@@ -9697,34 +9740,7 @@ export function SideHandle({
         onPanResponderGrant: () => {
           seuil.reprendre();
           dernierEtirement.current = null;
-          if (roomId) {
-            const murs = useScanStore
-              .getState()
-              .walls.filter((w) => w.roomId === roomId);
-            const xs = murs.flatMap((w) => [w.a.x, w.b.x]);
-            const zs = murs.flatMap((w) => [w.a.z, w.b.z]);
-            departPiece.current =
-              murs.length === 4
-                ? {
-                    x0: Math.min(...xs),
-                    z0: Math.min(...zs),
-                    largeur: Math.max(...xs) - Math.min(...xs),
-                    profondeur: Math.max(...zs) - Math.min(...zs),
-                  }
-                : null;
-            return;
-          }
-          const o = useScanStore
-            .getState()
-            .objects.find((x) => x.id === objectId);
-          depart.current = o
-            ? {
-                width: o.width,
-                depth: o.depth,
-                cx: o.transform[12],
-                cz: o.transform[14],
-              }
-            : null;
+          prendreLEtat();
         },
         onPanResponderMove: (_e, g) => {
           if (!seuil.franchi(g.dx, g.dy)) return;
@@ -9750,7 +9766,7 @@ export function SideHandle({
           if (!tenu) return;
           const r = meubleEtire(st, tenu, cote, total, base);
           dernierEtirement.current = total;
-          mettreEnVol(r.objet);
+          mettreEnVol(r.objet, suite.current?.suivre(r.objet));
           if (r.accroche) haptic('accroche', true);
           else releaseHaptic('accroche');
         },
@@ -9771,15 +9787,27 @@ export function SideHandle({
           releaseHaptic('accroche');
         },
       }),
-    [objectId, roomId, cote, seuil, poserLEtirement],
+    [objectId, roomId, cote, seuil, poserLEtirement, prendreLEtat],
   );
   useEffect(() => () => poserLEtirement(), [poserLEtirement]);
+  // « largeur- » est le mot du magasin. On dit le côté qu'on voit, plan tourné compris ;
+  // et pile en biais, le même arrondi pour les quatre : deux « droit », et l'on ne sait plus.
+  const [o, v] = [mapping.toPx({ x: 0, z: 0 }), mapping.toPx(normale)];
+  const sens = ['droit', 'bas', 'gauche', 'haut'][((Math.round((Math.atan2(v.y - o.y, v.x - o.x) * 2) / Math.PI + 1e-6) % 4) + 4) % 4];
   return (
     <View
       {...pan.panHandlers}
-      accessibilityLabel={
-        roomId ? `Étirer le côté ${cote} de la pièce` : `Étirer le côté ${cote}`
-      }
+      accessible
+      accessibilityLabel={`Étirer le côté ${sens}${roomId ? ' de la pièce' : ''}`}
+      // Sans doigt à glisser, VoiceOver règle par dix centimètres : en deçà, l'aimant ramènerait le bord au mur.
+      accessibilityRole="adjustable"
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => {
+        prendreLEtat();
+        dernierEtirement.current = e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1;
+        poserLEtirement();
+        if (objectId) finirLeGeste();
+      }}
       // La zone touchable déborde largement la barre : un doigt couvre
       // quinze points, la barre en fait huit.
       style={[styles.sideTouch, { left: at.x - 20, top: at.y - 20 }]}>
@@ -9791,6 +9819,12 @@ export function SideHandle({
       />
     </View>
   );
+}
+
+/** Soudé à un coin, ou l'un butant sur l'autre (à la portée de l'aimant des murs) : le tourner d'un quart défait la pièce. */
+function toucheUnAutreMur(w: WallSeg, murs: readonly WallSeg[]): boolean {
+  const bute = (x: WallSeg, sur: WallSeg) => [x.a, x.b].some((p) => pointOnSeg(p, sur.a, sur.b).dist < 0.25);
+  return murs.some((m) => m.id !== w.id && niveauDe(m) === niveauDe(w) && (bute(w, m) || bute(m, w)));
 }
 
 /**
@@ -9957,7 +9991,21 @@ function WallRotateHandle({
             setAngle(angleDe(w));
           }
         },
-        onPanResponderRelease: () => {
+        /*
+          UN APPUI SANS GLISSER NE RESTE PAS SANS RÉPONSE — trois lecteurs
+          neufs : celle du meuble tourne d'un quart, celle-ci ne faisait rien.
+          Un mur qui ne tient à rien tourne pareil ; un mur de la pièce
+          emmènerait ses voisins et la mettrait de travers : l'appui dit le
+          geste.
+        */
+        onPanResponderRelease: (_e, g) => {
+          const { wall: w } = vif.current;
+          if (!seuil.franchi(g.dx, g.dy)) {
+            const st = useScanStore.getState();
+            if (toucheUnAutreMur(w, st.walls)) astuce('Faites glisser la flèche pour tourner ce mur.');
+            else st.setWallAngle(w.id, geste.current.mur0 + 90);
+            haptic('accroche');
+          }
           poserLAngle();
           setAngle(null);
         },
@@ -9973,6 +10021,8 @@ function WallRotateHandle({
     <>
       <View
         {...pan.panHandlers}
+        accessible
+        accessibilityRole="button"
         accessibilityLabel="Tourner le mur"
         hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
         style={[styles.wallRotate, { left: at.x - 15, top: at.y - 15 }]}>

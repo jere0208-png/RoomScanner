@@ -52,19 +52,41 @@ function estMeubleBas(o: ObjectData, objets: readonly ObjectData[], sol: number,
   return estCuisine(name, kind, equipee) && o.height >= 0.7 && o.depth >= 0.45;
 }
 
+/** La nature de la pièce pour nommer ses meubles : le nom qu'on lui a donné, puis ce que le scan a vu. */
+function natureDePiece(piece: PiecesNommees[number] | undefined): RoomKind | null {
+  switch (roomUse(piece?.name ?? '', piece?.kind)) {
+    case 'cuisine':
+      return 'kitchen';
+    case 'sdb':
+      return 'bathroom';
+    case 'wc':
+      return 'wc';
+    case 'chambre':
+      return 'bedroom';
+    case 'sejour':
+      return 'living';
+    default:
+      return null;
+  }
+}
+
 /**
- * SON NOM SUR LE PLAN. Le scan appelle « Rangement » le meuble haut comme le
- * meuble bas : sa hauteur les distingue. Un nom donné ou du catalogue reste.
+ * LE NOM D'UN MEUBLE, LE SEUL — le plan, le mur de face, le PDF, « Décorer »
+ * et la fiche de la pièce passent tous par ici. Chacun avait sa façon : le
+ * même meuble était « Rangement » sur le plan et « Meuble haut » dans le PDF.
+ * Un nom donné ou du catalogue reste ; sinon sa hauteur, sa forme, et la pièce
+ * telle qu'elle s'appelle aujourd'hui.
  */
 export function nomDansLaPile(o: ObjectData, objets: readonly ObjectData[], sol: number, rooms: PiecesNommees): string {
   if (estMeubleBas(o, objets, sol, rooms)) return 'Meuble bas';
-  if (o.nom || o.modele || !estUnRangement(o) || pileDuMeuble(o, objets).length < 2) return nomDuMeuble(o);
-  return basDuMeuble(o, sol) >= EN_HAUT ? 'Meuble haut' : nomDuMeuble(o);
+  const base = basDuMeuble(o, sol);
+  if (!o.nom && !o.modele && estUnRangement(o) && base >= EN_HAUT) return 'Meuble haut';
+  return nomDuMeuble({ ...o, base }, natureDePiece(rooms.find((r) => r.id === o.roomId)));
 }
 
-/** Les mêmes meubles, le « Meuble bas » nommé : pour le mur de face, le PDF et la fiche de la pièce, qui n'ont que la catégorie. */
+/** Les mêmes meubles, chacun son nom : pour le mur de face, le PDF et la fiche de la pièce, qui ne voient pas le reste du plan. */
 export const avecSonNom = (objets: readonly ObjectData[], sol: number, rooms: PiecesNommees): ObjectData[] =>
-  objets.map((o) => (estMeubleBas(o, objets, sol, rooms) ? { ...o, nom: 'Meuble bas' } : o));
+  objets.map((o) => ({ ...o, nom: nomDansLaPile(o, objets, sol, rooms) }));
 
 /**
  * AU MUR OU AU SOL : la ligne sous le nom, dans « Quel meuble ? » — tranché par
@@ -72,7 +94,7 @@ export const avecSonNom = (objets: readonly ObjectData[], sol: number, rooms: Pi
  * ces mots ne départagent pas deux lignes, ou seraient faux (posé sur un autre
  * meuble, suspendu au plafond) : la mesure reste.
  */
-export function posesDeLaPile(pile: readonly ObjectData[], objets: readonly ObjectData[], walls: WallSeg[]): Map<string, string> {
+export function posesDeLaPile(pile: readonly ObjectData[], objets: readonly ObjectData[], walls: WallSeg[], rooms: PiecesNommees): Map<string, string> {
   const sol = solDesMurs(walls);
   const mots = pile.flatMap((o): [ObjectData, 'Posé' | 'Accroché'][] => {
     const bas = basDuMeuble(o, sol);
@@ -84,7 +106,7 @@ export function posesDeLaPile(pile: readonly ObjectData[], objets: readonly Obje
   return new Map(
     mots
       .filter(([, mot]) => mots.filter(([, m]) => m === mot).length === 1)
-      .map(([o, mot]) => [o.id, `${accorder(mot, nomDuMeuble(o))} au ${mot === 'Posé' ? 'sol' : 'mur'}`]),
+      .map(([o, mot]) => [o.id, `${accorder(mot, nomDansLaPile(o, objets, sol, rooms))} au ${mot === 'Posé' ? 'sol' : 'mur'}`]),
   );
 }
 

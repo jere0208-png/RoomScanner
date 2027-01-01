@@ -275,12 +275,9 @@ describe('Sans le doigt', () => {
     expect(['a', 'b', 'c', 'd'].map(ecart)).toEqual(ecarts);
   });
 
-  it('dupliquer ou retirer la table ne touche pas aux chaises', () => {
+  it('retirer la table ne touche pas aux chaises', () => {
     const chaises = () => ['a', 'b', 'c', 'd'].map(ou);
     const avant = chaises();
-    st().dupliquerMeuble('t');
-    expect(chaises()).toEqual(avant);
-    expect(st().objects).toHaveLength(6);
     st().removeObject('t');
     expect(chaises()).toEqual(avant);
   });

@@ -24,6 +24,7 @@ import { DEBORD_COTE, DEBORD_DOIGT } from '../ui/bandeau';
 import type { PromptData } from './Sheet';
 import type { Palette } from '../theme';
 import { lireCentimetres, verifierCentimetres } from '../ui/saisieCote';
+import { TRAIT_PLEIN } from '../ui/traitPlein';
 import { Presse } from './Presse';
 
 export function CeilingBar({
@@ -386,7 +387,7 @@ export function CeilingBar({
                             stroke={onPonter.lie ? palette.blue : palette.inkSoft}
                             strokeWidth={2}
                             strokeLinecap="round"
-                            strokeDasharray={onPonter.lie ? undefined : '2 3'}
+                            strokeDasharray={onPonter.lie ? TRAIT_PLEIN : '2 3'}
                           />
                         </Svg>
                       </Presse>
