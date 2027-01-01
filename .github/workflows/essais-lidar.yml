@@ -19,14 +19,14 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: |
-          for k in 0 1 2 3; do P=$(( ${{ matrix.part }} * 4 + k )) N=24 T=2700 node tools/mesures/nu2.cjs $PWD tools/mesures/monte.ts > m$k.txt 2>&1 & done; wait; cat m?.txt
+          for k in 0 1 2 3; do P=$(( ${{ matrix.part }} * 4 + k )) N=24 T=1500 node tools/mesures/nu2.cjs $PWD tools/mesures/monte.ts > m$k.txt 2>&1 & done; wait; cat m?.txt; grep -c '^M{' m0.txt
   pieces:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        cas: ['cloisonBasse', 'cloisonBasseEntiere,muretDeBar', 'coffreRideaux,retombee', 'miMur,enL,rideauxAuPlafond', 'rien,rampantDoux,rampant']
+        cas: ['cloisonBasse', 'cloisonBasseEntiere,muretDeBar,cloisonBasse', 'coffreRideaux,retombee', 'miMur,enU,rideauxAuPlafond', 'rien,rampantDoux,rampant']
     name: pièces ${{ matrix.cas }}
     steps:
       - uses: actions/checkout@v4
@@ -38,5 +38,5 @@ jobs:
           git show origin/essai/juge-scan:tools/juge/jugecoffre.test.ts > __tests__/jugecoffre.test.ts
           git show origin/essai/juge-scan:tools/juge/inventaire.ts.txt > tools/epreuves/inventaire.ts
           sed -i 's/moyen: !x.sur });/moyen: !x.sur, loin: x.loin });/' __tests__/jugecoffre.test.ts
-          for k in 0 1 2 3; do (CAS=${{ matrix.cas }} DIT=dedans,dessous,ailleurs COND='survol;comme un vrai' BAVE='mesurée' N=6 G=$(( 981000 + 822 * k )) SORTIE=$PWD/t$k.txt npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts 2>&1 | grep -E "Tests:|●" | head -5) & done; wait
+          for k in 0 1 2 3; do (CAS=${{ matrix.cas }} DIT=dedans,dessous,ailleurs COND='survol;comme un vrai' BAVE='mesurée' N=6 G=$(( 1204000 + 822 * k )) SORTIE=$PWD/t$k.txt npx jest --runInBand --forceExit --runTestsByPath __tests__/jugecoffre.test.ts 2>&1 | grep -E "Tests:|●" | head -5) & done; wait
           for k in 0 1 2 3; do sed "s/^/Z | /" t$k.txt; done
