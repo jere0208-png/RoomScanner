@@ -261,15 +261,51 @@ VOIR UN PLAFOND NE SUFFIT PAS À MONTER UN MUR (`monteeDuMur`). Une cloison de d
 ### Le relais (01/01/2027, midi) : où en est le haut des murs
 Tout vient de pièces simulées. Le flou du vrai iPhone reste inconnu jusqu'au prochain diagnostic du patron : c'est lui qui décide de la suite.
 - LE MUR SEUL (`db07232`) : accepté avec réserve, réuni. Cloisons basses nues : 0 montée sur 288 pièces. Vrais murs coupés : 1 resté bas sur 720. Sur le relevé du patron, reconstitué en partie, le mur monte de 33 cm.
-- SA RÉSERVE : une cloison haute (essayée entre 1,95 et 2,10 m) monte à tort dès qu'elle est HABILLÉE ou voisine d'un mur. Armoires adossées, 10 à 11 sur 12 ; plantes ou boîtes dessus, 9 sur 12 ; à moins de 95 cm d'un mur parallèle, 5 à 6 sur 12. Et sous une baie vitrée presque jusqu'au plafond, 3 murs sur 12 restent bas.
-- `tour8/mur-doute`, À NE PAS RÉUNIR. Trois règles : « debout » touche le plafond (12 cm), « ouvert » veut le plafond vu derrière, et « on ne sait pas » ne monte plus sans fenêtre ni voisin coupé pareil. Elle guérit ces quatre cas (4 cloisons habillées montées sur 288 pièces, 0 baie sur 96), mais rend le vide du patron quand le haut est peu visé : murs restés bas dans 5 pièces à coffre et rideaux sur 48, 9 retombées, 27 coffres en U.
-- À ESSAYER D'ABORD : garder les deux premières règles, et n'appliquer la troisième que si l'on voit un objet debout qui NE touche PAS le plafond ; un mur jamais regardé (`pasVu`) monterait par ses voisins, comme aujourd'hui.
+- SA RÉSERVE EST LEVÉE sur `tour8/cloison-habillee`, jugée, puis finie sur `tour8/cloison-finie` (voir plus bas) : une cloison de 1,95 à 2,10 m HABILLÉE, ou voisine d'un mur, montait à tort. `tour8/mur-doute` la tenait basse mais rendait le vide du patron : elle est remplacée, à ne pas réunir.
 - LA BOÎTE DU COFFRE (`300a2c3`) : refusée, éteinte. Placards au-dessus d'un passage de 1,20 m et plus, 8 à 9 faux sur 10 ; et un flou lu trop net si les meubles sont nets et le bandeau flou (2 px lu 0,65).
 - `tour8/coffre-suite`, pas jugée : seule une vraie fenêtre excuse un volume profond ; sans elle, 25 cm au-dessus d'une porte, 30 ailleurs. 0 faux sur 480 pièces pièges, dont 192 à placard ou meuble haut ; 57 vrais coffres posés sur 144. Prix, mur par mur : une baie que RoomPlan nomme « porte » perd 42 % de ses coffres, les plus profonds ; celui du patron, 22 cm, se pose.
 - LE FLOU : deux arêtes d'accord ne suffisent pas, elles peuvent se tromper de sujet. Porte ouverte, flou égal partout : 120 lus sur 120, pire écart 0,25 px. Piste prête, pas mesurée : ne juger un dessous que vu d'assez près (`tour8/banc-pres`).
 - LE RECALAGE (`tour8/recalage`) : REFUSÉ POUR L'INSTANT, sans défaut connu. La cause du rouge : redire la hauteur passait pour un nouveau saut et faisait oublier les murs. Swift vert, un décalage de 5,2 cm ramené à 0,2 cm au plus en médiane, huit bruits sur huit, un seul plafond en mémoire. Mais les pièces n'y gagnent rien : 57 coffres sans lui, 56 avec ; 3 mal cotés, puis 0 ; 6 pièces avec un mur bas, puis 8. Les 96 → 111 d'avant ne se retrouvent pas. Suite complète pas jouée. À reprendre si le diagnostic montre des surfaces en double.
 - PIÈCE VIDE (`tour8/piece-vide`) : reprendre le flou de la pièce d'avant est retiré (173 faux sur 6 720 à 2 px). CARTE DU PLAFOND (`tour8/carte-plafond`) : inventaire à rejouer, son tirage a été coupé.
 - POUR REJOUER un diagnostic reçu : `relire` (`tools/epreuves/relire.ts`). Les bancs tournent sur `tour/lidar-bancs`, la suite sur `tour/lidar-essais`, à écraser sans crainte.
+
+### La cloison habillée (01/01/2027, après-midi)
+Tout est simulé, par pièce entière, sauf une ligne. Épreuve `cloisonhabillee`, rouge sur l'ancien code.
+- LA RÈGLE, en trois temps (`monteeDuMur`). Le mur LUI-MÊME se suit-il de la coupe au plafond, sur un dixième de sa longueur ? Il monte. Sinon, le plafond se voit-il DERRIÈRE lui, sans rien qui le touche ? C'est ouvert. Sinon, ce qui le dépasse s'arrête-t-il à plus de 9 cm du plafond ? `doute`.
+- LE DOUTE SE TRANCHE PAR LA PLACE DU MUR (`dansLaPiece`). Au pourtour, c'est un mur et son armoire : il monte, comme avant. Au milieu (la pièce des deux côtés), c'est une cloison : elle reste basse. Resserré depuis, voir « La cloison finie ».
+- NE COMPTENT PLUS : le mur d'en face d'un passage étroit, et les douze centimètres de chaque bout, où l'on voit le mur d'à côté.
+- AU POURTOUR, trois lectures ne se croient plus, les voisins répondent : « ouvert » sous une baie (une vitre ne rend rien), un plafond plus bas que le mur (le dessous d'un coffre), une hauteur lue sur trop peu de plafond.
+- GRAINES NEUVES, 256 pièces par cas (dont 64 où l’on longe aussi la cloison), quatre façons de filmer, avant puis après. CLOISONS MONTÉES À TORT : armoire adossée 156, 1 ; plantes dessus 147, 19 ; passage étroit 66, 0 ; dressing d'angle 103, 4.
+- VRAIS MURS RESTÉS BAS, mêmes graines : coffre et rideaux 1, 0 ; coffre en L 9, 8 ; coffre en U 28, 12 ; retombée 1, 0 ; poutre contre le mur 1, 0 ; poutre à distance 20, 20 ; rampant 0, 0 ; rampant doux 12, 11 ; baie presque au plafond 53, 0. Avec `tour8/mur-doute`, le coffre en U en laissait 48 et le rampant doux 43.
+- RÉEL : sur le relevé du patron, reconstitué en partie, son mur monte toujours de 33 cm, sans doute, 40 tirages sur 40.
+- CE QUI CÈDE : des plantes ou une armoire à moins de 12 cm du plafond passent encore pour un mur (armoire : 61 sur 256, contre 158). Un coffre en U ou une poutre à distance gardent leurs restes.
+- LE PRIX : un vrai mur ENTRE DEUX PIÈCES, coupé trop bas et jamais longé, reste bas 72 fois sur 768, contre 38 avant ; surtout quand le haut est peu visé. Longé des deux côtés : 0 sur 256, contre 8.
+- POUR REJOUER : branche jetable `essai/cloison-corpus` (`tools/corpus.ts` filme une fois, `tools/rejouer.ts` rejoue une version en cinq minutes).
+
+### La cloison finie (01/01/2027, soir) : un doute ne laisse plus un vrai mur bas
+`tour8/cloison-finie`. Le juge avait accepté la cloison habillée avec une réserve : au moindre `doute`, le deuxième mur du patron restait à 2,17 m, et la carte du plafond se taisait. Épreuve `cloisonhabillee`, « un doute, mur par mur » : 9 rouges sur 15 avec l'ancien code.
+- UN DOUTE NE RETIENT QU'UNE CLOISON (`basse`) : au milieu de la pièce, sans porte, 2,25 m au plus. Un bout dans le vide ne dit « au milieu » que s'il y a des murs des deux côtés, sur sa longueur.
+- COUPÉS D'UN MÊME TRAIT (`memeTrait`) : deux murs en angle arrêtés au même centimètre, l'un vu monter, l'autre le suit, même en doute, même la cuisine relevée derrière. Chez le patron, les deux hauteurs sont égales au centième de millimètre.
+- LE DESSOUS D'UN COFFRE N'EST PAS UN PLAFOND (`profond`) : lu au haut même du mur, un plafond ne se croit que s'il va à plus de 60 cm du mur. Sinon, les voisins et la carte répondent.
+- LE MUR SE SUIT AU-DESSUS DE SA COUPE (`suit`), dans son propre plan, sur 15 cm : ce n'est pas le bord d'une cloison. Lui, et un mur de plus de 2,30 m, montent même avec un bout libre.
+
+SIMULÉ. Quatre tirages de 540 vrais murs et 296 cloisons ou murs bas à raison. Le dernier n'a été ouvert qu'une fois tout fini.
+| | Avant 9d511da | 9d511da | Fini |
+|---|---|---|---|
+| Vrais murs restés bas, quatre tirages | 32, 33, 27, 31 | 24, 40, 30, 23 | 10, 19, 15, **14** |
+| Les mêmes, avec la carte du plafond | 16, 12, 11, 10 | 19, 25, 19, 15 | 6, 9, 7, **6** |
+| Cloisons montées à tort, sans carte, puis avec | 59, 56, 43, 63 ; 92, 79, 73, 87 | 2, 3, 3, 2 ; 12, 9, 17, 9 | les mêmes que 9d511da |
+| Mur à bout libre, coffre en L, cuisine relevée, scan pressé (72) | 52 bas | 42 bas | 27 bas |
+
+RÉEL, reconstitué en partie : les deux murs du patron montent 40 fois sur 40, dans les quarante situations essayées (le deuxième mur lu, en doute, plafond pas vu, les deux en doute ; avec et sans carte ; seul, ou avec une cuisine dessinée derrière lui de trois façons). Avec 9d511da, 0 sur 40 dès qu'il y a doute, sauf une cuisine en retrait. Sans aucune lecture ni carte, le deuxième reste bas : rien ne le dit.
+
+CE QUI CÈDE ENCORE
+- Scan pressé, sans carte : un mur en épi dont on n'a rien vu au-dessus ; un rampant lu à tort (`pente`) ; un refend derrière une bibliothèque. C'est l'essentiel des 14.
+- JUGÉE le 01/01/2027, tirage neuf et 13 pièges : acceptée avec deux retouches, faites. (1) Le bas d'une PENTE DOUCE passait pour le dessous d'un coffre : la règle ne vaut plus que pour un plafond lu à plat (18 murs de pied montés sur 36 en scan pressé, 11 ensuite). (2) Un mur de 90 cm sous un faux plafond à son ras montait : on n'ôte plus 40 cm à chaque bout d'un petit mur (36 sur 72, puis 31). Bilan pressé, sans carte puis avec : vrais murs restés bas 78 et 22 sur 540 (9d511da 144 et 81) ; murs bas montés à tort 76 et 75 sur 480 (9d511da 49 et 24, avant lui 84 et 131). « Les mêmes que 9d511da » ne vaut donc que pour les familles du tableau ci-dessus, pas pour les pièges.
+- À faire un jour : « Hauteur » sur un mur plein ; une cloison montée à tort, sans porte ni fenêtre, ne se baisse pas seule.
+- LE PRIX, en scan pressé et avec la carte (36 pièces par ligne) : cloison de 2,10 à 2,25 m qui porte une porte, 15 montées (9d511da 2, avant lui 15) ; cloison au bord du relevé, rien derrière elle, 22 (1, puis 23). Rien ne les distingue d'un vrai mur coupé.
+- Sans carte : un mur en épi de plus de 2,30 m sous un faux plafond à peine regardé monte 8 fois sur 36 (0 avec 9d511da). Avec la carte, jamais.
+- PAS ESSAYÉ : un vrai iPhone ; deux passages réunis, où « le même centimètre » peut se perdre.
 
 UN MEUBLE HAUT DE CUISINE a la forme d'un coffre. RoomPlan le déclare souvent : ce qui est déjà un meuble n'est pas un coffre. À défaut, sans fenêtre ni porte-fenêtre (1,10 m au moins) dessous, il lui faut des cotes de coffre (moins de 30 cm d'avancée ou 32 de haut) et pas de cuisine sous lui.
 

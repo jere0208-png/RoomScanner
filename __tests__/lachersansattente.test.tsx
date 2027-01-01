@@ -110,7 +110,8 @@ describe.each([[4, 3.2], [2.2, 1.9], [1.4, 1.5]])('trente pièces de %s × %s m'
     g.__questions = 0;
     pousser('m-2-3-1', 0.12, -0.1);
     console.log(`${L} × ${P} m : ${ouverture} questions à l'ouverture, ${g.__questions} au lâcher d'un meuble`);
-    expect(ouverture).toBeGreaterThan(1000);
+    // Le compteur compte : 301 à 645, depuis que les boîtes répondent avant la géométrie.
+    expect(ouverture).toBeGreaterThan(200);
     expect(g.__questions).toBeLessThan(ouverture / 4);
   });
 

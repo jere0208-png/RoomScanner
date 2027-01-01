@@ -190,57 +190,94 @@ export function cartoucheHeurte(
   pt: { x: number; z: number },
   demiW: number,
   demiH: number,
-  obstacles: { x: number; z: number; rx: number; rz: number }[],
+  obstacles: Obstacle[],
   rot = 0,
 ): boolean {
   const cos = Math.cos(rot);
   const sin = Math.sin(rot);
   const co = Math.abs(cos);
   const si = Math.abs(sin);
-  const pw = co * demiW + si * demiH;
-  const ph = si * demiW + co * demiH;
-  return obstacles.some((o) => {
-    const dx = o.x - pt.x;
-    const dz = o.z - pt.z;
-    return (
-      Math.abs(dx) < o.rx + pw &&
-      Math.abs(dz) < o.rz + ph &&
-      Math.abs(dx * cos - dz * sin) < co * o.rx + si * o.rz + demiW &&
-      Math.abs(dx * sin + dz * cos) < si * o.rx + co * o.rz + demiH
-    );
-  });
+  const e = { demiW, demiH, cos, sin, co, si, pw: co * demiW + si * demiH, ph: si * demiW + co * demiH };
+  for (const o of obstacles) if (seTouchent(pt.x, pt.z, o, e)) return true;
+  return false;
+}
+interface Emprises {
+  demiW: number;
+  demiH: number;
+  cos: number;
+  sin: number;
+  co: number;
+  si: number;
+  /** La demi-boîte sur les axes du plan. */
+  pw: number;
+  ph: number;
+}
+interface Obstacle {
+  x: number;
+  z: number;
+  rx: number;
+  rz: number;
+}
+function seTouchent(x: number, z: number, o: Obstacle, e: Emprises): boolean {
+  const dx = o.x - x;
+  if (Math.abs(dx) >= o.rx + e.pw) return false;
+  const dz = o.z - z;
+  return (
+    Math.abs(dz) < o.rz + e.ph &&
+    Math.abs(dx * e.cos - dz * e.sin) < e.co * o.rx + e.si * o.rz + e.demiW &&
+    Math.abs(dx * e.sin + dz * e.cos) < e.si * o.rx + e.co * o.rz + e.demiH
+  );
 }
 
 /**
  * TOUS LES POINTS D'UNE EMPRISE, DU PLUS PROCHE D'UN CENTRE AU PLUS LOIN, en écarts à lui.
  * Dix mille points triés d'un coup pour un nom qui se pose au centième : c'était la
  * moitié de la première image d'un plan de trente pièces (82 ms). Une couronne ne se
- * trie que si l'on va jusqu'à elle ; l'ordre est celui du tri entier.
+ * cherche et ne se trie que si l'on va jusqu'à elle ; l'ordre est celui du tri entier. `bord` : la
+ * bande, le long de l'emprise, où la plus petite des boîtes à poser déborderait déjà.
  */
-export function duPlusPres(b: Boite, centre: Pt, pas: number): Iterable<readonly EcartAuCentre[]> {
-  const couronnes: [number, number, number][][] = [];
-  for (let x = b.x + pas; x < b.x + b.w; x += pas) {
-    for (let z = b.y + pas; z < b.y + b.h; z += pas) {
-      const dx = x - centre.x;
-      const dz = z - centre.z;
-      const d = Math.hypot(dx, dz);
-      (couronnes[Math.floor(d / (2 * pas))] ??= []).push([dx, dz, d]);
+export function duPlusPres(b: Boite, centre: Pt, pas: number, bord = { x: 0, z: 0 }): Iterable<readonly EcartAuCentre[]> {
+  const grille = (de: number, large: number, garde: number, milieu: number) => {
+    const out: number[] = [];
+    for (let v = de + pas; v < de + large; v += pas) if (v >= de + garde && v <= de + large - garde) out.push(v - milieu);
+    return out;
+  };
+  const dxs = grille(b.x, b.w, bord.x, centre.x);
+  const dzs = grille(b.y, b.h, bord.z, centre.z);
+  const bout = (l: number[]) => (l.length ? Math.max(Math.abs(l[0]), Math.abs(l[l.length - 1])) : 0);
+  const large = 2 * pas;
+  const nombre = dxs.length && dzs.length ? Math.floor(Math.hypot(bout(dxs), bout(dzs)) / large) + 1 : 0;
+  const couronnes: EcartAuCentre[][] = [];
+  const couronne = (i: number): EcartAuCentre[] => {
+    const c: [number, number, number][] = [];
+    const dehors = (i + 1) * large + 1e-9;
+    const dedans = Math.max(0, i * large - 1e-9);
+    for (const dx of dxs) {
+      if (Math.abs(dx) > dehors) continue;
+      const haut = Math.sqrt(dehors * dehors - dx * dx);
+      const creux = Math.abs(dx) < dedans ? Math.sqrt(dedans * dedans - dx * dx) : 0;
+      for (let k = Math.max(0, Math.floor((-haut - dzs[0]) / pas) - 1); k < dzs.length; k++) {
+        const dz = dzs[k];
+        if (dz > haut) break;
+        if (dz > -creux && dz < creux) {
+          // Le creux de la couronne : on passe de l'autre côté d'un coup.
+          k = Math.max(k, Math.floor((creux - dzs[0]) / pas) - 2);
+          continue;
+        }
+        const d = Math.hypot(dx, dz);
+        if (Math.floor(d / large) === i) c.push([dx, dz, d]);
+      }
     }
-  }
-  let triees = 0;
+    return c.sort((p, q) => p[2] - q[2]);
+  };
   return {
     *[Symbol.iterator]() {
-      for (let i = 0; i < couronnes.length; i++) {
-        const c = couronnes[i] ?? [];
-        if (i === triees) {
-          c.sort((p, q) => p[2] - q[2]);
-          triees++;
-        }
-        yield c;
-      }
+      for (let i = 0; i < nombre; i++) yield (couronnes[i] ??= couronne(i));
     },
   };
 }
+/** Là, et nulle part autour. */
+const SUR_PLACE: readonly EcartAuCentre[][] = [[[0, 0]]];
 type EcartAuCentre = readonly [dx: number, dz: number, ...unknown[]];
 
 /**
@@ -583,6 +620,8 @@ import { ICONE_TOURNER } from '../ui/iconesOuvertures';
 import { useModeElec } from '../store/usage';
 import { reduireLesAnimations } from '../ui/useReduceMotion';
 import { frM2 } from '../ui/mots';
+import { usePremierDessin } from '../ui/usePremierDessin';
+import type { ParEtapes } from '../geometry/parEtapes';
 import { TRAIT_PLEIN } from '../ui/traitPlein';
 import { Presse } from './Presse';
 import {
@@ -1162,6 +1201,7 @@ interface PlaceSue extends Pick<NomPose, 'pos' | 'textes' | 'echelle'> {
   /** Chez lui malgré une porte, quand son trait traverserait la voisine. */
   malgreTout?: { textes: NomPose['textes']; f: number; trouve: { cand: Pt; box: { w: number; h: number } } | null };
 }
+const SANS_NOMS = new Map<string, NomPose>();
 /** Un mot resté à sa place garde son identité d'un plan à l'autre : rien ne le redessine. */
 function garderLesMemes<T>(neufs: Map<string, T>, avant: Map<string, T>): Map<string, T> {
   let tous = neufs.size === avant.size;
@@ -2606,7 +2646,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const mTraits = useMemo(() => cadrerLaFeuille(zoomTraits, rotTraits), [baseMapping, zoomTraits, rotTraits, centre]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const mMots = useMemo(() => cadrerLaFeuille(zoomMots, rotMots), [baseMapping, zoomMots, rotMots, centre]);
+  const mFeuille = useMemo(() => cadrerLaFeuille(zoomMots, rotMots), [baseMapping, zoomMots, rotMots, centre]);
   const poserFeuille = (encre: number, tour = 0) => poserLaFeuille(encre, view, centre, tour);
   const fTraits = poserFeuille(encreTraits, view.rot - rotTraits);
   const fMots = poserFeuille(view.zoom / zoomMots, view.rot - rotMots);
@@ -3042,22 +3082,22 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   */
   const pastillesPosees = useMemo(() => {
     const out: Boite[] = [];
-    if (!mMots) return out;
+    if (!mFeuille) return out;
     for (const n of notes ?? []) {
       if ((n.niveau ?? 0) !== niveauCourant) continue;
-      const p = mMots.toPx(n.at);
+      const p = mFeuille.toPx(n.at);
       const court = n.text.length > 22 ? n.text.slice(0, 21) + '…' : n.text;
       const larg = Math.max(34, court.length * 11 * 0.56 + 22);
       out.push({ x: p.x, y: p.y - 11, w: larg + 6, h: 19 });
     }
     for (const m of mesures ?? []) {
-      const p1 = mMots.toPx(m.a);
-      const p2 = mMots.toPx(m.b);
+      const p1 = mFeuille.toPx(m.a);
+      const p2 = mFeuille.toPx(m.b);
       const w = texteDeMesure(m).length * 6.8 + 12;
       out.push({ x: (p1.x + p2.x) / 2 - w / 2, y: (p1.y + p2.y) / 2 - 10, w, h: 20 });
     }
     return out;
-  }, [notes, mesures, niveauCourant, mMots]);
+  }, [notes, mesures, niveauCourant, mFeuille]);
 
   const echelleImage = pleinCadre ? echelleDesNoms(view.zoom) : 1;
   /*
@@ -3084,10 +3124,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const resteAPlacer = useMemo(() => piecesAPlacer(rooms).length > 0, [rooms]);
   const cotesTotales = useMemo(
     () =>
-      showMeasures && mMots && rooms.length > 1 && !planElec && !editable && !resteAPlacer
-        ? horsToutDuPlan(poche.contours, frame, mMots.toPx)
+      showMeasures && mFeuille && rooms.length > 1 && !planElec && !editable && !resteAPlacer
+        ? horsToutDuPlan(poche.contours, frame, mFeuille.toPx)
         : [],
-    [showMeasures, mMots, rooms.length, planElec, editable, resteAPlacer, poche, frame],
+    [showMeasures, mFeuille, rooms.length, planElec, editable, resteAPlacer, poche, frame],
   );
   /** Les symboles tels qu'ils s'ouvrent : ceux que le zoom fait naître ne déplacent pas les noms. */
   const lodDesNoms = pleinCadre ? elecLod : lodDesSymboles(baseMapping?.scale ?? 0);
@@ -3098,11 +3138,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   */
   const placesSues = useRef(new Map<string, PlaceSue>());
   const nomsDAvant = useRef(new Map<string, NomPose>());
-  const nomsRanges = useMemo(() => {
+  const rangement = useMemo(() => function* rangerLesNoms(): ParEtapes<Map<string, NomPose>> {
     const out = new Map<string, NomPose>();
     const connues = placesSues.current;
     placesSues.current = new Map();
-    if (!mMots || !showSurfaces || !cadreDesNoms) return out;
+    if (!mFeuille || !showSurfaces || !cadreDesNoms) return out;
     const foots = objects.map((o) => footprintOf(o, partOf, facesPlan));
     const obstacles = [
       /*
@@ -3134,8 +3174,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       */
       ...(showFixtures
         ? unitesDesAppareils(fixtures ?? [], walls, quads).map((u) => {
-            const q = mMots.toMeters(poseDeLUnite(u, mMots, walls, dehorsDesMurs, lodDesNoms).p);
-            const r = (rayonDAppareil(mMots.scale) + 3) / mMots.scale;
+            const q = mFeuille.toMeters(poseDeLUnite(u, mFeuille, walls, dehorsDesMurs, lodDesNoms).p);
+            const r = (rayonDAppareil(mFeuille.scale) + 3) / mFeuille.scale;
             return { x: q.x, z: q.z, rx: r, rz: r };
           })
         : []),
@@ -3143,8 +3183,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       ...dessinsDesLampes.flatMap(boiteDeLaLampe).map((b) => ({ ...b, rx: b.rx + 0.06, rz: b.rz + 0.06 })),
       // Les notes et les cotes à la règle : un disque qui couvre leur pastille.
       ...pastillesPosees.map((b) => {
-        const q = mMots.toMeters({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
-        const r = (Math.hypot(b.w, b.h) / 2 + 3) / mMots.scale;
+        const q = mFeuille.toMeters({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+        const r = (Math.hypot(b.w, b.h) / 2 + 3) / mFeuille.scale;
         return { x: q.x, z: q.z, rx: r, rz: r };
       }),
     ];
@@ -3170,7 +3210,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     // Les mêmes sans les meubles, le point lumineux à sa taille dessinée.
     const meublesPoses = obstacles.slice(0, foots.length);
     // Trois points d'air autour du dessin : à ras de la chaise, le halo du nom lui mangeait son trait.
-    const airDuNom = 3 / mMots.scale;
+    const airDuNom = 3 / mFeuille.scale;
     const avecDeLAir = (air: number) => [
       ...meublesPoses.map((o) => ({ ...o, rx: o.rx + air, rz: o.rz + air })),
       ...obstacles.slice(foots.length),
@@ -3178,7 +3218,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const aeres = avecDeLAir(airDuNom);
     const serres = avecDeLAir(airDuNom / 2);
     const nLampes = showCeiling ? ceiling?.length ?? 0 : 0;
-    const rLampe = (rayonDuPointLumineux(mMots.scale) + 1) / mMots.scale;
+    const rLampe = (rayonDuPointLumineux(mFeuille.scale) + 1) / mFeuille.scale;
     const horsMeubles = obstacles
       .slice(foots.length)
       .map((o, i) => (i < nLampes ? { ...o, rx: rLampe, rz: rLampe } : o));
@@ -3214,7 +3254,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       un corps un peu plus petit (85 %, puis 72 %), jamais sous six points
       pour le nom — avant d'abréger, de sortir ou de déborder.
     */
-    type Emprise = ReturnType<typeof emprise>;
+    type Trouvee = { cand: Pt; box: ReturnType<typeof emprise>; prix: number };
+    const [cos, sin] = [Math.cos(rotMots), Math.sin(rotMots)];
     const RESSERRES = RESSERRES_DES_NOMS.filter((f) => f === 1 || k * f >= 0.572);
     /*
       DES ANNEAUX DE PLUS EN PLUS LARGES, SEIZE DIRECTIONS CHACUN.
@@ -3241,8 +3282,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     placesFines.sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]));
     /** Le point du plan à `dy` points au-dessus de celui-ci. */
     const auDessus = (p: Pt, dy: number) => {
-      const q = mMots.toPx(p);
-      return mMots.toMeters({ x: q.x, y: q.y - dy });
+      const q = mFeuille.toPx(p);
+      return mFeuille.toMeters({ x: q.x, y: q.y - dy });
     };
     /** Les cartouches déjà posés, à l'écran : un cartouche sorti ne s'y pose pas. */
     const placesHors: Boite[] = [];
@@ -3263,12 +3304,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     };
     // Les cotes totales sont tracées au large : un nom sorti ne s'écrit ni sur leur trait, ni sur leur chiffre.
     for (const { a, b, longueur } of cotesTotales) {
-      const m = encombrement(`${longueur.toFixed(2)} m`, corpsDesCotes.totale, lectureDuTrait(a, b, mMots.tour).angle);
+      const m = encombrement(`${longueur.toFixed(2)} m`, corpsDesCotes.totale, lectureDuTrait(a, b, mFeuille.tour).angle);
       placesHors.push(boiteDePoints([a, b]), { x: (a.x + b.x - m.w) / 2 - 4, y: (a.y + b.y - m.h) / 2 - 2, w: m.w + 8, h: m.h + 4 });
     }
     const contoursPx = parts
       .map((p) => (p.surface?.pts ?? []).map((q) => {
-        const e = mMots.toPx(q);
+        const e = mFeuille.toPx(q);
         return { x: e.x, z: e.y };
       }))
       .filter((cp) => cp.length >= 3);
@@ -3285,10 +3326,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       const contour = part.surface?.pts;
       if (!contour || contour.length < 3) return null;
       const contourPx = contour.map((q) => {
-        const e = mMots.toPx(q);
+        const e = mFeuille.toPx(q);
         return { x: e.x, z: e.y };
       });
-      const marge = 0.2 * mMots.scale + 22;
+      const marge = 0.2 * mFeuille.scale + 22;
       /*
         LE TRAIT NE BARRE NI UNE COTE NI UNE AUTRE PIÈCE — la cote s'écrit au
         milieu de son mur, et c'est par là que le trait d'un couloir sortait
@@ -3298,13 +3339,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       */
       const milieux = part.walls
         .filter((m) => m.type === 'wall')
-        .map((m) => mMots.toPx({ x: (m.a.x + m.b.x) / 2, z: (m.a.z + m.b.z) / 2 }));
+        .map((m) => mFeuille.toPx({ x: (m.a.x + m.b.x) / 2, z: (m.a.z + m.b.z) / 2 }));
       const autres = contoursPx.filter((cp) => !contourPx.every((q, n) => cp[n] && Math.abs(cp[n].x - q.x) + Math.abs(cp[n].z - q.z) < 0.01));
-      const centre = mMots.toPx(part.labelAt);
+      const centre = mFeuille.toPx(part.labelAt);
       const departs = [part.labelAt];
       for (const [dx, dy] of [[0, -56], [0, 56], [-56, 0], [56, 0]]) {
         if (insidePoly({ x: centre.x + dx, z: centre.y + dy }, contourPx)) {
-          departs.push(mMots.toMeters({ x: centre.x + dx, y: centre.y + dy }));
+          departs.push(mFeuille.toMeters({ x: centre.x + dx, y: centre.y + dy }));
         }
       }
       let mieux: PlaceDehors | null = null;
@@ -3315,7 +3356,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             // Les seize grandes directions d'abord, puis celles d'entre elles.
             const a = ((k % 16) * Math.PI) / 8 + (k < 16 ? 0 : Math.PI / 16);
             const cand = { x: depart.x + Math.cos(a) * r, z: depart.z + Math.sin(a) * r };
-            const q = mMots.toPx(cand);
+            const q = mFeuille.toPx(cand);
             const b = { x: q.x - w / 2, y: q.y - h / 2, w, h };
             if (b.x < cadreDesNoms.x0 || b.y < cadreDesNoms.y0 || b.x + b.w > cadreDesNoms.x1 || b.y + b.h > cadreDesNoms.y1) continue;
             const x0 = b.x - marge;
@@ -3346,7 +3387,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             const l = Math.hypot(ux, uz) || 1;
             const recul = Math.min(0.25, Math.hypot(dedans.x - depart.x, dedans.z - depart.z));
             const place = { pos: cand, rappel: { x: dedans.x - (ux / l) * recul, z: dedans.z - (uz / l) * recul } };
-            const r0 = mMots.toPx(place.rappel);
+            const r0 = mFeuille.toPx(place.rappel);
             const dx = q.x - r0.x;
             const dy = q.y - r0.y;
             const barre = milieux.some((m) => {
@@ -3398,6 +3439,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       return file.length > parts.length;
     };
     for (let i = 0; i < file.length || (i === parts.length && !pleinCadre && uneFamille()); i++) {
+      yield;
       const part = file[i];
       // Fin de scan : une pièce ouverte n'a pas de surface à annoncer, ses tirets le disent.
       if (manquants && !part.surface?.exact) continue;
@@ -3514,7 +3556,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         contour && contour.length >= 3
           ? parts.filter((p) => p !== part && (p.surface?.pts.length ?? 0) >= 3 && p.surface!.pts.every((q) => insidePoly(q, contour)))
           : [];
-      const pleins = part.walls.filter((w) => w.type === 'wall').map((w) => ({ a: w.a, b: w.b, demi: epaisseurDe(w) / 2 }));
+      const pleins = part.walls
+        .filter((w) => w.type === 'wall')
+        .map((w) => {
+          const demi = epaisseurDe(w) / 2;
+          const b = boiteDe([w.a, w.b]);
+          const au = demi + 1e-9;
+          return { a: w.a, b: w.b, demi, x0: b.x0 - au, x1: b.x1 + au, z0: b.z0 - au, z1: b.z1 + au };
+        });
       const mursEnclaves = enclaves.flatMap((p) => p.walls.filter((w) => w.type === 'wall'));
       const surUneEnclave = (coins: Pt[], cand: Pt) =>
         enclaves.some((p) => insidePoly(cand, p.surface!.pts)) ||
@@ -3534,91 +3583,162 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       */
       // Il tient dans sa pièce : au-delà, rien ne le touche. Sur un plan tourné, `couvert` le compte à plat et déborde un peu.
       const large = 2 * airDuNom + (bornes && rotMots ? Math.hypot(bornes.w, bornes.h) / 2 : 0);
-      const [obstaclesIci, aeresIci, serresIci, horsMeublesIci, portesIci, meublesIci] = [obstacles, aeres, serres, horsMeubles, portes, meublesPoses].map((lot) =>
-        !bornes
-          ? lot
-          : lot.filter(
-              (o) =>
-                o.x + o.rx + large > bornes.x && o.x - o.rx - large < bornes.x + bornes.w &&
-                o.z + o.rz + large > bornes.y && o.z - o.rz - large < bornes.y + bornes.h,
-            ),
-      );
+      const touche = (o: Obstacle) =>
+        !bornes ||
+        (o.x + o.rx + large > bornes.x && o.x - o.rx - large < bornes.x + bornes.w &&
+          o.z + o.rz + large > bornes.y && o.z - o.rz - large < bornes.y + bornes.h);
+      const [horsMeublesIci, portesIci, meublesIci] = [horsMeubles, portes, meublesPoses].map((lot) => lot.filter(touche));
+      // Les mêmes, dans le même ordre, à leurs trois airs : `chercherAuMieux` les lit rang par rang.
+      const ceuxDIci = obstacles.map((_, i) => i).filter((i) => touche(aeres[i]));
+      const [obstaclesIci, aeresIci, serresIci] = [obstacles, aeres, serres].map((lot) => ceuxDIci.map((i) => lot[i]));
       const mursVus = (p: RoomPart) => p.walls.map((w) => [w.type, w.a.x, w.a.z, w.b.x, w.b.z, epaisseurDe(w)]);
       const signature = JSON.stringify([
-        mMots.scale, rotMots, k, pleinCadre, roomName, textes, enCourt.has(famille(part)), part.surface?.area,
+        mFeuille.scale, rotMots, k, pleinCadre, roomName, textes, enCourt.has(famille(part)), part.surface?.area,
         part.labelAt, contour, mursVus(part), enclaves.map((p) => [p.surface!.pts, mursVus(p)]),
         obstaclesIci, horsMeublesIci, portesIci, meublesIci.length,
       ]);
       const sue = connues.get(signature);
       let { textes: retenues, boite, echelle, pos, gene, posee } = sue ?? { textes: dernier, boite: emprise(dernier), echelle: 1, pos: part.labelAt, gene: true, posee: 'force' as PoseDuNom };
       let rappel: Pt | undefined;
-      const chercher = (essai: typeof textes, garde: (cand: Pt, lw: number, lh: number) => boolean, f = 1, cout?: (cand: Pt, lw: number, lh: number) => number, autour?: Pt, auPlusJuste?: number, places?: Iterable<readonly EcartAuCentre[]>) => {
-        let mieux: { cand: Pt; box: Emprise; prix: number } | null = null;
+      /** La boîte d'une écriture, ou `null` si elle est plus large ou plus haute que la pièce. */
+      const gabarit = (essai: typeof textes, f: number, auPlusJuste?: number) => {
         const box = emprise(essai, f);
         // `auPlusJuste` : ses lettres, et ce qu'on leur laisse d'air de chaque côté (points).
         const place = auPlusJuste === undefined ? box : lettres(essai, f);
-        const lw = (place.w + 2 * (auPlusJuste ?? 0)) / mMots.scale;
-        const lh = (place.h + 2 * (auPlusJuste ?? 0)) / mMots.scale;
+        const lw = (place.w + 2 * (auPlusJuste ?? 0)) / mFeuille.scale;
+        const lh = (place.h + 2 * (auPlusJuste ?? 0)) / mFeuille.scale;
         // L'étiquette reste droite à l'écran : ses coins tournent avec le plan.
-        const cos = Math.cos(rotMots);
-        const sin = Math.sin(rotMots);
         const pw = Math.abs(cos) * lw + Math.abs(sin) * lh;
         const ph = Math.abs(sin) * lw + Math.abs(cos) * lh;
         if (bornes && (pw >= bornes.w || ph >= bornes.h)) return null;
-        /** Un coin hors de l'emprise est hors de la pièce : deux comparaisons, avant tout le reste. */
-        const deborde = (x: number, z: number) =>
-          !!bornes &&
-          (x - pw / 2 < bornes.x - 1e-9 || x + pw / 2 > bornes.x + bornes.w + 1e-9 ||
-            z - ph / 2 < bornes.y - 1e-9 || z + ph / 2 > bornes.y + bornes.h + 1e-9);
+        return { box, lw, lh, pw, ph };
+      };
+      type Gabarit = NonNullable<ReturnType<typeof gabarit>>;
+      /** Un coin hors de l'emprise est hors de la pièce : deux comparaisons, avant tout le reste. */
+      const deborde = (x: number, z: number, { pw, ph }: Gabarit) =>
+        !!bornes &&
+        (x - pw / 2 < bornes.x - 1e-9 || x + pw / 2 > bornes.x + bornes.w + 1e-9 ||
+          z - ph / 2 < bornes.y - 1e-9 || z + ph / 2 > bornes.y + bornes.h + 1e-9);
+      const contourClos = contour && contour.length >= 3 ? contour : null;
+      const dansLaPiece = (cand: Pt) => !contourClos || insidePoly(cand, contourClos);
+      /*
+        LE CARTOUCHE TIENT DANS SA PIÈCE, À L'ÉCART DES MURS — sans quoi,
+        dans une petite pièce, il débordait sur le mur et lui volait le
+        doigt (le mur de la salle d'eau ne se prenait plus). Ses quatre
+        coins restent dedans, à une demi-épaisseur de mur au moins.
+      */
+      const aLEcartDesMurs = (cand: Pt, { lw, lh }: Gabarit) => {
+        if (!contourClos) return true;
+        const coins: Pt[] = [];
+        for (let i = 0; i < 4; i++) {
+          const dx = (i === 0 || i === 3 ? -lw : lw) / 2;
+          const dy = (i < 2 ? -lh : lh) / 2;
+          const coin = { x: cand.x + dx * cos + dy * sin, z: cand.z - dx * sin + dy * cos };
+          if (!insidePoly(coin, contourClos)) return false;
+          for (const m of pleins) {
+            // Plus loin de sa boîte que sa demi-épaisseur : inutile de mesurer.
+            if (coin.x < m.x0 || coin.x > m.x1 || coin.z < m.z0 || coin.z > m.z1) continue;
+            if (pointOnSeg(coin, m.a, m.b).dist < m.demi) return false;
+          }
+          coins.push(coin);
+        }
+        return enclaves.length === 0 || !surUneEnclave(coins, cand);
+      };
+      const emprises = (demiW: number, demiH: number): Emprises => {
+        const co = Math.abs(cos);
+        const si = Math.abs(sin);
+        return { demiW, demiH, cos, sin, co, si, pw: co * demiW + si * demiH, ph: si * demiW + co * demiH };
+      };
+      /** Les places autour du milieu de la pièce : dedans ou non, su une fois pour toutes ses écritures. */
+      const dedans: (boolean | undefined)[] = [];
+      /*
+        LES TROIS AIRS D'UN COUP — une écriture se cherchait avec trois points
+        d'air autour des meubles, puis un et demi, puis au ras : trois fois les
+        mêmes quatre cents places, pour chaque texte et chaque taille. Ce qui
+        touche au ras touche avec de l'air : une seule passe dit la première
+        place de chacun. C'était le plus long de l'ouverture d'un plan.
+      */
+      const auMieux = new Map<readonly [typeof textes, number], (Trouvee | null)[]>();
+      const chercherAuMieux = (possible: readonly [typeof textes, number], air: 0 | 1 | 2): Trouvee | null => {
+        const su = auMieux.get(possible);
+        if (su) return su[air];
+        const g = gabarit(...possible);
+        const trouvees: (Trouvee | null)[] = [null, null, null];
+        auMieux.set(possible, trouvees);
+        if (!g) return null;
+        const e = emprises(g.lw / 2, g.lh / 2);
+        /** La première place trouvée n'a plus à l'être que pour mieux qu'elle. */
+        let aBattre = 3;
+        for (let n = 0; n < toutesPlaces.length; n++) {
+          const x = part.labelAt.x + toutesPlaces[n][0];
+          const z = part.labelAt.z + toutesPlaces[n][1];
+          if (deborde(x, z, g) || dedans[n] === false) continue;
+          let ici = 0;
+          for (let i = 0; i < aeresIci.length && ici < aBattre; i++) {
+            if (!seTouchent(x, z, aeresIci[i], e)) continue;
+            if (!seTouchent(x, z, serresIci[i], e)) ici = Math.max(ici, 1);
+            else ici = seTouchent(x, z, obstaclesIci[i], e) ? 3 : 2;
+          }
+          if (ici >= aBattre) continue;
+          const cand = { x, z };
+          if (!(dedans[n] ??= dansLaPiece(cand)) || !aLEcartDesMurs(cand, g)) continue;
+          for (let a = ici; a < aBattre; a++) trouvees[a] = { cand, box: g.box, prix: 0 };
+          aBattre = ici;
+          if (ici === 0) break;
+        }
+        return trouvees[air];
+      };
+      const chercher = (
+        essai: typeof textes,
+        gardes: Obstacle[],
+        f: number,
+        o: {
+          /** Ce qu'on laisse de plus autour de la boîte (m). */
+          enPlus?: number;
+          et?: (cand: Pt, lw: number, lh: number) => boolean;
+          /** Ce que coûte une place ; on peut s'arrêter de compter à `aBattre`. */
+          cout?: (cand: Pt, lw: number, lh: number, aBattre: number) => number;
+          autour?: Pt;
+          auPlusJuste?: number;
+          places?: Iterable<readonly EcartAuCentre[]>;
+        } = {},
+      ): Trouvee | null => {
+        const g = gabarit(essai, f, o.auPlusJuste);
+        if (!g) return null;
+        const { box, lw, lh } = g;
+        const e = emprises(lw / 2 + (o.enPlus ?? 0), lh / 2 + (o.enPlus ?? 0));
+        let mieux: Trouvee | null = null;
         /** Ce que coûte cette place ; `null` : elle ne convient pas, ou ne vaut pas mieux que `aBattre`. */
         const juger = (cand: Pt, aBattre = Infinity): number | null => {
-          if (deborde(cand.x, cand.z)) return null;
-          if (contour && contour.length >= 3 && !insidePoly(cand, contour)) {
-            return null;
-          }
           // Les meubles d'abord : ils coûtent dix fois moins à juger que les murs.
-          if (!garde(cand, lw, lh)) return null;
-          const prix = cout ? cout(cand, lw, lh) : 0;
+          for (let i = 0; i < gardes.length; i++) if (seTouchent(cand.x, cand.z, gardes[i], e)) return null;
+          if (!dansLaPiece(cand)) return null;
+          if (o.et && !o.et(cand, lw, lh)) return null;
+          const prix = o.cout ? o.cout(cand, lw, lh, aBattre) : 0;
           if (prix >= aBattre - 1e-6) return null;
-          /*
-            LE CARTOUCHE TIENT DANS SA PIÈCE, À L'ÉCART DES MURS — sans quoi,
-            dans une petite pièce, il débordait sur le mur et lui volait le
-            doigt (le mur de la salle d'eau ne se prenait plus). Ses quatre
-            coins restent dedans, à une demi-épaisseur de mur au moins.
-          */
-          if (contour && contour.length >= 3) {
-            const coins: Pt[] = [];
-            for (let i = 0; i < 4; i++) {
-              const dx = (i === 0 || i === 3 ? -lw : lw) / 2;
-              const dy = (i < 2 ? -lh : lh) / 2;
-              const coin = { x: cand.x + dx * cos + dy * sin, z: cand.z - dx * sin + dy * cos };
-              if (!insidePoly(coin, contour)) return null;
-              for (const m of pleins) if (pointOnSeg(coin, m.a, m.b).dist < m.demi) return null;
-              coins.push(coin);
-            }
-            if (enclaves.length > 0 && surUneEnclave(coins, cand)) return null;
-          }
-          return prix;
+          return aLEcartDesMurs(cand, g) ? prix : null;
         };
-        const centre = autour ?? part.labelAt;
-        for (const lot of places ?? [autour ? placesFines : toutesPlaces]) {
+        const centre = o.autour ?? part.labelAt;
+        parcours: for (const lot of o.places ?? [o.autour ? placesFines : toutesPlaces]) {
           for (const ecart of lot) {
             const x = centre.x + ecart[0];
             const z = centre.z + ecart[1];
-            if (deborde(x, z)) continue;
+            if (deborde(x, z, g)) continue;
             const cand = { x, z };
-            const prix = juger(cand, mieux?.prix);
+            const prix: number | null = juger(cand, mieux?.prix);
             if (prix === null) continue;
-            if (!cout) return { cand, box, prix: 0 };
+            if (!o.cout) return { cand, box, prix: 0 };
             mieux = { cand, box, prix };
+            // Rien ne coûte moins que rien.
+            if (prix <= 1e-6) break parcours;
           }
         }
         // Au contact d'un meuble, les derniers centimètres comptent : on s'écarte tant qu'on y gagne.
         for (let tour = 0; mieux && mieux.prix > 0 && tour < 6; tour++) {
-          const { cand: d, prix: avant } = mieux as { cand: Pt; prix: number };
+          const { cand: d, prix: avant } = mieux as Trouvee;
           for (const [ox, oz] of [[0.02, 0], [-0.02, 0], [0, 0.02], [0, -0.02]]) {
             const cand = { x: d.x + ox, z: d.z + oz };
-            const prix = juger(cand, mieux.prix);
+            const prix: number | null = deborde(cand.x, cand.z, g) ? null : juger(cand, mieux.prix);
             if (prix !== null) mieux = { cand, box, prix };
           }
           if (mieux.prix >= avant) break;
@@ -3657,8 +3777,14 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         demi d'air tiennent ailleurs, entre les anneaux.
       */
       let partout: Iterable<readonly EcartAuCentre[]> | undefined;
+      const enFinPossibles = brefsDAbord.length > 0 ? enClair.filter(([e]) => !e.some((l) => l.role === 'hors')) : [];
       const dansToute = () => {
-        if (!partout && bornes) partout = duPlusPres(bornes, part.labelAt, 0.05);
+        if (!partout && bornes) {
+          const tailles = enFinPossibles.flatMap(([essai, f]) => gabarit(essai, f, 1.5) ?? []);
+          // Un peu moins que la plus petite moitié : `deborde` tranche au ras.
+          const bord = (m: number[]) => Math.max(0, Math.min(...m) / 2 - 1e-6);
+          partout = duPlusPres(bornes, part.labelAt, 0.05, { x: bord(tailles.map((g) => g.pw)), z: bord(tailles.map((g) => g.ph)) });
+        }
         return partout;
       };
       /*
@@ -3672,32 +3798,31 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             .filter((run) => run.length >= PETITE_COTE && run.t1 - run.t0 < 0.98)
             .map((run) => ({ de: epaisseurDe(w) / 2, bouts: [run.t0, run.t1].map((t) => ({ x: w.a.x + (w.b.x - w.a.x) * t, z: w.a.z + (w.b.z - w.a.z) * t })) })),
         );
-      const bande = (corpsDesCotes.troncon + 6) / mMots.scale;
+      const bande = (corpsDesCotes.troncon + 6) / mFeuille.scale;
       const horsDesPans = (cand: Pt, lw: number, lh: number) => {
-        const [cos, sin] = [Math.cos(rotMots), Math.sin(rotMots)];
-        return [-1, 1].every((i) =>
-          [-1, 0, 1].every((j) => {
-            const [dx, dy] = [(i * lw) / 2, (j * lh) / 2];
-            const k = { x: cand.x + dx * cos + dy * sin, z: cand.z - dx * sin + dy * cos };
-            return pans.every((p) => pointOnSeg(k, p.bouts[0], p.bouts[1]).dist >= p.de + bande);
-          }),
-        );
+        if (pans.length === 0) return true;
+        for (let i = -1; i <= 1; i += 2) {
+          for (let j = -1; j <= 1; j++) {
+            const dx = (i * lw) / 2;
+            const dy = (j * lh) / 2;
+            const q = { x: cand.x + dx * cos + dy * sin, z: cand.z - dx * sin + dy * cos };
+            for (const p of pans) if (pointOnSeg(q, p.bouts[0], p.bouts[1]).dist < p.de + bande) return false;
+          }
+        }
+        return true;
       };
-      premier: for (const [lot, gardes, enFin] of sue ? [] : [
-        [auLarge, aeresIci], [auLarge, serresIci], [auLarge, obstaclesIci],
-        [enClair, aeresIci], [enClair, serresIci], [enClair, obstaclesIci],
-        [brefsDAbord.length > 0 ? enClair.filter(([e]) => !e.some((l) => l.role === 'hors')) : [], obstaclesIci, true], [brefsDAbord, aeresIci], [brefsDAbord, obstaclesIci],
+      premier: for (const [lot, air] of sue ? [] : [
+        [auLarge, 0], [auLarge, 1], [auLarge, 2],
+        [enClair, 0], [enClair, 1], [enClair, 2],
+        [enFinPossibles, 'partout'], [brefsDAbord, 0], [brefsDAbord, 2],
       ] as const) {
-        for (const [essai, f] of lot) {
-          const juste = (cand: Pt, lw: number, lh: number) => !cartoucheHeurte(cand, lw / 2, lh / 2, gardes, rotMots) && (!enFin || horsDesPans(cand, lw, lh));
-          const trouve = chercher(essai, juste, f, undefined, undefined, enFin ? 1.5 : undefined, enFin ? dansToute() : undefined);
+        for (const possible of lot) {
+          yield;
+          const [essai, f] = possible;
+          const trouve = air === 'partout' ? chercher(essai, obstaclesIci, f, { et: horsDesPans, auPlusJuste: 1.5, places: dansToute() }) : chercherAuMieux(possible, air);
           if (!trouve) continue;
           // Trouvé au ras d'un meuble : l'air manquant est souvent à deux centimètres.
-          const aLAise =
-            gardes === aeresIci
-              ? null
-              : chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, aeresIci, rotMots), f, undefined, trouve.cand) ??
-                chercher(essai, (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2, lh / 2, serresIci, rotMots), f, undefined, trouve.cand);
+          const aLAise = air === 0 ? null : chercher(essai, aeresIci, f, { autour: trouve.cand }) ?? chercher(essai, serresIci, f, { autour: trouve.cand });
           pos = (aLAise ?? trouve).cand;
           retenues = essai;
           boite = trouve.box;
@@ -3715,24 +3840,30 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         (fond presque plein, voir `gene`) plutôt que de la retirer.
       */
       let place = sue ? sue.place : !gene;
-      const air = airDuNom;
       /**
        * La part du cartouche posée sur des meubles, ou contre eux ; mordre sur
        * le trait coûte plus que manquer d'air. Une passe, sans objet : elle se
        * joue des milliers de fois à l'ouverture d'un plan.
        */
-      const couvert = (cand: Pt, lw: number, lh: number) => {
+      const air = airDuNom;
+      const meublesAvecAir = meublesIci.map((o) => {
+        const nu = { x0: o.x - o.rx, x1: o.x + o.rx, z0: o.z - o.rz, z1: o.z + o.rz };
+        return { ...nu, X0: nu.x0 - air, X1: nu.x1 + air, Z0: nu.z0 - air, Z1: nu.z1 + air };
+      });
+      const couvert = (cand: Pt, lw: number, lh: number, aBattre: number) => {
         let contre = 0;
         let dessus = 0;
-        for (const o of meublesIci) {
-          const lx = Math.min(cand.x + lw / 2, o.x + o.rx + air) - Math.max(cand.x - lw / 2, o.x - o.rx - air);
+        const [x0, x1, z0, z1, aire] = [cand.x - lw / 2, cand.x + lw / 2, cand.z - lh / 2, cand.z + lh / 2, lw * lh];
+        for (const o of meublesAvecAir) {
+          const lx = (x1 < o.X1 ? x1 : o.X1) - (x0 > o.X0 ? x0 : o.X0);
           if (lx <= 0) continue;
-          const lz = Math.min(cand.z + lh / 2, o.z + o.rz + air) - Math.max(cand.z - lh / 2, o.z - o.rz - air);
+          const lz = (z1 < o.Z1 ? z1 : o.Z1) - (z0 > o.Z0 ? z0 : o.Z0);
           if (lz <= 0) continue;
-          contre += (lx * lz) / (lw * lh);
-          const tx = Math.min(cand.x + lw / 2, o.x + o.rx) - Math.max(cand.x - lw / 2, o.x - o.rx);
-          const tz = Math.min(cand.z + lh / 2, o.z + o.rz) - Math.max(cand.z - lh / 2, o.z - o.rz);
-          if (tx > 0 && tz > 0) dessus += (tx * tz) / (lw * lh);
+          contre += (lx * lz) / aire;
+          const tx = (x1 < o.x1 ? x1 : o.x1) - (x0 > o.x0 ? x0 : o.x0);
+          const tz = (z1 < o.z1 ? z1 : o.z1) - (z0 > o.z0 ? z0 : o.z0);
+          if (tx > 0 && tz > 0) dessus += (tx * tz) / aire;
+          if (contre + 2 * dessus >= aBattre) break;
         }
         return contre + 2 * dessus;
       };
@@ -3751,15 +3882,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         */
         let moindre = Infinity;
         for (const [essai, f] of possibles) {
+          yield;
           if (avecAire && !essai.some((l) => l.role === 'aire' || l.role === 'ligne')) continue;
-          const trouve = chercher(
-            essai,
-            (cand, lw, lh) => !cartoucheHeurte(cand, lw / 2 + air, lh / 2 + air, interdits, rotMots),
-            f,
-            couvert,
-            undefined,
-            0,
-          );
+          const trouve = chercher(essai, interdits, f, { enPlus: air, cout: couvert, auPlusJuste: 0 });
           // Le même texte, un cran plus petit : dès qu'il dégage un peu le meuble.
           if (!trouve || trouve.prix > moindre - (abrege(essai) ? 0.15 : 0.02)) continue;
           moindre = trouve.prix;
@@ -3788,8 +3913,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             const box = emprise(compact);
             // Sorti, il dépend aussi des pièces et des noms posés avant lui : les mêmes, la même place.
             // Au-delà des sept mètres où il se cherche une place, un nom ne le gêne pas.
-            const ici = mMots.toPx(part.labelAt);
-            const loin = 7 * mMots.scale + 60 + box.w;
+            const ici = mFeuille.toPx(part.labelAt);
+            const loin = 7 * mFeuille.scale + 60 + box.w;
             const enVue = (b: Boite) => b.x < ici.x + loin && b.x + b.w > ici.x - loin && b.y < ici.y + loin && b.y + b.h > ici.y - loin;
             const deja = placesHors.filter(enVue);
             const sortis = nomsHors.filter((n) => enVue(boiteDePoints([n.de, n.a])) || enVue(n.boite));
@@ -3804,7 +3929,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         const chezElle = dehors?.traverse
           ? (gardee.malgreTout ??= essais
               .filter(([essai]) => essai.some((l) => l.role === 'aire' || l.role === 'ligne'))
-              .map(([essai, f]) => ({ textes: essai, f, trouve: chercher(essai, () => true, f) }))
+              .map(([essai, f]) => ({ textes: essai, f, trouve: chercher(essai, [], f) }))
               .find((x) => x.trouve) ?? { textes: dernier, f: 1, trouve: null })
           : undefined;
         if (chezElle?.trouve) {
@@ -3846,13 +3971,13 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         /** Accrochée par sa première ligne : le nom reste où il est, sa boîte descend sous lui. */
         const surLaLigne = posee === 'hors' || posee === 'force' ? undefined : auDessus(pos, monteeDuNom(retenues.length, k * echelle));
         for (let des = PAS_DES_COTES; des < 7 && !ample; des *= PAS_DES_COTES) {
+          yield;
           const f = encreDuNom(des, 1) / des;
           for (const entier of ecritures) {
             const monte = monteeDuNom(entier.length, k);
             const chezElle = surLaLigne && auDessus(surLaLigne, -monte * f);
-            const ici = (cand: Pt) => !chezElle || Math.hypot(cand.x - chezElle.x, cand.z - chezElle.z) < 1e-6;
             // Ses lettres et trois points d'air : à tant par signe, « Cellier » se croyait deux fois plus large que lui.
-            const trouve = chercher(entier, (cand, lw, lh) => ici(cand) && !cartoucheHeurte(cand, lw / 2, lh / 2, obstaclesIci, rotMots), f, undefined, chezElle, 3 * f);
+            const trouve = chercher(entier, obstaclesIci, f, { autour: chezElle, auPlusJuste: 3 * f, places: chezElle && SUR_PLACE });
             if (!trouve) continue;
             const grand = emprise(entier);
             // Un cran plus loin que juste : les cotes de ses murs gardent leur place.
@@ -3863,11 +3988,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         }
       }
       gardee.amples.set(posee, ample);
-      const q = mMots.toPx(pos);
+      const q = mFeuille.toPx(pos);
       const occupe = { x: q.x - boite.w / 2, y: q.y - boite.h / 2, w: boite.w, h: boite.h };
       placesHors.push(occupe);
       if (rappel) {
-        const de = mMots.toPx(rappel);
+        const de = mFeuille.toPx(rappel);
         nomsHors.push({ boite: occupe, de, a: auBordDe(occupe, de) });
       }
       if (abrege(retenues)) brefs.add(part.roomId);
@@ -3914,9 +4039,19 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     return (nomsDAvant.current = garderLesMemes(out, nomsDAvant.current));
   }, [
     echelleImage, cadreDesNoms, rotMots, parts, partOf, facesPlan, roomById, objects, openings, pivots, ceiling, showCeiling,
-    showFixtures, fixtures, walls, quads, dehorsDesMurs, lodDesNoms, showSurfaces, showMeasures, editable, mMots,
+    showFixtures, fixtures, walls, quads, dehorsDesMurs, lodDesNoms, showSurfaces, showMeasures, editable, mFeuille,
     cotesTotales, pastillesPosees, pleinCadre, corpsDesCotes, manquants, dessinsDesLampes,
   ]);
+  /*
+    LE PREMIER DESSIN NE FIGE PAS L'ÉCRAN — ranger les noms et monter mille deux
+    cents traits d'un seul tenant, c'était un gel de 60 ms sur un T3, de 130 sur trente
+    pièces, quatre fois plus sur un vieux téléphone. Les noms se rangent par tranches,
+    puis le plan se monte en `startTransition`, que React coupe à la demande ; il paraît
+    d'un coup, entier, noms à leur place. Ensuite, tout se refait d'un trait.
+  */
+  const nomsPrets = usePremierDessin(rangement, !!mFeuille && !pleinCadre);
+  const nomsRanges = nomsPrets ?? SANS_NOMS;
+  const mMots = nomsPrets && mFeuille;
   const amples = pleinCadre ? '' : [...nomsRanges].filter(([, car]) => nomEcrit(car, view.zoom) !== car).map(([id]) => id).join(' ');
   /** Les noms tels qu'on les lit. */
   const cartouches = useMemo(
@@ -7140,7 +7275,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           `collapsable={false}` : sans lui, Android fond cette vue dans son
           parent à l'optimisation et la transformation n'a plus de support.
         */}
-      {mapping && (
+      {mapping && nomsPrets && (
         <CoucheDuPlan
           marges={margesToile}
           /*
@@ -8841,6 +8976,11 @@ function PocheEnVol({ roomById, mapping, c }: { roomById: Map<string, { neuve?: 
   );
 }
 
+/** Pendant un geste, la moitié de ces morceaux n'a pas bougé : les mêmes points, le même dessin. */
+const PolygoneTenu = React.memo(Polygon);
+const TraitTenu = React.memo(Polyline);
+const TIRETS_A_DEMOLIR = [5, 3];
+
 function DessinDuPoche({
   contours,
   natures: corpsDeNature,
@@ -8891,7 +9031,7 @@ function DessinDuPoche({
             {[...corpsDeNature.coeurs, ...corpsDeNature.corps.map((m) => ({ poly: m.contour, nature: m.nature }))].map((j, i) => {
               const { fond } = renduNature(j.nature, c.ink, c.surface);
               return (
-                <Polygon
+                <PolygoneTenu
                   pointerEvents="none"
                   key={`dessous-${i}`}
                   testID="dessous-nature"
@@ -8909,25 +9049,25 @@ function DessinDuPoche({
               const trait = Math.min(2.4, Math.max(1.2, mapping.scale * 0.02));
               return (
                 <G key={`nature-${m.id}`} pointerEvents="none">
-                  <Polygon
+                  <PolygoneTenu
                     pointerEvents="none"
                     testID={`nature-${m.nature}`}
                     points={m.contour.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
                     fill={r.fond}
                   />
                   {m.filets.map((f, k) => (
-                    <Polyline
+                    <TraitTenu
                       pointerEvents="none"
                       key={k}
                       points={f.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
                       fill="none"
                       stroke={r.contour}
                       strokeWidth={trait}
-                      strokeDasharray={r.tirets ? [5, 3] : TRAIT_PLEIN}
+                      strokeDasharray={r.tirets ? TIRETS_A_DEMOLIR : TRAIT_PLEIN}
                     />
                   ))}
                   {m.boucles ? (
-                    <Polyline
+                    <TraitTenu
                       pointerEvents="none"
                       points={m.boucles.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
                       fill="none"
@@ -8940,7 +9080,7 @@ function DessinDuPoche({
             })}
             {/* La maçonnerie reprend la main aux butées : voir `dessinDesNatures`. */}
             {corpsDeNature.maconnerie.map((poly, i) => (
-              <Polygon
+              <PolygoneTenu
                 pointerEvents="none"
                 key={`macon-${i}`}
                 points={poly.map((q) => mapping.toPx(q)).map((q) => `${q.x},${q.y}`).join(' ')}
@@ -9883,9 +10023,7 @@ export function RotateHandle({
         // l'app, que ses deux voisines appliquaient déjà.
         hitSlop={DEBORD_DOIGT}
         style={[styles.rotHandle, { left: at.x - 17, top: at.y - 17 }]}>
-        <Svg width={19} height={19} viewBox="0 0 24 24">
-          <Path d={ICONE_TOURNER} fill={c.bleuTexte} fillRule="evenodd" />
-        </Svg>
+        <IconeFixe d={ICONE_TOURNER} taille={19} teinte={c.bleuTexte} />
       </View>
       {angle !== null && (
         <View style={[styles.rotBadge, { left: at.x - 24, top: at.y - 46 }]}>
@@ -10355,9 +10493,7 @@ function WallRotateHandle({
         accessibilityLabel="Tourner le mur"
         hitSlop={{ top: 7, bottom: 7, left: 7, right: 7 }}
         style={[styles.wallRotate, { left: at.x - 15, top: at.y - 15 }]}>
-        <Svg width={19} height={19} viewBox="0 0 24 24">
-          <Path d={ICONE_TOURNER} fill={c.bleuTexte} fillRule="evenodd" />
-        </Svg>
+        <IconeFixe d={ICONE_TOURNER} taille={19} teinte={c.bleuTexte} />
       </View>
       {angle !== null && (
         <View style={[styles.wallAngle, { left: at.x - 26, top: at.y - 46 }]}>
@@ -10433,6 +10569,16 @@ export function croixDuMurAt(
   return dedans(q) ? q : pose(-1);
 }
 
+/** L'icône d'une poignée qui suit le doigt : la poignée bouge à chaque image, son dessin jamais. */
+// eslint-disable-next-line @typescript-eslint/no-shadow
+const IconeFixe = React.memo(function IconeFixe({ d, taille, teinte }: { d: string; taille: number; teinte: string }) {
+  return (
+    <Svg width={taille} height={taille} viewBox="0 0 24 24">
+      <Path d={d} fill={teinte} fillRule="evenodd" />
+    </Svg>
+  );
+});
+
 /** La corbeille du mur choisi : elle suit le mur qu'on tire, comme sa poignée. */
 function CorbeilleDuMur({
   wall,
@@ -10457,9 +10603,7 @@ function CorbeilleDuMur({
       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
       onPress={onPress}>
       {/* La corbeille du meuble, telle quelle : la croix rouge se lisait « fermer » (patron, 31/12). */}
-      <Svg width={17} height={17} viewBox="0 0 24 24">
-        <Path d={SOLAIRES.supprimer} fill="#FFFFFF" fillRule="evenodd" />
-      </Svg>
+      <IconeFixe d={SOLAIRES.supprimer} taille={17} teinte="#FFFFFF" />
     </Presse>
   );
 }

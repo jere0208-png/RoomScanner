@@ -19,6 +19,7 @@ import { SOLAIRES } from '../ui/solaires';
 import { estSombre, PLAFOND_BARRE, themedStyles, useTheme, type Palette } from '../theme';
 import { Presse } from './Presse';
 import { useGeste } from '../store/geste';
+import { usePlanEnVol } from '../store/planEnVol';
 import { haptic } from '../ui/haptic';
 import { useBulle } from '../ui/bulle';
 import { useReduceMotion } from '../ui/useReduceMotion';
@@ -294,12 +295,14 @@ export function BoutonMode({
   const fourmis = useRef(new Animated.Value(0)).current;
   /*
     LES FOURMIS NE TOURNENT QUE PENDANT L'ÉDITION, et s'arrêtent le temps
-    d'un glisser et sous une feuille ouverte : leur pas se calcule sur le fil
+    d'un glisser (un meuble, un mur, un coin, une pièce) et sous une feuille ouverte : leur pas se calcule sur le fil
     JavaScript, celui qui suit le doigt quand on tire un mur, celui qui range
     les vignettes du catalogue (57 ms par seconde, catalogue au repos). « Réduire les animations » les fige : le
     contour reste pointillé, immobile, et dit toujours « vous modifiez ».
   */
-  const enGeste = useGeste((s) => s.enCours);
+  const meubleTenu = useGeste((s) => s.enCours);
+  const murTenu = usePlanEnVol((s) => s.plan !== null);
+  const enGeste = meubleTenu || murTenu;
   const reduit = useReduceMotion();
   const tourne = encours && !couvert && !enGeste && !reduit;
   useEffect(() => {
