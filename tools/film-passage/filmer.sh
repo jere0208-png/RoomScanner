@@ -60,7 +60,7 @@ for SCENE in "${SCENES[@]}"; do
       rm -f "$DONNEES/tmp/passage.log"
       LANCEE="$(xcrun simctl launch "$SIM_UDID" "$APP_ID" -journal-passage YES $([[ "$NOM" == scan* ]] && echo "-logement $OPTION ${LAMPES:+-lampes YES}"))"
       # Que fait le fil de l'interface pendant qu'il s'arrête ? On le regarde, `REGARDER="scan3d scanquitte"`.
-      REPERE=""; [ "$NOM" = scan3d ] && REPERE="en fenetre"; [ "$NOM" = scanquitte ] && REPERE="accrochee maquette"; [ "$NOM" = scanvisite ] && REPERE="etat explorant=true"
+      REPERE=""; [ "$NOM" = scan3d ] && REPERE="en fenetre"; [ "$NOM" = scanquitte ] && REPERE="accrochee maquette"; [ "$NOM" = scanvisite ] && REPERE="accrochee maquette"
       if [[ " ${REGARDER:-} " == *" $NOM "* ]] && [ -n "$REPERE" ]; then
         (for _ in $(seq 900); do grep -q "$REPERE" "$DONNEES/tmp/passage.log" 2>/dev/null && break; sleep 0.2; done
          sample "${LANCEE##* }" 7 2 -file "$SORTIE/$FICHE-pile.txt" > /dev/null 2>&1) &
