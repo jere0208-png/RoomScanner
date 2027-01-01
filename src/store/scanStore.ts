@@ -185,6 +185,8 @@ import {
   seGenent,
   type AccrocheAuMur,
 } from '../geometry/niche';
+import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
+import { pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
 import { meublesQuiSuivent, pointQuiSuit } from '../geometry/redressement';
@@ -14382,14 +14384,29 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               ],
             )
           : null;
-      if (adosse) auMur = adosse;
+      /*
+        LE BON SENS DE LA POSE — T2 créé de zéro au banc, 01/01/2027 : la table
+        arrivait sur le canapé, le meuble TV au milieu du séjour, le chevet
+        derrière la porte. Ce qui va avec un autre meuble, ou loin des murs, se
+        cherche par `poseMeubles` ; l'adossé garde sa place si rien n'y cloche.
+      */
+      const aMeubler =
+        degage && accueil && !surUnIlot && (!mural || seCherche(item.key))
+          ? pieceAMeubler(ici, accueil, st.objects.filter((o) => roomOf(o) === accueil.roomId), solDesMurs(ici.walls))
+          : null;
+      const article = articleDe(item);
+      const juste = (p: { centre: Pt; yaw: number } | null) =>
+        !!p && juger(aMeubler!, poseDe(article, { x: p.centre.x, z: p.centre.z, yaw: p.yaw })).length === 0;
+      const sensee = aMeubler && (seCherche(item.key) || (sAdosse(item.key) && !juste(adosse))) ? placerMeuble(aMeubler, article, { pres: { x, z } }) : null;
+      const choisie = sensee ? { centre: { x: sensee.x, z: sensee.z }, yaw: sensee.yaw } : adosse;
+      if (choisie) auMur = choisie;
       /*
         UN MURAL SE RANGE LE LONG DES MURS, PAS VERS LA PIÈCE (voir
         `placeLibreAuMur`). Sa place prise, il va à la plus proche ; ailleurs
         qu'à l'endroit visé, il évite aussi portes et fenêtres, que personne
         ne lui a demandé de couvrir. Sans place, il garde la sienne, au mur.
       */
-      if (mural && auMur && meublee && accueil?.surface) {
+      if (mural && auMur && !choisie && meublee && accueil?.surface) {
         const [emprise, autour] = [boite(), voisins()];
         const vise = auMur.centre;
         const libre = (baies: WallSeg[]) =>
@@ -14419,7 +14436,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         });
       }
       const pose = auMur ? auMur.centre : { x, z };
-      if (meublee && !adosse && !(mural && auMur)) {
+      if (meublee && !choisie && !(mural && auMur)) {
         get().rangerMeuble(id, pose.x, pose.z, undefined, true);
       }
       /*
