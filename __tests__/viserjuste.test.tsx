@@ -19,10 +19,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import React from 'react';
 import { View } from 'react-native';
-import { G, Svg } from 'react-native-svg';
+import { G, Path, Svg } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
-import { LigneAViser } from '../src/components/SurLaFeuille';
+import { LigneAViser, SurLaFeuille } from '../src/components/SurLaFeuille';
 import { appartementExemple } from '../src/data/exemple';
 import type { Pt, WallSeg } from '../src/geometry/floorplan';
 import { pocheDesMurs } from '../src/geometry/poche';
@@ -270,7 +270,7 @@ it.each([['d’aplomb', 100, 100], ['de biais', 200, 250]])('une ligne à viser,
   for (const d of [-14, 14]) expect([d, a(d)]).toEqual([d, null]);
 });
 
-/** L'appui qui restait sans réponse sur l'iPhone simulé : agrandi 2,2 fois, entre la fenêtre de la chambre et le lit. */
+/** Le même appui que sur l'iPhone simulé : agrandi 2,2 fois, de la fenêtre de la chambre vers le lit. Dehors, à vingt points, sa cote. */
 it.each([0, 0.5])('l’appartement d’exemple, en lecture, tourné de %s : la fenêtre répond aussi côté pièce', (rot) => {
   const ex = appartementExemple();
   const f = ex.openings.find((o) => o.id === 'fenetre-chambre')!;
@@ -278,6 +278,32 @@ it.each([0, 0.5])('l’appartement d’exemple, en lecture, tourné de %s : la f
   const d = dessinDe(ex.walls as WallSeg[], ex.openings as WallSeg[], f.id);
   const [o, n] = [vers(d.m), vers(d.en(0, 1))];
   const e = Math.hypot(n.x - o.x, n.y - o.y);
-  const reponses = [-20, -10, 0, 10, 15, 20].map((k) => [k, poser(vers(d.en(0, k / e)))]);
-  expect(reponses).toEqual([-20, -10, 0, 10, 15, 20].map((k) => [k, `baie:${f.id}`]));
+  const reponses = [-10, 0, 10, 15, 20].map((k) => [k, poser(vers(d.en(0, k / e)))]);
+  expect(reponses).toEqual([-10, 0, 10, 15, 20].map((k) => [k, `baie:${f.id}`]));
+});
+
+/**
+ * Après un pincement, la feuille reste agrandie : le groupe du poché se testait
+ * alors lui-même, sans ses trous, et la fenêtre restait muette côté pièce.
+ */
+it('le poché, dessiné par-dessus le sol, n’avale pas les appuis faits au milieu des pièces', () => {
+  const sol = jest.fn();
+  const f = { transform: 'translate(-50 -40) scale(1.3)', encre: 1.3 } as React.ComponentProps<typeof SurLaFeuille>['f'];
+  act(() => {
+    arbre = TestRenderer.create(
+      <Svg width={390} height={700}>
+        <G onPress={sol}>
+          <SurLaFeuille f={f}>
+            <Path d="M100 100H300V300H100Z" fill="#EEEEEE" />
+          </SurLaFeuille>
+        </G>
+        <SurLaFeuille f={f}>
+          <Path d="M90 90H310V310H90ZM100 100H300V300H100Z" fill="#000000" fillRule="evenodd" />
+        </SurLaFeuille>
+      </Svg>,
+    );
+  });
+  expect(geste(arbre!.root, { x: 210, y: 220 })).toBe(sol);
+  // Dans le noir du mur, rien ne passe.
+  expect(geste(arbre!.root, { x: 73.5, y: 220 })).toBeNull();
 });
