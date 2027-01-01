@@ -326,14 +326,14 @@ describe('l’appartement d’exemple', () => {
     expect(mockDisque.has(FILET)).toBe(false);
   });
 
-  it('retouché, il se garde douze heures, comme en le quittant ; il ne compte pas', async () => {
+  it('retouché, il est à quelqu’un : rangé pour de bon, sans compte à rebours', async () => {
     accueil(exemple({ objects: [] }));
     sansPerdreLeReleve(() => st().commencerAuClavier());
     await souffler();
     expect(st().saves).toHaveLength(1);
-    expect(st().saves[0].supprimeLe).toBeGreaterThan(Date.now());
-    expect(useAccountStore.getState().plansUtilises).toBe(0);
-    expect(mots()).toEqual(['Plan en cours gardé 12 h dans « Mes plans »']);
+    expect(st().saves[0].supprimeLe).toBeUndefined();
+    expect(useAccountStore.getState().plansUtilises).toBe(1);
+    expect(mots()).toEqual(['Plan en cours rangé dans « Mes plans »']);
   });
 });
 

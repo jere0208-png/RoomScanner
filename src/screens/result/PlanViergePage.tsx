@@ -6,6 +6,9 @@
  * sans avoir besoin de scroller. Utilise cette image (une maison de verre)
  * en tant qu'icône pour l'écran “Plan vierge, ajouter une pièce”. »
  *
+ * UN LOGEMENT MEUBLÉ D'ABORD (01/01/2027) : bâtir un T2 pièce par pièce prenait
+ * 110 appuis. Deux titres, des tuiles toutes pareilles, rien d'autre.
+ *
  * La page montre d'emblée ce que la feuille cachait derrière un bouton : les
  * gabarits de pièce, à leurs proportions (`RoomChoice`), et « Sur mesure ».
  * Son nom est dans l'en-tête de la page, comme partout (`EnTetePage`) : le
@@ -17,19 +20,24 @@
  * retire-la »). Les gabarits, trois par rangée, tiennent sur un écran.
  */
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../../components/Texte';
-import { RoomChoice, type RoomModel } from '../../components/RoomChoice';
+import { RoomChoice, TuileDeChoix, type RoomModel } from '../../components/RoomChoice';
 import { PLAFOND_TITRE } from '../../components/EnTetePage';
 import { themedStyles, useTheme, type Palette } from '../../theme';
 import { MODELES_DE_PIECE } from './AddRoomSheet';
 import { Presse } from '../../components/Presse';
+import { VignetteLogement } from '../../components/VignetteLogement';
+import { LOGEMENTS, type CleDeLogement } from '../../data/logements';
 
 export function PlanViergePage({
+  onLogement,
   onChoose,
   onSurMesure,
   onTracer,
 }: {
+  /** Studio, T2, T3 : ouvert d'un appui, meublé. */
+  onLogement: (cle: CleDeLogement) => void;
   onChoose: (m: RoomModel) => void;
   onSurMesure: () => void;
   /**
@@ -43,7 +51,21 @@ export function PlanViergePage({
   const c = useTheme();
   const s = getStyles(c);
   return (
-    <View style={s.page} testID="plan-vierge-page">
+    // Elle tient sur un écran ; en grands caractères, elle défile plutôt que de couper.
+    <ScrollView style={s.ecran} contentContainerStyle={s.page} alwaysBounceVertical={false} testID="plan-vierge-page">
+      <Text style={s.titre} accessibilityRole="header" maxFontSizeMultiplier={PLAFOND_TITRE}>Un logement meublé</Text>
+      <View style={s.rangee}>
+        {LOGEMENTS().map((l) => (
+          <TuileDeChoix
+            key={l.cle}
+            nom={l.nom}
+            sous={l.sous}
+            dessin={<VignetteLogement cle={l.cle} largeur={76} />}
+            onPress={() => onLogement(l.cle)}
+          />
+        ))}
+      </View>
+      <Text style={[s.titre, s.second]} accessibilityRole="header" maxFontSizeMultiplier={PLAFOND_TITRE}>Une pièce</Text>
       {onTracer && (
         <Presse
           style={s.tracer}
@@ -53,31 +75,23 @@ export function PlanViergePage({
           <Text style={s.tracerTitre} maxFontSizeMultiplier={PLAFOND_TITRE}>Tracer les murs au doigt</Text>
         </Presse>
       )}
-      <Text style={s.phrase}>{onTracer ? 'Ou partez d’une pièce toute faite' : 'Partez d’une pièce toute faite'}</Text>
-      <View style={s.grille}>
-        <RoomChoice
-          modeles={MODELES_DE_PIECE}
-          onChoose={(m) => onChoose({ ...m, profondeur: Math.min(m.largeur, m.profondeur) })}
-          onCustom={onSurMesure}
-          compact
-        />
-      </View>
-    </View>
+      <RoomChoice
+        modeles={MODELES_DE_PIECE}
+        onChoose={(m) => onChoose({ ...m, profondeur: Math.min(m.largeur, m.profondeur) })}
+        onCustom={onSurMesure}
+        compact
+      />
+    </ScrollView>
   );
 }
 
 const getStyles = themedStyles((c: Palette) =>
   StyleSheet.create({
-    page: { flex: 1, alignSelf: 'stretch', paddingHorizontal: 20, paddingTop: 4, justifyContent: 'center' },
-    phrase: {
-      color: c.inkSoft,
-      fontSize: 15,
-      lineHeight: 21,
-      textAlign: 'center',
-      marginTop: 22,
-      marginBottom: 10,
-    },
-    grille: { alignSelf: 'stretch' },
+    ecran: { flex: 1, alignSelf: 'stretch' },
+    page: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 4, paddingBottom: 12, justifyContent: 'center' },
+    titre: { color: c.ink, fontSize: 17, lineHeight: 22, fontWeight: '700', marginBottom: 8 },
+    second: { marginTop: 18 },
+    rangee: { flexDirection: 'row', gap: 10 },
     tracer: {
       alignSelf: 'stretch',
       minHeight: 56,
@@ -86,6 +100,7 @@ const getStyles = themedStyles((c: Palette) =>
       paddingHorizontal: 16,
       paddingVertical: 12,
       justifyContent: 'center',
+      marginBottom: 6,
     },
     tracerTitre: { color: '#FFFFFF', fontSize: 17, fontWeight: '700', textAlign: 'center' },
   }),

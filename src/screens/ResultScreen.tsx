@@ -4,7 +4,6 @@ import { BackChevron } from '../components/BackChevron';
 import { EnTetePage } from '../components/EnTetePage';
 import { RetourGlisse } from '../components/RetourGlisse';
 import { planJamaisEnregistre, rangerLeTravail } from '../ui/miseDeCote';
-import { NOM_EXEMPLE } from '../data/exemple';
 import { annoncer } from '../ui/annoncer';
 import { ChoixOuverture } from '../components/ChoixOuverture';
 import {
@@ -639,8 +638,6 @@ export function ResultScreen() {
   const renameCurrent = useScanStore((s) => s.renameCurrent);
   const saveAsCopy = useScanStore((s) => s.saveAsCopy);
   const dirty = useScanStore((s) => s.dirty);
-  /** L'exemple, jamais gardé : `enregistrerAuto` le laisse de côté, exprès. */
-  const exempleOuvert = useScanStore((s) => !s.currentSaveId && s.scanName === NOM_EXEMPLE);
   const commitCurrent = useScanStore((s) => s.commitCurrent);
   const showFurniture = useScanStore((s) => s.showFurniture);
   const setShowFurniture = useScanStore((s) => s.setShowFurniture);
@@ -2484,9 +2481,9 @@ export function ResultScreen() {
     }
     basculerVue();
     if (geste === 'decorer') setDecorant(true);
-    // Une fois, à l'arrivée.
+    // À l'arrivée, ou quand un logement tout prêt remplit la page « Dessiner ».
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [walls.length === 0]);
   const toutesLesMesures = useScanStore((st) => st.mesures);
   /*
     LA PAGE DE FIN DE SCAN EST CET ÉCRAN, DÉPOUILLÉ (voir `FinDuScan`) : le plan
@@ -2579,6 +2576,11 @@ export function ResultScreen() {
   const ringScale = (Math.max(winW, winH) * 2.4) / 120;
   const [transiting, setTransiting] = useState(false);
   const waveAnim = useRef(new Animated.Value(0)).current;
+  /** Envoyé, l'exemple ou un logement tout prêt est à quelqu'un : il se garde. */
+  const garderCeQuOnEnvoie = () => {
+    if (!useScanStore.getState().currentSaveId) commitCurrent();
+  };
+
   const goExport = () => {
     if (transiting) return;
     setTransiting(true);
@@ -3259,10 +3261,9 @@ export function ResultScreen() {
   /*
     CE PLAN S'ENREGISTRE-T-IL SEUL ? Alors pas de bouton : il clignotait une
     seconde et demie à chaque geste. Il reste là où lui seul enregistre : la
-    retouche d'un plan client (mode Électricité), l'exemple, et après une
-    écriture ratée. Mêmes règles que l'enregistrement automatique plus haut.
+    retouche d'un plan client (mode Électricité), et après une écriture ratée. Mêmes règles que l'enregistrement automatique plus haut.
   */
-  const sEnregistreSeul = (!modeElec || planJamaisEnregistre()) && !exempleOuvert;
+  const sEnregistreSeul = (!modeElec || planJamaisEnregistre());
 
   /**
    * « Modifié hier à 18h05 » : la date d'enregistrement du scan ouvert.
@@ -5316,6 +5317,12 @@ export function ResultScreen() {
         */}
         {pageVierge ? (
           <PlanViergePage
+            onLogement={(cle) => {
+              haptic('succes');
+              useScanStore.getState().ouvrirLogement(cle);
+              // En maquette, le plan restant à l'écran tant qu'elle se prépare.
+              useScanStore.setState({ gesteDOuverture: '3d' });
+            }}
             onTracer={commencerLeTrace}
             onChoose={(m) => {
               setSelectedRoomId(addRoomLibre(m.largeur, m.profondeur, m.nom, { auNu: true }));
@@ -6199,6 +6206,24 @@ export function ResultScreen() {
                       haptic('succes');
                     }),
                   },
+                  // Un logement tout prêt qu'on veut meubler soi-même : un appui, un seul « Annuler ».
+                  ...(useScanStore.getState().objects.length > 0
+                    ? [
+                        {
+                          section: 'Modifier',
+                          label: 'Retirer tous les meubles',
+                          icon: 'supprimer' as const,
+                          hint: 'Les murs, les portes et les prises restent.',
+                          onPress: () => {
+                            // Tous, étages compris : le magasin, pas le niveau à l'écran.
+                            const s = useScanStore.getState();
+                            s.retirerLesMeubles(s.objects.map((o) => o.id));
+                            direRetire('Meubles retirés');
+                            haptic('succes');
+                          },
+                        },
+                      ]
+                    : []),
                   {
                     /**
                      * RECALCULER LES PIÈCES — sur un plan déjà relevé.
@@ -9315,26 +9340,32 @@ export function ResultScreen() {
         onDismiss={lancerPartage}
         onPdf={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           goExport();
         }}
         onObj={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareObj);
         }}
         onMaterial={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareMaterial);
         }}
         onCsv={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareCsv);
         }}
         onDxf={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareDxf);
         }}
         onImage={() => {
           setExporting(false);
+          garderCeQuOnEnvoie();
           apresFermeture(shareImage);
         }}
       />

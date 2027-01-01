@@ -81,6 +81,26 @@ function MiniPlan({
   );
 }
 
+/**
+ * UNE TUILE DE CHOIX : un dessin, un nom, une ligne dessous. Trois par rangée,
+ * toutes de la même largeur et du même fond, pour une pièce comme pour un
+ * logement entier.
+ */
+export function TuileDeChoix({ dessin, nom, sous, onPress }: { dessin: React.ReactNode; nom: string; sous: string; onPress: () => void }) {
+  const styles = getStyles(useTheme());
+  return (
+    <Presse style={[styles.carte, styles.carteCompacte]} accessibilityRole="button" accessibilityLabel={`${nom}, ${sous}`} onPress={onPress}>
+      {dessin}
+      <Text style={styles.nom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
+        {nom}
+      </Text>
+      <Text style={styles.cotes} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.75}>
+        {sous}
+      </Text>
+    </Presse>
+  );
+}
+
 export function RoomChoice({
   modeles,
   onChoose,
@@ -138,7 +158,7 @@ export function RoomChoice({
         encore de forme, c'est à l'électricien de la donner.
       */}
       <Presse
-        style={[styles.carte, compact && styles.carteCompacte, styles.carteLibre]}
+        style={[styles.carte, compact ? styles.carteCompacte : styles.carteLibre]}
         accessibilityLabel="Sur mesure"
         onPress={onCustom}>
         <Svg width={W} height={H}>

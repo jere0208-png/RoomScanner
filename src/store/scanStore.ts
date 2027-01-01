@@ -1,4 +1,5 @@
-import { NOM_EXEMPLE, appartementExemple } from '../data/exemple';
+import { NOM_EXEMPLE, appartementExemple, type PlanPret } from '../data/exemple';
+import { CLES_DES_LOGEMENTS, logementPret, nomDuLogement, type CleDeLogement } from '../data/logements';
 import { aDeuxVantaux, bat, champsDuModele, estRond, ficheDe, glisse as coulisse, modeleDe, placeDuPanneau, type CleModele } from '../geometry/modelesOuvertures';
 import { battantsDesPortes, meublesQuiBloquent, seuilDeLaBaie, zonesDesBattants } from '../geometry/passage';
 import type { Mesure } from '../geometry/regle';
@@ -659,15 +660,19 @@ function traceDuBrouillon(b: BrouillonScan): BrouillonScan['trace'] | null {
 }
 
 /**
- * L'APPARTEMENT D'EXEMPLE, TEL QU'ON L'A OUVERT : il se visite, on n'en remplit
- * pas « Mes plans ». Le moindre geste dessus en fait le travail de quelqu'un.
+ * L'EXEMPLE OU UN LOGEMENT TOUT PRÊT, TEL QU'ON L'A OUVERT : il se visite, on
+ * n'en remplit pas « Mes plans ». Le moindre geste dessus en fait le travail de
+ * quelqu'un : il s'enregistre comme un autre, et ne s'efface plus seul.
  */
-function estLExempleIntact(b: BrouillonScan): boolean {
-  if (b.saveId || b.name !== NOM_EXEMPLE || traceDuBrouillon(b)) return false;
+function estUnModeleIntact(b: BrouillonScan): boolean {
+  if (b.saveId || traceDuBrouillon(b)) return false;
+  const nom = (b.name ?? '').replace(/ \d+$/, '');
+  const cle = CLES_DES_LOGEMENTS.find((c) => nomDuLogement(c) === nom);
+  if (!cle && nom !== NOM_EXEMPLE) return false;
   if (b.client || b.address || b.existant || b.devis || b.photos?.length || b.notes?.length || b.mesures?.length) return false;
   const contenu = (p: Pick<BrouillonScan, 'walls' | 'openings' | 'rooms' | 'objects' | 'fixtures' | 'ceiling'>) =>
     JSON.stringify([p.walls, p.openings, p.rooms, p.objects, p.fixtures, p.ceiling]);
-  return contenu(b) === contenu(appartementExemple());
+  return contenu(b) === contenu(cle ? logementPret(cle) : appartementExemple());
 }
 
 /** LE TRACÉ DES MURS EN COURS : les coins posés, pas encore des murs. */
@@ -2170,6 +2175,51 @@ function surLeSien<T extends { wallId: string }>(
     const [v, w] = [vieux.get(x.wallId), neufs.get(x.wallId)];
     return v && w && v !== w ? faire([v], [w], [x])[0] : x;
   });
+}
+
+/**
+ * DÉCOLLÉE D'UN MUR RELEVÉ, UNE PIÈCE DESSINÉE GARDE SES COTES. Le trait d'un
+ * mur relevé est la face de la voisine ; celui d'une pièce dessinée, l'axe. La
+ * copie emportée redevient un axe, une demi-épaisseur plus près : sans cela,
+ * une chambre de 3,00 m en faisait 3,07.
+ */
+function decollerDuReleve(murs: WallSeg[], miens: ReadonlySet<string>, copies: ReadonlySet<string>): WallSeg[] {
+  const siens = murs.filter((w) => miens.has(w.id));
+  if (!siens.some((w) => w.auNu && !copies.has(w.id))) return murs;
+  const pts = siens.flatMap((w) => [w.a, w.b]);
+  const c = { x: pts.reduce((t, p) => t + p.x, 0) / pts.length, z: pts.reduce((t, p) => t + p.z, 0) / pts.length };
+  const pres = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 0.02;
+  // Chaque côté emporté, d'un coin à l'autre : ce qui le prolonge recule avec lui.
+  const cotes = siens.flatMap((w) => {
+    const L = segLength(w);
+    if (w.auNu || !copies.has(w.id) || L < 1e-6) return [];
+    const n = { x: -(w.b.z - w.a.z) / L, z: (w.b.x - w.a.x) / L };
+    const hors = (p: Pt) => (p.x - w.a.x) * n.x + (p.z - w.a.z) * n.z;
+    const k = (hors(c) > 0 ? 1 : -1) * (epaisseurDe(w) / 2);
+    const bouts = [w.a, w.b];
+    const murs2 = new Set([w.id]);
+    for (let n0 = 0; n0 !== murs2.size; ) {
+      n0 = murs2.size;
+      for (const v of siens) {
+        if (murs2.has(v.id) || Math.abs(hors(v.a)) > 0.02 || Math.abs(hors(v.b)) > 0.02) continue;
+        if (!bouts.some((p) => pres(p, v.a) || pres(p, v.b))) continue;
+        murs2.add(v.id);
+        bouts.push(v.a, v.b);
+      }
+    }
+    return [{ murs: murs2, bouts, v: { x: n.x * k, z: n.z * k } }];
+  });
+  if (cotes.length === 0) return murs;
+  const suivre = (p: Pt): Pt => {
+    // Deux morceaux d'un même côté ne poussent leur coin qu'une fois.
+    const v = cotes
+      .filter((q) => q.bouts.some((b) => pres(b, p)))
+      .map((q) => q.v)
+      .filter((q, i, tous) => tous.findIndex((r) => pres(r, q)) === i);
+    return { x: p.x + v.reduce((t, q) => t + q.x, 0), z: p.z + v.reduce((t, q) => t + q.z, 0) };
+  };
+  const recules = new Set(cotes.flatMap((q) => [...q.murs]));
+  return murs.map((w) => (miens.has(w.id) ? { ...w, a: suivre(w.a), b: suivre(w.b), ...(recules.has(w.id) ? { auNu: true } : {}) } : w));
 }
 
 /** Ce qu'un bord poussé déplace. */
@@ -5268,6 +5318,8 @@ export interface ScanState {
    * une visite, pas un plan de plus dans la bibliothèque.
    */
   ouvrirExemple: () => void;
+  /** Un logement tout prêt (voir `data/logements`). Un nom déjà pris en reçoit un numéro : « T2 2 ». */
+  ouvrirLogement: (cle: CleDeLogement) => void;
   /**
    * Vrai quand le plan a été ouvert AU CLAVIER, sans scanner.
    *
@@ -6886,6 +6938,36 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     return st.walls.filter((w) => w.roomId === roomId);
   };
 
+  /** Un plan tout fait, comme on ouvre un relevé. Rien n'est gardé tant qu'on n'y touche pas. */
+  const ouvrirUnModele = (nom: string, ex: PlanPret) => {
+    get().reset();
+    const pris = new Set(horsCorbeille(get().saves).map((x) => x.name.trim().toLowerCase()));
+    let libre = nom;
+    for (let k = 2; pris.has(libre.toLowerCase()); k++) libre = `${nom} ${k}`;
+    set({
+      planVierge: false,
+      ...CALQUES_DE_BASE,
+      screen: 'result',
+      scanName: libre,
+      // On en revient à l'accueil, d'où l'on est parti.
+      resultOrigin: 'scan',
+      niveauCourant: NIVEAU_RDC,
+      walls: ex.walls,
+      openings: ex.openings,
+      rooms: ex.rooms,
+      objects: ex.objects,
+      // L'installation électrique de la vitrine : on voit, dès l'accueil,
+      // ce que l'établi sait poser (affichée en mode électricité).
+      fixtures: ex.fixtures,
+      ceiling: ex.ceiling,
+      photos: [],
+      notes: [],
+      mesures: [],
+      currentSaveId: null,
+      dirty: false,
+    });
+  };
+
   /**
    * REPOSE UNE PIECE RECTANGULAIRE a de nouvelles cotes.
    *
@@ -7499,8 +7581,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           roomId: st.rooms.find((r) => groupe.has(r.id) && r.wallIds?.includes(w.id))?.id ?? roomId,
         }));
         const remap = new Map(mitoyens.map((w, i) => [w.id, copies[i].id]));
-        murs = [...st.walls, ...copies];
         mesMurs = new Set([...aMoi].map((id) => remap.get(id) ?? id));
+        murs = decollerDuReleve([...st.walls, ...copies], mesMurs, new Set(copies.map((w) => w.id)));
         pieces = st.rooms.map((r) =>
           groupe.has(r.id) && r.wallIds
             ? { ...r, wallIds: r.wallIds.map((id) => remap.get(id) ?? id) }
@@ -13486,9 +13568,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     enregistrerAuto: () => {
       const st = get();
       if (!st.dirty || st.walls.length === 0) return false;
-      // L'exemple se visite : on n'en remplit pas la bibliothèque. Renommé,
-      // il est devenu le plan de quelqu'un — il s'enregistre alors.
-      if (!st.currentSaveId && st.scanName === NOM_EXEMPLE) return false;
+      // L'exemple et les logements tout prêts aussi : tels quels, ils ne sont
+      // jamais « modifiés » et ne laissent rien ; touchés, ils sont à quelqu'un.
       get().commitCurrent();
       return !get().dirty;
     },
@@ -15884,7 +15965,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     rangerLeBrouillon: async (ranger) => {
       const b = get().brouillon;
       if (!b) return 'rien';
-      if (estLExempleIntact(b)) {
+      if (estUnModeleIntact(b)) {
         get().oublierBrouillon();
         return 'rien';
       }
@@ -16485,32 +16566,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       armerBrouillon(() => get().ecrireBrouillon());
     },
 
-    ouvrirExemple: () => {
-      get().reset();
-      const ex = appartementExemple();
-      set({
-        planVierge: false,
-        ...CALQUES_DE_BASE,
-        screen: 'result',
-        scanName: NOM_EXEMPLE,
-        // On en revient à l'accueil, d'où l'on est parti.
-        resultOrigin: 'scan',
-        niveauCourant: NIVEAU_RDC,
-        walls: ex.walls,
-        openings: ex.openings,
-        rooms: ex.rooms,
-        objects: ex.objects,
-        // L'installation électrique de la vitrine : on voit, dès l'accueil,
-        // ce que l'établi sait poser (affichée en mode électricité).
-        fixtures: ex.fixtures,
-        ceiling: ex.ceiling,
-        photos: [],
-        notes: [],
-        mesures: [],
-        currentSaveId: null,
-        dirty: false,
-      });
-    },
+    ouvrirExemple: () => ouvrirUnModele(NOM_EXEMPLE, appartementExemple()),
+
+    ouvrirLogement: (cle) => ouvrirUnModele(nomDuLogement(cle), logementPret(cle)),
 
     reset: () => {
       /*
