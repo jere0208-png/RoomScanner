@@ -4,6 +4,7 @@
  *   ?scan=t2 (défaut) | studio | l | exemple (l'appartement témoin, plafond mesuré) | trente (trente pièces)
  *        | cuisine (évier, lave-linge et hotte sur un même plan de travail, un meuble haut descendu trop bas)
  *        | bains (salle de bains, WC, salle d'eau : boîtes de nuit, brunes, dos à la pièce, cuve perchée sur son meuble)
+ *        | sejour (chambre et séjour : lit en travers, armoire et canapé d'angle lus en deux boîtes, meubles le nez au mur, bruns de nuit)
  *        | bout (deux murs) | ouvert (deux pièces fermées, une qui ne l'est pas) | vide (aucun mur)
  *        | perdus (coupé par un appel : une pièce manque) | partie (un bout manque) | doute (la même pièce revue, peut-être)
  *        | plein (nombres à deux chiffres) | absent | refus | echec
@@ -46,6 +47,17 @@ LOGEMENTS.bains = { murs: [[0, 0, 2.8, 0], [2.8, 0, 2.8, 2.4], [2.8, 2.4, 0, 2.4
   obj: [['bathtub', 1.93, 0.37, 1.68, 0.56, 0.72, Math.PI, 0, BRUN], ['storage', 0.62, 2.15, 0.79, 0.84, 0.47, Math.PI, 0, BOIS_LU], ['sink', 0.64, 2.14, 0.5, 0.19, 0.4, Math.PI, 0.7, BRUN], ['toilet', 2.5, 1.5, 0.37, 0.42, 0.55, Math.PI / 2, 0, BRUN],
     ['toilet', 3.3, 0.36, 0.37, 0.78, 0.67, 0, 0, BRUN], ['sink', 3.66, 1.35, 0.4, 0.16, 0.24, Math.PI / 2, 0.72, BRUN],
     ['bathtub', 4.17, 1.53, 0.72, 0.57, 1.69, 0, 0, BRUN], ['sink', 5.3, 0.24, 0.62, 0.86, 0.46, Math.PI, 0, BRUN], ['toilet', 6.05, 1.5, 0.38, 0.8, 0.66, -Math.PI / 2, 0, BRUN], ['washerDryer', 6.08, 0.33, 0.6, 0.85, 0.6, Math.PI, 0, BRUN]] };
+// La chambre et le séjour. Le lit se lit en travers et sans tête ; l'armoire et le canapé d'angle, en deux boîtes ; la commode a les cotes d'un meuble de cuisine.
+const nuit = (color, dessus, cotes, ...attributes) => ({ color, dessus, cotes, ...(attributes.length ? { attributes } : {}) }), PLACARD = 'StorageType:cabinet';
+LOGEMENTS.sejour = { murs: [[0, 0, 4, 0], [4, 0, 4, 4.2], [4, 4.2, 0, 4.2], [0, 4.2, 0, 0], [4, 0, 9.4, 0], [9.4, 0, 9.4, 4.2], [9.4, 4.2, 4, 4.2]],
+  ouv: [['door', 1, 3.2, 0.83, 2.04], ['window', 2, 0.9, 1.2, 1.2], ['window', 6, 2.9, 1.8, 2.15], ['door', 6, 4.7, 0.9, 2.05]], couleur: '#9A8E7C',
+  obj: [['bed', 1.05, 2.1, 2.05, 0.56, 1.62, 0, 0, nuit('#6B5A49', '#8A7A68', '#4A3A2D')], ['storage', 0.24, 1.02, 0.46, 0.5, 0.4, -Math.PI / 2, 0, nuit('#5A4636', '#6E5842', '#4A382A', PLACARD)], ['storage', 0.25, 3.16, 0.41, 0.55, 0.42, -Math.PI / 2, 0.05, nuit('#5A4636', '#6E5842', '#4A382A', PLACARD)],
+    ['storage', 2.42, 0.32, 0.96, 2.14, 0.6, 0, 0, nuit('#8C7E6B', '#5A4E40', '#7C6E5C', PLACARD)], ['storage', 3.35, 0.29, 0.88, 1.93, 0.53, 0, -0.03, nuit('#877965', '#5A4E40', '#7C6E5C', PLACARD)], ['storage', 1.35, 3.92, 0.82, 0.84, 0.5, Math.PI, 0, nuit('#8C7E6B', '#7A6B58', '#7C6E5C', PLACARD)],
+    ['table', 3.68, 1.6, 1.16, 0.73, 0.58, Math.PI / 2, 0, nuit('#6A5038', '#7A5E42', '#3A2C22', 'TableShapeType:rectangular')], ['chair', 3.16, 1.62, 0.56, 0.92, 0.58, Math.PI / 2, 0, nuit('#2C2A2A', '#2C2A2A', '#242222', 'ChairType:swivel')],
+    ['storage', 6.6, 0.25, 1.62, 0.47, 0.42, 0, 0, nuit('#4B3D3A', '#573C26', '#3E3230', PLACARD)], ['television', 6.58, 0.24, 1.24, 0.75, 0.22, 0, 0.43, nuit('#3A4350', '#22201F', '#22201F')],
+    ['sofa', 6.5, 3.15, 2.45, 0.85, 0.95, Math.PI, 0, nuit('#5C5248', '#6A5F54', '#453C34', 'SofaType:lShaped')], ['sofa', 7.28, 2.3, 0.9, 0.62, 0.82, Math.PI, 0, nuit('#4F463D', '#6A5F54', '#453C34', 'SofaType:lShapedExtension')],
+    ['table', 6.2, 1.85, 1.1, 0.41, 0.6, 0.03, 0, nuit('#573C26', '#5E422A', '#1E1316', 'TableShapeType:rectangular', 'TableType:coffee')], ['chair', 4.75, 1.9, 0.78, 0.83, 0.8, Math.PI / 2, 0, nuit('#6B5744', '#6B5744', '#54432F')],
+    ['storage', 9.2, 1.0, 1.24, 1.92, 0.34, Math.PI / 2, 0.04, nuit('#6B5744', '#6B5744', '#54432F', 'StorageType:shelf')], ['storage', 9.13, 2.1, 0.71, 1.49, 0.51, Math.PI / 2, 0, nuit('#504334', '#504334', '#504334', 'StorageType:shelf')], ['storage', 9.14, 3.3, 1.45, 0.82, 0.46, Math.PI / 2, -0.03, nuit('#776C5E', '#7D736A', '#6B5F50', PLACARD)]] };
 LOGEMENTS.vide = { murs: [], ouv: [], obj: [] };
 /**
  * LES IDENTIFIANTS DU NATIF — des UUID en capitales, comme `identifier.uuidString`. C'est à eux que l'app

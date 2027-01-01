@@ -229,133 +229,27 @@
           "fill": {
            "type": 0,
            "payload": 4278190080
-          },
-          "matrix": [
-           1,
-           0,
-           0,
-           1,
-           0,
-           0
-          ]
+          }
          },
          "children": [
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
-            }
+            },
+            "matrix": [
+             1,
+             0,
+             0,
+             1,
+             0,
+             0
+            ]
            },
            "children": [
-            {
-             "type": "RNSVGDefs",
-             "props": {},
-             "children": [
-              {
-               "type": "RNSVGPattern",
-               "props": {
-                "x": 0,
-                "y": 0,
-                "width": 16,
-                "height": 16,
-                "name": "floorDots",
-                "matrix": [
-                 1,
-                 0,
-                 0,
-                 1,
-                 0,
-                 0
-                ],
-                "patternTransform": [
-                 1,
-                 0,
-                 0,
-                 1,
-                 0,
-                 0
-                ],
-                "patternUnits": 1,
-                "patternContentUnits": 1
-               },
-               "children": [
-                {
-                 "type": "RNSVGCircle",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4284442739
-                  },
-                  "propList": [
-                   "fill"
-                  ],
-                  "opacity": 0.55,
-                  "cx": 1.1,
-                  "cy": 1.1,
-                  "r": 0.9
-                 },
-                 "children": null
-                }
-               ]
-              },
-              {
-               "type": "RNSVGPattern",
-               "props": {
-                "x": 4.5,
-                "y": 0,
-                "width": 11,
-                "height": 11,
-                "name": "lamesDuSol",
-                "matrix": [
-                 1,
-                 0,
-                 0,
-                 1,
-                 4.5,
-                 0
-                ],
-                "patternTransform": [
-                 1,
-                 0,
-                 0,
-                 1,
-                 4.5,
-                 0
-                ],
-                "patternUnits": 1,
-                "patternContentUnits": 1
-               },
-               "children": [
-                {
-                 "type": "RNSVGLine",
-                 "props": {
-                  "fill": {
-                   "type": 0,
-                   "payload": 4278190080
-                  },
-                  "stroke": {
-                   "type": 0,
-                   "payload": 4278914322
-                  },
-                  "strokeWidth": 0.6,
-                  "propList": [
-                   "stroke",
-                   "strokeWidth"
-                  ],
-                  "opacity": 0.09,
-                  "x1": 0.5,
-                  "y1": 0,
-                  "x2": 0.5,
-                  "y2": 11
-                 },
-                 "children": null
-                }
-               ]
-              }
-             ]
-            },
             {
              "type": "RNSVGGroup",
              "props": {
@@ -366,20 +260,31 @@
              },
              "children": [
               {
-               "type": "RNSVGPath",
+               "type": "RNSVGGroup",
                "props": {
                 "fill": {
                  "type": 0,
-                 "payload": 4294967295
-                },
-                "stroke": null,
-                "propList": [
-                 "fill",
-                 "stroke"
-                ],
-                "d": "M257.5 227.5 477.5 227.5 642.5 227.5 642.5 392.5 477.5 392.5 257.5 392.5z"
+                 "payload": 4278190080
+                }
                },
-               "children": null
+               "children": [
+                {
+                 "type": "RNSVGPath",
+                 "props": {
+                  "fill": {
+                   "type": 0,
+                   "payload": 4294967295
+                  },
+                  "stroke": null,
+                  "propList": [
+                   "fill",
+                   "stroke"
+                  ],
+                  "d": "M257.5 227.5 477.5 227.5 642.5 227.5 642.5 392.5 477.5 392.5 257.5 392.5z"
+                 },
+                 "children": null
+                }
+               ]
               }
              ]
             }
@@ -390,6 +295,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -408,6 +314,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -434,6 +341,7 @@
             {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -468,6 +376,7 @@
             {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -502,6 +411,7 @@
             {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -536,6 +446,7 @@
             {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -570,6 +481,7 @@
             {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -604,6 +516,7 @@
             {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -638,6 +551,7 @@
             {
              "type": "RNSVGLine",
              "props": {
+              "pointerEvents": "none",
               "fill": {
                "type": 0,
                "payload": 4278190080
@@ -1091,6 +1005,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -1109,6 +1024,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -1127,6 +1043,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -1352,6 +1269,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -1369,6 +1287,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -1377,6 +1296,18 @@
             "accessibilityLabel": "Porte"
            },
            "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M244.5 282.5L244.5 332L270.5 332L270.5 282.5Z"
+             },
+             "children": null
+            },
             {
              "type": "RNSVGLine",
              "props": {
@@ -1397,6 +1328,23 @@
               "y1": 282.5,
               "x2": 257.5,
               "y2": 332
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-porte",
+              "d": "M257.5 282.5 257.5 332 244.3 332 244.3 282.5z"
              },
              "children": null
             },
@@ -1427,6 +1375,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -1435,6 +1384,18 @@
             "accessibilityLabel": "Porte"
            },
            "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M464.5 282.5L464.5 332L490.5 332L490.5 282.5Z"
+             },
+             "children": null
+            },
             {
              "type": "RNSVGLine",
              "props": {
@@ -1455,6 +1416,23 @@
               "y1": 282.5,
               "x2": 477.5,
               "y2": 332
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-passage",
+              "d": "M473.65 282.5 473.65 332 481.35 332 481.35 282.5z"
              },
              "children": null
             },
@@ -1485,6 +1463,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -1493,6 +1472,18 @@
             "accessibilityLabel": "Passage libre"
            },
            "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M532.5 240.5L598.5 240.5L598.5 214.5L532.5 214.5Z"
+             },
+             "children": null
+            },
             {
              "type": "RNSVGLine",
              "props": {
@@ -1513,6 +1504,23 @@
               "y1": 227.5,
               "x2": 598.5,
               "y2": 227.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-baie",
+              "d": "M532.5 227.5 598.5 227.5 598.5 214.3 532.5 214.3z"
              },
              "children": null
             },
@@ -1577,6 +1585,7 @@
           {
            "type": "RNSVGGroup",
            "props": {
+            "pointerEvents": "none",
             "fill": {
              "type": 0,
              "payload": 4278190080
@@ -1585,6 +1594,18 @@
             "accessibilityLabel": "Fenêtre à deux battants"
            },
            "children": [
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "pointerEvents": "none",
+              "fill": null,
+              "propList": [
+               "fill"
+              ],
+              "d": "M629.5 282.5L629.5 348.5L655.5 348.5L655.5 282.5Z"
+             },
+             "children": null
+            },
             {
              "type": "RNSVGLine",
              "props": {
@@ -1605,6 +1626,23 @@
               "y1": 282.5,
               "x2": 642.5,
               "y2": 348.5
+             },
+             "children": null
+            },
+            {
+             "type": "RNSVGPath",
+             "props": {
+              "fill": {
+               "type": 0,
+               "payload": 0
+              },
+              "stroke": null,
+              "propList": [
+               "fill",
+               "stroke"
+              ],
+              "testID": "trouee-fenetre",
+              "d": "M642.5 282.5 642.5 348.5 655.7 348.5 655.7 282.5z"
              },
              "children": null
             },
@@ -1707,6 +1745,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -1725,6 +1764,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -3432,6 +3472,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -3450,6 +3491,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
@@ -3468,6 +3510,7 @@
         {
          "type": "RNSVGGroup",
          "props": {
+          "pointerEvents": "none",
           "fill": {
            "type": 0,
            "payload": 4278190080
