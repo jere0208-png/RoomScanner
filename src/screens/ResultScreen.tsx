@@ -110,7 +110,7 @@ import { estVerrouille } from '../geometry/alignement';
 import { avecSesChaises, sansLesChaises, tableeDe } from '../geometry/tablee';
 import { estUnCaisson } from '../geometry/caisson';
 import { calerDansLaNiche } from '../geometry/niche';
-import { pieceDuMeuble } from '../geometry/pieceDuMeuble';
+import { pieceDuMeuble, piecesALEcran } from '../geometry/pieceDuMeuble';
 import { completerAuxNormes, corrigerConstat, direLaSuite, motDeLUsage, poserAuxNormes } from '../geometry/auto';
 import { ControlePastille } from '../components/ControlePastille';
 import { entrepriseAImprimer, useEntreprise } from '../store/entreprise';
@@ -3434,6 +3434,7 @@ export function ResultScreen() {
     const plan = viseurPlan.current?.cadrage() ?? null;
     const cadre = cadreVu.current;
     const choisie = pieceAMeubler ?? targetRoomId;
+    const vue = plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null;
     const laPiece = (parmi: RoomPart[]) =>
       pieceDuMeuble(
         parmi.map((part) => ({ roomId: part.roomId, nom: nomDe(part), pts: part.surface!.pts, part })),
@@ -3441,15 +3442,21 @@ export function ResultScreen() {
           famille: familleDuMeuble({ modele: item.key, category: item.category }),
           choisie,
           derniere: objects.find((o) => o.id === dernierMeuble.current)?.roomId ?? null,
-          vue: plan && cadre ? { toPx: plan.toPx, w: cadre.w, h: cadre.h } : null,
+          vue,
         },
       );
     let cible = laPiece(possibles);
-    // Un petit objet va où un meuble l'attend : un vase, à la table, pas par terre dans la salle d'eau.
+    /*
+      Un petit objet va où un meuble l'attend : un vase, à la table, pas par terre
+      dans la salle d'eau. Mais parmi les pièces qu'on REGARDE (vote 54) : sur un
+      plan approché d'une chambre, il reste dans la chambre.
+    */
     if (cible && cible.roomId !== choisie && sePose(item.key)) {
+      const sousLesYeux = piecesALEcran(possibles.map((part) => ({ roomId: part.roomId, nom: '', pts: part.surface!.pts, part })), vue).map((p) => p.part);
       const rang = (p: RoomPart) => attenduIci(item.key, objects.filter((o) => o.roomId === p.roomId));
-      const mieux = Math.min(...possibles.map(rang));
-      if (rang(cible.part) === Infinity && mieux < Infinity) cible = laPiece(possibles.filter((p) => rang(p) === mieux)) ?? cible;
+      const mieux = Math.min(...sousLesYeux.map(rang));
+      const ailleurs = !sousLesYeux.includes(cible.part);
+      if (ailleurs || (rang(cible.part) === Infinity && mieux < Infinity)) cible = laPiece(mieux < Infinity ? sousLesYeux.filter((p) => rang(p) === mieux) : sousLesYeux) ?? cible;
     }
     if (cible) {
       poserDans(item, cible.part);
@@ -6336,7 +6343,7 @@ export function ResultScreen() {
                     */
                     section: 'Ajouter',
                     label: 'Tracer des murs',
-                    icon: 'murer' as const,
+                    icon: 'tracerMurs' as const,
                     hint: 'Au doigt, un mur après l’autre.',
                     onPress: () => surLePlan(commencerLeTrace),
                   },

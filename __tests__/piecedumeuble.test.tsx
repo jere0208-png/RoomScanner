@@ -18,8 +18,9 @@ import { ActionSheet } from '../src/components/Sheet';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { CATALOG_ITEMS, catalogItem, motDeLaPose, SUR_MESURE } from '../src/geometry/catalogue';
 import type { WallSeg } from '../src/geometry/floorplan';
-import { pieceDuMeuble, type PiecePossible } from '../src/geometry/pieceDuMeuble';
+import { pieceDuMeuble, piecesALEcran, type PiecePossible } from '../src/geometry/pieceDuMeuble';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
+import { Toolbar2D } from '../src/screens/result/ResultToolbar';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useScanStore } from '../src/store/scanStore';
 import { useUsage } from '../src/store/usage';
@@ -45,6 +46,17 @@ describe('la règle', () => {
 
   it('la pièce choisie passe devant tout : la famille, le dernier posé, l’écran', () => {
     expect(ou(T3, { choisie: 'Chambre', famille: 'Salle d’eau', derniere: 'Salon', vue: ecran(60, 0) })).toBe('Chambre');
+  });
+
+  it('les pièces qu’on a sous les yeux : tout le plan, une seule de près, la plus visible à défaut (vote 54)', () => {
+    const vues = (echelle: number, x0: number) => piecesALEcran(T3, ecran(echelle, x0)).map((p) => p.nom);
+    expect(vues(30, 0)).toEqual(['Salon', 'Chambre', 'Salle d’eau']);
+    expect(vues(95, 6)).toEqual(['Chambre']);
+    // De si près qu'aucune n'est vue à moitié : celle qui remplit l'écran.
+    expect(vues(400, 2)).toEqual(['Salon']);
+    expect(piecesALEcran(T3, null)).toBe(T3);
+    // Le plan glissé hors de l'écran ne dit rien.
+    expect(vues(30, 500)).toHaveLength(3);
   });
 
   it('la pièce choisie où il ne tient pas n’est pas proposée : la suite de l’ordre décide', () => {
@@ -218,6 +230,21 @@ describe('sur l’écran', () => {
     act(() => jest.advanceTimersByTime(2000));
     // Entre la vasque et le mur, plus bas que son bord : ce n'est pas un défaut du relevé.
     expect([...editeur().props.meublesEnConflit]).toEqual([]);
+  });
+
+  it('le plan approché d’une chambre : le vase y reste, même si une table l’attend au salon (vote 54)', () => {
+    ouvrir(T3);
+    prendre(catalogItem('tableRepas')!);
+    act(() => editeur().props.onSelectObject(null));
+    // Tout le logement à l'écran, puis la chambre seule : elle va de 7 à 12 m.
+    for (const [echelle, x0, piece] of [[25, 0, 'r0'], [75, 6.9, 'r1']] as const) {
+      const { toPx, w, h } = ecran(echelle, x0);
+      act(() => editeur().props.onViseur({ cadrage: () => ({ toPx }), mesurer: (c: (m: object) => void) => c({ x: 0, y: 0, w, h }) }));
+      act(() => t.root.findByType(Toolbar2D).props.onFurniture());
+      prendre(catalogItem('vaseFleurs')!);
+      expect([echelle, meubles().at(-1)!.roomId]).toEqual([echelle, piece]);
+      act(() => editeur().props.onSelectObject(null));
+    }
   });
 
   it('le suivant suit le dernier posé, sauf quand sa famille dit le contraire', () => {
