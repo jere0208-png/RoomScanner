@@ -749,7 +749,10 @@ export function tenirLesFaces(avant: WallSeg[], apres: WallSeg[]): WallSeg[] {
   let change = false;
   const out = apres.map((w) => {
     if (!estAUneFace(w) || w.faceTenue) return w;
-    const source = anciens.get(w.id) ?? anciens.get(w.id.replace(/#\d+$/, ''));
+    // Coupé deux fois de suite, il s'appelle `mur#1#2` : on remonte jusqu'à celui qu'on connaissait.
+    let nom = w.id;
+    while (!anciens.has(nom) && /#\d+$/.test(nom)) nom = nom.replace(/#\d+$/, '');
+    const source = anciens.get(nom);
     const vu = source && coteDeLaFace(avant, source);
     if (!vu) return w;
     const maintenant = coteDeLaFace(apres, w);
@@ -2398,6 +2401,7 @@ export function contourAuNu(
     return { o: { x: p.x + nrm.x * h, z: p.z + nrm.z * h }, d, nrm, h };
   });
   const out: Pt[] = [];
+  const alignes: { i: number; d: Pt }[] = [];
   for (let j = 0; j < n; j++) {
     const a = cotes[(j - 1 + n) % n];
     const b = cotes[j];
@@ -2406,11 +2410,27 @@ export function contourAuNu(
       // Deux côtés dans l'alignement : un ressaut si les épaisseurs diffèrent.
       const p = pts[j];
       if (Math.abs(a.h - b.h) > 1e-6) out.push({ x: p.x + a.nrm.x * a.h, z: p.z + a.nrm.z * a.h });
+      else alignes.push({ i: out.length, d: b.d });
       out.push({ x: p.x + b.nrm.x * b.h, z: p.z + b.nrm.z * b.h });
       continue;
     }
     const t = ((b.o.x - a.o.x) * b.d.z - (b.o.z - a.o.z) * b.d.x) / den;
     out.push({ x: a.o.x + a.d.x * t, z: a.o.z + a.d.z * t });
+  }
+  /*
+    UN MUR COUPÉ À CINQ CENTIMÈTRES DU COIN : la coupe tombe DANS l'épaisseur
+    du mur d'à côté, au-delà du coin au nu. Le contour revenait sur ses pas,
+    et le salon de 4,00 s'affichait à 4,02. Elle se ramène au coin.
+  */
+  const droits = new Set(alignes.map((x) => x.i));
+  for (const { i, d } of alignes) {
+    const coin = (pas: 1 | -1): number => {
+      let j = i;
+      for (let k = 0; k < out.length && (k === 0 || droits.has(j)); k++) j = (j + pas + out.length) % out.length;
+      return (out[j].x - out[i].x) * d.x + (out[j].z - out[i].z) * d.z;
+    };
+    const t = Math.max(Math.min(0, coin(1)), coin(-1));
+    if (Math.abs(t) > 1e-9) out[i] = { x: out[i].x + d.x * t, z: out[i].z + d.z * t };
   }
   return out;
 }
