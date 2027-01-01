@@ -20,6 +20,7 @@ import { useRoomScan } from '../src/native/useRoomScan';
 import { ResultScreen } from '../src/screens/ResultScreen';
 import { useAccountStore } from '../src/store/accountStore';
 import { useFinDuScan } from '../src/store/finDuScan';
+import { WALL_T } from '../src/geometry/floorplan';
 import { useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
 
@@ -271,6 +272,7 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
     await appuyer('Continuer avec ce plan');
     mesurer();
     const avant = gauche.map((id) => bord(id, 'min'));
+    const loin = gauche.map((id) => bord(id, 'max'));
     const ecart = avant[0] - bord(salon, 'max');
 
     // Un premier geste, loin du plan : elles suivent toutes, et du même pas.
@@ -279,9 +281,10 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
     expect(pas).toBeGreaterThan(0);
     gauche.forEach((id, i) => expect(avant[i] - bord(id, 'min')).toBeCloseTo(pas, 3));
     expect(mots()).not.toContain('posées à côté');
-    // Le second les accroche au plan, toujours du même pas.
+    // Le second les accroche au plan, toujours du même pas, à une cloison de lui.
     glisser(-((ecart - 0.12) / pas) * 20 + 20);
-    gauche.forEach((id, i) => expect(avant[i] - bord(id, 'min')).toBeCloseTo(ecart, 3));
+    // (Au bord opposé : le mur de la première se prolonge, lui, jusqu'au mur commun.)
+    gauche.forEach((id, i) => expect(loin[i] - bord(id, 'max')).toBeCloseTo(ecart - WALL_T, 3));
     expect(st().walls.filter((w) => st().rooms.filter((r) => r.wallIds?.includes(w.id)).length === 2)).toHaveLength(n);
 
     // Accrochées, la dernière se déplace seule.
