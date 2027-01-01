@@ -32,6 +32,8 @@ export interface Constat {
   message: string;
   hint: string;
   severity: string;
+  /** Une alerte qui demande de POSER, pas de corriger (voir `estUnManque`). */
+  manque?: boolean;
   wallId?: string;
   roomId?: string;
   /** Le meuble visé, quand le constat parle d'un meuble. */
@@ -86,11 +88,15 @@ export function sansLaPiece(message: string, piece: string): string {
   return reste.charAt(0).toUpperCase() + reste.slice(1);
 }
 
+/** Une erreur : ni un manque, ni une remarque. */
+const estFaux = (l: Constat) => l.severity === 'alerte' && !l.manque;
+
 export function ordonnerLesConstats<G extends { alertes: number; lignes: Constat[] }>(groupes: G[]): G[] {
-  const rang = (l: Constat) => (l.severity === 'alerte' ? 0 : 2) + (l.fix ? 0 : 1);
+  const rang = (l: Constat) => (estFaux(l) ? 0 : l.severity === 'alerte' ? 2 : 4) + (l.fix ? 0 : 1);
+  const fautes = (g: G) => g.lignes.filter(estFaux).length;
   return groupes
     .map((g, i) => ({ g: { ...g, lignes: g.lignes.map((l, k) => ({ l, k })).sort((a, b) => rang(a.l) - rang(b.l) || a.k - b.k).map((x) => x.l) }, i }))
-    .sort((a, b) => b.g.alertes - a.g.alertes || a.i - b.i)
+    .sort((a, b) => fautes(b.g) - fautes(a.g) || b.g.alertes - a.g.alertes || a.i - b.i)
     .map((x) => x.g);
 }
 
@@ -128,13 +134,16 @@ export interface DiagnosticSheetProps {
   le dit maintenant :
     — une JAUGE en tête, qui se remplit à chaque point réglé pendant que la
       feuille est ouverte (« 2 corrigés »), et un bravo quand tout est fait ;
-    — des FILTRES : tout, à corriger, à vérifier, chacun son compte ;
+    — des FILTRES : tout, à corriger, à compléter, à vérifier, chacun son compte ;
     — des CARTES : la pièce et la gravité en étiquette, le sujet en dessin,
       la phrase, et le geste qui règle le constat en bouton bleu.
   Ce qui ne change pas : un appui sur la carte emmène voir l'élément sur le
   plan ; le bouton qui corrige ne navigue pas.
 */
-type Filtre = 'tout' | 'alerte' | 'info';
+type Sorte = 'alerte' | 'manque' | 'info';
+type Filtre = 'tout' | Sorte;
+const sorteDe = (i: Constat): Sorte => (i.severity !== 'alerte' ? 'info' : i.manque ? 'manque' : 'alerte');
+const MOT: Record<Sorte, string> = { alerte: 'À corriger', manque: 'À compléter', info: 'À vérifier' };
 
 export function DiagnosticSheet({
   visible,
@@ -150,14 +159,20 @@ export function DiagnosticSheet({
   const styles = getStyles(c);
   const alertes = useMemo(() => issues.filter((i) => i.severity === 'alerte').length, [issues]);
   const infos = issues.length - alertes;
+  const manques = useMemo(() => issues.filter((i) => sorteDe(i) === 'manque').length, [issues]);
+  const fautes = alertes - manques;
 
   /*
     CE QU'ON A CORRIGÉ DEPUIS L'OUVERTURE. Le compte de départ se prend à
     chaque ouverture ; il ne fait que monter si un nouveau défaut apparaît.
   */
   const depart = useRef(alertes);
+  const avecFautes = useRef(fautes > 0);
   const etaitVisible = useRef(false);
-  if (visible && !etaitVisible.current) depart.current = alertes;
+  if (visible && !etaitVisible.current) {
+    depart.current = alertes;
+    avecFautes.current = fautes > 0;
+  }
   etaitVisible.current = visible;
   if (alertes > depart.current) depart.current = alertes;
   const corriges = Math.max(0, depart.current - alertes);
@@ -169,9 +184,11 @@ export function DiagnosticSheet({
 
   const [choisi, setFiltre] = useState<Filtre>('tout');
   // Le dernier constat d'une sorte corrigé, son filtre s'en va : on revoit tout.
-  const filtre: Filtre = (choisi === 'alerte' && alertes === 0) || (choisi === 'info' && infos === 0) ? 'tout' : choisi;
+  const comptes: Record<Sorte, number> = { alerte: fautes, manque: manques, info: infos };
+  const sortes = (['alerte', 'manque', 'info'] as Sorte[]).filter((s) => comptes[s] > 0);
+  const filtre: Filtre = choisi !== 'tout' && comptes[choisi] === 0 ? 'tout' : choisi;
   const visibles = useMemo(
-    () => (filtre === 'tout' ? issues : issues.filter((i) => (filtre === 'alerte') === (i.severity === 'alerte'))),
+    () => (filtre === 'tout' ? issues : issues.filter((i) => sorteDe(i) === filtre)),
     [issues, filtre],
   );
 
@@ -196,6 +213,7 @@ export function DiagnosticSheet({
           titre: cle === '—' ? 'Plan' : nomDe.get(cle) ?? 'Pièce',
           lignes,
           alertes: lignes.filter((l) => l.severity === 'alerte').length,
+          fautes: lignes.filter(estFaux).length,
         };
       }),
     );
@@ -206,23 +224,27 @@ export function DiagnosticSheet({
   const ouvert = (g: { cle: string; alertes: number }) =>
     replies[g.cle] === undefined ? g.alertes > 0 || filtre === 'info' : !replies[g.cle];
 
-  const teinteJauge = alertes > 0 ? c.danger : c.green;
+  const teinteJauge = fautes > 0 ? c.danger : manques > 0 ? c.blue : c.green;
+  // « Corrigé » supposerait une faute : ce qui manquait se complète.
+  const fait = avecFautes.current ? 'corrigé' : 'complété';
   const R = 26;
   const TOUR = 2 * Math.PI * R;
 
   const titre =
     issues.length === 0 || bravo
       ? 'Tout est bon !'
-      : alertes > 0
-        ? `${alertes} à corriger`
+      : fautes > 0
+        ? `${fautes} à corriger`
+        : manques > 0
+          ? `${manques} à compléter`
         : 'Rien de bloquant';
   const sousTitre =
     issues.length === 0
       ? 'Le plan ne présente aucune anomalie détectable.'
       : bravo
-        ? `Bravo : ${corriges} point${corriges > 1 ? 's' : ''} corrigé${corriges > 1 ? 's' : ''}, plus rien ne bloque.`
+        ? `Bravo : ${corriges} point${corriges > 1 ? 's' : ''} ${fait}${corriges > 1 ? 's' : ''}, plus rien ne bloque.`
         : corriges > 0
-          ? `${corriges} corrigé${corriges > 1 ? 's' : ''} · encore ${alertes}, vous y êtes presque.`
+          ? `${corriges} ${fait}${corriges > 1 ? 's' : ''} · encore ${alertes}, vous y êtes presque.`
           : alertes > 0
             ? issues.some((i) => i.fix)
               ? 'La baguette règle un point d’un appui ; une carte vous emmène le voir.'
@@ -255,7 +277,7 @@ export function DiagnosticSheet({
           </Svg>
           <View style={styles.jaugeCoeur} pointerEvents="none">
             {alertes > 0 ? (
-              <Text style={[styles.jaugeChiffre, { color: c.dangerTexte }]}>{alertes}</Text>
+              <Text style={[styles.jaugeChiffre, { color: fautes > 0 ? c.dangerTexte : c.bleuTexte }]}>{fautes || manques}</Text>
             ) : (
               <Svg width={24} height={24} viewBox="0 0 24 24">
                 <Path d={SOLAIRES.coche} fill="none" stroke={c.green} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
@@ -277,17 +299,17 @@ export function DiagnosticSheet({
       </EnTeteTirable>
 
       {/* Les filtres : on regarde d'abord ce qui bloque. D'une seule sorte, il n'y a rien à trier. */}
-      {alertes > 0 && infos > 0 && (
+      {sortes.length > 1 && (
         <View style={styles.filtres}>
           {(
             [
               ['tout', 'Tout', issues.length],
-              ['alerte', 'À corriger', alertes],
-              ['info', 'À vérifier', infos],
+              ...sortes.map((s) => [s, MOT[s], comptes[s]]),
             ] as [Filtre, string, number][]
           ).map(([cle, mot, n]) => {
             const pris = filtre === cle;
             const libelle = `${mot} · ${n}`;
+            const plein = cle === 'alerte' ? c.danger : cle === 'manque' ? c.blue : null;
             return (
               <Presse
                 key={cle}
@@ -304,12 +326,12 @@ export function DiagnosticSheet({
                   style={[
                     styles.filtreCompte,
                     pris && styles.filtreComptePris,
-                    !pris && cle === 'alerte' && n > 0 && { backgroundColor: c.danger },
+                    !pris && plein && { backgroundColor: plein },
                   ]}>
                   <Text
                     style={[
                       styles.filtreCompteTexte,
-                      (pris || (cle === 'alerte' && n > 0)) && { color: pris ? c.bleuTexte : '#FFFFFF' },
+                      (pris || plein) && { color: pris ? c.bleuTexte : '#FFFFFF' },
                     ]}>
                     {n}
                   </Text>
@@ -357,21 +379,29 @@ export function DiagnosticSheet({
                   haptic('leger');
                   setReplies((r) => ({ ...r, [g.cle]: deplie }));
                 }}>
-                <View style={[styles.groupePoint, { backgroundColor: g.alertes > 0 ? c.danger : c.amber }]} />
+                <View style={[styles.groupePoint, { backgroundColor: g.fautes > 0 ? c.danger : g.alertes > 0 ? c.blue : c.amber }]} />
                 <Text style={styles.groupeNom}>{g.titre}</Text>
-                <View style={[styles.puce, g.alertes > 0 && styles.puceKo]}>
-                  <Text style={[styles.puceText, g.alertes > 0 && styles.puceTextKo]}>{g.lignes.length}</Text>
-                </View>
+                {/* Le rouge ne compte que les erreurs ; le reste de la pièce a sa puce. */}
+                {g.fautes > 0 && (
+                  <View style={[styles.puce, styles.puceKo]}>
+                    <Text style={[styles.puceText, styles.puceTextKo]}>{g.fautes}</Text>
+                  </View>
+                )}
+                {g.lignes.length > g.fautes && (
+                  <View style={[styles.puce, g.alertes > g.fautes && styles.puceManque]}>
+                    <Text style={[styles.puceText, g.alertes > g.fautes && styles.puceTextKo]}>{g.lignes.length - g.fautes}</Text>
+                  </View>
+                )}
                 <Text style={[styles.chevronGroupe, deplie && styles.chevronOuvert]}>›</Text>
               </Presse>
               {deplie &&
                 g.lignes.map((issue) => {
-                  const ko = issue.severity === 'alerte';
-                  const teinte = ko ? c.danger : c.amber;
+                  const sorte = sorteDe(issue);
+                  const teinte = sorte === 'alerte' ? c.danger : sorte === 'manque' ? c.blue : c.amber;
                   return (
                     <Presse
                       key={issue.key}
-                      accessibilityLabel={`${ko ? 'À corriger' : 'À vérifier'} : ${issue.message}`}
+                      accessibilityLabel={`${MOT[sorte]} : ${issue.message}`}
                       accessibilityHint={issue.hint}
                       /* Un bouton dans un bouton : VoiceOver n'atteint pas celui du dedans.
                          « Corriger » se propose donc au balayage vertical, comme dans Mail. */
@@ -388,8 +418,8 @@ export function DiagnosticSheet({
                       </View>
                       <View style={styles.texts}>
                         <View style={[styles.etiquette, { backgroundColor: `${teinte}14` /* À 1F, le mot tombait à 4,3:1 en sombre. */ }]}>
-                          <Text style={[styles.etiquetteMot, { color: ko ? c.dangerTexte : c.ink }]}>
-                            {ko ? 'À corriger' : 'À vérifier'}
+                          <Text style={[styles.etiquetteMot, { color: sorte === 'alerte' ? c.dangerTexte : sorte === 'manque' ? c.bleuTexte : c.ink }]}>
+                            {MOT[sorte]}
                           </Text>
                         </View>
                         <Text style={styles.message}>{sansLaPiece(issue.message, g.titre)}</Text>
@@ -443,7 +473,8 @@ const getStyles = themedStyles((c: Palette) =>
     /* La portée : dite en plus petit que le reste, mais dite. */
     portee: { color: c.bleuTexte, fontSize: 11.5, lineHeight: 16, marginTop: 4 },
     sub: { color: c.inkSoft, fontSize: 12.5, lineHeight: 17, marginTop: 3 },
-    filtres: { flexDirection: 'row', gap: 8, marginTop: 14 },
+    // Erreurs, manques et remarques ensemble : quatre filtres, sur deux lignes.
+    filtres: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
     filtre: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -503,6 +534,7 @@ const getStyles = themedStyles((c: Palette) =>
       alignItems: 'center',
     },
     puceKo: { backgroundColor: c.danger },
+    puceManque: { backgroundColor: c.blue },
     puceText: { color: c.inkSoft, fontSize: 11, fontWeight: '700' },
     puceTextKo: { color: '#FFFFFF' },
     chevronGroupe: { color: c.inkFaint, fontSize: 19, fontWeight: '700', width: 14, textAlign: 'center' },

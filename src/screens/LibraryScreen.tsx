@@ -23,11 +23,13 @@ import { surfacesHabitables } from '../geometry/habitable';
 import { rangeesDuTableau } from '../geometry/listedulogement';
 import {
   checkElectrical,
+  estUnManque,
   fixturePlacement,
   logementEntier,
   plansDeTravailParMur,
   roomInputsOf,
   roomsInAlert,
+  volumesDesAppareils,
   wallToRooms,
 } from '../geometry/nfc15100';
 import { useAccountStore } from '../store/accountStore';
@@ -178,21 +180,30 @@ export function alertesDe(scan: SavedScan, parts: ReturnType<typeof roomParts>):
     const fx = scan.fixtures ?? [];
     // Rien de posé, ou de simples lampes : la norme n'a encore rien à dire de ce plan.
     if (!estEquipe(scan)) return out;
+    const placement = fixturePlacement(fx, scan.walls, inputs);
+    /*
+      LE ROUGE DIT UNE ERREUR, comme le bouclier du plan : des prises encore à
+      poser peignaient tout le logement en rouge. En échange, ce qui est faux
+      s'y voit vraiment : la prise dans la douche, l'appareil dans une baie.
+    */
     out = roomsInAlert(
       checkElectrical(
         inputs,
         fx,
         wallToRooms(inputs),
-        fixturePlacement(fx, scan.walls, inputs),
-        undefined,
+        placement,
+        volumesDesAppareils(scan.walls, scan.rooms, fx, placement, scan.objects ?? [], scan.ceiling ?? []),
         // Comme sur le plan : sans eux, un salon à cuisine ouverte sortait en
         // défaut (« 32 A hors cuisine »).
         plansDeTravailParMur(scan.walls, scan.rooms, scan.objects ?? []),
         undefined,
-        undefined,
+        { walls: scan.walls, openings: scan.openings },
         // Comme sur le plan : un tableau se juge à ses rangées.
         { ...logementEntier(scan.rooms, fx, scan.ceiling ?? []), rangees: rangeesDuTableau({ ...scan, fixtures: fx, ceiling: scan.ceiling ?? [] }) },
-      ),
+      )
+        .filter((i) => !estUnManque(i))
+        // Un défaut de pose nomme l'appareil, pas sa pièce.
+        .map((i) => (i.roomId || !i.fixtureId ? i : { ...i, roomId: placement.get(i.fixtureId) })),
     );
   } catch {
     // Un plan illisible n'a pas de pièce en défaut à montrer.

@@ -202,6 +202,7 @@ import { buildObj, buildObjMaison, objFilename } from '../export/model3d';
 import { checkPlan } from '../geometry/diagnostics';
 import {
   checkElectrical,
+  estUnManque,
   planCircuits,
   marquerCuisines,
   priseDeCuisine,
@@ -3943,6 +3944,7 @@ export function ResultScreen() {
         // ligne et son bouton « corriger » en vivent.
         code: i.code,
         fix: i.fix,
+        manque: estUnManque(i),
       })),
       /*
         LA CHUTE DE TENSION — le circuit trop long pour sa section, dit au
@@ -4033,6 +4035,8 @@ export function ResultScreen() {
     () => issues.filter((i) => i.severity === 'alerte').length,
     [issues],
   );
+  /** Parmi elles, ce qui reste à poser : le bouclier ne le compte pas (voir `estUnManque`). */
+  const manques = useMemo(() => issues.filter((i) => i.manque).length, [issues]);
   /*
     LA NORME ATTEND LE PREMIER APPAREIL. Sans lui, un seul défaut de relevé
     allumait la pastille ET y comptait toutes les prises « manquantes ».
@@ -6225,7 +6229,8 @@ export function ResultScreen() {
         */}
         {modeElec && (
           <ControlePastille
-            alertes={elecCommencee ? alertes : alertesDePlan}
+            alertes={elecCommencee ? alertes - manques : alertesDePlan}
+            manques={elecCommencee ? manques : 0}
             releve={!elecCommencee && alertesDePlan > 0}
             aPrevoir={aPrevoir}
             /* Un plan sans le moindre appareil n'est pas une installation
