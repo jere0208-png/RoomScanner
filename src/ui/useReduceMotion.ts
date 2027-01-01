@@ -21,6 +21,16 @@ export function reduireLesAnimations(): boolean {
   return dernierConnu;
 }
 
+/**
+ * LA DURÉE D'UN FONDU OU D'UN GLISSEMENT, selon le réglage : la sienne, ou
+ * rien. À durée nulle, l'animation finit quand même — ce qui l'attend (une
+ * feuille à retirer, un écran à ouvrir) part comme d'habitude, sans second
+ * chemin à écrire dans chaque écran.
+ */
+export function dureeDuMouvement(ms: number): number {
+  return dernierConnu ? 0 : ms;
+}
+
 export function useReduceMotion(): boolean {
   const [reduit, setReduit] = useState(dernierConnu);
   useEffect(() => {

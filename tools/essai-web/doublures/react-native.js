@@ -2,7 +2,7 @@
  * React Native dans le navigateur : react-native-web, plus ce qui lui manque
  * pour que l'app croie tourner sur un iPhone.
  */
-import { TextInput as ChampWeb, UIManager as UIWeb, Text as TexteWeb, Animated as AnimeWeb, useWindowDimensions as dimsWeb, PixelRatio as PRWeb, Platform as PlatformWeb, StyleSheet as SS, NativeEventEmitter as _N } from 'react-native-web';
+import { TextInput as ChampWeb, UIManager as UIWeb, Text as TexteWeb, Animated as AnimeWeb, useWindowDimensions as dimsWeb, Pressable, View, PixelRatio as PRWeb, Platform as PlatformWeb, StyleSheet as SS, NativeEventEmitter as _N } from 'react-native-web';
 import React from 'react';
 import { unstable_createElement as creer } from 'react-native-web';
 import useResponderEvents from 'react-native-web/dist/modules/useResponderEvents';
@@ -34,8 +34,8 @@ export const unstable_createElement = (tag, props, o) => (SVG.has(tag) ? React.c
 const GROS = parseFloat(new URLSearchParams(location.search).get('gros')) || 1;
 const grossir = (style, max, permis) => { if (GROS === 1 || permis === false) return style; const k = max ? Math.min(GROS, max) : GROS; const f = SS.flatten(style) || {}; const o = {};
   if (typeof f.fontSize === 'number') o.fontSize = f.fontSize * k; if (typeof f.lineHeight === 'number') o.lineHeight = f.lineHeight * k; return [style, o]; };
-/** Au dixième de point : arrondi, un texte trop long d'un cheveu passait pour entier, et s'affichait « fenêtr… ». */
-const deborde = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.1 || e.scrollHeight > e.clientHeight + 2; };
+/** Au cinquantième de point : à un dixième, un texte trop long d'un cheveu passait pour entier, et s'affichait « Plafo… ». */
+const deborde = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect().width > e.getBoundingClientRect().width + 0.02 || e.scrollHeight > e.clientHeight + 2; };
 /** `adjustsFontSizeToFit` : iOS rétrécit le texte jusqu'à ce qu'il tienne ; le navigateur, non. */
 export const Text = React.forwardRef(function Text({ adjustsFontSizeToFit, minimumFontScale = 0.3, maxFontSizeMultiplier, allowFontScaling, ...p }, ref) {
   const n = React.useRef(null); const style = grossir(p.style, maxFontSizeMultiplier, allowFontScaling); const nominal = (SS.flatten(style) || {}).fontSize;
@@ -46,6 +46,10 @@ export const Text = React.forwardRef(function Text({ adjustsFontSizeToFit, minim
 });
 export const Animated = { ...AnimeWeb, Text: AnimeWeb.createAnimatedComponent(Text) };
 export const TextInput = Object.assign(React.forwardRef(({ maxFontSizeMultiplier, allowFontScaling, ...p }, ref) => React.createElement(ChampWeb, { ...p, style: grossir(p.style, maxFontSizeMultiplier, allowFontScaling), ref })), { State: ChampWeb.State });
+/** L'interrupteur d'iOS : une pastille blanche dans sa piste. Celle du navigateur, verte et débordante, faisait douter un lecteur de l'app. */
+export const Switch = ({ value, onValueChange, trackColor = {}, disabled, style, ...p }) => React.createElement(Pressable, { ...p, disabled, accessibilityRole: 'switch', 'aria-checked': !!value, onPress: () => onValueChange && onValueChange(!value),
+  style: [{ width: 51, height: 31, borderRadius: 15.5, padding: 2, backgroundColor: value ? trackColor.true || '#34C759' : trackColor.false || '#E9E9EA', opacity: disabled ? 0.5 : 1 }, style] },
+  React.createElement(View, { style: { width: 27, height: 27, borderRadius: 13.5, backgroundColor: '#FFFFFF', marginLeft: value ? 20 : 0, boxShadow: '0 3px 8px rgba(0,0,0,0.15)' } }));
 export const useWindowDimensions = () => { const d = dimsWeb(); return React.useMemo(() => ({ ...d, fontScale: GROS }), [d.width, d.height]); };
 export const PixelRatio = Object.assign(Object.create(PRWeb), { get: () => PRWeb.get(), roundToNearestPixel: (x) => PRWeb.roundToNearestPixel(x), getPixelSizeForLayoutSize: (x) => PRWeb.getPixelSizeForLayoutSize(x), getFontScale: () => GROS });
 

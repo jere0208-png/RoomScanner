@@ -19,7 +19,8 @@
  * d'une direction du monde, et tout le reste est commun.
  */
 import React from 'react';
-import { StyleSheet, Text, } from 'react-native';
+import { StyleSheet } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../theme';
 import { SOLAIRES } from '../ui/solaires';

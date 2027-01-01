@@ -35,9 +35,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from './Texte';
 import { enregistrerPanne, type Panne } from '../ui/journalPannes';
 import { light } from '../theme';
 

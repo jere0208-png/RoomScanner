@@ -32,9 +32,9 @@ import {
   Animated,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '../../components/Texte';
 import Svg, { Path } from 'react-native-svg';
 import { radius, useTheme, type Palette } from '../../theme';
 import {
@@ -57,6 +57,7 @@ import {
 } from '../../geometry/existant';
 import type { TableauExistant } from '../../store/scanStore';
 import { haptic } from '../../ui/haptic';
+import { dureeDuMouvement } from '../../ui/useReduceMotion';
 import { annoncer } from '../../ui/annoncer';
 import {
   nommerOrgane,
@@ -242,7 +243,7 @@ export function ExistantSheet({
   useEffect(() => {
     Animated.timing(jauge, {
       toValue: jugees.length > 0 ? tenues / jugees.length : 0,
-      duration: 380,
+      duration: dureeDuMouvement(380),
       useNativeDriver: false,
     }).start();
   }, [jauge, tenues, jugees.length]);
@@ -603,7 +604,7 @@ export function ExistantSheet({
                         : poser(o.modele)
                     }>
                     <Text style={[styles.tuileNom, o.organe === 'differentiel' && { color: '#FFFFFF' }]}>{o.nom}</Text>
-                    <Text style={[styles.tuileNote, o.organe === 'differentiel' && { color: 'rgba(255,255,255,0.85)' }]}>
+                    <Text style={[styles.tuileNote, o.organe === 'differentiel' && { color: '#FFFFFF' }]}>
                       {manque ? 'plus de place ici' : o.note}
                     </Text>
                   </Presse>
@@ -798,7 +799,7 @@ export function ExistantSheet({
             <Text style={styles.section}>Le contrôle</Text>
             <View style={styles.grille}>
               {grille.map((g) => (
-                <View key={g.id} style={styles.regle} accessibilityLabel={`${g.titre} : ${g.ok === null ? 'à relever' : g.ok ? 'respectée' : 'bloquante'}`}>
+                <View key={g.id} style={styles.regle} accessible accessibilityLabel={`${g.titre} : ${g.ok === null ? 'à relever' : g.ok ? 'respectée' : 'bloquante'}`}>
                   <View
                     style={[
                       styles.regleRond,
@@ -1067,7 +1068,7 @@ const getStyles = (c: Palette) =>
     etiquetteTexte: { color: '#FFFFFF', fontSize: 11, fontWeight: '600' },
     constatTitre: { color: c.ink, fontSize: 14.5, fontWeight: '700' },
     constatDetail: { color: c.inkSoft, fontSize: 13, marginTop: 3, lineHeight: 18 },
-    constatRemede: { color: c.blue, fontSize: 13, marginTop: 6, fontWeight: '600' },
+    constatRemede: { color: c.bleuTexte, fontSize: 13, marginTop: 6, fontWeight: '600' },
     lien: {
       marginTop: 14,
       backgroundColor: c.blueSoft,
@@ -1099,6 +1100,6 @@ const getStyles = (c: Palette) =>
     projeteTitre: { color: c.ink, fontSize: 14, fontWeight: '800' },
     projeteTexte: { color: c.inkSoft, fontSize: 12.5, lineHeight: 17, marginTop: 3 },
     projeteBoutons: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 8 },
-    projeteLien: { color: c.blue, fontSize: 13.5, fontWeight: '700' },
+    projeteLien: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '700' },
     viderTexte: { fontSize: 13, fontWeight: '600', color: c.inkSoft },
   });

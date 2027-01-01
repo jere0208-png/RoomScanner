@@ -34,7 +34,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { reduireLesAnimations } from '../ui/useReduceMotion';
+import { dureeDuMouvement, reduireLesAnimations } from '../ui/useReduceMotion';
 
 /** Ce que la touche perd sous le doigt : cinq points, plus deux centièmes de sa cote. */
 export const PRESSE_CREUX = 5;
@@ -75,7 +75,7 @@ function fabriquer() {
   /** Validée avant que la touche ne se relève (un appui bref) : elle rebondira. */
   let valide = false;
   const voiler = (vers: number) =>
-    Animated.timing(appui, { toValue: vers, duration: vers ? 60 : 180, useNativeDriver: true }).start();
+    Animated.timing(appui, { toValue: vers, duration: dureeDuMouvement(vers ? 60 : 180), useNativeDriver: true }).start();
   const rebondir = () => {
     voiler(0);
     if (reduireLesAnimations()) return;
@@ -104,6 +104,7 @@ function fabriquer() {
         return;
       }
       voiler(0);
+      if (reduireLesAnimations()) return;
       Animated.spring(largeur, { ...REPOS, toValue: 1 }).start();
       Animated.spring(hauteur, { ...REPOS, toValue: 1 }).start();
     },
@@ -153,6 +154,8 @@ export function Presse({ style, children, fixe = false, opacite = PRESSE_OPACITE
   const { gelee, style: anime } = useGelee(propre, opacite);
   return (
     <PressableAnime
+      // Quatre-vingts touches ne le disaient pas : VoiceOver lisait « Terminer » comme un simple mot.
+      accessibilityRole="button"
       {...reste}
       onPressIn={(e: GestureResponderEvent) => {
         gelee.enfoncer(coteDe(e), fixe);

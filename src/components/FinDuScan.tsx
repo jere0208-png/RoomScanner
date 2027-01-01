@@ -12,7 +12,8 @@
  * d'un scan qui n'a vu aucun mur.
  */
 import React, { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Texte';
 import Svg, { Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { hauteurLue, nomDuNiveau } from '../geometry/floorplan';
