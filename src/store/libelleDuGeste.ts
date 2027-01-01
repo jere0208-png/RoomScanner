@@ -15,8 +15,10 @@
  */
 import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from '../geometry/alignement';
-import { accorder, avecArticle } from '../geometry/catalogue';
+import { accorder, avecArticle, motDeLaPose, type CatalogItem } from '../geometry/catalogue';
+import { nomDuMeuble } from '../geometry/furniture';
 import { nomDansLaPile, type PiecesNommees } from '../geometry/empiles';
+import { posesSur } from '../geometry/posesSurMeubles';
 import { siegesDeLaTable } from '../geometry/tablee';
 import { astuce } from '../ui/astuce';
 import { pluriel } from '../ui/mots';
@@ -209,10 +211,28 @@ export function phraseDuRetrait(partis: readonly ObjectData[], { tous, sol, room
     return `${pluriel(partis.length, 'meuble retiré', 'meubles retirés')}${verrous > 0 ? `, dont ${pluriel(verrous, 'verrouillé')}` : ''}.`;
   }
   const nom = nomDansLaPile(seul, tous, sol, rooms);
+  // Ce qui était posé dessus part avec lui : on le dit, « Annuler » le rend aussi.
+  const posees = posesSur(seul, tous, sol).filter((o) => !partis.includes(o) && o.modele);
+  const avecEux =
+    posees.length === 0 ? '' : posees.length === 1 ? `, avec ${avecArticle(nomDansLaPile(posees[0], tous, sol, rooms), 'le')}` : `, avec les ${posees.length} objets posés dessus`;
   // Un nom tapé à la main : son genre ne se sait pas.
   const mot = (m: string) => `${seul.nom ? m : accorder(m, nom)}${chaises > 0 ? 's' : ''}`;
   const avec = chaises > 1 ? ` et ses ${pluriel(chaises, 'chaise')}` : chaises === 1 ? ' et sa chaise' : '';
-  return `${seul.nom ? `« ${seul.nom} »` : nom}${avec}${verrous > 0 ? ` ${mot('verrouillé')}` : ''} ${mot('retiré')}.`;
+  return `${seul.nom ? `« ${seul.nom} »` : nom}${avec}${verrous > 0 ? ` ${mot('verrouillé')}` : ''} ${mot('retiré')}${avecEux}.`;
+}
+
+/**
+ * « Table de repas posée : Salon » — où le meuble touché au catalogue est allé.
+ * Un petit objet dit sur quoi ; au sol, qu'il se glisse. `piece` : vide dans
+ * un plan d'une seule pièce.
+ */
+export function phraseDeLaPose(item: Pick<CatalogItem, 'key' | 'label'>, piece: string, pose?: { sur: ObjectData | null }): string {
+  const chez = piece ? ` : ${piece}` : '';
+  if (!pose) return `${motDeLaPose(item)}${chez}`;
+  const { sur } = pose;
+  if (sur) return `${motDeLaPose(item)} sur ${sur.nom ? `« ${sur.nom} »` : avecArticle(nomDuMeuble(sur), 'le')}${chez}`;
+  const mot = accorder('posé', item.label);
+  return `${motDeLaPose(item)} au sol${chez}. Glissez-${mot.endsWith('s') ? 'les' : mot === 'posée' ? 'la' : 'le'} sur un meuble.`;
 }
 
 /**
@@ -232,6 +252,12 @@ export function libelleDuRetour(cle: string, meubles: MeublesDuRetour | null): s
   // Celui du geste, même quand il a poussé son voisin.
   const nomme = cle.slice(cle.indexOf(':') + 1);
   const table = touches.find((o) => touches.length > 1 && siegesDeLaTable(o, tous).length > 0);
+  // Un meuble et ce qu'on a posé dessus : c'est lui qu'on nomme.
+  const portes = new Set(touches.flatMap((o) => posesSur(o, tous, meubles.sol).filter((x) => touches.includes(x)).map((x) => x.id)));
+  if (portes.size > 0) {
+    const sans = (l: readonly ObjectData[]) => l.filter((o) => !portes.has(o.id));
+    return libelleDuRetour(cle, { ...meubles, avant: sans(avant), apres: sans(apres) });
+  }
   const chef = touches.find((o) => o.id === nomme) ?? (touches.length === 1 ? touches[0] : table);
   if (!chef) return `${quoi} de ${touches.length} meubles`;
   const chaises = siegesDeLaTable(chef, tous).filter((o) => touches.includes(o)).length;

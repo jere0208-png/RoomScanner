@@ -21,6 +21,7 @@ import type { IdeeDeMeubles, MeubleDIdee, PieceAVivre, UsageDeMeubles } from './
 import { equipeeEnCuisine, estCuisine, roomUse } from './nfc15100';
 import { pieceAMeubler } from './pieceAMeubler';
 import type { MeublePose } from './poseMeubles';
+import { aHauteurDuPlateau } from './posesSurMeubles';
 import { meublesDeLaPiece } from './volumes';
 
 export interface PlanAMeubler {
@@ -163,7 +164,12 @@ export function objetDe(m: MeubleDIdee, roomId: string, sol: number, id: string)
 export function poseDeLIdee(plan: PlanAMeubler, lue: PieceLue, roomId: string, idee: IdeeDeMeubles, marque = 'essai'): PoseDeMeubles {
   const part = plan.parts.find((p) => p.roomId === roomId)!;
   const sol = solDesMurs(part.walls);
-  return { roomId, retirer: lue.partent, ajouter: idee.poses.map((m, i) => objetDe(m, roomId, sol, `mb-idee-${marque}-${i}`)) };
+  const neufs = idee.poses.map((m, i) => objetDe(m, roomId, sol, `mb-idee-${marque}-${i}`));
+  // L'écran au plateau du bureau, neuf ou déjà là ; son empreinte est celle de sa vraie place.
+  const tous = avecCesMeubles(plan.objects, { roomId, retirer: lue.partent, ajouter: neufs });
+  const poses = new Map(aHauteurDuPlateau(tous, () => sol).map((o) => [o.id, o]));
+  const ajouter = neufs.map((o) => { const la = poses.get(o.id)!; return la === o ? o : { ...la, idee: empreinte(la) }; });
+  return { roomId, retirer: lue.partent, ajouter };
 }
 
 export const avecCesMeubles = (objects: readonly ObjectData[], pose: PoseDeMeubles): ObjectData[] => {
