@@ -14868,6 +14868,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         arrivait sur le canapé, le meuble TV au milieu du séjour, le chevet
         derrière la porte. Ce qui va avec un autre meuble, ou loin des murs, se
         cherche par `poseMeubles` ; l'adossé garde sa place si rien n'y cloche.
+        ET TOUT LE RESTE AUSSI : un grand vase, un vélo d'appartement, un portant
+        arrivaient au milieu de la pièce, au pied du lit, en plein passage.
       */
       const aMeubler =
         degage && accueil && !surUnIlot && (!mural || seCherche(item.key))
@@ -14876,7 +14878,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const article = articleDe(item);
       const juste = (p: { centre: Pt; yaw: number } | null) =>
         !!p && juger(aMeubler!, poseDe(article, { x: p.centre.x, z: p.centre.z, yaw: p.yaw })).length === 0;
-      const sensee = aMeubler && (seCherche(item.key) || (sAdosse(item.key) && !juste(adosse))) ? placerMeuble(aMeubler, article, { pres: { x, z } }) : null;
+      const sensee = aMeubler && item.category !== 'tapis' && (!sAdosse(item.key) || seCherche(item.key) || !juste(adosse)) ? placerMeuble(aMeubler, article, { pres: { x, z } }) : null;
       const choisie = sensee ? { centre: { x: sensee.x, z: sensee.z }, yaw: sensee.yaw } : adosse;
       if (choisie) auMur = choisie;
       /*

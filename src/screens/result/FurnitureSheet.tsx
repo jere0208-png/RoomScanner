@@ -694,6 +694,8 @@ export function FurnitureSheet({
   const chercher = (mot: string) => {
     if (mot.trim() && !quete.trim()) avantDeChercher.current = familleChoisie;
     if (mot.trim() !== quete.trim()) setFamilleChoisie(mot.trim() ? null : avantDeChercher.current);
+    // « Tout » est la première puce : allumée hors de l'écran, elle ne dirait rien.
+    if (mot.trim() && familleChoisie) rangee.current?.scrollTo?.({ x: 0, animated: false });
     onQuete(mot);
   };
   /*
