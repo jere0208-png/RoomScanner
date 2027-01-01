@@ -50,7 +50,7 @@ function ouvrir(edition = true) {
   act(() => {
     useScanStore.setState({
       screen: 'result', scanName: 'Studio', openings: [porte], objects: [],
-      notes: [{ id: 'm', x: 2, z: 1.5, text: 'À revoir' }],
+      notes: [{ id: 'm', at: { x: 2, z: 1.5 }, text: 'À revoir' }],
       walls: [mur('n', 0, 0, 4, 0), mur('e', 4, 0, 4, 3), mur('s', 4, 3, 0, 3), mur('o', 0, 3, 0, 0)],
       rooms: [{ id: 'p', name: 'Salon', floor: null, wallIds: ['n', 'e', 's', 'o'] }],
     } as never);
