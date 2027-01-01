@@ -229,6 +229,7 @@ import {
 } from '../geometry/electrical';
 import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/appearance';
 import { poserLibre } from '../geometry/poser';
+import { commeCeluiDuDessous, cotesEntreVoisins, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
 import { deplacementDuBloc, emmenerLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
@@ -3184,9 +3185,15 @@ export function meubleTourne(obj: ObjectData, yaw: number): ObjectData | null {
   return { ...obj, transform: t };
 }
 
+/** Les meubles de son étage : celui du dessous n'arrête pas celui du dessus. */
+function duMemeEtage(st: { objects?: ObjectData[]; rooms: ScanState['rooms'] }, o: ObjectData): ObjectData[] {
+  const etage = (x: ObjectData) => niveauDe(st.rooms.find((r) => r.id === x.roomId));
+  return (st.objects ?? []).filter((x) => etage(x) === etage(o));
+}
+
 /** `resizeObjectSide` sans l'écriture : le meuble étiré, et l'aimant a-t-il pris ? */
 export function meubleEtire(
-  st: { walls: WallSeg[]; rooms: ScanState['rooms'] },
+  st: { walls: WallSeg[]; rooms: ScanState['rooms']; objects?: ObjectData[] },
   obj: ObjectData,
   cote: 'largeur+' | 'largeur-' | 'profondeur+' | 'profondeur-',
   distance: number,
@@ -3268,21 +3275,33 @@ export function meubleEtire(
   if (colle !== 0) {
     apres = Math.max(0.1, Math.min(12, apres + colle));
   }
-  const centre = {
-    x: fixe.x + n.x * (apres / 2),
-    z: fixe.z + n.z * (apres / 2),
+  const etire = (long_: number): ObjectData => {
+    const t = [...obj.transform];
+    t[12] = fixe.x + n.x * (long_ / 2);
+    t[14] = fixe.z + n.z * (long_ / 2);
+    const width = surLargeur ? long_ : obj.width;
+    const depth = surLargeur ? obj.depth : long_;
+    // La cote tirée à la main devient LA référence, comme celle qu'on
+    // tape : elle ne doit pas être reprise par l'ajustement en niche.
+    return { ...obj, width, depth, baseWidth: width, baseDepth: depth, transform: t };
   };
-  const t = [...obj.transform];
-  t[12] = centre.x;
-  t[14] = centre.z;
-  const width = surLargeur ? apres : obj.width;
-  const depth = surLargeur ? obj.depth : apres;
-  // La cote tirée à la main devient LA référence, comme celle qu'on
-  // tape : elle ne doit pas être reprise par l'ajustement en niche.
-  return {
-    objet: { ...obj, width, depth, baseWidth: width, baseDepth: depth, transform: t },
-    accroche: colle !== 0,
-  };
+  // Et le voisin l'arrête comme le mur : un meuble n'en traverse pas un autre.
+  let bute = false;
+  if (apres > avant) {
+    const voisins = voisinsQuiArretent(etire(avant), duMemeEtage(st, obj));
+    const mord = (l: number) => voisins.some((x) => seGenent(etire(l), x));
+    if (mord(apres)) {
+      bute = true;
+      let [bon, trop] = [avant, apres];
+      while (trop - bon > 0.001) {
+        const l = (bon + trop) / 2;
+        if (mord(l)) trop = l;
+        else bon = l;
+      }
+      apres = bon;
+    }
+  }
+  return { objet: etire(apres), accroche: colle !== 0 || bute };
 }
 
 /**
@@ -4945,6 +4964,8 @@ export interface ScanState {
   /** Cale le meuble dans sa niche (voir `calerDansLaNiche`). */
   calerMeuble: (id: string) => void;
   setObjectHeight: (id: string, height?: number, base?: number) => void;
+  /** La largeur et les deux bords du meuble du dessous, ou du dessus (voir `commeCeluiDuDessous`). */
+  memeLargeur: (id: string) => void;
   /**
    * ÉTIRE UN MEUBLE PAR UN DE SES CÔTÉS, le côté opposé restant en place.
    *
@@ -15082,9 +15103,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st0 = get();
       const o0 = st0.objects.find((o) => o.id === id);
       const centre = o0 ? horsDesMurs(st0, { ...o0, width, depth }) : null;
+      // Et ses voisins l'arrêtent aussi : élargi contre le lave-linge, il entrait dedans.
+      const voisins = o0 ? duMemeEtage(st0, o0) : [];
+      const elargi = o0 && { ...o0, width, depth, transform: o0.transform.map((v, i) => (centre && i === 12 ? centre.x : centre && i === 14 ? centre.z : v)) };
+      const arrete =
+        o0 && voisinsQuiArretent(o0, voisins).some((x) => seGenent(elargi!, x))
+          ? cotesEntreVoisins(o0, width, depth, voisins, jeuDuNiveau(st0, niveauDe(st0.rooms.find((r) => r.id === o0.roomId))).walls)
+          : null;
       set({
         objects: get().objects.map((o) => {
           if (o.id !== id) return o;
+          if (arrete) return arrete;
           const t = [...o.transform];
           if (centre) {
             t[12] = centre.x;
@@ -15108,6 +15137,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!cale) return;
       pushHistory(`caler:${id}`);
       set({ objects: st.objects.map((x) => (x.id === id ? cale : x)), dirty: true });
+    },
+
+    memeLargeur: (id) => {
+      const st = get();
+      const o = st.objects.find((x) => x.id === id);
+      if (!o || estVerrouille(o)) return;
+      const r = commeCeluiDuDessous(o, duMemeEtage(st, o), st.walls);
+      // La garde AVANT le point de reprise : voir `annulerunefois`.
+      if (!r) return;
+      pushHistory(`memeLargeur:${id}`);
+      set({ objects: st.objects.map((x) => (x.id === id ? r.objet : x)), dirty: true });
     },
 
     setObjectHeight: (id, height, base) => {
@@ -15157,6 +15197,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             if (!(h > 0.05)) return;
           }
         }
+        // Entre celui du dessous et celui du dessus : un meuble n'en traverse pas un autre.
+        const sol = solDesMurs(st0.walls);
+        const tient = hauteurEntreVoisins(o, h, b - sol, base !== undefined, duMemeEtage(st0, o), sol);
+        if (!tient) return;
+        h = tient.height;
+        b = tient.base + sol;
       }
       pushHistory(`objectHeight:${id}`);
       set({
