@@ -318,3 +318,33 @@ export function accrocher<W extends WallSeg, R extends Piece>(
 function propre<W extends WallSeg>(w: W): W {
   return Object.fromEntries(Object.entries(w).filter(([, v]) => v !== undefined)) as unknown as W;
 }
+
+/**
+ * LES PIÈCES QUI ATTENDENT LEUR PLACE, à côté du plan : aucun mur commun, de
+ * proche en proche, avec une pièce placée de leur étage. Tant qu'il y en a, la
+ * largeur et la profondeur du logement ne veulent rien dire.
+ */
+export function piecesAPlacer<R extends Piece & { niveau?: number; aPlacer?: true }>(rooms: readonly R[]): R[] {
+  let attente = rooms.filter((r) => r.aPlacer);
+  if (attente.length === 0) return attente;
+  const etage = (r: R) => r.niveau ?? 0;
+  const placees = rooms.filter((r) => !r.aPlacer);
+  const bords = new Set(placees.flatMap((r) => r.wallIds ?? []));
+  for (let avant = -1; avant !== attente.length; ) {
+    avant = attente.length;
+    attente = attente.filter((r) => {
+      // Seules à leur étage, elles SONT le plan : il n'y a plus rien à rejoindre.
+      const rejointe = !placees.some((p) => etage(p) === etage(r)) || (r.wallIds ?? []).some((id) => bords.has(id));
+      if (rejointe) for (const id of r.wallIds ?? []) bords.add(id);
+      return !rejointe;
+    });
+  }
+  return attente;
+}
+
+/** Le plan, ces pièces-là tenues pour placées. */
+export function tenirPourPlacees<R extends { id: string; aPlacer?: true }>(rooms: R[], ids: ReadonlySet<string>): R[] {
+  return rooms.some((r) => r.aPlacer && ids.has(r.id))
+    ? rooms.map((r) => (r.aPlacer && ids.has(r.id) ? (({ aPlacer: _vu, ...reste }) => reste as R)(r) : r))
+    : rooms;
+}

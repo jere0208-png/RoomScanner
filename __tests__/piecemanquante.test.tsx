@@ -21,8 +21,10 @@ import { ResultScreen } from '../src/screens/ResultScreen';
 import { useAccountStore } from '../src/store/accountStore';
 import { useFinDuScan } from '../src/store/finDuScan';
 import { WALL_T } from '../src/geometry/floorplan';
-import { useScanStore } from '../src/store/scanStore';
+import { buildScanPdf } from '../src/export/pdf';
+import { SCHEMA_PLAN, useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
+import { useUsage } from '../src/store/usage';
 
 const st = () => useScanStore.getState();
 const fin = () => useFinDuScan.getState().fin;
@@ -130,6 +132,7 @@ beforeEach(() => {
     return { remove: () => undefined };
   }) as never);
   useAccountStore.setState({ plansUtilises: 0, pro: true });
+  useUsage.setState({ modeElec: false, charge: true, choisi: true });
   act(() => st().reset());
   useScanStore.setState({ saves: [], supported: true });
   act(() => useFinDuScan.getState().fermer());
@@ -223,6 +226,8 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
     await encoreRate();
     expect(st().rooms).toHaveLength(2);
     const [salon, neuve] = st().rooms.map((r) => r.id);
+    expect(mots()).toContain('Une pièce à placer');
+    expect(mots()).not.toContain('Votre plan est prêt');
     // Détachée à l'œil, et la page le dit.
     const ecart = bord(neuve, 'min') - bord(salon, 'max');
     expect(ecart).toBeGreaterThanOrEqual(1.5 + 0.2);
@@ -243,9 +248,11 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
     glisser(-30);
     const parPoint = (ecart - (bord(neuve, 'min') - bord(salon, 'max'))) / 30;
     expect(parPoint).toBeGreaterThan(0);
-    expect(mots()).not.toContain(DIT);
+    // Pas encore accrochée : le mot reste, c'est sa croix qui dit « c'est sa place ».
+    expect(mots()).toContain(DIT);
     glisser(-(ecart - 0.12) / parPoint + 30);
     expect(bord(neuve, 'min')).toBeCloseTo(bord(salon, 'max'), 3);
+    expect(mots()).not.toContain(DIT);
 
     act(() => st().undo());
     act(() => st().undo());
@@ -267,6 +274,7 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
     mesurer();
     expect(st().rooms).toHaveLength(n + 1);
     expect(mots()).toContain('Pièces posées à côté du plan : faites-les glisser à leur place.');
+    expect(mots()).toContain('Des pièces à placer');
     const [salon, ...neuves] = st().rooms.map((r) => r.id);
     const gauche = [...neuves].sort((a, b) => bord(a, 'min') - bord(b, 'min'));
     await appuyer('Continuer avec ce plan');
@@ -280,12 +288,14 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
     const pas = avant[0] - bord(gauche[0], 'min');
     expect(pas).toBeGreaterThan(0);
     gauche.forEach((id, i) => expect(avant[i] - bord(id, 'min')).toBeCloseTo(pas, 3));
-    expect(mots()).not.toContain('posées à côté');
+    expect(mots()).toContain('posées à côté');
     // Le second les accroche au plan, toujours du même pas, à une cloison de lui.
     glisser(-((ecart - 0.12) / pas) * 20 + 20);
     // (Au bord opposé : le mur de la première se prolonge, lui, jusqu'au mur commun.)
     gauche.forEach((id, i) => expect(loin[i] - bord(id, 'max')).toBeCloseTo(ecart - WALL_T, 3));
     expect(st().walls.filter((w) => st().rooms.filter((r) => r.wallIds?.includes(w.id)).length === 2)).toHaveLength(n);
+
+    expect(mots()).not.toContain('posées à côté');
 
     // Accrochées, la dernière se déplace seule.
     const ids = gauche.map((id) => bord(id, 'min'));
@@ -297,11 +307,81 @@ describe('la réunion échoue encore : la pièce se pose à côté', () => {
     gauche.forEach((id, i) => expect(bord(id, 'min')).toBeCloseTo(avant[i], 3));
   });
 
-  it('fermé à la main, ou la pièce retirée : le message s’en va', async () => {
+  /** Les deux flèches du logement entier, dehors, au-delà des façades. */
+  const totales = () => {
+    act(() => { jest.advanceTimersByTime(600); });
+    return arbre.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'cotes-totales').flatMap((n) => n.children).length;
+  };
+  const lecture = () => { act(() => { arbre.root.findAll((x) => x.props.accessibilityLabel === 'Terminer' && typeof x.props.onPress === 'function')[0]?.props.onPress(); }); mesurer(); };
+  const croix = () => act(() => { arbre.root.findAll((x) => x.props.accessibilityLabel === 'Laisser la pièce où elle est' && typeof x.props.onPress === 'function')[0].props.onPress(); });
+  const feuille = () => Buffer.from(
+    buildScanPdf({ name: 'Essai', walls: st().walls, openings: st().openings, objects: [], rooms: st().rooms, particulier: true } as never, false, { metre: false }),
+  ).toString('latin1');
+  /** En gras, 9 points : sur la feuille, les seules cotes à l'être sont les totales. */
+  const totalesImprimees = () => feuille().match(/BT \/F2 9 Tf .*\(\d+,\d\d m\) Tj/g) ?? [];
+
+  it('pas de cote totale tant qu’elle attend : ni sur la page, ni en Lecture ; accrochée, elles reviennent', async () => {
+    await interrompu('piece');
+    await encoreRate();
+    expect(totales()).toBe(0);
+    await appuyer('Continuer avec ce plan');
+    lecture();
+    expect(plan().editable).toBe(false);
+    expect(totales()).toBe(0);
+    const neuve = st().rooms[1].id;
+    act(() => st().moveRoom(neuve, -1.75, 0));
+    expect(totales()).toBeGreaterThan(0);
+    act(() => st().undo());
+    expect(totales()).toBe(0);
+  });
+
+  it('un garage laissé à part : la croix dit « c’est sa place », cela se garde, et « Annuler » le défait', async () => {
     await interrompu('piece');
     await encoreRate();
     await appuyer('Continuer avec ce plan');
-    act(() => useAstuce.getState().fermer());
+    lecture();
+    const murs = st().walls;
+    croix();
+    expect(mots()).not.toContain(DIT);
+    expect(st().walls).toBe(murs);
+    expect(totales()).toBeGreaterThan(0);
+    expect(feuille()).not.toContain('provisoire');
+
+    act(() => st().undo());
+    expect(mots()).toContain(DIT);
+    expect(totales()).toBe(0);
+
+    // Enregistré, puis rouvert : on n'en reparle plus ; et sans la croix, on en reparle.
+    for (const ferme of [true, false]) {
+      if (ferme) croix();
+      const copie = JSON.parse(JSON.stringify({ id: `p${ferme}`, name: 'Plan', createdAt: 1, updatedAt: 1, schema: SCHEMA_PLAN, modelPath: null,
+        walls: st().walls, openings: st().openings, objects: st().objects, rooms: st().rooms }));
+      if (ferme) act(() => st().undo());
+      act(() => { useAstuce.getState().quitterLePlan(); useScanStore.setState({ screen: 'home', saves: [copie] }); });
+      const ici = { walls: st().walls, openings: st().openings, objects: st().objects, rooms: st().rooms };
+      act(() => st().openSave(copie.id));
+      mesurer();
+      expect(mots().includes(DIT)).toBe(!ferme);
+      act(() => useScanStore.setState({ ...ici, screen: 'result' }));
+      mesurer();
+    }
+  });
+
+  it('la feuille exportée dit que le plan est provisoire, sans cote totale', async () => {
+    await interrompu('piece');
+    await encoreRate();
+    expect(feuille()).toMatch(/\(Plan provisoire : une pi.*reste .* placer\.\) Tj/);
+    expect(totalesImprimees()).toEqual([]);
+    act(() => st().moveRoom(st().rooms[1].id, -1.75, 0));
+    expect(feuille()).not.toContain('provisoire');
+    expect(totalesImprimees()).toHaveLength(2);
+  });
+
+  it('la pièce retirée : le message s’en va', async () => {
+    await interrompu('piece');
+    await encoreRate();
+    await appuyer('Continuer avec ce plan');
+    act(() => st().removeRoom(st().rooms[1].id));
     expect(mots()).not.toContain(DIT);
   });
 

@@ -39,6 +39,7 @@ const LIBELLES: Record<string, string> = {
   height: 'hauteur sous plafond',
   roomName: 'nom de la pièce',
   moveRoom: 'déplacement de la pièce',
+  laisserOuElleEst: 'pièce laissée à sa place',
   resizeRoom: 'dimensions de la pièce',
   resizeRoomSide: 'dimensions de la pièce',
   addRoom: 'ajout de la pièce',
