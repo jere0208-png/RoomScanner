@@ -261,6 +261,7 @@ const ABIMES: Record<string, Abime> = {
   },
   'pièce sans contour': { exact: true, casser: (p) => (p.rooms[0].wallIds = []) },
   'pièce sans liste de murs': { exact: true, casser: (p) => delete p.rooms[0].wallIds },
+  'baies reçues illisibles': { exact: true, casser: (p) => (p.rooms[0].baiesPosees = [null, 3]) },
   'meuble sans mesure': {
     sauf: (p) => p.objects[0].id,
     casser: (p) => Object.assign(p.objects[0], { width: null, height: null, depth: null }),

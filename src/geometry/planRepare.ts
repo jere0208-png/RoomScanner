@@ -142,14 +142,16 @@ function facultatifs(c: Plan): Plan {
   return s;
 }
 
-/** Les pièces dont le nom ou la liste des murs n'en est pas une. */
+/** Les pièces dont le nom, la liste des murs ou celle des baies reçues n'en est pas une. */
 function piecesLisibles(c: Plan): Plan {
   if (!Array.isArray(c.rooms)) return c;
   const rooms = change(c.rooms, (r) => {
     if (!r || typeof r !== 'object') return r;
     const bancale = r.wallIds !== undefined && !(Array.isArray(r.wallIds) && r.wallIds.every((id) => typeof id === 'string'));
-    if (typeof r.name === 'string' && !bancale) return r;
-    return { ...r, name: typeof r.name === 'string' ? r.name : '', ...(bancale ? { wallIds: Array.isArray(r.wallIds) ? r.wallIds.filter((id) => typeof id === 'string') : [] } : {}) };
+    const baies: unknown = r.baiesPosees;
+    const perdues = baies !== undefined && !(Array.isArray(baies) && baies.every((b) => typeof b?.id === 'string'));
+    if (typeof r.name === 'string' && !bancale && !perdues) return r;
+    return { ...r, ...(perdues ? { baiesPosees: undefined } : {}), name: typeof r.name === 'string' ? r.name : '', ...(bancale ? { wallIds: Array.isArray(r.wallIds) ? r.wallIds.filter((id) => typeof id === 'string') : [] } : {}) };
   });
   return rooms === c.rooms ? c : { ...c, rooms };
 }
