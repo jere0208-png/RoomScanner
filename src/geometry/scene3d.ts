@@ -1881,8 +1881,6 @@ export interface Scene {
   faces: Face3D[];
   /** Une entrée par pièce du scan. */
   rooms: SceneRoom[];
-  /** Niveau du sol dans le repère monde (m). */
-  floorY: number;
   /**
    * Chaque meuble À SA PLACE — recalé hors de la maçonnerie, posé au sol :
    * exactement là où ses faces sont dessinées. La carte graphique y pose le
@@ -2165,6 +2163,11 @@ export function buildScene(
   const contourOf = new Map(parts.map((p) => [p.roomId, p.surface?.pts]));
   const wallsOf = new Map(parts.map((p) => [p.roomId, p.walls]));
   const fallbackInterior = wallsCentroid(walls);
+  /*
+    LA SCÈNE PART DU SOL : tout s'y pose depuis zéro. Le sol du RELEVÉ, lui, est
+    vers −1,40 m (RoomPlan compte depuis l'iPhone) : `floorY` ne sert qu'à en
+    RETRANCHER une hauteur relevée, jamais à poser quoi que ce soit.
+  */
   const floorY =
     walls.length > 0 ? Math.min(...walls.map((w) => w.yCenter - w.height / 2)) : 0;
 
@@ -3499,8 +3502,7 @@ export function buildScene(
     */
     const pose = route.pose;
     if (pose) {
-      const niveau =
-        floorY + (pose.kind === 'plafond' ? Math.max(0.1, pose.niveau - 0.04) : pose.niveau);
+      const niveau = pose.kind === 'plafond' ? Math.max(0.1, pose.niveau - 0.04) : pose.niveau;
       for (let i = 1; i < pts.length; i++) {
         tronc(
           { x: pts[i - 1].x, y: niveau, z: pts[i - 1].z },
@@ -3509,21 +3511,21 @@ export function buildScene(
       }
       const debut = pts[0];
       const fin = pts[pts.length - 1];
-      if (pose.depuis !== undefined && floorY + pose.depuis < niveau - 0.05) {
+      if (pose.depuis !== undefined && pose.depuis < niveau - 0.05) {
         tronc(
-          { x: debut.x, y: floorY + pose.depuis, z: debut.z },
+          { x: debut.x, y: pose.depuis, z: debut.z },
           { x: debut.x, y: niveau, z: debut.z },
         );
       }
-      if (pose.jusqua !== undefined && floorY + pose.jusqua < niveau - 0.05) {
+      if (pose.jusqua !== undefined && pose.jusqua < niveau - 0.05) {
         tronc(
           { x: fin.x, y: niveau, z: fin.z },
-          { x: fin.x, y: floorY + pose.jusqua, z: fin.z },
+          { x: fin.x, y: pose.jusqua, z: fin.z },
         );
       }
       continue;
     }
-    const sol = floorY + 0.05;
+    const sol = 0.05;
     for (let i = 1; i < pts.length; i++) {
       tronc(
         { x: pts[i - 1].x, y: sol, z: pts[i - 1].z },
@@ -3537,7 +3539,7 @@ export function buildScene(
     if (haut !== undefined && haut > 0.1) {
       tronc(
         { x: fin.x, y: sol, z: fin.z },
-        { x: fin.x, y: floorY + haut, z: fin.z },
+        { x: fin.x, y: haut, z: fin.z },
       );
     }
   }
@@ -3970,7 +3972,7 @@ export function buildScene(
     */
     if (cl.kind === 'spotSol') {
       const rs = Math.max(0.04, spec.d / 2);
-      const ys = floorY + 0.006;
+      const ys = 0.006;
       const disque = Array.from({ length: 10 }, (_, i) => ({
         x: cl.at.x + rs * Math.cos((i / 10) * Math.PI * 2),
         y: ys,
@@ -4736,7 +4738,7 @@ export function buildScene(
     );
   }
 
-  return { faces: faces.filter(nonDegenere), rooms, floorY, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets)] };
+  return { faces: faces.filter(nonDegenere), rooms, meubles: poses, appareils, ouvrages: [...groupesDesGardeCorps(walls), ...groupesDesVolets(volets)] };
 }
 
 /**

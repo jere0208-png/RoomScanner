@@ -48,6 +48,7 @@ import {
   reposerDuCoffre,
   type IssueRepose,
 } from '../ui/photos';
+import { jourEnLettres, nomDonneParLApp, nomEnClair } from '../ui/nomDuPlan';
 import { bornerCalage, CALAGE_NEUTRE, type Calage } from '../ui/calage';
 import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
@@ -1338,7 +1339,7 @@ export function nomDeVersion(nom: string, pris: string[], max = NOM_PLAN_MAX): s
 }
 
 /**
- * LE NOM D'UN PLAN NEUF : « Plan du 29/12/2026 », puis « Plan 2 du … ».
+ * LE NOM D'UN PLAN NEUF : « Plan du 29 déc. », puis « Plan 2 du … ».
  *
  * Il devenait « Plan du 29/12/2026 — version 2 » : ce n'est pas une version du
  * premier, c'est un autre logement — et, coupés au même endroit dans la liste
@@ -1489,13 +1490,11 @@ function rabattreSousLePlafond(
     fixtures: fixtures.map((f) => {
       const w = parId.get(f.wallId ?? '');
       if (!w) return f;
-      const sol = w.yCenter - w.height / 2;
-      // C'est son AXE qu'on range, pas son bord : un appareil a une taille.
+      // C'est son AXE qu'on range, pas son bord : un appareil a une taille. Et il se compte DEPUIS LE SOL, pas dans le repère du relevé.
       const demi = (FIXTURES[f.kind]?.h ?? 0.1) / 2;
-      const haut = sol + w.height - demi;
-      const bas = sol + demi;
+      const haut = w.height - demi;
       if (f.height <= haut) return f;
-      return { ...f, height: Math.max(bas, haut) };
+      return { ...f, height: Math.max(demi, haut) };
     }),
     openings: openings.map((o) => {
       const w = murDe.get(o.id);
@@ -3594,7 +3593,6 @@ export function cleDuDernierRetour(): string | null {
 let lastKey = '';
 let lastAt = 0;
 
-const two = (n: number) => String(n).padStart(2, '0');
 /**
  * LE NOM D'UN RELEVÉ NEUF — assez court pour tenir.
  *
@@ -3653,11 +3651,11 @@ export function defaultName(d: Date, pieces?: { name?: string; kind?: RoomKind |
     était reconnue « Chambre », le plan s'appelait « Scan 13/10 · 21h31 ».
     Une pièce nommée donne son nom, plusieurs leur nombre ; la date reste.
   */
-  const jour = `${two(d.getDate())}/${two(d.getMonth() + 1)}`;
+  const jour = jourEnLettres(d.getDate(), d.getMonth());
   const nommees = (pieces ?? []).filter((p) => (p.name ?? '').trim() !== '');
   if (pieces && pieces.length === 1 && nommees.length === 1) {
     const nom = nommees[0].name!.trim();
-    if (nom.length + 8 <= 18) return `${nom} · ${jour}`;
+    if (nom.length <= 10) return `${nom} du ${jour}`;
   }
   /*
     UN T2 EST UN T2 — revue « Yasmine », agente immobilière : « 5 pièces »
@@ -3671,28 +3669,29 @@ export function defaultName(d: Date, pieces?: { name?: string; kind?: RoomKind |
         ? p.kind === 'living' || p.kind === 'bedroom' || p.kind === 'sejourCuisine' || p.kind === 'dining'
         : !/couloir|entr[ée]e|d[ée]gagement|placard|dressing|cellier|buanderie|garage|wc|toilette|bain|eau|cuisine/i.test(p.name ?? ''),
     ).length;
-    return principales > 0 ? `T${principales} · ${jour}` : `${pieces.length} pièces · ${jour}`;
+    return principales > 0 ? `T${principales} du ${jour}` : `${pieces.length} pièces du ${jour}`;
   }
-  return `Scan ${jour} · ${two(d.getHours())}h${two(d.getMinutes())}`;
+  // L'heure se lit dessous, dans « Mes plans » : ici, elle faisait couper le nom.
+  return `Scan du ${jour}`;
 }
 
 /*
   LE PLAN PREND LE NOM DE SON CHANTIER — peaufinage APPLI : la bibliothèque
-  se remplissait de « Scan 19/10 · 21h31 » et de « T3 · 19/10 » qu'il fallait
+  se remplissait de « Scan du 19 oct. » et de « T3 du 19 oct. » qu'il fallait
   renommer un par un, alors que le client et l'adresse étaient déjà tapés
   pour le dossier. Tant que le plan porte encore un nom donné par l'app
   (`defaultName`), le client — ou à défaut le début de l'adresse — le
   remplace, en gardant ce que le nom disait du logement : « Dupont · T3 ».
   Un nom choisi à la main n'est jamais touché.
 */
-const NOM_AUTOMATIQUE = /^(?:Scan (\d{2}\/\d{2}) · \d{2}h\d{2}|(.{1,10}) · (\d{2}\/\d{2}))$/;
 export function nomDuChantier(nomActuel: string, client: string, adresse: string): string | null {
-  const m = NOM_AUTOMATIQUE.exec(nomActuel.trim());
-  if (!m) return null;
+  const m = nomDonneParLApp(nomActuel);
+  // « Plan du 31 déc. » : un plan dessiné gardait son nom, il le garde.
+  if (!m || /^Plan\b/.test(m.quoi)) return null;
   const qui = client.trim() || adresse.split(/[,\n]/)[0].trim();
   if (!qui) return null;
   // « T3 », « 4 pièces », « Chambre » : ce que le nom disait du logement ; sinon la date.
-  const logement = m[2] ?? m[1];
+  const logement = m.quoi === 'Scan' ? m.jour : m.quoi;
   return couperLeNom(`${qui} · ${logement}`, NOM_PLAN_MAX);
 }
 
@@ -5086,6 +5085,19 @@ const solDe = (walls: WallSeg[]) =>
     : 0;
 
 /**
+ * LE SOL D'UN NIVEAU : un mur dessiné y pose son pied, comme ses voisins. Sur un
+ * vrai relevé il est vers −1,40 m ; posé à zéro, il y portait ses portes en l'air.
+ * Un niveau encore vide part du sol du plan.
+ */
+const solDuNiveau = (walls: WallSeg[], n: number) => {
+  const siens = walls.filter((w) => w.type === 'wall' && niveauDe(w) === n);
+  return solDe(siens.length > 0 ? siens : walls);
+};
+
+/** Un mur mis à cette hauteur : son pied reste où il est, c'est le plafond qui bouge. */
+const aCetteHauteur = (w: WallSeg, height: number): WallSeg => ({ ...w, height, yCenter: w.yCenter + (height - w.height) / 2 });
+
+/**
  * LES CALQUES D'UN PLAN QUI S'OUVRE.
  *
  * Relevé du patron, deux fois : « sur la vue 3D de base au scan, on coche
@@ -5702,7 +5714,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   const nomQuiSuit = (apres: RoomEntry[]): { scanName?: string } => {
     const st = get();
     const creeLe = st.saves.find((x) => x.id === st.currentSaveId)?.createdAt;
-    if (creeLe === undefined || st.scanName !== defaultName(new Date(creeLe), st.rooms)) return {};
+    if (creeLe === undefined || nomEnClair(st.scanName) !== defaultName(new Date(creeLe), st.rooms)) return {};
     const scanName = defaultName(new Date(creeLe), apres);
     if (scanName === st.scanName) return {};
     // Deux noms d'affilée sur la même pièce ne font qu'un geste : le plan
@@ -7778,7 +7790,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         a: seg.a,
         b: seg.b,
         height: h,
-        yCenter: h / 2,
+        yCenter: solDe(part.walls) + h / 2,
         niveau: part.walls[0]?.niveau,
         // Le groupe de ses murs : voir `splitRoom`.
         ...groupeDesMurs(part.walls),
@@ -7880,7 +7892,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         a,
         b,
         height: h,
-        yCenter: h / 2,
+        yCenter: solDe(part.walls) + h / 2,
         // À L'ÉTAGE DE LA PIÈCE — revue « Inès » : sans niveau, la cloison
         // d'une chambre du premier tombait au rez-de-chaussée.
         niveau: part.walls[0]?.niveau,
@@ -8539,7 +8551,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           a: { x: p.x, z: p.z },
           b: { x: q.x, z: q.z },
           height: h,
-          yCenter: h / 2,
+          yCenter: solDuNiveau(st.walls, st.niveauCourant) + h / 2,
           roomId,
           niveau: st.niveauCourant,
           // Tracé à la main : ses cotes sont intérieures (voir `WallSeg.auNu`).
@@ -8688,7 +8700,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const haut = Math.max(h, dessous.height);
         set({
           walls: st.walls.map((w) =>
-            w.id === dessous.id ? { ...w, height: haut, yCenter: haut > w.height ? haut / 2 : w.yCenter, nonSeparateur: undefined } : w,
+            w.id === dessous.id ? { ...aCetteHauteur(w, haut), nonSeparateur: undefined } : w,
           ),
           dirty: true,
         });
@@ -8724,7 +8736,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             a,
             b,
             height: h,
-            yCenter: h / 2,
+            yCenter: solDuNiveau(st.walls, n) + h / 2,
             // Il naît à l'étage où l'on travaille : voir `addRoomBox`.
             niveau: depart?.niveau ?? st.niveauCourant,
             ...groupe,
@@ -8968,7 +8980,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         a: { ...trou.a },
         b: { ...trou.b },
         height: h,
-        yCenter: h / 2,
+        yCenter: solDuNiveau(st.walls, n) + h / 2,
         // Le morceau neuf appartient à la pièce de ses voisins : sans ça
         // il flotterait hors de tout, et la surface ne se refermerait pas.
         roomId: st.walls.find((w) => w.id === trou.wallA)?.roomId,
@@ -8993,7 +9005,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
                 a: { ...trou.a },
                 b: { ...trou.b },
                 height: Math.min(2.05, h * 0.85),
-                yCenter: Math.min(2.05, h * 0.85) / 2,
+                yCenter: mur.yCenter - h / 2 + Math.min(2.05, h * 0.85) / 2,
               },
             ]
           : [];
@@ -9210,7 +9222,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           a: p,
           b: q,
           height: h,
-          yCenter: h / 2,
+          yCenter: solDuNiveau(st.walls, st.niveauCourant) + h / 2,
           roomId,
           // A l'etage ou l'on travaille : voir `addRoomBox`.
           niveau: st.niveauCourant,
@@ -9381,7 +9393,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             a: seg.a,
             b: seg.b,
             height: h,
-            yCenter: h / 2,
+            yCenter: solDuNiveau(st.walls, st.niveauCourant) + h / 2,
             roomId,
             // À L'ÉTAGE OÙ L'ON TRAVAILLE, pas au rez-de-chaussée.
             //
@@ -9509,7 +9521,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         a: p,
         b: coins[(i + 1) % coins.length],
         height: h,
-        yCenter: h / 2,
+        yCenter: solDuNiveau(st.walls, st.niveauCourant) + h / 2,
         roomId,
         // À l'étage où l'on travaille : voir le bloc accolé, plus haut.
         niveau: st.niveauCourant,
@@ -11195,7 +11207,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const walls = st.walls.map((w) => {
         if (!ids.has(w.id)) return w;
         if (mitoyens.has(w.id) && w.height > height) return w;
-        return { ...w, height, yCenter: height / 2 };
+        return aCetteHauteur(w, height);
       });
       const rooms = st.rooms.map((r) => {
         if (r.id !== roomId) return r;
@@ -11255,7 +11267,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const ici = (w: WallSeg) => niveauDe(w) === n;
       if (st.walls.every((w) => !ici(w) || Math.abs(w.height - height) < 1e-6)) return;
       pushHistory('height');
-      const walls = st.walls.map((w) => (ici(w) ? { ...w, height, yCenter: height / 2 } : w));
+      const walls = st.walls.map((w) => (ici(w) ? aCetteHauteur(w, height) : w));
       const suite = rabattreSousLePlafond(walls.filter(ici), st.fixtures, st.openings);
       // Tout le niveau à la même hauteur : les faux plafonds de ses pièces s'effacent.
       const rooms = st.rooms.map((r) => {
@@ -14067,8 +14079,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...((cle === 'coulissante' || cle === 'galandage') && aDeuxVantaux(o) ? { vantaux: 2 as const, pivot: undefined } : {}),
         // Elle se range du côté où le mur a de la place, pas dans le refend.
         ...((cle === 'coulissante' || cle === 'galandage') && !coulisse(o) && !aDeuxVantaux(o) ? { pivot: coteLibre(o, murs, st.openings) } : {}),
-        // Une porte garde la teinte qu'on lui avait donnée.
-        teintePorte: f.type === 'door' ? o.teintePorte ?? f.teinte : undefined,
+        // Une porte garde sa teinte, le blanc d'office compris : on a changé son
+        // modèle, pas sa couleur. Le modèle ne donne la sienne qu'à ce qui n'en avait pas.
+        teintePorte: f.type !== 'door' ? undefined : o.type === 'door' ? o.teintePorte : f.teinte,
         open: undefined,
         height,
         yCenter: base + height / 2,
@@ -16364,7 +16377,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         screen: 'result',
         // Deux plans du même jour ne portent pas le même nom (revue « Inès »).
         scanName: nomDuJour(
-          new Date().toLocaleDateString('fr-FR'),
+          jourEnLettres(new Date().getDate(), new Date().getMonth()),
           get().saves.map((x) => x.name),
         ),
         resultOrigin: 'scan',

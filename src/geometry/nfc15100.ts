@@ -2095,6 +2095,21 @@ export function wallToRooms(rooms: RoomInput[]): Map<string, string[]> {
   return out;
 }
 
+/**
+ * CE QUI MANQUE N'EST PAS FAUX — planche acceptée par le patron (31/12/2026).
+ * Dès la première prise, le bouclier passait au rouge et comptait tout ce qui
+ * restait à poser : on reprochait à quelqu'un de n'avoir pas fini. Un manque
+ * se règle en POSANT quelque chose ; il se lit en ouvrant le contrôle. Une
+ * erreur vise un appareil posé, ou une place interdite : elle reste rouge.
+ * Dans le doute, c'est une erreur : un constat neuf ne se tait pas tout seul.
+ */
+export function estUnManque(i: Pick<ElecIssue, 'severity' | 'code' | 'fixtureId' | 'fix'>): boolean {
+  if (i.severity !== 'alerte' || i.fixtureId) return false;
+  // Ces trois-là comptent ce qu'il reste à poser, même quand aucun bouton ne sait où.
+  if (i.code === 'socles' || i.code === 'rj45' || i.code === 'specialises') return true;
+  return i.fix?.type === 'poser' || i.fix?.type === 'plafond';
+}
+
 /** Pièces qui portent au moins une alerte : ce sont elles qu'on montre. */
 export function roomsInAlert(issues: ElecIssue[]): Set<string> {
   return new Set(
