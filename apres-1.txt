@@ -1,0 +1,31 @@
+2027-01-01 21:05:32.895 Banc[6933:25447] encodeur MTLSimRenderCommandEncoder
+PRETE visite-exemple 3745 ms 
+MESURE jour-sejour dessins 37 triangles 69450 cpu 0.38 gpu 0.06 image 3.27 passes 37/69450
+MESURE jour-cuisine dessins 31 triangles 63902 cpu 0.35 gpu 0.05 image 3.23 passes 31/63902
+MESURE jour-chambre dessins 31 triangles 68096 cpu 0.48 gpu 0.07 image 3.79 passes 31/68096
+MESURE jour-bains dessins 45 triangles 73886 cpu 0.42 gpu 0.08 image 3.37 passes 45/73886
+MESURE jour-eau dessins 54 triangles 75174 cpu 0.51 gpu 0.08 image 3.83 passes 54/75174
+PRETE visite-exemple 792 ms 
+MESURE soir-sejour dessins 37 triangles 69450 cpu 0.41 gpu 0.05 image 3.15 passes 37/69450
+MESURE soir-cuisine dessins 31 triangles 63902 cpu 0.34 gpu 0.05 image 2.97 passes 31/63902
+MESURE soir-chambre dessins 31 triangles 68096 cpu 0.34 gpu 0.05 image 3.07 passes 31/68096
+MESURE soir-bains dessins 45 triangles 73886 cpu 0.40 gpu 0.06 image 2.92 passes 45/73886
+MESURE soir-eau dessins 54 triangles 75174 cpu 0.42 gpu 0.07 image 2.97 passes 54/75174
+PRETE visite-cas 506 ms 
+PRETE visite-cas 642 ms 
+MESURE cass-vitre dessins 22 triangles 27694 cpu 0.36 gpu 0.05 image 3.79 passes 22/27694
+MESURE cass-fonce dessins 27 triangles 29491 cpu 0.44 gpu 0.05 image 3.01 passes 27/29491
+MESURE cass-vif dessins 19 triangles 23889 cpu 0.50 gpu 0.06 image 3.28 passes 19/23889
+MESURE cass-sansfenetre dessins 16 triangles 22005 cpu 0.31 gpu 0.04 image 2.33 passes 16/22005
+PRETE visite-t3 1068 ms 
+MESURE t3-p0 dessins 48 triangles 80417 cpu 0.53 gpu 0.08 image 4.18 passes 48/80417
+MESURE t3-p1 dessins 39 triangles 78117 cpu 0.38 gpu 0.06 image 3.98 passes 39/78117
+MESURE t3-p2 dessins 33 triangles 75976 cpu 0.32 gpu 0.06 image 3.37 passes 33/75976
+MESURE t3-p4 dessins 29 triangles 68165 cpu 0.27 gpu 0.04 image 2.08 passes 29/68165
+PRETE maquette-exemple 2211 ms 
+MESURE maquette-penchee dessins 70 triangles 200319 cpu 0.59 gpu 0.09 image 8.30 passes 2/28847 2/28847 2/28847 2/28847 2/28847 60/56084
+MESURE maquette-pres dessins 59 triangles 199652 cpu 1.20 gpu 0.11 image 12.12 passes 2/28847 2/28847 2/28847 2/28847 2/28847 49/55417
+PRETE maquette-exemple 1838 ms 
+MESURE decorer-sejour dessins 62 triangles 200033 cpu 0.55 gpu 0.08 image 9.56 passes 2/28847 2/28847 2/28847 2/28847 2/28847 52/55798
+FINI
+banc.natif.apres: 6933
