@@ -550,6 +550,24 @@ private func lesEndroits() {
   h.jouer(100, 104, tout) { _ in (0, 0.3, -.pi / 2, 0) }
   verifier("endroits : le mur arrive, le trou est lu", ferme && h.g.suites.count > quandT && h.g.suites[quandT].rang == .trou && h.g.suites[quandT].fin == "lu", "\(h.g.suites)")
 
+  // Vu dans le film : on lit la lueur, on hésite, on se tourne ; elle s'éteignait à mi-chemin, et rien ne disait qu'on avait bien fait.
+  func sortDuTrou(_ tourne: Bool) -> [GuideDesEndroits.Suite] {
+    var d = Suivi()
+    var la = 0.0
+    for k in 0..<120 where la == 0 {
+      d.jouer(Double(k) / 2, Double(k + 1) / 2, troue, ferme: false) { _ in (0, 0.3, 0, -0.45) }
+      if d.montres.last?.hasPrefix("trou") ?? false { la = Double(k + 1) / 2 }
+    }
+    let avant = d.g.suites.count
+    let vers: (Double) -> Float = { t in tourne ? -.pi / 2 * Float(max(0, min(1, (t - la - 4) / 2.5))) : 0 }
+    d.jouer(la, la + 8, troue, ferme: false) { t in (0, 0.3, vers(t), 0) }
+    d.jouer(la + 8, la + 11, tourne ? tout : troue, ferme: tourne) { t in (0, 0.3, vers(t), 0) }
+    return Array(d.g.suites.dropFirst(avant))
+  }
+  let (y, n) = (sortDuTrou(true), sortDuTrou(false))
+  verifier("endroits : on se tourne vers le mur qui manque, et la lueur attend qu'on y soit", y.first?.rang == .trou && y.first?.fin == "lu", "\(y)")
+  verifier("endroits : on ne se tourne pas, elle n'insiste pas", n.first?.fin == "dehors" && (n.first?.duree ?? 99) < 6.5, "\(n)")
+
   // La lueur : en haut quand c'est au-dessus, à droite quand c'est à droite, et dans le dos, sur un côté.
   let bas = oeil(0, 0.3, tangage: -0.5)
   let l1 = LueurDuBord(vers: dessus!.centre, oeil: bas, haut: 210, bas: 580)
