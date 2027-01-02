@@ -5723,7 +5723,8 @@ export function ResultScreen() {
           <PlanViergePage
             onLogement={(cle) => {
               haptic('succes');
-              useScanStore.getState().ouvrirLogement(cle);
+              if (cle === 'exemple') useScanStore.getState().creerLExemple();
+              else useScanStore.getState().ouvrirLogement(cle);
               // En maquette, le plan restant à l'écran tant qu'elle se prépare.
               useScanStore.setState({ gesteDOuverture: '3d' });
             }}

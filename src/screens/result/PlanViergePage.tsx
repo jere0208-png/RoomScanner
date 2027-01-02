@@ -27,8 +27,12 @@ import { PLAFOND_TITRE } from '../../components/EnTetePage';
 import { themedStyles, useTheme, type Palette } from '../../theme';
 import { MODELES_DE_PIECE } from './AddRoomSheet';
 import { Presse } from '../../components/Presse';
-import { VignetteLogement } from '../../components/VignetteLogement';
-import { LOGEMENTS, type CleDeLogement } from '../../data/logements';
+import { VignetteLogement, type CleDeVignette } from '../../components/VignetteLogement';
+import { LOGEMENTS } from '../../data/logements';
+import { NOM_EXEMPLE } from '../../data/exemple';
+
+/** Celui de l'accueil, « Un T2 de 46 m² » ; son nom entier est dit, la tuile n'en a pas la place. */
+const EXEMPLE = { cle: 'exemple' as const, nom: 'Exemple', sous: 'T2 · 46 m²' };
 
 export function PlanViergePage({
   onLogement,
@@ -36,8 +40,8 @@ export function PlanViergePage({
   onSurMesure,
   onTracer,
 }: {
-  /** Studio, T2, T3 : ouvert d'un appui, meublé. */
-  onLogement: (cle: CleDeLogement) => void;
+  /** Studio, T2, T3, ou l'appartement d'exemple : ouvert d'un appui, meublé. */
+  onLogement: (cle: CleDeVignette) => void;
   onChoose: (m: RoomModel) => void;
   onSurMesure: () => void;
   /**
@@ -55,10 +59,11 @@ export function PlanViergePage({
     <ScrollView style={s.ecran} contentContainerStyle={s.page} alwaysBounceVertical={false} testID="plan-vierge-page">
       <Text style={s.titre} accessibilityRole="header" maxFontSizeMultiplier={PLAFOND_TITRE}>Un logement meublé</Text>
       <View style={s.rangee}>
-        {LOGEMENTS().map((l) => (
+        {[...LOGEMENTS(), EXEMPLE].map((l) => (
           <TuileDeChoix
             key={l.cle}
             nom={l.nom}
+            label={l.cle === 'exemple' ? NOM_EXEMPLE : undefined}
             sous={l.sous}
             dessin={<VignetteLogement cle={l.cle} />}
             onPress={() => onLogement(l.cle)}
@@ -91,7 +96,7 @@ const getStyles = themedStyles((c: Palette) =>
     page: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 2, paddingBottom: 6, justifyContent: 'center' },
     titre: { color: c.ink, fontSize: 17, lineHeight: 22, fontWeight: '700', marginBottom: 6 },
     second: { marginTop: 12 },
-    rangee: { flexDirection: 'row', gap: 10 },
+    rangee: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     tracer: {
       alignSelf: 'stretch',
       minHeight: 56,
