@@ -11144,13 +11144,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       /** On doit pouvoir y entrer ; un placard, l'ouvrir, et sans murer une porte qui est déjà là. */
       const entree = { avecPorte: true, ...(placard ? { passage: FACADE_MIN, sansPorte: true } : {}) };
       const detour = (id: string) => {
-        const r = plan.rooms.find((x) => x.id === id);
-        const usage = roomUse(r?.name ?? '', r?.kind);
+        const usage = usageDe(plan.rooms, id);
         return placard ? rangePar(usage) : passagePar(usage, estUnBalcon(nom));
       };
       const contours = [...plan.contours.values()];
       /** On n'entre pas dans une chambre par un placard. */
       const parOu = (id: string) => (estUnPlacard(plan.rooms.find((x) => x.id === id)?.name) ? 9 : detour(id));
+      /*
+        ON N'ENTRE PAS DANS LA CUISINE PAR LA CHAMBRE (choix 94, voté) : contre une
+        pièce de passage d'abord, même un peu plus loin ; puis la cuisine, le garage ;
+        contre une chambre ou une salle d'eau quand il n'y a rien d'autre ; et contre un balcon en dernier.
+        Des toilettes ou une salle d'eau donnent sur l'entrée ou le couloir plutôt que sur le séjour.
+      */
+      const deLEau = ['wc', 'sdb'].includes(roomUse(nom));
+      const chezQui = (de: number, a: number) => (id: string) => parOu(id) >= de && parOu(id) <= a;
       /*
         UN MUR DE BIAIS, ou un plan relevé de travers : la pièce s'y accole dans
         son sens à lui. `addRoomBox` sait le faire ; d'aplomb, elle y laisserait un coin vide.
@@ -11166,7 +11173,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       );
       /** Les places essayées, où la soudure l'aurait poussée sur une voisine. */
       const sauf: Boite[] = [];
-      const placeIci = (): { place: Boite; accolee: boolean; entrable?: boolean } | { penche: WallSeg } => {
+      const placeIci = (): { place: Boite; accolee: boolean; entrable?: boolean; par?: (id: string) => boolean } | { penche: WallSeg } => {
         if (ou.doigt) {
           const { x, z } = ou.doigt;
           const aPortee = (b: Boite | null, portee: number) => !!b && Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) <= portee;
@@ -11186,12 +11193,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Le mur touché d'abord, et là où l'on peut y entrer d'abord.
           const essais = [
             ...(touche ? [{ mur: touche.id, ...entree }, ...(placard ? [] : [{ mur: touche.id }])] : []),
+            ...(touche || placard || estUnBalcon(nom) ? [] : [...(deLEau ? [chezQui(0, 0)] : []), chezQui(0, 1), chezQui(2, 3), chezQui(4, 7)].map((par) => ({ detour: parOu, par, ...entree }))),
             { detour: parOu, ...entree },
             { detour: parOu, sansPorte: placard },
           ];
           for (const e of essais) {
             const place = placeALaCloison(plan, l, p, vers, { ...e, sauf });
-            if (place) return { place, accolee: true, entrable: 'avecPorte' in e };
+            if (place) return { place, accolee: true, entrable: 'avecPorte' in e, ...('par' in e ? { par: e.par } : {}) };
           }
         }
         const penche = penches.sort((v, w) => segLength(w) - segLength(v))[0];
@@ -11236,6 +11244,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const murs = get().walls.filter((w) => w.type === 'wall' && niveauDe(w) === get().niveauCourant);
         return (rognee < 0.006 ? 0 : 1 + rognee) + Math.max(0, eclatsDe(murs).length - eclatsAvant) + 2 * mursDoubles(murs, new Set(get().rooms.find((r) => r.id === id)!.wallIds));
       };
+      /** Sa porte y mènera-t-elle ? Un meuble derrière la cloison l'envoie chez une autre voisine. */
+      const entreChez = (id: string, par: (id: string) => boolean) => {
+        const ici = planDuNiveau();
+        const { porte, dejaUnPassage } = baiesDeLaPiece({ ...ici, usage: (r) => usageDe(ici.rooms, r) }, id);
+        return dejaUnPassage || ici.rooms.some((r) => r.id !== id && !!porte && r.wallIds?.includes(porte.mur) && par(r.id));
+      };
       /*
         ELLE SE SOUDE, UN SEUL « ANNULER ». L'aimant la cale aussi sur un second
         mur, à quelques centimètres de là ; s'il la pousse sur une autre pièce ou
@@ -11245,7 +11259,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       let id: string | null = null;
       const photoDuPlan = () => (({ walls, rooms, openings, fixtures, photos, objects }) => ({ walls, rooms, openings, fixtures, photos, objects }))(get());
       let passable: { id: string; travers: number; plan: ReturnType<typeof photoDuPlan> } | null = null;
-      for (let essai = 0; essai < 12 && !id; essai++) {
+      for (let essai = 0; essai < 30 && !id; essai++) {
         const choix = placeIci();
         if ('penche' in choix) {
           if (passable) break;
@@ -11272,7 +11286,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               set({ walls: dEquerreSurSonMur(droite, siens, neufs) });
               if (!tient(neuve, aElle)) set({ walls: droite });
               // Une place juste où l'on n'entre pas ne vaut pas celle, à un éclat près, où l'on entre.
-              const mal: number = travers(neuve) + (choix.entrable === false && passable ? 3 : 0);
+              const mal: number = travers(neuve) + (choix.entrable === false && passable ? 3 : 0) + (choix.par && !entreChez(neuve, choix.par) ? 0.5 : 0);
               if (mal === 0) {
                 id = neuve;
                 break;
