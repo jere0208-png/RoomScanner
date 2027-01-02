@@ -140,8 +140,10 @@ const H_BARRE = 64;
 const H_TIROIR = 226;
 /** À cette distance du bord, sur un mur plus long que l'écran, la vue avance (points). */
 const LISIERE = 56;
-/** Ce que l'objet tenu garde de mur de chaque côté : la place de sa distance (points). */
-const PLACE_DU_CHIFFRE = 96;
+/** Pris dans cette lisière, le doigt fait avancer la vue quand il s'est rapproché du bord d'autant (points). */
+const JEU_DU_DOIGT = 6;
+/** La lisière ne descend jamais plus bas : le doigt tout au bord fait toujours avancer. */
+const LISIERE_MIN = 12;
 
 const NOMS: Record<CleDeDistance, string> = {
   sol: 'Hauteur depuis le sol',
@@ -366,9 +368,14 @@ export function PoserAuMur({
   const suivre = useRef(parImage<{ x: number; y: number }>((p) => appliquer.current(p))).current;
   useEffect(() => suivre.annuler, [suivre]);
 
-  /* SUR UN MUR PLUS LONG QUE L'ÉCRAN, l'objet tenu au bord fait avancer la vue. */
+  /*
+    SUR UN MUR PLUS LONG QUE L'ÉCRAN, le doigt qui va au bord fait avancer la vue. Le doigt,
+    jamais l'objet : une étagère de 1,20 m, toujours près d'un bord, partait à un mètre de là
+    pour trente points de doigt. Au bout du mur, elle s'arrête et se voit entière.
+  */
   const doigtVif = useRef<{ x: number; y: number } | null>(null);
-  const cadreVif = useRef<Cadre | null>(null);
+  /** Où commence chaque lisière : pris tout au bord, un objet ne fait rien défiler tant que le doigt ne s'en approche pas. */
+  const lisieres = useRef({ g: LISIERE, d: LISIERE });
   const decaler = useRef(vue.decaler);
   decaler.current = vue.decaler;
   useEffect(() => {
@@ -381,14 +388,10 @@ export function PoserAuMur({
       avant = Date.now();
       if (d) {
         const W = camera.current.layout.w;
-        // Le doigt au bord, ou l'objet qui en sort : il se voit toujours entier.
-        const k = cadreVif.current;
-        const glisse = enMain.current?.main === 'glisse';
-        // Trop large pour garder un chiffre de chaque côté, l'objet se contente du bord.
-        const air = k ? Math.max(16, Math.min(PLACE_DU_CHIFFRE, (W - k.w) / 2 - 8)) : 16;
-        const g = Math.min(d.x, k && glisse ? k.x + LISIERE - air : d.x);
-        const r = Math.max(d.x, k && glisse ? k.x + k.w - LISIERE + air : d.x);
-        const force = g < LISIERE ? Math.min(1, (LISIERE - g) / LISIERE) : r > W - LISIERE ? Math.max(-1, (W - LISIERE - r) / LISIERE) : 0;
+        const l = lisieres.current;
+        l.g = Math.min(LISIERE, Math.max(LISIERE_MIN, l.g, d.x));
+        l.d = Math.min(LISIERE, Math.max(LISIERE_MIN, l.d, W - d.x));
+        const force = d.x < l.g ? Math.min(1, (l.g - d.x) / LISIERE) : W - d.x < l.d ? -Math.min(1, (l.d - W + d.x) / LISIERE) : 0;
         const bout = projeterParLaCamera(camera.current.orbite, pointDuMur(face, force > 0 ? 0 : face.len, 1), camera.current.layout).sx;
         // Le bout du mur s'arrête à sa marge : au-delà, il n'y a rien à voir.
         if (force && (force > 0 ? bout < 16 : bout > W - 16)) {
@@ -444,6 +447,7 @@ export function PoserAuMur({
       const q = auMur(x, y);
       const debut = poseSurLeMur(face, o, solY);
       if (!q) return;
+      lisieres.current = { g: x - JEU_DU_DOIGT, d: layout.w - x - JEU_DU_DOIGT };
       const ecart =
         main === 'glisse' ? { x: debut.x - q.x, y: debut.y - q.y } : { x: debut.x + (main === 'droite' ? 1 : -1) * (debut.w / 2) - q.x, y: 0 };
       enMain.current = { o, main, debut, ecart, depuis: { x: debut.x, y: debut.y }, tenu: {}, arrete: false, vu: o, pose: debut, bati: debut.w, charge: chargeDe(o), ...(vaSurUnAppui(o, dansLaPiece, solY) ? { appui: { sur: porteurDe(o, dansLaPiece, solY)?.id ?? null, pleins: new Set<string>() } } : {}) };
@@ -704,7 +708,6 @@ export function PoserAuMur({
   const devant = pose && objet && !vif ? baieSous(pose, reperesDe(objet.modele, objet.id)) : null;
   const aDire = mot ?? (devant ? `Devant ${devant.genre === 'fenetre' ? 'la fenêtre' : 'la porte'} : glissez-le à côté.` : null);
   const reglable = !!objet && !cadres && !estVerrouille(objet) && !!bornesDeLargeur(objet.modele);
-  cadreVif.current = rect;
   /*
     LE MUR VIENT À VOUS (vote 51). Un objet choisi, posé, ou qu'une distance écrite
     envoie hors de l'écran : la vue vient à lui, en un seul mouvement. Plus rien de
@@ -722,12 +725,14 @@ export function PoserAuMur({
   versLui.current = () => {
     const suite = duDoigt.current;
     duDoigt.current = false;
-    if (enMain.current || suite) return;
+    if (enMain.current) return;
     if (!pose || !rect) {
-      onCadrer(null, fondre);
+      if (!suite) onCadrer(null, fondre);
       return;
     }
     const loge = rect.x >= 24 && rect.x + rect.w <= layout.w - 24;
+    // Lâché en vue, rien ne bouge ; à moitié dehors, la vue vient à lui.
+    if (suite && loge) return;
     if (!ouvert.pres || !loge) onCadrer({ x: pose.x, w: pose.w }, fondre);
   };
   // Une distance qu'on écrit déplace l'objet sans la main : la vue le suit, il sortait de l'écran pendant qu'on tapait.
