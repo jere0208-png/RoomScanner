@@ -69,6 +69,8 @@ import { Exploration } from '../components/Exploration';
 import { FinBoutons, FinEnTete, FinSansMur, carteDeFin, dansLaCarteDeFin, direLePlafond, motsDeLaFin } from '../components/FinDuScan';
 import { choixEnAttente, moinsBonQuAvant, useFinDuScan } from '../store/finDuScan';
 import { cotesManquants } from '../geometry/manquants';
+import { FERMETURE_DOFFICE, lotDe, quasiCertaine, type Fermeture } from '../geometry/fermetures';
+import { cleDe, fermeturesDe, reparateur, type Reparation } from '../store/reparer';
 import { voirEnRealiteAugmentee } from '../ui/realiteAugmentee';
 import { RenameSheet } from './result/RenameSheet';
 import { RoomNameSheet } from './result/RoomNameSheet';
@@ -563,6 +565,19 @@ export function libelleDeMesure(valeur: string, libelle: string): string {
 const motDesPanneaux = (o: WallSeg) => `${panneauxDe(o)} ${o.battant ? 'porte' : 'panneau'}${panneauxDe(o) > 1 ? (o.battant ? 's' : 'x') : ''}`;
 const enMinuscule = (mot: string) => mot.charAt(0).toLowerCase() + mot.slice(1);
 /** Dans la carte de fin de scan : l'air autour du plan, et la place de la bascule 2D/3D dessous. */
+/** Ce qu'un bouton du contrôle vient de faire, à côté de son « Annuler ». */
+const direLaReparation = (fix: Constat['fix']): string => {
+  switch (fix?.type) {
+    case 'reparer': return fix.dit;
+    case 'hauteur': return 'Appareil remis à hauteur.';
+    case 'linteau': return 'Baie remontée.';
+    case 'remettre': return fix.wallIds.length > 1 ? 'Un seul mur à la place des deux.' : 'Mur retiré.';
+    case 'poser': return `Posé : ${FIXTURES[fix.kind].label}.`;
+    case 'plafond': return `Posé : ${CEILINGS[fix.kind].label}.`;
+    default: return 'C’est corrigé.';
+  }
+};
+
 const MARGES_DE_FIN = { haut: 14, bas: 66 };
 const MARGES_SEUL = { haut: 14, bas: 14 };
 /**
@@ -2723,6 +2738,8 @@ export function ResultScreen() {
     if (fin && moinsBonQuAvant(fin)) reprendreLePlanDAvant();
     else {
       continuerAvecCePlan();
+      // Éteint : aux votes (voir `FERMETURE_DOFFICE`).
+      if (FERMETURE_DOFFICE && quasiCertaine(fermetures, walls)) fermerIci(fermetures[0]);
       // La pièce posée à côté : déjà choisie, il n'y a plus qu'à la glisser.
       if (fin?.aCote) {
         if (vue === '3d' || tab === '3d') quitterLaMaquette();
@@ -4420,14 +4437,28 @@ export function ResultScreen() {
     ).filter(([a, b]) => (!duReleve(a) || !duReleve(b)) && portesPar.get(a) !== b && portesPar.get(b) !== a);
   }, [fige.objects, fige.walls]);
   const meublesEnConflit = useMemo(() => new Set(chevauchements.flat()), [chevauchements]);
+  /** Les endroits que le scan a laissés ouverts : en orange sur le plan, un appui les ferme. */
+  const fermetures = useMemo(() => fermeturesDe({ walls: fige.walls, objects: fige.objects }), [fige.walls, fige.objects]);
   const issues: Constat[] = useMemo(
     () => [
-      ...checkPlan(fige.walls, fige.rooms, fige.openings).map((i, n) => ({
+      ...fermetures.map((f, n) => ({
+        key: `po${n}`,
+        message: f.trou ? 'Un mur s’interrompt' : 'Il manque un mur',
+        hint: 'Le trait orange sur le plan montre où. Une fois fermée, la pièce aura sa surface.',
+        severity: 'alerte',
+        code: 'ouvert',
+      })),
+      ...checkPlan(fige.walls, fige.rooms, fige.openings)
+        // Un trait orange montre déjà par où la pièce est ouverte : une seule carte.
+        .filter((i) => i.kind !== 'contour' || fermetures.length === 0)
+        .map((i, n) => ({
         key: `p${n}`,
         message: i.message,
         hint: i.hint,
         severity: i.severity as string,
         wallId: i.wallId,
+        autreId: i.autreId,
+        openingId: i.openingId,
         roomId: i.roomId,
         code: i.kind,
         // Le linteau raboté sait se corriger : un appui le remonte au
@@ -4451,6 +4482,7 @@ export function ResultScreen() {
         severity: i.severity as string,
         roomId: i.roomId,
         fixtureId: i.fixtureId,
+        ceilingId: i.ceilingId,
         // Le sujet et le geste voyagent avec le constat : l'icône de la
         // ligne et son bouton « corriger » en vivent.
         code: i.code,
@@ -4488,6 +4520,7 @@ export function ResultScreen() {
           code: 'meuble',
           roomId: ma?.roomId,
           objectId: duReleve(a) ? b : a,
+          autreId: duReleve(a) ? a : b,
         };
       }),
       /*
@@ -4514,6 +4547,7 @@ export function ResultScreen() {
           });
           return {
             key: `b${n}`,
+            openingId: porteId,
             // Son nom, comme au chevauchement plus haut : « Mon canapé » posé
             // sur mesure s'y lisait « rangement », sa catégorie.
             message: `${nom.charAt(0).toUpperCase()}${nom.slice(1)} : ${
@@ -4541,8 +4575,41 @@ export function ResultScreen() {
         },
       ),
     ],
-    [fige.walls, fige.rooms, fige.openings, fige.objects, fige.parts, elecIssues, modeElec, cheminements, chevauchements],
+    [fige.walls, fige.rooms, fige.openings, fige.objects, fige.parts, elecIssues, modeElec, cheminements, chevauchements, fermetures],
   );
+  /*
+    LE CONTRÔLE ET SES BOUTONS — chaque réparation se joue d'abord à blanc
+    (voir `store/reparer`) : toutes ensemble, elles figeraient la feuille au
+    moment où elle s'ouvre. Elle s'ouvre donc tout de suite, et les boutons
+    arrivent d'un coup, cherchés un constat à la fois entre deux images.
+  */
+  const [reparations, setReparations] = useState<ReadonlyMap<string, Reparation>>(new Map());
+  useEffect(() => {
+    if (!checking) return undefined;
+    const pour = reparateur(useScanStore.getState(), modeElec);
+    const trouvees = new Map<string, Reparation>();
+    let k = 0;
+    let suite: ReturnType<typeof setTimeout>;
+    const chercher = () => {
+      if (k >= issues.length) return setReparations(trouvees);
+      const issue = issues[k++];
+      const fix = pour(issue);
+      if (fix) trouvees.set(cleDe(issue), fix);
+      suite = setTimeout(chercher, 0);
+      return undefined;
+    };
+    suite = setTimeout(chercher, 0);
+    return () => clearTimeout(suite);
+  }, [checking, issues, modeElec]);
+  const constats = useMemo(
+    () =>
+      issues.map((i) => {
+        const fix = i.fix ? undefined : reparations.get(cleDe(i));
+        return fix ? { ...i, fix, hint: fix.hint ?? i.hint } : i;
+      }),
+    [issues, reparations],
+  );
+  const [repare, setRepare] = useState<string | null>(null);
   const alertes = useMemo(
     () => issues.filter((i) => i.severity === 'alerte').length,
     [issues],
@@ -4852,6 +4919,12 @@ export function ResultScreen() {
       setSelectedWallId(null);
       setSelectedRoomId(null);
       setSelectedObjectId(issue.objectId);
+    } else if (issue.ceilingId) {
+      seuleSelection('plafond');
+      setSelCeiling(issue.ceilingId);
+    } else if (issue.openingId) {
+      seuleSelection('ouverture');
+      setSelectedOpeningId(issue.openingId);
     } else if (issue.wallId) {
       setSelectedRoomId(null);
       setSelectedWallId(issue.wallId);
@@ -6100,6 +6173,8 @@ export function ResultScreen() {
   const corriger = (issue: Constat) => {
     const fix = issue.fix;
     if (!fix) return;
+    // Recherchée à l'appui : le plan a pu changer depuis que le bouton est là.
+    if (fix.type === 'reparer') return reparateur(useScanStore.getState(), modeElec)({ ...issue, fix: undefined })?.faire(useScanStore.getState());
     if (fix.type === 'hauteur') {
       const f = fixtures.find((x) => x.id === fix.fixtureId);
       if (f) moveFixture(f.id, f.along, fix.height);
@@ -6148,6 +6223,28 @@ export function ResultScreen() {
       return;
     }
     useScanStore.getState().poserDAuto(res.fixtures, res.ceiling, res.liens);
+  };
+
+  const corrigerEtDire = (issue: Constat) => {
+    const avant = useScanStore.getState().pointsDeReprise();
+    corriger(issue);
+    if (useScanStore.getState().retouchesDepuis(avant) > 0) setRepare(direLaReparation(issue.fix));
+  };
+
+  /** « Pièce fermée · Annuler » ; son mur neuf reste choisi, sa longueur à portée de doigt. */
+  const fermerIci = (f: Fermeture) => {
+    const id = useScanStore.getState().fermerLaPiece(lotDe(f, fermetures, walls));
+    haptic('succes');
+    const st = useScanStore.getState();
+    const piece = st.rooms.find((r) => !rooms.some((x) => x.id === r.id) || (!!id && r.wallIds?.includes(id)));
+    const aire = roomParts(st.walls, st.rooms).find((p) => p.roomId === piece?.id)?.surface?.area;
+    if (id) {
+      ouvrirAuToucher(id);
+      seuleSelection('mur');
+      effacerRetour();
+      setSelectedWallId(id);
+    }
+    direRetire(aire ? `Pièce fermée : ${frM2(aire)} m².` : 'Pièce fermée.', 'rooms');
   };
 
   /*
@@ -6913,6 +7010,8 @@ export function ResultScreen() {
             vueInitiale={vuePlanRef.current}
             marges={enFin ? (fin.incomplet ? MARGES_SEUL : MARGES_DE_FIN) : capturing ? undefined : margesDuPlan}
             manquants={manquants}
+            fermetures={enFin || capturing ? undefined : fermetures}
+            onFermer={trace || poseArmee || mesurant || recalage ? undefined : fermerIci}
             consigne={poseArmee ? H_CONSIGNE : 0}
             onView={memoriserVuePlan}
             onRecadreur={poserLeRecadreur}
@@ -9977,9 +10076,12 @@ export function ResultScreen() {
       {/* ---------- Diagnostic du plan ---------- */}
       <DiagnosticSheet
         visible={checking}
-        onClose={() => setChecking(false)}
+        onClose={() => {
+          setChecking(false);
+          setRepare(null);
+        }}
         // La pastille compte les défauts du relevé : sa feuille ne montre qu'eux.
-        issues={!elecCommencee && alertesDePlan > 0 ? issues.filter((i) => !i.key.startsWith('e')) : issues}
+        issues={!elecCommencee && alertesDePlan > 0 ? constats.filter((i) => !i.key.startsWith('e')) : constats}
         rooms={rooms}
         // Le contrôle porte sur le niveau AFFICHÉ : il le dit, sans quoi
         // un « rien de bloquant » au rez-de-chaussée ferait livrer un
@@ -9987,7 +10089,12 @@ export function ResultScreen() {
         niveau={niveauCourant}
         plusieursNiveaux={niveaux.length > 1}
         onGoToIssue={goToIssue}
-        onFix={corriger}
+        onFix={corrigerEtDire}
+        fait={repare}
+        onAnnuler={() => {
+          useScanStore.getState().undo();
+          setRepare(null);
+        }}
         onToutPoser={
           modeElec && ceQuiDecideDeLaPose().some((x, k) => x !== poseAuBout.current[k])
             ? () => {

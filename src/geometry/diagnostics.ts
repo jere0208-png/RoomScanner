@@ -48,6 +48,8 @@ export interface PlanIssue {
   severity: 'alerte' | 'info';
   wallId?: string;
   roomId?: string;
+  /** L'autre mur, quand deux se superposent : on retire le plus court. */
+  autreId?: string;
   /** La menuiserie visée, quand le constat parle d'une baie. */
   openingId?: string;
   /** Hauteur à laquelle remonter un linteau raboté (m, depuis le sol). */
@@ -60,6 +62,8 @@ export interface PlanIssue {
 const MUR_COURT = 0.25;
 /** Un mur scanné plus court que ça et qui ne touche rien : un fantôme probable. */
 const MUR_ISOLE = 1.0;
+/** Un mur isolé dont le prolongement rencontre un autre mur d'ici là s'y rattache. */
+export const MUR_ISOLE_PORTEE = 0.3;
 /** Deux murs plus proches que ça, et parallèles : un doublon. */
 const DOUBLON_DIST = 0.25;
 /** Écart de hauteur au-delà duquel un mur détonne dans son logement. */
@@ -182,7 +186,7 @@ export function checkPlan(
         wallId: w.id,
         message: `Un bout de mur de ${(segLength(w) * 100).toFixed(0)} cm ne ferme aucune pièce`,
         hint: 'Il ne sert à rien : vous pouvez le retirer.',
-        remettre: { wallIds: [w.id], label: 'Retirer ce bout de mur' },
+        remettre: { wallIds: [w.id], label: 'Retirer' },
       });
       continue;
     }
@@ -191,7 +195,7 @@ export function checkPlan(
       severity: 'info',
       wallId: w.id,
       message: `Un mur ne fait que ${(segLength(w) * 100).toFixed(0)} cm`,
-      hint: 'C’est souvent un éclat de détection : supprimez-le.',
+      hint: 'C’est souvent un éclat de détection : retirez-le.',
     });
   }
 
@@ -214,7 +218,7 @@ export function checkPlan(
       severity: L < 0.6 ? 'alerte' : 'info',
       wallId: w.id,
       message: `Un mur de ${(L * 100).toFixed(0)} cm ne touche aucun autre mur`,
-      hint: 'C’est souvent un rideau ou le flanc d’un meuble pris pour un mur : supprimez-le.',
+      hint: 'C’est souvent un rideau ou le flanc d’un meuble pris pour un mur : retirez-le.',
     });
   }
 
@@ -240,7 +244,7 @@ export function checkPlan(
         // En retirer un ouvrirait la pièce qu'il ferme : dessinées, ce sont les pièces qui se rapprochent.
         ...(a.auNu || b.auNu
           ? { hint: 'Deux pièces se touchent presque : un seul mur doit les séparer.', remettre: { wallIds: [a.id, b.id], label: 'N’en faire qu’un mur' } }
-          : { hint: 'Gardez le plus long et supprimez l’autre.' }),
+          : { autreId: a.id, hint: 'Un seul suffit : le plus long reste.' }),
       });
     }
   }
