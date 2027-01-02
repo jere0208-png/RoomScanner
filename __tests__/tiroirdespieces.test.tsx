@@ -163,6 +163,36 @@ it('la rangée défile de côté ; c’est vers le haut qu’on prend', () => {
   expect(prendLaPiece(10, -24)).toBe(true);
 });
 
+/** Le premier point (en points de course) où un doigt parti à cet angle prend la pièce. */
+const prisA = (angle: number) => {
+  const a = (angle * Math.PI) / 180;
+  for (let l = 0; l <= 120; l += 0.5) if (prendLaPiece(l * Math.cos(a), -l * Math.sin(a))) return l;
+  return null;
+};
+
+it('en biais aussi, et avant dix points : après, l’iPhone fait défiler la rangée', () => {
+  for (const angle of [145, 135, 120, 90, 60, 45, 40, 35]) {
+    expect([angle, prisA(angle)]).toEqual([angle, expect.any(Number)]);
+    expect(prisA(angle)!).toBeLessThan(10);
+  }
+  for (const angle of [180, 165, 155, 25, 15, 0, -10, -45, -90]) expect([angle, prisA(angle)]).toEqual([angle, null]);
+});
+
+it('un appui dont le doigt tremble de quelques points pose la pièce, une seule fois', () => {
+  toucher(/^Pièce$/);
+  mesurer();
+  const tuile = t.root.findByType(TiroirDesPieces).findAll((n) => n.type === View && typeof n.props.onMoveShouldSetResponderCapture === 'function' && n.findAll((x) => /^Chambre,/.test(x.props.accessibilityLabel ?? '')).length > 0)[0];
+  const un = { x: DE.x + 1, y: DE.y - 7 };
+  act(() => {
+    tuile.props.onStartShouldSetResponderCapture?.(ev(DE, 1));
+    expect(tuile.props.onMoveShouldSetResponderCapture(ev(un, 2, true, DE))).toBe(true);
+    tuile.props.onResponderGrant(ev(un, 3, true, DE));
+    tuile.props.onResponderRelease(ev(un, 4, false, DE));
+  });
+  act(() => jest.advanceTimersByTime(300));
+  expect(st().rooms.map((r) => r.name)).toEqual(['Séjour', 'Chambre']);
+});
+
 it('cas 8 : un appel pendant le geste garde la dernière place vue ; lâchée sur le tiroir, rien', () => {
   toucher(/^Pièce$/);
   mesurer();

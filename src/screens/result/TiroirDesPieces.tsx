@@ -20,8 +20,15 @@ import { MODELES_DE_PIECE } from './AddRoomSheet';
 
 type Point = { x: number; y: number };
 
-/** Le doigt sort vers le haut, et non de côté : il prend la pièce. */
-export const prendLaPiece = (dx: number, dy: number) => dy < -8 && -dy > Math.abs(dx);
+/**
+ * LE DOIGT MONTE, MÊME EN BIAIS : IL PREND LA PIÈCE — superviseur compréhension,
+ * 02/01/2027 : sous 45°, la rangée défilait et rien ne se posait. Un balayage de
+ * côté reste sous 25° ; au-delà de 30°, on vise le plan. Et cela se décide avant
+ * dix points : ensuite l'iPhone a donné le doigt à la rangée, pour de bon.
+ */
+export const prendLaPiece = (dx: number, dy: number) => dy < -5 && -dy > 0.58 * Math.abs(dx);
+/** Lâchée à moins de ces points du départ : c'était un appui, le doigt a tremblé. */
+const TREMBLE = 12;
 
 const fr = (v: number) => v.toFixed(2).replace('.', ',');
 /** Les vignettes à la même échelle : un WC est un timbre-poste. */
@@ -41,8 +48,8 @@ function TuileAPrendre({ m, pris, onPoser, ...prise }: { m: RoomModel; pris: boo
   const s = getStyles(c);
   const largeur = useLargeurDeTuile();
   // Le responder naît une fois : ce qui change passe par la référence, sinon il perd le doigt qu'il tenait.
-  const live = useRef(prise);
-  live.current = prise;
+  const live = useRef({ ...prise, onPoser });
+  live.current = { ...prise, onPoser };
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -55,7 +62,10 @@ function TuileAPrendre({ m, pris, onPoser, ...prise }: { m: RoomModel; pris: boo
           live.current.onSuivre(m, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
         },
         onPanResponderMove: (e) => live.current.onSuivre(m, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }),
-        onPanResponderRelease: (e) => live.current.onLacher(m, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }),
+        onPanResponderRelease: (e, g) => {
+          live.current.onLacher(m, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY });
+          if (Math.hypot(g.dx, g.dy) < TREMBLE) live.current.onPoser(m);
+        },
         onPanResponderTerminate: () => live.current.onLacher(m, null),
       }),
     [m],
