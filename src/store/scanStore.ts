@@ -267,13 +267,14 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direQueCestPlein, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direQueCestPlein, longueurInchangee, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement, PASSAGE_MIN, copieDOuverture, pieceDuMur, placeDeLaPose, placeDeLOuverture, placeDuDeplacement } from '../geometry/placeDesOuvertures';
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
 import { suivreLesMursBouges } from '../geometry/suivreLeMur';
+import { avancerLaLigne, portesDeliees, seDefait } from '../geometry/longueurSure';
 import { coteQuiSeTire, courseDuBord, rectangleDe, retaillerUnBord, seChevauchent, type Axe } from '../geometry/retailler';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
@@ -2429,8 +2430,12 @@ function pousserUnBord(e: Pose, roomId: string, k: Axe, bord: 1 | -1, delta: num
  * reste droit. Les pièces d'en deçà la suivent, celles d'au-delà partent d'un
  * bloc avec ce qu'elles contiennent.
  *
- * Sans `pose`, l'appelant garde l'ancienne règle ; `derriere` dit alors quelles
- * pièces n'ont pas pu partir (coincées, de biais, ou qui en enveloppent une autre).
+ * Si les pousser sépare deux pièces qui se touchaient (l'entrée qui passe sous le
+ * séjour ET la chambre), la ligne avance avec tout ce qui lui tient, et le moins de
+ * pièces possible changent de taille (`avancerLaLigne`).
+ *
+ * Sans `pose`, l'appelant garde l'ancienne règle ; `derriere` dit quelles pièces
+ * n'ont pas gardé leur taille (coincées, de biais, ou qui en enveloppent une autre).
  */
 function pousserLaLigne(
   e: Pose,
@@ -2439,6 +2444,8 @@ function pousserLaLigne(
   depuis: Pt,
   u: Pt,
   delta: number,
+  /** Pousser a déjà été essayé, et le plan fini n'était pas juste. */
+  dUnBloc = false,
 ): { pose: Pose | null; derriere: string[] } {
   const n = niveauDe(tape);
   const tours = (x: Pose) =>
@@ -2463,7 +2470,7 @@ function pousserLaLigne(
   const derriere = dela.map((r) => r.id);
   const k: Axe = Math.abs(u.x) >= Math.abs(u.z) ? 'x' : 'z';
   const o: Axe = k === 'x' ? 'z' : 'x';
-  if (deca.length === 0 || Math.abs(u[o]) > 1e-3) return { pose: null, derriere };
+  if (Math.abs(u[o]) > 1e-3) return { pose: null, derriere };
   const sens = u[k] > 0 ? 1 : -1;
   const pas = delta * sens;
   const fixe = Math.hypot(tape.a.x - depuis.x, tape.a.z - depuis.z) < 1e-3 ? tape.b : tape.a;
@@ -2484,24 +2491,27 @@ function pousserLaLigne(
   }
   const retenu = e.rooms.some((r) => enDeca.has(r.id) && r.wallIds?.some((id) => !ligne.has(id) && e.rooms.some((x) => ensemble.has(x.id) && x.wallIds?.includes(id))));
   const essais: (() => Pose | null)[] = [];
-  if (ensemble.size > 0 && !retenu) {
+  if (deca.length > 0 && ensemble.size > 0 && !retenu) {
     const personne = new Set<string>();
     // En agrandissant, la première pousse et les autres suivent ; en rétrécissant, la dernière tire, les autres ont lâché.
     const meneuse = delta > 0 ? 0 : deca.length - 1;
     essais.push(() => deca.reduce<Pose | null>((x, r, i) => x && pousserUnBord(x, r.id, k, sens, pas, i === meneuse ? ensemble : personne), e));
   }
   // Sinon chacune pousse les siennes, comme « Cotes » ; l'une doit parfois lâcher la voisine avant que l'autre la tire à elle.
-  for (const ordre of deca.length > 1 ? [deca, [...deca].reverse()] : [deca]) {
+  for (const ordre of deca.length > 1 ? [deca, [...deca].reverse()] : deca.length > 0 ? [deca] : []) {
     essais.push(() => ordre.reduce<Pose | null>((x, r) => x && pousserUnBord(x, r.id, k, sens, pas), e));
   }
-  for (const essai of essais) {
+  for (const essai of dUnBloc ? [] : essais) {
     let pose = essai();
     if (pose) pose = { ...pose, walls: facesRendues(e, pose.walls, pose.rooms) };
     const verdict = pose ? juste(pose) : 'non';
-    if (verdict === 'personne') return { pose: null, derriere: [] };
-    if (pose && verdict === 'oui') return { pose: enUnSeulMur(pose, tape.id, fixe, but), derriere };
+    if (verdict === 'personne') break;
+    if (pose && verdict === 'oui' && !seDefait(e, pose, n, true)) return { pose: enUnSeulMur(pose, tape.id, fixe, but), derriere: [] };
   }
-  return { pose: null, derriere };
+  const siennes = e.rooms.filter((r) => r.wallIds?.includes(tape.id)).map((r) => r.id);
+  const avance = ligneQuiAvance(e, ligne, fixe, k, pas, new Set(deca.length > 0 ? siennes.filter((id) => enDeca.has(id)) : siennes));
+  // Celles d'en deçà suivent le mur qu'on a tapé : on ne parle que des autres.
+  return avance ? { pose: avance.pose, derriere: avance.derriere.filter((id) => !enDeca.has(id)) } : { pose: null, derriere };
 
   /** Chaque pièce est-elle à sa taille, celles d'en deçà à la cote, celles d'au-delà d'un bloc ? */
   function juste(pose: Pose): 'oui' | 'non' | 'personne' {
@@ -2527,6 +2537,36 @@ function pousserLaLigne(
     }
     return bougees > 0 ? 'oui' : 'personne';
   }
+}
+
+/** La ligne avance sans rien séparer, ce qui part d'un bloc emporte ce qu'il contient. Voir `avancerLaLigne`. */
+function ligneQuiAvance(e: Pose, ligne: ReadonlySet<string>, fixe: Pt, k: Axe, pas: number, mesurees: ReadonlySet<string>): { pose: Pose; derriere: string[] } | null {
+  const n = niveauDe(e.walls.find((w) => ligne.has(w.id)));
+  const pris = avancerLaLigne(e, ligne, fixe, k, pas, mesurees);
+  if (!pris || seDefait(e, { ...pris, rooms: e.rooms }, n, true)) return null;
+  const { walls, openings, blocs, changent } = pris;
+  const glisse = (p: Pt): Pt => ({ ...p, [k]: p[k] + pas });
+  const sols = roomParts(
+    e.walls.filter((w) => niveauDe(w) === n),
+    e.rooms.filter((r) => niveauDe(r) === n),
+  ).flatMap((p) => (blocs.has(p.roomId) && p.surface ? [p.surface.pts] : []));
+  const dedans = (x: { niveau?: number }, ...pts: Pt[]) => niveauDe(x) === n && sols.some((c) => pts.every((p) => pointInPolygon(p, c)));
+  return {
+    derriere: changent,
+    pose: {
+      walls,
+      openings,
+      rooms: e.rooms,
+      fixtures: appareilsQuiSuivent(e.walls, walls, e.fixtures),
+      photos: surLeSien(e.walls, walls, e.photos, reprojectAnchors),
+      notes: e.notes.map((x) => (dedans(x, x.at) ? { ...x, at: glisse(x.at) } : x)),
+      mesures: e.mesures.map((x) => (dedans(x, x.a, x.b) ? { ...x, a: glisse(x.a), b: glisse(x.b) } : x)),
+      objects: e.objects.map((o) =>
+        blocs.has(roomOf(o) ?? '') ? { ...o, transform: o.transform.map((v, i) => (i === (k === 'x' ? 12 : 14) ? v + pas : v)) } : o,
+      ),
+      ceiling: e.ceiling.map((cl) => (blocs.has(cl.roomId ?? '') ? avecSaTrace(cl, glisse) : cl)),
+    },
+  };
 }
 
 /**
@@ -6296,6 +6336,40 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   let coteTenue = false;
   /** Elle a poussé les voisines (`pousserLaLigne`) : ne se fond que ce qui est pile au même endroit, comme avec « Cotes ». */
   let aPousse = false;
+  /** Second essai d'une longueur tapée : la ligne avance, sans pousser pièce par pièce. */
+  let dUnBloc = false;
+  /**
+   * JAMAIS DE PLAN FAUX EN SILENCE. Quelle que soit la règle qui a servi, on relit
+   * le plan fini : une porte déliée, un vide, une alerte neuve, et rien n'a bougé.
+   * La cote tapée ne se perd pas sans un mot, et « Annuler » n'a rien à défaire.
+   */
+  const sansRienDefaire =
+    (geste: ScanState['setWallLength']): ScanState['setWallLength'] =>
+    (id, longueur, opts) => {
+      const [depart, poses] = [getVrai(), pointsPoses];
+      const mur = depart.walls.find((w) => w.id === id);
+      const n = niveauDe(mur);
+      // Un mur libre, une pièce seule : personne à séparer.
+      const voisines = depart.rooms.filter((r) => niveauDe(r) === n).length > 1 && depart.rooms.some((r) => r.wallIds?.includes(id));
+      if (essaiABlanc || !mur || !voisines) return geste(id, longueur, opts);
+      for (const bloc of [false, true]) {
+        dUnBloc = bloc;
+        try {
+          geste(id, longueur, opts);
+        } finally {
+          dUnBloc = false;
+        }
+        if (getVrai().walls === depart.walls || !seDefait(depart, getVrai(), n)) return;
+        for (let k = pointsPoses - poses; k > 0; k--) history.pop();
+        pointsPoses = poses;
+        lastKey = '';
+        rendreLEtat({ ...depart, canUndo: history.length > 0, canRedo: avenir.length > 0 });
+        // Ce que cet essai-là avait à dire n'est plus vrai.
+        useAstuce.getState().retirer('historique');
+      }
+      const baies = depart.openings.filter((o) => perceeDans(o, mur, depart.walls));
+      astuce(longueurInchangee(longueur, baies.some((o) => segLength(o) > longueur)), { icone: 'cotes', famille: 'historique' });
+    };
   /** D'où part le mur coté, et où sa cote l'amène. */
   let coteVisee: { fixe: Pt; but: Pt; tapee: number } | null = null;
   /** Elle n'a pas pu : ces pièces d'au-delà paient la différence, et l'app le dit. */
@@ -8244,7 +8318,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     let az = z0;
     // Bord par bord : chacun pousse les siennes. Tout ou rien : une cote sur
     // deux, ce n'est pas ce qu'on a tapé.
+    let cedent: string[] = [];
     const poser = (): Pose | null => {
+      cedent = [];
       ax = origine?.x ?? (bordPartage(surX(x1)) && !bordPartage(surX(x0)) ? x1 - L : x0);
       az = origine?.z ?? (bordPartage(surZ(z1)) && !bordPartage(surZ(z0)) ? z1 - P : z0);
       let e: Pose | null = st;
@@ -8254,7 +8330,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ['z', -1, az - z0],
         ['z', 1, az + P - z1],
       ] as const) {
-        if (e && Math.abs(delta) >= 1e-6) e = pousserUnBord(e, roomId, k, bord, delta);
+        if (!e || Math.abs(delta) < 1e-6) continue;
+        const pousse = pousserUnBord(e, roomId, k, bord, delta);
+        /*
+          LES TOILETTES DU T3 ÉLARGIES DE QUARANTE CENTIMÈTRES laissaient un vide entre
+          l'entrée et la chambre 2, et la porte dedans. Un vide se comble au doigt (voir
+          `geometry/retailler`) ; une porte déliée, non : la ligne avance (`avancerLaLigne`).
+        */
+        if (!pousse || origine || !portesDeliees(e, pousse, niveau)) {
+          e = pousse;
+          continue;
+        }
+        const siens = e.walls.filter((w) => e!.rooms.find((r) => r.id === roomId)?.wallIds?.includes(w.id));
+        const q = rectangleDe(siens)!;
+        const [ici, loin] = k === 'x' ? [bord > 0 ? q.x1 : q.x0, bord > 0 ? q.x0 : q.x1] : [bord > 0 ? q.z1 : q.z0, bord > 0 ? q.z0 : q.z1];
+        const face = siens.filter((w) => Math.abs(w.a[k] - ici) < 2e-3 && Math.abs(w.b[k] - ici) < 2e-3);
+        const avance = ligneQuiAvance(e, new Set(face.map((w) => w.id)), k === 'x' ? { x: loin, z: q.z0 } : { x: q.x0, z: loin }, k, delta, new Set([roomId]));
+        if (avance) cedent.push(...avance.derriere);
+        e = avance?.pose ?? pousse;
       }
       return e;
     };
@@ -8271,6 +8364,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       e = poser();
     }
     if (!e || e === st) return;
+    resteSurPlace = cedent;
 
     pushHistory(cle);
     /*
@@ -14876,7 +14970,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     }),
 
     /** Donne au mur la longueur tapée : voir plus bas. */
-    setWallLength: suivreLesMurs<Parameters<ScanState['setWallLength']>>((id, length, opts) => {
+    setWallLength: sansRienDefaire(suivreLesMurs<Parameters<ScanState['setWallLength']>>((id, length, opts) => {
       if (!sontFinis(length)) return;
       const st = get();
       const wall = st.walls.find((w) => w.id === id);
@@ -14988,10 +15082,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           LA VOISINE GARDE SA TAILLE ET SE POUSSE (choix 80), comme avec
           « Cotes ». Coincée, c'est l'ancienne règle, et l'app dit qui a changé.
         */
-        const { pose, derriere } = pousserLaLigne(st, wall, new Set(ligne.keys()), mobile, u, delta);
+        const { pose, derriere } = pousserLaLigne(st, wall, new Set(ligne.keys()), mobile, u, delta, dUnBloc);
         if (pose) {
           pushHistory(`setWallLength:${id}`);
           aPousse = true;
+          resteSurPlace = derriere;
           set({ ...pose, dirty: true });
           return;
         }
@@ -15139,7 +15234,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ),
         dirty: true,
       });
-    }, 'tout', true),
+    }, 'tout', true)),
 
     renameCurrent: (name) => {
       // Sans couper un émoji en deux (revue « Hugo »).

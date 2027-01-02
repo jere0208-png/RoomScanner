@@ -283,6 +283,11 @@ export const voisineQuiCede = (noms: readonly string[]): string =>
   noms.length === 1 && noms[0]
     ? `${noms[0]} change de taille : impossible de pousser cette pièce.`
     : 'Les pièces voisines changent de taille : impossible de les pousser.';
+/** La longueur tapée couperait des pièces l'une de l'autre, ou ne laisse pas la place de la porte : rien n'a bougé. */
+export const longueurInchangee = (longueur: number, tropCourt: boolean): string => {
+  const m = `${longueur.toFixed(2).replace('.', ',')}\u00A0m`;
+  return tropCourt ? `Longueur inchangée : ${m}, c’est moins que l’ouverture de ce mur.` : `Longueur inchangée : à ${m}, des pièces voisines se sépareraient.`;
+};
 /** Rien n'a été posé : il tiendrait, sans ce qui y est déjà. */
 export const plusDePlaceDansLaPiece = (piece: string): string => (piece ? `${piece} : plus la place dans cette pièce.` : 'Plus la place dans cette pièce.');
 
