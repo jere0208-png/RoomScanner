@@ -141,15 +141,18 @@ describe('le bouton « Répéter »', () => {
     expect(bouton(t, 'Répéter')).toBeDefined();
   });
 
-  it('et se tait sur un pan où il n’y a de place pour rien', () => {
+  // Il se cachait, ou se taisait : il reste, et dit pourquoi il s'arrête (02/01/2027).
+  it('et sur un pan où il n’y a de place pour rien, il le dit sans rien poser', () => {
     const t = rendu({
       walls: ETROIT,
       fixtures: [{ ...prise('a', 0.25), wallId: 'n' }],
       selectedId: 'a',
     });
-    expect(bouton(t, 'Répéter')).toBeUndefined();
-    // Et les autres gestes, eux, restent : c'est bien LUI qui se retire.
-    expect(bouton(t, 'Retirer')).toBeDefined();
+    act(() => bouton(t, 'Répéter').props.onPress());
+    expect(useScanStore.getState().fixtures).toHaveLength(1);
+    const mot = t.root.findAllByProps({ testID: 'mot-du-mur' });
+    expect(mot.length).toBeGreaterThan(0);
+    expect(JSON.stringify(t.toJSON())).toContain('Plus de place à côté sur ce mur.');
   });
 });
 

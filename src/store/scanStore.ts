@@ -33,6 +33,7 @@ import {
 } from '../geometry/retouches';
 import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
+import { rangerSansSuperposer } from '../geometry/sansSuperposer';
 import { emporterLesPrises, liensApres, type LienAuto } from '../geometry/auto';
 import { aHauteurDuPlateau, auPointSurUnMeuble, copieDUnObjetPose, copiesDeCeQuIlPorte, emporterCeQuiEstPose, microOndesReleve, porteurDe, posesSur, sePose, seFixeAussi, suivreSonMeuble, surLeMeubleQuiLAttend, tombes, toutCeQuIlPorte } from '../geometry/posesSurMeubles';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
@@ -252,7 +253,6 @@ import { A_DIRE, aHabiller, aLaTailleDuBain, autourDuLit, bainDe, bainQuiAttend,
 import {
   COMMANDES_MURALES,
   FIXTURES,
-  ENTRAXE,
   placeRepetee,
   faceX,
   fromFaceX,
@@ -5146,8 +5146,14 @@ export interface ScanState {
    */
   repeterFixture: (id: string) => string | null;
   moveFixture: (id: string, along: number, height: number) => void;
-  /** Bascule l'appareil sur l'autre face du mur, sans le déplacer. */
-  flipFixture: (id: string) => void;
+  /**
+   * LE GESTE FINI, RIEN NE RESTE SUPERPOSÉ : sous la même plaque (`plaque`), ou à
+   * la place libre la plus proche (`cote`), dans le même « Annuler » que le geste.
+   * Aucune place : il revient où il était (`depuis`, sur la face). `null` : rien à faire.
+   */
+  rangerLAppareil: (id: string, options?: { depuis?: { x: number; y: number }; seul?: boolean }) => 'plaque' | 'cote' | 'plein' | null;
+  /** Bascule l'appareil sur l'autre face du mur, sans le déplacer si la place y est libre. `false` : aucune place. */
+  flipFixture: (id: string) => boolean;
   /**
    * PORTE L'APPAREIL (ou sa plaque entière) SUR UN AUTRE MUR, sans le
    * supprimer ni le reposer : hauteur, nature, liens, plaque gardés. `at` :
@@ -5174,8 +5180,8 @@ export interface ScanState {
     base: { along: number; height: number },
     moved: { along: number; height: number },
   ) => void;
-  /** Sort un appareil de son ensemble et l'écarte franchement. */
-  splitFixture: (id: string, along: number) => void;
+  /** Sort un appareil de son ensemble et l'écarte franchement. `false` : aucune place. */
+  splitFixture: (id: string, along: number) => boolean;
   /** Photos de repérage du scan courant. */
   /**
    * Le PLAFOND : points lumineux, détecteurs, caméras, bouches de VMC.
@@ -11800,7 +11806,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st = get();
       const wall = st.walls.find((w) => w.id === wallId);
       if (!wall || estGardeCorps(wall)) return null;
-      pushHistory('addFixture');
       const id = numeroNeuf('el');
       /*
         LA FACE QU'ON REGARDE — revue « Nicolas » : sur une cloison, la face
@@ -11825,25 +11830,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const mine = st.fixtures.filter(
         (o) => o.wallId === wallId && o.side === side,
       );
-      // « Tombe sur un autre » et « la place est prise » ne se mesurent pas
-      // pareil : le premier compare les PLAQUES (82 mm, donc deux appareils
-      // à 71 mm d'entraxe se chevauchent, et c'est normal — ils partagent
-      // une plaque), le second compare les BOÎTES, une par poste.
-      const surUnAutre = (px: number, y = f.height) =>
-        mine.find((o) =>
-          overlaps(
-            { x: px, y, kind },
-            { x: faceX(face, o.along), y: o.height, kind: o.kind },
-          ),
-        );
-      const placePrise = (px: number) =>
-        mine.some((o) => {
-          const ox = faceX(face, o.along);
-          return (
-            Math.abs(px - ox) < ENTRAXE - 1e-6 &&
-            Math.abs(f.height - o.height) < ENTRAXE - 1e-6
-          );
-        });
       // Toujours sur la face, où qu'on ait touché : une cote plus longue que
       // le mur laissait l'appareil à côté de lui.
       const bord = Math.min(spec.w, face.len) / 2;
@@ -11874,100 +11860,35 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           : normale;
       };
       f.height = hauteurA(x);
-      let group: string | undefined;
-      const voisin = surUnAutre(x);
       /*
-        SOUS UNE MÊME PLAQUE, SEULEMENT CE QUI S'Y MET — revue « Nicolas » :
-        la prise 20 A du four, posée sur la prise de crédence, passait sans
-        un mot sous sa plaque ; en la descendant à 25 cm, la crédence
-        suivait. Des prises avec des prises (et leurs RJ, leurs TV), des
-        commandes avec des commandes. Un circuit spécialisé, un tableau, une
-        sortie de câble ont leur boîte à eux : ils s'écartent, sans plaque.
+        SOUS UNE MÊME PLAQUE, SEULEMENT CE QUI S'Y MET — revue « Nicolas » : la
+        prise 20 A du four, posée sur la prise de crédence, passait sans un mot
+        sous sa plaque. Un circuit spécialisé, un tableau, une sortie de câble
+        ont leur boîte à eux : ils s'écartent, à la place libre la plus proche
+        du point touché, sur du mur (voir `rangerSansSuperposer`, la même règle
+        qu'un appareil glissé).
       */
-      const familleDe = (k: FixtureKind): string | null =>
-        ['prise', 'prise2', 'prise3', 'rj45', 'rj2', 'rjPrise', 'rjPrise2', 'tv', 'tvPrise'].includes(k)
-          ? 'prise'
-          : ['inter', 'inter2', 'inter3', 'va', 'poussoir', 'variateur', 'volet', 'interGeneral'].includes(k)
-            ? 'commande'
-            : null;
-      if (voisin && at !== undefined) {
-        /*
-          SOUS LE DOIGT, IL Y A DÉJÀ QUELQU'UN : la place libre la plus proche
-          du point touché, sur du mur. Une plaque commune se compte depuis le
-          voisin : depuis le doigt, l'entraxe partait de travers. Un appareil à
-          plusieurs postes est déjà une plaque : on se met à côté.
-        */
-        const tient = (px: number) => Math.abs(snapToMasonry(pleins, px, spec.w / 2, face.len) - px) < 1e-6;
-        const memePlaque = (o: Fixture) =>
-          !spec.posts && !FIXTURES[o.kind].posts && familleDe(kind) !== null && familleDe(kind) === familleDe(o.kind);
-        const axe = faceX(face, voisin.along);
-        const gene = (px: number, o: Fixture) =>
-          memePlaque(o)
-            ? Math.abs(px - faceX(face, o.along)) < ENTRAXE - 1e-6 && Math.abs(f.height - o.height) < ENTRAXE - 1e-6
-            : overlaps({ x: px, y: f.height, kind }, { x: faceX(face, o.along), y: o.height, kind: o.kind });
-        const postes = memePlaque(voisin)
-          ? [1, 2, 3, 4, 5, 6]
-              .flatMap((k) => [axe + k * ENTRAXE, axe - k * ENTRAXE])
-              .filter((px) => tient(px) && !mine.some((o) => gene(px, o)))
-              .sort((p, q) => Math.abs(p - vise) - Math.abs(q - vise))
-          : [];
-        if (postes.length > 0) {
-          x = postes[0];
-          group = voisin.group ?? numeroNeuf('pl');
-        } else {
-          for (let k = 1; k * 0.01 <= face.len; k++) {
-            const libre = [vise + k * 0.01, vise - k * 0.01].find((px) => tient(px) && !surUnAutre(px, hauteurA(px)));
-            if (libre !== undefined) {
-              x = libre;
-              f.height = hauteurA(x);
-              break;
-            }
-          }
-        }
-      } else if (voisin && (familleDe(kind) === null || familleDe(kind) !== familleDe(voisin.kind))) {
-        for (let k = 1; k <= 30; k++) {
-          const essais = [x + k * 0.05, x - k * 0.05].filter(
-            (px) => px - spec.w / 2 >= 0 && px + spec.w / 2 <= face.len,
-          );
-          const libre = essais.find((px) => !surUnAutre(px));
-          if (libre !== undefined) {
-            x = libre;
-            break;
-          }
-        }
-      } else if (voisin) {
-        // On cherche la place libre la plus proche, par pas d'entraxe, à
-        // droite d'abord — le sens de lecture d'un tableau d'appareillage.
-        let place: number | null = null;
-        for (let k = 1; k <= 6 && place === null; k++) {
-          for (const sens of [1, -1]) {
-            const px = x + sens * k * ENTRAXE;
-            if (px - spec.w / 2 < 0 || px + spec.w / 2 > face.len) continue;
-            if (placePrise(px)) continue;
-            place = px;
-            break;
-          }
-        }
-        if (place !== null) {
-          x = place;
-          group =
-            voisin.group ??
-            numeroNeuf('pl');
-        } else {
-          // Plus de place sous une plaque commune : on s'écarte franchement
-          // plutôt que de superposer.
-          x = Math.min(face.len - spec.w / 2, x + 0.4);
-        }
+      // Dans une baie, l'huisserie la plus proche du doigt ; sans doigt, celle d'où il part.
+      if (at === undefined && pleins.length > 1) x = snapToMasonry(pleins, x, spec.w / 2, face.len);
+      const la = rangerSansSuperposer({
+        bloc: [{ id, kind, x, y: f.height }],
+        autres: mine.map((o) => ({ id: o.id, kind: o.kind, x: faceX(face, o.along), y: o.height, group: o.group })),
+        longueur: face.len,
+        pleins,
+        haut: wall.height,
+        ...(at !== undefined ? { doigt: vise, dyA: (dx: number) => hauteurA(x + dx) - f.height } : {}),
+      });
+      if (la === 'plein') {
+        astuce('Ce mur est plein : plus de place pour cet appareil.', { icone: 'elec', famille: 'historique' });
+        return null;
       }
-
-      /**
-       * Et sur de la MAÇONNERIE, comme lors d'un déplacement.
-       *
-       * Un appareil posé au milieu d'un mur percé d'une porte-fenêtre
-       * atterrissait dans la baie : il fallait le rattraper au doigt pour
-       * qu'il tienne sur quelque chose.
-       */
-      if (pleins.length > 1) x = snapToMasonry(pleins, x, spec.w / 2, face.len);
+      const voisin = la?.avec ? mine.find((o) => o.id === la.avec) : undefined;
+      const group = voisin ? voisin.group ?? numeroNeuf('pl') : undefined;
+      if (la) {
+        x += la.dx;
+        f.height += la.dy;
+      }
+      pushHistory('addFixture');
 
       const pose = { ...f, along: fromFaceX(face, x), group };
       set({
@@ -12053,10 +11974,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         serie: memeSerie,
         occupe: st.fixtures
           .filter((o) => o.wallId === src.wallId && o.side === src.side)
-          .map((o) => ({ x: faceX(face, o.along), y: o.height })),
+          .map((o) => ({ x: faceX(face, o.along), y: o.height, kind: o.kind })),
+        kind: src.kind,
         pleins,
       });
-      // Nulle part où la poser : on ne pose pas.
+      // Nulle part où la poser : on ne pose pas. Le mur de face dit pourquoi (voir `motDuMurPlein`).
       if (place === null) return null;
 
       pushHistory('repeterFixture');
@@ -12073,6 +11995,54 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       };
       set({ fixtures: [...st.fixtures, neuf], dirty: true });
       return neuf.id;
+    },
+
+    rangerLAppareil: (id, options = {}) => {
+      const st = get();
+      const f = st.fixtures.find((x) => x.id === id);
+      const wall = f && st.walls.find((w) => w.id === f.wallId);
+      if (!f || !wall) return null;
+      const face = wallFace(wall, wallQuadsOf(st.walls).get(wall.id), f.side);
+      const meme = (o: Fixture) => o.id === id || (!options.seul && !!f.group && o.group === f.group);
+      const laFace = st.fixtures
+        .filter((o) => o.wallId === f.wallId && o.side === f.side)
+        .map((o) => ({ o, s: { id: o.id, kind: o.kind, x: faceX(face, o.along), y: o.height, group: o.group } }));
+      const bloc = laFace.filter(({ o }) => meme(o));
+      const la = rangerSansSuperposer({
+        bloc: bloc.map(({ s }) => s),
+        autres: laFace.filter(({ o }) => !meme(o)).map(({ s }) => s),
+        longueur: face.len,
+        pleins: masonryRuns(wallRuns(wall, st.openings), segLength(wall), face),
+        seul: options.seul,
+        rentrer: !options.depuis,
+        haut: options.depuis ? undefined : wall.height,
+      });
+      if (!la) return null;
+      const siens = new Set(bloc.map(({ o }) => o.id));
+      // Pas une place sur ce mur : il revient d'où il vient, avec sa plaque.
+      const { dx, dy } =
+        la !== 'plein' ? la : options.depuis ? { dx: options.depuis.x - faceX(face, f.along), dy: options.depuis.y - f.height } : { dx: 0, dy: 0 };
+      const voisin = la !== 'plein' && la.avec ? st.fixtures.find((o) => o.id === la.avec) : undefined;
+      const group = voisin && (voisin.group ?? numeroNeuf('pl'));
+      const avant = suiteDuGeste;
+      suiteDuGeste = true;
+      try {
+        set({
+          fixtures: st.fixtures.map((o) =>
+            siens.has(o.id)
+              ? { ...o, along: fromFaceX(face, faceX(face, o.along) + dx), height: o.height + dy, ...(group ? { group } : {}) }
+              : group && o.id === voisin!.id
+                ? { ...o, group }
+                : o,
+          ),
+          // Le bandeau de la plaque s'ouvre : l'autre côté, ou « Séparer ». Une plaque entière, elle, a déjà son ordre.
+          pendingJoin: voisin && siens.size === 1 ? { moved: id, base: voisin.id } : null,
+          dirty: true,
+        });
+      } finally {
+        suiteDuGeste = avant;
+      }
+      return la === 'plein' ? 'plein' : voisin ? 'plaque' : 'cote';
     },
 
     moveFixture: (id, along, height) => {
@@ -12843,14 +12813,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     splitFixture: (id, along) => {
-      if (!sontFinis(along)) return;
+      const avant = get().fixtures;
+      const lui = avant.find((f) => f.id === id);
+      if (!sontFinis(along) || !lui) return false;
       pushHistory('separer');
+      // Une plaque dont il ne reste qu'un poste redevient simple (voir `removeFixture`).
+      const restants = get().fixtures.filter((f) => f.id !== id && f.group && f.group === lui.group);
       set({
         fixtures: get().fixtures.map((f) =>
-          f.id === id ? { ...f, along, group: undefined } : f,
+          f.id === id ? { ...f, along, group: undefined } : restants.length === 1 && f.id === restants[0].id ? { ...f, group: undefined } : f,
         ),
         dirty: true,
       });
+      // À quarante centimètres, il pouvait tomber sur un troisième. Nulle part où aller : rien ne bouge.
+      if (get().rangerLAppareil(id, { seul: true }) !== 'plein') return true;
+      set({ fixtures: avant });
+      return false;
     },
 
     setFixtureUsage: (id, usage) => {
@@ -12870,8 +12848,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     flipFixture: (id) => {
-      const f0 = get().fixtures.find((f) => f.id === id);
-      if (!f0) return;
+      const avant = get().fixtures;
+      const f0 = avant.find((f) => f.id === id);
+      if (!f0) return false;
       /*
         UNE PLAQUE CHANGE DE FACE D'UN BLOC — agent testeur ÉLECTRICITÉ :
         « Autre face » sur une prise d'un double passait ce seul poste de
@@ -12893,6 +12872,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ),
         dirty: true,
       });
+      // De l'autre côté, la place pouvait être prise, ou tomber dans une baie.
+      if (get().rangerLAppareil(id) !== 'plein') return true;
+      set({ fixtures: avant });
+      return false;
     },
 
     /*
@@ -12988,6 +12971,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         fixtures: st.fixtures.map((o) => nouvelles.get(o.id) ?? o),
         dirty: true,
       });
+      get().rangerLAppareil(id);
       return true;
     },
 
@@ -14137,7 +14121,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Une longueur ne se reporte pas : la pièce neuve s'est calée sur les murs mesurés. On le dit.
       if (mursDeplaces(rendu, jeu.walls, repere)) {
         astuce('Ce scan a remesuré les murs que vous aviez corrigés. Vérifiez-les.', { icone: 'cotes' });
-          ...coffret,
       }
       // Sur le disque tout de suite : voir `finalizeEtage`.
       get().ecrireBrouillon();
@@ -14161,6 +14144,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       set({
         existant: rangerLeTableau({
           ...(ex ?? { departs: [] }),
+          ...coffret,
           departs: [...(ex?.departs ?? []), { ...d, id }],
         }),
         dirty: true,
@@ -14199,15 +14183,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!avant) return;
       const ex = { ...avant, ...coffret };
       const ici = ex.departs.find((d) => d.id === id);
-    elargirLeTableau: (parRangee) => {
-      const ex = get().existant ?? { departs: [] };
-      const la = enRangeesDe(ex, parRangee);
-      if (!la) return null;
-      pushHistory('decrireTableau:');
-      set({ existant: rangerLeTableau(la.tableau), dirty: true });
-      return la.passes;
-    },
-
       if (!ici) return;
       let departs = ex.departs;
       if (typeof vers.rangee === 'number' && vers.rangee !== ici.rangee) {
@@ -14229,6 +14204,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       } else return;
       pushHistory(`deplacerDepart:${id}`);
       set({ existant: rangerLeTableau({ ...ex, departs }), dirty: true });
+    },
+
+    elargirLeTableau: (parRangee) => {
+      const ex = get().existant ?? { departs: [] };
+      const la = enRangeesDe(ex, parRangee);
+      if (!la) return null;
+      pushHistory('decrireTableau:');
+      set({ existant: rangerLeTableau(la.tableau), dirty: true });
+      return la.passes;
     },
 
     decrireTableau: (t) => {

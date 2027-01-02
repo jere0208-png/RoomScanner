@@ -5412,6 +5412,7 @@ export function ResultScreen() {
     if (height !== undefined) {
       const pose = useScanStore.getState().fixtures.find((f) => f.id === id);
       if (pose) moveFixture(id, pose.along, height);
+      useScanStore.getState().rangerLAppareil(id);
     }
     setElecWallId(wallId);
     setElecSel(id);
@@ -6180,6 +6181,7 @@ export function ResultScreen() {
     if (fix.type === 'hauteur') {
       const f = fixtures.find((x) => x.id === fix.fixtureId);
       if (f) moveFixture(f.id, f.along, fix.height);
+      if (f) useScanStore.getState().rangerLAppareil(f.id);
       return;
     }
     if (fix.type === 'linteau') {

@@ -135,7 +135,11 @@ export function PoigneeDApplique({ f, wall, center, rayon, mapping }: {
           const pas = (d.x * (w.b.x - w.a.x) + d.z * (w.b.z - w.a.z)) / L;
           useScanStore.getState().moveFixture(a.id, depart.current + pas, a.height);
         },
-        onPanResponderRelease: () => releaseHaptic('accroche'),
+        onPanResponderRelease: () => {
+          releaseHaptic('accroche');
+          // Jamais sur un autre appareil du même mur.
+          useScanStore.getState().rangerLAppareil(vif.current.f.id);
+        },
         onPanResponderTerminate: () => releaseHaptic('accroche'),
       }),
     [seuil],

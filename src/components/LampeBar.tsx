@@ -40,6 +40,7 @@ export function LampeBar({ id, ligne, styles, onModele, onFermer }: {
     const st = useScanStore.getState();
     if (applique && mur) {
       st.moveFixture(applique.id, Math.hypot(mur.b.x - mur.a.x, mur.b.z - mur.a.z) / 2, applique.height);
+      st.rangerLAppareil(applique.id);
     } else if (cl && part) {
       const n = lampes.length;
       const milieu = { x: lampes.reduce((t, x) => t + x.at.x, 0) / n, z: lampes.reduce((t, x) => t + x.at.z, 0) / n };

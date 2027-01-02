@@ -278,16 +278,15 @@ export const PAS_SERIE = 0.6;
  * panne ; deux calculs de la même chose finissent par diverger, et l'on
  * afficherait alors un bouton qui échoue, ou l'on cacherait un geste possible.
  *
- * LE PAS, ET LE SENS. À droite d'abord — le sens de lecture d'une série. Le
- * pas est l'écart avec le voisin de série situé DE L'AUTRE CÔTÉ, celui qu'on
- * vient de poser : c'est lui qui porte l'intention. À défaut, `PAS_SERIE`.
+ * LE PAS, ET LE SENS. Le pas est l'écart avec le voisin de série le plus
+ * proche : c'est lui qui porte l'intention ; à défaut, `PAS_SERIE`. À droite
+ * d'abord, le sens de lecture, JUSQU'AU BOUT DU MUR, puis à gauche de la série.
+ * Une porte, un tableau sur le chemin : il se pose au plus près après eux.
  *
- * PUIS, SI RIEN N'EST LIBRE AU PAS VOULU, on cherche la place la plus proche
- * par crans d'entraxe. Un mur percé d'une porte-fenêtre ne doit pas faire
- * renoncer une série qui a largement la place à côté.
- *
- * Rend `null` quand il n'y a de place nulle part. Un appareil hors du mur, ou
- * dans une baie vitrée, est pire qu'une copie qu'on refait à la main.
+ * LA SÉRIE NE SE RESSERRE PAS SUR ELLE-MÊME : au bout du mur, l'ancien calcul
+ * glissait les copies entre les précédentes, puis s'arrêtait à la douzième sans
+ * un mot. Plus de place à ce pas : `null`, et `motDuMurPlein` le dit. Seule la
+ * première copie, qui n'a encore aucun pas à tenir, se rapproche si le mur est court.
  */
 export function placeRepetee(v: {
   /** L'abscisse de l'appareil qu'on répète, sur la FACE. */
@@ -300,8 +299,10 @@ export function placeRepetee(v: {
   longueur: number;
   /** Les abscisses des appareils de la MÊME série : type, hauteur, face. */
   serie: number[];
-  /** Tout ce que la face porte déjà : abscisse et hauteur. */
-  occupe: { x: number; y: number }[];
+  /** Ce qu'on répète : sa plaque ne mord sur aucune autre. */
+  kind?: FixtureKind;
+  /** Tout ce que la face porte déjà : abscisse, hauteur, et ce que c'est. */
+  occupe: { x: number; y: number; kind?: FixtureKind }[];
   /** La maçonnerie disponible. Vide = le mur entier est plein. */
   pleins: { x0: number; x1: number }[];
 }): number | null {
@@ -319,31 +320,41 @@ export function placeRepetee(v: {
   const libre = (px: number) =>
     !v.occupe.some(
       (o) =>
-        Math.abs(px - o.x) < ENTRAXE - 1e-6 &&
-        Math.abs(v.hauteur - o.y) < ENTRAXE - 1e-6,
+        (Math.abs(px - o.x) < ENTRAXE - 1e-6 && Math.abs(v.hauteur - o.y) < ENTRAXE - 1e-6) ||
+        // Un tableau, une prise double à côté : ils prennent plus qu'une boîte.
+        (!!v.kind && !!o.kind && overlaps({ x: px, y: v.hauteur, kind: v.kind }, { x: o.x, y: o.y, kind: o.kind })),
     );
-  const bonne = (px: number) => dansLeMur(px) && surDuPlein(px) && libre(px);
+  const pas = pasDeLaSerie(v.x0, v.serie);
+  const auPas = (px: number) => v.serie.concat(v.x0).every((x) => Math.abs(px - x) > pas - 1e-6);
+  const bonne = (px: number) => dansLeMur(px) && surDuPlein(px) && libre(px) && auPas(px);
 
-  const pasVers = (sens: 1 | -1) => {
-    const derriere = v.serie
-      .filter((x) => (v.x0 - x) * sens > 1e-6)
-      .sort((a, b) => Math.abs(v.x0 - b) - Math.abs(v.x0 - a))
-      .pop();
-    return derriere === undefined ? PAS_SERIE : Math.abs(v.x0 - derriere);
-  };
-
+  const bouts = { 1: Math.max(v.x0, ...v.serie), [-1]: Math.min(v.x0, ...v.serie) };
   for (const sens of [1, -1] as const) {
-    const px = v.x0 + sens * pasVers(sens);
-    if (bonne(px)) return px;
+    for (const de of [v.x0, bouts[sens]]) {
+      if (bonne(de + sens * pas)) return de + sens * pas;
+    }
+    for (let d = pas + 0.01; d <= v.longueur; d += 0.01) {
+      if (bonne(v.x0 + sens * d)) return v.x0 + sens * d;
+    }
   }
-  for (let k = 1; k <= 40; k++) {
-    for (const sens of [1, -1] as const) {
-      const px = v.x0 + sens * (pasVers(sens) + k * ENTRAXE);
-      if (bonne(px)) return px;
+  if (v.serie.some((x) => Math.abs(x - v.x0) > 1.5 * PLAQUE)) return null;
+  for (let d = pas - 0.05; d >= PAS_SERIE / 2 - 1e-6; d -= 0.05) {
+    for (const px of [v.x0 + d, v.x0 - d]) {
+      if (dansLeMur(px) && surDuPlein(px) && libre(px)) return px;
     }
   }
   return null;
 }
+
+/** L'écart de la série : celui du voisin le plus proche, ou le pas d'un plan de travail. Le poste d'à côté, sous la même plaque, n'est pas un pas. */
+export const pasDeLaSerie = (x0: number, serie: readonly number[]): number => {
+  const ecarts = serie.map((x) => Math.abs(x - x0)).filter((d) => d > 1.5 * PLAQUE);
+  return ecarts.length > 0 ? Math.min(...ecarts) : PAS_SERIE;
+};
+
+/** Pourquoi « Répéter » s'arrête. */
+export const motDuMurPlein = (x0: number, serie: readonly number[]): string =>
+  serie.length === 0 ? 'Plus de place à côté sur ce mur.' : `Mur plein à ${Math.round(pasDeLaSerie(x0, serie) * 100)}\u00a0cm d’écart.`;
 
 /** Largeur d'une plaque à N postes. */
 export const plaqueLargeur = (n: number) =>
