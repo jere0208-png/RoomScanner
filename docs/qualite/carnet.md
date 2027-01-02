@@ -15,6 +15,18 @@ Puis, 13 h 10, il change le second point : « Dans dessiner fais en sorte qu'on 
 - Poser au mur en 3D, cotes en direct : agent du passage 3D (le gel restant de la visite attend).
 - Variété du catalogue : agent des meubles. Cuisine relevée : agent du réalisme.
 
+### Poser sans refus (branche `tour8/poser-sans-refus`, 02/01/2027)
+
+- PRINCIPE : on prend la place ou la taille la plus logique, on le dit d'un mot, un seul « Annuler » ; jamais une question, jamais un appui muet.
+- TABLEAU : plein, la rangée s'ajoute seule ; au-delà des rangées vendues, le coffret passe à 18 modules (`placeAuTableau`, `existant.ts`).
+- DEUX APPAREILS L'UN SUR L'AUTRE : même hauteur, une plaque (quatre postes au plus) ; sinon la place libre la plus proche (`sansSuperposer.ts`, `rangerLAppareil`).
+- « RÉPÉTER » : jusqu'au bout du mur, sans resserrer la série, puis « Mur plein à 60 cm d'écart. » Deux prises seules et éloignées ne font pas une série.
+- HORS DES MURS : lampe et meuble rentrent dans la pièce la plus proche (`lacher.ts`). TROP GRAND : la taille de la même famille qui tient, de préférence celle qui laisse la porte s'ouvrir (`taillesPlusPetites.ts`) ; « Changer » rouvre le catalogue.
+- PLUS DE PLACE : prise du contrôle derrière un canapé, lien vers l'interrupteur de la pièce, cadre décalé d'une porte neuve, copie dans la pièce voisine.
+- « DÉCORER » : le meuble au sol se choisit, le sol mène à ses revêtements (`meubleSousLeDoigt`, `solSousLeDoigt`).
+- ÉPREUVES : `tableaupleinsagrandit`, `appareilssuperposes`, `repeterjusquaubout`, `horsdesmurs`, `decorerappuijuste`, `posequandmeme`.
+- RESTE : sous l'appui d'une fenêtre, une prise ne se glisse pas et ne se répète pas (`masonryRuns` compte toute la colonne comme un vide) ; « Normes auto » dit encore « Aucune place libre » quand tous les murs sont pris ; n° 25 et 26 (« Décaler la table »).
+
 ### Variété du catalogue : où l'on en est, et la suite (01/01/2027, branche `tour8/variete`)
 
 - PRÊTS : télés (43 à 85 pouces ; mur, pied, bras, façon cadre ; barre de son) et étagères réglables (`modelesReglables3d.ts`), choisies dans « Décorer » > Meubles. Tout réglage passe par `reglagesDuMeuble.ts` et `reglerMeuble` : une ligne par choix.

@@ -50,6 +50,7 @@ import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui
 import { DecorSheet, TOUCHEZ_UN_MUR } from '../components/DecorSheet';
 import { vaDevantLaFenetre } from '../components/mur/articles';
 import { accrochesSurUneBaie } from '../geometry/poserAuMur';
+import { partageSaPlaque } from '../geometry/sansSuperposer';
 import { PoserAuMur } from '../components/mur/PoserAuMur';
 import { peutPoserAuMur, useMurEn3D, type MurTouche } from '../components/mur/useMurEn3D';
 import { EclairageSheet } from '../components/EclairageSheet';
@@ -84,8 +85,10 @@ import {
   type VuePlan,
   type ViseurPlan,
 } from '../components/FloorplanEditor';
+import { tailleDeRepli, taillesPlusPetites } from '../geometry/taillesPlusPetites';
 import {
   lacherUnMeuble,
+  rentrerAuPlafond,
   type CadreEcran,
   type SalleCible,
 } from '../geometry/lacher';
@@ -304,7 +307,7 @@ import { haptic } from '../ui/haptic';
 import { nomEnClair } from '../ui/nomDuPlan';
 import { annoncerAccesPhotos, prendreUnePhoto } from '../ui/photos';
 import { CeilingIcon } from '../components/CeilingIcon';
-import { lesMeublesHauts, rubanLeLongDuMur, rubanPeripherique, rubanSousLesMeubles } from '../geometry/ruban';
+import { lesMeublesHauts, rubanLeLongDuMur, rubanQuiTient, rubanSousLesMeubles } from '../geometry/ruban';
 import {
   BORNES_ALLEGE,
   BORNES_HAUTEUR,
@@ -342,7 +345,7 @@ import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
 import { leveePourLaFiche } from '../ui/leveePourLaFiche';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
-import { direLeRetour, phraseDejaLa, phraseDeLaPose, phraseDuRetrait, tropGrandPourLaPiece } from '../store/libelleDuGeste';
+import { direLeRetour, phraseDejaLa, phraseDeLaPose, phraseDeLaTaille, phraseDuRetrait, tropGrandPourLaPiece } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
 type Tab = '2d' | '3d';
@@ -2033,6 +2036,20 @@ export function ResultScreen() {
       ],
     };
   };
+  /** L'interrupteur le plus proche, dans la même pièce : touché une prise à côté, c'est lui qu'on cherchait. */
+  const commandeACote = (f: Fixture | undefined): Fixture | null => {
+    const piece = f && placement.get(f.id);
+    if (!f || !piece) return null;
+    const ou = (x: Fixture) => {
+      const w = walls.find((m) => m.id === x.wallId);
+      const k = w ? x.along / Math.max(1e-6, Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z)) : 0;
+      return w ? { x: w.a.x + (w.b.x - w.a.x) * k, z: w.a.z + (w.b.z - w.a.z) * k } : { x: 1e9, z: 1e9 };
+    };
+    const loin = (x: Fixture) => Math.hypot(ou(x).x - ou(f).x, ou(x).z - ou(f).z);
+    return fixtures.filter((x) => x.id !== f.id && COMMANDES_MURALES.includes(x.kind) && placement.get(x.id) === piece).sort((a, b) => loin(a) - loin(b))[0] ?? null;
+  };
+  const direLaCommandePrise = (x: Fixture) =>
+    astuce(`Une prise n’allume rien. Relié à côté\u00a0: ${FIXTURES[x.kind].label}.`, { icone: 'elec', famille: 'historique', action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
   /*
     LE MUR QU'ON S'APPRÊTE À PERCER.
 
@@ -2041,6 +2058,7 @@ export function ResultScreen() {
     qui la rend visible est déjà retombé à `null` quand le choix arrive. Le
     mur voyage donc dans une référence, qui, elle, ne se vide pas en route.
   */
+  const derriereUnMeuble = useRef(false);
   const murAPercer = useRef<{ id: string; ici?: [number, number]; vuDe?: string | null } | null>(null);
   const [choixOuverture, setChoixOuverture] = useState(false);
   /*
@@ -2155,6 +2173,12 @@ export function ResultScreen() {
     const sous = accrochesSurUneBaie(walls.filter((w) => niveauDe(w) === niveauDe(neuves[0])), neuves, objects.filter((o) => duNiveau.has(o.roomId ?? '') && !vaDevantLaFenetre(o.modele)), solDesMurs(walls));
     if (sous.length === 0) return;
     const nom = nomDuMeuble(sous[0].objet);
+    // Il glisse à côté, dans le geste de la porte : un seul « Annuler » rend les deux.
+    if (useScanStore.getState().ecarterDesBaies(sous.map((s) => s.objet.id))) {
+      const faire = () => useScanStore.getState().undo();
+      astuce(`${nom} décalé${sous[0].baie.genre === 'fenetre' ? ' de la fenêtre' : ' de la porte'}.`, { icone: 'meubles', famille: 'devantUneBaie', action: { label: 'Annuler', faire } });
+      return;
+    }
     astuce(`${nom} : ${sous[0].baie.genre === 'fenetre' ? 'devant la fenêtre' : 'devant la porte'}. À déplacer.`, { icone: 'meubles', famille: 'devantUneBaie' });
   }, [openings, walls, objects, rooms]);
   /*
@@ -3455,13 +3479,30 @@ export function ResultScreen() {
     pieceEcrite(id);
   };
 
+  /** L'appui est tombé hors des murs : la lampe est dans la pièce la plus proche, et on dit laquelle. */
+  const direLaLampeRentree = (nom: string, roomId: string, reliee = false) => {
+    const i = rooms.findIndex((r) => r.id === roomId);
+    const texte = rooms.length > 1 ? `${nom}\u00a0: ${rooms[i]?.name || `Pièce ${i + 1}`}, la pièce la plus proche.` : `${nom}\u00a0: dans la pièce la plus proche.`;
+    // Reliée d'office, elle compte deux gestes.
+    const faire = () => {
+      if (reliee) useScanStore.getState().undo();
+      useScanStore.getState().undo();
+    };
+    astuce(texte, { icone: 'elec', famille: 'historique', action: { label: 'Annuler', faire } });
+    annoncer(texte);
+  };
+  /** Le retrait tapé ne tenait pas : le plus grand qui tient. */
+  const direLeRetrait = (voulu: number, pris: number) => {
+    if (Math.abs(voulu - pris) < 0.005) return;
+    astuce(`Ruban à ${Math.round(pris * 100)}\u00a0cm des murs, faute de place.`, { icone: 'elec', famille: 'historique' });
+  };
+
   const suivreLeMeuble = (item: CatalogItem, page: { x: number; y: number }) => {
     const juger = () => {
       const monde = viserLePlan(page);
       const ok =
         monde !== null &&
-        lacherUnMeuble({ width: item.w, depth: item.d }, monde, sallesDuLacher())
-          .pose;
+        [item, ...taillesPlusPetites(item).map((t) => t.item)].some((i) => lacherUnMeuble({ width: i.w, depth: i.d }, monde, sallesDuLacher()).pose);
       setPoseValide(ok);
     };
     /*
@@ -3502,11 +3543,11 @@ export function ResultScreen() {
     cadrePlan.current = null;
     if (!monde) return;
     const salles = sallesDuLacher();
-    const verdict = lacherUnMeuble(
-      { width: item.w, depth: item.d },
-      monde,
-      salles,
-    );
+    const a = (i: CatalogItem) => lacherUnMeuble({ width: i.w, depth: i.d }, monde, salles);
+    // Trop grand pour la pièce visée : sa plus grande taille qui y rentre.
+    const petit = a(item).pose ? null : taillesPlusPetites(item).find((t) => a(t.item).pose);
+    const pris = petit?.item ?? item;
+    const verdict = a(pris);
     if (!verdict.pose) {
       haptic('butee');
       /*
@@ -3539,13 +3580,18 @@ export function ResultScreen() {
       }
       return;
     }
-    if (!poserAu(item, verdict.at)) return;
+    // Dehors, l'app lui trouve son mur ; dedans, il reste où on l'a mis.
+    if (!poserAu(pris, verdict.at, verdict.dehors)) return;
     haptic('succes');
-    // Devenue celle du lit ou de la cuisine, elle ne se voit pas sur le plan : même mot qu'à l'appui.
-    if (habilleUnMeuble()) {
-      const i = rooms.findIndex((r) => r.id === verdict.roomId);
-      direPose(item, salles.length > 1 ? rooms[i]?.name || `Pièce ${i + 1}` : '');
+    const chez = rooms.findIndex((r) => r.id === verdict.roomId);
+    const nomDeLaSalle = salles.length > 1 ? rooms[chez]?.name || `Pièce ${chez + 1}` : '';
+    if (direLaTaillePosee(item, nomDeLaSalle)) return;
+    if (verdict.dehors) {
+      direPose(item, nomDeLaSalle);
+      return;
     }
+    // Devenue celle du lit ou de la cuisine, elle ne se voit pas sur le plan : même mot qu'à l'appui.
+    if (habilleUnMeuble()) direPose(item, nomDeLaSalle);
   };
 
   /** Le meuble rendu par la pose était déjà là : une tête de lit, une crédence l'a habillé. */
@@ -3576,6 +3622,31 @@ export function ResultScreen() {
     annoncer(`${texte.replace(/\.$/, '')}. Annuler disponible.`);
   };
 
+  /** Plus petit que choisi, faute de place : on le dit, et un appui ouvre le catalogue pour un autre. */
+  const direLaTaillePosee = (item: CatalogItem, piece: string): boolean => {
+    const id = dernierMeuble.current;
+    const o = useScanStore.getState().objects.find((x) => x.id === id);
+    const dit = o && !habilleUnMeuble() ? tailleDeRepli(item, o) : null;
+    if (!o || !dit) return false;
+    const texte = phraseDeLaTaille(dit, piece);
+    astuce(texte, {
+      icone: 'meubles',
+      famille: 'historique',
+      action: {
+        label: 'Changer',
+        faire: () => {
+          if (!useScanStore.getState().objects.some((x) => x.id === o.id)) return;
+          setSelectedObjectId(o.id);
+          setRemplacant(o.id);
+          setQuete('');
+          setCatalogue(true);
+        },
+      },
+    });
+    annoncer(`${texte.replace(/\.$/, '')}. Changer disponible.`);
+    return true;
+  };
+
   /**
    * Pose le meuble dans la pièce qui lui va (voir `pieceDuMeuble`), sans
    * demander laquelle. On refuse ce qui ne RENTRE nulle part : un lit de 2 m
@@ -3583,8 +3654,10 @@ export function ResultScreen() {
    */
   const placeObject = (item: CatalogItem) => {
     const salles = parts.filter((p) => p.surface);
-    const boite = { width: item.w, depth: item.d };
-    const possibles = salles.filter((p) => fitsInRoom(boite, p.surface!.pts));
+    const rentre = (i: CatalogItem) => (p: RoomPart) => fitsInRoom({ width: i.w, depth: i.d }, p.surface!.pts);
+    const entiers = salles.filter(rentre(item));
+    // Et celles où une taille plus petite du même meuble rentre (voir `taillesPlusPetites`).
+    const possibles = [...new Set([item, ...taillesPlusPetites(item).map((t) => t.item)].flatMap((i) => salles.filter(rentre(i))))];
 
     if (salles.length > 0 && possibles.length === 0) {
       const plus = salles
@@ -3642,6 +3715,11 @@ export function ResultScreen() {
         },
       );
     let cible = laPiece(possibles);
+    // À sa taille dans une pièce du même genre, plutôt qu'en plus petit ici ; la pièce choisie, elle, le reste.
+    if (cible && cible.roomId !== choisie && !entiers.includes(cible.part)) {
+      const mieux = laPiece(entiers);
+      if (mieux && familleDeLaPiece(mieux.nom) === familleDeLaPiece(cible.nom)) cible = mieux;
+    }
     /*
       Un petit objet va où un meuble l'attend : un vase, à la table, pas par terre
       dans la salle d'eau. Mais parmi les pièces qu'on REGARDE (vote 54) : sur un
@@ -3659,6 +3737,7 @@ export function ResultScreen() {
     }
     if (cible) {
       if (!poserDans(item, cible.part)) return;
+      if (direLaTaillePosee(item, salles.length > 1 ? cible.nom : '')) return;
       // Une seule pièce : il ne pouvait aller nulle part ailleurs.
       if (salles.length > 1 || sePose(item.key) || habilleUnMeuble()) direPose(item, salles.length > 1 ? cible.nom : '');
       return;
@@ -5515,6 +5594,7 @@ export function ResultScreen() {
     if (height !== undefined) {
       const pose = useScanStore.getState().fixtures.find((f) => f.id === id);
       if (pose) moveFixture(id, pose.along, height);
+      useScanStore.getState().surLeMur(wallId, cote && piece, (st) => st.rangerLAppareil(id));
     }
     setElecWallId(wallId);
     setElecVuDe(piece ?? null);
@@ -6319,6 +6399,7 @@ export function ResultScreen() {
     if (fix.type === 'hauteur') {
       const f = fixtures.find((x) => x.id === fix.fixtureId);
       if (f) moveFixture(f.id, f.along, fix.height);
+      if (f) useScanStore.getState().rangerLAppareil(f.id);
       return;
     }
     if (fix.type === 'linteau') {
@@ -6339,7 +6420,7 @@ export function ResultScreen() {
       alerte('Pas de place à côté', 'Glissez l’une des deux pièces un peu plus loin : elle se colle toute seule à sa voisine.');
       return;
     }
-    const res = corrigerConstat(fix, issue.roomId, {
+    const plan: Parameters<typeof corrigerConstat>[2] = {
       rooms: roomInputs.map((r) => {
         const part = parts.find((p) => p.roomId === r.id);
         return { ...r, interieur: part?.labelAt ?? { x: 0, z: 0 } };
@@ -6350,7 +6431,13 @@ export function ResultScreen() {
       fixtures,
       ceiling,
       id: numeroNeuf,
-    });
+    };
+    let res = corrigerConstat(fix, issue.roomId, plan);
+    // Les murs sont pris : derrière un canapé, un lit, une table, ce que fait un électricien.
+    if (!res && fix.type === 'poser' && partageSaPlaque(fix.kind) && !COMMANDES_MURALES.includes(fix.kind)) {
+      res = corrigerConstat(fix, issue.roomId, { ...plan, objects: objects.filter((o) => !/^(sofa|bed|table|chair)$/i.test(o.category)) });
+      derriereUnMeuble.current = !!res;
+    }
     if (!res) {
       alerte(
         'Aucune place libre',
@@ -6368,8 +6455,10 @@ export function ResultScreen() {
 
   const corrigerEtDire = (issue: Constat) => {
     const avant = useScanStore.getState().pointsDeReprise();
+    derriereUnMeuble.current = false;
     corriger(issue);
-    if (useScanStore.getState().retouchesDepuis(avant) > 0) setRepare(direLaReparation(issue.fix));
+    if (useScanStore.getState().retouchesDepuis(avant) === 0) return;
+    setRepare(direLaReparation(issue.fix).replace(/\.$/, derriereUnMeuble.current ? ', derrière un meuble.' : '.'));
   };
 
   /** « Pièce fermée · Annuler » ; son mur neuf reste choisi, sa longueur à portée de doigt. */
@@ -7349,7 +7438,7 @@ export function ResultScreen() {
             placing={
               !!pendingCeiling || pendingEclairage || pendingNote || !!noteADeplacer
             }
-            onPlaceAt={(at) => {
+            onPlaceAt={(touche) => {
               /*
                 LE MOT SE POSE PARTOUT, LUI.
 
@@ -7361,7 +7450,7 @@ export function ResultScreen() {
                 contour, et c'est précisément sa raison d'être.
               */
               if (noteADeplacer) {
-                moveNote(noteADeplacer, at);
+                moveNote(noteADeplacer, touche);
                 setNoteADeplacer(null);
                 haptic('succes');
                 return;
@@ -7375,25 +7464,27 @@ export function ResultScreen() {
                   value: '',
                   okLabel: 'Écrire',
                   onSubmit: (t) => {
-                    addNote(t, at);
+                    addNote(t, touche);
                     haptic('succes');
                   },
                 });
                 return;
               }
               if (!pendingCeiling && !pendingEclairage) return;
-              // Dans quelle pièce le doigt s'est-il posé ? Hors de tout
-              // contour, on ne pose rien : un appareil de plafond sans
-              // pièce n'aurait ni circuit ni métré.
-              const part = parts.find(
-                (p2) =>
-                  (p2.surface?.pts.length ?? 0) >= 3 &&
-                  pointInPolygon(at, p2.surface!.pts),
-              );
-              if (!part) {
+              /*
+                Dans quelle pièce le doigt s'est-il posé ? Un appareil de
+                plafond sans pièce n'aurait ni circuit ni métré : hors de tout
+                contour, c'est la plus proche, le point rentré dedans, et on la
+                nomme (02/01/2027 : l'appui se perdait sans un mot).
+              */
+              const rentre = rentrerAuPlafond(touche, sallesDuLacher(), pendingEclairage ? null : pendingCeiling, ceiling);
+              const part = rentre && parts.find((p2) => p2.roomId === rentre.salle.roomId);
+              if (!rentre || !part) {
                 haptic('alerte');
+                astuce('Il faut d’abord une pièce fermée.', { icone: 'elec' });
                 return;
               }
+              const at = rentre.at;
               if (pendingEclairage) {
                 setPendingEclairage(false);
                 setEclairee(part.roomId);
@@ -7415,12 +7506,13 @@ export function ResultScreen() {
                 // les faces relevées d'une pièce scannée (voir `facesDesMurs`).
                 const poserRuban = (trace: Pt[] | null, ferme: boolean, retrait?: number) => {
                   if (!trace) {
-                    alerte('Pas la place', 'La pièce est trop petite pour ce retrait : essayez plus près des murs.');
+                    alerte('Pas la place', 'La pièce est trop petite pour un ruban.');
                     return;
                   }
                   const id = useScanStore.getState().addRuban(part.roomId, trace, ferme, retrait);
                   if (!id) return;
                   haptic('succes');
+                  if (rentre.dehors) direLaLampeRentree(CEILINGS.led.label, part.roomId);
                   seuleSelection('plafond');
                   setSelCeiling(id);
                 };
@@ -7443,7 +7535,9 @@ export function ResultScreen() {
                     onSubmit: (t) => {
                       const v = lireCentimetres(t, { zero: true, seuilMetres: 1 });
                       if (v === null) return;
-                      poserRuban(rubanPeripherique(contour, v), true, v);
+                      const tient = rubanQuiTient(contour, v);
+                      poserRuban(tient?.trace ?? null, true, tient?.retrait);
+                      if (tient) direLeRetrait(v, tient.retrait);
                     },
                   });
                 const icone = <CeilingIcon kind="led" size={22} />;
@@ -7498,6 +7592,7 @@ export function ResultScreen() {
               }
               const pose = addCeiling(pendingCeiling!, part.roomId, at);
               haptic('succes');
+              let reliee = false;
               /*
                 LE LIEN QUI SE DEVINE SE NOUE TOUT SEUL — revue « Karim » :
                 un point lumineux posé dans une pièce qui n'a qu'un
@@ -7518,12 +7613,14 @@ export function ResultScreen() {
                 );
                 if (libres.length === 1) {
                   toggleCeilingCommand(pose, libres[0].id);
+                  reliee = true;
                   astuce('Relié au seul interrupteur libre de la pièce.', {
                     icone: 'elec',
                     action: { label: 'Délier', faire: () => useScanStore.getState().toggleCeilingCommand(pose, libres[0].id) },
                   });
                 }
               }
+              if (rentre.dehors && pose) direLaLampeRentree(CEILINGS[pendingCeiling!].label, part.roomId, reliee);
               /*
                 L'OUTIL RESTE EN MAIN — revue « Karim » : il se désarmait
                 après chaque pose, et quatre DCL coûtaient douze appuis. On
@@ -7676,10 +7773,15 @@ export function ResultScreen() {
                 donc aucun risque qu'ils se comportent différemment.
               */
               if (pendingLienMur) {
-                if (lierElements(pendingLienMur, id)) {
+                // On tient une prise, on en touche une autre : l'interrupteur de la pièce.
+                const tenu = fixtures.find((x) => x.id === pendingLienMur);
+                const sienne = tenu && !COMMANDES_MURALES.includes(tenu.kind) ? commandeACote(fixtures.find((x) => x.id === id)) : null;
+                const direct = lierElements(pendingLienMur, id);
+                if (direct || (sienne && lierElements(pendingLienMur, sienne.id))) {
                   haptic('succes');
                   setPendingLienMur(null);
                   apresUnLien();
+                  if (!direct && sienne) direLaCommandePrise(sienne);
                 } else {
                   haptic('alerte');
                   setMenu(refusDeLien(() => setPendingLienMur(null)));
@@ -7689,14 +7791,16 @@ export function ResultScreen() {
               // Une liaison est en cours : cet appareil devient la commande.
               if (pendingLink) {
                 const f = fixtures.find((x) => x.id === id);
-                if (f && COMMANDES_MURALES.includes(f.kind)) {
+                const commande = f && COMMANDES_MURALES.includes(f.kind) ? f : commandeACote(f);
+                if (commande) {
                   // Toute la ligne d'un coup, ou le point seul : même geste.
                   for (const pid of pendingLink) {
-                    toggleCeilingCommand(pid, id);
+                    toggleCeilingCommand(pid, commande.id);
                   }
                   haptic('succes');
                   setPendingLink(null);
                   apresUnLien();
+                  if (commande !== f) direLaCommandePrise(commande);
                 } else {
                   // Une prise n'allume rien : on le dit, plutôt que de
                   // tracer un lien qui n'existe pas dans la réalité.
@@ -8579,13 +8683,11 @@ export function ResultScreen() {
                       changer: (m) => {
                         const surface = part.surface!;
                         const contour = surface.nu ?? surface.pts;
-                        const trace = rubanPeripherique(contour, m);
-                        if (!trace) {
-                          alerte('Pas la place', 'La pièce est trop petite pour ce retrait : essayez plus près des murs.');
-                          return;
-                        }
-                        useScanStore.getState().retracerRuban(cl.id, trace, m);
+                        const tient = rubanQuiTient(contour, m);
+                        if (!tient) return;
+                        useScanStore.getState().retracerRuban(cl.id, tient.trace, tient.retrait);
                         haptic('succes');
+                        direLeRetrait(m, tient.retrait);
                       },
                     }
                   : undefined
@@ -10251,7 +10353,7 @@ export function ResultScreen() {
         visible={existantOuvert}
         existant={existant}
         onClose={() => setExistantOuvert(false)}
-        onAjouter={(d) => useScanStore.getState().ajouterDepart(d)}
+        onAjouter={(d, coffret) => useScanStore.getState().ajouterDepart(d, coffret)}
         onModifier={(id, champs) =>
           useScanStore.getState().modifierDepart(id, champs)
         }
@@ -10260,7 +10362,9 @@ export function ResultScreen() {
         onVider={() => useScanStore.getState().viderLeTableau()}
         onConfirmerReleve={() => useScanStore.getState().confirmerLeReleve()}
         onRetirerRangee={(k) => useScanStore.getState().retirerLaRangee(k)}
-        onDeplacer={(id, vers) => useScanStore.getState().deplacerDepart(id, vers)}
+        onDeplacer={(id, vers, coffret) => useScanStore.getState().deplacerDepart(id, vers, coffret)}
+        onLargeur={(p) => useScanStore.getState().elargirLeTableau(p)}
+        onAnnuler={() => useScanStore.getState().undo()}
         surLePlan={
           tableauDuPlan
             ? { piece: rooms.find((r) => r.id === placement.get(tableauDuPlan.id))?.name }

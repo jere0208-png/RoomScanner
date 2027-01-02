@@ -208,6 +208,9 @@ const TAILLES: [RegExp, string, Taille[]][] = [
   [/^store/, 'Largeur', larges(['60 cm', 0.6], ['90 cm', 0.9], ['120 cm', 1.2], ['150 cm', 1.5], ['180 cm', 1.8])],
 ];
 
+/** Les tailles du commerce d'un modèle, s'il en a. */
+export const taillesDuModele = (cle: string): readonly Taille[] => TAILLES.find(([r]) => r.test(cle.toLowerCase()))?.[2] ?? [];
+
 const poseDe = (m: string): PoseDeTele | null => (m === 'tv' ? 'mur' : m === 'tvpied' ? 'pied' : m === 'tvbras' ? 'bras' : m === 'tvcadre' ? 'cadre' : null);
 export const estUneEtagere = (m: string) => /^etagere(flottante|equerres|tablettes|cremaillere|bureau)$/.test(m);
 const estUnMeubleHaut = (m: string) => /^meublehaut/.test(m);

@@ -361,6 +361,17 @@ export function direPlusCourte(w: number): void {
   astuce(`Baignoire de ${w.toFixed(2).replace('.', ',')}\u00a0m, faute de place.`, { icone: 'meubles', famille: 'historique' });
 }
 
+/** L'article choisi n'entrait pas : sa plus grande taille qui tient, « Canapé 2 places ». `chez` : la pièce, si elle se dit. */
+export const phraseDeLaTaille = (dit: string, chez = ''): string => `${dit}, faute de place${chez ? `\u00a0: ${chez}` : ''}.`;
+export function direLaTaille(dit: string): void {
+  astuce(phraseDeLaTaille(dit), { icone: 'meubles', famille: 'historique' });
+}
+
+/** Plus de place dans sa pièce : la copie est allée à côté. */
+export function direLaCopieAilleurs(piece: string): void {
+  astuce(`Plus de place ici, copié à côté${piece ? `\u00a0: ${piece}` : ''}.`, { icone: 'dupliquer', famille: 'historique' });
+}
+
 /** Lâché sur une étagère qui n'a pas sa place, il n'a pas bougé : on dit pourquoi. */
 export function direQueCestPlein(o: ObjectData, plein: ObjectData): void {
   const nom = (x: ObjectData) => (x.nom ? `« ${x.nom} »` : nomDuMeuble(x));

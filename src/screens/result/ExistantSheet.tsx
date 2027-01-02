@@ -48,12 +48,15 @@ import {
   grilleDuTableau,
   implanter,
   largeurDe,
+  placeAuTableau,
+  RANGEES_TOTALES,
   rangeeVideARetirer,
   rattacher,
   RANGEES_MIN,
   type DepartExistant,
   type GraviteConstat,
   type Organe,
+  type PlaceAuTableau,
 } from '../../geometry/existant';
 import type { TableauExistant } from '../../store/scanStore';
 import { haptic } from '../../ui/haptic';
@@ -136,6 +139,9 @@ const CHECK = 'M9.5 16.2 5.8 12.5l-1.4 1.4 5.1 5.1 10.6-10.6-1.4-1.4z';
 const CADENAS =
   'M7 10V7a5 5 0 0 1 10 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h1Zm2 0h6V7a3 3 0 0 0-6 0v3Z';
 
+/** Ce qu'un organe de plus demande au coffret : une rangée, ou des rangées plus larges. */
+type Coffret = { rangees?: number; parRangee?: number };
+
 export function ExistantSheet({
   visible,
   existant,
@@ -153,15 +159,21 @@ export function ExistantSheet({
   onVider,
   onConfirmerReleve,
   onRetirerRangee,
+  onLargeur,
+  onAnnuler,
 }: {
   visible: boolean;
   existant: TableauExistant | null;
   onClose: () => void;
-  onAjouter: (d: Omit<DepartExistant, 'id'>) => string;
+  onAjouter: (d: Omit<DepartExistant, 'id'>, coffret?: Coffret) => string;
   onModifier: (id: string, champs: Partial<DepartExistant>) => void;
   onRetirer: (id: string) => void;
   onDecrire: (t: { rangees?: number; parRangee?: number }) => void;
-  onDeplacer?: (id: string, vers: { pas?: -1 | 1; rangee?: number }) => void;
+  onDeplacer?: (id: string, vers: { pas?: -1 | 1; rangee?: number }, coffret?: Coffret) => void;
+  /** Le coffret passe à cette largeur, ce qui n'y tient plus à la rangée suivante. Rend combien ont changé de rangée, ou `null`. */
+  onLargeur?: (parRangee: number) => number | null;
+  /** Défait le dernier geste : ce que l'app a ajouté d'elle-même se reprend d'un appui. */
+  onAnnuler?: () => void;
   /** Le tableau posé sur le plan : la pièce où il est, ou `null` s'il n'y est pas. */
   surLePlan?: { piece?: string } | null;
   onPlacer?: () => void;
@@ -221,13 +233,25 @@ export function ExistantSheet({
   /** L'organe touché : on montre ses réglages, et lui seul. */
   const [choisi, setChoisi] = useState<string | null>(null);
   /** La rangée où se clipse le prochain organe. */
-  const [visee, setVisee] = useState<number | null>(0);
+  const [montree, setVisee] = useState<number | null>(0);
+  /* Le tableau vidé, une rangée annulée : on vise ce qui existe. Aucune place nulle part : `null`, le prochain organe ouvre une rangée. */
+  const premiereLibre = impl.libres.findIndex((l) => l > 0);
+  const visee = montree !== null && montree < impl.rangees ? montree : premiereLibre >= 0 ? premiereLibre : null;
   /** Ce que le dernier geste refusé avait à dire. */
-  const [refus, setRefus] = useState<string | null>(null);
+  const [refus, setRefusSeul] = useState<string | null>(null);
+  /** Ce que l'app vient d'adapter d'elle-même : dit d'un mot, avec de quoi le défaire. */
+  const [adapte, setAdapte] = useState<string | null>(null);
+  const setRefus = (mot: string | null) => {
+    setRefusSeul(mot);
+    setAdapte(null);
+  };
   // Le refus se DIT : `accessibilityLiveRegion` est muet sur iOS.
   useEffect(() => {
-    annoncer(refus);
-  }, [refus]);
+    annoncer(refus ?? adapte);
+  }, [refus, adapte]);
+  useEffect(() => {
+    if (!visible) setAdapte(null);
+  }, [visible]);
   const choix = departs.find((d) => d.id === choisi) ?? null;
   const choixImpl = impl.modules.find((m) => m.depart.id === choisi) ?? null;
 
@@ -253,44 +277,45 @@ export function ExistantSheet({
     haptic('butee');
   };
 
+  /** Ce que la place trouvée change au coffret ; rien tant qu'on n'a pas relevé sa taille : il s'agrandit tout seul. */
+  const coffretPour = (place: PlaceAuTableau): Coffret | undefined =>
+    place.parRangee !== impl.parRangee || (impl.decrit && place.rangees !== impl.rangees)
+      ? { ...(impl.decrit ? { rangees: place.rangees } : {}), parRangee: place.parRangee }
+      : undefined;
+  const PLEIN = `Deux coffrets pleins\u00a0: retirez un organe pour clipser celui-ci.`;
+
   const poser = (modele: Omit<DepartExistant, 'id'>) => {
-    const r = visee ?? impl.libres.findIndex((l) => l >= largeurDe(modele));
-    if (r < 0 || r >= impl.rangees) {
-      refuser('Le tableau est plein : ajoutez une rangée pour clipser cet organe.');
+    const place = placeAuTableau(impl, largeurDe(modele), visee);
+    if (!place) {
+      refuser(PLEIN);
       return;
     }
-    if (impl.libres[r] < largeurDe(modele)) {
-      refuser(
-        `Il ne reste ${impl.libres[r]} place${impl.libres[r] > 1 ? 's' : ''} en rangée ${r + 1} : ` +
-          `cet organe en demande ${largeurDe(modele)}.`,
-      );
-      return;
-    }
+    const r = place.rangee;
     /*
       HUIT CIRCUITS AU PLUS SOUS UN DIFFÉRENTIEL — un relevé NOTE le défaut,
       il ne l'interdit pas (revue « Marc », décision du patron). Le neuvième
       se clipse, et la feuille dit l'écart en le posant ; le contrôle le
       compte (voir `chargeEnPosant`).
     */
-    const charge = chargeEnPosant(departsBruts, { rangees: impl.rangees, parRangee: impl.parRangee }, { ...modele, rangee: r });
+    const charge = chargeEnPosant(departsBruts, { rangees: place.rangees, parRangee: place.parRangee }, { ...modele, rangee: r });
     const ecart =
       charge && charge.circuits > MAX_CIRCUITS_PAR_DIFF
         ? `Le différentiel ${numeroDuDiff(impl, charge.differentiel)} protège maintenant ${charge.circuits} circuits, ` +
           `au-delà des ${MAX_CIRCUITS_PAR_DIFF} admis : l’écart est noté dans le contrôle.`
         : null;
-    onAjouter({ ...modele, rangee: r });
+    onAjouter({ ...modele, rangee: r }, coffretPour(place));
     setRefus(ecart);
+    if (!ecart) setAdapte(place.mot);
     haptic(ecart ? 'alerte' : 'accroche');
-    // Une rangée pleine passe la main à la suivante, comme l'œil qui lit.
-    const reste = impl.libres[r] - largeurDe(modele);
-    if (reste <= 0) {
-      const suivante = impl.libres.findIndex((l, k) => k > r && l > 0);
-      setVisee(suivante >= 0 ? suivante : null);
-    }
+    // Une rangée pleine passe la main à la suivante, comme l'œil qui lit ; toutes pleines, le prochain en ouvrira une.
+    const libres = Array.from({ length: place.rangees }, (_, k) => (impl.libres[k] ?? impl.parRangee) + place.parRangee - impl.parRangee - (k === r ? largeurDe(modele) : 0));
+    const suivante = libres[r] > 0 ? r : libres.findIndex((l, k) => k > r && l > 0);
+    setVisee(suivante >= 0 ? suivante : null);
   };
 
   const changerRangees = (n: number) => {
-    if (n < 1 || n > 6) return;
+    if (n < 1) return refuser('Un tableau a au moins une rangée.');
+    if (n > RANGEES_TOTALES) return refuser(`${RANGEES_TOTALES} rangées, c’est déjà deux coffrets.`);
     /*
       N'IMPORTE QUELLE RANGÉE VIDE SE RETIRE — relevé du patron : « j'ai vidé
       le premier rail et je ne pouvais pas passer à deux rangées, car c'est le
@@ -321,9 +346,17 @@ export function ExistantSheet({
   };
 
   const changerLargeur = (p: number) => {
+    if (p === impl.parRangee) return;
     const essai = implanter({ departs: departsBruts, rangees: impl.rangees, parRangee: p });
     if (essai.horsRail.length > 0) {
-      refuser(`Des rangées sont trop pleines pour ${p} modules : déplacez d’abord quelques organes.`);
+      const passes = onLargeur?.(p) ?? null;
+      if (passes === null) {
+        refuser(`Trop d’organes pour des rangées de ${p} modules.`);
+        return;
+      }
+      setRefus(null);
+      setAdapte(`${passes > 1 ? `${passes} organes passés` : 'Un organe passé'} à la rangée suivante, faute de place.`);
+      haptic('leger');
       return;
     }
     onDecrire({ rangees: impl.rangees, parRangee: p });
@@ -566,12 +599,32 @@ export function ExistantSheet({
           </View>
         )}
 
+        {adapte && !refus && (
+          <View style={[styles.refus, styles.adapte]} testID="adapte-du-tableau">
+            <Text style={styles.refusTexte}>{adapte}</Text>
+            {onAnnuler && (
+              <Presse
+                accessibilityRole="button"
+                accessibilityLabel="Annuler"
+                hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+                onPress={() => {
+                  haptic('leger');
+                  setAdapte(null);
+                  onAnnuler();
+                }}>
+                <Text style={styles.projeteLien}>Annuler</Text>
+              </Presse>
+            )}
+          </View>
+        )}
+
         {/* ------------------------------ ce qu'on clipse, ou ce qu'on règle */}
-        {!choix && visee !== null && (
+        {!choix && (
           <View style={styles.palette} testID="palette-du-tableau">
             <Text style={styles.section}>
-              Rangée {visee + 1} · {impl.libres[visee] ?? 0} place{(impl.libres[visee] ?? 0) > 1 ? 's' : ''} libre
-              {(impl.libres[visee] ?? 0) > 1 ? 's' : ''}
+              {visee === null
+                ? 'Tableau plein'
+                : `Rangée ${visee + 1} · ${impl.libres[visee] ?? 0} place${(impl.libres[visee] ?? 0) > 1 ? 's' : ''} libre${(impl.libres[visee] ?? 0) > 1 ? 's' : ''}`}
             </Text>
             <Text style={styles.aide}>Disjoncteur — le calibre lu sur la manette :</Text>
             <View style={styles.rangeeBoutons}>
@@ -587,25 +640,18 @@ export function ExistantSheet({
             </View>
             <View style={[styles.rangeeBoutons, { marginTop: 10 }]}>
               {ORGANES.map((o) => {
-                const manque = (impl.libres[visee] ?? 0) < largeurDe(o.modele);
                 return (
                   <Presse
                     key={o.cle}
                     accessibilityLabel={`Clipser : ${o.nom}${o.modele.typeDiff ? ` type ${o.modele.typeDiff}` : ''}`}
-                    accessibilityState={{ disabled: manque }}
                     style={[
                       styles.tuile,
                       o.organe === 'differentiel' && { backgroundColor: c.blue },
-                      manque && styles.tuileManque,
                     ]}
-                    onPress={() =>
-                      manque
-                        ? refuser(`${o.nom} : ${largeurDe(o.modele)} places, il n’en reste ${impl.libres[visee] ?? 0} en rangée ${visee + 1}.`)
-                        : poser(o.modele)
-                    }>
+                    onPress={() => poser(o.modele)}>
                     <Text style={[styles.tuileNom, o.organe === 'differentiel' && { color: '#FFFFFF' }]}>{o.nom}</Text>
                     <Text style={[styles.tuileNote, o.organe === 'differentiel' && { color: '#FFFFFF' }]}>
-                      {manque ? 'plus de place ici' : o.note}
+                      {o.note}
                     </Text>
                   </Presse>
                 );
@@ -755,18 +801,14 @@ export function ExistantSheet({
                   label="Rangée du dessus"
                   onPress={() =>
                     choixImpl.rangee > 0
-                      ? deplacerVers(choixImpl.rangee - 1)
+                      ? deplacerVers(choixImpl.rangee - 1, 'haut')
                       : refuser('C’est déjà la rangée du haut.')
                   }
                 />
                 <Fleche
                   mot="▼"
                   label="Rangée du dessous"
-                  onPress={() =>
-                    choixImpl.rangee < impl.rangees - 1
-                      ? deplacerVers(choixImpl.rangee + 1)
-                      : refuser('C’est déjà la rangée du bas : ajoutez-en une pour descendre.')
-                  }
+                  onPress={() => deplacerVers(choixImpl.rangee + 1, 'bas')}
                 />
               </View>
             )}
@@ -862,14 +904,17 @@ export function ExistantSheet({
     </SheetShell>
   );
 
-  function deplacerVers(r: number) {
+  /** Une rangée pleine se passe ; tout en bas, il en ouvre une. */
+  function deplacerVers(r: number, sens: 'bas' | 'haut') {
     if (!choix || !onDeplacer) return;
-    if (impl.libres[r] < largeurDe(choix)) {
-      refuser(`Rangée ${r + 1} : il n’y reste ${impl.libres[r]} place${impl.libres[r] > 1 ? 's' : ''}.`);
+    const place = placeAuTableau(impl, largeurDe(choix), r, sens);
+    if (!place) {
+      refuser(sens === 'haut' ? 'Les rangées du dessus sont pleines.' : PLEIN);
       return;
     }
-    onDeplacer(choix.id, { rangee: r });
+    onDeplacer(choix.id, { rangee: place.rangee }, coffretPour(place));
     setRefus(null);
+    setAdapte(place.mot);
     haptic('accroche');
   }
 }
@@ -979,6 +1024,7 @@ const getStyles = (c: Palette) =>
       borderWidth: 1,
       borderColor: c.danger,
     },
+    adapte: { borderColor: c.blue },
     refusTexte: { color: c.ink, fontSize: 13, flex: 1, lineHeight: 18 },
     palette: { marginTop: 6 },
     section: {
@@ -1009,7 +1055,6 @@ const getStyles = (c: Palette) =>
       paddingHorizontal: 13,
       backgroundColor: c.surface,
     },
-    tuileManque: { opacity: 0.45 },
     tuileNom: { color: c.ink, fontSize: 14, fontWeight: '600' },
     tuileNote: { color: c.inkFaint, fontSize: 12, marginTop: 1 },
     reglage: {

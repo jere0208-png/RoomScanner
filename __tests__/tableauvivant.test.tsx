@@ -325,14 +325,15 @@ describe('la feuille : on touche, on choisit, ça se clipse', () => {
     act(() => t.unmount());
   });
 
-  it('un différentiel ne se clipse pas sur une seule place', () => {
+  // Il était refusé : il passe seul à la rangée qui a la place, et l'app le dit (02/01/2027).
+  it('un différentiel ne se clipse pas sur une seule place : il va en rangée 2', () => {
     const t = monter();
     for (let i = 0; i < 12; i++) appuyer(t, 'Disjoncteur 16 ampères');
     // Reste une place en rangée 1 : on la vise.
     appuyer(t, 'Clipser un organe en rangée 1 — 1 place libre');
     appuyer(t, 'Clipser : Différentiel 30 mA type A');
-    expect(useScanStore.getState().existant!.departs.some((d) => d.organe === 'differentiel')).toBe(false);
-    expect(textes(t)).toMatch(/2 places, il n’en reste 1/);
+    expect(useScanStore.getState().existant!.departs.find((d) => d.organe === 'differentiel')!.rangee).toBe(1);
+    expect(textes(t)).toMatch(/Posé en rangée 2, faute de place/);
     act(() => t.unmount());
   });
 
