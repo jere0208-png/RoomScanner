@@ -197,16 +197,17 @@ describe('« Ajouter une pièce » sur mesure', () => {
     act(() => t.unmount());
   });
 
-  it('une cote en centimètres se signale dans la feuille, sans la fermer', () => {
+  // « 600 » n'a qu'une lecture, six mètres (voir neufcents) ; « 41 » en a deux.
+  it('une cote qui a deux lectures se signale dans la feuille, sans la fermer', () => {
     const choisi = jest.fn();
     const t = monter(choisi);
     act(() => bouton(t, 'Sur mesure').props.onPress());
     const champs = t.root.findAllByType(TextInput);
-    act(() => champs[0].props.onChangeText('600'));
+    act(() => champs[0].props.onChangeText('41'));
     act(() => champs[1].props.onChangeText('400'));
     act(() => bouton(t, 'Ajouter la pièce').props.onPress());
     expect(choisi).not.toHaveBeenCalled();
-    expect(textes(t)).toMatch(/Vouliez-vous dire 6,00 m/);
+    expect(textes(t)).toMatch(/Vouliez-vous dire 4,10 m/);
     act(() => t.unmount());
   });
 
