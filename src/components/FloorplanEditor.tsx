@@ -34,6 +34,7 @@ import { coteQuiSeTire, rectangleDe } from '../geometry/retailler';
 import { horsToutDuPlan } from '../geometry/horsTout';
 import { PLAFOND_BARRE, SURFACE_BOUTON_SOMBRE, estSombre, radius, shadowCard, themedStyles, useTheme, type Palette } from '../theme';
 import {
+  estGardeCorps,
   bounds,
   ecartsDuMeuble,
   ecartEnClair,
@@ -3153,9 +3154,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const cotesTotales = useMemo(
     () =>
       showMeasures && mFeuille && rooms.length > 1 && !planElec && !editable && !resteAPlacer
-        ? horsToutDuPlan(poche.contours, frame, mFeuille.toPx)
+        ? horsToutDuPlan(poche.contours, frame, mFeuille.toPx, walls.filter(estGardeCorps).flatMap((w) => [w.a, w.b]))
         : [],
-    [showMeasures, mFeuille, rooms.length, planElec, editable, resteAPlacer, poche, frame],
+    [showMeasures, mFeuille, rooms.length, planElec, editable, resteAPlacer, poche, frame, walls],
   );
   /** Les symboles tels qu'ils s'ouvrent : ceux que le zoom fait naître ne déplacent pas les noms. */
   const lodDesNoms = pleinCadre ? elecLod : lodDesSymboles(baseMapping?.scale ?? 0);
