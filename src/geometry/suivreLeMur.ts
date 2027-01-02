@@ -282,6 +282,9 @@ function meublesQuiSuiventIci(
     );
   };
   const dehorsAvant = new Map(debout.map((o) => [o.id, nuAvant ? depasse(nuAvant, o) : 0]));
+  /** Ses chevets, flanc contre flanc : un lit ne va nulle part sans eux. */
+  const chevetsDe = (o: ObjectData) =>
+    o.category === 'bed' ? debout.filter((v) => /^chevet/.test(v.modele ?? '') && !estVerrouille(v) && seTouchent({ ...o, width: o.width + 0.2 }, v)) : [];
   const sort = (o: ObjectData, la: ObjectData) => depasse(nu, la) > (dehorsAvant.get(o.id) ?? 0) + 0.01;
 
   // LE MUR QUI RENTRE POUSSE CE QU'IL TOUCHE, même ce qui n'était pas contre lui.
@@ -332,6 +335,29 @@ function meublesQuiSuiventIci(
         repris = true;
         continue;
       }
+      /*
+        LE LIT GARDE SON SENS. L'armoire poussée de quarante centimètres touchait son
+        pied : il partait d'un quart de tour contre l'autre mur, sans ses chevets. Il
+        glisse d'abord le long de sa tête, avec eux.
+      */
+      const bloc = [o, ...chevetsDe(o)];
+      const tiennent = (neuves: ObjectData[]) =>
+        neuves.every((x, i) => {
+          const voisins = [...autour(bloc[i], true).filter((v) => !bloc.some((b) => b.id === v.id)), ...neuves.filter((v) => v !== x)];
+          const deja = new Set(defauts(nuAvant ?? nu, bloc[i], autour(bloc[i], false)).map((d) => `${d.sorte}${d.avec ?? ''}`));
+          return !sort(bloc[i], x) && defauts(nu, x, voisins).every((d) => deja.has(`${d.sorte}${d.avec ?? ''}`));
+        });
+      if (o.category === 'bed') {
+        const ex = { x: o.transform[0], z: o.transform[2] };
+        const glisse = Array.from({ length: 100 }, (_, i) => (Math.floor(i / 2) + 1) * (i % 2 ? -0.02 : 0.02))
+          .map((d) => bloc.map((x) => enPas(x, { x: centre(x).x + ex.x * d, z: centre(x).z + ex.z * d, tour: 0 })))
+          .find(tiennent);
+        if (glisse) {
+          for (const x of glisse) pas.set(x.id, x);
+          repris = true;
+          continue;
+        }
+      }
       const m = meublePose(la, sol);
       const reste = placeQuiReste({ ...nu, meubles: autour(o, true).map((v) => meublePose(v, sol)) }, { ...m, cle: m.cle ?? '', height: o.height, base: m.bas }, centre(la), m.yaw, {
         adosse: sAdosse(o.modele),
@@ -346,7 +372,15 @@ function meublesQuiSuiventIci(
         continue;
       }
       const yaw = Math.atan2(o.transform[2], o.transform[0]);
-      pas.set(o.id, enPas(o, { x: reste.x, z: reste.z, tour: reste.yaw - yaw }));
+      const tourne = reste.yaw - yaw;
+      pas.set(o.id, enPas(o, { x: reste.x, z: reste.z, tour: tourne }));
+      // Il a dû partir ailleurs : ses chevets le suivent, s'ils y tiennent.
+      const [cos, sin] = [Math.cos(tourne), Math.sin(tourne)];
+      const suivent = bloc.map((x) => {
+        const d = { x: centre(x).x - centre(o).x, z: centre(x).z - centre(o).z };
+        return enPas(x, { x: reste.x + d.x * cos - d.z * sin, z: reste.z + d.x * sin + d.z * cos, tour: tourne });
+      });
+      if (suivent.length > 1 && tiennent(suivent)) for (const x of suivent) pas.set(x.id, x);
       repris = true;
     }
     if (!repris) break;
