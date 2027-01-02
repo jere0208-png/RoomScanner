@@ -66,7 +66,7 @@ describe('les mots de tous les jours', () => {
     ['glace', 'miroir'], ['pendule', 'horloge'], ['frigidaire', 'frigo'], ['plan de travail', 'meubleBas'], ['ballon d’eau chaude', 'cumulus'],
     ['salon de jardin', 'canapeJardin'], ['chaise longue', 'transat'], ['bbq', 'barbecue'], ['plancha', 'barbecue'], ['table à repasser', 'planche'],
     ['malle', 'coffreJouets'], ['écran plat', 'tv'], ['canapé-lit', 'canapeConvertible'], ['lit cabane', 'litEnfant'], ['table de maquillage', 'coiffeuse'],
-    ['mange-debout', 'tableHaute'], ['comptoir', 'ilotRepas'], ['meuble sous vasque', 'meubleVasque'], ['porte-serviettes', 'secheServiettes'],
+    ['mange-debout', 'tableHaute'], ['comptoir', 'ilotRepas'], ['meuble sous vasque', 'meubleVasque'], ['porte-serviettes', 'porteServiettes'],
     ['bergère', 'fauteuilOreilles'], ['guéridon', 'boutCanape'], ['écritoire', 'secretaire'], ['repose-pied', 'pouf'], ['étagère à vin', 'caveVin'], ['porte-bouteilles', 'caveVin'],
   ])('« %s » trouve %s, parmi les premiers', (quete, cle) => {
     expect(CATALOG_ITEMS.some((i) => i.key === cle)).toBe(true);

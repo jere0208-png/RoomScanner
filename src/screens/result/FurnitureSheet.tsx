@@ -313,7 +313,6 @@ const EXPRESSIONS: [RegExp, string][] = [
   [/\bmeubles? sous[ -](vasque|lavabo)s?\b/g, 'meuble vasque'],
   [/\b(range|rangement a)[ -]chaussures?\b/g, 'meuble chaussures'],
   [/\b(porte|range|casier a|etagere a)[ -](bouteilles?|vins?)\b/g, 'cave vin'],
-  [/\bporte[ -]serviettes?\b/g, 'seche-serviettes'],
   [/\brepose[ -]pieds?\b/g, 'pouf'],
 ];
 
