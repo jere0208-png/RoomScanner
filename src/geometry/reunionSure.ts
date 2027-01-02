@@ -47,6 +47,12 @@ const soudes = (s: WallSeg[]) => releveSoude(s.filter((w) => w.type === 'wall'),
 
 /** La part de `a` qui est dans `b`, et de `b` dans `a`, à dix centimètres près. */
 export function partage(a: Pt[], b: Pt[]): { a: number; b: number; union: number } {
+  // Chaque pièce se compare à toutes les autres, et la plupart sont à l'autre bout du logement : rien à compter.
+  const loinEn = (k: 'x' | 'z') => {
+    const [p, q] = [a.map((c) => c[k]), b.map((c) => c[k])];
+    return Math.max(...p) < Math.min(...q) || Math.max(...q) < Math.min(...p);
+  };
+  if (loinEn('x') || loinEn('z')) return { a: 0, b: 0, union: 0 };
   const tous = [...a, ...b];
   const [x0, x1] = [Math.min(...tous.map((p) => p.x)), Math.max(...tous.map((p) => p.x))];
   const [z0, z1] = [Math.min(...tous.map((p) => p.z)), Math.max(...tous.map((p) => p.z))];
