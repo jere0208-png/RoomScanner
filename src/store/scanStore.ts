@@ -111,7 +111,6 @@ import {
   porteDeGarage,
   LARGEUR_DE_BAIE,
   solDesMurs,
-  openingsOn,
   pointOnSeg,
   murDeLOuverture,
   pushOutOfObjects,
@@ -8675,6 +8674,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     return true;
   };
 
+  /** Le dernier scan n'a rien changé au plan : ce qu'il y avait au-dessus de l'historique, et ses passages d'avant. */
+  let scanSansTrace: { dessus: Snapshot; passages: ScanState['passagesNatifs'] } | null = null;
   /**
    * LA MÊME PIÈCE, RESCANNÉE APRÈS UNE COTE TAPÉE (voir `memePieceScannee`).
    * Le plan reste tel quel ; ce que ce scan voit de neuf s'ajoute, et l'écart
@@ -8703,8 +8704,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const neufs = meublesNeufs(rendu, jeu.objects, venus.filter((o) => o.roomId && meme.tours.some((c) => pointInPolygon({ x: o.transform[12], z: o.transform[14] }, c))), cale);
     const ranges = neufs.length === 0 ? [] : deciderLesMeubles(alignerLesMeubles(calerLesMeubles(orienterLesSieges(rangerLeReleve(reunirLesCanapesDAngle(sansMeublesEnDouble(neufs)), jeu.walls), jeu.walls), jeu.walls), jeu.walls), jeu.walls, jeu.rooms);
     if (baies.length + ranges.length > 0) pushHistory('completerReleve');
+    else scanSansTrace = { dessus: history[history.length - 1], passages: st.passagesNatifs };
     const pn = st.passagesNatifs!;
     set({
+      // Un tableau neuf : c'est à cela que l'écran du scan voit qu'un passage a relevé des murs.
+      walls: [...st.walls],
       ...(baies.length > 0 ? { openings: [...st.openings, ...baies] } : {}),
       ...(ranges.length > 0 ? { objects: [...st.objects, ...ranges] } : {}),
       passagesNatifs: {
@@ -13809,6 +13813,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     retirerLeReleve: () => {
+      // Ce scan n'a rien changé au plan (voir `garderMesCotes`) : le geste du dessus est à la personne, c'est sa cote.
+      const sansTrace = scanSansTrace;
+      scanSansTrace = null;
+      if (sansTrace && sansTrace.dessus === history[history.length - 1]) return set({ passagesNatifs: sansTrace.passages });
       // Sous les relevés déjà refaits, le geste qui a ajouté l'étage ou la pièce.
       passagesEnPlace = true;
       for (let refait = true; refait && history.length > 0; ) {

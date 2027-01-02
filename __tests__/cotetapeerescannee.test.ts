@@ -69,6 +69,11 @@ describe.each(Object.keys(LOGEMENTS))('logement « %s »', (quoi) => {
       const n = (x: string) => Number(x.replace(',', '.'));
       expect(Math.abs(n(dit![1]) - tapee)).toBeLessThan(0.006);
       expect(Math.abs(n(dit![2]) - lue)).toBeLessThan(0.06);
+      // « Refaire cette pièce » ne défait que ce scan-ci, jamais la cote tapée.
+      const fait = st().photoDuPlan();
+      st().retirerLeReleve();
+      expect(JSON.stringify(st().walls) === murs).toBe(true);
+      st().remettreLePlan(fait);
       // « Prendre » la mesure du scan, puis un seul « Annuler ».
       useAstuce.getState().courante!.action!.faire();
       expect(Math.abs(cote(le(w.id)) - n(dit![2]))).toBeLessThan(0.011);

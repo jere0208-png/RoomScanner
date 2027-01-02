@@ -2313,7 +2313,7 @@ export function ResultScreen() {
     if (retires.length > 0) {
       const un = retires.length === 1 && retires[0].startsWith('1 ');
       const accord = retires.every((x) => x.includes('ouverture')) ? 'retirée' : 'retiré';
-      astuce(`Garde-corps posé, ${retires.join(', ').replace(/, ([^,]*)$/, ' et $1')} ${accord}${un ? '' : 's'}.`, {
+      astuce(`${retires.join(', ').replace(/, ([^,]*)$/, ' et $1')} ${accord}${un ? '' : 's'}.`, {
         icone: 'murs',
         famille: 'historique',
         action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
