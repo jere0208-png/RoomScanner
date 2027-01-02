@@ -1392,8 +1392,10 @@ function ChoixSousLeDoigt({
   const deFace = face.length > 1;
   const { fontScale } = useWindowDimensions();
   // Une lampe parmi les meubles porte son signe : sa place s'ajoute, son nom garde la sienne.
-  const LARGEUR = deFace ? (choix.cibles.some((x) => !x.meuble) ? 332 : 286) : 232;
+  const LARGEUR = deFace ? (choix.cibles.some((x) => !x.meuble) ? 336 : 286) : 232;
   const LIGNE = deFace ? 54 : 52;
+  /** La place d'un nom : la carte, moins ses marges, le dessin de face et le signe. */
+  const placeDuNom = (signe: boolean) => LARGEUR - 28 - (deFace ? 118 : 0) - (signe ? 46 : 0);
   const aLAise = deFace ? Math.max(choix.cibles.length * LIGNE, 132) : choix.cibles.length * LIGNE;
   const left = Math.max(8, Math.min(largeur - LARGEUR - 8, choix.x - LARGEUR / 2));
   const plafond = Math.max(8, marges?.haut ?? 0);
@@ -1478,7 +1480,7 @@ function ChoixSousLeDoigt({
                 <View style={styles.choixTextes}>
                   {/* Un nom long passe sur deux lignes : réduit sur une seule, « Réfrigérateur encastré » se lisait à dix points, puis se coupait. */}
                   <Text
-                    style={[styles.choixNom, largeurDuMot(cb.libelle) * 15 * Math.min(fontScale, PLAFOND_BARRE) > 132 && styles.choixNomLong]}
+                    style={[styles.choixNom, largeurDuMot(cb.libelle) * 15 * Math.min(fontScale, PLAFOND_BARRE) > placeDuNom(!deFace || !cb.meuble) && styles.choixNomLong]}
                     numberOfLines={2}
                     maxFontSizeMultiplier={PLAFOND_BARRE}>
                     {cb.libelle}
@@ -4887,7 +4889,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       libelle: o ? nomDansLaPile(o, objects, solDesMurs(walls), toutesLesPieces) : 'Meuble',
       genre: o ? `${o.width.toFixed(2)} × ${o.depth.toFixed(2)} m`.replace(/\./g, ',') : 'Meuble',
       // Lui-même, pas un fauteuil pour tous : un tapis s'y montrait en fauteuil.
-      icone: o ? <VignetteMeuble objet={o} largeur={32} hauteur={30} devant /> : null,
+      icone: o ? <VignetteMeuble objet={o} largeur={30} hauteur={28} devant /> : null,
       choisir: () => onSelectObject?.(id),
     };
   };
