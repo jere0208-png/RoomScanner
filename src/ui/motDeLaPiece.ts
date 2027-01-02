@@ -4,8 +4,8 @@
  * manque et qu'on attendait : des toilettes sans fenêtre n'ont rien d'étonnant.
  */
 import { perceeDans } from '../geometry/apresLeGeste';
-import { fenetresPour } from '../geometry/baiesDeLaPiece';
-import { niveauDe, type WallSeg } from '../geometry/floorplan';
+import { fenetresPour, sePasse } from '../geometry/baiesDeLaPiece';
+import { niveauDe, solDesMurs, type WallSeg } from '../geometry/floorplan';
 import { roomUse } from '../geometry/nfc15100';
 
 interface Plan {
@@ -25,24 +25,27 @@ export function ceQuElleA(plan: Plan, roomId: string): { accolee: boolean; porte
   const miens = plan.walls.filter((w) => siens.has(w.id));
   const niveau = miens.length > 0 ? plan.walls.filter((w) => niveauDe(w) === niveauDe(miens[0])) : [];
   const les = plan.openings.filter((o) => miens.some((w) => perceeDans(o, w, niveau)));
-  const portes = les.filter((o) => o.type === 'door');
-  const sienne = portes.find((o) => elle?.baiesPosees?.some((b) => b.id === o.id)) ?? portes[0];
   const aUneVoisine = (w: WallSeg) => plan.rooms.some((r) => r.id !== roomId && r.wallIds?.includes(w.id));
+  const sol = solDesMurs(niveau);
+  // Une porte-fenêtre en est une : un balcon n'en a pas d'autre.
+  const surLaCloison = (o: WallSeg) => miens.some((w) => aUneVoisine(w) && perceeDans(o, w, niveau));
+  const portes = les.filter((o) => o.type === 'door' || (o.type === 'window' && sePasse(o, sol) && surLaCloison(o)));
+  const sienne = portes.find((o) => elle?.baiesPosees?.some((b) => b.id === o.id)) ?? portes[0];
   return {
     accolee: miens.some(aUneVoisine),
     porte: portes.length > 0,
     fenetre: les.some((o) => o.type === 'window'),
     entree: (sienne ?? les.find((o) => o.type === 'opening'))?.id ?? null,
     // Pas la place sur la cloison : ses portes donnent toutes dehors.
-    dehors: portes.length > 0 && !les.some((o) => o.type !== 'window' && miens.some((w) => aUneVoisine(w) && perceeDans(o, w, niveau))),
+    dehors: portes.length > 0 && !les.some((o) => sePasse(o, sol) && surLaCloison(o)),
   };
 }
 
 /** Le genre et le nombre des noms de la liste ; un nom tapé, on ne sait pas : « Pièce posée ». */
 const ACCORDS: [RegExp, string][] = [
   [/^wc\b|^toilettes/i, 'posés'],
-  [/^(chambre|cuisine|salle|entrée|buanderie|pièce)\b/i, 'posée'],
-  [/^(séjour|salon|couloir|bureau|dressing|cellier|garage)\b/i, 'posé'],
+  [/^(chambre|cuisine|salle|entrée|buanderie|pièce|terrasse|loggia)\b/i, 'posée'],
+  [/^(séjour|salon|couloir|bureau|dressing|cellier|garage|balcon)\b/i, 'posé'],
 ];
 
 export function motDeLaPiece(

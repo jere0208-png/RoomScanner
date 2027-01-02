@@ -7764,8 +7764,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     return new Set(siennes.filter((b) => etatDeLaBaie(b.o!) === b.etat).map((b) => b.id));
   };
 
+  /** Ces garde-corps redeviennent des murs : rien d'autre ne change. */
+  const rendreLesMurs = (lesquels: (w: WallSeg) => boolean) => {
+    const { walls } = get();
+    const rendus = new Set(walls.filter((w) => estGardeCorps(w) && lesquels(w)).map((w) => w.id));
+    if (rendus.size > 0) set({ walls: walls.map((w) => (rendus.has(w.id) ? { ...w, nature: undefined, natureDevinee: undefined } : w)) });
+  };
+
   /** SA PORTE VERS LA VOISINE, SA FENÊTRE EN FAÇADE (voir `geometry/baiesDeLaPiece`). */
   const percerLaPiece = (roomId: string) => {
+    // Un garde-corps qui la touche n'en est plus un : sa porte vers le balcon s'y perce.
+    const bordent = (w: WallSeg) => get().rooms.filter((r) => r.wallIds?.includes(w.id));
+    rendreLesMurs((w) => bordent(w).some((r) => r.id === roomId) && bordent(w).length > 1 && bordent(w).some((r) => !estUnBalcon(r.name)));
     const plan = planDuNiveau();
     const usage = (id: string) => {
       const r = plan.rooms.find((x) => x.id === id);
@@ -7788,6 +7798,79 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (posees.length === 0 && avant?.length === 0) return;
     set({ rooms: get().rooms.map((r) => (r.id === roomId ? { ...r, baiesPosees: posees } : r)) });
   };
+
+  /*
+    UN BALCON EN EST UN DÈS QU'IL EXISTE — un débutant l'a créé « Sur mesure »,
+    nommé « Balcon » d'emblée : quatre murs de 2,50 m et une porte de chambre.
+    Le garde-corps ne venait qu'au renommage. Posé, tracé, copié ou renommé, il
+    passe donc par ici, à la FIN du geste : accroché, on sait ce qui est dehors.
+    Seuls les murs tracés à la main changent (voir `gardecorps`) : un mur que le
+    scan a vu existe. Et la pièce qui s'accole à un garde-corps posé par l'app
+    retrouve un mur ; il n'en reste jamais un entre deux pièces.
+  */
+  const habillerLesBalcons = (avant: RoomEntry[]) => {
+    const etait = new Map(avant.map((r) => [r.id, r]));
+    const bordaitAvant = new Set(avant.flatMap((r) => r.wallIds ?? []));
+    const enBalcon = (r: RoomEntry) => estUnBalcon(r.name) && !estUnBalcon(etait.get(r.id)?.name);
+    const redevient = (r: RoomEntry) => !estUnBalcon(r.name) && estUnBalcon(etait.get(r.id)?.name);
+    for (const r of get().rooms) {
+      if (!enBalcon(r) && !redevient(r)) continue;
+      const siens = new Set(r.wallIds);
+      if (redevient(r)) rendreLesMurs((w) => siens.has(w.id) && !!w.natureDevinee);
+      // Sa porte d'avant, si c'est l'app qui l'avait mise, laisse la place à la bonne ; celle d'un relevé existe.
+      const aElle = [...siens].filter((id) => !get().rooms.some((x) => x.id !== r.id && x.wallIds?.includes(id)));
+      const dessine = aElle.length > 0 && !aElle.some(duReleve);
+      const intactes = etait.has(r.id) ? baiesIntactes(r, get().openings) : new Set<string>();
+      const aRefaire = intactes.size > 0 || (enBalcon(r) && dessine && !r.baiesPosees);
+      if (!aRefaire) continue;
+      if (intactes.size > 0) set({ openings: get().openings.filter((o) => !intactes.has(o.id)) });
+      percerLaPiece(r.id);
+    }
+    // Ce qui borde maintenant une vraie pièce est un mur ; ce qu'un balcon vient de découvrir, un garde-corps.
+    const { rooms } = get();
+    if (!rooms.some((r) => estUnBalcon(r.name))) return;
+    const bordsDedans = (toutes: RoomEntry[]) => new Set(toutes.filter((r) => !estUnBalcon(r.name)).flatMap((r) => r.wallIds ?? []));
+    const [dedans, dedansAvant] = [bordsDedans(rooms), bordsDedans(avant)];
+    rendreLesMurs((w) => dedans.has(w.id) && (!!w.natureDevinee || !dedansAvant.has(w.id)));
+    const gardes = new Set(get().walls.filter((w) => estGardeCorps(w) && w.natureDevinee).map((w) => w.id));
+    const accolee = (r: RoomEntry | undefined, toutes: RoomEntry[]) => !!r?.wallIds?.some((id) => toutes.some((x) => x.id !== r.id && x.wallIds?.includes(id)));
+    /*
+      Accroché ou décroché, tout son tour se relit ; et une loggia seule n'a pas
+      de face au vide : on ne la connaît que quand elle touche le logement.
+      « Garder le mur » a retiré tous les garde-corps posés : on n'y revient pas.
+    */
+    const aRelire = (r: RoomEntry) =>
+      etait.has(r.id) &&
+      ((/loggia/i.test(r.name) && !accolee(etait.get(r.id), avant)) ||
+        (!!r.wallIds?.some((id) => gardes.has(id)) &&
+          (accolee(r, rooms) !== accolee(etait.get(r.id), avant) || r.wallIds!.some((id) => !bordaitAvant.has(id)))));
+    // Le mur de la façade qu'il emporte en s'en allant n'est que sa copie : sa nature ne compte plus.
+    const copie = (r: RoomEntry, w: WallSeg) => etait.has(r.id) && !bordaitAvant.has(w.id.split('#')[0]);
+    const st = get();
+    const bords = new Set(
+      st.rooms
+        .filter((r) => estUnBalcon(r.name) && (enBalcon(r) || aRelire(r)))
+        .flatMap((r) => bordsDuBalcon(st, r.id).filter((w) => !duReleve(w.id) && (!w.nature || w.natureDevinee || copie(r, w))))
+        .map((w) => w.id),
+    );
+    if (bords.size > 0) set({ walls: st.walls.map((w) => (bords.has(w.id) && !estGardeCorps(w) ? { ...w, nature: 'gardecorps', natureDevinee: true } : w)) });
+  };
+  let creationEnCours = 0;
+  /** Un geste qui crée, nomme ou déplace une pièce : ses balcons sont des balcons. */
+  const avecSesBalcons =
+    <A extends unknown[], R>(geste: (...args: A) => R) =>
+    (...args: A): R => {
+      if (creationEnCours > 0) return geste(...args);
+      const { rooms } = get();
+      creationEnCours++;
+      try {
+        const rendu = geste(...args);
+        if (get().rooms !== rooms) dansLeMemeGeste(() => habillerLesBalcons(rooms));
+        return rendu;
+      } finally {
+        creationEnCours--;
+      }
+    };
 
   return {
     screen: 'home',
@@ -7946,43 +8029,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       AsyncStorage.setItem(TEXTURES_KEY, showTextures ? '1' : '0').catch(() => {});
     },
 
-    setRoomName: (roomId, name) => {
+    setRoomName: avecSesBalcons<Parameters<ScanState['setRoomName']>, void>((roomId, name) => {
       pushHistory(`roomName:${roomId}`);
       const rooms = get().rooms.map((r) =>
         r.id === roomId
           ? { ...r, name: couperLeNom(name.trim(), NOM_PIECE_MAX) }
           : r,
       );
-      /*
-        NOMMÉE BALCON, SON BORD CÔTÉ DEHORS DEVIENT UN GARDE-CORPS — les murs
-        tracés à la main seulement (voir `gardecorps`) : un mur que le scan a
-        vu existe. Un autre nom reprend ceux que celui-ci avait posés.
-      */
-      const st = get();
-      const elle = rooms.find((r) => r.id === roomId);
-      const avant = estUnBalcon(st.rooms.find((r) => r.id === roomId)?.name);
-      const apres = estUnBalcon(elle?.name);
-      let walls = st.walls;
-      if (apres && !avant) {
-        const bords = new Set(bordsDuBalcon({ ...st, rooms }, roomId).filter((w) => !duReleve(w.id) && (!w.nature || w.natureDevinee)).map((w) => w.id));
-        if (bords.size > 0) walls = walls.map((w) => (bords.has(w.id) ? { ...w, nature: 'gardecorps', natureDevinee: true } : w));
-      } else if (avant && !apres) {
-        const siens = new Set(elle?.wallIds);
-        walls = walls.map((w) => {
-          if (!siens.has(w.id) || !w.natureDevinee || !estGardeCorps(w)) return w;
-          const mur: WallSeg = { ...w };
-          delete mur.nature;
-          delete mur.natureDevinee;
-          return mur;
-        });
-      }
       set({
         rooms,
-        walls,
         ...nomQuiSuit(rooms),
         dirty: true,
       });
-    },
+    }),
 
     /**
      * PEINDRE LES MURS D'UNE PIÈCE.
@@ -8186,7 +8245,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    moveRoom: sansTraceSiRien(rangeApres<Parameters<ScanState['moveRoom']>, void>((roomId, dx, dz, aimant = true) => {
+    moveRoom: sansTraceSiRien(avecSesBalcons(rangeApres<Parameters<ScanState['moveRoom']>, void>((roomId, dx, dz, aimant = true) => {
       if (!sontFinis(dx, dz)) return;
       const lu = get();
       const piece = lu.rooms.find((r) => r.id === roomId);
@@ -8413,7 +8472,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }
       // Une pièce entière : l'accroche a dit quels murs gardent leurs cotes relevées, à un ou deux
       // centimètres d'un autre. Seul ce qui est pile au même endroit se fond.
-    }, 'pile')),
+    }, 'pile'))),
 
     laisserOuElleEst: () => {
       const { rooms } = get();
@@ -8993,7 +9052,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ailleurs (voir `nearestWall`). Une porte copiée reste une porte, au
         même endroit du même mur.
       */
-      const baies = baiesQuiTiennent(st.walls, mursSource, st.openings, false)
+      const copiees = baiesQuiTiennent(st.walls, mursSource, st.openings, false);
+      const idBaie = new Map(copiees.map((o, i) => [o.id, `op-${cle}-${i}`]));
+      const baies = copiees
         .map((o, i) => ({
           ...o,
           id: `op-${cle}-${i}`,
@@ -9076,6 +9137,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           {
             ...source,
             id: neufId,
+            // Ses ouvertures à elle : déplacée, la copie refaisait la porte de l'original.
+            ...(source.baiesPosees ? { baiesPosees: source.baiesPosees.map((b) => ({ ...b, id: idBaie.get(b.id) ?? b.id })) } : {}),
             name: `${base} ${n}`,
             niveau: st.niveauCourant,
             wallIds: murs.map((w) => w.id),
@@ -9395,7 +9458,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    addRoomPolygone: rangeApres<Parameters<ScanState['addRoomPolygone']>, ReturnType<ScanState['addRoomPolygone']>>((coins, opts) => {
+    addRoomPolygone: avecSesBalcons(rangeApres<Parameters<ScanState['addRoomPolygone']>, ReturnType<ScanState['addRoomPolygone']>>((coins, opts) => {
       const st = get();
       if (coins.length < 3 || coins.some((p) => !sontFinis(p.x, p.z))) return null;
       if (contourCroise(coins) || Math.abs(aireSignee(coins)) < 0.5) return null;
@@ -9476,7 +9539,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         });
       }
       return roomId;
-    }),
+    })),
 
     addWallBetween: sansTraceSiRien<Parameters<ScanState['addWallBetween']>, string | undefined>((a, b, opts) => {
       const st = get();
@@ -9861,7 +9924,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return n;
     },
 
-    declarerRecoin: (at, nom = 'Placard') => {
+    declarerRecoin: avecSesBalcons<Parameters<ScanState['declarerRecoin']>, void>((at, nom = 'Placard') => {
       const n = get().niveauCourant;
       pushHistory('declarerRecoin');
       if (!redetecterUnNiveau(n, false, at)) return;
@@ -9879,7 +9942,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       let nomLibre = nom;
       for (let k = 2; pris.has(nomLibre); k++) nomLibre = `${nom} ${k}`;
       set({ rooms: s.rooms.map((r) => (r.id === lui.roomId ? { ...r, name: nomLibre } : r)) });
-    },
+    }),
 
     comblerTrou: rangeApres<Parameters<ScanState['comblerTrou']>, void>((trou) => {
       const st = get();
@@ -9990,7 +10053,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       AU MILIEU DE CE QUI EXISTE, parce que c'est la que l'oeil est deja
       pose. Sur un plan vierge, a l'origine — il n'y a pas d'ailleurs.
     */
-    addRoomLibre: (largeur, profondeur, nom, opts) => {
+    addRoomLibre: avecSesBalcons<Parameters<ScanState['addRoomLibre']>, ReturnType<ScanState['addRoomLibre']>>((largeur, profondeur, nom, opts) => {
       const st = get();
       // Des cotes intérieures : les axes passent une demi-épaisseur plus loin, de chaque côté.
       const t = opts?.auNu ? WALL_T : 0;
@@ -10040,9 +10103,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dansLeMemeGeste(() => get().moveRoom(id, 0, 0));
       }
       return id;
-    },
+    }),
 
-    poserUnePiece: rangeApres<Parameters<ScanState['poserUnePiece']>, ReturnType<ScanState['poserUnePiece']>>((largeur, profondeur, nom, ou = {}) => {
+    poserUnePiece: avecSesBalcons(rangeApres<Parameters<ScanState['poserUnePiece']>, ReturnType<ScanState['poserUnePiece']>>((largeur, profondeur, nom, ou = {}) => {
       const plan = planDuNiveau();
       // La première du niveau : d'aplomb sur celui du dessous, et rien à quoi s'accrocher.
       if (!plan.walls.some((w) => w.type === 'wall')) {
@@ -10060,7 +10123,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const vers = ou.doigt ?? { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
       const detour = (id: string) => {
         const r = plan.rooms.find((x) => x.id === id);
-        return passagePar(roomUse(r?.name ?? '', r?.kind));
+        return passagePar(roomUse(r?.name ?? '', r?.kind), estUnBalcon(nom));
       };
       const contours = [...plan.contours.values()];
       /*
@@ -10172,7 +10235,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!id) return null;
       percerLaPiece(id);
       return id;
-    }),
+    })),
 
     /*
       « PAS DE BOUTON VALIDER » — deja tranche pour les meubles, et la regle
@@ -10187,7 +10250,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    addRoomRect: (a, b, nom, opts) => {
+    addRoomRect: avecSesBalcons<Parameters<ScanState['addRoomRect']>, ReturnType<ScanState['addRoomRect']>>((a, b, nom, opts) => {
       const st = get();
       const x0 = Math.min(a.x, b.x);
       const x1 = Math.max(a.x, b.x);
@@ -10273,9 +10336,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dansLeMemeGeste(() => get().moveRoom(roomId, 0, 0));
       }
       return roomId;
-    },
+    }),
 
-    addRoomBox: rangeApres<Parameters<ScanState['addRoomBox']>, ReturnType<ScanState['addRoomBox']>>((largeur, profondeur, nom, contreWallId, opts) => {
+    addRoomBox: avecSesBalcons(rangeApres<Parameters<ScanState['addRoomBox']>, ReturnType<ScanState['addRoomBox']>>((largeur, profondeur, nom, contreWallId, opts) => {
       const st = get();
       nom = nomDePieceLibre(nom ?? '', st.rooms.map((r) => r.name), NOM_PIECE_MAX);
       pushHistory('addRoom');
@@ -10571,7 +10634,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dirty: true,
       });
       return roomId;
-    }),
+    })),
 
     addFixture: (kind, wallId, at, cote, hauteur) => {
       const st = get();

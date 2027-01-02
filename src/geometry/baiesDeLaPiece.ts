@@ -10,8 +10,9 @@
  * cotes du catalogue (`modelesOuvertures`).
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { insidePoly, segLength, solDesMurs, type Pt, type WallSeg } from './floorplan';
+import { estGardeCorps, insidePoly, segLength, solDesMurs, type Pt, type WallSeg } from './floorplan';
 import { perceeDans } from './apresLeGeste';
+import { estUnBalcon } from './gardecorps';
 import { ficheDe, type CleModele } from './modelesOuvertures';
 import type { RoomUse } from './nfc15100';
 import { dansLeBattant, meublesQuiBloquent, type Battant } from './passage';
@@ -55,7 +56,14 @@ interface Plan {
 
 /** On entre par le couloir plutôt que par le séjour, par le séjour plutôt que par une chambre. */
 const ON_PASSE_PAR: Record<RoomUse, number> = { circulation: 0, sejour: 1, cuisine: 2, bureau: 4, chambre: 4, autre: 3, sdb: 6, wc: 7, exterieur: 5 };
-export const passagePar = (u: RoomUse): number => ON_PASSE_PAR[u];
+/** Un balcon, lui, se prend depuis le séjour, puis une chambre : pas depuis un couloir. */
+const ON_SORT_PAR: Record<RoomUse, number> = { sejour: 0, cuisine: 1, chambre: 2, bureau: 2, autre: 3, circulation: 4, exterieur: 5, sdb: 6, wc: 7 };
+export const passagePar = (u: RoomUse, versUnBalcon = false): number => (versUnBalcon ? ON_SORT_PAR : ON_PASSE_PAR)[u];
+
+/** Plus étroite qu'un passage, une porte-fenêtre n'en est pas une. */
+const PORTE_FENETRE_MIN = 0.7;
+/** On y passe : une porte, un passage libre, une porte-fenêtre ou une baie qui descend au sol. */
+export const sePasse = (o: WallSeg, sol: number): boolean => o.type !== 'window' || o.yCenter - o.height / 2 - sol < 0.15;
 
 /** La fenêtre qui convient : aucune aux toilettes, ni dans une entrée ou un couloir. */
 export function fenetresPour(u: RoomUse, nom: string): CleModele[] {
@@ -144,11 +152,12 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
   const contour = plan.contours.get(roomId);
   const rien: BaiesAPoser = { dejaUnPassage: false, porte: null, fenetre: null, veutUneFenetre: false };
   if (!moi?.wallIds || !contour || contour.length < 3) return rien;
-  const miens = plan.walls.filter((w) => w.type === 'wall' && moi.wallIds!.includes(w.id) && w.nature !== 'gardecorps');
+  const miens = plan.walls.filter((w) => w.type === 'wall' && moi.wallIds!.includes(w.id) && !estGardeCorps(w));
   const voisineDe = (w: WallSeg) => plan.rooms.find((r) => r.id !== roomId && r.wallIds?.includes(w.id));
   const communs = miens.filter(voisineDe);
   const usage = plan.usage(roomId);
   const fenetres = fenetresPour(usage, moi.name);
+  const balcon = estUnBalcon(moi.name);
   /*
     TOUTE PIÈCE ARRIVE AVEC SA PORTE (patron, 01/01/2027) — la première aussi, et
     celle qu'on pose à l'écart : sur un mur qui donne dehors. La pièce suivante
@@ -163,26 +172,32 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
     return rectangleLibre(dehors, cloisons, autres);
   };
 
-  const dejaUnPassage = communs.some((w) => plan.openings.some((o) => o.type !== 'window' && perceeDans(o, w, plan.walls)));
-  let porte: Percement | null = null;
-  const laPorte = ficheDe('porte').largeur;
   const sol = solDesMurs(plan.walls);
+  const dejaUnPassage = communs.some((w) => plan.openings.some((o) => sePasse(o, sol) && perceeDans(o, w, plan.walls)));
+  let porte: Percement | null = null;
   const enBas = Math.max(...miens.map((w) => milieu(w).z));
   // Sur la cloison commune ; pas la place d'y percer, sur un mur qui donne dehors : une pièce où l'on n'entre pas n'en est pas une.
-  for (const hotes of dejaUnPassage ? [] : [communs, miens.filter((w) => !communs.includes(w))]) {
+  // Un balcon, si : sans logement contre lui, sa porte donnerait dans le vide ; il l'aura en s'y accrochant.
+  for (const hotes of dejaUnPassage ? [] : balcon ? [communs] : [communs, miens.filter((w) => !communs.includes(w))]) {
     if (porte) break;
     let laNote = Infinity;
     for (const w of hotes) {
       const L = segLength(w);
       if (L < MUR_POUR_UNE_PORTE) continue;
       const voisine = voisineDe(w);
+      // On va dehors par une porte-fenêtre, plus étroite si le mur n'offre pas plus ; jamais par une porte de chambre.
+      const dehors = balcon || estUnBalcon(voisine?.name);
+      const fiche = ficheDe(dehors ? 'portefenetre' : 'porte');
       for (const [s, e] of placesLibres(w, plan)) {
+        const laPorte = dehors ? Math.min(fiche.largeur, e - s) : fiche.largeur;
+        if (laPorte < PORTE_FENETRE_MIN) continue;
         const prises = plan.fixtures.filter((f) => f.wallId === w.id);
         for (let d = s; d <= e - laPorte + 1e-9; d += 0.05) {
           if (!voisine && !donneDehors(w, d, laPorte)) continue;
           const place =
             // Seule, elle s'ouvre au pied du plan.
-            (voisine ? passagePar(plan.usage(voisine.id)) : enBas - milieu(w).z) * 10 +
+            (voisine ? passagePar(plan.usage(voisine.id), balcon) : enBas - milieu(w).z) * 10 +
+            (fiche.largeur - laPorte) * 10 +
             // Près d'un coin, le mur reste libre pour les meubles ; collée, elle n'ouvre pas à angle droit.
             Math.abs(Math.min(d, L - d - laPorte) - DU_COIN) * 2 +
             (prises.some((f) => f.along > d - 0.1 && f.along < d + laPorte + 0.1) ? 15 : 0);
@@ -201,11 +216,11 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
             if (!chez && !voisine) continue;
             const pivot = charnieres ? coin : coin === 'a' ? 'b' : 'a';
             const sens = (charnieres ? 0 : AUTRES_CHARNIERES) + (cote ? 0 : usage === 'wc' ? AUTRE_COTE_DU_WC : AUTRE_COTE);
-            const gene = encombre ? geneDuVantail(vantailDe(w, d, laPorte, pivot, (chez ? dedans : -dedans) as 1 | -1), plan.objects, sol) : 0;
+            const gene = dehors ? (encombre ? 5 : 0) : encombre ? geneDuVantail(vantailDe(w, d, laPorte, pivot, (chez ? dedans : -dedans) as 1 | -1), plan.objects, sol) : 0;
             const note = place + sens * 2 + (encombre ? 3 : 0) + gene;
             if (note < laNote - 1e-9) {
               laNote = note;
-              porte = { mur: w.id, modele: 'porte', ici: bornes(w, d, laPorte), dans: chez ? roomId : voisine!.id, pivot };
+              porte = { mur: w.id, modele: fiche.cle, ici: bornes(w, d, laPorte), ...(dehors ? {} : { dans: chez ? roomId : voisine!.id, pivot }) };
             }
             // Le sens qu'on préfère convient : les autres ne feraient pas mieux.
             if (!gene) break;
