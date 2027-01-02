@@ -38,6 +38,7 @@ import { create } from 'zustand';
 import { taillesPlusPetites } from '../geometry/taillesPlusPetites';
 import { rangerSansSuperposer } from '../geometry/sansSuperposer';
 import { creuxDuMur, entames, pleinsA } from '../geometry/murPlein';
+import { ecarterDuCaisson, phraseDuCaisson } from '../geometry/ecarterDuCaisson';
 import { emporterLesPrises, liensApres, type LienAuto } from '../geometry/auto';
 import { aHauteurDuPlateau, auPointSurUnMeuble, copieDUnObjetPose, copiesDeCeQuIlPorte, emporterCeQuiEstPose, microOndesReleve, porteurDe, posesSur, sePose, seFixeAussi, suivreSonMeuble, surLeMeubleQuiLAttend, tombes, toutCeQuIlPorte } from '../geometry/posesSurMeubles';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
@@ -5294,6 +5295,9 @@ export interface ScanState {
    */
   pendingJoin: { moved: string; base: string } | null;
   clearPendingJoin: () => void;
+  /** L'appareil que l'app vient d'écarter du côté où une porte à galandage se range : le mur vu de face le dit. Consommé une fois lu. */
+  ecarte: string | null;
+  clearEcarte: () => void;
   /**
    * Oriente le plan à la main, quand le scan n'a pas de cap.
    *
@@ -6170,6 +6174,7 @@ function poseesEnsemble(rooms: readonly RoomEntry[], roomId: string): string[] {
  * et l'on n'en reparle plus, même au plan rouvert.
  */
 const SUIT_LES_PIECES = 'pieceACote';
+const DIT_DU_CAISSON = 'caisson';
 let attendaient = 0;
 function direLesPiecesAPlacer(st: ScanState): void {
   const combien = st.screen === 'result' ? piecesAPlacer(st.rooms).length : 0;
@@ -6199,6 +6204,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   /** « Annuler » et « Refaire » rendent un état entier : personne n'y suit personne. */
   let retourEnCours = false;
   const rendreLEtat = (etat: Partial<ScanState>) => {
+    useAstuce.getState().retirer(DIT_DU_CAISSON);
     retourEnCours = true;
     try {
       set(etat);
@@ -6208,6 +6214,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   };
   /** Les prises des appareils que le doigt tient loin de tout mur (`emporterLesPrises`). */
   const prisesEnRoute = new Map<string, Fixture>();
+  /** Où étaient les appareils que la porte à galandage écarte, le temps de son geste : elle passe, ils reviennent. */
+  let places: { point: Snapshot | undefined; avant: ReadonlyMap<string, Fixture> } | null = null;
   /** L'écriture vient du mur vu de face, qui a ses propres mots. */
   let faceAuMur = false;
   /**
@@ -6281,6 +6289,27 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (partiel.objects !== st.objects && st.fixtures.length > 0) {
         const fixtures = emporterLesPrises(st, st.objects, partiel.objects, prisesEnRoute);
         if (fixtures) partiel = { ...partiel, fixtures };
+      }
+    }
+    /*
+      LA PORTE À GALANDAGE ÉCARTE CE QU'ELLE TROUVE — choix voté (02/01/2027) :
+      ajoutée, élargie, menée, retournée, remplacée, elle rentre dans le mur là
+      où une prise était posée. Ici, à la porte de tous les gestes qui changent
+      une ouverture, et sous le même « Annuler ».
+    */
+    if (!essai && typeof partiel !== 'function' && partiel.openings && !partiel.walls && !retourEnCours) {
+      const st = get();
+      const point = history[history.length - 1];
+      if (places?.point !== point) places = null;
+      const la = ecarterDuCaisson({ walls: st.walls, rooms: partiel.rooms ?? st.rooms, openings: partiel.openings }, st.openings, partiel.fixtures ?? st.fixtures, places?.avant);
+      if (la) {
+        partiel = { ...partiel, fixtures: la.fixtures };
+        places = { point, avant: la.avant };
+        const dit = phraseDuCaisson(la.fixtures.filter((f) => la.avant.has(f.id)));
+        // Sa famille à lui : ce que l'écran dit ensuite de la porte (mur porteur, place qui manque) passe après, sans l'effacer.
+        if (dit) astuce(dit, { icone: 'elec', famille: DIT_DU_CAISSON, action: { label: 'Annuler', faire: () => getVrai().undo() } });
+        // Elle a passé son chemin, ils ont repris leur place : le mot n'est plus vrai.
+        else useAstuce.getState().retirer(DIT_DU_CAISSON);
       }
     }
     if (essai) {
@@ -9458,6 +9487,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     address: '',
     currentSaveId: null,
     pendingJoin: null,
+    ecarte: null,
     photos: [],
     ceiling: [],
     notes: [],
@@ -11553,9 +11583,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         return apres.map((x) => tels.get(x) ?? enMorceaux([x], e)[0]);
       };
       if (essai.cle) pushHistory(essai.cle);
-      const { openings, objects, ceiling, pendingJoin } = etat;
+      const { openings, objects, ceiling, pendingJoin, ecarte } = etat;
       set({
         pendingJoin,
+        ecarte,
         openings,
         objects,
         ceiling,
@@ -12524,6 +12555,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // fenêtre, à la hauteur de la plaque, l'allège est du mur plein.
       let x = snapToMasonry(pleinsPour(hauteurA(vise)), vise, spec.w / 2, face.len);
       f.height = hauteurA(x);
+      const dansLeCaisson = entames(creux, vise, hauteurA(vise), spec.w, spec.h).some((c) => c.caisson);
       /*
         SOUS UNE MÊME PLAQUE, SEULEMENT CE QUI S'Y MET — revue « Nicolas » : la
         prise 20 A du four, posée sur la prise de crédence, passait sans un mot
@@ -12566,6 +12598,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // L'écran de face proposera le côté, ou de recentrer l'ensemble :
         // on range d'abord pour que rien ne se superpose, on demande ensuite.
         pendingJoin: group && voisin ? { moved: id, base: voisin.id } : null,
+        ecarte: dansLeCaisson ? id : null,
         dirty: true,
       });
       return id;
@@ -12702,6 +12735,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ),
           // Le bandeau de la plaque s'ouvre : l'autre côté, ou « Séparer ». Une plaque entière, elle, a déjà son ordre.
           pendingJoin: voisin && siens.size === 1 ? { moved: id, base: voisin.id } : null,
+          ...(la !== 'plein' && bloc.some(({ s }) => entames(creux, s.x, s.y, FIXTURES[s.kind].w, FIXTURES[s.kind].h).some((c) => c.caisson)) ? { ecarte: id } : {}),
           dirty: true,
         });
       } finally {
@@ -12787,6 +12821,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }
       const centre = (x0 + x1) / 2 + dx;
       const cale = pleins(dy).length > 0 && largeur <= face.len ? snapToMasonry(pleins(dy), centre, largeur / 2, face.len) : centre;
+      const ecarte = Math.abs(cale - centre) > 0.005 && entames(creux, centre, (y0 + y1) / 2 + dy, largeur, hauteur).some((c) => c.caisson);
       if (cale !== centre) dx += cale - centre;
 
       pushHistory(`fixture:${f.group ?? id}`);
@@ -12801,11 +12836,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               }
             : o,
         ),
+        ecarte: ecarte ? id : null,
         dirty: true,
       });
     },
 
     clearPendingJoin: () => set({ pendingJoin: null }),
+    clearEcarte: () => set({ ecarte: null }),
 
     setNorth: (deg) => {
       pushHistory('north');
@@ -13642,6 +13679,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       );
       set({
         fixtures: st.fixtures.map((o) => nouvelles.get(o.id) ?? o),
+        ecarte: entames(creux, vise, (bas + haut) / 2, largeur, haut - bas).some((c) => c.caisson) ? id : null,
         dirty: true,
       });
       get().rangerLAppareil(id);
@@ -13784,6 +13822,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           st.ceiling.filter((c) => c.roomId !== roomId),
         ),
         pendingJoin: null,
+        ecarte: null,
         dirty: true,
       });
       return muraux.size + plafond;
@@ -19501,6 +19540,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         existant: save.existant ?? null,
         reperes,
         pendingJoin: null,
+        ecarte: null,
         // L'arrivage appartient au scan qui vient de finir : ouvert sur un
         // autre dossier, le popup proposerait d'y intégrer les meubles
         // d'un autre logement.
@@ -19779,6 +19819,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         etageEnCours: null,
         panne: null,
         pendingJoin: null,
+        ecarte: null,
         // Et le chiffrage : gardé, celui d'un chantier s'écrirait dans le dossier du suivant.
         devis: null,
       });

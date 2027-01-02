@@ -100,6 +100,7 @@ import {
   wallToRooms,
 } from '../geometry/nfc15100';
 import { creuxDuMur, entames } from '../geometry/murPlein';
+import { phraseDuCaisson } from '../geometry/ecarterDuCaisson';
 import { credencesDeFace } from '../geometry/credenceDeFace';
 import { assignOpenings } from '../geometry/scene3d';
 import { empriseDuCoffre } from '../geometry/floorplan';
@@ -288,6 +289,8 @@ export function WallElevation({
   const ceiling = useScanStore(s => s.ceiling);
   const setFixtureUsage = useScanStore(s => s.setFixtureUsage);
   const pendingJoin = useScanStore(s => s.pendingJoin);
+  const ecarte = useScanStore(s => s.ecarte);
+  const clearEcarte = useScanStore(s => s.clearEcarte);
   const objects = useScanStore(s => s.objects);
   const photosRangees = useScanStore(s => s.photos);
   /*
@@ -751,7 +754,12 @@ export function WallElevation({
   const finirLeGeste = (id: string, depuis?: { x: number; y: number }) => {
     const f = telQuIci(id);
     // Touché, pas déplacé : rien n'a changé, rien ne se range.
-    if (!f || !face || (depuis && Math.hypot(faceX(face, f.along) - depuis.x, f.height - depuis.y) < 1e-6)) return;
+    if (!f || !face || (depuis && Math.hypot(faceX(face, f.along) - depuis.x, f.height - depuis.y) < 1e-6)) {
+      // Glissé dans le caisson, il est revenu où il était : on dit pourquoi, il n'y a rien à annuler.
+      if (useScanStore.getState().ecarte !== id) return;
+      clearEcarte();
+      return dire('La porte rentre dans le mur ici.');
+    }
     const la = surLui(st => st.rangerLAppareil(id, { depuis }));
     if (la) haptic(la === 'plein' ? 'butee' : 'accroche');
     const { fixtures: tous, pendingJoin: bandeau } = useScanStore.getState();
@@ -943,6 +951,14 @@ export function WallElevation({
       centre: false,
     });
   }, [pendingJoin, face, fixtures, wall, clearPendingJoin]);
+
+  /** Posé ou lâché là où la porte rentre dans le mur, l'appareil s'est mis à côté : on le dit une fois le doigt levé. */
+  useEffect(() => {
+    const lui = ecarte && !traine ? fixtures.find(f => f.id === ecarte && f.wallId === wallId) : undefined;
+    if (!lui) return;
+    clearEcarte();
+    dire(phraseDuCaisson([lui]), true);
+  }, [ecarte, traine, fixtures, wallId, clearEcarte]);
 
   /**
    * LES MEUBLES QUI SE TIENNENT DEVANT CE MUR.
@@ -2530,6 +2546,8 @@ export function WallElevation({
                     onPress={() => {
                       dire(null);
                       haptic('leger');
+                      // L'ensemble que ce geste venait de former se défait avec lui : ses réglages n'ont plus d'objet.
+                      setFusion(null);
                       useScanStore.getState().undo();
                     }}
                   >

@@ -32,6 +32,7 @@ import {
   type CeilingKind,
 } from './ceiling';
 import { pointInPolygon } from './appearance';
+import { creuxDepuisA, entames } from './murPlein';
 import { dejaCables, numeroter, repartirSousLesGardes, sansDeplacer, type Reperes } from './reperes';
 import { RANGEES_MIN } from './existant';
 import { auPluriel, MODULES_IG, MODULES_PAR_RANGEE, organesDuTableau, RANGEES_MAX, tailleDuCoffret, type TailleDuCoffret } from './coffret';
@@ -2101,6 +2102,7 @@ export function constatsDePose(
 ): ElecIssue[] {
   const out: ElecIssue[] = [];
   const parId = new Map(walls.map((w) => [w.id, w]));
+  const galandage = openings.some((o) => o.modele === 'galandage');
   const dansUnePiece = (q: Pt) =>
     rooms.some(
       (r) => r.outline && r.outline.length > 2 && pointInPolygon(q, r.outline),
@@ -2186,6 +2188,18 @@ export function constatsDePose(
         });
         break;
       }
+    }
+    // Le côté où une porte à galandage se range : le mur y est creux, du sol au linteau.
+    if (galandage && entames(creuxDepuisA(w, walls, openings), f.along, f.height, FIXTURES[f.kind].w, FIXTURES[f.kind].h).some((c) => c.caisson)) {
+      out.push({
+        code: 'pose',
+        fixtureId: f.id,
+        severity: 'alerte',
+        message: `${nom} : posé là où la porte rentre dans le mur`,
+        regle:
+          'Le panneau d’une porte à galandage coulisse dans un caisson, du sol ' +
+          'au linteau : aucune boîte n’y tient. Décalez l’appareil à côté.',
+      });
     }
   }
   return out;
