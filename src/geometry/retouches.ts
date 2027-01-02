@@ -189,7 +189,7 @@ export function memeBattant(o: WallSeg, avant: WallSeg, piecesAvant: readonly Ro
 }
 
 /** Ce qu'on règle sur un mur sans le bouger. */
-const REGLAGES_DU_MUR = ['height', 'epaisseur', 'nature', 'natureDevinee', 'color'] as const;
+const REGLAGES_DU_MUR = ['height', 'hauteurAPart', 'avantLePlafond', 'epaisseur', 'nature', 'natureDevinee', 'color'] as const;
 
 /** Les murs : hauteur, épaisseur, nature et teinte choisies passent au mur neuf de la même place. */
 export function mursRetouches<W extends WallSeg>(rendu: PlanRendu | undefined, ici: readonly WallSeg[], venus: readonly W[], cale: Cale, bruts?: Bruts): W[] {

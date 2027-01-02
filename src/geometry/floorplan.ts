@@ -279,6 +279,22 @@ export interface WallSeg {
    * et le premier choix de l'utilisateur l'efface.
    */
   natureDevinee?: boolean;
+  /** SA HAUTEUR A ÉTÉ CHOISIE POUR LUI SEUL (`setWallHeight`) : plus bas que le plafond, il n'en suit plus les changements. */
+  hauteurAPart?: boolean;
+  /** Ce qu'il mesurait avant qu'un plafond baissé ne le fasse céder (voir `sousLePlafond`). */
+  avantLePlafond?: AvantLePlafond;
+}
+
+/**
+ * CE QU'UNE CHOSE MESURAIT avant qu'un plafond ne la fasse céder : sa hauteur,
+ * son bas au-dessus du sol. `mis` est ce que l'app en a fait : si la chose n'y
+ * est plus, c'est que la personne l'a réglée depuis, et l'ancienne mesure ne
+ * vaut plus rien.
+ */
+export interface AvantLePlafond {
+  h: number;
+  bas: number;
+  mis: [number, number];
 }
 
 /**

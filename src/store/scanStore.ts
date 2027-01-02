@@ -287,7 +287,8 @@ import { accoleesAuMur, dUnSeulTenant, enMorceaux, ligneDuMur, longueurDuMur, mu
 import { coteQuiSeTire, courseDuBord, rectangleDe, retaillerUnBord, seChevauchent, type Axe } from '../geometry/retailler';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
-import { bordsDuBalcon, estOccupe, estUnBalcon } from '../geometry/gardecorps';
+import { bordsDuBalcon, ceQuiNeTientPlus, estUnBalcon } from '../geometry/gardecorps';
+import { fauxPlafondsGardes, hauteurPropre, meublesSousLePlafond, mursSousLePlafond, rangerSousLePlafond } from '../geometry/sousLePlafond';
 import { ceQuiManque, coinsSurLesMurs, estACote, repasseSurLui } from '../geometry/surLeMur';
 import { aireSignee, contourCroise, JONCTION_DEPART_M, type Accroche } from '../geometry/traceMurs';
 import type { SurfaceTexture } from 'react-native-room-scan';
@@ -405,6 +406,8 @@ export interface RoomEntry {
    * aux murs partagés avec ses voisines. Voir `hauteurDeLaPiece`.
    */
   hauteur?: number;
+  /** La hauteur que la personne a tapée pour elle seule : « Tout le logement » ne la relève pas sans le dire (voir `fauxPlafondsGardes`). */
+  plafondChoisi?: number;
   /**
    * CE QUE LE SCAN A MESURÉ DE LA PIÈCE, au-delà de ses murs : son plafond
    * relevé au LiDAR (hauteurs, rampant, surface habitable) et la surface de
@@ -1527,25 +1530,6 @@ function roomIndexAt(p: { x: number; z: number }, outlines: Pt[][]): number {
 }
 
 /**
- * CE QUI EST ACCROCHÉ AU MUR DESCEND AVEC LUI.
- *
- * Abaisser un mur sans rien d'autre laisse une prise flottant DANS le
- * plafond et une porte qui dépasse du toit. Ni l'une ni l'autre ne se voit
- * sur le plan 2D — on ne s'en aperçoit qu'en élévation, ou au métré,
- * c'est-à-dire trop tard.
- *
- * LE RÉGLAGE PAR MUR LE FAISAIT, LE RÉGLAGE PAR PIÈCE NON. Le second posait
- * la hauteur sur ses murs et s'arrêtait là : abaisser une pièce de 2,50 à
- * 2,00 — un sous-sol, un comble aménagé, un plafond mal vu par RoomPlan —
- * laissait toutes les prises hautes et les portes entières dans un logement
- * qui ne les contenait plus. Trouvé en relisant les deux actions côte à
- * côte, après avoir ajouté « la même hauteur partout », qui héritait du
- * même silence. Un seul calcul, une seule correction, trois actions.
- *
- * On reçoit les murs dans leur hauteur NEUVE : c'est leur plafond qui sert
- * de règle, et leur sol qui reste où il est.
- */
-/**
  * LE CAISSON SOUS PLAFOND RESTE COLLÉ AU PLAFOND — quand la hauteur d'une
  * pièce change, ses caissons (voir `geometry/caisson`) remontent ou
  * descendent avec lui : leur dessus se pose au sol de ses murs plus la
@@ -1574,52 +1558,6 @@ function recollerLesCaissons(
     return { ...o, transform: t };
   });
   return change ? out : objects;
-}
-
-function rabattreSousLePlafond(
-  murs: WallSeg[],
-  fixtures: Fixture[],
-  openings: WallSeg[],
-  /**
-   * LE PLAFOND QU'UNE BAIE DOIT PASSER, quand il est plus bas que le mur —
-   * défaut relevé par l'agent testeur PLAN 2D : un mur MITOYEN garde la
-   * hauteur de la pièce voisine (voir `setRoomHeight`), et la porte qu'il
-   * porte, de 2,04 m, traversait le plafond du couloir baissé à 1,90 m. Une
-   * porte relie deux pièces : elle passe sous le plus bas des deux plafonds.
-   */
-  plafondDeLaBaie?: (w: WallSeg) => number,
-): { fixtures: Fixture[]; openings: WallSeg[] } {
-  const parId = new Map(murs.map((w) => [w.id, w]));
-  const murDe = new Map<string, WallSeg>();
-  for (const w of murs) {
-    // Les baies de SON niveau : une chambre de l'étage mise à 2,20 rabotait
-    // les fenêtres du séjour en dessous (revue « Léa »).
-    for (const o of openingsOn([w], openings.filter((x) => niveauDe(x) === niveauDe(w)))) murDe.set(o.id, w);
-  }
-  return {
-    fixtures: fixtures.map((f) => {
-      const w = parId.get(f.wallId ?? '');
-      if (!w) return f;
-      // C'est son AXE qu'on range, pas son bord : un appareil a une taille. Et il se compte DEPUIS LE SOL, pas dans le repère du relevé.
-      const demi = (FIXTURES[f.kind]?.h ?? 0.1) / 2;
-      const haut = w.height - demi;
-      if (f.height <= haut) return f;
-      return { ...f, height: Math.max(demi, haut) };
-    }),
-    openings: openings.map((o) => {
-      const w = murDe.get(o.id);
-      if (!w) return o;
-      const sol = w.yCenter - w.height / 2;
-      const base = o.yCenter - o.height / 2;
-      const plafond = sol + Math.min(w.height, plafondDeLaBaie?.(w) ?? w.height);
-      if (base + o.height <= plafond) return o;
-      // On rabat d'abord le linteau ; si l'allège elle-même est au-dessus
-      // du nouveau plafond, la baie redescend jusqu'au sol.
-      const h = Math.max(0.2, Math.min(o.height, plafond - base));
-      const b = Math.min(base, plafond - h);
-      return { ...o, height: h, yCenter: b + h / 2 };
-    }),
-  };
 }
 
 /**
@@ -4880,7 +4818,8 @@ export interface ScanState {
    * Le réglage par pièce reste juste, mais sur un T4 c'est huit fois le
    * même geste. Voir l'action pour ce qui suit, et ce qui ne suit pas.
    */
-  setAllRoomHeights: (height: number) => void;
+  /** `tout` : les faux plafonds choisis aussi. Rend ceux qu'elle a gardés, et leur hauteur. */
+  setAllRoomHeights: (height: number, tout?: boolean) => ReadonlyMap<string, number>;
   /**
    * La hauteur d'UN mur, sans toucher aux autres.
    *
@@ -8201,6 +8140,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(declaree ? { declaree: true } : {}),
         ...(kept?.peinture ? { peinture: kept.peinture } : {}),
         ...(kept?.hauteur ? { hauteur: kept.hauteur } : {}),
+        ...(kept?.plafondChoisi ? { plafondChoisi: kept.plafondChoisi } : {}),
         ...(kept?.sol ? { sol: kept.sol } : {}),
         ...(kept?.solTeinte ? { solTeinte: kept.solTeinte } : {}),
         ...(kept?.ambiance ? { ambiance: kept.ambiance } : {}),
@@ -11310,11 +11250,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const w = st.walls.find((x) => x.id === id);
       if (!w || w.type !== 'wall') return;
       if ((w.nature ?? null) === nature && !w.natureDevinee) return;
-      // Rien ne tient sur un garde-corps : ce que ce mur porte se retire d'abord.
-      if (nature === 'gardecorps' && estOccupe(w, st.openings, st.fixtures)) return;
+      // Rien ne tient sur un garde-corps : ce que ce mur porte s'en va avec lui, et un seul « Annuler » le rend (voir `ceQuiNeTientPlus`).
+      const partent = nature === 'gardecorps' ? ceQuiNeTientPlus(w, st) : null;
       // Un geste discret : chaque choix s'annule pour lui-même.
       pushHistory('natureMur');
       set({
+        ...(partent?.baies.size ? { openings: st.openings.filter((o) => !partent.baies.has(o.id)) } : {}),
+        ...(partent?.meubles.size ? { objects: st.objects.filter((o) => !partent.meubles.has(o.id)) } : {}),
+        ...(partent?.appareils.size ? sansLiensMorts(st.fixtures.filter((f) => !partent.appareils.has(f.id)), st.ceiling) : {}),
         walls: st.walls.map((x) => {
           if (x.id !== id) return x;
           const reste: WallSeg = { ...x };
@@ -13855,33 +13798,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const mitoyens = new Set(
         st.rooms.filter((r) => r.id !== roomId).flatMap((r) => (r.wallIds ?? []).filter((id) => ids.has(id))),
       );
-      const walls = st.walls.map((w) => {
-        if (!ids.has(w.id)) return w;
-        if (mitoyens.has(w.id) && w.height > height) return w;
-        return aCetteHauteur(w, height);
-      });
+      // Un muret, un mur réglé plus bas ne vont pas au plafond : ils restent (voir `sousLePlafond`).
+      const walls = mursSousLePlafond(st.walls, st.rooms, height, (w) => ids.has(w.id) && !(mitoyens.has(w.id) && w.height > height));
       const rooms = st.rooms.map((r) => {
         if (r.id !== roomId) return r;
-        const siens = walls.filter((w) => ids.has(w.id));
         // Tous ses murs à cette hauteur : la pièce n'a pas besoin de la sienne.
-        if (siens.every((w) => Math.abs(w.height - height) < 1e-6)) {
-          if (r.hauteur === undefined) return r;
-          const sans = { ...r };
-          delete sans.hauteur;
-          return sans;
-        }
-        return { ...r, hauteur: height };
+        const hauteur = hauteurPropre(r, walls.filter((w) => ids.has(w.id)), height);
+        return { ...sans(r, 'hauteur'), plafondChoisi: height, ...(hauteur === undefined ? {} : { hauteur }) };
       });
       // Les prises et les menuiseries de CES murs-là suivent leur plafond —
       // et une baie d'un mur mitoyen, celui de la pièce baissée.
-      const suite = rabattreSousLePlafond(
-        walls.filter((w) => ids.has(w.id)),
-        st.fixtures,
-        st.openings,
-        () => height,
-      );
-      // (`rabattreSousLePlafond` ne touche que les baies du niveau de chaque mur.)
-      const objects = recollerLesCaissons(st.objects, walls, rooms, (id) => (id === roomId ? height : null));
+      const pieceDe = pieceDesAppareils(st);
+      const suite = rangerSousLePlafond(walls.filter((w) => ids.has(w.id)), rooms, st.fixtures, st.openings, (f) => pieceDe.get(f.id));
+      const plafond = (id: string) => (id === roomId ? height : null);
+      const objects = meublesSousLePlafond(recollerLesCaissons(st.objects, walls, rooms, plafond), walls, rooms, plafond);
       set({ walls, rooms, ...suite, objects, dirty: true });
     }),
 
@@ -13904,8 +13834,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       (`setWallHeight`), et c'est le geste qu'on fait APRÈS avoir posé la
       hauteur du logement.
     */
-    setAllRoomHeights: (height) => {
-      if (!(height > 1) || height > 6) return;
+    setAllRoomHeights: (height, tout = false) => {
+      if (!(height > 1) || height > 6) return new Map();
       const st = get();
       // Rien à changer, rien à annuler : un pas d'historique pour rien est
       // une annulation qui ne défait rien, et le geste paraît perdu.
@@ -13915,21 +13845,37 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         niveau a son plancher.
       */
       const n = st.niveauCourant;
-      const ici = (w: WallSeg) => niveauDe(w) === n;
-      if (st.walls.every((w) => !ici(w) || Math.abs(w.height - height) < 1e-6)) return;
-      pushHistory('height');
-      const walls = st.walls.map((w) => (ici(w) ? aCetteHauteur(w, height) : w));
-      const suite = rabattreSousLePlafond(walls.filter(ici), st.fixtures, st.openings);
-      // Tout le niveau à la même hauteur : les faux plafonds de ses pièces s'effacent.
+      /*
+        CE QU'ON A CHOISI PLUS BAS LE RESTE — règle du patron (02/01/2027) :
+        le faux plafond de la salle de bains s'effaçait, un muret de 1,10 m
+        montait au plafond. Les murs d'un faux plafond restent, sauf ceux
+        qu'il partage avec une pièce qui monte.
+      */
+      const gardees = tout ? new Map<string, number>() : fauxPlafondsGardes(st.walls, st.rooms, n, height);
+      const change = (r: RoomEntry) => niveauDe(r) === n && !gardees.has(r.id);
+      const suit = (w: WallSeg) => {
+        if (niveauDe(w) !== n) return false;
+        const siennes = st.rooms.filter((r) => r.wallIds?.includes(w.id));
+        return siennes.length === 0 || siennes.some(change);
+      };
+      const walls = mursSousLePlafond(st.walls, st.rooms, height, suit);
       const rooms = st.rooms.map((r) => {
-        if (r.hauteur === undefined || niveauDe(r) !== n) return r;
-        const sans = { ...r };
-        delete sans.hauteur;
-        return sans;
+        if (!change(r)) return r;
+        const siens = walls.filter((w) => r.wallIds?.includes(w.id));
+        const hauteur = siens.length > 0 ? hauteurPropre(r, siens, height) : undefined;
+        if (r.hauteur === hauteur && r.plafondChoisi === undefined) return r;
+        return { ...sans(sans(r, 'hauteur'), 'plafondChoisi'), ...(hauteur === undefined ? {} : { hauteur }) };
       });
-      const duNiveau = new Set(st.rooms.filter((r) => niveauDe(r) === n).map((r) => r.id));
-      const objects = recollerLesCaissons(st.objects, walls, rooms, (id) => (duNiveau.has(id) ? height : null));
+      const memePlafond = st.rooms.every((r, i) => r.hauteur === rooms[i].hauteur);
+      if (memePlafond && walls.every((w, i) => w === st.walls[i])) return gardees;
+      pushHistory('height');
+      const pieceDe = pieceDesAppareils(st);
+      const suite = rangerSousLePlafond(walls.filter(suit), rooms, st.fixtures, st.openings, (f) => pieceDe.get(f.id));
+      const duNiveau = new Set(st.rooms.filter(change).map((r) => r.id));
+      const plafond = (id: string) => (duNiveau.has(id) ? height : null);
+      const objects = meublesSousLePlafond(recollerLesCaissons(st.objects, walls, rooms, plafond), walls, rooms, plafond);
       set({ walls, rooms, ...suite, objects, dirty: true });
+      return gardees;
     },
 
     ajouterCaisson: (wallId, roomId) => {
@@ -14017,10 +13963,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       pushHistory(`wallHeight:${wallId}`);
       // Le sol reste où il est : c'est le plafond qui monte ou descend.
       const sol = wall.yCenter - wall.height / 2;
-      const neuf = { ...wall, height, yCenter: sol + height / 2 };
-      // Prises et menuiseries suivent : voir `rabattreSousLePlafond`, qui
+      // Choisie pour lui seul : plus bas que le plafond, il n'en suit plus les changements.
+      const neuf: WallSeg = { ...sans(wall, 'avantLePlafond'), height, yCenter: sol + height / 2, hauteurAPart: true };
+      // Prises et menuiseries suivent : voir `rangerSousLePlafond`, qui
       // sert aussi au réglage par pièce et à celui de tout le logement.
-      const suite = rabattreSousLePlafond([neuf], st.fixtures, st.openings);
+      const pieceDe = pieceDesAppareils(st);
+      const suite = rangerSousLePlafond([neuf], st.rooms, st.fixtures, st.openings, (f) => pieceDe.get(f.id));
       set({
         walls: st.walls.map((w) => (w.id === wallId ? neuf : w)),
         ...suite,
@@ -14476,6 +14424,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ...(garde?.declaree ? { declaree: true } : {}),
           ...(garde?.peinture ? { peinture: garde.peinture } : {}),
           ...(garde?.hauteur ? { hauteur: garde.hauteur } : {}),
+          ...(garde?.plafondChoisi ? { plafondChoisi: garde.plafondChoisi } : {}),
           ...(garde?.sol ? { sol: garde.sol } : {}),
           ...(garde?.solTeinte ? { solTeinte: garde.solTeinte } : {}),
           ...(garde?.ambiance ? { ambiance: garde.ambiance } : {}),
