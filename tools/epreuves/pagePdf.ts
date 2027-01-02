@@ -31,7 +31,7 @@ export function lireLaFeuille(flux: string): FeuillePdf {
       if (!mot.trim()) return;
       const [corps, gras, c, s, x, y] = [+t[2], t[1] === 'F2', +t[6], +t[7], +t[8], +t[9]];
       const l = largeurDuTexte(mot, corps, gras);
-      const [bas, haut] = [/[gjpqyç,;()]/.test(mot) ? -0.2 * corps : 0, 0.72 * corps];
+      const [bas, haut] = [/[gjpqyç;()]/.test(mot) ? -0.2 * corps : /,/.test(mot) ? -0.14 * corps : 0, 0.72 * corps];
       const coins = [[0, bas], [l, bas], [0, haut], [l, haut]].map(([u, v]) => ({ x: x + c * u - s * v, y: y + s * u + c * v }));
       const [xs, ys] = [coins.map((p) => p.x), coins.map((p) => p.y)];
       f.mots.push({
