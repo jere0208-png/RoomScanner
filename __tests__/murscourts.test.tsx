@@ -81,15 +81,6 @@ const doigt = (ms: number, ...chemin: Px[]) => {
   act(() => zone().props.onPressOut(evt(chemin[chemin.length - 1])));
 };
 const coins = () => st().traceEnCours?.coins ?? [];
-/** Les coins posés, à l'écran, à un point près. */
-const attendre = (...ou: Px[]) => {
-  expect(coins()).toHaveLength(ou.length);
-  coins().forEach((c, i) => {
-    const q = px(c);
-    expect(Math.hypot(q[0] - ou[i][0], q[1] - ou[i][1])).toBeLessThan(1.5);
-  });
-};
-
 
 const long = () => { const [a, b] = coins(); return Math.hypot(b.x - a.x, b.z - a.z); };
 
