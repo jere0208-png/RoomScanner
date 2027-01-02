@@ -84,7 +84,7 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 - **Avant main** : suite verte et les cinq superviseurs d'accord sur le MÊME état.
 - **Votes 54 à 75 tranchés.** 72 : « Visez la porte de la pièce d'avant ». 73 à 75 : l'existant reste.
 - **À voter** : trait tracé à quelques cm d'un mur ; copie d'un gros meuble dans une pièce pleine ; « tv » ; les quatre règles du doigt ; « Ajouter un meuble » en carte flottante.
-- **À faire** : « Hauteur » sur un mur plein ; lâcher d'un coin et ouverture du catalogue (vitesse) ; « menuiseries » dans l'aperçu et le PDF ; yeux neufs ; noms des meubles au DXF et au tableur.
+- **À faire** : « Hauteur » sur un mur plein ; lâcher d'un coin et ouverture du catalogue (vitesse) ; yeux neufs.
 - **Réservé au patron** : joindre le plan d'avant réparation aux diagnostics ? (rien de plus n'est envoyé en attendant) ; compte, prix, essai gratuit, serveur, publication.
 - **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) et `COFFRES_LUS.poser` restent éteints.
 - Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`, `tour/refend-epais`, `tour/doublage`, `tour8/candidate`, `tour8/cuisine-vraie-2`, `tour8/mur-doute`, `tour8/recalage`, `tour8/coffre-du-mur`.
@@ -107,6 +107,13 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
   7. Plan provisoire : ni le DXF ni la page de garde du PDF ne le disent ; sur la feuille, les cotes de deux pièces voisines peuvent se chevaucher. « Refaire cette pièce » reste au singulier pour plusieurs pièces.
   8. Rien de tout cela n'a tourné sur un vrai iPhone.
 
+### Documents clairs, où reprendre (`tour8/exports-clairs`, 02/01/2027)
+- **Fait** (épreuve `exportsclairs`) : noms des meubles au DXF (calque `ECHOPLAN-MEUBLES-NOMS`) et au tableur (« MEUBLES », du niveau affiché) ; « portes et fenêtres » partout au dossier ; `aDeuxVantaux` ne croit plus un `vantaux: 2` resté sur une porte qui glisse de moins de 1,05 m ; murs de face : nom entier, plus petit puis debout, baie étroite sur deux lignes ; WC : nom entre ses murs au PDF, cotes séparées au DXF ; un L ne s'écrit plus « 6,10 × 5,00 m ».
+- **Deux étages, mêmes noms** : tout ce qui parle de la maison entière passe par `nomsDansLaMaison` (« Chambre (R+1) ») ; avant, la « Chambre » du haut devenait « Chambre 2 », le nom d'une autre.
+- **Méthode** : DXF relu par `ezdxf` et dessiné, hors du dépôt ; PDF en images, avant et après, sur une copie figée des sources (le banc se rebâtit quand elles changent).
+- **Reste** : au plan d'un WC, les numéros 13 et 14 touchent les cotes de la porte ; une porte d'entrée s'appelle « Porte » sur son mur de face, « Porte d'entrée » au tableau ; au DXF, un petit meuble barré par une cote n'a pas de nom.
+- **À voter** : portes et fenêtres au tableur ; « cour. 100 m » écrit « couronne de 100 m » ; lampes dans la légende du PDF simple.
+
 ### Exports, où reprendre (`tour8/exports-3`, 31/12/2026)
 - **Fait et vu en image** : page de garde ; unifilaire sur plusieurs feuilles ; gaines par niveau ; métré et menuiseries réunis si le logement est petit ; légende commune des élévations par deux ; grand plan en ensemble et zones (1:50 ou 1:75), gaines et tirage compris ; DXF en pièce étroite ; titre et m² sur l'image 3D. Épreuve : `exportsrestes`.
 - **Images regardées en grand** : l'exemple et le même « chargé » (la proposition d'éclairage la plus fournie de chaque pièce, volets, nord, note, mesure), en dossier d'électricien : plan, métré, unifilaire, gaines, toutes les élévations, liste du matériel, DXF, images. PDF clair du plan chargé et de la maison à étage aussi. Pas encore : dossier d'électricien de la maison, trente pièces après la dernière réunion.
@@ -115,7 +122,7 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
   2. Plan des gaines : retirer les cotes des lampes et les mesures (déjà au plan coté) ; le plan passerait au 1:50 avec le tirage à part.
   3. Plan coté : « ×3 », « FO », « ×3 » l'un sur l'autre au-dessus du four ; « ×2 » sur un spot de la chambre.
   4. DXF chargé : « Point lumineux DCL » et « Spot encastré » écrits à chaque lampe, sur le nom du séjour et sur les points ; « Bureau », « Entrée » encore serrés, « Interrupteur » de l'entrée dans le mur.
-  5. Murs de face : meubles étroits sans nom, ou coupés (« Réfrigér… », « Table… ») : réduire le corps, puis écrire debout. Le symbole tombe sous sa ligne de hauteur ; ronds blancs visibles sur le mur teinté.
+  5. Murs de face : le symbole tombe sous sa ligne de hauteur ; ronds blancs visibles sur le mur teinté.
   6. Repères « C10 » à « C12 » plus larges que leur losange. « VMC — » sans pièce à l'unifilaire.
   7. L'exemple (8,48 × 6,48 m) sort au 1:75 dans une feuille à moitié vide ; la maison, de même taille, est tournée et sort au 1:50. Comprendre pourquoi l'un tourne et pas l'autre.
   8. Image du plan en 2D : ni titre, ni note entière (coupée au bord) ; la 3D, elle, a son titre.
@@ -267,8 +274,6 @@ Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois
   - « Ajouter un mur » : un mur et un plus. « Scanner un étage de plus » : la flèche double. « Modifier » une prise : le crayon. « Couleur » d'une porte : le pinceau. Un étage qui existe : la maison sans plus. Jamais « pièce(s) ».
   - **À faire, retenu, rien de codé** :
     - « Tracer des murs » se lit « gomme » (trois voix sur trois). Dessin prêt, à voter : un angle de mur et un crayon. `M3.8 2.5H20.2A1.3 1.3 0 0 1 21.5 3.8V5.7A1.3 1.3 0 0 1 20.2 7H7V20.2A1.3 1.3 0 0 1 5.7 21.5H3.8A1.3 1.3 0 0 1 2.5 20.2V3.8A1.3 1.3 0 0 1 3.8 2.5ZM17.4 10.6 20.9 14.1 14.3 20.7 9.9 21.6 10.8 17.2ZM18.4 9.6 19 9A2.47 2.47 0 0 1 22.5 12.5L21.9 13.1Z`
-    - DXF : le nom de chaque meuble sur un calque à part (`ECHOPLAN-MEUBLES-NOMS`), écrit en dernier dans `buildDxf`, le long du meuble et dedans, plus petit s'il le faut, jamais sur un texte (`ecrits`) ni une cote (`traits`) ; sans place, rien. Passer `avecSonNom(objects, solDesMurs(walls), rooms)` depuis `ResultScreen`. Le symbole des meubles reconnus y est déjà.
-    - Tableur : section « MEUBLES » après le métré, même sans le mode Électricité (`buildMetreCsv`) : pièce, meuble, largeur, profondeur, hauteur, hauteur du dessous. Ni prix ni liste d'achats. Pas de section quand il n'y a aucun meuble.
     - « Fiche de la pièce » et « Cette pièce seulement » portent encore la maison avec un plus.
 - **Déjà faits** : caméra gardée d'une pièce à l'autre ; phrase du bas de l'accueil ; scan interrompu annoncé ; meubles posés à la suite.
 - **Défaut, à traiter à part** : assemblage refusé par l'iPhone, la copie de secours garde tous les passages du même repère, la fin normale n'en garde qu'un (`RoomScanManager.swift`, `livrerSiPret`). Simulation d'abord, essai iPhone ensuite.

@@ -50,7 +50,7 @@ const SOMMAIRE: FeuilleDuDossier[] = [
   { genre: 'garde', titre: 'Page de garde' },
   { genre: 'plan', titre: 'Plan coté' },
   { genre: 'metre', titre: 'Métré' },
-  { genre: 'menuiseries', titre: 'Menuiseries' },
+  { genre: 'menuiseries', titre: 'Portes et fenêtres' },
 ];
 
 let arbre: TestRenderer.ReactTestRenderer | null = null;
