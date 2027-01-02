@@ -22,6 +22,8 @@ import { Polygon, Text as SvgText } from 'react-native-svg';
 import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor, type VuePlan } from '../src/components/FloorplanEditor';
 import { encombrement } from '../src/geometry/cotes';
+import { roomParts } from '../src/geometry/floorplan';
+import { murEntier, type MurEntier } from '../src/geometry/murEntier';
 import { useScanStore } from '../src/store/scanStore';
 import { aLEcran, encreDe } from '../tools/epreuves/feuille';
 
@@ -40,11 +42,12 @@ afterEach(() => {
 
 const RIEN = () => {};
 const MARGES = { haut: 48, bas: 170 };
-const plan = (vue: VuePlan, choisi: string | null) => (
+const plan = (vue: VuePlan, choisi: string | null, partieDe: MurEntier | null = null) => (
   <FloorplanEditor
     showMeasures
     editable
     selectedWallId={choisi}
+    partieDe={partieDe}
     onSelectWall={RIEN}
     vueInitiale={vue}
     marges={MARGES}
@@ -143,7 +146,8 @@ describe('le mur choisi', () => {
   });
 });
 
-describe('le retour choisi', () => {
+/** « Une partie » d'un mur se demande ; l'appui choisit alors le bout sous le doigt. */
+describe('le bout de mur choisi', () => {
   it('écrit sa longueur à côté des autres cotes, pas dessus', () => {
     const fautes: string[] = [];
     let essais = 0;
@@ -151,13 +155,25 @@ describe('le retour choisi', () => {
     for (const [nom, vue] of [['loin', DE_LOIN], ['près', DE_PRES]] as const) {
       const t = monter(vue);
       const avant = cotes(t).length;
-      const retours = () => t.root.findAllByType(Polygon).filter((p) => typeof p.props.onLongPress === 'function');
-      for (let i = 0; i < retours().length; i++) {
-        act(() => retours()[i].props.onPress());
+      const parts = roomParts(st().walls, st().rooms);
+      const bouts = () => t.root.findAllByType(Polygon).filter((p) => p.props.accessibilityLabel === 'Une partie de ce mur');
+      const hote = t.root.findAllByType(View).find((n) => typeof n.props.onTouchStart === 'function')!;
+      const suite = st().walls.flatMap((w) => {
+        act(() => t.update(plan(vue, null, murEntier(st().walls, parts, w.id))));
+        return bouts().map((_, i) => ({ w, i }));
+      });
+      for (const { w, i } of suite) {
+        act(() => t.update(plan(vue, null)));
+        act(() => t.update(plan(vue, null, murEntier(st().walls, parts, w.id))));
+        const bout = bouts()[i];
+        const pts = String(bout.props.points).split(' ').map((q) => q.split(',').map(Number));
+        const m = aLEcran(bout, { x: pts.reduce((v, q) => v + q[0], 0) / pts.length, y: pts.reduce((v, q) => v + q[1], 0) / pts.length });
+        act(() => hote.props.onTouchStart({ nativeEvent: { pageX: m.x, pageY: m.y, locationX: m.x, locationY: m.y, touches: [1] } }));
+        act(() => bouts()[i].props.onPress());
         const apres = cotes(t);
         expect(apres.length).toBe(avant + 1);
         essais++;
-        superposees(apres).forEach((f) => fautes.push(`${nom} n°${i} : ${f}`));
+        superposees(apres).forEach((f) => fautes.push(`${nom} ${w.id} n°${i} : ${f}`));
         // Repassée sur la sienne, elle se peint APRÈS : dessous, on lisait
         // « 0,33 » en gris au milieu de son propre « 0,33 m » en bleu.
         const k = apres.findIndex((q) => apres.some((r) => r !== q && r.texte === `${q.texte} m` && Math.hypot(r.x - q.x, r.y - q.y) < 2));
