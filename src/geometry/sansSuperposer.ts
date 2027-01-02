@@ -2,10 +2,11 @@
  * DEUX APPAREILS NE SE SUPERPOSENT JAMAIS EN SILENCE — glissée sur une autre, une
  * prise se posait exactement dessus : deux au métré, une seule au mur (02/01/2027).
  *
- * LE PLUS LOGIQUE, POUR UN ÉLECTRICIEN. À la même hauteur, ils passent sous une
- * même plaque : double, triple, quadruple, au bout de l'ensemble le plus proche du
- * doigt. Sinon (un circuit spécialisé, un tableau, une plaque déjà pleine, une
- * autre hauteur), la place libre la plus proche, à la hauteur choisie.
+ * LE PLUS LOGIQUE, POUR UN ÉLECTRICIEN. À la même hauteur, deux du même genre
+ * (des prises, RJ45 et TV compris ; ou des interrupteurs) passent sous une même
+ * plaque : double, triple, quadruple, au bout de l'ensemble le plus proche du doigt.
+ * Sinon (une prise et un interrupteur, un circuit spécialisé, un tableau, une
+ * plaque déjà pleine, une autre hauteur), la place libre la plus proche, à la hauteur choisie.
  */
 import { ENTRAXE, FIXTURES, overlaps, PLAQUE, type FixtureKind } from './electrical';
 
@@ -24,6 +25,10 @@ export const POSTES_MAX = 4;
 const SOUS_UNE_PLAQUE = new Set<FixtureKind>(['prise', 'rj45', 'tv', 'inter', 'va', 'poussoir', 'variateur', 'volet', 'interGeneral']);
 /** Un mécanisme simple, qui partage sa plaque. Le 20 A, le 32 A, le tableau, une plaque toute faite ont la leur. */
 export const partageSaPlaque = (kind: FixtureKind): boolean => SOUS_UNE_PLAQUE.has(kind);
+
+const COMMANDES = new Set<FixtureKind>(['inter', 'va', 'poussoir', 'variateur', 'volet', 'interGeneral']);
+/** Une prise et un interrupteur ne partagent pas leur plaque : chacun la sienne, côte à côte (choix voté). */
+const memeGenre = (l: SurLaFace[]): boolean => l.every((o) => COMMANDES.has(o.kind) === COMMANDES.has(l[0].kind));
 
 export interface Rangement {
   /** De combien le bloc se décale. */
@@ -75,6 +80,7 @@ export function rangerSansSuperposer(v: FaceARanger): Rangement | 'plein' | null
     const aPlat = (l: SurLaFace[]) => l.every((o) => Math.abs(o.y - l[0].y) < 0.005);
     const ensemble =
       [...plaque, ...v.bloc].every((o) => partageSaPlaque(o.kind)) &&
+      memeGenre([...plaque, ...v.bloc]) &&
       plaque.length + v.bloc.length <= POSTES_MAX &&
       aPlat(plaque) &&
       aPlat(v.bloc) &&

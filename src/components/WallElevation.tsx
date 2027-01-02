@@ -217,7 +217,7 @@ function nomDansSaSilhouette(nom: string, dessus: number, large: number, haut: n
 }
 
 import { INTERLIGNE, placerLesNoms, placerLeNomDeLaBaie, type Silhouette } from '../geometry/nomsDeFace';
-import { taillesDesAppareils } from '../geometry/tailleDesAppareils';
+import { dessinDesAppareils } from '../geometry/tailleDesAppareils';
 import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
 import { lireCentimetres } from '../ui/saisieCote';
@@ -665,7 +665,7 @@ export function WallElevation({
     Un tableau, lui, est assez grand pour garder l'échelle du mur.
 
     ET JAMAIS SUR LA VOISINE, ni sur toute la crédence — voir
-    `taillesDesAppareils`. Hors du mode Électricité, rien ne se saisit : on
+    `dessinDesAppareils`. Hors du mode Électricité, rien ne se saisit : on
     regarde son mur, et quatorze points suffisent à reconnaître une prise.
   */
   const vise = modeElec ? 32 : 14;
@@ -702,13 +702,14 @@ export function WallElevation({
     }
     const ou = (pose: PoseDAppareil) => ({ x: originX + pose.x * scale, y: originY - pose.y * scale });
     // Un luminaire se juge à son grand côté : une barre de miroir garde sa longueur.
-    const tailles = taillesDesAppareils(
+    const places = dessinDesAppareils(
       vues.map(({ pose, tour }) => ({ ...ou(pose), ...tour, cote: pose.genre === 'applique' ? Math.max(tour.w, tour.h) : Math.min(tour.w, tour.h) })),
       scale,
       vise,
     );
-    vues.forEach(({ pose, tour }, i) => {
-      const k = tailles[i];
+    vues.forEach(({ pose: auMur, tour }, i) => {
+      const { k, x } = places[i];
+      const pose = { ...auMur, x: (x - originX) / scale };
       const doigt = pose.genre === 'applique' ? vise : 0;
       d.push({ pose, k });
       const { x: ox, y: oy } = ou(pose);

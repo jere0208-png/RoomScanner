@@ -39,3 +39,36 @@ export function taillesDesAppareils(vus: readonly AppareilVu[], echelle: number,
     return k;
   });
 }
+
+/** Deux plaques posées l'une contre l'autre : moins de ce jour entre elles, en centimètres. */
+const CONTRE = 1;
+/** Une plaque de quatre postes, la plus large qu'on agrandisse d'un bloc : au-delà, la rangée couvrirait la crédence. */
+const QUATRE_POSTES = 30;
+
+/**
+ * OÙ ET DE QUELLE TAILLE CHACUN SE DESSINE. Une prise contre un interrupteur a sa
+ * plaque à elle : sans ce détour, aucune des deux ne pouvait grandir, et le couple
+ * tenait en quinze points. Elles grandissent ensemble, autour de leur milieu.
+ */
+export function dessinDesAppareils(vus: readonly AppareilVu[], echelle: number, vise: number): { x: number; k: number }[] {
+  const rangees: number[][] = [];
+  const ordre = vus.map((_, i) => i).sort((i, j) => Math.round(vus[i].y - vus[j].y) || vus[i].x - vus[j].x);
+  const bloc = (ids: readonly number[]): AppareilVu => {
+    if (ids.length === 1) return vus[ids[0]];
+    const bord = (s: 1 | -1) => ids.map((i) => vus[i].x + (s * vus[i].w * echelle) / 200);
+    const [x0, x1] = [Math.min(...bord(-1)), Math.max(...bord(1))];
+    return { x: (x0 + x1) / 2, y: vus[ids[0]].y, w: ((x1 - x0) * 100) / echelle, h: Math.max(...ids.map((i) => vus[i].h)), cote: Math.min(...ids.map((i) => vus[i].cote)) };
+  };
+  for (const i of ordre) {
+    const avec = rangees[rangees.length - 1];
+    const d = avec && vus[avec[avec.length - 1]];
+    const jour = d ? ((vus[i].x - d.x) * 100) / echelle - (vus[i].w + d.w) / 2 : Infinity;
+    if (d && Math.abs(d.y - vus[i].y) < 1e-6 && jour > -0.01 && jour < CONTRE && bloc([...avec, i]).w <= QUATRE_POSTES) avec.push(i);
+    else rangees.push([i]);
+  }
+  const blocs = rangees.map(bloc);
+  const k = taillesDesAppareils(blocs, echelle, vise);
+  const rendu: { x: number; k: number }[] = [];
+  rangees.forEach((ids, r) => ids.forEach((i) => (rendu[i] = { x: blocs[r].x + ((vus[i].x - blocs[r].x) * k[r]) / echelle, k: k[r] })));
+  return rendu;
+}
