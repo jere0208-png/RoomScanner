@@ -241,6 +241,7 @@ import {
   mursConfondus,
   ouverturesAuMur,
   perceeDans,
+  peutApprocher,
 } from '../geometry/apresLeGeste';
 import {
   cibleDAlignement,
@@ -6704,10 +6705,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     return (bonnes.find((r) => r.id === vuDe) ?? bonnes[0])?.name;
   };
   /** UN MUR BOUGÉ N'OUVRE AUCUNE PIÈCE : plutôt qu'un plan faux, il reste où il est, et l'app le dit. */
-  const fermees = (st: ScanState) => roomParts(st.walls, st.rooms).filter((p) => p.surface?.exact).length;
+  const fermees = (st: ScanState) => piecesSansNom(st.walls, st.rooms).filter((p) => p.surface?.exact).length;
   /** Les baies qui ne sont plus dans un mur. */
   const enLAir = (st: ScanState) =>
-    st.openings.filter((o) => !st.walls.some((w) => niveauDe(w) === niveauDe(o) && [o.a, o.b].every((p) => pointOnSeg(p, w.a, w.b).dist < 0.05))).length;
+    st.openings.filter((o) => !st.walls.some((w) => niveauDe(w) === niveauDe(o) && [o.a, o.b].every((p) => peutApprocher(p, w, 0.05) && pointOnSeg(p, w.a, w.b).dist < 0.05))).length;
   const sansRienOuvrir =
     <A extends [string, ...unknown[]]>(geste: (...args: A) => void, mot: string | null = MUR_RESTE) =>
     (...args: A) => {
@@ -15914,7 +15915,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       limites.set(st.walls, connues);
       const faits: { mur: WallSeg; pas: number; le: Pt }[] = [];
       const avant = taillesDe(jeu);
+      const [ferme, pendent] = [fermees(st), enLAir(st)];
       let [arrete, baies] = [false, false];
+      const enVol = !!essaiABlanc;
       const decider = () => {
         for (const { mur, pas, le } of voulus) {
           const cle = `${mur.id}:${Math.sign(pas)}:${vuDe ?? ''}:${faits.map((f) => `${f.mur.id}=${f.pas}`).join()}`;
@@ -15927,16 +15930,34 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             pousser(mur, Math.sign(pas) * t, le);
             const la = get();
             const { grave, portes, vides } = ceQuiSeDefait(st, la, n);
-            const bon = la.walls !== walls && !baiesALEtroit && fermees(la) >= fermees(st) && enLAir(la) <= enLAir(st) && !grave && !portes && vides.length === 0 && !uneTropEtroite(avant, taillesDe(jeuDuNiveau(la, n)));
+            const bon = la.walls !== walls && !baiesALEtroit && fermees(la) >= ferme && enLAir(la) <= pendent && !grave && !portes && vides.length === 0 && !uneTropEtroite(avant, taillesDe(jeuDuNiveau(la, n)));
             if (bon) su.ok = Math.max(su.ok, t);
             else if (t < su.ko) [su.ko, su.baies] = [t, baiesALEtroit];
             return bon;
           };
           const voulu = Math.abs(pas);
-          let fait = voulu < su.ko && tient(voulu) ? voulu : 0;
+          /** Le mur y va, sans rien relire : on sait déjà qu'il y tient. */
+          const va = (t: number) => {
+            rendre();
+            pousser(mur, Math.sign(pas) * t, le);
+            return get().walls !== walls && !baiesALEtroit;
+          };
+          let fait = 0;
+          if (enVol && voulu <= su.ok) fait = va(voulu) ? voulu : 0;
+          // Entre ce qui tient et ce qui ne tient pas, moins de deux centimètres : il est au bout.
+          else if (voulu < su.ko && !(enVol && su.ko - su.ok < 0.02)) {
+            /*
+              SOUS LE DOIGT, ON REGARDE DEVANT. Relire tout le logement à chaque image
+              coûtait dix fois le geste ; essayé un mètre plus loin, le mur
+              y va ensuite sans qu'on relise. Le lâcher, lui, vérifie toujours.
+            */
+            const loin = su.ko === Infinity ? voulu + 1 : (voulu + su.ko) / 2;
+            const devant = enVol && faits.length === 0 && loin - voulu > 0.03 && tient(loin);
+            fait = (devant ? va(voulu) : tient(voulu)) ? voulu : 0;
+          }
           if (!fait) {
             while (Math.min(su.ko, voulu) - su.ok > 0.02) tient(Math.round((su.ok + Math.min(su.ko, voulu)) * 50) / 100);
-            fait = su.ok >= 0.03 && tient(su.ok) ? su.ok : 0;
+            fait = su.ok >= 0.03 && (enVol ? va(su.ok) : tient(su.ok)) ? su.ok : 0;
             arrete = true;
             baies ||= su.baies;
           }

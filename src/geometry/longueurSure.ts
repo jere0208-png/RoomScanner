@@ -6,7 +6,7 @@
  * centimètres passait entre les deux, porte comprise. La taille ne suffit pas :
  * ce qui se touchait doit se toucher, et chaque porte donner où elle donnait.
  */
-import { perceeDans } from './apresLeGeste';
+import { perceeDans, peutApprocher } from './apresLeGeste';
 import { checkPlan } from './diagnostics';
 import { insidePoly, niveauDe, piecesSansNom, pointOnSeg, segLength, type Pt, type WallSeg } from './floorplan';
 import type { Axe } from './retailler';
@@ -23,17 +23,21 @@ const PLUS_QU_UN_MUR = 0.35;
 
 const proche = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 3e-3;
 
+const AXES = ['x', 'z'] as const;
+
 /** Deux murs d'aplomb l'un sur l'autre, à moins de `pres`, sur plus de trois centimètres. Le contrôle du plan ne voit que les longs. */
 const lUnSurLAutre = (v: WallSeg, w: WallSeg, pres: number): boolean =>
-  (['x', 'z'] as const).some((k) => {
+  AXES.some((k) => {
     const o = k === 'x' ? 'z' : 'x';
     const commun = Math.min(Math.max(v.a[k], v.b[k]), Math.max(w.a[k], w.b[k])) - Math.max(Math.min(v.a[k], v.b[k]), Math.min(w.a[k], w.b[k]));
-    return commun > 0.03 && [v.a, v.b, w.b].every((p) => Math.abs(p[o] - w.a[o]) < pres);
+    return commun > 0.03 && Math.abs(v.a[o] - w.a[o]) < pres && Math.abs(v.b[o] - w.a[o]) < pres && Math.abs(w.b[o] - w.a[o]) < pres;
   });
 
 /** Où donne chaque porte, qui touche qui, ce qui sépare deux pièces, les alertes. */
 function liensDe(plan: Plan, n: number, enCours = false, deuxMurs = false) {
-  const walls = plan.walls.filter((w) => niveauDe(w) === n);
+  const aLEtage = plan.walls.filter((w) => niveauDe(w) === n);
+  // Le même tableau s'il n'y a qu'un étage : ce qu'on a déjà calculé de ces murs ressert.
+  const walls = aLEtage.length === plan.walls.length ? plan.walls : aLEtage;
   const rooms = plan.rooms.filter((r) => niveauDe(r) === n);
   const openings = plan.openings.filter((o) => niveauDe(o) === n);
   // Le contour seul : la place du nom coûte dix fois plus, et un plan à l'essai n'écrit aucun nom.
@@ -93,11 +97,25 @@ function liensDe(plan: Plan, n: number, enCours = false, deuxMurs = false) {
     if (i.severity === 'alerte' || i.remettre) alertes.set(i.kind, (alertes.get(i.kind) ?? 0) + 1);
   }
   if (!enCours) alertes.set('recouvrement', murs.reduce((t, v, i) => t + murs.slice(i + 1).filter((w) => lUnSurLAutre(v, w, deuxMurs ? 5e-3 : 0.03)).length, 0));
-  const enLAir = new Set(openings.filter((o) => [o.a, o.b].some((p) => !walls.some((w) => pointOnSeg(p, w.a, w.b).dist < 0.1))).map((o) => o.id));
+  const enLAir = new Set(openings.filter((o) => [o.a, o.b].some((p) => !walls.some((w) => peutApprocher(p, w, 0.1) && pointOnSeg(p, w.a, w.b).dist < 0.1))).map((o) => o.id));
   return { portes, contacts, ecarts, alertes, enLAir };
 }
 
 type Liens = ReturnType<typeof liensDe>;
+/**
+ * LE PLAN D'AVANT NE SE RELIT PAS. Un mur tiré compare chaque image au même
+ * départ : trente pièces relues deux fois par image, la poignée en tombait à
+ * cinq images par seconde. Gardé pour le dernier départ seulement.
+ */
+let dernier: { plan: Plan; cle: string; liens: Liens } | null = null;
+function liensDuDepart(plan: Plan, n: number, enCours: boolean, deuxMurs: boolean): Liens {
+  const cle = `${n}|${enCours}|${deuxMurs}`;
+  const d = dernier;
+  if (d && d.cle === cle && d.plan.walls === plan.walls && d.plan.rooms === plan.rooms && d.plan.openings === plan.openings) return d.liens;
+  const liens = liensDe(plan, n, enCours, deuxMurs);
+  dernier = { plan: { walls: plan.walls, rooms: plan.rooms, openings: plan.openings }, cle, liens };
+  return liens;
+}
 const deliees = (a: Liens, b: Liens) => [...a.portes].some(([id, cotes]) => cotes.some((c, i) => c !== b.portes.get(id)?.[i]));
 /** « Cotes » à deux centimètres près : chaque pièce garde les siennes, et il y a deux murs entre elles (choix 88, voté). */
 export const DEUX_MURS = 0.026;
@@ -111,7 +129,7 @@ interface Dans {
 
 /** CE QUE LE PLAN N'AVAIT PAS. `grave` : une alerte, une porte en l'air, ou qui ne joint plus ses deux pièces ; `vides` : entre quelles pièces. */
 export function ceQuiSeDefait(avant: Plan, apres: Plan, n: number, { enCours = false, deuxMurs = false }: Dans = {}): { grave: boolean; portes: boolean; vides: string[][] } {
-  const [a, b] = [liensDe(avant, n, enCours, deuxMurs), liensDe(apres, n, enCours, deuxMurs)];
+  const [a, b] = [liensDuDepart(avant, n, enCours, deuxMurs), liensDe(apres, n, enCours, deuxMurs)];
   const vides: string[][] = [];
   for (const [c, e] of b.ecarts) {
     const avantCa = a.ecarts.get(c) ?? 0;

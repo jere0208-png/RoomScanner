@@ -61,6 +61,10 @@ export function perceeDans(o: WallSeg, mur: WallSeg, murs: readonly WallSeg[]): 
   );
 }
 
+/** Ce mur peut-il passer à moins de `r` du point ? Son rectangle seul : dix fois moins cher que la distance, et jamais « non » à tort. */
+export const peutApprocher = (p: Pt, w: WallSeg, r: number): boolean =>
+  Math.min(w.a.x, w.b.x) - p.x < r && p.x - Math.max(w.a.x, w.b.x) < r && Math.min(w.a.z, w.b.z) - p.z < r && p.z - Math.max(w.a.z, w.b.z) < r;
+
 /**
  * De combien l'ouverture sort de la maçonnerie : ses deux bouts et son milieu,
  * chacun au mur le plus proche. Une baie à cheval sur deux morceaux d'un même
@@ -73,11 +77,18 @@ export function horsDuMur(o: WallSeg, murs: readonly WallSeg[]): number {
     ...points.map((p) => {
       let d = Infinity;
       for (const w of murs) {
-        if (w.type === 'wall' && niveauDe(w) === n) d = Math.min(d, pointOnSeg(p, w.a, w.b).dist);
+        if (w.type === 'wall' && niveauDe(w) === n && peutApprocher(p, w, d)) d = Math.min(d, pointOnSeg(p, w.a, w.b).dist);
       }
       return d;
     }),
   );
+}
+
+/** Ses deux bouts et son milieu sont-ils dans un mur ? `horsDuMur(o, murs) <= SUR_LE_MUR`, sans chercher le plus proche. */
+function dansUnMur(o: WallSeg, murs: readonly WallSeg[]): boolean {
+  const n = niveauDe(o);
+  const dedans = (p: Pt) => murs.some((w) => w.type === 'wall' && peutApprocher(p, w, SUR_LE_MUR + 1e-9) && niveauDe(w) === n && pointOnSeg(p, w.a, w.b).dist <= SUR_LE_MUR);
+  return dedans(o.a) && dedans(o.b) && dedans({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 });
 }
 
 /**
@@ -177,7 +188,7 @@ export function ouverturesAuMur(
   return change ? out : ouvertures;
 
   function remise(o: WallSeg, vieille: WallSeg | undefined): WallSeg {
-    if (horsDuMur(o, apres) <= SUR_LE_MUR) return o;
+    if (dansUnMur(o, apres)) return o;
     if (!vieille || horsDuMur(vieille, avant) > SUR_LE_MUR) return o;
     // Son mur à elle, s'il est toujours là ; sinon celui qui a pris sa place.
     const n = niveauDe(o);

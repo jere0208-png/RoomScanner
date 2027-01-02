@@ -2,7 +2,7 @@
  * QUI A CHANGÉ DE TAILLE, et qui est devenue trop étroite : ce qu'on relit du plan
  * fini après une mesure tapée, quelle que soit la règle qui l'a tenue.
  */
-import { roomParts, type Pt, type RoomShape, type WallSeg } from './floorplan';
+import { piecesSansNom, type Pt, type RoomShape, type WallSeg } from './floorplan';
 import { roomUse, type RoomUse } from './nfc15100';
 
 type Plan = { walls: WallSeg[]; rooms: (RoomShape & { name?: string; kind?: Parameters<typeof roomUse>[1] })[] };
@@ -22,7 +22,8 @@ const largeurDe = (pts: readonly Pt[]): number =>
 
 export const taillesDe = ({ walls, rooms }: Plan): Tailles =>
   new Map(
-    roomParts(walls, rooms).flatMap((p) => {
+    // Le contour seul : la place du nom coûte dix fois plus.
+    piecesSansNom(walls, rooms).flatMap((p) => {
       const r = rooms.find((x) => x.id === p.roomId);
       const s = p.surface;
       return r && s && s.pts.length > 2 ? [[r.id, { nom: r.name ?? '', aire: s.area, large: largeurDe(s.nu ?? s.pts), usage: roomUse(r.name ?? '', r.kind) }] as const] : [];

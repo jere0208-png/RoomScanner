@@ -89,7 +89,27 @@ function largeursQuiTiennent(items: { l: number; mini: number; reglee: boolean }
   return trop > 1e-6 ? null : out;
 }
 
-export function espacerLesBaies(avant: readonly WallSeg[], apres: readonly WallSeg[], ouverturesAvant: readonly WallSeg[], ouvertures: WallSeg[]): BaiesEspacees {
+/** Le même tableau quand il n'y a rien à ôter : ce qu'on a déjà calculé de ces murs (leurs faces) ressert. */
+const mursDe = (walls: readonly WallSeg[], n: number): WallSeg[] => {
+  const siens = walls.filter((w) => w.type === 'wall' && niveauDe(w) === n);
+  return siens.length === walls.length ? (walls as WallSeg[]) : siens;
+};
+
+const aLaMemePlace = (v: WallSeg | undefined, w: WallSeg) => !!v && v.a.x === w.a.x && v.a.z === w.a.z && v.b.x === w.b.x && v.b.z === w.b.z && v.height === w.height && v.epaisseur === w.epaisseur;
+
+/**
+ * Le mur de cette ouverture, et ceux qui y butent, sont-ils ceux d'avant ? Aucun
+ * mur bougé n'approche sa ligne. Tout relire à chaque image d'un mur tiré
+ * coûtait le quart du temps sur trente pièces.
+ */
+const loinDuGeste = (o: WallSeg, bouges: readonly WallSeg[]): boolean => {
+  const { u } = axeDe(o);
+  const d = (p: Pt) => (p.x - o.a.x) * u.z - (p.z - o.a.z) * u.x;
+  return bouges.every((w) => Math.min(d(w.a), d(w.b)) > 0.5 || Math.max(d(w.a), d(w.b)) < -0.5);
+};
+
+/** `toutes` : même celles que le geste n'approche pas, pour l'épreuve. */
+export function espacerLesBaies(avant: readonly WallSeg[], apres: readonly WallSeg[], ouverturesAvant: readonly WallSeg[], ouvertures: WallSeg[], toutes = false): BaiesEspacees {
   const rien: BaiesEspacees = { openings: ouvertures, glissees: [], reduites: [], impossible: false };
   if (avant === apres || ouverturesAvant.length + ouvertures.length === 0) return rien;
   const deja = new Set(avant);
@@ -99,10 +119,12 @@ export function espacerLesBaies(avant: readonly WallSeg[], apres: readonly WallS
   const reduites = new Set<string>();
   let impossible = false;
   for (const n of new Set([...ouverturesAvant, ...ouvertures].map(niveauDe))) {
-    const murs = apres.filter((w) => w.type === 'wall' && niveauDe(w) === n);
+    const murs = mursDe(apres, n);
     if (murs.every((w) => deja.has(w)) && murs.length === avant.filter((w) => w.type === 'wall' && niveauDe(w) === n).length) continue;
-    const mursAvant = avant.filter((w) => w.type === 'wall' && niveauDe(w) === n);
+    const mursAvant = mursDe(avant, n);
     const reste = new Set(ouvertures.filter((o) => niveauDe(o) === n));
+    const [mursLa, mursPris] = [new Map(murs.map((w) => [w.id, w])), new Map(mursAvant.map((w) => [w.id, w]))];
+    const bouges = [...murs.filter((w) => !aLaMemePlace(mursPris.get(w.id), w)), ...mursAvant.filter((w) => !aLaMemePlace(mursLa.get(w.id), w))];
     // Une porte partie avec les derniers centimètres de son mur, qui est toujours là : le geste l'aurait emportée sans un mot.
     const la = new Set(ouvertures.map((o) => o.id));
     for (const o of ouverturesAvant) {
@@ -111,6 +133,7 @@ export function espacerLesBaies(avant: readonly WallSeg[], apres: readonly WallS
       impossible ||= !!sien && murs.some((w) => w.id === sien.id && w.nature !== 'gardecorps');
     }
     for (const o of reste) {
+      if (!toutes && aLaMemePlace(vieilles.get(o.id), o) && loinDuGeste(o, bouges)) continue;
       const hote = murDeLOuverture(o, murs);
       if (!hote) {
         // Son mur s'est réduit à rien sous elle : elle flotterait dehors.

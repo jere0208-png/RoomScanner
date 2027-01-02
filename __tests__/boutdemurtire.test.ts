@@ -51,7 +51,10 @@ const poignee = (id: string, piece: string, end: 'a' | 'b') => {
 };
 const tirer = (id: string, piece: string, end: 'a' | 'b', d: Pt) => {
   const h = poignee(id, piece, end);
-  const geste = (s: ReturnType<typeof st>) => s.tirerLeBout(h.id, h.end, { x: h.p.x + d.x, z: h.p.z + d.z }, piece);
+  const a = (k: number) => (s: ReturnType<typeof st>) => s.tirerLeBout(h.id, h.end, { x: h.p.x + d.x * k, z: h.p.z + d.z * k }, piece);
+  const geste = a(1);
+  // Comme un vrai doigt, image après image : sous lui, l'app regarde devant et ne relit pas tout.
+  for (const k of [0.2, 0.5, 0.8]) simuler(a(k));
   const vol = simuler(geste);
   taire();
   geste(st());

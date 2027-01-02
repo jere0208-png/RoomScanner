@@ -15,6 +15,8 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import { useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
+import { ouverturesAuMur } from '../src/geometry/apresLeGeste';
+import { espacerLesBaies } from '../src/geometry/espacerLesBaies';
 import { roomParts, segLength } from '../src/geometry/floorplan';
 import { baiesEnFaute } from '../tools/epreuves/baiesEnFaute';
 
@@ -105,4 +107,29 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
     for (const r of st().rooms.filter((x) => plan !== 'studio' || x.name === 'Salle d’eau')) for (const l of [1.5, 2.4, 3.5]) for (const p of [1.5, 2.6, 3.5]) mal.push(...jouer(`${r.name} à ${l} × ${p}`, () => st().resizeRoom(r.id, l, p)).mal);
     expect(mal).toEqual([]);
   });
+});
+
+it('ne regarder que les ouvertures près du geste donne le même plan que les regarder toutes', () => {
+  let [differents, rangees, essais] = [0, 0, 0];
+  for (const ouvrir of Object.values(PLANS)) {
+    ouvrir();
+    const { walls: avant, openings } = st();
+    for (const { id } of avant.filter((w) => w.type === 'wall')) {
+      for (const [dx, dz] of [[0.4, 0], [-0.9, 0], [0, 0.6], [0, -1.3]]) {
+        st().bougerLeMur(id, dx, dz, null);
+        const apres = st().walls;
+        if (apres === avant) continue;
+        st().undo();
+        essais++;
+        const posees = ouverturesAuMur(avant, apres, openings, openings);
+        const [pres, toutes] = [false, true].map((t) => espacerLesBaies(avant, apres, openings, posees, t));
+        if (JSON.stringify(pres) !== JSON.stringify(toutes)) differents++;
+        if (toutes.openings !== posees || toutes.impossible) rangees++;
+      }
+    }
+  }
+  expect(differents).toBe(0);
+  // L'épreuve ne vaut que si le rangement a eu à faire.
+  expect(essais).toBeGreaterThan(60);
+  expect(rangees).toBeGreaterThan(5);
 });
