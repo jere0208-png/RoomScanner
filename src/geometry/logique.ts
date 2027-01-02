@@ -450,28 +450,44 @@ export function portesDoubles(
  * la place d'un bras est peut-être le fauteuil posé là, pas un bout revu. Les
  * rangements n'ont pas de forme ; aucun n'a plus d'un mètre de fond, sauf un
  * dressing d'angle.
+ *
+ * LES MURS DISENT OÙ SONT LES BRAS : un L s'adosse. Ce qui touche ce bord-là est
+ * le bout d'un bras, revu ; gardé, il partait à quatre-vingt-dix centimètres.
+ * Pris entre deux murs face à face, il peut avoir son creux contre l'un d'eux :
+ * ces bords-là ne disent rien.
  */
-function dansLeCreux(petite: ObjectData, grande: ObjectData): boolean {
+function dansLeCreux(petite: ObjectData, grande: ObjectData, murs: WallSeg[]): boolean {
   const forme = grande.attributes?.some((a) => /^(SofaType|TableShapeType):[lu]Shaped$/i.test(a));
   if (!forme && !(/storage/i.test(grande.category) && Math.min(grande.width, grande.depth) > 1)) return false;
   const bras = /sofa/i.test(grande.category) ? 0.6 : 0.4;
   const [p, g] = [petite.transform, grande.transform];
   const [dx, dz] = [p[12] - g[12], p[14] - g[14]];
-  return [[0, grande.width], [8, grande.depth]].every(([k, long]) => {
-    const le = Math.abs(dx * g[k] + dz * g[k + 2]);
+  /** Ce bord de la grande (de quel côté de son axe) longe-t-il un mur ? */
+  const adosse = (k: number, cote: number, long: number, large: number) => murs.some((w) => {
+    const l = segLength(w);
+    if (w.type !== 'wall' || l < 0.3 || Math.abs(((w.b.x - w.a.x) * g[k] + (w.b.z - w.a.z) * g[k + 2]) / l) > 0.17) return false;
+    const [q, r] = [w.a, w.b].map((m) => ({ x: m.x - g[12], z: m.z - g[14] }));
+    const loin = (((q.x + r.x) * g[k] + (q.z + r.z) * g[k + 2]) / 2) * cote - long / 2;
+    const [s, t] = [q, r].map((m) => m.x * g[8 - k] + m.z * g[10 - k]);
+    return Math.abs(loin) < 0.25 && Math.min(large / 2, Math.max(s, t)) - Math.max(-large / 2, Math.min(s, t)) > large / 2;
+  });
+  return ([[0, grande.width, grande.depth], [8, grande.depth, grande.width]] as const).every(([k, long, large]) => {
+    const le = dx * g[k] + dz * g[k + 2];
     const demi = (Math.abs(p[0] * g[k] + p[2] * g[k + 2]) * petite.width + Math.abs(p[8] * g[k] + p[10] * g[k + 2]) * petite.depth) / 2;
-    return long / 2 + le - demi >= bras;
+    const cote = le < 0 ? -1 : 1;
+    const auBord = long / 2 - Math.abs(le) - demi < bras / 2;
+    return long / 2 + Math.abs(le) - demi >= bras && !(auBord && adosse(k, cote, long, large) && !adosse(k, -cote, long, large));
   });
 }
 
 /** La petite boîte n'est-elle qu'un bout de la grande, revu ? Ses trois quarts au moins y tombent, quel que soit son sens. */
-function revuEnPartie(petite: ObjectData, grande: ObjectData): boolean {
+function revuEnPartie(petite: ObjectData, grande: ObjectData, murs: WallSeg[]): boolean {
   // Deux tables gigognes ne sont pas à la même hauteur ; la même table revue, si.
   const dessus = (o: ObjectData) => o.transform[13] + o.height / 2;
   if (/table/i.test(petite.category) && Math.abs(dessus(petite) - dessus(grande)) > 0.04) return false;
   const [p, g] = [petite.transform, grande.transform];
   const [dx, dz] = [p[12] - g[12], p[14] - g[14]];
-  if (Math.hypot(dx, dz) > Math.hypot(grande.width, grande.depth) / 2 || dansLeCreux(petite, grande)) return false;
+  if (Math.hypot(dx, dz) > Math.hypot(grande.width, grande.depth) / 2 || dansLeCreux(petite, grande, murs)) return false;
   let dedans = 0;
   for (let i = 0; i < 64; i++) {
     const [u, v] = [(((i % 8) + 0.5) / 8 - 0.5) * petite.width, ((Math.floor(i / 8) + 0.5) / 8 - 0.5) * petite.depth];
@@ -497,8 +513,9 @@ function revuEnPartie(petite: ObjectData, grande: ObjectData): boolean {
  *   disparaissait du plan. Il faut maintenant partager aussi la hauteur.
  * - Le meuble dont RoomPlan n'a revu qu'un bout : cette petite boîte, tout
  *   entière dans la grande, en était chassée de 60 cm, à travers le mur.
+ * `murs` : ceux du même relevé, dans le même repère (voir `dansLeCreux`).
  */
-export function sansMeublesEnDouble<O extends ObjectData>(objets: O[]): O[] {
+export function sansMeublesEnDouble<O extends ObjectData>(objets: O[], murs: WallSeg[] = []): O[] {
   const cap = (o: O) => Math.atan2(o.transform[2], o.transform[0]);
   const memeCap = (a: O, b: O, tol: number) => {
     let d = Math.abs(cap(a) - cap(b)) % Math.PI;
@@ -513,12 +530,15 @@ export function sansMeublesEnDouble<O extends ObjectData>(objets: O[]): O[] {
   /**
    * Deux vrais meubles se posent l'un sur l'autre, ils ne se traversent pas : au
    * tiers de leur hauteur l'un dans l'autre, c'est le même, revu plus haut. Et
-   * sous un lit, un autre lit demande un demi-mètre.
+   * sous un lit, un autre lit demande un demi-mètre : de la même hauteur et l'un
+   * dans l'autre, si peu que ce soit, c'est le même. Le lit surélevé sur son
+   * tiroir, lui, ne le touche pas.
    */
   const aLaMemeHauteur = (a: O, b: O) => {
     const sous = (o: O) => o.transform[13] - o.height / 2;
-    if (/bed/i.test(a.category) && Math.abs(sous(a) - sous(b)) < 0.5) return true;
-    return (a.height <= b.height ? memeHauteur(a, b) : memeHauteur(b, a)) >= 0.35;
+    const memeLit = /bed/i.test(a.category) && Math.abs(sous(a) - sous(b)) < 0.5 && Math.abs(a.height - b.height) <= 0.25 * Math.max(a.height, b.height);
+    const part = a.height <= b.height ? memeHauteur(a, b) : memeHauteur(b, a);
+    return part >= 0.35 || (memeLit && part > 0);
   };
   const jetes = new Set<string>();
   const suite = objets.map((o) => o);
@@ -530,7 +550,7 @@ export function sansMeublesEnDouble<O extends ObjectData>(objets: O[]): O[] {
       if (jetes.has(b.id) || a.category !== b.category) continue;
       const [petite, grande] = a.width * a.depth >= b.width * b.depth ? [b, a] : [a, b];
       if (!aLaMemeHauteur(a, b)) continue;
-      if (revuEnPartie(petite, grande) && memeHauteur(petite, grande) >= 0.75) {
+      if (revuEnPartie(petite, grande, murs) && memeHauteur(petite, grande) >= 0.75) {
         jetes.add(petite.id);
         if (petite === a) break;
         continue;

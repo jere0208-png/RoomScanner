@@ -8230,7 +8230,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
         rangerLeReleve(
           // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
-          reunirLesCanapesDAngle(sansMeublesEnDouble(entrants.filter((o) => !placardsEtage.meublesDuPlacard.has(o.id)))).map((o) => {
+          reunirLesCanapesDAngle(sansMeublesEnDouble(entrants.filter((o) => !placardsEtage.meublesDuPlacard.has(o.id)), placardsEtage.segments)).map((o) => {
             const t = [...o.transform];
             if (angle) {
               for (const k of [0, 4, 8]) {
@@ -13957,7 +13957,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
           rangerLeReleve(
             // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
-            reunirLesCanapesDAngle(sansMeublesEnDouble(meublesDuPassage)).map((o) => {
+            reunirLesCanapesDAngle(sansMeublesEnDouble(meublesDuPassage, placardsPassage.segments)).map((o) => {
               const t = [...o.transform];
               if (angle) {
                 const cs = Math.cos(angle);
@@ -14563,7 +14563,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
           rangerLeReleve(
             // Le canapé d'angle d'abord : séparé, sa méridienne serait repoussée.
-            reunirLesCanapesDAngle(sansMeublesEnDouble(incomingObjects.filter((o) => !placards.meublesDuPlacard.has(o.id)))).map((o) => ({
+            reunirLesCanapesDAngle(sansMeublesEnDouble(incomingObjects.filter((o) => !placards.meublesDuPlacard.has(o.id)), placards.segments)).map((o) => ({
               ...o,
               roomId: `room-${roomIndexAt(
                 { x: o.transform[12], z: o.transform[14] },

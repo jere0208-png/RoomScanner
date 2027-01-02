@@ -97,6 +97,33 @@ describe('les voisins du cas', () => {
     // Sans forme, ni la profondeur d'un dressing : un meuble droit n'a pas de creux.
     expect(restent(meuble('le', 'sofa', [0, 0], [2.7, 1.95, 0.85]), meuble('petit', 'sofa', [0.8, 0.5], [0.8, 0.8, 0.8]))).toBe('le');
   });
+  it('le bout du bras adossé au mur, revu, s’efface ; le meuble du creux reste, même entre deux murs', () => {
+    const [L, P] = [5, 4.2];
+    const mur = (id: string, [ax, az]: [number, number], [bx, bz]: [number, number]) => {
+      const l = Math.hypot(bx - ax, bz - az);
+      const [x, z] = [(bx - ax) / l, (bz - az) / l];
+      return { id, type: 'wall', category: 'wall', confidence: 'high', length: l, height: 2.5, transform: [x, 0, z, 0, 0, 1, 0, 0, -z, 0, x, 0, (ax + bx) / 2, 1.25, (az + bz) / 2, 1] };
+    };
+    const murs = [mur('a', [0, 0], [L, 0]), mur('b', [L, 0], [L, P]), mur('c', [L, P], [0, P]), mur('d', [0, P], [0, 0])];
+    const auPlan = (...objects: ObjectData[]) => useScanStore.getState().planDuReleve({ modelPath: '', passages: 1, surfaces: murs, objects } as never).objetsDuPlan;
+    for (const [cat, [w, d, h], bras, forme] of [
+      ['sofa', [2.7, 1.95, 0.85], 0.92, 'SofaType:lShaped'], ['table', [1.9, 1.5, 0.74], 0.66, 'TableShapeType:lShaped'], ['storage', [2.1, 1.9, 2.2], 0.6, undefined],
+    ] as [string, [number, number, number], number, string | undefined][]) {
+      const le = meuble('le', cat, [0.05 + w / 2, 0.05 + d / 2], [w, d, h], 0, 0, forme);
+      for (const l of [0.6, 0.8, 1, 1.3]) {
+        const bout = meuble('bout', cat, [0.05 + w - l / 2, 0.05 + bras / 2], [l, bras, h - 0.03]);
+        expect([cat, l, auPlan(le, bout).map((o) => o.id)]).toEqual([cat, l, ['le']]);
+        expect(auPlan(bout, le).map((o) => o.id)).toEqual(['le']);
+        // Au bout de l'autre bras, d'équerre.
+        expect(auPlan(le, meuble('bout', cat, [0.05 + bras / 2, 0.05 + d - l / 2], [l, bras, h - 0.03], 0, 90)).map((o) => o.id)).toEqual(['le']);
+      }
+      const petit = meuble('petit', cat, [0.05 + w - 0.35, 0.05 + d - 0.35], [0.6, 0.6, h - 0.03]);
+      expect([cat, auPlan(le, petit)]).toEqual([cat, expect.objectContaining({ length: 2 })]);
+    }
+    // D'un mur à l'autre : le meuble du creux touche le mur du bout, pas celui du dos.
+    const large = meuble('le', 'sofa', [L / 2, 0.05 + 0.975], [L - 0.1, 1.95, 0.85], 0, 0, 'SofaType:lShaped');
+    expect(auPlan(large, meuble('petit', 'sofa', [L - 0.5, 1.5], [0.8, 0.8, 0.8]))).toHaveLength(2);
+  });
   it('le fauteuil du creux ne fait pas non plus un second L', () => {
     const le = meuble('le', 'sofa', [0, 0], [2.7, 1.95, 0.85], 0, 0, 'SofaType:lShaped');
     const fauteuil = meuble('petit', 'sofa', [0.95, -0.95], [0.8, 0.8, 0.8], 0, 0, 'SofaType:singleSeat');
@@ -113,6 +140,10 @@ describe('les voisins du cas', () => {
     }
     // Deux lits superposés, même bas : un demi-mètre entre les deux, au moins.
     expect(restent(meuble('bas', 'bed', [0, 0], [0.9, 1.9, 0.3]), meuble('haut', 'bed', [0, 0], [0.9, 1.9, 0.3], 0.8))).toBe('bas haut');
+    // Le lit surélevé au-dessus de son tiroir, ou dont la boîte descend jusqu'au matelas d'en bas : deux lits.
+    for (const [bas, haut, sous] of [[0.3, 0.35, 0.42], [0.5, 1.2, 0.43]]) {
+      expect(restent(meuble('bas', 'bed', [0, 0], [2, 0.95, bas]), meuble('haut', 'bed', [0, 0], [2, 0.95, haut], sous))).toBe('bas haut');
+    }
   });
   it('une étagère juste au-dessus d’une autre, même à touche-touche', () => {
     const bas = meuble('bas', 'storage', [0, 0], [1, 0.3, 0.35], 1);
