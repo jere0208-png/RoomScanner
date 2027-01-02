@@ -5897,6 +5897,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (suite.ceiling !== la.ceiling) setVrai({ ceiling: suite.ceiling });
       if (suite.objects !== la.objects) set({ objects: suite.objects });
     };
+  /** Une longueur tapée mène le mur : voir « à moins d'un centimètre », dans `moveWall`. */
+  let coteTenue = false;
   /**
    * LE BALCON SUIT LA FAÇADE, il ne la paie pas : la chambre agrandie de quarante
    * centimètres laissait un balcon de 0,80 au lieu de 1,20, sans un mot. Il se
@@ -13843,6 +13845,26 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           cale = -e;
         }
       }
+      /*
+        À MOINS D'UN CENTIMÈTRE DU BOUT D'UN VOISIN, IL VA JUSQU'À CE BOUT — banc
+        du hasard : décalé de 51 cm vers un coin à 50,5, il laissait un mur de cinq
+        millimètres, que personne ne voit ni ne touche. Sauf s'il en part : poussé
+        centimètre par centimètre, il resterait collé au coin. Et jamais pour une
+        longueur ou une épaisseur tapée : elles se tiennent au millimètre.
+      */
+      let reste = coteTenue || cle?.startsWith('epaisseur:') ? 0 : 0.01;
+      for (const o of st.walls) {
+        if (o.id === id || o.type !== 'wall' || niveauDe(o) !== niveauDe(wall)) continue;
+        for (const [p, q] of [[o.a, o.b], [o.b, o.a]]) {
+          if (![wall.a, wall.b].some((r) => Math.hypot(p.x - r.x, p.z - r.z) < 1e-4)) continue;
+          const avant = (q.x - wall.a.x) * n.x + (q.z - wall.a.z) * n.z;
+          const e = avant - (dx * n.x + dz * n.z);
+          // Presque dans son prolongement : il ne raccourcit pas, il tourne.
+          if (Math.abs(avant) < Math.max(reste, 0.2 * segLength(o)) || Math.abs(e) >= reste) continue;
+          reste = Math.abs(e);
+          cale = e;
+        }
+      }
       const ddx = dx + n.x * cale;
       const ddz = dz + n.z * cale;
 
@@ -14253,7 +14275,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           }
         }
         if (ligne.size <= 1) {
-          get().moveWall(auBout.id, u.x * delta, u.z * delta, false);
+          coteTenue = true;
+          try {
+            get().moveWall(auBout.id, u.x * delta, u.z * delta, false);
+          } finally {
+            coteTenue = false;
+          }
           /*
             LE MUR TOUCHÉ PREND LA LONGUEUR TAPÉE, MÊME S'IL CONTINUE APRÈS
             LE T. Sur l'exemple, 4,00 tapé sur le refend de 3,60 : la cloison
