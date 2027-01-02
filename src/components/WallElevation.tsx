@@ -99,6 +99,7 @@ import {
   usageDe,
   wallToRooms,
 } from '../geometry/nfc15100';
+import { creuxDuMur, entames } from '../geometry/murPlein';
 import { credencesDeFace } from '../geometry/credenceDeFace';
 import { assignOpenings } from '../geometry/scene3d';
 import { empriseDuCoffre } from '../geometry/floorplan';
@@ -464,6 +465,9 @@ export function WallElevation({
     return runs.length > 1 ? runs : [];
   }, [wall, face, openings]);
 
+  /** Où l'on ne perce pas : les baies, et le côté où une porte à galandage se range. */
+  const creux = useMemo(() => (wall && face ? creuxDuMur(wall, face, walls, openings) : []), [wall, face, walls, openings]);
+
   /**
    * La hauteur du cadre suit les proportions du mur.
    *
@@ -505,10 +509,10 @@ export function WallElevation({
     if (!selected || !sePonte(selected) || !wall) return null;
     const L = segLength(wall) || 1;
     const pans = wallRuns(wall, openings);
+    // Sous une fenêtre, l'allège est un pan à elle : deux prises sous deux fenêtres n'en font pas un.
     const panDe = (along: number) =>
       pans.findIndex(
         r =>
-          r.kind === 'mur' &&
           along / L >= r.t0 - 1e-6 &&
           along / L <= r.t1 + 1e-6,
       );
@@ -783,6 +787,7 @@ export function WallElevation({
     py,
     selectedId,
     retours,
+    creux,
     move: moveFixture,
     select: onSelect,
     finir: finirLeGeste,
@@ -797,6 +802,7 @@ export function WallElevation({
     py,
     selectedId,
     retours,
+    creux,
     move: moveFixture,
     select: onSelect,
     finir: finirLeGeste,
@@ -873,7 +879,8 @@ export function WallElevation({
         const others = L.mine.filter(f => f.id !== d.id);
         // L'axe de chaque retour assez large pour recevoir la plaque
         // entière : la règle est écrite une seule fois, dans la géométrie.
-        const axes = masonryAxes(L.retours, spec.w);
+        // Ni dans un caisson : le doigt collerait à un axe dont l'appareil est aussitôt écarté.
+        const axes = masonryAxes(L.retours, spec.w).filter(t => entames(L.creux, t, y, spec.w, spec.h).length === 0);
         const sx = snapTo(x, [
           ...others.map(f => faceX(L.face!, f.along)),
           ...axes,
@@ -1220,6 +1227,7 @@ export function WallElevation({
       if (p.x < gabarit.w / 2 || p.x > face.len - gabarit.w / 2) return false;
       if (p.y < gabarit.h / 2 || p.y > wall.height - gabarit.h / 2)
         return false;
+      if (entames(creux, p.x, p.y, gabarit.w, gabarit.h).length > 0) return false;
       // Ni sur un troisième appareil déjà posé.
       return !mine.some(
         f =>

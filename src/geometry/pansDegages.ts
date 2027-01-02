@@ -12,6 +12,7 @@
 import { FIXTURES, type Fixture } from './electrical';
 import { centreDe, derriereUnePorte, devantLeMur, dessusDe, empriseAuMur, lireLeMur, surLeMur, type MeublePose } from './faitsDePiece';
 import { estGardeCorps, pointOnSeg, solDesMurs, type Pt, type WallSeg } from './floorplan';
+import { creuxDepuisA } from './murPlein';
 import { usageDe, type RoomInput } from './nfc15100';
 import { battantsDesPortes, type Battant } from './passage';
 
@@ -56,6 +57,8 @@ export function pansDegages(room: Piece, l: Logement, { large, devant }: { large
       if (Math.abs(a.d) > 0.25 || Math.abs(b.d) > 0.25) continue;
       pris.push([Math.min(a.t, b.t) - 0.05, Math.max(a.t, b.t) + 0.05]);
     }
+    // Ni là où une porte à galandage se range : rien ne s'y encastre.
+    for (const c of creuxDepuisA(wall, l.walls, l.openings)) if (c.caisson) pris.push([c.x0 - 0.05, c.x1 + 0.05]);
     for (const o of objets) {
       const e = empriseAuMur(o, m);
       // Ce qui est tout en haut ne gêne que contre le mur.

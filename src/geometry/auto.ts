@@ -42,13 +42,14 @@ import type { Pt, WallSeg } from './floorplan';
 import { estGardeCorps, hauteurDeLaPiece, niveauDe, pointOnSeg, segLength, perpOf, solDesMurs } from './floorplan';
 import { aDeuxVantaux, glisse } from './modelesOuvertures';
 import { meublesDeLaPiece, volumeAt, volumeVerdict, wetZones, type WetZone } from './volumes';
+import { basDuVide, creuxDepuisA, entames } from './murPlein';
 import { battantsDesPortes } from './passage';
 import { CEILINGS, estLuminaire } from './ceiling';
 import { centreDe, derriereUnePorte, dessusDe, devantLeMur, empriseAuMur, lireLeMur, surLeMur, type MeublePose } from './faitsDePiece';
 import { equiperLaPiece, interrupteurDuLit, type PieceAEquiper } from './placementElec';
 import { placeDuFrigo, placeDuLaveLinge, placeDuTableau } from './pansDegages';
 import { PREFIXE, SECONDE } from './origineDesLampes';
-import { ACCES_ELOIGNES, RECUL_VOLET } from './reperesPlacement';
+import { ACCES_ELOIGNES, H_PLUS_BAS, H_PLUS_HAUT, RECUL_VOLET } from './reperesPlacement';
 import {
   constatsDePose,
   equipeeEnCuisine,
@@ -160,6 +161,10 @@ export function placesLibres(
   ecart = ECART,
   /** L'écart gardé avec les angles. */
   bord = BORD,
+  /** Sous une fenêtre aussi, quand la plaque tient dans l'allège. Sans le dire, on garde la place du radiateur et des rideaux. */
+  allege = false,
+  /** Tous les murs du niveau : une porte à galandage percée dans le morceau d'à côté se range peut-être dans celui-ci. */
+  walls: readonly WallSeg[] = murs,
 ): MurLibre[] {
   // Au plus serré, une bande de vingt-deux centimètres entre deux baies porte encore une boîte.
   const mini = bord < BORD ? 0.005 : undefined;
@@ -181,7 +186,12 @@ export function placesLibres(
         if (perp(o.a) > 0.25 || perp(o.b) > 0.25) continue;
         const t0 = Math.min(proj(o.a), proj(o.b));
         const t1 = Math.max(proj(o.a), proj(o.b));
+        if (allege && basDuVide(o, sol) >= hauteur + 0.08) continue;
         libres = retirer(libres, t0 - 0.1, t1 + 0.1, mini);
+      }
+      // Ni là où une porte à galandage se range, jusqu'à son linteau.
+      for (const c of creuxDepuisA(wall, walls, openings)) {
+        if (c.caisson && c.y1 > hauteur - 0.08) libres = retirer(libres, c.x0 - 0.1, c.x1 + 0.1, mini);
       }
       // Le mobilier plaqué : sa projection sur le mur, plus un doigt de jeu.
       for (const o of objets) {
@@ -234,6 +244,17 @@ export function placesLibres(
       const dispo = (m: MurLibre) => m.libres.reduce((t, [x0, x1]) => t + (x1 - x0), 0);
       return dispo(b) - dispo(a);
     });
+}
+
+/**
+ * OÙ CHERCHER, DANS L'ORDRE, quand la hauteur d'office n'a plus de place : sous une
+ * fenêtre, puis plus bas, puis plus haut, dans ce que la norme permet. Une commande,
+ * un tableau, une prise d'appareil gardent leur hauteur : on les cherche à la main là.
+ */
+function hauteursPermises(kind: FixtureKind, office: number, plusHaut = true): { h: number; allege: boolean }[] {
+  const ici = [false, true].map((allege) => ({ h: office, allege }));
+  if (office > 0.5 || kind === 'prise20' || kind === 'prise32' || COMMANDES_MURALES.includes(kind) || !(socketsOf(kind) > 0 || rjOf(kind) > 0 || kind === 'tv')) return ici;
+  return [...ici, ...[...H_PLUS_BAS, ...(plusHaut ? H_PLUS_HAUT : [])].map((h) => ({ h, allege: true }))];
 }
 
 /** L'écart gardé entre deux prises d'un plan de travail. */
@@ -359,8 +380,8 @@ const sousUnMeuble = (objets: MeubleAuSol[], p: Pt): boolean =>
 
 /** Les places d'un interrupteur : la voiture n'en cache aucune, elle s'en va. */
 const placesDeCommande =
-  (murs: WallSeg[], openings: WallSeg[], objets: Parameters<typeof placesLibres>[2], fixtures: Fixture[], interieur: Pt, sol: number) => (bord: number) =>
-    placesLibres(murs, openings, objets.filter((o) => o.category !== 'voiture'), fixtures, interieur, H_INTER, sol, ECART, bord);
+  (murs: WallSeg[], plan: { walls: WallSeg[]; openings: WallSeg[] }, objets: Parameters<typeof placesLibres>[2], fixtures: Fixture[], interieur: Pt, sol: number) => (bord: number) =>
+    placesLibres(murs, plan.openings, objets.filter((o) => o.category !== 'voiture'), fixtures, interieur, H_INTER, sol, ECART, bord, false, plan.walls);
 
 type Place = Pick<Fixture, 'wallId' | 'along' | 'height' | 'side'>;
 /**
@@ -371,6 +392,7 @@ function secondesCommandes(
   commandes: Place[],
   ici: {
     murs: WallSeg[];
+    walls: WallSeg[];
     openings: WallSeg[];
     objets: Parameters<typeof placesLibres>[2];
     fixtures: Fixture[];
@@ -380,7 +402,7 @@ function secondesCommandes(
   },
 ): Place[] | null {
   const out = commandes.flatMap((c): Place[] => {
-    const mur = placesLibres(ici.murs.filter((w) => w.id === c.wallId), ici.openings, ici.objets.filter((o) => o.category !== 'voiture'), [], ici.interieur, c.height, ici.sol, ECART, 0.1)[0];
+    const mur = placesLibres(ici.murs.filter((w) => w.id === c.wallId), ici.openings, ici.objets.filter((o) => o.category !== 'voiture'), [], ici.interieur, c.height, ici.sol, ECART, 0.1, false, ici.walls)[0];
     if (!mur || mur.side !== c.side) return [];
     const along = [c.along + ENTRAXE, c.along - ENTRAXE].find(
       (t) =>
@@ -574,8 +596,9 @@ function commandesDeVolet(p: PieceAEquiper): PlaceDeCommande[] {
   return out;
 }
 
-/** Dans le vide d'une baie, l'axe ou un bord : la plaque mordait de deux centimètres sur la porte-fenêtre. */
-const mordUneBaie = (wall: WallSeg, openings: WallSeg[], pose: Omit<Fixture, 'id'>): boolean =>
+/** Dans le vide d'une baie ou d'un caisson, l'axe ou un bord : la plaque mordait de deux centimètres sur la porte-fenêtre. */
+const mordUneBaie = (wall: WallSeg, { walls, openings }: { walls: WallSeg[]; openings: WallSeg[] }, pose: Omit<Fixture, 'id'>): boolean =>
+  entames(creuxDepuisA(wall, walls, openings), pose.along, pose.height, FIXTURES[pose.kind].w, FIXTURES[pose.kind].h).length > 0 ||
   constatsDePose([wall], openings, [], [-0.05, 0, 0.05].map((d) => ({ ...pose, id: '', along: pose.along + d }))).length > 0;
 
 /**
@@ -585,7 +608,7 @@ const mordUneBaie = (wall: WallSeg, openings: WallSeg[], pose: Omit<Fixture, 'id
  */
 export function placeLibre(
   b: Branchement,
-  c: { openings: readonly WallSeg[]; fixtures: readonly Pick<Fixture, 'wallId' | 'along' | 'height' | 'kind' | 'side'>[]; zones: ReturnType<typeof wetZones>; hauteur?: number },
+  c: { walls: WallSeg[]; openings: WallSeg[]; fixtures: readonly Pick<Fixture, 'wallId' | 'along' | 'height' | 'kind' | 'side'>[]; zones: ReturnType<typeof wetZones>; hauteur?: number },
 ): { pose: Omit<Fixture, 'id'> | null; ou?: PlaceDePrise['ou']; mouille: boolean } {
   let mouille = false;
   for (const { wall, along, side, height: h, ou } of b.places) {
@@ -601,7 +624,7 @@ export function placeLibre(
     const pose = { kind: b.kind, wallId: wall.id, along, height, side, usage: b.usage };
     // La baie et le coffre du volet, jugés par le contrôle lui-même :
     // sans pièce donnée, il ne dit que ce qui tombe dans le vide.
-    if (mordUneBaie(wall, c.openings as WallSeg[], pose)) continue;
+    if (mordUneBaie(wall, c, pose)) continue;
     if (interditParLEau(b.kind, { wall, along, side }, height, c.zones)) {
       mouille = true;
       continue;
@@ -650,6 +673,7 @@ export function emporterLesPrises(
     const pose =
       b &&
       placeLibre(b, {
+        walls: murs,
         openings: p.openings.filter((w) => niveauDe(w) === etage),
         fixtures: fixtures.filter((x) => x !== f),
         zones: wetZones(apres.filter((x) => niveauDe(p.rooms.find((r) => r.id === x.roomId)) === etage), sol),
@@ -703,7 +727,7 @@ export function interrupteurDeLaPiece(
     { ...room, name: room.name ?? '', area: 0, interieur },
     usageDe(room),
     { ...plan, rooms: plan.rooms.map((r) => ({ ...r, name: r.name ?? '', area: 0 })) },
-    placesDeCommande(murs, plan.openings, objets, plan.fixtures, interieur, sol),
+    placesDeCommande(murs, plan, objets, plan.fixtures, interieur, sol),
     (kind, wall, along, side, height) => !interditParLEau(kind, { wall, along, side }, height, zones),
     objets,
   );
@@ -739,6 +763,7 @@ export function separerLesCommandes(
   const zones = wetZones(objets, sol);
   const voisines = secondesCommandes(commandes, {
     murs: plan.walls.filter((w) => room.wallIds.includes(w.id)),
+    walls: plan.walls,
     openings: plan.openings,
     objets,
     fixtures: plan.fixtures,
@@ -828,7 +853,7 @@ export function interditParLEau(
  */
 function contreLaRj(
   murs: WallSeg[],
-  openings: WallSeg[],
+  { walls, openings }: { walls: WallSeg[]; openings: WallSeg[] },
   objets: Parameters<typeof placesLibres>[2],
   fixtures: Fixture[],
   interieur: Pt,
@@ -838,7 +863,7 @@ function contreLaRj(
     const pas = (FIXTURES[rj.kind].w + FIXTURES.rj45.w) / 2 + 0.005;
     // Sans elle ni sa plaque : c'est justement contre elles qu'on pose, sans les recouvrir.
     const plaque = fixtures.filter((f) => f === rj || (!!rj.group && f.group === rj.group));
-    const places = placesLibres(murs, openings, objets, fixtures.filter((f) => !plaque.includes(f)), interieur, rj.height, sol);
+    const places = placesLibres(murs, openings, objets, fixtures.filter((f) => !plaque.includes(f)), interieur, rj.height, sol, ECART, BORD, true, walls);
     const m = places.find((p) => p.wall.id === rj.wallId && p.side === rj.side);
     const couvre = (t: number) => plaque.some((f) => f !== rj && Math.abs(f.along - t) < (FIXTURES[f.kind].w + FIXTURES.rj45.w) / 2);
     const along = [rj.along + pas, rj.along - pas].find((t) => !couvre(t) && m?.libres.some(([x0, x1]) => t >= x0 && t <= x1));
@@ -899,15 +924,7 @@ export function poserAuxNormes(input: {
     const objets = input.objects.filter((o) => !o.roomId || o.roomId === room.id);
     // Les places libres, hauteur par hauteur : un plan de travail cache une
     // prise à 25 cm, pas une prise à 1,10 m.
-    const placesA = new Map<number, MurLibre[]>();
-    const placesPour = (h: number) => {
-      let p = placesA.get(h);
-      if (!p) {
-        p = placesLibres(murs, input.openings, objets, input.fixtures, room.interieur, h, sol);
-        placesA.set(h, p);
-      }
-      return p;
-    };
+    const placesPour = (h: number, allege: boolean) => placesLibres(murs, input.openings, objets, input.fixtures, room.interieur, h, sol, ECART, BORD, allege, input.walls);
     /*
       LES VOLUMES DE LA SALLE D'EAU — revue « Thomas » : « Normes auto »
       posait un socle à 11 cm de la baignoire, en volume 2, que son propre
@@ -922,7 +939,8 @@ export function poserAuxNormes(input: {
     const plans = new Map<string, Worktop[]>();
 
     /** Pose `n` appareils d'une nature, et dit combien ont trouvé leur place. */
-    const poser = (kind: FixtureKind, n: number, height: number, places = placesPour(height)) => {
+    const poser = (kind: FixtureKind, n: number, height: number, allege = false) => {
+      const places = placesPour(height, allege);
       let fait = 0;
       for (let essais = 0; fait < n && essais < n * 8; essais++) {
         const place = prendre(places);
@@ -972,7 +990,7 @@ export function poserAuxNormes(input: {
       venait d'ici ; déplacé, changé ou posé à la main, on n'y touche pas.
     */
     const meubles = meublesDeLaPiece(objets, room, input.rooms);
-    const placesALEntree = (deja: Fixture[]) => placesDeCommande(murs, input.openings, meubles, deja, room.interieur, sol);
+    const placesALEntree = (deja: Fixture[]) => placesDeCommande(murs, input, meubles, deja, room.interieur, sol);
     const seule = commandes === 1 ? dedans.find((f) => /^inter2?$/.test(f.kind) && f.id.startsWith(PREFIXE)) : undefined;
     const reprise = seule
       ? commandesDEntree(room, use, input, placesALEntree(input.fixtures.filter((f) => f !== seule)), permis, meubles)
@@ -988,7 +1006,7 @@ export function poserAuxNormes(input: {
       branchent au même endroit.
     */
     const manqueRj = Math.max(0, besoin.rj45 - dedans.reduce((n, f) => n + rjOf(f.kind), 0));
-    const contre = besoin.rj45 > 1 && manqueRj === 1 ? contreLaRj(murs, input.openings, objets, dedans, room.interieur, sol) : null;
+    const contre = besoin.rj45 > 1 && manqueRj === 1 ? contreLaRj(murs, input, objets, dedans, room.interieur, sol) : null;
     const seconde: Fixture[] = [];
     if (contre) {
       const { wall, ...place } = contre;
@@ -1012,13 +1030,17 @@ export function poserAuxNormes(input: {
       places: (h, sauf) =>
         placesLibres(
           murs,
-          // Une fenêtre dont l'appui est plus haut que la plaque ne barre rien : on passe dessous.
-          input.openings.filter((o) => o.type !== 'window' || o.yCenter - o.height / 2 - sol < h + 0.08),
+          input.openings,
           sauf.size > 0 ? objets.filter((o) => !sauf.has(o)) : objets,
           [],
           room.interieur,
           h,
           sol,
+          ECART,
+          BORD,
+          // Une fenêtre dont l'appui est plus haut que la plaque ne barre rien : on passe dessous.
+          true,
+          input.walls,
         ),
       permis,
     };
@@ -1055,7 +1077,12 @@ export function poserAuxNormes(input: {
     if (equipement.manque > 0) pose.push(`${equipement.manque} socle${equipement.manque > 1 ? 's' : ''} sans place libre`);
     const rjFaites = seconde.length + rjDe(equipement.appareils);
     // Aucune place où elle servirait : ailleurs vaut mieux que nulle part, elle est exigée.
-    const rjAilleurs = rjFaites < manqueRj ? (manqueRj - rjFaites === 2 ? 2 * poser('rj2', 1, H_RJ) : poser('rj45', manqueRj - rjFaites, H_RJ)) : 0;
+    const rjAPoser = Math.max(0, manqueRj - rjFaites);
+    const [rj, parPlaque]: [FixtureKind, number] = rjAPoser === 2 ? ['rj2', 2] : ['rj45', 1];
+    let rjAilleurs = 0;
+    for (const { h, allege } of hauteursPermises(rj, H_RJ)) {
+      if (rjAilleurs < rjAPoser) rjAilleurs += parPlaque * poser(rj, (rjAPoser - rjAilleurs) / parPlaque, h, allege);
+    }
     if (rjAilleurs > 0) pose.push(rjAilleurs > 1 ? 'deux RJ45' : 'une RJ45');
     /*
       CHAQUE APPAREIL A SA PRISE — revue « Nadia » pour le réfrigérateur, règle du
@@ -1068,7 +1095,7 @@ export function poserAuxNormes(input: {
       if (!b || !EN_CLAIR[b.usage] || (b.usage === 'CH' && aEau)) continue;
       // Une sortie de câble sans nom, posée là par l'électricien, est la sienne.
       if ([...input.fixtures, ...fixtures].some((f) => dessert(f.kind === 'sortieCable' && !f.usage ? { ...f, usage: b.usage } : f, o, murs, sol))) continue;
-      const { pose: sienne, ou } = placeLibre(b, { openings: input.openings, fixtures: [...input.fixtures, ...fixtures, ...entrees], zones });
+      const { pose: sienne, ou } = placeLibre(b, { walls: input.walls, openings: input.openings, fixtures: [...input.fixtures, ...fixtures, ...entrees], zones });
       if (!sienne) {
         pose.push(`${motDeLUsage(b)!.toLowerCase()} : prise à placer sur place`);
         continue;
@@ -1122,7 +1149,7 @@ export function poserAuxNormes(input: {
       const double = aCompleter?.kind === 'inter2' && lesCommandes.length > 1;
       const voisines =
         double && siennes.some((x) => x.touche === 2) && siennes.some((x) => x.touche !== 2)
-          ? secondesCommandes([aCompleter, ...lesCommandes.slice(1)], { murs, openings: input.openings, objets: meubles, fixtures: dedans, interieur: room.interieur, sol, permis })
+          ? secondesCommandes([aCompleter, ...lesCommandes.slice(1)], { murs, walls: input.walls, openings: input.openings, objets: meubles, fixtures: dedans, interieur: room.interieur, sol, permis })
           : null;
       const garde = double && !voisines;
       for (const c of garde ? [] : aCompleter ? lesCommandes.slice(1) : lesCommandes) {
@@ -1285,6 +1312,8 @@ export function corrigerConstat(
   fix: ElecFix,
   roomId: string | undefined,
   ctx: ContexteCorrection,
+  /** `false` : pas au-dessus d'un meuble bas. On la met derrière lui d'abord, s'il se pousse. */
+  plusHaut = true,
 ): { fixtures: Fixture[]; ceiling: CeilingFixture[]; liens?: LienAuto[] } | null {
   /*
     Deux gestes ne POSENT rien : la remise à hauteur d'un appareil et la
@@ -1401,7 +1430,7 @@ export function corrigerConstat(
     // Au séjour ou en chambre : contre celle qui y est, pas seule au milieu d'un mur.
     if (fix.kind === 'rj45') {
       const siens = ctx.objects.filter((o) => !o.roomId || o.roomId === room.id);
-      const contre = contreLaRj(murs, ctx.openings, siens, ctx.fixtures, room.interieur, solDesMurs(ctx.walls));
+      const contre = contreLaRj(murs, ctx, siens, ctx.fixtures, room.interieur, solDesMurs(ctx.walls));
       if (contre) {
         const { wall, ...place } = contre;
         return { fixtures: [{ id: ctx.id('rj45'), kind: 'rj45', wallId: wall.id, ...place }], ceiling: [] };
@@ -1415,15 +1444,13 @@ export function corrigerConstat(
     */
     const objets = ctx.objects.filter((o) => !o.roomId || o.roomId === room.id);
     let hauteur = fix.height ?? FIXTURES[fix.kind].std;
-    let places = placesLibres(
-      murs,
-      ctx.openings,
-      objets,
-      ctx.fixtures,
-      room.interieur,
-      hauteur,
-      solDesMurs(ctx.walls),
-    );
+    // Une hauteur demandée se garde ; sinon l'allège, puis une autre hauteur permise.
+    const libresA = ({ h, allege }: { h: number; allege: boolean }) => ({
+      h,
+      places: placesLibres(murs, ctx.openings, objets, ctx.fixtures, room.interieur, h, solDesMurs(ctx.walls), ECART, BORD, allege, ctx.walls),
+    });
+    const essais = hauteursPermises(fix.kind, hauteur, plusHaut && fix.height === undefined).filter(({ h }) => fix.height === undefined || h === hauteur);
+    let tours = essais.map((e) => () => libresA(e));
     // « Poser PC 110 » en cuisine : au-dessus du plan relevé, s'il y en a un.
     if (
       fix.kind === 'prise' &&
@@ -1438,10 +1465,11 @@ export function corrigerConstat(
       const libres = [...plans.values()].flat().filter((w) => !w.nature);
       if (libres.length > 0) {
         hauteur = Math.round((Math.max(...libres.map((w) => w.height)) + 0.2) * 100) / 100;
-        places = auDroitDesPlans(
-          placesLibres(murs, ctx.openings, objets, ctx.fixtures, room.interieur, hauteur, solDesMurs(ctx.walls), ECART_AU_PLAN),
-          plans,
-        );
+        const h = hauteur;
+        tours = [false, true].map((allege) => () => ({
+          h,
+          places: auDroitDesPlans(placesLibres(murs, ctx.openings, objets, ctx.fixtures, room.interieur, h, solDesMurs(ctx.walls), ECART_AU_PLAN, BORD, allege, ctx.walls), plans),
+        }));
       }
     }
     /*
@@ -1460,9 +1488,17 @@ export function corrigerConstat(
       if (!pres) continue;
       place = { wall: murs.find((w) => w.id === pres.wallId)!, along: pres.along, side: pres.side };
     }
-    for (let essai = 0; essai < 24 && !place; essai++) {
-      const p = prendre(places);
-      if (!p) break;
+    let tour: { h: number; places: MurLibre[] } | undefined;
+    for (let essai = 0; !place; essai++) {
+      const p = tour && essai < 24 ? prendre(tour.places) : null;
+      if (!tour || !p) {
+        const suivant = tours.shift();
+        if (!suivant) break;
+        tour = suivant();
+        hauteur = tour.h;
+        essai = -1;
+        continue;
+      }
       if (p.wall.height < hauteur + 0.1) continue;
       // En plinthe au droit d'un plan de travail, le contrôle dirait « trop bas » aussitôt.
       if (
@@ -1544,7 +1580,7 @@ function derriereUnAppareil(
         (f) => dessert(f, o, murs, sol) || (f.kind === kind && !f.usage && b.places.some((p) => p.wall.id === f.wallId && Math.abs(p.along - f.along) < 0.35)),
       );
       if (servi) continue;
-      const { pose, mouille } = placeLibre(b, { openings: ctx.openings, fixtures: ctx.fixtures, zones, hauteur });
+      const { pose, mouille } = placeLibre(b, { walls: ctx.walls, openings: ctx.openings, fixtures: ctx.fixtures, zones, hauteur });
       if (pose) return { pose: { ...pose, id: ctx.id(kind) }, auBordDeLEau };
       if (mouille) auBordDeLEau += 1;
     }
@@ -1598,7 +1634,7 @@ function prisePourCetAppareil(kind: 'prise20' | 'prise32', usage: string, roomId
       usage === 'FO' ? !sousLesFeux && plaque && brancher({ ...plaque, category: 'oven', modele: undefined }, murs, objets.filter((o) => o !== plaque), sol)
       : usage === 'PL' ? null
       : sousLEvier(usage, murs, objets, sol);
-    const libre = attendue && placeLibre(attendue, { openings: ctx.openings, fixtures: ctx.fixtures, zones: wetZones(objets, sol) }).pose;
+    const libre = attendue && placeLibre(attendue, { walls: ctx.walls, openings: ctx.openings, fixtures: ctx.fixtures, zones: wetZones(objets, sol) }).pose;
     if (libre) return { ...libre, id: ctx.id(kind) };
     const place = fixturePlacement(ctx.fixtures, ctx.walls, ctx.rooms);
     const siennes = ctx.fixtures.filter((f) => place.get(f.id) === room.id);
@@ -1644,7 +1680,7 @@ function prisePourCetAppareil(kind: 'prise20' | 'prise32', usage: string, roomId
           const note = la - 10 * sousUnePrise;
           if (mieux && note <= mieux.note + 1e-9) continue;
           const pose: Fixture = { id: '', kind, wallId: m.wall.id, along, height, side: m.side, usage };
-          if (mordUneBaie(m.wall, ctx.openings, pose)) continue;
+          if (mordUneBaie(m.wall, ctx, pose)) continue;
           mieux = { note, pose };
         }
       }
@@ -1785,7 +1821,7 @@ export function completerAuxNormes(
     if (!quoi || EN_CLAIR[quoi.usage] || fixtures.some((f) => dessert(f, o, ctx.walls, sol))) continue;
     const b = brancher(o, ctx.walls, ctx.objects, sol);
     if (!b || b.places.length === 0) continue;
-    const { mouille } = placeLibre(b, { openings: ctx.openings, fixtures, zones: wetZones(ctx.objects.filter((x) => x.roomId === o.roomId), sol) });
+    const { mouille } = placeLibre(b, { walls: ctx.walls, openings: ctx.openings, fixtures, zones: wetZones(ctx.objects.filter((x) => x.roomId === o.roomId), sol) });
     manques.push(`${motDeLUsage(b)} : ${mouille ? 'trop près de la douche ou de la baignoire' : 'pas de place derrière'}, prise à placer sur place`);
   }
   // « Plaque et four » : un seul meuble au plan, les deux appareils y sont.

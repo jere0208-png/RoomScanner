@@ -37,6 +37,7 @@ import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
 import { taillesPlusPetites } from '../geometry/taillesPlusPetites';
 import { rangerSansSuperposer } from '../geometry/sansSuperposer';
+import { creuxDuMur, entames, pleinsA } from '../geometry/murPlein';
 import { emporterLesPrises, liensApres, type LienAuto } from '../geometry/auto';
 import { aHauteurDuPlateau, auPointSurUnMeuble, copieDUnObjetPose, copiesDeCeQuIlPorte, emporterCeQuiEstPose, microOndesReleve, porteurDe, posesSur, sePose, seFixeAussi, suivreSonMeuble, surLeMeubleQuiLAttend, tombes, toutCeQuIlPorte } from '../geometry/posesSurMeubles';
 import { HEIGHT_RULES, estCuisine, fixturePlacement, heightRuleAt, roomInputsOf, roomUse, worktopsOnWall } from '../geometry/nfc15100';
@@ -146,7 +147,6 @@ import {
   splitAtJunctions,
   toSegment,
   wallQuadsOf,
-  wallRuns,
   weldCorners,
   facadesDePlacard,
   souderLesMurs,
@@ -257,7 +257,6 @@ import {
   placeRepetee,
   faceX,
   fromFaceX,
-  masonryRuns,
   snapToMasonry,
   interiorSide,
   pieceDuCote,
@@ -12501,14 +12500,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // le mur laissait l'appareil à côté de lui.
       const bord = Math.min(spec.w, face.len) / 2;
       const vise = Math.min(face.len - bord, Math.max(bord, at ?? faceX(face, f.along)));
-      const pleins = masonryRuns(
-        wallRuns(wall, st.openings),
-        segLength(wall),
-        face,
-      );
-      // Le doigt dans une baie : l'huisserie la plus proche, AVANT de regarder
-      // qui est déjà là. Recalé à la fin, il retombait sur le voisin.
-      let x = at === undefined ? vise : snapToMasonry(pleins, vise, spec.w / 2, face.len);
+      const creux = creuxDuMur(wall, face, st.walls, st.openings);
+      const pleinsPour = (y: number) => pleinsA(creux, face.len, y - spec.h / 2, y + spec.h / 2);
       /*
         AU-DESSUS D'UN PLAN DE TRAVAIL, À 1,10 M — revue « Karim » : la
         prise de cuisine partait à 25 cm, derrière le meuble, et l'alerte
@@ -12526,6 +12519,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ? Math.min(regle.max ?? Infinity, Math.max(regle.min ?? 0, plan.height + 0.2))
           : normale;
       };
+      // Le doigt dans une baie : l'huisserie la plus proche, AVANT de regarder
+      // qui est déjà là. Recalé à la fin, il retombait sur le voisin. Sous une
+      // fenêtre, à la hauteur de la plaque, l'allège est du mur plein.
+      let x = snapToMasonry(pleinsPour(hauteurA(vise)), vise, spec.w / 2, face.len);
       f.height = hauteurA(x);
       /*
         SOUS UNE MÊME PLAQUE, SEULEMENT CE QUI S'Y MET — revue « Nicolas » : la
@@ -12535,17 +12532,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         du point touché, sur du mur (voir `rangerSansSuperposer`, la même règle
         qu'un appareil glissé).
       */
-      // Dans une baie, l'huisserie la plus proche du doigt ; sans doigt, celle d'où il part.
-      if (at === undefined && pleins.length > 1) x = snapToMasonry(pleins, x, spec.w / 2, face.len);
       const la = rangerSansSuperposer({
         bloc: [{ id, kind, x, y: f.height }],
         autres: mine.map((o) => ({ id: o.id, kind: o.kind, x: faceX(face, o.along), y: o.height, group: o.group })),
         longueur: face.len,
-        pleins,
+        pleins: (dy) => pleinsPour(f.height + dy),
         haut: wall.height,
+        rentrer: creux.length > 0,
+        hautSansVoisin: Math.min(wall.height, (HEIGHT_RULES[kind]?.max ?? Infinity) + spec.h / 2),
         ...(at !== undefined ? { doigt: vise, dyA: (dx: number) => hauteurA(x + dx) - f.height } : {}),
       });
-      if (la === 'plein') {
+      // Une porte, son caisson, une vitre sur toute la largeur : il n'y a pas de mur où le tenir.
+      if (la === 'plein' || (!la && entames(creux, x, f.height, spec.w, spec.h).length > 0)) {
         astuce('Ce mur est plein : plus de place pour cet appareil.', { icone: 'elec', famille: 'historique' });
         return null;
       }
@@ -12628,11 +12626,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         .map((o) => faceX(face, o.along));
 
       /** La maçonnerie du mur : une copie ne tombe pas dans une baie. */
-      const pleins = masonryRuns(
-        wallRuns(wall, st.openings),
-        segLength(wall),
-        face,
-      );
+      const pleins = pleinsA(creuxDuMur(wall, face, st.walls, st.openings), face.len, src.height - spec.h / 2, src.height + spec.h / 2);
+      if (pleins.length === 0) return null;
       const place = placeRepetee({
         x0,
         hauteur: src.height,
@@ -12675,14 +12670,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         .filter((o) => o.wallId === f.wallId && o.side === f.side)
         .map((o) => ({ o, s: { id: o.id, kind: o.kind, x: faceX(face, o.along), y: o.height, group: o.group } }));
       const bloc = laFace.filter(({ o }) => meme(o));
+      const creux = creuxDuMur(wall, face, st.walls, st.openings);
+      const [bas, haut] = [Math.min(...bloc.map(({ s }) => s.y - FIXTURES[s.kind].h / 2)), Math.max(...bloc.map(({ s }) => s.y + FIXTURES[s.kind].h / 2))];
       const la = rangerSansSuperposer({
         bloc: bloc.map(({ s }) => s),
         autres: laFace.filter(({ o }) => !meme(o)).map(({ s }) => s),
         longueur: face.len,
-        pleins: masonryRuns(wallRuns(wall, st.openings), segLength(wall), face),
+        pleins: (dy) => pleinsA(creux, face.len, bas + dy, haut + dy),
         seul: options.seul,
         rentrer: !options.depuis,
         haut: options.depuis ? undefined : wall.height,
+        hautSansVoisin: options.depuis ? undefined : Math.min(wall.height, Math.max(...bloc.map(({ s }) => (HEIGHT_RULES[s.kind]?.max ?? Infinity) + FIXTURES[s.kind].h / 2))),
       });
       if (!la) return null;
       const siens = new Set(bloc.map(({ o }) => o.id));
@@ -12773,18 +12771,23 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
        * l'angle et l'huisserie — sont justement là où se pose
        * l'interrupteur d'entrée : ce sont des emplacements à viser, pas des
        * zones à éviter. Le bloc se recale donc sur le retour le plus proche
-       * capable de l'accueillir en entier.
+       * capable de l'accueillir en entier, À SA HAUTEUR : sous une fenêtre,
+       * l'allège est du mur plein ; le côté où une porte se range, non.
        */
-      const pleins = masonryRuns(
-        wallRuns(wall, st.openings),
-        segLength(wall),
-        face,
-      );
-      if (pleins.length > 1) {
-        const centre = (x0 + x1) / 2 + dx;
-        const cale = snapToMasonry(pleins, centre, largeur / 2, face.len);
-        dx += cale - centre;
+      const creux = creuxDuMur(wall, face, st.walls, st.openings);
+      const pleins = (d: number) => pleinsA(creux, face.len, y0 + d, y1 + d).filter((p) => p.x1 - p.x0 >= largeur - 1e-6);
+      // Que du vide à cette hauteur (le mur n'est qu'une fenêtre) : il s'arrête en chemin, où il tient encore.
+      if (pleins(dy).length === 0) {
+        for (let k = 0.01, sens = Math.sign(dy); k < Math.abs(dy) + 0.01; k += 0.01) {
+          const essai = sens * Math.max(0, Math.abs(dy) - k);
+          if (pleins(essai).length === 0) continue;
+          dy = essai;
+          break;
+        }
       }
+      const centre = (x0 + x1) / 2 + dx;
+      const cale = pleins(dy).length > 0 && largeur <= face.len ? snapToMasonry(pleins(dy), centre, largeur / 2, face.len) : centre;
+      if (cale !== centre) dx += cale - centre;
 
       pushHistory(`fixture:${f.group ?? id}`);
       const ids = new Set(lot.map((o) => o.id));
@@ -13585,7 +13588,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         d = Math.max(d, dx + FIXTURES[o.kind].w / 2);
       }
       const largeur = d - g;
-      const pleins = masonryRuns(wallRuns(mur, st.openings), segLength(mur), face);
+      // Un mur plus bas ne garde pas l'appareil au-dessus de lui.
+      const hauteur = (o: Fixture) => Math.min(o.height, Math.max(0, mur.height - FIXTURES[o.kind].h / 2));
+      const creux = creuxDuMur(mur, face, st.walls, st.openings);
+      const [bas, haut] = [Math.min(...lot.map((o) => hauteur(o) - FIXTURES[o.kind].h / 2)), Math.max(...lot.map((o) => hauteur(o) + FIXTURES[o.kind].h / 2))];
+      const pleins = pleinsA(creux, face.len, bas, haut);
       // Ce qui occupe déjà cette face, à la hauteur des appareils déplacés.
       const deja = st.fixtures.filter((o) => o.wallId === wallId && o.side === side);
       const libre = (centre: number) =>
@@ -13629,8 +13636,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             wallId,
             side,
             along: fromFaceX(face, xTenu + dx),
-            // Un mur plus bas ne garde pas l'appareil au-dessus de lui.
-            height: Math.min(o.height, Math.max(0, mur.height - FIXTURES[o.kind].h / 2)),
+            height: hauteur(o),
           },
         ]),
       );
@@ -13862,7 +13868,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           sansPlace += bloc.length;
           continue;
         }
-        const pleins = masonryRuns(wallRuns(w, st.openings), segLength(w), face);
+        const aLaHauteur = (o: Fixture) => Math.min(o.height, Math.max(0, w.height - FIXTURES[o.kind].h / 2));
+        const pleins = pleinsA(
+          creuxDuMur(w, face, st.walls, st.openings),
+          face.len,
+          Math.min(...bloc.map((o) => aLaHauteur(o) - FIXTURES[o.kind].h / 2)),
+          Math.max(...bloc.map((o) => aLaHauteur(o) + FIXTURES[o.kind].h / 2)),
+        );
+        // Que du vide à cette hauteur : pas de mur pour le recevoir, il est compté.
+        if (!pleins.some((p) => p.x1 - p.x0 >= largeur)) {
+          sansPlace += bloc.length;
+          continue;
+        }
         const occupe = [...st.fixtures, ...poses].filter((o) => o.wallId === w.id && o.side === side);
         const libre = (xTenu: number) =>
           !rel.some(({ o, dx }) =>
@@ -13899,7 +13916,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             wallId: w.id,
             side,
             along: fromFaceX(face, xTenu + dx),
-            height: Math.min(o.height, Math.max(0, w.height - FIXTURES[o.kind].h / 2)),
+            height: aLaHauteur(o),
             group: groupe,
             commands: undefined,
           });
