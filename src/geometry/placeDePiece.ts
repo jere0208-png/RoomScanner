@@ -240,6 +240,8 @@ export interface Souhait {
   doigt?: Pt;
   /** Ce qu'on perd à entrer par cette pièce : on n'accole pas une chambre à des toilettes s'il y a mieux. */
   detour?: (roomId: string) => number;
+  /** Ne pas l'accrocher à une porte qui est déjà là : un placard murerait l'entrée du logement. */
+  sansPorte?: boolean;
   /**
    * On doit pouvoir y entrer : ce qu'elle partage porte déjà une porte, ou de
    * quoi en percer une. Sur l'exemple, une pièce sur quatre arrivait sans :
@@ -259,7 +261,7 @@ export function placeALaCloison(
   largeur: number,
   profondeur: number,
   vers: Pt,
-  { mur, doigt, detour, avecPorte = false, sauf = [] }: Souhait = {},
+  { mur, doigt, detour, avecPorte = false, sansPorte = false, sauf = [] }: Souhait = {},
 ): PlaceDePiece | null {
   const contours = [...plan.contours.values()];
   const cloisons = plan.walls.filter((w) => w.type === 'wall');
@@ -344,6 +346,7 @@ export function placeALaCloison(
       });
       if (touchees.some(({ o, sur }) => veutLeDehors(o) || sur === 'a cheval')) continue;
       const porte = touchees[0]?.o;
+      if (sansPorte && porte) continue;
       const passages = libres.map(([s, t]) => [Math.max(s, d + MONTANT), Math.min(t, d + long - MONTANT)]).filter(([s, t]) => t - s >= PORTE - 1e-9);
       if (avecPorte && !porte && passages.length === 0) continue;
       // Sa porte s'ouvrirait sur un meuble : ailleurs s'il y a mieux, sans contrarier le doigt.

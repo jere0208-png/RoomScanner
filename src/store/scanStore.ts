@@ -200,7 +200,7 @@ import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../
 import { contours as contoursDe, dernierScan, perdues, reunionSure } from '../geometry/reunionSure';
 import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
-import { baiesDeLaPiece, porteALaLargeur, passagePar } from '../geometry/baiesDeLaPiece';
+import { baiesDeLaPiece, estUnPlacard, porteALaLargeur, passagePar, portesDuPlacard } from '../geometry/baiesDeLaPiece';
 import { pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
@@ -7783,6 +7783,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return roomUse(r?.name ?? '', r?.kind);
     };
     const choix = baiesDeLaPiece({ ...plan, usage }, roomId);
+    if (choix.porte && estUnPlacard(plan.rooms.find((r) => r.id === roomId)?.name)) choix.porte = portesDuPlacard({ ...plan, usage }, choix.porte);
     const posees: { id: string; etat: string }[] = [];
     dansLeMemeGeste(() => {
       for (const b of [choix.porte, choix.fenetre]) {
@@ -10075,6 +10076,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         return passagePar(roomUse(r?.name ?? '', r?.kind));
       };
       const contours = [...plan.contours.values()];
+      /** On n'entre pas dans une chambre par un placard. */
+      const parOu = (id: string) => (estUnPlacard(plan.rooms.find((x) => x.id === id)?.name) ? 9 : detour(id));
       /*
         UN MUR DE BIAIS, ou un plan relevé de travers : la pièce s'y accole dans
         son sens à lui. `addRoomBox` sait le faire ; d'aplomb, elle y laisserait un coin vide.
@@ -10108,8 +10111,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         } else {
           if (touche && deBiais(touche)) return { penche: touche };
           // Le mur touché d'abord, et là où l'on peut y entrer d'abord.
-          const essais = [...(touche ? [{ mur: touche.id, avecPorte: true }, { mur: touche.id }] : []), { detour, avecPorte: true }, { detour }];
-          const place = essais.reduce<Boite | null>((deja, e) => deja ?? placeALaCloison(plan, l, p, vers, { ...e, sauf }), null);
+          const essais = [...(touche ? [{ mur: touche.id, avecPorte: true }, { mur: touche.id }] : []), { detour: parOu, avecPorte: true }, { detour: parOu }];
+          const place = essais.reduce<Boite | null>((deja, e) => deja ?? placeALaCloison(plan, l, p, vers, { ...e, sansPorte: estUnPlacard(nom), sauf }), null);
           if (place) return { place, accolee: true };
         }
         const penche = penches.sort((v, w) => segLength(w) - segLength(v))[0];

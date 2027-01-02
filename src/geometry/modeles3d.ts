@@ -4957,7 +4957,7 @@ export function adoucirLeBlanc([r, g, b]: [number, number, number]): [number, nu
 }
 
 /** Les meubles qui ne POSENT pas une ombre : ce qui est à plat, ou au mur. */
-const SANS_OMBRE = /tapis|rug|miroir|mirror|rideau|porte3d|fenetre3d/i;
+const SANS_OMBRE = /tapis|rug|vaisselle|miroir|mirror|rideau|porte3d|fenetre3d/i;
 
 /**
  * UN MEUBLE EN ÉQUERRE (canapé d'angle, meuble de coin) ne couvre pas son rectangle : son

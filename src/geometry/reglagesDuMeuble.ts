@@ -130,7 +130,7 @@ const MATIERES: [RegExp, string, string, Choix[], string][] = [
   [/^tv(pied|bras|cadre)?$/, 'BarreDeSon', 'Barre de son', mots(['non', 'Sans'], ['oui', 'Avec']), 'non'],
   // Ce qui finit une pièce.
   [/^tetelit$/, 'Tete', 'Style', nus(TETES_DE_LIT.map((t) => ({ ...t, hex: '' }))), 'capitonnee'],
-  [/^credence$/, 'Credence', 'Matière', nus(CREDENCES), 'blanc'],
+  [/^credence$/, 'Credence', 'Matière', nus(CREDENCES), 'carreaux'],
   [/^(tablepliante|etagereangle|claustra|paravent)$/, 'Bois', 'Bois', nus(BOIS), ''],
   [/^paravent$/, 'Motif', 'Panneaux', mots(['toile', 'Toile'], ['cannage', 'Cannage'], ['lattes', 'Persiennes']), 'toile'],
   [/^paroidouche$/, 'Paroi', 'Style', mots(['simple', 'Verre clair'], ['verriere', 'Verrière']), 'simple'],

@@ -242,3 +242,19 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
 }
 
 const milieu = (w: WallSeg): Pt => ({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 });
+
+/** Un placard : on l'ouvre, on n'y passe pas. */
+export const estUnPlacard = (nom: string | undefined): boolean => /^\s*placard/i.test(nom ?? '');
+
+/**
+ * UN PLACARD S'OUVRE SUR TOUTE SA LARGEUR : ses panneaux glissent d'un bout à
+ * l'autre de la cloison. Une porte de chambre y battait, et le remplissait.
+ */
+export function portesDuPlacard(plan: Plan, porte: Percement): Percement {
+  const w = plan.walls.find((x) => x.id === porte.mur);
+  if (!w) return porte;
+  const L = segLength(w);
+  const au = ((porte.ici[0] + porte.ici[1]) / 2) * L;
+  const place = placesLibres(w, plan).find(([s, e]) => au > s && au < e);
+  return place ? { mur: porte.mur, modele: 'placard', ici: [place[0] / L, place[1] / L] } : porte;
+}

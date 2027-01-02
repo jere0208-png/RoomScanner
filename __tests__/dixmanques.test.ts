@@ -272,3 +272,17 @@ it('le dessin du plan est le même en pixels et en mètres', () => {
     for (const [k, t] of px.traits.entries()) t.forEach((q, n) => expect(Math.abs(q.x / 42 - m.traits[k][n].x) + Math.abs(q.y / 42 - m.traits[k][n].y)).toBeLessThan(0.001));
   }
 });
+
+it.each([[3.4, 3], [6, 5]])('le placard s’ouvre en façade sur une pièce de %s × %s, et la suivante ne s’y accroche pas', (L, P) => {
+  piece(L, P);
+  useScanStore.setState({ rooms: [{ id: 'r1', name: 'Chambre', floor: null, wallIds: ['n', 'e', 's', 'w'] }] as never });
+  const placard = st().poserUnePiece(1.5, 0.65, 'Placard')!;
+  const r = st().rooms.find((x) => x.id === placard)!;
+  const portes = st().openings.filter((o) => o.placard);
+  expect(portes).toHaveLength(1);
+  const large = Math.hypot(portes[0].b.x - portes[0].a.x, portes[0].b.z - portes[0].a.z);
+  expect(large).toBeGreaterThan(1.2);
+  const suite = st().poserUnePiece(3, 1.4, 'Balcon')!;
+  const communs = st().rooms.find((x) => x.id === suite)!.wallIds!.filter((w) => r.wallIds!.includes(w));
+  expect(communs).toEqual([]);
+});

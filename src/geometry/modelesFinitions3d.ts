@@ -122,8 +122,8 @@ const teteLit: Fabrique = (a, { W, D, H }, c) => teteDeLit(a, [W, 0, H, -D / 2, 
 
 /** Ce dont on fait une crédence : au mur derrière la cuisine (voir `revetements`), ou en panneau posé seul. */
 export const CREDENCES: { valeur: string; nom: string; hex: string; mat: Peau[0]; carreaux?: true; panneauSeul?: true }[] = [
-  { valeur: 'blanc', nom: 'Verre blanc', hex: '#F1F0EC', mat: 'laque' },
   { valeur: 'carreaux', nom: 'Carreaux', hex: '#EAE6DD', mat: 'ceramique', carreaux: true },
+  { valeur: 'blanc', nom: 'Verre blanc', hex: '#F1F0EC', mat: 'laque' },
   { valeur: 'vert', nom: 'Carreaux verts', hex: '#7F8C76', mat: 'ceramique', carreaux: true },
   { valeur: 'bois', nom: 'Bois', hex: '#C39A6B', mat: 'bois', panneauSeul: true },
   { valeur: 'marbre', nom: 'Pierre claire', hex: '#EDEAE3', mat: 'pierre' },
@@ -418,7 +418,7 @@ const panierTresse: Fabrique = (a, { W, D, H }, c) => {
   const h = H * 0.8;
   const n = 6;
   const r = (t: number) => R * (0.84 + 0.16 * Math.sin(t * Math.PI * 0.5));
-  for (let k = 0; k < n; k++) a.tour([[r(k / n) * (k % 2 ? 1 : 0.985), (k * h) / n], [r((k + 1) / n) * (k % 2 ? 1 : 0.985), ((k + 1) * h) / n]], 0, 0, 'papier', tonDe(osier, k % 2 ? 1.04 : 0.82), { seg: 14, sz });
+  for (let k = 0; k < n; k++) a.tour([[r(k / n), (k * h) / n], [r((k + 1) / n), ((k + 1) * h) / n]], 0, 0, 'papier', tonDe(osier, k % 2 ? 1.04 : 0.82), { seg: 14, sz });
   a.tour([[R, h - 0.004], [R + 0.005, h + 0.004], [R, h + 0.01], [R * 0.92, h, true], [R * 0.84, h * 0.3], [0, h * 0.26]], 0, 0, 'papier', tonDe(osier, 0.92), { seg: 14, sz });
   for (const s of [-1, 1]) {
     const arc = [0, 1, 2, 3, 4].map((k): V3 => {
