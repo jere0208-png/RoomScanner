@@ -58,7 +58,7 @@ type Role =
 const ROLES: [RegExp, Role][] = [
   [/^canapeJardin/, 'canapeDehors'], [/^(canape|convertible|meridienne|banquetteLit)/, 'canape'], [/^(tableBasse|tablesGigognes|boutCanape|pouf)/, 'basse'],
   [/^meubleTv/, 'meubleTv'], [/^tv(Pied|Bras|Cadre)?$/, 'tele'], [/^fauteuil(Bureau|Jeu)$/, 'siegeBureau'], [/^fauteuil(Relax|Scandinave|Cannele|Coque|Oreilles|Bascule|Suspendu)?$/, 'fauteuil'],
-  [/^chaise(Jardin|Coque|Cannee|Houssee|Barreaux|Luge|Metal|Pliante)?$|^banquette|^bancTable/, 'siege'], [/^table(Repas|Ronde|Ovale|Extensible|Haute|Jardin|Treteaux|Croisee|Metal|Cannelee|Marbre)/, 'table'],
+  [/^chaise(Jardin|Coque|Cannee|Houssee|Barreaux|Luge|Metal|Pliante)?$|^banquette|^bancTable/, 'siege'], [/^table(Repas|Pliante|Ronde|Ovale|Extensible|Haute|Jardin|Treteaux|Croisee|Metal|Cannelee|Marbre)/, 'table'],
   [/^(buffet|vitrine)/, 'buffet'], [/^(biblio|casiers)/, 'livres'], [/^tapis/, 'tapis'], [/^lampadaire/, 'lampe'], [/^(plante|grandVase|monstera|palmier|olivier|ficusLyre|sansevieria|cactus|bouquetSec)/, 'plante'],
   [/^(grandeToile|triptyque|tableau|affiche|cadres|murDeCadres)/, 'toile'], [/^lit(Enfant|Bebe|Superpose|Gigogne|Mezzanine)/, 'litEnfant'], [/^lit/, 'lit'],
   [/^chevet/, 'chevet'], [/^(armoire(2p|Coulissante)?|dressing|vestiaire)$/, 'armoire'], [/^(commode|tableLanger)/, 'commode'], [/^coiffeuse/, 'coiffeuse'], [/^bancLit/, 'boutDeLit'],

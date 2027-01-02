@@ -132,6 +132,7 @@ const MASCULINS = [
   'Meuble', 'Micro-ondes', 'Miroir', 'Panier', 'Parasol', 'Petit', 'Piano', 'Portant', 'Porte-parapluies',
   'Portemanteau', 'Pouf', 'Poêle', 'Radiateur', 'Réfrigérateur', 'Siège', 'Spa', 'Sèche-linge', 'Sèche-serviettes',
   'Tableau', 'Tabouret', 'Tapis', 'Transat', 'Triptyque', 'Ventilateur', 'Vestiaire', 'Vélo', 'WC', 'Écran',
+  'Claustra', 'Paravent', 'Plaid', 'Porte-papier', 'Porte-serviettes', 'Rideau',
   'Cadre', 'Grille-pain', 'Ordinateur', 'Établi', 'Étendoir', 'Évier', 'Îlot',
 ];
 

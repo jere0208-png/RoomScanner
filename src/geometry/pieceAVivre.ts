@@ -36,7 +36,7 @@ export interface PlanAMeubler {
 export interface PoseDeMeubles { roomId: string; retirer: string[]; ajouter: ObjectData[] }
 
 /** À la cuisine, à la salle de bains, au mur ou au chauffage : rien de cela ne part. */
-const FIXE = /^(meubleBas|meubleHaut|meubleAngle|colonne|ilot|etagereCuisine|evier|plaque|four|microOndes|frigo|congelateur|lv|hotte|caveVin|baignoire|douche|lavabo|laveMains|meubleVasque|doubleVasque|miroir|secheServiettes|armoireToilette|wc|meubleWc|ll$|sl$|bacLaver|ballonThermo|pompeAChaleur|cheminee|poele|radiateur|clim|cumulus|chaudiere|barreAppui|siegeDouche|rideaux|voilage|store|tableau|cadres|murDeCadres|affiche|triptyque|grandeToile|horloge|etagere(?:Flottante|Murale|Bureau|Equerres|Tablettes|Cremaillere)|caisson-plafond|piscine|spa$|abri|voiture)/;
+const FIXE = /^(meubleBas|meubleHaut|meubleAngle|colonne|ilot|etagereCuisine|evier|plaque|four|microOndes|frigo|congelateur|lv|hotte|caveVin|baignoire|douche|lavabo|laveMains|meubleVasque|doubleVasque|miroir|secheServiettes|rideauDouche|paroiDouche|porteServiettes|portePapier|credence|teteLit|armoireToilette|wc|meubleWc|ll$|sl$|bacLaver|ballonThermo|pompeAChaleur|cheminee|poele|radiateur|clim|cumulus|chaudiere|barreAppui|siegeDouche|rideaux|voilage|store|tableau|cadres|murDeCadres|affiche|triptyque|grandeToile|horloge|etagere(?:Flottante|Murale|Bureau|Equerres|Tablettes|Cremaillere)|caisson-plafond|piscine|spa$|abri|voiture)/;
 const FIXES = /^(caisson$|stairs|sink|stove|oven|refrigerator|dishwasher|toilet|bathtub|washer|dryer|fireplace|radiateur|climatiseur|chauffeEau|chaudiere|rideau|cadre|horloge|poele)/i;
 const APPAREIL = /^(sink|stove|oven|refrigerator|dishwasher)$/;
 

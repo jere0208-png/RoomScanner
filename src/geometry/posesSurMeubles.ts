@@ -261,7 +261,7 @@ export function porteurDe(o: ObjectData, objets: readonly ObjectData[], sol: num
     const h = plateauSous(reliefDe(p, sol), q.x, q.z, capDe(o) - capDe(p), Math.min(o.width, 0.06), Math.min(o.depth, 0.04), 1, false, mou ? CEDE : PLAT);
     if (h === null) continue;
     const ecart = Math.abs(dessous - h);
-    if (ecart <= (sePose(o.modele) && dessous > h ? auDessus : JEU) && (!mieux || ecart < mieux.ecart)) mieux = { p, ecart };
+    if (ecart <= (sePose(o.modele) && dessous > h ? auDessus + (mou ? CEDE : 0) : JEU) && (!mieux || ecart < mieux.ecart)) mieux = { p, ecart };
   }
   return mieux?.p ?? null;
 }
