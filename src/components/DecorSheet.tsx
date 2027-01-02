@@ -34,11 +34,13 @@ import { nomDansLaPile } from '../geometry/empiles';
 import { nomDuMeuble } from '../geometry/furniture';
 import { AMBIANCES } from '../geometry/ambiances';
 import { laTeinteSeVoit } from '../geometry/modeles3d';
+import { seFixeAuMur } from '../geometry/catalogue';
+import { pointInPolygon } from '../geometry/appearance';
 import { lampesDeLaPiece } from '../geometry/lampes';
 import { useScanStore } from '../store/scanStore';
-import { ecartEnClair, niveauDe, nomDuNiveau, solDesMurs } from '../geometry/floorplan';
+import { ecartEnClair, niveauDe, nomDuNiveau, roomParts, solDesMurs } from '../geometry/floorplan';
 import { projeterParLaCamera } from '../geometry/maquette3d';
-import { pointDuMur, type FaceDePose } from '../geometry/poserAuMur';
+import { loinDuMur, meubleSousLeDoigt, pointDuMur, rayonDuDoigt, solSousLeDoigt, type FaceDePose } from '../geometry/poserAuMur';
 import { useImageSansLogo } from '../store/accountStore';
 import { RAPPORT, usePriseDeVue, type FormatImage } from '../ui/partageRendu';
 import { alerte } from '../ui/alerte';
@@ -436,6 +438,8 @@ export function DecorSheet({
   const versLeMeuble = useRef<{ id: string; piece: string } | null>(null);
   const meubleAMontrer = useRef<string | null>(null);
   const bandeDesMeubles = useRef<ScrollView>(null);
+  /** Où est la carte de chaque meuble, pour la montrer quand on touche le meuble dans la pièce. */
+  const cartes = useRef(new Map<string, number>());
   const [meubleId, setMeubleId] = useState<string | null>(null);
   useEffect(() => {
     if (visible && !etaitVisible.current) {
@@ -984,6 +988,11 @@ export function DecorSheet({
       ) : null}
     </View>
   );
+  /** Chaque onglet s'ouvre en haut : il gardait le défilement du précédent. */
+  const allerA = (cle: Onglet) => {
+    if (onglet !== cle) corps.current?.scrollTo?.({ y: 0, animated: false });
+    setOnglet(cle);
+  };
   const tuile = (cle: Onglet, nom: string, valeur: string, visuel: React.ReactNode, ouvre?: () => void) => {
     const pris = onglet === cle;
     return (
@@ -996,9 +1005,7 @@ export function DecorSheet({
         onPress={() => {
           haptic('leger');
           if (ouvre) return ouvre();
-          // Chaque onglet s'ouvre en haut : il gardait le défilement du précédent.
-          if (!pris) corps.current?.scrollTo?.({ y: 0, animated: false });
-          setOnglet(cle);
+          allerA(cle);
         }}>
         {visuel}
         {/* L'onglet a une hauteur fixe : au-delà du plafond, la valeur poussait le nom dehors. */}
@@ -1048,6 +1055,28 @@ export function DecorSheet({
   const appuiSurLApercu = (x: number, y: number, v: VueDeLaMaquette): boolean => {
     if (aMontreAvant.current) return true;
     const m = chercherMur?.(x, y, v, onglet !== 'murs') ?? null;
+    /*
+      CE QU'ON TOUCHE S'OUVRE — liste des impasses (02/01/2027) : un meuble au sol, le
+      plancher ne répondaient pas. Le meuble devant le mur se choisit, le sol mène à ses
+      revêtements. Sous « Murs », on vise un mur : le meuble ne compte que s'il n'y en a pas.
+    */
+    const rayon = v.orbite ? rayonDuDoigt(v.orbite, { sx: x, sy: y }, v.layout) : null;
+    const touche = !rayon || (onglet === 'murs' && (m || mur)) ? null : meubleSousLeDoigt(rayon, meubles.filter((o) => !seFixeAuMur(o.modele)), solDesMurs(murs));
+    if (rayon && touche && (!m || touche.loin < loinDuMur(rayon, m.face))) {
+      haptic('leger');
+      const la = cartes.current.get(touche.meuble.id);
+      if (onglet !== 'meubles') meubleAMontrer.current = touche.meuble.id;
+      else if (la !== undefined) bandeDesMeubles.current?.scrollTo?.({ x: Math.max(0, la - BORD - 40), animated: true });
+      setMeubleId(touche.meuble.id);
+      allerA('meubles');
+      return true;
+    }
+    const p = m || !rayon || (onglet === 'murs' && mur) ? null : solSousLeDoigt(rayon);
+    if (p && piece && pointInPolygon(p, roomParts(murs, rooms).find((r) => r.roomId === piece.id)?.surface?.pts ?? [])) {
+      haptic('leger');
+      allerA('sol');
+      return true;
+    }
     if (onglet === 'murs') {
       if (!m && !mur) return false;
       haptic('leger');
@@ -1060,6 +1089,7 @@ export function DecorSheet({
     onMur(m);
     return true;
   };
+
 
   return (
     <SheetShell visible={visible} onClose={onClose} defile={false} styleFeuille={s.feuille}>
@@ -1508,6 +1538,7 @@ export function DecorSheet({
                           accessibilityLabel={nom}
                           accessibilityState={{ selected: pris }}
                           onLayout={(e) => {
+                            cartes.current.set(o.id, e.nativeEvent.layout.x);
                             if (meubleAMontrer.current !== o.id) return;
                             meubleAMontrer.current = null;
                             bandeDesMeubles.current?.scrollTo?.({ x: Math.max(0, e.nativeEvent.layout.x - BORD - 40), animated: false });

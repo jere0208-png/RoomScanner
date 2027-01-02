@@ -250,6 +250,45 @@ export function murVuDeDessus(
   return mieux && { face: mieux.face, x: mieux.x, y: mieux.y };
 }
 
+/**
+ * LE MEUBLE SOUS LE DOIGT : le premier que le rayon perce, sa boîte tournée comme
+ * lui, et à quelle distance. `sol` : l'altitude du plancher, zéro de la maquette.
+ */
+export function meubleSousLeDoigt<T extends ObjectData>(r: Rayon, meubles: readonly T[], sol: number): { meuble: T; loin: number } | null {
+  let mieux: { meuble: T; loin: number } | null = null;
+  for (const o of meubles) {
+    const t = o.transform;
+    const l = Math.hypot(t[0], t[2]) || 1;
+    const [ux, uz] = [t[0] / l, t[2] / l];
+    const [ox, oz] = [r.o.x - t[12], r.o.z - t[14]];
+    // Le rayon dans le repère du meuble, puis entre ses trois paires de faces.
+    const axes = [
+      [ox * ux + oz * uz, r.d.x * ux + r.d.z * uz, o.width / 2],
+      [r.o.y - (t[13] - sol), r.d.y, Math.max(o.height, 0.03) / 2],
+      [-ox * uz + oz * ux, -r.d.x * uz + r.d.z * ux, o.depth / 2],
+    ];
+    let [entre, sort] = [0, Infinity];
+    for (const [p, d, demi] of axes) {
+      if (Math.abs(d) < 1e-9) {
+        if (Math.abs(p) > demi) sort = -1;
+        continue;
+      }
+      const [a, b] = [(-demi - p) / d, (demi - p) / d];
+      entre = Math.max(entre, Math.min(a, b));
+      sort = Math.min(sort, Math.max(a, b));
+    }
+    if (entre <= sort && (!mieux || entre < mieux.loin)) mieux = { meuble: o, loin: entre };
+  }
+  return mieux;
+}
+
+/** À quelle distance le rayon touche ce mur, de face ou de dos ; `Infinity` s'il le longe. */
+export const loinDuMur = (r: Rayon, f: FaceDePose): number =>
+  (toucherLeMur(r, f) ?? toucherLeMur(r, { ...f, nx: -f.nx, nz: -f.nz }))?.loin ?? Infinity;
+
+/** Le point du plancher sous le doigt. */
+export const solSousLeDoigt = (r: Rayon): Pt | null => (r.d.y > -1e-3 ? null : { x: r.o.x - (r.d.x * r.o.y) / r.d.y, z: r.o.z - (r.d.z * r.o.y) / r.d.y });
+
 // ------------------------------------------------------------- ce qui occupe
 
 /** Ce qui se tient sur le mur ou devant lui, vu de face. */
