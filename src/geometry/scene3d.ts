@@ -2168,6 +2168,11 @@ function avecLesMursDeLaDouche(o: ObjectFootprint, attributs: string[] | undefin
 /** Construit la scène complète : sol, murs, ouvertures, meubles. */
 export const buildScene = (...args: Parameters<typeof sceneParEtapes>): Scene => dunTrait(sceneParEtapes(...args));
 
+/** En visite, un mur de façade plus bas que cela est un garde-corps ou un muret : il reste ouvert (m). */
+const FACADE_AU_MOINS = 1.8;
+/** Une cloison qui s'arrête à moins de cela d'un plafond voulait le toucher (m). */
+const PRES_DU_PLAFOND = 0.12;
+
 /** La même, mur par mur et meuble par meuble : préparée sous le plan, elle rend la main entre deux. */
 export function* sceneParEtapes(
   walls: WallSeg[],
@@ -2181,7 +2186,7 @@ export function* sceneParEtapes(
   // Les nœuds de `wallQuads` sont déjà cloisonnés par pièce : un seul appel
   // suffit, deux pièces mitoyennes n'y forment pas d'onglet commun.
   const {
-    murs: pleins,
+    murs: releves,
     quads,
     jonctions,
   } = maconnerieSeule(
@@ -2198,6 +2203,31 @@ export function* sceneParEtapes(
   const contourOf = new Map(parts.map((p) => [p.roomId, p.surface?.pts]));
   const wallsOf = new Map(parts.map((p) => [p.roomId, p.walls]));
   const fallbackInterior = wallsCentroid(walls);
+  /*
+    SOUS UN PLAFOND, LE MUR MONTE JUSQU'À LUI — 02/01/2027 : un mur un peu plus
+    bas que les autres, comme en rend un scan, laissait en visite une bande de
+    ciel sous le plafond. Un garde-corps, un muret, une cloison voulue basse
+    gardent leur hauteur ; en maquette, chaque mur garde la sienne.
+  */
+  const plafonds = opts.plafonds
+    ? parts.flatMap((p) => ((p.surface?.pts.length ?? 0) >= 3 && !sansPlafond.has(p.roomId) ? [{ pts: p.surface!.pts, haut: hauteurDeLaPiece(p) || 2.5 }] : []))
+    : [];
+  const pleins = plafonds.length === 0 ? releves : releves.map((w) => {
+    const l = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) || 1;
+    const loin = epaisseurDe(w) / 2 + 0.05;
+    const n = { x: (-(w.b.z - w.a.z) / l) * loin, z: ((w.b.x - w.a.x) / l) * loin };
+    // Plusieurs points : un long mur peut border deux pièces l'une après l'autre.
+    const cotes = [1, -1].map((s) => [0.15, 0.5, 0.85].flatMap((t) => {
+      const q = { x: w.a.x + (w.b.x - w.a.x) * t + n.x * s, z: w.a.z + (w.b.z - w.a.z) * t + n.z * s };
+      return plafonds.filter((p) => pointInPolygon(q, p.pts)).map((p) => p.haut);
+    }));
+    const tous = cotes.flat();
+    if (tous.length === 0) return w;
+    const haut = Math.max(...tous);
+    // Dehors d'un côté : tout mur de façade ferme sa pièce. Entre deux pièces : seulement s'il touchait déjà un plafond.
+    const ferme = cotes.some((c) => c.length === 0) ? w.height >= FACADE_AU_MOINS : w.height >= Math.min(...tous) - PRES_DU_PLAFOND;
+    return ferme && w.height < haut - 1e-3 ? { ...w, height: haut, yCenter: w.yCenter - w.height / 2 + haut / 2 } : w;
+  });
   /*
     LA SCÈNE PART DU SOL : tout s'y pose depuis zéro. Le sol du RELEVÉ, lui, est
     vers −1,40 m (RoomPlan compte depuis l'iPhone) : `floorY` ne sert qu'à en
