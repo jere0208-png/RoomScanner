@@ -67,7 +67,7 @@ describe('dans la salle d’eau de l’exemple', () => {
     st().remplacerMeuble(douche.id, catalogItem(cle)!);
     expect(mordus(douche.id).map((o) => [o.modele, Math.round(entre(la(douche.id), o) * 100)])).toEqual([]);
     expect([la(douche.id).modele, la(douche.id).width]).toEqual([cle, 1.6]);
-    expect(await dit()).toBe('Baignoire de 1,60 m : 1,70 m ne tenait pas.');
+    expect(await dit()).toBe('Baignoire de 1,60\u00a0m, faute de place.');
     st().undo();
     expect(st().objects).toEqual(avant);
   });
@@ -116,7 +116,7 @@ it('trois cents salles d’eau au hasard : rien ne mord sans le dire, et un seul
     }
     if (la(id).width !== item.w) {
       compte.plusCourte++;
-      expect([k, eux.length, item.w > 1.6 && la(id).width >= 1.4, mot]).toEqual([k, 0, true, expect.stringMatching(/^Baignoire de 1,[456]0 m|Plus la place pour le tapis/)]);
+      expect([k, eux.length, item.w > 1.6 && la(id).width >= 1.4, mot]).toEqual([k, 0, true, expect.stringMatching(/^Baignoire de 1,[456]0\u00a0m|Plus la place pour le tapis/)]);
     }
     if (Math.abs(cap(la(id)) - cap(avant.find((o) => o.id === id)!)) % 180 === 90) compte.tournee++;
     expect([k, la(id).roomId]).toEqual([k, piece]);

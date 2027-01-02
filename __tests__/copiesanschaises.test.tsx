@@ -79,5 +79,5 @@ it.each([
 });
 
 it('deux pièces au plan : on l’envoie dans l’autre', () => {
-  expect(dupliquer([TABLE, ...CHAISES, ...PLEIN], 'm9', true)).toEqual([[], 'Pas la place ici : essayez une autre pièce.']);
+  expect(dupliquer([TABLE, ...CHAISES, ...PLEIN], 'm9', true)).toEqual([[], 'Pas la place ici : changez de pièce.']);
 });

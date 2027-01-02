@@ -326,9 +326,8 @@ export function direSurQuoiIlDepasse(o: ObjectData, eux: readonly ObjectData[]):
   astuce(`${lui.charAt(0).toUpperCase()}${lui.slice(1)} dépasse${le === 'les' ? 'nt' : ''} sur ${enumerer(eux)}. Glissez-${le} ailleurs.`, { icone: 'meubles', famille: 'historique' });
 }
 /** La baignoire du catalogue n'entrait pas : on a pris plus court, et on le dit. */
-export function direPlusCourte(voulu: Pick<CatalogItem, 'w'>, pris: Pick<CatalogItem, 'w'>): void {
-  const m = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
-  astuce(`Baignoire de ${m(pris.w)} : ${m(voulu.w)} ne tenait pas.`, { icone: 'meubles', famille: 'historique' });
+export function direPlusCourte(w: number): void {
+  astuce(`Baignoire de ${w.toFixed(2).replace('.', ',')}\u00a0m, faute de place.`, { icone: 'meubles', famille: 'historique' });
 }
 
 /** Lâché sur une étagère qui n'a pas sa place, il n'a pas bougé : on dit pourquoi. */

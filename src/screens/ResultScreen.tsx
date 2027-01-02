@@ -3230,7 +3230,7 @@ export function ResultScreen() {
   const sansPlacePourLaCopie = () => {
     haptic('alerte');
     // Quoi faire, sur une ligne. Seule au plan, la pièce n'a pas de voisine à essayer.
-    astuce(rooms.length > 1 ? 'Pas la place ici : essayez une autre pièce.' : 'Pas la place ici : retirez un meuble.', { icone: 'dupliquer' });
+    astuce(rooms.length > 1 ? 'Pas la place ici : changez de pièce.' : 'Pas la place ici : retirez un meuble.', { icone: 'dupliquer' });
   };
 
   /**

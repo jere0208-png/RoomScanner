@@ -16527,7 +16527,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const place = leBainQuiTient(id, voulu);
         if (place) {
           get().remplacerMeuble(id, place.item, place.tour);
-          if (place.item !== voulu) direPlusCourte(voulu, place.item);
+          if (place.item !== voulu) direPlusCourte(place.item.w);
           return;
         }
       }
