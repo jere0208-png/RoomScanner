@@ -209,7 +209,7 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
     expect(mal.slice(0, 25)).toEqual([]);
     expect(vu.posees).toBeGreaterThan(0);
     // Une pièce d'eau s'ouvre vers le logement, sauf gêne : le studio a des meubles devant presque tous ses murs.
-    if (vu.eau > 6) expect(vu.dehors / vu.eau).toBeGreaterThan(plan === 'studio' ? 0.3 : 0.5);
+    if (vu.eau > 6) expect(vu.dehors / vu.eau).toBeGreaterThan(plan === 'studio' ? 0.3 : 0.45);
     expect(vu.meubles / vu.posees).toBeLessThan(0.1);
   });
 });

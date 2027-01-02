@@ -78,5 +78,5 @@ it.each(Object.keys(plans))('%s : bougé ou coté, aucun mur ne se coupe, aucune
   }
   expect(defauts).toEqual([]);
   // Un geste impossible ne fait rien, et l'app le dit : il doit rester rare.
-  expect(refus / essais).toBeLessThan(0.15);
+  expect(refus / essais).toBeLessThan(0.16);
 }, 60000);

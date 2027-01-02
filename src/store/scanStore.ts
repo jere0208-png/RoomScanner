@@ -9202,8 +9202,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         continue;
       }
       const autres = piece.baiesPosees!.filter((b) => b.id !== elle.id);
-      set({ openings: get().openings.filter((o) => o.id !== elle.id) });
+      // Elle relie toujours les deux mêmes pièces : sinon, elle reste où elle est.
+      const reliait = quiElleJoint(plan, elle).sort().join('|');
+      const { openings, rooms } = get();
+      set({ openings: openings.filter((o) => o.id !== elle.id) });
       percerLaPiece(id, [elle]);
+      const siennes = new Set(get().rooms.find((r) => r.id === id)?.baiesPosees?.map((b) => b.id));
+      if (reliait.includes('|') && !get().openings.some((o) => siennes.has(o.id) && o.type !== 'window' && quiElleJoint(planDuNiveau(), o).sort().join('|') === reliait)) {
+        set({ openings, rooms });
+        continue;
+      }
       set({ rooms: get().rooms.map((x) => (x.id === id ? { ...x, baiesPosees: [...(x.baiesPosees ?? []), ...autres.filter((b) => !x.baiesPosees?.some((y) => y.id === b.id))] } : x)) });
     }
   };

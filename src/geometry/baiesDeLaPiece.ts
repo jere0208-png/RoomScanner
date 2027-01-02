@@ -312,7 +312,10 @@ export function baiesDeLaPiece(plan: Plan, roomId: string, { deja }: { deja?: Wa
   })();
   // Une autre place doit vraiment valoir mieux : on n'en cherche que de celles-là.
   const plafond = laSienne ? laSienne.note - GAIN_MINI : Infinity;
-  const laMeilleure = dejaUnPassage ? null : (percer(communs, plafond) ?? (laSienne || balcon || (placard && communs.length > 0) ? null : percer(facades)));
+  // Elle garde les deux pièces qu'elle relie : retailler l'une ne change pas par où l'on passe.
+  const chezQui = laSienne && voisineDe(plan.walls.find((w) => w.id === laSienne.porte.mur)!)?.id;
+  const ouPercer = chezQui ? communs.filter((w) => voisineDe(w)?.id === chezQui) : laSienne ? [] : communs;
+  const laMeilleure = dejaUnPassage ? null : (percer(ouPercer, plafond) ?? (laSienne || balcon || (placard && communs.length > 0) ? null : percer(facades)));
   const elleReste = !!laSienne && !laMeilleure;
   const porte = (laMeilleure ?? laSienne)?.porte ?? null;
   /*

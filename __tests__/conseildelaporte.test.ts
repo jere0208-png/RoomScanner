@@ -98,7 +98,7 @@ it('le caisson se trace à l’encre dans une cloison claire, en blanc dans le n
 describe('la porte du WC ajouté sous le Bureau de l’exemple', () => {
   const pose = () => {
     st().ouvrirExemple();
-    const id = st().poserUnePiece(1.4, 1, 'WC')!;
+    const id = st().poserUnePiece(1.4, 1, 'WC', { mur: 'sud#2' })!;
     return { id, e: ceQuElleA(st(), id).entree! };
   };
   const milieu = (o: WallSeg) => ({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 });
