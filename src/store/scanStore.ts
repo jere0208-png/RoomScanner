@@ -207,9 +207,10 @@ import {
 } from '../geometry/niche';
 import { contours as contoursDe, dernierScan, partage, perdues, reunionSure } from '../geometry/reunionSure';
 import { articleDe, juger, neTientPas, placeQuiReste, placer as placerMeuble, poseDe, seCherche, type PieceAMeubler } from '../geometry/poseMeubles';
-import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
+import { checkPlan } from '../geometry/diagnostics';
+import { aCote, dEquerreSurSonMur, eclatsDe, estLibre, mordUneBaie, mursDoubles, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
-import { baiesDeLaPiece, estUnPlacard, porteALaLargeur, passagePar, portesDuPlacard } from '../geometry/baiesDeLaPiece';
+import { baiesDeLaPiece, estUnPlacard, FACADE_MIN, porteALaLargeur, passagePar, portesDuPlacard, rangePar } from '../geometry/baiesDeLaPiece';
 import { meublePose, pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
@@ -4689,6 +4690,11 @@ export interface ScanState {
    * `mur` : celui qu'on a touché. `doigt` : elle est tenue, et s'aimante au mur
    * le plus proche. Aucune place : posée à côté, sans rien percer. Un seul « Annuler ».
    */
+  /**
+   * SUR UN PLAN DESSINÉ, deux murs qui se doublent, un bout qui ne ferme rien :
+   * l'app y remet de l'ordre et vérifie que le plan en sort juste. `false` : elle n'a rien touché.
+   */
+  remettreDAplomb: (wallIds: string[]) => boolean;
   poserUnePiece: (largeur: number, profondeur: number, nom: string, ou?: { mur?: string | null; doigt?: Pt }) => string | null;
   /** La piece cesse d'etre neuve : son trait se ferme. */
   arreterPiece: (roomId: string) => void;
@@ -7938,6 +7944,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     };
   };
 
+  /** Devant un placard, deux vantaux ou des panneaux qui glissent en sont la façade : ils en prennent toute la largeur. Celle d'un relevé garde la sienne. */
+  const enFacade = (plan: Pick<ReturnType<typeof planDuNiveau>, 'walls' | 'rooms'>, o: WallSeg, cle: CleModele): boolean => {
+    if (duReleve(o.id) || !['double', 'coulissante', 'placard'].includes(cle)) return false;
+    const siens = plan.walls.filter((w) => w.type === 'wall' && perceeDans(o, w, plan.walls)).map((w) => w.id);
+    return plan.rooms.some((r) => estUnPlacard(r.name) && r.wallIds?.some((id) => siens.includes(id)));
+  };
+
   /** La suite d'un geste : elle n'ajoute pas d'« Annuler ». */
   const dansLeMemeGeste = (faire: () => void) => {
     const dehors = suiteDuGeste;
@@ -10336,6 +10349,58 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return id;
     }),
 
+    remettreDAplomb: sansTraceSiRien((wallIds) => {
+      const avant = get();
+      const niveau = avant.niveauCourant;
+      const lire = () => {
+        const jeu = jeuDuNiveau(get(), niveau);
+        return {
+          maux: checkPlan(jeu.walls, jeu.rooms, jeu.openings).filter((i) => i.severity === 'alerte' || i.kind === 'murCourt').length,
+          aires: new Map(roomParts(jeu.walls, jeu.rooms).map((r) => [r.roomId, r.surface?.area ?? 0])),
+        };
+      };
+      const depart = lire();
+      const murs = wallIds.flatMap((id) => avant.walls.find((w) => w.id === id) ?? []);
+      const pieces = (w: WallSeg) => avant.rooms.filter((r) => r.wallIds?.includes(w.id));
+      // La plus petite bouge : c'est elle qu'on vient de poser à côté de l'autre.
+      const aBouger = [...new Set(murs.flatMap(pieces))].sort((r, v) => (depart.aires.get(r.id) ?? 0) - (depart.aires.get(v.id) ?? 0));
+      const essais: (() => void)[] = murs.filter((w) => pieces(w).length === 0).map((w) => () => get().removeWall(w.id));
+      for (const r of aBouger) essais.push(() => get().moveRoom(r.id, 0, 0));
+      // L'aimant a suivi un autre mur : tout droit vers celui qu'elle double.
+      for (const r of aBouger) {
+        const sien = murs.find((w) => r.wallIds?.includes(w.id))!;
+        const autre = murs.find((w) => w !== sien);
+        if (!autre) continue;
+        const l = segLength(autre) || 1;
+        const n = { x: -(autre.b.z - autre.a.z) / l, z: (autre.b.x - autre.a.x) / l };
+        const m = { x: (sien.a.x + sien.b.x) / 2, z: (sien.a.z + sien.b.z) / 2 };
+        const e = (autre.a.x - m.x) * n.x + (autre.a.z - m.z) * n.z;
+        essais.push(() => get().moveRoom(r.id, n.x * e, n.z * e));
+      }
+      // Sa place ne convient pas : elle va à la meilleure, avec ce qu'elle contient.
+      for (const r of aBouger) {
+        const plan = planDuNiveau();
+        const contour = plan.contours.get(r.id);
+        if (!contour) continue;
+        const partages = new Set(plan.rooms.filter((x) => x.id !== r.id).flatMap((x) => x.wallIds ?? []));
+        const sans = { ...plan, rooms: plan.rooms.filter((x) => x.id !== r.id), walls: plan.walls.filter((w) => !r.wallIds?.includes(w.id) || partages.has(w.id)), contours: new Map([...plan.contours].filter(([id]) => id !== r.id)) };
+        const [xs, zs] = [contour.map((p) => p.x), contour.map((p) => p.z)];
+        const [x0, x1, z0, z1] = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+        const vers = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+        for (const place of [placeALaCloison(sans, x1 - x0, z1 - z0, vers, { avecPorte: true }), aCote(sans, x1 - x0, z1 - z0, vers)])
+          if (place) essais.push(() => get().moveRoom(r.id, place.x0 - x0, place.z0 - z0));
+      }
+      for (const faire of essais) {
+        faire();
+        const apres = lire();
+        const juste = [...depart.aires].every(([id, aire]) => Math.abs((apres.aires.get(id) ?? 0) - aire) < 0.02);
+        if (apres.maux < depart.maux && juste) return true;
+        const { walls, rooms, openings, fixtures, photos, objects, ceiling, notes, mesures } = avant;
+        set({ walls, rooms, openings, fixtures, photos, objects, ceiling, notes, mesures });
+      }
+      return false;
+    }),
+
     poserUnePiece: avecSesBalcons(rangeApres<Parameters<ScanState['poserUnePiece']>, ReturnType<ScanState['poserUnePiece']>>((largeur, profondeur, nom, ou = {}) => {
       const plan = planDuNiveau();
       // La première du niveau : d'aplomb sur celui du dessous, et rien à quoi s'accrocher.
@@ -10352,9 +10417,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const xs = plan.walls.flatMap((w) => [w.a.x, w.b.x]);
       const zs = plan.walls.flatMap((w) => [w.a.z, w.b.z]);
       const vers = ou.doigt ?? { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
+      const placard = estUnPlacard(nom);
+      /** On doit pouvoir y entrer ; un placard, l'ouvrir, et sans murer une porte qui est déjà là. */
+      const entree = { avecPorte: true, ...(placard ? { passage: FACADE_MIN, sansPorte: true } : {}) };
       const detour = (id: string) => {
         const r = plan.rooms.find((x) => x.id === id);
-        return passagePar(roomUse(r?.name ?? '', r?.kind), estUnBalcon(nom));
+        const usage = roomUse(r?.name ?? '', r?.kind);
+        return placard ? rangePar(usage) : passagePar(usage, estUnBalcon(nom));
       };
       const contours = [...plan.contours.values()];
       /** On n'entre pas dans une chambre par un placard. */
@@ -10374,14 +10443,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       );
       /** Les places essayées, où la soudure l'aurait poussée sur une voisine. */
       const sauf: Boite[] = [];
-      const placeIci = (): { place: Boite; accolee: boolean } | { penche: WallSeg } => {
+      const placeIci = (): { place: Boite; accolee: boolean; entrable?: boolean } | { penche: WallSeg } => {
         if (ou.doigt) {
           const { x, z } = ou.doigt;
           const aPortee = (b: Boite | null, portee: number) => !!b && Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) <= portee;
           // Deux pas plus loin, on peut y entrer : elle y va plutôt que de se poser là sans porte.
-          const entrable = placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, avecPorte: true, sauf });
-          const place = aPortee(entrable, 2 * PORTEE_DE_LA_PIECE) ? entrable : placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, sauf });
-          if (place && (place === entrable || aPortee(place, PORTEE_DE_LA_PIECE))) return { place, accolee: true };
+          const entrable = placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, ...entree, sauf });
+          const place = aPortee(entrable, (placard ? 4 : 2) * PORTEE_DE_LA_PIECE) ? entrable : placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, sauf });
+          if (place && (place === entrable || aPortee(place, PORTEE_DE_LA_PIECE))) return { place, accolee: true, entrable: place === entrable };
           const loin = (w: WallSeg) => pointOnSeg(ou.doigt!, w.a, w.b).dist;
           const penche = penches.sort((v, w) => loin(v) - loin(w))[0];
           if (penche && loin(penche) < Math.max(l, p) / 2 + PORTEE_DE_LA_PIECE) return { penche };
@@ -10392,9 +10461,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         } else {
           if (touche && deBiais(touche)) return { penche: touche };
           // Le mur touché d'abord, et là où l'on peut y entrer d'abord.
-          const essais = [...(touche ? [{ mur: touche.id, avecPorte: true }, { mur: touche.id }] : []), { detour: parOu, avecPorte: true }, { detour: parOu }];
-          const place = essais.reduce<Boite | null>((deja, e) => deja ?? placeALaCloison(plan, l, p, vers, { ...e, sansPorte: estUnPlacard(nom), sauf }), null);
-          if (place) return { place, accolee: true };
+          const essais = [
+            ...(touche ? [{ mur: touche.id, ...entree }, ...(placard ? [] : [{ mur: touche.id }])] : []),
+            { detour: parOu, ...entree },
+            { detour: parOu, sansPorte: placard },
+          ];
+          for (const e of essais) {
+            const place = placeALaCloison(plan, l, p, vers, { ...e, sauf });
+            if (place) return { place, accolee: true, entrable: 'avecPorte' in e };
+          }
         }
         const penche = penches.sort((v, w) => segLength(w) - segLength(v))[0];
         return penche ? { penche } : { place: aCote(plan, l, p, vers), accolee: false };
@@ -10412,10 +10487,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const poser = (b: Boite) => essayer(() => get().addRoomRect({ x: b.x0, z: b.z0 }, { x: b.x1, z: b.z1 }, nom, { seule: true }));
       const rendre = () =>
         set({ walls: avant.walls, rooms: avant.rooms, openings: avant.openings, fixtures: avant.fixtures, photos: avant.photos, objects: avant.objects });
+      const surfacesDe = () => new Map(roomParts(get().walls, get().rooms.filter((r) => niveauDe(r) === get().niveauCourant)).map((x) => [x.roomId, x.surface]));
+      const airesAvant = surfacesDe();
+      const eclatsAvant = eclatsDe(plan.walls).length;
       /** Soudée à une voisine, et sur aucune. */
       const tient = (id: string, aElle: Set<string>) => {
-        const parts = roomParts(get().walls, get().rooms.filter((r) => niveauDe(r) === get().niveauCourant));
-        const sol = (r: string) => parts.find((x) => x.roomId === r)?.surface?.pts ?? [];
+        const parts = surfacesDe();
+        const sol = (r: string) => parts.get(r)?.pts ?? [];
         const siens = new Set(get().rooms.find((r) => r.id === id)!.wallIds);
         return (
           // Le mur d'une voisine, ou un mur tracé seul qui devient le sien.
@@ -10424,23 +10502,37 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           !mordUneBaie(get().walls.filter((w) => siens.has(w.id)), plan.openings)
         );
       };
+      /**
+       * CE QUE LA POSE LAISSE DE TRAVERS : une surface qui n'est pas celle qu'on a demandée, une voisine rognée,
+       * un mur doublé, un éclat. Zéro : elle est juste. Le contrôle du plan le verrait ; autant essayer la place d'après.
+       */
+      const travers = (id: string) => {
+        const aires = surfacesDe();
+        const ecart = (r: string, voulue: number | undefined) => Math.abs((aires.get(r)?.area ?? 0) - (voulue ?? 0));
+        const rognee = ecart(id, (l - WALL_T) * (p - WALL_T)) + plan.rooms.reduce((n, r) => n + ecart(r.id, airesAvant.get(r.id)?.area), 0);
+        const murs = get().walls.filter((w) => w.type === 'wall' && niveauDe(w) === get().niveauCourant);
+        return (rognee < 0.006 ? 0 : 1 + rognee) + Math.max(0, eclatsDe(murs).length - eclatsAvant) + 2 * mursDoubles(murs, new Set(get().rooms.find((r) => r.id === id)!.wallIds));
+      };
       /*
         ELLE SE SOUDE, UN SEUL « ANNULER ». L'aimant la cale aussi sur un second
         mur, à quelques centimètres de là ; s'il la pousse sur une autre pièce ou
         la décolle, elle se soude où on l'avait mise, sinon à la place suivante.
+        Et la première place JUSTE l'emporte ; aucune ne l'est : la moins mauvaise.
       */
       let id: string | null = null;
-      for (let essai = 0; essai < 6 && !id; essai++) {
+      const photoDuPlan = () => (({ walls, rooms, openings, fixtures, photos, objects }) => ({ walls, rooms, openings, fixtures, photos, objects }))(get());
+      let passable: { id: string; travers: number; plan: ReturnType<typeof photoDuPlan> } | null = null;
+      for (let essai = 0; essai < 12 && !id; essai++) {
         const choix = placeIci();
         if ('penche' in choix) {
+          if (passable) break;
           id = essayer(() => get().addRoomBox(largeur, profondeur, nom, choix.penche.id, { auNu: true, ...(ou.doigt ? { vers: ou.doigt } : {}) }));
           // Posée du bout du trait, elle y laissait sa marche : l'aimant l'aligne sur la façade, comme d'aplomb.
-          const posee = get();
+          const posee = photoDuPlan();
           if (id) dansLeMemeGeste(() => get().moveRoom(id!, 0, 0));
-          if (id && !tient(id, new Set())) {
-            set({ walls: posee.walls, rooms: posee.rooms, openings: posee.openings, fixtures: posee.fixtures, photos: posee.photos, objects: posee.objects });
-          }
+          if (id && !tient(id, new Set())) set(posee);
         } else if (!choix.accolee) {
+          if (passable) break;
           id = poser(choix.place);
           if (!id) return null;
         } else {
@@ -10450,19 +10542,28 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             const aElle = new Set(get().rooms.find((r) => r.id === neuve)!.wallIds);
             dansLeMemeGeste(() => get().moveRoom(neuve, 0, 0, aimant === true ? undefined : aimant));
             if (tient(neuve, aElle)) {
-              id = neuve;
               // D'équerre sur le mur d'un relevé, toujours tourné d'un rien.
               const droite = get().walls;
               const siens = new Set(get().rooms.find((r) => r.id === neuve)!.wallIds);
               const neufs = new Set([...siens].filter((w) => aElle.has(w.split('#')[0])));
               set({ walls: dEquerreSurSonMur(droite, siens, neufs) });
               if (!tient(neuve, aElle)) set({ walls: droite });
-              break;
+              // Une place juste où l'on n'entre pas ne vaut pas celle, à un éclat près, où l'on entre.
+              const mal: number = travers(neuve) + (choix.entrable === false && passable ? 3 : 0);
+              if (mal === 0) {
+                id = neuve;
+                break;
+              }
+              if (!passable || mal < passable.travers - 1e-6) passable = { id: neuve, travers: mal, plan: photoDuPlan() };
             }
             rendre();
           }
           sauf.push(choix.place);
         }
+      }
+      if (!id && passable) {
+        set(passable.plan);
+        id = passable.id;
       }
       if (!id) id = poser(aCote(plan, l, p, vers));
       if (!id) return null;
@@ -15348,7 +15449,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const o = openings.find((x) => x.id === id);
       if (!o) return null;
       // Personne n'a encore mesuré cette porte : elle prend la largeur de son modèle, dans le même geste.
-      const place = porteALaLargeur(planDuNiveau(), o, ficheDe(cle).largeur);
+      const plan = planDuNiveau();
+      // La façade d'un placard a déjà pris sa largeur (voir `setModeleOuverture`) : rien n'est raboté, rien à en dire.
+      if (enFacade(plan, o, cle)) return null;
+      const place = porteALaLargeur(plan, o, ficheDe(cle).largeur);
       if (place) set({ openings: openings.map((x) => (x.id === id ? { ...x, ...place } : x)), dirty: true });
       return segLength({ ...o, ...place });
     },
@@ -15403,6 +15507,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const place = placeDeLOuverture(neuf, st.walls, st.openings);
         if (place) Object.assign(neuf, elargie(neuf, place, PASSAGE_MIN));
       }
+      // Deux vantaux devant un placard en couvrent toute la largeur, pas celle de la porte qu'ils remplacent.
+      const jeu = planDuNiveau();
+      if (enFacade(jeu, neuf, cle)) Object.assign(neuf, porteALaLargeur(jeu, neuf, Infinity));
       // Un hublot, une porte n'ont pas de volets : ils s'en vont, au lieu d'attendre cachés.
       if (neuf.volet && !voletsPossibles(neuf, sol).includes(neuf.volet)) delete neuf.volet;
       set({ openings: st.openings.map((x) => (x.id === id ? neuf : x)), dirty: true });

@@ -953,7 +953,9 @@ export type ElecFix =
    * Remonter le linteau d'une baie que le scan a rabotée — le volet
    * pendait sous son coffre au moment du relevé.
    */
-  | { type: 'linteau'; openingId: string; haut: number; label: string };
+  | { type: 'linteau'; openingId: string; haut: number; label: string }
+  /** Sur un plan dessiné : ces murs se doublent, ou ce bout ne ferme rien. L'app y remet de l'ordre. */
+  | { type: 'remettre'; wallIds: string[]; label: string };
 
 /** Nature du constat : de quoi on parle, sans lire la phrase. */
 export type ElecCode =

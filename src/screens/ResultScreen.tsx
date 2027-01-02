@@ -4383,7 +4383,9 @@ export function ResultScreen() {
                 haut: i.linteau,
                 label: 'Remonter au niveau des autres',
               } as const)
-            : undefined,
+            : i.remettre
+              ? ({ type: 'remettre', ...i.remettre } as const)
+              : undefined,
       })),
       ...elecIssues.map((i, n) => ({
         key: `e${n}`,
@@ -6046,6 +6048,11 @@ export function ResultScreen() {
         const allege = o.yCenter - o.height / 2;
         resizeOpening(o.id, undefined, Math.max(0.2, fix.haut - allege));
       }
+      return;
+    }
+    if (fix.type === 'remettre') {
+      if (useScanStore.getState().remettreDAplomb(fix.wallIds)) return;
+      alerte('Pas de place à côté', 'Glissez l’une des deux pièces un peu plus loin : elle se colle toute seule à sa voisine.');
       return;
     }
     const res = corrigerConstat(fix, issue.roomId, {
