@@ -10,6 +10,7 @@ import {
   memeBattant,
   meublesRetouches,
   mursDeplaces,
+  mursRetires,
   mursRetouches,
   sansBruts,
   sousLesRetouches,
@@ -196,6 +197,7 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { articleDe, juger, placer as placerMeuble, poseDe, seCherche } from '../geometry/poseMeubles';
+import { contours as contoursDe, dernierScan, perdues, reunionSure } from '../geometry/reunionSure';
 import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
 import { baiesDeLaPiece, porteALaLargeur, passagePar } from '../geometry/baiesDeLaPiece';
@@ -4246,6 +4248,8 @@ export interface ScanState {
   error: string | null;
   /** Le scan s'est arrêté tout seul, relevé gardé : pourquoi (voir `ui/interruption`). */
   interruption: RaisonInterruption | null;
+  /** L'iPhone cherche la pièce d'avant ; le scan n'a pas commencé (voir `RoomScanRaccord.swift`). */
+  chercheLaPieceDAvant: boolean;
 
   // Pendant le scan (aperçu temps réel)
   /**
@@ -7800,6 +7804,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     processing: false,
     error: null,
     interruption: null,
+    chercheLaPieceDAvant: false,
     mursDouteux: 0,
     murDouteux: null,
     murValideA: 0,
@@ -12419,6 +12424,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         murDouteux: null,
         trouContour: 0,
         interruption: null,
+        chercheLaPieceDAvant: false,
       });
     },
 
@@ -12463,13 +12469,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }
     },
     // Reprendre, terminer, repartir : la raison de l'arrêt ne vaut que pour cette pause.
-    setPaused: (paused) => set(paused ? { paused } : { paused, interruption: null }),
+    setPaused: (paused) => set(paused ? { paused, chercheLaPieceDAvant: false } : { paused, interruption: null }),
     setProcessing: (processing) => set({ processing }),
     setError: (error) => set({ error }),
     setComplement: (v) => set({ complementEnCours: v }),
 
     applyLiveUpdate: (u) =>
       set({
+        // RoomPlan parle : il est parti, on ne cherche plus.
+        ...(get().chercheLaPieceDAvant ? { chercheLaPieceDAvant: false } : {}),
         wallCount: u.wallCount,
         objectCount: u.objectCount,
         doorCount: u.doorCount,
@@ -12514,9 +12522,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    finalizeMerge: (r) => {
+    finalizeMerge: (livre) => {
+      // D'abord, chaque pièce à sa place ; et si la réunion devait en perdre une, la nouvelle se pose à côté.
+      const { r, aCote: seule, coins } = reunionSure(livre);
       const st = get();
       const n = st.niveauCourant;
+      if (seule) {
+        empilerUnReleve(r, n, true);
+        get().ecrireBrouillon();
+        return;
+      }
       const surfaces = r.rooms?.length
         ? r.rooms.flatMap((x) => x.surfaces ?? [])
         : r.surfaces ?? [];
@@ -12585,7 +12600,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         faces, et le logement ressort en une seule pièce, ou en aucune.
       */
       // Puis la logique de construction : d'équerre, sur des niveaux communs.
-      const logique = releveSoude(segments.filter((x) => x.type === 'wall'), segments.filter((x) => x.type !== 'wall'));
+      const soude = releveSoude(segments.filter((x) => x.type === 'wall'), segments.filter((x) => x.type !== 'wall'));
+      const logique = { ...soude, walls: coins(soude.walls) };
       if (logique.walls.length === 0) {
         // Rien d'exploitable : on rend le plan tel qu'il était.
         set({
@@ -12611,7 +12627,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ne remplace rien : la pièce s'ajoute à côté.
       */
       if ((r.passages ?? 2) < 2 || partRecouverte(jeu.walls, venus) < 0.5) {
-        empilerUnReleve(r, n, true);
+        // Ceux d'avant sont déjà au plan : seul le dernier scan s'ajoute.
+        empilerUnReleve(dernierScan(r), n, true);
         // Sur le disque tout de suite : voir `finalizeEtage`.
         get().ecrireBrouillon();
         return;
@@ -12670,9 +12687,31 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           }),
       );
       let openings = [...baiesVenues, ...baiesALaMain].map(auNiveau);
-      pushHistory('completerReleve');
 
       const detected = detectRooms(walls, undefined, openings);
+      /*
+        CE QU'ON A CORRIGÉ À LA MAIN VAUT PLUS QU'UNE PIÈCE BIEN POSÉE. Le
+        passage relivre ses murs : le muret retiré revenait, le mur recalé au
+        mètre aussi, et la pièce dessinée là où l'on vient de scanner s'y
+        perdait. Dans le doute, la pièce se pose à côté, et rien ne bouge.
+      */
+      if ((livre.lots?.length ?? 0) > 1) {
+        const avant = roomParts(jeu.walls, jeu.rooms).flatMap((p) => (p.surface?.exact ? [p] : []));
+        const aLaMain = (p: RoomPart) => p.walls.filter((w) => duReleve(w.id)).length < p.walls.length / 2;
+        const apres = contoursDe({ walls, openings });
+        const tour = (l: RoomPart[]) => l.map((p) => p.surface!.pts);
+        if (
+          mursDeplaces(rendu, jeu.walls, repere) ||
+          mursRetires(rendu, jeu.walls, repere, duReleve, (p) => refait(p) || ecartees.some((c) => pres(p, c))) ||
+          perdues(tour(avant.filter((p) => !aLaMain(p))), apres) > 0 ||
+          perdues(tour(avant.filter(aLaMain)), apres, false) > 0
+        ) {
+          empilerUnReleve(dernierScan(r), n, true);
+          get().ecrireBrouillon();
+          return;
+        }
+      }
+      pushHistory('completerReleve');
       const shapes =
         detected.length > 0
           ? detected

@@ -148,13 +148,22 @@ describe('le natif ne perd plus de passage', () => {
     // Réunion refusée : les passages qui se superposent, et le compte des autres (voir `Reperes.ensemble`).
     expect(livrer).toContain('Self.seSuperposent(nouveaux)');
     expect(livrer).toContain('perdus: manques + nouveaux.count - gardes.count');
-    // Réuni par l'iPhone après un appel : on relit, et l'on s'en passe s'il a posé une pièce en travers. Jamais sans interruption.
-    expect(livrer).toMatch(/let defaut: String\? = interrompu\s+\?[^\n]*Reperes\.defaut\(/);
+    // Réuni par l'iPhone après un appel : on relit, et l'on s'en passe s'il a posé une pièce en travers. Jamais sur un seul scan sans interruption.
+    expect(livrer).toMatch(/let defaut: String\? = interrompu \|\| plusieurs\s+\?[^?]*Reperes\.defaut\(/);
     expect(livrer).toContain('if let structure = structure, defaut == nil {');
     // Annoncé manquant, il ne revient pas : la pièce rescannée se réunissait à lui, et tout était écarté de nouveau.
     expect(livrer).toContain('self.releves = Array(reunies.prefix(livres)) + gardes');
     // Le plan déjà là n'est pas remplacé.
-    expect(corps(m, 'private func livrerLesPassages(')).toContain('passages: 1,');
+    // Un seul passage, sauf quand l'iPhone s'était reconnu d'un scan à l'autre (voir `Raccord.memeMonde`).
+    expect(corps(m, 'private func livrerLesPassages(')).toContain('passages: Int = 1)');
+    expect(livrer).toMatch(/let memeOrigine = plusieurs\s+&& Raccord\.memeMonde\(/);
+    expect(livrer).toMatch(/let ensemble = livres > 0 && memeOrigine && aCote == nil[^\n]*\n\s*&& Reperes\.defaut\(vus, memeOrigine: true\) == nil/);
+    // D'une autre origine ou d'un autre étage : on ne demande pas à Apple.
+    expect(livrer).toMatch(/let aCote: String\? = livres == 0 \|\| !plusieurs \? nil : origines > 1 \? "origines"/);
+    expect(livrer).toMatch(/await aCote == nil \? Self\.fusionner\(/);
+    // Le guet part avant RoomPlan, et rend son avis avant que la carte suivante soit prise.
+    expect(m).toMatch(/self\.guet\.partir\([\s\S]{0,400}?vue\.captureSession\.run\(configuration/);
+    expect(m).toMatch(/finirLeGuet\(\)\n\s+prendreLaCarte\(\)/);
     expect(corps(m, 'static func seSuperposent(')).toMatch(/guard #available\(iOS 17\.0, \*\) else \{ return laPlusComplete/);
   });
 

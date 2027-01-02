@@ -294,6 +294,25 @@ function direLesReprises(r: ReprisesDuScan): string[] {
       x.saut > 50 ? `origine déplacée de ${x.saut} cm` : `origine en place (${x.saut} cm)`,
     ].join(' · '),
   );
+  const k = r.raccord;
+  if (k) {
+    const issues = {
+      retrouve: 'pièce d’avant reconnue, même origine',
+      saut: 'pièce d’avant reconnue, puis origine perdue',
+      delai: 'pièce d’avant pas reconnue, origine neuve',
+      coupe: 'interrompu avant de l’avoir reconnue',
+      sansCarte: 'pas de carte de la pièce d’avant, origine neuve',
+    };
+    const o = k.origine;
+    const perdue = { saut: 'elle a sauté', tour: 'elle a tourné', trou: 'trop longtemps sans image', zero: 'ARKit est reparti de zéro' };
+    out.push(
+      [
+        ...(k.issue ? [`Raccord : ${issues[k.issue]}${k.attente === undefined ? '' : ` (${v(k.attente)} s)`}`] : []),
+        ...(o ? [`origine suivie ${o.duree} s : ${o.saut} cm, ${o.tour}°, ${v(o.trou)} s sans image${o.raison ? `, ${perdue[o.raison]}` : ''}`] : []),
+        k.points === undefined ? `pas de carte pour la pièce suivante${k.refus === undefined ? '' : ` (ARKit ${k.refus})`}` : `carte pour la pièce suivante : ${k.points} points`,
+      ].join(' · '),
+    );
+  }
   if (r.reunion) {
     const dit = {
       gardee: 'gardés',
@@ -301,13 +320,18 @@ function direLesReprises(r: ReprisesDuScan): string[] {
       travers: 'écartés, une pièce en travers',
       biais: 'écartés, une cloison de biais',
       recouvre: 'écartés, deux pièces l’une sur l’autre',
+      origines: 'à côté, pas la même origine',
+      etage: 'à côté, d’un autre étage',
     };
     out.push(
       [
-        `Passages réunis par l’iPhone : ${dit[r.reunion]}`,
+        `Passages réunis par l’iPhone : ${dit[r.reunion]}${r.erreur ? ` (${r.erreur})` : ''}`,
+        ...(r.mondes === undefined ? [] : [pluriel(r.mondes, 'origine')]),
+        ...(r.ensemble ? ['livrés ensemble quand même'] : []),
+        ...(r.reconnus === undefined ? [] : [`${r.reconnus} % des murs reconnus`]),
         ...(r.passages ?? []).map(
           (p, i) =>
-            `${i + 1} et ${i + 2}${p.coupe ? ', coupés' : ''} : ${v(p.commun)} m de mur commun, ${p.travers} % en travers, ouvertures ${pluriel(p.memes, 'pareille')} et ${pluriel(p.contraires, 'contraire')}`,
+            `${i + 1} et ${i + 2}${p.coupe ? ', coupés' : ''} : ${v(p.commun)} m de mur commun, ${p.travers} % en travers, ouvertures ${pluriel(p.memes, 'pareille')} et ${pluriel(p.contraires, 'contraire')}${p.porte ? `, porte commune à ${p.porte[0]} cm près, mur de ${p.porte[1]} cm` : ''}`,
         ),
       ].join(' · '),
     );

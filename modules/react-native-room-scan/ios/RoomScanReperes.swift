@@ -669,26 +669,61 @@ enum Reperes {
    par un appel n'ont pas le même monde, et les réunit pourtant : une pièce
    pouvait se poser en travers d'une autre. On cherche le défaut, pas la preuve :
    la chambre au bout d'un couloir non scanné ne touche rien, et elle est juste.
+
+   `memeOrigine` : des scans raccordés, sans coupure. Quelques degrés de travers
+   y sont la dérive d'ARKit, et le plan la reprend (`geometry/passagesRecales`).
+   Le banc refait cette relecture dans `tools/epreuves/relecture.ts`.
    */
-  static func defaut(_ r: [Releve]) -> String? {
+  static func defaut(_ r: [Releve], memeOrigine: Bool = false) -> String? {
+    let droit = memeOrigine ? DROIT_MEME_ORIGINE : DROIT
     func etage(_ a: Releve) -> Float { a.murs.reduce(0) { $0 + $1.centre.y } / Float(max(1, a.murs.count)) }
     for i in r.indices {
       for j in r.indices where j > i && abs(etage(r[i]) - etage(r[j])) < 1.2 {
         let (a, b) = (r[i], r[j])
         if traverse(a, b) > DEDANS || traverse(b, a) > DEDANS { return "travers" }
-        if deBiais(a.murs, b.murs) { return "biais" }
-        if max(recouvre(a, b), recouvre(b, a)) > 0.15, commun(a.murs, b.murs) < COMMUN { return "recouvre" }
+        if deBiais(a.murs, b.murs, droit) { return "biais" }
+        if max(recouvre(a, b), recouvre(b, a)) > 0.15, commun(a.murs, b.murs, droit) < COMMUN { return "recouvre" }
       }
     }
     return nil
   }
 
+  /**
+   CE SCAN EST-IL D'UN AUTRE ÉTAGE ? « Scanner une autre pièce » au pied de
+   l'escalier, puis on monte : la chambre s'écrasait sur le séjour, juste
+   dessous. Les marches et le demi-niveau restent réunis, sauf si une pièce est
+   au-dessus de l'autre. On compare les sols : un plafond haut ne trompe pas.
+   */
+  static func autreEtage(_ neufs: [Releve], _ livres: [Releve]) -> Bool {
+    /// La part des murs de `a` qui partent à moins de `ecart` de ce sol. Un bout de mur vu en haut des marches n'est pas un étage.
+    func pres(_ a: Releve, _ sol: Float, _ ecart: Float) -> Bool {
+      let tout = a.murs.reduce(Float(0)) { $0 + $1.largeur }
+      return a.murs.reduce(Float(0)) { $0 + (abs(pied($1) - sol) < ecart ? $1.largeur : 0) } >= 0.25 * tout
+    }
+    return neufs.contains { b in
+      let pieds = b.murs.map(pied).sorted()
+      guard !pieds.isEmpty else { return false }
+      let sol = pieds[pieds.count / 2]
+      return livres.contains { a in
+        guard !a.murs.isEmpty else { return false }
+        return !pres(a, sol, ETAGE) || (!pres(a, sol, DEMI) && max(recouvre(a, b), recouvre(b, a)) > 0.15)
+      }
+    }
+  }
+  private static func pied(_ m: Surface) -> Float { m.centre.y - m.hauteur / 2 }
+  /// D'un sol au sol du dessus, jamais moins ; un demi-niveau fait un mètre vingt à un mètre soixante-quinze.
+  private static let ETAGE: Float = 1.9
+  private static let DEMI: Float = 1.2
+  /// Droit, à trois degrés et demi ; à six, entre deux scans de même origine.
+  private static let DROIT: Float = 0.998
+  private static let DROIT_MEME_ORIGINE: Float = 0.9945
+
   /// La même cloison vue deux fois, de travers : trois à seize degrés, là où deux vrais murs sont d'équerre ou parallèles.
-  private static func deBiais(_ a: [Surface], _ b: [Surface]) -> Bool {
+  private static func deBiais(_ a: [Surface], _ b: [Surface], _ droit: Float) -> Bool {
     a.contains { m in
       guard let u = m.axe else { return false }
       return b.contains { n in
-        guard let v = n.axe, (0.96...0.998).contains(abs(u.x * v.x + u.y * v.y)) else { return false }
+        guard let v = n.axe, (0.96...droit).contains(abs(u.x * v.x + u.y * v.y)) else { return false }
         let d = SIMD2<Float>(m.centre.x - n.centre.x, m.centre.z - n.centre.z)
         let k = d.x * v.x + d.y * v.y
         return abs(d.y * v.x - d.x * v.y) < BORD
@@ -744,12 +779,14 @@ enum Reperes {
   /// Un passage face au précédent, pour le diagnostic : des nombres, jamais un mur.
   static func accord(_ a: Releve, _ b: Releve) -> [String: Any] {
     let o = ouvertures(a, b)
-    return [
+    var out: [String: Any] = [
       "coupe": a.repere != b.repere || a.trait != b.trait,
       "commun": (Double(commun(b.murs, a.murs)) * 10).rounded() / 10,
       "travers": Int((max(traverse(a, b), traverse(b, a)) * 100).rounded()),
       "memes": o.memes, "contraires": o.contraires,
     ]
+    if let p = porteCommune(a, b) { out["porte"] = [p.long, p.epaisseur] }
+    return out
   }
 
   /// La part des murs de `a` qui passent au milieu du sol de `b`, sans y longer un de ses murs : une cloison revue n'est pas en travers.
@@ -797,11 +834,11 @@ enum Reperes {
   }
 
   /// Combien de mètres des murs de `a` longent un mur de `b`, à trente centimètres et trois degrés : de biais, c'est ARKit qui a tourné, et la cloison se verrait deux fois.
-  private static func commun(_ a: [Surface], _ b: [Surface]) -> Float {
+  private static func commun(_ a: [Surface], _ b: [Surface], _ droit: Float = DROIT) -> Float {
     a.reduce(0) { total, m in
       guard let u = m.axe else { return total }
       return total + (b.compactMap { n -> Float? in
-        guard let v = n.axe, abs(u.x * v.x + u.y * v.y) > 0.998 else { return nil }
+        guard let v = n.axe, abs(u.x * v.x + u.y * v.y) > droit else { return nil }
         let d = SIMD2<Float>(m.centre.x - n.centre.x, m.centre.z - n.centre.z)
         guard abs(d.y * v.x - d.x * v.y) <= 0.3 else { return nil }
         let k = d.x * v.x + d.y * v.y

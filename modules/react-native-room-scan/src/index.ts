@@ -309,9 +309,42 @@ export interface FilDuRelief {
 export interface ReprisesDuScan {
   interrompu?: boolean;
   /** Ce qu'a rendu l'iPhone : gardé, refusé, ou écarté pour ce défaut. */
-  reunion?: 'gardee' | 'refusee' | 'travers' | 'biais' | 'recouvre';
+  reunion?: 'gardee' | 'refusee' | 'travers' | 'biais' | 'recouvre' | 'origines' | 'etage';
   /** Chaque passage face au précédent : mètres de mur commun, part en travers (%), ouvertures. */
-  passages?: { coupe: boolean; commun: number; travers: number; memes: number; contraires: number }[];
+  passages?: {
+    coupe: boolean;
+    commun: number;
+    travers: number;
+    memes: number;
+    contraires: number;
+    /** La porte vue des deux côtés (cm) : de combien elle a glissé le long du mur, et l'écart de ses deux faces. */
+    porte?: [glisse: number, epaisseur: number];
+  }[];
+  /** Combien d'origines pour tous ces passages : une, et Apple peut réunir. */
+  mondes?: number;
+  /** Ce qu'Apple a répondu en refusant (`invalidRoomLocation`…). */
+  erreur?: string;
+  /** Apple n'en a pas voulu, mais ils ont la même origine : livrés ensemble quand même. */
+  ensemble?: boolean;
+  /** La part des murs livrés qui ont gardé le nom de leur passage (%). */
+  reconnus?: number;
+  /** ARKit s'est-il reconnu dans la pièce d'avant (voir `RoomScanRaccord.swift`) ? */
+  raccord?: {
+    issue?: 'retrouve' | 'delai' | 'coupe' | 'saut' | 'sansCarte';
+    /** Secondes passées à se chercher. */
+    attente?: number;
+    /** Les repères de la carte laissée au scan suivant ; absent : ARKit n'en a pas donné. */
+    points?: number;
+    /** Son refus, en code d'erreur d'ARKit. */
+    refus?: number;
+    /**
+     * L'origine a-t-elle bougé une fois RoomPlan parti (voir `SuiteDuMonde`) ?
+     * Les plus grands écarts d'une image à l'autre (cm, degrés), le plus long
+     * trou sans image et la durée du guet (s) ; `raison` : ce qui a fait poser
+     * la pièce à côté.
+     */
+    origine?: { saut: number; tour: number; trou: number; duree: number; raison?: 'saut' | 'tour' | 'trou' | 'zero' };
+  };
   retours?: {
     cause: 'fond' | 'pause';
     /** Secondes hors de l'app. */
@@ -722,6 +755,18 @@ export interface ScanResult {
    * appel) : ils manquent au plan, et l'app le dit.
    */
   passagesPerdus?: number;
+  /**
+   * CE QUE CHAQUE SCAN A VU, dans l'ordre : les identifiants de ses murs, de ses
+   * baies et de ses meubles. De quoi les remettre l'un sur l'autre (voir
+   * `geometry/passagesRecales`). Absent quand il n'y en a qu'un.
+   */
+  lots?: string[][];
+  /**
+   * Les murs et les baies de chaque scan (un par lot), tels qu'il les a vus.
+   * Seulement quand l'iPhone les a réunis lui-même et n'a pas tout rendu : de
+   * quoi vérifier qu'aucune pièce n'y a disparu (voir `geometry/reunionSure`).
+   */
+  scans?: SurfaceData[][];
   /** Ce qu'on peut dire de ces passages : une pièce, peut-être une pièce, ou une partie. */
   manque?: 'piece' | 'peutEtre' | 'partie';
   /**
@@ -999,7 +1044,8 @@ export const finirLaVeille = (id: number, gel: (ms: number | null) => void): voi
 
 /**
  * Émetteur d'événements du scan : 'onScanUpdate', 'onInstruction',
- * 'onScanError', 'onScanInterrompu', 'onTorche' et 'onEnergie'.
+ * 'onScanError', 'onScanInterrompu', 'onTorche', 'onEnergie', et 'onRaccord'
+ * (`{ cherche }` : l'iPhone cherche la pièce d'avant, le scan n'a pas commencé).
  * iOS émet via le module RoomScanEvents, Android via le DeviceEventEmitter.
  */
 export const scanEvents = new NativeEventEmitter(
@@ -1116,8 +1162,10 @@ export const RoomScan = {
    * (iOS 17) aligne les passages en une structure unique, au lieu de
    * laisser recoller les murs à la main. Rejette sous iOS 16 — l'app
    * garde alors le geste manuel « Ajouter une pièce ».
+   *
+   * Rend vrai s'il cherche d'abord la pièce d'avant : voir 'onRaccord'.
    */
-  startAdditional: (): Promise<void> =>
+  startAdditional: (): Promise<boolean | void> =>
     RoomScanModule?.startAdditionalScan
       ? RoomScanModule.startAdditionalScan()
       : Promise.reject(new Error('Non disponible sur cet appareil')),

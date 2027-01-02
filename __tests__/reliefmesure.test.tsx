@@ -115,7 +115,8 @@ describe('le natif demande le relief', () => {
     }
     // Une pièce de plus n'efface plus les couleurs des pièces livrées.
     expect(m.match(/\.reset\(garder: garder\)/g)).toHaveLength(2);
-    expect(m.match(/arSession, repere: (self\.)?repereEnCours\)/g)).toHaveLength(6);
+    expect(m.match(/attach\(to: session, repere: repereEnCours\)/g)).toHaveLength(3);
+    expect(m.match(/brancherLesReleveurs\((vue|view)\)/g)).toHaveLength(3);
   });
 
   it('en pause, la chaleur se surveille, sans jamais relancer une session arrêtée', () => {

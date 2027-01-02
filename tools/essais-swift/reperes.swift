@@ -404,6 +404,149 @@ func lesPassagesGardes() {
   let note = Reperes.accord(a, releve(2, x: 4.1, l: 3, p: 3))
   verifier("accord : des nombres, et la coupure", note["coupe"] as? Bool == true && (note["commun"] as? Double ?? 0) > 2.5 && note["travers"] as? Int == 0, "\(note)")
 
+  // MARK: La pièce suivante dans le monde de la première
+
+  /// Un regard tous les dixièmes ; rend ce qui est décidé, et quand.
+  func raccorder(_ e: [(FilDuRetour.Etat, Double)], _ place: (Double) -> Float = { Float($0) * 0.3 }) -> (Raccord.Ordre, Double) {
+    var x = Raccord()
+    for k in 0..<200 {
+      let t = Double(k) / 10
+      let s = e.last { $0.1 <= t }!.0
+      let o = x.battre(s, place: s == .absent ? nil : SIMD3(place(t), 0, 0), t: t)
+      if o != .attendre { return (o, t) }
+    }
+    return (.attendre, 20)
+  }
+  func verdict(_ r: (Raccord.Ordre, Double), _ o: Raccord.Ordre, _ t: Double) -> Bool { r.0 == o && abs(r.1 - t) < 0.15 }
+  let reconnu = raccorder([(.absent, 0), (.relocalise, 0.6), (.normal, 2)]) { $0 < 2 ? 0 : 7 }
+  verifier("raccord : reconnu, on scanne aussitôt, l'origine revenue dans l'ancien monde", verdict(reconnu, .lancer, 2.3), "\(reconnu)")
+  let autrePiece = raccorder([(.absent, 0), (.relocalise, 0.6)])
+  verifier("raccord : dans une autre pièce, cinq secondes et le scan d'avant", verdict(autrePiece, .renoncer, 5.6), "\(autrePiece)")
+  let (sombre, sansImage) = (raccorder([(.absent, 0), (.limite, 0.5)]), raccorder([(.absent, 0)]))
+  verifier("raccord : dans le noir ou sans image, pareil", verdict(sombre, .renoncer, 5.5) && verdict(sansImage, .renoncer, 4), "\(sombre) \(sansImage)")
+  let (deZero, jamaisCherche) = (raccorder([(.relocalise, 0), (.demarre, 2), (.normal, 3)]), raccorder([(.demarre, 0), (.normal, 1)]))
+  verifier("raccord : reparti de zéro, ou normal sans s'être cherché, ce n'est pas l'ancien monde",
+           verdict(deZero, .renoncer, 2) && jamaisCherche.0 == .renoncer, "\(deZero) \(jamaisCherche)")
+  let hesite = raccorder([(.relocalise, 0), (.normal, 1), (.limite, 1.2), (.normal, 1.6)])
+  verifier("raccord : un suivi qui vacille attend d'être tranquille", verdict(hesite, .lancer, 1.9), "\(hesite)")
+  verifier("raccord : le même monde, et jamais après une coupure",
+           Raccord.memeMonde([(1, 0, 1), (2, 1, 1)]) && !Raccord.memeMonde([(1, 0, 1), (2, 0, 2)]) && !Raccord.memeMonde([(1, 0, 1), (1, 1, 1), (2, 1, 1)]))
+  verifier("lots : une pause ne fait pas deux scans", Reperes.lots([(4, ["a"]), (4, ["b"]), (7, ["c"])]) == [["a", "b"], ["c"]])
+  let (cote, autreCote) = (meublee([baie("e", 1.5, 0.83, l: 4, p: 3)], l: 4, p: 3), meublee([baie("o", 1.56, 0.85, l: 3, p: 3)], l: 3, p: 3, 0, SIMD3(4.08, 0, 0)))
+  let commune = Reperes.porteCommune(cote, autreCote)
+  verifier("porte commune : la dérive le long du mur, et l'épaisseur lue", commune?.long == 6 && commune?.epaisseur == 8, "\(String(describing: commune))")
+  verifier("porte commune : aucune, rien à dire", Reperes.porteCommune(cote, a) == nil)
+
+  // MARK: L'origine qui bouge
+
+  /**
+   Une main qui balaie, et l'origine qui saute ou non pendant que RoomPlan
+   prend la caméra : le monde tourne de `a` autour du téléphone, et glisse de
+   `pas`. Rend ce que le guet en a compris.
+   */
+  func guetter(_ pas: Float, _ a: Float, trou: Double, vif: Bool, pendant: Double = 8) -> SuiteDuMonde {
+    var (p, v) = (SIMD3<Float>(u(-2, 2), 1.4, u(-2, 2)), SIMD3<Float>(0, 0, 0))
+    var (cap, tourne, pente) = (u(-3.1, 3.1), Float(0), u(-0.9, 0.3))
+    let (saute, sens) = (u(0.05, 1.5), u(-3.1, 3.1))
+    var (ici, depuis): (SIMD3<Float>, Bool) = (p, false)
+    func image(_ t: Double) -> Regard {
+      // Droit dans sa main, penché de `pente`, tourné de `cap` ; puis le même, dans le monde qui a bougé.
+      let c = cap + (depuis ? a : 0)
+      let (cc, sc, cp, sp) = (cos(c), sin(c), cos(pente), sin(pente))
+      var q = p
+      if depuis {
+        let d = p - ici
+        q = SIMD3(ici.x + cos(a) * d.x + sin(a) * d.z + pas * cos(sens), p.y, ici.z - sin(a) * d.x + cos(a) * d.z + pas * sin(sens))
+      }
+      return Regard(simd_float4x4(columns: (
+        SIMD4(cc, 0, -sc, 0), SIMD4(sc * sp, cp, cc * sp, 0), SIMD4(sc * cp, -sp, cc * cp, 0), SIMD4(q.x, q.y, q.z, 1))), t: t)
+    }
+    var suite = SuiteDuMonde(image(100))
+    let dt: Float = 1.0 / 60
+    for k in 1...Int(pendant * 60) {
+      let t = Double(k) / 60
+      // Devant la porte on vise, puis on marche et on tourne le poignet.
+      let f: Float = vif && t > trou + 0.35 ? 1 : 0.15
+      v += SIMD3(u(-8, 8), u(-4, 4), u(-8, 8)) * (f * dt)
+      let vite = simd_length(v)
+      if vite > 1.5 * f { v = v * (1.5 * f / vite) }
+      let w: Float = f == 1 ? 4 : 0.12
+      tourne = max(-w, min(w, tourne + u(-40, 40) * w / 4 * dt))
+      p += v * dt
+      cap += tourne * dt
+      pente = max(-1.3, min(0.6, pente + u(-1, 1) * f * dt))
+      if !depuis, t >= Double(saute), pas != 0 || a != 0 { (ici, depuis) = (p, true) }
+      // Les images manquent tant que RoomPlan s'installe ; ensuite, une sur deux.
+      if t > trou, k % 2 == 0 { suite.lire(.normal, image(100 + t)) }
+    }
+    return suite
+  }
+  var (alarmes, rates, limites) = ([Int](repeating: 0, count: 2), [0, 0, 0], 0)
+  for k in 0..<400 {
+    let trou = Double(u(0, 0.9))
+    for vif in [false, true] where guetter(0, 0, trou: trou, vif: vif).raison != nil { alarmes[vif ? 1 : 0] += 1 }
+    // Ce que la relecture et le plan ne reprendraient pas à coup sûr.
+    for (i, (pas, a)) in [(u(0, 0.5), u(-3.1, 3.1)), (u(0, 0.5), u(-0.35, 0.35)), (u(0, 3), u(-3.1, 3.1))].enumerated() {
+      guard pas > 0.3 || abs(a) > 0.14 else { continue }
+      if guetter(pas, a, trou: trou, vif: k % 2 == 0).raison == nil { rates[i] += 1 }
+    }
+    if guetter(0.05, 0.02, trou: trou, vif: false).raison != nil { limites += 1 }
+  }
+  verifier("origine : la main la plus vive ne passe pas pour un saut", alarmes[0] <= 4 && alarmes[1] <= 12, "\(alarmes) sur 400")
+  verifier("origine : un saut, ou un cap qui tourne, se voit toujours", rates == [0, 0, 0], "\(rates) sur 400")
+  verifier("origine : ARKit se corrige de cinq centimètres, ce n'est pas un saut", limites <= 8, "\(limites) sur 400")
+  func suivre(_ e: [(FilDuRetour.Etat, Double)]) -> SuiteDuMonde.Raison? {
+    func la(_ t: Double) -> Regard { Regard(pivot(0.3, SIMD3(1, 1.4, 2)), t: t) }
+    var s = SuiteDuMonde(la(0))
+    for (etat, t) in e { s.lire(etat, etat == .absent ? nil : la(t)) }
+    return s.raison
+  }
+  verifier("origine : ARKit repart de zéro, se cherche, ou n'a plus d'image : on n'en répond pas",
+           suivre([(.normal, 0.1), (.demarre, 0.2), (.normal, 0.3)]) == .zero && suivre([(.relocalise, 0.1)]) == .zero
+             && suivre([(.absent, 0.5), (.normal, 1.2)]) == .trou && suivre([(.absent, 0.1), (.limite, 0.5), (.normal, 0.6)]) == nil)
+
+  // MARK: L'étage, le demi-niveau, les marches
+
+  func monter(_ r: Reperes.Releve, _ y: Float, haut: Float = 2.5) -> Reperes.Releve {
+    Reperes.Releve(repere: r.repere, trait: r.trait, murs: r.murs.map {
+      let c = $0.boite.transform.columns
+      return Reperes.Surface(id: $0.id, boite: LectureDuRelief.Boite(
+        transform: simd_float4x4(columns: (c.0, c.1, c.2, SIMD4(c.3.x, y + haut / 2, c.3.z, 1))), dimensions: SIMD3($0.largeur, haut, 0)))
+    }, sols: r.sols)
+  }
+  var (etages, marches, demis, mezzanines) = (0, 0, 0, 0)
+  for _ in 0..<300 {
+    let (l, p) = (u(3.5, 6), u(3, 5))
+    let bas = releve(1, x: 0, l: l, p: p)
+    let (surLui, voisine) = (releve(2, x: u(0, 0.5), l: l * u(0.5, 1), p: p * u(0.5, 1)), releve(2, x: l + 0.1, l: 3, p: p))
+    let signe: Float = u(0, 1) < 0.5 ? 1 : -1
+    if Reperes.autreEtage([monter(surLui, signe * u(2.1, 3.5), haut: u(2.1, 3))], [bas]), Reperes.autreEtage([monter(voisine, signe * u(2.1, 3.5))], [bas]) { etages += 1 }
+    if Reperes.autreEtage([monter(voisine, signe * u(0, 0.6), haut: u(2, 3.6))], [bas]) { marches += 1 }
+    if Reperes.autreEtage([monter(voisine, signe * u(1.1, 1.75), haut: u(2, 3.6))], [bas]) { demis += 1 }
+    if Reperes.autreEtage([monter(surLui, signe * u(1.25, 1.85))], [bas]) { mezzanines += 1 }
+  }
+  verifier("étage : la pièce d'un autre étage ne se réunit pas", etages == 300, "\(etages) sur 300")
+  verifier("étage : trois marches, un demi-niveau, un haut plafond restent réunis", marches == 0 && demis == 0, "\(marches) et \(demis) sur 300")
+  verifier("étage : un demi-niveau au-dessus d'une pièce déjà là ne s'y écrase pas", mezzanines == 300, "\(mezzanines) sur 300")
+  // Le séjour a laissé voir, en haut des marches, un bout de mur de l'étage.
+  let avecBout = Reperes.Releve(repere: 1, trait: 1, murs: a.murs + monter(releve(1, x: 0, l: 1.5, p: 1, "n"), 2.7).murs, sols: a.sols)
+  verifier("étage : un bout de mur vu en haut des marches ne fait pas un étage",
+           Reperes.autreEtage([monter(releve(2, x: 0.2, l: 3.5, p: 2.8), 2.7)], [avecBout]))
+  verifier("étage : rien à comparer, rien à dire", !Reperes.autreEtage([], [a]) && !Reperes.autreEtage([a], []))
+
+  // MARK: La dérive d'ARKit, entre deux scans de même origine
+
+  var (derives, tordus) = (0, 0)
+  for _ in 0..<300 {
+    let (l, p, v) = (u(3.5, 6), u(3, 5), u(2.8, 4))
+    let un = releve(1, x: 0, l: l, p: p)
+    let cote: (Float) -> Reperes.Releve = { t in releve(2, x: l + 0.12, l: v, p: p * 0.8, glisse: u(0, 0.08), tour: t) }
+    if Reperes.defaut([un, cote(u(0.065, 0.09))], memeOrigine: true) == nil { derives += 1 }
+    if Reperes.defaut([un, cote(u(0.11, 0.2))], memeOrigine: true) == nil { tordus += 1 }
+  }
+  verifier("réunion : même origine, quatre ou cinq degrés sont de la dérive", derives >= 270, "\(derives) sur 300")
+  verifier("réunion : même origine, au-delà de six degrés rien ne passe", tordus == 0, "\(tordus) sur 300")
+
   // MARK: Le retour d'ARKit
 
   func fil(_ e: [(FilDuRetour.Etat, Double)], _ place: (Double) -> Float = { Float($0) * 0.3 }) -> (f: FilDuRetour, fin: Double) {

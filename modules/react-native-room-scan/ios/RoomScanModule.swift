@@ -84,8 +84,8 @@ class RoomScanModule: NSObject {
    écrasait le précédent — il fallait recoller les pièces à la main.
    `StructureBuilder` (iOS 17) les aligne ; ici on lui garde la matière.
    */
-  @objc func startAdditionalScan(_ resolve: RCTPromiseResolveBlock,
-                                 reject: RCTPromiseRejectBlock) {
+  @objc func startAdditionalScan(_ resolve: @escaping RCTPromiseResolveBlock,
+                                 reject: @escaping RCTPromiseRejectBlock) {
     guard #available(iOS 17.0, *), RoomCaptureSession.isSupported else {
       reject(
         "UNSUPPORTED",
@@ -94,8 +94,11 @@ class RoomScanModule: NSObject {
       )
       return
     }
-    RoomScanManager.shared.start(fresh: true, additif: true)
-    resolve(nil)
+    // Rend vrai s'il faudra d'abord se reconnaître : l'écran s'ouvre sur ce qu'il faut viser.
+    DispatchQueue.main.async {
+      RoomScanManager.shared.start(fresh: true, additif: true)
+      resolve(RoomScanManager.shared.raccordVoulu)
+    }
   }
 
   @objc func stopRoomScan(_ resolve: @escaping RCTPromiseResolveBlock,

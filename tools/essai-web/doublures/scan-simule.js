@@ -126,7 +126,13 @@ export function scanner(bus, q) {
   return {
     isSupported: async () => cas !== 'absent',
     cameraStatus: async () => (cas === 'refus' ? 'denied' : 'granted'), requestCamera: async () => cas !== 'refus',
-    startRoomScan: async () => { pause = false; jouer(); }, startAdditionalScan: async () => { pause = false; jouer(); },
+    startRoomScan: async () => { pause = false; jouer(); }, 
+    // Comme l'iPhone : il cherche d'abord la pièce d'avant, et le redit tant qu'il cherche.
+    startAdditionalScan: async () => {
+      pause = false; clearInterval(minuterie); let b = 0;
+      minuterie = setInterval(() => { const cherche = ++b < 25; bus.dire('onRaccord', { cherche }); if (!cherche) jouer(); }, 100);
+      return true;
+    },
     pauseRoomScan() { pause = true; }, resumeRoomScan() { pause = false; }, abandonRoomScan() { clearInterval(minuterie); },
     stopRoomScan: async () => { clearInterval(minuterie); await new Promise((f) => setTimeout(f, 900)); const r = releve(cas); window.essai.livre = window.performance.now();
       return { ...r, modelPath: '', passages: 1, ...(MANQUE[cas] ? { passagesPerdus: 1, manque: MANQUE[cas] } : {}), energie: { secondes: 48, batterie: 0.02, thermique: 'frais' } }; },
