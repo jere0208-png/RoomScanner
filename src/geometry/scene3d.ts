@@ -2948,7 +2948,7 @@ export function* sceneParEtapes(
 
   for (const w of pleins) {
     yield;
-    const q = quads.get(w.id);
+    let q = quads.get(w.id);
     if (!q) continue;
     // Seule la face tournée vers la pièce a été vue par la caméra — et c'est
     // le centre de SA pièce qui dit de quel côté elle regarde.
@@ -3097,8 +3097,34 @@ export function* sceneParEtapes(
           z: A.z + (B.z - A.z) * t + (w.b.z - w.a.z) / len * 0.004 * sens,
         }),
       );
-    const enfouiDebut = enfoui(q.a1, q.a2, -1);
-    const enfouiFin = enfoui(q.b1, q.b2, 1);
+    /*
+      AU PIED D'UNE CLOISON EN T, TROIS ONGLETS SE FERMENT L'UN SUR L'AUTRE :
+      entre eux reste un coin de maçonnerie qui n'est dans aucun des trois murs.
+      Un bout dont les deux coins sont aussi ceux de voisins aussi hauts est
+      enfoui là — il affleurait au nu, en pointillé sombre, à chaque cloison.
+    */
+    const coinPartage = (c: Pt) =>
+      voisins.some((v) => {
+        const qv = quads.get(v.id);
+        const vb = v.yCenter - v.height / 2;
+        if (!qv || vb > bas + 0.01 || vb + v.height < bas + w.height - 0.01) return false;
+        return [qv.a1, qv.a2, qv.b1, qv.b2].some((r) => Math.hypot(r.x - c.x, r.z - c.z) < 1e-3);
+      });
+    const ferme = (A: Pt, B: Pt) => coinPartage(A) && coinPartage(B);
+    const clos = { a: ferme(q.a1, q.a2), b: ferme(q.b1, q.b2) };
+    /*
+      UN MUR QUI TRAVERSE SON VOISIN JUSQU'AU NU D'EN FACE — ceux d'une pièce
+      ajoutée contre une façade — y affleure du même trait : chacun de ses
+      coins s'arrête un centimètre avant, dans l'épaisseur.
+    */
+    const rentrer = (c: Pt, sens: 1 | -1): Pt => {
+      const vers = (d: number): Pt => ({ x: c.x - ((w.b.x - w.a.x) / len) * d * sens, z: c.z - ((w.b.z - w.a.z) / len) * d * sens });
+      return dansUnVoisin(vers(0.004)) && !dansUnVoisin(vers(-0.004)) ? vers(0.01) : c;
+    };
+    const [a1, a2, b1, b2] = [rentrer(q.a1, -1), rentrer(q.a2, -1), rentrer(q.b1, 1), rentrer(q.b2, 1)];
+    const enfouiDebut = clos.a || (a1 !== q.a1 && a2 !== q.a2) || enfoui(q.a1, q.a2, -1) || enfoui(a1, a2, -1);
+    const enfouiFin = clos.b || (b1 !== q.b1 && b2 !== q.b2) || enfoui(q.b1, q.b2, 1) || enfoui(b1, b2, 1);
+    q = { ...q, a1, a2, b1, b2 };
     /*
       UNE FAÇADE CONTINUE N'A PAS DE COUTURE — deux murs dans le
       prolongement l'un de l'autre, de même épaisseur (une façade coupée au
