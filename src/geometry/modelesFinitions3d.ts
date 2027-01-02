@@ -25,6 +25,10 @@ export const TETES_DE_LIT: { valeur: string; nom: string; bois?: true }[] = [
   { valeur: 'cannage', nom: 'Cannage', bois: true },
   { valeur: 'pleine', nom: 'Bois plein', bois: true },
 ];
+/** Posée sans rien choisir : en bois clair (choix 84). La capitonnée verte surprenait ; elle reste au choix. */
+export const TETE_D_OFFICE = 'pleine';
+/** Une housse déjà choisie dit une tête tendue, comme avant. */
+export const teteSeule = (tete: string | undefined, housse: string | undefined): string => tete ?? (housse ? 'capitonnee' : TETE_D_OFFICE);
 export const teteEnBois = (valeur: string | undefined): boolean => !!TETES_DE_LIT.find((t) => t.valeur === valeur)?.bois;
 /** La tête choisie pour ce lit, s'il en a une. */
 export const teteChoisie = (c: Commande): string | undefined => TETES_DE_LIT.find((t) => t.valeur === attribut(c, 'Tete'))?.valeur;
@@ -116,7 +120,7 @@ export function teteDeLit(a: Atelier, [W, y0, y1, z0, z1]: [number, number, numb
   for (let k = 0; k < n; k++) a.boite(-h, h, y0 + k * l + (k ? 0.004 : 0), y0 + (k + 1) * l, z0, z1, bm, tonDe(bois, k % 2 ? 0.95 : 1), { r: 0.008, seg: 2, ...(k ? {} : { sans: ['bas'] }) });
 }
 
-const teteLit: Fabrique = (a, { W, D, H }, c) => teteDeLit(a, [W, 0, H, -D / 2, D / 2], teteChoisie(c) ?? 'capitonnee', c);
+const teteLit: Fabrique = (a, { W, D, H }, c) => teteDeLit(a, [W, 0, H, -D / 2, D / 2], teteSeule(teteChoisie(c), attribut(c, 'Housse')), c);
 
 // ------------------------------------------------------------ la crédence, en panneau
 

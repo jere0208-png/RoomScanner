@@ -8,7 +8,7 @@ import { catalogItem } from './catalogue';
 import { BOIS, HOUSSES, METAUX, PLATEAUX } from './matieresAuChoix';
 import { LINGE_DE_LIT } from './modeles3d';
 import { POTS, SUJETS, type Sujet } from './modelesDeco3d';
-import { CREDENCES, CREDENCES_AU_MUR, TETES_DE_LIT, teteEnBois } from './modelesFinitions3d';
+import { CREDENCES, CREDENCES_AU_MUR, TETES_DE_LIT, TETE_D_OFFICE, teteEnBois, teteSeule } from './modelesFinitions3d';
 import {
   BORNES_ETAGERE,
   PLANCHES,
@@ -129,7 +129,7 @@ const MATIERES: [RegExp, string, string, Choix[], string][] = [
   [/^tvpied$/, 'Pied', 'Pied', mots(['ecarte', 'Deux pieds'], ['central', 'Central']), 'ecarte'],
   [/^tv(pied|bras|cadre)?$/, 'BarreDeSon', 'Barre de son', mots(['non', 'Sans'], ['oui', 'Avec']), 'non'],
   // Ce qui finit une pièce.
-  [/^tetelit$/, 'Tete', 'Style', nus(TETES_DE_LIT.map((t) => ({ ...t, hex: '' }))), 'capitonnee'],
+  [/^tetelit$/, 'Tete', 'Style', nus(TETES_DE_LIT.map((t) => ({ ...t, hex: '' }))), TETE_D_OFFICE],
   [/^credence$/, 'Credence', 'Matière', nus(CREDENCES), 'carreaux'],
   [/^(tablepliante|etagereangle|claustra|paravent)$/, 'Bois', 'Bois', nus(BOIS), ''],
   [/^paravent$/, 'Motif', 'Panneaux', mots(['toile', 'Toile'], ['cannage', 'Cannage'], ['lattes', 'Persiennes']), 'toile'],
@@ -261,11 +261,11 @@ export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {
   }
   for (const [r, cle, nom, choix, defaut] of MATIERES) {
     if (!r.test(m)) continue;
-    const v = precision(dits, cle) ?? defaut;
+    const v = cle === 'Tete' ? teteSeule(precision(dits, cle), precision(dits, 'Housse')) : precision(dits, cle) ?? defaut;
     liste.push({ sorte: 'choix', cle, nom, choix, valeur: choix.some((c) => c.valeur === v) ? v : null });
   }
   if (porteUneTete(o) || m === 'tetelit') {
-    const tete = precision(dits, 'Tete') ?? (m === 'tetelit' ? 'capitonnee' : undefined);
+    const tete = m === 'tetelit' ? teteSeule(precision(dits, 'Tete'), precision(dits, 'Housse')) : precision(dits, 'Tete');
     const deja = (cle: string) => liste.some((r) => r.cle === cle);
     if (teteEnBois(tete) && !deja('Bois')) liste.push({ sorte: 'choix', cle: 'Bois', nom: 'Bois de la tête', choix: nus(BOIS), valeur: precision(dits, 'Bois') ?? 'chene' });
     else if (tete && !teteEnBois(tete) && !deja('Housse')) liste.push({ sorte: 'choix', cle: 'Housse', nom: 'Revêtement de la tête', choix: nus(HOUSSES), valeur: precision(dits, 'Housse') ?? 'tissu' });

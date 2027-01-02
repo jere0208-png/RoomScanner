@@ -109,7 +109,7 @@ describe('la tête de lit habille le lit', () => {
     const la1 = poser('teteLit', c);
     expect(la1.id).toBe(lit.id);
     expect(st().objects).toHaveLength(1);
-    expect(la1.attributes).toContain('Tete:capitonnee');
+    expect(la1.attributes).toContain('Tete:pleine');
     expect(la1.height).toBeGreaterThanOrEqual(1.15);
     expect(bas(la1)).toBe(0);
     const images = new Set([JSON.stringify(avant.groupes.map((g) => [g.mat, g.couleur, g.i.length]))]);
@@ -143,7 +143,7 @@ describe('la tête de lit habille le lit', () => {
     poser('teteLit', c);
     apres();
     st().dupliquerMeuble(lit.id);
-    expect(st().objects.map((o) => o.attributes?.includes('Tete:capitonnee'))).toEqual([true, true]);
+    expect(st().objects.map((o) => o.attributes?.includes('Tete:pleine'))).toEqual([true, true]);
   });
 });
 

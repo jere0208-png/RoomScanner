@@ -13,6 +13,7 @@ import type { ObjectData } from 'react-native-room-scan';
 import type { CatalogItem } from './catalogue';
 import type { Pt } from './floorplan';
 import { modeleVu } from './furniture';
+import { TETE_D_OFFICE } from './modelesFinitions3d';
 import { precision } from './precisions';
 import { aUneCredence, porteUneTete } from './reglagesDuMeuble';
 
@@ -129,5 +130,5 @@ export function aHabiller(cle: string, duLieu: readonly ObjectData[], pres: Pt, 
     .filter((c) => !vise || c.dessus)
     .sort((p, q) => Number(!!p.a) - Number(!!q.a) || p.loin - q.loin);
   const c = choix[0];
-  return c ? { id: c.o.id, cle: quoi, valeur: c.a ? null : quoi === 'Tete' ? 'capitonnee' : 'carreaux' } : null;
+  return c ? { id: c.o.id, cle: quoi, valeur: c.a ? null : quoi === 'Tete' ? TETE_D_OFFICE : 'carreaux' } : null;
 }
