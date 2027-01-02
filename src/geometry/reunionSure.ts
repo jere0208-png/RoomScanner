@@ -11,6 +11,7 @@ import { detectRooms, loopAreaM2, mergeColinear, piecesSansNom, sansEclats, segL
 import { releveSoude } from './logique';
 import { auxNomsDesScans } from './nomsDesScans';
 import { placeProuvee, recaler } from './passagesRecales';
+import { trajetDe } from './traversee';
 
 /** Un coin du scan reste un coin : ses deux murs se cherchent jusque-là (m). */
 const COIN = 0.45;
@@ -122,6 +123,47 @@ export interface Reunion {
   aCote: boolean;
   /** Ce qu'il faut encore aux murs, une fois soudés. */
   coins: (w: WallSeg[]) => WallSeg[];
+  /** Une porte voisine le tirait : il est resté où l'iPhone l'a mis, et il y reste aux scans suivants. */
+  laisse?: boolean;
+}
+
+/** Ce que les scans d'avant ont appris. Un scan se reconnaît au premier nom de son lot. */
+export interface Memoire {
+  /** Refusés, ils sont à côté du plan ou ailleurs : ils ne se réunissent plus, et ne gênent plus les suivants. */
+  ecartes?: readonly string[];
+  /** Laissés où l'iPhone les avait mis (voir `Reunion.laisse`). */
+  laisses?: readonly string[];
+  /** Rien n'avait troublé ARKit jusque-là (voir `scanCalme`). */
+  calme?: boolean;
+  /** Où en était le chemin de la caméra au scan d'avant. */
+  trajet?: number;
+}
+
+/**
+ * RIEN N'A TROUBLÉ ARKIT PENDANT CE SCAN. Une porte vue à vingt-cinq
+ * centimètres de celle d'en face, c'est un placard, ou un saut de l'origine qui
+ * a échappé au guet. Le moindre trou, la moindre relance, et l'on ne tranche pas.
+ */
+export function scanCalme(r: ScanResult): boolean {
+  const m = r.mesures;
+  const [x, o] = [m?.reprises, m?.reprises?.raccord?.origine];
+  if (!m || x?.interrompu || x?.retours?.length || r.passagesPerdus || (m.relief?.relances ?? 0) > 0 || (m.suiviLimite ?? 0) > 2) return false;
+  // Le premier scan n'a pas d'origine à tenir : il la donne.
+  if (!o) return !x?.raccord && (r.lots?.length ?? 1) < 2;
+  return !o.raison && !o.doute && !o.faits?.length && o.trou <= 0.1;
+}
+
+/** Le relevé sans ces scans-là, ni ce qu'ils ont vu. */
+function sansLesLots(r: ScanResult, ecartes: ReadonlySet<number>): ScanResult {
+  if (ecartes.size === 0) return r;
+  const garder = <T>(l: T[] | undefined) => l?.filter((_, i) => !ecartes.has(i));
+  const partis = new Set((r.lots ?? []).filter((_, i) => ecartes.has(i)).flat());
+  const reste = <T extends { id: string }>(l: T[] | undefined) => l?.filter((x) => !partis.has(x.id));
+  return {
+    ...r, lots: garder(r.lots), surfaces: reste(r.surfaces), objects: reste(r.objects) ?? [],
+    ...(r.scans ? { scans: garder(r.scans) } : {}), ...(r.sols ? { sols: reste(r.sols) } : {}),
+    ...(r.photosMurs ? { photosMurs: r.photosMurs.filter((p) => !partis.has(p.wallId)) } : {}),
+  };
 }
 
 const telsQuels = (w: WallSeg[]) => w;
@@ -146,7 +188,7 @@ export function dernierScan(r: ScanResult): ScanResult {
 }
 
 /** La première façon de réunir qui ne perd aucune pièce. Un relevé sans ses scans passe tel quel. */
-export function reunionSure(livre: ScanResult): Reunion {
+export function reunionSure(livre: ScanResult, su: Memoire = {}): Reunion {
   const tel: Reunion = { r: livre, aCote: false, coins: telsQuels };
   if ((livre.lots?.length ?? 0) < 2 || livre.rooms?.length || (livre.surfaces ?? []).some((s) => !s.transform)) return tel;
   /*
@@ -160,10 +202,23 @@ export function reunionSure(livre: ScanResult): Reunion {
   const noms = new Set(livre.lots!.flat());
   const siens = (livre.surfaces ?? []).filter((s) => s.type === 'wall');
   const connus = siens.filter((s) => noms.has(s.id)).length >= 0.9 * siens.length;
-  const essais = (connus || tout ? [bruts, livre] : [livre, bruts]).flatMap((x) => {
+  const rang = (l: readonly string[] = []) => new Set(livre.lots!.flatMap((x, i) => (l.includes(x[0]) ? [i] : [])));
+  const ecartes = rang(su.ecartes);
+  const restent = livre.lots!.flatMap((_, i) => (ecartes.has(i) ? [] : [i]));
+  // Un scan écarté, que l'iPhone a fondu avec les autres sans qu'on sache lesquels : on ne démêle pas.
+  if (ecartes.size > 0 && !vus && !connus) return { r: dernierScan(livre), aCote: true, coins: telsQuels };
+  const temoins = {
+    laisses: new Set([...rang(su.laisses)].map((i) => restent.indexOf(i))),
+    calme: !!su.calme && scanCalme(livre),
+    chemin: trajetDe({ trajet: su.trajet === undefined ? [] : livre.trajet?.slice(su.trajet) }),
+  };
+  const laisses = new Set<ScanResult>();
+  const essais = (ecartes.size > 0 ? [bruts] : connus || tout ? [bruts, livre] : [livre, bruts]).map((x) => sansLesLots(x, ecartes)).flatMap((x) => {
     // Une porte, seule, à plus de dix centimètres : la même après une dérive, ou le placard d'à côté ? À côté.
-    const { r, incertain } = recaler(x);
-    return incertain ? [] : [r, x];
+    const { r, incertain, laisse, ajuste } = recaler(x, temoins);
+    if (laisse) laisses.add(r).add(x);
+    // Un scan d'avant n'a pas trouvé sa place : l'iPhone dérive, et il faut davantage pour le croire.
+    return incertain || (ecartes.size > 0 && !ajuste && !placeProuvee(r)) ? [] : [r, x];
   }).filter((r, i, l) => l.indexOf(r) === i);
   /*
     L'ORIGINE A PEUT-ÊTRE GLISSÉ (voir `SuiteDuMonde`) : dix à vingt-cinq
@@ -176,10 +231,10 @@ export function reunionSure(livre: ScanResult): Reunion {
     const scans = vus && r.scans ? vus.map((s) => s.map((x) => toSegment(x))) : scansDe(r);
     const vues = scans.flatMap((s) => contours(soudes(s)));
     const fondu = soudes(murs(r));
-    if (perdues(vues, contours(fondu)) === 0) return { ...tel, r };
+    if (perdues(vues, contours(fondu)) === 0) return { ...tel, r, laisse: laisses.has(r) };
     const walls = coinsTenus(fondu.walls, scans);
     if (walls !== fondu.walls && perdues(vues, contours({ ...fondu, walls })) === 0) {
-      return { ...tel, r, coins: (w) => coinsTenus(w, scans) };
+      return { ...tel, r, laisse: laisses.has(r), coins: (w) => coinsTenus(w, scans) };
     }
   }
   return { r: dernierScan(livre), aCote: true, coins: telsQuels };

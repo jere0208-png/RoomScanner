@@ -13,7 +13,7 @@
  */
 import type { ObjectData, ScanResult, SurfaceData, VolumeReleve } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
-import { detectRooms, segLength, souderLesMurs, toSegment, type Pt, type WallSeg } from './floorplan';
+import { detectRooms, pointOnSeg, segLength, souderLesMurs, toSegment, type Pt, type WallSeg } from './floorplan';
 
 /** Au-delà, ce n'est plus une dérive : on ne touche à rien. */
 const TOUR_MAX = (6 * Math.PI) / 180;
@@ -25,6 +25,12 @@ const PAS_MIN = 0.015;
 const MUR_MAX = 0.45;
 /** Une porte seule ne dit pas plus : à trente centimètres, c'est peut-être le placard d'à côté. */
 const PORTE_SEULE = 0.1;
+/** Plus loin que l'iPhone ne dérive sans même tourner : c'est une autre porte, et la pièce est bien où il l'a mise. */
+const AUTRE_PORTE = 0.2;
+/** Une cloison courante (m). En deçà ou au-delà, c'est peut-être la dérive, et rien ne les distingue. */
+const CLOISON = [0.03, 0.2] as const;
+/** Le chemin passe la porte quand il en sort d'autant de chaque côté (m) ; deux de ses points sont plus près que cela. */
+const [DE_CHAQUE_COTE, PAS_DU_CHEMIN] = [0.15, 0.6];
 /** L'écart type d'un mur lu, d'une porte lue, et de ce qu'ARKit dérive d'une pièce à l'autre (m). */
 const [BRUIT_MUR, BRUIT_PORTE, DERIVE] = [0.01, 0.02, 0.05];
 
@@ -174,8 +180,8 @@ function tourDe(lot: Lot, avant: Lot): Pose | null {
   return parFaces.part < 0.6 ? null : pose(parFaces.angle);
 }
 
-/** Une mesure : le long de `n`, il manque `d` mètres, à `sigma` près. */
-interface Mesure { n: Pt; d: number; sigma: number }
+/** Une mesure : le long de `n`, il manque `d` mètres, à `sigma` près ; celle d'une porte : laquelle, et où est celle d'en face, à travers le mur. */
+interface Mesure { n: Pt; d: number; sigma: number; baie?: { id: string; face: number } }
 
 /** La porte vue des deux côtés : où elle est, le long du mur. Deux portes possibles : aucune ne compte. */
 function parLesPortes(lot: Lot, avant: Lot): Mesure[] {
@@ -191,7 +197,7 @@ function parLesPortes(lot: Lot, avant: Lot): Mesure[] {
     const u = unite(siennes[0]);
     const pas = siennes.map((w) => scal(moins(milieu(w), milieu(v)), u));
     if (Math.max(...pas) - Math.min(...pas) > 0.06) return [];
-    return [{ n: u, d: pas.reduce((s, x) => s + x, 0) / pas.length, sigma: BRUIT_PORTE }];
+    return [{ n: u, d: pas.reduce((s, x) => s + x, 0) / pas.length, sigma: BRUIT_PORTE, baie: { id: v.id, face: scal(moins(milieu(siennes[0]), milieu(v)), normale(unite(v))) } }];
   });
 }
 
@@ -242,15 +248,72 @@ function pasDe(mesures: Mesure[]): Pt | null {
   return null;
 }
 
-/** Où poser ce passage ; sans `pose` : rien ne le dit, ou il y est déjà. `incertain` : une porte, seule, le tirait de loin. */
-function poseDe(lot: Lot, avant: Lot): { pose: Pose | null; incertain: boolean } {
+/**
+ * ON A MARCHÉ À TRAVERS CETTE PORTE pendant le scan : d'un seul trait, le
+ * chemin la traverse, et toute l'épaisseur du mur avec elle. Il y a donc un
+ * trou de l'autre côté aussi, là où l'on en connaît un seul : c'est lui. Un
+ * placard ouvert au même endroit boucherait le passage.
+ */
+function franchie(porte: WallSeg | undefined, face: number, chemin: Pt[]): boolean {
+  if (!porte) return false;
+  const [u, m, demi, dehors] = [unite(porte), milieu(porte), segLength(porte) / 2 - 0.05, Math.sign(face) || 1];
+  let [dedans, derriere] = [0, 0];
+  return chemin.some((p, i) => {
+    const q = moins(p, m);
+    const coupe = i > 0 && Math.hypot(p.x - chemin[i - 1].x, p.z - chemin[i - 1].z) > PAS_DU_CHEMIN;
+    if (coupe || Math.abs(scal(q, u)) > demi) [dedans, derriere] = [0, 0];
+    if (Math.abs(scal(q, u)) > demi) return false;
+    const d = scal(q, normale(u)) * dehors;
+    [dedans, derriere] = [Math.max(dedans, -d), Math.max(derriere, d)];
+    return dedans > DE_CHAQUE_COTE && derriere > Math.abs(face) + DE_CHAQUE_COTE;
+  });
+}
+
+/** Ce que le relevé sait de plus que ses murs (voir `recaler`). */
+export interface Temoins {
+  /** Le chemin du dernier scan, dans son repère. */
+  chemin?: Pt[];
+  /** Rien n'a troublé ARKit depuis le premier scan : ni trou, ni relance, ni saut, ni doute. */
+  calme?: boolean;
+  /** Les lots déjà laissés où l'iPhone les avait mis : ils y restent. */
+  laisses?: ReadonlySet<number>;
+}
+
+interface Su {
+  pose: Pose | null;
+  /** Une porte, seule, le tirait de loin : la même après une dérive, ou le placard d'à côté ? */
+  incertain: boolean;
+  /** De si loin, sans avoir tourné, que c'en est une autre : elle ne compte pas. */
+  laisse: boolean;
+  /** Par une porte vue des deux côtés, une cloison d'épaisseur courante le sépare du plan. */
+  ajuste: boolean;
+}
+
+/** Où poser ce passage ; sans `pose` : rien ne le dit, ou il y est déjà. */
+function poseDe(lot: Lot, avant: Lot, { chemin = [], calme = false }: Temoins, laisse = false): Su {
   const tour = tourDe(lot, avant);
-  if (!tour) return { pose: null, incertain: false };
+  if (!tour) return { pose: null, incertain: false, laisse, ajuste: false };
   const droit = tour.angle === 0 ? lot : bouger(tour, lot);
   const [portes, revus] = [parLesPortes(droit, avant), parLesMursRevus(droit, avant)];
-  const d = pasDe([...portes, ...revus]) ?? { x: 0, z: 0 };
-  const incertain = portes.some((m) => Math.abs(m.d) > PORTE_SEULE && ![...portes, ...revus].some((q) => q !== m && Math.abs(scal(q.n, m.n)) > 0.7));
-  return { pose: tour.angle === 0 && Math.hypot(d.x, d.z) < PAS_MIN ? null : { ...tour, d }, incertain };
+  const seules = portes.filter((m) => Math.abs(m.d) > PORTE_SEULE && ![...portes, ...revus].some((q) => q !== m && Math.abs(scal(q.n, m.n)) > 0.7));
+  const autres = laisse || (calme && tour.angle === 0 && seules.length > 0 && seules.every((m) => Math.abs(m.d) > AUTRE_PORTE));
+  const passees = seules.filter((m) => franchie(lot.baies.find((v) => v.id === m.baie!.id), m.baie!.face, chemin));
+  const comptent = [...portes, ...revus].filter((m) => !autres || !seules.includes(m) || passees.includes(m));
+  const d = pasDe(comptent) ?? { x: 0, z: 0 };
+  const ajuste = comptent.some((m) => {
+    const c = m.baie && milieu(droit.baies.find((x) => x.id === m.baie!.id)!);
+    const porte = (w: WallSeg) => !!c && pointOnSeg(c, w.a, w.b).dist < MUR_MAX;
+    return droit.murs.some((v) => porte(v) && avant.murs.some((w) => {
+      const [ici, la] = [droit.dedans.get(v.id), avant.dedans.get(w.id)];
+      if (!ici || !la || !porte(w) || scal(ici, la) > -0.98) return false;
+      const epais = scal(moins(milieu(v), milieu(w)), ici) + scal(d, ici);
+      return epais > CLOISON[0] && epais < CLOISON[1];
+    }));
+  });
+  return {
+    pose: tour.angle === 0 && Math.hypot(d.x, d.z) < PAS_MIN ? null : { ...tour, d }, laisse: autres && passees.length === 0, ajuste,
+    incertain: !autres && seules.some((m) => !passees.includes(m) || !ajuste),
+  };
 }
 
 /**
@@ -345,9 +408,12 @@ export function placeProuvee(r: ScanResult): boolean {
  */
 export const passagesRecales = (r: ScanResult): ScanResult => recaler(r).r;
 
-/** De même. `incertain` : le dernier passage ne tient qu'à une porte trop loin, et personne ne peut dire que c'est la même. */
-export function recaler(r: ScanResult): { r: ScanResult; incertain: boolean } {
-  const tel = { r, incertain: false };
+/**
+ * De même, et ce qu'on sait du dernier passage (voir `Su`). `laisse` : il reste
+ * où l'iPhone l'a mis ; à redire aux scans suivants (`temoins.laisses`).
+ */
+export function recaler(r: ScanResult, temoins: Temoins = {}): { r: ScanResult } & Omit<Su, 'pose'> {
+  const tel = { r, incertain: false, laisse: false, ajuste: false };
   const surfaces = r.surfaces ?? [];
   const lots = (r.lots ?? []).map((ids) => new Set(ids));
   if (lots.length < 2 || r.rooms?.length || surfaces.some((s) => !s.transform)) return tel;
@@ -357,13 +423,12 @@ export function recaler(r: ScanResult): { r: ScanResult; incertain: boolean } {
   const poses = new Map<number, Pose>();
   const partis: Parti[] = [];
   let avant: Lot | null = null;
-  let incertain = false;
+  let su: Su | null = null;
   lots.forEach((ids, i) => {
     const lu = lotDe(surfaces.filter((s) => ids.has(s.id)).map((s) => toSegment(s)));
     if (lu.murs.length === 0) return;
-    const su = avant && poseDe(lu, avant);
+    su = avant && poseDe(lu, avant, i === lots.length - 1 ? temoins : {}, temoins.laisses?.has(i));
     const pose = su?.pose;
-    incertain = !!su?.incertain;
     if (pose) {
       poses.set(i, pose);
       partis.push({ pose, contours: lu.contours });
@@ -373,7 +438,8 @@ export function recaler(r: ScanResult): { r: ScanResult; incertain: boolean } {
       ? { murs: [...avant.murs, ...pose2.murs], baies: [...avant.baies, ...pose2.baies], dedans: new Map([...avant.dedans, ...pose2.dedans]), revus: avant.revus, contours: avant.contours }
       : pose2;
   });
-  if (poses.size === 0) return { r, incertain };
+  const { incertain, laisse, ajuste } = (su as Su | null) ?? tel;
+  if (poses.size === 0) return { r, incertain, laisse, ajuste };
   const poser = <T extends SurfaceData | ObjectData>(s: T): T => {
     const pose = poses.get(lotDUn(s.id));
     return pose ? deplacer(pose, s) : s;
@@ -418,7 +484,7 @@ export function recaler(r: ScanResult): { r: ScanResult; incertain: boolean } {
     [trajet[i], trajet[i + 1]] = [p.x, p.z];
   }
   const volume = r.maillage?.volume;
-  return { incertain, r: {
+  return { incertain, laisse, ajuste, r: {
     ...r, surfaces: surfaces.map(poser), objects: (r.objects ?? []).map(meuble), ...(sols ? { sols } : {}),
     ...(trajet ? { trajet } : {}),
     ...(r.hautsDesMurs ? { hautsDesMurs: r.hautsDesMurs.map(auMur) } : {}),

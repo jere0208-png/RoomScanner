@@ -341,13 +341,18 @@ export const sansPointsDroits = (c: readonly Pt[]): Pt[] =>
     return ecart(a, p) > 1e-4 && (ecart(a, b) < 1e-4 || pointOnSeg(p, a, b).dist > 5e-4);
   });
 
-/** La porte vue de l'autre côté de la cloison, même élargie ou changée en passage depuis : en face. */
-export const memeBaie = (v: WallSeg, o: WallSeg): boolean => {
+/**
+ * La porte vue de l'autre côté de la cloison : en face. `large` : et aussi
+ * large, à quinze centimètres près ; pour une baie que l'iPhone a mesurée. Le
+ * placard sans porte d'à côté, d'un mètre trente, n'est pas la porte de la
+ * chambre ; une baie élargie ou refaite à la main, elle, n'a plus sa largeur.
+ */
+export const memeBaie = (v: WallSeg, o: WallSeg, large = false): boolean => {
   const l = segLength(o) || 1;
   const [x, z] = [milieu(v).x - milieu(o).x, milieu(v).z - milieu(o).z];
   const u = { x: (o.b.x - o.a.x) / l, z: (o.b.z - o.a.z) / l };
   const droit = Math.abs(((v.b.x - v.a.x) * u.x + (v.b.z - v.a.z) * u.z) / (segLength(v) || 1));
-  return droit > 0.98 && Math.abs(x * u.x + z * u.z) < 0.35 && Math.abs(x * u.z - z * u.x) < 0.45;
+  return droit > 0.98 && Math.abs(x * u.x + z * u.z) < 0.35 && Math.abs(x * u.z - z * u.x) < 0.45 && (!large || Math.abs(segLength(v) - l) < 0.15);
 };
 
 /** Deux façades à moins de cela l'une de l'autre n'en font qu'une : le bruit de deux scans. */

@@ -205,7 +205,7 @@ import {
   seGenent,
   type AccrocheAuMur,
 } from '../geometry/niche';
-import { contours as contoursDe, dernierScan, partage, perdues, reunionSure } from '../geometry/reunionSure';
+import { contours as contoursDe, dernierScan, partage, perdues, reunionSure, scanCalme } from '../geometry/reunionSure';
 import { articleDe, juger, neTientPas, placeQuiReste, placer as placerMeuble, poseDe, seCherche, type PieceAMeubler } from '../geometry/poseMeubles';
 import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
@@ -1258,6 +1258,50 @@ function jeuDuNiveau(
     },
     n,
   );
+}
+
+/** Ce que portent, au plan, les scans posés à côté (voir `passagesNatifs.ecartes`). */
+const marquesDe = (pn: ScanState['passagesNatifs']): string[] => pn?.ecartes?.flatMap((e) => e.marque ?? []) ?? [];
+
+/**
+ * LE PLAN SANS CE QUI ATTEND À CÔTÉ. `placee` : une de ces pièces a été mise à
+ * sa place à la main ; elle est du plan, et plus rien ne se refait d'après le scan.
+ */
+function sansLAttente<J extends Pick<ScanState, 'walls' | 'openings' | 'rooms' | 'objects'> & Partial<Pick<ScanState, 'fixtures' | 'photos' | 'ceiling'>>>(jeu: J, marques: string[]): { ici: J; attente: J; placee: boolean } {
+  const rien = { ...jeu, walls: [], openings: [], rooms: [], objects: [], fixtures: [], photos: [], ceiling: [] };
+  const marque = (id: string) => marques.some((m) => id.includes(`-${m}`));
+  if (marques.length === 0) return { ici: jeu, attente: rien, placee: false };
+  const attendent = new Set(piecesAPlacer(jeu.rooms).filter((r) => marque(r.id)).map((r) => r.id));
+  const autres = jeu.rooms.filter((r) => !attendent.has(r.id));
+  const poses = new Set(autres.flatMap((r) => r.wallIds ?? []));
+  const placee = autres.some((r) => marque(r.id)) || [...poses].some(marque);
+  const murs = new Set(jeu.rooms.flatMap((r) => (attendent.has(r.id) ? r.wallIds ?? [] : [])));
+  for (const w of jeu.walls) if (marque(w.id) && !poses.has(w.id)) murs.add(w.id);
+  const ses = jeu.walls.filter((w) => murs.has(w.id));
+  const part = (dedans: boolean): J => {
+    const de = <T>(l: readonly T[], x: (t: T) => boolean) => l.filter((t) => x(t) === dedans);
+    return {
+      ...jeu,
+      walls: de(jeu.walls, (w) => murs.has(w.id)),
+      openings: de(jeu.openings, (o) => marque(o.id) || ses.some((w) => pointOnSeg({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }, w.a, w.b).dist < 0.05)),
+      rooms: de(jeu.rooms, (r) => attendent.has(r.id)),
+      objects: de(jeu.objects, (o) => attendent.has(roomOf(o) ?? '')),
+      ...(jeu.fixtures ? { fixtures: de(jeu.fixtures, (f) => murs.has(f.wallId)) } : {}),
+      ...(jeu.photos ? { photos: de(jeu.photos, (p) => murs.has(p.wallId)) } : {}),
+      ...(jeu.ceiling ? { ceiling: de(jeu.ceiling, (c) => attendent.has(c.roomId ?? '')) } : {}),
+    };
+  };
+  return { ici: part(false), attente: part(true), placee };
+}
+
+/** Ces deux groupes de murs se croisent-ils, ou l'un est-il dans l'autre, à vingt centimètres près ? */
+function seTouchent(a: WallSeg[], b: WallSeg[]): boolean {
+  const cadre = (l: WallSeg[]) => {
+    const [x, z] = [l.flatMap((w) => [w.a.x, w.b.x]), l.flatMap((w) => [w.a.z, w.b.z])];
+    return [Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z)];
+  };
+  const [p, q] = [cadre(a), cadre(b)];
+  return p[0] < q[1] + 0.2 && q[0] < p[1] + 0.2 && p[2] < q[3] + 0.2 && q[2] < p[3] + 0.2;
 }
 
 /**
@@ -4303,6 +4347,16 @@ export interface ScanState {
     rendu?: PlanRendu;
     /** Où en était le chemin de la caméra (voir `pieceRescannee`). */
     trajet?: number;
+    /**
+     * LES SCANS POSÉS À CÔTÉ, que l'iPhone relivre à chaque fois : leur premier
+     * nom, et la marque de ce qu'ils ont laissé au plan. Les suivants se
+     * réunissent sans eux ; un seul refus arrêtait tout le logement.
+     */
+    ecartes?: { lot: string; marque?: string }[];
+    /** Les scans laissés où l'iPhone les avait mis (voir `Reunion.laisse`). */
+    laisses?: string[];
+    /** Rien n'a troublé ARKit depuis le premier scan (voir `scanCalme`). */
+    calme?: boolean;
   } | null;
   /** Les passages de l'iPhone sont ceux du plan et du niveau à l'écran. */
   passagesDuPlanOuvert: () => boolean;
@@ -7313,11 +7367,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
   /** Retient ce que ce passage vient de rendre : tout écart, ensuite, est une retouche (voir `geometry/retouches`). */
   const noterLeRendu = (r: ScanResult, bruts: Bruts = sansBruts()) => {
-    const { passagesNatifs: pn, walls, openings, objects } = get();
+    const { passagesNatifs: pn } = get();
     if (!pn) return;
+    // Ce qui attend à côté n'en est pas : ce n'est pas de là que repart le scan suivant.
+    const { walls, openings, objects } = sansLAttente(get(), marquesDe(pn)).ici;
     set({
       passagesNatifs: {
         ...pn,
+        calme: pn.calme !== false && scanCalme(r),
         ...(r.trajet ? { trajet: r.trajet.length } : {}),
         rendu: {
           dx: pn.dx,
@@ -7330,6 +7387,42 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         },
       },
     });
+  };
+
+  /**
+   * LE DERNIER SCAN, À CÔTÉ, ET LES SUIVANTS QUI CONTINUENT. Il reste dans
+   * l'iPhone, qui le relivrera : on retient lequel, pour réunir sans lui.
+   */
+  const poserACote = (livre: ScanResult, seul: ScanResult, n: number) => {
+    const pn = get().passagesDuPlanOuvert() ? get().passagesNatifs : null;
+    const marque = empilerUnReleve(seul, n, true);
+    const lots = livre.lots ?? [];
+    if (!pn || lots.length < 2) return;
+    set({
+      passagesNatifs: {
+        ...pn,
+        calme: pn.calme !== false && scanCalme(livre),
+        ...(livre.trajet ? { trajet: livre.trajet.length } : {}),
+        ecartes: [...(pn.ecartes ?? []), { lot: lots[lots.length - 1][0], ...(marque ? { marque } : {}) }],
+      },
+    });
+  };
+
+  /** Le plan s'est agrandi jusque sur une pièce qui attendait : elle se range plus loin, d'un bloc. */
+  const ecarterLAttente = (n: number, marques: string[]) => {
+    const dehors = suiteDuGeste;
+    suiteDuGeste = true;
+    try {
+      for (const { id } of sansLAttente(jeuDuNiveau(get(), n), marques).attente.rooms) {
+        const { ici, attente } = sansLAttente(jeuDuNiveau(get(), n), marques);
+        const siens = attente.walls.filter((w) => attente.rooms.find((r) => r.id === id)?.wallIds?.includes(w.id));
+        if (siens.length === 0 || !seTouchent(siens, ici.walls)) continue;
+        const droite = Math.max(...ici.walls.flatMap((w) => [w.a.x, w.b.x]));
+        get().moveRoom(id, droite + ECART_A_COTE - Math.min(...siens.flatMap((w) => [w.a.x, w.b.x])), 0, false);
+      }
+    } finally {
+      suiteDuGeste = dehors;
+    }
   };
 
   /**
@@ -7354,7 +7447,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    *   partir d'un empilement plausible ; le recalage fin se fait ensuite à
    *   la main, sur le filigrane.
    */
-  const empilerUnReleve = (r: ScanResult, n: number, aCote: boolean, prouvee?: Required<Cale>) => {
+  const empilerUnReleve = (r: ScanResult, n: number, aCote: boolean, prouvee?: Required<Cale>): string | undefined => {
     const st = get();
     const surfaces = r.rooms?.length
       ? r.rooms.flatMap((x) => x.surfaces ?? [])
@@ -7379,7 +7472,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         etageEnCours: null,
         screen: 'result',
       });
-      return;
+      return undefined;
     }
     const bruts = logique.walls;
     const ouverturesBrutes = logique.openings;
@@ -7610,6 +7703,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     } else {
       noterLeRendu(r);
     }
+    return marque;
   };
 
   /**
@@ -7625,7 +7719,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const pn = avant.passagesNatifs;
     // Un étage recalé depuis son scan : deux repères, on ne s'y risque pas.
     if (!pn || rendu.dx !== cale.dx || rendu.dz !== cale.dz || (rendu.angle ?? 0) !== (cale.angle ?? 0)) return false;
-    const jeu = jeuDuNiveau(avant, n);
+    const { ici: jeu, attente } = sansLAttente(jeuDuNiveau(avant, n), marquesDe(pn));
+    const attend = new Set([...attente.walls, ...attente.rooms].map((x) => x.id));
     const dernier = dernierScan(r);
     // Les murs du plan qu'on a revus par la porte y sont déjà : la pièce neuve n'apporte que les siens (`tous` : il lui en manquait un).
     const seule = { ...dernier, surfaces: (dernier.surfaces ?? []).filter((s) => tous || s.type !== 'wall' || !dejaAuPlan(toSegment(s), rendu)) };
@@ -7647,7 +7742,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const ranges = coinsDuPlan(get().walls.filter(mienne), get().openings.filter((o) => !avant.openings.some((x) => x.id === o.id)), jeu.walls);
     // La porte retirée ou refaite ailleurs ne revient pas : l'iPhone l'avait déjà rendue.
     const connues = rendu.openings.map((o) => ({ ...o, a: versLePlan(versLeBrutDe(o.a, rendu), cale), b: versLePlan(versLeBrutDe(o.b, rendu), cale) }));
-    set({ walls: [...avant.walls, ...ranges.murs], openings: [...avant.openings, ...ranges.baies.filter((o) => ![...jeu.openings, ...connues].some((x) => memeBaie(o, x)))] });
+    // Ce que l'iPhone a mesuré se reconnaît à sa largeur d'alors, quoi qu'on en ait fait ; ce qu'on a posé à la main, à sa place.
+    const mesurees = new Set(connues.map((o) => o.id));
+    const auPlanDeja = (o: WallSeg) => connues.some((x) => memeBaie(o, x, true)) || jeu.openings.some((x) => !mesurees.has(x.id) && memeBaie(o, x));
+    set({ walls: [...avant.walls, ...ranges.murs], openings: [...avant.openings, ...ranges.baies.filter((o) => !auPlanDeja(o))] });
     const seuleTours = tours();
     const places = new Map(get().walls.map((w) => [w.id, w]));
     suiteDuGeste = true;
@@ -7675,13 +7773,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }) &&
       !st.walls.some((w) => segLength(w) < 0.1 && mienne(w)) &&
       // Un mur dessiné deux fois ; et la cloison coupée dont un seul morceau a bougé, la pièce neuve la doublait à côté.
-      !st.walls.some((w) => mienne(w) && st.walls.some((v) => v.id !== w.id && niveauDe(v) === n && memeTrait(w, v, auPlan(w) === auPlan(v) ? 0.06 : 0.25))) &&
+      !st.walls.some((w) => mienne(w) && st.walls.some((v) => v.id !== w.id && niveauDe(v) === n && !attend.has(v.id) && memeTrait(w, v, auPlan(w) === auPlan(v) ? 0.06 : 0.25))) &&
       [...surfacesAvant].every(([id, c]) => pareil(c.pts, apres.get(id)?.pts) && Math.abs(c.area - apres.get(id)!.area) < 2e-3) &&
       [...neuves].every((id) => {
         const [c, seul] = [apres.get(id), seuleTours.get(id)];
         if (!c?.exact || !seul || Math.abs(c.area / seul.area - 1) > 0.01) return false;
         // Le plan dessus, même pour une part : c'est peut-être la pièce qu'on avait dessinée là.
-        return ![...surfacesAvant].some(([autre, a]) => niveauDe(st.rooms.find((x) => x.id === autre) ?? {}) === n && Math.max(partage(a.pts, c.pts).a, partage(c.pts, a.pts).a) > 0.02);
+        return ![...surfacesAvant].some(([autre, a]) => !attend.has(autre) && niveauDe(st.rooms.find((x) => x.id === autre) ?? {}) === n && Math.max(partage(a.pts, c.pts).a, partage(c.pts, a.pts).a) > 0.02);
       }) &&
       !piecesAPlacer(st.rooms).some((x) => neuves.has(x.id));
     if (!tient) {
@@ -7704,6 +7802,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       piecesACote: [],
       passagesNatifs: {
         ...pn,
+        calme: pn.calme !== false && scanCalme(r),
         ...(r.trajet ? { trajet: r.trajet.length } : {}),
         rendu: {
           ...rendu,
@@ -8689,7 +8788,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const gone = st.rooms.find((r) => r.id === roomId);
       // Une pièce retirée d'un plan scanné ne revient pas au passage suivant.
       const contour = st.cleDuReleve ? roomParts(st.walls, st.rooms).find((p) => p.roomId === roomId)?.surface?.pts : null;
-      if (st.cleDuReleve && contour && contour.length >= 3) {
+      // Posée à côté, elle ne se réunit déjà plus (voir `passagesNatifs.ecartes`), et sa place n'était pas la sienne.
+      const aCote = marquesDe(st.passagesNatifs).some((m) => roomId.includes(`-${m}`));
+      if (st.cleDuReleve && contour && contour.length >= 3 && !aCote) {
         set({
           piecesEcartees: [
             ...st.piecesEcartees,
@@ -12815,14 +12916,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     finalizeMerge: (livre) => {
       // D'abord, chaque pièce à sa place ; et si la réunion devait en perdre une, la nouvelle se pose à côté.
-      const { r, aCote: seule, coins } = reunionSure(livre);
+      const su = get().passagesDuPlanOuvert() ? get().passagesNatifs : null;
+      const marques = marquesDe(su);
+      const { r, aCote: seule, coins, laisse } = reunionSure(livre, { ...su, ecartes: su?.ecartes?.map((e) => e.lot) });
       const st = get();
       const n = st.niveauCourant;
       if (seule) {
-        empilerUnReleve(r, n, true);
+        poserACote(livre, r, n);
         get().ecrireBrouillon();
         return;
       }
+      if (laisse && su) set({ passagesNatifs: { ...su, laisses: [...(su.laisses ?? []), livre.lots![livre.lots!.length - 1][0]] } });
       const surfaces = r.rooms?.length
         ? r.rooms.flatMap((x) => x.surfaces ?? [])
         : r.surfaces ?? [];
@@ -12903,7 +13007,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         return;
       }
       const venus = logique.walls;
-      const jeu = jeuDuNiveau(st, n);
+      // Ce qui attend à côté y reste : ni refait, ni perdu.
+      const { ici: jeu, attente, placee } = sansLAttente(jeuDuNiveau(st, n), marques);
       /*
         CES PASSAGES SONT-ILS CEUX DU PLAN ? — revues « Agathe » et « Inès ».
 
@@ -12987,6 +13092,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         perdait. Dans le doute, la pièce se pose à côté, et rien ne bouge.
       */
       if ((livre.lots?.length ?? 0) > 1) {
+        // La pièce d'à côté, posée à la main contre le plan : rien ne se refait, la neuve vient contre ce qui est là.
+        if (placee) {
+          if (!rendu || !poserContreLeMurCorrige(r, n, rendu, repere)) poserACote(livre, dernierScan(r), n);
+          ecarterLAttente(n, marques);
+          get().ecrireBrouillon();
+          return;
+        }
         const avant = roomParts(jeu.walls, jeu.rooms).flatMap((p) => (p.surface?.exact ? [p] : []));
         const aLaMain = (p: RoomPart) => p.walls.filter((w) => duReleve(w.id)).length < p.walls.length / 2;
         const apres = contoursDe({ walls, openings });
@@ -12994,6 +13106,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const corrige = mursDeplaces(rendu, jeu.walls, repere);
         const retire = mursRetires(rendu, jeu.walls, repere, duReleve, (p) => refait(p) || ecartees.some((c) => pres(p, c)));
         if (corrige && !retire && rendu && poserContreLeMurCorrige(r, n, rendu, repere)) {
+          ecarterLAttente(n, marques);
           get().ecrireBrouillon();
           return;
         }
@@ -13002,7 +13115,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           perdues(tour(avant.filter((p) => !aLaMain(p))), apres) > 0 ||
           perdues(tour(avant.filter(aLaMain)), apres, false) > 0
         ) {
-          empilerUnReleve(dernierScan(r), n, true);
+          poserACote(livre, dernierScan(r), n);
           get().ecrireBrouillon();
           return;
         }
@@ -13143,8 +13256,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const sienne = main?.roomId ? numeros.get(main.roomId) : undefined;
         return memeBattant(sienne ? { ...o, roomId: sienne } : o, avant, anciennes, piecesNeuves);
       });
-      // Un nom gardé et un nom deviné peuvent se croiser : voir `sansNomEnDouble`.
-      sansNomEnDouble(kept);
+      // Un nom gardé et un nom deviné peuvent se croiser : voir `sansNomEnDouble`. Celle qui attend à côté garde le sien.
+      sansNomEnDouble([...attente.rooms.map((x) => ({ ...x })), ...kept]);
       /*
         LE PLAFOND SUIT SA PIÈCE, par la position de son ancrage : les
         identifiants de pièce sont refaits à neuf.
@@ -13183,6 +13296,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dirty: true,
       });
       noterLeRendu(r, bruts);
+      ecarterLAttente(n, marques);
       // Une longueur ne se reporte pas : la pièce neuve s'est calée sur les murs mesurés. On le dit.
       if (mursDeplaces(rendu, jeu.walls, repere)) {
         astuce('Ce scan a remesuré les murs que vous aviez corrigés. Vérifiez-les.', { icone: 'cotes' });

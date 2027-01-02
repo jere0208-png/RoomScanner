@@ -21,22 +21,24 @@ const mil = (w: WallSeg) => ({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 })
 const lotsDe = (l: PieceParPiece, n: number) => l.passages.slice(0, n).map((p) => p.map((s) => s.id));
 /**
  * Passage après passage, comme l'iPhone les relivre : tous, à chaque fois. Il
- * les relit d'abord (`Reperes`) ; refusée, la pièce se pose à côté, et les
- * suivantes repartent à neuf. Rend pourquoi il l'a refusée.
+ * les relit d'abord (`Reperes`) ; refusée par lui, la pièce se pose à côté, et
+ * les suivantes repartent à neuf. Refusée par le plan, elles continuent sans
+ * elle. Rend pourquoi la première l'a été.
  */
 function scanner(l: PieceParPiece, lots = true, memeOrigine = true): string | null {
   let refus: string | null = memeOrigine ? null : 'origines';
   st().reset();
   useScanStore.setState({ walls: [], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], saves: [], niveauCourant: 0 } as never);
   l.passages.forEach((_, i) => {
-    if (i && !refus) {
+    if (i && (!refus || refus === 'plan')) {
       const vus = l.passages.slice(0, i + 1).map((p, k) => vuDe(p, l.pieces[k].length));
-      refus = autreEtage(vus[i], vus.slice(0, i)) ? 'etage' : defaut(vus, true);
+      refus = (autreEtage(vus[i], vus.slice(0, i)) ? 'etage' : defaut(vus, true)) ?? refus;
     }
-    const r = { modelPath: '', passages: refus ? 1 : i + 1, objects: [], surfaces: refus ? l.passages[i] : l.passages.slice(0, i + 1).flat(),
-      ...(lots && !refus ? { lots: lotsDe(l, i + 1) } : {}) } as never;
+    const seul = !!refus && refus !== 'plan';
+    const r = { modelPath: '', passages: seul ? 1 : i + 1, objects: [], surfaces: seul ? l.passages[i] : l.passages.slice(0, i + 1).flat(),
+      ...(lots && !seul ? { lots: lotsDe(l, i + 1) } : {}) } as never;
     if (i === 0) st().finalize(r); else st().finalizeMerge(r);
-    // Le plan l'a mise à côté de lui-même : pareil, la suite repart à neuf.
+    // Le plan l'a mise à côté de lui-même.
     if (st().rooms.some((x) => x.aPlacer)) refus ??= 'plan';
   });
   return refus;
@@ -400,6 +402,18 @@ describe('jamais pire que posée à côté', () => {
       }
     });
 
+    it('un grand placard sans porte près de celle de la chambre : elle reste', () => {
+      const large = (l: SurfaceData[], m: number, type: string) => l.map((x) => (x.type === 'door' ? { ...x, type, category: type, length: m } : x)) as SurfaceData[];
+      const scans = (k: number) => [large(scanDe(0, sejour, { baies: [[5, 2, false]] }), 1.3, 'opening'), [...scanDe(1, chambre, { baies: [[5.1, 2 + k, false]] }), ...scanDe(3, sejour).slice(0, 2)]];
+      for (const k of [0.28, -0.28]) {
+        expect(apres(cote, scans(k))).toBe(false);
+        expect({ k, baies: st().openings.map((x) => Math.round(segLength(x) * 100)).sort((p, q) => p - q) }).toEqual({ k, baies: [83, 130] });
+      }
+      // La porte que la personne a élargie à 1,30 m reste une seule porte.
+      expect(apres(() => { cote(); st().resizeOpening(st().openings[0].id, 1.3); }, [scanDe(0, sejour, { baies: [[5, 2, false]] }), [...scanDe(1, chambre, { baies: [[5.1, 2.03, false]] }), ...scanDe(3, sejour).slice(0, 2)]])).toBe(false);
+      expect(st().openings).toHaveLength(1);
+    });
+
     it('le canapé du séjour, revu par la porte, n’y est pas deux fois ; le lit de la chambre vient', () => {
       const scans = [scanDe(0, sejour, { baies: [[5, 2, false]] }), scanDe(1, chambre, { baies: [[5.1, 2, false]] })];
       expect(apres(cote, scans, [[canape(0, 1.2, 3.2)], [canape(1, 1.25, 3.15), { ...canape(2, 7, 1.2), category: 'bed' }]])).toBe(false);
@@ -444,16 +458,22 @@ describe('jamais pire que posée à côté', () => {
     });
   });
 
+  /** Ce que le guet d'ARKit a dit du dernier scan ; rien : tout était calme. */
+  const guet = (plus: object = {}, reprises: object = {}, relances = 0) => ({ mesures: { secondes: 40, suiviLimite: 1, relief: { par: 'roomplan', classe: true, relances, ancresMax: 3, profondeur: 90, profondeurDemandee: false },
+    reprises: { raccord: { issue: 'retrouve', origine: { saut: 4, tour: 1, trou: 0, duree: 40, ...plus } }, ...reprises } } });
+  const livraison = (scans: SurfaceData[][], plus: object = {}) => ({ modelPath: '', passages: scans.length, objects: [], surfaces: scans.flat(), lots: scans.map((l) => l.map((s) => s.id)), ...plus }) as never;
+  const [sejour5, chambre5] = [rect(0, 0, 5, 4), rect(5.1, 0, 8.5, 4)];
+  /** Dans la même cloison, la porte vue du séjour et celle vue de la chambre, à `k` l'une de l'autre. */
+  const placard = (k: number, deg = 0) => [scanDe(0, sejour5, { baies: [[5, 2, false]] }), scanDe(1, chambre5, { deg, baies: [[5.1, 2 + k, false]] })];
+  const DOUTE = guet({ saut: 18, trou: 0.4, doute: true });
+
   it('deux portes se ressemblent : la preuve doit être sans rivale, ou à côté', () => {
-    const livrer = (scans: SurfaceData[][], doute: boolean) => reunionSure({ modelPath: '', passages: scans.length, objects: [], surfaces: scans.flat(), lots: scans.map((l) => l.map((s) => s.id)),
-      ...(doute ? { mesures: { reprises: { raccord: { origine: { saut: 18, tour: 1, trou: 0.4, duree: 40, doute: true } } } } } : {}) } as never).aCote;
+    const livrer = (scans: SurfaceData[][], doute: boolean) => reunionSure(livraison(scans, doute ? DOUTE : {})).aCote;
     // Dans la même cloison, le placard du séjour à vingt centimètres de la porte de la chambre : même sans doute.
-    const [a, b] = [rect(0, 0, 5, 4), rect(5.1, 0, 8.5, 4)];
-    const placard = (k: number) => [scanDe(0, a, { baies: [[5, 2, false]] }), scanDe(1, b, { baies: [[5.1, 2 + k, false]] })];
     for (const k of [0.15, 0.2, 0.28, -0.2]) expect(livrer(placard(k), false)).toBe(true);
     for (const k of [0, 0.05, -0.05]) expect(livrer(placard(k), false)).toBe(false);
     // Le coin du séjour revu : on sait où l'on est, et la pièce se réunit.
-    expect(livrer(placard(0.2).map((s, i) => (i ? [...s, ...scanDe(3, a).slice(0, 2)] : s)), false)).toBe(false);
+    expect(livrer(placard(0.2).map((s, i) => (i ? [...s, ...scanDe(3, sejour5).slice(0, 2)] : s)), false)).toBe(false);
     // Le WC, posé une porte trop loin, et la cloison du couloir revue.
     const [couloir, wc] = [rect(-1, 0, 4.1, 1), rect(0, 1.08, 1, 3)];
     const deuxPortes = scanDe(0, couloir, { baies: [[0.57, 1, true], [1.5, 1, true]] });
@@ -462,6 +482,146 @@ describe('jamais pire que posée à côté', () => {
       const coin = scanDe(3, couloir, { dx });
       expect(livrer([deuxPortes, [...scanDe(1, wc, { dx, baies: [[0.57, 1.08, true]] }), coin[0], coin[3]]], true)).toBe(dx > 0);
     }
+  });
+
+  it('une autre porte, trop loin pour une dérive : la pièce reste où l’iPhone l’a mise, si rien n’a troublé ARKit', () => {
+    const essai = (k: number, plus: object = guet(), su: object = { calme: true }, deg = 0) => reunionSure(livraison(placard(k, deg), plus), su);
+    for (const k of [0.24, 0.28, -0.28]) {
+      const { r, aCote, laisse } = essai(k);
+      expect({ k, aCote, laisse }).toEqual({ k, aCote: false, laisse: true });
+      // Pas d'un millimètre : ni vers la porte d'en face, ni ailleurs.
+      expect(r.surfaces!.map((s) => s.transform)).toEqual(placard(k).flat().map((s) => s.transform));
+    }
+    // Entre les deux, rien ne tranche ; et une pièce tournée, l'iPhone a dérivé.
+    for (const k of [0.15, 0.18, -0.15]) expect(essai(k).aCote).toBe(true);
+    expect(essai(0.3, guet(), { calme: true }, -1).aCote).toBe(true);
+    // Le moindre trouble pendant ce scan, ou pendant celui d'avant : peut-être un saut, à côté.
+    const troubles: object[] = [
+      {}, DOUTE, guet({ raison: 'saut' }), guet({ trou: 0.3 }), guet({ faits: [{ a: 2, quoi: 'relief', vaut: 0 }] }), guet({ faits: [{ a: 9, quoi: 'saut', vaut: 12 }] }),
+      guet({}, { interrompu: true }), guet({}, { retours: [{ cause: 'fond' }] }), guet({}, {}, 1), { mesures: { ...guet().mesures, suiviLimite: 6 } },
+    ];
+    for (const t of troubles) expect({ t, aCote: essai(0.28, t).aCote }).toEqual({ t, aCote: true });
+    for (const su of [{}, { calme: false }]) expect(essai(0.28, guet(), su).aCote).toBe(true);
+
+    // Au plan, et elle y reste au scan suivant : la porte d'à côté ne la tire pas après coup.
+    const scans = [...placard(0.28), scanDe(2, rect(0, 4.1, 5, 7), { baies: [[2, 4.1, true]] })];
+    scans[0].push({ ...scanDe(0, sejour5, { baies: [[2, 4, true]] })[4], id: '00000000-0000-4000-8000-000000000021' });
+    st().reset();
+    useScanStore.setState({ walls: [], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], saves: [], niveauCourant: 0 } as never);
+    st().finalize({ modelPath: '', passages: 1, objects: [], surfaces: scans[0], mesures: { secondes: 40, suiviLimite: 1 } } as never);
+    for (const n of [2, 3]) {
+      st().finalizeMerge(livraison(scans.slice(0, n), guet()));
+      expect(st().rooms.filter((r) => r.aPlacer)).toHaveLength(0);
+      const fond = st().walls.find((w) => Math.abs(mil(w).x - 6.8) < 0.3 && mil(w).z < 1)!;
+      expect(mil(fond).z).toBeCloseTo(0, 2);
+    }
+    expect(surfaces()).toHaveLength(3);
+  });
+
+  it('on a traversé la porte en scannant : c’est la même des deux côtés, même à quinze centimètres', () => {
+    const marche = (k: number, de: number, a: number) => Array.from({ length: Math.round((a - de) / 0.15) + 1 }, (_, i) => [de + i * 0.15, 2 + k]).flat();
+    const avant = [1, 1, 2, 2];
+    const essai = (k: number, chemin: number[], plus: object = {}) => reunionSure(livraison(placard(k), { trajet: [...avant, ...chemin], ...plus }), { trajet: 4 });
+    for (const k of [0.15, -0.18, 0.24]) {
+      const { r, aCote } = essai(k, marche(k, 4, 7));
+      expect({ k, aCote }).toEqual({ k, aCote: false });
+      const [p, q] = r.surfaces!.filter((s) => s.type === 'door').map((s) => s.transform![14]);
+      expect(Math.abs(p - q)).toBeLessThan(0.04);
+    }
+    // Resté dans la chambre, arrêté dans la porte, passé ailleurs, ou le chemin coupé : rien n'est dit.
+    for (const c of [marche(0.15, 5.4, 7), marche(0.15, 5, 7), marche(1.5, 4, 7), [4, 2.15, 4.3, 2.15, 6, 2.15, 7, 2.15]]) expect(essai(0.15, c).aCote).toBe(true);
+    // Le chemin du séjour n'est pas celui de ce scan.
+    expect(reunionSure(livraison(placard(0.15), { trajet: marche(0.15, 4, 7) }), { trajet: 42 }).aCote).toBe(true);
+    // Et le doute sur l'origine passe avant.
+    expect(essai(0.15, marche(0.15, 4, 7), DOUTE).aCote).toBe(true);
+  });
+
+  describe('une pièce refusée n’arrête pas le logement', () => {
+    // Un couloir, trois pièces derrière ; la première, une dérive de quinze centimètres l'a mise à côté.
+    const pieces = [rect(0, 0, 9.3, 1.2), rect(0, 1.3, 3, 4.5), rect(3.1, 1.3, 6.2, 4.5), rect(6.3, 1.3, 9.3, 4.5)];
+    const scans = [
+      scanDe(0, pieces[0], { baies: [[1.5, 1.2, true], [4.6, 1.2, true], [7.8, 1.2, true]] }),
+      scanDe(1, pieces[1], { dx: 0.15, baies: [[1.5, 1.3, true]] }),
+      scanDe(2, pieces[2], { baies: [[4.6, 1.3, true]] }), scanDe(3, pieces[3], { baies: [[7.8, 1.3, true]] }),
+    ];
+    const jusqua = (n: number, entre: (i: number) => void = () => undefined, l = scans) => {
+      st().reset();
+      useScanStore.setState({ walls: [], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], saves: [], niveauCourant: 0 } as never);
+      st().finalize({ modelPath: '', passages: 1, objects: [], surfaces: l[0] } as never);
+      for (let i = 1; i < n; i++) {
+        entre(i);
+        const suit = st().passagesDuPlanOuvert();
+        st().finalizeMerge(suit ? livraison(l.slice(0, i + 1)) : ({ modelPath: '', passages: 1, objects: [], surfaces: l[i] } as never));
+      }
+    };
+    const attente = () => st().rooms.filter((r) => r.aPlacer);
+    const tour = (id: string) => roomParts(st().walls, st().rooms as never).find((p) => p.roomId === id)!.surface!.pts;
+    const auPlan = () => roomParts(st().walls, st().rooms as never).filter((p) => !attente().some((r) => r.id === p.roomId));
+
+    it('les suivantes se réunissent ; elle attend, entière, et le plan ne lui marche pas dessus', () => {
+      jusqua(4);
+      expect(attente()).toHaveLength(1);
+      expect(auPlan().map((p) => Math.round(Math.abs(p.surface!.area) * 10) / 10).sort((a, b) => a - b)).toEqual([9.6, 9.9, 11.2]);
+      expect(st().openings.filter((o) => mil(o).x < 9.5)).toHaveLength(3);
+      const siens = tour(attente()[0].id);
+      expect(Math.abs(aire(siens))).toBeCloseTo(9.6, 1);
+      expect(Math.min(...siens.map((p) => p.x))).toBeGreaterThan(9.5);
+      expect(new Set(st().rooms.map((r) => r.name).filter(Boolean)).size).toBe(st().rooms.filter((r) => r.name).length);
+      // Un seul « Annuler » par scan, et la pièce qui attendait y est toujours.
+      st().undo();
+      expect(st().rooms).toHaveLength(3);
+      expect(attente()).toHaveLength(1);
+    });
+
+    it('le plan s’agrandit jusque sur elle : elle se range plus loin, avec tout ce qu’elle porte', () => {
+      // Le couloir seul d'abord, court : la pièce refusée se pose juste à sa droite, là où viendra la dernière.
+      const court = [scanDe(0, rect(0, 0, 5, 4), { baies: [[1, 4, true], [5, 2, false]] }), scanDe(1, rect(0, 4.1, 3, 7), { dx: 0.15, baies: [[1, 4.1, true]] }), scanDe(2, rect(5.1, 0, 9.5, 4), { baies: [[5.1, 2, false]] })];
+      let avant = { x: 0, wall: '', note: 0 };
+      jusqua(3, (i) => {
+        if (i !== 2) return;
+        const w = st().walls.find((x) => attente()[0].wallIds!.includes(x.id))!;
+        st().addFixture('prise', w.id, 0.5, 1);
+        avant = { x: Math.min(...tour(attente()[0].id).map((p) => p.x)), wall: w.id, note: st().fixtures[0].along };
+      }, court);
+      expect(attente()).toHaveLength(1);
+      expect(avant.x).toBeLessThan(9.5);
+      expect(Math.min(...tour(attente()[0].id).map((p) => p.x))).toBeGreaterThan(9.5);
+      expect(Math.abs(aire(tour(attente()[0].id)))).toBeCloseTo(8.7, 1);
+      expect(st().fixtures).toMatchObject([{ wallId: avant.wall, along: avant.note }]);
+      expect(auPlan()).toHaveLength(2);
+    });
+
+    it('mise à sa place à la main, plus rien ne la bouge, et la suivante vient quand même', () => {
+      let avant: ReturnType<typeof st>['walls'] = [];
+      jusqua(4, (i) => {
+        if (i !== 3) return;
+        const [r, t] = [attente()[0], tour(attente()[0].id)];
+        const [x, z] = [Math.min(...t.map((p) => p.x)), Math.min(...t.map((p) => p.z))];
+        st().moveRoom(r.id, 0.02 - x, 1.3 - z);
+        expect(attente()).toHaveLength(0);
+        avant = st().walls;
+      });
+      for (const w of avant) {
+        const v = st().walls.find((x) => x.id === w.id)!;
+        expect(Math.max(pointOnSeg(v.a, w.a, w.b).dist, pointOnSeg(v.b, w.a, w.b).dist)).toBeLessThan(5e-4);
+      }
+      expect(st().rooms).toHaveLength(4);
+      expect(surfaces()).toHaveLength(4);
+    });
+
+    it('retirée du plan, elle ne revient pas ; une cote corrigée ne bouge pas', () => {
+      let long = 0;
+      jusqua(4, (i) => {
+        if (i !== 3) return;
+        st().removeRoom(attente()[0].id);
+        const w = st().walls.find((x) => Math.abs(mil(x).x - 4.6) < 0.3 && mil(x).z > 4)!;
+        st().setWallLength(w.id, segLength(w) + 0.03);
+        long = segLength(st().walls.find((x) => x.id === w.id)!);
+      });
+      expect(auPlan().length).toBe(attente().length ? 2 : 3);
+      expect(st().walls.some((w) => Math.abs(segLength(w) - long) < 1e-3)).toBe(true);
+      expect(surfaces()).toHaveLength(3);
+    });
   });
 
   it('le plafond, le chemin et les noms d’Apple suivent leur pièce', () => {
