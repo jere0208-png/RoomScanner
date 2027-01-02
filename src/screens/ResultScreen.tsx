@@ -7893,6 +7893,7 @@ export function ResultScreen() {
                 quoi={HABILLAGES[habillage.quoi].nom}
                 marge={0}
                 reglages={reglagesDeLHabillage(selectedObject, habillage.quoi)}
+                dejaDit={habillage.quoi}
                 onRegler={(cle, valeur) => useScanStore.getState().reglerMeuble(selectedObject.id, cle, valeur)}
               />
             }
