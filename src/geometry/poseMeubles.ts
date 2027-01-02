@@ -161,6 +161,8 @@ const cadreGarde = (z: Pt[]): Cadre => {
 };
 /** Deux polygones convexes se chevauchent-ils ? (axes séparateurs) Leurs cadres d'abord : presque toujours, ils suffisent. */
 const seCroisent = (p: Pt[], q: Pt[]): boolean => !aPart(cadreDe(p), cadreDe(q)) && !separes(p, q) && !separes(q, p);
+/** Le même, quand `q` ne bouge pas et que le cadre de `p` est connu. */
+const croise = (p: Pt[], c: Cadre, q: Pt[]): boolean => !aPart(c, cadreGarde(q)) && !separes(p, q) && !separes(q, p);
 /** L'une de ces zones est-elle prise ? */
 const prendUneZone = (p: Pt[], zones: Pt[][]): boolean => {
   const c = cadreDe(p);
@@ -361,14 +363,19 @@ function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[], deplus?: Meu
   const marque = new Uint8Array(nx * nz);
   const pile = seuil(piece.portes[0]);
   // Toutes rejointes : on s'arrête là, sans visiter le reste de la pièce.
-  const autres = piece.portes.slice(1).map(seuil);
-  const qui = new Map<number, number[]>();
-  autres.forEach((cases, i) => cases.forEach((k) => qui.set(k, [...(qui.get(k) ?? []), i])));
-  const rejointes = new Set<number>();
+  const autres = piece.portes.slice(1);
+  const qui: number[] = [];
+  const rejointes = autres.map(() => false);
+  let restent = autres.length;
+  autres.forEach((o, i) => { for (const k of seuil(o)) qui.push(k, i); });
+  /** Les cases d'une porte, à part : on ne cherche à qui est une case que si elle en est une. */
+  const porte = new Uint8Array(nx * nz);
+  for (let q = 0; q < qui.length; q += 2) porte[qui[q]] = 1;
   const marquer = (k: number) => {
     marque[k] = 1;
-    const la = qui.get(k);
-    if (la) for (const i of la) rejointes.add(i);
+    if (!porte[k]) return;
+    for (let q = 0; q < qui.length; q += 2)
+      if (qui[q] === k && !rejointes[qui[q + 1]]) { rejointes[qui[q + 1]] = true; restent--; }
   };
   for (const k of pile) marquer(k);
   const aller = (n: number) => {
@@ -377,7 +384,7 @@ function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[], deplus?: Meu
       pile.push(n);
     }
   };
-  while (pile.length > 0 && rejointes.size < autres.length) {
+  while (pile.length > 0 && restent > 0) {
     const k = pile.pop()!;
     const i = k % nx;
     if (i + 1 < nx) aller(k + 1);
@@ -385,7 +392,7 @@ function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[], deplus?: Meu
     if (k + nx < libre.length) aller(k + nx);
     if (k >= nx) aller(k - nx);
   }
-  return autres.length - rejointes.size;
+  return restent;
 }
 
 /** Les trente centimètres devant une fenêtre, à cinq près de ses bords. `null` : trop étroite pour compter. */
@@ -398,6 +405,20 @@ function devantLaBaie(f: { a: Pt; b: Pt }): Pt[] | null {
   const [a, b] = [{ x: f.a.x + u.x * k, z: f.a.z + u.z * k }, { x: f.b.x - u.x * k, z: f.b.z - u.z * k }];
   return [{ x: a.x + n.x, z: a.z + n.z }, { x: b.x + n.x, z: b.z + n.z }, { x: b.x - n.x, z: b.z - n.z }, { x: a.x - n.x, z: a.z - n.z }];
 }
+
+/** Ce que dessine un meuble DÉJÀ posé : il ne bouge pas pendant qu'on juge mille places pour le suivant. */
+const dessins = new WeakMap<MeublePose, { sol: Pt[]; plein: Pt[]; reculs: Pt[][] }>();
+const dessinDe = (o: MeublePose) => {
+  let d = dessins.get(o);
+  if (!d) dessins.set(o, (d = { sol: emprise(o), plein: emprise(o, JEU / 2), reculs: bandes(o).filter((b) => !b.auChoix).map((b) => b.pts) }));
+  return d;
+};
+const devants = new WeakMap<object, { pts: Pt[] | null }>();
+const devantGarde = (f: { a: Pt; b: Pt }): Pt[] | null => {
+  let d = devants.get(f);
+  if (!d) devants.set(f, (d = { pts: devantLaBaie(f) }));
+  return d.pts;
+};
 
 /** La même liste d'une place à l'autre : les fenêtres d'une pièce ne bougent pas pendant qu'on la meuble. */
 const baiesVues = new WeakMap<PieceAMeubler['fenetres'], Pt[][]>();
@@ -417,18 +438,20 @@ export function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false)
   const autres = piece.meubles.filter((o) => o !== m && (!m.id || o.id !== m.id) && !auLoin(m, o, RECUL_MAXI));
   // Deux centimètres l'un dans l'autre, pas un de plus : au-delà, le plan les cerne de rouge (`meublesQuiSeChevauchent`).
   const plein = emprise(m, JEU / 2 - 0.001);
+  const cadrePlein = cadreDe(plein);
+  const cadreSol = cadreDe(sol);
   for (const o of autres) {
     if (tapis || estTapis(o)) continue;
     if (m.bas >= o.haut - 0.01 || o.bas >= m.haut - 0.01 || sousLaTable(m, o)) continue;
-    if (seCroisent(plein, emprise(o, JEU / 2))) out.push({ sorte: 'chevauche', grave: true, avec: o.id });
+    if (croise(plein, cadrePlein, dessinDe(o).plein)) out.push({ sorte: 'chevauche', grave: true, avec: o.id });
   }
   if (!tapis && m.bas < 2.05 && prendUneZone(sol, piece.zones)) out.push({ sorte: 'porte', grave: true });
   if (vite && out.length > 0) return out;
   if (!tapis) {
     for (const f of piece.fenetres) {
       if (m.haut <= f.bas + 0.05 || est(m, /^rideaux/)) continue;
-      const devant = devantLaBaie(f);
-      if (!devant || !seCroisent(sol, devant)) continue;
+      const devant = devantGarde(f);
+      if (!devant || !croise(sol, cadreSol, devant)) continue;
       const L = dist(f.a, f.b);
       const u = { x: (f.b.x - f.a.x) / L, z: (f.b.z - f.a.z) / L };
       const le = sol.map((q) => (q.x - f.a.x) * u.x + (q.z - f.a.z) * u.z);
@@ -437,13 +460,17 @@ export function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false)
   }
   if (!tapis && m.bas < 1.9) {
     // Mon recul : ni mur, ni meuble. Et je ne prends pas celui des autres.
-    const gene = (pts: Pt[]) => !dansLaPiece(pts, piece.contour) || autres.some((o) => o.bas < 1.9 && !ensemble(m, o) && seCroisent(pts, emprise(o)));
+    const gene = (pts: Pt[]) => {
+      if (!dansLaPiece(pts, piece.contour)) return true;
+      const c = cadreDe(pts);
+      // Le dessin d'abord, qui ne coûte rien ; « vont-ils ensemble ? » se lit à leurs noms, et coûte.
+      return autres.some((o) => o.bas < 1.9 && croise(pts, c, dessinDe(o).sol) && !ensemble(m, o));
+    };
     const miennes = bandes(m).map((b) => ({ ...b, gene: gene(b.pts) }));
     const auChoix = miennes.filter((b) => b.auChoix);
     if (miennes.some((b) => !b.auChoix && b.gene) || (auChoix.length > 0 && auChoix.every((b) => b.gene))) out.push({ sorte: 'recul', grave: false });
     for (const o of autres) {
-      if (ensemble(m, o)) continue;
-      if (bandes(o).some((b) => !b.auChoix && seCroisent(sol, b.pts))) out.push({ sorte: 'recul', grave: false, avec: o.id });
+      if (dessinDe(o).reculs.some((b) => croise(sol, cadreSol, b)) && !ensemble(m, o)) out.push({ sorte: 'recul', grave: false, avec: o.id });
     }
   }
   return out;

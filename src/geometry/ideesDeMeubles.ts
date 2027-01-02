@@ -282,6 +282,23 @@ const plat = (m: MeublePose) => m.haut < 0.05 || m.bas > 1.9;
 const auSol = (m: MeublePose) => !plat(m) && m.bas < 1.2;
 const LEGERS = new Set<Role>(['siege', 'siegeBureau', 'tabouret', 'plante', 'lampe', 'basse', 'tapis', 'toile', 'tele', 'ecran', 'miroir', 'seche', 'caisson', 'parasol']);
 
+interface Carreaux { x0: number; z0: number; nx: number; nz: number; dedans: Uint8Array }
+const CARREAU = 0.12;
+/** La pièce vide en carreaux : elle ne bouge pas, on ne la quadrille qu'une fois pour toutes ses idées. */
+const carrelees = new WeakMap<Pt[], Carreaux | null>();
+function carreauxDe(contour: Pt[]): Carreaux | null {
+  const deja = carrelees.get(contour);
+  if (deja !== undefined) return deja;
+  const xs = contour.map((p) => p.x);
+  const zs = contour.map((p) => p.z);
+  const [x0, z0] = [Math.min(...xs), Math.min(...zs)];
+  const [nx, nz] = [Math.ceil((Math.max(...xs) - x0) / CARREAU), Math.ceil((Math.max(...zs) - z0) / CARREAU)];
+  const g = nx * nz > 30000 ? null : { x0, z0, nx, nz, dedans: new Uint8Array(nx * nz) };
+  if (g) for (let k = 0; k < nx * nz; k++) if (pointInPolygon({ x: x0 + ((k % nx) + 0.5) * CARREAU, z: z0 + (Math.floor(k / nx) + 0.5) * CARREAU }, contour)) g.dedans[k] = 1;
+  carrelees.set(contour, g);
+  return g;
+}
+
 /**
  * JUSQU'OÙ L'ON VA À PIED depuis les portes, à vingt-cinq centimètres de tout.
  * Le moteur de pose garantit d'aller d'une porte à l'autre ; ici, d'aller
@@ -289,40 +306,57 @@ const LEGERS = new Set<Role>(['siege', 'siegeBureau', 'tabouret', 'plante', 'lam
  */
 function aPied(piece: PieceAMeubler, meubles: MeublePose[]): ((m: MeublePose) => boolean) | null {
   if (piece.portes.length === 0) return null;
-  const PAS = 0.12;
   const LARGE = 0.24;
-  const [xs, zs] = [piece.contour.map((p) => p.x), piece.contour.map((p) => p.z)];
-  const [x0, z0] = [Math.min(...xs), Math.min(...zs)];
-  const [nx, nz] = [Math.ceil((Math.max(...xs) - x0) / PAS), Math.ceil((Math.max(...zs) - z0) / PAS)];
-  if (nx * nz > 30000) return null;
-  const pleins = meubles.filter((m) => auSol(m) && !LEGERS.has(roleDe(m) ?? 'table')).map((m) => ({ m, ...axes(m.yaw) }));
-  const at = (k: number): Pt => ({ x: x0 + ((k % nx) + 0.5) * PAS, z: z0 + (Math.floor(k / nx) + 0.5) * PAS });
-  const dans = (q: Pt, { m, ex, ez }: (typeof pleins)[number], jeu: number) => {
-    const [dx, dz] = [q.x - m.cx, q.z - m.cz];
-    return Math.abs(dx * ex.x + dz * ex.z) < m.width / 2 + jeu && Math.abs(dx * ez.x + dz * ez.z) < m.depth / 2 + jeu;
+  const g = carreauxDe(piece.contour);
+  if (!g) return null;
+  const { x0, z0, nx, nz } = g;
+  const libre = g.dedans.slice();
+  /** Le premier carreau de `ou` que ce meuble, élargi de `jeu`, couvre ; `vider` : tous, et on les ferme. */
+  const couvre = (m: MeublePose, jeu: number, ou: Uint8Array, vider: boolean): boolean => {
+    const { ex, ez } = axes(m.yaw);
+    const w = m.width / 2 + jeu;
+    const d = m.depth / 2 + jeu;
+    // Les seuls carreaux qu'il peut couvrir.
+    const rx = Math.abs(ex.x) * w + Math.abs(ez.x) * d;
+    const rz = Math.abs(ex.z) * w + Math.abs(ez.z) * d;
+    const i1 = Math.min(nx - 1, Math.ceil((m.cx + rx - x0) / CARREAU));
+    const j1 = Math.min(nz - 1, Math.ceil((m.cz + rz - z0) / CARREAU));
+    for (let j = Math.max(0, Math.floor((m.cz - rz - z0) / CARREAU) - 1); j <= j1; j++) {
+      const dz = z0 + (j + 0.5) * CARREAU - m.cz;
+      for (let i = Math.max(0, Math.floor((m.cx - rx - x0) / CARREAU) - 1); i <= i1; i++) {
+        const dx = x0 + (i + 0.5) * CARREAU - m.cx;
+        if (!ou[j * nx + i] || Math.abs(dx * ex.x + dz * ex.z) >= w || Math.abs(dx * ez.x + dz * ez.z) >= d) continue;
+        if (!vider) return true;
+        ou[j * nx + i] = 0;
+      }
+    }
+    return false;
   };
+  for (const m of meubles) if (auSol(m) && !LEGERS.has(roleDe(m) ?? 'table')) couvre(m, LARGE, libre, true);
   const vu = new Uint8Array(nx * nz);
   const pile: number[] = [];
-  const libre = (k: number) => { const q = at(k); return pointInPolygon(q, piece.contour) && !pleins.some((g) => dans(q, g, LARGE)); };
+  const aller = (n: number) => { if (libre[n] && !vu[n]) { vu[n] = 1; pile.push(n); } };
   for (const o of piece.portes) {
-    const [mx, mz] = [(o.a.x + o.b.x) / 2, (o.a.z + o.b.z) / 2];
-    for (let k = 0; k < nx * nz; k++) { const q = at(k); if (!vu[k] && Math.hypot(q.x - mx, q.z - mz) < 0.6 && libre(k)) { vu[k] = 1; pile.push(k); } }
+    const mx = (o.a.x + o.b.x) / 2;
+    const mz = (o.a.z + o.b.z) / 2;
+    const r = Math.ceil(0.6 / CARREAU);
+    const ci = Math.floor((mx - x0) / CARREAU);
+    const cj = Math.floor((mz - z0) / CARREAU);
+    for (let j = Math.max(0, cj - r); j <= Math.min(nz - 1, cj + r); j++)
+      for (let i = Math.max(0, ci - r); i <= Math.min(nx - 1, ci + r); i++)
+        if (Math.hypot(x0 + (i + 0.5) * CARREAU - mx, z0 + (j + 0.5) * CARREAU - mz) < 0.6) aller(j * nx + i);
   }
   if (pile.length === 0) return null;
   while (pile.length) {
     const k = pile.pop()!;
-    const [i, j] = [k % nx, Math.floor(k / nx)];
-    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
-      const n = b * nx + a;
-      if (a >= 0 && b >= 0 && a < nx && b < nz && !vu[n] && libre(n)) { vu[n] = 1; pile.push(n); }
-    }
+    const i = k % nx;
+    if (i + 1 < nx) aller(k + 1);
+    if (i > 0) aller(k - 1);
+    if (k + nx < nx * nz) aller(k + nx);
+    if (k >= nx) aller(k - nx);
   }
-  return (m) => {
-    // On l'atteint par son avant ou ses côtés, à moins de quarante centimètres.
-    const g = { m, ...axes(m.yaw) };
-    for (let k = 0; k < nx * nz; k++) if (vu[k] && dans(at(k), g, 0.42)) return true;
-    return false;
-  };
+  // On l'atteint par son avant ou ses côtés, à moins de quarante centimètres.
+  return (m) => couvre(m, 0.42, vu, false);
 }
 
 /**
