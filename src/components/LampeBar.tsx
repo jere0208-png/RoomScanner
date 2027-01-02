@@ -44,6 +44,8 @@ export function LampeBar({ id, ligne, styles, onModele, onFermer }: {
         const ici = la.walls.find((w) => w.id === mur.id)!;
         la.moveFixture(applique.id, Math.hypot(ici.b.x - ici.a.x, ici.b.z - ici.a.z) / 2, applique.height);
       });
+      // Un autre appareil tient le milieu : juste à côté.
+      st.surLeMur(mur.id, roomId, (la) => la.rangerLAppareil(applique.id));
     } else if (cl && part) {
       const n = lampes.length;
       const milieu = { x: lampes.reduce((t, x) => t + x.at.x, 0) / n, z: lampes.reduce((t, x) => t + x.at.z, 0) / n };

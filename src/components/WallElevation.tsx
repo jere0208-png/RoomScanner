@@ -70,7 +70,7 @@ import {
   boxOffsets,
   masonryAxes,
   masonryRuns,
-  placeRepetee,
+  motDuMurPlein,
   postsOf,
   COMMANDES_MURALES,
   FIXTURE_FAMILIES,
@@ -117,6 +117,7 @@ import { useScanStore, type ScanState } from '../store/scanStore';
 import { dUnSeulTenant, memeMur, murEntier, pieceEnFace, type MurEntier } from '../geometry/murEntier';
 import { useModeElec } from '../store/usage';
 import { haptic } from '../ui/haptic';
+import { annoncer } from '../ui/annoncer';
 import { annoncerAccesPhotos, cheminVivant, prendreUnePhoto } from '../ui/photos';
 import { CalquePhotoFond, CalquePhotoPoignee } from './CalquePhoto';
 import { SOLAIRES } from '../ui/solaires';
@@ -366,6 +367,7 @@ export function WallElevation({
   const margesSysteme = useSafeAreaInsets();
   /** L'horloge de l'appui maintenu, et celle qui efface le trait d'aide. */
   const tenir = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tenu = useRef<{ id: string; x: number; y: number } | null>(null);
   const effaceGuide = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Un écran qu'on quitte ne doit pas laisser une horloge derrière lui.
   useEffect(
@@ -727,6 +729,48 @@ export function WallElevation({
     return { dessins: d, emprises: e };
   }, [face, scale, mine, side, wallId, originX, originY, rail, walls, rooms, vise]);
 
+  /** Ce que l'app vient de faire d'elle-même sur ce mur, d'un mot. La fenêtre du mur cache les messages du plan. */
+  const [mot, setMot] = useState<{ texte: string; annulable: boolean } | null>(null);
+  const tairMot = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dire = (texte: string | null, annulable = false) => {
+    if (tairMot.current) clearTimeout(tairMot.current);
+    setMot(texte ? { texte, annulable } : null);
+    if (!texte) return;
+    annoncer(texte);
+    tairMot.current = setTimeout(() => setMot(null), 5000);
+  };
+  useEffect(() => () => void (tairMot.current && clearTimeout(tairMot.current)), []);
+  /** L'appareil tel que le mur entier le porte : son abscisse, sur CE trait-là. */
+  const telQuIci = (id: string) => surLui(st => st.fixtures.find(x => x.id === id));
+  /** Le doigt levé, rien ne reste superposé (voir `rangerLAppareil`). `depuis` : d'où il partait, sur la face. */
+  const finirLeGeste = (id: string, depuis?: { x: number; y: number }) => {
+    const f = telQuIci(id);
+    // Touché, pas déplacé : rien n'a changé, rien ne se range.
+    if (!f || !face || (depuis && Math.hypot(faceX(face, f.along) - depuis.x, f.height - depuis.y) < 1e-6)) return;
+    const la = surLui(st => st.rangerLAppareil(id, { depuis }));
+    if (la) haptic(la === 'plein' ? 'butee' : 'accroche');
+    const { fixtures: tous, pendingJoin: bandeau } = useScanStore.getState();
+    const plaque = tous.find(f => f.id === id)?.group;
+    dire(
+      la === 'plein'
+        ? 'Plus de place ici\u00a0: il revient où il était.'
+        : la === 'cote'
+          ? 'Posé juste à côté, la place était prise.'
+          : la === 'plaque' && !bandeau
+            ? `Réunis sous une plaque de ${tous.filter(f => f.group === plaque).length}.`
+            : null,
+      la === 'cote' || la === 'plaque',
+    );
+  };
+  /** D'où part un appareil qu'on bouge sans le glisser : au pavé, ou à la cote tapée. */
+  const deplacer = (id: string, along: number, height: number) => {
+    const f = telQuIci(id);
+    if (!f || !face) return;
+    const depuis = { x: faceX(face, f.along), y: f.height };
+    moveFixture(id, along, height);
+    finirLeGeste(id, depuis);
+  };
+
   // Le PanResponder se crée une fois : il lit l'état courant dans une boîte
   // mise à jour à chaque rendu, sinon il travaillerait sur des valeurs figées.
   const live = useRef({
@@ -740,6 +784,7 @@ export function WallElevation({
     retours,
     move: moveFixture,
     select: onSelect,
+    finir: finirLeGeste,
   });
   live.current = {
     // Hors mode électricité, le mur se regarde : aucun appareil ne se saisit.
@@ -753,6 +798,7 @@ export function WallElevation({
     retours,
     move: moveFixture,
     select: onSelect,
+    finir: finirLeGeste,
   };
   const drag = useRef<{ id: string; x: number; y: number } | null>(null);
 
@@ -846,38 +892,17 @@ export function WallElevation({
         drag.current = null;
         setGuide({});
         setTraine(null);
-        // Posé SUR un autre appareil : c'est le geste qui demande à les
-        // réunir sous une même plaque. On ne décide pas à sa place — on
-        // demande de quel côté.
-        const L = live.current;
-        if (!d || !L.face) return;
-        const moi = L.mine.find(f => f.id === d.id);
-        if (!moi) return;
-        const sous = L.mine.find(
-          f =>
-            f.id !== moi.id &&
-            f.side === moi.side &&
-            !f.group &&
-            overlaps(
-              { x: faceX(L.face!, moi.along), y: moi.height, kind: moi.kind },
-              { x: faceX(L.face!, f.along), y: f.height, kind: f.kind },
-            ),
-        );
-        if (sous) {
-          const xb = faceX(L.face, sous.along);
-          setFusion({
-            moved: moi.id,
-            base: sous.id,
-            axe: xb,
-            cote: faceX(L.face, moi.along) >= xb ? 'droite' : 'gauche',
-            centre: false,
-          });
-        }
+        // Posé SUR un autre : sous la même plaque, ou juste à côté. Le bandeau
+        // de la plaque s'ouvre, avec l'autre côté et « Séparer ».
+        if (d) live.current.finir(d.id, { x: d.x, y: d.y });
       },
       onPanResponderTerminate: () => {
+        const d = drag.current;
         drag.current = null;
         setGuide({});
         setTraine(null);
+        // Le geste coupé (un appel) s'arrête où il est : pas sur un autre.
+        if (d) live.current.finir(d.id, { x: d.x, y: d.y });
       },
     }),
   ).current;
@@ -996,37 +1021,22 @@ export function WallElevation({
 
   const spec = selected ? FIXTURES[selected.kind] : null;
   const selX = selected ? faceX(face, selected.along) : 0;
-  /*
-    Y A-T-IL UNE PLACE POUR UNE COPIE ? La MÊME réponse que celle du geste :
-    `placeRepetee` décide pour les deux (voir `electrical.ts`). Deux calculs de
-    la même chose finissent par diverger, et l'on afficherait alors un bouton
-    qui échoue — ou l'on cacherait un geste possible.
-
-    Pas de `useMemo` ici : on est après un retour anticipé, et un hook posé
-    plus bas qu'un autre chemin de rendu est un hook qui saute.
-  */
-  const peutRepeter =
-    selected && spec
-      ? placeRepetee({
-          x0: selX,
-          hauteur: selected.height,
-          largeur: spec.w,
-          longueur: face.len,
-          serie: mine
-            .filter(
-              o =>
-                o.id !== selected.id &&
-                o.side === selected.side &&
-                o.kind === selected.kind &&
-                Math.abs(o.height - selected.height) < 0.02,
-            )
-            .map(o => faceX(face, o.along)),
-          occupe: mine
-            .filter(o => o.side === selected.side)
-            .map(o => ({ x: faceX(face, o.along), y: o.height })),
-          pleins: retours,
-        }) !== null
-      : false;
+  /** Le pas de la série, pour dire à quel écart le mur est plein : même calcul que `repeterFixture`. */
+  const repeter = () => {
+    if (!selected || !face) return;
+    const neuf = repeterFixture(selected.id);
+    if (neuf) {
+      // La copie devient la sélection : le prochain appui pose la suivante, au même pas.
+      onSelect(neuf);
+      haptic('leger');
+      return;
+    }
+    haptic('butee');
+    const serie = mine.filter(
+      o => o.id !== selected.id && o.side === selected.side && o.kind === selected.kind && Math.abs(o.height - selected.height) < 0.02,
+    );
+    dire(motDuMurPlein(selX, serie.map(o => faceX(face, o.along))));
+  };
   /**
    * Le retour QUI PORTE l'appareil tenu.
    *
@@ -1181,6 +1191,15 @@ export function WallElevation({
     onSelect(id);
   };
 
+  /** Ce que la plaque réunit déjà, sans celui qui arrive ; et l'appareil du bout où il se mettrait. */
+  const compagnons = (() => {
+    const base = fusion && mine.find(f => f.id === fusion.base);
+    if (!fusion || !base) return [];
+    return mine.filter(f => f.id !== fusion.moved && (f === base || (!!base.group && f.group === base.group)));
+  })();
+  const voisinDuCote = (cote: PlateSide): Fixture | undefined =>
+    [...compagnons].sort((a, b) => (cote === 'gauche' ? 1 : -1) * (faceX(face, a.along) - faceX(face, b.along)))[0];
+
   /**
    * Côtés où le second poste tient encore : à l'entraxe du premier, sans
    * sortir du mur ni tomber sur un troisième appareil. Un côté impossible
@@ -1188,13 +1207,15 @@ export function WallElevation({
    */
   const cotesPossibles = (): PlateSide[] => {
     if (!fusion || !face || !wall) return [];
-    const base = mine.find(f => f.id === fusion.base);
     const moved = mine.find(f => f.id === fusion.moved);
-    if (!base || !moved) return [];
+    if (!moved) return [];
     const gabarit = FIXTURES[moved.kind];
-    const axe = { x: fusion.axe, y: base.height };
-    return PLATE_SIDES.map(s => s.key).filter(cote => {
-      const p = plateSlot(axe, cote);
+    // Une plaque de trois et plus s'allonge par ses bouts : jamais en équerre.
+    const cotes = PLATE_SIDES.map(s => s.key).filter(k => compagnons.length < 2 || k === 'gauche' || k === 'droite');
+    return cotes.filter(cote => {
+      const base = voisinDuCote(cote);
+      if (!base) return false;
+      const p = plateSlot({ x: compagnons.length < 2 ? fusion.axe : faceX(face, base.along), y: base.height }, cote);
       if (p.x < gabarit.w / 2 || p.x > face.len - gabarit.w / 2) return false;
       if (p.y < gabarit.h / 2 || p.y > wall.height - gabarit.h / 2)
         return false;
@@ -1202,9 +1223,8 @@ export function WallElevation({
       return !mine.some(
         f =>
           f.id !== moved.id &&
-          f.id !== base.id &&
+          !compagnons.includes(f) &&
           f.side === base.side &&
-          !f.group &&
           overlaps(
             { x: p.x, y: p.y, kind: moved.kind },
             { x: faceX(face, f.along), y: f.height, kind: f.kind },
@@ -1225,30 +1245,35 @@ export function WallElevation({
    */
   const appliquer = (cote: PlateSide, centre: boolean) => {
     if (!fusion || !face) return;
-    const base = mine.find(f => f.id === fusion.base);
+    const base = voisinDuCote(cote);
     if (!base) return;
+    const axe = compagnons.length < 2 ? fusion.axe : faceX(face, base.along);
     const horiz = cote === 'gauche' || cote === 'droite';
     const sens = cote === 'gauche' || cote === 'bas' ? -1 : 1;
     const demi = centre ? ENTRAXE / 2 : 0;
     const axeY = base.height;
-    const bx = horiz ? fusion.axe - sens * demi : fusion.axe;
+    const bx = horiz ? axe - sens * demi : axe;
     const by = horiz ? axeY : axeY - sens * demi;
     const mx = horiz ? bx + sens * ENTRAXE : bx;
     const my = horiz ? by : by + sens * ENTRAXE;
     placeAssembly(
-      fusion.base,
+      base.id,
       fusion.moved,
       { along: fromFaceX(face, bx), height: by },
       { along: fromFaceX(face, mx), height: my },
     );
-    setFusion({ ...fusion, cote, centre });
+    setFusion({ ...fusion, base: base.id, axe, cote, centre });
   };
 
   /** Défait l'ensemble : le second s'écarte de 40 cm, seul. */
   const separer = () => {
     if (!fusion || !face) return;
     const x = Math.min(face.len - 0.05, fusion.axe + 0.4);
-    splitFixture(fusion.moved, fromFaceX(face, x));
+    if (!splitFixture(fusion.moved, fromFaceX(face, x))) {
+      haptic('butee');
+      dire('Plus de place à côté sur ce mur.');
+      return;
+    }
     setFusion(null);
   };
 
@@ -1301,9 +1326,7 @@ export function WallElevation({
      * la MÊME destination — le doigt restait appuyé et rien ne bougeait
      * plus.
      */
-    const vif = useScanStore
-      .getState()
-      .fixtures.find(f => f.id === selected.id);
+    const vif = telQuIci(selected.id);
     if (!vif) return;
     const x = faceX(face, vif.along) + dx * pas;
     const y = vif.height + dy * pas;
@@ -1321,6 +1344,8 @@ export function WallElevation({
    * bref, et jusqu'à 40 ms pour parcourir un mur en deux secondes.
    */
   const lancerFleche = (dx: number, dy: number) => {
+    const f = selected && telQuIci(selected.id);
+    tenu.current = f && face ? { id: f.id, x: faceX(face, f.along), y: f.height } : null;
     pasFleche(dx, dy);
     let attente = 380;
     const suivant = () => {
@@ -1335,6 +1360,10 @@ export function WallElevation({
   const arreterFleche = () => {
     if (tenir.current) clearTimeout(tenir.current);
     tenir.current = null;
+    // Les pas finis, comme au lâcher du doigt.
+    const d = tenu.current;
+    tenu.current = null;
+    if (d) finirLeGeste(d.id, { x: d.x, y: d.y });
   };
   /** Applique une cote tapée au clavier (en cm). */
   const applyDraft = () => {
@@ -1342,14 +1371,14 @@ export function WallElevation({
     const m = lireCentimetres(draft, { zero: true });
     if (selected && editing && m !== null) {
       if (editing === 'g')
-        moveFixture(selected.id, fromFaceX(face, m), selected.height);
+        deplacer(selected.id, fromFaceX(face, m), selected.height);
       else if (editing === 'd')
-        moveFixture(
+        deplacer(
           selected.id,
           fromFaceX(face, face.len - m),
           selected.height,
         );
-      else moveFixture(selected.id, selected.along, m);
+      else deplacer(selected.id, selected.along, m);
     }
     setEditing(null);
   };
@@ -1414,7 +1443,7 @@ export function WallElevation({
   };
   const poserIci = (kind: FixtureKind) => {
     const id = addFixture(kind, wallId, placeIci(kind), side);
-    if (!id) return;
+    if (!id) return dire('Ce mur est plein\u00a0: plus de place pour cet appareil.');
     onSelect(id);
     haptic('succes');
   };
@@ -2480,6 +2509,28 @@ export function WallElevation({
             </View>
           )}
 
+          {mot && !traine && (
+            <View style={styles.motAdapte} testID="mot-du-mur" pointerEvents="box-none">
+              <View style={styles.motAdaptePilule}>
+                <Text style={styles.motAdapteTexte} maxFontSizeMultiplier={PLAFOND_BARRE}>{mot.texte}</Text>
+                {mot.annulable && (
+                  <Presse
+                    accessibilityRole="button"
+                    accessibilityLabel="Annuler"
+                    hitSlop={{ top: 12, bottom: 12, left: 10, right: 12 }}
+                    onPress={() => {
+                      dire(null);
+                      haptic('leger');
+                      useScanStore.getState().undo();
+                    }}
+                  >
+                    <Text style={styles.motAdapteLien} maxFontSizeMultiplier={PLAFOND_BARRE}>Annuler</Text>
+                  </Presse>
+                )}
+              </View>
+            </View>
+          )}
+
           {/* L'alerte de hauteur se pose SUR le dessin, au-dessus de
             l'appareil qu'elle concerne — jamais dans le flux du panneau.
             En bandeau, elle poussait tout le reste vers le bas : le schéma
@@ -2510,7 +2561,7 @@ export function WallElevation({
                     },
                   ]}
                   onPress={() =>
-                    moveFixture(
+                    deplacer(
                       selected.id,
                       selected.along,
                       hauteurKO.cible,
@@ -2571,7 +2622,7 @@ export function WallElevation({
         ) : fusion ? (
           (() => {
             const lot = mine.filter(
-              f => f.id === fusion.base || f.id === fusion.moved,
+              f => f.id === fusion.moved || compagnons.includes(f),
             );
             const n = lot.reduce((t, f) => t + postsOf(f.kind).length, 0);
             const dispo = cotesPossibles();
@@ -2654,8 +2705,9 @@ export function WallElevation({
                   })}
                 </View>
 
-                <Text style={styles.ensLabel}>AXE DE RÉFÉRENCE</Text>
-                <View style={styles.ensSeg}>
+                {/* L'axe se choisit à deux ; une plaque plus longue garde le sien. */}
+                {compagnons.length < 2 && <Text style={styles.ensLabel}>AXE DE RÉFÉRENCE</Text>}
+                {compagnons.length < 2 && <View style={styles.ensSeg}>
                   {[
                     {
                       on: false,
@@ -2699,7 +2751,7 @@ export function WallElevation({
                       </Presse>
                     );
                   })}
-                </View>
+                </View>}
 
                 <Presse style={styles.ensSplit} onPress={separer}>
                   <Text style={styles.ensSplitText}>Séparer les appareils</Text>
@@ -2774,7 +2826,7 @@ export function WallElevation({
                         accessibilityLabel={`${cm(v)} cm`}
                         accessibilityState={{ selected: actif }}
                         onPress={() => {
-                          moveFixture(selected.id, selected.along, v);
+                          deplacer(selected.id, selected.along, v);
                           haptic('leger');
                         }}
                       >
@@ -2879,19 +2931,11 @@ export function WallElevation({
                     {
                       key: 'rep',
                       label: 'Répéter',
-                      on: !!peutRepeter,
+                      on: true,
                       tint: c.bleuTexte,
                       plein: SOLAIRES.dupliquer,
                       paths: [] as string[],
-                      press: () => {
-                        const neuf = repeterFixture(selected.id);
-                        if (neuf) {
-                          // La copie devient la sélection : le prochain appui
-                          // pose la suivante, au même pas.
-                          onSelect(neuf);
-                          haptic('leger');
-                        }
-                      },
+                      press: repeter,
                     },
                     {
                       key: 'pont',
@@ -2945,7 +2989,9 @@ export function WallElevation({
                         'M20 15 H4',
                         'M7.5 11.5 L4 15 l3.5 3.5',
                       ],
-                      press: () => flipFixture(selected.id),
+                      press: () => {
+                        if (!flipFixture(selected.id)) dire('L’autre face est pleine.');
+                      },
                     },
                     /*
                       SUR UN AUTRE MUR, SANS LE REPOSER — manque proposé par
@@ -3509,6 +3555,19 @@ const getStyles = themedStyles((c: Palette) =>
       Elle ne l'est pas — prise a main levee, de biais, elle ne mesure rien —
       et le dire est la seule facon honnete de la montrer.
     */
+    motAdapte: { position: 'absolute', left: 12, right: 12, top: 10, alignItems: 'center' },
+    motAdaptePilule: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: c.surface,
+      borderRadius: radius.pill,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      ...shadowCard,
+    },
+    motAdapteTexte: { color: c.ink, fontSize: 13.5, fontWeight: '600', flexShrink: 1 },
+    motAdapteLien: { color: c.bleuTexte, fontSize: 13.5, fontWeight: '700' },
     calqueNote: {
       position: 'absolute',
       left: 10,

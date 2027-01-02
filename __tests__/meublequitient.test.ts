@@ -111,7 +111,8 @@ describe.each(['dessiné', 'exemple', 'Studio', 'T2', 'T3'])('%s', (plan) => {
       for (let i = 0; i < 3; i++) {
         const id = st().dupliquerMeuble(o.id, () => true);
         if (!id) break;
-        mal.push(...fautes(id, o.roomId).map((f) => `${o.modele ?? o.category} n° ${i + 2} : ${f}`));
+        // Plus de place ici : la pièce voisine qui le reçoit, à la même exigence.
+        mal.push(...fautes(id, st().objects.find((x) => x.id === id)!.roomId!).map((f) => `${o.modele ?? o.category} n° ${i + 2} : ${f}`));
       }
     }
     expect(mal).toEqual([]);
@@ -123,10 +124,10 @@ it('trop grand même la pièce vide, ou seulement plus la place : ce n’est pas
   st().commencerAuClavier();
   st().addRoomBox(2.2, 2.2, 'Bureau');
   const ici = () => roomParts(st().walls, st().rooms)[0].labelAt;
-  expect(st().addObject(catalogItem('billard')!, ici().x, ici().z, true)).toBe('');
+  expect(st().addObject(catalogItem('voiture')!, ici().x, ici().z, true)).toBe('');
   expect(mot()).toBe('Trop grand pour cette pièce.');
   expect(st().addObject(catalogItem('lit160')!, ici().x, ici().z, true)).not.toBe('');
-  expect(st().addObject(catalogItem('canape3')!, ici().x, ici().z, true)).toBe('');
+  expect(st().addObject(catalogItem('babyfoot')!, ici().x, ici().z, true)).toBe('');
   expect(mot()).toMatch(/cette pièce\.$/);
   expect(st().objects).toHaveLength(1);
   // Un seul geste à défaire : le refus n'en est pas un.

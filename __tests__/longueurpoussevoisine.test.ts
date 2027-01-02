@@ -96,7 +96,8 @@ describe('dans l’exemple', () => {
     expect(dansLeVide()).toEqual([]);
     expect(superposes(st().walls)).toEqual([]);
     // L'entrée passe sous le séjour et sous le bureau : elle seule s'étire, et l'app la nomme.
-    expect(mot()).toBe('Entrée change aussi de taille.');
+    // À 4 m, son passage de 1,40 m ne tient plus entre les deux murs (1,33) : il se réduit, et c'est dit aussi.
+    expect(mot()).toBe(L === 4 ? 'Passage réduit à 1,29\u00A0m. Entrée change aussi de taille.' : 'Entrée change aussi de taille.');
     st().undo();
     expect(contenu()).toBe(plan);
   });
@@ -186,7 +187,7 @@ describe.each(Object.entries(PLANS))('%s, chaque mur', (nom, ouvrir) => {
       if (superposes(st().walls).length) dire(superposes(st().walls).join(', '));
       if (dansLeVide().length) dire(`baies dans le vide ${dansLeVide()}`);
       if (!mur(id)) dire('le mur touché a disparu');
-      else if (Math.abs(lue(id) - voulue) > 0.01 && !/en tout/.test(mot())) dire(`lu ${lue(id).toFixed(2)} pour ${voulue.toFixed(2)}`);
+      else if (Math.abs(lue(id) - voulue) > 0.01 && !/en tout|l’ouverture de ce mur|trop court pour les portes/.test(mot())) dire(`lu ${lue(id).toFixed(2)} pour ${voulue.toFixed(2)}`);
       for (const p of avant) {
         const q = parts().find((x) => x.roomId === p.roomId);
         if (!p.surface || !q?.surface) continue;

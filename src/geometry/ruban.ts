@@ -39,6 +39,16 @@ function nettoye(pts: Pt[]): Pt[] {
   });
 }
 
+/** Le retrait demandé, ou le plus grand qui tienne dans la pièce (02/01/2027 : « Pas la place » laissait chercher). */
+export function rubanQuiTient(contour: Pt[], voulu: number): { trace: Pt[]; retrait: number } | null {
+  for (let cm = voulu * 100; cm > -1; cm = Math.ceil(cm) - 1) {
+    const retrait = Math.max(0, cm) / 100;
+    const trace = rubanPeripherique(contour, retrait);
+    if (trace) return { trace, retrait };
+  }
+  return null;
+}
+
 /**
  * LE TOUR DE LA PIÈCE, EN RETRAIT — la corniche (quelques centimètres) ou
  * le bord d'un caisson (soixante). Chaque côté du contour recule vers

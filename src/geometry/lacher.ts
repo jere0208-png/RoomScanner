@@ -50,6 +50,9 @@ export interface SalleCible {
  */
 export const TOLERANCE_LACHER = 0.3;
 
+/** Un meuble lâché dehors se cherche une place depuis ce point, à un pas du mur (m). */
+const RETRAIT_DU_MEUBLE = 0.6;
+
 /** Le verdict d'un lâcher. */
 export type Lacher =
   | {
@@ -59,6 +62,8 @@ export type Lacher =
       at: Pt;
       /** Vrai si le meuble n'est pas exactement là où le doigt l'a laissé. */
       rectifie: boolean;
+      /** Lâché hors des murs : rentré dans la pièce la plus proche, à l'app de lui trouver son mur. */
+      dehors?: boolean;
     }
   | { pose: false; raison: 'hors-piece' }
   | { pose: false; raison: 'trop-grand'; roomId: string };
@@ -173,12 +178,19 @@ export function lacherUnMeuble(
     return { pose: false, raison: 'hors-piece' };
   }
 
-  const salle = salleVisee(monde, salles);
+  const visee = salleVisee(monde, salles);
+  // À côté des murs, le doigt a quand même désigné : la pièce la plus proche.
+  // À sa taille d'abord : un lit lâché devant le dégagement va à la chambre voisine.
+  const tiennent = salles.filter((s) => fitsInRoom(boite, s.pts));
+  const rentre = visee ? null : rentrerDansLaPiece(monde, tiennent.length > 0 ? tiennent : salles, RETRAIT_DU_MEUBLE);
+  const salle = visee ?? rentre?.salle;
   if (!salle) return { pose: false, raison: 'hors-piece' };
 
   if (!fitsInRoom({ width: boite.width, depth: boite.depth }, salle.pts)) {
     return { pose: false, raison: 'trop-grand', roomId: salle.roomId };
   }
+
+  if (rentre) return { pose: true, roomId: salle.roomId, at: rentre.at, rectifie: true, dehors: true };
 
   // Rectangle hors-tout dans les axes du monde, réduit de l'épaisseur des
   // murs : le meuble se pose contre la face intérieure, pas dans le doublage.
@@ -232,4 +244,51 @@ export function angleDePose(pts: Pt[]): number {
   if (pts.length < 3) return 0;
   const { angle } = roomExtent(pts);
   return angle;
+}
+
+/**
+ * LA PIÈCE LA PLUS PROCHE D'UN APPUI TOMBÉ HORS DES MURS, et le point rentré
+ * dedans, à `retrait` de ses murs (02/01/2027) : toucher à côté d'une pièce ne
+ * posait rien et ne disait rien. Dans une pièce, le point reste où on l'a mis.
+ */
+export function rentrerDansLaPiece(p: Pt, salles: SalleCible[], retrait: number): { salle: SalleCible; at: Pt; dehors: boolean } | null {
+  if (!fini(p.x) || !fini(p.z)) return null;
+  const closes = salles.filter((s) => s.pts.length >= 3);
+  const ici = closes.find((s) => dedans(p, s.pts));
+  if (ici) return { salle: ici, at: p, dehors: false };
+  const [salle] = closes.map((s) => ({ s, d: distanceAuContour(p, s.pts) })).sort((a, b) => a.d - b.d).map(({ s }) => s);
+  if (!salle) return null;
+  const loin = (q: Pt) => (dedans(q, salle.pts) ? distanceAuContour(q, salle.pts) : -1);
+  // Droit devant le point du mur qu'on a touché ; dans un coin, en allant vers le milieu de la pièce.
+  const bord = plusProcheDuContour(p, salle.pts);
+  const l = Math.hypot(bord.x - p.x, bord.z - p.z) || 1;
+  const droit = { x: bord.x + ((bord.x - p.x) / l) * retrait, z: bord.z + ((bord.z - p.z) / l) * retrait };
+  const essais = [droit, ...Array.from({ length: 21 }, (_, k) => ({ x: bord.x + ((salle.centre.x - bord.x) * k) / 20, z: bord.z + ((salle.centre.z - bord.z) * k) / 20 }))];
+  const at = essais.find((q) => loin(q) >= retrait - 0.02) ?? essais.reduce((m, q) => (loin(q) > loin(m) ? q : m), salle.centre);
+  return { salle, at, dehors: true };
+}
+
+/** Le point du contour le plus proche. */
+function plusProcheDuContour(p: Pt, ring: Pt[]): Pt {
+  let mieux = ring[0];
+  ring.forEach((b, i) => {
+    const a = ring[(i + ring.length - 1) % ring.length];
+    const [vx, vz] = [b.x - a.x, b.z - a.z];
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * vx + (p.z - a.z) * vz) / (vx * vx + vz * vz || 1)));
+    const q = { x: a.x + t * vx, z: a.z + t * vz };
+    if (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(mieux.x - p.x, mieux.z - p.z)) mieux = q;
+  });
+  return mieux;
+}
+
+/**
+ * UNE LAMPE TOUCHÉE HORS DES MURS, au bon endroit du plafond de la pièce la plus
+ * proche : le point lumineux au milieu s'il est le premier, l'applique à son mur,
+ * le reste en face du doigt, à cinquante centimètres du mur.
+ */
+export function rentrerAuPlafond(p: Pt, salles: SalleCible[], quoi: string | null, deja: readonly { roomId?: string; kind: string }[]) {
+  const rentre = rentrerDansLaPiece(p, salles, quoi === 'applique' ? 0.1 : 0.5);
+  const centrale = quoi === 'dcl' || quoi === 'ventilateur';
+  if (!rentre?.dehors || !centrale || deja.some((c) => c.roomId === rentre.salle.roomId && (c.kind === 'dcl' || c.kind === 'ventilateur'))) return rentre;
+  return { ...rentre, at: rentre.salle.centre };
 }

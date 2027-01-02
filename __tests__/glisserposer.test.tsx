@@ -132,15 +132,22 @@ describe('un lâcher, ça vise mal — et ça se rattrape', () => {
     expect(r.pose && r.roomId).toBe('sejour');
   });
 
-  it('lâché franchement à côté du plan : refusé, pas deviné', () => {
+  it('lâché franchement à côté du plan : rentré dans la pièce la plus proche, jamais posé dans le vide', () => {
     /*
-      Poser un meuble dans le vide au motif qu'une pièce n'est pas loin,
-      c'est fabriquer un meuble à rattraper. On rend la main.
+      On refusait, pour ne pas fabriquer un meuble à rattraper. Règle du patron
+      (02/01/2027) : « on va au plus logique ». Il rentre, et l'app lui cherche
+      son mur (`dehors`) ; « Annuler » le retire.
     */
-    const r = lacherUnMeuble(CHAISE, { x: 20, z: 20 }, PLAN);
-    expect(r.pose).toBe(false);
-    if (r.pose) return;
-    expect(r.raison).toBe('hors-piece');
+    for (const x of [-3, 20]) {
+      const r = lacherUnMeuble(CHAISE, { x, z: 1.5 }, PLAN);
+      expect(r.pose && [r.roomId, r.dehors]).toEqual([x < 0 ? 'sejour' : 'degagement', true]);
+      if (!r.pose) continue;
+      const pts = PLAN.find((s) => s.roomId === r.roomId)!.pts.map((p) => p.x);
+      expect([r.at.x > Math.min(...pts), r.at.x < Math.max(...pts)]).toEqual([true, true]);
+    }
+    // Le lit ne tient pas dans le dégagement : la pièce d'à côté.
+    const lit = lacherUnMeuble(LIT, { x: 20, z: 1.5 }, PLAN);
+    expect(lit.pose && lit.roomId).toBe('sejour');
   });
 
   it('lâché dans une pièce trop petite : dit pourquoi, et ne pose pas', () => {
