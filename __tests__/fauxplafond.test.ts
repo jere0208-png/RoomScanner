@@ -54,7 +54,7 @@ describe('le faux plafond', () => {
     expect(seuls.every((w) => Math.abs(w.height - 2.6) < 1e-9)).toBe(true);
   });
 
-  it('remonté à la hauteur de ses murs, il s’efface ; « tout le niveau » l’efface aussi', () => {
+  it('remonté à la hauteur de ses murs, il s’efface ; « tout le niveau » le garde, et l’efface si on le demande', () => {
     deuxPieces();
     const id = st().rooms.find((r) => r.name === 'Couloir')!.id;
     st().setRoomHeight(id, 2.6);
@@ -62,7 +62,10 @@ describe('le faux plafond', () => {
     st().setRoomHeight(id, 3.2);
     expect(st().rooms.find((r) => r.id === id)!.hauteur).toBeUndefined();
     st().setRoomHeight(id, 2.5);
+    // Choisi plus bas que le reste, il ne part plus en silence (règle du patron, 02/01/2027).
     st().setAllRoomHeights(2.7);
+    expect(hauteurDeLaPiece(partDe('Couloir'))).toBeCloseTo(2.5, 9);
+    st().setAllRoomHeights(2.7, true);
     expect(st().rooms.find((r) => r.id === id)!.hauteur).toBeUndefined();
     expect(hauteurDeLaPiece(partDe('Couloir'))).toBeCloseTo(2.7, 9);
   });
