@@ -14,6 +14,7 @@ import { solDesMurs, wallQuadsOf, type WallSeg } from '../src/geometry/floorplan
 import { CREDENCES_AU_MUR } from '../src/geometry/modelesFinitions3d';
 import { aUneCredence, appliquerLeReglage } from '../src/geometry/reglagesDuMeuble';
 import { buildScene } from '../src/geometry/scene3d';
+import { solsDesPieces } from '../src/ui/habillage';
 import { MAQUETTE, matieresDesSols, plinthesDesPieces } from '../src/ui/maquette';
 
 interface Plan { walls: WallSeg[]; openings: WallSeg[]; objects: ObjectData[]; rooms: { id: string; name: string }[] }
@@ -27,7 +28,7 @@ const toutes = (p: Plan) => {
   }));
 };
 const deLa3D = (p: Plan, hex: string) =>
-  buildScene(p.walls, p.openings, p.objects as never, { palette: MAQUETTE, showSurfaces: true, showSol: true, rooms: p.rooms as never, matieres: matieresDesSols(p.rooms as never), plinthes: plinthesDesPieces(p.rooms as never) })
+  buildScene(p.walls, p.openings, p.objects as never, { palette: MAQUETTE, showSurfaces: true, showSol: true, rooms: p.rooms as never, matieres: matieresDesSols(p.rooms as never), sols: solsDesPieces(p.rooms as never), plinthes: plinthesDesPieces(p.rooms as never) })
     .faces.filter((f) => f.wallId && !f.meuble && f.panId === undefined && f.fill === hex && Math.abs(f.normal?.y ?? 1) < 1e-6 && Math.min(...f.pts.map((c) => c.y)) > 0.5);
 
 describe.each(PLANS)('%s', (_n, plan) => {
@@ -52,6 +53,19 @@ describe.each(PLANS)('%s', (_n, plan) => {
     }
     expect(toutes(avec(plan(), 'assortie'))).toHaveLength(1);
     expect(toutes(avec(plan(), 'sans'))).toEqual([]);
+  });
+
+  it('sans choix ou assortie, sur tous les sols et toutes les façades : la teinte de la 3D', () => {
+    const vues = new Set<string>();
+    for (const sol of ['carrelage', 'parquet', 'beton']) for (const teinte of [undefined, '#39544C', '#F4F2EC']) for (const choix of ['office', 'assortie']) {
+      const q = avec(plan(), choix);
+      const p = { ...q, rooms: q.rooms.map((r) => ({ ...r, sol })), objects: q.objects.map((o) => (teinte ? { ...o, teinte } : o)) } as Plan;
+      const [c, ...reste] = toutes(p);
+      expect([sol, teinte, choix, reste.length, deLa3D(p, c.teinte).length > 0]).toEqual([sol, teinte, choix, 0, true]);
+      vues.add(c.teinte);
+    }
+    // Les trois sols, et sans choix hors du carrelage une teinte par façade.
+    expect(vues.size).toBe(6);
   });
 
   it('sans évier, plaque ni four, pas de crédence', () => {

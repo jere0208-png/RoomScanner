@@ -157,12 +157,12 @@ describe('la crédence de la cuisine', () => {
     const ici = poser('credence', c);
     expect([evier.id, plaque.id]).toContain(ici.id);
     expect(st().objects.map((o) => o.attributes?.includes('Credence:carreaux'))).toEqual([true, true]);
-    expect(faces().length).toBeGreaterThan(avant + 30);
+    expect(faces().some((f) => f.fill === '#EAE6DD')).toBe(true);
     st().reglerMeuble(evier.id, 'Credence', 'noir');
     expect(faces().some((f) => f.fill?.toUpperCase() === '#3B3D40')).toBe(true);
     st().reglerMeuble(evier.id, 'Credence', 'sans');
-    expect(faces().length).toBeLessThan(avant);
-    st().reglerMeuble(evier.id, 'Credence', 'assortie');
+    expect(faces().length).toBeLessThan(avant - 30);
+    st().reglerMeuble(evier.id, 'Credence', 'office');
     expect(faces().length).toBe(avant);
   });
   it('sans cuisine, un panneau au mur', () => {

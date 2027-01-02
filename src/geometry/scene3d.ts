@@ -5,7 +5,6 @@
  * de murs, mêmes bandes, mêmes couleurs relevées. Tout est donc calculé ici,
  * chaque rendu ne s'occupant plus que de projeter et de peindre.
  */
-import { credenceDite } from './modelesFinitions3d';
 import { precision } from './precisions';
 import { facadesEpaisses, maconnerieSeule, partsDedans } from './poche';
 import { boutsDuGardeCorps } from './natureMurs';
@@ -14,7 +13,7 @@ import { balconsOuverts, groupesDesGardeCorps, hauteurDuGardeCorps, NEZ_DE_DALLE
 import { estUnCaisson } from './caisson';
 import type { PieceHabillee } from './habillage';
 import { facesDesPlinthes } from './plinthes';
-import { PETIT, credenceAssortie, facesDesRevetements, surLeRevetement, teinteDuSolVu, type MeubleRevetu } from './revetements';
+import { credencePour, facesDesRevetements, surLeRevetement, teinteDuSolVu, type MeubleRevetu } from './revetements';
 import { pasDePorte, type SolDePiece } from './seuils';
 import type { GroupeLocal, PoseDeMeuble } from './modeles3d';
 import { posesDUnLot, postesDuLot, type PoseDAppareil } from './appareils3d';
@@ -4790,10 +4789,9 @@ export function* sceneParEtapes(
       const sol = solsDesPieces.find((s) => pointInPolygon(centre, s.contour));
       const clair = '#F1EEE8';
       const teinte = mixHex(sol?.matiere === 'carrelage' ? sol.teinte : mixHex(pal.floor, clair, 0.6), clair, 0.62);
-      const choisie = genre === 'eau' ? undefined : precision(m.attributes, 'Credence');
-      const dite = credenceDite(choisie);
-      const credence = choisie === 'sans' ? ('sans' as const) : dite && { teinte: dite.hex, carreau: dite.carreaux ? PETIT : null, luit: true };
-      return [{ emprise, genre, haut: m.yb + m.height, teinte, ...(credence ? { credence } : {}), ...(sol ? { assortie: credenceAssortie(sol) } : {}) }];
+      const choix = precision(m.attributes, 'Credence');
+      const brut = objects.find((o) => o.id === m.id);
+      return [{ id: m.id, emprise, genre, haut: m.yb + m.height, teinte, credence: credencePour(choix, sol, brut?.teinte ?? brut?.accord?.teinte), choisie: !!choix }];
     });
     const panneaux = facesDesRevetements({ ...bati, meubles: revetus });
     if (panneaux.length > 0) appareils.forEach((a, i) => (appareils[i] = surLeRevetement(a, panneaux)));
