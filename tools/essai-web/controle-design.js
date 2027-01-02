@@ -73,6 +73,14 @@ function mesurer() {
   const peinte = (e) => { for (let p = e; p && p !== document.body; p = p.parentElement) { const q = p.getBoundingClientRect(); if (q.width > W * 0.9 && q.height > H * 0.3) break; if (peint(p)) return q; } return null; };
   for (const a of document.querySelectorAll('[data-apple]')) { const p = a.getBoundingClientRect(); if (!p.width) continue;
     for (const c of [...B, ...T]) { const q = B.includes(c) ? c.r : peinte(c.e) || c.r, g = ecart(p, q), k = Math.max(g.x, g.y); if (k < 3) fautes.push([k < 0 ? 'couvre ce qu’Apple écrit' : 'collé à ce qu’Apple écrit', `« ${c.n} » et ${a.dataset.apple} : ${pt(k)} pt`]); } }
+  // SOUS LA CROIX, DIX POINTS : une rangée qui défile est « rognée », et sa pastille échappait à tout (« Salle d'eau » à 4 pt de la croix, 02/01/2027). On juge ce qui s'en voit.
+  const visible = (e) => { const r = e.getBoundingClientRect(), v = { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; for (let p = e.parentElement; p; p = p.parentElement) if (/hidden|auto|scroll/.test(getComputedStyle(p).overflowX + getComputedStyle(p).overflowY)) { const q = p.getBoundingClientRect(); v.left = Math.max(v.left, q.left); v.right = Math.min(v.right, q.right); v.top = Math.max(v.top, q.top); v.bottom = Math.min(v.bottom, q.bottom); } return v; };
+  for (const x of B.filter((b) => b.n === 'Fermer' && b.zone.width < 60)) for (const e of tous) {
+    if (!bouton(e) || e === x.e || !peint(e) || !opaque(e)) continue;
+    const v = visible(e); if (v.right - v.left < 8 || v.bottom - v.top < 8 || v.left > W || v.top > H) continue;
+    const dessus = document.elementFromPoint(Math.min(W - 1, (v.left + v.right) / 2), Math.min(H - 1, (v.top + v.bottom) / 2)); if (!dessus || !(e.contains(dessus) || dessus.contains(e))) continue;
+    const g = ecart(v, x.r), k = Math.max(g.x, g.y); if (g.x < 0 && g.y >= 0 && k < 10) fautes.push(['pastille collée sous la croix', `« ${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 40)} » : ${pt(k)} pt`]);
+  }
   const poignees = [...document.querySelectorAll('[data-testid="poignee-feuille"] > *')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.width < 60);
   for (const p of poignees) for (const c of [...B, ...T]) { const g = ecart(p, c.r), k = Math.max(g.x, g.y); if (k < 8) fautes.push(['collé à la barre de la fenêtre', `« ${c.n} » : ${pt(k)} pt`]); }
   for (const b of B) {
@@ -117,6 +125,13 @@ const DEPARTS = {
   piece: { o: { exemple: true }, chemin: ['2D', 'Édition', { pres: [0.03, 0.02], voir: /Renommer la pièce/ }] },
   mur: { o: { exemple: true }, chemin: ['2D', 'Édition', { pres: [0.26, 0.72], voir: /Retirer le mur/ }] },
   meuble: { o: { exemple: true }, chemin: ['2D', 'Édition', { pres: [-1.2, 0.37], voir: /Retirer le meuble/ }] },
+  // Les feuilles où le superviseur design a trouvé des noms coupés et une pastille sous la croix (02/01/2027).
+  idees: { o: { exemple: true }, chemin: ['2D', 'Meubler', 1200, 'Des idées pour toute la pièce', 1800], seul: true },
+  lampes: { o: { exemple: true }, chemin: ['2D', 'Décorer', 2500, 'Lampes', 1500], seul: true },
+  murdeface: { o: { exemple: true }, chemin: ['2D', 'Décorer', 2500, 'Un mur', 1200, 'Poser un objet', 2500], seul: true },
+  tracer: { o: { exemple: true }, chemin: ['2D', 'Options du plan', 'Tracer des murs', 1200], seul: true },
+  note: { o: { exemple: true }, chemin: ['2D', 'Édition', 'Note', 1000], seul: true },
+  surmesure: { o: { exemple: true }, chemin: ['2D', 'Édition', 'Pièce', 1200, 'Sur mesure', 1000], seul: true },
   scan: { o: {}, chemin: ['Commencer le scan', 2500] },
   'scan-plein': { o: { scan: 'plein' }, chemin: ['Commencer le scan', 2500], seul: true },
   fin: { o: {}, chemin: ['Commencer le scan', 7500, 'Terminer', 2500] },

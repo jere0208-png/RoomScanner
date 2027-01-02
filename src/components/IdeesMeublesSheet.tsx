@@ -269,7 +269,8 @@ const getStyles = themedStyles((c: Palette) =>
     feuille: { paddingBottom: 0 },
     tete: { flexShrink: 0 },
     vide: { color: c.inkSoft, fontSize: 15, lineHeight: 21, marginTop: 14, marginBottom: 34 },
-    bande: { flexGrow: 0, flexShrink: 0, marginTop: 12, marginHorizontal: -BORD },
+    // Dix points sous la croix : à douze, la pastille de droite passait à quatre d'elle.
+    bande: { flexGrow: 0, flexShrink: 0, marginTop: 18, marginHorizontal: -BORD },
     pastilles: { flexDirection: 'row', gap: 8, paddingHorizontal: BORD },
     pastille: { minHeight: 38, paddingHorizontal: 14, borderRadius: 19, justifyContent: 'center', backgroundColor: c.surfaceSunken },
     pastillePrise: { backgroundColor: c.ink },
