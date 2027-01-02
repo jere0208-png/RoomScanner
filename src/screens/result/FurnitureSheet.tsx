@@ -1360,10 +1360,11 @@ export function FurnitureSheet({
             style={[
               styles.catFantome,
               !poseValide && styles.catFantomeRefus,
-              { left: doigt.x - 55, top: doigt.y - 96 },
+              // Par le bas : un nom sur deux lignes monte, il ne passe pas sous le doigt.
+              { left: doigt.x - 55, bottom: hauteurEcran - doigt.y - 14 },
             ]}>
             <FurnitureThumb item={enMain} echelle={1.5} />
-            <Text style={styles.catFantomeNom} numberOfLines={1}>
+            <Text style={styles.catFantomeNom} numberOfLines={2} maxFontSizeMultiplier={1.3}>
               {poseValide ? enMain.label : 'Pas ici'}
             </Text>
           </View>

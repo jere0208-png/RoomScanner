@@ -944,7 +944,7 @@ export function PoserAuMur({
       {tiroir === 'regler' && objet && !tirant && !cote && (
         <View style={[s.tiroir, { height: hTiroir }]} testID="regler-au-mur">
           <View style={s.tiroirTete}>
-            <Text style={s.tiroirTitre} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.3}>{cadres ? 'Mur de cadres' : nomDuMeuble(objet)}</Text>
+            <Text style={s.tiroirTitre} accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={1.3}>{cadres ? 'Mur de cadres' : nomDuMeuble(objet)}</Text>
             <CroixFermer onFermer={() => setTiroirOuvert(null)} />
           </View>
           <ScrollView key={objet.id} contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: basBarre }}>
@@ -1065,7 +1065,7 @@ function Tiroir({ titre, rayons, depart, bas, haut, onChoisir, onFermer }: {
   return (
     <View style={[s.tiroir, { height: haut }]} testID="tiroir-du-mur">
       <View style={s.tiroirTete}>
-        <Text style={s.tiroirTitre} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.3}>{titre}</Text>
+        <Text style={s.tiroirTitre} accessibilityRole="header" numberOfLines={2} maxFontSizeMultiplier={1.3}>{titre}</Text>
         {onFermer ? <CroixFermer onFermer={onFermer} /> : null}
       </View>
       <ScrollView ref={mots} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rayons} style={s.rayonsCadre}>

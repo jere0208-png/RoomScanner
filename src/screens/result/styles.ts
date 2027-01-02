@@ -1338,6 +1338,8 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '700',
     marginTop: 2,
+    paddingHorizontal: 6,
+    textAlign: 'center',
   },
   /* Une carte de pouce, pas une pilule : trois par rangée, le symbole en
      grand, le nom dessous. */

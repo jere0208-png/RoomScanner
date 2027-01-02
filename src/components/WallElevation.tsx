@@ -2589,7 +2589,7 @@ export function WallElevation({
                 <VignetteAppareil kind={selected.kind} taille={40} />
               </View>
               <View style={styles.ficheTextes}>
-                <Text style={styles.ficheTitre} numberOfLines={1}>
+                <Text style={styles.ficheTitre} numberOfLines={2}>
                   {spec.label}
                 </Text>
                 {/* À la bonne hauteur, « Type · 25 » allumé le dit déjà, juste dessous. */}
