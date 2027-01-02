@@ -3636,6 +3636,7 @@ function planPage(
         membres: tri,
       };
     });
+    const ECHELLE_SYMBOLE = 0.5;
     // L'échelonnement compte les PLAQUES, pas les postes : deux appareils
     // d'un même ensemble ne s'écartent pas l'un de l'autre.
     const ranks = stackRanks(
@@ -3645,8 +3646,9 @@ function planPage(
         side: v.f.side,
         x: v.along,
       })),
+      // Deux symboles de onze points ne se posent pas l'un sur l'autre.
+      Math.max(0.12, (SYMBOL_SPAN * ECHELLE_SYMBOLE) / scale),
     );
-    const ECHELLE_SYMBOLE = 0.5;
     /*
       OÙ SORT LE SYMBOLE DU MUR — contre lui, comme sur le plan
       d'architecte : deux centimètres d'air plus ce que le symbole descend
@@ -3702,6 +3704,24 @@ function planPage(
       plaque, le filet qui la relie au mur, les liens de commande : un sigle
       qui se pose ne doit tomber ni sur son voisin, ni sur un trait.
     */
+    /*
+      TOUS LES SYMBOLES, AVANT LE PREMIER MOT — « ×3 », « FO », « ×3 » s'écrivaient
+      l'un sur l'autre : chaque mot se posait sans connaître les symboles encore
+      à venir, et retombait à sa première place quand tout était pris.
+    */
+    const ronds = unites.flatMap(({ f, face, along, postes }) => {
+      const x = Math.max(0, Math.min(face.len, along));
+      const [a, q] = [px(facePoint(face, x, 0.02)), px(facePoint(face, x, sortieDuMur(f.id)))];
+      const n = Math.ceil(Math.hypot(a.x - q.x, a.y - q.y) / 2);
+      const { fois } = symboleCompact(postes, f.kind);
+      return [
+        { id: f.id, x: q.x, y: q.y, r: rayonDuSymbole(fois ? 1 : postes.length) - 0.5 },
+        // Le filet qui le tient au mur.
+        ...Array.from({ length: n }, (_, k) => ({ id: f.id, x: q.x + ((a.x - q.x) * (k + 1)) / n, y: q.y + ((a.y - q.y) * (k + 1)) / n, r: 1 })),
+      ];
+    });
+    const surUnVoisin = (id: string, b: { x: number; y: number; w: number; h: number }) =>
+      ronds.some((o) => o.id !== id && Math.hypot(Math.max(b.x - o.x, 0, o.x - b.x - b.w), Math.max(b.y - o.y, 0, o.y - b.y - b.h)) < o.r);
     for (const { f, face, along, postes, membres } of unites) {
       const x = Math.max(0, Math.min(face.len, along));
       const q = px(facePoint(face, x, sortieDuMur(f.id)));
@@ -3743,8 +3763,14 @@ function planPage(
           { x: 0, y: -24 },
           { x: 17, y: -17 },
           { x: -17, y: -17 },
+          { x: 24, y: 0 },
+          { x: -24, y: 0 },
+          { x: 0, y: -36 },
+          { x: 26, y: -26 },
+          { x: -26, y: -26 },
         ];
         let choisi: ReturnType<typeof boiteDuMot> | null = null;
+        let passable: ReturnType<typeof boiteDuMot> | null = null;
         for (const ou of essais) {
           const anc = pointDuSymbole(ou, 0, 0, ECHELLE_SYMBOLE, versLeMur);
           const L = Math.hypot(anc.x, anc.y) || 1;
@@ -3753,12 +3779,16 @@ function planPage(
           const haut = t * 0.72;
           const demi = auCentre ? 0 : (Math.abs(anc.x / L) * larg + Math.abs(anc.y / L) * haut) / 2;
           const mot = boiteDuMot(texte, q.x + (anc.x / L) * (L + demi), q.y + (anc.y / L) * (L + demi), t);
-          if (!choisi) choisi = mot;
-          if (dansLeCadre(mot.base) && encre.sous(mot.boite) === 0 && libre(mot.boite)) {
+          if (!dansLeCadre(mot.base) || !libre(mot.boite) || surUnVoisin(f.id, mot.boite)) continue;
+          // À défaut de blanc, sur un trait du plan : jamais sur un autre mot ni un symbole.
+          passable ??= mot;
+          if (encre.sous(mot.boite) === 0) {
             choisi = mot;
             break;
           }
         }
+        // Rien de libre autour de lui : il se tait, la légende et la liste le disent.
+        choisi ??= passable;
         if (choisi) {
           encre.boite(choisi.boite);
           posees.push(choisi.boite);
@@ -4587,6 +4617,14 @@ function planPage(
       const surfacesPieces = partsAvecSurface.map((pt) => pt.surface!.pts);
       const dansUnePiece = (q: { x: number; z: number }) =>
         surfacesPieces.some((poly) => dansLePoche(q, [poly]));
+      // Les pièces sur la feuille : une cote reste dans la pièce de son mur.
+      const piecesPage = surfacesPieces.map((poly) =>
+        poly.map((p) => {
+          const q = px(p);
+          return { x: q.x, z: q.y };
+        }),
+      );
+      const pieceDuPoint = (P: Pt) => piecesPage.findIndex((poly) => dansLePoche({ x: P.x, z: P.y }, [poly]));
       const centrePlan = centreDesMurs(walls);
       const TEXTE_COTE = '#2B313B';
       const TRAIT_COTE = '#6B7380';
@@ -4667,6 +4705,8 @@ function planPage(
         angle: number,
         couleur: string,
         surcout: (k: number) => number = () => 0,
+        /** Au-delà, elle ne s'écrit pas ici : une unité d'encre vaut vingt. */
+        plafond = 10000,
       ) => {
         let mieux: { base: Pt; boite: Boite } | null = null;
         let cout = Infinity;
@@ -4687,9 +4727,10 @@ function planPage(
           }
         });
         const pose = mieux as { base: Pt; boite: Boite } | null;
-        if (!pose || cout >= 10000) return;
+        if (!pose || cout >= plafond) return false;
         reserver(pose.boite);
         d.text(txt, pose.base.x, pose.base.y, taille, couleur, { angle });
+        return true;
       };
 
       // Quelle baie appartient à quel mur : celui dont l'axe la porte.
@@ -4848,8 +4889,21 @@ function planPage(
       const avance = (f: Facade, p: Pt) => (p.x - f.bouts[0].x) * f.n.x + (p.y - f.bouts[0].y) * f.n.y;
       /** De combien `g`, tournée du même côté, est plus avancée que `f` ; null si elle regarde ailleurs. */
       const devant = (f: Facade, g: Facade) => (g.n.x * f.n.x + g.n.y * f.n.y > 0.999 ? avance(f, g.bouts[0]) + g.E - f.E : null);
+      /*
+        NI PAR-DESSUS UNE AUTRE PIÈCE : sous un placard qui dépasse, la cote
+        sautait la salle de bains et tombait dans le balcon (« 0,47 m »), à des
+        mètres de ce qu'elle mesure. Du mur à sa ligne, rien que du dehors.
+      */
+      const surUnePiece = (f: Facade, k: number) => {
+        const [a, b] = [f.rang(3), f.rang(RANG_MURS + k)];
+        const n = Math.ceil((RANG_MURS + k - 3) / 6);
+        return [0.08, 0.3, 0.5, 0.7, 0.92].some((t) => {
+          const [p, q] = [a, b].map(([x, y]) => ({ x: x.x + (y.x - x.x) * t, y: x.y + (y.y - x.y) * t }));
+          return Array.from({ length: n + 1 }, (_, i) => i / n).some((v) => pieceDuPoint({ x: p.x + (q.x - p.x) * v, y: p.y + (q.y - p.y) * v }) >= 0);
+        });
+      };
       const net = (f: Facade, k: number) =>
-        !dansUnMur(f, k) && traitsDe(f, k).every((t) => barreUnMot(...t) < 1 && !traitsDesChaines.some((x) => seGenent(x, t)));
+        !dansUnMur(f, k) && !surUnePiece(f, k) && traitsDe(f, k).every((t) => barreUnMot(...t) < 1 && !traitsDesChaines.some((x) => seGenent(x, t)));
       const pousseeDe = (f: Facade, ensemble: Facade[]): number | null => {
         const rangs = [...facades.map((g) => devant(f, g) ?? 0), Math.max(...tousLesBords.map((p) => avance(f, p))) - f.E].filter((k) => k > 1);
         return [0, ...rangs.sort((x, y) => x - y)].find((k) => ensemble.every((g) => net(g, k - (k && devant(f, g)!)))) ?? null;
@@ -4861,7 +4915,7 @@ function planPage(
         if (ligne) ligne.push(f);
         else lignes.push([f]);
       }
-      const gene = (ligne: Facade[]) => ligne.some((f) => dansUnMur(f, 0));
+      const gene = (ligne: Facade[]) => ligne.some((f) => dansUnMur(f, 0) || surUnePiece(f, 0));
       // Celles qui ont leur place devant leur mur d'abord : elles ne bougent pas.
       const rangees = [...lignes.filter((l) => !gene(l)), ...lignes.filter(gene)].flatMap((ligne) => ligne.map((f, i) => ({ f, ligne, i })));
       const commune = new Map<Facade[], number | null>();
@@ -4876,6 +4930,14 @@ function planPage(
         encre.segment(a, b, 0.8);
         attachesDeFacade.push([a, b, w]);
       };
+      /*
+        LES CHIFFRES APRÈS TOUS LES TRAITS : écrits au fur et à mesure, le
+        premier se faisait barrer par la chaîne de la façade d'à côté.
+      */
+      const longueurs: (() => void)[] = [];
+      const baiesEcrites: (() => void)[] = [];
+      /** Celles qu'une pièce d'en face renvoie dans la leur. */
+      const chassees = new Set<string>();
       for (const { f, ligne, i } of rangees) {
         const { w, n } = f;
         if (i === 0) commune.set(ligne, pousseeDe(f, ligne));
@@ -4883,6 +4945,7 @@ function planPage(
         const pousse = c === null ? pousseeDe(f, [f]) : c === 0 ? 0 : c - devant(ligne[0], f)!;
         if (pousse === null) {
           enCreux.add(w.id);
+          chassees.add(w.id);
           continue;
         }
         traitsDesChaines.push(...traitsDe(f, pousse));
@@ -4927,11 +4990,9 @@ function planPage(
         // La chaîne des murs : la longueur de chacun.
         const A2 = plus(aNu, n, E + RANG_MURS);
         const B2 = plus(bNu, n, E + RANG_MURS);
-        attache(plus(aNu, n, pied(aNu)), plus(aNu, n, E + RANG_MURS + 3), 0.6);
-        attache(plus(bNu, n, pied(bNu)), plus(bNu, n, E + RANG_MURS + 3), 0.6);
-        trace(A2, B2, 0.8, INK);
-        tiret(A2, u, n, 3.2, 1, INK);
-        tiret(B2, u, n, 3.2, 1, INK);
+        encre.segment(A2, B2, 0.8);
+        for (const P of [A2, B2]) encre.segment(plus(plus(P, u, -3.2), n, -3.2), plus(plus(P, u, 3.2), n, 3.2), 1);
+        for (const P of [aNu, bNu]) encre.segment(plus(P, n, pied(P)), plus(P, n, E + RANG_MURS + 3), 0.8);
         const mil2 = { x: (A2.x + B2.x) / 2, y: (A2.y + B2.y) / 2 };
         /*
           LA COTE TOTALE NE CÈDE JAMAIS — revue « Paul » : sur une cuisine de
@@ -4941,13 +5002,50 @@ function planPage(
           cuisiniste. En dernier recours, elle s'écrit entre le mur et sa
           ligne de cote, côté intérieur.
         */
-        const dehors = [6.5, 15, 24].flatMap((k) =>
+        const dehors = [6.5, 9, 15, 24].flatMap((k) =>
           [0, -0.22, 0.22].map((g) => plus(plus(mil2, n, k), u, g * Math.hypot(b.x - a.x, b.y - a.y))),
         );
         const dedans = [-6.5, -RANG_MURS / 2].flatMap((k) =>
           [0, -0.22, 0.22].map((g) => plus(plus(mil2, n, k), u, g * Math.hypot(b.x - a.x, b.y - a.y))),
         );
-        ecrire(`${frLen(L)} m`, [...dehors, ...dedans], 8.5, angle, INK, (k) => (k < dehors.length ? k * 3 : 500 + k));
+        /*
+          PLUS COURTE QUE SON CHIFFRE, il passe au bout de son trait : « 0,33 m »,
+          tenu au milieu, mordait le garde-corps du balcon voisin.
+        */
+        const motL = `${frLen(L)} m`;
+        const demi = Math.hypot(B2.x - A2.x, B2.y - A2.y) / 2 + largeurDuTexte(motL, 8.5) / 2 + 5;
+        const auBout = [1, -1].map((v) => plus(mil2, u, v * demi));
+        const serre = demi * 2 < largeurDuTexte(motL, 8.5) * 2 + 16;
+        const places = [...dehors, ...dedans, ...(serre ? auBout : [])];
+        const coins = (c: Pt) => [-1, 0, 1].map((v) => plus(c, u, (v * largeurDuTexte(motL, 8.5)) / 2));
+        const cout = (k: number) =>
+          // Dehors, toujours : écrit dans le balcon d'à côté, il mesurerait le balcon.
+          (coins(places[k]).some((c) => pieceDuPoint(c) >= 0) ? 10000 : 0) +
+          (k < dehors.length ? k * 3 : k < dehors.length + dedans.length ? 500 + k : 60 + k);
+        longueurs.push(() => {
+          /*
+            Sur du blanc d'abord, puis un cran plus petite. Une cote plus courte
+            que son chiffre et sans place se déduit des autres : elle se tait, et
+            son trait avec elle — un trait sans chiffre ne dit rien.
+          */
+          const surDuBlanc = (k: number) => {
+            const { x, y, w: l, h } = boiteDuMot(motL, places[k].x, places[k].y, 8.5, angle).boite;
+            return cout(k) + (encre.sous({ x: x - 1, y: y - 1, w: l + 2, h: h + 2 }) > 0 ? 10000 : 0);
+          };
+          const avant = d.ops.length;
+          const ecrite =
+            ecrire(motL, places, 8.5, angle, INK, surDuBlanc) ||
+            (serre && ecrire(motL, places, 7, angle, INK, cout, 620)) ||
+            (!serre && ecrire(motL, places, 8.5, angle, INK, cout));
+          if (!ecrite) return;
+          // Le chiffre se peint sur son trait, jamais dessous.
+          const chiffre = d.ops.splice(avant);
+          for (const P of [aNu, bNu]) attachesDeFacade.push([plus(P, n, pied(P)), plus(P, n, E + RANG_MURS + 3), 0.6]);
+          trace(A2, B2, 0.8, INK);
+          tiret(A2, u, n, 3.2, 1, INK);
+          tiret(B2, u, n, 3.2, 1, INK);
+          d.ops.push(...chiffre);
+        });
 
         // La chaîne des baies : pleins et vides, au plus près de la façade.
         const baies = (baiesDuMur.get(w.id) ?? [])
@@ -5005,9 +5103,10 @@ function planPage(
           // Un plein trop court pour sa valeur se déduit des autres : il se
           // tait plutôt que de se loger chez le voisin. Une baie, jamais.
           if (!m.o && place < largeurTxt + 3) continue;
-          ecrire(txt, places, 7, angle, TEXTE_COTE, (k) => k * 6);
+          baiesEcrites.push(() => ecrire(txt, places, 7, angle, TEXTE_COTE, (k) => k * 6));
         }
       }
+      for (const poser of [...longueurs, ...baiesEcrites]) poser();
 
       /*
         L'ORDRE DES LIBERTÉS, ICI AUSSI : la largeur d'une porte ne peut pas
@@ -5062,13 +5161,15 @@ function planPage(
               recours, AU-DELÀ de ses bords, contre le tiret : c'est ainsi
               qu'on cote à la main une baie trop étroite pour son chiffre.
             */
-            for (const t of [0.5, 0.3, 0.7, -0.35, 1.35, -0.6, 1.6]) {
+            for (const t of [0.5, 0.3, 0.7, 0.14, 0.86, -0.35, 1.35, -0.6, 1.6]) {
               const c = plus({ x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t }, n, 4.4);
               const q = boiteDuMot(txt, c.x, c.y, 7, angle);
               if (!dansLaFenetre(q.boite)) continue;
               const chocs = libre(q.boite) ? 0 : 1;
               const cout =
                 chocs * 10000 +
+                // La largeur d'une porte s'écrit dans la pièce de son trait, pas de l'autre côté du mur.
+                (pieceDuPoint(c) !== pieceDuPoint({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }) ? 3000 : 0) +
                 encre.sous(q.boite) * 20 +
                 encreTrait * 3 +
                 barre * 400 +
@@ -5078,7 +5179,8 @@ function planPage(
             }
           }
         }
-        if (!mieux) continue;
+        // Sans place d'aucun côté de sa porte, elle se tait : de l'autre côté d'un mur, « 1,40 » mesurait la pièce d'à côté.
+        if (!mieux || mieux.cout >= 3000) continue;
         const { A, B, n } = mieux;
         if (!mieux.dansLaBaie) {
           if (porteur && enCreux.has(porteur.id)) traitsDuCreux.push({ mur: porteur.id, A });
@@ -5116,14 +5218,20 @@ function planPage(
         for (const c of cotes) {
           const txt = `${frLen(c.valeur)} m`;
           for (const [p, q, n] of c.cotes) {
-            const A = plus(p, n, RANG_TOTAL);
-            const B = plus(q, n, RANG_TOTAL);
+            // Au large du balcon, comme à l'écran (`horsToutDuPlan`) : au-delà de
+            // ses garde-corps et de leur cote, sans compter dans la longueur.
+            const saillie = Math.max(0, ...[...gardeCorps.flat(), ...traitsDesChaines.flat()].map((g, i) => {
+              const avance = (g.x - p.x) * n.x + (g.y - p.y) * n.y;
+              return i < gardeCorps.flat().length ? avance : avance - RANG_MURS;
+            }));
+            const A = plus(p, n, RANG_TOTAL + saillie);
+            const B = plus(q, n, RANG_TOTAL + saillie);
             const m = plus({ x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, n, 6.5);
             const mot = boiteDuMot(txt, m.x, m.y, 9, c.angle);
             const bande = { x: Math.min(A.x, B.x) - 3, y: Math.min(A.y, B.y) - 3, w: Math.abs(A.x - B.x) + 6, h: Math.abs(A.y - B.y) + 6 };
             if (![mot.boite, bande].every((b) => dansLaFenetre(b) && libre(b) && aLEcart(b))) continue;
             const u = unitaire({ x: B.x - A.x, y: B.y - A.y });
-            for (const vers of [A, B]) trace(plus(vers, n, -8), plus(vers, n, 3), 0.6, GREY);
+            for (const vers of [A, B]) attache(plus(vers, n, -8), plus(vers, n, 3), 0.6);
             trace(A, B, 1, INK);
             tiret(A, u, n, 3.2, 1.2, INK);
             tiret(B, u, n, 3.2, 1.2, INK);
@@ -5147,14 +5255,6 @@ function planPage(
         largeurDuTexte(`${frLen(longueurCotee(walls, w, parts))} m`, 7.5) > Math.hypot(px(w.b).x - px(w.a).x, px(w.b).y - px(w.a).y) - 4;
       const cloisons = parLongueur.filter((w) => coteFacade(w) === 0);
       const parPlace = [...cloisons.filter(etroite).reverse(), ...cloisons.filter((w) => !etroite(w))];
-      // Les pièces sur la feuille : une cote reste dans la pièce de son mur.
-      const piecesPage = surfacesPieces.map((poly) =>
-        poly.map((p) => {
-          const q = px(p);
-          return { x: q.x, z: q.y };
-        }),
-      );
-      const pieceDuPoint = (P: Pt) => piecesPage.findIndex((poly) => dansLePoche({ x: P.x, z: P.y }, [poly]));
       /*
         UNE COTE NE SE DIT QU'UNE FOIS — revue « dessins » : « 2,93 m » en
         travers de la salle d'eau répétait la chaîne de façade parallèle. Une
@@ -5177,7 +5277,14 @@ function planPage(
       };
       /** Les cotes de cloison posées, et de quelles pièces : l'autre côté d'une petite pièce les répète. */
       const cotesDeCloison: { pieces: Set<string>; mot: string; u: Pt; w: WallSeg }[] = [];
-      for (const w of ensemble ? [] : parPlace) {
+      const facesDe = (w: WallSeg) => partsAvecSurface.filter((p) => p.walls.some((x) => x.id === w.id));
+      const morceauChasse = (w: WallSeg) => {
+        const v = chassees.has(w.id) ? facesDe(w).map((p) => faceEntiere(w, p)) : [];
+        return v.length === 1 && v[0] !== null && v[0] > longueurCotee(walls, w, parts) + 0.02;
+      };
+      // Ces morceaux en dernier : la face entière s'est dite, ou non.
+      const dansLOrdre = [...parPlace.filter((w) => !morceauChasse(w)), ...parPlace.filter(morceauChasse)];
+      for (const w of ensemble ? [] : dansLOrdre) {
         const a = px(w.a);
         const b = px(w.b);
         const longPage = Math.hypot(b.x - a.x, b.y - a.y);
@@ -5189,12 +5296,20 @@ function planPage(
           et un bout de mur entre deux jonctions s'écrivait « 0,53 m », une
           longueur qu'aucune des deux pièces ne montre.
         */
-        const faces = partsAvecSurface.filter((p) => p.walls.some((x) => x.id === w.id)).map((p) => faceEntiere(w, p));
+        const faces = facesDe(w).map((p) => faceEntiere(w, p));
         if (faces.length > 1 && faces.every((v) => v !== null && dejaCoteeEnFacade(a, b, v))) continue;
         // Ni le tronçon d'une cloison commune, plus court que ses deux faces : « 1,31 m » s'écrivait dans un WC de 1,40, coté dehors.
         const plusCourt = (v: number | null) => v !== null && v > longueurCotee(walls, w, parts) + 0.02;
         if (faces.length > 1 && faces.every(plusCourt) && faces.some((v) => dejaCoteeEnFacade(a, b, v!, 0.2))) continue;
+        // Ni, chassé du dehors par la pièce d'en face, le morceau d'une face dite en entier.
         const u = unitaire({ x: b.x - a.x, y: b.y - a.y });
+        if (
+          morceauChasse(w) &&
+          (dejaCoteeEnFacade(a, b, faces[0]!, 0.2) ||
+            cotesDeCloison.some((c) => c.mot === `${frLen(faces[0]!)} m` && Math.abs(c.u.x * u.y - c.u.y * u.x) < 0.03 && facesDe(w).some((p) => c.pieces.has(p.roomId))))
+        ) {
+          continue;
+        }
         const angle = angleDe(a, b);
         const facesC = demiFacesDe(walls, w);
         const txt = `${frLen(longueurCotee(walls, w, parts))} m`;
@@ -5248,6 +5363,7 @@ function planPage(
           taille: number;
           attaches: (readonly [Pt, Pt])[];
           mot: string;
+          perdue: boolean;
         } | null = null;
         for (const sgn of enCreux.has(w.id) ? [-coteDehors(w)] : [1, -1]) {
           const n = normalePage(w, sgn);
@@ -5325,7 +5441,8 @@ function planPage(
                 off * 0.5 +
                 Math.abs(t - 0.5) * 14 +
                 (taille < 7.5 ? 25 : 0);
-              if (!mieux || cout < mieux.cout) mieux = { A, B, n, texte: c, cout, taille, attaches, mot };
+              const ou = pieceDuPoint(c);
+              if (!mieux || cout < mieux.cout) mieux = { A, B, n, texte: c, cout, taille, attaches, mot, perdue: (pieceDuBord >= 0 && ou >= 0 && ou !== pieceDuBord) || maconnerie.sous(q.boite) > 8 };
             }
           }
         }
@@ -5342,6 +5459,8 @@ function planPage(
             miennes.some((p) => c.pieces.has(p.roomId) && dansLePoche(entre(c.w), [p.surface!.pts])),
         );
         if (redite && mieux.cout > 60) continue;
+        // Sans place ici, son chiffre tomberait chez la voisine, qui le prendrait pour elle, ou dans le noir d'un mur : il se tait.
+        if (mieux.perdue) continue;
         cotesDeCloison.push({ pieces: new Set(siennes), mot: mieux.mot, u, w });
         const { A, B, n } = mieux;
         for (const [P, Q] of mieux.attaches) trace(P, Q, 0.4, TRAIT_COTE);
@@ -7953,6 +8072,17 @@ function dessinerUneFace(
     .map((f) => ({ f, x: faceX(face, f.along) }))
     .sort((a, b) => a.x - b.x);
   const grappes = grappesDAppareils(poses, scale);
+  /*
+    CEUX DE L'AUTRE FACE RÉSERVENT LA LEUR AUSSI : dessinés en clair, ils
+    n'étaient dans aucun compte, et « Plante verte h 140 cm » s'écrivait sous
+    deux interrupteurs du séjour.
+  */
+  const fantomes = dos.map((f) => {
+    const pts = symbolePose(assemblySymbol(f.kind), px(faceX(face, f.along)), py(f.height), 0.62).flatMap((t) => t.pts);
+    const [xs, ys] = [pts.map((p) => p.x), pts.map((p) => p.y)];
+    return { x0: Math.min(...xs) - 1.5, x1: Math.max(...xs) + 1.5, y0: Math.min(...ys) - 1.5, y1: Math.max(...ys) + 1.5 };
+  });
+  occupees.push(...fantomes);
   const trous = assignOpenings(walls, ctx.openings, solY).get(wall.id) ?? [];
   /*
     LE SIGLE CHERCHE SA PLACE — revue des exports : toujours à droite de son
@@ -7961,10 +8091,11 @@ function dessinerUneFace(
     dessous : la première qui ne touche ni un symbole, ni un sigle, ni le
     bord d'une baie.
   */
-  const placeDuSigle = new Map<(typeof grappes)[number], { x: number; y: number; align: 'left' | 'right' | 'center' }>();
+  const placeDuSigle = new Map<(typeof grappes)[number], { x: number; y: number; align: 'left' | 'right' | 'center'; b: { x0: number; x1: number; y0: number; y1: number } }>();
   {
     const symboles = grappes.map((g) => ({ g, x0: px(g.cx) - g.demiLarg, x1: px(g.cx) + g.demiLarg, y0: py(g.cy) - 8, y1: py(g.cy) + 8 }));
-    const sigles: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    // « H 2,50 m », debout à droite du mur, tient déjà sa place.
+    const sigles = [{ x0: px(face.len) + 8, x1: px(face.len) + 22, y0: py(H / 2) - 24, y1: py(H / 2) + 24 }];
     const baies = trous.map((t) => {
       const [xa, xb] = [px(faceXofT(face, t.t0)), px(faceXofT(face, t.t1))];
       return { x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: py(t.y0), y1: py(t.y1) };
@@ -7981,7 +8112,7 @@ function dessinerUneFace(
         { x: cx, y: cy - 15, align: 'center' as const, x0: cx - l / 2 },
       ].map((c) => ({ ...c, b: { x0: c.x0 - 1, x1: c.x0 + l + 1, y0: c.y - 1, y1: c.y + 5.5 } }));
       const libre = ({ b }: (typeof choix)[number]) =>
-        [...symboles.filter((o) => o.g !== g), ...sigles].every((o) => b.x0 >= o.x1 || b.x1 <= o.x0 || b.y0 >= o.y1 || b.y1 <= o.y0) &&
+        [...symboles.filter((o) => o.g !== g), ...sigles, ...fantomes].every((o) => b.x0 >= o.x1 || b.x1 <= o.x0 || b.y0 >= o.y1 || b.y1 <= o.y0) &&
         // Dans la baie ou dehors, jamais à cheval sur son bord.
         baies.every(
           (o) =>
@@ -8000,10 +8131,23 @@ function dessinerUneFace(
     occupees.push({ x0: cx - g.demiLarg - 3, x1: cx + g.demiLarg + 3, y0: cy - 11, y1: cy + 11 });
     occupees.push({ x0: px(0) - 40, x1: cx - g.demiLarg, y0: cy - 3, y1: cy + 3 });
   }
-  const occuper = (cx: number, y: number, texte: string, taille: number) => {
-    const w = largeurDuTexte(texte, taille);
-    occupees.push({ x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: y - 2, y1: y + taille + 1 });
+  type Case = { x0: number; x1: number; y0: number; y1: number };
+  const estLibre = (b: Case) => occupees.every((o) => b.x0 >= o.x1 || b.x1 <= o.x0 || b.y0 >= o.y1 || b.y1 <= o.y0);
+  const caseDuMot = (cx: number, y: number, texte: string, taille: number, gras = false): Case => {
+    const w = largeurDuTexte(texte, taille, gras);
+    return { x0: cx - w / 2 - 2, x1: cx + w / 2 + 2, y0: y - 2, y1: y + taille + 1 };
   };
+  /*
+    LES RETOURS DESCENDENT D'UN CRAN, TOUS ENSEMBLE, quand un appareil haut
+    (applique, boîte) ou son fil tient leur ligne : un nombre de la chaîne
+    s'écrivait dans le symbole.
+  */
+  const retours = masonryRuns(wallRuns(wall, ctx.openings), segLength(wall), face);
+  const discsDesRetours = (y: number): Case[] =>
+    retours.length > 1 ? retours.map((r) => ({ x0: px((r.x0 + r.x1) / 2) - 9, x1: px((r.x0 + r.x1) / 2) + 9, y0: y - 9, y1: y + 9 })) : [];
+  const yRetours =
+    Array.from({ length: 16 }, (_, i) => py(H) - 14 - i * 6).find((y) => y > py(H / 2) && discsDesRetours(y).every(estLibre)) ?? py(H) - 14;
+  occupees.push(...discsDesRetours(yRetours));
   // Son nom tapé passe avant ce que le scan a vu : voir `roomUse`.
   const piecesNommees = (ctx.rooms ?? []).map((r) => ({ ...r, name: ctx.roomNames[r.id] }));
   // La crédence, sur le mur et derrière les meubles : la même qu'en 3D et que face au mur.
@@ -8105,26 +8249,34 @@ function dessinerUneFace(
         battant », deux fois côte à côte, s'écrivait d'une fenêtre sur l'autre.
       */
       const lignes = largeurDuTexte(nom, 7, true) > larg * scale + 8 ? wrapText(nom, 7, larg * scale + 8, true) : [nom];
-      lignes.forEach((l, i) => {
-        // Au-dessus du COFFRE quand il y en a un : posé sur le linteau, le
-        // nom de la baie tombait en plein dans le bandeau ambre.
-        const y = py(t.y1 + (t.seg.coffre ?? 0)) + 5 + (lignes.length - 1 - i) * 8;
-        d.text(l, px(gx + larg / 2), y, 7, SKY, { bold: true });
-        // Sa vraie place, pas celle de « Porte-fenêtre » : un nom de meuble s'écrivait sur sa fin.
-        occuper(px(gx + larg / 2), y, l, 7);
+      // Au-dessus du COFFRE quand il y en a un : posé sur le linteau, le
+      // nom de la baie tombait en plein dans le bandeau ambre. Un appareil au
+      // linteau, sur cette face ou l'autre : plus haut, sinon dans la baie.
+      const cx = px(gx + larg / 2);
+      const linteau = py(t.y1 + (t.seg.coffre ?? 0)) + 5;
+      const casesDuNom = (bas: number) => lignes.map((l, i) => caseDuMot(cx, bas + (lignes.length - 1 - i) * 8, l, 7, true));
+      const plusHaut = [0, 4, 8, 12, 16, 20].map((k) => linteau + k).filter((y) => y === linteau || y + lignes.length * 8 < py(H));
+      const dansLaBaie = [12, 20, 28].map((k) => py(t.y1) - k - (lignes.length - 1) * 8);
+      const yNom = [...plusHaut, ...dansLaBaie].find((y) => casesDuNom(y).every(estLibre)) ?? linteau;
+      casesDuNom(yNom).forEach((b, i) => {
+        if (yNom < py(t.y1)) d.rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, '#EAF2FA', null);
+        d.text(lignes[i], cx, yNom + (lignes.length - 1 - i) * 8, 7, SKY, { bold: true });
       });
+      // Dans la baie quand elle part du sol : dessous, le chiffre tombait
+      // dans les hachures du sol (revues du dossier). Une prise sous la
+      // fenêtre, ou au dos : la taille descend, sinon entre dans la baie.
+      const taille = `${Math.round(larg * 100)} × ${Math.round((t.y1 - t.y0) * 100)}`;
+      const auSol = t.y0 < 0.15;
+      const parDedans = [8, 18, 28, 38].map((k) => py(t.y0) + k).filter((y) => y + 8 < py(t.y1));
+      const dessous = [11, 15, 20, 26, 32].map((k) => py(t.y0) - k).filter((y) => y > py(0) + 3);
+      const essais = auSol ? parDedans : [...dessous, ...parDedans];
+      const yTaille = essais.find((y) => estLibre(caseDuMot(cx, y, taille, 6.5))) ?? (auSol ? py(t.y0) + 8 : py(t.y0) - 11);
+      const bt = caseDuMot(cx, yTaille, taille, 6.5);
+      if (yTaille > py(t.y0) + 8 || (!auSol && yTaille > py(t.y0))) d.rect(bt.x0, bt.y0, bt.x1 - bt.x0, bt.y1 - bt.y0, '#EAF2FA', null);
+      d.text(taille, cx, yTaille, 6.5, SKY);
+      occupees.push(...casesDuNom(yNom), bt);
       // La baie elle-même : un nom de meuble ne s'écrit pas dans la vitre.
       occupees.push({ x0: px(gx), x1: px(gx + larg), y0: py(t.y0), y1: py(t.y1) });
-      d.text(
-        `${Math.round(larg * 100)} × ${Math.round((t.y1 - t.y0) * 100)}`,
-        px(gx + larg / 2),
-        // Dans la baie quand elle part du sol : dessous, le chiffre tombait
-        // dans les hachures du sol (revues du dossier).
-        t.y0 < 0.15 ? py(t.y0) + 8 : py(t.y0) - 11,
-        6.5,
-        SKY,
-      );
-      occuper(px(gx + larg / 2), t.y0 < 0.15 ? py(t.y0) + 8 : py(t.y0) - 11, '000 × 000', 6.5);
       /*
         L'ALLÈGE, COTÉE DU SOL AU REPOS DE LA BAIE.
 
@@ -8140,7 +8292,11 @@ function dessinerUneFace(
         for (const yTick of [0, t.y0]) {
           d.line(xa2 - 3, py(yTick), xa2 + 3, py(yTick), 1, SKY);
         }
-        const ym = (py(0) + py(t.y0)) / 2;
+        const auMilieu = (py(0) + py(t.y0)) / 2;
+        const ym =
+          [0, 8, -8, 16, -16, 24, -24, 32, -32]
+            .map((k) => auMilieu + k)
+            .find((y) => y > py(0) + 9 && y < py(t.y0) - 9 && estLibre({ x0: xa2 - 9, x1: xa2 + 9, y0: y - 9, y1: y + 9 })) ?? auMilieu;
         d.circle(xa2, ym, 8, '#FFFFFF');
         occupees.push({ x0: xa2 - 9, x1: xa2 + 9, y0: ym - 9, y1: ym + 9 });
         occupees.push({ x0: xa2 - 2, x1: xa2 + 2, y0: py(0), y1: py(t.y0) });
@@ -8149,6 +8305,25 @@ function dessinerUneFace(
         });
       }
     }
+  }
+
+  /*
+    ET CE QUI EST POSÉ DE L'AUTRE CÔTÉ, en clair.
+
+    Un mur a deux faces, et l'on ne perce pas dos à dos : une prise de la
+    chambre tombant au même endroit qu'une prise du séjour, ce sont deux
+    boîtes qui se rencontrent dans la cloison. L'écran garde donc les
+    appareils de l'autre face en fantôme ; la feuille imprimée les jetait
+    purement et simplement.
+  */
+  /*
+    À l'encre des appareils, éclaircie de moitié seulement : à 62 % vers le
+    blanc, elle disparaissait à l'impression (revue « dessins »).
+  */
+  const ENCRE_DOS = mixHex(ENCRE_ELEC, '#FFFFFF', 0.5);
+  for (const f of dos) {
+    const x = faceX(face, f.along);
+    drawSymbol(d, assemblySymbol(f.kind), px(x), py(f.height), 0.62, ENCRE_DOS, 0.7);
   }
 
   for (const { m, haut, bas, larg } of etiquettesMeubles) {
@@ -8223,7 +8398,10 @@ function dessinerUneFace(
       const cxs = [px((m.from + m.to) / 2), px(m.from) + w / 2 + 3, px(m.to) - w / 2 - 3]
         .filter((x) => x - w / 2 >= px(m.from) - 0.5 && x + w / 2 <= px(m.to) + 0.5)
         .map(dansLeMur);
-      const ys = [py(haut) - 11, py(bas) + 4 + h - (taille + 2), py(haut) - 22];
+      const pied = py(bas) + 4 + h - (taille + 2);
+      // En haut, en bas, puis toute la hauteur : un appareil au milieu du meuble laisse souvent une place au-dessus ou au-dessous.
+      const ys = [py(haut) - 11, pied, py(haut) - 22];
+      for (let v = py(haut) - 28; v > pied; v -= 6) ys.push(v);
       for (const y of ys) {
         if (y - h + taille + 2 < py(bas) + 1) continue;
         const cx = cxs.find(
@@ -8250,15 +8428,10 @@ function dessinerUneFace(
     occupees.push({ x0: pose.cx - w / 2 - 2, x1: pose.cx + w / 2 + 2, y0: pose.y - h + taille, y1: pose.y + taille + 1 });
   }
 
-  const retours = masonryRuns(
-    wallRuns(wall, ctx.openings),
-    segLength(wall),
-    face,
-  );
   if (retours.length > 1) {
     for (const r of retours) {
       const m = (r.x0 + r.x1) / 2;
-      const yr = py(H) - 14;
+      const yr = yRetours;
       d.line(px(r.x0) + 1, yr, px(r.x1) - 1, yr, 0.8, GREY);
       for (const x of [r.x0, r.x1]) d.line(px(x), yr - 3, px(x), yr + 3, 1, GREY);
       // Plus de tireté vertical au milieu du trumeau : il se lisait comme
@@ -8309,23 +8482,45 @@ function dessinerUneFace(
 
   // ------------------------------------------------------- l'appareillage
 
+  /**
+   * LES HAUTEURS, à gauche, sur autant de colonnes qu'il faut.
+   *
+   * Deux appareils à 22 et 25 cm écrivaient leurs nombres au même
+   * endroit : on lisait « 25 » par-dessus un « 22 » à moitié effacé.
+   * Quand deux cotes se touchent, la seconde recule d'une colonne.
+   */
   /*
-    ET CE QUI EST POSÉ DE L'AUTRE CÔTÉ, en clair.
-
-    Un mur a deux faces, et l'on ne perce pas dos à dos : une prise de la
-    chambre tombant au même endroit qu'une prise du séjour, ce sont deux
-    boîtes qui se rencontrent dans la cloison. L'écran garde donc les
-    appareils de l'autre face en fantôme ; la feuille imprimée les jetait
-    purement et simplement.
+    UNE HAUTEUR, UNE PASTILLE. Trois prises à 25 cm écrivaient « 25 » trois
+    fois, en colonnes qui reculaient vers la gauche : l'anti-collision est
+    fait pour des hauteurs VOISINES, pas identiques. On regroupe donc au
+    centimètre, et le fil de rappel court jusqu'à l'appareil le plus loin.
   */
-  /*
-    À l'encre des appareils, éclaircie de moitié seulement : à 62 % vers le
-    blanc, elle disparaissait à l'impression (revue « dessins »).
-  */
-  const ENCRE_DOS = mixHex(ENCRE_ELEC, '#FFFFFF', 0.5);
-  for (const f of dos) {
-    const x = faceX(face, f.along);
-    drawSymbol(d, assemblySymbol(f.kind), px(x), py(f.height), 0.62, ENCRE_DOS, 0.7);
+  const parCote = new Map<number, number>();
+  for (const { f, x } of poses) {
+    const cm = Math.round(f.height * 100);
+    parCote.set(cm, Math.max(parCote.get(cm) ?? -Infinity, x));
+  }
+  const hauteurs = [...parCote.entries()].sort((a, b) => a[0] - b[0]);
+  let hPrec = -Infinity;
+  let colonne = 0;
+  for (const [cm, xMax] of hauteurs) {
+    const y = py(cm / 100);
+    colonne = y - hPrec < 12 ? colonne + 1 : 0;
+    if (colonne > 2) colonne = 0;
+    hPrec = y;
+    const lx = px(0) - 22 - colonne * 26;
+    // Le fil passe SOUS les disques et les sigles : tracé après eux, il barrait « 20 A ».
+    d.dashedPath(
+      [
+        { x: lx + 11, y },
+        { x: px(xMax) - 10, y },
+      ],
+      0.5,
+      '#B9C2CE',
+      [2, 3],
+    );
+    d.circle(lx, y, 9, '#FFFFFF');
+    d.text(`${cm}`, lx, y - 2.5, 7, INK, { bold: true });
   }
 
   /**
@@ -8361,7 +8556,11 @@ function dessinerUneFace(
     const kindDessine = g.membres.length > 1 ? (postsOf(f.kind)[0] ?? f.kind) : f.kind;
     drawSymbol(d, assemblySymbol(kindDessine), cx, cy, 0.62, encreApp, 1);
     const sigle = placeDuSigle.get(g);
-    if (g.etiquette && sigle) d.text(g.etiquette, sigle.x, sigle.y, 6.5, encreApp, { align: sigle.align, bold: true });
+    if (g.etiquette && sigle) {
+      // Un fond, comme sous une cote : le montant d'un meuble traversait « 32 A ».
+      d.rect(sigle.b.x0, sigle.b.y0, sigle.b.x1 - sigle.b.x0, sigle.b.y1 - sigle.b.y0, '#FFFFFF', null);
+      d.text(g.etiquette, sigle.x, sigle.y, 6.5, encreApp, { align: sigle.align, bold: true });
+    }
   }
 
   /*
@@ -8394,46 +8593,6 @@ function dessinerUneFace(
       GREY_LIGHT,
       0.95,
     );
-  }
-
-  /**
-   * LES HAUTEURS, à gauche, sur autant de colonnes qu'il faut.
-   *
-   * Deux appareils à 22 et 25 cm écrivaient leurs nombres au même
-   * endroit : on lisait « 25 » par-dessus un « 22 » à moitié effacé.
-   * Quand deux cotes se touchent, la seconde recule d'une colonne.
-   */
-  /*
-    UNE HAUTEUR, UNE PASTILLE. Trois prises à 25 cm écrivaient « 25 » trois
-    fois, en colonnes qui reculaient vers la gauche : l'anti-collision est
-    fait pour des hauteurs VOISINES, pas identiques. On regroupe donc au
-    centimètre, et le fil de rappel court jusqu'à l'appareil le plus loin.
-  */
-  const parCote = new Map<number, number>();
-  for (const { f, x } of poses) {
-    const cm = Math.round(f.height * 100);
-    parCote.set(cm, Math.max(parCote.get(cm) ?? -Infinity, x));
-  }
-  const hauteurs = [...parCote.entries()].sort((a, b) => a[0] - b[0]);
-  let hPrec = -Infinity;
-  let colonne = 0;
-  for (const [cm, xMax] of hauteurs) {
-    const y = py(cm / 100);
-    colonne = y - hPrec < 12 ? colonne + 1 : 0;
-    if (colonne > 2) colonne = 0;
-    hPrec = y;
-    const lx = px(0) - 22 - colonne * 26;
-    d.dashedPath(
-      [
-        { x: lx + 11, y },
-        { x: px(xMax) - 10, y },
-      ],
-      0.5,
-      '#B9C2CE',
-      [2, 3],
-    );
-    d.circle(lx, y, 9, '#FFFFFF');
-    d.text(`${cm}`, lx, y - 2.5, 7, INK, { bold: true });
   }
 
   /**

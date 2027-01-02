@@ -61,6 +61,12 @@ export interface DonneesAstuce {
   reste?: boolean;
   /** CE QUE DIT SA CROIX, quand la fermer est une réponse : le nom lu par VoiceOver, et ce qu'on en fait. */
   croix?: { nom: string; faire: () => void };
+  /**
+   * UN MOT D'ACCUEIL, que personne n'a demandé : « Votre premier plan est
+   * prêt. » a remplacé ce qu'il fallait faire de la pièce qu'on venait de poser.
+   * Il passe après toute réponse à un geste, et lui laisse l'écran.
+   */
+  accueil?: boolean;
   /** ELLE VAUT SUR TOUS LES ÉCRANS : un enregistrement, un envoi. Les autres parlent du plan, et s'en vont avec lui. */
   partout?: boolean;
 }
@@ -128,6 +134,15 @@ export const useAstuce = create<EtatAstuce>((set, get) => ({
     */
     if (st.courante?.texte === a.texte) return;
     if (st.file.some((x) => x.texte === a.texte)) return;
+    // L'accueil attend que tout soit dit ; s'il est à l'écran, la réponse prend sa place.
+    if (a.accueil && st.courante) {
+      set({ file: [...st.file, a] });
+      return;
+    }
+    if (st.courante?.accueil) {
+      set({ courante: a });
+      return;
+    }
     /*
       « ANNULER » PASSE DEVANT — revue « Paul » : « Mur retiré · Annuler »
       attendait derrière la durée du scan et la batterie, et ne paraissait
@@ -150,8 +165,8 @@ export const useAstuce = create<EtatAstuce>((set, get) => ({
       return;
     }
     if (st.courante) {
-      const fin = st.file.findIndex((x) => x.reste);
-      set({ file: fin < 0 || a.reste ? [...st.file, a] : [...st.file.slice(0, fin), a, ...st.file.slice(fin)] });
+      const fin = st.file.findIndex((x) => x.accueil || (x.reste && !a.reste));
+      set({ file: fin < 0 ? [...st.file, a] : [...st.file.slice(0, fin), a, ...st.file.slice(fin)] });
       return;
     }
     set({ courante: a });
@@ -201,6 +216,7 @@ export function astuce(
     famille?: string;
     partout?: boolean;
     reste?: boolean;
+    accueil?: boolean;
     croix?: DonneesAstuce['croix'];
   },
 ) {

@@ -1872,7 +1872,7 @@ export function ResultScreen() {
     if (avant === null || nombreDePlans <= avant) return;
     if (!premiereFois.estNeuve('planGarde')) return;
     premiereFois.marquer('planGarde');
-    astuce('Votre premier plan est prêt.', { fete: true });
+    astuce('Votre premier plan est prêt.', { fete: true, accueil: true });
   }, [nombreDePlans, premiereFois]);
 
   /**
@@ -7893,6 +7893,7 @@ export function ResultScreen() {
                 quoi={HABILLAGES[habillage.quoi].nom}
                 marge={0}
                 reglages={reglagesDeLHabillage(selectedObject, habillage.quoi)}
+                dejaDit={habillage.quoi}
                 onRegler={(cle, valeur) => useScanStore.getState().reglerMeuble(selectedObject.id, cle, valeur)}
               />
             }
