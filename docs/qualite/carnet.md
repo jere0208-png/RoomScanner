@@ -874,3 +874,10 @@ Finir de décorer, 02/01/2027 (`tour8/decorer-fin`). Essayé au banc web, à vra
 3. « Décorer » rouvert après un détour (`reprise`) garde son onglet et montre l'objet qu'on avait en main (`posee`). Une ouverture neuve repart des murs.
 4. Face au mur, deux chiffres ne se couvrent jamais (`chiffresquisecouvrent`). À l'étroit, la longueur choisit sa place en premier.
 5. Un objet neuf ne se propose pas derrière une armoire décollée du mur (`cacheSonMur`) ; le doigt, lui, peut l'y glisser.
+
+Le contrôle répare, 02/01/2027 (`tour8/controle-repare`). Essayé au banc web, à vrais appuis, pas sur un iPhone. Ce qu'il faut savoir avant d'y toucher :
+1. Un bouton du contrôle ne se montre qu'après un essai à blanc (`store/reparer`) : son constat part, aucun autre ne naît, aucune pièce ne se perd. Un constat neuf y ajoute son `case`, et un cas à `controlerepare`.
+2. Les mots : Décaler (un peu, au même endroit), Déplacer (ailleurs), Retirer, Rattacher, Fermer la pièce.
+3. L'endroit ouvert se relit dans les murs (`geometry/fermetures`), rien n'est gardé du scan. Seul ce qui ferme vraiment une pièce se montre ; entre deux coins déjà pris, il faut un meuble dedans (sinon une cour passerait pour une pièce).
+4. Sans bouton, parce que rien ne se devine : appareil fixe ou meuble coincé devant une porte dans une entrée trop petite, circuits, parafoudre, liaison équipotentielle, cote à vérifier.
+- **À voter** : fermer d'office quand le mur est quasi certain (`FERMETURE_DOFFICE`, éteint ; le message porterait « Annuler »).
