@@ -396,7 +396,7 @@ const horsDeLaFace = (f: ScanState['fixtures'][0], w: WallSeg, quads: ReturnType
 };
 
 /** Les défauts de l'état, chacun avec une clé stable (la nature) et un détail. */
-function defauts(s: ScanState, glissee = false): { cle: string; dit: string }[] {
+function defauts(s: ScanState, glissee = false, cotee = false): { cle: string; dit: string }[] {
   const d: { cle: string; dit: string }[] = [];
   const mal = (cle: string, dit: string) => d.push({ cle, dit });
   const fou = nombreFou(contenu(s), 'plan');
@@ -416,7 +416,8 @@ function defauts(s: ScanState, glissee = false): { cle: string; dit: string }[] 
   }
   // L'un sur l'autre, même en partie. (Un coin replié à plus d'un degré est une pointe, pas un double.)
   // Une pièce glissée garde ses cotes relevées, à un ou deux centimètres d'une voisine (voir `accrochejuste`).
-  for (const x of superposes(murs, glissee ? 0.002 : 0.025, 0.07, 0.015)) mal('murs superposés', x);
+  // De même celle dont on tape les cotes, quand d'autres retiennent la voisine : chacune garde les siennes (voir `retailler`).
+  for (const x of superposes(murs, glissee || cotee ? 0.002 : 0.025, 0.07, 0.015)) mal('murs superposés', x);
   const ids = new Set<string>();
   for (const r of s.rooms) {
     if (ids.has(r.id)) mal('pièces de même nom', r.id);
@@ -523,13 +524,13 @@ function jouer(plan: string, pas: Pas[], ignorer: Set<string> = new Set()): { cl
     if (tout) continue;
     const s = st();
     const apres = contenu();
-    for (const x of defauts(s, nom === 'glisserUnePiece')) {
+    for (const x of defauts(s, nom === 'glisserUnePiece', nom === 'cotesDeLaPiece')) {
       if (dejaLa.has(x.cle + x.dit)) continue;
       if (!ignorer.has(x.cle) && !ignorer.has(`${x.cle}/${nom}`)) return rend(`${x.cle}/${nom}`, x.dit, i);
       dejaLa.add(x.cle + x.dit);
     }
-    // Gardés ainsi par la pièce glissée, ils ne comptent pas contre l'action d'après.
-    if (nom === 'glisserUnePiece') for (const x of defauts(s)) if (x.cle === 'murs superposés') dejaLa.add(x.cle + x.dit);
+    // Gardés ainsi par la pièce glissée ou cotée, ils ne comptent pas contre l'action d'après.
+    if (nom === 'glisserUnePiece' || nom === 'cotesDeLaPiece') for (const x of defauts(s)) if (x.cle === 'murs superposés') dejaLa.add(x.cle + x.dit);
     // Une pièce à laquelle on n'a pas touché garde sa surface.
     // (une cloison neuve posée dedans, elle, lui prend sa place.)
     const cloisonNeuve = s.walls.some((w) => !avant.walls.some((v) => v.id === w.id));
