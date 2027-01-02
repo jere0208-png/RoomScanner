@@ -5025,13 +5025,14 @@ function planPage(
           (k < dehors.length ? k * 3 : k < dehors.length + dedans.length ? 500 + k : 60 + k);
         longueurs.push(() => {
           /*
-            Sur du blanc d'abord, puis un cran plus petite. Une cote plus courte
+            Sur du blanc d'abord, à deux points de tout trait (la queue d'une
+            virgule touchait l'attache de la fenêtre d'à côté), puis un cran plus petite. Une cote plus courte
             que son chiffre et sans place se déduit des autres : elle se tait, et
             son trait avec elle — un trait sans chiffre ne dit rien.
           */
           const surDuBlanc = (k: number) => {
             const { x, y, w: l, h } = boiteDuMot(motL, places[k].x, places[k].y, 8.5, angle).boite;
-            return cout(k) + (encre.sous({ x: x - 1, y: y - 1, w: l + 2, h: h + 2 }) > 0 ? 10000 : 0);
+            return cout(k) + (encre.sous({ x: x - 2, y: y - 2, w: l + 4, h: h + 4 }) > 0 ? 10000 : 0);
           };
           const avant = d.ops.length;
           const ecrite =

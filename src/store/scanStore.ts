@@ -8637,6 +8637,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   /** Ce que la personne vient de régler sur cette ouverture, et que l'app ne défera pas sans un mot. */
   const avecRegles = (o: WallSeg, ...quoi: ReglageDOuverture[]): WallSeg =>
     quoi.every((q) => o.regles?.includes(q)) ? o : { ...o, regles: [...new Set([...(o.regles ?? []), ...quoi])] };
+  /** Elle est exactement où elle était, à la même taille : rien n'a été réglé, et « Annuler » n'a rien à rendre. */
+  const pareille = (o: WallSeg, n: WallSeg): boolean =>
+    [o.a.x - n.a.x, o.a.z - n.a.z, o.b.x - n.b.x, o.b.z - n.b.z, o.height - n.height, o.yCenter - n.yCenter].every((d) => Math.abs(d) < 1e-6);
 
   /**
    * LA PORTE QUI GLISSE SE RANGE D'ELLE-MÊME (voir `rangerLaPorte`), dans le geste
@@ -16054,8 +16057,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         demandee === undefined
           ? { a: o.a, b: o.b }
           : elargie(o, place ?? { mur: o, de: -Infinity, a: Infinity, largeurMax: Infinity }, largeur);
+      const neuve: WallSeg = { ...o, ...bouts, height: h, yCenter: base + h / 2 };
       set({
-        openings: st.openings.map((x) => (x.id === id ? avecRegles({ ...o, ...bouts, height: h, yCenter: base + h / 2 }, ...(demandee === undefined ? [] : (['largeur'] as const))) : x)),
+        openings: st.openings.map((x) => (x.id === id ? avecRegles(neuve, ...(demandee === undefined || pareille(o, neuve) ? [] : (['largeur'] as const))) : x)),
         dirty: true,
       });
       if (demandee !== undefined) rangerSiBesoin(id, { voulue: demandee });
@@ -16097,7 +16101,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const sens = (o.b.x - o.a.x) * u.x + (o.b.z - o.a.z) * u.z >= 0;
       pushHistory(`opening:${id}`);
       const pose = sens ? { a: en(d0), b: en(d0 + l) } : { a: en(d0 + l), b: en(d0) };
-      set({ openings: st.openings.map((x) => (x.id === id ? avecRegles({ ...x, ...pose }, 'place') : x)), dirty: true });
+      set({ openings: st.openings.map((x) => (x.id === id ? (pareille(x, { ...x, ...pose }) ? x : avecRegles({ ...x, ...pose }, 'place')) : x)), dirty: true });
       rangerSiBesoin(id);
     }),
 
