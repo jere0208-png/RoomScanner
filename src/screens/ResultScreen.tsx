@@ -75,9 +75,9 @@ import { RoomNameSheet } from './result/RoomNameSheet';
 import { redresserLePlan, Toolbar2D, Toolbar3D } from './result/ResultToolbar';
 import { aRedresser } from '../geometry/mursDroits';
 import {
+  bandeDuPlan,
   FloorplanEditor,
   SuitLeDoigt,
-  estRecadre,
   vueDroiteDuPlan,
   type VuePlan,
   type ViseurPlan,
@@ -151,13 +151,15 @@ import {
 import {
   estCadree,
   memeCadrage,
+  recadree,
+  vueDOuverture,
   vueEntre,
   vueRecentree,
   vueSurLePlan,
   type CadrageDuPlan,
   type CadreDeLaMaquette,
 } from '../ui/vueMaquette';
-import { PASSAGE } from '../ui/passageMaquette';
+import { departDesNoms, PASSAGE } from '../ui/passageMaquette';
 import { suivreOuverture } from '../ui/ouvertures3d';
 import { useAttenteDite, usePlusLongQuePrevu } from '../ui/premiereImage';
 import { LA_3D_TARDE, MotDeLAttente, PREPARATION_DE_LA_3D, PiecesQuiRespirent } from '../components/AttenteDeLa3D';
@@ -1107,6 +1109,8 @@ export function ResultScreen() {
     n'y aura pas a la reecrire.
   */
   const [view3d, setView3d] = useState<View3DParams>(DEFAULT_VIEW3D);
+  const view3dRef = useRef(view3d);
+  view3dRef.current = view3d;
   /*
     LE PLAN DEVIENT MAQUETTE SANS BOUGER — demande du patron (30/12/2026) : « le
     plan 3D doit se construire sans changer l'inclinaison […] pour que le noir du
@@ -1147,6 +1151,8 @@ export function ResultScreen() {
   const rangDuPassage = useRef(0);
   const cadragePlan = useRef<CadrageDuPlan | null>(null);
   const cadre3d = useRef<CadreDeLaMaquette | null>(null);
+  /** Où la 3D s'est ouverte. Cadrée ainsi, tournée ou non, rien à recentrer. */
+  const ouverte3d = useRef<View3DParams | null>(null);
   /*
     LA MAQUETTE SE PRÉPARE PENDANT QU'ON REGARDE LE PLAN — relevé du patron
     (30/12/2026) : « améliorer la fluidité, la rapidité du passage du 2D en 3D.
@@ -1183,7 +1189,19 @@ export function ResultScreen() {
   const recevoirCadre = useCallback((cadre: CadreDeLaMaquette) => {
     cadre3d.current = cadre;
     if (passageRef.current === 'attente' && cadragePlan.current) setView3d(vueSurLePlan(cadragePlan.current, cadre));
+    // En 3D, un autre étage ou une pièce seule : cadrée comme à l'ouverture, la vue le reste.
+    const avant = ouverte3d.current;
+    if (!avant || passageRef.current !== null || !seuleEn3d.current) return;
+    const neuve = vueDOuverture(avant.theta, cadre, bande3d.current(cadre.layout.h));
+    const v = recadree(view3dRef.current, avant, neuve);
+    if (!v) return;
+    ouverte3d.current = neuve;
+    if (!memeCadrage(v, view3dRef.current)) setView3d(v);
   }, []);
+  /** La maquette à l'écran, sans rien devant : ni le plan, ni un mur qu'on garnit. */
+  const seuleEn3d = useRef(false);
+  /** Entre les boutons du haut et ceux du bas : là où le plan se cadre, la maquette aussi. */
+  const bande3d = useRef((h: number) => ({ haut: 0, utile: h }));
   /*
     LE PLAN SE RELÈVE EN VOLUME, ET SE RABAT EN PLAN.
 
@@ -1217,17 +1235,10 @@ export function ResultScreen() {
     return vueDroiteDuPlan(st.walls.filter((w) => niveauDe(w) === st.niveauCourant));
   });
   const vuePlanRef = useRef<VuePlan>(vueDeDepart);
-  /** Telle qu'elle arrive du plan entier, la maquette est déjà cadrée : rien à recentrer. */
-  const commeLePlan =
-    !!cadragePlan.current &&
-    !!cadre3d.current &&
-    estRecadre(vuePlanRef.current, vueDeDepart) &&
-    memeCadrage(view3d, vueSurLePlan(cadragePlan.current, cadre3d.current));
+  const commeOuverte = !!ouverte3d.current && memeCadrage(view3d, vueRecentree(view3d, ouverte3d.current));
   const memoriserVuePlan = useCallback((v: VuePlan) => {
     vuePlanRef.current = v;
   }, []);
-  const view3dRef = useRef(view3d);
-  view3dRef.current = view3d;
   const releve = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Où mène le mouvement en cours. */
   const vueVisee = useRef<View3DParams | null>(null);
@@ -1335,7 +1346,7 @@ export function ResultScreen() {
 
     `repart` : on part de ce qui est à l'écran (la 3D, ou un passage en cours).
   */
-  const lancerLePassage = (sens: 'monte' | 'descend', vers: View3DParams, repart: boolean) => {
+  const lancerLePassage = (sens: 'monte' | 'descend', vers: View3DParams, repart: boolean, de?: View3DParams) => {
     const rang = ++rangDuPassage.current;
     const enCours = () => rangDuPassage.current === rang;
     const calme = reduireLesAnimations();
@@ -1353,17 +1364,17 @@ export function ResultScreen() {
       setView3d(vers);
       poserSurLePlan();
     };
-    const fondre = (duree: number, attente: number, noms: number, fini: () => void) => {
+    const fondre = (duree: number, attente: number, noms: number, fini: () => void, attenteDesNoms = sens === 'monte' ? attente + duree / 2 : 0) => {
       const doux = { easing: Easing.inOut(Easing.quad), useNativeDriver: true } as const;
       const versPlan = sens === 'descend' ? 1 : 0;
       Animated.parallel([
         Animated.timing(voilePlan, { ...doux, toValue: versPlan, duration: duree, delay: attente }),
-        // Au retour les noms partent d'abord : la maquette va bouger dessous. À l'aller, ils prennent la suite du plan.
-        Animated.timing(voileNoms, { ...doux, toValue: 1 - versPlan, duration: noms, delay: sens === 'monte' ? attente + duree / 2 : 0 }),
+        // Au retour les noms partent d'abord : la maquette va bouger dessous. À l'aller, ils attendent qu'elle soit presque arrivée.
+        Animated.timing(voileNoms, { ...doux, toValue: 1 - versPlan, duration: noms, delay: attenteDesNoms }),
       ]).start(({ finished }) => { if (finished) fini(); });
     };
     const partir = (duree: number | undefined, fini: () => void) =>
-      maitre.current!.partir({ sens, vers, repart, duree, fini: () => { if (enCours()) fini(); } });
+      maitre.current!.partir({ sens, de, vers, repart, duree, fini: () => { if (enCours()) fini(); } });
     /*
       « RÉDUIRE LES ANIMATIONS » : rien ne se déplie ni ne tourne. La maquette se
       met en place SOUS le plan, et l'un remplace l'autre en fondu.
@@ -1376,8 +1387,18 @@ export function ResultScreen() {
     let reste = 2;
     const unDeFini = () => { if (--reste === 0) arriver(); };
     const duree = partir(undefined, unDeFini);
-    if (sens === 'monte') fondre(Math.min(duree, PASSAGE.fonduDuPlan), 0, PASSAGE.noms, unDeFini);
+    if (sens === 'monte') fondre(Math.min(duree, PASSAGE.fonduDuPlan), 0, PASSAGE.noms, unDeFini, departDesNoms(duree));
     else fondre(Math.min(duree, PASSAGE.retourDuPlan), Math.max(0, duree - PASSAGE.retourDuPlan), 90, unDeFini);
+  };
+  /**
+   * ELLE PART DU PLAN ET S'OUVRE UN PEU INCLINÉE, tout le logement dans l'écran (vote 96),
+   * dans la bande où le plan se cadre : sous les boutons du haut, au-dessus de ceux du bas.
+   */
+  const leverLePlan = (plan: CadrageDuPlan, cadre: CadreDeLaMaquette) => {
+    const de = vueSurLePlan(plan, cadre);
+    const vers = vueDOuverture(de.theta, cadre, bande3d.current(cadre.layout.h));
+    ouverte3d.current = vers;
+    lancerLePassage('monte', vers, false, de);
   };
   /** Entier, centré, de trois quarts par rapport au sens où l'on tenait le plan. */
   const deTroisQuarts = (): View3DParams => ({ ...DEFAULT_VIEW3D, theta: view3dRef.current.theta + DEFAULT_VIEW3D.theta });
@@ -1388,7 +1409,7 @@ export function ResultScreen() {
     imagePrete.current = dessinee;
     if (passageRef.current === 'attente') {
       if (maitre.current && cadragePlan.current && cadre3d.current) {
-        lancerLePassage('monte', vueSurLePlan(cadragePlan.current, cadre3d.current), false);
+        leverLePlan(cadragePlan.current, cadre3d.current);
       } else passerA(null);
       return;
     }
@@ -1522,7 +1543,7 @@ export function ResultScreen() {
     if (!RoomScanVisite || !plan) return false;
     cadragePlan.current = plan;
     if (imagePrete.current && maitre.current && cadre3d.current) {
-      lancerLePassage('monte', vueSurLePlan(plan, cadre3d.current), false);
+      leverLePlan(plan, cadre3d.current);
     } else {
       // Pas encore prête : le plan reste entier et net, elle partira d'elle-même (`onPrete`).
       setView3d({ ...vueAPlat(), tilt: 0 });
@@ -1610,7 +1631,7 @@ export function ResultScreen() {
     if (releve.current) clearInterval(releve.current);
     releve.current = null;
     const de = view3dRef.current;
-    const vers = vueRecentree(de);
+    const vers = vueRecentree(de, ouverte3d.current);
     haptic('leger');
     if (reduireLesAnimations()) {
       setView3d(vers);
@@ -2089,6 +2110,7 @@ export function ResultScreen() {
     taille: () => cadre3d.current?.layout,
   });
   const murOuvert = vue === '3d' ? auMur.ouvert : null;
+  seuleEn3d.current = vue === '3d' && !murOuvert;
   /** Touché dans « Décorer » : on y entre une fois la 3D à l'écran. */
   const [murTouche, setMurTouche] = useState<MurTouche | null>(null);
   const duDecor = useRef(false);
@@ -2673,6 +2695,7 @@ export function ResultScreen() {
   */
   const fin = useFinDuScan((st) => st.fin);
   const enFin = fin !== null;
+  bande3d.current = (h) => bandeDuPlan(h, enFin ? (fin?.incomplet ? MARGES_SEUL : MARGES_DE_FIN) : margesDuPlan);
   /** Les côtés pas vus, en tirets : seulement là, et seulement s'il en manque. */
   const manquants = useMemo(
     () =>
@@ -7536,6 +7559,7 @@ export function ResultScreen() {
                     cachee={decorant || explorant}
                     value={view3d}
                     onChange={setView3d}
+                    ouverture={ouverte3d}
                     focusRoomId={murOuvert?.piece ?? pieceIsolee}
                     cutaway={murOuvert ? true : undefined}
                     decor={!!murOuvert}
@@ -7747,7 +7771,7 @@ export function ResultScreen() {
               maquette a le sien.
             */}
             {walls.length > 0 && vue === '2d' && <PastilleRecadrer />}
-            {walls.length > 0 && vue === '3d' && !passage && !estCadree(view3d) && !commeLePlan && (
+            {walls.length > 0 && vue === '3d' && !passage && !estCadree(view3d) && !commeOuverte && (
               <RondDeVerre
                 testID="pastille-vue-maquette"
                 icone={SOLAIRES.centrer}
