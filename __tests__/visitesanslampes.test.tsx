@@ -192,7 +192,7 @@ describe('côté natif : le jour d’avant, fixe', () => {
     expect(swift).toContain('static func imageDuCiel(_ fond: UIColor) -> UIImage');
     expect(swift).toMatch(/scene\.background\.contents = maquette \? nil : Self\.imageDuCiel/);
     expect(swift).toContain('static let nuanceurVerre = """');
-    expect(swift).toContain('m.shaderModifiers = [.fragment: Self.nuanceurVerre]');
+    expect(swift).toContain('m.shaderModifiers = [.fragment: Self.leSoir(Self.nuanceurVerre, soir)]');
   });
 });
 

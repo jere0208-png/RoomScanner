@@ -71,6 +71,7 @@ Quatrième lot (`tour8/design-3d-4`, 02/01/2027).
 - LE MIROIR renvoie sa pièce (`jour_salles` : quinze nombres par pièce ; `laVraiePiece`, Swift, et `VRAIE_PIECE`, banc : on les change ensemble) : murs, sol, plafond, trois vraies baies, quatre lampes ; pas les meubles. Sans pièce connue, un reflet neutre.
 - LE CARREAU luit (`LUISANT`, +2 sur le rouge d'un triangle du bâti, `nuanceurEmail`) : un dessin de plus par pièce carrelée, ses joints restent mats. La crédence assortie prend la matière du sol (`credenceAssortie`), en 3D comme face au mur.
 - VERRE : plateau de dix millimètres (`VERRE_DE_TABLE`), tablette de huit, réglable de six à douze. CHEMINÉE peu profonde dans sa cote. ÉTAGÈRE D'ANGLE : sans angle libre, au flanc d'un meuble haut ; sans meuble haut non plus, elle reste contre un mur.
+- BANC NATIF D'ABORD (`essai/design-3d-4`, jamais réunie ; images sur `captures-design4`) : lui seul a montré des vitres grises la nuit (le voile clair du verre, `leSoir` le change), un fil noir autour des fenêtres (`lampesALaBaie` éclaire leur tableau) et une guirlande d'ombres sous un rail de douche (un métal de moins de trois centimètres n'arrête plus une lampe, `FRANC`).
 - Le moins vrai du T3 meublé par les Idées, repris : les fenêtres, un aplat blanc (`moulure`, joints dans les sommets) ; les feuilles en étiquette ; la frange du tapis en peigne ; l'abat-jour cerné de noir.
 - Triangles et lots, avant puis après : visite du T3 44 608, 44 405 (47, 45) ; du studio 25 734, 25 850 (44, 42). Cuisson du jour et du soir au même temps que l'ancien jour.
 
