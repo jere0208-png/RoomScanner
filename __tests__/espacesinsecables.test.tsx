@@ -14,7 +14,7 @@ import React from 'react';
 import { Text as TexteNatif } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from '../src/components/Texte';
-import { tenirLesSignes } from '../src/ui/insecable';
+import { tenirLesSignes, tenirLesTraits } from '../src/ui/insecable';
 
 const N = '\u00a0';
 
@@ -29,6 +29,32 @@ function ecrit(e: React.ReactElement): string {
   act(() => t.unmount());
   return mot;
 }
+
+/*
+  UN NOM DE PIÈCE NE SE COUPE PAS DANS UNE PHRASE — superviseur design,
+  02/01/2027 : « Table pliante posée : Séjour- / cuisine ».
+*/
+describe('le trait d’union', () => {
+  const T = '\u2011';
+  it.each([
+    ['Table pliante posée : Séjour-cuisine', `Table pliante posée : Séjour${T}cuisine`],
+    ['Retirer « Séjour-cuisine » du plan', `Retirer « Séjour${T}cuisine » du plan`],
+    ['Dans l’arrière-cuisine, 2 meubles', `Dans l’arrière${T}cuisine, 2 meubles`],
+    ['Posée dans « Rez-de-chaussée ».', `Posée dans « Rez${T}de${T}chaussée ».`],
+    ['Chambre Anne-Marie, 12 m²', `Chambre Anne${T}Marie, 12 m²`],
+  ])('tient dans « %s »', (texte, attendu) => {
+    expect(tenirLesTraits(texte)).toBe(attendu);
+    expect(attendu).toHaveLength(texte.length);
+  });
+  it.each(['Séjour-cuisine', 'Porte-serviettes', 'Étagère porte-bouteilles', 'Un beau porte-serviettes mural', 'Écrire à anne-marie@exemple.fr demain', 'Le plan plan-du-3.pdf est prêt', 'De 10-12 m environ ici'])('laisse « %s » comme il est', (t) => {
+    expect(tenirLesTraits(t)).toBe(t);
+  });
+  it('l’app l’écrit ainsi, même quand le nom arrive à part', () => {
+    const nom = 'Séjour-cuisine';
+    expect(ecrit(<Text>Table pliante posée : {nom}</Text>)).toBe(`Table pliante posée${N}: Séjour${T}cuisine`);
+    expect(ecrit(<Text>{nom}</Text>)).toBe(nom);
+  });
+});
 
 describe('la règle', () => {
   it.each([
