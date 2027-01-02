@@ -1,6 +1,7 @@
 import { NOM_EXEMPLE, appartementExemple, type PlanPret } from '../data/exemple';
 import { CLES_DES_LOGEMENTS, logementPret, nomDuLogement, type CleDeLogement } from '../data/logements';
 import { aDeuxVantaux, bat, champsDuModele, estRond, ficheDe, glisse as coulisse, modeleDe, placeDuPanneau, type CleModele } from '../geometry/modelesOuvertures';
+import { avecLesFermetures, type Fermeture } from '../geometry/fermetures';
 import { battantsDesPortes, meublesQuiBloquent, seuilDeLaBaie, zonesDesBattants } from '../geometry/passage';
 import { coinsDuMeuble, type Mesure } from '../geometry/regle';
 import { photosDesMurs } from '../geometry/photosAuto';
@@ -5031,6 +5032,10 @@ export interface ScanState {
    * pose la porte que le scan n'a pas vue — le tout en UN pas d'histoire.
    */
   comblerTrou: (trou: TrouDeReleve) => void;
+  /** Pose d'un coup les murs qui ferment un endroit resté ouvert (voir `geometry/fermetures`). Rend le plus long mur posé. */
+  fermerLaPiece: (fermetures: readonly Fermeture[]) => string | null;
+  /** Écrit une réparation du contrôle, en un seul « Annuler » (voir `store/reparer`). */
+  reparer: (changes: Partial<Pick<ScanState, 'walls' | 'openings' | 'objects' | 'fixtures' | 'ceiling'>>) => void;
   /**
    * « C'EST UN PLACARD » — le recoin fermé qui contient `at`, poché en noir
    * comme une gaine, devient une pièce (`RoomEntry.declaree`), sous un seul
@@ -10927,6 +10932,33 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Le contour s'est refermé : la pièce se relit, sous le même « Annuler ».
       redetecterUnNiveau(n, false);
     }),
+
+    fermerLaPiece: (fermetures) => {
+      const st = get();
+      if (fermetures.length === 0) return null;
+      pushHistory('fermerLaPiece');
+      const avant = new Set(st.walls.map((w) => w.id));
+      dansLeMemeGeste(() => {
+        for (const f of fermetures) if (f.trou) get().comblerTrou(f.trou);
+        const murs = fermetures.filter((f) => !f.trou);
+        if (murs.length === 0) return;
+        const { walls, niveauCourant: n } = get();
+        const h = hauteurDuNiveau(walls, n);
+        const yCenter = solDuNiveau(walls, n) + h / 2;
+        set({
+          walls: avecLesFermetures(walls, murs, (a, b) => ({ id: numeroNeuf('mur'), type: 'wall', a, b, height: h, yCenter, ...(n === NIVEAU_RDC ? {} : { niveau: n }) } as WallSeg)),
+          dirty: true,
+        });
+        redetecterUnNiveau(n, false);
+      });
+      // Un mur coupé par le neuf reçoit aussi un identifiant (« …#1 ») : ce n'est pas celui qu'on vient de poser.
+      return get().walls.filter((w) => !avant.has(w.id) && !w.id.includes('#')).sort((a, b) => segLength(b) - segLength(a))[0]?.id ?? null;
+    },
+
+    reparer: (changes) => {
+      pushHistory('reparer');
+      set({ ...changes, dirty: true });
+    },
 
     /*
       TIRER UNE PIECE AU DOIGT — releve du patron : « a la selection d'une

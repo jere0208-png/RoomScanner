@@ -85,6 +85,7 @@ import {
   coteDuPanneau,
   murPorteurDe,
 } from '../geometry/floorplan';
+import type { Fermeture } from '../geometry/fermetures';
 import type { TraceGaine } from '../geometry/routing';
 import { posesDesVolets, traitsDuVolet, voletsDesCotes } from '../geometry/volets';
 import { dessinDesNatures, renduNature, seDistingue, tracesDesGardeCorps } from '../geometry/natureMurs';
@@ -788,6 +789,10 @@ interface Props {
   marges?: MargesDuPlan;
   /** La page de fin de scan : les côtés pas vus, en tirets (voir `geometry/manquants`). */
   manquants?: { a: Pt; b: Pt }[];
+  /** Les endroits restés ouverts, en orange : ils se voient hors Édition aussi (voir `geometry/fermetures`). */
+  fermetures?: readonly Fermeture[];
+  /** Un appui sur « Fermer ». Absent : le plan attend autre chose du doigt. */
+  onFermer?: (f: Fermeture) => void;
   /** Une consigne de pose est affichée sous l'en-tête : ce qu'elle y prend (pt). */
   consigne?: number;
   /** Cadrage courant, remonté à chaque geste : la 3D le reprend tel quel. */
@@ -1607,6 +1612,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   filigrane,
   pleinCadre,
   manquants,
+  fermetures,
+  onFermer,
   poses,
   onPose,
   recalage,
@@ -2885,7 +2892,11 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     toucher. On les cherche à chaque changement de murs — c'est une
     poignée de comparaisons, et le résultat décide de ce qu'on dessine.
   */
-  const trous = useMemo(() => trousDuRelevé(walls), [walls]);
+  const trous = useMemo(
+    // Déjà montré en orange : pas deux traits au même endroit.
+    () => trousDuRelevé(walls).filter((t) => !fermetures?.some((f) => f.trou?.wallA === t.wallA && f.trou.wallB === t.wallB)),
+    [walls, fermetures],
+  );
   /*
     Les recoins techniques : les faces closes que rien n'ouvre. Ce sont
     elles qu'on poche en noir, pour qu'aucun vide blanc ne se fasse passer
@@ -7683,6 +7694,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               );
             })}
 
+            {/* Le même trait, une fois le scan accepté : l'endroit reste ouvert, il reste visible. */}
+            {fermetures?.map((f, i) => (
+              <Polyline key={`ouvert-${i}`} testID="endroit-ouvert" points={f.pts.map((p) => mTraits!.toPx(p)).map((p) => `${p.x},${p.y}`).join(' ')}
+                fill="none" stroke={c.amber} strokeWidth={3.5} strokeDasharray="9 8" strokeLinecap="round" />
+            ))}
+
             {coucheDesRetours}
 
             {/* Le retour choisi : lui seul se colore, pour qu'on voie bien
@@ -8428,6 +8445,26 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       />
                     ))}
                   </Svg>
+                </Presse>
+              );
+            })}
+
+          {/* « FERMER » DIT CE QUE FAIT L'APPUI : un « + » seul sur un trait orange ne le disait pas. */}
+          {!!onFermer &&
+            fermetures?.map((f, i) => {
+              const px = f.pts.map((p) => mapping.toPx(p));
+              // Au milieu du plus long côté : sur un angle, le bouton cachait le coin.
+              const [a, b] = px.slice(1).map((q, k) => [px[k], q]).sort((m, n) => Math.hypot(n[0].x - n[1].x, n[0].y - n[1].y) - Math.hypot(m[0].x - m[1].x, m[0].y - m[1].y))[0];
+              return (
+                <Presse
+                  key={`fermer-${i}`}
+                  accessibilityRole="button"
+                  accessibilityLabel="Fermer la pièce"
+                  accessibilityHint="Pose le mur qui manque"
+                  hitSlop={8}
+                  style={[styles.fermer, { left: (a.x + b.x) / 2 - 36, top: (a.y + b.y) / 2 - 16 }]}
+                  onPress={() => onFermer(f)}>
+                  <Text style={styles.fermerMot}>Fermer</Text>
                 </Presse>
               );
             })}
@@ -11067,6 +11104,21 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     shadowRadius: 4,
     shadowOffset: { width: 0, height: 2 },
   },
+  fermer: {
+    position: 'absolute',
+    width: 72,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: c.amber,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0B0D12',
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  // Noir sur l'orange : le blanc n'y tenait pas le contraste.
+  fermerMot: { color: '#0B0D12', fontSize: 13.5, fontWeight: '800' },
   objDelete: {
     position: 'absolute',
     opacity: 0.92,

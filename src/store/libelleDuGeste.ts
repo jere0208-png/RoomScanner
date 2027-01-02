@@ -65,6 +65,8 @@ const LIBELLES: Record<string, string> = {
   niveauRefait: 'niveau refait',
   pieceRefaite: 'pièce refaite',
   comblerTrou: 'trou comblé',
+  fermerLaPiece: 'pièce fermée',
+  reparer: 'réparation',
   declarerRecoin: 'recoin déclaré',
   north: 'orientation du nord',
   // Portes et fenêtres.
