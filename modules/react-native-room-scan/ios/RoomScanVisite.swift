@@ -565,7 +565,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     float haut = lieu.y + renvoi.y * 2.6 / plat;
     float flou = 0.02 + 2.2 * rugueux * rugueux;
     float pan = smoothstep(-0.02 - flou, 0.02 + flou, abs(cap.x) - abs(cap.y));
-    float3 piece = mix(float3(0.46, 0.33, 0.22), float3(0.78, 0.76, 0.72) * mix(0.90, 1.0, pan), smoothstep(-flou, flou, haut));
+    float3 piece = mix(float3(0.42, 0.37, 0.32), float3(0.78, 0.76, 0.72) * mix(0.90, 1.0, pan), smoothstep(-flou, flou, haut));
     piece = mix(piece, float3(0.93, 0.92, 0.90), smoothstep(2.5 - flou, 2.5 + flou, haut));
     piece += 0.14 * (1.0 - smoothstep(0.02, 0.10, rugueux)) * smoothstep(-0.01, 0.01, haut) * (1.0 - smoothstep(0.07, 0.09, haut));
     float ecart = abs(dot(cap, float2(-0.82, 0.57))) * 2.6;
@@ -574,12 +574,17 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     piece += baie * eclat;
     """
 
-  /// UN MIROIR MONTRE UNE PIÈCE. Son tain nu sortait en aplat gris-bleu : une tôle au mur.
+  /// UN MIROIR MONTRE UNE PIÈCE. Son tain nu sortait en aplat gris-bleu : une tôle au mur. Sa fenêtre
+  /// a un cadre et un dehors pâle : un carré blanc aux bords francs se lisait comme un trou.
   private static let nuanceurMiroir = """
     #pragma body
     float rugueux = 0.0;
-    float eclat = 0.9;
+    float eclat = 0.0;
     \(pieceVue)
+    piece *= 0.86 + 0.14 * smoothstep(0.0, 1.9, haut);
+    float cadre = (1.0 - smoothstep(0.68, 0.70, ecart)) * smoothstep(0.87, 0.89, haut) * (1.0 - smoothstep(2.16, 2.18, haut));
+    piece = mix(piece, float3(0.90, 0.90, 0.89), cadre);
+    piece = mix(piece, mix(float3(0.72, 0.79, 0.70), float3(0.90, 0.95, 1.0), smoothstep(1.15, 1.75, haut)), baie);
     _output.color.rgb = min(float3(1.0), piece * float3(0.90, 0.93, 0.93));
     """
 
@@ -2803,21 +2808,41 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     _output.color = float4(mix(verre, reflet, float3(f)) * a, a);
     """
 
-  /// Le verre d'un meuble, dans sa teinte : un verre clair se devine, un verre fumé
-  /// assombrit ; son bord, vu de biais, renvoie le jour, et une lueur lui donne sa rondeur.
+  /*
+    LE VERRE D'UN MEUBLE : douche, vitrine, table, lampe (02/01/2027, « un vrai rendu pour se
+    projeter »). Ce n'était qu'un voile bleuté : ni bord, ni reflet, une paroi de douche ne se
+    voyait pas. Un vrai verre fait trois choses, et n'en cache aucune :
+    - il RETIENT un peu de la clarté de derrière, sans en ajouter : sur un mur foncé, pas de
+      brume ; fumé, il retient davantage ;
+    - il RENVOIE la pièce : un vingtième de face, tout de biais. Le ciel de la pièce, sans sol
+      ni matière — un dégradé du bas vers le plafond, et la lueur haute d'une fenêtre, sans
+      croisée : juste dans une douche carrelée comme dans un séjour, avec ou sans fenêtre ;
+    - sa TRANCHE polie est verte et presque pleine : la même teinte, plus sombre (`vitre`,
+      modeles3d.ts), donc dans le même dessin.
+    Aucune texture lue, un seul passage : elle couvre l'écran quand on est sous la douche.
+    Le banc web porte les mêmes lignes (`VERRE`, doublures/rendu-visite.js).
+  */
   static let nuanceurVerreTeinte = """
     #pragma transparent
     #pragma body
     float3 n = normalize(_surface.normal);
     float3 v = normalize(-_surface.position);
     n = dot(n, v) < 0.0 ? -n : n;
-    float f = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
+    float x = 1.0 - clamp(dot(n, v), 0.0, 1.0);
     float3 teinte = _surface.diffuse.rgb;
     float clair = smoothstep(0.02, 0.6, dot(teinte, float3(0.30, 0.60, 0.10)));
-    float lueur = pow(clamp(dot(n, normalize(float3(-0.35, 0.62, 0.70))), 0.0, 1.0), 90.0) * 0.45;
-    float a = clamp(mix(0.32, 0.08, clair) + 0.45 * f + lueur, 0.0, 1.0);
-    float3 c = mix(teinte, float3(0.93, 0.94, 0.95), clamp(0.6 * f + 1.6 * lueur, 0.0, 1.0));
-    _output.color = float4(c * a, a);
+    float tranche = (1.0 - clair) * smoothstep(0.08, 0.16, (teinte.g - teinte.r) / max(teinte.g, 0.001));
+    float voile = mix(mix(0.32, 0.055, clair), 0.80, tranche);
+    float3 dedans = teinte * mix(float3(mix(0.9, 0.35, clair)), float3(0.72, 1.25, 1.02), tranche);
+    float3 r = (scn_frame.inverseViewTransform * float4(reflect(-v, n), 0.0)).xyz;
+    float plat = max(length(r.xz), 0.05);
+    float haut = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).y + r.y * 2.6 / plat;
+    float3 ciel = mix(float3(0.30, 0.30, 0.29), float3(0.76, 0.76, 0.74), smoothstep(-0.9, 1.3, haut));
+    ciel = mix(ciel, float3(0.95, 0.95, 0.94), smoothstep(1.7, 3.0, haut));
+    float ecart = abs(dot(r.xz, float2(-0.82, 0.57))) * 2.6 / plat;
+    ciel += 1.5 * (1.0 - smoothstep(0.40, 0.85, ecart)) * smoothstep(0.7, 1.15, haut) * (1.0 - smoothstep(1.9, 2.5, haut));
+    float renvoi = 0.05 + 0.95 * x * x * x * x * x;
+    _output.color = float4(dedans * voile * (1.0 - renvoi) + ciel * renvoi, voile + renvoi * (1.0 - voile));
     """
 
   /**
