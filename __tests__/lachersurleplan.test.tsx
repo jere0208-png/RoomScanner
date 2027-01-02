@@ -164,7 +164,7 @@ it('trop grand : rien ne se pose, le message n’est pas caché sous le catalogu
 
 // Elle devient celle du lit, sans rien de neuf sur le plan : le glissé se taisait, et une deuxième s'annonçait « posée ».
 it('une tête de lit lâchée sur le lit se dit comme à l’appui ; la deuxième dit qu’il en a déjà une', () => {
-  act(() => useScanStore.getState().addObject(catalogItem('lit140')!, 2.5, 2));
+  act(() => void useScanStore.getState().addObject(catalogItem('lit140')!, 2.5, 2));
   act(() => useAstuce.setState({ courante: null, file: [] }));
   const lit = meubles()[0];
   const la = page({ x: lit.transform[12], z: lit.transform[14] });
