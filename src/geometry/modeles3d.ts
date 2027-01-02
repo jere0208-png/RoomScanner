@@ -4931,6 +4931,51 @@ export function laTeinteSeVoit(o: Pick<PoseDeMeuble, 'id' | 'category' | 'modele
   return modeleDe({ ...o, cx: 0, cz: 0, yaw: 0, yb: 0, color: TEINTE_TEMOIN }).groupes.some((g) => g.couleur === TEINTE_TEMOIN);
 }
 
+/** Ce qu'on voit de chaque couleur d'un modèle (m²), et sa part de jour : un ton est une teinte déjà là, plus sombre (voir `tonDe`). */
+function surfacesParCouleur(m: ModeleLocal): Map<string, { aire: number; jour: number }> {
+  const out = new Map<string, { aire: number; jour: number }>();
+  for (const { couleur, mat, v, i } of m.groupes) {
+    if (mat === 'ombre') continue;
+    const s = out.get(couleur) ?? { aire: 0, jour: 0 };
+    for (let k = 0; k < i.length; k += 3) {
+      const [a, b, c] = [i[k] * PAR_SOMMET, i[k + 1] * PAR_SOMMET, i[k + 2] * PAR_SOMMET];
+      const [ux, uy, uz, wx, wy, wz] = [v[b] - v[a], v[b + 1] - v[a + 1], v[b + 2] - v[a + 2], v[c] - v[a], v[c + 1] - v[a + 1], v[c + 2] - v[a + 2]];
+      const aire = Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2;
+      s.aire += aire;
+      s.jour += (aire * (v[a + 6] + v[b + 6] + v[c + 6])) / 3;
+    }
+    out.set(couleur, s);
+  }
+  return out;
+}
+
+const ORIGINES = new WeakMap<ModeleLocal, string>();
+/**
+ * SA COULEUR À LUI : celle qu'une couleur choisie remplacerait. « D'origine » montrait
+ * le même gris pour tous, un canapé bleu compris. Comme `laTeinteSeVoit`, elle se lit
+ * sur le modèle : la teinte qui perd le plus de surface quand on le peint. `null` : il
+ * ne se peint pas.
+ */
+export function couleurDOrigine(o: Parameters<typeof laTeinteSeVoit>[0]): string | null {
+  // `color` : ce que le scan a lu, que l'appelant porte parfois ; ici, c'est le modèle seul.
+  const pose = { ...o, color: undefined, cx: 0, cz: 0, yaw: 0, yb: 0 };
+  const nu = modeleDe(pose);
+  const deja = ORIGINES.get(nu);
+  if (deja) return deja;
+  const [sien, peint] = [nu, modeleDe({ ...pose, color: TEINTE_TEMOIN })].map(surfacesParCouleur);
+  let mieux: { hex: string; part: number; jour: number } | null = null;
+  for (const [hex, s] of sien) {
+    const perdu = s.aire - (peint.get(hex)?.aire ?? 0);
+    if (perdu > 1e-4 && perdu > (mieux?.part ?? 0)) mieux = { hex, part: perdu, jour: s.jour / s.aire };
+  }
+  if (!mieux || !peint.has(TEINTE_TEMOIN)) return null;
+  // Le jour se multiplie en lumière ; un creux ordinaire ne change pas une couleur, un ton franc si.
+  const k = mieux.jour < 0.8 ? Math.pow(mieux.jour, 1 / 2.2) : 1;
+  const hex = `#${[1, 3, 5].map((j) => Math.round(parseInt(mieux!.hex.slice(j, j + 2), 16) * k).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+  ORIGINES.set(nu, hex);
+  return hex;
+}
+
 const composantesDe = (hex: string): [number, number, number] => {
   if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return [0.8, 0.8, 0.8];
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];

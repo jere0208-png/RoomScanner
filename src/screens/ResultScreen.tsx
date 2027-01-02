@@ -45,6 +45,7 @@ import { mursNetsDeLaPiece } from '../geometry/mursnets';
 import { surfacesHabitables } from '../geometry/habitable';
 import { accrocher, coinsDuMeuble, texteDeMesure } from '../geometry/regle';
 import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
+import { teintesDuMeuble } from '../ui/couleurDuMeuble';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { DecorSheet, TOUCHEZ_UN_MUR } from '../components/DecorSheet';
 import { vaDevantLaFenetre } from '../components/mur/articles';
@@ -2613,6 +2614,7 @@ export function ResultScreen() {
   const [decorant, setDecorant] = useState(false);
   /** « Décorer » se rouvre après un détour : « Avant » y reste la pièce de la première ouverture. */
   const repriseDuDecor = useRef(false);
+  const poseeAuMur = useRef<string | null>(null);
   const rouvrirLeDecor = () => {
     repriseDuDecor.current = true;
     setDecorant(true);
@@ -7550,8 +7552,9 @@ export function ResultScreen() {
                               relais={auMur.relais}
                               onHors={auMur.mettreHors}
                               onCadrer={auMur.cadrer}
-                              onFinir={() => {
+                              onFinir={(objet) => {
                                 auMur.sortir();
+                                poseeAuMur.current = objet ?? null;
                                 // Venu de « Décorer », on y retourne.
                                 if (!duDecor.current) return;
                                 duDecor.current = false;
@@ -10259,6 +10262,7 @@ export function ResultScreen() {
         dejaFaits={lampesPosees}
         onDecoree={setDecoree}
         reprise={repriseDuDecor.current}
+        posee={poseeAuMur.current}
         chercherMur={auMur.chercher}
         onMur={peutPoserAuMur() ? (touche) => {
           repriseDuDecor.current = false;
@@ -10405,7 +10409,7 @@ export function ResultScreen() {
             nomPiece={nom}
             titre={`Couleur : ${nom}`}
             aide="La teinte habille le meuble en 3D. Elle ne change rien au relevé."
-            nuancier={TEINTES_MEUBLES}
+            nuancier={meuble ? teintesDuMeuble(meuble, useScanStore.getState().showTextures) : TEINTES_MEUBLES}
             defaut={TEINTE_ORIGINE}
             choisie={meuble?.teinte ? cleDeTeinte(meuble.teinte) : null}
             onChoisir={(cle) => {

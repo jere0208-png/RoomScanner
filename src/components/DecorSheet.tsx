@@ -21,6 +21,7 @@ import { haptic } from '../ui/haptic';
 import { nomEnClair } from '../ui/nomDuPlan';
 import { SOLAIRES } from '../ui/solaires';
 import { COCHE_CLAIRE, COULEUR_PERSONNALISEE, MUR_RELEVE, PEINTURES, PEINTURE_DEFAUT, estCouleurLibre, hexDePeinture, type Peinture } from '../ui/peintures';
+import { teintesDuMeuble } from '../ui/couleurDuMeuble';
 import { SOLS, SOL_DEFAUT, TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { jamaisDeMoquette, solDEau } from '../ui/maquette';
 import { lireHex } from '../ui/couleurLibre';
@@ -334,6 +335,7 @@ export function DecorSheet({
   onIdees,
   dejaFaits = 0,
   reprise = false,
+  posee = null,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -353,6 +355,8 @@ export function DecorSheet({
   dejaFaits?: number;
   /** On y revient, après les lampes, les idées ou un mur : « Avant » reste la pièce de la première ouverture. */
   reprise?: boolean;
+  /** Ce qu'on avait en main sur le mur d'où l'on revient. */
+  posee?: string | null;
   /** La pièce à décorer d'abord : celle qu'on regarde, ou la première. */
   pieceInitiale?: string | null;
   /** Le meuble qu'on vient de toucher : la feuille s'ouvre sur lui. */
@@ -363,6 +367,7 @@ export function DecorSheet({
   const nomDuPlan = useScanStore((st) => nomEnClair(st.scanName));
   const rooms = useScanStore((st) => st.rooms);
   const objects = useScanStore((st) => st.objects);
+  const couleursLues = useScanStore((st) => st.showTextures);
   const canUndo = useScanStore((st) => st.canUndo);
   // « Annuler » ne défait que ce qu'on a changé ici (revue « Inès » : il
   // pouvait défaire une retouche du plan faite avant d'ouvrir la feuille).
@@ -432,17 +437,22 @@ export function DecorSheet({
   useEffect(() => {
     if (visible && !etaitVisible.current) {
       const chezLui = objects.find((o) => o.id === meubleInitial)?.roomId;
-      const ou = chezLui ?? pieceInitiale;
+      const ou = chezLui ?? (reprise ? pieceId : null) ?? pieceInitiale;
       aMontrer.current = ou ?? null;
       setPieceId(ou ?? nommees[0]?.id ?? null);
       // Chaque ouverture repart des murs, sur la pièce seule (revue « Inès » :
       // « Tout le logement » restait armé d'une fois sur l'autre).
-      setOnglet(chezLui ? 'meubles' : 'murs');
-      setMeubleId(chezLui ? meubleInitial : null);
+      // Au retour d'un détour, on retrouve l'onglet d'où l'on est parti : une étagère posée
+      // depuis « Meubles » ramenait aux couleurs des murs. Et c'est elle qui est choisie.
+      const pose = reprise && onglet === 'meubles' ? objects.find((o) => o.id === posee && o.roomId === ou)?.id : undefined;
+      if (!reprise || chezLui) {
+        setOnglet(chezLui ? 'meubles' : 'murs');
+        setMeubleId(chezLui ? meubleInitial : null);
+        setMurPris(null);
+      } else if (pose) setMeubleId(pose);
       versLeMeuble.current = chezLui && meubleInitial ? { id: meubleInitial, piece: chezLui } : null;
-      meubleAMontrer.current = chezLui ? meubleInitial : null;
+      meubleAMontrer.current = chezLui ? meubleInitial : pose ?? null;
       setPartout(false);
-      setMurPris(null);
       if (reprise && ouverture.current) setFaits(useScanStore.getState().retouchesDepuis(reperes.current));
       else {
         setFaits(dejaFaits);
@@ -642,7 +652,7 @@ export function DecorSheet({
     if (teinte && !TEINTES_MEUBLES.some((t) => t.hex.toLowerCase() === teinte.toLowerCase())) {
       return { cle: PRISE_LIBRE, nom: o.teinte ? COULEUR_PERSONNALISEE : 'Couleur du style', hex: teinte };
     }
-    return TEINTES_MEUBLES.find((p) => p.cle === (teinte ? cleDeTeinte(teinte) : TEINTE_ORIGINE));
+    return teintesDuMeuble(o, couleursLues).find((p) => p.cle === (teinte ? cleDeTeinte(teinte) : TEINTE_ORIGINE));
   };
 
   /** Un changement compté seulement s'il change quelque chose. */
@@ -1555,7 +1565,7 @@ export function DecorSheet({
                           {nbsp(`${nom} : ${pastille?.nom ?? ''}${horsNuancier && meuble.teinte ? ` ${pastille.hex.toUpperCase()}` : ''}`)}
                         </Text>
                         {nuancier(
-                          TEINTES_MEUBLES,
+                          teintesDuMeuble(meuble, couleursLues),
                           pastille?.cle ?? TEINTE_ORIGINE,
                           (p) => `${nom} : ${p.nom}`,
                           (cle) => compter(() => st().setObjectTeinte(meuble.id, hexDeTeinte(cle))),

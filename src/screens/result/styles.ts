@@ -1234,6 +1234,9 @@ export const getStyles = themedStyles((c: Palette) => StyleSheet.create({
     marginTop: 12,
     marginBottom: 4,
   },
+  /* La recherche : la loupe de l'accueil dans le cadre, et toute la hauteur du cadre pour le doigt. */
+  catLoupe: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 14, paddingVertical: 0 },
+  catSaisie: { flex: 1, color: c.ink, fontSize: 15, fontWeight: '600', paddingVertical: 11 },
   catScroll: { maxHeight: 380 },
   catGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   /*

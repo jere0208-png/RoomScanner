@@ -44,6 +44,7 @@ import {
   View,
 } from 'react-native';
 import { Text } from '../../components/Texte';
+import { IconeAccueil } from '../../components/IconeAccueil';
 import Svg, { Path as SvgPath } from 'react-native-svg';
 import { estSombre, PLAFOND_BARRE, useTheme } from '../../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -1146,20 +1147,23 @@ export function FurnitureSheet({
             ) : null}
             {/* « Sur mesure » se remplit au clavier : la recherche lui cède sa place. */}
             {!(auClavier && mesure.ouvert && !queteEnCours) && (
-              <TextInput
-                // Clavier sorti, le conseil s'en va : le champ garde son air sous la croix.
-                style={[styles.catSearch, auClavier && { marginTop: 18 }]}
-                maxFontSizeMultiplier={PLAFOND_BARRE}
-                onFocus={() => setQueteEnCours(true)}
-                onBlur={() => setQueteEnCours(false)}
-                value={quete}
-                onChangeText={chercher}
-                accessibilityLabel="Rechercher un meuble"
-                placeholder="Rechercher un meuble…"
-                placeholderTextColor={teinte.inkFaint}
-                autoCorrect={false}
-                clearButtonMode="while-editing"
-              />
+              // Clavier sorti, le conseil s'en va : le champ garde son air sous la croix.
+              <View style={[styles.catSearch, styles.catLoupe, auClavier && { marginTop: 18 }]}>
+                <IconeAccueil quoi="chercher" couleur={teinte.inkSoft} taille={20} />
+                <TextInput
+                  style={styles.catSaisie}
+                  maxFontSizeMultiplier={PLAFOND_BARRE}
+                  onFocus={() => setQueteEnCours(true)}
+                  onBlur={() => setQueteEnCours(false)}
+                  value={quete}
+                  onChangeText={chercher}
+                  accessibilityLabel="Rechercher un meuble"
+                  placeholder="Rechercher un meuble…"
+                  placeholderTextColor={teinte.inkFaint}
+                  autoCorrect={false}
+                  clearButtonMode="while-editing"
+                />
+              </View>
             )}
             {dire && nullePart && (
               <Text style={[vide.texte, vide.seul, { color: teinte.inkFaint }]}>Aucun meuble à ce nom.</Text>

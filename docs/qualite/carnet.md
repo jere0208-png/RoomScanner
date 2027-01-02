@@ -853,7 +853,7 @@ Poser, copier, chercher, 01/01/2027 (`tour8/copier-chercher`). Ce qu'il faut sav
 4. Toute copie passe par `copierUnMeuble` (plan) ou `doublerDevantLeMur` (face au mur) ; l'ordre des meubles qui attendent est partagé (`quiAttendentSaCopie`).
 5. Une copie sans place tout contre va à la place libre la plus proche de la pièce. Pièce vraiment pleine : pas de copie, et une phrase le dit (`placeQuiReste`, la même règle pour un meuble ajouté : il ne quitte pas sa pièce).
 6. Recherche : tout se compare au singulier (`motsDe`). « table de nuit » ne trouve toujours rien : il manque un synonyme.
-7. Banc web, face au mur : les touchers passent au plan caché dessous. C'est le banc ; ajouter le style `svg, svg * { pointer-events: none !important }` une fois la vue ouverte.
+7. Banc web, face au mur : les appuis répondent (02/01/2027). Une VUE muette y coupe tout ce qu'elle porte, dessins compris ; un GROUPE de dessin muet laisse ses tracés répondre. Les deux comme sur l'iPhone (`batir.js`).
 
 Viser juste sur le plan, 01/01/2027 (`tour8/viser-juste-2`). Jugé à la règle de l'iPhone simulée et au banc web, pas sur un iPhone. Ce qu'il faut savoir avant d'y toucher :
 1. `touslesappuis` pose le doigt partout sur deux logements meublés et compare à ce qui est peint. Grille lâche à chaque vérification ; après un changement du plan, la fine : `APPUIS_PAS=13 APPUIS_LOG=fichier npx jest touslesappuis --testTimeout=300000` (neuf minutes).
@@ -867,3 +867,10 @@ Le logement pièce par pièce, après le juge, 02/01/2027 (`tour8/scan-reconnait
 3. `SuiteDuMonde` (Swift pur) se déroule sous Linux ; `GuetDuMonde`, qui lit la caméra, seulement sur l'iPhone. Ses seuils (10 cm, 6°, trois secondes sans image ; un trou plus court lève un doute que le plan tranche) sont supposés : `raccord.origine` au diagnostic, et ses `faits` datés, diront s'ils sont trop sévères.
 4. Un mur corrigé au mètre avant la pièce suivante : le plan ne bouge pas, la pièce neuve s'accroche au mur corrigé (`poserContreLeMurCorrige`) ; au moindre mur qui bougerait, à côté.
 5. Une pièce de cinq mètres carrés réunie peut lire 5 à 8 % de trop : la cloison passe au milieu de ses deux faces.
+
+Finir de décorer, 02/01/2027 (`tour8/decorer-fin`). Essayé au banc web, à vrais appuis, pas sur un iPhone. Ce qu'il faut savoir avant d'y toucher :
+1. « D'origine » montre la couleur du modèle : `couleurDOrigine` le construit deux fois, nu puis teint, et garde la couleur qui perd le plus de surface. Tout nouvel écran qui teint un meuble passe par `teintesDuMeuble`, jamais par `TEINTES_MEUBLES` seul.
+2. `TEINTES_MEUBLES` reste la liste des choix : on y compare les clés, le gris de « D'origine » n'y est qu'un repli.
+3. « Décorer » rouvert après un détour (`reprise`) garde son onglet et montre l'objet qu'on avait en main (`posee`). Une ouverture neuve repart des murs.
+4. Face au mur, deux chiffres ne se couvrent jamais (`chiffresquisecouvrent`). À l'étroit, la longueur choisit sa place en premier.
+5. Un objet neuf ne se propose pas derrière une armoire décollée du mur (`cacheSonMur`) ; le doigt, lui, peut l'y glisser.

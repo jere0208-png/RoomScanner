@@ -217,6 +217,17 @@ describe('le mur s’approche et recule', () => {
     expect(fois()).toBe(1);
     expect(rendre).toHaveBeenCalled();
   });
+  test('une distance écrite qui le sort de l’écran : la vue le suit pendant qu’on tape, pas au « OK »', () => {
+    act(() => r.update(arbre({ pres: true, entier: false })));
+    onCadrer.mockClear();
+    const toucher = (q: (p: Record<string, unknown>) => boolean) => act(() => { r.root.findAll((n) => typeof n.props.onPress === 'function' && q(n.props))[0].props.onPress(); });
+    toucher((p) => p.testID === 'distance-gauche');
+    expect(fois()).toBe(0);
+    toucher((p) => p.accessibilityLabel === '9');
+    act(() => { jest.advanceTimersByTime(800); });
+    expect(fois()).toBe(1);
+    expect(onCadrer.mock.calls[0][0].x).toBeCloseTo(0.59, 2);
+  });
   test('devant un mur proche, l’objet lâché reste où on le voyait ; retiré, le mur recule', () => {
     act(() => r.update(arbre({ pres: true, entier: false })));
     onCadrer.mockClear();
