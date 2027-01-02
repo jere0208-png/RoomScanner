@@ -30,6 +30,7 @@ import {
   baignoire,
   bonde,
   bouton,
+  caisseEncadree,
   canape,
   composer,
   coinsDeCuve,
@@ -43,6 +44,7 @@ import {
   meubleHaut,
   pieds,
   poignee,
+  refrigerateur,
   portes,
   mitigeurDeBain,
   robinet,
@@ -184,26 +186,51 @@ const armoireCoulissante: Fabrique = (a, { W, D, H }, c) => {
   a.boite(-W / 2, W / 2, 0, H, zF + 0.055, D / 2, mat, corps, { r: 0.003, sans: ['bas'] });
   const j = 0.022;
   for (const x of [-W / 2, W / 2 - j]) a.boite(x, x + j, 0, H, zF, zF + 0.056, mat, corps, { r: 0.003, sans: ['arriere'] });
-  a.boite(-W / 2 + j, W / 2 - j, H - 0.05, H, zF, zF + 0.056, mat, corps, { sans: ['arriere'] });
-  a.boite(-W / 2 + j, W / 2 - j, 0, 0.045, zF + 0.004, zF + 0.056, 'inox', TEINTES.inoxBrosse, { sans: ['arriere'] });
-  const m = 0.028;
-  // Le panneau de derrière est une laque, celui de devant un miroir : ils se recouvrent au milieu.
-  for (const [x0, x1, z, glace] of [[-W / 2 + j, m, zF + 0.032, false], [-m, W / 2 - j, zF + 0.008, true]] as [number, number, number, boolean][]) {
-    a.boite(x0, x1, 0.05, H - 0.054, z, z + 0.02, 'inox', TEINTES.inoxBrosse, { r: 0.004, sans: ['arriere'] });
-    a.boite(x0 + m, x1 - m, 0.05 + m, H - 0.054 - m, z - 0.002, z + 0.004, glace ? 'miroir' : 'laque', glace ? TEINTES.chrome : c.teinte ?? TEINTES.laque, { sans: ['arriere'] });
+  // Le bandeau qui cache le rail du haut ; en bas, le rail d'aluminium et ses deux gorges.
+  a.boite(-W / 2 + j, W / 2 - j, H - 0.07, H, zF, zF + 0.056, mat, corps, { sans: ['arriere'] });
+  const alu = TEINTES.inoxBrosse;
+  a.boite(-W / 2 + j, W / 2 - j, 0, 0.04, zF + 0.002, zF + 0.056, 'inox', alu, { sans: ['arriere', 'bas'] });
+  for (const z of [zF + 0.0035, zF + 0.0275]) a.dansLOmbre(0.18, () => a.polygone([[-W / 2 + j, 0.0405, z], [W / 2 - j, 0.0405, z], [W / 2 - j, 0.0405, z + 0.018], [-W / 2 + j, 0.0405, z + 0.018]], [0, 1, 0], 'inox', alu));
+  const [y0, y1, m] = [0.046, H - 0.074, 0.034];
+  const laque = c.teinte ?? TEINTES.laque;
+  /*
+    DEUX PLANS, ET CELA SE VOIT : le panneau de derrière reçoit l'ombre du bandeau et
+    celle du vantail qui passe devant lui. Un profilé d'aluminium les borde, plus
+    large là où l'on tire ; deux traverses fines partagent la laque, comme on les vend.
+  */
+  for (const [x0, x1, z, glace] of [[-W / 2 + j, m, zF + 0.03, false], [-m, W / 2 - j, zF + 0.006, true]] as [number, number, number, boolean][]) {
+    const [p0, p1, q0, q1] = [x0 + m, x1 - m, y0 + 0.03, y1 - 0.03];
+    a.boite(x0, x1, y0, y1, z, z + 0.022, 'inox', alu, { r: 0.004, sans: ['arriere', 'avant'] });
+    const rect = (e: number, f: number, zz: number): V3[] => [[x0 + e, y0 + f, zz], [x1 - e, y0 + f, zz], [x1 - e, y1 - f, zz], [x0 + e, y1 - f, zz]];
+    const av = [0, 1, 2, 3].map((): V3 => [0, 0, -1]);
+    a.bande(rect(0, 0, z), rect(m, 0.03, z), av, av, 'inox', alu);
+    a.bande(rect(m, 0.03, z), rect(m, 0.03, z + 0.008), av, av, 'inox', alu, true, [0.5, 0.2]);
+    if (glace) a.polygone([[p0, q0, z + 0.006], [p1, q0, z + 0.006], [p1, q1, z + 0.006], [p0, q1, z + 0.006]], [0, 0, -1], 'miroir', TEINTES.chrome);
+    else {
+      const ligne: [number, number, number, number, number][] = [[p0, z + 0.006, 0, -1, 0.96], [p1 - 0.16, z + 0.006, 0, -1, 1], [p1, z + 0.006, 0, -1, 0.72]];
+      const basse = ligne.map(([x, zz, nx, nz, l]): typeof ligne[0] => [x, zz, nx, nz, l * 0.78]);
+      a.nappe(ligne, q0, q1 - 0.12, 'laque', laque);
+      a.nappe(ligne, q1 - 0.12, q1, 'laque', laque, basse);
+      for (const t of [0.36, 0.64]) a.boite(p0, p1, q0 + (q1 - q0) * t - 0.007, q0 + (q1 - q0) * t + 0.007, z, z + 0.006, 'inox', alu, { sans: ['gauche', 'droite', 'arriere'] });
+    }
+    // La gorge où passent les doigts, le long du montant.
+    const g = glace ? x0 + 0.017 : x0 + 0.017;
+    a.dansLOmbre(0.22, () => a.polygone([[g - 0.005, H * 0.3, z - 0.0008], [g + 0.005, H * 0.3, z - 0.0008], [g + 0.005, H * 0.62, z - 0.0008], [g - 0.005, H * 0.62, z - 0.0008]], [0, 0, -1], 'inox', alu));
   }
 };
 
-/** LA COMMODE LARGE : deux colonnes de tiroirs, sur pieds. */
+/** LA COMMODE LARGE : deux colonnes de tiroirs dans une caisse encadrée, sur pieds. */
 const commodeLarge: Fabrique = (a, { W, D, H }, c) => {
   const bois = c.teinte ?? TEINTES.chene;
   const corps: Matiere = c.teinte ? matiereDeFacade(c) : 'bois';
   const h = Math.min(0.14, H * 0.18);
   pieds(a, [-W / 2 + 0.05, W / 2 - 0.05], [-D / 2 + 0.06, D / 2 - 0.05], 0, h, 0.018, 0.012, corps, bois);
-  const zF = -D / 2 + SAILLIE_BOUTON;
-  a.boite(-W / 2, W / 2, h, H, zF + 0.019, D / 2, corps, bois, { r: 0.004, sans: ['bas'] });
+  const zF = -D / 2 + SAILLIE_BOUTON - 0.003;
+  const e = 0.018;
+  caisseEncadree(a, W, h, H, zF, D / 2, corps, bois, [e, 0.022]);
+  a.boite(-e / 2, e / 2, h + e, H - 0.022, zF, zF + 0.012, corps, bois, { sans: ['haut', 'bas', 'arriere'], debout: true });
   const n = Math.max(2, Math.round((H - h) / 0.22));
-  for (const s of [-1, 1]) tiroirs(a, s < 0 ? -W / 2 + 0.015 : 0.004, s < 0 ? -0.004 : W / 2 - 0.015, h + 0.015, H - 0.025, zF, new Array(n).fill(1), c.teinte ?? TEINTES.laque, matiereDeFacade(c), true);
+  for (const s of [-1, 1]) tiroirs(a, s < 0 ? -W / 2 + e - 0.001 : e / 2 - 0.001, s < 0 ? -e / 2 + 0.001 : W / 2 - e + 0.001, h + e - 0.001, H - 0.021, zF + 0.003, new Array(n).fill(1), c.teinte ?? TEINTES.laque, matiereDeFacade(c), true);
 };
 
 /** LE MIROIR SUR PIED : une glace arrondie en haut, penchée sur sa béquille. */
@@ -445,20 +472,9 @@ const frigoEncastre: Fabrique = (a, g, c) => {
   }
 };
 
-/** LE CONGÉLATEUR ARMOIRE : une seule porte blanche, son afficheur bleu en haut. */
+/** LE CONGÉLATEUR ARMOIRE : une seule porte blanche, son afficheur et son flocon en haut. */
 const congelateur: Fabrique = (a, { W, D, H }, c) => {
-  const corps = c.teinte ?? TEINTES.laque;
-  const zF = -D / 2 + 0.035;
-  a.boite(-W / 2, W / 2, 0.02, H, zF + 0.05, D / 2, 'laque', corps, { r: 0.01, seg: 1, sans: ['bas'] });
-  a.boite(-W / 2 + 0.01, W / 2 - 0.01, 0, 0.06, zF + 0.055, D / 2 - 0.02, 'noir', TEINTES.anthracite);
-  a.boite(-W / 2, W / 2, 0.06, H - 0.12, zF, zF + 0.045, 'laque', corps, { r: 0.012, seg: 1 });
-  a.boite(-W / 2, W / 2, H - 0.115, H, zF, zF + 0.05, 'laque', corps, { r: 0.012, seg: 1, sans: ['arriere'] });
-  a.boite(-0.12, 0.12, H - 0.08, H - 0.035, zF - 0.002, zF + 0.002, 'ecran', TEINTES.ecran, { sans: ['arriere'] });
-  // Le flocon : trois traits croisés, la seule marque d'un froid qui gèle.
-  a.avec(deplacer(0, H - 0.0575, zF - 0.004), () => {
-    for (let k = 0; k < 3; k++) a.avec(tourner('z', (k * Math.PI) / 3), () => a.boite(-0.014, 0.014, -0.0016, 0.0016, 0, 0.001, 'papier', ENCRE.bleu, { sans: ['arriere'] }));
-  });
-  poignee(a, W / 2 - 0.05, H * 0.6, zF, Math.min(0.5, H * 0.35), true);
+  refrigerateur(a, { W, D, H }, { ...c, teinte: c.teinte ?? TEINTES.laque, modele: 'congelateur' });
 };
 
 /** L'ÉVIER DOUBLE : deux cuves, un égouttoir, un seul mitigeur (voir `evierDeCuisine`). */
@@ -614,7 +630,7 @@ const meridienne: Fabrique = (a, { W, D, H }, c) => {
   pieds(a, [-W / 2 + 0.1, W / 2 - 0.1], [-D / 2 + 0.09, D / 2 - 0.09], 0, 0.14, 0.02, 0.012, 'bois', TEINTES.noyer);
   const hS = Math.min(0.45, H * 0.56);
   a.boite(-W / 2 + 0.03, W / 2, 0.14, hS - 0.13, -D / 2, D / 2 - 0.02, mat, tissu, { r: [0.06, 0.03, 0.06], seg: 3 });
-  a.coussin(-W / 2 + 0.16, W / 2 - 0.004, hS - 0.14, hS + 0.015, -D / 2 + 0.004, D / 2 - 0.12, 'y', mat, tissu, { bord: 0.1, coin: 0.05, dos: true });
+  a.coussin(-W / 2 + 0.16, W / 2 - 0.004, hS - 0.14, hS + 0.015, -D / 2 + 0.004, D / 2 - 0.12, 'y', mat, tissu, { bord: 0.1, coin: 0.05, dos: true, couture: true });
   // Le dossier au bout, haut ; celui du mur, plus bas, qui meurt vers les pieds.
   a.boite(-W / 2, -W / 2 + 0.17, 0.14, H, -D / 2, D / 2, mat, tissu, { r: [0.075, 0.08, 0.075], seg: 4, sans: ['bas'] });
   a.boite(-W / 2 + 0.1, W * 0.12, 0.2, H * 0.84, D / 2 - 0.15, D / 2, mat, tissu, { r: [0.07, 0.07, 0.065], seg: 4, sans: ['bas'] });
@@ -1042,9 +1058,9 @@ function patere(a: Atelier, x: number, y: number, z: number, long: number, bois:
   a.tube([x, y, z], [x, y + 0.012, z - long], 0.009, 0.013, 'bois', bois, { seg: 10, bouts: 'haut' });
 }
 /** Un manteau pendu : des épaules, un corps, deux manches. */
-function manteau(a: Atelier, x: number, y: number, z: number, h: number, couleur: string) {
-  a.boite(x - 0.13, x + 0.13, y - h, y, z - 0.11, z, 'tissu', couleur, { r: [0.07, 0.09, 0.05], seg: 3 });
-  for (const s of [-1, 1]) a.avec(tourner('z', s * 0.09, [x + s * 0.1, y - 0.05, 0]), () => a.boite(x + s * 0.135 - 0.042, x + s * 0.135 + 0.042, y - h * 0.82, y - 0.035, z - 0.095, z - 0.015, 'tissu', couleur, { r: [0.04, 0.05, 0.038] }));
+export function manteau(a: Atelier, x: number, y: number, z: number, h: number, couleur: string, l = 1) {
+  a.boite(x - 0.13 * l, x + 0.13 * l, y - h, y, z - 0.11, z, 'tissu', couleur, { r: [0.07, 0.09, 0.05], seg: 3 });
+  for (const s of [-1, 1]) a.avec(tourner('z', s * 0.09, [x + s * 0.1 * l, y - 0.05, 0]), () => a.boite(x + (s * 0.135 - 0.042) * l, x + (s * 0.135 + 0.042) * l, y - h * 0.82, y - 0.035, z - 0.095, z - 0.015, 'tissu', couleur, { r: [0.04, 0.05, 0.038] }));
 }
 
 /** LE VESTIAIRE D'ENTRÉE : panneau à patères, banc, chaussures dessous. */
@@ -1486,7 +1502,11 @@ const voiture: Fabrique = (a, { W, D, H }, c) => {
     }
     a.boite(s < 0 ? -b - 0.001 : b * 0.93, s < 0 ? -b * 0.93 : b + 0.001, H * 0.12, H * 0.225, zAv + R, zAr - R, 'noir', TEINTES.anthracite, { r: 0.012 });
     // L'optique fine, son feu derrière, le rétroviseur, les poignées.
-    a.boite(s < 0 ? -b * 0.85 : b * 0.5, s < 0 ? -b * 0.5 : b * 0.85, H * 0.5, H * 0.56, -D * 0.4985, -D * 0.465, 'papier', TEINTES.linge, { r: 0.008 });
+    a.boite(s < 0 ? -b * 0.8 : b * 0.46, s < 0 ? -b * 0.46 : b * 0.8, H * 0.535, H * 0.553, -D * 0.5, -D * 0.47, 'papier', TEINTES.linge, { sans: ['arriere'] });
+    // Le joint du capot, qui suit sa courbe : sans lui, l'avant n'était qu'un savon.
+    const capot = [1, 2, 3, 4].map((j) => profil[j]).map(([z, y, , l]): V3 => [s * 0.62 * b * l, H * y + 0.0025, z * (D - 0.03)]);
+    const ciel = capot.map((): V3 => [0, 1, -0.2]);
+    a.bande(capot.map(([x, y, z]): V3 => [x - 0.0045, y, z]), capot.map(([x, y, z]): V3 => [x + 0.0045, y, z]), ciel, ciel, 'noir', TEINTES.anthracite, false);
     a.boite(s < 0 ? -W / 2 : b * 0.88, s < 0 ? -b * 0.88 : W / 2, H * 0.7, H * 0.775, -D * 0.2, -D * 0.17, 'laque', teinte, { r: 0.02, seg: 2 });
     /*
       LES JOINTS DES PORTES, qui suivent le galbe du flanc : sans eux, la caisse était d'un seul bloc.
@@ -1499,8 +1519,10 @@ const voiture: Fabrique = (a, { W, D, H }, c) => {
     }
     for (const z of [0.0, 0.21]) a.boite(s < 0 ? -b - 0.006 : b * 0.98, s < 0 ? -b * 0.98 : b + 0.006, H * 0.585, H * 0.6, z * D, z * D + 0.15, 'laque', teinte, { sans: ['arriere'] });
   }
-  a.boite(-b * 0.5, b * 0.5, H * 0.525, H * 0.553, -D * 0.4982, -D * 0.47, 'noir', TEINTES.noir, { sans: ['arriere'] });
-  a.boite(-b * 0.62, b * 0.62, H * 0.2, H * 0.33, -D * 0.4995, -D * 0.47, 'noir', TEINTES.noir, { r: 0.02 });
+  // Le bandeau de verre fumé d'une voiture d'aujourd'hui, ses deux feux en trait ; dessous, la prise d'air et sa lame.
+  a.boite(-b * 0.86, b * 0.86, H * 0.49, H * 0.566, -D * 0.4985, -D * 0.455, 'ecran', TEINTES.hublot, { r: 0.016, sans: ['arriere'] });
+  a.boite(-b * 0.7, b * 0.7, H * 0.19, H * 0.345, -D * 0.4995, -D * 0.47, 'noir', TEINTES.noir, { r: 0.02, sans: ['arriere'] });
+  a.boite(-b * 0.66, b * 0.66, H * 0.25, H * 0.262, -D * 0.5, -D * 0.49, 'noir', tonDe(TEINTES.anthracite, 1.5), { sans: ['arriere'] });
   a.boite(-b * 0.82, b * 0.82, H * 0.585, H * 0.612, D * 0.47, D * 0.4985, 'laque', ROUGE, { r: 0.008 });
   a.boite(-b * 0.75, b * 0.75, H * 0.2, H * 0.3, D * 0.47, D * 0.4995, 'noir', TEINTES.anthracite, { r: 0.02 });
   a.boite(-0.26, 0.26, H * 0.42, H * 0.49, D * 0.49, D * 0.4999, 'papier', TEINTES.linge, { r: 0.004 });
