@@ -121,6 +121,7 @@ const rangDuDessin = (o: { category?: string }) => (o.category === 'tapis' ? 0 :
 /** Le meuble choisi passe devant ; ce qui est posé dessus, devant lui. */
 const passeDevant = (id: string, devant: string | null | undefined, porteur: string | undefined) => (!devant ? 0 : id === devant ? 1 : porteur === devant ? 2 : 0);
 import { markColor } from '../geometry/schema';
+import { tapisCaches } from '../geometry/compagnons';
 import { porteurs } from '../geometry/posesSurMeubles';
 import { faceDeLaPile, nomDansLaPile, nomsDeLaPile, posesDeLaPile, pileDuMeuble, type BoiteDeFace } from '../geometry/empiles';
 import { PileDeFace } from './PileDeFace';
@@ -5092,6 +5093,12 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   const solDuPlan = useMemo(() => solDesMurs(walls), [walls]);
   /** La lampe se dessine par-dessus son chevet (voir `posesSurMeubles`). */
   const portesPar = useMemo(() => porteurs(objects, solDuPlan), [objects, solDuPlan]);
+  /** Le tapis de bain passé sous sa douche agrandie : par-dessus hors de l'image partagée ; cerné, en Édition, avec ceux qu'on demande de glisser. */
+  const caches = useMemo(() => (pleinCadre ? new Set<string>() : tapisCaches(objects)), [pleinCadre, objects]);
+  const aGlisser = useMemo(
+    () => new Set([...(retenuPar?.ids ?? []), ...(editable ? [...caches].filter((id) => id !== selectedObjectId) : [])]),
+    [retenuPar, caches, selectedObjectId, editable],
+  );
   const nomsDesMeubles = useMemo(
     () => new Map(objects.map((o) => [o.id, nomDansLaPile(o, objects, solDuPlan, toutesLesPieces)])),
     [objects, solDuPlan, toutesLesPieces],
@@ -5670,6 +5677,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           .sort((a, b) => Number(portesPar.has(a.id)) - Number(portesPar.has(b.id)))
           .sort((a, b) => rangDuDessin(a) - rangDuDessin(b))
           .sort((a, b) => passeDevant(a.id, devant, portesPar.get(a.id)) - passeDevant(b.id, devant, portesPar.get(b.id)))
+          .sort((a, b) => Number(caches.has(a.id)) - Number(caches.has(b.id)))
           /*
             LE MEUBLE TENU SE DESSINE EN VOL — voir `SuitLeDoigt`. À sa
             place dans l'ordre du dessin : il ne passe ni devant ni
@@ -5682,7 +5690,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           ))}
       </>
     );
-  }, [objects, mTraits, dessinerMeuble, devant, portesPar]);
+  }, [objects, mTraits, dessinerMeuble, devant, portesPar, caches]);
 
   /*
     CEUX QUI RETIENNENT LA MESURE, CERNÉS DE ROUGE — tranché par les
@@ -5691,9 +5699,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     sous le meuble choisi.
   */
   const coucheDuRetenu =
-    mTraits && showFurniture && retenuPar
+    mTraits && showFurniture && aGlisser.size > 0
       ? meublesDuNiveau
-          .filter((o) => retenuPar.ids.includes(o.id))
+          .filter((o) => aGlisser.has(o.id))
           .map((meuble) => (
             <SuitLeDoigt
               key={meuble.id}
@@ -7094,7 +7102,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       }
     // Ni sur les meubles cernés de rouge : « 1,02 m » en cachait un coin.
     for (const x of meublesDuNiveau)
-      if (retenuPar?.ids.includes(x.id)) {
+      if (aGlisser.has(x.id)) {
         const e = footprintOf(x, partOf, facesPlan);
         const q = mapping.toPx({ x: e.cx, z: e.cz });
         const [cos, sin] = [Math.abs(Math.cos(e.yaw + view.rot)), Math.abs(Math.sin(e.yaw + view.rot))];
@@ -8296,9 +8304,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           */}
           {selectedObjectId &&
             showFurniture &&
-            retenuPar?.glisser &&
+            (retenuPar?.glisser || caches.size > 0) &&
             meublesDuNiveau
-              .filter((o) => retenuPar.ids.includes(o.id))
+              .filter((o) => aGlisser.has(o.id) && (retenuPar?.glisser || caches.has(o.id)))
               .map((meuble) => (
                 <SuitLeDoigt
                   key={`retient-${meuble.id}`}

@@ -128,6 +128,29 @@ export const MAL_MIS = 0.5;
 /** Et de là, on le dit : un tapis passé sous un meuble ne se voit plus. */
 export const A_DIRE = 0.25;
 
+/**
+ * LE TAPIS QU'ON NE VOIT PLUS : couvert à plus du tiers. L'app demande de le
+ * glisser ailleurs ; le plan le montre donc par-dessus, et le doigt l'attrape.
+ */
+export function tapisCaches(objets: readonly ObjectData[]): Set<string> {
+  const caches = new Set<string>();
+  for (const o of objets) {
+    if (o.modele !== 'tapisBain') continue;
+    const bas = o.transform[13] - o.height / 2;
+    const dessus = objets.filter((x) => x.id !== o.id && !SUIT.test(x.modele ?? '') && x.height > 0.05 && Math.abs(x.transform[13] - x.height / 2 - bas) < 0.6);
+    let n = 0;
+    for (let i = 0; i < 8; i++)
+      for (let k = 0; k < 8; k++) {
+        const [u, v] = [((i + 0.5) / 8 - 0.5) * o.width, ((k + 0.5) / 8 - 0.5) * o.depth];
+        const [c, s] = [Math.cos(capDe(o)), Math.sin(capDe(o))];
+        const p = { x: o.transform[12] + u * c - v * s, z: o.transform[14] + u * s + v * c };
+        if (dessus.some((x) => { const q = chez(x, p); return Math.abs(q.x) < x.width / 2 && Math.abs(q.z) < x.depth / 2; })) n++;
+      }
+    if (n > 24) caches.add(o.id);
+  }
+  return caches;
+}
+
 /** Ses cotes devant ce bain : au catalogue, le rideau fait sa largeur, la paroi tient sur son bord. */
 function aSaMesure(o: ObjectData, p: ObjectData): ObjectData {
   const item = o.modele === 'tapisBain' ? undefined : catalogItem(o.modele ?? '');
