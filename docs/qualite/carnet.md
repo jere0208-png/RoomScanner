@@ -122,6 +122,15 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 - **Tranché (80)** : une longueur tapée pousse la voisine, comme « Cotes ». **À voter** : le bout d'une cloison tracé hors des façades reste dehors.
 - **Reste** : réglé, voir « Hasard net » ci-dessous.
 
+### Un seul mur, où reprendre (`tour8/un-seul-mur`, 02/01/2027)
+- **Règle** : un mur va d'un angle de la pièce à l'autre. Porte, pièce accolée, cloison en T derrière : rien ne le coupe. Rangé en morceaux comme avant (`x`, `x#1`) ; `src/geometry/murEntier.ts` est le seul à dire le mur entier, et il lui faut la pièce d'où on regarde.
+- **Écrire dessus** : `surLeMur` (poser, glisser : le geste voit un seul trait, chaque chose retourne sur son morceau), `surChaqueMorceau` (type, hauteur, retirer), `bougerLeMur`, `coterLeMurEntier`, `setEpaisseurDuMur`. Un geste neuf qui prend un `wallId` seul refait le défaut.
+- **Une partie** : mode demandé (`partieDe`), avec les boutons d'avant ; jamais obtenu en touchant.
+- **Refus** : un geste qui ouvrirait une pièce ou sortirait une porte de son mur ne fait rien, et l'app le dit (`sansRienOuvrir`). Au hasard, un geste sur dix environ, presque tous sur des relevés.
+- **Leçon** : tenir le mur entier sans ses prises, le temps d'un geste, fait glisser la prise du morceau qui lui prête son nom. Le plan prêté doit tout porter.
+- **Reste** : sur un relevé de biais, bouger un mur peut encore faire un décroché chez la voisine (`moveWall` glisse hors d'équerre). Rien n'a tourné sur un iPhone.
+- **À voter** : à la longueur tapée, des WC calés dans le coin qui bouge s'élargissent ; ils pourraient garder leur taille et se décaler.
+
 ### Huit choix votés, où reprendre (`tour8/votes-76-87`, 02/01/2027)
 - **80, longueur tapée** (`pousserLaLigne`, `scanStore`) : toute la ligne du refend avance, tout ce qui est au-delà part d'un bloc ; sinon pièce par pièce comme « Cotes » ; sinon l'ancienne règle, et l'app nomme la pièce qui cède. Jamais poussé : un plan de biais, une pièce enveloppée par une autre (studio), une pièce tenue par un passage.
 - **77** (`prolongerCeluiDessous`) : le mur libre posé sur un refend disparaît, le refend s'allonge. À dix centimètres, c'est un doublage : il reste. Là où une cloison arrive de l'autre côté, le mur reste en deux tronçons (un seul rendait les surfaces fausses), et l'app dit « 4,50 m en tout : une cloison coupe ce mur en deux. »

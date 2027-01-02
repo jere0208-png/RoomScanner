@@ -90,7 +90,7 @@ describe('retirer un retour', () => {
 
   it('le bandeau du retour offre « Retirer »', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'screens', 'ResultScreen.tsx'), 'utf8');
-    const bandeau = src.slice(src.indexOf('`retour · ${fr(mur.height, 2)}'), src.indexOf("{vue === '2d' && mesurant"));
+    const bandeau = src.slice(src.indexOf('`une partie · ${fr(mur.height, 2)}'), src.indexOf("{vue === '2d' && mesurant"));
     expect(bandeau).toContain("useScanStore.getState().retirerUnRetour(mur.id, pier.t0, pier.t1)");
     expect(bandeau).toContain("label: 'Retirer'");
   });

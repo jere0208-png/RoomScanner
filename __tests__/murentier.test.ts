@@ -12,6 +12,7 @@ import { buildScanPdf } from '../src/export/pdf';
 import { combienDeMurs, murEntier, longueurDuMur, pansDuMur, pieceTouchee, memeMur } from '../src/geometry/murEntier';
 import { niveauDe, pointOnSeg, roomParts, segLength, type Pt } from '../src/geometry/floorplan';
 import { useScanStore } from '../src/store/scanStore';
+import { useAstuce } from '../src/ui/astuce';
 import { PRETS, RELEVES, hasard } from '../tools/epreuves/plansReleves';
 
 const st = () => useScanStore.getState();
@@ -184,6 +185,16 @@ describe('ce qu’on pose sur le mur entier', () => {
     expect(Math.abs(xs[1] - xs[0])).toBeGreaterThan(L - 0.6);
     while (st().canUndo && geometrie() !== avant) st().undo();
     expect(geometrie()).toBe(avant);
+    // La porte trouve la place libre de la façade, à côté de celle du WC.
+    const p = st().surLeMur(e.mur.id, bureau, (la) => la.addOpening(e.mur.id, 'door'))!;
+    const o = st().openings.find((x) => x.id === p)!;
+    const bords = (x: { a: Pt; b: Pt }) => [Math.min(x.a.x, x.b.x), Math.max(x.a.x, x.b.x)];
+    const autres = st().openings.filter((x) => x.id !== p && Math.abs(x.a.z - o.a.z) < 0.01 && Math.abs(x.b.z - o.b.z) < 0.01);
+    expect(autres.length).toBeGreaterThan(0);
+    for (const x of autres) expect(bords(x)[0] >= bords(o)[1] || bords(x)[1] <= bords(o)[0]).toBe(true);
+    expect(e.ids.some((id) => st().walls.some((w) => w.id === id && bords(o)[0] >= bords(w)[0] && bords(o)[1] <= bords(w)[1]))).toBe(true);
+    st().undo();
+    expect(geometrie()).toBe(avant);
     const c = st().surLeMur(e.mur.id, bureau, (la) => la.ajouterCaisson(e.mur.id, bureau))!;
     expect(st().objects.find((o) => o.id === c)!.width).toBeCloseTo(longueurDuMur(st().walls, e, parts()), 2);
     st().undo();
@@ -213,12 +224,23 @@ describe('la longueur, le dossier, le tableur', () => {
       expect(geometrie()).toBe(avant);
     }
     st().coterLeMurEntier(id, 3, bureau);
+    expect(JSON.stringify(useAstuce.getState())).toContain('Entrée change aussi de taille.');
     expect(longueurDuMur(st().walls, murEntier(st().walls, parts(), id, bureau)!, parts())).toBeCloseTo(3, 2);
     expect([combien(bureau), combien(wc), parts().every((p) => p.surface?.exact)]).toEqual([4, 4, true]);
     expect(Math.min(...mursDe('Bureau').flatMap((w) => [w.a.x, w.b.x]))).toBeCloseTo(0, 3);
     expect(dedans(piece('Salle d’eau'))).toEqual(sdb);
     st().undo();
     expect(geometrie()).toBe(avant);
+  });
+
+  it('l’entrée cède et le WC du coin s’élargit : dit, pas seulement fait', () => {
+    st().ouvrirExemple();
+    const wc = st().poserUnePiece(1.4, 1, 'WC', { mur: 'sud#2' })!;
+    st().arreterPiece(wc);
+    const avant = dedans(wc).aire;
+    st().coterLeMurEntier('sud#2', 3, piece('Bureau'));
+    expect(dedans(wc).aire).toBeGreaterThan(avant + 0.1);
+    expect(JSON.stringify(useAstuce.getState())).toContain('Les pièces voisines changent aussi de taille.');
   });
 
   it('au dossier, la façade du bureau a une seule feuille, à sa longueur ; au tableur, quatre murs', () => {

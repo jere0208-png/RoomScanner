@@ -6528,6 +6528,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             const walls = recouper(st.walls, long, e, { x: 0, z: 0 }, new Set());
             if (walls) {
               rendreSesMorceaux(st, walls, e);
+              // Accolée à lui, une pièce s'est élargie avec lui : ça se dit.
+              const accolees = st.rooms.filter((r) => r.id !== e.piece && r.wallIds?.some((x) => e.ids.includes(x))).map((r) => r.id);
+              resteSurPlace = [...new Set([...resteSurPlace, ...accolees])];
               // Ses prises se comptent sur le mur entier : sur leur seul morceau, l'une d'elles glissait de toute la différence.
               let de = 0;
               const neuf = { ...e, morceaux: e.morceaux.map((m) => ({ ...m, de, a: (de += segLength(walls.find((x) => x.id === m.id)!)) })) };
