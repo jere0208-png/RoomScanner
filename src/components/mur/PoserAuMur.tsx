@@ -55,6 +55,7 @@ import type { CadreDuMur } from '../../geometry/vueDuMur';
 import { phraseDeLaChute, phraseDeLaPose, phraseDuRetrait } from '../../store/libelleDuGeste';
 import { useScanStore } from '../../store/scanStore';
 import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../../theme';
+import { largeurDuMot } from '../../ui/feuilleDuPlan';
 import { annoncer } from '../../ui/annoncer';
 import { useAstuce } from '../../ui/astuce';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE } from '../../ui/habillage';
@@ -1003,6 +1004,8 @@ function lieu(a: Aimant, p: Pose, main?: Main): number {
 /** Ce qu'une carte dit de sa taille. */
 const coteDe = (i: CatalogItem) => (i.key === ARTICLE ? 'À composer' : ecartEnClair(i.w));
 const H_TITRE = 36;
+const CORPS_DU_NOM = 13;
+const LIGNE_DU_NOM = 16;
 /** Une carte : sa vignette, deux lignes de texte, son air. */
 const hCarte = (grossi: number) => Math.round(82 + 36 * grossi);
 type Ligne = { rayon: number; titre?: string; articles?: CatalogItem[]; h: number; y: number };
@@ -1026,7 +1029,8 @@ function Tiroir({ titre, rayons, depart, bas, haut, onChoisir, onFermer }: {
   const s = getStyles(useTheme());
   const { width, fontScale } = useWindowDimensions();
   const grossi = Math.min(fontScale, PLAFOND_BARRE);
-  const parLigne = Math.max(3, Math.floor((width - 32 + 10) / 128));
+  // En gros caractères, deux larges valent mieux que trois où « Bibliothèque » se casse.
+  const parLigne = Math.max(grossi > 1.05 ? 2 : 3, Math.floor((width - 32 + 10) / (128 * grossi)));
   const largeur = Math.floor((width - 32 - 10 * (parLigne - 1)) / parLigne);
   const h = hCarte(grossi) + 10;
   const lignes = useMemo(() => {
@@ -1038,10 +1042,15 @@ function Tiroir({ titre, rayons, depart, bas, haut, onChoisir, onFermer }: {
     };
     rayons.forEach((r, rayon) => {
       ajouter({ rayon, titre: r.nom, h: H_TITRE });
-      for (let i = 0; i < r.articles.length; i += parLigne) ajouter({ rayon, articles: r.articles.slice(i, i + parLigne), h });
+      for (let i = 0; i < r.articles.length; i += parLigne) {
+        const articles = r.articles.slice(i, i + parLigne);
+        // Un nom se lit entier : sa rangée prend une ligne de plus, les autres restent basses.
+        const long = articles.some((a) => largeurDuMot(a.label) * CORPS_DU_NOM * grossi > largeur - 14);
+        ajouter({ rayon, articles, h: h + (long ? Math.round(LIGNE_DU_NOM * grossi) : 0) });
+      }
     });
     return out;
-  }, [rayons, parLigne, h]);
+  }, [rayons, parLigne, h, largeur, grossi]);
   const debut = Math.max(0, rayons.findIndex((r) => r.articles.some((i) => i.key === depart)));
   const [rayon, setRayon] = useState(debut);
   const liste = useRef<FlatList<Ligne>>(null);
@@ -1107,7 +1116,7 @@ function Tiroir({ titre, rayons, depart, bas, haut, onChoisir, onFermer }: {
               {l.articles!.map((i) => (
                 <Presse key={i.key} style={[s.article, { width: largeur, height: l.h - 10 }]} accessibilityRole="button" accessibilityLabel={`${i.label}, ${coteDe(i)}`} onPress={() => onChoisir(i)}>
                   <VignetteMeuble objet={{ id: i.key, category: i.category, modele: i.key, width: i.w, depth: i.d, height: i.h }} largeur={92} hauteur={60} />
-                  <Text style={s.articleNom} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>{i.label}</Text>
+                  <Text style={s.articleNom} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>{i.label}</Text>
                   <Text style={s.articleCote} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>{coteDe(i)}</Text>
                 </Presse>
               ))}
@@ -1163,8 +1172,8 @@ const getStyles = themedStyles((c: Palette) =>
     rayonTextePris: { color: '#FFFFFF' },
     rayonTitre: { color: c.inkSoft, fontSize: 14, fontWeight: '700', paddingHorizontal: 18, paddingTop: 8 },
     articles: { flexDirection: 'row', paddingHorizontal: 16, gap: 10 },
-    article: { borderRadius: radius.md, borderWidth: 1, borderColor: c.line, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 6 },
-    articleNom: { color: c.ink, fontSize: 13, fontWeight: '600', marginTop: 2 },
+    article: { borderRadius: radius.md, borderWidth: 1, borderColor: c.line, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4 },
+    articleNom: { color: c.ink, fontSize: CORPS_DU_NOM, lineHeight: LIGNE_DU_NOM, fontWeight: '600', textAlign: 'center', marginTop: 2 },
     articleCote: { color: c.inkSoft, fontSize: 12.5 },
   }),
 );
