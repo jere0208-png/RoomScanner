@@ -13,15 +13,19 @@ export const regie = {
   levee: (cle, k, solY) => poser(cle, 'levee', { k, solY }),
   passer: (cle, poses, kVers, pivot, duree, repart, fini) => { const v = vues.get(cle); if (v) v.passer(poses, kVers, pivot, duree, repart, fini); else setTimeout(() => fini(false), 0); },
   // Les objets tenus : un nœud chacun, comme `RoomScanVisite.tenir`.
-  tenir: (cle, id, flux, place) => vues.get(cle)?.tenir(id, flux, place), bouger: (cle, id, place) => vues.get(cle)?.bouger(id, place),
-  lacher: (cle, id) => vues.get(cle)?.lacher(id), estomper: (cle, ids, opacite, duree) => vues.get(cle)?.estomper(ids, opacite, duree),
+  tenir: (cle, ...a) => quandElleEstLa(cle, 'tenir', a), bouger: (cle, ...a) => quandElleEstLa(cle, 'bouger', a),
+  lacher: (cle, ...a) => quandElleEstLa(cle, 'lacher', a), estomper: (cle, ...a) => quandElleEstLa(cle, 'estomper', a),
 };
+/** `RoomScanVisite.quandElleEstLa` : pris en main avant que la vue soit montée, l'objet l'attend. */
+let gestes = null;
+function quandElleEstLa(cle, quoi, a) { const vue = vues.get(cle); if (gestes?.cle === cle) gestes.suite.push([quoi, a]); else if (vue) vue[quoi](...a); else gestes = { cle, suite: [[quoi, a]] }; }
+function rattraper(cle) { if (gestes?.cle !== cle) return; const { suite } = gestes; gestes = null; for (const [quoi, a] of suite) vues.get(cle)?.[quoi](...a); }
 function poser(cle, quoi, v) { const vue = vues.get(cle); if (vue) vue[quoi](v); else attente.set(cle, { ...attente.get(cle), [quoi]: v }); }
 
 export function RoomScanVisite(p) {
   const hote = React.useRef(null); const vue = React.useRef(null);
   React.useEffect(() => {
-    const v = (vue.current = creer(hote.current)); if (p.cle) { vues.set(p.cle, v); for (const [q, x] of Object.entries(attente.get(p.cle) || {})) v[q](x); }
+    const v = (vue.current = creer(hote.current)); if (p.cle) { vues.set(p.cle, v); for (const [q, x] of Object.entries(attente.get(p.cle) || {})) v[q](x); setTimeout(() => rattraper(p.cle), 0); }
     window.essai.vue3d = v; (window.essai.vues3d = window.essai.vues3d || []).push(v);
     return () => { if (p.cle) vues.delete(p.cle); v.fin(); };
   }, []);
@@ -82,6 +86,8 @@ function creer(hote) {
         const k = Math.max(0.001, Math.min(1, kDe + (kVers - kDe) * v(0))); groupe.scale.y = k; groupe.position.y = pivot * (1 - k);
         orb = ecart.map((e, j) => v(j + 1) + e * (1 - t) * (1 - t)); dessiner(); if (t < 1) requestAnimationFrame(image); else requestAnimationFrame(() => fini(true)); };
       requestAnimationFrame(image); },
+    /** Ce que le lot laisse de côté et que personne ne tient : ces objets ne sont nulle part. Toujours vide. */
+    perdus: () => ((props && props.hors) || []).filter((id) => id !== 'mur' && !tenus.has(id)),
     donnees: () => props && { maillage: props.maillage, orientes: props.orientes, ecorche: props.ecorche, legers: props.legers, sols: props.sols, meubles: props.meubles, aretes: props.aretes, baies: props.baies, foyers: props.foyers, fond: props.fond, orbite: orb },
     fin() { this.finie = true; r.dispose(); hote.innerHTML = ''; } };
 }

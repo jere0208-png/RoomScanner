@@ -418,10 +418,33 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     leveesEnAttente[cle] = (levee, solY)
   }
 
+  /*
+    UN OBJET TENU AVANT LA VUE L'ATTEND AUSSI. Un mur touché dans « Décorer » depuis le
+    plan, juste après une idée posée : la maquette se monte neuve, et la main arrivait
+    avant elle. L'ordre se perdait sans un mot, `meubles` arrivait sans lui, et le
+    tableau n'était nulle part (superviseur, 02/01/2027).
+  */
+  private static var gestesEnAttente: (cle: String, gestes: [(RoomScanVisite) -> Void])?
+
+  /// Tout de suite si la vue est là ; sinon à son arrivée, dans l'ordre. Un seul mur à la fois : une clé neuve chasse l'ancienne.
+  static func quandElleEstLa(_ cle: String, _ geste: @escaping (RoomScanVisite) -> Void) {
+    if gestesEnAttente?.cle == cle {
+      gestesEnAttente?.gestes.append(geste)
+    } else if let vue = parCle(cle) {
+      geste(vue)
+    } else {
+      gestesEnAttente = (cle, [geste])
+    }
+  }
+
   private static func appliquerEnAttente(_ cle: String, a vue: RoomScanVisite) {
     if let c = camerasEnAttente.removeValue(forKey: cle) { vue.poserCamera(c) }
     if let o = orbitesEnAttente.removeValue(forKey: cle) { vue.poserOrbite(o) }
     if let l = leveesEnAttente.removeValue(forKey: cle) { vue.poserLevee(l.0, solY: l.1) }
+    if let g = gestesEnAttente, g.cle == cle {
+      gestesEnAttente = nil
+      for geste in g.gestes { geste(vue) }
+    }
   }
 
   /*
@@ -1544,6 +1567,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let choix: Rendu
     /// Les objets tenus à part, absents de `meubles`.
     let hors: Set<String>
+    /// Le rang du dernier ordre reçu au départ : ce qu'on a pris en main depuis n'est pas à rendre.
+    let rang: Int
     /// Encore à plat sous le plan : personne ne la regarde, l'ombre peinte vient avec le reste.
     let endormie: Bool
   }
@@ -1570,6 +1595,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     var meubles: [SCNNode]?
     /// Ceux que `meubles` ne contient pas.
     var hors: Set<String> = []
+    var rang = 0
     var dehors: UIImage?
   }
 
@@ -1588,7 +1614,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
       sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, foyers: fFoyers, jardin: jardin,
       textures: textures.map { $0 as String },
-      choix: choix, hors: Set(hors.map { $0 as String }), endormie: levee.floatValue < 0.01)
+      choix: choix, hors: Set(hors.map { $0 as String }), rang: ordreDesPlaces, endormie: levee.floatValue < 0.01)
     journal.noter("commandee \(cle)")
     // Une boîte faible, capturée telle quelle : la file ne la lit jamais (voir plus haut).
     weak var vue = self
@@ -1683,6 +1709,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     if c.sale.contains(.meubles) {
       o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, ambres: cuit?.ambres ?? [], soleil: cuit?.soleil, choix: c.choix, ombrePortee: c.baies.isEmpty)
       o.hors = c.hors
+      o.rang = c.rang
     }
     return o
   }
@@ -1750,7 +1777,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         if noeud.name == Self.NOEUD_LISERE { noeud.geometry?.materials = [matiereContour] }
         gMeubles.addChildNode(noeud)
       }
-      rendreLesTenus(hors: o.hors)
+      rendreLesTenus(hors: o.hors, rang: o.rang)
     }
     placerLesJours()
     if !premiereAnnoncee && !gBati.childNodes.isEmpty {
@@ -2054,6 +2081,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     var suite: (flux: [Float], place: [Float], ordre: Int)?
     /// Le rang de la dernière place posée : un maillage plus ancien ne la reprend pas.
     var ordre = 0
+    /// Le rang où on l'a pris en main, la dernière fois.
+    var pris = 0
     /// Ses matières, tant que ses groupes ne changent pas : une planche étirée garde son bois.
     var signature: [Float] = []
   }
@@ -2069,6 +2098,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     ordreDesPlaces += 1
     let t = tenus[id] ?? Tenu()
     tenus[id] = t
+    t.pris = ordreDesPlaces
     t.suite = (flux, place, ordreDesPlaces)
     batirLeTenu(id, t)
   }
@@ -2185,11 +2215,17 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     if premiereAnnoncee { vue.setNeedsDisplay() } else { reveiller(0.2) }
   }
 
-  /// Un lot complet vient d'être accroché : il contient ce qu'on tenait, tel qu'on l'a laissé.
-  private func rendreLesTenus(hors: Set<String>) {
+  /**
+    Un lot complet vient d'être accroché : il contient ce qu'on tenait, tel qu'on l'a laissé.
+    Parti AVANT qu'on prenne un objet en main (la pièce se rebâtit encore, on touche un mur),
+    il ne le reprend pas : le lot suivant arrive sans lui, et il n'était plus nulle part.
+  */
+  private func rendreLesTenus(hors: Set<String>, rang: Int) {
     guard hors.isEmpty else { return }
-    for t in tenus.values { t.noeud.removeFromParentNode() }
-    tenus.removeAll()
+    for (id, t) in tenus where t.pris <= rang {
+      t.noeud.removeFromParentNode()
+      tenus.removeValue(forKey: id)
+    }
   }
 
   // ------------------------------------------------------------- meubles
@@ -3472,22 +3508,23 @@ final class RoomScanVisiteRegie: NSObject {
   @objc func tenir(_ cle: String, objet: String, flux: [NSNumber], place: [NSNumber]) {
     let f = flux.map { $0.floatValue }
     let p = place.map { $0.floatValue }
-    DispatchQueue.main.async { RoomScanVisite.parCle(cle)?.tenir(objet, flux: f, place: p) }
+    DispatchQueue.main.async { RoomScanVisite.quandElleEstLa(cle) { $0.tenir(objet, flux: f, place: p) } }
   }
 
   @objc func bouger(_ cle: String, objet: String, place: [NSNumber]) {
     let p = place.map { $0.floatValue }
-    DispatchQueue.main.async { RoomScanVisite.parCle(cle)?.bouger(objet, place: p) }
+    DispatchQueue.main.async { RoomScanVisite.quandElleEstLa(cle) { $0.bouger(objet, place: p) } }
   }
 
   @objc func lacher(_ cle: String, objet: String) {
-    DispatchQueue.main.async { RoomScanVisite.parCle(cle)?.lacher(objet) }
+    DispatchQueue.main.async { RoomScanVisite.quandElleEstLa(cle) { $0.lacher(objet) } }
   }
 
   @objc func estomper(_ cle: String, objets: [String], opacite: NSNumber, duree: NSNumber) {
     DispatchQueue.main.async {
-      RoomScanVisite.parCle(cle)?.estomper(
-        objets, opacite: CGFloat(opacite.doubleValue), duree: duree.doubleValue / 1000)
+      RoomScanVisite.quandElleEstLa(cle) {
+        $0.estomper(objets, opacite: CGFloat(opacite.doubleValue), duree: duree.doubleValue / 1000)
+      }
     }
   }
 
