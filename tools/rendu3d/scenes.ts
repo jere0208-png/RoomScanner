@@ -34,11 +34,14 @@ export function visite(p: PlanPret) {
   return { maillage: m.maillage, aretes: m.aretes, sols: m.sols, baies: baiesDuJour(p.walls, p.openings, p.rooms as never), foyers: foyersEnNombres(foyers), jardin: false, fond: FOND,
     meubles: affinerSousLesLampes(maillageDesMeubles(meubles ?? [], [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], RAIL_VIDE), true), ...(ouvrages ?? [])], true), foyers) };
 }
-export function maquette(p: PlanPret) {
+/** La maquette ; `soir`, ses lampes allumées et cuites (voir `soirCuit`, Iso3DView). */
+export function maquette(p: PlanPret, soir = false) {
   const { faces, meubles, appareils, ouvrages } = buildScene(p.walls, p.openings, p.objects, options(p, '#FFFCF6') as never);
   const m = maillageDeLaMaquette(faces, { sansMeubles: true });
-  return { maillage: m.maillage, orientes: m.orientes, ecorche: m.ecorche, legers: m.legers, aretes: m.aretes, sols: m.sols, fond: '#FFFFFF',
-    meubles: maillageDesMeubles(meubles ?? [], [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], RAIL_VIDE), true), ...(ouvrages ?? [])], false) };
+  const foyers = soir ? foyersDeLaScene(appareils ?? []) : [];
+  const flux = (cuit: boolean) => maillageDesMeubles(meubles ?? [], [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], RAIL_VIDE), true), ...(ouvrages ?? [])], cuit);
+  return { maillage: m.maillage, orientes: m.orientes, ecorche: m.ecorche, legers: m.legers, aretes: m.aretes, sols: m.sols, fond: soir ? '#39435A' : '#FFFFFF', ...(soir ? { foyers: foyersEnNombres(foyers) } : {}),
+    meubles: soir ? affinerSousLesLampes(flux(true), foyers) : flux(false) };
 }
 /**
  * LES CAS DE LA LUMIÈRE, en une ligne de quatre pièces : un séjour très vitré, une chambre aux murs foncés,
@@ -84,18 +87,23 @@ export const logement = (cle: string): PlanPret => (cle.endsWith('.json') ? JSON
 export const articles = () => CATALOG_ITEMS.map((i) => ({ cle: i.key, nom: i.label, categorie: i.category, w: i.w, d: i.d, h: i.h, base: i.base ?? 0 }));
 
 /** L'article au milieu d'un mur de 5 m (ou de quoi le loger), la fenêtre à sa gauche. `carrele` : une pièce d'eau. */
-export function articleSeul(cle: string) {
-  const i = catalogItem(cle)!;
+export function articleSeul(voulu: string) {
+  // `tableMetal+Plateau:verre`, `cheminee@1.3x0.25x2.4` : l'article, ses réglages, ses cotes relevées.
+  const [, cle, cotes, , dits] = /^(\w+)(?:@([\d.x]+))?(\+(.+))?$/.exec(voulu)!;
+  const [lw, ld, lh] = (cotes ?? '').split('x').map(Number);
+  const du = catalogItem(cle)!;
+  const i = cotes ? { ...du, w: lw, d: ld, h: lh } : du;
   const L = Math.max(4.4, i.w + 2.6), P = Math.max(4, i.d + 2.6), n = 0.07;
   const eau = /sink|bathtub|toilet|washer|dryer|stove|oven|refrigerator|dishwasher/.test(i.category) || /cuisine|meubleBas|meubleHaut|ilot|hotte|Sdb|Wc/i.test(cle);
   const seul = /^(table|tapis|piscine|spa|voiture|parasol)$/.test(i.category) && !/bureau|console|coiffeuse|secretaire/i.test(cle);
-  const o = meuble(cle, L / 2, seul ? P / 2 - 0.3 : n + i.d / 2 + 0.002, 2);
+  const o0 = meuble(cle, L / 2, seul ? P / 2 - 0.3 : n + i.d / 2 + 0.002, 2);
+  const o = { ...o0, width: i.w, depth: i.d, height: i.h, transform: o0.transform.map((v, k) => (k === 13 ? (i.base ?? 0) + i.h / 2 : v)), ...(dits ? { attributes: dits.split('+') } : {}) };
   const p = assembler({
     walls: couperLesMurs([porteur(mur('n', 0, 0, L, 0)), porteur(mur('e', L, 0, L, P)), porteur(mur('s', L, P, 0, P)), porteur(mur('o', 0, P, 0, 0))]),
     openings: [baie('f', 'window', 0, 0.5, 0, 2.1, 1.35, 0.9), baie('p', 'door', L, P - 1.2, L, P - 0.37, 2.04)],
     portes: { p: { dans: 'P', pivot: 'a' } }, pieces: [{ nom: eau ? 'Cuisine' : 'Séjour', kind: (eau ? 'kitchen' : 'living') as never, ici: { x: L / 2, z: P / 2 } }], objects: [o],
   });
-  const m = modeleDe({ id: o.id, category: i.category, modele: cle, width: i.w, depth: i.d, height: i.h, cx: 0, cz: 0, yaw: 0, yb: 0 } as never);
+  const m = modeleDe({ id: o.id, category: i.category, modele: cle, width: i.w, depth: i.d, height: i.h, cx: 0, cz: 0, yaw: 0, yb: 0, attributes: o.attributes } as never);
   const t = o.transform;
   const lampe = [{ id: 'l', kind: 'dcl', at: { x: L / 2, z: P / 2 } }];
   return { scene: visite({ ...p, fixtures: [], ceiling: [] } as PlanPret), soir: () => visite({ ...p, fixtures: [], ceiling: lampe } as never), maquette: () => maquette({ ...p, fixtures: [], ceiling: [] } as PlanPret), vignette: (l: number, h: number) => rendreLeMeuble({ key: cle, category: i.category, w: i.w, d: i.d, h: i.h } as never, l, h), triangles: m.triangles, lots: m.groupes.length, centre: [t[12], (i.base ?? 0) + i.h / 2, t[14]], taille: [i.w, i.h, i.d], piece: [L, P] };

@@ -23,7 +23,7 @@ const toutes = (p: Plan) => {
   const quads = wallQuadsOf(p.walls);
   return p.walls.filter((w) => w.type === 'wall').flatMap((w) => ([1, -1] as const).flatMap((side) => {
     const face = wallFace(w, quads.get(w.id), side);
-    return credencesDeFace(face, p.objects, solDesMurs(p.walls), w.height).map((q) => ({ ...q, mur: w, face }));
+    return credencesDeFace(face, p.objects, solDesMurs(p.walls), w.height, p.rooms as never).map((q) => ({ ...q, mur: w, face }));
   }));
 };
 const deLa3D = (p: Plan, hex: string) =>

@@ -27,6 +27,23 @@ const HAUT = 0.3;
 const JOINT = 0.003;
 /** Le carreau d'une crédence, plus petit que celui d'une douche. */
 export const PETIT: [number, number] = [0.2, 0.1];
+/** La crédence assortie prend la matière du sol : ses carreaux de soixante, ou ses lames, couchées. */
+const ASSORTIES: Record<'parquet' | 'carrelage', [number, number]> = { carrelage: [0.6, 0.6], parquet: [1.2, 0.135] };
+
+/** La teinte d'un sol tel qu'on le voit : celui qu'on a choisi, sinon celui que le nom de la pièce suggère. */
+export function teinteDuSolVu(fond: string, matiere: 'parquet' | 'carrelage' | undefined, choisi?: { hex: string } | null): string {
+  if (choisi) return mixHex(fond, choisi.hex, 0.85);
+  return matiere === 'parquet' ? mixHex(fond, '#C89A66', 0.55) : matiere === 'carrelage' ? mixHex(fond, '#E3E6E4', 0.6) : fond;
+}
+
+/** Une crédence : sa teinte, son carreau (rien pour un panneau uni), et si elle luit. */
+export interface Credence { teinte: string; carreau: [number, number] | null; luit: boolean }
+/** « Assortie au sol » : la même matière, de la même teinte ; un béton, une moquette ne donnent que la leur. */
+export const credenceAssortie = (sol: { teinte: string; matiere?: 'parquet' | 'carrelage' }): Credence => ({
+  teinte: sol.teinte,
+  carreau: sol.matiere ? ASSORTIES[sol.matiere] : null,
+  luit: sol.matiere === 'carrelage',
+});
 /** Sept rangs entiers, deux mètres dix : aucun carreau coupé en haut. */
 const FAIENCE_H = 7 * (HAUT + JOINT);
 /** Au-delà, le meuble n'est pas contre ce mur. */
@@ -39,8 +56,10 @@ export interface MeubleRevetu {
   /** Le dessus du plan de travail. */
   haut: number;
   teinte: string;
-  /** La crédence qu'on a choisie (voir « Crédence au mur ») : sa couleur, des carreaux ou un panneau uni, ou rien. */
-  credence?: { teinte: string; carreaux: boolean } | 'sans';
+  /** La crédence choisie dans la fiche (« Crédence au mur »), pour toute la ligne ; `sans` : aucune. */
+  credence?: Credence | 'sans';
+  /** À défaut de choix, celle qui va avec le sol devant ce meuble. */
+  assortie?: Credence;
 }
 
 /**
@@ -62,12 +81,12 @@ export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[] }): Fac
   const lire = lecteurDesNus(o);
   const faces: Face3D[] = [];
   /** Un panneau sur une face de mur, percé de ses baies. */
-  const panneau = (nu: Nu, [t0, t1]: Intervalle, y0: number, y1: number, baies: { t: Intervalle; y0: number; y1: number }[], teinte: string, carrele: [number, number] | null) => {
+  const panneau = (nu: Nu, [t0, t1]: Intervalle, y0: number, y1: number, baies: { t: Intervalle; y0: number; y1: number }[], teinte: string, carrele: [number, number] | null, luit: boolean) => {
     const [LARGEUR, RANG] = carrele ?? [LARGE, HAUT];
     const u = { x: (nu.q.x - nu.p.x) / nu.L, z: (nu.q.z - nu.p.z) / nu.L };
     // `plinthe` : sans arêtes à elle. Sinon, déplacer une douche referait celles de tout le bâti.
-    const poser = (pts: P3[], normal: P3, fill = teinte) =>
-      faces.push({ pts, fill, stroke: null, shade: true, normal, plinthe: true, wallId: nu.wallId, roomSide: { x: nu.n.x, y: 0, z: nu.n.z } });
+    const poser = (pts: P3[], normal: P3, fill = teinte, luisant = false) =>
+      faces.push({ pts, fill, ...(luisant ? { luisant } : {}), stroke: null, shade: true, normal, plinthe: true, wallId: nu.wallId, roomSide: { x: nu.n.x, y: 0, z: nu.n.z } });
     const en = (t: number, y: number, d: number): P3 => ({ ...avance(entre(nu.p, nu.q, t), nu.n, d), y });
     /*
       LES JOINTS SONT TAILLÉS DANS LE PANNEAU, pas posés dessus : rien ne se
@@ -79,7 +98,7 @@ export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[] }): Fac
     /** Aucun carreau du même ton que son voisin, comme au sortir du four : d'un seul aplat, le mur se lisait comme du papier. */
     const tons = [0, 0.055, 0.02, 0.085, 0.035].map((k) => mixHex(teinte, '#8E867A', k));
     const devant = (a: number, b: number, x: number, y: number, fill?: string) =>
-      poser([en(a, x, EP), en(b, x, EP), en(b, y, EP), en(a, y, EP)], { x: nu.n.x, y: 0, z: nu.n.z }, fill);
+      poser([en(a, x, EP), en(b, x, EP), en(b, y, EP), en(a, y, EP)], { x: nu.n.x, y: 0, z: nu.n.z }, fill, luit && fill !== joint);
     /** Les carreaux partent de l'angle : le bout du panneau le plus près d'un bout du mur. */
     const [w0, w1] = [nu.libre[0][0], nu.libre[nu.libre.length - 1][1]];
     const depuisLaFin = w1 - t1 < t0 - w0 - 1e-6;
@@ -153,21 +172,22 @@ export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[] }): Fac
         return out;
       };
       const baies = (o.holes.get(w.id) ?? []).map((h) => ({ t: largeurDeLaBaie(o, w, A, B, h, 0), y0: h.y0, y1: h.y1 }));
-      const poser = (t: Intervalle, y0: number, y1: number, teinte: string, carrele: [number, number] | null) => {
+      const poser = (t: Intervalle, y0: number, y1: number, teinte: string, carrele: [number, number] | null, luit: boolean) => {
         // À moins de dix centimètres d'un angle ou d'une porte, on va jusqu'au bout : pas de bande de peinture oubliée.
         const pres = CONTRE / nu.L;
         for (const [a, b] of nu.libre) {
           const c: Intervalle = [t[0] < a + pres ? a : t[0], t[1] > b - pres ? b : t[1]];
-          if ((c[1] - c[0]) * nu.L > 0.2) panneau(nu, c, y0, Math.min(y1, w.height - 0.002), baies, teinte, carrele);
+          if ((c[1] - c[0]) * nu.L > 0.2) panneau(nu, c, y0, Math.min(y1, w.height - 0.002), baies, teinte, carrele, luit);
         }
       };
-      for (const c of couvert(o.meubles.filter((m) => m.genre === 'eau'))) poser(c.t, 0, FAIENCE_H, c.ms[0].teinte, [LARGE, HAUT]);
+      for (const c of couvert(o.meubles.filter((m) => m.genre === 'eau'))) poser(c.t, 0, FAIENCE_H, c.ms[0].teinte, [LARGE, HAUT], true);
       for (const c of couvert(o.meubles.filter((m) => m.genre !== 'eau'))) {
         if (!c.ms.some((m) => m.genre === 'cuisson')) continue;
         const haut = Math.min(...c.ms.map((m) => m.haut));
         const choisie = c.ms.find((m) => m.credence)?.credence;
         if (choisie === 'sans') continue;
-        poser(c.t, haut, haut + CREDENCE_H, choisie?.teinte ?? c.ms[0].teinte, choisie?.carreaux ? PETIT : null);
+        const k = choisie ?? c.ms.find((m) => m.assortie)?.assortie;
+        poser(c.t, haut, haut + CREDENCE_H, k?.teinte ?? c.ms[0].teinte, k?.carreau ?? null, k?.luit ?? false);
       }
     }
   }

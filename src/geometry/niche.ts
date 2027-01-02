@@ -799,6 +799,29 @@ export function placeDosAuMur(
       if (!mieux || d < mieux.d) mieux = { ...p, d };
     }
     if (mieux) return { centre: mieux.centre, yaw: mieux.yaw };
+    /*
+      SANS ANGLE LIBRE, L'ÉTAGÈRE D'ANGLE FINIT UNE RANGÉE : le flanc d'une armoire, d'un réfrigérateur, d'une
+      bibliothèque lui fait son deuxième mur. Au milieu d'un pan nu, son côté fermé restait en l'air.
+    */
+    if (key === 'etagereAngle') {
+      for (const v of voisins) {
+        if (v.y1 - v.y0 < 1.2 || v.y0 > box.y0 + 0.3) continue;
+        const ex = { x: Math.cos(v.yaw), z: Math.sin(v.yaw) };
+        const ez = { x: -ex.z, z: ex.x };
+        for (const cote of [-1, 1] as const) {
+          // Son dos au même mur que son voisin ; à sa droite, elle fait un quart de tour, et s'adosse à son flanc.
+          const [l, p] = cote < 0 ? [box.width, box.depth] : [box.depth, box.width];
+          const lat = cote * (v.width + l) / 2;
+          const recul = (v.depth - p) / 2;
+          const vise = { x: v.cx + ex.x * lat + ez.x * recul, z: v.cz + ex.z * lat + ez.z * recul };
+          const tenu = libre(vise);
+          if (!tenu || Math.cos(tenu.yaw - v.yaw) < 0.99 || Math.hypot(tenu.centre.x - vise.x, tenu.centre.z - vise.z) > 0.08) continue;
+          const d = Math.hypot(tenu.centre.x - repere.x, tenu.centre.z - repere.z);
+          if (!mieux || d < mieux.d) mieux = { centre: tenu.centre, yaw: tenu.yaw + (cote < 0 ? 0 : Math.PI / 2), d };
+        }
+      }
+      if (mieux) return { centre: mieux.centre, yaw: mieux.yaw };
+    }
   }
 
   for (const v of ligne) {

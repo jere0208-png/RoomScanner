@@ -1,6 +1,7 @@
 import Foundation
 import Metal
 import SceneKit
+import simd
 import UIKit
 
 /*
@@ -23,6 +24,19 @@ private func jourOuvrir(
   _ meubles: UnsafePointer<Float>, _ nF: Int32, _ baies: UnsafePointer<Float>, _ nB: Int32,
   _ foyers: UnsafePointer<Float>, _ nL: Int32
 ) -> UnsafeMutableRawPointer?
+
+/// Le soir : à dire avant la première part.
+@_silgen_name("jour_soir")
+private func jourSoir(_ jour: UnsafeMutableRawPointer)
+
+/// Ce que chaque sol voit de sa pièce : quinze nombres (voir `Salle`).
+@_silgen_name("jour_salles")
+private func jourSalles(
+  _ jour: UnsafeMutableRawPointer, _ pixels: UnsafePointer<UInt8>,
+  _ maillage: UnsafePointer<Float>, _ uvMaillage: UnsafePointer<Float>,
+  _ sols: UnsafePointer<Float>, _ nS: Int32, _ uvSols: UnsafePointer<Float>,
+  _ salles: UnsafeMutablePointer<Float>
+) -> Int32
 
 @_silgen_name("jour_part")
 private func jourPart(_ jour: UnsafeMutableRawPointer, _ etape: Int32, _ part: Int32, _ sur: Int32)
@@ -62,6 +76,20 @@ struct JourCuit {
   let foyers: [Float]
   /// Le soleil des sols, vu de dessus (voir `soleilVuDeDessus`).
   let soleil: SoleilAuSol?
+  /// Les pièces, telles qu'un miroir ou un carreau les voit.
+  let salles: [Salle]
+  /// Le soir : dehors il fait nuit, les lampes éclairent (voir `jour_soir`).
+  let soir: Bool
+}
+
+/// Une pièce vue par ce qui brille : son sol, son cadre et ses teintes sous sa lumière, ses vraies baies, ses lampes.
+struct Salle {
+  /// Neuf nombres par triangle de sol.
+  let sol: [Float]
+  /// x et z du coin, x et z d'en face, le sol, le plafond, puis murs, sol et plafond en rouge, vert, bleu.
+  let nombres: [Float]
+  let baies: [[Float]]
+  let lampes: [[Float]]
 }
 
 /// Une image du logement vu de dessus, et son cadre : le coin (x, z), puis l'inverse de ses côtés.
@@ -77,7 +105,7 @@ extension RoomScanVisite {
    */
   static func cuireLeJour(
     maillage: [Float], sols: [Float], meubles: [Float], baies: [Float], foyers: [Float],
-    encore: @escaping () -> Bool
+    soir: Bool, encore: @escaping () -> Bool
   ) -> JourCuit? {
     let trous: [Float] = Array(baies.dropFirst())
     guard let jour = jourOuvrir(
@@ -85,6 +113,7 @@ extension RoomScanVisite {
       meubles, Int32(meubles.count), trous, Int32(trous.count), foyers, Int32(foyers.count))
     else { return nil }
     defer { jourLiberer(jour) }
+    if soir { jourSoir(jour) }
     let parts = 24
     DispatchQueue.concurrentPerform(iterations: parts) { (part: Int) in
       if encore() { jourPart(jour, 0, Int32(part), Int32(parts)) }
@@ -104,11 +133,40 @@ extension RoomScanVisite {
     var ambres = [Float](repeating: 0, count: meubles.count / 8 + 1)
     jourFinir(
       jour, &pixels, &uvMaillage, maillage, &uvSols, sols, &eclaires, Int32(meubles.count), &ambres)
+    var nombres = [Float](repeating: 0, count: sols.count + 15)
+    let combien = Int(jourSalles(jour, pixels, maillage, uvMaillage, sols, Int32(sols.count), uvSols, &nombres))
     guard let image = imageDuJour(pixels, largeur: largeur, hauteur: hauteur) else { return nil }
     return JourCuit(
       image: image, uvMaillage: uvMaillage, uvSols: uvSols, meubles: eclaires, ambres: ambres, baies: trous,
       foyers: foyers,
-      soleil: soleilVuDeDessus(sols, uvSols, pixels, largeur: largeur, hauteur: hauteur))
+      soleil: soleilVuDeDessus(sols, uvSols, pixels, largeur: largeur, hauteur: hauteur),
+      salles: lesSalles(nombres, combien, sols: sols, baies: trous, foyers: foyers), soir: soir)
+  }
+
+  private static func lesSalles(
+    _ nombres: [Float], _ combien: Int, sols: [Float], baies: [Float], foyers: [Float]
+  ) -> [Salle] {
+    var out: [Salle] = []
+    var i = 0
+    while i + 6 <= sols.count, out.count < combien, out.count * 15 + 15 <= nombres.count {
+      let brut: Float = sols[i + 5]
+      let n: Int = brut > 0 && brut < 1e6 ? Int(brut) : 0
+      i += 6
+      guard n > 0, i + n * 9 <= sols.count else { break }
+      let sol: [Float] = Array(sols[i..<(i + n * 9)])
+      i += n * 9
+      let k: Int = out.count * 15
+      out.append(Salle(
+        sol: sol, nombres: Array(nombres[k..<(k + 15)]), baies: baiesDuSol(baies, sol), lampes: lampesDuSol(foyers, sol)))
+    }
+    return out
+  }
+
+  /// La pièce où se trouve ce point : le sol dessous, à son étage.
+  static func salle(_ jour: JourCuit?, devant x: Float, _ y: Float, _ z: Float) -> Int? {
+    jour?.salles.firstIndex { (w: Salle) -> Bool in
+      y > w.nombres[4] - 0.1 && y < w.nombres[4] + 4 && surCeSol(w.sol, x: x, z: z)
+    }
   }
 
   private static let carteGraphique = MTLCreateSystemDefaultDevice()
@@ -213,6 +271,134 @@ extension RoomScanVisite {
     _output.color.rgb = _surface.diffuse.rgb * jourRecu;
     """
 
+  /// Le même jour, sur les façades de la maquette que l'angle voile (voir `nuanceurVoile`).
+  private static let nuanceurDuJourVoile = """
+    #pragma arguments
+    float force;
+    #pragma transparent
+    #pragma body
+    \(jourRecu)
+    float vers = normalize(_surface.normal).z;
+    float a = 1.0 - 0.85 * force * smoothstep(0.08, 0.5, vers);
+    _output.color = float4(_surface.diffuse.rgb * jourRecu * a, a);
+    """
+
+  /*
+    UN MIROIR MONTRE SA PIÈCE, PAS UNE AUTRE (02/01/2027). Il avait une fenêtre peinte d'avance,
+    jusque dans une salle d'eau qui n'en a pas. Le rayon renvoyé va maintenant jusqu'au mur d'en
+    face : le cadre de la pièce, la teinte de ses murs, de son sol et de son plafond sous leur
+    lumière (`jour_salles`), ses trois plus grandes baies à leur vraie place, ses lampes. Ni second
+    rendu, ni image : quelques lignes, sur les seuls pixels du miroir et des carreaux. Il ne montre
+    pas les meubles. Attend `lieu`, `renvoi` et `flouVu` ; rend `vue`.
+    Le banc web porte les mêmes lignes (`VRAIE_PIECE`, rendu-visite.js) : on les change ensemble.
+  */
+  private static let argumentsDeLaPiece = """
+    #pragma arguments
+    float4 salleCadre;
+    float4 salleHauts;
+    float4 salleMurs;
+    float4 salleSol;
+    float4 sallePlafond;
+    float4 centreA;
+    float4 centreB;
+    float4 centreC;
+    float4 coteA;
+    float4 coteB;
+    float4 coteC;
+    float4 lampeA;
+    float4 lampeB;
+    float4 lampeC;
+    float4 lampeD;
+    """
+  private static let laVraiePiece = """
+    float versX = ((renvoi.x > 0.0 ? salleCadre.z : salleCadre.x) - lieu.x) / (abs(renvoi.x) < 0.0001 ? 0.0001 : renvoi.x);
+    float versZ = ((renvoi.z > 0.0 ? salleCadre.w : salleCadre.y) - lieu.z) / (abs(renvoi.z) < 0.0001 ? 0.0001 : renvoi.z);
+    float loin = max(0.02, min(abs(versX), abs(versZ)));
+    float monte = lieu.y + renvoi.y * loin;
+    float fondu = 0.012 + flouVu * loin;
+    float net = step(flouVu, 0.01);
+    float nuit = salleHauts.z;
+    float3 vue = salleMurs.rgb * mix(0.93, 1.0, smoothstep(-0.1 - flouVu, 0.1 + flouVu, abs(versZ) - abs(versX)))
+      * mix(0.90, 1.05, clamp((monte - salleHauts.x) / (salleHauts.y - salleHauts.x), 0.0, 1.0));
+    vue = mix(salleSol.rgb, vue, smoothstep(-fondu, fondu, monte - salleHauts.x));
+    vue = mix(vue, sallePlafond.rgb, smoothstep(-fondu, fondu, monte - salleHauts.y));
+    float4 centresVus[3] = { centreA, centreB, centreC };
+    float4 cotesVus[3] = { coteA, coteB, coteC };
+    for (int k = 0; k < 3; k++) {
+      float4 c = centresVus[k];
+      float4 u = cotesVus[k];
+      if (c.w <= 0.0) continue;
+      float2 n = float2(-u.y, u.x) / u.z;
+      float d = dot(renvoi.xz, n);
+      if (abs(d) < 0.001) continue;
+      float t = dot(c.xz - lieu.xz, n) / d;
+      if (t < 0.15 || t > loin + 0.6) continue;
+      float3 q = lieu + renvoi * t;
+      float enLargeur = abs(dot(q.xz - c.xz, u.xy) / u.z);
+      float bord = max(enLargeur - u.z, abs(q.y - c.y) - c.w);
+      float g = 0.008 + flouVu * t;
+      float3 dehors = mix(float3(0.50, 0.60, 0.42), float3(0.72, 0.84, 0.95), smoothstep(-0.04 - flouVu, 0.06 + flouVu, renvoi.y));
+      dehors = mix(dehors * mix(3.0, 1.15, net), float3(0.035, 0.05, 0.10), nuit);
+      vue = mix(vue, mix(float3(0.86, 0.86, 0.84), salleMurs.rgb, 0.4 + 0.4 * nuit), 1.0 - smoothstep(-g, g, bord - 0.05));
+      vue = mix(vue, dehors, (1.0 - smoothstep(-g, g, bord + 0.02)) * mix(1.0, smoothstep(0.02, 0.03, enLargeur), net));
+    }
+    float4 lampesVues[4] = { lampeA, lampeB, lampeC, lampeD };
+    for (int k = 0; k < 4; k++) {
+      float4 c = lampesVues[k];
+      if (c.w <= 0.0) continue;
+      float t = dot(c.xyz - lieu, renvoi);
+      if (t < 0.05) continue;
+      float large = c.w + 0.02 + flouVu * t;
+      float e = length(lieu + renvoi * t - c.xyz) / large;
+      vue += float3(1.0, 0.88, 0.68) * (mix(5.0, 1.6, net) * c.w / large * exp(-2.0 * e * e * e));
+    }
+    """
+  private static let nuanceurMiroirVrai = """
+    \(argumentsDeLaPiece)
+    #pragma body
+    float flouVu = 0.0;
+    float3 lieu = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
+    float3 renvoi = normalize((scn_frame.inverseViewTransform * float4(reflect(-normalize(_surface.view), normalize(_surface.normal)), 0.0)).xyz);
+    \(laVraiePiece)
+    _output.color.rgb = min(float3(1.0), vue * float3(0.93, 0.95, 0.94));
+    """
+
+  /// L'ÉMAIL D'UN CARREAU : net de biais, à peine là de face, la fenêtre et la lampe qui s'y posent. Ses joints restent mats.
+  private static let nuanceurEmail = """
+    \(argumentsDeLaPiece)
+    #pragma body
+    \(jourRecu)
+    float flouVu = 0.05;
+    float3 lieu = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
+    float3 regard = normalize(lieu - scn_frame.inverseViewTransform[3].xyz);
+    float3 face = normalize((scn_frame.inverseViewTransform * float4(_surface.normal, 0.0)).xyz);
+    face = dot(face, regard) > 0.0 ? -face : face;
+    float3 renvoi = reflect(regard, face);
+    \(laVraiePiece)
+    float vernis = 0.07 + 0.55 * pow(1.0 - clamp(-dot(face, regard), 0.0, 1.0), 3.0);
+    _output.color.rgb = mix(_surface.diffuse.rgb * jourRecu, vue, vernis);
+    """
+
+  /// Ce miroir-là, devant cette pièce-là. Sans pièce connue, il garde son reflet neutre.
+  static func montrerSaPiece(_ m: SCNMaterial, _ jour: JourCuit?, _ rang: Int?) {
+    guard let jour = jour, let rang = rang, rang < jour.salles.count else { return }
+    m.shaderModifiers = [.fragment: nuanceurMiroirVrai]
+    direLaPiece(m, jour.salles[rang], soir: jour.soir)
+  }
+
+  private static func direLaPiece(_ m: SCNMaterial, _ w: Salle, soir: Bool) {
+    let q: [Float] = w.nombres
+    let dits: [(String, SCNVector4)] = [
+      ("salleCadre", SCNVector4(x: q[0], y: q[1], z: q[2], w: q[3])),
+      ("salleHauts", SCNVector4(x: q[4], y: q[5], z: soir ? 1 : 0, w: 0)),
+      ("salleMurs", SCNVector4(x: q[6], y: q[7], z: q[8], w: 0)),
+      ("salleSol", SCNVector4(x: q[9], y: q[10], z: q[11], w: 0)),
+      ("sallePlafond", SCNVector4(x: q[12], y: q[13], z: q[14], w: 0)),
+    ]
+    for (nom, v) in dits { m.setValue(NSValue(scnVector4: v), forKey: nom) }
+    direLesBaies(m, baies: w.baies, lampes: w.lampes)
+  }
+
   /*
     UN SOL POLI RENVOIE LA FENÊTRE, ET LES LAMPES. Un carrelage mat de face devient miroir
     au ras du regard : la baie s'y étire, d'autant plus floue qu'elle est loin. Trois
@@ -274,6 +460,10 @@ extension RoomScanVisite {
     _output.color.rgb = mix(teinteDuSol, miroir, rasant * poli);
     """
 
+  /// Ce qu'une vitre renvoie de la nuit, dans un sol poli : plus rien de clair (voir `BAIE_LE_SOIR`, banc web).
+  private static let nuanceurRefletDuSoir = nuanceurReflet.replacingOccurrences(
+    of: "float3(2.4)", with: "float3(0.05, 0.07, 0.12)")
+
   private static func matiereDuJour(_ jour: JourCuit, canal: Int) -> SCNMaterial {
     let m = SCNMaterial()
     m.lightingModel = .constant
@@ -310,18 +500,87 @@ extension RoomScanVisite {
     return noeud
   }
 
-  /** Les murs et les plafonds : leur couleur par sommet, leur jour par image. Un seul dessin. */
-  static func noeudDuBati(_ v: [Float], jour: JourCuit) -> SCNNode? {
-    let n = v.count / 12
-    guard n > 0, jour.uvMaillage.count >= n * 6 else { return nil }
+  /// Un carreau émaillé porte 2 de plus dans son rouge (`LUISANT`, visite3d.ts).
+  private static let LUISANT: Float = 2
+
+  /**
+   * Les murs et les plafonds : leur couleur par sommet, leur jour par image. Un seul dessin, plus un
+   * par pièce carrelée : ses carreaux luisent (`nuanceurEmail`).
+   */
+  static func noeudsDuBati(_ v: [Float], jour: JourCuit) -> [SCNNode] {
+    var mats: [Int] = []
+    var emaux: [Int: [Int]] = [:]
+    for t in 0..<(v.count / 12) {
+      let b = t * 12
+      guard v[b + 9] >= LUISANT else { mats.append(t); continue }
+      let a = SIMD3<Float>(v[b + 3] - v[b], v[b + 4] - v[b + 1], v[b + 5] - v[b + 2])
+      let c = SIMD3<Float>(v[b + 6] - v[b], v[b + 7] - v[b + 1], v[b + 8] - v[b + 2])
+      let n = simd_normalize(simd_cross(a, c))
+      let x: Float = (v[b] + v[b + 3] + v[b + 6]) / 3 + n.x * 0.12
+      let y: Float = (v[b + 1] + v[b + 4] + v[b + 7]) / 3
+      let z: Float = (v[b + 2] + v[b + 5] + v[b + 8]) / 3 + n.z * 0.12
+      if let s = salle(jour, devant: x, y, z) { emaux[s, default: []].append(t) } else { mats.append(t) }
+    }
+    var out: [SCNNode] = []
+    if let n = noeudDuBati(v, rangs: mats, jour: jour, matiereDuJour(jour, canal: 0)) { out.append(n) }
+    for s in emaux.keys.sorted() {
+      let m = matiereDuJour(jour, canal: 0)
+      m.shaderModifiers = [.fragment: nuanceurEmail]
+      direLaPiece(m, jour.salles[s], soir: jour.soir)
+      if let n = noeudDuBati(v, rangs: emaux[s] ?? [], jour: jour, m, normales: true) { out.append(n) }
+    }
+    return out
+  }
+
+  /**
+   * UN MORCEAU DE LA MAQUETTE, LE SOIR : les façades et le haut des murs, cuits avec le reste.
+   * `depuis` : combien de triangles le précèdent dans ce qu'on a cuit.
+   */
+  static func noeudDuSoir(
+    _ v: [Float], depuis: Int, jour: JourCuit, deuxFaces: Bool
+  ) -> SCNNode? {
+    let m = matiereDuJour(jour, canal: 0)
+    m.isDoubleSided = deuxFaces
+    m.cullMode = .back
+    return noeudDuBati(v, rangs: Array(0..<(v.count / 12)), jour: jour, m, depuis: depuis, normales: !deuxFaces)
+  }
+
+  /// La façade cuite, en voile (voir `matiereEnVoile`) : elle lit la normale.
+  static func voileDuSoir(_ jour: JourCuit) -> SCNMaterial {
+    let m = matiereDuJour(jour, canal: 0)
+    m.isDoubleSided = false
+    m.cullMode = .back
+    m.shaderModifiers = [.fragment: nuanceurDuJourVoile]
+    m.setValue(NSNumber(value: Float(0)), forKey: "force")
+    m.blendMode = .alpha
+    m.writesToDepthBuffer = false
+    return m
+  }
+
+  private static func noeudDuBati(
+    _ v: [Float], rangs: [Int], jour: JourCuit, _ matiere: SCNMaterial, depuis: Int = 0, normales: Bool = false
+  ) -> SCNNode? {
+    let n = rangs.count
+    guard n > 0, jour.uvMaillage.count >= (depuis + v.count / 12) * 6 else { return nil }
+    var uv: [Float] = []
+    var droites: [Float] = []
+    uv.reserveCapacity(n * 6)
     var positions: [Float] = []
     var couleurs: [Float] = []
     positions.reserveCapacity(n * 9)
     couleurs.reserveCapacity(n * 12)
-    for t in 0..<n {
+    for t in rangs {
       let b = t * 12
+      let j = (depuis + t) * 6
+      uv.append(contentsOf: jour.uvMaillage[j..<(j + 6)])
+      if normales {
+        let a = SIMD3<Float>(v[b + 3] - v[b], v[b + 4] - v[b + 1], v[b + 5] - v[b + 2])
+        let c = SIMD3<Float>(v[b + 6] - v[b], v[b + 7] - v[b + 1], v[b + 8] - v[b + 2])
+        let d = simd_normalize(simd_cross(a, c))
+        for _ in 0..<3 { droites.append(contentsOf: [d.x, d.y, d.z]) }
+      }
       positions.append(contentsOf: v[b..<(b + 9)])
-      let r: Float = lumiere(v[b + 9])
+      let r: Float = lumiere(v[b + 9] >= LUISANT ? v[b + 9] - LUISANT : v[b + 9])
       let g: Float = lumiere(v[b + 10])
       let bl: Float = lumiere(v[b + 11])
       for _ in 0..<3 {
@@ -331,11 +590,11 @@ extension RoomScanVisite {
         couleurs.append(1)
       }
     }
-    let uv: [Float] = Array(jour.uvMaillage[0..<(n * 6)])
-    let sources: [SCNGeometrySource] = [
+    var sources: [SCNGeometrySource] = [
       flottants(positions, .vertex, par: 3), flottants(couleurs, .color, par: 4), flottants(uv, .texcoord, par: 2),
     ]
-    return triangles(sources, sommets: n * 3, matiereDuJour(jour, canal: 0))
+    if normales { sources.append(flottants(droites, .normal, par: 3)) }
+    return triangles(sources, sommets: n * 3, matiere)
   }
 
   // ----------------------------------------------------------------- sols
@@ -382,7 +641,7 @@ extension RoomScanVisite {
         m.diffuse.maxAnisotropy = 8
         refleter(
           m, baies: baiesDuSol(jour.baies, points), lampes: lampesDuSol(jour.foyers, points),
-          poli: matiere == 2 ? 1 : 0.5)
+          poli: matiere == 2 ? 1 : 0.5, soir: jour.soir)
       } else {
         m.diffuse.contents = teinte
       }
@@ -395,10 +654,14 @@ extension RoomScanVisite {
     return out
   }
 
-  private static func refleter(_ m: SCNMaterial, baies: [[Float]], lampes: [[Float]], poli: Float) {
+  private static func refleter(_ m: SCNMaterial, baies: [[Float]], lampes: [[Float]], poli: Float, soir: Bool) {
     guard !baies.isEmpty || !lampes.isEmpty else { return }
-    m.shaderModifiers = [.fragment: nuanceurReflet]
+    m.shaderModifiers = [.fragment: soir ? nuanceurRefletDuSoir : nuanceurReflet]
     m.setValue(NSNumber(value: poli), forKey: "poli")
+    direLesBaies(m, baies: baies, lampes: lampes)
+  }
+
+  private static func direLesBaies(_ m: SCNMaterial, baies: [[Float]], lampes: [[Float]]) {
     let noms: [String] = ["A", "B", "C"]
     for k in 0..<3 {
       var centre = SCNVector4(x: 0, y: 0, z: 0, w: 0)
@@ -572,11 +835,30 @@ extension RoomScanVisite {
   /// Depuis un balcon, on voit loin : la pelouse va jusqu'au bas de l'image, sans la
   /// terrasse. À travers les barreaux, son aplat beige se lisait comme un mur.
   static let imageDuJardin: UIImage = peindreLeDehors(jardin: true)
+  /// Les deux mêmes, la nuit tombée.
+  static let imageDuDehorsLeSoir: UIImage = peindreLeDehors(jardin: false, soir: true)
+  static let imageDuJardinLeSoir: UIImage = peindreLeDehors(jardin: true, soir: true)
 
-  private static func peindreLeDehors(jardin: Bool) -> UIImage {
+  /// La nuit éteint tout vers le bleu ; l'horizon garde une lueur. Mêmes nombres au banc web.
+  private static func tomberLaNuit(_ c: CGContext) {
+    let couches: [(CGFloat, [CGFloat])] = [
+      (0, [0.05, 0.08, 0.18]), (0.38, [0.09, 0.14, 0.28]), (0.48, [0.22, 0.25, 0.37]),
+      (0.502, [0.34, 0.28, 0.32]), (0.506, [0.06, 0.08, 0.12]), (1, [0.05, 0.06, 0.10]),
+    ]
+    let teintes: [CGColor] = couches.map { encre($0.1, 1) }
+    let hauteurs: [CGFloat] = couches.map { $0.0 }
+    guard let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: teintes as CFArray, locations: hauteurs)
+    else { return }
+    c.setBlendMode(.multiply)
+    c.drawLinearGradient(g, start: .zero, end: CGPoint(x: 0, y: 1024), options: [])
+    c.setBlendMode(.normal)
+  }
+
+  private static func peindreLeDehors(jardin: Bool, soir: Bool = false) -> UIImage {
     toile(CGSize(width: 1024, height: 512)) { c in
       c.scaleBy(x: 0.5, y: 0.5)
       peindre(c, jardin: jardin)
+      if soir { tomberLaNuit(c) }
     }
   }
 

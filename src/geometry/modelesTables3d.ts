@@ -147,6 +147,11 @@ const litPlateforme: Fabrique = (a, { W, D, H }, c) => {
 
 const estUnBureau = (c: Commande) => c.modele.startsWith('bureau');
 
+/** UN PLATEAU DE VERRE TREMPÉ SE VEND EN DIX MILLIMÈTRES (m) : à l'épaisseur d'un plateau de bois, c'était un bloc de glace. */
+export const VERRE_DE_TABLE = 0.01;
+/** L'épaisseur d'un plateau selon sa matière : le piètement monte jusqu'à lui. */
+const epaisseur = ([mat]: Peau, ep: number) => (mat === 'verre' ? VERRE_DE_TABLE : ep);
+
 /** Un plateau rectangulaire, arêtes douces ; en verre, il laisse voir le piètement. */
 function plateau(a: Atelier, W: number, D: number, y0: number, y1: number, [mat, couleur]: Peau, r = 0.005) {
   if (mat === 'verre') return vitre(a, [-W / 2, W / 2, y0, y1, -D / 2, D / 2], ['gauche', 'droite', 'avant', 'arriere'], 0.004);
@@ -161,8 +166,9 @@ function barre(a: Atelier, p: V3, q: V3, ex: number, ez: number, [mat, couleur]:
 
 /** LES TRÉTEAUX : deux chevalets de bois, un plateau posé. */
 const tableTreteaux: Fabrique = (a, { W, D, H }, c) => {
-  const ep = 0.03;
-  plateau(a, W, D, H - ep, H, plateauDe(c, estUnBureau(c) ? 'blanc' : 'chene'));
+  const dessus = plateauDe(c, estUnBureau(c) ? 'blanc' : 'chene');
+  const ep = epaisseur(dessus, 0.03);
+  plateau(a, W, D, H - ep, H, dessus);
   const peau = boisDe(c, 'chene');
   const y = H - ep;
   for (const s of [-1, 1]) {
@@ -179,8 +185,9 @@ const tableTreteaux: Fabrique = (a, { W, D, H }, c) => {
 
 /** LES PIEDS CROISÉS : deux X, une traverse. */
 const tableCroisee: Fabrique = (a, { W, D, H }, c) => {
-  const y = H - 0.035;
-  plateau(a, W, D, y, H, plateauDe(c, 'naturel'));
+  const dessus = plateauDe(c, 'naturel');
+  const y = H - epaisseur(dessus, 0.035);
+  plateau(a, W, D, y, H, dessus);
   const peau = metalDe(c, 'noir');
   const xc = W / 2 - Math.min(0.3, W * 0.17);
   const zz = D / 2 - 0.07;
@@ -191,8 +198,9 @@ const tableCroisee: Fabrique = (a, { W, D, H }, c) => {
 /** LE PIÈTEMENT DE MÉTAL : deux cadres plats, un plateau épais. */
 const tableMetal: Fabrique = (a, { W, D, H }, c) => {
   const bureau = estUnBureau(c);
-  const y = H - (bureau ? 0.026 : 0.038);
-  plateau(a, W, D, y, H, plateauDe(c, 'naturel'));
+  const dessus = plateauDe(c, 'naturel');
+  const y = H - epaisseur(dessus, bureau ? 0.026 : 0.038);
+  plateau(a, W, D, y, H, dessus);
   const [mm, metal] = metalDe(c, 'noir');
   const l = bureau ? 0.04 : 0.07;
   for (const s of [-1, 1]) {
@@ -219,9 +227,11 @@ function disque(a: Atelier, W: number, D: number, y0: number, y1: number, [mat, 
 
 /** LE FÛT CANNELÉ : une ronde sur un tambour rainuré. */
 const tableCannelee: Fabrique = (a, { W, D, H }, c) => {
-  disque(a, W, D, H - 0.032, H, plateauDe(c, 'naturel'));
+  const dessus = plateauDe(c, 'naturel');
+  const y = H - epaisseur(dessus, 0.032);
+  disque(a, W, D, y, H, dessus);
   const k = H < 0.56 ? 0.36 : 0.24;
-  cannele(a, W * k, D * k, 0.02, H - 0.032, Math.round((Math.PI * 2 * W * k) / 0.042), boisOuLaque(c, 'naturel'));
+  cannele(a, W * k, D * k, 0.02, y, Math.round((Math.PI * 2 * W * k) / 0.042), boisOuLaque(c, 'naturel'));
   a.tour([[W * k * 0.94, 0, true], [W * k * 0.94, 0.02, true]], 0, 0, 'noir', TEINTES.noir, { seg: 28, sz: D / W });
 };
 
@@ -253,11 +263,12 @@ function veiner(a: Atelier, c: Commande, [mat, couleur]: Peau, y: number, W: num
 /** LE PIED CENTRAL : un plateau de pierre sur un pied laqué qui s'évase. */
 const tablePiedCentral: Fabrique = (a, { W, D, H }, c) => {
   const marbre = plateauDe(c, 'marbre');
-  disque(a, W, D, H - 0.0232, H - 0.0012, marbre, 48, 0.008);
+  const y = H - 0.0012 - epaisseur(marbre, 0.022);
+  disque(a, W, D, y, H - 0.0012, marbre, 48, 0.008);
   veiner(a, c, marbre, H - 0.0002, W, D, (x, z) => Math.hypot(x / (W / 2), z / (D / 2)) < 0.96);
   const [m, h] = metalDe(c, 'blanc');
   const R = Math.min(W, D) * 0.27;
-  a.tour([[R, 0, true], [R, 0.008], [R * 0.9, 0.018], [R * 0.45, 0.05], [R * 0.2, 0.13], [0.042, H * 0.34], [0.036, H * 0.58], [0.05, H * 0.84], [0.11, H - 0.022]], 0, 0, m, h, { seg: 28 });
+  a.tour([[R, 0, true], [R, 0.008], [R * 0.9, 0.018], [R * 0.45, 0.05], [R * 0.2, 0.13], [0.042, H * 0.34], [0.036, H * 0.58], [0.05, H * 0.84], [0.11, y + 0.0012]], 0, 0, m, h, { seg: 28 });
 };
 
 /** LES GIGOGNES : deux rondes de hauteurs différentes, l'une sous l'autre. */
@@ -266,10 +277,11 @@ const tablesGigognes: Fabrique = (a, { W, D, H }, c) => {
   const p = plateauDe(c, 'naturel');
   const une = (x: number, z: number, R: number, h: number, peau: Peau) => {
     a.avec(deplacer(x, 0, z), () => {
-      disque(a, 2 * R, 2 * R, h - 0.02, h, peau, 36, 0.003);
+      const y = h - epaisseur(peau, 0.02);
+      disque(a, 2 * R, 2 * R, y, h, peau, 36, 0.003);
       for (let k = 0; k < 4; k++) {
         const t = Math.PI / 4 + (k * Math.PI) / 2;
-        a.tube([Math.cos(t) * (R - 0.03), 0.001, Math.sin(t) * (R - 0.03)], [Math.cos(t) * (R - 0.05), h - 0.02, Math.sin(t) * (R - 0.05)], 0.008, 0.008, mm, metal, { seg: 6, bouts: 'bas' });
+        a.tube([Math.cos(t) * (R - 0.03), 0.001, Math.sin(t) * (R - 0.03)], [Math.cos(t) * (R - 0.05), y, Math.sin(t) * (R - 0.05)], 0.008, 0.008, mm, metal, { seg: 6, bouts: 'bas' });
       }
       jonc(a, cintre(0, 0, R - 0.034, R - 0.034, 0, Math.PI * 2, 18).slice(0, -1).map(([u, v]): V3 => [u, 0.05, v]), 0.006, mm, metal, { seg: 5, ferme: true });
     });
@@ -280,18 +292,32 @@ const tablesGigognes: Fabrique = (a, { W, D, H }, c) => {
   une(-W / 2 + R2, -D / 2 + R2, R2, H * 0.76, c.teinte || c.dessus ? p : plateauDe({ ...c, attributs: [] }, 'marbre'));
 };
 
+/** Un verre aux contours libres : ses deux faces, et sa tranche sombre. */
+function vitreLibre(a: Atelier, pts: [number, number][], y0: number, y1: number) {
+  const au = (y: number) => pts.map(([x, z]): V3 => [x, y, z]);
+  const n = pts.map(([x, z]): V3 => { const l = Math.hypot(x, z) || 1; return [x / l, 0, z / l]; });
+  a.polygone(au(y1), [0, 1, 0], 'verre', TEINTES.verre);
+  a.polygone(au(y0), [0, -1, 0], 'verre', TEINTES.verre);
+  a.bande(au(y0), au(y1), n, n, 'verre', TRANCHE);
+}
+
 /** LE GALET : un plateau aux contours libres, trois gros pieds ronds. */
 const tableGalet: Fabrique = (a, { W, D, H }, c) => {
   const p = plateauDe(c, 'naturel');
-  plateauLibre(a, galet(W, D, 32), H - 0.045, H, p, 0.014);
+  const y = H - epaisseur(p, 0.045);
+  // Un galet de verre : dix millimètres, et sa tranche polie comme celle des autres (voir `vitre`).
+  if (p[0] === 'verre') vitreLibre(a, galet(W, D, 32), y, H);
+  else plateauLibre(a, galet(W, D, 32), y, H, p, 0.014);
   const pied = p[0] === 'verre' ? boisDe(c, 'naturel') : p;
-  for (const [x, z] of [[-0.27, 0.12], [0.24, 0.2], [0.1, -0.24]]) a.tour([[0.05, 0, true], [0.062, H * 0.5], [0.075, H - 0.045]], x * W, z * D, pied[0], pied[1], { seg: 16 });
+  for (const [x, z] of [[-0.27, 0.12], [0.24, 0.2], [0.1, -0.24]]) a.tour([[0.05, 0, true], [0.062, H * 0.5], [0.075, y]], x * W, z * D, pied[0], pied[1], { seg: 16 });
 };
 
 /** LE TAMBOUR : un cylindre cannelé jusqu'au sol. */
 const tableTambour: Fabrique = (a, { W, D, H }, c) => {
-  disque(a, W, D, H - 0.025, H, plateauDe(c, 'naturel'), 44, 0.004);
-  cannele(a, W / 2 - 0.018, D / 2 - 0.018, 0.025, H - 0.025, Math.round((Math.PI * W) / 0.04), boisOuLaque(c, 'naturel'));
+  const dessus = plateauDe(c, 'naturel');
+  const y = H - epaisseur(dessus, 0.025);
+  disque(a, W, D, y, H, dessus, 44, 0.004);
+  cannele(a, W / 2 - 0.018, D / 2 - 0.018, 0.025, y, Math.round((Math.PI * W) / 0.04), boisOuLaque(c, 'naturel'));
   a.tour([[W / 2 - 0.05, 0, true], [W / 2 - 0.05, 0.025, true]], 0, 0, 'noir', TEINTES.noir, { seg: 28, sz: D / W });
 };
 
@@ -299,7 +325,7 @@ const tableTambour: Fabrique = (a, { W, D, H }, c) => {
 const tableDeVerre: Fabrique = (a, { W, D, H }, c) => {
   const [bm, bois] = boisOuLaque(c, 'noyer');
   const e = 0.045;
-  const v = 0.006;
+  const v = 0.006; // Posé dans son cadre, un verre de six suffit.
   for (const x of [-W / 2, W / 2 - e]) {
     for (const z of [-D / 2, D / 2 - e]) a.boite(x, x + e, 0, H - v, z, z + e, bm, bois, { r: 0.004, sans: ['bas'] });
     a.boite(x + 0.006, x + e - 0.006, H - 0.056, H - v, -D / 2 + e, D / 2 - e, bm, bois, { sans: ['avant', 'arriere'] });

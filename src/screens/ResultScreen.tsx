@@ -1652,6 +1652,8 @@ export function ResultScreen() {
   const pieceIsolee = rooms.some((r) => r.id === isolee) ? isolee : null;
   /** La dernière pièce changée dans « Décorer » : la visite s'y ouvre, une fois. */
   const [decoree, setDecoree] = useState<string | null>(null);
+  /** « Décorer » laissé au soir : la visite suivante s'y passe, puis le jour revient. Aucun bouton de lumière dans la visite (patron). */
+  const [auSoir, setAuSoir] = useState(false);
   /*
     Cotes du plan 2D masquées par défaut pour l'électricien : la pastille
     « Cotes » les active. Revue « Bernard » : le particulier, lui, cherchait
@@ -10202,8 +10204,10 @@ export function ResultScreen() {
         visible={explorant}
         pieceInitiale={pieceIsolee ?? decoree}
         versLaMaquette={vue === '3d' && passage !== 'attente'}
+        soir={auSoir}
         onClose={() => {
           setExplorant(false);
+          setAuSoir(false);
           setDecoree(null);
           // La 3D n'est pas encore là : on ressort sur le plan, pas dans son attente.
           if (passageRef.current === 'attente') basculerVue(false);
@@ -10256,6 +10260,7 @@ export function ResultScreen() {
         pieceInitiale={eclaireeDepuisDecorer ?? pieceIsolee ?? selectedRoomId ?? decoree}
         dejaFaits={lampesPosees}
         onDecoree={setDecoree}
+        onSoir={setAuSoir}
         reprise={repriseDuDecor.current}
         chercherMur={auMur.chercher}
         onMur={peutPoserAuMur() ? (touche) => {

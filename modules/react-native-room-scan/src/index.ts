@@ -920,6 +920,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
         foyers?: number[];
         /** Le plan a un garde-corps : dehors, une pelouse au lieu de la terrasse. */
         jardin?: boolean;
+        /** Le soir : le jour tombe, les lampes de `foyers` éclairent, dehors il fait nuit. Dans la maquette aussi. */
+        soir?: boolean;
         /*
           LES VRAIES IMAGES DU RELEVÉ — leurs chemins, et les faces qu'elles
           habillent : seize nombres par triangle (voir `geometry/habillage`).

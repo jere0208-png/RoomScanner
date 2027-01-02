@@ -869,7 +869,7 @@ export function WallElevation({
     [face, objects, walls, rooms],
   );
 
-  const credences = useMemo(() => (face ? credencesDeFace(face, objects, solDesMurs(walls), H) : []), [face, objects, walls, H]);
+  const credences = useMemo(() => (face ? credencesDeFace(face, objects, solDesMurs(walls), H, rooms) : []), [face, objects, walls, H, rooms]);
 
   /** Les plans de travail que ce mur longe : ils changent la règle. */
   const plansDeTravail = useMemo(() => {

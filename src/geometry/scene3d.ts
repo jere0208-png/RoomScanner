@@ -14,7 +14,7 @@ import { balconsOuverts, groupesDesGardeCorps, hauteurDuGardeCorps, NEZ_DE_DALLE
 import { estUnCaisson } from './caisson';
 import type { PieceHabillee } from './habillage';
 import { facesDesPlinthes } from './plinthes';
-import { facesDesRevetements, surLeRevetement, type MeubleRevetu } from './revetements';
+import { PETIT, credenceAssortie, facesDesRevetements, surLeRevetement, teinteDuSolVu, type MeubleRevetu } from './revetements';
 import { pasDePorte, type SolDePiece } from './seuils';
 import type { GroupeLocal, PoseDeMeuble } from './modeles3d';
 import { posesDUnLot, postesDuLot, type PoseDAppareil } from './appareils3d';
@@ -124,6 +124,8 @@ export interface Face3D {
   sansModele?: boolean;
   /** Une plinthe, une barre de seuil, une faïence : posée sur le bâti, sans arêtes à elle, comme un meuble. */
   plinthe?: boolean;
+  /** L'émail d'un carreau, le verre ou la pierre polie d'une crédence : il luit (voir `LUISANT`, visite3d). */
+  luisant?: true;
   /** Biais de tri (m), pour départager deux faces à la même profondeur. */
   bias?: number;
   isFloor?: boolean;
@@ -2229,19 +2231,9 @@ export function* sceneParEtapes(
     // la matière devinée ; un motif `null` (béton, moquette) n'en a pas.
     const matiere: 'parquet' | 'carrelage' | undefined =
       choisi && choisi.motif !== undefined ? choisi.motif ?? undefined : opts.matieres?.[roomId];
-    const fondMatiere =
-      matiere === 'parquet'
-        ? mixHex(pal.floor, '#C89A66', 0.55)
-        : matiere === 'carrelage'
-        ? mixHex(pal.floor, '#E3E6E4', 0.6)
-        : undefined;
-    const floorFill = choisi
-      ? mixHex(pal.floor, choisi.hex, 0.85)
-      : (opts.showTextures
-          ? couleurMajoritaire(floor?.texture, floor?.color)
-          : undefined) ??
-        fondMatiere ??
-        pal.floor;
+    const floorFill =
+      (!choisi && opts.showTextures ? couleurMajoritaire(floor?.texture, floor?.color) : undefined) ??
+      teinteDuSolVu(pal.floor, matiere, choisi);
     return { floor, matiere, floorFill };
   };
   const retenirLeSol = (part: (typeof parts)[number], absente = false) => {
@@ -4792,17 +4784,16 @@ export function* sceneParEtapes(
     const revetus = poses.flatMap((m) => {
       const genre = estEncastre(m) ? genreRevetu(m) : null;
       if (!genre) return [];
-      // Assortie au sol quand il est carrelé, celui qu'on choisit dans « Décorer » compris, en plus clair. Dans une douche, d'un blanc
-      // chaud et franc : à mi-chemin d'un gris froid, ses carreaux se lisaient comme du ciment à côté d'un mur clair.
+      // La faïence s'accorde au carrelage, celui qu'on choisit dans « Décorer » compris, d'un blanc chaud et franc : à mi-chemin d'un gris froid, ses carreaux se lisaient comme du ciment à côté d'un mur clair.
       const emprise = empriseAuSol(m);
       const centre = { x: (emprise[0].x + emprise[2].x) / 2, z: (emprise[0].z + emprise[2].z) / 2 };
-      const sol = solsDesPieces.find((s) => s.matiere === 'carrelage' && pointInPolygon(centre, s.contour));
-      const [clair, part] = genre === 'eau' ? ['#F1EEE8', 0.62] : ['#E3E6E4', 0.5];
-      const teinte = mixHex(sol?.teinte ?? mixHex(pal.floor, clair, 0.6), clair, part);
+      const sol = solsDesPieces.find((s) => pointInPolygon(centre, s.contour));
+      const clair = '#F1EEE8';
+      const teinte = mixHex(sol?.matiere === 'carrelage' ? sol.teinte : mixHex(pal.floor, clair, 0.6), clair, 0.62);
       const choisie = genre === 'eau' ? undefined : precision(m.attributes, 'Credence');
       const dite = credenceDite(choisie);
-      const credence = choisie === 'sans' ? ('sans' as const) : dite && { teinte: dite.hex, carreaux: !!dite.carreaux };
-      return [{ emprise, genre, haut: m.yb + m.height, teinte, ...(credence ? { credence } : {}) }];
+      const credence = choisie === 'sans' ? ('sans' as const) : dite && { teinte: dite.hex, carreau: dite.carreaux ? PETIT : null, luit: true };
+      return [{ emprise, genre, haut: m.yb + m.height, teinte, ...(credence ? { credence } : {}), ...(sol ? { assortie: credenceAssortie(sol) } : {}) }];
     });
     const panneaux = facesDesRevetements({ ...bati, meubles: revetus });
     if (panneaux.length > 0) appareils.forEach((a, i) => (appareils[i] = surLeRevetement(a, panneaux)));

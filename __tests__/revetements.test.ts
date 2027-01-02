@@ -25,43 +25,49 @@ const faces = (objets: unknown[], baies: WallSeg[] = [], avec = true) =>
     palette: MAQUETTE, showSurfaces: true, showSol: true, rooms: rooms as never, matieres: matieresDesSols(rooms),
     ...(avec ? { plinthes: plinthesDesPieces(rooms) } : {}),
   }).faces;
-const CREDENCE = mixHex(MAQUETTE.floor, '#E3E6E4', 0.8);
+/** La crédence est assortie au carrelage de la cuisine : sa teinte, ses cinq tons. */
+const DU_SOL = mixHex(MAQUETTE.floor, '#E3E6E4', 0.6);
+const CREDENCE = [0, 0.055, 0.02, 0.085, 0.035].map((k) => mixHex(DU_SOL, '#8E867A', k));
+/** L'étendue de plusieurs carreaux le long du mur du nord : gauche, droite, bas, haut. */
+const etendue = (fs: Face3D[]) => [Math.min(...fs.flatMap((f) => f.pts.map((q) => q.x))), Math.max(...fs.flatMap((f) => f.pts.map((q) => q.x))), Math.min(...fs.map((f) => ys(f)[0])), Math.max(...fs.map((f) => ys(f)[1]))];
 /** Dans la douche, un blanc chaud, et cinq tons voisins : aucun carreau n'a celui de son voisin. */
 const FAIENCE = mixHex(mixHex(MAQUETTE.floor, '#E3E6E4', 0.6), '#F1EEE8', 0.62);
 const TONS = [0, 0.055, 0.02, 0.085, 0.035].map((k) => mixHex(FAIENCE, '#8E867A', k));
 /** Les panneaux posés sur les murs : ni meuble, ni maçonnerie (elle a son numéro de pan), ni plinthe. */
 const panneaux = (objets: unknown[], baies: WallSeg[] = [], haut = 0.5) =>
   faces(objets, baies).filter(
-    (f) => !f.meuble && [CREDENCE, ...TONS].includes(f.fill!) && !f.isFloor && f.panId === undefined && f.wallId && f.fill && f.pts.length === 4 && Math.abs(f.normal?.y ?? 1) < 1e-6 && large(f) > 0.05 && f.cutaway === undefined && ys(f)[1] > haut,
+    (f) => !f.meuble && [...CREDENCE, ...TONS].includes(f.fill!) && !f.isFloor && f.panId === undefined && f.wallId && f.fill && f.pts.length === 4 && Math.abs(f.normal?.y ?? 1) < 1e-6 && large(f) > 0.05 && f.cutaway === undefined && ys(f)[1] > haut,
   );
 /** Les carreaux : ce que la douche pose de plus large que trois millimètres. */
-const carreaux = (objets: unknown[]) => panneaux(objets, [], 0).filter((f) => ys(f)[1] - ys(f)[0] > 0.05);
+const carreaux = (objets: unknown[]) => panneaux(objets, [], 0).filter((f) => f.luisant && ys(f)[1] - ys(f)[0] > 0.05);
 const large = (f: Face3D) => Math.hypot(f.pts[1].x - f.pts[0].x, f.pts[1].z - f.pts[0].z);
 const ys = (f: Face3D) => [Math.min(...f.pts.map((p) => p.y)), Math.max(...f.pts.map((p) => p.y))];
 
 it('pose une crédence d’un seul tenant derrière l’évier et ses voisins', () => {
   const p = panneaux([meuble('evier', 1.4, 0.302), meuble('meubleBas', 2.1, 0.302)]);
-  expect(p).toHaveLength(1);
-  expect(large(p[0])).toBeCloseTo(1.4, 2);
-  expect(ys(p[0])[0]).toBeCloseTo(0.9, 3);
-  expect(ys(p[0])[1]).toBeCloseTo(1.45, 3);
+  const [g, d, bas, haut] = etendue(p);
+  expect(d - g).toBeCloseTo(1.4, 2);
+  expect([bas, haut].map((y) => Math.round(y * 1000))).toEqual([900, 1450]);
+  // Du seul rang de grands carreaux du sol, deux entiers et la coupe au bout.
+  expect(p.map((f) => Math.round(large(f) * 100)).sort()).toEqual([19, 60, 60]);
+  expect(p.every((f) => f.luisant)).toBe(true);
   // Devant le mur, de huit millimètres : ni dedans, ni confondue avec lui.
   expect(p[0].pts[0].z).toBeCloseTo(0.008, 3);
 });
 
 it('court aussi derrière le lave-linge glissé sous le même plan de travail', () => {
   const linge = { ...meuble('ll', 2, 0.302), height: 0.9 };
-  expect(large(panneaux([meuble('evier', 1.3, 0.302), linge])[0])).toBeCloseTo(0.8, 2);
+  const long = (fs: Face3D[]) => etendue(fs)[1] - etendue(fs)[0];
+  expect(long(panneaux([meuble('evier', 1.3, 0.302), linge]))).toBeCloseTo(0.8, 2);
   const p = panneaux([meuble('evier', 1.3, 0.302), { ...linge, attributes: ['SousPlan:oui'] }]);
-  expect(p).toHaveLength(1);
-  expect(large(p[0])).toBeCloseTo(1.4, 2);
+  expect(long(p)).toBeCloseTo(1.4, 2);
 });
 
 it('passe sous la fenêtre sans la couvrir', () => {
   const p = panneaux([meuble('evier', 1.3, 0.302)], [FENETRE]);
   const dessous = p.filter((f) => f.pts.every((q) => q.x > 0.99 && q.x < 1.61));
-  expect(dessous).toHaveLength(1);
-  expect(ys(dessous[0])[1]).toBeCloseTo(1.1, 3);
+  expect(dessous.length).toBeGreaterThan(0);
+  expect(etendue(dessous)[3]).toBeCloseTo(1.1, 3);
 });
 
 it('n’en pose ni derrière un meuble bas tout seul, ni derrière un îlot', () => {
@@ -161,4 +167,31 @@ it('déplacer une douche ne refait pas les arêtes du bâti', () => {
     const aretes = (x: number) => maille(faces([meuble('douche', x, 0.452)]), { sansMeubles: true }).aretes;
     expect(aretes(1.2)).toBe(aretes(1.3));
   }
+});
+
+describe('la crédence assortie prend la matière du sol choisi', () => {
+  const pose = (sol: { hex: string; motif?: 'parquet' | 'carrelage' | null } | undefined, objets: unknown[] = [meuble('evier', 1.4, 0.302)]) =>
+    buildScene(MURS, [], objets as never, {
+      palette: MAQUETTE, showSurfaces: true, showSol: true, rooms: rooms as never, matieres: matieresDesSols(rooms), plinthes: { p: true }, sols: sol ? { p: sol } : {},
+    }).faces.filter((f) => f.wallId === 'n' && !f.meuble && f.normal?.z === 1 && f.pts.every((q) => Math.abs(q.z - 0.008) < 1e-6) && ys(f)[1] > 0.95 && large(f) > 0.01);
+  const teinteDuSol = (sol: { hex: string }) => mixHex(MAQUETTE.floor, sol.hex, 0.85);
+
+  it('un carrelage donne ses carreaux, qui luisent ; un parquet ses lames, mates', () => {
+    const grisFonce = { hex: '#5F6468', motif: 'carrelage' as const };
+    const chene = { hex: '#B98F66', motif: 'parquet' as const };
+    const [carreaux60, lames] = [pose(grisFonce), pose(chene)];
+    expect(carreaux60.some((f) => f.fill === teinteDuSol(grisFonce))).toBe(true);
+    expect(carreaux60.every((f) => f.luisant || ys(f)[1] - ys(f)[0] < 0.01 || large(f) < 0.01)).toBe(true);
+    expect(lames.some((f) => f.fill === teinteDuSol(chene))).toBe(true);
+    expect(lames.some((f) => f.luisant)).toBe(false);
+    // Quatre rangs de lames dans cinquante-cinq centimètres.
+    expect(new Set(lames.filter((f) => ys(f)[1] - ys(f)[0] > 0.1).map((f) => Math.round(ys(f)[0] * 100))).size).toBe(4);
+  });
+
+  it('un béton, une moquette ne donnent que leur teinte ; la crédence choisie passe devant, où qu’on l’ait choisie', () => {
+    const beton = pose({ hex: '#9A9A97', motif: null });
+    expect(new Set(beton.map((f) => f.fill)).size).toBe(1);
+    const choisie = pose({ hex: '#B98F66', motif: 'parquet' }, [meuble('meubleBas', 0.5, 0.302), { ...meuble('evier', 1.2, 0.302), attributes: ['Credence:blanc'] }]);
+    expect(new Set(choisie.map((f) => f.fill))).toEqual(new Set(['#F1F0EC']));
+  });
 });
