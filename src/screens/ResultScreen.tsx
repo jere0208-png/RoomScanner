@@ -258,7 +258,7 @@ import { TableauFiniSheet } from '../components/TableauFiniSheet';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { circuitsDuLogement, piecesComprises } from '../geometry/tableauFini';
 import { buildMaterialPdf, materialFilename, toBase64 } from '../export/pdf';
-import { buildMetreCsv, metreFilename, meublesDuMetre, type RoomMetre } from '../export/csv';
+import { baiesDuMetre, buildMetreCsv, metreFilename, meublesDuMetre, type RoomMetre } from '../export/csv';
 import { piecesAPlacer } from '../geometry/accroche';
 import { rectangleDe } from '../geometry/retailler';
 import { mentionProvisoire } from '../ui/pieceACote';
@@ -3122,6 +3122,7 @@ export function ResultScreen() {
           modeElec ? (maison ? maison.buy : buy) : null,
           !!maison,
           meublesDuMetre(objects, walls, rooms, parts),
+          baiesDuMetre(tousLesMurs, toutesLesOuvertures, toutesLesPieces, niveaux),
         ),
         // Un niveau parmi plusieurs se dit dans le nom (revue « Sébastien » :
         // les deux niveaux sortaient sous le même nom de fichier) — écrit
