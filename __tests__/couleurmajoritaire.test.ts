@@ -136,7 +136,8 @@ describe('la 3D reconstitue, elle ne recopie plus', () => {
   });
 
   it('chaque mur porte sa couleur majoritaire', () => {
-    const pans = scene().faces.filter((f) => f.captured && f.fill && !f.isFloor);
+    // La façade, que le scan n'a pas vue, reste neutre.
+    const pans = scene().faces.filter((f) => f.captured && f.fill && !f.isFloor && f.fill !== MAQUETTE.wall);
     expect(pans.length).toBeGreaterThan(0);
     for (const p of pans) expect(ecart(p.fill!, '#D2BE9A')).toBeLessThanOrEqual(6);
   });
