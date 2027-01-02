@@ -520,6 +520,7 @@ func lesPassagesGardes() {
   verifier("origine : un saut caché par le geste d'en face se soupçonne", cache.doute, "\(cache.enNombres())")
   verifier("origine : un saut entre deux images qui se suivent reste un saut", franc.raison == .saut && long.raison == .trou, "\(franc.enNombres()) \(long.enNombres())")
   verifier("origine : chaque trou a sa date et sa durée", marche.faits.first.map { $0.quoi == .trou && abs($0.a - 6.5) < 0.1 && $0.vaut == 5 } ?? false, "\(marche.faits)")
+  verifier("origine : et de combien la place a changé pendant ce trou", (cache.faits.first { $0.quoi == .trou }?.cm ?? 0) >= 30 && (posee.faits.first { $0.quoi == .trou }?.cm ?? 99) <= 6, "\(cache.faits) \(posee.faits)")
   verifier("relance : on attend que la main se pose", !marcher(1, trou: 0).tranquille && marcher(0.1, trou: 0).tranquille)
   func suivre(_ e: [(FilDuRetour.Etat, Double)]) -> SuiteDuMonde.Raison? {
     func la(_ t: Double) -> Regard { Regard(pivot(0.3, SIMD3(1, 1.4, 2)), t: t) }

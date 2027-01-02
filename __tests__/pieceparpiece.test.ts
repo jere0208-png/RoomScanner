@@ -503,22 +503,31 @@ describe('jamais pire que posée à côté', () => {
     }
   });
 
-  it('on a traversé la porte en scannant : c’est la même des deux côtés, même à quinze centimètres', () => {
+  it('on a traversé la porte en scannant : la pièce va quand même à côté, et le diagnostic dit ce que cela aurait changé', () => {
     const marche = (k: number, de: number, a: number) => Array.from({ length: Math.round((a - de) / 0.15) + 1 }, (_, i) => [de + i * 0.15, 2 + k]).flat();
     const avant = [1, 1, 2, 2];
-    const essai = (k: number, chemin: number[], plus: object = {}) => reunionSure(livraison(placard(k), { trajet: [...avant, ...chemin], ...plus }), { trajet: 4 });
+    const essai = (k: number, chemin: number[], plus: object = {}, trajet = 4) => {
+      const { aCote, dit } = reunionSure(livraison(placard(k), { trajet: [...avant, ...chemin], ...plus }), { trajet });
+      expect({ k, aCote, refus: dit!.refus }).toEqual({ k, aCote: true, refus: ['porteSeule'] });
+      return dit!;
+    };
     for (const k of [0.15, -0.18, 0.24]) {
-      const { r, aCote } = essai(k, marche(k, 4, 7));
-      expect({ k, aCote }).toEqual({ k, aCote: false });
-      const [p, q] = r.surfaces!.filter((s) => s.type === 'door').map((s) => s.transform![14]);
-      expect(Math.abs(p - q)).toBeLessThan(0.04);
+      const dit = essai(k, marche(k, 4, 7));
+      expect(dit).toMatchObject({ scan: 2, attendent: 0, franchie: 'reunie', vu: { tour: 0, portes: 1, revus: 0, porteSeule: { porte: 1, cloison: 10, passee: true } } });
+      expect(Math.abs(dit.vu!.porteSeule!.glisse - Math.abs(k) * 100)).toBeLessThanOrEqual(2);
+      expect(Math.abs(dit.vu!.decalage - Math.abs(k) * 100)).toBeLessThanOrEqual(4);
+      // Là où l'iPhone l'a mise : la cloison, et la porte d'à côté.
+      expect(dit.ecarts).toMatchObject({ murs: [[10, 0, 4]], revus: [], portes: [dit.vu!.porteSeule!.glisse] });
     }
     // Resté dans la chambre, arrêté dans la porte, passé ailleurs, ou le chemin coupé : rien n'est dit.
-    for (const c of [marche(0.15, 5.4, 7), marche(0.15, 5, 7), marche(1.5, 4, 7), [4, 2.15, 4.3, 2.15, 6, 2.15, 7, 2.15]]) expect(essai(0.15, c).aCote).toBe(true);
+    for (const c of [marche(0.15, 5.4, 7), marche(0.15, 5, 7), marche(1.5, 4, 7), [4, 2.15, 4.3, 2.15, 6, 2.15, 7, 2.15]]) {
+      expect(essai(0.15, c)).toMatchObject({ vu: { porteSeule: { passee: false } } });
+      expect(essai(0.15, c).franchie).toBeUndefined();
+    }
     // Le chemin du séjour n'est pas celui de ce scan.
-    expect(reunionSure(livraison(placard(0.15), { trajet: marche(0.15, 4, 7) }), { trajet: 42 }).aCote).toBe(true);
-    // Et le doute sur l'origine passe avant.
-    expect(essai(0.15, marche(0.15, 4, 7), DOUTE).aCote).toBe(true);
+    expect(essai(0.15, marche(0.15, 4, 7), {}, 42).franchie).toBeUndefined();
+    // Et le doute sur l'origine passait avant.
+    expect(essai(0.15, marche(0.15, 4, 7), DOUTE)).toMatchObject({ franchie: 'aCote', doute: 'ici' });
   });
 
   describe('une pièce refusée n’arrête pas le logement', () => {

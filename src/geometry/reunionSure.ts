@@ -10,8 +10,19 @@ import { pointInPolygon } from './appearance';
 import { detectRooms, loopAreaM2, mergeColinear, piecesSansNom, sansEclats, segLength, splitAtJunctions, toSegment, type Pt, type WallSeg } from './floorplan';
 import { releveSoude } from './logique';
 import { auxNomsDesScans } from './nomsDesScans';
-import { placeProuvee, recaler } from './passagesRecales';
+import { ecartsDuRaccord, placeProuvee, recaler, type EcartsDuRaccord, type VuDuPassage } from './passagesRecales';
 import { trajetDe } from './traversee';
+
+/** Où est allée la pièce suivante, et pourquoi pas au plan. */
+export type IssueDuRaccord = 'reunie' | 'contreLeMur' | 'aCote';
+export type Pourquoi = 'regles' | 'seule' | 'autrePlan' | 'corrige' | 'retire' | 'pieceDuPlan' | 'placee' | 'vide';
+/** CE QUE LE PLAN A FAIT DE LA PIÈCE SUIVANTE : `mesures.reprises.raccord.plan`, au diagnostic (lu par `tools/diagnostics/raccord.js`). */
+export interface RaccordDuPlan extends Partial<DitDeLaReunion> {
+  issue: IssueDuRaccord;
+  pourquoi?: Pourquoi;
+  /** Les corrections faites à la main : combien, et de combien la plus mauvaise a bougé (mm). */
+  corriges?: { murs: number; baies: number; bouge: number };
+}
 
 /** Un coin du scan reste un coin : ses deux murs se cherchent jusque-là (m). */
 const COIN = 0.45;
@@ -123,6 +134,28 @@ export interface Reunion {
   aCote: boolean;
   /** Ce qu'il faut encore aux murs, une fois soudés. */
   coins: (w: WallSeg[]) => WallSeg[];
+  /** Pour le diagnostic ; absent quand il n'y avait rien à réunir. */
+  dit?: DitDeLaReunion;
+}
+
+/** Pourquoi une façon de réunir n'a pas été retenue. */
+export type Refus = 'porteSeule' | 'apresRefus' | 'doute' | 'piecePerdue' | 'nomsPerdus';
+/** CE QUE CHAQUE RÈGLE A DÉCIDÉ DU DERNIER SCAN, pour le diagnostic : des nombres, jamais une place. */
+export interface DitDeLaReunion {
+  /** Le rang de ce scan dans le logement, et combien d'avant attendent à côté. */
+  scan: number;
+  attendent: number;
+  /** L'origine a peut-être glissé, dans ce scan ou dans un autre, refusé depuis. */
+  doute?: 'ici' | 'avant';
+  refus: Refus[];
+  /** Remise en place, laissée où l'iPhone l'avait mise, ou un coin refermé. */
+  choix?: 'remise' | 'telle' | 'coins';
+  vu?: VuDuPassage;
+  /** Ce que `franchie`, éteinte, aurait fait de cette pièce refusée. */
+  franchie?: 'reunie' | 'aCote';
+  /** Les murs et les baies que l'iPhone a rebaptisés ; `perdues` : une baie n'a pas retrouvé la sienne. */
+  rebaptises: { murs: number; baies: number; perdues: boolean };
+  ecarts?: EcartsDuRaccord;
 }
 
 /** Ce que les scans d'avant ont appris. Un scan se reconnaît au premier nom de son lot. */
@@ -186,13 +219,38 @@ export function reunionSure(livre: ScanResult, su: Memoire = {}): Reunion {
   const connus = siens.filter((s) => noms.has(s.id)).length >= 0.9 * siens.length;
   const ecartes = new Set(livre.lots!.flatMap((x, i) => (su.ecartes?.includes(x[0]) ? [i] : [])));
   // Un scan écarté, que l'iPhone a fondu avec les autres sans qu'on sache lesquels : on ne démêle pas.
-  if (ecartes.size > 0 && !vus && !connus) return { r: dernierScan(livre), aCote: true, coins: telsQuels };
+  const dit: DitDeLaReunion = {
+    scan: livre.lots!.length, attendent: ecartes.size, refus: [],
+    rebaptises: {
+      murs: siens.filter((s) => !noms.has(s.id)).length, perdues: !tout,
+      baies: (livre.surfaces ?? []).filter((s) => s.type !== 'wall' && !noms.has(s.id)).length,
+    },
+  };
+  const refuser = (pourquoi: Refus) => { if (!dit.refus.includes(pourquoi)) dit.refus.push(pourquoi); };
+  if (ecartes.size > 0 && !vus && !connus) {
+    refuser('nomsPerdus');
+    return { r: dernierScan(livre), aCote: true, coins: telsQuels, dit };
+  }
   const chemin = trajetDe({ trajet: su.trajet === undefined ? [] : livre.trajet?.slice(su.trajet) });
+  const telles = new Set<ScanResult>();
+  /** Ce que `franchie` aurait laissé passer : on ne le juge que pour le diagnostic. */
+  const franchis: ScanResult[] = [];
   const essais = (ecartes.size > 0 ? [bruts] : connus || tout ? [bruts, livre] : [livre, bruts]).map((x) => sansLesLots(x, ecartes)).flatMap((x) => {
+    const { r, incertain, ajuste, vu } = recaler(x, chemin);
+    dit.vu ??= vu;
     // Une porte, seule, à plus de dix centimètres : la même après une dérive, ou le placard d'à côté ? À côté.
-    const { r, incertain, ajuste } = recaler(x, chemin);
+    if (incertain) {
+      refuser('porteSeule');
+      if (vu?.franchie) franchis.push(r, x);
+      return [];
+    }
     // Un scan d'avant n'a pas trouvé sa place : l'iPhone dérive, et il faut davantage pour le croire.
-    return incertain || (ecartes.size > 0 && !ajuste && !placeProuvee(r)) ? [] : [r, x];
+    if (ecartes.size > 0 && !ajuste && !placeProuvee(r)) {
+      refuser('apresRefus');
+      return [];
+    }
+    telles.add(x);
+    return [r, x];
   }).filter((r, i, l) => l.indexOf(r) === i);
   /*
     L'ORIGINE A PEUT-ÊTRE GLISSÉ (voir `SuiteDuMonde`) : dix à vingt-cinq
@@ -200,17 +258,37 @@ export function reunionSure(livre: ScanResult, su: Memoire = {}): Reunion {
     de cloison : sans deux preuves qui se croisent, la pièce se pose à côté. Et
     les suivantes de même, tant que celle qui a sauté n'a pas trouvé sa place.
   */
-  const doute = su.doute || !!livre.mesures?.reprises?.raccord?.origine?.doute;
-  for (const r of essais) {
-    if (doute && !placeProuvee(r)) continue;
-    const scans = vus && r.scans ? vus.map((s) => s.map((x) => toSegment(x))) : scansDe(r);
-    const vues = scans.flatMap((s) => contours(soudes(s)));
-    const fondu = soudes(murs(r));
-    if (perdues(vues, contours(fondu)) === 0) return { ...tel, r };
-    const walls = coinsTenus(fondu.walls, scans);
-    if (walls !== fondu.walls && perdues(vues, contours({ ...fondu, walls })) === 0) {
-      return { ...tel, r, coins: (w) => coinsTenus(w, scans) };
+  const sonDoute = !!livre.mesures?.reprises?.raccord?.origine?.doute;
+  const doute = su.doute || sonDoute;
+  if (doute) dit.doute = sonDoute ? 'ici' : 'avant';
+  const premiere = (parmi: ScanResult[], refus: (p: Refus) => void): Omit<Reunion, 'dit'> | null => {
+    for (const r of parmi) {
+      if (doute && !placeProuvee(r)) {
+        refus('doute');
+        continue;
+      }
+      const scans = vus && r.scans ? vus.map((s) => s.map((x) => toSegment(x))) : scansDe(r);
+      const vues = scans.flatMap((s) => contours(soudes(s)));
+      const fondu = soudes(murs(r));
+      if (perdues(vues, contours(fondu)) === 0) return { ...tel, r };
+      const walls = coinsTenus(fondu.walls, scans);
+      if (walls !== fondu.walls && perdues(vues, contours({ ...fondu, walls })) === 0) {
+        return { ...tel, r, coins: (w) => coinsTenus(w, scans) };
+      }
+      refus('piecePerdue');
     }
+    return null;
+  };
+  const choisie = premiere(essais, refuser);
+  const pourLeDiagnostic = () => {
+    if (choisie) dit.choix = choisie.coins !== telsQuels ? 'coins' : telles.has(choisie.r) ? 'telle' : 'remise';
+    else if (franchis.length > 0) dit.franchie = premiere(franchis, () => undefined) ? 'reunie' : 'aCote';
+    dit.ecarts = ecartsDuRaccord(choisie?.r ?? sansLesLots(bruts, ecartes)) ?? undefined;
+  };
+  try {
+    pourLeDiagnostic();
+  } catch {
+    // Le diagnostic ne décide de rien : il manque, la pièce se pose quand même.
   }
-  return { r: dernierScan(livre), aCote: true, coins: telsQuels };
+  return { ...(choisie ?? { r: dernierScan(livre), aCote: true, coins: telsQuels }), dit };
 }

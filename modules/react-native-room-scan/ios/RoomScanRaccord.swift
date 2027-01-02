@@ -143,8 +143,8 @@ struct SuiteDuMonde {
   private(set) var tour: Float = 0
   private(set) var trou = 0.0
   private(set) var duree = 0.0
-  /// Quand (s), quoi, combien (cm, degrés, dixièmes de seconde).
-  private(set) var faits: [(a: Double, quoi: Fait, vaut: Int)] = []
+  /// Quand (s), quoi, combien (cm, degrés, dixièmes de seconde) ; et ce que la main n'explique pas dans cet écart-là (cm, degrés).
+  private(set) var faits: [(a: Double, quoi: Fait, vaut: Int, cm: Int?, deg: Int?)] = []
   /// RoomPlan est installé : les images se suivent de nouveau. D'ici là, la personne vise encore la porte.
   var installe: Bool { suivies >= 10 }
   /// Le moment de relancer ARKit s'il le faut : les images arrivent, et la main ne bouge presque pas.
@@ -162,9 +162,9 @@ struct SuiteDuMonde {
   }
 
   /// Nous relançons ARKit : la date, pour la comparer aux trous.
-  mutating func noter(_ quoi: Fait, _ vaut: Int = 0) {
+  mutating func noter(_ quoi: Fait, _ vaut: Int = 0, cm: Int? = nil, deg: Int? = nil) {
     guard faits.count < Self.FAITS_MAX else { return }
-    faits.append((duree, quoi, vaut))
+    faits.append((duree, quoi, vaut, cm, deg))
   }
 
   mutating func lire(_ etat: FilDuRetour.Etat, _ regard: Regard?) {
@@ -200,9 +200,9 @@ struct SuiteDuMonde {
     let permis = duree < Self.DEPART ? Self.PAS : Self.PAS_ENSUITE
     if Double(dt) > Self.TROU {
       raison = .trou
-      noter(.trou, Int((dt * 10).rounded()))
+      noter(.trou, Int((dt * 10).rounded()), cm: cm, deg: degres)
     } else if dt > Self.MANQUE {
-      noter(.trou, Int((dt * 10).rounded()))
+      noter(.trou, Int((dt * 10).rounded()), cm: cm, deg: degres)
       // Au départ, celui qui vise la porte a pu faire un petit geste.
       let geste = Self.PAS + (duree < Self.DEPART ? 0.15 * (dt - Self.MANQUE) : 0)
       if dt > 1 || auPire > geste || tourneAuPire > Self.TOUR {
@@ -211,12 +211,12 @@ struct SuiteDuMonde {
         if tourneAuPire > Self.TOUR { noter(.tour, degres) }
       }
     } else if loin > permis || tourne > Self.TOUR {
-      noter(loin > permis ? .saut : .tour, loin > permis ? cm : degres)
+      noter(loin > permis ? .saut : .tour, loin > permis ? cm : degres, cm: cm, deg: degres)
       // La première image après un trou : on ne connaît pas encore l'allure de la main.
       if manquait { doute = true } else { raison = loin > permis ? .saut : .tour }
     } else if loin > Self.PAS {
       doute = true
-      noter(.saut, cm)
+      noter(.saut, cm, cm: cm, deg: degres)
     }
     suivies = dt < Self.MANQUE ? suivies + 1 : 0
     let posee = dt < Self.MANQUE && simd_length(pas) < Self.POSEE.pas * dt && abs(angle) < Self.POSEE.tour * dt
@@ -234,7 +234,14 @@ struct SuiteDuMonde {
     ]
     if let r = raison { out["raison"] = r.rawValue }
     if doute { out["doute"] = true }
-    if !faits.isEmpty { out["faits"] = faits.map { ["a": ($0.a * 10).rounded() / 10, "quoi": $0.quoi.rawValue, "vaut": $0.vaut] as [String: Any] } }
+    if !faits.isEmpty {
+      out["faits"] = faits.map { f -> [String: Any] in
+        var d: [String: Any] = ["a": (f.a * 10).rounded() / 10, "quoi": f.quoi.rawValue, "vaut": f.vaut]
+        if let cm = f.cm { d["cm"] = cm }
+        if let deg = f.deg { d["deg"] = deg }
+        return d
+      }
+    }
     return out
   }
 }

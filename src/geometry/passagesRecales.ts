@@ -249,8 +249,12 @@ function pasDe(mesures: Mesure[]): Pt | null {
 /**
  * ON A MARCHÉ À TRAVERS CETTE PORTE pendant le scan : d'un seul trait, le
  * chemin la traverse, et toute l'épaisseur du mur avec elle. Il y a donc un
- * trou de l'autre côté aussi, là où l'on en connaît un seul : c'est lui. Un
- * placard ouvert au même endroit boucherait le passage.
+ * trou de l'autre côté aussi, là où l'on en connaît un seul : c'est lui.
+ *
+ * ÉTEINTE (02/01/2027) : elle ne réunit plus rien, le diagnostic note ce
+ * qu'elle aurait fait. Quand l'origine a sauté sans que le guet le voie, elle
+ * remettait la pièce le long du mur, pas à travers : 178 pièces de travers sur
+ * 2 040 devenaient 207. Une pièce de travers est pire qu'une pièce à côté.
  */
 function franchie(porte: WallSeg | undefined, face: number, chemin: Pt[]): boolean {
   if (!porte) return false;
@@ -273,7 +277,24 @@ interface Su {
   incertain: boolean;
   /** Par une porte vue des deux côtés, une cloison d'épaisseur courante le sépare du plan. */
   ajuste: boolean;
+  vu?: VuDuPassage;
 }
+
+/** Ce que ce passage a montré, pour le diagnostic : des centimètres et des degrés, jamais une place. */
+export interface VuDuPassage {
+  /** De combien la remise en place le déplacerait (cm, degrés). */
+  decalage: number;
+  tour: number;
+  /** Les portes vues des deux côtés et les murs revus qui le disent. */
+  portes: number;
+  revus: number;
+  /** Une porte, seule, le tire de plus de dix centimètres : laquelle dans ce scan, de combien, et la cloison qui resterait (cm). */
+  porteSeule?: { porte: number; glisse: number; cloison?: number; passee: boolean };
+  /** Passée à pied, avec une cloison courante : `franchie` l'aurait crue. */
+  franchie: boolean;
+}
+const cm = (m: number) => Math.round(m * 100);
+const degres = (a: number) => Math.round((Math.abs(a) * 1800) / Math.PI) / 10;
 
 /** Où poser ce passage ; sans `pose` : rien ne le dit, ou il y est déjà. */
 function poseDe(lot: Lot, avant: Lot, chemin: Pt[]): Su {
@@ -285,19 +306,29 @@ function poseDe(lot: Lot, avant: Lot, chemin: Pt[]): Su {
   const passees = seules.filter((m) => franchie(lot.baies.find((v) => v.id === m.baie!.id), m.baie!.face, chemin));
   const comptent = [...portes, ...revus];
   const d = pasDe(comptent) ?? { x: 0, z: 0 };
-  const ajuste = comptent.some((m) => {
+  /** La cloison que chaque porte laisserait, une fois le passage remis. */
+  const cloisons = comptent.flatMap((m) => {
     const c = m.baie && milieu(droit.baies.find((x) => x.id === m.baie!.id)!);
     const porte = (w: WallSeg) => !!c && pointOnSeg(c, w.a, w.b).dist < MUR_MAX;
-    return droit.murs.some((v) => porte(v) && avant.murs.some((w) => {
+    return droit.murs.filter(porte).flatMap((v) => avant.murs.flatMap((w) => {
       const [ici, la] = [droit.dedans.get(v.id), avant.dedans.get(w.id)];
-      if (!ici || !la || !porte(w) || scal(ici, la) > -0.98) return false;
-      const epais = scal(moins(milieu(v), milieu(w)), ici) + scal(d, ici);
-      return epais > CLOISON[0] && epais < CLOISON[1];
+      if (!ici || !la || !porte(w) || scal(ici, la) > -0.98) return [];
+      return [{ m, epais: scal(moins(milieu(v), milieu(w)), ici) + scal(d, ici) }];
     }));
   });
+  const ajuste = cloisons.some(({ epais }) => epais > CLOISON[0] && epais < CLOISON[1]);
+  const pire = seules.reduce<Mesure | null>((p, m) => (p && Math.abs(p.d) >= Math.abs(m.d) ? p : m), null);
+  const sienne = cloisons.find((x) => x.m === pire);
   return {
-    pose: tour.angle === 0 && Math.hypot(d.x, d.z) < PAS_MIN ? null : { ...tour, d }, ajuste,
-    incertain: seules.some((m) => !passees.includes(m) || !ajuste),
+    pose: tour.angle === 0 && Math.hypot(d.x, d.z) < PAS_MIN ? null : { ...tour, d }, ajuste, incertain: seules.length > 0,
+    vu: {
+      decalage: cm(Math.hypot(d.x, d.z)), tour: degres(tour.angle), portes: portes.length, revus: revus.length,
+      ...(pire ? { porteSeule: {
+        porte: lot.baies.findIndex((v) => v.id === pire.baie!.id) + 1, glisse: cm(Math.abs(pire.d)),
+        ...(sienne ? { cloison: cm(sienne.epais) } : {}), passee: passees.includes(pire),
+      } } : {}),
+      franchie: seules.length > 0 && passees.length === seules.length && ajuste,
+    },
   };
 }
 
@@ -371,18 +402,48 @@ function volumeSuivi(v: VolumeReleve, partis: Parti[]): VolumeReleve {
   return { ...v, plafond };
 }
 
-/** Le dernier passage de `r`, déjà remis en place, y est-il à coup sûr ? */
-export function placeProuvee(r: ScanResult): boolean {
+/** Le dernier passage de `r`, et tous ceux d'avant. */
+function dernierEtAvant(r: ScanResult): [Lot, Lot] | null {
   const lots = (r.lots ?? []).map((ids) => {
     const siens = new Set(ids);
     return lotDe((r.surfaces ?? []).filter((s) => siens.has(s.id)).map((s) => toSegment(s)));
   }).filter((l) => l.murs.length > 0);
   const lot = lots.pop();
-  if (!lot || lots.length === 0) return false;
+  if (!lot || lots.length === 0) return null;
   const avant = lots.reduce((a, l) => ({
     murs: [...a.murs, ...l.murs], baies: [...a.baies, ...l.baies], dedans: new Map([...a.dedans, ...l.dedans]), revus: a.revus, contours: [...a.contours, ...l.contours],
   }));
-  return prouve(lot, avant) && sansRivale(lot, avant);
+  return [lot, avant];
+}
+
+/** Le dernier passage de `r`, déjà remis en place, y est-il à coup sûr ? */
+export function placeProuvee(r: ScanResult): boolean {
+  const l = dernierEtAvant(r);
+  return !!l && prouve(...l) && sansRivale(...l);
+}
+
+/** L'écart de chaque mur partagé, là où `r` pose son dernier passage. */
+export interface EcartsDuRaccord {
+  /** Les deux faces d'une cloison : sa largeur (cm), leur travers (degrés), leur longueur commune (m). */
+  murs: [epaisseur: number, travers: number, commun: number][];
+  /** Le même mur vu deux fois, la même porte le long du mur : zéro si tout est juste (cm). */
+  revus: number[];
+  portes: number[];
+}
+export function ecartsDuRaccord(r: ScanResult): EcartsDuRaccord | null {
+  const l = dernierEtAvant(r);
+  if (!l) return null;
+  const [lot, avant] = l;
+  const murs = lot.murs.flatMap((v) => avant.murs.flatMap((w): EcartsDuRaccord['murs'] => {
+    const [ici, la, k] = [lot.dedans.get(v.id), avant.dedans.get(w.id), commun(v, w)];
+    if (!ici || !la || k < 0.6 || scal(ici, la) > -0.98) return [];
+    const epais = scal(moins(milieu(v), milieu(w)), ici);
+    return Math.abs(epais) > MUR_MAX ? [] : [[cm(epais), degres(Math.acos(Math.min(1, -scal(ici, la)))), Math.round(k * 10) / 10]];
+  }));
+  return {
+    murs: murs.sort((a, b) => b[2] - a[2]).slice(0, 8),
+    revus: parLesMursRevus(lot, avant).map((m) => cm(Math.abs(m.d))).slice(0, 8), portes: parLesPortes(lot, avant).map((m) => cm(Math.abs(m.d))).slice(0, 8),
+  };
 }
 
 /**
@@ -393,7 +454,7 @@ export function placeProuvee(r: ScanResult): boolean {
  */
 export const passagesRecales = (r: ScanResult): ScanResult => recaler(r).r;
 
-/** De même, et ce qu'on sait du dernier passage (voir `Su`). `chemin` : celui de la caméra pendant ce passage, dans son repère. */
+/** De même, et ce qu'on sait du dernier passage (voir `Su`). `chemin` : celui de la caméra pendant ce passage, dans son repère ; pour le diagnostic seulement. */
 export function recaler(r: ScanResult, chemin: Pt[] = []): { r: ScanResult } & Omit<Su, 'pose'> {
   const tel = { r, incertain: false, ajuste: false };
   const surfaces = r.surfaces ?? [];
@@ -420,8 +481,8 @@ export function recaler(r: ScanResult, chemin: Pt[] = []): { r: ScanResult } & O
       ? { murs: [...avant.murs, ...pose2.murs], baies: [...avant.baies, ...pose2.baies], dedans: new Map([...avant.dedans, ...pose2.dedans]), revus: avant.revus, contours: avant.contours }
       : pose2;
   });
-  const { incertain, ajuste } = (su as Su | null) ?? tel;
-  if (poses.size === 0) return { r, incertain, ajuste };
+  const { incertain, ajuste, vu } = (su as Su | null) ?? { ...tel, vu: undefined };
+  if (poses.size === 0) return { r, incertain, ajuste, vu };
   const poser = <T extends SurfaceData | ObjectData>(s: T): T => {
     const pose = poses.get(lotDUn(s.id));
     return pose ? deplacer(pose, s) : s;
@@ -466,7 +527,7 @@ export function recaler(r: ScanResult, chemin: Pt[] = []): { r: ScanResult } & O
     [trajet[i], trajet[i + 1]] = [p.x, p.z];
   }
   const volume = r.maillage?.volume;
-  return { incertain, ajuste, r: {
+  return { incertain, ajuste, vu, r: {
     ...r, surfaces: surfaces.map(poser), objects: (r.objects ?? []).map(meuble), ...(sols ? { sols } : {}),
     ...(trajet ? { trajet } : {}),
     ...(r.hautsDesMurs ? { hautsDesMurs: r.hautsDesMurs.map(auMur) } : {}),

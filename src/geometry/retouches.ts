@@ -227,13 +227,37 @@ export function mursRetouches<W extends WallSeg>(rendu: PlanRendu | undefined, i
   });
 }
 
+/** Les murs relevés qu'on a allongés, raccourcis ou déplacés à la main. */
+const mursCorriges = (rendu: PlanRendu, ici: readonly WallSeg[], cale: Cale): WallSeg[] => rendu.walls.flatMap((o) => {
+  const c = ici.find((w) => w.id === o.id);
+  return c && Math.abs(segLength(c) - segLength(o)) > 0.005 && ecart(versLeBrut(milieu(o), rendu), versLeBrut(milieu(c), cale)) > 0.002 ? [c] : [];
+});
+
 /** Un mur relevé a été allongé, raccourci ou déplacé à la main : le passage neuf l'a remesuré. */
-export function mursDeplaces(rendu: PlanRendu | undefined, ici: readonly WallSeg[], cale: Cale): boolean {
-  if (!rendu) return false;
-  return rendu.walls.some((o) => {
-    const c = ici.find((w) => w.id === o.id);
-    return !!c && Math.abs(segLength(c) - segLength(o)) > 0.005 && ecart(versLeBrut(milieu(o), rendu), versLeBrut(milieu(c), cale)) > 0.002;
+export const mursDeplaces = (rendu: PlanRendu | undefined, ici: readonly WallSeg[], cale: Cale): boolean =>
+  !!rendu && mursCorriges(rendu, ici, cale).length > 0;
+
+/**
+ * CE QU'ON AVAIT CORRIGÉ A-T-IL BOUGÉ ? Pour le diagnostic : combien de murs et
+ * de baies, et le plus grand écart entre leur place d'avant et ce qui s'y trouve
+ * maintenant (mm). Leurs noms ont pu changer : on compare les places.
+ */
+export function correctionsTenues(
+  rendu: PlanRendu | undefined, avant: { walls: WallSeg[]; openings: WallSeg[] }, apres: { walls: WallSeg[]; openings: WallSeg[] }, cale: Cale,
+): { murs: number; baies: number; bouge: number } | null {
+  if (!rendu) return null;
+  const murs = mursCorriges(rendu, avant.walls, cale);
+  const baies = rendu.openings.flatMap((o) => {
+    const c = avant.openings.find((x) => x.id === o.id);
+    return c && (Math.abs(segLength(c) - segLength(o)) > 0.005 || ecart(versLeBrut(milieu(o), rendu), versLeBrut(milieu(c), cale)) > 0.002) ? [c] : [];
   });
+  if (murs.length + baies.length === 0) return null;
+  const pans = apres.walls.filter((w) => w.type === 'wall');
+  const bouges = [
+    ...murs.flatMap((w) => [w.a, milieu(w), w.b].map((p) => Math.min(...pans.map((v) => pointOnSeg(p, v.a, v.b).dist)))),
+    ...baies.map((o) => Math.min(...apres.openings.map((v) => ecart(milieu(o), milieu(v)) + Math.abs(segLength(o) - segLength(v))))),
+  ];
+  return { murs: murs.length, baies: baies.length, bouge: Math.round(Math.min(9.999, Math.max(...bouges)) * 1000) };
 }
 
 /** Ce mur d'un scan (repère de l'iPhone) est-il un mur qu'un scan d'avant avait déjà rendu ? Plus près que la plus mince des cloisons. */

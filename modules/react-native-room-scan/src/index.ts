@@ -343,12 +343,15 @@ export interface ReprisesDuScan {
      * trou sans image et la durée du guet (s) ; `raison` : ce qui a fait poser
      * la pièce à côté ; `doute` : des images ont manqué pendant que la main
      * bougeait, la place doit se prouver (voir `placeProuvee`) ; `faits` : quand
-     * (s), quoi, combien (cm, degrés, dixièmes de seconde), nos relances comprises.
+     * (s), quoi, combien (cm, degrés, dixièmes de seconde), nos relances comprises ;
+     * `cm` et `deg` : ce que la main n'explique pas dans cet écart-là.
      */
     origine?: {
       saut: number; tour: number; trou: number; duree: number; raison?: 'saut' | 'tour' | 'trou' | 'zero'; doute?: true;
-      faits?: { a: number; quoi: 'relief' | 'profondeur' | 'retrait' | 'saut' | 'tour' | 'trou'; vaut: number }[];
+      faits?: { a: number; quoi: 'relief' | 'profondeur' | 'retrait' | 'saut' | 'tour' | 'trou'; vaut: number; cm?: number; deg?: number }[];
     };
+    /** Ce que le plan en a fait, écrit par l'app et non par le natif (voir `RaccordDuPlan`). */
+    plan?: object;
   };
   retours?: {
     cause: 'fond' | 'pause';

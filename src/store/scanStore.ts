@@ -7,6 +7,7 @@ import { photosDesMurs } from '../geometry/photosAuto';
 import {
   angleDEquerre,
   baiesRetouchees,
+  correctionsTenues,
   memeBattant,
   meublesRetouches,
   mursDeplaces,
@@ -206,7 +207,8 @@ import {
   seGenent,
   type AccrocheAuMur,
 } from '../geometry/niche';
-import { contours as contoursDe, dernierScan, partage, perdues, reunionSure } from '../geometry/reunionSure';
+import { contours as contoursDe, dernierScan, partage, perdues, reunionSure, type DitDeLaReunion, type IssueDuRaccord, type Pourquoi } from '../geometry/reunionSure';
+import { usePannes } from '../ui/journalPannes';
 import { articleDe, juger, jugerSurPlace, neTientPas, placeQuiReste, placer as placerMeuble, poseDe, seCherche, type MeublePose, type PieceAMeubler } from '../geometry/poseMeubles';
 import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
@@ -7803,6 +7805,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     });
   };
 
+  /** Pour le diagnostic, et lui seul : rien ne s'affiche, et rien ne casse s'il échoue. */
+  const direLeRaccord = (livre: ScanResult, dit: DitDeLaReunion | undefined, avant: Pick<ScanState, 'walls' | 'openings' | 'passagesNatifs' | 'niveauCourant'>, issue: IssueDuRaccord, pourquoi?: Pourquoi) => {
+    try {
+      const pn = avant.passagesNatifs;
+      const corriges = pn?.niveau === avant.niveauCourant ? correctionsTenues(pn.rendu, avant, get(), { dx: pn.dx, dz: pn.dz, angle: pn.angle }) : null;
+      usePannes.getState().noterLeRaccord(livre.mesures, { issue, ...(pourquoi ? { pourquoi } : {}), ...dit, ...(corriges ? { corriges } : {}) });
+    } catch {
+      // Le diagnostic se passe de cette ligne.
+    }
+  };
+
   /** Le plan s'est agrandi jusque sur une pièce qui attendait : elle se range plus loin, d'un bloc. */
   const ecarterLAttente = (n: number, marques: string[]) => {
     const dehors = suiteDuGeste;
@@ -13322,11 +13335,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // D'abord, chaque pièce à sa place ; et si la réunion devait en perdre une, la nouvelle se pose à côté.
       const su = get().passagesDuPlanOuvert() ? get().passagesNatifs : null;
       const marques = marquesDe(su);
-      const { r, aCote: seule, coins } = reunionSure(livre, { ...su, ecartes: su?.ecartes?.map((e) => e.lot) });
+      const { r, aCote: seule, coins, dit } = reunionSure(livre, { ...su, ecartes: su?.ecartes?.map((e) => e.lot) });
       const st = get();
       const n = st.niveauCourant;
+      const dire = (issue: IssueDuRaccord, pourquoi?: Pourquoi) => direLeRaccord(livre, dit, st, issue, pourquoi);
       if (seule) {
         poserACote(livre, r, n);
+        dire('aCote', 'regles');
         get().ecrireBrouillon();
         return;
       }
@@ -13407,6 +13422,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           scanning: false,
           screen: 'result',
         });
+        dire('aCote', 'vide');
         return;
       }
       const venus = logique.walls;
@@ -13428,6 +13444,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if ((r.passages ?? 2) < 2 || partRecouverte(jeu.walls, venus) < 0.5) {
         // Ceux d'avant sont déjà au plan : seul le dernier scan s'ajoute.
         empilerUnReleve(dernierScan(r), n, true);
+        dire('aCote', (r.passages ?? 2) < 2 ? 'seule' : 'autrePlan');
         // Sur le disque tout de suite : voir `finalizeEtage`.
         get().ecrireBrouillon();
         return;
@@ -13497,8 +13514,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if ((livre.lots?.length ?? 0) > 1) {
         // La pièce d'à côté, posée à la main contre le plan : rien ne se refait, la neuve vient contre ce qui est là.
         if (placee) {
-          if (!rendu || !poserContreLeMurCorrige(r, n, rendu, repere)) poserACote(livre, dernierScan(r), n);
+          const contre = !!rendu && poserContreLeMurCorrige(r, n, rendu, repere);
+          if (!contre) poserACote(livre, dernierScan(r), n);
           ecarterLAttente(n, marques);
+          dire(contre ? 'contreLeMur' : 'aCote', 'placee');
           get().ecrireBrouillon();
           return;
         }
@@ -13510,6 +13529,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const retire = mursRetires(rendu, jeu.walls, repere, duReleve, (p) => refait(p) || ecartees.some((c) => pres(p, c)));
         if (corrige && !retire && rendu && poserContreLeMurCorrige(r, n, rendu, repere)) {
           ecarterLAttente(n, marques);
+          dire('contreLeMur', 'corrige');
           get().ecrireBrouillon();
           return;
         }
@@ -13519,6 +13539,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           perdues(tour(avant.filter(aLaMain)), apres, false) > 0
         ) {
           poserACote(livre, dernierScan(r), n);
+          dire('aCote', corrige ? 'corrige' : retire ? 'retire' : 'pieceDuPlan');
           get().ecrireBrouillon();
           return;
         }
@@ -13700,6 +13721,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       noterLeRendu(r, bruts);
       ecarterLAttente(n, marques);
+      dire('reunie');
       // Une longueur ne se reporte pas : la pièce neuve s'est calée sur les murs mesurés. On le dit.
       if (mursDeplaces(rendu, jeu.walls, repere)) {
         astuce('Ce scan a remesuré les murs que vous aviez corrigés. Vérifiez-les.', { icone: 'cotes' });

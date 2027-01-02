@@ -29,6 +29,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import type { EnergieDuScan, MesuresDuScan } from 'react-native-room-scan';
+import type { RaccordDuPlan } from '../geometry/reunionSure';
 import type { MaillageReleve } from '../geometry/maillage';
 import type { BilanDesReliefs, BilanDesRetours } from '../geometry/reliefs';
 
@@ -114,6 +115,8 @@ interface EtatPannes {
   noterScan: (e: EnergieDuScan, maillage?: MaillageReleve, mesures?: MesuresDuScan, reliefs?: BilanDesReliefs) => void;
   /** Le plan est prêt : combien de temps « Terminer » l'a fait attendre. */
   noterLePlan: (ms: number) => void;
+  /** Ce que le plan a fait de la pièce suivante. `mesures` : celles de ce scan-là ; d'un autre, on n'écrit rien. */
+  noterLeRaccord: (mesures: MesuresDuScan | undefined, plan: RaccordDuPlan) => void;
   /** Les retours du scan noté à `quand`, lus après l'affichage du plan. */
   noterLesRetours: (quand: number | undefined, retours: BilanDesRetours) => void;
   charger: () => Promise<void>;
@@ -143,6 +146,14 @@ export const usePannes = create<EtatPannes>((set, get) => ({
     const avant = get().dernierScan;
     if (!avant) return;
     const d = { ...avant, attentePlan: Math.round(ms) };
+    set({ dernierScan: d });
+    AsyncStorage.setItem(CLE_ENERGIE, JSON.stringify(d)).catch(() => {});
+  },
+  noterLeRaccord: (mesures, plan) => {
+    const avant = get().dernierScan;
+    if (!avant || !mesures || avant.mesures !== mesures) return;
+    const { reprises } = mesures;
+    const d = { ...avant, mesures: { ...mesures, reprises: { ...reprises, raccord: { ...reprises?.raccord, plan } } } };
     set({ dernierScan: d });
     AsyncStorage.setItem(CLE_ENERGIE, JSON.stringify(d)).catch(() => {});
   },
