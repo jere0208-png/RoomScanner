@@ -2946,6 +2946,7 @@ export function* sceneParEtapes(
     }
   }
 
+  const rangDuMur = new Map(pleins.map((w, k) => [w.id, k]));
   for (const w of pleins) {
     yield;
     let q = quads.get(w.id);
@@ -3106,6 +3107,16 @@ export function* sceneParEtapes(
           z: A.z + (B.z - A.z) * t + (w.b.z - w.a.z) / len * 0.004 * sens,
         }, y),
       );
+    const surLeContour = (c: Pt, v: WallSeg): boolean => {
+      const qv = quads.get(v.id);
+      const tour = qv ? [qv.a1, qv.b1, qv.b2, qv.a2] : [];
+      return tour.some((r, n) => {
+        const e = tour[(n + 1) % 4];
+        const [dx, dz] = [e.x - r.x, e.z - r.z];
+        const t = Math.max(0, Math.min(1, ((c.x - r.x) * dx + (c.z - r.z) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(r.x + dx * t - c.x, r.z + dz * t - c.z) < 1e-3;
+      });
+    };
     /*
       AU PIED D'UNE CLOISON EN T, TROIS ONGLETS SE FERMENT L'UN SUR L'AUTRE :
       entre eux reste un coin de maçonnerie qui n'est dans aucun des trois murs.
@@ -3117,14 +3128,31 @@ export function* sceneParEtapes(
         const qv = quads.get(v.id);
         if (!qv || !la(v, y)) return false;
         // Dedans, ou sur son contour : un angle posé contre le nu d'un troisième mur y est tenu aussi.
-        const tour = [qv.a1, qv.b1, qv.b2, qv.a2];
-        return pointInPolygon(c, tour) || tour.some((r, k) => {
-          const e = tour[(k + 1) % 4];
-          const [dx, dz] = [e.x - r.x, e.z - r.z];
-          const t = Math.max(0, Math.min(1, ((c.x - r.x) * dx + (c.z - r.z) * dz) / (dx * dx + dz * dz || 1)));
-          return Math.hypot(r.x + dx * t - c.x, r.z + dz * t - c.z) < 1e-3;
-        });
+        return pointInPolygon(c, [qv.a1, qv.b1, qv.b2, qv.a2]) || surLeContour(c, v);
       });
+    /*
+      DEUX MORCEAUX D'UN MÊME MUR NE SE RECOUVRENT PAS — l'ancien et celui d'une
+      pièce ajoutée couraient l'un sur l'autre de 14 cm, dans le même nu : la
+      lumière, cuite pour chacun, y laissait un trait. Le second s'arrête où
+      commence le premier.
+    */
+    const memeMur = (v: WallSeg) => Math.abs((v.b.x - v.a.x) * (w.b.z - w.a.z) - (v.b.z - v.a.z) * (w.b.x - w.a.x)) < 0.02 * len * (Math.hypot(v.b.x - v.a.x, v.b.z - v.a.z) || 1);
+    const milieuDe = (m: WallSeg): Pt => ({ x: (m.a.x + m.b.x) / 2, z: (m.a.z + m.b.z) / 2 });
+    const auBordDe = (c: Pt, sens: 1 | -1): Pt => {
+      const u = { x: (-(w.b.x - w.a.x) / len) * sens, z: (-(w.b.z - w.a.z) / len) * sens };
+      const devers = (m: Pt) => Math.sign((m.x - c.x) * u.z - (m.z - c.z) * u.x);
+      for (const v of voisins) {
+        const qv = quads.get(v.id);
+        if (!qv || rangDuMur.get(v.id)! > rangDuMur.get(w.id)! || !memeMur(v) || v.yCenter + v.height / 2 < bas + w.height - 0.01 || devers(milieuDe(v)) !== devers(milieuDe(w))) continue;
+        for (const [r, e] of [[qv.a1, qv.b1], [qv.b1, qv.a1], [qv.a2, qv.b2], [qv.b2, qv.a2]]) {
+          const avance = (e.x - c.x) * u.x + (e.z - c.z) * u.z;
+          const derriere = (r.x - c.x) * u.x + (r.z - c.z) * u.z;
+          if (derriere < 1e-3 && avance > 1e-3 && avance < Math.min(0.6, len / 2) && Math.abs((e.x - c.x) * u.z - (e.z - c.z) * u.x) < 1e-3 && Math.abs((r.x - c.x) * u.z - (r.z - c.z) * u.x) < 1e-3) return e;
+        }
+      }
+      return c;
+    };
+    q = { ...q, a1: auBordDe(q.a1, -1), a2: auBordDe(q.a2, -1), b1: auBordDe(q.b1, 1), b2: auBordDe(q.b2, 1) };
     const ferme = (A: Pt, B: Pt, y?: number) => coinTenu(A, y) && coinTenu(B, y);
     const clos = { a: ferme(q.a1, q.a2), b: ferme(q.b1, q.b2) };
     /*
@@ -3141,17 +3169,15 @@ export function* sceneParEtapes(
     /*
       UN MUR QUI TRAVERSE SON VOISIN JUSQU'AU NU D'EN FACE — ceux d'une pièce
       ajoutée contre une façade — y affleure du même trait : chacun de ses
-      coins s'arrête un centimètre avant, dans l'épaisseur.
+      coins s'arrête avant, dans l'épaisseur.
     */
     const rentrer = (c: Pt, sens: 1 | -1): Pt => {
       const vers = (d: number): Pt => ({ x: c.x - ((w.b.x - w.a.x) / len) * d * sens, z: c.z - ((w.b.z - w.a.z) / len) * d * sens });
       // Le morceau suivant du même mur part de ce coin : reculer le fendrait d'un centimètre.
-      const suite = voisins.some((v) => {
-        const qv = quads.get(v.id);
-        const lv = Math.hypot(v.b.x - v.a.x, v.b.z - v.a.z);
-        return !!qv && Math.abs((v.b.x - v.a.x) * (w.b.z - w.a.z) - (v.b.z - v.a.z) * (w.b.x - w.a.x)) < 0.02 * lv * len && [qv.a1, qv.a2, qv.b1, qv.b2].some((r) => Math.hypot(r.x - c.x, r.z - c.z) < 1e-3);
-      });
-      return !suite && dansUnVoisin(vers(0.004)) && !dansUnVoisin(vers(-0.004)) ? vers(0.01) : c;
+      const suite = voisins.some((v) => memeMur(v) && surLeContour(c, v));
+      if (suite || !dansUnVoisin(vers(0.004)) || dansUnVoisin(vers(-0.004))) return c;
+      // Au cœur de la maçonnerie : à un centimètre du nu, vu par la tranche, il perçait encore.
+      return vers([0.12, 0.09, 0.07, 0.05, 0.03].find((d) => dansUnVoisin(vers(d)) && dansUnVoisin(vers(d + 0.01))) ?? 0.01);
     };
     const [a1, a2, b1, b2] = [rentrer(q.a1, -1), rentrer(q.a2, -1), rentrer(q.b1, 1), rentrer(q.b2, 1)];
     const enfouiDebut = clos.a || (a1 !== q.a1 && a2 !== q.a2) || enfoui(q.a1, q.a2, -1) || enfoui(a1, a2, -1);
