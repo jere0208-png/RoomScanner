@@ -86,6 +86,12 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 - **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) et `COFFRES_LUS.poser` restent éteints.
 - Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`, `tour/refend-epais`, `tour/doublage`, `tour8/candidate`, `tour8/cuisine-vraie-2`, `tour8/mur-doute`, `tour8/recalage`, `tour8/coffre-du-mur`.
 
+### Créer juste, où reprendre (`tour8/creer-juste`, 02/01/2027)
+- **Fait** : une coordonnée devient une clé par `cleDuNombre`/`cleDuCoin` seulement (un zéro négatif ouvrait le contour) ; un balcon en est un dès sa création (`habillerLesBalcons`) ; un meuble qui ne tient pas n'est pas posé, et l'app le dit (`placeQuiReste`) ; lâché à moins de 25 cm d'un mur, il lui tourne le dos (`capAuLacher`) ; ce qui tient à un mur le suit dans tous les gestes (`geometry/suivreLeMur`), et le balcon recule avec la façade.
+- **Leçon** : une épreuve rouge parce que l'ancien code n'a pas la fonction, ou qui ne bouge rien, ne prouve rien. Lire le message, pas la couleur.
+- **À voter** : entre deux pièces du logement, une longueur de mur tapée déplace la cloison et la voisine cède (épreuves `refendaligne`, `mursuperpose`), alors que « Cotes » pousse la voisine. Le bout d'une cloison tracé hors des façades reste dehors.
+- **Reste** : graine 417, « surface/retirerUnRetour » et deux murs à 2 cm après « Cotes » rétréci de 2 cm ; graine 31337, une baie hors de son mur et un mur de 5 mm après une longueur tapée (la cote prime) ; une porte qui vient avec son mur devant un meuble qui n'a pas bougé ; des livres glissés sous une étagère murale tombent au sol.
+
 ### Cotes et pièces voisines, où reprendre (`tour8/accroche-juste`, 01/01/2027)
 - **Fait** : une cote tapée est tenue, les pièces voisines gardent les leurs (`src/geometry/retailler.ts`, épreuves `piecealacotevoulue`). Toute règle du magasin se vérifie sur la suite COMPLÈTE : une liste de voisins choisie par nom de fichier a laissé passer `refairelescan`.
 - **Reste, du plus au moins grave** :
