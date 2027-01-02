@@ -3636,6 +3636,7 @@ function planPage(
         membres: tri,
       };
     });
+    const ECHELLE_SYMBOLE = 0.5;
     // L'échelonnement compte les PLAQUES, pas les postes : deux appareils
     // d'un même ensemble ne s'écartent pas l'un de l'autre.
     const ranks = stackRanks(
@@ -3645,8 +3646,9 @@ function planPage(
         side: v.f.side,
         x: v.along,
       })),
+      // Deux symboles de onze points ne se posent pas l'un sur l'autre.
+      Math.max(0.12, (SYMBOL_SPAN * ECHELLE_SYMBOLE) / scale),
     );
-    const ECHELLE_SYMBOLE = 0.5;
     /*
       OÙ SORT LE SYMBOLE DU MUR — contre lui, comme sur le plan
       d'architecte : deux centimètres d'air plus ce que le symbole descend
@@ -3702,6 +3704,24 @@ function planPage(
       plaque, le filet qui la relie au mur, les liens de commande : un sigle
       qui se pose ne doit tomber ni sur son voisin, ni sur un trait.
     */
+    /*
+      TOUS LES SYMBOLES, AVANT LE PREMIER MOT — « ×3 », « FO », « ×3 » s'écrivaient
+      l'un sur l'autre : chaque mot se posait sans connaître les symboles encore
+      à venir, et retombait à sa première place quand tout était pris.
+    */
+    const ronds = unites.flatMap(({ f, face, along, postes }) => {
+      const x = Math.max(0, Math.min(face.len, along));
+      const [a, q] = [px(facePoint(face, x, 0.02)), px(facePoint(face, x, sortieDuMur(f.id)))];
+      const n = Math.ceil(Math.hypot(a.x - q.x, a.y - q.y) / 2);
+      const { fois } = symboleCompact(postes, f.kind);
+      return [
+        { id: f.id, x: q.x, y: q.y, r: rayonDuSymbole(fois ? 1 : postes.length) - 0.5 },
+        // Le filet qui le tient au mur.
+        ...Array.from({ length: n }, (_, k) => ({ id: f.id, x: q.x + ((a.x - q.x) * (k + 1)) / n, y: q.y + ((a.y - q.y) * (k + 1)) / n, r: 1 })),
+      ];
+    });
+    const surUnVoisin = (id: string, b: { x: number; y: number; w: number; h: number }) =>
+      ronds.some((o) => o.id !== id && Math.hypot(Math.max(b.x - o.x, 0, o.x - b.x - b.w), Math.max(b.y - o.y, 0, o.y - b.y - b.h)) < o.r);
     for (const { f, face, along, postes, membres } of unites) {
       const x = Math.max(0, Math.min(face.len, along));
       const q = px(facePoint(face, x, sortieDuMur(f.id)));
@@ -3743,8 +3763,14 @@ function planPage(
           { x: 0, y: -24 },
           { x: 17, y: -17 },
           { x: -17, y: -17 },
+          { x: 24, y: 0 },
+          { x: -24, y: 0 },
+          { x: 0, y: -36 },
+          { x: 26, y: -26 },
+          { x: -26, y: -26 },
         ];
         let choisi: ReturnType<typeof boiteDuMot> | null = null;
+        let passable: ReturnType<typeof boiteDuMot> | null = null;
         for (const ou of essais) {
           const anc = pointDuSymbole(ou, 0, 0, ECHELLE_SYMBOLE, versLeMur);
           const L = Math.hypot(anc.x, anc.y) || 1;
@@ -3753,12 +3779,16 @@ function planPage(
           const haut = t * 0.72;
           const demi = auCentre ? 0 : (Math.abs(anc.x / L) * larg + Math.abs(anc.y / L) * haut) / 2;
           const mot = boiteDuMot(texte, q.x + (anc.x / L) * (L + demi), q.y + (anc.y / L) * (L + demi), t);
-          if (!choisi) choisi = mot;
-          if (dansLeCadre(mot.base) && encre.sous(mot.boite) === 0 && libre(mot.boite)) {
+          if (!dansLeCadre(mot.base) || !libre(mot.boite) || surUnVoisin(f.id, mot.boite)) continue;
+          // À défaut de blanc, sur un trait du plan : jamais sur un autre mot ni un symbole.
+          passable ??= mot;
+          if (encre.sous(mot.boite) === 0) {
             choisi = mot;
             break;
           }
         }
+        // Rien de libre autour de lui : il se tait, la légende et la liste le disent.
+        choisi ??= passable;
         if (choisi) {
           encre.boite(choisi.boite);
           posees.push(choisi.boite);

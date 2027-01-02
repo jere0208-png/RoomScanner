@@ -1617,10 +1617,28 @@ export const FIXTURE_TAG: Partial<Record<FixtureKind, string>> = {
  * point de mur se superposent EXACTEMENT : on n'en voyait qu'un, et le plan
  * mentait. Ils s'échelonnent donc le long de leur filet de rappel, du mur
  * vers l'intérieur de la pièce, dans l'ordre où ils ont été posés.
+ *
+ * `largeur` : ce que couvre un symbole, en mètres. Le papier la donne — à
+ * l'échelle d'une feuille, un symbole fait vingt centimètres, et le four entre
+ * ses deux prises triples se dessinait sous elles.
  */
 export function stackRanks(
   items: { id: string; wallId: string; side: 1 | -1; x: number }[],
+  largeur?: number,
 ): Map<string, number> {
+  if (largeur !== undefined) {
+    const places = new Map<string, number>();
+    const poses: { cle: string; x: number; rang: number }[] = [];
+    for (const it of items) {
+      const cle = `${it.wallId}|${it.side}`;
+      const voisins = poses.filter((p) => p.cle === cle && Math.abs(p.x - it.x) < largeur - 1e-6).map((p) => p.rang);
+      let rang = 0;
+      while (voisins.includes(rang)) rang++;
+      poses.push({ cle, x: it.x, rang });
+      places.set(it.id, rang);
+    }
+    return places;
+  }
   const seen = new Map<string, number>();
   const out = new Map<string, number>();
   for (const it of items) {
