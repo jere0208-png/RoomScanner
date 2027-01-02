@@ -45,6 +45,7 @@ import { mursNetsDeLaPiece } from '../geometry/mursnets';
 import { surfacesHabitables } from '../geometry/habitable';
 import { accrocher, coinsDuMeuble, texteDeMesure } from '../geometry/regle';
 import { MUR_RELEVE, PEINTURES, hexDePeinture } from '../ui/peintures';
+import { teintesDuMeuble } from '../ui/couleurDuMeuble';
 import { TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { DecorSheet, TOUCHEZ_UN_MUR } from '../components/DecorSheet';
 import { vaDevantLaFenetre } from '../components/mur/articles';
@@ -10403,7 +10404,7 @@ export function ResultScreen() {
             nomPiece={nom}
             titre={`Couleur : ${nom}`}
             aide="La teinte habille le meuble en 3D. Elle ne change rien au relevé."
-            nuancier={TEINTES_MEUBLES}
+            nuancier={meuble ? teintesDuMeuble(meuble, useScanStore.getState().showTextures) : TEINTES_MEUBLES}
             defaut={TEINTE_ORIGINE}
             choisie={meuble?.teinte ? cleDeTeinte(meuble.teinte) : null}
             onChoisir={(cle) => {

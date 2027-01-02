@@ -58,7 +58,8 @@ import { PLAFOND_BARRE, radius, themedStyles, useTheme, type Palette } from '../
 import { largeurDuMot } from '../../ui/feuilleDuPlan';
 import { annoncer } from '../../ui/annoncer';
 import { useAstuce } from '../../ui/astuce';
-import { TEINTES_MEUBLES, TEINTE_ORIGINE } from '../../ui/habillage';
+import { teintesDuMeuble } from '../../ui/couleurDuMeuble';
+import { TEINTE_ORIGINE } from '../../ui/habillage';
 import { haptic, releaseHaptic } from '../../ui/haptic';
 import { ICONE_PINCEAU } from '../../ui/iconesOuvertures';
 import { reduireLesAnimations } from '../../ui/useReduceMotion';
@@ -905,7 +906,7 @@ export function PoserAuMur({
           {teintes ? (
             <>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.teintes}>
-                {TEINTES_MEUBLES.map((t) => {
+                {teintesDuMeuble(objet, useScanStore.getState().showTextures).map((t) => {
                   const prise = (objet.teinte ?? '').toLowerCase() === (t.cle === TEINTE_ORIGINE ? '' : t.hex.toLowerCase());
                   return (
                     <Presse key={t.cle} style={[s.teinte, prise && s.teintePrise]} accessibilityRole="button" accessibilityLabel={t.nom} accessibilityState={{ selected: prise }} onPress={() => teindre(t.cle, t.hex)}>

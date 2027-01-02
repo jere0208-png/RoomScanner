@@ -21,6 +21,7 @@ import { haptic } from '../ui/haptic';
 import { nomEnClair } from '../ui/nomDuPlan';
 import { SOLAIRES } from '../ui/solaires';
 import { COCHE_CLAIRE, COULEUR_PERSONNALISEE, MUR_RELEVE, PEINTURES, PEINTURE_DEFAUT, estCouleurLibre, hexDePeinture, type Peinture } from '../ui/peintures';
+import { teintesDuMeuble } from '../ui/couleurDuMeuble';
 import { SOLS, SOL_DEFAUT, TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
 import { jamaisDeMoquette, solDEau } from '../ui/maquette';
 import { lireHex } from '../ui/couleurLibre';
@@ -366,6 +367,7 @@ export function DecorSheet({
   const canUndo = useScanStore((st) => st.canUndo);
   // « Annuler » ne défait que ce qu'on a changé ici (revue « Inès » : il
   // pouvait défaire une retouche du plan faite avant d'ouvrir la feuille).
+  const couleursLues = useScanStore((st) => st.showTextures);
   /*
     SUR PLUSIEURS NIVEAUX, CHAQUE PIÈCE DIT LE SIEN — correctif de l'audit :
     deux « Chambre » ne se distinguaient pas, et l'aperçu restait celui du
@@ -642,7 +644,7 @@ export function DecorSheet({
     if (teinte && !TEINTES_MEUBLES.some((t) => t.hex.toLowerCase() === teinte.toLowerCase())) {
       return { cle: PRISE_LIBRE, nom: o.teinte ? COULEUR_PERSONNALISEE : 'Couleur du style', hex: teinte };
     }
-    return TEINTES_MEUBLES.find((p) => p.cle === (teinte ? cleDeTeinte(teinte) : TEINTE_ORIGINE));
+    return teintesDuMeuble(o, couleursLues).find((p) => p.cle === (teinte ? cleDeTeinte(teinte) : TEINTE_ORIGINE));
   };
 
   /** Un changement compté seulement s'il change quelque chose. */
@@ -1555,7 +1557,7 @@ export function DecorSheet({
                           {nbsp(`${nom} : ${pastille?.nom ?? ''}${horsNuancier && meuble.teinte ? ` ${pastille.hex.toUpperCase()}` : ''}`)}
                         </Text>
                         {nuancier(
-                          TEINTES_MEUBLES,
+                          teintesDuMeuble(meuble, couleursLues),
                           pastille?.cle ?? TEINTE_ORIGINE,
                           (p) => `${nom} : ${p.nom}`,
                           (cle) => compter(() => st().setObjectTeinte(meuble.id, hexDeTeinte(cle))),
