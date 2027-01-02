@@ -93,7 +93,14 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 - **Fait** : une coordonnée devient une clé par `cleDuNombre`/`cleDuCoin` seulement (un zéro négatif ouvrait le contour) ; un balcon en est un dès sa création (`habillerLesBalcons`) ; un meuble qui ne tient pas n'est pas posé, et l'app le dit (`placeQuiReste`) ; lâché à moins de 25 cm d'un mur, il lui tourne le dos (`capAuLacher`) ; ce qui tient à un mur le suit dans tous les gestes (`geometry/suivreLeMur`), et le balcon recule avec la façade.
 - **Leçon** : une épreuve rouge parce que l'ancien code n'a pas la fonction, ou qui ne bouge rien, ne prouve rien. Lire le message, pas la couleur.
 - **À voter** : entre deux pièces du logement, une longueur de mur tapée déplace la cloison et la voisine cède (épreuves `refendaligne`, `mursuperpose`), alors que « Cotes » pousse la voisine. Le bout d'une cloison tracé hors des façades reste dehors.
-- **Reste** : graine 417, « surface/retirerUnRetour » et deux murs à 2 cm après « Cotes » rétréci de 2 cm ; graine 31337, une baie hors de son mur et un mur de 5 mm après une longueur tapée (la cote prime) ; une porte qui vient avec son mur devant un meuble qui n'a pas bougé ; des livres glissés sous une étagère murale tombent au sol.
+- **Reste** : réglé, voir « Hasard net » ci-dessous.
+
+### Hasard net, où reprendre (`tour8/hasard-net`, 02/01/2027)
+- **Fait** : un mur écrasé à moins d'un centimètre s'en va et son coin se ferme au bout de la cote tapée (`coinsDesEcrases`) ; un côté de pièce tiré de moins d'un centimètre n'a rien tiré ; la baie qui n'a plus de mur assez long se rabote au sien ; la cloison libre dont un bout touche le contour ne retire rien à la surface, le poteau collé au mur retire son tour (`massifsDedans`) ; l'appareil du bout de la face dehors revient au bord quand le mur d'angle part ; une pièce neuve ne se pose plus dans une pièce qui a perdu un mur.
+- **Fait aussi** : lâché sur une étagère murale pleine ou trop haute, l'objet reste sur son meuble et l'app dit pourquoi ; le meuble devant qui une porte arrive avec son mur se décale d'un pas (jamais s'il est fixe, verrouillé ou à sa tablée).
+- **Leçon** : un point posé pile sur un contour tombe dedans ou dehors selon l'arrondi. Trancher le bord avant de demander « dedans ? ».
+- **Essayé** : graines 417, 31337, 2027, 58, 90210, 7777, 161803 et 4242, 60 suites par plan, vertes.
+- **À voter** : « Cotes » rétrécit de 2 cm une pièce dont les voisines sont retenues. Aujourd'hui : chacune garde ses cotes, deux murs à 2 cm l'un de l'autre (le banc l'admet pour cette action seule). Sinon : la cloison bouge, et la voisine gagne 2 cm.
 
 ### Cotes et pièces voisines, où reprendre (`tour8/accroche-juste`, 01/01/2027)
 - **Fait** : une cote tapée est tenue, les pièces voisines gardent les leurs (`src/geometry/retailler.ts`, épreuves `piecealacotevoulue`). Toute règle du magasin se vérifie sur la suite COMPLÈTE : une liste de voisins choisie par nom de fichier a laissé passer `refairelescan`.
