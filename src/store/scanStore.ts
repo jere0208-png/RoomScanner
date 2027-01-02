@@ -9202,13 +9202,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         continue;
       }
       const autres = piece.baiesPosees!.filter((b) => b.id !== elle.id);
-      // Elle relie toujours les deux mêmes pièces : sinon, elle reste où elle est.
-      const reliait = quiElleJoint(plan, elle).sort().join('|');
+      // Entre les deux mêmes pièces d'abord ; faute de place, vers une autre ; jamais dehors ni nulle part.
+      const reliait = quiElleJoint(plan, elle).length > 1;
       const { openings, rooms } = get();
       set({ openings: openings.filter((o) => o.id !== elle.id) });
       percerLaPiece(id, [elle]);
       const siennes = new Set(get().rooms.find((r) => r.id === id)?.baiesPosees?.map((b) => b.id));
-      if (reliait.includes('|') && !get().openings.some((o) => siennes.has(o.id) && o.type !== 'window' && quiElleJoint(planDuNiveau(), o).sort().join('|') === reliait)) {
+      if (reliait && !get().openings.some((o) => siennes.has(o.id) && o.type !== 'window' && quiElleJoint(planDuNiveau(), o).length > 1)) {
         set({ openings, rooms });
         continue;
       }
