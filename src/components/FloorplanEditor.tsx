@@ -10,6 +10,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Text } from './Texte';
 import Svg, {
@@ -121,6 +122,7 @@ import { markColor } from '../geometry/schema';
 import { porteurs } from '../geometry/posesSurMeubles';
 import { faceDeLaPile, nomDansLaPile, nomsDeLaPile, posesDeLaPile, pileDuMeuble, type BoiteDeFace } from '../geometry/empiles';
 import { PileDeFace } from './PileDeFace';
+import { VignetteMeuble } from './VignetteMeuble';
 import { useLecteurDEcran } from '../ui/annoncer';
 import { bleuFenetre, encreElectrique } from '../ui/encreElec';
 import { cheminDuPoche, facadesEpaisses, pocheDesMurs, pocheDUnePartie, SUREPAISSEUR_FACADE } from '../geometry/poche';
@@ -1388,7 +1390,9 @@ function ChoixSousLeDoigt({
     return () => clearTimeout(t);
   }, [lecteur]);
   const deFace = face.length > 1;
-  const LARGEUR = deFace ? 286 : 232;
+  const { fontScale } = useWindowDimensions();
+  // Une lampe parmi les meubles porte son signe : sa place s'ajoute, son nom garde la sienne.
+  const LARGEUR = deFace ? (choix.cibles.some((x) => !x.meuble) ? 332 : 286) : 232;
   const LIGNE = deFace ? 54 : 52;
   const aLAise = deFace ? Math.max(choix.cibles.length * LIGNE, 132) : choix.cibles.length * LIGNE;
   const left = Math.max(8, Math.min(largeur - LARGEUR - 8, choix.x - LARGEUR / 2));
@@ -1469,9 +1473,14 @@ function ChoixSousLeDoigt({
                 onPressIn={() => onMontrer(cb.meuble ?? null)}
                 onPressOut={() => onMontrer(null)}
                 onPress={() => choisir(cb)}>
-                {!deFace && <View style={styles.choixIcone}>{cb.icone}</View>}
+                {/* De face, les meubles sont dessinés à gauche ; une lampe, une prise n'y sont pas : elles gardent leur signe. */}
+                {(!deFace || !cb.meuble) && cb.icone ? <View style={styles.choixIcone}>{cb.icone}</View> : null}
                 <View style={styles.choixTextes}>
-                  <Text style={styles.choixNom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  {/* Un nom long passe sur deux lignes : réduit sur une seule, « Réfrigérateur encastré » se lisait à dix points, puis se coupait. */}
+                  <Text
+                    style={[styles.choixNom, largeurDuMot(cb.libelle) * 15 * Math.min(fontScale, PLAFOND_BARRE) > 132 && styles.choixNomLong]}
+                    numberOfLines={2}
+                    maxFontSizeMultiplier={PLAFOND_BARRE}>
                     {cb.libelle}
                   </Text>
                   <Text style={styles.choixGenre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
@@ -4877,11 +4886,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       meuble: id,
       libelle: o ? nomDansLaPile(o, objects, solDesMurs(walls), toutesLesPieces) : 'Meuble',
       genre: o ? `${o.width.toFixed(2)} × ${o.depth.toFixed(2)} m`.replace(/\./g, ',') : 'Meuble',
-      icone: (
-        <Svg width={20} height={20} viewBox="0 0 24 24">
-          <Path d={SOLAIRES.meubles} fill={c.inkSoft} />
-        </Svg>
-      ),
+      // Lui-même, pas un fauteuil pour tous : un tapis s'y montrait en fauteuil.
+      icone: o ? <VignetteMeuble objet={o} largeur={32} hauteur={30} devant /> : null,
       choisir: () => onSelectObject?.(id),
     };
   };
@@ -10805,6 +10811,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   choixTextes: { flex: 1 },
   choixNom: { color: c.ink, fontSize: 15, fontWeight: '600' },
+  choixNomLong: { fontSize: 13, lineHeight: 15 },
   choixGenre: { color: c.inkSoft, fontSize: 12, marginTop: 1 },
   /** La poignée de rotation d'un mur : un rond bleu clair, comme au meuble. */
   wallRotate: {
