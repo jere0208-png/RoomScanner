@@ -118,8 +118,12 @@ export function enumerer(morceaux: string[]): string {
   2,05 × 2,10 lisait 4,30 m² ici et 4,31 au dossier (7 % des pièces). Une
   seule règle, deux décimales, la virgule française.
 */
-/** Une surface arrondie au centième (m²). */
-export const arrondiM2 = (v: number): number => Math.round(v * 100) / 100;
+/**
+ * Une surface arrondie au centième (m²). Pile entre deux, le calcul tombe un
+ * milliardième à côté : le même placard de 1,50 × 0,65 lisait 0,97 ou 0,98 selon
+ * sa place. Un dixième de centimètre carré tranche toujours vers le haut.
+ */
+export const arrondiM2 = (v: number): number => Math.round(v * 100 + 1e-3) / 100;
 /** Une surface écrite : « 12,35 » (sans l'unité). */
 export const frM2 = (v: number): string => arrondiM2(v).toFixed(2).replace('.', ',');
 

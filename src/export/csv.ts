@@ -219,7 +219,7 @@ export function buildMetreCsv(
     p.mursNets ?? (p.perimeter !== null && p.height !== null ? p.perimeter * p.height : null);
   for (const p of pieces) {
     out.push(
-      ligne([p.name, p.area, p.habitable ?? null, p.perimeter, p.height, p.walls, murale(p)]),
+      ligne([p.name, p.area === null ? null : arrondiM2(p.area), p.habitable ?? null, p.perimeter, p.height, p.walls, murale(p)]),
     );
   }
   // La somme de ce que la colonne écrit, comme au PDF.
