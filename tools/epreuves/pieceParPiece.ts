@@ -37,8 +37,16 @@ export interface PieceParPiece {
 
 const rect = (x0: number, z0: number, x1: number, z1: number): Coin[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
-/** `vientDe` : par quelle pièce on y entre ; sinon, la précédente. */
-type Plan = { pieces: Coin[][]; portes: PieceParPiece['portes']; vientDe?: number[] };
+/**
+ * `vientDe` : par quelle pièce on y entre ; sinon, la précédente. `revoit` : le
+ * mur de la pièce d'avant que le passage remontre en entier, lui seul.
+ * `deDedans` : chaque passage lit la porte, de sa pièce, et une seule fois.
+ */
+type Plan = { pieces: Coin[][]; portes: PieceParPiece['portes']; vientDe?: number[]; revoit?: number; deDedans?: boolean };
+/** Le même plan, tourné de `k` quarts de tour : ses murs gardent leur ordre. */
+const tourne = (l: Plan, k: number): Plan => (k === 0 ? l : tourne({
+  ...l, pieces: l.pieces.map((c) => c.map(([x, z]): Coin => [-z, x])), portes: l.portes.map((p) => ({ ...p, x: -p.z, z: p.x, enX: !p.enX })),
+}, k - 1));
 const epaisseur = (h: Hasard) => (h.nu() < 0.7 ? h.entre(0.05, 0.1) : h.entre(0.14, 0.22));
 const porte = (h: Hasard, de: number, a: number, autre: number, epais: number, enX: boolean): PieceParPiece['portes'][number] => {
   const large = h.entre(0.7, Math.min(0.95, a - de - 0.3));
@@ -82,6 +90,20 @@ export const LOGEMENTS: Record<string, (h: Hasard) => Plan> = {
       portes: [porte(h, 0, b, a + e / 2, e, false), porte(h, a + e, a + e + c, b + g / 2, g, true), porte(h, b + g, b + g + d, a + e / 2, e, false)],
     };
   },
+  /**
+   * Un long couloir, une chambre plus courte que sa moitié, à n'importe lequel de
+   * ses quatre côtés ; en entrant, on a revu tout le mur du couloir, mais pas
+   * sa porte, lue une fois par passage : rien ne dit que la chambre a bougé (juge, 02/01/2027).
+   */
+  couloirLong: (h) => {
+    const [L, k, p, e] = [h.entre(4, 9), h.entre(0.9, 1.4), h.entre(1.8, 4), h.entre(0.05, 0.2)];
+    const c = h.entre(0.3, 0.48) * L;
+    // Devant le milieu du couloir : c'est là que son mur passait pour celui de la chambre.
+    const x = h.entre(Math.max(0, L / 2 - c + 0.2), L / 2 - 0.2);
+    return tourne({
+      pieces: [rect(0, 0, L, k), rect(x, k + e, x + c, k + e + p)], portes: [porte(h, x, x + c, k + e / 2, e, true)], revoit: 2, deDedans: true,
+    }, Math.floor(h.nu() * 4));
+  },
   /** Un immeuble ancien : la pièce d'à côté est vraiment de travers, sauf sa cloison. */
   ancien: (h) => {
     const [L, l, c, e] = [h.entre(3, 6), h.entre(3, 5), h.entre(2.8, 4.5), epaisseur(h)];
@@ -107,11 +129,11 @@ const deplacer = (s: SurfaceData, a: number, c: Coin, d: Coin): SurfaceData => {
 
 /** `revient` : chaque fois, on a d'abord montré un coin de la pièce d'avant ; sinon une fois sur deux, et n'importe lesquels de ses murs. */
 export function pieceParPiece(h: Hasard, quoi: keyof typeof LOGEMENTS, derive: Derive, { bruit = 0.007, revient = false } = {}): PieceParPiece {
-  const { pieces, portes, vientDe } = LOGEMENTS[quoi](h);
+  const { pieces, portes, vientDe, revoit, deDedans } = LOGEMENTS[quoi](h);
   const uuid = (p: number, k: number) => `0000000${p}-0000-4000-8000-${String(k).padStart(12, '0')}`;
   let dehors = 0;
   // Fermée, ou derrière un meuble : une fois sur sept, l'un des deux côtés ne l'a pas vue.
-  const aveugle = portes.map(() => (h.nu() < 0.3 ? Math.floor(h.nu() * 2) : -1));
+  const aveugle = portes.map(() => (!deDedans && h.nu() < 0.3 ? Math.floor(h.nu() * 2) : -1));
   const cotesVus = portes.map(() => 0);
   const passages = pieces.map((c, p) => {
     const murs = mursDe(c, h, bruit).map((m, i) => ({ ...m, id: uuid(p, i) }));
@@ -144,8 +166,8 @@ export function pieceParPiece(h: Hasard, quoi: keyof typeof LOGEMENTS, derive: D
     }
     // On a d'abord montré la pièce d'avant : ses murs autour de la porte reviennent.
     const coin = Math.floor(h.nu() * 4);
-    const revus = p === 0 || (!revient && h.nu() < 0.5) ? []
-      : mursDe(pieces[vientDe?.[p] ?? p - 1], h, bruit).filter((_, i) => (revient ? i === coin || i === (coin + 1) % 4 : h.nu() < 0.4)).map((m, i) => ({ ...m, id: uuid(p, 60 + i) }));
+    const revus = p === 0 || (revoit === undefined && !revient && h.nu() < 0.5) ? []
+      : mursDe(pieces[vientDe?.[p] ?? p - 1], h, bruit).filter((_, i) => (revoit !== undefined ? i === revoit : revient ? i === coin || i === (coin + 1) % 4 : h.nu() < 0.4)).map((m, i) => ({ ...m, id: uuid(p, 60 + i) }));
     const [s, deg] = DERIVES[derive];
     const [a, d] = p === 0 ? [0, [0, 0] as Coin] : [(h.bruit(deg) * Math.PI) / 180, [h.bruit(s), h.bruit(s)] as Coin];
     return [...murs, ...vues, ...revus].map((x) => deplacer(x, a, milieu, d));

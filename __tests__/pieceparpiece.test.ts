@@ -536,6 +536,69 @@ describe('jamais pire que posée à côté', () => {
     return aCote ? null : Math.round(Math.hypot(w.transform![12] - v.transform![12], w.transform![14] - v.transform![14]) * 100);
   };
 
+  it('un long couloir, une chambre plus courte que sa moitié, la porte lue une fois par scan : rien ne dit qu’elle a bougé, elle ne bouge pas', () => {
+    let pire = 0;
+    for (const bruit of [0.001, 0.003, 0.007, 0.01]) {
+      for (let i = 0; i < 40; i++) {
+        const { passages } = pieceParPiece(hasard(4200 + i), 'couloirLong', 'aucune', { bruit });
+        // Et sans la face de la chambre, que l'iPhone n'a pas lue : le mur du couloir ferme alors la pièce à sa place.
+        for (const scans of [passages, [passages[0], passages[1].filter((_, k) => k !== 0)]]) {
+          const pas = bouge(scans);
+          expect([bruit, i, scans[1].length, pas !== null && pas <= 4]).toEqual([bruit, i, scans[1].length, true]);
+          pire = Math.max(pire, pas!);
+        }
+      }
+    }
+    expect(pire).toBeLessThanOrEqual(4);
+  });
+
+  it('un mur revu aussi long que la chambre, dont la face n’a pas été lue : il ne la pousse pas', () => {
+    for (const dz of [-0.02, -0.01, 0, 0.01, 0.02]) {
+      // Le mur du couloir, lu deux fois, à deux centimètres près.
+      const [couloir, chambre] = [scanDe(0, rect(0, 0, 3.4, 1), { baies: [[1.5, 1, true]] }), scanDe(1, rect(0, 1.07, 3.4, 4), { baies: [[1.5, 1.07, true]] })];
+      const pas = bouge([couloir, [...chambre.slice(1), scanDe(2, rect(0, 0, 3.4, 1), { dz })[2]]]);
+      expect([dz, pas !== null && pas <= 2]).toEqual([dz, true]);
+    }
+  });
+
+  it('un bout de mur lu de travers, loin du milieu de l’autre : ses centimètres restent ce qu’ils sont', () => {
+    // Tout le scan a glissé de cinq centimètres vers le couloir. Son bout, 80 cm lus deux degrés de travers, à quatre mètres du milieu de son mur, disait huit, et dans l'autre sens.
+    const [couloir, chambre] = [scanDe(0, rect(0, 0, 8.46, 0.95), { baies: [[7.97, 0.95, true]] }), scanDe(1, rect(5.38, 1.02, 8.46, 4.88), { dz: -0.05, baies: [[7.97, 1.02, true]] })];
+    const bouts = [scanDe(2, [[8.46, -0.064], [7.68, -0.036]])[0], scanDe(3, [[8.46, 0.9], [8.46, -0.05]])[0]];
+    const { aCote, r } = reunionSure(livraison([couloir, [...chambre, ...bouts]]));
+    const z = r.surfaces!.find((x) => x.id === chambre[0].id)!.transform![14];
+    expect(aCote).toBe(false);
+    expect(Math.abs(z - 1.02)).toBeLessThan(0.03);
+  });
+
+  it('deux morceaux de la même longueur, coupés chacun par un bout : ce n’est pas le mur revu en entier', () => {
+    const portes = (x: number): [number, number, boolean][] => [[x, 0.5, false]];
+    const couloir = scanDe(0, rect(0, 0, 4.4, 1), { baies: [...portes(0), ...portes(4.4)] });
+    // De la chambre de droite, tout le couloir, mais un mur sans son bout de gauche ; de celle de gauche, moins son bout de droite.
+    const droite = [...scanDe(1, rect(4.5, -0.5, 7.6, 2), { baies: portes(4.5) }), scanDe(2, [[4.4, 0], [0.17, 0]])[0], ...scanDe(3, rect(0, 0, 4.4, 1)).slice(1)];
+    const gauche = [...scanDe(4, rect(-3.6, -0.5, -0.1, 2), { baies: portes(-0.1) }), scanDe(5, [[4.23, 0], [0, 0]])[0]];
+    expect(bouge([couloir, droite, gauche])).toBe(0);
+  });
+
+  it('le coin saillant d’un séjour en L, revu : ses murs ne passent pas pour ceux de la pièce dans le creux', () => {
+    const sejour: Coin[] = [[0, 0], [4.18, 0], [4.18, 2.86], [7.26, 2.86], [7.26, 5.9], [0, 5.9]];
+    const un = scanDe(0, sejour, { baies: [[4.18, 0.6, false], [7.26, 3.8, false]] });
+    // Du creux, tout le séjour revu : on sait de quel côté est chaque face.
+    const creux = [...scanDe(1, rect(4.34, 0, 7.26, 2.79), { baies: [[4.34, 0.6, false]] }), ...scanDe(2, sejour)];
+    // De la chambre, les deux murs du coin : leur pièce est autour, pas dedans.
+    const [, flanc, palier] = scanDe(4, sejour);
+    const chambre = [...scanDe(3, rect(7.42, 2.86, 10.59, 5.9), { baies: [[7.42, 3.8, false]] }), flanc, palier];
+    expect(bouge([un, creux, chambre])).toBe(0);
+  });
+
+  it('un mur de la pièce neuve, entrevu par la porte au scan d’avant : il ne la pousse pas', () => {
+    // Deux WC vus du séjour ; entre eux, le mur du second fermait une fausse pièce.
+    const [sejour, wc] = [scanDe(0, rect(0, 0, 5.8, 3.5), { baies: [[1.3, 0, true], [2.6, 0, true]] }), scanDe(1, rect(2.08, -1.81, 3.17, -0.12))];
+    const entrevus = [[[0.79, -1.63], [0.79, -0.12]], [[2.08, -0.26], [2.08, -1.81]], [[3.17, -1.81], [2.08, -1.81]], [[3.17, -1.65], [3.17, -0.39]], [[1.14, -1.82], [1.88, -1.82]]] as Coin[][];
+    const avant = [...sejour, ...entrevus.map((c, i) => ({ ...scanDe(4, c)[0], id: `0000000${4 + i}-0000-4000-8000-000000000000` }) as SurfaceData)];
+    for (const dx of [0, -0.005, 0.005]) expect([dx, bouge([avant, wc.map((s) => ({ ...s, transform: s.transform!.map((t, k) => (k === 12 ? t + dx : t)) }))])]).toEqual([dx, 0]);
+  });
+
   it('chambres jumelles : du couloir, l’autre face de leur cloison n’est pas le mur de la première', () => {
     for (const e of [0.05, 0.1, 0.15, 0.2]) {
       for (const bout of [0, 0.03, 0.045, 0.3]) {

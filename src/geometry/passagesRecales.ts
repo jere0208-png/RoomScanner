@@ -32,6 +32,10 @@ const CLOISON = [0.03, 0.2] as const;
 const [CROISEES, USUELLE, MEME_LONGUEUR] = [0, 0.07, 0.05];
 /** Deux murs de côté dans le même alignement (m). */
 const ALIGNES = 0.08;
+/** Un mur qui dépasse sa pièce d'autant est celui d'une autre (m). */
+const DEPASSE = 0.5;
+/** Un mur entrevu par la porte, puis lu de dedans : le même endroit, à cela près (m). */
+const ENTREVUE = 0.03;
 /** Le chemin passe la porte quand il en sort d'autant de chaque côté (m) ; deux de ses points sont plus près que cela. */
 const [DE_CHAQUE_COTE, PAS_DU_CHEMIN] = [0.15, 0.6];
 /** L'écart type d'un mur lu, d'une porte lue, et de ce qu'ARKit dérive d'une pièce à l'autre (m). */
@@ -85,8 +89,24 @@ const commun = (v: WallSeg, w: WallSeg): number => {
   const [[a, b], [c, d]] = [bornes(v, w.a, u), bornes(w, w.a, u)];
   return Math.min(b, d) - Math.max(a, c);
 };
-/** De combien la droite de `w` est à côté du milieu de ce que les deux partagent, le long de `n`. */
-const ecart = (v: WallSeg, w: WallSeg, n: Pt): number => scal(moins(milieu(w), milieu(v)), n);
+/** De combien la droite de `w` est devant `p`, le long de `n`. */
+const auDroit = (w: WallSeg, p: Pt, n: Pt): number => {
+  const [u, q] = [unite(w), moins(w.a, p)];
+  const s = scal(q, u);
+  return scal({ x: q.x - u.x * s, z: q.z - u.z * s }, n);
+};
+/**
+ * De combien la droite de `w` est à côté de `v`, au milieu de ce que les deux
+ * partagent, le long de `n`. Pris du milieu de l'un au milieu de l'autre, le
+ * travers d'un bout de mur de 80 cm se multipliait par les mètres qui les
+ * séparent : 5 cm d'un côté en devenaient 8 de l'autre.
+ */
+const ecart = (v: WallSeg, w: WallSeg, n: Pt): number => {
+  const u = unite(v);
+  const [[a, b], [c, d]] = [bornes(v, v.a, u), bornes(w, v.a, u)];
+  const t = (Math.max(a, c) + Math.min(b, d)) / 2;
+  return auDroit(w, { x: v.a.x + u.x * t, z: v.a.z + u.z * t }, n);
+};
 
 /** Ce que ce passage a vu : ses murs, ses baies, et le côté de sa pièce pour chacun. */
 function lotDe(segments: WallSeg[]): Lot {
@@ -94,16 +114,29 @@ function lotDe(segments: WallSeg[]): Lot {
   const contours = detectRooms(souderLesMurs(murs)).map((p) => p.outline);
   const dedans = new Map<string, Pt>();
   for (const w of murs) {
-    const [m, n] = [milieu(w), normale(unite(w))];
-    const cotes = [n, { x: -n.x, z: -n.z }].filter((k) => contours.some((c) => pointInPolygon({ x: m.x + k.x * 0.3, z: m.z + k.z * 0.3 }, c)));
-    if (cotes.length !== 1) continue;
-    // Une autre face devant lui : c'est elle, le mur de la pièce ; lui est l'autre face, revue de chez le voisin.
-    const devant = murs.some((v) => {
-      if (v === w || Math.abs(scal(unite(v), unite(w))) < 0.98) return false;
-      const d = scal(moins(milieu(v), m), cotes[0]);
-      return d > 0.03 && d < MUR_MAX && commun(w, v) > 0.5 * segLength(w);
+    const n = normale(unite(w));
+    const paralleles = murs.filter((v) => v !== w && Math.abs(scal(unite(v), unite(w))) > 0.98);
+    const points = Array.from({ length: 41 }, (_, i) => ({ x: w.a.x + ((w.b.x - w.a.x) * i) / 40, z: w.a.z + ((w.b.z - w.a.z) * i) / 40 }));
+    const cotes = [n, { x: -n.x, z: -n.z }].filter((k) => {
+      const borde = (p: Pt) => contours.some((c) => pointInPolygon({ x: p.x + k.x * 0.3, z: p.z + k.z * 0.3 }, c));
+      if (!borde(points[20])) return false;
+      /*
+        UNE AUTRE FACE DEVANT LUI : c'est elle, le mur de la pièce ; lui est celui
+        du voisin, revu. On ne regarde que ce qui borde la pièce : un couloir de
+        six mètres passait pour le mur d'une chambre de deux, trop courte pour
+        cacher la moitié de lui. Entre deux pièces fermées, le même regard dit à
+        laquelle est chaque face.
+      */
+      const siens = points.filter(borde);
+      // Sa vraie face n'a pas été lue, et c'est lui qui ferme la pièce : il la dépasse, ce n'est pas le sien.
+      if ((1 - siens.length / points.length) * segLength(w) > DEPASSE) return false;
+      const caches = siens.filter((p) => paralleles.some((v) => {
+        const [[de, a], d] = [bornes(v, p, unite(w)), auDroit(v, p, k)];
+        return de <= 0 && a >= 0 && d > 0 && d < MUR_MAX;
+      }));
+      return caches.length <= 0.5 * siens.length;
     });
-    if (!devant) dedans.set(w.id, cotes[0]);
+    if (cotes.length === 1) dedans.set(w.id, cotes[0]);
   }
   const autres = murs.filter((w) => !dedans.has(w.id));
   const revus = new Map<string, Pt>();
@@ -127,6 +160,8 @@ function memeFace(lot: Lot, avant: Lot, v: WallSeg, w: WallSeg): boolean {
 const ACCORD = (0.8 * Math.PI) / 180;
 interface Avis { angle: number; poids: number }
 const somme = (l: Avis[]) => l.reduce((s, x) => s + x.poids, 0);
+/** Ce que ces murs disent d'un angle (m²) : deux fois plus long, un mur le dit deux fois mieux ; revu deux fois, il compte une fois. */
+const appui = (l: { v?: WallSeg }[]) => [...new Set(l.map((x) => x.v))].reduce((s, v) => s + (v ? segLength(v) ** 2 : 0), 0);
 /** L'angle qui a le plus de mètres de mur avec lui, et la part de tous qu'il rassemble. */
 function majorite(l: Avis[]): { angle: number; part: number } | null {
   if (l.length === 0) return null;
@@ -161,7 +196,9 @@ function tourDe(lot: Lot, avant: Lot): Pose | null {
   const pose = (angle: number): Pose => ({ angle: Math.abs(angle) < TOUR_MIN ? 0 : angle, c, d: { x: 0, z: 0 } });
 
   const revus = vus.filter((x) => x.revu);
-  const parRevus = somme(revus) >= 1.5 ? majorite(revus) : null;
+  const dits = appui(revus) >= 1.5 ** 2 ? majorite(revus) : null;
+  // Les quatre murs d'un WC, un mètre chacun, se lisent à un degré près : en deçà de quatre fois ce bruit, ils ne disent pas qu'il a tourné.
+  const parRevus = dits && Math.abs(dits.angle) >= (4 * Math.SQRT2 * BRUIT_MUR) / Math.sqrt(appui(revus)) ? dits : null;
   // L'aplomb de chaque côté, sans les murs qui se font face : c'est d'eux qu'on doute.
   const deFace = new Set(vus.map((x) => x.v));
   const cap = (murs: WallSeg[], autour: number) =>
@@ -222,6 +259,19 @@ const peutEtreLAutre = (lot: Lot, v: WallSeg, chez: Pt, d: number) =>
   !lot.dedans.has(v.id) && !lot.revus.has(v.id) && scal(normale(unite(v)), chez) * d > CLOISON[0]
   && (lot.contours.length === 0 || lot.contours.some((c) => c.some((p) => scal(moins(p, milieu(v)), chez) < -0.3)));
 
+/**
+ * LE COIN SAILLANT D'UNE PIÈCE EN L se lit à l'envers : deux murs revus disent
+ * leur pièce dans leur angle, et elle est autour. Un mur de l'autre côté de la
+ * cloison, plus près que celui qu'on croyait revoir : c'est peut-être lui.
+ */
+const deLAutreCote = (lot: Lot, avant: Lot, v: WallSeg, d: number): boolean => {
+  const [sien, n] = [lot.revus.get(v.id), normale(unite(v))];
+  return !!sien && Math.abs(d) > CLOISON[0] && avant.murs.some((w) => {
+    const chez = avant.dedans.get(w.id);
+    return !!chez && scal(sien, chez) < -0.9 && Math.abs(ecart(v, w, n)) < Math.abs(d) && commun(v, w) >= 0.6 * segLength(v);
+  });
+};
+
 /** Le même mur, revu de la même pièce : où il est, face contre face. */
 function parLesMursRevus(lot: Lot, avant: Lot): Mesure[] {
   const ferme = lot.dedans.size >= 3;
@@ -236,7 +286,7 @@ function parLesMursRevus(lot: Lot, avant: Lot): Mesure[] {
       // Sa pièce est du même côté ; revu seul, sans coin pour le dire, il a les bouts de l'ancien.
       const [[a, b], [e, f]] = [bornes(v, v.a, u), bornes(w, v.a, u)];
       const memeFace = sien ? scal(sien, chez) > 0.9 : ferme && Math.abs(a - e) < 0.25 && Math.abs(b - f) < 0.25;
-      return memeFace ? [{ d, autre: peutEtreLAutre(lot, v, chez, d) }] : [];
+      return memeFace ? [{ d, autre: peutEtreLAutre(lot, v, chez, d) || deLAutreCote(lot, avant, v, d) }] : [];
     });
     // Déjà scanné deux fois, il compte une fois ; deux murs possibles, aucun.
     const pas = faces.map((f) => f.d);
@@ -264,7 +314,10 @@ function parLesBouts(lot: Lot, avant: Lot, revus: Mesure[]): Mesure[] {
       const [d, [a, b], [e, f]] = [ecart(v, w, n), bornes(v, v.a, u), bornes(w, v.a, u)];
       const long = (e - a + f - b) / 2;
       const lui = !!chez && (!sien || scal(sien, chez) > 0.9) && Math.abs(scal(u, unite(w))) > 0.99
-        && Math.abs(b - a - f + e) < MEME_LONGUEUR && Math.abs(d) < PAS_MAX && Math.abs(long) < PAS_MAX;
+        && Math.abs(b - a - f + e) < MEME_LONGUEUR && Math.abs(d) < PAS_MAX && Math.abs(long) < PAS_MAX
+        // Un autre scan l'a lu plus long : ce n'en était qu'un morceau, et ses bouts ne sont pas les siens.
+        && !avant.murs.some((x) => segLength(x) > segLength(w) + MEME_LONGUEUR && scal(avant.dedans.get(x.id) ?? { x: 0, z: 0 }, chez) > 0.9
+          && Math.abs(ecart(w, x, n)) < ENTREVUE && commun(w, x) > 0.6 * segLength(w));
       return lui ? [{ d, long, autre: peutEtreLAutre(lot, v, chez, d) }] : [];
     });
     if (siens.length !== 1) return [];
@@ -273,20 +326,26 @@ function parLesBouts(lot: Lot, avant: Lot, revus: Mesure[]): Mesure[] {
   });
 }
 
+/** Une porte de ce passage est posée sur ce mur : c'est bien la face qu'il a lue, et aucune autre n'est devant. */
+const perce = (lot: Lot, v: WallSeg, ici: Pt): boolean => {
+  const devant = lot.baies.filter((o) => Math.abs(scal(unite(o), unite(v))) > 0.98 && commun(o, v) > 0.5 * segLength(o)).map((o) => -auDroit(v, milieu(o), ici));
+  return devant.some((d) => Math.abs(d) < CLOISON[0]) && !devant.some((d) => d >= CLOISON[0] && d < MUR_MAX);
+};
+
 /**
  * Les deux faces d'une cloison : celle d'ici, vers sa pièce, l'épaisseur
  * qu'elles laissent, et, si elles vont toutes deux d'une façade à l'autre, de
  * combien celle d'ici a glissé dans sa longueur.
  */
-function cloisonsEntre(lot: Lot, avant: Lot): { ici: Pt; epais: number; commun: number; dAffilee: boolean; glisse?: Mesure }[] {
+function cloisonsEntre(lot: Lot, avant: Lot): { ici: Pt; epais: number; commun: number; dAffilee: boolean; lue: boolean; glisse?: Mesure }[] {
   return lot.murs.flatMap((v) => avant.murs.flatMap((w) => {
     const [ici, la, k] = [lot.dedans.get(v.id), avant.dedans.get(w.id), commun(v, w)];
     if (!ici || !la || k < 0.6 || scal(ici, la) > -0.98) return [];
-    const epais = scal(moins(milieu(v), milieu(w)), ici);
     const u = unite(v);
     const [[a, b], [c, d]] = [bornes(v, v.a, u), bornes(w, v.a, u)];
+    const epais = -ecart(v, w, ici);
     return Math.abs(epais) > MUR_MAX ? [] : [{
-      ici, epais, commun: k, dAffilee: Math.abs(a - c) < ALIGNES && Math.abs(b - d) < ALIGNES,
+      ici, epais, commun: k, dAffilee: Math.abs(a - c) < ALIGNES && Math.abs(b - d) < ALIGNES, lue: perce(lot, v, ici),
       ...(Math.abs(b - a - d + c) < MEME_LONGUEUR && b - a > 1.5 ? { glisse: { n: u, d: (c - a + d - b) / 2, sigma: BRUIT_PORTE } } : {}),
     }];
   }));
@@ -306,8 +365,9 @@ function horsDesVoisines(lot: Lot, avant: Lot, tenu: (n: Pt) => boolean, moitie:
   const faces = cloisonsEntre(lot, avant).sort((p, q) => q.commun - p.commun);
   const pas = { x: 0, z: 0 };
   const faits: Pt[] = [];
-  for (const { ici, epais } of faces) {
-    if (epais >= CROISEES || tenu(ici) || moitie(ici) || faits.some((f) => Math.abs(scal(f, ici)) > 0.3)) continue;
+  for (const { ici, epais, dAffilee, lue } of faces) {
+    // Les mêmes bouts, au même endroit, et pas de porte : c'est peut-être une seule face, revue quand celle d'ici n'a pas été lue. Rien ne dit qu'elle a bougé.
+    if (epais >= (dAffilee && !lue ? -CLOISON[0] : CROISEES) || tenu(ici) || moitie(ici) || faits.some((f) => Math.abs(scal(f, ici)) > 0.3)) continue;
     faits.push(ici);
     const enFace = faces.filter((f) => scal(f.ici, ici) < -0.98).map((f) => f.epais);
     const d = Math.min(USUELLE - epais, ...enFace.map((e) => Math.max(0, (e - epais) / 2)));
@@ -315,6 +375,20 @@ function horsDesVoisines(lot: Lot, avant: Lot, tenu: (n: Pt) => boolean, moitie:
   }
   return pas;
 }
+
+/**
+ * DÉJÀ ENTREVUE, ET À SA PLACE. Par la porte, le scan d'avant avait vu des murs
+ * de cette pièce. L'un d'eux y fermait parfois une fausse pièce : pris pour le
+ * mur d'un voisin, il poussait le vrai, posé sur lui. Un autre mur de la pièce,
+ * dans le même sens et au même endroit qu'alors, dit qu'elle n'a pas bougé.
+ */
+const dejaLa = (lot: Lot, avant: Lot, n: Pt): boolean => lot.murs.some((v) => {
+  const ici = lot.dedans.get(v.id);
+  return !!ici && scal(ici, n) < -0.98 && avant.murs.some((w) => {
+    const la = avant.dedans.get(w.id);
+    return Math.abs(scal(unite(v), unite(w))) > 0.98 && !(la && scal(ici, la) < 0) && Math.abs(ecart(v, w, n)) < ENTREVUE && commun(v, w) > 0.6 * segLength(w);
+  });
+});
 
 /** Une pièce posée sur une pièce déjà scannée : la même, revue, ou sa jumelle. */
 const surUneAutre = (lot: Lot, avant: Lot): boolean => lot.contours.some((c) => {
@@ -445,7 +519,7 @@ function poseDe(lot: Lot, avant: Lot, chemin: Pt[]): Su {
   const ajuste = cloisons.some(({ epais }) => epais > CLOISON[0] && epais < CLOISON[1]);
   // Après tout le reste, et sans compter pour une preuve : `ajuste` ne la voit pas.
   const la = bouger({ angle: 0, c: { x: 0, z: 0 }, d }, droit);
-  const recul = surUneAutre(la, avant) ? { x: 0, z: 0 } : horsDesVoisines(la, avant, (n) => comptent.some((m) => Math.abs(scal(m.n, n)) > 0.7),
+  const recul = surUneAutre(la, avant) ? { x: 0, z: 0 } : horsDesVoisines(la, avant, (n) => comptent.some((m) => Math.abs(scal(m.n, n)) > 0.7) || dejaLa(la, avant, n),
     (n) => entre.some((f) => f.dAffilee && scal(f.ici, n) > 0.98) && !portes.some((m) => Math.abs(scal(m.n, n)) < 0.3));
   [d.x, d.z] = [d.x + recul.x, d.z + recul.z];
   const pire = seules.reduce<Mesure | null>((p, m) => (p && Math.abs(p.d) >= Math.abs(m.d) ? p : m), null);
