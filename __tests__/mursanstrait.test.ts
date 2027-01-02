@@ -50,6 +50,15 @@ const traits = (): string[] => {
       const angle = l.some((h) => [[h.a, h.b], [h.b, h.a]].some(([q, r]) => Math.hypot(q.x - p.x, q.z - p.z) < 1e-3 && (r.x - p.x) * f.n.x + (r.z - p.z) * f.n.z > 1e-3));
       if (!angle) vus.push(`${p.x.toFixed(2)} / ${p.z.toFixed(2)}`);
     }
+  // Une fente : deux pans du même nu, tournés du même côté, à moins de trois centimètres l'un de l'autre.
+  for (const f of l)
+    for (const g of l) {
+      if (f === g || f.n.x * g.n.x + f.n.z * g.n.z < 0.999 || Math.abs((g.a.x - f.a.x) * f.u.z - (g.a.z - f.a.z) * f.u.x) > 1e-3) continue;
+      const t = (p: { x: number; z: number }) => (p.x - f.a.x) * f.u.x + (p.z - f.a.z) * f.u.z;
+      const debut = Math.min(t(g.a), t(g.b));
+      if (debut > f.l + 2e-3 && debut < f.l + 0.03 && !l.some((h) => h.n.x * f.n.x + h.n.z * f.n.z > 0.999 && Math.abs((h.a.x - f.a.x) * f.u.z - (h.a.z - f.a.z) * f.u.x) < 1e-3 && Math.min(t(h.a), t(h.b)) < f.l + 1e-3 && Math.max(t(h.a), t(h.b)) > debut - 1e-3))
+        vus.push(`fente ${(f.a.x + f.u.x * f.l).toFixed(2)} / ${(f.a.z + f.u.z * f.l).toFixed(2)}`);
+    }
   return [...new Set(vus)];
 };
 
@@ -64,6 +73,23 @@ it('l’appartement d’exemple, puis un WC ajouté contre chacun de ses murs', 
     mal.push(...traits().map((t) => `${mur} : ${t}`));
   }
   expect(mal).toEqual([]);
+});
+
+it('deux pièces ajoutées, contre tous les murs deux à deux', () => {
+  st().ouvrirExemple();
+  const mal: string[] = [];
+  const depart = useScanStore.getState();
+  for (const un of depart.walls.map((w) => w.id)) {
+    useScanStore.setState(depart);
+    if (!st().poserUnePiece(2, 2.4, 'Salle de bains', { mur: un })) continue;
+    const suite = useScanStore.getState();
+    for (const deux of suite.walls.filter((w) => w.type === 'wall').map((w) => w.id)) {
+      useScanStore.setState(suite);
+      if (!st().poserUnePiece(3, 3.5, 'Chambre', { mur: deux })) continue;
+      mal.push(...traits().map((t) => `${un} puis ${deux} : ${t}`));
+    }
+  }
+  expect([mal.length, mal.slice(0, 12)]).toEqual([0, []]);
 });
 
 /** Une chambre de 2,6 × 3,5 m ; les murs du nord, de l'est, du sud, de l'ouest, à ces hauteurs. */

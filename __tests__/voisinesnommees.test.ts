@@ -63,7 +63,7 @@ const essayer = (cas: string, reglees: string[], geste: () => void): string[] =>
   const [avant, vu, plan] = [pieces(), voirLePlan(depart), contenu()];
   geste();
   const [apres, dit] = [pieces(), mot()];
-  const mal = defauts(vu, voirLePlan(st())).filter((x) => !(x.startsWith('un vide') && /Un vide reste/.test(dit)));
+  const mal = defauts(vu, voirLePlan(st())).filter((x) => !(x.startsWith('un vide') && /Un vide reste/.test(dit)) && !(x.startsWith('porte ') && /Plus la place de la porte/.test(dit)));
   bilan.essais++;
   if (contenu() === plan) {
     bilan.refus++;

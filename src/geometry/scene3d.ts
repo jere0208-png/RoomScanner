@@ -3109,15 +3109,23 @@ export function* sceneParEtapes(
     /*
       AU PIED D'UNE CLOISON EN T, TROIS ONGLETS SE FERMENT L'UN SUR L'AUTRE :
       entre eux reste un coin de maçonnerie qui n'est dans aucun des trois murs.
-      Un bout dont les deux coins sont aussi ceux de voisins aussi hauts est
+      Un bout dont les deux coins touchent des voisins aussi hauts est
       enfoui là — il affleurait au nu, en pointillé sombre, à chaque cloison.
     */
-    const coinPartage = (c: Pt, y?: number) =>
+    const coinTenu = (c: Pt, y?: number) =>
       voisins.some((v) => {
         const qv = quads.get(v.id);
-        return !!qv && la(v, y) && [qv.a1, qv.a2, qv.b1, qv.b2].some((r) => Math.hypot(r.x - c.x, r.z - c.z) < 1e-3);
+        if (!qv || !la(v, y)) return false;
+        // Dedans, ou sur son contour : un angle posé contre le nu d'un troisième mur y est tenu aussi.
+        const tour = [qv.a1, qv.b1, qv.b2, qv.a2];
+        return pointInPolygon(c, tour) || tour.some((r, k) => {
+          const e = tour[(k + 1) % 4];
+          const [dx, dz] = [e.x - r.x, e.z - r.z];
+          const t = Math.max(0, Math.min(1, ((c.x - r.x) * dx + (c.z - r.z) * dz) / (dx * dx + dz * dz || 1)));
+          return Math.hypot(r.x + dx * t - c.x, r.z + dz * t - c.z) < 1e-3;
+        });
       });
-    const ferme = (A: Pt, B: Pt, y?: number) => coinPartage(A, y) && coinPartage(B, y);
+    const ferme = (A: Pt, B: Pt, y?: number) => coinTenu(A, y) && coinTenu(B, y);
     const clos = { a: ferme(q.a1, q.a2), b: ferme(q.b1, q.b2) };
     /*
       DEUX MURS DE HAUTEURS DIFFÉRENTES — relevé du patron (02/01/2027) : à chaque
@@ -3137,7 +3145,13 @@ export function* sceneParEtapes(
     */
     const rentrer = (c: Pt, sens: 1 | -1): Pt => {
       const vers = (d: number): Pt => ({ x: c.x - ((w.b.x - w.a.x) / len) * d * sens, z: c.z - ((w.b.z - w.a.z) / len) * d * sens });
-      return dansUnVoisin(vers(0.004)) && !dansUnVoisin(vers(-0.004)) ? vers(0.01) : c;
+      // Le morceau suivant du même mur part de ce coin : reculer le fendrait d'un centimètre.
+      const suite = voisins.some((v) => {
+        const qv = quads.get(v.id);
+        const lv = Math.hypot(v.b.x - v.a.x, v.b.z - v.a.z);
+        return !!qv && Math.abs((v.b.x - v.a.x) * (w.b.z - w.a.z) - (v.b.z - v.a.z) * (w.b.x - w.a.x)) < 0.02 * lv * len && [qv.a1, qv.a2, qv.b1, qv.b2].some((r) => Math.hypot(r.x - c.x, r.z - c.z) < 1e-3);
+      });
+      return !suite && dansUnVoisin(vers(0.004)) && !dansUnVoisin(vers(-0.004)) ? vers(0.01) : c;
     };
     const [a1, a2, b1, b2] = [rentrer(q.a1, -1), rentrer(q.a2, -1), rentrer(q.b1, 1), rentrer(q.b2, 1)];
     const enfouiDebut = clos.a || (a1 !== q.a1 && a2 !== q.a2) || enfoui(q.a1, q.a2, -1) || enfoui(a1, a2, -1);

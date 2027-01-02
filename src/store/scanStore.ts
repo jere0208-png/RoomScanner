@@ -276,7 +276,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, tailleInchangee, videQuiReste, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, MUR_RESTE, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, tailleInchangee, videQuiReste, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, porteQuiPasse, MUR_RESTE, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -9170,12 +9170,26 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     set({ rooms: get().rooms.map((r) => (r.id === roomId ? { ...r, baiesPosees: posees } : r)) });
   };
 
+  /** Une cloison arrive dans son ouverture, ou à moins de dix centimètres (son axe). */
+  const dansUnAngle = (o: WallSeg, murs: WallSeg[]): boolean => {
+    const l = segLength(o) || 1;
+    const u = { x: (o.b.x - o.a.x) / l, z: (o.b.z - o.a.z) / l };
+    return murs.some(
+      (w) =>
+        w.type === 'wall' &&
+        Math.abs((w.b.x - w.a.x) * u.z - (w.b.z - w.a.z) * u.x) > 0.3 &&
+        [w.a, w.b].some((p) => {
+          const t = (p.x - o.a.x) * u.x + (p.z - o.a.z) * u.z;
+          return Math.abs((p.x - o.a.x) * u.z - (p.z - o.a.z) * u.x) < 0.1 && t > -0.07 && t < l + 0.07;
+        }),
+    );
+  };
   /**
    * RETAILLÉE, LA PIÈCE REVOIT SA PORTE — demande du patron (02/01/2027) : celle
    * que l'app a mise se replace si une meilleure place s'est ouverte ou si la
    * sienne gêne ; celle dont on a réglé la place ou le sens ne bouge pas.
    */
-  const revoirLesPortes = (avant: WallSeg[]) => {
+  const revoirLesPortes = (avant: WallSeg[], dejaDit: ReturnType<typeof motsDuGeste>) => {
     const la = get();
     if (la.walls === avant) return;
     const etaient = new Set(avant);
@@ -9202,16 +9216,26 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         continue;
       }
       const autres = piece.baiesPosees!.filter((b) => b.id !== elle.id);
-      // Entre les deux mêmes pièces d'abord ; faute de place, vers une autre ; jamais dehors ni nulle part.
-      const reliait = quiElleJoint(plan, elle).length > 1;
+      // Elle relie toujours les deux mêmes pièces : sinon, elle reste où elle est. Coincée
+      // dans un angle, elle n'y peut rester : vers une autre pièce alors, mais jamais dehors.
+      const reliait = quiElleJoint(plan, elle).sort().join('|');
+      const coincee = dansUnAngle(elle, plan.walls);
       const { openings, rooms } = get();
       set({ openings: openings.filter((o) => o.id !== elle.id) });
       percerLaPiece(id, [elle]);
       const siennes = new Set(get().rooms.find((r) => r.id === id)?.baiesPosees?.map((b) => b.id));
-      if (reliait && !get().openings.some((o) => siennes.has(o.id) && o.type !== 'window' && quiElleJoint(planDuNiveau(), o).length > 1)) {
+      const convient = (o: WallSeg) => {
+        const joint = quiElleJoint(planDuNiveau(), o).sort();
+        return coincee ? joint.length > 1 : joint.join('|') === reliait;
+      };
+      if (reliait.includes('|') && !get().openings.some((o) => siennes.has(o.id) && o.type !== 'window' && convient(o))) {
         set({ openings, rooms });
         continue;
       }
+      const voisine = (ids: readonly string[]) => ids.find((q) => q !== id);
+      const sonNom = (q?: string) => plan.rooms.find((r) => r.id === q)?.name ?? '';
+      const chezQui = voisine(quiElleJoint(planDuNiveau(), get().openings.find((o) => siennes.has(o.id) && o.type !== 'window') ?? elle));
+      if (reliait.includes('|') && chezQui && !reliait.includes(chezQui)) astuce([motsDuGeste() === dejaDit ? '' : motsDuGeste()?.texte, porteQuiPasse(piece.name, sonNom(chezQui))].filter(Boolean).join(' '), { icone: 'murs', famille: 'historique' });
       set({ rooms: get().rooms.map((x) => (x.id === id ? { ...x, baiesPosees: [...(x.baiesPosees ?? []), ...autres.filter((b) => !x.baiesPosees?.some((y) => y.id === b.id))] } : x)) });
     }
   };
@@ -9219,8 +9243,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     <A extends unknown[]>(geste: (...args: A) => void) =>
     (...args: A) => {
       const { walls } = get();
+      const dejaDit = motsDuGeste();
       geste(...args);
-      revoirLesPortes(walls);
+      revoirLesPortes(walls, dejaDit);
     };
 
   /*

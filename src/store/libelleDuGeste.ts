@@ -288,6 +288,8 @@ export const voisineQuiCede = (noms: readonly string[]): string => {
   if (dits.length < noms.length) return 'Des pièces voisines changent aussi de taille.';
   return dits.length === 1 ? `${dits[0]} change aussi de taille.` : `${dits.slice(0, -1).join(', ')} et ${dits[dits.length - 1]} changent aussi de taille.`;
 };
+/** Plus la place de la porte entre les deux pièces : elle est passée sur le mur d'une autre voisine. */
+export const porteQuiPasse = (piece: string, vers: string): string => `Plus la place de la porte : ${piece || 'la pièce'} s’ouvre maintenant sur ${vers || 'la pièce d’à côté'}.`;
 /**
  * La longueur tapée couperait des pièces l'une de l'autre, ou ne laisse pas la place de la porte : rien n'a bougé.
  * On dit quoi faire : « Mesures » de `piece`, quand l’app l’offre, y arrive ; sinon, le mur du bout se glisse.

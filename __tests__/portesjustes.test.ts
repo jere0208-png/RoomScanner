@@ -173,8 +173,9 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
         const d = Math.abs((bout.x - v.a.x) * ((v.b.z - v.a.z) / lv) - (bout.z - v.a.z) * ((v.b.x - v.a.x) / lv));
         if (d < 0.05 && t > 0.05 && t < lv - 0.05) mal.push(`${cas} : elle bat dans une autre porte`);
       }
-      // À dix centimètres d'un angle au moins, et jamais à cheval.
-      for (const w of murs)
+      // À dix centimètres d'un angle au moins, et jamais à cheval — sauf s'il ne reste nulle part la place d'une porte vers le logement.
+      const communs = murs.filter((w) => w.type === 'wall' && r.wallIds?.includes(w.id) && st().rooms.some((x) => x.id !== id && x.wallIds?.includes(w.id)));
+      for (const w of communs.some((c) => segLength(c) > 1.05) ? murs : [])
         for (const p of [w.a, w.b]) {
           const t = (p.x - o.a.x) * u.x + (p.z - o.a.z) * u.z;
           const d = Math.abs((p.x - o.a.x) * u.z - (p.z - o.a.z) * u.x);
