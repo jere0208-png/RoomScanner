@@ -2591,6 +2591,10 @@ function murSur(walls: readonly WallSeg[], de: Pt, vers: Pt): WallSeg | undefine
   return walls.find((w) => w.type === 'wall' && [0.02, 0.06].every((d) => pointOnSeg(au(d), w.a, w.b).dist < 5e-3));
 }
 
+/** Un autre mur arrive-t-il là ? */
+const arriveUneCloison = (walls: readonly WallSeg[], p: Pt, sauf: readonly string[]): boolean =>
+  walls.some((v) => v.type === 'wall' && !sauf.includes(v.id) && niveauDe(v) === niveauDe(walls.find((w) => w.id === sauf[0])) && pointOnSeg(p, v.a, v.b).dist < 2e-3);
+
 /**
  * LE MUR TOUCHÉ VA JUSQU'À SA COTE. Le bout qu'il gagne borde les mêmes pièces :
  * c'est lui, et pas un tronçon de plus derrière lui. Là où une cloison arrive de
@@ -2624,9 +2628,11 @@ function enUnSeulMur(e: Pose, id: string, fixe: Pt, but: Pt): Pose {
     if (!moi) return e;
     const L = segLength(moi);
     const suite = e.walls.find((w) => {
-      if (w.id === id || w.type !== 'wall' || niveauDe(w) !== niveauDe(moi) || bordees(w.id) !== bordees(id)) return false;
+      if (w.id === id || w.type !== 'wall' || niveauDe(w) !== niveauDe(moi)) return false;
       const bout = [moi.a, moi.b].find((p) => meme(w.a, p) || meme(w.b, p));
       if (!bout) return false;
+      // Une cloison tracée en deux fois : son bout neuf n'est encore à aucune pièce, et rien ne le sépare du reste.
+      if (bordees(w.id) !== bordees(id) && (bordees(w.id) !== '' || arriveUneCloison(e.walls, bout, [id, w.id]))) return false;
       const [loin, autre] = [meme(w.a, bout) ? w.b : w.a, bout === moi.a ? moi.b : moi.a];
       // Sur sa ligne, vers sa cote, sans la dépasser.
       return pointOnSeg(loin, autre, but).dist < 2e-3 && pointOnSeg(bout, autre, loin).dist < 2e-3 && Math.hypot(loin.x - autre.x, loin.z - autre.z) > L;
@@ -6273,14 +6279,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   /**
    * LE MUR VA À SA COTE, EN DEUX PARTIES : une cloison y arrive avant, et les
    * pièces ne sont plus les mêmes après elle. Sa cote à lui s'arrête là : 4,50
-   * tapé se relisait 4,13, et la saisie semblait refusée.
+   * tapé se relisait 4,13, et la saisie semblait refusée. Sans cloison qui
+   * arrive là, ce sont deux bouts d'un même mur : ils n'en font plus qu'un.
    */
   const direEnDeux = (id: string, { fixe, but, tapee }: NonNullable<typeof coteVisee>) => {
-    const { walls } = getVrai();
-    const w = walls.find((x) => x.id === id);
     const L = Math.hypot(but.x - fixe.x, but.z - fixe.z);
-    if (essaiABlanc || !w || L < 0.1 || segLength(w) > L - 0.01) return;
-    if (murSur(walls, fixe, but) === w && murSur(walls, but, fixe)) astuce(murEnDeux(tapee), { icone: 'cotes', famille: 'historique' });
+    const court = () => getVrai().walls.find((x) => x.id === id && segLength(x) <= L - 0.01);
+    if (L < 0.1 || !court()) return;
+    const la = getVrai();
+    const uni = enUnSeulMur(la, id, fixe, but);
+    if (uni !== la) setVrai({ walls: uni.walls, rooms: uni.rooms, fixtures: uni.fixtures, photos: uni.photos });
+    const w = court();
+    if (essaiABlanc || !w) return;
+    const { walls } = getVrai();
+    const suite = murSur(walls, fixe, but) === w ? murSur(walls, but, fixe) : undefined;
+    if (suite && [w.a, w.b].some((p) => arriveUneCloison(walls, p, [w.id, suite.id]) && Math.hypot(p.x - fixe.x, p.z - fixe.z) > 0.01)) astuce(murEnDeux(tapee), { icone: 'cotes', famille: 'historique' });
   };
   /**
    * UN MUR LIBRE POSÉ LE LONG D'UN REFEND N'EN FAIT QU'UN AVEC LUI (choix 77).
