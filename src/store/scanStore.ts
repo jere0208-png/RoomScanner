@@ -8724,13 +8724,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     });
     const mur = meme.ecart && jeu.walls.find((w) => w.id === meme.ecart!.id);
     if (!meme.ecart || !mur) {
-      astuce('Pièce déjà au plan : vos cotes sont gardées.', { icone: 'cotes', famille: 'historique' });
+      astuce('Pièce déjà au plan : vos mesures sont gardées.', { icone: 'cotes', famille: 'historique' });
       return true;
     }
     const tapee = longueurCotee(jeu.walls, mur, parts);
     const lue = tapee - meme.ecart.de;
     const m = (x: number) => x.toFixed(2).replace('.', ',');
-    astuce(`Votre cote de ${m(tapee)}\u00a0m est gardée. Le scan lit ${m(lue)}\u00a0m.`, {
+    astuce(`Votre mesure de ${m(tapee)}\u00a0m est gardée. Le scan lit ${m(lue)}\u00a0m.`, {
       icone: 'cotes',
       famille: 'historique',
       action: { label: `Prendre ${m(lue)}`, faire: () => get().setWallLength(mur.id, lue, { auNu: !!mur.auNu }) },

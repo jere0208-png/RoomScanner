@@ -64,7 +64,7 @@ describe.each(Object.keys(LOGEMENTS))('logement « %s »', (quoi) => {
       expect(st().openings).toHaveLength(baies);
       expect(st().rooms).toHaveLength(pieces);
       expect(st().piecesACote ?? []).toHaveLength(0);
-      const dit = mot().match(/^Votre cote de ([\d,]+)\sm est gardée\. Le scan lit ([\d,]+)\sm\.$/);
+      const dit = mot().match(/^Votre mesure de ([\d,]+)\sm est gardée\. Le scan lit ([\d,]+)\sm\.$/);
       expect(dit).not.toBeNull();
       const n = (x: string) => Number(x.replace(',', '.'));
       expect(Math.abs(n(dit![1]) - tapee)).toBeLessThan(0.006);
@@ -92,7 +92,7 @@ it('d’accord à trois centimètres près : la cote tient sans chiffre à compa
     const murs = JSON.stringify(st().walls);
     livrer([l.passages[0], revue(l.passages[0], hasard(1), 9).map((s, i) => ({ ...s, transform: l.passages[0][i].transform }))], true);
     expect(JSON.stringify(st().walls) === murs).toBe(true);
-    expect(mot()).toBe('Pièce déjà au plan : vos cotes sont gardées.');
+    expect(mot()).toBe('Pièce déjà au plan : vos mesures sont gardées.');
   }
 });
 

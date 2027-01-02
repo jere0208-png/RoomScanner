@@ -5310,7 +5310,7 @@ export function ResultScreen() {
         setMenu({
           title: plusieurs ? 'Et le reste du niveau ?' : 'Et le reste du logement ?',
           subtitle:
-            'Les murets et les faux plafonds choisis restent.',
+            'Murets et faux plafonds choisis restent.',
           actions: [
             {
               label: plusieurs
