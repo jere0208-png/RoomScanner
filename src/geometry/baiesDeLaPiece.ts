@@ -37,6 +37,8 @@ export interface BaiesAPoser {
   /** La cloison commune porte déjà de quoi passer. */
   dejaUnPassage: boolean;
   porte: Percement | null;
+  /** La porte d'entrée du logement, s'il n'en a pas encore : sa première vraie pièce la reçoit. */
+  entree: Percement | null;
   fenetre: Percement | null;
   /** Une fenêtre était attendue là (une chambre, oui ; des toilettes, non). */
   veutUneFenetre: boolean;
@@ -155,7 +157,7 @@ const bornes = (w: WallSeg, d: number, l: number): [number, number] => {
 export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
   const moi = plan.rooms.find((r) => r.id === roomId);
   const contour = plan.contours.get(roomId);
-  const rien: BaiesAPoser = { dejaUnPassage: false, porte: null, fenetre: null, veutUneFenetre: false };
+  const rien: BaiesAPoser = { dejaUnPassage: false, porte: null, entree: null, fenetre: null, veutUneFenetre: false };
   if (!moi?.wallIds || !contour || contour.length < 3) return rien;
   const miens = plan.walls.filter((w) => w.type === 'wall' && moi.wallIds!.includes(w.id) && !estGardeCorps(w));
   const voisineDe = (w: WallSeg) => plan.rooms.find((r) => r.id !== roomId && r.wallIds?.includes(w.id));
@@ -180,13 +182,13 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
 
   const sol = solDesMurs(plan.walls);
   const dejaUnPassage = communs.some((w) => plan.openings.some((o) => sePasse(o, sol) && perceeDans(o, w, plan.walls)));
-  let porte: Percement | null = null;
   const enBas = Math.max(...miens.map((w) => milieu(w).z));
   // Sur la cloison commune ; pas la place d'y percer, sur un mur qui donne dehors : une pièce où l'on n'entre pas n'en est pas une.
   // Un balcon, si : sans logement contre lui, sa porte donnerait dans le vide ; il l'aura en s'y accrochant.
   // Un placard accolé non plus ne s'ouvre pas dehors : ce qu'on y range se prend du logement.
-  for (const hotes of dejaUnPassage ? [] : balcon || (placard && communs.length > 0) ? [communs] : [communs, miens.filter((w) => !communs.includes(w))]) {
-    if (porte) break;
+  const facades = miens.filter((w) => !communs.includes(w));
+  const percer = (hotes: WallSeg[]): Percement | null => {
+    let porte: Percement | null = null;
     let laNote = Infinity;
     for (const w of hotes) {
       const L = segLength(w);
@@ -235,23 +237,32 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
         }
       }
     }
-  }
+    return porte;
+  };
+  const porte = dejaUnPassage ? null : (percer(communs) ?? (balcon || (placard && communs.length > 0) ? null : percer(facades)));
+  /*
+    LE PLAN COMMENCÉ PAR SON BALCON OU SON PLACARD : le séjour posé ensuite avait
+    sa porte vers lui, et le logement n'avait pas d'entrée.
+  */
+  const annexe = (nom: string) => estUnBalcon(nom) || estUnPlacard(nom);
+  const premiere = communs.length > 0 && !annexe(moi.name) && plan.rooms.every((r) => r.id === roomId || annexe(r.name));
+  const entree = premiere && !facades.some((w) => w.id === porte?.mur || plan.openings.some((o) => sePasse(o, sol) && perceeDans(o, w, plan.walls))) ? percer(facades) : null;
 
   let fenetre: Percement | null = null;
   if (fenetres.length > 0 && !miens.some((w) => plan.openings.some((o) => o.type === 'window' && perceeDans(o, w, plan.walls)))) {
     const aLaPorte = plan.walls.find((w) => w.id === porte?.mur);
-    const entree = milieu(communs[0] ?? aLaPorte ?? miens[0]);
+    const dou = milieu(communs[0] ?? aLaPorte ?? miens[0]);
     for (const modele of fenetres) {
       const l = ficheDe(modele).largeur;
       let laNote = -Infinity;
       for (const w of miens) {
-        if (communs.includes(w) || w === aLaPorte) continue;
+        if (communs.includes(w) || w === aLaPorte || w.id === entree?.mur) continue;
         for (const [s, e] of placesLibres(w, plan)) {
           if (e - s < l) continue;
           const d = (s + e - l) / 2;
           if (!donneDehors(w, d, l)) continue;
           const m = milieu(w);
-          const note = Math.hypot(m.x - entree.x, m.z - entree.z) + segLength(w) * 0.3 - (meubleDevant(w, d, d + l, plan.objects) ? 1 : 0);
+          const note = Math.hypot(m.x - dou.x, m.z - dou.z) + segLength(w) * 0.3 - (meubleDevant(w, d, d + l, plan.objects) ? 1 : 0);
           if (note <= laNote + 1e-9) continue;
           laNote = note;
           fenetre = { mur: w.id, modele, ici: bornes(w, d, l) };
@@ -260,7 +271,7 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
       if (fenetre) break;
     }
   }
-  return { dejaUnPassage, porte, fenetre, veutUneFenetre: fenetres.length > 0 };
+  return { dejaUnPassage, porte, entree, fenetre, veutUneFenetre: fenetres.length > 0 };
 }
 
 const milieu = (w: WallSeg): Pt => ({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 });

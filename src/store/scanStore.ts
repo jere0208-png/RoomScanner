@@ -8456,7 +8456,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (rendus.size > 0) set({ walls: walls.map((w) => (rendus.has(w.id) ? { ...w, nature: undefined, natureDevinee: undefined } : w)) });
   };
 
-  /** SA PORTE VERS LA VOISINE, SA FENÊTRE EN FAÇADE (voir `geometry/baiesDeLaPiece`). */
+  /** SA PORTE VERS LA VOISINE, L'ENTRÉE DU LOGEMENT S'IL N'EN A PAS, SA FENÊTRE EN FAÇADE (voir `geometry/baiesDeLaPiece`). */
   const percerLaPiece = (roomId: string) => {
     // Un garde-corps qui la touche n'en est plus un : sa porte vers le balcon s'y perce.
     const bordent = (w: WallSeg) => get().rooms.filter((r) => r.wallIds?.includes(w.id));
@@ -8470,7 +8470,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (choix.porte && estUnPlacard(plan.rooms.find((r) => r.id === roomId)?.name)) choix.porte = portesDuPlacard({ ...plan, usage }, choix.porte);
     const posees: { id: string; etat: string }[] = [];
     dansLeMemeGeste(() => {
-      for (const b of [choix.porte, choix.fenetre]) {
+      for (const b of [choix.porte, choix.entree, choix.fenetre]) {
         if (!b) continue;
         const id = get().addOpening(b.mur, b.modele, b.ici);
         if (!id) continue;
