@@ -584,6 +584,8 @@ export interface HautDeMur {
   /** Pas vu jusqu'où il va, mais on le suit lui-même au-dessus de la coupe : ce n'est pas le bord d'une cloison. */
   suit?: true;
   coffre?: { de: number; a: number; avance: number; bas: number };
+  /** Sa face, tranche par tranche de dix centimètres depuis le haut : la part de sa longueur où on l'a vue. Un flanc de meuble n'en a aucune au-dessus du meuble (`geometry/murEtMeuble`). */
+  tranches?: number[];
   /** Ce qui avançait et n'a pas été pris pour un volume. */
   raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou' | 'loin';
   /** Ce qui a emporté la décision : pente et étendue du dessous, ce qu'il rend de points auprès de la face, plis de la face. */

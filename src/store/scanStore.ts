@@ -279,6 +279,8 @@ import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '..
 import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, tailleInchangee, videQuiReste, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, MUR_RESTE, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
+import { arreteParLesMurs, meublesEnPlace, mordLesMurs, sortisDesMurs } from '../geometry/meublesEnPlace';
+import { mursAvecLesMeubles } from '../geometry/murEtMeuble';
 import { orienterLesSieges } from '../geometry/sieges';
 import { CAISSON_MIN, conseilDeLaPorte, DEHORS, unePorteRangee, motDuRangement, piecesOuvertes, rangerLaPorte, elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement, PASSAGE_MIN, copieDOuverture, pieceDuMur, placeDeLaPose, placeDeLOuverture, placeDuDeplacement } from '../geometry/placeDesOuvertures';
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
@@ -445,7 +447,9 @@ const segmentsDuReleve = (r: ScanResult, surfaces: readonly SurfaceData[], objet
     x && couvertes.size > 0 ? Object.fromEntries(Object.entries(x).filter(([id]) => !couvertes.has(id))) : x;
   // Le volume du mur remplace son coffre à elle ; qu'il y en ait un reste un indice de baie vitrée (`baieOuPorte`).
   const marques = couvertes.size === 0 ? segments : segments.map((s) => (couvertes.has(s.id) ? { ...s, hautVu: 'coffre' as const } : s));
-  return facadesDePlacard(avecLesBordsDuLidar(avecCoffresDuLidar(marques, sans(r.dessus), sans(r.hauts)), r.dessus, r.tableaux), objets);
+  // Le flanc d'une armoire n'est pas un mur ; le trou qu'elle cache se ferme (voir `murEtMeuble`).
+  const justes = mursAvecLesMeubles(marques, objets, r, new Map(surfaces.filter((s) => s.transform).map((s) => [s.id, s.transform![13] + s.height / 2])));
+  return facadesDePlacard(avecLesBordsDuLidar(avecCoffresDuLidar(justes, sans(r.dessus), sans(r.hauts)), r.dessus, r.tableaux), objets);
 };
 
 /**
@@ -4191,7 +4195,9 @@ export function meubleEtire(
   let bute = false;
   if (apres > avant) {
     const voisins = voisinsQuiArretent(etire(avant), duMemeEtageSansSesChaises(st, obj));
-    const mord = (l: number) => voisins.some((x) => seGenent(etire(l), x));
+    // Le mur lu d'une boîte entière, et non de trois rayons : le bout d'un refend passait entre deux.
+    const auMur = mordLesMurs(etire(avant), murs, st.walls);
+    const mord = (l: number) => voisins.some((x) => seGenent(etire(l), x)) || auMur(etire(l));
     if (mord(apres)) {
       bute = true;
       let [bon, trop] = [avant, apres];
@@ -6403,6 +6409,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Par la porte commune : la lampe part avec sa commode, la prise avec son appareil.
       if (suite.ceiling !== la.ceiling) setVrai({ ceiling: suite.ceiling });
       if (suite.objects !== la.objects) set({ objects: suite.objects });
+      horsDesMursNeufs(depart);
       // Le mur a pris la place d'un tapis, ou l'a rendue : chacun se revoit.
       const fini = getVrai();
       const assis = emmenerLesCompagnons(depart.objects, fini.objects, lieuDesBains(fini), pointsPoses, true);
@@ -6412,6 +6419,19 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (visee) coteManquee = !tenirLaCote(args[0] as string, visee);
       if (resteSurPlace.length > 0) direQuiCede(depart, getVrai(), resteSurPlace);
     };
+  /** Aucun meuble ne reste dans un mur qu'un geste vient de bouger ou d'épaissir (voir `meublesEnPlace`). */
+  const horsDesMursNeufs = (depart: Pick<ScanState, 'walls' | 'objects' | 'rooms'>) => {
+    const la = getVrai();
+    const etage = (o: ObjectData) => niveauDe(la.rooms.find((r) => r.id === o.roomId));
+    for (const n of new Set(la.objects.map(etage))) {
+      const jeu = (x: typeof depart) => ({ objects: x.objects.filter((o) => etage(o) === n), walls: x.walls.some((w) => niveauDe(w) !== n) ? x.walls.filter((w) => niveauDe(w) === n) : x.walls });
+      const ici = jeu(la);
+      const sortis = sortisDesMurs(jeu(depart), ici, (o) => duReleve(o.id), estVerrouille);
+      if (sortis === ici.objects) continue;
+      const neufs = new Map(sortis.map((o) => [o.id, o]));
+      set({ objects: getVrai().objects.map((o) => neufs.get(o.id) ?? o) });
+    }
+  };
   const tenirLaCote = (id: string, visee: NonNullable<typeof coteVisee>) => direEnDeux(id, visee) || coteEstLa(id, visee.tapee);
   /** Le mur tapé fait-il ce qu'on a tapé ? Ses deux bouts partis ensemble, il gardait sa longueur, et une pièce plus loin payait. */
   const coteEstLa = (id: string, tapee: number): boolean => {
@@ -8464,7 +8484,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         : [{ outline: [], wallIds: walls.map((w) => w.id), area: 0 }];
     const idPiece = (i: number) => (aCote ? `room-${n}-${marque}-${i + 1}` : `room-${n}-${i + 1}`);
 
-    const objects: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
+    const objects: ObjectData[] = meublesEnPlace(alignerLesMeubles(calerLesMeubles(orienterLesSieges(
       separerLeMobilier(
         // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
         rangerLeReleve(
@@ -8497,7 +8517,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ),
       ),
       walls,
-    ), walls), walls);
+    ), walls), walls), walls);
     const categoriesDe = (i: number) =>
       objects.filter((o) => o.roomId === idPiece(i) && voteDansLaPiece(o, shapes[i].outline)).map((o) => o.category);
     const kinds = shapes.map((sh, i) =>
@@ -11339,6 +11359,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           get().moveWall(id, u.z * dedans * recul, -u.x * dedans * recul, false, `epaisseur:${id}`);
         }
       }
+      if (gesteEnCours === 0) horsDesMursNeufs(st);
     },
 
     coterLeMurEntier: (id, longueur, vuDe) => {
@@ -11393,7 +11414,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
       // La même règle que `setEpaisseurMur` : en façade, il s'épaissit vers le dehors ; entre deux pièces, des deux côtés.
       const partage = (un: string) => jeu.rooms.filter((r) => r.wallIds?.includes(un)).length > 1;
-      if (!w.auNu || e.ids.every(partage) || ligneDuMur(jeu.walls, parts, id, vuDe)!.ids.length !== e.ids.length) return;
+      if (!w.auNu || e.ids.every(partage) || ligneDuMur(jeu.walls, parts, id, vuDe)!.ids.length !== e.ids.length) return horsDesMursNeufs(st);
       const neuve = epaisseurDe(get().walls.find((x) => x.id === id)!);
       const L = segLength(w);
       const recul = ((neuve - avant) / 2) * e.cote;
@@ -14523,7 +14544,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
       const floor = r.floor ?? r.rooms?.[0]?.floor ?? null;
       // Les sièges regardent la pièce, pas le mur : voir `orienterLesSieges`.
-      const meublesVenus: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
+      const meublesVenus: ObjectData[] = meublesEnPlace(alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
           // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
           rangerLeReleve(
@@ -14553,7 +14574,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ),
         ),
         walls,
-      ), walls), walls);
+      ), walls), walls), walls);
       // Le meuble retiré ne revient pas ; le déplacé, le teinté reste où il est.
       const tries = meublesRetouches(rendu, jeu.objects, meublesVenus, repere, refait, bruts);
       const meublesALaMain = [...tries.gardes, ...jeu.objects.filter((o) => !duReleve(o.id))].map((o) => ({
@@ -15129,7 +15150,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // À la sortie du scan comme à l'ouverture d'un dossier : deux meubles que
       // la caméra a fait se traverser sont écartés du strict nécessaire.
       // Les sièges regardent la pièce, pas le mur : voir `orienterLesSieges`.
-      const objects: ObjectData[] = alignerLesMeubles(calerLesMeubles(orienterLesSieges(
+      const objects: ObjectData[] = meublesEnPlace(alignerLesMeubles(calerLesMeubles(orienterLesSieges(
         separerLeMobilier(
           // La cuisine en modules d'abord : séparé de son meuble, le lave-linge partait dans le mur.
           rangerLeReleve(
@@ -15145,7 +15166,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ),
         ),
         walls,
-      ), walls), walls);
+      ), walls), walls), walls);
 
       /*
         LE TYPE DE CHAQUE PIÈCE : ce que RoomPlan en dit (iOS 17), puis le
@@ -17967,12 +17988,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         murs autour l'arrêtent, rien ne le renvoie. Lâché vraiment dehors,
         au-delà d'une façade, il revient dans sa pièce, comme avant.
       */
-      const entoure =
-        !dansUnePiece &&
+      const bordes = (walls: WallSeg[]) =>
         Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4).filter((a) => {
-          const d = castToWall({ x, z }, { x: Math.cos(a), z: Math.sin(a) }, jeu.walls);
+          const d = castToWall({ x, z }, { x: Math.cos(a), z: Math.sin(a) }, walls);
           return d !== null && d < 3;
-        }).length >= 6;
+        }).length;
+      // Bordé des seuls murs d'une pièce fermée, ce creux est dehors, entre les ailes d'un L : le meuble revient chez lui.
+      const fermes = new Set(parts.flatMap((p) => (p.surface?.exact ? p.walls.map((w) => w.id) : [])));
+      const entoure = !dansUnePiece && bordes(jeu.walls) >= 6 && (fermes.size === 0 || bordes(jeu.walls.filter((w) => !fermes.has(w.id))) > 0);
       const part = entoure
         ? undefined
         : dansUnePiece ??
@@ -18153,14 +18176,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         rouge sous le doigt. Deux réponses valent mieux qu'une seule mesure
         écrite deux fois.
       */
-      if (!poserLibre({ x: pose.x, z: pose.z }, box, murs, facesDesMurs(jeu.walls)).valide) {
+      // De l'autre côté du mur, plus aucun mur ne le touche : il est pourtant hors du logement.
+      const chezLui = (p: Pt) => !part?.surface?.exact || pointInPolygon(p, part.surface.pts);
+      if (!poserLibre({ x: pose.x, z: pose.z }, box, murs, facesDesMurs(jeu.walls)).valide || !chezLui(pose)) {
         for (let k = 1; k <= 10; k++) {
           const t = k / 10;
           const essai = resoudre({
             x: x + (ancre.x - x) * t,
             z: z + (ancre.z - z) * t,
           });
-          if (poserLibre(essai, box, murs, facesDesMurs(jeu.walls)).valide) {
+          if (poserLibre(essai, box, murs, facesDesMurs(jeu.walls)).valide && chezLui(essai)) {
             pose = essai;
             break;
           }
@@ -18266,10 +18291,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const voisins = o0 ? duMemeEtageSansSesChaises(st0, o0) : [];
       const tablee = tableeDe(o0, st0.objects);
       const elargi = o0 && { ...o0, width, depth, transform: o0.transform.map((v, i) => (centre && i === 12 ? centre.x : centre && i === 14 ? centre.z : v)) };
-      const arrete =
-        o0 && voisinsQuiArretent(o0, voisins).some((x) => seGenent(elargi!, x))
-          ? cotesEntreVoisins(o0, width, depth, voisins, jeuDuNiveau(st0, niveauDe(st0.rooms.find((r) => r.id === o0.roomId))))
-          : null;
+      const jeu0 = o0 && jeuDuNiveau(st0, niveauDe(st0.rooms.find((r) => r.id === o0.roomId)));
+      const entre = o0 && voisinsQuiArretent(o0, voisins).some((x) => seGenent(elargi!, x)) ? cotesEntreVoisins(o0, width, depth, voisins, jeu0!) : null;
+      // Sa place s'arrête aussi au mur d'en face : dans sa niche, il la prend toute et n'entre pas dedans.
+      const auMur = o0 && arreteParLesMurs(o0, entre?.objet ?? elargi!, jeu0!.walls);
+      // Repoussé du mur dans son voisin : il n'a pas la place, et garde ses cotes.
+      const arrete = auMur && voisinsQuiArretent(o0, voisins).some((x) => seGenent(auMur.objet, x)) ? { objet: o0, voisins: [] } : (auMur ?? entre);
       const pousses = new Map(arrete?.voisins.map((v) => [v.id, v]));
       set({
         objects: get().objects.map((o) => {
