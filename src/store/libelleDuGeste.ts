@@ -248,7 +248,7 @@ export function phraseDuRetrait(partis: readonly ObjectData[], { tous, sol, room
 }
 
 /**
- * « Table de repas posée : Salon » — où le meuble touché au catalogue est allé.
+ * « Table de repas posée : Séjour » — où le meuble touché au catalogue est allé.
  * Un petit objet dit sur quoi ; au sol, qu'il se glisse. `piece` : vide dans
  * un plan d'une seule pièce.
  */

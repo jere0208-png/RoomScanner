@@ -667,7 +667,7 @@ export function lesVedettes(l: Lecture): CoucheDeLumiere[] {
     const voulu = { taille: borne(taille(l.Z) * 0.8, 0.35, 0.6), descente: descenteLibre(l.H) };
     const f = luminaire(l, 'centre', voulu);
     if (f && tient(l, salon.c, 'suspension', f.d, true) && !aMoitieSurLeRepas(l, salon.c, f.d / 2)) {
-      out.push({ cle: 'V:salon', genre: 'V', famille: 'salon', points: [point('dcl', salon.c, f, 'general', 'centre', voulu)], soin: 1, besoin: salon, nom: 'suspension au salon', phrase: 'une suspension au-dessus du salon' });
+      out.push({ cle: 'V:salon', genre: 'V', famille: 'salon', points: [point('dcl', salon.c, f, 'general', 'centre', voulu)], soin: 1, besoin: salon, nom: 'suspension au séjour', phrase: 'une suspension au séjour' });
     }
   }
   // Un rail, un trait de lumière : dans l'axe d'un pavé tout en longueur ou d'une pièce où l'on travaille.
