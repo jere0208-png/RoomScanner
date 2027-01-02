@@ -88,6 +88,7 @@ export function IdeesMeublesSheet({
       setChoix({});
       memoire.current.clear();
       lectures.current.clear();
+      places.current.clear();
     }
   }
   const { garder, page, choisie, pose: retenue } = (id && choix[id]) || RIEN;

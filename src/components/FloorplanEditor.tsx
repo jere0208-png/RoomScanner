@@ -1329,6 +1329,8 @@ interface CibleDuPlan {
   ecart?: number;
   /** Trop loin du doigt pour répondre (voir `auPlusPres`). */
   hors?: boolean;
+  /** Un ruban lumineux, tracé le long des murs. */
+  ruban?: boolean;
 }
 
 /** Où est le plan à l'écran, et ce qu'on vient d'y toucher : du haut au bas, en points. */
@@ -4782,7 +4784,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       for (const cl of ceiling ?? []) {
         if (cl.trace && cl.trace.length >= 2) {
           const e = cl.trace.map((pt) => mapping.toPx(pt));
-          poser(cibleDuPlafond(cl.id), ecartAuTrait(p, cl.ferme ? [...e, e[0]] : e), 0, LARGEUR_CIBLE_RUBAN / 2);
+          poser({ ...cibleDuPlafond(cl.id), ruban: true }, ecartAuTrait(p, cl.ferme ? [...e, e[0]] : e), 0, LARGEUR_CIBLE_RUBAN / 2, true);
         } else {
           poser(cibleDuPlafond(cl.id), ecartAuTrait(p, [mapping.toPx(cl.at)]) - r, r, Math.max(6, 14 - r), true);
         }
@@ -4791,7 +4793,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     if (onSelectCeiling) {
       for (const d of dessinsDesLampes) {
         if (d.forme === 'trait') {
-          poser(cibleDuPlafond(d.id), ecartAuTrait(p, (d.ferme ? [...d.pts, d.pts[0]] : d.pts).map(mapping.toPx)), 0, LARGEUR_CIBLE_RUBAN / 2);
+          poser({ ...cibleDuPlafond(d.id), ruban: true }, ecartAuTrait(p, (d.ferme ? [...d.pts, d.pts[0]] : d.pts).map(mapping.toPx)), 0, LARGEUR_CIBLE_RUBAN / 2, true);
         } else {
           const r = rayonALEcran(d, mapping.scale);
           const q = mapping.toPx(d.at);
@@ -4962,8 +4964,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const ecart = sien && autour[0].ecart! >= sien.ecart! - 2 ? sien.ecart! : Infinity;
     const [nom, cote] = [nomAuDoigt(), actes.current.coteAuDoigt(true)];
     const mur = editable ? ecartDuMur(p) : Infinity;
-    // Un symbole tient au mur : sur lui comme à côté, le mur ne lui prend pas sa marge.
-    const tientAuMur = ecart <= PRISE_MARGE && /^(appareil|plafond):/.test(sien!.cle);
+    // Un symbole tient au mur : sur lui comme à côté, le mur ne lui prend pas sa marge. Un ruban, si : il longe
+    // tous les murs de la pièce, et sa marge couvrait leur épaisseur. Dans la pièce, il garde la sienne.
+    const tientAuMur = ecart <= PRISE_MARGE && /^(appareil|plafond):/.test(sien!.cle) && !(sien!.ruban && mur === 0);
     if (nom && nom.ecart < Math.min(ecart, cote?.ecart ?? Infinity, mur)) {
       // En Édition, le sol autour du nom choisit déjà sa pièce.
       if (nom.ecart > PORTEE_D_UN_NOM || (de.sol && editable)) return false;
@@ -5030,7 +5033,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const surUnMeuble = ici.some((x) => x.meuble);
     // Rien de dessiné sous le doigt, que des marges : un meuble, lui, peut être plus près encore.
     if (ici.length > 0 && ici.every(frole) && auPlusPres()) return;
-    ici = ici.filter((x) => !frole(x) || (x.ecart === plusPres && !(surUnMeuble && !estAppareil(x))));
+    ici = ici.filter((x) => !frole(x) || (x.ruban && surUnMeuble) || (x.ecart === plusPres && !(surUnMeuble && !estAppareil(x))));
     /*
       LE DESSIN NE DÉCIDE PAS SEUL DE CE QU'ON A TOUCHÉ — relevé du patron :
       « la LED est sélectionnée en cliquant au milieu ». Le moteur du dessin
