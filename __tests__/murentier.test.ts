@@ -243,7 +243,7 @@ describe('la longueur, le dossier, le tableur', () => {
     const avant = dedans(wc).aire;
     st().coterLeMurEntier('sud#2', 3, piece('Bureau'));
     expect(dedans(wc).aire).toBeGreaterThan(avant + 0.1);
-    expect(JSON.stringify(useAstuce.getState())).toContain('Les pièces voisines changent aussi de taille.');
+    expect(JSON.stringify(useAstuce.getState())).toContain('Entrée et WC changent aussi de taille.');
   });
 
   it('au dossier, la façade du bureau a une seule feuille, à sa longueur ; au tableur, quatre murs', () => {
