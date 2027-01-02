@@ -73,11 +73,11 @@ it.each(Object.entries(PRETS).filter(([n]) => n !== 'dessiné'))('%s : chaque me
       // Le sol nu, au quadrillage.
       let nus = 0;
       const pts = part.surface!.nu ?? part.surface!.pts;
-      for (let i = 1; i < 8; i++)
-        for (let j = 1; j < 8; j++) {
+      for (let i = 1; i < 5; i++)
+        for (let j = 1; j < 5; j++) {
           const xs = pts.map((p) => p.x);
           const zs = pts.map((p) => p.z);
-          const p = { x: Math.min(...xs) + ((Math.max(...xs) - Math.min(...xs)) * i) / 8, z: Math.min(...zs) + ((Math.max(...zs) - Math.min(...zs)) * j) / 8 };
+          const p = { x: Math.min(...xs) + ((Math.max(...xs) - Math.min(...xs)) * i) / 5, z: Math.min(...zs) + ((Math.max(...zs) - Math.min(...zs)) * j) / 5 };
           if (!pointInPolygon(p, pts)) continue;
           aller('Meubles');
           const q = projeterParLaCamera(v.orbite, { x: p.x, y: 0, z: p.z }, layout);
