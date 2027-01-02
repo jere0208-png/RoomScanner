@@ -11024,7 +11024,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const lire = () => {
         const jeu = jeuDuNiveau(get(), niveau);
         return {
-          maux: checkPlan(jeu.walls, jeu.rooms, jeu.openings).filter((i) => i.severity === 'alerte' || i.kind === 'murCourt').length,
+          maux: checkPlan(jeu.walls, jeu.rooms, jeu.openings).filter((i) => i.severity === 'alerte' || i.kind === 'murCourt' || i.kind === 'murIsole').length,
           aires: new Map(roomParts(jeu.walls, jeu.rooms).map((r) => [r.roomId, r.surface?.area ?? 0])),
         };
       };
@@ -11034,6 +11034,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // La plus petite bouge : c'est elle qu'on vient de poser à côté de l'autre.
       const aBouger = [...new Set(murs.flatMap(pieces))].sort((r, v) => (depart.aires.get(r.id) ?? 0) - (depart.aires.get(v.id) ?? 0));
       const essais: (() => void)[] = murs.filter((w) => pieces(w).length === 0).map((w) => () => get().removeWall(w.id));
+      // Le relevé range parfois un bout de mur isolé parmi ceux d'une pièce : il se retire quand même.
+      if (murs.length === 1 && aBouger.length > 0) essais.push(() => get().removeWall(murs[0].id));
       for (const r of aBouger) essais.push(() => get().moveRoom(r.id, 0, 0));
       // L'aimant a suivi un autre mur : tout droit vers celui qu'elle double.
       for (const r of aBouger) {
@@ -11063,7 +11065,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         faire();
         const apres = lire();
         const juste = [...depart.aires].every(([id, aire]) => Math.abs((apres.aires.get(id) ?? 0) - aire) < 0.02);
-        if (apres.maux < depart.maux && juste) return true;
+        if (apres.maux < depart.maux && (juste || murs.length === 1)) return true;
         const { walls, rooms, openings, fixtures, photos, objects, ceiling, notes, mesures } = avant;
         set({ walls, rooms, openings, fixtures, photos, objects, ceiling, notes, mesures });
       }

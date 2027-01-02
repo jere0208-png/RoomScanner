@@ -67,6 +67,8 @@ const HAUTEUR_ECART = 0.4;
 /** En dessous, une « pièce » est plus probablement un placard. */
 const PIECE_MINUSCULE = 1.5;
 
+const RETIRER = 'Retirer ce bout de mur';
+
 const med = (xs: number[]): number => {
   if (xs.length === 0) return 0;
   const s = [...xs].sort((a, b) => a - b);
@@ -169,20 +171,34 @@ export function checkPlan(
     rien détecté. Un décrochement de vingt centimètres entre deux pièces est
     voulu, il ne se signale pas ; un bout qui ne tient à rien se retire, d'un bouton.
   */
-  const auxMurs = (w: WallSeg, p: { x: number; z: number }) =>
-    walls.filter((v) => v !== w && v.type === 'wall' && pointOnSeg(p, v.a, v.b).dist < 0.011);
+  const auxMurs = (w: WallSeg, p: { x: number; z: number }, pres = 0.011) =>
+    walls.filter((v) => v !== w && v.type === 'wall' && pointOnSeg(p, v.a, v.b).dist < pres);
+  /*
+    SEUL AU MILIEU DU PLAN, il allume la pastille à lui seul (choix 95, voté).
+    Jamais tant qu'aucune pièce n'existe : on dessine encore. Jamais s'il tient
+    à un mur par un bout, ou si un autre s'appuie sur lui : c'est un retour. Un
+    relevé s'arrête souvent à quelques centimètres du mur qu'il touche.
+  */
+  const seul = (w: WallSeg) => {
+    const pres = w.auNu ? 0.03 : 0.15;
+    return rooms.length > 0
+      && auxMurs(w, w.a, pres).length === 0
+      && auxMurs(w, w.b, pres).length === 0
+      && !walls.some((v) => v !== w && v.type === 'wall' && [v.a, v.b].some((p) => pointOnSeg(p, w.a, w.b).dist < pres));
+  };
   for (const w of walls) {
     if (segLength(w) >= MUR_COURT) continue;
     const [a, b] = [auxMurs(w, w.a), auxMurs(w, w.b)];
-    if (w.auNu || [...a, ...b].some((v) => v.auNu)) {
+    const isole = w.type === 'wall' && seul(w);
+    if (isole || w.auNu || [...a, ...b].some((v) => v.auNu)) {
       if (a.length > 0 && b.length > 0) continue;
       issues.push({
         kind: 'murCourt',
-        severity: 'info',
+        severity: isole ? 'alerte' : 'info',
         wallId: w.id,
         message: `Un bout de mur de ${(segLength(w) * 100).toFixed(0)} cm ne ferme aucune pièce`,
         hint: 'Il ne sert à rien : vous pouvez le retirer.',
-        remettre: { wallIds: [w.id], label: 'Retirer ce bout de mur' },
+        remettre: { wallIds: [w.id], label: RETIRER },
       });
       continue;
     }
@@ -215,6 +231,7 @@ export function checkPlan(
       wallId: w.id,
       message: `Un mur de ${(L * 100).toFixed(0)} cm ne touche aucun autre mur`,
       hint: 'C’est souvent un rideau ou le flanc d’un meuble pris pour un mur : supprimez-le.',
+      remettre: { wallIds: [w.id], label: RETIRER },
     });
   }
 

@@ -4572,7 +4572,8 @@ export function ResultScreen() {
   const alertesDePlan = useMemo(
     () =>
       issues.filter(
-        (i) => i.severity === 'alerte' && !i.key.startsWith('e'),
+        // Un mur qu'on est en train de tracer n'est pas un bout de mur isolé.
+        (i) => i.severity === 'alerte' && !i.key.startsWith('e') && !(trace && (i.code === 'murCourt' || i.code === 'murIsole')),
       ).length,
     [issues],
   );
