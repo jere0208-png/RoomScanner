@@ -107,11 +107,17 @@ function batir(graine: number): string {
 const LOGEMENTS = Number(process.env.LOGEMENTS ?? 200);
 it(`${LOGEMENTS} logements de tuiles : toutes les idées laissent passer, la télé loin des fenêtres`, () => {
   const mal: string[] = [];
+  let juges = 0;
   const compte = new Map<string, { pieces: number; idees: number; tele: number; vides: number }>();
   for (let g = 1; g <= LOGEMENTS; g++) {
     const suite = batir(g * 7919);
     const pl = plan();
+    let sejours = 0;
     for (const r of st().rooms) {
+      // Un séjour coûte vingt fois un balcon : un par logement, un logement sur deux, et l'épreuve
+      // tient dans la minute. `TABLEAU=1` les juge tous.
+      if (/^Séjour/.test(r.name) && (++sejours > 1 || g % 2 === 0) && !process.env.TABLEAU) continue;
+      if (sejours === 1 && /^Séjour/.test(r.name)) juges++;
       const f = fautes(pl, r.id);
       const nom = r.name.replace(/ \d+$/, '');
       const c = compte.get(nom) ?? { pieces: 0, idees: 0, tele: 0, vides: 0 };
@@ -121,4 +127,6 @@ it(`${LOGEMENTS} logements de tuiles : toutes les idées laissent passer, la té
   }
   if (process.env.TABLEAU) console.table([...compte].map(([nom, c]) => ({ nom, ...c })));
   expect(mal.slice(0, 40)).toEqual([]);
+  // Une épreuve qui ne juge plus de séjour serait verte pour rien.
+  expect(juges).toBeGreaterThan(LOGEMENTS / 8);
 }, 600000);

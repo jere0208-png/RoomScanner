@@ -322,8 +322,8 @@ function grilleDe(contour: Pt[]): Grille | null {
   return g;
 }
 
-/** Où l'on passe encore, autour des meubles de cette liste. */
-const encombrees = new WeakMap<MeublePose[], { pour: Grille; n: number; libre: Uint8Array }>();
+/** Où l'on passe encore, autour des meubles de cette liste ; `chemin` : les cases d'un trajet connu, d'une porte à toutes les autres. */
+const encombrees = new WeakMap<MeublePose[], { pour: Grille; n: number; libre: Uint8Array; chemin?: number[] }>();
 /** Les portes que l'on ne peut plus rejoindre depuis la première. */
 function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[], deplus?: MeublePose): number {
   if (piece.portes.length < 2) return 0;
@@ -333,6 +333,19 @@ function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[], deplus?: Meu
   // Un seul meuble de plus que tout à l'heure : on part de ce qui restait libre.
   const deja = deplus && meubles === piece.meubles ? encombrees.get(meubles) : undefined;
   const connue = deja && deja.pour === g && deja.n === meubles.length ? deja : undefined;
+  // Le meuble de plus laisse ce trajet entier : toutes les portes se rejoignent encore, sans rien chercher.
+  if (connue?.chemin) {
+    if (!arrete(deplus!)) return 0;
+    const { ex, ez } = axes(deplus!.yaw);
+    const w = (deplus!.width + 2 * LARGE) / 2;
+    const d = (deplus!.depth + 2 * LARGE) / 2;
+    const pris = (k: number) => {
+      const dx = x0 + ((k % nx) + 0.5) * PAS - deplus!.cx;
+      const dz = z0 + (Math.floor(k / nx) + 0.5) * PAS - deplus!.cz;
+      return Math.abs(dx * ex.x + dz * ex.z) <= w && Math.abs(dx * ez.x + dz * ez.z) <= d;
+    };
+    if (!connue.chemin.some(pris)) return 0;
+  }
   const libre = (connue ?? g).libre.slice();
   for (const m of connue ? [deplus!] : deplus ? [...meubles, deplus] : meubles) {
     if (!arrete(m)) continue;
@@ -350,7 +363,8 @@ function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[], deplus?: Meu
       }
     }
   }
-  if (!deplus && meubles === piece.meubles) encombrees.set(meubles, { pour: g, n: meubles.length, libre });
+  const garde: { pour: Grille; n: number; libre: Uint8Array; chemin?: number[] } | undefined = connue ?? (!deplus && meubles === piece.meubles ? { pour: g, n: meubles.length, libre } : undefined);
+  if (garde && !connue) encombrees.set(meubles, garde);
   /** Les cases d'où l'on franchit cette porte. */
   const seuil = (o: { a: Pt; b: Pt }): number[] => {
     const out: number[] = [];
@@ -361,6 +375,9 @@ function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[], deplus?: Meu
     return out;
   };
   const marque = new Uint8Array(nx * nz);
+  /** D'où l'on est venu : de quoi refaire le trajet. */
+  const venue = new Int32Array(nx * nz).fill(-1);
+  const arrivees: number[] = [];
   const pile = seuil(piece.portes[0]);
   // Toutes rejointes : on s'arrête là, sans visiter le reste de la pièce.
   const autres = piece.portes.slice(1);
@@ -375,22 +392,28 @@ function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[], deplus?: Meu
     marque[k] = 1;
     if (!porte[k]) return;
     for (let q = 0; q < qui.length; q += 2)
-      if (qui[q] === k && !rejointes[qui[q + 1]]) { rejointes[qui[q + 1]] = true; restent--; }
+      if (qui[q] === k && !rejointes[qui[q + 1]]) { rejointes[qui[q + 1]] = true; restent--; arrivees.push(k); }
   };
   for (const k of pile) marquer(k);
-  const aller = (n: number) => {
+  const aller = (n: number, de: number) => {
     if (libre[n] && !marque[n]) {
+      venue[n] = de;
       marquer(n);
       pile.push(n);
     }
   };
-  while (pile.length > 0 && restent > 0) {
-    const k = pile.pop()!;
+  // De proche en proche : le trajet gardé est court, peu de meubles le coupent.
+  for (let t = 0; t < pile.length && restent > 0; t++) {
+    const k = pile[t];
     const i = k % nx;
-    if (i + 1 < nx) aller(k + 1);
-    if (i > 0) aller(k - 1);
-    if (k + nx < libre.length) aller(k + nx);
-    if (k >= nx) aller(k - nx);
+    if (i + 1 < nx) aller(k + 1, k);
+    if (i > 0) aller(k - 1, k);
+    if (k + nx < libre.length) aller(k + nx, k);
+    if (k >= nx) aller(k - nx, k);
+  }
+  if (garde && restent === 0) {
+    garde.chemin = [];
+    for (let k of arrivees) for (; k >= 0; k = venue[k]) garde.chemin.push(k);
   }
   return restent;
 }
