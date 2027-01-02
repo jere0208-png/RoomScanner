@@ -529,6 +529,61 @@ describe('jamais pire que posée à côté', () => {
     expect(Math.hypot(...ou(chambre(0, 0))!)).toBeLessThan(0.001);
   });
 
+  /** De combien le dernier scan, tel que livré, a été déplacé ; `null` : à côté. */
+  const bouge = (scans: SurfaceData[][]) => {
+    const { aCote, r } = reunionSure(livraison(scans));
+    const [v, w] = [scans[scans.length - 1][0], r.surfaces!.find((x) => x.id === scans[scans.length - 1][0].id)!];
+    return aCote ? null : Math.round(Math.hypot(w.transform![12] - v.transform![12], w.transform![14] - v.transform![14]) * 100);
+  };
+
+  it('chambres jumelles : du couloir, l’autre face de leur cloison n’est pas le mur de la première', () => {
+    for (const e of [0.05, 0.1, 0.15, 0.2]) {
+      for (const bout of [0, 0.03, 0.045, 0.3]) {
+        for (const portes of [1, 2]) {
+          const chambre = scanDe(0, rect(0, 0, 3.2, 3.5), { baies: [[1, 0, true]] });
+          const vu = (dx: number, dz: number) => [
+            ...scanDe(1, rect(0, -1.2, 6.4 + e, -0.1), { dx, dz, baies: ([[1, -0.1, true], [4.2 + e, -0.1, true]] as [number, number, boolean][]).slice(0, portes) }),
+            // Par la porte ouverte de la seconde.
+            scanDe(2, [[3.2 + e, bout], [3.2 + e, 3.5]], { dx, dz })[0],
+          ];
+          // Deux centimètres au plus : le bout qu'on ne voyait pas.
+          const pas = bouge([chambre, vu(0, 0)]);
+          expect([e, bout, portes, pas, pas !== null && pas <= (bout ? 2 : 0)]).toEqual([e, bout, portes, pas, true]);
+        }
+      }
+    }
+  });
+
+  it('une grande pièce scannée en deux moitiés qui se recouvrent : la seconde ne recule pas', () => {
+    for (const recouvre of [0.05, 0.1, 0.2, 0.3, 0.4]) {
+      for (const dz of [0, 0.02, -0.03]) {
+        expect([recouvre, dz, bouge([scanDe(0, rect(0, 0, 4, 4)), scanDe(1, rect(4 - recouvre, 0, 8, 4), { dz })])]).toEqual([recouvre, dz, 0]);
+      }
+    }
+    // Une porte vue des deux côtés : ce sont deux pièces, et la cloison les sépare.
+    expect(bouge([placard(0)[0], scanDe(1, chambre5, { dx: -0.2, baies: [[5.1, 2, false]] })])).toBeGreaterThan(10);
+  });
+
+  it('des preuves trop loin ou qui se contredisent : à côté, jamais réunie où elle est', () => {
+    const chambre = (dx: number, dz: number) => scanDe(1, chambre5, { dx, dz, baies: [[5.1, 2, false]] });
+    const revu = (dx: number, dz: number) => scanDe(3, sejour5, { dx, dz })[0];
+    // Trop loin : vingt-cinq centimètres dans chaque sens, tout le dit.
+    expect(bouge([placard(0)[0], [...chambre(0.25, 0.25), revu(0.25, 0.25)]])).toBeNull();
+    // La porte dit d'un côté, le mur revu de l'autre.
+    expect(bouge([placard(0)[0], [...chambre(0, -0.25), revu(0, 0.15)]])).toBeNull();
+    const { dit } = reunionSure(livraison([placard(0)[0], [...chambre(0, -0.25), revu(0, 0.15)]]));
+    expect(dit!.refus).toEqual(['contredit']);
+    // Des murs de biais, qu'aucun autre ne regarde en face : le calcul finit toujours.
+    const six: Coin[] = [0, 1, 2, 3, 4, 5].map((k) => [3 * Math.cos((k * Math.PI) / 3), 3 * Math.sin((k * Math.PI) / 3)]);
+    const biais = (l: [number, number][]) => l.map(([k, ecart], i) => {
+      const a = (k * Math.PI) / 3 + Math.PI / 6;
+      return { ...scanDe(4, six, { dx: -ecart * Math.cos(a), dz: -ecart * Math.sin(a) })[k], id: `0000000${5 + i}-0000-4000-8000-000000000000` } as SurfaceData;
+    });
+    for (const l of [[[0, 0], [2, 0.14], [3, 0.03], [4, 0.27], [5, 0.15]], [[0, 0.21], [2, 0.23], [3, -0.2], [4, -0.14], [5, -0.28]]] as [number, number][][]) {
+      expect(reunionSure(livraison([scanDe(0, six), [...scanDe(1, rect(-1, 2.7, 1, 5)), ...biais(l)]])).dit).toBeDefined();
+    }
+  });
+
   it('une autre porte, ou un saut que le guet n’a pas vu : rien ne les distingue, à côté même si tout était calme', () => {
     for (const k of [0.24, 0.28, -0.28]) {
       st().reset();

@@ -19,7 +19,7 @@ const ISSUES = {
 };
 const RAISONS = { saut: 'un saut franc', tour: 'un tour franc', trou: 'plus de trois secondes sans image', zero: 'ARKit est reparti de zéro' };
 const REFUS = {
-  porteSeule: 'une porte seule la tirait de plus de 10 cm : la même, ou le placard d’à côté', apresRefus: 'une pièce d’avant attend déjà à côté, et la cloison n’a pas une épaisseur courante',
+  porteSeule: 'une porte seule la tirait de plus de 10 cm : la même, ou le placard d’à côté', contredit: 'ses preuves (portes, murs revus) se contredisent, ou mènent à plus de 30 cm', apresRefus: 'une pièce d’avant attend déjà à côté, et la cloison n’a pas une épaisseur courante',
   doute: 'l’origine a pu glisser, et deux preuves qui se croisent manquent', piecePerdue: 'la réunir faisait perdre une pièce fermée', nomsPerdus: 'une pièce écartée, fondue par l’iPhone avec les autres',
 };
 const POURQUOI = {

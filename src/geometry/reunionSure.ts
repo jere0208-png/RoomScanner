@@ -140,7 +140,7 @@ export interface Reunion {
 }
 
 /** Pourquoi une façon de réunir n'a pas été retenue. */
-export type Refus = 'porteSeule' | 'apresRefus' | 'doute' | 'piecePerdue' | 'nomsPerdus';
+export type Refus = 'porteSeule' | 'contredit' | 'apresRefus' | 'doute' | 'piecePerdue' | 'nomsPerdus';
 /** CE QUE CHAQUE RÈGLE A DÉCIDÉ DU DERNIER SCAN, pour le diagnostic : des nombres, jamais une place. */
 export interface DitDeLaReunion {
   /** Le rang de ce scan dans le logement, et combien d'avant attendent à côté. */
@@ -248,12 +248,17 @@ export function reunionSure(livre: ScanResult, su: Memoire = {}): Reunion {
   const scans = sansLesLots(bruts, ecartes, su);
   const lus = recaler(scans, chemin);
   const essais = (ecartes.size > 0 || livre === bruts ? [scans] : connus || tout ? [scans, livre] : [livre, scans]).flatMap((x) => {
-    const { r, incertain, ajuste, vu } = x === scans ? lus : recaler(x, chemin);
+    const { r, incertain, ajuste, contredit, vu } = x === scans ? lus : recaler(x, chemin);
     dit.vu ??= lus.vu ?? vu;
     // Une porte, seule, à plus de dix centimètres : la même après une dérive, ou le placard d'à côté ? À côté.
     if (incertain || lus.incertain) {
       refuser('porteSeule');
       if (incertain && vu?.franchie) franchis.push(r, x);
+      return [];
+    }
+    // Ses preuves disent qu'elle n'est pas à sa place, pas où elle est : réunie telle quelle, elle y restait.
+    if (contredit || lus.contredit) {
+      refuser('contredit');
       return [];
     }
     // Un scan d'avant n'a pas trouvé sa place : l'iPhone dérive, et il faut davantage pour le croire.
