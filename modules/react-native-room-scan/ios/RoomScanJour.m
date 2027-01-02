@@ -204,6 +204,19 @@ static uint8_t rangerLaTeinte(float r, float v, float b, float *clair) {
   return (uint8_t)((pr > 15 ? 15 : pr) << 4 | (pb > 15 ? 15 : pb));
 }
 
+/*
+  UN TUBE N'ARRÊTE PAS UNE LAMPE. Une barre de chrome de deux centimètres remplit un cube de cinq : l'ombre d'un
+  rail de douche faisait une guirlande de pâtés sur la faïence. Une vraie ampoule est plus large que lui, son
+  ombre se fond : ce qui est de métal et mince ne porte pas la marque `FRANC`, seule lue par les lampes.
+*/
+#define FRANC 16
+#define MINCE 0.03f
+static int estMince(P3 a, P3 b, P3 c) {
+  P3 ab = moins(b, a), ac = moins(c, a), bc = moins(c, b);
+  float L = fmaxf(norme(ab), fmaxf(norme(ac), norme(bc)));
+  return L < 1e-6f || norme(croix(ab, ac)) / L < MINCE;
+}
+
 /* Un carreau émaillé luit : sa face porte 2 de plus dans son rouge (`LUISANT`, visite3d.ts). */
 static inline float sansLustre(float r) { return r >= 2 ? r - 2 : r; }
 
@@ -253,12 +266,12 @@ static inline int air(const Jour *j, P3 p) {
   return caseDe(j, p, &x, &y, &z) && (j->plein[rang(j, x, y, z)] & 4);
 }
 
-/* Le tableau d'une baie, dans l'épaisseur du mur, et le cadre qu'il porte : la lumière les rase tous. */
+/* Le tableau d'une baie, dans l'épaisseur du mur, et le cadre qu'il porte : la lumière les rase tous. Rend la baie, à partir d'un. */
 static int dansLeTableau(const Jour *j, P3 p) {
   for (int b = 0; b < j->nBaies; b++) {
     const float *w = j->baies + b * NOMBRES_BAIE;
     float dx = p.x - w[0], dz = p.z - w[2], demi = fmaxf(0.05f, sqrtf(w[3] * w[3] + w[4] * w[4])), fond = dx * w[6] + dz * w[7];
-    if (fond > -0.6f && fond < 0.1f && fabsf(p.y - w[1]) < w[5] + 0.12f && fabsf(dx * w[3] + dz * w[4]) / demi < demi + 0.12f) return 1;
+    if (fond > -0.6f && fond < 0.1f && fabsf(p.y - w[1]) < w[5] + 0.12f && fabsf(dx * w[3] + dz * w[4]) / demi < demi + 0.12f) return b + 1;
   }
   return 0;
 }
@@ -549,7 +562,7 @@ static float lampesDirectes(const Jour *j, P3 p, P3 n, float *dore) {
       size_t touche;
       /* Les deux derniers cubes ne comptent pas : c'est la paroi qui porte la lampe. */
       float loin = le - 2.2f * j->h;
-      if (loin <= 0 || marcher(j, p, e, loin, 3, &touche) >= loin) vus++;
+      if (loin <= 0 || marcher(j, p, e, loin, 1 | FRANC, &touche) >= loin) vus++;
     }
     lux *= (float)vus / sur;
     somme += lux;
@@ -563,6 +576,17 @@ static size_t caseRenvoi(const Jour *j, P3 p) {
   int x = (int)((p.x - j->o.x) / PAS_REBOND), y = (int)((p.y - j->o.y) / PAS_REBOND), z = (int)((p.z - j->o.z) / PAS_REBOND);
   x = x < 0 ? 0 : x >= j->rx ? j->rx - 1 : x; y = y < 0 ? 0 : y >= j->ry ? j->ry - 1 : y; z = z < 0 ? 0 : z >= j->rz ? j->rz - 1 : z;
   return ((size_t)z * j->ry + y) * j->rx + x;
+}
+
+/* Ce qu'une baie reçoit des lampes de sa pièce : son tableau, trop étroit pour avoir ses propres points, le soir
+   restait noir, un fil d'encre autour de chaque fenêtre. */
+static float lampesALaBaie(const Jour *j, int b, float *dore) {
+  const float *w = j->baies + b * NOMBRES_BAIE;
+  const P3 n = {w[6], 0, w[7]}, c = {w[0], w[1], w[2]};
+  float s = 0, d = 0, k;
+  for (int y = -1; y <= 1; y++) { s += lampesDirectes(j, plus(plus(c, n, 0.25f), (P3){0, 1, 0}, y * 0.8f * w[5]), n, &k); d += k; }
+  *dore = d / 3;
+  return s / 3;
 }
 
 /* Les creux et le renvoi : la pièce, vue du point. */
@@ -674,7 +698,8 @@ void *jour_ouvrir(const float *maillage, int32_t nM, const float *sols, int32_t 
       int a = (int)i[t], b = (int)i[t + 1], d = (int)i[t + 2];
       if (a < 0 || b < 0 || d < 0 || a >= s || b >= s || d >= s) continue;
       if (!fini(v + a * 8, 3) || !fini(v + b * 8, 3) || !fini(v + d * 8, 3)) continue;
-      poserTriangle(j, pt(v + a * 8), pt(v + b * 8), pt(v + d * 8), 2, c, teinte);
+      const P3 pa = pt(v + a * 8), pb = pt(v + b * 8), pd = pt(v + d * 8);
+      poserTriangle(j, pa, pb, pd, e[5] > 0.3f && estMince(pa, pb, pd) ? 2 : 2 | FRANC, c, teinte);
     }
     k += s * 8 + n;
   }
@@ -1135,10 +1160,15 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
       /* Le tableau d'une fenêtre est en plein jour. L'intérieur d'une cloison ne paraît que
          dans la fente d'un angle : clair, il y ferait un fil lumineux. */
       P3 m = plus(plus(plus(f->o, f->u, f->pu * (f->nu - 1) * 0.5f), f->v, f->pv * (f->nv - 1) * 0.5f), f->n, j->h * 0.6f);
-      float seul = dansLeTableau(j, m) ? j->pose : CLOISON * j->pose;
+      const float seul = dansLeTableau(j, m) ? j->pose : CLOISON * j->pose;
       for (int k = 0; k < n; k++) { t[k] = seul; if (j->soir) { la[k] = NUIT_CLOISON; ld[k] = NUIT_CLOISON * 0.6f; } }
     }
     if (f->lampe) boucherLesLampes(f);
+    if (j->soir && f->lampe && fminf(f->pu * (f->nu - 1), f->pv * (f->nv - 1)) < 0.6f) {
+      const int baie = dansLeTableau(j, plus(plus(f->o, f->u, f->pu * (f->nu - 1) * 0.5f), f->v, f->pv * (f->nv - 1) * 0.5f));
+      float or, lux = baie ? lampesALaBaie(j, baie - 1, &or) : 0;
+      if (baie) for (int k = large(f) * haute(f) - 1; k >= 0; k--) if (f->lampe[k] < lux) { f->lampe[k] = lux; f->dore[k] = or; }
+    }
     if (f->poids) finirLePoids(j, f);
     uint8_t *an = j->angle + f->premier;
     const float sommet = f->o.y + fmaxf(0, f->u.y * f->pu * (f->nu - 1)) + fmaxf(0, f->v.y * f->pv * (f->nv - 1));
@@ -1272,7 +1302,13 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
       }
       if (poids > 1e-5f) { l *= 1 - CREUX_VU * (laque ? CREUX_LAQUE : 1) * creux / poids; or[i] = fminf(1, or[i] + fmaxf(0, -bleu / poids) / 0.28f); }
       if (!j->soir) l = powf(fmaxf(0, l), laque ? MODELE_LAQUE : MODELE);
-      if (!j->soir && dansLeTableau(j, p)) l = fmaxf(l, 0.88f);
+      const int baie = !j->soir || j->nFoyers > 0 ? dansLeTableau(j, p) : 0;
+      if (baie && !j->soir) l = fmaxf(l, 0.88f);
+      if (baie && j->soir) {
+        /* Le chant d'un cadre, enfoui dans le mur : il prend les lampes de sa pièce, comme le tableau. */
+        float d, am = 0, k2 = lampesALaBaie(j, baie - 1, &d), l2 = melanger(1, resteDuJour(j, 0.6f), k2, d, k2, CRETE, &am);
+        if (l < 0.85f * l2) { l = 0.85f * l2; or[i] = fminf(1, am / l2); }
+      }
       l *= 1.12f;
       if (j->nFoyers > 0 && l > epaule) l = epaule + (butoir - epaule) * (1 - expf((epaule - l) / (butoir - epaule)));
       v[6] *= fmaxf(j->soir ? (laque ? 0.26f : 0.15f) : 0.35f, j->nFoyers > 0 ? l : fminf(1.05f, l));
