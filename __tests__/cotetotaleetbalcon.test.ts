@@ -25,7 +25,10 @@ it.each([
     const l = avec.find((c) => c.cle === cle)!;
     const n = { x: -(l.b.y - l.a.y), y: l.b.x - l.a.x };
     const k = Math.hypot(n.x, n.y);
-    const ecarts = balcon.map(t).map(ecran).map((p) => Math.abs((p.x - l.a.x) * n.x + (p.y - l.a.y) * n.y) / k);
+    const loin = (p: { x: number; y: number }) => ((p.x - l.a.x) * n.x + (p.y - l.a.y) * n.y) / k;
+    // Compté du côté du logement : un balcon que la ligne traverse a un bout derrière elle, en négatif.
+    const cote = Math.sign(loin(ecran(t({ x: 4, z: 3 }))));
+    const ecarts = balcon.map(t).map(ecran).map((p) => cote * loin(p));
     expect(Math.min(...ecarts)).toBeCloseTo(RECUL_TOTAL, 3);
     // Celle que le balcon ne gêne pas reste où elle était.
     const autre = avec.find((c) => c.cle !== cle)!;
