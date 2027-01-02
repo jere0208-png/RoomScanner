@@ -444,6 +444,26 @@ export function portesDoubles(
   return prises.size > 0 ? out : openings;
 }
 
+/**
+ * LE CREUX D'UN MEUBLE EN L OU EN U. RoomPlan le rend en une seule boîte, creux
+ * compris, et ne dit pas dans quel coin il est : ce qui laisse, des deux côtés,
+ * la place d'un bras est peut-être le fauteuil posé là, pas un bout revu. Les
+ * rangements n'ont pas de forme ; aucun n'a plus d'un mètre de fond, sauf un
+ * dressing d'angle.
+ */
+function dansLeCreux(petite: ObjectData, grande: ObjectData): boolean {
+  const forme = grande.attributes?.some((a) => /^(SofaType|TableShapeType):[lu]Shaped$/i.test(a));
+  if (!forme && !(/storage/i.test(grande.category) && Math.min(grande.width, grande.depth) > 1)) return false;
+  const bras = /sofa/i.test(grande.category) ? 0.6 : 0.4;
+  const [p, g] = [petite.transform, grande.transform];
+  const [dx, dz] = [p[12] - g[12], p[14] - g[14]];
+  return [[0, grande.width], [8, grande.depth]].every(([k, long]) => {
+    const le = Math.abs(dx * g[k] + dz * g[k + 2]);
+    const demi = (Math.abs(p[0] * g[k] + p[2] * g[k + 2]) * petite.width + Math.abs(p[8] * g[k] + p[10] * g[k + 2]) * petite.depth) / 2;
+    return long / 2 + le - demi >= bras;
+  });
+}
+
 /** La petite boîte n'est-elle qu'un bout de la grande, revu ? Ses trois quarts au moins y tombent, quel que soit son sens. */
 function revuEnPartie(petite: ObjectData, grande: ObjectData): boolean {
   // Deux tables gigognes ne sont pas à la même hauteur ; la même table revue, si.
@@ -451,7 +471,7 @@ function revuEnPartie(petite: ObjectData, grande: ObjectData): boolean {
   if (/table/i.test(petite.category) && Math.abs(dessus(petite) - dessus(grande)) > 0.04) return false;
   const [p, g] = [petite.transform, grande.transform];
   const [dx, dz] = [p[12] - g[12], p[14] - g[14]];
-  if (Math.hypot(dx, dz) > Math.hypot(grande.width, grande.depth) / 2) return false;
+  if (Math.hypot(dx, dz) > Math.hypot(grande.width, grande.depth) / 2 || dansLeCreux(petite, grande)) return false;
   let dedans = 0;
   for (let i = 0; i < 64; i++) {
     const [u, v] = [(((i % 8) + 0.5) / 8 - 0.5) * petite.width, ((Math.floor(i / 8) + 0.5) / 8 - 0.5) * petite.depth];
@@ -490,6 +510,16 @@ export function sansMeublesEnDouble<O extends ObjectData>(objets: O[]): O[] {
     const [bas, haut] = [(o: O) => o.transform[13] - o.height / 2, (o: O) => o.transform[13] + o.height / 2];
     return (Math.min(haut(p), haut(g)) - Math.max(bas(p), bas(g))) / Math.max(p.height, 1e-6);
   };
+  /**
+   * Deux vrais meubles se posent l'un sur l'autre, ils ne se traversent pas : au
+   * tiers de leur hauteur l'un dans l'autre, c'est le même, revu plus haut. Et
+   * sous un lit, un autre lit demande un demi-mètre.
+   */
+  const aLaMemeHauteur = (a: O, b: O) => {
+    const sous = (o: O) => o.transform[13] - o.height / 2;
+    if (/bed/i.test(a.category) && Math.abs(sous(a) - sous(b)) < 0.5) return true;
+    return (a.height <= b.height ? memeHauteur(a, b) : memeHauteur(b, a)) >= 0.35;
+  };
   const jetes = new Set<string>();
   const suite = objets.map((o) => o);
   for (let i = 0; i < suite.length; i++) {
@@ -499,7 +529,7 @@ export function sansMeublesEnDouble<O extends ObjectData>(objets: O[]): O[] {
       const b = suite[j];
       if (jetes.has(b.id) || a.category !== b.category) continue;
       const [petite, grande] = a.width * a.depth >= b.width * b.depth ? [b, a] : [a, b];
-      if (memeHauteur(petite.height <= grande.height ? petite : grande, petite.height <= grande.height ? grande : petite) < 0.5) continue;
+      if (!aLaMemeHauteur(a, b)) continue;
       if (revuEnPartie(petite, grande) && memeHauteur(petite, grande) >= 0.75) {
         jetes.add(petite.id);
         if (petite === a) break;
