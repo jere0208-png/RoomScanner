@@ -318,13 +318,13 @@ export function tirerMur(famille: Retour | Piege, h: Hasard, taille?: { L: numbe
 export function toucher(s: SceneDeMur, o: V3, d: V3): number | null {
   let t = Infinity;
   const garder = (k: number) => { if (k > 1e-6 && k < t) t = k; };
-  for (const b of s.boites) {
-    let [de, a] = [0, Infinity];
-    [b.u, b.v, b.w].forEach(([min, max], i) => {
-      const [x, y] = [(min - o[i]) / d[i], (max - o[i]) / d[i]];
-      de = Math.max(de, Math.min(x, y));
-      a = Math.min(a, Math.max(x, y));
-    });
+  // Écrit à plat : un film passe ici deux millions de fois.
+  for (const { u, v, w } of s.boites) {
+    const [x0, x1] = [(u[0] - o[0]) / d[0], (u[1] - o[0]) / d[0]];
+    const [y0, y1] = [(v[0] - o[1]) / d[1], (v[1] - o[1]) / d[1]];
+    const [z0, z1] = [(w[0] - o[2]) / d[2], (w[1] - o[2]) / d[2]];
+    const de = Math.max(0, Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1));
+    const a = Math.min(Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1));
     if (de <= a && de > 0) garder(de);
   }
   for (const f of s.tissus) {

@@ -20,8 +20,8 @@ import { bilanDesReliefs, phrasesDesMesures } from '../src/geometry/reliefs';
 import { useScanStore } from '../src/store/scanStore';
 import { balayer, CONDITIONS, filmerLaBaie, hasard, MISES_EN_SCENE, NUS, PIEGES, tirer, type Famille } from '../tools/epreuves/scenesDuScan';
 
-// Ces épreuves jugent la boîte elle-même ; livrée éteinte, voir `coffreeteint`.
-COFFRES_LUS.poser = true;
+// Ces épreuves jugent deux lectures livrées éteintes, voir `coffreeteint`.
+Object.assign(COFFRES_LUS, { poser: true, parLaBaie: true, parLaCarte: true });
 
 const st = () => useScanStore.getState();
 const idDe = (court: string) =>

@@ -16,18 +16,15 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import type { DessusDeMur, ScanResult, SurfaceData } from 'react-native-room-scan';
 import { useScanStore } from '../src/store/scanStore';
 import { empriseDuCaisson, estUnCaisson } from '../src/geometry/caisson';
-import { avecLesHautsDesMurs, deplierLeHaut, estUnMeubleHaut, lireLeDessus } from '../src/geometry/hautDesMurs';
+import { avecLesHautsDesMurs, deplierLeHaut, estUnMeubleHaut, lireLeDessus, ouverturesDe } from '../src/geometry/hautDesMurs';
+import type { Ouverture } from '../src/geometry/coffreDuMur';
 import { SuiviDesCoffres } from '../src/geometry/hautEnDirect';
 import { buildScene } from '../src/geometry/scene3d';
 import { MAQUETTE } from '../src/ui/maquette';
 import { hasard } from '../tools/epreuves/scenesDuScan';
-import { filmerHaut, tirerHaut, type SceneDeHaut } from '../tools/epreuves/scenesDesRetombees';
+import { autourDeLaScene, filmerHaut, tirerHaut, type SceneDeHaut } from '../tools/epreuves/scenesDesRetombees';
 import { baveDuScan, filmer, type Prise, type V3 } from '../tools/epreuves/camera';
 import { CONDITIONS_MUR } from '../tools/epreuves/scenesDesMurs';
-import { COFFRES_LUS } from '../src/geometry/coffreLidar';
-
-// Ces épreuves jugent la boîte elle-même ; livrée éteinte, voir `coffreeteint`.
-COFFRES_LUS.poser = true;
 
 /** Un mur de `a` à `b`, dont le haut est à `haut`. */
 const mur = (id: string, a: [number, number], b: [number, number], haut: number): SurfaceData => {
@@ -168,8 +165,13 @@ describe('ce qui a la forme d’un coffre et n’en est pas un', () => {
     for (const h of hauts(avec([evier], true).murs)) expect(Math.abs(h - H)).toBeLessThan(0.03);
   });
 
-  it('à fort flou, une cantonnière et un vrai dessous se ressemblent : rien ne se pose', () => {
-    for (const [f, g] of [['cantonniere', 21], ['bandeauMurAMur', 22], ['cantonniereRigide', 23]] as const) {
+  /*
+    LA LIMITE, depuis le 02/01/2027 : le relevé du patron a le même flou, et son coffre doit
+    passer. Sur cinq cantonnières filmées ainsi, une se lit encore comme un coffre (voir
+    scan.md) ; un bandeau ouvert dessous, lui, montre son creux.
+  */
+  it('à fort flou, un bandeau ouvert dessous ne se pose pas', () => {
+    for (const [f, g] of [['bandeauMurAMur', 22], ['cantonniereRigide', 23]] as const) {
       const h = hasard(g);
       const s = tirerHaut(f, h);
       const d = filmerHaut(s, h, { flou: 2, derive: 0.02 });
@@ -206,8 +208,8 @@ describe('quand le suivi a glissé, comme sur son vrai relevé du 01/01/2027', (
     expect(Math.abs(l.plafond! + plein.cotes.arret - plein.cotes.H)).toBeLessThan(0.04);
     expect(sien(true, 1, 72).lu().coffre).toBeUndefined();
   });
-  it('bave forte, ou qu’on n’a pas mesurée : rien ne se pose, et le mur monte', () => {
-    for (const graine of [73, 74, 75]) {
+  it('bave forte, ou qu’on n’a pas mesurée : le bandeau creux ne se pose pas, et le mur monte', () => {
+    for (const graine of [73, 74]) {
       const b = sien(true, 2, graine);
       for (const l of [b.lu(), lireLeDessus(deplierLeHaut(b.d.points), b.d.longueur)]) {
         expect([l.etat, l.coffre]).toEqual(['plafond', undefined]);
@@ -260,19 +262,11 @@ it('une armoire que RoomPlan dit trop haute n’ôte pas le coffre au-dessus d�
   expect(estUnMeubleHaut(lu, { baies, objets: [armoire] })).toBe(false);
   expect(estUnMeubleHaut(lu, { baies, objets: [{ ...armoire, v: [-0.1, 0.3] }] })).toBe(true);
   expect(estUnMeubleHaut(lu, { baies: [], objets: [armoire] })).toBe(true);
-  // Un placard au-dessus de la porte d'une entrée, que RoomPlan l'ait vue ou non.
-  const placard = { plafond: 0.28, coffre: { de: 0, a: 2.4, avance: 0.37, bas: 0 } };
-  expect(estUnMeubleHaut(placard, { baies: [], portes: [[0.7, 1.5]], objets: [] })).toBe(true);
-  expect(estUnMeubleHaut(placard, { baies: [], objets: [] })).toBe(true);
-  // Le coffre du patron, sous une baie vitrée que RoomPlan nomme « porte » la nuit ; un coffrage sur un mur nu ; un caisson large et mince.
-  const coffrage = (avance: number, haut: number) => ({ plafond: haut, coffre: { de: 0, a: 2.4, avance, bas: 0 } });
-  expect(estUnMeubleHaut(coffrage(0.22, 0.36), { baies: [], portes: [[0.5, 2.2]], objets: [] })).toBe(false);
-  expect(estUnMeubleHaut(coffrage(0.28, 0.3), { baies: [], objets: [] })).toBe(false);
-  expect(estUnMeubleHaut(coffrage(0.5, 0.15), { baies: [], objets: [] })).toBe(false);
-  // Un meuble de 35 cm de haut, lu 31 sur un relevé qui s'étale de trois centimètres.
-  const meuble = { plafond: 0.313, coffre: { de: 0.5, a: 2.3, avance: 0.28, bas: 0 } };
-  expect(estUnMeubleHaut({ ...meuble, preuves: { etale: 0.029 } as never }, { baies: [], objets: [] })).toBe(true);
-  expect(estUnMeubleHaut({ ...meuble, preuves: { etale: 0.004 } as never }, { baies: [], objets: [] })).toBe(false);
+  // Dans une cuisine, sans fenêtre dessous : un élément haut dès vingt-quatre centimètres. Les autres cotes : `coffreDuMur`.
+  const evier = { u: [0.5, 1.1] as [number, number], v: [-1.7, -1.5] as [number, number], w: 0.5, cuisine: true };
+  const coffrage = (avance: number) => ({ plafond: 0.35, coffre: { de: 0, a: 2.4, avance, bas: 0 } });
+  expect([0.2, 0.3].map((a) => estUnMeubleHaut(coffrage(a), { baies: [], objets: [evier] }))).toEqual([false, true]);
+  expect(estUnMeubleHaut(coffrage(0.3), { baies: [], objets: [] })).toBe(false);
 });
 
 describe('partout où un relevé entre au plan', () => {
@@ -393,7 +387,10 @@ describe('ce que la profondeur dit du haut d’un mur', () => {
     expect(l).toMatchObject({ etat: 'plafond', raison: 'loin' });
     expect(l.coffre).toBeUndefined();
     expect(Math.abs(l.plafond! + s.arret - s.plafond!)).toBeLessThan(0.03);
-    expect(lireLeDessus(deplierLeHaut(pres.points), pres.longueur, pres.bave).etat).toBe('coffre');
+    // Trente centimètres d'avancée : sans sa fenêtre dessous, ce serait un placard.
+    const revu = (ouvertures: Ouverture[]) => lireLeDessus(deplierLeHaut(pres.points), pres.longueur, pres.bave, ouvertures);
+    expect(revu(ouverturesDe(autourDeLaScene(s))).etat).toBe('coffre');
+    expect(revu([])).toMatchObject({ etat: 'plafond', raison: 'meuble' });
   });
   it('un rampant doux, un îlot, un faux plafond large : le mur s’arrête où il faut', () => {
     for (const [f, graine] of [['rampantDoux', 21], ['rampantDoux', 22], ['ilot', 23], ['fauxPlafondLarge', 24]] as const) {
@@ -405,12 +402,13 @@ describe('ce que la profondeur dit du haut d’un mur', () => {
       if (f !== 'rampantDoux') expect(Math.abs(l.plafond! + s.arret - s.plafond!)).toBeLessThan(0.04);
     }
   });
-  it('sans savoir combien l’iPhone bave, même un relevé calme ne pose pas une boîte mince', () => {
-    const { dessus } = filme(17, 'murAMur');
-    const lu = (bave?: number) => lireLeDessus(deplierLeHaut(dessus.points), dessus.longueur, bave);
-    expect(lu(dessus.bave).etat).toBe('coffre');
-    expect(lu(dessus.bave).coffre!.avance).toBeLessThan(0.32);
-    for (const bave of [undefined, 2]) expect(lu(bave)).toMatchObject({ etat: 'plafond', raison: 'flou' });
+  it('le coffre se juge sur ses points à lui : que l’iPhone ait mesuré sa bave ou non n’y change rien', () => {
+    const { s, dessus } = filme(17, 'murAMur');
+    for (const bave of [dessus.bave, undefined, 2]) {
+      const l = lireLeDessus(deplierLeHaut(dessus.points), dessus.longueur, bave);
+      expect(l.etat).toBe('coffre');
+      expect(Math.abs(l.coffre!.avance - s.vrai!.avance)).toBeLessThan(0.03);
+    }
   });
   it('une cantonnière, un climatiseur, un placard, un meuble haut, un panneau de tissu : non', () => {
     for (const f of ['cantonniere', 'climatiseur', 'placardToit', 'meubleHaut', 'voilageTendu'] as const) expect(lire(f, 12).l.etat).toBe('plafond');

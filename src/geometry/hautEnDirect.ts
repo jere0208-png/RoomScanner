@@ -13,7 +13,7 @@
  */
 import type { DessusDeMur, ScanResult } from 'react-native-room-scan';
 import { COFFRES_LUS } from './coffreLidar';
-import { autourDuMur, commeUnMeuble, deplierLeHaut, estUnMeubleHaut, lireLeDessus, type PointDuHaut } from './hautDesMurs';
+import { autourDuMur, deplierLeHaut, estUnMeubleHaut, lireLeDessus, ouverturesDe, type PointDuHaut } from './hautDesMurs';
 
 /** Une réponse par mur lu. Mètres, dans le repère de la session (Y en haut). */
 export interface LectureEnDirect {
@@ -29,8 +29,8 @@ export interface LectureEnDirect {
 
 /** Assez de regards nets, de près, pour savoir que ce qui ne rend rien n'en rendra pas. */
 const ASSEZ_REGARDE = 15;
-/** Au-delà de ce qu'exige la fin du scan : une annonce ne se reprend pas. */
-const FRANC = { plein: 5, avance: 0.1 };
+/** Au-delà de ce qu'exige la fin du scan (`coffreDuMur`) : une annonce ne se reprend pas. */
+const FRANC = { plein: 0.85, creux: 0.25, dessous: 25 };
 
 type Lu = Omit<LectureEnDirect, 'cle'> & { franc?: boolean; place: [number, number]; axe: [number, number] };
 
@@ -62,16 +62,17 @@ export function lireMaintenant(d: DessusDeMur, autour?: Autour): Lu | null {
   ];
   const axe: [number, number] = [ux, uz];
   const points = deplierLeHaut(d.points);
-  const l = lireLeDessus(points, d.longueur, d.bave);
+  const devant = autour ? autourDuMur(d, d.sommet, autour) : undefined;
+  const l = lireLeDessus(points, d.longueur, d.bave, devant ? ouverturesDe(devant) : []);
   const ici = { quoi: 'coffre' as const, place: [cx, cz] as [number, number], axe };
   if (l.coffre && l.plafond !== undefined) {
     // Ce qui ne se posera pas ne s'annonce pas.
     if (!COFFRES_LUS.poser) return { ...ici, etat: 'rien' };
-    if (autour && estUnMeubleHaut(l, autourDuMur(d, d.sommet, autour))) return { ...ici, etat: 'rien' };
+    if (devant && estUnMeubleHaut(l, devant)) return { ...ici, etat: 'rien' };
     const { de, a, avance, bas } = l.coffre;
-    const deBout = de === 0 && a === d.longueur;
+    const b = l.boite!;
     return {
-      ...ici, etat: 'sur', franc: avance >= FRANC.avance && (deBout || ((l.preuves?.plein ?? 0) >= FRANC.plein && !commeUnMeuble(avance, l.plafond - bas, l.preuves?.etale))),
+      ...ici, etat: 'sur', franc: b.plein >= FRANC.plein && b.creux < FRANC.creux && b.dessous >= FRANC.dessous,
       volume: { centre: au((de + a) / 2, (l.plafond + bas) / 2, avance / 2), axe, largeur: a - de, hauteur: l.plafond - bas, avance },
     };
   }
@@ -86,6 +87,11 @@ export function lireMaintenant(d: DessusDeMur, autour?: Autour): Lu | null {
   }
   if (COFFRES_LUS.poser && (l.raison === 'sansDessous' || l.raison === 'loin') && l.face && encore((l.face.de + l.face.a) / 2)) {
     const { de, a, avance } = l.face;
+    return { ...ici, etat: 'aVoir', manque: { centre: au((de + a) / 2, Math.min(0, l.plafond ?? 0), avance / 2), axe, largeur: a - de, quoi: 'dessous' } };
+  }
+  // Une face nette au-dessus d'une baie, et pas de dessous : presque sûrement un coffre, et rien pour le mesurer.
+  if (COFFRES_LUS.poser && l.boite?.surBaie && l.boite.refus === 'sansDessous' && l.boite.plein >= FRANC.plein && encore((l.boite.de + l.boite.a) / 2)) {
+    const { de, a, avance } = l.boite;
     return { ...ici, etat: 'aVoir', manque: { centre: au((de + a) / 2, Math.min(0, l.plafond ?? 0), avance / 2), axe, largeur: a - de, quoi: 'dessous' } };
   }
   return { ...ici, etat: 'rien' };

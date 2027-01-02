@@ -12,6 +12,7 @@
  * entre-temps n'est pas un étage retouché.
  */
 import type { ObjectData } from 'react-native-room-scan';
+import { empriseDuCaisson, estUnCaisson } from './caisson';
 import { estRecouvert, normaleVersLaPiece, pivoterPoint, pointOnSeg, segLength, type Pt, type RoomPart, type WallSeg } from './floorplan';
 
 /** De combien le repère de l'iPhone a tourné, puis glissé, en entrant dans le plan. */
@@ -25,6 +26,8 @@ export interface PlanRendu extends Cale {
   walls: WallSeg[];
   openings: WallSeg[];
   objects: ObjectData[];
+  /** Les coffres que le scan a posés sous le plafond, dans le repère de l'iPhone : un retiré ne revient pas. */
+  coffres?: { id: string; place: Pt[] }[];
 }
 
 /**
@@ -108,6 +111,23 @@ export function meublesRetouches(
     if (id && su) bruts?.objects.set(id, { ...su, id });
   }
   return { venus: venus.filter((v) => !ecartes.has(v)), gardes };
+}
+
+/** Un coffre que le scan a posé : son numéro n'est pas de RoomPlan, et il ne se confond pas avec un caisson posé à la main. */
+const coffreDuScan = (o: ObjectData) => estUnCaisson(o) && /^caisson-.+-h\d+$/.test(o.id);
+
+/** Les coffres posés par le scan, là où il les a vus ; `avant` : ceux des passages d'avant, retirés depuis, qui ne s'oublient pas. */
+export function coffresRendus(ici: readonly ObjectData[], cale: Cale, avant: PlanRendu['coffres'] = []): NonNullable<PlanRendu['coffres']> {
+  const connus = new Set(avant.map((c) => c.id));
+  return [...avant, ...ici.filter((o) => coffreDuScan(o) && !connus.has(o.id)).map((o) => ({ id: o.id, place: empriseDuCaisson(o).map((p) => versLeBrut(p, cale)) }))];
+}
+
+/** La place, au plan d'aujourd'hui, des coffres du scan qu'on a retirés ou déplacés : ils ne se reposent pas. */
+export function coffresEcartes(rendu: PlanRendu | undefined, ici: readonly ObjectData[], cale: Cale, oublier: (p: Pt) => boolean = () => false): Pt[][] {
+  const la = new Set(ici.map((o) => o.id));
+  return (rendu?.coffres ?? []).map((c) => ({ id: c.id, place: c.place.map((p) => versLePlan(p, cale)) }))
+    .filter((c) => la.has(c.id) || !oublier({ x: (c.place[0].x + c.place[2].x) / 2, z: (c.place[0].z + c.place[2].z) / 2 }))
+    .map((c) => c.place);
 }
 
 /**

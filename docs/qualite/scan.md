@@ -248,15 +248,56 @@ Le patron, sur son iPhone : le coffre en placo n'est pas détecté, la 3D « lai
 
 **Deux décisions séparées, sans question.**
 1. LE MUR MONTE au plafond, coffre ou non (`mursAuPlafond`, `geometry/hautDesMurs.ts`). Preuves dans l'ordre : la profondeur, la carte du plafond, les voisins jusqu'à l'angle. Restent bas : garde-corps, paroi de douche, double hauteur, les deux pieds d'un comble, un haut lu en pente.
-2. LE COFFRE SE POSE s'il est mesuré (ÉTEINT depuis le 01/01/2027, voir plus bas) : face plane, dessous plein sur sa longueur (`lireLeDessus`). Sinon, le mur seul. Jamais d'avancée supposée : au banc les vrais vont de 12 à 45 cm, une valeur courante serait une cote fausse, et des rideaux sans coffre en feraient naître une.
+2. LE COFFRE SE POSE s'il est mesuré (lecteur remplacé le 02/01/2027, voir plus bas) : face plane, dessous plein sur sa longueur (`lireLeDessus`). Sinon, le mur seul. Jamais d'avancée supposée : au banc les vrais vont de 12 à 45 cm, une valeur courante serait une cote fausse, et des rideaux sans coffre en feraient naître une.
 
 UNE CANTONNIÈRE N'EST PAS UN COFFRE. Vue floue, elle rend une face plane et un faux dessous. Ce qui les sépare : le dessous d'un coffre est de niveau, sur toute sa longueur, et rend autant de points que sa face à surface égale ; le bord d'une cantonnière, deux à trois fois moins. Compter les points DANS le volume ne sépare rien.
 
 TROP FLOU POUR LE DIRE. À flou de deux pixels ce faux dessous devient plein et de niveau : 178 cantonnières sur 600 passaient. Mais il bouge d'un regard à l'autre, de 5 mm au moins ; un vrai, de 1 à 2 mm. Au-delà de 3,5 mm, sous 26 cm d'avancée, rien ne se pose et le mur monte. Sauf si le plafond tremble autant (l'iPhone a glissé d'un passage à l'autre) et que l'avancée dépasse 16 cm. Prix : à ce flou, presque aucun coffre de moins de 26 cm ne se pose. Les chiffres du vrai iPhone (`tremble`, `deTrop`) partent au diagnostic.
 
-LE COFFRE LU EST ÉTEINT, LE MUR SEUL EST LIVRÉ (`COFFRES_LUS.poser`, `geometry/coffreLidar.ts`). Le contre-expert a trouvé des placards au-dessus d'un passage large posés en coffres. Éteint, aucun chemin ne pose de boîte ni ne pose de question : ni le mur, ni la fenêtre seule (`hautDeBaie`, 0 à 5 sur 18 sous le bruit d'un vrai relevé, et quelques faux), ni les deux lectures du maillage. Un coffre réglé à la main n'en dépend pas. Le verdict est calculé quand même et part avec le diagnostic envoyé à la main : flou, chaque arête qui l'a donné, avancée, hauteur, raison. `relire` le rejoue depuis ce seul fichier et dit s'il s'accorde avec l'iPhone. Épreuve `coffreeteint`.
+LE COFFRE LU ÉTAIT ÉTEINT du 01 au 02/01/2027 : des placards au-dessus d'un passage large passaient pour des coffres. RALLUMÉ le 02/01 pour un seul lecteur, voir « Le coffre de la chambre » juste après. Éteint, aucun chemin ne pose de boîte ; un coffre réglé à la main n'en dépend pas ; le verdict est calculé quand même et part au diagnostic. `relire` le rejoue. Épreuve `coffreeteint`.
 
 VOIR UN PLAFOND NE SUFFIT PAS À MONTER UN MUR (`monteeDuMur`). Une cloison de dressing, un claustra, une tête de lit s'arrêtent exprès sous lui, et montaient de 72 à 85 cm. Il faut voir quelque chose DEBOUT entre le haut du mur et le plafond, le mur lui-même ou ce qui le cache (face d'un coffre, rideaux), sur la moitié au moins des tranches de 10 cm où le plafond se voit devant. Ouvert : le mur garde la hauteur de RoomPlan, et ne fait monter personne. Pas assez vu : aux voisins de répondre. Sous une pente douce, le mur prend la hauteur du plafond AU MUR. Un coffre au-dessus de rideaux passe parfois pour une pente : sa face, d'aplomb sur toute sa hauteur, le dit.
+
+### Le coffre de la chambre (02/01/2027) : le premier relevé d'un vrai iPhone
+Le patron, pour la troisième fois : « le coffre de volet roulant n'a pas été détecté encore une fois ». Ses points étaient enfin au diagnostic. TROIS CAUSES, une seule suffisait.
+1. RoomPlan avait mené le mur de la fenêtre AU-DESSUS du plafond. Le lecteur cherchait le plafond plus haut que le mur, ne trouvait rien et se taisait (« pasVu »).
+2. Les gardes étaient réglées sur des scènes propres. Un vrai relevé a chaque surface en deux ou trois exemplaires à quelques centimètres (le suivi glisse), un flou que l'iPhone n'a pas su mesurer, et des rideaux pendus DEVANT le coffre. Chacune suffisait à tout refuser.
+3. Même lu, il n'était pas posé : l'interrupteur était éteint.
+
+UN MUR NE TRAVERSE PAS SON PLAFOND (`plafondSousLeHaut`, `mursTropHauts`). Le plafond vu sous le haut du mur, sur sa longueur, et rien au-dessus : le mur y descend, à la hauteur exacte de ses voisins s'ils s'y arrêtent aussi. Pas vu devant lui : un voisin d'angle l'a vu à plat et tous les autres s'arrêtent là. Restent hauts : pignon (voisins en pente), double hauteur, faux plafond partiel. Côté natif, les murs menés trop haut se relisent les premiers (`malHauts`) : avant, c'étaient tous les AUTRES qui passaient pour trop bas et prenaient les places.
+
+LE COFFRE SE CHERCHE COMME UNE BOÎTE ENTIÈRE (`geometry/coffreDuMur.ts`) : une face qui monte au plafond, un dessous de niveau du mur jusqu'à elle, une place au-dessus d'une baie. Chaque refus a un mot, qui part au diagnostic (`boite.refus`). Ce qui sépare :
+- CANTONNIÈRE, BANDEAU : creux, leur faux dessous REMONTE vers le mur. Le compte des points ne sépare rien.
+- CLIMATISEUR : du jour au-dessus de lui, moins de 1,15 m, et il ne couvre pas sa baie.
+- PLACARD : 28 cm d'avancée au plus sans fenêtre, 33 sur une fenêtre ; davantage seulement très plat ou d'un angle à l'autre.
+- RIDEAU, ARMOIRE : la face descend, ou pas de dessous.
+
+POSÉ D'OFFICE, sans question, sous le nom « Coffre de volet roulant » : c'est un caisson de plafond comme un autre, au plan, en 3D, en visite et au dossier ; la baie s'arrête dessous. Il se règle et se retire d'un geste ; retiré, il ne revient à aucun passage (`PlanRendu.coffres`).
+QUASI CERTAIN MAIS MAL MESURÉ : rien ne se pose, une cote inventée est pire ; le mur rejoint le plafond. Pendant le scan, l'app demande de viser le dessous si elle voit la face au-dessus d'une baie et pas lui.
+LES DEUX AUTRES LECTEURS RESTENT ÉTEINTS : `parLaBaie` (le profil d'une fenêtre) et `parLaCarte` (le caisson de la carte du plafond).
+
+LE BANC (`tools/epreuves/scenesDesCoffres.ts`) a son bruit : deux pixels de flou, surfaces en double, murs mal hauts dans les deux sens, nuit, peu regardé. Un tirage jamais vu pendant les réglages, dix scènes par famille ; « justes » : 5 cm près en avancée et en hauteur, 15 aux bouts. AVANT, RIEN N'ÉTAIT POSÉ, ni vrai ni faux.
+
+| Famille | Justes | Mal mesurés | Ratés |
+|---|---|---|---|
+| Pleine largeur ; contre un angle ; sur une porte-fenêtre | 27 sur 30 | 0 | 3 |
+| Court ; débordant ; baie pas vue | 23 sur 30 | 2 | 5 |
+| Sur une fenêtre ; sur une baie vitrée | 14 sur 20 | 6 | 0 |
+| Rideaux dessous ; tringle dessous | 15 sur 20 | 2 | 3 |
+| Rideaux devant, du plafond | 5 sur 10 | 5 | 0 |
+| Baie nommée « porte » | 5 sur 10 | 1 | 4 |
+| Poutre le long du mur | 8 sur 10 | 0 | 2 |
+| Retombée de plafond | 3 sur 10 | 0 | 7 |
+| Mur visible entre le coffre et le plafond | 0 sur 10 | 0 | 10 |
+
+Pièges, 190 scènes : 8 inventés. Cantonnières 5 sur 20, climatiseur sur une fenêtre 2 sur 10, rampant 1 sur 10. Aucun sur les 150 autres : placards, meubles hauts, armoire, hotte, rideaux, voilage, store, corniche, poutre en travers, faux plafonds, mur nu. Neuf coffres posés sur dix ont leur avancée et leur dessous à 3 cm près. Son relevé à lui reste lu avec un quart de ses points, et avec un centimètre et demi de tremblement en plus.
+
+RESTE FAUX, connu et voulu :
+- une cantonnière de tissu tendu, collée au plafond et vue floue, a les mêmes points qu'un coffre : une sur quatre se pose. Elle se retire d'un geste ;
+- un climatiseur collé au plafond et aussi large que sa fenêtre aussi ;
+- un coffre qui laisse voir du mur au-dessus de lui est refusé, comme un climatiseur ;
+- une avancée de plus de 28 cm au-dessus d'une « porte », ou sans baie, est refusée, comme un placard.
+Épreuves : `coffrevrai`, `coffredumur`, `coffreeteint`.
 
 ### Le relais (01/01/2027, midi) : où en est le haut des murs
 Tout vient de pièces simulées. Le flou du vrai iPhone reste inconnu jusqu'au prochain diagnostic du patron : c'est lui qui décide de la suite.
