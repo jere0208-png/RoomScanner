@@ -21,7 +21,7 @@ import { nomEnClair } from '../ui/nomDuPlan';
 import { SOLAIRES } from '../ui/solaires';
 import { COCHE_CLAIRE, COULEUR_PERSONNALISEE, MUR_RELEVE, PEINTURES, PEINTURE_DEFAUT, estCouleurLibre, hexDePeinture, type Peinture } from '../ui/peintures';
 import { SOLS, SOL_DEFAUT, TEINTES_MEUBLES, TEINTE_ORIGINE, cleDeTeinte, hexDeTeinte } from '../ui/habillage';
-import { jamaisDeMoquette } from '../ui/maquette';
+import { jamaisDeMoquette, solDEau } from '../ui/maquette';
 import { lireHex } from '../ui/couleurLibre';
 import { NuancierLibre } from './NuancierLibre';
 import { SigneDesMeubles } from './PlanMeuble';
@@ -683,6 +683,9 @@ export function DecorSheet({
   const poserSol = (roomId: string, cle: string) =>
     compter(() => st().setSolDesPieces(visees(roomId), cle === SOL_DEFAUT ? null : cle));
   const teinterSol = (roomId: string, hex: string) => compter(() => st().setSolTeinteDesPieces(visees(roomId), hex));
+  /** Un parquet, une moquette : là où l'eau ou la pluie tombe, un style mis partout n'en pose pas. */
+  const estSec = (sol: string) => sol === 'moquette' || SOLS.find((x) => x.cle === sol)?.motif === 'parquet';
+  const auCarrelage = (r: (typeof rooms)[number]) => solDEau(r, objects.filter((o) => o.roomId === r.id));
   /** L'ambiance, sur la pièce — ou sur tout le logement. */
   const appliquer = (a: { peinture: string; sol: string }) => {
     if (!piece) return;
@@ -692,6 +695,7 @@ export function DecorSheet({
         (partout ? nommees : [piece]).map((r) => r.id),
         a.peinture === ORIGINE ? null : a.peinture,
         a.sol === SOL_DEFAUT ? null : a.sol,
+        partout && estSec(a.sol) ? nommees.filter(auCarrelage).map((r) => r.id) : [],
       ),
     );
   };
@@ -709,7 +713,7 @@ export function DecorSheet({
   };
   const ambianceActuelle = piece
     ? AMBIANCES.find(
-        (a) => !piece.solTeinte && a.peinture === (piece.peinture ?? ORIGINE) && a.sol === (piece.sol ?? SOL_DEFAUT),
+        (a) => a.peinture === (piece.peinture ?? ORIGINE) && ((!piece.solTeinte && a.sol === (piece.sol ?? SOL_DEFAUT)) || (piece.ambiance === a.cle && estSec(a.sol) && auCarrelage(piece))),
       )
     : undefined;
 

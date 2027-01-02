@@ -228,6 +228,14 @@ export function matieresDesSols(
 const EAU_OU_CUISSON = /toilet|bathtub|shower|sink|stove|cooktop|oven|refrigerator|fridge|dishwasher|washer|dryer/i;
 
 /**
+ * UN SOL D'EAU, OU DE DEHORS : un style mis partout n'y pose ni parquet ni
+ * moquette. Le séjour-cuisine, lui, a souvent son parquet. Un nom muet : un WC,
+ * une douche ou une baignoire parlent pour lui.
+ */
+export const solDEau = (p: { id: string; name?: string | null; kind?: string | null }, meubles: readonly { category?: string }[]): boolean =>
+  matieresDesSols([p])[p.id] !== 'parquet' || meubles.some((o) => /toilet|bathtub|shower/i.test(o.category ?? ''));
+
+/**
  * PAS DE MOQUETTE LÀ : pièce d'eau, cuisine même ouverte sur le séjour, cellier,
  * garage, balcon. « Surprise » en posait une dans un séjour-cuisine. Le nom le
  * dit, ou ses meubles quand le nom se tait. `meubles` : ceux de la pièce.

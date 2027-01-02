@@ -200,18 +200,20 @@ const memeListe = <T,>(avant: T[], apres: T[]): T[] => (apres.some((x, i) => x !
 
 /**
  * L'AMBIANCE SUR DES PIÈCES ENTIÈRES : murs, sol, meubles, lampes. `null` quand
- * rien ne change ; sinon ce qui a changé, à poser en UN geste.
+ * rien ne change ; sinon ce qui a changé, à poser en UN geste. `gardentLeurSol` :
+ * les pièces où ce sol n'a pas sa place, un parquet au balcon ; le reste y va.
  */
-export function avecLAmbiance<P extends PlanAAccorder>(plan: P, roomIds: readonly string[], peinture: string | null, sol: string | null): Pick<P, 'rooms' | 'objects' | 'ceiling' | 'fixtures'> | null {
+export function avecLAmbiance<P extends PlanAAccorder>(plan: P, roomIds: readonly string[], peinture: string | null, sol: string | null, gardentLeurSol: readonly string[] = []): Pick<P, 'rooms' | 'objects' | 'ceiling' | 'fixtures'> | null {
   const vise = new Set(roomIds);
   const ambiance = ambianceDe(peinture, sol);
   const palette = ambiance?.palette ?? null;
   const piece = (id?: string | null) => plan.rooms.find((r) => r.id === id);
   const usage = (id?: string | null) => { const r = piece(id); return r ? roomUse(r.name ?? '', r.kind) : undefined; };
   const rooms = plan.rooms.map((r) => {
-    if (!vise.has(r.id) || ((r.peinture ?? null) === peinture && (r.sol ?? null) === sol && !r.solTeinte && r.ambiance === ambiance?.cle)) return r;
+    const garde = gardentLeurSol.includes(r.id);
+    if (!vise.has(r.id) || ((r.peinture ?? null) === peinture && (garde || ((r.sol ?? null) === sol && !r.solTeinte)) && r.ambiance === ambiance?.cle)) return r;
     // L'ambiance pose son sol, avec sa teinte : la teinte libre s'en va.
-    return { ...sans(r, 'peinture', 'sol', 'solTeinte', 'ambiance'), ...(peinture ? { peinture } : {}), ...(sol ? { sol } : {}), ...(ambiance ? { ambiance: ambiance.cle } : {}) } as typeof r;
+    return { ...(garde ? sans(r, 'peinture', 'ambiance') : sans(r, 'peinture', 'sol', 'solTeinte', 'ambiance')), ...(peinture ? { peinture } : {}), ...(sol && !garde ? { sol } : {}), ...(ambiance ? { ambiance: ambiance.cle } : {}) } as typeof r;
   });
   const objects = plan.objects.map((o) => (vise.has(roomOf(o)) ? accorderLeMeuble(o, palette, usage(o.roomId)) : o));
   const hauteur = (roomId: string) => Math.max(0, ...plan.walls.filter((w) => piece(roomId)?.wallIds?.includes(w.id)).map((w) => w.height));
