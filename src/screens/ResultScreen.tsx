@@ -3227,9 +3227,10 @@ export function ResultScreen() {
     if (!copies.every(sousLesYeux)) useRecadrage.getState().recadrer?.();
     haptic('succes');
   };
-  const sansPlacePourLaCopie = (texte: string) => {
+  const sansPlacePourLaCopie = () => {
     haptic('alerte');
-    astuce(texte, { icone: 'dupliquer' });
+    // Quoi faire, sur une ligne. Seule au plan, la pièce n'a pas de voisine à essayer.
+    astuce(rooms.length > 1 ? 'Pas la place ici : essayez une autre pièce.' : 'Pas la place ici : retirez un meuble.', { icone: 'dupliquer' });
   };
 
   /**
@@ -7953,7 +7954,7 @@ export function ResultScreen() {
                     geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, () => {
                       const avant = useScanStore.getState().objects;
                       const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id, sousLesYeux);
-                      if (!copie) return sansPlacePourLaCopie('Pas la place ici.');
+                      if (!copie) return sansPlacePourLaCopie();
                       // Une table se copie avec ses chaises : sans elles, on les cherchait.
                       if (tableeDe(selectedObject, avant) && !useScanStore.getState().objects.some((o) => o.category === 'chair' && !avant.some((x) => x.id === o.id))) {
                         astuce('Pas la place pour les chaises : copie faite sans elles.', { icone: 'dupliquer' });
@@ -8229,7 +8230,7 @@ export function ResultScreen() {
             }}
             onDupliquer={() => {
               const copies = useScanStore.getState().dupliquerMeubles(meublesChoisis, sousLesYeux);
-              if (copies.length === 0) return sansPlacePourLaCopie('Pas la place ici.');
+              if (copies.length === 0) return sansPlacePourLaCopie();
               const tous = useScanStore.getState().objects;
               setMeublesChoisis([...new Set(copies.flatMap((id) => avecSesChaises(id, tous)))]);
               montrerLaCopie(copies);
