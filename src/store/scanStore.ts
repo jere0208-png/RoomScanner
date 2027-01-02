@@ -266,7 +266,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direQueCestPlein, plusDePlaceDansLaPiece, tropGrandPourLaPiece, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direQueCestPlein, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -2301,8 +2301,8 @@ type Pose = Pick<
  * Les voisines poussées emportent leurs portes, leurs prises, leurs meubles,
  * leur plafond, leurs notes : comme au doigt (`moveRoom`).
  */
-function pousserUnBord(e: Pose, roomId: string, k: Axe, bord: 1 | -1, delta: number): Pose | null {
-  const pas = retaillerUnBord(e.walls, e.rooms, roomId, k, bord, delta);
+function pousserUnBord(e: Pose, roomId: string, k: Axe, bord: 1 | -1, delta: number, ensemble?: ReadonlySet<string>): Pose | null {
+  const pas = retaillerUnBord(e.walls, e.rooms, roomId, k, bord, delta, ensemble);
   if (!pas) return null;
   const { poussees, partis, copies, deplaces, etires, coupes, enDeux, de } = pas;
   const glisse = (q: Pt): Pt => ({ x: q.x + de.x, z: q.z + de.z });
@@ -2420,6 +2420,189 @@ function pousserUnBord(e: Pose, roomId: string, k: Axe, bord: 1 | -1, delta: num
     ceiling:
       poussees.size === 0 ? e.ceiling : e.ceiling.map((cl) => (poussees.has(cl.roomId ?? '') ? avecSaTrace(cl, glisse) : cl)),
   };
+}
+
+/**
+ * LA COTE TAPÉE POUSSE LA VOISINE, elle ne la rogne plus (choix 80) : comme
+ * « Cotes », mais c'est toute la ligne du mur d'en bout qui avance, le refend
+ * reste droit. Les pièces d'en deçà la suivent, celles d'au-delà partent d'un
+ * bloc avec ce qu'elles contiennent.
+ *
+ * Sans `pose`, l'appelant garde l'ancienne règle ; `derriere` dit alors quelles
+ * pièces n'ont pas pu partir (coincées, de biais, ou qui en enveloppent une autre).
+ */
+function pousserLaLigne(
+  e: Pose,
+  tape: WallSeg,
+  ligne: ReadonlySet<string>,
+  depuis: Pt,
+  u: Pt,
+  delta: number,
+): { pose: Pose | null; derriere: string[] } {
+  const n = niveauDe(tape);
+  const tours = (x: Pose) =>
+    new Map(
+      roomParts(
+        x.walls.filter((w) => niveauDe(w) === n),
+        x.rooms.filter((r) => niveauDe(r) === n),
+      ).map((p) => [p.roomId, p.surface]),
+    );
+  const avant = tours(e);
+  // De quel côté de la ligne est chaque pièce qui la borde : un point juste à côté du mur le dit.
+  const deca: RoomEntry[] = [];
+  const dela: RoomEntry[] = [];
+  for (const r of e.rooms) {
+    const pts = avant.get(r.id)?.pts;
+    if (niveauDe(r) !== n || !pts || pts.length < 3) continue;
+    const bord = e.walls.find((w) => ligne.has(w.id) && r.wallIds?.includes(w.id) && segLength(w) > 0.02);
+    if (!bord) continue;
+    const m = { x: (bord.a.x + bord.b.x) / 2, z: (bord.a.z + bord.b.z) / 2 };
+    (pointInPolygon({ x: m.x - u.x * 0.01, z: m.z - u.z * 0.01 }, pts) ? deca : dela).push(r);
+  }
+  const derriere = dela.map((r) => r.id);
+  const k: Axe = Math.abs(u.x) >= Math.abs(u.z) ? 'x' : 'z';
+  const o: Axe = k === 'x' ? 'z' : 'x';
+  if (deca.length === 0 || Math.abs(u[o]) > 1e-3) return { pose: null, derriere };
+  const sens = u[k] > 0 ? 1 : -1;
+  const pas = delta * sens;
+  const fixe = Math.hypot(tape.a.x - depuis.x, tape.a.z - depuis.z) < 1e-3 ? tape.b : tape.a;
+  const but = { x: depuis.x + u.x * delta, z: depuis.z + u.z * delta };
+  /*
+    TOUT CE QUI EST AU-DELÀ PART D'UN BLOC, d'une cloison à l'autre : rien ne
+    s'ouvre entre ces pièces-là. Sauf si l'une d'elles tient aussi à une pièce
+    d'en deçà, ailleurs que par ce refend (un couloir en travers).
+  */
+  const ensemble = new Set(derriere);
+  const enDeca = new Set(deca.map((r) => r.id));
+  for (let taille = 0; taille !== ensemble.size; ) {
+    taille = ensemble.size;
+    for (const r of e.rooms) {
+      if (ensemble.has(r.id) || enDeca.has(r.id) || niveauDe(r) !== n) continue;
+      if (e.rooms.some((x) => ensemble.has(x.id) && x.wallIds?.some((id) => r.wallIds?.includes(id)))) ensemble.add(r.id);
+    }
+  }
+  const retenu = e.rooms.some((r) => enDeca.has(r.id) && r.wallIds?.some((id) => !ligne.has(id) && e.rooms.some((x) => ensemble.has(x.id) && x.wallIds?.includes(id))));
+  const essais: (() => Pose | null)[] = [];
+  if (ensemble.size > 0 && !retenu) {
+    const personne = new Set<string>();
+    // En agrandissant, la première pousse et les autres suivent ; en rétrécissant, la dernière tire, les autres ont lâché.
+    const meneuse = delta > 0 ? 0 : deca.length - 1;
+    essais.push(() => deca.reduce<Pose | null>((x, r, i) => x && pousserUnBord(x, r.id, k, sens, pas, i === meneuse ? ensemble : personne), e));
+  }
+  // Sinon chacune pousse les siennes, comme « Cotes » ; l'une doit parfois lâcher la voisine avant que l'autre la tire à elle.
+  for (const ordre of deca.length > 1 ? [deca, [...deca].reverse()] : [deca]) {
+    essais.push(() => ordre.reduce<Pose | null>((x, r) => x && pousserUnBord(x, r.id, k, sens, pas), e));
+  }
+  for (const essai of essais) {
+    let pose = essai();
+    if (pose) pose = { ...pose, walls: facesRendues(e, pose.walls, pose.rooms) };
+    const verdict = pose ? juste(pose) : 'non';
+    if (verdict === 'personne') return { pose: null, derriere: [] };
+    if (pose && verdict === 'oui') return { pose: enUnSeulMur(pose, tape.id, fixe, but), derriere };
+  }
+  return { pose: null, derriere };
+
+  /** Chaque pièce est-elle à sa taille, celles d'en deçà à la cote, celles d'au-delà d'un bloc ? */
+  function juste(pose: Pose): 'oui' | 'non' | 'personne' {
+    const apres = tours(pose);
+    const bornes = (pts: Pt[]) => (['x', 'z'] as const).flatMap((a) => [Math.min(...pts.map((p) => p[a])), Math.max(...pts.map((p) => p[a]))]);
+    const ici = k === 'x' ? [0, 1] : [2, 3];
+    const meneur = sens > 0 ? ici[1] : ici[0];
+    let bougees = 0;
+    for (const r of e.rooms) {
+      const [s, t] = [avant.get(r.id), apres.get(r.id)];
+      if (!s || s.pts.length < 3) continue;
+      if (!t || t.pts.length < 3 || (s.exact && !t.exact)) return 'non';
+      const ecarts = bornes(t.pts).map((v, i) => v - bornes(s.pts)[i]);
+      const pareil = (voulu: (i: number) => number) => ecarts.every((d, i) => Math.abs(d - voulu(i)) < 2e-3);
+      if (deca.includes(r)) {
+        if (!pareil((i) => (i === meneur ? pas : 0))) return 'non';
+        continue;
+      }
+      // Ni rognée ni agrandie : où elle était, ou poussée d'un bloc.
+      const poussee = pareil((i) => (ici.includes(i) ? pas : 0));
+      if (poussee) bougees++;
+      if (Math.abs(s.area - t.area) > 0.01 || (!poussee && (dela.includes(r) || !pareil(() => 0)))) return 'non';
+    }
+    return bougees > 0 ? 'oui' : 'personne';
+  }
+}
+
+/**
+ * DÉCOLLÉES PUIS RECOLLÉES, DEUX PIÈCES RETROUVENT LEUR CLOISON COMME ELLE ÉTAIT.
+ * Le temps d'un pas, chacune avait la sienne, et sa face s'était figée d'un côté
+ * (`tenirLesFaces`) : l'une des deux y perdait sept centimètres.
+ */
+function facesRendues(avant: Pick<Pose, 'walls' | 'rooms'>, walls: WallSeg[], rooms: RoomEntry[]): WallSeg[] {
+  if (!walls.some((w) => w.faceTenue)) return walls;
+  const cle = (w: WallSeg, rs: RoomEntry[]) => `${soucheDuMur(w.id)} ${rs.filter((r) => r.wallIds?.includes(w.id)).map((r) => r.id).sort().join('|')}`;
+  const libres = new Map(avant.walls.filter((w) => !w.faceTenue).map((w) => [cle(w, avant.rooms), w]));
+  return walls.map((w) => {
+    const v = w.faceTenue ? libres.get(cle(w, rooms)) : undefined;
+    return v ? { ...w, faceTenue: undefined, vu: v.vu } : w;
+  });
+}
+
+/** Le mur qui part de `de` vers `vers`, sur cette ligne. */
+function murSur(walls: readonly WallSeg[], de: Pt, vers: Pt): WallSeg | undefined {
+  const l = Math.hypot(vers.x - de.x, vers.z - de.z) || 1;
+  const au = (d: number): Pt => ({ x: de.x + ((vers.x - de.x) * d) / l, z: de.z + ((vers.z - de.z) * d) / l });
+  return walls.find((w) => w.type === 'wall' && [0.02, 0.06].every((d) => pointOnSeg(au(d), w.a, w.b).dist < 5e-3));
+}
+
+/**
+ * LE MUR TOUCHÉ VA JUSQU'À SA COTE. Le bout qu'il gagne borde les mêmes pièces :
+ * c'est lui, et pas un tronçon de plus derrière lui. Là où une cloison arrive de
+ * l'autre côté, le mur reste en deux parties : les pièces n'y sont plus les mêmes.
+ */
+function enUnSeulMur(e: Pose, id: string, fixe: Pt, but: Pt): Pose {
+  const meme = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 1e-3;
+  // Fondu dans celui d'à côté, il garde son nom : c'est lui qu'on tient.
+  const nom = e.walls.some((w) => w.id === id) ? null : murSur(e.walls, fixe, but)?.id;
+  if (nom) {
+    const sien = <T extends { wallId: string }>(x: T): T => (x.wallId === nom ? { ...x, wallId: id } : x);
+    e = {
+      ...e,
+      walls: e.walls.map((w) => (w.id === nom ? { ...w, id } : w)),
+      rooms: e.rooms.map((r) =>
+        r.wallIds?.includes(nom)
+          ? {
+              ...r,
+              wallIds: r.wallIds.map((x) => (x === nom ? id : x)),
+              ...(r.accents ? { accents: Object.fromEntries(Object.entries(r.accents).map(([m, c]) => [m === nom ? id : m, c])) as typeof r.accents } : {}),
+            }
+          : r,
+      ),
+      fixtures: e.fixtures.map(sien),
+      photos: e.photos.map(sien),
+    };
+  }
+  const bordees = (wid: string) => e.rooms.filter((r) => r.wallIds?.includes(wid)).map((r) => r.id).sort().join('|');
+  for (let garde = 0; garde < 20; garde++) {
+    const moi = e.walls.find((w) => w.id === id);
+    if (!moi) return e;
+    const L = segLength(moi);
+    const suite = e.walls.find((w) => {
+      if (w.id === id || w.type !== 'wall' || niveauDe(w) !== niveauDe(moi) || bordees(w.id) !== bordees(id)) return false;
+      const bout = [moi.a, moi.b].find((p) => meme(w.a, p) || meme(w.b, p));
+      if (!bout) return false;
+      const [loin, autre] = [meme(w.a, bout) ? w.b : w.a, bout === moi.a ? moi.b : moi.a];
+      // Sur sa ligne, vers sa cote, sans la dépasser.
+      return pointOnSeg(loin, autre, but).dist < 2e-3 && pointOnSeg(bout, autre, loin).dist < 2e-3 && Math.hypot(loin.x - autre.x, loin.z - autre.z) > L;
+    });
+    if (!suite) return e;
+    const long = { ...moi, ...(meme(suite.a, moi.a) || meme(suite.b, moi.a) ? { a: meme(suite.a, moi.a) ? suite.b : suite.a } : { b: meme(suite.a, moi.b) ? suite.b : suite.a }) };
+    const passer = <T extends { wallId: string }>(items: T[], faire: (v: WallSeg[], w: WallSeg[], i: T[]) => T[]) =>
+      items.map((x) => (x.wallId === id ? faire([moi], [long], [x])[0] : x.wallId === suite.id ? faire([suite], [long], [x])[0] : x));
+    e = {
+      ...e,
+      walls: e.walls.flatMap((w) => (w.id === id ? [long] : w.id === suite.id ? [] : [w])),
+      rooms: e.rooms.map((r) => (r.wallIds?.includes(suite.id) ? { ...r, wallIds: r.wallIds.filter((x) => x !== suite.id) } : r)),
+      fixtures: passer(e.fixtures, reprojectFixtures),
+      photos: passer(e.photos, reprojectAnchors),
+    };
+  }
+  return e;
 }
 
 /**
@@ -5913,6 +6096,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const depart = getVrai();
       const { walls: avant, openings: ouverturesAvant, fixtures: appareilsAvant } = depart;
       gesteEnCours++;
+      aPousse = false;
+      resteSurPlace = [];
+      coteVisee = null;
       try {
         geste(...args);
       } finally {
@@ -5924,7 +6110,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const openings = ouverturesQuiSuivent(avant, st.walls, ouverturesAvant, st.openings);
       if (fixtures !== st.fixtures || openings !== st.openings) setVrai({ fixtures, openings });
       // Un geste sur un mur le nomme en premier ; c'est lui qu'on tient.
-      rangerApresLeGeste(avant, ouverturesAvant, typeof args[0] === 'string' ? args[0] : undefined, fonte);
+      rangerApresLeGeste(avant, ouverturesAvant, typeof args[0] === 'string' ? args[0] : undefined, aPousse ? 'pile' : fonte);
+      if (aPousse) {
+        // La pièce poussée puis rendue laissait sa cloison en deux, là où elle s'était arrêtée.
+        const la = getVrai();
+        const deja = new Set(avant);
+        const net = recollerApresRetrait(la.walls, la.rooms, la.walls.filter((w) => w.type === 'wall' && !deja.has(w)));
+        const walls = facesRendues(depart, net.walls, net.rooms);
+        if (walls !== la.walls) {
+          setVrai({
+            walls,
+            rooms: net.rooms,
+            fixtures: surLesMorceaux(la.walls, net.walls, la.fixtures, reprojectFixtures),
+            photos: surLesMorceaux(la.walls, net.walls, la.photos, reprojectAnchors),
+          });
+        }
+      }
       // L'épaisseur seule change : la face côté pièce ne bouge pas.
       if (typeof args[4] === 'string' && args[4].startsWith('epaisseur:')) return;
       garderLesBalcons(depart, cotee ? (args[0] as string) : null);
@@ -5933,16 +6134,44 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Par la porte commune : la lampe part avec sa commode, la prise avec son appareil.
       if (suite.ceiling !== la.ceiling) setVrai({ ceiling: suite.ceiling });
       if (suite.objects !== la.objects) set({ objects: suite.objects });
+      if (coteVisee) direEnDeux(args[0] as string, coteVisee);
+      if (resteSurPlace.length > 0) direQuiCede(depart, getVrai(), resteSurPlace);
     };
+  /**
+   * LE MUR VA À SA COTE, EN DEUX PARTIES : une cloison y arrive avant, et les
+   * pièces ne sont plus les mêmes après elle. Sa cote à lui s'arrête là : 4,50
+   * tapé se relisait 4,13, et la saisie semblait refusée.
+   */
+  const direEnDeux = (id: string, { fixe, but, tapee }: NonNullable<typeof coteVisee>) => {
+    const { walls } = getVrai();
+    const w = walls.find((x) => x.id === id);
+    const L = Math.hypot(but.x - fixe.x, but.z - fixe.z);
+    if (essaiABlanc || !w || L < 0.1 || segLength(w) > L - 0.01) return;
+    if (murSur(walls, fixe, but) === w && murSur(walls, but, fixe)) astuce(murEnDeux(tapee), { icone: 'cotes', famille: 'historique' });
+  };
+  /** Une voisine qu'on n'a pas pu pousser a changé de taille : on dit laquelle. Jamais pour une pièce qui n'a pas bougé. */
+  const direQuiCede = (avant: ScanState, apres: ScanState, ids: string[]) => {
+    if (essaiABlanc) return;
+    const aires = (x: ScanState) => new Map(roomParts(x.walls, x.rooms).map((p) => [p.roomId, p.surface?.area ?? 0]));
+    const [a, b] = [aires(avant), aires(apres)];
+    const noms = ids.filter((id) => Math.abs((a.get(id) ?? 0) - (b.get(id) ?? 0)) > 0.01).map((id) => avant.rooms.find((r) => r.id === id)?.name ?? '');
+    if (noms.length > 0) astuce(voisineQuiCede(noms), { icone: 'murs', famille: 'historique' });
+  };
   /** Une longueur tapée mène le mur : voir « à moins d'un centimètre », dans `moveWall`. */
   let coteTenue = false;
+  /** Elle a poussé les voisines (`pousserLaLigne`) : ne se fond que ce qui est pile au même endroit, comme avec « Cotes ». */
+  let aPousse = false;
+  /** D'où part le mur coté, et où sa cote l'amène. */
+  let coteVisee: { fixe: Pt; but: Pt; tapee: number } | null = null;
+  /** Elle n'a pas pu : ces pièces d'au-delà paient la différence, et l'app le dit. */
+  let resteSurPlace: string[] = [];
   /**
    * LE BALCON SUIT LA FAÇADE, il ne la paie pas : la chambre agrandie de quarante
    * centimètres laissait un balcon de 0,80 au lieu de 1,20, sans un mot. Il se
    * décale d'un bloc, avec ce qu'il porte, s'il a la place dehors ; sinon il cède,
-   * et l'app le dit. Entre deux pièces du logement, la cloison passe bien de l'une
-   * à l'autre (épreuves `refendaligne`, `mursuperpose`) ; seul « Cotes » pousse la
-   * voisine (voir `geometry/retailler`). `cote` : le mur dont on a tapé la longueur.
+   * et l'app le dit. Entre deux pièces du logement, la cloison TIRÉE passe de l'une
+   * à l'autre ; une cote tapée, elle, pousse la voisine (`pousserLaLigne`, comme
+   * « Cotes »). `cote` : le mur dont on a tapé la longueur.
    */
   const garderLesBalcons = (avant: ScanState, cote: string | null) => {
     const mursDe = (st: Pick<ScanState, 'walls'>, r: RoomEntry) => st.walls.filter((w) => r.wallIds?.includes(w.id));
@@ -14418,6 +14647,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const st = get();
       const wall = st.walls.find((w) => w.id === id);
       if (!wall || length <= 0) return;
+      const tapee = Math.min(length, MUR_MAX_M);
       /*
         LA COTE TAPÉE SE LIT SUR LA COTE AFFICHÉE — revue « Nadia » : le
         champ se pré-remplit de `longueurCotee` (intérieure sur un mur
@@ -14478,6 +14708,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         s'allonge seul, exactement.
       */
       const n = niveauDe(wall);
+      const but = { x: fixe.x + u.x * length, z: fixe.z + u.z * length };
+      coteVisee = { fixe, but, tapee };
       const colle = (q: Pt) => Math.hypot(q.x - mobile.x, q.z - mobile.z) < 1e-3;
       const auBout = st.walls.find((w) => {
         if (w.id === id || w.type !== 'wall' || niveauDe(w) !== n) return false;
@@ -14517,6 +14749,18 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             grandit = true;
           }
         }
+        /*
+          LA VOISINE GARDE SA TAILLE ET SE POUSSE (choix 80), comme avec
+          « Cotes ». Coincée, c'est l'ancienne règle, et l'app dit qui a changé.
+        */
+        const { pose, derriere } = pousserLaLigne(st, wall, new Set(ligne.keys()), mobile, u, delta);
+        if (pose) {
+          pushHistory(`setWallLength:${id}`);
+          aPousse = true;
+          set({ ...pose, dirty: true });
+          return;
+        }
+        resteSurPlace = derriere;
         if (ligne.size <= 1) {
           coteTenue = true;
           try {
@@ -14541,7 +14785,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           */
           if (delta <= 0) return;
           const apres = get();
-          const but = { x: mobile.x + u.x * delta, z: mobile.z + u.z * delta };
           const memes = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 1e-4;
           const choisi = apres.walls.find((w) => w.id === id);
           // Le geste l'a déjà mené au but, ou l'a emporté ailleurs : rien à combler.

@@ -160,6 +160,8 @@ export function retaillerUnBord<W extends WallSeg, R extends Piece>(
   k: Axe,
   bord: 1 | -1,
   delta: number,
+  /** Les pièces qui partent, quand on l'a déjà décidé (une longueur tapée, qui bouge tout un refend) ; vide : le bord se détache. */
+  ensemble?: ReadonlySet<string>,
 ): Pas<W, R> | null {
   const o: Axe = k === 'x' ? 'z' : 'x';
   const moi = rooms.find((r) => r.id === roomId);
@@ -197,7 +199,7 @@ export function retaillerUnBord<W extends WallSeg, R extends Piece>(
 
   // Elle touche aussi un autre côté : elle l'enveloppe.
   const enveloppe = voisines.filter((r) => idsDe(r).some((id) => mesIds.has(id) && !face.has(id)));
-  if (enveloppe.length > 0) return laCloison();
+  if (enveloppe.length > 0) return ensemble ? null : laCloison();
 
   /*
     QUI PART AVEC LE BORD : la voisine, et celles qui sont DERRIÈRE elle. Celle
@@ -238,9 +240,10 @@ export function retaillerUnBord<W extends WallSeg, R extends Piece>(
     return false;
   };
   // En rétrécissant, elle ne peut pas tirer à elle une voisine que d'autres retiennent : elle s'en détache.
-  if (coincee()) poussees.clear();
+  if (ensemble) for (const id of ensemble) poussees.add(id);
+  else if (coincee()) poussees.clear();
   // Rien à pousser par un mur commun, mais peut-être une pièce sur son chemin.
-  if (voisines.length === 0 && grandit) {
+  if (!ensemble && voisines.length === 0 && grandit) {
     const grande = contour(roomId).map((p) => (Math.abs(p[k] - c) < DROIT ? glisse(p) : p));
     const genee = autres.find(
       (r) => contour(r.id).length >= 3 && empiete(contour(roomId), grande, contour(r.id)),
@@ -279,9 +282,10 @@ export function retaillerUnBord<W extends WallSeg, R extends Piece>(
     }
     const id = nomLibre(w.id);
     const pour = new Set(a.filter((x) => poussees.has(x) || (x === roomId && mur)));
-    // Chacune le sien : c'est l'étiquette qui dit de quel côté est le dedans.
-    ajouts.push({ ...w, id, roomId: [...pour][0] ?? roomOf(w) });
-    if (pour.has(roomOf(w) ?? '')) etiquettes.set(w.id, a.find((x) => !pour.has(x))!);
+    // Chacune le sien : c'est l'étiquette qui dit de quel côté est le dedans. Un mur qui n'en
+    // avait pas n'en reçoit pas : sa face changeait de côté, et la pièce poussée perdait sept centimètres.
+    ajouts.push({ ...w, id, ...(w.roomId ? { roomId: [...pour][0] ?? w.roomId } : {}) });
+    if (w.roomId && pour.has(w.roomId)) etiquettes.set(w.id, a.find((x) => !pour.has(x))!);
     neufs.add(id);
     partent.add(id);
     copies.set(w.id, { id, pour });
@@ -310,7 +314,7 @@ export function retaillerUnBord<W extends WallSeg, R extends Piece>(
       }
       const coin = auCoin(w.a) ? w.a : w.b;
       const id = nomLibre(w.id);
-      etires = [...etires, { ...w, id, roomId, a: coin, b: auBout(coin) }];
+      etires = [...etires, { ...w, id, ...(w.roomId ? { roomId } : {}), a: coin, b: auBout(coin) }];
       neufs.add(id);
       remplacer((r) => r.id === roomId, w.id, [w.id, id]);
     }

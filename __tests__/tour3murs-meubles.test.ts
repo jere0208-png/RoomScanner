@@ -46,10 +46,13 @@ describe('corriger une longueur en façade', () => {
 
   it('déplace la cloison sans laisser de bout de mur, et la cote d’en face suit', () => {
     st().setWallLength('bas#1', 2.8);
-    expect(st().walls).toHaveLength(10);
+    // La chambre poussée garde sa taille (choix 80) : elle dépasse le séjour de 20 cm, seul mur de plus.
+    expect(st().walls).toHaveLength(11);
     expect(longueur('bas#1')).toBe(2.8);
     expect(longueur('refend')).toBe(2.8);
-    expect(longueur('refend#1')).toBe(2.2);
+    const entre = st().walls.filter((w) => st().rooms.filter((r) => r.wallIds?.includes(w.id)).map((r) => r.id).join() === 'r1,r3');
+    expect(entre.map((w) => longueur(w.id))).toEqual([2.2]);
+    expect(longueur('bas')).toBe(2.4);
     // Aucune pièce ne garde un mur disparu.
     const ids = new Set(st().walls.map((w) => w.id));
     for (const r of st().rooms) for (const id of r.wallIds ?? []) expect(ids.has(id)).toBe(true);
@@ -57,7 +60,7 @@ describe('corriger une longueur en façade', () => {
 
   it('dix retouches ne font pas dix murs de plus, l’aller-retour rend le plan', () => {
     for (let i = 1; i <= 10; i++) st().setWallLength('bas#1', 2.6 + i * 0.02);
-    expect(st().walls).toHaveLength(10);
+    expect(st().walls).toHaveLength(11);
     st().setWallLength('bas#1', 2.6);
     expect(st().walls).toHaveLength(10);
     expect(longueur('refend')).toBe(2.6);

@@ -86,6 +86,7 @@ const contenu = () =>
 /** Ce point est-il dans un mur ? */
 const couvert = (p: Pt) => st().walls.some((w) => pointOnSeg(p, w.a, w.b).dist < 0.02);
 const auMur = (p: Pt) => st().walls.find((w) => pointOnSeg(p, w.a, w.b).dist < 0.02);
+const parts = () => roomParts(st().walls, st().rooms);
 const aires = () => roomParts(st().walls, st().rooms).filter((p) => p.surface?.exact).map((p) => p.surface!.area.toFixed(2)).sort();
 /** Les traits posés par un tracé ouvert : chacun son « Annuler ». */
 const defaire = (fois = 1) => { for (let i = 0; i < fois; i++) st().undo(); };
@@ -301,18 +302,21 @@ describe.each(Object.entries(ANGLES))('les autres gestes, plan %s', (_, degres) 
     if (contenu() !== plan) rendu(plan);
   });
 
-  it('un mur allongé par-dessus sa suite : sa cote tapée tient, le refend suit, la chambre garde sa peinture', () => {
+  it('un mur allongé par-dessus sa suite : sa cote tapée tient, le refend suit, la chambre garde sa taille et sa peinture', () => {
     maison();
     useScanStore.setState({ rooms: st().rooms.map((r) => (r.id === 'room-2' ? { ...r, accents: { ne: 'terracotta' } } : r)) as never });
-    const total = () => aires().reduce((t2, x) => t2 + Number(x), 0);
-    const sol = total();
+    const chambreAvant = parts().find((p) => p.roomId === 'room-2')!.surface!.area;
     st().setWallLength('no', 5.85);
     expect(segLength(st().walls.find((w) => w.id === 'no')!)).toBeCloseTo(5.85, 3);
     expect(aires()).toHaveLength(2);
-    expect(Math.abs(total() - sol)).toBeLessThan(0.05);
+    // D'aplomb, elle se pousse ; de biais, comme avec « Cotes », elle cède.
+    const pris = degres ? 0.85 : 0;
+    const refend = st().walls.find((w) => w.id === 'refend')!;
+    for (const [bout, z] of [[refend.a, 0], [refend.b, 4.2]] as const) expect(Math.hypot(bout.x - P(5.85, z).x, bout.z - P(5.85, z).z)).toBeLessThan(0.001);
+    expect(Math.abs(parts().find((p) => p.roomId === 'room-2')!.surface!.area - chambreAvant + pris * 4.06)).toBeLessThan(0.01);
     const chambre = st().rooms.find((r) => r.id === 'room-2')!;
     const peints = Object.keys((chambre as { accents?: Record<string, string> }).accents ?? {});
-    expect(peints.reduce((t2, id) => t2 + segLength(st().walls.find((w) => w.id === id)!), 0)).toBeCloseTo(2.15, 2);
+    expect(peints.reduce((t2, id) => t2 + segLength(st().walls.find((w) => w.id === id)!), 0)).toBeCloseTo(3 - pris, 2);
   });
 
   it('une pièce ajoutée contre chaque mur, puis copiée, ne double aucun mur', () => {
