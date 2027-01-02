@@ -26,6 +26,7 @@ import {
   murDeLOuverture,
   pivotsDesBattants,
   roomOf,
+  piecesSansNom,
   roomParts,
   solDesMurs,
   type Pt,
@@ -56,7 +57,24 @@ export function battantsDesPortes(
   // Garage, placard, coulissante, galandage : ce qui ne bat pas ne balaie rien.
   const portes = openings.filter(bat);
   if (portes.length === 0) return [];
-  const partOf = new Map(roomParts(walls, rooms).map((p) => [p.roomId, p]));
+  /*
+    LA PLACE DU NOM N'EST QU'UN DERNIER RECOURS de `normaleVersLaPiece`, et la
+    chercher était le tiers du lâcher d'un coin : on ne la cherche que si la porte
+    la demande.
+  */
+  let noms: Map<string, Pt> | null = null;
+  const partOf = new Map(
+    piecesSansNom(walls, rooms).map((p) => [
+      p.roomId,
+      {
+        ...p,
+        get labelAt() {
+          noms ??= new Map(roomParts(walls, rooms).map((q) => [q.roomId, q.labelAt]));
+          return noms.get(p.roomId);
+        },
+      },
+    ]),
+  );
   const pivots = pivotsDesBattants(portes.map((o) => ({ id: o.id, a: o.a, b: o.b, pivot: o.pivot })));
   const out: Battant[] = [];
   for (const o of portes) {

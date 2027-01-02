@@ -451,8 +451,8 @@ const lesBaies = (piece: PieceAMeubler): Pt[][] => {
   return b;
 };
 
-/** Sans le passage, qui se compte à part : il coûte cent fois le reste. `vite` : le premier défaut grave suffit. */
-export function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false): Defaut[] {
+/** Sans le passage, qui se compte à part : il coûte cent fois le reste. `vite` : le premier défaut grave suffit ; `graves` : tous ceux-là, sans le reste. */
+export function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false, graves = false): Defaut[] {
   const out: Defaut[] = [];
   const sol = emprise(m);
   if (!dansLaPiece(sol, piece.contour)) out.push({ sorte: 'mur', grave: true });
@@ -469,7 +469,7 @@ export function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false)
     if (croise(plein, cadrePlein, dessinDe(o).plein)) out.push({ sorte: 'chevauche', grave: true, avec: o.id });
   }
   if (!tapis && m.bas < 2.05 && prendUneZone(sol, piece.zones)) out.push({ sorte: 'porte', grave: true });
-  if (vite && out.length > 0) return out;
+  if (graves || (vite && out.length > 0)) return out;
   if (!tapis) {
     for (const f of piece.fenetres) {
       if (m.haut <= f.bas + 0.05 || est(m, /^rideaux/)) continue;
@@ -939,6 +939,7 @@ const TOMBE_DERRIERE = /^(rideaux|voilage|store)/;
 export const neTientPas = (piece: PieceAMeubler, m: MeublePose): boolean =>
   jugerSurPlace(piece, m).some((d) => d.sorte === 'mur' || (d.sorte === 'chevauche' && !est(m, TOMBE_DERRIERE)));
 
+type Ici = { x: number; z: number; yaw: number };
 /**
  * LA PLACE QUI RESTE, quand celles qu'on aurait choisies sont prises : au plus
  * près, dos à un mur s'il en a un, sinon au large, hors des portes si l'on
@@ -948,9 +949,8 @@ export const neTientPas = (piece: PieceAMeubler, m: MeublePose): boolean =>
  */
 export function placeQuiReste(piece: PieceAMeubler, a: Article, pres: Pt, cap: number, { adosse = false, mural = false } = {}): { x: number; z: number; yaw: number } | null {
   const murs = mursDe(piece.contour);
-  const loin = (c: Pt) => dist(c, pres);
   const contreLeMur = murs.flatMap((m) => {
-    const out: { x: number; z: number; yaw: number }[] = [];
+    const out: Ici[] = [];
     const [s0, s1] = [a.width / 2 + COLLE, m.L - a.width / 2 - COLLE];
     const k = a.depth / 2 + COLLE;
     for (let s = s0; s <= s1 + 1e-9; s += Math.max(0.01, Math.min(0.05, s1 - s))) {
@@ -961,19 +961,43 @@ export function placeQuiReste(piece: PieceAMeubler, a: Article, pres: Pt, cap: n
   });
   const auLarge = () => {
     const [xs, zs] = [piece.contour.map((p) => p.x), piece.contour.map((p) => p.z)];
-    const out: { x: number; z: number; yaw: number }[] = [];
+    const out: Ici[] = [];
     for (let x = Math.min(...xs); x <= Math.max(...xs); x += 0.1)
       for (let z = Math.min(...zs); z <= Math.max(...zs); z += 0.1)
-        if (pointInPolygon({ x, z }, piece.contour)) for (const yaw of [cap, cap + Math.PI / 2]) out.push({ x, z, yaw });
+        for (const yaw of [cap, cap + Math.PI / 2]) out.push({ x, z, yaw });
     return out;
   };
-  const listes = mural ? [() => contreLeMur] : adosse ? [() => contreLeMur, auLarge] : [() => [...auLarge(), ...contreLeMur]];
-  const candidats = listes.flatMap((l) => l().sort((p, q) => loin(p) - loin(q)));
+  const aToucher = contreLeMur.map((c) => ({ c, d: dist(c, pres), grille: false }));
+  const grille = () => auLarge().map((c) => ({ c, d: dist(c, pres), grille: true }));
+  const listes = mural ? [() => aToucher] : adosse ? [() => aToucher, grille] : [() => [...grille(), ...aToucher]];
+  /*
+    LA PLUS PROCHE D'ABORD, ET L'ON S'ARRÊTE LÀ. Deux mille places se cherchaient dans la
+    pièce, puis se triaient, pour n'en lire souvent que quelques-unes : au lâcher d'un coin,
+    c'était la moitié du calcul. De rond en rond, on ne trie que celles qu'on va regarder ;
+    l'ordre est le même.
+  */
+  const vues: Ici[] = [];
+  function* deProcheEnProche(): Generator<Ici> {
+    for (const liste of listes) {
+      let reste = liste();
+      for (let rayon = 0.4; reste.length > 0; rayon *= 2) {
+        // Au-delà de cent mètres, tout ce qui reste d'un coup : une place sans distance ne tourne pas sans fin.
+        const dedans = (p: { d: number }) => rayon > 100 || p.d <= rayon;
+        const rond = reste.filter(dedans).sort((p, q) => p.d - q.d);
+        reste = reste.filter((p) => !dedans(p));
+        for (const p of rond) {
+          if (p.grille && !pointInPolygon(p.c, piece.contour)) continue;
+          vues.push(p.c);
+          yield p.c;
+        }
+      }
+    }
+  }
   // Avec un cheveu d'air autour de lui ; sinon pile dans le trou qui lui va.
-  let devantLaPorte: { x: number; z: number; yaw: number } | null = null;
+  let devantLaPorte: Ici | null = null;
   for (const air of [JEU, 0]) {
     const large = { ...a, width: a.width + air, depth: a.depth + air };
-    for (const c of candidats) {
+    for (const c of air ? deProcheEnProche() : vues) {
       const graves = jugerSurPlace(piece, poseDe(large, c), true).filter((d) => d.grave && !(d.sorte === 'chevauche' && TOMBE_DERRIERE.test(a.cle)));
       if (graves.length === 0) return c;
       if (!devantLaPorte && graves.every((d) => d.sorte === 'porte')) devantLaPorte = c;

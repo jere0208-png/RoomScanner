@@ -17,11 +17,11 @@
 import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from './alignement';
 import type { CeilingFixture } from './ceiling';
-import { demiFacesDe, facesDesMurs, glisseDessous, insidePoly, niveauDe, pointOnSeg, recadrerAuCadre, roomOf, roomParts, segLength, solDesMurs, type DemiFaces, type Pt, type RoomPart, type RoomShape, type WallSeg } from './floorplan';
+import { demiFacesDe, facesDesMurs, glisseDessous, insidePoly, niveauDe, pointOnSeg, piecesSansNom, recadrerAuCadre, roomOf, segLength, solDesMurs, type DemiFaces, type PieceSansNom, type Pt, type RoomShape, type WallSeg } from './floorplan';
 import { sAdosse } from './niche';
 import { meublePose, pieceAMeubler } from './pieceAMeubler';
 import { estFixe } from './pieceAVivre';
-import { jugerSurPlace, placeQuiReste, type PieceAMeubler } from './poseMeubles';
+import { jugerSurPlace, placeQuiReste, type MeublePose, type PieceAMeubler } from './poseMeubles';
 import { porteurDe } from './posesSurMeubles';
 import { rubanPeripherique } from './ruban';
 import { siegesDeLaTable } from './tablee';
@@ -109,14 +109,17 @@ export function suivreLesMursBouges(avant: PlanQuiBouge, apres: PlanQuiBouge): P
   };
   const niveaux = new Set(apres.walls.filter((w) => w.type === 'wall' && bouge(w)).map(niveauDe));
   for (const n of niveaux) {
+    // D'un seul étage, la liste reste LA MÊME : les faces de ses murs, déjà lues pour le dessin, se retrouvent (`facesDesMurs`).
+    const mursDe = (p: PlanQuiBouge) => (p.walls.every((w) => niveauDe(w) === n) ? p.walls : p.walls.filter((w) => niveauDe(w) === n));
     const duNiveau = (p: PlanQuiBouge) => ({
-      walls: p.walls.filter((w) => niveauDe(w) === n),
+      walls: mursDe(p),
       rooms: p.rooms.filter((r) => niveauDe(r as { niveau?: number }) === n),
       openings: p.openings.filter((o) => niveauDe(o) === n),
     });
     const [av, ap] = [duNiveau(avant), duNiveau(apres)];
-    const partsAv = new Map(roomParts(av.walls, av.rooms).map((p) => [p.roomId, p]));
-    const partsAp = new Map(roomParts(ap.walls, ap.rooms).map((p) => [p.roomId, p]));
+    // Le contour suffit : la place du nom, elle, se cherche quand le plan se dessine.
+    const partsAv = new Map(piecesSansNom(av.walls, av.rooms).map((p) => [p.roomId, p]));
+    const partsAp = new Map(piecesSansNom(ap.walls, ap.rooms).map((p) => [p.roomId, p]));
     const [facesAv, facesAp] = [facesDesMurs(av.walls), facesDesMurs(ap.walls)];
     const sol = solDesMurs(ap.walls);
 
@@ -147,7 +150,7 @@ export function suivreLesMursBouges(avant: PlanQuiBouge, apres: PlanQuiBouge): P
       const v = portesAv.get(o.id);
       return o.type !== 'window' && !!v && !(pareil(v.a, o.a, 1e-4) && pareil(v.b, o.b, 1e-4));
     });
-    const aUnePorte = (p?: RoomPart) => portes.some((o) => p?.walls.some((w) => pointOnSeg({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }, w.a, w.b).dist < 0.3));
+    const aUnePorte = (p?: PieceSansNom) => portes.some((o) => p?.walls.some((w) => pointOnSeg({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }, w.a, w.b).dist < 0.3));
     for (const roomId of pieces) {
       const [pAv, pAp] = [partsAv.get(roomId), partsAp.get(roomId)];
       const couples = couplesDe(roomId);
@@ -219,8 +222,8 @@ function meublesQuiSuiventIci(
   aVoir: ObjectData[],
   ici: ObjectData[],
   couples: Couple[],
-  pAv: RoomPart | undefined,
-  pAp: RoomPart | undefined,
+  pAv: PieceSansNom | undefined,
+  pAp: PieceSansNom | undefined,
   av: Pick<PlanQuiBouge, 'walls' | 'rooms' | 'openings'>,
   ap: Pick<PlanQuiBouge, 'walls' | 'rooms' | 'openings'>,
   sol: number,
@@ -267,9 +270,17 @@ function meublesQuiSuiventIci(
   }
 
   const ou = (o: ObjectData) => pas.get(o.id) ?? o;
-  const autour = (o: ObjectData, apres: boolean) => ici.filter((v) => v.id !== o.id && !porteurDe(v, ici, sol)).map((v) => (apres ? ou(v) : v));
+  // Qui est au sol, et le dessin de chacun : les mêmes d'une place essayée à l'autre, on ne les refait pas.
+  const auSol = ici.filter((v) => !porteurDe(v, ici, sol));
+  const lus = new Map<ObjectData, MeublePose>();
+  const pose = (o: ObjectData): MeublePose => {
+    let m = lus.get(o);
+    if (!m) lus.set(o, (m = meublePose(o, sol)));
+    return m;
+  };
+  const autour = (o: ObjectData, apres: boolean) => auSol.filter((v) => v.id !== o.id).map((v) => (apres ? ou(v) : v));
   const defauts = (piece: PieceAMeubler, o: ObjectData, voisins: ObjectData[]) =>
-    jugerSurPlace({ ...piece, meubles: voisins.map((v) => meublePose(v, sol)) }, meublePose(o, sol)).filter((d) => d.grave && d.sorte !== 'mur');
+    jugerSurPlace({ ...piece, meubles: voisins.map(pose) }, pose(o), false, true).filter((d) => d.sorte !== 'mur');
   /** Dehors : ses coins passent le mur de plus d'un centimètre de plus qu'avant. */
   const depasse = (piece: PieceAMeubler, o: ObjectData): number => {
     const t = o.transform;
@@ -358,8 +369,8 @@ function meublesQuiSuiventIci(
           continue;
         }
       }
-      const m = meublePose(la, sol);
-      const reste = placeQuiReste({ ...nu, meubles: autour(o, true).map((v) => meublePose(v, sol)) }, { ...m, cle: m.cle ?? '', height: o.height, base: m.bas }, centre(la), m.yaw, {
+      const m = pose(la);
+      const reste = placeQuiReste({ ...nu, meubles: autour(o, true).map(pose) }, { ...m, cle: m.cle ?? '', height: o.height, base: m.bas }, centre(la), m.yaw, {
         adosse: sAdosse(o.modele),
         mural: m.bas > 0.5,
       });
@@ -395,7 +406,7 @@ function meublesQuiSuiventIci(
     if (pas.has(o.id) || estVerrouille(o) || estFixe(o)) continue;
     const portee = Math.hypot(o.width, o.depth) / 2;
     if (!portes.some((p) => pointOnSeg(centre(o), p.a, p.b).dist < portee + segLength(p) + 0.5)) continue;
-    const barre = (piece: PieceAMeubler, x: ObjectData) => jugerSurPlace({ ...piece, meubles: [] }, meublePose(x, sol)).some((d) => d.sorte === 'porte');
+    const barre = (piece: PieceAMeubler, x: ObjectData) => jugerSurPlace({ ...piece, meubles: [] }, pose(x), false, true).some((d) => d.sorte === 'porte');
     if (!barre(nu, o) || (nuAvant && barre(nuAvant, o))) continue;
     if (ici.some((t) => (t === o || siegesDeLaTable(t, ici).includes(o)) && siegesDeLaTable(t, ici).length > 0)) continue;
     const t = o.transform;
@@ -422,7 +433,7 @@ function meublesQuiSuiventIci(
 }
 
 /** AU PLAFOND : la corniche garde son retrait au mur, le reste sa place dans la pièce. */
-function plafondQuiSuit(roomId: string, couples: Couple[], pAv: RoomPart | undefined, pAp: RoomPart | undefined, avant: CeilingFixture[], apres: CeilingFixture[]): CeilingFixture[] {
+function plafondQuiSuit(roomId: string, couples: Couple[], pAv: PieceSansNom | undefined, pAp: PieceSansNom | undefined, avant: CeilingFixture[], apres: CeilingFixture[]): CeilingFixture[] {
   const [sAv, sAp] = [pAv?.surface, pAp?.surface];
   if (!sAv || !sAp || !apres.some((cl) => cl.roomId === roomId)) return apres;
   // Partie d'un bloc, avec ce qu'elle a : rien à refaire.

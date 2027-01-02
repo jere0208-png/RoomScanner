@@ -14,7 +14,7 @@
  * UNE EXCEPTION : la pièce découpée dans une autre, qui l'enveloppe (une salle
  * d'eau tracée dans un studio). Là, c'est bien la cloison qu'on déplace.
  */
-import { epaisseurDe, insidePoly, niveauDe, roomOf, roomParts, souderLesRecouvrements, type Pt, type WallSeg } from './floorplan';
+import { epaisseurDe, insidePoly, niveauDe, piecesSansNom, roomOf, souderLesRecouvrements, type Pt, type WallSeg } from './floorplan';
 
 type Piece = { id: string; wallIds?: string[] };
 export type Axe = 'x' | 'z';
@@ -182,7 +182,7 @@ export function retaillerUnBord<W extends WallSeg, R extends Piece>(
   const face = new Set(enFace.map((w) => w.id));
   const voisines = autres.filter((r) => idsDe(r).some((id) => face.has(id)));
   const contours = new Map(
-    roomParts(walls.filter((w) => niveauDe(w) === niveau), ici as never).map((p) => [p.roomId, p.surface?.pts ?? []]),
+    piecesSansNom(walls.filter((w) => niveauDe(w) === niveau), ici as never).map((p) => [p.roomId, p.surface?.pts ?? []]),
   );
   const contour = (id: string) => contours.get(id) ?? [];
 
