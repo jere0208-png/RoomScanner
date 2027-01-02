@@ -3,7 +3,9 @@
  *
  * Mesurées dans la trame du bâti, pas dans celle de l'écran : un plan tourné
  * garde ses vraies longueurs. Tracées dehors, au-delà des cotes de façade, du
- * côté du bas de l'écran pour l'une, de la gauche pour l'autre.
+ * côté du bas de l'écran pour l'une, de la gauche pour l'autre. Un balcon de ce
+ * côté ne compte pas dans la longueur, mais la ligne passe au large de lui :
+ * tracée au ras de la façade, elle le traversait et rayait son nom.
  */
 import type { Pt } from './floorplan';
 
@@ -23,6 +25,8 @@ export function horsToutDuPlan(
   contours: readonly (readonly Pt[])[],
   trame: number,
   toPx: (p: Pt) => { x: number; y: number },
+  /** Ce qui dépasse des façades : les bouts des garde-corps. */
+  saillies: readonly Pt[] = [],
 ): CoteTotale[] {
   const co = Math.cos(trame);
   const si = Math.sin(trame);
@@ -62,11 +66,16 @@ export function horsToutDuPlan(
   const gauche = cotes
     .filter((s) => Math.abs(s.dehors.x * bas.dehors.x + s.dehors.y * bas.dehors.y) < 0.5)
     .reduce((m, s) => (s.dehors.x < m.dehors.x ? s : m));
-  const poser = (s: (typeof cotes)[number], cle: CoteTotale['cle']): CoteTotale => ({
-    cle,
-    longueur: s.longueur,
-    a: { x: s.a.x + s.dehors.x * RECUL_TOTAL, y: s.a.y + s.dehors.y * RECUL_TOTAL },
-    b: { x: s.b.x + s.dehors.x * RECUL_TOTAL, y: s.b.y + s.dehors.y * RECUL_TOTAL },
-  });
+  const dehors = saillies.map(toPx);
+  const poser = (s: (typeof cotes)[number], cle: CoteTotale['cle']): CoteTotale => {
+    const depasse = dehors.map((p) => (p.x - s.a.x) * s.dehors.x + (p.y - s.a.y) * s.dehors.y);
+    const recul = RECUL_TOTAL + Math.max(0, ...depasse);
+    return {
+      cle,
+      longueur: s.longueur,
+      a: { x: s.a.x + s.dehors.x * recul, y: s.a.y + s.dehors.y * recul },
+      b: { x: s.b.x + s.dehors.x * recul, y: s.b.y + s.dehors.y * recul },
+    };
+  };
   return [poser(bas, 'largeur'), poser(gauche, 'profondeur')];
 }

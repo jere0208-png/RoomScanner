@@ -47,7 +47,7 @@ import { grouperTraces } from '../ui/traces';
 import { suivreOuverture, type Suivi3d } from '../ui/ouvertures3d';
 import { PLUS_LONG_QUE_PREVU, secoursDePremiereImage, usePlusLongQuePrevu } from '../ui/premiereImage';
 import { facadesACoter } from '../geometry/cotes3d';
-import { facadesEpaisses } from '../geometry/poche';
+import { facadesEpaisses, partsDedans } from '../geometry/poche';
 import { obstaclesDesCotes, pleinsDeLaMaison, rangerLesCotes } from '../ui/cotesEcran';
 import { rangerLesEtiquettes, type Etiquette3D } from '../ui/etiquettes3d';
 import { mettreAPlat } from '../ui/canevas';
@@ -1761,8 +1761,8 @@ export function Iso3DView({
   /** Le haut des murs : à la verticale, c'est lui qui est à l'échelle du plan (voir `avanceDeLaCible`). */
   /** Les façades à coter : elles ne dépendent pas de l'angle de vue. */
   const mursDessines = useMemo(
-    () => facadesEpaisses(keptWalls, wallQuads(keptWalls), scene.rooms.map((r) => r.surface?.pts ?? [])),
-    [keptWalls, scene.rooms],
+    () => facadesEpaisses(keptWalls, wallQuads(keptWalls), partsDedans(keptWalls, rooms, scene.rooms).map((r) => r.surface?.pts ?? [])),
+    [keptWalls, rooms, scene.rooms],
   );
   const facades = useMemo(() => facadesACoter(keptWalls, scene.rooms, mursDessines), [keptWalls, scene.rooms, mursDessines]);
   const hautDesMurs = useMemo(

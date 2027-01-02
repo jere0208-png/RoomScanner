@@ -53,7 +53,7 @@ import { meridienneDe, symboleDuMeuble } from '../../geometry/furniture';
 import { SigneDesMeubles } from '../../components/PlanMeuble';
 import { useDerniersMeubles } from '../../store/derniersMeubles';
 import { lampesCherchees, quelquesLampes, titreDesLampes } from '../../geometry/chercherLampes';
-import { luminaireDe } from '../../geometry/luminaires';
+import { luminaireDe, type ModeleDeLuminaire } from '../../geometry/luminaires';
 import { VignetteLuminaire } from '../../components/VignetteLuminaire';
 import { RegardDuCatalogue, type Place } from './regardDuCatalogue';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
@@ -795,7 +795,7 @@ export function FurnitureSheet({
   /** Ouvre les idées : l'app meuble la pièce d'un coup. Absent quand on remplace un meuble. */
   onIdees?: () => void;
   /** Mener à la pose des lampes, quand la recherche en nomme une. Absent : on remplace un meuble. */
-  onLampes?: () => void;
+  onLampes?: (modeles: ModeleDeLuminaire[]) => void;
   visible: boolean;
   quete: string;
   onQuete: (q: string) => void;
@@ -1311,7 +1311,7 @@ export function FurnitureSheet({
                   onPress={() => {
                     haptic('leger');
                     Keyboard.dismiss();
-                    onLampes!();
+                    onLampes!(lampes);
                   }}>
                   <View style={lampe.rang}>
                     {quelquesLampes(lampes, ecran < 390 ? 3 : 4).map((l) => (

@@ -41,6 +41,18 @@ export function controlerLeNoir({ walls, openings, rooms }: PlanNoirci, contours
       const t = (p.x - o.a.x) * u.x + (p.z - o.a.z) * u.z;
       return t > -0.01 && t < l + 0.01 && Math.abs((p.x - o.a.x) * u.z - (p.z - o.a.z) * u.x) < large + FACADE + 0.05;
     });
+  /*
+    Au pied d'un garde-corps, le mur s'arrête net : la pointe d'onglet, au-delà
+    de son bout (une demi-épaisseur), appartiendrait au mur d'en face, et il n'y
+    en a pas. Regardé en plan et en 3D le 02/01/2027 : le garde-corps part de ce bout.
+  */
+  const gardes = walls.filter(estGardeCorps);
+  const auPiedDUneGarde = (w: WallSeg, p: Pt) =>
+    [[w.a, w.b], [w.b, w.a]].some(([bout, autre]) => {
+      const l = Math.hypot(autre.x - bout.x, autre.z - bout.z);
+      const auDela = ((p.x - bout.x) * (bout.x - autre.x) + (p.z - bout.z) * (bout.z - autre.z)) / l;
+      return auDela > 0 && auDela < epaisseurDe(w) / 2 + 1e-6 && gardes.some((g) => pointOnSeg(bout, g.a, g.b).dist < 0.01);
+    });
   const absents = new Map<string, number>();
   for (const w of murs) {
     const q = quads.get(w.id);
@@ -51,7 +63,7 @@ export function controlerLeNoir({ walls, openings, rooms }: PlanNoirci, contours
       for (const v of [0.08, 0.5, 0.92]) {
         const t = (i + 0.5) / n;
         const p = entre(entre(q.a1, q.b1, t), entre(q.a2, q.b2, t), v);
-        if (!dansUneBaie(p) && !estNoir(p, contours)) absents.set(w.id, (absents.get(w.id) ?? 0) + l / n / 3);
+        if (!dansUneBaie(p) && !estNoir(p, contours) && !auPiedDUneGarde(w, p)) absents.set(w.id, (absents.get(w.id) ?? 0) + l / n / 3);
       }
   }
   // Une pièce dont les murs ne se touchent plus n'a pas de bord sûr : sans pièce, un mur a deux dehors.
