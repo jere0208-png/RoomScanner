@@ -106,12 +106,13 @@ const versLePlan = (m: { cx: number; cz: number; yaw: number }, x: number, z: nu
   const { ex, ez } = axes(m.yaw);
   return { x: m.cx + ex.x * x + ez.x * z, z: m.cz + ex.z * x + ez.z * z };
 };
-const rect = (m: { cx: number; cz: number; yaw: number }, x0: number, z0: number, x1: number, z1: number): Pt[] => [
-  versLePlan(m, x0, z0),
-  versLePlan(m, x1, z0),
-  versLePlan(m, x1, z1),
-  versLePlan(m, x0, z1),
-];
+/** Ses axes se calculent une fois pour les quatre coins : on en dessine des dizaines de milliers par idée. */
+const rect = (m: { cx: number; cz: number; yaw: number }, x0: number, z0: number, x1: number, z1: number): Pt[] => {
+  const c = Math.cos(m.yaw);
+  const s = Math.sin(m.yaw);
+  const p = (x: number, z: number): Pt => ({ x: m.cx + c * x - s * z, z: m.cz + s * x + c * z });
+  return [p(x0, z0), p(x1, z0), p(x1, z1), p(x0, z1)];
+};
 /** Deux meubles qui se touchent ne se chevauchent pas. */
 const JEU = 0.02;
 const emprise = (m: MeublePose, jeu = JEU): Pt[] => {
@@ -125,17 +126,46 @@ function separes(p: Pt[], q: Pt[]): boolean {
   for (let i = 0; i < p.length; i++) {
     const a = p[i];
     const b = p[(i + 1) % p.length];
-    const [x, z] = [a.z - b.z, b.x - a.x];
+    const x = a.z - b.z;
+    const z = b.x - a.x;
     if (x * x + z * z < 1e-18) continue;
-    let [p0, p1, q0, q1] = [Infinity, -Infinity, Infinity, -Infinity];
-    for (const v of p) { const k = v.x * x + v.z * z; if (k < p0) p0 = k; if (k > p1) p1 = k; }
-    for (const v of q) { const k = v.x * x + v.z * z; if (k < q0) q0 = k; if (k > q1) q1 = k; }
+    let p0 = Infinity;
+    let p1 = -Infinity;
+    let q0 = Infinity;
+    let q1 = -Infinity;
+    for (let j = 0; j < p.length; j++) { const k = p[j].x * x + p[j].z * z; if (k < p0) p0 = k; if (k > p1) p1 = k; }
+    for (let j = 0; j < q.length; j++) { const k = q[j].x * x + q[j].z * z; if (k < q0) q0 = k; if (k > q1) q1 = k; }
     if (p1 <= q0 + 1e-9 || q1 <= p0 + 1e-9) return true;
   }
   return false;
 }
-/** Deux polygones convexes se chevauchent-ils ? (axes séparateurs) */
-const seCroisent = (p: Pt[], q: Pt[]): boolean => !separes(p, q) && !separes(q, p);
+interface Cadre { x0: number; x1: number; z0: number; z1: number }
+const cadreDe = (p: Pt[]): Cadre => {
+  const c = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+  for (let i = 0; i < p.length; i++) {
+    const v = p[i];
+    if (v.x < c.x0) c.x0 = v.x;
+    if (v.x > c.x1) c.x1 = v.x;
+    if (v.z < c.z0) c.z0 = v.z;
+    if (v.z > c.z1) c.z1 = v.z;
+  }
+  return c;
+};
+const aPart = (a: Cadre, b: Cadre): boolean => a.x1 <= b.x0 || b.x1 <= a.x0 || a.z1 <= b.z0 || b.z1 <= a.z0;
+/** Le cadre de ce qui ne bouge pas, portes et fenêtres : une fois pour toutes les places essayées. */
+const cadres = new WeakMap<Pt[], Cadre>();
+const cadreGarde = (z: Pt[]): Cadre => {
+  let c = cadres.get(z);
+  if (!c) cadres.set(z, (c = cadreDe(z)));
+  return c;
+};
+/** Deux polygones convexes se chevauchent-ils ? (axes séparateurs) Leurs cadres d'abord : presque toujours, ils suffisent. */
+const seCroisent = (p: Pt[], q: Pt[]): boolean => !aPart(cadreDe(p), cadreDe(q)) && !separes(p, q) && !separes(q, p);
+/** L'une de ces zones est-elle prise ? */
+const prendUneZone = (p: Pt[], zones: Pt[][]): boolean => {
+  const c = cadreDe(p);
+  return zones.some((z) => !aPart(c, cadreGarde(z)) && !separes(p, z) && !separes(z, p));
+};
 /** Trop loin l'un de l'autre pour se gêner, même avec `jeu` entre eux : cela se sait sans dessiner leurs contours. */
 const auLoin = (a: MeublePose, b: MeublePose, jeu: number): boolean => {
   const r = (a.width + a.depth + b.width + b.depth) / 2 + jeu;
@@ -290,14 +320,19 @@ function grilleDe(contour: Pt[]): Grille | null {
   return g;
 }
 
+/** Où l'on passe encore, autour des meubles de cette liste. */
+const encombrees = new WeakMap<MeublePose[], { pour: Grille; n: number; libre: Uint8Array }>();
 /** Les portes que l'on ne peut plus rejoindre depuis la première. */
-function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[]): number {
+function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[], deplus?: MeublePose): number {
   if (piece.portes.length < 2) return 0;
   const g = grilleDe(piece.contour);
   if (!g) return 0;
   const { x0, z0, nx, nz } = g;
-  const libre = g.libre.slice();
-  for (const m of meubles) {
+  // Un seul meuble de plus que tout à l'heure : on part de ce qui restait libre.
+  const deja = deplus && meubles === piece.meubles ? encombrees.get(meubles) : undefined;
+  const connue = deja && deja.pour === g && deja.n === meubles.length ? deja : undefined;
+  const libre = (connue ?? g).libre.slice();
+  for (const m of connue ? [deplus!] : deplus ? [...meubles, deplus] : meubles) {
     if (!arrete(m)) continue;
     const { ex, ez } = axes(m.yaw);
     const [w, d] = [(m.width + 2 * LARGE) / 2, (m.depth + 2 * LARGE) / 2];
@@ -313,24 +348,36 @@ function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[]): number {
       }
     }
   }
+  if (!deplus && meubles === piece.meubles) encombrees.set(meubles, { pour: g, n: meubles.length, libre });
   /** Les cases d'où l'on franchit cette porte. */
   const seuil = (o: { a: Pt; b: Pt }): number[] => {
     const out: number[] = [];
     const r = Math.ceil(0.55 / PAS);
-    const [ci, cj] = [Math.floor(((o.a.x + o.b.x) / 2 - x0) / PAS), Math.floor(((o.a.z + o.b.z) / 2 - z0) / PAS)];
+    const ci = Math.floor(((o.a.x + o.b.x) / 2 - x0) / PAS);
+    const cj = Math.floor(((o.a.z + o.b.z) / 2 - z0) / PAS);
     for (let j = Math.max(0, cj - r); j <= Math.min(nz - 1, cj + r); j++) for (let i = Math.max(0, ci - r); i <= Math.min(nx - 1, ci + r); i++) if (libre[j * nx + i]) out.push(j * nx + i);
     return out;
   };
   const marque = new Uint8Array(nx * nz);
   const pile = seuil(piece.portes[0]);
-  for (const k of pile) marque[k] = 1;
+  // Toutes rejointes : on s'arrête là, sans visiter le reste de la pièce.
+  const autres = piece.portes.slice(1).map(seuil);
+  const qui = new Map<number, number[]>();
+  autres.forEach((cases, i) => cases.forEach((k) => qui.set(k, [...(qui.get(k) ?? []), i])));
+  const rejointes = new Set<number>();
+  const marquer = (k: number) => {
+    marque[k] = 1;
+    const la = qui.get(k);
+    if (la) for (const i of la) rejointes.add(i);
+  };
+  for (const k of pile) marquer(k);
   const aller = (n: number) => {
     if (libre[n] && !marque[n]) {
-      marque[n] = 1;
+      marquer(n);
       pile.push(n);
     }
   };
-  while (pile.length > 0) {
+  while (pile.length > 0 && rejointes.size < autres.length) {
     const k = pile.pop()!;
     const i = k % nx;
     if (i + 1 < nx) aller(k + 1);
@@ -338,7 +385,7 @@ function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[]): number {
     if (k + nx < libre.length) aller(k + nx);
     if (k >= nx) aller(k - nx);
   }
-  return piece.portes.slice(1).filter((o) => !seuil(o).some((k) => marque[k])).length;
+  return autres.length - rejointes.size;
 }
 
 /** Les trente centimètres devant une fenêtre, à cinq près de ses bords. `null` : trop étroite pour compter. */
@@ -352,7 +399,13 @@ function devantLaBaie(f: { a: Pt; b: Pt }): Pt[] | null {
   return [{ x: a.x + n.x, z: a.z + n.z }, { x: b.x + n.x, z: b.z + n.z }, { x: b.x - n.x, z: b.z - n.z }, { x: a.x - n.x, z: a.z - n.z }];
 }
 
-const lesBaies = (piece: PieceAMeubler): Pt[][] => piece.fenetres.map(devantLaBaie).filter((z): z is Pt[] => !!z);
+/** La même liste d'une place à l'autre : les fenêtres d'une pièce ne bougent pas pendant qu'on la meuble. */
+const baiesVues = new WeakMap<PieceAMeubler['fenetres'], Pt[][]>();
+const lesBaies = (piece: PieceAMeubler): Pt[][] => {
+  let b = baiesVues.get(piece.fenetres);
+  if (!b) baiesVues.set(piece.fenetres, (b = piece.fenetres.map(devantLaBaie).filter((z): z is Pt[] => !!z)));
+  return b;
+};
 
 /** Sans le passage, qui se compte à part : il coûte cent fois le reste. `vite` : le premier défaut grave suffit. */
 export function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false): Defaut[] {
@@ -369,7 +422,7 @@ export function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false)
     if (m.bas >= o.haut - 0.01 || o.bas >= m.haut - 0.01 || sousLaTable(m, o)) continue;
     if (seCroisent(plein, emprise(o, JEU / 2))) out.push({ sorte: 'chevauche', grave: true, avec: o.id });
   }
-  if (!tapis && m.bas < 2.05 && piece.zones.some((z) => seCroisent(sol, z))) out.push({ sorte: 'porte', grave: true });
+  if (!tapis && m.bas < 2.05 && prendUneZone(sol, piece.zones)) out.push({ sorte: 'porte', grave: true });
   if (vite && out.length > 0) return out;
   if (!tapis) {
     for (const f of piece.fenetres) {
@@ -401,7 +454,9 @@ const coupeLePassage = (piece: PieceAMeubler, m: MeublePose, avant?: number): bo
   if (!arrete(m) || piece.portes.length < 2) return false;
   const autres = piece.meubles.filter((o) => o !== m && (!m.id || o.id !== m.id));
   // Ce qui était déjà coupé ne se reproche pas au dernier venu.
-  return portesCoupees(piece, [...autres, m]) > (avant ?? portesCoupees(piece, autres));
+  // Personne n'est écarté : la même liste, et non sa copie, dit qu'on la connaît déjà.
+  const la = autres.length === piece.meubles.length ? piece.meubles : autres;
+  return portesCoupees(piece, la, m) > (avant ?? portesCoupees(piece, autres));
 };
 
 /** TOUT ce qui ne va pas à cette place, le plus grave d'abord. Vide : rien à redire. */
@@ -541,7 +596,8 @@ function auxMurs(piece: PieceAMeubler, murs: Mur[], a: Article): Candidat[] {
         if (cuisine.length > 0) note -= Math.min(4, proche(c, cuisine)) * 0.35;
         // La télé ira en face : il lui faut un bout de mur, pas une porte, ni une fenêtre.
         const face = deplacer(c, m.n, vue - 0.1);
-        if ([...piece.zones, ...lesBaies(piece)].some((z) => seCroisent(z, rect({ cx: face.x, cz: face.z, yaw: dosVers(m.n) }, -0.7, -0.25, 0.7, 0.25)))) note += 0.5;
+        const ecran = rect({ cx: face.x, cz: face.z, yaw: dosVers(m.n) }, -0.7, -0.25, 0.7, 0.25);
+        if (prendUneZone(ecran, piece.zones) || prendUneZone(ecran, lesBaies(piece))) note += 0.5;
       } else if (estDeCuisine(a)) {
         if (cuisine.length > 0) note += proche(c, cuisine) * 0.6;
         else {
@@ -734,9 +790,39 @@ const ECRAN = /^(meubleTv|tv$|tvPied|tvBras)/;
 /** Le meuble de la télé va contre un mur, ou nulle part : au milieu de la pièce, il ne porte rien. */
 export const auMurOuRien = (cle: string): boolean => /^meubleTv/.test(cle);
 const CONTRE_JOUR = 2;
+/** L'écran, ou son meuble, est-il devant une fenêtre, à quelque hauteur que soit l'appui ? */
+export const aContreJour = (piece: PieceAMeubler, m: MeublePose): boolean => prendUneZone(emprise(m), lesBaies(piece));
 
 /** Ce qui vit loin des murs. Le reste leur tourne le dos. */
 const AU_LARGE = /^(table(Repas|Pliante|Ronde|Ovale|Extensible|Haute|Basse|Jardin|Treteaux|Croisee|Metal|Cannelee|Marbre)|tablesGigognes|ilot|tapis|pouf|billard|babyfoot|voiture|piscine|spa|baignoireIlot|parasol|transat|bainSoleil)/;
+
+/**
+ * DU MEILLEUR AU MOINS BON, SANS TOUT JUGER. Un défaut ne fait qu'alourdir une
+ * note : une place jugée qui reste sous la note nue de la suivante est la
+ * meilleure. On en jugeait mille pour en garder trois, sur le téléphone aussi.
+ * À égalité, la première trouvée : la même pièce rend toujours les mêmes places.
+ */
+function* duMeilleurAuMoinsBon(tous: Candidat[], juge: (c: Candidat) => Place | null): Generator<Place, void, void> {
+  const ordre = tous.map((c, i) => ({ c, i })).sort((p, q) => p.c.note - q.c.note || p.i - q.i);
+  const jugees: { p: Place; i: number }[] = [];
+  const avant = (a: { p: Place; i: number }, b: { p: Place; i: number }) => a.p.note - b.p.note || a.i - b.i;
+  let k = 0;
+  for (;;) {
+    // Tant qu'une place non jugée pourrait encore passer devant, on la juge.
+    while (k < ordre.length && (jugees.length === 0 || ordre[k].c.note <= jugees[0].p.note)) {
+      const { c, i } = ordre[k++];
+      const p = juge(c);
+      if (!p) continue;
+      const neuve = { p, i };
+      let [g, d] = [0, jugees.length];
+      while (g < d) { const m = (g + d) >> 1; if (avant(jugees[m], neuve) < 0) g = m + 1; else d = m; }
+      jugees.splice(g, 0, neuve);
+    }
+    const mieux = jugees.shift();
+    if (!mieux) return;
+    yield mieux.p;
+  }
+}
 
 /**
  * LES `n` MEILLEURES PLACES, vraiment différentes : un autre mur, un autre
@@ -765,20 +851,17 @@ export function places(piece: PieceAMeubler, a: Article, n = 3, o: { pres?: Pt }
     ...(milieu ? auLarge(piece, murs, a, o.pres).map((c) => ({ ...c, note: c.note + (enPlus ? 2.5 : seul ? 0 : 1.5) })) : []),
   ];
   const baies = ECRAN.test(a.cle) ? lesBaies(piece) : [];
-  const notes: Place[] = [];
-  for (const c of tous) {
+  const juge = (c: Candidat): Place | null => {
     const defauts = jugerSurPlace(piece, poseDe(a, c), true);
-    if (!tient(defauts)) continue;
+    if (!tient(defauts)) return null;
     const cout = defauts.reduce((s, d) => s + COUT[d.sorte] * (d.sorte === 'fenetre' && CACHERAIT.test(a.cle) ? 4 : 1) + (d.onEnSort ? ON_EN_SORT * (1 + d.couvre!) : 0), 0) + (o.pres ? dist(o.pres, c) * 0.03 : 0) + serrees(c) * COUT.recul;
-    const contreJour = baies.some((z) => seCroisent(emprise(poseDe(a, c)), z)) ? CONTRE_JOUR * (c.relation ? 0.45 : 1) : 0;
-    notes.push({ ...c, note: c.note + cout + contreJour, defauts });
-  }
-  // À égalité, le premier trouvé : la même pièce rend toujours les mêmes places.
-  notes.sort((p, q) => p.note - q.note);
+    const contreJour = baies.length > 0 && prendUneZone(emprise(poseDe(a, c)), baies) ? CONTRE_JOUR * (c.relation ? 0.45 : 1) : 0;
+    return { ...c, note: c.note + cout + contreJour, defauts };
+  };
   const out: Place[] = [];
   let essais = 0;
   const avant = arrete(poseDe(a, { x: 0, z: 0, yaw: 0 })) ? portesCoupees(piece, piece.meubles) : 0;
-  for (const p of notes) {
+  for (const p of duMeilleurAuMoinsBon(tous, juge)) {
     if (out.length >= n || essais > 60) break;
     const pareille = out.some((q) => Math.cos(p.yaw - q.yaw) > 0.9 && p.mur === q.mur && dist(p, q) < 1);
     if (pareille) continue;

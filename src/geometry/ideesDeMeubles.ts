@@ -17,7 +17,7 @@
 import { pointInPolygon } from './appearance';
 import { catalogItem } from './catalogue';
 import type { Pt } from './floorplan';
-import { articleDe, juger, places, poseDe, tient, type Article, type MeublePose, type PieceAMeubler } from './poseMeubles';
+import { aContreJour, articleDe, juger, places, poseDe, tient, type Article, type MeublePose, type PieceAMeubler } from './poseMeubles';
 
 export type UsageDeMeubles = 'sejour' | 'cuisine' | 'chambre' | 'enfant' | 'bureau' | 'sdb' | 'wc' | 'entree' | 'dressing' | 'buanderie' | 'rangement' | 'garage' | 'exterieur' | 'libre';
 
@@ -588,6 +588,8 @@ function* essayer(base: PieceAVivre, aire: number, prog: Programme, rang: number
     return places(p, a, ancre + (e.sieges || enAngle ? 8 : 3))
       .filter((q) => !enAngle || auFlanc(p, poseDe(a, q), 1))
       .filter((q) => !q.defauts.some((d) => d.onEnSort || d.sorte === 'fenetre'))
+      // À contre-jour, on ne voit que la fenêtre : l'écran a un autre mur, ou l'idée s'en passe.
+      .filter((q) => !/^(meubleTv|tele)$/.test(e.role) || !aContreJour(p, poseDe(a, q)))
       // Ce qui accompagne reste avec le sien : pas de chevet sans lit. Une plante va dans un coin.
       .filter((q) => (e.role === 'basse' ? q.relation && q.note < 0.5 : ACCOMPAGNE.has(e.role) ? q.relation : e.role !== 'plante' || q.note < 1.12))
       // On ne mange pas dans les jambes de qui cuisine.
@@ -619,32 +621,35 @@ function* essayer(base: PieceAVivre, aire: number, prog: Programme, rang: number
       const p = ici();
       // D'abord sans rien à redire ; l'essentiel, lui, accepte une petite gêne.
       const essais: { m: MeublePose; gene: number; prix: number; rangDuChoix: number }[] = [];
-      for (const [rangDuChoix, cle] of choix.entries()) {
-        const a = article(cle);
-        if (a.height + (a.base ?? 0) > base.hauteur - 0.02) continue;
-        if (i >= min && !LEGERS.has(e.role) && occupe + (a.width * a.depth) / aire > plein) continue;
-        essais.push(...candidats(p, a, e, i, premier && i === dejaLa ? rang : 0).map((q) => ({ ...q, rangDuChoix })));
-        yield null;
-      }
       for (const severe of i < min && DEFAUT_ADMIS.has(e.role) ? [true, false] : [true]) {
-        for (const q of essais) {
-          if (severe ? q.gene > 0 : q.gene === 0) continue;
-          let avec: MeublePose[] = [];
-          if (e.sieges) {
-            const a = article(e.sieges.cle);
-            const garde = { ...p, meubles: [...p.meubles, q.m] };
-            const tablee = e.sieges.n.map((n) => autourDe(q.m, a, n)).find((cs) => cs?.every((c) => tient(juger(garde, c))));
-            if (!tablee) continue;
-            avec = tablee;
+        // Le second choix ne se cherche que si le premier n'a pas trouvé sa place.
+        for (let n = 0; n < (severe ? choix.length : 1) && !pose; n++) {
+          if (severe) {
+            const a = article(choix[n]);
+            if (a.height + (a.base ?? 0) > base.hauteur - 0.02) continue;
+            if (i >= min && !LEGERS.has(e.role) && occupe + (a.width * a.depth) / aire > plein) continue;
+            essais.push(...candidats(p, a, e, i, premier && i === dejaLa ? rang : 0).map((q) => ({ ...q, rangDuChoix: n })));
+            yield null;
           }
-          if (!LEGERS.has(e.role) && q.m.bas < 1.2) {
-            const va = aPied(base, [...p.meubles, q.m]);
-            if (va && ![...poses, q.m].filter((x) => auSol(x) && !LEGERS.has(roleDe(x) ?? 'table')).every(va)) continue;
+          for (const q of essais) {
+            if (severe ? q.gene > 0 || q.rangDuChoix !== n : q.gene === 0) continue;
+            let avec: MeublePose[] = [];
+            if (e.sieges) {
+              const a = article(e.sieges.cle);
+              const garde = { ...p, meubles: [...p.meubles, q.m] };
+              const tablee = e.sieges.n.map((n) => autourDe(q.m, a, n)).find((cs) => cs?.every((c) => tient(juger(garde, c))));
+              if (!tablee) continue;
+              avec = tablee;
+            }
+            if (!LEGERS.has(e.role) && q.m.bas < 1.2) {
+              const va = aPied(base, [...p.meubles, q.m]);
+              if (va && ![...poses, q.m].filter((x) => auSol(x) && !LEGERS.has(roleDe(x) ?? 'table')).every(va)) continue;
+            }
+            pose = [q.m, ...avec];
+            note += vaut * (1 - 0.06 * q.rangDuChoix) - q.prix + avec.length * 0.2;
+            eu += vaut;
+            break;
           }
-          pose = [q.m, ...avec];
-          note += vaut * (1 - 0.06 * q.rangDuChoix) - q.prix + avec.length * 0.2;
-          eu += vaut;
-          break;
         }
         if (pose) break;
       }

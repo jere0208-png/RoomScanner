@@ -34,6 +34,10 @@ function auBord(p: Pt, contour: Pt[]): boolean {
   });
 }
 
+/** Les portes et les fenêtres percées dans ses murs. */
+export const baiesDeLaPiece = (openings: WallSeg[], contour: Pt[]): WallSeg[] =>
+  openings.filter((o) => auBord({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }, contour));
+
 /** `objects` : ceux qui restent dans la pièce. `null` : la pièce n'est pas close. */
 export function pieceAMeubler(
   jeu: { walls: WallSeg[]; openings: WallSeg[]; rooms?: RoomShape[] },
@@ -43,7 +47,7 @@ export function pieceAMeubler(
 ): PieceAMeubler | null {
   const contour = part.surface?.nu ?? part.surface?.pts ?? [];
   if (contour.length < 3) return null;
-  const baies = jeu.openings.filter((o) => auBord({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }, contour));
+  const baies = baiesDeLaPiece(jeu.openings, contour);
   const portes = baies.filter((o) => o.type !== 'window');
   return {
     contour,

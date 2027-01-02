@@ -19,10 +19,11 @@ import { solDesMurs, hauteurDeLaPiece, type Pt, type RoomPart, type WallSeg } fr
 import { modeleVu, type RoomKind } from './furniture';
 import type { IdeeDeMeubles, MeubleDIdee, PieceAVivre, UsageDeMeubles } from './ideesDeMeubles';
 import { equipeeEnCuisine, estCuisine, roomUse } from './nfc15100';
-import { passageDuMeuble } from './passage';
-import { pieceAMeubler } from './pieceAMeubler';
+import { bat } from './modelesOuvertures';
+import { passageDuMeuble, seuilDeLaBaie } from './passage';
+import { baiesDeLaPiece, pieceAMeubler } from './pieceAMeubler';
 import { sAdosse } from './niche';
-import type { MeublePose } from './poseMeubles';
+import type { MeublePose, PieceAMeubler } from './poseMeubles';
 import { aHauteurDuPlateau } from './posesSurMeubles';
 import { meublesDeLaPiece } from './volumes';
 
@@ -123,6 +124,31 @@ function parLesPortes(plan: PlanAMeubler, roomId: string, contour: Pt[]): PieceA
   };
 }
 
+/** En deçà, une baie au ras du sol est une fenêtre fixe : on n'y passe pas, mais on ne la mure pas non plus. */
+const ON_Y_PASSE = 0.7;
+/** Au ras du vantail, un meuble mord de dix centimètres sans gêner personne. */
+const MORSURE = 0.1;
+/**
+ * UNE IDÉE NE BARRE NI PORTE NI PORTE-FENÊTRE. Posé à la main, un canapé peut
+ * mordre sur la baie du balcon si rien d'autre n'est libre : c'est un choix.
+ * Une idée, elle, n'a pas d'excuse : tout passage garde sa largeur, des deux
+ * côtés, sur soixante centimètres ; et l'on va à pied de l'un à l'autre.
+ */
+function gardeLesPassages(plan: PlanAMeubler, contour: Pt[], sol: number, lue: PieceAMeubler): PieceAMeubler {
+  const baies = baiesDeLaPiece(plan.openings, contour);
+  const portesFenetres = baies.filter((o) => o.type === 'window' && o.yCenter - o.height / 2 - sol < 0.15);
+  const etroite = (o: WallSeg): WallSeg => {
+    const k = MORSURE / (Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) || 1);
+    const [dx, dz] = [(o.b.x - o.a.x) * k, (o.b.z - o.a.z) * k];
+    return { ...o, a: { x: o.a.x + dx, z: o.a.z + dz }, b: { x: o.b.x - dx, z: o.b.z - dz } };
+  };
+  return {
+    ...lue,
+    portes: [...lue.portes, ...portesFenetres.filter((o) => Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) >= ON_Y_PASSE).map(({ a, b }) => ({ a, b }))],
+    zones: [...lue.zones, ...portesFenetres.map(seuilDeLaBaie), ...baies.filter((o) => o.type !== 'window' && bat(o)).map((o) => seuilDeLaBaie(etroite(o)))],
+  };
+}
+
 export interface PieceLue {
   piece: PieceAVivre;
   /** Ceux qui s'en vont si on pose une idée. */
@@ -155,7 +181,7 @@ export function lirePieceAVivre(plan: PlanAMeubler, roomId: string, garder = tru
   const cuisineOuverte = usage === 'sejour' && (estCuisine(room.name, room.kind) || (/studio|loft|pi[eè]ce (de vie|principale)/i.test(room.name.normalize('NFC')) && !cuisineAilleurs));
   return {
     piece: {
-      ...lue,
+      ...gardeLesPassages(plan, lue.contour, solDesMurs(part.walls), lue),
       meubles: lue.meubles.map((m) => dosAuMur(m, lue.contour)),
       usage,
       passe: parLesPortes(plan, roomId, lue.contour),
