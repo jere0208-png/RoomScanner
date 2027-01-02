@@ -159,7 +159,7 @@ interface EtatPannes {
   /** Le scan fini à `quand` est celui de ce plan. */
   lierLeScan: (quand: number, plan: string | null) => void;
   /** Ce plan-là vient de s'écrire sous une autre entrée : le scan l'y suit. */
-  suivreLePlan: (de: string | null, vers: string) => void;
+  suivreLePlan: (de: string | null, vers: string, parti?: boolean) => void;
   /** Le plan est prêt : combien de temps « Terminer » l'a fait attendre. */
   noterLePlan: (ms: number) => void;
   /** Ce que le plan a fait de la pièce suivante. `mesures` : celles de ce scan-là ; d'un autre, on n'écrit rien. */
@@ -182,10 +182,10 @@ export const usePannes = create<EtatPannes>((set, get) => ({
     set({ filDuScan });
     AsyncStorage.setItem(CLE_FIL, JSON.stringify(filDuScan)).catch(() => {});
   },
-  suivreLePlan: (de, vers) => {
+  suivreLePlan: (de, vers, parti) => {
     const fil = get().filDuScan;
     if (!fil || !de || !fil.plans.includes(de) || fil.plans.includes(vers)) return;
-    const filDuScan = { ...fil, plans: [...fil.plans, vers] };
+    const filDuScan = { ...fil, plans: [...fil.plans.filter((p) => !parti || p !== de), vers] };
     set({ filDuScan });
     AsyncStorage.setItem(CLE_FIL, JSON.stringify(filDuScan)).catch(() => {});
   },

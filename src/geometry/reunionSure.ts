@@ -246,13 +246,20 @@ export function reunionSure(livre: ScanResult, su: Memoire = {}): Reunion {
   const telles = new Set<ScanResult>();
   /** Ce que `franchie` aurait laissé passer : on ne le juge que pour le diagnostic. */
   const franchis: ScanResult[] = [];
-  const essais = (ecartes.size > 0 ? [bruts] : connus || tout ? [bruts, livre] : [livre, bruts]).map((x) => sansLesLots(x, ecartes, su)).flatMap((x) => {
-    const { r, incertain, ajuste, vu } = recaler(x, chemin);
-    dit.vu ??= vu;
+  /*
+    CE QUE SES SCANS REFUSENT, SA RÉUNION NE LE SAUVE PAS. Rebaptisés ou fondus,
+    les murs du plan de l'iPhone ne disent plus de quel scan ils sont : il
+    passait sans contrôle là où les scans venaient d'être refusés.
+  */
+  const scans = sansLesLots(bruts, ecartes, su);
+  const lus = recaler(scans, chemin);
+  const essais = (ecartes.size > 0 || livre === bruts ? [scans] : connus || tout ? [scans, livre] : [livre, scans]).flatMap((x) => {
+    const { r, incertain, ajuste, vu } = x === scans ? lus : recaler(x, chemin);
+    dit.vu ??= lus.vu ?? vu;
     // Une porte, seule, à plus de dix centimètres : la même après une dérive, ou le placard d'à côté ? À côté.
-    if (incertain) {
+    if (incertain || lus.incertain) {
       refuser('porteSeule');
-      if (vu?.franchie) franchis.push(r, x);
+      if (incertain && vu?.franchie) franchis.push(r, x);
       return [];
     }
     // Un scan d'avant n'a pas trouvé sa place : l'iPhone dérive, et il faut davantage pour le croire.
@@ -272,19 +279,20 @@ export function reunionSure(livre: ScanResult, su: Memoire = {}): Reunion {
   const sonDoute = !!livre.mesures?.reprises?.raccord?.origine?.doute;
   const doute = su.doute || sonDoute;
   if (doute) dit.doute = sonDoute ? 'ici' : 'avant';
+  const prouves = !doute || !vus || [lus.r, scans].some(placeProuvee);
   const premiere = (parmi: ScanResult[], refus: (p: Refus) => void): Omit<Reunion, 'dit'> | null => {
     for (const r of parmi) {
-      if (doute && !placeProuvee(r)) {
+      if (doute && !(prouves && placeProuvee(r))) {
         refus('doute');
         continue;
       }
-      const scans = vus && r.scans ? vus.map((s) => s.map((x) => toSegment(x))) : scansDe(r);
-      const vues = scans.flatMap((s) => contours(soudes(s)));
+      const siensVus = vus && r.scans ? vus.map((s) => s.map((x) => toSegment(x))) : scansDe(r);
+      const vues = siensVus.flatMap((s) => contours(soudes(s)));
       const fondu = soudes(murs(r));
       if (perdues(vues, contours(fondu)) === 0) return { ...tel, r };
-      const walls = coinsTenus(fondu.walls, scans);
+      const walls = coinsTenus(fondu.walls, siensVus);
       if (walls !== fondu.walls && perdues(vues, contours({ ...fondu, walls })) === 0) {
-        return { ...tel, r, coins: (w) => coinsTenus(w, scans) };
+        return { ...tel, r, coins: (w) => coinsTenus(w, siensVus) };
       }
       refus('piecePerdue');
     }
@@ -294,7 +302,7 @@ export function reunionSure(livre: ScanResult, su: Memoire = {}): Reunion {
   const pourLeDiagnostic = () => {
     if (choisie) dit.choix = choisie.coins !== telsQuels ? 'coins' : telles.has(choisie.r) ? 'telle' : 'remise';
     else if (franchis.length > 0) dit.franchie = premiere(franchis, () => undefined) ? 'reunie' : 'aCote';
-    dit.ecarts = ecartsDuRaccord(choisie?.r ?? sansLesLots(bruts, ecartes, su)) ?? undefined;
+    dit.ecarts = ecartsDuRaccord(choisie?.r ?? scans) ?? undefined;
   };
   try {
     pourLeDiagnostic();

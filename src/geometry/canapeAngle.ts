@@ -76,6 +76,8 @@ function enL(canape: ObjectData, piece: ObjectData): Reunion | null {
     ou un peu plus basse, c'est la rallonge du L quand même.
   */
   const nommee = ((piece as Attribue).attributes ?? []).some((a) => /^SofaType:lShapedExtension$/i.test(a));
+  // Il a déjà ses deux bras dans sa boîte : le siège posé dans son creux en est un autre.
+  if (!nommee && (canape.depth ?? 0) > 1.3 && ((canape as Attribue).attributes ?? []).some((a) => /^SofaType:[lu]Shaped$/i.test(a))) return null;
   const colle = nommee ? 0.3 : 0.12;
   const avance = nommee ? 0.1 : 0.25;
 
