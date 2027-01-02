@@ -16,7 +16,7 @@ import { epaisseurDe, estGardeCorps, jonctionsDeMurs, murPorteurDe, pointOnSeg, 
 import { estUnBalcon } from './gardecorps';
 import { Atelier, TEINTES, type GroupeLocal } from './modeles3d';
 import { modeleDe } from './modelesOuvertures';
-import { facadesEpaisses, porteurDe } from './poche';
+import { facadesEpaisses, partsDedans, porteurDe } from './poche';
 
 export type GenreDeVolet = 'roulant' | 'battant';
 
@@ -111,7 +111,7 @@ const plus = (p: Pt, u: Pt, k: number, n?: Pt, h = 0): Pt => ({ x: p.x + u.x * k
  */
 export function posesDesVolets(walls: WallSeg[], openings: WallSeg[], rooms: Piece[] | undefined, dessines?: Map<string, WallQuad>): PoseDeVolet[] {
   if (!openings.some((o) => o.volet)) return [];
-  const quads = dessines ?? facadesEpaisses(walls, wallQuads(walls), roomParts(walls, rooms).map((p) => p.surface?.pts ?? []));
+  const quads = dessines ?? facadesEpaisses(walls, wallQuads(walls), partsDedans(walls, rooms, roomParts(walls, rooms)).map((p) => p.surface?.pts ?? []));
   const contours = contoursDedans(walls, rooms);
   const murs = walls.filter((w) => w.type === 'wall' && !estGardeCorps(w));
   // Les murs, et le coin que leurs onglets laissent entre eux à chaque rencontre.

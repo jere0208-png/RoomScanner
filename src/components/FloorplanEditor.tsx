@@ -64,6 +64,7 @@ import {
   type PoseDeMur,
   type Pt,
   type RoomPart,
+  type RoomShape,
   type TrouDeReleve,
   type WallQuad,
   type WallRun,
@@ -125,7 +126,7 @@ import { PileDeFace } from './PileDeFace';
 import { VignetteMeuble } from './VignetteMeuble';
 import { useLecteurDEcran } from '../ui/annoncer';
 import { bleuFenetre, encreElectrique } from '../ui/encreElec';
-import { cheminDuPoche, facadesEpaisses, pocheDesMurs, pocheDUnePartie, SUREPAISSEUR_FACADE } from '../geometry/poche';
+import { cheminDuPoche, facadesEpaisses, partsDedans, pocheDesMurs, pocheDUnePartie, SUREPAISSEUR_FACADE } from '../geometry/poche';
 import { cibleDeFacade, cotesExterieurs } from '../geometry/cibleMur';
 import { CeilingLayer, LARGEUR_CIBLE_RUBAN, rayonDuPointLumineux } from './CeilingLayer';
 import { CeilingIcon } from './CeilingIcon';
@@ -2792,7 +2793,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
 
   /** Les murs tels que le plan les noircit, façades épaissies. */
   const quadsNoirs = useMemo(
-    () => facadesEpaisses(walls, quads, roomParts(walls, rooms).map((p) => p.surface?.pts ?? [])),
+    () => facadesEpaisses(walls, quads, partsDedans(walls, rooms, roomParts(walls, rooms)).map((p) => p.surface?.pts ?? [])),
     [walls, quads, rooms],
   );
   /**
@@ -8963,7 +8964,7 @@ const CoucheDuPoche = React.memo(function CoucheDuPoche({
   murs: WallSeg[];
   baies: WallSeg[];
   parts: RoomPart[];
-  roomById: Map<string, { neuve?: boolean }>;
+  roomById: Map<string, RoomShape & { neuve?: boolean }>;
   poche: ReturnType<typeof pocheDesMurs>;
   natures: ReturnType<typeof dessinDesNatures>;
   mapping: EffMapping;
@@ -8980,7 +8981,7 @@ const CoucheDuPoche = React.memo(function CoucheDuPoche({
     const partis = murs.filter((w) => ids.has(w.id));
     const pres = (p: Pt) => partis.some((w) => [w.a, w.b].some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 0.3));
     return {
-      contours: pocheDUnePartie(murs.filter((w) => !ids.has(w.id)), { tous: murs, quads: wallQuadsOf(murs), baies: baies.filter((o) => !enVol.has(o.id)), parts }),
+      contours: pocheDUnePartie(murs.filter((w) => !ids.has(w.id)), { tous: murs, quads: wallQuadsOf(murs), baies: baies.filter((o) => !enVol.has(o.id)), parts: partsDedans(murs, [...roomById.values()], parts) }),
       natures: natures && {
         ...natures,
         corps: natures.corps.filter((m) => !ids.has(m.id)),
@@ -8989,7 +8990,7 @@ const CoucheDuPoche = React.memo(function CoucheDuPoche({
         gardeCorps: tracesDesGardeCorps(murs.filter((w) => !ids.has(w.id))),
       },
     };
-  }, [emportes, glissees, murs, baies, parts, natures]);
+  }, [emportes, glissees, murs, baies, parts, roomById, natures]);
   return (
     <>
       {vol ? <PocheEnVol roomById={roomById} mapping={mapping} c={c} /> : null}
@@ -9003,7 +9004,7 @@ const CoucheDuPoche = React.memo(function CoucheDuPoche({
  * bougent et ceux qu'ils touchent, façade épaisse, angles et baies compris. Une
  * poignée de murs à chaque image, jamais tout le plan.
  */
-function PocheEnVol({ roomById, mapping, c }: { roomById: Map<string, { neuve?: boolean }>; mapping: EffMapping; c: Palette }) {
+function PocheEnVol({ roomById, mapping, c }: { roomById: Map<string, RoomShape & { neuve?: boolean }>; mapping: EffMapping; c: Palette }) {
   const plan = usePlanEnVol((st) => st.plan);
   if (!plan) return null;
   const poses = plan.tous.filter((w) => !roomById.get(roomOf(w) ?? '')?.neuve);
@@ -9016,7 +9017,7 @@ function PocheEnVol({ roomById, mapping, c }: { roomById: Map<string, { neuve?: 
   const natures = dessinDesNatures(partie, plan.onglets, jonctionsDetaillees(partie, undefined, plan.onglets));
   return (
     <DessinDuPoche
-      contours={pocheDUnePartie(partie, { tous: plan.tous, quads: plan.onglets, baies: plan.toutesLesBaies, parts: plan.parts })}
+      contours={pocheDUnePartie(partie, { tous: plan.tous, quads: plan.onglets, baies: plan.toutesLesBaies, parts: partsDedans(plan.tous, [...roomById.values()], plan.parts) })}
       natures={natures && { ...natures, corps: natures.corps.filter((m) => plan.murs.has(m.id) || plan.nes.some((w) => w.id === m.id)) }}
       mapping={mapping}
       c={c}

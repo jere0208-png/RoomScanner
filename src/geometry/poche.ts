@@ -39,6 +39,7 @@
  * Les corps de murs, eux, restent : ils donnent les FACES (`wallFace`), donc
  * les cotes de l'établi. Ils ne sont simplement plus dessinés.
  */
+import { balconsOuverts } from './gardecorps';
 import { glisse, placeDuPanneau } from './modelesOuvertures';
 import {
   demiFacesDe,
@@ -721,9 +722,19 @@ export function pocheDesMurs(
     return memo.poche;
   }
   // Les pièces : ce qui est dedans. Une façade donne sur ce qui n'en est pas.
-  const poche = batirLePoche(corpsDesMurs(walls), walls, openings, contoursDesPieces(roomParts(walls, rooms)), facade);
+  const poche = batirLePoche(corpsDesMurs(walls), walls, openings, contoursDesPieces(partsDedans(walls, rooms, roomParts(walls, rooms))), facade);
   memo = { walls, openings, rooms, facade, poche };
   return poche;
+}
+
+/**
+ * LES PIÈCES DU LOGEMENT, sans les balcons ouverts : derrière un garde-corps,
+ * on est dehors, et la façade y garde son épaisseur. Comptés dedans, ils la
+ * creusaient de dix centimètres sur leur longueur, une encoche à chaque bout.
+ */
+export function partsDedans<P extends { roomId: string }>(walls: readonly WallSeg[], rooms: readonly RoomShape[] | undefined, parts: P[]): P[] {
+  const balcons = new Set(balconsOuverts(walls, rooms).map((b) => b.id));
+  return balcons.size === 0 ? parts : parts.filter((p) => !balcons.has(p.roomId));
 }
 
 const contoursDesPieces = (parts: { surface: { pts: Pt[] } | null }[]) =>
