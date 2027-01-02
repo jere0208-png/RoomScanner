@@ -11,6 +11,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 import { useScanStore } from '../src/store/scanStore';
+import type { WallSeg } from '../src/geometry/floorplan';
 import { buildScene, type Face3D } from '../src/geometry/scene3d';
 import { MAQUETTE } from '../src/ui/maquette';
 
@@ -63,4 +64,32 @@ it('l’appartement d’exemple, puis un WC ajouté contre chacun de ses murs', 
     mal.push(...traits().map((t) => `${mur} : ${t}`));
   }
   expect(mal).toEqual([]);
+});
+
+/** Une chambre de 2,6 × 3,5 m ; les murs du nord, de l'est, du sud, de l'ouest, à ces hauteurs. */
+const chambre = (hauteurs: number[], couleur?: string) => {
+  const c = [{ x: 0, z: 0 }, { x: 2.6, z: 0 }, { x: 2.6, z: 3.5 }, { x: 0, z: 3.5 }];
+  const walls = c.map((a, i): WallSeg => ({ id: `m${i}`, type: 'wall', a, b: c[(i + 1) % 4], height: hauteurs[i], yCenter: hauteurs[i] / 2, ...(couleur ? { color: couleur } : {}) }) as WallSeg);
+  const rooms = [{ id: 'r', name: 'Chambre', wallIds: walls.map((w) => w.id) }];
+  return buildScene(walls, [], [], { palette: MAQUETTE, showSurfaces: true, showTextures: true, rooms } as unknown as Parameters<typeof buildScene>[3]).faces;
+};
+
+it('deux murs de hauteurs différentes : le bout du plus haut se ferme au-dessus du plus bas', () => {
+  const bouts = (hauteurs: number[]) =>
+    chambre(hauteurs).flatMap((f) => {
+      const [xs, zs, ys] = (['x', 'z', 'y'] as const).map((k) => f.pts.map((p) => p[k]));
+      const large = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
+      return f.pts.length === 4 && large < 0.5 && Math.max(...ys) > Math.min(...ys) + 1e-3 ? [`${Math.min(...ys).toFixed(2)} → ${Math.max(...ys).toFixed(2)}`] : [];
+    });
+  expect(bouts([2.47, 2.47, 2.47, 2.47])).toEqual([]);
+  expect(bouts([2.64, 2.47, 2.47, 2.47])).toEqual(['2.47 → 2.64', '2.47 → 2.64']);
+  expect(bouts([2.64, 2.47, 2.64, 2.64])).toEqual(['2.47 → 2.64', '2.47 → 2.64']);
+});
+
+it('la couleur relevée dans la pièce ne se voit pas sur la façade', () => {
+  const faces = chambre([2.5, 2.5, 2.5, 2.5], '#F1C185').filter((f) => f.pts.length === 4 && Math.max(...f.pts.map((p) => p.y)) - Math.min(...f.pts.map((p) => p.y)) > 1);
+  const dehors = (f: Face3D) => f.pts.every((p) => p.x < 0.01 || p.x > 2.59 || p.z < 0.01 || p.z > 3.49) && f.pts.some((p) => p.x < -0.01 || p.x > 2.61 || p.z < -0.01 || p.z > 3.51);
+  const teintes = (l: Face3D[]) => [...new Set(l.map((f) => f.fill))];
+  expect(teintes(faces.filter(dehors))).toEqual([MAQUETTE.wall]);
+  expect(teintes(faces.filter((f) => !dehors(f)))).not.toContain(MAQUETTE.wall);
 });
