@@ -816,10 +816,10 @@ function daaf(a: Atelier) {
     0,
     'laque',
     T.plaque,
-    { seg: 36 },
+    { seg: 26 },
   );
   // Le bouton de test, et son voyant.
-  a.tour([[0, -3.85], [1.3, -3.8], [1.4, -3.5]], 0, 0, 'laque', T.meca, { seg: 24 });
+  a.tour([[0, -3.85], [1.3, -3.8], [1.4, -3.5]], 0, 0, 'laque', T.meca, { seg: 12 });
   a.tube([2.6, -3.45, 0], [2.6, -3.62, 0], 0.18, 0.18, 'lumiere', '#FF5A4E', { seg: 8, bouts: 'haut' });
 }
 
@@ -864,7 +864,7 @@ function vmc(a: Atelier) {
     0,
     'laque',
     T.plaque,
-    { seg: 36 },
+    { seg: 24 },
   );
 }
 

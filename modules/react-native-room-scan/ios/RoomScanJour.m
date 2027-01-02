@@ -1484,6 +1484,7 @@ int32_t jour_miroirs(const float *meubles, int32_t nF, const float *sols, int32_
 }
 
 #define ENCRES 4096
+#define SON_CADRE 0.06f /* son cadre, le vantail d'à côté : trop près pour s'y voir sans bavure */
 
 /* L'image d'un miroir : couleur, et la profondeur devant la glace (racine, sur 250 ; 255 : rien). `meubles`, `ambres` : ceux de `jour_finir`. */
 void jour_reflet(const float *q, const float *meubles, int32_t nF, const float *ambres, const float *sols, int32_t nS, uint8_t *pixels) {
@@ -1519,7 +1520,7 @@ void jour_reflet(const float *q, const float *meubles, int32_t nF, const float *
       float z = scal(d, N), p = c / (c + fmaxf(z, 0));
       o[0] = ((q[16] + (scal(d, U) - q[16]) * p) / q[3] * 0.5f + 0.5f) * L;
       o[1] = ((q[17] + (scal(d, V) - q[17]) * p) / q[7] * 0.5f + 0.5f) * H;
-      o[2] = z < 0.004f || z > REFLET_PLUS_LOIN ? 0 : p;
+      o[2] = z < SON_CADRE || z > REFLET_PLUS_LOIN ? 0 : p;
       float jour = code == 5 ? 1 : w[6] * (0.86f + 0.14f * w[4]), a = code == 5 ? 0 : or[i];
       o[3] = t3[0] * jour; o[4] = t3[1] * jour * (1 - 0.14f * a); o[5] = t3[2] * jour * (1 - 0.34f * a);
     }

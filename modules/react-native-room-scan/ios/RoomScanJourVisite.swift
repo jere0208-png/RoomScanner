@@ -440,7 +440,7 @@ extension RoomScanVisite {
       float bout = renvoi.y < -0.0001 ? min(loin, (salleHauts.x - lieu.y) / renvoi.y) : loin;
       bout = min(9.0, bout * versLui * 1.02 + 0.02);
       float avant = 0.0;
-      float pres = 0.6;
+      float pres = 0.25;
       bool derriere = false;
       float2 mieux = float2(-1.0);
       float3 point;
@@ -455,7 +455,7 @@ extension RoomScanVisite {
           if (derriere && fond - z < 0.3 && fond < 90.0) { mieux = ou; break; }
           derriere = false;
           mieux = float2(-1.0);
-          pres = 0.6;
+          pres = 0.25;
         } else if (!derriere) {
           float a = avant;
           float b = z;

@@ -852,7 +852,7 @@ export class Atelier {
 
   /**
    * UNE FEUILLE, vue des deux côtés : pliée sur sa nervure, galbée, la pointe qui retombe.
-   * Douze triangles ; une feuille étroite (olivier, palme), petite, ou `cachee` au cœur de la couronne, s'en tient au losange, quatre.
+   * Douze triangles ; une feuille étroite (olivier, palme) ou petite s'en tient à quatre, une `cachee` au cœur de la couronne à six.
    * Soixante feuilles font un ficus ; trois boules vertes faisaient un brocoli, et des
    * losanges, un feuillage découpé aux ciseaux. Sa base est à l'ombre de la couronne.
    * Ovale et pointue : la plus large au tiers, effilée au bout. À bords parallèles, c'était une
@@ -884,8 +884,13 @@ export class Atelier {
       return k;
     };
     if (etroite) {
-      const [q0, q1, q2, q3, q4] = [pose(at(0, 0), 0, 0.82), pose(at(0.42, -0.5), -0.35, 0.94), pose(at(0.45, 0, large * 0.18), 0, 0.9), pose(at(0.42, 0.5), 0.35, 0.94), pose(at(1, 0), 0, 1)];
-      g.i.push(q0, q2, q1, q0, q3, q2, q1, q2, q4, q2, q3, q4);
+      // En éventail depuis la tige : pour le prix du losange, un bord courbe au lieu d'une pointe de flèche.
+      for (const s of [-1, 1]) {
+        const jour = s < 0 ? 0.86 : 1.04;
+        const bord: [number, number][] = cachee ? [[0.17, 0.34], [0.46, 0.48], [0.78, 0.31]] : [[0.3, 0.43], [0.66, 0.38]];
+        const tour = [pose(at(0, 0), -0.3 * s, 0.7 * jour), ...bord.map(([x, b]) => pose(at(x, b * s, large * 0.1), -0.3 * s, (0.84 + 0.2 * x) * jour)), pose(at(1, 0), -0.3 * s, 1.06 * jour)];
+        for (let k = 1; k + 1 < tour.length; k++) g.i.push(...(s < 0 ? [tour[0], tour[k + 1], tour[k]] : [tour[0], tour[k], tour[k + 1]]));
+      }
       return;
     }
     // Douze facettes autour de la nervure, un bord en sept points : à quatre, la feuille était un hexagone dès qu'on s'en approchait.
@@ -895,7 +900,7 @@ export class Atelier {
     for (const s of [-1, 1]) {
       const jour = s < 0 ? 0.8 : 1.1;
       const mi = point(0.48, 0, -large * 0.13, -0.45 * s, jour);
-      const tour = [pose(at(0, 0), -0.3 * s, 0.74 * jour), ...FEUILLE.map(([x, b], k) => point(x, b * s, -large * 0.05 * k, -0.3 * s, jour * (0.94 + 0.03 * k))), point(1, 0, 0, -0.3 * s, jour)];
+      const tour = [pose(at(0, 0), -0.3 * s, 0.62 * jour), ...FEUILLE.map(([x, b], k) => point(x, b * s, -large * 0.05 * k, -0.3 * s, jour * (0.84 + 0.05 * k))), point(1, 0, 0, -0.3 * s, 1.08 * jour)];
       for (let k = 0; k + 1 < tour.length; k++) g.i.push(...(s < 0 ? [tour[k], mi, tour[k + 1]] : [tour[k], tour[k + 1], mi]));
     }
   }
@@ -1919,8 +1924,8 @@ function chaise(a: Atelier, g: Gabarit, c: Commande) {
   const hD = H - h0 + 0.05;
   const penche = Math.atan(pente);
   const ep = 0.036;
-  // Penché, son bourrelet monte de dix-sept millimètres fois le sinus : il finit pile à la hauteur relevée.
-  a.avec(composer(deplacer(0, H - (hD / 2) * Math.cos(penche) - 0.01728 * Math.sin(penche), zH - (hD / 2) * Math.sin(penche) + 0.0035), tourner('x', penche)), () =>
+  // Penché, son bourrelet monte de vingt millimètres fois le sinus : il finit pile à la hauteur relevée.
+  a.avec(composer(deplacer(0, H - (hD / 2) * Math.cos(penche) - 0.02034 * Math.sin(penche), zH - (hD / 2) * Math.sin(penche) + 0.0062), tourner('x', penche)), () =>
     garnie(a, W - 0.008, hD, ep, [mat, galette], { n: 16, carre: 4, cintre: 0.024, dos: true, haut: 0.05 }));
 }
 
@@ -3880,7 +3885,6 @@ function plante(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const matPot: Matiere = pot === TEINTES.terre ? 'terre' : 'ceramique';
   a.tour(
     [
-      [0, 0],
       [rp * 0.78, 0, true],
       [rp, hp - 0.02],
       [rp + 0.008, hp - 0.02, true],
@@ -3892,9 +3896,9 @@ function plante(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     0,
     matPot,
     pot,
-    { seg: 28 },
+    { seg: 24 },
   );
-  a.tour([[rp - 0.011, hp - 0.03], [0, hp - 0.026]], 0, 0, 'terre', TEINTES.terreau, { seg: 20 });
+  a.tour([[rp - 0.011, hp - 0.03], [0, hp - 0.026]], 0, 0, 'terre', TEINTES.terreau, { seg: 14 });
   const hTige = hp + (H - hp) * 0.35;
   a.tube([0, hp - 0.03, 0], [0.01, hTige, -0.01], 0.012, 0.009, 'bois', TEINTES.noyer, { seg: 8 });
   // Le feuillage : des feuilles sur une ellipsoïde, plus serrées en haut.
@@ -3907,7 +3911,7 @@ function plante(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   // Quelques tiges qui partent du tronc vers la couronne.
   for (let k = 0; k < 5; k++) {
     const ang = (k / 5) * Math.PI * 2 + c.hasard();
-    a.tube([0.01, hTige - 0.02, -0.01], [Math.cos(ang) * rx * 0.45, cy + (c.hasard() - 0.3) * ry * 0.6, Math.sin(ang) * rz * 0.45], 0.006, 0.004, 'bois', TEINTES.noyer, { seg: 6, bouts: 'aucun' });
+    a.tube([0.01, hTige - 0.02, -0.01], [Math.cos(ang) * rx * 0.45, cy + (c.hasard() - 0.3) * ry * 0.6, Math.sin(ang) * rz * 0.45], 0.006, 0.004, 'bois', TEINTES.noyer, { seg: 4, bouts: 'aucun' });
   }
   for (let k = 0; k < nb; k++) {
     const u = c.hasard() * Math.PI * 2;
@@ -3988,18 +3992,19 @@ export function tapisBerbere(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   }
   if (frange) {
     /*
-      DES BRINS DE LAINE, pas des languettes : une lisière nouée, puis une mèche tous les deux centimètres, large au
-      nœud et fine au bout, de la laine du tapis. En rectangles blancs espacés, la frange se lisait comme un peigne.
+      DES MÈCHES QUI SE TOUCHENT : une lisière nouée, puis des brins larges, coupés droit, à peine écartés au bout et
+      tombés de travers. En rectangles espacés, la frange se lisait comme un peigne ; en pointes, comme une scie.
     */
     const laine = c.teinte ?? TEINTES.ecru;
-    const nf = Math.round((2 * B) / 0.02);
+    const nf = Math.round((2 * B) / 0.04);
+    const demi = B / nf;
     for (const s of [-1, 1]) {
       a.dansLOmbre(0.82, () => ruban(s * (A + 0.005), -B, s * (A + 0.005), B, 0.01, laine, 0.0045));
       for (let k = 0; k < nf; k++) {
         const v = -B + ((k + 0.5) * 2 * B) / nf;
-        const dv = ((k * 7) % 5) * 0.003 - 0.006;
-        const u = L / 2 - 0.002 - ((k * 3) % 4) * 0.004;
-        a.dansLOmbre(0.9 + ((k * 5) % 4) * 0.04, () => a.polygone([pt(s * (A + 0.01), 0.004, v - 0.008), pt(s * (A + 0.01), 0.004, v + 0.008), pt(s * u, 0.002, v + dv)], [0, 1, 0], 'tissu', laine));
+        const dv = ((k * 7) % 5) * 0.002 - 0.004;
+        const u = L / 2 - 0.002 - ((k * 3) % 4) * 0.003;
+        a.dansLOmbre(0.84 + ((k * 5) % 4) * 0.04, () => a.polygone([pt(s * (A + 0.01), 0.004, v - demi), pt(s * (A + 0.01), 0.004, v + demi), pt(s * u, 0.002, v + demi * 0.84 + dv), pt(s * (u - 0.003), 0.002, v - demi * 0.84 + dv)], [0, 1, 0], 'tissu', laine));
       }
     }
   }

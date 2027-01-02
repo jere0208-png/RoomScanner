@@ -305,8 +305,9 @@ export function galette(a: Atelier, w: number, h: number, ep: number, [mat, coul
   const n = o.n ?? 16;
   const q = 2 / (o.carre ?? 4.5);
   const tour = Array.from({ length: n }, (_, k) => {
-    const t = ((k + 0.5) / n) * Math.PI * 2;
-    const [c, s] = [Math.cos(t), Math.sin(t)];
+    // À pente égale, pas à angle égal : les points vont aux coins ronds, les côtés droits s'en passent.
+    const f = ((k + 0.5) / n) * Math.PI * 2;
+    const [c, s] = (([p, r]) => [p / Math.hypot(p, r), r / Math.hypot(p, r)])([Math.cos(f), Math.sin(f)].map((v) => Math.sign(v) * Math.abs(v) ** (1 / (2 - q))));
     const [x, y] = [Math.sign(c) * Math.abs(c) ** q, Math.sign(s) * Math.abs(s) ** q];
     const e = 2 / q - 1;
     const [nx, ny] = [(Math.sign(x) * Math.abs(x) ** e) / w, (Math.sign(y) * Math.abs(y) ** e) / h];

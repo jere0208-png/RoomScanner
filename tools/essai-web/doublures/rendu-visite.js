@@ -60,9 +60,9 @@ vec2 surLaGlace(vec3 d) { vec2 p = vec2(dot(d, rU.xyz), dot(d, rV.xyz)) - rO.xy;
 float fondVu(vec2 uv) { if (min(uv.x, uv.y) < 0. || max(uv.x, uv.y) >= 1.) return 99.; float a = texelFetch(refletVu, ivec2(uv * rO.zw), 0).a * 255.; return a > 252. ? 99. : a * a / 62500. * 9.; }
 vec3 lesMeublesVus(vec3 q, vec3 r, vec3 fond) { vec3 d = q - rC.xyz; float dn = dot(r, rN.xyz); if (rO.z < 1. || dn < 0.02) return fond;
   float bout = min(abs(((r.x > 0. ? sC.z : sC.x) - q.x) / (abs(r.x) < 1e-4 ? 1e-4 : r.x)), abs(((r.z > 0. ? sC.w : sC.y) - q.z) / (abs(r.z) < 1e-4 ? 1e-4 : r.z))); if (r.y < -1e-4) bout = min(bout, (sH.x - q.y) / r.y); bout = min(9., bout * dn * 1.02 + 0.02);
-  float avant = 0., pres = 0.6; bool derriere = false; vec2 mieux = vec2(-1.);
+  float avant = 0., pres = 0.25; bool derriere = false; vec2 mieux = vec2(-1.);
   for (int i = 1; i <= 48; i++) { float z = bout * pow(float(i) / 48., 1.6); vec2 uv = surLaGlace(d + r * (z / dn)); float vu = fondVu(uv);
-    if (vu >= z) { if (derriere && vu - z < 0.3 && vu < 90.) { mieux = uv; break; } derriere = false; mieux = vec2(-1.); pres = 0.6; }
+    if (vu >= z) { if (derriere && vu - z < 0.3 && vu < 90.) { mieux = uv; break; } derriere = false; mieux = vec2(-1.); pres = 0.25; }
     else if (!derriere) { float a = avant, b = z; for (int k = 0; k < 6; k++) { float m = (a + b) * 0.5; if (fondVu(surLaGlace(d + r * (m / dn))) < m) b = m; else a = m; }
       uv = surLaGlace(d + r * (b / dn)); mieux = uv; if (b - fondVu(uv) < 0.04 + 0.04 * b) break; derriere = true; }
     else if (z - vu < pres) { pres = z - vu; mieux = uv; }
