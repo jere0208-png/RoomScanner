@@ -278,11 +278,14 @@ export const balconQuiCede = (nom: string): string => `${nom} rétréci : pas la
 /** Le mur a bien la longueur tapée, mais une cloison y arrive avant son bout : sa cote à lui s'arrête là. */
 export const murEnDeux = (longueur: number): string =>
   `${longueur.toFixed(2).replace('.', ',')}\u00A0m en tout : une cloison coupe ce mur en deux.`;
-/** La longueur tapée n'a pas pu pousser la pièce d'au-delà (coincée, en biais) : c'est elle qui cède. */
+/**
+ * La longueur tapée n'a pas pu pousser la pièce d'au-delà (coincée, en biais) : c'est
+ * elle qui cède. « Impossible de la pousser » se lisait comme un refus, la mesure prise.
+ */
 export const voisineQuiCede = (noms: readonly string[]): string =>
   noms.length === 1 && noms[0]
-    ? `${noms[0]} change de taille : impossible de pousser cette pièce.`
-    : 'Les pièces voisines changent de taille : impossible de les pousser.';
+    ? `${noms[0]} change aussi de taille.`
+    : 'Les pièces voisines changent aussi de taille.';
 /** La longueur tapée couperait des pièces l'une de l'autre, ou ne laisse pas la place de la porte : rien n'a bougé. */
 export const longueurInchangee = (longueur: number, tropCourt: boolean): string => {
   const m = `${longueur.toFixed(2).replace('.', ',')}\u00A0m`;
@@ -318,6 +321,18 @@ export function direLesPartis(objets: readonly ObjectData[], defaire: () => void
 function enumerer(objets: readonly ObjectData[]): string {
   const noms = objets.map((o) => (o.nom ? `« ${o.nom} »` : avecArticle(nomDuMeuble(o), 'le')));
   return noms.length < 2 ? noms[0] ?? '' : `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}`;
+}
+
+/** Mis à la place d'un autre, il entre dans son voisin et rien n'y fait : on dit lequel. */
+export function direSurQuoiIlDepasse(o: ObjectData, eux: readonly ObjectData[]): void {
+  if (eux.length === 0) return;
+  const lui = enumerer([o]);
+  const le = o.nom ? 'le' : { posés: 'les', posées: 'les', posée: 'la' }[accorder('posé', nomDuMeuble(o))] ?? 'le';
+  astuce(`${lui.charAt(0).toUpperCase()}${lui.slice(1)} dépasse${le === 'les' ? 'nt' : ''} sur ${enumerer(eux)}. Glissez-${le} ailleurs.`, { icone: 'meubles', famille: 'historique' });
+}
+/** La baignoire du catalogue n'entrait pas : on a pris plus court, et on le dit. */
+export function direPlusCourte(w: number): void {
+  astuce(`Baignoire de ${w.toFixed(2).replace('.', ',')}\u00a0m, faute de place.`, { icone: 'meubles', famille: 'historique' });
 }
 
 /** Lâché sur une étagère qui n'a pas sa place, il n'a pas bougé : on dit pourquoi. */

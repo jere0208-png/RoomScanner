@@ -133,6 +133,22 @@ describe('Deux meubles l’un sur l’autre', () => {
     act(() => faceDe('haut').props.onPress());
     expect(fiche()!.strong).toBe('Meuble haut');
   });
+  it('autre chose est pris, ou un meuble s’en va : la question ne reste pas sous la fiche', () => {
+    act(() => useScanStore.setState({ ceiling: [{ id: 'l', kind: 'dcl', at: { x: 4, z: 3 }, roomId: 'r' }] as never }));
+    act(() => t.root.findAll((n) => n.props.accessibilityLabel === 'Édition' && typeof n.props.onPress === 'function')[0].props.onPress());
+    for (const prendreAutre of [
+      () => plan().props.onSelectCeiling!('l'),
+      () => plan().props.onSelectWall('s'),
+      () => plan().props.onSelectObject('frigo'),
+      () => st().removeObject('haut'),
+    ]) {
+      act(() => plan().props.onSelectObject(null));
+      appuyer('haut');
+      expect(carte()).toBeTruthy();
+      act(prendreAutre);
+      expect(carte()).toBeUndefined();
+    }
+  });
   it('le meuble choisi passe devant celui qui le cachait', () => {
     act(() => plan().props.onSelectObject('bas'));
     const ordre = plan().findAll((n) => typeof n.type !== 'string' && /^meuble-/.test(n.props.testID ?? '')).map((n) => n.props.testID);

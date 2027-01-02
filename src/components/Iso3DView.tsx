@@ -38,6 +38,7 @@ import {
   avanceDeLaCible,
   reculDeLOeil,
 } from '../geometry/maquette3d';
+import { frM2 } from '../ui/mots';
 import { maillageDesMeubles, meublesParEtapes } from '../geometry/modeles3d';
 import { dunTrait, parTranches, type ParEtapes } from '../geometry/parEtapes';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
@@ -2647,10 +2648,8 @@ export function Iso3DView({
         // PLEIN se dresse entre l'œil et son point, on se tait.
         if (!solidWalls || !masqueParUnMur(room.labelAt, project({ x: room.labelAt.x, y: 0, z: room.labelAt.z }))) {
           const nom = roomNames.get(room.roomId) ?? '';
-          const aire = `${room.surface.exact ? '' : '≈ '}${room.surface.area
-            // La même surface que sur le plan, au centième.
-            .toFixed(2)
-            .replace('.', ',')} m²`;
+          // La même surface que sur le plan, écrite par la même règle.
+          const aire = `${room.surface.exact ? '' : '≈ '}${frM2(room.surface.area)} m²`;
           const taille = tailleDeLEtiquette(nom, aire);
           posees.push({
             x: q.sx,

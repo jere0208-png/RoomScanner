@@ -36,14 +36,14 @@ const CHAISES = [[3.6, 3.25, 180], [4.4, 3.25, 180], [3.6, 4.75, 0], [4.4, 4.75,
 /** De quoi ne plus loger quatre chaises, mais encore une table. */
 const PLEIN = [...[1.2, 6.8].flatMap((x) => [1, 3, 5, 7].map((z) => meuble(`m${x}${z}`, 'lit160', x, z))), meuble('m9', 'lit160', 4, 1.2), meuble('m8', 'lit160', 4, 6.9)];
 
-const dupliquer = (objects: ObjectData[], choisi: string) => {
+const dupliquer = (objects: ObjectData[], choisi: string, deux = false) => {
   act(() => {
     useAstuce.setState({ courante: null, file: [] } as never);
     useScanStore.getState().ouvrirExemple();
     useScanStore.setState({
       walls: [mur('n', 0, 0, 8, 0), mur('e', 8, 0, 8, 8), mur('s', 8, 8, 0, 8), mur('w', 0, 8, 0, 0)],
       openings: [], fixtures: [], ceiling: [], photos: [], objects, niveauCourant: 0,
-      rooms: [{ id: 'r1', name: 'Séjour', floor: null, wallIds: ['n', 'e', 's', 'w'] }],
+      rooms: [{ id: 'r1', name: 'Séjour', floor: null, wallIds: ['n', 'e', 's', 'w'] }, ...(deux ? [{ id: 'r2', name: 'Chambre', floor: null, wallIds: [] }] : [])],
     } as never);
   });
   let t!: TestRenderer.ReactTestRenderer;
@@ -72,8 +72,12 @@ it.each([
   ['avec toutes ses chaises : rien à dire', [TABLE, ...CHAISES], 't', ['table', 'chair', 'chair', 'chair', 'chair'], null],
   ['une table sans chaise : rien non plus', [TABLE, ...PLEIN], 't', ['table'], null],
   // Il se posait par-dessus un autre lit, sans un mot.
-  ['un lit de la pièce pleine : pas de copie, et elle le dit', [TABLE, ...CHAISES, ...PLEIN], 'm9', [], 'Pas la place ici.'],
+  ['un lit de la pièce pleine : pas de copie, et elle le dit', [TABLE, ...CHAISES, ...PLEIN], 'm9', [], 'Pas la place ici : retirez un meuble.'],
   ['une chaise seule : rien', [TABLE, ...CHAISES], 'c0', ['chair'], null],
 ] as [string, ObjectData[], string, string[], string | null][])('%s', (_nom, objets, choisi, copies, phrase) => {
   expect(dupliquer(objets, choisi)).toEqual([copies, phrase]);
+});
+
+it('deux pièces au plan : on l’envoie dans l’autre', () => {
+  expect(dupliquer([TABLE, ...CHAISES, ...PLEIN], 'm9', true)).toEqual([[], 'Pas la place ici : changez de pièce.']);
 });
