@@ -236,6 +236,150 @@ export function mursDeplaces(rendu: PlanRendu | undefined, ici: readonly WallSeg
   });
 }
 
+/** Ce mur d'un scan (repère de l'iPhone) est-il un mur qu'un scan d'avant avait déjà rendu ? Plus près que la plus mince des cloisons. */
+export function dejaAuPlan(v: WallSeg, rendu: PlanRendu): boolean {
+  const l = segLength(v) || 1;
+  const u = { x: (v.b.x - v.a.x) / l, z: (v.b.z - v.a.z) / l };
+  return rendu.walls.some((o) => {
+    const [a, b] = [versLeBrut(o.a, rendu), versLeBrut(o.b, rendu)];
+    const lo = ecart(a, b) || 1;
+    if (Math.abs(((b.x - a.x) * u.z - (b.z - a.z) * u.x) / lo) > 0.05) return false;
+    const t = [a, b].map((p) => (p.x - v.a.x) * u.x + (p.z - v.a.z) * u.z);
+    const [de, jusqua] = [Math.max(0, Math.min(...t)), Math.min(l, Math.max(...t))];
+    if (jusqua - de < 0.5 * l) return false;
+    const k = (de + jusqua) / 2;
+    return pointOnSeg({ x: v.a.x + u.x * k, z: v.a.z + u.z * k }, a, b).dist < 0.035;
+  });
+}
+
+/**
+ * DE COMBIEN LA PIÈCE SUIVANTE SUIT LE MUR CORRIGÉ (au plan). Le mètre a
+ * reculé la cloison de trois centimètres : la pièce derrière recule d'autant,
+ * et la cloison garde l'épaisseur que les deux scans lui ont vue. Le long du
+ * mur, c'est la porte commune qui le dit. `null` : aucun mur en face, ou deux
+ * qui ne reculent pas pareil.
+ */
+export function suiteDuMurCorrige(rendu: PlanRendu, ici: readonly WallSeg[], baies: readonly WallSeg[], venus: readonly WallSeg[], cale: Cale): Pt | null {
+  const d = (p: Pt) => versLePlan(versLeBrut(p, rendu), cale);
+  const sens = (w: WallSeg): Pt => ({ x: (w.b.x - w.a.x) / (segLength(w) || 1), z: (w.b.z - w.a.z) / (segLength(w) || 1) });
+  const mesures: { n: Pt; d: number }[] = [];
+  const noter = (n: Pt, p: Pt, q: Pt) => mesures.push({ n, d: (q.x - p.x) * n.x + (q.z - p.z) * n.z });
+  let enFace = false;
+  for (const o of rendu.walls) {
+    const c = ici.find((w) => w.id === o.id);
+    if (!c || o.type !== 'wall') continue;
+    const [a, b] = [d(o.a), d(o.b)];
+    const l = ecart(a, b) || 1;
+    const u = { x: (b.x - a.x) / l, z: (b.z - a.z) / l };
+    const n = { x: -u.z, z: u.x };
+    const face = venus.some((v) => {
+      const t = [v.a, v.b].map((p) => (p.x - a.x) * u.x + (p.z - a.z) * u.z);
+      const loin = Math.abs((milieu(v).x - a.x) * n.x + (milieu(v).z - a.z) * n.z);
+      const w = sens(v);
+      return Math.abs(w.x * u.x + w.z * u.z) > 0.98 && loin < 0.45 && Math.min(l, Math.max(...t)) - Math.max(0, Math.min(...t)) > 0.5;
+    });
+    if (!face) continue;
+    enFace = true;
+    const m = milieu({ a, b });
+    const w = sens(c);
+    const k = (c.a.x - m.x) * -w.z + (c.a.z - m.z) * w.x;
+    noter(n, m, { x: m.x - w.z * k, z: m.z + w.x * k });
+  }
+  if (!enFace) return null;
+  for (const o of rendu.openings) {
+    const c = baies.find((x) => x.id === o.id);
+    const m = d(milieu(o));
+    if (!c || !venus.some((v) => pointOnSeg(m, v.a, v.b).dist < 0.45)) continue;
+    // Glissée au doigt le long de son mur, elle ne dit plus où est la pièce : ni l'un ni l'autre bout n'a gardé sa distance.
+    const bouts = (w: WallSeg, l: readonly WallSeg[]) => {
+      const sous = l.find((x) => x.type === 'wall' && pointOnSeg(milieu(w), x.a, x.b).dist < 0.1);
+      return sous && [ecart(milieu(w), sous.a), ecart(milieu(w), sous.b)];
+    };
+    const [p, q] = [bouts(o, rendu.walls), bouts(c, ici)];
+    if (!p || !q || !p.some((x, i) => Math.abs(x - q[i]) < 0.005)) continue;
+    noter(sens(c), m, milieu(c));
+  }
+  // Deux directions au plus, et chacune d'une seule voix.
+  const out = { x: 0, z: 0 };
+  const faits: Pt[] = [];
+  for (const m of mesures) {
+    if (faits.some((n) => Math.abs(n.x * m.n.x + n.z * m.n.z) > 0.1)) continue;
+    faits.push(m.n);
+    out.x += m.n.x * m.d;
+    out.z += m.n.z * m.d;
+  }
+  return mesures.every((m) => Math.abs(out.x * m.n.x + out.z * m.n.z - m.d) < 0.01) ? out : null;
+}
+
+/** Deux murs l'un sur l'autre, à `pres` mètres et sur plus de vingt centimètres : le même, dessiné deux fois. Le morceau de cloison qu'on a tiré de biais en est encore un. */
+export function memeTrait(v: WallSeg, w: WallSeg, pres = 0.06): boolean {
+  const l = segLength(w) || 1;
+  const u = { x: (w.b.x - w.a.x) / l, z: (w.b.z - w.a.z) / l };
+  if (Math.abs((v.b.x - v.a.x) * u.x + (v.b.z - v.a.z) * u.z) < 0.94 * segLength(v)) return false;
+  const m = milieu(v);
+  const t = [v.a, v.b].map((p) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z);
+  return Math.abs((m.x - w.a.x) * u.z - (m.z - w.a.z) * u.x) < pres && Math.min(l, Math.max(...t)) - Math.max(0, Math.min(...t)) > 0.2;
+}
+
+/** La prise du mur commun n'a pas bougé : son mur s'est coupé là où le mur neuf arrive, et la coupe la poussait de quatre centimètres. */
+export function prisesTenues<F extends { id: string; wallId: string; along: number }>(avant: { walls: WallSeg[]; fixtures: F[] }, apres: { walls: WallSeg[]; fixtures: F[] }): F[] {
+  return apres.fixtures.map((f) => {
+    const g = avant.fixtures.find((x) => x.id === f.id);
+    const [w, v] = [avant.walls.find((x) => x.id === g?.wallId), apres.walls.find((x) => x.id === f.wallId)];
+    if (!g || !w || !v) return f;
+    const [lw, lv] = [segLength(w) || 1, segLength(v) || 1];
+    const p = { x: w.a.x + ((w.b.x - w.a.x) * g.along) / lw, z: w.a.z + ((w.b.z - w.a.z) * g.along) / lw };
+    const along = ((p.x - v.a.x) * (v.b.x - v.a.x) + (p.z - v.a.z) * (v.b.z - v.a.z)) / lv;
+    return along >= 0 && along <= lv && Math.abs(along - f.along) < 0.1 ? { ...f, along } : f;
+  });
+}
+
+/** Le tour d'une pièce sans les points posés au milieu d'un mur. */
+export const sansPointsDroits = (c: readonly Pt[]): Pt[] =>
+  c.filter((p, i) => {
+    const [a, b] = [c[(i + c.length - 1) % c.length], c[(i + 1) % c.length]];
+    return ecart(a, p) > 1e-4 && (ecart(a, b) < 1e-4 || pointOnSeg(p, a, b).dist > 5e-4);
+  });
+
+/** La porte vue de l'autre côté de la cloison, même élargie ou changée en passage depuis : en face. */
+export const memeBaie = (v: WallSeg, o: WallSeg): boolean => {
+  const l = segLength(o) || 1;
+  const [x, z] = [milieu(v).x - milieu(o).x, milieu(v).z - milieu(o).z];
+  const u = { x: (o.b.x - o.a.x) / l, z: (o.b.z - o.a.z) / l };
+  const droit = Math.abs(((v.b.x - v.a.x) * u.x + (v.b.z - v.a.z) * u.z) / (segLength(v) || 1));
+  return droit > 0.98 && Math.abs(x * u.x + z * u.z) < 0.35 && Math.abs(x * u.z - z * u.x) < 0.45;
+};
+
+/** Deux façades à moins de cela l'une de l'autre n'en font qu'une : le bruit de deux scans. */
+const MEME_COIN = 0.035;
+/**
+ * LES COINS DE LA PIÈCE NEUVE, SUR CEUX DU PLAN. Ses murs qui passent à deux
+ * centimètres d'un coin du plan y passent tout à fait, et leurs voisins
+ * s'allongent d'autant ; sinon la cloison se coupait d'un éclat d'un centimètre.
+ */
+export function coinsDuPlan(neufs: readonly WallSeg[], baies: readonly WallSeg[], plan: readonly WallSeg[]): { murs: WallSeg[]; baies: WallSeg[] } {
+  let murs = neufs.map((w) => ({ ...w }));
+  let portes = baies.map((o) => ({ ...o }));
+  const coins = plan.filter((w) => w.type === 'wall').flatMap((w) => [w.a, w.b]);
+  for (const { id } of neufs) {
+    const v = murs.find((w) => w.id === id)!;
+    const l = segLength(v);
+    if (v.type !== 'wall' || l < 0.3) continue;
+    const n = { x: -(v.b.z - v.a.z) / l, z: (v.b.x - v.a.x) / l };
+    const coin = coins
+      .map((c) => ({ d: (c.x - v.a.x) * n.x + (c.z - v.a.z) * n.z, loin: Math.min(ecart(c, v.a), ecart(c, v.b)) }))
+      .filter((c) => c.loin < 0.45 && Math.abs(c.d) < MEME_COIN)
+      .sort((p, q) => p.loin - q.loin)[0];
+    if (!coin || Math.abs(coin.d) < 1e-6) continue;
+    const [a, b] = [v.a, v.b];
+    const glisse = (p: Pt): Pt => ({ x: p.x + n.x * coin.d, z: p.z + n.z * coin.d });
+    const siens = (p: Pt) => (ecart(p, a) < 1e-3 || ecart(p, b) < 1e-3 ? glisse(p) : p);
+    portes = portes.map((o) => (pointOnSeg(milieu(o), a, b).dist < 0.1 ? { ...o, a: glisse(o.a), b: glisse(o.b) } : o));
+    murs = murs.map((w) => ({ ...w, a: siens(w.a), b: siens(w.b) }));
+  }
+  return { murs, baies: portes };
+}
+
 /**
  * LE MURET RETIRÉ REVIENDRAIT. Un mur que l'iPhone avait rendu, et qu'on ne
  * retrouve plus au plan, a été retiré ou emmené à la main : le passage suivant

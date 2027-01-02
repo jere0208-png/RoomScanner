@@ -14,11 +14,19 @@ import {
   mursRetouches,
   sansBruts,
   sousLesRetouches,
+  suiteDuMurCorrige,
+  coinsDuPlan,
+  memeBaie,
+  memeTrait,
+  prisesTenues,
+  sansPointsDroits,
+  dejaAuPlan,
   type Bruts,
   pieceRescannee,
   versLeBrut as versLeBrutDe,
   versLePlan,
   type PieceEcartee,
+  type Cale,
   type PlanRendu,
 } from '../geometry/retouches';
 import { trajetDe } from '../geometry/traversee';
@@ -197,7 +205,7 @@ import {
   seGenent,
   type AccrocheAuMur,
 } from '../geometry/niche';
-import { contours as contoursDe, dernierScan, perdues, reunionSure } from '../geometry/reunionSure';
+import { contours as contoursDe, dernierScan, partage, perdues, reunionSure } from '../geometry/reunionSure';
 import { articleDe, juger, neTientPas, placeQuiReste, placer as placerMeuble, poseDe, seCherche, type PieceAMeubler } from '../geometry/poseMeubles';
 import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
@@ -7339,7 +7347,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    *   partir d'un empilement plausible ; le recalage fin se fait ensuite à
    *   la main, sur le filigrane.
    */
-  const empilerUnReleve = (r: ScanResult, n: number, aCote: boolean) => {
+  const empilerUnReleve = (r: ScanResult, n: number, aCote: boolean, prouvee?: Required<Cale>) => {
     const st = get();
     const surfaces = r.rooms?.length
       ? r.rooms.flatMap((x) => x.surfaces ?? [])
@@ -7381,7 +7389,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       L'étage, lui, se redresse d'un bloc (voir `finalizeEtage`).
     */
     const duNiveau = st.walls.filter((w) => niveauDe(w) === n);
-    const angle =
+    const angle = prouvee ? prouvee.angle :
       aCote && duNiveau.length >= 3 && bruts.length >= 3
         ? angleDEquerre(
             planFrameAngle(duNiveau),
@@ -7393,7 +7401,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const venu = emprise(bruts.map((w) => ({ ...w, a: redresser(w.a), b: redresser(w.b) })));
     let dx = 0;
     let dz = 0;
-    if (aCote) {
+    if (prouvee) {
+      // Les deux scans ont dit où elle est (voir `poserContreLeMurCorrige`).
+      ({ dx, dz } = prouvee);
+    } else if (aCote) {
       /* À droite du niveau, franchement détachée, alignée sur son haut. */
       const ici = st.walls.filter((w) => niveauDe(w) === n);
       if (ici.length > 0) {
@@ -7592,6 +7603,110 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     } else {
       noterLeRendu(r);
     }
+  };
+
+  /**
+   * LE PLAN CORRIGÉ AU MÈTRE, ET LA PIÈCE SUIVANTE À SA PLACE. Réunir refait
+   * les murs d'après le scan : la cote tapée partait. Ici le plan ne bouge pas
+   * d'un millimètre ; la pièce neuve suit le mur corrigé, et s'accroche comme
+   * au doigt (`accrocher`). Rend faux, sans laisser de trace, si un mur du plan
+   * bouge, si elle en recouvre une autre, ou si elle ne s'accroche pas.
+   */
+  const poserContreLeMurCorrige = (r: ScanResult, n: number, rendu: PlanRendu, cale: Cale, tous = false): boolean => {
+    const avant = get();
+    const memoire = avant.photoDuPlan();
+    const pn = avant.passagesNatifs;
+    // Un étage recalé depuis son scan : deux repères, on ne s'y risque pas.
+    if (!pn || rendu.dx !== cale.dx || rendu.dz !== cale.dz || (rendu.angle ?? 0) !== (cale.angle ?? 0)) return false;
+    const jeu = jeuDuNiveau(avant, n);
+    const dernier = dernierScan(r);
+    // Les murs du plan qu'on a revus par la porte y sont déjà : la pièce neuve n'apporte que les siens (`tous` : il lui en manquait un).
+    const seule = { ...dernier, surfaces: (dernier.surfaces ?? []).filter((s) => tous || s.type !== 'wall' || !dejaAuPlan(toSegment(s), rendu)) };
+    const venus = (seule.surfaces ?? []).filter((s) => s.type === 'wall').map((s) => toSegment(s)).map((w) => ({ ...w, a: versLePlan(w.a, cale), b: versLePlan(w.b, cale) }));
+    const suite = suiteDuMurCorrige(rendu, jeu.walls, jeu.openings, venus, cale);
+    if (!suite) return false;
+    const tours = () => new Map(roomParts(get().walls, get().rooms).flatMap((p) => (p.surface ? [[p.roomId, p.surface] as const] : [])));
+    const surfacesAvant = tours();
+    const dehors = suiteDuGeste;
+    // Le canapé du séjour, revu par la porte, y est déjà, ou on l'en a retiré.
+    const deja = (o: ObjectData) => {
+      const p = versLePlan({ x: o.transform[12], z: o.transform[14] }, cale);
+      return [...surfacesAvant].some(([id, c]) => niveauDe(avant.rooms.find((x) => x.id === id) ?? {}) === n && pointInPolygon({ x: p.x + suite.x, z: p.z + suite.z }, c.pts));
+    };
+    empilerUnReleve({ ...seule, objects: (seule.objects ?? []).filter((o) => !deja(o)) }, n, true, { dx: cale.dx + suite.x, dz: cale.dz + suite.z, angle: cale.angle ?? 0 });
+    const neuves = new Set(get().piecesACote);
+    // Un coin à deux centimètres de celui du plan : c'est le sien, et c'est la pièce neuve qui s'y range.
+    const mienne = (w: WallSeg) => !avant.walls.some((x) => x.id === w.id);
+    const ranges = coinsDuPlan(get().walls.filter(mienne), get().openings.filter((o) => !avant.openings.some((x) => x.id === o.id)), jeu.walls);
+    // La porte retirée ou refaite ailleurs ne revient pas : l'iPhone l'avait déjà rendue.
+    const connues = rendu.openings.map((o) => ({ ...o, a: versLePlan(versLeBrutDe(o.a, rendu), cale), b: versLePlan(versLeBrutDe(o.b, rendu), cale) }));
+    set({ walls: [...avant.walls, ...ranges.murs], openings: [...avant.openings, ...ranges.baies.filter((o) => ![...jeu.openings, ...connues].some((x) => memeBaie(o, x)))] });
+    const seuleTours = tours();
+    const places = new Map(get().walls.map((w) => [w.id, w]));
+    suiteDuGeste = true;
+    try {
+      const [premiere] = neuves;
+      if (premiere) get().moveRoom(premiere, 0, 0, 'surPlace');
+    } finally {
+      suiteDuGeste = dehors;
+    }
+    set({ fixtures: prisesTenues(avant, get()) });
+    const st = get();
+    const apres = tours();
+    const pareil = (p: Pt[] | undefined, q: Pt[] | undefined) => {
+      const [a, b] = [p, q].map((c) => (c ? sansPointsDroits(c) : []));
+      const dans = (c: Pt[], d: Pt[]) => c.every((x) => d.some((y) => Math.hypot(x.x - y.x, x.z - y.z) < 5e-4));
+      return a.length > 2 && dans(a, b) && dans(b, a);
+    };
+    const auPlan = (w: WallSeg) => avant.walls.some((x) => pointOnSeg(w.a, x.a, x.b).dist < 5e-4 && pointOnSeg(w.b, x.a, x.b).dist < 5e-4);
+    const tient =
+      neuves.size > 0 &&
+      // Un mur peut se couper là où la pièce neuve s'arrête, comme au doigt : sa droite et le tour de sa pièce restent, sa cote avec.
+      avant.walls.every((w) => {
+        const v = st.walls.find((x) => x.id === w.id);
+        return !!v && pointOnSeg(v.a, w.a, w.b).dist < 5e-4 && pointOnSeg(v.b, w.a, w.b).dist < 5e-4;
+      }) &&
+      !st.walls.some((w) => segLength(w) < 0.1 && mienne(w)) &&
+      // Un mur dessiné deux fois ; et la cloison coupée dont un seul morceau a bougé, la pièce neuve la doublait à côté.
+      !st.walls.some((w) => mienne(w) && st.walls.some((v) => v.id !== w.id && niveauDe(v) === n && memeTrait(w, v, auPlan(w) === auPlan(v) ? 0.06 : 0.25))) &&
+      [...surfacesAvant].every(([id, c]) => pareil(c.pts, apres.get(id)?.pts) && Math.abs(c.area - apres.get(id)!.area) < 2e-3) &&
+      [...neuves].every((id) => {
+        const [c, seul] = [apres.get(id), seuleTours.get(id)];
+        if (!c?.exact || !seul || Math.abs(c.area / seul.area - 1) > 0.01) return false;
+        // Le plan dessus, même pour une part : c'est peut-être la pièce qu'on avait dessinée là.
+        return ![...surfacesAvant].some(([autre, a]) => niveauDe(st.rooms.find((x) => x.id === autre) ?? {}) === n && Math.max(partage(a.pts, c.pts).a, partage(c.pts, a.pts).a) > 0.02);
+      }) &&
+      !piecesAPlacer(st.rooms).some((x) => neuves.has(x.id));
+    if (!tient) {
+      history.splice(0, history.length, ...memoire.history);
+      avenir.splice(0, avenir.length, ...memoire.avenir);
+      savedDepth = memoire.savedDepth;
+      signatureEnregistree = memoire.signatureEnregistree;
+      lastKey = '';
+      set(avant);
+      return !tous && poserContreLeMurCorrige(r, n, rendu, cale, true);
+    }
+    /*
+      LE SCAN D'APRÈS REPART DE LÀ : ce que l'iPhone a rendu de la pièce neuve
+      s'ajoute à ce qu'on savait ; la correction reste une correction.
+    */
+    const auReleve = <T extends WallSeg>(w: T): T => ({ ...w, a: { x: w.a.x - suite.x, z: w.a.z - suite.z }, b: { x: w.b.x - suite.x, z: w.b.z - suite.z } });
+    const connus = new Set([...avant.walls, ...avant.openings].map((w) => w.id));
+    const meubles = new Set(avant.objects.map((o) => o.id));
+    set({
+      piecesACote: [],
+      passagesNatifs: {
+        ...pn,
+        ...(r.trajet ? { trajet: r.trajet.length } : {}),
+        rendu: {
+          ...rendu,
+          walls: [...rendu.walls, ...st.walls.flatMap((w) => (connus.has(w.id) ? [] : [auReleve(places.get(w.id) ?? w)]))],
+          openings: [...rendu.openings, ...st.openings.filter((o) => !connus.has(o.id)).map(auReleve)],
+          objects: [...rendu.objects, ...st.objects.filter((o) => !meubles.has(o.id) && duReleve(o.id)).map((o) => ({ ...o, transform: o.transform.map((v, i) => (i === 12 ? v - suite.x : i === 14 ? v - suite.z : v)) }))],
+        },
+      },
+    });
+    return true;
   };
 
   /**
@@ -12866,9 +12981,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const aLaMain = (p: RoomPart) => p.walls.filter((w) => duReleve(w.id)).length < p.walls.length / 2;
         const apres = contoursDe({ walls, openings });
         const tour = (l: RoomPart[]) => l.map((p) => p.surface!.pts);
+        const corrige = mursDeplaces(rendu, jeu.walls, repere);
+        const retire = mursRetires(rendu, jeu.walls, repere, duReleve, (p) => refait(p) || ecartees.some((c) => pres(p, c)));
+        if (corrige && !retire && rendu && poserContreLeMurCorrige(r, n, rendu, repere)) {
+          get().ecrireBrouillon();
+          return;
+        }
         if (
-          mursDeplaces(rendu, jeu.walls, repere) ||
-          mursRetires(rendu, jeu.walls, repere, duReleve, (p) => refait(p) || ecartees.some((c) => pres(p, c))) ||
+          corrige || retire ||
           perdues(tour(avant.filter((p) => !aLaMain(p))), apres) > 0 ||
           perdues(tour(avant.filter(aLaMain)), apres, false) > 0
         ) {

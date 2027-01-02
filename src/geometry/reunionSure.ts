@@ -9,7 +9,8 @@ import type { ScanResult } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
 import { detectRooms, loopAreaM2, mergeColinear, piecesSansNom, sansEclats, segLength, splitAtJunctions, toSegment, type Pt, type WallSeg } from './floorplan';
 import { releveSoude } from './logique';
-import { passagesRecales } from './passagesRecales';
+import { auxNomsDesScans } from './nomsDesScans';
+import { placeProuvee, recaler } from './passagesRecales';
 
 /** Un coin du scan reste un coin : ses deux murs se cherchent jusque-là (m). */
 const COIN = 0.45;
@@ -33,7 +34,7 @@ export const contours = ({ walls, openings }: Releve): Pt[][] => {
 const soudes = (s: WallSeg[]) => releveSoude(s.filter((w) => w.type === 'wall'), s.filter((w) => w.type !== 'wall'));
 
 /** La part de `a` qui est dans `b`, et de `b` dans `a`, à dix centimètres près. */
-function partage(a: Pt[], b: Pt[]): { a: number; b: number; union: number } {
+export function partage(a: Pt[], b: Pt[]): { a: number; b: number; union: number } {
   const tous = [...a, ...b];
   const [x0, x1] = [Math.min(...tous.map((p) => p.x)), Math.max(...tous.map((p) => p.x))];
   const [z0, z1] = [Math.min(...tous.map((p) => p.z)), Math.max(...tous.map((p) => p.z))];
@@ -151,16 +152,27 @@ export function reunionSure(livre: ScanResult): Reunion {
   /*
     RÉUNIS PAR L'IPHONE, UN MUR A DISPARU : la cloison vue des deux côtés n'en
     fait plus qu'une. Son épaisseur est perdue, la petite pièce la prend, ou
-    reste ouverte. On repart de ses scans tels qu'il les a vus. Sauf s'il a
-    rebaptisé ses murs : photos et reliefs portent les nouveaux noms.
+    reste ouverte. On repart de ses scans tels qu'il les a vus, même s'il a
+    rebaptisé ses murs, dès que les reliefs y retrouvent leurs baies.
   */
   const vus = livre.scans?.length === livre.lots?.length ? livre.scans : undefined;
-  const bruts = vus ? { ...livre, scans: undefined, surfaces: vus.flat() } : livre;
+  const { r: bruts, tout } = vus ? auxNomsDesScans(livre, vus) : { r: livre, tout: true };
   const noms = new Set(livre.lots!.flat());
   const siens = (livre.surfaces ?? []).filter((s) => s.type === 'wall');
   const connus = siens.filter((s) => noms.has(s.id)).length >= 0.9 * siens.length;
-  const essais = (connus ? [bruts, livre] : [livre, bruts]).flatMap((x) => [passagesRecales(x), x]).filter((r, i, l) => l.indexOf(r) === i);
+  const essais = (connus || tout ? [bruts, livre] : [livre, bruts]).flatMap((x) => {
+    // Une porte, seule, à plus de dix centimètres : la même après une dérive, ou le placard d'à côté ? À côté.
+    const { r, incertain } = recaler(x);
+    return incertain ? [] : [r, x];
+  }).filter((r, i, l) => l.indexOf(r) === i);
+  /*
+    L'ORIGINE A PEUT-ÊTRE GLISSÉ (voir `SuiteDuMonde`) : dix à vingt-cinq
+    centimètres qu'aucune image n'explique. Rien ne les distingue d'une épaisseur
+    de cloison : sans deux preuves qui se croisent, la pièce se pose à côté.
+  */
+  const doute = !!livre.mesures?.reprises?.raccord?.origine?.doute;
   for (const r of essais) {
+    if (doute && !placeProuvee(r)) continue;
     const scans = vus && r.scans ? vus.map((s) => s.map((x) => toSegment(x))) : scansDe(r);
     const vues = scans.flatMap((s) => contours(soudes(s)));
     const fondu = soudes(murs(r));

@@ -532,11 +532,12 @@ Le patron a choisi la proposition B : l'image reste nue, ce qui est reconnu s'al
 Puis chaque scan est remis d'un bloc sur les précédents (`geometry/passagesRecales.ts`) : murs remis parallèles, porte commune face à face, mur revu sur lui-même. Sans preuve, rien ne bouge ; 30 cm et 6° au plus. Le plafond, le chemin et les noms d'Apple suivent leur pièce.
 
 **Jamais pire qu'à côté** (01/01/2027, après le juge). Au moindre doute, la pièce se pose à côté, comme avant :
-- **L'origine est guettée** image par image (`SuiteDuMonde`, `GuetDuMonde`), depuis l'instant d'avant RoomPlan jusqu'à « Terminer ». Un saut de plus de 10 cm (25 après cinq secondes), un tour de plus de 6° d'une image à l'autre, une seconde sans image, ARKit reparti de zéro : ce scan a son monde à lui, et l'on ne demande même pas à Apple de le réunir.
+- **L'origine est guettée** image par image (`SuiteDuMonde`, `GuetDuMonde`), depuis l'instant d'avant RoomPlan jusqu'à « Terminer ». D'une image à la suivante, un saut de plus de 10 cm (25 après cinq secondes) ou un tour de plus de 6°, trois secondes sans image, ARKit reparti de zéro : ce scan a son monde à lui, et l'on ne demande même pas à Apple de le réunir. Un trou d'images pendant que la main bougeait, un écart de 10 à 25 cm : **doute**. La pièce ne se réunit que si une porte vue des deux côtés et un mur revu, ou deux murs revus, se croisent (`placeProuvee`) ; sinon à côté.
 - **L'étage** (`Reperes.autreEtage`) : deux sols à plus de 1,90 m, ou à plus de 1,20 m l'un au-dessus de l'autre. Les marches et le demi-niveau voisin restent réunis.
 - **Une pièce perdue** (`geometry/reunionSure.ts`) : chaque pièce fermée d'un scan doit se retrouver au plan ; sinon on referme le coin, puis on se passe de la remise en place, puis à côté.
 - **L'iPhone réunit lui-même, et un mur disparaît** (fondu dans celui d'en face) : on repart des scans tels qu'ils ont vu (`scans`), car la cloison y perdait son épaisseur, et la petite pièce restait parfois ouverte. Ce qu'Apple fait vraiment de ces murs se lira sur l'iPhone.
-- **Corrigé à la main** : un mur déplacé ou retiré, une pièce dessinée qui disparaîtrait. Le passage suivant les défaisait.
+- **Nos propres relances d'ARKit** attendent que la main se pose, tant que l'origine est guettée ; maillage et profondeur partent ensemble. Trop chaud, on éteint sans attendre.
+- **Corrigé à la main** : un mur retiré, une pièce dessinée qui disparaîtrait : à côté. Un mur déplacé ou une cote retapée : le plan ne bouge pas, la pièce neuve suit le mur corrigé et s'y accroche (`poserContreLeMurCorrige`) ; un mur ou une surface qui bougerait, et elle va à côté.
 - **Même origine**, la relecture ne dit « biais » qu'à partir de 6° : en deçà c'est la dérive d'ARKit, et le plan la reprend.
 
 | Cas | Ce qui se passe | Vérifié par |
@@ -551,7 +552,11 @@ Puis chaque scan est remis d'un bloc sur les précédents (`geometry/passagesRec
 | RoomPlan déplace l'origine en partant, ou ARKit repart de zéro | vu d'une image à l'autre : pièce à côté | essais Swift ; iPhone à faire |
 | On monte d'un étage sans le dire | pièce à côté | essai Swift, `pieceparpiece` |
 | Deux ou trois marches, demi-niveau voisin | réunis | essai Swift, `pieceparpiece` |
-| Mur déplacé ou retiré à la main avant la pièce suivante | rien ne bouge, pièce à côté | `pieceparpiece` |
+| Mur déplacé ou cote retapée avant la pièce suivante | rien ne bouge, pièce accrochée au mur corrigé ; à côté si un éclat de cloison en naîtrait, ou s'il y a plus de 30 cm entre les deux | `pieceparpiece` |
+| Mur retiré, pièce dessinée au même endroit | rien ne bouge, pièce à côté | `pieceparpiece` |
+| Des images manquent pendant que la main bouge (moins de 3 s) | deux preuves qui se croisent, ou à côté | essais Swift, `pieceparpiece` ; iPhone à faire |
+| Porte vue d'un seul côté, aucun mur revu, origine douteuse | à côté | `pieceparpiece` |
+| Apple rebaptise murs et baies en les fondant | on repart des scans ; une baie qui ne retrouve pas la sienne, et son plan passe d'abord | `pieceparpiece`, `traversee` |
 | Interrompu, puis repris | ce scan a son monde à lui : pièce à côté | lecture ; iPhone à faire |
 | Apple refuse, même origine | livrés ensemble, le plan réunit | lecture ; iPhone à faire |
 
@@ -577,7 +582,7 @@ Un seul scan : la baie et son dessus d’abord, trente secondes dans une autre a
 3. **Ce que l’iPhone a réuni** (`mesures.reprises`) : `interrompu` doit être vrai, sinon l’essai ne répond pas ; `reunion` dit gardée, refusée ou écartée ; `commun` (mètres de mur) et `travers` (%) disent si l’on a eu raison.
 4. **Ouvertures** (`mesures.reprises.passages`) : `memes` et `contraires`. Des contraires sur une réunion juste, et la règle ne doit jamais rien écarter.
 5. **Coffre** (`reliefs.hauts.mesures`) : `etat`, `avance` et `hauteur` (mm), à comparer au mètre ; `champ` et `lent` disent si la baie a été regardée ; `profondeur` (`mesures.lecture.baies`) montre la matière, tranche par tranche.
-6. **La pièce suivante** (`mesures.reprises`) : « Scanner une autre pièce » aussitôt après « Terminer », en restant d’abord devant la porte. `raccord` donne `issue` (« retrouve » : ça marche ; « saut » : l’origine a bougé, et `raison` dit comment), `attente` en secondes, `points` de la carte. Son `origine` donne le pire écart d’une image à la suivante : `saut` (cm), `tour` (degrés), `trou` (secondes sans image). Un `trou` de plus d’une seconde alors que la pièce était juste, et la règle est trop sévère. `mondes` doit valoir 1. `erreur` nomme le refus d’Apple, `ensemble` dit qu’on s’en est passé, `reconnus` (%) si ses murs gardent leur nom : à zéro, rien ne se remet en place. **Le nombre qui tranche** : `porte`, de combien la porte commune a glissé (cm), puis l’épaisseur lue.
+6. **La pièce suivante** (`mesures.reprises`) : « Scanner une autre pièce » aussitôt après « Terminer », en restant d’abord devant la porte. `raccord` donne `issue` (« retrouve » : ça marche ; « saut » : l’origine a bougé, et `raison` dit comment), `attente` en secondes, `points` de la carte. Son `origine` donne le pire écart d’une image à la suivante : `saut` (cm), `tour` (degrés), `trou` (secondes sans image). `doute` : la caméra a manqué des images pendant que la main bougeait, la place a dû se prouver par deux murs ou portes revus. `faits` date chaque événement : `quoi` (« relief », « profondeur », « retrait » : nos relances d’ARKit ; « trou », « saut », « tour »), à quelle seconde (`a`), et combien (`vaut` : dixièmes de seconde, cm, degrés). Un trou qui suit toujours une relance, et c’est nous qui le causons. `mondes` doit valoir 1. `erreur` nomme le refus d’Apple, `ensemble` dit qu’on s’en est passé, `reconnus` (%) si ses murs gardent leur nom : à zéro, rien ne se remet en place. **Le nombre qui tranche** : `porte`, de combien la porte commune a glissé (cm), puis l’épaisseur lue.
 
 ## La barre du contre-expert (l'essentiel)
 **Promesse** : une avancée ou un creux d'au moins 6 cm, large d'au moins 15 cm, balayé à moins de 2,50 m, à 3 cm près neuf fois sur dix. De 3 à 6 cm, ne rien dessiner ; sous 3 cm, c'est du bruit. Jamais « cloison de 72 » ou « de 98 ».
@@ -619,8 +624,26 @@ Les 4, 5 et 7 ne se négocient pas. Tant que 1, 11 et 12 ne sont pas mesurés su
 Une seule origine par logement : écrite le 01/01/2027, à prouver sur iPhone (voir « Le logement pièce par pièce »).
 
 ## LA MÊME ORIGINE D'UNE PIÈCE À L'AUTRE, JUGÉE (02/01/2027)
-Refusée puis acceptée : une cote reprise au mètre de 3 cm ou moins s'effaçait au scan suivant (`mursDeplaces`, seuils 0,5 cm et 2 mm désormais, épreuve de 1 à 4 cm). Restes, dans l'ordre :
-1. Si Apple rebaptise les murs en les fondant, `reunionSure` essaie son plan d'abord : épaisseur perdue, pièce fausse de 18 % au pire. Toujours partir des scans bruts : 5 % au pire ; vérifier d'abord photos et reliefs, qui portent les nouveaux noms.
-2. Trop prudent dès qu'il manque des images : trou de 0,6 s en visant encore la porte, 12 % des pièces à côté (main vive) ; au-delà d'une seconde, toutes ; un gel de 0,3 à 0,8 s en mouvement, 47 à 97 %. Le gardien du relief relance ARKit jusqu'à trois fois. Ne pas desserrer à l'aveugle : noter l'instant des relances dans `raccord.origine`, lire le relevé du patron, puis régler.
-3. Un décalage de 10 à 25 cm après cinq secondes passe le guet. Porte vue d'un seul côté, aucun mur revu : 74 pièces sur 120 à plus de 15 cm de leur place.
-4. Un mur corrigé au mètre envoie la pièce suivante à côté ; la réunir en gardant la correction serait mieux.
+Refusée puis acceptée : une cote reprise au mètre de 3 cm ou moins s'effaçait au scan suivant (`mursDeplaces`, seuils 0,5 cm et 2 mm désormais). Ses quatre restes, repris le même jour (`tour8/scan-sans-trou`), mesurés sur des tirages neufs (graines 6100000 à 6300000, 4500000, 940000 et 950000), **en simulation** :
+1. **Murs rebaptisés** (420 logements) : pire pièce fausse de 19,7 % avant, 4,9 % après, comme sans rebaptême. Reliefs, encadrements, photos et hauts de murs suivent (`geometry/nomsDesScans.ts`). Au passage : ce qu'on avait aperçu par la porte revenait avec les scans ; il est trié pareil.
+2. **Images qui manquent.** Le seuil de 6° ne se desserre pas : en suivant le geste des deux côtés du trou, les sauts non vus passaient de 4 à 11 %. Ce qui a marché : ne plus condamner, demander une preuve. Main vive, relance du relief qui fige 0,3 s : 91 % à côté avant ; après, 70 % réunies sans condition, 30 % sur preuve. Un gel de 0,5 s en plein scan : 90 % à côté avant, 99 % sur preuve après. Un saut de 30 à 60 cm caché dans un gel : 1 à 8 % ne se voyaient pas, plus aucun. Un tour de 8 à 20° : 2 à 32 %, 0 à 3 % désormais ; de 6 à 10°, 3 à 46 %, 0 à 8 % désormais. Mesuré sur la règle recopiée en TypeScript ; la vraie, en Swift, n'a que ses essais.
+3. **Ce que vaut la preuve** : 12 200 pièces décalées (4 200 de 0 à 1,50 m et 40° au plus, 8 000 de 25 cm à 5 m et 100°), 3 réunies à plus de 15 cm, la pire à 18 ce jour-là : ces logements-là n'avaient ni deux portes pareilles côte à côte, ni placard près de la porte ; avec eux, jusqu'à 98 cm pour deux portes voisines et trois mètres pour deux chambres jumelles (voir « Après le juge ») ; sans elle, à 10-25 cm et porte vue d'un seul côté, 138 sur 240. Elle coûte : quand rien n'a bougé et qu'un coin est revu, deux pièces sur trois passent (239 sur 360) ; porte vue d'un seul côté ou grande baie sans mur de travers, aucune. Sol, plafond, façade alignée, épaisseur courante ne prouvent rien : un décalage de 10 cm y ressemble.
+4. **Mur corrigé** (598 corrections de 1 à 5 cm) : 0 réunie avant, 367 après ; aucun mur ni aucune surface du plan ne bouge d'un millimètre, aucune pièce fausse.
+Un scan d'une seule pièce : 650 plans identiques à l'octet près, avant et après.
+
+**Après le juge (02/01/2027).** 35 gestes croisés avec 14 corrections, puis mélangés, tirage neuf (graine 70000), avant → après :
+
+| Défaut | Avant | Après | Comment |
+|---|---|---|---|
+| Porte glissée de 30 ou 80 cm : la pièce neuve la suivait | 312 sur 312 | 0 | `suiteDuMurCorrige` ignore la porte qui n'a gardé sa distance à aucun bout de son mur |
+| Porte changée en passage ou fenêtre : deux baies l'une sur l'autre ; retirée : elle revenait | 312 ; 162 | 0 ; 0 | `memeBaie` sans type ni largeur, comparée aussi à ce que l'iPhone avait rendu |
+| Canapé revu par la porte : doublé | toujours | jamais | un meuble qui tombe dans une pièce du plan n'entre pas |
+| Un mur dessiné deux fois, à moins de 6 cm | 14 logements | 0 | `memeTrait` : à côté ; de même à moins de 25 cm d'un mur du plan (cloison coupée, un seul morceau poussé) |
+| Prise poussée là où le mur neuf arrive | 1 à 11 cm | 0 | `prisesTenues` |
+| 598 mélanges de 3 à 5 gestes | 473 réunis, dont 177 avec une faute | 480 réunis, aucune faute | |
+
+**La preuve, sans rivale.** Une porte seule qui tire la pièce de plus de 10 cm, sans mur revu pour le dire aussi, ne compte plus : à côté, même sans saut ni doute (`recaler`). Et sous le doute, la pièce glissée d'une porte du plan à l'autre ne doit pas s'y prouver aussi bien (`sansRivale`). Sans doute : placard près de la porte, 22 sur 60 de travers de 15 à 30 cm avant, 0 après ; les autres logements, 595 réunis sur 599 contre 600 sur 600. Le grand tableau (graine 2710000) : 300, 300 et 299 justes inchangés jusqu'à 3 cm et 0,8°, 290 → 287 à 6 cm et 1,5°, 217 → 208 à 10 cm et 3°. Sous le doute, 8 000 pièces : 57 fausses → 12 ; décalées juste d'une porte : 102 fausses sur 600 → 6. Ce que cela coûte : rien n'a bougé, 1 153 bonnes réunions → 1 082 sur 2 000 ; saut de 10 à 25 cm, 912 → 761.
+Un scan d'une seule pièce : 2 640 plans identiques, avant et après.
+**Ne se voit toujours pas** : un saut qui compense juste l'écart entre le placard et la porte, et une porte voisine jamais scannée du couloir. Une cloison poussée après qu'on a dessiné une pièce contre elle (les façades se coupent et changent de nom) : `mursDeplaces` ne la voit pas, et le scan suivant la remet où il l'a lue (1 cas sur 6 384).
+
+**Reste** : 1. Lire `raccord.origine.faits` au prochain relevé du patron : si chaque `trou` suit un `relief`, c'est nous, et la durée dit quoi régler. 2. Grande baie sans porte : trouver la preuve de travers qui lui manque. 3. Façades décalées de 4 à 10 cm : la cloison corrigée ne se coupe pas d'un éclat, la pièce va à côté.

@@ -34,6 +34,7 @@ import type {
   SurfaceData,
 } from 'react-native-room-scan';
 import { toSegment, type Pt } from './floorplan';
+import { memePlace } from './nomsDesScans';
 
 /** Deux points du chemin gardés sont au moins à cette distance (m). */
 const PAS = 0.15;
@@ -292,11 +293,29 @@ export function sansCeQuOnAVuParLaPorte(r: ScanResult): {
   }
   const surf = (l?: SurfaceData[]) => l?.filter(s => garde.has(s.id));
   const obj = (l?: ObjectData[]) => l?.filter(o => meublesVus.has(o));
+  /*
+    LES SCANS AUSSI : le plan repart d'eux (voir `reunionSure`), et la chambre
+    aperçue par la porte y serait revenue. L'iPhone a pu la rebaptiser : là où
+    il l'a rendue, c'est la même.
+  */
+  const jetees = surfaces.filter(s => !garde.has(s.id));
+  const pareille = (s: SurfaceData) => (t: SurfaceData) =>
+    (s.type === 'wall') === (t.type === 'wall') && memePlace(s, t) !== null;
+  const gardees = surfaces.filter(s => garde.has(s.id));
+  const scans = r.scans?.map(l =>
+    l.filter(
+      s =>
+        garde.has(s.id) ||
+        !jetees.some(t => t.id === s.id || pareille(s)(t)) ||
+        (!jetees.some(t => t.id === s.id) && gardees.some(pareille(s))),
+    ),
+  );
   return {
     releve: {
       ...r,
       ...(portesVersNonReleve.length > 0 ? { portesVersNonReleve } : {}),
       surfaces: surf(r.surfaces),
+      ...(scans ? { scans } : {}),
       objects: obj(r.objects),
       rooms: r.rooms?.map(x => ({
         ...x,

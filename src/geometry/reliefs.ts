@@ -193,6 +193,7 @@ const POURQUOI: Record<string, string> = {
   images: 'la caméra ralentissait',
   memoire: 'la mémoire manquait',
   relances: 'trop de reprises',
+  raccord: 'l’iPhone bougeait trop pour l’allumer sans perdre sa place',
   ecrase: 'RoomPlan l’a repris à chaque fois',
   panne: 'la session était tombée',
   plantage: 'l’app s’était fermée pendant un scan',

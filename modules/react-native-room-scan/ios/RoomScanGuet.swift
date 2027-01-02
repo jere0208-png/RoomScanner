@@ -35,6 +35,15 @@ final class GuetDuMonde {
     t.resume()
   }
 
+  /// Peut-on relancer ARKit sans cacher un saut de l'origine ? Toujours, quand on ne guette pas.
+  var tranquille: Bool { actif ? file.sync { suite?.tranquille ?? true } : true }
+
+  /// Nous allons relancer ARKit, et pourquoi.
+  func noter(_ quoi: SuiteDuMonde.Fait) {
+    guard actif else { return }
+    file.async { [weak self] in self?.suite?.noter(quoi) }
+  }
+
   /// Ce qu'il a vu ; `nil` : il ne guettait pas.
   func arreter() -> SuiteDuMonde? {
     guard let t = minuterie else { return nil }

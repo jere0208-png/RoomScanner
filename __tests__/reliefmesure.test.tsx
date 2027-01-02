@@ -149,7 +149,7 @@ describe('le natif demande le relief', () => {
     for (const horsMots of ['lu', 'prise']) mots.delete(horsMots);
     expect([...mots].sort()).toEqual([
       'appareil', 'attente', 'chaleur', 'configuration', 'court', 'depart', 'ecrase', 'fin', 'image', 'images',
-      'inconnue', 'ios', 'memoire', 'muet', 'muetRoomPlan', 'panne', 'perdu', 'plantage', 'refuse', 'relances',
+      'inconnue', 'ios', 'memoire', 'muet', 'muetRoomPlan', 'panne', 'perdu', 'plantage', 'raccord', 'refuse', 'relances',
       'repris', 'sansSuivi', 'suivi',
     ]);
     const dits = [...mots].map((mot) => {

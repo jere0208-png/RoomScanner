@@ -151,6 +151,22 @@ do {
   verifier("l'iPhone chauffe : retiré", m.battre(vu(true, .normal, chaleur: 2)) == .retirer)
   m.commencer(notre: false)
   verifier("refroidi, le passage suivant le rallume", m.battre(vu(false, .normal)) == .allumer)
+
+  // Une pièce de plus, la main qui bouge : ni maillage ni profondeur avant qu'elle se pose ; éteindre, toujours.
+  var p = RegleDuRelief()
+  p.commencer(notre: false)
+  func mouvant(_ relief: Bool, _ profondeur: Bool, _ occupe: Bool, chaleur: Int = 0) -> RegleDuRelief.Vu {
+    var v = vu(relief, .normal, chaleur: chaleur)
+    (v.profondeur, v.ancres, v.occupe) = (profondeur, 3, occupe)
+    return v
+  }
+  var tot = false
+  for _ in 0..<20 where p.battre(mouvant(false, false, true)) != .rien { tot = true }
+  verifier("raccord : la main bouge, on ne relance pas", !tot && p.pourquoi == "raccord" && p.relances == 0)
+  verifier("raccord : elle se pose, on allume", p.battre(mouvant(false, false, false)) == .allumer)
+  for _ in 0..<20 where p.battre(mouvant(true, false, true)) != .rien { tot = true }
+  verifier("raccord : la profondeur attend aussi", !tot && p.battre(mouvant(true, false, false)) == .demanderLaProfondeur)
+  verifier("raccord : trop chaud, on éteint sans attendre", p.battre(mouvant(true, true, true, chaleur: 2)) == .retirer)
 }
 
 do {

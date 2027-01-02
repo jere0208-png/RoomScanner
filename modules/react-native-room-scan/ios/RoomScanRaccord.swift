@@ -104,40 +104,67 @@ struct Regard {
  L'ORIGINE A-T-ELLE BOUGÉ ? RoomPlan peut la déplacer en partant, ou ARKit
  repartir de zéro, sans le dire : la pièce se poserait de travers. Une main
  continue son geste d'une image à la suivante, l'origine, elle, saute. Le
- premier regard est pris juste AVANT de lancer RoomPlan. Au moindre doute, ce
- scan a son monde à lui, et la pièce va à côté, comme avant.
+ premier regard est pris juste AVANT de lancer RoomPlan.
+
+ TROIS RÉPONSES. Les images se suivent et la place saute : c'est l'origine, ce
+ scan a son monde à lui et la pièce va à côté (`raison`). Il a manqué des
+ images pendant que la main bougeait : rien ne dit qui a bougé, alors c'est au
+ plan de le prouver, par deux murs ou portes revus qui se croisent, sinon à
+ côté (`doute`, voir `placeProuvee` dans `geometry/passagesRecales`). Le reste :
+ même origine.
  */
 struct SuiteDuMonde {
   /// `zero` : ARKit repart, ou se cherche. `trou` : trop longtemps sans image pour en répondre.
   enum Raison: String { case saut, tour, trou, zero }
+  /// Ce qui arrive en route, pour le diagnostic : nos relances d'ARKit, et ce qui a fait douter.
+  enum Fait: String { case relief, profondeur, retrait, saut, tour, trou }
 
   /// Ce qu'une main n'explique pas d'une image à l'autre (m).
   static let PAS: Float = 0.1
-  /// Le scan lancé, ARKit se corrige encore de quelques centimètres ; en deçà, le plan remet la pièce en place.
+  /// Le scan lancé, ARKit se corrige encore de quelques centimètres ; au-delà, l'origine a sauté.
   static let PAS_ENSUITE: Float = 0.25
   static let DEPART = 5.0
   static let TOUR: Float = 6 * .pi / 180
-  /// La caméra peut manquer quelques images quand RoomPlan la prend ; au-delà, on ne répond plus de rien.
-  static let TROU = 1.0
+  /// Plus long que trois images : on ne sait plus ce que la main a fait.
+  static let MANQUE: Float = 0.1
+  /// La caméra peut manquer un moment quand RoomPlan la prend ; au-delà, même le plan ne répond plus de rien.
+  static let TROU = 3.0
   /// Un geste se prolonge sans changer d'allure pendant ce temps-là.
   private static let ELAN: Float = 0.3
+  /// Une main posée (m/s, rad/s) : quelques images perdues n'y cachent rien.
+  private static let POSEE: (pas: Float, tour: Float) = (0.25, 15 * .pi / 180)
+  /// Le diagnostic n'en garde pas plus.
+  private static let FAITS_MAX = 24
 
   private(set) var raison: Raison?
+  private(set) var doute = false
   /// Les plus grands écarts vus, pour le diagnostic (m, radians, s).
   private(set) var saut: Float = 0
   private(set) var tour: Float = 0
   private(set) var trou = 0.0
   private(set) var duree = 0.0
+  /// Quand (s), quoi, combien (cm, degrés, dixièmes de seconde).
+  private(set) var faits: [(a: Double, quoi: Fait, vaut: Int)] = []
   /// RoomPlan est installé : les images se suivent de nouveau. D'ici là, la personne vise encore la porte.
   var installe: Bool { suivies >= 10 }
+  /// Le moment de relancer ARKit s'il le faut : les images arrivent, et la main ne bouge presque pas.
+  var tranquille: Bool { raison != nil || (installe && posees >= 10) }
   private var suivies = 0
+  private var posees = 0
   private let debut: Double
   private var avant: Regard
   private var allure: (pas: SIMD3<Float>, tour: Float)?
+  private var manquait = false
 
   init(_ r: Regard) {
     avant = r
     debut = r.t
+  }
+
+  /// Nous relançons ARKit : la date, pour la comparer aux trous.
+  mutating func noter(_ quoi: Fait, _ vaut: Int = 0) {
+    guard faits.count < Self.FAITS_MAX else { return }
+    faits.append((duree, quoi, vaut))
   }
 
   mutating func lire(_ etat: FilDuRetour.Etat, _ regard: Regard?) {
@@ -151,34 +178,63 @@ struct SuiteDuMonde {
     trou = max(trou, Double(dt))
     duree = r.t - debut
     let (pas, angle) = (r.place - avant.place, r.tour(depuis: avant))
+    /*
+      AU MIEUX, AU PIRE. Un trou court : le geste a continué, c'est à lui qu'on
+      compare. Plus long, la main a pu s'arrêter ou continuer : pour douter, on
+      prend le pire des deux, sinon un saut se cache dans le geste d'en face.
+    */
     var (loin, tourne) = (simd_length(pas), abs(angle))
-    if let a = allure, dt < Self.ELAN {
-      loin = min(loin, simd_length(pas - a.pas * dt))
-      tourne = min(tourne, abs(angle - a.tour * dt))
+    var (auPire, tourneAuPire) = (loin, tourne)
+    if let a = allure {
+      let (suite, suiteDuTour) = (simd_length(pas - a.pas * dt), abs(angle - a.tour * dt))
+      if dt < Self.ELAN {
+        (auPire, tourneAuPire) = (suite, suiteDuTour)
+        (loin, tourne) = (min(loin, suite), min(tourne, suiteDuTour))
+      } else {
+        (auPire, tourneAuPire) = (max(loin, suite), max(tourne, suiteDuTour))
+      }
     }
     saut = max(saut, loin)
     tour = max(tour, tourne)
-    // Sans image un moment, celui qui vise la porte a pu faire un petit geste.
-    let permis = (duree < Self.DEPART ? Self.PAS : Self.PAS_ENSUITE) + 0.15 * max(0, dt - 0.1)
+    let (cm, degres) = (Int((auPire * 100).rounded()), Int((tourneAuPire * 180 / .pi).rounded()))
+    let permis = duree < Self.DEPART ? Self.PAS : Self.PAS_ENSUITE
     if Double(dt) > Self.TROU {
       raison = .trou
-    } else if loin > permis {
-      raison = .saut
-    } else if tourne > Self.TOUR {
-      raison = .tour
+      noter(.trou, Int((dt * 10).rounded()))
+    } else if dt > Self.MANQUE {
+      noter(.trou, Int((dt * 10).rounded()))
+      // Au départ, celui qui vise la porte a pu faire un petit geste.
+      let geste = Self.PAS + (duree < Self.DEPART ? 0.15 * (dt - Self.MANQUE) : 0)
+      if dt > 1 || auPire > geste || tourneAuPire > Self.TOUR {
+        doute = true
+        if auPire > geste { noter(.saut, cm) }
+        if tourneAuPire > Self.TOUR { noter(.tour, degres) }
+      }
+    } else if loin > permis || tourne > Self.TOUR {
+      noter(loin > permis ? .saut : .tour, loin > permis ? cm : degres)
+      // La première image après un trou : on ne connaît pas encore l'allure de la main.
+      if manquait { doute = true } else { raison = loin > permis ? .saut : .tour }
+    } else if loin > Self.PAS {
+      doute = true
+      noter(.saut, cm)
     }
-    suivies = dt < 0.1 ? suivies + 1 : 0
+    suivies = dt < Self.MANQUE ? suivies + 1 : 0
+    let posee = dt < Self.MANQUE && simd_length(pas) < Self.POSEE.pas * dt && abs(angle) < Self.POSEE.tour * dt
+    posees = posee ? posees + 1 : 0
+    manquait = dt > Self.MANQUE
     allure = dt < Self.ELAN ? (pas / dt, angle / dt) : nil
     avant = r
   }
 
-  /// Des nombres : ni mur, ni position.
+  /// Des nombres et des mots : ni mur, ni position.
   func enNombres() -> [String: Any] {
     var out: [String: Any] = [
       "saut": Int((saut * 100).rounded()), "tour": Int((tour * 180 / .pi).rounded()),
       "trou": (trou * 10).rounded() / 10, "duree": Int(duree.rounded()),
     ]
     if let r = raison { out["raison"] = r.rawValue }
+    if doute { out["doute"] = true }
+    if !faits.isEmpty { out["faits"] = faits.map { ["a": ($0.a * 10).rounded() / 10, "quoi": $0.quoi.rawValue, "vaut": $0.vaut] as [String: Any] } }
     return out
   }
 }
