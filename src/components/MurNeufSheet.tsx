@@ -37,7 +37,8 @@ import {
   type SaisieMurNeuf,
   type WallSeg,
 } from '../geometry/floorplan';
-import { ficheDe, estRond, modeleDe } from '../geometry/modelesOuvertures';
+import { estRond, modeleDe } from '../geometry/modelesOuvertures';
+import { typeDeMenuiserie } from '../geometry/menuiseries';
 import { hauteurMaxDe, largeurMaxDe, largeursProposees, motDuMaximum, type LargeurProposee } from '../geometry/placeDesOuvertures';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import {
@@ -771,7 +772,8 @@ export function OuvertureSheet({
       onClose={onClose}
       entete={
         <EnTeteFenetre
-          titre={modele ? ficheDe(modele).nomLong : 'Ses mesures'}
+          // Le nom du bandeau et du carnet : une double à galandage perdait son « double » ici.
+          titre={ouverture ? typeDeMenuiserie(ouverture, sol) : 'Ses mesures'}
           // Le catalogue vient de dire « réglé à vos mesures » : ici, ce qu'on peut faire.
           sousTitre={neuve ? (aDire && aDire !== trop ? aDire : 'Changez les mesures si besoin.') : 'Ses mesures, au mètre, d’une face à l’autre.'}
         />

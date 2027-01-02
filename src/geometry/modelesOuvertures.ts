@@ -134,13 +134,17 @@ export const glisse = (o: Pick<WallSeg, 'type' | 'modele' | 'garage' | 'placard'
 /**
  * DEUX VANTAUX, OU UN — la double porte coulissante du patron. Une battante le
  * porte sur elle (`vantaux`) ; un modèle du catalogue en a deux aussi dès qu'un
- * seul dépasserait un mètre, ou 1,30 m s'il coulisse.
+ * seul dépasserait un mètre, ou 1,30 m s'il coulisse. Sous 1,05 m, une porte qui
+ * glisse n'en a qu'un : la porte double devenue « À galandage » et ramenée à 83
+ * s'appelait encore « Porte double à galandage », avec deux panneaux de 40.
  */
+export const LARGEUR_D_UN_VANTAIL = 1.05;
 export const aDeuxVantaux = (o: Pick<WallSeg, 'type' | 'modele' | 'garage' | 'placard' | 'vantaux' | 'a' | 'b'>): boolean =>
   o.type === 'door' &&
   !o.garage &&
   !o.placard &&
-  (o.vantaux === 2 || (!!o.modele && Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) > (glisse(o) ? PANNEAU_MAX + 0.01 : 1.05)));
+  ((o.vantaux === 2 && (!glisse(o) || Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) > LARGEUR_D_UN_VANTAIL)) ||
+    (!!o.modele && Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z) > (glisse(o) ? PANNEAU_MAX + 0.01 : LARGEUR_D_UN_VANTAIL)));
 
 /** Le nom complet d'une ouverture : bandeau, élévation, carnet. */
 export function nomDuModele(o: WallSeg, sol = 0): string {
