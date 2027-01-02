@@ -976,12 +976,23 @@ export function wallQuads(walls: WallSeg[], t?: number): Map<string, WallQuad> {
       const hb = off(B.wallId, B.end === 'a' ? -1 : 1);
       const pa = { x: P.x + na.x * ha, z: P.z + na.z * ha };
       const pb = { x: P.x - nb.x * hb, z: P.z - nb.z * hb };
-      let X = lineCross(pa, A.dir, pb, B.dir);
-      // Murs alignés (secteur plat ou replié) : pas d'onglet, on reste au bord.
-      if (!X) X = pa;
+      const croise = lineCross(pa, A.dir, pb, B.dir);
+      // Murs repliés l'un sur l'autre : pas d'onglet, on reste au bord.
+      let X = croise ?? pa;
       // Angle très aigu : l'onglet part à l'infini, on l'écrête.
       const d = Math.hypot(X.x - P.x, X.z - P.z);
       const maxOut = plusEpais * 3;
+      /*
+        BOUT À BOUT, DEUX ÉPAISSEURS SE RACCORDENT PAR UN RESSAUT — 02/01/2027 : une
+        pièce accolée à la moitié d'un mur droit en amincissait un bout ; les deux
+        prenaient le même coin, et la face de l'autre partait de biais. Alignés ou
+        presque, chacun garde la sienne jusqu'au nœud.
+      */
+      if (A !== B && A.dir.x * B.dir.x + A.dir.z * B.dir.z < 0 && (!croise || d > maxOut)) {
+        corner(A.wallId, A.end, A.end === 'a' ? 1 : -1, pa);
+        corner(B.wallId, B.end, B.end === 'a' ? -1 : 1, pb);
+        continue;
+      }
       if (d > maxOut) {
         X = {
           x: P.x + ((X.x - P.x) / d) * maxOut,
@@ -1084,7 +1095,7 @@ export function jonctionsDetaillees(
   }
   const out: { poly: Pt[]; nature: NatureMur | null; p: Pt }[] = [];
   for (const n of noeuds.values()) {
-    if (n.bras < 3) continue;
+    if (n.bras < 2) continue;
     const tries = n.coins
       .map((c) => ({ c, ang: Math.atan2(c.z - n.p.z, c.x - n.p.x) }))
       .sort((u, v) => u.ang - v.ang);
@@ -1092,7 +1103,9 @@ export function jonctionsDetaillees(
     for (const { c } of tries) {
       if (!poly.some((d) => Math.hypot(d.x - c.x, d.z - c.z) < 1e-6)) poly.push(c);
     }
-    if (poly.length >= 3) out.push({ poly, nature: n.natures.size === 1 ? [...n.natures][0] : null, p: n.p });
+    // Deux murs partagent leurs coins ; presque alignés et d'épaisseurs différentes, ils laissent un coin à remplir.
+    const aire = Math.abs(poly.reduce((t, c, i) => t + c.x * poly[(i + 1) % poly.length].z - c.z * poly[(i + 1) % poly.length].x, 0)) / 2;
+    if (poly.length >= 3 && (n.bras > 2 || aire > 1e-6)) out.push({ poly, nature: n.natures.size === 1 ? [...n.natures][0] : null, p: n.p });
   }
   return out;
 }
