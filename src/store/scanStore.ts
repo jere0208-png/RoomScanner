@@ -12190,10 +12190,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
 
     finalizeMerge: (livre) => {
       // D'abord, chaque pièce à sa place ; et si la réunion devait en perdre une, la nouvelle se pose à côté.
-      const { r, aCote, coins } = reunionSure(livre);
+      const { r, aCote: seule, coins } = reunionSure(livre);
       const st = get();
       const n = st.niveauCourant;
-      if (aCote) {
+      if (seule) {
         empilerUnReleve(r, n, true);
         get().ecrireBrouillon();
         return;
