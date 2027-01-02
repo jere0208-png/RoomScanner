@@ -137,16 +137,16 @@ describe('le métré et les menuiseries', () => {
   it('partagent une feuille quand le logement est petit', () => {
     const scan = dossier(4, 2);
     const s = sommaireDuDossier(scan as never, false, { metre: true });
-    expect(s.map((f) => f.titre)).toEqual(['Plan coté', 'Métré et menuiseries']);
-    expect(resumeDuDossier(s)).toBe('Plan, métré, carnet des menuiseries');
+    expect(s.map((f) => f.titre)).toEqual(['Plan coté', 'Métré, portes et fenêtres']);
+    expect(resumeDuDossier(s)).toBe('Plan, métré, portes et fenêtres');
     const f = feuilles(buildScanPdf(scan as never, false, { metre: true }))[1];
-    for (const mot of ['Total', 'Menuiseries', 'F1', 'F4', 'Chambre 4']) expect(f.map((m) => m.mot)).toContain(mot);
+    for (const mot of ['Total', 'Portes et fenêtres', 'F1', 'F4', 'Chambre 4']) expect(f.map((m) => m.mot)).toContain(mot);
     // Rien dans le cartouche, qui monte à 96 pt.
     expect(Math.min(...f.filter((m) => /^F\d$|tableau/.test(m.mot)).map((m) => m.y))).toBeGreaterThan(100);
   });
   it('et gardent la leur quand il est grand', () => {
     const s = sommaireDuDossier(dossier(16, 4) as never, false, { metre: true });
-    expect(s.map((f) => f.titre)).toEqual(['Plan coté', 'Métré', 'Menuiseries']);
+    expect(s.map((f) => f.titre)).toEqual(['Plan coté', 'Métré', 'Portes et fenêtres']);
   });
 });
 

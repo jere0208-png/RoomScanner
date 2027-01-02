@@ -113,7 +113,7 @@ export interface ElecPlan {
 export function planRoutes(
   walls: WallSeg[],
   /** Cuisines ouvertes marquées (`marquerCuisines`) : les circuits en dépendent. */
-  rooms: { id: string; name: string; kind?: RoomKind | null; equipeeCuisine?: boolean }[],
+  rooms: { id: string; name: string; nomDeMaison?: string; kind?: RoomKind | null; equipeeCuisine?: boolean }[],
   parts: RoomPart[],
   fixtures: Fixture[],
   placement: Map<string, string>,
@@ -146,13 +146,14 @@ export function planRoutes(
   if (!pose) return null;
 
   const pieceDe = (f: Fixture) => rooms.find((r) => r.id === placement.get(f.id));
+  const nommee = (r?: { name: string; nomDeMaison?: string }) => r?.nomDeMaison ?? r?.name;
   const circuits = planCircuits(
     fixtures,
-    (f) => pieceDe(f)?.name ?? '',
+    (f) => nommee(pieceDe(f)) ?? '',
     (f) => priseDeCuisine(f, pieceDe(f)),
     (f) => pieceDe(f)?.id,
     ceiling,
-    (id) => rooms.find((r) => r.id === id)?.name,
+    (id) => nommee(rooms.find((r) => r.id === id)),
     nombreDePrincipales(rooms),
     surfaceDesPieces(rooms.map((r) => ({ ...r, area: parts.find((p) => p.roomId === r.id)?.surface?.area ?? 0 }))),
     reperes,

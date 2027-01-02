@@ -10,7 +10,7 @@ import { organesDuTableau, RANGEES_MAX } from './coffret';
 import { pullSchedule } from './conduits';
 import { planRoutes } from './elecplan';
 import { implanter, type TableauExistant } from './existant';
-import { filtrerAuNiveau, niveauxPresents, roomParts, type RoomPart, type WallSeg } from './floorplan';
+import { filtrerAuNiveau, niveauxPresents, nomsDansLaMaison, roomParts, type RoomPart, type WallSeg } from './floorplan';
 import {
   avecEauRelevee,
   checkElectrical,
@@ -64,6 +64,7 @@ export function placerAuxNiveaux(
     );
     return { parts, entrees, placement: fixturePlacement(fixtures, walls, entrees) };
   }
+  const noms = nomsDansLaMaison(rooms);
   const parts: RoomPart[] = [];
   const entrees: RoomInput[] = [];
   const placement = new Map<string, string>();
@@ -83,7 +84,7 @@ export function placerAuxNiveaux(
       rooms,
     );
     parts.push(...p);
-    entrees.push(...e);
+    entrees.push(...e.map((r) => ({ ...r, nomDeMaison: noms.get(r.id) })));
     for (const [k, v] of fixturePlacement(x.fixtures, x.walls, e)) placement.set(k, v);
   }
   return { parts, entrees, placement };
@@ -182,6 +183,8 @@ export function constatsDuLogement(tout: {
   // Rien de posé dans la maison : la norme n'a encore rien à en dire.
   if (fixtures.length + ceiling.length === 0) return [];
   const logement = { ...logementEntier(piecesComprises(walls, rooms, objects), fixtures, ceiling), rangees: rangeesDuTableau(tout) };
+  // Deux « Salle de bains : liaison équipotentielle » à deux étages : chacune dit le sien.
+  const noms = nomsDansLaMaison(rooms);
   const dits = new Set<string>();
   const constats = niveauxPresents(walls, rooms)
     .sort((a, b) => a - b)
@@ -191,7 +194,7 @@ export function constatsDuLogement(tout: {
       const entrees = avecEauRelevee(roomInputsOf(nommees, roomParts(x.walls, nommees), x.objects, rooms), x.objects);
       const placement = fixturePlacement(x.fixtures, x.walls, entrees);
       return checkElectrical(
-        entrees,
+        entrees.map((r) => ({ ...r, name: noms.get(r.id) ?? r.name })),
         x.fixtures,
         wallToRooms(entrees),
         placement,

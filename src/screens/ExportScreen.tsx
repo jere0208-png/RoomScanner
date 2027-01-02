@@ -43,6 +43,7 @@ import {
   filtrerAuNiveau,
   niveauxPresents,
   nomDuNiveau,
+  nomsDansLaMaison,
   roomParts,
   segLength,
 } from '../geometry/floorplan';
@@ -463,7 +464,7 @@ const styles = getStyles(c);
           nom: scanName,
           fixtures: toutLAppareillage,
           ceiling: toutLePlafond,
-          roomNames: Object.fromEntries(toutesLesPieces.map((r) => [r.id, r.name])),
+          roomNames: Object.fromEntries(nomsDansLaMaison(toutesLesPieces)),
           deviceNames: new Map(
             niveaux.flatMap((nv) => {
               const x = filtrerAuNiveau(
@@ -476,7 +477,7 @@ const styles = getStyles(c);
                   x.fixtures,
                   x.walls,
                   fixturePlacement(x.fixtures, x.walls, roomInputsOf(x.rooms, p)),
-                  Object.fromEntries(x.rooms.map((r) => [r.id, r.name])),
+                  Object.fromEntries(nomsDansLaMaison(toutesLesPieces)),
                   new Map(p.map((q) => [q.roomId, q.labelAt])),
                   north,
                   plansDeTravailParMur(x.walls, marquerCuisines(x.rooms, p, x.objects, toutesLesPieces), x.objects),

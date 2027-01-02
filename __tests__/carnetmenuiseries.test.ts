@@ -52,6 +52,6 @@ it('le dossier avec métré porte la feuille des menuiseries', () => {
   );
   let s = '';
   for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
-  expect(s).toContain('(Menuiseries)');
+  expect(s).toContain('(Portes et fenêtres)');
   expect(s).toContain('(F1)');
 });

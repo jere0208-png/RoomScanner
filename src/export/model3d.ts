@@ -64,7 +64,7 @@ function groupOf(face: Face3D & { piece?: string }): string {
   // Le sol d'une pièce dans son groupe à elle — manque proposé par l'agent
   // testeur PLAN 3D : dans Blender, « Sols — Séjour » se masque seul.
   if (face.isFloor) return face.piece ? `Sols — ${face.piece}` : 'Sols';
-  if (face.menuiserie) return 'Menuiseries';
+  if (face.menuiserie) return 'Portes et fenêtres';
   if (face.meuble || face.ownerId) return 'Meubles';
   if (face.appareil) return 'Appareillage';
   return 'Murs';

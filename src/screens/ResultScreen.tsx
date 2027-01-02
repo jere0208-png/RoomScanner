@@ -257,7 +257,7 @@ import { TableauFiniSheet } from '../components/TableauFiniSheet';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { circuitsDuLogement, piecesComprises } from '../geometry/tableauFini';
 import { buildMaterialPdf, materialFilename, toBase64 } from '../export/pdf';
-import { buildMetreCsv, metreFilename, type RoomMetre } from '../export/csv';
+import { buildMetreCsv, metreFilename, meublesDuMetre, type RoomMetre } from '../export/csv';
 import { piecesAPlacer } from '../geometry/accroche';
 import { rectangleDe } from '../geometry/retailler';
 import { mentionProvisoire } from '../ui/pieceACote';
@@ -3112,13 +3112,15 @@ export function ResultScreen() {
       });
       await RoomScan.shareText(
         // Sans le mode Électricité, le fichier s'arrête au métré des pièces.
+        // Le fichier ouvert dit son niveau : ses pièces et ses meubles ne sont que les siens.
         buildMetreCsv(
-          scanName,
+          niveaux.length > 1 ? `${scanName} — ${nomDuNiveau(niveauCourant)}` : scanName,
           metre,
           modeElec ? list : null,
           // Le bordereau, ruban LED compris (revue « Fatou »).
           modeElec ? (maison ? maison.buy : buy) : null,
           !!maison,
+          meublesDuMetre(objects, walls, rooms, parts),
         ),
         // Un niveau parmi plusieurs se dit dans le nom (revue « Sébastien » :
         // les deux niveaux sortaient sous le même nom de fichier) — écrit
@@ -3151,7 +3153,7 @@ export function ResultScreen() {
       await RoomScan.shareText(
         // L'appareillage et le plafond (rubans LED compris) en mode Électricité,
         // là où ils existent : l'écran et le PDF les taisent ailleurs.
-        buildDxf({ walls, openings, rooms, fixtures: modeElec ? fixtures : [], objects, ceiling: modeElec ? ceiling : [] }),
+        buildDxf({ walls, openings, rooms, fixtures: modeElec ? fixtures : [], objects: avecSonNom(objects, solDesMurs(walls), rooms), ceiling: modeElec ? ceiling : [] }),
         // Le niveau s'écrit comme au PDF et au tableur (voir `nomDeFichier`).
         dxfFilename(scanName, niveaux.length > 1 ? nomDuNiveau(niveauCourant) : undefined),
       );

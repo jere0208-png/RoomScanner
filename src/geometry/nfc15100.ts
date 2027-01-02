@@ -991,6 +991,8 @@ export interface RoomInput {
   name: string;
   kind?: RoomKind | null;
   area: number;
+  /** Son nom parmi toutes les pièces de la maison, pour les circuits (`nomsDansLaMaison`). */
+  nomDeMaison?: string;
   /** Identifiants des murs qui bordent la pièce. */
   wallIds: string[];
   /** Contour au sol : c'est lui qui dit dans quelle pièce tombe un appareil. */
@@ -2455,8 +2457,17 @@ export function planCircuits(
       if (!liste.includes(h.roomId)) liste.push(h.roomId);
       vus.set(nom, liste);
     }
+    // Le numéro libre : « Chambre 2 » est peut-être déjà le nom d'une autre pièce.
+    const pris = new Set(vus.keys());
     for (const [nom, ids] of vus) {
-      ids.forEach((id, i) => suffixe.set(id, i === 0 ? nom : `${nom} ${i + 1}`));
+      let k = 1;
+      ids.forEach((id, i) => {
+        if (i === 0) return void suffixe.set(id, nom);
+        do k += 1;
+        while (pris.has(`${nom} ${k}`));
+        pris.add(`${nom} ${k}`);
+        suffixe.set(id, `${nom} ${k}`);
+      });
     }
   }
   const nomDe = (f: Fixture) => {
@@ -3229,7 +3240,8 @@ export function materialList(
     pièce du mur : la prise est bien à acheter avec la cuisine.
   */
   const pieceDuCircuit = (f: Fixture) => (placement ? roomById.get(placement.get(f.id) ?? '') : firstRoom(f));
-  const nameOf = (f: Fixture) => pieceDuCircuit(f)?.name || 'Hors pièce';
+  const nommee = (r?: RoomInput) => r?.nomDeMaison ?? r?.name;
+  const nameOf = (f: Fixture) => nommee(pieceDuCircuit(f)) || 'Hors pièce';
   const isKitchen = (f: Fixture) => priseDeCuisine(f, pieceDuCircuit(f));
 
   const byRoom: RoomMaterial[] = rooms.map((r) => {
@@ -3268,7 +3280,7 @@ export function materialList(
     isKitchen,
     (f) => pieceDuCircuit(f)?.id,
     ceiling,
-    (id) => roomById.get(id)?.name,
+    (id) => nommee(roomById.get(id)),
     nombreDePrincipales(rooms),
     surface,
     contexte?.reperes,

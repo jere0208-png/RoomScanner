@@ -86,8 +86,8 @@ import {
 import type { TraceGaine } from '../geometry/routing';
 import { posesDesVolets, traitsDuVolet, voletsDesCotes } from '../geometry/volets';
 import { dessinDesNatures, renduNature, seDistingue, tracesDesGardeCorps } from '../geometry/natureMurs';
-import { carnetDesMenuiseries } from '../geometry/menuiseries';
-import { aDeuxVantaux, bat, nomDuModele, panneauxDe, placardBattant, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { carnetDesMenuiseries, typeDeMenuiserie } from '../geometry/menuiseries';
+import { aDeuxVantaux, bat, panneauxDe, placardBattant, traitsCoulissants } from '../geometry/modelesOuvertures';
 import type { ObjectData } from 'react-native-room-scan';
 import {
   faceX,
@@ -4899,7 +4899,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const o = openings.find((x) => x.id === id);
     return {
       cle: `baie:${id}`,
-      libelle: !o ? 'Ouverture' : nomDuModele(o, murPorteurDe(o, walls).sol),
+      // Le nom du bandeau : une fenêtre scannée y devenait « à deux battants », ce que personne n'a vu.
+      libelle: !o ? 'Ouverture' : typeDeMenuiserie(o, murPorteurDe(o, walls).sol),
       // Ses mesures, comme un meuble : « Porte », dessous, aurait redit « Porte ».
       genre: o ? `${segLength(o).toFixed(2)} × ${o.height.toFixed(2)} m`.replace(/\./g, ',') : 'Ouverture',
       icone: (

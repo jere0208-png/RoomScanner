@@ -3002,7 +3002,7 @@ function planPage(
       const cotesDePose = !extra?.hideLegend && !extra?.hideCotesPose && (ctx.ceiling?.length ?? 0) > 0;
       if (cotesDePose) lignesPlan.push({ texte: 'Cote d’appareil, en centimètres', echantillon: { texte: '110', couleur: SKY } });
       if (ctx.reperesMenuiseries && !extra?.overlay && ctx.openings.length > 0) {
-        lignesPlan.push({ texte: 'Repère de menuiserie (carnet)', echantillon: { texte: 'F1', couleur: BLEU_REPERE, cerne: true } });
+        lignesPlan.push({ texte: 'Repère d’une porte, d’une fenêtre', echantillon: { texte: 'F1', couleur: BLEU_REPERE, cerne: true } });
       }
       if (lignesPlan.length > 0) seconde.push({ titre: 'REPÈRES', teinte: SKY, lignes: lignesPlan });
     }
@@ -4175,6 +4175,13 @@ function planPage(
           const ny = Math.max(b.y, Math.min(c.y, b.y + b.h));
           return Math.hypot(nx - c.x, ny - c.y) < c.r;
         });
+      /** De combien une boîte mord sur les symboles, en points. */
+      const couvertDe = (b: Boite) =>
+        disquesSymboles.reduce((t, c) => {
+          const nx = Math.max(b.x, Math.min(c.x, b.x + b.w));
+          const ny = Math.max(b.y, Math.min(c.y, b.y + b.h));
+          return t + Math.max(0, c.r - Math.hypot(nx - c.x, ny - c.y));
+        }, 0);
       for (const part of parts) {
         if (!part.surface) continue;
         const cp = px(part.labelAt);
@@ -4308,14 +4315,7 @@ function planPage(
             // Tout se paie ici, rien n'est exclu : un mot voisin, le bord de la
             // pièce, et surtout un symbole couvert.
             const gene0 = (libre(b) ? 0 : 25) + (entier(b) ? 0 : 60);
-            let couvert = 0;
-            for (const c of disquesSymboles) {
-              const nx = Math.max(b.x, Math.min(c.x, b.x + b.w));
-              const ny = Math.max(b.y, Math.min(c.y, b.y + b.h));
-              const p0 = c.r - Math.hypot(nx - c.x, ny - c.y);
-              if (p0 > 0) couvert += p0;
-            }
-            const c0 = couvert * 10 + gene0 + Math.hypot(dx, dy) * 0.05;
+            const c0 = couvertDe(b) * 10 + gene0 + Math.hypot(dx, dy) * 0.05;
             if (c0 < cout) {
               cout = c0;
               mieux = b;
@@ -4349,7 +4349,15 @@ function planPage(
           comme on l'écrit à la main dans un WC ; il ne se réduit qu'ensuite.
           La première mise en page qui tient entre les murs l'emporte.
         */
-        const aLEtroit = (): CartoucheDePiece | null => {
+        /*
+          `aToutPrix` : rien n'est libre. Au WC du T3 (1,16 × 1,06 m), la lampe,
+          la cuvette et le numéro des murs prenaient tout, et « WC · 1,23 m² »
+          s'écrivait sur la cloison, dont son fond effaçait le trait. Entre ses
+          murs, ce qui gêne le moins ; jamais dessus.
+        */
+        const aLEtroit = (aToutPrix = false): CartoucheDePiece | null => {
+          let dernier: CartoucheDePiece | null = null;
+          let pire = Infinity;
           const plusLarge = (ls: string[], t: number) => Math.max(...ls.map((l) => largeurDuTexte(l, t, true)));
           /** Coupé à l'espace qui donne les deux lignes les plus courtes. */
           const enDeux = (nom: string, t: number) => {
@@ -4382,8 +4390,16 @@ function planPage(
                   if (contour.length >= 3 && !dansLaPiece(contour, q)) continue;
                   const [bw, bh] = debout ? [epais, long] : [long, epais];
                   const b = { x: q.x - bw / 2, y: q.y - bh / 2, w: bw, h: bh, cx: q.x, cy: q.y, avecAire: true, lignes, debout };
-                  if (maconnerie.sous(b) > 0 || !libre(b) || !entier(b) || surUnSymbole(b)) continue;
+                  if (maconnerie.sous(b) > 0 || !entier(b)) continue;
                   const c = encre.sous(b) + Math.hypot(dx, dy) * 0.05;
+                  if (!libre(b) || surUnSymbole(b)) {
+                    const mal = c + (libre(b) ? 0 : 60) + couvertDe(b) * 20;
+                    if (aToutPrix && mal < pire) {
+                      pire = mal;
+                      dernier = b;
+                    }
+                    continue;
+                  }
                   if (c < cout) {
                     cout = c;
                     mieux = b;
@@ -4393,11 +4409,11 @@ function planPage(
               }
             }
           }
-          return null;
+          return dernier;
         };
         // Les lettres, sans l'air autour : ce qui déborde de l'air seul, le fond s'en arrange.
         const lettres = { x: choisi.x + 3.5, y: choisi.y + 2, w: choisi.w - 7, h: choisi.h - 4 };
-        if (maconnerie.sous(lettres) > 0) choisi = aLEtroit() ?? choisi;
+        if (maconnerie.sous(lettres) > 0) choisi = aLEtroit() ?? aLEtroit(true) ?? choisi;
         /*
           UNE PIÈCE SATURÉE GARDE SON NOM, ET C'EST LE SIGLE QUI S'EFFACE.
 
@@ -4438,8 +4454,9 @@ function planPage(
           carrés. Seulement si la ligne tombe sur du blanc : sinon les cotes
           des murs le disent déjà.
         */
-        if (showDims && planCote && !ensemble && label && choisi.avecAire && !choisi.lignes) {
-          const e = etendueDeLaPiece(part.surface);
+        const e = etendueDeLaPiece(part.surface);
+        // Un L n'a pas deux cotes : le métré dit « forme libre », le plan se tait.
+        if (showDims && planCote && !ensemble && label && choisi.avecAire && !choisi.lignes && remplitSonRectangle(e, part.surface.area)) {
           const texte = `${frLen(e.width)} × ${frLen(e.depth)} m`;
           const l = largeurDuTexte(texte, 6.5) + 6;
           const b = { x: choisi.cx - l / 2, y: choisi.y - 7.5, w: l, h: 8 };
@@ -6335,7 +6352,7 @@ function menuiseriesPage(
   tranche: { page: number; pages: number },
 ): string {
   const d = new Draw();
-  const titre = avecNiveau(tranche.page > 1 ? 'Menuiseries, suite' : 'Menuiseries', ctx);
+  const titre = avecNiveau(tranche.page > 1 ? 'Portes et fenêtres, suite' : 'Portes et fenêtres', ctx);
   d.text(titre, TITRE_X, TITRE_Y, TITRE_H1, INK, { bold: true, align: 'left' });
   tableauDesMenuiseries(d, ctx, tranche, TETE - 22);
   drawSheetChrome(d, {
@@ -6345,7 +6362,7 @@ function menuiseriesPage(
     particulier: ctx.particulier,
     entreprise: ctx.entreprise,
     address: ctx.address,
-    sheetTitle: avecNiveau('Menuiseries', ctx),
+    sheetTitle: avecNiveau('Portes et fenêtres', ctx),
     sheet,
     scaleLabel: null,
     releveLe: ctx.releveLe,
@@ -6528,7 +6545,7 @@ function metrePage(
         un studio en L s'annonçait « 6,00 × 5,00 » pour 25 m², l'enveloppe
         du L. Une pièce qui ne remplit pas son rectangle n'a pas deux cotes.
       */
-      part.surface && Math.abs(ext.width * ext.depth - part.surface.area) <= 0.03 * Math.max(part.surface.area, 0.01)
+      part.surface && remplitSonRectangle(ext, part.surface.area)
         ? `${frLen(ext.width)} × ${frLen(ext.depth)}`
         : 'forme libre',
       part.surface ? `${part.surface.exact ? '' : '≈ '}${frM2(part.surface.area)}` : '—',
@@ -6662,7 +6679,7 @@ function metrePage(
   );
   if (avecMenuiseries) {
     y -= 36;
-    d.text('Menuiseries', TITRE_X, y, TITRE_H1, INK, { bold: true, align: 'left' });
+    d.text('Portes et fenêtres', TITRE_X, y, TITRE_H1, INK, { bold: true, align: 'left' });
     tableauDesMenuiseries(d, ctx, { page: 1, pages: 1 }, y - 22);
   }
 
@@ -6673,7 +6690,7 @@ function metrePage(
     particulier: ctx.particulier,
     entreprise: ctx.entreprise,
     address: ctx.address,
-    sheetTitle: avecNiveau(avecMenuiseries ? 'Métré et menuiseries' : 'Métré par pièce', ctx),
+    sheetTitle: avecNiveau(avecMenuiseries ? 'Métré, portes et fenêtres' : 'Métré par pièce', ctx),
     sheet,
     scaleLabel: null,
     releveLe: ctx.releveLe,
@@ -8008,7 +8025,7 @@ function dessinerUneFace(
       contre ? GREY : GREY_LIGHT,
       contre ? 0.8 : 0.6,
     );
-    if (larg > 30) etiquettesMeubles.push({ m, haut, bas, larg });
+    if (larg > 11) etiquettesMeubles.push({ m, haut, bas, larg });
     silhouettes.push({ m, x0: px(m.from), x1: px(m.from) + larg, y0: py(bas), y1: py(haut) });
   }
 
@@ -8074,19 +8091,22 @@ function dessinerUneFace(
       }
     }
     if (larg * scale > 40) {
-      d.text(
-        // Le nom du carnet : « Porte-fenêtre » pour une baie qui part du sol,
-        // « Porte à galandage » pour ce qu'on a choisi au catalogue.
-        nomSurLeMur(t.seg, t.y0),
-        px(gx + larg / 2),
+      // Le nom du carnet : « Porte-fenêtre » pour une baie qui part du sol,
+      // « Porte à galandage » pour ce qu'on a choisi au catalogue.
+      const nom = nomSurLeMur(t.seg, t.y0);
+      /*
+        PLUS LONG QUE SA BAIE, IL PASSE SUR DEUX LIGNES : « Fenêtre à un
+        battant », deux fois côte à côte, s'écrivait d'une fenêtre sur l'autre.
+      */
+      const lignes = largeurDuTexte(nom, 7, true) > larg * scale + 8 ? wrapText(nom, 7, larg * scale + 8, true) : [nom];
+      lignes.forEach((l, i) => {
         // Au-dessus du COFFRE quand il y en a un : posé sur le linteau, le
         // nom de la baie tombait en plein dans le bandeau ambre.
-        py(t.y1 + (t.seg.coffre ?? 0)) + 5,
-        7,
-        SKY,
-        { bold: true },
-      );
-      occuper(px(gx + larg / 2), py(t.y1 + (t.seg.coffre ?? 0)) + 5, 'Porte-fenêtre', 7);
+        const y = py(t.y1 + (t.seg.coffre ?? 0)) + 5 + (lignes.length - 1 - i) * 8;
+        d.text(l, px(gx + larg / 2), y, 7, SKY, { bold: true });
+        // Sa vraie place, pas celle de « Porte-fenêtre » : un nom de meuble s'écrivait sur sa fin.
+        occuper(px(gx + larg / 2), y, l, 7);
+      });
       // La baie elle-même : un nom de meuble ne s'écrit pas dans la vitre.
       occupees.push({ x0: px(gx), x1: px(gx + larg), y0: py(t.y0), y1: py(t.y1) });
       d.text(
@@ -8126,8 +8146,6 @@ function dessinerUneFace(
   }
 
   for (const { m, haut, bas, larg } of etiquettesMeubles) {
-    const taille = 7;
-    const largeur = (t: string) => largeurDuTexte(t, taille);
     // Le même nom que sur le plan (voir `avecSonNom`) : « Douche à l'italienne »,
     // pas « Baignoire » (revue « Marc ») ; et un évier de salle d'eau est un lavabo.
     const nom = nomDuMeuble(m);
@@ -8142,20 +8160,37 @@ function dessinerUneFace(
       lignes. Le nom se coupe aux espaces quand la hauteur du meuble le permet
       ; il ne s'abrège qu'ensuite.
     */
-    const coupe = wrapText(nom, taille, place);
-    const options: string[][] = [
-      [`${nom} · ${cm}`],
-      [nom, cm],
-      ...(coupe.length >= 2 && coupe.length <= 3 ? [[...coupe, cm]] : []),
-      [fitText(nom, taille, place), cm],
-      [cm],
-    ].filter(
-      (o) =>
-        o.every((l) => largeur(l) <= place) &&
-        (o.length === 1 || (haut - bas) * scale >= o.length * (taille + 2) + 8) &&
-        o[0].length >= 3,
-    );
-    let pose: { cx: number; y: number; lignes: string[]; w: number; h: number } | null = null;
+    /*
+      ET PLUS PETIT, PUIS DEBOUT, AVANT D'ÊTRE ABRÉGÉ : « Réfrigér… », « Table… »
+      au chevet, et rien du tout sur une plante ou un chauffe-serviettes. Un nom
+      qu'on ne peut pas lire en entier ne nomme rien.
+    */
+    type Etiquette = { lignes: string[]; taille: number; debout?: boolean };
+    const enLarge = (taille: number): Etiquette[] => {
+      const coupe = wrapText(nom, taille, place);
+      return [
+        [`${nom} · ${cm}`],
+        [nom, cm],
+        ...(coupe.length >= 2 && coupe.length <= 3 ? [[...coupe, cm]] : []),
+      ].map((lignes) => ({ lignes, taille }));
+    };
+    const tient = ({ lignes, taille, debout }: Etiquette) => {
+      const long = Math.max(...lignes.map((l) => largeurDuTexte(l, taille)));
+      const vertical = (haut - bas) * scale;
+      if (debout) return larg >= lignes.length * (taille + 2) + 1 && long <= vertical - 8;
+      return long <= place && (lignes.length === 1 || vertical >= lignes.length * (taille + 2) + 8) && lignes[0].length >= 2;
+    };
+    const entieres: Etiquette[] = [
+      ...enLarge(7),
+      ...enLarge(6.2),
+      ...enLarge(5.6),
+      ...[7, 6.2, 5.6].flatMap((taille) => {
+        const coupe = wrapText(nom, taille, (haut - bas) * scale - 8);
+        return [[`${nom} · ${cm}`], [nom, cm], [...coupe, cm], [nom], coupe].map((lignes) => ({ lignes, taille, debout: true }));
+      }),
+    ].filter(tient);
+    const abregees: Etiquette[] = [[fitText(nom, 7, place), cm], [cm]].map((lignes) => ({ lignes, taille: 7 })).filter((o) => o.lignes[0].length >= 3 && tient(o));
+    let pose: (Etiquette & { cx: number; y: number; w: number; h: number }) | null = null;
     /*
       ET SANS COUPER LA SILHOUETTE D'UN AUTRE MEUBLE — peaufinage EXPORTS :
       « Bureau · h 75 cm » était barré par le contour du fauteuil posé devant.
@@ -8173,10 +8208,11 @@ function dessinerUneFace(
           // Seul un BORD qui traverse le texte gêne : un meuble qui l'englobe entier, non.
           !(q.x0 <= x0 && q.x1 >= x1 && q.y0 <= y0 && q.y1 >= y1),
       );
-    for (const strict of [true, false]) {
-    for (const lignes of options) {
-      const w = Math.max(...lignes.map(largeur));
-      const h = lignes.length * (taille + 2);
+    for (const [options, strict] of [[entieres, true], [entieres, false], [abregees, true], [abregees, false]] as const) {
+    for (const { lignes, taille, debout } of options) {
+      const long = Math.max(...lignes.map((l) => largeurDuTexte(l, taille)));
+      const epais = lignes.length * (taille + 2);
+      const [w, h] = debout ? [epais, long] : [long, epais];
       const dansLeMur = (x: number) => Math.min(px(face.len) - w / 2 - 2, Math.max(px(0) + w / 2 + 2, x));
       const cxs = [px((m.from + m.to) / 2), px(m.from) + w / 2 + 3, px(m.to) - w / 2 - 3]
         .filter((x) => x - w / 2 >= px(m.from) - 0.5 && x + w / 2 <= px(m.to) + 0.5)
@@ -8190,7 +8226,7 @@ function dessinerUneFace(
             (!strict || !coupeUneSilhouette(x - w / 2, x + w / 2, y - h + taille + 2, y + taille)),
         );
         if (cx !== undefined) {
-          pose = { cx, y, lignes, w, h };
+          pose = { cx, y, lignes, taille, debout, w, h };
           break;
         }
       }
@@ -8199,8 +8235,12 @@ function dessinerUneFace(
     if (pose) break;
     }
     if (!pose) continue;
-    const { lignes, w, h } = pose;
-    lignes.forEach((l, i) => d.text(l, pose!.cx, pose!.y - i * (taille + 2), taille, GREY));
+    const { lignes, taille, debout, w, h, cx, y } = pose;
+    lignes.forEach((l, i) => {
+      // Debout, il se lit de bas en haut, comme la hauteur du mur.
+      if (debout) d.text(l, cx + (i - (lignes.length - 1) / 2) * (taille + 2) + taille * 0.35, y + taille + 2 - h / 2, taille, GREY, { angle: 90 });
+      else d.text(l, cx, y - i * (taille + 2), taille, GREY);
+    });
     occupees.push({ x0: pose.cx - w / 2 - 2, x1: pose.cx + w / 2 + 2, y0: pose.y - h + taille, y1: pose.y + taille + 1 });
   }
 
@@ -9083,6 +9123,11 @@ function drawSymbol(
 
 // ------------------------------------------ feuille « liste du matériel »
 
+/** Une pièce que ses deux cotes disent : elle remplit son rectangle, à 3 % près. */
+function remplitSonRectangle(e: { width: number; depth: number }, aire: number): boolean {
+  return Math.abs(e.width * e.depth - aire) <= 0.03 * Math.max(aire, 0.01);
+}
+
 /** Découpe un texte en lignes qui tiennent dans `maxW` points. */
 function wrapText(str: string, size: number, maxW: number, gras = false): string[] {
   // Mesuré, pas estimé (voir `largeurDuTexte`) : plus de mot seul renvoyé à
@@ -9522,14 +9567,17 @@ export function buildMaterialPdf(
       P_CABLE - 48 - P_PIECES,
     );
     const notes = c.note ? wrapText(c.note, 8, w - 14) : [];
-    const h = pieces.length * 12 + 4 + (notes.length > 0 ? notes.length * 10 + 7 : 0);
+    // Sur deux lignes, jamais coupé : la fin du nom dit l'étage.
+    const nom = wrapText(`${marques.get(c.id)} · ${c.label}`, 9.5, P_PIECES - x0 - 8);
+    const lignes = Math.max(pieces.length, nom.length);
+    const h = lignes * 12 + 4 + (notes.length > 0 ? notes.length * 10 + 7 : 0);
     need(h);
-    d.text(fitText(`${marques.get(c.id)} · ${c.label}`, 9.5, P_PIECES - x0 - 8), x0, y, 9.5, INK, { align: 'left' });
+    nom.forEach((l, i) => d.text(l, x0, y - i * 12, 9.5, INK, { align: 'left' }));
     pieces.forEach((l, i) => d.text(l, P_PIECES, y - i * 12, 9, GREY, { align: 'left' }));
     // Le métré, à même la ligne du circuit : c'est là qu'on le cherche au moment de chiffrer.
     d.text(c.cable ? `${c.cable} m` : '—', P_CABLE, y, 9.5, INK, { align: 'right' });
     d.text(protection, x0 + w, y, 9.5, INK, { align: 'right' });
-    y -= pieces.length * 12;
+    y -= lignes * 12;
     if (notes.length > 0) {
       for (const l of notes) {
         d.text(l, x0 + 14, y, 8, GREY, { align: 'left' });
@@ -9883,7 +9931,7 @@ const GENRE_EN_CLAIR: Record<FeuilleDuDossier['genre'], string> = {
   plan: 'Plan coté, ensemble et zones',
   phases: 'État existant et projet',
   metre: 'Métré par pièce',
-  menuiseries: 'Menuiseries',
+  menuiseries: 'Portes et fenêtres',
   existant: 'Installation existante',
   gaines: 'Plan des gaines',
   perspective: 'Perspectives',
@@ -10563,9 +10611,9 @@ function planifierUnNiveau(
     for (let page = 1; page <= pages; page++) {
       logement.push({
         genre: 'metre',
-        titre: ensemble ? 'Métré et menuiseries' : page > 1 ? 'Métré (suite)' : 'Métré',
+        titre: ensemble ? 'Métré, portes et fenêtres' : page > 1 ? 'Métré (suite)' : 'Métré',
         // Le titre que porte la feuille (voir `metrePage`).
-        intitule: ensemble ? 'Métré et menuiseries' : page > 1 ? 'Métré par pièce, suite' : 'Métré par pièce',
+        intitule: ensemble ? 'Métré, portes et fenêtres' : page > 1 ? 'Métré par pièce, suite' : 'Métré par pièce',
         partie: LOGEMENT,
         fabriquer: (n) => metrePage(ctx, n, { page, pages }, ensemble),
         depend: { ctx, lit: RIEN_DE_SELECTIF, args: [page, pages, ensemble] },
@@ -10576,8 +10624,8 @@ function planifierUnNiveau(
     for (let page = 1; page <= pagesMenuiseries; page++) {
       logement.push({
         genre: 'menuiseries',
-        titre: page > 1 ? 'Menuiseries (suite)' : 'Menuiseries',
-        intitule: page > 1 ? 'Menuiseries, suite' : 'Menuiseries',
+        titre: page > 1 ? 'Portes et fenêtres (suite)' : 'Portes et fenêtres',
+        intitule: page > 1 ? 'Portes et fenêtres, suite' : 'Portes et fenêtres',
         partie: LOGEMENT,
         fabriquer: (n) => menuiseriesPage(ctx, n, { page, pages: pagesMenuiseries }),
         depend: { ctx, lit: RIEN_DE_SELECTIF, args: [page, pagesMenuiseries] },

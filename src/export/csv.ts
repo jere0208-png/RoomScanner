@@ -29,6 +29,10 @@ import type {
 import { circuitsDuDifferentiel } from '../geometry/nfc15100';
 import { circuitMarks, differentielMarks } from '../geometry/schema';
 import type { BuyRow } from '../geometry/conduits';
+import { basDuMeuble, avecSonNom, type PiecesNommees } from '../geometry/empiles';
+import { solDesMurs, type RoomPart, type WallSeg } from '../geometry/floorplan';
+import { pointInPolygon } from '../geometry/appearance';
+import type { ObjectData } from 'react-native-room-scan';
 import { arrondiM2 } from '../ui/mots';
 import { nomDeFichier } from './nomDeFichier';
 
@@ -52,6 +56,44 @@ export interface RoomMetre {
    * l'écran et du PDF (`mursNetsDe`). Absente : périmètre × hauteur.
    */
   mursNets?: number | null;
+}
+
+/** Un meuble du plan, pour le tableur : ses mesures en mètres, `dessous` depuis le sol. */
+export interface MeubleDuMetre {
+  piece: string;
+  nom: string;
+  largeur: number;
+  profondeur: number;
+  hauteur: number;
+  dessous: number;
+}
+
+/**
+ * Les meubles du niveau, pièce par pièce dans l'ordre du métré, sous le nom
+ * qu'on lit dans l'app (`avecSonNom`) : ni « storage », ni la clé du catalogue.
+ */
+export function meublesDuMetre(
+  objets: readonly ObjectData[],
+  walls: WallSeg[],
+  rooms: PiecesNommees,
+  parts: readonly Pick<RoomPart, 'roomId' | 'surface'>[],
+): MeubleDuMetre[] {
+  const sol = solDesMurs(walls);
+  const rang = (o: ObjectData) => {
+    const k = parts.findIndex((p) => p.roomId === o.roomId);
+    return k >= 0 ? k : parts.findIndex((p) => pointInPolygon({ x: o.transform[12], z: o.transform[14] }, p.surface?.pts ?? []));
+  };
+  return avecSonNom(objets, sol, rooms)
+    .map((o) => ({ o, k: rang(o) }))
+    .sort((a, b) => (a.k < 0 ? parts.length : a.k) - (b.k < 0 ? parts.length : b.k))
+    .map(({ o, k }) => ({
+      piece: k < 0 ? '' : rooms.find((r) => r.id === parts[k].roomId)?.name || `Pièce ${k + 1}`,
+      nom: o.nom ?? '',
+      largeur: o.width,
+      profondeur: o.depth,
+      hauteur: o.height,
+      dessous: Math.max(0, basDuMeuble(o, sol)),
+    }));
 }
 
 /** Une valeur de cellule : nombre à la française, ou texte échappé. */
@@ -109,10 +151,14 @@ export function buildMetreCsv(
   bordereau?: BuyRow[] | null,
   /** Circuits, tableau et bordereau valent pour TOUS les niveaux : leur titre le dit. */
   touteLaMaison = false,
+  /** Les meubles du niveau, avec le nom que l'app leur donne. */
+  meubles: MeubleDuMetre[] = [],
 ): string {
   const portee = touteLaMaison ? ' — TOUTE LA MAISON' : '';
   const out: string[] = [];
-  const section = (titre: string, entete: string[]) => {
+  // Une rubrique sans ligne ne s'écrit pas : son titre et ses colonnes vides feraient croire à un manque.
+  const section = (titre: string, entete: string[], remplie = true) => {
+    if (!remplie) return;
     if (out.length > 0) out.push('');
     out.push(ligne([titre]));
     out.push(ligne(entete));
@@ -153,7 +199,23 @@ export function buildMetreCsv(
     ligne(['TOTAL', totalSol, avecHabitable ? totalHabitable : '', '', '', '', totalMurs > 0 ? totalMurs : '']),
   );
 
-  // Sans le mode : le métré des pièces, et rien d'autre. Même sortie que le
+  // -------------------------------------------------------------- meubles
+  // Rien à placer, pas de section : un titre sans ligne ferait croire à un manque.
+  if (meubles.length > 0) {
+    section('MEUBLES', [
+      'Pièce',
+      'Meuble',
+      'Largeur (m)',
+      'Profondeur (m)',
+      'Hauteur (m)',
+      'Hauteur du dessous (m)',
+    ]);
+    for (const m of meubles) {
+      out.push(ligne([m.piece, m.nom, m.largeur, m.profondeur, m.hauteur, m.dessous]));
+    }
+  }
+
+  // Sans le mode : le métré des pièces et les meubles, et rien d'autre. Même sortie que le
   // fichier complet — BOM compris, sans quoi Excel lit mal les accents.
   if (!list) return `﻿${out.join('\r\n')}\r\n`;
 
@@ -163,7 +225,7 @@ export function buildMetreCsv(
     'Usage',
     'Désignation',
     'Quantité',
-  ]);
+  ], list.rooms.some((r) => r.rows.length > 0));
   for (const r of list.rooms) {
     for (const a of r.rows) {
       out.push(ligne([r.room, r.use, a.label, a.quantity]));
@@ -179,7 +241,7 @@ export function buildMetreCsv(
     'Disjoncteur (A)',
     'Câble (m)',
     'Pièces',
-  ]);
+  ], list.circuits.length > 0);
   // Le repère d'abord : c'est lui qu'on lit sur le plan et au tableau.
   const marques = circuitMarks(list.circuits);
   for (const c of list.circuits) {
@@ -206,7 +268,7 @@ export function buildMetreCsv(
     'Type',
     'Calibre (A)',
     'Circuits protégés',
-  ]);
+  ], list.differentials.length > 0);
   const reperesDesDiffs = differentielMarks(list.differentials);
   for (const [i, d] of (list.differentials as Differential[]).entries()) {
     const siens = circuitsDuDifferentiel(d, list.circuits).map((c) => `${marques.get(c.id)} ${c.label}`);
@@ -216,7 +278,7 @@ export function buildMetreCsv(
   }
 
   // -------------------------------------------------------------- tableau
-  section(`TABLEAU${portee}`, ['Désignation', 'Quantité']);
+  section(`TABLEAU${portee}`, ['Désignation', 'Quantité'], list.board.length > 0);
   // Quantité zéro = un total (le câble en mètres), pas un article : la
   // cellule reste vide plutôt que d'écrire un « 0 » qui s'additionnerait.
   for (const b of list.board) {

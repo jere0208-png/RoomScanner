@@ -14,7 +14,7 @@
  * qui nomme les deux.
  */
 import { murPorteurDe, roomParts, segLength, solDesMurs, type WallSeg } from './floorplan';
-import { ficheDe, nomDuModele } from './modelesOuvertures';
+import { nomDuModele } from './modelesOuvertures';
 import { baiesDeLaPiece } from './mursnets';
 import { NOM_DU_VOLET, voletDe } from './volets';
 
@@ -61,13 +61,16 @@ export function motDeLaBaie(o: WallSeg, sol = 0): string {
 /** « de la porte », « du passage ». */
 export const deLaBaie = (o: WallSeg, sol = 0): string => `de ${motDeLaBaie(o, sol)}`.replace('de le ', 'du ');
 
-/** Le nom écrit sur la baie d'un mur vu de face, à l'écran et au PDF. `y0` : son bas, depuis le sol. */
+/**
+ * Le nom écrit sur la baie d'un mur vu de face, à l'écran et au PDF : celui du
+ * carnet et du bandeau. Il avait ses règles à lui : « Passage » pour un « Passage
+ * libre », « Fenêtre » à dix centimètres du sol pour une « Porte-fenêtre ».
+ * `y0` : son bas, depuis le sol.
+ */
 export function nomSurLeMur(o: WallSeg, y0: number): string {
-  // Une porte restée ouverte est une porte.
-  if (o.type === 'opening') return 'Passage';
+  // Le mot court : on voit que ce sont des portes.
   if (o.placard) return 'Placard';
-  if (o.type === 'door') return nomDuModele(o);
-  return o.modele ? ficheDe(o.modele).nomLong : y0 < 0.05 ? 'Porte-fenêtre' : 'Fenêtre';
+  return typeDeMenuiserie(o, o.yCenter - o.height / 2 - y0);
 }
 
 export function carnetDesMenuiseries(
