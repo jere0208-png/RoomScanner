@@ -90,6 +90,18 @@ type Cuit = { largeur: number; hauteur: number; pixels: Uint8Array; uvMaillage: 
     expect(perte(barre(0.3, 0))).toBeGreaterThan(20);
   });
 
+  it('au pied d’un meuble, l’ombre s’assombrit sans virer à l’orange', () => {
+    // Une table basse, loin de la lampe : son voile et le contact de ses pieds pèsent sur un sol peu éclairé.
+    const boite = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => {
+      const P = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+      const F: [number[], number[]][] = [[[4, 7, 6, 5], [0, 1, 0]], [[0, 1, 2, 3], [0, -1, 0]], [[0, 4, 5, 1], [0, 0, -1]], [[1, 5, 6, 2], [1, 0, 0]], [[2, 6, 7, 3], [0, 0, 1]], [[3, 7, 4, 0], [-1, 0, 0]]];
+      return [0, 0.6, 0.5, 0.4, 0.6, 0, 24, 36, ...F.flatMap(([q, n]) => q.flatMap((k) => [...P[k], ...n, 1, 0])), ...F.flatMap((_, k) => [0, 1, 2, 0, 2, 3].map((v) => k * 4 + v))];
+    };
+    const c = faire({ meubles: [...boite(0.3, 0.3, 0.3, 1.1, 0.35, 1.3), ...boite(0.3, 0, 0.3, 0.36, 0.3, 0.36), ...boite(1.04, 0, 1.24, 1.1, 0.3, 1.3), ...boite(0.3, 0, 1.24, 0.36, 0.3, 1.3)], soir: true });
+    const virage = (x: Cuit) => { let v = 0; for (let k = 0; k < x.pixels.length; k += 4) if (x.pixels[k] > 40 && x.pixels[k] < 250) v = Math.max(v, x.pixels[k] / Math.max(1, x.pixels[k + 2])); return v; };
+    expect(virage(c)).toBeLessThan(1.4);
+  });
+
   it('chaque pièce dit sa boîte et ses teintes sous sa lumière ; le miroir les prend', () => {
     expect(jour.salles).toHaveLength(30);
     const [a, b] = [Array.from(jour.salles.slice(0, 15)), Array.from(jour.salles.slice(15))];

@@ -1203,10 +1203,13 @@ void jour_finir(void *poignee, uint8_t *pixels, float *uvMaillage, const float *
       }
       float rr = 0, rb = 0, creux = 0;
       for (int c = 0; c < 4; c++) { rr += w[c] * cr[q[c]]; rb += w[c] * cb[q[c]]; creux += w[c] * om[q[c]]; }
+      const float libre = l;
       l *= 1 - (f->n.y < -0.9f ? CREUX_PLAFOND : CREUX_VU) * creux;
       const float rv = -(0.3f * rr + 0.1f * rb) / 0.6f;
       if (f->poids) l *= 1 - f->poids[y * L + x];
       l *= 1 - FORCE_ANGLE * (w[0] * an[q[0]] + w[1] * an[q[1]] + w[2] * an[q[2]] + w[3] * an[q[3]]);
+      /* L'ombre éteint l'or avec la clarté : gardé entier, il faisait des taches orange au pied des meubles. */
+      if (libre > 1e-4f) ambre *= l / libre;
       uint8_t *p = pixels + ((size_t)(f->y + b) * W + f->x + a) * 4;
       /* L'ombre d'une pièce est un rien plus chaude que son jour, et le soleil plus encore. */
       if (j->soir) {
