@@ -356,3 +356,19 @@ describe('une première fois n’arrive qu’une fois', () => {
     expect(st().charge).toBe(true);
   });
 });
+
+/*
+  « La mettre là » : la porte y allait, et « WC : une porte y reste » se fermait
+  avec le bandeau qui venait de servir (02/01/2027).
+*/
+it('ce que dit le bouton touché reste à l’écran ; sans réponse, le bandeau se ferme', () => {
+  const t = monter();
+  const toucher = (nom: string) => act(() => t.root.findAll((n) => n.props.accessibilityLabel === nom && typeof n.props.onPress === 'function')[0].props.onPress());
+  act(() => astuce('Plus loin, elle donnerait dehors.', { famille: 'historique', action: { label: 'La mettre là', faire: () => astuce('WC : une porte y reste.', { famille: 'historique' }) } }));
+  toucher('La mettre là');
+  expect(useAstuce.getState().courante?.texte).toBe('WC : une porte y reste.');
+  act(() => useAstuce.setState({ courante: null, file: [] }));
+  act(() => astuce('Mur porteur', { action: { label: 'Coulissante', faire: () => {} } }));
+  toucher('Coulissante');
+  expect(useAstuce.getState().courante).toBeNull();
+});
