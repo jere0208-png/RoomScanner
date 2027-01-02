@@ -9,10 +9,9 @@ import { solsDesPieces } from '../ui/habillage';
 import { MAQUETTE, matieresDesSols } from '../ui/maquette';
 import { roomOf, type Pt } from './floorplan';
 import { modeleVu } from './furniture';
-import { credenceDite } from './modelesFinitions3d';
 import { wallFurniture } from './nfc15100';
 import { precision } from './precisions';
-import { CONTRE, CREDENCE_H, PETIT, colonnes, credenceAssortie, teinteDuSolVu } from './revetements';
+import { CONTRE, CREDENCE_H, celuiQuiDecide, colonnes, credencePour, teinteDuSolVu } from './revetements';
 import { genreAuMur } from './scene3d';
 
 /** Ce qu'une pièce dit de son sol : son nom, son usage, et ce qu'on a choisi dans « Décorer ». */
@@ -20,8 +19,9 @@ type PieceAuSol = { id: string; name?: string | null; kind?: string | null; sol?
 /** Le sol sous cet élément, tel que la 3D le montre (voir `solDe`, scene3d). */
 function solSous(o: ObjectData, pieces: readonly PieceAuSol[]) {
   const p = pieces.find((r) => r.id === roomOf(o)) ?? (pieces.length === 1 ? pieces[0] : undefined);
-  const choisi = p && solsDesPieces([p])[p.id];
-  const matiere = choisi && choisi.motif !== undefined ? choisi.motif ?? undefined : p && matieresDesSols([p])[p.id];
+  if (!p) return undefined;
+  const choisi = solsDesPieces([p])[p.id];
+  const matiere = choisi && choisi.motif !== undefined ? choisi.motif ?? undefined : matieresDesSols([p])[p.id];
   return { matiere, teinte: teinteDuSolVu(MAQUETTE.floor, matiere, choisi) };
 }
 
@@ -47,7 +47,7 @@ export function credencesDeFace(
   const contre = objets.flatMap((o) => {
     const genre = genreAuMur({ category: o.category, modele: modeleVu(o), height: o.height, yb: o.transform[13] - o.height / 2 - sol, attributes: o.attributes });
     if (!genre || genre === 'eau') return [];
-    return wallFurniture(face, [o], sol).filter((m) => m.ecart <= CONTRE).map((m) => ({ ...m, o, genre, dite: precision(o.attributes, 'Credence') }));
+    return wallFurniture(face, [o], sol).filter((m) => m.ecart <= CONTRE).map((m) => ({ ...m, o, id: o.id, genre, choisie: !!precision(o.attributes, 'Credence') }));
   });
   contre.sort((p, q) => p.from - q.from);
   const suites: (typeof contre)[] = [];
@@ -59,10 +59,10 @@ export function credencesDeFace(
   }
   return suites.flatMap((ms) => {
     if (!ms.some((m) => m.genre === 'cuisson')) return [];
-    const dite = ms.find((m) => m.dite === 'sans' || credenceDite(m.dite))?.dite;
-    if (dite === 'sans') return [];
-    const matiere = credenceDite(dite);
-    const { teinte, carreau } = matiere ? { teinte: matiere.hex, carreau: matiere.carreaux ? PETIT : null } : credenceAssortie(solSous(ms[0].o, pieces));
+    const { o } = celuiQuiDecide(ms);
+    const sa = credencePour(precision(o.attributes, 'Credence'), solSous(o, pieces), o.teinte ?? o.accord?.teinte);
+    if (sa === 'sans') return [];
+    const { teinte, carreau } = sa;
     // À moins de dix centimètres d'un angle, elle va jusqu'au bout.
     const [a, b] = [ms[0].from, Math.max(...ms.map((m) => m.to))];
     const [from, to] = [a < CONTRE ? 0 : a, b > face.len - CONTRE ? face.len : b];

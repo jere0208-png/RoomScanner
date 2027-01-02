@@ -3,7 +3,7 @@
  * derrière la plaque et celui de la douche étaient peints comme un salon.
  */
 import { colonnes } from '../src/geometry/revetements';
-import { mixHex } from '../src/geometry/appearance';
+import { luminance, mixHex } from '../src/geometry/appearance';
 import { CATALOGUE, catalogTransform } from '../src/geometry/catalogue';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { buildScene, type Face3D } from '../src/geometry/scene3d';
@@ -174,12 +174,13 @@ describe('la crédence assortie prend la matière du sol choisi', () => {
     buildScene(MURS, [], objets as never, {
       palette: MAQUETTE, showSurfaces: true, showSol: true, rooms: rooms as never, matieres: matieresDesSols(rooms), plinthes: { p: true }, sols: sol ? { p: sol } : {},
     }).faces.filter((f) => f.wallId === 'n' && !f.meuble && f.normal?.z === 1 && f.pts.every((q) => Math.abs(q.z - 0.008) < 1e-6) && ys(f)[1] > 0.95 && large(f) > 0.01);
+  const ligne = (valeur: string) => [{ ...meuble('evier', 1.4, 0.302), attributes: [`Credence:${valeur}`] }];
   const teinteDuSol = (sol: { hex: string }) => mixHex(MAQUETTE.floor, sol.hex, 0.85);
 
-  it('un carrelage donne ses carreaux, qui luisent ; un parquet ses lames, mates', () => {
+  it('choisie, un carrelage donne ses carreaux, qui luisent ; un parquet ses lames, mates', () => {
     const grisFonce = { hex: '#5F6468', motif: 'carrelage' as const };
     const chene = { hex: '#B98F66', motif: 'parquet' as const };
-    const [carreaux60, lames] = [pose(grisFonce), pose(chene)];
+    const [carreaux60, lames] = [pose(grisFonce, ligne('assortie')), pose(chene, ligne('assortie'))];
     expect(carreaux60.some((f) => f.fill === teinteDuSol(grisFonce))).toBe(true);
     expect(carreaux60.every((f) => f.luisant || ys(f)[1] - ys(f)[0] < 0.01 || large(f) < 0.01)).toBe(true);
     expect(lames.some((f) => f.fill === teinteDuSol(chene))).toBe(true);
@@ -188,8 +189,26 @@ describe('la crédence assortie prend la matière du sol choisi', () => {
     expect(new Set(lames.filter((f) => ys(f)[1] - ys(f)[0] > 0.1).map((f) => Math.round(ys(f)[0] * 100))).size).toBe(4);
   });
 
+  it('sans choix : le carrelage du sol, sinon un revêtement clair et lavable, jamais des lames de bois', () => {
+    const carrelage = { hex: '#5F6468', motif: 'carrelage' as const };
+    expect(pose(carrelage).map((f) => f.fill)).toEqual(pose(carrelage, ligne('assortie')).map((f) => f.fill));
+    for (const sol of [{ hex: '#B98F66', motif: 'parquet' as const }, { hex: '#9A9A97', motif: null }]) {
+      const bois = pose(sol);
+      // Façades de bois : de petits carreaux clairs qui luisent.
+      const carreaux = bois.filter((f) => f.luisant);
+      expect(carreaux.length).toBeGreaterThan(8);
+      expect(Math.max(...carreaux.map(large))).toBeLessThan(0.201);
+      expect(Math.min(...carreaux.map((f) => luminance(f.fill!)))).toBeGreaterThan(0.8);
+      expect(bois.some((f) => f.fill === teinteDuSol(sol))).toBe(false);
+      // Façades franches : un panneau uni, clair.
+      const franches = pose(sol, [{ ...meuble('evier', 1.4, 0.302), teinte: '#39544C' }]);
+      expect(new Set(franches.map((f) => f.fill)).size).toBe(1);
+      expect(luminance(franches[0].fill!)).toBeGreaterThan(0.75);
+    }
+  });
+
   it('un béton, une moquette ne donnent que leur teinte ; la crédence choisie passe devant, où qu’on l’ait choisie', () => {
-    const beton = pose({ hex: '#9A9A97', motif: null });
+    const beton = pose({ hex: '#9A9A97', motif: null }, ligne('assortie'));
     expect(new Set(beton.map((f) => f.fill)).size).toBe(1);
     const choisie = pose({ hex: '#B98F66', motif: 'parquet' }, [meuble('meubleBas', 0.5, 0.302), { ...meuble('evier', 1.2, 0.302), attributes: ['Credence:blanc'] }]);
     expect(new Set(choisie.map((f) => f.fill))).toEqual(new Set(['#F1F0EC']));

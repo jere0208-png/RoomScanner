@@ -4,17 +4,18 @@
  * baignoire. Personne ne les pose : elles suivent le meuble. Le déplacer les
  * déplace, l'enlever les enlève.
  *
- * LA DOUCHE EST CARRELÉE, LA CUISINE A UN PANNEAU UNI — c'est ce qu'on pose
- * aujourd'hui. Des carreaux de soixante par trente couchés, joints alignés,
+ * LA DOUCHE EST CARRELÉE — des carreaux de soixante par trente couchés, joints alignés,
  * partis du sol et de l'angle. Une image, pas un relevé : aucun chiffre et
  * aucun document n'en parle.
  *
  * Pour la carte graphique seulement, comme les plinthes (voir `plinthes`).
  */
-import { mixHex } from './appearance';
+import { luminance, mixHex } from './appearance';
 import type { Pt } from './floorplan';
+import { credenceDite } from './modelesFinitions3d';
 import { avance, dedans, entre, largeurDeLaBaie, lecteurDesNus, type Batis, type Intervalle, type Nu } from './plinthes';
 import type { Face3D, P3 } from './scene3d';
+import { TEINTES } from './teintes';
 
 /** Huit millimètres : un carreau et sa colle, ou un panneau. */
 export const REVETEMENT_EP = 0.008;
@@ -44,22 +45,44 @@ export const credenceAssortie = (sol: { teinte: string; matiere?: 'parquet' | 'c
   carreau: sol.matiere ? ASSORTIES[sol.matiere] : null,
   luit: sol.matiere === 'carrelage',
 });
+/**
+ * LA CRÉDENCE D'OFFICE, quand personne n'a choisi : ce qu'un cuisiniste pose.
+ * Sous des façades de bois ou claires, de petits carreaux clairs ; sous des
+ * façades franches, un panneau uni qui prolonge le plan de travail. Assortie à
+ * un parquet, elle mettait des lames de bois derrière la plaque.
+ */
+export function credenceDOffice(facade: string | undefined): Credence {
+  const claire = !facade || luminance(facade) > 0.55;
+  return { teinte: mixHex(TEINTES.quartz, facade ?? TEINTES.chene, claire ? 0.04 : 0.08), carreau: claire ? PETIT : null, luit: true };
+}
+/** Celle d'un élément de cuisine, pour la 3D, le mur vu de face et le dossier : son choix, sinon le carrelage du sol, sinon celle d'office. */
+export function credencePour(valeur: string | undefined, sol: { teinte: string; matiere?: 'parquet' | 'carrelage' } | undefined, facade: string | undefined): Credence | 'sans' {
+  if (valeur === 'sans') return 'sans';
+  const dite = credenceDite(valeur);
+  if (dite) return { teinte: dite.hex, carreau: dite.carreaux ? PETIT : null, luit: true };
+  return sol && (valeur === 'assortie' || sol.matiere === 'carrelage') ? credenceAssortie(sol) : credenceDOffice(facade);
+}
+/** L'élément qui la décide pour toute la ligne : celui où l'on a choisi, puis l'évier, la plaque ou le four ; le même d'où qu'on la lise. */
+export const celuiQuiDecide = <T extends { id: string; genre: string; choisie: boolean }>(ms: readonly T[]): T =>
+  [...ms].sort((a, b) => Number(b.choisie) - Number(a.choisie) || Number(b.genre === 'cuisson') - Number(a.genre === 'cuisson') || (a.id < b.id ? -1 : 1))[0];
 /** Sept rangs entiers, deux mètres dix : aucun carreau coupé en haut. */
 const FAIENCE_H = 7 * (HAUT + JOINT);
 /** Au-delà, le meuble n'est pas contre ce mur. */
 export const CONTRE = 0.1;
 
 export interface MeubleRevetu {
+  id: string;
   emprise: Pt[];
   /** `eau` : douche ou baignoire. `plan` : élément de cuisine. `cuisson` : évier ou plaque, sans quoi pas de crédence. */
   genre: 'eau' | 'plan' | 'cuisson';
   /** Le dessus du plan de travail. */
   haut: number;
+  /** De sa faïence. */
   teinte: string;
-  /** La crédence choisie dans la fiche (« Crédence au mur »), pour toute la ligne ; `sans` : aucune. */
-  credence?: Credence | 'sans';
-  /** À défaut de choix, celle qui va avec le sol devant ce meuble. */
-  assortie?: Credence;
+  /** La crédence derrière cet élément (voir `credencePour`) ; `sans` : aucune. */
+  credence: Credence | 'sans';
+  /** On l'a choisie dans la fiche (« Crédence au mur ») : elle vaut pour toute la ligne. */
+  choisie: boolean;
 }
 
 /**
@@ -184,10 +207,8 @@ export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[] }): Fac
       for (const c of couvert(o.meubles.filter((m) => m.genre !== 'eau'))) {
         if (!c.ms.some((m) => m.genre === 'cuisson')) continue;
         const haut = Math.min(...c.ms.map((m) => m.haut));
-        const choisie = c.ms.find((m) => m.credence)?.credence;
-        if (choisie === 'sans') continue;
-        const k = choisie ?? c.ms.find((m) => m.assortie)?.assortie;
-        poser(c.t, haut, haut + CREDENCE_H, k?.teinte ?? c.ms[0].teinte, k?.carreau ?? null, k?.luit ?? false);
+        const k = celuiQuiDecide(c.ms).credence;
+        if (k !== 'sans') poser(c.t, haut, haut + CREDENCE_H, k.teinte, k.carreau, k.luit);
       }
     }
   }

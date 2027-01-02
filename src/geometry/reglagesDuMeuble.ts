@@ -287,7 +287,7 @@ export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {
   }
   if (aUneCredence(o)) {
     const c = precision(dits, 'Credence');
-    liste.push({ sorte: 'choix', cle: 'Credence', nom: 'Crédence au mur', choix: [{ valeur: 'assortie', nom: 'Assortie au sol' }, ...nus(CREDENCES_AU_MUR), { valeur: 'sans', nom: 'Sans crédence' }], valeur: c ?? 'assortie' });
+    liste.push({ sorte: 'choix', cle: 'Credence', nom: 'Crédence au mur', choix: [{ valeur: 'office', nom: 'Accordée à la cuisine' }, { valeur: 'assortie', nom: 'Assortie au sol' }, ...nus(CREDENCES_AU_MUR), { valeur: 'sans', nom: 'Sans crédence' }], valeur: c ?? 'office' });
   }
   const support = precision(dits, 'Support');
   if (estUneEtagere(m) && (support === 'equerres' || support === 'cremaillere')) {
@@ -333,7 +333,7 @@ export function appliquerLeReglage(o: MeubleARegler, cle: string, valeur: string
     const dessous = pose === 'pied' ? 0 : au((o.height + sous(avait)) / 2 - (t.h + sous(barre)) / 2);
     return { ...meme, width: cle === 'Pouces' ? t.w : o.width, depth: t.d, height: t.h, dessous, attributes: cle === 'Pouces' ? attributes : avecPrecision(attributes, cle, barre ? 'oui' : null) };
   }
-  if (cle === 'Credence') return { ...meme, attributes: avecPrecision(attributes, cle, valeur === 'assortie' && m !== 'credence' ? null : valeur) };
+  if (cle === 'Credence') return { ...meme, attributes: avecPrecision(attributes, cle, valeur === 'office' ? null : valeur) };
   if (cle === 'Tete' && m !== 'tetelit') {
     // Le lit garde sa hauteur d'avant sous la main : « D'origine » la lui rend.
     const avant = precision(attributes, 'HautDOrigine');
