@@ -515,6 +515,8 @@ func lesPassagesGardes() {
   let (posee, marche, cache, franc, long) = (marcher(0.1, trou: 0.5), marcher(1, trou: 0.5), marcher(-0.6, trou: 0.5, saute: 0.35), marcher(1, trou: 0, saute: 0.6), marcher(0, trou: 3.5))
   verifier("origine : main posée, une demi-seconde perdue ne change rien", posee.raison == nil && !posee.doute, "\(posee.enNombres())")
   verifier("origine : en marchant, elle ne condamne plus la pièce, elle demande une preuve", marche.raison == nil && marche.doute, "\(marche.enNombres())")
+  let court = marcher(1, trou: 0.2)
+  verifier("origine : en marchant, deux dixièmes de seconde perdus ne changent rien", court.raison == nil && !court.doute, "\(court.enNombres())")
   verifier("origine : un saut caché par le geste d'en face se soupçonne", cache.doute, "\(cache.enNombres())")
   verifier("origine : un saut entre deux images qui se suivent reste un saut", franc.raison == .saut && long.raison == .trou, "\(franc.enNombres()) \(long.enNombres())")
   verifier("origine : chaque trou a sa date et sa durée", marche.faits.first.map { $0.quoi == .trou && abs($0.a - 6.5) < 0.1 && $0.vaut == 5 } ?? false, "\(marche.faits)")

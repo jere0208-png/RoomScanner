@@ -178,13 +178,21 @@ struct SuiteDuMonde {
     trou = max(trou, Double(dt))
     duree = r.t - debut
     let (pas, angle) = (r.place - avant.place, r.tour(depuis: avant))
-    // Au mieux, le geste a continué ; au pire, il s'est arrêté net. Ou l'inverse.
+    /*
+      AU MIEUX, AU PIRE. Un trou court : le geste a continué, c'est à lui qu'on
+      compare. Plus long, la main a pu s'arrêter ou continuer : pour douter, on
+      prend le pire des deux, sinon un saut se cache dans le geste d'en face.
+    */
     var (loin, tourne) = (simd_length(pas), abs(angle))
     var (auPire, tourneAuPire) = (loin, tourne)
     if let a = allure {
       let (suite, suiteDuTour) = (simd_length(pas - a.pas * dt), abs(angle - a.tour * dt))
-      (auPire, tourneAuPire) = (max(loin, suite), max(tourne, suiteDuTour))
-      if dt < Self.ELAN { (loin, tourne) = (min(loin, suite), min(tourne, suiteDuTour)) }
+      if dt < Self.ELAN {
+        (auPire, tourneAuPire) = (suite, suiteDuTour)
+        (loin, tourne) = (min(loin, suite), min(tourne, suiteDuTour))
+      } else {
+        (auPire, tourneAuPire) = (max(loin, suite), max(tourne, suiteDuTour))
+      }
     }
     saut = max(saut, loin)
     tour = max(tour, tourne)
