@@ -91,8 +91,8 @@ export function PeintureSheet({
       aide:
         aide ??
         (sol
-          ? 'Les teintes habillent les murs et le sol de cette pièce en 3D. Elles ne changent rien au relevé.'
-          : 'La teinte habille les murs de cette pièce en 3D. Elle ne change rien au relevé.'),
+          ? 'Les teintes habillent les murs et le sol de cette pièce en 3D. Elles ne changent rien au plan.'
+          : 'La teinte habille les murs de cette pièce en 3D. Elle ne change rien au plan.'),
       choisie,
     };
   }

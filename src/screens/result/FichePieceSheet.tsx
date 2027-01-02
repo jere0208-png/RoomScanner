@@ -146,7 +146,7 @@ export function FichePieceSheet({
 
           {fiche.equipements.length > 0 && (
             <>
-              <Text style={s.section}>Reconnu par le scan</Text>
+              <Text style={s.section}>Meubles et appareils</Text>
               <View style={s.puces}>
                 {fiche.equipements.map((e) => (
                   <View key={e.nom} style={s.puce}>

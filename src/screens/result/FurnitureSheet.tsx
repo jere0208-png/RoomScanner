@@ -52,6 +52,9 @@ import { CATALOGUE, articlesDeLaFamille, catalogItem, cleSurMesure, famillesDuMe
 import { meridienneDe, symboleDuMeuble } from '../../geometry/furniture';
 import { SigneDesMeubles } from '../../components/PlanMeuble';
 import { useDerniersMeubles } from '../../store/derniersMeubles';
+import { lampesCherchees, quelquesLampes, titreDesLampes } from '../../geometry/chercherLampes';
+import { luminaireDe } from '../../geometry/luminaires';
+import { VignetteLuminaire } from '../../components/VignetteLuminaire';
 import { RegardDuCatalogue, type Place } from './regardDuCatalogue';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
@@ -120,6 +123,23 @@ const SYNONYMES: Record<string, string[]> = {
   roulotte: ['desserte'],
   dechets: ['poubelle'],
   ordures: ['poubelle'],
+  // Les mots d'avant, et ceux du marchand (défaut 10 du débutant).
+  frigidaire: ['refrigerateur'],
+  semainier: ['commode'],
+  chiffonnier: ['commode'],
+  bahut: ['buffet'],
+  enfilade: ['buffet'],
+  glace: ['miroir'],
+  pendule: ['horloge'],
+  sommier: ['lit'],
+  malle: ['coffre a jouets'],
+  comptoir: ['coin repas', 'table haute'],
+  gueridon: ['bout de canape', 'bistrot'],
+  ecritoire: ['secretaire'],
+  bergere: ['fauteuil a oreilles'],
+  bbq: ['barbecue'],
+  plancha: ['barbecue'],
+  convertible: ['banquette-lit'],
   recyclage: ['poubelle'],
   aspirante: ['hotte'],
   extracteur: ['hotte'],
@@ -243,7 +263,30 @@ const SYNONYMES: Record<string, string[]> = {
   « SALLE DE BAIN » SE DIT AUSSI — agent testeur MEUBLES : la famille
   s'appelle « Salle d'eau », et « salle de bain » ne trouvait rien.
 */
-const EXPRESSIONS: [RegExp, string][] = [[/\bsalles? de bains?\b/g, 'salle d’eau']];
+const EXPRESSIONS: [RegExp, string][] = [
+  [/\bsalles? de bains?\b/g, 'salle d’eau'],
+  // Mot à mot, « table de nuit » cherchait une nuit : ces noms-là se lisent d'un bloc.
+  [/\btables? de (nuit|chevet)\b/g, 'table chevet'],
+  [/\btables? de salle a manger\b/g, 'table manger'],
+  [/\btables? de maquillage\b/g, 'coiffeuse'],
+  [/\btables? a repasser\b/g, 'planche repasser'],
+  [/\bchaises? de bureau\b/g, 'fauteuil bureau'],
+  [/\bchaises? longues?\b/g, 'transat'],
+  [/\blits? (2|deux) places?\b/g, 'lit double'],
+  [/\blits? (1|une) places?\b/g, 'lit simple'],
+  [/\blits? cabanes?\b/g, 'lit enfant'],
+  [/\bcanapes?[ -]lits?\b/g, 'convertible'],
+  [/\bsalons? de jardin\b/g, 'jardin'],
+  [/\bplans? de travail\b/g, 'meuble bas'],
+  [/\bballons? d['’ ]?eau chaude\b/g, 'chauffe-eau'],
+  [/\b(ecrans? plats?|home[ -]cinema)\b/g, 'television'],
+  [/\bmange[ -]debout\b/g, 'table haute'],
+  [/\bmeubles? sous[ -](vasque|lavabo)s?\b/g, 'meuble vasque'],
+  [/\b(range|rangement a)[ -]chaussures?\b/g, 'meuble chaussures'],
+  [/\b(porte|range|casier a|etagere a)[ -](bouteilles?|vins?)\b/g, 'cave vin'],
+  [/\bporte[ -]serviettes?\b/g, 'seche-serviettes'],
+  [/\brepose[ -]pieds?\b/g, 'pouf'],
+];
 
 /** « chaises » trouve « Chaise », « tableaux » trouve « Tableau ». */
 const singulier = (m: string) => (m.length > 3 && /[sx]$/.test(m) ? m.slice(0, -1) : m);
@@ -307,12 +350,14 @@ function motsDe(quete: string): string[] {
 
 /** Un article, prêt à être cherché. Gardé : chaque lettre tapée relit tout le catalogue. */
 interface Fiche { famille: string; texte: string; entiers: Set<string>; debuts: string[]; mots: string[] }
+/** Ces catégories sont en anglais : « store » trouvait quarante rangements (« storage ») et deux plaques (« stove »). */
+const MOT_DU_CODE = /^(storage|stove|sink|chair|bed|sofa|refrigerator|oven|dishwasher|washer|dryer|toilet|bathtub)$/;
 const FICHES = new WeakMap<CatalogItem, Fiche>();
 function ficheDe(item: CatalogItem, famille: string): Fiche {
   const gardee = FICHES.get(item);
   if (gardee?.famille === famille) return gardee;
   const nom = sansAccent(item.label);
-  const texte = sansAccent(`${item.label} ${item.category} ${famille}`);
+  const texte = sansAccent(`${item.label} ${MOT_DU_CODE.test(item.category) ? '' : item.category} ${famille}`);
   const fiche = {
     famille,
     texte,
@@ -341,7 +386,8 @@ function rangTrouve(item: CatalogItem, mots: readonly string[], famille: string)
         ? 1
         : texte.includes(m) || AUTREMENT_DIT.get(m)?.some((s) => texte.includes(s))
           ? 2
-          : tous.some((t) => aUneFautePres(m, t))
+          // Un mot connu n'est pas une faute de frappe : « glace » n'est pas « place ».
+          : !AUTREMENT_DIT.has(m) && tous.some((t) => aUneFautePres(m, t))
             ? 3
             : null;
     if (rang === null) return null;
@@ -696,6 +742,7 @@ export function FurnitureSheet({
   familleConseillee = null,
   plaqueEnTete = SANS_PLAQUE_EN_TETE,
   onIdees,
+  onLampes,
 }: {
   /**
    * LA FAMILLE DE LA PIÈCE CHOISIE — peaufinage MEUBLES : depuis la chambre,
@@ -712,6 +759,8 @@ export function FurnitureSheet({
   titre?: string;
   /** Ouvre les idées : l'app meuble la pièce d'un coup. Absent quand on remplace un meuble. */
   onIdees?: () => void;
+  /** Mener à la pose des lampes, quand la recherche en nomme une. Absent : on remplace un meuble. */
+  onLampes?: () => void;
   visible: boolean;
   quete: string;
   onQuete: (q: string) => void;
@@ -991,8 +1040,10 @@ export function FurnitureSheet({
     regard.enHaut();
     liste.current?.scrollTo?.({ y: 0, animated: false });
   }, [familleChoisie, quete, regard]);
-  const nullePart = resultats.length === 0;
-  const ailleurs = !nullePart && enVue.length === 0;
+  /** On cherche une lampe : elles se posent par les idées d'éclairage, et le catalogue y mène. */
+  const lampes = React.useMemo(() => (onLampes ? lampesCherchees(quete) : []), [onLampes, quete]);
+  const nullePart = resultats.length === 0 && lampes.length === 0;
+  const ailleurs = resultats.length > 0 && enVue.length === 0 && lampes.length === 0;
   // Le formulaire ouvert, l'issue est prise : sur un petit écran, clavier
   // sorti, la phrase repousserait le bouton « Poser » sous les touches.
   const dire = !(auClavier && mesure.ouvert);
@@ -1217,6 +1268,27 @@ export function FurnitureSheet({
               onScroll={(e) => {
                 regard.glisse(e.nativeEvent.contentOffset.y);
               }}>
+              {lampes.length > 0 ? (
+                <Presse
+                  accessibilityRole="button"
+                  accessibilityLabel={`Choisir une lampe : ${titreDesLampes(lampes)}`}
+                  style={[lampe.carte, { backgroundColor: teinte.blueSoft }]}
+                  onPress={() => {
+                    haptic('leger');
+                    Keyboard.dismiss();
+                    onLampes!();
+                  }}>
+                  <View style={lampe.rang}>
+                    {quelquesLampes(lampes, ecran < 375 ? 3 : 4).map((l) => (
+                      <View key={l.id} style={[lampe.case, { backgroundColor: teinte.surfaceSunken }]}>
+                        <VignetteLuminaire luminaire={luminaireDe({ modele: l.id, ...(l.long ? { taille: l.taille.min } : {}) }, l.points[0], { hauteur: 2.5 })} largeur={LAMPE} hauteur={LAMPE} devant />
+                      </View>
+                    ))}
+                  </View>
+                  <Text style={[lampe.nom, { color: teinte.ink }]} maxFontSizeMultiplier={1.3}>{titreDesLampes(lampes)}</Text>
+                  <Text style={[surMesure.ideesMot, { color: teinte.bleuTexte }]} maxFontSizeMultiplier={1.3}>Choisir une lampe</Text>
+                </Presse>
+              ) : null}
               {montres.map(({ cle, titre: nom, trouves }, f) => debuts[f] < combien && (
                 <View
                   key={cle}
@@ -1286,6 +1358,15 @@ const surMesure = StyleSheet.create({
   cote: { flex: 1, paddingVertical: 8, paddingHorizontal: 8, marginTop: 0, marginBottom: 0 },
   poser: { height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   poserTexte: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+});
+
+/** Le côté d'une lampe montrée par la recherche. */
+const LAMPE = 54;
+const lampe = StyleSheet.create({
+  carte: { borderRadius: 14, padding: 12, gap: 4, marginTop: 8 },
+  rang: { flexDirection: 'row', gap: 8, marginBottom: 4 },
+  case: { borderRadius: 10, padding: 4 },
+  nom: { fontSize: 15, fontWeight: '700' },
 });
 
 /** La recherche sans résultat : le ton de « Aucun plan ne porte ce nom. », à l'accueil. */

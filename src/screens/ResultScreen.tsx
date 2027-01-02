@@ -102,7 +102,7 @@ import { H_VERRE, Verre } from '../components/Verre';
 import { BORD } from '../components/BarreDuPlan';
 import { Presse } from '../components/Presse';
 import { LampeBar } from '../components/LampeBar';
-import { estUneLampe, lesAppliques, lesLampes, nomDeLaLampe } from '../geometry/lampes';
+import { estUneLampe, lampesDeLaPiece, lesAppliques, lesLampes, nomDeLaLampe } from '../geometry/lampes';
 import { CeilingBar } from '../components/CeilingBar';
 import { enParole, ObjectBar } from '../components/ObjectBar';
 import { SelectionMeublesBar } from '../components/SelectionMeublesBar';
@@ -1792,6 +1792,8 @@ export function ResultScreen() {
   const [pendingEclairage, setPendingEclairage] = useState(false);
   const [eclairee, setEclairee] = useState<string | null>(null);
   /** On est parti de « Décorer » chercher des lampes : on y revient, sur cette pièce. */
+  /** Les idées d'éclairage viennent de la recherche des meubles : les fermer y ramène. */
+  const eclaireeDepuisLesMeubles = useRef(false);
   const [eclaireeDepuisDecorer, setEclaireeDepuisDecorer] = useState<string | null>(null);
   const [lampesPosees, setLampesPosees] = useState(0);
   /** Les idées de meubles : la pièce, et d'où l'on vient, pour y revenir. */
@@ -3458,7 +3460,7 @@ export function ResultScreen() {
         subtitle: `Il lui faut ${fr(Math.min(item.w, item.d), 2)} × ${fr(
           Math.max(item.w, item.d),
           2,
-        )} m de libre. La plus grande pièce du scan n'offre que ${fr(
+        )} m de libre. La plus grande pièce du plan n'offre que ${fr(
           // Entre les murs, comme au lâcher.
           Math.min(plus.width, plus.depth) - WALL_T,
           2,
@@ -6136,6 +6138,15 @@ export function ResultScreen() {
     catalogue s'ouvre une fois le plan à l'écran.
   */
   const surLaMaquette = vue === '3d' && peutPoserAuMur();
+  /** Les pièces closes, la plus grande d'abord, et celle d'où l'on vient : les idées s'y ouvrent. */
+  const piecesAIdees = () => {
+    const closes = parts.filter((p) => p.surface).map((p) => rooms.find((r) => r.id === p.roomId)!).filter(Boolean);
+    const aire = (id: string) => parts.find((p) => p.roomId === id)?.surface?.area ?? 0;
+    return {
+      elle: closes.find((r) => r.id === (pieceAMeubler ?? selectedObject?.roomId ?? targetRoomId)),
+      grandes: [...closes].sort((a, b) => aire(b.id) - aire(a.id)),
+    };
+  };
   const ajouterUnMeuble = (piece: string | null = null) => {
     // En 3D, la maquette reste : ce qui tient au mur s'y pose, et un mur s'y touche.
     if (surLaMaquette && passage === null) {
@@ -10199,9 +10210,12 @@ export function ResultScreen() {
         onClose={() => {
           setEclairee(null);
           if (eclaireeDepuisDecorer) ouvrirApres(rouvrirLeDecor);
+          else if (eclaireeDepuisLesMeubles.current) ouvrirApres(() => setCatalogue(true));
+          eclaireeDepuisLesMeubles.current = false;
         }}
         onPoser={(pose) => {
           useScanStore.getState().poserEclairage(pose);
+          eclaireeDepuisLesMeubles.current = false;
           const dehors = modeElec && eclairee ? interrupteurAPoser(pose, eclairee, toutesLesPieces) : null;
           setEclairee(null);
           seuleSelection('plafond');
@@ -10317,13 +10331,20 @@ export function ResultScreen() {
         })()}
         familleConseillee={familleAuCatalogue}
         plaqueEnTete={plaqueEnTete}
+        onLampes={remplacant || !parts.some((p) => p.surface) ? undefined : () => {
+          const { elle, grandes } = piecesAIdees();
+          setCatalogue(false);
+          setQuete('');
+          eclaireeDepuisLesMeubles.current = true;
+          // Sans pièce choisie : la plus grande encore sans lampe.
+          const eclaire = (id: string) => lampesDeLaPiece(planAEclairer, id) > 0;
+          const piece = elle ?? grandes.find((r) => !eclaire(r.id)) ?? grandes[0];
+          ouvrirApres(() => setEclairee(piece.id));
+        }}
         onIdees={remplacant || !parts.some((p) => p.surface) ? undefined : () => {
-          const closes = parts.filter((p) => p.surface).map((p) => rooms.find((r) => r.id === p.roomId)!).filter(Boolean);
-          const elle = closes.find((r) => r.id === (pieceAMeubler ?? selectedObject?.roomId ?? targetRoomId));
+          const { elle, grandes } = piecesAIdees();
           setCatalogue(false);
           // Sans pièce choisie, la feuille les propose toutes, la plus grande d'abord.
-          const aire = (id: string) => parts.find((p) => p.roomId === id)?.surface?.area ?? 0;
-          const grandes = [...closes].sort((a, b) => aire(b.id) - aire(a.id));
           const piece = elle?.id ?? pieceDesIdees(planAEclairer, grandes.map((r) => r.id), ideesLaissees.current);
           ouvrirApres(() => setIdeesDe({ piece, depuis: 'meubler', pieces: elle ? undefined : grandes.map((r) => ({ id: r.id, name: r.name })) }));
         }}
