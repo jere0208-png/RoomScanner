@@ -7887,7 +7887,7 @@ export function ResultScreen() {
                     geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, () => {
                       const avant = useScanStore.getState().objects;
                       const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id, sousLesYeux);
-                      if (!copie) return sansPlacePourLaCopie('Pas la place pour une copie dans cette pièce.');
+                      if (!copie) return sansPlacePourLaCopie('Pas la place ici.');
                       // Une table se copie avec ses chaises : sans elles, on les cherchait.
                       if (tableeDe(selectedObject, avant) && !useScanStore.getState().objects.some((o) => o.category === 'chair' && !avant.some((x) => x.id === o.id))) {
                         astuce('Pas la place pour les chaises : copie faite sans elles.', { icone: 'dupliquer' });
@@ -8163,7 +8163,7 @@ export function ResultScreen() {
             }}
             onDupliquer={() => {
               const copies = useScanStore.getState().dupliquerMeubles(meublesChoisis, sousLesYeux);
-              if (copies.length === 0) return sansPlacePourLaCopie('Pas la place pour une copie dans cette pièce.');
+              if (copies.length === 0) return sansPlacePourLaCopie('Pas la place ici.');
               const tous = useScanStore.getState().objects;
               setMeublesChoisis([...new Set(copies.flatMap((id) => avecSesChaises(id, tous)))]);
               montrerLaCopie(copies);

@@ -6733,7 +6733,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   const copierLeBloc = (siens: ObjectData[], vu: (o: ObjectData) => boolean): string[] | null => {
     const st = get();
     const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === siens[0].roomId)) ?? st.niveauCourant);
-    const contour = roomParts(jeu.walls, jeu.rooms).find((p) => p.roomId === siens[0].roomId)?.surface?.pts;
+    const contour = roomParts(jeu.walls, jeu.rooms).find((p) => p.roomId === roomOf(siens[0]))?.surface?.pts;
     if (!contour) return null;
     const sol = solSous(st, siens[0]);
     const charges = siens.map((o) => toutCeQuIlPorte(o, duMemeEtage(st, o), sol));
@@ -6775,7 +6775,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       return copie.id;
     }
     const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === obj.roomId)) ?? st.niveauCourant);
-    const part = roomParts(jeu.walls, jeu.rooms).find((p) => p.roomId === obj.roomId);
+    const part = roomParts(jeu.walls, jeu.rooms).find((p) => p.roomId === roomOf(obj));
     const contour = part?.surface?.pts;
     const charge = toutCeQuIlPorte(obj, etage, leSol);
     const yaw = Math.atan2(obj.transform[2], obj.transform[0]);
@@ -6858,7 +6858,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     /** Ce que le rangement a rendu : ni dans un mur, ni sur un autre meuble. */
     const sol = solDesMurs(jeu.walls);
     const salle = part ? pieceAMeubler(jeu, part, st.objects.filter((o) => roomOf(o) === roomOf(obj)), sol) : null;
-    const tient = (o: ObjectData) => !salle || (o.roomId === obj.roomId && !neTientPas(salle, meublePose(o, sol)));
+    const tient = (o: ObjectData) =>
+      salle
+        ? roomOf(o) === roomOf(obj) && !neTientPas(salle, meublePose(o, sol))
+        : !st.objects.some((x) => seGenent(o, x) && (x.id === obj.id || !seGenent(obj, x)));
     const essayer = (cible: Pt) => {
       set({ objects: [...st.objects, la(copie, cible)], dirty: true });
       get().rangerMeuble(copie.id, cible.x, cible.z, cle);
@@ -6876,9 +6879,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           ? placeQuiReste(salle, { ...o, cle: o.cle ?? '', height: obj.height, base: o.bas }, ici, yaw, { adosse: sAdosse(obj.modele) })
           : null;
       // Pièce pleine : pas de copie, et l'écran le dit ; elle se posait par-dessus un autre.
-      if (salle && !reste) return null;
-      rangee = reste ? auPoint(copie, reste) : essayer(pas.find(dansLaPiece) ?? pas[0]);
-      if (reste) set({ objects: [...st.objects, rangee], dirty: true });
+      // Ni là où l'app ne voit pas de pièce : le quatrième fauteuil y tombait sur le premier.
+      if (!reste) return null;
+      rangee = auPoint(copie, reste);
+      set({ objects: [...st.objects, rangee], dirty: true });
     }
     if (charge.length > 0) ajouterLaCopie(obj, rangee, etage, leSol);
     return copie.id;
