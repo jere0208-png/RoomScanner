@@ -27,6 +27,8 @@ const MUR_MAX = 0.45;
 const PORTE_SEULE = 0.1;
 /** Plus loin que l'iPhone ne dérive sans même tourner : c'est une autre porte, et la pièce est bien où il l'a mise. */
 const AUTRE_PORTE = 0.2;
+/** Une pièce d'avant remise en place d'autant, ou tournée : l'iPhone dérive dans ce logement, et la règle du dessus ne vaut plus. */
+const A_DERIVE = 0.06;
 /** Une cloison courante (m). En deçà ou au-delà, c'est peut-être la dérive, et rien ne les distingue. */
 const CLOISON = [0.03, 0.2] as const;
 /** Le chemin passe la porte quand il en sort d'autant de chaque côté (m) ; deux de ses points sont plus près que cela. */
@@ -427,7 +429,8 @@ export function recaler(r: ScanResult, temoins: Temoins = {}): { r: ScanResult }
   lots.forEach((ids, i) => {
     const lu = lotDe(surfaces.filter((s) => ids.has(s.id)).map((s) => toSegment(s)));
     if (lu.murs.length === 0) return;
-    su = avant && poseDe(lu, avant, i === lots.length - 1 ? temoins : {}, temoins.laisses?.has(i));
+    const derive = [...poses.values()].some((p) => p.angle !== 0 || Math.hypot(p.d.x, p.d.z) > A_DERIVE);
+    su = avant && poseDe(lu, avant, i === lots.length - 1 ? { ...temoins, calme: temoins.calme && !derive } : {}, temoins.laisses?.has(i));
     const pose = su?.pose;
     if (pose) {
       poses.set(i, pose);

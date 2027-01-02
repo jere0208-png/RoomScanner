@@ -503,6 +503,14 @@ describe('jamais pire que posée à côté', () => {
     for (const t of troubles) expect({ t, aCote: essai(0.28, t).aCote }).toEqual({ t, aCote: true });
     for (const su of [{}, { calme: false }]) expect(essai(0.28, guet(), su).aCote).toBe(true);
 
+    // Une pièce d'avant remise en place de dix centimètres : l'iPhone dérive dans ce logement, on ne tranche plus.
+    for (const [dx, aCote] of [[0, false], [0.1, true]] as const) {
+      const derriere = scanDe(2, rect(0, 4.1, 5, 7), { baies: [[2.28, 4.1, true]] });
+      const avant = scanDe(0, sejour5, { baies: [[5, 2, false], [2, 4, true]] });
+      const chambre = [...scanDe(1, chambre5, { dx, dz: dx, baies: [[5.1, 2, false]] }), ...scanDe(3, sejour5, { dx, dz: dx }).slice(0, 2)];
+      expect({ dx, aCote: reunionSure(livraison([avant, chambre, derriere], guet()), { calme: true }).aCote }).toEqual({ dx, aCote });
+    }
+
     // Au plan, et elle y reste au scan suivant : la porte d'à côté ne la tire pas après coup.
     const scans = [...placard(0.28), scanDe(2, rect(0, 4.1, 5, 7), { baies: [[2, 4.1, true]] })];
     scans[0].push({ ...scanDe(0, sejour5, { baies: [[2, 4, true]] })[4], id: '00000000-0000-4000-8000-000000000021' });
