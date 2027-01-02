@@ -1081,6 +1081,8 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
       // Là où le panneau rentre dans le mur, le montant se fend pour le laisser passer.
       for (const z of [-1, 1]) a.boite(m0, m1, 0, H, z * 0.028, (z * prof) / 2, 'laque', teinte);
       a.boite(x * (W / 2 - 0.003), m1, 0, H, -0.028, 0.028, 'noir', JOINT);
+      // Ses joints brosse, de part et d'autre du vantail : la poussière reste dehors.
+      for (const z of [-1, 1]) a.boite(x * (W / 2 - cadre - 0.002), x * (W / 2 - cadre + 0.006), 0, H - cadre, z * 0.0215, z * 0.0285, 'noir', BROSSE, { sans: ['bas', 'haut'] });
     } else a.boite(m0, m1, 0, H, -prof / 2, prof / 2, 'laque', teinte);
   }
   a.boite(-W / 2, W / 2, H - cadre, H, -prof / 2, prof / 2, 'laque', teinte);
@@ -1129,7 +1131,18 @@ function porte3d(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
       const xp = x - versT * (l / 2 - 0.07);
       if (xp > p0 && xp < p1) for (const cote of [-1, 1]) {
         const zf = zP + cote * (e / 2);
-        a.boite(xp - 0.013, xp + 0.013, 0.94, 1.16, zf - cote * 0.001, zf + cote * (surMur ? 0.012 : 0.004), 'noir', TEINTES.noir, { r: 0.003 });
+        if (surMur) {
+          a.boite(xp - 0.013, xp + 0.013, 0.94, 1.16, zf - cote * 0.001, zf + cote * 0.012, 'noir', TEINTES.noir, { r: 0.003 });
+          continue;
+        }
+        // Dans le mur, rien ne dépasse : une cuvette, son bord d'acier à fleur et son creux.
+        a.boite(xp - 0.025, xp + 0.025, 0.97, 1.13, zf - cote * 0.001, zf + cote * 0.0015, 'inox', TEINTES.inox, { r: 0.0008 });
+        a.boite(xp - 0.018, xp + 0.018, 0.985, 1.115, zf + cote * 0.0012, zf + cote * 0.0022, 'noir', JOINT, { r: 0.0004 });
+      }
+      if (!surMur && p1 - p0 > 0.05) {
+        // Le tirage de chant : rentrée, c'est par là qu'on la reprend.
+        const xc = x - versT * (l / 2);
+        a.boite(xc - versT * 0.0004, xc + versT * 0.002, 0.99, 1.11, -0.009, 0.009, 'inox', TEINTES.inox);
       }
       if (!surMur) return;
       // Ses deux galets sur le rail.
@@ -2163,6 +2176,8 @@ const planche = (mat: Matiere, couleur: string, x: number) => (mat === 'bois' ? 
 
 /** L'OMBRE DES JOINTS : un voile foncé derrière les façades, vu par leurs jeux de quatre millimètres. */
 const JOINT = '#6E6B67';
+/** Les poils d'un joint brosse. */
+const BROSSE = '#4A4844';
 export function joint(a: Atelier, x0: number, x1: number, y0: number, y1: number, zFace: number) {
   const z = zFace + 0.0045;
   a.polygone([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [0, 0, -1], 'noir', JOINT);
