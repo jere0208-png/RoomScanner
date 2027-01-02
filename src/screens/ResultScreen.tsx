@@ -55,6 +55,8 @@ import { EclairageSheet } from '../components/EclairageSheet';
 import { IdeesMeublesSheet } from '../components/IdeesMeublesSheet';
 import { pieceDesIdees } from '../geometry/pieceAVivre';
 import { LuminaireDuPlan } from '../components/LuminaireSheet';
+import { ReglagesMeuble } from '../components/ReglagesMeuble';
+import { HABILLAGES, reglagesDeLHabillage, type Habillage } from '../geometry/reglagesDuMeuble';
 import { interrupteurAPoser, seRemplace } from '../geometry/pieceAEclairer';
 import { LaserSheet } from './result/LaserSheet';
 import { ExportSheet } from './result/ExportSheet';
@@ -2601,6 +2603,11 @@ export function ResultScreen() {
   const [murAPeindre, setMurAPeindre] = useState<{ roomId: string; wallId: string } | null>(null);
   const [meubleATeinter, setMeubleATeinter] = useState<string | null>(null);
   /** La feuille « Décorer » : murs, sol et meubles d'une pièce, en 3D. */
+  /** On vient de choisir une crédence, une tête de lit : la fiche est la sienne, pas celle du meuble qui la porte. */
+  const [habillage, setHabillage] = useState<{ id: string; quoi: Habillage } | null>(null);
+  useEffect(() => {
+    if (habillage && habillage.id !== selectedObjectId) setHabillage(null);
+  }, [habillage, selectedObjectId]);
   const [decorant, setDecorant] = useState(false);
   /** « Décorer » se rouvre après un détour : « Avant » y reste la pièce de la première ouverture. */
   const repriseDuDecor = useRef(false);
@@ -3253,6 +3260,9 @@ export function ResultScreen() {
     setSelectedOpeningId(null);
     setSelectedObjectId(id);
     // Les cotes restent CACHÉES : on vient de poser un meuble, on veut le
+    const quoi = (Object.keys(HABILLAGES) as Habillage[]).find((k) => HABILLAGES[k].article === item.key);
+    const porteur = useScanStore.getState().objects.find((o) => o.id === id);
+    setHabillage(quoi && porteur?.modele !== item.key ? { id, quoi } : null);
     // placer, pas le redimensionner. La pastille de mesure les appellera.
     setObjDims(false);
     return id;
@@ -7840,7 +7850,40 @@ export function ResultScreen() {
           CE QUI COMPTE S'Y DIT D'ABORD — correctif de l'audit : « ne passe
           pas » et « caler » n'apparaissaient qu'après « Mesures ».
         */}
-        {vue === '2d' && selectedObject && showFurniture && !capturing && !objDims && (
+        {vue === '2d' && selectedObject && habillage?.id === selectedObject.id && showFurniture && !capturing && (
+          <StripBar
+            styles={stylesBarres}
+            strong={HABILLAGES[habillage.quoi].nom}
+            note={HABILLAGES[habillage.quoi].note}
+            onFermer={fermerLaCarte}
+            onHauteur={laFicheMesure}
+            illustration={
+              <ReglagesMeuble
+                meuble={selectedObject}
+                quoi={HABILLAGES[habillage.quoi].nom}
+                marge={0}
+                reglages={reglagesDeLHabillage(selectedObject, habillage.quoi)}
+                onRegler={(cle, valeur) => useScanStore.getState().reglerMeuble(selectedObject.id, cle, valeur)}
+              />
+            }
+            actions={[
+              {
+                label: `Retirer : ${HABILLAGES[habillage.quoi].nom}`,
+                mot: 'Retirer',
+                icone: SOLAIRES.supprimer,
+                sansMot: true,
+                danger: true,
+                onPress: () => {
+                  const { nom, ote } = HABILLAGES[habillage.quoi];
+                  useScanStore.getState().reglerMeuble(selectedObject.id, habillage.quoi, ote);
+                  setSelectedObjectId(null);
+                  direRetire(`${nom} retirée.`);
+                },
+              },
+            ]}
+          />
+        )}
+        {vue === '2d' && selectedObject && habillage?.id !== selectedObject.id && showFurniture && !capturing && !objDims && (
           /* Elle suit le meuble tenu, image par image : voir `verdictsDe`. */
           <SuitLeDoigt
             key={`fiche-${selectedObject.id}`}
