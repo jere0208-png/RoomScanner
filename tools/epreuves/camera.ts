@@ -44,15 +44,18 @@ function flouter(z: Float64Array, sigma: number): Float64Array {
   const w = Array.from({ length: 2 * R + 1 }, (_, a) => Math.exp(-((a - R) ** 2) / (2 * sigma * sigma)));
   const passe = (de: Float64Array, dx: number, dy: number) => {
     const out = new Float64Array(L * H).fill(NaN);
+    const pas = dy * L + dx;
     for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) {
-      if (!(de[j * L + i] > 0)) continue;
+      const m = j * L + i;
+      if (!(de[m] > 0)) continue;
+      const k = dx ? i : j;
+      const [bas, haut] = [Math.max(-R, -k), Math.min(R, (dx ? L : H) - 1 - k)];
       let [a, b] = [0, 0];
-      for (let e = -R; e <= R; e++) {
-        const [ii, jj] = [i + e * dx, j + e * dy];
-        const y = ii >= 0 && jj >= 0 && ii < L && jj < H ? de[jj * L + ii] : NaN;
+      for (let e = bas; e <= haut; e++) {
+        const y = de[m + e * pas];
         if (y > 0) { a += w[e + R] / y; b += w[e + R]; }
       }
-      out[j * L + i] = b / a;
+      out[m] = b / a;
     }
     return out;
   };

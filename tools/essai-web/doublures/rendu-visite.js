@@ -46,12 +46,29 @@ vec3 laVraiePiece(vec3 q, vec3 r, float flou) { float tx = (r.x > 0. ? sC.z - q.
   for (int k = 0; k < 3; k++) { vec4 b = bC[k], u = bU[k]; if (b.w <= 0.) continue; vec2 n = vec2(-u.y, u.x) / u.z; float d = dot(r.xz, n); if (abs(d) < 0.001) continue; float w = dot(b.xz - q.xz, n) / d; if (w < 0.15 || w > t + 0.6) continue;
     vec3 p = q + r * w; float a = abs(dot(p.xz - b.xz, u.xy) / u.z) - u.z, e = abs(p.y - b.y) - b.w, g = 0.008 + flou * w; float bord = max(a, e);
     vec3 dehors = mix(mix(vec3(0.50, 0.60, 0.42), vec3(0.72, 0.84, 0.95), smoothstep(-0.04 - flou, 0.06 + flou, r.y)) * mix(1.15, 3., step(0.01, flou)), vec3(0.035, 0.05, 0.10), nuit);
-    c = mix(c, mix(vec3(0.86, 0.86, 0.84), sM, 0.4 + 0.4 * nuit), 1. - smoothstep(-g, g, bord - 0.05)); c = mix(c, dehors, (1. - smoothstep(-g, g, bord + 0.02)) * mix(smoothstep(0.02, 0.03, abs(dot(p.xz - b.xz, u.xy) / u.z)), 1., step(0.05, flou))); }
+    c = mix(c, mix(vec3(0.86, 0.86, 0.84), sM, 0.4 + 0.4 * nuit), 1. - smoothstep(-g, g, bord - 0.05)); c = mix(c, dehors, (1. - smoothstep(-g, g, bord + 0.02)) * mix(smoothstep(0.02, 0.03, abs(dot(p.xz - b.xz, u.xy) / u.z)), 1., max(step(0.05, flou), step(u.z, 0.45)))); }
   for (int k = 0; k < 4; k++) { vec4 b = bL[k]; if (b.w <= 0.) continue; float w = dot(b.xyz - q, r); if (w < 0.05) continue; float e = length(q + r * w - b.xyz) / (b.w + 0.02 + flou * w); c += vec3(1., 0.88, 0.68) * (mix(1.6, 5., step(0.01, flou)) * b.w / (b.w + 0.02 + flou * w) * exp(-2. * e * e * e)); }
   return c; }`;
 /** Ce que le nuanceur sait du lieu : le rayon renvoyé, dans la pièce. */
 const RENVOI = 'vec3 oeilVu = normalize(vViewPosition); vec3 nVue = normalize(normal); vec3 lieu = cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz; vec3 rv = (vec4(reflect(-oeilVu, nVue), 0.) * viewMatrix).xyz;';
-const MIROIR_VRAI = `{ ${RENVOI} outgoingLight = min(vec3(1.), laVraiePiece(lieu, rv, 0.) * vec3(0.93, 0.95, 0.94)); }`;
+/**
+ * LES MEUBLES DANS LE MIROIR (voir `jour_reflet`, RoomScanJour.m, et `lesMeublesVus`, Swift) : huit boîtes au plus, du plus
+ * près au plus loin. Le rayon entre dans la boîte ; la couleur se lit là où l'œil derrière la glace voyait ce point.
+ */
+const MEUBLES_VUS = `uniform sampler2D refletVu; uniform vec4 lieux[24]; uniform vec4 rC; uniform vec4 rN; uniform vec4 rU; uniform vec4 rV; uniform vec4 rO;
+vec3 lesMeublesVus(vec3 q, vec3 r, vec3 fond, float oeil) { vec4 vu = vec4(0.);
+  for (int k = 0; k < 8; k++) { if (float(k) >= rN.w || vu.a > 0.995) break; vec4 a = lieux[k * 3], b = lieux[k * 3 + 1], c = lieux[k * 3 + 2];
+    vec2 h = q.xz - a.xy; vec3 o = vec3(dot(h, a.zw), q.y - (b.z + b.w) * 0.5, dot(h, vec2(-a.w, a.z))), v = vec3(dot(r.xz, a.zw), r.y, dot(r.xz, vec2(-a.w, a.z)));
+    vec3 inv = 1. / mix(v, vec3(0.0001), step(abs(v), vec3(0.0001))), demi = vec3(b.x, (b.w - b.z) * 0.5, b.y), m = -o * inv, e = abs(inv) * demi;
+    float entre = max(0., max(m.x - e.x, max(m.y - e.y, m.z - e.z))), sort = min(m.x + e.x, min(m.y + e.y, m.z + e.z)), point = (oeil + entre) * 0.0012;
+    if (sort <= entre) continue;
+    vec3 mi = vec3(a.x, (b.z + b.w) * 0.5, a.y) - rC.xyz; float etendue = abs(dot(rN.xz, a.zw)) * demi.x + abs(dot(rN.xz, vec2(-a.w, a.z))) * demi.z + abs(rN.y) * demi.y, devant = max(dot(r, rN.xyz), 0.02), la = entre, recul = 1.; vec2 p = vec2(0.);
+    for (int i = 0; i < 4; i++) { vec3 d = q + r * la - rC.xyz; recul = rU.w / (rU.w + dot(d, rN.xyz)); p = (rO.xy + (vec2(dot(d, rU.xyz), dot(d, rV.xyz)) - rO.xy) * recul) / rC.w + c.xy;
+      if (c.z < -9999.) break; if (i < 3) { float fond = dot(mi, rN.xyz) + (textureLod(refletVu, (p * 0.25 + c.zw) / rO.zw, 0.).a * 2. - 1.) * etendue; la = clamp((fond - dot(q - rC.xyz, rN.xyz)) / devant, entre, sort); } }
+    vec4 t = textureLod(refletVu, p / rO.zw, clamp(log2(point * recul / rC.w), 0., 3.)) * clamp((sort - entre) / (point * 2.5), 0., 1.);
+    vu += t * (1. - vu.a); }
+  return fond * (1. - vu.a) + vu.rgb; }`;
+const MIROIR_VRAI = `{ ${RENVOI} outgoingLight = min(vec3(1.), lesMeublesVus(lieu, rv, laVraiePiece(lieu, rv, 0.), length(vViewPosition)) * vec3(0.93, 0.95, 0.94)); }`;
 /** L'émail : net de biais, à peine là de face ; ses joints, eux, restent mats (voir `nuanceurEmail`, Swift). */
 const EMAIL = `varying vec3 vC; varying vec2 vJ; varying vec3 vM; uniform sampler2D jour; uniform float marge; void main(){ vec3 c = vC * texture2D(jour, vJ).rgb * marge; vec3 v = normalize(vM - cameraPosition); vec3 n = normalize(cross(dFdx(vM), dFdy(vM))); if (dot(n, v) > 0.) n = -n;
   float fr = 0.07 + 0.55 * pow(1. - clamp(-dot(n, v), 0., 1.), 3.); c = mix(c, laVraiePiece(vM, reflect(v, n), 0.05), fr); gl_FragColor = vec4(c, 1.);
@@ -90,6 +107,11 @@ function soleilVuDeDessus(sols, jour) { const T = []; for (let i = 0, r = 0; i +
       const x = x0 + (a + 0.5) * pas - cx, z = z0 + (b + 0.5) * pas - cz, p = ((bz - cz) * x + (cx - bx) * z) / det, q = ((cz - az) * x + (ax - cx) * z) / det, w = 1 - p - q; if (p < -0.01 || q < -0.01 || w < -0.01) continue;
       const m = Math.floor((u[r] * p + u[r + 2] * q + u[r + 4] * w) * jour.largeur), n = Math.floor((u[r + 1] * p + u[r + 3] * q + u[r + 5] * w) * jour.hauteur); vu[(b * l + a) * 4] = jour.pixels[(n * jour.largeur + m) * 4 + 3]; } }
   const t = new THREE.DataTexture(vu, l, h, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { image: t, cadre: new THREE.Vector4(x0, z0, 1 / (l * pas), 1 / (h * pas)) }; }
+const refletDe = (reflets, k) => { const r = reflets && reflets[k], q = r ? r.cadre : new Array(20).fill(0); const V4 = (...a) => ({ value: new THREE.Vector4(...a) });
+  let t = blancPlein(); if (r && q[18] > 0) { const mipmaps = []; let o = 0; for (let l = q[18], h = q[19], e = 0; e < 4; e++, l /= 2, h /= 2) { mipmaps.push({ data: r.pixels.slice(o, o + l * h * 4), width: l, height: h }); o += l * h * 4; }
+    t = new THREE.DataTexture(mipmaps[0].data, q[18], q[19], THREE.RGBAFormat); t.mipmaps = mipmaps; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; }
+  const lieux = Array.from({ length: 24 }, (_, i) => new THREE.Vector4(...(r ? Array.from(r.lieux).slice(i * 4, i * 4 + 4) : [0, 0, 0, 0])));
+  return { refletVu: { value: t }, lieux: { value: lieux }, rC: V4(q[0], q[1], q[2], q[3]), rN: V4(q[4], q[5], q[6], q[7]), rU: V4(q[8], q[9], q[10], q[11]), rV: V4(q[12], q[13], q[14], q[15]), rO: V4(q[16], q[17], q[18], q[19]) }; };
 export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois, enVoile }) {
   const pose = (geom, mat, ordre = 0) => { const m = new THREE.Mesh(geom, mat); m.renderOrder = ordre; g.add(m); return m; };
   const carteDuJour = imageDuJour(jour); const n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -121,7 +143,7 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois, enVoile }) {
     if (jour) { const c = baiesDuSol(jour.baies, d.slice(i, i + N * 9)); u.bC = { value: c.map((w) => new THREE.Vector4(w[0], w[1], w[2], w[5])) }; u.bL = { value: foyersDuSol(p.foyers || [], d.slice(i, i + N * 9)).map((w) => new THREE.Vector4(...w)) }; u.bU = { value: c.map((w) => new THREE.Vector4(w[3], w[4], Math.hypot(w[3], w[4]) || 1, 0)) }; }
     i += N * 9; pose(geom, peau(true, u)); }
   const auSoleil = jour && soleilVuDeDessus(d, jour);
-  const q = (jour && jour.meubles) || p.meubles || []; const or = (jour && jour.ambres) || []; let premier = 0;
+  const q = (jour && jour.meubles) || p.meubles || []; const or = (jour && jour.ambres) || []; let premier = 0, miroirs = 0;
   for (let k = 0; k + 8 <= q.length;) { const [brut, R, V, B, ru, me, nS, nI] = q.slice(k, k + 8); k += 8; const c = brut % 100; const pos = [], nor = [], uv = [], col = [];
     for (let i = 0; i < nS; i++) { const o = k + i * 8; pos.push(q[o], q[o + 1], q[o + 2]); nor.push(q[o + 3], q[o + 4], q[o + 5]); uv.push(...(c === 1 ? uvBois(q[o], q[o + 1], q[o + 2], q[o + 7]) : [q[o + 6], q[o + 7]])); const j = c === 9 ? 1 : Math.max(0, Math.min(3, q[o + 6])); const a = or[premier + i] || 0; col.push(j, j * (1 - 0.14 * a), j * (1 - 0.34 * a)); }
     premier += nS; k += nS * 8; const idx = q.slice(k, k + nI); k += nI; const geom = G(pos, nor, col, uv, idx);
@@ -134,8 +156,8 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois, enVoile }) {
     const mat = new THREE.MeshStandardMaterial({ ...(c === 1 ? { map: bois(t) } : { color: new THREE.Color().setRGB(...t, S) }), vertexColors: true, roughness: Math.max(0.2, ru), metalness: me * 0.6, side: c === 4 ? THREE.DoubleSide : THREE.FrontSide });
     // L'environnement à 0,2, puis le plafond de couleur (voir `nuanceurPlafondDesMeubles`).
     // Un métal montre la pièce (voir `nuanceurMetal`, Swift).
-    if (me >= 0.99) { const de = nS > 0 ? salleDevant(moyenne(pos, 0) + moyenne(nor, 0) * 0.15, moyenne(pos, 1), moyenne(pos, 2) + moyenne(nor, 2) * 0.15) : -1;
-      if (de >= 0) { mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, sallesVues[de].u); s.fragmentShader = `${VRAIE_PIECE}\n` + s.fragmentShader.replace('#include <opaque_fragment>', `${MIROIR_VRAI}\n#include <opaque_fragment>`); }; mat.customProgramCacheKey = () => 'miroirvrai'; pose(geom, mat); continue; }
+    if (me >= 0.99) { const rangMiroir = miroirs++; const de = nS > 0 ? salleDevant(moyenne(pos, 0) + moyenne(nor, 0) * 0.15, moyenne(pos, 1), moyenne(pos, 2) + moyenne(nor, 2) * 0.15) : -1;
+      if (de >= 0) { mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, sallesVues[de].u, refletDe(jour.reflets, rangMiroir)); s.fragmentShader = `${VRAIE_PIECE}${MEUBLES_VUS}\n` + s.fragmentShader.replace('#include <opaque_fragment>', `${MIROIR_VRAI}\n#include <opaque_fragment>`); }; mat.customProgramCacheKey = () => 'miroirvrai'; pose(geom, mat); continue; }
       mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${MIROIR}\n#include <opaque_fragment>`); }; mat.customProgramCacheKey = () => 'miroir'; pose(geom, mat); continue; }
     if (me > 0.3 && me < 0.99) { mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${leSoir(METAL, p.soir)}\n#include <opaque_fragment>`); }; mat.customProgramCacheKey = () => `metal${!!p.soir}`; mat.metalness = me; mat.roughness = ru; pose(geom, mat); continue; }
     const plafond = 'outgoingLight = min(outgoingLight + diffuseColor.rgb * 0.16, diffuseColor.rgb * 1.15);';
@@ -151,7 +173,7 @@ const surCeSol = (tris, x, z) => { for (let t = 0; t + 9 <= tris.length; t += 9)
 /** Les quatre lampes les plus fortes au-dessus de ce sol (voir `foyersDuSol`, Swift). */
 function foyersDuSol(foyers, tris) { const l = []; for (let k = 0; k + 12 <= foyers.length; k += 12) { const w = foyers.slice(k, k + 12); if (w[1] - tris[1] > 1.2 && surCeSol(tris, w[0], w[2])) l.push(w); } l.sort((a, b) => b[6] - a[6]); const out = l.slice(0, 4).map((w) => [w[0], w[1], w[2], Math.max(0.06, w[10])]); while (out.length < 4) out.push([0, 0, 0, 0]); return out; }
 /** Les trois plus grandes baies dont le jour tombe sur ce sol (voir `baiesDuSol`, Swift). */
-function baiesDuSol(baies, tris) { const l = []; for (let k = 0; k + 8 <= baies.length; k += 8) { const w = baies.slice(k, k + 8), x = w[0] + w[6] * 0.25, z = w[2] + w[7] * 0.25; let dedans = false;
+function baiesDuSol(baies, tris) { const l = []; for (let k = 0; k + 8 <= baies.length; k += 8) { const w = baies.slice(k, k + 8); if (w[5] <= 0) continue; const x = w[0] + w[6] * 0.25, z = w[2] + w[7] * 0.25; let dedans = false;
     for (let t = 0; t + 9 <= tris.length && !dedans; t += 9) { const s = [0, 1, 2].map((a) => { const i = t + a * 3, j = t + ((a + 1) % 3) * 3; return (tris[j] - tris[i]) * (z - tris[i + 2]) - (tris[j + 2] - tris[i + 2]) * (x - tris[i]); }); dedans = s.every((v) => v >= 0) || s.every((v) => v <= 0); }
     if (dedans) l.push(w); }
   l.sort((a, b) => Math.hypot(b[3], b[4]) * b[5] - Math.hypot(a[3], a[4]) * a[5]); while (l.length < 3) l.push([0, 0, 0, 0, 1, 0, 0, 0]); return l.slice(0, 3); }

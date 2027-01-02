@@ -57,6 +57,7 @@ import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { affinerSousLesLampes } from '../geometry/flaques';
 import { contexteDuPoint, foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
+import { emprisesDesReflets } from '../geometry/reflets';
 import { empriseDe, luminaireDe } from '../geometry/luminaires';
 import { regardDArrivee } from '../geometry/arrivee';
 import { mixHex, pointInPolygon } from '../geometry/appearance';
@@ -668,6 +669,7 @@ export function Exploration({
       baies: baiesDuJour(walls, openings, rooms),
       // Les luminaires, allumés en entrant : leur lumière se cuit avec le jour (voir `lumieres`).
       foyers: foyersEnNombres(foyers),
+      emprises: emprisesDesReflets(meubles ?? []),
       jardin: walls.some(estGardeCorps),
       // Les portes telles que la 3D les pose : la marche les suit (voir `obstaclesDeLaVisite`).
       portes: (meubles ?? []).filter((m) => m.category === 'porte3d'),
@@ -1323,6 +1325,7 @@ export function Exploration({
               meubles={maille.meubles}
               baies={maille.baies}
               foyers={maille.foyers}
+              emprises={maille.emprises}
               jardin={maille.jardin}
               // Sans une lampe, le soir serait noir : on garde le jour.
               soir={soir && maille.foyers.length > 0}

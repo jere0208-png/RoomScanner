@@ -1,7 +1,8 @@
 /**
- * LE COFFRE LU RESTE ÉTEINT (`COFFRES_LUS`) : aucun chemin ne pose de boîte, ni la
- * fenêtre, ni le mur, ni les deux lectures du maillage. Le mur, lui, monte ; et ce
- * que le lecteur aurait posé part avec le diagnostic, de quoi le rejouer ici.
+ * L'INTERRUPTEUR DU COFFRE (`COFFRES_LUS`). Livré allumé depuis le 02/01/2027 pour la
+ * lecture du mur, et pour elle seule : la fenêtre et la carte du plafond ne posent rien.
+ * Éteint, aucun chemin ne pose de boîte ; le mur, lui, monte ; et ce que le lecteur aurait
+ * posé part avec le diagnostic, de quoi le rejouer ici.
  */
 jest.mock('@react-native-async-storage/async-storage', () => {
   const mem = new Map<string, string>();
@@ -45,9 +46,11 @@ const poser = (r: ScanResult) => {
   const { walls, objects } = useScanStore.getState();
   return { boites: objects.filter(estUnCaisson).length, hauts: walls.map((w) => w.yCenter + w.height / 2) };
 };
-afterEach(() => { COFFRES_LUS.poser = false; });
+const livre = { ...COFFRES_LUS };
+beforeEach(() => { COFFRES_LUS.poser = false; });
+afterEach(() => { Object.assign(COFFRES_LUS, livre); });
 
-it('il est éteint', () => expect(COFFRES_LUS.poser).toBe(false));
+it('livré allumé pour le mur, éteint pour la fenêtre et pour la carte', () => expect(livre).toEqual({ poser: true, parLaBaie: false, parLaCarte: false }));
 
 it('le mur de la fenêtre monte au plafond, sans boîte ; allumé, la même lecture la pose', () => {
   const { s, releve } = piece();
@@ -65,6 +68,8 @@ it('le maillage ne pose rien non plus : ni la fenêtre, ni le caisson de la cart
   const r = { modelPath: '', surfaces, objects: [], maillage: { ancres: 1, faces: 1, sommets: 3, classe: true, volume } } as ScanResult;
   expect(poser(r).boites).toBe(0);
   COFFRES_LUS.poser = true;
+  expect(poser(r).boites).toBe(0);
+  COFFRES_LUS.parLaCarte = true;
   expect(poser(r).boites).toBeGreaterThan(0);
 });
 
@@ -101,7 +106,7 @@ it('le diagnostic suffit à rejouer : flou, avancée, hauteur, chaque arête, et
   const change = JSON.parse(fichier);
   change.hautsDesMurs.hauts[0].lu.etat = 'plafond';
   expect(relire(JSON.stringify(change))[0]).toContain('l’iPhone avait dit');
-  // Refusé, il dit pourquoi : sans le flou, rien n'est sûr.
+  // Sur un relevé qui n'a pas mesuré son flou, comme celui du patron, le coffre se lit pareil.
   delete change.hautsDesMurs.hauts[0].bave;
-  expect(relire(JSON.stringify(change))[0]).toMatch(/flou pas mesuré · plafond \((flou|creux)\)/);
+  expect(relire(JSON.stringify(change))[0]).toContain('flou pas mesuré · coffre ·');
 });

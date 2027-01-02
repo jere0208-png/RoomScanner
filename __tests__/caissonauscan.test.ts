@@ -15,8 +15,8 @@ import { useScanStore } from '../src/store/scanStore';
 import { empriseDuCaisson, estUnCaisson } from '../src/geometry/caisson';
 import { COFFRES_LUS } from '../src/geometry/coffreLidar';
 
-// Ces épreuves jugent la boîte elle-même ; livrée éteinte, voir `coffreeteint`.
-COFFRES_LUS.poser = true;
+// Ces épreuves jugent deux lectures livrées éteintes, voir `coffreeteint`.
+Object.assign(COFFRES_LUS, { poser: true, parLaBaie: true, parLaCarte: true });
 
 const surface = (id: string, cx: number, cz: number, length: number, alongZ = false, height = 2.4): SurfaceData => ({
   id,

@@ -18,6 +18,7 @@
  * un climatiseur ne touche pas le plafond ; un rampant monte peu à peu.
  */
 import type { DessusDeMur, HautDeMur, ScanResult, VolumeReleve } from 'react-native-room-scan';
+import { creux, lireLaBoite, type Ouverture } from './coffreDuMur';
 import { COFFRES_LUS } from './coffreLidar';
 import type { Pt, WallSeg } from './floorplan';
 import { faceVue } from './murEtMeuble';
@@ -45,23 +46,6 @@ export function deplierLeHaut(base64: string): PointDuHaut[] {
 export const RETOMBEE = { avanceMin: 0.06, avanceSure: 0.11, avanceMax: 0.65, hautMin: 0.09, hautMax: 0.62, longMin: 0.75, ecartDuBas: 0.1, dansLaFace: 0.17 };
 /** RoomPlan a pu, à l'inverse, monter le mur jusqu'au plafond sans voir ce qui en descend. */
 const AU_PLAFOND = 0.08;
-/** Un pont de lit, un meuble au-dessus du réfrigérateur : aussi profond ET aussi haut, il ne va pas d'un angle à l'autre. Un meuble de cuisine fait 30 à 35 cm de profondeur, et l'on en lit parfois trois de moins. Sa hauteur se lit d'autant plus mal que le relevé s'étale (`etale`). */
-export const commeUnMeuble = (avance: number, haut: number, etale = 0, des = 0.32) => avance > 0.25 && haut + etale > des;
-/**
- * LE PLACARD AU-DESSUS D'UNE PORTE, dans une entrée : d'un angle à l'autre, et moins
- * haut qu'un meuble de cuisine. Cette limite-là, prise partout, ôterait deux vrais
- * coffrages sur trois des murs sans fenêtre : elle ne vaut qu'au-dessus d'une porte,
- * ou au-delà de `SANS_BAIE`.
- */
-const PLACARD = 0.22;
-/**
- * SANS FENÊTRE, un coffrage profond et un placard ont la même forme. Une porte ou un
- * passage LARGE n'excuse rien : au-dessus de lui, huit placards sur dix passaient.
- * La nuit, RoomPlan nomme pourtant « porte » une baie vitrée : un coffre de moins de
- * 25 cm s'y pose encore, le moindre placard en fait 28. Sans porte non plus, RoomPlan
- * a pu la manquer : au-delà de cette avancée (m), le même refus.
- */
-const SANS_BAIE = 0.3;
 /** Un climatiseur ne dépasse pas un mètre : un volume qui ne va pas d'un angle à l'autre doit être plus long que lui. */
 const SEUL_MIN = 1.1;
 /** Un mur se monte de six centimètres à soixante-cinq : au-delà, c'est un mur bas ou une double hauteur. */
@@ -345,13 +329,81 @@ function faceDAplomb(points: readonly PointDuHaut[], longueur: number, H: number
 }
 
 /** `face` : une face plane dont on n'a pas vu le dessous (`sansDessous`). `auLoin` : le plafond loin d'un mur que l'on croit sous une pente. */
-type Lu = Pick<HautDeMur, 'etat' | 'plafond' | 'monte' | 'doute' | 'suit' | 'coffre' | 'raison' | 'preuves'> & { face?: { de: number; a: number; avance: number }; auLoin?: number };
+type Lu = Pick<HautDeMur, 'boite' | 'surBaie' | 'etat' | 'plafond' | 'monte' | 'descend' | 'doute' | 'suit' | 'coffre' | 'raison' | 'preuves'> & { face?: { de: number; a: number; avance: number }; auLoin?: number };
 
 /**
  * CE QU'IL Y A AU-DESSUS DE CE MUR. `longueur` : celle du mur de RoomPlan ;
  * `bave` : ce que l'iPhone déborde au bord des choses, quand on a pu le mesurer.
  */
-export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, bave?: number): Lu {
+export function lireLeDessus(points: readonly PointDuHaut[], longueur: number, bave?: number, ouvertures: readonly Ouverture[] = []): Lu {
+  const sous = plafondSousLeHaut(points, longueur);
+  if (sous === undefined) {
+    const lu = lireSousUnPlafond(points, longueur, bave, ouvertures);
+    return lu.etat === 'pasVu' ? parLaBoite(points, longueur, ouvertures) ?? lu : lu;
+  }
+  // Le mur dépasse son plafond : tout se relit depuis le plafond, puis se redit depuis le mur.
+  const lu = lireSousUnPlafond(points.map((p) => ({ ...p, v: p.v - sous })), longueur, bave, ouvertures.map((o) => ({ ...o, haut: o.haut === undefined ? undefined : o.haut - sous })));
+  if (lu.etat === 'pente' || lu.etat === 'pasVu') return lireSousUnPlafond(points, longueur, bave, ouvertures);
+  const plafond = (lu.plafond ?? 0) + sous;
+  return { ...lu, monte: undefined, doute: undefined, suit: undefined, plafond, descend: -plafond, ...(lu.coffre ? { coffre: { ...lu.coffre, bas: lu.coffre.bas + sous } } : {}) };
+}
+
+/**
+ * LE PLAFOND PASSE SOUS LE HAUT DU MUR. Relevé du patron, le 02/01/2027 : RoomPlan mène le
+ * mur de la fenêtre bien au-dessus de tous les autres, et le plafond se voit à leur hauteur. Le
+ * lecteur cherchait le plafond au-dessus du mur, ne trouvait rien, et se taisait (« pasVu »).
+ *
+ * Un mur ne traverse pas son plafond : il descend jusqu'à lui. Il faut pour ça que ce
+ * plafond soit LE plafond : vu sur la longueur du mur, du mur jusqu'à un mètre de lui, et
+ * RIEN au-dessus, ni couché ni debout. Un faux plafond partiel, une mezzanine, une poutre
+ * laissent voir quelque chose plus haut.
+ */
+const SOUS = { depuis: 0.045, longueur: 0.55, auDessus: 0.07, debout: 0.06, points: 40 };
+export function plafondSousLeHaut(points: readonly PointDuHaut[], longueur: number): number | undefined {
+  const couches = points.filter((p) => p.quoi === 3 && p.w > 0.5);
+  const haut = tas(couches.map((p) => p.v), 0.04);
+  if (haut.n < SOUS.points || haut.x > -SOUS.depuis || haut.x < -MONTE.max) return undefined;
+  const H = haut.x;
+  const lui = couches.filter((p) => Math.abs(p.v - H) < 0.06);
+  if (couches.filter((p) => p.v > H + 0.09).length > haut.n * SOUS.auDessus) return undefined;
+  const cols = Math.max(1, Math.round(longueur / 0.2));
+  if (new Set(lui.map((p) => Math.min(cols - 1, Math.floor((p.u / longueur) * cols)))).size < cols * SOUS.longueur) return undefined;
+  if ([0.5, 0.7, 0.9].some((w) => lui.filter((p) => p.w > w && p.w <= w + 0.2).length < 5)) return undefined;
+  const debout = (v0: number, v1: number) => points.filter((p) => p.quoi !== 3 && p.w > -0.15 && p.v > v0 && p.v < v1).length;
+  // Autant de mur, au-dessus et au-dessous du plafond : au-dessus, il ne doit rien rester.
+  return debout(H + 0.08, H + 0.38) > debout(H - 0.38, H - 0.08) * SOUS.debout ? undefined : H;
+}
+
+/** Le plafond par l'ancienne lecture, qui s'y entend ; le coffre par la boîte entière (`coffreDuMur`), et elle seule. */
+function lireSousUnPlafond(points: readonly PointDuHaut[], longueur: number, bave: number | undefined, ouvertures: readonly Ouverture[]): Lu {
+  const { coffre: avant, ...lu } = lireCommeAvant(points, longueur, bave);
+  const H = lu.etat === 'pente' ? lu.auLoin : lu.plafond;
+  if (H === undefined) return avant ? { ...lu, etat: 'pasVu' } : lu;
+  const b = lireLaBoite(points, longueur, H, ouvertures);
+  const boite = b ? { boite: resume(b) } : {};
+  if (!b || b.refus) return avant ? { ...lu, etat: 'plafond', raison: 'meuble', ...boite } : { ...lu, ...boite };
+  return { ...lu, doute: undefined, suit: undefined, face: undefined, raison: undefined, auLoin: undefined, etat: 'coffre', plafond: H, monte: Math.max(0, H), coffre: { de: b.de, a: b.a, avance: b.avance, bas: H + b.bas }, ...(b.surBaie ? { surBaie: true as const } : {}), ...boite };
+}
+
+/**
+ * Trop peu de plafond pour le croire seul, mais un coffre entier monte jusqu'à lui et s'y
+ * arrête : les deux se confirment. Rien de couché plus haut, toujours.
+ */
+function parLaBoite(points: readonly PointDuHaut[], longueur: number, ouvertures: readonly Ouverture[]): Lu | null {
+  const couches = points.filter((p) => p.quoi === 3 && p.w > 0.4);
+  const { x: H, n } = tas(couches.map((p) => p.v), 0.04);
+  if (n < 25 || H < -MONTE.max || H > MONTE.max || couches.filter((p) => p.v > H + 0.09).length > n * SOUS.auDessus) return null;
+  const b = lireLaBoite(points, longueur, H, ouvertures);
+  if (!b || b.refus) return null;
+  return { etat: 'coffre', plafond: H, ...(H < -SOUS.depuis ? { descend: -H } : { monte: Math.max(0, H) }), coffre: { de: b.de, a: b.a, avance: b.avance, bas: H + b.bas }, ...(b.surBaie ? { surBaie: true as const } : {}), boite: resume(b) };
+}
+
+const resume = (b: NonNullable<ReturnType<typeof lireLaBoite>>): NonNullable<HautDeMur['boite']> => {
+  const d = (x: number) => (Number.isFinite(x) ? Math.round(x * 1000) / 1000 : 0);
+  return { ...(b.refus ? { refus: b.refus } : {}), ...(b.surBaie ? { surBaie: true } : {}), de: d(b.de), a: d(b.a), avance: d(b.avance), bas: d(b.bas), plein: d(b.plein), dessous: b.dessous, creux: d(creux(b)), suite: d(b.suite), plis: d(b.plis) };
+};
+
+function lireCommeAvant(points: readonly PointDuHaut[], longueur: number, bave?: number): Lu {
   /*
     DE LOIN, ON NE JUGE PAS UN DESSOUS. Un pixel y couvre plus d'un centimètre et demi
     de mur, et l'on ne lève presque plus les yeux : sur la grille, les 35 pièges posés sur 15 316 avaient tous été
@@ -537,6 +589,8 @@ export interface AutourDuMur {
   baies: [number, number][];
   /** Portes et passages, larges compris. */
   portes?: [number, number][];
+  /** Les mêmes, toutes ensemble, et où est leur haut (m, depuis le haut du mur) ; absent des diagnostics d'avant. */
+  ouvertures?: Ouverture[];
   objets: { u: [number, number]; v: [number, number]; w: number; cuisine: boolean }[];
 }
 
@@ -545,7 +599,8 @@ export function autourDuMur(
   h: { longueur: number; cote: number; place?: number[] }, haut: number, r: Pick<ScanResult, 'surfaces' | 'objects'>,
 ): AutourDuMur {
   const portes: [number, number][] = [];
-  const out: AutourDuMur = { baies: [], portes, objets: [] };
+  const ouvertures: Ouverture[] = [];
+  const out: AutourDuMur = { baies: [], portes, ouvertures, objets: [] };
   if (!h.place) return out;
   const [cx, cz, ux, uz] = h.place;
   const situer = (t: number[], large: number, epais: number) => {
@@ -558,7 +613,9 @@ export function autourDuMur(
   for (const s of r.surfaces ?? []) {
     if (s.type === 'wall' || !s.transform) continue;
     const p = situer(s.transform, s.length, 0);
-    if (Math.abs(p.w) < 0.35 && p.dw < 0.15) (s.type === 'window' ? out.baies : portes).push(p.u);
+    if (Math.abs(p.w) >= 0.35 || p.dw >= 0.15) continue;
+    (s.type === 'window' ? out.baies : portes).push(p.u);
+    ouvertures.push({ u: p.u, haut: s.transform[13] + s.height / 2 - haut, fenetre: s.type === 'window' });
   }
   for (const o of r.objects ?? []) {
     const p = situer(o.transform, o.width, o.depth);
@@ -574,21 +631,18 @@ const DU_SOL = 1.2;
 /**
  * UN MEUBLE HAUT DE CUISINE va parfois d'un angle à l'autre et monte au plafond : sa
  * forme est celle d'un coffre. RoomPlan le déclare souvent, et ce qui est déjà un
- * meuble n'est pas un coffre. À défaut : aucune baie dessous, et les cotes d'un
- * meuble ou une cuisine sous lui.
+ * meuble n'est pas un coffre. À défaut : aucune baie dessous, et une cuisine sous lui. Ses
+ * cotes, elles, sont jugées avec la boîte (`COTES`, dans `coffreDuMur`).
  */
-export function estUnMeubleHaut({ coffre: c, plafond, preuves }: Pick<HautDeMur, 'coffre' | 'plafond' | 'preuves'>, autour: AutourDuMur): boolean {
+export function estUnMeubleHaut({ coffre: c, plafond }: Pick<HautDeMur, 'coffre' | 'plafond'>, autour: AutourDuMur): boolean {
   if (!c || plafond === undefined) return false;
   const commun = ([g, d]: [number, number]) => Math.max(0, Math.min(d, c.a) - Math.max(g, c.de));
   const surBaie = autour.baies.some((b) => commun(b) > Math.min(0.4, (b[1] - b[0]) * 0.6));
   // Au-dessus d'une baie, ce qui part du sol est une armoire : que RoomPlan l'ait dite trop haute n'ôte pas le coffre.
   const dedans = autour.objets.filter((o) => o.v[1] > (c.bas + plafond) / 2 && !(surBaie && o.v[0] < c.bas - DU_SOL));
   if (dedans.reduce((s, o) => s + commun(o.u), 0) > (c.a - c.de) * 0.35) return true;
-  if (surBaie) return false;
   const cuisine = autour.objets.some((o) => o.cuisine && commun(o.u) > 0.3);
-  const surPorte = (autour.portes ?? []).some((p) => commun(p) > 0.4);
-  const haut = plafond - c.bas + (preuves?.etale ?? 0);
-  return commeUnMeuble(c.avance, haut, 0, surPorte ? PLACARD : undefined) || (c.avance > SANS_BAIE && haut > PLACARD) || (cuisine && c.avance > 0.24);
+  return cuisine && !surBaie && c.avance > 0.24;
 }
 
 const sansFace = ({ face: _, auLoin: __, ...l }: Lu) => l;
@@ -620,10 +674,15 @@ export const hautsARejouer = (r: ScanResult): HautARejouer[] =>
     return { ...d, autour, lu: jugerLeHaut(d, autour) };
   });
 
+/** Un diagnostic d'avant ne dit pas où est le haut des baies : on sait au moins où elles sont. */
+export const ouverturesDe = (a: AutourDuMur): Ouverture[] => a.ouvertures ?? [
+  ...a.baies.map((u) => ({ u, haut: undefined, fenetre: true })), ...(a.portes ?? []).map((u) => ({ u, haut: undefined, fenetre: false })),
+];
+
 export type VerdictDuHaut = Omit<HautDeMur, 'mur' | 'longueur' | 'cote' | 'place'> & { refuse?: HautDeMur['coffre'] };
 /** Un mur, jugé. `refuse` : la boîte mesurée, puis écartée parce que c'est un meuble. */
 export function jugerLeHaut(d: DessusDeMur, autour: AutourDuMur): VerdictDuHaut {
-  const lu: VerdictDuHaut = sansFace(lireLeDessus(deplierLeHaut(d.points), d.longueur, d.bave));
+  const lu: VerdictDuHaut = sansFace(lireLeDessus(deplierLeHaut(d.points), d.longueur, d.bave, ouverturesDe(autour)));
   if (!lu.coffre || !estUnMeubleHaut(lu, autour)) return lu;
   const { coffre, ...reste } = lu;
   return { ...reste, etat: 'plafond', raison: 'meuble', refuse: coffre };
@@ -739,6 +798,47 @@ function dansLaPiece(w: WallSeg, murs: readonly WallSeg[]): boolean {
   });
 }
 
+const murDe = (h: HautDeMur, murs: readonly WallSeg[]) => murs.find((x) => x.id === h.mur) ?? murs.find((x) => placeSur(x, h, (p) => p, 0.12) !== null);
+
+/**
+ * UN MUR NE TRAVERSE PAS SON PLAFOND, et une pièce n'en a qu'un, sauf preuve contraire.
+ *
+ * Deux façons de le savoir. On l'a VU passer sous le haut du mur (`plafondSousLeHaut`) :
+ * il descend là, à la hauteur exacte de ses voisins quand ils s'y arrêtent aussi. Ou on ne
+ * l'a pas vu devant lui, mais un voisin d'angle l'a, à plat, jusque dans leur coin, et
+ * tous les autres murs s'arrêtent à cette hauteur-là : il n'est pas seul à monter.
+ * Un pignon a ses voisins en pente, ou jamais lus ; une double hauteur, un voisin haut.
+ */
+function mursTropHauts(segments: readonly WallSeg[], hauts: readonly HautDeMur[], pieces: ReadonlyMap<string, number>): Map<string, number> {
+  const out = new Map<string, number>();
+  const murs = segments.filter((s) => s.type === 'wall' && long(s) > 0.2);
+  const lus = new Map<WallSeg, HautDeMur>();
+  for (const h of hauts) {
+    const w = murDe(h, murs);
+    if (w && !lus.has(w)) lus.set(w, h);
+  }
+  const MIN = 1.9;
+  for (const w of murs) {
+    const h = lus.get(w);
+    const autres = murs.filter((x) => x !== w && pieces.get(x.id) === pieces.get(w.id));
+    if (h?.descend !== undefined && h.descend > ARASE - 0.01) {
+      const H = sommet(w) - h.descend;
+      if (H - pied(w) < MIN) continue;
+      const pres = autres.filter((x) => lus.get(x)?.descend === undefined && Math.abs(sommet(x) - H) < 0.07).map(sommet);
+      out.set(w.id, pres.length >= 2 ? mediane(pres) : H);
+      continue;
+    }
+    if (h && h.etat !== 'pasVu') continue;
+    const [g, d] = [voisinDe(autres, w, w.a), voisinDe(autres, w, w.b)];
+    if (!g || !d || g === d || Math.abs(sommet(g) - sommet(d)) > 0.03) continue;
+    const H = (sommet(g) + sommet(d)) / 2;
+    const aPlat = (x: WallSeg) => { const l = lus.get(x); return l !== undefined && (l.etat === 'plafond' || l.etat === 'coffre') && Math.abs(l.plafond ?? 1) < 0.06; };
+    if (sommet(w) - H < 0.04 || sommet(w) - H > MONTE.max || H - pied(w) < MIN || (!aPlat(g) && !aPlat(d)) || [g, d].some((x) => lus.get(x)?.etat === 'pente')) continue;
+    if (autres.every((x) => sommet(x) < H + 0.04)) out.set(w.id, H);
+  }
+  return out;
+}
+
 /**
  * AUCUN MUR NE LAISSE DE VIDE SOUS UN PLAFOND PLAT.
  *
@@ -751,10 +851,15 @@ function dansLaPiece(w: WallSeg, murs: readonly WallSeg[]): boolean {
  * `pieces` : la pièce qui a rendu chaque mur, quand le scan en compte plusieurs.
  */
 export function mursAuPlafond(
-  segments: readonly WallSeg[],
+  releves: readonly WallSeg[],
   r: Pick<ScanResult, 'hautsDesMurs' | 'maillage'>,
   pieces: ReadonlyMap<string, number> = new Map(),
 ): WallSeg[] {
+  const rabattus = mursTropHauts(releves, r.hautsDesMurs ?? [], pieces);
+  const segments = rabattus.size === 0 ? releves : releves.map((s) => {
+    const H = rabattus.get(s.id);
+    return H === undefined ? s : { ...s, height: H - pied(s), yCenter: (H + pied(s)) / 2 };
+  });
   const murs = segments.filter((s) => s.type === 'wall' && long(s) > 0.2);
   if (murs.length < 2) return [...segments];
   const memePiece = (w: WallSeg) => murs.filter((x) => pieces.get(x.id) === pieces.get(w.id));
@@ -784,8 +889,9 @@ export function mursAuPlafond(
   const enDoute = new Set<WallSeg>();
   /** Pas un bout de paroi ni de claustra : plus haut qu'eux, ou suivi au-dessus de la coupe. Sauf si l'on a vu un plafond à sa hauteur. */
   const coupes = new Set(murs.filter((w) => w.height > PAROI_MAX));
+  for (const w of murs) if (rabattus.has(w.id)) vus.add(w);
   for (const h of r.hautsDesMurs ?? []) {
-    const w = murs.find((x) => x.id === h.mur) ?? murs.find((x) => placeSur(x, h, (p) => p, 0.12) !== null);
+    const w = murDe(h, murs);
     if (!w || vus.has(w) || enDoute.has(w)) continue;
     if (h.suit) coupes.add(w);
     if (h.plafond !== undefined && Math.abs(h.plafond) < ARASE) coupes.delete(w);
@@ -873,25 +979,30 @@ export function mursAuPlafond(
   });
 }
 
-/** Les baies que couvre un volume mesuré n'ont pas, en plus, leur coffre à elles. */
-export function baiesSousUnVolume(baies: readonly WallSeg[], hauts: readonly HautDeMur[] | undefined): Set<string> {
-  const out = new Set<string>();
+/**
+ * Les baies que couvre un volume mesuré n'ont pas, en plus, leur coffre à elles ; et la
+ * hauteur de son dessous, où elles s'arrêtent. `releves` : les murs tels que RoomPlan les a rendus.
+ */
+export function baiesSousUnVolume(baies: readonly WallSeg[], hauts: readonly HautDeMur[] | undefined, releves: readonly WallSeg[] = []): Map<string, number> {
+  const out = new Map<string, number>();
   if (!COFFRES_LUS.poser) return out;
+  const murs = releves.filter((w) => w.type === 'wall');
   for (const h of hauts ?? []) {
     if (!h.coffre || !h.place) continue;
     const [cx, cz, ux, uz] = h.place;
+    const mur = murDe(h, murs);
     for (const o of baies) {
       if (o.type === 'wall') continue;
       const m = { x: (o.a.x + o.b.x) / 2 - cx, z: (o.a.z + o.b.z) / 2 - cz };
       const [u, d] = [m.x * ux + m.z * uz + h.longueur / 2, Math.abs(m.z * ux - m.x * uz)];
-      if (d < 0.25 && u > h.coffre.de && u < h.coffre.a) out.add(o.id);
+      if (d < 0.25 && u > h.coffre.de && u < h.coffre.a) out.set(o.id, mur ? sommet(mur) + h.coffre.bas : Infinity);
     }
   }
   return out;
 }
 
 /** Un volume mesuré, sur le mur du plan qui le porte. Mètres, depuis son bout `a` ; `plafond` : au-dessus du sol. */
-export interface VolumePose { mur: WallSeg; t0: number; t1: number; profondeur: number; retombee: number; plafond: number; sens: 1 | -1 }
+export interface VolumePose { mur: WallSeg; t0: number; t1: number; profondeur: number; retombee: number; plafond: number; sens: 1 | -1; surBaie: boolean }
 
 export function volumesPoses(hauts: readonly HautDeMur[] | undefined, murs: readonly WallSeg[], brut: (p: Pt) => Pt, sol: number): VolumePose[] {
   const out: VolumePose[] = [];
@@ -914,7 +1025,7 @@ export function volumesPoses(hauts: readonly HautDeMur[] | undefined, murs: read
     const aLaFin = mieux.t1 > L - 0.05 || (Math.abs(mieux.t1 - L) < 0.25 && (g || d));
     const [t0, t1] = [auDebut ? 0 : mieux.t0, aLaFin ? L : mieux.t1];
     if (t1 - t0 < 0.3) continue;
-    out.push({ mur: mieux.w, t0, t1, sens: mieux.sens, profondeur: Math.round(avance * 100) / 100, retombee: Math.round((h.plafond - bas) * 100) / 100, plafond: sommet(mieux.w) - sol });
+    out.push({ mur: mieux.w, t0, t1, sens: mieux.sens, profondeur: Math.round(avance * 100) / 100, retombee: Math.round((h.plafond - bas) * 100) / 100, plafond: sommet(mieux.w) - sol, surBaie: h.surBaie === true });
   }
   return out;
 }

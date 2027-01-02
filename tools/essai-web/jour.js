@@ -15,9 +15,9 @@ function programme() {
   return null;
 }
 /** { largeur, hauteur, points, pixels, uvMaillage, uvSols, meubles, ambres, durees } — ou `null` si la scène n'a pas de jour. */
-function cuire({ maillage, sols, meubles = [], baies = [], foyers = [], soir = false }) {
+function cuire({ maillage, sols, meubles = [], baies = [], foyers = [], emprises = [], soir = false }) {
   const p = programme(); if (!p) return null;
-  const v = [maillage, sols, meubles, baies, foyers].map((x) => Float32Array.from(x));
+  const v = [maillage, sols, meubles, baies, foyers, emprises].map((x) => Float32Array.from(x));
   const r = spawnSync(p, soir ? ['soir'] : [], { input: Buffer.concat([Buffer.from(Int32Array.from(v.map((x) => x.length)).buffer), ...v.map((x) => Buffer.from(x.buffer))]), maxBuffer: 1 << 30 });
   if (r.status !== 0) return null;
   const b = r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + r.stdout.length); const [largeur, hauteur, points] = new Int32Array(b, 0, 3); let o = 12;
@@ -25,6 +25,8 @@ function cuire({ maillage, sols, meubles = [], baies = [], foyers = [], soir = f
   const suite = (n) => { const x = new Float32Array(b, o, n); o += n * 4; return x; };
   const lu = { uvMaillage: suite((v[0].length / 12) * 6), uvSols: suite(v[1].length), meubles: suite(v[2].length), ambres: suite(Math.floor(v[2].length / 8)) };
   const salles = suite(new Int32Array(b, (o += 4) - 4, 1)[0] * 15);
-  return { largeur, hauteur, points, pixels, ...lu, salles, durees: String(r.stderr).trim() };
+  const cadres = suite(new Int32Array(b, (o += 4) - 4, 1)[0] * 20); const reflets = [];
+  for (let k = 0; k < cadres.length; k += 20) { const cadre = cadres.slice(k, k + 20); const lieux = suite(96); const n = (cadre[18] * cadre[19] * 85) / 16; reflets.push({ cadre, lieux, pixels: new Uint8Array(b, o, n) }); o += n; }
+  return { largeur, hauteur, points, pixels, ...lu, salles, reflets, durees: String(r.stderr).trim() };
 }
 module.exports = { cuire, programme };

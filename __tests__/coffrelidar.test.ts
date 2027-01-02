@@ -22,8 +22,8 @@ import type { WallSeg } from '../src/geometry/floorplan';
 import { buildScene } from '../src/geometry/scene3d';
 import { MAQUETTE } from '../src/ui/maquette';
 
-// Ces épreuves jugent la boîte elle-même ; livrée éteinte, voir `coffreeteint`.
-COFFRES_LUS.poser = true;
+// Ces épreuves jugent deux lectures livrées éteintes, voir `coffreeteint`.
+Object.assign(COFFRES_LUS, { poser: true, parLaBaie: true, parLaCarte: true });
 
 const lire = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
 

@@ -28,6 +28,9 @@ export const CATEGORIE_CAISSON = 'caisson';
  */
 export const MODELE_CAISSON = 'caisson-plafond';
 
+/** Au-dessus d'une baie, on sait ce que c'est. */
+export const NOM_COFFRE = 'Coffre de volet roulant';
+
 /** Un caisson posé à la main : 40 cm de profondeur, 30 cm de retombée. */
 export const CAISSON_PROFONDEUR = 0.4;
 export const CAISSON_RETOMBEE = 0.3;

@@ -38,6 +38,20 @@ private func jourSalles(
   _ salles: UnsafeMutablePointer<Float>
 ) -> Int32
 
+/// Les miroirs du logement, vingt nombres chacun, et l'image de leurs meubles (voir `Reflet`).
+@_silgen_name("jour_miroirs")
+private func jourMiroirs(
+  _ meubles: UnsafePointer<Float>, _ nF: Int32, _ sols: UnsafePointer<Float>, _ nS: Int32,
+  _ cadres: UnsafeMutablePointer<Float>, _ place: Int32
+) -> Int32
+
+@_silgen_name("jour_reflet")
+private func jourReflet(
+  _ cadre: UnsafeMutablePointer<Float>, _ meubles: UnsafePointer<Float>, _ nF: Int32, _ ambres: UnsafePointer<Float>,
+  _ sols: UnsafePointer<Float>, _ nS: Int32, _ emprises: UnsafePointer<Float>, _ nP: Int32,
+  _ lieux: UnsafeMutablePointer<Float>, _ pixels: UnsafeMutablePointer<UInt8>
+) -> Int32
+
 @_silgen_name("jour_part")
 private func jourPart(_ jour: UnsafeMutableRawPointer, _ etape: Int32, _ part: Int32, _ sur: Int32)
 
@@ -78,8 +92,19 @@ struct JourCuit {
   let soleil: SoleilAuSol?
   /// Les pièces, telles qu'un miroir ou un carreau les voit.
   let salles: [Salle]
+  /// Les meubles que chaque miroir voit, dans l'ordre des miroirs.
+  let reflets: [Reflet?]
   /// Le soir : dehors il fait nuit, les lampes éclairent (voir `jour_soir`).
   let soir: Bool
+}
+
+/// Les meubles d'une pièce, chacun vu d'un œil posé derrière son miroir, et leurs boîtes (voir `jour_reflet`).
+struct Reflet {
+  let image: MTLTexture
+  /// Douze nombres par boîte, lus quatre par quatre.
+  let lieux: MTLTexture
+  /// Centre et pas de l'image, normale et combien de boîtes, côté et recul de l'œil, montant et rang du sol, œil et taille de l'image.
+  let cadre: [Float]
 }
 
 /// Une pièce vue par ce qui brille : son sol, son cadre et ses teintes sous sa lumière, ses vraies baies, ses lampes.
@@ -104,7 +129,7 @@ extension RoomScanVisite {
    * sert toujours — une reconstruction plus récente arrête celle-ci.
    */
   static func cuireLeJour(
-    maillage: [Float], sols: [Float], meubles: [Float], baies: [Float], foyers: [Float],
+    maillage: [Float], sols: [Float], meubles: [Float], baies: [Float], foyers: [Float], emprises: [Float],
     soir: Bool, encore: @escaping () -> Bool
   ) -> JourCuit? {
     let trous: [Float] = Array(baies.dropFirst())
@@ -140,7 +165,8 @@ extension RoomScanVisite {
       image: image, uvMaillage: uvMaillage, uvSols: uvSols, meubles: eclaires, ambres: ambres, baies: trous,
       foyers: foyers,
       soleil: soleilVuDeDessus(sols, uvSols, pixels, largeur: largeur, hauteur: hauteur),
-      salles: lesSalles(nombres, combien, sols: sols, baies: trous, foyers: foyers), soir: soir)
+      salles: lesSalles(nombres, combien, sols: sols, baies: trous, foyers: foyers),
+      reflets: lesReflets(eclaires, ambres, sols: sols, emprises: emprises), soir: soir)
   }
 
   private static func lesSalles(
@@ -160,6 +186,71 @@ extension RoomScanVisite {
         sol: sol, nombres: Array(nombres[k..<(k + 15)]), baies: baiesDuSol(baies, sol), lampes: lampesDuSol(foyers, sol)))
     }
     return out
+  }
+
+  /// Une image par miroir, dessinée une fois ; au-delà de six, un miroir ne montre que sa pièce.
+  private static func lesReflets(_ meubles: [Float], _ ambres: [Float], sols: [Float], emprises: [Float]) -> [Reflet?] {
+    let place = 6
+    let nombres = 20
+    let cote = 1024
+    guard !emprises.isEmpty else { return [] }
+    var trouves = [Float](repeating: 0, count: place * nombres)
+    let combien = Int(jourMiroirs(meubles, Int32(meubles.count), sols, Int32(sols.count), &trouves, Int32(place)))
+    let cadres = trouves
+    // Chaque miroir sur son cœur : les pixels d'abord, les images ensuite.
+    var peints = [(cadre: [Float], lieux: [Float], pixels: [UInt8])](repeating: ([], [], []), count: combien)
+    peints.withUnsafeMutableBufferPointer { (sortie: inout UnsafeMutableBufferPointer<(cadre: [Float], lieux: [Float], pixels: [UInt8])>) in
+      let ou = sortie
+      DispatchQueue.concurrentPerform(iterations: combien) { (k: Int) in
+        var cadre: [Float] = Array(cadres[(k * nombres)..<((k + 1) * nombres)])
+        guard cadre[18] > 0 else { return }
+        var lieux = [Float](repeating: 0, count: 96)
+        // L'image, et ses trois réductions à la suite.
+        var pixels = [UInt8](repeating: 0, count: cote * cote * 6)
+        let haut = jourReflet(
+          &cadre, meubles, Int32(meubles.count), ambres, sols, Int32(sols.count), emprises, Int32(emprises.count), &lieux, &pixels)
+        if haut > 0 { ou[k] = (cadre, lieux, pixels) }
+      }
+    }
+    return peints.map { (vu: (cadre: [Float], lieux: [Float], pixels: [UInt8])) -> Reflet? in
+      guard !vu.pixels.isEmpty,
+        let image = imageReduite(vu.pixels, largeur: cote, hauteur: Int(vu.cadre[19])),
+        let lieux = tableau(vu.lieux)
+      else { return nil }
+      return Reflet(image: image, lieux: lieux, cadre: vu.cadre)
+    }
+  }
+
+  /// Une image et ses réductions déjà faites, à la suite : vu de loin, un robinet ne clignote pas.
+  private static func imageReduite(_ pixels: [UInt8], largeur: Int, hauteur: Int) -> MTLTexture? {
+    let d = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .rgba8Unorm_srgb, width: largeur, height: hauteur, mipmapped: true)
+    d.mipmapLevelCount = 4
+    d.usage = .shaderRead
+    d.storageMode = .shared
+    guard let t = carteGraphique?.makeTexture(descriptor: d) else { return nil }
+    pixels.withUnsafeBytes { (brut: UnsafeRawBufferPointer) in
+      guard var ou = brut.baseAddress else { return }
+      for etage in 0..<4 {
+        let l = largeur >> etage
+        let h = hauteur >> etage
+        t.replace(region: MTLRegionMake2D(0, 0, l, h), mipmapLevel: etage, withBytes: ou, bytesPerRow: l * 4)
+        ou += l * h * 4
+      }
+    }
+    return t
+  }
+
+  /// Des nombres que le nuanceur lit quatre par quatre.
+  private static func tableau(_ nombres: [Float]) -> MTLTexture? {
+    let d = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .rgba32Float, width: nombres.count / 4, height: 1, mipmapped: false)
+    d.usage = .shaderRead
+    d.storageMode = .shared
+    guard let t = carteGraphique?.makeTexture(descriptor: d) else { return nil }
+    t.replace(
+      region: MTLRegionMake2D(0, 0, nombres.count / 4, 1), mipmapLevel: 0, withBytes: nombres, bytesPerRow: nombres.count * 4)
+    return t
   }
 
   /// La pièce où se trouve ce point : le sol dessous, à son étage.
@@ -288,8 +379,8 @@ extension RoomScanVisite {
     jusque dans une salle d'eau qui n'en a pas. Le rayon renvoyé va maintenant jusqu'au mur d'en
     face : le cadre de la pièce, la teinte de ses murs, de son sol et de son plafond sous leur
     lumière (`jour_salles`), ses trois plus grandes baies à leur vraie place, ses lampes. Ni second
-    rendu, ni image : quelques lignes, sur les seuls pixels du miroir et des carreaux. Il ne montre
-    pas les meubles. Attend `lieu`, `renvoi` et `flouVu` ; rend `vue`.
+    rendu, ni image : quelques lignes, sur les seuls pixels du miroir et des carreaux. Les meubles
+    viennent par-dessus (`lesMeublesVus`). Attend `lieu`, `renvoi` et `flouVu` ; rend `vue`.
     Le banc web porte les mêmes lignes (`VRAIE_PIECE`, rendu-visite.js) : on les change ensemble.
   */
   private static let argumentsDeLaPiece = """
@@ -340,7 +431,7 @@ extension RoomScanVisite {
       float3 dehors = mix(float3(0.50, 0.60, 0.42), float3(0.72, 0.84, 0.95), smoothstep(-0.04 - flouVu, 0.06 + flouVu, renvoi.y));
       dehors = mix(dehors * mix(3.0, 1.15, net), float3(0.035, 0.05, 0.10), nuit);
       vue = mix(vue, mix(float3(0.86, 0.86, 0.84), salleMurs.rgb, 0.4 + 0.4 * nuit), 1.0 - smoothstep(-g, g, bord - 0.05));
-      vue = mix(vue, dehors, (1.0 - smoothstep(-g, g, bord + 0.02)) * mix(1.0, smoothstep(0.02, 0.03, enLargeur), net));
+      vue = mix(vue, dehors, (1.0 - smoothstep(-g, g, bord + 0.02)) * mix(1.0, smoothstep(0.02, 0.03, enLargeur), net * step(0.45, u.z)));
     }
     float4 lampesVues[4] = { lampeA, lampeB, lampeC, lampeD };
     for (int k = 0; k < 4; k++) {
@@ -353,6 +444,68 @@ extension RoomScanVisite {
       vue += float3(1.0, 0.88, 0.68) * (mix(5.0, 1.6, net) * c.w / large * exp(-2.0 * e * e * e));
     }
     """
+  /*
+    LES MEUBLES DANS LE MIROIR (02/01/2027). Chaque meuble a son image, prise d'un œil derrière la
+    glace, et sa boîte à sa vraie place (`jour_reflet`) : huit au plus, du plus près au plus loin.
+    Le rayon entre dans la boîte, s'avance jusqu'au relief lissé du meuble et lit la couleur là où
+    l'œil la voyait. Rien à chercher, donc rien à déchirer. Le banc web porte les mêmes lignes
+    (`MEUBLES_VUS`, rendu-visite.js) : on les change ensemble.
+  */
+  private static let argumentsDuReflet = """
+
+    texture2d<float, access::sample> refletVu;
+    texture2d<float, access::sample> refletLieux;
+    float4 refletCentre;
+    float4 refletNormale;
+    float4 refletCote;
+    float4 refletMontant;
+    float4 refletOeil;
+    """
+  private static let lesMeublesVus = """
+    constexpr sampler enDouceur(coord::normalized, filter::linear, mip_filter::linear, address::clamp_to_edge);
+    float4 meubleVu = float4(0.0);
+    float duRegard = length(_surface.position);
+    for (int k = 0; k < 8; k++) {
+      if (float(k) >= refletNormale.w || meubleVu.a > 0.995) break;
+      float4 a = refletLieux.read(uint2(k * 3, 0));
+      float4 b = refletLieux.read(uint2(k * 3 + 1, 0));
+      float4 c = refletLieux.read(uint2(k * 3 + 2, 0));
+      float2 h = lieu.xz - a.xy;
+      float2 enFace = float2(-a.w, a.z);
+      float3 o = float3(dot(h, a.zw), lieu.y - (b.z + b.w) * 0.5, dot(h, enFace));
+      float3 v = float3(dot(renvoi.xz, a.zw), renvoi.y, dot(renvoi.xz, enFace));
+      float3 inv = 1.0 / mix(v, float3(0.0001), step(abs(v), float3(0.0001)));
+      float3 demi = float3(b.x, (b.w - b.z) * 0.5, b.y);
+      float3 m = -o * inv;
+      float3 e = abs(inv) * demi;
+      float entre = max(0.0, max(m.x - e.x, max(m.y - e.y, m.z - e.z)));
+      float sort = min(m.x + e.x, min(m.y + e.y, m.z + e.z));
+      float point = (duRegard + entre) * 0.0012;
+      if (sort <= entre) continue;
+      float3 mi = float3(a.x, (b.z + b.w) * 0.5, a.y) - refletCentre.xyz;
+      float etendue = abs(dot(refletNormale.xz, a.zw)) * demi.x + abs(dot(refletNormale.xz, enFace)) * demi.z + abs(refletNormale.y) * demi.y;
+      float devant = max(dot(renvoi, refletNormale.xyz), 0.02);
+      float la = entre;
+      float recul = 1.0;
+      float2 p = float2(0.0);
+      for (int i = 0; i < 4; i++) {
+        float3 d = lieu + renvoi * la - refletCentre.xyz;
+        recul = refletCote.w / (refletCote.w + dot(d, refletNormale.xyz));
+        p = (refletOeil.xy + (float2(dot(d, refletCote.xyz), dot(d, refletMontant.xyz)) - refletOeil.xy) * recul) / refletCentre.w + c.xy;
+        if (c.z < -9999.0) break;
+        if (i < 3) {
+          float fond = dot(mi, refletNormale.xyz) + (refletVu.sample(enDouceur, (p * 0.25 + c.zw) / refletOeil.zw, level(0.0)).a * 2.0 - 1.0) * etendue;
+          la = clamp((fond - dot(lieu - refletCentre.xyz, refletNormale.xyz)) / devant, entre, sort);
+        }
+      }
+      float4 t = refletVu.sample(enDouceur, p / refletOeil.zw, level(clamp(log2(point * recul / refletCentre.w), 0.0, 3.0))) * clamp((sort - entre) / (point * 2.5), 0.0, 1.0);
+      meubleVu += t * (1.0 - meubleVu.a);
+    }
+    vue = vue * (1.0 - meubleVu.a) + meubleVu.rgb;
+    """
+  private static let nuanceurMiroirMeuble = nuanceurMiroirVrai
+    .replacingOccurrences(of: "float4 lampeD;", with: "float4 lampeD;" + argumentsDuReflet)
+    .replacingOccurrences(of: "_output.color.rgb = min(", with: lesMeublesVus + "\n_output.color.rgb = min(")
   private static let nuanceurMiroirVrai = """
     \(argumentsDeLaPiece)
     #pragma body
@@ -380,10 +533,18 @@ extension RoomScanVisite {
     """
 
   /// Ce miroir-là, devant cette pièce-là. Sans pièce connue, il garde son reflet neutre.
-  static func montrerSaPiece(_ m: SCNMaterial, _ jour: JourCuit?, _ rang: Int?) {
+  static func montrerSaPiece(_ m: SCNMaterial, _ jour: JourCuit?, _ rang: Int?, miroir: Int) {
     guard let jour = jour, let rang = rang, rang < jour.salles.count else { return }
     m.shaderModifiers = [.fragment: nuanceurMiroirVrai]
     direLaPiece(m, jour.salles[rang], soir: jour.soir)
+    guard miroir < jour.reflets.count, let vu: Reflet = jour.reflets[miroir] else { return }
+    m.shaderModifiers = [.fragment: nuanceurMiroirMeuble]
+    m.setValue(SCNMaterialProperty(contents: vu.image), forKey: "refletVu")
+    m.setValue(SCNMaterialProperty(contents: vu.lieux), forKey: "refletLieux")
+    for (k, nom) in ["refletCentre", "refletNormale", "refletCote", "refletMontant", "refletOeil"].enumerated() {
+      let q = SCNVector4(x: vu.cadre[k * 4], y: vu.cadre[k * 4 + 1], z: vu.cadre[k * 4 + 2], w: vu.cadre[k * 4 + 3])
+      m.setValue(NSValue(scnVector4: q), forKey: nom)
+    }
   }
 
   private static func direLaPiece(_ m: SCNMaterial, _ w: Salle, soir: Bool) {
@@ -704,6 +865,7 @@ extension RoomScanVisite {
     var dedans: [[Float]] = []
     for b in 0..<(baies.count / 8) {
       let w: [Float] = Array(baies[(b * 8)..<(b * 8 + 8)])
+      if w[5] <= 0 { continue }  // une baie éteinte (voir `baiesEteintes`) ne se mire pas
       if surCeSol(tris, x: w[0] + w[6] * 0.25, z: w[2] + w[7] * 0.25) { dedans.append(w) }
     }
     func aire(_ w: [Float]) -> Float { sqrtf(w[3] * w[3] + w[4] * w[4]) * w[5] }

@@ -25,16 +25,19 @@ import type { HautDeBaie } from 'react-native-room-scan';
 import type { WallSeg } from './floorplan';
 
 /**
- * L'INTERRUPTEUR, LE SEUL, de tout coffre LU PAR LE SCAN : celui d'une baie, celui
- * qui court sur un mur, le caisson de la carte du plafond. Éteint depuis le
- * 01/01/2027 : huit placards sur dix au-dessus d'un passage large devenaient des
- * coffres, et personne ne sait ce que bave le vrai iPhone.
+ * L'INTERRUPTEUR de tout coffre LU PAR LE SCAN. Éteint le 01/01/2027 : huit placards sur
+ * dix au-dessus d'un passage large devenaient des coffres. Rallumé le 02/01/2027, sur le
+ * premier relevé d'un vrai iPhone, pour UN SEUL lecteur : la boîte entière, lue devant
+ * son mur (`coffreDuMur`). Chiffres : `docs/qualite/scan.md`.
  *
- * Éteint, LE MUR MONTE QUAND MÊME au plafond, le calcul se fait et part au
- * diagnostic (`hautsARejouer`) ; rien ne se pose, rien ne se demande. Un coffre
- * posé à la main n'en dépend pas.
+ * Les deux autres restent éteints, ils en inventent trop : le coffre d'une baie, lu dans
+ * son seul profil (`parLaBaie`), et le caisson de la carte du plafond, à 25 cm le carreau
+ * (`parLaCarte`). Leur calcul se fait et part au diagnostic.
+ *
+ * `poser` à faux éteint tout ; LE MUR REJOINT QUAND MÊME son plafond. Un coffre posé à la
+ * main n'en dépend pas.
  */
-export const COFFRES_LUS = { poser: false };
+export const COFFRES_LUS = { poser: true, parLaBaie: false, parLaCarte: false };
 
 /** Ce que le natif mesure au-dessus d'une baie (voir `profilsAuDessus`). */
 export interface ProfilDessus {
@@ -262,7 +265,7 @@ export function avecCoffresDuLidar(
   hauts?: Record<string, HautDeBaie>,
 ): WallSeg[] {
   if (hauts) return segments.map((s) => (s.type === 'wall' || !hauts[s.id] ? s : avecSonHaut(s, hauts[s.id])));
-  if (!dessus || !COFFRES_LUS.poser) return segments;
+  if (!dessus || !COFFRES_LUS.poser || !COFFRES_LUS.parLaBaie) return segments;
   return segments.map((s) => {
     if (s.type === 'wall') return s;
     const p = dessus[s.id];
@@ -289,7 +292,7 @@ function avecSonHaut(s: WallSeg, h: HautDeBaie): WallSeg {
   const baie: WallSeg = { ...s, hautVu: h.etat };
   const c = h.coffre;
   // `hautVu` reste : il dit une baie vitrée d'une porte, il ne dessine rien.
-  if (!c || !COFFRES_LUS.poser) return baie;
+  if (!c || !COFFRES_LUS.poser || !COFFRES_LUS.parLaBaie) return baie;
   // Le mur au-dessous de lui est encore la baie : un tablier l'avait rabotée.
   const remonte = h.preuves?.colle === 1 && c.bas >= 0.08 ? auCentimetre(c.bas) : 0;
   const mesure = { hauteur: auCentimetre(c.haut - c.bas), saillie: auCentimetre(c.avance), remonte };

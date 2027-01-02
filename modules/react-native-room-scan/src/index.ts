@@ -579,6 +579,8 @@ export interface HautDeMur {
   plafond?: number;
   /** De combien le mur monte, preuve vue ; `0` : c'est ouvert au-dessus de lui ; absent : pas assez vu. */
   monte?: number;
+  /** De combien il dépasse son plafond, preuve vue : il redescend d'autant (`mursAuPlafond`). */
+  descend?: number;
   /** Ce qui dépasse du mur ne touche pas le plafond : une armoire adossée, des plantes posées sur une cloison. Au pourtour de la pièce, le mur monte quand même ; au milieu, non (`mursAuPlafond`). */
   doute?: true;
   /** Pas vu jusqu'où il va, mais on le suit lui-même au-dessus de la coupe : ce n'est pas le bord d'une cloison. */
@@ -586,6 +588,10 @@ export interface HautDeMur {
   coffre?: { de: number; a: number; avance: number; bas: number };
   /** Sa face, tranche par tranche de dix centimètres depuis le haut : la part de sa longueur où on l'a vue. Un flanc de meuble n'en a aucune au-dessus du meuble (`geometry/murEtMeuble`). */
   tranches?: number[];
+  /** Ce coffre est au-dessus d'une baie : on sait ce que c'est. */
+  surBaie?: true;
+  /** La boîte la plus probable devant ce mur, sous son plafond, et pourquoi ce n'est pas un coffre (`geometry/coffreDuMur`) ; sans `refus`, c'en est un. */
+  boite?: { refus?: string; surBaie?: true; de: number; a: number; avance: number; bas: number; plein: number; dessous: number; creux: number; suite: number; plis: number };
   /** Ce qui avançait et n'a pas été pris pour un volume. */
   raison?: 'plis' | 'sansDessous' | 'creux' | 'descend' | 'court' | 'mince' | 'decale' | 'meuble' | 'flou' | 'loin';
   /** Ce qui a emporté la décision : pente et étendue du dessous, ce qu'il rend de points auprès de la face, plis de la face. */
@@ -920,6 +926,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
         baies?: number[];
         /** Les foyers des luminaires, douze nombres chacun (voir `geometry/lumieres`) : cuits avec le jour. */
         foyers?: number[];
+        /** La boîte de chaque meuble, neuf nombres (voir `geometry/reflets`) : ce que les miroirs montrent. */
+        emprises?: number[];
         /** Le plan a un garde-corps : dehors, une pelouse au lieu de la terrasse. */
         jardin?: boolean;
         /** Le soir : le jour tombe, les lampes de `foyers` éclairent, dehors il fait nuit. Dans la maquette aussi. */

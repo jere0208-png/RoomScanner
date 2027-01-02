@@ -10,6 +10,8 @@ import {
   baiesRetouchees,
   correctionsTenues,
   memeBattant,
+  coffresEcartes,
+  coffresRendus,
   meublesRetouches,
   mursDeplaces,
   mursRetires,
@@ -51,6 +53,7 @@ import {
   coteDeLaPiece,
   empriseDuCaisson,
   estUnCaisson,
+  NOM_COFFRE,
   objetCaisson,
 } from '../geometry/caisson';
 import { baiesSousUnVolume, mursAuPlafond, volumesPoses } from '../geometry/hautDesMurs';
@@ -276,7 +279,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, tailleInchangee, videQuiReste, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, MUR_RESTE, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, tailleInchangee, videQuiReste, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, porteQuiPasse, MUR_RESTE, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { arreteParLesMurs, meublesEnPlace, mordLesMurs, sortisDesMurs } from '../geometry/meublesEnPlace';
@@ -442,11 +445,17 @@ const segmentsDuReleve = (r: ScanResult, surfaces: readonly SurfaceData[], objet
   const pieces = new Map((r.rooms ?? []).flatMap((x, i) => (x.surfaces ?? []).map((s): [string, number] => [s.id, i])));
   // Un mur arrêté sous un coffre, ou derrière des rideaux, monte jusqu'au plafond (voir `hautDesMurs`).
   const segments = mursAuPlafond(surfaces.map((s) => toSegment(s)), r, pieces);
-  const couvertes = baiesSousUnVolume(segments, r.hautsDesMurs);
+  const couvertes = baiesSousUnVolume(segments, r.hautsDesMurs, surfaces.map((s) => toSegment(s)));
   const sans = <T,>(x: Record<string, T> | undefined) =>
     x && couvertes.size > 0 ? Object.fromEntries(Object.entries(x).filter(([id]) => !couvertes.has(id))) : x;
   // Le volume du mur remplace son coffre à elle ; qu'il y en ait un reste un indice de baie vitrée (`baieOuPorte`).
-  const marques = couvertes.size === 0 ? segments : segments.map((s) => (couvertes.has(s.id) ? { ...s, hautVu: 'coffre' as const } : s));
+  // Et la baie s'arrête sous lui : RoomPlan la mène parfois jusque derrière.
+  const marques = couvertes.size === 0 ? segments : segments.map((s) => {
+    const bas = couvertes.get(s.id);
+    if (bas === undefined) return s;
+    const [pied, haut] = [s.yCenter - s.height / 2, Math.min(s.yCenter + s.height / 2, bas)];
+    return { ...s, hautVu: 'coffre' as const, ...(haut - pied > 0.3 ? { height: haut - pied, yCenter: (haut + pied) / 2 } : {}) };
+  });
   // Le flanc d'une armoire n'est pas un mur ; le trou qu'elle cache se ferme (voir `murEtMeuble`).
   const justes = mursAvecLesMeubles(marques, objets, r, new Map(surfaces.filter((s) => s.transform).map((s) => [s.id, s.transform![13] + s.height / 2])));
   return facadesDePlacard(avecLesBordsDuLidar(avecCoffresDuLidar(justes, sans(r.dessus), sans(r.hauts)), r.dessus, r.tableaux), objets);
@@ -497,6 +506,8 @@ function releveDeLaPiece(
  *
  * `existants` : les caissons déjà au plan (un relevé qu'on complète) — un
  * caisson retrouvé là où il y en a déjà un ne se pose pas deux fois.
+ * `ecartes` : la place de ceux qu'on a retirés ou retouchés. Ce qui est retiré ne
+ * revient pas, même remesuré un peu plus long.
  */
 function caissonsDuScan(
   r: ScanResult,
@@ -505,14 +516,17 @@ function caissonsDuScan(
   sol: number,
   marque: string,
   existants: ObjectData[] = [],
+  ecartes: Pt[][] = [],
 ): { objets: ObjectData[]; emprises: Map<string, Pt[][]> } {
   const objets: ObjectData[] = [];
   const emprises = new Map<string, Pt[][]>();
   const deja = existants.filter(estUnCaisson).map(empriseDuCaisson);
-  const poser = (o: ObjectData, roomId: string | undefined) => {
-    if (deja.some((e) => pointInPolygon({ x: o.transform[12], z: o.transform[14] }, e))) return;
+  const poser = (o: ObjectData, roomId: string | undefined, allume: boolean) => {
+    const [ici, lui] = [{ x: o.transform[12], z: o.transform[14] }, empriseDuCaisson(o)];
+    if (deja.some((e) => pointInPolygon(ici, e))) return;
+    const retouche = ecartes.some((e) => pointInPolygon(ici, e) || pointInPolygon({ x: (e[0].x + e[2].x) / 2, z: (e[0].z + e[2].z) / 2 }, lui));
     // Éteint, rien ne se pose ; ses carreaux, eux, ne passent toujours pas pour un plafond bas.
-    if (COFFRES_LUS.poser) objets.push(o);
+    if (allume && !retouche) objets.push(o);
     deja.push(empriseDuCaisson(o));
     if (roomId) emprises.set(roomId, [...(emprises.get(roomId) ?? []), empriseDuCaisson(o).map(versLeBrut)]);
   };
@@ -523,10 +537,10 @@ function caissonsDuScan(
   */
   const murs = [...new Map(pieces.flatMap((p) => p.murs).map((w): [string, WallSeg] => [w.id, w])).values()];
   volumesPoses(r.hautsDesMurs, murs, versLeBrut, sol).forEach((v, k) => {
-    const o = objetCaisson(v.mur, v, sol, `caisson-${marque}-h${k}`);
+    const o: ObjectData = { ...objetCaisson(v.mur, v, sol, `caisson-${marque}-h${k}`), ...(v.surBaie ? { nom: NOM_COFFRE } : {}) };
     const ici = { x: o.transform[12], z: o.transform[14] };
     const piece = pieces.find((p) => p.outline.length >= 3 && pointInPolygon(ici, p.outline)) ?? pieces.find((p) => p.murs.some((w) => w.id === v.mur.id));
-    poser(piece ? { ...o, roomId: piece.roomId } : o, piece?.roomId);
+    poser(piece ? { ...o, roomId: piece.roomId } : o, piece?.roomId, COFFRES_LUS.poser);
   });
   const volume = r.maillage?.volume;
   if (!volume) return { objets, emprises };
@@ -534,7 +548,7 @@ function caissonsDuScan(
     const trouves = caissonsDuVolume(volume, piece.outline, piece.murs, versLeBrut);
     trouves.forEach((c, k) => {
       const w = piece.murs.find((m) => m.id === c.wallId);
-      if (w) poser(objetCaisson(w, c, sol, `caisson-${marque}-${piece.roomId}-${k}`, piece.roomId), piece.roomId);
+      if (w) poser(objetCaisson(w, c, sol, `caisson-${marque}-${piece.roomId}-${k}`, piece.roomId), piece.roomId, COFFRES_LUS.poser && COFFRES_LUS.parLaCarte);
     });
   }
   return { objets, emprises };
@@ -8295,6 +8309,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (!pn) return;
     // Ce qui attend à côté n'en est pas : ce n'est pas de là que repart le scan suivant.
     const { walls, openings, objects } = sansLAttente(get(), marquesDe(pn)).ici;
+    const coffres = coffresRendus(objects, pn, pn.rendu?.coffres);
     set({
       passagesNatifs: {
         ...pn,
@@ -8308,6 +8323,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Ce qu'on a posé à la main n'est pas au relevé : il reste, quoi qu'il arrive.
           openings: sousLesRetouches(openings.filter((o) => niveauDe(o) === pn.niveau && duReleve(o.id)), bruts.openings),
           objects: sousLesRetouches(objects.filter((o) => duReleve(o.id)), bruts.objects),
+          ...(coffres.length > 0 ? { coffres } : {}),
         },
       },
     });
@@ -8749,6 +8765,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         meubles: meublesVus(r.objects),
         rendu: {
           ...rendu,
+          coffres: coffresRendus(st.objects.filter((o) => !meubles.has(o.id)), { dx: cale.dx + suite.x, dz: cale.dz + suite.z, angle: cale.angle }, rendu.coffres),
           walls: [...rendu.walls, ...st.walls.flatMap((w) => (connus.has(w.id) ? [] : [auReleve(places.get(w.id) ?? w)]))],
           openings: [...rendu.openings, ...st.openings.filter((o) => !connus.has(o.id)).map(auReleve)],
           objects: [...rendu.objects, ...st.objects.filter((o) => !meubles.has(o.id) && duReleve(o.id)).map((o) => ({ ...o, transform: o.transform.map((v, i) => (i === 12 ? v - suite.x : i === 14 ? v - suite.z : v)) }))],
@@ -9190,12 +9207,26 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     set({ rooms: get().rooms.map((r) => (r.id === roomId ? { ...r, baiesPosees: posees } : r)) });
   };
 
+  /** Une cloison arrive dans son ouverture, ou à moins de dix centimètres (son axe). */
+  const dansUnAngle = (o: WallSeg, murs: WallSeg[]): boolean => {
+    const l = segLength(o) || 1;
+    const u = { x: (o.b.x - o.a.x) / l, z: (o.b.z - o.a.z) / l };
+    return murs.some(
+      (w) =>
+        w.type === 'wall' &&
+        Math.abs((w.b.x - w.a.x) * u.z - (w.b.z - w.a.z) * u.x) > 0.3 &&
+        [w.a, w.b].some((p) => {
+          const t = (p.x - o.a.x) * u.x + (p.z - o.a.z) * u.z;
+          return Math.abs((p.x - o.a.x) * u.z - (p.z - o.a.z) * u.x) < 0.1 && t > -0.07 && t < l + 0.07;
+        }),
+    );
+  };
   /**
    * RETAILLÉE, LA PIÈCE REVOIT SA PORTE — demande du patron (02/01/2027) : celle
    * que l'app a mise se replace si une meilleure place s'est ouverte ou si la
    * sienne gêne ; celle dont on a réglé la place ou le sens ne bouge pas.
    */
-  const revoirLesPortes = (avant: WallSeg[]) => {
+  const revoirLesPortes = (avant: WallSeg[], dejaDit: ReturnType<typeof motsDuGeste>) => {
     const la = get();
     if (la.walls === avant) return;
     const etaient = new Set(avant);
@@ -9222,16 +9253,26 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         continue;
       }
       const autres = piece.baiesPosees!.filter((b) => b.id !== elle.id);
-      // Elle relie toujours les deux mêmes pièces : sinon, elle reste où elle est.
+      // Elle relie toujours les deux mêmes pièces : sinon, elle reste où elle est. Coincée
+      // dans un angle, elle n'y peut rester : vers une autre pièce alors, mais jamais dehors.
       const reliait = quiElleJoint(plan, elle).sort().join('|');
+      const coincee = dansUnAngle(elle, plan.walls);
       const { openings, rooms } = get();
       set({ openings: openings.filter((o) => o.id !== elle.id) });
       percerLaPiece(id, [elle]);
       const siennes = new Set(get().rooms.find((r) => r.id === id)?.baiesPosees?.map((b) => b.id));
-      if (reliait.includes('|') && !get().openings.some((o) => siennes.has(o.id) && o.type !== 'window' && quiElleJoint(planDuNiveau(), o).sort().join('|') === reliait)) {
+      const convient = (o: WallSeg) => {
+        const joint = quiElleJoint(planDuNiveau(), o).sort();
+        return coincee ? joint.length > 1 : joint.join('|') === reliait;
+      };
+      if (reliait.includes('|') && !get().openings.some((o) => siennes.has(o.id) && o.type !== 'window' && convient(o))) {
         set({ openings, rooms });
         continue;
       }
+      const voisine = (ids: readonly string[]) => ids.find((q) => q !== id);
+      const sonNom = (q?: string) => plan.rooms.find((r) => r.id === q)?.name ?? '';
+      const chezQui = voisine(quiElleJoint(planDuNiveau(), get().openings.find((o) => siennes.has(o.id) && o.type !== 'window') ?? elle));
+      if (reliait.includes('|') && chezQui && !reliait.includes(chezQui)) astuce([motsDuGeste() === dejaDit ? '' : motsDuGeste()?.texte, porteQuiPasse(piece.name, sonNom(chezQui))].filter(Boolean).join(' '), { icone: 'murs', famille: 'historique' });
       set({ rooms: get().rooms.map((x) => (x.id === id ? { ...x, baiesPosees: [...(x.baiesPosees ?? []), ...autres.filter((b) => !x.baiesPosees?.some((y) => y.id === b.id))] } : x)) });
     }
   };
@@ -9239,8 +9280,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     <A extends unknown[]>(geste: (...args: A) => void) =>
     (...args: A) => {
       const { walls } = get();
+      const dejaDit = motsDuGeste();
       geste(...args);
-      revoirLesPortes(walls);
+      revoirLesPortes(walls, dejaDit);
     };
 
   /*
@@ -14610,6 +14652,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         solDe(walls),
         marqueNeuve(),
         objects,
+        coffresEcartes(rendu, jeu.objects, repere, refait),
       );
       /** L'ancien numéro de chaque pièce, et le sien aujourd'hui. */
       const numeros = new Map<string, string>();

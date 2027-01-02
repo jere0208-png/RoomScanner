@@ -219,6 +219,8 @@ export interface Face3D {
    */
   roomId?: string;
   roomSide?: P3;
+  /** Le cœur d'un nœud de trois murs : de la maçonnerie, qui n'est à aucun des trois. Il arrête la lumière comme eux. */
+  coeur?: true;
   /**
    * LE MUR DONT CETTE FACE EST FAITE.
    *
@@ -2166,6 +2168,11 @@ function avecLesMursDeLaDouche(o: ObjectFootprint, attributs: string[] | undefin
 /** Construit la scène complète : sol, murs, ouvertures, meubles. */
 export const buildScene = (...args: Parameters<typeof sceneParEtapes>): Scene => dunTrait(sceneParEtapes(...args));
 
+/** En visite, un mur de façade plus bas que cela est un garde-corps ou un muret : il reste ouvert (m). */
+const FACADE_AU_MOINS = 1.8;
+/** Une cloison qui s'arrête à moins de cela d'un plafond voulait le toucher (m). */
+const PRES_DU_PLAFOND = 0.12;
+
 /** La même, mur par mur et meuble par meuble : préparée sous le plan, elle rend la main entre deux. */
 export function* sceneParEtapes(
   walls: WallSeg[],
@@ -2179,7 +2186,7 @@ export function* sceneParEtapes(
   // Les nœuds de `wallQuads` sont déjà cloisonnés par pièce : un seul appel
   // suffit, deux pièces mitoyennes n'y forment pas d'onglet commun.
   const {
-    murs: pleins,
+    murs: releves,
     quads,
     jonctions,
   } = maconnerieSeule(
@@ -2196,6 +2203,31 @@ export function* sceneParEtapes(
   const contourOf = new Map(parts.map((p) => [p.roomId, p.surface?.pts]));
   const wallsOf = new Map(parts.map((p) => [p.roomId, p.walls]));
   const fallbackInterior = wallsCentroid(walls);
+  /*
+    SOUS UN PLAFOND, LE MUR MONTE JUSQU'À LUI — 02/01/2027 : un mur un peu plus
+    bas que les autres, comme en rend un scan, laissait en visite une bande de
+    ciel sous le plafond. Un garde-corps, un muret, une cloison voulue basse
+    gardent leur hauteur ; en maquette, chaque mur garde la sienne.
+  */
+  const plafonds = opts.plafonds
+    ? parts.flatMap((p) => ((p.surface?.pts.length ?? 0) >= 3 && !sansPlafond.has(p.roomId) ? [{ pts: p.surface!.pts, haut: hauteurDeLaPiece(p) || 2.5 }] : []))
+    : [];
+  const pleins = plafonds.length === 0 ? releves : releves.map((w) => {
+    const l = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) || 1;
+    const loin = epaisseurDe(w) / 2 + 0.05;
+    const n = { x: (-(w.b.z - w.a.z) / l) * loin, z: ((w.b.x - w.a.x) / l) * loin };
+    // Plusieurs points : un long mur peut border deux pièces l'une après l'autre.
+    const cotes = [1, -1].map((s) => [0.15, 0.5, 0.85].flatMap((t) => {
+      const q = { x: w.a.x + (w.b.x - w.a.x) * t + n.x * s, z: w.a.z + (w.b.z - w.a.z) * t + n.z * s };
+      return plafonds.filter((p) => pointInPolygon(q, p.pts)).map((p) => p.haut);
+    }));
+    const tous = cotes.flat();
+    if (tous.length === 0) return w;
+    const haut = Math.max(...tous);
+    // Dehors d'un côté : tout mur de façade ferme sa pièce. Entre deux pièces : seulement s'il touchait déjà un plafond.
+    const ferme = cotes.some((c) => c.length === 0) ? w.height >= FACADE_AU_MOINS : w.height >= Math.min(...tous) - PRES_DU_PLAFOND;
+    return ferme && w.height < haut - 1e-3 ? { ...w, height: haut, yCenter: w.yCenter - w.height / 2 + haut / 2 } : w;
+  });
   /*
     LA SCÈNE PART DU SOL : tout s'y pose depuis zéro. Le sol du RELEVÉ, lui, est
     vers −1,40 m (RoomPlan compte depuis l'iPhone) : `floorY` ne sert qu'à en
@@ -2338,6 +2370,8 @@ export function* sceneParEtapes(
   let panCourant = 0;
   /** La teinte de l'arase de chaque mur : le cœur des jonctions la reprend. */
   const araseDe = new Map<string, string>();
+  /** La teinte de sa face côté pièce : le côté du même cœur, au-dessus d'un mur plus bas, la reprend. */
+  const flancDe = new Map<string, string>();
   const pushEdge = (p: P3, q: P3, stroke: string, normal?: P3, at?: P3) => {
     faces.push({
       pts: [p, q],
@@ -2946,6 +2980,7 @@ export function* sceneParEtapes(
     }
   }
 
+  const rangDuMur = new Map(pleins.map((w, k) => [w.id, k]));
   for (const w of pleins) {
     yield;
     let q = quads.get(w.id);
@@ -3021,8 +3056,14 @@ export function* sceneParEtapes(
     const peintMoins = peintureDe(pieceDuCote(-1));
     // Côté pièce, le beige du bâti ; côté dehors, le blanc cassé de la façade.
     const nu = (signe: 1 | -1) => (pieceDuCote(signe) ? pal.wallInside ?? pal.wall : pal.wall);
-    const fondPlus = peintPlus ?? avg ?? nu(1);
-    const fondMoins = peintMoins ?? avg ?? nu(-1);
+    /*
+      LA COULEUR VUE DEDANS RESTE DEDANS — relevé du patron (02/01/2027) : un mur
+      orange l'était aussi sur la façade, que le scan n'a jamais vue.
+    */
+    const dedans = { plus: pieceDuCote(1) !== null, moins: pieceDuCote(-1) !== null };
+    const vuDe = (signe: 1 | -1) => (dedans.plus || dedans.moins ? (signe === 1 ? dedans.plus : dedans.moins) : plusIsInner === (signe === 1));
+    const fondPlus = peintPlus ?? (vuDe(1) ? avg : undefined) ?? nu(1);
+    const fondMoins = peintMoins ?? (vuDe(-1) ? avg : undefined) ?? nu(-1);
     /*
       L'ARASE SUIT LA FACE INTÉRIEURE. Vue de dessus, elle borde la pièce
       qu'on regarde ; la caler sur la façade donnerait un liseré blanc autour
@@ -3041,6 +3082,7 @@ export function* sceneParEtapes(
     const dessus =
       fondDedans === pal.wall || fondDedans === pal.wallInside ? pal.wallTop : mixHex(fondDedans, '#FFFFFF', 0.45);
     araseDe.set(w.id, pal.arase ?? dessus);
+    flancDe.set(w.id, fondDedans);
     const skin = {
       joints: { a: jointe(w.a), b: jointe(w.b) },
       // Marque les deux faces : `pushWallBlock` saura laquelle est dehors.
@@ -3085,45 +3127,104 @@ export function* sceneParEtapes(
       const vb = v.yCenter - v.height / 2;
       return vb < bas + w.height - 0.05 && vb + v.height > bas + 0.05;
     });
-    const dansUnVoisin = (p: Pt) =>
+    /** À cette hauteur (m, dans la session) : un voisin plus bas ne cache que ce qu'il couvre. */
+    const la = (v: WallSeg, y?: number) => y === undefined || (y > v.yCenter - v.height / 2 - 0.01 && y < v.yCenter + v.height / 2 + 0.01);
+    const dansUnVoisin = (p: Pt, y?: number) =>
       voisins.some((v) => {
+        if (!la(v, y)) return false;
         const qv = quads.get(v.id);
         return !!qv && pointInPolygon(p, [qv.a1, qv.b1, qv.b2, qv.a2]);
       });
-    const enfoui = (A: Pt, B: Pt, sens: 1 | -1) =>
+    const enfoui = (A: Pt, B: Pt, sens: 1 | -1, y?: number) =>
       [0.2, 0.5, 0.8].every((t) =>
         dansUnVoisin({
           x: A.x + (B.x - A.x) * t + (w.b.x - w.a.x) / len * 0.004 * sens,
           z: A.z + (B.z - A.z) * t + (w.b.z - w.a.z) / len * 0.004 * sens,
-        }),
+        }, y),
       );
+    const surLeContour = (c: Pt, v: WallSeg): boolean => {
+      const qv = quads.get(v.id);
+      const tour = qv ? [qv.a1, qv.b1, qv.b2, qv.a2] : [];
+      return tour.some((r, n) => {
+        const e = tour[(n + 1) % 4];
+        const [dx, dz] = [e.x - r.x, e.z - r.z];
+        const t = Math.max(0, Math.min(1, ((c.x - r.x) * dx + (c.z - r.z) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(r.x + dx * t - c.x, r.z + dz * t - c.z) < 1e-3;
+      });
+    };
     /*
       AU PIED D'UNE CLOISON EN T, TROIS ONGLETS SE FERMENT L'UN SUR L'AUTRE :
       entre eux reste un coin de maçonnerie qui n'est dans aucun des trois murs.
-      Un bout dont les deux coins sont aussi ceux de voisins aussi hauts est
+      Un bout dont les deux coins touchent des voisins aussi hauts est
       enfoui là — il affleurait au nu, en pointillé sombre, à chaque cloison.
     */
-    const coinPartage = (c: Pt) =>
+    const coinTenu = (c: Pt, y?: number) =>
       voisins.some((v) => {
         const qv = quads.get(v.id);
-        const vb = v.yCenter - v.height / 2;
-        if (!qv || vb > bas + 0.01 || vb + v.height < bas + w.height - 0.01) return false;
-        return [qv.a1, qv.a2, qv.b1, qv.b2].some((r) => Math.hypot(r.x - c.x, r.z - c.z) < 1e-3);
+        if (!qv || !la(v, y)) return false;
+        // Dedans, ou sur son contour : un angle posé contre le nu d'un troisième mur y est tenu aussi.
+        return pointInPolygon(c, [qv.a1, qv.b1, qv.b2, qv.a2]) || surLeContour(c, v);
       });
-    const ferme = (A: Pt, B: Pt) => coinPartage(A) && coinPartage(B);
+    /*
+      DEUX MORCEAUX D'UN MÊME MUR NE SE RECOUVRENT PAS — l'ancien et celui d'une
+      pièce ajoutée couraient l'un sur l'autre de 14 cm, dans le même nu : la
+      lumière, cuite pour chacun, y laissait un trait. Le second s'arrête où
+      commence le premier.
+    */
+    const memeMur = (v: WallSeg) => Math.abs((v.b.x - v.a.x) * (w.b.z - w.a.z) - (v.b.z - v.a.z) * (w.b.x - w.a.x)) < 0.02 * len * (Math.hypot(v.b.x - v.a.x, v.b.z - v.a.z) || 1);
+    const milieuDe = (m: WallSeg): Pt => ({ x: (m.a.x + m.b.x) / 2, z: (m.a.z + m.b.z) / 2 });
+    const auBordDe = (c: Pt, sens: 1 | -1): Pt => {
+      const u = { x: (-(w.b.x - w.a.x) / len) * sens, z: (-(w.b.z - w.a.z) / len) * sens };
+      const devers = (m: Pt) => Math.sign((m.x - c.x) * u.z - (m.z - c.z) * u.x);
+      for (const v of voisins) {
+        const qv = quads.get(v.id);
+        if (!qv || rangDuMur.get(v.id)! > rangDuMur.get(w.id)! || !memeMur(v) || v.yCenter + v.height / 2 < bas + w.height - 0.01 || devers(milieuDe(v)) !== devers(milieuDe(w))) continue;
+        for (const [r, e] of [[qv.a1, qv.b1], [qv.b1, qv.a1], [qv.a2, qv.b2], [qv.b2, qv.a2]]) {
+          const avance = (e.x - c.x) * u.x + (e.z - c.z) * u.z;
+          const derriere = (r.x - c.x) * u.x + (r.z - c.z) * u.z;
+          if (derriere < 1e-3 && avance > 1e-3 && avance < Math.min(0.6, len / 2) && Math.abs((e.x - c.x) * u.z - (e.z - c.z) * u.x) < 1e-3 && Math.abs((r.x - c.x) * u.z - (r.z - c.z) * u.x) < 1e-3) return e;
+        }
+      }
+      return c;
+    };
+    q = { ...q, a1: auBordDe(q.a1, -1), a2: auBordDe(q.a2, -1), b1: auBordDe(q.b1, 1), b2: auBordDe(q.b2, 1) };
+    // Contre le cœur d'un nœud, qui monte au plus haut de ses murs : le bout est tenu sur toute sa hauteur.
+    const auCoeur = (A: Pt, B: Pt) => jonctions.some((j) => [A, B].every((c) => j.some((k) => Math.hypot(k.x - c.x, k.z - c.z) < 1e-3)));
+    const ferme = (A: Pt, B: Pt, y?: number) => auCoeur(A, B) || (coinTenu(A, y) && coinTenu(B, y));
     const clos = { a: ferme(q.a1, q.a2), b: ferme(q.b1, q.b2) };
+    /*
+      DEUX MURS DE HAUTEURS DIFFÉRENTES — relevé du patron (02/01/2027) : à chaque
+      angle, des fentes blanches. Le bout du plus haut, caché en bas par son
+      voisin, se voit au-dessus de lui : on ne dessine que cette part.
+    */
+    const ceQuiDepasse = (cache: (y: number) => boolean): [number, number][] => {
+      const coupes = [...new Set([0, w.height, ...voisins.flatMap((v) => [v.yCenter - v.height / 2 - bas, v.yCenter + v.height / 2 - bas])])]
+        .filter((y) => y >= 0 && y <= w.height)
+        .sort((y, z) => y - z);
+      return coupes.slice(1).flatMap((y, k): [number, number][] => (y - coupes[k] > 0.005 && !cache(bas + (coupes[k] + y) / 2) ? [[coupes[k], y]] : []));
+    };
     /*
       UN MUR QUI TRAVERSE SON VOISIN JUSQU'AU NU D'EN FACE — ceux d'une pièce
       ajoutée contre une façade — y affleure du même trait : chacun de ses
-      coins s'arrête un centimètre avant, dans l'épaisseur.
+      coins s'arrête avant, dans l'épaisseur.
     */
     const rentrer = (c: Pt, sens: 1 | -1): Pt => {
       const vers = (d: number): Pt => ({ x: c.x - ((w.b.x - w.a.x) / len) * d * sens, z: c.z - ((w.b.z - w.a.z) / len) * d * sens });
-      return dansUnVoisin(vers(0.004)) && !dansUnVoisin(vers(-0.004)) ? vers(0.01) : c;
+      // Le morceau suivant du même mur part de ce coin : reculer le fendrait d'un centimètre.
+      const suite = voisins.some((v) => memeMur(v) && surLeContour(c, v));
+      if (suite || !dansUnVoisin(vers(0.004)) || dansUnVoisin(vers(-0.004))) return c;
+      // Au cœur de la maçonnerie : à un centimètre du nu, vu par la tranche, il perçait encore.
+      return vers([0.12, 0.09, 0.07, 0.05, 0.03].find((d) => dansUnVoisin(vers(d)) && dansUnVoisin(vers(2 * d - 0.01))) ?? 0.01);
     };
     const [a1, a2, b1, b2] = [rentrer(q.a1, -1), rentrer(q.a2, -1), rentrer(q.b1, 1), rentrer(q.b2, 1)];
     const enfouiDebut = clos.a || (a1 !== q.a1 && a2 !== q.a2) || enfoui(q.a1, q.a2, -1) || enfoui(a1, a2, -1);
     const enfouiFin = clos.b || (b1 !== q.b1 && b2 !== q.b2) || enfoui(q.b1, q.b2, 1) || enfoui(b1, b2, 1);
+    const q0 = q;
+    const rentres = (A: Pt, A0: Pt, B: Pt, B0: Pt, y: number) => A !== A0 && B !== B0 && dansUnVoisin(A, y) && dansUnVoisin(B, y);
+    const depasse = {
+      a: enfouiDebut ? ceQuiDepasse((y) => ferme(q0.a1, q0.a2, y) || rentres(a1, q0.a1, a2, q0.a2, y) || enfoui(q0.a1, q0.a2, -1, y) || enfoui(a1, a2, -1, y)) : [],
+      b: enfouiFin ? ceQuiDepasse((y) => ferme(q0.b1, q0.b2, y) || rentres(b1, q0.b1, b2, q0.b2, y) || enfoui(q0.b1, q0.b2, 1, y) || enfoui(b1, b2, 1, y)) : [],
+    };
     q = { ...q, a1, a2, b1, b2 };
     /*
       UNE FAÇADE CONTINUE N'A PAS DE COUTURE — deux murs dans le
@@ -3147,8 +3248,8 @@ export function* sceneParEtapes(
     for (const panel of wallPanels(mine, w.height)) {
       const chants = {
         ...panel.chants,
-        ...(enfouiDebut && panel.t0 < 1e-6 ? { debut: [] as [number, number][] } : {}),
-        ...(enfouiFin && panel.t1 > 1 - 1e-6 ? { fin: [] as [number, number][] } : {}),
+        ...(enfouiDebut && panel.t0 < 1e-6 ? { debut: depasse.a } : {}),
+        ...(enfouiFin && panel.t1 > 1 - 1e-6 ? { fin: depasse.b } : {}),
       };
       const montants =
         (coutureDebut && panel.t0 < 1e-6) || (coutureFin && panel.t1 > 1 - 1e-6)
@@ -4146,12 +4247,41 @@ export function* sceneParEtapes(
     const milieu = { x: j.reduce((s, p) => s + p.x, 0) / j.length, z: j.reduce((s, p) => s + p.z, 0) / j.length };
     const deborde = (p: Pt) => {
       const d = Math.hypot(p.x - milieu.x, p.z - milieu.z) || 1;
-      return { x: p.x + ((p.x - milieu.x) / d) * 0.004, y: y - 0.0005, z: p.z + ((p.z - milieu.z) / d) * 0.004 };
+      return { x: p.x + ((p.x - milieu.x) / d) * 0.004, y, z: p.z + ((p.z - milieu.z) / d) * 0.004 };
     };
+    /*
+      AU-DESSUS D'UN MUR PLUS BAS, SES FLANCS — relevé du patron (02/01/2027) :
+      le cœur monte jusqu'au plus haut des murs du nœud ; là où un plus bas s'y
+      appuie, rien ne fermait son côté, et on voyait le jour au pied de la cloison.
+    */
+    j.forEach((p, n) => {
+      const r = j[(n + 1) % j.length];
+      const bout = autour.filter((w) => {
+        const q = quads.get(w.id)!;
+        return [[q.a1, q.a2], [q.b1, q.b2]].some((e) => [p, r].every((c) => e.some((k) => Math.hypot(k.x - c.x, k.z - c.z) < 1e-3)));
+      });
+      if (bout.length === 0) return;
+      const appui = Math.max(...bout.map((w) => w.height));
+      if (y - appui < 0.005) return;
+      const dehors = { x: r.z - p.z, z: p.x - r.x };
+      const sens = dehors.x * ((p.x + r.x) / 2 - milieu.x) + dehors.z * ((p.z + r.z) / 2 - milieu.z) < 0 ? -1 : 1;
+      const long = Math.hypot(dehors.x, dehors.z) || 1;
+      panCourant += 1;
+      faces.push({
+        panId: panCourant,
+        pts: vquad(p, r, appui, y),
+        coeur: true,
+        fill: flancDe.get(autour.find((w) => w.height === y)!.id) ?? pal.wall,
+        stroke: null,
+        shade: true,
+        normal: { x: (dehors.x / long) * sens, y: 0, z: (dehors.z / long) * sens },
+      });
+    });
     panCourant += 1;
     faces.push({
       panId: panCourant,
       pts: j.map(deborde),
+      coeur: true,
       fill: araseDe.get(autour[0].id) ?? pal.wallTop,
       stroke: null,
       normal: { x: 0, y: 1, z: 0 },

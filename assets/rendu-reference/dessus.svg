@@ -6,16 +6,6 @@
 <polygon points="127.77,190.61 191.61,190.61 191.61,222.11 127.77,222.11" fill="#d0c8bd" stroke="#d0c8bd" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="327.62,164.13 297.09,164.13 297.09,134.64 327.62,134.64" fill="#ddd5c8" stroke="#ddd5c8" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="325.19,161.79 299.51,161.79 299.51,136.99 325.19,136.99" fill="#d0c8bd" stroke="#d0c8bd" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
-<polygon points="224.92,130.95 227.35,122.91 227.35,100.46 224.92,108.51" fill="#fbf8f3" stroke="#fbf8f3" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
-<polygon points="227.35,122.91 229.78,130.95 229.78,108.51 227.35,100.46" fill="#e7e1d7" stroke="#e7e1d7" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
-<polyline points="224.92,108.51 227.35,100.46" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
-<polyline points="224.92,130.95 227.35,122.91" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
-<polyline points="224.92,130.95 224.92,108.51" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
-<polyline points="227.35,122.91 227.35,100.46" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
-<polyline points="227.35,100.46 229.78,108.51" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
-<polyline points="227.35,122.91 229.78,130.95" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
-<polyline points="227.35,122.91 227.35,100.46" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
-<polyline points="229.78,130.95 229.78,108.51" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
 <polygon points="88.57,130.95 108.04,130.95 108.04,108.51 88.57,108.51" fill="#fcf9f4" stroke="#fcf9f4" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="108.04,130.95 127.52,130.95 127.52,108.51 108.04,108.51" fill="#fcf9f4" stroke="#fcf9f4" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="127.52,130.95 147,130.95 147,108.51 127.52,108.51" fill="#fcf9f4" stroke="#fcf9f4" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
@@ -260,11 +250,6 @@
 <polyline points="339.76,156.39 339.76,146.51" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
 <polygon points="80.24,194.63 88.57,194.63 88.57,194.45 80.24,194.45" fill="#dbd3c7" stroke="#dbd3c7" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="224.92,194.63 229.78,194.63 229.78,194.45 224.92,194.45" fill="#dbd3c7" stroke="#dbd3c7" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
-<polygon points="224.92,231.49 229.78,231.49 229.78,209.05 224.92,209.05" fill="#fcf9f4" stroke="#fcf9f4" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
-<polyline points="224.92,209.05 229.78,209.05" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
-<polyline points="224.92,231.49 229.78,231.49" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
-<polyline points="224.92,231.49 224.92,209.05" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
-<polyline points="229.78,231.49 229.78,209.05" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
 <polygon points="227.35,239.54 339.76,239.54 339.76,217.09 227.35,217.09" fill="#fcf9f4" stroke="#fcf9f4" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="80.24,239.54 98.63,239.54 98.63,217.09 80.24,217.09" fill="#fcf9f4" stroke="#fcf9f4" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="98.63,239.54 117.02,239.54 117.02,217.09 98.63,217.09" fill="#fcf9f4" stroke="#fcf9f4" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
