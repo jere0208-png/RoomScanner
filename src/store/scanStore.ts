@@ -4577,6 +4577,8 @@ export interface ScanState {
       suite?: string;
       /** Ce qui restait d'un trait, les murs qu'il longe retirés : il n'y a plus rien à en retirer. */
       reste?: boolean;
+      /** Une part d'un trait déjà coupé aux murs qu'il croise : il ne se recoupe pas. */
+      coupe?: boolean;
     },
   ) => string | undefined;
   /**
@@ -9720,13 +9722,56 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         let neuf: string | undefined;
         try {
           for (const p of manque.parts) {
-            neuf = get().addWallBetween(p.a, p.b, { epaisseur: e, duTrace: true, reste: true, suite: p.suite?.id }) ?? neuf;
+            neuf = get().addWallBetween(p.a, p.b, { epaisseur: e, duTrace: true, reste: true, suite: p.suite?.id, coupe: opts?.coupe }) ?? neuf;
           }
           if (manque.couverts.some(({ mur }) => mur.nonSeparateur && releves.has(mur.id))) redetecterUnNiveau(n, false);
         } finally {
           suiteDuGeste = dehors;
         }
         return neuf ?? manque.couverts[0].mur.id;
+      }
+      /*
+        LÀ OÙ IL CROISE UN MUR, LES DEUX FONT UN COIN. Une cloison tracée de
+        dehors à dehors traversait les deux façades sans les couper : le plan
+        gardait une seule pièce. Le trait se pose en parts, de mur en mur, sous
+        un seul « Annuler » ; ce qui dépasse reste où on l'a tracé.
+      */
+      const Lt = Math.hypot(b.x - a.x, b.z - a.z);
+      const ut = { x: (b.x - a.x) / Lt, z: (b.z - a.z) / Lt };
+      const coupes: { t: number; q: Pt }[] = [];
+      for (const w of opts?.coupe ? [] : murs) {
+        const Lw = segLength(w);
+        const uw = { x: (w.b.x - w.a.x) / (Lw || 1), z: (w.b.z - w.a.z) / (Lw || 1) };
+        const sinus = ut.x * uw.z - ut.z * uw.x;
+        if (Lw < 0.05 || Math.abs(sinus) < 0.2) continue;
+        const d = { x: w.a.x - a.x, z: w.a.z - a.z };
+        const t = (d.x * uw.z - d.z * uw.x) / sinus;
+        const s = (d.x * ut.z - d.z * ut.x) / sinus;
+        if (t < 0.02 || t > Lt - 0.02 || s < -0.02 || s > Lw + 0.02) continue;
+        // Un coin est déjà là : c'est lui qui sert.
+        const q = s < 0.02 ? { ...w.a } : s > Lw - 0.02 ? { ...w.b } : { x: a.x + ut.x * t, z: a.z + ut.z * t };
+        if (!coupes.some((c) => Math.hypot(c.q.x - q.x, c.q.z - q.z) < 0.02)) coupes.push({ t, q });
+      }
+      if (coupes.length > 0) {
+        pushHistory('addWall');
+        if (prolonge) {
+          const coin = prolonge;
+          set({ walls: get().walls.map((w) => (w.id === coin.id ? coin : w)), dirty: true });
+        }
+        const points = [a, ...coupes.sort((x, y) => x.t - y.t).map((c) => c.q), b];
+        const dehors = suiteDuGeste;
+        suiteDuGeste = true;
+        let long: { id: string; l: number } | null = null;
+        try {
+          for (let i = 0; i + 1 < points.length; i++) {
+            const pose = get().addWallBetween(points[i], points[i + 1], { epaisseur: e, duTrace: true, coupe: true });
+            const l = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].z - points[i].z);
+            if (pose && (!long || l > long.l)) long = { id: pose, l };
+          }
+        } finally {
+          suiteDuGeste = dehors;
+        }
+        return long?.id;
       }
       // Un trait de quelques centimètres, en travers d'un mur : ses deux bouts y tombent.
       const dessous = prolonge
