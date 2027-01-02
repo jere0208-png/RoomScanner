@@ -89,15 +89,16 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 
 ## Tour en cours
 
-### Où reprendre (01/01/2027, 23 h 20 UTC)
+### Où reprendre (02/01/2027, 07 h UTC)
 - **Dernière version envoyée au patron** : 657518d, exécution 53223535870, artefact 18436987289 (vérification verte, superviseur fonction d'accord ; superviseur design REFUSE pour la publication : lumière à travers la façade, pastille sous la croix, noms coupés au mur, cote qui perce un mur). Publiée sur main : 6317dcd.
-- **`tour8/ensemble` a en plus** : troisième lot de modèles 3D, scan pièce par pièce (jugé).
-- **Au travail** : `tour8/design-net` (ce que le design refuse) ; `tour8/creer-juste` et `tour8/creer-facile` (dix défauts d'un débutant qui crée deux logements) ; `tour8/verre` (salle d'eau) ; `tour8/scan-sans-trou`.
-- **Ensuite** : dix manques du catalogue (crédence, paroi ou rideau de douche, tapis de bain, porte-serviettes et porte-papier, tête de lit, claustra ou paravent, table pliante, étagère d'angle, paniers et boîtes, tuiles de pièce Balcon et Placard).
+- **`tour8/ensemble` a en plus** : troisième lot 3D, salle d'eau et verre, scan pièce par pièce (jugé, réserve sur le placard), création de logement, seize articles et tuiles Placard et Balcon, documents exportés, compagnons (rideau, paroi, tapis, tête de lit, crédence), noms entiers, votes 76 à 87.
+- **3e64ae1 REFUSÉ** par compréhension (tuiles Balcon et Placard mal collées), design (nom coupé), fonction (compagnons). Corrigé sauf les tuiles : `tour8/tuiles-justes`, avec facadealignee et piecesenfoncees encore rouges.
+- **Au travail** : `tour8/tuiles-justes` ; juge du scan sur `tour8/scan-placard` (à réunir s'il accepte).
+- **Ensuite** : rejuger par les cinq superviseurs, donner le lien ; baignoire mise à la place d'une douche qui mord le WC de 7 cm ; « + Meuble sur mesure » énorme aux gros caractères ; faïence qui ne luit pas ; miroir qui montre une fenêtre absente ; soir trop proche du jour.
 - **Avant main** : suite verte et les cinq superviseurs d'accord sur le MÊME état.
-- **Votes 54 à 75 tranchés.** 72 : « Visez la porte de la pièce d'avant ». 73 à 75 : l'existant reste.
+- **Votes 54 à 87 tranchés** ; 76 à 87 codés ou inchangés.
 - **Votes 77 à 87 livrés** : voir « Huit choix votés » plus bas.
-- **À voter** : trait tracé à quelques cm d'un mur ; les quatre règles du doigt ; « Ajouter un meuble » en carte flottante.
+- **À voter** : 2 cm de trop après « Cotes » ; meuble qui s'écarte d'une porte ; copie d'une douche garnie ; tapis de bain écarté ; longueur totale d'un mur coupé en deux.
 - **À faire** : « Hauteur » sur un mur plein ; lâcher d'un coin et ouverture du catalogue (vitesse) ; yeux neufs.
 - **Réservé au patron** : joindre le plan d'avant réparation aux diagnostics ? (rien de plus n'est envoyé en attendant) ; compte, prix, essai gratuit, serveur, publication.
 - **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) et `COFFRES_LUS.poser` restent éteints.
