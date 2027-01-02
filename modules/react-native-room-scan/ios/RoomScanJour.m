@@ -1387,3 +1387,172 @@ int32_t jour_salles(void *poignee, const uint8_t *pixels, const float *maillage,
   }
   return combien;
 }
+
+/*
+  CE QU'UN MIROIR VOIT DES MEUBLES (02/01/2027). Il renvoyait les murs, et rien devant : une glace sans personne ni lit,
+  qui se lisait comme une vitre grise. Ses meubles se dessinent une fois, pendant la cuisson, sur une image à sa mesure :
+  l'œil derrière la glace, le cadre de la glace et de quoi la regarder de biais, chaque point avec sa profondeur. Le
+  nuanceur y suit son rayon (`lesMeublesVus`, RoomScanJourVisite.swift) : ni second rendu, ni triangle de plus à l'écran.
+  Un cadre, vingt nombres : centre et demi-largeur de l'image, normale et demi-hauteur, côté et distance de l'œil,
+  montant et rang du sol, puis l'œil dans le plan (deux nombres) et la taille de l'image.
+*/
+#define NOMBRES_REFLET 20
+#define REFLET_PLUS_LOIN 9.0f
+#define REFLET_COTE 1024
+static int dansCeSol(const float *tris, int n, float x, float z) {
+  for (int t = 0; t < n; t++) {
+    const float *v = tris + t * 9;
+    float ax = v[0], az = v[2], bx = v[3], bz = v[5], cx = v[6], cz = v[8];
+    float det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (fabsf(det) < 1e-9f) continue;
+    float p = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det, q = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det;
+    if (p >= -0.01f && q >= -0.01f && p + q <= 1.01f) return 1;
+  }
+  return 0;
+}
+/* Le sol de ce rang : ses triangles, leur nombre, sa hauteur. */
+static const float *leSol(const float *sols, int32_t nS, int rang, int *n, float *y) {
+  for (int i = 0, k = 0; i + 6 <= nS; k++) {
+    *n = (int)sols[i + 5]; *y = sols[i + 1 + 6];
+    i += 6;
+    if (*n <= 0 || i + *n * 9 > nS) return NULL;
+    if (k == rang) return sols + i;
+    i += *n * 9;
+  }
+  return NULL;
+}
+
+/* Les miroirs, dans l'ordre des groupes ; rend combien. Un cadre à largeur nulle : rien à dessiner pour celui-là. */
+int32_t jour_miroirs(const float *meubles, int32_t nF, const float *sols, int32_t nS, float *cadres, int32_t place) {
+  int combien = 0;
+  for (int32_t k = 0; k + 8 <= nF && combien < place;) {
+    const float *e = meubles + k;
+    int code = (int)e[0] % 100, s = (int)e[6], n = (int)e[7];
+    k += 8;
+    if (s <= 0 || n <= 0 || (int64_t)k + (int64_t)s * 8 + n > nF) break;
+    const float *v = meubles + k, *idx = v + s * 8;
+    k += s * 8 + n;
+    if (code != 0 || e[5] < 0.99f) continue;
+    float *q = cadres + combien++ * NOMBRES_REFLET;
+    for (int i = 0; i < NOMBRES_REFLET; i++) q[i] = 0;
+    P3 N = {0, 0, 0};
+    float aire = 0;
+    for (int t = 0; t + 2 < n; t += 3) {
+      P3 a = pt(v + (int)idx[t] * 8), b = pt(v + (int)idx[t + 1] * 8), c = pt(v + (int)idx[t + 2] * 8);
+      P3 x = croix(moins(b, a), moins(c, a));
+      const float *na = v + (int)idx[t] * 8 + 3;
+      float l = norme(x), sens = x.x * na[0] + x.y * na[1] + x.z * na[2] < 0 ? -1 : 1;
+      N.x += x.x * sens; N.y += x.y * sens; N.z += x.z * sens; aire += l;
+    }
+    float l = norme(N);
+    /* Deux glaces dans un même groupe, un métal tourné en tous sens : ce n'est pas une glace. */
+    if (aire < 0.02f || l < 0.9f * aire || fabsf(N.y / l) > 0.7f) continue;
+    N.x /= l; N.y /= l; N.z /= l;
+    float lu = sqrtf(N.x * N.x + N.z * N.z);
+    P3 U = {N.z / lu, 0, -N.x / lu}, V = croix(N, U);
+    if (V.y < 0) { V.x = -V.x; V.y = -V.y; V.z = -V.z; }
+    float a0 = 1e9f, a1 = -1e9f, b0 = 1e9f, b1 = -1e9f, haut = -1e9f;
+    for (int i = 0; i < s; i++) {
+      P3 p = pt(v + i * 8);
+      float a = scal(p, U), b = scal(p, V);
+      a0 = fminf(a0, a); a1 = fmaxf(a1, a); b0 = fminf(b0, b); b1 = fmaxf(b1, b); haut = fmaxf(haut, scal(p, N));
+    }
+    float am = (a0 + a1) / 2, bm = (b0 + b1) / 2;
+    P3 C = {U.x * am + V.x * bm + N.x * haut, U.y * am + V.y * bm + N.y * haut, U.z * am + V.z * bm + N.z * haut};
+    int rang = -1, nT = 0;
+    float y = 0;
+    for (int r = 0; r < 200; r++) {
+      const float *sol = leSol(sols, nS, r, &nT, &y);
+      if (!sol) break;
+      if (C.y > y - 0.1f && C.y < y + 4 && dansCeSol(sol, nT, C.x + N.x * 0.15f, C.z + N.z * 0.15f)) { rang = r; break; }
+    }
+    if (rang < 0) continue;
+    float hu = (a1 - a0) / 2 + 0.9f, hv = (b1 - b0) / 2 + 0.6f, pas = fmaxf(hu, hv) * 2 / REFLET_COTE;
+    if (pas < 0.0025f) pas = 0.0025f;
+    q[0] = C.x; q[1] = C.y; q[2] = C.z; q[3] = hu;
+    q[4] = N.x; q[5] = N.y; q[6] = N.z; q[7] = hv;
+    q[8] = U.x; q[9] = U.y; q[10] = U.z; q[11] = 1.5f;
+    q[12] = V.x; q[13] = V.y; q[14] = V.z; q[15] = (float)rang;
+    q[16] = 0; q[17] = fminf(0.8f, fmaxf(-0.8f, y + 1.55f - C.y));
+    q[18] = (float)(int)(hu * 2 / pas); q[19] = (float)(int)(hv * 2 / pas);
+  }
+  return combien;
+}
+
+static uint8_t encre(float l) { l = fminf(1, fmaxf(0, l)); return (uint8_t)((l <= 0.0031308f ? l * 12.92f : 1.055f * powf(l, 1 / 2.4f) - 0.055f) * 255 + 0.5f); }
+
+/* L'image d'un miroir : couleur, et la profondeur devant la glace (racine, sur 250 ; 255 : rien). `meubles`, `ambres` : ceux de `jour_finir`. */
+void jour_reflet(const float *q, const float *meubles, int32_t nF, const float *ambres, const float *sols, int32_t nS, uint8_t *pixels) {
+  const int L = (int)q[18], H = (int)q[19];
+  for (size_t i = 0; i < (size_t)L * H; i++) { pixels[i * 4] = pixels[i * 4 + 1] = pixels[i * 4 + 2] = 128; pixels[i * 4 + 3] = 255; }
+  int nT = 0, sMax = 0;
+  float y = 0;
+  const float *sol = leSol(sols, nS, (int)q[15], &nT, &y);
+  float *fond = sol ? calloc((size_t)L * H, sizeof(float)) : NULL;
+  if (!fond) return;
+  for (int32_t k = 0; k + 8 <= nF; k += 8 + (int)meubles[k + 6] * 8 + (int)meubles[k + 7]) { if (meubles[k + 6] <= 0 || meubles[k + 7] <= 0) break; if ((int)meubles[k + 6] > sMax) sMax = (int)meubles[k + 6]; }
+  float *vu = malloc((size_t)(sMax + 1) * 6 * sizeof(float));
+  const P3 C = {q[0], q[1], q[2]}, N = {q[4], q[5], q[6]}, U = {q[8], q[9], q[10]}, V = {q[12], q[13], q[14]};
+  const float c = q[11];
+  if (vu) for (int32_t k = 0; k + 8 <= nF;) {
+    const float *e = meubles + k;
+    int code = (int)e[0] % 100, s = (int)e[6], n = (int)e[7];
+    k += 8;
+    if (s <= 0 || n <= 0 || (int64_t)k + (int64_t)s * 8 + n > nF) break;
+    const float *v = meubles + k, *idx = v + s * 8, *or = ambres;
+    k += s * 8 + n;
+    ambres += s;
+    /* Ni verre, ni vitre, ni ombre peinte, ni glace. */
+    if (code == 3 || code == 6 || code == 9 || e[5] >= 0.99f) continue;
+    float t3[3];
+    for (int a = 0; a < 3; a++) { float t = fmaxf(0, e[1 + a]); t3[a] = (t <= 0.04045f ? t / 12.92f : powf((t + 0.055f) / 1.055f, 2.4f)) * (code == 1 ? 0.9f : 1); }
+    for (int i = 0; i < s; i++) {
+      const float *w = v + i * 8;
+      float *o = vu + i * 6;
+      P3 d = moins(pt(w), C);
+      float z = scal(d, N), p = c / (c + fmaxf(z, 0));
+      o[0] = ((q[16] + (scal(d, U) - q[16]) * p) / q[3] * 0.5f + 0.5f) * L;
+      o[1] = ((q[17] + (scal(d, V) - q[17]) * p) / q[7] * 0.5f + 0.5f) * H;
+      o[2] = z < 0.004f || z > REFLET_PLUS_LOIN ? 0 : p;
+      float jour = code == 5 ? 1 : w[6] * (0.86f + 0.14f * w[4]), a = code == 5 ? 0 : or[i];
+      o[3] = t3[0] * jour; o[4] = t3[1] * jour * (1 - 0.14f * a); o[5] = t3[2] * jour * (1 - 0.34f * a);
+    }
+    for (int t = 0; t + 2 < n; t += 3) {
+      const int ia = (int)idx[t], ib = (int)idx[t + 1], ic = (int)idx[t + 2];
+      const float *a = vu + ia * 6, *b = vu + ib * 6, *d = vu + ic * 6;
+      if (a[2] <= 0 || b[2] <= 0 || d[2] <= 0) continue;
+      float det = (b[1] - d[1]) * (a[0] - d[0]) + (d[0] - b[0]) * (a[1] - d[1]);
+      if (fabsf(det) < 1e-6f) continue;
+      int x0 = (int)fmaxf(0, floorf(fminf(a[0], fminf(b[0], d[0])) - 0.5f)), x1 = (int)fminf(L - 1, ceilf(fmaxf(a[0], fmaxf(b[0], d[0])) - 0.5f));
+      int y0 = (int)fmaxf(0, floorf(fminf(a[1], fminf(b[1], d[1])) - 0.5f)), y1 = (int)fminf(H - 1, ceilf(fmaxf(a[1], fmaxf(b[1], d[1])) - 0.5f));
+      if (x0 > x1 || y0 > y1) continue;
+      const float *p = v + ia * 8, *p2 = v + ib * 8, *p3 = v + ic * 8;
+      if (p[1] < y - 0.1f || p[1] > y + 4 || !dansCeSol(sol, nT, (p[0] + p2[0] + p3[0]) / 3 + p[3] * 0.08f, (p[2] + p2[2] + p3[2]) / 3 + p[5] * 0.08f)) continue;
+      for (int r = y0; r <= y1; r++) for (int x = x0; x <= x1; x++) {
+        float fx = x + 0.5f - d[0], fy = r + 0.5f - d[1];
+        float wa = ((b[1] - d[1]) * fx + (d[0] - b[0]) * fy) / det, wb = ((d[1] - a[1]) * fx + (a[0] - d[0]) * fy) / det, wc = 1 - wa - wb;
+        if (wa < 0 || wb < 0 || wc < 0) continue;
+        float pr = wa * a[2] + wb * b[2] + wc * d[2];
+        size_t m = (size_t)r * L + x;
+        if (pr <= fond[m]) continue;
+        fond[m] = pr;
+        uint8_t *o = pixels + m * 4;
+        for (int h = 0; h < 3; h++) o[h] = encre(wa * a[3 + h] + wb * b[3 + h] + wc * d[3 + h]);
+        o[3] = (uint8_t)(sqrtf(fminf(1, c * (1 / pr - 1) / REFLET_PLUS_LOIN)) * 250 + 0.5f);
+      }
+    }
+  }
+  /* Le tour d'un meuble garde sa couleur un point plus loin : lu entre deux points, il ne se cerne pas de gris. */
+  for (int r = 0; r < H; r++) for (int x = 0; x < L; x++) {
+    size_t m = (size_t)r * L + x;
+    if (fond[m] > 0) continue;
+    for (int d = 0; d < 4; d++) {
+      int a = x + (d == 0) - (d == 1), b = r + (d == 2) - (d == 3);
+      if (a < 0 || b < 0 || a >= L || b >= H || fond[(size_t)b * L + a] <= 0) continue;
+      memcpy(pixels + m * 4, pixels + ((size_t)b * L + a) * 4, 3);
+      break;
+    }
+  }
+  free(vu);
+  free(fond);
+}

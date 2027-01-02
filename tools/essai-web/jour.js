@@ -25,6 +25,8 @@ function cuire({ maillage, sols, meubles = [], baies = [], foyers = [], soir = f
   const suite = (n) => { const x = new Float32Array(b, o, n); o += n * 4; return x; };
   const lu = { uvMaillage: suite((v[0].length / 12) * 6), uvSols: suite(v[1].length), meubles: suite(v[2].length), ambres: suite(Math.floor(v[2].length / 8)) };
   const salles = suite(new Int32Array(b, (o += 4) - 4, 1)[0] * 15);
-  return { largeur, hauteur, points, pixels, ...lu, salles, durees: String(r.stderr).trim() };
+  const cadres = suite(new Int32Array(b, (o += 4) - 4, 1)[0] * 20); const reflets = [];
+  for (let k = 0; k < cadres.length; k += 20) { const cadre = cadres.slice(k, k + 20); const n = cadre[18] * cadre[19] * 4; reflets.push({ cadre, pixels: new Uint8Array(b, o, n) }); o += n; }
+  return { largeur, hauteur, points, pixels, ...lu, salles, reflets, durees: String(r.stderr).trim() };
 }
 module.exports = { cuire, programme };

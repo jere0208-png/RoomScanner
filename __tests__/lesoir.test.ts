@@ -58,6 +58,23 @@ type Cuit = { largeur: number; hauteur: number; pixels: Uint8Array; uvMaillage: 
     expect(zone(soir)).toBeGreaterThan(1.08);
   });
 
+  it('le miroir voit les meubles de sa pièce, à leur profondeur, et ceux d’à côté restent à côté', () => {
+    const face = (x: number, z: number, nz: number, l: number, h: number) => [[x - l, 1.4 - h, z], [x + l, 1.4 - h, z], [x + l, 1.4 + h, z], [x - l, 1.4 + h, z]].flatMap((p) => [...p, 0, 0, nz, 1, 0]);
+    const tri = [0, 1, 2, 0, 2, 3];
+    const glace = [0, 0.9, 0.9, 0.9, 0.03, 1, 4, 6, ...face(1.5, 0.03, 1, 0.3, 0.4), ...tri];
+    const rouge = (x: number) => [0, 0.9, 0.1, 0.1, 0.6, 0, 4, 6, ...face(x, 2.03, -1, 0.3, 0.3), ...tri];
+    const vus = (meubles: number[]) => {
+      const [r] = (faire({ meubles }) as unknown as { reflets: { cadre: Float32Array; pixels: Uint8Array }[] }).reflets;
+      const points: number[][] = [];
+      for (let k = 0; k < r.pixels.length; k += 4) if (r.pixels[k + 3] < 250) points.push([...r.pixels.slice(k, k + 4)]);
+      return points;
+    };
+    const la = vus([...glace, ...rouge(1.5)]);
+    expect(la.length).toBeGreaterThan(5000);
+    expect(la.every((p) => p[0] > p[1] * 2 && Math.abs((p[3] / 250) ** 2 * 9 - 2) < 0.05)).toBe(true);
+    expect(vus([...glace, ...rouge(3.6)])).toEqual([]);
+  });
+
   /** Le plus sombre d'une suite de triangles du bâti, au soir, lu en leur milieu. */
   const plusSombre = (c: Cuit, deb: number, fin: number) => {
     let bas = 255;
@@ -135,6 +152,9 @@ describe('le miroir et le carreau', () => {
     expect(valeurs(deSwift('laVraiePiece')).length).toBeGreaterThan(25);
     expect(valeurs(deSwift('laVraiePiece'))).toEqual(valeurs(duBanc('VRAIE_PIECE')));
     expect(valeurs(deSwift('nuanceurEmail'))).toEqual(valeurs(duBanc('EMAIL')));
+    const meubles = swift.slice(swift.indexOf('private static let argumentsDuReflet'), swift.indexOf('private static let nuanceurMiroirMeuble'));
+    expect(valeurs(meubles).length).toBeGreaterThan(10);
+    expect(valeurs(meubles)).toEqual(valeurs(duBanc('MEUBLES_VUS')));
     const neutre = duBanc('MIROIR');
     expect(neutre).toContain('float eclat = 0.;');
   });

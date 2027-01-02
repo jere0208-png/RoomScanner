@@ -2295,6 +2295,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // Les liserés de tous les groupes, bout à bout (voir `noeudDeContour`).
     var coque = Coque()
     var ombre = OmbreDesMeubles()
+    var miroirs = 0  // le rang du miroir, celui de `jour_miroirs`
     while k + 8 <= v.count {
       // Au-delà de cent, la matière d'un LUMINAIRE : le calcul du jour la reconnaît
       // (voir `RoomScanJour.m`) ; ici, elle se dessine comme les autres.
@@ -2345,7 +2346,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
           m += SIMD3<Float>(v[b] + v[b + 3] * 0.15, v[b + 1], v[b + 2] + v[b + 5] * 0.15)
         }
         m /= Float(nS)
-        Self.montrerSaPiece(matiere, jour, Self.salle(jour, devant: m.x, m.y, m.z))
+        Self.montrerSaPiece(matiere, jour, Self.salle(jour, devant: m.x, m.y, m.z), miroir: miroirs)
+        miroirs += 1
       }
       if code == 2, let s = soleil, Self.poseAuSol(v, debut: debut, nS: nS) {
         matiere.shaderModifiers = [.fragment: Self.nuanceurTapis]
