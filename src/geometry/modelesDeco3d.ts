@@ -319,72 +319,132 @@ const miroirSoleil: Fabrique = (a, { W, D, H }, c) => {
 export const SUJETS = ['paysage', 'formes', 'botanique', 'aplats', 'lignes', 'photo', 'soleil'] as const;
 export type Sujet = (typeof SUJETS)[number];
 
-/** CE QUI SE MONTRE DANS UN CADRE, du fond vers l'avant, par demi-millimètres. */
+/** Le blanc d'un passe-partout : au fond de son cadre, le papier des livres s'éteignait en gris sur un mur clair. */
+export const PASSE_PARTOUT = `${ENCRE.blanc}*1.32`;
+/**
+ * CE QUI SE MONTRE DANS UN CADRE, du fond vers l'avant, par demi-millimètres.
+ *
+ * DES LAVIS, PAS DES APLATS : deux rectangles de couleur faisaient un nuancier au mur. Chaque masse
+ * porte son dégradé dans ses sommets (voir `Atelier.lavis`) — une crête se perd dans la brume, un
+ * ciel s'éclaircit vers l'horizon — et les tons d'une même encre ne font qu'un dessin. Une photo noir
+ * et blanc est une seule encre, du papier au noir.
+ */
 export function oeuvre(a: Atelier, x0: number, x1: number, y0: number, y1: number, z: number, sorte: string) {
   const [l, h] = [x1 - x0, y1 - y0];
   let k = 0;
+  const en = ([u, v]: P2): V3 => [x0 + Math.min(1, Math.max(0, u)) * l, y0 + Math.min(1, Math.max(0, v)) * h, z - 0.0006 * k];
   const plan = (pts: P2[], couleur: string, memePlan = false) => {
     if (!memePlan) k++;
-    a.polygone(pts.map(([u, v]): V3 => [x0 + u * l, y0 + v * h, z - 0.0006 * k]), [0, 0, -1], 'papier', couleur);
+    a.polygone(pts.map(en), [0, 0, -1], 'papier', couleur);
   };
-  const fond = (couleur: string) => plan([[0, 0], [1, 0], [1, 1], [0, 1]], couleur);
+  /** Une grille de points peints : `f` rend (u, v, part de jour). */
+  const lavis = (nu: number, nv: number, f: (i: number, j: number) => [number, number, number], couleur: string) => {
+    k++;
+    a.lavis(Array.from({ length: nv + 1 }, (_, j) => Array.from({ length: nu + 1 }, (__, i) => { const [u, v, jour] = f(i, j); return { p: en([u, v]), jour }; })), [0, 0, -1], 'papier', couleur);
+  };
   const m = Math.min(l, h);
-  const rond = (cx: number, cy: number, r: number, t0 = 0, t1 = Math.PI * 2, n = 24): P2[] => Array.from({ length: n + 1 }, (_, i): P2 => { const t = t0 + ((t1 - t0) * i) / n; return [cx + ((r * m) / l) * Math.cos(t), cy + ((r * m) / h) * Math.sin(t)]; });
-  // Une colline n'est pas convexe : elle se pose en tranches, toutes au même plan.
-  const colline = (bas: number, haut: number, dec: number, couleur: string, vague = 4.4, n = 12) => {
-    const y = (u: number) => bas + (haut - bas) * (0.5 + 0.5 * Math.sin(u * vague + dec));
-    for (let i = 0; i < n; i++) plan([[i / n, 0], [(i + 1) / n, 0], [(i + 1) / n, y((i + 1) / n)], [i / n, y(i / n)]], couleur, i > 0);
-  };
-  const arc = (cx: number, cy: number, r: number, e: number, couleur: string, t0 = 0, t1 = Math.PI) => {
-    const [A, B] = [rond(cx, cy, r, t0, t1), rond(cx, cy, r - e, t0, t1)];
-    for (let i = 0; i + 1 < A.length; i++) plan([A[i], A[i + 1], B[i + 1], B[i]], couleur, i > 0);
-  };
-  if (sorte === 'formes') {
-    fond(ENCRE.papier);
-    plan(rond(0.34, 0.62, 0.3), ENCRE.terre);
-    plan([[0.46, 0.08], [0.86, 0.08], [0.86, 0.56], [0.46, 0.56]], ENCRE.ardoise);
-    plan(rond(0.72, 0.7, 0.15), ENCRE.ocre);
+  /** Un ciel, une eau : des bandes de jour, de bas en haut ; un souffle de travers, pour qu'aucune ne soit une règle. */
+  const ciel = (v0: number, v1: number, jours: number[], couleur: string, nu = 3) => lavis(nu, jours.length - 1, (i, j) => [i / nu, v0 + ((v1 - v0) * j) / (jours.length - 1), jours[j] * (1 + 0.05 * Math.sin(i * 2.3 + j * 1.7))], couleur);
+  /** Une crête : son profil, sombre en haut, qui s'éclaircit vers son pied `bas`. */
+  const crete = (profil: (u: number) => number, bas: number, couleur: string, haut: number, pied: number, n = 16) =>
+    lavis(n, 1, (i, j) => { const u = i / n; return [u, j ? Math.max(bas, profil(u)) : bas, j ? haut : pied]; }, couleur);
+  /** Un galet : un rond qui n'en est pas un, éclairé d'un côté. */
+  const galet = (cx: number, cy: number, rx: number, ry: number, phase: number, couleur: string, jour = 1, contraste = 0.22, flou = 0.05, n = 26) =>
+    lavis(n, 1, (i, j) => {
+      const t = (i / n) * Math.PI * 2;
+      const r = j * (1 + flou * (Math.sin(2 * t + phase) + 0.6 * Math.sin(3 * t + phase * 2.3)));
+      return [cx + ((rx * m) / l) * r * Math.cos(t), cy + ((ry * m) / h) * r * Math.sin(t), jour * (1 + (j ? contraste * Math.sin(t + 0.7) : 0))];
+    }, couleur);
+  /** Un trait de pinceau le long d'un tracé, large de `e`. */
+  const trait = (f: (t: number) => P2, e: number, couleur: string, n = 14) => lavis(n, 1, (i, j) => { const [u, v] = f(i / n); return [u, v + ((j - 0.5) * e * m) / h, 1]; }, couleur);
+  const papier = (bas = 1, haut = 1) => ciel(0, 1, [1.2 * bas, 0.6 * (bas + haut), 1.2 * haut], ENCRE.papier);
+  const ondes = (base: number, ample: number, f: number, dec: number) => (u: number) => base + ample * (Math.sin(u * f + dec) + 0.45 * Math.sin(u * f * 2.3 + dec * 1.7) + 0.18 * Math.sin(u * f * 5.1 + dec * 3.1));
+
+  if (sorte.startsWith('cretes')) {
+    // Un tiers d'un même panorama (0, 1, 2, de gauche à droite).
+    const w = (u: number) => (Number(sorte[6]) + 1 - u) / 3;
+    papier(1.1, 0.8);
+    if (sorte === 'cretes1') galet(0.4, 0.74, 0.15, 0.15, 0, ENCRE.papier, 1.55, 0.02, 0);
+    crete((u) => ondes(0.56, 0.05, 11, 0.6)(w(u)), 0.2, ENCRE.bleu, 1.02, 1.5, 10);
+    crete((u) => ondes(0.42, 0.055, 9, 2.4)(w(u)), 0.1, ENCRE.bleu, 0.6, 1.15, 10);
+    crete((u) => ondes(0.27, 0.05, 8, 4.4)(w(u)), 0, ENCRE.sauge, 0.62, 1.05, 10);
+    crete((u) => ondes(0.12, 0.035, 10, 1.2)(w(u)), 0, ENCRE.sapin, 0.5, 0.9, 10);
+  } else if (sorte === 'formes') {
+    papier(1, 0.94);
+    galet(0.36, 0.6, 0.3, 0.3, 0.4, ENCRE.terre, 1, 0.2, 0.02);
+    lavis(1, 2, (i, j) => [0.48 + 0.38 * i, 0.1 + 0.2 * j, 0.85 + 0.16 * j + 0.08 * i], ENCRE.ardoise);
+    galet(0.7, 0.72, 0.15, 0.15, 2, ENCRE.ocre, 1.05, 0.16, 0.02);
   } else if (sorte === 'botanique') {
-    fond(ENCRE.papier);
+    papier(0.97, 1.03);
     const tige = (u: number, dx: number, haut: number, vert: string) => {
       const P = (t: number): P2 => [u + dx * t * t, 0.1 + (haut - 0.1) * t];
-      const e = (0.006 * m) / l;
-      for (let i = 0; i < 6; i++) plan([[P(i / 6)[0] - e, P(i / 6)[1]], [P(i / 6)[0] + e, P(i / 6)[1]], [P((i + 1) / 6)[0] + e, P((i + 1) / 6)[1]], [P((i + 1) / 6)[0] - e, P((i + 1) / 6)[1]]], vert, i > 0);
+      const e = (0.005 * m) / l;
+      lavis(1, 6, (i, j) => [P(j / 6)[0] + (i - 0.5) * 2 * e, P(j / 6)[1], 1], vert);
       const n = 6;
       for (let i = 1; i <= n; i++) for (const s of [-1, 1]) {
-        const [x, y] = P((i / n) * 0.96);
-        const L = 0.2 * (1.15 - i / n * 0.6);
-        const [du, dv] = [(s * L * 0.82 * m) / l, (L * 0.6 * m) / h];
-        const [tu, tv] = [(-s * L * 0.15 * m) / l, (L * 0.2 * m) / h];
-        plan([[x, y], [x + du * 0.5 - tu, y + dv * 0.5 - tv], [x + du, y + dv], [x + du * 0.5 + tu, y + dv * 0.5 + tv]], vert, i > 1 || s > 0);
+        const [x, y] = P((i / n) * 0.96 - (s > 0 ? 0.05 : 0));
+        const L = 0.21 * (1.12 - (i / n) * 0.55);
+        const [du, dv] = [(s * L * 0.84 * m) / l, (L * 0.56 * m) / h];
+        const [tu, tv] = [(-s * L * 0.13 * m) / l, (L * 0.2 * m) / h];
+        const pts = ([[0, 0], [0.22, 0.75], [0.5, 1], [0.78, 0.62], [1, 0]] as const);
+        if (i > 1 || s > 0) k--;
+        // Deux moitiés de part et d'autre de la nervure, l'une au jour.
+        lavis(4, 2, (q, r) => [x + du * pts[q][0] + tu * pts[q][1] * (r - 1), y + dv * pts[q][0] + tv * pts[q][1] * (r - 1), (r === 0 ? 0.82 : r === 1 ? 1 : 1.25) * (1 + 0.1 * Math.sin(i * 2.1 + s))], vert);
       }
     };
     tige(0.42, 0.12, 0.9, ENCRE.sapin);
     tige(0.62, 0.1, 0.62, ENCRE.sauge);
   } else if (sorte === 'aplats') {
-    fond(ENCRE.papier);
-    plan([[0.1, 0.52], [0.9, 0.52], [0.9, 0.9], [0.1, 0.9]], ENCRE.terre);
-    plan([[0.1, 0.1], [0.9, 0.1], [0.9, 0.46], [0.1, 0.46]], ENCRE.ocre);
+    // Un abstrait : un fond brossé, trois galets qui se chevauchent, un trait qui les traverse.
+    lavis(7, 5, (i, j) => [i / 7, j / 5, 1.18 + 0.07 * Math.sin(i * 1.9 + j * 0.8) * Math.sin(j * 1.6 + i * 0.5)], ENCRE.papier);
+    const large = l > h ? 1 : 0.8;
+    galet(0.36, 0.46, 0.42 * large, 0.33 * large, 0.9, ENCRE.argile, 1.02, 0.2, 0.06, 32);
+    galet(0.66, 0.58, 0.27 * large, 0.31 * large, 2.6, ENCRE.ocre, 1.1, 0.16, 0.05, 30);
+    galet(0.58, 0.28, 0.31 * large, 0.14 * large, 4, ENCRE.ardoise, 0.95, 0.24, 0.05, 28);
+    trait((t) => [0.13 + 0.72 * t, 0.66 + 0.16 * Math.sin(t * 3.4 + 0.3) - 0.3 * t * t], 0.011, ENCRE.noir, 20);
   } else if (sorte === 'lignes') {
-    fond(ENCRE.blanc);
-    for (let i = 0; i < 4; i++) arc(0.5, 0.2, 0.42 - i * 0.095, 0.045, [ENCRE.noir, ENCRE.terre, ENCRE.ocre, ENCRE.noir][i]);
-    plan(rond(0.5, 0.78, 0.1), ENCRE.terre);
+    // Un jardin de sable : des sillons qui contournent une pierre.
+    papier(1.02, 0.98);
+    galet(0.56, 0.6, 0.15, 0.13, 1.4, ENCRE.terre, 1, 0.24, 0.04);
+    for (let i = 0; i < 9; i++) {
+      const v = 0.1 + i * 0.1;
+      const ecart = (u: number) => (v < 0.6 ? -1 : 1) * 0.1 * Math.exp(-(((u - 0.56) / 0.2) ** 2)) * Math.exp(-(((v - 0.6) / 0.2) ** 2));
+      if (i) k--;
+      trait((t) => { const u = 0.1 + 0.8 * t; return [u, v + ecart(u) + 0.008 * Math.sin(u * 7 + i * 0.6)]; }, 0.008, ENCRE.noir, 12);
+    }
   } else if (sorte === 'photo') {
-    fond(ENCRE.papier);
-    plan(rond(0.3, 0.76, 0.07), ENCRE.blanc);
-    colline(0.3, 0.72, 0.2, ENCRE.gris, 7);
-    colline(0.16, 0.5, 2.2, ENCRE.ardoise, 6);
-    colline(0.04, 0.26, 4, ENCRE.noir, 5);
+    // Un lac au petit matin, son ponton : du blanc du papier au noir, une seule encre.
+    const gris = ENCRE.blanc;
+    ciel(0.44, 1, [0.72, 0.62, 0.42, 0.3], gris);
+    crete(ondes(0.57, 0.022, 7, 0.4), 0.44, gris, 0.24, 0.5, 14);
+    crete((u) => 0.43 + 0.15 * Math.max(0, 1 - u / 0.42) ** 1.3 + 0.008 * Math.sin(u * 46), 0.43, gris, 0.03, 0.07, 18);
+    ciel(0, 0.44, [0.1, 0.2, 0.34, 0.6], gris, 4);
+    lavis(1, 3, (i, j) => { const q = [0, 0.45, 0.75, 1][j]; return [0.6 + 0.02 * q + (i - 0.5) * 0.46 * (1 - 0.82 * q), 0.34 * q, 0.02 + 0.05 * j + 0.03 * i]; }, gris);
+    for (const [q, s] of [[0.5, 1], [0.5, -1], [0.85, 1], [0.85, -1]]) { const [u, v, e] = [0.6 + 0.02 * q + s * 0.23 * (1 - 0.82 * q), 0.34 * q, 0.012 * (1.3 - q)]; plan([[u - e, v - 0.05 * (1.2 - q)], [u + e, v - 0.05 * (1.2 - q)], [u + e, v + 0.1 * (1.25 - q)], [u - e, v + 0.1 * (1.25 - q)]], `${gris}*0.015`, q + s !== 1.5); }
+  } else if (sorte === 'dunes') {
+    const gris = ENCRE.blanc;
+    ciel(0.4, 1, [0.6, 0.44, 0.3], gris);
+    crete(ondes(0.6, 0.05, 4, 0.5), 0.2, gris, 0.75, 0.3, 14);
+    crete((u) => 0.5 - 0.3 * u + 0.05 * Math.sin(u * 5), 0, gris, 0.07, 0.22, 14);
+    crete((u) => 0.04 + 0.3 * u * u, 0, gris, 0.9, 0.5, 10);
+  } else if (sorte === 'arbre') {
+    const gris = ENCRE.blanc;
+    ciel(0.2, 1, [0.85, 0.72, 0.5], gris);
+    crete(ondes(0.24, 0.03, 3, 1), 0, gris, 0.12, 0.28, 12);
+    plan([[0.545, 0.2], [0.575, 0.2], [0.565, 0.5], [0.55, 0.5]], `${gris}*0.02`);
+    for (const [u, v, r] of [[0.46, 0.56, 0.14], [0.66, 0.55, 0.13], [0.56, 0.66, 0.18]]) galet(u, v, r, r * 0.8, u * 9, gris, 0.05, 0.5, 0.08, 16);
   } else if (sorte === 'soleil') {
-    fond(ENCRE.papier);
-    plan(rond(0.5, 0.56, 0.3), ENCRE.terre);
-    for (let i = 0; i < 4; i++) plan([[0.1, 0.14 + i * 0.07], [0.9, 0.14 + i * 0.07], [0.9, 0.175 + i * 0.07], [0.1, 0.175 + i * 0.07]], i % 2 ? ENCRE.terre : ENCRE.noir, false);
+    ciel(0.36, 1, [1.16, 1.02, 0.86], ENCRE.papier);
+    galet(0.5, 0.52, 0.19, 0.19, 0, ENCRE.terre, 1.1, 0.16, 0);
+    ciel(0, 0.36, [0.6, 0.8, 1.3], ENCRE.bleu);
+    for (let i = 0; i < 5; i++) { const [v, e] = [0.32 - i * 0.055, 0.15 - 0.022 * i]; if (i) k--; lavis(2, 1, (q, r) => [0.5 + 0.02 * Math.sin(i * 2) + (q - 1) * e, v + (r - 0.5) * 0.016, 1.15], ENCRE.terre); }
   } else {
-    fond(ENCRE.papier);
-    plan(rond(0.68, 0.68, 0.13), ENCRE.terre);
-    colline(0.34, 0.56, 0.4, ENCRE.bleu);
-    colline(0.2, 0.42, 2.6, ENCRE.sauge);
-    colline(0.06, 0.26, 4.6, ENCRE.sapin);
+    ciel(0, 1, [1.35, 1.35, 1.18, 0.95], ENCRE.papier);
+    galet(0.7, 0.74, 0.085, 0.085, 0, ENCRE.papier, 1.55, 0.02, 0);
+    crete(ondes(0.55, 0.045, 7, 0.9), 0.24, ENCRE.bleu, 1.02, 1.55);
+    crete(ondes(0.42, 0.05, 6, 3.1), 0.12, ENCRE.bleu, 0.6, 1.2);
+    crete(ondes(0.27, 0.045, 5, 5.2), 0.02, ENCRE.sauge, 0.62, 1.1);
+    crete(ondes(0.12, 0.04, 6, 1.4), 0, ENCRE.sapin, 0.45, 0.9);
   }
 }
 
@@ -393,7 +453,7 @@ function unCadre(a: Atelier, x0: number, x1: number, y0: number, y1: number, z0:
   const zf = z0 + 0.006;
   for (const [p, q] of [[y0, y0 + b], [y1 - b, y1]]) a.boite(x0, x1, p, q, z0, z1, peau[0], peau[1], { sans: ['arriere'] });
   for (const [p, q] of [[x0, x0 + b], [x1 - b, x1]]) a.boite(p, q, y0 + b, y1 - b, z0, z1, peau[0], peau[1], { sans: ['arriere', 'haut', 'bas'] });
-  a.polygone([[x0 + b, y0 + b, zf], [x1 - b, y0 + b, zf], [x1 - b, y1 - b, zf], [x0 + b, y1 - b, zf]], [0, 0, -1], 'papier', ENCRE.blanc);
+  a.polygone([[x0 + b, y0 + b, zf], [x1 - b, y0 + b, zf], [x1 - b, y1 - b, zf], [x0 + b, y1 - b, zf]], [0, 0, -1], 'papier', PASSE_PARTOUT);
   const m = b + marge;
   oeuvre(a, x0 + m, x1 - m, y0 + m, y1 - m, zf, sujet);
 }
@@ -486,12 +546,12 @@ function feuilleDecoupee(a: Atelier, base: V3, dir: V3, long: number, couleur: s
   const N: V3 = [n[0] * s, n[1] * s, n[2] * s];
   // u le long de la nervure, v en travers ; les bords retombent, la pointe aussi.
   const P = (u: number, v: number): V3 => [0, 1, 2].map((i) => base[i] + d[i] * u * long + t[i] * v * long + N[i] * (0.1 * Math.abs(v) - 0.5 * v * v - u * u * 0.16) * long) as V3;
-  // Chaque lobe : son pied sur la nervure, puis trois points de bord (u, v).
+  // Chaque lobe : son pied sur la nervure, puis quatre points de bord (u, v).
   const lobes: [number, number, [number, number][]][] = [
-    [0, 0.14, [[-0.17, 0.12], [-0.14, 0.33], [0.06, 0.47]]],
-    [0.14, 0.34, [[0.12, 0.5], [0.24, 0.53], [0.35, 0.47]]],
-    [0.34, 0.54, [[0.42, 0.48], [0.53, 0.45], [0.61, 0.37]]],
-    [0.54, 1, [[0.68, 0.37], [0.82, 0.25], [1, 0]]],
+    [0, 0.14, [[-0.17, 0.1], [-0.17, 0.26], [-0.07, 0.41], [0.07, 0.47]]],
+    [0.14, 0.34, [[0.13, 0.49], [0.22, 0.535], [0.31, 0.52], [0.36, 0.45]]],
+    [0.34, 0.54, [[0.42, 0.46], [0.5, 0.475], [0.58, 0.43], [0.61, 0.36]]],
+    [0.54, 1, [[0.67, 0.34], [0.75, 0.33], [0.86, 0.21], [1, 0]]],
   ];
   for (const c of [-1, 1]) {
     for (const [k, [u0, u1, bord]] of lobes.entries()) {
@@ -511,7 +571,7 @@ function feuilleRonde(a: Atelier, base: V3, dir: V3, long: number, large: number
   const n: V3 = [t[1] * d[2] - t[2] * d[1], t[2] * d[0] - t[0] * d[2], t[0] * d[1] - t[1] * d[0]];
   const s = n[1] < 0 ? -1 : 1;
   const P = (u: number, v: number): V3 => [0, 1, 2].map((i) => base[i] + d[i] * u * long + t[i] * v * large + n[i] * s * Math.abs(v) * 0.24 * large) as V3;
-  for (const c of [-1, 1]) a.polygone([P(0, 0), P(0.24, 0.3 * c), P(0.62, 0.5 * c), P(0.88, 0.36 * c), P(1, 0)], [n[0] * s - t[0] * c * 0.35, n[1] * s, n[2] * s - t[2] * c * 0.35], 'feuillage', couleur);
+  for (const c of [-1, 1]) a.polygone([P(0, 0), P(0.13, 0.15 * c), P(0.32, 0.31 * c), P(0.56, 0.48 * c), P(0.76, 0.49 * c), P(0.92, 0.32 * c), P(1, 0)], [n[0] * s - t[0] * c * 0.35, n[1] * s, n[2] * s - t[2] * c * 0.35], 'feuillage', couleur);
 }
 
 /** Une place dans la couronne : on rentre ce qui dépasserait de la caisse. */

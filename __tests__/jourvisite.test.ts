@@ -265,7 +265,7 @@ describe('l’iPhone s’en sert, la maquette n’en sait rien', () => {
 
   it('chaque fonction appelée existe dans le fichier C, avec le même nombre d’arguments', () => {
     const appels = [...jour.matchAll(/@_silgen_name\("(\w+)"\)\s*private func \w+\(([^)]*)\)/g)];
-    expect(appels).toHaveLength(9);
+    expect(appels).toHaveLength(11);
     for (const [, nom, args] of appels) {
       const def = c.match(new RegExp(`^(?:void|int32_t) \\*?${nom}\\(([^)]*)\\)`, 'm'));
       expect(def).not.toBeNull();

@@ -44,6 +44,8 @@ import { dunTrait, parTranches, type ParEtapes } from '../geometry/parEtapes';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
 import { affinerSousLesLampes } from '../geometry/flaques';
 import { foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
+import { emprisesDesReflets } from '../geometry/reflets';
+import { baiesDuJour, baiesEteintes } from '../geometry/jourvisite';
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { grouperTraces } from '../ui/traces';
@@ -1835,6 +1837,9 @@ export function Iso3DView({
     [soirCuit, enPreparation, focusWallId, scene, hors],
   );
   const lampes = useMemo(() => (foyers && foyers.length > 0 ? foyersEnNombres(foyers) : undefined), [foyers]);
+  /** Le soir, où sont les fenêtres : leur tableau prend les lampes, sans filet sombre (voir `baiesEteintes`). */
+  const baies = useMemo(() => (lampes ? baiesEteintes(baiesDuJour(walls, openings, allRooms)) : undefined), [lampes, walls, openings, allRooms]);
+  const emprises = useMemo(() => (lampes ? emprisesDesReflets(aMeubler(scene, hors, focusWallId, rail)[0]) : undefined), [lampes, scene, hors, focusWallId, rail]);
   const meublesNatifs = useMemo(() => {
     if (!natif || enPreparation) return null;
     if (lampes && foyers) {
@@ -3539,6 +3544,8 @@ export function Iso3DView({
               cle={cleMaquette}
               fond={lampes ? FOND_DU_SOIR : c.surface}
               foyers={lampes}
+              emprises={emprises}
+              baies={baies}
               soir={!!lampes}
               /* Étalé : un module natif d'avant ne déclare pas l'annonce. */
               {...({ onPremiereImage: surPremiereImage } as object)}

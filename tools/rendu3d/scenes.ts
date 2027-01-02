@@ -11,7 +11,8 @@ import { CATALOG_ITEMS, catalogItem } from '../../src/geometry/catalogue';
 import { RAIL_VIDE } from '../../src/geometry/existant';
 import { rendreLeMeuble } from '../../src/geometry/vignette3d';
 import { affinerSousLesLampes } from '../../src/geometry/flaques';
-import { baiesDuJour } from '../../src/geometry/jourvisite';
+import { emprisesDesReflets } from '../../src/geometry/reflets';
+import { baiesDuJour, baiesEteintes } from '../../src/geometry/jourvisite';
 import { foyersDeLaScene, foyersEnNombres } from '../../src/geometry/lumieres';
 import { maillageDeLaMaquette } from '../../src/geometry/maquette3d';
 import { maillageDesMeubles, modeleDe } from '../../src/geometry/modeles3d';
@@ -31,7 +32,7 @@ export function visite(p: PlanPret) {
   const { faces, meubles, appareils, ouvrages } = buildScene(p.walls, p.openings, p.objects, { ...options(p, '#F6F1E8'), plafonds: true } as never);
   const foyers = foyersDeLaScene(appareils ?? []);
   const m = maillageDeLaVisite(faces, { sansMeubles: true });
-  return { maillage: m.maillage, aretes: m.aretes, sols: m.sols, baies: baiesDuJour(p.walls, p.openings, p.rooms as never), foyers: foyersEnNombres(foyers), jardin: false, fond: FOND,
+  return { maillage: m.maillage, aretes: m.aretes, sols: m.sols, baies: baiesDuJour(p.walls, p.openings, p.rooms as never), foyers: foyersEnNombres(foyers), emprises: emprisesDesReflets((meubles ?? []) as never), jardin: false, fond: FOND,
     meubles: affinerSousLesLampes(maillageDesMeubles(meubles ?? [], [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], RAIL_VIDE), true), ...(ouvrages ?? [])], true), foyers) };
 }
 /** La maquette ; `soir`, ses lampes allumées et cuites (voir `soirCuit`, Iso3DView). */
@@ -40,7 +41,7 @@ export function maquette(p: PlanPret, soir = false) {
   const m = maillageDeLaMaquette(faces, { sansMeubles: true });
   const foyers = soir ? foyersDeLaScene(appareils ?? []) : [];
   const flux = (cuit: boolean) => maillageDesMeubles(meubles ?? [], [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], RAIL_VIDE), true), ...(ouvrages ?? [])], cuit);
-  return { maillage: m.maillage, orientes: m.orientes, ecorche: m.ecorche, legers: m.legers, aretes: m.aretes, sols: m.sols, fond: soir ? '#39435A' : '#FFFFFF', ...(soir ? { foyers: foyersEnNombres(foyers) } : {}),
+  return { maillage: m.maillage, orientes: m.orientes, ecorche: m.ecorche, legers: m.legers, aretes: m.aretes, sols: m.sols, fond: soir ? '#39435A' : '#FFFFFF', ...(soir ? { baies: baiesEteintes(baiesDuJour(p.walls, p.openings, p.rooms as never)), foyers: foyersEnNombres(foyers), emprises: emprisesDesReflets((meubles ?? []) as never) } : {}),
     meubles: soir ? affinerSousLesLampes(flux(true), foyers) : flux(false) };
 }
 /**

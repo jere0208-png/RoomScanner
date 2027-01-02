@@ -61,3 +61,10 @@ export function baiesDuJour(walls: WallSeg[], openings: WallSeg[], rooms?: RoomS
   }
   return out;
 }
+
+/**
+ * LES BAIES DE LA MAQUETTE, LE SOIR : éteintes. Relevé (02/01/2027) : un filet sombre sous les fenêtres. La maquette
+ * n'envoyait pas ses baies, et le tableau d'une fenêtre, trop étroit pour avoir ses propres points, passait pour
+ * l'intérieur d'une cloison. Une demi-hauteur négative dit où est la baie sans lui demander de jour : rien de plus à cuire.
+ */
+export const baiesEteintes = (baies: number[]): number[] => baies.map((v, k) => (k % NOMBRES_PAR_BAIE === 6 ? -v : v));

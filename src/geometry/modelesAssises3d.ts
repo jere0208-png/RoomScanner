@@ -10,7 +10,7 @@
 import { TEINTES, borne, composer, deplacer, tourner, type Atelier, type Matiere } from './modeles3d';
 import { tonDe } from './teintes';
 import { couvreLit } from './linges3d';
-import { arrondir, boisDe, boudin, cintre, housseDe, flasque, jonc, metalDe, piedFuseau, type Fabrique, type P2, type Peau, type V3 } from './formes3d';
+import { arrondir, boisDe, boudin, cintre, housseDe, flasque, galette, jonc, metalDe, piedFuseau, type Fabrique, type P2, type Peau, type V3 } from './formes3d';
 
 /** Un coussin jeté, appuyé au dossier, tourné d'un rien ; il ne dépasse pas `haut`. */
 function jete(a: Atelier, x: number, y: number, z: number, cote: number, couleur: string, lacet: number, haut: number, recul = 0.42) {
@@ -40,10 +40,12 @@ export const fauteuilDeSalon: Fabrique = (a, { W, D, H }, c) => {
   }
   // Le dos : une coque qui penche, plus large que l'assise, arrondie en haut.
   const penche = Math.min(0.15, D * 0.18);
-  const coque = arrondir([[ar - penche - 0.15, hP], [ar - 0.15, H, 0.07], [ar, H, 0.07], [ar - penche, hP, 0.03]]);
-  flasque(a, coque, -W / 2 + 0.02, W / 2 - 0.02, peau, 0.045);
+  const pente = Math.atan2(penche, H - hP);
+  const hC = (H - hP) / Math.cos(pente);
+  a.avec(composer(deplacer(0, H - (hC / 2) * Math.cos(pente) - 0.068 * Math.sin(pente), ar - (hC / 2) * Math.sin(pente) + 0.005), tourner('x', pente)), () =>
+    galette(a, W - 0.03, hC, 0.15, peau, { n: 24, carre: 5.5, cintre: 0.02, dos: true, haut: 0.05 }));
   // Les bras.
-  const bras = arrondir([[av + 0.05, hP, 0.02], [av + 0.004, hB - 0.035, 0.075], [ar - 0.1, hB + 0.035, 0.02], [ar - penche - 0.05, hP]]);
+  const bras = arrondir([[av + 0.05, hP, 0.02], [av + 0.004, hB - 0.035, 0.075], [ar - penche * 0.5 - 0.06, hB + 0.03, 0.06], [ar - penche - 0.05, hP, 0.03]]);
   for (const s of [-1, 1]) flasque(a, bras, s < 0 ? -W / 2 : W / 2 - e, s < 0 ? -W / 2 + e : W / 2, peau, 0.042);
   const [x0, x1] = [-W / 2 + e, W / 2 - e];
   const zD = ar - penche * 0.62 - 0.15;
@@ -51,7 +53,7 @@ export const fauteuilDeSalon: Fabrique = (a, { W, D, H }, c) => {
   // L'assise, épaisse, passe un rien devant les bras ; le coussin de dos s'y pose et s'enfonce dans la coque.
   a.coussin(x0 + 0.004, x1 - 0.004, hA - 0.15, hA + 0.03, av + 0.022, zD + 0.02, 'y', mat, tissu, { bord: 0.11, coin: 0.05, dos: true, couture: true });
   a.avec(tourner('x', Math.atan2(penche, H - hP), [0, hA, zD]), () =>
-    a.coussin(x0 + 0.006, x1 - 0.006, hA - 0.005, H - 0.045, zD - 0.125, zD + 0.05, 'z', mat, tissu, { bord: 0.08, coin: 0.06, dos: 'simple', couture: true }));
+    a.coussin(x0 + 0.006, x1 - 0.006, hA - 0.005, H - 0.075, zD - 0.115, zD + 0.075, 'z', mat, tissu, { bord: 0.05, coin: 0.11, dos: 'simple', couture: true }));
 };
 
 // --------------------------------------------------------------- les canapés
@@ -358,8 +360,8 @@ function coqueMoulee(a: Atelier, W: number, hS: number, H: number, zA: number, z
   const L = zD - zA;
   const dh = H - 0.003 - hS;
   const prof: [number, number, number, number][] = [
-    [zA, hS - 0.022, 0.34, 0], [zA + L * 0.015, hS - 0.008, 0.42, 0.002], [zA + L * 0.07, hS, 0.475, 0.008], [zA + L * 0.32, hS - 0.012, 0.5, 0.022], [zA + L * 0.62, hS - 0.016, 0.5, 0.045],
-    [zA + L * 0.79, hS + 0.015, 0.5, 0.06], [zA + L * 0.875, hS + 0.09, 0.492, 0.06], [zA + L * 0.925, hS + dh * 0.5, 0.475, 0.045], [zD - 0.01, hS + dh * 0.8, 0.445, 0.03], [zD - 0.005, hS + dh * 0.94, 0.38, 0.02], [zD, hS + dh, 0.24, 0.012],
+    [zA, hS - 0.022, 0.3, 0], [zA + L * 0.008, hS - 0.014, 0.375, 0.001], [zA + L * 0.028, hS - 0.005, 0.43, 0.003], [zA + L * 0.075, hS, 0.473, 0.008], [zA + L * 0.32, hS - 0.012, 0.5, 0.022], [zA + L * 0.62, hS - 0.016, 0.5, 0.045],
+    [zA + L * 0.79, hS + 0.015, 0.5, 0.06], [zA + L * 0.875, hS + 0.09, 0.492, 0.06], [zA + L * 0.925, hS + dh * 0.5, 0.475, 0.045], [zD - 0.011, hS + dh * 0.76, 0.455, 0.034], [zD - 0.007, hS + dh * 0.875, 0.425, 0.026], [zD - 0.004, hS + dh * 0.945, 0.38, 0.02], [zD - 0.001, hS + dh * 0.985, 0.32, 0.014], [zD, hS + dh, 0.24, 0.01],
   ];
   const U = [-1, -0.86, -0.5, 0, 0.5, 0.86, 1];
   const n = prof.length;
