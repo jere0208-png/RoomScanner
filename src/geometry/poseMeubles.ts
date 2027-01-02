@@ -341,6 +341,19 @@ function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[]): number {
   return piece.portes.slice(1).filter((o) => !seuil(o).some((k) => marque[k])).length;
 }
 
+/** Les trente centimètres devant une fenêtre, à cinq près de ses bords. `null` : trop étroite pour compter. */
+function devantLaBaie(f: { a: Pt; b: Pt }): Pt[] | null {
+  const L = dist(f.a, f.b);
+  if (L < 0.1) return null;
+  const u = { x: (f.b.x - f.a.x) / L, z: (f.b.z - f.a.z) / L };
+  const n = { x: -u.z * 0.3, z: u.x * 0.3 };
+  const k = Math.min(0.05, L / 4);
+  const [a, b] = [{ x: f.a.x + u.x * k, z: f.a.z + u.z * k }, { x: f.b.x - u.x * k, z: f.b.z - u.z * k }];
+  return [{ x: a.x + n.x, z: a.z + n.z }, { x: b.x + n.x, z: b.z + n.z }, { x: b.x - n.x, z: b.z - n.z }, { x: a.x - n.x, z: a.z - n.z }];
+}
+
+const lesBaies = (piece: PieceAMeubler): Pt[][] => piece.fenetres.map(devantLaBaie).filter((z): z is Pt[] => !!z);
+
 /** Sans le passage, qui se compte à part : il coûte cent fois le reste. `vite` : le premier défaut grave suffit. */
 export function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false): Defaut[] {
   const out: Defaut[] = [];
@@ -361,14 +374,10 @@ export function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false)
   if (!tapis) {
     for (const f of piece.fenetres) {
       if (m.haut <= f.bas + 0.05 || est(m, /^rideaux/)) continue;
+      const devant = devantLaBaie(f);
+      if (!devant || !seCroisent(sol, devant)) continue;
       const L = dist(f.a, f.b);
-      if (L < 0.1) continue;
       const u = { x: (f.b.x - f.a.x) / L, z: (f.b.z - f.a.z) / L };
-      const n = { x: -u.z * 0.3, z: u.x * 0.3 };
-      const k = Math.min(0.05, L / 4);
-      const [a, b] = [{ x: f.a.x + u.x * k, z: f.a.z + u.z * k }, { x: f.b.x - u.x * k, z: f.b.z - u.z * k }];
-      const devant = [{ x: a.x + n.x, z: a.z + n.z }, { x: b.x + n.x, z: b.z + n.z }, { x: b.x - n.x, z: b.z - n.z }, { x: a.x - n.x, z: a.z - n.z }];
-      if (!seCroisent(sol, devant)) continue;
       const le = sol.map((q) => (q.x - f.a.x) * u.x + (q.z - f.a.z) * u.z);
       out.push({ sorte: 'fenetre', grave: false, ...(f.bas < 0.1 ? { onEnSort: true, couvre: Math.min(L, Math.max(...le)) - Math.max(0, Math.min(...le)) } : {}) });
     }
@@ -530,9 +539,9 @@ function auxMurs(piece: PieceAMeubler, murs: Mur[], a: Article): Candidat[] {
         const vue = devantSoi(c, m.n, piece.contour);
         note += vue < 2.4 ? (2.4 - vue) * 1.2 : 0;
         if (cuisine.length > 0) note -= Math.min(4, proche(c, cuisine)) * 0.35;
-        // La télé ira en face : il lui faut un bout de mur, pas une porte.
+        // La télé ira en face : il lui faut un bout de mur, pas une porte, ni une fenêtre.
         const face = deplacer(c, m.n, vue - 0.1);
-        if (piece.zones.some((z) => seCroisent(z, rect({ cx: face.x, cz: face.z, yaw: dosVers(m.n) }, -0.7, -0.25, 0.7, 0.25)))) note += 0.5;
+        if ([...piece.zones, ...lesBaies(piece)].some((z) => seCroisent(z, rect({ cx: face.x, cz: face.z, yaw: dosVers(m.n) }, -0.7, -0.25, 0.7, 0.25)))) note += 0.5;
       } else if (estDeCuisine(a)) {
         if (cuisine.length > 0) note += proche(c, cuisine) * 0.6;
         else {
@@ -716,6 +725,16 @@ function parRelation(piece: PieceAMeubler, murs: Mur[], a: Article): Candidat[] 
   return out;
 }
 
+/**
+ * UN ÉCRAN DEVANT UNE FENÊTRE SE REGARDE À CONTRE-JOUR, même sur un meuble plus
+ * bas que l'appui. Un autre bout de mur libre passe devant ; mais en face du
+ * canapé il y reste, plutôt que de lui tourner le côté.
+ */
+const ECRAN = /^(meubleTv|tv$|tvPied|tvBras)/;
+/** Le meuble de la télé va contre un mur, ou nulle part : au milieu de la pièce, il ne porte rien. */
+export const auMurOuRien = (cle: string): boolean => /^meubleTv/.test(cle);
+const CONTRE_JOUR = 2;
+
 /** Ce qui vit loin des murs. Le reste leur tourne le dos. */
 const AU_LARGE = /^(table(Repas|Pliante|Ronde|Ovale|Extensible|Haute|Basse|Jardin|Treteaux|Croisee|Metal|Cannelee|Marbre)|tablesGigognes|ilot|tapis|pouf|billard|babyfoot|voiture|piscine|spa|baignoireIlot|parasol|transat|bainSoleil)/;
 
@@ -736,12 +755,14 @@ export function places(piece: PieceAMeubler, a: Article, n = 3, o: { pres?: Pt }
     ...(milieu && !seul ? [] : auxMurs(piece, murs, a).map((c) => ({ ...c, note: c.note + (milieu ? 2.5 : seul ? 0 : 1) }))),
     ...(milieu ? auLarge(piece, murs, a, o.pres).map((c) => ({ ...c, note: c.note + (seul ? 0 : 1.5) })) : []),
   ];
+  const baies = ECRAN.test(a.cle) ? lesBaies(piece) : [];
   const notes: Place[] = [];
   for (const c of tous) {
     const defauts = jugerSurPlace(piece, poseDe(a, c), true);
     if (!tient(defauts)) continue;
     const cout = defauts.reduce((s, d) => s + COUT[d.sorte] * (d.sorte === 'fenetre' && CACHERAIT.test(a.cle) ? 4 : 1) + (d.onEnSort ? ON_EN_SORT * (1 + d.couvre!) : 0), 0) + (o.pres ? dist(o.pres, c) * 0.03 : 0);
-    notes.push({ ...c, note: c.note + cout, defauts });
+    const contreJour = baies.some((z) => seCroisent(emprise(poseDe(a, c)), z)) ? CONTRE_JOUR * (c.relation ? 0.45 : 1) : 0;
+    notes.push({ ...c, note: c.note + cout + contreJour, defauts });
   }
   // À égalité, le premier trouvé : la même pièce rend toujours les mêmes places.
   notes.sort((p, q) => p.note - q.note);

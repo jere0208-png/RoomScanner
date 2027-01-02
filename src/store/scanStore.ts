@@ -206,7 +206,7 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { contours as contoursDe, dernierScan, partage, perdues, reunionSure } from '../geometry/reunionSure';
-import { articleDe, juger, neTientPas, placeQuiReste, placer as placerMeuble, poseDe, seCherche, type PieceAMeubler } from '../geometry/poseMeubles';
+import { articleDe, juger, neTientPas, auMurOuRien, placeQuiReste, placer as placerMeuble, poseDe, seCherche, type PieceAMeubler } from '../geometry/poseMeubles';
 import { checkPlan } from '../geometry/diagnostics';
 import { aCote, dEquerreSurSonMur, eclatsDe, estLibre, mordUneBaie, mursDoubles, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
@@ -15777,8 +15777,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const sol = solDesMurs(ici.walls);
         const salle = pieceAMeubler(ici, accueil, st.objects.filter((o) => roomOf(o) === accueil.roomId), sol);
         const moi = get().objects.find((o) => o.id === id)!;
-        if (salle && (moi.roomId !== accueil.roomId || neTientPas(salle, meublePose(moi, sol)))) {
-          const chercher = (ou: PieceAMeubler) => placeQuiReste(ou, article, { x, z }, axeDeLaPiece(accueil.walls), { adosse: sAdosse(item.key), mural });
+        const auMurSeul = degage && !choisie && auMurOuRien(item.key);
+        if (salle && (auMurSeul || moi.roomId !== accueil.roomId || neTientPas(salle, meublePose(moi, sol)))) {
+          const chercher = (ou: PieceAMeubler) => placeQuiReste(ou, article, { x, z }, axeDeLaPiece(accueil.walls), { adosse: sAdosse(item.key), mural: mural || auMurSeul });
           const place = chercher(salle);
           if (!place) {
             set({ objects: st.objects });
