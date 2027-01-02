@@ -215,7 +215,7 @@ import { articleDe, auMurOuRien, juger, jugerSurPlace, neTientPas, placeQuiReste
 import { checkPlan } from '../geometry/diagnostics';
 import { aCote, dEquerreSurSonMur, eclatsDe, estLibre, mordUneBaie, mursDoubles, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
-import { baiesDeLaPiece, estUnPlacard, FACADE_MIN, porteALaLargeur, passagePar, portesDuPlacard, rangePar } from '../geometry/baiesDeLaPiece';
+import { baiesDeLaPiece, estUneEntree, estUnPlacard, FACADE_MIN, sePasse, porteALaLargeur, passagePar, portesDuPlacard, rangePar } from '../geometry/baiesDeLaPiece';
 import { meublePose, pieceAMeubler } from '../geometry/pieceAMeubler';
 import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
@@ -340,7 +340,7 @@ export interface RoomEntry {
    * glissée ailleurs, elles la suivent ; retouchées, elles sont à la personne,
    * et restent où elles sont.
    */
-  baiesPosees?: { id: string; etat: string }[];
+  baiesPosees?: { id: string; etat: string; deplacee?: true }[];
   id: string;
   /** Nom affiché sur le plan ; vide = pièce non nommée. */
   name: string;
@@ -8646,22 +8646,74 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (rendus.size > 0) set({ walls: walls.map((w) => (rendus.has(w.id) ? { ...w, nature: undefined, natureDevinee: undefined } : w)) });
   };
 
+  const usageDe = (rooms: readonly RoomEntry[], id: string) => {
+    const r = rooms.find((x) => x.id === id);
+    return roomUse(r?.name ?? '', r?.kind);
+  };
+  /** Les pièces de part et d'autre de cette ouverture ; une seule : elle donne dehors. */
+  const quiElleJoint = (plan: Pick<ReturnType<typeof planDuNiveau>, 'walls' | 'rooms'>, o: WallSeg): string[] => {
+    const siens = plan.walls.filter((w) => w.type === 'wall' && perceeDans(o, w, plan.walls)).map((w) => w.id);
+    return plan.rooms.filter((r) => r.wallIds?.some((id) => siens.includes(id))).map((r) => r.id);
+  };
+  /** Va-t-on de l'une à l'autre sans sortir, ni passer par cette porte-là ? */
+  const seRejoignent = (de: string, a: string, sauf: string): boolean => {
+    const plan = planDuNiveau();
+    const sol = solDesMurs(plan.walls);
+    const liens = plan.openings.filter((o) => o.id !== sauf && sePasse(o, sol)).map((o) => quiElleJoint(plan, o)).filter((l) => l.length > 1);
+    const vus = new Set([de]);
+    for (const id of vus) for (const l of liens) if (l.includes(id)) for (const x of l) vus.add(x);
+    return vus.has(a);
+  };
+  /**
+   * LA PORTE D'ENTRÉE VA OÙ L'ON ENTRE VRAIMENT (choix 93, voté) : du séjour à
+   * l'« Entrée » qu'on ajoute ; d'un WC ou d'une chambre au premier séjour ou
+   * couloir. Seulement celle que l'app a posée, et que personne n'a déplacée ni
+   * réglée. `'aucune'` : le logement n'en a plus (l'entrée qu'on recolle les refait).
+   */
+  const entreeACeder = (plan: ReturnType<typeof planDuNiveau>, roomId: string): { id: string; chez: string } | 'aucune' | null => {
+    const rang = (r: RoomEntry | undefined) => {
+      const u = roomUse(r?.name ?? '', r?.kind);
+      return r && estUneEntree(r.name) ? 2 : u === 'circulation' || u === 'sejour' ? 1 : 0;
+    };
+    const moi = plan.rooms.find((r) => r.id === roomId);
+    if (rang(moi) === 0) return null;
+    const dehors = plan.openings.filter((o) => o.type === 'door' && !o.placard && quiElleJoint(plan, o).length === 1);
+    if (dehors.length === 0) return rang(moi) === 2 && !!moi?.baiesPosees ? 'aucune' : null;
+    for (const r of plan.rooms) {
+      if (rang(r) >= rang(moi) || estUnBalcon(r.name) || estUnPlacard(r.name)) continue;
+      const intactes = baiesIntactes(r, plan.openings);
+      const elle = dehors.find((o) => intactes.has(o.id) && quiElleJoint(plan, o)[0] === r.id && !r.baiesPosees?.some((b) => b.id === o.id && b.deplacee));
+      if (elle) return { id: elle.id, chez: r.id };
+    }
+    return null;
+  };
+  /** Une porte qu'on a changée de place est à la personne : elle n'en repart plus (voir `entreeACeder`). */
+  const baieDeplacee = (rooms: RoomEntry[], avant: WallSeg, apres: { a: Pt; b: Pt }): RoomEntry[] =>
+    Math.hypot(apres.a.x - avant.a.x, apres.a.z - avant.a.z) + Math.hypot(apres.b.x - avant.b.x, apres.b.z - avant.b.z) > 2e-3 && rooms.some((r) => r.baiesPosees?.some((b) => b.id === avant.id))
+      ? rooms.map((r) => (r.baiesPosees?.some((b) => b.id === avant.id) ? { ...r, baiesPosees: r.baiesPosees.map((b) => (b.id === avant.id ? { ...b, deplacee: true as const } : b)) } : r))
+      : rooms;
   /** SA PORTE VERS LA VOISINE, L'ENTRÉE DU LOGEMENT S'IL N'EN A PAS, SA FENÊTRE EN FAÇADE (voir `geometry/baiesDeLaPiece`). */
   const percerLaPiece = (roomId: string) => {
     // Un garde-corps qui la touche n'en est plus un : sa porte vers le balcon s'y perce.
     const bordent = (w: WallSeg) => get().rooms.filter((r) => r.wallIds?.includes(w.id));
     rendreLesMurs((w) => bordent(w).some((r) => r.id === roomId) && bordent(w).length > 1 && bordent(w).some((r) => !estUnBalcon(r.name)));
     const plan = planDuNiveau();
-    const usage = (id: string) => {
-      const r = plan.rooms.find((x) => x.id === id);
-      return roomUse(r?.name ?? '', r?.kind);
-    };
-    const choix = baiesDeLaPiece({ ...plan, usage }, roomId);
+    const usage = (id: string) => usageDe(plan.rooms, id);
+    const cede = entreeACeder(plan, roomId);
+    const choix = baiesDeLaPiece({ ...plan, usage, veutLEntree: cede !== null }, roomId);
     if (choix.porte && estUnPlacard(plan.rooms.find((r) => r.id === roomId)?.name)) choix.porte = portesDuPlacard({ ...plan, usage }, choix.porte);
     const posees: { id: string; etat: string }[] = [];
     dansLeMemeGeste(() => {
       for (const b of [choix.porte, choix.entree, choix.fenetre]) {
         if (!b) continue;
+        if (b === choix.entree && cede && cede !== 'aucune') {
+          // Sans elle, la pièce qui l'avait doit encore s'atteindre : on n'enferme personne.
+          if (!seRejoignent(roomId, cede.chez, cede.id)) continue;
+          set({
+            openings: get().openings.filter((o) => o.id !== cede.id),
+            rooms: get().rooms.map((r) => (r.id === cede.chez ? { ...r, baiesPosees: r.baiesPosees?.filter((x) => x.id !== cede.id) } : r)),
+          });
+        }
         const id = get().addOpening(b.mur, b.modele, b.ici);
         if (!id) continue;
         if (b.dans) set({ openings: get().openings.map((o) => (o.id === id ? { ...o, roomId: b.dans!, pivot: b.pivot } : o)) });
@@ -15809,6 +15861,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!memePose) pushHistory('coterOuverture');
       set({
         openings: st.openings.map((x) => (x.id === id ? { ...x, ...cote } : x)),
+        rooms: baieDeplacee(st.rooms, o, cote),
         dirty: true,
       });
     }),
@@ -15963,7 +16016,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const sens = (o.b.x - o.a.x) * u.x + (o.b.z - o.a.z) * u.z >= 0;
       pushHistory(`opening:${id}`);
       const pose = sens ? { a: en(d0), b: en(d0 + l) } : { a: en(d0 + l), b: en(d0) };
-      set({ openings: st.openings.map((x) => (x.id === id ? { ...x, ...pose } : x)), dirty: true });
+      set({ openings: st.openings.map((x) => (x.id === id ? { ...x, ...pose } : x)), rooms: baieDeplacee(st.rooms, o, pose), dirty: true });
     }),
 
     /*
@@ -15986,6 +16039,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         openings: st.openings.map((x) =>
           x.id === id ? { ...(o.parentId === mur.id ? o : sans(o, 'parentId')), a, b, yCenter, ...(roomId ? { roomId } : {}), ...(pivot ? { pivot } : {}) } : x,
         ),
+        rooms: baieDeplacee(st.rooms, o, { a, b }),
         dirty: true,
       });
       return motDuDeplacement(va.refus ?? va.pose);

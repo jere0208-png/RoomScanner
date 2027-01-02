@@ -54,10 +54,12 @@ interface Plan {
   /** Le contour de chaque pièce, par identifiant. */
   contours: Map<string, Pt[]>;
   usage: (id: string) => RoomUse;
+  /** La porte d'entrée est ailleurs, et elle serait mieux ici (choix 93) ; ou il n'y en a plus. */
+  veutLEntree?: boolean;
 }
 
 /** On entre par le couloir plutôt que par le séjour, par le séjour plutôt que par une chambre. */
-const ON_PASSE_PAR: Record<RoomUse, number> = { circulation: 0, sejour: 1, cuisine: 2, bureau: 4, chambre: 4, autre: 3, sdb: 6, wc: 7, exterieur: 5 };
+const ON_PASSE_PAR: Record<RoomUse, number> = { circulation: 0, sejour: 1, cuisine: 2, bureau: 4, chambre: 4, autre: 3, sdb: 6, wc: 7, exterieur: 8 };
 /** Un balcon, lui, se prend depuis le séjour, puis une chambre : pas depuis un couloir. */
 const ON_SORT_PAR: Record<RoomUse, number> = { sejour: 0, cuisine: 1, chambre: 2, bureau: 2, autre: 3, circulation: 4, exterieur: 5, sdb: 6, wc: 7 };
 /** Un placard s'ouvre vers le logement : l'entrée, une chambre, le séjour ; jamais sur un balcon s'il y a autre chose. */
@@ -246,7 +248,7 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
   */
   const annexe = (nom: string) => estUnBalcon(nom) || estUnPlacard(nom);
   const premiere = communs.length > 0 && !annexe(moi.name) && plan.rooms.every((r) => r.id === roomId || annexe(r.name));
-  const entree = premiere && !facades.some((w) => w.id === porte?.mur || plan.openings.some((o) => sePasse(o, sol) && perceeDans(o, w, plan.walls))) ? percer(facades) : null;
+  const entree = (premiere || plan.veutLEntree) && !facades.some((w) => w.id === porte?.mur || plan.openings.some((o) => sePasse(o, sol) && perceeDans(o, w, plan.walls))) ? percer(facades) : null;
 
   let fenetre: Percement | null = null;
   if (fenetres.length > 0 && !miens.some((w) => plan.openings.some((o) => o.type === 'window' && perceeDans(o, w, plan.walls)))) {
@@ -275,6 +277,9 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
 }
 
 const milieu = (w: WallSeg): Pt => ({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 });
+
+/** La pièce par où l'on entre ; un couloir n'en est une que s'il n'y a pas mieux. */
+export const estUneEntree = (nom: string | undefined): boolean => /^\s*(entr[ée]e|hall|vestibule)/i.test(nom ?? '');
 
 /** Un placard : on l'ouvre, on n'y passe pas. */
 export const estUnPlacard = (nom: string | undefined): boolean => /^\s*placard/i.test(nom ?? '');
