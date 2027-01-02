@@ -51,16 +51,41 @@ name: Mur vrai
           timeout: 6000
           optional: true
 - takeScreenshot: ${THEME}-m2-decorer
-- repeat:
-    times: 3
-    while:
+- tapOn:
+    point: "70%,26%"
+- extendedWaitUntil:
+    visible: "Poser sur ce mur"
+    timeout: 12000
+    optional: true
+- runFlow:
+    when:
       notVisible: "Poser sur ce mur"
     commands:
       - tapOn:
-          point: "67%,32%"
+          point: "72%,28%"
       - extendedWaitUntil:
           visible: "Poser sur ce mur"
-          timeout: 15000
+          timeout: 12000
+          optional: true
+- runFlow:
+    when:
+      notVisible: "Poser sur ce mur"
+    commands:
+      - tapOn:
+          point: "66%,25%"
+      - extendedWaitUntil:
+          visible: "Poser sur ce mur"
+          timeout: 12000
+          optional: true
+- runFlow:
+    when:
+      notVisible: "Poser sur ce mur"
+    commands:
+      - tapOn:
+          point: "76%,30%"
+      - extendedWaitUntil:
+          visible: "Poser sur ce mur"
+          timeout: 12000
           optional: true
 - takeScreenshot: ${THEME}-m3-mur-aussitot
 - waitForAnimationToEnd:
