@@ -232,7 +232,7 @@ export function mursDeplaces(rendu: PlanRendu | undefined, ici: readonly WallSeg
   if (!rendu) return false;
   return rendu.walls.some((o) => {
     const c = ici.find((w) => w.id === o.id);
-    return !!c && Math.abs(segLength(c) - segLength(o)) > 0.03 && ecart(versLeBrut(milieu(o), rendu), versLeBrut(milieu(c), cale)) > 0.01;
+    return !!c && Math.abs(segLength(c) - segLength(o)) > 0.005 && ecart(versLeBrut(milieu(o), rendu), versLeBrut(milieu(c), cale)) > 0.002;
   });
 }
 

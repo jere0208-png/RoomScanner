@@ -617,3 +617,10 @@ Les 4, 5 et 7 ne se négocient pas. Tant que 1, 11 et 12 ne sont pas mesurés su
 2. Le coffre de volet, de bout en bout, avec un lecteur neuf qui voit les plis d'une cantonnière et les joues d'un coffre.
 3. Les coffres dans les questions de fin de scan.
 Une seule origine par logement : écrite le 01/01/2027, à prouver sur iPhone (voir « Le logement pièce par pièce »).
+
+## LA MÊME ORIGINE D'UNE PIÈCE À L'AUTRE, JUGÉE (02/01/2027)
+Refusée puis acceptée : une cote reprise au mètre de 3 cm ou moins s'effaçait au scan suivant (`mursDeplaces`, seuils 0,5 cm et 2 mm désormais, épreuve de 1 à 4 cm). Restes, dans l'ordre :
+1. Si Apple rebaptise les murs en les fondant, `reunionSure` essaie son plan d'abord : épaisseur perdue, pièce fausse de 18 % au pire. Toujours partir des scans bruts : 5 % au pire ; vérifier d'abord photos et reliefs, qui portent les nouveaux noms.
+2. Trop prudent dès qu'il manque des images : trou de 0,6 s en visant encore la porte, 12 % des pièces à côté (main vive) ; au-delà d'une seconde, toutes ; un gel de 0,3 à 0,8 s en mouvement, 47 à 97 %. Le gardien du relief relance ARKit jusqu'à trois fois. Ne pas desserrer à l'aveugle : noter l'instant des relances dans `raccord.origine`, lire le relevé du patron, puis régler.
+3. Un décalage de 10 à 25 cm après cinq secondes passe le guet. Porte vue d'un seul côté, aucun mur revu : 74 pièces sur 120 à plus de 15 cm de leur place.
+4. Un mur corrigé au mètre envoie la pièce suivante à côté ; la réunir en gardant la correction serait mieux.

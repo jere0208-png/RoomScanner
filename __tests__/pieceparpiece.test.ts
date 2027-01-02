@@ -236,6 +236,12 @@ describe('jamais pire que posée à côté', () => {
     for (const geste of [
       () => st().removeWall(muret.id),
       () => st().moveWall(st().walls.find((w) => Math.abs(mil(w).z - 4) < 0.1)!.id, 0, 0.2),
+      // Une cote reprise au mètre, même d'un centimètre (juge du scan, 02/01/2027 : effacée sans un mot jusqu'à 3 cm).
+      ...[0.01, 0.02, 0.025, 0.03, 0.04].flatMap((d) => [
+        () => st().setWallLength(st().walls.find((w) => Math.abs(mil(w).z) < 0.1)!.id, 5 + d),
+        () => st().setWallLength(st().walls.find((w) => Math.abs(mil(w).x) < 0.1)!.id, 4 - d),
+        () => st().moveWall(st().walls.find((w) => Math.abs(mil(w).z - 4) < 0.1)!.id, 0, d),
+      ]),
       // Dessinée là où l'on va scanner.
       () => st().addRoomBox(3, 3, 'Cave'),
     ]) {
