@@ -45,7 +45,7 @@ import { couronne } from './feuillages3d';
 import { feu } from './flammes3d';
 import { abatJour, PENDERIE, vetement } from './linges3d';
 import { portesDuMeubleHaut, precisionsDe } from './precisions';
-import { MODELES_DECO } from './modelesDeco3d';
+import { MODELES_DECO, PASSE_PARTOUT, oeuvre } from './modelesDeco3d';
 import { MODELES_REGLABLES } from './modelesReglables3d';
 import { MODELES_TABLES } from './modelesTables3d';
 import { manteau } from './modelesMaison3d';
@@ -253,6 +253,9 @@ interface OptionsBoite {
  * finit en quelques groupes, et toute la scène en une douzaine — autant
  * d'appels de dessin, pas un de plus.
  */
+/** Le bord d'une feuille ovale et pointue, de la tige au bout : où l'on est le long de la nervure, et sa demi-largeur. */
+const FEUILLE: [number, number][] = [[0.09, 0.23], [0.26, 0.42], [0.46, 0.48], [0.67, 0.4], [0.86, 0.2]];
+
 export class Atelier {
   private groupes = new Map<string, GroupeLocal>();
   private m: Affine = IDENTITE;
@@ -620,6 +623,22 @@ export class Atelier {
     }
   }
 
+  /** UN LAVIS — une grille de points à plat, chacun avec sa part de jour : un ciel qui s'éclaircit, une brume, sans une image. */
+  lavis(rangs: { p: V3; jour: number }[][], n: V3, mat: Matiere, couleur: string) {
+    const g = this.groupe(mat, couleur);
+    const avant = this.creux;
+    const K = rangs.map((rang) => rang.map(({ p, jour }) => {
+      this.creux = avant * jour;
+      return this.sommet(g, p[0], p[1], p[2], n[0], n[1], n[2]);
+    }));
+    this.creux = avant;
+    for (let j = 0; j + 1 < rangs.length; j++) for (let i = 0; i + 1 < rangs[j].length; i++) {
+      const [q, r] = [rangs[j], rangs[j + 1]];
+      this.triangle(g, [K[j][i], K[j][i + 1], K[j + 1][i + 1]], [q[i].p, q[i + 1].p, r[i + 1].p], n);
+      this.triangle(g, [K[j][i], K[j + 1][i + 1], K[j + 1][i]], [q[i].p, r[i + 1].p, r[i].p], n);
+    }
+  }
+
   /** UNE NAPPE — un rideau, un bandeau cintré : une ligne de points (x, z, nx, nz, jour) tirée de y0 à y1, où elle peut être une autre (`haut`). */
   nappe(l: [number, number, number, number, number?][], y0: number, y1: number, mat: Matiere, couleur: string, haut = l) {
     const g = this.groupe(mat, couleur);
@@ -833,13 +852,13 @@ export class Atelier {
 
   /**
    * UNE FEUILLE, vue des deux côtés : pliée sur sa nervure, galbée, la pointe qui retombe.
-   * Six triangles ; une feuille étroite (olivier, palme) ou petite s'en tient au losange, quatre.
+   * Douze triangles ; une feuille étroite (olivier, palme), petite, ou `cachee` au cœur de la couronne, s'en tient au losange, quatre.
    * Soixante feuilles font un ficus ; trois boules vertes faisaient un brocoli, et des
    * losanges, un feuillage découpé aux ciseaux. Sa base est à l'ombre de la couronne.
    * Ovale et pointue : la plus large au tiers, effilée au bout. À bords parallèles, c'était une
    * étiquette de carton. Aucune n'a tout à fait le ton de sa voisine : tirée de sa place, pas du hasard.
    */
-  feuille(base: V3, dir: V3, plan: V3, long: number, large: number, couleur: string) {
+  feuille(base: V3, dir: V3, plan: V3, long: number, large: number, couleur: string, cachee = false) {
     const g = this.groupe('feuillage', couleur);
     const l = Math.hypot(dir[0], dir[1], dir[2]) || 1;
     const d: V3 = [dir[0] / l, dir[1] / l, dir[2] / l];
@@ -856,7 +875,7 @@ export class Atelier {
       base[1] + d[1] * a * long + t[1] * b * large + n[1] * h,
       base[2] + d[2] * a * long + t[2] * b * large + n[2] * h,
     ];
-    const etroite = large < long * 0.46 || long < 0.125;
+    const etroite = cachee || large < long * 0.46 || long < 0.125;
     const grain = Math.abs(Math.sin(base[0] * 91.7 + base[1] * 47.3 + base[2] * 73.1) * 43.7) % 1;
     const pose = (p: V3, pli: number, jour: number) => {
       this.creux = jour * (0.8 + 0.3 * grain);
@@ -869,12 +888,16 @@ export class Atelier {
       g.i.push(q0, q2, q1, q0, q3, q2, q1, q2, q4, q2, q3, q4);
       return;
     }
-    const creuse = -large * 0.16;
-    const bout = at(1, 0);
-    bout[1] -= Math.min(long * 0.16, Math.max(0, bout[1]));
-    const [q0, a1, b1, a2, b2, q3] = [pose(at(0, 0), 0, 0.74), pose(at(0.25, -0.44), 0.4, 0.9), pose(at(0.25, 0.44), -0.4, 0.9), pose(at(0.63, -0.37, -long * 0.035), 0.3, 1), pose(at(0.63, 0.37, -long * 0.035), -0.3, 1), pose(bout, 0, 1)];
-    const mi = pose(at(0.46, 0, creuse), 0, 0.84);
-    g.i.push(q0, mi, a1, a1, mi, a2, a2, mi, q3, q0, b1, mi, b1, b2, mi, b2, q3, mi);
+    // Douze facettes autour de la nervure, un bord en sept points : à quatre, la feuille était un hexagone dès qu'on s'en approchait.
+    const chute = (k: number) => -Math.min(long * 0.17, Math.max(0, at(1, 0)[1])) * k * k;
+    const point = (x: number, b: number, h: number, pli: number, jour: number) => { const p = at(x, b, h); p[1] += chute(x); return pose(p, pli, jour); };
+    // Pliée sur sa nervure : une moitié au jour, l'autre non, et le pli net entre les deux.
+    for (const s of [-1, 1]) {
+      const jour = s < 0 ? 0.8 : 1.1;
+      const mi = point(0.48, 0, -large * 0.13, -0.45 * s, jour);
+      const tour = [pose(at(0, 0), -0.3 * s, 0.74 * jour), ...FEUILLE.map(([x, b], k) => point(x, b * s, -large * 0.05 * k, -0.3 * s, jour * (0.94 + 0.03 * k))), point(1, 0, 0, -0.3 * s, jour)];
+      for (let k = 0; k + 1 < tour.length; k++) g.i.push(...(s < 0 ? [tour[k], mi, tour[k + 1]] : [tour[k], tour[k + 1], mi]));
+    }
   }
 
   /**
@@ -1707,8 +1730,10 @@ function plaid(a: Atelier, W: number, y0: number, y1: number, z0: number, z1: nu
     const colle = auBord ? 0.024 : 0;
     const pli = 0.011 * Math.sin(j * 2.2 + i * 0.35);
     const plat = y > y1 - 0.02;
-    return [plat ? x : x - Math.sign(x) * (colle + 0.005 * (1 + Math.sin(j * 2.2))), plat ? y + pli + bord : y, z];
-  }, 'tissu', couleur, (i, j) => 0.88 + 0.12 * Math.sin(j * 2.2 + i * 0.35));
+    // L'ourlet n'est pas une règle : il ondule avec les plis, et un coin pend plus bas.
+    const ourlet = i === 0 || i === n ? 0.014 * (1 + Math.sin(j * 1.25 + i)) + 0.02 * (j / nz) : 0;
+    return [plat ? x : x - Math.sign(x) * (colle + 0.0065 * (1 + Math.sin(j * 2.2))), plat ? y + pli + bord : y + ourlet, z];
+  }, 'tissu', couleur, (i, j) => (i < 3 || i > n - 3 ? 0.78 + 0.22 * Math.sin(j * 2.2) : 0.88 + 0.12 * Math.sin(j * 2.2 + i * 0.35)));
 }
 
 /* Le lit de bébé : barreaux, rails, matelas. */
@@ -1836,14 +1861,21 @@ export function canape(a: Atelier, { W, D, H }: Gabarit, c: Commande, fauteuil =
     const xp = angle ? xg + lc * 0.5 : xd - demi - 0.05;
     const yP = hAssise + 0.036;
     const zP = zAv + 0.001;
-    const ligne: [number, number][] = [[zDos - 0.16, yP - 0.012], [zDos - 0.26, yP], [(zP + zDos) / 2, yP + 0.002], [zP + 0.17, yP], [zP + 0.075, yP - 0.003], [zP + 0.026, yP - 0.017], [zP + 0.002, yP - 0.052], [zP, yP - 0.13], [zP, Math.max(hPied + 0.03, yP - 0.27)]];
-    a.drap(7, ligne.length - 1, (i, j) => {
-      const u = (2 * i) / 7 - 1;
+    const ligne: [number, number][] = [[zDos - 0.14, yP - 0.012], [zDos - 0.26, yP], [(zP + zDos) / 2, yP + 0.002], [zP + 0.13, yP], [zP + 0.05, yP - 0.006], [zP + 0.014, yP - 0.03], [zP, yP - 0.08], [zP, yP - 0.18], [zP, Math.max(hPied + 0.03, yP - 0.33)]];
+    /*
+      IL TOMBE EN PLIS : serrés au bord du coussin qui les pince, ouverts vers l'ourlet, et aucun n'a la largeur
+      du voisin. L'ourlet n'est pas droit, un coin pend plus bas. À plat sur ses deux pans, c'était un set de table.
+    */
+    const nx = 12;
+    const plis = (i: number, j: number) => Math.sin(i * 1.95 + 0.5 * Math.sin(i * 0.9) + j * 0.12);
+    a.drap(nx, ligne.length - 1, (i, j) => {
+      const u = (2 * i) / nx - 1;
       const [z, y] = ligne[j];
-      const pli = 0.005 * Math.sin(i * 2.4 + j * 0.3);
       const devant = j >= 6;
-      return [xp + u * demi * (1 + 0.05 * Math.sin(j * 1.3)) + (j / ligne.length) * 0.03, devant ? y + 0.006 * Math.sin(i * 1.9) : y + pli - (Math.abs(u) > 0.99 ? 0.008 : 0), devant ? z + 0.003 * (1 + Math.sin(i * 2.4)) : z];
-    }, 'tissu', TEINTES.ecru, (i) => 0.92 + 0.08 * Math.sin(i * 2.4));
+      const pince = 1 - 0.16 * Math.exp(-(((j - 5) / 2) ** 2)) + (j === 8 ? 0.05 : 0);
+      const ourlet = j === 8 ? 0.022 * (1 + Math.sin(i * 0.8 + 1)) + 0.02 * u : 0;
+      return [xp + u * demi * pince + 0.012 * Math.sin(j * 0.9) + (j / ligne.length) * 0.03, devant ? y + ourlet : y + 0.007 * plis(i, j) - (Math.abs(u) > 0.99 ? 0.008 : 0), devant ? z + 0.0045 * (1 + plis(i, j)) : z];
+    }, 'tissu', TEINTES.ecru, (i, j) => (j >= 5 ? 0.8 : 0.9) - (j >= 5 ? 0.2 : 0.1) * plis(i, j));
   }
 }
 
@@ -3871,7 +3903,7 @@ function plante(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const rx = W / 2 - 0.02;
   const rz = D / 2 - 0.02;
   // De grandes feuilles larges, moins nombreuses : de loin, cent petites pointes faisaient une étoile, pas un feuillage.
-  const nb = Math.round(84 + 50 * Math.min(1, (W * D) / 0.3));
+  const nb = Math.round(80 + 48 * Math.min(1, (W * D) / 0.3));
   // Quelques tiges qui partent du tronc vers la couronne.
   for (let k = 0; k < 5; k++) {
     const ang = (k / 5) * Math.PI * 2 + c.hasard();
@@ -3902,7 +3934,7 @@ function plante(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
       });
       if (dehors || Math.max(bout[1], base[1]) + long * 0.24 > H || bout[1] < hp) continue;
       // Chacune roule un peu sur sa tige : toutes à plat, on ne voyait que leurs tranches.
-      a.feuille(base, sortie, [(c.hasard() - 0.5) * 1.3, 1, (c.hasard() - 0.5) * 1.3], long, long * 0.58, vert);
+      a.feuille(base, sortie, [(c.hasard() - 0.5) * 1.3, 1, (c.hasard() - 0.5) * 1.3], long, long * 0.58, vert, s < 0.62);
       break;
     }
   }
@@ -4342,70 +4374,33 @@ function cadre(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const z0 = -D / 2;
   const z1 = D / 2;
   const zf = z0 + Math.min(0.01, D * 0.3);
-  const unCadre = (x0: number, x1: number, y0: number, y1: number, bord: string, fond: string) => {
-    const b = Math.min(0.035, (x1 - x0) * 0.08, (y1 - y0) * 0.08);
+  const unCadre = (x0: number, x1: number, y0: number, y1: number, bord: string, sujet: string, marge: number) => {
+    const b = Math.min(0.02, (x1 - x0) * 0.06, (y1 - y0) * 0.06);
     // Noir, c'est celui des poignées et des piètements : un bois noir à lui faisait un dessin de plus.
     const mat: Matiere = bord === TEINTES.noir ? 'noir' : 'bois';
     a.boite(x0, x1, y0, y0 + b, z0, z1, mat, bord, { r: 0.003, seg: 1 });
     a.boite(x0, x1, y1 - b, y1, z0, z1, mat, bord, { r: 0.003, seg: 1 });
     a.boite(x0, x0 + b, y0 + b, y1 - b, z0, z1, mat, bord, { r: 0.003, seg: 1 });
     a.boite(x1 - b, x1, y0 + b, y1 - b, z0, z1, mat, bord, { r: 0.003, seg: 1 });
-    // Le fond, en retrait du cadre.
-    a.boite(x0 + b, x1 - b, y0 + b, y1 - b, zf, z1, 'papier', fond, { sans: ['arriere'] });
-    return { x0: x0 + b, x1: x1 - b, y0: y0 + b, y1: y1 - b };
+    a.boite(x0 + b, x1 - b, y0 + b, y1 - b, zf, z1, 'papier', PASSE_PARTOUT, { sans: ['arriere'] });
+    // La marie-louise : le blanc autour de l'image, et c'est lui qui en fait un cadre accroché.
+    const m = marge * Math.min(x1 - x0, y1 - y0) + b;
+    oeuvre(a, x0 + m, x1 - m, y0 + m, y1 - m, zf, sujet);
   };
-  /*
-    Ce qui se montre, posé sur le fond. CHAQUE APLAT DEVANT LE PRÉCÉDENT —
-    relevé « bug-3d » : les aplats des tableaux clignotaient. Tous avaient
-    leur face avant dans le même plan : là où deux masses de couleur se
-    chevauchent (l'horizon et la masse bleue), aucune ne gagnait. Chacun
-    avance d'un demi-millimètre de plus que celui d'avant.
-  */
-  let aplats = 0;
-  const aplat = (x0: number, x1: number, y0: number, y1: number, teinte: string) =>
-    a.boite(x0, x1, y0, y1, zf - 0.002 - 0.0005 * aplats++, zf, 'papier', teinte, { sans: ['arriere'] });
-
   if (c.modele.startsWith('triptyque')) {
-    // TROIS TOILES QUI SE RÉPONDENT, côte à côte.
+    // TROIS CADRES, UN SEUL PAYSAGE : les crêtes passent de l'un à l'autre.
     const jeu = W * 0.04;
     const lw = (W - 2 * jeu) / 3;
-    const teintes: [string, string][] = [
-      [ENCRE.sauge, ENCRE.bleu],
-      [ENCRE.argile, ENCRE.sauge],
-      [ENCRE.bleu, ENCRE.argile],
-    ];
-    teintes.forEach(([bas, haut], k) => {
-      const x0 = -W / 2 + k * (lw + jeu);
-      const f = unCadre(x0, x0 + lw, 0, H, c.teinte ?? TEINTES.noir, TEINTES.linge);
-      const lx = f.x1 - f.x0;
-      const ly = f.y1 - f.y0;
-      aplat(f.x0, f.x1, f.y0, f.y0 + ly * 0.4, bas);
-      aplat(f.x0 + lx * 0.2, f.x1 - lx * 0.2, f.y0 + ly * 0.55, f.y0 + ly * 0.85, haut);
-    });
+    for (let k = 0; k < 3; k++) unCadre(-W / 2 + k * (lw + jeu), -W / 2 + k * (lw + jeu) + lw, 0, H, c.teinte ?? TEINTES.noir, `cretes${2 - k}`, 0.1);
     return;
   }
   if (c.modele.startsWith('cadresphotos')) {
-    const teintes = [ENCRE.bleu, ENCRE.argile, ENCRE.sauge];
-    const cadres: [number, number, number, number][] = [
-      [-W / 2, -W / 2 + W * 0.28, H * 0.18, H * 0.82],
-      [-W / 2 + W * 0.34, W / 2 - W * 0.34, 0, H],
-      [W / 2 - W * 0.28, W / 2, H * 0.08, H * 0.62],
-    ];
-    cadres.forEach(([x0, x1, y0, y1], k) => {
-      const f = unCadre(x0, x1, y0, y1, k === 1 ? TEINTES.noir : TEINTES.chene, TEINTES.linge);
-      const mx = (f.x1 - f.x0) * 0.16;
-      const my = (f.y1 - f.y0) * 0.16;
-      aplat(f.x0 + mx, f.x1 - mx, f.y0 + my, f.y1 - my, teintes[k]);
-    });
+    unCadre(-W / 2, -W / 2 + W * 0.28, H * 0.18, H * 0.82, TEINTES.chene, 'dunes', 0.15);
+    unCadre(-W / 2 + W * 0.34, W / 2 - W * 0.34, 0, H, TEINTES.noir, 'photo', 0.14);
+    unCadre(W / 2 - W * 0.28, W / 2, H * 0.08, H * 0.62, TEINTES.chene, 'arbre', 0.15);
     return;
   }
-  // Le tableau : une toile abstraite, un horizon, deux masses de couleur.
-  const f = unCadre(-W / 2, W / 2, 0, H, c.teinte ?? TEINTES.chene, TEINTES.linge);
-  const lx = f.x1 - f.x0;
-  const ly = f.y1 - f.y0;
-  aplat(f.x0, f.x1, f.y0, f.y0 + ly * 0.38, ENCRE.sauge);
-  aplat(f.x0 + lx * 0.12, f.x0 + lx * 0.46, f.y0 + ly * 0.5, f.y0 + ly * 0.86, ENCRE.argile);
-  aplat(f.x0 + lx * 0.58, f.x0 + lx * 0.9, f.y0 + ly * 0.3, f.y0 + ly * 0.66, ENCRE.bleu);
+  unCadre(-W / 2, W / 2, 0, H, c.teinte ?? TEINTES.chene, 'aplats', 0);
 }
 
 /** L'horloge murale : un boîtier rond, son cadran, ses aiguilles. */
