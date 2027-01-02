@@ -1288,6 +1288,8 @@ export function ResultScreen() {
    * ELLE S'INCLINE, ET RIEN NE LE DISAIT — contrôle « compréhension » : posée à
    * plat sur le plan, la maquette passait pour une photo. Un glissé vers le bas
    * ne faisait rien, de côté elle tournait à plat. Dit une seule fois.
+   * Depuis qu'elle s'ouvre déjà inclinée (vote 96), ce qui reste à dire est
+   * qu'on en fait le tour.
    */
   const direCommentIncliner = () => {
     // La page de fin de scan ne montre aucun message : « Continuer » le dira, si l'on reste en 3D.
@@ -1295,7 +1297,7 @@ export function ResultScreen() {
     const vues = usePremieresFois.getState();
     if (!vues.estNeuve('incliner')) return;
     vues.marquer('incliner');
-    astuce('Glissez vers le haut pour l’incliner.', { icone: 'model', famille: 'incliner' });
+    astuce('Glissez pour tourner autour.', { icone: 'model', famille: 'incliner' });
   };
   /**
    * DE RETOUR SUR LE PLAN, TOUT LE LOGEMENT REVIENT — même contrôle : une pièce
