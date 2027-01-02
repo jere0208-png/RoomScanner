@@ -171,7 +171,7 @@ const surCeSol = (tris, x, z) => { for (let t = 0; t + 9 <= tris.length; t += 9)
 /** Les quatre lampes les plus fortes au-dessus de ce sol (voir `foyersDuSol`, Swift). */
 function foyersDuSol(foyers, tris) { const l = []; for (let k = 0; k + 12 <= foyers.length; k += 12) { const w = foyers.slice(k, k + 12); if (w[1] - tris[1] > 1.2 && surCeSol(tris, w[0], w[2])) l.push(w); } l.sort((a, b) => b[6] - a[6]); const out = l.slice(0, 4).map((w) => [w[0], w[1], w[2], Math.max(0.06, w[10])]); while (out.length < 4) out.push([0, 0, 0, 0]); return out; }
 /** Les trois plus grandes baies dont le jour tombe sur ce sol (voir `baiesDuSol`, Swift). */
-function baiesDuSol(baies, tris) { const l = []; for (let k = 0; k + 8 <= baies.length; k += 8) { const w = baies.slice(k, k + 8), x = w[0] + w[6] * 0.25, z = w[2] + w[7] * 0.25; let dedans = false;
+function baiesDuSol(baies, tris) { const l = []; for (let k = 0; k + 8 <= baies.length; k += 8) { const w = baies.slice(k, k + 8); if (w[5] <= 0) continue; const x = w[0] + w[6] * 0.25, z = w[2] + w[7] * 0.25; let dedans = false;
     for (let t = 0; t + 9 <= tris.length && !dedans; t += 9) { const s = [0, 1, 2].map((a) => { const i = t + a * 3, j = t + ((a + 1) % 3) * 3; return (tris[j] - tris[i]) * (z - tris[i + 2]) - (tris[j + 2] - tris[i + 2]) * (x - tris[i]); }); dedans = s.every((v) => v >= 0) || s.every((v) => v <= 0); }
     if (dedans) l.push(w); }
   l.sort((a, b) => Math.hypot(b[3], b[4]) * b[5] - Math.hypot(a[3], a[4]) * a[5]); while (l.length < 3) l.push([0, 0, 0, 0, 1, 0, 0, 0]); return l.slice(0, 3); }

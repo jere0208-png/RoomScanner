@@ -148,7 +148,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   /*
     PAR OÙ LE JOUR ENTRE, en visite (voir `RoomScanJourVisite.swift`) : le nombre de
-    baies, puis huit nombres chacune. Vide en maquette : elle a son ciel.
+    baies, puis huit nombres chacune. En maquette, elle a son ciel : rien le jour, et le soir
+    des baies éteintes, qui disent où sont les tableaux des fenêtres (`baiesEteintes`).
   */
   @objc var baies: [NSNumber] {
     get { [] }

@@ -11,7 +11,7 @@ import { CATALOG_ITEMS, catalogItem } from '../../src/geometry/catalogue';
 import { RAIL_VIDE } from '../../src/geometry/existant';
 import { rendreLeMeuble } from '../../src/geometry/vignette3d';
 import { affinerSousLesLampes } from '../../src/geometry/flaques';
-import { baiesDuJour } from '../../src/geometry/jourvisite';
+import { baiesDuJour, baiesEteintes } from '../../src/geometry/jourvisite';
 import { foyersDeLaScene, foyersEnNombres } from '../../src/geometry/lumieres';
 import { maillageDeLaMaquette } from '../../src/geometry/maquette3d';
 import { maillageDesMeubles, modeleDe } from '../../src/geometry/modeles3d';
@@ -40,7 +40,7 @@ export function maquette(p: PlanPret, soir = false) {
   const m = maillageDeLaMaquette(faces, { sansMeubles: true });
   const foyers = soir ? foyersDeLaScene(appareils ?? []) : [];
   const flux = (cuit: boolean) => maillageDesMeubles(meubles ?? [], [...groupesDesAppareils(habillerLesTableaux(appareils ?? [], RAIL_VIDE), true), ...(ouvrages ?? [])], cuit);
-  return { maillage: m.maillage, orientes: m.orientes, ecorche: m.ecorche, legers: m.legers, aretes: m.aretes, sols: m.sols, fond: soir ? '#39435A' : '#FFFFFF', ...(soir ? { foyers: foyersEnNombres(foyers) } : {}),
+  return { maillage: m.maillage, orientes: m.orientes, ecorche: m.ecorche, legers: m.legers, aretes: m.aretes, sols: m.sols, fond: soir ? '#39435A' : '#FFFFFF', ...(soir ? { baies: baiesEteintes(baiesDuJour(p.walls, p.openings, p.rooms as never)), foyers: foyersEnNombres(foyers) } : {}),
     meubles: soir ? affinerSousLesLampes(flux(true), foyers) : flux(false) };
 }
 /**

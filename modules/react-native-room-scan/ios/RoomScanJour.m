@@ -271,7 +271,7 @@ static int dansLeTableau(const Jour *j, P3 p) {
   for (int b = 0; b < j->nBaies; b++) {
     const float *w = j->baies + b * NOMBRES_BAIE;
     float dx = p.x - w[0], dz = p.z - w[2], demi = fmaxf(0.05f, sqrtf(w[3] * w[3] + w[4] * w[4])), fond = dx * w[6] + dz * w[7];
-    if (fond > -0.6f && fond < 0.1f && fabsf(p.y - w[1]) < w[5] + 0.12f && fabsf(dx * w[3] + dz * w[4]) / demi < demi + 0.12f) return b + 1;
+    if (fond > -0.6f && fond < 0.1f && fabsf(p.y - w[1]) < fabsf(w[5]) + 0.12f && fabsf(dx * w[3] + dz * w[4]) / demi < demi + 0.12f) return b + 1;
   }
   return 0;
 }
@@ -416,9 +416,9 @@ static void placerLesFaces(Jour *j) {
     f->o = plus(plus(f->o, f->u, f->pu), f->v, f->pv);
     f->nu = cote(j, L); f->nv = cote(j, H);
     f->pu = L / (f->nu - 1); f->pv = H / (f->nv - 1);
-    int grande = L > 0.5f && H > 0.5f;
+    int grande = L > 0.5f && H > 0.5f, aSoleil = j->soleil.y > 0;
     /* Sur un mur aussi, le soleil d'une fenêtre a un bord : peint au pas large, il n'est qu'une traînée. */
-    f->fin = grande && j->nBaies > 0 && (f->n.y > 0.9f || auSoleil(j, f)) ? FINESSE : grande && j->nFoyers > 0 ? FINESSE_LAMPE : 1;
+    f->fin = grande && aSoleil && (f->n.y > 0.9f || auSoleil(j, f)) ? FINESSE : grande && j->nFoyers > 0 ? FINESSE_LAMPE : 1;
     size_t n = (size_t)large(f) * haute(f);
     if (f->fin == FINESSE) f->flaque = calloc(n, sizeof(float));
     if (grande && f->n.y > 0.9f) f->poids = calloc(n, sizeof(float));
@@ -453,6 +453,10 @@ static int decoller(const Jour *j, const Face *f, P3 p, P3 *out) {
   return 0;
 }
 
+/*
+  UNE BAIE ÉTEINTE, de demi-hauteur négative (`baiesEteintes`, jourvisite.ts) : en maquette, le soir, elle ne donne ni jour
+  ni soleil. Elle dit seulement où est son tableau, qui prend alors les lampes au lieu d'un fil noir (`dansLeTableau`).
+*/
 static float jourDirect(const Jour *j, P3 p, P3 n) {
   float somme = 0;
   for (int b = 0; b < j->nBaies; b++) {
@@ -1479,7 +1483,7 @@ int32_t jour_miroirs(const float *meubles, int32_t nF, const float *sols, int32_
   return combien;
 }
 
-static uint8_t encre(float l) { l = fminf(1, fmaxf(0, l)); return (uint8_t)((l <= 0.0031308f ? l * 12.92f : 1.055f * powf(l, 1 / 2.4f) - 0.055f) * 255 + 0.5f); }
+#define ENCRES 4096
 
 /* L'image d'un miroir : couleur, et la profondeur devant la glace (racine, sur 250 ; 255 : rien). `meubles`, `ambres` : ceux de `jour_finir`. */
 void jour_reflet(const float *q, const float *meubles, int32_t nF, const float *ambres, const float *sols, int32_t nS, uint8_t *pixels) {
@@ -1492,6 +1496,8 @@ void jour_reflet(const float *q, const float *meubles, int32_t nF, const float *
   if (!fond) return;
   for (int32_t k = 0; k + 8 <= nF; k += 8 + (int)meubles[k + 6] * 8 + (int)meubles[k + 7]) { if (meubles[k + 6] <= 0 || meubles[k + 7] <= 0) break; if ((int)meubles[k + 6] > sMax) sMax = (int)meubles[k + 6]; }
   float *vu = malloc((size_t)(sMax + 1) * 6 * sizeof(float));
+  uint8_t encres[ENCRES + 1];
+  for (int i = 0; i <= ENCRES; i++) { float l = (float)i / ENCRES; encres[i] = (uint8_t)((l <= 0.0031308f ? l * 12.92f : 1.055f * powf(l, 1 / 2.4f) - 0.055f) * 255 + 0.5f); }
   const P3 C = {q[0], q[1], q[2]}, N = {q[4], q[5], q[6]}, U = {q[8], q[9], q[10]}, V = {q[12], q[13], q[14]};
   const float c = q[11];
   if (vu) for (int32_t k = 0; k + 8 <= nF;) {
@@ -1537,7 +1543,7 @@ void jour_reflet(const float *q, const float *meubles, int32_t nF, const float *
         if (pr <= fond[m]) continue;
         fond[m] = pr;
         uint8_t *o = pixels + m * 4;
-        for (int h = 0; h < 3; h++) o[h] = encre(wa * a[3 + h] + wb * b[3 + h] + wc * d[3 + h]);
+        for (int h = 0; h < 3; h++) o[h] = encres[(int)(fminf(1, fmaxf(0, wa * a[3 + h] + wb * b[3 + h] + wc * d[3 + h])) * ENCRES + 0.5f)];
         o[3] = (uint8_t)(sqrtf(fminf(1, c * (1 / pr - 1) / REFLET_PLUS_LOIN)) * 250 + 0.5f);
       }
     }

@@ -188,16 +188,28 @@ extension RoomScanVisite {
   private static func lesReflets(_ meubles: [Float], _ ambres: [Float], sols: [Float]) -> [Reflet?] {
     let place = 6
     let nombres = 20
-    var cadres = [Float](repeating: 0, count: place * nombres)
-    let combien = Int(jourMiroirs(meubles, Int32(meubles.count), sols, Int32(sols.count), &cadres, Int32(place)))
+    var trouves = [Float](repeating: 0, count: place * nombres)
+    let combien = Int(jourMiroirs(meubles, Int32(meubles.count), sols, Int32(sols.count), &trouves, Int32(place)))
+    let cadres = trouves
+    // Chaque miroir sur son cœur : les pixels d'abord, les images ensuite.
+    var peints = [[UInt8]](repeating: [], count: combien)
+    peints.withUnsafeMutableBufferPointer { (sortie: inout UnsafeMutableBufferPointer<[UInt8]>) in
+      let ou = sortie
+      DispatchQueue.concurrentPerform(iterations: combien) { (k: Int) in
+        let cadre: [Float] = Array(cadres[(k * nombres)..<((k + 1) * nombres)])
+        let largeur = Int(cadre[18])
+        let hauteur = Int(cadre[19])
+        guard largeur > 0, hauteur > 0, largeur <= 1024, hauteur <= 1024 else { return }
+        var pixels = [UInt8](repeating: 255, count: largeur * hauteur * 4)
+        jourReflet(cadre, meubles, Int32(meubles.count), ambres, sols, Int32(sols.count), &pixels)
+        ou[k] = pixels
+      }
+    }
     return (0..<combien).map { (k: Int) -> Reflet? in
       let cadre: [Float] = Array(cadres[(k * nombres)..<((k + 1) * nombres)])
-      let largeur = Int(cadre[18])
-      let hauteur = Int(cadre[19])
-      guard largeur > 0, hauteur > 0, largeur <= 1024, hauteur <= 1024 else { return nil }
-      var pixels = [UInt8](repeating: 255, count: largeur * hauteur * 4)
-      jourReflet(cadre, meubles, Int32(meubles.count), ambres, sols, Int32(sols.count), &pixels)
-      guard let image = imageDuJour(pixels, largeur: largeur, hauteur: hauteur) else { return nil }
+      guard !peints[k].isEmpty,
+        let image = imageDuJour(peints[k], largeur: Int(cadre[18]), hauteur: Int(cadre[19]))
+      else { return nil }
       return Reflet(image: image, cadre: cadre)
     }
   }
@@ -826,6 +838,7 @@ extension RoomScanVisite {
     var dedans: [[Float]] = []
     for b in 0..<(baies.count / 8) {
       let w: [Float] = Array(baies[(b * 8)..<(b * 8 + 8)])
+      if w[5] <= 0 { continue }  // une baie éteinte (voir `baiesEteintes`) ne se mire pas
       if surCeSol(tris, x: w[0] + w[6] * 0.25, z: w[2] + w[7] * 0.25) { dedans.append(w) }
     }
     func aire(_ w: [Float]) -> Float { sqrtf(w[3] * w[3] + w[4] * w[4]) * w[5] }

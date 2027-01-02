@@ -7,6 +7,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { logementPret } from '../src/data/logements';
 import { foyersDeLaScene, foyersEnNombres } from '../src/geometry/lumieres';
+import { baiesEteintes } from '../src/geometry/jourvisite';
 import { maillageDeLaVisite } from '../src/geometry/visite3d';
 import { CATALOG_ITEMS } from '../src/geometry/catalogue';
 import { maillageDesMeubles } from '../src/geometry/modeles3d';
@@ -90,6 +91,20 @@ type Cuit = { largeur: number; hauteur: number; pixels: Uint8Array; uvMaillage: 
     const cadre = [[1, 1, 0.01], [2, 1, 0.01], [2, 2.1, 0.01], [1, 2.1, 0.01]].flatMap((p) => [...p, 0, 0, 1, 1, 0]);
     const c = faire({ maillage: avec, meubles: [0, 0.95, 0.95, 0.93, 0.6, 0, 4, 6, ...cadre, 0, 1, 2, 0, 2, 3], soir: true });
     expect(plusSombre(c, avant, avec.length / 12)).toBeGreaterThan(130);
+  });
+
+  it('en maquette, une baie éteinte ne change pas la lumière, et son tableau prend les lampes', () => {
+    const avant = maillage.length / 12;
+    const avec = [...maillage];
+    for (const t of [[0, 1, 2], [0, 2, 3]]) avec.push(...t.flatMap((k) => [[1, 1, 0], [2, 1, 0], [2, 1, -0.24], [1, 1, -0.24]][k]), 0.95, 0.95, 0.92);
+    const cadre = [[1, 1, 0.01], [2, 1, 0.01], [2, 2.1, 0.01], [1, 2.1, 0.01]].flatMap((p) => [...p, 0, 0, 1, 1, 0]);
+    const o = { maillage: avec, meubles: [0, 0.95, 0.95, 0.93, 0.6, 0, 4, 6, ...cadre, 0, 1, 2, 0, 2, 3], soir: true };
+    const eteintes = baiesEteintes([1, ...baies]).slice(1);
+    const [sans, eteint] = [faire({ ...o, baies: [] }), faire({ ...o, baies: eteintes })];
+    expect(eteintes[5]).toBe(-0.55);
+    expect(plusSombre(sans, avant, avec.length / 12)).toBeLessThan(110);
+    expect(plusSombre(eteint, avant, avec.length / 12)).toBeGreaterThan(130);
+    expect(tonDesSols(eteint, () => true)).toBeCloseTo(tonDesSols(sans, () => true), 0);
   });
 
   it('un rail de métal ne fait pas de pâtés d’ombre au mur ; une planche, si', () => {
