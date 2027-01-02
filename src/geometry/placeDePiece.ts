@@ -172,9 +172,16 @@ function surUnCote(o: WallSeg, b: Boite): 'entiere' | 'a cheval' | null {
  * sa place : sur le T3, des WC finissaient en travers de la porte d'entrée.
  */
 export function mordUneBaie(siens: readonly WallSeg[], openings: readonly WallSeg[]): boolean {
-  const pts = siens.flatMap((w) => [w.a, w.b]);
-  const b: Boite = { x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)), z0: Math.min(...pts.map((p) => p.z)), z1: Math.max(...pts.map((p) => p.z)) };
-  return openings.some((o) => surUnCote(o, b) === 'a cheval');
+  return openings.some((o) => {
+    // Le long du côté qui la porte, pas de toute la pièce : d'équerre sur un relevé penché, son autre bout dérive de quelques millimètres.
+    const pts = siens.flatMap((w) => {
+      const l = segLength(w);
+      const hors = (p: Pt) => Math.abs((p.x - w.a.x) * (w.b.z - w.a.z) - (p.z - w.a.z) * (w.b.x - w.a.x)) / l;
+      return l > 0 && hors(o.a) < 0.25 && hors(o.b) < 0.25 ? [w.a, w.b] : [];
+    });
+    if (pts.length === 0) return false;
+    return surUnCote(o, { x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)), z0: Math.min(...pts.map((p) => p.z)), z1: Math.max(...pts.map((p) => p.z)) }) === 'a cheval';
+  });
 }
 
 /**
@@ -361,6 +368,8 @@ export function placeALaCloison(
     z1: Math.max(...pts.map((p) => p.z)),
   };
   const aire = (b: Boite) => (b.x1 - b.x0) * (b.z1 - b.z0);
+  /** Sa plus grande dimension : un logement ramassé, pas un train de dix wagons. */
+  const etendue = (b: Boite) => Math.max(b.x1 - b.x0, b.z1 - b.z0);
   let mieux: PlaceDePiece | null = null;
   let laNote = Infinity;
 
@@ -464,6 +473,7 @@ export function placeALaCloison(
         (enMarche(d) ? 2 : 0) +
         mauvais +
         (aire(apres) - aire(tout)) * 0.04 +
+        (etendue(apres) - etendue(tout)) * 0.3 +
         Math.hypot(c.x - vers.x, c.z - vers.z) * 0.15;
       if (note >= laNote - 1e-9) continue;
       laNote = note;
