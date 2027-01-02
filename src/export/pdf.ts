@@ -3299,12 +3299,14 @@ function planPage(
       pièce sous les annotations, et qui dit où le logement s'arrête.
     */
     /*
-      UNE TEINTE PAR USAGE DANS LE DOSSIER D'UN PARTICULIER — images de
-      référence du patron (30/12/2026), la même qu'à l'écran. Le dossier de
-      chantier garde son sol blanc : on y écrit, on y lit des symboles.
+      UNE TEINTE PAR USAGE — images de référence du patron (30/12/2026), la
+      même qu'à l'écran. Le dossier de chantier aussi, depuis sa demande du
+      02/01/2027 : sur un sol blanc, rien ne disait où finit une pièce. Des
+      pastels : en noir et blanc, il n'en reste qu'un gris à peine posé.
     */
     const solDe = (roomId: string) => {
-      if (!ctx.particulier || !showSurfaces || !planCote) return '#FFFFFF';
+      // Le plan coté et celui des gaines. Les feuilles « existant » et « projet » gardent leur jaune et leur rouge sur blanc.
+      if (!showSurfaces || !(planCote || ctx.routes)) return '#FFFFFF';
       const piece = (ctx.rooms ?? []).find((q) => q.id === roomId);
       return pastelDeLaPiece(roomNames[roomId], (piece as { kind?: string | null } | undefined)?.kind);
     };

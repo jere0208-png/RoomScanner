@@ -6073,6 +6073,12 @@ export interface ScanState {
    * une visite, pas un plan de plus dans la bibliothèque.
    */
   ouvrirExemple: () => void;
+  /**
+   * LE MÊME, CRÉÉ DEPUIS « DESSINER » — demande du patron (02/01/2027). Un plan
+   * ordinaire : dans « Mes plans » aussitôt, supprimable, numéroté s'il y en a
+   * déjà un.
+   */
+  creerLExemple: () => void;
   /** Un logement tout prêt (voir `data/logements`). Un nom déjà pris en reçoit un numéro : « T2 2 ». */
   ouvrirLogement: (cle: CleDeLogement) => void;
   /**
@@ -19331,6 +19337,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     },
 
     ouvrirExemple: () => ouvrirUnModele(NOM_EXEMPLE, appartementExemple()),
+
+    creerLExemple: () => {
+      get().ouvrirExemple();
+      get().commitCurrent();
+      // Le filet de tout plan qu'on ouvre : ce qu'on y fera survit à une panne.
+      armerBrouillon(() => get().ecrireBrouillon());
+    },
 
     ouvrirLogement: (cle) => ouvrirUnModele(nomDuLogement(cle), logementPret(cle)),
 

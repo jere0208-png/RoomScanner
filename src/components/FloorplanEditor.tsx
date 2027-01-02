@@ -27,8 +27,7 @@ import Svg, {
 } from 'react-native-svg';
 import { hexDePeinture } from '../ui/peintures';
 import { matieresDesSols } from '../ui/maquette';
-import { solSurLePlan } from '../ui/habillage';
-import { pastelDeLaPiece } from '../ui/teintesDesPieces';
+import { solDeLaPiece } from '../ui/teintesDesPieces';
 import { piecesAPlacer } from '../geometry/accroche';
 import { coteQuiSeTire, rectangleDe } from '../geometry/retailler';
 import { horsToutDuPlan } from '../geometry/horsTout';
@@ -3039,29 +3038,21 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     LE PLAN ÉLECTRIQUE, COMME CELUI DE L'ARCHITECTE — relevé du patron :
     « fais pareil pour le plan électrique, comme le plan d'architecte ».
     Dès que l'électricité est affichée, elle parle d'une seule encre rouge
-    (voir `ui/encreElec`), et l'architecture se met en retrait : sols blancs,
-    mobilier en gris clair. On lit l'électricité d'un coup d'œil.
+    (voir `ui/encreElec`), et l'architecture se met en retrait : sols en
+    pastel, mobilier en gris clair. On lit l'électricité d'un coup d'œil.
   */
   const planElec = showFixtures || showCeiling;
   // Stable : les calques du plafond et de l'appareillage sont mémoïsés.
   const encre = useMemo(() => (planElec ? encreElectrique(c) : undefined), [planElec, c]);
   /*
     LE SOL CHOISI DANS « DÉCORER » SE VOIT — correctif de l'audit : le décor
-    était invisible sur le plan 2D. Pas sur le plan de l'électricien, qui
-    met l'architecture en retrait pour lire ses circuits.
+    était invisible sur le plan 2D. Et chaque pièce garde sa couleur sur le plan
+    de l'électricien (02/01/2027) : des sols tous blancs ne disaient plus où
+    finit une pièce. L'encre de ses circuits y reste lisible (`solDeLaPiece`).
   */
   const fillOf = useMemo(
-    () => (roomId: string) => {
-      if (planElec) return c.surface;
-      const piece = roomById.get(roomId) as
-        | { name?: string; kind?: string; sol?: string; solTeinte?: string }
-        | undefined;
-      return (
-        solSurLePlan(piece?.sol, c.surfaceSunken, 0.5, piece?.solTeinte) ??
-        pastelDeLaPiece(piece?.name, piece?.kind, estSombre(c) ? c.surface : undefined)
-      );
-    },
-    [c, planElec, roomById],
+    () => (roomId: string) => solDeLaPiece(roomById.get(roomId), c, encre),
+    [c, encre, roomById],
   );
   const partOf = useMemo(
     () => new Map(parts.map((p) => [p.roomId, p])),
