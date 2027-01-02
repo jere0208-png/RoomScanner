@@ -224,7 +224,7 @@ export function poseDuLogement(plan: PlanAEclairer, roomId: string, choisie: Pro
 export function poseDeLaProposition(
   plan: PlanAEclairer,
   roomId: string,
-  p: PropositionDEclairage,
+  p: Pick<PropositionDEclairage, 'points' | 'complete' | 'deplace'>,
   id: (prefixe: string) => string = unNom,
 ): PoseDEclairage {
   const part = plan.parts.find((x) => x.roomId === roomId);

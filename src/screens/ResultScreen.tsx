@@ -58,6 +58,7 @@ import { LuminaireDuPlan } from '../components/LuminaireSheet';
 import { ReglagesMeuble } from '../components/ReglagesMeuble';
 import { HABILLAGES, reglagesDeLHabillage, type Habillage } from '../geometry/reglagesDuMeuble';
 import { interrupteurAPoser, seRemplace } from '../geometry/pieceAEclairer';
+import { poseDUneLampe } from '../geometry/uneLampe';
 import { LaserSheet } from './result/LaserSheet';
 import { ExportSheet } from './result/ExportSheet';
 import { FurnitureSheet } from './result/FurnitureSheet';
@@ -2602,12 +2603,12 @@ export function ResultScreen() {
   */
   const [murAPeindre, setMurAPeindre] = useState<{ roomId: string; wallId: string } | null>(null);
   const [meubleATeinter, setMeubleATeinter] = useState<string | null>(null);
-  /** La feuille « Décorer » : murs, sol et meubles d'une pièce, en 3D. */
   /** On vient de choisir une crédence, une tête de lit : la fiche est la sienne, pas celle du meuble qui la porte. */
   const [habillage, setHabillage] = useState<{ id: string; quoi: Habillage } | null>(null);
   useEffect(() => {
     if (habillage && habillage.id !== selectedObjectId) setHabillage(null);
   }, [habillage, selectedObjectId]);
+  /** La feuille « Décorer » : murs, sol et meubles d'une pièce, en 3D. */
   const [decorant, setDecorant] = useState(false);
   /** « Décorer » se rouvre après un détour : « Avant » y reste la pièce de la première ouverture. */
   const repriseDuDecor = useRef(false);
@@ -3259,10 +3260,10 @@ export function ResultScreen() {
     setSelectedWallId(null);
     setSelectedOpeningId(null);
     setSelectedObjectId(id);
-    // Les cotes restent CACHÉES : on vient de poser un meuble, on veut le
     const quoi = (Object.keys(HABILLAGES) as Habillage[]).find((k) => HABILLAGES[k].article === item.key);
     const porteur = useScanStore.getState().objects.find((o) => o.id === id);
     setHabillage(quoi && porteur?.modele !== item.key ? { id, quoi } : null);
+    // Les cotes restent CACHÉES : on vient de poser un meuble, on veut le
     // placer, pas le redimensionner. La pastille de mesure les appellera.
     setObjDims(false);
     return id;
@@ -10399,15 +10400,31 @@ export function ResultScreen() {
         })()}
         familleConseillee={familleAuCatalogue}
         plaqueEnTete={plaqueEnTete}
-        onLampes={remplacant || !parts.some((p) => p.surface) ? undefined : () => {
+        onLampes={remplacant || !parts.some((p) => p.surface) ? undefined : (modeles) => {
           const { elle, grandes } = piecesAIdees();
           setCatalogue(false);
           setQuete('');
-          eclaireeDepuisLesMeubles.current = true;
           // Sans pièce choisie : la plus grande encore sans lampe.
           const eclaire = (id: string) => lampesDeLaPiece(planAEclairer, id) > 0;
           const piece = elle ?? grandes.find((r) => !eclaire(r.id)) ?? grandes[0];
-          ouvrirApres(() => setEclairee(piece.id));
+          const pose = poseDUneLampe(planAEclairer, piece.id, modeles);
+          const neuve = pose && (pose.ceiling[0] ?? pose.fixtures.find((f) => f.kind === 'applique'));
+          if (!pose || !neuve) {
+            // Aucune place pour elle seule (sous une pente, un mur plein de baies) : les idées savent faire avec.
+            eclaireeDepuisLesMeubles.current = true;
+            ouvrirApres(() => setEclairee(piece.id));
+            return;
+          }
+          useScanStore.getState().poserEclairage(pose);
+          setShowCeiling(true);
+          seuleSelection('plafond');
+          setSelRow(null);
+          setSelCeiling(neuve.id);
+          haptic('succes');
+          // UNE lampe, posée ; la feuille de ses modèles s'ouvre pour choisir la bonne.
+          ouvrirApres(() => setARegler({ id: neuve.id, ligne: false }));
+          const texte = grandes.length > 1 && piece.name ? `Lampe posée : ${piece.name}` : 'Lampe posée';
+          astuce(texte, { icone: 'plafond', famille: 'historique', action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
         }}
         onIdees={remplacant || !parts.some((p) => p.surface) ? undefined : () => {
           const { elle, grandes } = piecesAIdees();
