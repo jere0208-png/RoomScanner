@@ -592,7 +592,7 @@ export function segmentDansCadre(
 type EffMapping = CadrageEcran;
 import { RoomScan } from 'react-native-room-scan';
 import type { AccrocheAuMur } from '../geometry/niche';
-import { meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, posableAuDoigt, tableeAuDoigt, useScanStore, type ScanState } from '../store/scanStore';
+import { DECROCHE, meubleAuDoigt, meubleEtire, meubleTourne, mursDAccroche, posableAuDoigt, tableeAuDoigt, useScanStore, type ScanState } from '../store/scanStore';
 import { finirLeGeste, mettreEnVol, signalerRefus, useEnVol } from '../store/geste';
 import { PieceNeuveEnVol } from './PieceNeuveEnVol';
 import { atterrir, usePlanEnVol, volerLAction, type PlanEnVol } from '../store/planEnVol';
@@ -9447,7 +9447,7 @@ export function ObjectDragHandle({
             faces: facesDesMurs(murs),
             accrocher: mursDAccroche(etat, objectId),
             suite: tableeAuDoigt(etat, objectId),
-            poser: posableAuDoigt(etat, objectId),
+            poser: posableAuDoigt(etat, objectId, DECROCHE),
           };
           accroche.current = null;
         },
@@ -9478,14 +9478,16 @@ export function ObjectDragHandle({
           */
           const pret = prepare.current;
           const pose0 = tenu && pret.poser?.(vise.x, vise.z);
-          if (pose0 && pose0.sur) {
+          if (pose0 && (pose0.sur || pose0.auMur)) {
             accroche.current = null;
-            if (pret.sur !== undefined && pret.sur !== pose0.sur.id) haptic('accroche');
-            pret.sur = pose0.sur.id;
+            const chez = pose0.sur?.id ?? 'mur';
+            if (pret.sur !== undefined && pret.sur !== chez) haptic('accroche');
+            pret.sur = chez;
             mettreEnVol(pose0.objet);
             live.current.onRefus?.(false);
             releaseHaptic('butee');
-            dernierVise.current = vise;
+            // Fixé au mur, il le longe : on range la place qu'on voyait, pas celle du doigt.
+            dernierVise.current = pose0.auMur ? { x: pose0.objet.transform[12], z: pose0.objet.transform[14] } : vise;
             refuseAvant.current = false;
             return;
           }

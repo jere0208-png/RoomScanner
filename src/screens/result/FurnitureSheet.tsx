@@ -62,9 +62,9 @@ import { getStyles, largeurDeVignette } from './styles';
 import { CroixFermer } from '../../components/CroixFermer';
 import { DELAI_EN_LISTE, Presse } from '../../components/Presse';
 
-/** Recherche sans accent ni casse : « evier » doit trouver « Évier ». */
+/** Recherche sans accent, ni casse, ni lettre liée : « evier » doit trouver « Évier ». */
 const sansAccent = (s: string) =>
-  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe');
 
 /**
  * Ce qu'on tape pour dire la même chose — revue « Théo » : « tv » ne
@@ -248,6 +248,13 @@ const EXPRESSIONS: [RegExp, string][] = [[/\bsalles? de bains?\b/g, 'salle d’e
 /** « chaises » trouve « Chaise », « tableaux » trouve « Tableau ». */
 const singulier = (m: string) => (m.length > 3 && /[sx]$/.test(m) ? m.slice(0, -1) : m);
 
+/** Les synonymes, au singulier : « fleur » et « fleurs » disent la même chose, et trouvent pareil. */
+const AUTREMENT_DIT = new Map<string, string[]>();
+for (const [mot, dits] of Object.entries(SYNONYMES)) {
+  const cle = singulier(mot);
+  AUTREMENT_DIT.set(cle, [...new Set([...(AUTREMENT_DIT.get(cle) ?? []), ...dits.map(sansAccent)])]);
+}
+
 /**
  * À UNE FAUTE PRÈS — peaufinage MEUBLES : « armore », « bibliotheqe »,
  * « refrigirateur » ne trouvaient rien. Un mot tapé de cinq lettres ou plus
@@ -287,16 +294,86 @@ function aUneFautePres(tape: string, mot: string): boolean {
   famille n'était pas lu). `famille` : le nom de la famille du catalogue.
 */
 export function matchItem(item: CatalogItem, quete: string, famille = ''): boolean {
+  return rangTrouve(item, motsDe(quete), famille) !== null;
+}
+
+/** Ce qu'on a tapé, mot par mot, au singulier. */
+function motsDe(quete: string): string[] {
   let q = sansAccent(quete.trim());
   for (const [motif, dit] of EXPRESSIONS) q = q.replace(motif, dit);
   // Le « d » ou le « l » d'une élision ne cherche rien.
-  const mots = q.replace(/\b[dl]['’]/g, '').split(/[\s'’-]+/).filter(Boolean);
-  if (mots.length === 0) return true;
+  return q.replace(/\b[dl]['’]/g, '').split(/[\s'’-]+/).filter(Boolean).map(singulier);
+}
+
+/** Un article, prêt à être cherché. Gardé : chaque lettre tapée relit tout le catalogue. */
+interface Fiche { famille: string; texte: string; entiers: Set<string>; debuts: string[]; mots: string[] }
+const FICHES = new WeakMap<CatalogItem, Fiche>();
+function ficheDe(item: CatalogItem, famille: string): Fiche {
+  const gardee = FICHES.get(item);
+  if (gardee?.famille === famille) return gardee;
+  const nom = sansAccent(item.label);
   const texte = sansAccent(`${item.label} ${item.category} ${famille}`);
-  const motsDuTexte = texte.split(/[\s'’-]+/).filter(Boolean);
-  const trouve = (m: string) => texte.includes(m) || (SYNONYMES[m] ?? []).some((s) => texte.includes(sansAccent(s)));
-  const approche = (m: string) => motsDuTexte.some((t) => aUneFautePres(m, t));
-  return mots.every((m) => trouve(m) || trouve(singulier(m)) || approche(m));
+  const fiche = {
+    famille,
+    texte,
+    // « Évier » est le mot entier ; « sous-évier » en est un autre.
+    entiers: new Set(nom.split(/[\s'’(),]+/).filter(Boolean).map(singulier)),
+    debuts: nom.split(/[\s'’(),-]+/).filter(Boolean),
+    mots: texte.split(/[\s'’-]+/).filter(Boolean),
+  };
+  FICHES.set(item, fiche);
+  return fiche;
+}
+
+/**
+ * LE MOT EXACT D'ABORD : « plante » montrait « Chaise pliante » avant les
+ * plantes. 0 : un mot du nom ; 1 : le début d'un mot ; 2 : ailleurs, la
+ * famille, un synonyme ; 3 : à une faute près. De plusieurs mots tapés, le
+ * moins bien trouvé décide. `null` : rien.
+ */
+function rangTrouve(item: CatalogItem, mots: readonly string[], famille: string): number | null {
+  const { texte, entiers, debuts, mots: tous } = ficheDe(item, famille);
+  let pire = 0;
+  for (const m of mots) {
+    const rang = entiers.has(m)
+      ? 0
+      : debuts.some((t) => t.startsWith(m))
+        ? 1
+        : texte.includes(m) || AUTREMENT_DIT.get(m)?.some((s) => texte.includes(s))
+          ? 2
+          : tous.some((t) => aUneFautePres(m, t))
+            ? 3
+            : null;
+    if (rang === null) return null;
+    pire = Math.max(pire, rang);
+  }
+  return pire;
+}
+
+/**
+ * Les familles trouvées, le mot exact d'abord : une même famille revient plus bas
+ * avec ce qu'elle a de moins sûr. À rang égal, l'ordre du catalogue.
+ */
+export function rangerLaRecherche<F extends { name: string }>(
+  resultats: readonly { famille: F; trouves: CatalogItem[] }[],
+  quete: string,
+): { famille: F; trouves: CatalogItem[] }[] {
+  const mots = motsDe(quete);
+  const classes = resultats.map(({ famille, trouves }) => ({
+    famille,
+    trouves: trouves.map((i) => ({ i, rang: rangTrouve(i, mots, famillesDuMeuble(i.key).join(' ')) })),
+  }));
+  const suite: { famille: F; trouves: CatalogItem[] }[] = [];
+  for (let rang = 0; rang <= 3; rang++) {
+    for (const { famille, trouves } of classes) {
+      const siens = trouves.filter((t) => t.rang === rang).map((t) => t.i);
+      if (siens.length === 0) continue;
+      const avant = suite[suite.length - 1];
+      if (avant?.famille === famille) avant.trouves.push(...siens);
+      else suite.push({ famille, trouves: siens });
+    }
+  }
+  return suite;
 }
 
 /**
@@ -840,6 +917,10 @@ export function FurnitureSheet({
     ).filter((i) => matchItem(i, quete, famillesDuMeuble(i.key).join(' '))),
   })).filter((r) => r.trouves.length > 0), [quete, familleChoisie, plaqueEnTete]);
   const enVue = resultats.filter((r) => !familleChoisie || r.famille.name === familleChoisie);
+  const classes = React.useMemo(
+    () => (quete.trim() ? rangerLaRecherche(resultats.filter((r) => !familleChoisie || r.famille.name === familleChoisie), quete) : []),
+    [resultats, familleChoisie, quete],
+  );
   /*
     LA FENÊTRE D'ABORD, LA SUITE JUSTE APRÈS : deux douzaines de tuiles, puis
     le reste par paquets entre deux images, pendant qu'on regarde les
@@ -855,10 +936,12 @@ export function FurnitureSheet({
   const derniers = quete.trim() || (familleChoisie && plaqueEnTete.includes(familleChoisie))
     ? []
     : figes.current.cles.map((k) => catalogItem(k)).filter((i): i is CatalogItem => !!i).slice(0, colonnes);
-  const montres = [
+  const montres: { cle: string; titre: string; trouves: CatalogItem[] }[] = quete.trim()
+    ? classes.map((r, i) => ({ cle: classes.findIndex((x) => x.famille === r.famille) === i ? r.famille.name : `${r.famille.name}/${i}`, titre: r.famille.name, trouves: r.trouves }))
+    : [
     ...(derniers.length > 0 ? [{ cle: 'derniers', titre: 'Derniers choix', trouves: derniers }] : []),
     ...enVue.flatMap((r) =>
-      familleChoisie && !quete.trim()
+      familleChoisie
         ? [
             // La plaque que la cuisine ouverte attend reste la première, hors des rayons du séjour.
             ...(r.trouves[0].key === 'plaque' ? [{ cle: 'plaque', titre: 'Cuisine', trouves: r.trouves.slice(0, 1) }] : []),

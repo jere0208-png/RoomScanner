@@ -215,6 +215,7 @@ describe('à l’écran', () => {
           onAligner={(m) => fait.push(`aligner:${m}`)}
           onRepartir={(a) => fait.push(`repartir:${a}`)}
           onNudge={(dx, dy) => fait.push(`nudge:${dx},${dy}`)}
+          onDupliquer={() => {}}
           onRetirer={() => fait.push('retirer')}
           onTerminer={() => fait.push('terminer')}
           onMenu={(m) => m.actions[0].onPress?.()}
@@ -245,6 +246,7 @@ describe('à l’écran', () => {
           onAligner={() => {}}
           onRepartir={() => {}}
           onNudge={() => {}}
+          onDupliquer={() => {}}
           onRetirer={() => {}}
           onTerminer={() => {}}
           onMenu={() => {}}

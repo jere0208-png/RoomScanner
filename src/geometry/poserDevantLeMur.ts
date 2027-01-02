@@ -7,7 +7,7 @@
 import type { ObjectData } from 'react-native-room-scan';
 import type { Pt } from './floorplan';
 import { duMeuble, objetSurLaFace, obstaclesPour, plafondA, placeLaPlusProche, poseSurLeMur, type Aimant, type FaceDePose, type Place, type Pose, type Repere } from './poserAuMur';
-import { gardeSaHauteur, lAttend, peutPorter, placeSur, porteurDe, posesSur, saPlaceSur, sePose } from './posesSurMeubles';
+import { lAttend, peutPorter, placeSur, porteurDe, quiAttendentSaCopie, saPlaceSur, seFixeAussi, sePose } from './posesSurMeubles';
 
 /** Le mur, et ce qu'il y a devant. */
 export interface Lieu {
@@ -26,9 +26,9 @@ const CONTRE = 0.3;
 /** Changer d'appui se mérite : sans cela, l'objet sauterait de l'un à l'autre au milieu du chemin (m). */
 const GARDE = 0.04;
 
-/** Ce qu'un meuble ou le sol porte toujours. Un micro-ondes à une hauteur choisie, une barre de son au mur gardent la leur. */
+/** Ce qu'un meuble ou le sol porte toujours. Un micro-ondes, une barre de son fixés au mur y glissent comme une étagère. */
 export const vaSurUnAppui = (o: ObjectData, objets: readonly ObjectData[], sol: number): boolean =>
-  sePose(o.modele) && !(gardeSaHauteur(o.modele) && o.transform[13] - o.height / 2 - sol > 0.05 && !porteurDe(o, objets, sol));
+  sePose(o.modele) && !(seFixeAussi(o.modele) && o.transform[13] - o.height / 2 - sol > 0.05 && !porteurDe(o, objets, sol));
 
 const loinDuNu = (f: FaceDePose, o: ObjectData) => (o.transform[12] - f.A.x) * f.nx + (o.transform[14] - f.A.z) * f.nz;
 /** De combien son dos s'écarte du mur. */
@@ -110,8 +110,9 @@ export function poserDevantLeMur(l: Lieu, o: ObjectData, voulu: Place, geste: { 
 }
 
 /**
- * SA COPIE : sur le meuble d'à côté qui l'attend et n'en a pas — l'autre chevet ; sinon
- * à côté de lui, sur le même ; sinon par terre ; sinon où il reste de la place.
+ * SA COPIE, comme sur le plan (voir `copieDUnObjetPose`) : sur le meuble libre de ce
+ * mur qui l'attend — l'autre chevet ; sinon juste à côté, sur le même meuble ou par
+ * terre ; sinon où il reste de la place. Toujours devant ce mur : on la voit.
  */
 export function doublerDevantLeMur(l: Lieu, o: ObjectData, copie: ObjectData): Appuye | null {
   const p = poseSurLeMur(l.face, o, l.sol);
@@ -122,11 +123,10 @@ export function doublerDevantLeMur(l: Lieu, o: ObjectData, copie: ObjectData): A
     const objet = surCeMeuble(l, m, copie, x, depuis);
     return objet && { objet, sur: m };
   };
-  const auMilieu = ({ m, r }: { m: ObjectData; r: Repere }) => sur(m, (r.x0 + r.x1) / 2, null);
-  const libre = ({ m }: { m: ObjectData }) => lAttend(m, o) && !posesSur(m, l.objets, l.sol).some((x) => x.modele === o.modele);
-  const premier = (liste: typeof autres): Appuye | null => {
-    for (const a of liste) {
-      const la = auMilieu(a);
+  const premier = (liste: readonly ObjectData[]): Appuye | null => {
+    for (const m of liste) {
+      const { r } = autres.find((x) => x.m.id === m.id)!;
+      const la = sur(m, (r.x0 + r.x1) / 2, null);
       if (la) return la;
     }
     return null;
@@ -135,5 +135,11 @@ export function doublerDevantLeMur(l: Lieu, o: ObjectData, copie: ObjectData): A
     const objet = auPiedDuMur(l, copie, p.x + p.w + 0.04);
     return objet && { objet, sur: null };
   };
-  return premier(autres.filter(libre)) ?? (sous && sur(sous, p.x + p.w + 0.04, sous)) ?? parTerre() ?? premier(autres);
+  const meubles = autres.map(({ m }) => m);
+  return (
+    premier(quiAttendentSaCopie(o, meubles, l.objets, l.sol)) ??
+    (sous && sur(sous, p.x + p.w + 0.04, sous)) ??
+    parTerre() ??
+    premier([...meubles].sort((a, b) => Number(lAttend(b, o)) - Number(lAttend(a, o))))
+  );
 }

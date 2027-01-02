@@ -3171,17 +3171,18 @@ export function ResultScreen() {
    */
   const dernierMeuble = useRef<string | null>(null);
   /*
-    LE PLAN À L'ÉCRAN, mesuré quand le catalogue s'ouvre : la réponse arrive une
+    LE PLAN À L'ÉCRAN, mesuré quand le catalogue s'ouvre ou qu'un meuble est choisi : la réponse arrive une
     image plus tard, et un appui sur un meuble n'attend pas. Rien ne bouge
     dessous tant qu'il est ouvert.
   */
   const cadreVu = useRef<CadreEcran | null>(null);
+  const aRegarder = catalogue || !!selectedObjectId || !!meublesChoisis;
   useEffect(() => {
-    if (!catalogue) return;
+    if (!aRegarder) return;
     viseurPlan.current?.mesurer((c) => {
       cadreVu.current = c;
     });
-  }, [catalogue]);
+  }, [aRegarder]);
   /** Ce qu'on range en quittant l'édition. */
   const rangerLEdition = useCallback(() => {
     setSelectedWallId(null);
@@ -3202,6 +3203,17 @@ export function ResultScreen() {
   };
   /** Ce meuble se voit-il ? Le vase du séjour partait sur une table hors de l'écran. */
   const sousLesYeux = (m: ObjectData) => seVoit(coinsDuMeuble(m), planVu());
+
+  /** La copie se voit : sans place sous les yeux, le plan se recadre, et l'on ne la cherche pas. */
+  const montrerLaCopie = (ids: string[]) => {
+    const copies = useScanStore.getState().objects.filter((o) => ids.includes(o.id));
+    if (!copies.every(sousLesYeux)) useRecadrage.getState().recadrer?.();
+    haptic('succes');
+  };
+  const sansPlacePourLaCopie = (texte: string) => {
+    haptic('alerte');
+    astuce(texte, { icone: 'dupliquer' });
+  };
 
   /**
    * Pose un meuble à un point du plan, puis le sélectionne : un meuble
@@ -7828,14 +7840,14 @@ export function ResultScreen() {
                         }),
                     geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, () => {
                       const avant = useScanStore.getState().objects;
-                      const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id);
-                      if (!copie) return;
+                      const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id, sousLesYeux);
+                      if (!copie) return sansPlacePourLaCopie('Pas la place pour une copie dans cette pièce.');
                       // Une table se copie avec ses chaises : sans elles, on les cherchait.
-                      if (tableeDe(selectedObject, avant) && useScanStore.getState().objects.length === avant.length + 1) {
+                      if (tableeDe(selectedObject, avant) && !useScanStore.getState().objects.some((o) => o.category === 'chair' && !avant.some((x) => x.id === o.id))) {
                         astuce('Pas la place pour les chaises : copie faite sans elles.', { icone: 'dupliquer' });
                       }
                       setSelectedObjectId(copie);
-                      haptic('succes');
+                      montrerLaCopie([copie]);
                     }),
                     geste('Choisir plusieurs meubles', 'Choisir\nplusieurs', SOLAIRES.selection, () => {
                       setMeublesChoisis(avecSesChaises(selectedObject.id, useScanStore.getState().objects));
@@ -8102,6 +8114,13 @@ export function ResultScreen() {
               useScanStore
                 .getState()
                 .deplacerMeubles(meublesChoisis, (dx * c - dy * s) * PAS, (dx * s + dy * c) * PAS, { ranger: true });
+            }}
+            onDupliquer={() => {
+              const copies = useScanStore.getState().dupliquerMeubles(meublesChoisis, sousLesYeux);
+              if (copies.length === 0) return sansPlacePourLaCopie('Pas la place pour une copie dans cette pièce.');
+              const tous = useScanStore.getState().objects;
+              setMeublesChoisis([...new Set(copies.flatMap((id) => avecSesChaises(id, tous)))]);
+              montrerLaCopie(copies);
             }}
             onRetirer={() => {
               retirerDesMeubles(meublesChoisis, () => useScanStore.getState().retirerLesMeubles(meublesChoisis));
