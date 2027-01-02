@@ -184,13 +184,13 @@ export function AddRoomSheet({
             () => ajouter(),
           )}
           <View style={{ marginTop: 10 }}>
-            <Text style={styles.modalSubtitle}>Nom</Text>
+            <Text style={styles.modalSubtitle}>Nom (facultatif)</Text>
             <TextInput
               style={styles.modalInput}
               accessibilityLabel="Nom de la pièce"
               value={nom}
               onChangeText={setNom}
-              placeholder="Chambre, cuisine… (facultatif)"
+              placeholder="Chambre, cuisine…"
               placeholderTextColor={c.inkFaint}
               autoCapitalize="sentences"
               returnKeyType="done"

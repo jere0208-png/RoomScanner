@@ -210,8 +210,7 @@ export function SignInScreen() {
         <Text accessibilityRole="header" style={s.titre} maxFontSizeMultiplier={PLAFOND_TITRE}>EchoPlan</Text>
         {!serre && (
           <Text style={s.sousTitre} maxFontSizeMultiplier={1.6}>
-            Scannez un logement, repartez avec le plan, ses mesures et la 3D — puis
-            entrez dedans.
+            {'Scannez un logement, repartez avec le plan, ses mesures et la 3D — puis entrez\u00A0dedans.'}
           </Text>
         )}
       </View>
@@ -366,7 +365,7 @@ export function SignInScreen() {
       {!serre && (
         <Text style={s.mentions} maxFontSizeMultiplier={1.6}>
           Scanner et dessiner, c’est gratuit et sans limite.{'\n'}
-          L’abonnement Pro envoie vos plans et les garde en ligne.
+          {'L’abonnement Pro envoie vos plans et les garde\u00A0en\u00A0ligne.'}
         </Text>
       )}
       </ScrollView>

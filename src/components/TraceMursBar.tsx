@@ -116,7 +116,7 @@ export function TraceMursBar({
       */}
       <View style={styles.bandeauEntete}>
         <View style={styles.bandeauTexte}>
-          <Text style={[styles.bandeauTitre, local.titre]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          <Text style={[styles.bandeauTitre, local.titre]} numberOfLines={3}>
             Tracer des murs
           </Text>
         </View>
