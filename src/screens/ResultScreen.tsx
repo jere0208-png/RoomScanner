@@ -10042,7 +10042,7 @@ export function ResultScreen() {
         visible={existantOuvert}
         existant={existant}
         onClose={() => setExistantOuvert(false)}
-        onAjouter={(d) => useScanStore.getState().ajouterDepart(d)}
+        onAjouter={(d, coffret) => useScanStore.getState().ajouterDepart(d, coffret)}
         onModifier={(id, champs) =>
           useScanStore.getState().modifierDepart(id, champs)
         }
@@ -10051,7 +10051,9 @@ export function ResultScreen() {
         onVider={() => useScanStore.getState().viderLeTableau()}
         onConfirmerReleve={() => useScanStore.getState().confirmerLeReleve()}
         onRetirerRangee={(k) => useScanStore.getState().retirerLaRangee(k)}
-        onDeplacer={(id, vers) => useScanStore.getState().deplacerDepart(id, vers)}
+        onDeplacer={(id, vers, coffret) => useScanStore.getState().deplacerDepart(id, vers, coffret)}
+        onLargeur={(p) => useScanStore.getState().elargirLeTableau(p)}
+        onAnnuler={() => useScanStore.getState().undo()}
         surLePlan={
           tableauDuPlan
             ? { piece: rooms.find((r) => r.id === placement.get(tableauDuPlan.id))?.name }

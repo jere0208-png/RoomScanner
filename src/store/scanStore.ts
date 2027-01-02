@@ -40,7 +40,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { noterCoteRetapee } from '../diagnostic/cotesRetapees';
 import { pasDeGeste } from './geste';
 import { catalogueDesPlans, deposerPlan, reprendrePlan, type Identite, retirerPlan } from '../net/coffrePlans';
-import { implanter, rattacher, sansLaRangee, type DepartExistant, type TableauExistant } from '../geometry/existant';
+import { enRangeesDe, implanter, rattacher, sansLaRangee, type DepartExistant, type TableauExistant } from '../geometry/existant';
 import { rendreLesReperes, reperesLus, type Reperes } from '../geometry/reperes';
 import { reperesDuPlan } from '../geometry/tableauFini';
 import { plafondDeLaPiece, solReleveDe, type PlafondDeLaPiece } from '../geometry/fichePiece';
@@ -4713,12 +4713,15 @@ export interface ScanState {
   /** Un document part : ses numéros ne changent plus. */
   ecrireLesReperes: () => void;
   /** Note un départ de plus sur le rail ; rend son identifiant. */
-  ajouterDepart: (d: Omit<DepartExistant, 'id'>) => string;
+  /** `coffret` : la rangée ou la largeur qu'il a fallu ajouter pour lui (voir `placeAuTableau`), dans le même « Annuler ». */
+  ajouterDepart: (d: Omit<DepartExistant, 'id'>, coffret?: { rangees?: number; parRangee?: number }) => string;
   /** Corrige un départ déjà noté. */
   modifierDepart: (id: string, champs: Partial<DepartExistant>) => void;
   retirerDepart: (id: string) => void;
   /** Décrit le contenant : rangées, modules par rangée, note libre. */
   decrireTableau: (t: Partial<Omit<TableauExistant, 'departs'>>) => void;
+  /** Le coffret change de largeur : ce qui n'y tient plus passe à la rangée suivante. Rend combien, ou `null`. */
+  elargirLeTableau: (parRangee: number) => number | null;
   /**
    * CONSTITUE LE TABLEAU D'APRÈS CELUI QU'ON VOYAIT — relevé du patron : la
    * feuille d'édition s'ouvrait vide quand la 3D montrait le tableau que le
@@ -4738,7 +4741,7 @@ export interface ScanState {
    * Déplace un organe sur le rail : d'une place à gauche ou à droite dans sa
    * rangée (`pas`), ou dans une autre rangée, à la suite de ce qui y est.
    */
-  deplacerDepart: (id: string, vers: { pas?: -1 | 1; rangee?: number }) => void;
+  deplacerDepart: (id: string, vers: { pas?: -1 | 1; rangee?: number }, coffret?: { rangees?: number; parRangee?: number }) => void;
   /** Change d'étage. */
   allerAuNiveau: (n: number) => void;
   /** Arme le prochain scan pour cet étage ; `null` désarme. */
@@ -14134,6 +14137,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Une longueur ne se reporte pas : la pièce neuve s'est calée sur les murs mesurés. On le dit.
       if (mursDeplaces(rendu, jeu.walls, repere)) {
         astuce('Ce scan a remesuré les murs que vous aviez corrigés. Vérifiez-les.', { icone: 'cotes' });
+          ...coffret,
       }
       // Sur le disque tout de suite : voir `finalizeEtage`.
       get().ecrireBrouillon();
@@ -14148,7 +14152,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       quand on ouvre l'application.
     */
 
-    ajouterDepart: (d) => {
+    ajouterDepart: (d, coffret) => {
       const id = numeroNeuf('dep');
       const ex = get().existant;
       // Chaque retouche du tableau est un point de reprise : l'instantané
@@ -14190,10 +14194,20 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    deplacerDepart: (id, vers) => {
-      const ex = get().existant;
-      if (!ex) return;
+    deplacerDepart: (id, vers, coffret) => {
+      const avant = get().existant;
+      if (!avant) return;
+      const ex = { ...avant, ...coffret };
       const ici = ex.departs.find((d) => d.id === id);
+    elargirLeTableau: (parRangee) => {
+      const ex = get().existant ?? { departs: [] };
+      const la = enRangeesDe(ex, parRangee);
+      if (!la) return null;
+      pushHistory('decrireTableau:');
+      set({ existant: rangerLeTableau(la.tableau), dirty: true });
+      return la.passes;
+    },
+
       if (!ici) return;
       let departs = ex.departs;
       if (typeof vers.rangee === 'number' && vers.rangee !== ici.rangee) {

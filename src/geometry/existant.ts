@@ -313,6 +313,75 @@ export function sansLaRangee<T extends TableauExistant>(t: T, k: number): T {
   };
 }
 
+/** Les coffrets qui se vendent : quatre rangées au plus, de treize ou de dix-huit modules. */
+export const RANGEES_DU_COMMERCE = 4;
+export const LARGEURS_DU_COMMERCE: readonly number[] = [13, 18];
+/** Deux coffrets l'un sous l'autre : plus aucun logement n'en demande davantage. */
+export const RANGEES_TOTALES = 2 * RANGEES_DU_COMMERCE;
+
+/** Où va l'organe qu'on clipse, et le coffret qu'il lui faut. `mot` : ce que l'app a changé pour lui, à dire. */
+export interface PlaceAuTableau {
+  rangee: number;
+  rangees: number;
+  parRangee: number;
+  mot: string | null;
+}
+
+/**
+ * IL Y A TOUJOURS UNE PLACE (règle du patron, 02/01/2027 : « on va au plus
+ * logique »). « Le tableau est plein : ajoutez une rangée » laissait faire à la
+ * main ce que l'app savait. La rangée montrée, sinon la suivante qui a la place,
+ * sinon celles du dessus ; sinon une rangée de plus ; et quand il y en aurait
+ * plus qu'un coffret du commerce n'en a, le coffret plus large, puis un second.
+ * `vers` : il descend ou il monte, on ne cherche que de ce côté.
+ */
+export function placeAuTableau(impl: Implantation, largeur: number, visee: number | null, vers?: 'bas' | 'haut'): PlaceAuTableau | null {
+  const la = (rangee: number, mot: string | null, rangees = impl.rangees, parRangee = impl.parRangee): PlaceAuTableau => ({ rangee, rangees, parRangee, mot });
+  const de = visee ?? 0;
+  const tient = (r: number) => (impl.libres[r] ?? 0) >= largeur;
+  if (tient(de)) return la(de, null);
+  const dessous = impl.libres.map((_, r) => r).filter((r) => r > de);
+  const dessus = impl.libres.map((_, r) => r).filter((r) => r < de);
+  const libre = (vers === 'haut' ? [...dessus].reverse() : vers === 'bas' ? dessous : [...dessous, ...dessus]).find(tient);
+  if (libre !== undefined) return la(libre, `Posé en rangée ${libre + 1}, faute de place.`);
+  if (vers === 'haut') return null;
+  const neuve = impl.rangees + 1;
+  if (neuve <= RANGEES_DU_COMMERCE) return la(neuve - 1, `Rangée ${neuve} ajoutée, faute de place.`, neuve);
+  const large = LARGEURS_DU_COMMERCE.find((p) => p > impl.parRangee && impl.rangees <= RANGEES_DU_COMMERCE);
+  if (large) {
+    const plus = large - impl.parRangee;
+    const r = [de, ...dessous, ...dessus].find((k) => (impl.libres[k] ?? 0) + plus >= largeur);
+    if (r !== undefined) return la(r, `Coffret plus large, faute de place\u00a0: ${large} modules par rangée.`, impl.rangees, large);
+  }
+  if (neuve > RANGEES_TOTALES) return null;
+  return la(neuve - 1, neuve === RANGEES_DU_COMMERCE + 1 ? `Second coffret ajouté, faute de place\u00a0: rangée ${neuve}.` : `Rangée ${neuve} ajoutée, faute de place.`, neuve);
+}
+
+/**
+ * LE MÊME TABLEAU DANS UN COFFRET D'UNE AUTRE LARGEUR : chaque organe garde sa
+ * rangée ; ce qui n'y tient plus ouvre la suivante, sans changer l'ordre de
+ * lecture, donc chaque départ reste sous son différentiel. `passes` : combien ont
+ * changé de rangée. `null` : il en faudrait plus que deux coffrets.
+ */
+export function enRangeesDe<T extends TableauExistant>(t: T, parRangee: number): { tableau: T; passes: number } | null {
+  const impl = implanter(t);
+  const rangeeDe = new Map<string, number>();
+  let r = 0;
+  let rempli = 0;
+  let passes = 0;
+  for (const m of [...impl.modules].sort((a, b) => a.rangee - b.rangee || a.debut - b.debut)) {
+    if (m.rangee > r) [r, rempli] = [m.rangee, 0];
+    if (rempli + m.largeur > parRangee) [r, rempli] = [r + 1, 0];
+    rempli += m.largeur;
+    rangeeDe.set(m.depart.id, r);
+    if (r !== m.rangee) passes += 1;
+  }
+  const rangees = Math.max(impl.rangees, r + 1);
+  if (rangees > RANGEES_TOTALES) return null;
+  const ordre = [...t.departs].sort((a, b) => (rangeeDe.get(a.id) ?? 99) - (rangeeDe.get(b.id) ?? 99));
+  return { passes, tableau: { ...t, rangees, parRangee, departs: ordre.map((d) => (rangeeDe.has(d.id) ? { ...d, rangee: rangeeDe.get(d.id)! } : d)) } };
+}
+
 /** Les organes qu'un différentiel peut avoir sous lui. */
 const PROTEGEABLE = new Set<Organe>(['disjoncteur', 'fusible', 'contacteur', 'telerupteur', 'autre']);
 
