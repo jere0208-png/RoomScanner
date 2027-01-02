@@ -18,7 +18,7 @@ export function lireCote(texte: string): { valeur: number; unite: 'm' | 'cm' | '
     telle quelle était refusée. Ce qui suit le « m » se lit comme des
     décimales : « 3m2 » 3,20, « 3m05 » 3,05, « 3m405 » 3,405.
   */
-  const mEtCm = /^(\d+)\s*m\s*(\d{1,3})$/.exec(t);
+  const mEtCm = /^(\d+)\s*m\s*(\d{1,3})(?:\s*cm)?$/.exec(t);
   if (mEtCm) {
     return { valeur: Number(`${mEtCm[1]}.${mEtCm[2]}`), unite: 'm', decimal: true };
   }

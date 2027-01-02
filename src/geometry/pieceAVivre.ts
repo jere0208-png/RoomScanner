@@ -19,6 +19,7 @@ import { solDesMurs, hauteurDeLaPiece, type Pt, type RoomPart, type WallSeg } fr
 import { modeleVu, type RoomKind } from './furniture';
 import type { IdeeDeMeubles, MeubleDIdee, PieceAVivre, UsageDeMeubles } from './ideesDeMeubles';
 import { equipeeEnCuisine, estCuisine, roomUse } from './nfc15100';
+import { passageDuMeuble } from './passage';
 import { pieceAMeubler } from './pieceAMeubler';
 import { sAdosse } from './niche';
 import type { MeublePose } from './poseMeubles';
@@ -31,6 +32,8 @@ export interface PlanAMeubler {
   rooms: { id: string; name: string; kind?: RoomKind | null; wallIds?: string[]; hauteur?: number }[];
   parts: RoomPart[];
   objects: ObjectData[];
+  /** Ce plan est celui d'un étage : la cuisine peut être à un autre. */
+  cuisineAuxAutresEtages?: boolean;
 }
 
 /** Ce qu'une idée retire et pose, en un seul geste. */
@@ -105,6 +108,21 @@ function dosAuMur(m: MeublePose, contour: Pt[]): MeublePose {
   return jour(-1) < 0.3 && jour(1) > 0.5 ? { ...m, yaw: m.yaw + Math.PI } : m;
 }
 
+/** Les portes, jusqu'à cette pièce : le juge est celui de la fiche du meuble. Une réponse par article, gardée. */
+function parLesPortes(plan: PlanAMeubler, roomId: string, contour: Pt[]): PieceAVivre['passe'] {
+  const dits = new Map<string, boolean>();
+  const transform = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, contour[0].x, 0, contour[0].z, 1];
+  const nu = { walls: plan.walls, openings: plan.openings, rooms: plan.rooms };
+  return (a) => {
+    let oui = dits.get(a.cle);
+    if (oui === undefined) {
+      oui = passageDuMeuble({ id: 'essai', category: a.category, modele: a.cle, width: a.width, depth: a.depth, height: a.height, roomId, transform } as ObjectData, nu)?.ok !== false;
+      dits.set(a.cle, oui);
+    }
+    return oui;
+  };
+}
+
 export interface PieceLue {
   piece: PieceAVivre;
   /** Ceux qui s'en vont si on pose une idée. */
@@ -132,15 +150,19 @@ export function lirePieceAVivre(plan: PlanAMeubler, roomId: string, garder = tru
   const ailleurs = (oui: (nom: string, kind: RoomKind | null | undefined, outline?: { x: number; z: number }[]) => boolean) =>
     plan.rooms.some((r) => r.id !== roomId && oui(r.name, r.kind, pieces.find((p) => p.id === r.id)?.outline));
   const contient = (cle: RegExp, cat: string) => plan.objects.some((o) => !dedans.includes(o) && (cle.test(o.modele ?? '') || o.category === cat));
-  const cuisineAilleurs = ailleurs((n, k, out) => estCuisine(n, k) || equipeeEnCuisine(out, plan.objects));
+  const cuisineAilleurs = !!plan.cuisineAuxAutresEtages || ailleurs((n, k, out) => estCuisine(n, k) || equipeeEnCuisine(out, plan.objects));
+  // « Pièce principale » s'écrit avec son accent, et c'est le nom que l'app propose au studio.
+  const cuisineOuverte = usage === 'sejour' && (estCuisine(room.name, room.kind) || (/studio|loft|pi[eè]ce (de vie|principale)/i.test(room.name.normalize('NFC')) && !cuisineAilleurs));
   return {
     piece: {
       ...lue,
       meubles: lue.meubles.map((m) => dosAuMur(m, lue.contour)),
       usage,
+      passe: parLesPortes(plan, roomId, lue.contour),
       // Sous une pente, on meuble pour le mur le plus bas : rien ne se cogne.
       hauteur: usage === 'exterieur' ? 9 : Math.min(h, ...murs.map((w) => w.height).filter((x) => x > 1)),
-      cuisineOuverte: usage === 'sejour' && (estCuisine(room.name, room.kind) || (/studio|loft|piece (de vie|principale)/i.test(room.name) && !cuisineAilleurs)),
+      cuisineOuverte,
+      cuisineAussi: usage === 'sejour' && !cuisineOuverte && !cuisineAilleurs,
       dormirIci: usage === 'sejour' && plan.rooms.length > 1 && !ailleurs((n, k) => roomUse(n, k) === 'chambre') && !contient(/^lit/, 'bed') && !ailleurs((n, k) => roomUse(n, k) === 'autre' && !/dressing|buanderie|cellier|garage|placard|local|cave/i.test(n)),
       wcAilleurs: ailleurs((n, k) => roomUse(n, k) === 'wc') || contient(/^wc/, 'toilet'),
       lingeAilleurs: ailleurs((n) => /buanderie|cellier|lingerie/i.test(n)) || contient(/^(ll|colonneLinge)$/, 'washer'),
@@ -148,6 +170,17 @@ export function lirePieceAVivre(plan: PlanAMeubler, roomId: string, garder = tru
     partent: [...partent].map((o) => o.id),
     siens: siens.length,
   };
+}
+
+/**
+ * SUR QUELLE PIÈCE S'OUVRENT LES IDÉES : celle d'où l'on vient, sinon la première
+ * encore vide — c'est elle qu'on n'a pas meublée.
+ */
+export function pieceDesIdees(plan: PlanAMeubler, ids: readonly string[], dOu: string | null | undefined): string {
+  if (dOu && ids.includes(dOu)) return dOu;
+  const pieces = plan.parts.map((p) => ({ id: p.roomId, outline: p.surface?.pts }));
+  const vide = (id: string) => meublesDeLaPiece(plan.objects, { id, outline: pieces.find((p) => p.id === id)?.outline }, pieces).length === 0;
+  return ids.find(vide) ?? ids[0];
 }
 
 /** L'objet du plan, à la place que l'idée lui a trouvée. */

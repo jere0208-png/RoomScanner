@@ -248,6 +248,8 @@ const DEHORS = '__dehors__';
 const REPRISE_PORTE = 0.06;
 /** Ce qui se livre en kit : monté, il ne passe pas — on le monte sur place. */
 const EN_KIT = /bed|storage|table/i;
+/** Les meubles que le catalogue range avec leur cuve ou leur feu : le caisson se monte sur place, comme ses voisins. */
+const MEUBLES_EN_KIT = /^(evier|plaque|fourBas|meubleVasque|doubleVasque)/;
 /**
  * Ce qui se bâtit sur place, se livre en pièces ou plié, ou n'entre jamais
  * dans le logement : une voiture « ne passe pas par la porte » n'apprend rien.
@@ -437,7 +439,7 @@ export function passageDuMeuble(
   */
   const modele = (objet as { modele?: string }).modele ?? '';
   const modulaire = /angle|meridienne/i.test(modele) || (/sofa/i.test(objet.category ?? '') && objet.width > 2.4 && objet.depth > 1.2);
-  const kit = EN_KIT.test(objet.category ?? '') || modulaire;
+  const kit = EN_KIT.test(objet.category ?? '') || MEUBLES_EN_KIT.test(modele) || modulaire;
   if (kit) {
     return {
       ok: true,

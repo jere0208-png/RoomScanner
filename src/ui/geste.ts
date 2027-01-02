@@ -82,6 +82,39 @@ export function creerSeuil(seuil = GLISSEMENT_MIN) {
 }
 
 /**
+ * CE QU'ON A DÉJÀ EN MAIN SE RÈGLE À PETITS PAS (points, ms).
+ *
+ * Un débutant approche sa table du mur, huit points : rien ne bouge, et la fiche
+ * se ferme, puisque sous dix points tout est un appui. Ce qui est choisi, on ne
+ * le vise plus, on le déplace : six points suffisent, pourvu que le doigt y ait
+ * mis le temps d'un geste — un appui est déjà levé. Entre quatre points et le
+ * déplacement, ce n'est ni l'un ni l'autre : rien ne bouge, et rien ne se ferme.
+ */
+export const GLISSE_EN_MAIN = 6;
+export const APPUI_MAX_MS = 180;
+const HESITE = 4;
+
+/** Le verrou d'une poignée : comme `creerSeuil`, et plus fin dès que le geste prend son temps. */
+export function creerPrise() {
+  const franc = creerSeuil();
+  let depuis = 0;
+  let ouvert = false;
+  return {
+    reprendre() {
+      franc.reprendre();
+      ouvert = false;
+      depuis = Date.now();
+    },
+    franchi(dx: number, dy: number) {
+      if (!ouvert) ouvert = franc.franchi(dx, dy) || (estUnGlissement(dx, dy, GLISSE_EN_MAIN) && Date.now() - depuis >= APPUI_MAX_MS);
+      return ouvert;
+    },
+    /** Il a bougé plus qu'un appui : ce qu'on tient reste choisi. */
+    hesite: (dx: number, dy: number) => ouvert || estUnGlissement(dx, dy, HESITE),
+  };
+}
+
+/**
  * CE QUE DEUX DOIGTS DOIVENT VRILLER AVANT QUE LE PLAN TOURNE (radians).
  *
  * Accepté par le patron : pincer pour zoomer ne fait plus tourner le plan. Une

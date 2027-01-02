@@ -14,7 +14,7 @@ import type { WallSeg } from '../geometry/floorplan';
 import { useScanStore } from '../store/scanStore';
 import type { Palette } from '../theme';
 import type { CadrageEcran } from '../ui/feuilleDuPlan';
-import { creerSeuil } from '../ui/geste';
+import { creerPrise } from '../ui/geste';
 import { haptic, releaseHaptic } from '../ui/haptic';
 import { GROUPE_MUET, LigneAViser, RondAViser, TraceAViser } from './SurLaFeuille';
 
@@ -114,7 +114,7 @@ export function PoigneeDApplique({ f, wall, center, rayon, mapping }: {
   const vif = useRef({ f, wall, mapping });
   vif.current = { f, wall, mapping };
   const depart = useRef(0);
-  const seuil = useRef(creerSeuil()).current;
+  const seuil = useRef(creerPrise()).current;
   const pan = useMemo(
     () =>
       PanResponder.create({

@@ -14,11 +14,23 @@ import { lireCote as lireUneCote } from '../geometry/lireCote';
 
 const ZERO = /^\s*0+(?:[.,]0*)?\s*(?:m|cm|mm)?\s*$/i;
 
-/** Une cote d'un champ EN MÈTRES (m). null : illisible. */
-export function lireMetres(texte: string, { zero = false }: { zero?: boolean } = {}): number | null {
-  if (zero && ZERO.test(texte)) return 0;
+/**
+ * Une cote d'un champ EN MÈTRES (m). null : illisible.
+ *
+ * AVEC LES BORNES DU CHAMP, « 900 » pour une pièce se lit 9,00 m : sans unité, trop
+ * grand pour des mètres, et une seule autre lecture tient. Deux lectures
+ * (« 1200 » : 12,00 ou 1,20 ; « 41 » : peut-être 4,1) : on demande, comme avant.
+ */
+export function lireMetres(texte: string, bornes: Partial<BornesDeCote> = {}): number | null {
+  if (bornes.zero && ZERO.test(texte)) return 0;
   const lu = lireUneCote(texte);
   if (!lu) return null;
+  if (lu.unite === null && !lu.decimal && bornes.max !== undefined && lu.valeur > bornes.max) {
+    const [cm, virgule] = [100, 10].map((d) => tientDans(lu.valeur / d, bornes));
+    // Personne ne dit « 900 » pour quatre-vingt-dix centimètres de pièce : les millimètres ont quatre chiffres.
+    const mm = lu.valeur >= 1000 && tientDans(lu.valeur / 1000, bornes);
+    if (cm !== mm && !virgule) return lu.valeur / (cm ? 100 : 1000);
+  }
   if (lu.unite === 'cm') return lu.valeur / 100;
   if (lu.unite === 'mm') return lu.valeur / 1000;
   return lu.valeur;
@@ -78,6 +90,10 @@ export interface BornesDeCote {
   plausible?: number;
 }
 
+/** Une lecture plausible : dans les bornes, et pas « inhabituelle ». */
+const tientDans = (x: number, b: Partial<BornesDeCote>) =>
+  x >= Math.max(b.min ?? 0, b.plausible ?? 0) && x <= (b.douteux ?? b.max ?? Infinity);
+
 const enM = (v: number) => `${v.toFixed(2).replace('.', ',')} m`;
 const champ = (v: number) => v.toFixed(2).replace('.', ',');
 
@@ -124,17 +140,17 @@ export const verifierCentimetres =
 /**
  * La faute d'une cote tapée en mètres, dite en clair — ou rien.
  *
- * LES CENTIMÈTRES ET LES VIRGULES OUBLIÉES SE RECONNAISSENT : « 410 » pour
- * une pièce, c'est 4,10 m tapé en centimètres ; « 41 », une virgule
- * oubliée. On propose la bonne lecture, on ne la fait pas à la place de
- * celui qui tape.
+ * LES CENTIMÈTRES SE LISENT, LES VIRGULES OUBLIÉES SE RECONNAISSENT : « 410 »
+ * pour une pièce, c'est 4,10 m, et rien d'autre (voir `lireMetres`) ; « 41 »,
+ * peut-être une virgule oubliée : on propose la bonne lecture, on ne la fait
+ * pas à la place de celui qui tape.
  */
 export function fauteDeMetres(texte: string, quoi: string, bornes: BornesDeCote): FauteDeCote | null {
   // « 0 » se lit très bien : c'est seulement trop peu (revue « Hugo »).
   if (!bornes.zero && ZERO.test(texte)) {
     return { message: `${quoi} : 0,00 m, c'est trop peu ${bornes.pour ?? ''}.`.replace(' .', '.') };
   }
-  const v = lireMetres(texte, { zero: bornes.zero });
+  const v = lireMetres(texte, bornes);
   if (!texte.trim() || v === null) {
     return {
       message: texte.trim()
@@ -142,12 +158,10 @@ export function fauteDeMetres(texte: string, quoi: string, bornes: BornesDeCote)
         : `${quoi} : tapez une mesure en mètres, par exemple 3,60.`,
     };
   }
-  const plafond = bornes.douteux ?? bornes.max;
-  const dansLesBornes = (x: number) => x >= Math.max(bornes.min, bornes.plausible ?? 0) && x <= plafond;
   const lu = lireUneCote(texte);
   // Un entier sans unité, trop grand : des centimètres, des millimètres, ou une virgule oubliée.
   const probable =
-    lu && lu.unite === null && !lu.decimal ? [v / 100, v / 10, v / 1000].find(dansLesBornes) : undefined;
+    lu && lu.unite === null && !lu.decimal ? [v / 100, v / 10, v / 1000].find((x) => tientDans(x, bornes)) : undefined;
   if (v > bornes.max) {
     if (probable !== undefined) {
       return {

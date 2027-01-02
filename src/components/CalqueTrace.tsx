@@ -20,11 +20,11 @@ import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { GestureResponderEvent } from 'react-native';
 import { Circle, ClipPath, Defs, G, Line, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { epaisseurDe, pointOnSeg, type Pt, type WallSeg } from '../geometry/floorplan';
-import { aireSignee, boutTenu, lireLeGeste, longueurAuNu, MUR_TIRE_MIN_PX, PORTEE_AIMANT_PX, suitLeMur, viser, type DepartDuMur, type LectureDuGeste, type Repere, type Visee } from '../geometry/traceMurs';
+import { aireSignee, boutTenu, courseDUnMur, lireLeGeste, longueurAuNu, MUR_TIRE_MIN_PX, PORTEE_AIMANT_PX, suitLeMur, viser, type DepartDuMur, type LectureDuGeste, type Repere, type Visee } from '../geometry/traceMurs';
 import { plaqueDeCote } from '../geometry/cotes';
 import { useAstuce } from '../ui/astuce';
 import { CORPS_DES_COTES, lectureDuTrait } from '../ui/feuilleDuPlan';
-import { GLISSEMENT_MIN, placeDuDoigt, type PlaceDuDoigt } from '../ui/geste';
+import { APPUI_MAX_MS, GLISSEMENT_MIN, placeDuDoigt, type PlaceDuDoigt } from '../ui/geste';
 
 type Px = { x: number; y: number };
 
@@ -201,6 +201,7 @@ export const CalqueTrace = memo(function CalqueTrace({
   const [vu, setVu] = useState<{ doigt: Px; montre: boolean; lu: LectureDuGeste } | null>(null);
   /** Où le doigt s'est posé, et où il est : relus DANS LE CADRE à chaque fois, voir `lire`. */
   const pose = useRef<PlaceDuDoigt | null>(null);
+  const debut = useRef(0);
   const suivi = useRef<PlaceDuDoigt | null>(null);
   /** Il a glissé assez pour tirer un mur. Une fois vrai, vrai jusqu'au lâcher. */
   const tire = useRef(false);
@@ -245,8 +246,9 @@ export const CalqueTrace = memo(function CalqueTrace({
       ajoutait au doigt ce dont le cadre venait de se corriger.
     */
     const course = Math.hypot(b.nativeEvent.pageX - a.nativeEvent.pageX, b.nativeEvent.pageY - a.nativeEvent.pageY);
-    // Qui tient un bout du tracé tire dès qu'il glisse ; ailleurs, il en faut plus.
-    if (course > (boutTenu(depuis, coins, mapping.scale) ? GLISSEMENT_MIN : MUR_TIRE_MIN_PX)) tire.current = true;
+    // Qui tient un bout du tracé tire dès qu'il glisse ; ailleurs, il en faut plus, ou qu'il y mette le temps.
+    const assez = boutTenu(depuis, coins, mapping.scale) ? GLISSEMENT_MIN : Date.now() - debut.current < APPUI_MAX_MS ? MUR_TIRE_MIN_PX : courseDUnMur(mapping.scale);
+    if (course > assez) tire.current = true;
     const lu = lireLeGeste({
       pose: depuis,
       // Tant qu'on règle un départ, c'est LUI qu'on montre : lu sous le doigt, il
@@ -522,6 +524,7 @@ export const CalqueTrace = memo(function CalqueTrace({
           useAstuce.getState().retenir(true);
           pose.current = placeDuDoigt(e);
           suivi.current = pose.current;
+          debut.current = Date.now();
           attente.current = setTimeout(() => {
             tenu.current = true;
             setVu(lireRef.current());

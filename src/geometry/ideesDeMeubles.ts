@@ -26,12 +26,16 @@ export interface PieceAVivre extends PieceAMeubler {
   hauteur: number;
   /** La cuisine se fait dans cette pièce : séjour ouvert, studio. */
   cuisineOuverte?: boolean;
+  /** Un séjour, et pas de cuisine au logement : quelques idées en ont une, qui le disent. */
+  cuisineAussi?: boolean;
   /** Personne n'a de chambre ailleurs : il faut un lit ici. */
   dormirIci?: boolean;
   /** Un WC existe déjà dans une autre pièce. */
   wcAilleurs?: boolean;
   /** Le lave-linge a sa place ailleurs. */
   lingeAilleurs?: boolean;
+  /** Passe-t-il par les portes jusqu'ici ? Absent : on n'en sait rien, tout passe. */
+  passe?: (a: Article) => boolean;
 }
 
 /** `attributes` : ce que la 3D doit savoir de plus, le côté d'un canapé d'angle. */
@@ -538,6 +542,25 @@ interface Essai {
   part: number;
 }
 
+/*
+  L'APP NE POSE PAS CE QU'ELLE DIRA NE PAS PASSER. Un fauteuil de quatre-vingts
+  par une porte de quatre-vingt-trois : sa fiche le refusait aussitôt posé. À
+  défaut du modèle voulu, un frère qui entre, du plus grand au plus petit.
+*/
+const QUI_PASSE: Partial<Record<Role, string[]>> = {
+  canape: ['canapeModulable', 'meridienne'],
+  fauteuil: ['fauteuilScandinave', 'fauteuilBascule'],
+  plante: ['plante'],
+  sport: ['veloAppart'],
+};
+function choixQuiPassent(base: PieceAVivre, prog: Programme, e: Etape): string[] {
+  const entre = (cle: string) => base.passe?.(article(cle)) ?? true;
+  const oui = e.choix.filter(entre);
+  // Une idée qui nomme son meuble (« Canapé-lit ») ne le change pas contre un autre.
+  if (oui.length === e.choix.length || (prog.promet && (e.min ?? 0) > 0)) return oui;
+  return [...oui, ...(QUI_PASSE[e.role] ?? []).filter((cle) => !e.choix.includes(cle) && entre(cle))];
+}
+
 const combien = (meubles: MeublePose[], role: Role) => meubles.filter((m) => roleDe(m) === role).length;
 const DEFAUT_ADMIS = new Set<Role>(['table', 'lit', 'canape', 'bain', 'douche', 'vasque', 'wc', 'voiture', 'litEnfant', 'transat', 'jeu', 'armoire', 'bureau']);
 
@@ -578,6 +601,7 @@ function* essayer(base: PieceAVivre, aire: number, prog: Programme, rang: number
     if (aire < (e.de ?? 0)) continue;
     const voulu = e.n ?? 1;
     const min = e.min ?? 0;
+    const choix = choixQuiPassent(base, prog, e);
     const la = ici().meubles.filter((m) => roleDe(m) === e.role);
     const dejaLa = la.length;
     // « Canapé d'angle » n'en est pas un si c'est le canapé droit de la personne qui tient le rôle.
@@ -595,7 +619,7 @@ function* essayer(base: PieceAVivre, aire: number, prog: Programme, rang: number
       const p = ici();
       // D'abord sans rien à redire ; l'essentiel, lui, accepte une petite gêne.
       const essais: { m: MeublePose; gene: number; prix: number; rangDuChoix: number }[] = [];
-      for (const [rangDuChoix, cle] of e.choix.entries()) {
+      for (const [rangDuChoix, cle] of choix.entries()) {
         const a = article(cle);
         if (a.height + (a.base ?? 0) > base.hauteur - 0.02) continue;
         if (i >= min && !LEGERS.has(e.role) && occupe + (a.width * a.depth) / aire > plein) continue;
@@ -686,8 +710,9 @@ function cuisinesDe(piece: PieceAVivre, aire: number): MeublePose[][] {
   const seule = piece.usage === 'cuisine';
   // Dans un séjour, elle laisse la place de vivre.
   const max = seule ? 9 : Math.max(1.95, Math.sqrt(aire) * 0.75);
+  const entre = (l: string[]) => l.every((c) => piece.passe?.(article(c)) ?? true);
   const ligne = (r: number) => {
-    for (const l of RANGEES) {
+    for (const l of RANGEES.filter(entre)) {
       if (l.reduce((s, c) => s + article(c).width, 0) > max || l.some((c) => article(c).height > piece.hauteur - 0.02)) continue;
       const posee = poserLaRangee(piece, piece.hauteur, l, r);
       if (posee) return [posee];
@@ -695,7 +720,7 @@ function cuisinesDe(piece: PieceAVivre, aire: number): MeublePose[][] {
     return [];
   };
   const surDeux = () => {
-    for (const [a, b] of seule && piece.hauteur > 1.9 ? COUPEES : []) {
+    for (const [a, b] of seule && piece.hauteur > 1.9 ? COUPEES.filter(([x, y]) => entre(x) && entre(y)) : []) {
       const un1 = poserLaRangee(piece, piece.hauteur, a, 0);
       const deux = un1 && poserLaRangee({ ...piece, meubles: [...piece.meubles, ...un1] }, piece.hauteur, b, 0);
       if (un1 && deux) return [[...un1, ...deux]];
@@ -709,6 +734,8 @@ function cuisinesDe(piece: PieceAVivre, aire: number): MeublePose[][] {
 const COMPTE = (m: MeublePose) => !/^(plante|grandVase|tapis|tableau|affiche|grandeToile|triptyque)/.test(m.cle ?? '');
 /** En dessous, l'idée est trop maigre pour passer devant les autres. */
 const BIEN_GARNIE = 0.6;
+/** Combien d'idées d'un séjour reviennent avec une cuisine. */
+const AVEC_CUISINE = 2;
 
 /**
  * LES IDÉES D'UNE PIÈCE, UNE À UNE, la meilleure d'abord, toutes différentes et
@@ -726,11 +753,18 @@ export function* ideesUneAUne(piece: PieceAVivre): Generator<IdeeDeMeubles | nul
   const maigres: IdeeDeMeubles[] = [];
   const neuve = (i: IdeeDeMeubles) => !rendues.some((x) => pareilles(x.poses, i.poses));
   const progs = programmesDe(piece).filter((g) => aire >= (g.de ?? 0) && aire <= (g.a ?? 1e9) && (aFaire || !g.neuve)).sort((a, b) => (b.gout ?? 0) - (a.gout ?? 0));
-  for (const [rangDuProg, g] of progs.entries()) {
+  /*
+    LE SÉJOUR D'UN LOGEMENT SANS CUISINE garde ses idées ; les deux premières
+    reviennent, juste après, avec une cuisine. On ne l'impose pas : la cuisine
+    fermée n'est peut-être pas encore dessinée.
+  */
+  const ouvertes = piece.cuisineAussi && combien(piece.meubles, 'cuisine') === 0 ? cuisinesDe(piece, aire) : [];
+  const essais = progs.flatMap((g, i) => [{ g, rangDuProg: i, avec: cuisines, ouverte: false }, ...(i < AVEC_CUISINE && ouvertes.length ? [{ g, rangDuProg: i, avec: ouvertes, ouverte: true }] : [])]);
+  for (const { g, rangDuProg, avec, ouverte } of essais) {
     let mieux: Essai | null = null;
     // D'une idée à l'autre, la cuisine change de mur ; une autre sert si celle-ci ne laisse pas la place.
-    for (let i = 0; i < cuisines.length && !mieux; i++) {
-      const c = cuisines[((g.cuisine ?? rangDuProg) + i) % cuisines.length];
+    for (let i = 0; i < avec.length && !mieux; i++) {
+      const c = avec[((g.cuisine ?? rangDuProg) + i) % avec.length];
       for (const rang of [0, 1]) {
         const x = yield* essayer(piece, aire, g, rang, c);
         if (x && (!mieux || x.note > (mieux as Essai).note)) mieux = x;
@@ -740,7 +774,7 @@ export function* ideesUneAUne(piece: PieceAVivre): Generator<IdeeDeMeubles | nul
     }
     const e = mieux as Essai | null;
     if (!e || !e.poses.some(COMPTE)) continue;
-    const idee: IdeeDeMeubles = { id: g.famille, nom: g.nom, detail: detailDe(piece.meubles, e.poses, g.dit), poses: (e.poses as MeubleDIdee[]).map((m) => tourneDuBonCote(piece, m)), note: e.note };
+    const idee: IdeeDeMeubles = { id: ouverte ? `${g.famille}-cuisine` : g.famille, nom: ouverte ? `${g.nom}, avec cuisine` : g.nom, detail: detailDe(piece.meubles, e.poses, g.dit), poses: (e.poses as MeubleDIdee[]).map((m) => tourneDuBonCote(piece, m)), note: e.note };
     if (e.part < BIEN_GARNIE) { maigres.push(idee); continue; }
     if (!neuve(idee)) continue;
     rendues.push(idee);

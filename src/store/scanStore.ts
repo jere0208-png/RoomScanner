@@ -4402,7 +4402,7 @@ export interface ScanState {
   /** Choisit le sol d'une pièce. `null` le rend à la maquette. */
   setRoomSol: (roomId: string, cle: string | null) => void;
   /** Une ambiance : murs et sol de plusieurs pièces, en UN geste annulable. */
-  appliquerAmbiance: (roomIds: string[], peinture: string | null, sol: string | null) => void;
+  appliquerAmbiance: (roomIds: string[], peinture: string | null, sol: string | null, gardentLeurSol?: string[]) => void;
   /** Peint les murs de plusieurs pièces (« Tout le logement »), en UN geste annulable. */
   setPeintureDesPieces: (roomIds: string[], cle: string | null) => void;
   /** Pose le même sol sur plusieurs pièces, en UN geste annulable. */
@@ -8236,8 +8236,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       changent ensemble, et « Annuler » les rend ensemble (deux entrées par
       pièce, sinon : quatre appuis pour défaire une ambiance sur deux pièces).
     */
-    appliquerAmbiance: (roomIds, peinture, sol) => {
-      const suite = avecLAmbiance(get(), roomIds, peinture, sol);
+    appliquerAmbiance: (roomIds, peinture, sol, gardentLeurSol) => {
+      const suite = avecLAmbiance(get(), roomIds, peinture, sol, gardentLeurSol);
       if (!suite) return;
       pushHistory('ambiance');
       set({ ...suite, dirty: true });

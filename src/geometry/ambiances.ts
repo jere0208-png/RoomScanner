@@ -96,8 +96,11 @@ function ambianceDe(peinture: string | null | undefined, sol: string | null | un
 /** Ce qu'une ambiance pose sur un meuble : sa teinte, et celles de ses coussins. */
 export interface AccordDeMeuble { teinte: string; accent?: string; second?: string; bois?: string }
 
-const CUISINE = /^(meubleBas|meubleHaut|meubleAngle|ilot|colonneCuisine|etagereCuisine|evier|plaque|fourBas|colonneFour)/;
-const SALLE_D_EAU = /^(meubleVasque|doubleVasque|colonneSdb|armoireToilette|meubleWc)/;
+/** Et ce qui s'encastre derrière une façade : un lave-vaisselle resté en bois trouait la rangée recolorée. */
+const CUISINE = /^(meubleBas|meubleHaut|meubleAngle|ilot|colonneCuisine|etagereCuisine|evier|plaque|fourBas|colonneFour|lv|frigoEncastre)/;
+/** Ceux-là se voient tels quels : inox, verre ou émail. */
+const APPAREIL_NU = /^(hotte|microOndes|caveVin|frigo|congelateur)/;
+const SALLE_D_EAU = /^(meubleVasque|doubleVasque|laveMains|colonneSdb|armoireToilette|meubleWc)/;
 
 /**
  * LA TEINTE QU'UNE AMBIANCE DONNE À UN MEUBLE — `null` : elle n'y touche pas.
@@ -110,6 +113,9 @@ export function accordDuMeuble(o: Pick<ObjectData, 'category' | 'modele' | 'devi
   const bois = { bois: p.bois };
   if (/^(jardin|.*Jardin)/.test(m)) return null;
   if (CUISINE.test(m) || SALLE_D_EAU.test(m)) return { teinte: p.facade };
+  if (APPAREIL_NU.test(m)) return null;
+  // Relevé sans modèle, un lave-vaisselle se dessine intégré, et un four à hauteur de plan dans son meuble.
+  if (!m && (c === 'dishwasher' || (c === 'oven' && o.height >= 0.75))) return { teinte: p.facade };
   if (!m && /^(storage|sink|stove)$/.test(c) && (usage === 'cuisine' || (c !== 'storage' && o.depth >= 0.55 && usage !== 'sdb'))) return { teinte: p.facade };
   switch (c) {
     case 'sofa': return { teinte: o.width < 1.15 ? p.second : p.tissu, ...coussins };
@@ -194,18 +200,20 @@ const memeListe = <T,>(avant: T[], apres: T[]): T[] => (apres.some((x, i) => x !
 
 /**
  * L'AMBIANCE SUR DES PIÈCES ENTIÈRES : murs, sol, meubles, lampes. `null` quand
- * rien ne change ; sinon ce qui a changé, à poser en UN geste.
+ * rien ne change ; sinon ce qui a changé, à poser en UN geste. `gardentLeurSol` :
+ * les pièces où ce sol n'a pas sa place, un parquet au balcon ; le reste y va.
  */
-export function avecLAmbiance<P extends PlanAAccorder>(plan: P, roomIds: readonly string[], peinture: string | null, sol: string | null): Pick<P, 'rooms' | 'objects' | 'ceiling' | 'fixtures'> | null {
+export function avecLAmbiance<P extends PlanAAccorder>(plan: P, roomIds: readonly string[], peinture: string | null, sol: string | null, gardentLeurSol: readonly string[] = []): Pick<P, 'rooms' | 'objects' | 'ceiling' | 'fixtures'> | null {
   const vise = new Set(roomIds);
   const ambiance = ambianceDe(peinture, sol);
   const palette = ambiance?.palette ?? null;
   const piece = (id?: string | null) => plan.rooms.find((r) => r.id === id);
   const usage = (id?: string | null) => { const r = piece(id); return r ? roomUse(r.name ?? '', r.kind) : undefined; };
   const rooms = plan.rooms.map((r) => {
-    if (!vise.has(r.id) || ((r.peinture ?? null) === peinture && (r.sol ?? null) === sol && !r.solTeinte && r.ambiance === ambiance?.cle)) return r;
+    const garde = gardentLeurSol.includes(r.id);
+    if (!vise.has(r.id) || ((r.peinture ?? null) === peinture && (garde || ((r.sol ?? null) === sol && !r.solTeinte)) && r.ambiance === ambiance?.cle)) return r;
     // L'ambiance pose son sol, avec sa teinte : la teinte libre s'en va.
-    return { ...sans(r, 'peinture', 'sol', 'solTeinte', 'ambiance'), ...(peinture ? { peinture } : {}), ...(sol ? { sol } : {}), ...(ambiance ? { ambiance: ambiance.cle } : {}) } as typeof r;
+    return { ...(garde ? sans(r, 'peinture', 'ambiance') : sans(r, 'peinture', 'sol', 'solTeinte', 'ambiance')), ...(peinture ? { peinture } : {}), ...(sol && !garde ? { sol } : {}), ...(ambiance ? { ambiance: ambiance.cle } : {}) } as typeof r;
   });
   const objects = plan.objects.map((o) => (vise.has(roomOf(o)) ? accorderLeMeuble(o, palette, usage(o.roomId)) : o));
   const hauteur = (roomId: string) => Math.max(0, ...plan.walls.filter((w) => piece(roomId)?.wallIds?.includes(w.id)).map((w) => w.height));

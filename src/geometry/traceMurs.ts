@@ -25,6 +25,7 @@
  * glissé tire un mur. Le dessin et la pose lisent la MÊME réponse — ce que
  * le trait montre au moment de lâcher est ce qui se pose.
  */
+import { GLISSEMENT_MIN } from '../ui/geste';
 import { demiFacesDe, faceDuCote, pointOnSeg, retraitDuBout, WALL_T, type Pt, type WallSeg } from './floorplan';
 
 export type Accroche = 'premier' | 'coin' | 'mur' | 'aligne' | 'equerre' | 'biais' | null;
@@ -61,10 +62,22 @@ export const PORTEE_AIMANT_PX = 22;
 /** Un doigt posé à moins de ceci d'un bout du tracé tient ce bout (points). */
 export const PRISE_DU_BOUT_PX = 54;
 /**
- * Parti d'ailleurs, il faut glisser d'autant pour tirer un mur (points). En
- * deçà, c'est un appui dont le doigt a dérapé : il pose un coin.
+ * Parti d'ailleurs, un glissé d'autant tire un mur (points), si vite qu'il
+ * aille : un appui dont le doigt dérape pose un coin.
  */
 export const MUR_TIRE_MIN_PX = 32;
+/**
+ * LE PLUS PETIT MUR QU'ON TIRE (m) — un décroché, un retour de cloison. Le plan
+ * vu en entier, trente-deux points font un mètre : soixante centimètres tirés
+ * posaient un point, et le mur n'existait pas. Un peu sous les trente promis,
+ * un doigt s'arrête court.
+ */
+const MUR_COURT_M = 0.27;
+/**
+ * La course d'un mur tiré sans hâte (au-delà d'`APPUI_MAX_MS`), à cette échelle :
+ * jamais moins qu'un glissé d'iOS. Plus vite, c'est un appui qui dérape.
+ */
+export const courseDUnMur = (parMetre: number) => Math.max(GLISSEMENT_MIN, Math.min(MUR_TIRE_MIN_PX, MUR_COURT_M * parMetre));
 /**
  * Un mur qui s'arrête à moins de ceci d'un autre va jusqu'à lui (points, et
  * mètres : au-delà, c'est un passage qu'on laisse). À 60 cm, un passage de 55
@@ -89,8 +102,9 @@ const DEPASSE_M = 1;
 const PORTEE_FERMER_PX = 40;
 /** Un passage se dit quand un mur est en face à moins de ceci (m). */
 const PASSAGE_M = 1.5;
-/** Plus près que cela du coin dont on part, il n'y a pas de mur (points). */
+/** Plus près que cela du coin dont on part, il n'y a pas de mur (points ; et mètres pour un mur tiré, qui peut être court). */
 const MEME_COIN_PX = 14;
+const MEME_COIN_M = 0.2;
 /** Le plus petit pas de longueur qu'un doigt sache tenir (points). */
 const PAS_DU_DOIGT_PX = 2;
 /**
@@ -292,6 +306,12 @@ export function viser(
     return mieux;
   };
   const droit = aimant ? redresser() : null;
+  /*
+    UN AIMANT NE CHANGE PAS UN MUR COURT DE PLUS DE LA MOITIÉ. Un retour de
+    trente centimètres finit à portée du mur dont il part : l'aimant le ramenait
+    à son départ, et rien ne se posait.
+  */
+  const auPlus = elan && dernier ? dist(dernier, brut) / 2 : Infinity;
   /** À quelle distance du trait redressé tombe ce point (m) ; 0 : le trait est libre. */
   const aCote = (q: Pt) =>
     droit && dernier ? Math.abs((q.x - dernier.x) * Math.sin(droit.a) - (q.z - dernier.z) * Math.cos(droit.a)) : 0;
@@ -315,7 +335,7 @@ export function viser(
       for (const q of [w.a, w.b]) {
         const d = dist(brut, q);
         const portee = aCote(q) > 0.03 ? rayon / 2 : rayon;
-        if (d < portee && (!coin || d < coin.d)) coin = { p: { x: q.x, z: q.z }, d, id: w.id };
+        if (d < portee && d < auPlus && (!coin || d < coin.d)) coin = { p: { x: q.x, z: q.z }, d, id: w.id };
       }
     }
     if (coin) return mesure(coin.p, 'coin', coin.id);
@@ -323,7 +343,7 @@ export function viser(
     let mur: { p: Pt; d: number; id: string } | null = null;
     for (const w of murs) {
       const { dist: d, t } = pointOnSeg(brut, w.a, w.b);
-      if (t <= 0 || t >= 1 || d >= rayon * 0.8) continue;
+      if (t <= 0 || t >= 1 || d >= rayon * 0.8 || d >= auPlus) continue;
       if (!mur || d < mur.d) {
         mur = { p: { x: w.a.x + (w.b.x - w.a.x) * t, z: w.a.z + (w.b.z - w.a.z) * t }, d, id: w.id };
       }
@@ -380,7 +400,7 @@ export function viser(
         if (t <= 0.05) continue;
         const q = { x: dernier.x + ux * t, z: dernier.z + uz * t };
         const d = dist(q, p) * (premier ? PORTEE_AIMANT_PX / PORTEE_FERMER_PX : 1);
-        if (d < rayon && (!mieux || (premier && !mieux.premier) || (premier === mieux.premier && d < mieux.d))) mieux = { q, d, premier };
+        if (d < rayon && (premier || d < auPlus) && (!mieux || (premier && !mieux.premier) || (premier === mieux.premier && d < mieux.d))) mieux = { q, d, premier };
       }
     }
     if (mieux) {
@@ -594,7 +614,7 @@ export function lireLeGeste(g: {
   }
   if (!origine) return { depart, origine, visee, repere: visee.repere, rien: false };
 
-  const memeCoin = dist(origine, visee.p) < MEME_COIN_PX / g.parMetre;
+  const memeCoin = dist(origine, visee.p) < (g.tire ? Math.min(MEME_COIN_PX / g.parMetre, MEME_COIN_M) : MEME_COIN_PX / g.parMetre);
   // Un angle nul : le trait repasse sur le mur qui l'amène.
   const surSesPas = visee.accroche !== 'premier' && visee.angle !== null && visee.angle < 3;
   // D'un point à l'autre du même mur : il est déjà là. Sauf la cloison de deux

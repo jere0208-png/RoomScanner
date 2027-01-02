@@ -53,6 +53,7 @@ import { PoserAuMur } from '../components/mur/PoserAuMur';
 import { peutPoserAuMur, useMurEn3D, type MurTouche } from '../components/mur/useMurEn3D';
 import { EclairageSheet } from '../components/EclairageSheet';
 import { IdeesMeublesSheet } from '../components/IdeesMeublesSheet';
+import { pieceDesIdees } from '../geometry/pieceAVivre';
 import { LuminaireDuPlan } from '../components/LuminaireSheet';
 import { interrupteurAPoser, seRemplace } from '../geometry/pieceAEclairer';
 import { LaserSheet } from './result/LaserSheet';
@@ -101,7 +102,7 @@ import { H_VERRE, Verre } from '../components/Verre';
 import { BORD } from '../components/BarreDuPlan';
 import { Presse } from '../components/Presse';
 import { LampeBar } from '../components/LampeBar';
-import { estUneLampe, lesAppliques, lesLampes, nomDeLaLampe } from '../geometry/lampes';
+import { estUneLampe, lampesDeLaPiece, lesAppliques, lesLampes, nomDeLaLampe } from '../geometry/lampes';
 import { CeilingBar } from '../components/CeilingBar';
 import { enParole, ObjectBar } from '../components/ObjectBar';
 import { SelectionMeublesBar } from '../components/SelectionMeublesBar';
@@ -1791,10 +1792,14 @@ export function ResultScreen() {
   const [pendingEclairage, setPendingEclairage] = useState(false);
   const [eclairee, setEclairee] = useState<string | null>(null);
   /** On est parti de « Décorer » chercher des lampes : on y revient, sur cette pièce. */
+  /** Les idées d'éclairage viennent de la recherche des meubles : les fermer y ramène. */
+  const eclaireeDepuisLesMeubles = useRef(false);
   const [eclaireeDepuisDecorer, setEclaireeDepuisDecorer] = useState<string | null>(null);
   const [lampesPosees, setLampesPosees] = useState(0);
   /** Les idées de meubles : la pièce, et d'où l'on vient, pour y revenir. */
   const [ideesDe, setIdeesDe] = useState<{ piece: string; depuis: 'decorer' | 'meubler'; pieces?: { id: string; name: string }[] } | null>(null);
+  /** Refermées sans rien poser, les idées rouvrent là où on les a laissées. */
+  const ideesLaissees = useRef<string | null>(null);
   /** Une pièce éclairée sans place pour son interrupteur : à dire en quittant « Décorer ». */
   const interDehors = useRef<string | null>(null);
   /** Le luminaire dont on règle le modèle — seul, ou toute sa ligne. */
@@ -2418,7 +2423,7 @@ export function ResultScreen() {
         numeric: true,
         verifier: verifierMetres('Longueur', BORNES_MUR),
         onSubmit: (v) => {
-          const L = lireMetres(v);
+          const L = lireMetres(v, BORNES_MUR);
           const cour = traceRef.current;
           if (!cour || L === null || !(L > 0)) return;
           if (corriger && cour.coins.length >= 2) {
@@ -3460,7 +3465,7 @@ export function ResultScreen() {
         subtitle: `Il lui faut ${fr(Math.min(item.w, item.d), 2)} × ${fr(
           Math.max(item.w, item.d),
           2,
-        )} m de libre. La plus grande pièce du scan n'offre que ${fr(
+        )} m de libre. La plus grande pièce du plan n'offre que ${fr(
           // Entre les murs, comme au lâcher.
           Math.min(plus.width, plus.depth) - WALL_T,
           2,
@@ -3723,6 +3728,14 @@ export function ResultScreen() {
     () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame, electricite: modeElec }),
     [walls, openings, rooms, parts, objects, fixtures, ceiling, trame, modeElec],
   );
+  /** Les Idées lisent l'étage affiché ; la cuisine, elle, peut être à un autre. */
+  const planAMeubler = useMemo(() => {
+    const dehors = new Set(toutesLesPieces.filter((r) => !rooms.some((x) => x.id === r.id)).map((r) => r.id));
+    const st = useScanStore.getState();
+    const cuisineAuxAutresEtages = dehors.size > 0 &&
+      (toutesLesPieces.some((r) => dehors.has(r.id) && estCuisine(r.name, r.kind)) || st.objects.some((o) => dehors.has(o.roomId ?? '') && /stove|cooktop|oven/.test(o.category)));
+    return { ...planAEclairer, cuisineAuxAutresEtages };
+  }, [planAEclairer, toutesLesPieces, rooms]);
   const surface = totalArea(parts);
   /*
     LA SURFACE HABITABLE DU LOGEMENT — relevé du patron, point 2 de la
@@ -5067,7 +5080,7 @@ export function ResultScreen() {
       choix: pastilles(HAUTEURS_SOUS_PLAFOND, 'm'),
       verifier: verifierMetres('Hauteur', BORNES_HAUTEUR),
       onSubmit: (t) => {
-        const v = lireMetres(t);
+        const v = lireMetres(t, BORNES_HAUTEUR);
         if (v === null || !(v > 0)) return;
         setRoomHeight(roomId, v);
         /*
@@ -5148,9 +5161,8 @@ export function ResultScreen() {
     /*
       LA COTE SE LIT ET SE VÉRIFIE — revues « Inès » et « Hugo » : « 410 »
       tapé ici faisait un mur de 410 m (une pièce de 311 m²), « 320 × 310 »
-      une chambre de 3 583 m². La feuille garde la cote et propose 4,10 m.
+      une chambre de 3 583 m². Lue avec ses bornes, c'est 4,10 m.
     */
-    const nb = (t: string) => lireMetres(t) ?? NaN;
     /*
       GAUCHE-DROITE, PUIS HAUT-BAS — revue « Sophie » : la largeur proposée
       était le plus GRAND côté, appliquée à l'horizontale ; valider sans rien
@@ -5175,7 +5187,7 @@ export function ResultScreen() {
       okLabel: 'Suivant',
       verifier: verifierMetres('Largeur', BORNES_PIECE),
       onSubmit: (t) => {
-        const L = nb(t);
+        const L = lireMetres(t, BORNES_PIECE) ?? NaN;
         if (!(L > 0)) return;
         setPrompt({
           title: auNu ? 'Profondeur intérieure (haut-bas)' : 'Profondeur de la pièce (haut-bas)',
@@ -5185,7 +5197,7 @@ export function ResultScreen() {
           numeric: true,
           verifier: verifierMetres('Profondeur', BORNES_PIECE),
           onSubmit: (t2) => {
-            const P = nb(t2);
+            const P = lireMetres(t2, BORNES_PIECE) ?? NaN;
             if (P > 0) resizeRoom(roomId, L, P, { auNu });
           },
         });
@@ -5426,7 +5438,7 @@ export function ResultScreen() {
       numeric: true,
       verifier: verifierMetres('Longueur', BORNES_MUR),
       onSubmit: (t) => {
-        const v = lireMetres(t);
+        const v = lireMetres(t, BORNES_MUR);
         if (v !== null && v > 0) setWallLength(wallId, v, { auNu });
       },
     });
@@ -5487,7 +5499,7 @@ export function ResultScreen() {
       choix: pastilles(HAUTEURS_SOUS_PLAFOND, 'm'),
       verifier: verifierMetres('Hauteur', BORNES_HAUTEUR),
       onSubmit: (t) => {
-        const v = lireMetres(t);
+        const v = lireMetres(t, BORNES_HAUTEUR);
         if (v !== null && v > 0) setWallHeight(wallId, v);
       },
     });
@@ -6144,6 +6156,15 @@ export function ResultScreen() {
     catalogue s'ouvre une fois le plan à l'écran.
   */
   const surLaMaquette = vue === '3d' && peutPoserAuMur();
+  /** Les pièces closes, la plus grande d'abord, et celle d'où l'on vient : les idées s'y ouvrent. */
+  const piecesAIdees = () => {
+    const closes = parts.filter((p) => p.surface).map((p) => rooms.find((r) => r.id === p.roomId)!).filter(Boolean);
+    const aire = (id: string) => parts.find((p) => p.roomId === id)?.surface?.area ?? 0;
+    return {
+      elle: closes.find((r) => r.id === (pieceAMeubler ?? selectedObject?.roomId ?? targetRoomId)),
+      grandes: [...closes].sort((a, b) => aire(b.id) - aire(a.id)),
+    };
+  };
   const ajouterUnMeuble = (piece: string | null = null) => {
     // En 3D, la maquette reste : ce qui tient au mur s'y pose, et un mur s'y touche.
     if (surLaMaquette && passage === null) {
@@ -9340,7 +9361,7 @@ export function ResultScreen() {
                     numeric: true,
                     verifier: verifierMetres('Premier pan', { ...BORNES_MUR, min: 0.1, max: Math.max(0.1, L - 0.1) }),
                     onSubmit: (t) => {
-                      const d = lireMetres(t);
+                      const d = lireMetres(t, { ...BORNES_MUR, min: 0.1, max: Math.max(0.1, L - 0.1) });
                       if (d === null) return;
                       if (useScanStore.getState().couperMur(id, d)) haptic('succes');
                       else alerte('Le mur n’a pas été coupé', 'On ne coupe ni au milieu d’une ouverture, ni à moins de 10 cm d’un bout du mur.');
@@ -10207,9 +10228,12 @@ export function ResultScreen() {
         onClose={() => {
           setEclairee(null);
           if (eclaireeDepuisDecorer) ouvrirApres(rouvrirLeDecor);
+          else if (eclaireeDepuisLesMeubles.current) ouvrirApres(() => setCatalogue(true));
+          eclaireeDepuisLesMeubles.current = false;
         }}
         onPoser={(pose) => {
           useScanStore.getState().poserEclairage(pose);
+          eclaireeDepuisLesMeubles.current = false;
           const dehors = modeElec && eclairee ? interrupteurAPoser(pose, eclairee, toutesLesPieces) : null;
           setEclairee(null);
           seuleSelection('plafond');
@@ -10228,12 +10252,13 @@ export function ResultScreen() {
       {/* ---------- Meubler toute une pièce d'un coup ---------- */}
       <IdeesMeublesSheet
         roomId={ideesDe?.piece ?? null}
-        plan={planAEclairer}
+        plan={planAMeubler}
         pieces={ideesDe?.pieces}
         onPiece={(piece) => setIdeesDe((d) => d && { ...d, piece })}
         onClose={() => {
           const d = ideesDe;
           setIdeesDe(null);
+          ideesLaissees.current = d?.piece ?? null;
           if (d) ouvrirApres(() => (d.depuis === 'decorer' ? rouvrirLeDecor() : setCatalogue(true)));
         }}
         onUnParUn={() => {
@@ -10245,6 +10270,7 @@ export function ResultScreen() {
         }}
         onPoser={(pose) => {
           useScanStore.getState().poserMeubles(pose);
+          ideesLaissees.current = null;
           const d = ideesDe;
           setIdeesDe(null);
           seuleSelection();
@@ -10323,14 +10349,22 @@ export function ResultScreen() {
         })()}
         familleConseillee={familleAuCatalogue}
         plaqueEnTete={plaqueEnTete}
+        onLampes={remplacant || !parts.some((p) => p.surface) ? undefined : () => {
+          const { elle, grandes } = piecesAIdees();
+          setCatalogue(false);
+          setQuete('');
+          eclaireeDepuisLesMeubles.current = true;
+          // Sans pièce choisie : la plus grande encore sans lampe.
+          const eclaire = (id: string) => lampesDeLaPiece(planAEclairer, id) > 0;
+          const piece = elle ?? grandes.find((r) => !eclaire(r.id)) ?? grandes[0];
+          ouvrirApres(() => setEclairee(piece.id));
+        }}
         onIdees={remplacant || !parts.some((p) => p.surface) ? undefined : () => {
-          const closes = parts.filter((p) => p.surface).map((p) => rooms.find((r) => r.id === p.roomId)!).filter(Boolean);
-          const elle = closes.find((r) => r.id === (pieceAMeubler ?? selectedObject?.roomId ?? targetRoomId));
+          const { elle, grandes } = piecesAIdees();
           setCatalogue(false);
           // Sans pièce choisie, la feuille les propose toutes, la plus grande d'abord.
-          const aire = (id: string) => parts.find((p) => p.roomId === id)?.surface?.area ?? 0;
-          const grandes = [...closes].sort((a, b) => aire(b.id) - aire(a.id));
-          ouvrirApres(() => setIdeesDe({ piece: (elle ?? grandes[0]).id, depuis: 'meubler', pieces: elle ? undefined : grandes.map((r) => ({ id: r.id, name: r.name })) }));
+          const piece = elle?.id ?? pieceDesIdees(planAEclairer, grandes.map((r) => r.id), ideesLaissees.current);
+          ouvrirApres(() => setIdeesDe({ piece, depuis: 'meubler', pieces: elle ? undefined : grandes.map((r) => ({ id: r.id, name: r.name })) }));
         }}
         onClose={() => {
           setCatalogue(false);

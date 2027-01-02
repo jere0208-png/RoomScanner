@@ -47,7 +47,7 @@ export const MODELES_DE_PIECE = [
 
 /**
  * Ce qui ne va pas dans une cote de pièce tapée, dit en clair — ou rien.
- * Voir `fauteDeMetres` : « 600 » propose 6,00 m, « 19 » (une virgule
+ * Voir `fauteDeMetres` : « 600 » se lit 6,00 m, « 19 » (une virgule
  * oubliée) se fait confirmer, « 3m40 » se lit 3,40 m, « 12abc » se refuse.
  */
 export function fauteDeCote(texte: string, quoi: string): string | null {
@@ -118,7 +118,7 @@ export function AddRoomSheet({
       return;
     }
     setFaute(null);
-    onChoose(lireMetres(l)!, lireMetres(pr)!, nom.trim());
+    onChoose(lireMetres(l, BORNES_PIECE)!, lireMetres(pr, BORNES_PIECE)!, nom.trim());
   };
 
   // Une phrase, une ligne : les champs disent déjà d'où part chaque cote.

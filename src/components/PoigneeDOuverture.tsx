@@ -3,7 +3,7 @@ import { PanResponder, View } from 'react-native';
 import { segLength, type Pt, type WallSeg } from '../geometry/floorplan';
 import { atterrir, planEnVol, volerLAction } from '../store/planEnVol';
 import type { CadrageEcran } from '../ui/feuilleDuPlan';
-import { creerSeuil } from '../ui/geste';
+import { creerPrise } from '../ui/geste';
 import { haptic, releaseHaptic } from '../ui/haptic';
 
 /** Ce qu'un doigt attrape en travers du mur (points). */
@@ -31,7 +31,7 @@ export function PoigneeDOuverture({
   vif.current = { o, mapping, onTap, onDire };
   const depart = useRef<{ id: string; c: Pt } | null>(null);
   const vise = useRef<Pt | null>(null);
-  const seuil = useRef(creerSeuil()).current;
+  const seuil = useRef(creerPrise()).current;
   const poser = useMemo(
     () => () => {
       const p = vise.current;
@@ -84,8 +84,14 @@ export function PoigneeDOuverture({
           if (mot) haptic('butee', true);
           else releaseHaptic('butee');
         },
-        onPanResponderRelease: () => {
-          if (!poser() && depart.current) vif.current.onTap();
+        onPanResponderRelease: (_e, g) => {
+          // Glissée d'un trait puis tenue : plus aucun mouvement n'est venu le dire.
+          const d = depart.current;
+          if (d && !vise.current && seuil.franchi(g.dx, g.dy)) {
+            const pas = vif.current.mapping.deltaToMeters(g.dx, g.dy);
+            vise.current = { x: d.c.x + pas.x, z: d.c.z + pas.z };
+          }
+          if (!poser() && depart.current && !seuil.hesite(g.dx, g.dy)) vif.current.onTap();
         },
         onPanResponderTerminate: () => {
           poser();
