@@ -219,6 +219,8 @@ export interface Face3D {
    */
   roomId?: string;
   roomSide?: P3;
+  /** Le cœur d'un nœud de trois murs : de la maçonnerie, qui n'est à aucun des trois. Il arrête la lumière comme eux. */
+  coeur?: true;
   /**
    * LE MUR DONT CETTE FACE EST FAITE.
    *
@@ -2338,6 +2340,8 @@ export function* sceneParEtapes(
   let panCourant = 0;
   /** La teinte de l'arase de chaque mur : le cœur des jonctions la reprend. */
   const araseDe = new Map<string, string>();
+  /** La teinte de sa face côté pièce : le côté du même cœur, au-dessus d'un mur plus bas, la reprend. */
+  const flancDe = new Map<string, string>();
   const pushEdge = (p: P3, q: P3, stroke: string, normal?: P3, at?: P3) => {
     faces.push({
       pts: [p, q],
@@ -3048,6 +3052,7 @@ export function* sceneParEtapes(
     const dessus =
       fondDedans === pal.wall || fondDedans === pal.wallInside ? pal.wallTop : mixHex(fondDedans, '#FFFFFF', 0.45);
     araseDe.set(w.id, pal.arase ?? dessus);
+    flancDe.set(w.id, fondDedans);
     const skin = {
       joints: { a: jointe(w.a), b: jointe(w.b) },
       // Marque les deux faces : `pushWallBlock` saura laquelle est dehors.
@@ -3153,7 +3158,9 @@ export function* sceneParEtapes(
       return c;
     };
     q = { ...q, a1: auBordDe(q.a1, -1), a2: auBordDe(q.a2, -1), b1: auBordDe(q.b1, 1), b2: auBordDe(q.b2, 1) };
-    const ferme = (A: Pt, B: Pt, y?: number) => coinTenu(A, y) && coinTenu(B, y);
+    // Contre le cœur d'un nœud, qui monte au plus haut de ses murs : le bout est tenu sur toute sa hauteur.
+    const auCoeur = (A: Pt, B: Pt) => jonctions.some((j) => [A, B].every((c) => j.some((k) => Math.hypot(k.x - c.x, k.z - c.z) < 1e-3)));
+    const ferme = (A: Pt, B: Pt, y?: number) => auCoeur(A, B) || (coinTenu(A, y) && coinTenu(B, y));
     const clos = { a: ferme(q.a1, q.a2), b: ferme(q.b1, q.b2) };
     /*
       DEUX MURS DE HAUTEURS DIFFÉRENTES — relevé du patron (02/01/2027) : à chaque
@@ -4210,12 +4217,41 @@ export function* sceneParEtapes(
     const milieu = { x: j.reduce((s, p) => s + p.x, 0) / j.length, z: j.reduce((s, p) => s + p.z, 0) / j.length };
     const deborde = (p: Pt) => {
       const d = Math.hypot(p.x - milieu.x, p.z - milieu.z) || 1;
-      return { x: p.x + ((p.x - milieu.x) / d) * 0.004, y: y - 0.0005, z: p.z + ((p.z - milieu.z) / d) * 0.004 };
+      return { x: p.x + ((p.x - milieu.x) / d) * 0.004, y, z: p.z + ((p.z - milieu.z) / d) * 0.004 };
     };
+    /*
+      AU-DESSUS D'UN MUR PLUS BAS, SES FLANCS — relevé du patron (02/01/2027) :
+      le cœur monte jusqu'au plus haut des murs du nœud ; là où un plus bas s'y
+      appuie, rien ne fermait son côté, et on voyait le jour au pied de la cloison.
+    */
+    j.forEach((p, n) => {
+      const r = j[(n + 1) % j.length];
+      const bout = autour.filter((w) => {
+        const q = quads.get(w.id)!;
+        return [[q.a1, q.a2], [q.b1, q.b2]].some((e) => [p, r].every((c) => e.some((k) => Math.hypot(k.x - c.x, k.z - c.z) < 1e-3)));
+      });
+      if (bout.length === 0) return;
+      const appui = Math.max(...bout.map((w) => w.height));
+      if (y - appui < 0.005) return;
+      const dehors = { x: r.z - p.z, z: p.x - r.x };
+      const sens = dehors.x * ((p.x + r.x) / 2 - milieu.x) + dehors.z * ((p.z + r.z) / 2 - milieu.z) < 0 ? -1 : 1;
+      const long = Math.hypot(dehors.x, dehors.z) || 1;
+      panCourant += 1;
+      faces.push({
+        panId: panCourant,
+        pts: vquad(p, r, appui, y),
+        coeur: true,
+        fill: flancDe.get(autour.find((w) => w.height === y)!.id) ?? pal.wall,
+        stroke: null,
+        shade: true,
+        normal: { x: (dehors.x / long) * sens, y: 0, z: (dehors.z / long) * sens },
+      });
+    });
     panCourant += 1;
     faces.push({
       panId: panCourant,
       pts: j.map(deborde),
+      coeur: true,
       fill: araseDe.get(autour[0].id) ?? pal.wallTop,
       stroke: null,
       normal: { x: 0, y: 1, z: 0 },

@@ -63,10 +63,10 @@ export function pansPleins(faces: readonly Face3D[], poses: readonly PoseDeMeubl
   const parPlan = new Map<string, PanPlein[]>();
   for (const f of faces) {
     const n = f.normal;
-    if (!n || f.pts.length < 3 || !f.fill || !f.wallId) continue;
+    if (!n || f.pts.length < 3 || !f.fill || !(f.wallId || f.coeur)) continue;
     if (f.isFloor || f.isCeiling || f.ombre || f.meuble || f.appareil || f.plinthe || f.ownerId || f.enVolume) continue;
     const plan = n.x * f.pts[0].x + n.y * f.pts[0].y + n.z * f.pts[0].z;
-    const cle = `${f.wallId}|${n.x.toFixed(2)}|${n.y.toFixed(2)}|${n.z.toFixed(2)}|${plan.toFixed(2)}|${f.cutaway ? 1 : 0}`;
+    const cle = `${f.wallId ?? 'coeur'}|${n.x.toFixed(2)}|${n.y.toFixed(2)}|${n.z.toFixed(2)}|${plan.toFixed(2)}|${f.cutaway ? 1 : 0}`;
     const lot = parPlan.get(cle) ?? [];
     if (lot.length === 0) parPlan.set(cle, lot);
     for (const t of convexe(f.pts, n)) lot.push({ pts: t, n, ecorche: !!f.cutaway });
