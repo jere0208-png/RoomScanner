@@ -17,7 +17,8 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { pointInPolygon } from '../src/geometry/appearance';
 import { CATALOGUE, catalogItem, type CatalogItem } from '../src/geometry/catalogue';
-import { fitsInRoom, meubleDansLaPiece, roomParts, type Pt } from '../src/geometry/floorplan';
+import { fitsInRoom, meubleDansLaPiece, roomParts, solDesMurs, type Pt } from '../src/geometry/floorplan';
+import { battantsDesPortes, meublesQuiBloquent } from '../src/geometry/passage';
 import { rubanPeripherique, rubanQuiTient } from '../src/geometry/ruban';
 import { taillesPlusPetites } from '../src/geometry/taillesPlusPetites';
 import { Toolbar2D } from '../src/screens/result/ResultToolbar';
@@ -151,6 +152,23 @@ describe('trop grand : la taille qui tient', () => {
     act(() => st().undo());
     expect(st().objects).toEqual([]);
   });
+});
+
+it('faute de place, la taille qui laisse la porte s’ouvrir, s’il y en a une', () => {
+  act(() => st().ouvrirExemple());
+  const bureau = pieces().find((p) => st().rooms.find((r) => r.id === p.roomId)!.name === 'Bureau')!;
+  const vide = st().objects.filter((o) => o.roomId !== bureau.roomId);
+  const gene = (cle: string) => {
+    act(() => useScanStore.setState({ objects: vide }));
+    act(() => void st().addObject(catalogItem(cle)!, bureau.labelAt.x, bureau.labelAt.z, true));
+    const [o] = st().objects.filter((x) => x.roomId === bureau.roomId);
+    return [o?.modele, meublesQuiBloquent(battantsDesPortes(st().openings, st().walls, st().rooms), o ? [o] : [], solDesMurs(st().walls)).size > 0];
+  };
+  // À sa taille, le choix de la personne reste ; replié, l'app choisit bien.
+  expect(gene('canape3')).toEqual(['canape3', true]);
+  const libres = ['canape2'].filter((c) => !gene(c)[1]);
+  expect(libres).toEqual(['canape2']);
+  expect(gene('canape4')).toEqual(['canape2', false]);
 });
 
 describe('le catalogue entier, dans des pièces au hasard', () => {

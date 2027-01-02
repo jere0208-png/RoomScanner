@@ -7082,7 +7082,21 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const avant = suiteDuGeste;
       suiteDuGeste = true;
       try {
-        for (const { item, dit } of taillesPlusPetites(choisi)) {
+        /*
+          De préférence une taille qui laisse la porte s'ouvrir, à peine plus
+          petite : un lit de 160 ne devient pas un lit de 90 pour une porte.
+        */
+        const essai = (item: CatalogItem) => {
+          const la = simuler(() => void poser(item, x, z, degage, vu));
+          const neuf = la?.objects.filter((o) => !get().objects.some((q) => q.id === o.id)) ?? [];
+          if (!la || neuf.length === 0) return null;
+          return { gene: meublesQuiBloquent(battantsDesPortes(la.openings, la.walls, la.rooms), neuf, solDesMurs(la.walls)).size > 0 };
+        };
+        const tailles = taillesPlusPetites(choisi);
+        const tiennent = essaiABlanc ? [] : tailles.map((t) => ({ t, ...essai(t.item) })).filter((e) => e.gene !== undefined);
+        const aire = (e: { t: { item: CatalogItem } }) => e.t.item.w * e.t.item.d;
+        const ouvre = tiennent.find((e) => !e.gene && aire(e) > aire(tiennent[0]) * 0.7)?.t;
+        for (const { item, dit } of ouvre ? [ouvre, ...tailles] : tailles) {
           const petit = poser(item, x, z, degage, vu);
           if (petit && !essaiABlanc) direLaTaille(dit);
           if (petit) return petit;
