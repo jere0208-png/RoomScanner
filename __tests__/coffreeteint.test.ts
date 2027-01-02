@@ -85,7 +85,7 @@ it('le diagnostic suffit à rejouer : flou, avancée, hauteur, chaque arête, et
   const plan = { walls: [], openings: [], objects: [], electrical: [], rooms: [] };
   const fichier = dossierDuDiagnostic({
     plan, diag: diagnostiquerPlan(plan as never), remarques: [], commentaire: '', contexte: { version: '1', appareil: 'x', systeme: 'y' },
-    hautsDesMurs: await hautsDuPlan({ createdAt: 2000, updatedAt: 2000 }),
+    hautsDesMurs: await hautsDuPlan({ cle: 'p', createdAt: 2000, cleDuReleve: 'r' }),
   });
   const [l, a, b] = relire(fichier);
   const v = s.vrai!;

@@ -445,6 +445,8 @@ export function rapportDuDiagnostic(e: {
   commentaire: string;
   contexte: ContexteDuDiagnostic;
   fichier?: string;
+  /** La phrase qui le dit, quand le dossier part sans les mesures d'un scan. */
+  sansScan?: string;
 }): string {
   const r = e.diag.resume;
   const l: string[] = [`Diagnostic du plan « ${e.nom} »`, ''];
@@ -476,6 +478,7 @@ export function rapportDuDiagnostic(e: {
     .join(' · ');
   if (qui) l.push(`Envoyé depuis ${qui}`);
   if (e.fichier) l.push(`Le dossier complet est joint : ${e.fichier}`);
+  if (e.sansScan) l.push(e.sansScan);
   return l.join('\n');
 }
 

@@ -21,6 +21,12 @@ import { useAccountStore } from '../src/store/accountStore';
 import { useScanStore } from '../src/store/scanStore';
 import { enregistrerPanne, usePannes } from '../src/ui/journalPannes';
 
+/** Le plan ouvert est celui de ce scan : sans lui, le scan ne part pas. */
+const cestSonPlan = () => {
+  useScanStore.setState({ currentSaveId: 'ce-plan' });
+  usePannes.getState().lierLeScan(usePannes.getState().dernierScan!.quand, 'ce-plan');
+};
+
 const VIVANTE = 'roomscanner.vivante.v1';
 type Corps = { _parts?: [string, unknown][] };
 const envois: Record<string, string>[] = [];
@@ -79,6 +85,7 @@ it('une panne part sans un geste, avec sa pile, l’écran et les dernières ét
 
 it('la panne qui part seule n’emporte pas le suivi d’ARKit au retour d’un appel', async () => {
   usePannes.getState().noterScan({ secondes: 10 }, undefined, { secondes: 77, reprises: { retours: [] } } as never);
+  cestSonPlan();
   couper = veillerAuxPannes();
   enregistrerPanne(new Error('boum'), { ecran: 'result' });
   await laisser(4000);

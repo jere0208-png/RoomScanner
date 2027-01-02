@@ -28,7 +28,7 @@ import { lireApresLePlan } from './lireApresLePlan';
 import { lireLaRaison, phraseInterruption, motsDuManque } from '../ui/interruption';
 import { haptic } from '../ui/haptic';
 import { annoncer } from '../ui/annoncer';
-import { enregistrerPanne, usePannes } from '../ui/journalPannes';
+import { cleDuPlanOuvert, enregistrerPanne, usePannes } from '../ui/journalPannes';
 
 /**
  * UNE PIÈCE DE PLUS, réunie au relevé courant.
@@ -769,8 +769,10 @@ export function useRoomScan() {
         // une mesure, pas un dossier.
         if (result?.energie) {
           const { energie, maillage, mesures } = result;
-          sansCasser(() => usePannes.getState().noterScan(energie, maillage, mesures, bilanDesReliefs(result)), null);
+          sansCasser(() => usePannes.getState().noterScan(energie, maillage, mesures, bilanDesReliefs(result), quand), null);
         }
+        /** Le diagnostic n'emporte ce scan qu'avec le plan où il est entré. */
+        const lierAuPlan = () => sansCasser(() => usePannes.getState().lierLeScan(quand, cleDuPlanOuvert(useScanStore.getState())), null);
         /*
           ET SI L'ON A ABANDONNÉ ENTRE-TEMPS, ON N'OUVRE RIEN.
 
@@ -815,6 +817,8 @@ export function useRoomScan() {
           : null;
         // Les murs d'avant : s'ils n'ont pas bougé, l'étage ou le passage n'a rien apporté.
         const mursAvant = useScanStore.getState().walls;
+        // Un étage, une pièce : c'est déjà le scan de ce plan, même s'il n'y entre pas.
+        if (etage !== null || complement) lierAuPlan();
         if (etage !== null) {
           useScanStore.getState().finalizeEtage(result, etage);
         } else if (complement) {
@@ -835,6 +839,7 @@ export function useRoomScan() {
               : undefined,
           );
         }
+        lierAuPlan();
         /*
           UN PASSAGE QUI N'A RIEN VU LE DIT — agent testeur SCAN. Un étage
           terminé sans un mur laissait l'écran de scan figé (la caméra, des

@@ -444,6 +444,23 @@ export function portesDoubles(
   return prises.size > 0 ? out : openings;
 }
 
+/** La petite boîte n'est-elle qu'un bout de la grande, revu ? Ses trois quarts au moins y tombent, quel que soit son sens. */
+function revuEnPartie(petite: ObjectData, grande: ObjectData): boolean {
+  // Deux tables gigognes ne sont pas à la même hauteur ; la même table revue, si.
+  const dessus = (o: ObjectData) => o.transform[13] + o.height / 2;
+  if (/table/i.test(petite.category) && Math.abs(dessus(petite) - dessus(grande)) > 0.04) return false;
+  const [p, g] = [petite.transform, grande.transform];
+  const [dx, dz] = [p[12] - g[12], p[14] - g[14]];
+  if (Math.hypot(dx, dz) > Math.hypot(grande.width, grande.depth) / 2) return false;
+  let dedans = 0;
+  for (let i = 0; i < 64; i++) {
+    const [u, v] = [(((i % 8) + 0.5) / 8 - 0.5) * petite.width, ((Math.floor(i / 8) + 0.5) / 8 - 0.5) * petite.depth];
+    const [x, z] = [dx + p[0] * u + p[8] * v, dz + p[2] * u + p[10] * v];
+    if (Math.abs(x * g[0] + z * g[2]) <= grande.width / 2 && Math.abs(x * g[8] + z * g[10]) <= grande.depth / 2) dedans++;
+  }
+  return dedans >= 48;
+}
+
 /**
  * UN MEUBLE, UNE FOIS — revues « Thomas » et « Bérénice ».
  * - Le séjour repris à un passage de plus gardait deux canapés : l'ancien,
@@ -454,6 +471,12 @@ export function portesDoubles(
  * - La table de 2,40 m que RoomPlan coupe en deux ressortait en deux
  *   moitiés, dessinées en rouge. Deux tables de même profondeur et de même
  *   cap, alignées, bout à bout à 6 cm près, en font une.
+ * - L'UN AU-DESSUS DE L'AUTRE, CE SONT DEUX MEUBLES (02/01/2027) : on ne
+ *   regardait que le sol. Lits superposés, sèche-linge sur le lave-linge,
+ *   vitrine sur son buffet, deux étagères au même mur : un des deux
+ *   disparaissait du plan. Il faut maintenant partager aussi la hauteur.
+ * - Le meuble dont RoomPlan n'a revu qu'un bout : cette petite boîte, tout
+ *   entière dans la grande, en était chassée de 60 cm, à travers le mur.
  */
 export function sansMeublesEnDouble<O extends ObjectData>(objets: O[]): O[] {
   const cap = (o: O) => Math.atan2(o.transform[2], o.transform[0]);
@@ -461,6 +484,11 @@ export function sansMeublesEnDouble<O extends ObjectData>(objets: O[]): O[] {
     let d = Math.abs(cap(a) - cap(b)) % Math.PI;
     if (d > Math.PI / 2) d = Math.PI - d;
     return d <= tol;
+  };
+  /** La part de la hauteur de `p` que `g` occupe aussi. */
+  const memeHauteur = (p: O, g: O) => {
+    const [bas, haut] = [(o: O) => o.transform[13] - o.height / 2, (o: O) => o.transform[13] + o.height / 2];
+    return (Math.min(haut(p), haut(g)) - Math.max(bas(p), bas(g))) / Math.max(p.height, 1e-6);
   };
   const jetes = new Set<string>();
   const suite = objets.map((o) => o);
@@ -470,6 +498,13 @@ export function sansMeublesEnDouble<O extends ObjectData>(objets: O[]): O[] {
     for (let j = i + 1; j < suite.length; j++) {
       const b = suite[j];
       if (jetes.has(b.id) || a.category !== b.category) continue;
+      const [petite, grande] = a.width * a.depth >= b.width * b.depth ? [b, a] : [a, b];
+      if (memeHauteur(petite.height <= grande.height ? petite : grande, petite.height <= grande.height ? grande : petite) < 0.5) continue;
+      if (revuEnPartie(petite, grande) && memeHauteur(petite, grande) >= 0.75) {
+        jetes.add(petite.id);
+        if (petite === a) break;
+        continue;
+      }
       if (!memeCap(a, b, (15 * Math.PI) / 180)) continue;
       const d = Math.hypot(a.transform[12] - b.transform[12], a.transform[14] - b.transform[14]);
       const semblables =

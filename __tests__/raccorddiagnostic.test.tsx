@@ -17,7 +17,7 @@ import { instantané } from '../src/diagnostic/envoi';
 import { segLength } from '../src/geometry/floorplan';
 import { useRoomScan } from '../src/native/useRoomScan';
 import { useScanStore } from '../src/store/scanStore';
-import { dernierScanAEnvoyer, usePannes } from '../src/ui/journalPannes';
+import { usePannes } from '../src/ui/journalPannes';
 
 const { raconter } = require('../tools/diagnostics/raccord.js') as { raconter: (j: unknown) => string[] };
 const st = () => useScanStore.getState();
@@ -134,7 +134,8 @@ describe('deux pièces à la suite : le diagnostic suffit', () => {
     const lire = (x: unknown): void => { if (typeof x === 'string') textes.push(x); else if (x && typeof x === 'object') Object.values(x).forEach(lire); };
     lire(plan(await recu()));
     expect(textes.every((t) => /^[a-zA-Z]{2,14}$/.test(t))).toBe(true);
-    expect(JSON.stringify(dernierScanAEnvoyer(true))).not.toContain('raccord');
+    expect(JSON.stringify((await instantané(true)).dernierScan)).toContain('secondes');
+    expect(JSON.stringify((await instantané(true)).dernierScan)).not.toContain('raccord');
     // Un autre scan n'hérite pas de cette ligne.
     usePannes.getState().noterScan({ secondes: 12 });
     usePannes.getState().noterLeRaccord({} as never, { issue: 'reunie' });
