@@ -1020,7 +1020,9 @@ export function ResultScreen() {
       « Annuler » est déjà dans l'en-tête ; il ne revient ici que s'il n'y a pas de porte à changer.
     */
     const { entree } = quoi;
-    astuce(motDeLaPiece(nom, quoi, { seule }), {
+    const { adaptee } = st;
+    if (adaptee) useScanStore.setState({ adaptee: null });
+    astuce([motDeLaPiece(nom, quoi, { seule }), adaptee?.id === id && adaptee.mot].filter(Boolean).join('. '), {
       icone: 'room',
       famille: 'piece',
       action: entree

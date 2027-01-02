@@ -74,6 +74,7 @@ import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
 import type { RaisonInterruption } from '../ui/interruption';
 import { ontChange, pieceReglee, taillesDe, uneTropEtroite, type Tailles } from '../geometry/taillesDesPieces';
 import { astuce, useAstuce } from '../ui/astuce';
+import { motDesEcartes } from '../ui/motDeLaPiece';
 import { ECART_A_COTE, motPieceACote } from '../ui/pieceACote';
 import { effacerLaCopie, garderLaCopie, prendreLaCopie } from '../native/copieDeSecours';
 import { alerte } from '../ui/alerte';
@@ -280,7 +281,7 @@ import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, s
 import { orienterLesSieges } from '../geometry/sieges';
 import { CAISSON_MIN, conseilDeLaPorte, DEHORS, unePorteRangee, motDuRangement, piecesOuvertes, rangerLaPorte, elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement, PASSAGE_MIN, copieDOuverture, pieceDuMur, placeDeLaPose, placeDeLOuverture, placeDuDeplacement } from '../geometry/placeDesOuvertures';
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
-import { suivreLesMursBouges } from '../geometry/suivreLeMur';
+import { peutSEcarter, suivreLesMursBouges } from '../geometry/suivreLeMur';
 import { espacerLesBaies } from '../geometry/espacerLesBaies';
 import { avancerLaLigne, ceQuiSeDefait, DEUX_MURS, seDefait } from '../geometry/longueurSure';
 import { accoleesAuMur, dUnSeulTenant, enMorceaux, ligneDuMur, longueurDuMur, murEntier, recouper, type MurEntier } from '../geometry/murEntier';
@@ -2843,6 +2844,8 @@ const PORTEE_DE_LA_PIECE = 1;
 const APLOMB = 0.1;
 /** Jusqu'où chaque mur peut aller, appris en le tirant ; le plan écrit, tout est à rapprendre. */
 const limites = new WeakMap<WallSeg[], Map<string, { ok: number; ko: number; baies: boolean }>>();
+/** Une place où la porte bute sur un meuble que rien n'écarte : moins grave qu'une porte chez la mauvaise voisine (0,5). */
+const BUTE = 0.4;
 /** Un placard, un balcon lâché à moins de tant d'un mur va s'y accrocher (m) : au milieu du vide, il ne sert à rien. */
 const LARGE_DE_L_ANNEXE = 2;
 /** La plus grande cote qu'un mur puisse recevoir. Voir `setWallLength`. */
@@ -9288,7 +9291,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     return null;
   };
   /** SA PORTE VERS LA VOISINE, L'ENTRÉE DU LOGEMENT S'IL N'EN A PAS, SA FENÊTRE EN FAÇADE (voir `geometry/baiesDeLaPiece`). */
-  const percerLaPiece = (roomId: string, anciennes: readonly WallSeg[] = []) => {
+  const percerLaPiece = (roomId: string, anciennes: readonly WallSeg[] = [], { ecarter = false }: { ecarter?: boolean } = {}) => {
     // Un garde-corps qui la touche n'en est plus un : sa porte vers le balcon s'y perce.
     const bordent = (w: WallSeg) => get().rooms.filter((r) => r.wallIds?.includes(w.id));
     rendreLesMurs((w) => bordent(w).some((r) => r.id === roomId) && bordent(w).length > 1 && bordent(w).some((r) => !estUnBalcon(r.name)));
@@ -9298,14 +9301,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const cede = entreeACeder(plan, roomId);
     // Celles qu'elle avait, et qu'elle garde : le modèle, la teinte, la hauteur ; la largeur si on l'a réglée.
     const portes = anciennes.filter((o) => o.type !== 'window');
-    const choix = baiesDeLaPiece({ ...plan, usage, veutLEntree: cede !== null }, roomId);
+    const choix = baiesDeLaPiece({ ...plan, usage, veutLEntree: cede !== null }, roomId, { ecarter });
     if (choix.porte && estUnPlacard(plan.rooms.find((r) => r.id === roomId)?.name)) choix.porte = portesDuPlacard({ ...plan, usage }, choix.porte);
     if (choix.aOuvrir) {
       choix.porte = null;
       ouvrirPourLeBalcon(choix.aOuvrir, roomId);
     }
     const posees: { id: string; etat?: string }[] = [];
+    const ecartes = new Map(choix.porte?.ecartes?.map((o) => [o.id, o]));
     dansLeMemeGeste(() => {
+      if (ecartes.size > 0) set({ objects: get().objects.map((o) => ecartes.get(o.id) ?? o) });
       for (const b of [choix.porte, choix.entree, choix.fenetre]) {
         if (!b) continue;
         if (b === choix.entree && cede && cede !== 'aucune') {
@@ -9337,6 +9342,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     });
     // Ses cotes changées ensuite sont un geste de plus : voir `ouverturePosee`.
     ouverturePosee = null;
+    if (ecartes.size > 0) set({ adaptee: { id: roomId, mot: motDesEcartes([...ecartes.values()]) } });
     const avant = get().rooms.find((r) => r.id === roomId)?.baiesPosees;
     if (posees.length === 0 && avant?.length === 0) return;
     set({ rooms: get().rooms.map((r) => (r.id === roomId ? { ...r, baiesPosees: posees } : r)) });
@@ -12045,6 +12051,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           plan.rooms.filter((r) => r.wallIds?.includes(w.id)).length === 1 &&
           !plan.openings.some((o) => o.type === 'window' && perceeDans(o, w, plan.walls)),
       );
+      /*
+        ELLE RESTE OÙ LE DOIGT LA MET — recul du 02/01/2027 : des WC menés à l'angle de
+        l'exemple s'en écartaient de trente centimètres, pour un meuble derrière la cloison.
+        C'est sa porte qui s'arrange, ou le meuble qui fait un pas de côté (`geometry/degagerLaPorte`).
+        Rien ne s'écarte : d'un pas au plus, si sa porte s'y ouvre ; sinon elle reste là, et on le dit.
+      */
+      const sansMeubles = placard || balcon ? plan : { ...plan, objects: [] };
+      const lesFixes = placard || balcon ? plan : { ...plan, objects: plan.objects.filter((o) => !peutSEcarter(o, plan.objects)) };
+      /** Celle du doigt, quand sa porte y bute : on n'en cherche une autre que sur le même mur, à un pas. */
+      let laSienne: (Boite & { mur?: string }) | null = null;
       /** Les places essayées, où la soudure l'aurait poussée sur une voisine. */
       const sauf: Boite[] = [];
       const placeIci = (): { place: Boite; accolee: boolean; entrable?: boolean; par?: (id: string) => boolean } | { penche: WallSeg } => {
@@ -12058,7 +12074,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Deux pas plus loin, on peut y entrer : elle y va plutôt que de se poser là sans porte. Un placard ou
           // un balcon sans porte ne sert à rien : aussi loin qu'il le faut.
           const portee = (placard || balcon) && !auLarge ? Infinity : 2 * PORTEE_DE_LA_PIECE;
-          const entrable = placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, ...entree, sauf });
+          const entrable = placeALaCloison(laSienne ? lesFixes : sansMeubles, l, p, vers, { doigt: ou.doigt, ...entree, ...(laSienne ? { mur: laSienne.mur } : {}), sauf });
           const place = aPortee(entrable, portee) ? entrable : placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, ...sens, sauf });
           if (place && (place === entrable || aPortee(place, PORTEE_DE_LA_PIECE))) return { place, accolee: true, entrable: place === entrable };
           const loin = (w: WallSeg) => pointOnSeg(ou.doigt!, w.a, w.b).dist;
@@ -12132,6 +12148,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const { porte, dejaUnPassage } = baiesDeLaPiece({ ...ici, usage: (r) => usageDe(ici.rooms, r) }, id);
         return dejaUnPassage || ici.rooms.some((r) => r.id !== id && !!porte && r.wallIds?.includes(porte.mur) && par(r.id));
       };
+      const bute = (id: string) => {
+        const ici = planDuNiveau();
+        return baiesDeLaPiece({ ...ici, usage: (r) => usageDe(ici.rooms, r) }, id, { ecarter: true }).bute;
+      };
       /*
         ELLE SE SOUDE, UN SEUL « ANNULER ». L'aimant la cale aussi sur un second
         mur, à quelques centimètres de là ; s'il la pousse sur une autre pièce ou
@@ -12142,7 +12162,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const photoDuPlan = () => (({ walls, rooms, openings, fixtures, photos, objects }) => ({ walls, rooms, openings, fixtures, photos, objects }))(get());
       let passable: { id: string; travers: number; plan: ReturnType<typeof photoDuPlan> } | null = null;
       for (let essai = 0; essai < 30 && !id; essai++) {
+        // Ailleurs non plus, elle ne s'ouvre pas : la première place, là où le doigt l'a mise, est la bonne.
+        if (laSienne && essai > 1) break;
         const choix = placeIci();
+        if (laSienne && ('penche' in choix || !choix.entrable || Math.hypot(choix.place.x0 - laSienne.x0, choix.place.z0 - laSienne.z0) > PORTEE_DE_LA_PIECE)) break;
         if ('penche' in choix) {
           if (passable) break;
           id = essayer(() => get().addRoomBox(largeur, profondeur, nom, choix.penche.id, { auNu: true, ...(ou.doigt ? { vers: ou.doigt } : {}) }));
@@ -12168,7 +12191,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               set({ walls: dEquerreSurSonMur(droite, siens, neufs) });
               if (!tient(neuve, aElle)) set({ walls: droite });
               // Une place juste où l'on n'entre pas ne vaut pas celle, à un éclat près, où l'on entre.
-              const mal: number = travers(neuve) + (choix.entrable === false && passable ? 3 : 0) + (choix.par && !entreChez(neuve, choix.par) ? 0.5 : 0);
+              const mal: number = travers(neuve) + (choix.entrable === false && passable ? 3 : 0) + (choix.par && !entreChez(neuve, choix.par) ? 0.5 : 0) + (ou.doigt && choix.entrable && !placard && !balcon && bute(neuve) ? BUTE : 0);
+              if (mal === BUTE) laSienne ??= choix.place;
               if (mal === 0) {
                 id = neuve;
                 break;
@@ -12186,7 +12210,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }
       if (!id) id = poser(aCote(plan, l, p, vers));
       if (!id) return null;
-      percerLaPiece(id);
+      percerLaPiece(id, [], { ecarter: true });
       return id;
     })),
 

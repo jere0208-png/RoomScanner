@@ -218,6 +218,46 @@ function pasDe(o: ObjectData, contacts: Contact[]): Pas {
   return { ...p, tour: Math.abs(tour) < 1e-6 ? 0 : tour };
 }
 
+/** De combien ses coins passent le mur ; dehors : d'un centimètre de plus qu'avant. */
+const depasse = (piece: PieceAMeubler, o: ObjectData): number => {
+  const t = o.transform;
+  return Math.max(
+    ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+      const p = { x: t[12] + (t[0] * i * o.width + t[8] * j * o.depth) / 2, z: t[14] + (t[2] * i * o.width + t[10] * j * o.depth) / 2 };
+      if (insidePoly(p, piece.contour)) return 0;
+      return Math.min(...piece.contour.map((a, k) => pointOnSeg(p, a, piece.contour[(k + 1) % piece.contour.length]).dist));
+    }),
+  );
+};
+
+/** Il s'écarte d'une porte : ni verrouillé, ni fixe, ni à sa tablée. `ici` : les meubles de la pièce. */
+export const peutSEcarter = (o: ObjectData, ici: ObjectData[]): boolean =>
+  !estVerrouille(o) && !estFixe(o) && !ici.some((t) => (t === o || siegesDeLaTable(t, ici).includes(o)) && siegesDeLaTable(t, ici).length > 0);
+
+/**
+ * D'UN PAS, DROIT DEVANT LUI OU LE LONG DU MUR QUI LE TIENT : la première place où il ne
+ * gêne plus aucune porte, sans sortir de la pièce ni entrer dans un voisin. `null` : trop loin.
+ */
+export function unPasDeCote(o: ObjectData, piece: PieceAMeubler, sol: number, depassait = 0): ObjectData | null {
+  const t = o.transform;
+  const [lx, lz] = [Math.hypot(t[0], t[2]) || 1, Math.hypot(t[8], t[10]) || 1];
+  const [ex, ez] = [{ x: t[0] / lx, z: t[2] / lx }, { x: t[8] / lz, z: t[10] / lz }];
+  const auMur = (u: Pt, demi: number) => [1, -1].some((k) => !insidePoly({ x: t[12] + u.x * k * (demi + ADOSSE), z: t[14] + u.z * k * (demi + ADOSSE) }, piece.contour));
+  const tenu = auMur(ez, o.depth / 2) ? [ex] : auMur(ex, o.width / 2) ? [ez] : [ex, ez];
+  const loin = Math.max(0.6, Math.hypot(o.width, o.depth) / 2);
+  const defauts = (x: ObjectData) => jugerSurPlace(piece, meublePose(x, sol), false, true).filter((d) => d.sorte !== 'mur');
+  const dejaLa = new Set(defauts(o).map((d) => `${d.sorte}${d.avec ?? ''}`));
+  for (let d = 0.02; d <= loin; d += 0.02) {
+    for (const u of tenu) {
+      for (const k of [d, -d]) {
+        const x = enPas(o, { x: t[12] + u.x * k, z: t[14] + u.z * k, tour: 0 });
+        if (depasse(piece, x) <= depassait + 0.01 && !defauts(x).some((f) => f.sorte === 'porte' || !dejaLa.has(`${f.sorte}${f.avec ?? ''}`))) return x;
+      }
+    }
+  }
+  return null;
+}
+
 function meublesQuiSuiventIci(
   aVoir: ObjectData[],
   ici: ObjectData[],
@@ -281,17 +321,6 @@ function meublesQuiSuiventIci(
   const autour = (o: ObjectData, apres: boolean) => auSol.filter((v) => v.id !== o.id).map((v) => (apres ? ou(v) : v));
   const defauts = (piece: PieceAMeubler, o: ObjectData, voisins: ObjectData[]) =>
     jugerSurPlace({ ...piece, meubles: voisins.map(pose) }, pose(o), false, true).filter((d) => d.sorte !== 'mur');
-  /** Dehors : ses coins passent le mur de plus d'un centimètre de plus qu'avant. */
-  const depasse = (piece: PieceAMeubler, o: ObjectData): number => {
-    const t = o.transform;
-    return Math.max(
-      ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
-        const p = { x: t[12] + (t[0] * i * o.width + t[8] * j * o.depth) / 2, z: t[14] + (t[2] * i * o.width + t[10] * j * o.depth) / 2 };
-        if (insidePoly(p, piece.contour)) return 0;
-        return Math.min(...piece.contour.map((a, k) => pointOnSeg(p, a, piece.contour[(k + 1) % piece.contour.length]).dist));
-      }),
-    );
-  };
   const dehorsAvant = new Map(debout.map((o) => [o.id, nuAvant ? depasse(nuAvant, o) : 0]));
   /** Ses chevets, flanc contre flanc : un lit ne va nulle part sans eux. */
   const chevetsDe = (o: ObjectData) =>
@@ -403,29 +432,12 @@ function meublesQuiSuiventIci(
     fixe, ou avec sa tablée, il reste : sur le plan, la porte rougit.
   */
   for (const o of debout) {
-    if (pas.has(o.id) || estVerrouille(o) || estFixe(o)) continue;
+    if (pas.has(o.id) || !peutSEcarter(o, ici)) continue;
     const portee = Math.hypot(o.width, o.depth) / 2;
     if (!portes.some((p) => pointOnSeg(centre(o), p.a, p.b).dist < portee + segLength(p) + 0.5)) continue;
     const barre = (piece: PieceAMeubler, x: ObjectData) => jugerSurPlace({ ...piece, meubles: [] }, pose(x), false, true).some((d) => d.sorte === 'porte');
     if (!barre(nu, o) || (nuAvant && barre(nuAvant, o))) continue;
-    if (ici.some((t) => (t === o || siegesDeLaTable(t, ici).includes(o)) && siegesDeLaTable(t, ici).length > 0)) continue;
-    const t = o.transform;
-    const [lx, lz] = [Math.hypot(t[0], t[2]) || 1, Math.hypot(t[8], t[10]) || 1];
-    const [ex, ez] = [{ x: t[0] / lx, z: t[2] / lx }, { x: t[8] / lz, z: t[10] / lz }];
-    const auMur = (u: Pt, demi: number) => [1, -1].some((k) => !insidePoly({ x: t[12] + u.x * k * (demi + ADOSSE), z: t[14] + u.z * k * (demi + ADOSSE) }, nu.contour));
-    const tenu = auMur(ez, o.depth / 2) ? [ex] : auMur(ex, o.width / 2) ? [ez] : [ex, ez];
-    const loin = Math.max(0.6, Math.hypot(o.width, o.depth) / 2);
-    const dejaLa = new Set(defauts(nu, o, autour(o, true)).map((d) => `${d.sorte}${d.avec ?? ''}`));
-    let la: ObjectData | null = null;
-    for (let d = 0.02; d <= loin && !la; d += 0.02) {
-      for (const u of tenu) {
-        for (const k of [d, -d]) {
-          const x = enPas(o, { x: t[12] + u.x * k, z: t[14] + u.z * k, tour: 0 });
-          if (la || sort(o, x) || defauts(nu, x, autour(o, true)).some((f) => f.sorte === 'porte' || !dejaLa.has(`${f.sorte}${f.avec ?? ''}`))) continue;
-          la = x;
-        }
-      }
-    }
+    const la = unPasDeCote(o, { ...nu, meubles: autour(o, true).map(pose) }, sol, dehorsAvant.get(o.id));
     if (la) pas.set(o.id, la);
   }
   for (const [id, o] of pas) if (o === ici.find((x) => x.id === id)) pas.delete(id);
