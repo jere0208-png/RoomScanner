@@ -9,6 +9,7 @@ import type { ScanResult } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
 import { detectRooms, loopAreaM2, mergeColinear, piecesSansNom, sansEclats, segLength, splitAtJunctions, toSegment, type Pt, type WallSeg } from './floorplan';
 import { releveSoude } from './logique';
+import { meublesDuDernier, meublesRefuses, type MeublesConnus } from './meublesDesScans';
 import { auxNomsDesScans } from './nomsDesScans';
 import { ecartsDuRaccord, placeProuvee, recaler, type EcartsDuRaccord, type VuDuPassage } from './passagesRecales';
 import { trajetDe } from './traversee';
@@ -159,7 +160,7 @@ export interface DitDeLaReunion {
 }
 
 /** Ce que les scans d'avant ont appris. Un scan se reconnaît au premier nom de son lot. */
-export interface Memoire {
+export interface Memoire extends MeublesConnus {
   /** Refusés, ils sont à côté du plan ou ailleurs : ils ne se réunissent plus, et ne gênent plus les suivants. */
   ecartes?: readonly string[];
   /** L'un d'eux l'a été sous le doute : l'origine a peut-être sauté, et les suivants sont décalés avec lui. */
@@ -168,14 +169,18 @@ export interface Memoire {
   trajet?: number;
 }
 
+/** Les pièces fermées de chaque scan. */
+const toursDesLots = (r: ScanResult): Pt[][][] => (r.lots ?? []).map((l, i) => contours(soudes(r.scans?.[i]?.map((s) => toSegment(s)) ?? murs(r, new Set(l)))));
+
 /** Le relevé sans ces scans-là, ni ce qu'ils ont vu. */
-function sansLesLots(r: ScanResult, ecartes: ReadonlySet<number>): ScanResult {
+function sansLesLots(r: ScanResult, ecartes: ReadonlySet<number>, su: MeublesConnus = {}): ScanResult {
   if (ecartes.size === 0) return r;
   const garder = <T>(l: T[] | undefined) => l?.filter((_, i) => !ecartes.has(i));
   const partis = new Set((r.lots ?? []).filter((_, i) => ecartes.has(i)).flat());
   const reste = <T extends { id: string }>(l: T[] | undefined) => l?.filter((x) => !partis.has(x.id));
+  const refuses = meublesRefuses(r, (i) => ecartes.has(i), toursDesLots(r), su);
   return {
-    ...r, lots: garder(r.lots), surfaces: reste(r.surfaces), objects: reste(r.objects) ?? [],
+    ...r, lots: garder(r.lots), surfaces: reste(r.surfaces), objects: (r.objects ?? []).filter((o) => !refuses.has(o)),
     ...(r.scans ? { scans: garder(r.scans) } : {}), ...(r.sols ? { sols: reste(r.sols) } : {}),
     ...(r.photosMurs ? { photosMurs: r.photosMurs.filter((p) => !partis.has(p.wallId)) } : {}),
   };
@@ -184,7 +189,7 @@ function sansLesLots(r: ScanResult, ecartes: ReadonlySet<number>): ScanResult {
 const telsQuels = (w: WallSeg[]) => w;
 
 /** Le dernier scan, seul : il se pose à côté. */
-export function dernierScan(r: ScanResult): ScanResult {
+export function dernierScan(r: ScanResult, su: MeublesConnus = {}): ScanResult {
   const lots = r.lots ?? [];
   if (lots.length < 2) return r;
   const sien = new Set(lots[lots.length - 1]);
@@ -193,11 +198,11 @@ export function dernierScan(r: ScanResult): ScanResult {
   // L'iPhone a rebaptisé ses murs : mieux vaut tout poser que rien.
   if (!surfaces.some((s) => s.type === 'wall')) return r;
   const tour = contours(soudes(surfaces.map((s) => toSegment(s))));
-  // Rebaptisé lui aussi, le meuble se reconnaît à sa place.
+  // Rebaptisé lui aussi, le meuble se reconnaît à sa place (voir `meublesDesScans`).
   const dedans = (x: { transform?: number[] }) => !!x.transform && tour.some((c) => pointInPolygon({ x: x.transform![12], z: x.transform![14] }, c));
   const garder = <T extends { id: string; transform?: number[] }>(l: T[] | undefined) => l?.filter((x) => sien.has(x.id) || (!tous.has(x.id) && dedans(x)));
   return {
-    ...r, passages: 1, lots: undefined, scans: undefined, surfaces, objects: garder(r.objects) ?? [],
+    ...r, passages: 1, lots: undefined, scans: undefined, surfaces, objects: meublesDuDernier(r, tour, toursDesLots(r).slice(0, -1).flat(), su),
     ...(r.sols ? { sols: garder(r.sols) } : {}),
   } as ScanResult;
 }
@@ -229,13 +234,13 @@ export function reunionSure(livre: ScanResult, su: Memoire = {}): Reunion {
   const refuser = (pourquoi: Refus) => { if (!dit.refus.includes(pourquoi)) dit.refus.push(pourquoi); };
   if (ecartes.size > 0 && !vus && !connus) {
     refuser('nomsPerdus');
-    return { r: dernierScan(livre), aCote: true, coins: telsQuels, dit };
+    return { r: dernierScan(livre, su), aCote: true, coins: telsQuels, dit };
   }
   const chemin = trajetDe({ trajet: su.trajet === undefined ? [] : livre.trajet?.slice(su.trajet) });
   const telles = new Set<ScanResult>();
   /** Ce que `franchie` aurait laissé passer : on ne le juge que pour le diagnostic. */
   const franchis: ScanResult[] = [];
-  const essais = (ecartes.size > 0 ? [bruts] : connus || tout ? [bruts, livre] : [livre, bruts]).map((x) => sansLesLots(x, ecartes)).flatMap((x) => {
+  const essais = (ecartes.size > 0 ? [bruts] : connus || tout ? [bruts, livre] : [livre, bruts]).map((x) => sansLesLots(x, ecartes, su)).flatMap((x) => {
     const { r, incertain, ajuste, vu } = recaler(x, chemin);
     dit.vu ??= vu;
     // Une porte, seule, à plus de dix centimètres : la même après une dérive, ou le placard d'à côté ? À côté.
@@ -283,12 +288,12 @@ export function reunionSure(livre: ScanResult, su: Memoire = {}): Reunion {
   const pourLeDiagnostic = () => {
     if (choisie) dit.choix = choisie.coins !== telsQuels ? 'coins' : telles.has(choisie.r) ? 'telle' : 'remise';
     else if (franchis.length > 0) dit.franchie = premiere(franchis, () => undefined) ? 'reunie' : 'aCote';
-    dit.ecarts = ecartsDuRaccord(choisie?.r ?? sansLesLots(bruts, ecartes)) ?? undefined;
+    dit.ecarts = ecartsDuRaccord(choisie?.r ?? sansLesLots(bruts, ecartes, su)) ?? undefined;
   };
   try {
     pourLeDiagnostic();
   } catch {
     // Le diagnostic ne décide de rien : il manque, la pièce se pose quand même.
   }
-  return { ...(choisie ?? { r: dernierScan(livre), aCote: true, coins: telsQuels }), dit };
+  return { ...(choisie ?? { r: dernierScan(livre, su), aCote: true, coins: telsQuels }), dit };
 }
