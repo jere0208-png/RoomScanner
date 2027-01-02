@@ -100,6 +100,8 @@ export const DXF_CALQUES: CalqueDxf[] = [
   { nom: 'ECHOPLAN-A-CREER', couleur: 1 },
   { nom: 'ECHOPLAN-GARDE-CORPS', couleur: 8 },
   { nom: 'ECHOPLAN-MEUBLES', couleur: 8 },
+  // Leurs noms à part : on les éteint sans perdre le dessin.
+  { nom: 'ECHOPLAN-MEUBLES-NOMS', couleur: 8 },
   { nom: 'ECHOPLAN-ELEC', couleur: 1 },
   // Le plafond : points lumineux et rubans LED (revue « Claire »).
   { nom: 'ECHOPLAN-ECLAIRAGE', couleur: 5 },
@@ -113,6 +115,7 @@ const CALQUE = {
   portes: 'ECHOPLAN-PORTES',
   fenetres: 'ECHOPLAN-FENETRES',
   meubles: 'ECHOPLAN-MEUBLES',
+  nomsDesMeubles: 'ECHOPLAN-MEUBLES-NOMS',
   elec: 'ECHOPLAN-ELEC',
   eclairage: 'ECHOPLAN-ECLAIRAGE',
   pieces: 'ECHOPLAN-PIECES',
@@ -131,7 +134,8 @@ export interface PlanPourDxf {
     dit de quel cote d'un refend ecrire son nom.
   */
   fixtures: (Pick<Fixture, 'id' | 'kind' | 'wallId' | 'along'> & { side?: 1 | -1 })[];
-  objects?: { id: string; modele?: string; transform: number[]; width: number; depth: number }[];
+  /** `nom` : celui de l'app (voir `avecSonNom`), écrit sur le meuble. */
+  objects?: { id: string; modele?: string; nom?: string; transform: number[]; width: number; depth: number }[];
   /**
    * LE PLAFOND — revue « Claire » : le ruban LED n'existait jamais en DXF.
    * Ce qui y est posé, sur son calque ; un ruban, à son tracé.
@@ -357,6 +361,11 @@ function texteCentre(calque: string, p: Pt, hauteurMm: number, angle: number, s:
   const q = pt(p);
   const demi = (sansAccent(s).length * hauteurMm * CHASSE) / 2;
   ecrits.push(empriseDuTexte(q, (angle * Math.PI) / 180, -demi, demi, hauteurMm));
+  return motCentre(calque, q, hauteurMm, angle, s);
+}
+
+/** Le même, son pied déjà en millimètres du dessin. */
+function motCentre(calque: string, q: { x: number; y: number }, hauteurMm: number, angle: number, s: string): string {
   return (
     paire(0, 'TEXT') +
     paire(8, calque) +
@@ -371,6 +380,69 @@ function texteCentre(calque: string, p: Pt, hauteurMm: number, angle: number, s:
     paire(21, q.y.toFixed(2)) +
     paire(31, '0.0')
   );
+}
+
+/** Le nom d'un meuble, dans son emprise et dans son sens ; rien s'il ne tient nulle part. */
+function nomDuMeubleDedans(
+  nom: string,
+  o: { transform: number[]; width: number; depth: number },
+  traits: BoiteDxf[],
+): string {
+  const t = o.transform;
+  const lx = Math.hypot(t[0], t[2]) || 1;
+  const centre = { x: t[12], z: t[14] };
+  const u = tourner({ x: t[0] / lx, z: t[2] / lx });
+  // Il se coupe à l'espace, et après un trait d'union (« Lave- / linge »).
+  const mots = sansAccent(nom).trim().split(/\s+|(?<=-)(?=\p{L})/u).filter(Boolean);
+  const joindre = (ms: string[]) => ms.join(' ').replace(/- /g, '-');
+  if (mots.length === 0) return '';
+  const long = (ls: string[]) => Math.max(...ls.map((l) => l.length));
+  /** Les mots rangés sur `n` lignes au plus, la plus longue au plus court. */
+  const ranger = (ms: string[], n: number): string[] =>
+    ms.slice(1).reduce<string[]>((mieux, _, i) => {
+      const essai = [joindre(ms.slice(0, i + 1)), ...ranger(ms.slice(i + 1), n - 1)];
+      return n > 1 && long(essai) < long(mieux) ? essai : mieux;
+    }, [joindre(ms)]);
+  const c = pt(centre);
+  const JEU = 20;
+  // Le long du grand côté d'abord, puis en travers.
+  const sens = (o.width >= o.depth ? [0, 90] : [90, 0]).map((plus) => {
+    let r = (Math.atan2(-u.z, u.x) * 180) / Math.PI + plus;
+    while (r > 90.5) r -= 180;
+    while (r <= -89.5) r += 180;
+    const [L, l] = plus === 0 ? [o.width, o.depth] : [o.depth, o.width];
+    return { angle: r, L: L * MM - 2 * JEU, l: l * MM - 2 * JEU };
+  });
+  const PLACES = [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1];
+  for (const h of [90, 75, 60, 50, 40, 35]) {
+    for (const { angle, L, l } of sens) {
+      const r = (angle * Math.PI) / 180;
+      for (const lignes of [1, 2, 3].map((n) => ranger(mots, n))) {
+        const demi = (long(lignes) * h * CHASSE) / 2;
+        const haut = (lignes.length - 1) * 1.45 * h + h;
+        if (2 * demi > L || haut > l) continue;
+        for (const ky of PLACES) {
+          for (const kx of PLACES) {
+            const dx = (kx * (L - 2 * demi)) / 2;
+            const dy = (ky * (l - haut)) / 2;
+            // Le pied de la dernière ligne, puis chacune au-dessus.
+            const pieds = lignes.map((_, i) => {
+              const k = dy - haut / 2 + (lignes.length - 1 - i) * 1.45 * h;
+              return { x: c.x + Math.cos(r) * dx - Math.sin(r) * k, y: c.y + Math.sin(r) * dx + Math.cos(r) * k };
+            });
+            const boites = pieds.map((p, i) => {
+              const d = (lignes[i].length * h * CHASSE) / 2;
+              return empriseDuTexte(p, r, -d, d, h);
+            });
+            if (boites.some((b) => ecrits.some((x) => seTouchent(x, b)) || traits.some((x) => seTouchent(x, b)))) continue;
+            ecrits.push(...boites);
+            return lignes.map((s, i) => motCentre(CALQUE.nomsDesMeubles, pieds[i], h, angle, s)).join('');
+          }
+        }
+      }
+    }
+  }
+  return '';
 }
 
 /** Un point dans un contour fermé (pair-impair). */
@@ -552,10 +624,14 @@ export function buildDxf(plan: PlanPourDxf): string {
       corps courant passait sur les cotes des deux murs, et sur les murs. Il
       cède de la hauteur : 20, 16, puis 13 cm.
     */
-    const demiDe = (h: number) => (sansAccent(nom).length * h * CHASSE) / 2;
+    const demiDe = (h: number, mot = nom) => (sansAccent(mot).length * h * CHASSE) / 2;
     const auBord = (k: number): Pt => ({ x: part.labelAt.x + k * cosT, z: part.labelAt.z - k * sinT });
-    const HN =
-      [0.2, 0.16, 0.13].find((h) => contour.length < 3 || [1, -1].every((s) => dansLeContour(auBord(s * (demiDe(h) + 0.35)), contour))) ?? 0.13;
+    const entreLesCotes = (h: number, mot?: string) =>
+      contour.length < 3 || [1, -1].every((s) => dansLeContour(auBord(s * (demiDe(h, mot) + 0.35)), contour));
+    const HN = [0.2, 0.16, 0.13].find((h) => entreLesCotes(h)) ?? 0.13;
+    const surface = `${frM2(aire)} m2`;
+    // La surface d'un WC est plus longue que son nom : elle se mesure aussi.
+    const HS = [0.15, 0.13, 0.1].find((h) => h <= HN && entreLesCotes(h, surface)) ?? 0.1;
     const demiNom = demiDe(HN);
     const surUnPoint = (haut: number, bas: number) =>
       (plan.ceiling ?? []).some((c) => {
@@ -587,9 +663,9 @@ export function buildDxf(plan: PlanPourDxf): string {
         // SOUS le nom sur la feuille : l'écart part dans le sens inverse de la
         // trame, `tourner` le remet d'aplomb avec le reste.
         plusBas(pose.aire),
-        Math.min(150, Math.round(HN * MM)),
+        Math.round(HS * MM),
         0,
-        `${frM2(aire)} m2`,
+        surface,
       );
     }
   }
@@ -690,16 +766,19 @@ export function buildDxf(plan: PlanPourDxf): string {
     const haut = { x: -Math.sin(r), z: -Math.cos(r) };
     const nr = tourner(n);
     const versLaPiece = haut.x * nr.x + haut.z * nr.z > 0;
-    const H = 0.12;
     const mot = `${L.toFixed(2).replace('.', ',')} m`;
-    const demiMot = (sansAccent(mot).length * H * MM * CHASSE) / 2;
     /*
       LA COTE S'ÉCARTE DE CE QUI EST ÉCRIT — en pièce étroite, les cotes des
       deux murs se croisaient, et passaient sur le nom. À trente centimètres du
       nu quand rien ne gêne ; sinon le chiffre glisse sur son trait, ou le
-      trait se rapproche du mur. À défaut, là où il gêne le moins.
+      trait se rapproche du mur, ou le chiffre se fait plus petit (un WC de
+      1,06 × 1,16 m : ses deux cotes s'écrivaient l'une sur l'autre). À défaut,
+      là où il gêne le moins.
     */
-    let mieux: { D: number; s: number; trait: BoiteDxf; gene: number } | null = null;
+    let mieux: { D: number; s: number; trait: BoiteDxf; gene: number; H: number } | null = null;
+    for (const H of [0.12, 0.09, 0.07]) {
+    if (mieux?.gene === 0) break;
+    const demiMot = (sansAccent(mot).length * H * MM * CHASSE) / 2;
     for (const recul of [0.3, 0.2, 0.15]) {
       const D = e + recul;
       const [p0, p1] = [pt(sur(s0, D)), pt(sur(s1, D))];
@@ -717,10 +796,11 @@ export function buildDxf(plan: PlanPourDxf): string {
           traits.filter((x) => seTouchent(x, boite)).length;
         // À gêne égale, au plus près du mur : le milieu se dégage.
         const gene = chocs > 0 ? chocs + recul : 0;
-        if (!mieux || gene < mieux.gene) mieux = { D, s, trait, gene };
+        if (!mieux || gene < mieux.gene) mieux = { D, s, trait, gene, H };
       }
     }
-    const { D, s: sMot, trait } = mieux!;
+    }
+    const { D, s: sMot, trait, H } = mieux!;
     traits.push(trait);
     out += ligne(CALQUE.cotes, sur(s0, D), sur(s1, D));
     for (const s of [s0, s1]) {
@@ -795,6 +875,17 @@ export function buildDxf(plan: PlanPourDxf): string {
     // le nom de l'un se lisait à côté de l'autre.
     const autres = (plan.ceiling ?? []).filter((x) => x !== c && !x.trace).map((x) => x.at);
     out += sigle(CALQUE.eclairage, c.at, deCotes(0.12), CEILINGS[c.kind].label, autres);
+  }
+
+  /*
+    LE NOM DE CHAQUE MEUBLE, celui qu'on lit dans l'app — un rectangle de
+    60 × 60 ne dit pas si c'est le four ou le lave-linge. En DERNIER : il cède
+    la place à tout ce qui est déjà écrit. Le long du meuble et dedans, sur une
+    à trois lignes, plus petit s'il le faut ; debout dans un meuble étroit.
+    Sans place, rien : le meuble reste dessiné, le tableur le nomme.
+  */
+  for (const o of plan.objects ?? []) {
+    if (o.nom) out += nomDuMeubleDedans(o.nom, o, traits);
   }
 
   out += paire(0, 'ENDSEC');
