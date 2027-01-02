@@ -33,8 +33,12 @@ const DERRIERE = 0.35;
 /** Rabotée sous cette largeur (m), une ouverture ne se voit ni ne se touche plus. */
 const PORTE_ECRASEE = 0.05;
 
-/** Plus court (m), un mur ne se voit ni ne se touche : la plus petite cote qu'on écrit est le centimètre. */
-const MUR_ECRASE = 0.01;
+/**
+ * Plus court (m), un mur ne se voit ni ne se touche : la plus petite cote qu'on écrit est le
+ * centimètre. Un dixième de millimètre en dessous : un décroché d'un centimètre, voulu, en
+ * mesure parfois 9,9999999 après « Redétecter », et la salle de bains penchait.
+ */
+const MUR_ECRASE = 0.0099;
 
 const meme = (p: Pt, q: Pt, tol = 2e-3) => Math.hypot(p.x - q.x, p.z - q.z) <= tol;
 

@@ -86,6 +86,12 @@ it('le mur poussé qui s’écrase contre la façade s’en va, et la façade ne
   expect(apres[2].b).toEqual({ x: 5.63, z: 4 });
 });
 
+it('un décroché d’un centimètre est voulu : l’arrondi d’un geste ne l’écrase pas', () => {
+  const avant = [mur('cran', 2, 0, 2, 0.010000000000000675), mur('sud', 0, 0, 2, 0)];
+  const apres = [mur('cran', 2, 0, 2, 0.009999999999999787), avant[1]];
+  expect(coinsDesEcrases(avant, apres, new Set())).toBe(apres);
+});
+
 /** Un relevé de 8 × 4, tourné, et une cloison que la pièce ne compte pas parmi ses murs. */
 function avecCloison(deg: number, a: Pt, b: Pt) {
   const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
