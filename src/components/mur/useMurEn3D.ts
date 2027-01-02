@@ -10,7 +10,7 @@ import { saitTenir } from 'react-native-room-scan';
 import { pointInPolygon } from '../../geometry/appearance';
 import { roomParts, solDesMurs, type Pt } from '../../geometry/floorplan';
 import { projeterParLaCamera } from '../../geometry/maquette3d';
-import { faceDePose, murDeLObjet, murSousLeDoigt, murVuDeDessus, poseSurLeMur, rayonDuDoigt, type FaceDePose, type Place } from '../../geometry/poserAuMur';
+import { faceDePose, murDeCeQuOnTouche, murDeLObjet, murSousLeDoigt, murVuDeDessus, poseSurLeMur, rayonDuDoigt, reperesDuMur, type FaceDePose, type Place } from '../../geometry/poserAuMur';
 import { mursDEnFace, vueDePres, vueDuMur } from '../../geometry/vueDuMur';
 import { useScanStore } from '../../store/scanStore';
 import type { View3DParams, VueDeLaMaquette } from '../Iso3DView';
@@ -28,6 +28,8 @@ export interface MurTouche {
 }
 
 const AUCUN: string[] = [];
+/** Plus bas, l'objet est posé au sol contre le mur, pas accroché (m). */
+const ACCROCHE = 0.25;
 /** Le tiroir, sous le pied du mur : il se lit sans cacher ce qu'on pose. */
 const SOUS_LE_MUR = 290;
 
@@ -64,6 +66,20 @@ function duCoteDeLaPiece(a: Pt, b: Pt, contour: Pt[] | undefined): Pt | null {
     }
   }
   return null;
+}
+
+/** Ce que ce mur porte, vu de face : ses portes, ses fenêtres, ce qui y est accroché. */
+function accrochesAuMur(face: FaceDePose, piece: string): { x0: number; x1: number; y0: number; y1: number }[] {
+  const st = useScanStore.getState();
+  const part = roomParts(st.walls, st.rooms).find((p) => p.roomId === piece);
+  if (!part) return [];
+  const solY = solDesMurs(st.walls);
+  const auMur = st.objects
+    .filter((o) => o.roomId === piece && face.murs.includes(murDeLObjet(part.walls, o)?.mur ?? ''))
+    .map((o) => poseSurLeMur(face, o, solY))
+    .filter((p) => p.y > ACCROCHE)
+    .map((p) => ({ x0: p.x - p.w / 2, x1: p.x + p.w / 2, y0: p.y, y1: p.y + p.h }));
+  return [...reperesDuMur(face, st.walls, st.openings, [], () => '', solY), ...auMur];
 }
 
 /** L'objet qu'on vient de choisir : où il est sur le mur, et sa largeur (m). */
@@ -156,11 +172,12 @@ export function useMurEn3D(o: {
   );
 
   /** Le mur sous ce doigt, sur n'importe quelle maquette (celle de « Décorer » aussi). */
-  const chercher = useCallback((x: number, y: number, vue: VueDeLaMaquette): MurTouche | null => {
+  const chercher = useCallback((x: number, y: number, vue: VueDeLaMaquette, accroches = false): MurTouche | null => {
     const rayon = rayonDuDoigt(vue.orbite, { sx: x, sy: y }, vue.layout);
     const par = vue.scene.rooms.flatMap((r) => (r.roomId ? facesDeLaPiece(r.roomId).map((f) => ({ ...f, piece: r.roomId })) : []));
     const faces = par.map((f) => f.face);
     const q =
+      (accroches ? murDeCeQuOnTouche(rayon, faces, (f) => accrochesAuMur(f, par.find((p) => p.face === f)!.piece)) : null) ??
       murSousLeDoigt(rayon, faces) ??
       murVuDeDessus(rayon, faces, { sx: x, sy: y }, (p) => projeterParLaCamera(vue.orbite, p, vue.layout));
     const de = q && par.find((f) => f.face === q.face);

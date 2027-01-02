@@ -62,3 +62,9 @@ it('les couleurs lues au scan, montrées : la sienne est celle-là', () => {
   expect(teintesDuMeuble(o, true)[0].hex).toBe('#7A3B2E');
   expect(teintesDuMeuble(o)[0].hex).toBe(TEINTES.ardoiseBleue);
 });
+
+it('la façade d’abord : inox clair, portes blanches, plutôt que le corps qu’on ne voit pas', () => {
+  const de = (cle: string) => { const i = catalogItem(cle as never)!; return couleurDOrigine({ id: i.key, category: i.category, modele: i.key, width: i.w, depth: i.d, height: i.h }); };
+  for (const cle of ['frigo', 'frigoBas', 'frigoUs']) expect({ cle, hex: de(cle) }).toEqual({ cle, hex: '#B9BDBF' });
+  for (const cle of ['armoire', 'armoire2p', 'commode', 'buffet', 'dressing']) expect({ cle, hex: de(cle) }).toEqual({ cle, hex: '#F1F0EC' });
+});

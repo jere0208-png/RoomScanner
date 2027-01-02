@@ -346,7 +346,7 @@ export function DecorSheet({
   /** Les idées d'éclairage de cette pièce ; on revient ici ensuite. */
   onEclairer?: (pieceId: string) => void;
   /** Le mur sous le doigt, sur la maquette de l'aperçu. */
-  chercherMur?: (x: number, y: number, vue: VueDeLaMaquette) => MurTouche | null;
+  chercherMur?: (x: number, y: number, vue: VueDeLaMaquette, accroches?: boolean) => MurTouche | null;
   /** Poser un objet sur ce mur. Absent, rien ne le propose. */
   onMur?: (mur: MurTouche) => void;
   /** Ouvre les idées de meubles de cette pièce. */
@@ -444,7 +444,9 @@ export function DecorSheet({
       // « Tout le logement » restait armé d'une fois sur l'autre).
       // Au retour d'un détour, on retrouve l'onglet d'où l'on est parti : une étagère posée
       // depuis « Meubles » ramenait aux couleurs des murs. Et c'est elle qui est choisie.
-      const pose = reprise && onglet === 'meubles' ? objects.find((o) => o.id === posee && o.roomId === ou)?.id : undefined;
+      // Revenu sans rien poser, c'est encore celui qu'on réglait : sa carte restait hors de vue.
+      const ici = (id: string | null) => (reprise && onglet === 'meubles' ? objects.find((o) => o.id === id && o.roomId === ou)?.id : undefined);
+      const pose = ici(posee) ?? ici(meubleId);
       if (!reprise || chezLui) {
         setOnglet(chezLui ? 'meubles' : 'murs');
         setMeubleId(chezLui ? meubleInitial : null);
@@ -1039,7 +1041,7 @@ export function DecorSheet({
   const auSoir = soir && nLampes > 0;
   const appuiSurLApercu = (x: number, y: number, v: VueDeLaMaquette): boolean => {
     if (aMontreAvant.current) return true;
-    const m = chercherMur?.(x, y, v) ?? null;
+    const m = chercherMur?.(x, y, v, onglet !== 'murs') ?? null;
     if (onglet === 'murs') {
       if (!m && !mur) return false;
       haptic('leger');

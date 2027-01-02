@@ -5363,6 +5363,7 @@ function planPage(
           taille: number;
           attaches: (readonly [Pt, Pt])[];
           mot: string;
+          ecrit: string;
           perdue: boolean;
         } | null = null;
         for (const sgn of enCreux.has(w.id) ? [-coteDehors(w)] : [1, -1]) {
@@ -5418,16 +5419,22 @@ function planPage(
                 s + encre.leLong(plus(P, n, 0.5), plus(Q, n, -2.5)) * 0.3 + barreUnMot(P, Q, 0) * 150 + off * 0.4,
               0,
             );
-            for (const [t, cote, taille] of [0.5, 0.38, 0.62, 0.26, 0.74, 0.16, 0.84, 0.08, 0.92, -0.14, 1.14, ...audela].flatMap((tt) =>
+            for (const [t, cote, taille] of [0.5, 0.38, 0.62, 0.26, 0.74, 0.16, 0.84, 0.08, 0.92, 0.02, 0.98, -0.14, 1.14, ...audela].flatMap((tt) =>
               // Le mot se pose au-delà du trait — ou, quand le trait est assez
               // loin du mur, entre les deux ; et un cran plus petit s'il le faut.
               [7.5, 6.5].flatMap((z) => (off >= 14 ? [[tt, 1, z], [tt, -1, z]] : [[tt, 1, z]])),
             )) {
               const c = plus({ x: A.x + (B.x - A.x) * t, y: A.y + (B.y - A.y) * t }, n, (taille * 0.64) * cote);
-              const q = boiteDuMot(mot, c.x, c.y, taille, angle);
+              // À l'étroit et sur un trait, la valeur perd son « m », comme une largeur de porte :
+              // « 1,06 m » mordait l'arc de la porte du WC.
+              for (const ecrit of taille < 7.5 ? [mot, mot.replace(' m', '')] : [mot]) {
+              // Écrit au bout du trait, il s'écarte aussi de son tiret.
+              const au = ecrit === mot ? c : plus(c, n, 2);
+              const q = boiteDuMot(ecrit, au.x, au.y, taille, angle);
               if (!dansLaFenetre(q.boite)) continue;
               const chocs = libre(q.boite) ? 0 : 1;
               const cout =
+                (ecrit === mot ? 0 : 60) +
                 chocs * 10000 +
                 encre.sous(q.boite) * 20 +
                 // Traverser un meuble, un symbole, un battant coûte cher : la
@@ -5442,7 +5449,8 @@ function planPage(
                 Math.abs(t - 0.5) * 14 +
                 (taille < 7.5 ? 25 : 0);
               const ou = pieceDuPoint(c);
-              if (!mieux || cout < mieux.cout) mieux = { A, B, n, texte: c, cout, taille, attaches, mot, perdue: (pieceDuBord >= 0 && ou >= 0 && ou !== pieceDuBord) || maconnerie.sous(q.boite) > 8 };
+              if (!mieux || cout < mieux.cout) mieux = { A, B, n, texte: au, cout, taille, attaches, mot, ecrit, perdue: (pieceDuBord >= 0 && ou >= 0 && ou !== pieceDuBord) || maconnerie.sous(q.boite) > 8 };
+              }
             }
           }
         }
@@ -5467,7 +5475,7 @@ function planPage(
         trace(A, B, 0.6, TRAIT_COTE);
         tiret(A, u, n, 2.6, 0.8, TRAIT_COTE);
         tiret(B, u, n, 2.6, 0.8, TRAIT_COTE);
-        ecrire(mieux.mot, [mieux.texte], mieux.taille, angle, TEXTE_COTE);
+        ecrire(mieux.ecrit, [mieux.texte], mieux.taille, angle, TEXTE_COTE);
       }
       // En dernier : chaque mot a sa place.
       for (const [p, q, w] of attachesDeFacade) {
@@ -8370,7 +8378,13 @@ function dessinerUneFace(
         return [[`${nom} · ${cm}`], [nom, cm], [...coupe, cm], [nom], coupe].map((lignes) => ({ lignes, taille, debout: true }));
       }),
     ].filter(tient);
-    const abregees: Etiquette[] = [[fitText(nom, 7, place), cm], [cm]].map((lignes) => ({ lignes, taille: 7 })).filter((o) => o.lignes[0].length >= 3 && tient(o));
+    // « h 55 cm » sans nom ne nomme rien : à l'étroit, c'est la hauteur qui s'en va (chevet sous deux prises).
+    const seuls: Etiquette[] = [7, 6.2, 5.6].flatMap((taille) => {
+      // Plus étroit que le meuble aussi : une porte ou une prise en prend la moitié.
+      const coupes = [1, 0.55].map((part) => wrapText(nom, taille, place * part)).filter((l) => l.length >= 2 && l.length <= 3);
+      return [[nom], ...coupes].map((lignes) => ({ lignes, taille }));
+    });
+    const abregees: Etiquette[] = [...seuls, ...[[fitText(nom, 7, place), cm], [cm]].map((lignes) => ({ lignes, taille: 7 }))].filter((o) => o.lignes[0].length >= 2 && tient(o));
     let pose: (Etiquette & { cx: number; y: number; w: number; h: number }) | null = null;
     /*
       ET SANS COUPER LA SILHOUETTE D'UN AUTRE MEUBLE — peaufinage EXPORTS :
@@ -8378,16 +8392,17 @@ function dessinerUneFace(
       Une place libre de toute autre silhouette est cherchée d'abord ; à
       défaut, la première place libre de texte, comme avant.
     */
+    const AIR = 2;
     const coupeUneSilhouette = (x0: number, x1: number, y0: number, y1: number) =>
       silhouettes.some(
         (q) =>
           q.m !== m &&
-          x0 < q.x1 &&
-          x1 > q.x0 &&
+          x0 - AIR < q.x1 &&
+          x1 + AIR > q.x0 &&
           y0 < q.y1 &&
           y1 > q.y0 &&
-          // Seul un BORD qui traverse le texte gêne : un meuble qui l'englobe entier, non.
-          !(q.x0 <= x0 && q.x1 >= x1 && q.y0 <= y0 && q.y1 >= y1),
+          // Seul un BORD qui traverse le texte gêne, ou le touche : un meuble qui l'englobe entier, non.
+          !(q.x0 <= x0 - AIR && q.x1 >= x1 + AIR && q.y0 <= y0 && q.y1 >= y1),
       );
     for (const [options, strict] of [[entieres, true], [entieres, false], [abregees, true], [abregees, false]] as const) {
     for (const { lignes, taille, debout } of options) {
@@ -8402,8 +8417,10 @@ function dessinerUneFace(
       // En haut, en bas, puis toute la hauteur : un appareil au milieu du meuble laisse souvent une place au-dessus ou au-dessous.
       const ys = [py(haut) - 11, pied, py(haut) - 22];
       for (let v = py(haut) - 28; v > pied; v -= 6) ys.push(v);
+      // Enfin juste au-dessus et au-dessous de ce qui occupe déjà le meuble : entre deux prises et leur cote.
+      for (const o of occupees) if (o.x1 > px(m.from) && o.x0 < px(m.to) && o.y1 > py(bas) && o.y0 < py(haut)) ys.push(o.y1 + h - taille - 1.8, o.y0 - taille - 0.2);
       for (const y of ys) {
-        if (y - h + taille + 2 < py(bas) + 1) continue;
+        if (y - h + taille + 2 < py(bas) + 1 || y + taille > py(haut)) continue;
         const cx = cxs.find(
           (x) =>
             !occupees.some((o) => x - w / 2 < o.x1 && x + w / 2 > o.x0 && y - h + taille + 2 < o.y1 && y + taille > o.y0) &&

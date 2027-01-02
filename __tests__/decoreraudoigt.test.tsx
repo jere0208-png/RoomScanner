@@ -189,3 +189,15 @@ it('le soir allume les lampes du plan ; sans lampe, il mène aux idées, puis s�
   expect(vue().soir).toBe(true);
   expect(onEclairer).toHaveBeenCalledTimes(1);
 });
+
+it('hors de « Murs », toucher une porte ou ce qui est accroché cherche leur mur', () => {
+  const chercherMur = jest.fn(() => touche);
+  act(() => arbre.update(feuille({ chercherMur })));
+  toucher();
+  expect(chercherMur).toHaveBeenLastCalledWith(100, 100, {}, false);
+  act(() => arbre.root.findAll((n) => /^Meubles/.test(String(n.props.accessibilityLabel)) && typeof n.props.onPress === 'function')[0].props.onPress());
+  touche = face('e');
+  toucher();
+  expect(chercherMur).toHaveBeenLastCalledWith(100, 100, {}, true);
+  expect(onMur).toHaveBeenCalledWith(touche);
+});

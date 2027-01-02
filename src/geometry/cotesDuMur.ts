@@ -36,24 +36,28 @@ const BORD = 16;
 const DOIGT = 44;
 /** Un trait se pose à cinq centimètres du bord de l'objet : il n'en longe pas l'arête. */
 const RETRAIT = 0.05;
+/** Plus loin de l'objet, un aplomb n'est plus le sien (m) : l'autre côté d'un lit, sa table de nuit comprise. */
+const A_COTE = 1.2;
 /** Plus loin de son trait, un chiffre n'est plus à lui : un fil le ramène. */
 const COLLE = 16;
 
 /**
  * L'APLOMB OÙ COMPTER LA HAUTEUR : sous l'objet, là où rien n'est posé entre lui et
  * le sol ; sinon juste à côté de ce qui le gêne. Mur plein : au milieu de l'objet.
+ * `vu` : ce qui tient à l'écran. De près, au-dessus d'un lit, le trait passait derrière le
+ * bord et son chiffre restait seul (superviseur, 02/01/2027).
  */
-export function aplombLibre(face: FaceDePose, p: Pose, reperes: Repere[], sauf?: string): { x: number; dehors: boolean } {
+export function aplombLibre(face: FaceDePose, p: Pose, reperes: Repere[], sauf?: string, vu: (x: number) => boolean = () => true): { x: number; dehors: boolean } {
   const [x0, x1] = [p.x - p.w / 2, p.x + p.w / 2];
   // Une fenêtre, une porte n'arrêtent pas un trait ; un meuble, si.
   const genants = reperes.filter((r) => r.id !== sauf && r.genre === 'meuble' && r.y0 < p.y - 0.01);
   const libre = (x: number) => x >= 0 && x <= face.len && !genants.some((r) => x > r.x0 - 0.02 && x < r.x1 + 0.02);
   const r = Math.min(RETRAIT, p.w / 4);
   const dessous = [x0 + r, x1 - r, p.x, ...genants.flatMap((g) => [g.x0 - 0.04, g.x1 + 0.04])].filter((x) => x >= x0 && x <= x1 && libre(x));
-  if (dessous.length > 0) return { x: dessous[0], dehors: false };
+  if (dessous.length > 0) return { x: dessous.find(vu) ?? dessous[0], dehors: false };
   const acote = genants
     .flatMap((g) => [g.x0 - RETRAIT, g.x1 + RETRAIT])
-    .filter((x) => libre(x) && Math.min(Math.abs(x - x0), Math.abs(x - x1)) < 0.8)
+    .filter((x) => libre(x) && vu(x) && Math.min(Math.abs(x - x0), Math.abs(x - x1)) < A_COTE)
     .sort((a, b) => Math.min(Math.abs(a - x0), Math.abs(a - x1)) - Math.min(Math.abs(b - x0), Math.abs(b - x1)));
   return acote.length > 0 ? { x: acote[0], dehors: true } : { x: p.x, dehors: false };
 }
@@ -104,7 +108,10 @@ export function cotesDuMur(o: {
     let [de, a] = [d.de, d.a];
     let rappel: CoteAuMur['rappel'];
     if (cle === 'sol') {
-      const ap = aplombLibre(o.face, o.pose, o.reperes, o.sauf);
+      const ap = aplombLibre(o.face, o.pose, o.reperes, o.sauf, (x) => {
+        const { sx } = o.versLEcran({ x, y: o.pose.y });
+        return sx > o.zone.x0 + BORD && sx < o.zone.x1 - BORD;
+      });
       [de, a] = [{ x: ap.x, y: 0 }, { x: ap.x, y: o.pose.y }];
       if (ap.dehors) {
         const bout = ap.x < o.pose.x ? o.pose.x - o.pose.w / 2 : o.pose.x + o.pose.w / 2;
@@ -155,6 +162,8 @@ export function cotesDuMur(o: {
         // L'objet se voit toujours tout entier.
         if (aire(c, o.objet) > 0) cout += 1000;
         for (const x of occupe) cout += aire(c, x);
+        // Une poignée mordue ne se prend plus : plutôt un peu plus loin, avec son fil.
+        if (o.prises?.some((x) => aire(c, x) > 0)) cout += 250;
         // Deux chiffres l'un sur l'autre ne se lisent plus ni l'un ni l'autre (meuble haut doublé, près du coin).
         if (ecrits.some((x) => aire(c, x) > 0)) cout += 500;
         if (main) cout += 2 * aire(c, main);
