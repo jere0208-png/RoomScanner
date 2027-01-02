@@ -586,6 +586,8 @@ export interface HautDeMur {
   /** Pas vu jusqu'où il va, mais on le suit lui-même au-dessus de la coupe : ce n'est pas le bord d'une cloison. */
   suit?: true;
   coffre?: { de: number; a: number; avance: number; bas: number };
+  /** Sa face, tranche par tranche de dix centimètres depuis le haut : la part de sa longueur où on l'a vue. Un flanc de meuble n'en a aucune au-dessus du meuble (`geometry/murEtMeuble`). */
+  tranches?: number[];
   /** Ce coffre est au-dessus d'une baie : on sait ce que c'est. */
   surBaie?: true;
   /** La boîte la plus probable devant ce mur, sous son plafond, et pourquoi ce n'est pas un coffre (`geometry/coffreDuMur`) ; sans `refus`, c'en est un. */

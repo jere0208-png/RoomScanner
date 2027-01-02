@@ -169,7 +169,7 @@ describe('LUS DANS LA PROFONDEUR, POSÉS EN VRAIS MURS (interrupteur allumé)', 
     expect(p[0].surface?.area).toBeCloseTo(15 - 0.1, 1);
     expect(p[0].surface?.pts).toHaveLength(8);
     expect(places()).toEqual(sans);
-    expect(st().objects[0].transform.slice(12)).toEqual(meuble);
+    st().objects[0].transform.slice(12).forEach((v, i) => expect(v).toBeCloseTo(meuble[i], 9));
     // Un passage de plus relivre la pièce : le retour y est encore, une seule fois.
     const murs = st().walls.length;
     st().finalizeMerge({ ...r, passages: 2 } as never);

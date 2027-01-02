@@ -21,6 +21,7 @@ import type { DessusDeMur, HautDeMur, ScanResult, VolumeReleve } from 'react-nat
 import { creux, lireLaBoite, type Ouverture } from './coffreDuMur';
 import { COFFRES_LUS } from './coffreLidar';
 import type { Pt, WallSeg } from './floorplan';
+import { faceVue } from './murEtMeuble';
 
 /** `quoi` : où regarde la surface — 0 la pièce, 1 l'autre côté, 2 le long du mur, 3 couchée. */
 export interface PointDuHaut { u: number; v: number; w: number; quoi: number; moyen: boolean; loin?: boolean }
@@ -695,7 +696,8 @@ export function avecLesHautsDesMurs(r: ScanResult): ScanResult {
   const { dessusDesMurs, ...reste } = r;
   const hautsDesMurs = dessusDesMurs.map((d: DessusDeMur): HautDeMur => {
     const lu = sansRefus(jugerLeHaut(d, autourDuMur(d, hautAuReleve(d, r), r)));
-    return { mur: d.id, longueur: d.longueur, cote: d.cote, ...(d.place ? { place: d.place } : {}), ...lu };
+    const tranches = faceVue(deplierLeHaut(d.points), d.longueur);
+    return { mur: d.id, longueur: d.longueur, cote: d.cote, ...(d.place ? { place: d.place } : {}), ...(tranches ? { tranches } : {}), ...lu };
   });
   return { ...reste, hautsDesMurs };
 }

@@ -190,7 +190,8 @@ export function phraseDuRetenu(
   const cle = (['width', 'depth', 'height', 'base'] as const).find((k) => voulu[k] !== undefined && Math.abs(voulu[k]! - obtenu[k]) > 0.005);
   if (!cle) return null;
   const gens = quiArretent(avant, voulu, objets, sol);
-  if (gens.length === 0) return null;
+  // Personne : c'est le mur.
+  if (gens.length === 0) return cle !== 'height' && cle !== 'base' && obtenu[cle] < voulu[cle]! ? { par: `${enMetres(obtenu[cle])} au plus : le mur est juste à côté.`, ids: [], glisser: false } : null;
   const trop = obtenu[cle] > voulu[cle]!;
   const tete = `${enMetres(obtenu[cle])} au ${trop ? 'moins' : 'plus'} : `;
   const enHauteur = cle === 'height' || cle === 'base';
