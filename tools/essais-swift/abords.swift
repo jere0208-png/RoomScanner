@@ -455,6 +455,10 @@ func leDessusDUnMur() {
   func s(_ id: String, _ haut: Float) -> Reperes.Surface { Reperes.Surface(id: id, boite: pan(0, haut)) }
   let relus = MemoireDeProfondeur.arretesTropBas([s("coffre", 2.25), s("voisin", 2.6), s("gardeCorps", 1), s("double", 5)]).map { $0.id }
   verifier("seul le mur arrêté trop bas se relit", relus == ["coffre"], relus.joined(separator: ", "))
+  // Un mur mené au-dessus du plafond, cinq autres justes : lui d'abord, et lu d'office. Dans une double hauteur, personne.
+  let menes = MemoireDeProfondeur.malHauts([s("a", 2.5), s("b", 2.5), s("fenetre", 2.7), s("c", 2.51), s("d", 2.5), s("gardeCorps", 1)]).map { $0.id }
+  let pareils = MemoireDeProfondeur.menesTropHaut([s("a", 2.5), s("b", 2.5), s("c", 2.9), s("d", 2.9)])
+  verifier("le mur mené trop haut se relit le premier", menes.first == "fenetre" && menes.count == 5 && pareils.isEmpty, menes.joined(separator: ", "))
   let t0 = Date()
   let direct = a.hautsEnDirect([s("coffre", bas), s("gardeCorps", 1), Reperes.Surface(id: "voisin", boite: B(transform: repere(0, SIMD3(0, 1.3, -1)), dimensions: SIMD3(4, haut, 0)))], trajet: [0, 2, 0.5, 2])
   let direct1 = Date().timeIntervalSince(t0) * 1000

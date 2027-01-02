@@ -361,8 +361,8 @@ describe('les défauts du scan, réparés en fin de scan', () => {
     scanner(PAN_COUPE);
     const lue = st().openings.find((o) => segLength(o) > 2)!;
     expect([lue.type, lue.coffre]).toEqual(['window', undefined]);
-    COFFRES_LUS.poser = true;
-    try { scanner(PAN_COUPE); } finally { COFFRES_LUS.poser = false; }
+    COFFRES_LUS.parLaBaie = true;
+    try { scanner(PAN_COUPE); } finally { COFFRES_LUS.parLaBaie = false; }
     const baie = st().openings.find((o) => segLength(o) > 2)!;
     expect(baie.type).toBe('window');
     // À la tranche de 2 cm près, en volume.

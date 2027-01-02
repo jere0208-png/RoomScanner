@@ -209,7 +209,7 @@ extension MemoireDeProfondeur {
   /**
    LE HAUT D'UN MUR : un coffre d'un angle à l'autre, ou un haut de mur que
    RoomPlan n'a pas suivi derrière des rideaux. `tropBas` : il l'a arrêté plus
-   bas que les autres. Sinon le mur n'est rendu que si quelque chose y pend. Six octets par point, petit bout devant : le long du mur depuis son
+   bas que les autres, ou mené plus haut. Sinon le mur n'est rendu que si quelque chose y pend. Six octets par point, petit bout devant : le long du mur depuis son
    bout `−x`, la hauteur depuis UN MÈTRE SOUS son haut, ce qu'il avance depuis
    cinquante centimètres derrière lui (mm, 12 bits), puis où regarde la surface
    (0 : la pièce, 1 : l'autre côté, 2 : le long, 3 : couchée) et le bit « moyen ».
@@ -259,9 +259,30 @@ extension MemoireDeProfondeur {
     return sortie
   }
 
+  private static func haut(_ m: Reperes.Surface) -> Float { m.boite.transform.columns.3.y + m.boite.dimensions.y / 2 }
+
+  /**
+   LES MURS MENÉS TROP HAUT, seuls au-dessus des deux tiers des autres. Relevé du
+   patron, le 02/01/2027 : le mur de sa fenêtre dépassait le plafond. Tous les AUTRES passaient alors pour « trop bas » et prenaient les
+   places de relecture avant lui.
+   */
+  static func menesTropHaut(_ murs: [Reperes.Surface]) -> [Reperes.Surface] {
+    let droits = murs.filter { $0.boite.dimensions.y >= MUR_MIN }
+    return droits.filter { m in
+      let plusBas = droits.filter { haut($0) < haut(m) - TROP_BAS }.count
+      return plusBas >= 3 && plusBas * 3 >= (droits.count - 1) * 2
+    }.sorted { $0.boite.dimensions.x > $1.boite.dimensions.x }
+  }
+
+  /// Ceux dont le haut est faux, d'un côté ou de l'autre : lus d'office, et les premiers.
+  static func malHauts(_ murs: [Reperes.Surface]) -> [Reperes.Surface] {
+    let hauts = menesTropHaut(murs)
+    let connus = Set(hauts.map { $0.id })
+    return hauts + arretesTropBas(murs).filter { !connus.contains($0.id) }
+  }
+
   /// Les murs à relire : un autre du même passage monte plus haut, sans doubler la hauteur. Les plus longs d'abord.
   static func arretesTropBas(_ murs: [Reperes.Surface]) -> [Reperes.Surface] {
-    func haut(_ m: Reperes.Surface) -> Float { m.boite.transform.columns.3.y + m.boite.dimensions.y / 2 }
     let hauts = murs.map(haut)
     let bas = murs.filter { m in
       let h = haut(m)
@@ -278,10 +299,10 @@ extension MemoireDeProfondeur {
    du fil principal, sur une copie de la mémoire, de temps en temps.
    */
   func hautsEnDirect(_ murs: [Reperes.Surface], trajet: [Float]) -> [[String: Any]] {
-    let tropBas = Self.arretesTropBas(murs)
-    let connus = Set(tropBas.map { $0.id })
+    let malHauts = Self.malHauts(murs)
+    let connus = Set(malHauts.map { $0.id })
     var out: [[String: Any]] = []
-    for m in tropBas + murs.filter({ !connus.contains($0.id) }) {
+    for m in malHauts + murs.filter({ !connus.contains($0.id) }) {
       guard out.count < Self.MURS_RELUS else { break }
       guard let z = Cadre(m.boite), var d = auDessus(m.boite, tropBas: connus.contains(m.id), trajet: trajet) else { continue }
       var nets = [Int](repeating: 0, count: 5)

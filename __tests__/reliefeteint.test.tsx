@@ -142,11 +142,11 @@ it('un rideau tiré devant la fenêtre ne pose pas de coffre au plan ; un coffre
     return useScanStore.getState().openings.map((o) => o.coffre ?? 0);
   };
   const vrai = (v: number) => (v < 0 ? -12 : v < 0.24 ? 14 : 0);
-  // Livré éteint (`COFFRES_LUS`) : même un vrai coffre ne se pose pas.
+  // Livré éteint pour la fenêtre (`COFFRES_LUS.parLaBaie`) : même un vrai coffre ne se pose pas par elle.
   expect(await coffres(vrai)).toEqual([0]);
-  COFFRES_LUS.poser = true;
+  COFFRES_LUS.parLaBaie = true;
   try {
     expect(await coffres((v) => (v < 0.18 ? 11 : 0))).toEqual([0]);
     expect((await coffres(vrai))[0]).toBeCloseTo(0.24);
-  } finally { COFFRES_LUS.poser = false; }
+  } finally { COFFRES_LUS.parLaBaie = false; }
 });

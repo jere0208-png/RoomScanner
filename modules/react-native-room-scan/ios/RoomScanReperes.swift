@@ -322,11 +322,11 @@ enum Reperes {
     for m in bons.flatMap({ $0.murs }) where lecture.devants[m.id] == nil {
       if let d = memoire.devant(m.boite, baies: toutes, meubles: meubles, trajet: trajet) { lecture.devants[m.id] = d }
     }
-    // Les murs arrêtés trop bas d'abord ; puis les autres, si quelque chose pend devant leur haut.
+    // Les murs arrêtés trop bas, ou menés trop haut, d'abord ; puis les autres, si quelque chose pend devant leur haut.
     let murs = bons.flatMap { $0.murs }
-    let tropBas = MemoireDeProfondeur.arretesTropBas(murs)
-    let connus = Set(tropBas.map { $0.id })
-    for m in tropBas + murs.filter({ !connus.contains($0.id) }) where lecture.dessusDesMurs[m.id] == nil {
+    let malHauts = MemoireDeProfondeur.malHauts(murs)
+    let connus = Set(malHauts.map { $0.id })
+    for m in malHauts + murs.filter({ !connus.contains($0.id) }) where lecture.dessusDesMurs[m.id] == nil {
       guard lecture.dessusDesMurs.count < MemoireDeProfondeur.MURS_RELUS else { break }
       if let d = memoire.auDessus(m.boite, tropBas: connus.contains(m.id), trajet: trajet) { lecture.dessusDesMurs[m.id] = d }
     }

@@ -114,7 +114,7 @@ Reste à faire : chaise coque aux bords facettés ; tableaux en aplats géométr
 - **À voter** : 2 cm de trop après « Cotes » ; meuble qui s'écarte d'une porte ; copie d'une douche garnie ; tapis de bain écarté ; longueur totale d'un mur coupé en deux.
 - **À faire** : « Hauteur » sur un mur plein ; lâcher d'un coin et ouverture du catalogue (vitesse) ; yeux neufs.
 - **Réservé au patron** : joindre le plan d'avant réparation aux diagnostics ? (rien de plus n'est envoyé en attendant) ; compte, prix, essai gratuit, serveur, publication.
-- **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) et `COFFRES_LUS.poser` restent éteints.
+- **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) reste éteint. `COFFRES_LUS` : `poser` est RALLUMÉ le 02/01/2027, sur le premier relevé d'un vrai iPhone, pour la boîte lue devant le mur (`coffreDuMur`) ; `parLaBaie` et `parLaCarte` restent éteints. Ne pas éteindre `poser` sans rejouer `coffrevrai` : c'est le coffre du patron, demandé trois fois (scan.md, « Le coffre de la chambre »).
 - Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`, `tour/refend-epais`, `tour/doublage`, `tour8/candidate`, `tour8/cuisine-vraie-2`, `tour8/mur-doute`, `tour8/recalage`, `tour8/coffre-du-mur`.
 
 ### Portes justes, où reprendre (`tour8/portes-justes`, 02/01/2027)
