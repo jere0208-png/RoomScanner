@@ -52,6 +52,13 @@ export function ceQuElleA(plan: Plan, roomId: string): { accolee: boolean; porte
   };
 }
 
+/** Ce qui s'est écarté devant sa porte : voir `geometry/degagerLaPorte`. */
+export function motDesEcartes(meubles: ObjectData[]): string {
+  if (meubles.length > 1) return `${meubles.length} meubles s’écartent pour sa porte.`;
+  const nom = avecArticle(nomDuMeuble(meubles[0]), 'le');
+  return `${nom.charAt(0).toUpperCase()}${nom.slice(1)} ${/^les /.test(nom) ? 's’écartent' : 's’écarte'} pour sa porte.`;
+}
+
 /** Le genre et le nombre des noms de la liste ; un nom tapé, on ne sait pas : « Pièce posée ». */
 const ACCORDS: [RegExp, string][] = [
   [/^wc\b|^toilettes/i, 'posés'],

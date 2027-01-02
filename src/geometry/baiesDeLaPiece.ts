@@ -13,9 +13,11 @@ import type { ObjectData } from 'react-native-room-scan';
 import { butees, estGardeCorps, insidePoly, pointOnSeg, segLength, solDesMurs, type Pt, type WallSeg } from './floorplan';
 import { perceeDans } from './apresLeGeste';
 import { estUnBalcon } from './gardecorps';
-import { ficheDe, type CleModele } from './modelesOuvertures';
+import { champsDuModele, ficheDe, type CleModele } from './modelesOuvertures';
 import type { RoomUse } from './nfc15100';
-import { battantsDesPortes, battantsSeCognent, battantSurUneBaie, dansLeBattant, meublesQuiBloquent, type Battant } from './passage';
+import { quiSEcarte } from './degagerLaPorte';
+import { battantsDesPortes, battantsSeCognent, battantSurUneBaie, dansLeBattant, meublesQuiBloquent, zonesDesBattants, type Battant } from './passage';
+import { rangerLaPorte } from './placeDesOuvertures';
 import { FACADE_LARGE, MONTANT, MUR_POUR_UNE_PORTE, peutDevenirPorteFenetre, placesLibres, PORTE_FENETRE_MIN, rectangleLibre, sePasse } from './placeDePiece';
 
 /** Du nu de l'angle au bord de la porte : le montant, et de quoi ouvrir à angle droit. */
@@ -35,6 +37,8 @@ export interface Percement {
   /** Une porte : la pièce où elle s'ouvre, et le bord de ses charnières. */
   dans?: string;
   pivot?: 'a' | 'b';
+  /** Elle s'ouvre si ces meubles s'écartent d'un pas : les voici à leur nouvelle place. */
+  ecartes?: ObjectData[];
 }
 
 export interface BaiesAPoser {
@@ -46,6 +50,8 @@ export interface BaiesAPoser {
   fenetre: Percement | null;
   /** Un balcon sans la place d'une porte-fenêtre entière : cette fenêtre, derrière lui, peut la devenir. */
   aOuvrir: string | null;
+  /** Un meuble est dans la course de `porte`, ou en travers du passage. */
+  bute: boolean;
   /** `porte` est celle qu'elle a déjà, à sa place : aucune autre n'est vraiment meilleure. */
   deja: boolean;
   /** Une fenêtre était attendue là (une chambre, oui ; des toilettes, non). */
@@ -128,6 +134,13 @@ function geneDuVantail(b: Battant, objets: ObjectData[], sol: number): number {
   return objets.some((o) => heurtes.includes(o.id) && dansLeBattant([b], b.id, o)) ? 60 : 40;
 }
 
+/** Une porte de 73, courante au commerce, quand celle de 83 bute de quelques centimètres. */
+const PLUS_ETROITE = 0.73;
+/** Du plus discret au plus visible : elle coulisse ; un meuble s'écarte ; elle est plus étroite. */
+const ELLE_COULISSE = 100;
+const UN_MEUBLE_S_ECARTE = 200;
+const ELLE_EST_ETROITE = 300;
+
 /** Son côté, ses charnières : les préférés d'abord, puis un seul des deux, puis ni l'un ni l'autre. */
 const SENS: [cote: boolean, charnieres: boolean][] = [[true, true], [true, false], [false, true], [false, false]];
 
@@ -167,12 +180,13 @@ const bornes = (w: WallSeg, d: number, l: number): [number, number] => {
 
 /**
  * `deja` : on ne revoit que sa porte ; celle qu'elle a déjà, à garder si aucune place n'est vraiment
- * meilleure ; elle n'est pas dans `plan.openings`.
+ * meilleure ; elle n'est pas dans `plan.openings`. `ecarter` : plutôt que de buter sur un meuble,
+ * elle coulisse, ou le meuble s'écarte d'un pas.
  */
-export function baiesDeLaPiece(plan: Plan, roomId: string, { deja }: { deja?: WallSeg } = {}): BaiesAPoser {
+export function baiesDeLaPiece(plan: Plan, roomId: string, { deja, ecarter = false }: { deja?: WallSeg; ecarter?: boolean } = {}): BaiesAPoser {
   const moi = plan.rooms.find((r) => r.id === roomId);
   const contour = plan.contours.get(roomId);
-  const rien: BaiesAPoser = { dejaUnPassage: false, aOuvrir: null, porte: null, entree: null, fenetre: null, deja: false, veutUneFenetre: false };
+  const rien: BaiesAPoser = { dejaUnPassage: false, aOuvrir: null, porte: null, entree: null, fenetre: null, bute: false, deja: false, veutUneFenetre: false };
   if (!moi?.wallIds || !contour || contour.length < 3) return rien;
   const miens = plan.walls.filter((w) => w.type === 'wall' && moi.wallIds!.includes(w.id) && !estGardeCorps(w));
   const voisineDe = (w: WallSeg) => plan.rooms.find((r) => r.id !== roomId && r.wallIds?.includes(w.id));
@@ -213,7 +227,19 @@ export function baiesDeLaPiece(plan: Plan, roomId: string, { deja }: { deja?: Wa
   interface Essai {
     note: number;
     porte: Percement;
+    bute: boolean;
   }
+  /** Ce que coûte cette place, sans regarder les meubles : chez qui, de quelle largeur, loin de l'angle, devant une prise. */
+  const laPlace = (w: WallSeg, d: number, laPorte: number, voulue: number): number => {
+    const voisine = voisineDe(w);
+    return (
+      // Seule, elle s'ouvre au pied du plan.
+      (voisine ? (placard ? rangePar(plan.usage(voisine.id)) : passagePar(plan.usage(voisine.id), balcon)) : enBas - milieu(w).z) * 10 +
+      (voulue - laPorte) * 10 +
+      Math.min(...placesJustes(w, laPorte).map((x) => Math.abs(x - d))) * 2 +
+      (plan.fixtures.some((f) => f.wallId === w.id && f.along > d - 0.1 && f.along < d + laPorte + 0.1) ? 15 : 0)
+    );
+  };
   /** La meilleure façon de percer ici, à `d` du bout du mur ; `null` si elle ne fait pas mieux que `mieuxQue`. */
   const noter = (w: WallSeg, d: number, laPorte: number, mieuxQue: number, libre: number): Essai | null => {
     const L = segLength(w);
@@ -222,15 +248,10 @@ export function baiesDeLaPiece(plan: Plan, roomId: string, { deja }: { deja?: Wa
     // On va dehors par une porte-fenêtre, plus étroite si le mur n'offre pas plus ; jamais par une porte de chambre.
     const dehors = balcon || estUnBalcon(voisine?.name);
     const fiche = ficheDe(dehors ? 'portefenetre' : 'porte');
-    const prises = plan.fixtures.filter((f) => f.wallId === w.id);
     const place =
-      // Seule, elle s'ouvre au pied du plan.
-      (voisine ? (placard ? rangePar(plan.usage(voisine.id)) : passagePar(plan.usage(voisine.id), balcon)) : enBas - milieu(w).z) * 10 +
-      (fiche.largeur - laPorte) * 10 +
+      laPlace(w, d, laPorte, fiche.largeur) +
       // Un placard s'ouvre sur toute la place libre (`portesDuPlacard`) : un bout de mur étroit n'en ferait qu'un demi.
-      (placard ? Math.max(0, FACADE_LARGE - libre) * 10 : 0) +
-      Math.min(...placesJustes(w, laPorte).map((x) => Math.abs(x - d))) * 2 +
-      (prises.some((f) => f.along > d - 0.1 && f.along < d + laPorte + 0.1) ? 15 : 0);
+      (placard ? Math.max(0, FACADE_LARGE - libre) * 10 : 0);
     if (place >= mieuxQue - 1e-9) return null;
     const encombre = meubleDevant(w, d, d + laPorte, plan.objects);
     // Ses charnières du côté du coin, et chez elle — sauf une pièce d'eau, qui s'ouvre vers le logement.
@@ -250,12 +271,13 @@ export function baiesDeLaPiece(plan: Plan, roomId: string, { deja }: { deja?: Wa
       // Sans gêne, elle ne ferait déjà pas mieux.
       if (place + sens * 2 + (encombre ? 3 : 0) >= (mieux?.note ?? mieuxQue) - 1e-9) continue;
       const vantail = vantailDe(w, d, laPorte, pivot, (chez ? dedans : -dedans) as 1 | -1);
+      const meuble = encombre ? (dehors ? 5 : geneDuVantail(vantail, plan.objects, sol)) : 0;
       const gene = dehors
-        ? encombre ? 5 : 0
-        : (encombre ? geneDuVantail(vantail, plan.objects, sol) : 0) + (placard ? 0 : geneDesVoisins(vantail, chez ? roomId : voisine!.id));
+        ? meuble
+        : meuble + (placard ? 0 : geneDesVoisins(vantail, chez ? roomId : voisine!.id));
       const note = place + sens * 2 + (encombre ? 3 : 0) + gene;
       if (note < (mieux?.note ?? mieuxQue) - 1e-9)
-        mieux = { note, porte: { mur: w.id, modele: fiche.cle, ici: bornes(w, d, laPorte), ...(dehors ? {} : { dans: chez ? roomId : voisine!.id, pivot }) } };
+        mieux = { note, bute: meuble > 5, porte: { mur: w.id, modele: fiche.cle, ici: bornes(w, d, laPorte), ...(dehors ? {} : { dans: chez ? roomId : voisine!.id, pivot }) } };
       // Le sens qu'on préfère convient : les autres ne feraient pas mieux.
       if (!gene) break;
     }
@@ -314,7 +336,64 @@ export function baiesDeLaPiece(plan: Plan, roomId: string, { deja }: { deja?: Wa
   const ouPercer = chezQui ? communs.filter((w) => voisineDe(w)?.id === chezQui) : laSienne ? [] : communs;
   const laMeilleure = dejaUnPassage ? null : (percer(ouPercer, plafond) ?? (laSienne || balcon || (placard && communs.length > 0) ? null : percer(facades)));
   const elleReste = !!laSienne && !laMeilleure;
-  const porte = (laMeilleure ?? laSienne)?.porte ?? null;
+  /*
+    ELLE BUTE PARTOUT : avant de le dire, l'app s'arrange. Contre les mêmes murs, chez
+    la même sorte de pièce : on n'entre pas par une chambre pour épargner un canapé.
+  */
+  const sArranger = (bute: Essai): Essai | null => {
+    const chez = (w: WallSeg) => voisineDe(w)!;
+    const rang = (w: WallSeg) => passagePar(plan.usage(chez(w).id));
+    const sien = communs.find((w) => w.id === bute.porte.mur);
+    if (!sien) return null;
+    let mieux: Essai | null = null;
+    const laNote = () => (mieux?.note ?? Infinity) - 1e-9;
+    const garder = (note: number, porte: Percement) => {
+      if (note < laNote()) mieux = { note, porte, bute: false };
+    };
+    const ecarts = new Map<string, ReturnType<typeof quiSEcarte>>();
+    for (const w of communs) {
+      if (rang(w) > rang(sien) || segLength(w) < MUR_POUR_UNE_PORTE) continue;
+      const v = chez(w).id;
+      if (!ecarts.has(v)) ecarts.set(v, quiSEcarte(plan, v));
+      for (const laPorte of [ficheDe('porte').largeur, PLUS_ETROITE])
+        for (const [s, e] of placesLibres(w, plan)) {
+          // Jusqu'au bout : entre un meuble et la porte d'entrée, la seule place libre était dans les derniers centimètres.
+          for (let d = s; d <= e - laPorte + 1e-9; d = d < e - laPorte - 1e-9 ? Math.min(d + 0.05, e - laPorte) : Infinity) {
+            const etroite = laPorte === PLUS_ETROITE ? ELLE_EST_ETROITE : 0;
+            const place = laPlace(w, d, laPorte, ficheDe('porte').largeur) + etroite;
+            const dedans = insidePoly(le(w, d + laPorte / 2, 0.3), contour) ? 1 : -1;
+            const ici = bornes(w, d, laPorte);
+            // Vers elle, qui est vide, c'est là que le battant demande le moins : de l'autre côté, seulement s'il y cogne une porte ou un mur.
+            const [coin, lAutre] = d < segLength(w) - d - laPorte ? (['a', 'b'] as const) : (['b', 'a'] as const);
+            for (const [cote, pivot] of [[true, coin], [true, lAutre], [false, coin], [false, lAutre]] as const) {
+              const sens = place + (cote ? 0 : 1);
+              if (sens >= laNote()) break;
+              const vantail = vantailDe(w, d, laPorte, pivot, (cote ? dedans : -dedans) as 1 | -1);
+              if (geneDesVoisins(vantail, cote ? roomId : v) > 0) continue;
+              // À un demi-centimètre près : écarté au ras, un meuble toucherait encore d'un cheveu, et la porte rougirait.
+              const aLAise = vantailDe(w, d - 0.005, laPorte + 0.01, pivot, (cote ? dedans : -dedans) as 1 | -1);
+              const genent = meublesQuiBloquent([aLAise], plan.objects, sol).get('') ?? [];
+              const porte: Percement = { mur: w.id, modele: 'porte', ici, dans: cote ? roomId : v, pivot };
+              if (genent.length === 0) garder(sens, porte);
+              else if (sens + UN_MEUBLE_S_ECARTE < laNote()) {
+                const ecart = ecarts.get(v)!(zonesDesBattants([aLAise]), genent);
+                if (ecart) garder(sens + UN_MEUBLE_S_ECARTE + ecart.chemin * 20, { ...porte, ecartes: ecart.meubles });
+              }
+              break;
+            }
+            // Elle glisse de son côté à elle : rien n'y est encore posé. Le pas, de l'autre, doit être libre.
+            if (place + ELLE_COULISSE >= laNote()) continue;
+            if (meublesQuiBloquent([vantailDe(w, d, laPorte, 'a', dedans as 1 | -1)], plan.objects, sol).size > 0) continue;
+            const o = { ...w, ...champsDuModele('coulissante'), id: '', type: 'door', roomId, a: le(w, d), b: le(w, d + laPorte), parentId: undefined } as WallSeg;
+            const range = rangerLaPorte(o, plan.walls, plan.openings, plan.rooms, { bornes: [o.a, o.b], largeurFixe: true });
+            if (range && !range.versExterieur) garder(place + ELLE_COULISSE, { mur: w.id, modele: 'coulissante', ici, dans: roomId, pivot: range.pivot ?? 'a' });
+          }
+        }
+    }
+    return mieux;
+  };
+  const retenue = laMeilleure?.bute && ecarter && !placard ? (sArranger(laMeilleure) ?? laMeilleure) : (laMeilleure ?? laSienne);
+  const porte = retenue?.porte ?? null;
   /*
     LE PLAN COMMENCÉ PAR SON BALCON OU SON PLACARD : le séjour posé ensuite avait
     sa porte vers lui, et le logement n'avait pas d'entrée.
@@ -358,7 +437,7 @@ export function baiesDeLaPiece(plan: Plan, roomId: string, { deja }: { deja?: Wa
         .filter((o) => peutDevenirPorteFenetre(o) && communs.some((w) => perceeDans(o, w, plan.walls) && pointOnSeg(o.a, w.a, w.b).dist < 0.15 && pointOnSeg(o.b, w.a, w.b).dist < 0.15))
         .sort((v, w) => auMilieu(v) - auMilieu(w))[0]?.id ?? null)
     : null;
-  return { dejaUnPassage, aOuvrir, porte, entree, fenetre, deja: elleReste, veutUneFenetre: fenetres.length > 0 };
+  return { dejaUnPassage, aOuvrir, porte, entree, fenetre, bute: !!retenue?.bute, deja: elleReste, veutUneFenetre: fenetres.length > 0 };
 }
 
 const milieu = (w: WallSeg): Pt => ({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 });

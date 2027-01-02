@@ -270,6 +270,8 @@ export const FENTE = 0.4;
 export const ECLAT_DE_MUR = 0.25;
 /** Au doigt, ce que vaut de glisser (m) : pour qu'une porte s'ouvre ailleurs que dans le réfrigérateur, un placard ailleurs que dans un lit ; pour qu'un balcon ait la porte-fenêtre déjà là. */
 const S_OUVRIR = 1.5;
+/** … et ce que vaut, pour une pièce, de quitter l'endroit où le doigt la met : un pas, pas une autre façade. */
+const D_UN_PAS = 0.6;
 const A_PERCER = 0.6;
 /** Deux panneaux de placard à l'aise (m) : en deçà, un bout de mur plus long vaut mieux. */
 export const FACADE_LARGE = 1.2;
@@ -508,8 +510,8 @@ export function placeALaCloison(
       const genee = !ouvre(devant);
       const barree = genee && !ouvre(contre);
       if (libre && barree) continue;
-      // D'une porte gênée, on passe de côté ; barrée, ou un placard derrière un lit, elle ne sert à rien.
-      const gene = barree || sansPorte ? S_OUVRIR : 0.3;
+      // Gênée, c'est sa porte qui s'arrange : la pièce reste où le doigt la met. Barrée, elle fait un pas. Un placard derrière un lit, une porte-fenêtre derrière un meuble ne servent à rien.
+      const gene = sansPorte ? S_OUVRIR : barree ? (balcon ? S_OUVRIR : D_UN_PAS) : balcon ? 0.3 : 0;
       const c = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
       const apres: Boite = { x0: Math.min(tout.x0, b.x0), x1: Math.max(tout.x1, b.x1), z0: Math.min(tout.z0, b.z0), z1: Math.max(tout.z1, b.z1) };
       const coins = pts.filter((v) => [b.x0, b.x1].some((x) => Math.abs(x - v.x) < JEU) && [b.z0, b.z1].some((z) => Math.abs(z - v.z) < JEU)).length;
