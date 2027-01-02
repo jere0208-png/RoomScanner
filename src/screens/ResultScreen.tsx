@@ -3604,15 +3604,15 @@ export function ResultScreen() {
         : choix.length < courantes.length || choix.some((v, i) => v !== courantes[i])
           ? motDuMaximum(Infinity, max, quoi) ?? undefined
           : 'Le bas ne bouge pas : le haut suit.',
-      value: actuel.toFixed(2).replace('.', ','),
-      unit: 'm',
+      value: String(Math.round(actuel * 100)),
+      unit: 'cm',
       numeric: true,
       /* Les cotes du commerce, à toucher plutôt qu'à taper — et celles de
          SON modèle : une porte double ne fait pas 63. */
       choix: large ? pastillesDeLargeur(largeursProposees(o, walls, openings, courantes)) : pastilles(choix, 'cm'),
-      verifier: verifierMetres(large ? 'Largeur' : 'Hauteur', BORNES_MENUISERIE),
+      verifier: verifierCentimetres(large ? 'Largeur' : 'Hauteur', BORNES_MENUISERIE.min, BORNES_MENUISERIE.max),
       onSubmit: (t) => {
-        const v = lireMetres(t);
+        const v = lireCentimetres(t);
         if (v === null || !(v > 0)) return;
         if (large) resizeOpening(id, v, undefined);
         else resizeOpening(id, undefined, v);
@@ -3665,17 +3665,15 @@ export function ResultScreen() {
       /* Depuis le SOL DU MUR, pas depuis le zéro du repère : ARKit place
          son origine à hauteur de main, et la cote lue au bandeau ne
          correspondait alors à rien de ce qu'on mesure sur place. */
-      value: Math.max(0, o.yCenter - o.height / 2 - murPorteurDe(o, walls).sol)
-        .toFixed(2)
-        .replace('.', ','),
-      unit: 'm',
+      value: String(Math.round(Math.max(0, o.yCenter - o.height / 2 - murPorteurDe(o, walls).sol) * 100)),
+      unit: 'cm',
       numeric: true,
       /* Zéro pour une porte-fenêtre, 110 au-dessus d'un plan de travail :
          quatre appuis qui couvrent presque tout un logement. */
       choix: pastilles(ALLEGES_COURANTES.filter((v) => v <= max + 1e-6), 'cm'),
-      verifier: verifierMetres('Bas de fenêtre', BORNES_ALLEGE),
+      verifier: verifierCentimetres('Bas de fenêtre', BORNES_ALLEGE.min, BORNES_ALLEGE.max, { zero: true }),
       onSubmit: (t) => {
-        const v = lireMetres(t, { zero: true });
+        const v = lireCentimetres(t, { zero: true });
         if (v === null) return;
         setAllege(id, v);
         if (v > max + 0.005) direLaPlace(id, `${Math.floor(max * 100 + 0.05)} cm au plus : elle touche le plafond.`);
@@ -5167,7 +5165,7 @@ export function ResultScreen() {
       title: auNu ? 'Largeur intérieure (gauche-droite)' : 'Largeur de la pièce (gauche-droite)',
       // Accolée, elle s'appuie sur ses voisines, pas toujours sur ce coin-là.
       subtitle: accolee
-        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines ne changent pas.`
+        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines ne changent\u00A0pas.`
         : auNu
           ? 'De mur à mur. Le coin haut-gauche reste.'
           : 'Le coin haut-gauche ne bouge pas.',

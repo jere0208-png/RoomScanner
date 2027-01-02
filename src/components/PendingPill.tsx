@@ -24,6 +24,7 @@ import {
   type FixtureKind,
 } from '../geometry/electrical';
 import { CEILINGS, CEILING_SYMBOL, type CeilingKind } from '../geometry/ceiling';
+import { SOLAIRES } from '../ui/solaires';
 import { CroixFermer } from './CroixFermer';
 import { useLuDansLeBandeau } from './StripBar';
 
@@ -90,7 +91,7 @@ export function EnAttente({
   const spec = mur
     ? { color: c.bleuTexte, label: 'Mur à poser' }
     : note
-    ? { color: c.ink, label: 'Note sur le plan' }
+    ? { color: c.bleuTexte, label: 'Note sur le plan' }
     : eclairage
     ? { color: c.bleuTexte, label: 'Idées d’éclairage' }
     : plafond
@@ -100,11 +101,8 @@ export function EnAttente({
     ? // Un bout de maçonnerie : le trait épais du plan, en petit.
       [{ d: 'M-7 0 L7 0', fill: false }]
     : note
-    ? // La punaise du plan : le même signe que celui qui marquera le point.
-      [
-        { d: 'M0 -7 L0 7', fill: false },
-        { d: 'M0 -7 L6 -4 L0 -1 Z', fill: true },
-      ]
+    ? // Le signe du bouton « Note », celui qu'on vient de toucher.
+      []
     : eclairage
     ? CEILING_SYMBOL.spot
     : plafond
@@ -166,6 +164,7 @@ export function EnAttente({
       />
       <View style={[styles.attenteIcone, { borderColor: spec.color }]}>
         <Svg width={20} height={20} viewBox="-12 -12 24 24">
+          {note && !mur && <Path d={SOLAIRES.note} transform="translate(-10 -10) scale(0.833)" fill={spec.color} fillRule="evenodd" />}
           {trace.map((seg, i) => (
             <Path
               key={i}

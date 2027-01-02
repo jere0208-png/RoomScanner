@@ -194,7 +194,7 @@ describe('le nord dans le dossier', () => {
     const lu = textes(monter('export'));
     // « Métré » est un mot du métier : un peintre ne savait pas ce que c'était.
     expect(lu).toMatch(/Toutes les mesures en tableau, pour vos artisans/);
-    expect(lu).toMatch(/en perspective, pour s’y projeter/);
+    expect(lu).toMatch(/en perspective, pour s’y\sprojeter/);
     expect(lu).toMatch(/là où l’on perce/);
   });
 

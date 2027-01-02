@@ -1142,7 +1142,7 @@ const styles = getStyles(c);
           <Carte
             icone={EXPORT_ICONS.vues3d}
             titre="Vues 3D"
-            dit="Le logement en perspective, pour s’y projeter."
+            dit={"Le logement en perspective, pour s’y\u00A0projeter."}
             // Revues « Paul » et « Marc » : « Rien à imprimer » sur une case
             // cochée — la vue est en fait sur la page de garde.
             pages={

@@ -194,7 +194,7 @@ export function ScanScreen() {
     : enPanne
       ? `${expliquer('releve').titre}. ${wallCount > 0 ? ASSEMBLAGE_RATE : expliquer('releve', error).message}`
       : paused && !interruption
-        ? 'Scan en pause. Revenez au même endroit et visez un mur déjà scanné.'
+        ? 'Scan en pause. Revenez au même endroit et visez un mur déjà\u00A0scanné.'
         : null;
   useEffect(() => {
     annoncer(annonceDeLEtat);
@@ -610,7 +610,7 @@ export function ScanScreen() {
           <Text style={styles.panneTexte}>
             {interruption
               ? phraseInterruption(interruption)
-              : 'Revenez au même endroit et visez un mur déjà scanné.'}
+              : 'Revenez au même endroit et visez un mur déjà\u00A0scanné.'}
           </Text>
           <Presse
             style={styles.repriseBouton}

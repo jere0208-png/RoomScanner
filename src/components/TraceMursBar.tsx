@@ -29,7 +29,7 @@ import { Presse } from './Presse';
 
 /** Ce que la barre dit du prochain geste, selon le tracé. */
 export function consigneDuTrace(coins: number): string {
-  if (coins === 0) return 'Tirez un mur du doigt, ou touchez ses deux bouts.';
+  if (coins === 0) return 'Tirez un mur du doigt, ou touchez ses deux\u00A0bouts.';
   if (coins === 1) return 'Tirez le mur depuis ce coin, ou touchez son autre bout.';
   if (coins === 2) return 'Tirez le mur suivant depuis ce coin. Fini\u00A0? Touchez la coche bleue.';
   return 'Fermez sur le premier coin.';
@@ -116,7 +116,7 @@ export function TraceMursBar({
       */}
       <View style={styles.bandeauEntete}>
         <View style={styles.bandeauTexte}>
-          <Text style={[styles.bandeauTitre, local.titre]} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE}>
+          <Text style={[styles.bandeauTitre, local.titre]} numberOfLines={3}>
             Tracer des murs
           </Text>
         </View>

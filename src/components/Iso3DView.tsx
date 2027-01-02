@@ -134,6 +134,7 @@ import {
 import { fixturePlacement, roomInputsOf, volumesDesAppareils, type Circuit } from '../geometry/nfc15100';
 import { apresUnAppui, groupesDeLaPlaque } from '../geometry/allumage';
 import { lesAppliques, lesLampes } from '../geometry/lampes';
+import { horsDesMurs, masquesPour, ouvertureDuVoile, pansPleins, solVisible } from '../geometry/lumiereCachee';
 import { type CeilingFixture } from '../geometry/ceiling';
 import { enInclinant, vueEntre, type CadreDeLaMaquette } from '../ui/vueMaquette';
 import { type CadreDuMur } from '../geometry/vueDuMur';
@@ -323,7 +324,7 @@ function traceDuFaisceau(
   p: { x: number; y: number; z: number },
   demi: number,
   portee: number,
-): string {
+): { sx: number; sy: number }[] {
   const r = Math.tan(demi) * portee;
   const pts = [project(p)];
   for (let k = 0; k < 14; k++) {
@@ -344,8 +345,7 @@ function traceDuFaisceau(
     }
     return h.slice(0, -1);
   };
-  const tour = [...moitie(pts), ...moitie([...pts].reverse())];
-  return `M${tour.map((q) => `${q.sx.toFixed(1)} ${q.sy.toFixed(1)}`).join('L')}Z`;
+  return [...moitie(pts), ...moitie([...pts].reverse())];
 }
 const BAGUE_DEPART = 0.16;
 const BAGUE_MIN = 4;
@@ -2061,6 +2061,11 @@ export function Iso3DView({
   }, [attenteNative, cleOrbite, orbiteDeLaVue, faces, layout]);
   const leveeDeLaVue = secoursLevee ?? entreeLevee.current ?? { k: kPose, solY: pivotPose };
 
+  /** Les murs qui arrêtent la lumière des lampes (voir `lumiereCachee`) : une fois par scène. */
+  const pansQuiCachent = useMemo(
+    () => (lumiereAuSol && !enPreparation ? pansPleins(facesDuMur(scene, focusWallId), focusWallId ? [] : scene.meubles) : []),
+    [lumiereAuSol, enPreparation, scene, focusWallId],
+  );
   /**
    * Quel pan masque quel meuble : la part qui ne dépend pas de l'angle.
    * Recalculée seulement quand la scène change, jamais quand on tourne.
@@ -3104,6 +3109,23 @@ export function Iso3DView({
       tombe. On la projette au ras du plafond de sa pièce, comme la pastille
       que `buildScene` y dessine.
     */
+    const versLOeil = { x: st * sp, y: cp, z: ct * sp };
+    // De la cible à l'œil, glissement du doigt compris (voir `cameraOrbite`) ; sans recul, l'œil est au loin.
+    const loin = recul > 0 ? recul + avance : 1e4;
+    const [gx, gy] = [view.ox / scale, view.oy / scale];
+    const masques = pov
+      ? []
+      : masquesPour(pansQuiCachent, {
+          project,
+          oeil: {
+            x: center.x + versLOeil.x * loin - ct * gx - st * cp * gy,
+            y: center.y + versLOeil.y * loin + sp * gy,
+            z: center.z + versLOeil.z * loin + st * gx - ct * cp * gy,
+          },
+          vers: versLOeil,
+          voile: !solidWalls,
+          facadesOuvertes: cutaway === true,
+        });
     for (const cl of showCeiling ? (ceiling ?? []) : []) {
       const mursDeLaPiece = walls.filter((w) => roomOf(w) === cl.roomId);
       const haut = (mursDeLaPiece.length > 0 ? mursDeLaPiece : walls).reduce(
@@ -3162,7 +3184,7 @@ export function Iso3DView({
           maquette, il traversait les murs et débordait dehors. La flaque au
           sol, elle, s'arrête aux murs, et suffit.
         */
-        faisceau: eclat?.demi && !(lampesSeules && !focusRoomId) ? traceDuFaisceau(project, { x: cl.at.x, y: source, z: cl.at.z }, eclat.demi, Math.min(1.2, source * 0.6)) : undefined,
+        faisceau: eclat?.demi && !(lampesSeules && !focusRoomId) ? horsDesMurs(traceDuFaisceau(project, { x: cl.at.x, y: source, z: cl.at.z }, eclat.demi, Math.min(1.2, source * 0.6)), { x: cl.at.x, y: source, z: cl.at.z }, masques) || undefined : undefined,
       });
     }
     /*
@@ -3238,12 +3260,14 @@ export function Iso3DView({
       ciblesInter,
       posAppareils,
       posLampes,
-      // Le sol des pièces à l'écran : une flaque n'en sort pas.
+      // Vue couchée, les meubles debout passent devant le sol, et la flaque sur eux : elle s'adoucit.
+      flaques: cutaway ? 1 : 1 - 0.5 * ouvertureDuVoile(1, cp, false),
+      // Le sol des pièces, tel qu'on le voit : une flaque n'en sort pas, et ne passe pas à travers un mur.
       sols: lumiereAuSol
-        ? scene.rooms.filter((r) => r.surface).map((r) => ({
-            roomId: r.roomId,
-            d: `${r.surface!.pts.map((p, k) => { const q = project({ x: p.x, y: 0, z: p.z }); return `${k ? 'L' : 'M'}${q.sx.toFixed(1)} ${q.sy.toFixed(1)}`; }).join(' ')} Z`,
-          }))
+        ? scene.rooms
+            .filter((r) => r.surface && posLampes.some((l) => l.flaque?.roomId === r.roomId))
+            .map((r) => ({ roomId: r.roomId, ...solVisible(r.surface!.pts.map((p) => ({ x: p.x, y: 0, z: p.z })), masques, project) }))
+            .filter((r) => r.d && r.force > 0.01)
         : [],
       volumes,
       interdits,
@@ -3274,6 +3298,8 @@ export function Iso3DView({
     solidWalls,
     walls,
     masquesScene,
+    pansQuiCachent,
+    cutaway,
     interacting,
     // Le rendu allege pilote aussi la fraicheur du classement : sans lui
     // dans cette liste, une presentation qui demarre garderait l'ordre
@@ -3638,7 +3664,7 @@ export function Iso3DView({
                 </Defs>
                 <G clipPath={`url(#sol-${p.roomId})`}>
                   {rendered.posLampes.filter((l) => l.flaque?.roomId === p.roomId && allumees.has(l.id)).map((l) => (
-                    <Ellipse key={l.id} testID={`flaque-${l.id}`} cx={l.flaque!.cx} cy={l.flaque!.cy} rx={l.flaque!.rx} ry={l.flaque!.ry} fill={`url(#flaque-${p.roomId})`} opacity={l.eclat?.force ?? 1} />
+                    <Ellipse key={l.id} testID={`flaque-${l.id}`} cx={l.flaque!.cx} cy={l.flaque!.cy} rx={l.flaque!.rx} ry={l.flaque!.ry} fill={`url(#flaque-${p.roomId})`} opacity={(l.eclat?.force ?? 1) * p.force * rendered.flaques} />
                   ))}
                 </G>
               </G>

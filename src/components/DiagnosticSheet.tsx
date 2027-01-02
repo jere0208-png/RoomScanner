@@ -551,7 +551,7 @@ const getStyles = themedStyles((c: Palette) =>
     puceManque: { backgroundColor: c.blue },
     puceText: { color: c.inkSoft, fontSize: 11, fontWeight: '700' },
     puceTextKo: { color: '#FFFFFF' },
-    chevronGroupe: { color: c.inkFaint, fontSize: 19, fontWeight: '700', width: 14, textAlign: 'center' },
+    chevronGroupe: { color: c.inkFaint, fontSize: 19, fontWeight: '700', minWidth: 14, textAlign: 'center' },
     chevronOuvert: { transform: [{ rotate: '90deg' }] },
     carte: {
       flexDirection: 'row',

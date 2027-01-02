@@ -1190,7 +1190,7 @@ export function FurnitureSheet({
                       haptic('leger');
                       setFamilleChoisie(nom);
                     }}>
-                    <Text style={[familles.texte, choisie ? familles.texteChoisi : { color: teinte.ink }]}>
+                    <Text maxFontSizeMultiplier={PLAFOND_BARRE} style={[familles.texte, choisie ? familles.texteChoisi : { color: teinte.ink }]}>
                       {nom ?? 'Tout'}
                     </Text>
                   </Presse>
@@ -1299,7 +1299,7 @@ const familles = StyleSheet.create({
   // Jusqu'aux bords de la fenêtre : la pastille coupée dit qu'il y en a d'autres.
   rangee: { flexGrow: 0, marginTop: 8, marginBottom: 2, marginHorizontal: -20 },
   contenu: { gap: 7, paddingHorizontal: 20 },
-  puce: { paddingHorizontal: 10, height: 30, borderRadius: 15, justifyContent: 'center' },
+  puce: { paddingHorizontal: 10, minHeight: 30, paddingVertical: 4, borderRadius: 15, justifyContent: 'center' },
   texte: { fontSize: 13, fontWeight: '600' },
   texteChoisi: { color: '#FFFFFF' },
 });

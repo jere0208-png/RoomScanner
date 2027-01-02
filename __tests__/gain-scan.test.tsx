@@ -463,7 +463,7 @@ describe('7. un vrai écran de pause', () => {
     const t = monter(<ScanScreen />);
     const tx = textes(t);
     expect(tx).toContain('Scan en pause');
-    expect(tx.some((x) => /visez un mur déjà scanné/.test(x))).toBe(true);
+    expect(tx.some((x) => /visez un mur déjà\sscanné/.test(x))).toBe(true);
     (RoomScan.resume as jest.Mock).mockClear();
     act(() => parLabel(t, 'Reprendre')[0].props.onPress());
     expect(RoomScan.resume).toHaveBeenCalledTimes(1);

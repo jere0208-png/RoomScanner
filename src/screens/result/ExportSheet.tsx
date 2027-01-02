@@ -138,7 +138,7 @@ export function ExportSheet({
       // la même carte — le badge le dit, le texte ne le répète pas.
       pro
         ? 'À envoyer ou à imprimer, sans logo.'
-        : 'À envoyer ou imprimer, avec le logo EchoPlan.',
+        : 'À envoyer ou imprimer, avec le logo\u00A0EchoPlan.',
       onImage,
     ],
   ];

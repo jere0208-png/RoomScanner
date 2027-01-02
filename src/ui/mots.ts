@@ -122,3 +122,10 @@ export function enumerer(morceaux: string[]): string {
 export const arrondiM2 = (v: number): number => Math.round(v * 100) / 100;
 /** Une surface écrite : « 12,35 » (sans l'unité). */
 export const frM2 = (v: number): string => arrondiM2(v).toFixed(2).replace('.', ',');
+
+/**
+ * PAS DE MOT SEUL À LA LIGNE — superviseur design, 02/01/2027 : « … pour tourner
+ * ce » puis « mur. ». Le dernier mot, court, se lie au précédent par une espace
+ * insécable : juste à toutes les largeurs, sans retour à la ligne forcé.
+ */
+export const sansMotSeul = (t: string): string => t.replace(/(\S+\s+\S+\s+\S{1,10}) (\S{1,10})$/, '$1\u00A0$2');

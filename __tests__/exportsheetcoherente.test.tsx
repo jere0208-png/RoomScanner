@@ -75,7 +75,7 @@ describe('« gratuit », dit une fois', () => {
     const detail = textes(t).find((x) => x.includes('logo'))!;
     expect(detail).not.toMatch(/gratuit/i);
     // Ce qui distingue l'image gratuite reste dit : le logo.
-    expect(detail).toMatch(/logo EchoPlan/);
+    expect(detail).toMatch(/logo\sEchoPlan/);
     act(() => t.unmount());
   });
 });

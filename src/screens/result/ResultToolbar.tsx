@@ -111,7 +111,6 @@ const RIEN = {
   gaines: 'Posez le tableau sur le plan : l’app propose alors un tracé de gaines (pas vos câbles réels).',
   notes: 'Aucune note — écrivez-en en mode édition.',
   photos: 'Aucune photo — en édition, touchez un mur puis « Photo ».',
-  couleurs: 'Aucune couleur relevée sur ce plan.',
   reperes: 'Aucun appareil posé — passez en mode édition, sur le plan.',
   volumes: 'Aucune baignoire ni douche relevée.',
   decorer: 'Aucune pièce refermée à décorer : scannez ou dessinez une pièce.',
@@ -604,7 +603,7 @@ export function Toolbar2D({
       visible={autres}
       onClose={() => setAutres(false)}
       titre="Afficher sur le plan"
-      sousTitre="Rien n’est supprimé du plan."
+      sousTitre={"Rien n’est supprimé du\u00A0plan."}
       // La feuille ne répète pas les tuiles : elle ne porte que le reste.
       sections={[
         {
@@ -840,7 +839,10 @@ export function Toolbar3D({
         {
           titre: 'Ambiance',
           lignes: [
-            { cle: 'couleurs', icone: 'colors', libelle: 'Couleurs relevées', aide: 'La couleur de chaque mur et du sol, relevée au scan', actif: showTextures, vide: colorsAvailable ? null : RIEN.couleurs, onBascule: () => setShowTextures(!showTextures) },
+            // Sans scan, rien à montrer : une ligne éteinte qu'on ne peut pas allumer n'apprend rien.
+            ...(colorsAvailable
+              ? [{ cle: 'couleurs', icone: 'colors' as const, libelle: 'Couleurs relevées', aide: 'La couleur de chaque mur et du sol, relevée au scan', actif: showTextures, onBascule: () => setShowTextures(!showTextures) }]
+              : []),
             { cle: 'ouvertures', icone: 'ouvertures', libelle: 'Portes et fenêtres en couleur', aide: 'Portes en ambre, fenêtres en bleu', actif: showOpeningColors, onBascule: () => setShowOpeningColors(!showOpeningColors) },
           ],
         },

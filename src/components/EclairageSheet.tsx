@@ -235,9 +235,6 @@ export function EclairageSheet({
                 <Animated.View testID="penombre" pointerEvents="none" style={[s.penombre, { opacity: penombre }]} />
               </View>
             ) : null}
-            <View pointerEvents="none" style={[s.etiquette, { maxWidth: large }]} accessible={false}>
-              <Text style={s.etiquetteMot} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={PLAFOND_BARRE}>{nomDe(prise)}</Text>
-            </View>
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.bande} contentContainerStyle={[s.pastilles, { gap: bande.ecart }]}>
@@ -317,8 +314,6 @@ const getStyles = themedStyles((c: Palette) =>
     // Sous le nom, pas derrière : une lampe au fond de la pièce se voit toujours.
     piece: { flex: 1, marginTop: 34, borderRadius: radius.lg, overflow: 'hidden' },
     // Le liseré bleu de la carte choisie, repris sur la grande image : c'est elle qu'on regarde.
-    etiquette: { position: 'absolute', left: 0, top: 0, minHeight: 36, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 18, backgroundColor: c.surface, borderWidth: 2, borderColor: c.blue },
-    etiquetteMot: { color: c.ink, fontSize: 14, lineHeight: 18, fontWeight: '800' },
     bande: { flexGrow: 0, flexShrink: 0, marginTop: 12, marginHorizontal: -BORD },
     pastilles: { flexDirection: 'row', gap: 8, paddingHorizontal: BORD },
     dessin: { flexDirection: 'row' },

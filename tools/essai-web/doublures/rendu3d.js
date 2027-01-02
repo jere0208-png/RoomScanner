@@ -33,12 +33,20 @@ function bois(t) { const cle = 'bois' + t.join(); if (images.has(cle)) return im
   for (let i = 0; i < f.length; i++) { const k = (f[i] - 160) / 400; for (let q = 0; q < 3; q++) { const v = k >= 0 ? t[q] * (1 + k) : t[q] * (1 + k * 1.6 * (1 - sombre[q] * 0.8)); d.data[i * 4 + q] = Math.round(255 * Math.max(0, Math.min(1, v))); } d.data[i * 4 + 3] = 255; }
   x.putImageData(d, 0, 0); const i = new THREE.CanvasTexture(c); i.flipY = false; i.wrapS = i.wrapT = THREE.RepeatWrapping; i.colorSpace = S; i.anisotropy = 8; images.set(cle, i); return i; }
 const uvBois = (x, y, z, fil) => (fil > 8 ? [y / 2, (x + z) / 0.5] : [(x * Math.cos(fil) + z * Math.sin(fil)) / 2, (z * Math.cos(fil) - x * Math.sin(fil) + y) / 0.5]);
+/** L'écorché de l'iPhone : le même voile, au même angle (`reglerLeVoileIci` et `nuanceurVoile`, RoomScanVisite.swift). */
+function enVoile(m, p) {
+  if (!p.voile) return m;
+  const force = { value: 0 }; m.transparent = true;
+  m.onBeforeCompile = (s) => { s.uniforms.force = force; s.fragmentShader = 'uniform float force;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a *= 1.0 - 0.85 * force * smoothstep(0.08, 0.5, normalize(vNormal).z);'); };
+  m.userData.avant = (camera) => { const haut = -camera.getWorldDirection(new THREE.Vector3()).y; const t = p.facadesOuvertes ? 1 : Math.max(0, Math.min(1, (0.616 - haut) / (0.616 - 0.375))); force.value = t * t * (3 - 2 * t); m.depthWrite = force.value === 0; };
+  return m;
+}
 export function construire(g, p, maquette, jour = null) {
   if (!maquette) { batirLaVisite(g, p, jour, { G, sol, bois, uvBois }); return; }
-  const pose = (geom, mat, ombre = true, ordre = 0) => { if (!geom) return; const m = new THREE.Mesh(geom, mat); m.castShadow = ombre && maquette; m.receiveShadow = maquette; m.renderOrder = ordre; g.add(m); };
+  const pose = (geom, mat, ombre = true, ordre = 0) => { if (!geom) return; const m = new THREE.Mesh(geom, mat); m.castShadow = ombre && maquette; m.receiveShadow = maquette; m.renderOrder = ordre; if (mat.userData.avant) m.onBeforeRender = (r, s, c) => mat.userData.avant(c); g.add(m); };
   const mur = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o }); const cl = maquette ? 0.12 : 0.05;
   pose(p.maillage && triangles(p.maillage, cl), mur({ side: THREE.DoubleSide })); pose(p.orientes && triangles(p.orientes, cl), mur({ shadowSide: THREE.DoubleSide }));
-  pose(p.ecorche && triangles(p.ecorche, cl), mur({ shadowSide: THREE.DoubleSide, ...(p.facadesOuvertes ? { transparent: true, opacity: 0.18, depthWrite: false } : {}) }), true, p.facadesOuvertes ? 6 : 0);
+  pose(p.ecorche && triangles(p.ecorche, cl), enVoile(mur({ shadowSide: THREE.DoubleSide }), p), true, p.voile ? 6 : 0);
   pose(p.legers && triangles(p.legers, cl), mur({ side: THREE.DoubleSide }), false);
   const d = p.sols || []; for (let i = 0; i < d.length;) { const [m, sens, R, V, B, n] = d.slice(i, i + 6); i += 6; const pos = [], uv = [], nor = []; for (let k = 0; k < n * 3; k++) { const x = d[i + k * 3], y = d[i + k * 3 + 1], z = d[i + k * 3 + 2]; pos.push(x, y, z); nor.push(0, 1, 0); uv.push(sens === 0 ? x : z, sens === 0 ? z : x); } i += n * 9;
     pose(G(pos, nor, null, uv), new THREE.MeshLambertMaterial(m ? { map: sol(m, [R, V, B]), side: THREE.DoubleSide } : { color: rgb(R, V, B), side: THREE.DoubleSide }), false); }

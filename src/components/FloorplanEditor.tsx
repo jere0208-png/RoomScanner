@@ -10,6 +10,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Text } from './Texte';
 import Svg, {
@@ -121,6 +122,7 @@ import { markColor } from '../geometry/schema';
 import { porteurs } from '../geometry/posesSurMeubles';
 import { faceDeLaPile, nomDansLaPile, nomsDeLaPile, posesDeLaPile, pileDuMeuble, type BoiteDeFace } from '../geometry/empiles';
 import { PileDeFace } from './PileDeFace';
+import { VignetteMeuble } from './VignetteMeuble';
 import { useLecteurDEcran } from '../ui/annoncer';
 import { bleuFenetre, encreElectrique } from '../ui/encreElec';
 import { cheminDuPoche, facadesEpaisses, pocheDesMurs, pocheDUnePartie, SUREPAISSEUR_FACADE } from '../geometry/poche';
@@ -609,6 +611,7 @@ import {
   petiteCoteLisible,
   placerEtiquettes,
   plaqueDeCote,
+  plaqueSurLeMur,
   type EtiquetteMobile,
   type Place,
 } from '../geometry/cotes';
@@ -1179,6 +1182,8 @@ interface NomPose {
   /** Abrégé ou sorti à l'ouverture : comment il s'écrit une fois que le zoom lui a fait de la place, et à partir d'où. */
   ample?: { des: number; nom: NomPose };
 }
+/** L'air, en largeur, entre les lettres d'un nom de pièce et son cadre bleu. */
+const AIR_DU_CADRE = 8;
 /** Où deux traits se croisent. */
 function croisee(a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }, d: { x: number; y: number }) {
   const [ux, uy, vx, vy] = [b.x - a.x, b.y - a.y, d.x - c.x, d.y - c.y];
@@ -1385,8 +1390,12 @@ function ChoixSousLeDoigt({
     return () => clearTimeout(t);
   }, [lecteur]);
   const deFace = face.length > 1;
-  const LARGEUR = deFace ? 286 : 232;
+  const { fontScale } = useWindowDimensions();
+  // Une lampe parmi les meubles porte son signe : sa place s'ajoute, son nom garde la sienne.
+  const LARGEUR = deFace ? (choix.cibles.some((x) => !x.meuble) ? 336 : 286) : 232;
   const LIGNE = deFace ? 54 : 52;
+  /** La place d'un nom : la carte, moins ses marges, le dessin de face et le signe. */
+  const placeDuNom = (signe: boolean) => LARGEUR - 28 - (deFace ? 118 : 0) - (signe ? 46 : 0);
   const aLAise = deFace ? Math.max(choix.cibles.length * LIGNE, 132) : choix.cibles.length * LIGNE;
   const left = Math.max(8, Math.min(largeur - LARGEUR - 8, choix.x - LARGEUR / 2));
   const plafond = Math.max(8, marges?.haut ?? 0);
@@ -1466,9 +1475,14 @@ function ChoixSousLeDoigt({
                 onPressIn={() => onMontrer(cb.meuble ?? null)}
                 onPressOut={() => onMontrer(null)}
                 onPress={() => choisir(cb)}>
-                {!deFace && <View style={styles.choixIcone}>{cb.icone}</View>}
+                {/* De face, les meubles sont dessinés à gauche ; une lampe, une prise n'y sont pas : elles gardent leur signe. */}
+                {(!deFace || !cb.meuble) && cb.icone ? <View style={styles.choixIcone}>{cb.icone}</View> : null}
                 <View style={styles.choixTextes}>
-                  <Text style={styles.choixNom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.7}>
+                  {/* Un nom long passe sur deux lignes : réduit sur une seule, « Réfrigérateur encastré » se lisait à dix points, puis se coupait. */}
+                  <Text
+                    style={[styles.choixNom, largeurDuMot(cb.libelle) * 15 * Math.min(fontScale, PLAFOND_BARRE) > placeDuNom(!deFace || !cb.meuble) && styles.choixNomLong]}
+                    numberOfLines={2}
+                    maxFontSizeMultiplier={PLAFOND_BARRE}>
                     {cb.libelle}
                   </Text>
                   <Text style={styles.choixGenre} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE}>
@@ -4163,6 +4177,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     const items: EtiquetteMobile[] = [];
     const demandee = (cle: string) => !milieux || cle in milieux;
     const bodyPx = WALL_T * m.scale;
+    /** Les murs tels qu'on les voit : une cote n'écrit sa plaque sur aucun autre que le sien. */
+    const noirs = walls.map((w) => ({ id: w.id, q: quadsNoirs.get(w.id) })).flatMap(({ id, q }) => (q ? [{ id, coins: [q.a1, q.b1, q.b2, q.a2].map((p) => m.toPx(p)) }] : []));
+    const horsDesMurs = (places: Place[], id: string, lePx: number, corps: number, angle: number) =>
+      places.filter((p) => !noirs.some((n) => n.id !== id && plaqueSurLeMur(p, lePx, corps, angle, n.coins)));
     for (const w of walls) {
       const a = m.toPx(w.a);
       const b = m.toPx(w.b);
@@ -4288,7 +4306,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
             : placesDe(mil, 9, petite ? [0] : pas, norm, petite ? 0 : 2, w.id);
           items.push({
             id: `w:${w.id}`,
-            places,
+            places: horsDesMurs(places, w.id, lePx, corpsDesCotes.mur, angle),
             taille: encombrement(texte, corpsDesCotes.mur, angle),
             // La longueur du mur départage : c'est la grande cote qu'on lit.
             poids: 1000 + longueur,
@@ -4332,7 +4350,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           );
           items.push({
             id: `r:${cle}`,
-            places,
+            places: horsDesMurs(places, w.id, texte.length * corpsDesCotes.troncon * 0.55, corpsDesCotes.troncon, angle),
             taille: encombrement(texte, corpsDesCotes.troncon, angle),
             poids: run.length,
           });
@@ -4351,7 +4369,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       Il rend maintenant ses CANDIDATS. Voir `rangerLesCotes`.
     */
     return items;
-  }, [walls, dehorsDesMurs, facesPlan, parts, runsAuNu, sensDesRefends, editable, rooms.length, corpsDesCotes, voletsACoter, pleinCadre]);
+  }, [walls, quadsNoirs, dehorsDesMurs, facesPlan, parts, runsAuNu, sensDesRefends, editable, rooms.length, corpsDesCotes, voletsACoter, pleinCadre]);
 
   /**
    * TOUTES LES ÉTIQUETTES DU PLAN, ARBITRÉES ENSEMBLE.
@@ -4428,8 +4446,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
         dépassait sa façade et chassait la cote du dehors au-delà de la cote
         totale (31/12/2026).
       */
-      const large = pleinCadre ? car.wpx : Math.min(car.wpx, Math.max(...lignesDuNom(car, 1, true).lignes.map((l, i) => largeurDuMot(car.textes[i].t) * l.corps)) + 6);
-      const haut = pleinCadre ? car.hpx : car.hpx - 6 * car.echelle;
+      // En édition, sa pièce choisie, il porte un cadre bleu (`AIR_DU_CADRE`) : la cote reste hors du cadre.
+      const large = pleinCadre ? car.wpx : Math.min(car.wpx, Math.max(...lignesDuNom(car, 1, true).lignes.map((l, i) => largeurDuMot(car.textes[i].t) * l.corps)) + (editable ? AIR_DU_CADRE + 2 : 6));
+      const haut = pleinCadre || editable ? car.hpx : car.hpx - 6 * car.echelle;
       return { x: q.x - (large * k) / 2, y: q.y - (haut * k) / 2, w: large * k, h: haut * k };
     });
     /*
@@ -4505,7 +4524,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     candidatsDesCotes, nomsRanges, objects, openings, baieDuPoche, voletsACoter, facesPlan, ceiling, showCeiling, partOf, walls, frame, mMots,
-    rotMots, layout.w, showMeasures, pastillesPosees, cotesTotales, pleinCadre, corpsDesCotes, dessinsDesLampes,
+    rotMots, layout.w, showMeasures, pastillesPosees, cotesTotales, pleinCadre, corpsDesCotes, dessinsDesLampes, editable,
   ]);
   /** Les étapes, chacune rangée à sa première visite, sur la précédente. */
   const etapesDesCotes = useMemo(() => {
@@ -4869,11 +4888,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       meuble: id,
       libelle: o ? nomDansLaPile(o, objects, solDesMurs(walls), toutesLesPieces) : 'Meuble',
       genre: o ? `${o.width.toFixed(2)} × ${o.depth.toFixed(2)} m`.replace(/\./g, ',') : 'Meuble',
-      icone: (
-        <Svg width={20} height={20} viewBox="0 0 24 24">
-          <Path d={SOLAIRES.meubles} fill={c.inkSoft} />
-        </Svg>
-      ),
+      // Lui-même, pas un fauteuil pour tous : un tapis s'y montrait en fauteuil.
+      icone: o ? <VignetteMeuble objet={o} largeur={30} hauteur={28} devant /> : null,
       choisir: () => onSelectObject?.(id),
     };
   };
@@ -6669,6 +6685,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
           }));
           const p = mMots.toPx(pos);
           const selected = editable && part.roomId === selectedRoomId;
+          // Le cadre serre ses lettres : à la largeur du cartouche, il passait sous la cote d'à côté.
+          const cadre = Math.min(wpx, Math.max(...lignes.map((l) => l.large)) + AIR_DU_CADRE * k);
           const dessin = (
             <CacheEnVol key={`label-${part.roomId}`} piece={part.roomId}>
             <EtiquetteDuPlan
@@ -6682,9 +6700,9 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
               {/* Le dessin est muet pour VoiceOver : la pièce se dit d'un seul nom, et l'appui double la choisit comme le doigt. */}
               <G accessible accessibilityLabel={ditLaPiece(roomName, part.surface)}>
                 <Rect
-                  x={p.x - wpx / 2}
+                  x={p.x - cadre / 2}
                   y={p.y - hpx / 2}
-                  width={wpx}
+                  width={cadre}
                   height={hpx}
                   rx={5}
                   fill={c.surface}
@@ -10795,6 +10813,7 @@ const getStyles = themedStyles((c: Palette) => StyleSheet.create({
   },
   choixTextes: { flex: 1 },
   choixNom: { color: c.ink, fontSize: 15, fontWeight: '600' },
+  choixNomLong: { fontSize: 13, lineHeight: 15 },
   choixGenre: { color: c.inkSoft, fontSize: 12, marginTop: 1 },
   /** La poignée de rotation d'un mur : un rond bleu clair, comme au meuble. */
   wallRotate: {
