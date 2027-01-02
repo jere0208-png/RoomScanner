@@ -9,6 +9,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   setItem: jest.fn(async () => undefined),
   removeItem: jest.fn(async () => undefined),
 }));
+import { combienDeMurs } from '../src/geometry/murEntier';
 import { jonctionsDeMurs, niveauDe, roomParts, segLength, wallQuads, type Pt, type WallQuad, type WallSeg } from '../src/geometry/floorplan';
 import { facadesEpaisses, partsDedans, pocheDesMurs } from '../src/geometry/poche';
 import { useScanStore } from '../src/store/scanStore';
@@ -70,3 +71,19 @@ it.each([...Object.keys(PRETS), ...Object.keys(RELEVES)])('%s : des pièces acco
     expect(pocheDesMurs(duNiveau(), st().openings, st().rooms).contours.length).toBeGreaterThan(0);
   }
 }, 60000);
+
+it('des murs relevés d’un côté, une pièce sous la moitié de la chambre : droit, et toujours un seul mur', () => {
+  const walls = [
+    mur('n', 0, 0, 4, 0), mur('c', 4, 0, 4, 3.4), mur('s', 4, 3.4, 0, 3.4), mur('o', 0, 3.4, 0, 0),
+    mur('n2', 4, 0, 7.2, 0), mur('e', 7.2, 0, 7.2, 3.4), mur('s2', 7.2, 3.4, 4, 3.4),
+  ];
+  for (const x of [2.2, 4.4, 5.6, 6.4]) {
+    st().reset();
+    useScanStore.setState({ walls, openings: [], objects: [], fixtures: [], ceiling: [], niveauCourant: 0, rooms: [{ id: 'p', name: 'Séjour', wallIds: ['n', 'c', 's', 'o'] }, { id: 'ch', name: 'Chambre', wallIds: ['n2', 'e', 's2', 'c'] }] } as never);
+    const id = st().poserUnePiece(1.5, 1.6, 'WC', { doigt: { x, z: 4.4 } })!;
+    st().arreterPiece(id);
+    expect([x, ...defauts()]).toEqual([x]);
+    const ps = roomParts(st().walls, st().rooms);
+    for (const p of ps) expect([x, p.roomId, combienDeMurs(st().walls, ps, p)]).toEqual([x, p.roomId, 4]);
+  }
+});
