@@ -123,34 +123,16 @@ export interface Reunion {
   aCote: boolean;
   /** Ce qu'il faut encore aux murs, une fois soudés. */
   coins: (w: WallSeg[]) => WallSeg[];
-  /** Une porte voisine le tirait : il est resté où l'iPhone l'a mis, et il y reste aux scans suivants. */
-  laisse?: boolean;
 }
 
 /** Ce que les scans d'avant ont appris. Un scan se reconnaît au premier nom de son lot. */
 export interface Memoire {
   /** Refusés, ils sont à côté du plan ou ailleurs : ils ne se réunissent plus, et ne gênent plus les suivants. */
   ecartes?: readonly string[];
-  /** Laissés où l'iPhone les avait mis (voir `Reunion.laisse`). */
-  laisses?: readonly string[];
-  /** Rien n'avait troublé ARKit jusque-là (voir `scanCalme`). */
-  calme?: boolean;
+  /** L'un d'eux l'a été sous le doute : l'origine a peut-être sauté, et les suivants sont décalés avec lui. */
+  doute?: boolean;
   /** Où en était le chemin de la caméra au scan d'avant. */
   trajet?: number;
-}
-
-/**
- * RIEN N'A TROUBLÉ ARKIT PENDANT CE SCAN. Une porte vue à vingt-cinq
- * centimètres de celle d'en face, c'est un placard, ou un saut de l'origine qui
- * a échappé au guet. Le moindre trou, la moindre relance, et l'on ne tranche pas.
- */
-export function scanCalme(r: ScanResult): boolean {
-  const m = r.mesures;
-  const [x, o] = [m?.reprises, m?.reprises?.raccord?.origine];
-  if (!m || x?.interrompu || x?.retours?.length || r.passagesPerdus || (m.relief?.relances ?? 0) > 0 || (m.suiviLimite ?? 0) > 2) return false;
-  // Le premier scan n'a pas d'origine à tenir : il la donne.
-  if (!o) return !x?.raccord && (r.lots?.length ?? 1) < 2;
-  return !o.raison && !o.doute && !o.faits?.length && o.trou <= 0.1;
 }
 
 /** Le relevé sans ces scans-là, ni ce qu'ils ont vu. */
@@ -202,39 +184,32 @@ export function reunionSure(livre: ScanResult, su: Memoire = {}): Reunion {
   const noms = new Set(livre.lots!.flat());
   const siens = (livre.surfaces ?? []).filter((s) => s.type === 'wall');
   const connus = siens.filter((s) => noms.has(s.id)).length >= 0.9 * siens.length;
-  const rang = (l: readonly string[] = []) => new Set(livre.lots!.flatMap((x, i) => (l.includes(x[0]) ? [i] : [])));
-  const ecartes = rang(su.ecartes);
-  const restent = livre.lots!.flatMap((_, i) => (ecartes.has(i) ? [] : [i]));
+  const ecartes = new Set(livre.lots!.flatMap((x, i) => (su.ecartes?.includes(x[0]) ? [i] : [])));
   // Un scan écarté, que l'iPhone a fondu avec les autres sans qu'on sache lesquels : on ne démêle pas.
   if (ecartes.size > 0 && !vus && !connus) return { r: dernierScan(livre), aCote: true, coins: telsQuels };
-  const temoins = {
-    laisses: new Set([...rang(su.laisses)].map((i) => restent.indexOf(i))),
-    calme: !!su.calme && scanCalme(livre),
-    chemin: trajetDe({ trajet: su.trajet === undefined ? [] : livre.trajet?.slice(su.trajet) }),
-  };
-  const laisses = new Set<ScanResult>();
+  const chemin = trajetDe({ trajet: su.trajet === undefined ? [] : livre.trajet?.slice(su.trajet) });
   const essais = (ecartes.size > 0 ? [bruts] : connus || tout ? [bruts, livre] : [livre, bruts]).map((x) => sansLesLots(x, ecartes)).flatMap((x) => {
     // Une porte, seule, à plus de dix centimètres : la même après une dérive, ou le placard d'à côté ? À côté.
-    const { r, incertain, laisse, ajuste } = recaler(x, temoins);
-    if (laisse) laisses.add(r).add(x);
+    const { r, incertain, ajuste } = recaler(x, chemin);
     // Un scan d'avant n'a pas trouvé sa place : l'iPhone dérive, et il faut davantage pour le croire.
     return incertain || (ecartes.size > 0 && !ajuste && !placeProuvee(r)) ? [] : [r, x];
   }).filter((r, i, l) => l.indexOf(r) === i);
   /*
     L'ORIGINE A PEUT-ÊTRE GLISSÉ (voir `SuiteDuMonde`) : dix à vingt-cinq
     centimètres qu'aucune image n'explique. Rien ne les distingue d'une épaisseur
-    de cloison : sans deux preuves qui se croisent, la pièce se pose à côté.
+    de cloison : sans deux preuves qui se croisent, la pièce se pose à côté. Et
+    les suivantes de même, tant que celle qui a sauté n'a pas trouvé sa place.
   */
-  const doute = !!livre.mesures?.reprises?.raccord?.origine?.doute;
+  const doute = su.doute || !!livre.mesures?.reprises?.raccord?.origine?.doute;
   for (const r of essais) {
     if (doute && !placeProuvee(r)) continue;
     const scans = vus && r.scans ? vus.map((s) => s.map((x) => toSegment(x))) : scansDe(r);
     const vues = scans.flatMap((s) => contours(soudes(s)));
     const fondu = soudes(murs(r));
-    if (perdues(vues, contours(fondu)) === 0) return { ...tel, r, laisse: laisses.has(r) };
+    if (perdues(vues, contours(fondu)) === 0) return { ...tel, r };
     const walls = coinsTenus(fondu.walls, scans);
     if (walls !== fondu.walls && perdues(vues, contours({ ...fondu, walls })) === 0) {
-      return { ...tel, r, laisse: laisses.has(r), coins: (w) => coinsTenus(w, scans) };
+      return { ...tel, r, coins: (w) => coinsTenus(w, scans) };
     }
   }
   return { r: dernierScan(livre), aCote: true, coins: telsQuels };

@@ -25,10 +25,6 @@ const PAS_MIN = 0.015;
 const MUR_MAX = 0.45;
 /** Une porte seule ne dit pas plus : à trente centimètres, c'est peut-être le placard d'à côté. */
 const PORTE_SEULE = 0.1;
-/** Plus loin que l'iPhone ne dérive sans même tourner : c'est une autre porte, et la pièce est bien où il l'a mise. */
-const AUTRE_PORTE = 0.2;
-/** Une pièce d'avant remise en place d'autant, ou tournée : l'iPhone dérive dans ce logement, et la règle du dessus ne vaut plus. */
-const A_DERIVE = 0.06;
 /** Une cloison courante (m). En deçà ou au-delà, c'est peut-être la dérive, et rien ne les distingue. */
 const CLOISON = [0.03, 0.2] as const;
 /** Le chemin passe la porte quand il en sort d'autant de chaque côté (m) ; deux de ses points sont plus près que cela. */
@@ -271,36 +267,23 @@ function franchie(porte: WallSeg | undefined, face: number, chemin: Pt[]): boole
   });
 }
 
-/** Ce que le relevé sait de plus que ses murs (voir `recaler`). */
-export interface Temoins {
-  /** Le chemin du dernier scan, dans son repère. */
-  chemin?: Pt[];
-  /** Rien n'a troublé ARKit depuis le premier scan : ni trou, ni relance, ni saut, ni doute. */
-  calme?: boolean;
-  /** Les lots déjà laissés où l'iPhone les avait mis : ils y restent. */
-  laisses?: ReadonlySet<number>;
-}
-
 interface Su {
   pose: Pose | null;
   /** Une porte, seule, le tirait de loin : la même après une dérive, ou le placard d'à côté ? */
   incertain: boolean;
-  /** De si loin, sans avoir tourné, que c'en est une autre : elle ne compte pas. */
-  laisse: boolean;
   /** Par une porte vue des deux côtés, une cloison d'épaisseur courante le sépare du plan. */
   ajuste: boolean;
 }
 
 /** Où poser ce passage ; sans `pose` : rien ne le dit, ou il y est déjà. */
-function poseDe(lot: Lot, avant: Lot, { chemin = [], calme = false }: Temoins, laisse = false): Su {
+function poseDe(lot: Lot, avant: Lot, chemin: Pt[]): Su {
   const tour = tourDe(lot, avant);
-  if (!tour) return { pose: null, incertain: false, laisse, ajuste: false };
+  if (!tour) return { pose: null, incertain: false, ajuste: false };
   const droit = tour.angle === 0 ? lot : bouger(tour, lot);
   const [portes, revus] = [parLesPortes(droit, avant), parLesMursRevus(droit, avant)];
   const seules = portes.filter((m) => Math.abs(m.d) > PORTE_SEULE && ![...portes, ...revus].some((q) => q !== m && Math.abs(scal(q.n, m.n)) > 0.7));
-  const autres = laisse || (calme && tour.angle === 0 && seules.length > 0 && seules.every((m) => Math.abs(m.d) > AUTRE_PORTE));
   const passees = seules.filter((m) => franchie(lot.baies.find((v) => v.id === m.baie!.id), m.baie!.face, chemin));
-  const comptent = [...portes, ...revus].filter((m) => !autres || !seules.includes(m) || passees.includes(m));
+  const comptent = [...portes, ...revus];
   const d = pasDe(comptent) ?? { x: 0, z: 0 };
   const ajuste = comptent.some((m) => {
     const c = m.baie && milieu(droit.baies.find((x) => x.id === m.baie!.id)!);
@@ -313,8 +296,8 @@ function poseDe(lot: Lot, avant: Lot, { chemin = [], calme = false }: Temoins, l
     }));
   });
   return {
-    pose: tour.angle === 0 && Math.hypot(d.x, d.z) < PAS_MIN ? null : { ...tour, d }, laisse: autres && passees.length === 0, ajuste,
-    incertain: !autres && seules.some((m) => !passees.includes(m) || !ajuste),
+    pose: tour.angle === 0 && Math.hypot(d.x, d.z) < PAS_MIN ? null : { ...tour, d }, ajuste,
+    incertain: seules.some((m) => !passees.includes(m) || !ajuste),
   };
 }
 
@@ -410,12 +393,9 @@ export function placeProuvee(r: ScanResult): boolean {
  */
 export const passagesRecales = (r: ScanResult): ScanResult => recaler(r).r;
 
-/**
- * De même, et ce qu'on sait du dernier passage (voir `Su`). `laisse` : il reste
- * où l'iPhone l'a mis ; à redire aux scans suivants (`temoins.laisses`).
- */
-export function recaler(r: ScanResult, temoins: Temoins = {}): { r: ScanResult } & Omit<Su, 'pose'> {
-  const tel = { r, incertain: false, laisse: false, ajuste: false };
+/** De même, et ce qu'on sait du dernier passage (voir `Su`). `chemin` : celui de la caméra pendant ce passage, dans son repère. */
+export function recaler(r: ScanResult, chemin: Pt[] = []): { r: ScanResult } & Omit<Su, 'pose'> {
+  const tel = { r, incertain: false, ajuste: false };
   const surfaces = r.surfaces ?? [];
   const lots = (r.lots ?? []).map((ids) => new Set(ids));
   if (lots.length < 2 || r.rooms?.length || surfaces.some((s) => !s.transform)) return tel;
@@ -429,8 +409,7 @@ export function recaler(r: ScanResult, temoins: Temoins = {}): { r: ScanResult }
   lots.forEach((ids, i) => {
     const lu = lotDe(surfaces.filter((s) => ids.has(s.id)).map((s) => toSegment(s)));
     if (lu.murs.length === 0) return;
-    const derive = [...poses.values()].some((p) => p.angle !== 0 || Math.hypot(p.d.x, p.d.z) > A_DERIVE);
-    su = avant && poseDe(lu, avant, i === lots.length - 1 ? { ...temoins, calme: temoins.calme && !derive } : {}, temoins.laisses?.has(i));
+    su = avant && poseDe(lu, avant, i === lots.length - 1 ? chemin : []);
     const pose = su?.pose;
     if (pose) {
       poses.set(i, pose);
@@ -441,8 +420,8 @@ export function recaler(r: ScanResult, temoins: Temoins = {}): { r: ScanResult }
       ? { murs: [...avant.murs, ...pose2.murs], baies: [...avant.baies, ...pose2.baies], dedans: new Map([...avant.dedans, ...pose2.dedans]), revus: avant.revus, contours: avant.contours }
       : pose2;
   });
-  const { incertain, laisse, ajuste } = (su as Su | null) ?? tel;
-  if (poses.size === 0) return { r, incertain, laisse, ajuste };
+  const { incertain, ajuste } = (su as Su | null) ?? tel;
+  if (poses.size === 0) return { r, incertain, ajuste };
   const poser = <T extends SurfaceData | ObjectData>(s: T): T => {
     const pose = poses.get(lotDUn(s.id));
     return pose ? deplacer(pose, s) : s;
@@ -487,7 +466,7 @@ export function recaler(r: ScanResult, temoins: Temoins = {}): { r: ScanResult }
     [trajet[i], trajet[i + 1]] = [p.x, p.z];
   }
   const volume = r.maillage?.volume;
-  return { incertain, laisse, ajuste, r: {
+  return { incertain, ajuste, r: {
     ...r, surfaces: surfaces.map(poser), objects: (r.objects ?? []).map(meuble), ...(sols ? { sols } : {}),
     ...(trajet ? { trajet } : {}),
     ...(r.hautsDesMurs ? { hautsDesMurs: r.hautsDesMurs.map(auMur) } : {}),
