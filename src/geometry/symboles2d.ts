@@ -373,6 +373,42 @@ const DESSINS: Record<string, Dessin> = {
   billard: (p) => plein(p.rect(-0.9, -0.82, 0.9, 0.82), ...[-0.9, 0, 0.9].flatMap((x) => [-0.84, 0.84].map((y) => p.rond(x, y, 0.1, 12))), ...[[0.4, 0], [0.5, -0.09], [0.5, 0.09], [0.6, -0.18], [0.6, 0], [0.6, 0.18]].map(([x, y]) => p.rond(x, y, 0.07, 8)), p.rond(-0.44, 0.05, 0.07, 8), p.ligne(-0.8, -0.5, -0.5, -0.05)),
   panierChien: (p) => libre(p.ovale(0, 0, 1, 1), p.ovale(0, 0, 0.72, 0.64), p.ligne(-0.22, 0, 0.22, 0), p.rond(-0.26, -0.09, 0.1, 10), p.rond(-0.26, 0.09, 0.1, 10), p.rond(0.26, -0.09, 0.1, 10), p.rond(0.26, 0.09, 0.1, 10)),
   arbreChat: (p) => plein(p.rect(0, -0.7, 0.92, 0.9), p.rond(0.44, -0.2, 0.3), p.rect(-0.94, -0.92, -0.2, 0.05), p.rond(-0.46, 0.44, 0.5), p.rond(-0.46, 0.44, 0.34)),
+  // ------------------------------------------------------- ce qui finit une pièce
+  // Tracés en pixels sur le plan, en mètres au PDF : tout s'y compte au rapport de la largeur sur la profondeur.
+  teteLit: (p) => plein(...p.raies(5, -1, -1, 1, 1, 'x')),
+  credence: cadreMural,
+  paroiDouche: (p) => libre(p.rect(-1, -1, -0.94, 1), p.rect(-0.94, -0.3, 1, 0.3)),
+  rideauDouche: (p) => libre(p.ligne(-1, -0.9, -1, 0.9), p.ligne(1, -0.9, 1, 0.9), p.ligne(-1, 0, 1, 0), ...vagues(0, 0.72, 20)(p).traits),
+  tapisBain: (p) => plein(p.rect(-0.86, -0.78, 0.86, 0.78)),
+  porteServiettes: (p) => plein(p.ligne(-1, -0.3, 1, -0.3), p.rect(-0.8, -0.96, 0.3, 0.3)),
+  portePapier: (p) => libre(p.rect(-1, 0.7, 1, 1), p.rect(-0.8, -1, 0.8, 0.5)),
+  claustra: (p) => plein(...p.raies(Math.max(4, Math.min(16, Math.round(p.hw / p.hd / 2.2))), -1, -1, 1, 1, 'x')),
+  paravent: (p) => {
+    const n = Math.max(2, Math.round(p.hw / p.hd / 1.43));
+    return libre(p.ligne(...Array.from({ length: n + 1 }, (_, k) => [-1 + (2 * k) / n, k % 2 ? -0.96 : 0.96]).flat()), ...Array.from({ length: n + 1 }, (_, k) => p.rond(-0.97 + (1.94 * k) / n, k % 2 ? -0.9 : 0.9, 0.08, 8)));
+  },
+  tablePliante: (p) => {
+    const k = Math.min(0.86, (0.325 * p.hd) / p.hw);
+    // Un seul abattant levé : le corps est à droite.
+    const seul = k < 0.8 && p.hw / p.hd < 1.3;
+    return plein(...(seul ? [1 - 2 * k] : [-k, k]).map((x) => p.ligne(x, -1, x, 1)));
+  },
+  etagereAngle: (p) => libre([...p.ligne(1, 1, 1, -1), ...p.arc(1, 1, 2, 2, 2 * DEMI + DEMI, 2 * DEMI, 14), ...p.ligne(1, 1)], p.ligne(0.86, 0.86, -0.34, -0.34)),
+  panierTresse: (p) => libre(p.ovale(0, 0, 1, 1), p.ovale(0, 0, 0.84, 0.8), p.ligne(-0.5, -0.66, 0.5, 0.66), p.ligne(-0.5, 0.66, 0.5, -0.66)),
+  boiteRangement: (p) => plein(p.rect(-0.88, -0.84, 0.88, 0.84), p.rect(-0.2, -1, 0.2, -0.84)),
+  coussins: (p) => {
+    const n = Math.max(1, Math.round(p.hw / p.hd / 1.6));
+    return libre(...Array.from({ length: n }, (_, k) => p.rect(-1 + (2 * k) / n + 0.02, k % 2 ? -1 : -0.7, -1 + (2 * (k + 1)) / n - 0.02, k % 2 ? 0.7 : 1)));
+  },
+  plaid: (p) => libre(p.rect(-1, -0.7, 1, 1), p.ligne(-1, 0.72, 1, 0.72), ...p.raies(11, -1, -1, 1, -0.7, 'x')),
+  vaisselle: (p) => {
+    // Un, deux, trois couverts de front, sur un rang ou deux (voir ses tailles).
+    const [, n, deux] = ([[0.64, 1, 1], [1.47, 2, 1], [2.31, 3, 1], [3.14, 4, 1], [1.15, 1, 0], [2.65, 2, 0], [4.15, 3, 0], [5.65, 4, 0]] as const).reduce((a, b) => (Math.abs(b[0] - p.hw / p.hd) < Math.abs(a[0] - p.hw / p.hd) ? b : a));
+    const rangs = deux ? [-1, 1] : [-1];
+    const r = ((deux ? 0.36 : 0.62) * p.hd) / p.m;
+    const y = rangs.length > 1 ? 1 - (r * p.m) / p.hd - 0.02 : 0;
+    return libre(...rangs.flatMap((s) => Array.from({ length: n }, (_, k) => -1 + (2 * (k + 0.5)) / n).flatMap((x) => [p.rond(x, s * y, r), p.rond(x, s * y, r * 0.62, 14)])));
+  },
   // -------------------------------------------------------- l'accessibilité
   barreAppui: (p) => libre(p.rect(-1, 0.6, -0.72, 1), p.rect(0.72, 0.6, 1, 1), p.ligne(-0.86, 0.6, -0.86, -0.6, 0.86, -0.6, 0.86, 0.6), p.ligne(-0.86, -1, 0.86, -1)),
   siegeDouche: (p) => plein(...p.raies(4, -1, -1, 1, 0.8, 'y'), p.rect(-0.9, 0.84, 0.9, 1)),

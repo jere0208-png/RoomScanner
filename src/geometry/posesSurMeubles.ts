@@ -31,8 +31,12 @@ interface Posable {
   auMur?: boolean;
   /** Ailleurs que chez eux, il n'a rien à faire : le sol vaut mieux que la table du repas. */
   chezEuxSeuls?: boolean;
+  /** Il va aussi sur un lit, un canapé, un fauteuil : ce qui est mou porte ce qui est mou. */
+  mou?: boolean;
+  /** Ses tailles pour ce meuble, la meilleure d'abord : la table mise a autant de couverts que la table en tient. */
+  tailles?: (m: ObjectData) => Pick<ObjectData, 'width' | 'depth' | 'height'>[];
 }
-const TABLE_A_MANGER = /^(table(Repas|Ronde|Ovale|Extensible|Treteaux|Croisee|Metal|Cannelee|Marbre|Haute)|ilotRepas)/;
+const TABLE_A_MANGER = /^(table(Repas|Pliante|Ronde|Ovale|Extensible|Treteaux|Croisee|Metal|Cannelee|Marbre|Haute)|ilotRepas)/;
 const TABLE_BASSE = /^(tableBasse|tablesGigognes)/;
 const PLAN_DE_TRAVAIL = /^(meubleBas|meubleAngle|ilot)/;
 /** Le plan de travail passe aussi au-dessus d'eux. */
@@ -41,6 +45,10 @@ const BUFFET = /^(buffet|commode|console|casiers2)/;
 const CHEVET = /^(chevet|boutCanape)/;
 const BUREAU = /^(bureau|secretaire)/;
 const MEUBLE_TV = /^meubleTv/;
+const LIT = /^lit(?!Bebe|Superpose|Mezzanine|Escamotable)/;
+const CANAPE = /^(canape(?!Lit)|convertible$|meridienne)/;
+const FAUTEUIL = /^fauteuil(?!Bureau|Jeu|Suspendu)/;
+const taille = (width: number, depth: number, height: number) => ({ width, depth, height });
 const POSABLES: Record<string, Posable> = {
   lampeChevet: { chez: [CHEVET, /^commode/, BUFFET] },
   lampeBureau: { chez: [BUREAU, CHEVET, BUFFET], dos: true },
@@ -62,6 +70,18 @@ const POSABLES: Record<string, Posable> = {
   bougies: { chez: [TABLE_BASSE, BUFFET, TABLE_A_MANGER, /^lavabo|Vasque$/] },
   cadrePose: { chez: [BUFFET, CHEVET, BUREAU], dos: true },
   serviettes: { chez: [/Vasque$|^lavabo/, /^(ll|sl)$/, /^commode/] },
+  coussins: { chez: [CANAPE, LIT, FAUTEUIL, /^(banc|banquette)/], dos: true, mou: true, tailles: (m) => (m.width < 1.1 ? [taille(0.44, 0.22, 0.4)] : [taille(0.78, 0.24, 0.4), taille(0.44, 0.22, 0.4)]) },
+  plaid: {
+    chez: [LIT, CANAPE, FAUTEUIL], mou: true,
+    tailles: (m) => [taille(/^bed$/i.test(m.category) ? 0.62 : 0.46, 0.36, 0.08), taille(0.36, 0.3, 0.08)],
+  },
+  panierTresse: { chez: [BUFFET, /^(biblio|etagere(?!Angle)|casiers|colonne|meubleTv)/, /^(chevet|commode)/, /^(ll|sl)$/] },
+  boiteRangement: { chez: [/^(biblio|etagere|casiers|armoire|dressing|colonne)/, BUFFET, BUREAU, MEUBLE_TV] },
+  vaisselle: {
+    chez: [TABLE_A_MANGER, /^ilot/, TABLE_BASSE],
+    // Un couvert de chaque côté par soixante centimètres, sans toucher les bouts ; sur une table ronde, deux ou quatre.
+    tailles: (m) => [2.26, 1.66, 1.06, 0.46].filter((w) => w <= m.width - (/ronde|cannelee|marbre/i.test(m.modele ?? '') ? 0.34 : 0.12)).flatMap((w) => [taille(w, 0.72, 0.13), taille(w, 0.4, 0.13)]),
+  },
 };
 
 /** L'article se pose sur un meuble : touché ou glissé dessus, il y va. */
@@ -80,6 +100,13 @@ const estPosable = (o: ObjectData): boolean => sePose(o.modele) || TROUVE.test(o
 const PORTE = /^(table|desk|storage|cabinet|sink|refrigerator|dishwasher|washer(\/?dryer)?|dryer|oven|desserte|piano|etabli|fireplace)$/i;
 export const peutPorter = (o: ObjectData): boolean =>
   PORTE.test(o.category) && !sePose(o.modele) && !estUnCaisson(o) && !/^(hotte|douche|fourEtPlaque)/.test(o.modele ?? '');
+
+/** Ce meuble porte-t-il CET objet ? Un lit, un canapé ne portent qu'un coussin, un plaid. */
+const MOELLEUX = /^(bed|sofa|chair)$/i;
+const leMou = (o: ObjectData): boolean => !!POSABLES[o.modele ?? '']?.mou;
+const porteCeci = (p: ObjectData, o: ObjectData): boolean => peutPorter(p) || (leMou(o) && MOELLEUX.test(p.category) && !estUnCaisson(p));
+/** Une couette, une assise ne sont pas un plateau : elles cèdent (m). */
+const CEDE = 0.045;
 
 /** Les feux et la cuve : ce qui est à leur aplomb, sur le plan de travail, est à eux. */
 const FEUX_OU_EAU = /^(stove|cooktop|sink)$/i;
@@ -191,7 +218,7 @@ const hauteurEn = (r: Relief, x: number, z: number): number => {
  * en a pas — le pied déborde, le dessus n'est pas plat, ou le meuble monte à
  * travers l'objet (le miroir d'une coiffeuse, le robinet d'un évier).
  */
-function plateauSous(r: Relief, x: number, z: number, cap: number, w: number, d: number, contact: number, rienAuDessus = true): number | null {
+function plateauSous(r: Relief, x: number, z: number, cap: number, w: number, d: number, contact: number, rienAuDessus = true, plat = PLAT): number | null {
   const [c, s] = [Math.cos(cap), Math.sin(cap)];
   const [nu, nv] = [Math.max(2, Math.ceil(w / PAS)), Math.max(2, Math.ceil(d / PAS))];
   let [bas, haut, partout] = [Infinity, -Infinity, -Infinity];
@@ -205,12 +232,12 @@ function plateauSous(r: Relief, x: number, z: number, cap: number, w: number, d:
       if (touche) {
         bas = Math.min(bas, h);
         haut = Math.max(haut, h);
-        if (haut - bas > PLAT) return null;
+        if (haut - bas > plat) return null;
       }
       partout = Math.max(partout, h);
     }
   }
-  return bas > -Infinity && haut > -Infinity && partout <= haut + PLAT ? haut : null;
+  return bas > -Infinity && haut > -Infinity && partout <= haut + plat ? haut : null;
 }
 
 /** Un bord plus haut de chaque côté : c'est le fond d'une cuve. */
@@ -228,15 +255,16 @@ export function porteurDe(o: ObjectData, objets: readonly ObjectData[], sol: num
   let mieux: { p: ObjectData; ecart: number } | null = null;
   const c = centreDe(o);
   for (const p of objets) {
-    if (p.id === o.id || !peutPorter(p)) continue;
+    if (p.id === o.id || !porteCeci(p, o)) continue;
     const q = repere(p).chezLui(c);
     if (Math.abs(q.x) > p.width / 2 || Math.abs(q.z) > p.depth / 2) continue;
     const dessous = dessousDe(o) - dessousDe(p);
     if (dessous < 0.01 || dessous > p.height + auDessus) continue;
-    const h = plateauSous(reliefDe(p, sol), q.x, q.z, capDe(o) - capDe(p), Math.min(o.width, 0.06), Math.min(o.depth, 0.04), 1, false);
+    const mou = leMou(o) && !peutPorter(p);
+    const h = plateauSous(reliefDe(p, sol), q.x, q.z, capDe(o) - capDe(p), Math.min(o.width, 0.06), Math.min(o.depth, 0.04), 1, false, mou ? CEDE : PLAT);
     if (h === null) continue;
     const ecart = Math.abs(dessous - h);
-    if (ecart <= (sePose(o.modele) && dessous > h ? auDessus : JEU) && (!mieux || ecart < mieux.ecart)) mieux = { p, ecart };
+    if (ecart <= (sePose(o.modele) && dessous > h ? auDessus + (mou ? CEDE : 0) : JEU) && (!mieux || ecart < mieux.ecart)) mieux = { p, ecart };
   }
   return mieux?.p ?? null;
 }
@@ -279,7 +307,7 @@ export function porteurs(objets: readonly ObjectData[], sol: number): Map<string
 
 /** Ce qui est posé sur ce meuble. */
 export const posesSur = (p: ObjectData, objets: readonly ObjectData[], sol: number): ObjectData[] =>
-  peutPorter(p) ? objets.filter((o) => o.id !== p.id && estPosable(o) && porteurDe(o, objets, sol)?.id === p.id) : [];
+  peutPorter(p) || MOELLEUX.test(p.category) ? objets.filter((o) => o.id !== p.id && estPosable(o) && porteCeci(p, o) && porteurDe(o, objets, sol)?.id === p.id) : [];
 
 /**
  * SA PLACE SUR CE MEUBLE, au plus près du point demandé : entière sur le
@@ -289,7 +317,8 @@ export const posesSur = (p: ObjectData, objets: readonly ObjectData[], sol: numb
  * ce qui est déjà là-haut y reste.
  */
 export function placeSur(p: ObjectData, o: ObjectData, vers: Pt, cap: number, objets: readonly ObjectData[], sol: number, plusHaut = HAUT): ObjectData | null {
-  if (!peutPorter(p) || p.id === o.id) return null;
+  if (!porteCeci(p, o) || p.id === o.id) return null;
+  const plat = peutPorter(p) ? PLAT : CEDE;
   const pied = dessousDe(p);
   if (pied + p.height - sol < BAS) return null;
   const r = reliefDe(p, sol);
@@ -313,7 +342,7 @@ export function placeSur(p: ObjectData, o: ObjectData, vers: Pt, cap: number, ob
   // Les plaques affleurent : sans leur aplomb, le vase se posait sur les feux.
   ).map((x) => (FEUX_OU_EAU.test(x.category) ? { ...x, height: x.height + APLOMB, transform: x.transform.map((v, i) => (i === 13 ? v + APLOMB / 2 : v)) } : x));
   const essayer = (q: Pt): ObjectData | null => {
-    const h = plateauSous(r, q.x, q.z, tour, o.width, o.depth, contact);
+    const h = plateauSous(r, q.x, q.z, tour, o.width, o.depth, contact, true, plat);
     if (h === null || h < auMoins || pied + h - sol > plusHaut) return null;
     // Autour de la cuve, jamais dedans.
     if (/^sink$/i.test(p.category) && dansUneCuve(r, q.x, q.z, h)) return null;
@@ -351,10 +380,10 @@ export function placeSur(p: ObjectData, o: ObjectData, vers: Pt, cap: number, ob
 const AIMANT = 0.06;
 
 /** Les meubles sous ce point, le plus haut d'abord ; celui qui le porte déjà passe devant. */
-function sousLePoint(p: Pt, objets: readonly ObjectData[], dejaSur?: string): ObjectData[] {
+function sousLePoint(o: ObjectData, p: Pt, objets: readonly ObjectData[], dejaSur?: string): ObjectData[] {
   return objets
     .filter((m) => {
-      if (!peutPorter(m)) return false;
+      if (!porteCeci(m, o)) return false;
       const q = repere(m).chezLui(p);
       return Math.abs(q.x) <= m.width / 2 + AIMANT && Math.abs(q.z) <= m.depth / 2 + AIMANT;
     })
@@ -376,6 +405,8 @@ export function auPointSurUnMeuble(
   objets: readonly ObjectData[],
   sol: number,
   leLongDuMur: (o: ObjectData, p: Pt) => ObjectData | null = () => null,
+  /** Il arrive du catalogue : il prend la taille qui va à ce meuble. */
+  neuf = false,
 ): { objet: ObjectData; sur: ObjectData | null; auMur?: boolean } | null {
   const avant = porteurDe(o, objets, sol);
   if (!sePose(o.modele) && !avant) return null;
@@ -383,9 +414,9 @@ export function auPointSurUnMeuble(
     const la = leLongDuMur(o, p);
     if (la) return { objet: la, sur: null, auMur: true };
   }
-  for (const m of sousLePoint(p, objets, avant?.id)) {
+  for (const m of sousLePoint(o, p, objets, avant?.id)) {
     const cap = avant?.id === m.id ? capDe(o) : avant ? capDe(m) + capDe(o) - capDe(avant) : capDe(m);
-    const pose = placeSur(m, o, p, cap, objets, sol, avant?.id === m.id ? Infinity : HAUT);
+    const pose = (neuf ? sesTailles(o, m) : [o]).reduce<ObjectData | null>((la, x) => la ?? placeSur(m, x, p, cap, objets, sol, avant?.id === m.id ? Infinity : HAUT), null);
     if (pose) return { objet: pose, sur: m };
   }
   return Math.abs(dessousDe(o) - sol) < 1e-4 ? null : { objet: poser(o, centreDe(o), capDe(o), sol), sur: null };
@@ -398,6 +429,7 @@ function rangDe(quoi: Posable, m: ObjectData): number {
   if (k >= 0) return k;
   // Un relevé sans nom de modèle : sa hauteur et sa nature disent ce qu'il est.
   if (!vu && /^(table|desk)$/i.test(m.category)) return quoi.chez.findIndex((r) => r === (m.height < 0.55 ? TABLE_BASSE : TABLE_A_MANGER) || r === BUREAU);
+  if (!vu && MOELLEUX.test(m.category)) return quoi.chez.findIndex((r) => r === (/^bed$/i.test(m.category) ? LIT : /^sofa$/i.test(m.category) ? CANAPE : FAUTEUIL));
   if (!vu && /^storage$/i.test(m.category)) return quoi.chez.findIndex((r) => r === BUFFET || r === PLAN_DE_TRAVAIL);
   return -1;
 }
@@ -405,19 +437,27 @@ function rangDe(quoi: Posable, m: ObjectData): number {
 /** Ce meuble attend-il cet objet : une lampe, un chevet ? */
 export const lAttend = (m: ObjectData, o: ObjectData): boolean => {
   const quoi = POSABLES[o.modele ?? ''];
-  return !!quoi && peutPorter(m) && rangDe(quoi, m) >= 0;
+  return !!quoi && porteCeci(m, o) && rangDe(quoi, m) >= 0;
 };
 
 /** Cette pièce a-t-elle un meuble qui attend cet article ? Le rang du meilleur, `Infinity` s'il n'y en a pas. */
 export function attenduIci(modele: string, duLieu: readonly ObjectData[]): number {
   const quoi = POSABLES[modele];
-  const rangs = quoi ? duLieu.filter(peutPorter).map((m) => rangDe(quoi, m)).filter((k) => k >= 0) : [];
+  const rangs = quoi ? duLieu.filter((m) => peutPorter(m) || (quoi.mou && MOELLEUX.test(m.category))).map((m) => rangDe(quoi, m)).filter((k) => k >= 0) : [];
   return Math.min(Infinity, ...rangs);
 }
 
-/** Où il se met de lui-même sur ce meuble : au milieu, ou contre le fond pour ce qui a un dos. */
+/** Cet objet aux tailles que ce meuble appelle, la meilleure d'abord. */
+const sesTailles = (o: ObjectData, m: ObjectData): ObjectData[] => {
+  const t = POSABLES[o.modele ?? '']?.tailles?.(m) ?? [];
+  return t.length > 0 ? t.map((x) => ({ ...o, ...x })) : [o];
+};
+
+/** Où il se met de lui-même sur ce meuble : au milieu, ou contre le fond pour ce qui a un dos ; un plaid, au pied du lit. */
 export const saPlaceSur = (m: ObjectData, o: ObjectData): Pt =>
-  repere(m).auPlan({ x: 0, z: POSABLES[o.modele ?? '']?.dos ? m.depth / 2 - o.depth / 2 - 0.03 : 0 });
+  o.modele === 'plaid' && !peutPorter(m)
+    ? repere(m).auPlan(/^bed$/i.test(m.category) ? { x: 0, z: -m.depth / 2 + o.depth / 2 + 0.2 } : { x: -m.width / 2 + o.width, z: 0 })
+    : repere(m).auPlan({ x: 0, z: POSABLES[o.modele ?? '']?.dos ? m.depth / 2 - o.depth / 2 - 0.03 : 0 });
 
 /**
  * TOUCHÉ AU CATALOGUE, SANS VISER : le meuble de la pièce qui l'attend. La
@@ -429,7 +469,7 @@ export function surLeMeubleQuiLAttend(o: ObjectData, pres: Pt, duLieu: readonly 
   const quoi = POSABLES[o.modele ?? ''];
   if (!quoi) return null;
   const choix = duLieu
-    .filter((m) => peutPorter(m) && (!quoi.chezEuxSeuls || rangDe(quoi, m) >= 0))
+    .filter((m) => porteCeci(m, o) && (!quoi.chezEuxSeuls || rangDe(quoi, m) >= 0))
     .map((m) => {
       const k = rangDe(quoi, m);
       const la = posesSur(m, duLieu, sol);
@@ -437,8 +477,10 @@ export function surLeMeubleQuiLAttend(o: ObjectData, pres: Pt, duLieu: readonly 
     })
     .sort((a, b) => a.cache - b.cache || a.k - b.k || a.pareils - b.pareils || a.loin - b.loin);
   for (const { m } of choix) {
-    const place = placeSur(m, o, saPlaceSur(m, o), capDe(m), duLieu, sol);
-    if (place) return { objet: place, sur: m };
+    for (const x of sesTailles(o, m)) {
+      const place = placeSur(m, x, saPlaceSur(m, x), capDe(m), duLieu, sol);
+      if (place) return { objet: place, sur: m };
+    }
   }
   return null;
 }
@@ -599,7 +641,7 @@ export function emporterCeQuiEstPose(
   const la = new Map(apres.map((o) => [o.id, o]));
   const restes = avant.filter((o) => estPosable(o) && la.get(o.id) === o);
   if (restes.length === 0) return apres;
-  const bouges = new Set(avant.filter((p) => peutPorter(p) && la.get(p.id) !== p).map((p) => p.id));
+  const bouges = new Set(avant.filter((p) => (peutPorter(p) || MOELLEUX.test(p.category)) && la.get(p.id) !== p).map((p) => p.id));
   if (bouges.size === 0) return apres;
   const posees = new Map<string, ObjectData | null>();
   // À leur place d'arrivée : ceux qui suivent encore ne comptent pas, ils n'y sont plus.

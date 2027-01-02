@@ -200,6 +200,10 @@ export const CATALOGUE: CatalogFamily[] = [
       { key: 'etagereEquerres', label: 'Étagère sur équerres', category: 'storage', w: 1.0, d: 0.24, h: 0.68, base: 1.15 },
       { key: 'etagereTablettes', label: 'Trois tablettes', category: 'storage', w: 0.8, d: 0.22, h: 1.0, base: 1.0 },
       { key: 'etagereCremaillere', label: 'Étagère à crémaillère', category: 'storage', w: 1.2, d: 0.28, h: 1.9, base: 0.3 },
+      { key: 'etagereAngle', label: 'Étagère d’angle', category: 'storage', w: 0.35, d: 0.35, h: 1.7 },
+      { key: 'tablePliante', label: 'Table pliante', category: 'table', w: 1.4, d: 0.8, h: 0.75 },
+      { key: 'claustra', label: 'Claustra', category: 'claustra', w: 1.2, d: 0.08, h: 2.3 },
+      { key: 'paravent', label: 'Paravent', category: 'paravent', w: 1.5, d: 0.35, h: 1.7 },
     ],
   },
   /*
@@ -211,7 +215,7 @@ export const CATALOGUE: CatalogFamily[] = [
   */
   {
     name: 'Cuisine',
-    aussi: ['tableRepas', 'tableRonde', 'tableExtensible', 'chaise', 'bancTable', 'll'],
+    aussi: ['tableRepas', 'tableRonde', 'tableExtensible', 'tablePliante', 'chaise', 'bancTable', 'll'],
     items: [
       { key: 'meubleBas40', label: 'Meuble bas 40', category: 'storage', w: 0.4, d: 0.6, h: 0.9 },
       { key: 'meubleBas', label: 'Meuble bas 60', category: 'storage', w: 0.6, d: 0.6, h: 0.9 },
@@ -258,6 +262,8 @@ export const CATALOGUE: CatalogFamily[] = [
       { key: 'meubleHautVitre', label: 'Meuble haut vitré', category: 'storage', w: 0.8, d: 0.35, h: 0.7, base: 1.4 },
       { key: 'etagereCuisine', label: 'Étagère à bocaux', category: 'storage', w: 0.8, d: 0.22, h: 0.3, base: 1.5 },
       // Ce qui se pose sur un meuble (voir `posesSurMeubles`), ici et plus bas.
+      { key: 'credence', label: 'Crédence', category: 'credence', w: 1.8, d: 0.02, h: 0.55, base: 0.9 },
+      { key: 'vaisselle', label: 'Vaisselle', category: 'objet', w: 0.46, d: 0.72, h: 0.13 },
       { key: 'machineCafe', label: 'Machine à café', category: 'objet', w: 0.24, d: 0.4, h: 0.34 },
       { key: 'bouilloire', label: 'Bouilloire', category: 'objet', w: 0.22, d: 0.16, h: 0.25 },
       { key: 'grillePain', label: 'Grille-pain', category: 'objet', w: 0.3, d: 0.18, h: 0.21 },
@@ -266,6 +272,7 @@ export const CATALOGUE: CatalogFamily[] = [
   },
   {
     name: 'Chambre',
+    aussi: ['coussins', 'plaid', 'boiteRangement', 'panierTresse', 'paravent'],
     items: [
       { key: 'lit90', label: 'Lit simple 90', category: 'bed', w: 0.96, d: 1.99, h: 0.9 },
       { key: 'lit120', label: 'Lit 120', category: 'bed', w: 1.26, d: 1.99, h: 0.95 },
@@ -279,6 +286,7 @@ export const CATALOGUE: CatalogFamily[] = [
       { key: 'litCapitonne', label: 'Lit capitonné', category: 'bed', w: 1.72, d: 2.1, h: 1.25 },
       { key: 'litMetal', label: 'Lit en métal', category: 'bed', w: 1.44, d: 1.98, h: 1.05 },
       { key: 'litBaldaquin', label: 'Lit à baldaquin', category: 'bed', w: 1.72, d: 2.12, h: 2.05 },
+      { key: 'teteLit', label: 'Tête de lit', category: 'tetelit', w: 1.66, d: 0.08, h: 1.15 },
       { key: 'chevet', label: 'Table de chevet', category: 'storage', w: 0.46, d: 0.35, h: 0.55 },
       { key: 'commode', label: 'Commode', category: 'storage', w: 0.8, d: 0.48, h: 1.0 },
       { key: 'commodeLarge', label: 'Commode large', category: 'storage', w: 1.6, d: 0.48, h: 0.8 },
@@ -309,6 +317,11 @@ export const CATALOGUE: CatalogFamily[] = [
       { key: 'miroirLed', label: 'Miroir éclairé', category: 'miroir', w: 0.8, d: 0.04, h: 0.6, base: 1.1 },
       { key: 'secheServiettes', label: 'Sèche-serviettes', category: 'radiateur', w: 0.5, d: 0.1, h: 1.2, base: 0.3 },
       { key: 'doucheItalienne', label: 'Douche à l’italienne', category: 'bathtub', w: 1.2, d: 0.9, h: 2.0 },
+      { key: 'paroiDouche', label: 'Paroi de douche', category: 'paroi', w: 0.9, d: 0.04, h: 2.0 },
+      { key: 'rideauDouche', label: 'Rideau de douche', category: 'rideaudouche', w: 1.7, d: 0.1, h: 2.0 },
+      { key: 'tapisBain', label: 'Tapis de bain', category: 'tapis', w: 0.8, d: 0.5, h: 0.02 },
+      { key: 'porteServiettes', label: 'Porte-serviettes', category: 'porteserviettes', w: 0.6, d: 0.1, h: 0.55, base: 0.65 },
+      { key: 'portePapier', label: 'Porte-papier', category: 'portepapier', w: 0.15, d: 0.11, h: 0.16, base: 0.6 },
       { key: 'doubleVasque', label: 'Double vasque', category: 'sink', w: 1.2, d: 0.5, h: 0.85 },
       { key: 'colonneSdb', label: 'Colonne de rangement', category: 'storage', w: 0.4, d: 0.35, h: 1.8 },
       { key: 'etagereSdb', label: 'Étagère de bain', category: 'storage', w: 0.45, d: 0.35, h: 1.7 },
@@ -325,7 +338,7 @@ export const CATALOGUE: CatalogFamily[] = [
   },
   {
     name: 'Enfant',
-    aussi: ['lit90', 'lit120', 'chevet', 'armoire2p', 'commode', 'biblio', 'casiers2', 'bureau', 'tapisRond'],
+    aussi: ['lit90', 'lit120', 'chevet', 'armoire2p', 'commode', 'biblio', 'casiers2', 'bureau', 'tapisRond', 'boiteRangement'],
     items: [
       { key: 'litEnfant', label: 'Lit d’enfant', category: 'bed', w: 0.78, d: 1.48, h: 0.65 },
       { key: 'litBebe', label: 'Lit bébé', category: 'bed', w: 0.66, d: 1.24, h: 0.85 },
@@ -450,6 +463,10 @@ export const CATALOGUE: CatalogFamily[] = [
       { key: 'triptyque', label: 'Triptyque', category: 'cadre', w: 1.2, d: 0.03, h: 0.5, base: 1.3 },
       { key: 'vaseFleurs', label: 'Vase de fleurs', category: 'vase', w: 0.26, d: 0.26, h: 0.42 },
       { key: 'petitePlante', label: 'Petite plante', category: 'plante', w: 0.22, d: 0.22, h: 0.3 },
+      { key: 'coussins', label: 'Coussins', category: 'objet', w: 0.78, d: 0.24, h: 0.4 },
+      { key: 'plaid', label: 'Plaid', category: 'objet', w: 0.46, d: 0.36, h: 0.08 },
+      { key: 'panierTresse', label: 'Panier tressé', category: 'objet', w: 0.34, d: 0.26, h: 0.2 },
+      { key: 'boiteRangement', label: 'Boîte de rangement', category: 'objet', w: 0.32, d: 0.26, h: 0.18 },
       { key: 'livresPoses', label: 'Pile de livres', category: 'objet', w: 0.27, d: 0.2, h: 0.11 },
       { key: 'bougies', label: 'Bougies', category: 'objet', w: 0.28, d: 0.13, h: 0.17 },
       { key: 'cadrePose', label: 'Cadre à poser', category: 'objet', w: 0.18, d: 0.1, h: 0.24 },
@@ -510,7 +527,7 @@ export function articlesDeLaFamille(f: CatalogFamily): CatalogItem[] {
  */
 const RAYONS: [string, (i: CatalogItem) => boolean][] = [
   ['Canapés', (i) => i.category === 'sofa'],
-  ['Lits', (i) => i.category === 'bed'],
+  ['Lits', (i) => i.category === 'bed' || i.category === 'tetelit'],
   ['Bureaux', (i) => /^(bureau|secretaire)/.test(i.key) && i.category === 'table'],
   ['Fauteuils et poufs', (i) => /^(fauteuil|pouf)/.test(i.key)],
   ['Tables basses', (i) => /^(tableBasse|tablesGigognes|boutCanape|console)/.test(i.key)],
@@ -519,6 +536,7 @@ const RAYONS: [string, (i: CatalogItem) => boolean][] = [
   ['Télévisions', (i) => i.category === 'television'],
   ['Étagères', (i) => /^(etagere|biblio|casiers)/.test(i.key)],
   ['Rangements', (i) => i.category === 'storage' || i.category === 'portant'],
+  ['Séparer la pièce', (i) => i.category === 'claustra' || i.category === 'paravent'],
   ['Tapis', (i) => i.category === 'tapis'],
   ['Rideaux et stores', (i) => i.category === 'rideau'],
   ['Miroirs', (i) => i.category === 'miroir'],
@@ -571,6 +589,7 @@ export function familleDeLaPiece(nom: string | undefined | null): string | null 
   if (/entree|hall|couloir|degagement/.test(n)) return 'Entrée';
   if (/salle de sport/.test(n)) return 'Sport et animaux';
   if (/balcon|terrasse|jardin|loggia/.test(n)) return 'Balcon et jardin';
+  if (/placard|dressing/.test(n)) return 'Chambre';
   return null;
 }
 
@@ -598,8 +617,8 @@ export function catalogItem(key: string): CatalogItem | undefined {
 
 /** Les noms du catalogue qui ne sont pas au masculin singulier : « Baignoire posé » se lisait comme une faute. */
 const AU_FEMININ =
-  /^(affiche|armoire|baignoire|banquette|barre|bibliothèque|bougies|bouilloire|cave|chaise|chaudière|cheminée|coiffeuse|colonne|commode|console|corbeille|desserte|double vasque|douche|enceinte|étagère|grande|horloge|hotte|imprimante|jardinière|lampe|machine|méridienne|patères|petite|pile|piscine|planche|plante|plaque|pompe|poubelle|sansevieria|serviettes|table|tables|télévision|trois tablettes|vitrine|voiture)(?=$|[ -])/i;
-const AU_PLURIEL = /^(bougies|cadres|lits|patères|rideaux|serviettes|tables|trois)(?=$|[ -])/i;
+  /^(affiche|armoire|baignoire|banquette|barre|bibliothèque|bougies|boîte|bouilloire|cave|chaise|chaudière|cheminée|coiffeuse|colonne|commode|console|corbeille|crédence|desserte|double vasque|douche|enceinte|étagère|grande|horloge|hotte|imprimante|jardinière|lampe|machine|méridienne|paroi|patères|petite|pile|piscine|planche|plante|plaque|pompe|poubelle|sansevieria|serviettes|table|tables|télévision|tête|trois tablettes|vaisselle|vitrine|voiture)(?=$|[ -])/i;
+const AU_PLURIEL = /^(bougies|cadres|coussins|lits|patères|rideaux|serviettes|tables|trois)(?=$|[ -])/i;
 
 /** « Lavabo posé », « Baignoire posée ». Le nom d'un meuble sur mesure est tapé à la main : son genre ne se sait pas. */
 export function motDeLaPose({ key, label }: Pick<CatalogItem, 'key' | 'label'>): string {
@@ -680,6 +699,10 @@ const MEUBLES_MURAUX = new Set([
   'miroirVerriere',
   'miroirSoleil',
   'murDeCadres',
+  'teteLit',
+  'credence',
+  'porteServiettes',
+  'portePapier',
 ]);
 
 /** Le meuble du catalogue se fixe-t-il au mur ? */

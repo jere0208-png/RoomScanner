@@ -29,6 +29,16 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - Créer un appartement complet de zéro : agent UX. Idées à voter : veille.
 - Le scan continue : mur seul, recalage.
 
+### Finir un appartement : ce qui manquait (branche `tour8/dix-manques`, 02/01/2027)
+
+- SEIZE ARTICLES, 12 à 418 triangles, 1 à 4 lots : `modelesFinitions3d.ts` (un registre, `MODELES_FINITIONS`). Le T3 de la visite est identique à l'octet.
+- LA TÊTE DE LIT ET LA CRÉDENCE N'ENTRENT PAS EN PLUS : posées dans une pièce qui a un lit ou une cuisine, elles deviennent un choix du meuble (`Tete`, `Credence`), à sa largeur, et le suivent. Seules sur un mur sinon (`aHabiller`, `compagnons.ts`).
+- LA SALLE D'EAU SE TIENT : rideau à la largeur du bain, paroi sur son bord, tapis devant ; bouger le bain les emmène (`sesCompagnons`). Un seul « Annuler ».
+- LA TABLE SE MET à autant de couverts qu'elle en tient, autour de ce qui y est déjà ; coussins sur le canapé ou le lit, plaid au bout.
+- PLACARD : il s'ouvre sur toute sa largeur (`portesDuPlacard`), ne mure pas une porte, et on ne passe pas par lui. Sur un mur montré du doigt, il peut encore prendre une porte.
+- Un symbole neuf se trace au rapport largeur sur profondeur : le plan compte en pixels, le PDF en mètres (épreuve dans `dixmanques`).
+- RESTE : la crédence choisie ne se voit qu'en 3D, ni face au mur ni au PDF (celle d'office non plus) ; sans angle libre, l'étagère d'angle va contre un mur ; un plaid jeté, en drapé, demanderait une nappe.
+
 ## Le 3D de chaque élément (`tour8/design-3d`, 01/01/2027)
 
 Demande du patron : « un réalisme accru et un meilleur rendu, sans perdre trop de fluidité […] un vrai rendu pour se projeter ». L'outil : `node tools/rendu3d/banc.js --sortie /dossier articles` (planche des articles, triangles et lots) ou `… logements t3,t2,studio,exemple` (à hauteur d'œil, jour et soir). Il suit les règles de `RoomScanVisite.swift` ; le dernier mot reste au banc natif (`essai/design-3d`, jamais réunie).

@@ -71,7 +71,8 @@ describe('les choix', () => {
   it.each(regles)('%s : chaque choix change l’image, et la fiche le montre pris', (cle) => {
     const o = meuble(cle);
     for (const r of reglagesDuMeuble(o)) {
-      if (r.sorte !== 'choix') continue;
+      // La crédence est au mur, pas sur l'évier : son épreuve est dans `dixmanques`.
+      if (r.sorte !== 'choix' || (r.cle === 'Credence' && cle !== 'credence')) continue;
       const images = new Map<string, string>();
       for (const c of r.choix) {
         const neuf = applique(o, appliquerLeReglage(o, r.cle, c.valeur));

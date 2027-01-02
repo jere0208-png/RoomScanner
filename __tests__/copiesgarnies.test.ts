@@ -15,7 +15,7 @@ import type { ObjectData } from 'react-native-room-scan';
 import { CATALOG_ITEMS, catalogItem } from '../src/geometry/catalogue';
 import type { WallSeg } from '../src/geometry/floorplan';
 import { seGenent } from '../src/geometry/niche';
-import { placeSur, sePose } from '../src/geometry/posesSurMeubles';
+import { placeSur, porteurDe, sePose } from '../src/geometry/posesSurMeubles';
 import { appliquerLeReglage } from '../src/geometry/reglagesDuMeuble';
 import { useScanStore } from '../src/store/scanStore';
 
@@ -62,9 +62,11 @@ const fautes = (avant: ObjectData[]) => {
   for (const a of avant) if (JSON.stringify(la(a.id)) !== JSON.stringify(a)) dites.push(`${a.id} a bougé`);
   if (new Set(st().objects.map((o) => o.id)).size !== st().objects.length) dites.push('deux fois le même numéro');
   for (const o of neufs) {
-    if (dessous(o) > 0.02 && !surUnPlateau(o) && !auMur(o)) dites.push(`${o.modele} en l’air à ${dessous(o).toFixed(2)}`);
+    // Un coussin, un plaid vont aussi sur un lit : plus bas que sa tête, et dans son emprise.
+    const lit = /^(coussins|plaid)$/.test(o.modele!) ? porteurDe(o, st().objects, SOL, 0.01) : null;
+    if (!lit && dessous(o) > 0.02 && !surUnPlateau(o) && !auMur(o)) dites.push(`${o.modele} en l’air à ${dessous(o).toFixed(2)}`);
     if (x(o) < 0 || z(o) < 0 || x(o) > L || z(o) > L) dites.push(`${o.modele} dehors`);
-    for (const p of st().objects) if (p.id !== o.id && seGenent(o, p)) dites.push(`${o.modele} dans ${p.modele ?? p.category}`);
+    for (const p of st().objects) if (p.id !== o.id && p.id !== lit?.id && seGenent(o, p)) dites.push(`${o.modele} dans ${p.modele ?? p.category}`);
   }
   return dites;
 };

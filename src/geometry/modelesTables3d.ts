@@ -3,6 +3,7 @@
  * changent la pièce. La couleur, le bois, le plateau et le linge se choisissent
  * à part (`matieresAuChoix`).
  */
+import { teteChoisie, teteDeLit } from './modelesFinitions3d';
 import { TEINTES, literie, deplacer, tiroirs, bouton, type Atelier, type Commande, type Gabarit,
   TRANCHE,
   vitre,
@@ -28,15 +29,17 @@ const litBois: Fabrique = (a, { W, D, H }, c) => {
   const e = 0.05;
   const hC = 0.32;
   const zT = D / 2 - 0.045;
+  const tete = teteChoisie(c);
   for (const s of [-1, 1]) {
     const x = s * (W / 2 - e / 2);
-    a.boite(x - e / 2, x + e / 2, 0, H, zT, D / 2, bm, bois, { r: [0.012, 0.014, 0.012], seg: 2, sans: ['bas'] });
+    a.boite(x - e / 2, x + e / 2, 0, tete ? hC : H, zT, D / 2, bm, bois, { r: [0.012, 0.014, 0.012], seg: 2, sans: ['bas'] });
     a.tube([x, 0, -D / 2 + 0.035], [x, hC - 0.13, -D / 2 + 0.04], 0.018, 0.026, bm, bois, { seg: 10, bouts: 'aucun' });
     a.boite(s < 0 ? -W / 2 : W / 2 - 0.026, s < 0 ? -W / 2 + 0.026 : W / 2, hC - 0.13, hC, -D / 2, zT, bm, bois, { r: 0.006 });
   }
   a.boite(-W / 2 + 0.002, W / 2 - 0.002, hC - 0.129, hC - 0.001, -D / 2 + 0.001, -D / 2 + 0.026, bm, bois, { r: 0.006 });
   const y0 = hC - 0.02;
-  const n = Math.max(3, Math.round((H - y0) / 0.15));
+  if (tete) teteDeLit(a, [W, hC, H, zT, D / 2], tete, c);
+  const n = tete ? 0 : Math.max(3, Math.round((H - y0) / 0.15));
   for (let k = 0; k < n; k++) {
     const y = y0 + ((k + 0.5) * (H - 0.02 - y0)) / n;
     a.boite(-W / 2 + e, W / 2 - e, y - 0.042, y + 0.042, zT + 0.012, zT + 0.032, bm, bois, { r: 0.006 });
@@ -60,7 +63,9 @@ const litBaldaquin: Fabrique = (a, { W, D, H }, c) => {
   a.boite(-W / 2 + e, W / 2 - e, hC - 0.12, hC, -D / 2 + 0.008, -D / 2 + e - 0.008, bm, bois, { sans: ['gauche', 'droite'] });
   // La tête : tendue de tissu, entre les deux montants.
   const [hm, tissu] = housseDe({ ...c, teinte: undefined }, TEINTES.lin);
-  a.boite(-W / 2 + e + 0.002, W / 2 - e - 0.002, hC - 0.1, hT, D / 2 - e - 0.03, D / 2 - 0.008, hm, tissu, { r: 0.02, seg: 3, sans: ['bas'] });
+  const tete = teteChoisie(c);
+  if (tete) teteDeLit(a, [W - 2 * e - 0.004, hC - 0.1, hT, D / 2 - e - 0.03, D / 2 - 0.008], tete, c);
+  else a.boite(-W / 2 + e + 0.002, W / 2 - e - 0.002, hC - 0.1, hT, D / 2 - e - 0.03, D / 2 - 0.008, hm, tissu, { r: 0.02, seg: 3, sans: ['bas'] });
   lingeDansLeCadre(a, { W, D, H: hT }, c, { zT: D / 2 - e - 0.03, hCadre: hC - 0.03, dessus: 0.56, marge: e + 0.004, pied: e + 0.004 });
 };
 
@@ -71,6 +76,12 @@ const litCapitonne: Fabrique = (a, { W, D, H }, c) => {
   const zT = D / 2 - ep;
   const hC = 0.33;
   a.boite(-W / 2 + 0.048, W / 2 - 0.048, 0.02, hC, -D / 2 + 0.035, zT, mat, tissu, { r: 0.02, seg: 2, sans: ['bas', 'arriere'] });
+  const suite = () => literie(a, { W, D, H: Math.min(H, 1.1) }, c, { zT, hCadre: hC, dessusMatelas: 0.555, dessusCouette: 0.6, tete: true, bas: hC - 0.075 });
+  const tete = teteChoisie(c);
+  if (tete) {
+    teteDeLit(a, [W, 0, H, zT, D / 2], tete, c);
+    return suite();
+  }
   a.boite(-W / 2, W / 2, 0, H, D / 2 - 0.045, D / 2, mat, tissu, { r: [0.03, 0.03, 0.012], seg: 3, sans: ['bas'] });
   const b = 0.055;
   for (const s of [-1, 1]) a.boite(s < 0 ? -W / 2 : W / 2 - b, s < 0 ? -W / 2 + b : W / 2, 0.001, H - 0.001, zT - 0.05, D / 2 - 0.02, mat, tissu, { r: [0.025, 0.03, 0.03], seg: 3, sans: ['bas'] });
@@ -80,7 +91,7 @@ const litCapitonne: Fabrique = (a, { W, D, H }, c) => {
   const ny = Math.max(2, Math.round((y1 - y0) / 0.24));
   const [lx, ly] = [(x1 - x0) / nx, (y1 - y0) / ny];
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) a.boite(x0 + i * lx, x0 + (i + 1) * lx, y0 + j * ly, y0 + (j + 1) * ly, zT, D / 2 - 0.04, mat, tissu, { r: [0.032, 0.032, 0.026], seg: 2, sans: ['arriere'] });
-  literie(a, { W, D, H: Math.min(H, 1.1) }, c, { zT, hCadre: hC, dessusMatelas: 0.555, dessusCouette: 0.6, tete: true, bas: hC - 0.075 });
+  suite();
 };
 
 /** LE LIT DE MÉTAL : des tubes, deux dosserets en arceau. */
@@ -105,10 +116,13 @@ const litMetal: Fabrique = (a, { W, D, H }, c) => {
     }
   };
   const n = Math.max(6, Math.round(W / 0.15));
-  dosseret(D / 2 - r, H, n);
+  const tete = teteChoisie(c);
+  const fond = tete ? 0.05 : 2 * r;
+  if (tete) teteDeLit(a, [W, 0.002, H, D / 2 - fond, D / 2], tete, c);
+  else dosseret(D / 2 - r, H, n);
   dosseret(-D / 2 + r, Math.min(0.72, H * 0.7), n);
   for (const s of [-1, 1]) a.boite(s * (W / 2 - r) - 0.012, s * (W / 2 - r) + 0.012, hC - 0.04, hC, -D / 2 + r, D / 2 - r, mm, metal, { r: 0.004 });
-  lingeDansLeCadre(a, { W, D, H }, c, { zT: D / 2 - 2 * r - 0.004, hCadre: hC - 0.01, dessus: 0.56, marge: 0, pied: 2 * r + 0.006, bas: hC - 0.02 });
+  lingeDansLeCadre(a, { W, D, H }, c, { zT: D / 2 - fond - 0.004, hCadre: hC - 0.01, dessus: 0.56, marge: 0, pied: 2 * r + 0.006, bas: hC - 0.02 });
 };
 
 /** LE LIT BAS : une estrade de bois qui déborde du matelas, une tête en longue planche. */
@@ -118,12 +132,14 @@ const litPlateforme: Fabrique = (a, { W, D, H }, c) => {
   const zT = D / 2 - 0.05;
   a.boite(-W / 2 + 0.16, W / 2 - 0.16, 0, hC - 0.07, -D / 2 + 0.2, zT, 'noir', TEINTES.noir, { sans: ['haut', 'bas'] });
   a.boite(-W / 2, W / 2, hC - 0.07, hC, -D / 2, zT, bm, bois, { r: 0.008, seg: 2 });
-  a.boite(-W / 2, W / 2, hC - 0.07, H, zT, D / 2, bm, bois, { r: 0.008, seg: 2 });
+  const tete = teteChoisie(c);
+  if (tete) teteDeLit(a, [W, hC - 0.07, H, zT, D / 2], tete, c);
+  else a.boite(-W / 2, W / 2, hC - 0.07, H, zT, D / 2, bm, bois, { r: 0.008, seg: 2 });
   // Les coussins de tête, glissés sur la planche : on s'y adosse.
   const [hm, tissu] = housseDe({ ...c, teinte: undefined }, TEINTES.lin);
   const n = W > 1.3 ? 2 : 1;
   const l = (W - 0.24) / n;
-  for (let k = 0; k < n; k++) a.coussin(-W / 2 + 0.12 + k * l + 0.006, -W / 2 + 0.12 + (k + 1) * l - 0.006, hC + 0.24, H - 0.015, zT - 0.07, zT + 0.012, 'z', hm, tissu, { bord: 0.05, coin: 0.05, n: 5, dos: true });
+  if (!tete) for (let k = 0; k < n; k++) a.coussin(-W / 2 + 0.12 + k * l + 0.006, -W / 2 + 0.12 + (k + 1) * l - 0.006, hC + 0.24, H - 0.015, zT - 0.07, zT + 0.012, 'z', hm, tissu, { bord: 0.05, coin: 0.05, n: 5, dos: true });
   lingeDansLeCadre(a, { W, D, H: H - 0.02 }, c, { zT: zT - 0.06, hCadre: hC, dessus: 0.45, marge: 0.1, pied: 0.1, bas: hC + 0.015 });
 };
 

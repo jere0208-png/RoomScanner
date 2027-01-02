@@ -5,6 +5,8 @@
  * de murs, mêmes bandes, mêmes couleurs relevées. Tout est donc calculé ici,
  * chaque rendu ne s'occupant plus que de projeter et de peindre.
  */
+import { credenceDite } from './modelesFinitions3d';
+import { precision } from './precisions';
 import { facadesEpaisses, maconnerieSeule } from './poche';
 import { boutsDuGardeCorps } from './natureMurs';
 import { groupesDesVolets, piecesDuVolet, posesDesVolets, TEINTE_DU_VOLET } from './volets';
@@ -4797,7 +4799,10 @@ export function* sceneParEtapes(
       const sol = solsDesPieces.find((s) => s.matiere === 'carrelage' && pointInPolygon(centre, s.contour));
       const [clair, part] = genre === 'eau' ? ['#F1EEE8', 0.62] : ['#E3E6E4', 0.5];
       const teinte = mixHex(sol?.teinte ?? mixHex(pal.floor, clair, 0.6), clair, part);
-      return [{ emprise, genre, haut: m.yb + m.height, teinte }];
+      const choisie = genre === 'eau' ? undefined : precision(m.attributes, 'Credence');
+      const dite = credenceDite(choisie);
+      const credence = choisie === 'sans' ? ('sans' as const) : dite && { teinte: dite.hex, carreaux: !!dite.carreaux };
+      return [{ emprise, genre, haut: m.yb + m.height, teinte, ...(credence ? { credence } : {}) }];
     });
     const panneaux = facesDesRevetements({ ...bati, meubles: revetus });
     if (panneaux.length > 0) appareils.forEach((a, i) => (appareils[i] = surLeRevetement(a, panneaux)));

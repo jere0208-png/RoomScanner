@@ -324,6 +324,8 @@ function ecartAuVoisin(o: ObjectData, r: Repere, signe: 1 | -1, objets: ObjectDa
 
 /** Deux meubles se gênent : leurs emprises se chevauchent, à la même hauteur. */
 export function seGenent(a: ObjectData, b: ObjectData): boolean {
+  // On met la table autour du vase et de la corbeille : ils restent entre les assiettes.
+  if ((a.modele === 'vaisselle') !== (b.modele === 'vaisselle') && /^(objet|vase|plante|lampe)$/.test(a.modele === 'vaisselle' ? b.category : a.category)) return false;
   return enHauteur(a, b) > 0.05 && assezProches(a, b, 0) && chevauchent(emprise(a), emprise(b));
 }
 
@@ -635,10 +637,10 @@ const ADOSSABLES = new Set([
   'etagereSdb', 'meubleWc', 'colonneLinge', 'panierLinge', 'bureauAngle', 'armoireBureau', 'vestiaire', 'porteParapluies',
   'canapeCourbe', 'canapeScandinave', 'canapeModulable', 'canapePanoramique', 'canapeCannele', 'banquetteLit', 'litBois', 'litPlateforme', 'litCapitonne',
   'litMetal', 'litBaldaquin', 'tvPied', 'barreDeSon', 'bureauTreteaux', 'bureauMetal', 'bureauTiroirs', 'secretaire', 'bureauJeu',
-  'climMobile', 'bacLaver', 'etagereMetal', 'etabli', 'ballonThermo', 'pompeAChaleur', 'velo', 'abri', 'arbreChat', 'litMedical',
+  'etagereAngle', 'climMobile', 'bacLaver', 'etagereMetal', 'etabli', 'ballonThermo', 'pompeAChaleur', 'velo', 'abri', 'arbreChat', 'litMedical',
 ]);
 /** Ceux qui vont dans un ANGLE : leur dos à un mur, leur côté droit à l'autre. */
-const DANS_UN_ANGLE = new Set(['meubleAngle', 'banquetteAngle', 'baignoireAngle', 'doucheAngle', 'bureauAngle']);
+const DANS_UN_ANGLE = new Set(['meubleAngle', 'etagereAngle', 'banquetteAngle', 'baignoireAngle', 'doucheAngle', 'bureauAngle']);
 /** Ceux qui ne se posent pas sous une fenêtre quand un autre mur est à portée. */
 const PAS_SOUS_LA_FENETRE = new Set([
   'lit90', 'lit140', 'lit160', 'lit180', 'litBebe', 'litSuperpose', 'armoire2p', 'armoire', 'dressing',

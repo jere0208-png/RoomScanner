@@ -60,7 +60,7 @@ describe('qui ne prend pas de couleur ne s’en voit pas proposer', () => {
     const non = CATALOG_ITEMS.filter((it) => !laTeinteSeVoit({ id: it.key, category: it.category, modele: it.key, width: it.w, depth: it.d, height: it.h })).map((it) => it.key);
     expect(non.sort()).toEqual(
       ['baignoire', 'cadresPhotos', 'douche', 'doucheItalienne', 'ecran', 'grandeToile', 'hotte', 'lampeBureau', 'lavabo', 'litMetal', 'microOndes', 'miroirLed', 'plante', 'planteHaute', 'tv', 'tvBras', 'tvPied', 'wc', 'wcSuspendu',
-       'baignoireAngle', 'baignoireDouche', 'baignoireIlot', 'cheminee', 'doucheAngle', 'etendoir', 'panierLinge'].sort(),
+       'baignoireAngle', 'baignoireDouche', 'baignoireIlot', 'cheminee', 'doucheAngle', 'etendoir', 'panierLinge', 'paroiDouche'].sort(),
     );
   });
 

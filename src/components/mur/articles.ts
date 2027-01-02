@@ -13,6 +13,7 @@ const RAYONS: [string, RegExp][] = [
   ['Rangements', /^(meubleHaut|armoire|hotte|placard)/i],
   ['Rideaux', /^(rideaux|voilage|store)/i],
   ['Objets', /^(horloge|pateres|porteManteau|plante)/i],
+  ['Salle d’eau', /^(porteServiettes|portePapier|barreAppui|siegeDouche)/i],
   ['Chauffage', /^(radiateur|secheServiettes|clim|chaudiere|cumulus)/i],
 ];
 

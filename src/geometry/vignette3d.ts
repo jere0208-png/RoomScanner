@@ -105,7 +105,7 @@ export function rendreLeMeuble(m: MeubleAVoir, largeur: number, hauteur: number,
     { W: m.w, D: m.d, H: m.h },
     { modele: m.key, teinte: m.teinte, accent: m.accent, second: m.second, bois: m.bois, attributs: precisionsDe(m.key, m.attributs), hasard: graineDe(m.key) },
   );
-  return rendreLeModele(modele, largeur, hauteur, marge, sur, { lacet: LACET, tangage: TANGAGE, sombre: m.sombre });
+  return rendreLeModele(modele, largeur, hauteur, marge, sur, { lacet: m.key === 'etagereAngle' ? -LACET : LACET, tangage: TANGAGE, sombre: m.sombre }); // Elle ne montre que sa joue, vue du côté de son mur.
 }
 
 /** Tout modèle, sous l'angle voulu : un luminaire se regarde d'en dessous (voir `vignetteLuminaire`). */

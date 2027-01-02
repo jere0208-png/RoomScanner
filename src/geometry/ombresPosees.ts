@@ -73,7 +73,8 @@ export function ombreSurUnMeuble(
   modeleDe: (p: PoseDeMeuble) => ModeleLocal,
   appuisDe: (p: PoseDeMeuble) => readonly number[][],
 ): { gl: GroupeLocal; y: number } | null {
-  if (p.yb < 0.05 || (DEDANS.test(p.category) && !MICRO_ONDES.test(p.modele ?? ''))) return null;
+  // Des assiettes et des couverts espacés : un seul voile sous eux faisait une nappe sale au milieu de la table.
+  if (p.yb < 0.05 || /^vaisselle$/i.test(p.modele ?? '') || (DEDANS.test(p.category) && !MICRO_ONDES.test(p.modele ?? ''))) return null;
   for (const q of poses) {
     // Sa planche peut être bien plus bas que son sommet : une étagère sous ses livres, une coiffeuse sous son miroir.
     if (q === p || q.yb > p.yb - 0.02 || q.yb + q.height < p.yb - SOUS) continue;
