@@ -381,7 +381,7 @@ export function circuitsDesAppareils(
       milieu, « interdite » au contrôle.
     */
     const b = brancher(o, murs, objets, sol);
-    const { pose: place, mouille: tropPresDeLEau } = b ? placeLibre(b, { openings: [], fixtures: [], zones }) : { pose: null, mouille: false };
+    const { pose: place, mouille: tropPresDeLEau } = b ? placeLibre(b, { walls: [], openings: [], fixtures: [], zones }) : { pose: null, mouille: false };
     const pose: CircuitConseille['pose'] = place ? { wallId: place.wallId, along: place.along, height: place.height } : null;
     /*
       LA PRISE DU VOISIN N'EST PAS LA SIENNE — la 20 A du lave-vaisselle, à un

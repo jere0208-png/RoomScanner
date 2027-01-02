@@ -99,6 +99,8 @@ import {
   usageDe,
   wallToRooms,
 } from '../geometry/nfc15100';
+import { creuxDuMur, entames } from '../geometry/murPlein';
+import { phraseDuCaisson } from '../geometry/ecarterDuCaisson';
 import { credencesDeFace } from '../geometry/credenceDeFace';
 import { assignOpenings } from '../geometry/scene3d';
 import { empriseDuCoffre } from '../geometry/floorplan';
@@ -217,7 +219,7 @@ function nomDansSaSilhouette(nom: string, dessus: number, large: number, haut: n
 }
 
 import { INTERLIGNE, placerLesNoms, placerLeNomDeLaBaie, type Silhouette } from '../geometry/nomsDeFace';
-import { taillesDesAppareils } from '../geometry/tailleDesAppareils';
+import { dessinDesAppareils } from '../geometry/tailleDesAppareils';
 import type { ActionData } from './Sheet';
 import { alerte } from '../ui/alerte';
 import { lireCentimetres } from '../ui/saisieCote';
@@ -287,6 +289,8 @@ export function WallElevation({
   const ceiling = useScanStore(s => s.ceiling);
   const setFixtureUsage = useScanStore(s => s.setFixtureUsage);
   const pendingJoin = useScanStore(s => s.pendingJoin);
+  const ecarte = useScanStore(s => s.ecarte);
+  const clearEcarte = useScanStore(s => s.clearEcarte);
   const objects = useScanStore(s => s.objects);
   const photosRangees = useScanStore(s => s.photos);
   /*
@@ -464,6 +468,9 @@ export function WallElevation({
     return runs.length > 1 ? runs : [];
   }, [wall, face, openings]);
 
+  /** Où l'on ne perce pas : les baies, et le côté où une porte à galandage se range. */
+  const creux = useMemo(() => (wall && face ? creuxDuMur(wall, face, walls, openings) : []), [wall, face, walls, openings]);
+
   /**
    * La hauteur du cadre suit les proportions du mur.
    *
@@ -505,10 +512,10 @@ export function WallElevation({
     if (!selected || !sePonte(selected) || !wall) return null;
     const L = segLength(wall) || 1;
     const pans = wallRuns(wall, openings);
+    // Sous une fenêtre, l'allège est un pan à elle : deux prises sous deux fenêtres n'en font pas un.
     const panDe = (along: number) =>
       pans.findIndex(
         r =>
-          r.kind === 'mur' &&
           along / L >= r.t0 - 1e-6 &&
           along / L <= r.t1 + 1e-6,
       );
@@ -665,7 +672,7 @@ export function WallElevation({
     Un tableau, lui, est assez grand pour garder l'échelle du mur.
 
     ET JAMAIS SUR LA VOISINE, ni sur toute la crédence — voir
-    `taillesDesAppareils`. Hors du mode Électricité, rien ne se saisit : on
+    `dessinDesAppareils`. Hors du mode Électricité, rien ne se saisit : on
     regarde son mur, et quatorze points suffisent à reconnaître une prise.
   */
   const vise = modeElec ? 32 : 14;
@@ -702,13 +709,14 @@ export function WallElevation({
     }
     const ou = (pose: PoseDAppareil) => ({ x: originX + pose.x * scale, y: originY - pose.y * scale });
     // Un luminaire se juge à son grand côté : une barre de miroir garde sa longueur.
-    const tailles = taillesDesAppareils(
+    const places = dessinDesAppareils(
       vues.map(({ pose, tour }) => ({ ...ou(pose), ...tour, cote: pose.genre === 'applique' ? Math.max(tour.w, tour.h) : Math.min(tour.w, tour.h) })),
       scale,
       vise,
     );
-    vues.forEach(({ pose, tour }, i) => {
-      const k = tailles[i];
+    vues.forEach(({ pose: auMur, tour }, i) => {
+      const { k, x } = places[i];
+      const pose = { ...auMur, x: (x - originX) / scale };
       const doigt = pose.genre === 'applique' ? vise : 0;
       d.push({ pose, k });
       const { x: ox, y: oy } = ou(pose);
@@ -746,7 +754,12 @@ export function WallElevation({
   const finirLeGeste = (id: string, depuis?: { x: number; y: number }) => {
     const f = telQuIci(id);
     // Touché, pas déplacé : rien n'a changé, rien ne se range.
-    if (!f || !face || (depuis && Math.hypot(faceX(face, f.along) - depuis.x, f.height - depuis.y) < 1e-6)) return;
+    if (!f || !face || (depuis && Math.hypot(faceX(face, f.along) - depuis.x, f.height - depuis.y) < 1e-6)) {
+      // Glissé dans le caisson, il est revenu où il était : on dit pourquoi, il n'y a rien à annuler.
+      if (useScanStore.getState().ecarte !== id) return;
+      clearEcarte();
+      return dire('La porte rentre dans le mur ici.');
+    }
     const la = surLui(st => st.rangerLAppareil(id, { depuis }));
     if (la) haptic(la === 'plein' ? 'butee' : 'accroche');
     const { fixtures: tous, pendingJoin: bandeau } = useScanStore.getState();
@@ -782,6 +795,7 @@ export function WallElevation({
     py,
     selectedId,
     retours,
+    creux,
     move: moveFixture,
     select: onSelect,
     finir: finirLeGeste,
@@ -796,6 +810,7 @@ export function WallElevation({
     py,
     selectedId,
     retours,
+    creux,
     move: moveFixture,
     select: onSelect,
     finir: finirLeGeste,
@@ -872,7 +887,8 @@ export function WallElevation({
         const others = L.mine.filter(f => f.id !== d.id);
         // L'axe de chaque retour assez large pour recevoir la plaque
         // entière : la règle est écrite une seule fois, dans la géométrie.
-        const axes = masonryAxes(L.retours, spec.w);
+        // Ni dans un caisson : le doigt collerait à un axe dont l'appareil est aussitôt écarté.
+        const axes = masonryAxes(L.retours, spec.w).filter(t => entames(L.creux, t, y, spec.w, spec.h).length === 0);
         const sx = snapTo(x, [
           ...others.map(f => faceX(L.face!, f.along)),
           ...axes,
@@ -935,6 +951,14 @@ export function WallElevation({
       centre: false,
     });
   }, [pendingJoin, face, fixtures, wall, clearPendingJoin]);
+
+  /** Posé ou lâché là où la porte rentre dans le mur, l'appareil s'est mis à côté : on le dit une fois le doigt levé. */
+  useEffect(() => {
+    const lui = ecarte && !traine ? fixtures.find(f => f.id === ecarte && f.wallId === wallId) : undefined;
+    if (!lui) return;
+    clearEcarte();
+    dire(phraseDuCaisson([lui]), true);
+  }, [ecarte, traine, fixtures, wallId, clearEcarte]);
 
   /**
    * LES MEUBLES QUI SE TIENNENT DEVANT CE MUR.
@@ -1219,6 +1243,7 @@ export function WallElevation({
       if (p.x < gabarit.w / 2 || p.x > face.len - gabarit.w / 2) return false;
       if (p.y < gabarit.h / 2 || p.y > wall.height - gabarit.h / 2)
         return false;
+      if (entames(creux, p.x, p.y, gabarit.w, gabarit.h).length > 0) return false;
       // Ni sur un troisième appareil déjà posé.
       return !mine.some(
         f =>
@@ -2521,6 +2546,8 @@ export function WallElevation({
                     onPress={() => {
                       dire(null);
                       haptic('leger');
+                      // L'ensemble que ce geste venait de former se défait avec lui : ses réglages n'ont plus d'objet.
+                      setFusion(null);
                       useScanStore.getState().undo();
                     }}
                   >

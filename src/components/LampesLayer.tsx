@@ -11,10 +11,12 @@ import { Circle, G, Path, Polyline, Rect } from 'react-native-svg';
 import type { Fixture } from '../geometry/electrical';
 import type { DessinDeLampe } from '../geometry/lampes';
 import { niveauDe, roomParts, type WallSeg } from '../geometry/floorplan';
+import { phraseDuCaisson } from '../geometry/ecarterDuCaisson';
 import { dUnSeulTenant, murEntier, pieceEnFace } from '../geometry/murEntier';
 import { useScanStore } from '../store/scanStore';
 import type { Palette } from '../theme';
 import type { CadrageEcran } from '../ui/feuilleDuPlan';
+import { astuce } from '../ui/astuce';
 import { creerPrise } from '../ui/geste';
 import { haptic, releaseHaptic } from '../ui/haptic';
 import { GROUPE_MUET, LigneAViser, RondAViser, TraceAViser } from './SurLaFeuille';
@@ -150,7 +152,12 @@ export function PoigneeDApplique({ f, wall, center, rayon, mapping }: {
           releaseHaptic('accroche');
           // Jamais sur un autre appareil du même mur.
           const la = depart.current;
-          if (la) useScanStore.getState().surLeMur(la.mur.id, la.piece, (st) => st.rangerLAppareil(vif.current.f.id));
+          if (!la) return;
+          const st = useScanStore.getState();
+          st.surLeMur(la.mur.id, la.piece, (ici) => ici.rangerLAppareil(vif.current.f.id));
+          if (useScanStore.getState().ecarte !== vif.current.f.id) return;
+          st.clearEcarte();
+          astuce(phraseDuCaisson([vif.current.f])!, { icone: 'elec', famille: 'historique', action: { label: 'Annuler', faire: () => useScanStore.getState().undo() } });
         },
         onPanResponderTerminate: () => releaseHaptic('accroche'),
       }),

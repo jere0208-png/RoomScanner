@@ -947,27 +947,31 @@ function remplir(a: Atelier, blocs: Bloc[], n: number, grouper: boolean): { simp
       grossies += 1;
       continue;
     }
-    for (const m of a.p.murs) {
-      for (const [x0, x1] of a.axes(m, R.H_PLINTHE, 0)) {
-        // À l'aplomb d'un interrupteur d'abord : le mur se lit droit, et la saignée est la même.
-        const aplombs = a.p.auxMurs.filter((f) => f.wallId === m.wall.id && f.side === m.side && f.height > 0.8 && f.along >= x0 && f.along <= x1);
-        const places = [...[...Array(13).keys()].map((k) => ({ t: x0 + ((x1 - x0) * k) / 12, plus: 0.5 * (1 - Math.abs(k - 6) / 6) })), ...aplombs.map((f) => ({ t: f.along, plus: 0.8 }))];
-        for (const { t, plus } of places) {
-          const b = bloc(m, t, R.H_PLINTHE, [['prise']]);
-          const d = Math.min(3, ...prises.map((q) => dist(q, a.au(b))));
-          const note = d + plus - (a.cache(b) ? 1.2 : 0) - (a.sousFenetre(b) ? 1 : 0);
-          if (d < 0.8 || (mieux && note <= mieux.note + 1e-9) || !a.tient(b, blocs)) continue;
-          mieux = { note, b };
+    const chercher = (h: number) => {
+      for (const m of a.p.murs) {
+        for (const [x0, x1] of a.axes(m, h, 0)) {
+          // À l'aplomb d'un interrupteur d'abord : le mur se lit droit, et la saignée est la même.
+          const aplombs = a.p.auxMurs.filter((f) => f.wallId === m.wall.id && f.side === m.side && f.height > 0.8 && f.along >= x0 && f.along <= x1);
+          const places = [...[...Array(13).keys()].map((k) => ({ t: x0 + ((x1 - x0) * k) / 12, plus: 0.5 * (1 - Math.abs(k - 6) / 6) })), ...aplombs.map((f) => ({ t: f.along, plus: 0.8 }))];
+          for (const { t, plus } of places) {
+            const b = bloc(m, t, h, [['prise']]);
+            const d = Math.min(3, ...prises.map((q) => dist(q, a.au(b))));
+            const note = d + plus - (a.cache(b) ? 1.2 : 0) - (a.sousFenetre(b) ? 1 : 0);
+            if (d < 0.8 || (mieux && note <= mieux.note + 1e-9) || !a.tient(b, blocs)) continue;
+            mieux = { note, b };
+          }
         }
       }
-    }
-    if (mieux) {
-      blocs.push(mieux.b);
-      simples += 1;
+    };
+    chercher(R.H_PLINTHE);
+    if (!mieux && grossir(a, blocs)) {
+      grossies += 1;
       continue;
     }
-    if (!grossir(a, blocs)) break;
-    grossies += 1;
+    for (const h of [...R.H_PLUS_BAS, ...R.H_PLUS_HAUT]) if (!mieux) chercher(h);
+    if (!mieux) break;
+    blocs.push(mieux.b);
+    simples += 1;
   }
   return { simples, grossies };
 }

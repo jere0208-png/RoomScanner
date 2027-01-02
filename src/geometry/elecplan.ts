@@ -236,11 +236,13 @@ export function planRoutes(
       const w = murParId.get(f.wallId);
       if (!w) continue;
       // Le pan : le tronçon plein qui porte la prise. Une porte entre deux
-      // socles les sépare — la gaine ne traverse pas une menuiserie.
+      // socles les sépare — la gaine ne traverse pas une menuiserie. Sous une
+      // fenêtre, l'allège est un pan à elle, et non « aucun » : deux prises sous
+      // deux fenêtres se seraient pontées à travers la porte d'entre elles.
       const L = segLength(w) || 1;
       const t = f.along / L;
       const pan = wallRuns(w, openings).findIndex(
-        (r) => r.kind === 'mur' && t >= r.t0 - 1e-6 && t <= r.t1 + 1e-6,
+        (r) => t >= r.t0 - 1e-6 && t <= r.t1 + 1e-6,
       );
       const cle = `${f.wallId}|${f.side}|${pan}`;
       const l = groupes.get(cle);

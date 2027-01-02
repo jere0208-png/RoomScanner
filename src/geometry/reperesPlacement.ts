@@ -13,6 +13,13 @@
 /** Plinthe. USAGE : 20 à 25 cm du sol (Ynspir, Castorama) ; la norme fixe 5 cm au moins. */
 export const H_PLINTHE = 0.25;
 /**
+ * PLUS UNE PLACE À LA PLINTHE, NI SOUS UNE FENÊTRE : plus bas quand l'allège est courte,
+ * puis plus haut, au-dessus d'un meuble bas. Toutes permises par la norme (axe de 5 cm
+ * à 1,30 m) : « Normes auto » répondait « Aucune place libre » devant un mur qui en avait.
+ */
+export const H_PLUS_BAS = [0.2, 0.15, 0.1];
+export const H_PLUS_HAUT = [0.35, 0.5, 0.65, 0.8, 0.95, 1.1, 1.25];
+/**
  * Au chevet. USAGE : à hauteur de la table de nuit, 60 à 70 cm (Ynspir) ; une
  * double de chaque côté pour la lampe et le téléphone (Forumconstruire, Trustup).
  */

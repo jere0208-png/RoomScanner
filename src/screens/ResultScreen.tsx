@@ -5581,21 +5581,16 @@ export function ResultScreen() {
     const retour = vise ? { wallId, t0: vise.t, t1: vise.t } : pier;
     if (refuseLeGardeCorps(wallId)) return;
     // Au milieu du mur entier, pas au milieu du bout qui touche la pièce d'à côté.
+    // À sa hauteur d'emblée (une prise de plan de travail) : c'est là qu'elle se
+    // range, sous la fenêtre ou à côté de la porte, et un seul « Annuler » la retire.
     const id = vise || pier
-      ? addFixture(kind, wallId, cibleDuRetour(wallId, retour, cote), cote)
-      : useScanStore.getState().surLeMur(wallId, cote && piece, (st) => st.addFixture(kind, wallId, undefined, cote));
+      ? addFixture(kind, wallId, cibleDuRetour(wallId, retour, cote), cote, height)
+      : useScanStore.getState().surLeMur(wallId, cote && piece, (st) => st.addFixture(kind, wallId, undefined, cote, height));
     setPendingKind(null);
     if (!id) return;
     // Rangé à côté d'un autre, sous une plaque commune : la main le sent,
     // et l'œil ira lire le bandeau qui propose de changer de côté.
     if (useScanStore.getState().pendingJoin) haptic('accroche');
-    // Une prise de plan de travail arrive directement à sa hauteur : la
-    // corriger juste après, à la main, serait un geste de trop.
-    if (height !== undefined) {
-      const pose = useScanStore.getState().fixtures.find((f) => f.id === id);
-      if (pose) moveFixture(id, pose.along, height);
-      useScanStore.getState().surLeMur(wallId, cote && piece, (st) => st.rangerLAppareil(id));
-    }
     setElecWallId(wallId);
     setElecVuDe(piece ?? null);
     setElecSel(id);
@@ -6432,12 +6427,14 @@ export function ResultScreen() {
       ceiling,
       id: numeroNeuf,
     };
-    let res = corrigerConstat(fix, issue.roomId, plan);
+    let res = corrigerConstat(fix, issue.roomId, plan, false);
     // Les murs sont pris : derrière un canapé, un lit, une table, ce que fait un électricien.
     if (!res && fix.type === 'poser' && partageSaPlaque(fix.kind) && !COMMANDES_MURALES.includes(fix.kind)) {
-      res = corrigerConstat(fix, issue.roomId, { ...plan, objects: objects.filter((o) => !/^(sofa|bed|table|chair)$/i.test(o.category)) });
+      res = corrigerConstat(fix, issue.roomId, { ...plan, objects: objects.filter((o) => !/^(sofa|bed|table|chair)$/i.test(o.category)) }, false);
       derriereUnMeuble.current = !!res;
     }
+    // Des meubles bas qu'on ne pousse pas : au-dessus d'eux, à une hauteur que la norme permet.
+    res ??= corrigerConstat(fix, issue.roomId, plan);
     if (!res) {
       alerte(
         'Aucune place libre',

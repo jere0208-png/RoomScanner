@@ -20,6 +20,7 @@ import { roomParts, segLength, wallQuadsOf, wallRuns, type WallSeg } from '../sr
 import { murEntier } from '../src/geometry/murEntier';
 import { useScanStore } from '../src/store/scanStore';
 import { doigtsSurLePlan } from '../tools/epreuves/doigts';
+import { malPoses } from '../tools/epreuves/plaquesAuMur';
 import { hasard, PRETS, RELEVES } from '../tools/epreuves/plansReleves';
 
 const st = () => useScanStore.getState();
@@ -187,12 +188,12 @@ it.each(PLANS)('%s : posés, glissés, séparés, retournés au hasard, jamais l
       expect([i, geste, st().fixtures]).toEqual([i, geste, avant]);
       st().redo();
     }
-    // Sur du mur, pas dans une baie ni au-delà.
+    // Sur du mur, à la hauteur de sa plaque : sous une fenêtre, l'allège en est (choix voté) ; pas dans une baie ni au-delà.
     for (const x of st().fixtures) {
       const { mur, face } = faceDe(x);
       const pleins = masonryRuns(wallRuns(mur, st().openings), segLength(mur), face);
       const w = FIXTURES[x.kind].w / 2;
-      if (pleins.some((p) => p.x1 - p.x0 >= 2 * w)) expect([i, geste, x.kind, pleins.length === 0 || pleins.some((p) => X(x) >= p.x0 - 0.01 && X(x) <= p.x1 + 0.01)]).toEqual([i, geste, x.kind, true]);
+      if (pleins.some((p) => p.x1 - p.x0 >= 2 * w)) expect([i, geste, x.kind, malPoses(st(), [x])]).toEqual([i, geste, x.kind, []]);
     }
   }
   expect(st().fixtures.length).toBeGreaterThan(8);
