@@ -178,6 +178,27 @@ export function petiteCoteLisible(
 }
 
 /**
+ * LA PLAQUE D'UNE COTE ENTAME-T-ELLE CE MUR ? — superviseur design, 02/01/2027 :
+ * « 1,06 m », plus long que son pan, débordait sur le mur d'à côté ; sa plaque
+ * blanche y ouvrait un faux trou. Deux formes convexes se touchent si aucun de
+ * leurs côtés ne les sépare.
+ */
+export function plaqueSurLeMur(at: Px, long: number, haut: number, angleDeg: number, mur: readonly Px[]): boolean {
+  const [u, v] = [Math.cos((angleDeg * Math.PI) / 180), Math.sin((angleDeg * Math.PI) / 180)];
+  const [l, h] = [long / 2 + DEBORD_PLAQUE, haut / 2];
+  const plaque = [[l, h], [-l, h], [-l, -h], [l, -h]].map(([a, b]) => ({ x: at.x + u * a - v * b, y: at.y + v * a + u * b }));
+  const separe = (p: readonly Px[], q: readonly Px[]) =>
+    p.some((a, i) => {
+      const b = p[(i + 1) % p.length];
+      const n = { x: b.y - a.y, y: a.x - b.x };
+      const sur = (f: readonly Px[]) => f.map((c) => c.x * n.x + c.y * n.y);
+      const [sp, sq] = [sur(p), sur(q)];
+      return Math.max(...sp) <= Math.min(...sq) || Math.max(...sq) <= Math.min(...sp);
+    });
+  return !separe(plaque, mur) && !separe(mur, plaque);
+}
+
+/**
  * Pose chaque étiquette à la première de ses places qui soit libre.
  *
  * Les plus lourdes passent d'abord et prennent la meilleure place ; les
