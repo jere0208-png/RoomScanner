@@ -205,6 +205,25 @@ export function murSousLeDoigt(r: Rayon, faces: FaceDePose[], tenu?: string): { 
   return mieux && { face: mieux.face, x: mieux.x, y: mieux.y };
 }
 
+/**
+ * CE QU'UN MUR ÔTÉ LAISSE VOIR — la façade qui nous tourne le dos ne se dessine pas, mais
+ * sa porte, sa télévision, son étagère restent là, et on les touche : c'est leur mur qu'on
+ * veut (superviseur, 02/01/2027). `pris` : ce que chaque mur porte, vu de face.
+ */
+export function murDeCeQuOnTouche(
+  r: Rayon,
+  faces: FaceDePose[],
+  pris: (f: FaceDePose) => { x0: number; x1: number; y0: number; y1: number }[],
+): { face: FaceDePose; x: number; y: number } | null {
+  let mieux: { face: FaceDePose; x: number; y: number; loin: number } | null = null;
+  for (const face of faces) {
+    const p = toucherLeMur(r, { ...face, nx: -face.nx, nz: -face.nz });
+    if (!p || (mieux && mieux.loin <= p.loin)) continue;
+    if (pris(face).some((b) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1)) mieux = { face, ...p };
+  }
+  return mieux && { face: mieux.face, x: mieux.x, y: mieux.y };
+}
+
 /** Un doigt (points) : de dessus, un mur n'est qu'un trait. */
 const DOIGT_SUR_LE_TRAIT = 24;
 

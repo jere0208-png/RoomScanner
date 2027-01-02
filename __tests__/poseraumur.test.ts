@@ -11,6 +11,7 @@ import {
   ecrireUneDistance,
   faceDePose,
   glisserAuMur,
+  murDeCeQuOnTouche,
   murDeLObjet,
   murSousLeDoigt,
   obstaclesPour,
@@ -330,4 +331,21 @@ it('un tapis contre le mur n’est ni un obstacle ni un repère : « Bord du tap
   const pose = (id: string, h: number) => ({ id, width: 2, height: h, depth: 1.4, transform: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2.5, h / 2, 0.8, 1] });
   const f = faceDePose(PIECE, 'n', DEDANS)!;
   expect(reperesDuMur(f, PIECE, [], [pose('tapis', 0.02), pose('canape', 0.85)] as never, (o) => (o as { id: string }).id).map((r) => r.id)).toEqual(['canape']);
+});
+
+test('une porte, une télévision, sur la façade ôtée qui nous tourne le dos : touchées, c’est leur mur', () => {
+  const faces = PIECE.map((w) => faceDePose(PIECE, w.id, DEDANS)!);
+  const s = faces.find((f) => f.mur === 's')!;
+  const tele = { x0: 1, x1: 2, y0: 1, y1: 1.6 };
+  // L'œil est dehors, au sud : il voit le mur sud de dos, et le nord en face.
+  const vers = (x: number, y: number) => {
+    const o = { x: 2.5, y: 3, z: 12 };
+    const p = { x: s.A.x + s.ux * x, y, z: s.A.z + s.uz * x };
+    return { o, d: { x: p.x - o.x, y: p.y - o.y, z: p.z - o.z } };
+  };
+  const pris = (f: FaceDePose) => (f.mur === 's' ? [tele] : []);
+  expect(murSousLeDoigt(vers(1.5, 1.3), faces)?.face.mur).not.toBe('s');
+  expect(murDeCeQuOnTouche(vers(1.5, 1.3), faces, pris)?.face.mur).toBe('s');
+  // À côté de la télévision, on voit au travers : ce mur-là ne répond pas.
+  expect(murDeCeQuOnTouche(vers(3.5, 1.3), faces, pris)).toBeNull();
 });

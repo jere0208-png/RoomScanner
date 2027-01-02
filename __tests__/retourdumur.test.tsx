@@ -9,6 +9,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import React from 'react';
+import { ScrollView } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { DecorSheet } from '../src/components/DecorSheet';
 import { catalogItem } from '../src/geometry/catalogue';
@@ -50,4 +51,22 @@ it('parti du sol ou des murs, on y revient ; une ouverture neuve repart des murs
   act(() => arbre.update(feuille({ visible: false })));
   act(() => arbre.update(feuille({})));
   expect(boutons().some((b) => /^Murs : /.test(b.props.accessibilityLabel))).toBe(true);
+});
+
+it('revenu d’un mur sans rien poser, la rangée montre encore le meuble qu’on réglait', () => {
+  act(() => { st().addObject(catalogItem('etagereFlottante')!, 2, 0.2); });
+  ouvrir();
+  appuyer(/^Meubles/);
+  appuyer(/^Étagère flottante$/);
+  detour();
+  expect(choisi(/^Étagère flottante$/)).toBe(true);
+  // Sa carte se mesure à l'ouverture : c'est elle que la rangée doit aller chercher.
+  const aller: unknown[] = [];
+  for (const d of arbre.root.findAllByType(ScrollView)) if (d.instance) d.instance.scrollTo = (q: unknown) => aller.push(q);
+  const carte = boutons().find((b) => /^Étagère flottante$/.test(b.props.accessibilityLabel))!;
+  let n: TestRenderer.ReactTestInstance | null = carte;
+  while (n && typeof n.props.onLayout !== 'function') n = n.parent;
+  act(() => n!.props.onLayout({ nativeEvent: { layout: { x: 620, y: 0, width: 90, height: 90 } } }));
+  expect(aller).toHaveLength(1);
+  expect((aller[0] as { x: number }).x).toBeGreaterThan(500);
 });
