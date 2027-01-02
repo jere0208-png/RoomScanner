@@ -1,0 +1,36 @@
+2027-01-02 01:10:04.050 Banc[5856:23772] encodeur MTLSimRenderCommandEncoder
+PRETE visite-eau 5159 ms 
+MESURE jour-petite dessins 21 triangles 37175 cpu 0.28 gpu 0.05 image 2.65 passes 21/37175
+MESURE jour-vasque dessins 20 triangles 37103 cpu 0.30 gpu 0.05 image 3.28 passes 20/37103
+MESURE jour-dedans dessins 18 triangles 36959 cpu 0.30 gpu 0.05 image 2.92 passes 18/36959
+MESURE jour-grande dessins 21 triangles 37175 cpu 0.31 gpu 0.05 image 2.71 passes 21/37175
+MESURE jour-bain dessins 30 triangles 38350 cpu 0.36 gpu 0.06 image 3.19 passes 30/38350
+MESURE jour-double dessins 19 triangles 37031 cpu 0.36 gpu 0.05 image 2.98 passes 19/37031
+MESURE jour-foncee dessins 21 triangles 37571 cpu 0.31 gpu 0.05 image 2.75 passes 21/37571
+MESURE jour-fonceeBain dessins 22 triangles 37177 cpu 0.38 gpu 0.06 image 3.25 passes 22/37177
+MESURE jour-vitrine dessins 21 triangles 34847 cpu 0.31 gpu 0.05 image 2.84 passes 21/34847
+MESURE jour-tables dessins 25 triangles 34910 cpu 0.40 gpu 0.05 image 3.14 passes 25/34910
+MESURE jour-z-vasque dessins 18 triangles 34271 cpu 0.54 gpu 0.06 image 3.26 passes 18/34271
+MESURE jour-z-wc dessins 18 triangles 34271 cpu 0.60 gpu 0.06 image 3.11 passes 18/34271
+MESURE jour-z-seche dessins 30 triangles 38350 cpu 0.37 gpu 0.06 image 3.17 passes 30/38350
+MESURE jour-z-douche dessins 17 triangles 34199 cpu 0.26 gpu 0.04 image 2.32 passes 17/34199
+MESURE jour-z-colonne dessins 19 triangles 37031 cpu 0.30 gpu 0.04 image 2.63 passes 19/37031
+MESURE jour-z-receveur dessins 17 triangles 34199 cpu 0.28 gpu 0.04 image 2.38 passes 17/34199
+MESURE jour-z-bain dessins 20 triangles 37033 cpu 0.30 gpu 0.05 image 2.68 passes 20/37033
+MESURE jour-z-double dessins 15 triangles 33215 cpu 0.31 gpu 0.05 image 2.73 passes 15/33215
+MESURE jour-z-angle dessins 17 triangles 34507 cpu 0.30 gpu 0.05 image 2.66 passes 17/34507
+MESURE jour-z-lavabo dessins 17 triangles 34715 cpu 0.32 gpu 0.06 image 3.02 passes 17/34715
+MESURE jour-z-vitrine dessins 15 triangles 33523 cpu 0.34 gpu 0.05 image 3.21 passes 15/33523
+MESURE jour-z-table dessins 22 triangles 31398 cpu 0.29 gpu 0.05 image 2.54 passes 22/31398
+MESURE jour-z-basse dessins 14 triangles 26000 cpu 0.30 gpu 0.05 image 2.59 passes 14/26000
+MESURE jour-sousladouche dessins 30 triangles 38350 cpu 0.33 gpu 0.06 image 3.26 passes 30/38350
+MESURE jour-dansangle dessins 19 triangles 37101 cpu 0.44 gpu 0.05 image 3.01 passes 19/37101
+PRETE visite-eau 781 ms 
+PRETE maquette-eau 2477 ms 
+MESURE maquette-petite dessins 31 triangles 97758 cpu 0.47 gpu 0.08 image 10.53 passes 2/13818 2/13818 2/13818 2/13818 2/13818 21/28668
+MESURE maquette-grande dessins 29 triangles 97736 cpu 0.43 gpu 0.07 image 9.71 passes 2/13818 2/13818 2/13818 2/13818 2/13818 19/28646
+MESURE maquette-foncee dessins 29 triangles 97736 cpu 0.42 gpu 0.07 image 9.11 passes 2/13818 2/13818 2/13818 2/13818 2/13818 19/28646
+MESURE maquette-sejour dessins 34 triangles 93436 cpu 0.85 gpu 0.09 image 9.44 passes 2/13818 2/13818 2/13818 2/13818 2/13818 24/24346
+MESURE maquette-dessus dessins 31 triangles 97740 cpu 0.82 gpu 0.09 image 7.14 passes 2/13818 2/13818 2/13818 2/13818 2/13818 21/28650
+FINI
+banc.natif.avant: 5856
