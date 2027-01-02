@@ -33,6 +33,13 @@ const DERRIERE = 0.35;
 /** Rabotée sous cette largeur (m), une ouverture ne se voit ni ne se touche plus. */
 const PORTE_ECRASEE = 0.05;
 
+/**
+ * Plus court (m), un mur ne se voit ni ne se touche : la plus petite cote qu'on écrit est le
+ * centimètre. Un dixième de millimètre en dessous : un décroché d'un centimètre, voulu, en
+ * mesure parfois 9,9999999 après « Redétecter », et la salle de bains penchait.
+ */
+const MUR_ECRASE = 0.0099;
+
 const meme = (p: Pt, q: Pt, tol = 2e-3) => Math.hypot(p.x - q.x, p.z - q.z) <= tol;
 
 /**
@@ -180,10 +187,55 @@ export function ouverturesAuMur(
     if (!mur || segLength(mur) < PLUS_COURT_LOGIS) {
       mur = murDeLOuverture(vieille, apres.filter((w) => niveauDe(w) === n && segLength(w) >= PLUS_COURT_LOGIS));
     }
-    if (!mur) return o;
+    /*
+      NULLE PART OÙ ALLER : la longueur d'un pan coupé tapée trop grande laissait
+      la façade à vingt-sept centimètres, et sa fenêtre d'un mètre quarante deux
+      mètres plus loin, dans le vide. Elle se rabote au mur qui lui reste, comme
+      tout ce qui n'y loge plus.
+    */
+    mur ??= (hote && parId.get(hote.id)) ?? null;
+    if (!mur || segLength(mur) < PORTE_ECRASEE) return o;
     change = true;
     return remettreDans(o, mur);
   }
+}
+
+/**
+ * UN MUR QUE LE GESTE RACCOURCIT À QUELQUES MILLIMÈTRES N'EN EST PLUS UN : ses
+ * deux bouts ne font qu'un coin, et `mursConfondus` l'emporte. Une longueur
+ * tapée amenait le mur voisin cinq millimètres après le coin du refend ; il en
+ * restait un mur de cinq millimètres, et deux pièces passaient à « ≈ ». Un mur
+ * plus écrasé encore partait déjà, mais le coin restait ouvert d'autant.
+ *
+ * Le coin se ferme au bout de ce qu'on tient (`tenus` : le mur, ou ceux de la
+ * pièce, dont on vient de taper la cote) : elle reste exacte. À défaut, au bout
+ * qui n'a pas bougé ; sinon là où arrivent les plus longs murs, qui ne penchent pas.
+ */
+export function coinsDesEcrases(avant: readonly WallSeg[], apres: WallSeg[], tenus: ReadonlySet<string>): WallSeg[] {
+  const vieux = new Map(avant.map((w) => [w.id, w]));
+  let murs = apres;
+  for (const { id } of apres) {
+    const w = murs.find((x) => x.id === id)!;
+    const v = vieux.get(id);
+    if (w.type !== 'wall' || !v || v === w) continue;
+    const l = segLength(w);
+    if (l >= MUR_ECRASE || l < 1e-6 || segLength(v) < MUR_ECRASE) continue;
+    const ici = (p: Pt, x: WallSeg) => niveauDe(x) === niveauDe(w) && (meme(p, x.a, 1e-3) || meme(p, x.b, 1e-3));
+    const tenu = (p: Pt) => murs.some((x) => x.id !== id && tenus.has(x.id) && ici(p, x));
+    // Une cote tapée de chaque côté : aucune ne cède.
+    if (tenu(w.a) && tenu(w.b)) continue;
+    const reste = (p: Pt) => avant.some((x) => ici(p, x));
+    const poids = (p: Pt) => murs.reduce((t, x) => t + (x.id !== id && ici(p, x) ? segLength(x) : 0), 0);
+    const rang = (p: Pt) => (tenu(p) ? 2e6 : 0) + (reste(p) ? 1e6 : 0) + poids(p);
+    const garde = rang(w.a) >= rang(w.b) ? w.a : w.b;
+    const perdu = garde === w.a ? w.b : w.a;
+    const la = (p: Pt) => (meme(p, perdu, 1e-3) ? { ...garde } : p);
+    murs = murs.map((x) => {
+      if (x.type !== 'wall' || !ici(perdu, x)) return x;
+      return { ...x, a: la(x.a), b: la(x.b) };
+    });
+  }
+  return murs;
 }
 
 /**

@@ -174,6 +174,7 @@ import {
   type TrouDeReleve,
   type Pt,
   type WallSeg,
+  wallQuads,
 } from '../geometry/floorplan';
 import { peserLaBaie } from '../geometry/baieOuPorte';
 import { coulissantesDoubles } from '../geometry/grandesPortes';
@@ -215,6 +216,7 @@ import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { dansLeBati } from '../geometry/poche';
 import { meublesQuiSuivent, pointQuiSuit } from '../geometry/redressement';
 import {
+  coinsDesEcrases,
   SUR_LE_MUR,
   baiesQuiTiennent,
   horsDuMur,
@@ -264,7 +266,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, plusDePlaceDansLaPiece, tropGrandPourLaPiece, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direQueCestPlein, plusDePlaceDansLaPiece, tropGrandPourLaPiece, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -1608,6 +1610,20 @@ export function appareilsQuiSuivent(avant: WallSeg[], apres: WallSeg[], fixtures
     return { ...f, along };
   });
   return change ? out : fixtures;
+}
+
+/**
+ * LA FACE DEHORS S'ARRÊTE OÙ S'ARRÊTE LE MUR : à un angle, elle passe devant le bout
+ * du mur voisin. Celui-ci retiré, l'appareil posé là restait en l'air ; il revient au bord.
+ */
+function surLeurFace(walls: WallSeg[], fixtures: Fixture[]): Fixture[] {
+  return fixtures.map((f) => {
+    const w = walls.find((x) => x.id === f.wallId);
+    if (!w || (f.along >= 0 && f.along <= segLength(w))) return f;
+    const face = wallFace(w, wallQuads(walls.filter((x) => niveauDe(x) === niveauDe(w))).get(w.id), f.side);
+    const x = faceX(face, f.along);
+    return x >= 0 && x <= face.len ? f : { ...f, along: fromFaceX(face, Math.max(0, Math.min(face.len, x))) };
+  });
 }
 
 /**
@@ -5991,6 +6007,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * `fondreLesRecouvrements`).
    */
   const rangerApresLeGeste = (avant: WallSeg[], ouverturesAvant: WallSeg[], tenu?: string, fonte: Fonte = 'tout', encore = true) => {
+    const tenus = new Set(tenu ? [tenu, ...(getVrai().rooms.find((r) => r.id === tenu)?.wallIds ?? [])] : []);
+    const serres = coinsDesEcrases(avant, getVrai().walls, tenus);
+    if (serres !== getVrai().walls) setVrai({ walls: serres });
     const st = getVrai();
     const confondus = mursConfondus(avant, st.walls, tenu);
     const { partis, remplaces } = confondus;
@@ -9135,7 +9154,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const apres = Math.min(
         MUR_MAX_M,
         bornes ? taille + bornes.course : Infinity,
-        Math.max(0.6, bornes ? taille - bornes.recul : 0, avant + distance),
+        // Le doigt revenu à moins d'un centimètre du départ n'a rien tiré : il laissait un décroché de cinq millimètres.
+        Math.max(0.6, bornes ? taille - bornes.recul : 0, Math.abs(distance) < 0.01 ? taille : avant + distance),
       );
       // Le bord tire recule vers l'exterieur : le coin d'appui suit,
       // pour que l'autre bord reste exactement ou il est.
@@ -9444,7 +9464,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // Une prise non plus : elle était posée sur la face de ce mur —
         // et les liens vers un interrupteur parti s'effacent avec lui.
         ...sansLiensMorts(
-          st.fixtures.filter((f) => f.wallId !== wallId),
+          surLeurFace(mursReunis, st.fixtures.filter((f) => f.wallId !== wallId)),
           plafond,
         ),
         // La photo de repérage montrait CE mur : l'épingle n'a plus où
@@ -9466,9 +9486,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (!mur) return;
       const lo = Math.max(0, Math.min(t0, t1));
       const hi = Math.min(1, Math.max(t0, t1));
-      if (hi - lo < 1e-3) return;
       // Moins de deux centimètres de reste, c'est un bout de doigt, pas un pan de mur.
       const reste = Math.max(1e-3, 0.02 / Math.max(segLength(mur), 1e-6));
+      // Et deux millimètres à retirer n'en sont pas un non plus : le coin s'ouvrait sans que rien ne se voie.
+      if (hi - lo < Math.min(reste, 1)) return;
       const avant = lo > reste;
       const apres = hi < 1 - reste;
       // Le retour, c'est tout le mur : le retirer, c'est retirer le mur.
@@ -16286,6 +16307,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (sur?.sur) {
         if (sur.objet.transform.some((v, i) => Math.abs(v - tenu.transform[i]) > 1e-9) || sur.objet.roomId !== tenu.roomId)
           set({ objects: st.objects.map((o) => (o.id === id ? sur.objet : o)), dirty: true });
+        if (sur.plein && !essaiABlanc) direQueCestPlein(tenu, sur.plein);
         return;
       }
       const obj = sur?.objet ?? tenu;

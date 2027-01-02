@@ -10,16 +10,21 @@
  * - le mur qui rentre pousse ce qu'il touche, sans rien enfoncer dans un voisin ;
  * - personne ne sort de la pièce, ne monte sur un autre ni ne vient devant une
  *   porte : plutôt que cela, il reste où il est, ou va à la place libre la plus proche ;
+ * - la porte qui arrive avec son mur devant un meuble que rien ne tenait : il se décale
+ *   d'un pas s'il en a la place ; sinon il reste, et la porte rougit ;
  * - au plafond, la corniche garde son retrait, le reste sa place relative.
  */
 import type { ObjectData } from 'react-native-room-scan';
+import { estVerrouille } from './alignement';
 import type { CeilingFixture } from './ceiling';
-import { demiFacesDe, facesDesMurs, glisseDessous, insidePoly, niveauDe, pointOnSeg, recadrerAuCadre, roomOf, roomParts, solDesMurs, type DemiFaces, type Pt, type RoomPart, type RoomShape, type WallSeg } from './floorplan';
+import { demiFacesDe, facesDesMurs, glisseDessous, insidePoly, niveauDe, pointOnSeg, recadrerAuCadre, roomOf, roomParts, segLength, solDesMurs, type DemiFaces, type Pt, type RoomPart, type RoomShape, type WallSeg } from './floorplan';
 import { sAdosse } from './niche';
 import { meublePose, pieceAMeubler } from './pieceAMeubler';
+import { estFixe } from './pieceAVivre';
 import { jugerSurPlace, placeQuiReste, type PieceAMeubler } from './poseMeubles';
 import { porteurDe } from './posesSurMeubles';
 import { rubanPeripherique } from './ruban';
+import { siegesDeLaTable } from './tablee';
 
 export interface PlanQuiBouge {
   walls: WallSeg[];
@@ -136,10 +141,17 @@ export function suivreLesMursBouges(avant: PlanQuiBouge, apres: PlanQuiBouge): P
 
     const objetsAv = new Map(avant.objects.map((o) => [o.id, o]));
     const pieces = new Set([...av.rooms.map((r) => r.id)]);
+    // Un mur allongé dans sa ligne peut emmener sa porte le long de lui.
+    const portesAv = new Map(av.openings.map((o) => [o.id, o]));
+    const portes = ap.openings.filter((o) => {
+      const v = portesAv.get(o.id);
+      return o.type !== 'window' && !!v && !(pareil(v.a, o.a, 1e-4) && pareil(v.b, o.b, 1e-4));
+    });
+    const aUnePorte = (p?: RoomPart) => portes.some((o) => p?.walls.some((w) => pointOnSeg({ x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }, w.a, w.b).dist < 0.3));
     for (const roomId of pieces) {
       const [pAv, pAp] = [partsAv.get(roomId), partsAp.get(roomId)];
       const couples = couplesDe(roomId);
-      if (couples.length === 0) continue;
+      if (couples.length === 0 && !aUnePorte(pAp)) continue;
       rendu.ceiling = plafondQuiSuit(roomId, couples, pAv, pAp, avant.ceiling, rendu.ceiling);
       const ici = rendu.objects.filter((o) => roomOf(o) === roomId);
       // Ce que le geste a déjà emmené (la voisine poussée d'un bloc) est à sa place.
@@ -148,7 +160,7 @@ export function suivreLesMursBouges(avant: PlanQuiBouge, apres: PlanQuiBouge): P
         return v && memePlace(v, o);
       });
       if (aVoir.length === 0) continue;
-      const pas = meublesQuiSuiventIci(aVoir, ici, couples, pAv, pAp, av, ap, sol);
+      const pas = meublesQuiSuiventIci(aVoir, ici, couples, pAv, pAp, av, ap, sol, portes);
       if (pas.size > 0) rendu.objects = rendu.objects.map((o) => pas.get(o.id) ?? o);
     }
   }
@@ -212,6 +224,8 @@ function meublesQuiSuiventIci(
   av: Pick<PlanQuiBouge, 'walls' | 'rooms' | 'openings'>,
   ap: Pick<PlanQuiBouge, 'walls' | 'rooms' | 'openings'>,
   sol: number,
+  /** Les portes que le geste a emmenées. */
+  portes: WallSeg[],
 ): Map<string, ObjectData> {
   const pas = new Map<string, ObjectData>();
   // Ce qui est posé sur un meuble part avec lui, à la porte du magasin.
@@ -336,6 +350,38 @@ function meublesQuiSuiventIci(
       repris = true;
     }
     if (!repris) break;
+  }
+  /*
+    LA PORTE QUI ARRIVE AVEC SON MUR : le meuble que rien ne tenait n'a pas bougé, et
+    la porte ne s'ouvrait plus. Il se décale d'un pas, droit devant lui ou le long du mur
+    qui le tient, jusqu'à la première place où plus rien ne gêne. Trop loin, verrouillé,
+    fixe, ou avec sa tablée, il reste : sur le plan, la porte rougit.
+  */
+  for (const o of debout) {
+    if (pas.has(o.id) || estVerrouille(o) || estFixe(o)) continue;
+    const portee = Math.hypot(o.width, o.depth) / 2;
+    if (!portes.some((p) => pointOnSeg(centre(o), p.a, p.b).dist < portee + segLength(p) + 0.5)) continue;
+    const barre = (piece: PieceAMeubler, x: ObjectData) => jugerSurPlace({ ...piece, meubles: [] }, meublePose(x, sol)).some((d) => d.sorte === 'porte');
+    if (!barre(nu, o) || (nuAvant && barre(nuAvant, o))) continue;
+    if (ici.some((t) => (t === o || siegesDeLaTable(t, ici).includes(o)) && siegesDeLaTable(t, ici).length > 0)) continue;
+    const t = o.transform;
+    const [lx, lz] = [Math.hypot(t[0], t[2]) || 1, Math.hypot(t[8], t[10]) || 1];
+    const [ex, ez] = [{ x: t[0] / lx, z: t[2] / lx }, { x: t[8] / lz, z: t[10] / lz }];
+    const auMur = (u: Pt, demi: number) => [1, -1].some((k) => !insidePoly({ x: t[12] + u.x * k * (demi + ADOSSE), z: t[14] + u.z * k * (demi + ADOSSE) }, nu.contour));
+    const tenu = auMur(ez, o.depth / 2) ? [ex] : auMur(ex, o.width / 2) ? [ez] : [ex, ez];
+    const loin = Math.max(0.6, Math.hypot(o.width, o.depth) / 2);
+    const dejaLa = new Set(defauts(nu, o, autour(o, true)).map((d) => `${d.sorte}${d.avec ?? ''}`));
+    let la: ObjectData | null = null;
+    for (let d = 0.02; d <= loin && !la; d += 0.02) {
+      for (const u of tenu) {
+        for (const k of [d, -d]) {
+          const x = enPas(o, { x: t[12] + u.x * k, z: t[14] + u.z * k, tour: 0 });
+          if (la || sort(o, x) || defauts(nu, x, autour(o, true)).some((f) => f.sorte === 'porte' || !dejaLa.has(`${f.sorte}${f.avec ?? ''}`))) continue;
+          la = x;
+        }
+      }
+    }
+    if (la) pas.set(o.id, la);
   }
   for (const [id, o] of pas) if (o === ici.find((x) => x.id === id)) pas.delete(id);
   return pas;
