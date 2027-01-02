@@ -55,8 +55,9 @@ grand = epreuve[epreuve.index('let graine = 7;'):epreuve.index('const meilleur =
 ecrire('src/atelierGrand.ts', "import type { ObjectData, SurfaceData } from 'react-native-room-scan';\n"
        + grand.replace('function grandLogement', 'export function grandLogement'))
 
-retoucher('src/store/scanStore.ts', '    ouvrirExemple: () => {\n      get().reset();\n',
-          "    ouvrirExemple: () => {\n      get().reset();\n      if (require('../atelier').scanSimule()) return;\n")
+retoucher('src/store/scanStore.ts', '    ouvrirExemple: () => ouvrirUnModele(NOM_EXEMPLE, appartementExemple()),\n',
+          "    ouvrirExemple: () => {\n      get().reset();\n      if (require('../atelier').scanSimule()) return;\n"
+          "      ouvrirUnModele(NOM_EXEMPLE, appartementExemple());\n    },\n")
 retoucher('src/native/useRoomScan.ts', '\nfunction ouvrirLaPageDeFin(', '\nexport function ouvrirLaPageDeFin(')
 retoucher('src/screens/ResultScreen.tsx', '  const nu = capturing || enFin || !!murOuvert;\n', '''  const nu = capturing || enFin || !!murOuvert;
   require('../atelier').useAtelier({
@@ -80,7 +81,7 @@ for f, nom in [
     ('src/geometry/flaques.ts', 'affinerSousLesLampes'),
 ]:
     texte = lire(f)
-    texte, n = re.subn(rf'\nexport function {nom}\b', f'\nfunction {nom}Nu', texte)
+    texte, n = re.subn(rf'\nexport (function|const) {nom}\b', rf'\n\1 {nom}Nu', texte)
     assert n == 1, f'{f} : {nom}'
     texte = re.sub(rf'(?<![\w.]){nom}(?=\()', f'{nom}Nu', texte)
     texte += f"\nexport const {nom}: typeof {nom}Nu = require('../atelier').chrono('{nom}', {nom}Nu);\n"
