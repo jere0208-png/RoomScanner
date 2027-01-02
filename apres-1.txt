@@ -1,0 +1,35 @@
+2027-01-02 16:18:23.267 Banc[10459:35301] encodeur MTLSimRenderCommandEncoder
+PRETE visite-meuble 3591 ms 
+MESURE meuble-jour-miroir dessins 51 triangles 94146 cpu 0.34 gpu 0.05 image 2.29 passes 51/94146
+MESURE meuble-jour-face dessins 52 triangles 94214 cpu 0.38 gpu 0.06 image 2.71 passes 52/94214
+MESURE meuble-jour-led2 dessins 32 triangles 79956 cpu 0.30 gpu 0.05 image 2.56 passes 32/79956
+MESURE meuble-jour-pres dessins 32 triangles 80062 cpu 0.33 gpu 0.05 image 3.15 passes 32/80062
+MESURE meuble-jour-biais dessins 32 triangles 79626 cpu 0.31 gpu 0.05 image 2.82 passes 32/79626
+PRETE visite-meuble 1795 ms 
+MESURE meuble-soir-miroir dessins 51 triangles 94146 cpu 0.41 gpu 0.06 image 2.72 passes 51/94146
+MESURE meuble-soir-face dessins 52 triangles 94214 cpu 0.45 gpu 0.08 image 3.43 passes 52/94214
+MESURE meuble-soir-led2 dessins 32 triangles 79956 cpu 0.32 gpu 0.05 image 2.59 passes 32/79956
+MESURE meuble-soir-pres dessins 32 triangles 80062 cpu 0.33 gpu 0.05 image 2.88 passes 32/80062
+MESURE meuble-soir-biais dessins 32 triangles 79626 cpu 0.33 gpu 0.05 image 2.79 passes 32/79626
+PRETE maquette-meuble 2371 ms 
+MESURE meuble-maquette-tout dessins 63 triangles 256056 cpu 0.55 gpu 0.08 image 8.47 passes 2/37393 2/37393 2/37393 2/37393 2/37393 53/69091
+MESURE meuble-maquette-sejour dessins 52 triangles 255430 cpu 0.62 gpu 0.08 image 9.78 passes 2/37393 2/37393 2/37393 2/37393 2/37393 42/68465
+PRETE maquettesoir-meuble 897 ms 
+MESURE meuble-maquettesoir-tout dessins 53 triangles 93069 cpu 0.43 gpu 0.07 image 3.01 passes 53/93069
+MESURE meuble-maquettesoir-sejour dessins 40 triangles 92439 cpu 0.35 gpu 0.05 image 2.80 passes 40/92439
+PRETE visite-eau 752 ms 
+MESURE eau-jour-glace dessins 19 triangles 36295 cpu 0.31 gpu 0.05 image 2.56 passes 19/36295
+MESURE eau-jour-glacepres dessins 14 triangles 32399 cpu 0.25 gpu 0.04 image 2.78 passes 14/32399
+MESURE eau-jour-glacebiais dessins 15 triangles 32401 cpu 0.30 gpu 0.06 image 2.60 passes 15/32401
+PRETE visite-eau 657 ms 
+MESURE eau-soir-glace dessins 19 triangles 36295 cpu 0.32 gpu 0.05 image 2.40 passes 19/36295
+MESURE eau-soir-glacepres dessins 14 triangles 32399 cpu 0.28 gpu 0.04 image 2.87 passes 14/32399
+MESURE eau-soir-glacebiais dessins 15 triangles 32401 cpu 0.28 gpu 0.05 image 2.31 passes 15/32401
+PRETE maquette-eau 1160 ms 
+MESURE eau-maquette-grande dessins 29 triangles 96261 cpu 0.40 gpu 0.06 image 8.74 passes 2/13603 2/13603 2/13603 2/13603 2/13603 19/28246
+MESURE eau-maquette-sejour dessins 33 triangles 91938 cpu 0.38 gpu 0.07 image 7.35 passes 2/13603 2/13603 2/13603 2/13603 2/13603 23/23923
+PRETE maquettesoir-eau 423 ms 
+MESURE eau-maquettesoir-grande dessins 18 triangles 36479 cpu 0.27 gpu 0.04 image 2.12 passes 18/36479
+MESURE eau-maquettesoir-sejour dessins 22 triangles 31617 cpu 0.25 gpu 0.04 image 1.96 passes 22/31617
+FINI
+banc.natif.apres: 10459
