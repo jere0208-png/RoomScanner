@@ -4931,7 +4931,7 @@ export function laTeinteSeVoit(o: Pick<PoseDeMeuble, 'id' | 'category' | 'modele
   return modeleDe({ ...o, cx: 0, cz: 0, yaw: 0, yb: 0, color: TEINTE_TEMOIN }).groupes.some((g) => g.couleur === TEINTE_TEMOIN);
 }
 
-/** Ce qu'on voit de chaque couleur d'un modèle (m²), et sa part de jour : un ton est une teinte déjà là, plus sombre (voir `tonDe`). */
+/** Ce que porte chaque couleur d'un modèle (m²), et sa part de jour : un ton est une teinte déjà là, plus sombre (voir `tonDe`). */
 function surfacesParCouleur(m: ModeleLocal): Map<string, { aire: number; jour: number }> {
   const out = new Map<string, { aire: number; jour: number }>();
   for (const { couleur, mat, v, i } of m.groupes) {
@@ -4949,11 +4949,67 @@ function surfacesParCouleur(m: ModeleLocal): Map<string, { aire: number; jour: n
   return out;
 }
 
+/** La grille où l'on regarde un modèle : vingt-quatre cases de côté séparent une façade de ses flancs. */
+const GRILLE = 24;
+/**
+ * CE QU'ON VOIT DE CHAQUE COULEUR, de face et d'un peu haut, comme on le regarde dans la
+ * pièce, en cases. Peser toutes les surfaces donnait les flancs et le dedans : un réfrigérateur
+ * aux portes d'inox se disait anthracite, une commode à façade blanche, en chêne (superviseur,
+ * 02/01/2027). Sans rien allouer par triangle : « Décorer » le demande pour toute une pièce.
+ */
+function vuParCouleur(m: ModeleLocal): Map<string, number> {
+  // Quarante degrés au-dessus : la façade d'abord, et le plateau d'une table.
+  const [cos, sin] = [0.77, 0.64];
+  const groupes = m.groupes.filter((g) => g.mat !== 'ombre');
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const { v } of groupes) {
+    for (let j = 0; j < v.length; j += PAR_SOMMET) {
+      const y = v[j + 1] * cos + v[j + 2] * sin;
+      if (v[j] < x0) x0 = v[j];
+      if (v[j] > x1) x1 = v[j];
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  const k = GRILLE / Math.max(x1 - x0, y1 - y0, 1e-6);
+  const loin = new Float32Array(GRILLE * GRILLE).fill(Infinity);
+  const qui = new Int16Array(GRILLE * GRILLE).fill(-1);
+  groupes.forEach(({ v, i }, g) => {
+    for (let t = 0; t < i.length; t += 3) {
+      const [a, b, c] = [i[t] * PAR_SOMMET, i[t + 1] * PAR_SOMMET, i[t + 2] * PAR_SOMMET];
+      const ax = (v[a] - x0) * k, bx = (v[b] - x0) * k, cx = (v[c] - x0) * k;
+      const xa = Math.ceil(Math.min(ax, bx, cx) - 0.5), xb = Math.min(GRILLE - 1, Math.floor(Math.max(ax, bx, cx) - 0.5));
+      if (xa > xb) continue;
+      const ay = (v[a + 1] * cos + v[a + 2] * sin - y0) * k, by = (v[b + 1] * cos + v[b + 2] * sin - y0) * k, cy = (v[c + 1] * cos + v[c + 2] * sin - y0) * k;
+      const ya = Math.ceil(Math.min(ay, by, cy) - 0.5), yb = Math.min(GRILLE - 1, Math.floor(Math.max(ay, by, cy) - 0.5));
+      const det = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+      if (ya > yb || Math.abs(det) < 1e-9) continue;
+      const az = v[a + 2] * cos - v[a + 1] * sin, bz = v[b + 2] * cos - v[b + 1] * sin, cz = v[c + 2] * cos - v[c + 1] * sin;
+      for (let x = xa; x <= xb; x++) {
+        for (let y = ya; y <= yb; y++) {
+          const [dx, dy] = [x + 0.5 - ax, y + 0.5 - ay];
+          const p = (dx * (cy - ay) - (cx - ax) * dy) / det;
+          const q = ((bx - ax) * dy - dx * (by - ay)) / det;
+          if (p < 0 || q < 0 || p + q > 1) continue;
+          const z = az + p * (bz - az) + q * (cz - az);
+          const n = x * GRILLE + y;
+          if (z >= loin[n]) continue;
+          loin[n] = z;
+          qui[n] = g;
+        }
+      }
+    }
+  });
+  const out = new Map<string, number>();
+  for (const g of qui) if (g >= 0) out.set(groupes[g].couleur, (out.get(groupes[g].couleur) ?? 0) + 1);
+  return out;
+}
+
 const ORIGINES = new WeakMap<ModeleLocal, string>();
 /**
  * SA COULEUR À LUI : celle qu'une couleur choisie remplacerait. « D'origine » montrait
  * le même gris pour tous, un canapé bleu compris. Comme `laTeinteSeVoit`, elle se lit
- * sur le modèle : la teinte qui perd le plus de surface quand on le peint. `null` : il
+ * sur le modèle : celle qui perd le plus de ce qu'on voit quand on le peint. `null` : il
  * ne se peint pas.
  */
 export function couleurDOrigine(o: Parameters<typeof laTeinteSeVoit>[0]): string | null {
@@ -4962,11 +5018,15 @@ export function couleurDOrigine(o: Parameters<typeof laTeinteSeVoit>[0]): string
   const nu = modeleDe(pose);
   const deja = ORIGINES.get(nu);
   if (deja) return deja;
-  const [sien, peint] = [nu, modeleDe({ ...pose, color: TEINTE_TEMOIN })].map(surfacesParCouleur);
-  let mieux: { hex: string; part: number; jour: number } | null = null;
+  const teint = modeleDe({ ...pose, color: TEINTE_TEMOIN });
+  const [sien, peint] = [nu, teint].map(surfacesParCouleur);
+  const [deFace, dePeint] = [nu, teint].map(vuParCouleur);
+  let mieux: { hex: string; vu: number; part: number; jour: number } | null = null;
   for (const [hex, s] of sien) {
-    const perdu = s.aire - (peint.get(hex)?.aire ?? 0);
-    if (perdu > 1e-4 && perdu > (mieux?.part ?? 0)) mieux = { hex, part: perdu, jour: s.jour / s.aire };
+    const part = s.aire - (peint.get(hex)?.aire ?? 0);
+    // La façade d'abord ; ce qui tient dans un liseré (le cadre d'une télé) se pèse en surface.
+    const vu = (deFace.get(hex) ?? 0) - (dePeint.get(hex) ?? 0);
+    if (part > 1e-4 && (!mieux || vu > mieux.vu || (vu === mieux.vu && part > mieux.part))) mieux = { hex, vu, part, jour: s.jour / s.aire };
   }
   if (!mieux || !peint.has(TEINTE_TEMOIN)) return null;
   // Le jour se multiplie en lumière ; un creux ordinaire ne change pas une couleur, un ton franc si.
