@@ -713,6 +713,9 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       .replacingOccurrences(of: "float vernis = 0.022", with: "piece *= 0.45; float vernis = 0.022")
       .replacingOccurrences(of: "piece += fenetre * float3(0.62, 0.64, 0.66);", with: "piece *= 0.55;")
       .replacingOccurrences(of: "ciel += 1.5 *", with: "ciel *= 0.35; ciel += 0.0 *")
+      // Une vitre, la nuit, est noire : le voile clair du jour la rendait grise (banc natif, 02/01/2027).
+      .replacingOccurrences(of: "float3 verre = float3(0.80, 0.88, 0.87);", with: "float3 verre = float3(0.06, 0.08, 0.13);")
+      .replacingOccurrences(of: "float3 reflet = float3(0.95, 0.96, 0.97);", with: "float3 reflet = float3(0.26, 0.24, 0.22);")
   }
 
   /// Le parquet et le carrelage, dessinés une fois par matière et par teinte.
@@ -2639,7 +2642,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       m.blendMode = .alpha
       m.isDoubleSided = true
       m.writesToDepthBuffer = false
-      m.shaderModifiers = [.fragment: Self.nuanceurVerre]
+      m.shaderModifiers = [.fragment: Self.leSoir(Self.nuanceurVerre, soir)]
     case 9:
       m.lightingModel = .constant
       m.diffuse.contents = RoomScanVisite.imageDOmbre(choix.ombre)

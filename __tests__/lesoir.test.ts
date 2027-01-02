@@ -58,6 +58,38 @@ type Cuit = { largeur: number; hauteur: number; pixels: Uint8Array; uvMaillage: 
     expect(zone(soir)).toBeGreaterThan(1.08);
   });
 
+  /** Le plus sombre d'une suite de triangles du bâti, au soir, lu en leur milieu. */
+  const plusSombre = (c: Cuit, deb: number, fin: number) => {
+    let bas = 255;
+    for (let t = deb; t < fin; t++) { const u = [0, 1].map((a) => (c.uvMaillage[t * 6 + a] + c.uvMaillage[t * 6 + 2 + a] + c.uvMaillage[t * 6 + 4 + a]) / 3); bas = Math.min(bas, c.pixels[(Math.floor(u[1] * c.hauteur) * c.largeur + Math.floor(u[0] * c.largeur)) * 4 + 1]); }
+    return bas;
+  };
+
+  it('le tableau d’une fenêtre, derrière son cadre, prend les lampes : pas de fil noir autour d’elle', () => {
+    const avant = maillage.length / 12;
+    const avec = [...maillage];
+    const chant = (p: number[][]) => { for (const t of [[0, 1, 2], [0, 2, 3]]) avec.push(...t.flatMap((k) => p[k]), 0.95, 0.95, 0.92); };
+    chant([[1, 1, 0], [1, 2.1, 0], [1, 2.1, -0.24], [1, 1, -0.24]]); chant([[2, 1, -0.24], [2, 2.1, -0.24], [2, 2.1, 0], [2, 1, 0]]); chant([[1, 2.1, 0], [2, 2.1, 0], [2, 2.1, -0.24], [1, 2.1, -0.24]]);
+    const cadre = [[1, 1, 0.01], [2, 1, 0.01], [2, 2.1, 0.01], [1, 2.1, 0.01]].flatMap((p) => [...p, 0, 0, 1, 1, 0]);
+    const c = faire({ maillage: avec, meubles: [0, 0.95, 0.95, 0.93, 0.6, 0, 4, 6, ...cadre, 0, 1, 2, 0, 2, 3], soir: true });
+    expect(plusSombre(c, avant, avec.length / 12)).toBeGreaterThan(130);
+  });
+
+  it('un rail de métal ne fait pas de pâtés d’ombre au mur ; une planche, si', () => {
+    const barre = (h: number, metal: number) => { const p = [[0.2, 2, 2.6], [2.7, 2, 2.6], [2.7, 2 + h, 2.6], [0.2, 2 + h, 2.6]].flatMap((v) => [...v, 0, 0, -1, 1, 0]); return [0, 0.6, 0.6, 0.6, 0.4, metal, 4, 6, ...p, 0, 1, 2, 0, 2, 3]; };
+    const mur = (meubles: number[]) => { // le mur du sud, en bandes : l'ombre y tombe
+      const avec = maillage.slice(0, 120).concat(maillage.slice(144)), deb = avec.length / 12;
+      for (let y = 0.5; y < 2.2; y += 0.05) for (const t of [[0, 1, 2], [0, 2, 3]]) avec.push(...t.flatMap((k) => [[2, y, 2.98], [1, y, 2.98], [1, y + 0.05, 2.98], [2, y + 0.05, 2.98]][k]), 0.9, 0.9, 0.9);
+      const c = faire({ maillage: avec, meubles, soir: true });
+      return Array.from({ length: avec.length / 12 - deb }, (_, t) => plusSombre(c, deb + t, deb + t + 1));
+    };
+    const nu = mur([]);
+    const perte = (meubles: number[]) => { const m = mur(meubles); return Math.max(...nu.map((v, t) => v - m[t])); };
+    expect(Math.max(...nu)).toBeGreaterThan(130);
+    expect(perte(barre(0.02, 0.45))).toBeLessThan(6);
+    expect(perte(barre(0.3, 0))).toBeGreaterThan(20);
+  });
+
   it('chaque pièce dit sa boîte et ses teintes sous sa lumière ; le miroir les prend', () => {
     expect(jour.salles).toHaveLength(30);
     const [a, b] = [Array.from(jour.salles.slice(0, 15)), Array.from(jour.salles.slice(15))];
@@ -68,6 +100,12 @@ type Cuit = { largeur: number; hauteur: number; pixels: Uint8Array; uvMaillage: 
     expect(b[9] / b[11]).toBeLessThan(1.3);
     expect(soir.salles[15 + 7]).toBeLessThan(jour.salles[15 + 7] * 0.7);
   });
+});
+
+it('une vitre, la nuit, ne se voile pas de clair : l’iPhone change les deux teintes de son verre', () => {
+  const s = lire('modules/react-native-room-scan/ios/RoomScanVisite.swift');
+  expect(s).toContain('Self.leSoir(Self.nuanceurVerre, soir)');
+  for (const t of ['float3 verre = float3(0.80, 0.88, 0.87);', 'float3 reflet = float3(0.95, 0.96, 0.97);']) expect(s.split(t)).toHaveLength(3); // le nuanceur, et son remplacement
 });
 
 describe('le miroir et le carreau', () => {

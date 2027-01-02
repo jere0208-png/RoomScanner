@@ -126,7 +126,7 @@ export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois, enVoile }) {
     for (let i = 0; i < nS; i++) { const o = k + i * 8; pos.push(q[o], q[o + 1], q[o + 2]); nor.push(q[o + 3], q[o + 4], q[o + 5]); uv.push(...(c === 1 ? uvBois(q[o], q[o + 1], q[o + 2], q[o + 7]) : [q[o + 6], q[o + 7]])); const j = c === 9 ? 1 : Math.max(0, Math.min(3, q[o + 6])); const a = or[premier + i] || 0; col.push(j, j * (1 - 0.14 * a), j * (1 - 0.34 * a)); }
     premier += nS; k += nS * 8; const idx = q.slice(k, k + nI); k += nI; const geom = G(pos, nor, col, uv, idx);
     if (c === 9) { pose(geom, new THREE.MeshBasicMaterial({ map: ombre(), transparent: true, depthWrite: false }), 5); continue; }
-    if (c === 6) { pose(geom, new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(0.8, 0.88, 0.87, S), transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }), 7); continue; }
+    if (c === 6) { pose(geom, new THREE.MeshBasicMaterial({ color: p.soir ? new THREE.Color().setRGB(0.06, 0.08, 0.13, S) : new THREE.Color().setRGB(0.8, 0.88, 0.87, S), transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }), 7); continue; }
     // Ce qui éclaire : sa teinte seule (l'iPhone adoucit son bord, voir `nuanceurDiffuseur`).
     if (c === 5) { pose(geom, new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(R, V, B, S), vertexColors: true })); continue; }
     if (c === 3) { pose(geom, matiereDuVerre(R, V, B, !!p.soir), 6); continue; }
