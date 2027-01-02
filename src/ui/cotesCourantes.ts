@@ -48,7 +48,8 @@ export function largeursDuModele(cle: CleModele): number[] {
   if (cle === 'double') return [1.26, 1.46, 1.66];
   // Au-delà d'un mètre, deux vantaux ; au-delà de 1,30, deux panneaux.
   if (cle === 'vitree') return [0.73, 0.83, 0.93, 1.46];
-  if (cle === 'coulissante' || cle === 'galandage') return [0.73, 0.83, 0.93, 1.46];
+  // Les caissons du commerce : de 63 à 93, et les doubles.
+  if (cle === 'coulissante' || cle === 'galandage') return [0.63, 0.73, 0.83, 0.93, 1.46, 1.66];
   if (cle === 'entree') return [0.8, 0.9, 1];
   if (cle === 'hublot') return [0.4, 0.5, 0.6, 0.8];
   if (cle === 'portefenetre') return [0.8, 1.2, 1.4, 1.6];

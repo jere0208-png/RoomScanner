@@ -225,7 +225,8 @@ export function AstuceHote() {
       style={[styles.action, fete && styles.actionFete]}
       onPress={() => {
         courante.action?.faire();
-        fermer();
+        // Ce qu'il fait peut avoir sa réponse à dire : la fermer avec l'ancienne la taisait (« WC : une porte y reste »).
+        if (useAstuce.getState().courante === courante) fermer();
       }}
     >
       <Text

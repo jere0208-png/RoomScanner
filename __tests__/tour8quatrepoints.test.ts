@@ -30,7 +30,7 @@ const constats = (nom: string, fixtures: Fixture[]) =>
 
 describe('le tableau', () => {
   const duTableau = (nom: string) =>
-    constats(nom, [app('t', 'tableau', 2, 1.35)]).filter((i) => i.fixtureId === 't').map((i) => [i.severity, i.message]);
+    constats(nom, [app('t', 'tableau', 2, 1.35)]).filter((i) => i.fixtureId === 't' && !i.message.startsWith('Parafoudre')).map((i) => [i.severity, i.message]);
 
   it('dans une salle d’eau : interdit', () => {
     expect(duTableau('Salle de bain')).toEqual([['alerte', 'Tableau en salle d’eau : interdit']]);

@@ -13,6 +13,7 @@
  *
  * Rend 1 si quelque chose saute (seuils : `SEUILS`). Images : sous les doigts, au lâcher, une seconde après.
  */
+/* global SVGElement, DOMPoint */
 const fs = require('fs'); const path = require('path');
 /** Ce que l'œil ne voit pas : un dixième d'épaisseur, un point et demi, un dixième de transparence. */
 const SEUILS = { trait: 1.12, mot: 1.5, dessin: 2.5, corps: 1.08, voile: 0.12, attente: 300 };
@@ -91,6 +92,21 @@ function hierarchie(film) {
 }
 
 const plan = async (t) => { const mot = async (n) => { const b = await t.page.getByText(n).last().boundingBox({ timeout: 4000 }); return [b.x + b.width / 2, b.y + b.height / 2]; }; const [ox, oy] = await mot(/^(Chambre|Ch\.)( ·|$)/), un = (await mot(/^(Salle d’eau|SdE)( ·|$)/))[1] - oy; return (x, y) => [ox + x * un, oy + y * un]; };
+/** Un point du plan, en mètres, là où il est à l'écran : lu sur le dessin des murs. Visé depuis les noms, le coin tombait sur la douche dès qu'un nom changeait de place. */
+const aLEcran = (t, points) => t.page.evaluate((pts) => {
+  const hote = document.querySelector('svg'); let racine = hote[Object.keys(hote).find((k) => k.startsWith('__reactFiber$'))]; while (racine.return) racine = racine.return;
+  const chercher = (f) => { for (let p = f; p; p = p.sibling) { const m = p.memoizedProps || {}; if (m.wall && m.quad !== undefined && m.mapping && m.sansCorps) { let h = p; while (h && !(h.stateNode instanceof SVGElement)) h = h.child; if (h) return { px: m.mapping.toPx, e: h.stateNode }; } const r = p.child && chercher(p.child); if (r) return r; } return null; };
+  const ici = chercher(racine.stateNode.current); if (!ici) return null; const M = ici.e.getScreenCTM();
+  return pts.map(([x, z]) => { const q = ici.px({ x, z }), s = new DOMPoint(q.x, q.y).matrixTransform(M); return [s.x, s.y]; });
+}, points);
+/** Ce qu'un geste peut saisir, tel que le plan le garde. */
+const aSaisir = (t) => t.etat('scan', (s) => ({ mur: JSON.stringify(s.walls.map((w) => [w.id, w.a, w.b])), meuble: JSON.stringify(s.objects.map((o) => [o.id, o.transform])) }));
+/** `null` : il a pris ce qu'il visait. Sinon ce qu'il a fait à la place : un film sans saut ne prouve rien s'il filme autre chose. */
+function rienSaisi(nom, vise, avant, apres) {
+  if (!vise || avant[vise] !== apres[vise]) return null;
+  const [autre, dit] = vise === 'mur' ? ['meuble', 'un meuble, pas un mur'] : ['mur', 'un mur, pas un meuble'];
+  return avant[autre] !== apres[autre] ? `le geste « ${nom} » a pris ${dit}` : `le geste « ${nom} » n’a rien saisi : le plan est le même après qu’avant`;
+}
 const pince = (x, y, de, a) => [[x, y - de / 2], [x, y + de / 2], [x, y - a / 2], [x, y + a / 2]];
 /** `vers(t)` rend le geste : un doigt [départ, arrivée], ou deux [départ 1, départ 2, arrivée 1, arrivée 2]. Les gestes libres ne jugent que les traits et les mots. */
 const GESTES = {
@@ -99,9 +115,10 @@ const GESTES = {
   glisse: { chemin: ['2D'], vers: async () => [[250, 450], [170, 380]] },
   'zoom-edition': { chemin: ['2D', 'Édition'], vers: async () => pince(195, 420, 90, 200) },
   // (Lâché SUR un autre meuble ou dans un mur, il se range à côté : choix du patron. On le lâche donc à une place libre.)
-  meuble: { chemin: ['2D', 'Édition'], choisir: [-1.2, 0.37], vers: async (t, p) => [p(-1.2, 0.37), p(-1.09, 0.37)] },
-  coin: { chemin: ['2D', 'Édition'], choisir: [0.1, 0.72], vers: async (t, p) => [p(0.34, 0.72), p(0.34, 0.6)] },
-  piece: { chemin: ['2D', 'Édition'], choisir: [0.03, 0.02], fermer: 'Fermer', vers: async (t, p) => [p(-0.05, 0.2), p(0.4, -0.2)] },
+  meuble: { chemin: ['2D', 'Édition'], saisit: 'meuble', choisir: [-1.2, 0.37], vers: async (t, p) => [p(-1.2, 0.37), p(-1.09, 0.37)] },
+  // Le coin du séjour et du bureau, en façade : on touche le mur, puis on tire sa poignée de soixante centimètres.
+  coin: { chemin: ['2D', 'Édition'], saisit: 'mur', choisir: [0, 2.1], metres: true, vers: async (t, p) => [p(0, 4.2), p(0.6, 3.6)] },
+  piece: { chemin: ['2D', 'Édition'], saisit: 'mur', choisir: [0.03, 0.02], vers: async (t, p) => [p(-0.05, 0.2), p(0.4, -0.2)] },
 };
 /** De zoom en zoom : ce qui précède est lâché sans être jugé, le dernier pincement l'est. */
 const ZOOMS = [1, 1.3, 2, 2.4, 3, 5], pinceDe = (k) => (k > 1 ? pince(195, 420, 110, 110 * k) : pince(195, 420, 220, 220 * k));
@@ -114,8 +131,8 @@ async function filmer(nom, o, sortie) {
   const { ouvrir } = require('./iphone'); const g = GESTES[nom]; const t = await ouvrir({ exemple: true, pro: true, sortie, ...o });
   try {
     for (const l of g.chemin) await t.toucher(l, 900);
-    const p = await plan(t); if (g.choisir) await t.taper(...p(...g.choisir), 900); if (g.fermer) await t.toucher(g.fermer, 900); for (const l of g.puis || []) await t.toucher(l, 1200);
-    const pts = await g.vers(t, p), n = pts.length / 2, de = pts.slice(0, n), a = pts.slice(n); await t.page.evaluate(`(${poserLeCinema})()`);
+    const p = g.metres ? await (async () => { const [o, x, z] = await aLEcran(t, [[0, 0], [1, 0], [0, 1]]); return (a, b) => [0, 1].map((c) => o[c] + (x[c] - o[c]) * a + (z[c] - o[c]) * b); })() : await plan(t); if (g.choisir) await t.taper(...p(...g.choisir), 900); if (g.fermer) await t.toucher(g.fermer, 900); for (const l of g.puis || []) await t.toucher(l, 1200);
+    const avant = await aSaisir(t); const pts = await g.vers(t, p), n = pts.length / 2, de = pts.slice(0, n), a = pts.slice(n); await t.page.evaluate(`(${poserLeCinema})()`);
     const cdp = await t.page.context().newCDPSession(t.page); const doigts = (type, q) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: q.map(([x, y], id) => ({ x, y, id })) });
     for (const q of g.avant || []) { await doigts('touchStart', q.slice(0, 2)); for (let i = 1; i <= 8; i++) { await t.attendre(25); await doigts('touchMove', [0, 1].map((j) => q[j].map((v, c) => v + ((q[j + 2][c] - v) * i) / 8))); } await doigts('touchEnd', []); await t.attendre(700); }
     await t.page.evaluate(() => { cinema.debut(); cinema.marque('repos'); }); await doigts('touchStart', de); if (g.choisir) await t.attendre(350);
@@ -128,6 +145,7 @@ async function filmer(nom, o, sortie) {
     // Un geste qui n'a rien bougé ne prouve rien : c'est un essai raté, pas un écran sain.
     const [repos, tenu] = ['repos', 'doigts'].map((n) => films.find((f) => f.nom === n)); const bouge = ['traits', 'mots'].some((q) => Object.keys(tenu[q]).some((k) => repos[q][k] && Math.hypot(tenu[q][k].x - repos[q][k].x, tenu[q][k].y - repos[q][k].y) > 3));
     if (!bouge) throw new Error(`le geste « ${nom} » n’a rien bougé`);
+    const rate = rienSaisi(nom, g.saisit, avant, await aSaisir(t)); if (rate) throw new Error(rate);
     return { nom, images: films.length, fautes: sauts(films, !!g.choisir) };
   } finally { t.erreurs.length = 0; t.reseau.length = 0; await t.fermer(); }
 }
@@ -150,7 +168,7 @@ async function attendre1(nom, sortie, o) {
     return { nom, premiere: Math.max(0, Math.round(suite[i].t - leve)), finie: Math.max(0, Math.round(suite[Math.max(i, fin)].t - leve)) };
   } finally { t.erreurs.length = 0; t.reseau.length = 0; await t.fermer(); }
 }
-module.exports = { filmer, attendre1, sauts, hierarchie, poserLeCinema, GESTES };
+module.exports = { filmer, attendre1, rienSaisi, sauts, hierarchie, poserLeCinema, GESTES };
 if (require.main === module) {
   const a = Object.fromEntries(process.argv.slice(2).join(' ').split('--').filter(Boolean).map((x) => { const [k, ...v] = x.trim().split(' '); return [k, v.join(' ') || true]; }));
   const [width, height] = (a.taille || '390x844').split('x').map(Number); const sortie = path.resolve(a.sortie || 'gestes'); fs.mkdirSync(sortie, { recursive: true });

@@ -67,13 +67,16 @@ const choix = (t: TestRenderer.ReactTestRenderer) =>
 */
 const Cadre = ({
   onChoisir,
+  actuel = null,
 }: {
   onChoisir: (n: CleModele) => void;
+  actuel?: CleModele | null;
 }) => {
   const [ouverte, setOuverte] = React.useState(true);
   return (
     <ChoixOuverture
       visible={ouverte}
+      actuel={actuel}
       onClose={() => setOuverte(false)}
       onChoisir={onChoisir}
     />
@@ -202,4 +205,24 @@ it('changer de modèle ne montre aucune taille ; ajouter les montre toutes', () 
   };
   expect(tailles('porte')).toBe(0);
   expect(tailles(null)).toBeGreaterThanOrEqual(CATALOGUE.length);
+});
+
+/*
+  UN APPUI, PAS DEUX : toucher le modèle puis « Changer pour : … » en demandait
+  deux (relevé du patron, 02/01/2027). Ajouter garde son bouton : il perce un mur.
+*/
+it('« Changer de modèle » s’applique au toucher et se ferme ; « Ajouter » attend son bouton', () => {
+  const touche = (actuel: CleModele | null) => {
+    const choisis: unknown[] = [];
+    let t!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      t = TestRenderer.create(<Cadre actuel={actuel} onChoisir={(m) => choisis.push(m)} />);
+    });
+    act(() => choix(t).find((c) => /galandage/i.test(c.accessibilityLabel))!.onPress());
+    act(() => void jest.advanceTimersByTime(3000));
+    act(() => t.unmount());
+    return choisis;
+  };
+  expect(touche('porte')).toEqual(['galandage']);
+  expect(touche(null)).toEqual([]);
 });

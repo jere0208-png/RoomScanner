@@ -95,7 +95,7 @@ test('mur isolé, meuble devant une porte, détecteur en salle d’eau : un bout
     ceiling: ex.ceiling.map((c) => (c.kind === 'daaf' ? { ...c, roomId: sdb.id, at } : c)),
   });
   let f = feuille(t);
-  for (const [quoi, mot] of [[/ne touche aucun autre/, /^(Retirer|Rattacher)$/], [/(son ouverture|gêne le passage)$/, /^Décaler$/], [/fumée mal placé/, /^Déplacer$/]] as const) {
+  for (const [quoi, mot] of [[/ne touche aucun autre/, /^(Retirer ce bout de mur|Rattacher)$/], [/(son ouverture|gêne le passage)$/, /^Décaler$/], [/fumée mal placé/, /^Déplacer$/]] as const) {
     const c = f.issues.find((i) => quoi.test(i.message))!;
     expect(c.message).toMatch(quoi);
     const fix = c.fix as { label: string };

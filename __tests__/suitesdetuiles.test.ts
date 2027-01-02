@@ -156,7 +156,8 @@ describe('le placard', () => {
       const mur = st().walls.find((w) => placard.wallIds!.includes(w.id) && perceeDans(facade, w, st().walls))!;
       const voisine = st().rooms.find((r) => r.id !== placard.id && r.wallIds!.includes(mur.id));
       expect([autres.join(), voisine?.name]).toEqual([autres.join(), expect.stringMatching(/Séjour|Chambre|Entrée|Couloir/)]);
-      expect(segLength(facade)).toBeGreaterThan(1.1);
+      // Toute la largeur de la cloison : entre la cuisine et le couloir, il n'en reste que 97 cm.
+      expect(segLength(facade)).toBeGreaterThan(Math.min(1.1, segLength(mur) - 0.25));
     }
   });
 

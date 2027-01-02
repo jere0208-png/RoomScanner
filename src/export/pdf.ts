@@ -15,6 +15,7 @@ import {
   aDesTravaux,
   mursDeLaPhase,
   bouclesDuDoublage,
+  dansUnMurClair,
   dessinDesNatures,
   estDevinee,
   libelleNature,
@@ -26,7 +27,8 @@ import {
 } from '../geometry/natureMurs';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { cleDuNombre, coteDuPanneau, jonctionsDetaillees, normaleVersLaPiece, wallQuadsOf as quadsDesMursNature } from '../geometry/floorplan';
-import { aDeuxVantaux, bat, estRond, jointsDeFace, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { dUnSeulTenant, memeMur, murEntier, pieceEnFace, type MurEntier } from '../geometry/murEntier';
+import { aDeuxVantaux, bat, caissonsDuMur, estRond, jointsDeFace, traitsCoulissants } from '../geometry/modelesOuvertures';
 import { carnetDesMenuiseries, nomSurLeMur } from '../geometry/menuiseries';
 import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
 import { BLEU_FENETRE, ENCRE_ELEC } from '../ui/encreElec';
@@ -2473,6 +2475,8 @@ interface SheetContext {
    * sans feuille. Seuls ceux-là se numérotent ; absent, tous.
    */
   mursNumerotes?: string[];
+  /** Déjà comptés : la feuille d'un mur entier lit le plan où il ne fait qu'un trait, et garde les numéros de l'autre. */
+  numerosDesMurs?: Map<string, number>;
   /** Sur un logement à plusieurs niveaux, celui de cette feuille (revue « Thomas »). */
   niveau?: string;
   filename: string;
@@ -3296,12 +3300,14 @@ function planPage(
       pièce sous les annotations, et qui dit où le logement s'arrête.
     */
     /*
-      UNE TEINTE PAR USAGE DANS LE DOSSIER D'UN PARTICULIER — images de
-      référence du patron (30/12/2026), la même qu'à l'écran. Le dossier de
-      chantier garde son sol blanc : on y écrit, on y lit des symboles.
+      UNE TEINTE PAR USAGE — images de référence du patron (30/12/2026), la
+      même qu'à l'écran. Le dossier de chantier aussi, depuis sa demande du
+      02/01/2027 : sur un sol blanc, rien ne disait où finit une pièce. Des
+      pastels : en noir et blanc, il n'en reste qu'un gris à peine posé.
     */
     const solDe = (roomId: string) => {
-      if (!ctx.particulier || !showSurfaces || !planCote) return '#FFFFFF';
+      // Le plan coté et celui des gaines. Les feuilles « existant » et « projet » gardent leur jaune et leur rouge sur blanc.
+      if (!showSurfaces || !(planCote || ctx.routes)) return '#FFFFFF';
       const piece = (ctx.rooms ?? []).find((q) => q.id === roomId);
       return pastelDeLaPiece(roomNames[roomId], (piece as { kind?: string | null } | undefined)?.kind);
     };
@@ -3388,6 +3394,14 @@ function planPage(
     // Un garde-corps est un trait du plan : une cote ne s'écrit pas dessus.
     const gardeCorps = tracesDesGardeCorps(walls).contours.map((c) => c.map(px));
     if (gardeCorps.length > 0) encre.aplat(gardeCorps);
+    // Les cadres bleus des zones se peignent en dernier : sans cela, l'un d'eux barrait « 1,40 m ».
+    if (ensemble) {
+      for (const z of coupe!.zones) {
+        const [p, q] = [px({ x: z.x0, z: z.z1 }), px({ x: z.x1, z: z.z0 })];
+        const coins = [p, { x: q.x, y: p.y }, q, { x: p.x, y: q.y }];
+        coins.forEach((c, i) => encre.segment(c, coins[(i + 1) % 4], 1.8));
+      }
+    }
     const baieDuPoche = new Map(poche.baies.map((b) => [b.id, b]));
     const massifs = massifsTechniques(walls, openings, ctx.rooms);
     encre.aplat(massifs.map((c) => c.map(px)));
@@ -3488,8 +3502,8 @@ function planPage(
           traitsMenuiserie.push({
             pts: t.pts.map(px),
             w: t.role === 'course' ? 0.6 : 0.9,
-            c: t.role === 'poche' ? '#FFFFFF' : encreVantail,
-            tirete: t.role === 'course',
+            c: t.role === 'poche' ? (dansUnMurClair(t.pts, walls) ? INK : '#FFFFFF') : encreVantail,
+            tirete: t.role === 'course' || t.role === 'poche',
           });
         }
         if (o.type === 'window' && baie) {
@@ -5024,13 +5038,14 @@ function planPage(
           (k < dehors.length ? k * 3 : k < dehors.length + dedans.length ? 500 + k : 60 + k);
         longueurs.push(() => {
           /*
-            Sur du blanc d'abord, puis un cran plus petite. Une cote plus courte
+            Sur du blanc d'abord, à deux points de tout trait (la queue d'une
+            virgule touchait l'attache de la fenêtre d'à côté), puis un cran plus petite. Une cote plus courte
             que son chiffre et sans place se déduit des autres : elle se tait, et
             son trait avec elle — un trait sans chiffre ne dit rien.
           */
           const surDuBlanc = (k: number) => {
             const { x, y, w: l, h } = boiteDuMot(motL, places[k].x, places[k].y, 8.5, angle).boite;
-            return cout(k) + (encre.sous({ x: x - 1, y: y - 1, w: l + 2, h: h + 2 }) > 0 ? 10000 : 0);
+            return cout(k) + (encre.sous({ x: x - 2, y: y - 2, w: l + 4, h: h + 4 }) > 0 ? 10000 : 0);
           };
           const avant = d.ops.length;
           const ecrite =
@@ -5481,7 +5496,8 @@ function planPage(
       for (const [p, q, w] of attachesDeFacade) {
         const l = Math.hypot(q.x - p.x, q.y - p.y);
         const le = (k: number) => plus(p, { x: (q.x - p.x) / (l || 1), y: (q.y - p.y) / (l || 1) }, k);
-        const surUnMot = (c: Pt) => posees.some((o) => c.x > o.x - 1 && c.x < o.x + o.w + 1 && c.y > o.y - 1 && c.y < o.y + o.h + 1);
+        // Un point et demi : la virgule descend sous la boîte du mot, et le trait la touchait.
+        const surUnMot = (c: Pt) => posees.some((o) => c.x > o.x - 1.5 && c.x < o.x + o.w + 1.5 && c.y > o.y - 1.5 && c.y < o.y + o.h + 1.5);
         let debut: number | null = null;
         for (let k = 0; k <= l + 0.5; k += 0.5) {
           const blanc = k <= l && !surUnMot(le(k));
@@ -7789,7 +7805,8 @@ const BAS_DE_LA_LEGENDE = FRAME.y + TITLE_H + 8;
  * d'appareil, une pour les plaques, une pour l'autre face.
  */
 function cadreDeDeuxFaces(ctx: SheetContext, a: FaceAElever, b: FaceAElever) {
-  const surElles = (ctx.fixtures ?? []).filter((f) => f.wallId === a.wall.id || f.wallId === b.wall.id);
+  const siens = [a, b].flatMap((f) => f.entier?.ids ?? [f.wall.id]);
+  const surElles = (ctx.fixtures ?? []).filter((f) => siens.includes(f.wallId));
   const lignes = surElles.length > 0 ? new Set(surElles.map((f) => f.kind)).size + 2 : 0;
   const place = lignes > 0 ? (Math.ceil(lignes / 2) + 1) * CADRE_LIGNE + CADRE_MARGE * 2 : 0;
   const { haut } = CADRE_FEUILLE;
@@ -7816,10 +7833,10 @@ function elevationsDeDeuxFaces(
 ): string {
   const d = new Draw();
   const { haut, bas, milieu, place } = cadreDeDeuxFaces(ctx, a, b);
-  const ra = dessinerUneFace(d, ctx, a.wall, [], a.cote, { haut, bas: milieu + 4 }, echelle);
+  const ra = dessinerUneFace(d, ctxDeLaFace(ctx, a), a.wall, [], a.cote, { haut, bas: milieu + 4 }, echelle);
   // Un filet sépare les deux faces : deux dessins, pas un.
   d.line(FRAME.x + 30, milieu - 2, FRAME.x + FRAME.w - 30, milieu - 2, 0.5, '#D6DBE3');
-  const rb = dessinerUneFace(d, ctx, b.wall, [], b.cote, { haut: milieu - 20, bas }, echelle);
+  const rb = dessinerUneFace(d, ctxDeLaFace(ctx, b), b.wall, [], b.cote, { haut: milieu - 20, bas }, echelle);
   /*
     UNE LÉGENDE POUR LES DEUX FACES : sous chaque demi-dessin il n'y avait
     jamais la place, et la feuille se photocopie seule. Ce qui est sur l'une et
@@ -8156,6 +8173,8 @@ function dessinerUneFace(
   const yRetours =
     Array.from({ length: 16 }, (_, i) => py(H) - 14 - i * 6).find((y) => y > py(H / 2) && discsDesRetours(y).every(estLibre)) ?? py(H) - 14;
   occupees.push(...discsDesRetours(yRetours));
+  // Leur trait aussi tient sa place : il passait en travers d'un nom de meuble écrit debout.
+  if (retours.length > 1) occupees.push(...retours.map((r) => ({ x0: px(r.x0), x1: px(r.x1), y0: yRetours - 1.5, y1: yRetours + 1.5 })));
   // Son nom tapé passe avant ce que le scan a vu : voir `roomUse`.
   const piecesNommees = (ctx.rooms ?? []).map((r) => ({ ...r, name: ctx.roomNames[r.id] }));
   // La crédence, sur le mur et derrière les meubles : la même qu'en 3D et que face au mur.
@@ -8196,6 +8215,11 @@ function dessinerUneFace(
   */
 
   // ---------------------------------------------------- baies et retours
+  // Le caisson d'un galandage, en tireté dans le mur, celui de la porte d'à côté aussi : on n'y perce pas.
+  for (const q of caissonsDuMur(face, wall, solY, walls, ctx.openings)) {
+    d.dashedPath([[q.de, q.y0], [q.de, q.y1], [q.a, q.y1], [q.a, q.y0], [q.de, q.y0]].map(([x, y]) => ({ x: px(x), y: py(y) })), 0.7, SKY, [3, 2]);
+    if ((q.a - q.de) * scale > 42) d.text('CAISSON', px((q.de + q.a) / 2), py(q.y1) - 11, 6, SKY, { align: 'center' });
+  }
   for (const t of trous) {
     const xa = faceXofT(face, t.t0);
     const xb = faceXofT(face, t.t1);
@@ -8816,6 +8840,7 @@ function wallsInOrder(ctx: SheetContext): WallSeg[] {
  * la feuille s'est perdue.
  */
 function wallNumbers(ctx: SheetContext): Map<string, number> {
+  if (ctx.numerosDesMurs) return ctx.numerosDesMurs;
   const retenus = ctx.mursNumerotes ? new Set(ctx.mursNumerotes) : null;
   return new Map(
     wallsInOrder(ctx)
@@ -9064,7 +9089,13 @@ interface FaceAElever {
   wall: WallSeg;
   /** La face regardée : le côté du mur où l'on se tient. */
   cote: 1 | -1;
+  /** Tenu en plusieurs traits par une pièce accolée derrière : le mur entier de sa pièce (voir `murEntier`). */
+  entier?: MurEntier;
 }
+
+/** Le plan où ce mur ne fait qu'un trait : sa feuille va d'un angle de la pièce à l'autre. */
+const ctxDeLaFace = (ctx: SheetContext, f: FaceAElever): SheetContext =>
+  f.entier ? { ...dUnSeulTenant(ctx, f.entier), numerosDesMurs: wallNumbers(ctx) } : ctx;
 
 function elevationWalls(
   ctx: SheetContext,
@@ -9073,8 +9104,24 @@ function elevationWalls(
 ): FaceAElever[] {
   const out: FaceAElever[] = [];
   const quads = wallQuads(ctx.walls);
+  const parts = roomParts(ctx.walls, ctx.rooms);
+  const vus: MurEntier[] = [];
   for (const w of wallsInOrder(ctx)) {
     const interieur = interiorSide(w, ctx.walls, ctx.rooms ?? []);
+    // Une façade coupée par une pièce accolée avait une feuille par morceau.
+    const entiers = ([1, -1] as const).flatMap((c) => {
+      const e = murEntier(ctx.walls, parts, w.id, pieceEnFace(w, c, parts)?.roomId ?? '-');
+      return e && e.cote === c && e.piece && e.ids.length > 1 ? [e] : [];
+    });
+    for (const e of entiers) {
+      if (vus.some((v) => memeMur(v, e))) continue;
+      vus.push(e);
+      const plan = dUnSeulTenant(ctx, e);
+      const long = wallFace(e.mur, wallQuads(plan.walls).get(e.mur.id), e.cote).len >= 0.6;
+      const equipe = (plan.fixtures ?? []).some((f) => f.wallId === e.mur.id && f.side === e.cote);
+      if ((toutes && long) || equipe || e.ids.some((id) => photographies.has(id))) out.push({ wall: e.mur, cote: e.cote, entier: e });
+    }
+    const dit = (c: 1 | -1) => entiers.some((e) => e.cote === c);
     const appareils = (ctx.fixtures ?? []).filter((f) => f.wallId === w.id);
     const devant = appareils.some((f) => f.side === interieur);
     const derriere = appareils.some((f) => f.side !== interieur);
@@ -9088,8 +9135,8 @@ function elevationWalls(
     // La longueur de la FACE, pas de l'axe : une joue de 0,53 m entre deux
     // refends de 14 cm passait le seuil par son axe (revue « structure »).
     const digne = wallFace(w, quads.get(w.id), interieur).len >= 0.6 && borde;
-    if ((toutes && digne) || devant || photographies.has(w.id)) out.push({ wall: w, cote: interieur });
-    if (derriere) out.push({ wall: w, cote: interieur === 1 ? -1 : 1 });
+    if (!dit(interieur) && ((toutes && digne) || devant || (photographies.has(w.id) && entiers.length === 0))) out.push({ wall: w, cote: interieur });
+    if (derriere && !dit(interieur === 1 ? -1 : 1)) out.push({ wall: w, cote: interieur === 1 ? -1 : 1 });
   }
   return out;
 }
@@ -10587,7 +10634,7 @@ function planifierUnNiveau(
     mais les cinq partaient dans le fichier, et celles d'un mur sans feuille
     d'élévation aussi. Toutes restent comptées ; seules les montrées pèsent.
   */
-  const avecFeuille = new Set(murs.map((m) => m.wall.id));
+  const avecFeuille = new Set(murs.flatMap((m) => m.entier?.ids ?? [m.wall.id]));
   (scan.photos ?? []).forEach((p, i) => {
     const im = pdfImage(`${prefixe}Im${i}`, p.base64);
     if (!im) return;
@@ -10910,8 +10957,18 @@ function planifierUnNiveau(
   {
     const dejaPhotographie = new Set<string>();
     for (const f of murs) {
-      clichesDe.set(f, dejaPhotographie.has(f.wall.id) ? [] : photos.get(f.wall.id) ?? []);
-      dejaPhotographie.add(f.wall.id);
+      const siens = (f.entier?.ids ?? [f.wall.id]).filter((id) => !dejaPhotographie.has(id));
+      clichesDe.set(
+        f,
+        siens.flatMap((id) =>
+          (photos.get(id) ?? []).map((x) =>
+            f.entier && x.along !== undefined
+              ? { ...x, along: dUnSeulTenant({ walls: [], photos: [{ wallId: id, along: x.along }] }, f.entier).photos[0].along }
+              : x,
+          ),
+        ),
+      );
+      for (const id of siens) dejaPhotographie.add(id);
     }
   }
   /*
@@ -10919,12 +10976,12 @@ function planifierUnNiveau(
     deux faces d'une cloison), qu'aucune ne porte de photo, et que l'échelle
     commune reste lisible : au 1:50 au moins. Voir `elevationsDeDeuxFaces`.
   */
-  const pieceDe = (f: FaceAElever) => pieceDuCote(f.wall, f.cote, ctx.walls, ctx.rooms ?? []);
+  const pieceDe = (f: FaceAElever) => f.entier?.piece ?? pieceDuCote(f.wall, f.cote, ctx.walls, ctx.rooms ?? []);
   const echelleCommune = (a: FaceAElever, b: FaceAElever): EchelleChoisie | null => {
     const cadre = cadreDeDeuxFaces(ctx, a, b);
     const zoneMoitie = zoneDeLaFace({ haut: cadre.haut, bas: cadre.milieu + 4 }, false);
     const e = [a, b].map((f) => {
-      const len = wallFace(f.wall, wallQuads(ctx.walls).get(f.wall.id), f.cote).len;
+      const len = wallFace(f.wall, wallQuads(ctxDeLaFace(ctx, f).walls).get(f.wall.id), f.cote).len;
       return echelleElevation(zoneMoitie.w, zoneMoitie.h, len, f.wall.height);
     });
     const pire = e[0].ratio >= e[1].ratio ? e[0] : e[1];
@@ -11014,7 +11071,7 @@ function planifierUnNiveau(
       intitule: `Élévation — ${titre}`,
       partie: ELEC,
       pieces: nomDeLaPiece(a) ? [nomDeLaPiece(a)] : [],
-      fabriquer: (n) => elevationPage(ctx, n, a.wall, cliches, a.cote, titre),
+      fabriquer: (n) => elevationPage(ctxDeLaFace(ctx, a), n, a.wall, cliches, a.cote, titre),
       // Une photo compte par ce que la page en écrit : son nom, sa taille,
       // sa cote — pas ses octets, qui vont au document, pas à la page.
       depend: {

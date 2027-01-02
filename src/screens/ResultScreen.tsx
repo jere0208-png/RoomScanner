@@ -92,16 +92,20 @@ import {
   type CadreEcran,
   type SalleCible,
 } from '../geometry/lacher';
+import { perceeDans } from '../geometry/apresLeGeste';
+import { combienDeMurs, dUnSeulTenant, longueurDuMur, murEntier, pieceTouchee, surSonMorceau, unMorceau, type MurEntier } from '../geometry/murEntier';
 import type { Pt } from '../geometry/floorplan';
 import {
   copieDOuverture,
   hauteurMaxDe,
   largeurMaxDe,
   largeursPossibles,
+  conseilDeLaPorte,
   largeursProposees,
+  MOT_DEHORS,
+  piecesOuvertes,
   motDeLaPlace,
   motDuDeplacement,
-  motDuLogement,
   motDuMaximum,
   ouvertureMesuree,
   placeDeLaPose,
@@ -705,11 +709,9 @@ export function ResultScreen() {
   const resizeObject = useScanStore((s) => s.resizeObject);
   const setRoomName = useScanStore((s) => s.setRoomName);
   const setRoomHeight = useScanStore((s) => s.setRoomHeight);
-  const setWallHeight = useScanStore((s) => s.setWallHeight);
   const setObjectHeight = useScanStore((s) => s.setObjectHeight);
   const mergeRooms = useScanStore((s) => s.mergeRooms);
   const splitRoom = useScanStore((s) => s.splitRoom);
-  const removeWall = useScanStore((s) => s.removeWall);
   const undo = useScanStore((s) => s.undo);
   const canUndo = useScanStore((s) => s.canUndo);
   const canRedo = useScanStore((s) => s.canRedo);
@@ -1718,6 +1720,7 @@ export function ResultScreen() {
     wallId: string;
     t0: number;
     t1: number;
+    longueur: number;
   } | null>(null);
   /**
    * Le calque PLAFOND : points lumineux, détecteurs, caméras, VMC.
@@ -2054,7 +2057,7 @@ export function ResultScreen() {
     mur voyage donc dans une référence, qui, elle, ne se vide pas en route.
   */
   const derriereUnMeuble = useRef(false);
-  const murAPercer = useRef<{ id: string; ici?: [number, number] } | null>(null);
+  const murAPercer = useRef<{ id: string; ici?: [number, number]; vuDe?: string | null } | null>(null);
   const [choixOuverture, setChoixOuverture] = useState(false);
   /*
     LA MENUISERIE DONT ON CHANGE LA NATURE.
@@ -2227,7 +2230,18 @@ export function ResultScreen() {
    */
   const [barMode, setBarMode] = useState(false);
   const swap = useRef(new Animated.Value(1)).current;
-  const [selectedWallId, setSelectedWallId] = useState<string | null>(null);
+  /*
+    LE MUR CHOISI, ET LA PIÈCE D'OÙ ON L'A TOUCHÉ : il va d'un angle de cette
+    pièce à l'autre (voir `murEntier`). `partieDe` : on a demandé « Une partie »
+    de ce mur-là ; l'appui en choisit un bout, jusqu'à ce qu'on prenne autre chose.
+  */
+  const [murPris, setMurPris] = useState<{ id: string; vuDe: string | null } | null>(null);
+  const [partieDe, setPartieDe] = useState<{ id: string; vuDe: string | null } | null>(null);
+  const selectedWallId = murPris?.id ?? null;
+  const setSelectedWallId = useCallback((id: string | null, vuDe: string | null = null) => {
+    setMurPris(id ? { id, vuDe } : null);
+    if (id) setPartieDe(null);
+  }, []);
   const [selectedOpeningId, setSelectedOpeningId] = useState<string | null>(null);
   /**
    * UN SEUL OBJET SÉLECTIONNÉ À LA FOIS.
@@ -2275,6 +2289,7 @@ export function ResultScreen() {
       if (garde && garde !== 'piece' && garde !== 'mur' && garde !== 'retour') setTiroir(false);
       if (garde !== 'note') setSelNote(null);
       if (garde !== 'mur') setSelectedWallId(null);
+      if (garde !== 'mur' && garde !== 'retour') setPartieDe(null);
       if (garde !== 'meuble') {
         setSelectedObjectId(null);
         // Choisir autre chose qu'un meuble referme la sélection multiple.
@@ -2290,7 +2305,7 @@ export function ResultScreen() {
         setSelRow(null);
       }
     },
-    [fermerPiecesNeuves],
+    [fermerPiecesNeuves, setSelectedWallId],
   );
   /*
     CE QU'ON FAIT D'UN MUR — les gestes de l'ancienne barre flottante, que le
@@ -2305,15 +2320,15 @@ export function ResultScreen() {
     return true;
   };
   /** Le mur choisi devient un garde-corps ; le reste du balcon se propose, d'un appui. */
-  const poserUnGardeCorps = (id: string) => {
+  const poserUnGardeCorps = (id: string, ids: readonly string[] = [id]) => {
     const plan = useScanStore.getState();
     const mur = plan.walls.find((w) => w.id === id);
     if (!mur) return;
-    if (estOccupe(mur, plan.openings, plan.fixtures)) {
+    if (plan.walls.some((w) => ids.includes(w.id) && estOccupe(w, plan.openings, plan.fixtures))) {
       alerte('Ce mur est occupé', 'Retirez d’abord sa porte, sa fenêtre ou ses prises.');
       return;
     }
-    plan.setNatureMur(id, 'gardecorps');
+    plan.surChaqueMorceau(ids, `nature:${id}`, (st, un) => st.setNatureMur(un, 'gardecorps'));
     haptic('succes');
     const apres = useScanStore.getState();
     const autres = apres.rooms
@@ -2348,10 +2363,10 @@ export function ResultScreen() {
       ...(autres.length > 0 ? { action: { label: 'Partout', faire: () => st.setVolet(autres.map((x) => x.id), genre) } } : {}),
     });
   };
-  const percerLeMur = (wallId: string, ici?: [number, number]) => {
+  const percerLeMur = (wallId: string, ici?: [number, number], vuDe?: string | null) => {
     if (refuseLeGardeCorps(wallId)) return;
     // On demande CE QU'ON PERCE avant de percer : voir `ChoixOuverture`.
-    murAPercer.current = { id: wallId, ici };
+    murAPercer.current = { id: wallId, ici, vuDe };
     setChoixOuverture(true);
   };
   const [renaming, setRenaming] = useState(false);
@@ -2362,6 +2377,9 @@ export function ResultScreen() {
   const [elecOpen, setElecOpen] = useState(false);
   const [elecView, setElecView] = useState<'catalogue' | 'mur'>('catalogue');
   const [elecWallId, setElecWallId] = useState<string | null>(null);
+  /** La pièce d'où l'on regarde ce mur de face, et si l'on n'en veut qu'une partie. */
+  const [elecVuDe, setElecVuDe] = useState<string | null>(null);
+  const [elecPartie, setElecPartie] = useState(false);
   const [elecSel, setElecSel] = useState<string | null>(null);
   // Appareil choisi alors qu'aucun mur n'etait designe : on attend l'appui.
   const [pendingKind, setPendingKind] = useState<FixtureKind | null>(null);
@@ -2397,7 +2415,7 @@ export function ResultScreen() {
     filDuTrace.vider();
     setTrace({ coins: [], accroches: [], aimant: true, epaisseur: WALL_T });
     haptic('leger');
-  }, [filDuTrace, setTrace, setEditMode]);
+  }, [filDuTrace, setTrace, setEditMode, setSelectedWallId]);
   /** Sortir du mode : rien n'est perdu, ce qui est tracé se pose. */
   const terminerLeTrace = useCallback(() => {
     poserLeTraceCourant(false);
@@ -2668,7 +2686,7 @@ export function ResultScreen() {
     Le mur dont on choisit la teinte (et le côté, la pièce qu'il regarde),
     le meuble dont on choisit la couleur.
   */
-  const [murAPeindre, setMurAPeindre] = useState<{ roomId: string; wallId: string } | null>(null);
+  const [murAPeindre, setMurAPeindre] = useState<{ roomId: string; wallId: string; ids: string[] } | null>(null);
   const [meubleATeinter, setMeubleATeinter] = useState<string | null>(null);
   /** On vient de choisir une crédence, une tête de lit : la fiche est la sienne, pas celle du meuble qui la porte. */
   const [habillage, setHabillage] = useState<{ id: string; quoi: Habillage } | null>(null);
@@ -3184,7 +3202,8 @@ export function ResultScreen() {
           habitable: habitable.pieces.find((x) => x.roomId === p.roomId)?.habitable ?? null,
           perimeter: pts.length > 0 ? tour : null,
           height: hauteurDeLaPiece(p),
-          walls: p.walls.length,
+          // Ceux qu'on voit : une pièce accolée derrière n'en fait pas deux.
+          walls: combienDeMurs(walls, parts, p),
           // La même surface murale qu'au PDF et à l'écran.
           mursNets: mursNetsDeLaPiece(p, openings),
         };
@@ -3281,7 +3300,7 @@ export function ResultScreen() {
     dernierMeuble.current = null;
     // Le plan qu'on relit est fini : plus un mur en tirets.
     fermerPiecesNeuves();
-  }, [fermerPiecesNeuves]);
+  }, [fermerPiecesNeuves, setSelectedWallId]);
 
   /** Le plan tel qu'il est à l'écran, quand on le connaît. */
   const planVu = (): PlanALEcran | null => {
@@ -3769,7 +3788,7 @@ export function ResultScreen() {
       numeric: true,
       /* Les cotes du commerce, à toucher plutôt qu'à taper — et celles de
          SON modèle : une porte double ne fait pas 63. */
-      choix: large ? pastillesDeLargeur(largeursProposees(o, walls, openings, courantes)) : pastilles(choix, 'cm'),
+      choix: large ? pastillesDeLargeur(largeursProposees(o, walls, openings, courantes, rooms)) : pastilles(choix, 'cm'),
       verifier: verifierCentimetres(large ? 'Largeur' : 'Hauteur', BORNES_MENUISERIE.min, BORNES_MENUISERIE.max),
       onSubmit: (t) => {
         const v = lireCentimetres(t);
@@ -3782,22 +3801,47 @@ export function ResultScreen() {
   };
 
   /**
-   * CE QUE LE MUR N'A PAS PERMIS, DIT EN CLAIR — relevé du patron : il
-   * demandait plus large, rien ne bougeait, et l'app se taisait. Une porte qui
-   * glisse sans la place de se ranger est posée quand même : on propose celle
-   * qui bat.
+   * CE QUE LE MUR N'A PAS PERMIS, ET CE QUE L'APP A ADAPTÉ, DITS EN CLAIR —
+   * relevé du patron : il demandait plus large, rien ne bougeait, et l'app se
+   * taisait. Une porte qui glisse se range d'elle-même ; quand le mur ne le
+   * permet nulle part, on propose ce qui marche ici, d'un appui.
    */
-  const direLaPlace = (id: string, mot: string | null) => {
+  /** `neuve` : son modèle vient de changer, et l'on dit aussi ce que ce mur demande (porteur, façade) ; une fois, pas à chaque geste. */
+  const direLaPlace = (id: string, mot: string | null, cible?: Pt, neuve = false) => {
     const st = useScanStore.getState();
     const o = st.openings.find((x) => x.id === id);
-    if (mot) return astuce(mot, { icone: 'ouvertures', famille: 'place' });
-    const logement = o ? motDuLogement(o, st.walls, st.openings) : null;
-    if (!logement) return;
-    astuce(logement, {
-      icone: 'ouvertures',
-      famille: 'place',
-      action: { label: 'Porte qui bat', faire: () => useScanStore.getState().setModeleOuverture(id, aDeuxVantaux(o!) ? 'double' : 'porte') },
-    });
+    const { adaptee } = st;
+    if (adaptee) useScanStore.setState({ adaptee: null });
+    // Ce qu'on disait du geste d'avant ne vaut plus ; « Annulé : … » remplace aussi ces mots-ci (« La mettre là » restait, la porte revenue).
+    useAstuce.getState().retirer('historique');
+    const dire = (quoi: string, action?: { label: string; faire: () => void }) => astuce(quoi, { icone: 'ouvertures', famille: 'historique', ...(action ? { action } : {}) });
+    if (mot === MOT_DEHORS && cible)
+      return dire(mot, {
+        label: 'La mettre là',
+        faire: () => {
+          const suite = useScanStore.getState().deplacerOuverture(id, cible, true);
+          direLaPlace(id, suite);
+        },
+      });
+    if (adaptee?.id === id) return dire(adaptee.mot, adaptee.rienDeFait ? undefined : { label: 'Annuler', faire: () => useScanStore.getState().undo() });
+    if (mot) return dire(mot);
+    const conseil = o ? conseilDeLaPorte(o, st.walls, st.openings, st.rooms) : null;
+    if (!o || !conseil || !(neuve || conseil.manque)) return;
+    const { modele, epaissir } = conseil;
+    dire(
+      conseil.mot,
+      epaissir
+        ? { label: 'Épaissir le mur', faire: () => useScanStore.getState().epaissirPourLeCaisson(epaissir) }
+        : modele
+          ? {
+              label: modele === 'coulissante' ? 'Coulissante' : 'Porte qui bat',
+              faire: () => {
+                useScanStore.getState().setModeleOuverture(id, modele);
+                direLaPlace(id, null, undefined, true);
+              },
+            }
+          : undefined,
+    );
   };
 
   /**
@@ -3843,17 +3887,6 @@ export function ResultScreen() {
 
   const selectedWall = walls.find((w) => w.id === selectedWallId) ?? null;
   /*
-    LE MUR CONTRE LEQUEL S'ACCOLE UNE PIÈCE — contrôle du 30/12 : sur un mur
-    percé, l'appui prend un BOUT, et la pièce demandée « contre ce mur »
-    partait à côté du plan. Un bout désigne son mur entier.
-  */
-  const murChoisi =
-    selectedWallId ?? walls.find((w) => w.id === pier?.wallId && niveauDe(w) === niveauCourant)?.id ?? null;
-  // Une cloison entre deux pièces n'a pas de côté libre : la feuille promettait
-  // « contre le mur choisi » et la pièce partait à l'autre bout du logement.
-  const cloisonChoisie = !!murChoisi && rooms.filter((r) => r.wallIds?.includes(murChoisi)).length > 1;
-  const murDAppui = cloisonChoisie ? null : murChoisi;
-  /*
     LE DÉCOUPAGE EN PIÈCES SE MÉMOÏSE — et pas seulement pour lui-même.
 
     Il était appelé nu, à chaque rendu de l'écran. C'est déjà du travail
@@ -3864,6 +3897,33 @@ export function ResultScreen() {
     doigt déplaçait un meuble.
   */
   const parts = useMemo(() => roomParts(walls, rooms), [walls, rooms]);
+  /** Le mur dont on veut « Une partie ». */
+  const partieDuMur = useMemo(
+    () => (partieDe ? murEntier(walls, parts, partieDe.id, partieDe.vuDe) : null),
+    [walls, parts, partieDe],
+  );
+  /** LE MUR CHOISI, D'UN ANGLE À L'AUTRE : tout ce que la carte dit et fait passe par lui. Ou le bout demandé exprès. */
+  const murTenu = useMemo(() => {
+    const e = murPris && murEntier(walls, parts, murPris.id, murPris.vuDe);
+    const w = e && walls.find((x) => x.id === e.mur.id);
+    return e && w && partieDuMur?.ids.includes(w.id) ? unMorceau(w, e.cote, e.piece) : e;
+  }, [walls, parts, murPris, partieDuMur]);
+  /*
+    LE MUR CONTRE LEQUEL S'ACCOLE UNE PIÈCE — contrôle du 30/12 : sur un mur
+    percé, l'appui prend un BOUT, et la pièce demandée « contre ce mur »
+    partait à côté du plan. Un bout désigne son mur entier.
+  */
+  const murChoisi = useMemo(() => {
+    const tenu = selectedWallId ?? walls.find((w) => w.id === pier?.wallId && niveauDe(w) === niveauCourant)?.id ?? null;
+    if (!murTenu || murTenu.ids.length < 2) return tenu;
+    // Une pièce tient déjà derrière une partie de ce mur : la suivante va contre le plus long bout libre.
+    const libres = murTenu.morceaux.filter((m) => rooms.filter((r) => r.wallIds?.includes(m.id)).length < 2);
+    return [...libres].sort((p, q) => q.a - q.de - (p.a - p.de))[0]?.id ?? tenu;
+  }, [selectedWallId, walls, pier, niveauCourant, murTenu, rooms]);
+  // Une cloison entre deux pièces n'a pas de côté libre : la feuille promettait
+  // « contre le mur choisi » et la pièce partait à l'autre bout du logement.
+  const cloisonChoisie = !!murChoisi && rooms.filter((r) => r.wallIds?.includes(murChoisi)).length > 1;
+  const murDAppui = cloisonChoisie ? null : murChoisi;
   const solsDesPieces = useMemo(() => parts.map((p) => p.surface?.pts ?? []).filter((pts) => pts.length >= 3), [parts]);
   // Dit une fois qu'elle se prépare, une fois qu'elle est là ; la visite, par-dessus, parle pour elle-même.
   const annoncee = useRef(false);
@@ -4745,9 +4805,10 @@ export function ResultScreen() {
   const alertesDePlan = useMemo(
     () =>
       issues.filter(
-        (i) => i.severity === 'alerte' && !i.key.startsWith('e'),
+        // Un mur qu'on est en train de tracer n'est pas un bout de mur isolé.
+        (i) => i.severity === 'alerte' && !i.key.startsWith('e') && !(trace && (i.code === 'murCourt' || i.code === 'murIsole')),
       ).length,
-    [issues],
+    [issues, trace],
   );
 
   /*
@@ -4898,6 +4959,7 @@ export function ResultScreen() {
     }
     fenetresDAvant.current = { menu, prompt, laser };
   }, [
+    setSelectedWallId,
     walls, openings, objects, rooms, parts, ceiling, fixtures, modeElec, notes, mesuresDuNiveau, photos, toutLAppareillage, tousLesMurs,
     selectedWallId, selectedOpeningId, coteOuverture, selectedObjectId, meubleATeinter, remplacant, selectedRoomId,
     coupePiece, murAPeindre, selCeiling, selRow, pendingLink, selNote, noteADeplacer, selMesure, photoVue, elecSel,
@@ -5390,7 +5452,7 @@ export function ResultScreen() {
       title: auNu ? 'Largeur intérieure (gauche-droite)' : 'Largeur de la pièce (gauche-droite)',
       // Accolée, elle s'appuie sur ses voisines, pas toujours sur ce coin-là.
       subtitle: accolee
-        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines ne changent\u00A0pas.`
+        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines se décalent.`
         : auNu
           ? 'De mur à mur. Le coin haut-gauche reste.'
           : 'Le coin haut-gauche ne bouge pas.',
@@ -5480,7 +5542,10 @@ export function ResultScreen() {
     // L'appareil va sous le doigt : un point se vise comme un trumeau sans largeur.
     const retour = vise ? { wallId, t0: vise.t, t1: vise.t } : pier;
     if (refuseLeGardeCorps(wallId)) return;
-    const id = addFixture(kind, wallId, cibleDuRetour(wallId, retour, cote), cote);
+    // Au milieu du mur entier, pas au milieu du bout qui touche la pièce d'à côté.
+    const id = vise || pier
+      ? addFixture(kind, wallId, cibleDuRetour(wallId, retour, cote), cote)
+      : useScanStore.getState().surLeMur(wallId, cote && piece, (st) => st.addFixture(kind, wallId, undefined, cote));
     setPendingKind(null);
     if (!id) return;
     // Rangé à côté d'un autre, sous une plaque commune : la main le sent,
@@ -5491,9 +5556,10 @@ export function ResultScreen() {
     if (height !== undefined) {
       const pose = useScanStore.getState().fixtures.find((f) => f.id === id);
       if (pose) moveFixture(id, pose.along, height);
-      useScanStore.getState().rangerLAppareil(id);
+      useScanStore.getState().surLeMur(wallId, cote && piece, (st) => st.rangerLAppareil(id));
     }
     setElecWallId(wallId);
+    setElecVuDe(piece ?? null);
     setElecSel(id);
     setElecView('mur');
     setElecOpen(true);
@@ -5515,7 +5581,7 @@ export function ResultScreen() {
    * fractions de l'axe à la longueur de la face décalerait le retour de
    * quelques centimètres — presque une largeur de plaque.
    */
-  const cibleDuRetour = (wallId: string, retour = pier, cote?: 1 | -1): number | undefined => {
+  const cibleDuRetour = (wallId: string, retour: { wallId: string; t0: number; t1: number } | null = pier, cote?: 1 | -1): number | undefined => {
     if (!retour || retour.wallId !== wallId) return undefined;
     const w = walls.find((x) => x.id === wallId);
     if (!w) return undefined;
@@ -5529,6 +5595,8 @@ export function ResultScreen() {
     seulGeste('mur');
     const mur = tab === '2d' ? selectedWallId ?? pier?.wallId ?? null : null;
     setElecWallId(mur);
+    setElecVuDe(murTenu?.piece ?? partieDuMur?.piece ?? null);
+    setElecPartie(!!partieDuMur);
     setElecSel(null);
     // Un mur désigné : sa page s'ouvre, et ses appareils sont dans son
     // dock. Sans mur, le catalogue d'abord, puis l'appui sur le plan.
@@ -5566,8 +5634,9 @@ export function ResultScreen() {
       et le bouton rouvrait l'appareil sans rien en dire. La même que derrière
       « De face » : la dernière de cette face-là, sinon la dernière du mur.
     */
-    const siennes = photos.filter((p) => p.wallId === wallId);
-    const cote = interiorSide(w, walls, rooms);
+    const entier = murTenu?.mur.id === wallId ? murTenu : murEntier(walls, parts, wallId);
+    const siennes = (entier ? dUnSeulTenant({ walls, photos }, entier).photos : photos).filter((p) => p.wallId === wallId);
+    const cote = entier?.piece ? entier.cote : interiorSide(w, walls, rooms);
     const deFace = siennes.filter((p) => p.side === undefined || p.side === cote);
     const derniere = (deFace.length > 0 ? deFace : siennes).sort((p, q) => q.at - p.at)[0];
     if (derniere) setPhotoVue(derniere.id);
@@ -5580,7 +5649,10 @@ export function ResultScreen() {
     if (!w) return undefined;
     const prise = await prendreUnePhoto(() => RoomScan.takePhoto());
     if (!prise) return undefined;
-    const id = useScanStore.getState().addPhoto(wallId, segLength(w) / 2, prise.path, prise.asset);
+    const entier = murTenu?.mur.id === wallId ? murTenu : null;
+    const id = entier && entier.ids.length > 1
+      ? useScanStore.getState().surLeMur(wallId, entier.piece, (st) => st.addPhoto(wallId, segLength(entier.mur) / 2, prise.path, prise.asset))
+      : useScanStore.getState().addPhoto(wallId, segLength(w) / 2, prise.path, prise.asset);
     haptic('succes');
     // Refus ou accès limité aux Photos : on le dit (une fois), au lieu de
     // laisser croire que la photo est dans l'album « EchoPlan ».
@@ -5597,9 +5669,13 @@ export function ResultScreen() {
    * ouvertures et ses meubles, sans les outils d'appareillage (voir
    * `WallElevation`) — et rien n'y est tenu d'avance.
    */
-  const openWallElevation = (wallId: string) => {
+  const openWallElevation = (wallId: string, e: MurEntier | null = null) => {
+    const [vuDe, partie] = [e?.piece ?? partieDuMur?.piece ?? null, !!partieDuMur];
+    const siens = e?.ids ?? [wallId];
     setElecWallId(wallId);
-    setElecSel(modeElec ? fixtures.find((f) => f.wallId === wallId)?.id ?? null : null);
+    setElecVuDe(vuDe);
+    setElecPartie(partie);
+    setElecSel(modeElec ? fixtures.find((f) => siens.includes(f.wallId))?.id ?? null : null);
     setElecView('mur');
     setElecOpen(true);
   };
@@ -5633,9 +5709,13 @@ export function ResultScreen() {
     const dessous = la.filter((w) => w.type === 'wall' && niveauDe(w) === niveauDe(avant)).sort((p, q) => loin(p) - loin(q))[0];
     setSelectedWallId(dessous?.id ?? null);
   };
-  const promptLength = (wallId: string) => {
-    const w = walls.find((x) => x.id === wallId);
-    if (!w) return;
+  /** Celle qu'on lit dans la carte : d'un angle de la pièce à l'autre, ou ce bout-ci s'il a été demandé exprès. */
+  const coterLEntier = (e: MurEntier, v: number) => {
+    if (e.ids.length > 1) useScanStore.getState().coterLeMurEntier(e.mur.id, v, e.piece);
+    else coterLeMur(e.mur.id, longueurCotee(walls, e.mur, parts) + v - longueurDuMur(walls, e, parts), !!e.mur.auNu);
+  };
+  const promptLength = (e: MurEntier) => {
+    const w = e.mur;
     // Un mur dessiné se cote de nu à nu, comme au mètre.
     const auNu = !!w.auNu;
     /*
@@ -5646,9 +5726,9 @@ export function ResultScreen() {
       le côté de ce contour), et sur un trait relevé d'un seul côté (le
       trait est la face) ; à l'axe sinon.
     */
-    const cote = longueurCotee(walls, w, parts);
+    const cote = longueurDuMur(walls, e, parts);
     const traitSurLaFace = w.type === 'wall' && !w.auNu && !w.deuxFaces;
-    const auNuDUnePiece = parts.some((p) => !!p.surface?.nu && p.walls.some((x) => x.id === w.id));
+    const auNuDUnePiece = parts.some((p) => !!p.surface?.nu && p.walls.some((x) => e.ids.includes(x.id)));
     const interieure = auNu || traitSurLaFace || auNuDUnePiece;
     // Le bout que `setWallLength` laisse en place, nommé où on le voit.
     const couche = Math.abs(w.b.x - w.a.x) >= Math.abs(w.b.z - w.a.z);
@@ -5664,7 +5744,7 @@ export function ResultScreen() {
       verifier: verifierMetres('Longueur', BORNES_MUR),
       onSubmit: (t) => {
         const v = lireMetres(t, BORNES_MUR);
-        if (v !== null && v > 0) coterLeMur(wallId, v, auNu);
+        if (v !== null && v > 0) coterLEntier(e, v);
       },
     });
   };
@@ -5683,9 +5763,9 @@ export function ResultScreen() {
    * sur le plan (relevé du patron : « une croix de suppression à côté du
    * bouton de rotation, pour gagner du temps »).
    */
-  const retirerLeMur = (wallId: string) => {
+  const retirerLeMur = (ids: readonly string[]) => {
     const avant = useScanStore.getState();
-    removeWall(wallId);
+    avant.surChaqueMorceau(ids, `retirer:${ids[0]}`, (st, id) => st.removeWall(id));
     setSelectedWallId(null);
     // Pas de question (demande du patron : alléger) : le mur revient d'un
     // appui. Revue « Paul » : ce qui part avec lui se dit, tout de suite.
@@ -5697,7 +5777,8 @@ export function ResultScreen() {
     ]
       .filter(([n]) => n > 0)
       .map(([n, mot]) => pluriel(n, mot));
-    direRetire(partis.length > 0 ? `Mur retiré, avec ${partis.join(' et ')}.` : 'Mur retiré.');
+    const quoi = partieDuMur && ids.length < partieDuMur.ids.length ? 'Partie de mur retirée' : 'Mur retiré';
+    direRetire(partis.length > 0 ? `${quoi}, avec ${partis.join(' et ')}.` : `${quoi}.`);
   };
 
   /** « … retiré · Annuler » : à l'écran et à VoiceOver ; le dernier remplace le précédent. */
@@ -5711,8 +5792,8 @@ export function ResultScreen() {
     annoncer(`${texte} Annuler disponible.`);
   };
 
-  const promptWallHeight = (wallId: string) => {
-    const w = walls.find((x) => x.id === wallId);
+  const promptWallHeight = (ids: readonly string[]) => {
+    const w = walls.find((x) => x.id === ids[0]);
     if (!w) return;
     setPrompt({
       title: 'Hauteur du mur',
@@ -5725,7 +5806,7 @@ export function ResultScreen() {
       verifier: verifierMetres('Hauteur', BORNES_HAUTEUR),
       onSubmit: (t) => {
         const v = lireMetres(t, BORNES_HAUTEUR);
-        if (v !== null && v > 0) setWallHeight(wallId, v);
+        if (v !== null && v > 0) useScanStore.getState().surChaqueMorceau(ids, `hauteur:${ids[0]}`, (st, id) => st.setWallHeight(id, v));
       },
     });
   };
@@ -5770,6 +5851,21 @@ export function ResultScreen() {
       (editMode && !!selectedOpening) ||
       (editMode && !selectedObject && !selectedOpening && !!selectedWall) ||
       (editMode && !selectedObject && !selectedOpening && !selectedWall && !!pier));
+  /** Ce que la carte du mur lit : ses traits, s'il n'est qu'une partie, les pièces qu'il borde, et le même mur vu de l'une d'elles. */
+  const sesTraits = murTenu ? murTenu.ids.flatMap((id) => walls.filter((w) => w.id === id)) : [];
+  const enPartie = !!partieDuMur;
+  const cotesDuTenu = murTenu ? parts.filter((p) => p.walls.some((w) => murTenu.ids.includes(w.id))) : [];
+  const dAussiLong = (piece: { roomId: string; walls: WallSeg[] }) => {
+    const la = piece.walls.find((w) => w.id === selectedWallId) ?? piece.walls.find((w) => murTenu?.ids.includes(w.id))!;
+    const e = enPartie ? null : murEntier(walls, parts, la.id, piece.roomId);
+    return { wallId: la.id, ids: e?.ids ?? [la.id] };
+  };
+  /** Le mur d'où part la cloison neuve se mesure d'un angle à l'autre. */
+  const mursDeLaPose = useMemo(() => {
+    const hote = murNeuf?.genre === 't' ? walls.find((w) => w.id === murNeuf.wallId) : undefined;
+    const e = hote && murEntier(walls, parts, hote.id, pieceTouchee(hote, murNeuf!.b, parts));
+    return e ? dUnSeulTenant({ walls }, e).walls : walls;
+  }, [murNeuf, walls, parts]);
   /*
     LE SENS D'OUVERTURE — deux gestes, deux questions.
 
@@ -5782,6 +5878,7 @@ export function ResultScreen() {
     const retourner = (quoi: 'pivot' | 'sens') => () => {
       useScanStore.getState().flipBattant(o.id, quoi);
       haptic('succes');
+      direLaPlace(o.id, null);
     };
     return [
       // À deux vantaux, chacun a son côté : rien à choisir.
@@ -5878,7 +5975,8 @@ export function ResultScreen() {
           <PlanViergePage
             onLogement={(cle) => {
               haptic('succes');
-              useScanStore.getState().ouvrirLogement(cle);
+              if (cle === 'exemple') useScanStore.getState().creerLExemple();
+              else useScanStore.getState().ouvrirLogement(cle);
               // En maquette, le plan restant à l'écran tant qu'elle se prépare.
               useScanStore.setState({ gesteDOuverture: '3d' });
             }}
@@ -6747,7 +6845,7 @@ export function ResultScreen() {
                       // Un mur déjà choisi offre aussi ses deux poses en T.
                       const choix = [
                         ...posesDeMur(murs, 1),
-                        ...(selectedWall ? posesEnT(selectedWall) : []),
+                        ...(murTenu ? posesEnT(murTenu.mur) : []),
                       ];
                       setEditMode(true);
                       if (choix.length > 0) {
@@ -7195,12 +7293,20 @@ export function ResultScreen() {
             }}
             showObjectDims={objDims}
             selectedWallId={selectedWallId}
-            onDeleteWall={retirerLeMur}
-            onSelectWall={(id) => {
+            murTenu={murTenu}
+            partieDe={partieDuMur}
+            onDeleteWall={(id) => retirerLeMur(murTenu?.ids ?? [id])}
+            onSelectWall={(id, vuDe, partie) => {
               if (id) ouvrirAuToucher(id);
               seuleSelection('mur');
+              if (partie) {
+                if (id) effacerRetour();
+                setMurPris(id ? { id, vuDe: vuDe ?? null } : null);
+                return;
+              }
+              setPartieDe(null);
               if (id) effacerRetour();
-              setSelectedWallId(id);
+              setSelectedWallId(id, vuDe);
               /**
                * TOUCHER UN MUR NE FAIT QUE LE CHOISIR.
                *
@@ -8907,7 +9013,7 @@ export function ResultScreen() {
                   : pendingCeiling
                   ? 'une pièce'
                   : pier
-                  ? 'ce retour'
+                  ? 'cette partie du mur'
                   : null
               }
               onCancel={() => {
@@ -9005,7 +9111,7 @@ export function ResultScreen() {
                       onPress: () => {
                         setModeleOuverture(selectedOpening.id, glisse(selectedOpening) ? 'double' : 'coulissante');
                         haptic('leger');
-                        direLaPlace(selectedOpening.id, null);
+                        direLaPlace(selectedOpening.id, null, undefined, true);
                       },
                     },
                   ]
@@ -9240,9 +9346,14 @@ export function ResultScreen() {
                 ghost: true,
                 danger: true,
                 onPress: () => {
+                  const avant = piecesOuvertes(walls, openings, rooms);
                   removeOpening(selectedOpening.id);
                   setSelectedOpeningId(null);
                   haptic('succes');
+                  // Une pièce où l'on n'entre plus : on la retire quand même, et on le dit.
+                  const reste = piecesOuvertes(walls, useScanStore.getState().openings, rooms);
+                  const perdue = rooms.find((p) => avant.has(p.id) && !reste.has(p.id));
+                  if (perdue) astuce(`${perdue.name || 'La pièce'} : plus aucune porte.`, { icone: 'ouvertures', famille: 'historique', action: { label: 'La remettre', faire: () => useScanStore.getState().undo() } });
                 },
               },
             ]}
@@ -9253,9 +9364,9 @@ export function ResultScreen() {
             sa hauteur sous plafond, et de quoi les changer. En haut, le
             bandeau mangeait le dessin qu'on est en train de regarder. */}
         {/* Pas pendant la pose au plafond : deux bandeaux pour un geste (revue « Nadia »). */}
-        {vue === '2d' && !tiroir && !selectedObject && !selectedOpening && !selCeiling && editMode && selectedWall && !capturing && (
+        {vue === '2d' && !tiroir && !selectedObject && !selectedOpening && !selCeiling && editMode && selectedWall && murTenu && !capturing && (
           <StripBar
-            key={selectedWall.id}
+            key={`${murTenu.ids.join(' ')} ${murTenu.piece}`}
             styles={stylesBarres}
             icone={SOLAIRES.murs}
             /*
@@ -9269,18 +9380,22 @@ export function ResultScreen() {
               lit en entier.
             */
             /* La cote du plan : au nu pour un mur dessiné (revues « Sophie » et « Karim »). */
-            strong={`${fr(longueurCotee(walls, selectedWall, parts), 2)} × ${fr(
-              hauteurVisible(selectedWall),
+            strong={`${fr(longueurDuMur(walls, murTenu, parts), 2)} × ${fr(
+              Math.max(...sesTraits.map(hauteurVisible)),
               2,
             )} m`}
             enDirect={(plan) => {
+              const la = enPartie ? null : murEntier(plan.tous, plan.parts, selectedWall.id, murTenu.piece);
               const w = plan.tous.find((x) => x.id === selectedWall.id) ?? selectedWall;
-              return `${fr(longueurCotee(plan.tous, w, plan.parts), 2)} × ${fr(hauteurVisible(w), 2)} m`;
+              const e = la ?? unMorceau(w, murTenu.cote, murTenu.piece);
+              return `${fr(longueurDuMur(plan.tous, e, plan.parts), 2)} × ${fr(Math.max(...plan.tous.filter((x) => e.ids.includes(x.id)).map(hauteurVisible)), 2)} m`;
             }}
-            note={`${(() => {
-              const n = natureDe(selectedWall);
-              return n ? `${natureCourte(n)}${estDevinee(selectedWall) ? ' (devinée)' : ''}` : 'mur';
-            })()}${estGardeCorps(selectedWall) ? '' : ` · ${Math.round(epaisseurDe(selectedWall) * 100)} cm`}`}
+            note={`${enPartie ? 'une partie · ' : ''}${(() => {
+              // Un même mur, de deux types ou de deux épaisseurs : on dit les deux.
+              const types = new Set(sesTraits.map((w) => `${natureDe(w) ? natureCourte(natureDe(w)!) : 'mur'}${estDevinee(w) ? ' (devinée)' : ''}`));
+              const cm = new Set(sesTraits.map((w) => Math.round(epaisseurDe(w) * 100)));
+              return `${[...types].join(' et ')}${estGardeCorps(selectedWall) ? '' : ` · ${[...cm].join(' et ')} cm`}`;
+            })()}`}
             onFermer={fermerLaCarte}
             actions={[
               /*
@@ -9311,7 +9426,7 @@ export function ResultScreen() {
                 // La cote du meuble et de la pièce : un crayon se lisait « écrire ».
                 icone: ICONE_MESURES,
                 sansMot: true,
-                onPress: () => promptLength(selectedWall.id),
+                onPress: () => promptLength(murTenu),
               },
               /*
                 LE LASER, À CÔTÉ DU CLAVIER.
@@ -9332,8 +9447,8 @@ export function ResultScreen() {
                       onPress: () =>
                         setLaser({
                           nom: 'ce mur',
-                          actuelle: longueurCotee(walls, selectedWall, parts),
-                          appliquer: (m: number) => coterLeMur(selectedWall.id, m, !!selectedWall.auNu),
+                          actuelle: longueurDuMur(walls, murTenu, parts),
+                          appliquer: (m: number) => coterLEntier(murTenu, m),
                         }),
                     },
                   ]
@@ -9345,7 +9460,7 @@ export function ResultScreen() {
                 mot: 'Porte,\nfenêtre',
                 icone: SOLAIRES.ouvertures,
                 sansMot: true,
-                onPress: () => percerLeMur(selectedWall.id),
+                onPress: () => percerLeMur(selectedWall.id, enPartie ? [0, 1] : undefined, murTenu.piece),
               }]),
               /*
                 DÉTACHER — pour allonger un retour sans emmener son voisin.
@@ -9379,7 +9494,8 @@ export function ResultScreen() {
                       label: `${ep.mot} · ${Math.round(ep.m * 100)} cm`,
                       hint: Math.abs(ep.m - actuelle) < 1e-6 ? 'Épaisseur actuelle' : undefined,
                       onPress: () => {
-                        useScanStore.getState().setEpaisseurMur(id, ep.m);
+                        if (enPartie) useScanStore.getState().setEpaisseurMur(id, ep.m);
+                        else useScanStore.getState().setEpaisseurDuMur(id, ep.m, murTenu.piece);
                         haptic('succes');
                       },
                     })),
@@ -9413,8 +9529,8 @@ export function ResultScreen() {
                         hint: n.cle === actuelle ? (devinee ? 'Deviné — touchez pour confirmer' : 'Type actuel') : n.aide,
                         node: <PastilleNature nature={n.cle} />,
                         onPress: () => {
-                          if (n.cle === 'gardecorps') return poserUnGardeCorps(id);
-                          useScanStore.getState().setNatureMur(id, n.cle);
+                          if (n.cle === 'gardecorps') return poserUnGardeCorps(id, murTenu.ids);
+                          useScanStore.getState().surChaqueMorceau(murTenu.ids, `nature:${id}`, (st, un) => st.setNatureMur(un, n.cle));
                           haptic('succes');
                         },
                       })),
@@ -9424,7 +9540,7 @@ export function ResultScreen() {
                             icon: 'revenir' as const,
                             hint: 'Le mur redevient noir.',
                             onPress: () => {
-                              useScanStore.getState().setNatureMur(id, null);
+                              useScanStore.getState().surChaqueMorceau(murTenu.ids, `nature:${id}`, (st, un) => st.setNatureMur(un, null));
                               haptic('leger');
                             },
                           }]
@@ -9482,13 +9598,15 @@ export function ResultScreen() {
                     sortante, comptée du centre des murs, peut regarder dedans.
                   */
                   const inverse = (d: Pt): Pt => ({ x: -d.x, z: -d.z });
-                  const pieceVers = (d: Pt) =>
-                    pieceDuCote(
-                      selectedWall,
-                      d.x * (selectedWall.a.z - selectedWall.b.z) + d.z * (selectedWall.b.x - selectedWall.a.x) >= 0 ? 1 : -1,
-                      walls,
-                      rooms,
-                    );
+                  // Derrière le mur entier : une pièce s'il n'y en a qu'une, sinon le dehors de celle-ci.
+                  const derriere = new Set(
+                    sesTraits.map((w, k) => pieceDuCote(w, (-murTenu.cote * murTenu.morceaux[k].sens) as 1 | -1, walls, rooms)),
+                  );
+                  const pieceVers = (d: Pt) => {
+                    const cote = d.x * (selectedWall.a.z - selectedWall.b.z) + d.z * (selectedWall.b.x - selectedWall.a.x) >= 0 ? 1 : -1;
+                    if (murTenu.ids.length < 2) return pieceDuCote(selectedWall, cote, walls, rooms);
+                    return cote === murTenu.cote ? murTenu.piece : derriere.size === 1 ? [...derriere][0] : null;
+                  };
                   const normale = normaleSortante(selectedWall, walls);
                   const sens = pieceVers(normale) && !pieceVers(inverse(normale)) ? inverse(normale) : normale;
                   const nomDe = (piece: string) => rooms.find((r) => r.id === piece)?.name?.trim() ?? '';
@@ -9517,13 +9635,14 @@ export function ResultScreen() {
                         const v = lireCentimetres(t);
                         if (v === null || !(v > 0)) return;
                         const d = signe * v;
-                        useScanStore.getState().moveWall(id, sens.x * d, sens.z * d, false);
+                        if (enPartie) useScanStore.getState().moveWall(id, sens.x * d, sens.z * d, false);
+                        else useScanStore.getState().bougerLeMur(id, sens.x * d, sens.z * d, murTenu.piece);
                         haptic('succes');
                       },
                     });
                   setMenu({
                     title: 'Bouger le mur',
-                    subtitle: 'Les murs qui le tiennent suivent.',
+                    subtitle: derriere.size > 1 ? 'Ses murs et la pièce accolée suivent.' : 'Les murs qui le tiennent suivent.',
                     actions: ([1, -1] as const).map((signe) => ({
                       label: `Vers ${vers(signe)}`,
                       onPress: () => demander(signe),
@@ -9544,7 +9663,7 @@ export function ResultScreen() {
                 icone: SOLAIRES.plus,
                 sansMot: true,
                 onPress: () => {
-                  const poses = posesEnT(selectedWall);
+                  const poses = posesEnT(murTenu.mur);
                   if (poses.length === 0) return;
                   seulGeste('pose');
                   setPosesMur(poses);
@@ -9561,13 +9680,12 @@ export function ResultScreen() {
                 icone: SOLAIRES.rouleau,
                 sansMot: true,
                 onPress: () => {
-                  const wallId = selectedWall.id;
-                  const cotes = parts.filter((p2) => p2.walls.some((w2) => w2.id === wallId));
+                  const cotes = cotesDuTenu;
                   const nomDe = (id: string) => rooms.find((r) => r.id === id)?.name || 'la pièce';
                   if (cotes.length === 0) {
                     alerte('Aucune pièce', 'Ce mur ne borde aucune pièce fermée : il n’a pas de face à peindre.');
                   } else if (cotes.length === 1) {
-                    setMurAPeindre({ roomId: cotes[0].roomId, wallId });
+                    setMurAPeindre({ roomId: cotes[0].roomId, ...dAussiLong(cotes[0]) });
                   } else {
                     setMenu({
                       title: 'Peindre quel côté ?',
@@ -9575,7 +9693,7 @@ export function ResultScreen() {
                       actions: cotes.map((p2) => ({
                         label: `Côté ${nomDe(p2.roomId)}`,
                         icon: 'rouleau' as const,
-                        onPress: () => setMurAPeindre({ roomId: p2.roomId, wallId }),
+                        onPress: () => setMurAPeindre({ roomId: p2.roomId, ...dAussiLong(p2) }),
                       })),
                     });
                   }
@@ -9594,11 +9712,12 @@ export function ResultScreen() {
                 icone: SOLAIRES.coffre,
                 sansMot: true,
                 onPress: () => {
-                  const wallId = selectedWall.id;
-                  const cotes = parts.filter((p2) => p2.walls.some((w2) => w2.id === wallId));
+                  const cotes = cotesDuTenu;
                   const nomDe = (id: string) => rooms.find((r) => r.id === id)?.name || 'la pièce';
                   const poser = (roomId: string) => {
-                    const id = useScanStore.getState().ajouterCaisson(wallId, roomId);
+                    const { wallId } = dAussiLong(cotes.find((p2) => p2.roomId === roomId)!);
+                    const st = useScanStore.getState();
+                    const id = enPartie ? st.ajouterCaisson(wallId, roomId) : st.surLeMur(wallId, roomId, (la) => la.ajouterCaisson(wallId, roomId));
                     if (!id) return;
                     haptic('succes');
                     seuleSelection('meuble');
@@ -9631,7 +9750,7 @@ export function ResultScreen() {
                       label: 'Élec',
                       icone: SOLAIRES.elec,
                       sansMot: true,
-                      onPress: () => openWallElevation(selectedWall.id),
+                      onPress: () => openWallElevation(selectedWall.id, murTenu),
                     },
                   ]
                 : [
@@ -9639,7 +9758,7 @@ export function ResultScreen() {
                       label: 'De face',
                       icone: SOLAIRES.elevations,
                       sansMot: true,
-                      onPress: () => openWallElevation(selectedWall.id),
+                      onPress: () => openWallElevation(selectedWall.id, murTenu),
                     },
                     {
                       label: 'Photo',
@@ -9654,16 +9773,46 @@ export function ResultScreen() {
                 le coupe à la cote voulue, puis on plie ou on déplace l'un
                 des deux pans.
               */
+              ...(estGardeCorps(selectedWall) ? [] : [{
+                label: 'Hauteur',
+                icone: SOLAIRES.flecheHaut,
+                sansMot: true,
+                onPress: () => promptWallHeight(murTenu.ids),
+              }]),
+              /*
+                UNE PARTIE SEULEMENT, C'EST UN CHOIX — demande du patron
+                (02/01/2027) : toucher le mur à côté de la porte, ou là où le
+                WC s'accroche, en donnait un bout sans qu'on l'ait demandé.
+              */
+              ...(enPartie
+                ? [{
+                    label: 'Tout le mur',
+                    mot: 'Mur entier',
+                    icone: SOLAIRES.murs,
+                    sansMot: true,
+                    onPress: () => setSelectedWallId(selectedWall.id, murTenu.piece),
+                  }]
+                : murTenu.ids.length > 1 || openings.some((o) => o.type !== 'wall' && sesTraits.some((w) => perceeDans(o, w, walls)))
+                ? [{
+                    label: 'Une partie du mur',
+                    mot: 'Une partie',
+                    icone: SOLAIRES.longueur,
+                    sansMot: true,
+                    onPress: () => {
+                      setPartieDe({ id: selectedWall.id, vuDe: murTenu.piece });
+                      haptic('leger');
+                    },
+                  }]
+                : []),
               {
                 label: 'Couper',
                 icone: SOLAIRES.scinder,
                 sansMot: true,
                 onPress: () => {
-                  const id = selectedWall.id;
-                  const L = segLength(selectedWall);
+                  const L = segLength(murTenu.mur);
                   setPrompt({
                     title: 'Couper le mur',
-                    subtitle: `Depuis le bout ${coteDuBout(selectedWall, 'a')}, sur ${fr(L, 2)} m.`,
+                    subtitle: `Depuis le bout ${coteDuBout(murTenu.mur, 'a')}, sur ${fr(L, 2)} m.`,
                     value: fr(L / 2, 2),
                     unit: 'm',
                     numeric: true,
@@ -9671,13 +9820,18 @@ export function ResultScreen() {
                     onSubmit: (t) => {
                       const d = lireMetres(t, { ...BORNES_MUR, min: 0.1, max: Math.max(0.1, L - 0.1) });
                       if (d === null) return;
-                      if (useScanStore.getState().couperMur(id, d)) haptic('succes');
-                      else alerte('Le mur n’a pas été coupé', 'On ne coupe ni au milieu d’une ouverture, ni à moins de 10 cm d’un bout du mur.');
+                      const la = surSonMorceau(murTenu, d);
+                      if (useScanStore.getState().couperMur(la.id, la.along)) {
+                        haptic('succes');
+                        // Coupé, c'est toujours un seul mur tant qu'il est droit : on tient le bout qu'on voulait bouger.
+                        setPartieDe({ id: la.id, vuDe: murTenu.piece });
+                        setMurPris({ id: la.id, vuDe: murTenu.piece });
+                      } else alerte('Le mur n’a pas été coupé', 'On ne coupe ni au milieu d’une ouverture, ni à moins de 10 cm d’un bout du mur.');
                     },
                   });
                 },
               },
-              ...(selectedWall.libre
+              ...(selectedWall.libre || murTenu.ids.length > 1
                 ? []
                 : [
                     {
@@ -9695,7 +9849,7 @@ export function ResultScreen() {
                 icone: SOLAIRES.supprimer,
                 sansMot: true,
                 danger: true,
-                onPress: () => retirerLeMur(selectedWall.id),
+                onPress: () => retirerLeMur(murTenu.ids),
               },
             ]}
           />
@@ -9725,26 +9879,25 @@ export function ResultScreen() {
           (() => {
             const mur = walls.find((w) => w.id === pier.wallId);
             if (!mur) return null;
-            const L = segLength(mur);
             return (
               <StripBar
                 key={`trumeau-${pier.wallId}`}
                 styles={stylesBarres}
                 icone={SOLAIRES.murs}
-                strong={`${fr((pier.t1 - pier.t0) * L, 2)} m`}
+                strong={`${fr(pier.longueur, 2)} m`}
                 /*
                   LA CONSIGNE DU RETOUR VIT ICI — elle avait son bandeau en
                   haut du plan, sous les pastilles, qui la recouvraient à
                   moitié (capture du patron). Elle tient dans la note.
                 */
-                note={`retour · ${fr(mur.height, 2)} m sous plafond`}
+                note={`une partie · ${fr(mur.height, 2)} m de haut`}
                 onFermer={fermerLaCarte}
                 actions={[
                   {
                     label: 'Hauteur',
                     icone: SOLAIRES.flecheHaut,
                     sansMot: true,
-                    onPress: () => promptWallHeight(mur.id),
+                    onPress: () => promptWallHeight([mur.id]),
                   },
                   {
                     label: 'Tout le mur',
@@ -9752,8 +9905,10 @@ export function ResultScreen() {
                     icone: SOLAIRES.murs,
                     sansMot: true,
                     onPress: () => {
+                      const vuDe = partieDuMur?.piece ?? null;
                       seuleSelection('mur');
-                      setSelectedWallId(mur.id);
+                      effacerRetour();
+                      setSelectedWallId(mur.id, vuDe);
                     },
                   },
                   {
@@ -9784,7 +9939,7 @@ export function ResultScreen() {
                       useScanStore.getState().retirerUnRetour(mur.id, pier.t0, pier.t1);
                       effacerRetour();
                       haptic('succes');
-                      direRetire('Retour retiré.');
+                      direRetire('Partie de mur retirée.');
                     },
                   },
                 ]}
@@ -10248,7 +10403,7 @@ export function ResultScreen() {
           if (!id) return;
           setModeleOuverture(id, modele);
           haptic('succes');
-          direLaPlace(id, null);
+          direLaPlace(id, null, undefined, true);
         }}
       />
       <ChoixOuverture
@@ -10258,13 +10413,26 @@ export function ResultScreen() {
         onClose={() => setChoixPorte(false)}
         onChoisir={(modele) => {
           if (!porteAChanger) return;
-          const obtenue = useScanStore.getState().choisirLaPorte(porteAChanger.id, modele);
+          const { id } = porteAChanger;
+          const obtenue = useScanStore.getState().choisirLaPorte(id, modele);
           const f = ficheDe(modele);
-          // Un mur trop court : on ne rabote pas en silence.
-          if (obtenue !== null && obtenue < f.largeur - 0.01)
-            astuce(`${f.nomLong} en ${obtenue.toFixed(2).replace('.', ',')} m : pas plus de place sur ce mur.`, { icone: 'ouvertures', famille: 'piece' });
-          else direLaPlace(porteAChanger.id, null);
           haptic('succes');
+          // Ce qu'elle a dû changer se dit d'abord, avec ce qui marche ; un mur trop court, on ne rabote pas en silence.
+          const st = useScanStore.getState();
+          const elle = st.openings.find((x) => x.id === id);
+          if (st.adaptee || (elle && conseilDeLaPorte(elle, st.walls, st.openings, st.rooms))) return direLaPlace(id, null, undefined, true);
+          const courte = obtenue !== null && obtenue < f.largeur - 0.01;
+          astuce(courte ? `${f.nomLong} en ${obtenue.toFixed(2).replace('.', ',')} m : pas plus de place sur ce mur.` : f.nomLong, {
+            icone: 'ouvertures',
+            famille: 'piece',
+            action: {
+              label: 'Changer',
+              faire: () => {
+                setPorteAChanger({ id, modele });
+                setChoixPorte(true);
+              },
+            },
+          });
         }}
       />
       <ChoixOuverture
@@ -10276,11 +10444,14 @@ export function ResultScreen() {
           murAPercer.current = null;
           if (!mur) return;
           const st = useScanStore.getState();
-          const cible = st.walls.find((w) => w.id === mur.id);
+          // D'un angle à l'autre, sauf dans un bout demandé exprès.
+          const entier = mur.ici ? null : murEntier(walls, parts, mur.id, mur.vuDe);
+          const plan = entier ? dUnSeulTenant({ walls: st.walls, rooms: st.rooms }, entier) : st;
+          const cible = plan.walls.find((w) => w.id === mur.id);
           // La place qu'elle va prendre, et ce qu'on a à en dire : la même question que le magasin.
           const fiche: ReturnType<typeof ficheDe> | undefined = ficheDe(modele);
-          const mot = cible && fiche ? motDeLaPlace(placeDeLaPose(cible, st.walls, st.openings, fiche, { ici: mur.ici, aCote: true, rooms: st.rooms }), fiche) : null;
-          const id = addOpening(mur.id, modele, mur.ici, true);
+          const mot = cible && fiche ? motDeLaPlace(placeDeLaPose(cible, plan.walls, st.openings, fiche, { ici: mur.ici, aCote: true, rooms: plan.rooms }), fiche) : null;
+          const id = mur.ici ? addOpening(mur.id, modele, mur.ici, true) : st.surLeMur(mur.id, mur.vuDe, (la) => la.addOpening(mur.id, modele, undefined, true));
           haptic(id ? 'succes' : 'leger');
           motDeLaNeuve.current = id ? mot : null;
           /*
@@ -10323,7 +10494,7 @@ export function ResultScreen() {
           setCoteOuverture(null);
           setApercuMur(null);
         }}
-        onGardee={(id) => direLaPlace(id, null)}
+        onGardee={(id) => direLaPlace(id, null, undefined, true)}
         onApercu={(saisie: SaisieOuverture | null) => {
           const o = openings.find((x) => x.id === coteOuverture);
           const cote = o && saisie ? ouvertureMesuree(o, walls, openings, saisie) : null;
@@ -10384,13 +10555,13 @@ export function ResultScreen() {
       />
       <MurNeufSheet
         pose={murNeuf}
-        walls={walls}
+        walls={mursDeLaPose}
         onClose={() => {
           setMurNeuf(null);
           setApercuMur(null);
         }}
         onApercu={(saisie: SaisieMurNeuf | null) => {
-          const seg = murNeuf && saisie ? murNeufCote(walls, murNeuf, saisie) : null;
+          const seg = murNeuf && saisie ? murNeufCote(mursDeLaPose, murNeuf, saisie) : null;
           setApercuMur(
             seg && murNeuf ? { ...murNeuf, id: 'apercu-mur', a: seg.a, b: seg.b } : null,
           );
@@ -10398,7 +10569,7 @@ export function ResultScreen() {
         onPoser={(saisie: SaisieMurNeuf) => {
           const pose = murNeuf;
           if (!pose) return;
-          const seg = murNeufCote(walls, pose, saisie);
+          const seg = murNeufCote(mursDeLaPose, pose, saisie);
           setApercuMur(null);
           if (!seg) return;
           const id = useScanStore.getState().addWallBetween(seg.a, seg.b, {
@@ -10626,7 +10797,7 @@ export function ResultScreen() {
             choisie={murAPeindre ? piece?.accents?.[murAPeindre.wallId] ?? null : null}
             onChoisir={(cle) => {
               if (murAPeindre) {
-                useScanStore.getState().setMurAccent(murAPeindre.roomId, murAPeindre.wallId, cle);
+                useScanStore.getState().setMursAccent(murAPeindre.roomId, murAPeindre.ids, cle);
                 haptic('leger');
               }
               setMurAPeindre(null);
@@ -10745,6 +10916,8 @@ export function ResultScreen() {
         visible={elecOpen}
         vue={elecView}
         wallId={elecWallId}
+        vuDe={elecVuDe}
+        partie={elecPartie}
         focusX={elecWallId ? cibleDuRetour(elecWallId) : undefined}
         selectedId={elecSel}
         onSelect={setElecSel}
@@ -10759,7 +10932,10 @@ export function ResultScreen() {
         onChoose={chooseKind}
         onClose={() => setElecOpen(false)}
         // L'appareil a changé de mur : l'établi suit sur le nouveau mur.
-        onChangerDeMur={(id) => setElecWallId(id)}
+        onChangerDeMur={(id) => {
+          setElecWallId(id);
+          setElecPartie(false);
+        }}
       />
 
       {/* ---------- Renommage ---------- */}

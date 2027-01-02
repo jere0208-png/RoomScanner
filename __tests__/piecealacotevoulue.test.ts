@@ -12,6 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import { useScanStore } from '../src/store/scanStore';
+import { useAstuce } from '../src/ui/astuce';
 import { etendueDeLaPiece, insidePoly, roomParts, type WallSeg } from '../src/geometry/floorplan';
 
 const st = () => useScanStore.getState();
@@ -203,7 +204,7 @@ it('dans des appartements tirés au sort, seule la pièce retaillée change, et 
     return Math.round((a + (g / 2147483647) * (b - a)) * 100) / 100;
   };
   const un = <T,>(l: T[]) => l[Math.min(l.length - 1, Math.floor(de(0, l.length)))];
-  let faits = 0;
+  let [faits, cedent, refus] = [0, 0, 0];
   for (let graine = 1; graine <= 30; graine++) {
     g = graine * 7919;
     st().reset();
@@ -215,13 +216,26 @@ it('dans des appartements tirés au sort, seule la pièce retaillée change, et 
       const elle = un(st().rooms);
       const [L, P] = [de(1.5, 6), de(1.5, 5)];
       const avant = plan();
+      useAstuce.setState({ courante: null, file: [] });
       retailler(elle.id, L, P);
-      expect({ graine, k, ...plan() }).toEqual({ graine, k, ...avant, [elle.name]: `${L.toFixed(2)} × ${P.toFixed(2)}` });
+      // Un vide se comble : la voisine qui cède est nommée (choix 101). Ou bien, là où rien ne va, la taille ne bouge pas et l'app le dit.
+      const mot = useAstuce.getState().courante?.texte ?? '';
+      const apres = plan();
+      if (/^Taille inchangée/.test(mot)) {
+        expect(apres).toEqual(avant);
+        refus++;
+        continue;
+      }
+      if (/aussi de taille/.test(mot)) cedent++;
+      else expect({ graine, k, ...apres }).toEqual({ graine, k, ...avant, [elle.name]: `${L.toFixed(2)} × ${P.toFixed(2)}` });
+      expect(apres[elle.name]).toBe(`${L.toFixed(2)} × ${P.toFixed(2)}`);
       expect(chevauchent()).toBe(false);
       faits++;
     }
   }
   expect(faits).toBeGreaterThan(60);
+  expect(cedent).toBeLessThan(faits / 10);
+  expect(refus).toBeLessThan(2);
 });
 
 it('accrochée, une pièce neuve se tire encore par ses bords', () => {

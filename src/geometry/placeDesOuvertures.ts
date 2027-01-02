@@ -12,24 +12,29 @@
 import {
   butees,
   bordDepuisCoin,
+  coteDuPanneau,
   estGardeCorps,
   murDeLOuverture,
   murDroitDe,
   murPorteurDe,
   niveauDe,
   normaleVersLaPiece,
+  epaisseurDe,
   ouvertureCotee,
   piecesSansNom,
   pointOnSeg,
   positionOuverture,
   roomOf,
   segLength,
+  type PieceSansNom,
   type Pt,
+  type ReglageDOuverture,
   type RoomShape,
   type SaisieOuverture,
   type WallSeg,
 } from './floorplan';
-import { aDeuxVantaux, champsDuModele, estRond, ficheDe, glisse, logementQuiManque, placeDuPanneau, type CleModele } from './modelesOuvertures';
+import { aDeuxVantaux, champsDuModele, estRond, ficheDe, glisse, libreAutour, logementQuiManque, logisDuMur, PART_RANGEE, type CleModele } from './modelesOuvertures';
+import { pointInPolygon } from './appearance';
 
 /** Sous cette largeur, on n'y passe pas : aucune porte ne naît plus étroite (m). */
 export const PASSAGE_MIN = 0.63;
@@ -139,9 +144,9 @@ export interface LargeurProposee {
  * le mot disait combien il manquait, puis « Largeur » proposait 73, 83, 93 sans
  * dire lesquelles ne tenaient pas. Ce qui glisse compte aussi le mur où se ranger.
  */
-export function largeursProposees(o: WallSeg, walls: WallSeg[], openings: WallSeg[], courantes: number[]): LargeurProposee[] {
+export function largeursProposees(o: WallSeg, walls: WallSeg[], openings: WallSeg[], courantes: number[], rooms: Pieces = []): LargeurProposee[] {
   const mur = largeurMaxDe(o, walls, openings);
-  const range = glisse(o) ? largeurQuiSeRange(o, walls, openings, mur) : mur;
+  const range = glisse(o) ? largeurQuiSeRange(o, walls, openings, rooms, mur) : mur;
   const max = auCentimetre(range);
   if (max < 0.2 || courantes.every((v) => v <= range + EPS)) return courantes.map((v) => ({ v }));
   return [
@@ -152,35 +157,249 @@ export function largeursProposees(o: WallSeg, walls: WallSeg[], openings: WallSe
   ];
 }
 
-/** La plus large qui ait encore de quoi se ranger ; celle du mur quand il faudrait ne plus pouvoir y passer. */
-function largeurQuiSeRange(o: WallSeg, walls: WallSeg[], openings: WallSeg[], mur: number): number {
+/** La plus large qui ait encore de quoi se ranger, quitte à changer de côté ou de place ; celle du mur quand il n'y en a aucune. */
+function largeurQuiSeRange(o: WallSeg, walls: WallSeg[], openings: WallSeg[], rooms: Pieces, mur: number): number {
   const place = placeDeLOuverture(o, walls, openings);
   if (!place) return mur;
-  for (let l = mur; l >= PASSAGE_MIN - EPS; l = l === mur && auCentimetre(mur) < mur - EPS ? auCentimetre(mur) : l - 0.01)
-    if (!logementQuiManque({ ...o, ...elargie(o, place, l) }, walls, openings)) return l;
-  return mur;
+  const largeurs = [mur];
+  for (let l = auCentimetre(mur); l >= PASSAGE_MIN - EPS; l -= 0.01) largeurs.push(l);
+  const plus = rangerLaPorte({ ...o, ...elargie(o, place, mur) }, walls, openings, rooms, { largeurs })?.largeur;
+  if (plus === undefined) return mur;
+  // Demandée, elle part de son axe à elle : la cote promise doit s'y retrouver.
+  const tient = (l: number) => !!rangerLaPorte({ ...o, ...elargie(o, place, l) }, walls, openings, rooms, { largeurs: [l] });
+  for (const l of [plus, ...largeurs.filter((x) => x < plus - EPS).slice(0, 5)]) if (tient(l)) return l;
+  return plus;
 }
 
-/** Une porte qui glisse, sans la place de se ranger : on le dit, on n'empêche rien. */
-export function motDuLogement(o: WallSeg, walls: WallSeg[], openings: WallSeg[]): string | null {
-  const m = logementQuiManque(o, walls, openings);
-  if (!m) return null;
-  return `Pour se ranger, elle demande ${cm(m.faut)} de mur à côté : il ${m.ilYA < 0.01 ? 'n’y en a pas' : `y en a ${cm(m.ilYA)}`}.`;
+// ------------------------------------------------- ce qui glisse se range
+
+type Pieces = readonly (RoomShape & { wallIds?: string[] })[];
+/** La face où court un panneau en applique ; `null` dans le mur, ou quand on ne sait pas. */
+const faceDuPanneau = (o: WallSeg, parts: readonly PieceSansNom[]): Pt | null => (o.modele === 'coulissante' && parts.length > 0 ? coteDuPanneau(o, parts) : null);
+const partsDe = (murs: WallSeg[], rooms: Pieces): readonly PieceSansNom[] => (rooms.length > 0 ? piecesSansNom(murs, [...rooms]) : []);
+
+/** Les passages du commerce, du plus large au plus étroit (m) : un caisson ne se coupe pas. */
+const PASSAGES = [0.93, 0.83, 0.73, 0.63];
+const PASSAGES_DOUBLES = [1.86, 1.66, 1.46];
+
+/** Se range-t-elle, centrée `dc` plus loin sur son trait et large de `l` ? 2 : chez elle ; 1 : derrière une cloison qui bute ; 0 : non. */
+function rangeur(x: WallSeg, murs: WallSeg[], openings: WallSeg[], face: Pt | null): (dc: number, l: number) => { a: 0 | 1 | 2; b: 0 | 1 | 2 } {
+  const avec = logisDuMur(x, murs, openings, { face });
+  const sans = x.modele === 'galandage' ? logisDuMur(x, murs, openings, { face, franchir: false }) : avec;
+  const L = segLength(x);
+  return (dc, l) => {
+    const [t0, t1] = [L / 2 + dc - l / 2, L / 2 + dc + l / 2];
+    const deux = aDeuxVantaux({ ...x, b: { x: x.a.x + l, z: x.a.z } });
+    const faut = (deux ? l / 2 : l) * PART_RANGEE - 1e-6;
+    const [pres, loin] = [libreAutour(sans, t0, t1), libreAutour(avec, t0, t1)];
+    const rang = (k: 'a' | 'b'): 0 | 1 | 2 => (pres[k] >= faut ? 2 : loin[k] >= faut ? 1 : 0);
+    const [a, b] = [rang('a'), rang('b')];
+    const tous = Math.min(a, b) as 0 | 1 | 2;
+    return deux ? { a: tous, b: tous } : { a, b };
+  };
+}
+
+export interface Rangement {
+  a: Pt;
+  b: Pt;
+  largeur: number;
+  pivot?: 'a' | 'b';
+  versExterieur?: boolean;
+  /** Ce qu'il a fallu changer pour qu'elle se range ; vide, elle y était déjà bien. */
+  change: ReglageDOuverture[];
+}
+
+/**
+ * OÙ UNE PORTE QUI GLISSE SE RANGE VRAIMENT — relevé du patron (02/01/2027) :
+ * l'app disait « il n'y en a pas » quand, de l'autre côté, elle tenait.
+ *
+ * Dans l'ordre : l'autre côté (ou l'autre face du mur, en applique), puis plus
+ * loin sur le même mur, puis derrière la cloison qui bute, puis la largeur du
+ * commerce juste en dessous. Ce que la personne a réglé (`regles`) ne cède
+ * qu'en dernier, et `change` le dit. `null` : rien n'est possible ici.
+ */
+export function rangerLaPorte(
+  o: WallSeg,
+  walls: WallSeg[],
+  openings: WallSeg[],
+  rooms: Pieces = [],
+  /** `largeurs` : celles à essayer, de la plus grande à la plus petite ; la première qui se range est la bonne. */
+  { bornes, largeurFixe = false, largeurs: essayees }: { bornes?: [Pt, Pt]; largeurFixe?: boolean; largeurs?: number[] } = {},
+): Rangement | null {
+  const l0 = segLength(o);
+  if (!glisse(o)) return { a: o.a, b: o.b, largeur: l0, change: [] };
+  const murs = walls.filter((w) => w.type === 'wall' && niveauDe(w) === niveauDe(o) && !estGardeCorps(w));
+  const place = placeDeLOuverture(o, murs, openings);
+  if (!place || l0 < 1e-6) return null;
+  const parts = partsDe(murs, rooms);
+  const t = abscisse(place.mur);
+  const sens = t(o.b) >= t(o.a) ? 1 : -1;
+  const c0 = t(milieuDe(o));
+  let [de, a] = [place.de, place.a];
+  if (bornes) [de, a] = [Math.max(de, Math.min(t(bornes[0]), t(bornes[1]))), Math.min(a, Math.max(t(bornes[0]), t(bornes[1])))];
+  const tenu = new Set(o.regles);
+  const largeurs = essayees ?? [l0, ...(largeurFixe ? [] : [...(aDeuxVantaux(o) ? PASSAGES_DOUBLES : []), ...PASSAGES].filter((l) => l < l0 - 0.005))];
+  const faces = o.modele === 'coulissante' ? [false, true] : [false];
+  let mieux: { cout: number; c: number; l: number; pivot: 'a' | 'b'; retournee: boolean; change: ReglageDOuverture[] } | null = null;
+  for (const retournee of faces) {
+    const tourne = retournee ? { ...o, versExterieur: !o.versExterieur } : o;
+    const range = rangeur(tourne, murs, openings, faceDuPanneau(tourne, parts));
+    for (const l of largeurs) {
+      // Plus étroite encore ne ferait pas mieux.
+      if (mieux && (essayees ? l < mieux.l : mieux.cout < 20 + 10 * (l0 - l))) break;
+      const [c0min, c0max] = [de + l / 2, a - l / 2];
+      if (c0max < c0min - 1e-4) continue;
+      const depart = Math.min(Math.max(c0, c0min), c0max);
+      const deux = aDeuxVantaux({ ...o, b: { x: o.a.x + l, z: o.a.z } });
+      for (let k = 0; k <= Math.max(depart - c0min, c0max - depart) + 0.01; k += 0.01) {
+        for (const c of k === 0 ? [depart] : [Math.min(depart + k, c0max), Math.max(depart - k, c0min)]) {
+          const rangs = range(sens * (c - c0), l);
+          for (const pivot of ['a', 'b'] as const) {
+            if (rangs[pivot] === 0 || (deux && pivot === 'b')) continue;
+            const change: ReglageDOuverture[] = [];
+            if (!deux && pivot !== (o.pivot ?? 'a')) change.push('cote');
+            if (retournee) change.push('sens');
+            if (Math.abs(c - depart) > 0.005) change.push('place');
+            if (l < l0 - 0.005) change.push('largeur');
+            const cout =
+              (change.includes('cote') ? 1 : 0) +
+              (retournee ? 1.5 : 0) +
+              (change.includes('place') ? 2 + 2 * Math.abs(c - depart) : 0) +
+              (rangs[pivot] === 1 ? 6 : 0) +
+              (change.includes('largeur') ? 20 + 10 * (l0 - l) : 0) +
+              change.filter((x) => tenu.has(x)).length * 100;
+            if (!mieux || cout < mieux.cout - 1e-9) mieux = { cout, c, l, pivot, retournee, change };
+          }
+        }
+      }
+    }
+  }
+  if (!mieux) return null;
+  const deux = aDeuxVantaux({ ...o, b: { x: o.a.x + mieux.l, z: o.a.z } });
+  return {
+    ...surSonTrait(o, place.mur, mieux.c, mieux.l),
+    largeur: mieux.l,
+    ...(deux ? {} : { pivot: mieux.pivot }),
+    ...(mieux.retournee ? { versExterieur: !o.versExterieur } : {}),
+    change: mieux.change,
+  };
+}
+
+/** La même, centrée à `c` du mur et large de `l`, le long de SON trait : un relevé n'est pas toujours parallèle au mur. */
+function surSonTrait(o: WallSeg, mur: WallSeg, c: number, l: number): { a: Pt; b: Pt } {
+  const u = unite(mur);
+  const m = milieuDe(o);
+  const ecart = c - abscisse(mur)(m);
+  const L = segLength(o) || 1;
+  const v = { x: (o.b.x - o.a.x) / L, z: (o.b.z - o.a.z) / L };
+  const p = { x: m.x + u.x * ecart, z: m.z + u.z * ecart };
+  return { a: { x: p.x - (v.x * l) / 2, z: p.z - (v.z * l) / 2 }, b: { x: p.x + (v.x * l) / 2, z: p.z + (v.z * l) / 2 } };
+}
+
+/** L'ouverture, rangée. */
+export const unePorteRangee = (o: WallSeg, r: Rangement): WallSeg => {
+  const neuve: WallSeg = { ...o, a: r.a, b: r.b };
+  if (r.pivot) neuve.pivot = r.pivot;
+  if (r.versExterieur !== undefined) neuve.versExterieur = r.versExterieur;
+  return neuve;
+};
+
+const enMots = (l: string[]): string => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}`);
+
+/** CE QU'ELLE A DÛ CHANGER, dit quand on l'avait choisi, ou quand c'est sa largeur. `null` : rien qu'on ait réglé. */
+export function motDuRangement(o: WallSeg, r: Rangement): string | null {
+  const dit = r.change.filter((x) => x === 'largeur' || o.regles?.includes(x));
+  if (dit.length === 0) return null;
+  const quoi: Partial<Record<ReglageDOuverture, string>> = {
+    largeur: `passe à ${cm(r.largeur)}`,
+    cote: 'se range de l’autre côté',
+    sens: 'passe sur l’autre face du mur',
+    place: 'se décale un peu',
+  };
+  return `Pas assez de mur ici : elle ${enMots(dit.map((x) => quoi[x]!))}.`;
+}
+
+/** Un caisson du commerce se pose dans une cloison finie de dix centimètres au moins (m). */
+export const CAISSON_MIN = 0.1;
+
+export interface ConseilDePorte {
+  mot: string;
+  /** Elle n'a pas de quoi se ranger. */
+  manque?: true;
+  /** Ce qui marche, en un appui. */
+  modele?: CleModele;
+  /** Le mur à porter à l'épaisseur d'un caisson : tous ses morceaux, le long de la porte rangée. */
+  epaissir?: string[];
+}
+
+/**
+ * CE QU'IL FAUT SAVOIR D'UNE PORTE QUI GLISSE, posée là : elle ne se range pas
+ * (et ce qui marche ici) ; son mur est trop mince pour un caisson ; son mur
+ * porte la maison. Rien n'est empêché. `null` : tout va bien.
+ */
+export function conseilDeLaPorte(o: WallSeg, walls: WallSeg[], openings: WallSeg[], rooms: Pieces = []): ConseilDePorte | null {
+  if (!glisse(o)) return null;
+  const murs = walls.filter((w) => w.type === 'wall' && niveauDe(w) === niveauDe(o));
+  const parts = partsDe(murs, rooms);
+  const battante: CleModele = aDeuxVantaux(o) ? 'double' : 'porte';
+  const manque = logementQuiManque(o, murs, openings, faceDuPanneau(o, parts));
+  const enApplique = (): CleModele => {
+    const r = o.modele === 'galandage' ? rangerLaPorte({ ...o, modele: 'coulissante' }, walls, openings, rooms, { largeurFixe: true }) : null;
+    return r ? 'coulissante' : battante;
+  };
+  if (manque) {
+    const reste = manque.ilYA < 0.01 ? 'il n’y en a pas' : `il y en a ${cm(manque.ilYA)}`;
+    return { mot: `Pas de quoi la ranger sur ce mur : il faut ${cm(manque.faut)} à côté, ${reste}.`, manque: true, modele: enApplique() };
+  }
+  if (o.modele !== 'galandage') return null;
+  // Les morceaux de mur que traversent la baie et le caisson.
+  const l = segLength(o);
+  const u = { x: (o.b.x - o.a.x) / l, z: (o.b.z - o.a.z) / l };
+  const t = (p: Pt) => (p.x - o.a.x) * u.x + (p.z - o.a.z) * u.z;
+  const [t0, t1] = aDeuxVantaux(o) ? [-l / 2, 1.5 * l] : o.pivot === 'b' ? [0, 2 * l] : [-l, l];
+  const siens = murs.filter((w) => {
+    const [w0, w1] = [Math.min(t(w.a), t(w.b)), Math.max(t(w.a), t(w.b))];
+    const hors = (p: Pt) => Math.abs((p.x - o.a.x) * u.z - (p.z - o.a.z) * u.x);
+    return hors(w.a) < 0.1 && hors(w.b) < 0.1 && Math.min(w1, t1) - Math.max(w0, t0) > 0.05;
+  });
+  const mince = Math.min(...siens.map(epaisseurDe));
+  if (mince < CAISSON_MIN - 1e-6)
+    return { mot: `Mur de ${cm(mince)} : un caisson en demande ${cm(CAISSON_MIN)}.`, epaissir: siens.filter((w) => epaisseurDe(w) < CAISSON_MIN - 1e-6).map((w) => w.id) };
+  const [pa, pb] = aCotes(milieuDe(o), { x: -u.z, z: u.x }, parts);
+  const facade = parts.length > 0 && (pa === null) !== (pb === null);
+  if (facade || siens.some((w) => w.nature === 'porteur'))
+    return { mot: facade ? 'Façade : un caisson y coupe l’isolant. À voir avec un maçon.' : 'Mur porteur : à faire vérifier avant d’y loger le caisson.', modele: enApplique() };
+  return null;
+}
+
+/** La pièce de chaque côté du mur, à cet endroit ; `null`, le dehors. */
+function aCotes(p: Pt, n: Pt, parts: readonly PieceSansNom[]): [string | null, string | null] {
+  // Au-delà du demi-mur le plus épais qu'on relève (voir `normaleVersLaPiece`).
+  const chez = (k: number) =>
+    parts.find((x) => x.surface && x.surface.pts.length > 2 && pointInPolygon({ x: p.x + n.x * k, z: p.z + n.z * k }, x.surface.pts))?.roomId ?? null;
+  return [chez(0.3), chez(-0.3)];
+}
+
+/** Le dehors, parmi les pièces où l'on entre. */
+export const DEHORS = '';
+/** Les pièces où l'on entre depuis une autre, par une porte, un passage ou une baie au sol ; et le dehors, s'il y a une porte d'entrée. */
+export function piecesOuvertes(walls: WallSeg[], openings: WallSeg[], rooms: Pieces): Set<string> {
+  const parts = partsDe(walls, rooms);
+  const out = new Set<string>();
+  for (const o of openings) {
+    if (o.placard || o.garage || (o.type === 'window' && o.yCenter - o.height / 2 - murPorteurDe(o, walls).sol > 0.15)) continue;
+    const [x, y] = aCotes(milieuDe(o), normaleDuMur(o), parts);
+    if (x !== null && y !== null && x !== y) out.add(x).add(y);
+    else if (o.type === 'door' && (x === null) !== (y === null)) out.add(DEHORS);
+  }
+  return out;
 }
 
 /** L'ouverture à la largeur demandée, ou à la plus grande qui tienne : autour de son axe tant qu'elle peut. */
 export function elargie(o: WallSeg, place: PlaceDeLOuverture, largeur: number): { a: Pt; b: Pt } {
-  const u = unite(place.mur);
-  const t = abscisse(place.mur);
-  const c = t(milieuDe(o));
+  const c = abscisse(place.mur)(milieuDe(o));
   const l = Math.min(largeur, place.largeurMax);
-  const centre = Math.min(Math.max(c, place.de + l / 2), place.a - l / 2);
-  const L = segLength(o) || 1;
-  // Le long de SON trait : un relevé n'est pas toujours parallèle au mur, au dixième de degré.
-  const v = { x: (o.b.x - o.a.x) / L, z: (o.b.z - o.a.z) / L };
-  const m = milieuDe(o);
-  const p = { x: m.x + u.x * (centre - c), z: m.z + u.z * (centre - c) };
-  return { a: { x: p.x - (v.x * l) / 2, z: p.z - (v.z * l) / 2 }, b: { x: p.x + (v.x * l) / 2, z: p.z + (v.z * l) / 2 } };
+  return surSonTrait(o, place.mur, Math.min(Math.max(c, place.de + l / 2), place.a - l / 2), l);
 }
 
 /**
@@ -231,6 +450,8 @@ export type Pose =
       largeur: number;
       /** Le côté où se range ce qui coulisse. */
       pivot?: 'a' | 'b';
+      /** En applique : sur l'autre face du mur. */
+      versExterieur?: boolean;
       /** La place touchée était trop courte : elle est posée à côté, sur le même mur. */
       aCote?: { ici: number };
     }
@@ -323,31 +544,16 @@ export function placeDeLaPose(
     const p = (k: number): Pt => ({ x: droit.a.x + u.x * k, z: droit.a.z + u.z * k });
     return sens > 0 ? { a: p(c - largeur / 2), b: p(c + largeur / 2) } : { a: p(c + largeur / 2), b: p(c - largeur / 2) };
   };
-  let mieux = centre;
-  let pivot: 'a' | 'b' | undefined;
   const champs = modele.cle ? champsDuModele(modele.cle) : {};
   const essai = (c: number): WallSeg => ({ ...droit, ...champs, id: '', type: modele.type, ...en(c) });
   if (glisse(essai(centre))) {
-    /*
-      CE QUI GLISSE DEMANDE DU MUR À CÔTÉ : elle se décale juste assez pour s'y
-      ranger. Aucune place n'en donne assez : au milieu, et on le dira.
-    */
-    const panneau = (c: number) => {
-      const o = essai(c);
-      const p = placeDuPanneau(o, murs, openings);
-      const besoin = aDeuxVantaux(o) ? largeur / 2 : largeur;
-      return { ...p, tient: (aDeuxVantaux(o) ? Math.min(p.a, p.b) : Math.max(p.a, p.b)) >= besoin * 0.92 };
-    };
-    for (let k = 0; k * 0.02 <= c1 - c0 + 0.02; k++) {
-      const c = [centre + k * 0.02, centre - k * 0.02].find((x) => x >= c0 - EPS && x <= c1 + EPS && panneau(x).tient);
-      if (c === undefined) continue;
-      mieux = c;
-      break;
-    }
-    const p = panneau(mieux);
-    pivot = p.b > p.a ? 'b' : 'a';
+    // CE QUI GLISSE SE RANGE (voir `rangerLaPorte`). Aucune place n'en donne assez : au milieu, et on le dira.
+    const p = (k: number): Pt => ({ x: droit.a.x + u.x * k, z: droit.a.z + u.z * k });
+    const neuve = { ...essai(centre), roomId: pieceDuMur(mur, rooms.filter((x): x is { id: string; wallIds?: string[] } => 'id' in x)) };
+    const r = rangerLaPorte(neuve, murs, openings, rooms as Pieces, { bornes: [p(de + ecartA), p(a - ecartB)] }) ?? rangerLaPorte(neuve, murs, openings, rooms as Pieces, { bornes: [p(de), p(a)] });
+    if (r) return { ok: true, a: r.a, b: r.b, largeur: r.largeur, pivot: r.pivot, ...(r.versExterieur ? { versExterieur: true } : {}), ...(ailleurs ? { aCote: { ici: auCentimetre(libre) } } : {}) };
   }
-  return { ok: true, ...en(mieux), largeur, ...(pivot ? { pivot } : {}), ...(ailleurs ? { aCote: { ici: auCentimetre(libre) } } : {}) };
+  return { ok: true, ...en(centre), largeur, ...(ailleurs ? { aCote: { ici: auCentimetre(libre) } } : {}) };
 }
 
 export type Deplacement =
@@ -361,15 +567,22 @@ export type Deplacement =
       ailleurs: boolean;
       roomId?: string;
       pivot?: 'a' | 'b';
+      versExterieur?: boolean;
+      /** Le doigt allait plus loin, là où elle donnerait dehors. */
+      dehors?: boolean;
       /** Elle a dû descendre pour tenir sous ce plafond : son allège, à présent (m). */
       descendue?: number;
     }
-  | { ok: false; libre: number; faut: number; raison: 'court' | 'plein' | 'ici' | 'bas' };
+  | { ok: false; libre: number; faut: number; raison: 'court' | 'plein' | 'ici' | 'bas' | 'dehors' };
 
 /** Le doigt quitte un mur pour un autre quand il en est plus près de tout cela (m). */
 const PRISE_DU_MUR = 0.12;
 /** À cette distance d'un mur, on ne le vise plus (m). */
 const LOIN_DU_MUR = 0.6;
+/** Une porte qui relie deux pièces ne quitte leur mur que si le doigt est vraiment ailleurs (m). */
+const FRANCHEMENT = 0.25;
+/** … et sur l'autre mur, à cela près (m). */
+const SUR_LE_MUR = 0.35;
 /** Sur un mur qu'on vient de viser, elle ne saute pas plus loin du doigt que ça, en plus de sa demi-largeur (m). */
 const SAUT = 0.6;
 
@@ -387,27 +600,34 @@ export function placeDuDeplacement(
   openings: WallSeg[],
   cible: Pt,
   rooms: readonly (RoomShape & { wallIds?: string[] })[] = [],
-  /** `seule` : sur son mur, sans regarder les autres. */
-  { seule = false }: { seule?: boolean } = {},
+  /** `seule` : sur son mur, sans regarder les autres. `franc` : là où le doigt est, même dehors. */
+  { seule = false, franc = false }: { seule?: boolean; franc?: boolean } = {},
 ): { pose: Deplacement & { ok: true }; refus: (Deplacement & { ok: false }) | null } | null {
   const murs = walls.filter((w) => w.type === 'wall' && niveauDe(w) === niveauDe(o) && !estGardeCorps(w));
   const hote = murDeLOuverture(o, murs);
   if (!hote) return null;
   const sien = murDroitDe(hote, murs, true);
-  const sur = (w: WallSeg): (Deplacement & { ok: true }) | (Deplacement & { ok: false }) => deplacerSur(o, w, hote, sien, murs, openings, cible, rooms);
+  const parts = partsDe(murs, rooms);
+  const sur = (w: WallSeg): (Deplacement & { ok: true }) | (Deplacement & { ok: false }) => deplacerSur(o, w, hote, sien, murs, openings, cible, rooms, parts, franc);
   const ici = sur(hote);
   // Là où elle ne tient pas, elle ne va pas : elle reste exactement où elle était.
   const surPlace: Deplacement & { ok: true } = { ok: true, a: o.a, b: o.b, yCenter: o.yCenter, mur: hote, ailleurs: false };
   if (!ici.ok) return { pose: surPlace, refus: ici };
   if (seule) return { pose: ici, refus: null };
   const loin = pointOnSeg(cible, sien.a, sien.b).dist;
+  const relie = relieDeuxPieces(o, parts);
+  const [assezLoin, assezPres] = relie ? [FRANCHEMENT, SUR_LE_MUR] : [PRISE_DU_MUR, LOIN_DU_MUR];
+  // Plus loin, le même mur est une façade : elle s'arrête au bout du mur commun, et on le dit.
+  const arret = ici.dehors ? ({ ok: false, libre: 0, faut: 0, raison: 'dehors' } as const) : null;
   const autre = murs
     .filter((w) => !memeDroite(w, sien))
     .map((w) => ({ w, d: pointOnSeg(cible, w.a, w.b).dist }))
-    .filter((x) => x.d < LOIN_DU_MUR && x.d < loin - PRISE_DU_MUR)
+    .filter((x) => x.d < assezPres && x.d < loin - assezLoin)
     .sort((x, y) => x.d - y.d)[0];
-  if (!autre) return { pose: ici, refus: null };
+  if (!autre) return { pose: ici, refus: arret };
   const la = sur(autre.w);
+  // Une façade n'est pas un autre passage : là non plus, pas sans qu'on le demande.
+  if (la.ok && relie && !franc && !relieDeuxPieces({ ...o, a: la.a, b: la.b }, parts)) return { pose: ici, refus: { ok: false, libre: 0, faut: 0, raison: 'dehors' } };
   return la.ok ? { pose: la, refus: null } : { pose: surPlace, refus: la };
 }
 
@@ -419,6 +639,17 @@ export function pieceDuMur(w: WallSeg, rooms: readonly { id: string; wallIds?: s
   const bordees = rooms.filter((r) => r.wallIds?.includes(w.id));
   return bordees.length === 0 || bordees.some((r) => r.id === roomOf(w)) ? roomOf(w) : bordees[0].id;
 }
+
+const estUnPassage = (o: WallSeg): boolean => o.type !== 'window' && !o.placard && !o.garage;
+const normaleDuMur = (w: WallSeg): Pt => {
+  const u = unite(w);
+  return { x: -u.z, z: u.x };
+};
+/** Une porte entre deux pièces : c'est leur mur commun qui la tient. */
+const relieDeuxPieces = (o: WallSeg, parts: readonly PieceSansNom[]): boolean => {
+  const [x, y] = aCotes(milieuDe(o), normaleDuMur(o), parts);
+  return estUnPassage(o) && x !== null && y !== null && x !== y;
+};
 
 /** Ce morceau fait-il partie de ce mur droit ? */
 const memeDroite = (w: WallSeg, droit: WallSeg): boolean =>
@@ -433,6 +664,8 @@ function deplacerSur(
   openings: WallSeg[],
   cible: Pt,
   rooms: readonly (RoomShape & { wallIds?: string[] })[],
+  parts: readonly PieceSansNom[] = partsDe(murs, rooms),
+  franc = false,
 ): Deplacement {
   const ailleurs = !memeDroite(w, sien);
   const droit = ailleurs ? murDroitDe(w, murs, true) : sien;
@@ -443,18 +676,89 @@ function deplacerSur(
   const c0 = (t0 + t1) / 2;
   // Le scan l'a vue là : le vide où elle est la contient toute (voir `placeDeLOuverture`).
   const tous = videsDuMur(droit, murs, openings, o.id);
-  const vides = ailleurs
+  // Une copie n'a pas encore de place à elle : celle de l'original est prise.
+  const copie = o.id === '';
+  const vides = ailleurs || copie
     ? tous
     : tous.some(([de, a]) => c0 > de && c0 < a)
       ? tous.map(([de, a]): [number, number] => (c0 > de && c0 < a ? [Math.min(de, t0), Math.max(a, t1)] : [de, a]))
       : [...tous, [t0, t1] as [number, number]];
   const c = t(cible);
-  const places = vides.filter(([de, a]) => a - de >= l - 1e-4).map(([de, a]) => Math.min(Math.max(c, de + l / 2), Math.max(de + l / 2, a - l / 2)));
+  /*
+    CE QUI GLISSE S'ARRÊTE OÙ IL SE RANGE ENCORE, comme contre un angle : mené
+    là où il n'a plus de mur, il reste au plus près ; nulle part, il va où l'on
+    veut, et on le dira.
+  */
+  const surCeMur = ailleurs ? { ...o, a: { x: droit.a.x, z: droit.a.z }, b: { x: droit.a.x + u.x * l, z: droit.a.z + u.z * l }, pivot: undefined } : o;
+  const depuis = ailleurs ? l / 2 : c0;
+  const sensT = ailleurs || t(o.b) >= t(o.a) ? 1 : -1;
+  const faces = glisse(o) ? (o.modele === 'coulissante' ? [false, true] : [false]) : [];
+  const rangeurs = faces.map((retournee) => {
+    const x = { ...surCeMur, ...(retournee ? { versExterieur: !o.versExterieur } : {}) };
+    return { retournee, range: rangeur(x, murs, openings, ailleurs ? null : faceDuPanneau(x, parts)) };
+  });
+  const tient = (x: number): boolean => rangeurs.some((q) => Object.values(q.range(sensT * (x - depuis), l)).some((k) => k > 0));
+  const auPlusPres = ([de, a]: [number, number]): number[] => {
+    const [x0, x1] = [de + l / 2, Math.max(de + l / 2, a - l / 2)];
+    const x = Math.min(Math.max(c, x0), x1);
+    if (rangeurs.length === 0) return [x];
+    for (let k = 0; k <= x1 - x0 + 0.01; k += 0.01) for (const y of [Math.min(x + k, x1), Math.max(x - k, x0)]) if (tient(y)) return [y];
+    return [];
+  };
+  const assez = vides.filter(([de, a]) => a - de >= l - 1e-4);
+  const serree = ([de, a]: [number, number]) => Math.min(Math.max(c, de + l / 2), Math.max(de + l / 2, a - l / 2));
+  const rangees = assez.flatMap((v) => {
+    const ici = auPlusPres(v);
+    // Sur son propre bout de mur, ou là où le doigt la mène, elle a le droit de ne pas se ranger : sa largeur s'y fera.
+    return ici.length > 0 || (!copie && (ailleurs ? c < v[0] || c > v[1] : c0 < v[0] || c0 > v[1])) ? ici : [serree(v)];
+  });
+  const places = rangees.length > 0 ? rangees : assez.map(serree);
   if (places.length === 0) {
     const libre = Math.max(0, ...vides.map(([de, a]) => a - de));
     return { ok: false, libre: auCentimetre(libre), faut: l, raison: segLength(droit) >= l + 0.14 ? 'plein' : 'court' };
   }
-  const centre = places.reduce((m, x) => (Math.abs(x - c) < Math.abs(m - c) ? x : m));
+  const proche = (l: number[]): number => l.reduce((m, x) => (Math.abs(x - c) < Math.abs(m - c) ? x : m));
+  let centre = proche(places);
+  let dehors = false;
+  /*
+    UNE PORTE QUI RELIE DEUX PIÈCES RESTE SUR LEUR MUR COMMUN — relevé du patron
+    (02/01/2027) : glissée d'un doigt, celle du WC sautait sur la façade du
+    Bureau, et le WC n'avait plus de porte. Elle s'arrête au bout ; elle passe
+    chez d'autres si le doigt y va franchement, jamais dehors sans qu'on le dise.
+  */
+  if (!ailleurs && !franc && parts.length > 0 && estUnPassage(o)) {
+    const n = normaleDuMur(droit);
+    const entre = (x: number) => aCotes({ x: droit.a.x + u.x * x, z: droit.a.z + u.z * x }, n, parts);
+    const ici = entre(c0);
+    const memes = (x: number) => entre(x).join('|') === ici.join('|');
+    const ouvre = (x: number) => entre(x).some((k) => k === null);
+    const chezElles = places.filter(memes);
+    const sonVide = vides.find(([de, a]) => c0 >= de && c0 <= a);
+    if (chezElles.length === 0 && sonVide) {
+      // Rien ne bute là où la voisine finit (le garde-corps d'un balcon) : elle s'arrête quand même où finit le mur commun.
+      const [x0, x1] = [sonVide[0] + l / 2, sonVide[1] - l / 2];
+      const d = l / 2 - 0.02;
+      const pas = c > c0 ? -0.01 : 0.01;
+      for (let x = Math.min(Math.max(c, x0), x1); (x - c0) * pas < 0; x += pas)
+        if (memes(x - d) && memes(x + d) && (rangeurs.length === 0 || tient(x))) {
+          chezElles.push(x);
+          break;
+        }
+      if (chezElles.length === 0) chezElles.push(c0);
+    }
+    if (chezElles.length > 0) {
+      const reste = proche(chezElles);
+      const va = Math.abs(reste - c) > Math.abs(centre - c) + FRANCHEMENT;
+      const relie = ici[0] !== null && ici[1] !== null && ici[0] !== ici[1];
+      if (!va) centre = reste;
+      else if (relie && ouvre(centre)) {
+        // Un autre mur entre deux pièces est peut-être aussi tout près du doigt.
+        const dedans = places.filter((x) => !ouvre(x) && Math.abs(x - c) < l / 2 + FRANCHEMENT);
+        dehors = dedans.length === 0;
+        centre = dehors ? reste : proche(dedans);
+      }
+    }
+  }
   // La place est à l'autre bout de ce mur, dans la pièce d'à côté peut-être : ce n'est pas là qu'on la mène.
   if (ailleurs && Math.abs(centre - c) > l / 2 + SAUT) {
     const pres = vides.filter(([de, a]) => a - de < l && de - c < l / 2 + SAUT && c - a < l / 2 + SAUT);
@@ -494,12 +798,9 @@ function deplacerSur(
     };
     if (main(o) * main(posee) < 0) posee = essai(-1);
   }
-  let pivot = o.pivot;
-  if (glisse(o) && logementQuiManque(posee, murs, openings)) {
-    // De l'autre côté, elle aurait peut-être où se ranger.
-    const retournee = { ...posee, pivot: pivot === 'b' ? ('a' as const) : ('b' as const) };
-    if (!aDeuxVantaux(o) && !logementQuiManque(retournee, murs, openings)) pivot = retournee.pivot;
-  }
+  // De l'autre côté, ou sur l'autre face, elle a peut-être de quoi se ranger : sans la bouger.
+  const r = glisse(o) && logementQuiManque(posee, murs, openings, faceDuPanneau(posee, parts)) ? rangerLaPorte({ ...posee, regles: undefined }, murs, openings, rooms, { bornes: [posee.a, posee.b], largeurFixe: true }) : null;
+  const pivot = r?.pivot ?? o.pivot;
   return {
     ok: true,
     a: posee.a,
@@ -509,13 +810,19 @@ function deplacerSur(
     ailleurs,
     ...(roomId !== o.roomId ? { roomId } : {}),
     ...(pivot !== o.pivot ? { pivot } : {}),
+    ...(r?.versExterieur !== undefined ? { versExterieur: r.versExterieur } : {}),
+    ...(dehors ? { dehors } : {}),
     ...(allege < allege0 - 0.005 ? { descendue: allege } : {}),
   };
 }
 
+/** Elle s'arrête au bout du mur commun ; l'écran y joint le bouton qui la met quand même là. */
+export const MOT_DEHORS = 'Plus loin, elle donnerait dehors.';
+
 /** Ce qu'un déplacement n'a pas pu faire, ou a dû changer. `null` : elle est où on la voulait. */
 export function motDuDeplacement(d: Deplacement): string | null {
   if (d.ok) return d.descendue === undefined ? null : `Descendue à ${cm(d.descendue)} du sol, pour tenir sous ce plafond.`;
+  if (d.raison === 'dehors') return MOT_DEHORS;
   if (d.raison === 'bas') return `Mur trop bas : ${cm(d.libre)}, il en faut ${cm(d.faut)}.`;
   if (d.raison === 'ici') return `Pas assez de place ici : ${cm(d.libre)}, il en faut ${cm(d.faut)}.`;
   return d.raison === 'plein' ? `Plus de place sur ce mur : ${cm(d.libre)} libres, il en faut ${cm(d.faut)}.` : `Mur trop court : ${cm(d.libre)}, il en faut ${cm(d.faut)}.`;
@@ -557,7 +864,7 @@ export function copieDOuverture(
   }
   if (mieux === null) return non(Math.max(0, ...vides.map(([de, a]) => a - de)));
   // Sa place est libre : le déplacement la lui donne, avec le même soin.
-  return deplacerSur({ ...o, id: '' }, hote, hote, droit, murs, openings, { x: droit.a.x + u.x * mieux, z: droit.a.z + u.z * mieux }, rooms);
+  return deplacerSur({ ...o, id: '' }, hote, hote, droit, murs, openings, { x: droit.a.x + u.x * mieux, z: droit.a.z + u.z * mieux }, rooms, partsDe(murs, rooms), true);
 }
 
 /** Pourquoi pas ici, ou pourquoi à côté : la phrase de la pose. `null` : rien à dire. */

@@ -130,8 +130,8 @@ export function placesLibres(w: WallSeg, plan: Pick<Plan, 'walls' | 'openings'>)
   return libres;
 }
 
-/** Ce que les meubles posés contre ce mur, à moins d'un battant de porte, en prennent : `n` regarde ailleurs. */
-function derriereUnMeuble(w: WallSeg, u: Pt, n: Pt, objects: readonly ObjectData[]): [number, number][] {
+/** Ce que les meubles posés contre ce mur, à moins de `pres` (un battant de porte), en prennent : `n` regarde ailleurs. */
+function derriereUnMeuble(w: WallSeg, u: Pt, n: Pt, objects: readonly ObjectData[], pres = PORTE): [number, number][] {
   return objects.flatMap(({ transform: m, width, depth }) => {
     const [lx, lz] = [Math.hypot(m[0], m[2]) || 1, Math.hypot(m[8], m[10]) || 1];
     const coins = [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => ({
@@ -140,7 +140,7 @@ function derriereUnMeuble(w: WallSeg, u: Pt, n: Pt, objects: readonly ObjectData
     }));
     const loin = coins.map((p) => -(p.x * n.x + p.z * n.z));
     const le = coins.map((p) => p.x * u.x + p.z * u.z);
-    return Math.max(...loin) < 0 || Math.min(...loin) > PORTE ? [] : [[Math.min(...le), Math.max(...le)] as [number, number]];
+    return Math.max(...loin) < 0 || Math.min(...loin) > pres ? [] : [[Math.min(...le), Math.max(...le)] as [number, number]];
   });
 }
 
@@ -330,6 +330,8 @@ export interface Souhait {
   doigt?: Pt;
   /** Ce qu'on perd à entrer par cette pièce : on n'accole pas une chambre à des toilettes s'il y a mieux. */
   detour?: (roomId: string) => number;
+  /** Contre ces pièces-là seulement : on passe par un séjour ou un couloir, pas par une chambre (choix 94, voté). */
+  par?: (roomId: string) => boolean;
   /** Ne pas l'accrocher à une porte qui est déjà là : un placard murerait l'entrée du logement. */
   sansPorte?: boolean;
   /**
@@ -353,7 +355,7 @@ export function placeALaCloison(
   largeur: number,
   profondeur: number,
   vers: Pt,
-  { mur, doigt, detour, avecPorte = false, passage = PORTE, sansPorte = false, sauf = [] }: Souhait = {},
+  { mur, doigt, detour, par, avecPorte = false, passage = PORTE, sansPorte = false, sauf = [] }: Souhait = {},
 ): PlaceDePiece | null {
   const contours = [...plan.contours.values()];
   const cloisons = plan.walls.filter((w) => w.type === 'wall');
@@ -381,6 +383,7 @@ export function placeALaCloison(
     // Un mur tracé seul, qui n'est encore à aucune pièce : on ne s'y accole que si on le montre, d'un côté ou de l'autre.
     const seul = siennes.length === 0 && (!!mur || !!doigt);
     if (siennes.length !== 1 && !seul) continue;
+    if (par && !siennes.some((r) => par(r.id))) continue;
     const L = segLength(w);
     if (L < 0.5) continue;
     const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
@@ -418,6 +421,11 @@ export function placeALaCloison(
     // Presque aussi longue que lui, d'un coin à l'autre elle laisserait un éclat : un vrai retrait, ou rien.
     const coin0 = departs.length;
     departs.push(RETRAIT, -RETRAIT, L - long - RETRAIT, L - long + RETRAIT);
+    // Une chaise à soixante centimètres se contourne ; une plante contre le mur barre la porte.
+    const [devant, contre] = [PORTE, 0.45].map((pres) => (avecPorte ? derriereUnMeuble(w, u, n, plan.objects ?? [], pres) : []));
+    // À côté de ce qui barre le mur, ou au droit des façades s'il ne gêne pas.
+    departs.push(...contre.flatMap(([s, t]) => [t, s - long]));
+    const finRetraits = departs.length;
     for (const { o, s, t } of baies) departs.push(...(veutLeDehors(o) ? [t + HORS_FACADE, s - HORS_FACADE - long] : [(s + t - long) / 2]));
     if (doigt) {
       const sous = (doigt.x - w.a.x) * u.x + (doigt.z - w.a.z) * u.z - long / 2;
@@ -426,7 +434,6 @@ export function placeALaCloison(
       departs.push(coin ?? Math.min(L - 0.5, Math.max(0.5 - long, sous)));
     }
     const libres = avecPorte ? placesLibres(w, plan) : [];
-    const meubles = avecPorte ? derriereUnMeuble(w, u, n, plan.objects ?? []) : [];
     for (const [rang, d] of departs.entries()) {
       const partage = Math.min(L, d + long) - Math.max(0, d);
       if (partage < 0.5) continue;
@@ -457,19 +464,21 @@ export function placeALaCloison(
       const passages = libres.map(([s, t]) => [Math.max(s, d + MONTANT), Math.min(t, d + long - MONTANT)]).filter(([s, t]) => t - s >= passage - 1e-9);
       if (avecPorte && !porte && passages.length === 0) continue;
       // Sa porte s'ouvrirait sur un meuble : ailleurs s'il y a mieux, sans contrarier le doigt.
-      const genee = avecPorte && !porte && !passages.some(([s, t]) => {
+      const ouvre = (meubles: [number, number][]) => !avecPorte || !!porte || passages.some(([s, t]) => {
         const bords = [s, ...meubles.map(([, f]) => f).filter((f) => f > s)];
         return bords.some((b0) => b0 + passage <= t + 1e-9 && !meubles.some(([e, f]) => e < b0 + passage - 0.01 && f > b0 + 0.01));
       });
+      const genee = !ouvre(devant);
       const c = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
       const apres: Boite = { x0: Math.min(tout.x0, b.x0), x1: Math.max(tout.x1, b.x1), z0: Math.min(tout.z0, b.z0), z1: Math.max(tout.z1, b.z1) };
       const coins = pts.filter((v) => [b.x0, b.x1].some((x) => Math.abs(x - v.x) < JEU) && [b.z0, b.z1].some((z) => Math.abs(z - v.z) < JEU)).length;
-      const mauvais = (joints.eclats > 0 ? 6 : 0) + (joints.perdu ? 1.5 : 0) + (rang >= coin0 && rang < coin0 + 4 ? 0.6 : 0);
+      const mauvais = (joints.eclats > 0 ? 6 : 0) + (joints.perdu ? 1.5 : 0) + (rang >= coin0 && rang < finRetraits ? 0.6 : 0);
       const note = doigt
         ? Math.hypot(c.x - doigt.x, c.z - doigt.z) + (genee ? 0.3 : 0) + mauvais / 4
         : (siennes[0] ? detour?.(siennes[0].id) ?? 0 : 0) +
         (porte ? -4 : 0) +
         (genee ? 3 : 0) +
+        (genee && !ouvre(contre) ? 3 : 0) +
         (partage < MUR_POUR_UNE_PORTE && partage < long - 0.01 ? 3 : 0) +
         (coins > 0 ? -0.5 : 0) +
         (enMarche(d) ? 2 : 0) +

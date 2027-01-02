@@ -4,7 +4,7 @@
  *
  *   node tools/essai-web/vignettes-logements.js
  *
- * À relancer quand `src/data/logements.ts` change : l'épreuve `logements` compare
+ * À relancer quand `src/data/logements.ts` ou `exemple.ts` change : les épreuves `logements` et `exempledepuisdessiner` comparent
  * l'empreinte rangée ici à celle des logements.
  */
 const { execFileSync } = require('child_process');
@@ -39,10 +39,11 @@ const TUILES = [
   ['studio', /^Studio/, 6.1, 5],
   ['t2', /^T2/, 8, 6],
   ['t3', /^T3/, 10.2, 6.6],
+  ['exemple', /^Appartement exemple/, 8, 6],
 ];
 // La largeur d'un logement vu de trois quarts, comme la maquette s'ouvre : toutes à la même échelle.
 const vuDeBiais = (l, p) => l * 0.84 + p * 0.54;
-const LARGEUR = 76;
+const LARGEUR = 62;
 
 (async () => {
   fs.mkdirSync(SORTIE, { recursive: true });

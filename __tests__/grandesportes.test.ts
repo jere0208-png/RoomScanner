@@ -163,9 +163,16 @@ describe('ce qui coulisse reste dans son mur', () => {
     return [Math.min(...xs), Math.max(...xs)].map((v) => Math.round(v * 100) / 100);
   };
   it('il s’arrête au refend, au bout du mur, à la fenêtre voisine', () => {
-    expect(placeDuPanneau(porte(), murs, [porte()]).a).toBeCloseTo(0.53, 2);
+    // Le panneau en applique bute contre le refend, de son côté ; le caisson, dans la façade, passe derrière.
+    const applique = porte({ modele: 'coulissante' });
+    expect(placeDuPanneau(applique, murs, [applique], { x: 0, z: 1 }).a).toBeCloseTo(0.53, 2);
+    expect(placeDuPanneau(applique, murs, [applique], { x: 0, z: -1 }).a).toBeCloseTo(5.6, 2);
+    expect(placeDuPanneau(porte(), murs, [porte()]).a).toBeCloseTo(5.6, 2);
     expect(placeDuPanneau(porte(), murs, [porte()]).b).toBeCloseTo(1.5, 2);
-    for (const modele of ['galandage', 'coulissante']) for (const plus of [{}, { vantaux: 2 }]) expect(bords(porte({ modele, ...plus }))[0]).toBeGreaterThanOrEqual(5.07);
+    for (const plus of [{}, { vantaux: 2 }]) expect(bords(porte({ modele: 'coulissante', ...plus }))[0]).toBeGreaterThanOrEqual(5.07);
+    // Un refend qui TRAVERSE la façade l'arrête.
+    const traverse = [...murs, mur('r2', 5, 0, 5, -3)];
+    expect(placeDuPanneau(porte(), traverse, [porte()]).a).toBeCloseTo(0.53, 2);
     const fenetre: WallSeg = { ...porte(), id: 'v', type: 'window', modele: undefined, a: { x: 6.8, z: 0 }, b: { x: 7.4, z: 0 } };
     expect(bords(porte({ pivot: 'b' }), [porte({ pivot: 'b' }), fenetre])[1]).toBeLessThanOrEqual(6.8);
     // Là où il a la place, rien ne change.

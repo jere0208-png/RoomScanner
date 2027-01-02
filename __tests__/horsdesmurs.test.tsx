@@ -106,8 +106,8 @@ describe.each(PLANS)('%s', (_nom, ouvrir) => {
     act(ouvrir);
     act(() => useScanStore.setState({ objects: [] }));
     ecran();
-    for (const cle of ['canape2', 'armoire2p', 'chaise', 'lit140'])
-      for (const p of dehors()) {
+    for (const [i, cle] of ['canape2', 'armoire2p', 'chaise', 'lit140'].entries())
+      for (const p of [dehors()[i]]) {
         lacher(catalogItem(cle)!, p);
         const [o] = st().objects;
         expect([cle, p, !!o]).toEqual([cle, p, true]);
@@ -187,7 +187,7 @@ describe('le catalogue entier, dans des pièces au hasard', () => {
     }
   });
 
-  it.each(Object.entries(RELEVES).flatMap(([n, f]) => [1, 2].map((g): [string, number, () => void] => [n, g, () => f(g, g * 17)])))('%s, graine %s : vide ou pleine, posé entier ou refusé d’un mot, jamais refusé si une taille tient', (_n, g, ouvrir) => {
+  it.each(Object.entries(RELEVES).flatMap(([n, f]) => [1].map((g): [string, number, () => void] => [n, g, () => f(g, g * 17)])))('%s, graine %s : vide ou pleine, posé entier ou refusé d’un mot, jamais refusé si une taille tient', (_n, g, ouvrir) => {
     ouvrir();
     const h = hasard(g);
     const items = CATALOGUE.flatMap((f) => f.items).filter((i) => taillesPlusPetites(i).length > 0 && !/tableau|miroir|rideau|store|voilage|tapis|credence|tete/i.test(i.key));

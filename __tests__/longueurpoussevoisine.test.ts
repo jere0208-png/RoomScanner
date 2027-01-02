@@ -95,7 +95,8 @@ describe('dans l’exemple', () => {
     for (const id of ['porte-chambre', 'porte-sde']) expect(st().openings.find((o) => o.id === id)!.a.x).toBeCloseTo(5 + pas, 3);
     expect(dansLeVide()).toEqual([]);
     expect(superposes(st().walls)).toEqual([]);
-    expect(mot()).toBe('');
+    // L'entrée passe sous le séjour et sous le bureau : elle seule s'étire, et l'app la nomme.
+    expect(mot()).toBe('Entrée change aussi de taille.');
     st().undo();
     expect(contenu()).toBe(plan);
   });
@@ -143,7 +144,7 @@ it('à l’étage, le rez-de-chaussée ne bouge pas', () => {
   expect(dessous()).toBe(rdc);
   expect(aire('Chambre du haut')).toBeCloseTo(chambre, 2);
   expect(mur('haut-est').a.x).toBeCloseTo(8.27, 3);
-  expect(mot()).toBe('');
+  expect(mot()).toBe('Entrée du haut change aussi de taille.');
   st().undo();
   expect(contenu()).toBe(plan);
 });

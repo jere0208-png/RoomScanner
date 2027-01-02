@@ -7,6 +7,7 @@
 import { useColorScheme } from 'react-native';
 import { useScanStore } from './store/scanStore';
 import { paletteTeintee } from './ui/accents';
+import { contraste } from './ui/couleurLibre';
 
 export interface Palette {
   bg: string;
@@ -194,15 +195,7 @@ export function estSombre(c: Palette): boolean {
  * noir sur la sombre — un beige ou un anthracite se voient encore.
  */
 export function seConfond(hex: string, fond: string): boolean {
-  const clarte = (h: string) => {
-    const [r, g, b] = [1, 3, 5].map((i) => {
-      const v = parseInt(h.slice(i, i + 2), 16) / 255;
-      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    });
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
-  };
-  const [a, b] = [clarte(hex), clarte(fond)];
-  return Math.max(a, b) / Math.min(a, b) < 1.25;
+  return contraste(hex, fond) < 1.25;
 }
 
 /**

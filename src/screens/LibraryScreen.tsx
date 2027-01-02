@@ -38,6 +38,7 @@ import { astuce } from '../ui/astuce';
 import { sansPerdreLeReleve } from '../ui/releveInterrompu';
 import { correspondAuPlan } from '../ui/recherchePlans';
 import { nomDonneParLApp, nomEnClair } from '../ui/nomDuPlan';
+import { solDeLaPiece } from '../ui/teintesDesPieces';
 import {
   NOM_PLAN_MAX,
   brutDuPlanIllisible,
@@ -369,7 +370,8 @@ export const PlanThumb = React.memo(function PlanThumb({ scan, c }: { scan: Save
           <Polygon
             key={part.roomId}
             points={part.surface.pts.map((p) => `${px(p.x)},${py(p.z)}`).join(' ')}
-            fill={c.surfaceSunken}
+            // La couleur du plan qu'on va ouvrir : on le reconnaît avant de lire son nom.
+            fill={solDeLaPiece(scan.rooms.find((r) => r.id === part.roomId), c)}
           />
         ) : null,
       )}
@@ -856,7 +858,8 @@ const ScanRow = React.memo(function ScanRow({
           ) : (
             <View style={styles.nomEtBouton}>
               {/* La date, en grand texte, passe à la ligne : coupée, « T3 du 1e… » ne dit plus le jour. */}
-              <Text style={styles.rowName} numberOfLines={aNommer ? 2 : 1}>
+              {/* Un rien plus petit plutôt que coupé : sur un petit iPhone, « Appartement exemple » et « … 2 » se lisaient pareil. */}
+              <Text style={styles.rowName} numberOfLines={aNommer ? 2 : 1} adjustsFontSizeToFit={!aNommer} minimumFontScale={0.85}>
                 {nomEnClair(item.name)}
               </Text>
               {aNommer && (

@@ -18,6 +18,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import { ECHELLES_BATIMENT, echelleElevation } from '../src/export/echelle';
+import { pastelDeLaPiece } from '../src/ui/teintesDesPieces';
 import {
   buildScanPdf,
   fromBase64,
@@ -308,9 +309,10 @@ describe('le cartouche de pièce', () => {
     // feuille : c'est l'occurrence SUIVIE de la surface qui nous intéresse.
     const i = src.indexOf('(20,00 m²) Tj');
     expect(i).toBeGreaterThan(0);
-    // Le fond est posé avant le nom et la surface : blanc, et rempli.
+    // Le fond est posé avant le nom et la surface : la teinte du sol, et rempli.
     const avant = src.slice(Math.max(0, i - 1500), i);
-    expect(avant).toMatch(/1 1 1 rg[^)]* f\s/);
+    const sol = [1, 3, 5].map((i) => Number((parseInt(pastelDeLaPiece('Séjour', null).slice(i, i + 2), 16) / 255).toFixed(2))).join(' ');
+    expect(avant).toMatch(new RegExp(`${sol} rg[^)]* f\\s`));
   });
 });
 

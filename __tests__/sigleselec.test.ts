@@ -17,8 +17,8 @@ import { logementPret } from '../src/data/logements';
 import { stackRanks } from '../src/geometry/electrical';
 import { ceQuiBarre, feuillesDuPdf } from '../tools/epreuves/pagePdf';
 
-/** L'encre de l'appareillage, arrondie au centième comme le PDF l'écrit. */
-const ROUGE = '#D6263D';
+/** L'encre de l'appareillage (`ENCRE_ELEC`), arrondie au centième comme le PDF l'écrit. */
+const ROUGE = '#CC2138';
 const planElec = (p: PlanPret) =>
   feuillesDuPdf(buildScanPdf({
     name: 'Essai', ...p, modeElec: true, roomNames: Object.fromEntries(p.rooms.map((r) => [r.id, r.name])),

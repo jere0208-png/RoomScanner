@@ -6,6 +6,9 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 « Concentre-toi un peu moins sur la visite, qui est fonctionnelle. Le plus important pour le moment est la facilité de compréhension de l'utilisateur, l'intelligence générale de l'application pour faciliter toutes les démarches, et le réalisme du 3D. Maximiser toutes les éventualités possibles, comme fournir différents meubles, télé, etc. L'utilisateur doit pouvoir s'amuser en créant lui-même facilement un appartement complet et en le décorant à sa guise, avec beaucoup de variété, comme un jeu de décoration. Un exemple parmi tant d'autres, à trouver : créer des étagères et voir le rendu en temps réel sur un mur en 3D, avec les cotes qui s'affichent en temps réel, pour un placement parfait. »
 
+**02/01/2027, vers midi, passe devant :** « la porte a galandage est à revoir, la porte du wc rajouté a du mal a bien se placer, et il y a plusieurs portions de murs au lieu d'avoir un seul mur, sur la partie liée a la piece jointe. Il faut un vrai systeme intelligent qui s'adapte intelligemment en fonction de ce que l'on fait, peu importe le sujet. On va au plus logique en offrant la possibilité de modifier facilement à sa guise. »
+Ce que cela veut dire, partout : l'app fait d'elle-même le plus logique ; un refus n'est permis que si RIEN de logique n'est possible, et il propose alors ce qui marche ; ce que l'app a choisi se change en un geste ; un choix de la personne n'est jamais défait par l'app.
+
 **02/01/2027, 13 h :** « pourquoi le plan d'exemple ne possede pas les couleurs en 2D pour differencier les pieces ? fais en sorte que le plan d'exemple ne soit pas supprimable ». Cause : en mode Électricité, `fillOf` (FloorplanEditor) peint tout en blanc. Remplace la décision d'audit « pas sur le plan de l'électricien ». Branche `tour8/exemple-couleurs`.
 Puis, 13 h 10, il change le second point : « Dans dessiner fais en sorte qu'on puisse generer le plan d'exemple, et enleve le fait qu'on puisse pas le supprimer de nos plan. ca parait plus logique » : l'exemple se crée depuis « Dessiner », et c'est un plan ordinaire, supprimable.
 
@@ -126,6 +129,16 @@ Reste à faire : chaise coque aux bords facettés ; tableaux en aplats géométr
 - **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) et `COFFRES_LUS.poser` restent éteints.
 - Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`, `tour/refend-epais`, `tour/doublage`, `tour8/candidate`, `tour8/cuisine-vraie-2`, `tour8/mur-doute`, `tour8/recalage`, `tour8/coffre-du-mur`.
 
+### Portes justes, où reprendre (`tour8/portes-justes`, 02/01/2027)
+
+- UNE PORTE QUI RELIE DEUX PIÈCES reste sur leur mur commun (`placeDuDeplacement`) et s'arrête à ses bouts. « La mettre là » l'emmène quand même, et la pièce laissée sans accès en garde une (`rendreLesAcces`).
+- CE QUE LA PERSONNE A RÉGLÉ S'ÉCRIT SUR LA PORTE (`regles` : place, largeur, côté, sens, modèle) : l'app ne le change qu'en dernier, et le dit (`adaptee`). Sans réglage, changer la taille ou la place d'une pièce replace sa porte.
+- GALANDAGE ET COULISSANTE SE RANGENT SEULS (`rangerLaPorte`) : côté, décalage, prolongement du mur droit, puis largeur du commerce la plus proche. `conseilDeLaPorte` ne parle que si rien ne marche, ou si le mur est mince, porteur ou en façade.
+- PORTE D'UNE PIÈCE AJOUTÉE (`baiesDeLaPiece`) : circulation d'abord, à 10 cm du nu de l'angle, ou au milieu s'il resterait moins de 45 cm de chaque côté ; ni meuble, ni autre porte ; WC et salle de bains s'ouvrent vers le logement.
+- UN BANDEAU dont le bouton a sa propre réponse la laisse à l'écran (`AstuceHote`) ; les mots d'une porte sont de la famille `historique`, « Annulé : … » les remplace.
+- Épreuves : `portesjustes` (`TABLEAU=1` : toutes les pièces), `conseildelaporte`.
+- RESTE : une prise ou un interrupteur posé sur un caisson n'est ni déplacé ni signalé ; le vantail en 2D est toujours dessiné à demi rentré ; glisser la cloison d'une pièce coûte 3 à 5 ms de plus par image (Node), à sentir sur l'iPhone ; une longueur de mur tapée plus courte que sa porte la ramène parfois de 83 à 73 cm sans le dire (déjà avant cette branche).
+
 ### Idées fines, où reprendre (`tour8/idees-fines`, 02/01/2027)
 - **Idées de meubles** : rien devant une porte ou une porte-fenêtre (`gardeLesPassages`, `pieceAVivre`), télé loin des fenêtres (`aContreJour`) ; sans mur pour elle, l'idée s'en passe. À la main, la porte-fenêtre se couvre encore en dernier recours. Épreuve `ideeslibres` (`LOGEMENTS=`, `TABLEAU=1`).
 - **Tapis de bain couvert** (`tapisCaches`) : dessiné par-dessus, cerné de rouge en Édition, pris du premier coup.
@@ -140,6 +153,16 @@ Reste à faire : chaise coque aux bords facettés ; tableaux en aplats géométr
 - **Leçon** : une épreuve rouge parce que l'ancien code n'a pas la fonction, ou qui ne bouge rien, ne prouve rien. Lire le message, pas la couleur.
 - **Tranché (80)** : une longueur tapée pousse la voisine, comme « Cotes ». **À voter** : le bout d'une cloison tracé hors des façades reste dehors.
 - **Reste** : réglé, voir « Hasard net » ci-dessous.
+
+### Un seul mur, où reprendre (`tour8/un-seul-mur`, 02/01/2027)
+- **Règle** : un mur va d'un angle de la pièce à l'autre. Porte, pièce accolée, cloison en T derrière : rien ne le coupe. Rangé en morceaux comme avant (`x`, `x#1`) ; `src/geometry/murEntier.ts` est le seul à dire le mur entier, et il lui faut la pièce d'où on regarde.
+- **Écrire dessus** : `surLeMur` (poser, glisser : le geste voit un seul trait, chaque chose retourne sur son morceau), `surChaqueMorceau` (type, hauteur, retirer), `bougerLeMur`, `coterLeMurEntier`, `setEpaisseurDuMur`. Un geste neuf qui prend un `wallId` seul refait le défaut.
+- **Une partie** : mode demandé (`partieDe`), avec les boutons d'avant ; jamais obtenu en touchant.
+- **Refus** : un geste qui ouvrirait une pièce ou sortirait une porte de son mur ne fait rien, et l'app le dit (`sansRienOuvrir`). Au hasard, un geste sur dix environ, presque tous sur des relevés.
+- **Leçon** : tenir le mur entier sans ses prises, le temps d'un geste, fait glisser la prise du morceau qui lui prête son nom. Le plan prêté doit tout porter.
+- **Droit** : deux épaisseurs bout à bout se raccordent par un ressaut (`wallQuads`), jamais par une face en pente ; `facesdroites` le juge, plan et 3D. Après « Fermer » sous une chambre relevée, la partie partagée se centre sur son trait : le ressaut se voit un peu dans la chambre. `tenirLesFaces` l'éviterait.
+- **Reste** : sur un relevé de biais, bouger un mur peut encore faire un décroché chez la voisine (`moveWall` glisse hors d'équerre). Rien n'a tourné sur un iPhone.
+- **À voter** : à la longueur tapée, des WC calés dans le coin qui bouge s'élargissent ; ils pourraient garder leur taille et se décaler.
 
 ### Huit choix votés, où reprendre (`tour8/votes-76-87`, 02/01/2027)
 - **80, longueur tapée** (`pousserLaLigne`, `scanStore`) : toute la ligne du refend avance, tout ce qui est au-delà part d'un bloc ; sinon pièce par pièce comme « Cotes » ; sinon l'ancienne règle, et l'app nomme la pièce qui cède. Jamais poussé : un plan de biais, une pièce enveloppée par une autre (studio), une pièce tenue par un passage.
@@ -166,6 +189,17 @@ Reste à faire : chaise coque aux bords facettés ; tableaux en aplats géométr
 - **Leçon** : un point posé pile sur un contour tombe dedans ou dehors selon l'arrondi. Trancher le bord avant de demander « dedans ? ».
 - **Essayé** : graines 417, 31337, 2027, 58, 90210, 7777, 161803 et 4242, 60 suites par plan, vertes.
 - **À voter** : « Cotes » rétrécit de 2 cm une pièce dont les voisines sont retenues. Aujourd'hui : chacune garde ses cotes, deux murs à 2 cm l'un de l'autre (le banc l'admet pour cette action seule). Sinon : la cloison bouge, et la voisine gagne 2 cm.
+
+### Votes du plan, où reprendre (`tour8/votes-plan`, 02/01/2027)
+Choix 93, 94, 95 et 101. Essayé au banc web, à vrais appuis, pas sur un iPhone. Ce qu'il faut savoir avant d'y toucher :
+1. **La porte d'entrée** passe à la première pièce par où l'on entre (entrée, puis couloir, puis séjour) tant qu'on n'y a pas touché : `entreeACeder`. Glissée ou cotée, elle porte `deplacee` dans `baiesPosees` et ne bouge plus.
+2. **Une tuile touchée** essaie les pièces de passage, puis cuisine et divers, puis le reste (`chezQui`, dans `placeIci`) ; toilettes et salle d'eau commencent par l'entrée ou le couloir. Une place dont la porte donnerait dans un meuble coûte plus cher. Glissée au doigt, elle va où l'on veut.
+3. **Dans l'exemple et le T2**, les toilettes vont contre le séjour-cuisine : l'entrée n'a qu'un mur dehors, et la porte d'entrée l'occupe.
+4. **Un bout de mur isolé** allume la pastille seul ; jamais s'il tient par un bout, ni sans pièce, ni pendant le tracé (`seul`, dans `diagnostics`).
+5. **Une mesure tapée** se tient de trois façons, dans l'ordre (`Facon` : pousser, bloc, lacher), puis par l'autre côté si une pièce devient trop étroite. Aucune ne convient : rien ne bouge, et une phrase dit quoi faire. Un geste neuf passe par `sansRienDefaire`.
+6. **Toute pièce qui change de taille est nommée** (`taillesDesPieces`, seuil 0,05 m²) ; l'épreuve `voisinesnommees` compare les tailles avant et après, elle ne lit pas l'intention du code.
+7. **Reste** : quatre cas sur les plans d'épreuve où une pièce passe sous sa largeur utile faute d'autre issue (une salle de bains à 0,82 m quand la chambre du T3 tombe à 2,12). L'app le fait et nomme la pièce ; refuser serait un choix à voter.
+8. **Reste** : un second séjour touché dans le T3 ouvre derrière les meubles de la cuisine, seul pan de cinq mètres.
 
 ### Cotes et pièces voisines, où reprendre (`tour8/accroche-juste`, 01/01/2027)
 - **Fait** : une cote tapée est tenue, les pièces voisines gardent les leurs (`src/geometry/retailler.ts`, épreuves `piecealacotevoulue`). Toute règle du magasin se vérifie sur la suite COMPLÈTE : une liste de voisins choisie par nom de fichier a laissé passer `refairelescan`.
@@ -914,3 +948,17 @@ Le contrôle répare, 02/01/2027 (`tour8/controle-repare`). Essayé au banc web,
 3. L'endroit ouvert se relit dans les murs (`geometry/fermetures`), rien n'est gardé du scan. Seul ce qui ferme vraiment une pièce se montre ; entre deux coins déjà pris, il faut un meuble dedans (sinon une cour passerait pour une pièce).
 4. Sans bouton, parce que rien ne se devine : appareil fixe ou meuble coincé devant une porte dans une entrée trop petite, circuits, parafoudre, liaison équipotentielle, cote à vérifier.
 - **À voter** : fermer d'office quand le mur est quasi certain (`FERMETURE_DOFFICE`, éteint ; le message porterait « Annuler »).
+
+### Le prix du meuble qui suit le mur (`tour8/vif-3`, 02/01/2027)
+
+Mesures alternées avant/après au banc, sur machine chargée. Plans identiques à l'octet sur 6 028 gestes (exemple, studio, T2, T3, trente pièces nues et meublées, 24 plans au hasard).
+- `suivreLesMursBouges`, premier lâcher d'un coin, moteur froid : 64 → 15 ms. L'écriture entière au lâcher, dans le navigateur : 32 → 19 ms.
+- La plus longue tâche au lâcher d'un coin ne passe que de 182 à 172 ms (douze paires) : la cible de 143 n'est PAS atteinte. Le reste, 140 ms environ, est le dessin de l'écran.
+- Longueur tapée sur trente pièces, moteur bridé : le calcul passe de 405 à 99 ms. Mais la tâche entière reste vers 330 à 410 ms dans le navigateur : là aussi, c'est le dessin.
+- Réunion de cinq pièces, moteur bridé : 110 → 71 ms.
+
+Ce qu'il faut savoir avant d'y toucher :
+1. Pour essayer un plan, `piecesSansNom`. `roomParts` cherche en plus où écrire le nom, dix fois le prix du contour.
+2. `placeQuiReste` cherche par cercles autour du meuble : il rend la première place libre, la distance (`d`) est donc le seul ordre possible. Une préférence nouvelle s'ajoute à `d`, pas après (`placelaplusproche`).
+3. Faire suivre les meubles une image plus tard ne rapporterait qu'une dizaine de millisecondes : essayé, pas retenu.
+4. Prochain gain : ce que `FloorplanEditor` redessine au lâcher, pas le calcul.

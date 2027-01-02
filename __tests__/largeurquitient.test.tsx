@@ -13,7 +13,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { PromptSheet, type PromptData } from '../src/components/Sheet';
 import { OuvertureSheet } from '../src/components/MurNeufSheet';
 import { segLength } from '../src/geometry/floorplan';
-import { CATALOGUE, logementQuiManque } from '../src/geometry/modelesOuvertures';
+import { CATALOGUE } from '../src/geometry/modelesOuvertures';
 import * as place from '../src/geometry/placeDesOuvertures';
 import { cleDuDernierRetour, meublesDuDernierRetour, useScanStore } from '../src/store/scanStore';
 import { libelleDuGeste, libelleDuRetour } from '../src/store/libelleDuGeste';
@@ -24,7 +24,7 @@ beforeAll(() => jest.useFakeTimers());
 afterAll(() => jest.useRealTimers());
 const st = () => useScanStore.getState();
 const baie = (id: string) => st().openings.find((o) => o.id === id)!;
-const proposees = (id: string, courantes: number[]) => place.largeursProposees(baie(id), st().walls, st().openings, courantes);
+const proposees = (id: string, courantes: number[]) => place.largeursProposees(baie(id), st().walls, st().openings, courantes, st().rooms);
 
 it('tous les modèles, sur tous les murs de l’exemple : ce qui est proposé tient vraiment, le reste dit pourquoi', () => {
   st().ouvrirExemple();
@@ -50,7 +50,7 @@ it('tous les modèles, sur tous les murs de l’exemple : ce qui est proposé ti
         st().resizeOpening(id, x.v);
         expect([cle, x.v, Math.abs(segLength(baie(id)) - x.v) < 0.0051]).toEqual([cle, x.v, true]);
         // Une porte qui glisse s'y range ; sauf si aucune largeur où l'on passe ne le permet.
-        if (x.max && x.v < place.largeurMaxDe(baie(id), st().walls, st().openings) - 0.02) expect(logementQuiManque(baie(id), st().walls, st().openings)).toBeNull();
+        if (x.max && x.v < place.largeurMaxDe(baie(id), st().walls, st().openings) - 0.02) expect(place.conseilDeLaPorte(baie(id), st().walls, st().openings, st().rooms)?.manque).toBeUndefined();
         useScanStore.setState({ openings: posees });
       }
       useScanStore.setState({ openings: posees.filter((o) => o.id !== id) });

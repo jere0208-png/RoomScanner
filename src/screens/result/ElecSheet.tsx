@@ -40,6 +40,8 @@ export function ElecSheet({
   visible,
   vue,
   wallId,
+  vuDe,
+  partie,
   focusX,
   selectedId,
   onSelect,
@@ -54,6 +56,9 @@ export function ElecSheet({
   vue: 'catalogue' | 'mur';
   wallId: string | null;
   /** L'abscisse visée sur la face, quand un retour est choisi. */
+  /** La pièce d'où l'on regarde le mur ; `partie` : rien que ce trait-là. */
+  vuDe?: string | null;
+  partie?: boolean;
   focusX: number | undefined;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
@@ -113,6 +118,8 @@ export function ElecSheet({
             <View style={styles.elecPlein}>
               <WallElevation
                 wallId={wallId}
+                vuDe={vuDe}
+                partie={partie}
                 focusX={focusX}
                 selectedId={selectedId}
                 onSelect={onSelect}

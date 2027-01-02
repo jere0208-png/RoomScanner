@@ -106,19 +106,22 @@ function LigneDeTuile({ style, children }: { style: TextStyle; children: string 
 }
 
 /**
- * UNE TUILE DE CHOIX : un dessin, un nom, une ligne dessous. Trois par rangée,
- * toutes de la même largeur et du même fond, pour une pièce comme pour un
- * logement entier.
+ * UN LOGEMENT À CHOISIR : sa maquette, son nom, ce qu'il contient. Coupé au
+ * point, qui ne reste pas pendu en bout de ligne.
  */
-export function TuileDeChoix({ dessin, nom, sous, onPress }: { dessin: React.ReactNode; nom: string; sous: string; onPress: () => void }) {
+export function TuileDeChoix({ dessin, nom, sous, label, onPress }: { dessin: React.ReactNode; nom: string; sous: string; label?: string; onPress: () => void }) {
   const styles = getStyles(useTheme());
   return (
-    <Presse style={[styles.carte, styles.carteCompacte, styles.carteLogement]} accessibilityRole="button" accessibilityLabel={`${nom}, ${sous}`} onPress={onPress}>
+    <Presse style={[styles.carte, styles.carteLogement]} accessibilityRole="button" accessibilityLabel={`${label ?? nom}, ${sous}`} onPress={onPress}>
       {dessin}
-      <Text style={styles.nom} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
-        {nom}
-      </Text>
-      <LigneDeTuile style={styles.sous}>{sous}</LigneDeTuile>
+      <View style={styles.motsDuLogement}>
+        <Text style={styles.nomDuLogement} numberOfLines={1} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
+          {nom}
+        </Text>
+        <Text style={styles.sous} numberOfLines={2} maxFontSizeMultiplier={PLAFOND_BARRE} adjustsFontSizeToFit minimumFontScale={0.8}>
+          {sous.replace(' · ', '\n')}
+        </Text>
+      </View>
     </Presse>
   );
 }
@@ -218,10 +221,15 @@ const getStyles = themedStyles((c: Palette) => ({
   // Trois par rangée quoi qu'il arrive, sans plancher de largeur.
   carteCompacte: { width: '30%' as const, minWidth: 0, paddingVertical: 8 },
   carteSerree: { width: '22%' as const, paddingHorizontal: 2 },
-  carteLogement: { paddingHorizontal: 2, paddingTop: 12 },
+  /*
+    DEUX PAR RANGÉE, LA MAQUETTE À GAUCHE : à trois, debout, l'appartement
+    d'exemple demandait une rangée de plus et poussait « Sur mesure » hors de l'écran.
+  */
+  carteLogement: { width: '45%' as const, minWidth: 0, flexDirection: 'row' as const, gap: 8, paddingVertical: 3, paddingHorizontal: 8 },
+  motsDuLogement: { flex: 1, minWidth: 0 },
+  nomDuLogement: { color: c.ink, fontSize: 14, fontWeight: '600' as const },
   nom: { color: c.ink, fontSize: 13.5, fontWeight: '600' as const, marginTop: 6 },
   nomSerre: { fontSize: 12 },
   cotes: { color: c.inkFaint, fontSize: 11.5, fontWeight: '600' as const, textAlign: 'center' as const },
-  // « 2 chambres · 64 m² » tient en entier, et les trois tuiles ont la même lettre.
-  sous: { color: c.inkFaint, fontSize: 10, fontWeight: '600' as const, textAlign: 'center' as const },
+  sous: { color: c.inkFaint, fontSize: 11, lineHeight: 14, fontWeight: '600' as const },
 }));

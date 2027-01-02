@@ -227,7 +227,8 @@ describe('à l’écran', () => {
   it('un mur se peint côté pièce ; la 3D et la visite reçoivent l’habillage', () => {
     const ecran = lire('src/screens/ResultScreen.tsx');
     expect(ecran).toContain("label: 'Peindre',");
-    expect(ecran).toContain('setMurAccent(murAPeindre.roomId, murAPeindre.wallId, cle)');
+    // Tout le mur, d'un angle à l'autre, même rangé en plusieurs traits.
+    expect(ecran).toContain('setMursAccent(murAPeindre.roomId, murAPeindre.ids, cle)');
     expect(ecran).toContain('setObjectTeinte(meuble.id, hexDeTeinte(cle))');
     for (const f of ['src/components/Iso3DView.tsx', 'src/components/Exploration.tsx']) {
       expect([f, lire(f).includes('accentsDesPieces(rooms)') && lire(f).includes('solsDesPieces(rooms)')]).toEqual([f, true]);

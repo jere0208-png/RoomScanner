@@ -16,7 +16,8 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { AppareilDeFace } from '../src/components/AppareilDeFace';
 import { WallElevation } from '../src/components/WallElevation';
 import { ENTRAXE, FIXTURES, faceX, fromFaceX, masonryRuns, overlaps, wallFace, type Fixture, type FixtureKind } from '../src/geometry/electrical';
-import { segLength, wallQuadsOf, wallRuns, type WallSeg } from '../src/geometry/floorplan';
+import { roomParts, segLength, wallQuadsOf, wallRuns, type WallSeg } from '../src/geometry/floorplan';
+import { murEntier } from '../src/geometry/murEntier';
 import { useScanStore } from '../src/store/scanStore';
 import { doigtsSurLePlan } from '../tools/epreuves/doigts';
 import { hasard, PRETS, RELEVES } from '../tools/epreuves/plansReleves';
@@ -104,6 +105,33 @@ describe('au doigt, sur le mur vu de face', () => {
     glisser('b', 1, 0.25);
     expect([superposes(), lui('b').group]).toEqual([[], undefined]);
     expect(Math.abs(X(lui('b')) - 1)).toBeLessThan(0.15);
+  });
+
+  it('un mur en deux morceaux (un WC collé derrière) se lit d’un trait : d’un morceau à l’autre, réunis sous une plaque ; « Annuler » rend tout', () => {
+    st().ouvrirExemple();
+    const wc = st().poserUnePiece(1.4, 1, 'WC', { doigt: { x: 0.8, z: 6.6 } })!;
+    st().arreterPiece(wc);
+    const bureau = st().rooms.find((r) => r.name === 'Bureau')!.id;
+    const parts = () => roomParts(st().walls, st().rooms);
+    const e = st().walls.map((w) => murEntier(st().walls, parts(), w.id, bureau)).find((m) => m?.piece === bureau && m.ids.length === 2)!;
+    useScanStore.setState({ fixtures: [] });
+    const L = segLength(e.mur);
+    const [a, b] = [0.35, L - 0.35].map((x) => st().surLeMur(e.mur.id, bureau, (s) => s.addFixture('prise', e.mur.id, x, e.cote))!);
+    expect(new Set([lui(a).wallId, lui(b).wallId]).size).toBe(2);
+    const Entier = () => {
+      const [sel, setSel] = React.useState<string | null>(b);
+      return <WallElevation wallId={e.mur.id} vuDe={bureau} selectedId={sel} onSelect={setSel} onClose={() => {}} />;
+    };
+    act(() => void (arbre = TestRenderer.create(<Entier />)));
+    act(() => arbre!.root.findAllByType(View).find((n) => typeof n.props.onLayout === 'function')!.props.onLayout({ nativeEvent: { layout: { width: 390, height: 380 } } }));
+    const avant = st().fixtures;
+    const ou = (id: string) => st().surLeMur(e.mur.id, bureau, (s) => s.fixtures.find((f) => f.id === id)!.along);
+    const pose = arbre!.root.findAllByType(AppareilDeFace).map((n) => n.props.pose).find((q) => q.id === a)!;
+    glisser(b, pose.x, 0.25);
+    expect(Math.abs(ou(a) - ou(b))).toBeCloseTo(ENTRAXE, 3);
+    expect([lui(a).group !== undefined, lui(a).group]).toEqual([true, lui(b).group]);
+    act(() => st().undo());
+    expect(st().fixtures).toEqual(avant);
   });
 
   it('touché sans bouger, rien ne change, même sur un plan d’avant la règle', () => {
