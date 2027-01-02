@@ -83,6 +83,8 @@ export interface FilDuScan {
   quand: number;
   /** Les plans qui le portent (voir `cleDuPlanOuvert`). */
   plans: string[];
+  /** Ceux où l'on a enregistré depuis : la pièce y est écrite, pas seulement à l'écran. */
+  ecrits?: string[];
 }
 const CLE_FIL = 'roomscanner.scan-du-plan.v1';
 
@@ -160,6 +162,8 @@ interface EtatPannes {
   lierLeScan: (quand: number, plan: string | null) => void;
   /** Ce plan-là vient de s'écrire sous une autre entrée : le scan l'y suit. */
   suivreLePlan: (de: string | null, vers: string, parti?: boolean) => void;
+  /** On vient d'enregistrer ce plan-là, avec ce que son scan y a mis. */
+  planEcrit: (plan: string) => void;
   /** Le plan est prêt : combien de temps « Terminer » l'a fait attendre. */
   noterLePlan: (ms: number) => void;
   /** Ce que le plan a fait de la pièce suivante. `mesures` : celles de ce scan-là ; d'un autre, on n'écrit rien. */
@@ -186,6 +190,13 @@ export const usePannes = create<EtatPannes>((set, get) => ({
     const fil = get().filDuScan;
     if (!fil || !de || !fil.plans.includes(de) || fil.plans.includes(vers)) return;
     const filDuScan = { ...fil, plans: [...fil.plans.filter((p) => !parti || p !== de), vers] };
+    set({ filDuScan });
+    AsyncStorage.setItem(CLE_FIL, JSON.stringify(filDuScan)).catch(() => {});
+  },
+  planEcrit: (plan) => {
+    const fil = get().filDuScan;
+    if (!fil || !fil.plans.includes(plan) || fil.ecrits?.includes(plan)) return;
+    const filDuScan = { ...fil, ecrits: [...(fil.ecrits ?? []), plan] };
     set({ filDuScan });
     AsyncStorage.setItem(CLE_FIL, JSON.stringify(filDuScan)).catch(() => {});
   },

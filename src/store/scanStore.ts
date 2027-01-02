@@ -7791,6 +7791,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     set({ saves });
     persistSoon(saves);
     deposerPlusTard(st.currentSaveId);
+    usePannes.getState().planEcrit(st.currentSaveId);
+  };
+
+  /**
+   * L'entrée `s` a-t-elle, écrite, la pièce du dernier scan ? Née après lui, ou
+   * enregistrée depuis. `updatedAt` ne le dit pas : renommer le change aussi.
+   */
+  const aLeDernierScan = (s: SavedScan): boolean => {
+    const fil = usePannes.getState().filDuScan;
+    return s.createdAt >= (fil?.quand ?? Infinity) || !!fil?.ecrits?.includes(s.id);
   };
 
   /**
@@ -12218,7 +12228,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       };
       // Le dernier scan suit sa copie, sauf une pièce ajoutée que l'original n'a pas encore enregistrée : la copie ne l'a pas.
       const attend = !!source.retouche || (st.currentSaveId === id && st.dirty) || st.brouillon?.saveId === id;
-      if (!attend || source.createdAt >= (usePannes.getState().filDuScan?.quand ?? Infinity)) usePannes.getState().suivreLePlan(id, copie.id);
+      if (!attend || aLeDernierScan(source)) usePannes.getState().suivreLePlan(id, copie.id);
       const i = st.saves.findIndex((x) => x.id === id);
       const saves = [...st.saves];
       saves.splice(i + 1, 0, copie);
@@ -15734,6 +15744,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
               }
             : x,
         );
+        usePannes.getState().planEcrit(entree.id);
         sorte = 'nouveau';
       } else {
         const plan: ContenuDuPlan = {
@@ -17796,7 +17807,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const avaitUneEntree = !!st.currentSaveId;
       // La pièce scannée depuis part avec la copie : l'original ne l'a pas, son scan non plus (voir `duplicateSave`).
       const quand = usePannes.getState().filDuScan?.quand ?? 0;
-      const sansLui = !!source && st.dirty && source.createdAt < quand && !((source.retouche?.at ?? 0) >= quand);
+      const sansLui = !!source && st.dirty && !aLeDernierScan(source) && !((source.retouche?.at ?? 0) >= quand);
       usePannes.getState().suivreLePlan(cleDuPlanOuvert(st), save.id, sansLui);
       set({ saves, currentSaveId: save.id, scanName: clean, dirty: false, devis: sansNumero(st.devis ?? undefined) ?? null });
       persistSoon(saves);

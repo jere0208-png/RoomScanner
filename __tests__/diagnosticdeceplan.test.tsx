@@ -169,6 +169,34 @@ describe('chaque diagnostic, avec le scan de son plan ou sans scan', () => {
     }
   });
 
+  it('la pièce enregistrée, puis une cote corrigée : copié ou dupliqué, le plan de départ garde son scan', async () => {
+    const corriger = () => act(() => { st().setWallLength(st().walls[0].id, 5.2); });
+    const a = (await terminer(releve(11)))!;
+    await terminer(releve(33), 'piece');
+    act(() => st().commitCurrent());
+    corriger();
+    expect(st().dirty).toBe(true);
+    // L'app fermée entre-temps : le disque le sait aussi.
+    relancer();
+    await act(async () => { await usePannes.getState().charger(); });
+    let double = '';
+    act(() => { double = st().duplicateSave(a)!; st().saveAsCopy('Variante'); });
+    for (const id of [st().currentSaveId!, double, a]) await partout(id, 33);
+    // Un plan gardé douze heures, jamais enregistré : en partant, la pièce s'y écrit aussi.
+    act(() => { useScanStore.setState({ saves: st().saves.map((x) => (x.id === a ? { ...x, supprimeLe: Date.now() + 1e6 } : x)) }); st().openSave(a); });
+    await terminer(releve(55), 'piece');
+    act(() => { st().mettreDeCote(); st().openSave(a); });
+    corriger();
+    act(() => st().saveAsCopy('Variante'));
+    await partout(a, 55);
+    // Renommé n'est pas enregistré : la pièce n'y est toujours pas.
+    act(() => st().openSave(a));
+    await terminer(releve(44), 'piece');
+    act(() => { st().renameCurrent('Chez Untel'); st().saveAsCopy('Variante'); });
+    await partout(st().currentSaveId!, 44);
+    await partout(a, null);
+  });
+
   it('un plan dessiné, jamais enregistré, reçoit une pièce : le scan le suit quand il s’enregistre', async () => {
     const a = (await terminer(releve(11)))!;
     act(() => { st().reset(); st().ouvrirExemple(); });
