@@ -114,7 +114,7 @@ describe('dans l’exemple', () => {
     st().setWallLength('sejour-sud', 2.2, { auNu: false });
     expect(lue('sejour-sud')).toBeCloseTo(2.2, 3);
     expect(superposes(st().walls)).toEqual([]);
-    expect(mot()).toBe('Entrée change de taille : impossible de pousser cette pièce.');
+    expect(mot()).toBe('Entrée change aussi de taille.');
   });
 
   it('dix retouches et un aller-retour rendent le plan, sans un mur de plus', () => {
@@ -153,7 +153,7 @@ it('de biais, la voisine cède comme avant, et l’app le dit', () => {
   st().setWallLength('n1', 4.3);
   expect(segLength(mur('n1'))).toBeCloseTo(4.3, 3);
   expect(superposes(st().walls)).toEqual([]);
-  expect(mot()).toMatch(/changent? de taille : impossible de /);
+  expect(mot()).toMatch(/changent? aussi de taille\./);
 });
 
 it('une façade sans personne derrière : rien à dire', () => {
