@@ -9481,10 +9481,25 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           const q = l[(i + 1) % l.length];
           return Math.hypot(p.x - q.x, p.z - q.z) >= 0.02;
         });
-        const roomId = get().addRoomPolygone(tour, { epaisseur: e });
-        if (!roomId) return null;
-        raccorderAuTour(roomId, e);
-        return { roomId, murs: tour.length };
+        const dejaLa = new Set(get().rooms.map((r) => r.id));
+        const trace = get().addRoomPolygone(tour, { epaisseur: e });
+        if (!trace) return null;
+        raccorderAuTour(trace, e);
+        /*
+          SA SURFACE SE LIT UNE FOIS LE PLAN REDÉCOUPÉ : tracée autour d'une autre
+          pièce, elle s'annonçait avec elle, 35,93 m² quand le plan disait 13,93.
+          Le redécoupage a pu la renommer : c'est la plus grande des nouvelles.
+        */
+        const parts = roomParts(get().walls, get().rooms).filter((p) => p.surface);
+        const aire = (p: RoomPart) => p.surface!.area;
+        const neuve = parts.find((p) => p.roomId === trace) ?? parts.filter((p) => !dejaLa.has(p.roomId)).sort((p, q) => aire(q) - aire(p))[0];
+        if (neuve) {
+          astuce(`Pièce tracée : ${aire(neuve).toFixed(2).replace('.', ',')} m². Touchez la coche, puis la pièce pour la nommer.`, {
+            icone: 'rooms',
+            famille: 'trace',
+          });
+        }
+        return { roomId: neuve?.roomId ?? trace, murs: tour.length };
       }
       if (pts.length < 2) return null;
       let poses = 0;
@@ -9581,13 +9596,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         photos: surLesMorceaux(st.walls, soude.walls, st.photos, reprojectAnchors),
         dirty: true,
       });
-      const part = roomParts(get().walls, get().rooms).find((x) => x.roomId === roomId);
-      if (part?.surface) {
-        astuce(`Pièce tracée : ${part.surface.area.toFixed(2).replace('.', ',')} m². Touchez la coche, puis la pièce pour la nommer.`, {
-          icone: 'rooms',
-          famille: 'trace',
-        });
-      }
       return roomId;
     })),
 
