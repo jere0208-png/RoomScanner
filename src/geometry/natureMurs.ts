@@ -87,6 +87,15 @@ export function naturesPresentes(walls: readonly WallSeg[]): NatureMur[] {
   return [...NATURES_MUR, FANTOME].map((n) => n.cle).filter((c) => vues.has(c));
 }
 
+/**
+ * CE TRAIT EST-IL DANS UN MUR CLAIR (cloison, doublage, mur à créer) ? Le caisson
+ * d'un galandage s'y dessinait en blanc sur gris : on ne le lisait plus.
+ */
+export function dansUnMurClair(pts: readonly Pt[], walls: readonly WallSeg[]): boolean {
+  const m = { x: pts.reduce((s, p) => s + p.x, 0) / pts.length, z: pts.reduce((s, p) => s + p.z, 0) / pts.length };
+  return walls.some((w) => seDistingue(w) && pointOnSeg(m, w.a, w.b).dist < epaisseurDe(w) / 2 + 0.01);
+}
+
 export interface RenduNature {
   /** Le remplissage du corps du mur. */
   fond: string;

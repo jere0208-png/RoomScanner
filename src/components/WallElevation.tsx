@@ -55,7 +55,7 @@ import {
   solDesMurs,
 } from '../geometry/floorplan';
 import { nomSurLeMur } from '../geometry/menuiseries';
-import { estRond, jointsDeFace } from '../geometry/modelesOuvertures';
+import { caissonsDuMur, estRond, jointsDeFace } from '../geometry/modelesOuvertures';
 import {
   BOITE_D,
   ENTRAXE,
@@ -879,6 +879,7 @@ export function WallElevation({
   );
 
   const credences = useMemo(() => (face ? credencesDeFace(face, objects, solDesMurs(walls), H) : []), [face, objects, walls, H]);
+  const caissons = useMemo(() => (face && wall ? caissonsDuMur(face, wall, solDesMurs(walls), walls, openings) : []), [face, wall, walls, openings]);
 
   /** Les plans de travail que ce mur longe : ils changent la règle. */
   const plansDeTravail = useMemo(() => {
@@ -1891,6 +1892,17 @@ export function WallElevation({
                     ))}
                   </G>
                 ))}
+              {/* Le caisson d'un galandage, en pointillé dans le mur : on n'y perce pas. Celui de la porte d'à côté aussi. */}
+              {caissons.map(({ id: cle, de, a, y0, y1 }) => (
+                <G key={`caisson-${cle}-${de}`} testID="caisson-de-face">
+                  <Rect x={px(de)} y={py(y1)} width={(a - de) * scale} height={(y1 - y0) * scale} fill={c.blueSoft} fillOpacity={0.35} stroke={c.blue} strokeWidth={1} strokeDasharray="4 3" />
+                  {(a - de) * scale > 46 && (
+                    <SvgText x={px((de + a) / 2)} y={py(y1) + 14} fill={c.blue} fontSize={9} fontWeight="600" textAnchor="middle">
+                      Caisson
+                    </SvgText>
+                  )}
+                </G>
+              ))}
               {/* Portes et fenêtres : on ne perce pas un mur à leur place. Sous les
                 meubles, qui sont devant : la porte-fenêtre cachait le nom du canapé. */}
               {baies.map(({ hole, nom: nomBaie, yNom }, i) => {

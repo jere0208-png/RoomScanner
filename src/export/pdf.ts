@@ -15,6 +15,7 @@ import {
   aDesTravaux,
   mursDeLaPhase,
   bouclesDuDoublage,
+  dansUnMurClair,
   dessinDesNatures,
   estDevinee,
   libelleNature,
@@ -26,7 +27,7 @@ import {
 } from '../geometry/natureMurs';
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { cleDuNombre, coteDuPanneau, jonctionsDetaillees, normaleVersLaPiece, wallQuadsOf as quadsDesMursNature } from '../geometry/floorplan';
-import { aDeuxVantaux, bat, estRond, jointsDeFace, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { aDeuxVantaux, bat, caissonsDuMur, estRond, jointsDeFace, traitsCoulissants } from '../geometry/modelesOuvertures';
 import { carnetDesMenuiseries, nomSurLeMur } from '../geometry/menuiseries';
 import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
 import { BLEU_FENETRE, ENCRE_ELEC } from '../ui/encreElec';
@@ -3488,8 +3489,8 @@ function planPage(
           traitsMenuiserie.push({
             pts: t.pts.map(px),
             w: t.role === 'course' ? 0.6 : 0.9,
-            c: t.role === 'poche' ? '#FFFFFF' : encreVantail,
-            tirete: t.role === 'course',
+            c: t.role === 'poche' ? (dansUnMurClair(t.pts, walls) ? INK : '#FFFFFF') : encreVantail,
+            tirete: t.role === 'course' || t.role === 'poche',
           });
         }
         if (o.type === 'window' && baie) {
@@ -8188,6 +8189,11 @@ function dessinerUneFace(
   */
 
   // ---------------------------------------------------- baies et retours
+  // Le caisson d'un galandage, en tireté dans le mur, celui de la porte d'à côté aussi : on n'y perce pas.
+  for (const q of caissonsDuMur(face, wall, solY, walls, ctx.openings)) {
+    d.dashedPath([[q.de, q.y0], [q.de, q.y1], [q.a, q.y1], [q.a, q.y0], [q.de, q.y0]].map(([x, y]) => ({ x: px(x), y: py(y) })), 0.7, SKY, [3, 2]);
+    if ((q.a - q.de) * scale > 42) d.text('CAISSON', px((q.de + q.a) / 2), py(q.y1) - 11, 6, SKY, { align: 'center' });
+  }
   for (const t of trous) {
     const xa = faceXofT(face, t.t0);
     const xb = faceXofT(face, t.t1);
