@@ -18437,8 +18437,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const ancien = st.scanName;
       const clean = nomDeVersion(name.trim() || ancien || 'Plan', st.saves.map((x) => x.name));
       // La copie reste dans le dossier de l'original (revue « Fatou »).
-      const source = st.saves.find((x) => x.id === st.currentSaveId);
-      const dossier = source?.folderId;
+      const dossier = st.saves.find((x) => x.id === st.currentSaveId)?.folderId;
       const save: SavedScan = {
         id: marqueNeuve(),
         name: clean,
@@ -18466,10 +18465,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       };
       const saves = [save, ...st.saves];
       const avaitUneEntree = !!st.currentSaveId;
-      // La pièce scannée depuis part avec la copie : l'original ne l'a pas, son scan non plus (voir `duplicateSave`).
-      const quand = usePannes.getState().filDuScan?.quand ?? 0;
-      const sansLui = !!source && st.dirty && source.createdAt < quand && !((source.retouche?.at ?? 0) >= quand);
-      usePannes.getState().suivreLePlan(cleDuPlanOuvert(st), save.id, sansLui);
+      usePannes.getState().suivreLePlan(cleDuPlanOuvert(st), save.id);
       set({ saves, currentSaveId: save.id, scanName: clean, dirty: false, devis: sansNumero(st.devis ?? undefined) ?? null });
       persistSoon(saves);
       deposerPlusTard(save.id);

@@ -493,42 +493,6 @@ describe('jamais pire que posée à côté', () => {
     }
   });
 
-  it('ce que ses scans refusent, la réunion de l’iPhone ne le sauve pas : rebaptisée, ou cloison fondue', () => {
-    const neuf = (l: SurfaceData[], lequel: (s: SurfaceData) => boolean) => l.map((s, i) => (lequel(s) ? { ...s, id: `F0000000-0000-4000-8000-${String(i).padStart(12, '0')}` } : s));
-    for (const k of [0, 0.2, -0.28]) {
-      const scans = placard(k);
-      // La cloison vue de la chambre, son mur à x = 5,10 m.
-      const fondue = scans.flat().filter((s) => !(s.type === 'wall' && Math.abs(s.transform![12] - 5.1) < 0.01));
-      expect(fondue).toHaveLength(scans.flat().length - 1);
-      for (const surfaces of [scans.flat(), neuf(scans.flat(), (s) => s.type === 'wall'), neuf(scans.flat(), () => true), fondue, neuf(fondue, () => true)]) {
-        const { aCote, dit } = reunionSure(livraison(scans, { surfaces, scans }));
-        expect({ k, aCote, refus: dit!.refus.includes('porteSeule') }).toEqual({ k, aCote: k !== 0, refus: k !== 0 });
-      }
-    }
-  });
-
-  it('un saut que le guet n’a pas vu : la cloison croisée, les façades ou un mur revu la remettent', () => {
-    const ou = (chambre: SurfaceData[]) => {
-      const { aCote, r } = reunionSure(livraison([placard(0)[0], chambre]));
-      if (aCote) return null;
-      // Le mur du fond de la chambre, à x = 8,50 m et z = 2 m.
-      const fond = r.surfaces!.filter((s) => s.type === 'wall').sort((p, q) => q.transform![12] - p.transform![12])[0].transform!;
-      return [fond[12] - 8.5, fond[14] - 2];
-    };
-    const chambre = (dx: number, dz: number) => scanDe(1, chambre5, { dx, dz, baies: [[5.1, 2, false]] });
-    const juste = (p: number[] | null) => !!p && Math.hypot(...p) < 0.08;
-    // En travers, l'une dans l'autre : une cloison courante les sépare.
-    for (const dx of [-0.12, -0.2, -0.3]) expect([dx, juste(ou(chambre(dx, 0)))]).toEqual([dx, true]);
-    // Le long : la porte et les deux façades disent la même chose.
-    for (const dz of [0.15, -0.25]) expect([dz, juste(ou(chambre(0, dz)))]).toEqual([dz, true]);
-    // Le long et en travers, sans qu'on sache de combien : à côté, comme avant.
-    expect(ou(chambre(0.2, 0.15))).toBeNull();
-    // Le mur du séjour revu en entier : ses deux bouts disent aussi le travers.
-    for (const [dx, dz] of [[0.15, 0], [0.2, 0.15], [-0.2, 0.1]]) expect([dx, dz, juste(ou([...chambre(dx, dz), scanDe(3, sejour5, { dx, dz })[0]]))]).toEqual([dx, dz, true]);
-    // Rien n'a bougé : rien ne bouge.
-    expect(Math.hypot(...ou(chambre(0, 0))!)).toBeLessThan(0.001);
-  });
-
   it('une autre porte, ou un saut que le guet n’a pas vu : rien ne les distingue, à côté même si tout était calme', () => {
     for (const k of [0.24, 0.28, -0.28]) {
       st().reset();

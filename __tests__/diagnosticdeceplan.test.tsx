@@ -149,26 +149,6 @@ describe('chaque diagnostic, avec le scan de son plan ou sans scan', () => {
     for (const [id, s] of [[a, null], [avec, null], [b, 44]] as const) await partout(id, s);
   });
 
-  it('« Enregistrer sous » avant d’enregistrer la pièce : son scan part avec la copie, pas avec le plan de départ', async () => {
-    const a = (await terminer(releve(11)))!;
-    await terminer(releve(33), 'piece');
-    expect(st().dirty).toBe(true);
-    act(() => st().saveAsCopy('Avec la chambre'));
-    const copie = st().currentSaveId!;
-    await partout(a, null);
-    relancer();
-    await partout(copie, 33);
-    await partout(a, null);
-    // La pièce enregistrée, ou gardée à côté du plan : il l'a toujours, lui aussi.
-    for (const garder of [() => st().commitCurrent(), () => { st().mettreDeCote(); st().openSave(a); }]) {
-      act(() => st().openSave(a));
-      await terminer(releve(44), 'piece');
-      act(() => { garder(); st().saveAsCopy('Variante'); });
-      await partout(st().currentSaveId!, 44);
-      await partout(a, 44);
-    }
-  });
-
   it('un plan dessiné, jamais enregistré, reçoit une pièce : le scan le suit quand il s’enregistre', async () => {
     const a = (await terminer(releve(11)))!;
     act(() => { st().reset(); st().ouvrirExemple(); });

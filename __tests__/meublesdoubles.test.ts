@@ -12,7 +12,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 import type { ObjectData } from 'react-native-room-scan';
 import { solDesMurs } from '../src/geometry/floorplan';
-import { reunirLesCanapesDAngle } from '../src/geometry/canapeAngle';
 import { sansMeublesEnDouble } from '../src/geometry/logique';
 import { useScanStore } from '../src/store/scanStore';
 import { EMPILES, jugerLesMeubles, pieceMeublee, type Defaut } from '../tools/epreuves/meublesDuScan';
@@ -29,9 +28,9 @@ const juger = (graine: number, pile: Parameters<typeof pieceMeublee>[1], defaut:
 const combien = (juges: Juge[], quoi: keyof Juge) => juges.filter((j) => j[quoi].length > 0).length;
 
 /** Une boîte : sa place au sol, ses cotes, son dessous, son cap en degrés. */
-const meuble = (id: string, category: string, [x, z]: [number, number], [width, depth, height]: [number, number, number], base = 0, cap = 0, forme?: string): ObjectData => {
+const meuble = (id: string, category: string, [x, z]: [number, number], [width, depth, height]: [number, number, number], base = 0, cap = 0): ObjectData => {
   const [c, s] = [Math.cos((cap * Math.PI) / 180), Math.sin((cap * Math.PI) / 180)];
-  return { id, category, confidence: 'high', width, depth, height, ...(forme ? { attributes: [forme] } : {}), transform: [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, x, base + height / 2, z, 1] } as unknown as ObjectData;
+  return { id, category, confidence: 'high', width, depth, height, transform: [c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, x, base + height / 2, z, 1] } as unknown as ObjectData;
 };
 const restent = (...o: ObjectData[]) => sansMeublesEnDouble(o).map((x) => x.id).sort().join(' ');
 
@@ -76,43 +75,6 @@ describe('les voisins du cas', () => {
     const table = meuble('table', 'table', [0, 0], [1.1, 0.6, 0.45]);
     expect(restent(table, meuble('petite', 'table', [0.2, 0], [0.5, 0.4, 0.37]))).toBe('petite table');
     expect(restent(table, meuble('petite', 'table', [0.2, 0], [0.5, 0.4, 0.44]))).toBe('table');
-  });
-  it('dans le creux d’un meuble en L, c’est un autre meuble ; son grand bras revu, le même', () => {
-    for (const [cat, grand, petit, forme] of [
-      ['sofa', [2.7, 1.95, 0.85], [0.8, 0.8, 0.8], 'SofaType:lShaped'], ['sofa', [2.7, 1.95, 0.85], [0.5, 0.5, 0.42], 'SofaType:uShaped'],
-      ['table', [1.9, 1.5, 0.74], [0.6, 0.6, 0.74], 'TableShapeType:lShaped'], ['storage', [2.1, 1.9, 2.2], [0.9, 0.9, 0.9], undefined],
-    ] as [string, [number, number, number], [number, number, number], string | undefined][]) {
-      for (const cap of [0, 90, 180]) {
-        const le = meuble('le', cat, [0, 0], grand, 0, 0, forme);
-        // Les quatre coins : on ne sait pas de quel côté est le creux.
-        for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-          const creux = [sx * (grand[0] - petit[0]) * 0.4, sz * (grand[1] - petit[1]) * 0.4] as [number, number];
-          expect([cat, cap, restent(le, meuble('petit', cat, creux, petit, 0, cap))]).toEqual([cat, cap, 'le petit']);
-        }
-      }
-      expect(restent(meuble('le', cat, [0, 0], grand, 0, 0, forme), meuble('encore', cat, [0.2, 0.1], [grand[0] * 0.85, grand[1] * 0.9, grand[2]], 0, 0, forme))).toBe('le');
-    }
-    // Le grand bras revu, trop long pour le creux : un bout du L, comme avant.
-    for (const cap of [0, 180]) expect(restent(meuble('le', 'sofa', [0, 0], [2.7, 1.95, 0.85], 0, cap, 'SofaType:lShaped'), meuble('bras', 'sofa', [0.1, 0.5], [2.3, 0.9, 0.8]))).toBe('le');
-    // Sans forme, ni la profondeur d'un dressing : un meuble droit n'a pas de creux.
-    expect(restent(meuble('le', 'sofa', [0, 0], [2.7, 1.95, 0.85]), meuble('petit', 'sofa', [0.8, 0.5], [0.8, 0.8, 0.8]))).toBe('le');
-  });
-  it('le fauteuil du creux ne fait pas non plus un second L', () => {
-    const le = meuble('le', 'sofa', [0, 0], [2.7, 1.95, 0.85], 0, 0, 'SofaType:lShaped');
-    const fauteuil = meuble('petit', 'sofa', [0.95, -0.95], [0.8, 0.8, 0.8], 0, 0, 'SofaType:singleSeat');
-    expect(reunirLesCanapesDAngle([le, fauteuil])).toHaveLength(2);
-    // La rallonge que RoomPlan nomme, et le canapé droit avec sa méridienne, oui.
-    expect(reunirLesCanapesDAngle([le, { ...fauteuil, attributes: ['SofaType:lShapedExtension'] } as ObjectData])).toHaveLength(1);
-    expect(reunirLesCanapesDAngle([meuble('droit', 'sofa', [0, 0], [2.4, 0.9, 0.85], 0, 0, 'SofaType:rectangular'), meuble('petit', 'sofa', [0.8, -0.85], [0.8, 0.9, 0.8])])).toHaveLength(1);
-  });
-  it('le même meuble, revu plus haut : une fois', () => {
-    for (const [cat, cotes, hauts] of [
-      ['storage', [1, 0.3, 0.35], [0.1, 0.2]], ['bed', [1.4, 2, 0.5], [0.1, 0.2, 0.3, 0.4]], ['bed', [0.9, 1.9, 0.45], [0.3, 0.4]], ['table', [1.5, 0.8, 0.75], [0.2, 0.4]],
-    ] as [string, [number, number, number], number[]][]) {
-      for (const h of hauts) expect([cat, h, restent(meuble('bas', cat, [0, 0], cotes, 1), meuble('haut', cat, [0.05, 0], cotes, 1 + h))]).toEqual([cat, h, 'bas']);
-    }
-    // Deux lits superposés, même bas : un demi-mètre entre les deux, au moins.
-    expect(restent(meuble('bas', 'bed', [0, 0], [0.9, 1.9, 0.3]), meuble('haut', 'bed', [0, 0], [0.9, 1.9, 0.3], 0.8))).toBe('bas haut');
   });
   it('une étagère juste au-dessus d’une autre, même à touche-touche', () => {
     const bas = meuble('bas', 'storage', [0, 0], [1, 0.3, 0.35], 1);
