@@ -40,7 +40,7 @@
  * restent : ce sont eux qui disaient le plus court chemin AU SOL, dans une
  * pièce, et ils sont exacts. Le métré ne les appelle plus.
  */
-import type { Pt } from './floorplan';
+import { cleDuCoin, type Pt } from './floorplan';
 
 /** Hauteur sous plafond quand le relevé ne la donne pas (m). */
 export const HAUTEUR_SOUS_PLAFOND = 2.5;
@@ -397,7 +397,7 @@ export function ecarterLesGaines<T extends { path: Pt[] }>(
     if (n < 2) return r;
     const a = r.path[0];
     const b = r.path[1];
-    const cle = `${a.x.toFixed(2)},${a.z.toFixed(2)}|${b.x.toFixed(2)},${b.z.toFixed(2)}`;
+    const cle = `${cleDuCoin(a, 0.01)}|${cleDuCoin(b, 0.01)}`;
     const rang = rangs.get(cle) ?? 0;
     rangs.set(cle, rang + 1);
     if (rang === 0) return r;
