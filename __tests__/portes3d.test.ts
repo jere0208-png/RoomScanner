@@ -323,7 +323,7 @@ describe('les fenêtres et les baies en volume, au bleu du dehors', () => {
     // Relevé du patron : « le bleu uni des fenêtres et baies fait trop
     // cartoon ». Un verre presque invisible de face, qui reflète de biais.
     const bloc = v.slice(v.indexOf('case 6:'), v.indexOf('case 9:'));
-    expect(bloc).toMatch(/m\.shaderModifiers = \[\.fragment: Self\.nuanceurVerre\]/);
+    expect(bloc).toMatch(/m\.shaderModifiers = \[\.fragment: Self\.leSoir\(Self\.nuanceurVerre, soir\)\]/);
     expect(bloc).not.toMatch(/m\.transparency = 0\.82/);
     const verre = v.slice(v.indexOf('static let nuanceurVerre'));
     expect(verre).toMatch(/#pragma transparent/);
