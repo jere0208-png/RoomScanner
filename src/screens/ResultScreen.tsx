@@ -2423,7 +2423,7 @@ export function ResultScreen() {
         numeric: true,
         verifier: verifierMetres('Longueur', BORNES_MUR),
         onSubmit: (v) => {
-          const L = lireMetres(v);
+          const L = lireMetres(v, BORNES_MUR);
           const cour = traceRef.current;
           if (!cour || L === null || !(L > 0)) return;
           if (corriger && cour.coins.length >= 2) {
@@ -3667,7 +3667,7 @@ export function ResultScreen() {
       choix: pastilles(ALLEGES_COURANTES.filter((v) => v <= max + 1e-6), 'cm'),
       verifier: verifierMetres('Bas de fenêtre', BORNES_ALLEGE),
       onSubmit: (t) => {
-        const v = lireMetres(t, { zero: true });
+        const v = lireMetres(t, BORNES_ALLEGE);
         if (v === null) return;
         setAllege(id, v);
         if (v > max + 0.005) direLaPlace(id, `${Math.floor(max * 100 + 0.05)} cm au plus : elle touche le plafond.`);
@@ -5061,7 +5061,7 @@ export function ResultScreen() {
       choix: pastilles(HAUTEURS_SOUS_PLAFOND, 'm'),
       verifier: verifierMetres('Hauteur', BORNES_HAUTEUR),
       onSubmit: (t) => {
-        const v = lireMetres(t);
+        const v = lireMetres(t, BORNES_HAUTEUR);
         if (v === null || !(v > 0)) return;
         setRoomHeight(roomId, v);
         /*
@@ -5142,9 +5142,8 @@ export function ResultScreen() {
     /*
       LA COTE SE LIT ET SE VÉRIFIE — revues « Inès » et « Hugo » : « 410 »
       tapé ici faisait un mur de 410 m (une pièce de 311 m²), « 320 × 310 »
-      une chambre de 3 583 m². La feuille garde la cote et propose 4,10 m.
+      une chambre de 3 583 m². Lue avec ses bornes, c'est 4,10 m.
     */
-    const nb = (t: string) => lireMetres(t) ?? NaN;
     /*
       GAUCHE-DROITE, PUIS HAUT-BAS — revue « Sophie » : la largeur proposée
       était le plus GRAND côté, appliquée à l'horizontale ; valider sans rien
@@ -5169,7 +5168,7 @@ export function ResultScreen() {
       okLabel: 'Suivant',
       verifier: verifierMetres('Largeur', BORNES_PIECE),
       onSubmit: (t) => {
-        const L = nb(t);
+        const L = lireMetres(t, BORNES_PIECE) ?? NaN;
         if (!(L > 0)) return;
         setPrompt({
           title: auNu ? 'Profondeur intérieure (haut-bas)' : 'Profondeur de la pièce (haut-bas)',
@@ -5179,7 +5178,7 @@ export function ResultScreen() {
           numeric: true,
           verifier: verifierMetres('Profondeur', BORNES_PIECE),
           onSubmit: (t2) => {
-            const P = nb(t2);
+            const P = lireMetres(t2, BORNES_PIECE) ?? NaN;
             if (P > 0) resizeRoom(roomId, L, P, { auNu });
           },
         });
@@ -5420,7 +5419,7 @@ export function ResultScreen() {
       numeric: true,
       verifier: verifierMetres('Longueur', BORNES_MUR),
       onSubmit: (t) => {
-        const v = lireMetres(t);
+        const v = lireMetres(t, BORNES_MUR);
         if (v !== null && v > 0) setWallLength(wallId, v, { auNu });
       },
     });
@@ -5481,7 +5480,7 @@ export function ResultScreen() {
       choix: pastilles(HAUTEURS_SOUS_PLAFOND, 'm'),
       verifier: verifierMetres('Hauteur', BORNES_HAUTEUR),
       onSubmit: (t) => {
-        const v = lireMetres(t);
+        const v = lireMetres(t, BORNES_HAUTEUR);
         if (v !== null && v > 0) setWallHeight(wallId, v);
       },
     });
@@ -9343,7 +9342,7 @@ export function ResultScreen() {
                     numeric: true,
                     verifier: verifierMetres('Premier pan', { ...BORNES_MUR, min: 0.1, max: Math.max(0.1, L - 0.1) }),
                     onSubmit: (t) => {
-                      const d = lireMetres(t);
+                      const d = lireMetres(t, { ...BORNES_MUR, min: 0.1, max: Math.max(0.1, L - 0.1) });
                       if (d === null) return;
                       if (useScanStore.getState().couperMur(id, d)) haptic('succes');
                       else alerte('Le mur n’a pas été coupé', 'On ne coupe ni au milieu d’une ouverture, ni à moins de 10 cm d’un bout du mur.');

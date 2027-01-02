@@ -96,10 +96,9 @@ describe('la lecture commune', () => {
 
 describe('la faute d’une cote de pièce', () => {
   it('reconnaît les centimètres et les virgules oubliées', () => {
-    expect(fauteDeMetres('410', 'Largeur', BORNES_PIECE)?.proposition).toBe('4,10');
+    // « 410 », « 600 », « 3600 » n'ont qu'une lecture : elles se prennent sans un mot (voir `neufcents`).
     expect(fauteDeMetres('41', 'Largeur', BORNES_PIECE)?.proposition).toBe('4,10');
-    expect(fauteDeMetres('3600', 'Largeur', BORNES_PIECE)?.proposition).toBe('3,60');
-    expect(fauteDeMetres('600', 'Largeur', BORNES_PIECE)?.message).toMatch(/Vouliez-vous dire 6,00 m/);
+    expect(fauteDeMetres('1200', 'Largeur', BORNES_PIECE)?.message).toMatch(/Vouliez-vous dire 12,00 m/);
   });
 
   it('fait confirmer une cote hors du commun, sans la refuser', () => {
@@ -120,8 +119,8 @@ describe('la faute d’une cote de pièce', () => {
     const h = fauteDeMetres('999', 'Hauteur', BORNES_HAUTEUR)!;
     expect(h.proposition).toBeUndefined();
     expect(h.message).toBe('Hauteur : 999,00 m, c\'est trop pour une hauteur sous plafond.');
-    // 250 tapé en centimètres, lui, se reconnaît.
-    expect(fauteDeMetres('250', 'Hauteur', BORNES_HAUTEUR)?.proposition).toBe('2,50');
+    // 250 tapé en centimètres, lui, se lit.
+    expect(fauteDeMetres('250', 'Hauteur', BORNES_HAUTEUR)).toBeNull();
     const bas = fauteDeMetres('0,5', 'Hauteur', BORNES_HAUTEUR)!;
     expect(bas.douteuse).toBe(true);
     expect(bas.message).toMatch(/0,50 m, c'est inhabituel pour une hauteur sous plafond/);
@@ -169,10 +168,10 @@ describe('la feuille de saisie vérifie avant de fermer', () => {
     });
   };
 
-  it('« 410 » ne pose rien, et « Utiliser 4,10 » pose 4,10', () => {
+  it('« 41 » ne pose rien, et « Utiliser 4,10 » pose 4,10', () => {
     const vus: string[] = [];
     const t = monter((v) => vus.push(v));
-    valider(t, '410');
+    valider(t, '41');
     expect(vus).toEqual([]);
     expect(textes(t)).toMatch(/Vouliez-vous dire 4,10 m/);
     act(() => bouton(t, 'Utiliser 4,10').props.onPress());
