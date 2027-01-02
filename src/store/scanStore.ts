@@ -6149,6 +6149,48 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (essaiABlanc || !w || L < 0.1 || segLength(w) > L - 0.01) return;
     if (murSur(walls, fixe, but) === w && murSur(walls, but, fixe)) astuce(murEnDeux(tapee), { icone: 'cotes', famille: 'historique' });
   };
+  /**
+   * UN MUR LIBRE POSÉ LE LONG D'UN REFEND N'EN FAIT QU'UN AVEC LUI (choix 77).
+   * Allongé, il en restait deux l'un sur l'autre ; ou le mur libre prenait la
+   * place du refend, avec son épaisseur à lui, et toutes les pièces d'autour
+   * perdaient des surfaces. C'est le refend qui reste, avec ce qu'il porte, et
+   * qui s'allonge de ce qui manque. Un doublage collé à la face reste un mur.
+   */
+  const prolongerCeluiDessous = (wall: WallSeg, fixe: Pt, but: Pt): boolean => {
+    const st = get();
+    const n = niveauDe(wall);
+    if (n !== st.niveauCourant || st.rooms.some((r) => r.wallIds?.includes(wall.id))) return false;
+    const autres = st.walls.filter((w) => w.id !== wall.id);
+    const duNiveau = autres.filter((w) => w.type === 'wall' && niveauDe(w) === n);
+    const aDesPieces = (w: WallSeg) => st.rooms.some((r) => r.wallIds?.includes(w.id));
+    const e = epaisseurDe(wall);
+    // Là où il est déjà, ou là où il arrive s'il y trouve un mur des pièces.
+    const ici = ceQuiManque(duNiveau, wall.a, wall.b, e);
+    if (!ici && !ceQuiManque(duNiveau, fixe, but, e)?.couverts.some((c) => aDesPieces(c.mur))) return false;
+    pushHistory(`setWallLength:${wall.id}`);
+    dansLeMemeGeste(() => {
+      const siennes = st.openings.filter((o) => perceeDans(o, wall, st.walls));
+      set({ walls: autres, dirty: true });
+      get().addWallBetween(fixe, but, { epaisseur: e });
+      const la = get();
+      const murs = la.walls.filter((w) => w.type === 'wall' && niveauDe(w) === n);
+      const porte = (x: { wallId: string }) => x.wallId === wall.id;
+      set({
+        fixtures: la.fixtures.map((f) => (porte(f) ? reprojectFixtures([wall], murs, [f])[0] : f)),
+        photos: la.photos.map((f) => (porte(f) ? reprojectAnchors([wall], murs, [f])[0] : f)),
+        // Sa porte à lui se pose dans le mur qui reste.
+        openings: la.openings.map((o) => {
+          const hote = siennes.some((x) => x.id === o.id) ? murDeLOuverture(o, murs) : undefined;
+          const sur = (p: Pt): Pt => {
+            const { t } = pointOnSeg(p, hote!.a, hote!.b);
+            return { x: hote!.a.x + (hote!.b.x - hote!.a.x) * t, z: hote!.a.z + (hote!.b.z - hote!.a.z) * t };
+          };
+          return hote ? { ...o, a: sur(o.a), b: sur(o.b) } : o;
+        }),
+      });
+    });
+    return true;
+  };
   /** Une voisine qu'on n'a pas pu pousser a changé de taille : on dit laquelle. Jamais pour une pièce qui n'a pas bougé. */
   const direQuiCede = (avant: ScanState, apres: ScanState, ids: string[]) => {
     if (essaiABlanc) return;
@@ -14709,6 +14751,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       const n = niveauDe(wall);
       const but = { x: fixe.x + u.x * length, z: fixe.z + u.z * length };
+      if (prolongerCeluiDessous(wall, fixe, but)) return;
       coteVisee = { fixe, but, tapee };
       const colle = (q: Pt) => Math.hypot(q.x - mobile.x, q.z - mobile.z) < 1e-3;
       const auBout = st.walls.find((w) => {
