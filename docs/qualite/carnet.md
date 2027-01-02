@@ -902,3 +902,17 @@ Le contrôle répare, 02/01/2027 (`tour8/controle-repare`). Essayé au banc web,
 3. L'endroit ouvert se relit dans les murs (`geometry/fermetures`), rien n'est gardé du scan. Seul ce qui ferme vraiment une pièce se montre ; entre deux coins déjà pris, il faut un meuble dedans (sinon une cour passerait pour une pièce).
 4. Sans bouton, parce que rien ne se devine : appareil fixe ou meuble coincé devant une porte dans une entrée trop petite, circuits, parafoudre, liaison équipotentielle, cote à vérifier.
 - **À voter** : fermer d'office quand le mur est quasi certain (`FERMETURE_DOFFICE`, éteint ; le message porterait « Annuler »).
+
+### Le prix du meuble qui suit le mur (`tour8/vif-3`, 02/01/2027)
+
+Mesures alternées avant/après au banc, sur machine chargée. Plans identiques à l'octet sur 6 028 gestes (exemple, studio, T2, T3, trente pièces nues et meublées, 24 plans au hasard).
+- `suivreLesMursBouges`, premier lâcher d'un coin, moteur froid : 64 → 15 ms. L'écriture entière au lâcher, dans le navigateur : 32 → 19 ms.
+- La plus longue tâche au lâcher d'un coin ne passe que de 182 à 172 ms (douze paires) : la cible de 143 n'est PAS atteinte. Le reste, 140 ms environ, est le dessin de l'écran.
+- Longueur tapée sur trente pièces, moteur bridé : le calcul passe de 405 à 99 ms. Mais la tâche entière reste vers 330 à 410 ms dans le navigateur : là aussi, c'est le dessin.
+- Réunion de cinq pièces, moteur bridé : 110 → 71 ms.
+
+Ce qu'il faut savoir avant d'y toucher :
+1. Pour essayer un plan, `piecesSansNom`. `roomParts` cherche en plus où écrire le nom, dix fois le prix du contour.
+2. `placeQuiReste` cherche par cercles autour du meuble : il rend la première place libre, la distance (`d`) est donc le seul ordre possible. Une préférence nouvelle s'ajoute à `d`, pas après (`placelaplusproche`).
+3. Faire suivre les meubles une image plus tard ne rapporterait qu'une dizaine de millisecondes : essayé, pas retenu.
+4. Prochain gain : ce que `FloorplanEditor` redessine au lâcher, pas le calcul.

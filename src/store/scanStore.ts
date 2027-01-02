@@ -125,6 +125,7 @@ import {
   hauteurDeLaPiece,
   roomOf,
   empriseAuPlan,
+  piecesSansNom,
   roomParts,
   coupeDePiece,
   type SaisieCoupe,
@@ -2524,7 +2525,7 @@ function pousserLaLigne(
   const n = niveauDe(tape);
   const tours = (x: Pose) =>
     new Map(
-      roomParts(
+      piecesSansNom(
         x.walls.filter((w) => niveauDe(w) === n),
         x.rooms.filter((r) => niveauDe(r) === n),
       ).map((p) => [p.roomId, p.surface]),
@@ -2620,7 +2621,7 @@ function ligneQuiAvance(e: Pose, ligne: ReadonlySet<string>, fixe: Pt, k: Axe, p
   if (!pris || seDefait(e, { ...pris, rooms: e.rooms }, n, true)) return null;
   const { walls, openings, blocs, changent } = pris;
   const glisse = (p: Pt): Pt => ({ ...p, [k]: p[k] + pas });
-  const sols = roomParts(
+  const sols = piecesSansNom(
     e.walls.filter((w) => niveauDe(w) === n),
     e.rooms.filter((r) => niveauDe(r) === n),
   ).flatMap((p) => (blocs.has(p.roomId) && p.surface ? [p.surface.pts] : []));
@@ -2796,7 +2797,7 @@ function sansNumero<D extends { numero?: string }>(devis: D | undefined): D | un
  * porte les prises des DEUX pièces qu'il sépare (voir `fixturePlacement`).
  */
 function pieceDesAppareils(st: { fixtures: Fixture[]; walls: WallSeg[]; rooms: RoomEntry[] }): Map<string, string> {
-  return fixturePlacement(st.fixtures, st.walls, roomInputsOf(st.rooms, roomParts(st.walls, st.rooms)));
+  return fixturePlacement(st.fixtures, st.walls, roomInputsOf(st.rooms, piecesSansNom(st.walls, st.rooms)));
 }
 
 const STORAGE_KEY = 'roomscanner.saves.v1';
@@ -6437,7 +6438,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   /** Une voisine qu'on n'a pas pu pousser a changé de taille : on dit laquelle. Jamais pour une pièce qui n'a pas bougé. */
   const direQuiCede = (avant: ScanState, apres: ScanState, ids: string[]) => {
     if (essaiABlanc) return;
-    const aires = (x: ScanState) => new Map(roomParts(x.walls, x.rooms).map((p) => [p.roomId, p.surface?.area ?? 0]));
+    const aires = (x: ScanState) => new Map(piecesSansNom(x.walls, x.rooms).map((p) => [p.roomId, p.surface?.area ?? 0]));
     const [a, b] = [aires(avant), aires(apres)];
     const noms = ids.filter((id) => Math.abs((a.get(id) ?? 0) - (b.get(id) ?? 0)) > 0.01).map((id) => avant.rooms.find((r) => r.id === id)?.name ?? '');
     if (noms.length > 0) astuce(voisineQuiCede(noms), { icone: 'murs', famille: 'historique' });

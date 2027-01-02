@@ -15,7 +15,7 @@
 import {
   linteauxRabotes,
   pointOnSeg,
-  roomParts,
+  piecesSansNom,
   segLength,
   solDesMurs,
   cloisonsNonVues,
@@ -126,7 +126,7 @@ export function checkPlan(
   }
 
   // --- contours qui ne se referment pas : la surface est alors approchée
-  const parts = roomParts(walls, rooms);
+  const parts = piecesSansNom(walls, rooms);
   for (const part of parts) {
     if (part.surface?.exact) continue;
     issues.push({

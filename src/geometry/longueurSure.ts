@@ -8,7 +8,7 @@
  */
 import { perceeDans } from './apresLeGeste';
 import { checkPlan } from './diagnostics';
-import { insidePoly, niveauDe, pointOnSeg, roomParts, segLength, type Pt, type WallSeg } from './floorplan';
+import { insidePoly, niveauDe, piecesSansNom, pointOnSeg, segLength, type Pt, type WallSeg } from './floorplan';
 import type { Axe } from './retailler';
 
 type Piece = { id: string; name?: string; wallIds?: string[]; niveau?: number };
@@ -36,7 +36,8 @@ function liensDe(plan: Plan, n: number, enCours = false) {
   const walls = plan.walls.filter((w) => niveauDe(w) === n);
   const rooms = plan.rooms.filter((r) => niveauDe(r) === n);
   const openings = plan.openings.filter((o) => niveauDe(o) === n);
-  const sols = roomParts(walls, rooms as never).map((p) => ({ id: p.roomId, pts: p.surface?.pts ?? [] })).filter((s) => s.pts.length > 2);
+  // Le contour seul : la place du nom coûte dix fois plus, et un plan à l'essai n'écrit aucun nom.
+  const sols = piecesSansNom(walls, rooms as never).map((p) => ({ id: p.roomId, pts: p.surface?.pts ?? [] })).filter((s) => s.pts.length > 2);
   const ou = (p: Pt) => sols.find((s) => insidePoly(p, s.pts))?.id ?? '';
   const portes = new Map<string, string[]>();
   for (const o of openings) {
@@ -244,7 +245,7 @@ export function avancerLaLigne<P extends Plan>(
     if (part === lignesDe[i].length) blocs.add(r.id);
     else if (!mesurees.has(r.id)) changent.push(r.id);
   });
-  const sols = roomParts(plan.walls.filter((w) => niveauDe(w) === n), pieces as never);
+  const sols = piecesSansNom(plan.walls.filter((w) => niveauDe(w) === n), pieces as never);
   const dansUnBloc = (p: Pt) => sols.some((s) => blocs.has(s.roomId) && insidePoly(p, s.surface?.pts ?? []));
   const pousse = (p: Pt): Pt => ({ ...p, [k]: p[k] + pas });
   const bouge = new Map<string, [boolean, boolean]>();
