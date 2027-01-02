@@ -37,7 +37,8 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - LA TABLE SE MET à autant de couverts qu'elle en tient, autour de ce qui y est déjà ; coussins sur le canapé ou le lit, plaid au bout.
 - PLACARD : il s'ouvre sur toute sa largeur (`portesDuPlacard`), ne mure pas une porte, et on ne passe pas par lui. Sur un mur montré du doigt, il peut encore prendre une porte.
 - Un symbole neuf se trace au rapport largeur sur profondeur : le plan compte en pixels, le PDF en mètres (épreuve dans `dixmanques`).
-- RESTE : la crédence choisie ne se voit qu'en 3D, ni face au mur ni au PDF (celle d'office non plus) ; sans angle libre, l'étagère d'angle va contre un mur ; un plaid jeté, en drapé, demanderait une nappe.
+- FAIT (`tour8/design-net-2`) : la crédence, d'office ou choisie, se voit aussi face au mur et au PDF (`credenceDeFace`, mêmes panneaux que la 3D au centimètre).
+- RESTE : sans angle libre, l'étagère d'angle va contre un mur ; un plaid jeté, en drapé, demanderait une nappe.
 
 ## Le 3D de chaque élément (`tour8/design-3d`, 01/01/2027)
 

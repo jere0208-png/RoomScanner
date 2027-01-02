@@ -20,17 +20,17 @@ import type { Face3D, P3 } from './scene3d';
 export const REVETEMENT_EP = 0.008;
 const EP = REVETEMENT_EP;
 /** Du plan de travail aux meubles hauts. */
-const CREDENCE_H = 0.55;
+export const CREDENCE_H = 0.55;
 /** Le carreau, et son joint. */
 const LARGE = 0.6;
 const HAUT = 0.3;
 const JOINT = 0.003;
 /** Le carreau d'une crédence, plus petit que celui d'une douche. */
-const PETIT: [number, number] = [0.2, 0.1];
+export const PETIT: [number, number] = [0.2, 0.1];
 /** Sept rangs entiers, deux mètres dix : aucun carreau coupé en haut. */
 const FAIENCE_H = 7 * (HAUT + JOINT);
 /** Au-delà, le meuble n'est pas contre ce mur. */
-const CONTRE = 0.1;
+export const CONTRE = 0.1;
 
 export interface MeubleRevetu {
   emprise: Pt[];
