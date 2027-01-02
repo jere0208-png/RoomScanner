@@ -255,17 +255,17 @@ describe('l’iPhone s’en sert, la maquette n’en sait rien', () => {
   });
 
   it('sans baies, ou si le calcul se refuse, la lumière d’avant', () => {
-    expect(swift).toContain('if !c.baies.isEmpty, c.sale.contains(.bati) {');
+    expect(swift).toContain('if !c.baies.isEmpty || c.soir, c.sale.contains(.bati) {');
     expect(swift).toContain('} else if let g = geometrie(c.maillage, deuxFaces: true) {');
   });
 
   it('murs, sols et meubles se refont ensemble : l’ombre d’un meuble déplacé le suit', () => {
-    expect(swift).toContain('if !fBaies.isEmpty, !sale.isDisjoint(with: cuites) { sale.formUnion(cuites) }');
+    expect(swift).toContain('if !fBaies.isEmpty || soir, !sale.isDisjoint(with: cuites) { sale.formUnion(cuites) }');
   });
 
   it('chaque fonction appelée existe dans le fichier C, avec le même nombre d’arguments', () => {
     const appels = [...jour.matchAll(/@_silgen_name\("(\w+)"\)\s*private func \w+\(([^)]*)\)/g)];
-    expect(appels).toHaveLength(7);
+    expect(appels).toHaveLength(9);
     for (const [, nom, args] of appels) {
       const def = c.match(new RegExp(`^(?:void|int32_t) \\*?${nom}\\(([^)]*)\\)`, 'm'));
       expect(def).not.toBeNull();

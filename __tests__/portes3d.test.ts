@@ -323,7 +323,7 @@ describe('les fenêtres et les baies en volume, au bleu du dehors', () => {
     // Relevé du patron : « le bleu uni des fenêtres et baies fait trop
     // cartoon ». Un verre presque invisible de face, qui reflète de biais.
     const bloc = v.slice(v.indexOf('case 6:'), v.indexOf('case 9:'));
-    expect(bloc).toMatch(/m\.shaderModifiers = \[\.fragment: Self\.nuanceurVerre\]/);
+    expect(bloc).toMatch(/m\.shaderModifiers = \[\.fragment: Self\.leSoir\(Self\.nuanceurVerre, soir\)\]/);
     expect(bloc).not.toMatch(/m\.transparency = 0\.82/);
     const verre = v.slice(v.indexOf('static let nuanceurVerre'));
     expect(verre).toMatch(/#pragma transparent/);
@@ -347,7 +347,7 @@ describe('les fenêtres et les baies en volume, au bleu du dehors', () => {
   it('le verre d’un meuble laisse voir à travers, dans sa teinte', () => {
     const v = readFileSync(join(__dirname, '..', 'modules/react-native-room-scan/ios/RoomScanVisite.swift'), 'utf8');
     const bloc = v.slice(v.indexOf('    case 3:\n'), v.indexOf('    case 4:\n'));
-    expect(bloc).toContain('m.shaderModifiers = [.fragment: Self.nuanceurVerreTeinte]');
+    expect(bloc).toContain('m.shaderModifiers = [.fragment: Self.leSoir(Self.nuanceurVerreTeinte, soir)]');
     expect(bloc).toContain('m.writesToDepthBuffer = false');
     expect(bloc).not.toMatch(/m\.transparency/);
     const verre = v.slice(v.indexOf('static let nuanceurVerreTeinte'), v.indexOf('LE DEHORS DE LA VISITE'));

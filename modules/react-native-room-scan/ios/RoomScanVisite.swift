@@ -171,6 +171,17 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     didSet { if jardin != oldValue { rebatir(.bati) } }
   }
 
+  /*
+    LE SOIR (02/01/2027, « le soir ressemble trop au jour »). Le jour tombe à un reste bleuté, les
+    lampes éclairent leur zone, dehors il fait nuit. Dans la visite comme dans la maquette : là, le
+    soir se cuit aussi, sans lampe de SceneKit ni carte d'ombre, et coûte moins à l'image que le jour.
+  */
+  @objc var soir: Bool = false {
+    didSet { if soir != oldValue { rebatir(.tout) } }
+  }
+  /// Ce que montre le logement accroché : la lumière change avec lui, jamais avant.
+  private var soirAffiche = false
+
   @objc var sols: [NSNumber] {
     get { [] }
     set { if Self.recevoir(newValue, dans: &fSols) { rebatir(.sols) } }
@@ -501,7 +512,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   }
 
   private func reglerLeJour() {
-    let maquette = orbite.count >= 10
+    // Le soir, la maquette est cuite comme la visite : ni soleil, ni ciel, ni leurs cinq cartes d'ombre.
+    let maquette = orbite.count >= 10 && !soirAffiche
     let j = maquette ? Self.JOUR_MAQUETTE : Self.JOUR_VISITE
     ambiante.intensity = j.ambiance
     jour.intensity = j.jour
@@ -597,17 +609,14 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     piece += baie * eclat;
     """
 
-  /// UN MIROIR MONTRE UNE PIÈCE. Son tain nu sortait en aplat gris-bleu : une tôle au mur. Sa fenêtre
-  /// a un cadre et un dehors pâle : un carré blanc aux bords francs se lisait comme un trou.
+  /// UN MIROIR DONT ON NE CONNAÎT PAS LA PIÈCE (la maquette, un jour qui n'a pas cuit) : un sol, des murs, un
+  /// plafond, et aucune fenêtre, qui n'existerait pas. Dans la visite, il montre la sienne (`montrerSaPiece`).
   private static let nuanceurMiroir = """
     #pragma body
     float rugueux = 0.0;
     float eclat = 0.0;
     \(pieceVue)
     piece *= 0.86 + 0.14 * smoothstep(0.0, 1.9, haut);
-    float cadre = (1.0 - smoothstep(0.68, 0.70, ecart)) * smoothstep(0.87, 0.89, haut) * (1.0 - smoothstep(2.16, 2.18, haut));
-    piece = mix(piece, float3(0.90, 0.90, 0.89), cadre);
-    piece = mix(piece, mix(float3(0.72, 0.79, 0.70), float3(0.90, 0.95, 1.0), smoothstep(1.15, 1.75, haut)), baie);
     _output.color.rgb = min(float3(1.0), piece * float3(0.90, 0.93, 0.93));
     """
 
@@ -718,6 +727,19 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     _output.color.rgb = mix(_output.color.rgb, reflete, mix(0.90, 0.70, brosse));
     _output.color.rgb = min(_output.color.rgb, mix(float3(1.0), _surface.diffuse.rgb * 1.33, brosse));
     """
+
+  /// Le soir, les reflets peints d'avance baissent avec la pièce, et leur fenêtre s'éteint (`leSoir`, banc web).
+  private static func leSoir(_ code: String, _ soir: Bool) -> String {
+    guard soir else { return code }
+    return code
+      .replacingOccurrences(of: "float eclat = 2.4;", with: "float eclat = 0.0;")
+      .replacingOccurrences(of: "float vernis = 0.022", with: "piece *= 0.45; float vernis = 0.022")
+      .replacingOccurrences(of: "piece += fenetre * float3(0.62, 0.64, 0.66);", with: "piece *= 0.55;")
+      .replacingOccurrences(of: "ciel += 1.5 *", with: "ciel *= 0.35; ciel += 0.0 *")
+      // Une vitre, la nuit, est noire : le voile clair du jour la rendait grise (banc natif, 02/01/2027).
+      .replacingOccurrences(of: "float3 verre = float3(0.80, 0.88, 0.87);", with: "float3 verre = float3(0.06, 0.08, 0.13);")
+      .replacingOccurrences(of: "float3 reflet = float3(0.95, 0.96, 0.97);", with: "float3 reflet = float3(0.26, 0.24, 0.22);")
+  }
 
   /// Le parquet et le carrelage, dessinés une fois par matière et par teinte.
   /// UN CACHE QUI REND LA MÉMOIRE — relevé « bug-3d » : le dictionnaire
@@ -1563,6 +1585,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let baies: [Float]
     let foyers: [Float]
     let jardin: Bool
+    let soir: Bool
     let textures: [String]
     let choix: Rendu
     /// Les objets tenus à part, absents de `meubles`.
@@ -1597,12 +1620,13 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     var hors: Set<String> = []
     var rang = 0
     var dehors: UIImage?
+    var soir = false
   }
 
   private func rebatirMaintenant() {
     // Le jour cuit lie murs, sols et meubles : l'un change, l'ombre des trois est à refaire.
     let cuites: Sale = [.bati, .sols, .meubles]
-    if !fBaies.isEmpty, !sale.isDisjoint(with: cuites) { sale.formUnion(cuites) }
+    if !fBaies.isEmpty || soir, !sale.isDisjoint(with: cuites) { sale.formUnion(cuites) }
     // Ce qui est encore sur le chantier repart avec : la commande précédente sera jetée.
     let s = sale.union(enChantier)
     sale = []
@@ -1612,7 +1636,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let commande = Commande(
       numero: compteur.suivant(), sale: s,
       maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
-      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, foyers: fFoyers, jardin: jardin,
+      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, foyers: fFoyers, jardin: jardin, soir: soir,
       textures: textures.map { $0 as String },
       choix: choix, hors: Set(hors.map { $0 as String }), rang: ordreDesPlaces, endormie: levee.floatValue < 0.01)
     journal.noter("commandee \(cle)")
@@ -1644,17 +1668,24 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     defer { SCNTransaction.commit() }
     var o = Ouvrage()
     var cuit: JourCuit?
-    if !c.baies.isEmpty, c.sale.contains(.bati) {
+    if !c.baies.isEmpty || c.soir, c.sale.contains(.bati) {
+      // La maquette du soir se cuit entière ; la visite n'a que `maillage`.
       cuit = cuireLeJour(
-        maillage: c.maillage, sols: c.sols, meubles: c.meubles, baies: c.baies, foyers: c.foyers,
-        encore: { numero.estToujours(c.numero) })
+        maillage: c.maillage + c.orientes + c.ecorche + c.legers, sols: c.sols, meubles: c.meubles,
+        baies: c.baies, foyers: c.foyers, soir: c.soir, encore: { numero.estToujours(c.numero) })
       guard numero.estToujours(c.numero) else { return nil }
-      if cuit != nil { o.dehors = c.jardin ? imageDuJardin : imageDuDehors }
+      if cuit != nil {
+        if c.soir { o.dehors = c.jardin ? imageDuJardinLeSoir : imageDuDehorsLeSoir }
+        else { o.dehors = c.jardin ? imageDuJardin : imageDuDehors }
+      }
     }
+    /// Le soir, chaque morceau de la maquette lit l'image cuite ; sinon il garde sa matière éclairée.
+    let duSoir: JourCuit? = c.soir ? cuit : nil
+    o.soir = duSoir != nil
     if c.sale.contains(.bati) {
       var noeuds: [SCNNode] = []
-      if let j = cuit, let n = noeudDuBati(c.maillage, jour: j) {
-        noeuds.append(n)
+      if let j = cuit {
+        noeuds.append(contentsOf: noeudsDuBati(c.maillage, jour: j))
       } else if let g = geometrie(c.maillage, deuxFaces: true) {
         o.matieresDuBati.append(contentsOf: g.materials)
         noeuds.append(SCNNode(geometry: g))
@@ -1664,11 +1695,25 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         if cuit != nil { a.geometry?.firstMaterial?.transparency = 0.08 }
         noeuds.append(a)
       }
-      if let g = geometrie(c.orientes, deuxFaces: false) {
+      if let j = duSoir {
+        var depuis: Int = c.maillage.count / 12
+        if let n = noeudDuSoir(c.orientes, depuis: depuis, jour: j, deuxFaces: false) { noeuds.append(n) }
+        depuis += c.orientes.count / 12
+        if let n = noeudDuSoir(c.ecorche, depuis: depuis, jour: j, deuxFaces: false) {
+          n.renderingOrder = 10
+          noeuds.append(n)
+          o.noeudEcorche = n
+          o.ecorche = n.geometry?.firstMaterial
+          o.voilee = voileDuSoir(j)
+        }
+        depuis += c.ecorche.count / 12
+        if let n = noeudDuSoir(c.legers, depuis: depuis, jour: j, deuxFaces: true) { noeuds.append(n) }
+      }
+      if duSoir == nil, let g = geometrie(c.orientes, deuxFaces: false) {
         o.matieresDuBati.append(contentsOf: g.materials)
         noeuds.append(SCNNode(geometry: g))
       }
-      if let g = geometrie(c.ecorche, deuxFaces: false) {
+      if duSoir == nil, let g = geometrie(c.ecorche, deuxFaces: false) {
         o.matieresDuBati.append(contentsOf: g.materials)
         o.ecorche = g.firstMaterial
         let n = SCNNode(geometry: g)
@@ -1680,11 +1725,11 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
         if let temoin = temoinDuVoile(c.ecorche, matiere: o.voilee) { noeuds.append(temoin) }
       }
       // La maquette seule : la visite n'a pas d'ombre portée.
-      if !c.ecorche.isEmpty, let ombre = noeudDesOmbres(c.maillage + c.orientes + c.ecorche) {
+      if duSoir == nil, !c.ecorche.isEmpty, let ombre = noeudDesOmbres(c.maillage + c.orientes + c.ecorche) {
         for n in noeuds { n.castsShadow = false }
         noeuds.append(ombre)
       }
-      if let g = geometrie(c.legers, deuxFaces: true) {
+      if duSoir == nil, let g = geometrie(c.legers, deuxFaces: true) {
         o.matieresDuBati.append(contentsOf: g.materials)
         let n = SCNNode(geometry: g)
         n.castsShadow = false
@@ -1707,7 +1752,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     }
     guard numero.estToujours(c.numero) else { return nil }
     if c.sale.contains(.meubles) {
-      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, ambres: cuit?.ambres ?? [], soleil: cuit?.soleil, choix: c.choix, ombrePortee: c.baies.isEmpty)
+      o.meubles = noeudsDesMeubles(cuit?.meubles ?? c.meubles, ambres: cuit?.ambres ?? [], soleil: cuit?.soleil, choix: c.choix, ombrePortee: c.baies.isEmpty && duSoir == nil, jour: cuit)
       o.hors = c.hors
       o.rang = c.rang
     }
@@ -1742,6 +1787,10 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       poserLeDehors()
     }
     if let noeuds = o.bati {
+      if soirAffiche != o.soir {
+        soirAffiche = o.soir
+        reglerLeJour()
+      }
       Self.vider(gBati)
       // La clarté du mode de CET instant : il a pu changer pendant la construction.
       matieresDuBati = o.matieresDuBati
@@ -1761,7 +1810,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       for noeud in noeuds { gSols.addChildNode(noeud) }
       if let pose = o.pose {
         for ancienne in gSols.childNodes where ancienne.name == Self.NOEUD_POSE { ancienne.removeFromParentNode() }
-        pose.isHidden = modePose != true
+        pose.isHidden = modePose != true || soirAffiche
         gSols.addChildNode(pose)
       }
       solsPoses = n
@@ -1818,7 +1867,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let premiere = !gSols.childNodes.contains { $0.name == Self.NOEUD_POSE }
     for ancienne in gSols.childNodes where ancienne.name == Self.NOEUD_POSE { ancienne.removeFromParentNode() }
     if let pose = pose {
-      pose.isHidden = modePose != true
+      pose.isHidden = modePose != true || soirAffiche
       gSols.addChildNode(pose)
       // Elle suit la maquette de peu : arrivée sous les yeux, elle paraît en fondu, pas d'un coup.
       if premiere {
@@ -2108,11 +2157,16 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     t.suite = nil
     t.enRoute = true
     let choix = self.choix
+    let soir = soirAffiche
     weak var vue = self
     RoomScanVisite.chantier.async {
       SCNTransaction.begin()
       SCNTransaction.disableActions = true
-      let noeuds = RoomScanVisite.noeudsDesMeubles(s.flux, ambres: [], choix: choix, ombrePortee: true)
+      let noeuds = RoomScanVisite.noeudsDesMeubles(s.flux, ambres: [], choix: choix, ombrePortee: !soir)
+      // Tenu le soir, il n'a pas encore sa part de lampe : une pénombre dorée, jusqu'à ce qu'on le pose.
+      if soir {
+        for n in noeuds { n.geometry?.firstMaterial?.multiply.contents = UIColor(red: 0.72, green: 0.66, blue: 0.57, alpha: 1) }
+      }
       SCNTransaction.commit()
       let signature = RoomScanVisite.signature(s.flux)
       DispatchQueue.main.async {
@@ -2232,7 +2286,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   /** Les meubles : un nœud par matière, toutes les pièces de la scène dedans. */
   private static func noeudsDesMeubles(
-    _ v: [Float], ambres: [Float], soleil: SoleilAuSol? = nil, choix: Rendu, ombrePortee: Bool
+    _ v: [Float], ambres: [Float], soleil: SoleilAuSol? = nil, choix: Rendu, ombrePortee: Bool,
+    jour: JourCuit? = nil
   ) -> [SCNNode] {
     var k = 0
     var rang = 0  // le rang du premier sommet du groupe, dans `ambres`
@@ -2281,7 +2336,17 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       var sources = [positions, normales, uvs]
       if code != 9, let jour = Self.jourDesSommets(v, debut: debut, nS: nS, ambres: ambres, premier: premier) { sources.append(jour) }
       let g = SCNGeometry(sources: sources, elements: [element])
-      let matiere = materiauDuMeuble(code, teinte, rugosite, metal, choix: choix)
+      let matiere = materiauDuMeuble(code, teinte, rugosite, metal, choix: choix, soir: jour?.soir ?? false)
+      if code == 0, metal >= 0.99 {
+        // Un miroir par groupe (voir `meublesParEtapes`) : la pièce est celle qu'il regarde.
+        var m = SIMD3<Float>(0, 0, 0)
+        for i in 0..<nS {
+          let b = debut + i * 8
+          m += SIMD3<Float>(v[b] + v[b + 3] * 0.15, v[b + 1], v[b + 2] + v[b + 5] * 0.15)
+        }
+        m /= Float(nS)
+        Self.montrerSaPiece(matiere, jour, Self.salle(jour, devant: m.x, m.y, m.z))
+      }
       if code == 2, let s = soleil, Self.poseAuSol(v, debut: debut, nS: nS) {
         matiere.shaderModifiers = [.fragment: Self.nuanceurTapis]
         matiere.setValue(SCNMaterialProperty(contents: s.image), forKey: "soleil")
@@ -2533,7 +2598,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
 
   /** Une matière physique : teinte, rugosité, métal — et ce que son code ajoute. */
   private static func materiauDuMeuble(
-    _ code: Int, _ teinteRelevee: UIColor, _ rugosite: CGFloat, _ metal: CGFloat, choix: Rendu
+    _ code: Int, _ teinteRelevee: UIColor, _ rugosite: CGFloat, _ metal: CGFloat, choix: Rendu, soir: Bool = false
   ) -> SCNMaterial {
     let m = SCNMaterial()
     m.lightingModel = .physicallyBased
@@ -2581,7 +2646,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       m.blendMode = .alpha
       m.isDoubleSided = true
       m.writesToDepthBuffer = false
-      m.shaderModifiers = [.fragment: Self.nuanceurVerreTeinte]
+      m.shaderModifiers = [.fragment: Self.leSoir(Self.nuanceurVerreTeinte, soir)]
     case 4:
       m.isDoubleSided = true
     case 7:
@@ -2613,7 +2678,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       m.blendMode = .alpha
       m.isDoubleSided = true
       m.writesToDepthBuffer = false
-      m.shaderModifiers = [.fragment: Self.nuanceurVerre]
+      m.shaderModifiers = [.fragment: Self.leSoir(Self.nuanceurVerre, soir)]
     case 9:
       m.lightingModel = .constant
       m.diffuse.contents = RoomScanVisite.imageDOmbre(choix.ombre)
@@ -2625,15 +2690,15 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     // Le plafond de couleur : les matières pleines, ni verre, ni lumière,
     // ni ombre ; un métal vit de ses reflets (voir `nuanceurMetal`).
     if code == 8 {
-      m.shaderModifiers = [.fragment: Self.nuanceurMenuiserie]
+      m.shaderModifiers = [.fragment: Self.leSoir(Self.nuanceurMenuiserie, soir)]
     } else if metal > 0.3, metal < 0.99, [0, 7].contains(code) {
-      m.shaderModifiers = [.fragment: Self.nuanceurMetal]
+      m.shaderModifiers = [.fragment: Self.leSoir(Self.nuanceurMetal, soir)]
     } else if code == 0, metal >= 0.99 {
       m.shaderModifiers = [.fragment: Self.nuanceurMiroir]
     } else if code == 2 {
       m.shaderModifiers = [.fragment: Self.nuanceurTissu]
     } else if [0, 1].contains(code) && metal < 0.5 {
-      m.shaderModifiers = [.fragment: Self.nuanceurLustre]
+      m.shaderModifiers = [.fragment: Self.leSoir(Self.nuanceurLustre, soir)]
     } else if [4, 7].contains(code) && metal < 0.5 {
       m.shaderModifiers = [.fragment: Self.nuanceurPlafondDesMeubles]
     }

@@ -34,7 +34,7 @@ export function RoomScanVisite(p) {
   const dernier = React.useRef(p); dernier.current = p; const prevu = React.useRef(false);
   React.useEffect(() => { if (prevu.current) return; prevu.current = true;
     queueMicrotask(() => { prevu.current = false; const q = dernier.current; if (!vue.current || vue.current.finie) return; vue.current.bati(q); q.onPremiereImage && q.onPremiereImage({ nativeEvent: {} }); }); },
-    [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond, p.baies, p.foyers, p.jardin]);
+    [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond, p.baies, p.foyers, p.jardin, p.soir]);
   React.useEffect(() => { if (p.orbite && p.orbite.length >= 10) vue.current.orbite(p.orbite); else if (p.camera) vue.current.camera(p.camera); }, [p.orbite, p.camera]);
   const st = [p.style].flat(9).reduce((a, x) => ({ ...a, ...(x || {}) }), {}); // l'app fixe la taille : dans un parent sans hauteur, la vue restait vide
   const taille = typeof st.width === 'number' && typeof st.height === 'number' ? { position: 'relative', width: st.width, height: st.height } : {};
@@ -43,10 +43,10 @@ export function RoomScanVisite(p) {
 
 /** Le jour de la visite, cuit par le vrai fichier du module (voir jour.js) ; `null` sans compilateur. */
 async function jourDe(p) {
-  if (!p.baies || !window.__jourCuit) return null; const T = (x) => Array.from(x || []);
-  const j = await window.__jourCuit({ maillage: T(p.maillage), sols: T(p.sols), meubles: T(p.meubles), baies: T(p.baies).slice(1), foyers: T(p.foyers) }); if (!j) return null;
+  if (!(p.baies || p.soir) || !window.__jourCuit) return null; const T = (x) => Array.from(x || []);
+  const j = await window.__jourCuit({ maillage: [p.maillage, p.orientes, p.ecorche, p.legers].flatMap(T), sols: T(p.sols), meubles: T(p.meubles), baies: T(p.baies).slice(1), foyers: T(p.foyers), soir: !!p.soir }); if (!j) return null;
   const o = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); const f = (s) => new Float32Array(o(s).buffer);
-  window.essai.jour = j.durees; return { largeur: j.largeur, hauteur: j.hauteur, pixels: o(j.pixels), uvMaillage: f(j.uvMaillage), uvSols: f(j.uvSols), meubles: Array.from(f(j.meubles)), ambres: f(j.ambres), baies: T(p.baies).slice(1) };
+  window.essai.jour = j.durees; return { largeur: j.largeur, hauteur: j.hauteur, pixels: o(j.pixels), uvMaillage: f(j.uvMaillage), uvSols: f(j.uvSols), meubles: Array.from(f(j.meubles)), ambres: f(j.ambres), salles: f(j.salles), baies: T(p.baies).slice(1) };
 }
 
 function creer(hote) {
@@ -61,13 +61,13 @@ function creer(hote) {
     if (orb) RENDU.cadrer(orb, b, ortho, persp, (c) => { cam = c; });
     r.render(scene, cam); }); };
   const tenus = new Map(); let lot = null;
-  const eclairer = () => { if (props) lumieres(scene, r, groupe, !!orb, props.fond, !!cuit, !!props.jardin); };
+  const eclairer = () => { if (props) lumieres(scene, r, groupe, !!orb, props.fond, !!cuit, !!props.jardin, !!props.soir); };
   return { scene, r,
     bati(p, jour = null) { props = p; cuit = jour; groupe.clear(); const maq = !!(p.orbite && p.orbite.length >= 10); construire(groupe, p, maq, jour);
       // Un lot de meubles NEUF et complet reprend tout (`rendreLesTenus`) ; une teinte de sol, un voile n'y touchent pas.
       if (p.meubles !== lot && !(p.hors && p.hors.length)) tenus.clear(); else for (const n of tenus.values()) groupe.add(n);
       lot = p.meubles;
-      if (!maq && !jour && !window.essai.sansJour) jourDe(p).then((j) => { if (j && props === p) this.bati(p, j); }); if (p.orbite) orb = orb || p.orbite; eclairer(); dessiner(); },
+      if ((!maq || p.soir) && !jour && !window.essai.sansJour) jourDe(p).then((j) => { if (j && props === p) this.bati(p, j); }); if (p.orbite) orb = orb || p.orbite; eclairer(); dessiner(); },
     orbite(o) { if (!o.every(Number.isFinite)) return; const neuf = !orb; orb = o; if (neuf) eclairer(); dessiner(); },
     camera(v) { orb = null; cam = persp; const [x, y, z, l, t, f] = v; const b = hote.getBoundingClientRect(); persp.aspect = b.width / Math.max(1, b.height); persp.fov = f; persp.near = 0.05; persp.far = 120; persp.updateProjectionMatrix();
       persp.up.set(0, 1, 0); persp.position.set(x, y, z); persp.lookAt(x + Math.sin(l) * Math.cos(t), y + Math.sin(t), z + Math.cos(l) * Math.cos(t)); dessiner(); },

@@ -37,12 +37,13 @@ const uvBois = (x, y, z, fil) => (fil > 8 ? [y / 2, (x + z) / 0.5] : [(x * Math.
 function enVoile(m, p) {
   if (!p.voile) return m;
   const force = { value: 0 }; m.transparent = true;
-  m.onBeforeCompile = (s) => { s.uniforms.force = force; s.fragmentShader = 'uniform float force;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a *= 1.0 - 0.85 * force * smoothstep(0.08, 0.5, normalize(vNormal).z);'); };
+  if (m.uniforms?.force) m.uniforms.force = force; else m.onBeforeCompile = (s) => { s.uniforms.force = force; s.fragmentShader = 'uniform float force;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a *= 1.0 - 0.85 * force * smoothstep(0.08, 0.5, normalize(vNormal).z);'); };
   m.userData.avant = (camera) => { const haut = -camera.getWorldDirection(new THREE.Vector3()).y; const t = p.facadesOuvertes ? 1 : Math.max(0, Math.min(1, (0.616 - haut) / (0.616 - 0.375))); force.value = t * t * (3 - 2 * t); m.depthWrite = force.value === 0; };
   return m;
 }
 export function construire(g, p, maquette, jour = null) {
-  if (!maquette) { batirLaVisite(g, p, jour, { G, sol, bois, uvBois }); return; }
+  // Le soir, la maquette se cuit comme la visite (voir `noeudDuSoir`, Swift) : façades, haut des murs et pièces légères avec elle.
+  if (!maquette || (p.soir && jour)) { batirLaVisite(g, p, jour, { G, sol, bois, uvBois, enVoile }); return; }
   const pose = (geom, mat, ombre = true, ordre = 0) => { if (!geom) return; const m = new THREE.Mesh(geom, mat); m.castShadow = ombre && maquette; m.receiveShadow = maquette; m.renderOrder = ordre; if (mat.userData.avant) m.onBeforeRender = (r, s, c) => mat.userData.avant(c); g.add(m); };
   const mur = (o = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, ...o }); const cl = maquette ? 0.12 : 0.05;
   pose(p.maillage && triangles(p.maillage, cl), mur({ side: THREE.DoubleSide })); pose(p.orientes && triangles(p.orientes, cl), mur({ shadowSide: THREE.DoubleSide }));
@@ -56,10 +57,10 @@ export function construire(g, p, maquette, jour = null) {
     if (c === 6) { pose(geom, new THREE.MeshLambertMaterial({ color: rgb(R, V, B), transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }), false, 7); continue; }
     pose(geom, new THREE.MeshStandardMaterial({ ...(c === 1 ? { map: bois([R, V, B]) } : { color: rgb(R, V, B) }), vertexColors: true, roughness: Math.max(0.35, ru), metalness: me * 0.4, side: c === 4 ? THREE.DoubleSide : THREE.FrontSide })); }
 }
-export function lumieres(scene, r, groupe, maquette, fond, cuit = false, jardin = false) {
+export function lumieres(scene, r, groupe, maquette, fond, cuit = false, jardin = false, soir = false) {
   scene.children.filter((x) => x.isLight || x.userData.pose || x.userData.cible).forEach((x) => { if (x.shadow && x.shadow.map) x.shadow.map.dispose(); scene.remove(x); });
   r.shadowMap.enabled = maquette; r.shadowMap.type = THREE.PCFShadowMap; if (fond) scene.background = new THREE.Color(fond);
-  if (!maquette) { lumieresDeLaVisite(scene, fond, cuit, jardin); return; }
+  if (!maquette || (soir && cuit)) { lumieresDeLaVisite(scene, fond, cuit, jardin, soir); if (maquette) { scene.background = fond ? new THREE.Color(fond) : null; r.shadowMap.enabled = false; } return; }
   // Debout, même si la maquette est encore à plat sous le plan : comme `placerLesJours`.
   const [ky, py] = [groupe.scale.y, groupe.position.y]; groupe.scale.y = 1; groupe.position.y = 0; groupe.updateMatrixWorld(true);
   const B = new THREE.Box3().setFromObject(groupe); groupe.scale.y = ky; groupe.position.y = py; groupe.updateMatrixWorld(true); if (B.isEmpty()) return; const ctr = B.getCenter(new THREE.Vector3()), ray = B.getSize(new THREE.Vector3()).length() / 2;

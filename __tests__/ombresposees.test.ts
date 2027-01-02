@@ -116,7 +116,8 @@ describe('l’ombre portée et les métaux, côté iPhone', () => {
   test('aucun lot de couleur ne porte ombre : un seul maillage la porte, et pas en visite', () => {
     expect(meubles).toContain('n.castsShadow = false');
     expect(meubles).toContain('if let porteur = ombre.noeud() { out.append(porteur) }');
-    expect(swift).toContain('ombrePortee: c.baies.isEmpty)');
+    // Ni en visite, ni dans la maquette du soir : là, l'ombre est cuite, aucune lampe ne la porterait.
+    expect(swift).toContain('ombrePortee: c.baies.isEmpty && duSoir == nil,');
   });
   test('l’œil ne dessine pas le porteur d’ombre', () => {
     expect(swift).toContain('n.categoryBitMask = HORS_DE_L_OEIL');
@@ -129,6 +130,7 @@ describe('l’ombre portée et les métaux, côté iPhone', () => {
     expect(reflet).not.toMatch(/texture|sampler/);
   });
   test('un objet tenu emmène son ombre avec lui', () => {
-    expect(swift).toContain('noeudsDesMeubles(s.flux, ambres: [], choix: choix, ombrePortee: true)');
+    // Le soir, aucune lampe ne la porterait : son ombre est celle peinte sous lui.
+    expect(swift).toContain('noeudsDesMeubles(s.flux, ambres: [], choix: choix, ombrePortee: !soir)');
   });
 });

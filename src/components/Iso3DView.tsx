@@ -42,6 +42,8 @@ import { frM2 } from '../ui/mots';
 import { maillageDesMeubles, meublesParEtapes } from '../geometry/modeles3d';
 import { dunTrait, parTranches, type ParEtapes } from '../geometry/parEtapes';
 import { groupesDesAppareils, habillerLesTableaux } from '../geometry/appareils3d';
+import { affinerSousLesLampes } from '../geometry/flaques';
+import { foyersDeLaScene, foyersEnNombres } from '../geometry/lumieres';
 import { RAIL_VIDE, railDuReleve } from '../geometry/existant';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { grouperTraces } from '../ui/traces';
@@ -652,6 +654,8 @@ interface MaquetteFaite {
   meubles: number[];
 }
 const facesDuMur = (scene: Scene, mur: string | null | undefined) => scene.faces.filter((f) => visibleAvecLeMur(f, mur));
+/** Derrière la maquette, le soir : la nuit, assez claire pour que le haut noir des murs s'y détache. */
+const FOND_DU_SOIR = '#39435A';
 /** Les meubles et l'appareillage à envoyer. Un mur isolé ne garde que ses portes et ses appareils : pas de vantail en l'air. */
 const aMeubler = (scene: Scene, hors: readonly string[], mur: string | null | undefined, rail: Rail): Parameters<typeof meublesParEtapes> =>
   [
@@ -774,6 +778,14 @@ export function Iso3DView({
   /** La lumière se pose au sol : à l'essai, et là où les lampes sont allumées d'office. */
   const lumiereAuSol = essaiEnCours || lampesSeules;
   const nuit = essaiEnCours || (modeElec && nuitDemandee);
+  /** La carte graphique dessine la maquette (voir plus bas) : elle seule reçoit les plinthes. */
+  const natif = gpu && !!RoomScanVisite && !pov && !light;
+  /**
+   * LE SOIR DE LA CARTE GRAPHIQUE EST UN VRAI SOIR (02/01/2027, « le soir ressemble trop au jour ») : il se cuit comme
+   * celui de la visite, chaque lampe éclaire sa zone et laisse le reste dans la pénombre. Les teintes restent donc
+   * celles du jour, et rien ne se peint par-dessus. `soiree` et ses halos restent au dessin sans carte graphique.
+   */
+  const soirCuit = natif && essaiEnCours;
   const cableRoutes = modeElec ? cableRoutesDemandees : undefined;
   const tousLesMurs = useScanStore((s) => s.walls);
   const toutesLesOuvertures = useScanStore((s) => s.openings);
@@ -1457,8 +1469,8 @@ export function Iso3DView({
       savait déjà quoi allume quoi, il lui manquait la pénombre.
     */
     // À l'essai, la pièce est ÉCLAIRÉE par ses lampes : on doit en avoir envie (voir `soiree`).
-    return essaiEnCours ? soiree(jour) : nuit ? crepuscule(jour) : jour;
-  }, [c, nuit, essaiEnCours, hautDesMursNoir]);
+    return soirCuit ? jour : essaiEnCours ? soiree(jour) : nuit ? crepuscule(jour) : jour;
+  }, [c, nuit, essaiEnCours, soirCuit, hautDesMursNoir]);
 
   /**
    * LE MODÈLE DÉJÀ BÂTI SE RETROUVE, il ne se refait pas.
@@ -1542,7 +1554,7 @@ export function Iso3DView({
   */
   // Le sol choisi et les murs d'accent, pièce par pièce (point 9).
   // Le soir, ce qu'on a peint prend le doré des lampes, comme le reste de la pièce.
-  const lueur = useCallback((hex: string) => (essaiEnCours ? dorer(hex) : hex), [essaiEnCours]);
+  const lueur = useCallback((hex: string) => (essaiEnCours && !soirCuit ? dorer(hex) : hex), [essaiEnCours, soirCuit]);
   const sols = useMemo(
     () => Object.fromEntries(Object.entries(solsDesPieces(rooms)).map(([id, sol]) => [id, { ...sol, hex: lueur(sol.hex) }])),
     [rooms, lueur],
@@ -1625,8 +1637,6 @@ export function Iso3DView({
     une fois, avec tout ce qui a changé entre-temps.
   */
   const sceneGelee = useRef<Scene | null>(null);
-  /** La carte graphique dessine la maquette (voir plus bas) : elle seule reçoit les plinthes. */
-  const natif = gpu && !!RoomScanVisite && !pov && !light;
   // Scène partagée avec le PDF : mêmes onglets, mêmes bandes, mêmes couleurs.
   const recette = useCallback(
     () =>
@@ -1819,12 +1829,22 @@ export function Iso3DView({
     leurs cotes (`appareils3d`), dans le même flux que les meubles. Un mur
     isolé ne garde que ses appareils, comme il ne garde que ses caisses.
   */
+  /** Les lampes du soir, telles que la visite les allume (voir `lumieres`). Un mur isolé reste au jour. */
+  const foyers = useMemo(
+    () => (!soirCuit || enPreparation || focusWallId ? null : foyersDeLaScene((scene.appareils ?? []).filter((a) => !hors.includes(a.id)))),
+    [soirCuit, enPreparation, focusWallId, scene, hors],
+  );
+  const lampes = useMemo(() => (foyers && foyers.length > 0 ? foyersEnNombres(foyers) : undefined), [foyers]);
   const meublesNatifs = useMemo(() => {
     if (!natif || enPreparation) return null;
+    if (lampes && foyers) {
+      const [poses, appareils] = aMeubler(scene, hors, focusWallId, rail);
+      return affinerSousLesLampes(maillageDesMeubles(poses, appareils, true), foyers);
+    }
     const f = prise();
     return f && f.rail === rail && f.hors === hors ? f.meubles : maillageDesMeubles(...aMeubler(scene, hors, focusWallId, rail));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [natif, enPreparation, scene, focusWallId, rail, hors]);
+  }, [natif, enPreparation, scene, focusWallId, rail, hors, lampes, foyers]);
 
   /*
     LA CAMÉRA DE LA MAQUETTE NE PASSE PLUS PAR LES PROPRIÉTÉS — relevé du
@@ -3517,7 +3537,9 @@ export function Iso3DView({
               levee={leveeDeLaVue.k}
               solY={leveeDeLaVue.solY}
               cle={cleMaquette}
-              fond={c.surface}
+              fond={lampes ? FOND_DU_SOIR : c.surface}
+              foyers={lampes}
+              soir={!!lampes}
               /* Étalé : un module natif d'avant ne déclare pas l'annonce. */
               {...({ onPremiereImage: surPremiereImage } as object)}
             />
@@ -3674,7 +3696,7 @@ export function Iso3DView({
                 />
               ))}
             {/* LES FLAQUES, SOUS LES HALOS : un dégradé qui meurt au bord, tenu dans le sol de la pièce. */}
-            {rendered.sols.map((p) => (
+            {!lampes && rendered.sols.map((p) => (
               <G key={`sol-${p.roomId}`}>
                 <Defs>
                   <ClipPath id={`sol-${p.roomId}`}><Path d={p.d} /></ClipPath>
@@ -3691,7 +3713,7 @@ export function Iso3DView({
                 </G>
               </G>
             ))}
-            {rendered.posLampes
+            {(lampes ? [] : rendered.posLampes)
               .filter((l) => l.genre === 'lumiere' && allumees.has(l.id))
               .map((l) => (
                 <React.Fragment key={`lum-${l.cle ?? l.id}`}>

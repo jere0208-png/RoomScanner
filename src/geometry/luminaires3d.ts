@@ -15,6 +15,7 @@
  * sa lampe.
  */
 import { Atelier, PAR_SOMMET, deplacer, tourner, type Matiere, type ModeleLocal } from './modeles3d';
+import { tonDe } from './teintes';
 import {
   TEINTE_DU_BLANC,
   hauteurDuCorps,
@@ -105,7 +106,8 @@ function tambour(a: Atelier, rb: number, rh: number, yb: number, yh: number, l: 
   const rang = (auPlafond ? [0, 0.45, 1] : [0, 0.3, 0.6, 1]).map((k): [number, number] => [r(yb + (yh - yb) * k), yb + (yh - yb) * k]);
   a.tour(opaque ? [rang[0], rang[rang.length - 1]] : rang, 0, 0, opaque ? 'tissu' : 'lumiere', tissu, { seg });
   // Le bas : le jonc, le retour du tissu, l'opaline.
-  a.tour([[rb - 0.5, yb, true], [rb, yb]], 0, 0, 'tissu', c, { seg });
+  // Le jonc est cousu dans l'étoffe, que la lampe traverse : en tissu mat, vu d'en dessous, il cernait l'abat-jour d'un trait noir.
+  a.tour([[rb - 0.5, yb, true], [rb, yb]], 0, 0, opaque ? 'tissu' : 'lumiere', opaque ? c : tonDe(tissu, 0.86), { seg });
   /*
     Au ras du plafond, on ne voit ni l'intérieur du jonc ni le dessus de l'étoffe : une opaline
     presque au bord, et un couvercle que seule la maquette regarde.

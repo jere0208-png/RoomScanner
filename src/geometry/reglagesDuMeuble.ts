@@ -17,6 +17,8 @@ import {
   cotesDeLaTele,
   hauteurDeLEtagere,
   planDeLEtagere,
+  estEnVerre,
+  EPAISSEUR_DU_VERRE,
   poucesDeLaTele,
   type PoseDeTele,
 } from './modelesReglables3d';
@@ -260,7 +262,7 @@ export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {
     liste.push({ sorte: 'nombre', cle: 'Tablettes', nom: 'Tablettes', valeur: plan.tablettes, min: 1, max: B.tablettes.max, pas: 1, unite: '' });
     liste.push(nombre('Longueur', 'Longueur', o.width, { ...B.longueur, min: m === 'etagerecremaillere' ? 0.4 : B.longueur.min }));
     if (plan.tablettes > 1) liste.push(nombre('Ecart', 'Écart', plan.ecart, B.ecart));
-    liste.push(nombre('Profondeur', 'Profondeur', o.depth, B.profondeur), nombre('Epaisseur', 'Épaisseur', plan.epaisseur, B.epaisseur));
+    liste.push(nombre('Profondeur', 'Profondeur', o.depth, B.profondeur), nombre('Epaisseur', 'Épaisseur', plan.epaisseur, estEnVerre(dits) ? EPAISSEUR_DU_VERRE : B.epaisseur));
   }
   if (estUnMeubleHaut(m)) {
     const p = portesDuMeubleHaut(o.width, dits);

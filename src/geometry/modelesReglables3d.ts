@@ -212,6 +212,13 @@ export const BORNES_ETAGERE = {
   tablettes: { min: 1, max: 7, pas: 1 },
   ecart: { min: 0.15, max: 0.6, pas: 0.02 },
 } as const;
+/**
+ * UNE TABLETTE DE VERRE se vend en six, huit, dix ou douze millimètres, jamais en vingt-cinq. Passée du bois au
+ * verre, une étagère prend donc huit millimètres ; revenue au bois, elle retrouve l'épaisseur qu'on lui avait dite.
+ */
+export const EPAISSEUR_DU_VERRE = { min: 0.006, max: 0.012, pas: 0.002 } as const;
+const VERRE_COURANT = 0.008;
+export const estEnVerre = (attributs: readonly string[] | undefined) => precision(attributs, 'Matiere') === 'verre';
 
 /** Les réglages d'une étagère posée, lus dans ses précisions. */
 export function reglagesDeLEtagere(attributs: readonly string[] | undefined): ReglagesDEtagere {
@@ -223,9 +230,12 @@ export function reglagesDeLEtagere(attributs: readonly string[] | undefined): Re
     const v = precision(attributs, cle) as T | undefined;
     return v && permis.includes(v) ? v : defaut;
   };
+  // Une valeur de verre ne se lit que pour du verre, une valeur de bois que pour du bois.
+  const dite = Number(precision(attributs, 'Epaisseur')) / 1000;
+  const mince = dite > 0 && dite <= EPAISSEUR_DU_VERRE.max;
   return {
     tablettes: Math.round(nombre('Tablettes', 1, BORNES_ETAGERE.tablettes)),
-    epaisseur: nombre('Epaisseur', 25, { min: 15, max: 80 }) / 1000,
+    epaisseur: estEnVerre(attributs) ? (mince ? Math.max(dite, EPAISSEUR_DU_VERRE.min) : VERRE_COURANT) : mince ? 0.025 : nombre('Epaisseur', 25, { min: 15, max: 80 }) / 1000,
     support: mot('Support', ['cache', 'equerres', 'equerresbois', 'cremaillere'] as const, 'cache'),
     garniture: mot('Garniture', ['vide', 'livres', 'plantes', 'objets', 'melange'] as const, 'melange'),
     origine: origineDuDecor(attributs),

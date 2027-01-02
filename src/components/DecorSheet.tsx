@@ -328,6 +328,7 @@ export function DecorSheet({
   pieceInitiale,
   meubleInitial = null,
   onDecoree,
+  onSoir,
   onMeubler,
   onEclairer,
   chercherMur,
@@ -341,6 +342,8 @@ export function DecorSheet({
   onClose: () => void;
   /** La pièce qu'on vient de changer : la visite s'y ouvre (voir `ResultScreen`). */
   onDecoree?: (pieceId: string) => void;
+  /** On regarde la pièce le soir, ou de nouveau le jour : la visite qui suit prend la même heure. */
+  onSoir?: (soir: boolean) => void;
   /** Ouvrir le catalogue sur cette pièce, qui n'a pas encore de meuble. */
   onMeubler?: (pieceId: string) => void;
   /** Les idées d'éclairage de cette pièce ; on revient ici ensuite. */
@@ -1039,6 +1042,9 @@ export function DecorSheet({
   const prise = mur ? accent : piece?.peinture ?? null;
   const hexDuMur = (mur && hexDePeinture(accent ?? undefined)) || (peinture?.hex ?? MUR_RELEVE.hex);
   const auSoir = soir && nLampes > 0;
+  const direLHeure = useRef(onSoir);
+  direLHeure.current = onSoir;
+  useEffect(() => direLHeure.current?.(auSoir), [auSoir]);
   const appuiSurLApercu = (x: number, y: number, v: VueDeLaMaquette): boolean => {
     if (aMontreAvant.current) return true;
     const m = chercherMur?.(x, y, v, onglet !== 'murs') ?? null;

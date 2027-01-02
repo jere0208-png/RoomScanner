@@ -582,6 +582,12 @@ export function contourCousu({ pts, coutures }: Pick<Face3D, 'pts' | 'coutures'>
 }
 
 /**
+ * UN CARREAU ÉMAILLÉ LUIT, et le dit dans son rouge : deux de plus, qu'aucune teinte n'atteint. La visite lui donne
+ * le reflet de sa pièce (`nuanceurEmail`, Swift) ; le calcul du jour l'ôte avant de lire la teinte (`sansLustre`).
+ */
+export const LUISANT = 2;
+
+/**
  * LES FACES DE LA SCÈNE, EN TRIANGLES POUR LE NATIF.
  *
  * Chaque face pleine devient des triangles orientés du côté de sa normale :
@@ -653,7 +659,7 @@ export function maillageDeLaVisite(faces: Face3D[], o: { sansMeubles?: boolean }
     } else {
       for (const t of tris) {
         pousser(maillage, contour, t);
-        maillage.push(r, g, b);
+        maillage.push(face.luisant ? r + LUISANT : r, g, b);
       }
     }
   }

@@ -514,6 +514,7 @@ export function Exploration({
   visible,
   pieceInitiale,
   versLaMaquette = false,
+  soir = false,
   onClose,
 }: {
   visible: boolean;
@@ -521,6 +522,8 @@ export function Exploration({
   pieceInitiale?: string | null;
   /** Entré depuis la 3D, on y revient : « Retour au plan » serait faux. */
   versLaMaquette?: boolean;
+  /** On vient de regarder le logement le soir, dans « Décorer » : on le visite à la même heure. */
+  soir?: boolean;
   onClose: () => void;
 }) {
   const teinte = useTheme();
@@ -1321,6 +1324,8 @@ export function Exploration({
               baies={maille.baies}
               foyers={maille.foyers}
               jardin={maille.jardin}
+              // Sans une lampe, le soir serait noir : on garde le jour.
+              soir={soir && maille.foyers.length > 0}
               camera={cameraPlate}
               cle={cle}
               fond={fond}
