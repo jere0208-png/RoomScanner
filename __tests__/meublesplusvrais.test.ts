@@ -13,6 +13,7 @@ import {
   ENTETE_GROUPE,
   fabriquer,
   maillageDesMeubles,
+  modeleDe,
   PAR_SOMMET,
   RENDU,
   TEINTES,
@@ -183,12 +184,20 @@ describe('ce qui sonnait faux', () => {
 describe('ce qui se voit au premier coup d’œil', () => {
   const jours = (m: ModeleLocal, mat: string) => m.groupes.filter((g) => g.mat === mat).flatMap((g) => g.v.filter((_, k) => k % PAR_SOMMET === 6));
 
-  it('la porte d’un réfrigérateur porte une bande de jour, debout, et un joint noir la détache', () => {
+  it('un réfrigérateur n’est plus un bloc : portes d’acier bombées, caisse peinte plus sombre, joint noir, et sa couleur quand on la choisit', () => {
     const m = faire('refrigerator', 'frigo', 0.6, 0.65, 1.85);
-    const j = jours(m, 'laque');
-    expect(Math.max(...j)).toBeGreaterThan(1.1);
-    expect(Math.min(...j)).toBeLessThan(0.8);
+    const acier = m.groupes.find((g) => g.mat === 'inox')!;
+    // Le reflet glisse : d'un bord à l'autre de la face avant, la normale tourne de plus de dix degrés.
+    const nx = acier.v.filter((_, k) => k % PAR_SOMMET === 3).filter((n) => Math.abs(n) < 0.3);
+    expect(Math.max(...nx) - Math.min(...nx)).toBeGreaterThan(0.18);
+    // Caisse, joint, socle, barres et afficheur partent dans un seul lot, en plusieurs tons.
+    const noir = jours(m, 'noir');
+    expect(Math.max(...noir) / Math.min(...noir)).toBeGreaterThan(4);
+    expect(m.groupes).toHaveLength(2);
     expect(m.triangles).toBeLessThan(260);
+    const rouge = modeleDe({ ...pose('refrigerator', 'frigo', 0.6, 0.65, 1.85), id: 'rouge', color: '#B03A2E' });
+    expect(rouge.groupes.some((g) => g.mat === 'inox')).toBe(false);
+    expect(rouge.groupes.find((g) => g.couleur === '#B03A2E')!.i.length).toBeGreaterThan(rouge.triangles);
   });
 
   it('une armoire a ses vantaux : autant de panneaux en retrait que de portes', () => {

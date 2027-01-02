@@ -284,7 +284,7 @@ const fauteuilOreilles: Fabrique = (a, { W, D, H }, c) => {
   const b = Math.min(0.13, W * 0.17);
   for (const x of [-1, 1]) for (const z of [-D / 2 + 0.08, D / 2 - 0.1]) piedFuseau(a, x * (W / 2 - 0.08), z, hP, 0.02, [bm, bois], 0.018);
   a.boite(-W / 2 + 0.01, W / 2 - 0.01, hP - 0.01, hS - 0.12, -D / 2 + 0.02, D / 2 - 0.06, mat, tissu, { r: 0.025, seg: 2 });
-  a.coussin(-W / 2 + b, W / 2 - b, hS - 0.125, hS + 0.02, -D / 2, D / 2 - 0.2, 'y', mat, tissu, { bord: 0.08, coin: 0.04, dos: true });
+  a.coussin(-W / 2 + b, W / 2 - b, hS - 0.125, hS + 0.02, -D / 2, D / 2 - 0.2, 'y', mat, tissu, { bord: 0.08, coin: 0.04, dos: true, couture: true });
   const pente = 0.135;
   a.avec(tourner('x', pente, [0, hS - 0.1, D / 2 - 0.2]), () => {
     const h = hS - 0.1 + (H - hS + 0.1) / Math.cos(pente) - 0.022;
@@ -452,13 +452,16 @@ const chaiseMetal: Fabrique = (a, { W, D, H }, c) => {
     a.bloc([[x * W / 2 - (x > 0 ? 0.03 : 0), 0, -D / 2], [x * W / 2 + (x > 0 ? 0 : 0.03), 0, -D / 2], [x * W / 2 + (x > 0 ? 0 : 0.03), 0, -D / 2 + 0.03], [x * W / 2 - (x > 0 ? 0.03 : 0), 0, -D / 2 + 0.03],
       [x * (W / 2 - 0.05) - 0.022, hS - 0.01, -D / 2 + 0.03], [x * (W / 2 - 0.05) + 0.022, hS - 0.01, -D / 2 + 0.03], [x * (W / 2 - 0.05) + 0.022, hS - 0.01, -D / 2 + 0.07], [x * (W / 2 - 0.05) - 0.022, hS - 0.01, -D / 2 + 0.07]], mat, t);
     a.tube([x * (W / 2 - 0.015), 0.006, D / 2 - 0.018], [x * (W / 2 - 0.045), hS, D / 2 - 0.085], 0.013, 0.013, mat, t, { seg: 7, bouts: 'bas' });
-    a.tube([x * (W / 2 - 0.045), hS, D / 2 - 0.085], [x * (W / 2 - 0.055), H - 0.09, D / 2 - 0.03], 0.013, 0.012, mat, t, { seg: 7, bouts: 'aucun' });
   }
+  // Le dossier : un tube cintré d'un trait, de l'assise à l'assise, et une lame de tôle large au milieu, plus étroite en bas.
   const pente = Math.atan2(0.055, H - 0.09 - hS);
   a.avec(tourner('x', pente, [0, hS, D / 2 - 0.085]), () => {
     const z = D / 2 - 0.085;
-    a.boite(-W / 2 + 0.04, W / 2 - 0.04, H - 0.13, H - 0.006, z - 0.012, z + 0.012, mat, t, { r: [0.06, 0.06, 0], seg: 5 });
-    a.boite(-0.055, 0.055, hS - 0.02, H - 0.12, z - 0.004, z + 0.004, mat, t, { sans: ['haut', 'bas'] });
+    const [xA, h, q] = [W / 2 - 0.045, H - 0.012, 0.075];
+    const moitie: V3[] = [[xA, hS - 0.01, z], [xA - 0.006, h - q, z], ...[1, 2, 3].map((k): V3 => [xA - 0.006 - q + q * Math.cos((k * Math.PI) / 6), h - q + q * Math.sin((k * Math.PI) / 6), z])];
+    jonc(a, [...moitie, ...moitie.slice().reverse().map(([x, y, zz]): V3 => [-x, y, zz])], 0.0125, mat, t, { seg: 7 });
+    const [lb, lh] = [Math.min(0.055, W * 0.12), Math.min(0.1, W * 0.22)];
+    a.bloc([[-lb, hS - 0.02, z - 0.005], [lb, hS - 0.02, z - 0.005], [lb, hS - 0.02, z + 0.005], [-lb, hS - 0.02, z + 0.005], [-lh, h - 0.008, z - 0.005], [lh, h - 0.008, z - 0.005], [lh, h - 0.008, z + 0.005], [-lh, h - 0.008, z + 0.005]], mat, t);
   });
   for (const [p, q] of [[[-1, -1], [1, 1]], [[1, -1], [-1, 1]]]) a.tube([p[0] * (W / 2 - 0.03), hS * 0.42, p[1] * (D / 2 - 0.035)], [q[0] * (W / 2 - 0.03), hS * 0.42, q[1] * (D / 2 - 0.035)], 0.005, 0.005, mat, t, { seg: 5, bouts: 'aucun' });
 };
