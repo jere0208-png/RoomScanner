@@ -276,13 +276,14 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, tailleInchangee, videQuiReste, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, porteQuiPasse, MUR_RESTE, type MeublesDuRetour } from './libelleDuGeste';
+import { BAIES_A_L_ETROIT, balconQuiCede, motDesBaiesPoussees, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, tailleInchangee, videQuiReste, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, porteQuiPasse, MUR_RESTE, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { CAISSON_MIN, conseilDeLaPorte, DEHORS, unePorteRangee, motDuRangement, piecesOuvertes, rangerLaPorte, elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement, PASSAGE_MIN, copieDOuverture, pieceDuMur, placeDeLaPose, placeDeLOuverture, placeDuDeplacement } from '../geometry/placeDesOuvertures';
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
 import { suivreLesMursBouges } from '../geometry/suivreLeMur';
+import { espacerLesBaies } from '../geometry/espacerLesBaies';
 import { avancerLaLigne, ceQuiSeDefait, DEUX_MURS, seDefait } from '../geometry/longueurSure';
 import { accoleesAuMur, dUnSeulTenant, enMorceaux, ligneDuMur, longueurDuMur, murEntier, recouper, type MurEntier } from '../geometry/murEntier';
 import { coteQuiSeTire, courseDuBord, rectangleDe, retaillerUnBord, seChevauchent, type Axe } from '../geometry/retailler';
@@ -6360,8 +6361,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     (...args: A) => {
       if (gesteEnCours > 0) return geste(...args);
       const depart = getVrai();
+      const poses = pointsPoses;
+      const dejaDit = motsDuGeste();
       const { walls: avant, openings: ouverturesAvant, fixtures: appareilsAvant } = depart;
       gesteEnCours++;
+      baiesALEtroit = false;
       aPousse = false;
       coteVisee = null;
       resteSurPlace = [];
@@ -6373,6 +6377,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         gesteEnCours--;
       }
       const st = getVrai();
+      if (essaiABlanc) {
+        // Ce qu'on voit sous le doigt est ce que le lâcher écrira : les baies des murs voisins y suivent aussi.
+        const la = get();
+        if (la.walls === avant) return;
+        const suivies = ouverturesAuMur(avant, la.walls, ouverturesAvant, ouverturesQuiSuivent(avant, la.walls, ouverturesAvant, la.openings));
+        const { openings, impossible } = espacerLesBaies(avant, la.walls, ouverturesAvant, suivies);
+        baiesALEtroit = impossible;
+        if (openings !== la.openings) set({ openings });
+        return;
+      }
       if (st.walls === avant) return;
       const fixtures = appareilsQuiSuivent(avant, st.walls, st.fixtures, appareilsAvant);
       const openings = ouverturesQuiSuivent(avant, st.walls, ouverturesAvant, st.openings);
@@ -6398,6 +6412,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // L'épaisseur seule change : la face côté pièce ne bouge pas.
       if (typeof args[4] === 'string' && args[4].startsWith('epaisseur:')) return;
       garderLesBalcons(depart, cotee ? (args[0] as string) : null, args[0]);
+      if (!placerLesBaies(depart, poses, dejaDit)) return;
       const la = getVrai();
       const suite = suivreLesMursBouges(depart, la);
       // Par la porte commune : la lampe part avec sa commode, la prise avec son appareil.
@@ -6412,6 +6427,43 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (visee) coteManquee = !tenirLaCote(args[0] as string, visee);
       if (resteSurPlace.length > 0) direQuiCede(depart, getVrai(), resteSurPlace);
     };
+  /** Le mur raccourci ne loge plus ses ouvertures, même réduites. Un geste qui a d'autres façons de faire les essaie (`sansRienDefaire`). */
+  let baiesALEtroit = false;
+  let autreFacon = 0;
+  /** Le plan d'avant, et les points de reprise posés depuis : rien n'a eu lieu. */
+  const rendreLeDepart = (depart: ScanState, poses: number) => {
+    for (let k = pointsPoses - poses; k > 0; k--) history.pop();
+    pointsPoses = poses;
+    lastKey = '';
+    rendreLEtat({ ...depart, canUndo: history.length > 0, canRedo: avenir.length > 0 });
+  };
+  /** Voir `geometry/espacerLesBaies`. Rend `false` si le mur ne les loge plus : il est resté où il était. */
+  const placerLesBaies = (depart: ScanState, poses: number, dejaDit: ReturnType<typeof motsDuGeste>): boolean => {
+    const la = getVrai();
+    const { openings, glissees, reduites, impossible } = espacerLesBaies(depart.walls, la.walls, depart.openings, la.openings);
+    baiesALEtroit = impossible;
+    if (impossible) {
+      if (autreFacon > 0) return false;
+      rendreLeDepart(depart, poses);
+      astuce(BAIES_A_L_ETROIT, { icone: 'murs', famille: 'historique' });
+      return false;
+    }
+    if (openings !== la.openings) {
+      setVrai({ openings });
+      // L'app les a poussées, personne ne les a réglées : celles de la pièce la suivent encore.
+      const poussees = new Set(reduites.map((o) => o.id));
+      const avant = la.rooms.map((r) => baiesIntactes(r, depart.openings));
+      const rooms = la.rooms.map((r, i) =>
+        r.baiesPosees?.some((b) => poussees.has(b.id) && avant[i].has(b.id))
+          ? { ...r, baiesPosees: r.baiesPosees.map((b) => (poussees.has(b.id) && avant[i].has(b.id) ? { ...b, etat: etatDeLaBaie(openings.find((o) => o.id === b.id)!) } : b)) }
+          : r,
+      );
+      if (rooms.some((r, i) => r !== la.rooms[i])) setVrai({ rooms });
+    }
+    const mot = motDesBaiesPoussees(glissees, reduites, solDesMurs(la.walls));
+    if (mot) astuce([mot, motsDuGeste() === dejaDit ? '' : motsDuGeste()?.texte].filter(Boolean).join(' '), { icone: 'murs', famille: 'historique' });
+    return true;
+  };
   const tenirLaCote = (id: string, visee: NonNullable<typeof coteVisee>) => direEnDeux(id, visee) || coteEstLa(id, visee.tapee);
   /** Le mur tapé fait-il ce qu'on a tapé ? Ses deux bouts partis ensemble, il gardait sa longueur, et une pièce plus loin payait. */
   const coteEstLa = (id: string, tapee: number): boolean => {
@@ -6543,13 +6595,17 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const reglee = pieceReglee(depart, args[0], avant);
       const dejaDit = motsDuGeste();
       let presque = false;
+      let aLEtroit = false;
       const jouer = (comment: Facon, cote: typeof autreCote, reprise = 0) => {
         [facon, autreCote, deuxMurs, repriseDeCote] = [comment, cote, false, reprise];
+        autreFacon++;
         try {
           geste(...args);
         } finally {
+          autreFacon--;
           [facon, autreCote, repriseDeCote] = ['pousser', '', 0];
         }
+        aLEtroit ||= baiesALEtroit;
         /*
           Le mur d'en bout n'est plus le même, ou se compte de l'autre face : 2,30 tapé
           se relisait 2,26. L'écart se reprend, une fois, comme pour « Mesures ».
@@ -6562,10 +6618,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
       };
       const rendre = () => {
-        for (let k = pointsPoses - poses; k > 0; k--) history.pop();
-        pointsPoses = poses;
-        lastKey = '';
-        rendreLEtat({ ...depart, canUndo: history.length > 0, canRedo: avenir.length > 0 });
+        rendreLeDepart(depart, poses);
         // Ce que cet essai-là avait à dire n'est plus vrai.
         useAstuce.getState().retirer('historique');
       };
@@ -6587,7 +6640,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           continue;
         }
         const { grave, portes, vides } = ceQuiSeDefait(depart, getVrai(), n, { deuxMurs });
-        if (!coteManquee && !grave && !portes && vides.length === 0) {
+        if (!coteManquee && !baiesALEtroit && !grave && !portes && vides.length === 0) {
           const apres = tailles(getVrai());
           if (!uneTropEtroite(avant, apres, reglee)) return direLesTailles(avant, apres, reglee, dejaDit);
           fauteDeMieux ??= () => {
@@ -6602,19 +6655,23 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       for (const comment of presque ? (['pousser', 'bloc'] as const) : []) {
         jouer(comment, '', 1e-9);
         const { grave, portes, vides } = ceQuiSeDefait(depart, getVrai(), n, { deuxMurs });
-        if (Math.abs(ecartDeCote) < 0.05 && !grave && !portes && vides.length === 0) return direLesTailles(avant, tailles(getVrai()), reglee, dejaDit);
+        if (Math.abs(ecartDeCote) < 0.05 && !baiesALEtroit && !grave && !portes && vides.length === 0) return direLesTailles(avant, tailles(getVrai()), reglee, dejaDit);
         rendre();
       }
       if (videPermis) {
         jouer('pousser', '');
         const { grave, vides } = ceQuiSeDefait(depart, getVrai(), n, { deuxMurs });
-        if (!grave) {
+        if (!grave && !baiesALEtroit) {
           if (vides.length > 0) astuce(videQuiReste(vides[0].map((id) => depart.rooms.find((r) => r.id === id)?.name ?? '')), { icone: 'murs', famille: 'historique' });
           return direLesTailles(avant, tailles(getVrai()), reglee, dejaDit);
         }
         rendre();
       }
-      astuce(refus(depart, ...args), { icone: 'cotes', famille: 'historique' });
+      // Aucune façon n'a tenu, et c'est une ouverture qui bloquait : `coterLeMurEntier` le redit.
+      baiesALEtroit = aLEtroit;
+      // « C'est moins que l'ouverture de ce mur » en dit déjà plus.
+      const non = refus(depart, ...args);
+      astuce(aLEtroit && !/ouverture/.test(non) ? BAIES_A_L_ETROIT : non, { icone: 'cotes', famille: 'historique' });
     };
   /** La pièce de ce mur dont « Mesures » est offert : une pièce rectangulaire, celle d'où on le regarde d'abord. */
   const pieceAMesurer = (st: ScanState, id: string, vuDe?: string | null): string | undefined => {
@@ -6636,7 +6693,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (la.walls !== depart.walls && fermees(la) >= fermees(depart) && enLAir(la) <= enLAir(depart)) return;
       const { walls, rooms, openings, objects, fixtures, photos, ceiling, notes, mesures } = depart;
       rendreLEtat({ walls, rooms, openings, objects, fixtures, photos, ceiling, notes, mesures });
-      if (mot) astuce(mot, { icone: 'murs', famille: 'historique' });
+      if (mot) astuce(baiesALEtroit ? BAIES_A_L_ETROIT : mot, { icone: 'murs', famille: 'historique' });
     };
   /** Le mur réuni a fait son geste : ses morceaux reprennent leurs noms, leur rang, et leurs pièces. */
   const rendreSesMorceaux = (avant: ScanState, walls: WallSeg[], e: MurEntier) => {
@@ -11380,24 +11437,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (Math.abs(ecart) < 1e-6) return;
       coterSesMorceaux(id, ecart, e);
       if (get().walls !== st.walls) return;
+      let aLEtroit = baiesALEtroit;
+      if (aLEtroit) useAstuce.getState().retirer('historique');
       // D'un seul trait, une pièce s'ouvrirait. Son dernier morceau seul, alors : tout ce qui est au-delà se pousse. Sinon rien, et l'app le dit.
       const aBouge = Math.abs(e.mur.b.x - e.mur.a.x) >= Math.abs(e.mur.b.z - e.mur.a.z) ? e.mur.a.x > e.mur.b.x : e.mur.a.z > e.mur.b.z;
       const bout = jeu.walls.find((x) => x.id === e.morceaux[aBouge ? 0 : e.morceaux.length - 1].id)!;
       const cible = longueurCotee(jeu.walls, bout, parts) + ecart;
       const poses = pointsPoses;
       if (cible > 0.1) get().setWallLength(bout.id, cible, { auNu: !!bout.auNu });
+      aLEtroit ||= baiesALEtroit;
       const apres = jeuDuNiveau(get(), niveauDe(w));
       const ps = roomParts(apres.walls, apres.rooms);
       const la = murEntier(apres.walls, ps, id, vuDe);
       if (la && Math.abs(longueurDuMur(apres.walls, la, ps) - longueur) < 0.006 && fermees(get()) >= fermees(st) && enLAir(get()) <= enLAir(st)) return;
       if (get().walls !== st.walls) {
-        for (let k = pointsPoses - poses; k > 0; k--) history.pop();
-        pointsPoses = poses;
-        lastKey = '';
-        rendreLEtat({ ...st, canUndo: history.length > 0, canRedo: avenir.length > 0 });
+        rendreLeDepart(st, poses);
       }
       useAstuce.getState().retirer('historique');
-      astuce(longueurInchangee(longueur, false, pieceAMesurer(st, id, e.piece)), { icone: 'cotes', famille: 'historique' });
+      astuce(aLEtroit ? BAIES_A_L_ETROIT : longueurInchangee(longueur, false, pieceAMesurer(st, id, e.piece)), { icone: 'cotes', famille: 'historique' });
     },
 
     setEpaisseurDuMur: (id, epaisseur, vuDe) => {

@@ -323,7 +323,7 @@ describe('le magasin à blanc (`simuler`)', () => {
     const peutAnnuler = st().canUndo;
     const reveils = jest.fn();
     const fin = useScanStore.subscribe(reveils);
-    const apres = simuler((s) => s.moveWallPoint(mur, 'a', { x: 1.234, z: 0.5 }));
+    const apres = simuler((s) => s.moveWallPoint(mur, 'a', { x: 4.234, z: 0.5 }));
     fin();
     expect(apres).not.toBeNull();
     expect(apres!.walls.find((w) => w.id === mur)!.a).not.toEqual(avant.find((w) => w.id === mur)!.a);
@@ -339,7 +339,7 @@ describe('le magasin à blanc (`simuler`)', () => {
     });
     expect(dedans).toBeNull();
     // Le magasin sert de nouveau normalement après l'essai.
-    act(() => st().moveWallPoint(mur, 'a', { x: 1.234, z: 0.5 }));
+    act(() => st().moveWallPoint(mur, 'a', { x: 4.234, z: 0.5 }));
     expect(st().walls).not.toBe(avant);
   });
 

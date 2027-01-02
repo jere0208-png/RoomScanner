@@ -14,9 +14,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 import { coinsDesEcrases } from '../src/geometry/apresLeGeste';
 import { faceX, wallFace } from '../src/geometry/electrical';
-import { pointOnSeg, roomParts, segLength, wallQuads, type Pt, type WallSeg } from '../src/geometry/floorplan';
+import { roomParts, segLength, wallQuads, type Pt, type WallSeg } from '../src/geometry/floorplan';
 import { estLibre } from '../src/geometry/placeDePiece';
 import { useScanStore } from '../src/store/scanStore';
+import { useAstuce } from '../src/ui/astuce';
+import { baiesEnFaute } from '../tools/epreuves/baiesEnFaute';
 
 const st = () => useScanStore.getState();
 const mur = (id: string, ax: number, az: number, bx: number, bz: number, plus: Partial<WallSeg> = {}): WallSeg => ({
@@ -40,7 +42,7 @@ describe('une longueur tapée', () => {
     expect(geometrie()).toBe(avant);
   });
 
-  it('écrase la façade d’à côté : sa fenêtre se rabote dans ce qui en reste, jamais dans le vide', () => {
+  it('écrase la façade d’à côté : sa fenêtre ne flotte pas dans le vide, ni réduite à un trait ; rien ne bouge, et l’app le dit', () => {
     st().reset();
     useScanStore.setState({
       screen: 'result', dirty: true,
@@ -52,11 +54,17 @@ describe('une longueur tapée', () => {
       openings: [{ ...mur('fenetre', 1.162, 1.102, 2.451, 1.649, { height: 1.2, yCenter: 1.55 }), type: 'window' }],
     });
     const avant = geometrie();
-    st().setWallLength('pan', 6.47, {});
-    expect(segLength(st().walls.find((w) => w.id === 'pan')!)).toBeCloseTo(6.47, 2);
-    for (const o of st().openings) {
-      for (const p of [o.a, o.b]) expect(Math.min(...st().walls.map((w) => pointOnSeg(p, w.a, w.b).dist))).toBeLessThan(0.1);
+    // 6,47 : il reste 27 cm de façade ; 6,10 : trois. Une fenêtre d'1,40 m n'y tient plus.
+    for (const L of [6.47, 6.1]) {
+      useAstuce.setState({ courante: null, file: [] });
+      st().setWallLength('pan', L, {});
+      expect(geometrie()).toBe(avant);
+      expect(useAstuce.getState().courante?.texte).toMatch(/trop court pour les portes et fenêtres/);
     }
+    // 2 m : la façade garde la place, la fenêtre aussi.
+    st().setWallLength('pan', 2, {});
+    expect(segLength(st().walls.find((w) => w.id === 'pan')!)).toBeCloseTo(2, 2);
+    expect(baiesEnFaute(st().walls, st().openings)).toEqual([]);
     st().undo();
     expect(geometrie()).toBe(avant);
   });

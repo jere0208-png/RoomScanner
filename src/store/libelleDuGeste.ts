@@ -19,8 +19,8 @@ import { accorder, avecArticle, motDeLaPose, type CatalogItem } from '../geometr
 import { modeleVu, nomDuMeuble } from '../geometry/furniture';
 import { sesCompagnons } from '../geometry/compagnons';
 import { nomDansLaPile, type PiecesNommees } from '../geometry/empiles';
-import type { WallSeg } from '../geometry/floorplan';
-import { deLaBaie } from '../geometry/menuiseries';
+import { segLength, type WallSeg } from '../geometry/floorplan';
+import { deLaBaie, motDeLaBaie } from '../geometry/menuiseries';
 import { posesSur } from '../geometry/posesSurMeubles';
 import { sousLePlanDeTravail } from '../geometry/cuisineDessinee';
 import { siegesDeLaTable } from '../geometry/tablee';
@@ -282,6 +282,23 @@ export const murEnDeux = (longueur: number): string =>
   `${longueur.toFixed(2).replace('.', ',')}\u00A0m en tout : une cloison coupe ce mur en deux.`;
 /** Bougé jusque-là, il ouvrirait une pièce ou écraserait un mur. */
 export const MUR_RESTE = 'Mur laissé où il était : là-bas, une pièce voisine s’ouvrirait.';
+/** Même réduites, les ouvertures de ce mur n'y tiendraient plus : rien n'a bougé. */
+export const BAIES_A_L_ETROIT = 'Rien n’a bougé : trop court pour les portes et fenêtres de ce mur.';
+/** Le mur raccourci, l'app a rapproché ses ouvertures, ou les a réduites : on le dit, elles se reprennent au doigt. */
+export function motDesBaiesPoussees(glissees: readonly WallSeg[], reduites: readonly WallSeg[], sol: number): string {
+  const dire = (l: readonly WallSeg[], un: string, des: string): string => {
+    if (l.length === 0) return '';
+    const noms = new Set(l.map((o) => (o.type === 'window' ? 'Fenêtres' : o.type === 'door' ? 'Portes' : 'Passages')));
+    if (l.length > 1) return noms.size > 1 ? `Ouvertures ${des}.` : `${[...noms][0]} ${noms.has('Passages') ? des.replace('ées', 'és').replace('tes', 'ts') : des}.`;
+    const nom = motDeLaBaie(l[0], sol).replace(/^l[ea] /, '');
+    return `${nom.charAt(0).toUpperCase()}${nom.slice(1)} ${nom === 'passage' ? un.replace('ée', 'é').replace('te', 't') : un}.`;
+  };
+  if (reduites.length === 1) return dire(reduites, `réduite à ${segLength(reduites[0]).toFixed(2).replace('.', ',')}\u00A0m`, '');
+  // « Rapprochées » : sur le même mur ; une ici, une là, elles se sont décalées.
+  const [o, ...autres] = glissees;
+  const ligne = o && autres.every((v) => [v.a, v.b].every((p) => Math.abs((p.x - o.a.x) * (o.b.z - o.a.z) - (p.z - o.a.z) * (o.b.x - o.a.x)) < 0.2 * segLength(o)));
+  return dire(reduites, '', 'réduites') || dire(glissees, 'décalée', ligne ? 'rapprochées' : 'décalées');
+}
 /** Une mesure tapée a changé d'autres pièces que la sienne : chacune est nommée. */
 export const voisineQuiCede = (noms: readonly string[]): string => {
   const dits = noms.filter(Boolean);
