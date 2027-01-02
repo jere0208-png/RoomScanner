@@ -1,0 +1,33 @@
+2027-01-02 12:01:00.339 Banc[4334:18648] encodeur MTLSimRenderCommandEncoder
+PRETE visite-t3 6164 ms 
+MESURE t3-jour-sejour dessins 48 triangles 91686 cpu 0.52 gpu 0.07 image 3.75 passes 48/91686
+MESURE t3-jour-cuisine dessins 30 triangles 78697 cpu 0.40 gpu 0.06 image 3.44 passes 30/78697
+MESURE t3-jour-chambre dessins 41 triangles 87979 cpu 0.37 gpu 0.05 image 2.76 passes 41/87979
+MESURE t3-jour-bains dessins 27 triangles 74527 cpu 0.55 gpu 0.06 image 3.66 passes 27/74527
+PRETE visite-t3 2001 ms 
+MESURE t3-soir-sejour dessins 48 triangles 91686 cpu 0.78 gpu 0.08 image 4.07 passes 48/91686
+MESURE t3-soir-cuisine dessins 30 triangles 78697 cpu 0.55 gpu 0.06 image 3.67 passes 30/78697
+MESURE t3-soir-chambre dessins 41 triangles 87979 cpu 0.40 gpu 0.06 image 3.02 passes 41/87979
+MESURE t3-soir-bains dessins 27 triangles 74527 cpu 0.46 gpu 0.05 image 3.50 passes 27/74527
+PRETE maquette-t3 3524 ms 
+MESURE t3-maquette-tout dessins 64 triangles 247822 cpu 1.34 gpu 0.11 image 11.61 passes 2/35969 2/35969 2/35969 2/35969 2/35969 54/67977
+MESURE t3-maquette-sejour dessins 54 triangles 247714 cpu 1.13 gpu 0.11 image 12.71 passes 2/35969 2/35969 2/35969 2/35969 2/35969 44/67869
+absente maquettesoir-t3
+PRETE visite-eau 755 ms 
+MESURE eau-jour-glace dessins 18 triangles 37109 cpu 0.30 gpu 0.04 image 2.21 passes 18/37109
+MESURE eau-jour-vasque dessins 20 triangles 37253 cpu 0.29 gpu 0.04 image 2.70 passes 20/37253
+MESURE eau-jour-grande dessins 21 triangles 37325 cpu 0.26 gpu 0.03 image 1.85 passes 21/37325
+MESURE eau-jour-foncee dessins 21 triangles 37721 cpu 0.29 gpu 0.03 image 2.06 passes 21/37721
+MESURE eau-jour-tables dessins 25 triangles 35036 cpu 0.33 gpu 0.04 image 2.39 passes 25/35036
+PRETE visite-eau 654 ms 
+MESURE eau-soir-glace dessins 18 triangles 37109 cpu 0.26 gpu 0.03 image 1.83 passes 18/37109
+MESURE eau-soir-vasque dessins 20 triangles 37253 cpu 0.40 gpu 0.05 image 3.36 passes 20/37253
+MESURE eau-soir-grande dessins 21 triangles 37325 cpu 0.32 gpu 0.04 image 2.34 passes 21/37325
+MESURE eau-soir-foncee dessins 21 triangles 37721 cpu 0.35 gpu 0.05 image 2.61 passes 21/37721
+MESURE eau-soir-tables dessins 25 triangles 35036 cpu 0.57 gpu 0.06 image 3.57 passes 25/35036
+PRETE maquette-eau 1485 ms 
+MESURE eau-maquette-grande dessins 29 triangles 97853 cpu 0.56 gpu 0.07 image 9.15 passes 2/13841 2/13841 2/13841 2/13841 2/13841 19/28648
+MESURE eau-maquette-sejour dessins 34 triangles 93514 cpu 0.69 gpu 0.09 image 9.41 passes 2/13841 2/13841 2/13841 2/13841 2/13841 24/24309
+absente maquettesoir-eau
+FINI
+banc.natif.avant: 4334
