@@ -28,6 +28,7 @@ import { haptic } from '../../ui/haptic';
 import { useModeElec } from '../../store/usage';
 import { SheetShell } from '../../components/Sheet';
 import { titreDeFenetre } from '../../components/EnTeteFenetre';
+import { fondDeCarte } from '../../components/PetiteFeuille';
 import { Presse } from '../../components/Presse';
 
 const fr = (v: number, d = 2) => v.toFixed(d).replace('.', ',');
@@ -55,7 +56,6 @@ export function FichePieceSheet({
     <SheetShell
       visible={visible}
       onClose={onClose}
-      styleFeuille={{ backgroundColor: c.bg }}
       entete={
         <Text accessibilityRole="header" style={s.titre} numberOfLines={1}>
           {nom || 'Pièce sans nom'}
@@ -226,7 +226,7 @@ function Tuile({ mot, valeur, note, accent }: { mot: string; valeur: string; not
   return (
     <View style={[s.tuile, accent && { borderColor: c.blue, borderWidth: 1.5 }]} accessible accessibilityLabel={`${mot} : ${valeur}, ${note}`}>
       <Text style={s.tuileMot}>{mot}</Text>
-      <Text style={s.tuileValeur}>{valeur}</Text>
+      <Text style={s.tuileValeur} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{valeur}</Text>
       <Text style={s.tuileNote} numberOfLines={agrandi ? undefined : 2}>
         {note}
       </Text>
@@ -253,7 +253,7 @@ const getStyles = (c: Palette) =>
     tuile: {
       flexGrow: 1,
       flexBasis: '46%',
-      backgroundColor: c.surface,
+      backgroundColor: fondDeCarte(c),
       borderRadius: radius.md,
       padding: 12,
       borderWidth: 1,
@@ -270,7 +270,7 @@ const getStyles = (c: Palette) =>
       textTransform: 'uppercase',
       letterSpacing: 0.4,
     },
-    bloc: { backgroundColor: c.surface, borderRadius: radius.md, padding: 12, gap: 8 },
+    bloc: { backgroundColor: fondDeCarte(c), borderRadius: radius.md, padding: 12, gap: 8 },
     ligne: { color: c.ink, fontSize: 14, fontWeight: '600', lineHeight: 19 },
     note: { color: c.inkFaint, fontSize: 12.5, lineHeight: 17 },
     puces: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -278,7 +278,7 @@ const getStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      backgroundColor: c.surfaceSunken,
+      backgroundColor: c.surface,
       borderRadius: radius.pill,
       paddingHorizontal: 10,
       paddingVertical: 6,

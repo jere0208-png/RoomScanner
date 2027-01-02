@@ -107,14 +107,11 @@ describe('la page des idées', () => {
   const marques = (vue: TestRenderer.ReactTestInstance, m: string) =>
     new Set(vue.findAll((n) => typeof n.type === 'string' && String(n.props.testID).startsWith(m)).map((n) => String(n.props.testID).slice(m.length)));
 
-  it('la grande image porte le nom de la carte choisie, et le suit', () => {
+  it('la grande image ne porte aucune étiquette : cerclée de bleu, elle avait l’air d’un bouton', () => {
     ouvrir();
-    const [une, autre] = [...new Set(boutons(t).filter((b) => b.props.accessibilityHint).map((b) => String(b.props.accessibilityLabel)))];
-    const combien = (n: string) => textes(t).filter((x) => x === n.replace(', conseillé', '')).length;
-    const avant = combien(autre);
-    expect(combien(une)).toBeGreaterThan(1);
-    appuyer(t, autre);
-    expect(combien(autre)).toBe(avant + 1);
+    for (const carte of new Set(boutons(t).filter((b) => b.props.accessibilityHint).map((b) => String(b.props.accessibilityLabel)))) {
+      expect(textes(t).filter((x) => x === carte.replace(', conseillé', ''))).toHaveLength(1);
+    }
   });
 
   it('sous chaque lampe du plafond, sa lumière au sol ; et la pièce n’est pas noire', () => {

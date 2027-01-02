@@ -284,7 +284,9 @@ describe('la maquette 3D', () => {
     const volumes = t.root.findAll((n) => n.props.accessibilityLabel === 'Volumes de salle d’eau' && n.props.accessibilityRole === 'switch')[0];
     expect(volumes.props.accessibilityHint).toMatch(/baignoire ni douche/);
     // La feuille ne répète aucune tuile.
-    expect(t.root.findAllByType(Switch).length).toBe(6);
+    expect(t.root.findAllByType(Switch).length).toBe(5);
+    // Sans couleurs relevées, la ligne ne s'affiche pas : éteinte et grise, elle n'apprenait rien.
+    expect(textes(t)).not.toContain('Couleurs relevées');
   });
 
   it('hors électricité, les volumes, la nuit et les repères ne sont pas proposés', () => {
