@@ -3059,7 +3059,7 @@
              "payload": 4278190080
             },
             "testID": "baie-fenetre",
-            "accessibilityLabel": "Fenêtre à deux battants",
+            "accessibilityLabel": "Fenêtre",
             "accessible": true
            },
            "children": [
