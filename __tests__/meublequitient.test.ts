@@ -111,7 +111,8 @@ describe.each(['dessiné', 'exemple', 'Studio', 'T2', 'T3'])('%s', (plan) => {
       for (let i = 0; i < 3; i++) {
         const id = st().dupliquerMeuble(o.id, () => true);
         if (!id) break;
-        mal.push(...fautes(id, o.roomId).map((f) => `${o.modele ?? o.category} n° ${i + 2} : ${f}`));
+        // Plus de place ici : la pièce voisine qui le reçoit, à la même exigence.
+        mal.push(...fautes(id, st().objects.find((x) => x.id === id)!.roomId!).map((f) => `${o.modele ?? o.category} n° ${i + 2} : ${f}`));
       }
     }
     expect(mal).toEqual([]);
