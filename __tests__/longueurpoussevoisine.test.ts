@@ -127,6 +127,27 @@ describe('dans l’exemple', () => {
   });
 });
 
+it('à l’étage, le rez-de-chaussée ne bouge pas', () => {
+  st().ouvrirExemple();
+  const bas = st();
+  const e = (id: string) => `haut-${id}`;
+  useScanStore.setState({
+    niveauCourant: 1,
+    walls: [...bas.walls, ...bas.walls.map((w) => ({ ...w, id: e(w.id), niveau: 1 }))],
+    openings: [...bas.openings, ...bas.openings.map((o) => ({ ...o, id: e(o.id), niveau: 1, ...(o.parentId ? { parentId: e(o.parentId) } : {}) }))],
+    rooms: [...bas.rooms, ...bas.rooms.map((r) => ({ ...r, id: e(r.id), name: `${r.name} du haut`, wallIds: r.wallIds?.map(e), niveau: 1 }))],
+  });
+  const dessous = () => JSON.stringify([st().walls, st().openings].map((l) => l.filter((w) => !w.niveau)));
+  const [plan, rdc, chambre] = [contenu(), dessous(), aire('Chambre du haut')];
+  st().setWallLength('haut-nord', 5.2, { auNu: false });
+  expect(dessous()).toBe(rdc);
+  expect(aire('Chambre du haut')).toBeCloseTo(chambre, 2);
+  expect(mur('haut-est').a.x).toBeCloseTo(8.27, 3);
+  expect(mot()).toBe('');
+  st().undo();
+  expect(contenu()).toBe(plan);
+});
+
 it('de biais, la voisine cède comme avant, et l’app le dit', () => {
   releve(23);
   st().setWallLength('n1', 4.3);
