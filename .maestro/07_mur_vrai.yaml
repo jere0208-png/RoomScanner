@@ -1,0 +1,73 @@
+# Le tableau posé par les idées, sur le mur qu'on touche ensuite (branche d'essai, jamais réunie).
+appId: ${APP_ID}
+name: Mur vrai
+---
+- launchApp:
+    clearState: true
+- runFlow: commun/vers-accueil.yaml
+- tapOn: "Dessiner un plan sans scanner"
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn: "Séjour.*"
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn:
+    text: "Fermer"
+    optional: true
+- tapOn:
+    text: "Terminer"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn: "Décorer"
+- waitForAnimationToEnd:
+    timeout: 6000
+- tapOn:
+    point: "87%,57%"
+- waitForAnimationToEnd:
+    timeout: 9000
+- tapOn:
+    point: "25%,57%"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: ${THEME}-m1-idees
+- tapOn:
+    point: "50%,94%"
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    point: "87%,53%"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: ${THEME}-m2-decorer
+- tapOn:
+    point: "73%,33%"
+- waitForAnimationToEnd:
+    timeout: 9000
+- takeScreenshot: ${THEME}-m3-mur
+- tapOn:
+    point: "92%,7%"
+- waitForAnimationToEnd:
+    timeout: 9000
+- tapOn:
+    point: "21%,66%"
+- waitForAnimationToEnd:
+    timeout: 9000
+- tapOn:
+    point: "75%,57%"
+- waitForAnimationToEnd:
+    timeout: 4000
+- tapOn:
+    point: "50%,94%"
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    point: "87%,53%"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: ${THEME}-m4-decorer
+- tapOn:
+    point: "73%,33%"
+- waitForAnimationToEnd:
+    timeout: 9000
+- takeScreenshot: ${THEME}-m5-mur
