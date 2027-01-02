@@ -444,6 +444,26 @@ describe('jamais pire que posée à côté', () => {
     });
   });
 
+  it('deux portes se ressemblent : la preuve doit être sans rivale, ou à côté', () => {
+    const livrer = (scans: SurfaceData[][], doute: boolean) => reunionSure({ modelPath: '', passages: scans.length, objects: [], surfaces: scans.flat(), lots: scans.map((l) => l.map((s) => s.id)),
+      ...(doute ? { mesures: { reprises: { raccord: { origine: { saut: 18, tour: 1, trou: 0.4, duree: 40, doute: true } } } } } : {}) } as never).aCote;
+    // Dans la même cloison, le placard du séjour à vingt centimètres de la porte de la chambre : même sans doute.
+    const [a, b] = [rect(0, 0, 5, 4), rect(5.1, 0, 8.5, 4)];
+    const placard = (k: number) => [scanDe(0, a, { baies: [[5, 2, false]] }), scanDe(1, b, { baies: [[5.1, 2 + k, false]] })];
+    for (const k of [0.15, 0.2, 0.28, -0.2]) expect(livrer(placard(k), false)).toBe(true);
+    for (const k of [0, 0.05, -0.05]) expect(livrer(placard(k), false)).toBe(false);
+    // Le coin du séjour revu : on sait où l'on est, et la pièce se réunit.
+    expect(livrer(placard(0.2).map((s, i) => (i ? [...s, ...scanDe(3, a).slice(0, 2)] : s)), false)).toBe(false);
+    // Le WC, posé une porte trop loin, et la cloison du couloir revue.
+    const [couloir, wc] = [rect(-1, 0, 4.1, 1), rect(0, 1.08, 1, 3)];
+    const deuxPortes = scanDe(0, couloir, { baies: [[0.57, 1, true], [1.5, 1, true]] });
+    for (const dx of [0, 0.93]) {
+      // Le coin du couloir, revu, dit que la bonne place est une porte plus loin.
+      const coin = scanDe(3, couloir, { dx });
+      expect(livrer([deuxPortes, [...scanDe(1, wc, { dx, baies: [[0.57, 1.08, true]] }), coin[0], coin[3]]], true)).toBe(dx > 0);
+    }
+  });
+
   it('le plafond, le chemin et les noms d’Apple suivent leur pièce', () => {
     const [a, b] = [rect(0, 0, 5, 4), rect(5.1, 0, 8.5, 4)];
     const passages = [scanDe(0, a, { baies: [[5, 2, false]] }), scanDe(1, b, { dz: 0.25, baies: [[5.1, 2, false]] })];

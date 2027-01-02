@@ -10,7 +10,7 @@ import { pointInPolygon } from './appearance';
 import { detectRooms, loopAreaM2, mergeColinear, piecesSansNom, sansEclats, segLength, splitAtJunctions, toSegment, type Pt, type WallSeg } from './floorplan';
 import { releveSoude } from './logique';
 import { auxNomsDesScans } from './nomsDesScans';
-import { passagesRecales, placeProuvee } from './passagesRecales';
+import { placeProuvee, recaler } from './passagesRecales';
 
 /** Un coin du scan reste un coin : ses deux murs se cherchent jusque-là (m). */
 const COIN = 0.45;
@@ -160,7 +160,11 @@ export function reunionSure(livre: ScanResult): Reunion {
   const noms = new Set(livre.lots!.flat());
   const siens = (livre.surfaces ?? []).filter((s) => s.type === 'wall');
   const connus = siens.filter((s) => noms.has(s.id)).length >= 0.9 * siens.length;
-  const essais = (connus || tout ? [bruts, livre] : [livre, bruts]).flatMap((x) => [passagesRecales(x), x]).filter((r, i, l) => l.indexOf(r) === i);
+  const essais = (connus || tout ? [bruts, livre] : [livre, bruts]).flatMap((x) => {
+    // Une porte, seule, à plus de dix centimètres : la même après une dérive, ou le placard d'à côté ? À côté.
+    const { r, incertain } = recaler(x);
+    return incertain ? [] : [r, x];
+  }).filter((r, i, l) => l.indexOf(r) === i);
   /*
     L'ORIGINE A PEUT-ÊTRE GLISSÉ (voir `SuiteDuMonde`) : dix à vingt-cinq
     centimètres qu'aucune image n'explique. Rien ne les distingue d'une épaisseur

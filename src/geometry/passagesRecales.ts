@@ -23,6 +23,8 @@ const TOUR_MIN = (0.4 * Math.PI) / 180;
 const PAS_MIN = 0.015;
 /** Un mur a deux faces, à cela près (m). */
 const MUR_MAX = 0.45;
+/** Une porte seule ne dit pas plus : à trente centimètres, c'est peut-être le placard d'à côté. */
+const PORTE_SEULE = 0.1;
 /** L'écart type d'un mur lu, d'une porte lue, et de ce qu'ARKit dérive d'une pièce à l'autre (m). */
 const [BRUIT_MUR, BRUIT_PORTE, DERIVE] = [0.01, 0.02, 0.05];
 
@@ -240,13 +242,15 @@ function pasDe(mesures: Mesure[]): Pt | null {
   return null;
 }
 
-/** Où poser ce passage ; `null` : rien ne le dit, ou il y est déjà. */
-function poseDe(lot: Lot, avant: Lot): Pose | null {
+/** Où poser ce passage ; sans `pose` : rien ne le dit, ou il y est déjà. `incertain` : une porte, seule, le tirait de loin. */
+function poseDe(lot: Lot, avant: Lot): { pose: Pose | null; incertain: boolean } {
   const tour = tourDe(lot, avant);
-  if (!tour) return null;
+  if (!tour) return { pose: null, incertain: false };
   const droit = tour.angle === 0 ? lot : bouger(tour, lot);
-  const d = pasDe([...parLesPortes(droit, avant), ...parLesMursRevus(droit, avant)]) ?? { x: 0, z: 0 };
-  return tour.angle === 0 && Math.hypot(d.x, d.z) < PAS_MIN ? null : { ...tour, d };
+  const [portes, revus] = [parLesPortes(droit, avant), parLesMursRevus(droit, avant)];
+  const d = pasDe([...portes, ...revus]) ?? { x: 0, z: 0 };
+  const incertain = portes.some((m) => Math.abs(m.d) > PORTE_SEULE && ![...portes, ...revus].some((q) => q !== m && Math.abs(scal(q.n, m.n)) > 0.7));
+  return { pose: tour.angle === 0 && Math.hypot(d.x, d.z) < PAS_MIN ? null : { ...tour, d }, incertain };
 }
 
 /**
@@ -259,6 +263,34 @@ function prouve(lot: Lot, avant: Lot): boolean {
   const l = [...parLesPortes(lot, avant), ...parLesMursRevus(lot, avant)];
   const tenues = l.filter((m) => Math.abs(m.d) <= 3 * m.sigma);
   return tenues.length === l.length && tenues.some((p) => tenues.some((q) => Math.abs(scal(p.n, normale(q.n))) > 0.7));
+}
+
+/**
+ * ET SANS RIVALE. Le WC et la salle d'eau ont la même porte, côte à côte : la
+ * pièce posée une porte trop loin se prouvait aussi bien. Glissée d'une porte du
+ * plan à l'autre, elle ne doit y trouver ni autant de preuves, ni la place libre.
+ */
+function sansRivale(lot: Lot, avant: Lot): boolean {
+  const preuves = (l: Lot) => [...parLesPortes(l, avant), ...parLesMursRevus(l, avant)].filter((m) => Math.abs(m.d) <= 3 * m.sigma).length;
+  const ici = preuves(lot);
+  // Retombée sur une pièce déjà scannée : la même, revue, ou sa jumelle. Une porte libre ailleurs, et l'on ne sait plus.
+  const pris = (l: Lot) => l.contours.some((c) => {
+    const m = { x: c.reduce((s, q) => s + q.x, 0) / c.length, z: c.reduce((s, q) => s + q.z, 0) / c.length };
+    return avant.contours.some((k) => pointInPolygon(m, k));
+  });
+  const revue = pris(lot);
+  const semblable = (v: WallSeg, w: WallSeg) => Math.abs(scal(unite(v), unite(w))) > 0.98 && Math.abs(segLength(v) - segLength(w)) < 0.15;
+  return !lot.baies.some((v) => {
+    const pas = avant.baies.filter((w) => semblable(v, w)).map((w) => moins(milieu(w), milieu(v)));
+    // Celle d'en face aujourd'hui : la rivale se prend à la même épaisseur de cloison.
+    const face = pas.filter((d) => Math.hypot(d.x, d.z) < MUR_MAX).sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z))[0] ?? { x: 0, z: 0 };
+    return pas.some((p) => {
+      const d = moins(p, face);
+      if (Math.hypot(d.x, d.z) < PORTE_SEULE) return false;
+      const la = bouger({ angle: 0, c: { x: 0, z: 0 }, d }, lot);
+      return !pris(la) && (revue || preuves(la) >= ici);
+    });
+  });
 }
 
 const deplacer = <T extends SurfaceData | ObjectData>(pose: Pose, s: T): T => {
@@ -299,9 +331,10 @@ export function placeProuvee(r: ScanResult): boolean {
   }).filter((l) => l.murs.length > 0);
   const lot = lots.pop();
   if (!lot || lots.length === 0) return false;
-  return prouve(lot, lots.reduce((a, l) => ({
-    murs: [...a.murs, ...l.murs], baies: [...a.baies, ...l.baies], dedans: new Map([...a.dedans, ...l.dedans]), revus: a.revus, contours: a.contours,
-  })));
+  const avant = lots.reduce((a, l) => ({
+    murs: [...a.murs, ...l.murs], baies: [...a.baies, ...l.baies], dedans: new Map([...a.dedans, ...l.dedans]), revus: a.revus, contours: [...a.contours, ...l.contours],
+  }));
+  return prouve(lot, avant) && sansRivale(lot, avant);
 }
 
 /**
@@ -310,20 +343,27 @@ export function placeProuvee(r: ScanResult): boolean {
  * que l'iPhone a refaite en réunissant n'est d'aucun lot : elle ne bouge pas, et
  * si c'est le cas d'un mur sur cinq, rien ne bouge.
  */
-export function passagesRecales(r: ScanResult): ScanResult {
+export const passagesRecales = (r: ScanResult): ScanResult => recaler(r).r;
+
+/** De même. `incertain` : le dernier passage ne tient qu'à une porte trop loin, et personne ne peut dire que c'est la même. */
+export function recaler(r: ScanResult): { r: ScanResult; incertain: boolean } {
+  const tel = { r, incertain: false };
   const surfaces = r.surfaces ?? [];
   const lots = (r.lots ?? []).map((ids) => new Set(ids));
-  if (lots.length < 2 || r.rooms?.length || surfaces.some((s) => !s.transform)) return r;
+  if (lots.length < 2 || r.rooms?.length || surfaces.some((s) => !s.transform)) return tel;
   const lotDUn = (id: string) => lots.findIndex((l) => l.has(id));
   const murs = surfaces.filter((s) => s.type === 'wall');
-  if (murs.filter((s) => lotDUn(s.id) < 0).length > 0.2 * murs.length) return r;
+  if (murs.filter((s) => lotDUn(s.id) < 0).length > 0.2 * murs.length) return tel;
   const poses = new Map<number, Pose>();
   const partis: Parti[] = [];
   let avant: Lot | null = null;
+  let incertain = false;
   lots.forEach((ids, i) => {
     const lu = lotDe(surfaces.filter((s) => ids.has(s.id)).map((s) => toSegment(s)));
     if (lu.murs.length === 0) return;
-    const pose = avant && poseDe(lu, avant);
+    const su = avant && poseDe(lu, avant);
+    const pose = su?.pose;
+    incertain = !!su?.incertain;
     if (pose) {
       poses.set(i, pose);
       partis.push({ pose, contours: lu.contours });
@@ -333,7 +373,7 @@ export function passagesRecales(r: ScanResult): ScanResult {
       ? { murs: [...avant.murs, ...pose2.murs], baies: [...avant.baies, ...pose2.baies], dedans: new Map([...avant.dedans, ...pose2.dedans]), revus: avant.revus, contours: avant.contours }
       : pose2;
   });
-  if (poses.size === 0) return r;
+  if (poses.size === 0) return { r, incertain };
   const poser = <T extends SurfaceData | ObjectData>(s: T): T => {
     const pose = poses.get(lotDUn(s.id));
     return pose ? deplacer(pose, s) : s;
@@ -378,7 +418,7 @@ export function passagesRecales(r: ScanResult): ScanResult {
     [trajet[i], trajet[i + 1]] = [p.x, p.z];
   }
   const volume = r.maillage?.volume;
-  return {
+  return { incertain, r: {
     ...r, surfaces: surfaces.map(poser), objects: (r.objects ?? []).map(meuble), ...(sols ? { sols } : {}),
     ...(trajet ? { trajet } : {}),
     ...(r.hautsDesMurs ? { hautsDesMurs: r.hautsDesMurs.map(auMur) } : {}),
@@ -386,5 +426,5 @@ export function passagesRecales(r: ScanResult): ScanResult {
     ...(r.photosMurs ? { photosMurs: r.photosMurs.map(photo) } : {}),
     ...(r.sections ? { sections: r.sections.map((s) => ({ ...s, ...suivre(s) })) } : {}),
     ...(volume ? { maillage: { ...r.maillage!, volume: volumeSuivi(volume, partis) } } : {}),
-  };
+  } };
 }
