@@ -52,6 +52,8 @@ export interface PlanIssue {
   openingId?: string;
   /** Hauteur à laquelle remonter un linteau raboté (m, depuis le sol). */
   linteau?: number;
+  /** Sur un plan DESSINÉ, l'app sait le régler seule : ces murs-là, et le nom du bouton (voir `remettreDAplomb`). */
+  remettre?: { wallIds: string[]; label: string };
 }
 
 /** Mur plus court que ça : presque toujours un artefact de détection. */
@@ -162,8 +164,28 @@ export function checkPlan(
   }
 
   // --- murs minuscules
+  /*
+    UN MUR DESSINÉ N'EST PAS UN ÉCLAT DE DÉTECTION (02/01/2027) : personne n'a
+    rien détecté. Un décrochement de vingt centimètres entre deux pièces est
+    voulu, il ne se signale pas ; un bout qui ne tient à rien se retire, d'un bouton.
+  */
+  const auxMurs = (w: WallSeg, p: { x: number; z: number }) =>
+    walls.filter((v) => v !== w && v.type === 'wall' && pointOnSeg(p, v.a, v.b).dist < 0.011);
   for (const w of walls) {
     if (segLength(w) >= MUR_COURT) continue;
+    const [a, b] = [auxMurs(w, w.a), auxMurs(w, w.b)];
+    if (w.auNu || [...a, ...b].some((v) => v.auNu)) {
+      if (a.length > 0 && b.length > 0) continue;
+      issues.push({
+        kind: 'murCourt',
+        severity: 'info',
+        wallId: w.id,
+        message: `Un bout de mur de ${(segLength(w) * 100).toFixed(0)} cm ne ferme aucune pièce`,
+        hint: 'Il ne sert à rien : vous pouvez le retirer.',
+        remettre: { wallIds: [w.id], label: 'Retirer ce bout de mur' },
+      });
+      continue;
+    }
     issues.push({
       kind: 'murCourt',
       severity: 'info',
@@ -215,7 +237,10 @@ export function checkPlan(
         severity: 'alerte',
         wallId: b.id,
         message: 'Deux murs se superposent',
-        hint: 'Gardez le plus long et supprimez l’autre.',
+        // En retirer un ouvrirait la pièce qu'il ferme : dessinées, ce sont les pièces qui se rapprochent.
+        ...(a.auNu || b.auNu
+          ? { hint: 'Deux pièces se touchent presque : un seul mur doit les séparer.', remettre: { wallIds: [a.id, b.id], label: 'N’en faire qu’un mur' } }
+          : { hint: 'Gardez le plus long et supprimez l’autre.' }),
       });
     }
   }

@@ -7,7 +7,7 @@
  */
 import { credenceDite } from './modelesFinitions3d';
 import { precision } from './precisions';
-import { facadesEpaisses, maconnerieSeule } from './poche';
+import { facadesEpaisses, maconnerieSeule, partsDedans } from './poche';
 import { boutsDuGardeCorps } from './natureMurs';
 import { groupesDesVolets, piecesDuVolet, posesDesVolets, TEINTE_DU_VOLET } from './volets';
 import { balconsOuverts, groupesDesGardeCorps, hauteurDuGardeCorps, NEZ_DE_DALLE, piecesDuGardeCorps, TEINTE_GARDE_CORPS } from './gardecorps';
@@ -2186,7 +2186,7 @@ export function* sceneParEtapes(
     facadesEpaisses(
       walls,
       wallQuads(walls),
-      parts.map((p) => p.surface?.pts ?? []),
+      partsDedans(walls, opts.rooms, parts).map((p) => p.surface?.pts ?? []),
     ),
   );
   /** Un balcon n'a pas de plafond ; une loggia garde le sien. */

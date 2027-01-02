@@ -45,7 +45,7 @@ export function ceQuElleA(plan: Plan, roomId: string): { accolee: boolean; porte
 const ACCORDS: [RegExp, string][] = [
   [/^wc\b|^toilettes/i, 'posés'],
   [/^(chambre|cuisine|salle|entrée|buanderie|pièce|terrasse|loggia)\b/i, 'posée'],
-  [/^(séjour|salon|couloir|bureau|dressing|cellier|garage|balcon)\b/i, 'posé'],
+  [/^(séjour|salon|couloir|bureau|dressing|cellier|garage|balcon|placard)\b/i, 'posé'],
 ];
 
 export function motDeLaPiece(

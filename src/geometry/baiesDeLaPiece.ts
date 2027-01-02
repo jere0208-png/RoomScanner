@@ -16,7 +16,7 @@ import { estUnBalcon } from './gardecorps';
 import { ficheDe, type CleModele } from './modelesOuvertures';
 import type { RoomUse } from './nfc15100';
 import { dansLeBattant, meublesQuiBloquent, type Battant } from './passage';
-import { MUR_POUR_UNE_PORTE, placesLibres, rectangleLibre } from './placeDePiece';
+import { MONTANT, MUR_POUR_UNE_PORTE, placesLibres, rectangleLibre } from './placeDePiece';
 
 /** Du coin du mur au bord de la porte : de quoi ouvrir à angle droit. */
 const DU_COIN = 0.3;
@@ -58,6 +58,11 @@ interface Plan {
 const ON_PASSE_PAR: Record<RoomUse, number> = { circulation: 0, sejour: 1, cuisine: 2, bureau: 4, chambre: 4, autre: 3, sdb: 6, wc: 7, exterieur: 5 };
 /** Un balcon, lui, se prend depuis le séjour, puis une chambre : pas depuis un couloir. */
 const ON_SORT_PAR: Record<RoomUse, number> = { sejour: 0, cuisine: 1, chambre: 2, bureau: 2, autre: 3, circulation: 4, exterieur: 5, sdb: 6, wc: 7 };
+/** Un placard s'ouvre vers le logement : l'entrée, une chambre, le séjour ; jamais sur un balcon s'il y a autre chose. */
+const ON_RANGE_PAR: Record<RoomUse, number> = { circulation: 0, chambre: 0.5, sejour: 1, bureau: 1.5, autre: 4, cuisine: 4, sdb: 6, wc: 7, exterieur: 20 };
+export const rangePar = (u: RoomUse): number => ON_RANGE_PAR[u];
+/** La façade de placard la plus étroite : un panneau. */
+export const FACADE_MIN = 0.6;
 export const passagePar = (u: RoomUse, versUnBalcon = false): number => (versUnBalcon ? ON_SORT_PAR : ON_PASSE_PAR)[u];
 
 /** Plus étroite qu'un passage, une porte-fenêtre n'en est pas une. */
@@ -158,6 +163,7 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
   const usage = plan.usage(roomId);
   const fenetres = fenetresPour(usage, moi.name);
   const balcon = estUnBalcon(moi.name);
+  const placard = estUnPlacard(moi.name);
   /*
     TOUTE PIÈCE ARRIVE AVEC SA PORTE (patron, 01/01/2027) — la première aussi, et
     celle qu'on pose à l'écart : sur un mur qui donne dehors. La pièce suivante
@@ -178,25 +184,26 @@ export function baiesDeLaPiece(plan: Plan, roomId: string): BaiesAPoser {
   const enBas = Math.max(...miens.map((w) => milieu(w).z));
   // Sur la cloison commune ; pas la place d'y percer, sur un mur qui donne dehors : une pièce où l'on n'entre pas n'en est pas une.
   // Un balcon, si : sans logement contre lui, sa porte donnerait dans le vide ; il l'aura en s'y accrochant.
-  for (const hotes of dejaUnPassage ? [] : balcon ? [communs] : [communs, miens.filter((w) => !communs.includes(w))]) {
+  // Un placard accolé non plus ne s'ouvre pas dehors : ce qu'on y range se prend du logement.
+  for (const hotes of dejaUnPassage ? [] : balcon || (placard && communs.length > 0) ? [communs] : [communs, miens.filter((w) => !communs.includes(w))]) {
     if (porte) break;
     let laNote = Infinity;
     for (const w of hotes) {
       const L = segLength(w);
-      if (L < MUR_POUR_UNE_PORTE) continue;
+      if (L < (placard ? FACADE_MIN + 2 * MONTANT : MUR_POUR_UNE_PORTE)) continue;
       const voisine = voisineDe(w);
       // On va dehors par une porte-fenêtre, plus étroite si le mur n'offre pas plus ; jamais par une porte de chambre.
       const dehors = balcon || estUnBalcon(voisine?.name);
       const fiche = ficheDe(dehors ? 'portefenetre' : 'porte');
       for (const [s, e] of placesLibres(w, plan)) {
-        const laPorte = dehors ? Math.min(fiche.largeur, e - s) : fiche.largeur;
-        if (laPorte < PORTE_FENETRE_MIN) continue;
+        const laPorte = dehors || placard ? Math.min(fiche.largeur, e - s) : fiche.largeur;
+        if (laPorte < (placard ? FACADE_MIN : PORTE_FENETRE_MIN) - 1e-9) continue;
         const prises = plan.fixtures.filter((f) => f.wallId === w.id);
         for (let d = s; d <= e - laPorte + 1e-9; d += 0.05) {
           if (!voisine && !donneDehors(w, d, laPorte)) continue;
           const place =
             // Seule, elle s'ouvre au pied du plan.
-            (voisine ? passagePar(plan.usage(voisine.id), balcon) : enBas - milieu(w).z) * 10 +
+            (voisine ? (placard ? rangePar(plan.usage(voisine.id)) : passagePar(plan.usage(voisine.id), balcon)) : enBas - milieu(w).z) * 10 +
             (fiche.largeur - laPorte) * 10 +
             // Près d'un coin, le mur reste libre pour les meubles ; collée, elle n'ouvre pas à angle droit.
             Math.abs(Math.min(d, L - d - laPorte) - DU_COIN) * 2 +

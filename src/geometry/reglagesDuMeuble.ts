@@ -272,7 +272,7 @@ export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {
   }
   if (aUneCredence(o)) {
     const c = precision(dits, 'Credence');
-    liste.push({ sorte: 'choix', cle: 'Credence', nom: 'Crédence au mur', choix: [{ valeur: 'assortie', nom: 'Assortie au sol' }, ...nus(CREDENCES_AU_MUR), { valeur: 'sans', nom: 'Sans' }], valeur: c ?? 'assortie' });
+    liste.push({ sorte: 'choix', cle: 'Credence', nom: 'Crédence au mur', choix: [{ valeur: 'assortie', nom: 'Assortie au sol' }, ...nus(CREDENCES_AU_MUR), { valeur: 'sans', nom: 'Sans crédence' }], valeur: c ?? 'assortie' });
   }
   const support = precision(dits, 'Support');
   if (estUneEtagere(m) && (support === 'equerres' || support === 'cremaillere')) {
@@ -280,6 +280,19 @@ export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {
   }
   return liste;
 }
+
+/**
+ * CE QU'UN MEUBLE PORTE, et qui se choisit comme un objet : la crédence derrière
+ * le plan de travail, la tête du lit. `ote` : le choix qui l'enlève, elle seule.
+ */
+export type Habillage = 'Credence' | 'Tete';
+export const HABILLAGES: Record<Habillage, { article: string; nom: string; note: string; ote: string }> = {
+  Credence: { article: 'credence', nom: 'Crédence', note: 'Derrière le plan de travail', ote: 'sans' },
+  Tete: { article: 'teteLit', nom: 'Tête de lit', note: 'À la largeur du lit', ote: 'origine' },
+};
+/** Ses réglages à elle, sans ceux du meuble qui la porte. */
+export const reglagesDeLHabillage = (o: MeubleARegler, quoi: Habillage): Reglage[] =>
+  reglagesDuMeuble(o).filter((r) => r.cle === quoi || (quoi === 'Tete' && / de la tête$/.test(r.nom)));
 
 /** Une couleur choisie couvre le bois ou le plateau : choisir une matière rend la sienne au meuble. */
 const couvre = (m: string, cle: string) =>

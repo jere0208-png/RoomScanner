@@ -70,9 +70,9 @@ describe('le contrôle du plan', () => {
     const b = st().addRoomLibre(3, 3, 'Chambre', { auNu: true })!;
     const sans = checkPlan(st().walls, st().rooms);
     expect(sans.some((i) => i.kind === 'superposition')).toBe(false);
-    // On la glisse sur le séjour.
-    const xs = st().walls.filter((w) => (st().rooms[1].wallIds ?? []).includes(w.id)).flatMap((w) => [w.a.x, w.b.x]);
-    st().moveRoom(b, -Math.min(...xs) + 1, 0, false);
+    // On la glisse sur le séjour, dans les deux sens : d'office, elle se pose au-dessus ou à côté de lui.
+    const coin = (i: number, k: 'x' | 'z') => Math.min(...st().walls.filter((w) => (st().rooms[i].wallIds ?? []).includes(w.id)).flatMap((w) => [w.a[k], w.b[k]]));
+    st().moveRoom(b, coin(0, 'x') + 1 - coin(1, 'x'), coin(0, 'z') - coin(1, 'z'), false);
     const avec = checkPlan(st().walls, st().rooms);
     const s = avec.find((i) => i.kind === 'superposition');
     expect(s?.message).toMatch(/Séjour et Chambre se superposent sur \d+,\d m²/);

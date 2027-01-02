@@ -1291,7 +1291,7 @@ export function corrigerConstat(
     remontée d'un linteau. Ils se règlent sur l'élément lui-même, et c'est
     l'écran qui les porte — lui seul tient le magasin.
   */
-  if (fix.type === 'hauteur' || fix.type === 'linteau') return null;
+  if (fix.type === 'hauteur' || fix.type === 'linteau' || fix.type === 'remettre') return null;
 
   if (fix.type === 'plafond') {
     /*

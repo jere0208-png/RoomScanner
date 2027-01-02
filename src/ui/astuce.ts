@@ -138,6 +138,12 @@ export const useAstuce = create<EtatAstuce>((set, get) => ({
       set({ courante: a, file: [st.courante, ...st.file] });
       return;
     }
+    // Un geste neuf est fait : « Annulé : … » parlait de celui d'avant, et cachait ce que la pièce posée avait à dire.
+    if (a.famille === 'piece' && [st.courante, ...st.file].some((x) => x?.famille === 'historique')) {
+      const file = st.file.filter((x) => x.famille !== 'historique');
+      set(st.courante?.famille === 'historique' ? { courante: a, file } : { file: [...file, a] });
+      return;
+    }
     // Une astuce qui reste laisse passer les autres, et attend derrière elles.
     if (st.courante?.reste) {
       set({ courante: a, file: [st.courante, ...st.file] });

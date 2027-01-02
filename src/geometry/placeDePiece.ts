@@ -40,6 +40,8 @@ export const MONTANT = 0.12;
 const PORTE = 0.83;
 /** De quoi mettre une porte et ses montants (m). */
 export const MUR_POUR_UNE_PORTE = 1;
+/** Le décrochement qu'on fait exprès, quand les coins ne peuvent pas tomber ensemble. */
+const RETRAIT = 0.3;
 /** Deux murs d'aplomb à cela près. */
 const BIAIS = 0.02;
 const JEU = 0.03;
@@ -172,9 +174,16 @@ function surUnCote(o: WallSeg, b: Boite): 'entiere' | 'a cheval' | null {
  * sa place : sur le T3, des WC finissaient en travers de la porte d'entrée.
  */
 export function mordUneBaie(siens: readonly WallSeg[], openings: readonly WallSeg[]): boolean {
-  const pts = siens.flatMap((w) => [w.a, w.b]);
-  const b: Boite = { x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)), z0: Math.min(...pts.map((p) => p.z)), z1: Math.max(...pts.map((p) => p.z)) };
-  return openings.some((o) => surUnCote(o, b) === 'a cheval');
+  return openings.some((o) => {
+    // Le long du côté qui la porte, pas de toute la pièce : d'équerre sur un relevé penché, son autre bout dérive de quelques millimètres.
+    const pts = siens.flatMap((w) => {
+      const l = segLength(w);
+      const hors = (p: Pt) => Math.abs((p.x - w.a.x) * (w.b.z - w.a.z) - (p.z - w.a.z) * (w.b.x - w.a.x)) / l;
+      return l > 0 && hors(o.a) < 0.25 && hors(o.b) < 0.25 ? [w.a, w.b] : [];
+    });
+    if (pts.length === 0) return false;
+    return surUnCote(o, { x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)), z0: Math.min(...pts.map((p) => p.z)), z1: Math.max(...pts.map((p) => p.z)) }) === 'a cheval';
+  });
 }
 
 /**
@@ -235,6 +244,85 @@ function bordsDeFacade(w: WallSeg, u: Pt, n: Pt, plan: Pick<Plan, 'walls' | 'roo
   });
 }
 
+/** Plus près qu'un pas de large et sans se toucher : deux murs, et rien entre eux. */
+export const FENTE = 0.4;
+/** Le seuil du contrôle (`checkPlan`) : plus court, un bout de mur est un éclat. */
+export const ECLAT_DE_MUR = 0.25;
+/** Un couloir perdu entre deux pièces : permis, s'il n'y a pas mieux. */
+const PASSAGE_PERDU = 1;
+
+/** Le trait du mur d'une pièce relevée est sa face, celui d'un mur dessiné son axe : ils se joignent à ce décalage-là. */
+const decalageDe = (w: WallSeg): number => (w.auNu ? 0 : epaisseurDe(w) / 2);
+const touche = (ecart: number, w: WallSeg): boolean => Math.abs(ecart) < 0.011 || Math.abs(Math.abs(ecart) - decalageDe(w)) < 0.011;
+
+/**
+ * COMMENT CETTE BOÎTE JOINT CE QUI EST DÉJÀ LÀ — la cause commune des
+ * superpositions et des éclats (02/01/2027) : on ne regardait qu'UN mur, celui
+ * qu'elle partage ; le balcon posé au coin de la cuisine s'arrêtait à dix
+ * centimètres de la chambre. Ses QUATRE côtés comptent : chacun se colle à ce
+ * qu'il a en face, ou s'en écarte vraiment.
+ */
+export function jointsDe(b: Boite, murs: readonly WallSeg[]): { fente: boolean; eclats: number; perdu: boolean } {
+  const r = { fente: false, eclats: 0, perdu: false };
+  // Un coin où arrive un mur relevé : sa face et l'axe du neuf ne tombent pas au même point.
+  const releveLa = (p: Pt) => murs.some((w) => !w.auNu && Math.min(Math.hypot(w.a.x - p.x, w.a.z - p.z), Math.hypot(w.b.x - p.x, w.b.z - p.z)) < 0.011);
+  const auCentimetre = (v: number) => Math.round(v * 1000) / 1000;
+  for (const w of murs) {
+    const L = segLength(w);
+    if (L < 0.02) continue;
+    const k = Math.abs(w.b.x - w.a.x) > Math.abs(w.b.z - w.a.z) ? 'x' : 'z';
+    const l = k === 'x' ? 'z' : 'x';
+    if (Math.abs(w.b[l] - w.a[l]) > BIAIS * L) continue;
+    const [c0, c1, d0, d1] = k === 'x' ? [b.x0, b.x1, b.z0, b.z1] : [b.z0, b.z1, b.x0, b.x1];
+    const [p, q] = w.a[k] < w.b[k] ? [w.a, w.b] : [w.b, w.a];
+    const commun = Math.min(c1, q[k]) - Math.max(c0, p[k]);
+    const ou = (w.a[l] + w.b[l]) / 2;
+    for (const [d, dehors] of [[d0, -1], [d1, 1]] as const) {
+      const ecart = (ou - d) * dehors;
+      if (touche(ecart, w)) {
+        if (commun < -ECLAT_DE_MUR) continue;
+        for (const e of [p, q])
+          for (const c of [c0, c1]) {
+            const bout = auCentimetre(Math.abs(e[k] - c));
+            if (bout > 0.011 && bout < ECLAT_DE_MUR && !(bout < 0.085 && releveLa(e))) r.eclats++;
+          }
+      } else if (commun > 0.05 && ecart > 0) {
+        if (ecart < FENTE) r.fente = true;
+        else if (ecart < PASSAGE_PERDU) r.perdu = true;
+      }
+    }
+  }
+  return r;
+}
+
+/** Les éclats de ce plan : des bouts de mur trop courts pour en être un ; d'un mur relevé à un mur dessiné, la demi-épaisseur qui les sépare n'en est pas un. */
+export function eclatsDe<W extends WallSeg>(murs: readonly W[]): W[] {
+  const releve = (p: Pt) => murs.some((w) => !w.auNu && Math.min(Math.hypot(w.a.x - p.x, w.a.z - p.z), Math.hypot(w.b.x - p.x, w.b.z - p.z)) < 0.011);
+  return murs.filter((w) => {
+    const L = segLength(w);
+    return w.type === 'wall' && L < ECLAT_DE_MUR && !(L > 0.05 && L < 0.085 && (releve(w.a) || releve(w.b)));
+  });
+}
+
+/** Combien de murs cette pièce double, à moins d'une fente, sans les partager. */
+export function mursDoubles(murs: readonly WallSeg[], siens: ReadonlySet<string>): number {
+  let n = 0;
+  for (const v of murs) {
+    const L = segLength(v);
+    if (!siens.has(v.id) || L < 1e-3) continue;
+    const u = { x: (v.b.x - v.a.x) / L, z: (v.b.z - v.a.z) / L };
+    for (const w of murs) {
+      const l = segLength(w);
+      if (w.id === v.id || l < 0.02 || Math.abs((w.b.x - w.a.x) * u.z - (w.b.z - w.a.z) * u.x) > 0.05 * l) continue;
+      const t = (p: Pt) => (p.x - v.a.x) * u.x + (p.z - v.a.z) * u.z;
+      const commun = Math.min(L, Math.max(t(w.a), t(w.b))) - Math.max(0, Math.min(t(w.a), t(w.b)));
+      const m = { x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 };
+      if (commun > 0.05 && Math.abs((m.x - v.a.x) * u.z - (m.z - v.a.z) * u.x) < FENTE - 0.05) n++;
+    }
+  }
+  return n;
+}
+
 export interface Souhait {
   /** Ce mur-là, et lui seul : celui qu'on a touché. */
   mur?: string;
@@ -250,6 +338,8 @@ export interface Souhait {
    * accolée à un bout de mur, entre une fenêtre et un coin.
    */
   avecPorte?: boolean;
+  /** La largeur qu'il faut pour cette porte (m) : une façade de placard peut être plus étroite qu'un passage. */
+  passage?: number;
   /** Ces places-là, essayées, ne convenaient pas. */
   sauf?: Boite[];
 }
@@ -263,7 +353,7 @@ export function placeALaCloison(
   largeur: number,
   profondeur: number,
   vers: Pt,
-  { mur, doigt, detour, avecPorte = false, sansPorte = false, sauf = [] }: Souhait = {},
+  { mur, doigt, detour, avecPorte = false, passage = PORTE, sansPorte = false, sauf = [] }: Souhait = {},
 ): PlaceDePiece | null {
   const contours = [...plan.contours.values()];
   const cloisons = plan.walls.filter((w) => w.type === 'wall');
@@ -280,6 +370,8 @@ export function placeALaCloison(
     z1: Math.max(...pts.map((p) => p.z)),
   };
   const aire = (b: Boite) => (b.x1 - b.x0) * (b.z1 - b.z0);
+  /** Sa plus grande dimension : un logement ramassé, pas un train de dix wagons. */
+  const etendue = (b: Boite) => Math.max(b.x1 - b.x0, b.z1 - b.z0);
   let mieux: PlaceDePiece | null = null;
   let laNote = Infinity;
 
@@ -315,6 +407,17 @@ export function placeALaCloison(
       const ecart = Math.abs((s > 0 ? d + long + DEMI_MUR : d - DEMI_MUR) - t);
       return ecart > 0.01 && ecart < 0.2;
     });
+    // Contre ce qui se dresse à côté : elle s'y colle, et les deux murs n'en font qu'un.
+    for (const v of cloisons) {
+      const [na, nb] = [v.a, v.b].map((p) => (p.x - w.a.x) * n.x + (p.z - w.a.z) * n.z);
+      const [ta, tb] = [v.a, v.b].map((p) => (p.x - w.a.x) * u.x + (p.z - w.a.z) * u.z);
+      if (v.id === w.id || Math.abs(ta - tb) > BIAIS * segLength(v) || Math.min(Math.max(na, nb), axe + creux) - Math.max(Math.min(na, nb), axe) < 0.05) continue;
+      const t = (ta + tb) / 2;
+      departs.push(t + decalageDe(v), t - decalageDe(v) - long);
+    }
+    // Presque aussi longue que lui, d'un coin à l'autre elle laisserait un éclat : un vrai retrait, ou rien.
+    const coin0 = departs.length;
+    departs.push(RETRAIT, -RETRAIT, L - long - RETRAIT, L - long + RETRAIT);
     for (const { o, s, t } of baies) departs.push(...(veutLeDehors(o) ? [t + HORS_FACADE, s - HORS_FACADE - long] : [(s + t - long) / 2]));
     if (doigt) {
       const sous = (doigt.x - w.a.x) * u.x + (doigt.z - w.a.z) * u.z - long / 2;
@@ -324,7 +427,7 @@ export function placeALaCloison(
     }
     const libres = avecPorte ? placesLibres(w, plan) : [];
     const meubles = avecPorte ? derriereUnMeuble(w, u, n, plan.objects ?? []) : [];
-    for (const d of departs) {
+    for (const [rang, d] of departs.entries()) {
       const partage = Math.min(L, d + long) - Math.max(0, d);
       if (partage < 0.5) continue;
       const [p, q] = [
@@ -336,6 +439,8 @@ export function placeALaCloison(
       const b: Boite = { x0: milieu.x - dx, x1: milieu.x + dx, z0: milieu.z - dz, z1: milieu.z + dz };
       if (!estLibre(b, cloisons, contours)) continue;
       if (sauf.some((v) => Math.abs(v.x0 - b.x0) + Math.abs(v.z0 - b.z0) < 0.05)) continue;
+      const joints = jointsDe(b, cloisons);
+      if (joints.fente) continue;
       // Soudée, elle vient jusqu'au trait du mur relevé : ces sept centimètres sont libres aussi.
       const jusquAuTrait = axe > 0 && coinsDe(b).map((c) => ((c.x - w.a.x) * n.x + (c.z - w.a.z) * n.z < axe + creux / 2 ? { x: c.x - n.x * axe, z: c.z - n.z * axe } : c));
       if (jusquAuTrait && !rectangleLibre(jusquAuTrait, cloisons, contours)) continue;
@@ -349,25 +454,28 @@ export function placeALaCloison(
       if (touchees.some(({ o, sur }) => veutLeDehors(o) || sur === 'a cheval')) continue;
       const porte = touchees[0]?.o;
       if (sansPorte && porte) continue;
-      const passages = libres.map(([s, t]) => [Math.max(s, d + MONTANT), Math.min(t, d + long - MONTANT)]).filter(([s, t]) => t - s >= PORTE - 1e-9);
+      const passages = libres.map(([s, t]) => [Math.max(s, d + MONTANT), Math.min(t, d + long - MONTANT)]).filter(([s, t]) => t - s >= passage - 1e-9);
       if (avecPorte && !porte && passages.length === 0) continue;
       // Sa porte s'ouvrirait sur un meuble : ailleurs s'il y a mieux, sans contrarier le doigt.
       const genee = avecPorte && !porte && !passages.some(([s, t]) => {
         const bords = [s, ...meubles.map(([, f]) => f).filter((f) => f > s)];
-        return bords.some((b0) => b0 + PORTE <= t + 1e-9 && !meubles.some(([e, f]) => e < b0 + PORTE - 0.01 && f > b0 + 0.01));
+        return bords.some((b0) => b0 + passage <= t + 1e-9 && !meubles.some(([e, f]) => e < b0 + passage - 0.01 && f > b0 + 0.01));
       });
       const c = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
       const apres: Boite = { x0: Math.min(tout.x0, b.x0), x1: Math.max(tout.x1, b.x1), z0: Math.min(tout.z0, b.z0), z1: Math.max(tout.z1, b.z1) };
       const coins = pts.filter((v) => [b.x0, b.x1].some((x) => Math.abs(x - v.x) < JEU) && [b.z0, b.z1].some((z) => Math.abs(z - v.z) < JEU)).length;
+      const mauvais = (joints.eclats > 0 ? 6 : 0) + (joints.perdu ? 1.5 : 0) + (rang >= coin0 && rang < coin0 + 4 ? 0.6 : 0);
       const note = doigt
-        ? Math.hypot(c.x - doigt.x, c.z - doigt.z) + (genee ? 0.3 : 0)
+        ? Math.hypot(c.x - doigt.x, c.z - doigt.z) + (genee ? 0.3 : 0) + mauvais / 4
         : (siennes[0] ? detour?.(siennes[0].id) ?? 0 : 0) +
         (porte ? -4 : 0) +
         (genee ? 3 : 0) +
         (partage < MUR_POUR_UNE_PORTE && partage < long - 0.01 ? 3 : 0) +
         (coins > 0 ? -0.5 : 0) +
         (enMarche(d) ? 2 : 0) +
+        mauvais +
         (aire(apres) - aire(tout)) * 0.04 +
+        (etendue(apres) - etendue(tout)) * 0.3 +
         Math.hypot(c.x - vers.x, c.z - vers.z) * 0.15;
       if (note >= laNote - 1e-9) continue;
       laNote = note;
