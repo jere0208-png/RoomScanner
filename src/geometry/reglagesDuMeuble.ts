@@ -255,14 +255,14 @@ export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {
     if (plan.tablettes > 1) liste.push(nombre('Ecart', 'Écart', plan.ecart, B.ecart));
     liste.push(nombre('Profondeur', 'Profondeur', o.depth, B.profondeur), nombre('Epaisseur', 'Épaisseur', plan.epaisseur, B.epaisseur));
   }
+  if (porteUneTete(o)) {
+    const tete = precision(dits, 'Tete');
+    liste.push({ sorte: 'choix', cle: 'Tete', nom: 'Tête de lit', choix: [{ valeur: 'origine', nom: 'D’origine' }, ...TETES_DE_LIT.map(({ valeur, nom }) => ({ valeur, nom }))], valeur: tete ?? 'origine' });
+  }
   for (const [r, cle, nom, choix, defaut] of MATIERES) {
     if (!r.test(m)) continue;
     const v = precision(dits, cle) ?? defaut;
     liste.push({ sorte: 'choix', cle, nom, choix, valeur: choix.some((c) => c.valeur === v) ? v : null });
-  }
-  if (porteUneTete(o)) {
-    const tete = precision(dits, 'Tete');
-    liste.push({ sorte: 'choix', cle: 'Tete', nom: 'Tête de lit', choix: [{ valeur: 'origine', nom: 'D’origine' }, ...TETES_DE_LIT.map(({ valeur, nom }) => ({ valeur, nom }))], valeur: tete ?? 'origine' });
   }
   if (porteUneTete(o) || m === 'tetelit') {
     const tete = precision(dits, 'Tete') ?? (m === 'tetelit' ? 'capitonnee' : undefined);

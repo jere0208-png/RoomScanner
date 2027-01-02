@@ -34,7 +34,7 @@ const piece = (L: number, P: number, porte = true) => {
   st().reset();
   const walls = salle(L, P);
   // Une porte au mur du bas, près de l'angle.
-  const openings = porte ? [{ id: 'p', type: 'door', a: { x: L - 0.15, z: P }, b: { x: L - 0.95, z: P }, height: 2.04, yCenter: 1.02 }] : [];
+  const openings: WallSeg[] = porte ? [{ id: 'p', type: 'door', a: { x: L - 0.15, z: P }, b: { x: L - 0.95, z: P }, height: 2.04, yCenter: 1.02 }] : [];
   useScanStore.setState({ walls, openings, objects: [], rooms: [{ id: 'r1', name: 'Pièce', floor: null }] as never });
   return { x: L / 2, z: P / 2 };
 };
