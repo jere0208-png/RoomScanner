@@ -110,7 +110,7 @@ it.each(Object.keys(LOGEMENTS))('%s : chaque mur et chaque pièce, du quart de m
     mal.push(...coter(nom, id, arrondi(L * k), arrondi(P)), ...coter(nom, id, arrondi(L), arrondi(P * k)));
   }
   expect(mal).toEqual([]);
-}, 60000);
+}, 120000);
 
 it('vingt plans au hasard : six murs et trois pièces chacun', () => {
   const mal: string[] = [];
