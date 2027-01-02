@@ -32,7 +32,7 @@ Trois mesures y sont jointes : la place refaite par le moteur de l'iPhone (`comm
 
 ## Le film des gestes, et l'attente
 
-`node tools/essai-web/controle-gestes.js --sortie /dossier [--geste zoom,coin]` : fait le geste, le tient, le lâche, et mesure ce qui change sans que personne ne touche (épaisseur, place, taille, apparitions). Trois images par geste : sous les doigts, au lâcher, après. `--attente` : de chaque appui à la première image, le meilleur de trois essais (ne vaut que machine au repos ; `uptime` sous 3). Un geste de plus : une ligne dans `GESTES`.
+`node tools/essai-web/controle-gestes.js --sortie /dossier [--geste zoom,coin]` : fait le geste, le tient, le lâche, et mesure ce qui change sans que personne ne touche (épaisseur, place, taille, apparitions). Un geste qui n'a rien saisi, ou pas la bonne chose, échoue et le dit. Trois images par geste : sous les doigts, au lâcher, après. `--attente` : de chaque appui à la première image, le meilleur de trois essais (ne vaut que machine au repos ; `uptime` sous 3). Un geste de plus : une ligne dans `GESTES`.
 
 `node tools/essai-web/cote-a-cote.js --sortie /dossier` : les captures de l'iPhone simulé par paires (maquette et visite, inclinée et couchée…), avec leur âge.
 
