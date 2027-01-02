@@ -8852,6 +8852,22 @@ export function abregerNiveau(n: number): string {
   return `R+${n}`;
 }
 
+/**
+ * LE NOM D'UNE PIÈCE QUAND ON PARLE DE TOUTE LA MAISON — le tableau dessert
+ * tous les étages : la « Chambre » du haut y devenait « Chambre 2 », le nom
+ * d'une autre pièce du bas, et sa « Chambre 2 » devenait « Chambre 2 2 ».
+ * Un nom porté à deux étages dit le sien ; les autres restent nus.
+ */
+export function nomsDansLaMaison(rooms: readonly { id: string; name?: string; niveau?: number }[]): Map<string, string> {
+  return new Map(
+    rooms.map((r) => {
+      const nom = r.name ?? '';
+      const ailleurs = nom !== '' && rooms.some((x) => x.name === nom && niveauDe(x) !== niveauDe(r));
+      return [r.id, ailleurs ? `${nom} (${abregerNiveau(niveauDe(r))})` : nom];
+    }),
+  );
+}
+
 /** Les abréviations d'usage sur un plan de logement. */
 const ABREVIATIONS_PIECES: [RegExp, string][] = [
   [/^s[ée]jour/i, 'Séj.'],
