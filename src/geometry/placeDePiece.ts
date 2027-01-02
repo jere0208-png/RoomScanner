@@ -17,7 +17,7 @@ import { SUREPAISSEUR_FACADE } from './poche';
 import { perceeDans } from './apresLeGeste';
 import type { RoomKind } from './furniture';
 import { roomUse } from './nfc15100';
-import { demiFacesDe, epaisseurDe, faceDuCote, pointOnSeg, segLength, WALL_T, type Pt, type RoomShape, type WallSeg } from './floorplan';
+import { demiFacesDe, epaisseurDe, faceDuCote, pointOnSeg, segLength, solDesMurs, WALL_T, type Pt, type RoomShape, type WallSeg } from './floorplan';
 
 /** Entre axes de murs. */
 export interface Boite {
@@ -100,6 +100,13 @@ interface Plan {
   objects?: readonly ObjectData[];
 }
 
+/** Plus étroite qu'un passage, une porte-fenêtre n'en est pas une. */
+export const PORTE_FENETRE_MIN = 0.7;
+/** On y passe : une porte, un passage libre, une porte-fenêtre ou une baie qui descend au sol. */
+export const sePasse = (o: WallSeg, sol: number): boolean => o.type !== 'window' || o.yCenter - o.height / 2 - sol < 0.15;
+/** Une fenêtre assez large pour qu'on y passe, une fois ouverte jusqu'au sol. */
+export const peutDevenirPorteFenetre = (o: WallSeg): boolean => o.type === 'window' && o.modele !== 'hublot' && segLength(o) >= PORTE_FENETRE_MIN - 1e-9;
+
 /** Les morceaux de mur où percer : ni sur ses menuiseries, ni où une cloison y bute, ni dans ses coins. */
 export function placesLibres(w: WallSeg, plan: Pick<Plan, 'walls' | 'openings'>): [number, number][] {
   const L = segLength(w);
@@ -157,13 +164,23 @@ function dansLeMur(o: WallSeg, w: WallSeg, u: Pt): [number, number] | null {
 const DEMI_MUR = WALL_T / 2;
 const HORS_FACADE = DEMI_MUR + SUREPAISSEUR_FACADE;
 
-/** Une baie que borde cette boîte : en entier, ou à cheval sur un de ses coins, l'épaisseur des murs comprise. */
-function surUnCote(o: WallSeg, b: Boite): 'entiere' | 'a cheval' | null {
+/**
+ * Une baie que borde cette boîte : en entier, ou à cheval sur un de ses coins, l'épaisseur des murs comprise.
+ *
+ * Contre une voisine, son côté est un mur DÉJÀ LÀ (`murs`), et n'y ajoute rien. On lui comptait l'épaisseur
+ * d'une façade : les premiers WC ayant leur porte à l'angle, les seconds s'en écartaient de quarante centimètres.
+ */
+function surUnCote(o: WallSeg, b: Boite, murs: readonly WallSeg[]): 'entiere' | 'a cheval' | null {
   for (const [k, l] of [['x', 'z'], ['z', 'x']] as const) {
     const [c0, c1, d0, d1] = k === 'x' ? [b.x0, b.x1, b.z0, b.z1] : [b.z0, b.z1, b.x0, b.x1];
     const [s, t] = [Math.min(o.a[l], o.b[l]), Math.max(o.a[l], o.b[l])];
     if (![c0, c1].some((c) => Math.abs(o.a[k] - c) < 0.25 && Math.abs(o.b[k] - c) < 0.25)) continue;
-    if (Math.min(t, d1 + HORS_FACADE) - Math.max(s, d0 - HORS_FACADE) < 0.005) continue;
+    const debord = (d: number) =>
+      murs.some((w) => {
+        const L = segLength(w);
+        return L > 0.05 && Math.abs(w.b[l] - w.a[l]) < BIAIS * L && touche((w.a[l] + w.b[l]) / 2 - d, w) && (c1 - c0 < 0.01 || Math.min(Math.max(w.a[k], w.b[k]), c1) - Math.max(Math.min(w.a[k], w.b[k]), c0) > 0.05);
+      }) ? DEMI_MUR : HORS_FACADE;
+    if (Math.min(t, d1 + debord(d1)) - Math.max(s, d0 - debord(d0)) < 0.005) continue;
     return s > d0 + DEMI_MUR - 0.005 && t < d1 - DEMI_MUR + 0.005 ? 'entiere' : 'a cheval';
   }
   return null;
@@ -173,7 +190,10 @@ function surUnCote(o: WallSeg, b: Boite): 'entiere' | 'a cheval' | null {
  * LA PIÈCE POSÉE MORD-ELLE SUR UNE BAIE ? L'aimant la déplace après le choix de
  * sa place : sur le T3, des WC finissaient en travers de la porte d'entrée.
  */
-export function mordUneBaie(siens: readonly WallSeg[], openings: readonly WallSeg[]): boolean {
+export function mordUneBaie(siens: readonly WallSeg[], openings: readonly WallSeg[], dejaLa: readonly WallSeg[]): boolean {
+  const souche = (w: WallSeg) => w.id.split('#')[0];
+  const avant = new Set(dejaLa.map(souche));
+  const partages = siens.filter((w) => avant.has(souche(w)));
   return openings.some((o) => {
     // Le long du côté qui la porte, pas de toute la pièce : d'équerre sur un relevé penché, son autre bout dérive de quelques millimètres.
     const pts = siens.flatMap((w) => {
@@ -182,7 +202,7 @@ export function mordUneBaie(siens: readonly WallSeg[], openings: readonly WallSe
       return l > 0 && hors(o.a) < 0.25 && hors(o.b) < 0.25 ? [w.a, w.b] : [];
     });
     if (pts.length === 0) return false;
-    return surUnCote(o, { x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)), z0: Math.min(...pts.map((p) => p.z)), z1: Math.max(...pts.map((p) => p.z)) }) === 'a cheval';
+    return surUnCote(o, { x0: Math.min(...pts.map((p) => p.x)), x1: Math.max(...pts.map((p) => p.x)), z0: Math.min(...pts.map((p) => p.z)), z1: Math.max(...pts.map((p) => p.z)) }, partages) === 'a cheval';
   });
 }
 
@@ -248,6 +268,11 @@ function bordsDeFacade(w: WallSeg, u: Pt, n: Pt, plan: Pick<Plan, 'walls' | 'roo
 export const FENTE = 0.4;
 /** Le seuil du contrôle (`checkPlan`) : plus court, un bout de mur est un éclat. */
 export const ECLAT_DE_MUR = 0.25;
+/** Au doigt, ce que vaut de glisser (m) : pour qu'une porte s'ouvre ailleurs que dans le réfrigérateur, un placard ailleurs que dans un lit ; pour qu'un balcon ait la porte-fenêtre déjà là. */
+const S_OUVRIR = 1.5;
+const A_PERCER = 0.6;
+/** Deux panneaux de placard à l'aise (m) : en deçà, un bout de mur plus long vaut mieux. */
+export const FACADE_LARGE = 1.2;
 /** Un couloir perdu entre deux pièces : permis, s'il n'y a pas mieux. */
 const PASSAGE_PERDU = 1;
 
@@ -342,8 +367,17 @@ export interface Souhait {
   avecPorte?: boolean;
   /** La largeur qu'il faut pour cette porte (m) : une façade de placard peut être plus étroite qu'un passage. */
   passage?: number;
+  /** Et que cette porte s'ouvre : aucun meuble contre le mur, là où on la percerait. */
+  libre?: boolean;
   /** Ces places-là, essayées, ne convenaient pas. */
   sauf?: Boite[];
+  /**
+   * Sa largeur va le long du mur, quel que soit le mur. La tuile gardait son sens de feuille : contre une
+   * façade verticale, un placard de 1,50 m présentait ses 65 cm, et aucune porte n'y tenait.
+   */
+  auLongDuMur?: boolean;
+  /** Un balcon : on y sort, une fenêtre derrière lui regarde toujours dehors, et peut devenir sa porte-fenêtre. */
+  balcon?: boolean;
 }
 
 /**
@@ -355,16 +389,17 @@ export function placeALaCloison(
   largeur: number,
   profondeur: number,
   vers: Pt,
-  { mur, doigt, detour, par, avecPorte = false, passage = PORTE, sansPorte = false, sauf = [] }: Souhait = {},
+  { mur, doigt, detour, par, avecPorte = false, passage = PORTE, sansPorte = false, libre = false, sauf = [], auLongDuMur = false, balcon = false }: Souhait = {},
 ): PlaceDePiece | null {
   const contours = [...plan.contours.values()];
   const cloisons = plan.walls.filter((w) => w.type === 'wall');
   const entrees = portesDEntree(plan);
   /** Ce qui donne dehors, ou doit y donner : on ne met rien derrière. */
-  const veutLeDehors = (o: WallSeg) => o.type === 'window' || o.modele === 'entree' || entrees.has(o.id);
+  const veutLeDehors = (o: WallSeg) => (o.type === 'window' && !balcon) || o.modele === 'entree' || entrees.has(o.id);
   const fenetres = plan.openings.filter(veutLeDehors);
   const pts = cloisons.flatMap((w) => [w.a, w.b]);
   if (pts.length === 0) return null;
+  const sol = solDesMurs(plan.walls);
   const tout: Boite = {
     x0: Math.min(...pts.map((p) => p.x)),
     x1: Math.max(...pts.map((p) => p.x)),
@@ -397,7 +432,7 @@ export function placeALaCloison(
     // Le trait d'un mur relevé est sa face ; celui d'un mur dessiné, son axe.
     const axe = w.auNu ? 0 : epaisseurDe(w) / 2;
     const couche = Math.abs(u.x) > 0.5;
-    const [long, creux] = couche ? [largeur, profondeur] : [profondeur, largeur];
+    const [long, creux] = auLongDuMur ? [Math.max(largeur, profondeur), Math.min(largeur, profondeur)] : couche ? [largeur, profondeur] : [profondeur, largeur];
     const baies = plan.openings.flatMap((o) => {
       const ou = dansLeMur(o, w, u);
       return ou ? [{ o, s: ou[0], t: ou[1] }] : [];
@@ -426,7 +461,7 @@ export function placeALaCloison(
     // À côté de ce qui barre le mur, ou au droit des façades s'il ne gêne pas.
     departs.push(...contre.flatMap(([s, t]) => [t, s - long]));
     const finRetraits = departs.length;
-    for (const { o, s, t } of baies) departs.push(...(veutLeDehors(o) ? [t + HORS_FACADE, s - HORS_FACADE - long] : [(s + t - long) / 2]));
+    for (const { o, s, t } of baies) departs.push(...(veutLeDehors(o) ? [t + HORS_FACADE, s - HORS_FACADE - long] : [(s + t - long) / 2, ...(balcon ? [s - MONTANT - DEMI_MUR, t + MONTANT + DEMI_MUR - long, t + HORS_FACADE, s - HORS_FACADE - long] : [])]));
     if (doigt) {
       const sous = (doigt.x - w.a.x) * u.x + (doigt.z - w.a.z) * u.z - long / 2;
       // Un coin tout près : elle s'y aligne. Sinon, pile sous le doigt.
@@ -455,30 +490,44 @@ export function placeALaCloison(
       if (fenetres.some((o) => traverse(o.a, o.b, coinsDe(rentree(b, -DEVANT)), 0) && !traverse(o.a, o.b, coinsDe(rentree(b, -0.25)), 0) && enFace(o, b))) continue;
       // Aucune baie murée, sur aucun de ses quatre côtés ; aucune à cheval sur un coin.
       const touchees = plan.openings.flatMap((o) => {
-        const sur = surUnCote(o, b);
+        const sur = surUnCote(o, b, cloisons);
         return sur === null ? [] : [{ o, sur }];
       });
       if (touchees.some(({ o, sur }) => veutLeDehors(o) || sur === 'a cheval')) continue;
-      const porte = touchees[0]?.o;
+      // Derrière un balcon, une fenêtre n'est pas une porte ; elle le devient s'il n'y a pas la place d'en percer une.
+      const porte = touchees.find(({ o }) => sePasse(o, sol))?.o;
+      const aOuvrir = balcon && !porte && touchees.some(({ o }) => peutDevenirPorteFenetre(o) && dansLeMur(o, w, u));
       if (sansPorte && porte) continue;
       const passages = libres.map(([s, t]) => [Math.max(s, d + MONTANT), Math.min(t, d + long - MONTANT)]).filter(([s, t]) => t - s >= passage - 1e-9);
-      if (avecPorte && !porte && passages.length === 0) continue;
+      if (avecPorte && !porte && !aOuvrir && passages.length === 0) continue;
       // Sa porte s'ouvrirait sur un meuble : ailleurs s'il y a mieux, sans contrarier le doigt.
-      const ouvre = (meubles: [number, number][]) => !avecPorte || !!porte || passages.some(([s, t]) => {
+      const ouvre = (meubles: [number, number][]) => !avecPorte || !!porte || aOuvrir || passages.some(([s, t]) => {
         const bords = [s, ...meubles.map(([, f]) => f).filter((f) => f > s)];
         return bords.some((b0) => b0 + passage <= t + 1e-9 && !meubles.some(([e, f]) => e < b0 + passage - 0.01 && f > b0 + 0.01));
       });
       const genee = !ouvre(devant);
+      const barree = genee && !ouvre(contre);
+      if (libre && barree) continue;
+      // D'une porte gênée, on passe de côté ; barrée, ou un placard derrière un lit, elle ne sert à rien.
+      const gene = barree || sansPorte ? S_OUVRIR : 0.3;
       const c = { x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 };
       const apres: Boite = { x0: Math.min(tout.x0, b.x0), x1: Math.max(tout.x1, b.x1), z0: Math.min(tout.z0, b.z0), z1: Math.max(tout.z1, b.z1) };
       const coins = pts.filter((v) => [b.x0, b.x1].some((x) => Math.abs(x - v.x) < JEU) && [b.z0, b.z1].some((z) => Math.abs(z - v.z) < JEU)).length;
-      const mauvais = (joints.eclats > 0 ? 6 : 0) + (joints.perdu ? 1.5 : 0) + (rang >= coin0 && rang < finRetraits ? 0.6 : 0);
+      // Un placard s'ouvre sur toute la place libre : un bout de mur étroit n'en ferait qu'un demi.
+      const demi = avecPorte && sansPorte ? Math.max(0, FACADE_LARGE - Math.max(0, ...passages.map(([s, t]) => t - s))) * 4 : 0;
+      // Un balcon court le long de sa façade, même en plusieurs morceaux ; il ne dépasse de l'angle que faute de place.
+      const longe = !balcon || doigt || mur ? long : cloisons.reduce((somme, v) => {
+        const [s, t] = [v.a, v.b].map((q) => (q.x - w.a.x) * u.x + (q.z - w.a.z) * u.z).sort((x, y) => x - y);
+        return v.nature !== 'gardecorps' && [v.a, v.b].every((q) => Math.abs((q.z - w.a.z) * u.x - (q.x - w.a.x) * u.z) < 0.03) ? somme + Math.max(0, Math.min(t, d + long) - Math.max(s, d)) : somme;
+      }, 0);
+      const deborde = Math.max(0, long - 2 * DEMI_MUR - longe) * 3;
+      const mauvais = demi + deborde + (joints.eclats > 0 ? 6 : 0) + (joints.perdu ? 4 : 0) + (rang >= coin0 && rang < finRetraits ? 0.6 : 0);
       const note = doigt
-        ? Math.hypot(c.x - doigt.x, c.z - doigt.z) + (genee ? 0.3 : 0) + mauvais / 4
+        ? Math.hypot(c.x - doigt.x, c.z - doigt.z) + (genee ? gene : 0) + (balcon && avecPorte && !porte ? A_PERCER : 0) + mauvais / 4
         : (siennes[0] ? detour?.(siennes[0].id) ?? 0 : 0) +
         (porte ? -4 : 0) +
         (genee ? 3 : 0) +
-        (genee && !ouvre(contre) ? 3 : 0) +
+        (barree ? 3 : 0) +
         (partage < MUR_POUR_UNE_PORTE && partage < long - 0.01 ? 3 : 0) +
         (coins > 0 ? -0.5 : 0) +
         (enMarche(d) ? 2 : 0) +

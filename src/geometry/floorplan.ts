@@ -93,6 +93,11 @@ export interface WallSeg {
    * relevée (revue « Amandine ») : le diagnostic le garde en mémoire.
    */
   versNonReleve?: boolean;
+  /**
+   * Une fenêtre que l'app a ouverte jusqu'au sol pour un balcon posé là : ce qu'elle était. Le balcon parti,
+   * elle le redevient, si personne n'y a touché. `id` : la sienne, une copie n'hérite de rien.
+   */
+  pourLeBalcon?: { id: string; piece: string; etat: string; etait: Pick<WallSeg, 'type' | 'modele' | 'vantaux' | 'volet' | 'height' | 'yCenter'> };
   /** Le LiDAR y hésite comme sur une vitre (voir `geometry/baieOuPorte`). Un indice, pas une nature. */
   vitreAuLidar?: boolean;
   /**

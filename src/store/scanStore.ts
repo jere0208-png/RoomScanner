@@ -218,7 +218,7 @@ import { contours as contoursDe, dernierScan, partage, perdues, reunionSure, typ
 import { cleDuPlanOuvert, usePannes } from '../ui/journalPannes';
 import { articleDe, auMurOuRien, juger, jugerSurPlace, neTientPas, placeQuiReste, placer as placerMeuble, poseDe, seCherche, type MeublePose, type PieceAMeubler } from '../geometry/poseMeubles';
 import { checkPlan } from '../geometry/diagnostics';
-import { aCote, dEquerreSurSonMur, eclatsDe, estLibre, mordUneBaie, mursDoubles, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
+import { aCote, dEquerreSurSonMur, PORTE_FENETRE_MIN, eclatsDe, estLibre, mordUneBaie, mursDoubles, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
 import { baiesDeLaPiece, estUneEntree, estUnPlacard, FACADE_MIN, sePasse, porteALaLargeur, passagePar, portesDuPlacard, rangePar } from '../geometry/baiesDeLaPiece';
 import { meublePose, pieceAMeubler } from '../geometry/pieceAMeubler';
@@ -2891,6 +2891,8 @@ const demiEmprise = (o: ObjectData, k: Axe): number => {
 };
 /** Tenue au doigt, une pièce s'aimante au mur dont elle est à moins d'un mètre. */
 const PORTEE_DE_LA_PIECE = 1;
+/** Un placard, un balcon lâché à moins de tant d'un mur va s'y accrocher (m) : au milieu du vide, il ne sert à rien. */
+const LARGE_DE_L_ANNEXE = 2;
 /** La plus grande cote qu'un mur puisse recevoir. Voir `setWallLength`. */
 const MUR_MAX_M = 60;
 /*
@@ -9182,6 +9184,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     // Un garde-corps qui la touche n'en est plus un : sa porte vers le balcon s'y perce.
     const bordent = (w: WallSeg) => get().rooms.filter((r) => r.wallIds?.includes(w.id));
     rendreLesMurs((w) => bordent(w).some((r) => r.id === roomId) && bordent(w).length > 1 && bordent(w).some((r) => !estUnBalcon(r.name)));
+    rendreLesFenetres();
     const plan = planDuNiveau();
     const usage = (id: string) => usageDe(plan.rooms, id);
     const cede = entreeACeder(plan, roomId);
@@ -9189,6 +9192,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const portes = anciennes.filter((o) => o.type !== 'window');
     const choix = baiesDeLaPiece({ ...plan, usage, veutLEntree: cede !== null }, roomId);
     if (choix.porte && estUnPlacard(plan.rooms.find((r) => r.id === roomId)?.name)) choix.porte = portesDuPlacard({ ...plan, usage }, choix.porte);
+    if (choix.aOuvrir) {
+      choix.porte = null;
+      ouvrirPourLeBalcon(choix.aOuvrir, roomId);
+    }
     const posees: { id: string; etat?: string }[] = [];
     dansLeMemeGeste(() => {
       for (const b of [choix.porte, choix.entree, choix.fenetre]) {
@@ -9225,6 +9232,40 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const avant = get().rooms.find((r) => r.id === roomId)?.baiesPosees;
     if (posees.length === 0 && avant?.length === 0) return;
     set({ rooms: get().rooms.map((r) => (r.id === roomId ? { ...r, baiesPosees: posees } : r)) });
+  };
+
+  /** La fenêtre derrière ce balcon devient sa porte-fenêtre : même place, même largeur, sous le même linteau. */
+  const ouvrirPourLeBalcon = (id: string, piece: string) => {
+    const avant = get().openings.find((o) => o.id === id)!;
+    dansLeMemeModele = true;
+    try {
+      dansLeMemeGeste(() => get().setModeleOuverture(id, 'portefenetre'));
+    } finally {
+      dansLeMemeModele = false;
+    }
+    const { type, modele, vantaux, volet, height, yCenter } = avant;
+    set({
+      openings: get().openings.map((o) => {
+        if (o.id !== id) return o;
+        // L'app l'a choisie, pas la personne.
+        const neuve = { ...o, choisie: avant.choisie, regles: avant.regles };
+        return { ...neuve, pourLeBalcon: { id, piece, etat: etatDeLaBaie(neuve), etait: { type, modele, vantaux, volet, height, yCenter } } };
+      }),
+    });
+  };
+  /** Le balcon retiré ou glissé plus loin, sa porte-fenêtre donnerait dans le vide : la fenêtre revient, sauf si l'on y a touché. */
+  const rendreLesFenetres = () => {
+    const { openings, rooms, walls } = get();
+    if (!openings.some((o) => o.pourLeBalcon)) return;
+    set({
+      openings: openings.map((o) => {
+        const du = o.pourLeBalcon;
+        if (!du) return o;
+        const intacte = du.id === o.id && du.etat === etatDeLaBaie(o);
+        if (intacte && estUnBalcon(rooms.find((r) => r.id === du.piece)?.name) && quiElleJoint({ walls: walls.filter((w) => niveauDe(w) === niveauDe(o)), rooms }, o).includes(du.piece)) return o;
+        return sans(intacte ? { ...o, ...du.etait } : o, 'pourLeBalcon');
+      }),
+    });
   };
 
   /** Une cloison arrive dans son ouverture, ou à moins de dix centimètres (son axe). */
@@ -9327,7 +9368,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const aElle = [...siens].filter((id) => !get().rooms.some((x) => x.id !== r.id && x.wallIds?.includes(id)));
       const dessine = aElle.length > 0 && !aElle.some(duReleve);
       const intactes = new Set(etait.has(r.id) ? baiesQuiSuivent(r, get().openings).filter((o) => !o.regles).map((o) => o.id) : []);
-      const aRefaire = intactes.size > 0 || (enBalcon(r) && dessine && !r.baiesPosees);
+      const aRefaire = intactes.size > 0 || (redevient(r) && get().openings.some((o) => o.pourLeBalcon?.piece === r.id)) || (enBalcon(r) && dessine && !r.baiesPosees);
       if (!aRefaire) continue;
       if (intactes.size > 0) set({ openings: get().openings.filter((o) => !intactes.has(o.id)) });
       percerLaPiece(r.id);
@@ -9375,6 +9416,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const rendu = geste(...args);
         // Glissée près du logement sans s'y souder, une loggia ne change que de murs : elle a pourtant sa face au vide.
         if (get().rooms !== rooms || (get().walls !== walls && rooms.some((r) => estUnBalcon(r.name)))) dansLeMemeGeste(() => habillerLesBalcons(rooms));
+        rendreLesFenetres();
         return rendu;
       } finally {
         creationEnCours--;
@@ -10074,6 +10116,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         photos: surLesMorceaux(debout, walls, st.photos.filter((p) => !doomed.has(p.wallId)), reprojectAnchors),
         dirty: true,
       });
+      rendreLesFenetres();
       {
         const partis = st.photos
           .filter((p) => doomed.has(p.wallId))
@@ -11858,11 +11901,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const zs = plan.walls.flatMap((w) => [w.a.z, w.b.z]);
       const vers = ou.doigt ?? { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
       const placard = estUnPlacard(nom);
+      const balcon = estUnBalcon(nom);
       /** On doit pouvoir y entrer ; un placard, l'ouvrir, et sans murer une porte qui est déjà là. */
-      const entree = { avecPorte: true, ...(placard ? { passage: FACADE_MIN, sansPorte: true } : {}) };
+      const sens = { auLongDuMur: placard || balcon, balcon };
+      const entree = { ...sens, avecPorte: true, ...(placard ? { passage: FACADE_MIN, sansPorte: true } : balcon ? { passage: PORTE_FENETRE_MIN } : {}) };
       const detour = (id: string) => {
         const usage = usageDe(plan.rooms, id);
-        return placard ? rangePar(usage) : passagePar(usage, estUnBalcon(nom));
+        return placard ? rangePar(usage) : passagePar(usage, balcon);
       };
       const contours = [...plan.contours.values()];
       /** On n'entre pas dans une chambre par un placard. */
@@ -11875,6 +11920,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       */
       const deLEau = ['wc', 'sdb'].includes(roomUse(nom));
       const chezQui = (de: number, a: number) => (id: string) => parOu(id) >= de && parOu(id) <= a;
+      const parRangs = [[...(deLEau ? [chezQui(0, 0)] : []), chezQui(0, 1)], [chezQui(2, 3)], [chezQui(4, 7)]];
       /*
         UN MUR DE BIAIS, ou un plan relevé de travers : la pièce s'y accole dans
         son sens à lui. `addRoomBox` sait le faire ; d'aplomb, elle y laisserait un coin vide.
@@ -11894,25 +11940,33 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (ou.doigt) {
           const { x, z } = ou.doigt;
           const aPortee = (b: Boite | null, portee: number) => !!b && Math.hypot((b.x0 + b.x1) / 2 - x, (b.z0 + b.z1) / 2 - z) <= portee;
-          // Deux pas plus loin, on peut y entrer : elle y va plutôt que de se poser là sans porte.
+          const ici: Boite = { x0: x - l / 2, x1: x + l / 2, z0: z - p / 2, z1: z + p / 2 };
+          // Loin de tout mur, et la place est nette : on l'a voulue là. Un placard ou un balcon, lui, va à un mur : plus loin.
+          const k = placard || balcon ? LARGE_DE_L_ANNEXE : 0.5;
+          const auLarge = estLibre({ x0: ici.x0 - k, x1: ici.x1 + k, z0: ici.z0 - k, z1: ici.z1 + k }, plan.walls, contours);
+          // Deux pas plus loin, on peut y entrer : elle y va plutôt que de se poser là sans porte. Un placard ou
+          // un balcon sans porte ne sert à rien : aussi loin qu'il le faut.
+          const portee = (placard || balcon) && !auLarge ? Infinity : 2 * PORTEE_DE_LA_PIECE;
           const entrable = placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, ...entree, sauf });
-          const place = aPortee(entrable, (placard ? 4 : 2) * PORTEE_DE_LA_PIECE) ? entrable : placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, sauf });
+          const place = aPortee(entrable, portee) ? entrable : placeALaCloison(plan, l, p, vers, { doigt: ou.doigt, ...sens, sauf });
           if (place && (place === entrable || aPortee(place, PORTEE_DE_LA_PIECE))) return { place, accolee: true, entrable: place === entrable };
           const loin = (w: WallSeg) => pointOnSeg(ou.doigt!, w.a, w.b).dist;
           const penche = penches.sort((v, w) => loin(v) - loin(w))[0];
           if (penche && loin(penche) < Math.max(l, p) / 2 + PORTEE_DE_LA_PIECE) return { penche };
-          // Loin de tout mur, et la place est nette : on l'a voulue là. Plus près, elle boucherait une fenêtre.
-          const ici: Boite = { x0: x - l / 2, x1: x + l / 2, z0: z - p / 2, z1: z + p / 2 };
-          if (estLibre({ x0: ici.x0 - 0.5, x1: ici.x1 + 0.5, z0: ici.z0 - 0.5, z1: ici.z1 + 0.5 }, plan.walls, contours)) return { place: ici, accolee: false };
+          // Plus près, elle boucherait une fenêtre.
+          if (auLarge) return { place: ici, accolee: false };
           if (place) return { place, accolee: true };
         } else {
           if (touche && deBiais(touche)) return { penche: touche };
           // Le mur touché d'abord, et là où l'on peut y entrer d'abord.
           const essais = [
-            ...(touche ? [{ mur: touche.id, ...entree }, ...(placard ? [] : [{ mur: touche.id }])] : []),
-            ...(touche || placard || estUnBalcon(nom) ? [] : [...(deLEau ? [chezQui(0, 0)] : []), chezQui(0, 1), chezQui(2, 3), chezQui(4, 7)].map((par) => ({ detour: parOu, par, ...entree }))),
+            ...(touche ? [{ mur: touche.id, ...entree }, ...(placard ? [] : [{ mur: touche.id, ...sens }])] : []),
+            // Chez la même pièce, là où la porte s'ouvre d'abord ; plutôt un meuble à pousser qu'une chambre à traverser.
+            ...(touche || placard || balcon
+              ? [{ detour: parOu, ...entree, libre: true }]
+              : parRangs.flatMap((rang) => [true, false].flatMap((libre) => rang.map((par) => ({ detour: parOu, par, ...entree, libre }))))),
             { detour: parOu, ...entree },
-            { detour: parOu, sansPorte: placard },
+            { detour: parOu, sansPorte: placard, ...sens },
           ];
           for (const e of essais) {
             const place = placeALaCloison(plan, l, p, vers, { ...e, sauf });
@@ -11947,7 +12001,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           // Le mur d'une voisine, ou un mur tracé seul qui devient le sien.
           (plan.rooms.some((r) => get().rooms.find((x) => x.id === r.id)?.wallIds?.some((w) => siens.has(w))) || [...siens].some((w) => !aElle.has(w.split('#')[0]))) &&
           !plan.rooms.some((r) => sol(r.id).length > 2 && seChevauchent(sol(id), sol(r.id), 0.03)) &&
-          !mordUneBaie(get().walls.filter((w) => siens.has(w.id)), plan.openings)
+          !mordUneBaie(get().walls.filter((w) => siens.has(w.id)), plan.openings, plan.walls)
         );
       };
       /**

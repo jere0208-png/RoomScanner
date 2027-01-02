@@ -178,7 +178,7 @@ export function volerLaPieceNeuve(action: ((st: ScanState) => void) | null): boo
       nom: neuve.name,
       contour: surface.pts,
       aire: surface.area,
-      baies: apres.openings.filter((o) => !la.has(o.id)).map((o) => ({ o, chezElle: o.roomId === neuve.id })),
+      baies: apres.openings.filter((o) => !la.has(o.id) || o.pourLeBalcon?.piece === neuve.id).map((o) => ({ o, chezElle: o.roomId === neuve.id })),
     },
   });
   return true;
