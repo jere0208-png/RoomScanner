@@ -12,7 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { WallElevation } from '../src/components/WallElevation';
-import { FIXTURES, faceX, fromFaceX, overlaps, wallFace, type Fixture } from '../src/geometry/electrical';
+import { FIXTURES, faceX, fromFaceX, motDuMurPlein, overlaps, PAS_SERIE, placeRepetee, wallFace, type Fixture } from '../src/geometry/electrical';
 import { segLength, wallQuadsOf, type WallSeg } from '../src/geometry/floorplan';
 import { useScanStore } from '../src/store/scanStore';
 import { hasard, PRETS, RELEVES } from '../tools/epreuves/plansReleves';
@@ -65,6 +65,16 @@ const PLANS: [string, () => void][] = [
   ...Object.entries(PRETS),
   ...Object.entries(RELEVES).flatMap(([n, f]) => [1, 2, 3].map((g): [string, () => void] => [`${n}, graine ${g}`, () => f(g, g * 13)])),
 ];
+it('une autre prise à l’autre bout du mur ne fait pas une série : on repart au pas ordinaire, sans « Mur plein à 396 cm »', () => {
+  const face = { largeur: FIXTURES.prise.w, longueur: 4.93, hauteur: 0.25, occupe: [], pleins: [] };
+  expect(placeRepetee({ ...face, x0: 0.44, serie: [4.72] })).toBeCloseTo(0.44 + PAS_SERIE, 6);
+  expect(motDuMurPlein(0.44, [4.72])).toBe('Mur plein à 60\u00a0cm d’écart.');
+  // Deux écarts égaux : c'en est une, on la tient.
+  expect(placeRepetee({ ...face, longueur: 4, x0: 2, serie: [0.2, 3.8] })).toBeNull();
+  // À ce pas, il reste de la place : deux mètres, comme la personne l'a montré.
+  expect(placeRepetee({ ...face, x0: 2.4, serie: [0.4] })).toBeCloseTo(4.4, 6);
+});
+
 it.each(PLANS)('%s : sur chaque mur, portes et fenêtres comprises, jamais plus serré que le pas', (_nom, ouvrir) => {
   ouvrir();
   const h = hasard(11);

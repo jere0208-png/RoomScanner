@@ -305,6 +305,8 @@ export function placeRepetee(v: {
   occupe: { x: number; y: number; kind?: FixtureKind }[];
   /** La maçonnerie disponible. Vide = le mur entier est plein. */
   pleins: { x0: number; x1: number }[];
+  /** Le pas imposé ; absent, celui de la série. */
+  pas?: number;
 }): number | null {
   const demi = v.largeur / 2;
   const dansLeMur = (px: number) => px - demi >= 0 && px + demi <= v.longueur;
@@ -324,7 +326,7 @@ export function placeRepetee(v: {
         // Un tableau, une prise double à côté : ils prennent plus qu'une boîte.
         (!!v.kind && !!o.kind && overlaps({ x: px, y: v.hauteur, kind: v.kind }, { x: o.x, y: o.y, kind: o.kind })),
     );
-  const pas = pasDeLaSerie(v.x0, v.serie);
+  const pas = v.pas ?? pasDeLaSerie(v.x0, v.serie);
   const auPas = (px: number) => v.serie.concat(v.x0).every((x) => Math.abs(px - x) > pas - 1e-6);
   const bonne = (px: number) => dansLeMur(px) && surDuPlein(px) && libre(px) && auPas(px);
 
@@ -337,6 +339,8 @@ export function placeRepetee(v: {
       if (bonne(v.x0 + sens * d)) return v.x0 + sens * d;
     }
   }
+  // Deux prises à quatre mètres ne font pas encore une série : plus de place à ce pas, on prend l'ordinaire.
+  if (pas > PAS_SERIE + 1e-6 && !serieTenue(v.x0, v.serie)) return placeRepetee({ ...v, pas: PAS_SERIE });
   if (v.serie.some((x) => Math.abs(x - v.x0) > 1.5 * PLAQUE)) return null;
   for (let d = pas - 0.05; d >= PAS_SERIE / 2 - 1e-6; d -= 0.05) {
     for (const px of [v.x0 + d, v.x0 - d]) {
@@ -352,9 +356,16 @@ export const pasDeLaSerie = (x0: number, serie: readonly number[]): number => {
   return ecarts.length > 0 ? Math.min(...ecarts) : PAS_SERIE;
 };
 
+/** Une vraie série : le même écart, deux fois au moins. */
+const serieTenue = (x0: number, serie: readonly number[]): boolean => {
+  const tous = [x0, ...serie].sort((a, b) => a - b);
+  const pas = pasDeLaSerie(x0, serie);
+  return tous.slice(1).filter((x, i) => Math.abs(x - tous[i] - pas) < 0.02).length > 1;
+};
+
 /** Pourquoi « Répéter » s'arrête. */
 export const motDuMurPlein = (x0: number, serie: readonly number[]): string =>
-  serie.length === 0 ? 'Plus de place à côté sur ce mur.' : `Mur plein à ${Math.round(pasDeLaSerie(x0, serie) * 100)}\u00a0cm d’écart.`;
+  serie.length === 0 ? 'Plus de place à côté sur ce mur.' : `Mur plein à ${Math.round((serieTenue(x0, serie) ? pasDeLaSerie(x0, serie) : Math.min(PAS_SERIE, pasDeLaSerie(x0, serie))) * 100)}\u00a0cm d’écart.`;
 
 /** Largeur d'une plaque à N postes. */
 export const plaqueLargeur = (n: number) =>
