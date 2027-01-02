@@ -66,7 +66,7 @@ import {
   graduationsRegle,
 } from './echelle';
 import { type Boite } from '../ui/ecarter';
-import { mixHex } from '../geometry/appearance';
+import { mixHex, pointInPolygon } from '../geometry/appearance';
 import {
   baiesDeLaPiece,
   mursNetsDe,
@@ -1979,13 +1979,19 @@ function draw3DView(
     pièces de gauche, à droite celles de droite —, et la marge se réserve
     AVANT le cadrage : le modèle se loge entre les deux colonnes.
   */
+  const mursDe = (id: string) => {
+    const ids = new Set((opts.rooms ?? []).find((r) => r.id === id)?.wallIds ?? []);
+    const siens = walls.filter((w) => ids.has(w.id));
+    return siens.length > 0 ? siens : walls;
+  };
   const etiquettes = (opts.showSurfaces ? scene.rooms : [])
     .filter((room) => !!room.surface)
     .map((room) => {
       const x = room.labelAt.x - ctr.x;
       const z = room.labelAt.z - ctr.z;
       return {
-        monde: { x: room.labelAt.x, y: 0, z: room.labelAt.z },
+        id: room.roomId,
+        monde: { x: room.labelAt.x, y: solDesMurs(mursDe(room.roomId)), z: room.labelAt.z },
         nom: opts.roomNames?.[room.roomId] ?? '',
         aire: `${room.surface!.exact ? '' : '≈ '}${frM2(room.surface!.area)} m²`,
         m2: room.surface!.area,
@@ -2157,6 +2163,19 @@ function draw3DView(
   // Les noms et les surfaces des pièces se posent en marge : voir plus bas.
 
   items.sort((p, q) => p.depth - q.depth);
+  /*
+    LE TRAIT FINIT DANS SA PIÈCE — superviseur design, 02/01/2027 : le sol de la
+    chambre, caché par une cloison, laissait son point sur un mur d'à côté. Le
+    sol (ou un meuble à elle) se vise quand il se voit ; sinon le haut de la pièce, qui s'ouvre
+    toujours au regard.
+  */
+  const peints = [...polys].sort((p, q) => q.depth - p.depth).filter((p) => p.pts.length > 2 && p.alpha > 0.5);
+  for (const e of etiquettes) {
+    const dessus = peints.find((p) => pointInPolygon({ x: project(e.monde).x, z: project(e.monde).y }, p.pts.map((q) => ({ x: q.x, z: q.y }))));
+    if (!dessus || (dessus.pan !== undefined && !(dessus.owner && dessus.room === e.id))) {
+      e.monde.y = Math.max(...mursDe(e.id).map((w) => w.yCenter + w.height / 2));
+    }
+  }
   for (const item of items) {
     if (item.kind === 'poly') {
       if (item.pts.length === 2 && item.stroke) {

@@ -11,8 +11,14 @@
  * gauche, à droite celles de droite, dans l'ordre de leur hauteur à l'écran
  * (les traits ne se croisent pas), et un trait fin mène chacune à sa pièce.
  */
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async () => null),
+  setItem: jest.fn(async () => undefined),
+  removeItem: jest.fn(async () => undefined),
+}));
 import { buildScanPdf, rangerEnColonne } from '../src/export/pdf';
-import { detectRooms, type WallSeg } from '../src/geometry/floorplan';
+import { detectRooms, roomParts, solDesMurs, type WallSeg } from '../src/geometry/floorplan';
+import { useScanStore } from '../src/store/scanStore';
 
 const latin1 = (b: Uint8Array) => {
   let s = '';
@@ -68,5 +74,39 @@ describe('dans la perspective du dossier', () => {
     expect(perspective).toContain('(12,00 m²) Tj');
     // Plus de cartouche « Nom · surface » posé sur le dessin.
     expect(perspective).not.toMatch(/\((Chambre|Séjour) . 12,00? m²\) Tj/);
+  });
+
+  /*
+    UN TRAIT FINIT DANS SA PIÈCE — superviseur design, 02/01/2027 : « Chambre »
+    visait le sol, caché par une cloison, et son point se posait sur ce mur-là.
+    Une pièce au sol caché se vise par son haut, ouvert ; les autres, au sol.
+  */
+  it.each([
+    ['exemple', ['Chambre']],
+    ['studio', ['Séjour-cuisine']],
+    ['t3', ['Chambre']],
+  ])('une pièce au sol caché est visée par son haut : %s', (cle, cachees) => {
+    const st = useScanStore.getState();
+    st.reset();
+    if (cle === 'exemple') st.ouvrirExemple();
+    else st.ouvrirLogement(cle as 't3');
+    const { walls: w, openings, objects, rooms: r } = useScanStore.getState();
+    const src = latin1(buildScanPdf({ name: 'Plan', walls: w, openings, objects, rooms: r, roomNames: Object.fromEntries(r.map((x) => [x.id, x.name])) }, true, { metre: false }));
+    const vue = src.split('endstream').find((x) => x.includes('(Perspective) Tj'))!;
+    const formes = [...vue.matchAll(/(?:-?[\d.]+ -?[\d.]+ [ml]\s+){3,}/g)].map((m) => [...m[0].matchAll(/(-?[\d.]+) (-?[\d.]+) [ml]/g)].map((q) => ({ x: Number(q[1]), y: Number(q[2]) })));
+    const points = formes.filter((f) => f.length === 20 && f[0].x - f[10].x < 3.5).map((f) => ({ x: (f[0].x + f[10].x) / 2, y: (f[5].y + f[15].y) / 2 })).sort((a, b) => a.x - b.x);
+    expect(points).toHaveLength(r.length);
+    // La vue du dossier, refaite ici : 32° de côté, 58° d'inclinaison. L'échelle se lit sur les deux pièces extrêmes.
+    const [a, t] = [(-32 * Math.PI) / 180, (58 * Math.PI) / 180];
+    const [bas, haut] = [solDesMurs(w), Math.max(...w.map((x) => x.yCenter + x.height / 2))];
+    const pieces = roomParts(w, r)
+      .map(({ roomId, labelAt: l }) => ({ nom: r.find((x) => x.id === roomId)!.name, x: l.x * Math.cos(a) - l.z * Math.sin(a), sol: -(l.x * Math.sin(a) + l.z * Math.cos(a)) * Math.cos(t) + bas * Math.sin(t) }))
+      .sort((p, q) => p.x - q.x);
+    const k = (points[points.length - 1].x - points[0].x) / (pieces[pieces.length - 1].x - pieces[0].x);
+    const ecarts = pieces.map((p, i) => points[i].y / k - p.sol);
+    const plancher = Math.min(...ecarts);
+    const montee = (haut - bas) * Math.sin(t);
+    expect(pieces.filter((_, i) => Math.abs(ecarts[i] - plancher - montee) < 0.05).map((p) => p.nom)).toEqual(cachees);
+    expect(pieces.filter((_, i) => Math.abs(ecarts[i] - plancher) < 0.05)).toHaveLength(r.length - cachees.length);
   });
 });
