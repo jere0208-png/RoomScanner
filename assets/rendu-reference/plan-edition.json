@@ -2513,7 +2513,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
+            "accessibilityLabel": "Mur",
             "accessible": true,
             "d": "M481.35 227.5 532.5 227.5 532.5 214.3 477.5 214.3z"
            },
@@ -2543,8 +2543,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
-            "accessible": true,
+            "accessibilityLabel": "Mur",
             "d": "M598.5 227.5 642.5 227.5 655.7 214.3 598.5 214.3z"
            },
            "children": null
@@ -2573,7 +2572,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
+            "accessibilityLabel": "Mur",
             "accessible": true,
             "d": "M642.5 227.5 642.5 282.5 655.7 282.5 655.7 214.3z"
            },
@@ -2603,8 +2602,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
-            "accessible": true,
+            "accessibilityLabel": "Mur",
             "d": "M642.5 348.5 642.5 392.5 655.7 405.70000000000005 655.7 348.49999999999994z"
            },
            "children": null
@@ -2633,7 +2631,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
+            "accessibilityLabel": "Mur",
             "accessible": true,
             "d": "M257.5 392.5 257.5 332 244.3 332 244.3 405.70000000000005z"
            },
@@ -2663,8 +2661,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
-            "accessible": true,
+            "accessibilityLabel": "Mur",
             "d": "M257.5 282.5 257.5 227.5 244.3 214.3 244.3 282.5z"
            },
            "children": null
@@ -2693,7 +2690,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
+            "accessibilityLabel": "Mur",
             "accessible": true,
             "d": "M473.65 227.5 473.65 282.5 481.35 282.5 481.35 227.5z"
            },
@@ -2723,8 +2720,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
-            "accessible": true,
+            "accessibilityLabel": "Mur",
             "d": "M473.65 332 473.65 392.5 481.35 392.5 481.35 332z"
            },
            "children": null

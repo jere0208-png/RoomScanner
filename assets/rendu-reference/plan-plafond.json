@@ -1988,7 +1988,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
+            "accessibilityLabel": "Mur",
             "accessible": true,
             "d": "M497.81764177546995 235.8208544465978 547.8498915530041 246.4555374319262 550.5943258717984 233.54398910223995 496.79620783143923 222.1088461072632z"
            },
@@ -2018,8 +2018,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
-            "accessible": true,
+            "accessibilityLabel": "Mur",
             "d": "M612.4076332014354 260.1777090258983 655.4461276337227 269.3258234218797 671.1021102822034 259.15870941098785 615.1520675202297 247.26616069621204z"
            },
            "children": null
@@ -2048,7 +2047,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
+            "accessibilityLabel": "Mur",
             "accessible": true,
             "d": "M655.4461276337227 269.3258234218797 644.0109846387459 323.12394146223903 656.9225329684323 325.8683757810334 671.1021102822034 259.15870941098785z"
            },
@@ -2078,8 +2077,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
-            "accessible": true,
+            "accessibilityLabel": "Mur",
             "d": "M630.2888130447739 387.6816831106702 621.1406986487924 430.7201775429577 631.3078126596843 446.3761601914384 643.20036137446 390.4261174294646z"
            },
            "children": null
@@ -2108,7 +2106,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
+            "accessibilityLabel": "Mur",
             "accessible": true,
             "d": "M244.55387236627723 350.6741765781203 257.1325296607517 291.49624673372506 244.22098133106545 288.75181241493067 228.8978897177966 360.84129058901215z"
            },
@@ -2138,8 +2136,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
-            "accessible": true,
+            "accessibilityLabel": "Mur",
             "d": "M267.42415835623075 243.0779404974017 278.85930135120753 189.27982245704237 268.69218734031574 173.6238398085617 254.51261002654454 240.33350617860728z"
            },
            "children": null
@@ -2168,7 +2165,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
+            "accessibilityLabel": "Mur",
             "accessible": true,
             "d": "M490.2859052498196 234.21993442730104 478.8507622548429 288.01805246766037 486.38249878049317 289.6189724869571 497.81764177546995 235.8208544465978z"
            },
@@ -2198,8 +2195,7 @@
              "stroke",
              "strokeWidth"
             ],
-            "accessibilityLabel": "Retour de mur",
-            "accessible": true,
+            "accessibilityLabel": "Mur",
             "d": "M468.5591335593638 336.43635870398373 455.9804762648894 395.614288548379 463.51221279053965 397.21520856767575 476.0908700850141 338.03727872328045z"
            },
            "children": null

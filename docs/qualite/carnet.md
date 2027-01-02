@@ -128,6 +128,7 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 - **Une partie** : mode demandé (`partieDe`), avec les boutons d'avant ; jamais obtenu en touchant.
 - **Refus** : un geste qui ouvrirait une pièce ou sortirait une porte de son mur ne fait rien, et l'app le dit (`sansRienOuvrir`). Au hasard, un geste sur dix environ, presque tous sur des relevés.
 - **Leçon** : tenir le mur entier sans ses prises, le temps d'un geste, fait glisser la prise du morceau qui lui prête son nom. Le plan prêté doit tout porter.
+- **Droit** : deux épaisseurs bout à bout se raccordent par un ressaut (`wallQuads`), jamais par une face en pente ; `facesdroites` le juge, plan et 3D. Après « Fermer » sous une chambre relevée, la partie partagée se centre sur son trait : le ressaut se voit un peu dans la chambre. `tenirLesFaces` l'éviterait.
 - **Reste** : sur un relevé de biais, bouger un mur peut encore faire un décroché chez la voisine (`moveWall` glisse hors d'équerre). Rien n'a tourné sur un iPhone.
 - **À voter** : à la longueur tapée, des WC calés dans le coin qui bouge s'élargissent ; ils pourraient garder leur taille et se décaler.
 
