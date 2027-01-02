@@ -77,8 +77,15 @@ Quatrième lot (`tour8/design-3d-4`, 02/01/2027).
 - BANC NATIF D'ABORD (`essai/design-3d-4`, jamais réunie ; images sur `captures-design4`) : lui seul a montré des vitres grises la nuit (le voile clair du verre, `leSoir` le change), un fil noir autour des fenêtres (`lampesALaBaie` éclaire leur tableau) et une guirlande d'ombres sous un rail de douche (un métal de moins de trois centimètres n'arrête plus une lampe, `FRANC`).
 - Le moins vrai du T3 meublé par les Idées, repris : les fenêtres, un aplat blanc (`moulure`, joints dans les sommets) ; les feuilles en étiquette ; la frange du tapis en peigne ; l'abat-jour cerné de noir.
 - Triangles et lots, avant puis après : visite du T3 44 608, 44 405 (47, 45) ; du studio 25 734, 25 850 (44, 42). Cuisson du jour et du soir au même temps que l'ancien jour.
+Cinquième lot (`tour8/design-3d-5`, 02/01/2027).
+- LA CRÉDENCE d'office s'accorde à la façade (`credenceDOffice`) : carreaux clairs, ou panneau uni sous une façade foncée ; « Assortie au sol » reste un choix.
+- LE MIROIR montre les meubles de sa pièce : `jour_reflet` (C) les dessine une fois, d'un œil derrière la glace, avec leur profondeur ; `lesMeublesVus` (Swift) et `MEUBLES_VUS` (banc) suivent le rayon, mêmes nombres (`lesoir`). Environ 16 ms par miroir au banc, un cœur chacun, six miroirs au plus ; ni triangle ni lot. Limites : rien à moins de six centimètres de la glace ; un objet mince se déforme de grand biais.
+- LE FILET SOMBRE sous les fenêtres en maquette du soir : elle n'envoyait pas ses baies, leur tableau passait pour l'intérieur d'une cloison. Elle les envoie éteintes (`baiesEteintes`, demi-hauteur négative) : rien de plus à cuire.
+- TABLEAUX en lavis (`oeuvre`, `Atelier.lavis`, dégradés par la part de jour, sans lot de plus), passe-partout, photo noir et blanc. FEUILLE pliée, au bord rond ; au cœur, en éventail depuis la tige. PLAIDS en plis. CHAISE COQUE aux coins ronds.
+- Le moins vrai des logements tout prêts, repris : le fauteuil taillé à pans, les franges du tapis en scie, le dossier de chaise à pans coupés (`galette` répartit ses points à pente égale).
+- Repris ailleurs : bouche d'aération, détecteur de fumée et pots ont moins de côtés. Triangles et lots, avant puis après : visite du T3 44 405, 44 806 (45, 45) ; studio 25 850, 26 144 (42, 42) ; exemple 42 383, 42 538 (48, 48). Le T3 meublé par les Idées, lui, était déjà à 50 423 : 51 851 (54, 54).
 
-Reste à faire : chaise coque aux bords facettés ; tableaux en aplats géométriques ; un plaid jeté en drapé ; les meubles dans le miroir.
+Reste à faire : le sol d'un miroir est uni, sans lames ; le T3 meublé par les Idées dépasse 45 000 triangles.
 
 À savoir avant d'y revenir : le banc web dessinait le verre des douches en bleu, l'iPhone jamais ; un tissu « avec du grain » a été demandé puis écarté, le choix du patron du 30/12 (tissus sans trame) reste ; les points gris près des fenêtres ne sont qu'au banc.
 
