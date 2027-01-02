@@ -103,8 +103,8 @@ describe('les pastilles', () => {
     // c'est trois caracteres au lieu de sept sur une pastille.
     const p = pastilles(largeursCourantes('door'), 'cm');
     expect(p.map((x) => x.label)).toEqual(['63', '73', '83', '93']);
-    // La valeur, elle, reste celle du champ : des metres, avec la virgule.
-    expect(p.map((x) => x.value)).toEqual(['0,63', '0,73', '0,83', '0,93']);
+    // La valeur aussi : le champ est en centimetres, rien a convertir.
+    expect(p.map((x) => x.value)).toEqual(['63', '73', '83', '93']);
   });
 
   it('parlent en metres pour un plafond', () => {
@@ -117,6 +117,6 @@ describe('les pastilles', () => {
     // Une porte-fenetre a une allege de zero : « 0 » doit se lire comme un
     // choix, pas comme un champ non rempli.
     expect(pastilles([0], 'cm')[0].label).toBe('0');
-    expect(pastilles([0], 'cm')[0].value).toBe('0,00');
+    expect(pastilles([0], 'cm')[0].value).toBe('0');
   });
 });

@@ -99,8 +99,8 @@ export const HAUTEURS_SOUS_PLAFOND = [2.4, 2.5, 2.6, 2.7];
  *
  * Le LIBELLÉ parle la langue du métier : une menuiserie se commande en
  * centimètres — « 83 », pas « 0,83 m » —, un plafond se dit en mètres. La
- * VALEUR, elle, est toujours celle du champ : des mètres, avec la virgule,
- * puisque c'est la feuille de saisie qui la reçoit.
+ * VALEUR est celle du champ, dans la MÊME unité : « 0,93 m » au-dessus de
+ * « 63 73 83 » obligeait à convertir (superviseur design, 02/01/2027).
  */
 export interface Pastille {
   label: string;
@@ -117,7 +117,7 @@ export function pastilles(valeurs: number[], unite: 'cm' | 'm'): Pastille[] {
       unite === 'cm'
         ? String(Math.round(v * 100))
         : v.toFixed(2).replace('.', ','),
-    value: v.toFixed(2).replace('.', ','),
+    value: unite === 'cm' ? String(Math.round(v * 100)) : v.toFixed(2).replace('.', ','),
   }));
 }
 
