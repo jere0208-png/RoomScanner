@@ -3391,6 +3391,14 @@ function planPage(
     // Un garde-corps est un trait du plan : une cote ne s'écrit pas dessus.
     const gardeCorps = tracesDesGardeCorps(walls).contours.map((c) => c.map(px));
     if (gardeCorps.length > 0) encre.aplat(gardeCorps);
+    // Les cadres bleus des zones se peignent en dernier : sans cela, l'un d'eux barrait « 1,40 m ».
+    if (ensemble) {
+      for (const z of coupe!.zones) {
+        const [p, q] = [px({ x: z.x0, z: z.z1 }), px({ x: z.x1, z: z.z0 })];
+        const coins = [p, { x: q.x, y: p.y }, q, { x: p.x, y: q.y }];
+        coins.forEach((c, i) => encre.segment(c, coins[(i + 1) % 4], 1.8));
+      }
+    }
     const baieDuPoche = new Map(poche.baies.map((b) => [b.id, b]));
     const massifs = massifsTechniques(walls, openings, ctx.rooms);
     encre.aplat(massifs.map((c) => c.map(px)));
@@ -5484,7 +5492,8 @@ function planPage(
       for (const [p, q, w] of attachesDeFacade) {
         const l = Math.hypot(q.x - p.x, q.y - p.y);
         const le = (k: number) => plus(p, { x: (q.x - p.x) / (l || 1), y: (q.y - p.y) / (l || 1) }, k);
-        const surUnMot = (c: Pt) => posees.some((o) => c.x > o.x - 1 && c.x < o.x + o.w + 1 && c.y > o.y - 1 && c.y < o.y + o.h + 1);
+        // Un point et demi : la virgule descend sous la boîte du mot, et le trait la touchait.
+        const surUnMot = (c: Pt) => posees.some((o) => c.x > o.x - 1.5 && c.x < o.x + o.w + 1.5 && c.y > o.y - 1.5 && c.y < o.y + o.h + 1.5);
         let debut: number | null = null;
         for (let k = 0; k <= l + 0.5; k += 0.5) {
           const blanc = k <= l && !surUnMot(le(k));

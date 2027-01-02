@@ -4699,9 +4699,10 @@ export function ResultScreen() {
   const alertesDePlan = useMemo(
     () =>
       issues.filter(
-        (i) => i.severity === 'alerte' && !i.key.startsWith('e'),
+        // Un mur qu'on est en train de tracer n'est pas un bout de mur isolé.
+        (i) => i.severity === 'alerte' && !i.key.startsWith('e') && !(trace && (i.code === 'murCourt' || i.code === 'murIsole')),
       ).length,
-    [issues],
+    [issues, trace],
   );
 
   /*
@@ -5345,7 +5346,7 @@ export function ResultScreen() {
       title: auNu ? 'Largeur intérieure (gauche-droite)' : 'Largeur de la pièce (gauche-droite)',
       // Accolée, elle s'appuie sur ses voisines, pas toujours sur ce coin-là.
       subtitle: accolee
-        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines ne changent\u00A0pas.`
+        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines se décalent.`
         : auNu
           ? 'De mur à mur. Le coin haut-gauche reste.'
           : 'Le coin haut-gauche ne bouge pas.',
