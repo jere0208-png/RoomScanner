@@ -6,6 +6,8 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 « Concentre-toi un peu moins sur la visite, qui est fonctionnelle. Le plus important pour le moment est la facilité de compréhension de l'utilisateur, l'intelligence générale de l'application pour faciliter toutes les démarches, et le réalisme du 3D. Maximiser toutes les éventualités possibles, comme fournir différents meubles, télé, etc. L'utilisateur doit pouvoir s'amuser en créant lui-même facilement un appartement complet et en le décorant à sa guise, avec beaucoup de variété, comme un jeu de décoration. Un exemple parmi tant d'autres, à trouver : créer des étagères et voir le rendu en temps réel sur un mur en 3D, avec les cotes qui s'affichent en temps réel, pour un placement parfait. »
 
+**02/01/2027, 13 h :** « pourquoi le plan d'exemple ne possede pas les couleurs en 2D pour differencier les pieces ? fais en sorte que le plan d'exemple ne soit pas supprimable ». Cause : en mode Électricité, `fillOf` (FloorplanEditor) peint tout en blanc. Remplace la décision d'audit « pas sur le plan de l'électricien ». Branche `tour8/exemple-couleurs`.
+
 - Poser au mur en 3D, cotes en direct : agent du passage 3D (le gel restant de la visite attend).
 - Variété du catalogue : agent des meubles. Cuisine relevée : agent du réalisme.
 
