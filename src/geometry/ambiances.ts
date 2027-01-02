@@ -111,13 +111,19 @@ export function accordDuMeuble(o: Pick<ObjectData, 'category' | 'modele' | 'devi
   if (/^(jardin|.*Jardin)/.test(m)) return null;
   if (CUISINE.test(m) || SALLE_D_EAU.test(m)) return { teinte: p.facade };
   if (!m && /^(storage|sink|stove)$/.test(c) && (usage === 'cuisine' || (c !== 'storage' && o.depth >= 0.55 && usage !== 'sdb'))) return { teinte: p.facade };
+  if (m === 'coussins') return { teinte: p.accent };
+  if (m === 'plaid') return { teinte: p.second };
+  if (m === 'tapisBain') return null;
+  if (/^(tablePliante|etagereAngle|claustra)$/.test(m)) return { teinte: p.bois, ...bois };
+  if (m === 'paravent') return { teinte: p.rideau, ...bois };
+  if (m === 'teteLit') return { teinte: p.tissu, ...bois };
   switch (c) {
     case 'sofa': return { teinte: o.width < 1.15 ? p.second : p.tissu, ...coussins };
     case 'bed': return { teinte: p.tissu, ...coussins, ...bois };
     case 'chair': return { teinte: /^(banc)/.test(m) ? p.bois : p.second, ...bois };
     case 'pouf': return { teinte: p.accent };
     case 'tapis': return { teinte: p.tapis };
-    case 'rideau': return { teinte: p.rideau };
+    case 'rideau': case 'rideaudouche': return { teinte: p.rideau };
     case 'table': case 'storage': case 'desserte': case 'portemanteau': return { teinte: p.bois };
     case 'lampe': return { teinte: p.rideau };
     default: return null;

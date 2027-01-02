@@ -50,6 +50,7 @@ import { MODELES_REGLABLES } from './modelesReglables3d';
 import { MODELES_TABLES } from './modelesTables3d';
 import { manteau } from './modelesMaison3d';
 import { MODELES_POSES } from './modelesPoses3d';
+import { MODELES_FINITIONS, teteChoisie, teteDeLit } from './modelesFinitions3d';
 import { aLeMiroir } from './modelesOuvertures';
 import { ombreSurUnMeuble } from './ombresPosees';
 import { CHAMBRANLE } from './plinthes';
@@ -1516,7 +1517,9 @@ function lit(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     chaque lé sur le dessus, comme des touches de piano. Une seule étoffe les couvre, creusée à
     chaque couture et roulée par-dessus le bord.
   */
-  if (tete) {
+  const choisie = teteChoisie(c);
+  if (tete && choisie) teteDeLit(a, [W, hPied, H, zT, D / 2], choisie, c);
+  else if (tete) {
     const les = Math.max(2, Math.round(W / 0.28));
     const col: [number, number, number][] = [[-W / 2, 0.012, 0.9]];
     for (let k = 0; k < les; k++) {
@@ -4768,7 +4771,7 @@ export function fabriquer(categorie: string, g: Gabarit, c: Omit<Commande, 'cate
   const cmd: Commande = { ...c, categorie: cat, modele: m };
   const gab: Gabarit = { W: Math.max(0.02, g.W), D: Math.max(0.02, g.D), H: Math.max(0.005, g.H) };
   // L'équipement du logement se reconnaît à sa clé exacte (voir `modelesMaison3d`) : un meuble relevé n'en a pas.
-  const maison = MODELES_DECO[m] ?? MODELES_MAISON[m] ?? MODELES_REGLABLES[m] ?? MODELES_ASSISES[m] ?? MODELES_TABLES[m] ?? MODELES_POSES[m];
+  const maison = MODELES_DECO[m] ?? MODELES_MAISON[m] ?? MODELES_REGLABLES[m] ?? MODELES_ASSISES[m] ?? MODELES_TABLES[m] ?? MODELES_POSES[m] ?? MODELES_FINITIONS[m];
   if (maison) maison(a, gab, cmd);
   else if (cat === 'porte3d') porte3d(a, gab, cmd);
   else if (cat === 'fenetre3d') fenetre3d(a, gab, cmd);

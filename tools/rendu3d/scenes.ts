@@ -2,6 +2,7 @@
  * LES SCÈNES DES PLANCHES : un article du catalogue dans une petite pièce, ou un logement tout prêt,
  * en nombres, tels que « Visiter » et la maquette les envoient (voir `Exploration`, `Iso3DView`).
  */
+import { readFileSync } from 'fs';
 import { appartementExemple, baie, couperLesMurs, meuble, mur, porteur, assembler, type PlanPret } from '../../src/data/exemple';
 import { logementPret, type CleDeLogement } from '../../src/data/logements';
 import { groupesDesAppareils, habillerLesTableaux } from '../../src/geometry/appareils3d';
@@ -78,7 +79,8 @@ function casDeLEau(): PlanPret {
   for (const r of p.rooms as { name: string; peinture?: string; sol?: object }[]) if (r.name === 'Salle de bains 2') { r.peinture = '#2F4A3E'; r.sol = { hex: '#B98F66', motif: 'parquet' }; }
   return p;
 }
-export const logement = (cle: string): PlanPret => (cle === 'eau' ? casDeLEau() : cle === 'exemple' ? appartementExemple() : cle === 'cas' ? casDeLumiere() : logementPret(cle as CleDeLogement));
+/** Un logement par son nom, ou un plan en nombres dans un fichier (`/dossier/plan.json`), posé par les gestes du magasin. */
+export const logement = (cle: string): PlanPret => (cle.endsWith('.json') ? JSON.parse(readFileSync(cle, 'utf8')) : cle === 'eau' ? casDeLEau() : cle === 'exemple' ? appartementExemple() : cle === 'cas' ? casDeLumiere() : logementPret(cle as CleDeLogement));
 export const articles = () => CATALOG_ITEMS.map((i) => ({ cle: i.key, nom: i.label, categorie: i.category, w: i.w, d: i.d, h: i.h, base: i.base ?? 0 }));
 
 /** L'article au milieu d'un mur de 5 m (ou de quoi le loger), la fenêtre à sa gauche. `carrele` : une pièce d'eau. */

@@ -41,8 +41,10 @@ export const MODELES_DE_PIECE = [
   { nom: 'Couloir', largeur: 3, profondeur: 1.2 },
   { nom: 'Bureau', largeur: 3, profondeur: 2.6 },
   { nom: 'Dressing', largeur: 2, profondeur: 1.6 },
+  { nom: 'Placard', largeur: 1.5, profondeur: 0.65 },
   { nom: 'Buanderie', largeur: 2.2, profondeur: 1.8 },
   { nom: 'Garage', largeur: 5.5, profondeur: 3 },
+  { nom: 'Balcon', largeur: 3, profondeur: 1.4 },
 ];
 
 /**

@@ -33,6 +33,8 @@ type Reponse = 'à travers' | 'bocal' | 'dépoli';
 const REPONSES: Record<string, Reponse> = {
   'meuble meubleHautVitre': 'à travers',
   'meuble vitrine': 'à travers',
+  'meuble paroiDouche': 'à travers',
+  'meuble vaisselle': 'à travers',
   'meuble tableBasseVerre': 'à travers',
   'meuble aquarium': 'à travers',
   'meuble cheminee': 'à travers',

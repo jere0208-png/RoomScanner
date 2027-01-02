@@ -8,6 +8,7 @@ import { catalogItem } from './catalogue';
 import { BOIS, HOUSSES, METAUX, PLATEAUX } from './matieresAuChoix';
 import { LINGE_DE_LIT } from './modeles3d';
 import { POTS, SUJETS, type Sujet } from './modelesDeco3d';
+import { CREDENCES, CREDENCES_AU_MUR, TETES_DE_LIT, teteEnBois } from './modelesFinitions3d';
 import {
   BORNES_ETAGERE,
   PLANCHES,
@@ -43,6 +44,9 @@ const LARGEURS: [RegExp, BornesDeLargeur | null][] = [
   [/^miroirsoleil$/, { min: 0.3, max: 2, rond: true }],
   [/^miroir/, { min: 0.3, max: 2 }],
   [/^cadresphotos$/, { min: 0.6, max: 2 }],
+  [/^(tetelit|credence)$/, { min: 0.4, max: 4 }],
+  [/^porteserviettes$/, { min: 0.3, max: 1.2 }],
+  [/^portepapier$/, null],
   [/^(tableau|grandetoile|affiche|triptyque)/, { min: 0.2, max: 2 }],
   [/^(rideaux|voilage|store)/, { min: 0.4, max: 4 }],
   [/^(radiateur|clim|secheserviettes|chaudiere|cumulus)/, null],
@@ -69,7 +73,7 @@ export type Reglage =
   | { sorte: 'choix'; cle: string; nom: string; choix: Choix[]; valeur: string | null }
   | { sorte: 'nombre'; cle: string; nom: string; valeur: number; min: number; max: number; pas: number; unite: string };
 
-export type MeubleARegler = Pick<ObjectData, 'modele' | 'width' | 'depth' | 'height' | 'attributes' | 'teinte'>;
+export type MeubleARegler = Pick<ObjectData, 'modele' | 'width' | 'depth' | 'height' | 'attributes' | 'teinte'> & { category?: string };
 
 /** Ce qu'un réglage change au meuble. `dessous` : de combien son dessous monte (m). `sansTeinte` : la couleur choisie cachait cette matière. */
 export interface Regle {
@@ -124,6 +128,19 @@ const MATIERES: [RegExp, string, string, Choix[], string][] = [
   [/^tvcadre$/, 'Ecran', 'À l’écran', [...IMAGES, { valeur: 'eteint', nom: 'Éteint' }], 'paysage'],
   [/^tvpied$/, 'Pied', 'Pied', mots(['ecarte', 'Deux pieds'], ['central', 'Central']), 'ecarte'],
   [/^tv(pied|bras|cadre)?$/, 'BarreDeSon', 'Barre de son', mots(['non', 'Sans'], ['oui', 'Avec']), 'non'],
+  // Ce qui finit une pièce.
+  [/^tetelit$/, 'Tete', 'Style', nus(TETES_DE_LIT.map((t) => ({ ...t, hex: '' }))), 'capitonnee'],
+  [/^credence$/, 'Credence', 'Matière', nus(CREDENCES), 'blanc'],
+  [/^(tablepliante|etagereangle|claustra|paravent)$/, 'Bois', 'Bois', nus(BOIS), ''],
+  [/^paravent$/, 'Motif', 'Panneaux', mots(['toile', 'Toile'], ['cannage', 'Cannage'], ['lattes', 'Persiennes']), 'toile'],
+  [/^paroidouche$/, 'Paroi', 'Style', mots(['simple', 'Verre clair'], ['verriere', 'Verrière']), 'simple'],
+  [/^rideaudouche$/, 'Ouverture', 'Ouverture', mots(['ouverts', 'Ouvert'], ['mi', 'À demi'], ['fermes', 'Fermé']), 'mi'],
+  [/^rideaudouche$/, 'Motif', 'Motif', mots(['uni', 'Uni'], ['rayures', 'Rayures']), 'uni'],
+  [/^tapisbain$/, 'Motif', 'Motif', mots(['cotes', 'Côtes'], ['bordure', 'Bordure'], ['rayures', 'Rayures']), 'cotes'],
+  [/^plaid$/, 'Motif', 'Motif', mots(['uni', 'Uni'], ['rayures', 'Rayures']), 'uni'],
+  [/^(paroidouche|rideaudouche)$/, 'Metal', 'Métal', nus(METAUX), 'acier'],
+  [/^(porteserviettes|portepapier)$/, 'Metal', 'Métal', nus(METAUX), 'noir'],
+  [/^(coussins|plaid)$/, 'Housse', 'Tissu', nus(HOUSSES.filter((h) => h.valeur !== 'cuir')), 'tissu'],
   // L'étagère.
   [/^etagere(flottante|equerres|tablettes|cremaillere|bureau)$/, 'Garniture', 'Dessus', mots(['melange', 'Mélange'], ['livres', 'Livres'], ['plantes', 'Plantes'], ['objets', 'Objets'], ['vide', 'Vide']), 'melange'],
   [/^etagere(flottante|equerres|tablettes|cremaillere|bureau)$/, 'Matiere', 'Matière', nus(PLANCHES), 'chene'],
@@ -173,6 +190,19 @@ const TAILLES: [RegExp, string, Taille[]][] = [
   [/^tapiscouloir$/, 'Longueur', larges(['150 cm', 0.7, 1.5], ['250 cm', 0.8, 2.5], ['350 cm', 0.8, 3.5])],
   [/^(tableaumural|tableauportrait|grandetoile|affiche)$/, 'Format', formats([30, 40], [40, 50], [50, 70], [60, 80], [70, 100], [80, 120], [100, 140])],
   [/^(rideaux|voilage|rideauxdoubles)$/, 'Largeur', larges(['140 cm', 1.4], ['180 cm', 1.8], ['200 cm', 2], ['240 cm', 2.4], ['300 cm', 3])],
+  [/^tetelit$/, 'Largeur', larges(['90', 0.96], ['120', 1.26], ['140', 1.46], ['160', 1.66], ['180', 1.86], ['200', 2.06])],
+  [/^tapisbain$/, 'Taille', larges(['60 × 40', 0.6, 0.4], ['80 × 50', 0.8, 0.5], ['100 × 60', 1, 0.6], ['120 × 70', 1.2, 0.7])],
+  [/^rideaudouche$/, 'Largeur', larges(['90 cm', 0.9], ['120 cm', 1.2], ['170 cm', 1.7], ['200 cm', 2])],
+  [/^paroidouche$/, 'Largeur', larges(['70 cm', 0.7], ['80 cm', 0.8], ['90 cm', 0.9], ['120 cm', 1.2], ['140 cm', 1.4])],
+  [/^porteserviettes$/, 'Largeur', larges(['45 cm', 0.45], ['60 cm', 0.6], ['80 cm', 0.8])],
+  [/^claustra$/, 'Largeur', larges(['60 cm', 0.6], ['90 cm', 0.9], ['120 cm', 1.2], ['180 cm', 1.8], ['240 cm', 2.4])],
+  [/^paravent$/, 'Volets', larges(['2', 1], ['3', 1.5], ['4', 2])],
+  [/^tablepliante$/, 'Position', larges(['Repliée', 0.3, 0.8], ['Un côté', 0.86, 0.8], ['Ouverte', 1.4, 0.8])],
+  [/^etagereangle$/, 'Côté', larges(['30 cm', 0.3, 0.3], ['35 cm', 0.35, 0.35], ['45 cm', 0.45, 0.45])],
+  [/^(paniertresse|boiterangement)$/, 'Taille', [{ nom: 'Petit', w: 0.24, d: 0.18, h: 0.13 }, { nom: 'Moyen', w: 0.33, d: 0.26, h: 0.19 }, { nom: 'Grand', w: 0.42, d: 0.32, h: 0.26 }]],
+  [/^coussins$/, 'Nombre', larges(['1', 0.44, 0.22], ['2', 0.78, 0.24], ['3', 1.12, 0.24])],
+  [/^plaid$/, 'Taille', larges(['Petit', 0.36, 0.3], ['Moyen', 0.46, 0.36], ['Grand', 0.62, 0.36])],
+  [/^vaisselle$/, 'Couverts', larges(['1', 0.46, 0.4], ['2', 0.46, 0.72], ['4', 1.06, 0.72], ['6', 1.66, 0.72], ['8', 2.26, 0.72])],
   [/^store/, 'Largeur', larges(['60 cm', 0.6], ['90 cm', 0.9], ['120 cm', 1.2], ['150 cm', 1.5], ['180 cm', 1.8])],
 ];
 
@@ -182,6 +212,19 @@ const proche = (a: number, b: number) => Math.abs(a - b) < 0.016;
 /** Un tableau couché se choisit dans les mêmes formats, tournés. Un tapis posé dans l'autre sens aussi. */
 const tourne = (o: MeubleARegler, t: Taille): Taille =>
   t.h !== undefined && o.width > o.height && /^(tableau(mural|portrait)|grandetoile|affiche)$/.test(cleDe(o.modele)) ? { ...t, w: t.h, h: t.w } : t.d !== undefined && !/couloir/.test(cleDe(o.modele)) && o.depth > o.width && t.w > t.d && /^tapis/.test(cleDe(o.modele)) ? { ...t, w: t.d, d: t.w } : t;
+
+/** Un lit fait, à une ou deux places, relevé ou du catalogue : il prend une autre tête, à sa largeur. */
+export const porteUneTete = (o: MeubleARegler): boolean => {
+  const m = cleDe(o.modele);
+  return m ? /^lit(90|120|140|160|180|coffre|bois|plateforme|capitonne|metal|baldaquin)$/.test(m) : /^bed$/i.test(o.category ?? '') && o.width >= 0.8 && o.depth >= 1.45;
+};
+/** Ce qui appelle une crédence au mur derrière lui (voir `revetements`). */
+export const aUneCredence = (o: MeubleARegler): boolean => {
+  const m = cleDe(o.modele);
+  return (m ? /^(evier(double)?|plaque(80)?|fourbas|fouretplaque)$/.test(m) : /^(stove|cooktop|oven)$/i.test(o.category ?? '')) && o.height >= 0.75 && o.height <= 1.1;
+};
+/** Une tête de lit qu'on voit au-dessus des oreillers (m). */
+const TETE_HAUTE = 1.15;
 
 /** Tout ce qui se choisit sur ce meuble, du plus gros au plus fin. Vide pour ce qui n'a pas de variante. */
 export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {
@@ -217,6 +260,20 @@ export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {
     const v = precision(dits, cle) ?? defaut;
     liste.push({ sorte: 'choix', cle, nom, choix, valeur: choix.some((c) => c.valeur === v) ? v : null });
   }
+  if (porteUneTete(o)) {
+    const tete = precision(dits, 'Tete');
+    liste.push({ sorte: 'choix', cle: 'Tete', nom: 'Tête de lit', choix: [{ valeur: 'origine', nom: 'D’origine' }, ...TETES_DE_LIT.map(({ valeur, nom }) => ({ valeur, nom }))], valeur: tete ?? 'origine' });
+  }
+  if (porteUneTete(o) || m === 'tetelit') {
+    const tete = precision(dits, 'Tete') ?? (m === 'tetelit' ? 'capitonnee' : undefined);
+    const deja = (cle: string) => liste.some((r) => r.cle === cle);
+    if (teteEnBois(tete) && !deja('Bois')) liste.push({ sorte: 'choix', cle: 'Bois', nom: 'Bois de la tête', choix: nus(BOIS), valeur: precision(dits, 'Bois') ?? 'chene' });
+    else if (tete && !teteEnBois(tete) && !deja('Housse')) liste.push({ sorte: 'choix', cle: 'Housse', nom: 'Revêtement de la tête', choix: nus(HOUSSES), valeur: precision(dits, 'Housse') ?? 'tissu' });
+  }
+  if (aUneCredence(o)) {
+    const c = precision(dits, 'Credence');
+    liste.push({ sorte: 'choix', cle: 'Credence', nom: 'Crédence au mur', choix: [{ valeur: 'assortie', nom: 'Assortie au sol' }, ...nus(CREDENCES_AU_MUR), { valeur: 'sans', nom: 'Sans' }], valeur: c ?? 'assortie' });
+  }
   const support = precision(dits, 'Support');
   if (estUneEtagere(m) && (support === 'equerres' || support === 'cremaillere')) {
     liste.push({ sorte: 'choix', cle: 'Metal', nom: 'Métal', choix: nus(METAUX), valeur: precision(dits, 'Metal') ?? 'noir' });
@@ -247,6 +304,18 @@ export function appliquerLeReglage(o: MeubleARegler, cle: string, valeur: string
     const sous = (b: boolean) => (b && pose !== 'pied' ? SOUS_LA_TELE : 0);
     const dessous = pose === 'pied' ? 0 : au((o.height + sous(avait)) / 2 - (t.h + sous(barre)) / 2);
     return { ...meme, width: cle === 'Pouces' ? t.w : o.width, depth: t.d, height: t.h, dessous, attributes: cle === 'Pouces' ? attributes : avecPrecision(attributes, cle, barre ? 'oui' : null) };
+  }
+  if (cle === 'Credence') return { ...meme, attributes: avecPrecision(attributes, cle, valeur === 'assortie' && m !== 'credence' ? null : valeur) };
+  if (cle === 'Tete' && m !== 'tetelit') {
+    // Le lit garde sa hauteur d'avant sous la main : « D'origine » la lui rend.
+    const avant = precision(attributes, 'HautDOrigine');
+    if (valeur === 'origine') {
+      const nu = avecPrecision(avecPrecision(attributes, cle, null), 'HautDOrigine', null);
+      const height = avant ? Number(avant) / 1000 : o.height;
+      return { ...meme, attributes: nu, height, dessous: 0 };
+    }
+    const garde = avant ? attributes : avecPrecision(attributes, 'HautDOrigine', Math.round(o.height * 1000));
+    return { ...meme, attributes: avecPrecision(garde, cle, valeur), height: Math.max(o.height, TETE_HAUTE) };
   }
   if (cle === 'Modele') {
     const neuf = catalogItem(String(valeur));
@@ -283,6 +352,6 @@ export function appliquerLeReglage(o: MeubleARegler, cle: string, valeur: string
 }
 
 /** Les précisions qu'on a choisies pour un meuble : elles ne passent pas à celui qui le remplace. */
-const CHOISIES = new Set([...MATIERES.map(([, cle]) => cle), 'Metal', 'Tablettes', 'Epaisseur', 'Decor'].map((c) => c.toLowerCase()));
+const CHOISIES = new Set([...MATIERES.map(([, cle]) => cle), 'Metal', 'Tete', 'HautDOrigine', 'Tablettes', 'Epaisseur', 'Decor'].map((c) => c.toLowerCase()));
 export const sansLesChoix = (attributs: readonly string[] | undefined): string[] =>
   (attributs ?? []).filter((a) => !CHOISIES.has(a.slice(0, a.indexOf(':')).toLowerCase()));

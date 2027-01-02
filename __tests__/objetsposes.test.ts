@@ -214,7 +214,7 @@ describe('les autres meubles', () => {
  * LE TABLEAU ENTIER : chaque objet sur chaque meuble qui le porte, et chaque
  * geste sur ce meuble. Le plateau se retrouve après chacun.
  */
-const OBJETS = ['lampeChevet', 'lampeBureau', 'ecran', 'imprimante', 'microOndes', 'tvPied', 'barreDeSon', 'ordinateur', 'machineCafe', 'bouilloire', 'grillePain', 'corbeilleFruits', 'vaseFleurs', 'petitePlante', 'livresPoses', 'bougies', 'cadrePose', 'enceinte', 'serviettes'];
+const OBJETS = ['lampeChevet', 'lampeBureau', 'ecran', 'imprimante', 'microOndes', 'tvPied', 'barreDeSon', 'ordinateur', 'machineCafe', 'bouilloire', 'grillePain', 'corbeilleFruits', 'vaseFleurs', 'petitePlante', 'livresPoses', 'bougies', 'cadrePose', 'enceinte', 'serviettes', 'panierTresse', 'boiteRangement', 'coussins', 'plaid', 'vaisselle'];
 /** Le meuble, la hauteur de son plateau, et celui qui le remplace. */
 const PORTEURS: [string, number, string, number][] = [
   ['chevet', 0.55, 'boutCanape', 0.45], ['commode', 1, 'commodeLarge', 0.8], ['buffet', 0.85, 'console', 0.8], ['meubleTv', 0.4, 'buffet', 0.85],

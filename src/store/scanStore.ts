@@ -228,7 +228,9 @@ import {
   seFixeAuMur,
   type CatalogItem,
 } from '../geometry/catalogue';
-import { appliquerLeReglage, bornesDeLargeur, laTeinteCouvre, sansLesChoix } from '../geometry/reglagesDuMeuble';
+import { appliquerLeReglage, aUneCredence, bornesDeLargeur, laTeinteCouvre, sansLesChoix } from '../geometry/reglagesDuMeuble';
+import { avecPrecision, precision } from '../geometry/precisions';
+import { aHabiller, aLaTailleDuBain, emmenerLesCompagnons, sesCompagnons, suivreSonBain } from '../geometry/compagnons';
 import {
   COMMANDES_MURALES,
   FIXTURES,
@@ -3659,6 +3661,8 @@ export function tableeAuDoigt(
   const meuble = st.objects.find((o) => o.id === id);
   const tablee = tableeDe(meuble, st.objects);
   const poses = meuble ? posesSur(meuble, duMemeEtage(st, meuble), solSous(st, meuble)) : [];
+  const avecLui = meuble ? sesCompagnons(meuble, duMemeEtage(st, meuble)) : [];
+  if (meuble && avecLui.length > 0) return { tablee, suivre: (la) => avecLui.map((o) => suivreSonBain(o, meuble, la)) };
   if (meuble && poses.length > 0) {
     const sol = solSous(st, meuble);
     const avec = tablee && tableeAuDoigtSeule(st, tablee);
@@ -5857,6 +5861,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           if (!essai && !faceAuMur) direLaChute(tombes(st.objects.filter((o) => laisses.has(o)), objects, sol, st.objects));
           partiel = { ...partiel, objects };
         }
+        // Le tapis, le rideau, la paroi vont avec leur douche ou leur baignoire (voir `compagnons`).
+        const avecEux = emmenerLesCompagnons(st.objects, partiel.objects!);
+        if (avecEux !== partiel.objects) partiel = { ...partiel, objects: avecEux };
       }
     }
     /*
@@ -15125,8 +15132,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    addObject: (item, x, z, degage, vu) => {
+    addObject: (choisi, x, z, degage, vu) => {
       const st = get();
+      /*
+        UNE TÊTE DE LIT EST CELLE DU LIT, UNE CRÉDENCE CELLE DE LA CUISINE : choisies
+        là où il y en a un, elles l'habillent (voir `compagnons`). C'est lui qu'on
+        rend : ses réglages s'ouvrent, et le même « Annuler » la retire.
+      */
+      if (choisi.key === 'teteLit' || choisi.key === 'credence') {
+        const la = jeuDuNiveau(st, st.niveauCourant);
+        const piece = roomParts(la.walls, la.rooms).find((p) => pointInPolygon({ x, z }, p.surface?.pts ?? []))?.roomId;
+        const habille = aHabiller(choisi.key, la.objects.filter((o) => roomOf(o) === piece && !estVerrouille(o)), { x, z }, !degage);
+        if (habille) {
+          if (habille.valeur) get().reglerMeuble(habille.id, habille.cle, habille.valeur);
+          return habille.id;
+        }
+      }
       pushHistory('addObject');
       const id = numeroNeuf('mb');
       // Le meuble RETIENT sa pièce dès la pose. Sans ça, il n'appartenait à
@@ -15139,6 +15160,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const accueil = roomParts(ici.walls, ici.rooms).find((p) =>
         pointInPolygon({ x, z }, p.surface?.pts ?? []),
       );
+      const item = degage && accueil ? aLaTailleDuBain(choisi, ici.objects.filter((o) => roomOf(o) === accueil.roomId)) : choisi;
       const leSol = solDe(ici.walls.length > 0 ? ici.walls : st.walls);
       // Aux teintes de sa pièce, si elle a une ambiance.
       const neuf = accorderALaPiece({
@@ -15168,7 +15190,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (sePose(item.key)) {
         const la = degage
           ? surLeMeubleQuiLAttend(neuf, { x, z }, ici.objects.filter((o) => roomOf(o) === roomOf(neuf)), leSol, vu)
-          : auPointSurUnMeuble(neuf, { x, z }, ici.objects, leSol);
+          : auPointSurUnMeuble(neuf, { x, z }, ici.objects, leSol, undefined, true);
         if (la?.sur) {
           set({ objects: [...st.objects, la.objet], dirty: true });
           return id;
@@ -15275,7 +15297,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const article = articleDe(item);
       const juste = (p: { centre: Pt; yaw: number } | null) =>
         !!p && juger(aMeubler!, poseDe(article, { x: p.centre.x, z: p.centre.z, yaw: p.yaw })).length === 0;
-      const sensee = aMeubler && item.category !== 'tapis' && (!sAdosse(item.key) || seCherche(item.key) || !juste(adosse)) ? placerMeuble(aMeubler, article, { pres: { x, z } }) : null;
+      const sensee = aMeubler && (item.category !== 'tapis' || item.key === 'tapisBain') && (!sAdosse(item.key) || seCherche(item.key) || !juste(adosse)) ? placerMeuble(aMeubler, article, { pres: { x, z } }) : null;
       const choisie = sensee ? { centre: { x: sensee.x, z: sensee.z }, yaw: sensee.yaw } : adosse;
       if (choisie) auMur = choisie;
       /*
@@ -15421,6 +15443,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           }),
           dirty: true,
         });
+        // La crédence court derrière toute la cuisine : l'évier, la plaque et le four disent la même.
+        if (cle === 'Credence' && o.modele !== 'credence') {
+          const dite = precision(r.attributes, 'Credence') ?? null;
+          set({ objects: get().objects.map((x) => (x.id !== id && roomOf(x) === roomOf(o) && aUneCredence(x) ? { ...x, attributes: avecPrecision(x.attributes, 'Credence', dite) } : x)) });
+        }
         if (rehausse) get().setObjectHeight(id, r.height, Math.max(0, o.transform[13] - o.height / 2 + r.dessous - solDesMurs(get().walls)));
         if (retaille) get().resizeObject(id, r.width, r.depth);
       } finally {

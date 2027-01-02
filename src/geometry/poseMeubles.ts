@@ -175,10 +175,16 @@ const est = (m: { cle?: string; category?: string }, cles: RegExp, categorie?: R
 const LIT = /^(lit|canapeLit)/;
 const CANAPE = /^(canape(?!Jardin)|convertible|meridienne)/;
 const BASSE = /^(tableBasse|tablesGigognes|pouf|boutCanape)/;
-const TABLE = /^(table(Repas|Ronde|Ovale|Extensible|Haute|Jardin|Treteaux|Croisee|Metal|Cannelee|Marbre)|ilotRepas)/;
+const TABLE = /^(table(Repas|Pliante|Ronde|Ovale|Extensible|Haute|Jardin|Treteaux|Croisee|Metal|Cannelee|Marbre)|ilotRepas)/;
 const BUREAU = /^bureau/;
 const SIEGE = /^(chaise(?!Haute)|tabouret|fauteuilBureau)/;
 const TAPIS = /^tapis/;
+const BAIN = /^(douche|baignoire)/;
+const estBain = (m: { cle?: string; category?: string }) => est(m, BAIN, /^(bathtub|shower)$/i);
+/** Au mur, devant la vitre, ils la couperaient en deux : tout autre mur vaut mieux. */
+const CACHERAIT = /^(porteServiettes|portePapier|credence|teteLit)$/;
+/** Ce qui coupe une pièce en deux. */
+const SEPARE = /^(claustra|paravent)/;
 const CUISINE = /^(meubleBas|meubleAngle|colonneCuisine|ilot$|evier|plaque|four|colonneFour|frigo|congelateur|caveVin|lv)/;
 
 const estTapis = (m: { cle?: string; category?: string; haut?: number }) => est(m, TAPIS, /tapis/) || (m.haut ?? 1) < 0.05;
@@ -230,6 +236,10 @@ function ensemble(a: MeublePose, b: MeublePose): boolean {
     (est(x, SIEGE, /chair/) && (estTable(y) || est(y, BUREAU) || est(y, /^ilot/))) ||
     (estCanape(y) && est(x, BASSE)) ||
     (estLit(y) && est(x, /^(chevet|lampeChevet|bancLit)/)) ||
+    (est(y, BAIN) && est(x, /^(rideauDouche|paroiDouche|porteServiettes)/)) ||
+    (est(y, /^wc/, /^toilet/i) && est(x, /^portePapier/)) ||
+    (estDeCuisine(y) && est(x, /^credence/)) ||
+    (estLit(y) && est(x, /^teteLit/)) ||
     (est(y, BUREAU) && est(x, /^(caisson|ecran|lampeBureau)/)) ||
     (est(y, /^fauteuil/, /chair/) && est(x, BASSE));
   return duo(a, b) || duo(b, a);
@@ -453,7 +463,7 @@ const proche = (p: Pt, ms: MeublePose[]) => Math.min(...ms.map((m) => dist(p, { 
 const deplacer = (p: Pt, v: Pt, k: number): Pt => ({ x: p.x + v.x * k, z: p.z + v.z * k });
 
 /** Les angles plaisent à une armoire, le milieu du mur à un lit ou un canapé. */
-const AU_MILIEU = /^(lit|canape|convertible|meridienne|cheminee|meubleTv|tv|buffet|radiateur|affiche|triptyque|grandeToile|tableauPortrait|cadresPhotos)/;
+const AU_MILIEU = /^(lit|teteLit|credence|canape|convertible|meridienne|cheminee|meubleTv|tv|buffet|radiateur|affiche|triptyque|grandeToile|tableauPortrait|cadresPhotos)/;
 /** Évier, plaque, réfrigérateur et un plan de travail (m). */
 const UNE_CUISINE = 2.6;
 /** Un objet posé au sol : dans un angle libre, jamais en travers du chemin. */
@@ -601,6 +611,52 @@ function parRelation(piece: PieceAMeubler, murs: Mur[], a: Article): Candidat[] 
   } else if (/^boutCanape|^lampadaire/.test(a.cle)) {
     for (const c of piece.meubles.filter(estCanape))
       for (const k of [-1, 1]) la(c, k * (c.width / 2 + a.width / 2 + 0.05), c.depth / 2 - a.depth / 2 - 0.05, c.yaw);
+  } else if (SEPARE.test(a.cle)) {
+    // Un bout contre un mur, en travers : c'est là qu'on coupe un séjour.
+    for (const m of murs) {
+      for (let s = a.depth / 2 + 0.3; s <= m.L - a.depth / 2 - 0.3; s += 0.1) {
+        const p = deplacer(deplacer(m.a, m.u, s), m.n, a.width / 2 + COLLE);
+        const recul = devantSoi(deplacer(m.a, m.u, s), m.n, piece.contour);
+        // Il reste de quoi passer au bout, et de quoi vivre de chaque côté.
+        if (recul < a.width + 0.75) continue;
+        out.push({ x: p.x, z: p.z, yaw: dosVers(m.u), relation: true, note: Math.abs(s / m.L - 0.5) * 2 + (m.L < 2.4 ? 1.5 : 0) + (recul > 3.6 ? 0.3 : 0) });
+      }
+    }
+  } else if (a.cle === 'tapisBain') {
+    for (const b of piece.meubles.filter(estBain)) {
+      la(b, 0, -b.depth / 2 - a.depth / 2 - 0.03, b.yaw);
+      for (const k of [-1, 1]) la(b, k * (b.width / 2 + a.depth / 2 + 0.03), 0, b.yaw + Math.PI / 2, 0.5);
+    }
+    for (const v of piece.meubles.filter((o) => est(o, /^(lavabo|laveMains|meubleVasque|doubleVasque)/, /^sink$/i))) la(v, 0, -v.depth / 2 - a.depth / 2 - 0.05, v.yaw, 0.8);
+  } else if (/^(rideauDouche|paroiDouche)$/.test(a.cle)) {
+    for (const b of piece.meubles.filter(estBain)) {
+      const note = /^(douche|doucheAngle|doucheItalienne|baignoireDouche)$/.test(b.cle ?? '') ? 1 : 0;
+      // Sur le bord de la baignoire, du côté du mur ; devant une douche, au ras du receveur.
+      if ((a.base ?? 0) > 0.2) for (const k of [-1, 1]) la(b, (k * (b.width - a.width)) / 2, -b.depth / 2 + a.depth / 2 + 0.01, b.yaw + (k > 0 ? Math.PI : 0), note + (k > 0 ? 0.01 : 0));
+      else la(b, a.cle === 'paroiDouche' ? (a.width - b.width) / 2 : 0, -b.depth / 2 - a.depth / 2 - 0.005, b.yaw, note);
+    }
+  } else if (a.cle === 'portePapier') {
+    for (const w of piece.meubles.filter((o) => est(o, /^wc/, /^toilet$/i))) {
+      for (const m of murs) {
+        const ou = (q: Pt) => ({ s: (q.x - m.a.x) * m.u.x + (q.z - m.a.z) * m.u.z, loin: (q.x - m.a.x) * m.n.x + (q.z - m.a.z) * m.n.z });
+        const { ez } = axes(w.yaw);
+        const cote = Math.abs(ez.x * m.n.x + ez.z * m.n.z) < 0.3;
+        // De côté, à portée de main, au bout de la cuvette ; sinon derrière, près du réservoir.
+        for (const [x, z, note] of cote ? [[0, -w.depth / 2 + 0.1, 0], [0, -w.depth / 2 + 0.25, 0.1]] : [[w.width / 2 + 0.16, w.depth / 2, 0.9], [-w.width / 2 - 0.16, w.depth / 2, 0.9]]) {
+          const { s, loin } = ou(versLePlan(w, x, z));
+          if (loin < 0 || loin > (cote ? w.width / 2 + 0.55 : 0.2) || s < a.width / 2 || s > m.L - a.width / 2) continue;
+          const p = deplacer(deplacer(m.a, m.u, s), m.n, a.depth / 2 + COLLE);
+          out.push({ x: p.x, z: p.z, yaw: dosVers({ x: -m.n.x, z: -m.n.z }), mur: m.i, relation: true, note: note + loin });
+        }
+      }
+    }
+  } else if (a.cle === 'porteServiettes') {
+    for (const b of piece.meubles.filter((o) => estBain(o) || est(o, /^(lavabo|meubleVasque|doubleVasque)/, /^sink$/i)))
+      for (const k of [-1, 1]) for (const e of [0.06, 0.25]) la(b, k * (b.width / 2 + a.width / 2 + e), b.depth / 2 - a.depth / 2, b.yaw, (estBain(b) ? 0 : 0.2) + e);
+  } else if (a.cle === 'credence') {
+    for (const c of piece.meubles.filter(estDeCuisine)) la(c, 0, c.depth / 2 - a.depth / 2, c.yaw);
+  } else if (a.cle === 'teteLit') {
+    for (const l of piece.meubles.filter(estLit)) la(l, 0, l.depth / 2 + a.depth / 2, l.yaw);
   } else if (TAPIS.test(a.cle)) {
     for (const c of piece.meubles.filter(estCanape)) la(c, 0, -c.depth / 2 - a.depth / 2 + 0.15, c.yaw);
     for (const l of piece.meubles.filter(estLit)) la(l, 0, -l.depth / 2 - a.depth / 2 + 0.7, l.yaw, 0.2);
@@ -661,7 +717,7 @@ function parRelation(piece: PieceAMeubler, murs: Mur[], a: Article): Candidat[] 
 }
 
 /** Ce qui vit loin des murs. Le reste leur tourne le dos. */
-const AU_LARGE = /^(table(Repas|Ronde|Ovale|Extensible|Haute|Basse|Jardin|Treteaux|Croisee|Metal|Cannelee|Marbre)|tablesGigognes|ilot|tapis|pouf|billard|babyfoot|voiture|piscine|spa|baignoireIlot|parasol|transat|bainSoleil)/;
+const AU_LARGE = /^(table(Repas|Pliante|Ronde|Ovale|Extensible|Haute|Basse|Jardin|Treteaux|Croisee|Metal|Cannelee|Marbre)|tablesGigognes|ilot|tapis|pouf|billard|babyfoot|voiture|piscine|spa|baignoireIlot|parasol|transat|bainSoleil)/;
 
 /**
  * LES `n` MEILLEURES PLACES, vraiment différentes : un autre mur, un autre
@@ -684,7 +740,7 @@ export function places(piece: PieceAMeubler, a: Article, n = 3, o: { pres?: Pt }
   for (const c of tous) {
     const defauts = jugerSurPlace(piece, poseDe(a, c), true);
     if (!tient(defauts)) continue;
-    const cout = defauts.reduce((s, d) => s + COUT[d.sorte] + (d.onEnSort ? ON_EN_SORT * (1 + d.couvre!) : 0), 0) + (o.pres ? dist(o.pres, c) * 0.03 : 0);
+    const cout = defauts.reduce((s, d) => s + COUT[d.sorte] * (d.sorte === 'fenetre' && CACHERAIT.test(a.cle) ? 4 : 1) + (d.onEnSort ? ON_EN_SORT * (1 + d.couvre!) : 0), 0) + (o.pres ? dist(o.pres, c) * 0.03 : 0);
     notes.push({ ...c, note: c.note + cout, defauts });
   }
   // À égalité, le premier trouvé : la même pièce rend toujours les mêmes places.
@@ -709,7 +765,7 @@ export function places(piece: PieceAMeubler, a: Article, n = 3, o: { pres?: Pt }
  * ce qui ne fait que s'adosser a aussi `placeDosAuMur`.
  */
 export const seCherche = (cle: string): boolean =>
-  AU_LARGE.test(cle) || SIEGE.test(cle) || /^(chevet|bancLit|boutCanape|lampadaire|meubleTv|tv$|fauteuil|caisson$|ll$|sl$)/.test(cle);
+  AU_LARGE.test(cle) || SIEGE.test(cle) || SEPARE.test(cle) || /^(rideauDouche|paroiDouche|portePapier|porteServiettes|teteLit|credence|chevet|bancLit|boutCanape|lampadaire|meubleTv|tv$|fauteuil|caisson$|ll$|sl$)/.test(cle);
 
 /** La meilleure place, ou `null` : ça ne tient pas. */
 export const placer = (piece: PieceAMeubler, a: Article, o: { pres?: Pt } = {}): Place | null => places(piece, a, 1, o)[0] ?? null;
