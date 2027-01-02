@@ -74,8 +74,6 @@ const sansAccent = (s: string) =>
  * trouvait pas la télévision.
  */
 const SYNONYMES: Record<string, string[]> = {
-  tv: ['television', 'tele'],
-  tele: ['television', 'tv'],
   frigo: ['refrigerateur'],
   sdb: ['salle de bain', 'salle d’eau', 'baignoire', 'douche'],
   wc: ['toilette'],
@@ -308,7 +306,9 @@ const EXPRESSIONS: [RegExp, string][] = [
   [/\bsalons? de jardin\b/g, 'jardin'],
   [/\bplans? de travail\b/g, 'meuble bas'],
   [/\bballons? d['’ ]?eau chaude\b/g, 'chauffe-eau'],
-  [/\b(ecrans? plats?|home[ -]cinema)\b/g, 'television'],
+  [/\bmeubles? (de|pour) (la )?(?=tv|tele)/g, 'meuble '],
+  // Seul leur meuble s'écrit « TV » : il passait devant les télévisions.
+  [/\b(ecrans? plats?|home[ -]cinema|tvs?|teles?|telev\w*)\b/g, 'television'],
   [/\bmange[ -]debout\b/g, 'table haute'],
   [/\bmeubles? sous[ -](vasque|lavabo)s?\b/g, 'meuble vasque'],
   [/\b(range|rangement a)[ -]chaussures?\b/g, 'meuble chaussures'],
@@ -391,7 +391,8 @@ function ficheDe(item: CatalogItem, famille: string): Fiche {
     texte,
     // « Évier » est le mot entier ; « sous-évier » en est un autre.
     entiers: new Set(nom.split(/[\s'’(),]+/).filter(Boolean).map(singulier)),
-    debuts: nom.split(/[\s'’(),-]+/).filter(Boolean),
+    // « Meuble TV » se trouve aussi par « télévision », après elles.
+    debuts: nom.replace(/\btv\b/, 'television').split(/[\s'’(),-]+/).filter(Boolean),
     mots: texte.split(/[\s'’-]+/).filter(Boolean),
   };
   FICHES.set(item, fiche);
