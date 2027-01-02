@@ -1872,7 +1872,7 @@ export function ResultScreen() {
     if (avant === null || nombreDePlans <= avant) return;
     if (!premiereFois.estNeuve('planGarde')) return;
     premiereFois.marquer('planGarde');
-    astuce('Votre premier plan est prêt.', { fete: true });
+    astuce('Votre premier plan est prêt.', { fete: true, accueil: true });
   }, [nombreDePlans, premiereFois]);
 
   /**
