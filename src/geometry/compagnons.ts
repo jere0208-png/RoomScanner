@@ -94,11 +94,48 @@ export function suivreSonBain(o: ObjectData, avant: ObjectData, apres: ObjectDat
 /**
  * À QUI EST CET ARTICLE, tant que personne n'y touche. Une deuxième baignoire posée
  * ou passée par-dessus un tapis le prenait à la première : le premier bain vu le
- * garde, tant qu'il le touche. `de` : là où la personne l'avait mis, quand un mur l'a
- * fait changer de côté ; la place revenue, il y retourne.
+ * garde, tant qu'il le touche.
  */
-interface Suivi { bain: string | null; geste: number; de?: { o: ObjectData; p: ObjectData } }
+interface Suivi { bain: string | null; geste: number }
 const suivis = new WeakMap<ObjectData, Suivi>();
+
+/**
+ * LÀ OÙ LA PERSONNE L'AVAIT MIS, quand la place manque et qu'il a changé de côté : la
+ * place revenue, il y retourne. Écrit SUR l'objet, donc enregistré avec le plan (vote 91).
+ * Tout se lit depuis son bain, en mètres : le plan tourné, la douche copiée n'y changent
+ * rien. `ici` dit la place où on l'a laissé : bougé à la main depuis, le souvenir ne vaut plus.
+ */
+type AvecSouvenir = ObjectData & { voulu?: { la: number[]; bain: number[]; ici: number[] } };
+const dessousDe = (o: ObjectData) => o.transform[13] - o.height / 2;
+const vuDe = (p: ObjectData, o: ObjectData): number[] => {
+  const q = chez(p, centre(o));
+  return [q.x, q.z, Math.cos(capDe(o) - capDe(p)), Math.sin(capDe(o) - capDe(p)), dessousDe(o) - dessousDe(p), o.width, o.depth, o.height];
+};
+const memesNombres = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1.5e-3);
+const nombres = (l: unknown, n: number): l is number[] => Array.isArray(l) && l.length === n && l.every((v) => Number.isFinite(v));
+
+/** Le souvenir de cet article, s'il vaut encore : sa place d'alors, et son bain tel qu'il était. */
+export function saPlaceVoulue(o: ObjectData, p: ObjectData): { o: ObjectData; p: ObjectData } | null {
+  const v = (o as AvecSouvenir).voulu;
+  if (!v || !nombres(v.la, 8) || !nombres(v.bain, 3) || !nombres(v.ici, 8) || !memesNombres(v.ici, vuDe(p, o))) return null;
+  const [x, z, cos, sin, haut, width, depth, height] = v.la;
+  const bain = { ...p, width: v.bain[0], depth: v.bain[1], height: v.bain[2], transform: p.transform.map((w, i) => (i === 13 ? dessousDe(p) + v.bain[2] / 2 : w)) };
+  const [c, s] = [Math.cos(capDe(p)), Math.sin(capDe(p))];
+  const cap = capDe(p) + Math.atan2(sin, cos);
+  const t = [...o.transform];
+  [t[0], t[2], t[8], t[10]] = [Math.cos(cap), Math.sin(cap), -Math.sin(cap), Math.cos(cap)];
+  [t[12], t[13], t[14]] = [p.transform[12] + x * c - z * s, dessousDe(p) + haut + height / 2, p.transform[14] + x * s + z * c];
+  return { o: { ...o, width, depth, height, transform: t }, p: bain };
+}
+/** L'article assis en `ici`, avec ou sans souvenir de la place qu'on lui voulait. */
+function souvenir(ici: ObjectData, q: ObjectData, de: { o: ObjectData; p: ObjectData } | null): ObjectData {
+  const { voulu, ...nu } = ici as AvecSouvenir;
+  if (!de) return voulu ? nu : ici;
+  return { ...nu, voulu: { la: vuDe(de.p, de.o), bain: [de.p.width, de.p.depth, de.p.height], ici: vuDe(q, ici) } } as ObjectData;
+}
+
+/** Cette copie est à ce bain-là, même posée plus près d'un autre. */
+export const tenirASonBain = (o: ObjectData, bain: ObjectData): void => void suivis.set(o, { bain: bain.id, geste: NaN });
 
 /** Son bain, retenu d'un geste à l'autre. `geste` : sans bain, il n'en prend pas un au milieu d'un geste ; sans lui, on regarde sans rien retenir. */
 export function bainDe(o: ObjectData, objets: readonly ObjectData[], geste?: number): ObjectData | null {
@@ -238,13 +275,15 @@ const memePose = (a: ObjectData, b: ObjectData): boolean =>
 const changeDeBord = (a: ObjectData, b: ObjectData) => a.height < 0.9 !== b.height < 0.9;
 
 /** Où ce compagnon va quand son bain passe de `p` à `q`. */
-function suite(o: ObjectData, p: ObjectData, q: ObjectData, autres: readonly ObjectData[], lieu: LieuDuBain): { objet: ObjectData; gene: number; de: { o: ObjectData; p: ObjectData } } {
-  const de = suivis.get(o)?.de ?? { o, p };
+function suite(o: ObjectData, p: ObjectData, q: ObjectData, autres: readonly ObjectData[], lieu: LieuDuBain): { objet: ObjectData; gene: number } {
+  const de = saPlaceVoulue(o, p) ?? { o, p };
   // Les cotes et la place qu'on avait choisies, la couleur d'aujourd'hui.
   const base = { ...o, width: de.o.width, depth: de.o.depth, height: de.o.height, transform: de.o.transform };
   const refait = o.modele !== 'tapisBain' && changeDeBord(de.p, q);
   const voulue = refait ? null : suivreSonBain(base, de.p, q);
-  return { ...asseoir(voulue, voulue ?? aSaMesure(base, q), q, autres, lieu), de };
+  const la = asseoir(voulue, voulue ?? aSaMesure(base, q), q, autres, lieu);
+  const tenue = memePose(suivreSonBain(base, de.p, q), la.objet);
+  return { ...la, objet: souvenir(la.objet, q, tenue ? null : de) };
 }
 
 /** SOUS LE DOIGT, ce que le lâcher écrira : chacun du bon côté, hors des murs. */
@@ -282,7 +321,15 @@ export function emmenerLesCompagnons(avant: readonly ObjectData[], apres: Object
       continue;
     }
     const bouge = !memePose(p, q);
-    if (!bouge && !murs) continue;
+    if (!bouge && !murs) {
+      // Écarté faute de place : le meuble ou la porte qui le gênait est parti, il revient. Sinon, il ne bouge pas.
+      if (moi !== o || !saPlaceVoulue(o, p)) continue;
+      const { objet: revenu, gene } = suite(o, p, q, apres.filter((x) => x.id !== o.id), lieu);
+      if (gene > 0 || (revenu as AvecSouvenir).voulu) continue;
+      suivis.set(revenu, { bain: p.id, geste });
+      neufs.set(o.id, revenu);
+      continue;
+    }
     // Le geste l'a déjà mené avec son bain : il est à sa place.
     if (!murs && moi !== o && memePose({ ...suivreSonBain(o, p, q), roomId: moi.roomId }, moi)) {
       suivis.set(moi, { ...suivis.get(o)!, bain: p.id });
@@ -295,9 +342,10 @@ export function emmenerLesCompagnons(avant: readonly ObjectData[], apres: Object
     attend.delete(o.id);
     const autres = apres.filter((x) => x.id !== o.id && !attend.has(x.id)).map((x) => neufs.get(x.id) ?? x);
     const r = suite(o, p, q, autres, lieu);
-    const objet = memePose(r.objet, moi) ? moi : { ...moi, width: r.objet.width, depth: r.objet.depth, height: r.objet.height, transform: r.objet.transform, roomId: r.objet.roomId };
-    const voulue = suivreSonBain({ ...o, width: r.de.o.width, depth: r.de.o.depth, height: r.de.o.height, transform: r.de.o.transform }, r.de.p, q);
-    suivis.set(objet, { bain: q.id, geste, ...(memePose(voulue, objet) ? {} : { de: r.de }) });
+    const { voulu } = r.objet as AvecSouvenir;
+    const assis = memePose(r.objet, moi) ? moi : { ...moi, width: r.objet.width, depth: r.objet.depth, height: r.objet.height, transform: r.objet.transform, roomId: r.objet.roomId };
+    const objet = JSON.stringify((assis as AvecSouvenir).voulu) === JSON.stringify(voulu) ? assis : ({ ...souvenir(assis, q, null), ...(voulu ? { voulu } : {}) } as ObjectData);
+    suivis.set(objet, { bain: q.id, geste });
     if (r.gene >= A_DIRE) malMis.push(objet);
     if (objet !== moi) neufs.set(o.id, objet);
   }
@@ -336,4 +384,97 @@ export function aHabiller(cle: string, duLieu: readonly ObjectData[], pres: Pt, 
     .sort((p, q) => Number(!!p.a) - Number(!!q.a) || p.loin - q.loin);
   const c = choix[0];
   return c ? { id: c.o.id, cle: quoi, valeur: c.a ? null : quoi === 'Tete' ? TETE_D_OFFICE : 'carreaux' } : null;
+}
+
+/**
+ * LA DOUCHE COPIÉE EMMÈNE LES SIENS (vote 90) : chacun du bon côté de SA copie, comme au
+ * déplacement. Plus près d'un autre bain, rouvert demain il serait à lui : cette place ne
+ * va pas. `sans` : ceux qui n'en ont trouvé aucune bonne.
+ */
+export function copierLesCompagnons(p: ObjectData, q: ObjectData, siens: readonly ObjectData[], objets: readonly ObjectData[], lieu: LieuDuBain, double: (o: ObjectData) => ObjectData): { poses: ObjectData[]; sans: ObjectData[] } {
+  const poses: ObjectData[] = [];
+  const sans: ObjectData[] = [];
+  const aElle: LieuDuBain = { ...lieu, gene: (o, bain, autres) => lieu.gene(o, bain, autres) + (sonBain(o, [...objets.filter((x) => x.id !== q.id && estUnBain(x)), q])?.id === q.id ? 0 : 4) };
+  for (const o of siens) {
+    const r = suite(o, p, q, [...objets.filter((x) => x.id !== q.id), ...poses], aElle);
+    if (r.gene >= A_DIRE) { sans.push(o); continue; }
+    const copie = double(r.objet);
+    tenirASonBain(copie, q);
+    poses.push(copie);
+  }
+  return { poses, sans };
+}
+
+/** Du bord du lit au bord du chevet (m) : on y tend la main. */
+const A_COTE = 0.35;
+const estUnLit = (o: ObjectData) => /^bed$/i.test(o.category);
+/** L'écart entre ce chevet et ce lit, s'il est à côté de lui. Au pied, ce n'est plus un chevet. */
+function duLit(o: ObjectData, lit: ObjectData): number | null {
+  if (o.roomId !== lit.roomId || Math.abs(dessousDe(o) - dessousDe(lit)) > 1) return null;
+  const q = chez(lit, centre(o));
+  const tour = capDe(o) - capDe(lit);
+  const [c, s] = [Math.abs(Math.cos(tour)), Math.abs(Math.sin(tour))];
+  const [dx, dz] = [Math.abs(q.x) - lit.width / 2 - (o.width * c + o.depth * s) / 2, Math.abs(q.z) - (lit.depth + o.width * s + o.depth * c) / 2];
+  if (o.modele === 'teteLit') return Math.abs(Math.abs(q.z) - lit.depth / 2) < 0.15 && Math.abs(q.x) < lit.width / 4 && c > 0.95 ? Math.max(0, dz) : null;
+  return modeleVu(o) === 'chevet' && dx > -0.1 && dx < A_COTE && dz < -0.05 ? Math.max(0, dx) : null;
+}
+/** SA TÊTE ET SES CHEVETS : posés contre lui, pas contre un autre lit plus près. */
+export const autourDuLit = (lit: ObjectData, objets: readonly ObjectData[]): ObjectData[] =>
+  !estUnLit(lit)
+    ? []
+    : objets.filter((o) => {
+        const ici = o.id === lit.id || estUnLit(o) ? null : duLit(o, lit);
+        return ici !== null && !objets.some((l) => l.id !== lit.id && estUnLit(l) && (duLit(o, l) ?? Infinity) < ici);
+      });
+
+/** Le même, renversé d'un côté à l'autre de ce meuble : le chevet de gauche passe à droite. */
+export function enFace(o: ObjectData, p: ObjectData): ObjectData {
+  const q = chez(p, centre(o));
+  const [c, s] = [Math.cos(capDe(p)), Math.sin(capDe(p))];
+  const cap = 2 * capDe(p) - capDe(o);
+  const t = [...o.transform];
+  [t[0], t[2], t[8], t[10]] = [Math.cos(cap), Math.sin(cap), -Math.sin(cap), Math.cos(cap)];
+  [t[12], t[14]] = [p.transform[12] - q.x * c - q.z * s, p.transform[14] - q.x * s + q.z * c];
+  return { ...o, transform: t };
+}
+
+/** De `a` à `b` le long du mur de cet article, mesuré depuis son milieu. */
+const surSaLigne = (o: ObjectData, m: ObjectData): [number, number] => {
+  const q = chez(o, centre(m));
+  return [q.x - m.width / 2, q.x + m.width / 2];
+};
+const raccourcie = (o: ObjectData, [a, b]: [number, number]): ObjectData => {
+  const k = (a + b) / 2;
+  return { ...o, width: b - a, transform: o.transform.map((v, i) => (i === 12 ? v + k * o.transform[0] : i === 14 ? v + k * o.transform[2] : v)) };
+};
+/**
+ * LA CRÉDENCE DE CE PLAN DE CUISINE : au mur, derrière lui, au ras de son dessus. Plus
+ * longue que les meubles choisis, elle est à toute la rangée : ils n'en emportent que
+ * leur bout.
+ */
+export function saCredence(meubles: readonly ObjectData[], objets: readonly ObjectData[]): ObjectData[] {
+  return objets.filter((o) => o.modele === 'credence').flatMap((o) => {
+    const dessous = meubles.filter((m) => {
+      const q = chez(o, centre(m));
+      const ecart = dessousDe(o) - dessousDe(m) - m.height;
+      return m.roomId === o.roomId && m.height > 0.7 && Math.cos(capDe(m) - capDe(o)) > 0.99 && ecart > -0.12 && ecart < 0.3 &&
+        Math.abs(q.z + m.depth / 2 - o.depth / 2) < 0.1 && Math.abs(q.x) < (o.width + m.width) / 2 - 0.1;
+    });
+    if (dessous.length === 0) return [];
+    const bouts = dessous.map((m) => surSaLigne(o, m));
+    const [a, b] = [Math.max(-o.width / 2, Math.min(...bouts.map((l) => l[0]))), Math.min(o.width / 2, Math.max(...bouts.map((l) => l[1])))];
+    return [o.width - (b - a) < 0.05 ? o : raccourcie(o, [a, b])];
+  });
+}
+/** Ce qui lui manque là où une crédence court déjà : `null`, le mur est couvert. */
+export function credenceQuiManque(o: ObjectData, objets: readonly ObjectData[]): ObjectData | null {
+  let [a, b] = [-o.width / 2, o.width / 2];
+  for (const c of objets) {
+    const q = c.modele === 'credence' && Math.cos(capDe(c) - capDe(o)) > 0.99 ? chez(o, centre(c)) : null;
+    if (!q || Math.abs(q.z) > 0.1 || Math.abs(c.transform[13] - o.transform[13]) > 0.3) continue;
+    const [de, a2] = surSaLigne(o, c);
+    if (de <= a + 0.01) a = Math.max(a, a2);
+    else if (a2 >= b - 0.01) b = Math.min(b, de);
+  }
+  return b - a < 0.05 ? null : b - a > o.width - 0.01 ? o : raccourcie(o, [a, b]);
 }

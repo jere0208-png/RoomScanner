@@ -307,6 +307,8 @@ export function placeDeLaCopie(
   objets: readonly ObjectData[],
   /** Ce que la place doit encore avoir : sous les yeux, un mur derrière une étagère. */
   encore: (copie: ObjectData[]) => boolean = () => true,
+  /** Dos au mur : on glisse le long avant de chercher au large, sinon la copie s'en décolle de quelques centimètres. */
+  leLong = false,
 ): ObjectData[] | null {
   const tous = [table, ...chaises];
   const cap = capDe(table);
@@ -351,6 +353,7 @@ export function placeDeLaCopie(
     { x: -long.x * dx, z: -long.z * dx },
     { x: -long.z * dz, z: long.x * dz },
     { x: long.z * dz, z: -long.x * dz },
+    ...(leLong ? Array.from({ length: 400 }, (_, i) => ((i >> 1) + 1) * (i % 2 ? -0.05 : 0.05)).map((d) => ({ x: long.x * d, z: long.z * d })) : []),
     ...ailleurs.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)),
   ].find(tient);
   return place ? decalee(place) : null;

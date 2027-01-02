@@ -246,7 +246,7 @@ import {
 } from '../geometry/catalogue';
 import { appliquerLeReglage, aUneCredence, bornesDeLargeur, laTeinteCouvre, sansLesChoix, teteQuiReste } from '../geometry/reglagesDuMeuble';
 import { avecPrecision, precision } from '../geometry/precisions';
-import { A_DIRE, aHabiller, aLaTailleDuBain, bainDe, bainQuiAttend, compagnonsAvec, emmenerLesCompagnons, MAL_MIS, poserSurSonBain, sesCompagnons, suitUnBain, type LieuDuBain } from '../geometry/compagnons';
+import { A_DIRE, aHabiller, aLaTailleDuBain, autourDuLit, bainDe, bainQuiAttend, compagnonsAvec, copierLesCompagnons, credenceQuiManque, emmenerLesCompagnons, enFace, MAL_MIS, poserSurSonBain, saCredence, sesCompagnons, sonBain, suitUnBain, suivreSonBain, tenirASonBain, type LieuDuBain } from '../geometry/compagnons';
 import {
   COMMANDES_MURALES,
   FIXTURES,
@@ -271,7 +271,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSurQuoiIlDepasse, longueurInchangee, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -6254,6 +6254,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         }
       }
     }
+    // La porte qui écartait le tapis est partie, seule : il revient devant (voir `saPlaceVoulue`).
+    if (typeof partiel !== 'function' && partiel.openings && !partiel.objects && !partiel.walls && !retourEnCours) {
+      const st = get();
+      if (st.objects.some((o) => suitUnBain(o) && 'voulu' in o)) {
+        const { objects } = emmenerLesCompagnons(st.objects, st.objects, lieuDesBains({ ...st, openings: partiel.openings }), pointsPoses);
+        if (objects !== st.objects) partiel = { ...partiel, objects };
+      }
+    }
     /*
       UN APPAREIL DÉPLACÉ EMMÈNE SA PRISE — ici, à la porte de tous les gestes
       qui bougent un meuble (doigt, flèche, rotation, rangement), et dans la même
@@ -6984,7 +6992,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * PLUSIEURS MEUBLES D'UNE PIÈCE, D'UN BLOC : écarts gardés, à la place libre la plus
    * proche. Ce qui tient au mur doit en retrouver un. Null : la pièce n'a pas la place.
    */
-  const copierLeBloc = (siens: ObjectData[], vu: (o: ObjectData) => boolean): string[] | null => {
+  const copierLeBloc = (siens: ObjectData[], vu: (o: ObjectData) => boolean, encore: (copies: ObjectData[]) => boolean = () => true, leLong = false): string[] | null => {
     const st = get();
     const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === siens[0].roomId)) ?? st.niveauCourant);
     const contour = roomParts(jeu.walls, jeu.rooms).find((p) => p.roomId === roomOf(siens[0]))?.surface?.pts;
@@ -6998,11 +7006,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         if (auMur[i] && !murDeLObjet(jeu.walls, c)) return false;
         const [dx, dz] = [c.transform[12] - siens[i].transform[12], c.transform[14] - siens[i].transform[14]];
         return charges[i].every((o) => !st.objects.some((x) => seGenent(decale(o, dx, dz), x)));
-      });
+      }) && encore(copies);
     const placer = (vus: boolean) =>
-      placeDeLaCopie({ table: siens[0], chaises: siens.slice(1) }, jeu.walls, facesDesMurs(jeu.walls), contour, st.objects, (c) => tient(c, vus));
+      placeDeLaCopie({ table: siens[0], chaises: siens.slice(1) }, jeu.walls, facesDesMurs(jeu.walls), contour, st.objects, (c) => tient(c, vus), leLong);
     const copies = (placer(true) ?? placer(false))?.map((o) => double(o));
     if (!copies) return null;
+    siens.forEach((o, i) => {
+      // Le tapis de cette douche est à elle, même entre deux.
+      const bain = siens.findIndex((p) => p.id === bainDe(o, st.objects)?.id);
+      if (bain >= 0) tenirASonBain(copies[i], copies[bain]);
+    });
     copies.forEach((c, i) => ajouterLaCopie(siens[i], c, duMemeEtage(get(), siens[i]), sol));
     return copies.map((c) => c.id);
   };
@@ -7048,8 +7061,91 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     return null;
   };
 
-  /** LA COPIE D'UN MEUBLE, et ce qui vient avec lui. Null : la pièce n'a pas de place pour elle. */
+  /** Ce qui va avec ce meuble sans être posé dessus : sa paroi, son tapis, ses chevets, sa crédence. */
+  const ceQuiVaAvec = (o: ObjectData, etage: readonly ObjectData[]): ObjectData[] => [...sesCompagnons(o, etage), ...autourDuLit(o, etage), ...saCredence([o], etage)];
+  /** Ceux qu'une copie n'a pas pu prendre, le temps du geste : un seul mot pour tous. */
+  let restes: ObjectData[] = [];
+  const copieQuiLeDit = <T>(copier: () => T): T => {
+    restes = [];
+    const rendu = copier();
+    if (!essaiABlanc) direSansEux(restes);
+    return rendu;
+  };
+
+  /**
+   * UN MEUBLE SE COPIE AVEC CE QUI VA AVEC LUI — vote 90 : la douche venait sans paroi ni
+   * tapis, le lit sans ses chevets, quand une table amène ses chaises. Le bain et le meuble
+   * de cuisine se posent comme nus, puis chacun s'assoit ; un lit cherche d'abord une place
+   * au mur pour tout le monde. Ce qui ne tient nulle part ne se pose pas.
+   */
   const copierUnMeuble = (id: string, vu: (o: ObjectData) => boolean = () => true): string | null => {
+    const st = get();
+    const obj = st.objects.find((o) => o.id === id);
+    const siens = obj ? ceQuiVaAvec(obj, duMemeEtage(st, obj)) : [];
+    if (!obj || siens.length === 0) return copierNu(id, vu);
+    const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === obj.roomId)) ?? st.niveauCourant);
+    const [part, leSol, lieu] = [roomParts(jeu.walls, jeu.rooms).find((p) => p.roomId === roomOf(obj)), solSous(st, obj), lieuDesBains(st)];
+    const bains = new Set(sesCompagnons(obj, st.objects).map((o) => o.id));
+    /** À sa place dans la pièce : hors des murs, des portes, des autres meubles. */
+    const tient = (o: ObjectData, autres: readonly ObjectData[]) => {
+      const salle = part && pieceAMeubler(jeu, part, autres.filter((x) => roomOf(x) === roomOf(o)), leSol);
+      if (o.modele === 'credence') return !!murDeLObjet(jeu.walls, o) && !autres.some((x) => seGenent(o, x));
+      return !!salle && !jugerSurPlace(salle, meublePose(o, leSol)).some((d) => d.grave) && !autres.some((x) => seGenent(o, x));
+    };
+    const adosse = (o: ObjectData) => (castToWall({ x: o.transform[12], z: o.transform[14] }, { x: -o.transform[2], z: o.transform[0] }, jeu.walls) ?? 9) < o.depth / 2 + 0.25;
+    const auMur = adosse(obj);
+    /** Tous ensemble, à la même place les uns des autres. */
+    const tousEnsemble = () =>
+      copierLeBloc([obj, ...siens], vu, (copies) =>
+        (!auMur || adosse(copies[0])) &&
+        copies.every((c, i) => {
+          if (i === 0 || !bains.has(siens[i - 1].id)) return tient({ ...c, id: '' }, st.objects);
+          return lieu.gene({ ...c, id: '' }, copies[0], st.objects) < A_DIRE && sonBain(c, [...st.objects, { ...copies[0], id: '' }])?.id === '';
+        }),
+        auMur,
+      );
+    pushHistory(`copieGarnie:+${numeroNeuf('mb')}`);
+    const avant = suiteDuGeste;
+    suiteDuGeste = true;
+    try {
+      const auLit = bains.size === 0 && /^bed$/i.test(obj.category);
+      const dUnBloc = auLit ? tousEnsemble() : null;
+      if (dUnBloc) return dUnBloc[0];
+      const nue = copierNu(id, vu);
+      const q = nue && get().objects.find((o) => o.id === nue);
+      if (!q) return null;
+      const garnir = () => {
+        const { poses, sans } = copierLesCompagnons(obj, q, siens.filter((o) => bains.has(o.id)), get().objects, lieu, (o) => double(o));
+        if (poses.length > 0) set({ objects: [...get().objects, ...poses], dirty: true });
+        for (const o of siens.filter((x) => !bains.has(x.id))) {
+          const la = suivreSonBain(o, obj, q);
+          const voulues = o.modele === 'credence' ? [credenceQuiManque(la, st.objects)] : [la, enFace(la, q)];
+          // Une crédence court déjà derrière la copie : il ne lui manque rien.
+          if (voulues[0] === null) continue;
+          const place = voulues.find((c) => c && tient({ ...c, id: '' }, get().objects));
+          if (place) ajouterLaCopie(o, double(place), duMemeEtage(st, o), leSol);
+          else sans.push(o);
+        }
+        return sans;
+      };
+      const sans = garnir();
+      if (sans.length > 0 && !auLit) {
+        // À côté, l'un d'eux n'a pas la place : plus loin, ils l'ont peut-être tous.
+        const partiel = get().objects;
+        set({ objects: st.objects });
+        const ailleurs = tousEnsemble();
+        if (ailleurs) return ailleurs[0];
+        set({ objects: partiel });
+      }
+      restes.push(...sans);
+      return q.id;
+    } finally {
+      suiteDuGeste = avant;
+    }
+  };
+
+  /** LA COPIE D'UN MEUBLE, et ce qu'il porte. Null : la pièce n'a pas de place pour elle. */
+  const copierNu = (id: string, vu: (o: ObjectData) => boolean = () => true): string | null => {
     const st = get();
     const obj = st.objects.find((o) => o.id === id);
     if (!obj || !sontFinis(obj.transform[12], obj.transform[14])) return null;
@@ -7148,6 +7244,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         return copie.id;
       }
     }
+    if (tablee) restes.push(...tablee.chaises);
     const aCote = pas.find((p) => dansLaPiece(p) && libre(p) && vu(la(obj, p))) ?? pas.find((p) => dansLaPiece(p) && libre(p));
     pushHistory(cle);
     /** Ce que le rangement a rendu : ni dans un mur, ni sur un autre meuble. */
@@ -16734,11 +16831,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     placeRendue: null,
     oublierPlaceRendue: () => set({ placeRendue: null }),
 
-    dupliquerMeuble: sansTraceSiRien<Parameters<ScanState['dupliquerMeuble']>, string | null>((id, vu) => copierUnMeuble(id, vu)),
+    dupliquerMeuble: sansTraceSiRien<Parameters<ScanState['dupliquerMeuble']>, string | null>((id, vu) => copieQuiLeDit(() => copierUnMeuble(id, vu))),
 
-    dupliquerMeubles: sansTraceSiRien<Parameters<ScanState['dupliquerMeubles']>, string[]>((ids, vu = () => true) => {
+    dupliquerMeubles: sansTraceSiRien<Parameters<ScanState['dupliquerMeubles']>, string[]>((ids, vu = () => true) => copieQuiLeDit(() => {
       const st = get();
+      // Ce qui va avec un meuble choisi vient avec lui, choisi ou non ; la crédence, sur la longueur des meubles choisis.
       const choisis = new Set(ids.flatMap((id) => avecSesChaises(id, st.objects)));
+      const suivent = new Set(st.objects.filter((o) => choisis.has(o.id)).flatMap((o) => ceQuiVaAvec(o, duMemeEtage(st, o)).map((x) => x.id)).filter((id) => !choisis.has(id)));
+      const credences = saCredence(st.objects.filter((o) => choisis.has(o.id)), st.objects).filter((o) => suivent.has(o.id));
+      for (const id of suivent) choisis.add(id);
       const porteur = (o: ObjectData) => porteurDe(o, duMemeEtage(st, o), solSous(st, o));
       // La lampe d'un chevet choisi vient avec lui : choisie elle aussi, elle ne se copie pas deux fois.
       const vient = (o: ObjectData): boolean => {
@@ -16756,11 +16857,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const neufs: string[] = [];
         const seuls = chefs.filter((o) => !enBloc.includes(o)).map((o) => o.id);
         for (const roomId of new Set(enBloc.map((o) => o.roomId))) {
-          const siens = enBloc.filter((o) => o.roomId === roomId);
+          const siens = enBloc.filter((o) => o.roomId === roomId).map((o) => credences.find((c) => c.id === o.id) ?? o);
           const copies = siens.length > 1 ? copierLeBloc(siens, vu) : null;
           // Pas la place pour l'ensemble : chacun à côté du sien, une table avec ses chaises.
           if (copies) neufs.push(...copies);
-          else seuls.push(...sansLesChaises(siens.map((o) => o.id), st.objects));
+          else {
+            const suite = new Set(siens.flatMap((o) => ceQuiVaAvec(o, st.objects).map((x) => x.id)));
+            seuls.push(...sansLesChaises(siens.map((o) => o.id), st.objects).filter((id) => !suite.has(id)));
+          }
         }
         for (const id of seuls) {
           const copie = copierUnMeuble(id, vu);
@@ -16770,7 +16874,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       } finally {
         suiteDuGeste = avant;
       }
-    }),
+    })),
 
     /*
       REMPLACER UN MEUBLE — agent testeur MEUBLES : RoomPlan prend un frigo

@@ -387,7 +387,9 @@ it('au hasard', async () => {
       const seul = /^(tirer|fleche|groupe|tourner|cap|taille|bord|hauteur|remplacer|chambre)$/.test(quoi);
       // Nu d'abord : les mêmes murs, les mêmes voisins, sans les siens.
       let nu: number[] | null = null;
-      if (seul && ids.length > 0) {
+      // La copie a les siens (vote 90) : les nôtres ôtés, le rideau de l'autre reprend sa place, et la pièce n'est plus la même.
+      const unSeulGarni = avant.every((o) => !SUITE.includes(o.modele ?? '') || ids.includes(o.id));
+      if (seul && ids.length > 0 && unSeulGarni) {
         // Sous un autre nom : le quart de tour retient d'où il est parti.
         useScanStore.setState({ objects: avant.filter((o) => !ids.includes(o.id)).map((o) => (o.id === nom ? { ...o, id: 'nu' + gestes } : o)) });
         geste();
