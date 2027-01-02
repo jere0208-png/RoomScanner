@@ -149,6 +149,17 @@ export function lirePieceAVivre(plan: PlanAMeubler, roomId: string, garder = tru
   };
 }
 
+/**
+ * SUR QUELLE PIÈCE S'OUVRENT LES IDÉES : celle d'où l'on vient, sinon la première
+ * encore vide — c'est elle qu'on n'a pas meublée.
+ */
+export function pieceDesIdees(plan: PlanAMeubler, ids: readonly string[], dOu: string | null | undefined): string {
+  if (dOu && ids.includes(dOu)) return dOu;
+  const pieces = plan.parts.map((p) => ({ id: p.roomId, outline: p.surface?.pts }));
+  const vide = (id: string) => meublesDeLaPiece(plan.objects, { id, outline: pieces.find((p) => p.id === id)?.outline }, pieces).length === 0;
+  return ids.find(vide) ?? ids[0];
+}
+
 /** L'objet du plan, à la place que l'idée lui a trouvée. */
 export function objetDe(m: MeubleDIdee, roomId: string, sol: number, id: string): ObjectData {
   const item = catalogItem(m.cle)!;
