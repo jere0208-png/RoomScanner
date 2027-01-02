@@ -132,6 +132,17 @@ it('les deux suites signalées, et les dix-huit ordres essayés ce jour-là', ()
   expect(mal).toEqual([]);
 });
 
+it.each([
+  // Sur l'ancien code : le placard ouvrait dehors, 1,40 m de portes sur la façade.
+  [['Séjour', 'Cuisine', 'Chambre', 'Salle de bains', 'WC', 'Balcon', 'Placard']],
+  // Et ici, « Deux murs se superposent ».
+  [['Séjour', 'WC', 'Salle de bains', 'Buanderie', 'Chambre']],
+])('signalée ensuite : %s', (noms) => {
+  for (const plan of Object.keys(PLANS)) expect(jouer(plan, tuiles(...noms), true)).toEqual([]);
+  jouer('vierge', tuiles(...noms), false);
+  for (const r of st().rooms.filter((x) => estUnPlacard(x.name))) expect(motDeLaPiece(r.name, ceQuElleA(st(), r.id))).toBe('Placard posé');
+});
+
 it('sur un plan vierge, cent cinquante suites au hasard', () => controler('vierge', 150, false), 60000);
 it.each(['exemple', 'studio', 't2', 't3'])('ajoutées au logement tout prêt : %s', (plan) => controler(plan, 20, false));
 it.each(Object.keys(PLANS))('contre le mur touché, ou lâchées au doigt : %s', (plan) => controler(plan, 15, true));
