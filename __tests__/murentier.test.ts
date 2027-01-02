@@ -22,7 +22,11 @@ const piece = (nom: string) => st().rooms.find((r) => r.name === nom)!.id;
 /** Le plan du patron : l'exemple, et un WC collé sous le bureau. */
 const wcSousLeBureau = () => {
   st().ouvrirExemple();
+  // Sans le mobilier : devant le bureau, la porte du WC se chercherait une autre place le long de la façade.
+  const { objects } = st();
+  useScanStore.setState({ objects: [] });
   const wc = st().poserUnePiece(1.4, 1, 'WC', { doigt: { x: 0.8, z: 6.6 } })!;
+  useScanStore.setState({ objects });
   st().arreterPiece(wc);
   return wc;
 };

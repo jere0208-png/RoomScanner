@@ -80,7 +80,8 @@ const PAS = [[0.15, 0], [0, 0.15], [0.4, 0], [0, 0.4], [1, 0], [0, 1], [-0.15, 0
 it.each(Object.keys(LOGEMENTS))('%s : chaque pièce, treize tailles', (nom) => {
   LOGEMENTS[nom]();
   expect(seCotent().flatMap((r) => PAS.flatMap(([dx, dz]) => coter(nom, r.id, dx, dz)))).toEqual([]);
-  expect(bilan.vides + bilan.refus).toBe(0);
+  // Les toilettes du T3 à 0,66 m : leur porte de 0,73 n'y tient plus, et l'app le dit.
+  expect([bilan.vides, bilan.refus]).toEqual([0, nom === 't3' ? 1 : 0]);
 });
 
 /** De trois à sept pièces du tiroir ; rend le hasard où il en est. */

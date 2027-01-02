@@ -10,13 +10,13 @@
  * cotes du catalogue (`modelesOuvertures`).
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { butees, estGardeCorps, insidePoly, segLength, solDesMurs, type Pt, type WallSeg } from './floorplan';
+import { butees, estGardeCorps, insidePoly, pointOnSeg, segLength, solDesMurs, type Pt, type WallSeg } from './floorplan';
 import { perceeDans } from './apresLeGeste';
 import { estUnBalcon } from './gardecorps';
 import { ficheDe, type CleModele } from './modelesOuvertures';
 import type { RoomUse } from './nfc15100';
 import { battantsDesPortes, battantsSeCognent, battantSurUneBaie, dansLeBattant, meublesQuiBloquent, type Battant } from './passage';
-import { MONTANT, MUR_POUR_UNE_PORTE, placesLibres, rectangleLibre } from './placeDePiece';
+import { FACADE_LARGE, MONTANT, MUR_POUR_UNE_PORTE, peutDevenirPorteFenetre, placesLibres, PORTE_FENETRE_MIN, rectangleLibre, sePasse } from './placeDePiece';
 
 /** Du nu de l'angle au bord de la porte : le montant, et de quoi ouvrir à angle droit. */
 const DU_COIN = 0.1;
@@ -44,6 +44,8 @@ export interface BaiesAPoser {
   /** La porte d'entrée du logement, s'il n'en a pas encore : sa première vraie pièce la reçoit. */
   entree: Percement | null;
   fenetre: Percement | null;
+  /** Un balcon sans la place d'une porte-fenêtre entière : cette fenêtre, derrière lui, peut la devenir. */
+  aOuvrir: string | null;
   /** `porte` est celle qu'elle a déjà, à sa place : aucune autre n'est vraiment meilleure. */
   deja: boolean;
   /** Une fenêtre était attendue là (une chambre, oui ; des toilettes, non). */
@@ -73,14 +75,9 @@ const ON_RANGE_PAR: Record<RoomUse, number> = { circulation: 0, chambre: 0.5, se
 export const rangePar = (u: RoomUse): number => ON_RANGE_PAR[u];
 /** La façade de placard la plus étroite : un panneau. */
 export const FACADE_MIN = 0.6;
-/** Deux panneaux à l'aise (m) : en deçà, un bout de mur plus long vaut mieux. */
-const FACADE_LARGE = 1.2;
 export const passagePar = (u: RoomUse, versUnBalcon = false): number => (versUnBalcon ? ON_SORT_PAR : ON_PASSE_PAR)[u];
 
-/** Plus étroite qu'un passage, une porte-fenêtre n'en est pas une. */
-const PORTE_FENETRE_MIN = 0.7;
-/** On y passe : une porte, un passage libre, une porte-fenêtre ou une baie qui descend au sol. */
-export const sePasse = (o: WallSeg, sol: number): boolean => o.type !== 'window' || o.yCenter - o.height / 2 - sol < 0.15;
+export { sePasse };
 
 /** La fenêtre qui convient : aucune aux toilettes, ni dans une entrée ou un couloir. */
 export function fenetresPour(u: RoomUse, nom: string): CleModele[] {
@@ -175,7 +172,7 @@ const bornes = (w: WallSeg, d: number, l: number): [number, number] => {
 export function baiesDeLaPiece(plan: Plan, roomId: string, { deja }: { deja?: WallSeg } = {}): BaiesAPoser {
   const moi = plan.rooms.find((r) => r.id === roomId);
   const contour = plan.contours.get(roomId);
-  const rien: BaiesAPoser = { dejaUnPassage: false, porte: null, entree: null, fenetre: null, deja: false, veutUneFenetre: false };
+  const rien: BaiesAPoser = { dejaUnPassage: false, aOuvrir: null, porte: null, entree: null, fenetre: null, deja: false, veutUneFenetre: false };
   if (!moi?.wallIds || !contour || contour.length < 3) return rien;
   const miens = plan.walls.filter((w) => w.type === 'wall' && moi.wallIds!.includes(w.id) && !estGardeCorps(w));
   const voisineDe = (w: WallSeg) => plan.rooms.find((r) => r.id !== roomId && r.wallIds?.includes(w.id));
@@ -349,7 +346,19 @@ export function baiesDeLaPiece(plan: Plan, roomId: string, { deja }: { deja?: Wa
       if (fenetre) break;
     }
   }
-  return { dejaUnPassage, porte, entree, fenetre, deja: elleReste, veutUneFenetre: fenetres.length > 0 };
+  /*
+    LA FENÊTRE DEVIENT SA PORTE-FENÊTRE : entre deux fenêtres, il ne restait à percer que
+    soixante centimètres, et le balcon arrivait sans porte. La plus proche de son milieu.
+  */
+  const entiere = porte && segLength(plan.walls.find((w) => w.id === porte.mur)!) * (porte.ici[1] - porte.ici[0]) > ficheDe('portefenetre').largeur - 0.01;
+  const centre = { x: contour.reduce((s, p) => s + p.x, 0) / contour.length, z: contour.reduce((s, p) => s + p.z, 0) / contour.length };
+  const auMilieu = (o: WallSeg) => Math.hypot(milieu(o).x - centre.x, milieu(o).z - centre.z);
+  const aOuvrir = balcon && !deja && !dejaUnPassage && !entiere
+    ? (plan.openings
+        .filter((o) => peutDevenirPorteFenetre(o) && communs.some((w) => perceeDans(o, w, plan.walls) && pointOnSeg(o.a, w.a, w.b).dist < 0.15 && pointOnSeg(o.b, w.a, w.b).dist < 0.15))
+        .sort((v, w) => auMilieu(v) - auMilieu(w))[0]?.id ?? null)
+    : null;
+  return { dejaUnPassage, aOuvrir, porte, entree, fenetre, deja: elleReste, veutUneFenetre: fenetres.length > 0 };
 }
 
 const milieu = (w: WallSeg): Pt => ({ x: (w.a.x + w.b.x) / 2, z: (w.a.z + w.b.z) / 2 });

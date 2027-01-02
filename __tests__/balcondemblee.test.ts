@@ -158,7 +158,11 @@ describe('et toute sa vie', () => {
   });
 
   it('renommé « Bureau », il retrouve ses murs et une porte de chambre ; une porte choisie, elle, reste', () => {
-    const id = avecBalcon();
+    // Sans porte-fenêtre déjà là : celle du logement, un balcon la prend, et elle reste au logement.
+    st().reset();
+    st().commencerAuClavier();
+    st().poserUnePiece(5, 4, 'Séjour');
+    const id = st().poserUnePiece(4, 1.2, 'Balcon')!;
     st().setRoomName(id, 'Bureau');
     expect(murs(id).some(estGardeCorps)).toBe(false);
     expect(portesDe(id)).toContain('porte');
