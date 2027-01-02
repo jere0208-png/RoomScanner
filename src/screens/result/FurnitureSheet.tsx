@@ -1279,7 +1279,7 @@ export function FurnitureSheet({
                     onLampes!();
                   }}>
                   <View style={lampe.rang}>
-                    {quelquesLampes(lampes, ecran < 375 ? 3 : 4).map((l) => (
+                    {quelquesLampes(lampes, ecran < 390 ? 3 : 4).map((l) => (
                       <View key={l.id} style={[lampe.case, { backgroundColor: teinte.surfaceSunken }]}>
                         <VignetteLuminaire luminaire={luminaireDe({ modele: l.id, ...(l.long ? { taille: l.taille.min } : {}) }, l.points[0], { hauteur: 2.5 })} largeur={LAMPE} hauteur={LAMPE} devant />
                       </View>
