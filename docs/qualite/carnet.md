@@ -104,6 +104,15 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 - **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) et `COFFRES_LUS.poser` restent éteints.
 - Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`, `tour/refend-epais`, `tour/doublage`, `tour8/candidate`, `tour8/cuisine-vraie-2`, `tour8/mur-doute`, `tour8/recalage`, `tour8/coffre-du-mur`.
 
+### Idées fines, où reprendre (`tour8/idees-fines`, 02/01/2027)
+- **Idées de meubles** : rien devant une porte ou une porte-fenêtre (`gardeLesPassages`, `pieceAVivre`), télé loin des fenêtres (`aContreJour`) ; sans mur pour elle, l'idée s'en passe. À la main, la porte-fenêtre se couvre encore en dernier recours. Épreuve `ideeslibres` (`LOGEMENTS=`, `TABLEAU=1`).
+- **Tapis de bain couvert** (`tapisCaches`) : dessiné par-dessus, cerné de rouge en Édition, pris du premier coup.
+- **Remplacer une douche** (`leBainQuiTient`, `scanStore`) : tournée contre l'autre mur, sinon 1,60, 1,50 ou 1,40 m ; tout autre meuble qui mord le dit (`direSurQuoiIlDepasse`).
+- **Tuile en biais** (`prendLaPiece`) : prise dès 30°, avant dix points. Partie à plat puis remontée, la rangée garde le doigt : à regarder sur un vrai iPhone.
+- **Surface** : `arrondiM2` tranche les demi-centièmes vers le haut, partout. **« Quel meuble ? »** se ferme dès qu'on prend autre chose.
+- **Leçon** : pour accélérer le moteur de pose, comparer les idées à l'octet avant et après ; ce qui est posé ne bouge pas, son dessin se garde.
+- **À voter** : le tapis montré sur la douche ; une idée de séjour sans télé quand seul un mur à fenêtre lui fait face ; la baignoire raccourcie d'office.
+
 ### Créer juste, où reprendre (`tour8/creer-juste`, 02/01/2027)
 - **Fait** : une coordonnée devient une clé par `cleDuNombre`/`cleDuCoin` seulement (un zéro négatif ouvrait le contour) ; un balcon en est un dès sa création (`habillerLesBalcons`) ; un meuble qui ne tient pas n'est pas posé, et l'app le dit (`placeQuiReste`) ; lâché à moins de 25 cm d'un mur, il lui tourne le dos (`capAuLacher`) ; ce qui tient à un mur le suit dans tous les gestes (`geometry/suivreLeMur`), et le balcon recule avec la façade.
 - **Leçon** : une épreuve rouge parce que l'ancien code n'a pas la fonction, ou qui ne bouge rien, ne prouve rien. Lire le message, pas la couleur.
