@@ -24,12 +24,14 @@ const vitres = (m: PoseDeMeuble, monde = false): Boite[] => {
   const out: Boite[] = [];
   const [c, s] = monde ? [Math.cos(m.yaw), Math.sin(m.yaw)] : [1, 0];
   for (const q of g) {
-    // Une paroi : une boîte franche, vingt-quatre sommets.
-    expect(q.v.length % (24 * 8)).toBe(0);
-    for (let k = 0; k < q.v.length; k += 24 * 8) {
+    // Une paroi : ses deux grandes faces, huit sommets en pleine clarté. Ses chants, plus sombres, n'en sont pas une de plus.
+    const faces = Array.from({ length: q.v.length / 8 }, (_, k) => q.v.slice(k * 8, k * 8 + 8)).filter((p) => p[6] === 1);
+    expect(faces.length).toBeGreaterThan(0);
+    expect(faces.length % 8).toBe(0);
+    for (let k = 0; k < faces.length; k += 8) {
       const b = { x0: 9, x1: -9, z0: 9, z1: -9 };
-      for (let i = k; i < k + 24 * 8; i += 8) {
-        const [x, z] = [q.v[i], q.v[i + 2]];
+      for (const sommet of faces.slice(k, k + 8)) {
+        const [x, z] = [sommet[0], sommet[2]];
         const p = monde ? [m.cx + x * c - z * s, m.cz + x * s + z * c] : [x, z];
         b.x0 = Math.min(b.x0, p[0]);
         b.x1 = Math.max(b.x1, p[0]);
