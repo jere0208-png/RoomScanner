@@ -47,7 +47,8 @@ const feuille = (L: number, large: number, nom: string, plus: Partial<WallSeg> =
   const poche = contours(lignes.find((l) => l.endsWith(' f*'))!);
   const voiles: { fond: P[][]; decoupe: P[][] | null }[] = [];
   lignes.forEach((l, i) => {
-    if (!l.startsWith('q /GA8 gs [] 0 d 1 1 1 rg')) return;
+    // Le voile a la teinte du sol de sa pièce, toujours claire.
+    if (!/^q \/GA8 gs \[\] 0 d (?:1|0\.[89]\d*) (?:1|0\.[89]\d*) (?:1|0\.[89]\d*) rg/.test(l)) return;
     const avant = lignes[i - 1];
     voiles.push({ fond: contours(l), decoupe: avant.endsWith(' W* n') ? contours(avant) : null });
   });

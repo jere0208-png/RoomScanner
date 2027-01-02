@@ -25,6 +25,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import { buildScanPdf, FENETRE_PLAN } from '../src/export/pdf';
+import { pastelDeLaPiece } from '../src/ui/teintesDesPieces';
 import { appartementExemple } from '../src/data/exemple';
 import {
   SNAPSHOT_FIXTURES,
@@ -83,6 +84,13 @@ interface Mot {
 const RE_MOT =
   /BT \/F\d ([\d.-]+) Tf ([\d.-]+) ([\d.-]+) ([\d.-]+) rg ([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+) ([\d.-]+) Tm \(((?:[^()\\]|\\.)*)\) Tj ET/g;
 
+/** Le sol d'une pièce est un fond, pas de l'encre : sa teinte exacte, et rien d'autre de clair. */
+const SOLS_TEINTES = new Set(
+  ['Séjour', 'Chambre', 'Cuisine', 'Bureau', 'WC', 'Entrée', 'Balcon', ''].map((n) =>
+    [1, 3, 5].map((i) => Number((parseInt(pastelDeLaPiece(n, null).slice(i, i + 2), 16) / 255).toFixed(2))).join(' '),
+  ),
+);
+
 /**
  * L'IMPRIMANTE DU BANC : traits, aplats, fonds blancs, dans l'ordre du flux.
  * Rend la carte d'encre finale et les mots écrits.
@@ -112,7 +120,7 @@ function imprimer(page: string): { encre: Uint8Array; mots: Mot[] } {
   let largeur = 1;
   let chemins: { x: number; y: number }[][] = [];
   let courant: { x: number; y: number }[] | null = null;
-  const estBlanc = (c: number[]) => c.every((v) => v > 0.97);
+  const estBlanc = (c: number[]) => c.every((v) => v > 0.97) || SOLS_TEINTES.has(c.join(' '));
 
   const tracer = (couleur: number[]) => {
     const v = estBlanc(couleur) ? 0 : 1;
