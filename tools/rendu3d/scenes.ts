@@ -23,7 +23,7 @@ const FOND = mixHex('#8CC4F0', '#FFFFFF', 0.55);
 const options = (p: PlanPret, mur: string) => ({
   palette: { ...MAQUETTE, wallInside: mur, door: '#E0A040', window: '#8CC4F0', passage: '#4A7BD0' },
   colorOpenings: false, showSurfaces: true, showTextures: true, floors: {}, rooms: p.rooms, fixtures: p.fixtures, ceiling: p.ceiling,
-  matieres: matieresDesSols(p.rooms as never), plinthes: plinthesDesPieces(p.rooms as never), peintures: Object.fromEntries((p.rooms as { id: string; peinture?: string }[]).flatMap((r) => (r.peinture ? [[r.id, r.peinture]] : []))), sols: {}, accents: {},
+  matieres: matieresDesSols(p.rooms as never), plinthes: plinthesDesPieces(p.rooms as never), peintures: Object.fromEntries((p.rooms as { id: string; peinture?: string }[]).flatMap((r) => (r.peinture ? [[r.id, r.peinture]] : []))), sols: Object.fromEntries((p.rooms as { id: string; sol?: never }[]).flatMap((r) => (r.sol ? [[r.id, r.sol]] : []))), accents: {},
 });
 
 export function visite(p: PlanPret) {
@@ -56,7 +56,29 @@ function casDeLumiere(): PlanPret {
   for (const r of p.rooms as { name: string; peinture?: string }[]) r.peinture = peints[r.name];
   return p;
 }
-export const logement = (cle: string): PlanPret => (cle === 'exemple' ? appartementExemple() : cle === 'cas' ? casDeLumiere() : logementPret(cle as CleDeLogement));
+/**
+ * LES CAS DE L'EAU ET DU VERRE, en une ligne : une petite salle d'eau sans fenêtre, une grande salle de bains
+ * vitrée, une autre aux murs foncés sur sol de bois, et un séjour avec sa vitrine et ses tables de verre.
+ */
+function casDeLEau(): PlanPret {
+  const P = 3, n = 0.07;
+  const p = assembler({
+    walls: couperLesMurs([porteur(mur('n', 0, 0, 13.4, 0)), porteur(mur('e', 13.4, 0, 13.4, P)), porteur(mur('s', 13.4, P, 0, P)), porteur(mur('o', 0, P, 0, 0)), mur('c1', 1.9, 0, 1.9, P), mur('c2', 5.3, 0, 5.3, P), mur('c3', 8.7, 0, 8.7, P)]),
+    openings: [baie('f1', 'window', 3.2, 0, 4.2, 0, 1.15, 1.05), baie('f2', 'window', 6.6, 0, 7.6, 0, 1.15, 1.05), baie('f3', 'window', 10, 0, 12.2, 0, 2.2, 0),
+      baie('p1', 'door', 1.9, 2.05, 1.9, 2.78, 2.04), baie('p2', 'door', 5.3, 2.05, 5.3, 2.78, 2.04), baie('p3', 'door', 8.7, 2.05, 8.7, 2.78, 2.04)],
+    portes: {}, pieces: [{ nom: 'Salle d’eau', kind: 'bathroom' as never, ici: { x: 1, z: 1.5 } }, { nom: 'Salle de bains', kind: 'bathroom' as never, ici: { x: 3.6, z: 1.5 } }, { nom: 'Salle de bains 2', kind: 'bathroom' as never, ici: { x: 7, z: 1.5 } }, { nom: 'Séjour', kind: 'living' as never, ici: { x: 11, z: 1.5 } }],
+    objects: [
+      meuble('doucheAngle', 1.9 - 0.035 - 0.45, n + 0.45, 3), meuble('meubleVasque', n + 0.25, 1.15, 1), meuble('miroirLed', n + 0.02, 1.15, 1), meuble('wcSuspendu', n + 0.35, 2.1, 1), meuble('secheServiettes', 1.9 - 0.035 - 0.05, 1.5, 3),
+      meuble('doucheItalienne', 1.935 + 0.6, n + 0.45, 2), meuble('baignoire', 5.265 - 0.375, 0.94, 3), meuble('doubleVasque', 3.1, P - n - 0.25, 0), meuble('miroir', 3.1, P - n - 0.02, 0), meuble('wc', 1.935 + 0.35, 1.9, 1),
+      meuble('baignoire', 5.335 + 0.375, 0.94, 1), meuble('doucheAngle', 8.665 - 0.45, n + 0.45, 3), meuble('lavabo', 6.6, P - n - 0.225, 0), meuble('miroirRond', 6.6, P - n - 0.02, 0), meuble('wcSuspendu', 7.6, P - n - 0.35, 0), meuble('secheServiettes', 8.665 - 0.05, 1.5, 3),
+      meuble('vitrine', 9.5, P - n - 0.2, 0), { ...meuble('tableTreteaux', 10.9, 1.2), attributes: ['Plateau:verre'] }, meuble('tableBasseVerre', 12.6, 2.3),
+    ],
+    plafond: [[1, 1.5], [3.6, 1.5], [7, 1.5], [11, 1.5]].map(([x, z], k) => ({ id: `l${k}`, kind: 'dcl' as never, at: { x, z } })),
+  });
+  for (const r of p.rooms as { name: string; peinture?: string; sol?: object }[]) if (r.name === 'Salle de bains 2') { r.peinture = '#2F4A3E'; r.sol = { hex: '#B98F66', motif: 'parquet' }; }
+  return p;
+}
+export const logement = (cle: string): PlanPret => (cle === 'eau' ? casDeLEau() : cle === 'exemple' ? appartementExemple() : cle === 'cas' ? casDeLumiere() : logementPret(cle as CleDeLogement));
 export const articles = () => CATALOG_ITEMS.map((i) => ({ cle: i.key, nom: i.label, categorie: i.category, w: i.w, d: i.d, h: i.h, base: i.base ?? 0 }));
 
 /** L'article au milieu d'un mur de 5 m (ou de quoi le loger), la fenêtre à sa gauche. `carrele` : une pièce d'eau. */

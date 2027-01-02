@@ -38,7 +38,7 @@ it.each([
 ])('%s : le voile et le verre y suivent la même règle', (f) => {
   const s = lire(f);
   expect(s).toMatch(/step\(0\.985, \w+(\.\w+)?\)/);
-  expect(s).toContain('mix(0.32, 0.08, clair) + 0.45 * f + lueur');
+  expect(s).toContain('mix(mix(0.32, 0.02 + 0.035 * vert, clair), 0.80, tranche)');
 });
 
 it('l’ombre d’un canapé d’angle laisse libre le creux du L', () => {

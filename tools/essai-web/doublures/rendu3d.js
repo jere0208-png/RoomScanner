@@ -1,6 +1,6 @@
 /** Le rendu ACTUEL de l'iPhone, tel que réglé dans `RoomScanVisite.swift` : maquette à ombres douces, visite sans ombre. */
 import * as THREE from 'three';
-import { batirLaVisite, lumieresDeLaVisite } from './rendu-visite.js';
+import { batirLaVisite, lumieresDeLaVisite, matiereDuVerre } from './rendu-visite.js';
 const S = THREE.SRGBColorSpace; const pi = Math.PI; const rgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, S);
 export const RENDU = { perspective: true,
   cadrer(o, b, ortho, persp, choisir) { const k = b.width / Math.max(1, b.height), d = o[9], recul = o[10] || 0; const plat = recul <= 1; const cam = plat ? ortho : persp; const loin = plat ? 80 : recul;
@@ -44,7 +44,8 @@ export function construire(g, p, maquette, jour = null) {
     pose(G(pos, nor, null, uv), new THREE.MeshLambertMaterial(m ? { map: sol(m, [R, V, B]), side: THREE.DoubleSide } : { color: rgb(R, V, B), side: THREE.DoubleSide }), false); }
   const q = p.meubles || []; for (let k = 0; k + 8 <= q.length;) { const [brut, R, V, B, ru, me, nS, nI] = q.slice(k, k + 8); k += 8; const c = brut % 100; const pos = [], nor = [], uv = [], col = []; for (let i = 0; i < nS; i++) { const o = k + i * 8; pos.push(q[o], q[o + 1], q[o + 2]); nor.push(q[o + 3], q[o + 4], q[o + 5]); uv.push(...(c === 1 ? uvBois(q[o], q[o + 1], q[o + 2], q[o + 7]) : [q[o + 6], q[o + 7]])); const j = c === 9 ? 1 : Math.max(0, Math.min(3, q[o + 6])); col.push(j, j, j); } k += nS * 8; const idx = q.slice(k, k + nI); k += nI; const geom = G(pos, nor, col, uv, idx);
     if (c === 9) { if (!maquette) pose(geom, new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.16, depthWrite: false }), false, 5); continue; }
-    if (c === 3 || c === 6) { pose(geom, new THREE.MeshLambertMaterial({ color: rgb(R, V, B), transparent: true, opacity: c === 6 ? 0.25 : 0.5, side: THREE.DoubleSide, depthWrite: false }), false, 7); continue; }
+    if (c === 3) { pose(geom, matiereDuVerre(R, V, B), false, 6); continue; }
+    if (c === 6) { pose(geom, new THREE.MeshLambertMaterial({ color: rgb(R, V, B), transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }), false, 7); continue; }
     pose(geom, new THREE.MeshStandardMaterial({ ...(c === 1 ? { map: bois([R, V, B]) } : { color: rgb(R, V, B) }), vertexColors: true, roughness: Math.max(0.35, ru), metalness: me * 0.4, side: c === 4 ? THREE.DoubleSide : THREE.FrontSide })); }
 }
 export function lumieres(scene, r, groupe, maquette, fond, cuit = false, jardin = false) {

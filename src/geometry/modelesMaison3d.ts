@@ -57,6 +57,10 @@ import {
   type Commande,
   type Gabarit,
   type Matiere,
+  vitre,
+  TRANCHE,
+  colonneDeDouche,
+  grilleDeDouche,
 } from './modeles3d';
 
 type V3 = [number, number, number];
@@ -778,14 +782,11 @@ const baignoireDouche: Fabrique = (a, { W, D, H }, c) => {
   baignoire(a, { W, D, H: h }, { ...c, modele: 'baignoire' });
   const l = Math.min(0.85, W * 0.5);
   const [x0, x1, z] = [W / 2 - l, W / 2 - 0.004, -D / 2 + 0.035];
-  a.boite(x0 + 0.003, x1 - 0.021, h + 0.015, H - 0.004, z - 0.004, z + 0.004, 'verre', TEINTES.verre);
+  vitre(a, [x0 + 0.003, x1 - 0.021, h + 0.015, H - 0.004, z - 0.004, z + 0.004], ['gauche', 'haut']);
   a.boite(x1 - 0.02, x1, h, H, z - 0.012, z + 0.012, 'inox', TEINTES.inox);
   a.boite(x0, x1 - 0.02, h, h + 0.014, z - 0.01, z + 0.01, 'inox', TEINTES.inox);
   const [xc, zc] = [W / 2 - 0.03, D * 0.12];
-  a.tube([xc, h + 0.3, zc], [xc, H - 0.05, zc], 0.011, 0.011, 'chrome', TEINTES.chrome, { seg: 10 });
-  a.tube([xc, H - 0.05, zc], [xc - 0.3, H - 0.05, zc], 0.011, 0.011, 'chrome', TEINTES.chrome, { seg: 10 });
-  a.tour([[0, H - 0.075], [0.1, H - 0.075, true], [0.1, H - 0.063], [0, H - 0.055]], xc - 0.3, zc, 'chrome', TEINTES.chrome, { seg: 22 });
-  a.boite(xc - 0.03, xc + 0.02, h + 0.32, h + 0.37, zc - 0.09, zc + 0.09, 'chrome', TEINTES.chrome, { r: 0.01 });
+  a.avec(composer(deplacer(xc, 0, zc), tourner('y', Math.PI / 2)), () => colonneDeDouche(a, 0, 0, h + 0.38, H - 0.05, 0.3, 0.11));
 };
 
 /** LA DOUCHE D'ANGLE : un receveur en quart de rond, une paroi cintrée, une porte entrouverte. */
@@ -796,27 +797,28 @@ const doucheAngle: Fabrique = (a, g) => {
   const f = 0.28;
   const cintre = (e: number, t0 = 0, t1 = 1, n = 12) => arc(W / 2 - W * f, D / 2 - D * f, W * (1 - f) - e, D * (1 - f) - e, Math.PI * (1 + t0 / 2), Math.PI * (1 + t1 / 2), n);
   decoupe(a, [[W / 2, D / 2], [-W / 2, D / 2], ...cintre(0), [W / 2, -D / 2]], 0, h, 'pierre', TEINTES.receveur, { rond: true });
-  a.tour([[0, h + 0.0005], [0.055, h + 0.0005], [0.055, h + 0.0015], [0, h + 0.0015]], W * 0.1, D * 0.1, 'chrome', TEINTES.chrome, { seg: 18 });
-  const vitre = (e: number, t0: number, t1: number) => {
-    const l = cintre(e, t0, t1, 8);
-    a.nappe(l.map((p) => [p[0], p[1], p[0] - W * 0.2, p[1] - D * 0.2]), h, H - 0.02, 'verre', TEINTES.verre);
-    return l;
-  };
+  grilleDeDouche(a, [W * 0.1 - 0.06, W * 0.1 + 0.06, D * 0.1 - 0.06, D * 0.1 + 0.06], h);
+  const pan = (l: [number, number][], ton: number) => a.nappe(l.map((p) => [p[0], p[1], p[0] - W * 0.2, p[1] - D * 0.2, ton]), h, H - 0.02, 'verre', TEINTES.verre);
   // Les deux pans fixes, la porte qui a glissé derrière l'un d'eux : on entre au milieu.
-  for (const [e, t0, t1] of [[0.02, 0, 0.33], [0.02, 0.67, 1], [0.045, 0.02, 0.36]]) {
-    const l = vitre(e, t0, t1);
-    for (const p of [l[0], l[l.length - 1]]) a.tube([p[0], h, p[1]], [p[0], H - 0.02, p[1]], 0.007, 0.007, 'chrome', TEINTES.chrome, { seg: 6, bouts: 'aucun' });
+  // Chaque bout libre a son chant poli, vert ; un montant de chrome à chacun faisait une grille de barreaux qui scintillait.
+  const chant = Number(TRANCHE.split('*')[1]);
+  for (const [e, t0, t1, bord] of [[0.02, 0, 0.33, 1], [0.02, 0.67, 1, -1], [0.045, 0.02, 0.36, 1]]) {
+    pan(cintre(e, t0, t1, 7), 1);
+    const t = bord > 0 ? t1 : t0;
+    pan(cintre(e - 0.0005, t - 0.005, t + 0.005, 1), chant);
   }
-  a.boite(-W / 2 + 0.014, -W / 2 + 0.022, h, H - 0.02, D / 2 - D * f, D / 2 - 0.004, 'verre', TEINTES.verre);
-  a.boite(W / 2 - W * f, W / 2 - 0.004, h, H - 0.02, -D / 2 + 0.014, -D / 2 + 0.022, 'verre', TEINTES.verre);
+  // La poignée de la porte, une barre debout.
+  const [[px, pz]] = cintre(0.004, 0.3, 0.33, 1);
+  a.boite(px - 0.008, px + 0.008, 0.9, 1.25, pz - 0.008, pz + 0.008, 'inox', TEINTES.inox);
+  vitre(a, [-W / 2 + 0.014, -W / 2 + 0.022, h, H - 0.02, D / 2 - D * f, D / 2 - 0.004]);
+  vitre(a, [W / 2 - W * f, W / 2 - 0.004, h, H - 0.02, -D / 2 + 0.014, -D / 2 + 0.022]);
+  // Un profilé à chaque mur.
+  a.boite(-W / 2 + 0.008, -W / 2 + 0.028, h, H - 0.02, D / 2 - 0.02, D / 2, 'inox', TEINTES.inox, { sans: ['haut', 'bas', 'arriere'] });
+  a.boite(W / 2 - 0.02, W / 2, h, H - 0.02, -D / 2 + 0.008, -D / 2 + 0.028, 'inox', TEINTES.inox, { sans: ['haut', 'bas', 'droite'] });
   // Le rail du haut, d'un mur à l'autre.
   const rail: V3[] = [[-W / 2 + 0.02, H - 0.012, D / 2 - 0.004], ...cintre(0.02).map((p): V3 => [p[0], H - 0.012, p[1]]), [W / 2 - 0.004, H - 0.012, -D / 2 + 0.02]];
   for (let k = 0; k + 1 < rail.length; k++) a.tube(rail[k], rail[k + 1], 0.012, 0.012, 'inox', TEINTES.inox, { seg: 6, bouts: 'aucun' });
-  const [x, z] = [W * 0.18, D / 2 - 0.04];
-  a.tube([x, 0.95, z], [x, H - 0.1, z], 0.011, 0.011, 'chrome', TEINTES.chrome, { seg: 10 });
-  a.tube([x, H - 0.1, z], [x, H - 0.1, z - 0.26], 0.011, 0.011, 'chrome', TEINTES.chrome, { seg: 10 });
-  a.tour([[0, H - 0.125], [0.11, H - 0.125, true], [0.11, H - 0.112], [0, H - 0.105]], x, z - 0.26, 'chrome', TEINTES.chrome, { seg: 22 });
-  a.boite(x - 0.09, x + 0.09, 0.98, 1.04, z - 0.035, z + 0.03, 'chrome', TEINTES.chrome, { r: 0.012 });
+  colonneDeDouche(a, W * 0.18, D / 2 - 0.045, 1.02, H - 0.1, 0.28, 0.11);
 };
 
 /** LE LAVE-MAINS : un petit meuble au mur, sa cuve et son robinet sur le côté. */

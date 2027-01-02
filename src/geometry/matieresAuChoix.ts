@@ -34,7 +34,7 @@ export const PLATEAUX: MatiereAuChoix[] = [
   ...BOIS,
   { valeur: 'marbre', nom: 'Marbre clair', mat: 'pierre', hex: '#EDEAE3' },
   { valeur: 'pierrenoire', nom: 'Pierre noire', mat: 'pierre', hex: '#3B3D40' },
-  { valeur: 'verre', nom: 'Verre', mat: 'verre', hex: '#CFE3EA' },
+  { valeur: 'verre', nom: 'Verre', mat: 'verre', hex: '#D0E4DD' },
 ];
 
 /** Ce dont on fait un piètement ou un cadre fin. */

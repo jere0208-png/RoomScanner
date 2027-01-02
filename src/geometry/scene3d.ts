@@ -4790,11 +4790,13 @@ export function* sceneParEtapes(
     const revetus = poses.flatMap((m) => {
       const genre = estEncastre(m) ? genreRevetu(m) : null;
       if (!genre) return [];
-      // Assortie au sol quand il est carrelé, celui qu'on choisit dans « Décorer » compris, en plus clair.
+      // Assortie au sol quand il est carrelé, celui qu'on choisit dans « Décorer » compris, en plus clair. Dans une douche, d'un blanc
+      // chaud et franc : à mi-chemin d'un gris froid, ses carreaux se lisaient comme du ciment à côté d'un mur clair.
       const emprise = empriseAuSol(m);
       const centre = { x: (emprise[0].x + emprise[2].x) / 2, z: (emprise[0].z + emprise[2].z) / 2 };
       const sol = solsDesPieces.find((s) => s.matiere === 'carrelage' && pointInPolygon(centre, s.contour));
-      const teinte = mixHex(sol?.teinte ?? mixHex(pal.floor, '#E3E6E4', 0.6), '#E3E6E4', 0.5);
+      const [clair, part] = genre === 'eau' ? ['#F1EEE8', 0.62] : ['#E3E6E4', 0.5];
+      const teinte = mixHex(sol?.teinte ?? mixHex(pal.floor, clair, 0.6), clair, part);
       return [{ emprise, genre, haut: m.yb + m.height, teinte }];
     });
     const panneaux = facesDesRevetements({ ...bati, meubles: revetus });

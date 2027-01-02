@@ -2396,7 +2396,7 @@ export function meubleHaut(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
       a.boite(x0, x1, H - jeu - b, H - jeu, zF, zF + 0.019, matF, corps, { r: 0.002 });
       a.boite(x0, x0 + b, jeu + b, H - jeu - b, zF, zF + 0.019, matF, corps, { r: 0.002 });
       a.boite(x1 - b, x1, jeu + b, H - jeu - b, zF, zF + 0.019, matF, corps, { r: 0.002 });
-      a.boite(x0 + b, x1 - b, jeu + b, H - jeu - b, zF + 0.007, zF + 0.011, 'verre', TEINTES.verre);
+      vitre(a, [x0 + b, x1 - b, jeu + b, H - jeu - b, zF + 0.007, zF + 0.011]);
     }
     return;
   }
@@ -3529,6 +3529,76 @@ export function coinsDeCuve(a: Atelier, x0: number, x1: number, z0: number, z1: 
 }
 
 /**
+ * UNE VITRE : ses deux faces, et sa tranche polie, verte comme celle de tout verre épais. Sans elle, une
+ * paroi claire n'avait pas de bord : on ne savait pas où elle finissait. `libres` : les chants qu'aucun
+ * profilé ne cache. La tranche est la teinte du verre, plus sombre : elle part dans le même dessin.
+ */
+export function vitre(a: Atelier, [x0, x1, y0, y1, z0, z1]: [number, number, number, number, number, number], libres: ('gauche' | 'droite' | 'bas' | 'haut' | 'avant' | 'arriere')[] = [], filet = 0.006) {
+  const l = [x1 - x0, y1 - y0, z1 - z0];
+  const mince = l.indexOf(Math.min(...l));
+  const chants = COTES.flatMap((c, k) => (k === mince ? [] : c));
+  a.boite(x0, x1, y0, y1, z0, z1, 'verre', TEINTES.verre, { sans: chants });
+  const d = 0.0004;
+  for (const c of libres) {
+    const axe = COTES.findIndex((q) => q.includes(c));
+    const fin = COTES[axe][1] === c;
+    const b: [number, number][] = [[x0, x1], [y0, y1], [z0, z1]];
+    b[mince] = [b[mince][0] - d, b[mince][1] + d];
+    b[axe] = fin ? [b[axe][1] - filet, b[axe][1] + d] : [b[axe][0] - d, b[axe][0] + filet];
+    a.boite(b[0][0], b[0][1], b[1][0], b[1][1], b[2][0], b[2][1], 'verre', TRANCHE, { sans: [...chants.filter((q) => q !== c)] });
+  }
+}
+/** La tranche d'un verre (voir `vitre`, et `nuanceurVerreTeinte`, Swift). */
+export const TRANCHE = tonDe(TEINTES.verre, 0.56);
+
+/**
+ * LA COLONNE DE DOUCHE : la barre et son bras cintré, la pomme de tête, le mitigeur thermostatique en barre
+ * et ses deux boutons, la douchette sur son curseur et son flexible. Une barre nue, une brique de chrome
+ * au milieu : on n'y lisait pas une douche. `z` : l'axe de la barre ; le mur est derrière (+z).
+ */
+export function colonneDeDouche(a: Atelier, x: number, z: number, yM: number, yH: number, portee: number, R: number) {
+  const c = TEINTES.chrome;
+  tuyau(a, [[x, yM, z], [x, yH - 0.06, z], [x, yH - 0.018, z - 0.018], [x, yH, z - 0.06], [x, yH, z - portee]], 0.011, [1, 0, 0], 7);
+  a.tour([[0, yH - 0.024], [R, yH - 0.024, true], [R, yH - 0.014, true], [0, yH - 0.008]], x, z - portee, 'chrome', c, { seg: 20 });
+  // Le mitigeur : un fût couché, un bouton à chaque bout, l'ombre d'un joint entre les deux.
+  a.tube([x - 0.1, yM, z], [x + 0.1, yM, z], 0.02, 0.02, 'chrome', c, { seg: 8, bouts: 'aucun' });
+  for (const s of [-1, 1]) {
+    a.tube([x + s * 0.1, yM, z], [x + s * 0.103, yM, z], 0.018, 0.018, 'chrome', tonDe(c, 0.45), { seg: 8, bouts: 'aucun' });
+    a.tube([x + s * 0.103, yM, z], [x + s * 0.145, yM, z], 0.022, 0.021, 'chrome', c, { seg: 8, bouts: 'haut' });
+  }
+  // La douchette, sur son curseur ; son flexible pend en boucle jusqu'au mitigeur.
+  const yD = yM + (yH - yM) * 0.56;
+  const zD = z - 0.045;
+  a.tube([x, yD - 0.02, z], [x, yD - 0.02, zD], 0.014, 0.014, 'chrome', c, { seg: 6, bouts: 'aucun' });
+  a.tube([x, yD - 0.13, zD + 0.012], [x, yD + 0.03, zD - 0.022], 0.01, 0.013, 'chrome', c, { seg: 6, bouts: 'aucun' });
+  a.avec(composer(deplacer(x, yD + 0.055, zD - 0.032), tourner('x', -1.25)), () => a.tour([[0, -0.006, true], [0.043, -0.006, true], [0.046, 0.004, true], [0, 0.01]], 0, 0, 'chrome', c, { seg: 12 }));
+  tuyau(a, [[x, yD - 0.13, zD + 0.012], [x + 0.03, yD - 0.3, zD], [x + 0.085, yM - 0.05, zD], [x + 0.1, yM - 0.26, zD + 0.005], [x + 0.06, yM - 0.33, z], [x + 0.02, yM - 0.24, z], [x, yM - 0.02, z]], 0.007, [0, 0, 1], 5);
+}
+
+/**
+ * LE DESSUS D'UN RECEVEUR : quatre pans qui descendent vers la grille. Plat, avec une pastille claire au
+ * milieu, il se lisait comme une plaque de plastique. `grille` : carrée au centre, ou un caniveau.
+ */
+export function pansDuReceveur(a: Atelier, [x0, x1, z0, z1]: [number, number, number, number], [g0, g1, h0, h1]: [number, number, number, number], y: number, pente = 0.006) {
+  const P = TEINTES.receveur;
+  const yG = y - pente;
+  const q: [V3[], number][] = [
+    [[[x0, y, z0], [x1, y, z0], [g1, yG, h0], [g0, yG, h0]], 1],
+    [[[x1, y, z0], [x1, y, z1], [g1, yG, h1], [g1, yG, h0]], 0.95],
+    [[[x1, y, z1], [x0, y, z1], [g0, yG, h1], [g1, yG, h1]], 0.9],
+    [[[x0, y, z1], [x0, y, z0], [g0, yG, h0], [g0, yG, h1]], 0.97],
+  ];
+  for (const [pts, k] of q) a.polygone(pts, [0, 1, 0], 'pierre', tonDe(P, k));
+  grilleDeDouche(a, [g0, g1, h0, h1], yG);
+}
+/** La grille : une plaque de métal, et le jour noir qui la cerne. */
+export function grilleDeDouche(a: Atelier, [g0, g1, h0, h1]: [number, number, number, number], y: number) {
+  const plat = (e: number, yy: number, mat: Matiere, couleur: string) => a.polygone([[g0 + e, yy, h0 + e], [g1 - e, yy, h0 + e], [g1 - e, yy, h1 - e], [g0 + e, yy, h1 - e]], [0, 1, 0], mat, couleur);
+  plat(0, y + 0.0004, 'pierre', tonDe(TEINTES.receveur, 0.45));
+  plat(0.006, y + 0.001, 'chrome', tonDe(TEINTES.chrome, 0.62));
+}
+
+/**
  * LE MITIGEUR DE BAIN, au milieu du bout de la cuve, le bec au-dessus de l'eau.
  * Il tenait dans l'angle du bord, et son bec courait le long du rebord : l'eau
  * serait tombée par terre. `x` est l'axe du bord, le bec part vers −x.
@@ -3604,23 +3674,23 @@ function douche(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   const flanc = !plainPied && mur !== 'deux';
   const hR = plainPied ? 0.006 : 0.045;
   // Le receveur extra-plat, en pierre grise : sur un carrelage clair, un receveur blanc ne se voyait pas.
-  a.boite(-W / 2, W / 2, 0, hR, -D / 2, D / 2, 'pierre', TEINTES.receveur, { r: [0.01, 0.006, 0.01] });
-  a.tour([[0, hR + 0.0005], [0.06, hR + 0.0005], [0.06, hR + 0.0015], [0, hR + 0.0015]], 0, 0, 'chrome', TEINTES.chrome, { seg: 20 });
-  // Deux parois de verre, l'avant et le flanc gauche, cerclées de chrome ; à l'italienne, l'avant seul.
+  a.boite(-W / 2, W / 2, 0, hR, -D / 2, D / 2, 'pierre', TEINTES.receveur, { sans: ['haut', 'bas'] });
+  // De plain-pied, l'eau part dans un caniveau, au pied du mur ; sinon, dans une grille carrée.
+  pansDuReceveur(a, [-W / 2, W / 2, -D / 2, D / 2], plainPied ? [-W * 0.32, W * 0.32, D / 2 - 0.15, D / 2 - 0.08] : [-0.06, 0.06, -0.06, 0.06], hR, plainPied ? 0.0006 : 0.006);
+  /*
+    LES PAROIS. Plus de cadre tout autour : un profilé au mur, le chant poli, et la barre qui tient le haut du
+    verre, du mur du fond à son bout libre — ce qui se pose aujourd'hui. Sur un receveur, deux vitres se
+    rejoignent à l'angle sur un profilé ; à l'italienne, l'avant seul.
+  */
   const hV = H - 0.05;
   const xV = W / 2 - Math.min(0.5, W * 0.45);
-  a.boite(-W / 2 + 0.01, xV, hR, hV, -D / 2 + 0.005, -D / 2 + 0.013, 'verre', TEINTES.verre);
-  if (flanc) a.boite(-W / 2 + 0.005, -W / 2 + 0.013, hR, hV, -D / 2 + 0.013, D / 2 - 0.01, 'verre', TEINTES.verre);
-  a.tube([-W / 2 + 0.01, hV, -D / 2 + 0.009], [xV, hV, -D / 2 + 0.009], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
-  if (flanc) a.tube([-W / 2 + 0.009, hV, -D / 2 + 0.013], [-W / 2 + 0.009, hV, D / 2 - 0.01], 0.008, 0.008, 'chrome', TEINTES.chrome, { seg: 8 });
-  a.tube([-W / 2 + 0.009, hR, -D / 2 + 0.009], [-W / 2 + 0.009, hV, -D / 2 + 0.009], 0.009, 0.009, 'chrome', TEINTES.chrome, { seg: 8 });
-  // La colonne : barre, bras, pomme de tête, mitigeur.
-  const xc = (xV - W / 2) / 2;
-  const zc = D / 2 - 0.04;
-  a.tube([xc, 0.95, zc], [xc, H - 0.12, zc], 0.011, 0.011, 'chrome', TEINTES.chrome, { seg: 12 });
-  a.tube([xc, H - 0.12, zc], [xc, H - 0.12, zc - 0.32], 0.011, 0.011, 'chrome', TEINTES.chrome, { seg: 12 });
-  a.tour([[0, H - 0.135], [0.12, H - 0.135, true], [0.12, H - 0.122], [0, H - 0.115]], xc, zc - 0.32, 'chrome', TEINTES.chrome, { seg: 24 });
-  a.boite(xc - 0.09, xc + 0.09, 0.98, 1.04, zc - 0.035, zc + 0.03, 'chrome', TEINTES.chrome, { r: 0.012, seg: 1 });
+  const c1 = TEINTES.chrome;
+  vitre(a, [-W / 2 + 0.01, xV, hR, hV, -D / 2 + 0.005, -D / 2 + 0.013], ['droite', 'haut']);
+  if (flanc) vitre(a, [-W / 2 + 0.005, -W / 2 + 0.013, hR, hV, -D / 2 + 0.013, D / 2 - 0.01], ['haut']);
+  a.boite(-W / 2, -W / 2 + 0.018, hR, hV + 0.003, -D / 2, -D / 2 + 0.018, 'chrome', c1, { sans: ['bas'] });
+  if (flanc) a.boite(-W / 2, -W / 2 + 0.018, hR, hV + 0.003, D / 2 - 0.016, D / 2, 'chrome', c1, { sans: ['bas', 'arriere'] });
+  a.tube([xV - 0.05, hV - 0.006, -D / 2], [xV - 0.05, hV - 0.006, D / 2], 0.009, 0.009, 'chrome', c1, { seg: 7, bouts: 'bas' });
+  colonneDeDouche(a, (xV - W / 2) / 2, D / 2 - 0.045, 1.02, H - 0.11, 0.32, 0.12);
 }
 
 /*
@@ -4022,8 +4092,18 @@ export function radiateur(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
     }
     let y = 0.05;
     while (y < H - 0.03) {
-      a.tube([-W / 2 + r, y, zc], [W / 2 - r, y, zc], r * 0.6, r * 0.6, 'laque', blanc, { seg: 8, bouts: 'aucun' });
+      a.tube([-W / 2 + r, y, zc], [W / 2 - r, y, zc], r * 0.6, r * 0.6, 'laque', blanc, { seg: 6, bouts: 'aucun' });
       y += y < H * 0.45 ? 0.05 : 0.075;
+    }
+    // Une serviette pliée sur un barreau : c'est elle qui dit à quoi il sert. Le blanc du radiateur, donc pas un dessin de plus.
+    if (H > 0.7 && W > 0.35) {
+      const blancDuLinge = c.teinte ? TEINTES.laque : blanc;
+      const l = W * 0.28;
+      const yS = H * 0.86;
+      const e = r * 0.6 + 0.002;
+      a.boite(-l, l, yS - 0.42, yS + 0.014, zc - e - 0.016, zc - e, 'laque', blancDuLinge, { r: [0.006, 0.012, 0.007], sans: ['bas'] });
+      a.boite(-l + 0.004, l - 0.004, yS - 0.34, yS - 0.3, zc - e - 0.0172, zc - e - 0.01, 'laque', tonDe(blancDuLinge, 0.9), { sans: ['haut', 'bas', 'arriere'] });
+      a.boite(-l, l, yS - 0.3, yS + 0.012, zc - e, zc + e + 0.012, 'laque', tonDe(blancDuLinge, 0.9), { sans: ['bas', 'avant'] });
     }
     return;
   }
