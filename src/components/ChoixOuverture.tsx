@@ -9,6 +9,10 @@
  * et se referme une fois : on a vu ce qu'on prend. C'est le bouton du bas qui
  * la pose — on peut donc en essayer trois sans percer trois fois le mur.
  *
+ * CHANGER, LUI, SE FAIT AU TOUCHER (02/01/2027) : la porte est déjà là, le
+ * modèle touché prend sa place et la feuille s'en va ; « Changer pour : … »
+ * redemandait ce qu'on venait de dire. « Annuler » rend l'ancienne.
+ *
  * La liste, les noms et les cotes viennent de `modelesOuvertures` : ce qu'on
  * lit ici est ce qui sera posé.
  */
@@ -137,10 +141,18 @@ export function ChoixOuverture({
     jeu.setValue(0);
   }, [visible, actuel, jeu]);
 
+  const rappels = useRef({ onClose, onChoisir, actuel });
+  rappels.current = { onClose, onChoisir, actuel };
   const toucher = useCallback(
     (cle: CleModele) => {
       haptic('leger');
       setChoisi(cle);
+      const { actuel: enPlace, onClose: fermer } = rappels.current;
+      if (enPlace !== null) {
+        // Un second appui pendant que la feuille descend ne change pas deux fois.
+        attente.current = cle === enPlace ? null : () => rappels.current.onChoisir(cle);
+        return fermer();
+      }
       jeu.stopAnimation();
       jeu.setValue(0);
       if (reduireLesAnimations()) return;
@@ -156,7 +168,6 @@ export function ChoixOuverture({
   const largeur = Math.floor((dispo - ECART * (colonnes - 1)) / colonnes);
   const changer = actuel !== null;
   const fiche = choisi ? ficheDe(choisi) : null;
-  const inchange = changer && choisi === actuel;
   const montrees = SECTIONS.filter((x) => (porteNeuve ? x.famille === 'portes' : famille === null || x.famille === famille));
 
   return (
@@ -216,18 +227,20 @@ export function ChoixOuverture({
           </View>
         ))}
       </ScrollView>
-      <View style={s.pied}>
-        <Bouton
-          label={!fiche ? 'Choisissez un modèle' : changer ? 'Changer' : 'Ajouter'}
-          accessibilityLabel={!fiche ? 'Choisissez un modèle' : `${changer ? 'Changer pour' : 'Ajouter'} : ${fiche.nomLong}`}
-          disabled={!fiche || inchange}
-          onPress={() => {
-            if (!fiche || inchange) return;
-            attente.current = () => onChoisir(fiche.cle);
-            onClose();
-          }}
-        />
-      </View>
+      {!changer && (
+        <View style={s.pied}>
+          <Bouton
+            label={fiche ? 'Ajouter' : 'Choisissez un modèle'}
+            accessibilityLabel={fiche ? `Ajouter : ${fiche.nomLong}` : 'Choisissez un modèle'}
+            disabled={!fiche}
+            onPress={() => {
+              if (!fiche) return;
+              attente.current = () => onChoisir(fiche.cle);
+              onClose();
+            }}
+          />
+        </View>
+      )}
     </SheetShell>
   );
 }

@@ -4675,7 +4675,7 @@ export function* sceneParEtapes(
     const boutRange = rangeVersB ? p.seg.b : p.seg.a;
     const versT = (boutRange.x - centre.x) * u.x + (boutRange.z - centre.z) * u.z > 0 ? 1 : -1;
     /** `versT` : le bord vers lequel ce panneau se range. À deux, chacun a la moitié de la baie. */
-    const libre = glisse(p.seg) ? placeDuPanneau({ ...p.seg, a: A, b: B }, walls, openings) : { a: 0, b: 0 };
+    const libre = glisse(p.seg) ? placeDuPanneau({ ...p.seg, a: A, b: B }, walls, openings, { x: n.x * sens, z: n.z * sens }) : { a: 0, b: 0 };
     const placeVers = (versT: 1 | -1): number => (versT > 0 ? libre.b : libre.a);
     /*
       DANS LA VISITE, ELLE LAISSE TOUJOURS PASSER — sans assez de mur, elle

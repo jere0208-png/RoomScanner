@@ -142,7 +142,7 @@ const porte = st().openings.find((o) => o.id === quoi.entree)!;
           vu.changees++;
           if (obtenue < f.largeur - 0.01) vu.bridees++;
           if (modeleDe(o, 0) !== f.cle && niveauDe(o) === 0) mal.push(`${cas} : ${f.cle} → ${modeleDe(o, 0)}`);
-          if (Math.abs(segLength(o) - obtenue) > 1e-6 || obtenue < 0.7) mal.push(`${cas} : ${f.cle} à ${obtenue.toFixed(2)}`);
+          if (Math.abs(segLength(o) - obtenue) > 1e-6 || obtenue < (st().adaptee?.id === o.id ? 0.63 - 1e-6 : 0.7)) mal.push(`${cas} : ${f.cle} à ${obtenue.toFixed(2)}`);
           if (neuve && defaut(o.id)) mal.push(`${cas} : ${f.cle} ${defaut(o.id)}`);
         }
       }

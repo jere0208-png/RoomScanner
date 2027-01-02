@@ -93,10 +93,12 @@ import {
   hauteurMaxDe,
   largeurMaxDe,
   largeursPossibles,
+  conseilDeLaPorte,
   largeursProposees,
+  MOT_DEHORS,
+  piecesOuvertes,
   motDeLaPlace,
   motDuDeplacement,
-  motDuLogement,
   motDuMaximum,
   ouvertureMesuree,
   placeDeLaPose,
@@ -3646,7 +3648,7 @@ export function ResultScreen() {
       numeric: true,
       /* Les cotes du commerce, à toucher plutôt qu'à taper — et celles de
          SON modèle : une porte double ne fait pas 63. */
-      choix: large ? pastillesDeLargeur(largeursProposees(o, walls, openings, courantes)) : pastilles(choix, 'cm'),
+      choix: large ? pastillesDeLargeur(largeursProposees(o, walls, openings, courantes, rooms)) : pastilles(choix, 'cm'),
       verifier: verifierCentimetres(large ? 'Largeur' : 'Hauteur', BORNES_MENUISERIE.min, BORNES_MENUISERIE.max),
       onSubmit: (t) => {
         const v = lireCentimetres(t);
@@ -3659,22 +3661,47 @@ export function ResultScreen() {
   };
 
   /**
-   * CE QUE LE MUR N'A PAS PERMIS, DIT EN CLAIR — relevé du patron : il
-   * demandait plus large, rien ne bougeait, et l'app se taisait. Une porte qui
-   * glisse sans la place de se ranger est posée quand même : on propose celle
-   * qui bat.
+   * CE QUE LE MUR N'A PAS PERMIS, ET CE QUE L'APP A ADAPTÉ, DITS EN CLAIR —
+   * relevé du patron : il demandait plus large, rien ne bougeait, et l'app se
+   * taisait. Une porte qui glisse se range d'elle-même ; quand le mur ne le
+   * permet nulle part, on propose ce qui marche ici, d'un appui.
    */
-  const direLaPlace = (id: string, mot: string | null) => {
+  /** `neuve` : son modèle vient de changer, et l'on dit aussi ce que ce mur demande (porteur, façade) ; une fois, pas à chaque geste. */
+  const direLaPlace = (id: string, mot: string | null, cible?: Pt, neuve = false) => {
     const st = useScanStore.getState();
     const o = st.openings.find((x) => x.id === id);
-    if (mot) return astuce(mot, { icone: 'ouvertures', famille: 'place' });
-    const logement = o ? motDuLogement(o, st.walls, st.openings) : null;
-    if (!logement) return;
-    astuce(logement, {
-      icone: 'ouvertures',
-      famille: 'place',
-      action: { label: 'Porte qui bat', faire: () => useScanStore.getState().setModeleOuverture(id, aDeuxVantaux(o!) ? 'double' : 'porte') },
-    });
+    const { adaptee } = st;
+    if (adaptee) useScanStore.setState({ adaptee: null });
+    // Ce qu'on disait du geste d'avant ne vaut plus ; « Annulé : … » remplace aussi ces mots-ci (« La mettre là » restait, la porte revenue).
+    useAstuce.getState().retirer('historique');
+    const dire = (quoi: string, action?: { label: string; faire: () => void }) => astuce(quoi, { icone: 'ouvertures', famille: 'historique', ...(action ? { action } : {}) });
+    if (mot === MOT_DEHORS && cible)
+      return dire(mot, {
+        label: 'La mettre là',
+        faire: () => {
+          const suite = useScanStore.getState().deplacerOuverture(id, cible, true);
+          direLaPlace(id, suite);
+        },
+      });
+    if (adaptee?.id === id) return dire(adaptee.mot, adaptee.rienDeFait ? undefined : { label: 'Annuler', faire: () => useScanStore.getState().undo() });
+    if (mot) return dire(mot);
+    const conseil = o ? conseilDeLaPorte(o, st.walls, st.openings, st.rooms) : null;
+    if (!o || !conseil || !(neuve || conseil.manque)) return;
+    const { modele, epaissir } = conseil;
+    dire(
+      conseil.mot,
+      epaissir
+        ? { label: 'Épaissir le mur', faire: () => useScanStore.getState().epaissirPourLeCaisson(epaissir) }
+        : modele
+          ? {
+              label: modele === 'coulissante' ? 'Coulissante' : 'Porte qui bat',
+              faire: () => {
+                useScanStore.getState().setModeleOuverture(id, modele);
+                direLaPlace(id, null, undefined, true);
+              },
+            }
+          : undefined,
+    );
   };
 
   /**
@@ -5602,6 +5629,7 @@ export function ResultScreen() {
     const retourner = (quoi: 'pivot' | 'sens') => () => {
       useScanStore.getState().flipBattant(o.id, quoi);
       haptic('succes');
+      direLaPlace(o.id, null);
     };
     return [
       // À deux vantaux, chacun a son côté : rien à choisir.
@@ -8781,7 +8809,7 @@ export function ResultScreen() {
                       onPress: () => {
                         setModeleOuverture(selectedOpening.id, glisse(selectedOpening) ? 'double' : 'coulissante');
                         haptic('leger');
-                        direLaPlace(selectedOpening.id, null);
+                        direLaPlace(selectedOpening.id, null, undefined, true);
                       },
                     },
                   ]
@@ -9016,9 +9044,14 @@ export function ResultScreen() {
                 ghost: true,
                 danger: true,
                 onPress: () => {
+                  const avant = piecesOuvertes(walls, openings, rooms);
                   removeOpening(selectedOpening.id);
                   setSelectedOpeningId(null);
                   haptic('succes');
+                  // Une pièce où l'on n'entre plus : on la retire quand même, et on le dit.
+                  const reste = piecesOuvertes(walls, useScanStore.getState().openings, rooms);
+                  const perdue = rooms.find((p) => avant.has(p.id) && !reste.has(p.id));
+                  if (perdue) astuce(`${perdue.name || 'La pièce'} : plus aucune porte.`, { icone: 'ouvertures', famille: 'historique', action: { label: 'La remettre', faire: () => useScanStore.getState().undo() } });
                 },
               },
             ]}
@@ -10014,7 +10047,7 @@ export function ResultScreen() {
           if (!id) return;
           setModeleOuverture(id, modele);
           haptic('succes');
-          direLaPlace(id, null);
+          direLaPlace(id, null, undefined, true);
         }}
       />
       <ChoixOuverture
@@ -10024,13 +10057,26 @@ export function ResultScreen() {
         onClose={() => setChoixPorte(false)}
         onChoisir={(modele) => {
           if (!porteAChanger) return;
-          const obtenue = useScanStore.getState().choisirLaPorte(porteAChanger.id, modele);
+          const { id } = porteAChanger;
+          const obtenue = useScanStore.getState().choisirLaPorte(id, modele);
           const f = ficheDe(modele);
-          // Un mur trop court : on ne rabote pas en silence.
-          if (obtenue !== null && obtenue < f.largeur - 0.01)
-            astuce(`${f.nomLong} en ${obtenue.toFixed(2).replace('.', ',')} m : pas plus de place sur ce mur.`, { icone: 'ouvertures', famille: 'piece' });
-          else direLaPlace(porteAChanger.id, null);
           haptic('succes');
+          // Ce qu'elle a dû changer se dit d'abord, avec ce qui marche ; un mur trop court, on ne rabote pas en silence.
+          const st = useScanStore.getState();
+          const elle = st.openings.find((x) => x.id === id);
+          if (st.adaptee || (elle && conseilDeLaPorte(elle, st.walls, st.openings, st.rooms))) return direLaPlace(id, null, undefined, true);
+          const courte = obtenue !== null && obtenue < f.largeur - 0.01;
+          astuce(courte ? `${f.nomLong} en ${obtenue.toFixed(2).replace('.', ',')} m : pas plus de place sur ce mur.` : f.nomLong, {
+            icone: 'ouvertures',
+            famille: 'piece',
+            action: {
+              label: 'Changer',
+              faire: () => {
+                setPorteAChanger({ id, modele });
+                setChoixPorte(true);
+              },
+            },
+          });
         }}
       />
       <ChoixOuverture
@@ -10089,7 +10135,7 @@ export function ResultScreen() {
           setCoteOuverture(null);
           setApercuMur(null);
         }}
-        onGardee={(id) => direLaPlace(id, null)}
+        onGardee={(id) => direLaPlace(id, null, undefined, true)}
         onApercu={(saisie: SaisieOuverture | null) => {
           const o = openings.find((x) => x.id === coteOuverture);
           const cote = o && saisie ? ouvertureMesuree(o, walls, openings, saisie) : null;

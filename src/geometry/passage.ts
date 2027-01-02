@@ -98,6 +98,11 @@ function quartDeCercle(b: Battant, pas = 8): Pt[] {
   return pts;
 }
 
+/** Deux vantaux qui se cognent : leurs quarts de cercle se chevauchent. */
+export const battantsSeCognent = (x: Battant, y: Battant): boolean => chevauchent(quartDeCercle(x), quartDeCercle(y));
+/** Ce vantail, ouvert, couvre-t-il cette autre ouverture ? `p`, `q` : ses deux bords. */
+export const battantSurUneBaie = (x: Battant, p: Pt, q: Pt): boolean => chevauchent(quartDeCercle(x), [p, q]);
+
 /** L'emprise au sol d'un meuble, rognée d'un jeu de deux centimètres. */
 function emprise(o: ObjectData, jeu = 0.02): Pt[] {
   const t = o.transform;

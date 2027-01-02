@@ -9,6 +9,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 import { useScanStore } from '../src/store/scanStore';
 import { insidePoly, niveauDe, roomParts, segLength, type Pt, type WallSeg } from '../src/geometry/floorplan';
+import { DEHORS, piecesOuvertes } from '../src/geometry/placeDesOuvertures';
 import { perceeDans } from '../src/geometry/apresLeGeste';
 import { battantsDesPortes, dansLeBattant } from '../src/geometry/passage';
 import { ceQuElleA, motDeLaPiece } from '../src/ui/motDeLaPiece';
@@ -130,7 +131,7 @@ it('cas 1 : aucune place, elle se pose à côté sans rien recouvrir, sa porte d
   expect(baiesDe('Chambre').map((o) => o.type).sort()).toEqual(['door', 'window']);
 });
 
-it('cas 1 bis : glissée ailleurs, sa porte et sa fenêtre la suivent ; une porte retouchée reste où on l’a mise', () => {
+it('cas 1 bis : glissée ailleurs, sa porte et sa fenêtre la suivent ; sa teinte aussi ; réglée à la main, elle reste où on l’a mise', () => {
   st().poserUnePiece(5, 4, 'Séjour');
   st().poserUnePiece(3.4, 3, 'Chambre', { doigt: { x: 7, z: 1.5 } });
   expect(cadre('Chambre').x0).toBeGreaterThan(4);
@@ -141,14 +142,23 @@ it('cas 1 bis : glissée ailleurs, sa porte et sa fenêtre la suivent ; une port
   st().moveRoom(piece('Chambre').id, s.x0 - c.x0, s.z1 + 0.1 - c.z0, true);
   expect(communs('Chambre', 'Séjour')).toHaveLength(1);
   expect(baiesDe('Chambre').map((o) => o.type).sort()).toEqual(['door', 'window']);
-  // Celles du Séjour n'ont pas bougé : sa porte sert maintenant aux deux.
-  expect(st().openings.filter((o) => o.type === 'door')).toHaveLength(1);
+  // Celles du Séjour n'ont pas bougé ; aucune pièce sans accès, et l'on entre encore dans le logement.
+  const plan = () => [...piecesOuvertes(st().walls, st().openings, st().rooms)];
+  expect(plan()).toEqual(expect.arrayContaining([DEHORS, piece('Chambre').id, piece('Séjour').id]));
   const porte = baiesDe('Chambre').find((o) => o.type === 'door')!;
   st().setTeintePorte(porte.id, '#112233');
   const c2 = cadre('Chambre');
   st().moveRoom(piece('Chambre').id, s.x1 + 0.1 - c2.x0, s.z0 - c2.z0, true);
-  expect(st().openings.find((o) => o.id === porte.id)!.teintePorte).toBe('#112233');
+  // Peinte, c'est encore la sienne : elle suit, avec sa teinte.
+  expect(baiesDe('Chambre').find((o) => o.id === porte.id)!.teintePorte).toBe('#112233');
   expect(mot('Chambre')).toBe('Chambre posée');
+  // Retournée à la main : la pièce repart, elle ne se refait plus.
+  st().flipBattant(porte.id, 'pivot');
+  const { pivot } = st().openings.find((o) => o.id === porte.id)!;
+  const c3 = cadre('Chambre');
+  st().moveRoom(piece('Chambre').id, 0, 0.4, true);
+  expect(cadre('Chambre').z0).not.toBeCloseTo(c3.z0, 2);
+  expect(st().openings.find((o) => o.id === porte.id)?.pivot).toBe(pivot);
 });
 
 it('cas 2 : le mur à fenêtre est évité ; une porte qui attend sert de porte, on n’en perce pas une seconde', () => {

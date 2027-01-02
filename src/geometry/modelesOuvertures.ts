@@ -216,6 +216,52 @@ export function jointsDeFace(o: WallSeg): number[] {
   return Array.from({ length: n - 1 }, (_, k) => (k + 1) / n);
 }
 
+/**
+ * LE CAISSON D'UNE PORTE À GALANDAGE, VU DE FACE : de quel bord de la baie à
+ * quel point du mur, en mètres le long de la face (`A`, sa direction `u`).
+ * C'est là qu'on ne perce pas, et l'électricien doit le lire.
+ */
+export function caissonsDeFace(o: WallSeg, { A, ux, uz }: { A: Pt; ux: number; uz: number }, walls: readonly WallSeg[], openings: readonly WallSeg[]): [number, number][] {
+  if (o.modele !== 'galandage') return [];
+  const t = (p: Pt) => (p.x - A.x) * ux + (p.z - A.z) * uz;
+  const [ta, tb] = [t(o.a), t(o.b)];
+  const s = tb >= ta ? 1 : -1;
+  const L = Math.abs(tb - ta);
+  const libre = placeDuPanneau(o, walls, openings);
+  const deux = aDeuxVantaux(o);
+  const l = deux ? L / 2 : L;
+  const versA: [number, number] = [ta - s * Math.min(l, libre.a), ta];
+  const versB: [number, number] = [tb, tb + s * Math.min(l, libre.b)];
+  return (deux ? [versA, versB] : [o.pivot === 'b' ? versB : versA])
+    .map(([x, y]): [number, number] => [Math.min(x, y), Math.max(x, y)])
+    .filter(([x, y]) => y - x > 0.05);
+}
+
+/**
+ * TOUS LES CAISSONS DANS CE MUR, celui de la porte d'à côté compris : rangée dans
+ * le prolongement du mur droit, elle passait derrière un pan dont la page ne
+ * disait rien, et l'on y perçait. Bornés à la face, hauteurs depuis le sol.
+ */
+export function caissonsDuMur(
+  face: { A: Pt; ux: number; uz: number; len: number },
+  mur: WallSeg,
+  sol: number,
+  walls: readonly WallSeg[],
+  openings: readonly WallSeg[],
+): { id: string; de: number; a: number; y0: number; y1: number }[] {
+  const L = Math.hypot(mur.b.x - mur.a.x, mur.b.z - mur.a.z) || 1;
+  const hors = (p: Pt) => Math.abs((p.x - mur.a.x) * (mur.b.z - mur.a.z) - (p.z - mur.a.z) * (mur.b.x - mur.a.x)) / L;
+  return openings
+    .filter((o) => o.modele === 'galandage' && (o.niveau ?? 0) === (mur.niveau ?? 0) && hors(o.a) < 0.1 && hors(o.b) < 0.1)
+    .flatMap((o) =>
+      caissonsDeFace(o, face, walls, openings).flatMap(([x0, x1]) => {
+        const [de, a] = [Math.max(0, x0), Math.min(face.len, x1)];
+        const y0 = Math.max(0, o.yCenter - o.height / 2 - sol);
+        return a - de < 0.05 ? [] : [{ id: o.id, de, a, y0, y1: y0 + o.height }];
+      }),
+    );
+}
+
 // --------------------------------------------------- le dessin en plan
 
 /** Un trait du plan, en mètres. */
@@ -223,7 +269,7 @@ export interface TraitDeMenuiserie {
   pts: Pt[];
   /**
    * `vantail` : ce qui bouge ; `verre` : un vitrage ; `poche` : le caisson noyé
-   * dans la maçonnerie (il se dessine EN CLAIR sur le noir du mur) ;
+   * dans la maçonnerie (il se dessine en pointillé, EN CLAIR sur le noir du mur) ;
    * `course` : le trajet, en tireté.
    */
   role: 'vantail' | 'verre' | 'poche' | 'course';
@@ -239,67 +285,120 @@ export interface EpaisseurDeBaie {
   coeur: number;
   /** Le mur libre au-delà de chaque tableau (voir `placeDuPanneau`). Absent : on n'en sait rien. */
   libre?: { a: number; b: number };
+  /** Le même, sur la face opposée à `n` : ce qui court en applique n'y trouve pas les mêmes cloisons. */
+  libreMoins?: { a: number; b: number };
 }
 
 /**
- * OÙ UN PANNEAU PEUT SE RANGER — le mur plein au-delà de `o.a` et de `o.b`,
- * jusqu'au premier refend, au bout du mur ou à la menuiserie voisine (m). Le
- * caisson d'une porte à galandage traversait le refend et finissait dans la
- * pièce d'à côté (superviseur design, 30/12/2026).
+ * OÙ UN PANNEAU PEUT SE RANGER, sur la droite d'un mur : le mur d'un seul tenant
+ * qui le porte, et ce qui l'y arrête. En mètres depuis `o.a`, vers `o.b`.
  */
-export function placeDuPanneau(o: WallSeg, walls: readonly WallSeg[], openings: readonly WallSeg[]): { a: number; b: number } {
+export interface LogisDuMur {
+  debut: number;
+  fin: number;
+  pris: [number, number][];
+}
+
+/** Au-delà, un mur en travers se voit de ce côté-là (m) : ce n'est plus l'épaisseur du nôtre. */
+const DEPASSE = 0.2;
+
+/**
+ * Le caisson est DANS le mur : une cloison qui bute contre lui ne l'arrête pas,
+ * il continue derrière, comme le mur. L'arrêtent le mur qui le traverse, le
+ * refend plus épais que lui, son dernier angle, une fenêtre. Un panneau EN
+ * APPLIQUE court sur une face : seul ce qui bute de ce côté le gêne.
+ * `face` : la normale de cette face ; sans elle, les deux comptent.
+ * `franchir: false` : le caisson s'arrête à la première cloison (on le préfère).
+ */
+export function logisDuMur(
+  o: WallSeg,
+  walls: readonly WallSeg[],
+  openings: readonly WallSeg[],
+  { face = null, franchir = true }: { face?: Pt | null; franchir?: boolean } = {},
+): LogisDuMur {
   const L = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
-  if (L < 1e-6) return { a: 0, b: 0 };
+  if (L < 1e-6) return { debut: 0, fin: 0, pris: [] };
   const u = { x: (o.b.x - o.a.x) / L, z: (o.b.z - o.a.z) / L };
   const t = (p: Pt) => (p.x - o.a.x) * u.x + (p.z - o.a.z) * u.z;
   const d = (p: Pt) => (p.z - o.a.z) * u.x - (p.x - o.a.x) * u.z;
-  const place = { a: Infinity, b: Infinity };
-  const borner = (de: number, a: number) => {
-    if (a <= L / 2) place.a = Math.min(place.a, Math.max(0, -a));
-    else if (de >= L / 2) place.b = Math.min(place.b, Math.max(0, de - L));
-  };
-  // Le mur qui la porte, tous ses morceaux bout à bout.
-  const droits: [number, number][] = [];
+  const dansLeMur = o.modele === 'galandage';
+  const droits: [number, number, number][] = [];
+  const travers: { x: number; e: number; plus: boolean; moins: boolean }[] = [];
   for (const w of walls) {
     if (w.type !== 'wall' || w.nature === 'gardecorps' || (w.niveau ?? 0) !== (o.niveau ?? 0)) continue;
     const [t0, t1, d0, d1] = [t(w.a), t(w.b), d(w.a), d(w.b)];
     if (Math.abs(d0 - d1) < 0.1 * Math.abs(t1 - t0)) {
-      if (Math.abs(d0) < 0.2) droits.push([Math.min(t0, t1), Math.max(t0, t1)]);
+      if (Math.abs(d0) < 0.2) droits.push([Math.min(t0, t1), Math.max(t0, t1), w.epaisseur ?? 0.14]);
       continue;
     }
     // Un mur en travers, qui touche ou coupe le nôtre.
-    if (Math.min(d0, d1) > 0.2 || Math.max(d0, d1) < -0.2) continue;
+    if (Math.min(d0, d1) > DEPASSE || Math.max(d0, d1) < -DEPASSE) continue;
     const x = Math.abs(d1 - d0) < 1e-6 ? t0 : t0 + (t1 - t0) * Math.min(1, Math.max(0, -d0 / (d1 - d0)));
-    const e = (w.epaisseur ?? 0.14) / 2;
-    borner(x - e, x + e);
+    travers.push({ x, e: (w.epaisseur ?? 0.14) / 2, plus: Math.max(d0, d1) > DEPASSE, moins: Math.min(d0, d1) < -DEPASSE });
   }
+  // Le mur qui la porte, tous ses morceaux bout à bout.
   let [debut, fin] = [Infinity, -Infinity];
-  for (const [t0, t1] of droits) if (t0 < L / 2 && t1 > L / 2) [debut, fin] = [Math.min(debut, t0), Math.max(fin, t1)];
+  let ep = 0;
+  for (const [t0, t1, e] of droits) if (t0 < L / 2 && t1 > L / 2) [debut, fin, ep] = [Math.min(debut, t0), Math.max(fin, t1), Math.max(ep, e)];
   for (let k = 0; k < droits.length; k++) {
     const suite = droits.find(([t0, t1]) => (t0 < debut - 1e-3 && t1 > debut - 0.06) || (t1 > fin + 1e-3 && t0 < fin + 0.06));
     if (!suite) break;
     [debut, fin] = [Math.min(debut, suite[0]), Math.max(fin, suite[1])];
   }
+  if (debut > fin) [debut, fin] = [-Infinity, Infinity];
+  const versPlus = face ? face.z * u.x - face.x * u.z > 0 : null;
+  const pris: [number, number][] = [];
+  for (const m of travers) {
+    const ici = travers.filter((v) => Math.abs(v.x - m.x) < 0.12);
+    const auBout = m.x - m.e < debut + 0.05 || m.x + m.e > fin - 0.05;
+    const gene = dansLeMur
+      ? !franchir || auBout || m.e * 2 > ep + 0.04 || (ici.some((v) => v.plus) && ici.some((v) => v.moins))
+      : versPlus === null || (versPlus ? m.plus : m.moins);
+    if (gene) pris.push([m.x - m.e, m.x + m.e]);
+  }
   for (const q of openings) {
     if (q.id === o.id || (q.niveau ?? 0) !== (o.niveau ?? 0) || Math.abs(d(q.a)) > 0.2 || Math.abs(d(q.b)) > 0.2) continue;
-    borner(Math.min(t(q.a), t(q.b)), Math.max(t(q.a), t(q.b)));
+    pris.push([Math.min(t(q.a), t(q.b)), Math.max(t(q.a), t(q.b))]);
   }
-  return { a: Math.min(place.a, debut < Infinity ? Math.max(0, -debut) : Infinity), b: Math.min(place.b, fin > -Infinity ? Math.max(0, fin - L) : Infinity) };
+  return { debut, fin, pris };
 }
+
+/** Le mur libre de part et d'autre d'une baie qui irait de `t0` à `t1` (m). */
+export function libreAutour({ debut, fin, pris }: LogisDuMur, t0: number, t1: number): { a: number; b: number } {
+  const c = (t0 + t1) / 2;
+  const place = { a: Math.max(0, t0 - debut), b: Math.max(0, fin - t1) };
+  for (const [de, a] of pris) {
+    if (a <= c) place.a = Math.min(place.a, Math.max(0, t0 - a));
+    else if (de >= c) place.b = Math.min(place.b, Math.max(0, de - t1));
+  }
+  return place;
+}
+
+/**
+ * LE MUR PLEIN au-delà de `o.a` et de `o.b`, pour son panneau (m). Le caisson
+ * d'une porte à galandage traversait le refend et finissait dans la pièce d'à
+ * côté (superviseur design, 30/12/2026).
+ */
+export function placeDuPanneau(o: WallSeg, walls: readonly WallSeg[], openings: readonly WallSeg[], face: Pt | null = null): { a: number; b: number } {
+  const L = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
+  return L < 1e-6 ? { a: 0, b: 0 } : libreAutour(logisDuMur(o, walls, openings, { face }), 0, L);
+}
+
+/** Une poignée dépasse toujours : elle se range sans ses huit derniers centimètres sur cent. */
+export const PART_RANGEE = 0.92;
 
 /**
  * CE QU'IL FAUT DE MUR À CÔTÉ D'UNE PORTE QUI GLISSE, et ce qu'il y en a, du
  * côté où elle se range (m). `null` : elle bat, ou elle a toute sa place.
  */
-export function logementQuiManque(o: WallSeg, walls: readonly WallSeg[], openings: readonly WallSeg[]): { faut: number; ilYA: number } | null {
+export function logementQuiManque(o: WallSeg, walls: readonly WallSeg[], openings: readonly WallSeg[], face: Pt | null = null): { faut: number; ilYA: number } | null {
   if (!glisse(o)) return null;
   const L = Math.hypot(o.b.x - o.a.x, o.b.z - o.a.z);
   const deux = aDeuxVantaux(o);
-  const place = placeDuPanneau(o, walls, openings);
+  const place = placeDuPanneau(o, walls, openings, face);
   const faut = deux ? L / 2 : L;
   const ilYA = deux ? Math.min(place.a, place.b) : o.pivot === 'b' ? place.b : place.a;
-  // Une poignée dépasse toujours : elle se range sans ses huit derniers centimètres sur cent.
-  return ilYA >= faut * 0.92 - 1e-6 ? null : { faut, ilYA };
+  return ilYA >= faut * PART_RANGEE - 1e-6 ? null : { faut, ilYA };
 }
 
 const EP_VANTAIL = 0.04;
@@ -331,7 +430,10 @@ export function traitsCoulissants(o: WallSeg, baie: EpaisseurDeBaie, versPiece: 
     // Vers `a`, le panneau recule ; vers `b`, il avance (voir `flipBattant`).
     const versA = (Math.abs((baie.a.x - o.a.x) * u.x + (baie.a.z - o.a.z) * u.z) < L / 2) === ((o.pivot ?? 'a') === 'a');
     const cote = versA ? -1 : 1;
-    const place = (s: number, voulu: number) => Math.min(voulu, (s < 0 ? baie.libre?.a : baie.libre?.b) ?? Infinity);
+    const auDos = !!versPiece && versPiece.x * n.x + versPiece.z * n.z < 0;
+    // En applique, le mur libre se compte sur la face où il court.
+    const libre = auDos && o.modele !== 'galandage' ? baie.libreMoins ?? baie.libre : baie.libre;
+    const place = (s: number, voulu: number) => Math.min(voulu, (s < 0 ? libre?.a : libre?.b) ?? Infinity);
     const t0 = cote * place(cote, L / 2);
     const bout = versA ? 0 : L;
     if (o.modele === 'galandage') {
@@ -356,7 +458,7 @@ export function traitsCoulissants(o: WallSeg, baie: EpaisseurDeBaie, versPiece: 
         lame(t0, t0 + L, baie.coeur - e, baie.coeur + e, 'vantail'),
       ];
     }
-    const s = versPiece && versPiece.x * n.x + versPiece.z * n.z < 0 ? -1 : 1;
+    const s = auDos ? -1 : 1;
     const nu = s > 0 ? baie.plus : baie.moins;
     const [d0, d1] = [s * (nu + 0.015), s * (nu + 0.015 + EP_VANTAIL)];
     const dc = s * (nu + 0.015 + EP_VANTAIL / 2);

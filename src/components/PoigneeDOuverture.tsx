@@ -25,7 +25,8 @@ export function PoigneeDOuverture({
   o: WallSeg;
   mapping: Pick<CadrageEcran, 'deltaToMeters' | 'toPx'>;
   onTap: () => void;
-  onDire?: (id: string, mot: string | null) => void;
+  /** `cible` : là où le doigt l'a lâchée. */
+  onDire?: (id: string, mot: string | null, cible: Pt) => void;
 }) {
   const vif = useRef({ o, mapping, onTap, onDire });
   vif.current = { o, mapping, onTap, onDire };
@@ -43,7 +44,7 @@ export function PoigneeDOuverture({
       atterrir((st) => {
         mot = st.deplacerOuverture(d.id, p);
       });
-      vif.current.onDire?.(d.id, mot);
+      vif.current.onDire?.(d.id, mot, p);
       return true;
     },
     [],
