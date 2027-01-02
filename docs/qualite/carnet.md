@@ -75,12 +75,13 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 ## Tour en cours
 
 ### Où reprendre (01/01/2027, 23 h 20 UTC)
-- **Dernière version envoyée au patron** : 2bfab81, exécution 53202440392, artefact 18427394084 (vérification verte, superviseur fonction d'accord). Publiée sur main : 6317dcd.
-- **`tour8/ensemble` a en plus** : la lumière de la visite, les hauts de murs au scan (jugés), l'ouverture sans à-coup, les mots clairs. En construction : 53208051646. À FAIRE ESSAYER aux vrais boutons avant tout lien.
-- **Au travail** : `tour8/viser-juste-2` (appuis du doigt) ; `tour8/design-3d-2` (deuxième lot de modèles) ; `tour8/mur-double` (mur tracé en double) ; `tour8/copier-chercher` (votes 67 à 70) ; `tour8/scan-reconnaitre` (b22ca11, une même origine pour toutes les pièces), devant le juge du scan : ne pas réunir sans son accord.
-- **Avant main** : suite verte et les cinq superviseurs d'accord sur le MÊME état. Aucun tour complet encore sur cet état.
-- **Votes 54 à 71 tranchés.** 58, 65, 66, 71 : l'existant reste (le pointillé s'arrête sous un voile ; cotes alignées dehors ; lumière A). 59 à 64 codés. 67 à 70 en cours.
-- **À voter** : vase sous une lampe dessiné en anneau, ou lampe décalée ; « Repères des portes et fenêtres » sur deux lignes dans « Afficher » ; un mot pendant que l'iPhone se reconnaît (« Visez la pièce d'avant ») ; caméra gardée quelques dizaines de secondes après « Terminer ».
+- **Dernière version envoyée au patron** : 657518d, exécution 53223535870, artefact 18436987289 (vérification verte, superviseur fonction d'accord ; superviseur design REFUSE pour la publication : lumière à travers la façade, pastille sous la croix, noms coupés au mur, cote qui perce un mur). Publiée sur main : 6317dcd.
+- **`tour8/ensemble` a en plus** : troisième lot de modèles 3D, scan pièce par pièce (jugé).
+- **Au travail** : `tour8/design-net` (ce que le design refuse) ; `tour8/creer-juste` et `tour8/creer-facile` (dix défauts d'un débutant qui crée deux logements) ; `tour8/verre` (salle d'eau) ; `tour8/scan-sans-trou`.
+- **Ensuite** : dix manques du catalogue (crédence, paroi ou rideau de douche, tapis de bain, porte-serviettes et porte-papier, tête de lit, claustra ou paravent, table pliante, étagère d'angle, paniers et boîtes, tuiles de pièce Balcon et Placard).
+- **Avant main** : suite verte et les cinq superviseurs d'accord sur le MÊME état.
+- **Votes 54 à 75 tranchés.** 72 : « Visez la porte de la pièce d'avant ». 73 à 75 : l'existant reste.
+- **À voter** : trait tracé à quelques cm d'un mur ; copie d'un gros meuble dans une pièce pleine ; « tv » ; les quatre règles du doigt ; « Ajouter un meuble » en carte flottante.
 - **À faire** : « Hauteur » sur un mur plein ; lâcher d'un coin et ouverture du catalogue (vitesse) ; « menuiseries » dans l'aperçu et le PDF ; yeux neufs ; noms des meubles au DXF et au tableur.
 - **Réservé au patron** : joindre le plan d'avant réparation aux diagnostics ? (rien de plus n'est envoyé en attendant) ; compte, prix, essai gratuit, serveur, publication.
 - **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) et `COFFRES_LUS.poser` restent éteints.
