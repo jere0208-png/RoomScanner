@@ -979,6 +979,8 @@ export interface ElecIssue {
   code: ElecCode;
   roomId?: string;
   fixtureId?: string;
+  /** L'appareil du plafond visé : sans lui, « mal placé » ne menait qu'à la pièce. */
+  ceilingId?: string;
   severity: 'alerte' | 'info';
   /** Ce qui ne va pas, en une phrase, nom de la pièce compris. */
   message: string;
@@ -1505,6 +1507,7 @@ export function checkElectrical(
       out.push({
         roomId: room.id,
         severity: 'alerte',
+        fixtureId: mine.find((f) => f.kind === 'prise32')!.id,
         code: 'cuisson',
         message: `${label} : socle 32 A hors cuisine`,
         regle:
@@ -1728,9 +1731,10 @@ export function checkElectrical(
    * branchement. Se taire ressemblerait à « rien à signaler », ce qui
    * serait rassurer à tort — on dit donc la règle, en info.
    */
-  if (tableaux.length === 1) {
+  if (tableaux.length > 0) {
     out.push({
       code: 'tableau',
+      fixtureId: tableaux[0].id,
       severity: 'info',
       message: 'Parafoudre : non évalué, à vérifier',
       regle:
@@ -1758,6 +1762,7 @@ export function checkElectrical(
     out.push({
       code: 'circuits',
       severity: 'info',
+      fixtureId: fixtures.find((f) => f.kind === 'sortieCable' && !f.usage)!.id,
       message: `${auPluriel(sansNom, 'sortie de câble', 'sorties de câble')} sans nom : puissance à vérifier`,
       regle:
         'Dites ce qu’elle alimente, et l’appareil aura le bon circuit. Un 20 A en 2,5 mm² ' +
@@ -1770,6 +1775,8 @@ export function checkElectrical(
     out.push({
       code: 'tableau',
       severity: 'alerte',
+      // Le dernier posé : des deux, c'est lui la saisie en trop.
+      fixtureId: tableaux[tableaux.length - 1].id,
       message: `${tableaux.length} tableaux placés`,
       regle:
         'Un logement n’a qu’un tableau de répartition. Un second coffret ' +
@@ -1826,7 +1833,7 @@ export function checkElectrical(
       out.push({
         code: 'volumes',
         roomId: f.roomId,
-        ...(f.mural ? { fixtureId: f.id } : {}),
+        ...(f.mural ? { fixtureId: f.id } : { ceilingId: f.id }),
         severity: v.allowed ? 'info' : 'alerte',
         message,
         regle: v.regle,
@@ -2013,6 +2020,7 @@ export function checkElectrical(
     out.push({
       code: 'daaf',
       roomId: room.id,
+      ceilingId: d.id,
       severity: 'alerte',
       message: `${room.name || USE_LABEL[use]} : détecteur de fumée mal placé`,
       regle:

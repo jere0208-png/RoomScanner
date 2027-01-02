@@ -30,14 +30,14 @@ export interface Lieu {
 /** Ce que l'eau, le gaz, un conduit, un câble dédié ou le mur tient en place. */
 const APPAREIL_FIXE =
   /toilet|bathtub|sink|stove|cooktop|oven|dishwasher|washer|dryer|refrigerator|fireplace|stairs|chaudiere|chauffeEau|climatiseur|radiateur|pompeachaleur|poele|television/i;
-const estFixe = (o: ObjectData): boolean =>
+export const estFixe = (o: ObjectData): boolean =>
   APPAREIL_FIXE.test(o.category) || /^hotte/.test(o.modele ?? '') || (seFixeAuMur(o.modele) && !/^meubleHaut/.test(o.modele ?? ''));
 
 /** Devant une baie, on garde de quoi l'ouvrir et passer. */
 const DEVANT_UNE_BAIE = 0.6;
 
 /** Ce que le meuble couvre de cette baie, en mètres. */
-function couvre(o: ObjectData, baie: WallSeg): number {
+export function couvre(o: ObjectData, baie: WallSeg): number {
   const m = lireLeMur(baie, { x: o.transform[12], z: o.transform[14] });
   const e = empriseAuMur(o, m);
   return e.jour > DEVANT_UNE_BAIE ? 0 : Math.max(0, Math.min(e.t1, m.len) - Math.max(e.t0, 0));

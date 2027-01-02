@@ -24,6 +24,7 @@ import { SOLAIRES } from '../ui/solaires';
 import { radius, themedStyles, useTheme, type Palette } from '../theme';
 import { haptic } from '../ui/haptic';
 import type { ElecFix } from '../geometry/nfc15100';
+import type { Reparation } from '../store/reparer';
 import { Bouton } from './Bouton';
 import { Presse } from './Presse';
 
@@ -39,12 +40,17 @@ export interface Constat {
   roomId?: string;
   /** Le meuble visé, quand le constat parle d'un meuble. */
   objectId?: string;
+  /** L'autre, quand deux meubles ou deux murs se gênent. */
+  autreId?: string;
+  /** La porte ou la fenêtre visée. */
+  openingId?: string;
   /** L'appareil visé, quand le constat parle d'un appareil. */
   fixtureId?: string;
+  ceilingId?: string;
   /** De quoi on parle, sans lire la phrase : choisit l'icône de la ligne. */
   code?: string;
   /** Le geste qui règle le constat, quand il existe : un bouton le porte. */
-  fix?: ElecFix;
+  fix?: ElecFix | Reparation;
 }
 
 /**
@@ -101,6 +107,9 @@ export function ordonnerLesConstats<G extends { alertes: number; lignes: Constat
     .map((x) => x.g);
 }
 
+/** Y a-t-il quelque chose à aller voir sur le plan ? */
+const meneQuelquePart = (i: Constat): boolean => !!(i.wallId || i.objectId || i.openingId || i.fixtureId || i.ceilingId || i.roomId);
+
 export interface DiagnosticSheetProps {
   visible: boolean;
   onClose: () => void;
@@ -125,6 +134,9 @@ export interface DiagnosticSheetProps {
   onGoToIssue: (issue: Constat) => void;
   /** Applique le geste que le constat porte : pose, remise à hauteur. */
   onFix?: (issue: Constat) => void;
+  /** Ce que le dernier bouton vient de faire, et de quoi le défaire sans quitter la feuille. */
+  fait?: string | null;
+  onAnnuler?: () => void;
   /** Pose d'un coup tout ce qui manque (vote 60). Absent : rien ne se pose seul, et le bouton ne se montre pas. */
   onToutPoser?: () => void;
 }
@@ -160,6 +172,8 @@ export function DiagnosticSheet({
   rooms,
   onGoToIssue,
   onFix,
+  fait: dernier,
+  onAnnuler,
   onToutPoser,
 }: DiagnosticSheetProps) {
   const c = useTheme();
@@ -306,6 +320,20 @@ export function DiagnosticSheet({
         </View>
       </EnTeteTirable>
 
+      {/*
+        LA CARTE S'EN VA AVEC SON DÉFAUT : sans cette ligne, rien ne disait ce
+        qui venait de changer, ni comment le reprendre — iOS n'affiche pas un
+        message par-dessus une feuille.
+      */}
+      {!!dernier && onAnnuler && (
+        <View style={styles.fait} accessibilityLiveRegion="polite">
+          <Text style={styles.faitMot}>{dernier}</Text>
+          <Presse accessibilityRole="button" accessibilityLabel="Annuler" hitSlop={10} onPress={onAnnuler}>
+            <Text style={styles.faitAnnuler}>Annuler</Text>
+          </Presse>
+        </View>
+      )}
+
       {/* LE GESTE QUI FAIT TOUT, EN TÊTE — vote 60 : il dormait dans « … » pendant qu'on posait huit appareils un par un. */}
       {toutPoser && <Bouton label={TOUT_POSER} style={styles.toutPoser} onPress={toutPoser} />}
 
@@ -422,6 +450,8 @@ export function DiagnosticSheet({
                         if (e.nativeEvent.actionName === 'corriger') onFix?.(issue);
                       }}
                       style={styles.carte}
+                      // Un constat qui ne vise rien (« aucun tableau ») fermait la feuille sur un plan muet.
+                      disabled={!meneQuelquePart(issue)}
                       onPress={() => onGoToIssue(issue)}>
                       <View style={[styles.tuile, { backgroundColor: `${teinte}1F` }]}>
                         <Svg width={18} height={18} viewBox="0 0 24 24">
@@ -458,9 +488,11 @@ export function DiagnosticSheet({
                           </Presse>
                         )}
                       </View>
-                      <View style={styles.voir}>
-                        <Text style={styles.chevron}>›</Text>
-                      </View>
+                      {meneQuelquePart(issue) && (
+                        <View style={styles.voir}>
+                          <Text style={styles.chevron}>›</Text>
+                        </View>
+                      )}
                     </Presse>
                   );
                 })}
@@ -513,6 +545,19 @@ const getStyles = themedStyles((c: Palette) =>
     filtreComptePris: { backgroundColor: '#FFFFFF' },
     filtreCompteTexte: { color: c.inkSoft, fontSize: 12, fontWeight: '800' },
     toutPoser: { marginTop: 14 },
+    fait: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      marginTop: 14,
+      paddingHorizontal: 14,
+      minHeight: 44,
+      borderRadius: 14,
+      backgroundColor: c.surfaceSunken,
+    },
+    faitMot: { flex: 1, color: c.ink, fontSize: 13.5, fontWeight: '600' },
+    faitAnnuler: { color: c.bleuTexte, fontSize: 14, fontWeight: '700' },
     scroll: { maxHeight: 434, marginTop: 6 },
     /* La marge du bas est dans ce qui défile : rien ne s'arrête net avant le bord. */
     feuille: { paddingBottom: 0 },
