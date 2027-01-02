@@ -332,7 +332,7 @@ function portesCoupees(piece: PieceAMeubler, meubles: MeublePose[]): number {
 }
 
 /** Sans le passage, qui se compte à part : il coûte cent fois le reste. `vite` : le premier défaut grave suffit. */
-function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false): Defaut[] {
+export function jugerSurPlace(piece: PieceAMeubler, m: MeublePose, vite = false): Defaut[] {
   const out: Defaut[] = [];
   const sol = emprise(m);
   if (!dansLaPiece(sol, piece.contour)) out.push({ sorte: 'mur', grave: true });
@@ -751,17 +751,16 @@ export function placeQuiReste(piece: PieceAMeubler, a: Article, pres: Pt, cap: n
   const listes = mural ? [() => contreLeMur] : adosse ? [() => contreLeMur, auLarge] : [() => [...auLarge(), ...contreLeMur]];
   const candidats = listes.flatMap((l) => l().sort((p, q) => loin(p) - loin(q)));
   // Avec un cheveu d'air autour de lui ; sinon pile dans le trou qui lui va.
+  let devantLaPorte: { x: number; z: number; yaw: number } | null = null;
   for (const air of [JEU, 0]) {
     const large = { ...a, width: a.width + air, depth: a.depth + air };
-    let devantLaPorte: { x: number; z: number; yaw: number } | null = null;
     for (const c of candidats) {
       const graves = jugerSurPlace(piece, poseDe(large, c), true).filter((d) => d.grave && !(d.sorte === 'chevauche' && TOMBE_DERRIERE.test(a.cle)));
       if (graves.length === 0) return c;
       if (!devantLaPorte && graves.every((d) => d.sorte === 'porte')) devantLaPorte = c;
     }
-    if (devantLaPorte) return devantLaPorte;
   }
-  return null;
+  return devantLaPorte;
 }
 
 /** Un article du catalogue, vu par le moteur. */

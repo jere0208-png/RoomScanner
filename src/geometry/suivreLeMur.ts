@@ -1,0 +1,381 @@
+/**
+ * CE QUI TIENT À UN MUR LE SUIT — novice : le studio meublé puis agrandi de
+ * quarante centimètres, la cuisine, l'armoire et la corniche restaient au milieu,
+ * à quarante centimètres du mur. Mur poussé, cote tapée ou coin tiré, une seule
+ * règle, lue sur le plan d'avant et sur celui d'après :
+ *
+ * - le meuble dos au mur (ou du flanc) garde son écart au mur, et son angle si le
+ *   mur a tourné ; sa chaise vient avec lui ;
+ * - un flanc ne tire pas un élément hors de sa ligne : une cuisine ne se coupe pas ;
+ * - le mur qui rentre pousse ce qu'il touche, sans rien enfoncer dans un voisin ;
+ * - personne ne sort de la pièce, ne monte sur un autre ni ne vient devant une
+ *   porte : plutôt que cela, il reste où il est, ou va à la place libre la plus proche ;
+ * - au plafond, la corniche garde son retrait, le reste sa place relative.
+ */
+import type { ObjectData } from 'react-native-room-scan';
+import type { CeilingFixture } from './ceiling';
+import { demiFacesDe, facesDesMurs, glisseDessous, insidePoly, niveauDe, pointOnSeg, recadrerAuCadre, roomOf, roomParts, solDesMurs, type DemiFaces, type Pt, type RoomPart, type RoomShape, type WallSeg } from './floorplan';
+import { sAdosse } from './niche';
+import { meublePose, pieceAMeubler } from './pieceAMeubler';
+import { jugerSurPlace, placeQuiReste, type PieceAMeubler } from './poseMeubles';
+import { porteurDe } from './posesSurMeubles';
+import { rubanPeripherique } from './ruban';
+
+export interface PlanQuiBouge {
+  walls: WallSeg[];
+  rooms: RoomShape[];
+  openings: WallSeg[];
+  objects: ObjectData[];
+  ceiling: CeilingFixture[];
+}
+
+/** Jusqu'où un meuble est « contre » un mur (m) : le même écart que sous le doigt qui tire un bord. */
+const ADOSSE = 0.12;
+/** Jusqu'où une lampe tient au mur plutôt qu'à la pièce (m). */
+const PRES_DU_MUR = 0.35;
+const PARALLELE = Math.cos((8 * Math.PI) / 180);
+
+interface Ligne {
+  a: Pt;
+  u: Pt;
+  n: Pt;
+  L: number;
+}
+const ligneDe = (w: WallSeg): Ligne | null => {
+  const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z);
+  if (L < 0.05) return null;
+  const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+  return { a: w.a, u, n: { x: -u.z, z: u.x }, L };
+};
+const surLaNormale = (l: Ligne, p: Pt) => (p.x - l.a.x) * l.n.x + (p.z - l.a.z) * l.n.z;
+const leLong = (l: Ligne, p: Pt) => (p.x - l.a.x) * l.u.x + (p.z - l.a.z) * l.u.z;
+const pareil = (p: Pt, q: Pt, e = 1e-6) => Math.hypot(p.x - q.x, p.z - q.z) < e;
+const centre = (o: ObjectData): Pt => ({ x: o.transform[12], z: o.transform[14] });
+const memePlace = (a: ObjectData, b: ObjectData) => a.transform.every((v, i) => Math.abs(v - b.transform[i]) < 1e-9);
+const demiSur = (o: ObjectData, n: Pt): number => {
+  const t = o.transform;
+  const [lx, lz] = [Math.hypot(t[0], t[2]) || 1, Math.hypot(t[8], t[10]) || 1];
+  return (Math.abs(t[0] * n.x + t[2] * n.z) / lx) * (o.width / 2) + (Math.abs(t[8] * n.x + t[10] * n.z) / lz) * (o.depth / 2);
+};
+
+/** Le mur d'avant, et ce qu'il est devenu du côté de cette pièce. */
+interface Couple {
+  av: Ligne;
+  ap: Ligne;
+  faceAv: DemiFaces;
+  faceAp: DemiFaces;
+  aFixe: boolean;
+  bFixe: boolean;
+}
+
+/** Le déplacement d'un meuble : sa nouvelle place, et de combien il tourne. */
+interface Pas {
+  x: number;
+  z: number;
+  tour: number;
+}
+const enPas = (o: ObjectData, pas: Pas): ObjectData => {
+  const t = [...o.transform];
+  if (pas.tour !== 0) {
+    const [c, s] = [Math.cos(pas.tour), Math.sin(pas.tour)];
+    for (const k of [0, 8]) {
+      const [x, z] = [t[k], t[k + 2]];
+      [t[k], t[k + 2]] = [x * c - z * s, x * s + z * c];
+    }
+  }
+  [t[12], t[14]] = [pas.x, pas.z];
+  return { ...o, transform: t };
+};
+
+interface Contact {
+  couple: Couple;
+  cote: 1 | -1;
+  /** Son dos, ou son devant ; sinon son flanc. */
+  dos: boolean;
+  jour: number;
+}
+
+export function suivreLesMursBouges(avant: PlanQuiBouge, apres: PlanQuiBouge): Pick<PlanQuiBouge, 'objects' | 'ceiling'> {
+  const rendu = { objects: apres.objects, ceiling: apres.ceiling };
+  const parIdAv = new Map(avant.walls.map((w) => [w.id, w]));
+  const bouge = (w: WallSeg) => {
+    const v = parIdAv.get(w.id);
+    return !v || !pareil(v.a, w.a) || !pareil(v.b, w.b);
+  };
+  const niveaux = new Set(apres.walls.filter((w) => w.type === 'wall' && bouge(w)).map(niveauDe));
+  for (const n of niveaux) {
+    const duNiveau = (p: PlanQuiBouge) => ({
+      walls: p.walls.filter((w) => niveauDe(w) === n),
+      rooms: p.rooms.filter((r) => niveauDe(r as { niveau?: number }) === n),
+      openings: p.openings.filter((o) => niveauDe(o) === n),
+    });
+    const [av, ap] = [duNiveau(avant), duNiveau(apres)];
+    const partsAv = new Map(roomParts(av.walls, av.rooms).map((p) => [p.roomId, p]));
+    const partsAp = new Map(roomParts(ap.walls, ap.rooms).map((p) => [p.roomId, p]));
+    const [facesAv, facesAp] = [facesDesMurs(av.walls), facesDesMurs(ap.walls)];
+    const sol = solDesMurs(ap.walls);
+
+    /** Ses murs qui ont bougé, chacun avec ce qu'il est devenu. */
+    const couplesDe = (roomId: string): Couple[] => {
+      const siens = new Set((av.rooms.find((r) => r.id === roomId)?.wallIds as string[] | undefined) ?? partsAv.get(roomId)?.walls.map((w) => w.id) ?? av.walls.map((w) => w.id));
+      const neufs = partsAp.get(roomId)?.walls ?? ap.walls;
+      return av.walls.flatMap((w) => {
+        if (w.type !== 'wall' || !siens.has(w.id)) return [];
+        // Coupé au passage d'une voisine, il porte le nom de l'ancien et un numéro.
+        const v = neufs.find((x) => x.id === w.id) ?? neufs.find((x) => x.id.startsWith(`${w.id}#`));
+        const [l0, l1] = [ligneDe(w), v ? ligneDe(v) : null];
+        if (!v || !l0 || !l1) return [];
+        const sens = l0.u.x * l1.u.x + l0.u.z * l1.u.z;
+        // Plus du quart de tour : ce n'est plus le même mur.
+        if (sens < 0.5) return [];
+        const droit = Math.abs(surLaNormale(l0, v.a)) < 1e-6 && Math.abs(surLaNormale(l0, v.b)) < 1e-6;
+        if (droit) return [];
+        return [{ av: l0, ap: l1, faceAv: facesAv.get(w.id) ?? demiFacesDe(av.walls, w), faceAp: facesAp.get(v.id) ?? demiFacesDe(ap.walls, v), aFixe: pareil(w.a, v.a), bFixe: pareil(w.b, v.b) }];
+      });
+    };
+
+    const objetsAv = new Map(avant.objects.map((o) => [o.id, o]));
+    const pieces = new Set([...av.rooms.map((r) => r.id)]);
+    for (const roomId of pieces) {
+      const [pAv, pAp] = [partsAv.get(roomId), partsAp.get(roomId)];
+      const couples = couplesDe(roomId);
+      if (couples.length === 0) continue;
+      rendu.ceiling = plafondQuiSuit(roomId, couples, pAv, pAp, avant.ceiling, rendu.ceiling);
+      const ici = rendu.objects.filter((o) => roomOf(o) === roomId);
+      // Ce que le geste a déjà emmené (la voisine poussée d'un bloc) est à sa place.
+      const aVoir = ici.filter((o) => {
+        const v = objetsAv.get(o.id);
+        return v && memePlace(v, o);
+      });
+      if (aVoir.length === 0) continue;
+      const pas = meublesQuiSuiventIci(aVoir, ici, couples, pAv, pAp, av, ap, sol);
+      if (pas.size > 0) rendu.objects = rendu.objects.map((o) => pas.get(o.id) ?? o);
+    }
+  }
+  return rendu;
+}
+
+function contactsDe(o: ObjectData, couples: Couple[]): Contact[] {
+  const c = centre(o);
+  const ez = { x: o.transform[8], z: o.transform[10] };
+  const lz = Math.hypot(ez.x, ez.z) || 1;
+  return couples.flatMap((couple) => {
+    const { av } = couple;
+    const s = leLong(av, c);
+    if (s < 0 || s > av.L) return [];
+    const surN = Math.abs(ez.x * av.n.x + ez.z * av.n.z) / lz;
+    const surU = Math.abs(ez.x * av.u.x + ez.z * av.u.z) / lz;
+    if (Math.max(surN, surU) < PARALLELE) return [];
+    const d = surLaNormale(av, c);
+    const cote = d >= 0 ? 1 : -1;
+    const jour = Math.abs(d) - demiSur(o, av.n) - (cote > 0 ? couple.faceAv.plus : couple.faceAv.moins);
+    return Math.abs(jour) <= ADOSSE ? [{ couple, cote, dos: surN > surU, jour }] : [];
+  });
+}
+
+/** Où le meuble doit aller pour garder, à chacun de ces murs, l'écart qu'il avait. */
+function pasDe(o: ObjectData, contacts: Contact[]): Pas {
+  const c = centre(o);
+  // Le mur de son dos mène ; les autres ne font que le pousser de leur côté.
+  const [meneur, ...autres] = [...contacts].sort((p, q) => Number(q.dos) - Number(p.dos) || Math.abs(p.jour) - Math.abs(q.jour));
+  const { av, ap, aFixe, bFixe } = meneur.couple;
+  const tour = Math.atan2(av.u.x * ap.u.z - av.u.z * ap.u.x, av.u.x * ap.u.x + av.u.z * ap.u.z);
+  const faceDe = (k: Contact, f: 'faceAv' | 'faceAp') => (k.cote > 0 ? k.couple[f].plus : k.couple[f].moins);
+  const neuve = (k: Contact) => surLaNormale(k.couple.av, c) + k.cote * (faceDe(k, 'faceAp') - faceDe(k, 'faceAv'));
+  let p: Pt;
+  if (Math.abs(tour) < 1e-6) {
+    const e = neuve(meneur) - surLaNormale(ap, c);
+    p = { x: c.x + ap.n.x * e, z: c.z + ap.n.z * e };
+  } else {
+    const s0 = leLong(av, c);
+    const s = aFixe ? s0 : bFixe ? ap.L - (av.L - s0) : (s0 / av.L) * ap.L;
+    const demi = Math.min(demiSur(o, av.u), ap.L / 2);
+    const t = Math.min(ap.L - demi, Math.max(demi, s));
+    const d = neuve(meneur);
+    p = { x: ap.a.x + ap.u.x * t + ap.n.x * d, z: ap.a.z + ap.u.z * t + ap.n.z * d };
+  }
+  for (const k of autres) {
+    const e = neuve(k) - surLaNormale(k.couple.ap, p);
+    // Parallèle au premier : c'est déjà fait.
+    if (Math.abs(k.couple.ap.u.x * ap.u.z - k.couple.ap.u.z * ap.u.x) < 0.5) continue;
+    p = { x: p.x + k.couple.ap.n.x * e, z: p.z + k.couple.ap.n.z * e };
+  }
+  return { ...p, tour: Math.abs(tour) < 1e-6 ? 0 : tour };
+}
+
+function meublesQuiSuiventIci(
+  aVoir: ObjectData[],
+  ici: ObjectData[],
+  couples: Couple[],
+  pAv: RoomPart | undefined,
+  pAp: RoomPart | undefined,
+  av: Pick<PlanQuiBouge, 'walls' | 'rooms' | 'openings'>,
+  ap: Pick<PlanQuiBouge, 'walls' | 'rooms' | 'openings'>,
+  sol: number,
+): Map<string, ObjectData> {
+  const pas = new Map<string, ObjectData>();
+  // Ce qui est posé sur un meuble part avec lui, à la porte du magasin.
+  const debout = aVoir.filter((o) => !porteurDe(o, ici, sol));
+  const seTouchent = (a: ObjectData, b: ObjectData) => {
+    const ex = { x: a.transform[0], z: a.transform[2] };
+    const d = { x: centre(b).x - centre(a).x, z: centre(b).z - centre(a).z };
+    const ez = { x: a.transform[8], z: a.transform[10] };
+    const long = Math.abs(d.x * ex.x + d.z * ex.z) - a.width / 2 - demiSur(b, ex);
+    const large = Math.abs(d.x * ez.x + d.z * ez.z) - a.depth / 2 - demiSur(b, ez);
+    return long < 0.05 && large < 0;
+  };
+  for (const o of debout) {
+    let contacts = contactsDe(o, couples);
+    if (contacts.length === 0) continue;
+    /*
+      UN FLANC NE COUPE PAS UNE CUISINE : l'élément du coin, dos à un mur qui ne
+      bouge pas et flanc contre flanc avec le suivant, reste dans sa ligne quand
+      le mur de côté s'éloigne.
+    */
+    const c = centre(o);
+    const seloigne = (k: Contact) => (surLaNormale(k.couple.ap, c) - surLaNormale(k.couple.av, c)) * k.cote > 0;
+    if (ici.some((v) => v.id !== o.id && seTouchent(o, v))) contacts = contacts.filter((k) => k.dos || !seloigne(k));
+    if (contacts.length > 0) pas.set(o.id, enPas(o, pasDe(o, contacts)));
+  }
+  const nu = pAp?.surface && pieceAMeubler(ap, pAp, [], sol);
+  if (!nu) return pas;
+  const nuAvant = pAv?.surface ? pieceAMeubler(av, pAv, [], sol) : null;
+
+  /** La chaise glissée sous son bureau vient avec lui. */
+  for (const o of debout) {
+    const la = pas.get(o.id);
+    if (!la) continue;
+    for (const ch of debout) {
+      if (pas.has(ch.id) || ch.category !== 'chair' || !glisseDessous(ch, o)) continue;
+      if (Math.hypot(centre(ch).x - centre(o).x, centre(ch).z - centre(o).z) > Math.hypot(o.width, o.depth) / 2 + 0.45) continue;
+      pas.set(ch.id, enPas(ch, { x: centre(ch).x + centre(la).x - centre(o).x, z: centre(ch).z + centre(la).z - centre(o).z, tour: 0 }));
+    }
+  }
+
+  const ou = (o: ObjectData) => pas.get(o.id) ?? o;
+  const autour = (o: ObjectData, apres: boolean) => ici.filter((v) => v.id !== o.id && !porteurDe(v, ici, sol)).map((v) => (apres ? ou(v) : v));
+  const defauts = (piece: PieceAMeubler, o: ObjectData, voisins: ObjectData[]) =>
+    jugerSurPlace({ ...piece, meubles: voisins.map((v) => meublePose(v, sol)) }, meublePose(o, sol)).filter((d) => d.grave && d.sorte !== 'mur');
+  /** Dehors : ses coins passent le mur de plus d'un centimètre de plus qu'avant. */
+  const depasse = (piece: PieceAMeubler, o: ObjectData): number => {
+    const t = o.transform;
+    return Math.max(
+      ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+        const p = { x: t[12] + (t[0] * i * o.width + t[8] * j * o.depth) / 2, z: t[14] + (t[2] * i * o.width + t[10] * j * o.depth) / 2 };
+        if (insidePoly(p, piece.contour)) return 0;
+        return Math.min(...piece.contour.map((a, k) => pointOnSeg(p, a, piece.contour[(k + 1) % piece.contour.length]).dist));
+      }),
+    );
+  };
+  const dehorsAvant = new Map(debout.map((o) => [o.id, nuAvant ? depasse(nuAvant, o) : 0]));
+  const sort = (o: ObjectData, la: ObjectData) => depasse(nu, la) > (dehorsAvant.get(o.id) ?? 0) + 0.01;
+
+  // LE MUR QUI RENTRE POUSSE CE QU'IL TOUCHE, même ce qui n'était pas contre lui.
+  for (const o of debout) {
+    if (pas.has(o.id) || !sort(o, o)) continue;
+    let p = centre(o);
+    for (const k of couples) {
+      const s = leLong(k.ap, p);
+      if (s < -o.width / 2 || s > k.ap.L + o.width / 2) continue;
+      const cote = surLaNormale(k.av, centre(o)) >= 0 ? 1 : -1;
+      const manque = demiSur(o, k.ap.n) + (cote > 0 ? k.faceAp.plus : k.faceAp.moins) + 0.005 - surLaNormale(k.ap, p) * cote;
+      if (manque > 0 && manque < 5) p = { x: p.x + k.ap.n.x * manque * cote, z: p.z + k.ap.n.z * manque * cote };
+    }
+    pas.set(o.id, enPas(o, { ...p, tour: 0 }));
+  }
+  // … et celui qu'il pousse pousse le suivant, tant que la ligne avance.
+  for (let tour = 0; tour < 6; tour++) {
+    let encore = false;
+    for (const o of debout) {
+      const la = pas.get(o.id);
+      if (!la) continue;
+      const v = { x: centre(la).x - centre(o).x, z: centre(la).z - centre(o).z };
+      const dejaSur = new Set(defauts(nu, o, autour(o, false)).map((d) => d.avec));
+      for (const d of defauts(nu, la, autour(o, true))) {
+        const w = d.sorte === 'chevauche' && !dejaSur.has(d.avec) ? debout.find((x) => x.id === d.avec) : undefined;
+        if (!w || pas.has(w.id)) continue;
+        pas.set(w.id, enPas(w, { x: centre(w).x + v.x, z: centre(w).z + v.z, tour: 0 }));
+        encore = true;
+      }
+    }
+    if (!encore) break;
+  }
+  /*
+    ET PERSONNE N'EST MAL POSÉ POUR AUTANT : hors de la pièce, sur un autre ou
+    devant une porte qu'il laissait libre, il reste où il était s'il y tient
+    encore, sinon il va à la place libre la plus proche.
+  */
+  for (let tour = 0; tour < 3; tour++) {
+    let repris = false;
+    for (const o of debout) {
+      const la = pas.get(o.id);
+      if (!la) continue;
+      const avantLui = new Set(defauts(nuAvant ?? nu, o, autour(o, false)).map((d) => `${d.sorte}${d.avec ?? ''}`));
+      const neufs = (x: ObjectData) => defauts(nu, x, autour(o, true)).filter((d) => !avantLui.has(`${d.sorte}${d.avec ?? ''}`));
+      if (!sort(o, la) && neufs(la).length === 0) continue;
+      if (la !== o && !sort(o, o) && neufs(o).length === 0) {
+        pas.set(o.id, o);
+        repris = true;
+        continue;
+      }
+      const m = meublePose(la, sol);
+      const reste = placeQuiReste({ ...nu, meubles: autour(o, true).map((v) => meublePose(v, sol)) }, { ...m, cle: m.cle ?? '', height: o.height, base: m.bas }, centre(la), m.yaw, {
+        adosse: sAdosse(o.modele),
+        mural: m.bas > 0.5,
+      });
+      if (!reste) {
+        // Nulle part où aller : plutôt chez elle, serrée, que de l'autre côté du mur.
+        if (la !== o && sort(o, la) && !sort(o, o)) {
+          pas.set(o.id, o);
+          repris = true;
+        }
+        continue;
+      }
+      const yaw = Math.atan2(o.transform[2], o.transform[0]);
+      pas.set(o.id, enPas(o, { x: reste.x, z: reste.z, tour: reste.yaw - yaw }));
+      repris = true;
+    }
+    if (!repris) break;
+  }
+  for (const [id, o] of pas) if (o === ici.find((x) => x.id === id)) pas.delete(id);
+  return pas;
+}
+
+/** AU PLAFOND : la corniche garde son retrait au mur, le reste sa place dans la pièce. */
+function plafondQuiSuit(roomId: string, couples: Couple[], pAv: RoomPart | undefined, pAp: RoomPart | undefined, avant: CeilingFixture[], apres: CeilingFixture[]): CeilingFixture[] {
+  const [sAv, sAp] = [pAv?.surface, pAp?.surface];
+  if (!sAv || !sAp || !apres.some((cl) => cl.roomId === roomId)) return apres;
+  // Partie d'un bloc, avec ce qu'elle a : rien à refaire.
+  if (sAv.pts.length === sAp.pts.length) {
+    const v = { x: sAp.pts[0].x - sAv.pts[0].x, z: sAp.pts[0].z - sAv.pts[0].z };
+    if (sAv.pts.every((p, i) => pareil({ x: p.x + v.x, z: p.z + v.z }, sAp.pts[i], 1e-4))) return apres;
+  }
+  const [nuAv, nuAp] = [sAv.nu ?? sAv.pts, sAp.nu ?? sAp.pts];
+  const suivre = (p: Pt): Pt => {
+    const la = recadrerAuCadre(p, sAv.pts, sAp.pts);
+    let q = la;
+    for (const k of couples) {
+      const s = leLong(k.av, p);
+      const d = surLaNormale(k.av, p);
+      if (s < -0.1 || s > k.av.L + 0.1 || Math.abs(d) > PRES_DU_MUR) continue;
+      const e = d - surLaNormale(k.ap, q);
+      q = { x: q.x + k.ap.n.x * e, z: q.z + k.ap.n.z * e };
+    }
+    const tient = (x: Pt) => insidePoly(x, sAp.pts);
+    return tient(q) || !tient(p) ? q : tient(la) ? la : p;
+  };
+  const deja = new Map(avant.map((cl) => [cl.id, cl]));
+  return apres.map((cl) => {
+    const v = deja.get(cl.id);
+    if (cl.roomId !== roomId || !v) return cl;
+    if (v.trace && v.ferme && v.retrait !== undefined) {
+      const [tour, neuf] = [rubanPeripherique(nuAv, v.retrait), rubanPeripherique(nuAp, v.retrait)];
+      const sien = tour && v.trace.every((p) => tour.some((q) => pareil(p, q, 0.02)));
+      if (sien && neuf) return { ...cl, trace: neuf, at: neuf[0] };
+    }
+    const at = suivre(v.at);
+    if (!v.trace) return pareil(at, cl.at) ? cl : { ...cl, at };
+    const trace = v.trace.map(suivre);
+    return { ...cl, at: pareil(v.at, v.trace[0]) ? trace[0] : at, trace };
+  });
+}
