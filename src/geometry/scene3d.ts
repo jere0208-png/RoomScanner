@@ -3021,8 +3021,14 @@ export function* sceneParEtapes(
     const peintMoins = peintureDe(pieceDuCote(-1));
     // Côté pièce, le beige du bâti ; côté dehors, le blanc cassé de la façade.
     const nu = (signe: 1 | -1) => (pieceDuCote(signe) ? pal.wallInside ?? pal.wall : pal.wall);
-    const fondPlus = peintPlus ?? avg ?? nu(1);
-    const fondMoins = peintMoins ?? avg ?? nu(-1);
+    /*
+      LA COULEUR VUE DEDANS RESTE DEDANS — relevé du patron (02/01/2027) : un mur
+      orange l'était aussi sur la façade, que le scan n'a jamais vue.
+    */
+    const dedans = { plus: pieceDuCote(1) !== null, moins: pieceDuCote(-1) !== null };
+    const vuDe = (signe: 1 | -1) => (dedans.plus || dedans.moins ? (signe === 1 ? dedans.plus : dedans.moins) : plusIsInner === (signe === 1));
+    const fondPlus = peintPlus ?? (vuDe(1) ? avg : undefined) ?? nu(1);
+    const fondMoins = peintMoins ?? (vuDe(-1) ? avg : undefined) ?? nu(-1);
     /*
       L'ARASE SUIT LA FACE INTÉRIEURE. Vue de dessus, elle borde la pièce
       qu'on regarde ; la caler sur la façade donnerait un liseré blanc autour
@@ -3085,17 +3091,20 @@ export function* sceneParEtapes(
       const vb = v.yCenter - v.height / 2;
       return vb < bas + w.height - 0.05 && vb + v.height > bas + 0.05;
     });
-    const dansUnVoisin = (p: Pt) =>
+    /** À cette hauteur (m, dans la session) : un voisin plus bas ne cache que ce qu'il couvre. */
+    const la = (v: WallSeg, y?: number) => y === undefined || (y > v.yCenter - v.height / 2 - 0.01 && y < v.yCenter + v.height / 2 + 0.01);
+    const dansUnVoisin = (p: Pt, y?: number) =>
       voisins.some((v) => {
+        if (!la(v, y)) return false;
         const qv = quads.get(v.id);
         return !!qv && pointInPolygon(p, [qv.a1, qv.b1, qv.b2, qv.a2]);
       });
-    const enfoui = (A: Pt, B: Pt, sens: 1 | -1) =>
+    const enfoui = (A: Pt, B: Pt, sens: 1 | -1, y?: number) =>
       [0.2, 0.5, 0.8].every((t) =>
         dansUnVoisin({
           x: A.x + (B.x - A.x) * t + (w.b.x - w.a.x) / len * 0.004 * sens,
           z: A.z + (B.z - A.z) * t + (w.b.z - w.a.z) / len * 0.004 * sens,
-        }),
+        }, y),
       );
     /*
       AU PIED D'UNE CLOISON EN T, TROIS ONGLETS SE FERMENT L'UN SUR L'AUTRE :
@@ -3103,15 +3112,24 @@ export function* sceneParEtapes(
       Un bout dont les deux coins sont aussi ceux de voisins aussi hauts est
       enfoui là — il affleurait au nu, en pointillé sombre, à chaque cloison.
     */
-    const coinPartage = (c: Pt) =>
+    const coinPartage = (c: Pt, y?: number) =>
       voisins.some((v) => {
         const qv = quads.get(v.id);
-        const vb = v.yCenter - v.height / 2;
-        if (!qv || vb > bas + 0.01 || vb + v.height < bas + w.height - 0.01) return false;
-        return [qv.a1, qv.a2, qv.b1, qv.b2].some((r) => Math.hypot(r.x - c.x, r.z - c.z) < 1e-3);
+        return !!qv && la(v, y) && [qv.a1, qv.a2, qv.b1, qv.b2].some((r) => Math.hypot(r.x - c.x, r.z - c.z) < 1e-3);
       });
-    const ferme = (A: Pt, B: Pt) => coinPartage(A) && coinPartage(B);
+    const ferme = (A: Pt, B: Pt, y?: number) => coinPartage(A, y) && coinPartage(B, y);
     const clos = { a: ferme(q.a1, q.a2), b: ferme(q.b1, q.b2) };
+    /*
+      DEUX MURS DE HAUTEURS DIFFÉRENTES — relevé du patron (02/01/2027) : à chaque
+      angle, des fentes blanches. Le bout du plus haut, caché en bas par son
+      voisin, se voit au-dessus de lui : on ne dessine que cette part.
+    */
+    const ceQuiDepasse = (cache: (y: number) => boolean): [number, number][] => {
+      const coupes = [...new Set([0, w.height, ...voisins.flatMap((v) => [v.yCenter - v.height / 2 - bas, v.yCenter + v.height / 2 - bas])])]
+        .filter((y) => y >= 0 && y <= w.height)
+        .sort((y, z) => y - z);
+      return coupes.slice(1).flatMap((y, k): [number, number][] => (y - coupes[k] > 0.005 && !cache(bas + (coupes[k] + y) / 2) ? [[coupes[k], y]] : []));
+    };
     /*
       UN MUR QUI TRAVERSE SON VOISIN JUSQU'AU NU D'EN FACE — ceux d'une pièce
       ajoutée contre une façade — y affleure du même trait : chacun de ses
@@ -3124,6 +3142,12 @@ export function* sceneParEtapes(
     const [a1, a2, b1, b2] = [rentrer(q.a1, -1), rentrer(q.a2, -1), rentrer(q.b1, 1), rentrer(q.b2, 1)];
     const enfouiDebut = clos.a || (a1 !== q.a1 && a2 !== q.a2) || enfoui(q.a1, q.a2, -1) || enfoui(a1, a2, -1);
     const enfouiFin = clos.b || (b1 !== q.b1 && b2 !== q.b2) || enfoui(q.b1, q.b2, 1) || enfoui(b1, b2, 1);
+    const q0 = q;
+    const rentres = (A: Pt, A0: Pt, B: Pt, B0: Pt, y: number) => A !== A0 && B !== B0 && dansUnVoisin(A, y) && dansUnVoisin(B, y);
+    const depasse = {
+      a: enfouiDebut ? ceQuiDepasse((y) => ferme(q0.a1, q0.a2, y) || rentres(a1, q0.a1, a2, q0.a2, y) || enfoui(q0.a1, q0.a2, -1, y) || enfoui(a1, a2, -1, y)) : [],
+      b: enfouiFin ? ceQuiDepasse((y) => ferme(q0.b1, q0.b2, y) || rentres(b1, q0.b1, b2, q0.b2, y) || enfoui(q0.b1, q0.b2, 1, y) || enfoui(b1, b2, 1, y)) : [],
+    };
     q = { ...q, a1, a2, b1, b2 };
     /*
       UNE FAÇADE CONTINUE N'A PAS DE COUTURE — deux murs dans le
@@ -3147,8 +3171,8 @@ export function* sceneParEtapes(
     for (const panel of wallPanels(mine, w.height)) {
       const chants = {
         ...panel.chants,
-        ...(enfouiDebut && panel.t0 < 1e-6 ? { debut: [] as [number, number][] } : {}),
-        ...(enfouiFin && panel.t1 > 1 - 1e-6 ? { fin: [] as [number, number][] } : {}),
+        ...(enfouiDebut && panel.t0 < 1e-6 ? { debut: depasse.a } : {}),
+        ...(enfouiFin && panel.t1 > 1 - 1e-6 ? { fin: depasse.b } : {}),
       };
       const montants =
         (coutureDebut && panel.t0 < 1e-6) || (coutureFin && panel.t1 > 1 - 1e-6)

@@ -96,6 +96,12 @@ const aplats = (id: string) => {
   );
 };
 
+/**
+ * Ses faces tournées vers la pièce : ce que le scan a vu. L'autre, la façade,
+ * reste neutre (relevé du patron, 02/01/2027 : un mur orange l'était dehors).
+ */
+const vueDuScan = (id: string) => aplats(id).filter((f) => (2.5 - f.pts[0].x) * (f.normal?.x ?? 0) + (2 - f.pts[0].z) * (f.normal?.z ?? 0) > 0);
+
 describe('un mur relevé en couleur', () => {
   it('se dessine bien en plusieurs aplats — ses deux faces au moins', () => {
     // Sans meuble devant, un mur reste d'un seul tenant : ses deux faces.
@@ -105,8 +111,9 @@ describe('un mur relevé en couleur', () => {
   });
 
   it('mais toutes ses bandes portent la MÊME teinte', () => {
-    const teintes = new Set(aplats('n').map((f) => f.fill));
+    const teintes = new Set(vueDuScan('n').map((f) => f.fill));
     expect([...teintes]).toHaveLength(1);
+    expect(new Set(aplats('n').filter((f) => !vueDuScan('n').some((v) => v.fill === f.fill)).map((f) => f.fill))).toEqual(new Set([PAL.wall]));
   });
 
   it('et cette teinte est celle du scan — À SON PIC', () => {
@@ -117,7 +124,7 @@ describe('un mur relevé en couleur', () => {
       plus lumineux de sa famille majoritaire (`couleurMajoritaire`), la même règle que le
       sol. Uni, toujours — une seule teinte sur tout le pan.
     */
-    const pans = aplats('n');
+    const pans = vueDuScan('n');
     expect(pans.length).toBeGreaterThan(0);
     const attendu = couleurMajoritaire(NUANCES, '#3E5A32');
     for (const f of pans) {
