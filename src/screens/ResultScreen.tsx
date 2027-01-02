@@ -5152,7 +5152,7 @@ export function ResultScreen() {
       title: auNu ? 'Largeur intérieure (gauche-droite)' : 'Largeur de la pièce (gauche-droite)',
       // Accolée, elle s'appuie sur ses voisines, pas toujours sur ce coin-là.
       subtitle: accolee
-        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines ne changent pas.`
+        ? `${auNu ? 'De mur à mur. ' : ''}Ses voisines ne changent\u00A0pas.`
         : auNu
           ? 'De mur à mur. Le coin haut-gauche reste.'
           : 'Le coin haut-gauche ne bouge pas.',

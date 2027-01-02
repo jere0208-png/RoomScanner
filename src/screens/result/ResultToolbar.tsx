@@ -603,7 +603,7 @@ export function Toolbar2D({
       visible={autres}
       onClose={() => setAutres(false)}
       titre="Afficher sur le plan"
-      sousTitre="Rien n’est supprimé du plan."
+      sousTitre={"Rien n’est supprimé du\u00A0plan."}
       // La feuille ne répète pas les tuiles : elle ne porte que le reste.
       sections={[
         {

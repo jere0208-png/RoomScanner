@@ -150,7 +150,7 @@ export function TiroirDesPieces({
               Ajouter une pièce
             </Text>
             <Text style={s.sousTitre} maxFontSizeMultiplier={PLAFOND_TITRE}>
-              {contreUnMur ? 'Contre le mur choisi, ou glissez-la sur le plan.' : 'Touchez-la, ou glissez-la sur le plan.'}
+              {contreUnMur ? 'Contre le mur choisi, ou glissez-la sur le\u00A0plan.' : 'Touchez-la, ou glissez-la sur le\u00A0plan.'}
             </Text>
           </View>
           <CroixFermer onFermer={onFermer} />

@@ -125,7 +125,7 @@ export function FichePieceSheet({
               {fiche.portes} porte{fiche.portes > 1 ? 's' : ''} · {fiche.fenetres} fenêtre
               {fiche.fenetres > 1 ? 's' : ''}
               {fiche.surfaceVitree > 0
-                ? ` · ${fr(fiche.surfaceVitree)} m² vitrés (${Math.round((fiche.surfaceVitree / Math.max(0.01, fiche.surface)) * 100)} % du sol)`
+                ? ` · ${fr(fiche.surfaceVitree)} m² vitrés (${Math.round((fiche.surfaceVitree / Math.max(0.01, fiche.surface)) * 100)} % du\u00A0sol)`
                 : ''}
             </Text>
             {fiche.expositions && fiche.expositions.length > 0 && (
