@@ -278,7 +278,7 @@ const getStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      backgroundColor: c.surface,
+      backgroundColor: c.surfaceSunken,
       borderRadius: radius.pill,
       paddingHorizontal: 10,
       paddingVertical: 6,
