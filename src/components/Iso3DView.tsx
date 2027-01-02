@@ -137,7 +137,7 @@ import { apresUnAppui, groupesDeLaPlaque } from '../geometry/allumage';
 import { lesAppliques, lesLampes } from '../geometry/lampes';
 import { horsDesMurs, masquesPour, ouvertureDuVoile, pansPleins, solVisible } from '../geometry/lumiereCachee';
 import { type CeilingFixture } from '../geometry/ceiling';
-import { enInclinant, vueEntre, type CadreDeLaMaquette } from '../ui/vueMaquette';
+import { enInclinant, tourDuLogement, vueEntre, type CadreDeLaMaquette } from '../ui/vueMaquette';
 import { type CadreDuMur } from '../geometry/vueDuMur';
 import {
   PASSAGE,
@@ -371,11 +371,11 @@ export type PassageDeLaMaquette = 'attente' | 'monte' | 'descend';
 /** Ce que l'écran demande à la maquette, sans attendre un rendu (voir `Props.commandes`). */
 export interface CommandesDeLaMaquette {
   /**
-   * Lève la maquette, ou la replie, en allant à `vers`. `repart` : depuis ce qui
-   * est à l'écran, en pleine course. Rend la durée retenue ; `fini` vient une fois
+   * Lève la maquette, ou la replie, en allant de `de` à `vers`. `repart` : non de `de`,
+   * mais de ce qui est à l'écran, en pleine course. Rend la durée retenue ; `fini` vient une fois
    * la dernière image dessinée, jamais si une autre course a pris la suite.
    */
-  partir: (o: { sens: SensDuPassage; vers: View3DParams; repart: boolean; duree?: number; fini: () => void }) => number;
+  partir: (o: { sens: SensDuPassage; de?: View3DParams; vers: View3DParams; repart: boolean; duree?: number; fini: () => void }) => number;
 }
 
 interface Props {
@@ -531,6 +531,8 @@ interface Props {
   voileDesNoms?: Animated.Value;
   /** Le cadrage de la maquette, dès qu'il est connu et à chaque fois qu'il change. */
   onCadre?: (cadre: CadreDeLaMaquette) => void;
+  /** La vue où la 3D s'est ouverte : ce qui la cadre tant qu'on ne fait que tourner (voir `enTournant`). */
+  ouverture?: React.RefObject<View3DParams | null>;
   /**
    * LES COTES DE LA PRÉSENTATION, EN FONDU — de 0 à 1.
    *
@@ -716,6 +718,7 @@ export function Iso3DView({
   commandes,
   voileDesNoms,
   onCadre,
+  ouverture,
   elecCotes = null,
   light = false,
   prebuildRooms,
@@ -956,6 +959,8 @@ export function Iso3DView({
     arrêté, pas chaque degré du chemin.
   */
   const [geste, setGeste] = useState<View3DParams | null>(null);
+  /** Le passage en cours. `menee` : la carte graphique mène l'œil jusqu'au bout. */
+  const course = useRef<(CheminDuPassage & { depart: number; menee: boolean }) | null>(null);
   const view = geste ?? value ?? inner;
   const viewRef = useRef(view);
   const changeRef = useRef<Props['onChange']>(undefined);
@@ -990,9 +995,16 @@ export function Iso3DView({
 
   /* Le geste a-t-il déplacé la vue ? Un appui seul ne doit rien remonter. */
   const aBouge = useRef(false);
+  /** D'où part le doigt : en plein passage, de ce qui est à l'écran et non de l'arrivée. */
+  const sousLeDoigt = (): View3DParams => {
+    const c = course.current;
+    return c?.menee && !aBouge.current ? vueEnRoute(c, Date.now() - c.depart) : viewRef.current;
+  };
   const update = (v: View3DParams) => {
     viewRef.current = v;
     aBouge.current = true;
+    // Le doigt a pris l'œil : la carte graphique finit les murs seule.
+    if (course.current) course.current.menee = false;
     rendu(v);
   };
 
@@ -1307,7 +1319,7 @@ export function Iso3DView({
           t0: e.nativeEvent.timestamp ?? Date.now(),
         };
         baseRef.current = {
-          v: viewRef.current,
+          v: sousLeDoigt(),
           mode: t.length >= 2 ? 'pinch' : 'rotate',
           dx0: g.dx,
           dy0: g.dy,
@@ -1339,7 +1351,7 @@ export function Iso3DView({
         if (mode !== baseRef.current.mode) {
           // Le nombre de doigts a changé en plein geste : on repart d'ici.
           baseRef.current = {
-            v: viewRef.current,
+            v: sousLeDoigt(),
             mode,
             dx0: g.dx,
             dy0: g.dy,
@@ -1386,7 +1398,7 @@ export function Iso3DView({
           const tilt = clamp(base.v.tilt - ddy * 0.3, 0, 80);
           update({
             // Glisser à droite « pousse » la face avant vers la droite.
-            ...enInclinant(base.v, tilt, base.v.theta - ddx * 0.45),
+            ...enInclinant(base.v, tilt, base.v.theta - ddx * 0.45, ouverture?.current),
           });
         }
       },
@@ -1843,13 +1855,15 @@ export function Iso3DView({
     };
   }, [vueNativeMontee, cleMaquette]);
   // Les cotes courent hors du volume : allumées, le cadrage leur garde leur place, au dessin ET sur la carte graphique.
-  const rayonCadre = radius3d + (showMeasures ? 0.9 : 0);
+  const horsDuVolume = showMeasures ? 0.9 : 0;
+  const rayonCadre = radius3d + horsDuVolume;
   const orbite = cameraOrbite(view, center, rayonCadre, layout, hautDesMurs);
   const direLeCadre = useRef(onCadre);
   direLeCadre.current = onCadre;
+  const coins = useMemo(() => (enPreparation ? [] : tourDuLogement(faces, horsDuVolume)), [enPreparation, faces, horsDuVolume]);
   useLayoutEffect(() => {
-    if (layout.w > 0 && layout.h > 0 && !enPreparation) direLeCadre.current?.({ centre: center, rayon: rayonCadre, layout });
-  }, [center, rayonCadre, layout, enPreparation]);
+    if (layout.w > 0 && layout.h > 0 && !enPreparation) direLeCadre.current?.({ centre: center, rayon: rayonCadre, layout, coins, haut: hautDesMurs });
+  }, [center, rayonCadre, layout, enPreparation, coins, hautDesMurs]);
   /*
     LA LEVÉE POSÉE AU NATIF. En attente, à plat au haut des murs ; pendant le
     passage, la carte graphique mène la course (`passerLaMaquette`) et rien ne se
@@ -1921,6 +1935,8 @@ export function Iso3DView({
   }, [cadre, view, center, rayonCadre]);
   useLayoutEffect(() => {
     if (!vueNativeMontee || !orbiteFinie || volAFaire) return;
+    // La carte graphique y mène déjà l'œil : poser l'arrivée au départ le ferait sauter. Un doigt, lui, le prend.
+    if (course.current?.menee && !geste) return;
     const pose =
       typeof poserOrbiteDeMaquette === 'function' && poserOrbiteDeMaquette(cleMaquette, orbite);
     if (!pose) setSecoursOrbite(orbite);
@@ -2007,23 +2023,29 @@ export function Iso3DView({
   */
   const cadreVif = useRef({ centre: center, rayon: rayonCadre, layout, haut: hautDesMurs });
   cadreVif.current = { centre: center, rayon: rayonCadre, layout, haut: hautDesMurs };
-  const course = useRef<(CheminDuPassage & { depart: number }) | null>(null);
-  const partir = useRef<CommandesDeLaMaquette['partir']>(({ sens, vers, repart, duree, fini }) => {
+  const partir = useRef<CommandesDeLaMaquette['partir']>(({ sens, de: depart, vers, repart, duree, fini }) => {
     const { haut, ...cadre } = cadreVif.current;
     const avant = course.current;
     const ecoule = avant ? Date.now() - avant.depart : 0;
     // Au milieu d'une course, la vue de React est restée celle du départ.
-    const de = !repart ? vers : avant ? vueEnRoute(avant, ecoule) : viewRef.current;
+    const de = !repart ? depart ?? vers : avant ? vueEnRoute(avant, ecoule) : viewRef.current;
     let dure = duree ?? (sens === 'monte' && !repart ? PASSAGE.monte : dureeDuRetour(de, vers));
     // Un aller à moitié fait se défait en deux fois moins de temps.
     if (avant && avant.duree > 0) dure = Math.round(dure * Math.max(0.5, Math.min(1, ecoule / avant.duree)));
-    const chemin = { sens, de, vers, duree: dure, depart: Date.now() };
+    const chemin = { sens, de, vers, duree: dure, depart: Date.now(), menee: false };
     course.current = chemin;
     const finir = () => {
       if (course.current !== chemin) return;
       course.current = null;
+      // Arrivée, c'est déjà là ; interrompue, l'œil s'était arrêté en chemin.
+      if (sens === 'monte' && chemin.menee && viveRef.current.orbite.every(Number.isFinite)) poserOrbiteDeMaquette?.(cleMaquette, viveRef.current.orbite);
       fini();
     };
+    /*
+      La première image de la course peut se faire attendre, et le plan s'efface déjà :
+      dessous, la maquette est à sa place, pas sous l'angle où on l'avait laissée.
+    */
+    if (sens === 'monte' && !repart) poserOrbiteDeMaquette?.(cleMaquette, cameraOrbite(de, cadre.centre, cadre.rayon, cadre.layout, haut));
     const mene =
       typeof passerLaMaquette === 'function' &&
       passerLaMaquette(
@@ -2032,6 +2054,7 @@ export function Iso3DView({
         finir,
       );
     // Un binaire d'avant, ou le banc : l'arrivée se pose d'un coup, à l'heure dite.
+    chemin.menee = mene && sens === 'monte';
     if (!mene) setTimeout(finir, dure);
     return dure;
   }).current;

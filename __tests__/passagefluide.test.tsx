@@ -109,6 +109,96 @@ it('la maquette part à l’appui, sans attendre un rendu ni une horloge', () =>
   act(() => t.unmount());
 });
 
+describe('la 3D s’ouvre un peu inclinée (vote 96), et la carte graphique y mène seule', () => {
+  const vue = (t: T) => maquette(t).props.value as { tilt: number; theta: number; zoom: number; ox: number; oy: number };
+  const doigt = (x: number, y: number, suite = 0) => ({
+    nativeEvent: { pageX: x, pageY: y, locationX: x, locationY: y, timestamp: 1000 + suite, touches: [{ pageX: x, pageY: y }], changedTouches: [] },
+    touchHistory: { touchBank: [{ touchActive: true, startPageX: 200, startPageY: 300, startTimeStamp: 1, currentPageX: x, currentPageY: y, currentTimeStamp: 1000 + suite, previousPageX: 200, previousPageY: 300, previousTimeStamp: 1 }], indexOfSingleActiveTouch: 0, mostRecentTimeStamp: 1000 + suite, numberActiveTouches: 1 },
+    persist() {},
+  });
+  const prise = (t: T) => maquette(t).findAll((n) => typeof n.type === 'string' && typeof n.props.onResponderGrant === 'function')[0];
+
+  it('elle part à plomb du plan, arrive penchée, et rien n’est posé entre : l’œil ne saute pas', () => {
+    const t = ouvrir();
+    touche(t, '3D');
+    const poses = appels('passer')[0].args[1] as number[];
+    const [de, vers] = [poses.slice(1, 12), poses.slice(-11)];
+    // « vers l'œil », en hauteur : 1 à plomb.
+    expect(de[4]).toBeCloseTo(1, 6);
+    expect(vers[4]).toBeGreaterThan(Math.cos((45 * Math.PI) / 180));
+    expect(vers[4]).toBeLessThan(Math.cos((15 * Math.PI) / 180));
+    // Sous le plan qui s'efface, elle est déjà à sa place : la course peut tarder d'une image.
+    const avant = appels('orbite').length;
+    passer(400);
+    expect(avant).toBe(1);
+    (appels('orbite')[0].args[1] as number[]).forEach((x, i) => expect(x).toBeCloseTo(de[i], 6));
+    expect(appels('orbite')).toHaveLength(avant);
+    finir();
+    passer(600);
+    // Ce qu'on repose à l'arrivée est exactement où l'on est arrivé.
+    for (const o of appels('orbite').slice(avant)) (o.args[1] as number[]).forEach((x, i) => expect(x).toBeCloseTo(vers[i], 6));
+    expect(vue(t).tilt).toBeGreaterThan(15);
+    expect(t.root.findAll((n) => n.props.testID === 'pastille-vue-maquette')).toHaveLength(0);
+    act(() => t.unmount());
+  });
+
+  it('un doigt pendant la levée part de ce qui est à l’écran, et l’arrivée ne le reprend pas', () => {
+    const t = ouvrir();
+    touche(t, '3D');
+    passer(100);
+    act(() => prise(t).props.onResponderGrant(doigt(200, 300)));
+    for (let i = 1; i <= 5; i++) { act(() => prise(t).props.onResponderMove(doigt(200 + i * 4, 300, i * 16))); passer(20); }
+    const posees = appels('orbite').slice(1);
+    expect(posees.length).toBeGreaterThan(0);
+    // À cent millisecondes, elle n'a presque pas penché : le doigt ne la trouve pas déjà arrivée.
+    expect((posees[0].args[1] as number[])[4]).toBeGreaterThan(Math.cos((15 * Math.PI) / 180));
+    act(() => prise(t).props.onResponderRelease(doigt(220, 300, 100)));
+    const laissee = vue(t);
+    finir();
+    passer(600);
+    expect(vue(t)).toEqual(laissee);
+    act(() => t.unmount());
+  });
+
+  it('un simple appui pendant la levée ne change rien à l’arrivée', () => {
+    const t = ouvrir();
+    touche(t, '3D');
+    const arrivee = vue(t);
+    passer(100);
+    act(() => prise(t).props.onResponderGrant(doigt(200, 300)));
+    act(() => prise(t).props.onResponderRelease(doigt(200, 300, 40)));
+    finir();
+    passer(600);
+    expect(vue(t)).toEqual(arrivee);
+    act(() => t.unmount());
+  });
+
+  it('course interrompue : l’œil est mené jusqu’à l’arrivée, pas laissé en chemin', () => {
+    const t = ouvrir();
+    touche(t, '3D');
+    const vers = (appels('passer')[0].args[1] as number[]).slice(-11);
+    passer(120);
+    act(() => { mockFins[mockFins.length - 1](false); });
+    passer(600);
+    const o = appels('orbite').at(-1)!.args[1] as number[];
+    o.forEach((x, i) => expect(x).toBeCloseTo(vers[i], 6));
+    act(() => t.unmount());
+  });
+
+  it('au retour, elle finit à plomb, au pixel d’où elle était partie', () => {
+    const t = ouvrir();
+    touche(t, '3D');
+    const de = (appels('passer')[0].args[1] as number[]).slice(1, 12);
+    passer(400);
+    finir();
+    passer(600);
+    touche(t, '2D');
+    (appels('passer')[1].args[1] as number[]).slice(-11).forEach((x, i) => expect(x).toBeCloseTo(de[i], 6));
+    expect(appels('passer')[1].args[4]).toBeLessThanOrEqual(280);
+    act(() => t.unmount());
+  });
+});
+
 it.each(['3D', '2D'] as const)('vers %s, de l’appui à l’arrivée, rien ne se monte, ne se démonte ni ne change de conteneur', (sens) => {
   const t = ouvrir();
   if (sens === '2D') {

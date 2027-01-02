@@ -20,7 +20,7 @@ import {
   poucesDeLaTele,
   type PoseDeTele,
 } from './modelesReglables3d';
-import { avecPrecision, decorFixe, precision, precisionsDe } from './precisions';
+import { avecPrecision, decorFixe, portesDuMeubleHaut, precision, precisionsDe } from './precisions';
 
 /** Jusqu'où un meuble de mur s'étire (m). `null` : il ne se tire pas, il change de taille (une télé, un radiateur). */
 export interface BornesDeLargeur {
@@ -208,6 +208,15 @@ const TAILLES: [RegExp, string, Taille[]][] = [
 
 const poseDe = (m: string): PoseDeTele | null => (m === 'tv' ? 'mur' : m === 'tvpied' ? 'pied' : m === 'tvbras' ? 'bras' : m === 'tvcadre' ? 'cadre' : null);
 export const estUneEtagere = (m: string) => /^etagere(flottante|equerres|tablettes|cremaillere|bureau)$/.test(m);
+const estUnMeubleHaut = (m: string) => /^meublehaut/.test(m);
+/** Un meuble haut de cuisine (m) : sa largeur est celle qu'on étire déjà au mur. */
+const BORNES_MEUBLE_HAUT = {
+  Largeur: { ...bornesDeLargeur('meubleHaut')!, pas: 0.05 },
+  Hauteur: { min: 0.3, max: 1.2, pas: 0.05 },
+  Profondeur: { min: 0.2, max: 0.6, pas: 0.01 },
+};
+const cm = (v: number) => Math.round(v * 1000) / 10;
+const nombre = (cle: string, nom: string, v: number, b: { min: number; max: number; pas: number }): Reglage => ({ sorte: 'nombre', cle, nom, valeur: cm(v), min: cm(b.min), max: cm(b.max), pas: cm(b.pas), unite: 'cm' });
 const proche = (a: number, b: number) => Math.abs(a - b) < 0.016;
 /** Un tableau couché se choisit dans les mêmes formats, tournés. Un tapis posé dans l'autre sens aussi. */
 const tourne = (o: MeubleARegler, t: Taille): Taille =>
@@ -248,12 +257,16 @@ export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {
   if (estUneEtagere(m)) {
     const plan = planDeLEtagere(o.depth, o.height, dits);
     const B = BORNES_ETAGERE;
-    const cm = (v: number) => Math.round(v * 1000) / 10;
-    const nombre = (cle: string, nom: string, v: number, b: { min: number; max: number; pas: number }): Reglage => ({ sorte: 'nombre', cle, nom, valeur: cm(v), min: cm(b.min), max: cm(b.max), pas: cm(b.pas), unite: 'cm' });
     liste.push({ sorte: 'nombre', cle: 'Tablettes', nom: 'Tablettes', valeur: plan.tablettes, min: 1, max: B.tablettes.max, pas: 1, unite: '' });
     liste.push(nombre('Longueur', 'Longueur', o.width, { ...B.longueur, min: m === 'etagerecremaillere' ? 0.4 : B.longueur.min }));
     if (plan.tablettes > 1) liste.push(nombre('Ecart', 'Écart', plan.ecart, B.ecart));
     liste.push(nombre('Profondeur', 'Profondeur', o.depth, B.profondeur), nombre('Epaisseur', 'Épaisseur', plan.epaisseur, B.epaisseur));
+  }
+  if (estUnMeubleHaut(m)) {
+    const p = portesDuMeubleHaut(o.width, dits);
+    if (p.max > p.min) liste.push({ sorte: 'nombre', cle: 'Portes', nom: 'Portes', valeur: p.nombre, min: p.min, max: p.max, pas: 1, unite: '' });
+    const B = BORNES_MEUBLE_HAUT;
+    liste.push(nombre('Largeur', 'Largeur', o.width, B.Largeur), nombre('Hauteur', 'Hauteur', o.height, B.Hauteur), nombre('Profondeur', 'Profondeur', o.depth, B.Profondeur));
   }
   if (porteUneTete(o)) {
     const tete = precision(dits, 'Tete');
@@ -375,6 +388,8 @@ export function appliquerLeReglage(o: MeubleARegler, cle: string, valeur: string
     }
     if (cle === 'Support' || cle === 'Garniture') return haute(avecPrecision(attributes, cle, valeur));
   }
+  // Son dessous ne bouge pas : il grandit vers le plafond, et la crédence garde sa place.
+  if (estUnMeubleHaut(m) && cle in BORNES_MEUBLE_HAUT) return { ...meme, [{ Largeur: 'width', Hauteur: 'height', Profondeur: 'depth' }[cle]!]: au(Number(valeur) / 100) };
   return { ...meme, attributes: avecPrecision(attributes, cle, valeur), ...(o.teinte && couvre(m, cle) ? { sansTeinte: true } : {}) };
 }
 
@@ -401,6 +416,6 @@ export function teteQuiReste(o: MeubleARegler, item: { key: string; h: number })
 }
 
 /** Les précisions qu'on a choisies pour un meuble : elles ne passent pas à celui qui le remplace. */
-const CHOISIES = new Set([...MATIERES.map(([, cle]) => cle), 'Metal', 'Tete', 'HautDOrigine', 'Tablettes', 'Epaisseur', 'Ecart', 'Decor'].map((c) => c.toLowerCase()));
+const CHOISIES = new Set([...MATIERES.map(([, cle]) => cle), 'Metal', 'Tete', 'HautDOrigine', 'Tablettes', 'Epaisseur', 'Ecart', 'Decor', 'Portes'].map((c) => c.toLowerCase()));
 export const sansLesChoix = (attributs: readonly string[] | undefined): string[] =>
   (attributs ?? []).filter((a) => !CHOISIES.has(a.slice(0, a.indexOf(':')).toLowerCase()));

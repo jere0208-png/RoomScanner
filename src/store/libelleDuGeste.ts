@@ -16,7 +16,7 @@
 import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from '../geometry/alignement';
 import { accorder, avecArticle, motDeLaPose, type CatalogItem } from '../geometry/catalogue';
-import { nomDuMeuble } from '../geometry/furniture';
+import { modeleVu, nomDuMeuble } from '../geometry/furniture';
 import { sesCompagnons } from '../geometry/compagnons';
 import { nomDansLaPile, type PiecesNommees } from '../geometry/empiles';
 import type { WallSeg } from '../geometry/floorplan';
@@ -309,6 +309,21 @@ export const phraseDuMalMis = (objets: readonly ObjectData[]): string =>
   `Plus la place pour ${enumerer(objets)}. Glissez-${objets.length > 1 ? 'les' : accorder('posé', nomDuMeuble(objets[0])) === 'posée' ? 'la' : 'le'} ailleurs.`;
 export function direLeMalMis(objets: readonly ObjectData[]): void {
   if (objets.length > 0) astuce(phraseDuMalMis(objets), { icone: 'meubles', famille: 'historique' });
+}
+/**
+ * LA COPIE FAITE SANS EUX : ce qui va avec le meuble et n'avait pas la place à côté de sa
+ * copie. Sans ce mot, on cherchait les chaises, le tapis.
+ */
+export function phraseSansEux(eux: readonly ObjectData[]): string {
+  const noms = [...new Set(eux.map((o) => (o.category === 'chair' ? 'les chaises' : avecArticle(nomDuMeuble(o), 'le'))))];
+  // Un seul de ses deux chevets manque : ce n'est pas « la » table de chevet.
+  if (eux.length === 1 && modeleVu(eux[0]) === 'chevet') noms[0] = avecArticle(nomDuMeuble(eux[0]), 'un');
+  else if (noms.length === 1 && eux.length > 1 && modeleVu(eux[0]) === 'chevet') noms[0] = 'les tables de chevet';
+  if (noms.length === 1 && noms[0] === 'les chaises') return 'Pas la place pour les chaises : copie faite sans elles.';
+  return `Pas la place pour ${noms.length < 2 ? noms[0] : `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}`} : copie faite sans.`;
+}
+export function direSansEux(eux: readonly ObjectData[]): void {
+  if (eux.length > 0) astuce(phraseSansEux(eux), { icone: 'dupliquer' });
 }
 /** La douche remplacée par un meuble qui n'en est pas une : ce qui l'habillait part avec elle. */
 export function direLesPartis(objets: readonly ObjectData[], defaire: () => void): void {

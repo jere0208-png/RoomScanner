@@ -233,10 +233,18 @@ describe('« Choisir plusieurs », puis « Dupliquer »', () => {
     expect(modeles(neufs)).toEqual(['buffet', 'chaise', 'chaise', 'chaise', 'chaise', 'tableRepas', 'vaseFleurs']);
   });
 
-  it('une lampe sans son chevet, avec le lit : chacun sa règle', () => {
+  it('une lampe et le lit : ses chevets viennent avec lui (vote 90), et la lampe sur le sien, une seule fois', () => {
     installer(CHAMBRE().filter((o) => o.id !== 'lb'));
     const neufs = copier(() => st().dupliquerMeubles(['lit', 'la']));
-    expect(modeles(neufs)).toEqual(['lampeChevet', 'lit160']);
+    expect(modeles(neufs)).toEqual(['chevet', 'chevet', 'lampeChevet', 'lit160']);
+    const lampe = neufs.find((o) => o.modele === 'lampeChevet')!;
+    expect(neufs.filter((o) => o.modele === 'chevet').some((c) => Math.abs(x(c) - x(lampe)) < 0.01)).toBe(true);
+  });
+
+  it('une lampe sans son chevet, avec un autre meuble : chacun sa règle', () => {
+    installer([...CHAMBRE().filter((o) => o.id !== 'lb'), meuble('s', 'buffet', 9, 9)]);
+    const neufs = copier(() => st().dupliquerMeubles(['s', 'la']));
+    expect(modeles(neufs)).toEqual(['buffet', 'lampeChevet']);
     expect(x(neufs.find((o) => o.modele === 'lampeChevet')!)).toBeCloseTo(6.2, 2);
   });
 

@@ -43,6 +43,21 @@ export function avecPrecision(attributs: readonly string[] | undefined, nom: str
 export const precision = (attributs: readonly string[] | undefined, nom: string): string | undefined =>
   attributs?.find((a) => nomDe(a) === `${nom.toLowerCase()}:`)?.slice(nom.length + 1).toLowerCase();
 
+/** Une porte de meuble haut : vingt centimètres au moins, quatre-vingts au plus (m). */
+const PORTE_HAUTE = { min: 0.2, max: 0.8 };
+
+/**
+ * LES PORTES D'UN MEUBLE HAUT : celles qu'on a choisies, ou une par quarante-cinq
+ * centimètres. Rétréci, il n'en garde que ce qui tient ; le choix reste écrit, et
+ * revient avec la largeur.
+ */
+export function portesDuMeubleHaut(largeur: number, attributs: readonly string[] | undefined): { nombre: number; min: number; max: number } {
+  const min = Math.max(1, Math.ceil(largeur / PORTE_HAUTE.max - 1e-6));
+  const max = Math.max(min, Math.floor(largeur / PORTE_HAUTE.min + 1e-6));
+  const dit = Number(precision(attributs, 'Portes'));
+  return { nombre: dit > 0 ? Math.min(max, Math.max(min, Math.round(dit))) : Math.max(1, Math.round(largeur / 0.45)), min, max };
+}
+
 // ---------------------------------------------------------- le décor posé
 
 /**

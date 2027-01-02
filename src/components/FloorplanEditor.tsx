@@ -408,7 +408,7 @@ interface MargesDuPlan {
  * lisible derrière un bouton à un plan minuscule. Derrière un tiroir plein
  * (`tenues`), il ne se verrait pas : là, elles tiennent jusqu'au tiers.
  */
-function bandeDuPlan(h: number, marges?: MargesDuPlan): { haut: number; utile: number } {
+export function bandeDuPlan(h: number, marges?: MargesDuPlan): { haut: number; utile: number } {
   const haut = marges?.haut ?? 0;
   const utile = h - haut - (marges?.bas ?? 0);
   return utile < h * (marges?.tenues ? 0.33 : 0.5) ? { haut: 0, utile: h } : { haut, utile };

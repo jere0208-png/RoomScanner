@@ -44,7 +44,7 @@ import { boisDe, couchee, galette as garnie, housseDe, jonc } from './formes3d';
 import { couronne } from './feuillages3d';
 import { feu } from './flammes3d';
 import { abatJour, PENDERIE, vetement } from './linges3d';
-import { precisionsDe } from './precisions';
+import { portesDuMeubleHaut, precisionsDe } from './precisions';
 import { MODELES_DECO } from './modelesDeco3d';
 import { MODELES_REGLABLES } from './modelesReglables3d';
 import { MODELES_TABLES } from './modelesTables3d';
@@ -2355,7 +2355,7 @@ export function meubleHaut(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   // Il se repeint, comme les autres meubles (voir « Décorer »).
   const corps = c.teinte ?? TEINTES.chene;
   const matF: Matiere = c.teinte ? matiereDeFacade(c) : 'bois';
-  const n = Math.max(1, Math.round(W / 0.45));
+  const n = portesDuMeubleHaut(W, c.attributs).nombre;
   if (c.modele.startsWith('meublehautvitre')) {
     /*
       LE MEUBLE HAUT VITRÉ — un caisson ouvert, une étagère, ce qu'on y

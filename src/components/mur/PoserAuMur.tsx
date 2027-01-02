@@ -417,7 +417,7 @@ export function PoserAuMur({
     enMain.current = null;
     setVif(null);
     releaseHaptic('butee');
-    // Lâché sur un mur déjà proche, il reste où on le voyait : la vue ne bouge plus.
+    // Lâché sur un mur déjà proche, il reste où on le voyait s'il s'y voit en entier : la vue ne bouge plus.
     duDoigt.current = ouvert.pres && !!m && m.vu !== m.o;
     // La vue qui a suivi l'objet remonte au plan ; sans cela, plus rien ne la ramenait (ni « Annuler », ni la sortie).
     if (m) vue.rendre();
@@ -647,27 +647,43 @@ export function PoserAuMur({
 
   // --------------------------------------------------------- une distance écrite
   const essai = useRef<ObjectData | null>(null);
-  const essayer = (v: number): string | null => {
-    const o = essai.current ?? objet;
-    if (!o || !cote || !objet) return null;
+  /** Ce qui est tapé et pas encore placé : on sort par « Terminer » ou par le mur sans attendre la pause. */
+  const saisie = useRef<(() => void) | null>(null);
+  /*
+    CHAQUE ESSAI PART DE SA PLACE D'AVANT, et un refus l'y ramène : de « 9,9 », seul le « 9 »
+    passait, et « OK » laissait l'étagère à neuf centimètres du mur (vote 100).
+  */
+  const essayer = (v: number | null): string | null => {
+    if (!cote || !objet) return null;
+    const non = v === null ? null : placer(v, cote, objet);
+    if ((v === null || non) && essai.current) {
+      essai.current = null;
+      if (cote === 'longueur') tenus.tenir(objet);
+      else bougerLeTenu(objet);
+      setVif(null);
+    }
+    return non;
+  };
+  const placer = (v: number, cle: CleDeDistance, o: ObjectData): string | null => {
     const p = poseSurLeMur(face, o, solY);
     const b = bornesDeLargeur(o.modele);
-    const r = ecrireUneDistance(face, p, cote, v, reperesDe(o.modele, o.id), { ...b, sauf: o.id, charge: o === objet ? chargeDe(objet) : undefined });
+    const r = ecrireUneDistance(face, p, cle, v, reperesDe(o.modele, o.id), { ...b, sauf: o.id, charge: chargeDe(o) });
     if ('auPlus' in r) return `${ecartEnClair(r.auPlus)} au plus`;
     if ('auMoins' in r) return `${ecartEnClair(r.auMoins)} au moins`;
-    let neuf = objetPose(etirer(objet, poseSurLeMur(face, objet, solY), r.pose), face, r.pose, solY);
-    if (vaSurUnAppui(objet, dansLaPiece, solY)) {
-      const la = cote === 'longueur' ? tenirSonAppui(neuf, objet) : poserDevantLeMur(surPlace, objet, r.pose)?.objet;
+    let neuf = objetPose(etirer(o, p, r.pose), face, r.pose, solY);
+    if (vaSurUnAppui(o, dansLaPiece, solY)) {
+      const la = cle === 'longueur' ? tenirSonAppui(neuf, o) : poserDevantLeMur(surPlace, o, r.pose)?.objet;
       if (!la || Math.abs(poseSurLeMur(face, la, solY).x - r.pose.x) > 0.005) return 'Pas la place ici';
       neuf = la;
     }
     essai.current = neuf;
-    if (cote === 'longueur') tenus.tenir(neuf);
+    if (cle === 'longueur') tenus.tenir(neuf);
     else bougerLeTenu(neuf);
     setVif({ id: o.id, main: 'glisse', pose: poseSurLeMur(face, neuf, solY), jour: jourDe(neuf), doigt: { x: -999, y: -999 } });
     return null;
   };
   const finirLaCote = () => {
+    saisie.current?.();
     const o = essai.current;
     essai.current = null;
     setVif(null);
@@ -951,7 +967,7 @@ export function PoserAuMur({
         </Verre>
       )}
       {cote && objet && (
-        <PaveDeCote key={cote} titre={NOMS[cote]} actuelle={ecartEnClair(cotes.find((k) => k.cle === cote)?.valeur ?? 0)} bas={marges.bottom} essayer={essayer} onFini={finirLaCote} />
+        <PaveDeCote key={cote} titre={NOMS[cote]} actuelle={ecartEnClair(cotes.find((k) => k.cle === cote)?.valeur ?? 0)} bas={marges.bottom} essayer={essayer} saisie={saisie} onFini={finirLaCote} />
       )}
       {tiroir === 'regler' && objet && !tirant && !cote && (
         <View style={[s.tiroir, { height: hTiroir }]} testID="regler-au-mur">
