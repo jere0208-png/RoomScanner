@@ -30,7 +30,8 @@ import { circuitsDuDifferentiel } from '../geometry/nfc15100';
 import { circuitMarks, differentielMarks } from '../geometry/schema';
 import type { BuyRow } from '../geometry/conduits';
 import { basDuMeuble, avecSonNom, type PiecesNommees } from '../geometry/empiles';
-import { solDesMurs, type RoomPart, type WallSeg } from '../geometry/floorplan';
+import { niveauDe, nomDuNiveau, solDesMurs, type RoomPart, type WallSeg } from '../geometry/floorplan';
+import { carnetDesMenuiseries } from '../geometry/menuiseries';
 import { pointInPolygon } from '../geometry/appearance';
 import type { ObjectData } from 'react-native-room-scan';
 import { arrondiM2 } from '../ui/mots';
@@ -96,6 +97,36 @@ export function meublesDuMetre(
     }));
 }
 
+/** Une porte, une fenêtre ou un passage, pour le tableur. `etage` : seulement quand la maison en a plusieurs. */
+export interface BaieDuMetre {
+  type: string;
+  largeur: number;
+  hauteur: number;
+  piece: string;
+  etage?: string;
+}
+
+/**
+ * LES PORTES ET FENÊTRES DE LA MAISON (choix 87) : on les chiffre au menuisier en
+ * une fois, tous étages compris. Les mêmes lignes que « Portes et fenêtres » au PDF.
+ */
+export function baiesDuMetre(walls: WallSeg[], openings: WallSeg[], rooms: readonly (PiecesNommees[number] & { niveau?: number; wallIds?: string[] })[], niveaux: readonly number[]): BaieDuMetre[] {
+  // De bas en haut, comme on visite.
+  const lignes = [...niveaux].sort((a, b) => a - b).flatMap((n) => {
+    const ici = <T extends { niveau?: number }>(l: readonly T[]) => l.filter((x) => niveauDe(x) === n);
+    const siennes = ici(rooms);
+    return carnetDesMenuiseries(ici(walls), ici(openings), siennes, Object.fromEntries(siennes.map((r) => [r.id, r.name ?? '']))).map((l) => ({
+      type: l.type,
+      largeur: l.largeur,
+      hauteur: l.hauteur,
+      piece: l.pieces === '—' ? '' : l.pieces,
+      ...(niveaux.length > 1 ? { etage: nomDuNiveau(n) } : {}),
+    }));
+  });
+  // Rien que des passages libres : ni porte ni fenêtre à chiffrer.
+  return openings.some((o) => o.type !== 'opening') ? lignes : [];
+}
+
 /** Une valeur de cellule : nombre à la française, ou texte échappé. */
 function cellule(v: string | number | null | undefined): string {
   if (v === null || v === undefined) return '';
@@ -153,6 +184,8 @@ export function buildMetreCsv(
   touteLaMaison = false,
   /** Les meubles du niveau, avec le nom que l'app leur donne. */
   meubles: MeubleDuMetre[] = [],
+  /** Les portes et fenêtres de la maison. */
+  baies: BaieDuMetre[] = [],
 ): string {
   const portee = touteLaMaison ? ' — TOUTE LA MAISON' : '';
   const out: string[] = [];
@@ -198,6 +231,13 @@ export function buildMetreCsv(
   out.push(
     ligne(['TOTAL', totalSol, avecHabitable ? totalHabitable : '', '', '', '', totalMurs > 0 ? totalMurs : '']),
   );
+
+  // --------------------------------------------------- portes et fenêtres
+  if (baies.length > 0) {
+    const etages = baies.some((b) => b.etage);
+    section(`PORTES ET FENÊTRES${etages ? ' — TOUTE LA MAISON' : ''}`, ['Type', 'Largeur (m)', 'Hauteur (m)', 'Pièce', ...(etages ? ['Étage'] : [])]);
+    for (const b of baies) out.push(ligne([b.type, b.largeur, b.hauteur, b.piece, ...(etages ? [b.etage] : [])]));
+  }
 
   // -------------------------------------------------------------- meubles
   // Rien à placer, pas de section : un titre sans ligne ferait croire à un manque.

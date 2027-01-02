@@ -63,9 +63,12 @@ beforeEach(() => {
 describe('4,00 tapé sur le refend de 3,60 m', () => {
   it('l’allonge, sans tronçon de plus, et la cote relue est celle qu’on a tapée', () => {
     const avant = prises();
+    const eau = aire('Salle');
     expect(st().walls).toHaveLength(16);
     st().setWallLength('refend', 4);
-    expect(st().walls).toHaveLength(16);
+    // La salle d'eau recule de 40 cm d'un bloc (choix 80) : son flanc dépasse la façade de l'entrée, seul mur de plus.
+    expect(st().walls).toHaveLength(17);
+    expect(aire('Salle')).toBeCloseTo(eau, 2);
     expect(segLength(mur('refend'))).toBeCloseTo(4, 6);
     expect(chevauchements()).toBeCloseTo(0, 6);
     // Le séjour longe toute la ligne : il ne change pas. La chambre, si.
@@ -74,13 +77,19 @@ describe('4,00 tapé sur le refend de 3,60 m', () => {
     // Aucune pièce ne garde l'identifiant d'un mur qui n'existe plus.
     const ids = new Set(st().walls.map((w) => w.id));
     for (const r of st().rooms) for (const x of r.wallIds ?? []) expect(ids.has(x)).toBe(true);
-    // Les prises et les interrupteurs restent où ils sont posés.
+    // Les prises et les interrupteurs restent où ils sont posés ; ceux de la salle d'eau la suivent (un interrupteur garde sa marge au bout du mur).
+    const deLaSalle = ['exemple-inter-sde', 'exemple-prise-lave-linge'];
     const apres = prises();
     expect(avant.length).toBeGreaterThan(0);
     apres.forEach((p, i) => {
       const suitLaCloison = Math.abs(avant[i][2] - 3.6) < 1e-6;
       expect(p[0]).toBe(avant[i][0]);
       if (suitLaCloison) return;
+      if (deLaSalle.includes(p[0])) {
+        expect(p[1]).toBeCloseTo(avant[i][1], 6);
+        expect(Math.abs(p[2] - avant[i][2] - 0.4)).toBeLessThan(0.03);
+        return;
+      }
       expect(p[1]).toBeCloseTo(avant[i][1], 6);
       expect(p[2]).toBeCloseTo(avant[i][2], 6);
     });
@@ -89,7 +98,7 @@ describe('4,00 tapé sur le refend de 3,60 m', () => {
   it('de même par la cote affichée, celle du champ de saisie', () => {
     st().setWallLength('refend', 4, { auNu: false });
     expect(lue('refend')).toBeCloseTo(4, 6);
-    expect(st().walls).toHaveLength(16);
+    expect(st().walls).toHaveLength(17);
   });
 
   it('un seul « Annuler » revient en arrière', () => {
@@ -105,6 +114,7 @@ describe('4,00 tapé sur le refend de 3,60 m', () => {
     expect(segLength(mur('refend'))).toBeCloseTo(3.6, 6);
     expect(aire('Séjour')).toBeCloseTo(20.36, 2);
     expect(aire('Chambre')).toBeCloseTo(10.34, 2);
+    expect(st().walls).toHaveLength(16);
     expect(chevauchements()).toBeCloseTo(0, 6);
   });
 });
@@ -119,7 +129,7 @@ it('4,50 passe par-dessus le tronçon suivant : un seul mur, et le séjour ne ch
   expect(chevauchements()).toBeCloseTo(0, 6);
   expect(aire('Séjour')).toBeCloseTo(20.36, 2);
   expect(aire('Chambre')).toBeCloseTo(12.98, 2);
-  // Sur la ligne du refend, le mur va toujours de 0 à 6 m, sans trou.
+  // Sur la ligne du refend, le mur va de 0 au bas de la salle d'eau poussée de 90 cm, sans trou ni doublon.
   const ligne = st().walls.filter((w) => Math.abs(w.a.x - 5) < 1e-3 && Math.abs(w.b.x - 5) < 1e-3);
-  expect(ligne.reduce((t, w) => t + segLength(w), 0)).toBeCloseTo(6, 3);
+  expect(ligne.reduce((t, w) => t + segLength(w), 0)).toBeCloseTo(6.9, 3);
 });

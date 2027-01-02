@@ -9320,7 +9320,7 @@ export function buildMaterialPdf(
   let y = TOP;
   /*
     CE QU'UNE PAGE DE SUITE REDESSINE — relecture « tableaux chiffrés » : les
-    lignes du tirage et de « À commander » reprenaient en haut de page sans
+    lignes du tirage et de « Quantités à prévoir » reprenaient en haut de page sans
     leur en-tête de colonnes, et le lecteur ne savait plus ce qu'il lisait.
     Chaque tableau pose ici son rappel : « Section (suite) », puis ses
     colonnes.
@@ -9637,7 +9637,7 @@ export function buildMaterialPdf(
     }
   }
 
-  // -------------------------------------------------------- à commander
+  // -------------------------------------------------- quantités à prévoir
   //
   // C'EST LA PAGE QU'ON TEND AU COMPTOIR. Elle était une suite de phrases
   // — « Plaque 1 poste — 82 mm de large ... 5 plaques » — où la
@@ -9662,11 +9662,11 @@ export function buildMaterialPdf(
       d.text(t.toUpperCase(), x0 + 7, y, 7.5, INK, { align: 'left', bold: true });
       y -= 19;
     };
-    titre('À commander', 70);
+    titre('Quantités à prévoir', 70);
     enTeteCommande();
     let famille = '';
     reprise = () => {
-      suiteDe('À commander');
+      suiteDe('Quantités à prévoir');
       enTeteCommande();
       if (famille) bandeau(`${famille} (suite)`);
     };

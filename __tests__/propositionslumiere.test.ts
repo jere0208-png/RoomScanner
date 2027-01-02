@@ -161,7 +161,7 @@ describe('les propositions, dans toutes les pièces du banc', () => {
     « Plan de travail », « Rangements », « Centre » sont des lieux : aucun ne peut tenir lieu de lampe.
   */
   it('chaque morceau du nom est une lampe que tout le monde connaît', () => {
-    const LAMPE = /spots?\b|plafonniers?\b|suspensions?\b|appliques?\b|lampes?\b|barres? lumineuses?|lignes? lumineuses?|ruban lumineux|bande LED|\bautres?$|^une au salon$/i;
+    const LAMPE = /spots?\b|plafonniers?\b|suspensions?\b|appliques?\b|lampes?\b|barres? lumineuses?|lignes? lumineuses?|ruban lumineux|bande LED|\bautres?$|^une au séjour$/i;
     expect([...new Set(fautes((_c, p) => p.nom.replace(/ (à|sur|au) (table|la table|l’îlot) et (au|à|l’)/g, ' ').split(/, | et /).some((m) => !LAMPE.test(m)) && `« ${p.nom} »`))]).toEqual([]);
   });
 
@@ -324,7 +324,7 @@ describe('poser une proposition', () => {
   });
 
   it('la phrase dit ce qui se pose et où, à qui n’y connaît rien', () => {
-    const mal = CAS.flatMap((c) => c.ps.map((p) => `${c.nom} : ${p.raison}`)).filter((t) => /avec (plan|salon|rangements|bureau|centre)|un suspension|, avec |undefined/.test(t));
+    const mal = CAS.flatMap((c) => c.ps.map((p) => `${c.nom} : ${p.raison}`)).filter((t) => /avec (plan|salon|séjour|rangements|bureau|centre)|un suspension|, avec |undefined/.test(t));
     expect(mal).toEqual([]);
   });
 

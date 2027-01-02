@@ -20,7 +20,7 @@ const mots = (page: string) =>
   }));
 
 describe('la liste du matériel', () => {
-  /** « À commander » : `n` articles d'un rayon, puis un second rayon. */
+  /** « Quantités à prévoir » : `n` articles d'un rayon, puis un second rayon. */
   const liste = (n: number) => {
     const article = (family: string, i: number) => ({ code: `${family}${i}`, family, label: `Article ${i}`, spec: '', note: '', quantity: 1, unit: 'u' });
     const buy = [...Array.from({ length: n }, (_, i) => article('Conduits', i)), ...Array.from({ length: 4 }, (_, i) => article('Finition', i))];

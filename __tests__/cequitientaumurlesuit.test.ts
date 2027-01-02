@@ -180,12 +180,16 @@ describe.each(GESTES)('%s', (_nom, geste) => {
   });
 });
 
-it('entre deux pièces du logement, la cloison passe de l’une à l’autre, et chacun reste contre son côté', () => {
-  for (const geste of [() => st().moveWall(mur('Séjour', 'e').id, 0.3, 0, false), () => { const w = mur('Séjour', 'n'); st().setWallLength(w.id, segLength(w) + 0.3); }]) {
+it('entre deux pièces du logement, la cloison tirée passe de l’une à l’autre, la cote tapée pousse la voisine, et chacun reste contre son côté', () => {
+  const gestes: [number, () => void][] = [
+    [-0.3, () => st().moveWall(mur('Séjour', 'e').id, 0.3, 0, false)],
+    [0, () => { const w = mur('Séjour', 'n'); st().setWallLength(w.id, segLength(w) + 0.3); }],
+  ];
+  for (const [pris, geste] of gestes) {
     const ids = logement();
     const chambre = taille('Chambre');
     geste();
-    expect(taille('Chambre')[0]).toBeCloseTo(chambre[0] - 0.3, 2);
+    expect(taille('Chambre')[0]).toBeCloseTo(chambre[0] + pris, 2);
     expect(dosAuMur(ids.biblio)).toBeCloseTo(0.005, 3);
     expect(dosAuMur(ids.bureau)).toBeCloseTo(0.005, 3);
     expect(fautes()).toEqual([]);

@@ -107,7 +107,7 @@ describe('la pièce où donne la porte du logement', () => {
 
   it('la porte ouvre dans le séjour : il reste un séjour', () => {
     st().finalize(releve({ portes: [[1, 0, 1.9, 0], ...DEDANS] }));
-    expect(noms()).toContain('Salon');
+    expect(noms()).toContain('Séjour');
     expect(noms()).not.toContain('Entrée');
   });
 

@@ -143,12 +143,12 @@ const siPlace = (choix: string | string[], n: number[], vaut = 2): Etape => un('
 
 const SEJOUR: Programme[] = [
   { famille: 'salon', nom: 'Coin canapé', gout: 1, a: 24, dit: ['fauteuil', 'livres'], etapes: [il_faut('canape', CANAPES.slice(1)), ...AUTOUR_DU_CANAPE, un('fauteuil', 'fauteuil'), un('livres', ['casiers4', 'biblio', 'casiers2']), ...FINIR] },
-  { famille: 'repas-salon', nom: 'Repas et salon', gout: 2, de: 15, dit: ['siege', 'fauteuil'], etapes: [il_faut('canape', CANAPES.slice(1)), AUTOUR_DU_CANAPE[0], aTable(['tableRepas', 'tableRonde'], [4]), ...AUTOUR_DU_CANAPE, un('fauteuil', 'fauteuil'), un('buffet', ['buffet', 'vitrine']), ...FINIR] },
+  { famille: 'repas-salon', nom: 'Repas et séjour', gout: 2, de: 15, dit: ['siege', 'fauteuil'], etapes: [il_faut('canape', CANAPES.slice(1)), AUTOUR_DU_CANAPE[0], aTable(['tableRepas', 'tableRonde'], [4]), ...AUTOUR_DU_CANAPE, un('fauteuil', 'fauteuil'), un('buffet', ['buffet', 'vitrine']), ...FINIR] },
   { famille: 'tablee', promet: true, nom: 'Grande tablée', gout: 1.6, de: 17, dit: ['siege', 'canape'], etapes: [aTable(['tableExtensible', 'tableOvale'], [8, 6]), un('canape', ['canape2', 'meridienne', 'canape3'], { vaut: 2.5 }), un('buffet', ['buffet', 'vitrine']), ...AUTOUR_DU_CANAPE, ...FINIR] },
   { famille: 'angle', promet: true, nom: 'Canapé d’angle', gout: 1.5, de: 14, dit: ['siege', 'livres'], etapes: [il_faut('canape', 'canapeAngle'), ...AUTOUR_DU_CANAPE, siPlace(['tableRonde', 'tableRepas'], [4, 2], 2), un('livres', ['biblio', 'casiers2']), ...FINIR] },
   { famille: 'face', nom: 'Canapé et deux fauteuils', gout: 1.2, de: 15, dit: ['siege'], etapes: [il_faut('canape', CANAPES.slice(1)), il_faut('fauteuil', 'fauteuil', { n: 2 }), ...AUTOUR_DU_CANAPE, siPlace(['tableRonde', 'tableRepas'], [4, 2], 2), ...FINIR] },
   { famille: 'lecture', nom: 'Coin lecture', gout: 0.9, dit: ['canape', 'siege'], etapes: [il_faut('livres', ['casiers4', 'biblio']), il_faut('fauteuil', 'fauteuilRelax', { n: 1 }), un('livres', 'biblio', { n: 2 }), un('lampe', 'lampadaire', { vaut: 1.5 }), un('canape', ['canape3', 'canape2'], { vaut: 2 }), un('basse', ['tableBasse', 'boutCanape']), siPlace(['tableRonde'], [4, 2], 1.5), un('tapis', ['tapis', 'tapisRond']), un('plante', ['planteHaute', 'plante'])] },
-  { famille: 'travail', nom: 'Salon et bureau', gout: 1, de: 13, dit: ['canape', 'siege'], etapes: [il_faut('canape', ['canape3', 'canape2']), il_faut('bureau', ['bureau160', 'bureau']), il_faut('siegeBureau', 'fauteuilBureau'), un('ecran', 'ecran'), ...AUTOUR_DU_CANAPE, siPlace(['tableRonde'], [4, 2], 1.5), un('livres', ['biblio', 'casiers2']), ...FINIR] },
+  { famille: 'travail', nom: 'Séjour et bureau', gout: 1, de: 13, dit: ['canape', 'siege'], etapes: [il_faut('canape', ['canape3', 'canape2']), il_faut('bureau', ['bureau160', 'bureau']), il_faut('siegeBureau', 'fauteuilBureau'), un('ecran', 'ecran'), ...AUTOUR_DU_CANAPE, siPlace(['tableRonde'], [4, 2], 1.5), un('livres', ['biblio', 'casiers2']), ...FINIR] },
   { famille: 'repas', nom: 'Salle à manger', gout: 0.5, a: 22, dit: ['siege'], etapes: [aTable(['tableOvale', 'tableRepas', 'tableRonde'], [6, 4]), il_faut('buffet', ['buffet', 'vitrine']), un('buffet', 'vitrine', { n: 2 }), un('toile', ['triptyque', 'tableauMural']), un('plante', ['planteHaute', 'plante'])] },
 ];
 
@@ -234,7 +234,7 @@ const DEHORS: Programme[] = [
   { famille: 'potager', nom: 'Petit potager', gout: 1, dit: ['siege'], etapes: [il_faut('jardiniere', ['potager', 'jardiniere']), un('jardiniere', ['potager', 'jardiniere'], { n: 3, vaut: 1.5 }), un('table', 'tableJardinRonde', { vaut: 1.5, sieges: { cle: 'chaiseJardin', n: [2] } })] },
 ];
 const LIBRE: Programme[] = [
-  { ...BUREAU[0], gout: 1.6 }, { ...CHAMBRE[0], nom: 'Chambre', gout: 1.5 }, { ...SEJOUR[0], nom: 'Petit salon', gout: 1.4, a: undefined }, { ...BUREAU[3], gout: 1.1 },
+  { ...BUREAU[0], gout: 1.6 }, { ...CHAMBRE[0], nom: 'Chambre', gout: 1.5 }, { ...SEJOUR[0], nom: 'Petit séjour', gout: 1.4, a: undefined }, { ...BUREAU[3], gout: 1.1 },
   { famille: 'sport', nom: 'Salle de sport', gout: 1, dit: ['miroir'], etapes: [il_faut('sport', ['courseMaison']), il_faut('sport', ['veloAppart'], { n: 2 }), un('miroir', 'miroir'), un('plante', 'plante')] },
   { famille: 'jeux', promet: true, nom: 'Salle de jeux', gout: 0.9, dit: ['canape'], etapes: [il_faut('jeu', ['billard', 'babyfoot']), un('canape', ['canape2'], { vaut: 2 }), un('meubleTv', ['meubleTvSuspendu']), un('tele', 'tv'), un('plante', 'plante')] },
   { ...DRESSING[0], gout: 0.7 },

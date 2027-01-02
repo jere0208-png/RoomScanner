@@ -134,7 +134,7 @@ describe('la liste du matériel, version chantier', () => {
   });
 
   it('porte la commande, en bordereau : rayon, désignation, quantité, unité', () => {
-    expect(doc).toContain('commander');
+    expect(doc).toContain('à prévoir');
     // Les trois colonnes d'un bordereau, et les rayons qui les regroupent.
     expect(doc).toContain('Désignation');
     expect(doc).toContain('Qté');
@@ -182,7 +182,7 @@ describe('la liste du matériel, version chantier', () => {
   it('sans tirage, la liste garde exactement sa forme d’avant', () => {
     const nu = texte(latin1(buildMaterialPdf('Essai', list)));
     expect(nu).not.toContain('Tirage');
-    expect(nu).not.toContain('commander');
+    expect(nu).not.toContain('à prévoir');
     expect(nu).toContain('Tableau');
   });
 

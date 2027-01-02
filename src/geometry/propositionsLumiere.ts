@@ -305,7 +305,7 @@ function court(c: CoucheDeLumiere, n: number): string {
     return n === 1 ? 'un spot' : `${enMots(n)} spots`;
   }
   if (c.famille === 'centre') return c.points.length > 1 ? c.nom.replace(' en rangs', '') : c.cle.startsWith('V:suspension') ? 'suspension' : 'plafonnier';
-  if (c.famille === 'salon') return 'suspension au salon';
+  if (c.famille === 'salon') return 'suspension au séjour';
   if (c.famille === 'rail') return 'rail de spots';
   if (c.famille === 'trait') return 'ligne lumineuse';
   if (c.famille === 'corniche') return 'ruban lumineux';
@@ -344,7 +344,7 @@ function nommer(i: Idee, pris: Set<string>): string | null {
     const reste = cs.filter((x) => !pendues.includes(x)).sort((x, y) => vu(y.c) - vu(x.c))[0];
     if (surTable && pendues.length > 1) {
       const [ilot, table, salon] = ['ilot', 'table', 'salon'].map((q) => pendues.filter((x) => x.c.famille === q).length);
-      if (salon) essais.push(`${mot} ${ilot ? 'à l’îlot' : 'à table'} et au salon`);
+      if (salon) essais.push(`${mot} ${ilot ? 'à l’îlot' : 'à table'} et au séjour`);
       if (table > 1) essais.push(...(reste ? [`${mot} de table et ${reste.mot}`] : []), `${mot} sur deux tables`);
       if (ilot && table) essais.push(...(reste ? [`${mot} et ${reste.mot}`] : []), `${mot} sur la table et l’îlot`);
     }
@@ -359,7 +359,7 @@ function nommer(i: Idee, pris: Set<string>): string | null {
     if (/^(.+) et \1$/.test(e)) continue;
     // « Spots de cuisine et quatre spots » se lit deux fois la même chose : « et quatre autres ».
     if (/^suspension et suspension/.test(e)) continue;
-    const nom = Maj(e.replace(/(suspensions?\b.*) et suspension au salon$/, '$1 et une au salon').replace(/^(spots? [^,]*) et (\S+) spot(s?)$/, '$1 et $2 autre$3'));
+    const nom = Maj(e.replace(/(suspensions?\b.*) et suspension au séjour$/, '$1 et une au séjour').replace(/^(spots? [^,]*) et (\S+) spot(s?)$/, '$1 et $2 autre$3'));
     const mots = nom.split(' ').length;
     if (nom.length <= 42 && mots >= 2 && mots <= 7 && !pris.has(nom)) return nom;
   }
@@ -373,7 +373,7 @@ function enClair({ c, n }: { c: CoucheDeLumiere; n: number }, toutes: CoucheDeLu
   switch (c.famille) {
     case 'table': case 'ilot': return `${c.cle.endsWith('barre') ? 'une barre lumineuse' : enSpots(c) ? spots : lampes} au-dessus ${c.famille === 'ilot' ? 'de l’îlot' : !/^T:[a-z]+2:/.test(c.cle) ? 'de la table' : toutes.some((x) => x !== c && [x.besoin, ...(x.sert ?? [])].some((b) => b?.quoi === 'manger')) ? 'de l’autre table' : 'd’une des deux tables'}`;
     case 'bureau': return `${c.points.every((p) => p.kind === 'spot') ? spots : c.cle.endsWith('barre') ? 'une barre lumineuse' : lampes} au-dessus du bureau`;
-    case 'salon': return 'une suspension au salon';
+    case 'salon': return 'une suspension au séjour';
     case 'plan': return `${spots} sur le plan de travail`;
     case 'rangement': return `${spots} devant ${c.nom.endsWith('bibliothèque') ? 'la bibliothèque' : 'les placards'}`;
     case 'atelier': return `${spots} au-dessus ${c.cle.includes('linge') ? 'des machines' : 'de l’établi'}`;

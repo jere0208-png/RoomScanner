@@ -66,7 +66,9 @@ describe('4,80 tapé au mur nord du séjour', () => {
     const parts = roomParts(murs, st().rooms);
     proche(longueurCotee(murs, nordDuSejour(), parts), 4.8);
     const chambre = parts.find((p) => p.roomId === st().rooms.find((r) => r.name === 'Chambre')!.id)!;
-    proche(chambre.surface!.area, (8 - 4.87 - 0.07) * 3.53);
+    // Elle recule d'un bloc avec le refend, sans changer de taille (choix 80) : la façade d'en face la suit.
+    proche(chambre.surface!.area, (8 - 5 - 0.07) * 3.53);
+    for (const p of chambre.surface!.pts) expect(Math.min(Math.abs(p.x - 4.87), Math.abs(p.x - 7.87))).toBeLessThan(0.08);
     // Les portes du refend ont suivi.
     for (const id of ['porte-chambre', 'porte-sde']) {
       const o = st().openings.find((x) => x.id === id)!;
