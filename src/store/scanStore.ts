@@ -207,7 +207,7 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { contours as contoursDe, dernierScan, partage, perdues, reunionSure } from '../geometry/reunionSure';
-import { articleDe, juger, neTientPas, placeQuiReste, placer as placerMeuble, poseDe, seCherche, type PieceAMeubler } from '../geometry/poseMeubles';
+import { articleDe, juger, jugerSurPlace, neTientPas, placeQuiReste, placer as placerMeuble, poseDe, seCherche, type MeublePose, type PieceAMeubler } from '../geometry/poseMeubles';
 import { aCote, dEquerreSurSonMur, estLibre, mordUneBaie, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
 import { mursDroits } from '../geometry/mursDroits';
 import { baiesDeLaPiece, estUnPlacard, porteALaLargeur, passagePar, portesDuPlacard } from '../geometry/baiesDeLaPiece';
@@ -239,9 +239,9 @@ import {
   seFixeAuMur,
   type CatalogItem,
 } from '../geometry/catalogue';
-import { appliquerLeReglage, aUneCredence, bornesDeLargeur, laTeinteCouvre, sansLesChoix } from '../geometry/reglagesDuMeuble';
+import { appliquerLeReglage, aUneCredence, bornesDeLargeur, laTeinteCouvre, sansLesChoix, teteQuiReste } from '../geometry/reglagesDuMeuble';
 import { avecPrecision, precision } from '../geometry/precisions';
-import { aHabiller, aLaTailleDuBain, emmenerLesCompagnons, sesCompagnons, suivreSonBain } from '../geometry/compagnons';
+import { A_DIRE, aHabiller, aLaTailleDuBain, bainDe, bainQuiAttend, compagnonsAvec, emmenerLesCompagnons, MAL_MIS, poserSurSonBain, sesCompagnons, suitUnBain, type LieuDuBain } from '../geometry/compagnons';
 import {
   COMMANDES_MURALES,
   FIXTURES,
@@ -266,7 +266,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direQueCestPlein, plusDePlaceDansLaPiece, tropGrandPourLaPiece, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direQueCestPlein, plusDePlaceDansLaPiece, tropGrandPourLaPiece, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -3566,7 +3566,7 @@ function capAuLacher(st: Parameters<typeof mursDAccroche>[0], o: ObjectData, x: 
   const box = { width: o.baseWidth ?? o.width, depth: o.baseDepth ?? o.depth };
   const bute = (cap: number) => !poserLibre({ x, z }, { ...box, yaw: cap }, mursDeSonEtage(st, o)).valide;
   if (bute(yaw!) && !bute(Math.atan2(o.transform[2], o.transform[0]))) return undefined;
-  const sien = new Set([o.id, ...posesSur(o, duMemeEtage(st, o), solSous(st, o)).map((m) => m.id), ...(tableeDe(o, st.objects)?.chaises ?? []).map((c) => c.id)]);
+  const sien = new Set([o.id, ...[...posesSur(o, duMemeEtage(st, o), solSous(st, o)), ...sesCompagnons(o, st.objects)].map((m) => m.id), ...(tableeDe(o, st.objects)?.chaises ?? []).map((c) => c.id)]);
   const genes = (m: ObjectData) => st.objects.filter((v) => !sien.has(v.id) && seGenent(m, v)).length;
   return genes(en(tourne)) > genes(en(o)) ? undefined : yaw;
 }
@@ -3631,6 +3631,56 @@ const tientParTerre = (st: Pick<ScanState, 'walls' | 'rooms'>) => {
 };
 
 /**
+ * OÙ S'ASSOIT CE QUI VA AVEC UNE DOUCHE : les murs, les portes et les meubles de la
+ * pièce où elle est, lus une fois par pièce (voir `compagnons`).
+ */
+function lieuDesBains(st: Pick<ScanState, 'walls' | 'openings' | 'rooms'>): LieuDuBain {
+  let parts: ReturnType<typeof roomParts> | null = null;
+  const lus = new Map<string, { part: ReturnType<typeof roomParts>[number]; salle: PieceAMeubler; sol: number; faces: ReturnType<typeof facesDesMurs> } | null>();
+  const chez = (bain: ObjectData) => {
+    const etage = niveauDe(st.rooms.find((r) => r.id === bain.roomId));
+    parts ??= roomParts(st.walls, st.rooms);
+    const ici = { x: bain.transform[12], z: bain.transform[14] };
+    const part = parts.find((p) => niveauDe(st.rooms.find((r) => r.id === p.roomId)) === etage && pointInPolygon(ici, p.surface?.pts ?? [])) ?? parts.find((p) => p.roomId === bain.roomId);
+    const cle = part?.roomId ?? '';
+    if (!lus.has(cle)) {
+      const jeu = { walls: st.walls.filter((w) => niveauDe(w) === etage), openings: st.openings.filter((w) => niveauDe(w) === etage), rooms: st.rooms };
+      const sol = solDesMurs(jeu.walls);
+      const salle = part && pieceAMeubler(jeu, part, [], sol);
+      lus.set(cle, part && salle ? { part, salle, sol, faces: facesDesMurs(jeu.walls) } : null);
+    }
+    return lus.get(cle);
+  };
+  return {
+    gene: (o, bain, autres) => {
+      const la = chez(bain);
+      if (!la) return 0;
+      const moi = meublePose(o, la.sol);
+      const tapis = o.modele === 'tapisBain';
+      // Le moteur laisse un tapis partout : sous une porte il la bloque, sous un meuble il ne se voit pas.
+      const epais = (m: MeublePose): MeublePose => (tapis && m.haut - m.bas < 0.05 ? { ...m, cle: undefined, category: undefined, haut: m.bas + 0.1 } : m);
+      const defauts = (meubles: readonly ObjectData[]) => jugerSurPlace({ ...la.salle, meubles: meubles.map((x) => epais(meublePose(x, la.sol))) }, epais(moi)).filter((d) => d.grave).map((d) => d.sorte);
+      // Le rideau pend au-dessus du tapis : compté comme un meuble, il l'envoyait sur le côté, sous le WC.
+      const graves = defauts(autres.filter((x) => x.id !== bain.id && !(tapis && suitUnBain(x)) && loinDe(x, { x: moi.cx, z: moi.cz }) < 3));
+      return (
+        (graves.includes('mur') ? 4 : 0) +
+        (graves.includes('porte') ? 2 : 0) +
+        (graves.includes('chevauche') ? (tapis ? 0.3 : 1) : 0) +
+        // Sous le receveur, ou dedans : en dernier recours.
+        (defauts([bain]).includes('chevauche') ? MAL_MIS : 0)
+      );
+    },
+    rentrer: (o, bain) => {
+      const la = chez(bain);
+      if (!la) return o;
+      const box = { width: o.width, depth: o.depth, yaw: Math.atan2(o.transform[2], o.transform[0]) };
+      const p = pushOutOfWalls({ x: o.transform[12], z: o.transform[14] }, box, la.part.walls, la.part.labelAt, la.part.surface?.pts, { x: bain.transform[12], z: bain.transform[14] }, la.faces);
+      return { ...o, transform: o.transform.map((v, i) => (i === 12 ? p.x : i === 14 ? p.z : v)) };
+    },
+  };
+}
+
+/**
  * LE PETIT OBJET QUE LE DOIGT GLISSE : sur quel meuble il se poserait, à chaque
  * image. La même règle que `setObjectCenter` au lâcher (`auPointSurUnMeuble`).
  */
@@ -3656,7 +3706,12 @@ export function tableeAuDoigt(
   const tablee = tableeDe(meuble, st.objects);
   const poses = meuble ? posesSur(meuble, duMemeEtage(st, meuble), solSous(st, meuble)) : [];
   const avecLui = meuble ? sesCompagnons(meuble, duMemeEtage(st, meuble)) : [];
-  if (meuble && avecLui.length > 0) return { tablee, suivre: (la) => avecLui.map((o) => suivreSonBain(o, meuble, la)) };
+  if (meuble && avecLui.length > 0) {
+    const lieu = lieuDesBains(st);
+    const siens = new Set([meuble.id, ...avecLui.map((o) => o.id)]);
+    const autres = st.objects.filter((o) => !siens.has(o.id));
+    return { tablee, suivre: (la) => compagnonsAvec(meuble, la, avecLui, autres, lieu) };
+  }
   if (meuble && poses.length > 0) {
     const sol = solSous(st, meuble);
     const avec = tablee && tableeAuDoigtSeule(st, tablee);
@@ -3713,12 +3768,12 @@ function duMemeEtage(st: { objects?: ObjectData[]; rooms: ScanState['rooms'] }, 
 }
 
 /**
- * Les autres meubles de son étage, sans ce qui est posé sur lui : cela le suit, cela ne
- * l'arrête pas. Sauf le micro-ondes relevé, souvent pris entre le meuble bas et le haut.
+ * Les autres meubles de son étage, sans ce qui est posé sur lui, ni le rideau et la
+ * paroi de sa douche : cela le suit, cela ne l'arrête pas. Sauf le micro-ondes relevé, souvent pris entre le meuble bas et le haut.
  */
 function sansCeQuIlPorte(st: { objects?: ObjectData[]; rooms: ScanState['rooms']; walls: WallSeg[] }, o: ObjectData): ObjectData[] {
   const etage = duMemeEtage(st, o);
-  const siens = new Set(posesSur(o, etage, solSous(st, o)).filter((x) => !microOndesReleve(x)).map((x) => x.id));
+  const siens = new Set([...posesSur(o, etage, solSous(st, o)).filter((x) => !microOndesReleve(x)), ...sesCompagnons(o, etage)].map((x) => x.id));
   return siens.size > 0 ? etage.filter((x) => !siens.has(x.id)) : etage;
 }
 
@@ -5837,6 +5892,26 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
   const prisesEnRoute = new Map<string, Fixture>();
   /** L'écriture vient du mur vu de face, qui a ses propres mots. */
   let faceAuMur = false;
+  /**
+   * SANS PLACE POUR L'UN D'EUX, ON LE DIT — une fois, le geste fini : un lâcher écrit
+   * deux fois, et le rideau mal mis à la première est souvent bien à la seconde.
+   */
+  let malMis: ReadonlySet<string> | null = null;
+  const direLesMalMis = (eux: readonly ObjectData[]) => {
+    if (eux.length === 0) return;
+    if (malMis) return void (malMis = new Set([...malMis, ...eux.map((o) => o.id)]));
+    malMis = new Set(eux.map((o) => o.id));
+    void Promise.resolve().then(() => {
+      const ids = malMis!;
+      malMis = null;
+      const st = getVrai();
+      const lieu = lieuDesBains(st);
+      direLeMalMis(st.objects.filter((o) => {
+        const bain = ids.has(o.id) && bainDe(o, st.objects);
+        return bain && lieu.gene(o, bain, st.objects.filter((x) => x.id !== o.id)) >= A_DIRE;
+      }));
+    });
+  };
   const set = ((partiel: Parameters<typeof setVrai>[0], ecraser?: boolean) => {
     const essai = essaiABlanc;
     /*
@@ -5859,8 +5934,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           partiel = { ...partiel, objects };
         }
         // Le tapis, le rideau, la paroi vont avec leur douche ou leur baignoire (voir `compagnons`).
-        const avecEux = emmenerLesCompagnons(st.objects, partiel.objects!);
-        if (avecEux !== partiel.objects) partiel = { ...partiel, objects: avecEux };
+        const suite = emmenerLesCompagnons(st.objects, partiel.objects!, lieuDesBains({ ...la, openings: partiel.openings ?? st.openings }), pointsPoses);
+        if (suite.objects !== partiel.objects) partiel = { ...partiel, objects: suite.objects };
+        if (!essai) {
+          direLesMalMis(suite.malMis);
+          // Retirée, le message du retrait les nomme ; remplacée, personne ne les dirait.
+          const la = new Set(partiel.objects!.map((o) => o.id));
+          const remplace = suite.partis.filter((o) => la.has(bainDe(o, st.objects, pointsPoses)?.id ?? ''));
+          direLesPartis(remplace, () => getVrai().undo());
+        }
       }
     }
     /*
@@ -5933,6 +6015,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Par la porte commune : la lampe part avec sa commode, la prise avec son appareil.
       if (suite.ceiling !== la.ceiling) setVrai({ ceiling: suite.ceiling });
       if (suite.objects !== la.objects) set({ objects: suite.objects });
+      // Le mur a pris la place d'un tapis, ou l'a rendue : chacun se revoit.
+      const fini = getVrai();
+      const assis = emmenerLesCompagnons(depart.objects, fini.objects, lieuDesBains(fini), pointsPoses, true);
+      if (assis.objects !== fini.objects) setVrai({ objects: assis.objects });
+      direLesMalMis(assis.malMis);
     };
   /** Une longueur tapée mène le mur : voir « à moins d'un centimètre », dans `moveWall`. */
   let coteTenue = false;
@@ -15484,7 +15571,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const accueil = roomParts(ici.walls, ici.rooms).find((p) =>
         pointInPolygon({ x, z }, p.surface?.pts ?? []),
       );
-      const item = degage && accueil ? aLaTailleDuBain(choisi, ici.objects.filter((o) => roomOf(o) === accueil.roomId)) : choisi;
+      /*
+        LE RIDEAU, LA PAROI, LE TAPIS VONT À LEUR DOUCHE, touchés au catalogue ou
+        lâchés dessus : la même place, à sa largeur. Lâchés au doigt, ils se posaient
+        en travers et dépassaient de quatre-vingts centimètres.
+      */
+      const duLieu = accueil ? ici.objects.filter((o) => roomOf(o) === accueil.roomId) : [];
+      const bain = bainQuiAttend(choisi.key, duLieu, { x, z }, !degage);
+      if (bain) degage = true;
+      const item = bain ? aLaTailleDuBain(choisi, [bain]) : choisi;
       const leSol = solDe(ici.walls.length > 0 ? ici.walls : st.walls);
       // Aux teintes de sa pièce, si elle a une ambiance.
       const neuf = accorderALaPiece({
@@ -15506,6 +15601,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             // le meuble se retrouvait sinon suspendu en l'air.
             transform: catalogTransform(sePose(item.key) ? { ...item, base: 0 } : item, x, z, leSol),
           }, st.rooms);
+      const assis = bain && poserSurSonBain(neuf, bain, duLieu, lieuDesBains(st));
+      if (assis) {
+        set({ objects: [...st.objects, assis], dirty: true });
+        return id;
+      }
       /*
         UN PETIT OBJET VA SUR UN MEUBLE — lâché dessus, il s'y pose ; choisi d'un
         appui, il va à celui qui l'attend dans la pièce (voir `posesSurMeubles`).
@@ -16013,6 +16113,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         height,
         transform: t,
       };
+      // Un lit pour un autre garde la tête qu'on lui a choisie.
+      const tete = teteQuiReste(o, item);
+      if (tete) {
+        neuf.attributes = tete.attributes;
+        neuf.height = tete.height;
+        neuf.transform = t.map((v, i) => (i === 13 ? v - height / 2 + tete.height / 2 : v));
+      }
       // La teinte d'une ambiance va avec la sorte de meuble : un canapé devenu table prend le bois.
       const accorde = neuf.accord ? accorderALaPiece(sans(neuf, 'accord') as ObjectData, st.rooms) : accorderALaPiece(neuf, st.rooms);
       set({ objects: st.objects.map((x) => (x.id === id ? accorde : x)), dirty: true });
@@ -16092,7 +16199,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const d = deplacementDuBloc(
         bougent.map((o) => en(o, { x: 0, z: 0 })), { x: dx, z: dz }, murs, faces, contours,
         // Ce qu'un meuble porte le suit : cela ne l'arrête pas.
-        opts?.ranger ? st.objects.filter((o) => !ids.includes(porteurDe(o, st.objects, solSous(st, o))?.id ?? '')) : [], enRoute,
+        opts?.ranger ? st.objects.filter((o) => !ids.includes((porteurDe(o, st.objects, solSous(st, o)) ?? bainDe(o, st.objects, pointsPoses))?.id ?? '')) : [], enRoute,
       );
       // Un petit objet choisi sans son meuble se pose où il arrive, comme sous le doigt.
       // Lu où il était au départ du geste : en route, plus rien ne le portait déjà.
@@ -16383,7 +16490,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         l'entouraient vraiment.
       */
       const piece = part?.roomId ?? roomOf(obj);
-      const portes = new Set(posesSur(tenu, duMemeEtage(st, tenu), solSous(st, tenu)).map((o) => o.id));
+      // Garni, il se range comme nu : sa paroi et son tapis le suivent, ils ne le chassent pas.
+      const portes = new Set([...posesSur(tenu, duMemeEtage(st, tenu), solSous(st, tenu)), ...sesCompagnons(tenu, st.objects, pointsPoses)].map((o) => o.id));
       const voisins = st.objects
         .filter((o) => o.id !== id && roomOf(o) === piece && !portes.has(o.id))
         // Tourner la table à manger la faisait sauter de 1,20 m, chassée par ses propres chaises.

@@ -327,7 +327,7 @@ import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
 import { leveePourLaFiche } from '../ui/leveePourLaFiche';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
-import { direLeRetour, phraseDeLaPose, phraseDuRetrait, tropGrandPourLaPiece } from '../store/libelleDuGeste';
+import { direLeRetour, phraseDejaLa, phraseDeLaPose, phraseDuRetrait, tropGrandPourLaPiece } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
 type Tab = '2d' | '3d';
@@ -3424,9 +3424,17 @@ export function ResultScreen() {
       }
       return;
     }
-    if (poserAu(item, verdict.at)) haptic('succes');
+    if (!poserAu(item, verdict.at)) return;
+    haptic('succes');
+    // Devenue celle du lit ou de la cuisine, elle ne se voit pas sur le plan : même mot qu'à l'appui.
+    if (habilleUnMeuble()) {
+      const i = rooms.findIndex((r) => r.id === verdict.roomId);
+      direPose(item, salles.length > 1 ? rooms[i]?.name || `Pièce ${i + 1}` : '');
+    }
   };
 
+  /** Le meuble rendu par la pose était déjà là : une tête de lit, une crédence l'a habillé. */
+  const habilleUnMeuble = () => objects.find((o) => o.id === dernierMeuble.current);
   /**
    * OÙ IL EST ALLÉ — la pièce se devine, elle se dit donc, avec de quoi
    * revenir. La pièce choisie où il ne tenait pas se nomme : sans elle, on
@@ -3435,6 +3443,12 @@ export function ResultScreen() {
    */
   const direPose = (item: CatalogItem, piece: string) => {
     const st = useScanStore.getState();
+    const habille = habilleUnMeuble();
+    if (habille && st.objects.includes(habille)) {
+      astuce(phraseDejaLa(item.key), { icone: 'meubles', famille: 'historique' });
+      annoncer(phraseDejaLa(item.key));
+      return;
+    }
     const pose = sePose(item.key) ? st.objects.find((o) => o.id === dernierMeuble.current) : undefined;
     const sur = pose && porteurDe(pose, st.objects, solDesMurs(walls));
     const texte = phraseDeLaPose(item, piece, pose && { sur: sur ?? null, tous: st.objects, sol: solDesMurs(walls) });
@@ -3531,7 +3545,7 @@ export function ResultScreen() {
     if (cible) {
       if (!poserDans(item, cible.part)) return;
       // Une seule pièce : il ne pouvait aller nulle part ailleurs.
-      if (salles.length > 1 || sePose(item.key)) direPose(item, salles.length > 1 ? cible.nom : '');
+      if (salles.length > 1 || sePose(item.key) || habilleUnMeuble()) direPose(item, salles.length > 1 ? cible.nom : '');
       return;
     }
 

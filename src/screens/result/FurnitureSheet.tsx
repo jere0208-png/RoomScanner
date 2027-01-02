@@ -403,17 +403,22 @@ function ficheDe(item: CatalogItem, famille: string): Fiche {
  * plantes. 0 : un mot du nom ; 1 : le début d'un mot ; 2 : ailleurs, la
  * famille, un synonyme ; 3 : à une faute près. De plusieurs mots tapés, le
  * moins bien trouvé décide. `null` : rien.
+ *
+ * Entre deux rangs : « rideau » veut d'abord ceux de la fenêtre, le rideau de douche
+ * ensuite (0,5), sauf si l'on tape « douche » ; « assiettes » la vaisselle (1,5), pas
+ * le lave-vaisselle, dont elle n'est qu'un bout du nom.
  */
+const VA_AVEC_UN_AUTRE = /^(rideauDouche|paroiDouche|tapisBain|teteLit)$/;
 function rangTrouve(item: CatalogItem, mots: readonly string[], famille: string): number | null {
   const { texte, entiers, debuts, mots: tous } = ficheDe(item, famille);
   let pire = 0;
   for (const m of mots) {
     const rang = entiers.has(m)
-      ? 0
+      ? VA_AVEC_UN_AUTRE.test(item.key) && !mots.some((x) => x !== m && x.length > 2 && entiers.has(x)) ? 0.5 : 0
       : debuts.some((t) => t.startsWith(m))
         ? 1
         : texte.includes(m) || AUTREMENT_DIT.get(m)?.some((s) => texte.includes(s))
-          ? 2
+          ? !texte.includes(m) && AUTREMENT_DIT.get(m)?.some((s) => entiers.has(singulier(s))) ? 1.5 : 2
           // Un mot connu n'est pas une faute de frappe : « glace » n'est pas « place ».
           : !AUTREMENT_DIT.has(m) && tous.some((t) => aUneFautePres(m, t))
             ? 3
@@ -438,7 +443,7 @@ export function rangerLaRecherche<F extends { name: string }>(
     trouves: trouves.map((i) => ({ i, rang: rangTrouve(i, mots, famillesDuMeuble(i.key).join(' ')) })),
   }));
   const suite: { famille: F; trouves: CatalogItem[] }[] = [];
-  for (let rang = 0; rang <= 3; rang++) {
+  for (const rang of [0, 0.5, 1, 1.5, 2, 3]) {
     for (const { famille, trouves } of classes) {
       const siens = trouves.filter((t) => t.rang === rang).map((t) => t.i);
       if (siens.length === 0) continue;
