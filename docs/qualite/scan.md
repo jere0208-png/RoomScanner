@@ -675,5 +675,20 @@ Que des nombres et des mots à nous ; ni nom de mur, ni place, ni nom de pièce.
 
 **À CHAQUE PLAN SON SCAN** (02/01/2027, épreuve `diagnosticdeceplan`, 7 rouges sur 7 avant). Le diagnostic d'un plan emportait le dernier scan de l'iPhone, même celui d'un autre logement ; le haut des murs aussi, si l'on avait retouché l'ancien plan depuis. Un fil (`FilDuScan`, `ui/journalPannes.ts`) dit maintenant à quels plans est ce scan : posé à « Terminer », il suit le plan renommé, enregistré, copié, rouvert après relance. Il reste sur l'iPhone, rien de lui ne part. Les trois envois le consultent (courriel, filmé, panne automatique) ; sinon `dernierScan` est vide, et `sansScan` le dit dans le dossier, dans le courrier et sur la page. La copie d'un plan dont la pièce ajoutée n'est pas encore enregistrée n'a pas cette pièce, donc pas ce scan. Scan abandonné, ou sans un mur : à aucun plan. D'avant cette version : au seul plan né dans les trente secondes. CE QUE CELA COÛTE : deux logements scannés, le diagnostic du premier part sans mesures ; en garder un par plan serait facile, sans rien envoyer de plus par diagnostic.
 **La suite d'un saut reste datée.** Un saut franc arrêtait le guet. Il continue, sans plus rien juger : ni la raison, ni le doute, ni les pires écarts ne changent, seuls les `faits` s'ajoutent, toujours vingt-quatre au plus. Quand ARKit s'est cherché, on repart de la place retrouvée : ce n'est pas un saut de plus. `duree` est maintenant celle de tout le scan.
+**L'UN AU-DESSUS DE L'AUTRE, CE SONT DEUX MEUBLES** (02/01/2027, épreuve `meublesdoubles`, 9 rouges sur 14 avant ; pièces meublées au hasard, `tools/epreuves/meublesDuScan.ts`). Le tri des doublons ne regardait que le sol : deux meubles de même nature empilés, un disparaissait. Et la petite boîte d'un meuble revu en partie restait, chassée à travers le mur. Maintenant un doublon partage aussi la hauteur, et le bout aux trois quarts dans le grand s'efface. Sur 600 pièces par cas (11 cas, 6 600 pièces), plans justes avant puis après :
+
+| Ce que RoomPlan rend | Avant | Après |
+|---|---|---|
+| Lits superposés | 0 | 593 |
+| Sèche-linge sur lave-linge | 0 | 582 |
+| Vitrine au-dessus du buffet | 109 | 572 |
+| Étagère au-dessus de la commode | 397 | 575 |
+| Deux étagères au même mur | 73 | 591 |
+| Un bout de meuble revu | 0 | 490 |
+| Le même meuble vu deux fois | 572 | 573 |
+| Sans défaut ; bureau et étagère ; meuble et télévision | 591 ; 582 ; 584 | pareil |
+| Le même meuble sous deux natures | 40 | 40 |
+
+Aucune pièce juste avant n'est fausse après. Les relevés réels gardés (cinq listes de meubles) ne changent pas : aucun n'a ce défaut, donc rien ne le prouve encore sur un vrai scan. LIMITES : les défauts sont supposés, on ne sait pas à quelle fréquence RoomPlan les fait. Le bout revu qui dépasse de plus d'un quart reste un meuble de plus. Le même meuble sous deux natures (lit et canapé, rangement et réfrigérateur) n'est pas traité : laquelle est la bonne, seul un vrai scan le dira.
 
 **Ce qui manque encore.** Le diagnostic ne garde que le DERNIER scan : les relances de la première pièce sont perdues, et à trois pièces on ne lit que la dernière. Il s'envoie donc après chaque pièce ajoutée. Refusée par l'iPhone lui-même, la pièce n'a que `passages.porte` pour dire l'écart. `ecarts` se mesure sur les scans posés, avant la soudure des murs ; l'épaisseur finale est dans le plan joint au courriel, pas dans le rapport filmé. Les garder tous ferait partir plus qu'aujourd'hui : à décider avec le patron.
