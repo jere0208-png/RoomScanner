@@ -744,13 +744,15 @@ Le patron, sa chambre scannée : « les murs sont mal construits et l'armoire d�
 2. **Le trou qu'un meuble cache se ferme seul** (`fermerDerriereLesMeubles`). Les murs se prolongent derrière lui jusqu'à leur rencontre, sinon d'équerre ; la façon la plus courte qui remet chaque meuble dans une pièce fermée. Jamais là où l'iPhone est passé (`trajet`), ni plus d'un mètre derrière un meuble bas : on voit par-dessus un lit. Un mur vu garde sa ligne, seul son bout avance. Les murs ajoutés (`…-d0`, `…-e7`) sont de vrais murs : ils se déplacent, se retirent, s'enregistrent, et rien ne les recalcule.
 3. **Le meuble tient dans ses murs** (`meublesEnPlace`) : d'aplomb à cinq degrés près, glissé hors du mur par le plus court, posé contre celui dont moins de huit centimètres le séparent, et rogné (vingt centimètres au plus) s'il est pris entre deux murs. Deux meubles ne se mêlent pas.
 4. **Après un geste aussi** : mur déplacé ou épaissi, le meuble rattrapé en sort (`sortisDesMurs`) ; cote tapée ou côté tiré, il s'arrête au mur d'en face et l'app le dit.
+5. **Dessiné où il est rangé** (`clampFootprint`, au plan, au PDF et en 3D). Pris entre deux murs, le meuble se recentrait entre leurs TRAITS et non entre leurs NUS : 3,5 cm dans la joue d'une niche, bien rangé et mal dessiné. Et un mur ne pousse plus que ce qui est devant lui, pas ce qui croise sa droite deux mètres plus loin.
+6. **Vue de dehors, pas de jour à l'angle** (`facadesEpaisses`, épreuve `facadefermee`) : les façades s'épaississent, un mur d'épaisseur dite non ; leur coin se défaisait de 10 cm et l'armoire se voyait au travers. Il file maintenant jusqu'au nu de la façade. Vaut aussi pour toute épaisseur réglée à la main.
 
-Pièces justes sur 300 par famille (graines 20000 et 40000, revues pendant le réglage ; une fois tout fini, la graine 80000, jamais vue : 2 625 sur 2 700, 71 flancs sans preuve et 4 autres) : fermée, aucun faux mur, aucun vrai mur perdu, aucune cote vue changée de plus de 2 cm, tout meuble dedans et contre son mur. « Relevé très mauvais » : chaque bout caché manque de 30 cm à 1,10 m, six flancs sur dix pris pour des murs, boîtes fausses jusqu'à 13 cm ; sur 60.
+Pièces justes sur 300 par famille (graines 20000 et 40000, revues pendant le réglage ; une fois tout fini, la graine 80000, jamais vue : 2 620 sur 2 700, 71 flancs sans preuve et 9 autres) : fermée, aucun faux mur, aucun vrai mur perdu, aucune cote vue changée de plus de 2 cm, tout meuble dedans, contre son mur, et dessiné où il est rangé (ce dernier point ne compte pas dans « Avant »). « Relevé très mauvais » : chaque bout caché manque de 30 cm à 1,10 m, six flancs sur dix pris pour des murs, boîtes fausses jusqu'à 13 cm ; sur 60.
 
 | Famille | Avant | Après | Faux, flanc sans preuve | Faux, autres | Relevé très mauvais |
 |---|---|---|---|---|---|
-| Armoire dans une niche | 4 | 300 | 0 | 0 | 0 → 55 |
-| Armoire derrière une vraie joue de niche | 0 | 299 | 0 | 1 | 0 → 57 |
+| Armoire dans une niche | 4 | 300 | 0 | 0 | 0 → 54 |
+| Armoire derrière une vraie joue de niche | 0 | 296 | 0 | 4 | 0 → 56 |
 | Armoire en angle | 9 | 292 | 7 | 1 | 0 → 54 |
 | Armoire en bout de mur | 14 | 290 | 10 | 0 | 0 → 54 |
 | Armoire à cheval sur un décroché | 5 | 289 | 11 | 0 | 0 → 54 |
@@ -767,6 +769,6 @@ Pièces justes sur 300 par famille (graines 20000 et 40000, revues pendant le r�
 | Vrai refend, meuble appuyé contre lui | 41 | 300 | 0 | 0 | 1 → 59 |
 | Porte près de l'angle, armoire à côté | 5 | 286 | 14 | 0 | 0 → 52 |
 | Plusieurs pièces, une armoire dans chaque angle | 1 | 278 | 22 | 0 | 0 → 44 |
-| **Total** | **563 sur 5 400** | **5 247** | **144** | **9** | **68 → 971 sur 1 080** |
+| **Total** | **563 sur 5 400** | **5 244** | **144** | **12** | **68 → 968 sur 1 080** |
 
-**CE QUI RESTE FAUX.** Le flanc dont l'iPhone n'a pas regardé le haut reste un mur : le générateur en tire un sur dix, on ne sait pas combien un vrai scan en a. Le flanc d'un meuble de 1,75 m au plus, accroché à un vrai mur, reste aussi (rien à comparer plus bas). Un meuble à huit ou neuf centimètres de son mur n'y est pas ramené. Une joue refermée de quelques degrés de biais. Un meuble TOURNÉ d'un quart dans son voisin le chevauche encore, en rouge : « tourner n'est pas déplacer » (31/12/2026) ; lâché dans une pièce pleine, parfois aussi. SUPPOSÉ : tout le bruit ; un seul vrai relevé a servi à vérifier la règle de la hauteur.
+**CE QUI RESTE FAUX.** Le flanc dont l'iPhone n'a pas regardé le haut reste un mur : le générateur en tire un sur dix, on ne sait pas combien un vrai scan en a. Le flanc d'un meuble de 1,75 m au plus, accroché à un vrai mur, reste aussi (rien à comparer plus bas). Un meuble à huit ou neuf centimètres de son mur n'y est pas ramené. Une joue refermée de quelques degrés de biais, et l'armoire dessinée 1 à 2 cm à côté. Un meuble TOURNÉ d'un quart dans son voisin le chevauche encore, en rouge : « tourner n'est pas déplacer » (31/12/2026) ; lâché dans une pièce pleine, parfois aussi. SUPPOSÉ : tout le bruit ; un seul vrai relevé a servi à vérifier la règle de la hauteur.

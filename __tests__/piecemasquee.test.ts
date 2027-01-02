@@ -12,7 +12,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   removeItem: jest.fn(async () => undefined),
 }));
 import type { HautDeMur, ObjectData, ScanResult, SurfaceData } from 'react-native-room-scan';
-import { facesDesMurs, roomParts, segLength } from '../src/geometry/floorplan';
+import { clampFootprint, empriseAuPlan, facesDesMurs, roomParts, segLength, toFootprint } from '../src/geometry/floorplan';
 import { faceVue } from '../src/geometry/murEtMeuble';
 import { useScanStore } from '../src/store/scanStore';
 import { FAMILLES, FAUTES, jugerLaPiece, tirer, type PlanFini, type Releve } from '../tools/epreuves/pieceMasquee';
@@ -22,7 +22,14 @@ const st = () => useScanStore.getState();
 const vide = () => useScanStore.setState({ walls: [], openings: [], objects: [], rooms: [], fixtures: [], ceiling: [], saves: [], currentSaveId: null, niveauCourant: 0 } as never);
 const lePlan = (): PlanFini => {
   const { walls, objects, rooms } = st();
-  return { walls, objects, faces: facesDesMurs(walls), pieces: roomParts(walls, rooms as never).flatMap((p) => (p.surface?.exact ? [p.surface.nu ?? p.surface.pts] : [])) } as unknown as PlanFini;
+  const parts = roomParts(walls, rooms as never);
+  const sienne = (o: ObjectData) => parts.find((p) => p.roomId === o.roomId);
+  // Le plan le recale contre les murs de sa pièce ; la 3D, contre tous.
+  const dessin = new Map(objects.map((o) => {
+    const p = sienne(o);
+    return [o.id, p ? [empriseAuPlan(o, p, facesDesMurs(walls)), clampFootprint(toFootprint(o), walls, p.labelAt, undefined, undefined, undefined, p.surface?.pts)] : []];
+  }));
+  return { walls, objects, dessin, faces: facesDesMurs(walls), pieces: parts.flatMap((p) => (p.surface?.exact ? [p.surface.nu ?? p.surface.pts] : [])) } as unknown as PlanFini;
 };
 const arrive = (r: ScanResult) => {
   vide();
@@ -100,6 +107,7 @@ const dansLaNiche = (gauche: number) => {
   expect(o.transform[12] + o.width / 2).toBeLessThan(2.91);
   expect(o.transform[14] + o.depth / 2).toBeLessThan(0.33);
   expect(o.width).toBeGreaterThan(1.68);
+  for (const d of lePlan().dessin!.get(o.id)!) expect(Math.hypot(d.cx - o.transform[12], d.cz - o.transform[14])).toBeLessThan(0.01);
 };
 
 describe('une armoire dans une niche, son bord contre un bout de mur', () => {

@@ -3591,7 +3591,8 @@ export function clampFootprint(
       meuble doit longer le mur sur trois centimètres au moins.
     */
     const corners = ts.slice(1).map((t) => t * len);
-    if (Math.min(len, Math.max(...corners)) - Math.max(0, Math.min(...corners)) < 0.03) continue;
+    const longe = Math.min(len, Math.max(...corners)) - Math.max(0, Math.min(...corners));
+    if (longe < 0.03) continue;
     /*
       UN MUR TOUT ENTIER DANS LE MEUBLE N'EST PAS À SA HAUTEUR — diagnostic
       du patron, sa cuisine : le pilier de l'angle (deux murets de 31 et
@@ -3626,13 +3627,23 @@ export function clampFootprint(
       centreDansSaPiece && Math.abs(dCentre) >= 0.1
         ? Math.sign(dCentre)
         : Math.sign((interior.x - w.a.x) * nx + (interior.z - w.a.z) * nz) || 1;
+    /*
+      SEUL COMPTE CE QUI EST DEVANT LUI (02/01/2027) : mesuré sur la droite infinie, un bout
+      de mur de quinze centimètres, un peu de travers, poussait le coin opposé de
+      l'armoire, à deux mètres de là. On ne lit le meuble que sur la longueur du mur.
+    */
     let minCorner = Infinity;
-    for (const [lx, lz] of localCorners) {
-      const px = cx + lx * cos - lz * sin;
-      const pz = cz + lx * sin + lz * cos;
-      const d = side * ((px - w.a.x) * nx + (pz - w.a.z) * nz);
-      if (d < minCorner) minCorner = d;
-    }
+    const lus = localCorners.map(([lx, lz], k) => {
+      const [px, pz] = [cx + lx * cos - lz * sin, cz + lx * sin + lz * cos];
+      return { t: corners[k], d: side * ((px - w.a.x) * nx + (pz - w.a.z) * nz) };
+    });
+    lus.forEach((p, k) => {
+      const q = lus[(k + 1) % 4];
+      if (p.t >= 0 && p.t <= len) minCorner = Math.min(minCorner, p.d);
+      for (const bout of [0, len]) {
+        if ((p.t - bout) * (q.t - bout) < 0) minCorner = Math.min(minCorner, p.d + ((q.d - p.d) * (bout - p.t)) / (q.t - p.t));
+      }
+    });
     // Sa face à lui : l'épaisseur dite, sinon celle de référence.
     let demi = (w.epaisseur !== undefined ? epaisseurDe(w) : wallT) / 2;
     /*
@@ -3654,6 +3665,8 @@ export function clampFootprint(
     // On accepte de déplacer jusqu'à la profondeur du meuble : de quoi
     // dégager une télé ou une étagère entièrement enfoncée dans la cloison.
     // Au-delà, le meuble vit ailleurs — on ne le téléporte pas.
+    // À peine mordu, le bout d'un mur ne chasse pas le meuble de plus que ce qu'il mord.
+    if (longe < 0.12 && need > longe + margin) continue;
     if (need > 0 && need < Math.max(0.8, f.depth + wallT)) {
       cx += nx * side * need;
       cz += nz * side * need;
@@ -3799,7 +3812,9 @@ function raboter(
       position qui ne privilégie personne — et comme la boîte remplit
       désormais l'espace, ce milieu la met au contact des DEUX.
     */
-    const milieu = (bas.base - haut.base) / 2;
+    // Des deux NUS, pas des deux traits : entre un mur nu sur son trait et une cloison
+    // dont l'épaisseur est de ce côté-ci, l'armoire se dessinait à moitié dans la cloison.
+    const milieu = (bas.base + bas.demi - haut.base - haut.demi) / 2;
     const ecart = milieu - (cx * bas.nx + cz * bas.nz);
     cx += bas.nx * ecart;
     cz += bas.nz * ecart;

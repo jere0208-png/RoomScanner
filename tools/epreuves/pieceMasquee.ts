@@ -534,8 +534,10 @@ export interface PlanFini {
   pieces: P[][];
   /** Les deux faces de chaque mur, du trait, le long de sa normale. */
   faces: Map<string, { plus: number; moins: number }>;
+  /** Là où le plan, puis la 3D, dessinent chaque meuble ; absent, on ne le juge pas. */
+  dessin?: Map<string, { cx: number; cz: number }[]>;
 }
-export const FAUTES = ['ouverte', 'fauxMur', 'murPerdu', 'biais', 'cote', 'meubleDehors', 'meublesMeles', 'meublePerdu', 'decolle'] as const;
+export const FAUTES = ['ouverte', 'fauxMur', 'murPerdu', 'biais', 'cote', 'meubleDehors', 'meublesMeles', 'meublePerdu', 'decolle', 'dessin'] as const;
 export type Faute = (typeof FAUTES)[number];
 
 /** Un mur, d'une face à l'autre, comme une boîte ; `retrait` : ce qu'on ignore à ses deux bouts. */
@@ -650,6 +652,11 @@ export function jugerLaPiece({ vraie, releve }: Releve, plan: PlanFini): { faute
     const le = plan.objects.map((o) => ({ o, d: Math.hypot(o.transform[12] - m.x, o.transform[14] - m.z) })).sort((a, b) => a.d - b.d)[0];
     const loin = le && le.d < 0.3 ? -auMur(boiteDe(le.o), murs.map((w) => ({ a: c2(w.a), b: c2(w.b), ...plan.faces.get(w.id)! }))) : 0;
     if (loin > 0.01) faute('decolle', `${m.quoi} à ${loin.toFixed(3)} de tout mur`);
+  }
+  // Dessiné où il est rangé : au plan comme en 3D, à un centimètre.
+  for (const o of plan.objects) {
+    const ecart = Math.max(0, ...(plan.dessin?.get(o.id) ?? []).map((d) => Math.hypot(d.cx - o.transform[12], d.cz - o.transform[14])));
+    if (ecart > 0.01) faute('dessin', `${o.category} ${o.id.slice(-3)} dessiné à ${ecart.toFixed(3)} de sa place`);
   }
   plan.objects.forEach((a, i) => plan.objects.forEach((b, j) => {
     if (i < j && penetre(boiteDe(a), boiteDe(b)) > 0.02) faute('meublesMeles', `${a.category} et ${b.category} de ${penetre(boiteDe(a), boiteDe(b)).toFixed(3)}`);

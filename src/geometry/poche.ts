@@ -958,6 +958,28 @@ export function facadesEpaisses(
   }
   if (bords.length === 0) return quads;
   const out = new Map([...quads].map(([id, q]) => [id, { ...q }]));
+  /*
+    L'ANGLE AVEC UN MUR D'ÉPAISSEUR DITE — la chambre du patron, 02/01/2027 : la façade
+    s'écartait de dix centimètres, le retour mince qui la rejoint non, et l'on voyait
+    l'armoire par leur angle ouvert. Il garde sa face et son épaisseur, et file dans son
+    axe jusqu'au nouveau nu de la façade ; les deux y partagent encore leur coin.
+  */
+  const tenirLAngle = (e: Bord) => {
+    for (const w of walls) {
+      const q = quads.get(w.id);
+      if (w.id === e.id || !q || w.epaisseur === undefined) continue;
+      const L = Math.hypot(w.b.x - w.a.x, w.b.z - w.a.z) || 1;
+      const u = { x: (w.b.x - w.a.x) / L, z: (w.b.z - w.a.z) / L };
+      const pente = u.x * e.n.x + u.z * e.n.z;
+      if (Math.abs(pente) < 0.5) continue;
+      for (const cle of ['a1', 'b1', 'a2', 'b2'] as const) {
+        if (Math.hypot(q[cle].x - e.p.x, q[cle].z - e.p.z) >= 2e-3) continue;
+        const coin = { x: e.p.x + (u.x * facade) / pente, z: e.p.z + (u.z * facade) / pente };
+        out.get(w.id)![cle] = coin;
+        out.get(e.id)![e.cle] = coin;
+      }
+    }
+  };
   for (const e of bords) {
     const voisin = bords.find((v) => v.id !== e.id && Math.hypot(v.p.x - e.p.x, v.p.z - e.p.z) < 2e-3);
     const dot = voisin ? e.n.x * voisin.n.x + e.n.z * voisin.n.z : 1;
@@ -966,6 +988,7 @@ export function facadesEpaisses(
     out.get(e.id)![e.cle] = onglet
       ? { x: e.p.x + (e.n.x + voisin!.n.x) * k, z: e.p.z + (e.n.z + voisin!.n.z) * k }
       : { x: e.p.x + e.n.x * facade, z: e.p.z + e.n.z * facade };
+    if (!voisin) tenirLAngle(e);
   }
   return out;
 }
