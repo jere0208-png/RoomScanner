@@ -179,6 +179,7 @@ import {
   COFFRE_H,
   type TrouDeReleve,
   type Pt,
+  type ReglageDOuverture,
   type WallSeg,
   wallQuads,
 } from '../geometry/floorplan';
@@ -279,7 +280,7 @@ import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
-import { elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement, PASSAGE_MIN, copieDOuverture, pieceDuMur, placeDeLaPose, placeDeLOuverture, placeDuDeplacement } from '../geometry/placeDesOuvertures';
+import { CAISSON_MIN, conseilDeLaPorte, DEHORS, unePorteRangee, motDuRangement, piecesOuvertes, rangerLaPorte, elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement, PASSAGE_MIN, copieDOuverture, pieceDuMur, placeDeLaPose, placeDeLOuverture, placeDuDeplacement } from '../geometry/placeDesOuvertures';
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
 import { suivreLesMursBouges } from '../geometry/suivreLeMur';
 import { avancerLaLigne, ceQuiSeDefait, DEUX_MURS, seDefait } from '../geometry/longueurSure';
@@ -342,10 +343,11 @@ export interface RoomEntry {
   /**
    * LA PORTE ET LA FENÊTRE QU'ELLE A REÇUES EN S'ACCROCHANT (choix 50), telles
    * que l'app les a mises. Vide : posée à côté, elle les attend encore. La pièce
-   * glissée ailleurs, elles la suivent ; retouchées, elles sont à la personne,
-   * et restent où elles sont.
+   * glissée ailleurs ou retaillée, elles se replacent, avec le modèle, la teinte
+   * et la largeur qu'on leur a donnés ; celle dont on a réglé la place ou le sens
+   * (`regles`) est à la personne, et reste où elle est.
    */
-  baiesPosees?: { id: string; etat: string; deplacee?: true }[];
+  baiesPosees?: { id: string; etat?: string }[];
   id: string;
   /** Nom affiché sur le plan ; vide = pièce non nommée. */
   name: string;
@@ -4794,6 +4796,8 @@ export interface ScanState {
   currentSaveId: string | null;
   /** Modifications du plan non enregistrées (bouton de sauvegarde visible). */
   dirty: boolean;
+  /** Ce que l'app vient d'adapter pour qu'une porte se range, à dire une fois ; `null` s'il n'y a rien. */
+  adaptee: { id: string; mot: string; rienDeFait?: true } | null;
   /** Pièces du scan courant, dans l'ordre de capture. */
   rooms: RoomEntry[];
   /** Renomme une pièce ; nom vide = plus de cartouche nommé. */
@@ -5024,6 +5028,8 @@ export interface ScanState {
    * `EPAISSEURS` et `WallSeg.epaisseur`.
    */
   setEpaisseurMur: (id: string, epaisseur: number) => void;
+  /** Les morceaux de mur trop minces pour un caisson de porte à galandage passent à dix centimètres, d'un seul geste. */
+  epaissirPourLeCaisson: (ids: string[]) => void;
   /**
    * LA NATURE D'UN MUR — porteur, cloison en plaque de plâtre, doublage, à
    * démolir, à créer ; `null` la retire. Voir `natureMurs`.
@@ -5748,7 +5754,8 @@ export interface ScanState {
    * Au doigt, vers ce point du plan : au plus près sur son mur, ou sur celui
    * qu'on vise. Elle garde ses mesures. Rend ce qu'il faut en dire, ou rien.
    */
-  deplacerOuverture: (id: string, cible: Pt) => string | null;
+  /** `franc` : là où est le doigt, même si elle donne dehors. */
+  deplacerOuverture: (id: string, cible: Pt, franc?: boolean) => string | null;
   /**
    * Retourne le battant d'une porte : son bord de pivot, ou la pièce vers
    * laquelle il s'ouvre. Sans effet sur une fenêtre, qui n'en dessine pas.
@@ -8988,16 +8995,71 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     }
   };
 
-  /** Ce qu'on regarde pour savoir si quelqu'un a retouché une ouverture : tout, sauf où elle est. */
-  const etatDeLaBaie = (o: WallSeg) =>
-    [o.type, o.modele, segLength(o).toFixed(2), o.height.toFixed(2), o.pivot, o.versExterieur, o.teintePorte, o.volet, o.vantaux, o.placard].join('|');
+  /** Ce que la personne vient de régler sur cette ouverture, et que l'app ne défera pas sans un mot. */
+  const avecRegles = (o: WallSeg, ...quoi: ReglageDOuverture[]): WallSeg =>
+    quoi.every((q) => o.regles?.includes(q)) ? o : { ...o, regles: [...new Set([...(o.regles ?? []), ...quoi])] };
+  /** Elle est exactement où elle était, à la même taille : rien n'a été réglé, et « Annuler » n'a rien à rendre. */
+  const pareille = (o: WallSeg, n: WallSeg): boolean =>
+    [o.a.x - n.a.x, o.a.z - n.a.z, o.b.x - n.b.x, o.b.z - n.b.z, o.height - n.height, o.yCenter - n.yCenter].every((d) => Math.abs(d) < 1e-6);
 
-  /** Les ouvertures que la pièce a reçues en se posant, et que personne n'a retouchées. */
-  const baiesIntactes = (piece: RoomEntry, openings: WallSeg[]): Set<string> => {
-    const siennes = (piece.baiesPosees ?? []).map((b) => ({ ...b, o: openings.find((o) => o.id === b.id) }));
+  /**
+   * LA PORTE QUI GLISSE SE RANGE D'ELLE-MÊME (voir `rangerLaPorte`), dans le geste
+   * en cours. Ce qu'on avait réglé et qui a dû céder se lit dans `adaptee`.
+   * `auMieux` : son modèle vient de changer, tout se choisit. `voulue` : la largeur
+   * qu'on vient de demander ; à défaut, la plus grande qui se range, au centimètre.
+   */
+  const rangerSiBesoin = (id: string, { auMieux = false, voulue, fixe = false }: { auMieux?: boolean; voulue?: number; fixe?: boolean } = {}) => {
+    const st = get();
+    const o = st.openings.find((x) => x.id === id);
+    const ranger = (opts: Parameters<typeof rangerLaPorte>[4]) => rangerLaPorte(o!, st.walls, st.openings, st.rooms, opts);
+    const chercher = (): ReturnType<typeof rangerLaPorte> => {
+      if (fixe || duReleve(id)) return ranger({ largeurFixe: true });
+      if (auMieux) return ranger({});
+      // On n'a parlé que de sa place ou de son côté : sa largeur ne cède que si rien d'autre ne marche.
+      if (voulue === undefined) return ranger({ largeurFixe: true }) ?? ranger({});
+      const largeurs = [segLength(o!)];
+      for (let l = Math.ceil(segLength(o!) * 100 - 1) / 100; l > PASSAGE_MIN - 1e-6; l -= 0.01) largeurs.push(l);
+      return ranger({ largeurs });
+    };
+    const r = o && coulisse(o) && (auMieux || conseilDeLaPorte(o, st.walls, st.openings, st.rooms)?.manque) ? chercher() : null;
+    const mot = o && r ? motDuRangement(o, r) : null;
+    if (st.adaptee || mot) set({ adaptee: mot ? { id, mot } : null });
+    if (!o || !r || r.change.length === 0) return;
+    const neuve = unePorteRangee(o, r);
+    const regles = o.regles?.filter((x) => !r.change.includes(x));
+    set({ openings: get().openings.map((x) => (x.id === id ? { ...neuve, ...(regles ? { regles } : {}) } : x)), dirty: true });
+  };
+
+  /**
+   * UNE PIÈCE OÙ L'ON ENTRAIT GARDE UNE ENTRÉE — relevé du patron (02/01/2027) :
+   * la porte du WC menée ailleurs, le WC n'en avait plus. Celle qu'on a menée
+   * en laisse une pareille à son ancienne place, et on le dit. Rend la phrase.
+   */
+  const rendreLesAcces = (avant: WallSeg[], id: string): string | null => {
+    const plan = planDuNiveau();
+    const etait = avant.find((o) => o.id === id);
+    if (!etait || etait.type === 'window') return null;
+    const acces = (l: WallSeg[]) => piecesOuvertes(plan.walls, l.filter((o) => niveauDe(o) === niveauDe(etait)), plan.rooms);
+    const [eu, la] = [acces(avant), acces(get().openings)];
+    const perdu = [...eu].find((x) => !la.has(x));
+    if (perdu === undefined) return null;
+    const neuve = numeroNeuf('op');
+    set({ openings: [...get().openings, { ...sans(sans(etait, 'regles'), 'parentId'), id: neuve }] });
+    // Celle qu'on a menée à côté lui prend peut-être son caisson.
+    rangerSiBesoin(neuve);
+    const nom = plan.rooms.find((r) => r.id === perdu)?.name;
+    return perdu === DEHORS ? 'Une porte d’entrée reste à sa place : sans elle, on n’entrait plus.' : `${nom || 'La pièce'} : une porte y reste, sinon on n’y entrait plus.`;
+  };
+
+  /**
+   * LES OUVERTURES QUE LA PIÈCE A REÇUES ET QUI LA SUIVENT : toutes, sauf celles
+   * dont la personne a réglé la place ou le sens.
+   */
+  const baiesQuiSuivent = (piece: RoomEntry, openings: WallSeg[]): WallSeg[] => {
+    const siennes = (piece.baiesPosees ?? []).map((b) => openings.find((o) => o.id === b.id));
     // Une porte retirée exprès ne revient pas avec la pièce : ce qui reste est à la personne.
-    if (siennes.some((b) => !b.o)) return new Set();
-    return new Set(siennes.filter((b) => etatDeLaBaie(b.o!) === b.etat).map((b) => b.id));
+    if (siennes.some((o) => !o)) return [];
+    return (siennes as WallSeg[]).filter((o) => !o.regles?.some((x) => x !== 'largeur' && x !== 'modele'));
   };
 
   /** Ces garde-corps redeviennent des murs : rien d'autre ne change. */
@@ -9005,6 +9067,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const { walls } = get();
     const rendus = new Set(walls.filter((w) => estGardeCorps(w) && lesquels(w)).map((w) => w.id));
     if (rendus.size > 0) set({ walls: walls.map((w) => (rendus.has(w.id) ? { ...w, nature: undefined, natureDevinee: undefined } : w)) });
+  };
+
+  /** Ce qu'on regarde pour savoir si quelqu'un a retouché une ouverture : tout, sauf où elle est. */
+  const etatDeLaBaie = (o: WallSeg) =>
+    [o.type, o.modele, segLength(o).toFixed(2), o.height.toFixed(2), o.pivot, o.versExterieur, o.teintePorte, o.volet, o.vantaux, o.placard].join('|');
+  /** Les ouvertures que la pièce a reçues en se posant, et que personne n'a retouchées : une teinte choisie compte. */
+  const baiesIntactes = (piece: RoomEntry, openings: WallSeg[]): Set<string> => {
+    const siennes = (piece.baiesPosees ?? []).map((b) => ({ ...b, o: openings.find((o) => o.id === b.id) }));
+    if (siennes.some((b) => !b.o)) return new Set();
+    return new Set(siennes.filter((b) => etatDeLaBaie(b.o!) === b.etat).map((b) => b.id));
   };
 
   const usageDe = (rooms: readonly RoomEntry[], id: string) => {
@@ -9043,27 +9115,24 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     for (const r of plan.rooms) {
       if (rang(r) >= rang(moi) || estUnBalcon(r.name) || estUnPlacard(r.name)) continue;
       const intactes = baiesIntactes(r, plan.openings);
-      const elle = dehors.find((o) => intactes.has(o.id) && quiElleJoint(plan, o)[0] === r.id && !r.baiesPosees?.some((b) => b.id === o.id && b.deplacee));
+      const elle = dehors.find((o) => intactes.has(o.id) && quiElleJoint(plan, o)[0] === r.id && !o.regles?.length);
       if (elle) return { id: elle.id, chez: r.id };
     }
     return null;
   };
-  /** Une porte qu'on a changée de place est à la personne : elle n'en repart plus (voir `entreeACeder`). */
-  const baieDeplacee = (rooms: RoomEntry[], avant: WallSeg, apres: { a: Pt; b: Pt }): RoomEntry[] =>
-    Math.hypot(apres.a.x - avant.a.x, apres.a.z - avant.a.z) + Math.hypot(apres.b.x - avant.b.x, apres.b.z - avant.b.z) > 2e-3 && rooms.some((r) => r.baiesPosees?.some((b) => b.id === avant.id))
-      ? rooms.map((r) => (r.baiesPosees?.some((b) => b.id === avant.id) ? { ...r, baiesPosees: r.baiesPosees.map((b) => (b.id === avant.id ? { ...b, deplacee: true as const } : b)) } : r))
-      : rooms;
   /** SA PORTE VERS LA VOISINE, L'ENTRÉE DU LOGEMENT S'IL N'EN A PAS, SA FENÊTRE EN FAÇADE (voir `geometry/baiesDeLaPiece`). */
-  const percerLaPiece = (roomId: string) => {
+  const percerLaPiece = (roomId: string, anciennes: readonly WallSeg[] = []) => {
     // Un garde-corps qui la touche n'en est plus un : sa porte vers le balcon s'y perce.
     const bordent = (w: WallSeg) => get().rooms.filter((r) => r.wallIds?.includes(w.id));
     rendreLesMurs((w) => bordent(w).some((r) => r.id === roomId) && bordent(w).length > 1 && bordent(w).some((r) => !estUnBalcon(r.name)));
     const plan = planDuNiveau();
     const usage = (id: string) => usageDe(plan.rooms, id);
     const cede = entreeACeder(plan, roomId);
+    // Celles qu'elle avait, et qu'elle garde : le modèle, la teinte, la hauteur ; la largeur si on l'a réglée.
+    const portes = anciennes.filter((o) => o.type !== 'window');
     const choix = baiesDeLaPiece({ ...plan, usage, veutLEntree: cede !== null }, roomId);
     if (choix.porte && estUnPlacard(plan.rooms.find((r) => r.id === roomId)?.name)) choix.porte = portesDuPlacard({ ...plan, usage }, choix.porte);
-    const posees: { id: string; etat: string }[] = [];
+    const posees: { id: string; etat?: string }[] = [];
     dansLeMemeGeste(() => {
       for (const b of [choix.porte, choix.entree, choix.fenetre]) {
         if (!b) continue;
@@ -9075,10 +9144,23 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
             rooms: get().rooms.map((r) => (r.id === cede.chez ? { ...r, baiesPosees: r.baiesPosees?.filter((x) => x.id !== cede.id) } : r)),
           });
         }
-        const id = get().addOpening(b.mur, b.modele, b.ici);
-        if (!id) continue;
-        if (b.dans) set({ openings: get().openings.map((o) => (o.id === id ? { ...o, roomId: b.dans!, pivot: b.pivot } : o)) });
-        posees.push({ id, etat: etatDeLaBaie(get().openings.find((o) => o.id === id)!) });
+        const neuve = get().addOpening(b.mur, b.modele, b.ici);
+        if (!neuve) continue;
+        const posee = get().openings.find((o) => o.id === neuve)!;
+        const elle = posee.type === 'window' ? anciennes.find((o) => o.type === 'window') : portes.shift();
+        let o: WallSeg = b.dans ? { ...posee, roomId: b.dans, pivot: b.pivot } : posee;
+        // Une porte-fenêtre ne devient pas la porte d'une chambre, ni l'inverse : chacune à sa place.
+        if (elle && elle.type === posee.type && !elle.placard === !posee.placard) {
+          o = { ...elle, a: posee.a, b: posee.b, yCenter: posee.yCenter - posee.height / 2 + elle.height / 2 + (elle.type === 'window' ? elle.yCenter - elle.height / 2 - (posee.yCenter - posee.height / 2) : 0), roomId: o.roomId, pivot: o.pivot };
+          if (elle.versExterieur) delete o.versExterieur;
+          delete o.parentId;
+          const voulue = elle.regles?.includes('largeur') || elle.type === 'window' ? segLength(elle) : ficheDe(modeleDe(elle, elle.yCenter - elle.height / 2)).largeur;
+          const place = porteALaLargeur({ walls: plan.walls, openings: get().openings }, { ...o, id: neuve }, voulue);
+          if (place) o = { ...o, ...place };
+        }
+        set({ openings: get().openings.map((x) => (x.id === neuve ? o : x)) });
+        rangerSiBesoin(o.id, { auMieux: true });
+        posees.push({ id: o.id, etat: etatDeLaBaie(get().openings.find((x) => x.id === o.id)!) });
       }
     });
     // Ses cotes changées ensuite sont un geste de plus : voir `ouverturePosee`.
@@ -9087,6 +9169,51 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     if (posees.length === 0 && avant?.length === 0) return;
     set({ rooms: get().rooms.map((r) => (r.id === roomId ? { ...r, baiesPosees: posees } : r)) });
   };
+
+  /**
+   * RETAILLÉE, LA PIÈCE REVOIT SA PORTE — demande du patron (02/01/2027) : celle
+   * que l'app a mise se replace si une meilleure place s'est ouverte ou si la
+   * sienne gêne ; celle dont on a réglé la place ou le sens ne bouge pas.
+   */
+  const revoirLesPortes = (avant: WallSeg[]) => {
+    const la = get();
+    if (la.walls === avant) return;
+    const etaient = new Set(avant);
+    const change = new Set(la.walls.filter((w) => !etaient.has(w)).map((w) => w.id));
+    for (const { id } of la.rooms.filter((r) => r.baiesPosees?.length && r.wallIds?.some((w) => change.has(w)))) {
+      const piece = get().rooms.find((r) => r.id === id)!;
+      const elle = baiesQuiSuivent(piece, get().openings).find((o) => o.type !== 'window');
+      if (!elle || get().openings.some((o) => o.id !== elle.id && o.type !== 'window' && piece.baiesPosees!.some((b) => b.id === o.id))) continue;
+      const plan = planDuNiveau();
+      const sansElle = { ...plan, openings: plan.openings.filter((o) => o.id !== elle.id) };
+      const usage = (q: string) => {
+        const x = plan.rooms.find((y) => y.id === q);
+        return roomUse(x?.name ?? '', x?.kind);
+      };
+      const choix = baiesDeLaPiece({ ...sansElle, usage }, id, { deja: elle });
+      if (!choix.porte) continue;
+      if (choix.deja && !estUnPlacard(piece.name)) {
+        // À la même place, elle s'ouvre peut-être mieux dans l'autre sens.
+        const mur = plan.walls.find((w) => w.id === choix.porte!.mur)!;
+        const memeSens = (elle.b.x - elle.a.x) * (mur.b.x - mur.a.x) + (elle.b.z - elle.a.z) * (mur.b.z - mur.a.z) > 0;
+        const pivot = choix.porte.pivot && !memeSens ? (choix.porte.pivot === 'a' ? 'b' : 'a') : choix.porte.pivot;
+        if (bat(elle) && choix.porte.dans && !elle.versExterieur && (elle.roomId !== choix.porte.dans || (elle.pivot ?? 'a') !== pivot))
+          set({ openings: get().openings.map((o) => (o.id === elle.id ? { ...o, roomId: choix.porte!.dans, pivot } : o)) });
+        continue;
+      }
+      const autres = piece.baiesPosees!.filter((b) => b.id !== elle.id);
+      set({ openings: get().openings.filter((o) => o.id !== elle.id) });
+      percerLaPiece(id, [elle]);
+      set({ rooms: get().rooms.map((x) => (x.id === id ? { ...x, baiesPosees: [...(x.baiesPosees ?? []), ...autres.filter((b) => !x.baiesPosees?.some((y) => y.id === b.id))] } : x)) });
+    }
+  };
+  const avecSaPorte =
+    <A extends unknown[]>(geste: (...args: A) => void) =>
+    (...args: A) => {
+      const { walls } = get();
+      geste(...args);
+      revoirLesPortes(walls);
+    };
 
   /*
     UN BALCON EN EST UN DÈS QU'IL EXISTE — un débutant l'a créé « Sur mesure »,
@@ -9109,7 +9236,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Sa porte d'avant, si c'est l'app qui l'avait mise, laisse la place à la bonne ; celle d'un relevé existe.
       const aElle = [...siens].filter((id) => !get().rooms.some((x) => x.id !== r.id && x.wallIds?.includes(id)));
       const dessine = aElle.length > 0 && !aElle.some(duReleve);
-      const intactes = etait.has(r.id) ? baiesIntactes(r, get().openings) : new Set<string>();
+      const intactes = new Set(etait.has(r.id) ? baiesQuiSuivent(r, get().openings).filter((o) => !o.regles).map((o) => o.id) : []);
       const aRefaire = intactes.size > 0 || (enBalcon(r) && dessine && !r.baiesPosees);
       if (!aRefaire) continue;
       if (intactes.size > 0) set({ openings: get().openings.filter((o) => !intactes.has(o.id)) });
@@ -9144,6 +9271,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     );
     if (bords.size > 0) set({ walls: st.walls.map((w) => (bords.has(w.id) && !estGardeCorps(w) ? { ...w, nature: 'gardecorps', natureDevinee: true } : w)) });
   };
+  /** « Changer la porte » lui donne aussi sa largeur : elle ne se range qu'après. */
+  let dansLeMemeModele = false;
   let creationEnCours = 0;
   /** Un geste qui crée, nomme ou déplace une pièce : ses balcons sont des balcons. */
   const avecSesBalcons =
@@ -9206,6 +9335,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     reperes: null,
     planVierge: false,
     dirty: false,
+    adaptee: null,
     resultOrigin: 'scan',
     rooms: [],
     walls: [],
@@ -9542,7 +9672,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const piece = lu.rooms.find((r) => r.id === roomId);
       if (!piece) return;
       // La porte et la fenêtre qu'elle a reçues en se posant se refont à sa nouvelle place.
-      const partent = aimant && Math.hypot(dx, dz) > 0.01 ? baiesIntactes(piece, lu.openings) : new Set<string>();
+      const suivent = aimant && Math.hypot(dx, dz) > 0.01 ? baiesQuiSuivent(piece, lu.openings) : [];
+      const partent = new Set(suivent.map((o) => o.id));
       const st = partent.size > 0 ? { ...lu, openings: lu.openings.filter((o) => !partent.has(o.id)) } : lu;
       // Celles que l'iPhone a relevées d'un même morceau vont ensemble (voir `poseesEnsemble`).
       const groupe = new Set(poseesEnsemble(st.rooms, roomId));
@@ -9759,7 +9890,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       for (const r of get().rooms) {
         if (!r.baiesPosees || (r.baiesPosees.length > 0 && (r.id !== roomId || partent.size === 0))) continue;
         if (r.id !== roomId && !bords(r).some((id) => bords(get().rooms.find((x) => x.id === roomId)!).includes(id))) continue;
-        percerLaPiece(r.id);
+        percerLaPiece(r.id, r.id === roomId ? suivent : []);
       }
       // Une pièce entière : l'accroche a dit quels murs gardent leurs cotes relevées, à un ou deux
       // centimètres d'un autre. Seul ce qui est pile au même endroit se fond.
@@ -10190,9 +10321,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       restent où elles sont.
     */
     // Les murs voisins qu'elle étire emportent leur appareillage (`suivreLesMurs`).
-    resizeRoom: sansRienDefaire(suivreLesMurs<Parameters<ScanState['resizeRoom']>>((roomId, largeur, profondeur, opts) =>
+    resizeRoom: avecSaPorte(sansRienDefaire(suivreLesMurs<Parameters<ScanState['resizeRoom']>>((roomId, largeur, profondeur, opts) =>
       reposerPiece(roomId, largeur, profondeur, null, 'resizeRoom', !!opts?.auNu),
-    'pile'), (st, roomId) => niveauDe(st.walls.find((w) => st.rooms.find((r) => r.id === roomId)?.wallIds?.includes(w.id))), () => tailleInchangee, true),
+    'pile'), (st, roomId) => niveauDe(st.walls.find((w) => st.rooms.find((r) => r.id === roomId)?.wallIds?.includes(w.id))), () => tailleInchangee, true)),
 
     /*
       ET LE MEME RECTANGLE SE TIRE PAR UN BORD.
@@ -10206,7 +10337,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       la piece se decalerait a chaque image et le geste serait un
       deplacement, pas un etirement.
     */
-    resizeRoomSide: suivreLesMurs<Parameters<ScanState['resizeRoomSide']>>((roomId, cote, distance, depuis) => {
+    resizeRoomSide: avecSaPorte(suivreLesMurs<Parameters<ScanState['resizeRoomSide']>>((roomId, cote, distance, depuis) => {
       const r = rectangleDe(mursDeLaPiece(roomId));
       if (!r) return;
       // Tout se mesure depuis l'etat de l'APPUI : voir `resizeObjectSide`,
@@ -10244,7 +10375,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         },
         `resizeRoomSide:${roomId}`,
       );
-    }, 'pile'),
+    }, 'pile')),
 
     bornesDuCote: (roomId, cote) => {
       const murs = mursDeLaPiece(roomId);
@@ -11303,6 +11434,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         dirty: true,
       });
       return rendu;
+    },
+
+    epaissirPourLeCaisson: (ids) => {
+      pushHistory('caisson');
+      dansLeMemeGeste(() => ids.forEach((id) => get().setEpaisseurMur(id, CAISSON_MIN)));
     },
 
     setNatureMur: (id, nature) => {
@@ -16391,6 +16527,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ...(modele ? sansVides(champsDuModele(modele.cle)) : {}),
         type: cotes.type,
         ...(pose.pivot ? { pivot: pose.pivot } : {}),
+        ...(pose.versExterieur ? { versExterieur: true } : {}),
         roomId: pieceDuMur(wall, st.rooms),
         /*
           À L'ÉTAGE DE SON MUR — revue « Léa » : sans niveau, une fenêtre
@@ -16425,11 +16562,16 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         history[history.length - 1] === ouverturePosee.reprise;
       ouverturePosee = null;
       if (!memePose) pushHistory('coterOuverture');
-      set({
-        openings: st.openings.map((x) => (x.id === id ? { ...x, ...cote } : x)),
-        rooms: baieDeplacee(st.rooms, o, cote),
-        dirty: true,
-      });
+      const neuve = { ...o, ...cote };
+      const [m0, m1] = [o, neuve].map((x) => ({ x: (x.a.x + x.b.x) / 2, z: (x.a.z + x.b.z) / 2 }));
+      const reglee = avecRegles(
+        neuve,
+        // La largeur demandée, pas celle que le mur a laissée ; la place, quand son bord a vraiment bougé.
+        ...(Math.abs(s.largeur - segLength(o)) > 0.006 ? (['largeur'] as const) : []),
+        ...(Math.hypot(m0.x - m1.x, m0.z - m1.z) > Math.abs(segLength(o) - segLength(neuve)) / 2 + 0.006 ? (['place'] as const) : []),
+      );
+      set({ openings: st.openings.map((x) => (x.id === id ? reglee : x)), dirty: true });
+      rangerSiBesoin(id, Math.abs(s.largeur - segLength(o)) > 0.006 ? { voulue: s.largeur } : {});
     }),
 
     setTeintePorte: (id, hex) => {
@@ -16540,10 +16682,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         demandee === undefined
           ? { a: o.a, b: o.b }
           : elargie(o, place ?? { mur: o, de: -Infinity, a: Infinity, largeurMax: Infinity }, largeur);
+      const neuve: WallSeg = { ...o, ...bouts, height: h, yCenter: base + h / 2 };
       set({
-        openings: st.openings.map((x) => (x.id === id ? { ...o, ...bouts, height: h, yCenter: base + h / 2 } : x)),
+        openings: st.openings.map((x) => (x.id === id ? avecRegles(neuve, ...(demandee === undefined || pareille(o, neuve) ? [] : (['largeur'] as const))) : x)),
         dirty: true,
       });
+      if (demandee !== undefined) rangerSiBesoin(id, { voulue: demandee });
     }),
 
     /*
@@ -16582,7 +16726,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const sens = (o.b.x - o.a.x) * u.x + (o.b.z - o.a.z) * u.z >= 0;
       pushHistory(`opening:${id}`);
       const pose = sens ? { a: en(d0), b: en(d0 + l) } : { a: en(d0 + l), b: en(d0) };
-      set({ openings: st.openings.map((x) => (x.id === id ? { ...x, ...pose } : x)), rooms: baieDeplacee(st.rooms, o, pose), dirty: true });
+      set({ openings: st.openings.map((x) => (x.id === id ? (pareille(x, { ...x, ...pose }) ? x : avecRegles({ ...x, ...pose }, 'place')) : x)), dirty: true });
+      rangerSiBesoin(id);
     }),
 
     /*
@@ -16591,24 +16736,31 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       bien faisable ». Une porte posée sur le mauvais mur se retirait et se
       reposait, en reperdant son modèle, sa teinte et ses mesures.
     */
-    deplacerOuverture: sansTraceSiRien<Parameters<ScanState['deplacerOuverture']>, ReturnType<ScanState['deplacerOuverture']>>((id, cible) => {
+    deplacerOuverture: sansTraceSiRien<Parameters<ScanState['deplacerOuverture']>, ReturnType<ScanState['deplacerOuverture']>>((id, cible, franc = false) => {
       const st = get();
       const o = st.openings.find((x) => x.id === id);
       if (!o || !sontFinis(cible.x, cible.z)) return null;
-      const va = placeDuDeplacement(o, st.walls, st.openings, cible, st.rooms);
+      const va = placeDuDeplacement(o, st.walls, st.openings, cible, st.rooms, { franc });
       if (!va) return null;
-      const { a, b, yCenter, roomId, pivot, mur } = va.pose;
+      const { a, b, yCenter, roomId, pivot, versExterieur, mur } = va.pose;
+      const bouge = Math.hypot(a.x - o.a.x, a.z - o.a.z) > 1e-6 || Math.hypot(b.x - o.b.x, b.z - o.b.z) > 1e-6;
+      const cede = pivot !== undefined && pivot !== o.pivot && o.regles?.includes('cote');
       // Le lâcher l'écrit une fois (`atterrir`) : chaque glisser a son « Annuler ».
       pushHistory('deplacerOuverture');
       // Le mur que l'iPhone lui connaissait n'est peut-être plus le sien.
-      set({
-        openings: st.openings.map((x) =>
-          x.id === id ? { ...(o.parentId === mur.id ? o : sans(o, 'parentId')), a, b, yCenter, ...(roomId ? { roomId } : {}), ...(pivot ? { pivot } : {}) } : x,
-        ),
-        rooms: baieDeplacee(st.rooms, o, { a, b }),
-        dirty: true,
-      });
-      return motDuDeplacement(va.refus ?? va.pose);
+      const neuve: WallSeg = {
+        ...(o.parentId === mur.id ? o : sans(o, 'parentId')),
+        a,
+        b,
+        yCenter,
+        ...(roomId ? { roomId } : {}),
+        ...(pivot ? { pivot } : {}),
+        ...(versExterieur !== undefined ? { versExterieur } : {}),
+      };
+      set({ openings: st.openings.map((x) => (x.id === id ? (bouge ? avecRegles(neuve, 'place') : neuve) : x)), dirty: true });
+      const rendu = bouge ? rendreLesAcces(st.openings, id) : null;
+      if (bouge && !va.refus) rangerSiBesoin(id);
+      return motDuDeplacement(va.refus ?? va.pose) ?? rendu ?? (cede ? 'Pour se ranger, elle passe de l’autre côté.' : null);
     }),
 
     /*
@@ -16631,17 +16783,22 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       // Une fenêtre ne dessine pas de battant : un réglage invisible est un
       // réglage qu'on croit raté.
       if (!o || o.type !== 'door') return;
+      /*
+        PAS DE MUR DE L'AUTRE CÔTÉ : elle reste où elle se range, et on le dit ;
+        changer puis revenir laissait un « Annuler » pour rien.
+      */
+      const neuve: WallSeg =
+        quoi === 'pivot'
+          ? avecRegles({ ...o, pivot: (o.pivot ?? 'a') === 'a' ? 'b' : 'a' }, 'cote')
+          : avecRegles({ ...o, versExterieur: !o.versExterieur }, 'sens');
+      const r = coulisse(o) ? rangerLaPorte(neuve, st.walls, st.openings, st.rooms, { largeurFixe: true }) : null;
+      if (r?.change.includes(quoi === 'pivot' ? 'cote' : 'sens')) {
+        const mot = quoi === 'pivot' ? 'Pas assez de mur de l’autre côté pour la ranger.' : 'Pas assez de mur sur l’autre face pour la ranger.';
+        return void set({ adaptee: { id, mot, rienDeFait: true } });
+      }
       pushHistory(`battant:${id}:${quoi}`);
-      set({
-        openings: st.openings.map((x) =>
-          x.id === id
-            ? quoi === 'pivot'
-              ? { ...x, pivot: (x.pivot ?? 'a') === 'a' ? 'b' : 'a' }
-              : { ...x, versExterieur: !x.versExterieur }
-            : x,
-        ),
-        dirty: true,
-      });
+      set({ openings: st.openings.map((x) => (x.id === id ? neuve : x)), dirty: true });
+      rangerSiBesoin(id);
     },
 
     /*
@@ -16772,7 +16929,12 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       au plafond. Un hublot est rond.
     */
     choisirLaPorte: (id, cle) => {
-      get().setModeleOuverture(id, cle);
+      dansLeMemeModele = true;
+      try {
+        get().setModeleOuverture(id, cle);
+      } finally {
+        dansLeMemeModele = false;
+      }
       const { openings } = get();
       const o = openings.find((x) => x.id === id);
       if (!o) return null;
@@ -16780,9 +16942,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const plan = planDuNiveau();
       // La façade d'un placard a déjà pris sa largeur (voir `setModeleOuverture`) : rien n'est raboté, rien à en dire.
       if (enFacade(plan, o, cle)) return null;
-      const place = porteALaLargeur(plan, o, ficheDe(cle).largeur);
+      const place = o.regles?.includes('largeur') ? null : porteALaLargeur(plan, o, ficheDe(cle).largeur);
       if (place) set({ openings: openings.map((x) => (x.id === id ? { ...x, ...place } : x)), dirty: true });
-      return segLength({ ...o, ...place });
+      rangerSiBesoin(id, { auMieux: true });
+      return segLength(get().openings.find((x) => x.id === id)!);
     },
 
     setModeleOuverture: (id, cle) => {
@@ -16840,7 +17003,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       if (enFacade(jeu, neuf, cle)) Object.assign(neuf, porteALaLargeur(jeu, neuf, Infinity));
       // Un hublot, une porte n'ont pas de volets : ils s'en vont, au lieu d'attendre cachés.
       if (neuf.volet && !voletsPossibles(neuf, sol).includes(neuf.volet)) delete neuf.volet;
-      set({ openings: st.openings.map((x) => (x.id === id ? neuf : x)), dirty: true });
+      // Le côté d'une charnière n'est pas celui où l'on se range : ce réglage-là ne passe pas de l'une à l'autre.
+      if (coulisse(o) !== coulisse(neuf) && neuf.regles) neuf.regles = neuf.regles.filter((x) => x === 'place' || x === 'largeur' || x === 'modele');
+      set({ openings: st.openings.map((x) => (x.id === id ? avecRegles(neuf, 'modele') : x)), dirty: true });
+      if (!dansLeMemeModele) rangerSiBesoin(id, { auMieux: true });
     },
 
     /*
@@ -16858,7 +17024,10 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const { a, b, yCenter, roomId, pivot } = place;
       pushHistory('dupliquerOuverture');
       const copie: WallSeg = { ...sans(o, 'parentId'), id: numeroNeuf('op'), a, b, yCenter, ...(roomId ? { roomId } : {}), ...(pivot ? { pivot } : {}) };
+      // Ses cotes sont celles de l'original ; sa place et son côté, l'app vient de les choisir.
+      if (copie.regles) copie.regles = copie.regles.filter((x) => x === 'largeur');
       set({ openings: [...st.openings, copie], dirty: true });
+      rangerSiBesoin(copie.id, { fixe: true });
       return copie.id;
     },
 

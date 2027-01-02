@@ -598,8 +598,9 @@ export interface BaieDuPoche {
    * relevé d'un côté. Le vitrage s'y dessine.
    */
   coeur: number;
-  /** Le mur libre de part et d'autre, pour ce qui coulisse (voir `placeDuPanneau`). */
+  /** Le mur libre de part et d'autre, pour ce qui coulisse (voir `placeDuPanneau`) ; sur l'autre face, `libreMoins`. */
   libre?: { a: number; b: number };
+  libreMoins?: { a: number; b: number };
 }
 
 export interface Poche {
@@ -903,7 +904,7 @@ function batirLePoche(corps: Poly[], walls: WallSeg[], openings: WallSeg[], piec
     // Une façade n'a de dehors que d'un côté ; deux dehors, c'est un mur isolé.
     const plus = f.plus + (plusDehors && !moinsDehors ? facade : 0);
     const moins = f.moins + (moinsDehors && !plusDehors ? facade : 0);
-    baies.push({ id: o.id, type: o.type, a, b, n, plus, moins, coeur: (f.plus - f.moins) / 2, ...(glisse(o) ? { libre: placeDuPanneau(o, walls, openings) } : {}) });
+    baies.push({ id: o.id, type: o.type, a, b, n, plus, moins, coeur: (f.plus - f.moins) / 2, ...(glisse(o) ? { libre: placeDuPanneau(o, walls, openings, n), libreMoins: placeDuPanneau(o, walls, openings, { x: -n.x, z: -n.z }) } : {}) });
     const e = 0.02;
     vides.push([
       { x: a.x + n.x * (plus + e), z: a.z + n.z * (plus + e) },

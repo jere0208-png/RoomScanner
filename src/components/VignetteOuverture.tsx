@@ -170,7 +170,8 @@ const DESSINS: Record<CleModele, Dessin> = {
         dessin: (id) => (
           <>
             <Rect x={0.3} y={0} width={22.4} height={50} fill={`url(#b${id})`} stroke={MOULURE} strokeWidth={0.6} />
-            <Circle cx={3.4} cy={26} r={1.5} fill={FONCE} />
+            {/* Une poignée cuvette : rien ne dépasse, elle rentre dans le mur. */}
+            <Rect x={2.2} y={22.5} width={2.6} height={7.5} rx={1.3} fill={FONCE} />
           </>
         ),
       },

@@ -53,11 +53,17 @@ it('quand le mur ne va pas plus loin, l’app le dit ; et les pastilles ne propo
   expect(place.motDuMaximum(0.93, max)).toBe(`${Math.round(segLength(baie(id)) * 100)} cm au plus sur ce mur.`);
   expect(place.motDuMaximum(0.63, max)).toBeNull();
   for (const v of place.largeursPossibles([0.63, 0.73, 0.83, 0.93], max)) expect(v).toBeLessThanOrEqual(max + 1e-6);
-  // Et le galandage dit le mur qui lui manque pour se ranger.
-  expect(logementQuiManque(baie(id), st().walls, st().openings)).not.toBeNull();
-  expect(place.motDuLogement(baie(id), st().walls, st().openings)).toMatch(/^Pour se ranger, elle demande \d+ cm de mur à côté : il (y en a \d+ cm|n’y en a pas)\.$/);
+  // Et le galandage, là où il « n'y en avait pas », s'est rangé de lui-même dans le prolongement du mur.
+  const conseil = () => place.conseilDeLaPorte(baie(id), st().walls, st().openings, st().rooms);
+  expect(logementQuiManque(baie(id), st().walls, st().openings)).toBeNull();
+  expect(conseil()?.manque).toBeUndefined();
+  // Le mur coupé net de part et d'autre, rien n'est possible : on le chiffre, et l'on propose ce qui bat.
+  const o = baie(id);
+  const [x0, x1] = [Math.min(o.a.x, o.b.x) - 0.08, Math.max(o.a.x, o.b.x) + 0.08];
+  const mur = { ...st().walls.find((w) => w.type === 'wall')!, id: 'seul', a: { x: x0, z: o.a.z }, b: { x: x1, z: o.a.z } };
+  expect(place.conseilDeLaPorte(o, [mur], [o])).toMatchObject({ manque: true, modele: 'porte', mot: expect.stringMatching(/^Pas de quoi la ranger sur ce mur : il faut \d+ cm à côté, il (y en a \d+ cm|n’y en a pas)\.$/) });
   st().setModeleOuverture(id, 'porte');
-  expect(place.motDuLogement(baie(id), st().walls, st().openings)).toBeNull();
+  expect(conseil()).toBeNull();
 });
 
 it('en volume, le passage a la largeur demandée, et rien ne le barre', () => {

@@ -22,13 +22,28 @@ import type { SurfaceData } from 'react-native-room-scan';
 import { useScanStore } from '../src/store/scanStore';
 import { CATALOGUE, ficheDe, modeleDe, type CleModele } from '../src/geometry/modelesOuvertures';
 import { demiFacesDe, murPorteurDe, niveauDe, roomOf, segLength, type Pt, type WallSeg } from '../src/geometry/floorplan';
-import { copieDOuverture, motDuDeplacement } from '../src/geometry/placeDesOuvertures';
+import { conseilDeLaPorte, copieDOuverture, MOT_DEHORS, motDuDeplacement, rangerLaPorte } from '../src/geometry/placeDesOuvertures';
 import { wcDuPatron } from '../tools/epreuves/wcDuPatron';
 import { planDeReference } from '../tools/epreuves/plansDeReference';
 
 const st = () => useScanStore.getState();
 const baie = (id: string) => st().openings.find((o) => o.id === id)!;
 const large = (id: string) => segLength(baie(id));
+/**
+ * CE QUI GLISSE SE RANGE AUSSI (02/01/2027) : il ne prend pas tout le vide, et
+ * l'app dit ce qu'elle a dû adapter. Rangée, et elle le resterait de dix
+ * centimètres de plus ? Alors le mur permettait davantage.
+ */
+const coulisse = (cle: CleModele) => cle === 'galandage' || cle === 'coulissante';
+const auPlusLarge = (id: string): boolean => {
+  const o = baie(id);
+  const [l, k] = [segLength(o), (segLength(o) + 0.1) / segLength(o)];
+  const m = { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 };
+  const loin = (p: Pt) => ({ x: m.x + (p.x - m.x) * k, z: m.z + (p.z - m.z) * k });
+  if (conseilDeLaPorte(o, st().walls, st().openings, st().rooms)?.manque) return true;
+  const r = rangerLaPorte({ ...o, a: loin(o.a), b: loin(o.b) }, st().walls, st().openings, st().rooms, { largeurFixe: true });
+  return !r || r.largeur < l + 0.05;
+};
 
 // ------------------------------------------------------------------ les plans
 const uuid = (k: number) => `00000000-0000-4000-8000-${String(k).padStart(12, '0')}`;
@@ -184,7 +199,7 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
           const w1 = large(id);
           const possible = Math.min(voulue, rond ? Math.min(permis, baie(id).height + 0.001) : permis);
           if (w1 < w0 - 1e-6) faux(`${voulue.toFixed(2)} demandés, elle RÉTRÉCIT de ${w0.toFixed(2)} à ${w1.toFixed(2)}`);
-          else if (w1 < possible - JEU || w1 > voulue + 1e-6) faux(`${voulue.toFixed(2)} demandés, ${w1.toFixed(2)} obtenus, ${possible.toFixed(2)} possibles`);
+          else if (coulisse(cle) && w1 < voulue - 1e-6 && w1 < possible - JEU ? !st().adaptee?.mot || !auPlusLarge(id) : w1 < possible - JEU || w1 > voulue + 1e-6) faux(`${voulue.toFixed(2)} demandés, ${w1.toFixed(2)} obtenus, ${possible.toFixed(2)} possibles`);
         }
         dansLeMur('élargie');
         // En moins, toujours.
@@ -206,7 +221,7 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
         // La feuille des cotes donne la même réponse que le bouton « Largeur ».
         const w0 = large(id);
         st().coterOuverture(id, { largeur: 9, hauteur: 2, allege: 0, depuis: Math.max(0, centre().de) });
-        if (large(id) < Math.min(permis, 8) - JEU) faux(`feuille des cotes : ${large(id).toFixed(2)} au plus, ${permis.toFixed(2)} possibles (partie de ${w0.toFixed(2)})`);
+        if (large(id) < Math.min(permis, 8) - JEU && !(coulisse(cle) && st().adaptee && auPlusLarge(id))) faux(`feuille des cotes : ${large(id).toFixed(2)} au plus, ${permis.toFixed(2)} possibles (partie de ${w0.toFixed(2)})`);
         dansLeMur('cotée');
         // Tout s'annule, jusqu'à la pose.
         for (let k = 0; k < 40 && st().openings.some((o) => o.id === id); k++) st().undo();
@@ -230,7 +245,7 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
         const quoi = `${plan} / ${de.cle} → ${vers.cle}`;
         if (modeleDe(baie(id), sol) !== vers.cle) defauts.push(`${quoi} : reste ${modeleDe(baie(id), sol)}`);
         if (vers.type !== 'window' && large(id) < 0.63 - 1e-6) defauts.push(`${quoi} : ${large(id).toFixed(2)} m, on n’y passe pas`);
-        if (w0 >= 0.63 && Math.abs(large(id) - w0) > 1e-6) defauts.push(`${quoi} : sa largeur a changé`);
+        if (w0 >= 0.63 && Math.abs(large(id) - w0) > 1e-6 && !(coulisse(vers.cle) && large(id) < w0 && st().adaptee?.id === id)) defauts.push(`${quoi} : sa largeur a changé`);
         if (vers.cle !== modeleDe(a0, sol)) {
           st().undo();
           if (JSON.stringify(baie(id)) !== JSON.stringify(a0)) defauts.push(`${quoi} : « Annuler » ne la rend pas`);
@@ -271,9 +286,9 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
       const ecrit = () => JSON.stringify(st().openings, (_k, v) => (typeof v === 'number' ? Math.round(v * 1e6) / 1e6 + 0 : v));
       const tout = ecrit();
       const surLeMur = (w: WallSeg, o: WallSeg) => Math.max(Math.abs(projete(w, o.a).d), Math.abs(projete(w, o.b).d)) < 0.07;
-      const entiere = (quand: string, k = id) => {
+      const entiere = (quand: string, k = id, l0 = segLength(o0)) => {
         const o = baie(k);
-        if (Math.abs(segLength(o) - segLength(o0)) > 1e-4 || Math.abs(o.height - o0.height) > 1e-6) defauts.push(`${ou}, ${quand} : ${segLength(o0).toFixed(2)} × ${o0.height} devient ${segLength(o).toFixed(2)} × ${o.height}`);
+        if ((Math.abs(segLength(o) - l0) > 1e-4 && !(coulisse(cle) && st().adaptee?.id === k)) || Math.abs(o.height - o0.height) > 1e-6) defauts.push(`${ou}, ${quand} : ${segLength(o0).toFixed(2)} × ${o0.height} devient ${segLength(o).toFixed(2)} × ${o.height}`);
         const w = murs.find((m) => surLeMur(m, o) && projete(m, { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }).t > -0.01 && projete(m, { x: (o.a.x + o.b.x) / 2, z: (o.a.z + o.b.z) / 2 }).t < segLength(m) + 0.01);
         if (!w) return void defauts.push(`${ou}, ${quand} : hors des murs`);
         const c = (projete(w, o.a).t + projete(w, o.b).t) / 2;
@@ -299,9 +314,9 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
           if (cible === t) {
             const la = surLeMur(w, baie(id));
             if (!la && !mot) defauts.push(`${ou}, ${quand} : elle n’y va pas, et l’on ne dit rien`);
-            if (!la && l > segLength(o0) + JEU) defauts.push(`${ou}, ${quand} : elle n’y va pas, et il y a ${l.toFixed(2)}`);
-            if (mot && !/Descendue/.test(mot) && bouge) defauts.push(`${ou}, ${quand} : refusée, et elle a bougé quand même`);
-            if (!la && mot && !/\d+ cm.*\d+ cm/.test(mot)) defauts.push(`${ou}, ${quand} : « ${mot} » ne chiffre rien`);
+            if (!la && mot !== MOT_DEHORS && l > segLength(o0) + JEU) defauts.push(`${ou}, ${quand} : elle n’y va pas, et il y a ${l.toFixed(2)}`);
+            if (mot && mot !== MOT_DEHORS && !/Descendue|une porte y reste|reste à sa place|se range/.test(mot) && bouge) defauts.push(`${ou}, ${quand} : refusée, et elle a bougé quand même`);
+            if (!la && mot && mot !== MOT_DEHORS && !/\d+ cm.*\d+ cm/.test(mot)) defauts.push(`${ou}, ${quand} : « ${mot} » ne chiffre rien`);
           }
           if (bouge) annuler(quand);
         }
@@ -316,13 +331,15 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
           }
         }
         const la = ecrit();
+        // Une porte qui glisse s'est peut-être faite plus étroite en arrivant ici, et on l'a dit.
+        const l0 = large(id);
         // ——— « Position » : la même largeur, d'un bout à l'autre du mur, et loin dehors.
         for (const part of [0, 0.25, 0.5, 0.75, 1, 20]) {
           const depuis = Math.round(part * segLength(v.w) * 100) / 100;
           const { sol } = murPorteurDe(baie(id), murs);
-          st().coterOuverture(id, { largeur: segLength(o0), hauteur: o0.height, allege: baie(id).yCenter - o0.height / 2 - sol, depuis });
+          st().coterOuverture(id, { largeur: l0, hauteur: baie(id).height, allege: baie(id).yCenter - baie(id).height / 2 - sol, depuis });
           const l = segLength(baie(id));
-          if (Math.abs(l - segLength(o0)) > 0.006) defauts.push(`${ou}, cotée à ${depuis.toFixed(2)} : de ${segLength(o0).toFixed(2)} à ${l.toFixed(2)}`);
+          if (Math.abs(l - l0) > 0.006 && !(coulisse(cle) && st().adaptee)) defauts.push(`${ou}, cotée à ${depuis.toFixed(2)} : de ${l0.toFixed(2)} à ${l.toFixed(2)}`);
           if (l > videAutour(v.w, (projete(v.w, baie(id).a).t + projete(v.w, baie(id).b).t) / 2, id) + 0.03) defauts.push(`${ou}, cotée à ${depuis.toFixed(2)} : déborde`);
           if (ecrit() !== la) st().undo();
           if (ecrit() !== la) defauts.push(`${ou}, cotée à ${depuis.toFixed(2)} : un « Annuler » ne rend pas tout`);
@@ -331,13 +348,13 @@ describe.each(Object.keys(PLANS))('%s', (plan) => {
         let combien = 0;
         for (let k = st().dupliquerOuverture(id); k && combien < 12; k = st().dupliquerOuverture(id)) {
           combien++;
-          entiere(`copie ${combien}`, k);
+          entiere(`copie ${combien}`, k, l0);
           if (k === id || st().openings.filter((x) => x.id === k).length !== 1) defauts.push(`${ou} : copie sans nom à elle`);
         }
         // Refusée à tort ? Un autre vide, sur ce morceau, l'aurait prise.
         let libre = 0;
         for (let t = 0.05; t < segLength(v.w); t += 0.05) libre = Math.max(libre, videAutour(v.w, t));
-        if (combien < 12 && libre > segLength(o0) + JEU) defauts.push(`${ou} : plus de copie, et il y a encore ${libre.toFixed(2)}`);
+        if (combien < 12 && libre > l0 + JEU + (coulisse(cle) ? 0.03 : 0)) defauts.push(`${ou} : plus de copie, et il y a encore ${libre.toFixed(2)}`);
         const faute = copieDOuverture(baie(id), st().walls, st().openings, st().rooms);
         if (combien < 12 && (faute.ok || !/\d+ cm.*\d+ cm/.test(motDuDeplacement(faute) ?? ''))) defauts.push(`${ou} : plus de place, et l’on ne dit pas combien`);
         tableau['copies'] = (tableau['copies'] ?? 0) + combien;

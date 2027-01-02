@@ -87,7 +87,7 @@ import {
 import type { Fermeture } from '../geometry/fermetures';
 import type { TraceGaine } from '../geometry/routing';
 import { posesDesVolets, traitsDuVolet, voletsDesCotes } from '../geometry/volets';
-import { dessinDesNatures, renduNature, seDistingue, tracesDesGardeCorps } from '../geometry/natureMurs';
+import { dansUnMurClair, dessinDesNatures, renduNature, seDistingue, tracesDesGardeCorps } from '../geometry/natureMurs';
 import { carnetDesMenuiseries, typeDeMenuiserie } from '../geometry/menuiseries';
 import { aDeuxVantaux, bat, panneauxDe, placardBattant, traitsCoulissants } from '../geometry/modelesOuvertures';
 import type { ObjectData } from 'react-native-room-scan';
@@ -172,6 +172,7 @@ import { CardinalRing, NorthBadge } from './CardinalRing';
  * réveillerait les mémoïsations de la couche qu'on cherche justement à
  * alléger en la cachant.
  */
+const AUCUN_MUR: WallSeg[] = [];
 const VIDE: Fixture[] = [];
 const AUCUN_DESSIN: DessinDeLampe[] = [];
 const AUCUNE_LAMPE: CeilingFixture[] = [];
@@ -950,7 +951,7 @@ interface Props {
   selectedOpeningId?: string | null;
   onSelectOpening?: (id: string | null) => void;
   /** Glissée, puis lâchée : ce qu'il faut en dire (place qui manque, allège descendue), ou rien. */
-  onOuvertureDeplacee?: (id: string, mot: string | null) => void;
+  onOuvertureDeplacee?: (id: string, mot: string | null, cible: Pt) => void;
   /** Appui sur un symbole d'appareillage : ouvre son mur vu de face. */
   onSelectFixture?: (id: string, wallId: string) => void;
   /**
@@ -6357,6 +6358,8 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
     ));
   }, [battants, prenable, editable, onSelectOpening, selectedOpeningId]);
 
+  // Sans galandage, glisser un mur ne redessine pas les baies pour autant.
+  const mursDesCaissons = openings.some((o) => o.modele === 'galandage') ? walls : AUCUN_MUR;
   const coucheDesBaies = useMemo(() => {
     if (!mTraits) return null;
     return (
@@ -6488,10 +6491,10 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
                       key={`c${i}`}
                       testID={`coulisse-${o.id}`}
                       d={d}
-                      // Le caisson se lit en clair dans le noir du mur.
-                      stroke={t.role === 'poche' ? c.surface : trait}
+                      // Le caisson se lit en clair dans le noir du mur, en pointillé comme tout ce qui est caché.
+                      stroke={t.role === 'poche' ? (dansUnMurClair(t.pts, mursDesCaissons) ? c.ink : c.surface) : trait}
                       strokeWidth={t.role === 'course' ? 1 : 1.1}
-                      strokeDasharray={t.role === 'course' ? '4,3' : TRAIT_PLEIN}
+                      strokeDasharray={t.role === 'course' ? '4,3' : t.role === 'poche' ? '3,2' : TRAIT_PLEIN}
                       fill={t.role === 'vantail' && o.type === 'door' ? c.surface : 'none'}
                     />
                   );
@@ -6553,6 +6556,7 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
       </>
     );
   }, [
+    mursDesCaissons,
     openings, baieDuPoche, volets, mTraits, colorOpenings, c, selectedOpeningId, partOf, battants,
     portesBloquees, bloqueesEnVol, editable, prenable, onSelectOpening,
   ]);

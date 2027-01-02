@@ -15,6 +15,7 @@ import {
   aDesTravaux,
   mursDeLaPhase,
   bouclesDuDoublage,
+  dansUnMurClair,
   dessinDesNatures,
   estDevinee,
   libelleNature,
@@ -27,7 +28,7 @@ import {
 import { pastelDeLaPiece } from '../ui/teintesDesPieces';
 import { cleDuNombre, coteDuPanneau, jonctionsDetaillees, normaleVersLaPiece, wallQuadsOf as quadsDesMursNature } from '../geometry/floorplan';
 import { dUnSeulTenant, memeMur, murEntier, pieceEnFace, type MurEntier } from '../geometry/murEntier';
-import { aDeuxVantaux, bat, estRond, jointsDeFace, traitsCoulissants } from '../geometry/modelesOuvertures';
+import { aDeuxVantaux, bat, caissonsDuMur, estRond, jointsDeFace, traitsCoulissants } from '../geometry/modelesOuvertures';
 import { carnetDesMenuiseries, nomSurLeMur } from '../geometry/menuiseries';
 import { posesDesVolets, traitsDuVolet } from '../geometry/volets';
 import { BLEU_FENETRE, ENCRE_ELEC } from '../ui/encreElec';
@@ -3501,8 +3502,8 @@ function planPage(
           traitsMenuiserie.push({
             pts: t.pts.map(px),
             w: t.role === 'course' ? 0.6 : 0.9,
-            c: t.role === 'poche' ? '#FFFFFF' : encreVantail,
-            tirete: t.role === 'course',
+            c: t.role === 'poche' ? (dansUnMurClair(t.pts, walls) ? INK : '#FFFFFF') : encreVantail,
+            tirete: t.role === 'course' || t.role === 'poche',
           });
         }
         if (o.type === 'window' && baie) {
@@ -5037,13 +5038,14 @@ function planPage(
           (k < dehors.length ? k * 3 : k < dehors.length + dedans.length ? 500 + k : 60 + k);
         longueurs.push(() => {
           /*
-            Sur du blanc d'abord, puis un cran plus petite. Une cote plus courte
+            Sur du blanc d'abord, à deux points de tout trait (la queue d'une
+            virgule touchait l'attache de la fenêtre d'à côté), puis un cran plus petite. Une cote plus courte
             que son chiffre et sans place se déduit des autres : elle se tait, et
             son trait avec elle — un trait sans chiffre ne dit rien.
           */
           const surDuBlanc = (k: number) => {
             const { x, y, w: l, h } = boiteDuMot(motL, places[k].x, places[k].y, 8.5, angle).boite;
-            return cout(k) + (encre.sous({ x: x - 1, y: y - 1, w: l + 2, h: h + 2 }) > 0 ? 10000 : 0);
+            return cout(k) + (encre.sous({ x: x - 2, y: y - 2, w: l + 4, h: h + 4 }) > 0 ? 10000 : 0);
           };
           const avant = d.ops.length;
           const ecrite =
@@ -8213,6 +8215,11 @@ function dessinerUneFace(
   */
 
   // ---------------------------------------------------- baies et retours
+  // Le caisson d'un galandage, en tireté dans le mur, celui de la porte d'à côté aussi : on n'y perce pas.
+  for (const q of caissonsDuMur(face, wall, solY, walls, ctx.openings)) {
+    d.dashedPath([[q.de, q.y0], [q.de, q.y1], [q.a, q.y1], [q.a, q.y0], [q.de, q.y0]].map(([x, y]) => ({ x: px(x), y: py(y) })), 0.7, SKY, [3, 2]);
+    if ((q.a - q.de) * scale > 42) d.text('CAISSON', px((q.de + q.a) / 2), py(q.y1) - 11, 6, SKY, { align: 'center' });
+  }
   for (const t of trous) {
     const xa = faceXofT(face, t.t0);
     const xb = faceXofT(face, t.t1);

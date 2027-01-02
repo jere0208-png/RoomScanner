@@ -9,7 +9,7 @@ L'inventaire du `specialiste-ouvertures`. **Scan** : reconnue toute seule. **Cho
 | Porte double battante | oui, dès 1,05 m | oui | oui | deux vantaux, qu'elle soit ouverte ou fermée au scan |
 | Coulissante le long du mur | non | oui | oui | le scan ne voit pas la différence avec une battante |
 | **Double coulissante** | oui | oui (« Coulisse ») | oui | deux panneaux qui s'écartent ; dressing, ou 1,80 m et plus entre deux pièces |
-| À galandage, un ou deux vantaux | non | oui | oui | le caisson choisit le côté libre, et s'arrête au refend ou à la fenêtre voisine |
+| À galandage, un ou deux vantaux | non | oui | oui | 63 à 93, doubles 146 et 166 ; elle se range seule : côté, décalage, prolongement du mur droit, largeur voisine ; caisson en pointillé au plan, de face et au PDF, même sur le pan d'à côté ; mur de moins de 10 cm : « Épaissir le mur » ; porteur, façade : prévenu |
 | Vitrée, un ou deux vantaux | non | oui | oui | deux dès 1,05 m, comme la porte d'entrée |
 | Porte d'entrée | non | oui | oui | même symbole au plan qu'une battante, c'est la convention |
 | Tiercée (un grand vantail, un petit) | non | non | non | 1,05 à 1,30 m ; dessinée en deux moitiés égales |

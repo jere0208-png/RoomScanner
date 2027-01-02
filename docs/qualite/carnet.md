@@ -117,6 +117,16 @@ Reste à faire : chaise coque aux bords facettés ; tableaux en aplats géométr
 - **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) et `COFFRES_LUS.poser` restent éteints.
 - Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`, `tour/refend-epais`, `tour/doublage`, `tour8/candidate`, `tour8/cuisine-vraie-2`, `tour8/mur-doute`, `tour8/recalage`, `tour8/coffre-du-mur`.
 
+### Portes justes, où reprendre (`tour8/portes-justes`, 02/01/2027)
+
+- UNE PORTE QUI RELIE DEUX PIÈCES reste sur leur mur commun (`placeDuDeplacement`) et s'arrête à ses bouts. « La mettre là » l'emmène quand même, et la pièce laissée sans accès en garde une (`rendreLesAcces`).
+- CE QUE LA PERSONNE A RÉGLÉ S'ÉCRIT SUR LA PORTE (`regles` : place, largeur, côté, sens, modèle) : l'app ne le change qu'en dernier, et le dit (`adaptee`). Sans réglage, changer la taille ou la place d'une pièce replace sa porte.
+- GALANDAGE ET COULISSANTE SE RANGENT SEULS (`rangerLaPorte`) : côté, décalage, prolongement du mur droit, puis largeur du commerce la plus proche. `conseilDeLaPorte` ne parle que si rien ne marche, ou si le mur est mince, porteur ou en façade.
+- PORTE D'UNE PIÈCE AJOUTÉE (`baiesDeLaPiece`) : circulation d'abord, à 10 cm du nu de l'angle, ou au milieu s'il resterait moins de 45 cm de chaque côté ; ni meuble, ni autre porte ; WC et salle de bains s'ouvrent vers le logement.
+- UN BANDEAU dont le bouton a sa propre réponse la laisse à l'écran (`AstuceHote`) ; les mots d'une porte sont de la famille `historique`, « Annulé : … » les remplace.
+- Épreuves : `portesjustes` (`TABLEAU=1` : toutes les pièces), `conseildelaporte`.
+- RESTE : une prise ou un interrupteur posé sur un caisson n'est ni déplacé ni signalé ; le vantail en 2D est toujours dessiné à demi rentré ; glisser la cloison d'une pièce coûte 3 à 5 ms de plus par image (Node), à sentir sur l'iPhone ; une longueur de mur tapée plus courte que sa porte la ramène parfois de 83 à 73 cm sans le dire (déjà avant cette branche).
+
 ### Idées fines, où reprendre (`tour8/idees-fines`, 02/01/2027)
 - **Idées de meubles** : rien devant une porte ou une porte-fenêtre (`gardeLesPassages`, `pieceAVivre`), télé loin des fenêtres (`aContreJour`) ; sans mur pour elle, l'idée s'en passe. À la main, la porte-fenêtre se couvre encore en dernier recours. Épreuve `ideeslibres` (`LOGEMENTS=`, `TABLEAU=1`).
 - **Tapis de bain couvert** (`tapisCaches`) : dessiné par-dessus, cerné de rouge en Édition, pris du premier coup.

@@ -136,7 +136,6 @@ it('sa porte se change d’un appui, juste après : le catalogue des portes, et 
   act(() => a.action!.faire());
   expect(catalogue()!.findAll((n) => /battant|Baie|Garage/.test(n.props.accessibilityLabel ?? ''))).toEqual([]);
   toucher(/^Porte à galandage/);
-  toucher(/^Changer pour : Porte à galandage$/);
   act(() => jest.advanceTimersByTime(1500));
   const porte = () => st().openings.find((o) => o.type === 'door')!;
   expect(modeleDe(porte(), 0)).toBe('galandage');

@@ -210,6 +210,12 @@ export interface WallSeg {
    */
   versExterieur?: boolean;
   /**
+   * CE QUE LA PERSONNE A RÉGLÉ ELLE-MÊME sur cette ouverture : sa place, sa
+   * largeur, le côté où elle se range ou bat. Le reste, l'app l'a choisi, et
+   * l'adapte ; cela, elle ne le défait jamais sans un mot.
+   */
+  regles?: ReglageDOuverture[];
+  /**
    * L'ÉTAGE où vit ce mur. 0 = rez-de-chaussée, 1 = premier, −1 = sous-sol.
    *
    * Absent sur tous les scans d'avant les étages, et cette absence VAUT
@@ -287,6 +293,8 @@ export interface WallSeg {
  * périmètres et cotes ne bougent pas quand un mur en devient un.
  */
 export const estGardeCorps = (w: { nature?: NatureMur }): boolean => w.nature === 'gardecorps';
+
+export type ReglageDOuverture = 'place' | 'largeur' | 'cote' | 'sens' | 'modele';
 
 /** Pièce d'un élément, valeur par défaut comprise. */
 export const roomOf = (item: { roomId?: string }): string =>
@@ -7305,7 +7313,7 @@ export function normaleVersLaPiece(
 }
 
 /** Le côté du mur où court une porte coulissante : sa pièce, ou l'autre si elle est retournée. */
-export function coteDuPanneau(o: WallSeg, parts: readonly RoomPart[]): Pt | null {
+export function coteDuPanneau(o: WallSeg, parts: readonly (PieceSansNom & { labelAt?: Pt })[]): Pt | null {
   if (!glisse(o) && !placardBattant(o)) return null;
   const n = normaleVersLaPiece(o, parts);
   return n && o.versExterieur ? { x: -n.x, z: -n.z } : n;
