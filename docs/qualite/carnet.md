@@ -6,6 +6,9 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 
 « Concentre-toi un peu moins sur la visite, qui est fonctionnelle. Le plus important pour le moment est la facilité de compréhension de l'utilisateur, l'intelligence générale de l'application pour faciliter toutes les démarches, et le réalisme du 3D. Maximiser toutes les éventualités possibles, comme fournir différents meubles, télé, etc. L'utilisateur doit pouvoir s'amuser en créant lui-même facilement un appartement complet et en le décorant à sa guise, avec beaucoup de variété, comme un jeu de décoration. Un exemple parmi tant d'autres, à trouver : créer des étagères et voir le rendu en temps réel sur un mur en 3D, avec les cotes qui s'affichent en temps réel, pour un placement parfait. »
 
+**02/01/2027, vers midi, passe devant :** « la porte a galandage est à revoir, la porte du wc rajouté a du mal a bien se placer, et il y a plusieurs portions de murs au lieu d'avoir un seul mur, sur la partie liée a la piece jointe. Il faut un vrai systeme intelligent qui s'adapte intelligemment en fonction de ce que l'on fait, peu importe le sujet. On va au plus logique en offrant la possibilité de modifier facilement à sa guise. »
+Ce que cela veut dire, partout : l'app fait d'elle-même le plus logique ; un refus n'est permis que si RIEN de logique n'est possible, et il propose alors ce qui marche ; ce que l'app a choisi se change en un geste ; un choix de la personne n'est jamais défait par l'app.
+
 - Poser au mur en 3D, cotes en direct : agent du passage 3D (le gel restant de la visite attend).
 - Variété du catalogue : agent des meubles. Cuisine relevée : agent du réalisme.
 
