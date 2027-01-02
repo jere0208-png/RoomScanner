@@ -25,11 +25,14 @@ const faces = (objets: unknown[], baies: WallSeg[] = [], avec = true) =>
     palette: MAQUETTE, showSurfaces: true, showSol: true, rooms: rooms as never, matieres: matieresDesSols(rooms),
     ...(avec ? { plinthes: plinthesDesPieces(rooms) } : {}),
   }).faces;
-const FAIENCE = mixHex(MAQUETTE.floor, '#E3E6E4', 0.8);
+const CREDENCE = mixHex(MAQUETTE.floor, '#E3E6E4', 0.8);
+/** Dans la douche, un blanc chaud, et cinq tons voisins : aucun carreau n'a celui de son voisin. */
+const FAIENCE = mixHex(mixHex(MAQUETTE.floor, '#E3E6E4', 0.6), '#F1EEE8', 0.62);
+const TONS = [0, 0.055, 0.02, 0.085, 0.035].map((k) => mixHex(FAIENCE, '#8E867A', k));
 /** Les panneaux posés sur les murs : ni meuble, ni maçonnerie (elle a son numéro de pan), ni plinthe. */
 const panneaux = (objets: unknown[], baies: WallSeg[] = [], haut = 0.5) =>
   faces(objets, baies).filter(
-    (f) => !f.meuble && f.fill === FAIENCE && !f.isFloor && f.panId === undefined && f.wallId && f.fill && f.pts.length === 4 && Math.abs(f.normal?.y ?? 1) < 1e-6 && large(f) > 0.05 && f.cutaway === undefined && ys(f)[1] > haut,
+    (f) => !f.meuble && [CREDENCE, ...TONS].includes(f.fill!) && !f.isFloor && f.panId === undefined && f.wallId && f.fill && f.pts.length === 4 && Math.abs(f.normal?.y ?? 1) < 1e-6 && large(f) > 0.05 && f.cutaway === undefined && ys(f)[1] > haut,
   );
 /** Les carreaux : ce que la douche pose de plus large que trois millimètres. */
 const carreaux = (objets: unknown[]) => panneaux(objets, [], 0).filter((f) => ys(f)[1] - ys(f)[0] > 0.05);
@@ -85,6 +88,21 @@ it('carrelle les murs de la douche sur sept rangs entiers, et eux seuls', () => 
   expect(bord(0.482)).toBeCloseTo(bord(0.452), 3);
 });
 
+it('ne donne jamais le même ton à deux carreaux voisins', () => {
+  const p = carreaux([meuble('baignoire', 2, 0.38)]).filter((f) => f.wallId === 'n');
+  const cle = (f: Face3D) => [Math.min(...f.pts.map((q) => q.x)), ys(f)[0]] as const;
+  let vus = 0;
+  for (const a of p) for (const b of p) {
+    const [dx, dy] = [cle(b)[0] - cle(a)[0], cle(b)[1] - cle(a)[1]];
+    const cote = Math.abs(dy) < 1e-6 && dx > 0.05 && dx < 0.61;
+    const dessus = Math.abs(dx) < 1e-6 && dy > 0.05 && dy < 0.31;
+    if (!cote && !dessus) continue;
+    vus++;
+    expect(a.fill).not.toBe(b.fill);
+  }
+  expect(vus).toBeGreaterThan(20);
+});
+
 it('coupe pareil aux deux bouts plutôt que de finir sur un filet', () => {
   const tailles = (L: number) => colonnes(L).map(([a, b]) => Math.round((b - a) * 100));
   expect(tailles(0.9)).toEqual([60, 30]);
@@ -99,7 +117,8 @@ it('taille les joints dans le panneau : ni trou, ni recouvrement, ni matière de
   const aire = devant.reduce((s, f) => s + large(f) * (ys(f)[1] - ys(f)[0]), 0);
   const xs = devant.flatMap((f) => f.pts.map((q) => q.x));
   expect(aire).toBeCloseTo((Math.max(...xs) - Math.min(...xs)) * 7 * 0.303, 5);
-  expect(new Set(devant.map((f) => f.fill)).size).toBe(2);
+  // Cinq tons de carreau et le joint : des couleurs de face, pas un lot de dessin de plus (voir plus bas).
+  expect(new Set(devant.map((f) => f.fill)).size).toBe(6);
   const lots = (f: Face3D[]) => {
     const m = maillageDeLaMaquette(f, { sansMeubles: true });
     return [m.legers.length, m.textures.length, m.maillage.length];

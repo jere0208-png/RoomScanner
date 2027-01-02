@@ -354,7 +354,9 @@ describe('les fenêtres et les baies en volume, au bleu du dehors', () => {
     expect(verre).toContain('#pragma transparent');
     expect(verre).toContain('_surface.diffuse.rgb');
     // Couleur prémultipliée, comme le vitrage.
-    expect(verre).toContain('_output.color = float4(c * a, a);');
+    expect(verre).toContain('_output.color = float4(dedans * voile * (1.0 - renvoi) + ciel * renvoi, voile + renvoi * (1.0 - voile));');
+    // Il couvre l'écran quand on est sous la douche : aucune texture lue, aucune boucle, une seule racine.
+    expect(verre).not.toMatch(/\.sample\(|for \(|pow\(/);
   });
 });
 

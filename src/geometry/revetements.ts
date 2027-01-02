@@ -70,7 +70,9 @@ export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[] }): Fac
       de plus), et les morceaux se touchent, ce qui en fait une seule face pour
       le jour de la visite.
     */
-    const joint = mixHex(teinte, '#5A5854', 0.32);
+    const joint = mixHex(teinte, '#5A5854', 0.34);
+    /** Aucun carreau du même ton que son voisin, comme au sortir du four : d'un seul aplat, le mur se lisait comme du papier. */
+    const tons = [0, 0.055, 0.02, 0.085, 0.035].map((k) => mixHex(teinte, '#8E867A', k));
     const devant = (a: number, b: number, x: number, y: number, fill?: string) =>
       poser([en(a, x, EP), en(b, x, EP), en(b, y, EP), en(a, y, EP)], { x: nu.n.x, y: 0, z: nu.n.z }, fill);
     /** Les carreaux partent de l'angle : le bout du panneau le plus près d'un bout du mur. */
@@ -90,11 +92,11 @@ export function facesDesRevetements(o: Batis & { meubles: MeubleRevetu[] }): Fac
         const [c0, c1] = [Math.max(x, bas), Math.min(y, bas + HAUT)];
         if (c1 > c0) {
           let fin = a;
-          for (const [t, u] of cols) {
+          for (const [k, [t, u]] of cols.entries()) {
             const [d, f] = [Math.max(a, t), Math.min(b, u)];
             if (f <= d) continue;
             if (d > fin + 1e-9) devant(fin, d, c0, c1, joint);
-            devant(d, f, c0, c1);
+            devant(d, f, c0, c1, tons[(k * 2 + r) % tons.length]);
             fin = f;
           }
           if (b > fin + 1e-9) devant(fin, b, c0, c1, joint);

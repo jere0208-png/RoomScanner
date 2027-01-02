@@ -36,7 +36,8 @@ export const TEINTES = {
   noir: '#2C2D30',
   anthracite: '#4A4D52',
   ceramique: '#F7F7F4',
-  verre: '#CFE3EA',
+  /** Un verre clair, vert d'eau : sa tranche polie est la même teinte, plus sombre (voir `vitre`, modeles3d). */
+  verre: '#D0E4DD',
   /** Une vitre vue du dehors, sur la maquette : claire, sans le bleu qui faisait dessin animé. */
   vitreClaire: '#EEF2F3',
   /** Le jour dépoli d'une porte d'entrée, un hublot de garage : posé sur un panneau plein, il ne laisse rien voir derrière. */

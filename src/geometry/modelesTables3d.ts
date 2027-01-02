@@ -3,7 +3,10 @@
  * changent la pièce. La couleur, le bois, le plateau et le linge se choisissent
  * à part (`matieresAuChoix`).
  */
-import { TEINTES, literie, deplacer, tiroirs, bouton, type Atelier, type Commande, type Gabarit } from './modeles3d';
+import { TEINTES, literie, deplacer, tiroirs, bouton, type Atelier, type Commande, type Gabarit,
+  TRANCHE,
+  vitre,
+} from './modeles3d';
 import { tonDe } from './teintes';
 import { boisDe, cannele, cintre, galet, housseDe, jonc, metalDe, plateauDe, plateauLibre, type Fabrique, type Peau, type V3 } from './formes3d';
 
@@ -130,6 +133,7 @@ const estUnBureau = (c: Commande) => c.modele.startsWith('bureau');
 
 /** Un plateau rectangulaire, arêtes douces ; en verre, il laisse voir le piètement. */
 function plateau(a: Atelier, W: number, D: number, y0: number, y1: number, [mat, couleur]: Peau, r = 0.005) {
+  if (mat === 'verre') return vitre(a, [-W / 2, W / 2, y0, y1, -D / 2, D / 2], ['gauche', 'droite', 'avant', 'arriere'], 0.004);
   a.boite(-W / 2, W / 2, y0, y1, -D / 2, D / 2, mat, couleur, { r, seg: 1 });
 }
 
@@ -187,6 +191,13 @@ const tableMetal: Fabrique = (a, { W, D, H }, c) => {
 /** Un plateau rond, ou ovale, au chant adouci. */
 function disque(a: Atelier, W: number, D: number, y0: number, y1: number, [mat, couleur]: Peau, seg = 44, biseau = 0.006) {
   const R = W / 2;
+  if (mat === 'verre') {
+    // Deux disques, et la tranche polie (voir `vitre`).
+    a.tour([[0, y0], [R - 0.002, y0, true]], 0, 0, mat, couleur, { seg, sz: D / W });
+    a.tour([[R - 0.002, y1, true], [0, y1]], 0, 0, mat, couleur, { seg, sz: D / W });
+    a.tour([[R - 0.002, y0], [R, y0 + 0.003], [R, y1 - 0.003], [R - 0.005, y1]], 0, 0, mat, TRANCHE, { seg, sz: D / W });
+    return;
+  }
   a.tour([[0, y0], [R - biseau * 2, y0, true], [R, y0 + Math.min(biseau * 2, (y1 - y0) * 0.6)], [R, y1 - 0.004], [R - 0.004, y1, true], [0, y1]], 0, 0, mat, couleur, { seg, sz: D / W });
 }
 
@@ -279,7 +290,7 @@ const tableDeVerre: Fabrique = (a, { W, D, H }, c) => {
   }
   for (const z of [-D / 2, D / 2 - e]) a.boite(-W / 2 + e, W / 2 - e, H - 0.056, H - v, z + 0.006, z + e - 0.006, bm, bois, { sans: ['gauche', 'droite'] });
   a.boite(-W / 2 + 0.02, W / 2 - 0.02, 0.11, 0.128, -D / 2 + 0.02, D / 2 - 0.02, bm, bois, { r: 0.0036 });
-  a.boite(-W / 2 + 0.004, W / 2 - 0.004, H - v, H, -D / 2 + 0.004, D / 2 - 0.004, 'verre', '#CFE3EA');
+  vitre(a, [-W / 2 + 0.004, W / 2 - 0.004, H - v, H, -D / 2 + 0.004, D / 2 - 0.004], ['gauche', 'droite', 'avant', 'arriere'], 0.004);
   // Trois livres sur la tablette : le verre montre quelque chose.
   let y = 0.128;
   for (const [l, p, h, t] of [[0.28, 0.21, 0.026, TEINTES.linge], [0.26, 0.19, 0.02, TEINTES.terreCuite], [0.22, 0.17, 0.018, TEINTES.ardoiseBleue]] as [number, number, number, string][]) {

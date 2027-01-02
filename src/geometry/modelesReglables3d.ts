@@ -30,6 +30,7 @@ import {
   rangee,
   tourner,
   vasePose,
+  vitre,
   type Commande,
   type Gabarit,
   type Matiere,
@@ -269,7 +270,7 @@ export function hauteurDeLEtagere(D: number, attributs: readonly string[] | unde
 export const PLANCHES = [
   ...BOIS,
   { valeur: 'metal', nom: 'Métal', mat: 'noir' as Matiere, hex: '#4A4D52' },
-  { valeur: 'verre', nom: 'Verre', mat: 'verre' as Matiere, hex: '#CFE3EA' },
+  { valeur: 'verre', nom: 'Verre', mat: 'verre' as Matiere, hex: '#D0E4DD' },
 ];
 
 /** Ce que pèse un mètre de chaque décor, planche pleine, de près puis de loin (triangles) : mesuré sur trente tirages. */
@@ -390,7 +391,8 @@ export const etagereReglable: Fabrique = (a, { W, D, H }, c) => {
   if (cremaillere) for (const x of appuis) a.boite(x - 0.0125, x + 0.0125, 0, H, zMur - 0.012, zMur, metal.mat, metal.hex, { r: [0.004, 0, 0.004], sans: ['arriere'] });
   p.dessusDesPlanches.forEach((y, k) => {
     const y0 = y - p.epaisseur;
-    a.boite(-W / 2, W / 2, y0, y, -D / 2, zFond, mat, couleur, { r: mat === 'verre' ? 0 : Math.min(0.004, p.epaisseur * 0.2) });
+    if (mat === 'verre') vitre(a, [-W / 2, W / 2, y0, y, -D / 2, zFond], ['gauche', 'droite', 'avant'], 0.004);
+    else a.boite(-W / 2, W / 2, y0, y, -D / 2, zFond, mat, couleur, { r: Math.min(0.004, p.epaisseur * 0.2) });
     for (const x of appuis) {
       const hE = Math.min(cremaillere ? 0.055 : p.bas || EQUERRE, k === 0 ? Math.max(0.03, p.bas) : p.ecart * 0.6);
       const long = D * 0.86;
