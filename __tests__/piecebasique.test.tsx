@@ -215,7 +215,8 @@ describe('la piece neuve sur le plan', () => {
   }
 
   const pointilles = (tree: TestRenderer.ReactTestRenderer) =>
-    tree.root.findAll((n) => !!n.props?.strokeDasharray).length;
+    // Les points du papier de travail sont des tirets aussi (voir `traitsDuSol`) : ce n'est pas le contour.
+    tree.root.findAll((n) => !!n.props?.strokeDasharray && !/^semis-/.test(String(n.props.testID ?? ''))).length;
 
   const COTES = ['droit', 'gauche', 'bas', 'haut'];
   const poignee = (tree: TestRenderer.ReactTestRenderer, cote: string) =>

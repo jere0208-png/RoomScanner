@@ -81,7 +81,7 @@ const meuble = (): Noeud | undefined =>
 const sol = () =>
   t()
     .findAll((n) => typeof n.props.onPress === 'function')
-    .find((n) => n.findAll((x) => x.props.fill === 'url(#floorDots)').length > 0);
+    .find((n) => n.findAll((x) => /^semis-/.test(String(x.props.testID ?? ''))).length > 0);
 const vide = () =>
   t().findAll(
     (n) => n.type === (Rect as unknown) && n.props.x === 0 && n.props.y === 0 && n.props.fill === 'transparent' && n.props.width === 390 && typeof n.props.onPress === 'function',

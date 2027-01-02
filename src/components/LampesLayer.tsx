@@ -16,7 +16,7 @@ import type { Palette } from '../theme';
 import type { CadrageEcran } from '../ui/feuilleDuPlan';
 import { creerSeuil } from '../ui/geste';
 import { haptic, releaseHaptic } from '../ui/haptic';
-import { RondAViser, TraceAViser } from './SurLaFeuille';
+import { GROUPE_MUET, LigneAViser, RondAViser, TraceAViser } from './SurLaFeuille';
 
 /** La lampe : blanche, éblouie, cernée de chaud — la même que dans la page des idées. */
 export const LAMPE = '#FFF8E7';
@@ -59,11 +59,12 @@ export const LampesLayer = React.memo(function LampesLayer({
           const pts = (d.ferme ? [...d.pts, d.pts[0]] : d.pts).map(mapping.toPx);
           const points = pts.map((p) => `${p.x},${p.y}`).join(' ');
           return (
-            <G key={d.id} testID={`lampe-${d.id}`}>
-              {prise && <Polyline points={points} fill="none" stroke={c.blue} strokeWidth={trait * 6} strokeOpacity={0.35} strokeLinejoin="round" />}
-              <Polyline points={points} fill="none" stroke={LUEUR} strokeOpacity={0.28} strokeWidth={trait * 5} strokeLinejoin="round" />
-              <Polyline points={points} fill="none" stroke={CERNE} strokeWidth={trait * 2.6} strokeLinejoin="round" />
-              <Polyline points={points} fill="none" stroke={LAMPE} strokeWidth={trait * 1.4} strokeLinejoin="round" />
+            // Ses dessins ne se touchent pas : l'iPhone compterait leur intérieur, et un ruban qui fait le tour de la pièce en prendrait tous les appuis.
+            <G key={d.id} testID={`lampe-${d.id}`} pointerEvents={GROUPE_MUET}>
+              {prise && <Polyline pointerEvents="none" points={points} fill="none" stroke={c.blue} strokeWidth={trait * 6} strokeOpacity={0.35} strokeLinejoin="round" />}
+              <Polyline pointerEvents="none" points={points} fill="none" stroke={LUEUR} strokeOpacity={0.28} strokeWidth={trait * 5} strokeLinejoin="round" />
+              <Polyline pointerEvents="none" points={points} fill="none" stroke={CERNE} strokeWidth={trait * 2.6} strokeLinejoin="round" />
+              <Polyline pointerEvents="none" points={points} fill="none" stroke={LAMPE} strokeWidth={trait * 1.4} strokeLinejoin="round" />
               {toucher && <TraceAViser d={pts.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ')} large={18} accessible accessibilityLabel="Lampe" onPress={toucher} />}
             </G>
           );
@@ -77,19 +78,20 @@ export const LampesLayer = React.memo(function LampesLayer({
           const tour = (Math.atan2(u.y - q.y, u.x - q.x) * 180) / Math.PI;
           const barre = (e: number) => ({ x: -r - e, y: -l / 2 - e, width: 2 * (r + e), height: l + 2 * e, rx: l / 2 + e });
           return (
-            <G key={d.id} testID={`lampe-${d.id}`} transform={`translate(${q.x} ${q.y}) rotate(${tour})`}>
-              <Rect {...barre(trait * 2.4)} fill={LUEUR} fillOpacity={0.28} />
-              {prise && <Rect {...barre(trait * 3)} fill="none" stroke={c.blue} strokeWidth={trait * 1.6} />}
-              <Rect {...barre(0)} fill={plein} stroke={CERNE} strokeWidth={trait} />
-              {toucher && <RondAViser cx={0} cy={0} corps={r} marge={MARGE_DU_DOIGT} mini={DOIGT_MINI} accessible accessibilityLabel="Lampe" onPress={toucher} />}
+            <G key={d.id} testID={`lampe-${d.id}`} pointerEvents={GROUPE_MUET} transform={`translate(${q.x} ${q.y}) rotate(${tour})`}>
+              <Rect pointerEvents="none" {...barre(trait * 2.4)} fill={LUEUR} fillOpacity={0.28} />
+              {prise && <Rect pointerEvents="none" {...barre(trait * 3)} fill="none" stroke={c.blue} strokeWidth={trait * 1.6} />}
+              <Rect pointerEvents="none" {...barre(0)} fill={plein} stroke={CERNE} strokeWidth={trait} />
+              {/* La barre, pas le rond qui la contient : de près, il couvrait le mur et le meuble vasque. */}
+              {toucher && <LigneAViser x1={-r} y1={0} x2={r} y2={0} corps={l} marge={2 * MARGE_DU_DOIGT} mini={DOIGT_MINI} strokeLinecap="round" accessible accessibilityLabel="Lampe" onPress={toucher} />}
             </G>
           );
         }
         return (
-          <G key={d.id} testID={`lampe-${d.id}`}>
-            <Circle cx={q.x} cy={q.y} r={r + trait * 2.4} fill={LUEUR} fillOpacity={0.28} />
-            {prise && <Circle cx={q.x} cy={q.y} r={r + trait * 3} fill="none" stroke={c.blue} strokeWidth={trait * 1.6} />}
-            <Circle cx={q.x} cy={q.y} r={r} fill={plein} stroke={CERNE} strokeWidth={trait} />
+          <G key={d.id} testID={`lampe-${d.id}`} pointerEvents={GROUPE_MUET}>
+            <Circle pointerEvents="none" cx={q.x} cy={q.y} r={r + trait * 2.4} fill={LUEUR} fillOpacity={0.28} />
+            {prise && <Circle pointerEvents="none" cx={q.x} cy={q.y} r={r + trait * 3} fill="none" stroke={c.blue} strokeWidth={trait * 1.6} />}
+            <Circle pointerEvents="none" cx={q.x} cy={q.y} r={r} fill={plein} stroke={CERNE} strokeWidth={trait} />
             {toucher && <RondAViser cx={q.x} cy={q.y} corps={r} marge={MARGE_DU_DOIGT} mini={DOIGT_MINI} accessible accessibilityLabel="Lampe" onPress={toucher} />}
           </G>
         );

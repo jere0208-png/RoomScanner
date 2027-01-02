@@ -230,10 +230,16 @@ it('un meuble devant une fenêtre : « Quel élément ? », la liste d’avant',
   const { scale } = plan().findByType(ObjectDragHandle).props.mapping;
   act(() => plan().props.onSelectObject(null));
   const hote = plan().findAllByType(View).find((n) => typeof n.props.onTouchStart === 'function')!;
-  // Son dos touche le mur de la fenêtre : on vise à cinq points de là.
-  const y = p.y - 0.3 * scale + 5;
-  act(() => hote.props.onTouchStart({ nativeEvent: { locationX: p.x, locationY: y, pageX: p.x, pageY: y, touches: [{}] } }));
-  prendre('bas');
+  const viser = (y: number) => {
+    act(() => hote.props.onTouchStart({ nativeEvent: { locationX: p.x, locationY: y, pageX: p.x, pageY: y, touches: [{}] } }));
+    prendre('bas');
+  };
+  // Son dos touche le mur de la fenêtre. À cinq points de là, le doigt ne couvre que lui : rien à demander.
+  viser(p.y - 0.3 * scale + 5);
+  expect(carte()).toBeUndefined();
+  act(() => plan().props.onSelectObject(null));
+  // Sur leur bord commun, il couvre les deux.
+  viser(p.y - 0.3 * scale + 0.5);
   expect(textes(carte()!)[0]).toBe('Quel élément ?');
   expect(carte()!.findAll((n) => /^face-/.test(n.props.testID ?? ''))).toHaveLength(0);
 });

@@ -794,3 +794,9 @@ Poser, copier, chercher, 01/01/2027 (`tour8/copier-chercher`). Ce qu'il faut sav
 5. Une copie sans place tout contre va à la place libre la plus proche de la pièce. Pièce vraiment pleine : un gros meuble se pose encore par-dessus, comme avant.
 6. Recherche : tout se compare au singulier (`motsDe`). « table de nuit » ne trouve toujours rien : il manque un synonyme.
 7. Banc web, face au mur : les touchers passent au plan caché dessous. C'est le banc ; ajouter le style `svg, svg * { pointer-events: none !important }` une fois la vue ouverte.
+
+Viser juste sur le plan, 01/01/2027 (`tour8/viser-juste-2`). Jugé à la règle de l'iPhone simulée et au banc web, pas sur un iPhone. Ce qu'il faut savoir avant d'y toucher :
+1. `touslesappuis` pose le doigt partout sur deux logements meublés et compare à ce qui est peint. Grille lâche à chaque vérification ; après un changement du plan, la fine : `APPUIS_PAS=13 APPUIS_LOG=fichier npx jest touslesappuis --testTimeout=300000` (neuf minutes).
+2. La règle est dans `auPlusPres` : ce que le doigt couvre, sinon le plus proche à portée, nom, chiffre et mur compris. Plusieurs choses couvertes : la carte « lequel ? ».
+3. Sur l'iPhone, `pointerEvents="none"` sur un groupe ne fait pas taire ses enfants. Un décor neuf se tait tracé par tracé, et son groupe prend `GROUPE_MUET`.
+4. En lecture, plan électrique : un point du plafond ne répond pas, un mur non plus. C'est voulu.
