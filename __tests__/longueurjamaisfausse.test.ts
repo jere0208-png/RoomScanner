@@ -177,8 +177,8 @@ it('0,76 m pour un mur qui porte une porte de 0,83 : rien ne bouge, et l’app d
   tirer(37);
   useAstuce.setState({ courante: null, file: [] });
   const plan = contenu();
-  // Le mur d'une porte entre deux pièces : son rang change dès qu'une tuile se pose autrement.
-  const porte = st().openings.filter((o) => o.type === 'door')[1];
+  // Par sa porte, entre les deux séjours, plus par son rang : il change dès qu'une tuile se pose autrement.
+  const porte = st().openings.filter((o) => o.type === 'door')[2];
   const sonMur = st().walls.find((w) => pointOnSeg(porte.a, w.a, w.b).dist < 0.02 && pointOnSeg(porte.b, w.a, w.b).dist < 0.02)!;
   expect(segLength(porte)).toBeCloseTo(0.83, 2);
   st().setWallLength(sonMur.id, 0.76, { auNu: false });

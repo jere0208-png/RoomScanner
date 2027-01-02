@@ -115,7 +115,7 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 - PORTE D'UNE PIÈCE AJOUTÉE (`baiesDeLaPiece`) : circulation d'abord, à 10 cm du nu de l'angle, ou au milieu s'il resterait moins de 45 cm de chaque côté ; ni meuble, ni autre porte ; WC et salle de bains s'ouvrent vers le logement.
 - UN BANDEAU dont le bouton a sa propre réponse la laisse à l'écran (`AstuceHote`) ; les mots d'une porte sont de la famille `historique`, « Annulé : … » les remplace.
 - Épreuves : `portesjustes` (`TABLEAU=1` : toutes les pièces), `conseildelaporte`.
-- RESTE : une prise ou un interrupteur posé sur un caisson n'est ni déplacé ni signalé ; le vantail en 2D est toujours dessiné à demi rentré ; glisser la cloison d'une pièce coûte 3 à 5 ms de plus par image (Node), à sentir sur l'iPhone.
+- RESTE : une prise ou un interrupteur posé sur un caisson n'est ni déplacé ni signalé ; le vantail en 2D est toujours dessiné à demi rentré ; glisser la cloison d'une pièce coûte 3 à 5 ms de plus par image (Node), à sentir sur l'iPhone ; une longueur de mur tapée plus courte que sa porte la ramène parfois de 83 à 73 cm sans le dire (déjà avant cette branche).
 
 ### Idées fines, où reprendre (`tour8/idees-fines`, 02/01/2027)
 - **Idées de meubles** : rien devant une porte ou une porte-fenêtre (`gardeLesPassages`, `pieceAVivre`), télé loin des fenêtres (`aContreJour`) ; sans mur pour elle, l'idée s'en passe. À la main, la porte-fenêtre se couvre encore en dernier recours. Épreuve `ideeslibres` (`LOGEMENTS=`, `TABLEAU=1`).
