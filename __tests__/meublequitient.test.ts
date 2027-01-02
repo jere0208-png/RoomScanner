@@ -123,10 +123,10 @@ it('trop grand même la pièce vide, ou seulement plus la place : ce n’est pas
   st().commencerAuClavier();
   st().addRoomBox(2.2, 2.2, 'Bureau');
   const ici = () => roomParts(st().walls, st().rooms)[0].labelAt;
-  expect(st().addObject(catalogItem('billard')!, ici().x, ici().z, true)).toBe('');
+  expect(st().addObject(catalogItem('voiture')!, ici().x, ici().z, true)).toBe('');
   expect(mot()).toBe('Trop grand pour cette pièce.');
   expect(st().addObject(catalogItem('lit160')!, ici().x, ici().z, true)).not.toBe('');
-  expect(st().addObject(catalogItem('canape3')!, ici().x, ici().z, true)).toBe('');
+  expect(st().addObject(catalogItem('babyfoot')!, ici().x, ici().z, true)).toBe('');
   expect(mot()).toMatch(/cette pièce\.$/);
   expect(st().objects).toHaveLength(1);
   // Un seul geste à défaire : le refus n'en est pas un.

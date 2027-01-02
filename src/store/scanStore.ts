@@ -33,6 +33,7 @@ import {
 } from '../geometry/retouches';
 import { trajetDe } from '../geometry/traversee';
 import { create } from 'zustand';
+import { taillesPlusPetites } from '../geometry/taillesPlusPetites';
 import { rangerSansSuperposer } from '../geometry/sansSuperposer';
 import { emporterLesPrises, liensApres, type LienAuto } from '../geometry/auto';
 import { aHauteurDuPlateau, auPointSurUnMeuble, copieDUnObjetPose, copiesDeCeQuIlPorte, emporterCeQuiEstPose, microOndesReleve, porteurDe, posesSur, sePose, seFixeAussi, suivreSonMeuble, surLeMeubleQuiLAttend, tombes, toutCeQuIlPorte } from '../geometry/posesSurMeubles';
@@ -273,7 +274,7 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direLaTaille, direPlusCourte, direQueCestPlein, direSansEux, direSurQuoiIlDepasse, longueurInchangee, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
@@ -7067,6 +7068,31 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     const eux = new Set(meublesQuiSeChevauchent(boites).filter((p) => p.includes(id)).flat());
     return autres.filter((o) => eux.has(o.id));
   };
+
+  /** Pourquoi l'article n'a pas été posé, à dire si aucune taille ne tient. */
+  let refusDeLaPose: string | null = null;
+  /** IL N'Y TIENT PAS : la plus grande taille qui tient, sous le même « Annuler », et on la dit (voir `taillesPlusPetites`). */
+  const aLaTailleQuiTient =
+    (poser: ScanState['addObject']): ScanState['addObject'] =>
+    (choisi, x, z, degage, vu) => {
+      refusDeLaPose = null;
+      const id = poser(choisi, x, z, degage, vu);
+      if (id) return id;
+      const refus = refusDeLaPose;
+      const avant = suiteDuGeste;
+      suiteDuGeste = true;
+      try {
+        for (const { item, dit } of taillesPlusPetites(choisi)) {
+          const petit = poser(item, x, z, degage, vu);
+          if (petit && !essaiABlanc) direLaTaille(dit);
+          if (petit) return petit;
+        }
+      } finally {
+        suiteDuGeste = avant;
+      }
+      if (refus && !essaiABlanc) astuce(refus, { icone: 'meubles', famille: 'historique' });
+      return '';
+    };
 
   /**
    * LA BAIGNOIRE QUI TIENT À LA PLACE DE LA DOUCHE — superviseur compréhension,
@@ -16405,7 +16431,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       });
     },
 
-    addObject: sansTraceSiRien<Parameters<ScanState['addObject']>, string>((choisi, x, z, degage, vu) => {
+    addObject: sansTraceSiRien<Parameters<ScanState['addObject']>, string>(aLaTailleQuiTient((choisi, x, z, degage, vu) => {
       const st = get();
       /*
         UNE TÊTE DE LIT EST CELLE DU LIT, UNE CRÉDENCE CELLE DE LA CUISINE : choisies
@@ -16660,14 +16686,14 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           if (!place) {
             set({ objects: st.objects });
             const nom = roomParts(ici.walls, ici.rooms).length > 1 && st.rooms.find((r) => r.id === accueil.roomId)?.name;
-            astuce(chercher({ ...salle, meubles: [] }) ? plusDePlaceDansLaPiece(nom || '') : tropGrandPourLaPiece(nom || ''), { icone: 'meubles', famille: 'historique' });
+            refusDeLaPose = chercher({ ...salle, meubles: [] }) ? plusDePlaceDansLaPiece(nom || '') : tropGrandPourLaPiece(nom || '');
             return '';
           }
           set({ objects: get().objects.map((o) => (o.id === id ? { ...auPoint(o, place), roomId: accueil.roomId } : o)) });
         }
       }
       return id;
-    }),
+    })),
 
     mettreAuMur: (objet) => get().mettreTousAuMur([objet]),
 
