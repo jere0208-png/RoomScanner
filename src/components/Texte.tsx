@@ -7,7 +7,9 @@
  */
 import React from 'react';
 import { Text as TexteNatif } from 'react-native';
-import { tenirLesSignes } from '../ui/insecable';
+import { tenirLesSignes, tenirLesTraits } from '../ui/insecable';
+
+const tenue = (t: string) => tenirLesTraits(tenirLesSignes(t));
 
 type Enfants = React.ReactNode;
 
@@ -15,7 +17,7 @@ type Enfants = React.ReactNode;
 const PLACE = '\uFFFC';
 
 function tenir(enfants: Enfants): Enfants {
-  if (typeof enfants === 'string') return tenirLesSignes(enfants);
+  if (typeof enfants === 'string') return tenue(enfants);
   if (!Array.isArray(enfants)) return enfants;
   /*
     « {n} m » ARRIVE EN DEUX MORCEAUX, « 12 » puis « m » : la phrase se lit
@@ -23,12 +25,12 @@ function tenir(enfants: Enfants): Enfants {
   */
   const morceaux = enfants.map((e) => (typeof e === 'string' || typeof e === 'number' ? String(e) : PLACE));
   const phrase = morceaux.join('');
-  const tenue = tenirLesSignes(phrase);
-  if (tenue === phrase) return enfants;
+  const lue = tenue(phrase);
+  if (lue === phrase) return enfants;
   let debut = 0;
   return enfants.map((e, i) => {
     const fin = debut + morceaux[i].length;
-    const mot = tenue.slice(debut, fin);
+    const mot = lue.slice(debut, fin);
     debut = fin;
     return typeof e === 'string' ? mot : e;
   });

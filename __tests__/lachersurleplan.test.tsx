@@ -20,6 +20,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { FloorplanEditor } from '../src/components/FloorplanEditor';
 import { FurnitureSheet } from '../src/screens/result/FurnitureSheet';
 import { ResultScreen } from '../src/screens/ResultScreen';
+import { catalogItem } from '../src/geometry/catalogue';
 import { useScanStore } from '../src/store/scanStore';
 import { useAstuce } from '../src/ui/astuce';
 import { useUsage } from '../src/store/usage';
@@ -96,15 +97,17 @@ const page = (p: Pt) => {
   const px = m.toPx(p);
   return { x: px.x + CADRE.x, y: px.y + CADRE.y };
 };
-/** La chaise du catalogue, maintenue jusqu'à se lever. */
-const lever = (de: { x: number; y: number }) => {
+/** Une tuile du catalogue, la chaise d'office, maintenue jusqu'à se lever. */
+const lever = (de: { x: number; y: number }, cherche = '') => {
   // Le bouton s'appelle « Meuble » une fois l'édition ouverte par la première pose.
   act(() => t.root.findAll((n) => /^Meubler?$/.test(n.props.accessibilityLabel ?? '') && typeof n.props.onPress === 'function')[0].props.onPress());
   // La liste arrive par paquets : la chaise est dans le deuxième.
   act(() => jest.advanceTimersByTime(200));
+  if (cherche) act(() => t.root.findByType(FurnitureSheet).findAll((n) => typeof n.props.onChangeText === 'function')[0].props.onChangeText(cherche));
+  act(() => jest.advanceTimersByTime(400));
   const tuile = t.root
     .findByType(FurnitureSheet)
-    .findAll((n) => n.type === View && /^Chaise,/.test(n.props.accessibilityLabel ?? '') && typeof n.props.onResponderGrant === 'function')[0];
+    .findAll((n) => n.type === View && (cherche ? /^Tête de lit,/ : /^Chaise,/).test(n.props.accessibilityLabel ?? '') && typeof n.props.onResponderGrant === 'function')[0];
   act(() => {
     tuile.props.onStartShouldSetResponder(ev(de, 0));
     tuile.props.onResponderGrant(ev(de, 0));
@@ -113,9 +116,9 @@ const lever = (de: { x: number; y: number }) => {
   return tuile;
 };
 /** Le geste entier, de la tuile au lâcher. */
-const tirer = (vers: { x: number; y: number }) => {
+const tirer = (vers: { x: number; y: number }, cherche?: string) => {
   const de = { x: 60, y: 600 };
-  const tuile = lever(de);
+  const tuile = lever(de, cherche);
   act(() => tuile.props.onResponderMove(ev({ x: (de.x + vers.x) / 2, y: (de.y + vers.y) / 2 }, 700)));
   act(() => tuile.props.onResponderMove(ev(vers, 800)));
   act(() => tuile.props.onResponderRelease(ev(vers, 900, false)));
@@ -157,4 +160,19 @@ it('trop grand : rien ne se pose, le message n’est pas caché sous le catalogu
   expect(meubles()).toHaveLength(0);
   expect(refus()).toBe('Chaise ne rentre pas : Séjour n\'offre que 0,36 × 3,86 m.');
   expect(t.root.findByType(FurnitureSheet).props.visible).toBe(false);
+});
+
+// Elle devient celle du lit, sans rien de neuf sur le plan : le glissé se taisait, et une deuxième s'annonçait « posée ».
+it('une tête de lit lâchée sur le lit se dit comme à l’appui ; la deuxième dit qu’il en a déjà une', () => {
+  act(() => void useScanStore.getState().addObject(catalogItem('lit140')!, 2.5, 2));
+  act(() => useAstuce.setState({ courante: null, file: [] }));
+  const lit = meubles()[0];
+  const la = page({ x: lit.transform[12], z: lit.transform[14] });
+  tirer(la, 'tête de lit');
+  expect(meubles()).toHaveLength(1);
+  expect(refus()).toMatch(/^Tête de lit posée/);
+  const avant = meubles();
+  tirer(la, 'tête de lit');
+  expect(meubles()).toBe(avant);
+  expect(refus()).toBe('Ce lit a déjà une tête de lit.');
 });

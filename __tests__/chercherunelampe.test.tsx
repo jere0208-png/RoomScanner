@@ -19,7 +19,8 @@ const ouvrir = (quete: string, avec = true, famille: string | null = null) => {
   onLampes.mockClear();
   act(() => { t = TestRenderer.create(<FurnitureSheet visible quete={quete} onQuete={() => {}} onClose={() => {}} onPick={() => {}} familleConseillee={famille} onLampes={avec ? onLampes : undefined} />); });
 };
-const mots = () => t!.root.findAllByType(Text).map((n) => [n.props.children].flat(9).join('')).join(' | ');
+/** Ce qu'on lit : l'espace insécable qui retient « des murs » se lit comme une autre. */
+const mots = () => t!.root.findAllByType(Text).map((n) => [n.props.children].flat(9).join('')).join(' | ').replace(/\u00A0/g, ' ');
 const carte = () => t!.root.findAll((n) => typeof n.type !== 'string' && /^Choisir une lampe/.test(n.props.accessibilityLabel ?? '') && !!n.props.onPress)[0];
 
 describe('le nom d’une lampe', () => {

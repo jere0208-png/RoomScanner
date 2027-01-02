@@ -142,7 +142,7 @@ describe('détection automatique des pièces', () => {
       ],
     });
     expect(useScanStore.getState().rooms.map((r) => r.name)).toEqual([
-      'Salon',
+      'Séjour',
       'Cuisine',
     ]);
   });
@@ -249,7 +249,7 @@ describe('appartement tel que RoomPlan le livre', () => {
       ],
     });
     const st = useScanStore.getState();
-    expect(st.rooms.map((r) => r.name)).toEqual(['Salon', 'Cuisine']);
+    expect(st.rooms.map((r) => r.name)).toEqual(['Séjour', 'Cuisine']);
     expect(st.openings).toHaveLength(1);
     expect(st.objects.map((o) => o.roomId)).toEqual([
       'room-1',
@@ -579,10 +579,10 @@ describe('retoucher les murs et annuler', () => {
 
   it('annule un renommage et une fusion', () => {
     deux();
-    useScanStore.getState().setRoomName('room-1', 'Séjour');
-    expect(useScanStore.getState().rooms[0].name).toBe('Séjour');
+    useScanStore.getState().setRoomName('room-1', 'Grand séjour');
+    expect(useScanStore.getState().rooms[0].name).toBe('Grand séjour');
     useScanStore.getState().undo();
-    expect(useScanStore.getState().rooms[0].name).not.toBe('Séjour');
+    expect(useScanStore.getState().rooms[0].name).not.toBe('Grand séjour');
 
     useScanStore.getState().mergeRooms('room-1', 'room-2');
     expect(useScanStore.getState().rooms).toHaveLength(1);

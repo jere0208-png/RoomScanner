@@ -194,7 +194,7 @@ export function EnAttente({
         </Svg>
       </View>
       <View style={styles.attenteTextes}>
-        <Text style={styles.attenteNom} {...lu(1)}>
+        <Text style={styles.attenteNom} {...lu(2)}>
           {spec.label}
         </Text>
         <Text style={styles.attenteHint} {...lu(2)}>

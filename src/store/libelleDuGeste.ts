@@ -17,6 +17,7 @@ import type { ObjectData } from 'react-native-room-scan';
 import { estVerrouille } from '../geometry/alignement';
 import { accorder, avecArticle, motDeLaPose, type CatalogItem } from '../geometry/catalogue';
 import { nomDuMeuble } from '../geometry/furniture';
+import { sesCompagnons } from '../geometry/compagnons';
 import { nomDansLaPile, type PiecesNommees } from '../geometry/empiles';
 import type { WallSeg } from '../geometry/floorplan';
 import { deLaBaie } from '../geometry/menuiseries';
@@ -229,18 +230,19 @@ function duMeuble(o: ObjectData, tous: readonly ObjectData[], { sol, rooms }: Me
  * lecteurs neufs), et « Annuler » ne rassure que si l'on voit ce qu'il rend.
  */
 export function phraseDuRetrait(partis: readonly ObjectData[], { tous, sol, rooms }: { tous: readonly ObjectData[]; sol: number; rooms: PiecesNommees }): string {
+  const suivent = partis.flatMap((p) => sesCompagnons(p, tous)).filter((o) => !partis.includes(o));
   const table = partis.find((o) => partis.length > 1 && siegesDeLaTable(o, tous).length > 0);
   const chaises = table ? siegesDeLaTable(table, tous).filter((o) => partis.includes(o)).length : 0;
   const verrous = partis.filter(estVerrouille).length;
   const seul = partis.length === chaises + 1 ? table ?? partis[0] : null;
   if (!seul) {
-    return `${pluriel(partis.length, 'meuble retiré', 'meubles retirés')}${verrous > 0 ? `, dont ${pluriel(verrous, 'verrouillé')}` : ''}.`;
+    return `${pluriel(partis.length + suivent.length, 'meuble retiré', 'meubles retirés')}${verrous > 0 ? `, dont ${pluriel(verrous, 'verrouillé')}` : ''}.`;
   }
   const nom = nomDansLaPile(seul, tous, sol, rooms);
   // Ce qui était posé dessus part avec lui : on le dit, « Annuler » le rend aussi.
   const posees = posesSur(seul, tous, sol).filter((o) => !partis.includes(o) && o.modele);
   const avecEux =
-    posees.length === 0 ? '' : posees.length === 1 ? `, avec ${avecArticle(nomDansLaPile(posees[0], tous, sol, rooms), 'le')}` : `, avec les ${posees.length} objets posés dessus`;
+    suivent.length > 0 ? `, avec ${enumerer([...suivent, ...posees])}` : posees.length === 0 ? '' : posees.length === 1 ? `, avec ${avecArticle(nomDansLaPile(posees[0], tous, sol, rooms), 'le')}` : `, avec les ${posees.length} objets posés dessus`;
   // Un nom tapé à la main : son genre ne se sait pas.
   const mot = (m: string) => `${seul.nom ? m : accorder(m, nom)}${chaises > 0 ? 's' : ''}`;
   const avec = chaises > 1 ? ` et ses ${pluriel(chaises, 'chaise')}` : chaises === 1 ? ' et sa chaise' : '';
@@ -248,7 +250,7 @@ export function phraseDuRetrait(partis: readonly ObjectData[], { tous, sol, room
 }
 
 /**
- * « Table de repas posée : Salon » — où le meuble touché au catalogue est allé.
+ * « Table de repas posée : Séjour » — où le meuble touché au catalogue est allé.
  * Un petit objet dit sur quoi ; au sol, qu'il se glisse. `piece` : vide dans
  * un plan d'une seule pièce.
  */
@@ -265,10 +267,22 @@ export function phraseDeLaPose(item: Pick<CatalogItem, 'key' | 'label'>, piece: 
   return `${motDeLaPose(item)} au sol${chez}. Glissez-${mot.endsWith('s') ? 'les' : mot === 'posée' ? 'la' : 'le'} sur un meuble.`;
 }
 
+/** Rien n'a été posé : le lit, la cuisine portent déjà la leur. */
+export const phraseDejaLa = (cle: string): string => (cle === 'teteLit' ? 'Ce lit a déjà une tête de lit.' : 'Cette cuisine a déjà une crédence.');
+
 /** Rien n'a été posé : il ne tiendrait pas, même la pièce vide. `piece` : vide dans un plan d'une seule pièce. */
 export const tropGrandPourLaPiece = (piece: string): string => (piece ? `${piece} : trop grand pour cette pièce.` : 'Trop grand pour cette pièce.');
 /** La façade a avancé sur lui, et rien ne le laisse reculer. */
 export const balconQuiCede = (nom: string): string => `${nom} rétréci : pas la place de le décaler.`;
+
+/** Le mur a bien la longueur tapée, mais une cloison y arrive avant son bout : sa cote à lui s'arrête là. */
+export const murEnDeux = (longueur: number): string =>
+  `${longueur.toFixed(2).replace('.', ',')}\u00A0m en tout : une cloison coupe ce mur en deux.`;
+/** La longueur tapée n'a pas pu pousser la pièce d'au-delà (coincée, en biais) : c'est elle qui cède. */
+export const voisineQuiCede = (noms: readonly string[]): string =>
+  noms.length === 1 && noms[0]
+    ? `${noms[0]} change de taille : impossible de pousser cette pièce.`
+    : 'Les pièces voisines changent de taille : impossible de les pousser.';
 /** Rien n'a été posé : il tiendrait, sans ce qui y est déjà. */
 export const plusDePlaceDansLaPiece = (piece: string): string => (piece ? `${piece} : plus la place dans cette pièce.` : 'Plus la place dans cette pièce.');
 
@@ -280,6 +294,32 @@ export function phraseDeLaChute(objets: readonly ObjectData[]): string {
 }
 export function direLaChute(objets: readonly ObjectData[]): void {
   if (objets.length > 0) astuce(phraseDeLaChute(objets), { icone: 'meubles', famille: 'historique' });
+}
+
+/** Ce qui va avec la douche n'a pas trouvé sa place autour d'elle : on dit lequel, il se glisse. */
+export const phraseDuMalMis = (objets: readonly ObjectData[]): string =>
+  `Plus la place pour ${enumerer(objets)}. Glissez-${objets.length > 1 ? 'les' : accorder('posé', nomDuMeuble(objets[0])) === 'posée' ? 'la' : 'le'} ailleurs.`;
+export function direLeMalMis(objets: readonly ObjectData[]): void {
+  if (objets.length > 0) astuce(phraseDuMalMis(objets), { icone: 'meubles', famille: 'historique' });
+}
+/** La douche remplacée par un meuble qui n'en est pas une : ce qui l'habillait part avec elle. */
+export function direLesPartis(objets: readonly ObjectData[], defaire: () => void): void {
+  if (objets.length === 0) return;
+  const mot = objets.length > 1 ? 'retirés' : accorder('retiré', nomDuMeuble(objets[0]));
+  const texte = enumerer(objets);
+  astuce(`${texte.charAt(0).toUpperCase()}${texte.slice(1)} ${mot} aussi.`, { icone: 'meubles', famille: 'historique', action: { label: 'Annuler', faire: defaire } });
+}
+/** « le rideau de douche et le tapis de bain ». */
+function enumerer(objets: readonly ObjectData[]): string {
+  const noms = objets.map((o) => (o.nom ? `« ${o.nom} »` : avecArticle(nomDuMeuble(o), 'le')));
+  return noms.length < 2 ? noms[0] ?? '' : `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}`;
+}
+
+/** Lâché sur une étagère qui n'a pas sa place, il n'a pas bougé : on dit pourquoi. */
+export function direQueCestPlein(o: ObjectData, plein: ObjectData): void {
+  const nom = (x: ObjectData) => (x.nom ? `« ${x.nom} »` : nomDuMeuble(x));
+  const sur = plein.nom ? nom(plein) : avecArticle(nom(plein), 'le');
+  astuce(`${nom(o)} : pas de place sur ${sur}.`, { icone: 'meubles', famille: 'historique' });
 }
 
 /**

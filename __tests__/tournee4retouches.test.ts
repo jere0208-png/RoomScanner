@@ -87,7 +87,7 @@ describe('l’OBJ', () => {
     st().addObject(catalogItem('canape3') ?? catalogItem('lit140')!, 2, 1.5);
     const s = st();
     const obj = buildObj({ walls: s.walls, openings: s.openings, objects: s.objects, rooms: s.rooms, fixtures: s.fixtures });
-    for (const g of ['g Sols', 'g Murs', 'g Menuiseries', 'g Meubles']) expect(obj).toContain(g);
+    for (const g of ['g Sols', 'g Murs', 'g Portes et fenêtres', 'g Meubles']) expect(obj).toContain(g);
     expect(obj).not.toContain('g Volumes');
   });
 });

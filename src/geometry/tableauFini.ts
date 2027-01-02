@@ -15,7 +15,7 @@
 import type { IconeSolaire } from '../ui/solaires';
 import { MODULES_IG, type OrganeDuTableau } from './coffret';
 import { implanter, largeurDe, PAR_RANGEE_DEFAUT, type DepartExistant, type TableauExistant } from './existant';
-import { filtrerAuNiveau, niveauxPresents, roomParts, type RoomShape, type WallSeg } from './floorplan';
+import { filtrerAuNiveau, niveauxPresents, nomsDansLaMaison, roomParts, type RoomShape, type WallSeg } from './floorplan';
 import type { CeilingFixture } from './ceiling';
 import type { Fixture } from './electrical';
 import type { ObjectData } from 'react-native-room-scan';
@@ -306,13 +306,14 @@ export function circuitsDuLogement(
     for (const [k, v] of p) placement.set(k, v);
   }
   const pieceDe = (f: Fixture) => pieces.get(placement.get(f.id) ?? '');
+  const noms = nomsDansLaMaison(rooms);
   return planCircuits(
     fixtures,
-    (f) => pieceDe(f)?.name ?? '',
+    (f) => noms.get(pieceDe(f)?.id ?? '') ?? '',
     (f) => priseDeCuisine(f, pieceDe(f)),
     (f) => pieceDe(f)?.id,
     ceiling,
-    (id) => rooms.find((r) => r.id === id)?.name,
+    (id) => noms.get(id),
     nombreDePrincipales(comprises),
     surfaceDuLogement(walls, rooms),
     reperes,

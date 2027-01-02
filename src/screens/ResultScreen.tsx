@@ -186,6 +186,7 @@ import {
   nomDuNiveau,
   abregerNiveau,
   niveauDe,
+  pointOnSeg,
   niveauxPresents,
   murPorteurDe,
   type WallSeg,
@@ -257,7 +258,7 @@ import { TableauFiniSheet } from '../components/TableauFiniSheet';
 import { useTableauDeReference } from '../store/tableauDeReference';
 import { circuitsDuLogement, piecesComprises } from '../geometry/tableauFini';
 import { buildMaterialPdf, materialFilename, toBase64 } from '../export/pdf';
-import { buildMetreCsv, metreFilename, type RoomMetre } from '../export/csv';
+import { baiesDuMetre, buildMetreCsv, metreFilename, meublesDuMetre, type RoomMetre } from '../export/csv';
 import { piecesAPlacer } from '../geometry/accroche';
 import { rectangleDe } from '../geometry/retailler';
 import { mentionProvisoire } from '../ui/pieceACote';
@@ -327,7 +328,7 @@ import { usePremieresFois } from '../store/premieresFois';
 import { useEnVol, useFigePendantLeGeste } from '../store/geste';
 import { leveePourLaFiche } from '../ui/leveePourLaFiche';
 import { ICONE_TOURNER } from '../ui/iconesOuvertures';
-import { direLeRetour, phraseDeLaPose, phraseDuRetrait, tropGrandPourLaPiece } from '../store/libelleDuGeste';
+import { direLeRetour, phraseDejaLa, phraseDeLaPose, phraseDuRetrait, tropGrandPourLaPiece } from '../store/libelleDuGeste';
 import { poserLeRecadreur, useRecadrage } from '../store/recadrage';
 
 type Tab = '2d' | '3d';
@@ -3112,13 +3113,16 @@ export function ResultScreen() {
       });
       await RoomScan.shareText(
         // Sans le mode Électricité, le fichier s'arrête au métré des pièces.
+        // Le fichier ouvert dit son niveau : ses pièces et ses meubles ne sont que les siens.
         buildMetreCsv(
-          scanName,
+          niveaux.length > 1 ? `${scanName} — ${nomDuNiveau(niveauCourant)}` : scanName,
           metre,
           modeElec ? list : null,
           // Le bordereau, ruban LED compris (revue « Fatou »).
           modeElec ? (maison ? maison.buy : buy) : null,
           !!maison,
+          meublesDuMetre(objects, walls, rooms, parts),
+          baiesDuMetre(tousLesMurs, toutesLesOuvertures, toutesLesPieces, niveaux),
         ),
         // Un niveau parmi plusieurs se dit dans le nom (revue « Sébastien » :
         // les deux niveaux sortaient sous le même nom de fichier) — écrit
@@ -3151,7 +3155,7 @@ export function ResultScreen() {
       await RoomScan.shareText(
         // L'appareillage et le plafond (rubans LED compris) en mode Électricité,
         // là où ils existent : l'écran et le PDF les taisent ailleurs.
-        buildDxf({ walls, openings, rooms, fixtures: modeElec ? fixtures : [], objects, ceiling: modeElec ? ceiling : [] }),
+        buildDxf({ walls, openings, rooms, fixtures: modeElec ? fixtures : [], objects: avecSonNom(objects, solDesMurs(walls), rooms), ceiling: modeElec ? ceiling : [] }),
         // Le niveau s'écrit comme au PDF et au tableur (voir `nomDeFichier`).
         dxfFilename(scanName, niveaux.length > 1 ? nomDuNiveau(niveauCourant) : undefined),
       );
@@ -3422,9 +3426,17 @@ export function ResultScreen() {
       }
       return;
     }
-    if (poserAu(item, verdict.at)) haptic('succes');
+    if (!poserAu(item, verdict.at)) return;
+    haptic('succes');
+    // Devenue celle du lit ou de la cuisine, elle ne se voit pas sur le plan : même mot qu'à l'appui.
+    if (habilleUnMeuble()) {
+      const i = rooms.findIndex((r) => r.id === verdict.roomId);
+      direPose(item, salles.length > 1 ? rooms[i]?.name || `Pièce ${i + 1}` : '');
+    }
   };
 
+  /** Le meuble rendu par la pose était déjà là : une tête de lit, une crédence l'a habillé. */
+  const habilleUnMeuble = () => objects.find((o) => o.id === dernierMeuble.current);
   /**
    * OÙ IL EST ALLÉ — la pièce se devine, elle se dit donc, avec de quoi
    * revenir. La pièce choisie où il ne tenait pas se nomme : sans elle, on
@@ -3433,6 +3445,12 @@ export function ResultScreen() {
    */
   const direPose = (item: CatalogItem, piece: string) => {
     const st = useScanStore.getState();
+    const habille = habilleUnMeuble();
+    if (habille && st.objects.includes(habille)) {
+      astuce(phraseDejaLa(item.key), { icone: 'meubles', famille: 'historique' });
+      annoncer(phraseDejaLa(item.key));
+      return;
+    }
     const pose = sePose(item.key) ? st.objects.find((o) => o.id === dernierMeuble.current) : undefined;
     const sur = pose && porteurDe(pose, st.objects, solDesMurs(walls));
     const texte = phraseDeLaPose(item, piece, pose && { sur: sur ?? null, tous: st.objects, sol: solDesMurs(walls) });
@@ -3529,7 +3547,7 @@ export function ResultScreen() {
     if (cible) {
       if (!poserDans(item, cible.part)) return;
       // Une seule pièce : il ne pouvait aller nulle part ailleurs.
-      if (salles.length > 1 || sePose(item.key)) direPose(item, salles.length > 1 ? cible.nom : '');
+      if (salles.length > 1 || sePose(item.key) || habilleUnMeuble()) direPose(item, salles.length > 1 ? cible.nom : '');
       return;
     }
 
@@ -5408,6 +5426,17 @@ export function ResultScreen() {
     const y = (p.x - q.x) * sn + (p.z - q.z) * cs;
     return Math.abs(x) >= Math.abs(y) ? (x < 0 ? 'de gauche' : 'de droite') : y < 0 ? 'du haut' : 'du bas';
   };
+  /** Posé le long d'un refend, le mur ne fait plus qu'un avec lui : c'est le refend qu'on tient alors. */
+  const coterLeMur = (wallId: string, v: number, auNu: boolean) => {
+    const avant = walls.find((w) => w.id === wallId);
+    setWallLength(wallId, v, { auNu });
+    const la = useScanStore.getState().walls;
+    if (!avant || la.some((w) => w.id === wallId)) return;
+    const milieu = { x: (avant.a.x + avant.b.x) / 2, z: (avant.a.z + avant.b.z) / 2 };
+    const loin = (w: WallSeg) => pointOnSeg(milieu, w.a, w.b).dist;
+    const dessous = la.filter((w) => w.type === 'wall' && niveauDe(w) === niveauDe(avant)).sort((p, q) => loin(p) - loin(q))[0];
+    setSelectedWallId(dessous?.id ?? null);
+  };
   const promptLength = (wallId: string) => {
     const w = walls.find((x) => x.id === wallId);
     if (!w) return;
@@ -5439,7 +5468,7 @@ export function ResultScreen() {
       verifier: verifierMetres('Longueur', BORNES_MUR),
       onSubmit: (t) => {
         const v = lireMetres(t, BORNES_MUR);
-        if (v !== null && v > 0) setWallLength(wallId, v, { auNu });
+        if (v !== null && v > 0) coterLeMur(wallId, v, auNu);
       },
     });
   };
@@ -7873,7 +7902,7 @@ export function ResultScreen() {
                     geste('Dupliquer le meuble', 'Dupliquer', SOLAIRES.dupliquer, () => {
                       const avant = useScanStore.getState().objects;
                       const copie = useScanStore.getState().dupliquerMeuble(selectedObject.id, sousLesYeux);
-                      if (!copie) return sansPlacePourLaCopie('Pas la place pour une copie dans cette pièce.');
+                      if (!copie) return sansPlacePourLaCopie('Pas la place ici.');
                       // Une table se copie avec ses chaises : sans elles, on les cherchait.
                       if (tableeDe(selectedObject, avant) && !useScanStore.getState().objects.some((o) => o.category === 'chair' && !avant.some((x) => x.id === o.id))) {
                         astuce('Pas la place pour les chaises : copie faite sans elles.', { icone: 'dupliquer' });
@@ -8149,7 +8178,7 @@ export function ResultScreen() {
             }}
             onDupliquer={() => {
               const copies = useScanStore.getState().dupliquerMeubles(meublesChoisis, sousLesYeux);
-              if (copies.length === 0) return sansPlacePourLaCopie('Pas la place pour une copie dans cette pièce.');
+              if (copies.length === 0) return sansPlacePourLaCopie('Pas la place ici.');
               const tous = useScanStore.getState().objects;
               setMeublesChoisis([...new Set(copies.flatMap((id) => avecSesChaises(id, tous)))]);
               montrerLaCopie(copies);
@@ -9024,8 +9053,7 @@ export function ResultScreen() {
                         setLaser({
                           nom: 'ce mur',
                           actuelle: longueurCotee(walls, selectedWall, parts),
-                          appliquer: (m: number) =>
-                            setWallLength(selectedWall.id, m, { auNu: !!selectedWall.auNu }),
+                          appliquer: (m: number) => coterLeMur(selectedWall.id, m, !!selectedWall.auNu),
                         }),
                     },
                   ]

@@ -79,7 +79,9 @@ function traverse(a: Pt, b: Pt, coins: Pt[], k: number): boolean {
  */
 export function rectangleLibre(coins: Pt[], murs: readonly WallSeg[], contours: readonly Pt[][]): boolean {
   const centre = { x: (coins[0].x + coins[2].x) / 2, z: (coins[0].z + coins[2].z) / 2 };
-  return !murs.some((w) => traverse(w.a, w.b, coins, JEU)) && !contours.some((c) => pointInPolygon(centre, c));
+  // Le contour aussi : là où une pièce a perdu un mur, on se posait à moitié dedans.
+  return !murs.some((w) => traverse(w.a, w.b, coins, JEU))
+    && !contours.some((c) => pointInPolygon(centre, c) || c.some((p, i) => traverse(p, c[(i + 1) % c.length], coins, JEU)));
 }
 
 /** La même question, pour une boîte d'aplomb. */

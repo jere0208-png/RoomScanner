@@ -13,6 +13,8 @@ import type { ObjectData } from 'react-native-room-scan';
 import { catalogItem } from '../src/geometry/catalogue';
 import { insidePoly, meublesQuiSeChevauchent, pointOnSeg, roomParts, segLength, type Pt, type WallSeg } from '../src/geometry/floorplan';
 import { meublePose, pieceAMeubler } from '../src/geometry/pieceAMeubler';
+import { estVerrouille } from '../src/geometry/alignement';
+import { estFixe } from '../src/geometry/pieceAVivre';
 import { jugerSurPlace, placeQuiReste } from '../src/geometry/poseMeubles';
 import { rubanPeripherique } from '../src/geometry/ruban';
 import { useScanStore } from '../src/store/scanStore';
@@ -178,12 +180,16 @@ describe.each(GESTES)('%s', (_nom, geste) => {
   });
 });
 
-it('entre deux pièces du logement, la cloison passe de l’une à l’autre, et chacun reste contre son côté', () => {
-  for (const geste of [() => st().moveWall(mur('Séjour', 'e').id, 0.3, 0, false), () => { const w = mur('Séjour', 'n'); st().setWallLength(w.id, segLength(w) + 0.3); }]) {
+it('entre deux pièces du logement, la cloison tirée passe de l’une à l’autre, la cote tapée pousse la voisine, et chacun reste contre son côté', () => {
+  const gestes: [number, () => void][] = [
+    [-0.3, () => st().moveWall(mur('Séjour', 'e').id, 0.3, 0, false)],
+    [0, () => { const w = mur('Séjour', 'n'); st().setWallLength(w.id, segLength(w) + 0.3); }],
+  ];
+  for (const [pris, geste] of gestes) {
     const ids = logement();
     const chambre = taille('Chambre');
     geste();
-    expect(taille('Chambre')[0]).toBeCloseTo(chambre[0] - 0.3, 2);
+    expect(taille('Chambre')[0]).toBeCloseTo(chambre[0] + pris, 2);
     expect(dosAuMur(ids.biblio)).toBeCloseTo(0.005, 3);
     expect(dosAuMur(ids.bureau)).toBeCloseTo(0.005, 3);
     expect(fautes()).toEqual([]);
@@ -283,8 +289,8 @@ it('pas la place dehors : le balcon cède sous le doigt, et rien ne se chevauche
 });
 
 /**
- * Devant une porte sans l'avoir cherché : le meuble n'a pas bougé, c'est la porte
- * qui est venue avec son mur ; ou nulle autre place ne lui reste dans sa pièce.
+ * Devant une porte sans l'avoir cherché : la porte est venue avec son mur, et il est
+ * fixe ou n'a pas de place à un pas ; ou nulle autre ne lui reste dans sa pièce.
  */
 const sansLeVouloir = (faute: string, avant: ObjectData[]): boolean => {
   const modele = /^(.*) devant une porte$/.exec(faute)?.[1];
@@ -296,8 +302,11 @@ const sansLeVouloir = (faute: string, avant: ObjectData[]): boolean => {
     const piece = pieceAMeubler(s, p, s.objects.filter((x) => x.roomId === o.roomId && x.id !== o.id), sol)!;
     const m = meublePose(o, sol);
     if (!jugerSurPlace(piece, m).some((x) => x.sorte === 'porte')) return false;
-    if (Math.hypot(v.transform[12] - o.transform[12], v.transform[14] - o.transform[14]) < 1e-6) return true;
+    if (Math.hypot(v.transform[12] - o.transform[12], v.transform[14] - o.transform[14]) < 1e-6 && (estVerrouille(o) || estFixe(o))) return true;
+    const immobile = Math.hypot(v.transform[12] - o.transform[12], v.transform[14] - o.transform[14]) < 1e-6;
     const place = placeQuiReste(piece, { ...m, cle: modele!, height: o.height, base: m.bas }, { x: m.cx, z: m.cz }, m.yaw);
+    // Un pas ne le fait ni tourner ni traverser la pièce.
+    if (immobile && place && (Math.abs(Math.sin(place.yaw - m.yaw)) > 0.1 || Math.hypot(place.x - m.cx, place.z - m.cz) > 0.4)) return true;
     return !place || jugerSurPlace(piece, { ...m, cx: place.x, cz: place.z, yaw: place.yaw }).some((x) => x.sorte === 'porte');
   });
 };

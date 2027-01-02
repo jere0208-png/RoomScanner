@@ -59,6 +59,7 @@ import { RegardDuCatalogue, type Place } from './regardDuCatalogue';
 import { vignetteDuMeuble, vignetteEnCache } from '../../geometry/vignette3d';
 import { estUnTap } from '../../ui/geste';
 import { haptic } from '../../ui/haptic';
+import { sansMotSeul } from '../../ui/mots';
 import { dureeDuMouvement, reduireLesAnimations } from '../../ui/useReduceMotion';
 import { fr } from './format';
 import { getStyles, largeurDeVignette } from './styles';
@@ -74,8 +75,6 @@ const sansAccent = (s: string) =>
  * trouvait pas la télévision.
  */
 const SYNONYMES: Record<string, string[]> = {
-  tv: ['television', 'tele'],
-  tele: ['television', 'tv'],
   frigo: ['refrigerateur'],
   sdb: ['salle de bain', 'salle d’eau', 'baignoire', 'douche'],
   wc: ['toilette'],
@@ -308,7 +307,9 @@ const EXPRESSIONS: [RegExp, string][] = [
   [/\bsalons? de jardin\b/g, 'jardin'],
   [/\bplans? de travail\b/g, 'meuble bas'],
   [/\bballons? d['’ ]?eau chaude\b/g, 'chauffe-eau'],
-  [/\b(ecrans? plats?|home[ -]cinema)\b/g, 'television'],
+  [/\bmeubles? (de|pour) (la )?(?=tv|tele)/g, 'meuble '],
+  // Seul leur meuble s'écrit « TV » : il passait devant les télévisions.
+  [/\b(ecrans? plats?|home[ -]cinema|tvs?|teles?|telev\w*)\b/g, 'television'],
   [/\bmange[ -]debout\b/g, 'table haute'],
   [/\bmeubles? sous[ -](vasque|lavabo)s?\b/g, 'meuble vasque'],
   [/\b(range|rangement a)[ -]chaussures?\b/g, 'meuble chaussures'],
@@ -391,7 +392,8 @@ function ficheDe(item: CatalogItem, famille: string): Fiche {
     texte,
     // « Évier » est le mot entier ; « sous-évier » en est un autre.
     entiers: new Set(nom.split(/[\s'’(),]+/).filter(Boolean).map(singulier)),
-    debuts: nom.split(/[\s'’(),-]+/).filter(Boolean),
+    // « Meuble TV » se trouve aussi par « télévision », après elles.
+    debuts: nom.replace(/\btv\b/, 'television').split(/[\s'’(),-]+/).filter(Boolean),
     mots: texte.split(/[\s'’-]+/).filter(Boolean),
   };
   FICHES.set(item, fiche);
@@ -403,17 +405,22 @@ function ficheDe(item: CatalogItem, famille: string): Fiche {
  * plantes. 0 : un mot du nom ; 1 : le début d'un mot ; 2 : ailleurs, la
  * famille, un synonyme ; 3 : à une faute près. De plusieurs mots tapés, le
  * moins bien trouvé décide. `null` : rien.
+ *
+ * Entre deux rangs : « rideau » veut d'abord ceux de la fenêtre, le rideau de douche
+ * ensuite (0,5), sauf si l'on tape « douche » ; « assiettes » la vaisselle (1,5), pas
+ * le lave-vaisselle, dont elle n'est qu'un bout du nom.
  */
+const VA_AVEC_UN_AUTRE = /^(rideauDouche|paroiDouche|tapisBain|teteLit)$/;
 function rangTrouve(item: CatalogItem, mots: readonly string[], famille: string): number | null {
   const { texte, entiers, debuts, mots: tous } = ficheDe(item, famille);
   let pire = 0;
   for (const m of mots) {
     const rang = entiers.has(m)
-      ? 0
+      ? VA_AVEC_UN_AUTRE.test(item.key) && !mots.some((x) => x !== m && x.length > 2 && entiers.has(x)) ? 0.5 : 0
       : debuts.some((t) => t.startsWith(m))
         ? 1
         : texte.includes(m) || AUTREMENT_DIT.get(m)?.some((s) => texte.includes(s))
-          ? 2
+          ? !texte.includes(m) && AUTREMENT_DIT.get(m)?.some((s) => entiers.has(singulier(s))) ? 1.5 : 2
           // Un mot connu n'est pas une faute de frappe : « glace » n'est pas « place ».
           : !AUTREMENT_DIT.has(m) && tous.some((t) => aUneFautePres(m, t))
             ? 3
@@ -438,7 +445,7 @@ export function rangerLaRecherche<F extends { name: string }>(
     trouves: trouves.map((i) => ({ i, rang: rangTrouve(i, mots, famillesDuMeuble(i.key).join(' ')) })),
   }));
   const suite: { famille: F; trouves: CatalogItem[] }[] = [];
-  for (let rang = 0; rang <= 3; rang++) {
+  for (const rang of [0, 0.5, 1, 1.5, 2, 3]) {
     for (const { famille, trouves } of classes) {
       const siens = trouves.filter((t) => t.rang === rang).map((t) => t.i);
       if (siens.length === 0) continue;
@@ -1134,7 +1141,7 @@ export function FurnitureSheet({
                   onIdees();
                 }}>
                 <SigneDesMeubles taille={28} couleur={teinte.bleuTexte} />
-                <Text style={[surMesure.ideesMot, { color: teinte.bleuTexte }]} maxFontSizeMultiplier={1.3}>Des idées pour toute la pièce</Text>
+                <Text style={[surMesure.ideesMot, { color: teinte.bleuTexte }]} maxFontSizeMultiplier={1.3}>{sansMotSeul('Des idées pour toute la pièce')}</Text>
               </Presse>
             ) : null}
             {/* « Sur mesure » se remplit au clavier : la recherche lui cède sa place. */}
@@ -1313,7 +1320,7 @@ export function FurnitureSheet({
                       </View>
                     ))}
                   </View>
-                  <Text style={[lampe.nom, { color: teinte.ink }]} maxFontSizeMultiplier={1.3}>{titreDesLampes(lampes)}</Text>
+                  <Text style={[lampe.nom, { color: teinte.ink }]} maxFontSizeMultiplier={1.3}>{sansMotSeul(titreDesLampes(lampes))}</Text>
                   <Text style={[surMesure.ideesMot, { color: teinte.bleuTexte }]} maxFontSizeMultiplier={1.3}>Choisir une lampe</Text>
                 </Presse>
               ) : null}
@@ -1360,10 +1367,11 @@ export function FurnitureSheet({
             style={[
               styles.catFantome,
               !poseValide && styles.catFantomeRefus,
-              { left: doigt.x - 55, top: doigt.y - 96 },
+              // Par le bas : un nom sur deux lignes monte, il ne passe pas sous le doigt.
+              { left: doigt.x - 55, bottom: hauteurEcran - doigt.y - 14 },
             ]}>
             <FurnitureThumb item={enMain} echelle={1.5} />
-            <Text style={styles.catFantomeNom} numberOfLines={1}>
+            <Text style={styles.catFantomeNom} numberOfLines={2} maxFontSizeMultiplier={1.3}>
               {poseValide ? enMain.label : 'Pas ici'}
             </Text>
           </View>
@@ -1377,7 +1385,7 @@ export function FurnitureSheet({
 const surMesure = StyleSheet.create({
   ouvrir: { paddingVertical: 8 },
   ouvrirTexte: { fontSize: 14, fontWeight: '600' },
-  idees: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 14, marginTop: 10 },
+  idees: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, marginTop: 10 },
   ideesMot: { flexShrink: 1, fontSize: 15, fontWeight: '700' },
   cadre: { borderRadius: 14, padding: 10, gap: 8, marginBottom: 6 },
   // La marge de la barre de recherche poussait « Poser » sous le clavier.

@@ -172,7 +172,7 @@ export function RoomBar({
       <View style={styles.bandeauEntete}>
         <IconeBandeau icone={SOLAIRES.room} styles={styles} />
         <View style={styles.bandeauTexte}>
-          <Text style={styles.bandeauTitre} {...lu(1)}>
+          <Text style={styles.bandeauTitre} {...lu(2)}>
             {room.name || 'Pièce sans nom'}
           </Text>
           <Text

@@ -56,7 +56,7 @@ describe('en entrant, aucune lampe devant les yeux', () => {
     const r = await scanner({ dire() {} }, new Map([['scan', 't2']]) as never).stopRoomScan();
     useScanStore.getState().finalize(r as never);
     const { rooms, walls } = useScanStore.getState();
-    const salon = rooms.find((x) => x.name === 'Salon')!;
+    const salon = rooms.find((x) => x.name === 'Séjour')!;
     const murs = walls.filter((w) => salon.wallIds!.includes(w.id));
     const moyenne = (k: 'x' | 'z') => murs.reduce((t, w) => t + w.a[k] + w.b[k], 0) / murs.length / 2;
     const at = { x: moyenne('x'), z: moyenne('z') };

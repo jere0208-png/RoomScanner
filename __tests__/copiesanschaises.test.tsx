@@ -72,7 +72,7 @@ it.each([
   ['avec toutes ses chaises : rien à dire', [TABLE, ...CHAISES], 't', ['table', 'chair', 'chair', 'chair', 'chair'], null],
   ['une table sans chaise : rien non plus', [TABLE, ...PLEIN], 't', ['table'], null],
   // Il se posait par-dessus un autre lit, sans un mot.
-  ['un lit de la pièce pleine : pas de copie, et elle le dit', [TABLE, ...CHAISES, ...PLEIN], 'm9', [], 'Pas la place pour une copie dans cette pièce.'],
+  ['un lit de la pièce pleine : pas de copie, et elle le dit', [TABLE, ...CHAISES, ...PLEIN], 'm9', [], 'Pas la place ici.'],
   ['une chaise seule : rien', [TABLE, ...CHAISES], 'c0', ['chair'], null],
 ] as [string, ObjectData[], string, string[], string | null][])('%s', (_nom, objets, choisi, copies, phrase) => {
   expect(dupliquer(objets, choisi)).toEqual([copies, phrase]);

@@ -116,11 +116,12 @@ describe('les bandeaux du plan', () => {
     expect([p.numberOfLines, p.maxFontSizeMultiplier, p.adjustsFontSizeToFit]).toEqual([1, PLAFOND_BARRE, true]);
   });
   it.each([
-    ['Séjour', piece],
-    ['Touchez un meuble pour l’ajouter', choisis],
-    ['Point lumineux DCL', spot],
-  ])('« %s » se lit en entier quand il est agrandi', (mot, barre) => {
-    expect(texte(monter(barre), mot).numberOfLines).toBe(1);
+    ['Séjour', piece, 2],
+    ['Touchez un meuble pour l’ajouter', choisis, 1],
+    ['Point lumineux DCL', spot, 2],
+  ])('« %s » se lit en entier quand il est agrandi', (mot, barre, lignes) => {
+    // Deux lignes depuis le 02/01/2027 : un nom long ne se coupe plus (voir `nomsdesfiches`).
+    expect(texte(monter(barre), mot).numberOfLines).toBe(lignes);
     expect(texte(monter(barre, 2), mot).numberOfLines).toBeUndefined();
   });
 });

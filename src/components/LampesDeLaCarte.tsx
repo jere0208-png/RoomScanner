@@ -63,7 +63,7 @@ function BarreSurLaTable({ luminaire, largeur, hauteur }: { luminaire: Luminaire
         <Rect x={largeur * 0.03} y={table} width={largeur * 0.94} height={3} rx={1} fill={BOIS} />
       </Svg>
       <View style={{ position: 'absolute', left: marge, top: 0 }}>
-        <VignetteLuminaire luminaire={luminaire} largeur={long} hauteur={Math.round(barre + 2)} deFace />
+        <VignetteLuminaire luminaire={luminaire} largeur={long} hauteur={Math.round(barre + 2)} deFace caseClaire />
       </View>
       <View style={{ position: 'absolute', left: marge, right: marge, top: barre - 1, height: 2.5, borderRadius: 1, backgroundColor: '#FFE7B0' }} />
     </View>
@@ -79,7 +79,7 @@ export const LampesDeLaCarte = React.memo(function LampesDeLaCarte({ points, lar
       {lampes.map((l) => (
         // Une case chacune : l'une au-dessus de l'autre, deux suspensions se lisaient comme un seul objet.
         <View key={l.modele} style={{ padding: 4, borderRadius: radius.md, backgroundColor: luminance(c.bg) < 0.3 ? CASE_DU_SOIR : c.surface }}>
-          {pendUneBarre(l) ? <BarreSurLaTable luminaire={l} largeur={largeur - 8} hauteur={h - 8} /> : <VignetteLuminaire luminaire={l} largeur={largeur - 8} hauteur={h - 8} />}
+          {pendUneBarre(l) ? <BarreSurLaTable luminaire={l} largeur={largeur - 8} hauteur={h - 8} /> : <VignetteLuminaire luminaire={l} largeur={largeur - 8} hauteur={h - 8} caseClaire />}
         </View>
       ))}
     </View>

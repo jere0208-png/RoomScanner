@@ -111,7 +111,7 @@ const ROOM_FR: Record<RoomKind, string> = {
   bathroom: 'Salle de bains',
   wc: 'WC',
   bedroom: 'Chambre',
-  living: 'Salon',
+  living: 'Séjour',
   dining: 'Salle à manger',
   sejourCuisine: 'Séjour-cuisine',
   cellier: 'Cellier',
@@ -279,7 +279,6 @@ export function roomKindLabel(kind: RoomKind): string {
  */
 export const ROOM_NAME_CHOICES: string[] = [
   'Séjour',
-  'Salon',
   'Salle à manger',
   // Le studio : une pièce qui est tout à la fois (revue « Hugo »).
   'Pièce principale',

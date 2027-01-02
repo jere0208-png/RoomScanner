@@ -34,10 +34,13 @@ Tenu par les agents (voir `.claude/skills/tour-qualite`). Une ligne par sujet. D
 - SEIZE ARTICLES, 12 à 418 triangles, 1 à 4 lots : `modelesFinitions3d.ts` (un registre, `MODELES_FINITIONS`). Le T3 de la visite est identique à l'octet.
 - LA TÊTE DE LIT ET LA CRÉDENCE N'ENTRENT PAS EN PLUS : posées dans une pièce qui a un lit ou une cuisine, elles deviennent un choix du meuble (`Tete`, `Credence`), à sa largeur, et le suivent. Seules sur un mur sinon (`aHabiller`, `compagnons.ts`).
 - LA SALLE D'EAU SE TIENT : rideau à la largeur du bain, paroi sur son bord, tapis devant ; bouger le bain les emmène (`sesCompagnons`). Un seul « Annuler ».
+- ET SE RASSOIT (`tour8/compagnons-justes`, 02/01/2027) : la douche garnie se pose comme nue (ses compagnons ne sont ni des voisins ni des murs pour elle), puis chacun s'assoit du bon côté ; un mur, une porte ou un meuble le fait changer de côté, la place revenue il y retourne (mémoire de séance) ; sans place, il reste au moins mauvais endroit et un mot le dit. Retirée, elle les emmène ; remplacée par autre chose qu'un bain, aussi. Le rideau pend au-dessus du tapis : il ne compte pas comme un meuble qui prend sa place. Épreuve à tenir : `compagnonsjustes` (`GRAINES=800` en local).
+- UNE COTE CHOISIE À LA MAIN RESTE : couchage, style de tête, modèle, nombre de planches ne la changent plus. La télé, elle, suit sa diagonale.
 - LA TABLE SE MET à autant de couverts qu'elle en tient, autour de ce qui y est déjà ; coussins sur le canapé ou le lit, plaid au bout.
 - PLACARD : il s'ouvre sur toute sa largeur (`portesDuPlacard`), ne mure pas une porte, et on ne passe pas par lui. Sur un mur montré du doigt, il peut encore prendre une porte.
 - Un symbole neuf se trace au rapport largeur sur profondeur : le plan compte en pixels, le PDF en mètres (épreuve dans `dixmanques`).
-- RESTE : la crédence choisie ne se voit qu'en 3D, ni face au mur ni au PDF (celle d'office non plus) ; sans angle libre, l'étagère d'angle va contre un mur ; un plaid jeté, en drapé, demanderait une nappe.
+- FAIT (`tour8/design-net-2`) : la crédence, d'office ou choisie, se voit aussi face au mur et au PDF (`credenceDeFace`, mêmes panneaux que la 3D au centimètre).
+- RESTE : sans angle libre, l'étagère d'angle va contre un mur ; un plaid jeté, en drapé, demanderait une nappe.
 
 ## Le 3D de chaque élément (`tour8/design-3d`, 01/01/2027)
 
@@ -86,15 +89,17 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 
 ## Tour en cours
 
-### Où reprendre (01/01/2027, 23 h 20 UTC)
+### Où reprendre (02/01/2027, 07 h UTC)
 - **Dernière version envoyée au patron** : 657518d, exécution 53223535870, artefact 18436987289 (vérification verte, superviseur fonction d'accord ; superviseur design REFUSE pour la publication : lumière à travers la façade, pastille sous la croix, noms coupés au mur, cote qui perce un mur). Publiée sur main : 6317dcd.
-- **`tour8/ensemble` a en plus** : troisième lot de modèles 3D, scan pièce par pièce (jugé).
-- **Au travail** : `tour8/design-net` (ce que le design refuse) ; `tour8/creer-juste` et `tour8/creer-facile` (dix défauts d'un débutant qui crée deux logements) ; `tour8/verre` (salle d'eau) ; `tour8/scan-sans-trou`.
-- **Ensuite** : dix manques du catalogue (crédence, paroi ou rideau de douche, tapis de bain, porte-serviettes et porte-papier, tête de lit, claustra ou paravent, table pliante, étagère d'angle, paniers et boîtes, tuiles de pièce Balcon et Placard).
+- **`tour8/ensemble` a en plus** : troisième lot 3D, salle d'eau et verre, scan pièce par pièce (jugé, réserve sur le placard), création de logement, seize articles et tuiles Placard et Balcon, documents exportés, compagnons (rideau, paroi, tapis, tête de lit, crédence), noms entiers, votes 76 à 87.
+- **3e64ae1 REFUSÉ** par compréhension (tuiles Balcon et Placard mal collées), design (nom coupé), fonction (compagnons). Corrigé sauf les tuiles : `tour8/tuiles-justes`, avec facadealignee et piecesenfoncees encore rouges.
+- **Au travail** : `tour8/tuiles-justes` ; juge du scan sur `tour8/scan-placard` (à réunir s'il accepte).
+- **Ensuite** : rejuger par les cinq superviseurs, donner le lien ; baignoire mise à la place d'une douche qui mord le WC de 7 cm ; « + Meuble sur mesure » énorme aux gros caractères ; faïence qui ne luit pas ; miroir qui montre une fenêtre absente ; soir trop proche du jour.
 - **Avant main** : suite verte et les cinq superviseurs d'accord sur le MÊME état.
-- **Votes 54 à 75 tranchés.** 72 : « Visez la porte de la pièce d'avant ». 73 à 75 : l'existant reste.
-- **À voter** : trait tracé à quelques cm d'un mur ; copie d'un gros meuble dans une pièce pleine ; « tv » ; les quatre règles du doigt ; « Ajouter un meuble » en carte flottante.
-- **À faire** : « Hauteur » sur un mur plein ; lâcher d'un coin et ouverture du catalogue (vitesse) ; « menuiseries » dans l'aperçu et le PDF ; yeux neufs ; noms des meubles au DXF et au tableur.
+- **Votes 54 à 87 tranchés** ; 76 à 87 codés ou inchangés.
+- **Votes 77 à 87 livrés** : voir « Huit choix votés » plus bas.
+- **À voter** : 2 cm de trop après « Cotes » ; meuble qui s'écarte d'une porte ; copie d'une douche garnie ; tapis de bain écarté ; longueur totale d'un mur coupé en deux.
+- **À faire** : « Hauteur » sur un mur plein ; lâcher d'un coin et ouverture du catalogue (vitesse) ; yeux neufs.
 - **Réservé au patron** : joindre le plan d'avant réparation aux diagnostics ? (rien de plus n'est envoyé en attendant) ; compte, prix, essai gratuit, serveur, publication.
 - **LA NORME NE S'IMPOSE PLUS APRÈS UN SCAN** (demande du patron, 31/12) : un scan ne pose aucune prise, ne compte aucun manque et ne demande rien. Ne pas y revenir. `RETOURS_LUS` (tracer, coulissants) et `COFFRES_LUS.poser` restent éteints.
 - Ne jamais réunir : `essai/*`, `captures-*`, `sauvegarde/*`, `*-temoin*`, `tour8/contre-eclairage`, `tour/lidar-mesures`, `tour/lidar-essais`, `tour/lidar-bancs`, `tour/refend-epais`, `tour/doublage`, `tour8/candidate`, `tour8/cuisine-vraie-2`, `tour8/mur-doute`, `tour8/recalage`, `tour8/coffre-du-mur`.
@@ -102,8 +107,23 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
 ### Créer juste, où reprendre (`tour8/creer-juste`, 02/01/2027)
 - **Fait** : une coordonnée devient une clé par `cleDuNombre`/`cleDuCoin` seulement (un zéro négatif ouvrait le contour) ; un balcon en est un dès sa création (`habillerLesBalcons`) ; un meuble qui ne tient pas n'est pas posé, et l'app le dit (`placeQuiReste`) ; lâché à moins de 25 cm d'un mur, il lui tourne le dos (`capAuLacher`) ; ce qui tient à un mur le suit dans tous les gestes (`geometry/suivreLeMur`), et le balcon recule avec la façade.
 - **Leçon** : une épreuve rouge parce que l'ancien code n'a pas la fonction, ou qui ne bouge rien, ne prouve rien. Lire le message, pas la couleur.
-- **À voter** : entre deux pièces du logement, une longueur de mur tapée déplace la cloison et la voisine cède (épreuves `refendaligne`, `mursuperpose`), alors que « Cotes » pousse la voisine. Le bout d'une cloison tracé hors des façades reste dehors.
-- **Reste** : graine 417, « surface/retirerUnRetour » et deux murs à 2 cm après « Cotes » rétréci de 2 cm ; graine 31337, une baie hors de son mur et un mur de 5 mm après une longueur tapée (la cote prime) ; une porte qui vient avec son mur devant un meuble qui n'a pas bougé ; des livres glissés sous une étagère murale tombent au sol.
+- **Tranché (80)** : une longueur tapée pousse la voisine, comme « Cotes ». **À voter** : le bout d'une cloison tracé hors des façades reste dehors.
+- **Reste** : réglé, voir « Hasard net » ci-dessous.
+
+### Huit choix votés, où reprendre (`tour8/votes-76-87`, 02/01/2027)
+- **80, longueur tapée** (`pousserLaLigne`, `scanStore`) : toute la ligne du refend avance, tout ce qui est au-delà part d'un bloc ; sinon pièce par pièce comme « Cotes » ; sinon l'ancienne règle, et l'app nomme la pièce qui cède. Jamais poussé : un plan de biais, une pièce enveloppée par une autre (studio), une pièce tenue par un passage.
+- **77** (`prolongerCeluiDessous`) : le mur libre posé sur un refend disparaît, le refend s'allonge. À dix centimètres, c'est un doublage : il reste. Là où une cloison arrive de l'autre côté, le mur reste en deux tronçons (un seul rendait les surfaces fausses), et l'app dit « 4,50 m en tout : une cloison coupe ce mur en deux. »
+- **78** : il ne manquait que les plans sans pièce nommée. **84** : une tête de lit déjà posée sans réglage passe aussi au bois.
+- **83** : un texte neuf qui dit « salon » fait rougir `sejourpartout` ; les clés de code (`'salon'`) restent.
+- **Leçon** : deux pièces décollées le temps d'un pas gardent chacune une face figée (`faceTenue`) : la surface perd sept centimètres sur un côté sans qu'aucun mur n'ait bougé. Comparer les surfaces, pas seulement les murs.
+- **À voter** : le mur coupé en deux doit-il afficher sa longueur totale ?
+
+### Hasard net, où reprendre (`tour8/hasard-net`, 02/01/2027)
+- **Fait** : un mur écrasé à moins d'un centimètre s'en va et son coin se ferme au bout de la cote tapée (`coinsDesEcrases`) ; un côté de pièce tiré de moins d'un centimètre n'a rien tiré ; la baie qui n'a plus de mur assez long se rabote au sien ; la cloison libre dont un bout touche le contour ne retire rien à la surface, le poteau collé au mur retire son tour (`massifsDedans`) ; l'appareil du bout de la face dehors revient au bord quand le mur d'angle part ; une pièce neuve ne se pose plus dans une pièce qui a perdu un mur.
+- **Fait aussi** : lâché sur une étagère murale pleine ou trop haute, l'objet reste sur son meuble et l'app dit pourquoi ; le meuble devant qui une porte arrive avec son mur se décale d'un pas (jamais s'il est fixe, verrouillé ou à sa tablée).
+- **Leçon** : un point posé pile sur un contour tombe dedans ou dehors selon l'arrondi. Trancher le bord avant de demander « dedans ? ».
+- **Essayé** : graines 417, 31337, 2027, 58, 90210, 7777, 161803 et 4242, 60 suites par plan, vertes.
+- **À voter** : « Cotes » rétrécit de 2 cm une pièce dont les voisines sont retenues. Aujourd'hui : chacune garde ses cotes, deux murs à 2 cm l'un de l'autre (le banc l'admet pour cette action seule). Sinon : la cloison bouge, et la voisine gagne 2 cm.
 
 ### Cotes et pièces voisines, où reprendre (`tour8/accroche-juste`, 01/01/2027)
 - **Fait** : une cote tapée est tenue, les pièces voisines gardent les leurs (`src/geometry/retailler.ts`, épreuves `piecealacotevoulue`). Toute règle du magasin se vérifie sur la suite COMPLÈTE : une liste de voisins choisie par nom de fichier a laissé passer `refairelescan`.
@@ -117,6 +137,13 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
   7. Plan provisoire : ni le DXF ni la page de garde du PDF ne le disent ; sur la feuille, les cotes de deux pièces voisines peuvent se chevaucher. « Refaire cette pièce » reste au singulier pour plusieurs pièces.
   8. Rien de tout cela n'a tourné sur un vrai iPhone.
 
+### Documents clairs, où reprendre (`tour8/exports-clairs`, 02/01/2027)
+- **Fait** (épreuve `exportsclairs`) : noms des meubles au DXF (calque `ECHOPLAN-MEUBLES-NOMS`) et au tableur (« MEUBLES », du niveau affiché) ; « portes et fenêtres » partout au dossier ; `aDeuxVantaux` ne croit plus un `vantaux: 2` resté sur une porte qui glisse de moins de 1,05 m ; murs de face : nom entier, plus petit puis debout, baie étroite sur deux lignes ; WC : nom entre ses murs au PDF, cotes séparées au DXF ; un L ne s'écrit plus « 6,10 × 5,00 m ».
+- **Deux étages, mêmes noms** : tout ce qui parle de la maison entière passe par `nomsDansLaMaison` (« Chambre (R+1) ») ; avant, la « Chambre » du haut devenait « Chambre 2 », le nom d'une autre.
+- **Méthode** : DXF relu par `ezdxf` et dessiné, hors du dépôt ; PDF en images, avant et après, sur une copie figée des sources (le banc se rebâtit quand elles changent).
+- **Reste** : au plan d'un WC, les numéros 13 et 14 touchent les cotes de la porte ; une porte d'entrée s'appelle « Porte » sur son mur de face, « Porte d'entrée » au tableau ; au DXF, un petit meuble barré par une cote n'a pas de nom.
+- **À voter** : « cour. 100 m » écrit « couronne de 100 m » ; lampes dans la légende du PDF simple.
+
 ### Exports, où reprendre (`tour8/exports-3`, 31/12/2026)
 - **Fait et vu en image** : page de garde ; unifilaire sur plusieurs feuilles ; gaines par niveau ; métré et menuiseries réunis si le logement est petit ; légende commune des élévations par deux ; grand plan en ensemble et zones (1:50 ou 1:75), gaines et tirage compris ; DXF en pièce étroite ; titre et m² sur l'image 3D. Épreuve : `exportsrestes`.
 - **Images regardées en grand** : l'exemple et le même « chargé » (la proposition d'éclairage la plus fournie de chaque pièce, volets, nord, note, mesure), en dossier d'électricien : plan, métré, unifilaire, gaines, toutes les élévations, liste du matériel, DXF, images. PDF clair du plan chargé et de la maison à étage aussi. Pas encore : dossier d'électricien de la maison, trente pièces après la dernière réunion.
@@ -125,7 +152,7 @@ Reste à faire : plantes plus fournies, chaise coque aux bords facettés, chemin
   2. Plan des gaines : retirer les cotes des lampes et les mesures (déjà au plan coté) ; le plan passerait au 1:50 avec le tirage à part.
   3. Plan coté : « ×3 », « FO », « ×3 » l'un sur l'autre au-dessus du four ; « ×2 » sur un spot de la chambre.
   4. DXF chargé : « Point lumineux DCL » et « Spot encastré » écrits à chaque lampe, sur le nom du séjour et sur les points ; « Bureau », « Entrée » encore serrés, « Interrupteur » de l'entrée dans le mur.
-  5. Murs de face : meubles étroits sans nom, ou coupés (« Réfrigér… », « Table… ») : réduire le corps, puis écrire debout. Le symbole tombe sous sa ligne de hauteur ; ronds blancs visibles sur le mur teinté.
+  5. Murs de face : le symbole tombe sous sa ligne de hauteur ; ronds blancs visibles sur le mur teinté.
   6. Repères « C10 » à « C12 » plus larges que leur losange. « VMC — » sans pièce à l'unifilaire.
   7. L'exemple (8,48 × 6,48 m) sort au 1:75 dans une feuille à moitié vide ; la maison, de même taille, est tournée et sort au 1:50. Comprendre pourquoi l'un tourne et pas l'autre.
   8. Image du plan en 2D : ni titre, ni note entière (coupée au bord) ; la 3D, elle, a son titre.
@@ -169,7 +196,7 @@ Restes connus du tour 1 :
   - Toucher une porte pose sur le mur percé, sans choisir le trumeau le plus proche du doigt. Viser un mur avec VoiceOver n'est pas possible.
 
 - Piste : une commode de 80 à 102 cm côté chambre, sur un mur rattaché à la cuisine, compte comme plan de travail (`roomOf(wall)`, aussi dans `WallElevation.tsx` ~807 et `scanStore.ts` ~8194).
-- Pistes pour un prochain tour : une longueur tapée au-delà de la jonction suivante (4,50 sur le refend de l'exemple) laisse des murs superposés, la refuser ou l'expliquer ; allonger `bureau-est` à 2,20 fait perdre au bureau son contour exact (5,72 m² affichés pour 5,39).
+- Pistes pour un prochain tour : (réglé, choix 77 et 80 : 4,50 sur le refend de l'exemple) ; allonger `bureau-est` à 2,20 fait perdre au bureau son contour exact (5,72 m² affichés pour 5,39).
 - Piste non vérifiée : à l'accueil, une carte de plan ne se supprime sans doute pas avec VoiceOver (`CartePlan`, l'action existe dans la bibliothèque).
 - Pistes, suite : un lit 1,46 × 1,99 lâché dans le bureau de l'exemple s'y pose en dépassant de 26 cm (`fitsInRoom` l'accepte tourné, `lacherUnMeuble` ne le tourne pas). (« Dimensio… » coupé à 390 : écart du banc.)
 
@@ -277,8 +304,6 @@ Quatre votes sans se voir (compréhension, design, fonction, modernité) ; trois
   - « Ajouter un mur » : un mur et un plus. « Scanner un étage de plus » : la flèche double. « Modifier » une prise : le crayon. « Couleur » d'une porte : le pinceau. Un étage qui existe : la maison sans plus. Jamais « pièce(s) ».
   - **À faire, retenu, rien de codé** :
     - « Tracer des murs » se lit « gomme » (trois voix sur trois). Dessin prêt, à voter : un angle de mur et un crayon. `M3.8 2.5H20.2A1.3 1.3 0 0 1 21.5 3.8V5.7A1.3 1.3 0 0 1 20.2 7H7V20.2A1.3 1.3 0 0 1 5.7 21.5H3.8A1.3 1.3 0 0 1 2.5 20.2V3.8A1.3 1.3 0 0 1 3.8 2.5ZM17.4 10.6 20.9 14.1 14.3 20.7 9.9 21.6 10.8 17.2ZM18.4 9.6 19 9A2.47 2.47 0 0 1 22.5 12.5L21.9 13.1Z`
-    - DXF : le nom de chaque meuble sur un calque à part (`ECHOPLAN-MEUBLES-NOMS`), écrit en dernier dans `buildDxf`, le long du meuble et dedans, plus petit s'il le faut, jamais sur un texte (`ecrits`) ni une cote (`traits`) ; sans place, rien. Passer `avecSonNom(objects, solDesMurs(walls), rooms)` depuis `ResultScreen`. Le symbole des meubles reconnus y est déjà.
-    - Tableur : section « MEUBLES » après le métré, même sans le mode Électricité (`buildMetreCsv`) : pièce, meuble, largeur, profondeur, hauteur, hauteur du dessous. Ni prix ni liste d'achats. Pas de section quand il n'y a aucun meuble.
     - « Fiche de la pièce » et « Cette pièce seulement » portent encore la maison avec un plus.
 - **Déjà faits** : caméra gardée d'une pièce à l'autre ; phrase du bas de l'accueil ; scan interrompu annoncé ; meubles posés à la suite.
 - **Défaut, à traiter à part** : assemblage refusé par l'iPhone, la copie de secours garde tous les passages du même repère, la fin normale n'en garde qu'un (`RoomScanManager.swift`, `livrerSiPret`). Simulation d'abord, essai iPhone ensuite.

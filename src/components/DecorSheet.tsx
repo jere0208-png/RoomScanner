@@ -16,6 +16,7 @@ import Svg, { Path } from 'react-native-svg';
 import type { ObjectData } from 'react-native-room-scan';
 import { EnTeteTirable, SheetShell } from './Sheet';
 import { titreDeFenetre } from './EnTeteFenetre';
+import { largeurDuMot } from '../ui/feuilleDuPlan';
 import { haptic } from '../ui/haptic';
 import { nomEnClair } from '../ui/nomDuPlan';
 import { SOLAIRES } from '../ui/solaires';
@@ -493,6 +494,15 @@ export function DecorSheet({
   const hauteurApercu = Math.round(
     hauteurEcran < 700 ? Math.max(150, hauteurEcran * 0.22) : Math.min(320, Math.max(180, hauteurEcran * 0.29)),
   );
+  /*
+    LA PHRASE AU-DESSUS DE LA PIÈCE, PAS DESSUS — superviseur design, 02/01/2027 :
+    en tournant, le coin du mur touchait « Touchez un mur… ». Elle prend le blanc
+    sous les pièces, la maquette garde sa place ; en gros caractères, elle a deux
+    lignes, et la maquette descend d'autant.
+  */
+  const corpsDuMot = CORPS_DU_MOT * Math.min(Math.max(1, fontScale), 1.3);
+  const deuxLignes = largeurDuMot(TOUCHEZ_UN_MUR) * corpsDuMot > largeurEcran - 2 * BORD - 2 * COTE_DU_MOT;
+  const hautDeLaPiece = BLANC_DE_LA_PHRASE + Math.ceil(((deuxLignes ? 2 : 1) * corpsDuMot - CORPS_DU_MOT) * 1.25);
   const repos = useRef(0);
   /*
     PARTAGER LA PIÈCE DÉCORÉE — revue « découvreurs » : « la vue de la pièce
@@ -1150,7 +1160,7 @@ export function DecorSheet({
 
           {visible && piece ? (
             <View
-              style={[s.apercu, { height: hauteurApercu }, capturant && s.apercuPhoto]}
+              style={[s.apercu, { height: BLANC_DE_LA_PHRASE + hauteurApercu }, capturant && s.apercuPhoto]}
               onLayout={(e) => (largeurApercu.current = e.nativeEvent.layout.width)}>
               {/*
                 LE CADRE DE LA PHOTO — le même arbre que l'aperçu, pour que la
@@ -1174,10 +1184,12 @@ export function DecorSheet({
                       ]
                     : StyleSheet.absoluteFill
                 }>
-                <PieceTournante pieceId={piece.id} niveau={niveauDe(piece)} repos={repos} photo={!!capturant} arretee={!!mur} calme={onglet === 'murs'} versLui={versLeMur} soir={auSoir} avant={montreAvant ? ouverture.current : null}
-                  onAppui={chercherMur && appuiSurLApercu}
-                  surCouche={mur && onglet === 'murs' && !capturant && !montreAvant ? (v) => <ContourDuMur face={mur.face} vue={v} /> : undefined}
-                />
+                <View style={[StyleSheet.absoluteFill, !capturant && { top: hautDeLaPiece }]} testID="piece-a-decorer">
+                  <PieceTournante pieceId={piece.id} niveau={niveauDe(piece)} repos={repos} photo={!!capturant} arretee={!!mur} calme={onglet === 'murs'} versLui={versLeMur} soir={auSoir} avant={montreAvant ? ouverture.current : null}
+                    onAppui={chercherMur && appuiSurLApercu}
+                    surCouche={mur && onglet === 'murs' && !capturant && !montreAvant ? (v) => <ContourDuMur face={mur.face} vue={v} /> : undefined}
+                  />
+                </View>
                 {chercherMur && !capturant && !(mur && onglet === 'murs') && (onglet === 'murs' || onMur) ? (
                   <View style={s.motDuMur} pointerEvents="none">
                     <Text style={s.motDuMurTexte} numberOfLines={2} maxFontSizeMultiplier={1.3}>{onglet === 'murs' ? MUR_A_PEINDRE : TOUCHEZ_UN_MUR}</Text>
@@ -1575,6 +1587,10 @@ export function DecorSheet({
 
 /** La marge de la feuille (`Sheet`), que les rangées défilantes traversent. */
 const BORD = 18;
+/** « Touchez un mur… » : son corps, ce qu'elle laisse de chaque côté, et le blanc qu'elle prend au-dessus de la maquette. */
+const CORPS_DU_MOT = 13;
+const COTE_DU_MOT = 12;
+const BLANC_DE_LA_PHRASE = 8;
 /** Une ampoule, pour la tuile « Lampes ». */
 const AMPOULE = 'M9 21h6v-1.5H9V21Zm3-19a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Z';
 /** La part de chaque tuile, d'après la longueur de son mot. */
@@ -1625,12 +1641,12 @@ const getStyles = themedStyles((c: Palette) =>
     puceTextePris: { color: c.surface },
     apercu: {
       flexShrink: 0,
-      marginTop: 8,
       borderRadius: radius.lg,
       overflow: 'hidden',
-      backgroundColor: c.surfaceSunken,
+      // Le fond de la maquette : la phrase se pose au-dessus d'elle sans bande grise.
+      backgroundColor: c.surface,
     },
-    motDuMur: { position: 'absolute', left: 12, right: 12, top: 8, alignItems: 'center' },
+    motDuMur: { position: 'absolute', left: COTE_DU_MOT, right: COTE_DU_MOT, top: 4, alignItems: 'center' },
     /* Ce qui se touche par-dessus la pièce. */
     surLaPiece: {
       position: 'absolute', minWidth: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surfaceVoile,
@@ -1641,7 +1657,7 @@ const getStyles = themedStyles((c: Palette) =>
     avant: { left: 8, bottom: 8, paddingHorizontal: 12 },
     soir: { right: 8, bottom: 8 },
     poserIci: { bottom: 8, alignSelf: 'center', paddingHorizontal: 14 },
-    motDuMurTexte: { color: c.inkSoft, fontSize: 13, fontWeight: '600', textAlign: 'center' },
+    motDuMurTexte: { color: c.inkSoft, fontSize: CORPS_DU_MOT, fontWeight: '600', textAlign: 'center' },
     // Le temps de la photo, le cadre déborde de l'aperçu, par-dessus les tuiles.
     apercuPhoto: { overflow: 'visible', zIndex: 10 },
     cadrePhoto: {

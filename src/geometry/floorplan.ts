@@ -2955,7 +2955,20 @@ function massifsDedans(part: PieceSansNom, libres: WallSeg[]): WallSeg[] {
   if (libres.length === 0 || !s || s.pts.length < 3) return [];
   const contour = s.nu ?? s.pts;
   const niveau = part.walls[0] ? niveauDe(part.walls[0]) : NIVEAU_RDC;
-  return libres.filter((w) => niveauDe(w) === niveau && dansLeContour(w.a, contour) && dansLeContour(w.b, contour));
+  /*
+    UN BOUT SUR LE BORD N'EST PAS DEDANS. Le calcul d'un point posé pile sur le contour
+    tombait d'un côté ou de l'autre selon le sens du mur et l'angle du plan : la même
+    cloison, accrochée à la façade du haut, retirait 0,28 m² ; à celle du bas, rien.
+    Retirer la moitié d'une cloison entre deux pièces réunies faisait perdre 0,33 m².
+    Accrochée au mur, elle ne retire rien, comme celle que la pièce compte parmi ses murs.
+    Le poteau collé au mur, lui, se retire par son tour, comme au milieu de la pièce.
+  */
+  const auBord = (p: Pt) => contour.some((a, i) => pointOnSeg(p, a, contour[(i + 1) % contour.length]).dist < 1e-3);
+  const dedans = libres.filter((w) => niveauDe(w) === niveau && [w.a, w.b].every((p) => dansLeContour(p, contour) || auBord(p)));
+  const accroches = new Set(dedans.filter((w) => auBord(w.a) || auBord(w.b)));
+  if (accroches.size === 0) return dedans;
+  const poteaux = new Set(groupesRelies(dedans).filter((g) => g.length >= 4 && closedLoop(g)).flat());
+  return dedans.filter((w) => !accroches.has(w) || poteaux.has(w));
 }
 
 /** La surface de la pièce, moins le sol que ses massifs couvrent. */
@@ -8850,6 +8863,22 @@ export function abregerNiveau(n: number): string {
   if (n === -1) return 'SS';
   if (n < -1) return `SS${-n}`;
   return `R+${n}`;
+}
+
+/**
+ * LE NOM D'UNE PIÈCE QUAND ON PARLE DE TOUTE LA MAISON — le tableau dessert
+ * tous les étages : la « Chambre » du haut y devenait « Chambre 2 », le nom
+ * d'une autre pièce du bas, et sa « Chambre 2 » devenait « Chambre 2 2 ».
+ * Un nom porté à deux étages dit le sien ; les autres restent nus.
+ */
+export function nomsDansLaMaison(rooms: readonly { id: string; name?: string; niveau?: number }[]): Map<string, string> {
+  return new Map(
+    rooms.map((r) => {
+      const nom = r.name ?? '';
+      const ailleurs = nom !== '' && rooms.some((x) => x.name === nom && niveauDe(x) !== niveauDe(r));
+      return [r.id, ailleurs ? `${nom} (${abregerNiveau(niveauDe(r))})` : nom];
+    }),
+  );
 }
 
 /** Les abréviations d'usage sur un plan de logement. */

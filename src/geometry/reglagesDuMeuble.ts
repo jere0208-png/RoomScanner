@@ -8,7 +8,7 @@ import { catalogItem } from './catalogue';
 import { BOIS, HOUSSES, METAUX, PLATEAUX } from './matieresAuChoix';
 import { LINGE_DE_LIT } from './modeles3d';
 import { POTS, SUJETS, type Sujet } from './modelesDeco3d';
-import { CREDENCES, CREDENCES_AU_MUR, TETES_DE_LIT, teteEnBois } from './modelesFinitions3d';
+import { CREDENCES, CREDENCES_AU_MUR, TETES_DE_LIT, TETE_D_OFFICE, teteEnBois, teteSeule } from './modelesFinitions3d';
 import {
   BORNES_ETAGERE,
   PLANCHES,
@@ -129,7 +129,7 @@ const MATIERES: [RegExp, string, string, Choix[], string][] = [
   [/^tvpied$/, 'Pied', 'Pied', mots(['ecarte', 'Deux pieds'], ['central', 'Central']), 'ecarte'],
   [/^tv(pied|bras|cadre)?$/, 'BarreDeSon', 'Barre de son', mots(['non', 'Sans'], ['oui', 'Avec']), 'non'],
   // Ce qui finit une pièce.
-  [/^tetelit$/, 'Tete', 'Style', nus(TETES_DE_LIT.map((t) => ({ ...t, hex: '' }))), 'capitonnee'],
+  [/^tetelit$/, 'Tete', 'Style', nus(TETES_DE_LIT.map((t) => ({ ...t, hex: '' }))), TETE_D_OFFICE],
   [/^credence$/, 'Credence', 'Matière', nus(CREDENCES), 'carreaux'],
   [/^(tablepliante|etagereangle|claustra|paravent)$/, 'Bois', 'Bois', nus(BOIS), ''],
   [/^paravent$/, 'Motif', 'Panneaux', mots(['toile', 'Toile'], ['cannage', 'Cannage'], ['lattes', 'Persiennes']), 'toile'],
@@ -261,11 +261,11 @@ export function reglagesDuMeuble(o: MeubleARegler): Reglage[] {
   }
   for (const [r, cle, nom, choix, defaut] of MATIERES) {
     if (!r.test(m)) continue;
-    const v = precision(dits, cle) ?? defaut;
+    const v = cle === 'Tete' ? teteSeule(precision(dits, cle), precision(dits, 'Housse')) : precision(dits, cle) ?? defaut;
     liste.push({ sorte: 'choix', cle, nom, choix, valeur: choix.some((c) => c.valeur === v) ? v : null });
   }
   if (porteUneTete(o) || m === 'tetelit') {
-    const tete = precision(dits, 'Tete') ?? (m === 'tetelit' ? 'capitonnee' : undefined);
+    const tete = m === 'tetelit' ? teteSeule(precision(dits, 'Tete'), precision(dits, 'Housse')) : precision(dits, 'Tete');
     const deja = (cle: string) => liste.some((r) => r.cle === cle);
     if (teteEnBois(tete) && !deja('Bois')) liste.push({ sorte: 'choix', cle: 'Bois', nom: 'Bois de la tête', choix: nus(BOIS), valeur: precision(dits, 'Bois') ?? 'chene' });
     else if (tete && !teteEnBois(tete) && !deja('Housse')) liste.push({ sorte: 'choix', cle: 'Housse', nom: 'Revêtement de la tête', choix: nus(HOUSSES), valeur: precision(dits, 'Housse') ?? 'tissu' });
@@ -314,19 +314,27 @@ export function appliquerLeReglage(o: MeubleARegler, cle: string, valeur: string
       const height = avant ? Number(avant) / 1000 : o.height;
       return { ...meme, attributes: nu, height, dessous: 0 };
     }
-    const garde = avant ? attributes : avecPrecision(attributes, 'HautDOrigine', Math.round(o.height * 1000));
-    return { ...meme, attributes: avecPrecision(garde, cle, valeur), height: Math.max(o.height, TETE_HAUTE) };
+    // Il a déjà la sienne : un autre style garde la hauteur qu'on lui a choisie.
+    if (avant) return { ...meme, attributes: avecPrecision(attributes, cle, valeur) };
+    return { ...meme, attributes: avecPrecision(avecPrecision(attributes, 'HautDOrigine', Math.round(o.height * 1000)), cle, valeur), height: Math.max(o.height, TETE_HAUTE) };
   }
   if (cle === 'Modele') {
     const neuf = catalogItem(String(valeur));
-    return neuf ? { ...meme, modele: neuf.key, width: neuf.w, depth: neuf.d, height: neuf.h } : meme;
+    const vieux = catalogItem(o.modele ?? '');
+    if (!neuf) return meme;
+    // Une cote qu'on a changée à la main est un choix : seules celles du catalogue passent à celles du nouveau.
+    const choisie = (v: number, du: number | undefined, au: number) => (du !== undefined && !proche(v, du) ? v : au);
+    const tete = precision(attributes, 'Tete') ? avecSaTete(o, neuf.h) : null;
+    return { ...meme, modele: neuf.key, width: neuf.w, depth: choisie(o.depth, vieux?.d, neuf.d), height: tete?.height ?? choisie(o.height, vieux?.h, neuf.h), attributes: tete?.attributes ?? attributes };
   }
   if (cle === 'Taille') {
     const t = TAILLES.find(([r]) => r.test(m))?.[2].find((x) => x.nom === valeur);
     if (!t) return meme;
     const v = tourne(o, t);
     const height = v.h ?? o.height;
-    return { ...meme, width: au(v.w), depth: au(v.d ?? o.depth), height: au(height), dessous: au((o.height - height) / 2) };
+    // « 140 » dit une largeur : un lit qu'on a allongé à la main garde sa longueur.
+    const allonge = /^lit/.test(m) && ![catalogItem(o.modele ?? '')?.d, ...(TAILLES.find(([r]) => r.test(m))?.[2].map((x) => x.d) ?? [])].some((d) => d !== undefined && proche(d, o.depth));
+    return { ...meme, width: au(v.w), depth: au(allonge ? o.depth : v.d ?? o.depth), height: au(height), dessous: au((o.height - height) / 2) };
   }
   if (estUneEtagere(m)) {
     const avant = precisionsDe(o.modele, attributes);
@@ -345,13 +353,41 @@ export function appliquerLeReglage(o: MeubleARegler, cle: string, valeur: string
     if (cle === 'Profondeur') return haute(attributes, au(v));
     if (cle === 'Ecart') return haute(attributes, o.depth, v);
     if (cle === 'Epaisseur') return haute(avecPrecision(attributes, 'Epaisseur', Math.round(v * 1000)));
-    if (cle === 'Tablettes') return haute(avecPrecision(attributes, 'Tablettes', Number(valeur)));
+    if (cle === 'Tablettes') {
+      // À une seule planche il n'y a plus d'écart : on retient celui qu'on avait, pour la suivante.
+      const garde = Number(precision(attributes, 'Ecart')) / 1000;
+      const ecart = plan.ecart || garde || 0.28;
+      const autant = avecPrecision(avecPrecision(attributes, 'Tablettes', Number(valeur)), 'Ecart', Number(valeur) === 1 && (plan.ecart || garde) ? Math.round(ecart * 1000) : null);
+      return haute(autant, o.depth, ecart);
+    }
     if (cle === 'Support' || cle === 'Garniture') return haute(avecPrecision(attributes, cle, valeur));
   }
   return { ...meme, attributes: avecPrecision(attributes, cle, valeur), ...(o.teinte && couvre(m, cle) ? { sansTeinte: true } : {}) };
 }
 
+/**
+ * LA TÊTE CHOISIE PASSE AU LIT SUIVANT, à sa hauteur : un autre couchage la rabaissait
+ * de 1,15 m à 0,90. Un lit plus haut qu'elle, à baldaquin, garde la sienne.
+ */
+function avecSaTete(o: MeubleARegler, origine: number): { attributes: string[]; height: number } {
+  const avant = precision(o.attributes, 'HautDOrigine');
+  const attributes = avecPrecision(o.attributes, 'HautDOrigine', Math.round(origine * 1000));
+  // À la hauteur du lit qu'il remplace, personne ne l'a choisie.
+  const choisie = avant && proche(Number(avant) / 1000, o.height) ? TETE_HAUTE : o.height;
+  return { attributes, height: origine > TETE_HAUTE ? Math.max(origine, choisie) : choisie };
+}
+
+/** Un lit pour un autre : `item` garde la tête, son style, sa matière et sa hauteur. `null` : rien à garder. */
+export function teteQuiReste(o: MeubleARegler, item: { key: string; h: number }): { attributes: string[]; height: number } | null {
+  const tete = precision(o.attributes, 'Tete');
+  if (!tete || !porteUneTete(o) || !porteUneTete({ ...o, modele: item.key })) return null;
+  const sien = (modele: string | undefined, cle: string) => MATIERES.some(([r, c]) => c === cle && r.test(cleDe(modele)));
+  const gardees = (o.attributes ?? []).filter((a) => /^(Tete|HautDOrigine):/i.test(a) || (/^(Housse|Bois):/i.test(a) && !sien(o.modele, a.slice(0, a.indexOf(':'))) && !sien(item.key, a.slice(0, a.indexOf(':')))));
+  const r = avecSaTete({ ...o, attributes: gardees }, item.h);
+  return { attributes: [...sansLesChoix(o.attributes), ...r.attributes], height: r.height };
+}
+
 /** Les précisions qu'on a choisies pour un meuble : elles ne passent pas à celui qui le remplace. */
-const CHOISIES = new Set([...MATIERES.map(([, cle]) => cle), 'Metal', 'Tete', 'HautDOrigine', 'Tablettes', 'Epaisseur', 'Decor'].map((c) => c.toLowerCase()));
+const CHOISIES = new Set([...MATIERES.map(([, cle]) => cle), 'Metal', 'Tete', 'HautDOrigine', 'Tablettes', 'Epaisseur', 'Ecart', 'Decor'].map((c) => c.toLowerCase()));
 export const sansLesChoix = (attributs: readonly string[] | undefined): string[] =>
   (attributs ?? []).filter((a) => !CHOISIES.has(a.slice(0, a.indexOf(':')).toLowerCase()));
