@@ -25,7 +25,14 @@ import type { MesuresDuScan } from 'react-native-room-scan';
 import { lireLeProfil, type ProfilDessus } from '../src/geometry/coffreLidar';
 import { bilanDesReliefs, phrasesDesMesures } from '../src/geometry/reliefs';
 import { dernierScanAEnvoyer, usePannes } from '../src/ui/journalPannes';
+import { useScanStore } from '../src/store/scanStore';
 import { instantané } from '../src/diagnostic/envoi';
+
+/** Le plan ouvert est celui de ce scan : sans lui, le scan ne part pas. */
+const cestSonPlan = () => {
+  useScanStore.setState({ currentSaveId: 'ce-plan' });
+  usePannes.getState().lierLeScan(usePannes.getState().dernierScan!.quand, 'ce-plan');
+};
 
 const natif = (f: string) => readFileSync(join(__dirname, '../modules/react-native-room-scan/ios', f), 'utf8');
 /** Le corps d'une fonction, de son nom à l'accolade qui la ferme (deux espaces de retrait). */
@@ -239,6 +246,7 @@ describe('ce que l’app en dit', () => {
       vues: [{ vu: { x0: 0, x1: 1, y0: 0.13, y1: 1 }, lumiere: 0.42, file: 1.7 }],
     };
     usePannes.getState().noterScan({ secondes: 10 }, { ancres: 0 } as never, { ...m, photos }, { baies: 0, coffres: 0, ecartes: {} });
+    cestSonPlan();
     const parti = JSON.stringify(await instantané());
     // De quoi régler les seuils des photos sur de vrais scans, sans la photo.
     expect(parti).toContain('"filees":1');
@@ -269,6 +277,7 @@ describe('ce que l’app en dit', () => {
     const heure = jest.spyOn(Date, 'now').mockReturnValue(1798808049312);
     usePannes.getState().noterScan({ secondes: 10 }, undefined, { ...mesures(), reprises });
     heure.mockRestore();
+    cestSonPlan();
     expect(JSON.stringify(await instantané())).toContain('"saut":312');
     const seul = JSON.stringify(await instantané(true));
     expect(seul).not.toMatch(/reprises|retours|saut|:312\b/);
@@ -282,12 +291,13 @@ describe('ce que l’app en dit', () => {
       mesures(),
       { baies: 0, coffres: 0, ecartes: {} },
     );
+    cestSonPlan();
     const envoye = JSON.stringify(await instantané());
     expect(envoye).toContain('"ancresMax":24');
     expect(envoye).toContain('"plans":3');
     expect(envoye).not.toMatch(/plafond|m\.bin/);
     // Mais le fichier reste partageable depuis l'iPhone.
     expect(usePannes.getState().dernierScan?.maillage?.fichier).toBe('/docs/m.bin');
-    expect(JSON.stringify(dernierScanAEnvoyer())).not.toContain('m.bin');
+    expect(JSON.stringify(dernierScanAEnvoyer({ cle: 'ce-plan' }))).not.toContain('m.bin');
   });
 });

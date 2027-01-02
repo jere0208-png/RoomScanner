@@ -16,7 +16,7 @@
  * voit ce qui part. Le dossier joint porte les données du plan — pas ses
  * photos, pas les coordonnées de son client (`dossierDuDiagnostic`).
  */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '../components/Texte';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,7 +33,7 @@ import { COURRIEL_SUPPORT, envoyerUnDiagnostic, infosDeLApp } from '../native/su
 import { useScanStore } from '../store/scanStore';
 import { radius, shadowCard, useTheme, type Palette } from '../theme';
 import { astuce } from '../ui/astuce';
-import { dernierScanAEnvoyer, usePannes } from '../ui/journalPannes';
+import { dernierScanAEnvoyer, SANS_SCAN, usePannes, type PlanDuDiagnostic } from '../ui/journalPannes';
 import { hautsDuPlan } from '../ui/relevesBruts';
 import { ouverturesAEnvoyer } from '../ui/ouvertures3d';
 import { EnTetePage } from '../components/EnTetePage';
@@ -72,6 +72,12 @@ export function DiagnosticPlanScreen() {
         : null,
     [plan],
   );
+  /* Le scan ne part qu'avec son plan (voir `FilDuScan`) ; relu si l'app vient de s'ouvrir. */
+  const pourLeScan: PlanDuDiagnostic = { cle: id, createdAt: plan?.createdAt, cleDuReleve: plan?.cleDuReleve };
+  const avecScan = usePannes(() => dernierScanAEnvoyer(pourLeScan) !== null);
+  useEffect(() => {
+    if (!usePannes.getState().charge) usePannes.getState().charger().catch(() => {});
+  }, []);
   const [remarques, setRemarques] = useState<string[]>([]);
   const [commentaire, setCommentaire] = useState('');
   const [etat, setEtat] = useState<Etat>('pret');
@@ -105,17 +111,19 @@ export function DiagnosticPlanScreen() {
     setEtat('envoi');
     const contexte = await infosDeLApp();
     const fichier = fichierDuDiagnostic(plan.name);
+    if (!usePannes.getState().charge) await usePannes.getState().charger().catch(() => {});
     const pannes = usePannes.getState();
+    const dernierScan = dernierScanAEnvoyer(pourLeScan);
     const contenu = dossierDuDiagnostic({
       plan: plan as unknown as Record<string, unknown>,
       diag,
       remarques,
       commentaire,
       contexte,
-      journal: { incidents: pannes.incidents, dernierScan: dernierScanAEnvoyer(), ...ouverturesAEnvoyer() },
-      hautsDesMurs: await hautsDuPlan(plan),
+      journal: { incidents: pannes.incidents, dernierScan, ...(dernierScan ? {} : { sansScan: SANS_SCAN }), ...ouverturesAEnvoyer() },
+      hautsDesMurs: await hautsDuPlan(pourLeScan),
     });
-    const corps = rapportDuDiagnostic({ nom: plan.name, diag, remarques, commentaire, contexte, fichier });
+    const corps = rapportDuDiagnostic({ nom: plan.name, diag, remarques, commentaire, contexte, fichier, sansScan: dernierScan ? undefined : SANS_SCAN });
     const sortie = await envoyerUnDiagnostic(`Diagnostic EchoPlan — ${plan.name}`, corps, fichier, contenu);
     /*
       PARTI, ON REVIENT AU MENU — relevé du patron : « après l'envoi du mail
@@ -250,7 +258,8 @@ export function DiagnosticPlanScreen() {
 
         <Text style={s.note}>
           {`Le diagnostic part à ${COURRIEL_SUPPORT} depuis votre messagerie : vous le voyez avant de l’envoyer. ` +
-            'Il contient les données du plan (murs, pièces, meubles, appareillage), ce que le LiDAR a vu du haut des murs et du bord des choses, et les temps d’affichage de la 3D, sans vos photos ni les coordonnées de votre client.'}
+            `Il contient les données du plan (murs, pièces, meubles, appareillage), ${avecScan ? 'ce que le LiDAR a vu du haut des murs et du bord des choses, ' : ''}et les temps d’affichage de la 3D, sans vos photos ni les coordonnées de votre client.` +
+            (avecScan ? '' : ` ${SANS_SCAN}`)}
         </Text>
 
         {message[etat] ? (

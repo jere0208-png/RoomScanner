@@ -13,6 +13,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ScanResult } from 'react-native-room-scan';
 import type { HautARejouer } from '../geometry/hautDesMurs';
+import { scanEstDuPlan, type PlanDuDiagnostic } from './journalPannes';
 
 export type ModeDuReleve = 'scan' | 'etage' | 'complement';
 
@@ -62,8 +63,6 @@ async function lesPointsDe(quand: number): Promise<PointsDuScan | null> {
  * quelques dizaines de kilo-octets par mur, sans image.
  */
 const HAUTS = 'releve-hauts';
-/** Un plan neuf naît peu après la fin de son scan : pas plus de dix minutes. */
-const DU_MEME_SCAN = 600_000;
 
 /** `aretes` : ce que bave chaque arête vue, une à une (`aretesVues` du natif) ; le flou de tous ces murs en vient. */
 export interface HautsGardes { quand: number; hauts: HautARejouer[]; aretes?: number[][] }
@@ -77,10 +76,10 @@ export async function garderLesHauts(hauts: HautARejouer[], quand: number, arete
   }
 }
 
-export async function hautsDuPlan(plan: { createdAt: number; updatedAt: number }): Promise<HautsGardes | null> {
+export async function hautsDuPlan(plan: PlanDuDiagnostic): Promise<HautsGardes | null> {
   try {
     const lu = JSON.parse((await AsyncStorage.getItem(HAUTS)) ?? 'null') as HautsGardes | null;
-    return lu && plan.createdAt - lu.quand < DU_MEME_SCAN && lu.quand <= plan.updatedAt ? lu : null;
+    return lu && scanEstDuPlan(lu.quand, plan) ? lu : null;
   } catch {
     return null;
   }

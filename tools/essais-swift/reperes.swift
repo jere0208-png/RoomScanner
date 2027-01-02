@@ -521,6 +521,23 @@ func lesPassagesGardes() {
   verifier("origine : un saut entre deux images qui se suivent reste un saut", franc.raison == .saut && long.raison == .trou, "\(franc.enNombres()) \(long.enNombres())")
   verifier("origine : chaque trou a sa date et sa durée", marche.faits.first.map { $0.quoi == .trou && abs($0.a - 6.5) < 0.1 && $0.vaut == 5 } ?? false, "\(marche.faits)")
   verifier("origine : et de combien la place a changé pendant ce trou", (cache.faits.first { $0.quoi == .trou }?.cm ?? 0) >= 30 && (posee.faits.first { $0.quoi == .trou }?.cm ?? 99) <= 6, "\(cache.faits) \(posee.faits)")
+  /// L'origine perdue à trois secondes (un saut, ou ARKit qui se cherche une seconde), puis une demi-seconde sans image à sept.
+  func apresLeVerdict(_ seCherche: Bool) -> SuiteDuMonde {
+    var s = SuiteDuMonde(Regard(pivot(0.3, SIMD3(0, 1.4, 2)), t: 0))
+    for k in 1...300 {
+      let t = Double(k) / 30
+      if t > 7.001, t < 7.499 { continue }
+      let cherche = seCherche && t > 3 && t < 4
+      s.lire(cherche ? .relocalise : .normal, Regard(pivot(0.3, SIMD3(0.1 * Float(t) + (t > 3 ? 0.6 : 0), 1.4, 2)), t: t))
+    }
+    return s
+  }
+  for (seCherche, raison, faits) in [(false, SuiteDuMonde.Raison.saut, [SuiteDuMonde.Fait.saut, .trou]), (true, .zero, [.trou])] {
+    let s = apresLeVerdict(seCherche)
+    let bon = s.raison == raison && !s.doute && s.trou < 0.1 && s.duree > 9.9 && s.faits.map { $0.quoi } == faits
+    verifier("origine : perdue (\(raison.rawValue)), la suite du scan reste datée, et le verdict ne change plus",
+             bon && abs((s.faits.last?.a ?? 0) - 7.5) < 0.06 && (s.faits.last?.cm ?? 99) <= 6, "\(s.enNombres())")
+  }
   verifier("relance : on attend que la main se pose", !marcher(1, trou: 0).tranquille && marcher(0.1, trou: 0).tranquille)
   func suivre(_ e: [(FilDuRetour.Etat, Double)]) -> SuiteDuMonde.Raison? {
     func la(_ t: Double) -> Regard { Regard(pivot(0.3, SIMD3(1, 1.4, 2)), t: t) }

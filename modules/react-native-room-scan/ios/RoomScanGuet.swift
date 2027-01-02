@@ -24,7 +24,7 @@ final class GuetDuMonde {
     let t = DispatchSource.makeTimerSource(queue: file)
     t.schedule(deadline: .now() + 1.0 / 30, repeating: 1.0 / 30, leeway: .milliseconds(3))
     t.setEventHandler { [weak self, weak session] in
-      guard let self = self, let session = session, self.suite?.raison == nil else { return }
+      guard let self = self, let session = session else { return }
       let vu = Self.regard(session)
       self.suite?.lire(vu.etat, vu.regard)
       guard !dit, let s = self.suite, s.installe || s.raison != nil else { return }

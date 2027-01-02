@@ -72,6 +72,46 @@ export type DernierScan = EnergieDuScan & {
   attentePlan?: number;
 };
 
+/**
+ * À QUEL PLAN EST LE DERNIER SCAN — trouvé par le juge du scan (02/01/2027) : le
+ * diagnostic d'un plan emportait le dernier scan de l'iPhone, même fait pour un
+ * autre logement. Le fil suit le plan enregistré, copié ou rouvert ; il reste
+ * sur l'iPhone, rien de lui ne part.
+ */
+export interface FilDuScan {
+  /** Le scan dont on parle (`DernierScan.quand`). */
+  quand: number;
+  /** Les plans qui le portent (voir `cleDuPlanOuvert`). */
+  plans: string[];
+}
+const CLE_FIL = 'roomscanner.scan-du-plan.v1';
+
+/** Le plan dont on envoie le diagnostic. */
+export interface PlanDuDiagnostic {
+  cle: string | null;
+  createdAt?: number;
+  cleDuReleve?: string | null;
+}
+
+/** Le plan à l'écran : son entrée dans la bibliothèque, ou son relevé tant qu'il n'y est pas. */
+export const cleDuPlanOuvert = (s: { currentSaveId: string | null; cleDuReleve: string | null }): string | null =>
+  s.currentSaveId ?? (s.cleDuReleve ? `releve:${s.cleDuReleve}` : null);
+
+/** Un plan naît dans les secondes qui suivent la fin de son scan. */
+const NAIT_AVEC_SON_SCAN = 30_000;
+
+/** Ce scan-là a-t-il fait ce plan, ou une de ses pièces ? Dans le doute, non. */
+export function scanEstDuPlan(quand: number, plan: PlanDuDiagnostic): boolean {
+  const { filDuScan } = usePannes.getState();
+  if (filDuScan) return filDuScan.quand === quand && !!plan.cle && filDuScan.plans.includes(plan.cle);
+  // Un scan d'avant ce fil : seul le plan né à sa fin est sûrement le sien.
+  const apres = (plan.createdAt ?? 0) - quand;
+  return !!plan.cleDuReleve && apres >= 0 && apres < NAIT_AVEC_SON_SCAN;
+}
+
+/** Ce que dit un diagnostic parti sans les mesures d'un scan. */
+export const SANS_SCAN = 'Sans mesures de scan : l’iPhone ne garde que celles du dernier plan scanné.';
+
 /** Le maillage réduit à ses comptes : sa carte du plafond est une géométrie, elle reste au plan. */
 function sansGeometrie(m: MaillageReleve): MaillageReleve {
   const { ancres, faces, sommets, classe, fichier, octets } = m;
@@ -86,18 +126,19 @@ function sansGeometrie(m: MaillageReleve): MaillageReleve {
 }
 
 /**
- * Le même, prêt à quitter l'iPhone : sans le chemin du fichier, qui n'a de sens
+ * Le même, prêt à quitter l'iPhone avec CE plan ; d'un autre plan, `null` : sans le chemin du fichier, qui n'a de sens
  * qu'ici. `seul` : personne ne l'a demandé, c'est une panne qui se signale ; le
  * suivi d'ARKit au retour d'un appel reste alors sur l'iPhone.
  */
-export function dernierScanAEnvoyer(seul = false): DernierScan | null {
+export function dernierScanAEnvoyer(plan: PlanDuDiagnostic, seul = false): DernierScan | null {
   let d = usePannes.getState().dernierScan;
-  if (seul && d?.mesures?.reprises) {
+  if (!d || !scanEstDuPlan(d.quand, plan)) return null;
+  if (seul && d.mesures?.reprises) {
     const mesures = { ...d.mesures };
     delete mesures.reprises;
     d = { ...d, mesures };
   }
-  if (!d?.maillage) return d;
+  if (!d.maillage) return d;
   const maillage = sansGeometrie(d.maillage);
   delete maillage.fichier;
   return { ...d, maillage };
@@ -112,7 +153,13 @@ interface EtatPannes {
    * à l'autre, une version à l'autre.
    */
   dernierScan: DernierScan | null;
-  noterScan: (e: EnergieDuScan, maillage?: MaillageReleve, mesures?: MesuresDuScan, reliefs?: BilanDesReliefs) => void;
+  noterScan: (e: EnergieDuScan, maillage?: MaillageReleve, mesures?: MesuresDuScan, reliefs?: BilanDesReliefs, quand?: number) => void;
+  /** Voir `FilDuScan` ; `null` : aucun scan depuis que l'app le tient. */
+  filDuScan: FilDuScan | null;
+  /** Le scan fini à `quand` est celui de ce plan. */
+  lierLeScan: (quand: number, plan: string | null) => void;
+  /** Ce plan-là vient de s'écrire sous une autre entrée : le scan l'y suit. */
+  suivreLePlan: (de: string | null, vers: string) => void;
   /** Le plan est prêt : combien de temps « Terminer » l'a fait attendre. */
   noterLePlan: (ms: number) => void;
   /** Ce que le plan a fait de la pièce suivante. `mesures` : celles de ce scan-là ; d'un autre, on n'écrit rien. */
@@ -129,12 +176,25 @@ export const usePannes = create<EtatPannes>((set, get) => ({
   charge: false,
   incidents: [],
   dernierScan: null,
-  noterScan: (e, maillage, mesures, reliefs) => {
+  filDuScan: null,
+  lierLeScan: (quand, plan) => {
+    const filDuScan = { quand, plans: plan ? [plan] : [] };
+    set({ filDuScan });
+    AsyncStorage.setItem(CLE_FIL, JSON.stringify(filDuScan)).catch(() => {});
+  },
+  suivreLePlan: (de, vers) => {
+    const fil = get().filDuScan;
+    if (!fil || !de || !fil.plans.includes(de) || fil.plans.includes(vers)) return;
+    const filDuScan = { ...fil, plans: [...fil.plans, vers] };
+    set({ filDuScan });
+    AsyncStorage.setItem(CLE_FIL, JSON.stringify(filDuScan)).catch(() => {});
+  },
+  noterScan: (e, maillage, mesures, reliefs, quand = Date.now()) => {
     const d = {
       secondes: e.secondes,
       batterie: e.batterie,
       thermique: e.thermique,
-      quand: Date.now(),
+      quand,
       ...(maillage ? { maillage: sansGeometrie(maillage) } : {}),
       ...(mesures ? { mesures } : {}),
       ...(reliefs ? { reliefs } : {}),
@@ -165,10 +225,22 @@ export const usePannes = create<EtatPannes>((set, get) => ({
     AsyncStorage.setItem(CLE_ENERGIE, JSON.stringify(d)).catch(() => {});
   },
   charger: async () => {
-    const brutEnergie = await AsyncStorage.getItem(CLE_ENERGIE).catch(() => null);
+    const [brutEnergie, brutFil] = await Promise.all(
+      [CLE_ENERGIE, CLE_FIL].map((cle) => AsyncStorage.getItem(cle).catch(() => null)),
+    );
+    // Un scan fini pendant la lecture du disque est plus neuf qu'elle.
+    if (!get().filDuScan) {
+      try {
+        const f = JSON.parse(brutFil ?? 'null');
+        if (f && typeof f.quand === 'number' && Array.isArray(f.plans)) set({ filDuScan: f });
+      } catch {
+        // Écrit mais illisible : on ne sait pas de qui est ce scan, il n'est à personne.
+        set({ filDuScan: { quand: 0, plans: [] } });
+      }
+    }
     try {
       const e = JSON.parse(brutEnergie ?? 'null');
-      if (e && typeof e === 'object' && typeof e.secondes === 'number') {
+      if (e && typeof e === 'object' && typeof e.secondes === 'number' && !(e.quand < (get().dernierScan?.quand ?? 0))) {
         set({ dernierScan: e });
       }
     } catch {

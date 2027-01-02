@@ -36,7 +36,7 @@ import { useUsage } from '../store/usage';
 import { infosDeLApp } from '../native/support';
 import { astuce } from '../ui/astuce';
 import { alerte } from '../ui/alerte';
-import { dernierScanAEnvoyer, usePannes } from '../ui/journalPannes';
+import { cleDuPlanOuvert, dernierScanAEnvoyer, SANS_SCAN, usePannes } from '../ui/journalPannes';
 import { ouverturesAEnvoyer } from '../ui/ouvertures3d';
 import { cotesRetapees } from './cotesRetapees';
 import { evenementsDeLaSession, noter, viderJournal, type EvenementJournal } from './journal';
@@ -73,6 +73,11 @@ export async function instantané(seul = false) {
   const infos = await infosDeLApp();
   // Le dernier scan date peut-être d'avant ce lancement : il se relit du disque.
   if (!usePannes.getState().dernierScan) await usePannes.getState().charger().catch(() => {});
+  // Et il ne part qu'avec son plan : celui que l'app a en main, et qui part aussi.
+  const dernierScan = dernierScanAEnvoyer(
+    { cle: cleDuPlanOuvert(s), createdAt: s.saves.find((x) => x.id === s.currentSaveId)?.createdAt, cleDuReleve: s.cleDuReleve },
+    seul,
+  );
   return {
     app: infos.version,
     appareil: infos.appareil,
@@ -89,7 +94,8 @@ export async function instantané(seul = false) {
       appareils: s.fixtures.length,
     },
     // Relief allumé ou non, images perdues, chaleur : des nombres seulement.
-    dernierScan: dernierScanAEnvoyer(seul),
+    dernierScan,
+    ...(dernierScan ? {} : { sansScan: SANS_SCAN }),
     ...ouverturesAEnvoyer(seul),
     // Des pour cent et la version d'iOS : ni longueur, ni mur, ni plan.
     cotesRetapees: await cotesRetapees(),

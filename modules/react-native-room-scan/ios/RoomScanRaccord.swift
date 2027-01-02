@@ -155,6 +155,8 @@ struct SuiteDuMonde {
   private var avant: Regard
   private var allure: (pas: SIMD3<Float>, tour: Float)?
   private var manquait = false
+  /// ARKit se cherchait à l'image d'avant : sa place d'alors ne se compare à rien.
+  private var perdu = false
 
   init(_ r: Regard) {
     avant = r
@@ -167,10 +169,38 @@ struct SuiteDuMonde {
     faits.append((duree, quoi, vaut, cm, deg))
   }
 
+  /**
+   LE VERDICT RENDU, ON DATE ENCORE. Un saut franc arrêtait tout : le diagnostic
+   ne disait plus rien de la suite du scan. La suite ne juge plus : ni la raison,
+   ni le doute, ni les pires écarts ne changent, seuls les faits s'ajoutent.
+   */
   mutating func lire(_ etat: FilDuRetour.Etat, _ regard: Regard?) {
-    guard raison == nil else { return }
+    guard raison != nil else {
+      juger(etat, regard)
+      return
+    }
+    if etat == .demarre || etat == .relocalise {
+      perdu = true
+      return
+    }
+    guard let r = regard, r.t > avant.t else { return }
+    if perdu {
+      // Il s'est retrouvé, ailleurs peut-être : on repart de là, ce n'est pas un saut de plus.
+      (perdu, manquait, allure, suivies, posees) = (false, false, nil, 0, 0)
+      avant = r
+      duree = r.t - debut
+      return
+    }
+    let verdict = (raison, doute, saut, tour, trou)
+    raison = nil
+    juger(etat, r)
+    (raison, doute, saut, tour, trou) = verdict
+  }
+
+  private mutating func juger(_ etat: FilDuRetour.Etat, _ regard: Regard?) {
     if etat == .demarre || etat == .relocalise {
       raison = .zero
+      perdu = true
       return
     }
     guard let r = regard, r.t > avant.t else { return }
@@ -222,7 +252,8 @@ struct SuiteDuMonde {
     let posee = dt < Self.MANQUE && simd_length(pas) < Self.POSEE.pas * dt && abs(angle) < Self.POSEE.tour * dt
     posees = posee ? posees + 1 : 0
     manquait = dt > Self.MANQUE
-    allure = dt < Self.ELAN ? (pas / dt, angle / dt) : nil
+    // Un saut n'est pas l'allure d'une main.
+    allure = dt < Self.ELAN && raison == nil ? (pas / dt, angle / dt) : nil
     avant = r
   }
 

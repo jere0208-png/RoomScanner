@@ -47,7 +47,8 @@ function incidents(faits) {
 
 /** Le diagnostic, raconté ligne à ligne. */
 function raconter(j) {
-  const d = (j.journal || j.instant || j).dernierScan;
+  const envoi = j.journal || j.instant || j, d = envoi.dernierScan;
+  if (!d && envoi.sansScan) return [`${envoi.sansScan} Le dernier scan de cet iPhone n’est pas celui de ce plan, ou il n’y en a pas.`];
   if (!d || !d.mesures) return ['Aucune mesure de scan dans ce diagnostic : rien à lire.'];
   const m = d.mesures, x = m.reprises || {}, r = x.raccord || {}, o = r.origine, p = r.plan;
   if (!x.raccord) return ['Ce scan n’est pas celui d’une pièce ajoutée à la suite : le diagnostic ne garde que le dernier scan.'];

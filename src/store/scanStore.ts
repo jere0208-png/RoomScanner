@@ -208,7 +208,7 @@ import {
   type AccrocheAuMur,
 } from '../geometry/niche';
 import { contours as contoursDe, dernierScan, partage, perdues, reunionSure, type DitDeLaReunion, type IssueDuRaccord, type Pourquoi } from '../geometry/reunionSure';
-import { usePannes } from '../ui/journalPannes';
+import { cleDuPlanOuvert, usePannes } from '../ui/journalPannes';
 import { articleDe, auMurOuRien, juger, jugerSurPlace, neTientPas, placeQuiReste, placer as placerMeuble, poseDe, seCherche, type MeublePose, type PieceAMeubler } from '../geometry/poseMeubles';
 import { checkPlan } from '../geometry/diagnostics';
 import { aCote, dEquerreSurSonMur, eclatsDe, estLibre, mordUneBaie, mursDoubles, placeALaCloison, rectangleLibre, type Boite } from '../geometry/placeDePiece';
@@ -7473,6 +7473,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     ecrire(get().saves.map((x) => (x.id === id ? original : x)));
     // Ce que l'éditeur a encore en main, c'est la retouche.
     if (get().currentSaveId === id) set({ currentSaveId: copie.id, scanName: copie.name });
+    usePannes.getState().suivreLePlan(id, copie.id);
     // Le plan d'abord, la note ensuite : l'inverse ferait monter l'ancien par-dessus.
     if (await apresEcriture()) await noterMonte(qui, id, { maj: plan.maj, ici: original.updatedAt });
     noterLEnvoi(id, null);
@@ -11943,6 +11944,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // Le numéro du devis envoyé reste à l'original (voir `saveAsCopy`).
         devis: sansNumero(source.devis),
       };
+      // Le dernier scan suit sa copie, sauf une pièce ajoutée que l'original n'a pas encore enregistrée : la copie ne l'a pas.
+      const attend = !!source.retouche || (st.currentSaveId === id && st.dirty) || st.brouillon?.saveId === id;
+      if (!attend || source.createdAt >= (usePannes.getState().filDuScan?.quand ?? Infinity)) usePannes.getState().suivreLePlan(id, copie.id);
       const i = st.saves.findIndex((x) => x.id === id);
       const saves = [...st.saves];
       saves.splice(i + 1, 0, copie);
@@ -15377,6 +15381,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           devis: st.devis ?? undefined,
         };
         const saves = [save, ...st.saves];
+        usePannes.getState().suivreLePlan(cleDuPlanOuvert(st), save.id);
         set({ saves, currentSaveId: save.id, dirty: false });
         persistSoon(saves);
         savedDepth = history.length;
@@ -15436,6 +15441,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           supprimeLe: jusqua,
         };
         saves = [neuf, ...st.saves];
+        usePannes.getState().suivreLePlan(cleDuPlanOuvert(st), neuf.id);
         set({ currentSaveId: neuf.id });
         sorte = 'nouveau';
       } else if (entree.supprimeLe) {
@@ -17496,6 +17502,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       };
       const saves = [save, ...st.saves];
       const avaitUneEntree = !!st.currentSaveId;
+      usePannes.getState().suivreLePlan(cleDuPlanOuvert(st), save.id);
       set({ saves, currentSaveId: save.id, scanName: clean, dirty: false, devis: sansNumero(st.devis ?? undefined) ?? null });
       persistSoon(saves);
       deposerPlusTard(save.id);
