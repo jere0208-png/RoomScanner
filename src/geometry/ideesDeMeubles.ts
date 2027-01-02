@@ -26,6 +26,8 @@ export interface PieceAVivre extends PieceAMeubler {
   hauteur: number;
   /** La cuisine se fait dans cette pièce : séjour ouvert, studio. */
   cuisineOuverte?: boolean;
+  /** Un séjour, et pas de cuisine au logement : quelques idées en ont une, qui le disent. */
+  cuisineAussi?: boolean;
   /** Personne n'a de chambre ailleurs : il faut un lit ici. */
   dormirIci?: boolean;
   /** Un WC existe déjà dans une autre pièce. */
@@ -732,6 +734,8 @@ function cuisinesDe(piece: PieceAVivre, aire: number): MeublePose[][] {
 const COMPTE = (m: MeublePose) => !/^(plante|grandVase|tapis|tableau|affiche|grandeToile|triptyque)/.test(m.cle ?? '');
 /** En dessous, l'idée est trop maigre pour passer devant les autres. */
 const BIEN_GARNIE = 0.6;
+/** Combien d'idées d'un séjour reviennent avec une cuisine. */
+const AVEC_CUISINE = 2;
 
 /**
  * LES IDÉES D'UNE PIÈCE, UNE À UNE, la meilleure d'abord, toutes différentes et
@@ -749,11 +753,18 @@ export function* ideesUneAUne(piece: PieceAVivre): Generator<IdeeDeMeubles | nul
   const maigres: IdeeDeMeubles[] = [];
   const neuve = (i: IdeeDeMeubles) => !rendues.some((x) => pareilles(x.poses, i.poses));
   const progs = programmesDe(piece).filter((g) => aire >= (g.de ?? 0) && aire <= (g.a ?? 1e9) && (aFaire || !g.neuve)).sort((a, b) => (b.gout ?? 0) - (a.gout ?? 0));
-  for (const [rangDuProg, g] of progs.entries()) {
+  /*
+    LE SÉJOUR D'UN LOGEMENT SANS CUISINE garde ses idées ; les deux premières
+    reviennent, juste après, avec une cuisine. On ne l'impose pas : la cuisine
+    fermée n'est peut-être pas encore dessinée.
+  */
+  const ouvertes = piece.cuisineAussi && combien(piece.meubles, 'cuisine') === 0 ? cuisinesDe(piece, aire) : [];
+  const essais = progs.flatMap((g, i) => [{ g, rangDuProg: i, avec: cuisines, ouverte: false }, ...(i < AVEC_CUISINE && ouvertes.length ? [{ g, rangDuProg: i, avec: ouvertes, ouverte: true }] : [])]);
+  for (const { g, rangDuProg, avec, ouverte } of essais) {
     let mieux: Essai | null = null;
     // D'une idée à l'autre, la cuisine change de mur ; une autre sert si celle-ci ne laisse pas la place.
-    for (let i = 0; i < cuisines.length && !mieux; i++) {
-      const c = cuisines[((g.cuisine ?? rangDuProg) + i) % cuisines.length];
+    for (let i = 0; i < avec.length && !mieux; i++) {
+      const c = avec[((g.cuisine ?? rangDuProg) + i) % avec.length];
       for (const rang of [0, 1]) {
         const x = yield* essayer(piece, aire, g, rang, c);
         if (x && (!mieux || x.note > (mieux as Essai).note)) mieux = x;
@@ -763,7 +774,7 @@ export function* ideesUneAUne(piece: PieceAVivre): Generator<IdeeDeMeubles | nul
     }
     const e = mieux as Essai | null;
     if (!e || !e.poses.some(COMPTE)) continue;
-    const idee: IdeeDeMeubles = { id: g.famille, nom: g.nom, detail: detailDe(piece.meubles, e.poses, g.dit), poses: (e.poses as MeubleDIdee[]).map((m) => tourneDuBonCote(piece, m)), note: e.note };
+    const idee: IdeeDeMeubles = { id: ouverte ? `${g.famille}-cuisine` : g.famille, nom: ouverte ? `${g.nom}, avec cuisine` : g.nom, detail: detailDe(piece.meubles, e.poses, g.dit), poses: (e.poses as MeubleDIdee[]).map((m) => tourneDuBonCote(piece, m)), note: e.note };
     if (e.part < BIEN_GARNIE) { maigres.push(idee); continue; }
     if (!neuve(idee)) continue;
     rendues.push(idee);

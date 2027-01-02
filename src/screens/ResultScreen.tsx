@@ -3717,6 +3717,14 @@ export function ResultScreen() {
     () => ({ walls, openings, rooms, parts, objects, fixtures, ceiling, trame, electricite: modeElec }),
     [walls, openings, rooms, parts, objects, fixtures, ceiling, trame, modeElec],
   );
+  /** Les Idées lisent l'étage affiché ; la cuisine, elle, peut être à un autre. */
+  const planAMeubler = useMemo(() => {
+    const dehors = new Set(toutesLesPieces.filter((r) => !rooms.some((x) => x.id === r.id)).map((r) => r.id));
+    const st = useScanStore.getState();
+    const cuisineAuxAutresEtages = dehors.size > 0 &&
+      (toutesLesPieces.some((r) => dehors.has(r.id) && estCuisine(r.name, r.kind)) || st.objects.some((o) => dehors.has(o.roomId ?? '') && /stove|cooktop|oven/.test(o.category)));
+    return { ...planAEclairer, cuisineAuxAutresEtages };
+  }, [planAEclairer, toutesLesPieces, rooms]);
   const surface = totalArea(parts);
   /*
     LA SURFACE HABITABLE DU LOGEMENT — relevé du patron, point 2 de la
@@ -10233,7 +10241,7 @@ export function ResultScreen() {
       {/* ---------- Meubler toute une pièce d'un coup ---------- */}
       <IdeesMeublesSheet
         roomId={ideesDe?.piece ?? null}
-        plan={planAEclairer}
+        plan={planAMeubler}
         pieces={ideesDe?.pieces}
         onPiece={(piece) => setIdeesDe((d) => d && { ...d, piece })}
         onClose={() => {

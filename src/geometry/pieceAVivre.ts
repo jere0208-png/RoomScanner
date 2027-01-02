@@ -31,6 +31,8 @@ export interface PlanAMeubler {
   rooms: { id: string; name: string; kind?: RoomKind | null; wallIds?: string[]; hauteur?: number }[];
   parts: RoomPart[];
   objects: ObjectData[];
+  /** Ce plan est celui d'un étage : la cuisine peut être à un autre. */
+  cuisineAuxAutresEtages?: boolean;
 }
 
 /** Ce qu'une idée retire et pose, en un seul geste. */
@@ -147,7 +149,9 @@ export function lirePieceAVivre(plan: PlanAMeubler, roomId: string, garder = tru
   const ailleurs = (oui: (nom: string, kind: RoomKind | null | undefined, outline?: { x: number; z: number }[]) => boolean) =>
     plan.rooms.some((r) => r.id !== roomId && oui(r.name, r.kind, pieces.find((p) => p.id === r.id)?.outline));
   const contient = (cle: RegExp, cat: string) => plan.objects.some((o) => !dedans.includes(o) && (cle.test(o.modele ?? '') || o.category === cat));
-  const cuisineAilleurs = ailleurs((n, k, out) => estCuisine(n, k) || equipeeEnCuisine(out, plan.objects));
+  const cuisineAilleurs = !!plan.cuisineAuxAutresEtages || ailleurs((n, k, out) => estCuisine(n, k) || equipeeEnCuisine(out, plan.objects));
+  // « Pièce principale » s'écrit avec son accent, et c'est le nom que l'app propose au studio.
+  const cuisineOuverte = usage === 'sejour' && (estCuisine(room.name, room.kind) || (/studio|loft|pi[eè]ce (de vie|principale)/i.test(room.name.normalize('NFC')) && !cuisineAilleurs));
   return {
     piece: {
       ...lue,
@@ -156,7 +160,8 @@ export function lirePieceAVivre(plan: PlanAMeubler, roomId: string, garder = tru
       passe: parLesPortes(plan, roomId, lue.contour),
       // Sous une pente, on meuble pour le mur le plus bas : rien ne se cogne.
       hauteur: usage === 'exterieur' ? 9 : Math.min(h, ...murs.map((w) => w.height).filter((x) => x > 1)),
-      cuisineOuverte: usage === 'sejour' && (estCuisine(room.name, room.kind) || (/studio|loft|piece (de vie|principale)/i.test(room.name) && !cuisineAilleurs)),
+      cuisineOuverte,
+      cuisineAussi: usage === 'sejour' && !cuisineOuverte && !cuisineAilleurs,
       dormirIci: usage === 'sejour' && plan.rooms.length > 1 && !ailleurs((n, k) => roomUse(n, k) === 'chambre') && !contient(/^lit/, 'bed') && !ailleurs((n, k) => roomUse(n, k) === 'autre' && !/dressing|buanderie|cellier|garage|placard|local|cave/i.test(n)),
       wcAilleurs: ailleurs((n, k) => roomUse(n, k) === 'wc') || contient(/^wc/, 'toilet'),
       lingeAilleurs: ailleurs((n) => /buanderie|cellier|lingerie/i.test(n)) || contient(/^(ll|colonneLinge)$/, 'washer'),
