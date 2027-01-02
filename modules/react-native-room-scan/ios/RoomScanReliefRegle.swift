@@ -37,6 +37,8 @@ struct RegleDuRelief {
     var memoire: Int? = nil
     /// Morceaux de maillage dans l'image du moment.
     var ancres: Int = 0
+    /// Une pièce de plus, l'origine guettée et la main qui bouge : relancer cacherait un saut (voir `SuiteDuMonde.tranquille`).
+    var occupe: Bool = false
   }
 
   /// Relancer une configuration n'est pas gratuit : trois fois par RELEVÉ au plus.
@@ -148,7 +150,7 @@ struct RegleDuRelief {
         */
         muet = vu.ancres == 0 && vu.suivi == .normal ? muet + 1 : 0
         if muet >= Self.MUET_MAX, !insiste, !retireDuPassage, renonce == nil, vu.chaleur < 2,
-           memoireBasse == 0, relances < Self.RELANCES_MAX {
+           memoireBasse == 0, relances < Self.RELANCES_MAX, !vu.occupe {
           insiste = true
           relancer()
           parNous = true
@@ -202,6 +204,11 @@ struct RegleDuRelief {
       pourquoi = "image"
       return .rien
     }
+    // Le maillage peut attendre ; la place de la pièce, non.
+    if vu.occupe {
+      pourquoi = "raccord"
+      return .rien
+    }
     relancer()
     parNous = true
     return .allumer
@@ -224,6 +231,9 @@ struct RegleDuRelief {
     }
     return .rien
   }
+
+  /// Le maillage part en plein guet, et la profondeur manque : une seule relance pour les deux.
+  mutating func profondeurAussi() { profondeurDemandee = true }
 
   private mutating func relancer() {
     relances += 1
@@ -252,7 +262,7 @@ struct RegleDuRelief {
       return .rien
     }
     sansProfondeur += 1
-    guard sansProfondeur >= Self.SANS_PROFONDEUR_MAX, !profondeurDemandee, vu.chaleur < 2,
+    guard sansProfondeur >= Self.SANS_PROFONDEUR_MAX, !profondeurDemandee, vu.chaleur < 2, !vu.occupe,
           relances < Self.RELANCES_MAX else { return .rien }
     profondeurDemandee = true
     relancer()

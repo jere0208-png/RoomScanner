@@ -341,9 +341,14 @@ export interface ReprisesDuScan {
      * L'origine a-t-elle bougé une fois RoomPlan parti (voir `SuiteDuMonde`) ?
      * Les plus grands écarts d'une image à l'autre (cm, degrés), le plus long
      * trou sans image et la durée du guet (s) ; `raison` : ce qui a fait poser
-     * la pièce à côté.
+     * la pièce à côté ; `doute` : des images ont manqué pendant que la main
+     * bougeait, la place doit se prouver (voir `placeProuvee`) ; `faits` : quand
+     * (s), quoi, combien (cm, degrés, dixièmes de seconde), nos relances comprises.
      */
-    origine?: { saut: number; tour: number; trou: number; duree: number; raison?: 'saut' | 'tour' | 'trou' | 'zero' };
+    origine?: {
+      saut: number; tour: number; trou: number; duree: number; raison?: 'saut' | 'tour' | 'trou' | 'zero'; doute?: true;
+      faits?: { a: number; quoi: 'relief' | 'profondeur' | 'retrait' | 'saut' | 'tour' | 'trou'; vaut: number }[];
+    };
   };
   retours?: {
     cause: 'fond' | 'pause';
@@ -364,7 +369,7 @@ export interface MesuresDuScan {
     par: 'roomplan' | 'echoplan' | 'personne';
     /**
      * Pourquoi il est éteint à la fin : ios, appareil, inconnue, chaleur,
-     * suivi, images, memoire, ecrase, relances, panne, plantage. Absent s'il tourne.
+     * suivi, images, memoire, raccord, ecrase, relances, panne, plantage. Absent s'il tourne.
      */
     eteint?: string;
     classe: boolean;

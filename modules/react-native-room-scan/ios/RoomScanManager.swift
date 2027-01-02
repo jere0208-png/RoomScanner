@@ -414,6 +414,7 @@ final class RoomScanManager: NSObject, RoomCaptureViewDelegate, RoomCaptureSessi
         // RoomPlan peut encore déplacer l'origine en partant : on guette, depuis cet instant-ci.
         if let regard = regard {
           self.mondes[self.repereEnCours] = c.monde
+          self.gardien.origineGuettee = self.guet
           self.guet.partir(vue.captureSession.arSession, depuis: regard, installe: fini)
         }
         self.brancherLesReleveurs(vue)

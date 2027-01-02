@@ -481,20 +481,44 @@ func lesPassagesGardes() {
     }
     return suite
   }
-  var (alarmes, rates, limites) = ([Int](repeating: 0, count: 2), [0, 0, 0], 0)
+  var (alarmes, doutes, rates, limites) = ([Int](repeating: 0, count: 2), 0, [0, 0, 0], 0)
   for k in 0..<400 {
     let trou = Double(u(0, 0.9))
-    for vif in [false, true] where guetter(0, 0, trou: trou, vif: vif).raison != nil { alarmes[vif ? 1 : 0] += 1 }
-    // Ce que la relecture et le plan ne reprendraient pas à coup sûr.
+    for vif in [false, true] {
+      let s = guetter(0, 0, trou: trou, vif: vif)
+      if s.raison != nil { alarmes[vif ? 1 : 0] += 1 }
+      if !vif, s.doute { doutes += 1 }
+    }
+    // Ce que la relecture et le plan ne reprendraient pas à coup sûr : à côté, ou à prouver.
     for (i, (pas, a)) in [(u(0, 0.5), u(-3.1, 3.1)), (u(0, 0.5), u(-0.35, 0.35)), (u(0, 3), u(-3.1, 3.1))].enumerated() {
       guard pas > 0.3 || abs(a) > 0.14 else { continue }
-      if guetter(pas, a, trou: trou, vif: k % 2 == 0).raison == nil { rates[i] += 1 }
+      let s = guetter(pas, a, trou: trou, vif: k % 2 == 0)
+      if s.raison == nil, !s.doute { rates[i] += 1 }
     }
     if guetter(0.05, 0.02, trou: trou, vif: false).raison != nil { limites += 1 }
   }
-  verifier("origine : la main la plus vive ne passe pas pour un saut", alarmes[0] <= 4 && alarmes[1] <= 12, "\(alarmes) sur 400")
+  verifier("origine : la main la plus vive ne passe pas pour un saut", alarmes == [0, 0] && doutes <= 40, "\(alarmes) et \(doutes) doutes sur 400")
   verifier("origine : un saut, ou un cap qui tourne, se voit toujours", rates == [0, 0, 0], "\(rates) sur 400")
   verifier("origine : ARKit se corrige de cinq centimètres, ce n'est pas un saut", limites <= 8, "\(limites) sur 400")
+
+  /// Une main qui marche à `v` mètres par seconde, `trou` secondes sans image au bout de six, et l'origine qui saute ou non dedans.
+  func marcher(_ v: Float, trou: Double, saute: Float = 0) -> SuiteDuMonde {
+    func la(_ t: Double, _ x: Float) -> Regard { Regard(pivot(0.3, SIMD3(x, 1.4, 2)), t: t) }
+    var s = SuiteDuMonde(la(0, 0))
+    for k in 1...300 {
+      let t = Double(k) / 30
+      if t > 6.001, t < 5.999 + trou { continue }
+      s.lire(.normal, la(t, v * Float(t) + (t > 6.001 ? saute : 0)))
+    }
+    return s
+  }
+  let (posee, marche, cache, franc, long) = (marcher(0.1, trou: 0.5), marcher(1, trou: 0.5), marcher(-0.6, trou: 0.5, saute: 0.35), marcher(1, trou: 0, saute: 0.6), marcher(0, trou: 3.5))
+  verifier("origine : main posée, une demi-seconde perdue ne change rien", posee.raison == nil && !posee.doute, "\(posee.enNombres())")
+  verifier("origine : en marchant, elle ne condamne plus la pièce, elle demande une preuve", marche.raison == nil && marche.doute, "\(marche.enNombres())")
+  verifier("origine : un saut caché par le geste d'en face se soupçonne", cache.doute, "\(cache.enNombres())")
+  verifier("origine : un saut entre deux images qui se suivent reste un saut", franc.raison == .saut && long.raison == .trou, "\(franc.enNombres()) \(long.enNombres())")
+  verifier("origine : chaque trou a sa date et sa durée", marche.faits.first.map { $0.quoi == .trou && abs($0.a - 6.5) < 0.1 && $0.vaut == 5 } ?? false, "\(marche.faits)")
+  verifier("relance : on attend que la main se pose", !marcher(1, trou: 0).tranquille && marcher(0.1, trou: 0).tranquille)
   func suivre(_ e: [(FilDuRetour.Etat, Double)]) -> SuiteDuMonde.Raison? {
     func la(_ t: Double) -> Regard { Regard(pivot(0.3, SIMD3(1, 1.4, 2)), t: t) }
     var s = SuiteDuMonde(la(0))
@@ -503,7 +527,7 @@ func lesPassagesGardes() {
   }
   verifier("origine : ARKit repart de zéro, se cherche, ou n'a plus d'image : on n'en répond pas",
            suivre([(.normal, 0.1), (.demarre, 0.2), (.normal, 0.3)]) == .zero && suivre([(.relocalise, 0.1)]) == .zero
-             && suivre([(.absent, 0.5), (.normal, 1.2)]) == .trou && suivre([(.absent, 0.1), (.limite, 0.5), (.normal, 0.6)]) == nil)
+             && suivre([(.absent, 0.5), (.normal, 3.2)]) == .trou && suivre([(.absent, 0.1), (.limite, 0.5), (.normal, 0.6)]) == nil)
 
   // MARK: L'étage, le demi-niveau, les marches
 

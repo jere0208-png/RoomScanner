@@ -26,6 +26,8 @@ import simd
 final class GardienDuRelief {
 
   let compteur = CompteurDImages()
+  /// L'origine guettée d'une pièce de plus : on ne relance ARKit que main posée, et on le lui dit.
+  weak var origineGuettee: GuetDuMonde?
 
   private var regle = RegleDuRelief()
   private weak var session: ARSession?
@@ -256,7 +258,7 @@ final class GardienDuRelief {
             ?? config.copy() as? ARWorldTrackingConfiguration else { return }
     // Allumé par RoomPlan avant nous, on lui rend le sien ; sinon, rien.
     if !regle.insiste { avant.sceneReconstruction = [] }
-    relancer(session, avant)
+    relancer(session, avant, .retrait)
     fil.retirer()
   }
 
@@ -356,7 +358,7 @@ final class GardienDuRelief {
     let ordre = regle.battre(RegleDuRelief.Vu(
       lisible: config != nil && !figee && visible, relief: relief, profondeur: lu?.profondeur,
       suivi: Self.suivi(lu?.suivi), chaleur: chaleur, cameraLente: compteur.cameraLente,
-      memoire: libre > 0 ? libre : nil, ancres: lu?.ancres ?? 0))
+      memoire: libre > 0 ? libre : nil, ancres: lu?.ancres ?? 0, occupe: !(origineGuettee?.tranquille ?? true)))
     guard let config = config else { return }
     switch ordre {
     case .rien:
@@ -365,27 +367,33 @@ final class GardienDuRelief {
       guard let niveau = Self.niveau(),
             let voulue = config.copy() as? ARWorldTrackingConfiguration else { return }
       voulue.sceneReconstruction = niveau
+      if origineGuettee?.actif == true, lu?.profondeur == false,
+         ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) {
+        voulue.frameSemantics.insert(.sceneDepth)
+        regle.profondeurAussi()
+      }
       UserDefaults.standard.set(true, forKey: Self.CLE_EN_COURS)
       allumeeParNous = session
       allume = true
       // Aucune option : ni le suivi ni les ancres ne repartent de zéro.
       if relief { origine = config.copy() as? ARWorldTrackingConfiguration }
-      relancer(session, voulue)
+      relancer(session, voulue, .relief)
       let relue = session.configuration as? ARWorldTrackingConfiguration
       fil.demander(a: dixiemes, tenu: relue.map { !$0.sceneReconstruction.isEmpty } ?? false)
     case .demanderLaProfondeur:
       guard ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth),
             let voulue = config.copy() as? ARWorldTrackingConfiguration else { return }
       voulue.frameSemantics.insert(.sceneDepth)
-      relancer(session, voulue)
+      relancer(session, voulue, .profondeur)
     case .retirer:
       eteindre(session, config)
     }
   }
 
   /// La seconde qui suit se compte à part : c'est le prix de notre geste.
-  private func relancer(_ session: ARSession, _ config: ARWorldTrackingConfiguration) {
+  private func relancer(_ session: ARSession, _ config: ARWorldTrackingConfiguration, _ pourquoi: SuiteDuMonde.Fait) {
     compteur.noterRelance()
+    origineGuettee?.noter(pourquoi)
     // La carte de la pièce d'avant a déjà servi : ARKit se chercherait de nouveau, en plein scan.
     config.initialWorldMap = nil
     session.run(config)
