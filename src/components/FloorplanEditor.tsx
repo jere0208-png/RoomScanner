@@ -1796,6 +1796,19 @@ const EditeurDuPlan = React.memo(function FloorplanEditor({
   /** Le meuble que le doigt tient sur cette carte : il s'allume sur le plan. Carte fermée, plus rien. */
   const [tenuSurLaCarte, setTenuSurLaCarte] = useState<string | null>(null);
   const montre = choixSousLeDoigt ? tenuSurLaCarte : null;
+  /*
+    LA QUESTION TOMBE AVEC SON SUJET — superviseur compréhension, 02/01/2027 :
+    une lampe posée depuis le catalogue ouvrait sa fiche par-dessus « Quel
+    meuble ? », restée là. Quelque chose d'autre est pris, ou les meubles ont
+    changé : elle se ferme.
+  */
+  const enMain = selectedWallId ?? selectedObjectId ?? selectedOpeningId ?? selectedCeilingId ?? selectedCeilingRow ?? selectedNoteId ?? selectedMesureId ?? selectedRoomId ?? null;
+  const sujetDeLaCarte = useRef({ enMain, objects });
+  useEffect(() => {
+    const avant = sujetDeLaCarte.current;
+    sujetDeLaCarte.current = { enMain, objects };
+    if ((enMain && enMain !== avant.enMain) || objects !== avant.objects) setChoixSousLeDoigt(null);
+  }, [enMain, objects]);
   // Le plan bouge : la carte, posée près d'un point, n'a plus de sens. Elle
   // se ferme au lâcher du geste, dans le même rendu (voir `poserLeGeste`).
   /*
