@@ -1991,7 +1991,7 @@ function draw3DView(
       const z = room.labelAt.z - ctr.z;
       return {
         id: room.roomId,
-        monde: { x: room.labelAt.x, y: solDesMurs(mursDe(room.roomId)), z: room.labelAt.z },
+        monde: { x: room.labelAt.x, y: 0, z: room.labelAt.z },
         nom: opts.roomNames?.[room.roomId] ?? '',
         aire: `${room.surface!.exact ? '' : '≈ '}${frM2(room.surface!.area)} m²`,
         m2: room.surface!.area,
@@ -2173,7 +2173,8 @@ function draw3DView(
   for (const e of etiquettes) {
     const dessus = peints.find((p) => pointInPolygon({ x: project(e.monde).x, z: project(e.monde).y }, p.pts.map((q) => ({ x: q.x, z: q.y }))));
     if (!dessus || (dessus.pan !== undefined && !(dessus.owner && dessus.room === e.id))) {
-      e.monde.y = Math.max(...mursDe(e.id).map((w) => w.yCenter + w.height / 2));
+      // La scène pose le sol à zéro, où qu'il soit dans le relevé.
+      e.monde.y = Math.max(...mursDe(e.id).map((w) => w.yCenter + w.height / 2)) - solDesMurs(walls);
     }
   }
   for (const item of items) {
