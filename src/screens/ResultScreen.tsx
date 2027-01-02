@@ -8023,7 +8023,7 @@ export function ResultScreen() {
                               // Pas la place : il va au plus près, et on le dit.
                               const court = Math.abs(pose.ecart - v) > 0.012;
                               if (Math.abs(pose.ecart - (e.ecart ?? 0)) > 0.001)
-                                useScanStore.getState().setObjectCenter(obj.id, pose.centre.x, pose.centre.z, true);
+                                useScanStore.getState().setObjectCenter(obj.id, pose.centre.x, pose.centre.z, true, Math.atan2(obj.transform[2], obj.transform[0]));
                               if (court)
                                 astuce(`Pas la place\u00a0: ${ecartEnClair(Math.max(0, pose.lu))} au ${v > pose.ecart ? 'plus' : 'moins'}.`, { icone: 'longueur', famille: 'placer' });
                               else if (useAstuce.getState().courante?.famille === 'placer') useAstuce.getState().fermer();

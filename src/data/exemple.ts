@@ -17,8 +17,9 @@
  * ferait le doigt.
  */
 import type { ObjectData } from 'react-native-room-scan';
-import { CATALOGUE, catalogTransform, type CatalogItem } from '../geometry/catalogue';
+import { CATALOGUE, catalogTransform, seFixeAuMur, type CatalogItem } from '../geometry/catalogue';
 import { pointInPolygon } from '../geometry/appearance';
+import { sAdosse } from '../geometry/niche';
 import { FIXTURES, type Fixture, type FixtureKind } from '../geometry/electrical';
 import type { CeilingFixture, CeilingKind } from '../geometry/ceiling';
 import {
@@ -206,6 +207,8 @@ export const meuble = (key: string, x: number, z: number, quarts = 0): ObjectDat
     transform: t,
     modele: item.key,
     matiere: item.matiere,
+    // Comme un meuble pris au catalogue : glissé contre un mur, il lui tournera le dos.
+    ...(sAdosse(item.key) || seFixeAuMur(item.key) ? { capAuto: true } : {}),
   };
 };
 

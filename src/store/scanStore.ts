@@ -181,6 +181,7 @@ import type { MurDouteux } from '../geometry/murDouteux';
 import { reunirLesCanapesDAngle } from '../geometry/canapeAngle';
 import {
   accrocherAuMur,
+  PRES_DU_MUR,
   adosserAuMurProche,
   alignerLesMeubles,
   axeDeLaPiece,
@@ -3559,7 +3560,7 @@ function mursDuBloc(st: Parameters<typeof jeuDuNiveau>[0], niveau: number): Murs
 export function mursDAccroche(
   st: Pick<ScanState, 'walls' | 'openings' | 'rooms' | 'fixtures' | 'photos' | 'objects' | 'ceiling' | 'niveauCourant'>,
   id: string,
-): ((x: number, z: number, tenu: AccrocheAuMur | null) => AccrocheAuMur | null) | null {
+): ((x: number, z: number, tenu: AccrocheAuMur | null, portee?: number) => AccrocheAuMur | null) | null {
   const o = st.objects.find((m) => m.id === id);
   if (!o?.capAuto || !(sAdosse(o.modele) || seFixeAuMur(o.modele))) return null;
   const jeu = jeuDuNiveau(st, niveauDe(st.rooms.find((r) => r.id === o.roomId)) ?? st.niveauCourant);
@@ -3570,7 +3571,26 @@ export function mursDAccroche(
     depth: o.baseDepth ?? o.depth,
     yaw: Math.atan2(o.transform[2], o.transform[0]),
   };
-  return (x, z, tenu) => accrocherAuMur({ x, z }, box, jeu.walls, faces, contours, tenu);
+  return (x, z, tenu, portee) => accrocherAuMur({ x, z }, box, jeu.walls, faces, contours, tenu, portee);
+}
+
+/**
+ * LÂCHÉ PRÈS D'UN MUR, IL LUI TOURNE LE DOS — novice : un meuble télé mené du mur
+ * du haut à celui d'en face, lâché à quinze centimètres, montrait son dos au
+ * canapé. Seulement le cap, sa place ne bouge pas : s'il fallait l'écarter pour
+ * le tourner, il garde son sens. Indéfini : rien à tourner.
+ */
+function capAuLacher(st: Parameters<typeof mursDAccroche>[0], o: ObjectData, x: number, z: number): number | undefined {
+  const yaw = mursDAccroche(st, o.id)?.(x, z, null, PRES_DU_MUR)?.yaw;
+  const tourne = yaw === undefined ? null : meubleTourne(o, yaw);
+  if (!tourne) return undefined;
+  const en = (m: ObjectData): ObjectData => ({ ...m, transform: m.transform.map((v, i) => (i === 12 ? x : i === 14 ? z : v)) });
+  const box = { width: o.baseWidth ?? o.width, depth: o.baseDepth ?? o.depth };
+  const bute = (cap: number) => !poserLibre({ x, z }, { ...box, yaw: cap }, mursDeSonEtage(st, o)).valide;
+  if (bute(yaw!) && !bute(Math.atan2(o.transform[2], o.transform[0]))) return undefined;
+  const sien = new Set([o.id, ...posesSur(o, duMemeEtage(st, o), solSous(st, o)).map((m) => m.id), ...(tableeDe(o, st.objects)?.chaises ?? []).map((c) => c.id)]);
+  const genes = (m: ObjectData) => st.objects.filter((v) => !sien.has(v.id) && seGenent(m, v)).length;
+  return genes(en(tourne)) > genes(en(o)) ? undefined : yaw;
 }
 
 /** Le sol sous ce meuble : celui de son étage. */
@@ -15892,7 +15912,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         // `meubleAuDoigt`.
         // Un petit objet se pose sur le meuble qu'il survole (voir `posableAuDoigt`).
         const sur = posableAuDoigt(st, id)?.(x, z);
-        const pose = sur?.sur || sur?.auMur ? sur.objet : meubleAuDoigt(sur?.objet ?? obj, x, z, st.walls, undefined, cap);
+        const pose = sur?.sur || sur?.auMur ? sur.objet : meubleAuDoigt(sur?.objet ?? obj, x, z, st.walls, undefined, cap ?? capAuLacher(st, obj, x, z));
         set({
           objects: st.objects.map((o) => (o.id === id && pose ? pose : o)),
           dirty: true,
