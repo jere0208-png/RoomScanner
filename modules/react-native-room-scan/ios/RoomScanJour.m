@@ -1393,16 +1393,23 @@ int32_t jour_salles(void *poignee, const uint8_t *pixels, const float *maillage,
 }
 
 /*
-  CE QU'UN MIROIR VOIT DES MEUBLES (02/01/2027). Il renvoyait les murs, et rien devant : une glace sans personne ni lit,
-  qui se lisait comme une vitre grise. Ses meubles se dessinent une fois, pendant la cuisson, sur une image à sa mesure :
-  l'œil derrière la glace, le cadre de la glace et de quoi la regarder de biais, chaque point avec sa profondeur. Le
-  nuanceur y suit son rayon (`lesMeublesVus`, RoomScanJourVisite.swift) : ni second rendu, ni triangle de plus à l'écran.
-  Un cadre, vingt nombres : centre et demi-largeur de l'image, normale et demi-hauteur, côté et distance de l'œil,
-  montant et rang du sol, puis l'œil dans le plan (deux nombres) et la taille de l'image.
+  CE QU'UN MIROIR VOIT DES MEUBLES (02/01/2027). Une seule image avec sa profondeur, suivie pas à pas par le nuanceur, se
+  déchirait partout où l'œil de départ n'avait rien vu : débris, dents de scie, fenêtre en double. Ici chaque meuble a la
+  sienne : il est peint seul, lissé, d'un œil posé derrière la glace, et se tient dans sa boîte, à sa vraie place. Le
+  nuanceur croise le rayon et la boîte, s'avance jusqu'au relief du meuble, puis lit la couleur à cet endroit
+  (`lesMeublesVus`, RoomScanJourVisite.swift). Ce relief est lissé et plein : il s'étire, il ne se déchire pas. Le meuble sous la glace, trop près, est omis ; la fenêtre est celle de la pièce.
+
+  Un cadre, vingt nombres : centre de la glace et pas de l'image ; normale et combien de boîtes ; côté et recul de l'œil ;
+  montant et rang du sol ; l'œil dans le plan, largeur et hauteur de l'image.
+  Une boîte vue (`lieux`), douze : centre, côté (x, z) ; demi-largeur, demi-profondeur, bas, haut ; où lire son image, et son relief (-10 000 : aucun).
+  Une emprise reçue, neuf : centre, côté (x, z), demi-largeur, demi-profondeur, bas, haut, et 1 pour une porte.
 */
 #define NOMBRES_REFLET 20
-#define REFLET_PLUS_LOIN 9.0f
+#define NOMBRES_EMPRISE 9
+#define NOMBRES_LIEU 12
+#define BOITES_VUES 8
 #define REFLET_COTE 1024
+#define REFLET_ETAGES 4  /* l'image, et ses trois réductions, à la suite */
 static int dansCeSol(const float *tris, int n, float x, float z) {
   for (int t = 0; t < n; t++) {
     const float *v = tris + t * 9;
@@ -1426,7 +1433,7 @@ static const float *leSol(const float *sols, int32_t nS, int rang, int *n, float
   return NULL;
 }
 
-/* Les miroirs, dans l'ordre des groupes ; rend combien. Un cadre à largeur nulle : rien à dessiner pour celui-là. */
+/* Les miroirs, dans l'ordre des groupes ; rend combien. Un cadre sans largeur : rien à dessiner pour celui-là. */
 int32_t jour_miroirs(const float *meubles, int32_t nF, const float *sols, int32_t nS, float *cadres, int32_t place) {
   int combien = 0;
   for (int32_t k = 0; k + 8 <= nF && combien < place;) {
@@ -1471,95 +1478,300 @@ int32_t jour_miroirs(const float *meubles, int32_t nF, const float *sols, int32_
       if (C.y > y - 0.1f && C.y < y + 4 && dansCeSol(sol, nT, C.x + N.x * 0.15f, C.z + N.z * 0.15f)) { rang = r; break; }
     }
     if (rang < 0) continue;
-    float hu = (a1 - a0) / 2 + 0.9f, hv = (b1 - b0) / 2 + 0.6f, pas = fmaxf(hu, hv) * 2 / REFLET_COTE;
-    if (pas < 0.0025f) pas = 0.0025f;
-    q[0] = C.x; q[1] = C.y; q[2] = C.z; q[3] = hu;
-    q[4] = N.x; q[5] = N.y; q[6] = N.z; q[7] = hv;
+    q[0] = C.x; q[1] = C.y; q[2] = C.z; q[3] = 1;
+    q[4] = N.x; q[5] = N.y; q[6] = N.z;
     q[8] = U.x; q[9] = U.y; q[10] = U.z; q[11] = 1.5f;
     q[12] = V.x; q[13] = V.y; q[14] = V.z; q[15] = (float)rang;
     q[16] = 0; q[17] = fminf(0.8f, fmaxf(-0.8f, y + 1.55f - C.y));
-    q[18] = (float)(int)(hu * 2 / pas); q[19] = (float)(int)(hv * 2 / pas);
+    q[18] = REFLET_COTE;
   }
   return combien;
 }
 
 #define ENCRES 4096
-#define SON_CADRE 0.06f /* son cadre, le vantail d'à côté : trop près pour s'y voir sans bavure */
+#define PAR_RELIEF 4       /* le relief, quatre fois moins fin que l'image */
+#define MARGE_TUILE 8      /* entre deux images : la plus réduite y garde un point */
+#define TROP_PRES 0.45f    /* un meuble dont le milieu est plus près que cela est celui de la glace */
+#define AISANCE 0.004f     /* la boîte, un rien plus large que son meuble : son bord ne le rogne pas */
 
-/* L'image d'un miroir : couleur, et la profondeur devant la glace (racine, sur 250 ; 255 : rien). `meubles`, `ambres` : ceux de `jour_finir`. */
-void jour_reflet(const float *q, const float *meubles, int32_t nF, const float *ambres, const float *sols, int32_t nS, uint8_t *pixels) {
-  const int L = (int)q[18], H = (int)q[19];
-  for (size_t i = 0; i < (size_t)L * H; i++) { pixels[i * 4] = pixels[i * 4 + 1] = pixels[i * 4 + 2] = 128; pixels[i * 4 + 3] = 255; }
-  int nT = 0, sMax = 0;
+typedef struct { float centre[2], u[2], demi[2], bas, haut, a0, a1, b0, b1, z0, z1, loin, volume; int L, H, x, y, rx, ry, plein; } Boite;
+
+/* Où le point se lit, vu de l'œil derrière la glace : dans son plan, et sa profondeur devant elle. */
+static inline P3 vuDeLaGlace(const float *q, P3 p) {
+  const P3 d = {p.x - q[0], p.y - q[1], p.z - q[2]};
+  const float z = d.x * q[4] + d.y * q[5] + d.z * q[6], r = q[11] / fmaxf(0.05f, q[11] + z);
+  return (P3){q[16] + (d.x * q[8] + d.y * q[9] + d.z * q[10] - q[16]) * r, q[17] + (d.x * q[12] + d.y * q[13] + d.z * q[14] - q[17]) * r, z};
+}
+
+static int dansLaBoite(const Boite *b, P3 p) {
+  const float x = p.x - b->centre[0], z = p.z - b->centre[1];
+  return p.y > b->bas - 0.02f && p.y < b->haut + 0.004f && fabsf(x * b->u[0] + z * b->u[1]) < b->demi[0] + 0.02f && fabsf(z * b->u[0] - x * b->u[1]) < b->demi[1] + 0.02f;
+}
+
+/* La tranche d'une vitre (voir `vitre`, modeles3d.ts) : plus mince qu'un doigt. Sans elle, la barre d'une douche flotte. */
+static int estUnChant(P3 a, P3 b, P3 c) {
+  const P3 u = {b.x - a.x, b.y - a.y, b.z - a.z}, v = {c.x - a.x, c.y - a.y, c.z - a.z}, w = {c.x - b.x, c.y - b.y, c.z - b.z};
+  const P3 n = {u.y * v.z - u.z * v.y, u.z * v.x - u.x * v.z, u.x * v.y - u.y * v.x};
+  const float l = fmaxf(u.x * u.x + u.y * u.y + u.z * u.z, fmaxf(v.x * v.x + v.y * v.y + v.z * v.z, w.x * w.x + w.y * w.y + w.z * w.z));
+  return n.x * n.x + n.y * n.y + n.z * n.z < 0.012f * 0.012f * l;
+}
+
+static int parTaille(const void *a, const void *b) {
+  const Boite *p = a, *q = b;
+  const float u = (p->a1 - p->a0) * (p->b1 - p->b0), v = (q->a1 - q->a0) * (q->b1 - q->b0);
+  return u < v ? 1 : u > v ? -1 : 0;
+}
+static int parDistance(const void *a, const void *b) { const float u = ((const Boite *)a)->loin, v = ((const Boite *)b)->loin; return u > v ? 1 : u < v ? -1 : 0; }
+
+/* Les images rangées côte à côte, puis leurs reliefs ; rend la hauteur prise, ou 0 si elles débordent. */
+static int ranger(Boite *b, int n, float pas) {
+  int x = 0, y = 0, rangee = 0;
+  for (int i = 0; i < 2 * n; i++) {
+    Boite *o = &b[i % n];
+    if (i < n) {
+      o->L = ((int)ceilf((o->a1 - o->a0) / pas) + 2 * MARGE_TUILE + PAR_RELIEF - 1) / PAR_RELIEF * PAR_RELIEF;
+      o->H = ((int)ceilf((o->b1 - o->b0) / pas) + 2 * MARGE_TUILE + PAR_RELIEF - 1) / PAR_RELIEF * PAR_RELIEF;
+    }
+    const int L = i < n ? o->L : o->L / PAR_RELIEF, H = i < n ? o->H : o->H / PAR_RELIEF;
+    if (L > REFLET_COTE) return 0;
+    if (x + L > REFLET_COTE) { x = 0; y += rangee; rangee = 0; }
+    if (i < n) { o->x = x; o->y = y; } else { o->rx = x; o->ry = y; }
+    x += L;
+    if (H > rangee) rangee = H;
+    if (y + rangee > REFLET_COTE) return 0;
+  }
+  return (y + rangee + 7) & ~7;
+}
+
+/* Le relief : à quelle profondeur est le meuble, moyenné, prolongé autour de lui, puis lissé. `fond` : celui de l'image. */
+static void peindreLeRelief(const Boite *b, float recul, const float *fond, uint8_t *pixels) {
+  const int l = b->L / PAR_RELIEF, h = b->H / PAR_RELIEF, pas = PAR_RELIEF * 2;
+  float *z = malloc((size_t)l * h * 2 * sizeof(float));
+  if (!z) return;
+  float *autre = z + (size_t)l * h;
+  for (int y = 0; y < h; y++) for (int x = 0; x < l; x++) {
+    float somme = 0;
+    int n = 0;
+    for (int j = 0; j < pas; j++) for (int i = 0; i < pas; i++) { const float f = fond[((size_t)y * pas + j) * b->L * 2 + x * pas + i]; if (f > 0) { somme += 1 / f - recul; n++; } }
+    z[y * l + x] = n ? fminf(1, fmaxf(0, (somme / n - b->z0) / (b->z1 - b->z0))) : -1;
+  }
+  /* Le vide prend la profondeur du plus proche : deux passes, l'aller et le retour. */
+  for (int passe = 0; passe < 2; passe++) for (int k = 0; k < l * h; k++) {
+    const int i = passe ? l * h - 1 - k : k, x = i % l, y = i / l, s = passe ? 1 : -1;
+    if (z[i] >= 0) continue;
+    float somme = 0;
+    int n = 0;
+    if (x + s >= 0 && x + s < l && z[i + s] >= 0) { somme += z[i + s]; n++; }
+    if (y + s >= 0 && y + s < h && z[i + s * l] >= 0) { somme += z[i + s * l]; n++; }
+    if (n) z[i] = somme / n;
+  }
+  for (int tour = 0; tour < 4; tour++) {
+    const int s = tour & 1 ? l : 1;
+    for (int y = 0; y < h; y++) for (int x = 0; x < l; x++) {
+      const int i = y * l + x, d = tour & 1 ? y : x, n = tour & 1 ? h : l;
+      autre[i] = 0.5f * z[i] + 0.25f * (z[d > 0 ? i - s : i] + z[d < n - 1 ? i + s : i]);
+    }
+    memcpy(z, autre, (size_t)l * h * sizeof(float));
+  }
+  for (int y = 0; y < h; y++) for (int x = 0; x < l; x++) pixels[((size_t)(b->ry + y) * REFLET_COTE + b->rx + x) * 4 + 3] = (uint8_t)(fmaxf(0, z[y * l + x]) * 255 + 0.5f);
+  free(z);
+}
+
+/* La couleur d'un triangle, point par point : là, et ce qu'elle gagne en avançant. */
+typedef struct { float c[3], x[3], y[3]; } Lavis;
+
+/* Un meuble, seul, à deux points par côté de point : ses bords en sortent lissés. */
+static void peindreLaBoite(Boite *b, int rang, const uint8_t *aQui, const float *vus, const float *meubles, int32_t nF, float pas, float recul, const uint8_t *encres, uint8_t *pixels) {
+  const int L = b->L * 2, H = b->H * 2;
+  int combien = 0;
+  for (int32_t k = 0, r = 0; k + 8 <= nF;) {
+    const int s = (int)meubles[k + 6], n = (int)meubles[k + 7];
+    if (s <= 0 || n <= 0 || (int64_t)k + 8 + (int64_t)s * 8 + n > nF) break;
+    for (int t = 0; t + 2 < n; t += 3) combien += aQui[r++] == rang;
+    k += 8 + s * 8 + n;
+  }
+  float *fond = calloc((size_t)L * H, sizeof(float));
+  int32_t *lequel = malloc((size_t)L * H * sizeof(int32_t));
+  Lavis *lavis = malloc((size_t)(combien + 1) * sizeof(Lavis));
+  if (!fond || !lequel || !lavis) { free(fond); free(lequel); free(lavis); return; }
+  combien = 0;
+  const float *vu = vus;
+  const float u0 = b->a0 - MARGE_TUILE * pas, v0 = b->b0 - MARGE_TUILE * pas, par = 2 / pas;
+  for (int32_t k = 0; k + 8 <= nF;) {
+    const int s = (int)meubles[k + 6], n = (int)meubles[k + 7];
+    if (s <= 0 || n <= 0 || (int64_t)k + 8 + (int64_t)s * 8 + n > nF) break;
+    const float *idx = meubles + k + 8 + s * 8;
+    for (int t = 0; t + 2 < n; t += 3, aQui++) {
+      if (*aQui != rang) continue;
+      const float *p[3];
+      float X[3], Y[3];
+      for (int i = 0; i < 3; i++) { p[i] = vu + (int)idx[t + i] * 6; X[i] = (p[i][0] - u0) * par; Y[i] = (p[i][1] - v0) * par; }
+      const float det = (Y[1] - Y[2]) * (X[0] - X[2]) + (X[2] - X[1]) * (Y[0] - Y[2]);
+      if (fabsf(det) < 1e-6f) continue;
+      const int x0 = (int)fmaxf(0, floorf(fminf(X[0], fminf(X[1], X[2])) - 0.5f)), x1 = (int)fminf(L - 1, ceilf(fmaxf(X[0], fmaxf(X[1], X[2])) - 0.5f));
+      const int y0 = (int)fmaxf(0, floorf(fminf(Y[0], fminf(Y[1], Y[2])) - 0.5f)), y1 = (int)fminf(H - 1, ceilf(fmaxf(Y[0], fmaxf(Y[1], Y[2])) - 0.5f));
+      const float ax = (Y[1] - Y[2]) / det, ay = (X[2] - X[1]) / det, bx = (Y[2] - Y[0]) / det, by = (X[0] - X[2]) / det;
+      Lavis *v = &lavis[combien];
+      for (int h = 0; h < 3; h++) {
+        const float u0 = p[0][3 + h], u1 = p[1][3 + h], u2 = p[2][3 + h];
+        v->x[h] = ax * u0 + bx * u1 - (ax + bx) * u2; v->y[h] = ay * u0 + by * u1 - (ay + by) * u2;
+        v->c[h] = u2 - v->x[h] * X[2] - v->y[h] * Y[2];
+      }
+      for (int y = y0; y <= y1; y++) {
+        /* Ce que le triangle prend de cette ligne, d'un trait : chaque côté en retire un bout. */
+        const float fy = y + 0.5f - Y[2], o = 0.5f - X[2], w0[3] = {ax * o + ay * fy, bx * o + by * fy, 1 - (ax + bx) * o - (ay + by) * fy}, dw[3] = {ax, bx, -ax - bx};
+        float g = x0, d = x1;
+        for (int c = 0; c < 3; c++) {
+          if (dw[c] > 1e-9f) g = fmaxf(g, -w0[c] / dw[c]);
+          else if (dw[c] < -1e-9f) d = fminf(d, -w0[c] / dw[c]);
+          else if (w0[c] < 0) d = -1;
+        }
+        for (int x = (int)ceilf(g), fin = d < 0 ? -1 : (int)d; x <= fin; x++) {
+          const float wa = w0[0] + dw[0] * x, wb = w0[1] + dw[1] * x, wc = 1 - wa - wb, pr = wa * p[0][2] + wb * p[1][2] + wc * p[2][2];
+          const size_t m = (size_t)y * L + x;
+          if (pr <= fond[m]) continue;
+          fond[m] = pr;
+          lequel[m] = combien;
+        }
+      }
+      combien++;
+    }
+    vu += s * 6;
+    k += 8 + s * 8 + n;
+  }
+  long couvert = 0;
+  for (int y = 0; y < b->H; y++) for (int x = 0; x < b->L; x++) {
+    float c[3] = {0, 0, 0};
+    int vus4 = 0, qui[4];
+    for (int q = 0; q < 4; q++) {
+      const size_t m = (size_t)(y * 2 + (q >> 1)) * L + x * 2 + (q & 1);
+      qui[q] = fond[m] > 0 ? lequel[m] : -1;
+      vus4 += fond[m] > 0;
+    }
+    /* Presque partout, un seul triangle couvre le point : sa couleur ne se calcule qu'une fois. */
+    const int uni = vus4 == 4 && qui[0] == qui[1] && qui[0] == qui[2] && qui[0] == qui[3];
+    for (int q = 0; q < (uni ? 1 : 4); q++) {
+      if (qui[q] < 0) continue;
+      const Lavis *v = &lavis[qui[q]];
+      const float fx = uni ? x * 2 + 1 : x * 2 + (q & 1) + 0.5f, fy = uni ? y * 2 + 1 : y * 2 + (q >> 1) + 0.5f;
+      for (int h = 0; h < 3; h++) c[h] += fminf(1, fmaxf(0, v->c[h] + v->x[h] * fx + v->y[h] * fy)) * (uni ? 4 : 1);
+    }
+    if (!vus4) continue;
+    uint8_t *o = pixels + ((size_t)(b->y + y) * REFLET_COTE + b->x + x) * 4;
+    /* La couleur porte déjà sa part : entre le meuble et le vide, elle se fond sans liseré. */
+    for (int h = 0; h < 3; h++) o[h] = encres[(int)(c[h] * 0.25f * ENCRES + 0.5f)];
+    o[3] = (uint8_t)(vus4 * 255 / 4);
+    couvert += vus4;
+  }
+  /* Une douche, une table : presque tout est vide, un relief lissé en tordrait les barres. Sa boîte suffit. */
+  b->plein = couvert * 2 > (long)b->L * b->H * 4;
+  if (b->plein) peindreLeRelief(b, recul, fond, pixels);
+  free(fond);
+  free(lequel);
+  free(lavis);
+}
+
+/*
+  L'image des meubles qu'un miroir voit, et leurs boîtes. `meubles`, `ambres` : ceux de `jour_finir`. Écrit dans le cadre
+  le pas, combien de boîtes et la hauteur ; rend cette hauteur, 0 s'il n'y a rien à montrer.
+  `pixels` : REFLET_COTE au carré, et ses réductions à la suite.
+*/
+int32_t jour_reflet(float *q, const float *meubles, int32_t nF, const float *ambres, const float *sols, int32_t nS, const float *emprises, int32_t nP, float *lieux, uint8_t *pixels) {
+  int nT = 0;
   float y = 0;
-  const float *sol = leSol(sols, nS, (int)q[15], &nT, &y);
-  float *fond = sol ? calloc((size_t)L * H, sizeof(float)) : NULL;
-  if (!fond) return;
-  for (int32_t k = 0; k + 8 <= nF; k += 8 + (int)meubles[k + 6] * 8 + (int)meubles[k + 7]) { if (meubles[k + 6] <= 0 || meubles[k + 7] <= 0) break; if ((int)meubles[k + 6] > sMax) sMax = (int)meubles[k + 6]; }
-  float *vu = malloc((size_t)(sMax + 1) * 6 * sizeof(float));
+  const float *sol = q[18] > 0 ? leSol(sols, nS, (int)q[15], &nT, &y) : NULL;
+  Boite *b = sol && nP >= NOMBRES_EMPRISE ? malloc((size_t)(nP / NOMBRES_EMPRISE) * sizeof(Boite)) : NULL;
+  if (!b) return 0;
+  int n = 0;
+  for (int32_t k = 0; k + NOMBRES_EMPRISE <= nP; k += NOMBRES_EMPRISE) {
+    const float *e = emprises + k;
+    if (e[6] < y - 0.3f || e[6] > y + 4) continue;
+    /* Une porte est dans le mur : elle est de la pièce qu'elle regarde. */
+    const float pousse = e[8] > 0 ? 0.25f : 0;
+    if (!dansCeSol(sol, nT, e[0] - e[3] * pousse, e[1] + e[2] * pousse) && !(pousse > 0 && dansCeSol(sol, nT, e[0] + e[3] * pousse, e[1] - e[2] * pousse))) continue;
+    Boite o = {.centre = {e[0], e[1]}, .u = {e[2], e[3]}, .demi = {e[4] + AISANCE, e[5] + AISANCE}, .bas = e[6] - AISANCE, .haut = e[7] + AISANCE, .a0 = 1e9f, .a1 = -1e9f, .b0 = 1e9f, .b1 = -1e9f, .z0 = 1e9f, .z1 = -1e9f};
+    if (vuDeLaGlace(q, (P3){e[0], (e[6] + e[7]) / 2, e[1]}).z < TROP_PRES) continue;
+    for (int i = 0; i < 8; i++) {
+      const float a = i & 1 ? o.demi[0] : -o.demi[0], c = i & 2 ? o.demi[1] : -o.demi[1];
+      const P3 p = vuDeLaGlace(q, (P3){e[0] + e[2] * a - e[3] * c, i & 4 ? o.haut : o.bas, e[1] + e[3] * a + e[2] * c});
+      o.z0 = fminf(o.z0, p.z); o.z1 = fmaxf(o.z1, p.z);
+      o.a0 = fminf(o.a0, p.x); o.a1 = fmaxf(o.a1, p.x); o.b0 = fminf(o.b0, p.y); o.b1 = fmaxf(o.b1, p.y);
+    }
+    if (o.z0 < -0.3f || o.a1 - o.a0 < 0.03f || o.b1 - o.b0 < 0.01f) continue;
+    o.volume = o.demi[0] * o.demi[1] * (o.haut - o.bas);
+    /* Un tapis passe sous tout le reste. */
+    o.loin = hypotf(e[0] - q[0] + q[4] * q[11], e[1] - q[2] + q[6] * q[11]) + (e[7] - e[6] < 0.05f ? 100 : 0);
+    b[n++] = o;
+  }
+  qsort(b, (size_t)n, sizeof(Boite), parTaille);
+  if (n > BOITES_VUES) n = BOITES_VUES;
+  qsort(b, (size_t)n, sizeof(Boite), parDistance);
+  float pas = 0.0013f;
+  int H = 0;
+  while (n > 0 && pas < 0.02f && !(H = ranger(b, n, pas))) pas *= 1.08f;
+  const size_t nV = (size_t)(nF / 8 + 1);
+  float *vus = H ? malloc(nV * 6 * sizeof(float)) : NULL;
+  uint8_t *aQui = H ? malloc((size_t)nF / 3 + 1) : NULL;
+  if (!vus || !aQui) { free(vus); free(aQui); free(b); return 0; }
   uint8_t encres[ENCRES + 1];
-  for (int i = 0; i <= ENCRES; i++) { float l = (float)i / ENCRES; encres[i] = (uint8_t)((l <= 0.0031308f ? l * 12.92f : 1.055f * powf(l, 1 / 2.4f) - 0.055f) * 255 + 0.5f); }
-  const P3 C = {q[0], q[1], q[2]}, N = {q[4], q[5], q[6]}, U = {q[8], q[9], q[10]}, V = {q[12], q[13], q[14]};
-  const float c = q[11];
-  if (vu) for (int32_t k = 0; k + 8 <= nF;) {
+  float clairs[256];
+  for (int i = 0; i <= ENCRES; i++) { const float l = (float)i / ENCRES; encres[i] = (uint8_t)((l <= 0.0031308f ? l * 12.92f : 1.055f * powf(l, 1 / 2.4f) - 0.055f) * 255 + 0.5f); }
+  for (int i = 0; i < 256; i++) { const float l = i / 255.0f; clairs[i] = l <= 0.04045f ? l / 12.92f : powf((l + 0.055f) / 1.055f, 2.4f); }
+  float *vu = vus;
+  uint8_t *qui = aQui;
+  for (int32_t k = 0; k + 8 <= nF;) {
     const float *e = meubles + k;
-    int code = (int)e[0] % 100, s = (int)e[6], n = (int)e[7];
+    const int code = (int)e[0] % 100, s = (int)e[6], m = (int)e[7];
     k += 8;
-    if (s <= 0 || n <= 0 || (int64_t)k + (int64_t)s * 8 + n > nF) break;
-    const float *v = meubles + k, *idx = v + s * 8, *or = ambres;
-    k += s * 8 + n;
-    ambres += s;
-    /* Ni verre, ni vitre, ni ombre peinte, ni glace. */
-    if (code == 3 || code == 6 || code == 9 || e[5] >= 0.99f) continue;
+    if (s <= 0 || m <= 0 || (int64_t)k + (int64_t)s * 8 + m > nF) break;
+    const float *v = meubles + k, *idx = v + s * 8;
+    k += s * 8 + m;
+    /* Ni vitre, ni ombre peinte ; d'un verre, sa tranche seule ; une autre glace n'est qu'un gris clair. */
+    const int invisible = code == 6 || code == 9, glace = e[5] >= 0.99f;
     float t3[3];
-    for (int a = 0; a < 3; a++) { float t = fmaxf(0, e[1 + a]); t3[a] = (t <= 0.04045f ? t / 12.92f : powf((t + 0.055f) / 1.055f, 2.4f)) * (code == 1 ? 0.9f : 1); }
-    for (int i = 0; i < s; i++) {
+    for (int a = 0; a < 3; a++) { const float t = fmaxf(0, glace ? 0.76f : e[1 + a]); t3[a] = (t <= 0.04045f ? t / 12.92f : powf((t + 0.055f) / 1.055f, 2.4f)) * (code == 1 ? 0.9f : code == 3 ? 0.4f : 1); }
+    if (!invisible) for (int i = 0; i < s; i++) {
       const float *w = v + i * 8;
+      const P3 p = vuDeLaGlace(q, pt(w));
       float *o = vu + i * 6;
-      P3 d = moins(pt(w), C);
-      float z = scal(d, N), p = c / (c + fmaxf(z, 0));
-      o[0] = ((q[16] + (scal(d, U) - q[16]) * p) / q[3] * 0.5f + 0.5f) * L;
-      o[1] = ((q[17] + (scal(d, V) - q[17]) * p) / q[7] * 0.5f + 0.5f) * H;
-      o[2] = z < SON_CADRE || z > REFLET_PLUS_LOIN ? 0 : p;
-      float jour = code == 5 ? 1 : w[6] * (0.86f + 0.14f * w[4]), a = code == 5 ? 0 : or[i];
+      const float jour = code == 5 || code == 3 ? 1 : w[6] * (0.86f + 0.14f * w[4]), a = code == 5 ? 0 : ambres[i];
+      o[0] = p.x; o[1] = p.y; o[2] = 1 / fmaxf(0.05f, q[11] + p.z);
       o[3] = t3[0] * jour; o[4] = t3[1] * jour * (1 - 0.14f * a); o[5] = t3[2] * jour * (1 - 0.34f * a);
     }
-    for (int t = 0; t + 2 < n; t += 3) {
-      const int ia = (int)idx[t], ib = (int)idx[t + 1], ic = (int)idx[t + 2];
-      const float *a = vu + ia * 6, *b = vu + ib * 6, *d = vu + ic * 6;
-      if (a[2] <= 0 || b[2] <= 0 || d[2] <= 0) continue;
-      float det = (b[1] - d[1]) * (a[0] - d[0]) + (d[0] - b[0]) * (a[1] - d[1]);
-      if (fabsf(det) < 1e-6f) continue;
-      int x0 = (int)fmaxf(0, floorf(fminf(a[0], fminf(b[0], d[0])) - 0.5f)), x1 = (int)fminf(L - 1, ceilf(fmaxf(a[0], fmaxf(b[0], d[0])) - 0.5f));
-      int y0 = (int)fmaxf(0, floorf(fminf(a[1], fminf(b[1], d[1])) - 0.5f)), y1 = (int)fminf(H - 1, ceilf(fmaxf(a[1], fmaxf(b[1], d[1])) - 0.5f));
-      if (x0 > x1 || y0 > y1) continue;
-      const float *p = v + ia * 8, *p2 = v + ib * 8, *p3 = v + ic * 8;
-      if (p[1] < y - 0.1f || p[1] > y + 4 || !dansCeSol(sol, nT, (p[0] + p2[0] + p3[0]) / 3 + p[3] * 0.08f, (p[2] + p2[2] + p3[2]) / 3 + p[5] * 0.08f)) continue;
-      for (int r = y0; r <= y1; r++) for (int x = x0; x <= x1; x++) {
-        float fx = x + 0.5f - d[0], fy = r + 0.5f - d[1];
-        float wa = ((b[1] - d[1]) * fx + (d[0] - b[0]) * fy) / det, wb = ((d[1] - a[1]) * fx + (a[0] - d[0]) * fy) / det, wc = 1 - wa - wb;
-        if (wa < 0 || wb < 0 || wc < 0) continue;
-        float pr = wa * a[2] + wb * b[2] + wc * d[2];
-        size_t m = (size_t)r * L + x;
-        if (pr <= fond[m]) continue;
-        fond[m] = pr;
-        uint8_t *o = pixels + m * 4;
-        for (int h = 0; h < 3; h++) o[h] = encres[(int)(fminf(1, fmaxf(0, wa * a[3 + h] + wb * b[3 + h] + wc * d[3 + h])) * ENCRES + 0.5f)];
-        o[3] = (uint8_t)(sqrtf(fminf(1, c * (1 / pr - 1) / REFLET_PLUS_LOIN)) * 250 + 0.5f);
+    for (int t = 0; t + 2 < m; t += 3) {
+      int mien = 255;
+      if (!invisible) {
+        const float *a = v + (int)idx[t] * 8, *c = v + (int)idx[t + 1] * 8, *d = v + (int)idx[t + 2] * 8;
+        const P3 g = {(a[0] + c[0] + d[0]) / 3, (a[1] + c[1] + d[1]) / 3, (a[2] + c[2] + d[2]) / 3};
+        if (code != 3 || estUnChant(pt(a), pt(c), pt(d))) for (int i = 0; i < n; i++) if (dansLaBoite(&b[i], g) && (mien == 255 || b[i].volume < b[mien].volume)) mien = i;
       }
+      *qui++ = (uint8_t)mien;
     }
+    vu += s * 6;
+    ambres += s;
   }
-  /* Le tour d'un meuble garde sa couleur un point plus loin : lu entre deux points, il ne se cerne pas de gris. */
-  for (int r = 0; r < H; r++) for (int x = 0; x < L; x++) {
-    size_t m = (size_t)r * L + x;
-    if (fond[m] > 0) continue;
-    for (int d = 0; d < 4; d++) {
-      int a = x + (d == 0) - (d == 1), b = r + (d == 2) - (d == 3);
-      if (a < 0 || b < 0 || a >= L || b >= H || fond[(size_t)b * L + a] <= 0) continue;
-      memcpy(pixels + m * 4, pixels + ((size_t)b * L + a) * 4, 3);
-      break;
+  memset(pixels, 0, (size_t)REFLET_COTE * H * 4);
+  for (int k = 0; k < n; k++) {
+    peindreLaBoite(&b[k], k, aQui, vus, meubles, nF, pas, q[11], encres, pixels);
+    float *o = lieux + k * NOMBRES_LIEU;
+    o[0] = b[k].centre[0]; o[1] = b[k].centre[1]; o[2] = b[k].u[0]; o[3] = b[k].u[1];
+    o[4] = b[k].demi[0]; o[5] = b[k].demi[1]; o[6] = b[k].bas; o[7] = b[k].haut;
+    o[8] = b[k].x + MARGE_TUILE - b[k].a0 / pas; o[9] = b[k].y + MARGE_TUILE - b[k].b0 / pas; o[10] = b[k].plein ? b[k].rx - (float)b[k].x / PAR_RELIEF : -1e4f; o[11] = b[k].ry - (float)b[k].y / PAR_RELIEF;
+  }
+  /* Vu de loin, le miroir lit une image réduite : un robinet ne clignote pas. */
+  uint8_t *de = pixels;
+  int l = REFLET_COTE, h = H;
+  for (int r = 1; r < REFLET_ETAGES; r++) {
+    uint8_t *vers = de + (size_t)l * h * 4;
+    for (int j = 0; j < h / 2; j++) for (int i = 0; i < l / 2; i++) {
+      const uint8_t *a = de + ((size_t)j * 2 * l + i * 2) * 4, *c = a + (size_t)l * 4;
+      uint8_t *o = vers + ((size_t)j * (l / 2) + i) * 4;
+      for (int t = 0; t < 3; t++) o[t] = encres[(int)((clairs[a[t]] + clairs[a[4 + t]] + clairs[c[t]] + clairs[c[4 + t]]) * 0.25f * ENCRES + 0.5f)];
+      o[3] = (uint8_t)((a[3] + a[7] + c[3] + c[7] + 2) / 4);
     }
+    de = vers; l /= 2; h /= 2;
   }
-  free(vu);
-  free(fond);
+  free(vus); free(aQui); free(b);
+  q[3] = pas; q[7] = (float)n; q[19] = (float)H;
+  return H;
 }

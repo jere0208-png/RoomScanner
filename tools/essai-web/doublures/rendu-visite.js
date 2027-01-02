@@ -46,29 +46,29 @@ vec3 laVraiePiece(vec3 q, vec3 r, float flou) { float tx = (r.x > 0. ? sC.z - q.
   for (int k = 0; k < 3; k++) { vec4 b = bC[k], u = bU[k]; if (b.w <= 0.) continue; vec2 n = vec2(-u.y, u.x) / u.z; float d = dot(r.xz, n); if (abs(d) < 0.001) continue; float w = dot(b.xz - q.xz, n) / d; if (w < 0.15 || w > t + 0.6) continue;
     vec3 p = q + r * w; float a = abs(dot(p.xz - b.xz, u.xy) / u.z) - u.z, e = abs(p.y - b.y) - b.w, g = 0.008 + flou * w; float bord = max(a, e);
     vec3 dehors = mix(mix(vec3(0.50, 0.60, 0.42), vec3(0.72, 0.84, 0.95), smoothstep(-0.04 - flou, 0.06 + flou, r.y)) * mix(1.15, 3., step(0.01, flou)), vec3(0.035, 0.05, 0.10), nuit);
-    c = mix(c, mix(vec3(0.86, 0.86, 0.84), sM, 0.4 + 0.4 * nuit), 1. - smoothstep(-g, g, bord - 0.05)); c = mix(c, dehors, (1. - smoothstep(-g, g, bord + 0.02)) * mix(smoothstep(0.02, 0.03, abs(dot(p.xz - b.xz, u.xy) / u.z)), 1., step(0.05, flou))); }
+    c = mix(c, mix(vec3(0.86, 0.86, 0.84), sM, 0.4 + 0.4 * nuit), 1. - smoothstep(-g, g, bord - 0.05)); c = mix(c, dehors, (1. - smoothstep(-g, g, bord + 0.02)) * mix(smoothstep(0.02, 0.03, abs(dot(p.xz - b.xz, u.xy) / u.z)), 1., max(step(0.05, flou), step(u.z, 0.45)))); }
   for (int k = 0; k < 4; k++) { vec4 b = bL[k]; if (b.w <= 0.) continue; float w = dot(b.xyz - q, r); if (w < 0.05) continue; float e = length(q + r * w - b.xyz) / (b.w + 0.02 + flou * w); c += vec3(1., 0.88, 0.68) * (mix(1.6, 5., step(0.01, flou)) * b.w / (b.w + 0.02 + flou * w) * exp(-2. * e * e * e)); }
   return c; }`;
 /** Ce que le nuanceur sait du lieu : le rayon renvoyé, dans la pièce. */
 const RENVOI = 'vec3 oeilVu = normalize(vViewPosition); vec3 nVue = normalize(normal); vec3 lieu = cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz; vec3 rv = (vec4(reflect(-oeilVu, nVue), 0.) * viewMatrix).xyz;';
 /**
- * LES MEUBLES DANS LE MIROIR (voir `jour_reflet`, RoomScanJour.m, et `lesMeublesVus`, Swift) : leur image est prise d'un œil
- * posé derrière la glace, avec sa profondeur. Le rayon y avance jusqu'au meuble qu'il rencontre ; sans rencontre, la pièce.
+ * LES MEUBLES DANS LE MIROIR (voir `jour_reflet`, RoomScanJour.m, et `lesMeublesVus`, Swift) : huit boîtes au plus, du plus
+ * près au plus loin. Le rayon entre dans la boîte ; la couleur se lit là où l'œil derrière la glace voyait ce point.
  */
-const MEUBLES_VUS = `uniform sampler2D refletVu; uniform vec4 rC; uniform vec4 rN; uniform vec4 rU; uniform vec4 rV; uniform vec4 rO;
-vec2 surLaGlace(vec3 d) { vec2 p = vec2(dot(d, rU.xyz), dot(d, rV.xyz)) - rO.xy; return (rO.xy + p * (rU.w / (rU.w + max(dot(d, rN.xyz), 0.)))) / vec2(rC.w, rN.w) * 0.5 + 0.5; }
-float fondVu(vec2 uv) { if (min(uv.x, uv.y) < 0. || max(uv.x, uv.y) >= 1.) return 99.; float a = texelFetch(refletVu, ivec2(uv * rO.zw), 0).a * 255.; return a > 252. ? 99. : a * a / 62500. * 9.; }
-vec3 lesMeublesVus(vec3 q, vec3 r, vec3 fond) { vec3 d = q - rC.xyz; float dn = dot(r, rN.xyz); if (rO.z < 1. || dn < 0.02) return fond;
-  float bout = min(abs(((r.x > 0. ? sC.z : sC.x) - q.x) / (abs(r.x) < 1e-4 ? 1e-4 : r.x)), abs(((r.z > 0. ? sC.w : sC.y) - q.z) / (abs(r.z) < 1e-4 ? 1e-4 : r.z))); if (r.y < -1e-4) bout = min(bout, (sH.x - q.y) / r.y); bout = min(9., bout * dn * 1.02 + 0.02);
-  float avant = 0., pres = 0.25; bool derriere = false; vec2 mieux = vec2(-1.);
-  for (int i = 1; i <= 48; i++) { float z = bout * pow(float(i) / 48., 1.6); vec2 uv = surLaGlace(d + r * (z / dn)); float vu = fondVu(uv);
-    if (vu >= z) { if (derriere && vu - z < 0.3 && vu < 90.) { mieux = uv; break; } derriere = false; mieux = vec2(-1.); pres = 0.25; }
-    else if (!derriere) { float a = avant, b = z; for (int k = 0; k < 6; k++) { float m = (a + b) * 0.5; if (fondVu(surLaGlace(d + r * (m / dn))) < m) b = m; else a = m; }
-      uv = surLaGlace(d + r * (b / dn)); mieux = uv; if (b - fondVu(uv) < 0.04 + 0.04 * b) break; derriere = true; }
-    else if (z - vu < pres) { pres = z - vu; mieux = uv; }
-    avant = z; }
-  return mieux.x < 0. ? fond : texture2D(refletVu, mieux).rgb; }`;
-const MIROIR_VRAI = `{ ${RENVOI} outgoingLight = min(vec3(1.), lesMeublesVus(lieu, rv, laVraiePiece(lieu, rv, 0.)) * vec3(0.93, 0.95, 0.94)); }`;
+const MEUBLES_VUS = `uniform sampler2D refletVu; uniform vec4 lieux[24]; uniform vec4 rC; uniform vec4 rN; uniform vec4 rU; uniform vec4 rV; uniform vec4 rO;
+vec3 lesMeublesVus(vec3 q, vec3 r, vec3 fond, float oeil) { vec4 vu = vec4(0.);
+  for (int k = 0; k < 8; k++) { if (float(k) >= rN.w || vu.a > 0.995) break; vec4 a = lieux[k * 3], b = lieux[k * 3 + 1], c = lieux[k * 3 + 2];
+    vec2 h = q.xz - a.xy; vec3 o = vec3(dot(h, a.zw), q.y - (b.z + b.w) * 0.5, dot(h, vec2(-a.w, a.z))), v = vec3(dot(r.xz, a.zw), r.y, dot(r.xz, vec2(-a.w, a.z)));
+    vec3 inv = 1. / mix(v, vec3(0.0001), step(abs(v), vec3(0.0001))), demi = vec3(b.x, (b.w - b.z) * 0.5, b.y), m = -o * inv, e = abs(inv) * demi;
+    float entre = max(0., max(m.x - e.x, max(m.y - e.y, m.z - e.z))), sort = min(m.x + e.x, min(m.y + e.y, m.z + e.z)), point = (oeil + entre) * 0.0012;
+    if (sort <= entre) continue;
+    vec3 mi = vec3(a.x, (b.z + b.w) * 0.5, a.y) - rC.xyz; float etendue = abs(dot(rN.xz, a.zw)) * demi.x + abs(dot(rN.xz, vec2(-a.w, a.z))) * demi.z + abs(rN.y) * demi.y, devant = max(dot(r, rN.xyz), 0.02), la = entre, recul = 1.; vec2 p = vec2(0.);
+    for (int i = 0; i < 4; i++) { vec3 d = q + r * la - rC.xyz; recul = rU.w / (rU.w + dot(d, rN.xyz)); p = (rO.xy + (vec2(dot(d, rU.xyz), dot(d, rV.xyz)) - rO.xy) * recul) / rC.w + c.xy;
+      if (c.z < -9999.) break; if (i < 3) { float fond = dot(mi, rN.xyz) + (textureLod(refletVu, (p * 0.25 + c.zw) / rO.zw, 0.).a * 2. - 1.) * etendue; la = clamp((fond - dot(q - rC.xyz, rN.xyz)) / devant, entre, sort); } }
+    vec4 t = textureLod(refletVu, p / rO.zw, clamp(log2(point * recul / rC.w), 0., 3.)) * clamp((sort - entre) / (point * 2.5), 0., 1.);
+    vu += t * (1. - vu.a); }
+  return fond * (1. - vu.a) + vu.rgb; }`;
+const MIROIR_VRAI = `{ ${RENVOI} outgoingLight = min(vec3(1.), lesMeublesVus(lieu, rv, laVraiePiece(lieu, rv, 0.), length(vViewPosition)) * vec3(0.93, 0.95, 0.94)); }`;
 /** L'émail : net de biais, à peine là de face ; ses joints, eux, restent mats (voir `nuanceurEmail`, Swift). */
 const EMAIL = `varying vec3 vC; varying vec2 vJ; varying vec3 vM; uniform sampler2D jour; uniform float marge; void main(){ vec3 c = vC * texture2D(jour, vJ).rgb * marge; vec3 v = normalize(vM - cameraPosition); vec3 n = normalize(cross(dFdx(vM), dFdy(vM))); if (dot(n, v) > 0.) n = -n;
   float fr = 0.07 + 0.55 * pow(1. - clamp(-dot(n, v), 0., 1.), 3.); c = mix(c, laVraiePiece(vM, reflect(v, n), 0.05), fr); gl_FragColor = vec4(c, 1.);
@@ -108,8 +108,10 @@ function soleilVuDeDessus(sols, jour) { const T = []; for (let i = 0, r = 0; i +
       const m = Math.floor((u[r] * p + u[r + 2] * q + u[r + 4] * w) * jour.largeur), n = Math.floor((u[r + 1] * p + u[r + 3] * q + u[r + 5] * w) * jour.hauteur); vu[(b * l + a) * 4] = jour.pixels[(n * jour.largeur + m) * 4 + 3]; } }
   const t = new THREE.DataTexture(vu, l, h, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { image: t, cadre: new THREE.Vector4(x0, z0, 1 / (l * pas), 1 / (h * pas)) }; }
 const refletDe = (reflets, k) => { const r = reflets && reflets[k], q = r ? r.cadre : new Array(20).fill(0); const V4 = (...a) => ({ value: new THREE.Vector4(...a) });
-  const t = r && q[18] > 0 ? new THREE.DataTexture(r.pixels, q[18], q[19], THREE.RGBAFormat) : blancPlein(); if (r && q[18] > 0) { t.colorSpace = THREE.SRGBColorSpace; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; }
-  return { refletVu: { value: t }, rC: V4(q[0], q[1], q[2], q[3]), rN: V4(q[4], q[5], q[6], q[7]), rU: V4(q[8], q[9], q[10], q[11]), rV: V4(q[12], q[13], q[14], q[15]), rO: V4(q[16], q[17], q[18], q[19]) }; };
+  let t = blancPlein(); if (r && q[18] > 0) { const mipmaps = []; let o = 0; for (let l = q[18], h = q[19], e = 0; e < 4; e++, l /= 2, h /= 2) { mipmaps.push({ data: r.pixels.slice(o, o + l * h * 4), width: l, height: h }); o += l * h * 4; }
+    t = new THREE.DataTexture(mipmaps[0].data, q[18], q[19], THREE.RGBAFormat); t.mipmaps = mipmaps; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; }
+  const lieux = Array.from({ length: 24 }, (_, i) => new THREE.Vector4(...(r ? Array.from(r.lieux).slice(i * 4, i * 4 + 4) : [0, 0, 0, 0])));
+  return { refletVu: { value: t }, lieux: { value: lieux }, rC: V4(q[0], q[1], q[2], q[3]), rN: V4(q[4], q[5], q[6], q[7]), rU: V4(q[8], q[9], q[10], q[11]), rV: V4(q[12], q[13], q[14], q[15]), rO: V4(q[16], q[17], q[18], q[19]) }; };
 export function batirLaVisite(g, p, jour, { G, sol, bois, uvBois, enVoile }) {
   const pose = (geom, mat, ordre = 0) => { const m = new THREE.Mesh(geom, mat); m.renderOrder = ordre; g.add(m); return m; };
   const carteDuJour = imageDuJour(jour); const n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();

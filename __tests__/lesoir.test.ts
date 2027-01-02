@@ -8,6 +8,7 @@ import { join } from 'path';
 import { logementPret } from '../src/data/logements';
 import { foyersDeLaScene, foyersEnNombres } from '../src/geometry/lumieres';
 import { baiesEteintes } from '../src/geometry/jourvisite';
+import { NOMBRES_PAR_EMPRISE, emprisesDesReflets } from '../src/geometry/reflets';
 import { maillageDeLaVisite } from '../src/geometry/visite3d';
 import { CATALOG_ITEMS } from '../src/geometry/catalogue';
 import { maillageDesMeubles } from '../src/geometry/modeles3d';
@@ -59,22 +60,35 @@ type Cuit = { largeur: number; hauteur: number; pixels: Uint8Array; uvMaillage: 
     expect(zone(soir)).toBeGreaterThan(1.08);
   });
 
-  it('le miroir voit les meubles de sa pièce, à leur profondeur, et ceux d’à côté restent à côté', () => {
+  it('le miroir voit les meubles de sa pièce, chacun dans sa boîte ; ni ceux d’à côté, ni celui qui est sous la glace', () => {
     const face = (x: number, z: number, nz: number, l: number, h: number) => [[x - l, 1.4 - h, z], [x + l, 1.4 - h, z], [x + l, 1.4 + h, z], [x - l, 1.4 + h, z]].flatMap((p) => [...p, 0, 0, nz, 1, 0]);
     const tri = [0, 1, 2, 0, 2, 3];
     const glace = [0, 0.9, 0.9, 0.9, 0.03, 1, 4, 6, ...face(1.5, 0.03, 1, 0.3, 0.4), ...tri];
-    const rouge = (x: number) => [0, 0.9, 0.1, 0.1, 0.6, 0, 4, 6, ...face(x, 2.03, -1, 0.3, 0.3), ...tri];
-    const vus = (meubles: number[]) => {
-      const [r] = (faire({ meubles }) as unknown as { reflets: { cadre: Float32Array; pixels: Uint8Array }[] }).reflets;
-      const points: number[][] = [];
-      for (let k = 0; k < r.pixels.length; k += 4) if (r.pixels[k + 3] < 250) points.push([...r.pixels.slice(k, k + 4)]);
-      return points;
-    };
-    const la = vus([...glace, ...rouge(1.5)]);
-    expect(la.length).toBeGreaterThan(5000);
-    expect(la.every((p) => p[0] > p[1] * 2 && Math.abs((p[3] / 250) ** 2 * 9 - 2) < 0.05)).toBe(true);
-    expect(vus([...glace, ...rouge(3.6)])).toEqual([]);
+    const rouge = (x: number, z: number) => [0, 0.9, 0.1, 0.1, 0.6, 0, 4, 6, ...face(x, z, -1, 0.3, 0.3), ...tri];
+    const boite = (x: number, z: number) => emprisesDesReflets([{ category: 'storage', width: 0.6, depth: 0.04, height: 0.6, cx: x, cz: z, yaw: 0, yb: 1.1 }]);
+    const vus = (...ou: number[][]) => (faire({ meubles: [...glace, ...ou.flatMap(([x, z]) => rouge(x, z))], emprises: ou.flatMap(([x, z]) => boite(x, z)) }) as unknown as { reflets: { cadre: Float32Array; lieux: Float32Array; pixels: Uint8Array }[] }).reflets[0];
+    const r = vus([1.5, 2.03]);
+    expect([r.cadre[7], ...r.lieux.slice(0, 8)].map((n) => Math.round(n * 100) / 100)).toEqual([1, 1.5, 2.03, 1, 0, 0.3, 0.02, 1.1, 1.7]);
+    // L'image : rien, ou du rouge ; entre les deux, un seul point de large, et la couleur porte déjà sa part.
+    const [L, x0, y0, pas] = [r.cadre[18], r.lieux[8], r.lieux[9], r.cadre[3]];
+    const point = (a: number, b: number) => { const k = (Math.floor(b / pas + y0) * L + Math.floor(a / pas + x0)) * 4; return [...r.pixels.slice(k, k + 4)]; };
+    const milieu = point(0, 0);
+    expect(milieu[3]).toBe(255);
+    expect(milieu[0]).toBeGreaterThan(milieu[1] * 2);
+    const ligne = Array.from({ length: 200 }, (_, k) => point(-0.135 + k * 0.00135, 0)[3]);
+    expect(ligne.filter((a) => a > 0 && a < 255).length).toBeLessThan(5);
+    expect(ligne.findIndex((a) => a > 0)).toBeGreaterThan(2);
+    // À côté, derrière la cloison ; ou contre la glace : rien à montrer.
+    expect(vus([4.5, 2.03]).cadre[19]).toBe(0);
+    expect(vus([1.5, 0.25]).cadre[19]).toBe(0);
   });
+
+  it('une fenêtre, une porte ouverte ne se donnent pas au miroir : il dessine déjà l’une, l’autre est sortie de sa boîte', () => {
+    const pose = (category: string, ...attributes: string[]) => ({ category, attributes, width: 1, depth: 0.1, height: 2, cx: 0, cz: 0, yaw: 0, yb: 0 });
+    expect(emprisesDesReflets([pose('fenetre3d'), pose('porte3d', 'PorteAngle:35'), pose('porte3d', 'PorteGlisse:80')])).toEqual([]);
+    expect(emprisesDesReflets([pose('porte3d', 'PorteAngle:0'), pose('bed')])).toHaveLength(2 * NOMBRES_PAR_EMPRISE);
+  });
+
 
   /** Le plus sombre d'une suite de triangles du bâti, au soir, lu en leur milieu. */
   const plusSombre = (c: Cuit, deb: number, fin: number) => {
@@ -168,7 +182,7 @@ describe('le miroir et le carreau', () => {
     expect(valeurs(deSwift('laVraiePiece'))).toEqual(valeurs(duBanc('VRAIE_PIECE')));
     expect(valeurs(deSwift('nuanceurEmail'))).toEqual(valeurs(duBanc('EMAIL')));
     const meubles = swift.slice(swift.indexOf('private static let argumentsDuReflet'), swift.indexOf('private static let nuanceurMiroirMeuble'));
-    expect(valeurs(meubles).length).toBeGreaterThan(10);
+    expect(valeurs(meubles).length).toBeGreaterThan(8);
     expect(valeurs(meubles)).toEqual(valeurs(duBanc('MEUBLES_VUS')));
     const neutre = duBanc('MIROIR');
     expect(neutre).toContain('float eclat = 0.;');

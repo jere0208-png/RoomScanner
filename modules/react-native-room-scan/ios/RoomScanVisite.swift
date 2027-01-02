@@ -116,6 +116,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   private var fAretes: [Float] = []
   private var fBaies: [Float] = []
   private var fFoyers: [Float] = []
+  private var fEmprises: [Float] = []
 
   /// Convertit et compare : vrai si les nombres ont changé (ils sont alors gardés).
   private static func recevoir(_ nombres: [NSNumber], dans cible: inout [Float]) -> Bool {
@@ -165,6 +166,12 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
   @objc var foyers: [NSNumber] {
     get { [] }
     set { if Self.recevoir(newValue, dans: &fFoyers) { rebatir(.bati) } }
+  }
+
+  /// La boîte de chaque meuble, neuf nombres (voir `emprisesDesReflets`) : ce que les miroirs montrent.
+  @objc var emprises: [NSNumber] {
+    get { [] }
+    set { if Self.recevoir(newValue, dans: &fEmprises) { rebatir(.meubles) } }
   }
 
   /// Le plan a un garde-corps : dehors, la pelouse remplace la terrasse (voir `imageDuJardin`).
@@ -1585,6 +1592,7 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let texturees: [Float]
     let baies: [Float]
     let foyers: [Float]
+    let emprises: [Float]
     let jardin: Bool
     let soir: Bool
     let textures: [String]
@@ -1637,7 +1645,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
     let commande = Commande(
       numero: compteur.suivant(), sale: s,
       maillage: fMaillage, aretes: fAretes, orientes: fOrientes, ecorche: fEcorche, legers: fLegers,
-      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, foyers: fFoyers, jardin: jardin, soir: soir,
+      sols: fSols, meubles: fMeubles, texturees: fTexturees, baies: fBaies, foyers: fFoyers, emprises: fEmprises,
+      jardin: jardin, soir: soir,
       textures: textures.map { $0 as String },
       choix: choix, hors: Set(hors.map { $0 as String }), rang: ordreDesPlaces, endormie: levee.floatValue < 0.01)
     journal.noter("commandee \(cle)")
@@ -1673,7 +1682,8 @@ final class RoomScanVisite: UIView, SCNSceneRendererDelegate {
       // La maquette du soir se cuit entière ; la visite n'a que `maillage`.
       cuit = cuireLeJour(
         maillage: c.maillage + c.orientes + c.ecorche + c.legers, sols: c.sols, meubles: c.meubles,
-        baies: c.baies, foyers: c.foyers, soir: c.soir, encore: { numero.estToujours(c.numero) })
+        baies: c.baies, foyers: c.foyers, emprises: c.emprises, soir: c.soir,
+        encore: { numero.estToujours(c.numero) })
       guard numero.estToujours(c.numero) else { return nil }
       if cuit != nil {
         if c.soir { o.dehors = c.jardin ? imageDuJardinLeSoir : imageDuDehorsLeSoir }

@@ -918,6 +918,8 @@ export const RoomScanVisite = UIManager.getViewManagerConfig?.(
         baies?: number[];
         /** Les foyers des luminaires, douze nombres chacun (voir `geometry/lumieres`) : cuits avec le jour. */
         foyers?: number[];
+        /** La boîte de chaque meuble, neuf nombres (voir `geometry/reflets`) : ce que les miroirs montrent. */
+        emprises?: number[];
         /** Le plan a un garde-corps : dehors, une pelouse au lieu de la terrasse. */
         jardin?: boolean;
         /** Le soir : le jour tombe, les lampes de `foyers` éclairent, dehors il fait nuit. Dans la maquette aussi. */

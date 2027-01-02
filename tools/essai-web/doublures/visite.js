@@ -34,7 +34,7 @@ export function RoomScanVisite(p) {
   const dernier = React.useRef(p); dernier.current = p; const prevu = React.useRef(false);
   React.useEffect(() => { if (prevu.current) return; prevu.current = true;
     queueMicrotask(() => { prevu.current = false; const q = dernier.current; if (!vue.current || vue.current.finie) return; vue.current.bati(q); q.onPremiereImage && q.onPremiereImage({ nativeEvent: {} }); }); },
-    [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond, p.baies, p.foyers, p.jardin, p.soir]);
+    [p.maillage, p.orientes, p.ecorche, p.legers, p.sols, p.meubles, p.aretes, p.voile, p.fond, p.baies, p.foyers, p.emprises, p.jardin, p.soir]);
   React.useEffect(() => { if (p.orbite && p.orbite.length >= 10) vue.current.orbite(p.orbite); else if (p.camera) vue.current.camera(p.camera); }, [p.orbite, p.camera]);
   const st = [p.style].flat(9).reduce((a, x) => ({ ...a, ...(x || {}) }), {}); // l'app fixe la taille : dans un parent sans hauteur, la vue restait vide
   const taille = typeof st.width === 'number' && typeof st.height === 'number' ? { position: 'relative', width: st.width, height: st.height } : {};
@@ -44,9 +44,9 @@ export function RoomScanVisite(p) {
 /** Le jour de la visite, cuit par le vrai fichier du module (voir jour.js) ; `null` sans compilateur. */
 async function jourDe(p) {
   if (!(p.baies || p.soir) || !window.__jourCuit) return null; const T = (x) => Array.from(x || []);
-  const j = await window.__jourCuit({ maillage: [p.maillage, p.orientes, p.ecorche, p.legers].flatMap(T), sols: T(p.sols), meubles: T(p.meubles), baies: T(p.baies).slice(1), foyers: T(p.foyers), soir: !!p.soir }); if (!j) return null;
+  const j = await window.__jourCuit({ maillage: [p.maillage, p.orientes, p.ecorche, p.legers].flatMap(T), sols: T(p.sols), meubles: T(p.meubles), baies: T(p.baies).slice(1), foyers: T(p.foyers), emprises: T(p.emprises), soir: !!p.soir }); if (!j) return null;
   const o = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); const f = (s) => new Float32Array(o(s).buffer);
-  window.essai.jour = j.durees; return { largeur: j.largeur, hauteur: j.hauteur, pixels: o(j.pixels), uvMaillage: f(j.uvMaillage), uvSols: f(j.uvSols), meubles: Array.from(f(j.meubles)), ambres: f(j.ambres), salles: f(j.salles), reflets: j.reflets.map((r) => ({ cadre: r.cadre, pixels: o(r.pixels) })), baies: T(p.baies).slice(1) };
+  window.essai.jour = j.durees; return { largeur: j.largeur, hauteur: j.hauteur, pixels: o(j.pixels), uvMaillage: f(j.uvMaillage), uvSols: f(j.uvSols), meubles: Array.from(f(j.meubles)), ambres: f(j.ambres), salles: f(j.salles), reflets: j.reflets.map((r) => ({ cadre: r.cadre, lieux: r.lieux, pixels: o(r.pixels) })), baies: T(p.baies).slice(1) };
 }
 
 function creer(hote) {

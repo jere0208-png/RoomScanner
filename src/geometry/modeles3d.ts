@@ -4030,6 +4030,9 @@ function portemanteau(a: Atelier, { W, D, H }: Gabarit, c: Commande) {
   if (r > 0.17) a.avec(composer(deplacer(Math.cos(am) * r * 0.45, 0, Math.sin(am) * r * 0.45), tourner('y', -am + Math.PI / 2)), () => manteau(a, 0, H - 0.27, 0.05, Math.min(0.95, H * 0.52), TEINTES.ardoiseBleue, Math.min(1, r * 3.5)));
 }
 
+/** Une glace n'a que sa face : ses chants, de deux millimètres, renvoyaient la pièce de travers, en pointillé au bord. */
+const CHANTS_DE_GLACE: Cote[] = ['arriere', 'gauche', 'droite', 'bas', 'haut'];
+
 function miroir(a: Atelier, { W, D, H }: Gabarit, c?: Commande) {
   const ep = Math.min(D, 0.03);
   const z1 = D / 2;
@@ -4046,8 +4049,8 @@ function miroir(a: Atelier, { W, D, H }: Gabarit, c?: Commande) {
   if (c?.modele.startsWith('miroirled')) {
     // LE MIROIR ÉCLAIRÉ : la glace bord à bord, un ruban de lumière tout
     // autour, en retrait du bord — celui des salles d'eau d'aujourd'hui.
-    a.boite(-W / 2, W / 2, 0, H, z1 - ep, z1, 'noir', TEINTES.anthracite, { r: 0.012, seg: 1 });
-    a.boite(-W / 2 + 0.004, W / 2 - 0.004, 0.004, H - 0.004, z1 - ep - 0.002, z1 - ep + 0.001, 'miroir', TEINTES.chrome, { sans: ['arriere'] });
+    a.boite(-W / 2, W / 2, 0, H, z1 - ep, z1, 'noir', TEINTES.anthracite, { r: 0.012, seg: 1, sans: ['avant'] });
+    a.boite(-W / 2 + 0.004, W / 2 - 0.004, 0.004, H - 0.004, z1 - ep - 0.002, z1 - ep + 0.001, 'miroir', TEINTES.chrome, { sans: CHANTS_DE_GLACE });
     const b = Math.min(0.05, W * 0.08, H * 0.08);
     const l = 0.012;
     const zl = z1 - ep - 0.004;
@@ -4058,7 +4061,7 @@ function miroir(a: Atelier, { W, D, H }: Gabarit, c?: Commande) {
     return;
   }
   a.boite(-W / 2, W / 2, 0, H, z1 - ep, z1, 'bois', c?.teinte ?? TEINTES.chene, { r: 0.008, seg: 1 });
-  a.boite(-W / 2 + 0.03, W / 2 - 0.03, 0.03, H - 0.03, z1 - ep - 0.002, z1 - ep + 0.001, 'miroir', TEINTES.chrome, { sans: ['arriere'] });
+  a.boite(-W / 2 + 0.03, W / 2 - 0.03, 0.03, H - 0.03, z1 - ep - 0.002, z1 - ep + 0.001, 'miroir', TEINTES.chrome, { sans: CHANTS_DE_GLACE });
 }
 
 /** Ce qui éclaire, dans un meuble : l'abat-jour allumé, le ruban d'un miroir. */
