@@ -96,8 +96,11 @@ function ambianceDe(peinture: string | null | undefined, sol: string | null | un
 /** Ce qu'une ambiance pose sur un meuble : sa teinte, et celles de ses coussins. */
 export interface AccordDeMeuble { teinte: string; accent?: string; second?: string; bois?: string }
 
-const CUISINE = /^(meubleBas|meubleHaut|meubleAngle|ilot|colonneCuisine|etagereCuisine|evier|plaque|fourBas|colonneFour)/;
-const SALLE_D_EAU = /^(meubleVasque|doubleVasque|colonneSdb|armoireToilette|meubleWc)/;
+/** Et ce qui s'encastre derrière une façade : un lave-vaisselle resté en bois trouait la rangée recolorée. */
+const CUISINE = /^(meubleBas|meubleHaut|meubleAngle|ilot|colonneCuisine|etagereCuisine|evier|plaque|fourBas|colonneFour|lv|frigoEncastre)/;
+/** Ceux-là se voient tels quels : inox, verre ou émail. */
+const APPAREIL_NU = /^(hotte|microOndes|caveVin|frigo|congelateur)/;
+const SALLE_D_EAU = /^(meubleVasque|doubleVasque|laveMains|colonneSdb|armoireToilette|meubleWc)/;
 
 /**
  * LA TEINTE QU'UNE AMBIANCE DONNE À UN MEUBLE — `null` : elle n'y touche pas.
@@ -110,6 +113,9 @@ export function accordDuMeuble(o: Pick<ObjectData, 'category' | 'modele' | 'devi
   const bois = { bois: p.bois };
   if (/^(jardin|.*Jardin)/.test(m)) return null;
   if (CUISINE.test(m) || SALLE_D_EAU.test(m)) return { teinte: p.facade };
+  if (APPAREIL_NU.test(m)) return null;
+  // Relevé sans modèle, un lave-vaisselle se dessine intégré, et un four à hauteur de plan dans son meuble.
+  if (!m && (c === 'dishwasher' || (c === 'oven' && o.height >= 0.75))) return { teinte: p.facade };
   if (!m && /^(storage|sink|stove)$/.test(c) && (usage === 'cuisine' || (c !== 'storage' && o.depth >= 0.55 && usage !== 'sdb'))) return { teinte: p.facade };
   switch (c) {
     case 'sofa': return { teinte: o.width < 1.15 ? p.second : p.tissu, ...coussins };
