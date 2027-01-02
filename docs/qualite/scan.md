@@ -713,4 +713,26 @@ Douze familles et cinq logements entiers (graine 9510000 ; 1 800 pièces sans sa
 **LE CREUX DU L, ET LE DOUBLON VU PLUS HAUT** (`meublesdoubles`, 3 épreuves rouges avant). RoomPlan rend un canapé en L en une boîte, creux compris : le fauteuil posé là passait pour un bout revu, ou pour la méridienne. Ce qui laisse la place d'un bras de chaque côté reste un meuble (`dansLeCreux`) ; les rangements n'ont pas de forme, on en suppose une à plus d'un mètre de fond. Fauteuil perdu 111 fois sur 200 → 0 ; table dans un bureau en L, 172 → 0 ; commode dans un dressing en L, 25 sur 25 → 0. Et le même meuble revu plus haut ne fait plus deux (`aLaMemeHauteur`), sur 40 : lit à 30 et 40 cm, 28 et 15 → 40 et 40 ; table à 40 cm et étagère à 20 cm, 0 → 40. Les meubles vraiment superposés ne changent pas. RESTE : `separerMeubles` pousse encore le meuble du creux hors de la boîte, de 45 à 50 cm en médiane ; l'étagère revue à 30 cm ou plus reste en double, rien ne la distingue de deux étagères.
 **« Enregistrer sous » avant d'avoir enregistré la pièce** (`diagnosticdeceplan`, 1 rouge avant) : le plan de départ n'a pas la pièce, il n'emporte plus son scan ; il part avec la copie, comme pour « Dupliquer ».
 
+**SCAN-SUITE-4 REFUSÉ PAR LE JUGE, CORRIGÉ EN SCAN-SUITE-5** (02/01/2027 ; `pieceparpiece`, `meublesdoubles`, `diagnosticdeceplan`, chaque épreuve rouge d'abord). Là où le texte ci-dessus dit autre chose, ceci vaut.
+- **Chambres jumelles** : du couloir, par la porte ouverte de la seconde, on voit l'AUTRE face de la cloison mitoyenne. Elle passait pour le mur de la première, et comptait deux fois : la porte, juste, était jetée. Le couloir glissait de 9,8 cm (19,6 pour 20 cm de cloison). Maintenant 0, au pire 2. La règle (`peutEtreLAutre`) : vu d'on ne sait quel côté, derrière le mur d'avant, un mur ne dit rien à lui seul ; il appuie seulement une porte qui dit pareil. Une façade n'a pas d'autre face, elle compte toujours. Le correctif essayé par le juge laissait encore 4 à 6 cm pour une cloison de 5 ou 7 cm.
+- **Grande pièce en deux moitiés** : murs de côté dans le même alignement à 8 cm des deux côtés, aucune porte entre elles, rien ne recule. LIMITE : une moitié plus étroite que l'autre recule encore ; l'accepter aussi coûtait 15 pièces remises sur 1 368 à 15 cm de saut.
+- **Preuves trop loin ou contraires** (`contredit`, au diagnostic) : à côté. Une contre une, celle qui ne dit qu'une dérive (7 cm pour un mur, 9 pour une porte) a raison : l'autre est un autre mur, une autre porte.
+- **Bout du L revu contre le mur** : les murs du relevé disent où sont les bras, ce qui touche ce bord-là s'efface. Entre deux murs face à face, ces deux bords ne disent rien. Et un lit surélevé sur son tiroir redevient deux lits (perdu 200 fois sur 200 au lot 4).
+- **« Enregistrer sous »** : le fil du scan note les plans où la pièce est écrite (`ecrits`). `updatedAt` ne suffisait pas : renommer le change aussi. Même défaut corrigé à « Dupliquer ».
+
+Banc du juge, 1 368 pièces par ligne (graine 6270000), justes / 8 à 15 cm / de travers / à côté :
+
+| Saut | Avant le lot | Refusé | Corrigé |
+|---|---|---|---|
+| 0 | 1305 / 40 / 6 / 17 | 1275 / 36 / 9 / 48 | 1308 / 18 / 0 / 42 |
+| 5 cm | 1303 / 48 / 3 / 14 | 1269 / 54 / 3 / 42 | 1308 / 27 / 0 / 33 |
+| 10 cm | 914 / 378 / 14 / 62 | 930 / 306 / 9 / 123 | 954 / 285 / 6 / 123 |
+| 15 cm | 307 / 702 / 163 / 196 | 468 / 450 / 96 / 354 | 456 / 450 / 96 / 366 |
+| 25 cm | 143 / 91 / 808 / 326 | 315 / 138 / 374 / 541 | 309 / 135 / 380 / 544 |
+| 45 cm | 0 / 0 / 1119 / 249 | 69 / 48 / 994 / 257 | 69 / 48 / 982 / 269 |
+
+À 0 et 5 cm, aucune pièce juste n'est déplacée. 11 et 10 vont à côté, toutes des gaines (deux portes qui ne sont pas la même, de part et d'autre) dont l'iPhone a rebaptisé ou fondu les murs : noms gardés, elles y allaient déjà. À 15 et 25 cm, douze et six gains du lot 4 rendus : un mur qui a glissé et l'autre face d'une cloison donnent la même image. Graine neuve (8810000) : 1304 → 1302 et 1292 → 1293 justes, de travers 0 → 0 et 5 → 3 ; 3 pièces passent de 7,1 à 8,4 cm. Même temps de calcul, les deux versions lancées ensemble.
+
+**À PROPOSER AU JUGE, pas fait** : un saut reste pour les pièces suivantes, or chacune repart de la place brute de l'iPhone. La correction de la précédente, portée à la suivante, éviterait que l'erreur revienne au troisième scan (dans une file de pièces surtout, de travers à 25 et 45 cm).
+
 **Ce qui manque encore.** Le diagnostic ne garde que le DERNIER scan : les relances de la première pièce sont perdues, et à trois pièces on ne lit que la dernière. Il s'envoie donc après chaque pièce ajoutée. Refusée par l'iPhone lui-même, la pièce n'a que `passages.porte` pour dire l'écart. `ecarts` se mesure sur les scans posés, avant la soudure des murs ; l'épaisseur finale est dans le plan joint au courriel, pas dans le rapport filmé. Les garder tous ferait partir plus qu'aujourd'hui : à décider avec le patron.
