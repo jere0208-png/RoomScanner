@@ -844,7 +844,7 @@ Poser, copier, chercher, 01/01/2027 (`tour8/copier-chercher`). Ce qu'il faut sav
 4. Toute copie passe par `copierUnMeuble` (plan) ou `doublerDevantLeMur` (face au mur) ; l'ordre des meubles qui attendent est partagé (`quiAttendentSaCopie`).
 5. Une copie sans place tout contre va à la place libre la plus proche de la pièce. Pièce vraiment pleine : pas de copie, et une phrase le dit (`placeQuiReste`, la même règle pour un meuble ajouté : il ne quitte pas sa pièce).
 6. Recherche : tout se compare au singulier (`motsDe`). « table de nuit » ne trouve toujours rien : il manque un synonyme.
-7. Banc web, face au mur : les touchers passent au plan caché dessous. C'est le banc ; ajouter le style `svg, svg * { pointer-events: none !important }` une fois la vue ouverte.
+7. Banc web, face au mur : les appuis répondent (02/01/2027). Une VUE muette y coupe tout ce qu'elle porte, dessins compris ; un GROUPE de dessin muet laisse ses tracés répondre. Les deux comme sur l'iPhone (`batir.js`).
 
 Viser juste sur le plan, 01/01/2027 (`tour8/viser-juste-2`). Jugé à la règle de l'iPhone simulée et au banc web, pas sur un iPhone. Ce qu'il faut savoir avant d'y toucher :
 1. `touslesappuis` pose le doigt partout sur deux logements meublés et compare à ce qui est peint. Grille lâche à chaque vérification ; après un changement du plan, la fine : `APPUIS_PAS=13 APPUIS_LOG=fichier npx jest touslesappuis --testTimeout=300000` (neuf minutes).
