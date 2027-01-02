@@ -209,7 +209,7 @@ export function memeBattant(o: WallSeg, avant: WallSeg, piecesAvant: readonly Ro
 }
 
 /** Ce qu'on règle sur un mur sans le bouger. */
-const REGLAGES_DU_MUR = ['height', 'epaisseur', 'nature', 'natureDevinee', 'color'] as const;
+const REGLAGES_DU_MUR = ['height', 'hauteurAPart', 'avantLePlafond', 'epaisseur', 'nature', 'natureDevinee', 'color'] as const;
 
 /** Les murs : hauteur, épaisseur, nature et teinte choisies passent au mur neuf de la même place. */
 export function mursRetouches<W extends WallSeg>(rendu: PlanRendu | undefined, ici: readonly WallSeg[], venus: readonly W[], cale: Cale, bruts?: Bruts): W[] {
@@ -248,7 +248,7 @@ export function mursRetouches<W extends WallSeg>(rendu: PlanRendu | undefined, i
 }
 
 /** Les murs relevés qu'on a allongés, raccourcis ou déplacés à la main. */
-const mursCorriges = (rendu: PlanRendu, ici: readonly WallSeg[], cale: Cale): WallSeg[] => rendu.walls.flatMap((o) => {
+export const mursCorriges = (rendu: PlanRendu, ici: readonly WallSeg[], cale: Cale): WallSeg[] => rendu.walls.flatMap((o) => {
   const c = ici.find((w) => w.id === o.id);
   return c && Math.abs(segLength(c) - segLength(o)) > 0.005 && ecart(versLeBrut(milieu(o), rendu), versLeBrut(milieu(c), cale)) > 0.002 ? [c] : [];
 });

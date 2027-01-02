@@ -11,8 +11,11 @@
  * plafond — existe vraiment : il ne change que si l'utilisateur le dit, dans
  * « Type de mur ». La 2D est dans `natureMurs` et `poche`.
  */
+import type { ObjectData } from 'react-native-room-scan';
 import { pointInPolygon } from './appearance';
-import { epaisseurDe, estGardeCorps, pointOnSeg, roomParts, type Pt, type RoomShape, type WallSeg } from './floorplan';
+import { epaisseurDe, estGardeCorps, niveauDe, pointOnSeg, roomParts, type Pt, type RoomShape, type WallSeg } from './floorplan';
+import { surLaMemePlace } from './empiles';
+import { contreLeMur, lireLeMur } from './faitsDePiece';
 import { horsLogement } from './habitable';
 import { Atelier, TEINTES, type GroupeLocal } from './modeles3d';
 import { boutsDuGardeCorps } from './natureMurs';
@@ -52,6 +55,34 @@ const porte = (w: WallSeg, o: WallSeg): boolean => {
 /** Ce mur porte-t-il une porte, une fenêtre, un appareil ? Un garde-corps n'en porte pas. */
 export const estOccupe = (w: WallSeg, openings: readonly WallSeg[], fixtures: readonly { wallId: string }[]): boolean =>
   fixtures.some((f) => f.wallId === w.id) || openings.some((o) => porte(w, o));
+
+/**
+ * CE QUI NE TIENT PLUS quand ce mur devient un garde-corps : ses baies, ses
+ * appareils, ce qui y est accroché, ses rideaux. L'app refusait (« Retirez
+ * d'abord sa porte ») ; elle le retire d'elle-même, et le dit. Une baie qu'un
+ * autre mur porte aussi (la façade, derrière le mur du balcon) y reste.
+ */
+export function ceQuiNeTientPlus(
+  w: WallSeg,
+  plan: { walls: readonly WallSeg[]; openings: readonly WallSeg[]; fixtures: readonly { id: string; wallId: string }[]; objects: readonly ObjectData[] },
+): { baies: Set<string>; appareils: Set<string>; meubles: Set<string> } {
+  const autres = plan.walls.filter((x) => x.id !== w.id && x.type === 'wall' && !estGardeCorps(x) && niveauDe(x) === niveauDe(w));
+  const baies = plan.openings.filter((o) => niveauDe(o) === niveauDe(w) && porte(w, o) && !autres.some((x) => porte(x, o)));
+  const sol = w.yCenter - w.height / 2;
+  const meubles = plan.objects.filter((o) => {
+    const bas = o.transform[13] - o.height / 2 - sol;
+    if (!(o.category === 'rideau' ? bas > -0.3 : bas >= 0.6) || bas > w.height + 0.3) return false;
+    const m = lireLeMur(w, { x: o.transform[12], z: o.transform[14] });
+    // Son dos contre ce mur-ci, pas son flanc dans un angle ; et rien dessous qui le porte.
+    if (Math.abs(o.transform[0] * m.u.x + o.transform[2] * m.u.z) < 0.9 || !contreLeMur(o, m, 0.12)) return false;
+    return o.category === 'rideau' || !plan.objects.some((x) => x.id !== o.id && Math.abs(x.transform[13] + x.height / 2 - sol - bas) < 0.03 && surLaMemePlace(o, x));
+  });
+  return {
+    baies: new Set(baies.map((o) => o.id)),
+    appareils: new Set(plan.fixtures.filter((f) => f.wallId === w.id).map((f) => f.id)),
+    meubles: new Set(meubles.map((o) => o.id)),
+  };
+}
 
 /**
  * LES BORDS D'UN BALCON QUI DONNENT DEHORS, et qui peuvent recevoir un

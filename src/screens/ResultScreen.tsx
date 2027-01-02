@@ -90,7 +90,7 @@ import {
   type SalleCible,
 } from '../geometry/lacher';
 import { perceeDans } from '../geometry/apresLeGeste';
-import { combienDeMurs, dUnSeulTenant, longueurDuMur, murEntier, pieceTouchee, surSonMorceau, unMorceau, type MurEntier } from '../geometry/murEntier';
+import { combienDeMurs, dUnSeulTenant, longueurDuMur, murEntier, pieceTouchee, unMorceau, type MurEntier } from '../geometry/murEntier';
 import type { Pt } from '../geometry/floorplan';
 import {
   copieDOuverture,
@@ -145,7 +145,9 @@ import { deLaBaie, typeDeMenuiserie } from '../geometry/menuiseries';
 import { ICONE_BOUGER, ICONE_COULISSE, ICONE_EPAISSEUR, ICONE_MESURES, ICONE_MIROIR, ICONE_PANNEAUX, ICONE_PINCEAU, ICONE_PLACER } from '../ui/iconesOuvertures';
 import { NATURES_MUR, estDevinee, natureCourte, natureDe } from '../geometry/natureMurs';
 import { fenetresAVolet, NOM_DU_VOLET, voletDe, voletsPossibles, voletSuivant } from '../geometry/volets';
-import { bordsDuBalcon, estOccupe, estUnBalcon, hauteurVisible } from '../geometry/gardecorps';
+import { bordsDuBalcon, estUnBalcon, hauteurVisible } from '../geometry/gardecorps';
+import { ouCouper } from '../geometry/couperLeMur';
+import { motDuPlafond, resteASaHauteur } from '../geometry/sousLePlafond';
 import { PastilleNature } from '../components/PastilleNature';
 import {
   DEFAULT_VIEW3D,
@@ -2300,13 +2302,26 @@ export function ResultScreen() {
     const plan = useScanStore.getState();
     const mur = plan.walls.find((w) => w.id === id);
     if (!mur) return;
-    if (plan.walls.some((w) => ids.includes(w.id) && estOccupe(w, plan.openings, plan.fixtures))) {
-      alerte('Ce mur est occupé', 'Retirez d’abord sa porte, sa fenêtre ou ses prises.');
-      return;
-    }
     plan.surChaqueMorceau(ids, `nature:${id}`, (st, un) => st.setNatureMur(un, 'gardecorps'));
     haptic('succes');
     const apres = useScanStore.getState();
+    // Ce qui n'y tient plus est parti avec le mur : on le dit, et un appui le rend.
+    const compte = (n: number, un: string) => (n > 0 ? [`${n} ${un}${n > 1 ? 's' : ''}`] : []);
+    const retires = [
+      ...compte(plan.openings.length - apres.openings.length, 'ouverture'),
+      ...compte(plan.fixtures.length - apres.fixtures.length, 'appareil'),
+      ...compte(plan.objects.length - apres.objects.length, 'meuble'),
+    ];
+    if (retires.length > 0) {
+      const un = retires.length === 1 && retires[0].startsWith('1 ');
+      const accord = retires.every((x) => x.includes('ouverture')) ? 'retirée' : 'retiré';
+      astuce(`${retires.join(', ').replace(/, ([^,]*)$/, ' et $1')} ${accord}${un ? '' : 's'}.`, {
+        icone: 'murs',
+        famille: 'historique',
+        action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+      });
+      return;
+    }
     const autres = apres.rooms
       .filter((r) => r.wallIds?.includes(id))
       .flatMap((r) => bordsDuBalcon(apres, r.id))
@@ -2315,6 +2330,27 @@ export function ResultScreen() {
     astuce('Garde-corps posé.', {
       action: { label: 'Tout le balcon', faire: () => apres.setBordsDuBalcon(autres.map((w) => w.id), true) },
     });
+  };
+  /**
+   * CE QUE LE PLAFOND A FAIT CÉDER, d'un mot, et ce que « Tout le logement » a
+   * laissé (règle du patron, 02/01/2027) : rien ne change en silence.
+   */
+  const direCeQuiACede = (avant: ReturnType<typeof useScanStore.getState>, gardees?: ReadonlyMap<string, number>, v?: number) => {
+    const mot = motDuPlafond(avant, useScanStore.getState(), gardees);
+    if (!mot) return;
+    astuce(mot, {
+      icone: 'hauteur',
+      famille: 'historique',
+      action:
+        gardees?.size && v !== undefined
+          ? { label: `Tout à ${v.toFixed(2).replace('.', ',')}`, faire: () => useScanStore.getState().setAllRoomHeights(v, true) }
+          : { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+    });
+  };
+  const changerLePlafond = (roomId: string, v: number) => {
+    const avant = useScanStore.getState();
+    setRoomHeight(roomId, v);
+    direCeQuiACede(avant);
   };
   /** Les fenêtres d'un étage qui peuvent avoir un volet : elles donnent dehors. */
   const fenetresQuiEnPrennent = (niveau: number) => {
@@ -5067,7 +5103,7 @@ export function ResultScreen() {
                   setLaser({
                     nom: 'la hauteur sous plafond',
                     actuelle: hauteurDeLaPiece(p),
-                    appliquer: (m: number) => setRoomHeight(roomId, m),
+                    appliquer: (m: number) => changerLePlafond(roomId, m),
                   });
                 },
               },
@@ -5278,7 +5314,7 @@ export function ResultScreen() {
       onSubmit: (t) => {
         const v = lireMetres(t, BORNES_HAUTEUR);
         if (v === null || !(v > 0)) return;
-        setRoomHeight(roomId, v);
+        changerLePlafond(roomId, v);
         /*
           ET LE RESTE DU LOGEMENT ?
 
@@ -5292,16 +5328,16 @@ export function ResultScreen() {
           geste de plus pour rien.
         */
         // Le niveau qu'on regarde : chaque niveau a son plancher (revue « Léa »).
-        const reste = useScanStore
-          .getState()
-          .walls.filter((w) => niveauDe(w) === niveauCourant && Math.abs(w.height - v) > 0.01);
+        // Un muret, un garde-corps, un mur réglé plus bas n'y montent pas : ils ne posent pas la question.
+        const plan = useScanStore.getState();
+        const reste = plan.walls.filter((w) => niveauDe(w) === niveauCourant && Math.abs(w.height - v) > 0.01 && !resteASaHauteur(w, plan.walls, plan.rooms));
         if (reste.length === 0) return;
         const cote = v.toFixed(2).replace('.', ',');
         const plusieurs = niveaux.length > 1;
         setMenu({
           title: plusieurs ? 'Et le reste du niveau ?' : 'Et le reste du logement ?',
           subtitle:
-            'Une sous-pente se règle ensuite, mur par mur.',
+            'Murets et faux plafonds choisis restent.',
           actions: [
             {
               label: plusieurs
@@ -5309,8 +5345,10 @@ export function ResultScreen() {
                 : `Tout le logement à ${cote} m`,
               icon: 'hauteur' as const,
               onPress: () => {
-                useScanStore.getState().setAllRoomHeights(v);
+                const avant = useScanStore.getState();
+                const gardees = avant.setAllRoomHeights(v);
                 haptic('succes');
+                direCeQuiACede(avant, gardees, v);
               },
             },
             {
@@ -5726,7 +5764,10 @@ export function ResultScreen() {
       verifier: verifierMetres('Hauteur', BORNES_HAUTEUR),
       onSubmit: (t) => {
         const v = lireMetres(t, BORNES_HAUTEUR);
-        if (v !== null && v > 0) useScanStore.getState().surChaqueMorceau(ids, `hauteur:${ids[0]}`, (st, id) => st.setWallHeight(id, v));
+        if (v === null || !(v > 0)) return;
+        const avant = useScanStore.getState();
+        avant.surChaqueMorceau(ids, `hauteur:${ids[0]}`, (st, id) => st.setWallHeight(id, v));
+        direCeQuiACede(avant);
       },
     });
   };
@@ -9711,20 +9752,33 @@ export function ResultScreen() {
                   setPrompt({
                     title: 'Couper le mur',
                     subtitle: `Depuis le bout ${coteDuBout(murTenu.mur, 'a')}, sur ${fr(L, 2)} m.`,
-                    value: fr(L / 2, 2),
+                    // Le milieu, ou juste à côté de la fenêtre qui s'y trouve : la cote proposée marche toujours.
+                    value: fr(ouCouper(murTenu, openings, L / 2)?.a ?? L / 2, 2),
                     unit: 'm',
                     numeric: true,
                     verifier: verifierMetres('Premier pan', { ...BORNES_MUR, min: 0.1, max: Math.max(0.1, L - 0.1) }),
                     onSubmit: (t) => {
                       const d = lireMetres(t, { ...BORNES_MUR, min: 0.1, max: Math.max(0.1, L - 0.1) });
                       if (d === null) return;
-                      const la = surSonMorceau(murTenu, d);
-                      if (useScanStore.getState().couperMur(la.id, la.along)) {
-                        haptic('succes');
-                        // Coupé, c'est toujours un seul mur tant qu'il est droit : on tient le bout qu'on voulait bouger.
-                        setPartieDe({ id: la.id, vuDe: murTenu.piece });
-                        setMurPris({ id: la.id, vuDe: murTenu.piece });
-                      } else alerte('Le mur n’a pas été coupé', 'On ne coupe ni au milieu d’une ouverture, ni à moins de 10 cm d’un bout du mur.');
+                      // La baie reste entière : la coupe se place juste à côté, et on dit où.
+                      const la = ouCouper(murTenu, useScanStore.getState().openings, d);
+                      if (!la || (!la.deja && !useScanStore.getState().couperMur(la.id, la.along))) {
+                        alerte('Pas la place de couper', 'Ses ouvertures prennent tout le mur.');
+                        return;
+                      }
+                      haptic('succes');
+                      // Coupé, c'est toujours un seul mur tant qu'il est droit : on tient le bout qu'on voulait bouger.
+                      setPartieDe({ id: la.id, vuDe: murTenu.piece });
+                      setMurPris({ id: la.id, vuDe: murTenu.piece });
+                      if (la.deja) astuce(`Déjà coupé à ${fr(la.a, 2)}\u00a0m.`, { icone: 'murs', famille: 'historique' });
+                      else if (la.baie) {
+                        const sol = murTenu.mur.yCenter - murTenu.mur.height / 2;
+                        astuce(`Mur coupé à ${fr(la.a, 2)}\u00a0m, à côté ${deLaBaie(la.baie, sol)}.`, {
+                          icone: 'murs',
+                          famille: 'historique',
+                          action: { label: 'Annuler', faire: () => useScanStore.getState().undo() },
+                        });
+                      }
                     },
                   });
                 },

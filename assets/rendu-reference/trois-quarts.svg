@@ -269,7 +269,7 @@
 <polyline points="179.22,178.23 180.55,177.8" fill="none" stroke="#4a2676" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
 <polyline points="179.22,178.23 179.22,176.91" fill="none" stroke="#4a2676" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
 <polyline points="180.55,177.8 180.55,176.47" fill="none" stroke="#4a2676" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
-<polygon points="192.65,101.17 199.33,104.32 195.05,105.73" fill="#F7F1E6" stroke="#F7F1E6" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
+<polygon points="192.65,101.16 199.33,104.3 195.05,105.72" fill="#F7F1E6" stroke="#F7F1E6" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="160.77,184.59 163.18,183.79 163.18,181.37 160.77,182.17" fill="#faf8f5" stroke="#faf8f5" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="160.64,184.48 160.77,184.59 160.77,182.17 160.64,182.06" fill="#e8e1da" stroke="#e8e1da" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="160.77,182.17 163.18,181.37 163.05,181.27 160.64,182.06" fill="#faf8f5" stroke="#faf8f5" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
@@ -438,7 +438,7 @@
 <polygon points="207.86,232.03 212.1,230.63 212.1,229.21 207.86,230.62" fill="#b29d84" stroke="#CDC1AC" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="206.54,230.91 207.86,232.03 207.86,230.62 206.54,229.49" fill="#a1896c" stroke="#CDC1AC" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="207.86,230.62 212.1,229.21 210.78,228.09 206.54,229.49" fill="#ad977d" stroke="#CDC1AC" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
-<polygon points="254.37,151 256.78,155.56 250.1,152.41" fill="#F7F1E6" stroke="#F7F1E6" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
+<polygon points="254.37,150.98 256.78,155.54 250.1,152.4" fill="#F7F1E6" stroke="#F7F1E6" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polygon points="256.7,229.04 352.03,197.47 352.03,123.91 256.7,155.48" fill="#fffdf9" stroke="#fffdf9" stroke-width="1" stroke-dasharray="0" stroke-linejoin="round"/>
 <polyline points="256.7,155.48 352.03,123.91" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>
 <polyline points="256.7,229.04 352.03,197.47" fill="none" stroke="#E0D6C5" stroke-width="1" stroke-dasharray="0" stroke-linecap="round"/>

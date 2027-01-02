@@ -31,6 +31,7 @@ import {
   wallQuads,
   wallsCentroid,
   epaisseurDe,
+  type AvantLePlafond,
   type Pt,
   type RoomShape,
   type WallQuad,
@@ -123,6 +124,8 @@ export interface Fixture {
    * s'écrit dans le rond d'une alimentation dédiée (`libelleDuSymbole`).
    */
   usage?: string;
+  /** Sa hauteur avant qu'un plafond baissé ne le fasse descendre (voir `sousLePlafond`). */
+  avantLePlafond?: AvantLePlafond;
 }
 
 /**

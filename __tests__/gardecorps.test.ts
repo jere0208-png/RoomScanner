@@ -122,8 +122,10 @@ describe('la règle', () => {
     });
     useScanStore.getState().setRoomName('balcon', 'Balcon');
     expect(Object.values(natures()).every((n) => n === null)).toBe(true);
+    // Demandé par la personne, il le devient, et ce qui n'y tient plus s'en va (voir `gardecorpssurunmur`).
     useScanStore.getState().setNatureMur('mur-bf', 'gardecorps');
-    expect(natures()['mur-bf']).toBeNull();
+    expect(natures()['mur-bf']).toBe('gardecorps');
+    expect(useScanStore.getState().fixtures).toHaveLength(0);
   });
 
   it('un ancien dossier ne change pas, et « Deviner » laisse les garde-corps', () => {
