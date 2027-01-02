@@ -249,6 +249,12 @@ export function checkPlan(
       const mid = { x: (b.a.x + b.b.x) / 2, z: (b.a.z + b.b.z) / 2 };
       if (pointOnSeg(mid, a.a, a.b).dist > DOUBLON_DIST) continue;
       if (!overlaps(a, b)) continue;
+      // Dos à dos à deux centimètres, chacun à sa pièce : ce que « Cotes » laisse exprès (choix 88, voté).
+      // Dessinés, ou nés du même mur ; le même mur relevé deux fois, lui, reste un doublon.
+      const entre = pointOnSeg(mid, a.a, a.b).dist;
+      const bordent = (w: WallSeg) => rooms.filter((r) => r.wallIds?.includes(w.id));
+      const expres = (a.auNu && b.auNu) || a.id.split('#')[0] === b.id.split('#')[0];
+      if (expres && entre > 0.005 && entre < 0.026 && bordent(a).length > 0 && bordent(b).length > 0 && !bordent(a).some((r) => bordent(b).includes(r))) continue;
       issues.push({
         kind: 'doublon',
         severity: 'alerte',

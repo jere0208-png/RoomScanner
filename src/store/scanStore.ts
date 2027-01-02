@@ -66,6 +66,7 @@ import { bornerCalage, CALAGE_NEUTRE, type Calage } from '../ui/calage';
 import { ACCENT_DEFAUT, estUnAccent } from '../ui/accents';
 import { ICONE_DEFAUT, estUneIcone, poserIcone } from '../ui/icone';
 import type { RaisonInterruption } from '../ui/interruption';
+import { ontChange, pieceReglee, taillesDe, uneTropEtroite, type Tailles } from '../geometry/taillesDesPieces';
 import { astuce, useAstuce } from '../ui/astuce';
 import { ECART_A_COTE, motPieceACote } from '../ui/pieceACote';
 import { effacerLaCopie, garderLaCopie, prendreLaCopie } from '../native/copieDeSecours';
@@ -271,14 +272,14 @@ import { equilibrerLaScene, pointInPolygon, solDeLaPiece } from '../geometry/app
 import { poserLibre } from '../geometry/poser';
 import { cotesEntreVoisins } from '../geometry/cederLaPlace';
 import { commeCeluiDuDessous, hauteurEntreVoisins, voisinsQuiArretent } from '../geometry/empiles';
-import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSurQuoiIlDepasse, longueurInchangee, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
+import { balconQuiCede, direLaChute, direLeMalMis, direLesPartis, direPlusCourte, direQueCestPlein, direSurQuoiIlDepasse, longueurInchangee, tailleInchangee, videQuiReste, murEnDeux, plusDePlaceDansLaPiece, tropGrandPourLaPiece, voisineQuiCede, type MeublesDuRetour } from './libelleDuGeste';
 import { murDeLObjet } from '../geometry/poserAuMur';
 import { avecSesChaises, deplacementDuBloc, emmenerLesChaises, placeDeLaCopie, sansLesChaises, tableeDe, type Tablee } from '../geometry/tablee';
 import { orienterLesSieges } from '../geometry/sieges';
 import { elargie, hauteurMaxDe, largeurMaxDe, ouvertureMesuree, motDuDeplacement, PASSAGE_MIN, copieDOuverture, pieceDuMur, placeDeLaPose, placeDeLOuverture, placeDuDeplacement } from '../geometry/placeDesOuvertures';
 import { accrocher, piecesAPlacer, rattraper, tenirPourPlacees } from '../geometry/accroche';
 import { suivreLesMursBouges } from '../geometry/suivreLeMur';
-import { avancerLaLigne, portesDeliees, seDefait } from '../geometry/longueurSure';
+import { avancerLaLigne, ceQuiSeDefait, DEUX_MURS, seDefait } from '../geometry/longueurSure';
 import { coteQuiSeTire, courseDuBord, rectangleDe, retaillerUnBord, seChevauchent, type Axe } from '../geometry/retailler';
 import { devinerLesNatures, type NatureMur } from '../geometry/natureMurs';
 import { voletsPossibles, type GenreDeVolet } from '../geometry/volets';
@@ -2357,6 +2358,11 @@ function decollerDuReleve(murs: WallSeg[], miens: ReadonlySet<string>, copies: R
   return murs.map((w) => (miens.has(w.id) ? { ...w, a: suivre(w.a), b: suivre(w.b), ...(recules.has(w.id) ? { auNu: true } : {}) } : w));
 }
 
+/**
+ * COMMENT TENIR UNE MESURE TAPÉE, dans l'ordre : chaque pièce pousse les siennes ; la ligne
+ * avance d'un bloc (`avancerLaLigne`) ; seule la pièce réglée bouge, et la voisine lâche la ligne.
+ */
+type Facon = 'pousser' | 'bloc' | 'lacher';
 /** Ce qu'un bord poussé déplace. */
 type Pose = Pick<
   ScanState,
@@ -2499,8 +2505,7 @@ function pousserUnBord(e: Pose, roomId: string, k: Axe, bord: 1 | -1, delta: num
  * séjour ET la chambre), la ligne avance avec tout ce qui lui tient, et le moins de
  * pièces possible changent de taille (`avancerLaLigne`).
  *
- * Sans `pose`, l'appelant garde l'ancienne règle ; `derriere` dit quelles pièces
- * n'ont pas gardé leur taille (coincées, de biais, ou qui en enveloppent une autre).
+ * Sans rien, l'appelant garde l'ancienne règle (pièces coincées, de biais, ou qui en enveloppent une autre).
  */
 function pousserLaLigne(
   e: Pose,
@@ -2509,9 +2514,8 @@ function pousserLaLigne(
   depuis: Pt,
   u: Pt,
   delta: number,
-  /** Pousser a déjà été essayé, et le plan fini n'était pas juste. */
-  dUnBloc = false,
-): { pose: Pose | null; derriere: string[] } {
+  facon: Facon = 'pousser',
+): Pose | null {
   const n = niveauDe(tape);
   const tours = (x: Pose) =>
     new Map(
@@ -2532,10 +2536,9 @@ function pousserLaLigne(
     const m = { x: (bord.a.x + bord.b.x) / 2, z: (bord.a.z + bord.b.z) / 2 };
     (pointInPolygon({ x: m.x - u.x * 0.01, z: m.z - u.z * 0.01 }, pts) ? deca : dela).push(r);
   }
-  const derriere = dela.map((r) => r.id);
   const k: Axe = Math.abs(u.x) >= Math.abs(u.z) ? 'x' : 'z';
   const o: Axe = k === 'x' ? 'z' : 'x';
-  if (Math.abs(u[o]) > 1e-3) return { pose: null, derriere };
+  if (Math.abs(u[o]) > 1e-3) return null;
   const sens = u[k] > 0 ? 1 : -1;
   const pas = delta * sens;
   const fixe = Math.hypot(tape.a.x - depuis.x, tape.a.z - depuis.z) < 1e-3 ? tape.b : tape.a;
@@ -2545,7 +2548,7 @@ function pousserLaLigne(
     s'ouvre entre ces pièces-là. Sauf si l'une d'elles tient aussi à une pièce
     d'en deçà, ailleurs que par ce refend (un couloir en travers).
   */
-  const ensemble = new Set(derriere);
+  const ensemble = new Set(dela.map((r) => r.id));
   const enDeca = new Set(deca.map((r) => r.id));
   for (let taille = 0; taille !== ensemble.size; ) {
     taille = ensemble.size;
@@ -2555,6 +2558,11 @@ function pousserLaLigne(
     }
   }
   const retenu = e.rooms.some((r) => enDeca.has(r.id) && r.wallIds?.some((id) => !ligne.has(id) && e.rooms.some((x) => ensemble.has(x.id) && x.wallIds?.includes(id))));
+  const siennes = e.rooms.filter((r) => r.wallIds?.includes(tape.id)).map((r) => r.id);
+  if (facon === 'lacher') {
+    const pose = deca.filter((r) => siennes.includes(r.id)).reduce<Pose | null>((x, r) => x && pousserUnBord(x, r.id, k, sens, pas), e);
+    return pose && pose !== e ? enUnSeulMur({ ...pose, walls: facesRendues(e, pose.walls, pose.rooms) }, tape.id, fixe, but) : null;
+  }
   const essais: (() => Pose | null)[] = [];
   if (deca.length > 0 && ensemble.size > 0 && !retenu) {
     const personne = new Set<string>();
@@ -2566,17 +2574,14 @@ function pousserLaLigne(
   for (const ordre of deca.length > 1 ? [deca, [...deca].reverse()] : deca.length > 0 ? [deca] : []) {
     essais.push(() => ordre.reduce<Pose | null>((x, r) => x && pousserUnBord(x, r.id, k, sens, pas), e));
   }
-  for (const essai of dUnBloc ? [] : essais) {
+  for (const essai of facon === 'bloc' ? [] : essais) {
     let pose = essai();
     if (pose) pose = { ...pose, walls: facesRendues(e, pose.walls, pose.rooms) };
     const verdict = pose ? juste(pose) : 'non';
     if (verdict === 'personne') break;
-    if (pose && verdict === 'oui' && !seDefait(e, pose, n, true)) return { pose: enUnSeulMur(pose, tape.id, fixe, but), derriere: [] };
+    if (pose && verdict === 'oui' && !seDefait(e, pose, n, { enCours: true })) return enUnSeulMur(pose, tape.id, fixe, but);
   }
-  const siennes = e.rooms.filter((r) => r.wallIds?.includes(tape.id)).map((r) => r.id);
-  const avance = ligneQuiAvance(e, ligne, fixe, k, pas, new Set(deca.length > 0 ? siennes.filter((id) => enDeca.has(id)) : siennes));
-  // Celles d'en deçà suivent le mur qu'on a tapé : on ne parle que des autres.
-  return avance ? { pose: avance.pose, derriere: avance.derriere.filter((id) => !enDeca.has(id)) } : { pose: null, derriere };
+  return ligneQuiAvance(e, ligne, fixe, k, pas, new Set(deca.length > 0 ? siennes.filter((id) => enDeca.has(id)) : siennes));
 
   /** Chaque pièce est-elle à sa taille, celles d'en deçà à la cote, celles d'au-delà d'un bloc ? */
   function juste(pose: Pose): 'oui' | 'non' | 'personne' {
@@ -2605,11 +2610,11 @@ function pousserLaLigne(
 }
 
 /** La ligne avance sans rien séparer, ce qui part d'un bloc emporte ce qu'il contient. Voir `avancerLaLigne`. */
-function ligneQuiAvance(e: Pose, ligne: ReadonlySet<string>, fixe: Pt, k: Axe, pas: number, mesurees: ReadonlySet<string>): { pose: Pose; derriere: string[] } | null {
+function ligneQuiAvance(e: Pose, ligne: ReadonlySet<string>, fixe: Pt, k: Axe, pas: number, mesurees: ReadonlySet<string>): Pose | null {
   const n = niveauDe(e.walls.find((w) => ligne.has(w.id)));
   const pris = avancerLaLigne(e, ligne, fixe, k, pas, mesurees);
-  if (!pris || seDefait(e, { ...pris, rooms: e.rooms }, n, true)) return null;
-  const { walls, openings, blocs, changent } = pris;
+  if (!pris || seDefait(e, { ...pris, rooms: e.rooms }, n, { enCours: true })) return null;
+  const { walls, openings, blocs } = pris;
   const glisse = (p: Pt): Pt => ({ ...p, [k]: p[k] + pas });
   const sols = roomParts(
     e.walls.filter((w) => niveauDe(w) === n),
@@ -2617,20 +2622,17 @@ function ligneQuiAvance(e: Pose, ligne: ReadonlySet<string>, fixe: Pt, k: Axe, p
   ).flatMap((p) => (blocs.has(p.roomId) && p.surface ? [p.surface.pts] : []));
   const dedans = (x: { niveau?: number }, ...pts: Pt[]) => niveauDe(x) === n && sols.some((c) => pts.every((p) => pointInPolygon(p, c)));
   return {
-    derriere: changent,
-    pose: {
-      walls,
-      openings,
-      rooms: e.rooms,
-      fixtures: appareilsQuiSuivent(e.walls, walls, e.fixtures),
-      photos: surLeSien(e.walls, walls, e.photos, reprojectAnchors),
-      notes: e.notes.map((x) => (dedans(x, x.at) ? { ...x, at: glisse(x.at) } : x)),
-      mesures: e.mesures.map((x) => (dedans(x, x.a, x.b) ? { ...x, a: glisse(x.a), b: glisse(x.b) } : x)),
-      objects: e.objects.map((o) =>
-        blocs.has(roomOf(o) ?? '') ? { ...o, transform: o.transform.map((v, i) => (i === (k === 'x' ? 12 : 14) ? v + pas : v)) } : o,
-      ),
-      ceiling: e.ceiling.map((cl) => (blocs.has(cl.roomId ?? '') ? avecSaTrace(cl, glisse) : cl)),
-    },
+    walls,
+    openings,
+    rooms: e.rooms,
+    fixtures: appareilsQuiSuivent(e.walls, walls, e.fixtures),
+    photos: surLeSien(e.walls, walls, e.photos, reprojectAnchors),
+    notes: e.notes.map((x) => (dedans(x, x.at) ? { ...x, at: glisse(x.at) } : x)),
+    mesures: e.mesures.map((x) => (dedans(x, x.a, x.b) ? { ...x, a: glisse(x.a), b: glisse(x.b) } : x)),
+    objects: e.objects.map((o) =>
+      blocs.has(roomOf(o) ?? '') ? { ...o, transform: o.transform.map((v, i) => (i === (k === 'x' ? 12 : 14) ? v + pas : v)) } : o,
+    ),
+    ceiling: e.ceiling.map((cl) => (blocs.has(cl.roomId ?? '') ? avecSaTrace(cl, glisse) : cl)),
   };
 }
 
@@ -6305,8 +6307,8 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const { walls: avant, openings: ouverturesAvant, fixtures: appareilsAvant } = depart;
       gesteEnCours++;
       aPousse = false;
-      resteSurPlace = [];
       coteVisee = null;
+      coteManquee = false;
       try {
         geste(...args);
       } finally {
@@ -6336,7 +6338,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       }
       // L'épaisseur seule change : la face côté pièce ne bouge pas.
       if (typeof args[4] === 'string' && args[4].startsWith('epaisseur:')) return;
-      garderLesBalcons(depart, cotee ? (args[0] as string) : null);
+      garderLesBalcons(depart, cotee ? (args[0] as string) : null, args[0]);
       const la = getVrai();
       const suite = suivreLesMursBouges(depart, la);
       // Par la porte commune : la lampe part avec sa commode, la prise avec son appareil.
@@ -6347,27 +6349,41 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       const assis = emmenerLesCompagnons(depart.objects, fini.objects, lieuDesBains(fini), pointsPoses, true);
       if (assis.objects !== fini.objects) setVrai({ objects: assis.objects });
       direLesMalMis(assis.malMis);
-      if (coteVisee) direEnDeux(args[0] as string, coteVisee);
-      if (resteSurPlace.length > 0) direQuiCede(depart, getVrai(), resteSurPlace);
+      const visee = coteVisee as { fixe: Pt; but: Pt; tapee: number } | null;
+      if (visee) coteManquee = !tenirLaCote(args[0] as string, visee);
     };
+  const tenirLaCote = (id: string, visee: NonNullable<typeof coteVisee>) => direEnDeux(id, visee) || coteEstLa(id, visee.tapee);
+  /** Le mur tapé fait-il ce qu'on a tapé ? Ses deux bouts partis ensemble, il gardait sa longueur, et une pièce plus loin payait. */
+  const coteEstLa = (id: string, tapee: number): boolean => {
+    const la = getVrai();
+    const w = la.walls.find((x) => x.id === id);
+    ecartDeCote = NaN;
+    if (!w) return false;
+    const jeu = jeuDuNiveau(la, niveauDe(w));
+    const lue = longueurCotee(jeu.walls, w, roomParts(jeu.walls, jeu.rooms));
+    ecartDeCote = tapee - lue;
+    return [segLength(w), lue].some((l) => Math.abs(l - tapee) < 0.011);
+  };
   /**
    * LE MUR VA À SA COTE, EN DEUX PARTIES : une cloison y arrive avant, et les
    * pièces ne sont plus les mêmes après elle. Sa cote à lui s'arrête là : 4,50
    * tapé se relisait 4,13, et la saisie semblait refusée. Sans cloison qui
    * arrive là, ce sont deux bouts d'un même mur : ils n'en font plus qu'un.
    */
-  const direEnDeux = (id: string, { fixe, but, tapee }: NonNullable<typeof coteVisee>) => {
+  const direEnDeux = (id: string, { fixe, but, tapee }: NonNullable<typeof coteVisee>): boolean => {
     const L = Math.hypot(but.x - fixe.x, but.z - fixe.z);
     const court = () => getVrai().walls.find((x) => x.id === id && segLength(x) <= L - 0.01);
-    if (L < 0.1 || !court()) return;
+    if (L < 0.1 || !court()) return false;
     const la = getVrai();
     const uni = enUnSeulMur(la, id, fixe, but);
     if (uni !== la) setVrai({ walls: uni.walls, rooms: uni.rooms, fixtures: uni.fixtures, photos: uni.photos });
     const w = court();
-    if (essaiABlanc || !w) return;
+    if (essaiABlanc || !w) return false;
     const { walls } = getVrai();
     const suite = murSur(walls, fixe, but) === w ? murSur(walls, but, fixe) : undefined;
-    if (suite && [w.a, w.b].some((p) => arriveUneCloison(walls, p, [w.id, suite.id]) && Math.hypot(p.x - fixe.x, p.z - fixe.z) > 0.01)) astuce(murEnDeux(tapee), { icone: 'cotes', famille: 'historique' });
+    if (!suite || ![w.a, w.b].some((p) => arriveUneCloison(walls, p, [w.id, suite.id]) && Math.hypot(p.x - fixe.x, p.z - fixe.z) > 0.01)) return false;
+    astuce(murEnDeux(tapee), { icone: 'cotes', famille: 'historique' });
+    return true;
   };
   /**
    * UN MUR LIBRE POSÉ LE LONG D'UN REFEND N'EN FAIT QU'UN AVEC LUI (choix 77).
@@ -6411,56 +6427,131 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     });
     return true;
   };
-  /** Une voisine qu'on n'a pas pu pousser a changé de taille : on dit laquelle. Jamais pour une pièce qui n'a pas bougé. */
-  const direQuiCede = (avant: ScanState, apres: ScanState, ids: string[]) => {
-    if (essaiABlanc) return;
-    const aires = (x: ScanState) => new Map(roomParts(x.walls, x.rooms).map((p) => [p.roomId, p.surface?.area ?? 0]));
-    const [a, b] = [aires(avant), aires(apres)];
-    const noms = ids.filter((id) => Math.abs((a.get(id) ?? 0) - (b.get(id) ?? 0)) > 0.01).map((id) => avant.rooms.find((r) => r.id === id)?.name ?? '');
-    if (noms.length > 0) astuce(voisineQuiCede(noms), { icone: 'murs', famille: 'historique' });
-  };
   /** Une longueur tapée mène le mur : voir « à moins d'un centimètre », dans `moveWall`. */
   let coteTenue = false;
   /** Elle a poussé les voisines (`pousserLaLigne`) : ne se fond que ce qui est pile au même endroit, comme avec « Cotes ». */
   let aPousse = false;
-  /** Second essai d'une longueur tapée : la ligne avance, sans pousser pièce par pièce. */
-  let dUnBloc = false;
+  let facon: Facon = 'pousser';
+  /** Les axes où c'est le bord d'en face qui avance, parce qu'une pièce en devenait trop étroite. */
+  let autreCote: '' | 'x' | 'z' | 'xz' = '';
+  /** « Cotes » à deux centimètres près : ils restent entre les deux murs (choix 88, voté). */
+  let deuxMurs = false;
+  /** Ce qui s'affiche du dernier geste, courant ou en attente. */
+  const motsDuGeste = () => [useAstuce.getState().courante, ...useAstuce.getState().file].find((x) => x?.famille === 'historique');
+  /**
+   * TOUTE PIÈCE QUI CHANGE EST NOMMÉE, sauf celle qu'on règle : la chambre passait de
+   * 10,20 à 7,20 m² sans un mot. À la suite de ce que le geste a déjà dit de lui-même.
+   */
+  const direLesTailles = (avant: Tailles, apres: Tailles, reglee: string | undefined, dejaDit: ReturnType<typeof motsDuGeste>) => {
+    const dit = motsDuGeste();
+    const debut = dit && dit !== dejaDit ? dit.texte : '';
+    const noms = ontChange(avant, apres, reglee).filter((nom) => !debut.startsWith(`${nom} rétréci`));
+    if (noms.length > 0) astuce([debut, voisineQuiCede(noms)].filter(Boolean).join(' '), { icone: 'murs', famille: 'historique' });
+  };
   /**
    * JAMAIS DE PLAN FAUX EN SILENCE. Quelle que soit la règle qui a servi, on relit
    * le plan fini : une porte déliée, un vide, une alerte neuve, et rien n'a bougé.
    * La cote tapée ne se perd pas sans un mot, et « Annuler » n'a rien à défaire.
    */
   const sansRienDefaire =
-    (geste: ScanState['setWallLength']): ScanState['setWallLength'] =>
-    (id, longueur, opts) => {
+    <A extends [string, ...unknown[]]>(
+      geste: (...args: A) => void,
+      /** Le niveau, si ce geste peut séparer deux pièces. */
+      niveauDuGeste: (depart: ScanState, ...args: A) => number | null,
+      /** Ce qu'on dit quand aucun essai n'est juste. */
+      refus: (depart: ScanState, ...args: A) => string,
+      /** Une mesure qu'on a prise vaut mieux qu'un refus : en dernier, un vide reste, et l'app dit entre qui. */
+      videPermis = false,
+    ) =>
+    (...args: A): void => {
       const [depart, poses] = [getVrai(), pointsPoses];
-      const mur = depart.walls.find((w) => w.id === id);
-      const n = niveauDe(mur);
-      // Un mur libre, une pièce seule : personne à séparer.
-      const voisines = depart.rooms.filter((r) => niveauDe(r) === n).length > 1 && depart.rooms.some((r) => r.wallIds?.includes(id));
-      if (essaiABlanc || !mur || !voisines) return geste(id, longueur, opts);
-      for (const bloc of [false, true]) {
-        dUnBloc = bloc;
+      const n = niveauDuGeste(depart, ...args);
+      // Une pièce seule : personne à séparer.
+      if (essaiABlanc || n === null || depart.rooms.filter((r) => niveauDe(r) === n).length < 2) return geste(...args);
+      const tailles = (x: ScanState) => taillesDe(jeuDuNiveau(x, n));
+      const avant = tailles(depart);
+      const reglee = pieceReglee(depart, args[0], avant);
+      const dejaDit = motsDuGeste();
+      let presque = false;
+      const jouer = (comment: Facon, cote: typeof autreCote, reprise = 0) => {
+        [facon, autreCote, deuxMurs, repriseDeCote] = [comment, cote, false, reprise];
         try {
-          geste(id, longueur, opts);
+          geste(...args);
         } finally {
-          dUnBloc = false;
+          [facon, autreCote, repriseDeCote] = ['pousser', '', 0];
         }
-        if (getVrai().walls === depart.walls || !seDefait(depart, getVrai(), n)) return;
+        /*
+          Le mur d'en bout n'est plus le même, ou se compte de l'autre face : 2,30 tapé
+          se relisait 2,26. L'écart se reprend, une fois, comme pour « Mesures ».
+        */
+        if (!reprise && coteManquee && Math.abs(ecartDeCote) < 0.15) {
+          const ecart = ecartDeCote;
+          presque ||= Math.abs(ecart) < 0.05;
+          rendre();
+          jouer(comment, cote, ecart);
+        }
+      };
+      const rendre = () => {
         for (let k = pointsPoses - poses; k > 0; k--) history.pop();
         pointsPoses = poses;
         lastKey = '';
         rendreLEtat({ ...depart, canUndo: history.length > 0, canRedo: avenir.length > 0 });
         // Ce que cet essai-là avait à dire n'est plus vrai.
         useAstuce.getState().retirer('historique');
+      };
+      /** Juste, mais une pièce n'y sert plus à rien : on le rejoue si l'autre côté ne fait pas mieux. */
+      let fauteDeMieux: (() => void) | null = null;
+      const autres = videPermis ? (['x', 'z', 'xz'] as const) : (['x'] as const);
+      const essais: [Facon, typeof autreCote][] = [
+        ['pousser', ''],
+        ['bloc', ''],
+        // Pour sauver une pièce : le mur de l'autre côté avance, ou elle lâche la ligne et reste où elle est.
+        ...autres.flatMap((cote): [Facon, typeof autreCote][] => [['pousser', cote], ['bloc', cote]]),
+        ...(['', ...autres] as const).map((cote): [Facon, typeof autreCote] => ['lacher', cote]),
+      ];
+      for (const [i, [comment, cote]] of essais.entries()) {
+        if (i > 1 && !fauteDeMieux) break;
+        jouer(comment, cote);
+        if (getVrai().walls === depart.walls) {
+          if (i === 0) return;
+          continue;
+        }
+        const { grave, portes, vides } = ceQuiSeDefait(depart, getVrai(), n, { deuxMurs });
+        if (!coteManquee && !grave && !portes && vides.length === 0) {
+          const apres = tailles(getVrai());
+          if (!uneTropEtroite(avant, apres, reglee)) return direLesTailles(avant, apres, reglee, dejaDit);
+          fauteDeMieux ??= () => {
+            jouer(comment, cote);
+            direLesTailles(avant, tailles(getVrai()), reglee, dejaDit);
+          };
+        }
+        rendre();
       }
-      const baies = depart.openings.filter((o) => perceeDans(o, mur, depart.walls));
-      astuce(longueurInchangee(longueur, baies.some((o) => segLength(o) > longueur)), { icone: 'cotes', famille: 'historique' });
+      if (fauteDeMieux) return (fauteDeMieux as () => void)();
+      // Entre deux cloisons d'épaisseurs différentes, cette cote-là ne se lit nulle part : l'axe, lui, y est.
+      for (const comment of presque ? (['pousser', 'bloc'] as const) : []) {
+        jouer(comment, '', 1e-9);
+        const { grave, portes, vides } = ceQuiSeDefait(depart, getVrai(), n, { deuxMurs });
+        if (Math.abs(ecartDeCote) < 0.05 && !grave && !portes && vides.length === 0) return direLesTailles(avant, tailles(getVrai()), reglee, dejaDit);
+        rendre();
+      }
+      if (videPermis) {
+        jouer('pousser', '');
+        const { grave, vides } = ceQuiSeDefait(depart, getVrai(), n, { deuxMurs });
+        if (!grave) {
+          if (vides.length > 0) astuce(videQuiReste(vides[0].map((id) => depart.rooms.find((r) => r.id === id)?.name ?? '')), { icone: 'murs', famille: 'historique' });
+          return direLesTailles(avant, tailles(getVrai()), reglee, dejaDit);
+        }
+        rendre();
+      }
+      astuce(refus(depart, ...args), { icone: 'cotes', famille: 'historique' });
     };
   /** D'où part le mur coté, et où sa cote l'amène. */
+  let coteManquee = false;
+  /** De combien, et ce qu'on y ajoute au second essai. */
+  let ecartDeCote = 0;
+  let repriseDeCote = 0;
   let coteVisee: { fixe: Pt; but: Pt; tapee: number } | null = null;
-  /** Elle n'a pas pu : ces pièces d'au-delà paient la différence, et l'app le dit. */
-  let resteSurPlace: string[] = [];
   /**
    * LE BALCON SUIT LA FAÇADE, il ne la paie pas : la chambre agrandie de quarante
    * centimètres laissait un balcon de 0,80 au lieu de 1,20, sans un mot. Il se
@@ -6469,11 +6560,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
    * à l'autre ; une cote tapée, elle, pousse la voisine (`pousserLaLigne`, comme
    * « Cotes »). `cote` : le mur dont on a tapé la longueur.
    */
-  const garderLesBalcons = (avant: ScanState, cote: string | null) => {
+  const garderLesBalcons = (avant: ScanState, cote: string | null, tenu: unknown) => {
     const mursDe = (st: Pick<ScanState, 'walls'>, r: RoomEntry) => st.walls.filter((w) => r.wallIds?.includes(w.id));
     for (const r0 of avant.rooms) {
       // Sa propre cote tapée : c'est bien lui qu'on change.
-      if (!r0.wallIds || !estUnBalcon(r0.name) || (cote && r0.wallIds.includes(cote))) continue;
+      if (!r0.wallIds || !estUnBalcon(r0.name) || r0.id === tenu || (cote && r0.wallIds.includes(cote))) continue;
       const st = getVrai();
       const r1 = st.rooms.find((r) => r.id === r0.id);
       const murs0 = mursDe(avant, r0);
@@ -8508,11 +8599,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
     let az = z0;
     // Bord par bord : chacun pousse les siennes. Tout ou rien : une cote sur
     // deux, ce n'est pas ce qu'on a tapé.
-    let cedent: string[] = [];
     const poser = (): Pose | null => {
-      cedent = [];
-      ax = origine?.x ?? (bordPartage(surX(x1)) && !bordPartage(surX(x0)) ? x1 - L : x0);
-      az = origine?.z ?? (bordPartage(surZ(z1)) && !bordPartage(surZ(z0)) ? z1 - P : z0);
+      ax = origine?.x ?? ((bordPartage(surX(x1)) && !bordPartage(surX(x0))) !== autreCote.includes('x') ? x1 - L : x0);
+      az = origine?.z ?? ((bordPartage(surZ(z1)) && !bordPartage(surZ(z0))) !== autreCote.includes('z') ? z1 - P : z0);
       let e: Pose | null = st;
       for (const [k, bord, delta] of [
         ['x', -1, ax - x0],
@@ -8524,10 +8613,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const pousse = pousserUnBord(e, roomId, k, bord, delta);
         /*
           LES TOILETTES DU T3 ÉLARGIES DE QUARANTE CENTIMÈTRES laissaient un vide entre
-          l'entrée et la chambre 2, et la porte dedans. Un vide se comble au doigt (voir
-          `geometry/retailler`) ; une porte déliée, non : la ligne avance (`avancerLaLigne`).
+          l'entrée et la chambre 2, et la porte dedans. Une porte déliée, un vide, une alerte
+          neuve (choix 101) : la ligne avance (`avancerLaLigne`), la voisine qui longe change
+          de taille, et l'app la nomme. À deux centimètres près, chacune garde ses cotes (choix 88).
         */
-        if (!pousse || origine || !portesDeliees(e, pousse, niveau)) {
+        if (!pousse || origine || facon === 'lacher' || (facon === 'pousser' && !seDefait(e, pousse, niveau, { enCours: true, deuxMurs: deuxMurs ||= Math.abs(delta) < DEUX_MURS }))) {
           e = pousse;
           continue;
         }
@@ -8536,8 +8626,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const [ici, loin] = k === 'x' ? [bord > 0 ? q.x1 : q.x0, bord > 0 ? q.x0 : q.x1] : [bord > 0 ? q.z1 : q.z0, bord > 0 ? q.z0 : q.z1];
         const face = siens.filter((w) => Math.abs(w.a[k] - ici) < 2e-3 && Math.abs(w.b[k] - ici) < 2e-3);
         const avance = ligneQuiAvance(e, new Set(face.map((w) => w.id)), k === 'x' ? { x: loin, z: q.z0 } : { x: q.x0, z: loin }, k, delta, new Set([roomId]));
-        if (avance) cedent.push(...avance.derriere);
-        e = avance?.pose ?? pousse;
+        e = avance ?? pousse;
       }
       return e;
     };
@@ -8554,7 +8643,6 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       e = poser();
     }
     if (!e || e === st) return;
-    resteSurPlace = cedent;
 
     pushHistory(cle);
     /*
@@ -9829,9 +9917,9 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
       restent où elles sont.
     */
     // Les murs voisins qu'elle étire emportent leur appareillage (`suivreLesMurs`).
-    resizeRoom: suivreLesMurs<Parameters<ScanState['resizeRoom']>>((roomId, largeur, profondeur, opts) =>
+    resizeRoom: sansRienDefaire(suivreLesMurs<Parameters<ScanState['resizeRoom']>>((roomId, largeur, profondeur, opts) =>
       reposerPiece(roomId, largeur, profondeur, null, 'resizeRoom', !!opts?.auNu),
-    'pile'),
+    'pile'), (st, roomId) => niveauDe(st.walls.find((w) => st.rooms.find((r) => r.id === roomId)?.wallIds?.includes(w.id))), () => tailleInchangee, true),
 
     /*
       ET LE MEME RECTANGLE SE TIRE PAR UN BORD.
@@ -15270,6 +15358,7 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         const jeu = jeuDuNiveau(st, niveauDe(wall));
         length += segLength(wall) - longueurCotee(jeu.walls, wall, roomParts(jeu.walls, jeu.rooms));
       }
+      length += repriseDeCote;
       /*
         NEUF CENT QUATRE-VINGT-DIX-NEUF MÈTRES.
 
@@ -15290,10 +15379,11 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         LE COIN DE GAUCHE — OU DU HAUT — NE BOUGE PAS. Revue « Hugo » : le
         bout qui bougeait était celui où le tracé finissait, donc le droit
         sur le mur du haut et le gauche sur le mur du bas. Comme « Cotes »
-        de la pièce, le mur grandit vers la droite, ou vers le bas.
+        de la pièce, le mur grandit vers la droite, ou vers le bas. Sauf si
+        une pièce en devenait trop étroite (`autreCote`).
       */
       const horizontal = Math.abs(wall.b.x - wall.a.x) >= Math.abs(wall.b.z - wall.a.z);
-      const aBouge = horizontal ? wall.a.x > wall.b.x : wall.a.z > wall.b.z;
+      const aBouge = (horizontal ? wall.a.x > wall.b.x : wall.a.z > wall.b.z) !== (autreCote !== '');
       const fixe = aBouge ? wall.b : wall.a;
       const mobile = aBouge ? wall.a : wall.b;
       const u = { x: (mobile.x - fixe.x) / cur, z: (mobile.z - fixe.z) / cur };
@@ -15363,15 +15453,13 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
           LA VOISINE GARDE SA TAILLE ET SE POUSSE (choix 80), comme avec
           « Cotes ». Coincée, c'est l'ancienne règle, et l'app dit qui a changé.
         */
-        const { pose, derriere } = pousserLaLigne(st, wall, new Set(ligne.keys()), mobile, u, delta, dUnBloc);
+        const pose = pousserLaLigne(st, wall, new Set(ligne.keys()), mobile, u, delta, facon);
         if (pose) {
           pushHistory(`setWallLength:${id}`);
           aPousse = true;
-          resteSurPlace = derriere;
           set({ ...pose, dirty: true });
           return;
         }
-        resteSurPlace = derriere;
         if (ligne.size <= 1) {
           coteTenue = true;
           try {
@@ -15515,7 +15603,15 @@ export const useScanStore = create<ScanState>((setVrai, getVrai) => {
         ),
         dirty: true,
       });
-    }, 'tout', true)),
+    }, 'tout', true),
+    // Un mur libre ne sépare personne.
+    (st, id) => (st.rooms.some((r) => r.wallIds?.includes(id)) ? niveauDe(st.walls.find((w) => w.id === id)) : null),
+    (st, id, length) => {
+      const mur = st.walls.find((w) => w.id === id)!;
+      // « Cotes » n'est offert qu'à une pièce rectangulaire.
+      const piece = st.rooms.find((r) => r.wallIds?.includes(id) && rectangleDe(st.walls.filter((w) => r.wallIds!.includes(w.id))));
+      return longueurInchangee(length, st.openings.some((o) => perceeDans(o, mur, st.walls) && segLength(o) > length), piece?.name);
+    }),
 
     renameCurrent: (name) => {
       // Sans couper un émoji en deux (revue « Hugo »).

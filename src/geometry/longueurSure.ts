@@ -23,16 +23,16 @@ const PLUS_QU_UN_MUR = 0.35;
 
 const proche = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z) < 3e-3;
 
-/** Deux murs d'aplomb l'un sur l'autre, de plus de trois centimètres. Le contrôle du plan ne voit que les longs. */
-const lUnSurLAutre = (v: WallSeg, w: WallSeg): boolean =>
+/** Deux murs d'aplomb l'un sur l'autre, à moins de `pres`, sur plus de trois centimètres. Le contrôle du plan ne voit que les longs. */
+const lUnSurLAutre = (v: WallSeg, w: WallSeg, pres: number): boolean =>
   (['x', 'z'] as const).some((k) => {
     const o = k === 'x' ? 'z' : 'x';
     const commun = Math.min(Math.max(v.a[k], v.b[k]), Math.max(w.a[k], w.b[k])) - Math.max(Math.min(v.a[k], v.b[k]), Math.min(w.a[k], w.b[k]));
-    return commun > 0.03 && [v.a, v.b, w.b].every((p) => Math.abs(p[o] - w.a[o]) < 0.03);
+    return commun > 0.03 && [v.a, v.b, w.b].every((p) => Math.abs(p[o] - w.a[o]) < pres);
   });
 
 /** Où donne chaque porte, qui touche qui, ce qui sépare deux pièces, les alertes. */
-function liensDe(plan: Plan, n: number, enCours = false) {
+function liensDe(plan: Plan, n: number, enCours = false, deuxMurs = false) {
   const walls = plan.walls.filter((w) => niveauDe(w) === n);
   const rooms = plan.rooms.filter((r) => niveauDe(r) === n);
   const openings = plan.openings.filter((o) => niveauDe(o) === n);
@@ -91,28 +91,44 @@ function liensDe(plan: Plan, n: number, enCours = false) {
     if (w && walls.some((v) => v !== w && [[v.a, v.b], [v.b, v.a]].some(([p, q]) => proche(p, w.a) && proche(q, w.b)))) continue;
     if (i.severity === 'alerte' || i.remettre) alertes.set(i.kind, (alertes.get(i.kind) ?? 0) + 1);
   }
-  if (!enCours) alertes.set('recouvrement', murs.reduce((t, v, i) => t + murs.slice(i + 1).filter((w) => lUnSurLAutre(v, w)).length, 0));
+  if (!enCours) alertes.set('recouvrement', murs.reduce((t, v, i) => t + murs.slice(i + 1).filter((w) => lUnSurLAutre(v, w, deuxMurs ? 5e-3 : 0.03)).length, 0));
   const enLAir = new Set(openings.filter((o) => [o.a, o.b].some((p) => !walls.some((w) => pointOnSeg(p, w.a, w.b).dist < 0.1))).map((o) => o.id));
   return { portes, contacts, ecarts, alertes, enLAir };
 }
 
 type Liens = ReturnType<typeof liensDe>;
 const deliees = (a: Liens, b: Liens) => [...a.portes].some(([id, cotes]) => cotes.some((c, i) => c !== b.portes.get(id)?.[i]));
-/** Une porte ne joint plus les deux pièces qu'elle joignait. */
-export const portesDeliees = (avant: Plan, apres: Plan, n: number): boolean => deliees(liensDe(avant, n), liensDe(apres, n));
+/** « Cotes » à deux centimètres près : chaque pièce garde les siennes, et il y a deux murs entre elles (choix 88, voté). */
+export const DEUX_MURS = 0.026;
 
-/** UNE PORTE DÉLIÉE, UN VIDE, UNE ALERTE que le plan n'avait pas : ce geste a défait le logement. `enCours` : il n'est pas encore rangé. */
-export function seDefait(avant: Plan, apres: Plan, n: number, enCours = false): boolean {
-  const [a, b] = [liensDe(avant, n, enCours), liensDe(apres, n, enCours)];
-  if (deliees(a, b)) return true;
+interface Dans {
+  /** Le geste n'est pas encore rangé. */
+  enCours?: boolean;
+  /** Voir `DEUX_MURS`. */
+  deuxMurs?: boolean;
+}
+
+/** CE QUE LE PLAN N'AVAIT PAS. `grave` : une alerte, une porte en l'air, ou qui ne joint plus ses deux pièces ; `vides` : entre quelles pièces. */
+export function ceQuiSeDefait(avant: Plan, apres: Plan, n: number, { enCours = false, deuxMurs = false }: Dans = {}): { grave: boolean; portes: boolean; vides: string[][] } {
+  const [a, b] = [liensDe(avant, n, enCours, deuxMurs), liensDe(apres, n, enCours, deuxMurs)];
+  const vides: string[][] = [];
   for (const [c, e] of b.ecarts) {
     const avantCa = a.ecarts.get(c) ?? 0;
     // Plus large qu'un couloir, entre deux pièces qui ne se touchaient pas : c'est dehors.
-    if (avantCa < PLUS_QU_UN_MUR && e > avantCa + 0.01 && (e < 1.2 || a.contacts.has(c))) return true;
+    if (avantCa < PLUS_QU_UN_MUR && e > avantCa + (deuxMurs ? DEUX_MURS : 0.01) && (e < 1.2 || a.contacts.has(c))) vides.push(c.split('|'));
   }
-  for (const [c, combien] of b.alertes) if (combien > (a.alertes.get(c) ?? 0)) return true;
-  for (const id of b.enLAir) if (!a.enLAir.has(id)) return true;
-  return false;
+  const grave =
+    // Celle qui donnait dehors peut avoir glissé devant une voisine : elle mène encore quelque part.
+    [...a.portes].some(([id, cotes]) => cotes.some((c, i) => !c.startsWith('|') && c !== b.portes.get(id)?.[i])) ||
+    [...b.alertes].some(([c, combien]) => combien > (a.alertes.get(c) ?? 0)) ||
+    [...b.enLAir].some((id) => !a.enLAir.has(id));
+  return { grave, portes: deliees(a, b), vides };
+}
+
+/** UNE PORTE DÉLIÉE, UN VIDE, UNE ALERTE que le plan n'avait pas : ce geste a défait le logement. */
+export function seDefait(avant: Plan, apres: Plan, n: number, dans: Dans = {}): boolean {
+  const { grave, portes, vides } = ceQuiSeDefait(avant, apres, n, dans);
+  return grave || portes || vides.length > 0;
 }
 
 /** Une pièce ne se rétrécit pas en deçà pour en laisser grandir une autre. */
@@ -130,7 +146,7 @@ const PLUS_COURT = 0.1;
  * MOINS de pièces (une coupe minimale) ; à égalité, celui qui bouge le moins.
  *
  * `null` : un mur de biais, ou plus la place. `blocs` : les pièces qui partent
- * entières ; `changent` : celles dont la taille change.
+ * entières.
  */
 export function avancerLaLigne<P extends Plan>(
   plan: P,
@@ -141,7 +157,7 @@ export function avancerLaLigne<P extends Plan>(
   pas: number,
   /** Celles dont on tape la cote : elles changent de toute façon. */
   mesurees: ReadonlySet<string>,
-): { walls: WallSeg[]; openings: WallSeg[]; blocs: Set<string>; changent: string[] } | null {
+): { walls: WallSeg[]; openings: WallSeg[]; blocs: Set<string> } | null {
   const o: Axe = k === 'x' ? 'z' : 'x';
   const n = niveauDe(plan.walls.find((w) => ligne.has(w.id)));
   const murs = plan.walls.filter((w) => w.type === 'wall' && niveauDe(w) === n);
@@ -237,12 +253,10 @@ export function avancerLaLigne<P extends Plan>(
   const avance = (l: number) => vu.vus.has(l);
 
   const blocs = new Set<string>();
-  const changent: string[] = [];
   pieces.forEach((r, i) => {
     const part = lignesDe[i].filter(avance).length;
     if (part === 0) return;
     if (part === lignesDe[i].length) blocs.add(r.id);
-    else if (!mesurees.has(r.id)) changent.push(r.id);
   });
   const sols = roomParts(plan.walls.filter((w) => niveauDe(w) === n), pieces as never);
   const dansUnBloc = (p: Pt) => sols.some((s) => blocs.has(s.roomId) && insidePoly(p, s.surface?.pts ?? []));
@@ -283,5 +297,5 @@ export function avancerLaLigne<P extends Plan>(
     const g = (p: Pt): Pt => ({ ...p, [k]: p[k] + milieu - m });
     return { ...x, a: g(x.a), b: g(x.b) };
   });
-  return { walls, openings, blocs, changent };
+  return { walls, openings, blocs };
 }

@@ -278,19 +278,24 @@ export const balconQuiCede = (nom: string): string => `${nom} rétréci : pas la
 /** Le mur a bien la longueur tapée, mais une cloison y arrive avant son bout : sa cote à lui s'arrête là. */
 export const murEnDeux = (longueur: number): string =>
   `${longueur.toFixed(2).replace('.', ',')}\u00A0m en tout : une cloison coupe ce mur en deux.`;
-/**
- * La longueur tapée n'a pas pu pousser la pièce d'au-delà (coincée, en biais) : c'est
- * elle qui cède. « Impossible de la pousser » se lisait comme un refus, la mesure prise.
- */
-export const voisineQuiCede = (noms: readonly string[]): string =>
-  noms.length === 1 && noms[0]
-    ? `${noms[0]} change aussi de taille.`
-    : 'Les pièces voisines changent aussi de taille.';
-/** La longueur tapée couperait des pièces l'une de l'autre, ou ne laisse pas la place de la porte : rien n'a bougé. */
-export const longueurInchangee = (longueur: number, tropCourt: boolean): string => {
-  const m = `${longueur.toFixed(2).replace('.', ',')}\u00A0m`;
-  return tropCourt ? `Longueur inchangée : ${m}, c’est moins que l’ouverture de ce mur.` : `Longueur inchangée : à ${m}, des pièces voisines se sépareraient.`;
+/** Une mesure tapée a changé d'autres pièces que la sienne : chacune est nommée. */
+export const voisineQuiCede = (noms: readonly string[]): string => {
+  const dits = noms.filter(Boolean);
+  if (dits.length < noms.length) return 'Des pièces voisines changent aussi de taille.';
+  return dits.length === 1 ? `${dits[0]} change aussi de taille.` : `${dits.slice(0, -1).join(', ')} et ${dits[dits.length - 1]} changent aussi de taille.`;
 };
+/**
+ * La longueur tapée couperait des pièces l'une de l'autre, ou ne laisse pas la place de la porte : rien n'a bougé.
+ * On dit quoi faire : « Mesures » de `piece`, quand l’app l’offre, y arrive ; sinon, le mur du bout se glisse.
+ */
+export const longueurInchangee = (longueur: number, tropCourt: boolean, piece?: string): string =>
+  tropCourt
+    ? `Longueur inchangée : ${longueur.toFixed(2).replace('.', ',')}\u00A0m, c’est moins que l’ouverture de ce mur.`
+    : `Longueur inchangée : d’autres pièces tiennent ce mur. ${piece ? `Essayez « Mesures » de ${piece}.` : 'Glissez plutôt le mur du bout.'}`;
+/** La même chose, pour « Mesures » d’une pièce. */
+export const tailleInchangee = 'Taille inchangée : des pièces voisines se sépareraient.';
+/** « Cotes » n'a pas pu garder deux pièces collées : on dit lesquelles, l'une se glisse contre l'autre. */
+export const videQuiReste = ([a, b]: readonly string[]): string => (a && b ? `Un vide reste entre ${a} et ${b}.` : 'Un vide reste entre deux pièces.');
 /** Rien n'a été posé : il tiendrait, sans ce qui y est déjà. */
 export const plusDePlaceDansLaPiece = (piece: string): string => (piece ? `${piece} : plus la place dans cette pièce.` : 'Plus la place dans cette pièce.');
 
