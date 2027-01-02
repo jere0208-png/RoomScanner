@@ -42,7 +42,7 @@ async function batir() {
   // Écrit à côté puis renommé : un autre agent peut être en train de lire.
   for (const f of r.outputFiles) { const t = `${f.path}.${process.pid}`; fs.writeFileSync(t, f.contents); fs.renameSync(t, f.path); }
   fs.writeFileSync(path.join(sortie, 'index.html'), `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>EchoPlan (essai)</title>
-<style>html,body,#app{height:100%;margin:0}body{overflow:hidden;font-family:-apple-system,Inter,sans-serif}#app{display:flex}input,textarea{min-width:0}svg{flex-shrink:0;position:relative}*{touch-action:pan-x pan-y}[data-toile],svg,svg *{touch-action:none}</style></head><body><div id="app"></div><script src="app.js"></script></body></html>`);
+<style>html,body,#app{height:100%;margin:0}body{overflow:hidden;font-family:-apple-system,Inter,sans-serif}#app{display:flex}input,textarea{min-width:0;outline:none}svg{flex-shrink:0;position:relative}*{touch-action:pan-x pan-y}[data-toile],svg,svg *{touch-action:none}</style></head><body><div id="app"></div><script src="app.js"></script></body></html>`);
   return r;
 }
 module.exports = { batir, batirSiBesoin, DIST: path.join(ICI, 'dist') };
